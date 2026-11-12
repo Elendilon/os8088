@@ -117,9 +117,8 @@ WIRE_SCMAX = 32
 # or past 0x04A5 too, 5 = one at or past 0x04D7 too, 6 = one at or past
 # 0x04E3 (OSAPI_SEG) too, 7 = one at or past 0x04E9 (OSAPI_MEM_P, SPEC.md
 # 50.3.7) or 0x04EF (OSAPI_FS_OP, SPEC.md 12.8.10) too, 8 = one at or past
-# 0x023C (OSAPI_KEYBOARD, SPEC.md 9.16) too - the first PKG_FMT 13 row, 9 =
-# one at or past 0x0244 (OSAPI_WM_DORIGIN, SPEC.md 39.16.4.3) too.
-WIRE_LEVEL = 9
+# 0x023C (OSAPI_KEYBOARD, SPEC.md 9.16) too - the first PKG_FMT 13 row.
+WIRE_LEVEL = 8
 # THE CELL FENCE (SPEC.md 92.2): (first cell, level) rows. A record whose
 # package far-calls a cell at or past a row's cell needs that row's level.
 # Each row's cell is the table end of the OLDEST RELEASED kernel the level
@@ -130,10 +129,8 @@ WIRE_LEVEL = 9
 # released in v1.0.20261116 - and 20261117 and 20261118 after it - with the
 # table ending at 0x023C: that release is the fence's floor, and
 # OSAPI_KEYBOARD (SPEC.md 9.16), the first cell appended after it, cuts the
-# first row. v1.0.20261120 and 20261123 then released the table ending at
-# 0x0244, so OSAPI_WM_DORIGIN (SPEC.md 39.16.4.3), appended there, cuts the
-# second.
-WIRE_CELL_LEVELS = ((0x023C, 8), (0x0244, 9))
+# first row.
+WIRE_CELL_LEVELS = ((0x023C, 8),)
 # The end of the API table the TOP level's kernel has (kernel.asm's
 # osapi_table_end) - at PKG_FMT 13, the flag day's table. A call at or past it
 # is newer than any Wire in the field can be told about, so --verify refuses
@@ -142,15 +139,7 @@ WIRE_CELL_LEVELS = ((0x023C, 8), (0x0244, 9))
 # 19.7.1.1) was appended at 0x0233: no kernel at PKG_FMT 13 has been released,
 # so the flag day's table is not in the field yet and the new cell joins the
 # same unreleased generation - the end moves, and no row or level is cut.
-# 0x0239 since OSAPI_MOUSE_REL (SPEC.md 9.14) joined it at 0x0236, the same
-# way: still no release at PKG_FMT 13. 0x023C since OSAPI_KEY_MAP (SPEC.md
-# 9.7.3) joined at 0x0239, the same way again - and v1.0.20261116 then
-# released that table. 0x0244 since OSAPI_KEYBOARD (SPEC.md 9.16) was
-# appended at 0x023C, PAST a released end, so it is fenced: the level-8 row
-# above, and WIRE_LEVEL raised here and in wcat.inc. 0x0247 since
-# OSAPI_WM_DORIGIN (SPEC.md 39.16.4.3) was appended at 0x0244, past the end
-# v1.0.20261120 released: the level-9 row, the same way.
-WIRE_TABLE_END = 0x0247
+WIRE_TABLE_END = 0x0236
 # ...and the DOOR's (SPEC.md 20.3.4): a rare cell is `int 81h` and an index
 # byte, and a kernel that has no word for an index REFUSES it - CF = 1, AX =
 # 1, the caller's registers kept - rather than jumping anywhere. So a package
@@ -295,13 +284,10 @@ def _pieces(blob):
             n = img[at + os88pkg.PARTS_HDR - 2]
             fid = os88lz.LZ4 if img[at + os88pkg.PART_FMT_AT] == 0 else os88lz.LZB
             for i in range(n):
-                b0, pfl, off, ulen, zkb = struct.unpack_from(
+                kind, pfl, off, ulen, zkb = struct.unpack_from(
                     "<BBHHH", img, at + os88pkg.PARTS_HDR + os88pkg.PART_ROW * i)
-                if (os88pkg.row_kind(b0) != os88pkg.PK_SEG
-                        or pfl & os88pkg.OPF_ZERO or not off):
+                if kind != os88pkg.PK_SEG or pfl & os88pkg.OPF_ZERO or not off:
                     continue
-                ulen, pk = os88pkg.row_lens(b0, ulen, zkb, pfl)  # 20.12.15
-                zkb = zkb if pk is None else pk
                 start = off * gran
                 z = blob[start:start + zkb]
                 if pfl & os88pkg.OPF_COMP and pfl & os88pkg.OPF_ZFILL:
