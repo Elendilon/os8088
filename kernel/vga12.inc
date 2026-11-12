@@ -596,14 +596,9 @@ gfx_clip_query:
 ; .text with real initialisers: -f bin zeroes nothing, and every drawing call
 ; in the machine reads these - including the first, before anything has run.
 gfx_dnest   db 0                ; whole-shape hooks in effect (SPEC.md 39.14.2)
-EXT_BCUT    equ 13              ; gfx_blit4's cut is EXTD.DRV's entry 13 (kernel
-                                ; size pass 13; extmod.inc's header asserts it;
-                                ; defined with NOBLITCUT too, the slot refusing)
-EXT_B1CUT   equ 14              ; ...and gfx_blit1's ROW cut, entry 14 (SPEC.md
-                                ; 39.14.7.3)
-EXT_SCUT    equ 15              ; ...and gfx_scroll's COLUMN cut, entry 15
-                                ; (SPEC.md 39.14.7.4)
 %ifndef NOBLITCUT
+EXT_BCUT    equ 13              ; gfx_blit4's cut is EXTD.DRV's entry 13 (kernel
+                                ; size pass 13; extmod.inc's header asserts it)
 gfx_blit_fd db 0                ; SPEC.md 39.14.7.2: 0 = gfx_blit4 resolves its
                                 ; own display, d+1 = this call is one HALF of a
                                 ; cut and the display is NAMED.
@@ -1285,19 +1280,6 @@ gfx_pt_miss:
     ret
 
 %endif
-%ifdef KERN_SMALL
-    nop                         ; PARITY, never executed (both kernels end a
-                                ; `ret` above). Kernel size pass 21 took an odd
-                                ; 9 from here to gfx_blit4 on kern_small - the
-                                ; dead line stub's 2 above, gfx_points' empty
-                                ; test (3) and its ink reload (3) below, and the
-                                ; nop that stood here for gfx_points' hide - so
-                                ; this byte keeps gfx_blit4 and every hot routine
-                                ; after it at their parity (t_hotpar). kern_big
-                                ; takes an even 10 over the same span, its
-                                ; gfx_disp_run's `kret_bp` above being the tenth,
-                                ; and needs no pad
-%endif
 
 ; -----------------------------------------------------------------------------
 ; gfx_points - draw a set of pixels the CALLER computed (SPEC.md 5.6.9)
@@ -1330,18 +1312,10 @@ gfx_points:
                                 ; flags rather than `or cx, cx`'s, which no
                                 ; contract names (SPEC.md 5.6.9: out nothing)
 .work:
-    call fnt_unlazy             ; UNARMED this may write any pixel on the
-                                ; screen and the deferred hide is owed; ARMED,
-                                ; gfx_ls_box confines every point to the
-                                ; region, which wm_clip_set already asked
-                                ; cur_lazyck about - a glyph's contract, so
-                                ; the glyph's test (SPEC.md 7.1.4). Spent
-                                ; unconditionally it hid an arrow parked on
-                                ; the OTHER display of an extended desktop on
-                                ; every explosion a game drew (tests/
-                                ; dispmcfs.py). Owed HERE, above everything
-                                ; that reads state the arrow's removal could
-                                ; change
+    CURUNLAZY                   ; this may write any pixel on the screen, so
+                                ; the deferred hide is owed (SPEC.md 7.1.4) -
+                                ; and owed HERE, above everything that reads
+                                ; state the arrow's removal could change
     push ax
     push bx
     push cx
@@ -5107,55 +5081,28 @@ thm_pair:
     ret
 thm_rpair:
     mov ax, [thm_bgc]
-thm_ret:                        ; (thm_desk's `jnc` lands here, SPEC.md 136.5)
     ret
 %endif
 
 ; thm_desk - lay the desktop's ground over AX,BX..CX,DX (SPEC.md 76.2)
 ; Bright is SPEC.md 26's 50% dither; Dark is solid black. gfx_fill_gray is a
 ; CLIPPED primitive and so is gfx_fill, so wm_dmg_gray's region arithmetic is
-; unchanged either way. A wallpaper (SPEC.md 136.5) is laid in front of both.
-; out (kern_big's builds): CF = 1 a wallpaper was laid, CF = 0 the theme's
-;      ground - OSAPI_GFX_DESK's answer (SPEC.md 136.5.1); every register kept
+; unchanged either way.
 %ifndef OS88_THEME             ; SPEC.md 26's dither is the only ground this
 %define thm_desk gfx_fill_gray  ; build has, so thm_desk IS gfx_fill_gray and
 %define cw_thm_desk cw_gfx_fill_gray    ; its far shim is that one's: no jmp
 %else                           ; to reach it and no second shim (kernel.asm)
 thm_desk:
-%ifdef OS88_WALL                ; THE WALLPAPER'S DOOR (SPEC.md 136.5), and
-    stc                         ; the whole of its resident drawing code:
-wl_near:                        ; WALL.DRV's one slot, CF = 1 "lay the ground".
-    call far [WLFP]             ; Unloaded it is mod_gone, CF = 1, and the
-    cmc                         ; theme's ground follows. Loaded, the module
-    jc thm_ret                  ; runs the kernel's own clip and display walks
-                                ; with [gfx_cl_fn] / [gfx_dfn] = wl_near, so
-                                ; each fragment re-enters it through the call
-                                ; above and leaves through the `jc` - no second
-                                ; door, no flag byte. The `cmc` is
-                                ; OSAPI_GFX_DESK's answer (the lead's D4): CF =
-                                ; 1 a wallpaper was laid, 0 the theme's ground
-%endif
     push ax
     mov al, [thm_deskc]
     cmp al, THM_DITHER
     je .dither
     mov [gfx_color], al
     pop ax
-%ifdef OS88_WALL
-    call gfx_fill               ; (neither body promises a carry, and D4's
-.clc:                           ; contract is CF = 0 here)
-    clc
-    ret
-.dither:
-    pop ax
-    call gfx_fill_gray
-    jmp short .clc
-%else
     jmp gfx_fill
 .dither:
     pop ax
     jmp gfx_fill_gray
-%endif
 %endif
 
 %ifdef OS88_THEME
@@ -5582,21 +5529,9 @@ gfx_unlock:
 ;                  a row - immune to the banked layouts by construction.
 ; -----------------------------------------------------------------------------
 gfx_scroll:
-%ifdef KERN_BIG                 ; ...and a refusal is offered to the column-
-    call gfx_scroll_1           ; seam CUT (SPEC.md 39.14.7.4): two scrolls,
-    jnc .r                      ; one per card, or CF = 1 with every register
-    EXTCALL EXT_SCUT            ; kept and the refusal stands. Ungated: on one
-.r: ret                         ; display it is mod_gone, on the repaint path
-%endif                          ; (kern_small: no second display, and the
-gfx_scroll_1:                   ; entry falls straight into the body)
     GFXAUDIT_HOOK
     call cur_unlazy              ; off the clip list (SPEC.md 11.3): 7.1.4
     call kent_di                ; the same six words (kernel size pass 15)
-    push es                     ; ...and ES, which every backend loads with
-                                ; the framebuffer: "registers preserved" is
-                                ; SPEC.md 5.5's contract, and vgas_bankcopy's
-                                ; `mov es, [vid_rseg]` broke it for a caller
-                                ; holding ES (the audit's ES finding)
     GFXDENTERR                  ; a blit cannot take a sub-rect (SPEC.md 11.3),
                                 ; so it goes onto the display holding its top
                                 ; left - and the two edge tests below then
@@ -5685,7 +5620,6 @@ gfx_scroll_1:                   ; entry falls straight into the body)
     clc
 .out:
     GFXDLEAVE                   ; ...and it banks CF, which is this routine's
-    pop es                      ; (pop writes no flag: CF is still the answer)
     jmp kret_di
 
 %ifdef COLD_SLIDE
@@ -5695,7 +5629,7 @@ section .vga
 ; and back to its .ok - GFX_SCROLL_PLANAR, the one body both builds expand
 gfx_scroll_v:
     GFX_SCROLL_PLANAR
-    jmp gfx_scroll_1.ok         ; (the body under the cut's wrapper, 39.14.7.4)
+    jmp gfx_scroll.ok
 section .text
 %endif
 
@@ -6228,7 +6162,7 @@ gfx_blit1_x:
     cmp byte [gfx_dnest], 0
     jne .spanok                 ; an outer whole-shape hook already chose one
     call KERNEL_SEG:cw_vid_span_wh  ; the band's rect, still VIRTUAL
-    jc .scq                     ; it crosses a seam: per band column, each
+    jc .pcq                     ; it crosses a seam: per band column, each
 %endif
 .spanok:                        ; resolving its own display (SPEC.md 39.14.6)
 
@@ -6243,10 +6177,7 @@ gfx_blit1_x:
     cmp byte [gfx_dnest], 1     ; whole-shape hook, whose rect is a display's
     jae .rows                   ; and not the region's virtual space
     jmp .frags
-.scq:                           ; ...but a ROW seam first (SPEC.md 39.14.7.3):
-    EXTCALL EXT_B1CUT           ; on the Below layout every column of the band
-    jnc .okq                    ; crosses it too and would be DROPPED - CF = 1
-.pcq:                           ; is Right, no crossing row, or no image
+.pcq:
     jmp .percol                 ; (two exits in short reach of the guards on
 .okq:                           ; either side, below the one unconditional
     clc                         ; jump there is: a `jcc` of two bytes, not
