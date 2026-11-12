@@ -339,44 +339,23 @@ def agrees(want, got):
 def main():
     os.chdir(os.path.join(HERE, ".."))
     build_disk()
-    with M.launch(SF.SYS, apps=DISK, machine=SF.MACHINE,
-                  boot=False) as m:
-        m.run()                         # SOAK-SPEED 12: the boot is
-        M.kernel_up(m)                  # gated on state, no settle
+    with M.launch(SF.SYS, apps=DISK, machine=SF.MACHINE) as m:
+        M.settle(m)
         mo = Mouse(marty=m)
         dispcp.open_drive(m, mo, lambda n: m.sym(n), M.settle, letter="B")
-        M.ui_done(m)                    # SOAK-SPEED 4: no pixel read next
-        SF.open_apps(m, mo)
+        M.settle(m)
+        mo.dblclick(*SF.APPS_FOLDER)
         M.settle(m)
         table = glass.glyphs(m)
         SF.open_shin(m, mo)
         M.settle(m, limit=180)
-        shown = {}
-
-        def look(tag):
-            """what the five depth cases SHOW (81.3): the pointer off the
-            grid, then C1:C5 read off the glass"""
-            mo.to(634, 180)
-            M.settle(m)
-            w, h, rows = m.vram("cga")
-            M.write_png(os.path.join(WORK, tag + ".png"), w, h, rows)
-            g = glass.grid(w, h, rows)
-            if not g or len(g[0]) <= DEEP or len(g[1]) <= COL + 1:
-                shown[tag] = None
-                return
-            ys, xs = g
-            shown[tag] = [glass.cell_text(rows, (xs[COL], ys[r], xs[COL + 1],
-                                                 ys[r + 1]), table, xs, ys)
-                          for r in range(DEEP)]
-
-        look("1-open")
-        SF.menu(m, mo, SF.FILE_MENU[0], SF.FILE_MENU[1], SF.SAVE_AS[0], SF.SAVE_AS[1])
-        M.ui_done(m)                    # SOAK-SPEED 4: every step of
+        mo.menu(SF.FILE_MENU[0], SF.FILE_MENU[1], SF.SAVE_AS[0], SF.SAVE_AS[1])
+        M.settle(m)
         mo.click(*SF.fdlg_xy(m, SF.FMT_ROW['slk']))
-        M.ui_done(m)                    # the save is aimed off the
+        M.settle(m)
         mo.click(*SF.fdlg_okxy(m))
-        M.ui_done(m)                    # kernel's window record
-        mo.click(*SF.save_button(m))
+        M.settle(m, limit=120)
+        mo.click(*SF.SAVE_BUTTON)
         vol = FN.wait_for(m, 'SHIN.SLK')
         raw = vol.read('SHIN.SLK') if 'SHIN.SLK' in vol.names() else b''
         look("2-saved")                 # the dialog closed over C1:C5

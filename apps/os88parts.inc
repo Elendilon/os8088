@@ -140,29 +140,6 @@ OP_ZFILL      equ 64            ; ...and on an EAGER OP_COMP row, the part is
                                 ; longest run of zeros and the trailing ones,
                                 ; so a bss or a reserved hole costs neither
                                 ; the disk nor a decoder writing it out
-OP_BIG        equ 128           ; ...and the row's lengths are 20 BITS, their
-                                ; high bits in its `kind` byte (SPEC.md
-                                ; 20.12.15): bits 4-7 `len`'s 16-19, bits 1-3
-                                ; the packed length's 16-18. A table with no
-                                ; such row assembles to the byte it did
-OP_KIND       equ 1             ; ...so `kind` is BIT 0 of its byte
-OP_BIGMAX     equ 983040        ; an OP_BIG row's `len` at most (OP_SECMAX
-                                ; sectors); its packed length under 512KB
-OP_ARENA      equ 64            ; ...and on an OP_LAZY row - THE SAME BIT as
-                                ; OP_ZFILL, which is an EAGER row's, so the
-                                ; row's OP_LAZY says which it means (SPEC.md
-                                ; 20.12.16: bit 7 is OP_BIG's) - the standard
-                                ; fetches, the part goes into the package's
-                                ; ONE ARENA claim at its top rather than a
-                                ; claim of its own, and op_drop gives its room
-                                ; back (SPEC.md 20.12.16). Opted into with
-                                ; `%define OP_WANT_ARENA` before this include,
-                                ; whose bss the arena's words are; a table
-                                ; with no such row assembles none of it
-%ifndef OP_ARQUANT
- %define OP_ARQUANT 64          ; the arena GROWS in steps of this many
-%endif                          ; paragraphs (1KB) - a power of two - unless
-                                ; the package reserved ahead (op_areserve)
 OP_MARGIN     equ 0             ; what a compressed run needs ABOVE its
                                 ; unpacked bytes: NOTHING, since every stream
                                 ; ends in a raw tail (SPEC.md 20.13.7) - the
@@ -289,10 +266,6 @@ OP_CHUNK      equ 32768         ; bytes a read moves at a time: a multiple of
 %assign OP_HAS_PLAZY 0              ; ...a PLAIN lazy row op_fetch reads, which
                                     ; is what earns its move-down (SPEC.md
                                     ; 20.12.7.4.4) - ZLAZY's other half
-%assign OP_HAS_BIG 0                ; ...an OP_BIG row, which is what earns the
-                                    ; 32-bit arms (SPEC.md 20.12.15) - and
-                                    ; OP_WANT_BIG forces them, for OS88_REHOME
-%assign OP_REHOME_NARROW 0          ; ...and OS88_REHOME expanded WITHOUT them
 %assign OP_HAS_ZFILL 0              ; ...an OP_ZFILL row, which is what earns
                                     ; op_unpack its zero fill (20.12.7.5)
 %assign OP_HAS_ARENA 0              ; ...an OP_ARENA row, which is what earns
@@ -386,13 +359,7 @@ op_t_n:
       %endif
         %assign OP_HAS_ARENA 1
     %endif
-    %if ((%2) & OP_BIG) && ((%2) & (OP_ZERO | OP_XMS | OP_ZFILL))
-        %error "OP_BIG with OP_ZERO, OP_XMS, OP_ZFILL or OP_ARENA: a scratch row's zkb is KB, the XMS climb counts a word of bytes, OP_ZFILL's head is four words and an arena slot is a word of paragraphs and reads `kind` whole (SPEC.md 20.12.15, 20.12.16)"
-    %endif
-    %if ((%2) & OP_BIG)
-        %assign OP_HAS_BIG 1
-    %endif
-    %if ((%2) & OP_ZFILL) && !((%2) & OP_LAZY)
+    %if ((%2) & OP_ZFILL)
         %assign OP_HAS_ZFILL 1
     %endif
     %if ((%2) & OP_XMS)
@@ -450,12 +417,6 @@ op_t_n:
     ; fetched again. It is the package's own data, in its own segment (a C
     ; package's `.data`, where this macro is expanded), so it needs no format
     ; change and no kernel byte.
-    %ifdef OP_WANT_BIG
-        %assign OP_HAS_BIG 1
-    %endif
-    %if OP_HAS_BIG && OP_REHOME_NARROW
-        %error "OS88_REHOME was expanded before an OP_BIG row without OP_WANT_BIG: its keep reads `len` as a word. %define OP_WANT_BIG before os88parts.inc (SPEC.md 20.12.15)"
-    %endif
     %if OP_HAS_ZLAZY
 op_zshadow:
         times OS88_PART_N dw 0
@@ -535,22 +496,6 @@ op_zshadow:
     or ax, ax
     jz %%next
     xchg ax, dx                 ; DX = that start
-%ifdef OP_WANT_BIG                 ; a 20-bit `len` (SPEC.md 20.12.15)
-    mov ax, [si+OP_R_ZKB]       ; a SCRATCH part is zkb KB long...
-    mov cl, 6
-    shl ax, cl
-    cmp word [si+OP_R_OFF], 0
-    je %%bsum
-    push dx
-    call op_lenx                ; ...and a filed one `len` bytes, 20 bits
-    call op_gr                  ; AX = its paragraphs
-    pop dx
-%%bsum:
-%else
-  %if OP_HAS_BIG
-    %error "OS88_REHOME after an OP_BIG row needs %define OP_WANT_BIG before os88parts.inc (SPEC.md 20.12.15)"
-  %endif
-  %assign OP_REHOME_NARROW 1
     mov ax, [si+OP_R_ZKB]       ; a SCRATCH part is zkb KB long...
     mov cl, 6
     cmp word [si+OP_R_OFF], 0
@@ -563,7 +508,6 @@ op_zshadow:
 %%kb:                           ; below: a byte rather than a jump round it,
     shl ax, cl                  ; and it writes no register - CLC_OR_STC's
                                 ; trick, one operand byte wider
-%endif
     add ax, dx                  ; AX = the paragraph this part ENDS at
     cmp ax, bx
     jbe %%next

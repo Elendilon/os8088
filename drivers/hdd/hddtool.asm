@@ -46,23 +46,214 @@
 %include "hddabi.inc"
 %include "hdcom.inc"
 %include "hdsvc.inc"
-
-; ipkg.inc's STRINGS sit in front of the sector buffers for the tuning
-; described past hdsec.inc below, and HERE among the includes because the
-; compressed file is smallest with them here. (hd_tshut, hd_tbusy and
-; hd_win_live were here with them until driver size pass 2, then at the END,
-; past the buffers; size pass vsp1 brought them back in front, just above
-; cppage.inc, where the file packs smallest of six places tried.)
-%define HD_IPKG_TEXT            ; ipkg.inc's log strings, in front of the
-%include "ipkg.inc"             ; buffers with these three routines: the
-%include "drvchoice.inc"        ; ...and drvchoice.inc's (size pass vsp1)
-%undef HD_IPKG_TEXT             ; tuning below
-
 %include "partw.inc"
 %include "fmt.inc"
 %include "tool.inc"
 %include "inst.inc"
 %include "os88rseq.inc"         ; os88_rseq: READ_AT's registers, READ_SEQ's walk
+%include "cppage.inc"
+
+; -----------------------------------------------------------------------------
+; hd_tentry - the dispatcher's landing site
+; in:  AL = an HDT_*; DS = CS = ours, ES = KERNEL_SEG
+; out: per the verb
+;
+; The kernel never calls this: HDD.DRV does, through the same `call bp / retf`
+; the kernel would have used, with BP = this offset out of our own header. So
+; the VERB is in AL, exactly as DRVV_* is on a driver's entry - BP is what the
+; dispatcher jumps to and can never also be what it means.
+; -----------------------------------------------------------------------------
+hd_tentry:
+    cmp al, HDT_INIT
+    je hd_tinit
+    cmp al, HDT_SHUT
+    je hd_tshut
+    cmp al, HDT_BUSY
+    je hd_tbusy
+    cmp al, HDT_PAINT
+    je hd_page_paint            ; the page is ours now (SPEC.md 52.13), and
+    cmp al, HDT_CLICK           ; the kernel's own registers came through
+    je hd_page_click            ; hd_tool_call untouched - so these are the
+    cmp al, HDT_UP              ; kernel's cells reached one image further
+    je hd_page_up               ; out, with a verb in front of them
+    cmp al, HDT_DRAG
+    je hd_page_drag
+    cmp al, HDT_KEY
+    je hd_page_key
+    cmp al, HDT_PKG             ; the installer, for INSTALL.O88 (SPEC.md
+    je hd_pkgv                  ; 117.4): HDD.DRV's HDV_TOOL, forwarded
+    stc                         ; a verb from a newer resident than this image
+    ret                         ; - refuse it rather than run another one
+
+; -----------------------------------------------------------------------------
+; hd_tinit - HDT_INIT: who loaded us, and how to call back
+; in:  DX = the resident's segment, BX = hd_svc's offset in it, CX = its
+;      dispatcher's offset in it
+; out: CF = 0
+;
+; CX IS NOT PKG_DISP and is not to be assumed: a resident running from the
+; HMA is assembled at DRV_ORG (SPEC.md 2.10.8) and its dispatcher is at
+; DRV_ORG + PKG_DISP. HD_ABI_VER 5 assumed 000Ch and its first service call
+; jumped into whatever the pool held below the resident.
+;
+; The ABI version was checked by the resident before this call (it is in our
+; header at +10), so there is nothing left to refuse on. It is still a
+; separate verb rather than something inferred at the first service call,
+; because a far pointer built lazily is a far pointer that can be built wrong
+; once and then used for the life of the image.
+; -----------------------------------------------------------------------------
+hd_tinit:
+    mov [hd_rseg], dx
+    mov [hd_rsvc], bx
+    mov [hd_rdisp], cx
+    mov [hd_rdisp+2], dx
+    clc
+    ret
+
+; -----------------------------------------------------------------------------
+; HDT_FORMAT / HDT_INSTALL are NOT DISPATCHED any more, and that is a proof
+; rather than a guess: no resident has sent either since the page moved into
+; this image (SPEC.md 52.13, HD_ABI_VER 2 -> 3) - the page's own buttons open
+; the two windows with hd_tool_open - and the resident refuses any tool whose
+; HD_ABI_VER is not its own (hd_tool_check), so no resident that can load this
+; image ever sends them. They fall to the refusal below with any other verb.
+; -----------------------------------------------------------------------------
+
+; -----------------------------------------------------------------------------
+; THE SHARED PROLOGUE AND THE RETURN LADDER - drivers/os88drv.inc's OS88_ENT
+; and OS88_RET_LADDER (kernel.asm's kentc_bp and kret_*, one image further
+; out). `call os88_ent` banks AX..BP; a routine ends `jmp os88_r_bp` (or,
+; having pushed ES after it, `jmp os88_r_es`). Its rule is the include's: only
+; for a routine whose outputs are FLAGS or memory, and cold code only - ~100
+; cycles a call, which nothing in this image notices: it runs while a human
+; clicks, or between int 13h transfers whose own cost is milliseconds.
+;
+; HERE AND NOT ELSEWHERE, because of the alignment tuning below: the bytes in
+; front of hdsec.inc are what is tuned, and these two are 27 of them.
+; -----------------------------------------------------------------------------
+    OS88_ENT
+    OS88_RET_LADDER es
+
+%include "hdsec.inc"
+
+; =============================================================================
+; PAST THE SECTOR BUFFERS ON PURPOSE. hdsec.inc pads to a 512 boundary in front
+; of hd_mbr, and every byte of that pad is a byte of every load of this image.
+; Code after the buffers costs no alignment, so what sits here is chosen to
+; make what is IN FRONT of them end exactly on the boundary - three routines
+; this file owns, 91 bytes, which put hd_mbrok at 511 mod 512 and the pad at
+; zero. It is a tuning, not a rule: any change above moves it, and the cure is
+; to move a routine across the buffers in one direction or the other, never to
+; pad. The claim was whole KB (HDTOOL_KB), so the tuning was worth a KB exactly
+; when it carried the image under a KB boundary. It did until INSTALL's log
+; (SPEC.md 117.4.1, its call sites in inst.inc) took the image to 17,810
+; bytes and an 18KB claim. The Install window's removal (SPEC.md 52.10.4)
+; took it to 17,038 and a 17KB claim with a pad of 199, which is LEFT:
+; closing it is 199 bytes off a load and no KB (16,839 is still over
+; 16,384), and on the disk a run of zeros costs the compressed file nearly
+; nothing. The claim is PARAGRAPHS now (HDTOOL_PARA, SPEC.md 50.3.7), so the
+; heap rounds it to its 512-byte granule and the tuning is worth 512 bytes,
+; not a KB, whenever it carries the image under a 512 boundary.
+; =============================================================================
+; -----------------------------------------------------------------------------
+; hd_tshut - HDT_SHUT: nothing of ours left on screen, nothing of ours held
+; in:  nothing
+; out: CF = 0
+;
+; DESTROY AND NOT HIDE, which is what OSAPI_WM_DESTROY (a door cell) was added
+; for. Hiding takes the pixels down and leaves the RECORD, holding a W_SEG that
+; names this image - inert while nothing re-shows it, and a loaded gun once the
+; image is freed and something else claims the memory. It also costs a window
+; slot per load, and MAX_WIN is 12: with the image now reclaimed every time the
+; tool is finished with, an open/close cycle that leaked one would run the
+; table out inside a session.
+;
+; hd_ia_rel runs FIRST for the ASSOC.DAT hold an abandoned install keeps;
+; destroying a window already hidden is fine - wm_destroy tests the visible
+; bit and passes an empty damage rect when it is clear. The launch window
+; (cppage.inc's hd_inst_post) is never shown at all.
+; -----------------------------------------------------------------------------
+hd_tshut:
+    push ax
+    push bx
+    call hd_ia_rel              ; an install abandoned at its apps prompt
+    mov bx, [hd_twin]
+    or bx, bx
+    jz .launch
+    call OSAPI_WM_DESTROY
+    mov word [hd_twin], 0
+.launch:
+    call hd_lkill               ; a posted wizard launch that never ran
+    pop bx
+    pop ax
+    clc
+    ret
+
+; -----------------------------------------------------------------------------
+; hd_tbusy - HDT_BUSY: is a window of ours still on screen?
+; in:  nothing
+; out: CF = 1 = yes, do not unload me
+;
+; VISIBLE, not merely allocated. Closing one of our windows is a hide, so
+; [hd_twin] stays non-zero for the rest of the load and testing it would pin
+; this image until detach - which is the whole thing this verb exists to stop.
+;
+; The resident asks; we never volunteer. A "you may free me now" call would be
+; answered by freeing the image the call has to return into.
+; -----------------------------------------------------------------------------
+hd_tbusy:
+    push bx
+    cmp byte [hd_iw_st], HII_SYSDONE    ; A RUN waiting on its apps disk
+    je .busy                    ; (SPEC.md 117.4): it holds ASSOC.DAT's
+                                ; writer and its stage is in this image
+    cmp word [hd_lwin], 0       ; a wizard launch posted and not yet run
+    jne .busy                   ; (cppage.inc's hd_inst_post)
+    mov bx, [hd_twin]
+    call hd_win_live
+    jc .busy
+    pop bx
+    clc
+    ret
+.busy:
+    pop bx
+    stc
+    ret
+
+; -----------------------------------------------------------------------------
+; hd_win_live - CF = 1 when BX names a window of ours that is on screen
+; in:  BX = a window pointer, or 0
+; out: CF = 1 visible; CF = 0 = never created, or closed
+; clobbers: flags
+; -----------------------------------------------------------------------------
+hd_win_live:
+    or bx, bx
+    jz .no
+    push cx
+    push dx
+    call OSAPI_WM_GEOM          ; CF = 1 = not visible
+    pop dx
+    pop cx
+    jc .no
+    stc
+    ret
+.no:
+    clc
+    ret
+
+
+; --- the shared controls (SPEC.md 20.5.1) -------------------------------------
+; %define OS88UI_CHK              ; the installer's Erase box (SPEC.md 52.10.15)
+%define OS88UI_ARM              ; os88ui_arm/fire/armed: the press/release
+%define OS88UI_NOGEST           ; ...and all three windows drive their own buttons
+                                ; through arm/fire/armed - the record-based
+                                ; gesture half is ~226 bytes nothing here
+                                ; calls (SPEC.md 20.5.1.3.4)
+%define OS88UI_NOBFIND          ; hit-tests its own rects: no os88ui_bfind (SPEC.md 20.5.1.3.4)
+%define OS88UI_NOGRADIO       ; check boxes only: no radio ring/dot (SPEC.md 13.15.3)
+%include "os88ui.inc"
+%include "ipkg.inc"             ; HDT_PKG (SPEC.md 117.4) - past the sector
+                                ; buffers, where it costs no alignment
+
 ; -----------------------------------------------------------------------------
 ; hd_tshut - HDT_SHUT: nothing of ours left on screen, nothing of ours held
 ; in:  nothing
