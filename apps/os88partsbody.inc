@@ -1797,7 +1797,7 @@ op_clbget:
 %endmacro
 
 ; OP_UNCLAIM - a refused fetch gives back what it took: the claim at DX, or on
-; a table with an arena (SPEC.md 20.12.16) op_unclaim, which tells the two apart
+; a table with an arena (SPEC.md 20.12.15) op_unclaim, which tells the two apart
 %macro OP_UNCLAIM 0
   %if OP_HAS_ARENA
     call op_unclaim
@@ -1978,17 +1978,10 @@ op_fetch:
                                 ; the fetch disagreed - and neither covered
                                 ; R plus a whole cluster of read on a volume
                                 ; whose clusters are bigger than 1KB
-%ifdef OP_WANT_DICT
-  %if OP_HAS_BIG == 0
-    %error "OP_WANT_DICT moves a fetched row down with op_bmove, which is OP_HAS_BIG's (SPEC.md 20.12.7.7)"
-  %endif
-    add ax, [op_dpara]          ; ...and a DICTIONARY's room under the output
-    jc .toobig                  ; (SPEC.md 20.12.7.7; 0 for none)
-%endif
 %if OP_HAS_ARENA
     test byte [si+OP_R_FLAG], OP_ARENA
     jz .own
-    ; --- AN ARENA ROW (SPEC.md 20.12.16): no claim of its own. The read and
+    ; --- AN ARENA ROW (SPEC.md 20.12.15): no claim of its own. The read and
     ; its expand's room - op_lazyp's figure, the same one - go at the arena's
     ; TOP, the arena grown to take them when it does not (op_argrow: in
     ; OP_ARQUANT steps, the exact need once more before a refusal). From
@@ -2308,7 +2301,7 @@ op_fetch:
   %error "op_fetch's arena arm takes SEG_SUBC - 2 x the row's kind"
 %endif
 .arkeep:
-    ; --- AN ARENA ROW KEEPS ITS PLACE AT THE TOP (SPEC.md 20.12.16) --------
+    ; --- AN ARENA ROW KEEPS ITS PLACE AT THE TOP (SPEC.md 20.12.15) --------
     ; Expanded or moved down onto its slot's base like any part, it banks the
     ; slot as its segment: the arena plus its paragraphs on every real-mode
     ; kernel, and on kern_mega a SUB selector based there (SEG_SUBC's pair
@@ -2507,7 +2500,7 @@ op_drop:
 %if OP_HAS_ARENA
     test byte [si+OP_R_FLAG], OP_ARENA
     jz .free
-    call op_ardrop              ; its room back to the arena (20.12.16)
+    call op_ardrop              ; its room back to the arena (20.12.15)
     jmp short .out
 .free:
 %endif
@@ -2524,7 +2517,7 @@ op_drop:
 
 %if OP_HAS_ARENA
 ; =============================================================================
-; THE ARENA (SPEC.md 20.12.16) - one claim for a package's SMALL lazy parts.
+; THE ARENA (SPEC.md 20.12.15) - one claim for a package's SMALL lazy parts.
 ; Assembled for a table with an OP_ARENA row alone, so every other package is
 ; byte for byte what it was. A fetched OP_ARENA row sits at [op_artop] inside
 ; [op_arena] and banks the part's SEGMENT in its zkb word like any lazy row -
@@ -2539,7 +2532,7 @@ op_drop:
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
-; op_areserve - grow the arena AHEAD (SPEC.md 20.12.16)
+; op_areserve - grow the arena AHEAD (SPEC.md 20.12.15)
 ; in:  AX = paragraphs past [op_artop] the package is about to fetch into -
 ;      the sum of their paras(len) plus one fetch's room (op_lazyp's slack)
 ; out: CF=0 the arena holds op_artop + AX, which is its floor until the next
@@ -2625,7 +2618,7 @@ op_arset:
     cmp byte [OP_ARFORCE], 0    ; HARNESS: from the CEILING (the verb's bit 0),
     je .lo                      ; with a claim right above it, so the next
     inc bx                      ; growth cannot extend it in place and MOVES
-.lo:                            ; it (bounce-bonanza's 142.25.13, bz_arforce)
+.lo:                            ; it (SPEC.md 128.25.13, bz_arforce)
   %endif
     xor cx, cx
 .go:
@@ -2876,7 +2869,7 @@ op_decl:
 %if OP_HAS_ARENA
     test byte [si+OP_R_FLAG], OP_ARENA
     jnz .no                     ; in the arena: no claim of its own, and the
-%endif                          ; arena declares itself (SPEC.md 20.12.16)
+%endif                          ; arena declares itself (SPEC.md 20.12.15)
     mov dx, [si+OP_R_ZKB]       ; a fetched row's word IS its claim's base
 .have:
     or dx, dx
