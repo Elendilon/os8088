@@ -258,14 +258,6 @@ INCLUDES = [
      "OS88SOCK_STATE` makes it ask NETV_STATE as well (ZF=1 = no NSTF_SOCK), "
      "for a package whose every `net_find` wants that. The verbs "
      "themselves are `drivers/net/netpkg.inc`'s."),
-    ("os88joy.inc", "137.4",
-     "The joystick: `joy_find` answers CF=1 when no JOYSTICK.DRV is attached "
-     "(every kern_small, an unticked row) and INFO's axes and type otherwise; "
-     "`joy_read` is one calibrated sample of stick A or B (position, "
-     "buttons, presses since the last read, a JOYD_* direction), "
-     "`joy_state` the whole port into a JOYS_SIZE record, and `joy_dirkeys` "
-     "ORs the arrow keys into a JOYD_* byte. The verbs and the record are in "
-     "os88api.inc beside DRVC_JOY; keep your keys - a stick adds a control."),
     ("os88flat.inc", "20.5.3",
      "The FLAT vocabulary for a colour face on a 4bpp display: a card with a "
      "title (`flat_card`), a status lamp (`flat_lamp`), a check box in one "
@@ -287,8 +279,7 @@ INCLUDES = [
      "band at any x - normal or inverse, x1/x2/x3, bold - plus a rectangle "
      "fill, and `%define GFXE_BITS` a 16-wide bit record (a tick, a bell): "
      "a whole card composed and put down in one BLIT1, nothing drawn twice "
-     "(§5.12.8). `GFXE_ASPECT`, `GFXE_ROWS` and `GFXE_COLS` convert physical "
-     "shape extents using the window display's pixel aspect (§5.12.10)."),
+     "(§5.12.8)."),
     ("os88dec.inc", "20.5.2",
      "Number -> decimal text, 0 resident: `dec_u16`/`dec_s16`/`dec_u32` at "
      "DS:DI, NUL-ended with DI left on the NUL so the next piece appends, "
@@ -348,16 +339,39 @@ INCLUDES = [
      "the folder if need be, so the program it names is opened at every boot "
      "(Shift held skips it). Over os88data.inc's walk, so it needs "
      "`OD_BOOTVOL`; REDLINE's Apply on boot is the worked example."),
+    ("os88cable.inc", "115",
+     "TWO MACHINES OVER A NULL MODEM, on the desktop serial lease: `lk_auto` "
+     "and `lk_connect` find the port (SPEC.md 114.9's search: COM2 first, the "
+     "lease MOVED between the ports after a random dwell), `lk_tick` runs it "
+     "from the window, and `lk_poll`/`lk_send` - legal inside a SPEC.md 53 "
+     "bracket - carry typed frames of up to 32 bytes: 7Eh/7Dh framing, "
+     "CRC-16/CCITT-FALSE, a length per type from your `lk_lens`. Wire Arena "
+     "is the user (docs/plans/completed/WIREARENA-LINK-PLAN.md); WireFleet's own copy "
+     "moves onto it later."),
+    ("os88raw.inc", "72.22",
+     "A GAME'S FRAMES OVER THE ETHERNET CARD, on ETHER.DRV's raw verbs: "
+     "`rw_open` attaches the driver if need be and claims the card (our "
+     "station address back), `rw_send` puts a body in a frame of your "
+     "EtherType to a station address or everyone, `rw_poll` drains up to N "
+     "frames and hands yours to your `rw_take` with their source. A length "
+     "byte before the body, as a padded frame does not say where it ends. "
+     "The claim stops the driver's own pump: hold it only while linking. "
+     "Wire Arena carries os88cable.inc's bodies on it "
+     "(docs/plans/completed/WIREARENA-LINK-PLAN.md 12)."),
+    ("os88udp.inc", "72.24",
+     "A GAME'S DATAGRAMS ON ETHER.DRV's UDP VERBS: `ud_open` attaches the "
+     "driver if need be, asks our IP address (NETE_NOLINK until DHCP has "
+     "bound: ask again) and binds your `UD_PORT`; `ud_send` to six bytes - an "
+     "IP address and a port - or everyone (255.255.255.255); `ud_poll` "
+     "drains datagrams to your `ud_take` with their source. os88raw.inc's "
+     "twin, for a network with an address: a host on UDP is found by a "
+     "broadcast and by its address at once (docs/plans/completed/WIREARENA-NET-PLAN.md)."),
     ("os88inflate.inc", "106.18",
      "INFLATE for a raw DEFLATE stream held WHOLE: `inflate` takes DS:SI, "
      "writes exactly CX bytes at ES:DI and sets carry on a bad stream. zlib's "
      "`puff` in 8086, ~1KB of work space (`INF_WS`) and no window of its own. "
      "ARCADE's zip import is the user (ARCADE-SPEC, its section on import); a stream too "
      "big to hold wants PIXEL's table-driven ring decoder, 106.18's."),
-    ("os88fsxw.inc", "53.1.2.1",
-     "`fsxw_pick`: the display a full screen goes to - the window's own when "
-     "it can set one of your modes, else the first display that can, and the "
-     "`OSAPI_FSX_RUN` CH for it. In C, `os88_fsx_pick()`."),
     ("os88pit.inc", "72.15.1",
      "`pit_now`: a 32-bit clock in 838ns units off the 8253 and the BIOS tick, "
      "good for an hour before it wraps. Sub-tick timing for a profiler."),
@@ -573,12 +587,10 @@ def packages():
     # ...OR the system disk's own SYSTEM/ and STIKAPPS/ (SPEC.md 92, 110):
     # The Wire and the Desk Calendar ride every system floppy and no apps
     # disk, so the everything-set alone called both "built by its own target
-    # only", which is the one thing neither is. WALLIMP ($(SYSWIMP), SPEC.md
-    # 136.12.8) rides the roomy system disks the same way
+    # only", which is the one thing neither is
     shipped = set(re.findall(r"\$\(BUILD\)/([a-z0-9]+)\.o88",
                              make_expand("$(ALLAPPSFILES) $(SYSAPPS) "
-                                         "$(STIKAPPS) $(SYSTOOLS) "
-                                         "$(SYSWIMP)", mvars)))
+                                         "$(STIKAPPS) $(SYSTOOLS)", mvars)))
     retired = set()
     rp = os.path.join(ROOT, "apps", "RETIRED.txt")
     if os.path.exists(rp):
