@@ -219,14 +219,6 @@ def main() -> int:
                          "when it makes the stream shorter, because every "
                          "decoder that reads a part knows it; this is the "
                          "door for one that does not")
-    ap.add_argument("--part-dict", metavar="ROW=FILE", dest="part_dict",
-                    action="append", default=[],
-                    help="pack OP_COMP row ROW against FILE's bytes as a "
-                         "PRESET DICTIONARY (SPEC.md 20.12.7.7): LZB, never "
-                         "filtered, decoded with the dictionary in front "
-                         "(OSAPI_DECOMP's DI, SPEC.md 20.13.3) - which the "
-                         "package's own op_fetch puts there (OP_WANT_DICT). "
-                         "Every other row is packed as before")
     ap.add_argument("--part-data", metavar="PART.bin", dest="part_data",
                     action="append", default=[],
                     help="PART.bin, also given with --part, holds DATA and no "
@@ -234,14 +226,6 @@ def main() -> int:
                          "since data can spell `9A lo hi <KERNEL_SEG>` by "
                          "chance (SPEC.md 20.3.3). Name only a part no CPU "
                          "executes")
-    ap.add_argument("--part-alias", dest="part_alias", action="store_true",
-                    help="a LAZY row whose payload equals an earlier lazy "
-                         "row's - the same bytes, the same flags - takes that "
-                         "row's paragraphs instead of its own: its off, len "
-                         "and zkb are the earlier row's (SPEC.md 20.12.17). "
-                         "A carved row never shares, the carve being one "
-                         "contiguous read. Not given, every row has bytes of "
-                         "its own, as it always had")
     ap.add_argument("--part", metavar="PART.bin", action="append", default=[],
                     help="append a part after the image, 16-aligned, and "
                          "fill its row in the package's own part table. One "
