@@ -607,7 +607,7 @@ sign and gate on both cards.
 ## 18. The owner's edit (2026-11-28): a longer summit, in place of the pen's
 
 The owner sent a modified `kite.bbc` ("a few more seconds, slightly more challenge though not much"), and it ships
-as sent, with one comment's section number brought up to date (SPEC.md 130.25.8 -> 137.25.8: the file predates
+as sent, with one comment's section number brought up to date (its crack note now cites SPEC.md 137.25.8: the file predates
 BONANZA's renumbering to 137). The file is now the OWNER'S, no longer `kite/sketch.py --bbc`'s output: re-running
 the sketch with `--force` would overwrite it.
 
