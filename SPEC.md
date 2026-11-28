@@ -262242,7 +262242,7 @@ those are later waves' subsections.
 | source | `apps/bonanza/bonanza.asm` (header, window, desktop face), `bzvideo.inc` (bracket, mode, retrace, the ring writers, boxes), `bzgame.inc` (frame loop, simulation, camera, autopilot, instruments) |
 | art | `tools/bonanza_assets.py` writes `build/bonanza-art/`: four PARTS and `bzconst.inc` (dimensions the package assembles with). `--selfcheck` re-derives every file and checks the invariants of 137.3 |
 | package | `make bonanza` builds `build/bonanza.o88`; header name `BONANZA`, `OS88_HIGH | OS88_HIGHMEM` |
-| disks | `make bonanzadisk` builds `bonanza.img`, `bonanza720.img`, `bonanza120.img`, `bonanza360.img`: the package alone, each `os88disk.py --verify`'d |
+| disks | `make bonanzadisk` builds `bonanza.img`, `bonanza720.img`, `bonanza120.img`, `bonanza360.img`: the package alone (and the empty `SYSTEM\APPDATA`), each `os88disk.py --verify`'d. `apps/bonanza/README.md` rode them from wave 4 until 2026-11-28 and is OFF them since (the owner: os8088's one Markdown reader, Artful Type, does not read that Markdown; it may come back as a file the system can show) |
 | shipping | `local` in `apps/RETIRED.txt` (§20.16): not in `all`, on no standard image, allapps disk or live media until the owner decides |
 
 Nothing here spends a kernel byte: no `OSAPI_*` slot, no driver, no kernel
@@ -294892,10 +294892,12 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
   shipped courses the same bytes. No file is an empty kit (every course
   then carries its own pieces, as before).
 - **It is GENERATED, never written by hand**: `python3 tools/bbcourse.py kit`
-  compiles `KIT_POOL`'s courses (the PATHWAY's: FIRST, TRIAL, MILL,
-  PLAYGROUND, MOON, PEAK, and ROLL, FIRST's successor on pad 0 - no test
-  course, the owner's rule of 2026-11-18; until then BENCH, SHAPE and PITS
-  were in it too)
+  compiles `KIT_POOL`'s courses (the PATHWAY's, in pad order: ROLL, HOP,
+  DOWN, MILL, PEAK, MOON, PLAYGROUND, FIRST, KITE, LODE, KEEP and CASTL,
+  path.bbc's pads 0 - 11, since the re-cut of 2026-11-28 - until then FIRST,
+  TRIAL, MILL, PLAYGROUND, MOON, PEAK and ROLL, the pathway of 2026-11-18,
+  TRIAL being a test course now; no test course, the owner's rule of
+  2026-11-18; until then BENCH, SHAPE and PITS were in it too)
   WITHOUT the kit (`_hack` `nokit`), and keeps:
   - **B**: every block at least `KIT_MIN` = 3 of them hold, the black block
     first (every course's block 0, 137.10.4);
@@ -294904,6 +294906,16 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
 
   Each class is in FIRST APPEARANCE over the pool in its order, a course's
   pieces in its own order, so one course's pieces tend to sit together.
+- **The kit refuses no course** (the owner, 2026-11-28: *"Kit should not be
+  rejecting courses regardless of if they are strict or not"*): its compiles
+  - the cut's, and `--selfcheck --only kit`'s - take `compile_course`'s
+  `strict` `KIT_LAX`, under which a visual warning (137.58.4) is reported and
+  never refused, the course's own `strict` statement included. (`--selfcheck`
+  with any other section still compiles under `--strict`, 137.58.10.)
+- **The re-cut of 2026-11-28** (the twelve pathway courses): 572 blocks, 158
+  masks, 49 tables, `BZKIT.BIN` 25,873 bytes (was 226, 84 and 22, 11,350).
+  MEASURED on `BONANZA.O88`: the kit's part packed 3,952 -> 8,031 bytes, the
+  twelve course parts 150,970 -> 140,807, the file 242,934 -> 236,838 (-6,096).
 - **When to re-cut it**: after a change to a course's art, before a ship.
   The kit may lag the courses - a stale kit costs bytes and nothing else (a
   piece no course holds any more is carried for nothing, a newly shared one

@@ -298,8 +298,9 @@ KIT_MIN = 3                   # a block or a mask joins the kit when this many p
 KIT_Y0 = 4                    # the ONE alignment (the owner, 2026-11-17): a play course's Y0 is 4 (mod 8)
 KIT_HDR = 32                  # BZK1's header: magic, NCLS, an 8-byte entry a class, padding
 KIT_BMMAX = 512               # a class's bitmap, bytes: bz_cxkit copies it to bz_boxbuf (4 BZ_BOXB >= 512)
-KIT_POOL = ("first", "trial", "mill", "playground", "moon", "summit", "roll")   # the PATHWAY's courses and ROLL
-                              # (FIRST's successor on pad 0), in pad order: no test course (the owner, 2026-11-18)
+KIT_POOL = ("roll", "hop", "down", "mill", "summit", "moon", "playground", "first",
+            "kite", "lode", "keep", "castle")   # the PATHWAY's courses, in pad order (path.bbc's pads 0 - 11, the
+                              # re-cut of 2026-11-28): no test course (the owner, 2026-11-18)
 # the course budget (SPEC.md 137.15.8): ROOM bytes for the planned 1,170 target seconds on the play disk
 ROOM = 239 * 1024             # 244,736: the report's section 7
 PLAN_SECS = 1170              # CD3's set: six of 30 s, nine of 60 s, five of 90 s
@@ -1239,6 +1240,8 @@ class MouthFit(CourseError):
 # (STRICT) or a course's own `strict` (137.58.5).  Called outside a compile, _visual() refuses as before.
 _VWARN = None
 STRICT = False
+KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a warning never refuses (the owner,
+                            # 2026-11-28: "Kit should not be rejecting courses regardless of if they are strict")
 STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT reports rather than refuses
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark")    # the warnings' names (`accept <kind>`; `mark`: the
 #                                                           visibility audit's mark under its share).  `shade`
@@ -14347,7 +14350,9 @@ REALSUBS = (8, 16)             # SPEC.md 137.49.5: the squares a course over the
 def compile_course(source, fname=None, occluders=True, _hack=None, crsinfo=None, strict=None):
     """the course compiled (_compile_course_cut), with its visual WARNINGS (SPEC.md 137.58.4) as c.warnings:
     [{kind, msg, line, cell, accepted}], those the source marks `hidden` left out.  strict (default: STRICT,
-    --strict) or the course's own `strict` statement refuses on the first warning it does not `accept`"""
+    --strict) or the course's own `strict` statement refuses on the first warning it does not `accept`.  strict
+    KIT_LAX ("never"): the warnings are kept and NOTHING refuses, not even the course's own `strict` - the kit's
+    compiles (its cut and --selfcheck's section `kit`, SPEC.md 137.37.2): the kit takes every course"""
     if not TRAP_CHECK:                              # SPEC.md 137.58.24: NO TRAP off (the course builder's default),
         _hack = dict(_hack or {}, no_trap=1)        # through the hack so the compile cache keys it apart
     c = _compile_course_cut(source, fname, occluders, _hack, crsinfo)
@@ -14370,6 +14375,8 @@ def vis_settle(c, strict, skip=()):
                                  for a in acc))     # (a blend: a cell of either floor, 137.58.18)
         out.append(w)
     c.warnings = out
+    if strict == KIT_LAX:                           # (the kit's compiles: warnings reported, never refused)
+        return out
     if strict or getattr(src, "strict", None):
         for w in out:
             if not w["accepted"] and not (w["kind"] in skip and not getattr(src, "strict", None)):
@@ -42181,17 +42188,21 @@ def _sc_kit(X, res):
     for c in play:
         src = c.fname if os.path.isabs(c.fname) else os.path.join(ROOT, c.fname)
         try:
-            c0 = compile_course(src, _hack={"nokit": True})
+            c0 = compile_course(src, _hack={"nokit": True}, strict=KIT_LAX)
             if c.model.get("song"):                 # (SPEC.md 137.50.3: the same song, as the build attached)
                 attach_song(c0, c.model["song"])
         except CourseError as e:
             same.append(False)
             notes.append("%s: %s" % (c.name, e))
             continue
-        ok = _kit_canon(c) == _kit_canon(c0) and c0.model["kit"] == {}
+        ka, kz = _kit_canon(c), _kit_canon(c0)
+        ok = ka == kz and c0.model["kit"] == {}
         same.append(ok)
-        if not ok:
-            notes.append(c.name)
+        if not ok:                                  # (which of _kit_canon's parts moved: a lead for the fix)
+            notes.append("%s (%s)" % (c.name, ", ".join(n for n, x, y in zip(
+                ("the map", "the blocks", "the records", "the masks", "the cells", "the cells' tables", "the tables",
+                 "the props", "the rest of the model", "the CGA form's length", "the world form's length"), ka, kz)
+                if x != y) or "a kit-less compile that names the kit"))
     res.append(("16 every play course's RAM form is its kit-less compile's with each class's pieces in kit order "
                 "and nothing else moved: the map, the lanes' pose maps, the records' masks and the FIELD cells' "
                 "tables name the same bytes (%s)%s" % (", ".join(c.name for c in play),
@@ -44094,7 +44105,7 @@ def main_kit(argv):
 
 
 def _kit_compile(path):
-    return compile_course(path, _hack={"nokit": True})
+    return compile_course(path, _hack={"nokit": True}, strict=KIT_LAX)
 
 
 def main_author(argv):
@@ -44596,6 +44607,9 @@ def main():
         ap.error("need -o OUT, --selfcheck, --sizes, --tune, --pans, --camcheck, --guide, --gaps or --png DIR")
     OCC_MODE = a.occ
     STRICT = a.strict or a.selfcheck              # SPEC.md 137.58.10: the refusal controls are the strict tier's
+    kitonly = a.selfcheck and a.only and {n.strip() for n in a.only.split(",") if n.strip()} == {"kit"}
+    if kitonly and not a.strict:                  # (`--only kit`: the kit refuses no course over a warning,
+        STRICT = KIT_LAX                          # 2026-11-28 - every course compiles as the build compiles it)
     if a.selfcheck and not a.strict:              # SPEC.md 137.58.18: --selfcheck REPORTS a blend (the shipped
         STRICT_SKIP = ("blend",)                  # PLAYGROUND and title do; --strict refuses it)
     FSHOW_ALL = a.fshow
