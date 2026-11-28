@@ -42155,6 +42155,8 @@ def _kit_canon(c):
         props = (bytes(pb), sorted(pw.items()), sorted(m["props"]["self"]))
     rest = dict((k, v) for k, v in m.items() if k not in ("idx", "blocks", "recs", "masks", "cells", "ftabs",
                                                            "props", "kit", "ways"))
+    if "sz" in rest:                                # (a see-saw's stored-0 records, 137.42.15: a set from the compile,
+        rest["sz"] = tuple(sorted(rest["sz"]))      # a frozenset from the cache - compared by what they hold)
     return (tuple(blk[i] for i in m["idx"]), sorted(blk),
             tuple((br, col, s, top, m["masks"][mi]) for br, col, s, top, mi in m["recs"]), sorted(m["masks"]),
             bytes(cells), tuple(ftab), sorted(tab), props, repr(sorted(rest.items())),
@@ -42203,6 +42205,12 @@ def _sc_kit(X, res):
                 ("the map", "the blocks", "the records", "the masks", "the cells", "the cells' tables", "the tables",
                  "the props", "the rest of the model", "the CGA form's length", "the world form's length"), ka, kz)
                 if x != y) or "a kit-less compile that names the kit"))
+            ra, rz = ({k: v for k, v in cc.model.items() if k not in ("idx", "blocks", "recs", "masks", "cells", "ftabs",
+                      "props", "kit", "ways")} for cc in (c, c0))
+            mv = sorted(k for k in set(ra) | set(rz) if (sorted(ra.get(k) or ()) != sorted(rz.get(k) or ()) if k == "sz"
+                                                         else repr(ra.get(k)) != repr(rz.get(k))))
+            if mv:
+                notes.append("%s's model keys that moved: %s" % (c.name, ", ".join(mv)))
     res.append(("16 every play course's RAM form is its kit-less compile's with each class's pieces in kit order "
                 "and nothing else moved: the map, the lanes' pose maps, the records' masks and the FIELD cells' "
                 "tables name the same bytes (%s)%s" % (", ".join(c.name for c in play),
