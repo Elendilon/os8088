@@ -1293,6 +1293,43 @@ class Document(object):
                     split.append((st.line, g(ix0, iy0, ix1, iy1), outs))
         return whole, split
 
+    def rails_follow(self, old, new, skip=()):
+        """SPEC.md 137.58.70: the guard rails standing on the ground OLD (x0, y0, x1, y1 end-exclusive) when it is
+        resized to NEW - each `guard rect`/`guard tile` wholly on OLD, and the part on OLD of one reaching past it
+        (137.58.34's riders). Along each axis a rail spanning OLD's whole extent takes NEW's, one at one end of it
+        (an edge strip, or a run from a corner) stays at that end with its own length, one at neither keeps its
+        cells; each is then clipped to NEW, and a rail with no cell left on it goes. A split rail's part off OLD
+        stays where it is, less what NEW now covers. -> [(line, old code, [new codes])] for the rails that change
+        ([] removes it); a `band` guard is not a rider and is left"""
+        def ax(g0, g1, a0, a1, n0, n1):
+            lo, hi = g0 == a0, g1 == a1
+            r0, r1 = (n0, n1) if lo and hi else (n0, n0 + g1 - g0) if lo else (n1 - (g1 - g0), n1) if hi \
+                else (g0, g1)
+            return max(r0, n0), min(r1, n1)
+
+        def follow(g):
+            x0, x1 = ax(g[0], g[2], old[0], old[2], new[0], new[2])
+            y0, y1 = ax(g[1], g[3], old[1], old[3], new[1], new[3])
+            return (x0, y0, x1, y1) if x0 < x1 and y0 < y1 else None
+        out = []
+        whole, split = self.riders(old, skip)
+        for ln, code in whole:
+            g = _guard_rect(self.statement(ln).toks)
+            if g:
+                f = follow(g[0])
+                codes = [_guard_code(f, g[1])] if f else []
+                if codes != [code]:
+                    out.append((ln, code, codes))
+        for ln, inside, outs in split:
+            g = _guard_rect(inside.split())
+            f = follow(g[0]) if g else None
+            codes = ([_guard_code(f, g[1])] if f else []) + [
+                _guard_code(r, o[1]) for o in (_guard_rect(c.split()) for c in outs) if o
+                for r in _rect_minus(o[0], new)]
+            if f != (g[0] if g else None):      # (a split rail whose part here keeps its cells is left whole)
+                out.append((ln, self.statement(ln).code, codes))
+        return out
+
     def remove(self, line, label=None):
         self.statement(line)
         new = list(self.lines)
@@ -1405,6 +1442,32 @@ def raised_toks(toks, by):
     for i in hit:
         t[i] = _hnum(float(t[i]) + by)
     return t
+
+
+def _guard_rect(toks):
+    """a `guard tile`/`guard rect` statement's tokens -> ((x0, y0, x1, y1) end-exclusive, its clauses), or None"""
+    t = list(toks)
+    if len(t) >= 6 and t[0] == "guard" and t[1] == "rect" and all(_isnum(v) for v in t[2:6]):
+        return tuple(int(v) for v in t[2:6]), t[6:]
+    if len(t) >= 4 and t[0] == "guard" and t[1] == "tile" and all(_isnum(v) for v in t[2:4]):
+        x, y = int(t[2]), int(t[3])
+        return (x, y, x + 1, y + 1), t[4:]
+    return None
+
+
+def _guard_code(r, rest):
+    x0, y0, x1, y1 = r
+    sh = ["tile", str(x0), str(y0)] if (x1 - x0, y1 - y0) == (1, 1) else ["rect", str(x0), str(y0), str(x1), str(y1)]
+    return join_tokens(["guard"] + sh + list(rest))
+
+
+def _rect_minus(g, r):
+    """the rect G (end-exclusive) less the rect R: up to four rects"""
+    ix0, iy0, ix1, iy1 = max(g[0], r[0]), max(g[1], r[1]), min(g[2], r[2]), min(g[3], r[3])
+    if not (ix0 < ix1 and iy0 < iy1):
+        return [g]
+    return [q for q in ((g[0], g[1], g[2], iy0), (g[0], iy1, g[2], g[3]), (g[0], iy0, ix0, iy1),
+                        (ix1, iy0, g[2], iy1)) if q[0] < q[2] and q[1] < q[3]]
 
 
 def reshape(toks, si, n, rect):
