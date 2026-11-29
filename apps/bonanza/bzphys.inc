@@ -897,17 +897,33 @@ bz_step:
     jz .walls                   ; 4 - 6, bz_pdoor 0 throughout.  D3: or a SPLIT
     test al, 8                  ; cell (bit 3, SPEC.md 137.24.7.6): the split
     jnz .split                  ; path, the prop path's with its own step 5
-    cmp byte [bz_wch], 0        ; the START for the fallback's undo, which
-    jne .pst0                   ; wave 2 keeps only on a cell change (a post's
-    call bz_sstart              ; push can change it here) ...
+    dec al                      ; A QUIET WINDOW (SPEC.md 137.13.8): bz_wol
+    jnz .pcar                   ; not empty and nothing else - not carried, no
+    mov al, [bz_wcen]           ; prop on the centre's cell, no post on bz_wol.
+    or al, [bz_wbmp]            ; Every prop part of steps 4 - 6 is then a
+    jnz .pfull                  ; no-op but one, bz_inmo's clear (.fnext): so
+    mov byte [bz_pdoor], 0ffh   ; wave 2's steps, bz_pdoor NEGATIVE
+    jmp short .walls
+.pcar:
+    mov byte [bz_pdoor], 1      ; (carried: bz_pdoor 1 unless a doorway)
+.pfull:
+    cmp byte [bz_wbmp], 0       ; the START for the fallback's undo, which
+    je .pst0                    ; wave 2 keeps only on a cell change: a post's
+    cmp byte [bz_wch], 0        ; push can change the cell here, and nothing
+    jne .pst0                   ; else (with no post on bz_wol, wave 2's rule)
+    call bz_sstart
 .pst0:                          ; (the lift's carry moves z alone, which the
                                 ; start does not keep: the undo takes it back)
-    call bz_sdoor               ; the centre's cell's prop (bz_wol's cell 4):
-    mov ax, [bz_wcen]           ; a windmill's IN, its doorway (step 5,
-    dec al                      ; bz_pdoor 2 or 3, else 1); a plain tube's IN,
-    js .walls                   ; the capture test (step 4)
-    cmp ah, BZ_PK_TUBE
+    mov ax, [bz_wcen]           ; the centre's cell's prop (bz_wol's cell 4):
+    dec al                      ; a plain tube's IN, the capture test (step 4);
+    js .walls                   ; a windmill's IN, its doorway (step 5,
+    cmp ah, BZ_PK_TUBE          ; bz_pdoor 2 or 3: bz_sdoor)
+    je .ptube
+    cmp ah, BZ_PK_WINDMILL
     jne .walls
+    call bz_sdoor
+    jmp short .walls
+.ptube:
     mov bl, al
     xor bh, bh
     call bz_tdrain              ; (the TUBE family's DRAIN, 137.25.20.2)
@@ -1019,8 +1035,11 @@ bz_step:
     call bz_corner              ; block (inside, or pushed to exactly BZ_RAD
                                 ; from the edge, it went to .nocorner)
 .nocorner:
-    cmp byte [bz_pdoor], 0      ; the prop path: the posts, the window and
-    je .fb                      ; the cell change again, then the fallback
+    cmp byte [bz_wbmp], 0       ; the prop path with a POST on bz_wol (0 on
+    je .fb                      ; wave 2's path: bz_wolf's): the posts, the
+.posts:                         ; window and the cell change again, then the
+                                ; fallback.  With no post nothing has moved the
+                                ; centre out of step 4's cell: bz_wch stands
     call bz_posts               ; each post on bz_wol: the circle (137.12.6.3)
     mov ax, [bz_gx + 1]         ; a push into another cell: the window
     and al, 0f0h                ; refilled before the fallback judges it
@@ -1101,22 +1120,23 @@ bz_step:
     ; BX = that h4), and sets bz_onp after it (.ponp) ----
 .floor:
     cmp byte [bz_pdoor], 0
-    je .floorh
-    mov al, [bz_air]            ; the prop path: a post cell's top, the slab's -
-    mov [bz_fair], al           ; (what it began with, for that)
-    mov ax, [bz_nland]
-    mov [bz_fnl], ax
-    mov byte [bz_fslab], 0
+    jle .floorh                 ; (wave 2's path, or a quiet window's)
+    mov byte [bz_fslab], 0      ; the prop path: a post cell's top, the slab's
     mov ax, [bz_wcen]           ; (bz_wolf's: the centre's prop and its kind)
     dec al
-    js .floorh
-    mov bl, al
-    xor bh, bh
-    call bz_lrecsi
+    js .floorh                  ; (no prop on the centre's cell: no rule reads
+                                ; bz_fair or bz_fnl, .ponp and bz_prule's)
+    mov bl, [bz_air]            ; what step 6 began with, for the rules, a
+    mov [bz_fair], bl           ; family's CONTACT and bz_onp
+    mov bx, [bz_nland]
+    mov [bz_fnl], bx
     cmp ah, BZ_PK_BUMPER
     je .pfpost
     cmp ah, BZ_PK_PLATFORM
     jne .floorh
+    mov bl, al
+    xor bh, bh
+    call bz_lrecsi
     push bx                     ; the lift's SHAFT: the SLAB's top at n + 1
     call bz_slabon              ; when the ball began at or over it less
     pop ax                      ; BZ_CLIMB (137.12.6.4); else the shaft's
@@ -1126,6 +1146,9 @@ bz_step:
     mov si, bz_nbr + BZN_C      ; (C for bz_land's bz_bok)
     jmp .psolid
 .pfpost:
+    mov bl, al
+    xor bh, bh
+    call bz_lrecsi
     call bz_ptop                ; a post cell: the post's top within 6 gu of
     mov si, bz_nbr + BZN_C      ; it (137.12.6.3); C for bz_land's bz_bok
     jmp .psolid
@@ -1222,9 +1245,13 @@ bz_step:
 .fnext:
     cmp byte [bz_pdoor], 0      ; the prop path: wave 4's four prop rules
     je .safe                    ; (BX = the floor's h4 when it is solid),
-    cmp byte [bz_wcen + 1], BZ_PK_CKPT ; then bz_onp, then bz_ps (137.14.18
-    jb .pw3                     ; item 3) - wave 3's kinds and none pay this
-    call bz_prule               ; compare and no call (bz_prule's .clr, here)
+    jns .fprop                  ; then bz_onp, then bz_ps (137.14.18 item 3)
+    mov byte [bz_inmo], 0       ; a QUIET window's whole prop part (.pw3's
+    jmp short .safe             ; clear; bz_onp 0 and bz_ps stand)
+.fprop:
+    cmp byte [bz_wcen + 1], BZ_PK_CKPT ; wave 3's kinds and none pay this
+    jb .pw3                     ; compare and no call (bz_prule's .clr, here)
+    call bz_prule
     jmp short .ponp
 .pw3:
     test byte [bz_ps], 1
@@ -1244,19 +1271,21 @@ bz_step:
     cmp dx, [bz_fnl]
     je .pkeep
 .pset:
-    mov [bz_onp], al
+    cmp al, [bz_onp]            ; (bz_ps follows its facts: bz_wolf, a tube's
+    je .safe                    ; capture and exit and bz_wsplit sync theirs,
+    mov [bz_onp], al            ; so only a bz_onp that MOVES owes bz_psync)
     jmp short .pps
 .pkeep:                         ; ...KEPT airborne over its slab - the centre
     cmp byte [bz_onp], 0        ; in its SHAFT (one lift a window, so the
-    je .pps                     ; centre's prop is it) ...
+    je .safe                    ; centre's prop is it) ...
     cmp byte [bz_air], 0
     je .pclr
     cmp byte [bz_wcen + 1], BZ_PK_PLATFORM
-    je .pps
+    je .safe
 .pclr:                          ; ...CLEARED otherwise
     mov byte [bz_onp], 0
 .pps:
-    call bz_psync               ; bz_ps (every step of the prop path ends here)
+    call bz_psync               ; bz_ps (bz_onp moved)
     ; ---- 8. SAFE and the goal: not shattering ----
 .safe:
     cmp byte [bz_mst], BZ_ST_SHAT
@@ -1538,7 +1567,7 @@ bz_step:
     jc .swcap                   ; corner's rays and the corner (CF: a doorway
     test byte [bz_ps], 5        ; open), then the prop path's posts on - or,
     jz .swpl                    ; with no prop in the window, wave 2's tail
-    jmp .nocorner
+    jmp .posts
 .swpl:
     mov byte [bz_pdoor], 0      ; (bz_wch against the START again, as .pfb
     cmp byte [bz_srf], 0        ; makes it, when an inner push refilled the

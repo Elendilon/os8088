@@ -270624,6 +270624,46 @@ bytes are +672 in the file (0.84). The review round's +236 image bytes take
 it to **77,291** (+208). Still on the 360KB `bonanzadisk` (80 of
 354 clusters).
 
+**A QUIET WINDOW, and the prop path's own work (the 2026-11-28 speed pass).**
+On the shipped courses most steps take the prop path, because a family's
+element is a prop record on an OBS cell: `KEEP`'s route demo has `bz_wol` not
+empty on 66 steps in 100. Until this pass every such step paid the whole prop
+prefix and tail - the START kept for an undo (`bz_sstart`), `bz_sdoor`,
+`bz_posts` and the cell test after it, `.pfb`'s second cell change, step 6's
+prop prefix and `bz_psync` - about 1,290 clocks a prop step more than it
+pays now, MEASURED (MartyPC, `KEEP`'s demo, CGA). Three rules, each exact:
+
+- **A quiet window is wave 2's path.** Step 4 calls the window QUIET when
+  `bz_ps` AND 0Dh is 1 (`bz_wol` not empty, not carried, no split cell) and
+  `bz_wcen` and `bz_wbmp` are both 0 (no prop on the centre's cell, no post on
+  `bz_wol`). Every prop part of steps 4 - 6 is then a no-op except one: the
+  clear of `bz_inmo` that the model makes after step 6 on any window with an
+  OBS cell whose centre is not the cup's. So step 4 writes `bz_pdoor` FFh,
+  NEGATIVE: the walls' doorway tests (2, 3) and step 6's prefix (now `jle`)
+  read it as wave 2's 0, and `.fnext` clears `bz_inmo` where `.pw3` did and
+  goes on to step 8. `bz_fair`, `bz_fnl` and `bz_fslab` are not written on a
+  quiet step: only a centre prop's rules and a family's CONTACT read them.
+- **No post, no second look.** `.nocorner` tests `bz_wbmp` where it tested
+  `bz_pdoor` (0 on wave 2's path, as `bz_wolf` leaves it, so that path pays
+  what it did). With no post on `bz_wol` nothing between step 4 and the
+  fallback can move the centre out of its cell, so `bz_wch` stands as step 4
+  wrote it, `.pfb` is not run and the START is kept only on a cell change,
+  wave 2's rule. The split path enters at `.posts` and is unchanged.
+- **`bz_ps` is synced where a fact moves.** `bz_wolf`, a tube's capture and
+  exit and `bz_wsplit` each write `bz_ps` when they move their fact, so the
+  step calls `bz_psync` only when it sets or clears `bz_onp`, not at the end
+  of every prop step.
+
+The loud prop path reads the centre's prop once (`bz_wcen`'s word) and calls
+`bz_sdoor` only for a windmill and `bz_lrecsi` only for a post or a lift.
+MEASURED (`KEEP`, CGA, clocks a step over the demo's 1,802): the step's own
+code 8,242 -> 7,398; 38 steps in 100 are quiet and 28 loud. Wave 2's path
+runs the instructions it ran, at the same price. `bz_step` +67 bytes. Proof: the package's own
+`bz_step` under unicorn against `bbcourse.Physics` at every step, the whole
+state `bonanzaphys` compares, on `KEEP`'s and `MILL`'s demos, the four test
+courses' routes and the 86 replay scenarios (the lift, the posts, the cup,
+the tubes, the windmills, the pads and flags).
+
 #### 137.13.9 The tidy items
 
 - **`bbcourse.Heavy`** mirrors the guest's contact choice as this round
