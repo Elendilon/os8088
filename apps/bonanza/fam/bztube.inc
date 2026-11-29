@@ -33,7 +33,7 @@ bz_capture:
     call bz_lrecsi
     inc bx
     mov [bz_tube], bl
-    mov byte [bz_fwall], 1      ; (137.25.6.11: every family's STEP runs this
+    mov byte [bz_fwm], 0ffh     ; (137.25.6.11: every family's STEP runs this
     call bz_vmax                ; step - the ghost crosses cells no window follows)
     mov [bz_tsin], ax
     mov bx, 0808h               ; BL = u, BH = v: the centre ...

@@ -29,7 +29,9 @@
 ;   STEP  each element whose pose differs between n and n + 1 is MARKED
 ;         (bz_fmark) and, in the window, asks for the refill (bz_fref).  A pose
 ;         can change only where t of n + 1 is 0 (a turn) or WAT (the warning),
-;         so every other element costs the one test.
+;         so every other element costs the one test.  It runs at its WAKE
+;         (SPEC.md 137.25.6.11): the nearest step any element can turn at,
+;         wherever it is (`.tn`).
 ;   POSE  the element's pose.
 ;
 ; A FAMILY PART (SPEC.md 137.25.6.2), linked against the package's bss as the
@@ -67,11 +69,6 @@ TT_KFLOOR   equ 1               ; a floor's kind byte: KIND_FLOOR, SURF_NORMAL (
 
 ; CELL: the window's gaps (and a fallen ball's centre) a NEAR VOID
 tt_cell:
-    call tt_slot                ; (a new window: the STEP runs next, 137.25.6.11)
-    push ax
-    xor ax, ax
-    call tt_setwk
-    pop ax
     call tt_walk                ; ES = the course, BP its list, CX its count
     mov bp, bx
     jcxz .x
@@ -79,23 +76,8 @@ tt_cell:
     call tt_recp
     cmp byte [es:si], BZ_FK_TURNTABLE
     jne .n
-    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
-    sub al, [bz_nwin]
-    inc ax
-    cmp al, 2
-    ja .n
-    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
-    sub ah, [bz_nwin + 1]
-    inc ah
-    cmp ah, 2
-    ja .n
-    mov bl, ah                  ; BX = 4 (3 AH + AL)
-    add bl, ah
-    add bl, ah
-    add bl, al
-    xor bh, bh
-    shl bx, 1
-    shl bx, 1
+    call tt_win                 ; BX = its window cell's offset
+    jc .n
     mov al, [bz_nstep]
     call tt_at
     mov dl, [es:si + TT_TZ]     ; DX = a floor's z0 and kind byte
@@ -113,29 +95,36 @@ tt_cell:
     sub dl, TT_VOIDH            ; a NEAR VOID: its kill 3 units down
     mov dh, 0
 .w:
-    mov [bz_nbr + bx], dl       ; (a floor written back too: a cell the
-    mov [bz_nbr + bx + 2], dh   ; window KEEPS when it moves, bz_win9i, may
-.n:                             ; hold the void the centre's rule wrote)
+    mov [bz_nbr + bx], dl       ; (a floor written back too: insurance since
+    mov [bz_nbr + bx + 2], dh   ; every refill is a whole one, 137.13.8 - a
+.n:                             ; kept cell could hold the centre's void)
     inc bp
     loop .r
 .x:
     retf
 
 ; STEP: each pose the count about to be made changes MARKED, and the window
-; refilled when it is in it
+; refilled when it is in it; then THE WAKE (137.25.6.11), the nearest step an
+; element can turn at.  With t' the step of the quarter n + 1 is in and s0, s1
+; its SEQ bits for that quarter and the next: a floor whose next is a gap (s0
+; alone) and t' < WAT turns at its WARNING, WAT - t' steps on; s0 <> s1 at the
+; quarter's end, Q - t' on; s0 = s1 turns nowhere in this quarter, and the
+; first step the next one can turn at is its own WAT, Q - t' + WAT on (its
+; end, when WAT is Q: no warning).
 tt_step:
-    call tt_slot
+    push ax                     ; (the slot: the wake's index)
     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
     call tt_walk
-.l:
     jcxz .x
+.l:
+    push cx
     call tt_rec
     cmp byte [es:si], BZ_FK_TURNTABLE
     jne .nx
     mov al, [bz_nstep]          ; t of n + 1: 0 (a turn) or WAT (the warning)
     inc ax
-    add al, [es:si + TT_SEED]
-    and al, [es:si + TT_QMASK]
+    call tt_ph                  ; AL = t', DH = s0 and s1, ZF = a turn
+    mov ch, al
     jz .c
     cmp al, [es:si + TT_WAT]
     jne .tn
@@ -152,29 +141,43 @@ tt_step:
     mov bl, [bx]                ; (its element: the list's byte)
     xor bh, bh
     call far [bz_fmkp]          ; its lane MARKED
+    call tt_win                 ; ...and in the window: the refill
     pop bx
-    mov al, [es:si + 2]         ; ...and in the window: the refill
-    sub al, [bz_nwin]
-    inc ax
-    cmp al, 2
-    ja .tn
-    mov al, [es:si + 3]
-    sub al, [bz_nwin + 1]
-    inc ax
-    cmp al, 2
-    ja .tn
+    jc .tn
     mov byte [bz_fref], 1
 .tn:
-    mov dl, [bx]                ; its NEXT candidate step, when it can matter
-    call tt_next
+    mov al, ch                  ; AL = t'
+    mov dl, [es:si + TT_QMASK]
+    inc dl
+    sub dl, al                  ; DL = Q - t': the quarter's end
+    mov ah, [es:si + TT_WAT]
+    and dh, 3
+    jpe .far                    ; (s0 = s1: an even parity)
+    dec dh
+    jnz .bd                     ; (a gap whose next is a floor: the end)
+    cmp al, ah
+    jae .bd                     ; (the warning already on: the end)
+    sub ah, al
+    mov dl, ah                  ; WAT - t': its warning
+    jmp short .bd
+.far:
+    add dl, ah                  ; Q - t' + WAT (128 at most)
+.bd:
+    xor dh, dh
+    cmp dx, [bz_fwkk]
+    jae .nx
+    mov [bz_fwkk], dx
 .nx:
+    pop cx
     inc bx
-    dec cx
-    jmp short .l
+    loop .l
 .x:
+    pop bx                      ; BX = 2 slot: its wake
+    xor bh, bh
+    shl bx, 1
     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
     add ax, [bz_nstep]
-    call tt_setwk
+    mov [bz_fwk + bx], ax
     retf
 
 ; POSE: BX = the element -> AL its pose
@@ -191,8 +194,28 @@ tt_pose:
 ; ES:SI the record, AL = n's low byte -> AL the pose (0 a floor, 1 the warning,
 ; 2 a gap).  Preserves all else.
 tt_at:
-    push cx
     push dx
+    call tt_ph
+    mov dl, 2
+    shr dh, 1
+    jnc .x                      ; a gap
+    dec dx
+    shr dh, 1
+    jc .f                       ; a floor after the turn too: no warning
+    cmp al, [es:si + TT_WAT]
+    jae .x                      ; the warning
+.f:
+    dec dx
+.x:
+    mov al, dl
+    pop dx
+    ret
+
+; ES:SI the record, AL = n's low byte -> AL = t, the step of its quarter (ZF
+; set when 0), DH bit 0: a floor in its rotation, bit 1: in the next (SEQ
+; holds the nibble twice).  Clobbers DL.  Preserves all else.
+tt_ph:
+    push cx
     add al, [es:si + TT_SEED]   ; AL = m
     mov dl, al
     mov cl, [es:si + TT_QSH]
@@ -200,43 +223,37 @@ tt_at:
     mov cl, dl
     and cl, 3                   ; CL = r
     mov dh, [es:si + TT_SEQ]
-    shr dh, cl                  ; DH bit 0: a floor now; bit 1: after the turn
-    and al, [es:si + TT_QMASK]  ; AL = t
-    mov cl, 2
-    test dh, 1
-    jz .x                       ; a gap
-    dec cx
-    test dh, 2
-    jnz .f                      ; a floor after the turn too: no warning
-    cmp al, [es:si + TT_WAT]
-    jae .x                      ; the warning
-.f:
-    dec cx
-.x:
-    mov al, cl
-    pop dx
-    pop cx
+    shr dh, cl
+    and al, [es:si + TT_QMASK]  ; AL = t (the flags are this AND's: a pop
+    pop cx                      ; and a ret keep them)
+    ret
+
+; ES:SI = a record -> CF clear and BX = its cell's offset in bz_nbr (4 (3 dy'
+; + dx'), dx' dy' 0 - 2), or CF set: not in the window.  Clobbers AX.
+tt_win:
+    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
+    sub al, [bz_nwin]
+    inc ax
+    cmp al, 2
+    ja .out
+    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
+    sub ah, [bz_nwin + 1]
+    inc ah
+    cmp ah, 2
+    ja .out
+    mov bl, ah                  ; BX = 4 (3 AH + AL)
+    add bl, ah
+    add bl, ah
+    add bl, al
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1                   ; (CF clear: BX is 32 at most)
+    ret
+.out:
+    stc
     ret
 
     BZ_FWALKA tt_walk
-    BZ_FSETWK tt_setwk
-    BZ_FTNEXT tt_next, TT_WAT, TT_QMASK, 1
-%if TT_SEED != TT_QMASK + 1
- %error "bz_ftnext reads the SEED at the MASK + 1"
-%endif
-
-; AL = the slot -> DI = its bytes (the wake's index; the family keeps no slot
-; byte).  Preserves all else.
-tt_slot:
-    push ax
-    xor ah, ah
-    mov di, ax
-    shl di, 1
-    shl di, 1
-    shl di, 1
-    add di, bz_fsl
-    pop ax
-    ret
     BZ_FREC tt_rec, bx
     BZ_FREC tt_recp, bp
 

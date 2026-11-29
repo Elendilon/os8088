@@ -8,7 +8,12 @@
 ; (BZ_WR_RIPPLE: a lane; BZ_WR_ALWAYS: animated always, else while the ball is
 ; in it).  Four hooks:
 ;   RESET the course's ALWAYS ripples counted (STEP walks for them only then).
-;   CELL  every water cell in the window rewritten PER BALL: steel's at B (it
+;   CELL  NOTHING when no window cell can be water and none was in the last
+;         window (IN 0): a water cell is sand and OBS in the grid (the tool's
+;         rule) and no hook writes a window cell's surface or flags, so a
+;         window with no such cell holds none; the walk below is then for
+;         nothing and the STEP's wake stands (SPEC.md 137.36.12).  Else
+;         every water cell in the window rewritten PER BALL: steel's at B (it
 ;         sinks down the column and rolls out of the arch), every other ball's
 ;         at the FLOAT LINE, H less a half unit (it rides IN the water: its
 ;         lower part behind the top, which the tool keys s + 1 with tops
@@ -87,9 +92,7 @@ wa_reset:
     call wa_walk                ; (the family's own records: 137.25.6.10)
 .l:
     jcxz .x
-    call wa_lrec
-    cmp byte [es:si], BZ_FK_WATER
-    jne .n
+    call wa_lrec                ; (the list holds water alone, 137.25.6.10)
     test byte [es:si + WA_RIP], WR_ALWAYS
     jz .n
     inc dx
@@ -104,6 +107,20 @@ wa_reset:
 ; CELL: the window's water cells for this ball, then the centre's rules
 wa_cell:
     call wa_slot                ; DI = the slot
+    test byte [di + WA_IN], 3   ; no water in the last window, and no cell of
+    jnz .w                      ; this one sand and OBS (a water cell is both):
+    mov si, bz_nbr + 2          ; nothing to write, and the wake stands
+    mov cx, 9
+.q:
+    lodsw                       ; (AL its kind and surface, AH its flags)
+    and ax, (BZ_FL_OBS << 8) | 0f0h
+    cmp ax, (BZ_FL_OBS << 8) | (BZ_SURF_SAND << 4)
+    je .w
+    inc si
+    inc si
+    loop .q
+    retf
+.w:
     xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
     call wa_setwk
     call wa_walk                ; ES = the course, BP its list, CL its count
@@ -125,9 +142,13 @@ wa_cell:
     or cl, cl
     jz .done
 .r:
-    call wa_recp
-    cmp byte [es:si], BZ_FK_WATER
-    jne .n
+    mov ah, [ds:bp]             ; SI = its record (the list holds water alone:
+    xor al, al                  ; the family's one kind, 137.25.6.10)
+    shr ax, 1
+    shr ax, 1
+    shr ax, 1
+    add ax, [bz_poff]
+    xchg ax, si
     mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
     sub al, [bz_nwin]
     inc ax
@@ -321,8 +342,6 @@ wa_step:
 .wl:
     jcxz .ac
     call wa_lrec
-    cmp byte [es:si], BZ_FK_WATER
-    jne .wn
     test byte [es:si + WA_RIP], WR_ALWAYS
     jz .wn
     push bx
@@ -405,7 +424,6 @@ wa_pose:
     BZ_FWALK wa_walk
     BZ_FSETWK wa_setwk
     BZ_FREC wa_lrec, bx
-    BZ_FREC wa_recp, bp
 
 ; SPEC.md 137.35.10: a water cell's GUARDED arches (ES:SI its record, AL its
 ; column in the window, 0 - 2, BX its cell's offset in bz_nbr): each one's exit
@@ -461,6 +479,9 @@ wa_slot:
     pop ax
     ret
 
+%if BZ_PROPREC != 32
+ %error "wa_cell scales a record's index by 32 (three shifts of index << 8)"
+%endif
 %if BZN_C != 16
  %error "the window's centre is its fifth cell (BZN_C 16): wa_cell's compare"
 %endif

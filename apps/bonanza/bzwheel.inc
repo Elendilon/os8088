@@ -2880,7 +2880,6 @@ bz_props:
     cmp ax, [bz_prb]
     je .walk0
 .rng:
-    push word [bz_lr0]          ; (the slice before: 137.25.6.11, at .b1d)
     mov byte [bz_lnsk], 1       ; (moved: a lane that has just ENTERED it is
     mov si, [bz_pra]            ; walked whatever its skip says - one whose
     mov [bz_ora], si            ; rows met the last range keeps its skip:
@@ -2912,11 +2911,6 @@ bz_props:
     mov cx, ax                  ; while the one before it does not: the first
     call .sl                    ; whose first row is rb or more
     mov [bz_lr1], bl
-    pop ax                      ; 137.25.6.11: the SLICE moved (a lane entered
-    cmp ax, [bz_lr0]            ; or left it, not merely the range) - every
-    je .rsl                     ; family's STEP runs next and schedules the
-    mov byte [bz_fwall], 1      ; turns of the lanes now in it
-.rsl:
     xor bx, bx                  ; 137.19.10: every lane of the new slice whose
     mov bl, [bz_lr0]            ; rows did not meet the LAST range has ENTERED:
 .mk:                            ; marked - and only the slice's two ENDS can

@@ -12,7 +12,8 @@
 ;       inc bx
 ;       loop .l
 ;
-; xx_recp the same off BP, for a hook whose BX is busy.
+; xx_recp the same off BP, for a hook whose BX is busy (BZ_FWALKP hands the
+; list in BP).
 ; =============================================================================
 
 ; BZ_FWALK name: DI = the slot's bytes (bz_fsl + BZF_SLOT slot) -> ES = the
@@ -32,6 +33,23 @@
     mov bl, [bz_fls + bx]
     xor bh, bh
     add bx, bz_flst
+    ret
+%endmacro
+
+; BZ_FWALKP name: as BZ_FWALK, the list in BP (DS: a read is [ds:bp]).
+; Clobbers BX.  Preserves all else.
+%macro BZ_FWALKP 1
+%1:
+    mov es, [bz_cseg]
+    mov bx, di
+    sub bx, bz_fsl
+    shr bx, 1
+    shr bx, 1
+    mov cl, [bz_fls + 1 + bx]
+    xor ch, ch
+    mov bl, [bz_fls + bx]
+    xor bh, bh
+    lea bp, [bx + bz_flst]
     ret
 %endmacro
 
@@ -68,13 +86,14 @@
 
 ; -----------------------------------------------------------------------------
 ; THE WAKE (SPEC.md 137.25.6.11): a family that schedules its STEP writes the
-; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step).  Between, the
-; engine does not call it (bz_fstp) - unless a play starts, a respawn, the
-; walk's slice moves or the material changes, when every STEP runs.  A STEP
-; that schedules finds the nearest of its timers' next flips in bz_fwkk
-; (BZ_FTNEXT: a timer counts only when its lane is in the walk's slice or its
-; cell in the window - a flip anywhere else marks nothing and refills nothing),
-; and a CELL or CONTACT that changes what the STEP must watch writes 0.
+; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step; at most 4000h
+; ahead, which is "nothing due").  Between, the engine does not call it
+; (bz_fstp) - unless a respawn or a changed material forces every STEP.  A
+; wake NEVER depends on the walk's slice or on the window (the engine forces
+; nothing when either moves): a STEP that schedules takes the nearest of ALL
+; its timers' next turns (a turn off the screen marks nothing, bz_fmark's
+; slice test, and costs the one call), and a CELL or CONTACT that changes
+; what the STEP must watch writes 0.
 ; -----------------------------------------------------------------------------
 
 ; BZ_FSETWK name: DI = the slot's bytes, AX = the wake -> bz_fwk.  Preserves all.
@@ -86,21 +105,7 @@
     shr bx, 1
     shr bx, 1
     mov [bz_fwk + bx], ax
-    pop bx
-    ret
-%endmacro
-
-; BZ_FTNEXT name, ON, MASK, TT: a timer's next turn into bz_fwkk - the
-; engine's bz_ftnext (bzfam.inc, far through bz_ftnp, which bz_fstp points;
-; one copy for every family), told where the record keeps ON and MASK (SEED
-; the byte after MASK) and TT (0 a popspike's timer, 1 a turntable's).  ES:SI
-; = the record, DL its element.  Preserves all but AX.
-%macro BZ_FTNEXT 4
-%1:
-    push bx
-    mov ax, %2 | %4 << 8
-    mov bx, %3
-    call far [bz_ftnp]
-    pop bx
+    mov byte [bz_fwd], 1        ; (137.25.6.11.1: the earliest wake stale - a
+    pop bx                      ; CELL's or a CONTACT's; a STEP's is read back)
     ret
 %endmacro
