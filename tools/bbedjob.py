@@ -85,6 +85,7 @@ def palette(src):
 
 
 BLEND_KEYS = ("regions", "lines", "seam", "px", "cards", "x0", "y0")
+NOOCC_KEYS = ("stmt", "why", "note", "all")
 
 
 def warning(w):
@@ -92,6 +93,9 @@ def warning(w):
     lines and seam pixels with the picture's origin they were measured at (SPEC.md 137.58.18), for the window"""
     out = {k: w[k] for k in ("kind", "msg", "line", "cell", "accepted")}
     out.update({k: w[k] for k in BLEND_KEYS if k in w})
+    if w["kind"] in ("noocclude", "noocclude-stale"):   # SPEC.md 137.53.1: its statement's line and every cell,
+        out.update({k: w[k] for k in NOOCC_KEYS if k in w})     # for the window's highlight and its fix
+        out["cells"] = [list(k) for k in w.get("cells", ())]
     return out
 
 
@@ -110,8 +114,8 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
             if M.is_map(text):                  # a pathway: its pads' courses with the extra ones (137.58.20)
                 c = M.compile_map(text, path)
             else:
-                c = B.compile_course(text, path, occluders=False)
-            break
+                c = B.compile_course(text, path, occluders=False, strict=B.KIT_LAX)   # (a warning never stops
+            break                                                                    # the picture, 137.53.1)
         except B.CourseError as e:
             m = re.search(r":(\d+): gap bands nothing", str(e))
             lines = text.split("\n")
@@ -353,7 +357,7 @@ def occluders(path, out, name=None, pic_y0=None):
         text = f.read()
     refused = None
     try:
-        c = B.compile_course(text, name or path, occluders=True)
+        c = B.compile_course(text, name or path, occluders=True, strict=B.KIT_LAX)
     except B.CourseError as e:
         c = partial_course(e)                   # SPEC.md 137.58.46: a refusal AFTER the cut still shows the cut
         if c is None:

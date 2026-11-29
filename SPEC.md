@@ -300363,8 +300363,10 @@ to, and seems simple."*
   out every reach position whose cell is in a `noocclude` shape; a ball there
   is drawn whole but for AV's model, which costs no record. The gate's flags
   and the merge's queries keep the whole reach (a superset, as before).
-- **Refused** on the start's cell and on every `way`'s: the ball is there in
-  play. The shape is whole cells (no `half` or `quarter`), any number of
+- **Never refused** for where it is (137.53.1, 2026-11-29; it was refused on
+  the start's cell and on every `way`'s until then): on the ball's path it
+  WARNS, and where it does nothing it is a NOTE. The shape is whole cells (no
+  `half` or `quarter`, still refused: the grammar), any number of
   statements.
 - **The proofs** (item 5's composites, item 15's completeness and WRONG-HIDE)
   pass the shape's cells over - and so (2026-11-23) does 137.18.5.4's
@@ -300386,6 +300388,86 @@ take-off carries. The bound of what that could save, MEASURED by taking every
 VOID position two or more cells from any solid cell out of the cut altogether:
 ROLL 1,116 -> 1,083 (3%), PEAK 1,356 -> 1,310 (3%), FIRST 68 -> 61. A speed
 model could only save less: not built.
+
+#### 137.53.1 A warning, never a refusal; shown, and fixed in one click (the owner, 2026-11-29)
+
+The owner, editing LODE: *"After some editing, it started spitting out an
+error about occlusion - some of the noocclude occlusion is 'on the path'.
+Occlusion should never block a builder build. Things with noocclude occlusion
+that have since been removed, or moved around, or had something added in
+front of them should be able to be selected/removed from the warning (or
+better yet, shown), rather than giving a vague 'square' that I can't even
+find on the ISO occlusion screen."* Their edits moved the route through
+`noocclude rect 34 28 36 35`, and the compile refused at the first way in it,
+(34, 30).
+
+- **No noocclude problem refuses a compile.** `bbcourse.noocc_lint` runs
+  after the route is known (`_course_limit`) and raises, through
+  137.58.4's warnings (`_visual`, `c.warnings`, `accept`):
+  - **`noocclude`** (a WARNING), one per statement that names a cell the
+    ball is at in play: the start, a way, a flag, the cup, a GOAL cell, or a
+    cell the autopilot's ball crosses on its route (`c.route_cells`: the
+    arrows' run, or the hopping planner's route played again; kept only for a
+    course that says `noocclude`). What it costs, in its words: a ball there
+    is drawn whole, IN FRONT of any wall, pillar or prop that should hide it.
+  - **`noocclude-stale`** (a NOTE), one per statement that names cells where
+    it does nothing (`noocc_idle`, at the cut): no reached ball position is
+    in the cell ("no ball can be there": a wall or the void stands there now),
+    or the cutter's own test (`_occluders`, that cell's positions alone) lays
+    no occluder pixel over any of them ("nothing stands in front of a ball
+    there": the occluder it was written for is gone or has moved). AV's model
+    (137.29) is not consulted, so a cell only AV would hide anyway is kept,
+    the author's word standing. A cell on the path where the statement does
+    nothing is the note's, not the warning's: a ball drawn whole there loses
+    nothing. A note is listed and never refused, under `--strict` and a
+    course's `strict` too (`vis_settle`); the builder lists it as a note, not
+    counted among the warnings.
+- **The warning carries** its statement's `line`, `stmt` (the same), and
+  `cells`, every one (its words name the first `NOOCC_SHOW` = 6, each with
+  why: "a way, the route"), and `why` per cell; a note `note` and `all` (no
+  cell of the statement does anything). `accept noocclude [X Y]` keeps one
+  (X Y a cell of it); `--strict` and `strict` refuse an unaccepted
+  `noocclude` as any warning. `_visual` outside a compile's warnings would
+  refuse, so `noocc_lint` says nothing there instead.
+- **The builder never stops on one.** The check job reports them;
+  `bbedjob.warning` carries `stmt`, `cells`, `why`, `note` and `all` to the
+  window. The picture job compiles with `strict=KIT_LAX` (its picture and its
+  occluder cut), so no warning - this or any - stops the picture, a course's
+  own `strict` included; the check job keeps strict's refusal.
+- **Shown** (`bbedit.noocc_warning`, `_draw_noocc`): picking the warning in
+  the problems list or the checks list selects its statement (its `line`)
+  and lights its cells in BOTH views - in Plan each cell outlined and hatched,
+  in Iso each cell's top outlined and stippled over the picture, at the
+  picture job's origin, the corners at the cell's own heights (the void at
+  its lowest neighbour's), as 137.58.18 draws a blend seam - orange for a
+  warning, pale blue for a note. A strict check's refusal of one is matched
+  to the picture job's warning for the same statement. A click on the view
+  clears it.
+- **Fixed in one click** (`bbedit.noocc_fix`, `Document.noocclude_without`):
+  the bar under the problems list offers **Take these N cells out of this
+  noocclude** (a note whose every cell is idle: **Remove this noocclude**).
+  It is one checked edit, one undo step, on that ONE statement: what is left
+  written as the fewest `noocclude rect` / `noocclude tile` lines at its place
+  (its comment kept on the first), nothing left and the line goes; every
+  other `noocclude` line, its comment and its order, is untouched (the
+  occluder view's `set_noocclude`, 137.58.32, rewrites them all).
+- **MEASURED** on the owner's LODE (their file, with `masks banded` added:
+  as it stands it is refused for 290 - 296 occluder masks, over the 256 one
+  table holds, an ERROR whose fix the builder already offers, 137.58.45): it
+  builds, 1,301 records, with NO `noocclude` warning and 39 stale notes over
+  323 cells - (34, 30), the cell the compile refused at, among them: the
+  statement the owner was stopped for did nothing there. Every note's fix
+  taken (bottom up) and the course compiled again: the rule's records
+  IDENTICAL.
+- **What the shipped courses raise** (MEASURED on the host, the four that say
+  `noocclude`, compile cache off): **MILL one warning** - line 269's
+  `noocclude rect 22 49 23 53` names (22, 49), which the autopilot's ball
+  crosses on its route with an occluder in front: REPORTED to the owner, not
+  accepted - and 5 notes over 20 cells; CASTL 6 notes over 8 cells; LODE 36
+  notes over 347 cells; ROLL 2 notes over 16 cells. None refuses but MILL's
+  warning under `--strict`; `--selfcheck` REPORTS a `noocclude` warning and
+  does not refuse it (`STRICT_SKIP`, as 137.58.18's blend).
+- **The row** `bbnoocc` (soak, `tests/unit/t_bbnoocc.py`).
 
 ### 137.54 TEST COURSES: courses the rows play, in the test build alone (the owner, 2026-11-19)
 
@@ -301251,7 +301333,9 @@ structure (137.22). It is a WARNING when it is about what the player SEES:
   hidden behind an archway (137.39) or a hump (137.44) for too long;
 - the visibility audit (137.15.10.4) - marks and tube mouths under their
   share, the ball hidden over 0.5 s on the route - which only reports today;
-- the BLEND check (137.58.6), new.
+- the BLEND check (137.58.6), new;
+- a `noocclude` on the ball's path, and a stale one as a NOTE (137.53.1,
+  2026-11-29: they were refusals).
 
 Warnings never block a save, a Test Roll, a build or an add-to-the-game,
 and the Makefile never passes `--strict`: the game ships courses with
@@ -302355,7 +302439,7 @@ moved it, where it ran off a narrow view; tools/bbedocc.py):
   names a record (its owner cell and rail, row and top, the cells whose ball it hides, the cells it flags), and a
   flagged or noocclude cell. A click selects a record (filled and ringed) and the inspector offers **Don't hide
   the ball here (noocclude N cells)** for the cells it hides - the start's and the route points' left out, as
-  137.53 refuses them - written by `Document.set_noocclude` through the window's checked edit: every `noocclude`
+  137.53.1 warns on them - written by `Document.set_noocclude` through the window's checked edit: every `noocclude`
   rewritten as the fewest `noocclude rect`/`tile` lines at the first one's place, one undo step. A click on a
   noocclude cell offers **Hide the ball here again** and **Remove every noocclude**. The picture is cut again.
 - **Shade: why** (also turned on, in Iso, by clicking a `shade` warning in the problems or checks list): the IN

@@ -3833,14 +3833,16 @@ class App(object):
             r = self.check["result"]
             if not r.get("ok") and r.get("error") and r.get("error") != a["error"]:
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
-            for w in r.get("warnings", []):
+            for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 137.53.1 - is listed as one)
                 shown.add(_wkey(w["msg"]))
-                out.append(("acc" if w["accepted"] else "warn", ("accepted: " if w["accepted"] else "") + w["msg"],
+                out.append(("acc" if w["accepted"] or w.get("note") else "warn",
+                            ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
         for w in a.get("warnings", []):         # SPEC.md 137.58.62: the cheap check's, at once (a sunk wall, a
             if _wkey(w["msg"]) not in shown:    # rail with nothing to rail) - the full check's own once it reports
                 shown.add(_wkey(w["msg"]))
-                out.append(("acc" if w["accepted"] else "warn", ("accepted: " if w["accepted"] else "") + w["msg"],
+                out.append(("acc" if w["accepted"] or w.get("note") else "warn",
+                            ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
         if self.pic and self.pic.get("text") == self.doc.text():
             for m in self.pic["meta"]["marks"]:
@@ -3962,6 +3964,7 @@ class App(object):
         if iid:
             s = [iid]
             line, cell, raw = self.prob_rows[s[0]]
+            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 137.53.1: its cells, lit in both views
             if line:                            # SPEC.md 137.58.38: the part on the plan and in the inspector
                 self.nb.select(0)
                 self.hilite = cell
@@ -3973,6 +3976,7 @@ class App(object):
         if iid:
             s = [iid]
             line, cell, raw = self.check_rows[s[0]]
+            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 137.53.1: its cells, lit in both views
             if line:
                 self.nb.select(0)
                 self.hilite = cell
@@ -3982,7 +3986,7 @@ class App(object):
     def _show_fix(self, err, line, src=None):
         """SPEC.md 137.58.38: under the problems list, a picked ERROR's explanation in full and - where FIXES knows
         the obvious way out - a button that takes it, as one checked edit"""
-        fix = fix_for(err, line, self.doc) if err else None
+        fix = (fix_for(err, line, self.doc) or noocc_fix(self.noocc_warning(err))) if err else None
         if not err:
             self._hide_fix()
             return
@@ -4012,12 +4016,63 @@ class App(object):
             return
         label, fn = f
         self.sel, self.sels = None, []
+        self.hl_noocc = None                    # (SPEC.md 137.53.1: the cells it lit are fixed)
         if self._edit(fn, self.doc) is not None:
             self._msg("%s: done (one undo step)" % label)
 
     def _show_cell(self, cell):
         self.hilite = cell
         self._redraw()
+
+    def noocc_warning(self, raw):
+        """SPEC.md 137.53.1: the noocclude warning (or note) a problem row's text RAW is - its own, or a check's
+        refusal of it under strict (then the picture job's, never strict, stands in: the same statement) - from
+        the last check or picture of the text as it stands; None for any other row"""
+        import re
+        if not raw:
+            return None
+        raw = raw[len("accepted: "):] if raw.startswith("accepted: ") else raw
+        m = re.search(r":(\d+): noocclude on line (\d+) ", raw)
+        if not m:
+            return None
+        ws = []
+        for got in (self.check, self.pic):
+            if got and got.get("text") == self.doc.text():
+                ws += (got.get("result") or got.get("meta") or {}).get("warnings") or []
+        ws = [w for w in ws if w.get("kind") in ("noocclude", "noocclude-stale") and w.get("cells")]
+        stale = " does nothing at " in raw
+        return next((w for w in ws if raw.startswith(w["msg"])), None) or next(
+            (w for w in ws if w.get("stmt") == int(m.group(2)) and (w["kind"] == "noocclude-stale") == stale), None)
+
+    def _draw_noocc(self, c, view):
+        """SPEC.md 137.53.1: the picked noocclude warning's cells lit - in Plan each cell outlined and hatched, in
+        Iso each cell's top outlined where the picture drew it (137.58.18's way: over the picture, at its origin)
+        so they can be found on the occluder screen; orange for a warning, pale blue for a stale note"""
+        w = getattr(self, "hl_noocc", None)
+        if not w:
+            return
+        ink = "#9ad0ff" if w.get("note") else "#ff8a1e"
+        a = self.doc.analysis()
+        if view == "plan":
+            s = CELL * self.zoom
+            for (x, y) in w["cells"]:
+                px, py = self._cpx(x, y)
+                c.create_rectangle(px + 1, py + 1, px + s - 1, py + s - 1, outline=ink, width=max(2, s / 8))
+                for f in (.5, 1.0, 1.5):
+                    c.create_line(px + max(0, f - 1) * s, py + min(f, 1) * s, px + min(f, 1) * s,
+                                  py + max(0, f - 1) * s, fill=ink, width=max(1, s / 14))
+            return
+        if not self.pic or not getattr(self, "iso_scale", None):
+            return
+        meta = self.pic["meta"]
+        kx, ky = self.iso_scale
+        for (x, y) in w["cells"]:
+            pts = []
+            for (dx, dy) in noocc_corners():
+                z = 8 * (cell_corner(a, (x, y), dx, dy) - a.get("zbase", 0))
+                gx, gy = 16 * (x + dx), 16 * (y + dy)
+                pts += [(gx - gy + meta["x0"]) * kx, ((gx + gy) / 2.0 - z + meta["y0"]) * ky]
+            c.create_polygon(*pts, outline=ink, fill=ink, stipple="gray25", width=max(2, kx * 1.5))
 
     # -- jobs -----------------------------------------------------------------
     def _schedule_jobs(self):
@@ -4545,6 +4600,7 @@ class App(object):
                           "An empty course: drag across the grid to choose an area, then choose Floor on the "
                           "left and press Add.", width=600)
         self._draw_blends(c, "plan")
+        self._draw_noocc(c, "plan")              # (SPEC.md 137.53.1: the picked noocclude warning)
 
     def _draw_iso(self):
         c = self.cv
@@ -4588,6 +4644,7 @@ class App(object):
         self.occ.draw(c)
         self.kitv.draw(c)
         self._draw_blends(c, "iso")
+        self._draw_noocc(c, "iso")
 
     # -- the gap band (SPEC.md 137.58.21, 137.57) --------------------------------
     def _gaps_toggled(self):
@@ -4773,7 +4830,7 @@ class App(object):
         if self.view.get() == "iso" and self.occ.press(e):   # the occluder overlay's click (137.58.32)
             return
         cell = self._cell_at(e)
-        self.hilite = None
+        self.hilite = self.hl_noocc = None
         if cell is None:
             return
         a = self.doc.analysis()
@@ -5300,6 +5357,38 @@ def fix_for(err, line, doc):
         if m:
             return label.format(*m.groups()), (lambda d, fn=fn, m=m: fn(d, line, m) or True)
     return None
+
+
+def noocc_fix(w):
+    """SPEC.md 137.53.1: a noocclude warning's (or stale note's) way out -> (the button's words, fn(doc)) taking
+    exactly its cells out of its one statement (Doc.noocclude_without), or None for W None"""
+    if not w or not w.get("cells") or not w.get("stmt"):
+        return None
+    cells = [tuple(k) for k in w["cells"]]
+    n = len(cells)
+    label = ("Remove this noocclude (it does nothing)" if w.get("note") and w.get("all") else
+             "Take %s cell%s out of this noocclude" % ("the" if n == 1 else "these %d" % n, "" if n == 1 else "s"))
+    return label, (lambda d, ln=w["stmt"], cs=cells: d.noocclude_without(ln, cs) or True)
+
+
+def noocc_corners():
+    """a cell top's four corners in drawing order (dx, dy): back, right, front, left"""
+    return ((0, 0), (1, 0), (1, 1), (0, 1))
+
+
+def cell_corner(a, cell, dx, dy):
+    """the height (units, as written) of CELL's top at corner (DX, DY), 0 or 1 each, from the analysis A: a plane
+    through its edge mid-heights (a ramp's corner exactly); a cell with no top (the void) at the lowest
+    neighbour's height, else the course's base"""
+    d = a["cells"].get(cell)
+    if d is None:
+        hs = [a["cells"][k]["hmin"] for k in ((cell[0] + i, cell[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+              if k in a["cells"]]
+        return min(hs) if hs else a.get("zbase", 0)
+    e = d.get("edges") or {}
+    if not e:
+        return d["h"]
+    return e["+x" if dx else "-x"] + e["+y" if dy else "-y"] - d["h"]
 
 
 def _clip(poly, k, side):
