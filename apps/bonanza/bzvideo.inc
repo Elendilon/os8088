@@ -870,7 +870,10 @@ BZ_CL_BL    equ 80h             ; a FLASH frame (BLINK4, every 4th): no ball
 ; shadow when it is drawn this frame (bz_snv: AND only), then the ball's
 ; sprite - each clipped to the box (bz_blit).  The occluders are laid after
 ; every box is composed, once a frame (bz_occ), and the slab over the ball
-; after them (bz_pover).  DS = ours.  Preserves all.
+; after them (bz_pover).  DS = ours.  Preserves CX, SI and DS - the compose
+; loop's two registers and its segment - and leaves ES = ours; nothing else
+; (the 2026-11-28 speed pass: eight more words a box were pushed and popped
+; for a caller that reads none of them).
 ;
 ; SPEC.md 137.9 item 1, no MUL anywhere.  THE FILL runs COLUMN-MAJOR: down one
 ; word column the map entry changes only every 8 lines, so each block's run of
@@ -888,19 +891,11 @@ BZ_CL_BL    equ 80h             ; a FLASH frame (BLINK4, every 4th): no ball
 ; the course part from the first run to the last (ROWB is read there, as
 ; bz_col reads it: 137.10.6.4).
 bz_boxc:
-    ; STKBALANCE-OK: nine pushes at the entry, nine pops at .nob, and between
-    ; them a `push si` the fill pops at .filled and the whole blocks' `push bp`
-    ; (.last pops it) - balanced on every path, but the walk cannot pair them
-    ; across bz_frun, whose computed jump it does not follow.
-    push ax
-    push bx
+    ; STKBALANCE-OK: one push at the entry (CX) and its pop at .nob, and
+    ; between them a `push si` the fill pops at .filled and the whole blocks'
+    ; `push bp` (.last pops it) - balanced on every path, but the walk cannot
+    ; pair them across bz_frun, whose computed jump it does not follow.
     push cx
-    push dx
-    push si
-    push di
-    push bp
-    push es
-    push ds
     push ds
     pop es                      ; ES = ours: the buffer
     ; --- the course: a block row at a time, down each word column ---
@@ -1007,15 +1002,7 @@ bz_boxc:
     mov di, [bz_smsk]
     call bz_blit
 .nob:
-    pop ds
-    pop es
-    pop bp
-    pop di
-    pop si
-    pop dx
     pop cx
-    pop bx
-    pop ax
     ret
 .bq:
     cmp byte [bz_hidn], 0       ; hidden: nothing
@@ -1184,12 +1171,19 @@ bz_frun:
 ; words and a byte a row (`lodsw / and / or / stosw`), and the shadow whole
 ; across the same with AND alone; a sprite or a shadow clipped across, the
 ; byte path (clipped at the box's top or foot alone, still the word path).
+; A ROLL AT SHIFT 0 (the 2026-11-28 speed pass) takes two words a row and no
+; byte: its mask is the part's first (BZ_BAL_MASKOFF), whose 16 pixels are a
+; row's first four bytes - the fifth is FFh in every row, and a frame holds
+; bits only where its mask is clear (SPEC.md 137.3), so the byte's AND and OR
+; write back what they read.
 ; DS = ES = ours.  Preserves all but AX, BX, CX, DX, DI, BP.
 bz_blit:
     cmp byte [bz_vga], 0        ; THE VGA: planar pairs at 8-pixel words, from
     je .c                       ; the converted copies (137.46.5), the part's
     BZ_VCALL BZV_BLIT
     ret
+.gen0:                          ; (the fast path's four tests reach the clip by
+    jmp .gen                    ; a short jump: a far one cost each 12 clocks)
 .c:
     push si
     mov bp, bx                  ; BP = the frame's distance (0: none)
@@ -1200,17 +1194,17 @@ bz_blit:
     ; and BP as they came.
     mov bx, ax
     sub bx, [si + 2]            ; y - y0: the sprite's first line in the box
-    jl .gen
+    jl .gen0
     mov cx, [si + 6]
     sub cx, bx
     cmp cx, dx
-    jl .gen                     ; (its foot is under the box's)
+    jl .gen0                    ; (its foot is under the box's)
     mov cx, [bz_px]
     shr cx, 1
     shr cx, 1
     sub cx, [si]
     sub cx, [si]                ; bc - 2 x0: its first byte in the box's lines
-    jl .gen
+    jl .gen0
     shl bx, 1
     shl bx, 1
     shl bx, 1                   ; x 8, the buffer's stride
@@ -1218,47 +1212,44 @@ bz_blit:
     add cx, BZ_BAL_RB + 1       ; bc - 2 x0 + RB <= 2 w, in words (RB is odd)
     shr cx, 1
     cmp cx, [si + 4]
-    ja .gen
+    ja .gen0
     add bx, [si + 8]
     mov si, di                  ; SI = the mask's row 0
     mov di, bx                  ; DI = the buffer's byte
     mov bx, bp
     or bx, bx
     js .cwhole                  ; (wave 9: the pickup CUE, BX bit 15)
+    jz .ashd                    ; (the shadow: DX rows, AND only)
+    cmp si, BZ_BAL_MASKOFF      ; the roll at shift 0: two words a row
+    jne .wds
     mov ds, [bz_bseg]           ; DS = the ball part from here
-    jz .awhole                  ; (the shadow: DX rows, AND only)
     mov cx, dx
-    jmp .wgo
-    ; wave 9 (SPEC.md 137.25.19): THE PICKUP CUE, the ball whole in its box
-    ; (bz_boxc's .bq: BX = the frame's distance + 8000h; DS still ours).  With
-    ; the SPARKLES, THE BALL FIRST - the ordinary loop, a copy here - then
-    ; three 2 x 2 pairs XORed over it (two places are on its face), each at
-    ; its place's entry for the sprite's shift s (bz_spq: the place's four in
-    ; the card's table, bz_cuef's): a byte offset from the sprite's first byte
-    ; and the word's first line's mask (the second's the same, or on the
-    ; Hercules rotated 2) - two loads and two XORs a pair, a copy for each
-    ; card, no transform, no clip, no arithmetic but 3 s once.  Without them
-    ; the ordinary loop.  A clipped sprite (.gen) draws no sparkles; the
-    ; FLASH (BLINK4) is bz_boxc's, before any clip, so a clipped ball blinks
-    ; too.
-.cwhole:
-    and bh, 7Fh                 ; BX = the frame's distance
-    test byte [bz_clook], BZ_CL_SP
-    jz .cf
-    ; THE BALL FIRST - the ordinary loop, here - then
-    ; the sparkles XORed over it: where a place is outside the silhouette the
-    ; result is the same as before the ball (the mask keeps the box there and
-    ; the frame is 0), and a place on the face XORs the ball's own pixels
-    push di
-    mov cx, dx                  ; (BZ_BAL_ROWS: bz_boxc's .bd's)
-    mov ds, [bz_bseg]
     dec bx
-    dec bx
-    mov dx, BZ_BOXW * 2 - BZ_BAL_RB
-.ow:
+    dec bx                      ; (the frame's word behind SI: no displacement)
+.w0:
+    lodsw                       ; the mask (a set bit keeps the box)...
+    and ax, [es:di]
+    or ax, [bx + si]            ; ...and the frame, pre-ANDed (SPEC.md 137.3)
+    stosw
     lodsw
     and ax, [es:di]
     or ax, [bx + si]
+    stosw
+    inc si                      ; (the fifth byte: the box's own)
+    add di, byte BZ_BOXW * 2 - BZ_BAL_RB + 1
+    loop .w0
+    jmp short .ds
+.wds:
+    mov ds, [bz_bseg]           ; DS = the ball part from here
+    mov cx, dx
+.wgo:                           ; (the clip's whole-across rows come in here)
+    dec bx
+    dec bx                      ; (the frame's word behind SI: no displacement)
+    mov dx, BZ_BOXW * 2 - BZ_BAL_RB
+.whole:
+    lodsw                       ; the mask (a set bit keeps the box)...
+    and ax, [es:di]
+    or ax, [bx + si]            ; ...and the frame, pre-ANDed (SPEC.md 137.3)
     stosw
     lodsw
     and ax, [es:di]
@@ -1269,45 +1260,87 @@ bz_blit:
     or al, [bx + si + 1]
     stosb
     add di, dx
-    loop .ow
+    loop .whole
+    or bp, bp                   ; (the cue's sparkles follow its rows: BP bit 15)
+    js .spark
+.ds:
+    push es
+    pop ds                      ; DS = ours
+.out:
+    pop si
+    ret
+.ashd:
+    mov ds, [bz_bseg]           ; THE SHADOW: AND only, two words and a byte a
+.awhole:                        ; row (the clip's whole-across rows come in here)
+    lodsw
+    and [es:di], ax
+    inc di
+    inc di
+    lodsw
+    and [es:di], ax
+    inc di
+    inc di
+    lodsb
+    and [es:di], al
+    add di, byte BZ_BOXW * 2 - BZ_BAL_RB + 1
+    dec dx
+    jnz .awhole
+    jmp short .ds
+    ; wave 9 (SPEC.md 137.25.19): THE PICKUP CUE, the ball whole in its box
+    ; (bz_boxc's .bq: BX = the frame's distance + 8000h; DS still ours).  With
+    ; the SPARKLES, THE BALL FIRST - the ordinary rows, which come back to
+    ; .spark (BP keeps bit 15) - then three 2 x 2 pairs XORed over it (two
+    ; places are on its face), each at its place's entry for the sprite's
+    ; shift s (bz_spq: the place's four in the card's table, bz_cuef's): a
+    ; byte offset from the sprite's first byte and the word's first line's
+    ; mask (the second's the same, or on the Hercules rotated 2) - two loads
+    ; and two XORs a pair, no transform, no clip, no arithmetic but 3 s once.
+    ; Without them the ordinary rows alone.  A clipped sprite (.gen) draws no
+    ; sparkles; the FLASH (BLINK4) is bz_boxc's, before any clip, so a clipped
+    ; ball blinks too.
+.cwhole:
+    and bh, 7Fh                 ; BX = the frame's distance
+    test byte [bz_clook], BZ_CL_SP
+    jz .cf
+    push di                     ; (the sprite's first byte: .spark's)
+    jmp short .wds
+.cf:
+    mov bp, bx                  ; (no sparkles: the flash frame draws no ball,
+    jmp short .wds              ; bz_boxc's .bq)
+    ; THE SPARKLES, over the ball: where a place is outside the silhouette the
+    ; result is the same as before the ball (the mask keeps the box there and
+    ; the frame is 0), and a place on the face XORs the ball's own pixels.
+    ; ONE copy of the three pairs for both cards (the 2026-11-28 speed pass
+    ; paid for its rows with the second copy's bytes): the second line's mask
+    ; is the first's rotated by CL, 0 or the Hercules' 2.
+.spark:
     push es
     pop ds                      ; DS = ours
     pop di
-    mov cx, [bz_px]
-    and cx, 3
-    mov ax, cx
+    mov dx, [bz_px]
+    and dx, 3
+    mov ax, dx
     shl ax, 1
-    add cx, ax                  ; CX = 3 s, the shift's entry in a place's
+    add dx, ax                  ; DX = 3 s, the shift's entry in a place's
     xor bx, bx
-    cmp byte [bz_herc], 0
-    jne .sph
-%macro BZ_SPK3 1                ; the three pairs: 1 the Hercules'
- %assign %%k 0
- %rep 3
-    mov si, [bz_spq + 2 * %%k]  ; sparkle k's place (the card's)...
-    add si, cx                  ; ...its entry for the shift
+    xor cx, cx
+    cmp [bz_herc], cl
+    je .sp0
+    mov cl, 2
+.sp0:
+%assign BZ_SPK 0
+%rep 3
+    mov si, [bz_spq + 2 * BZ_SPK] ; sparkle k's place (the card's)...
+    add si, dx                  ; ...its entry for the shift
     lodsb
     mov bl, al                  ; BX = the byte
     lodsw
     xor [bx + di], ax           ; the first line's pixels...
-  %if %1
-    ror ax, 1                   ; (the Hercules: pixel j + 1)
-    ror ax, 1
-  %endif
+    ror ax, cl                  ; (the Hercules: pixel j + 1)
     xor [bx + di + BZ_BOXW * 2], ax ; ...and the second's
-  %assign %%k %%k + 1
- %endrep
-%endmacro
-    BZ_SPK3 0
-    jmp short .spe
-.sph:
-    BZ_SPK3 1
-.spe:
-    jmp .out                    ; (DS is ours)
-.cf:
-    mov cx, dx                  ; CX = the rows
-    mov ds, [bz_bseg]           ; (the flash frame draws no ball: bz_boxc's
-    jmp .wgo                    ; .bq)
+ %assign BZ_SPK BZ_SPK + 1
+%endrep
+    jmp .out
 .gen:
     mov [bz_bly], ax
     mov [bz_blm], di
@@ -1383,30 +1416,12 @@ bz_blit:
     mov ds, [bz_bseg]           ; DS = the ball part from here
     or bx, bx
     jz .andonly
-    and bh, 7Fh                 ; (wave 9: a clipped sprite draws no cue)
+    and bh, 7Fh                 ; (wave 9: a clipped sprite draws no cue, so
+    mov bp, bx                  ; BP's bit 15 goes too: .whole's end reads it)
     cmp cx, BZ_BAL_RB
     jne .clip
-    mov cx, dx                  ; WHOLE ACROSS (any rows): two words and a byte a row
-.wgo:
-    dec bx
-    dec bx                      ; (the frame's word behind SI: no displacement)
-    mov dx, BZ_BOXW * 2 - BZ_BAL_RB
-.whole:
-    lodsw                       ; the mask (a set bit keeps the box)...
-    and ax, [es:di]
-    or ax, [bx + si]            ; ...and the frame, pre-ANDed (SPEC.md 137.3)
-    stosw
-    lodsw
-    and ax, [es:di]
-    or ax, [bx + si]
-    stosw
-    lodsb
-    and al, [es:di]
-    or al, [bx + si + 1]
-    stosb
-    add di, dx
-    loop .whole
-    jmp .ds
+    mov cx, dx                  ; WHOLE ACROSS (any rows): two words and a byte
+    jmp .wgo                    ; a row, the loop above
 .clip:
     mov bp, BZ_BOXW * 2         ; A CLIPPED SPRITE: CX bytes of DX rows
     sub bp, cx                  ; BP = the buffer's step after a row's bytes
@@ -1428,21 +1443,7 @@ bz_blit:
 .andonly:
     cmp cx, BZ_BAL_RB           ; THE SHADOW: AND only.  Unclipped across, two
     jne .aclip                  ; words and a byte a row (any rows: the row's
-.awhole:                        ; bytes are what the word path saves)
-    lodsw
-    and [es:di], ax
-    inc di
-    inc di
-    lodsw
-    and [es:di], ax
-    inc di
-    inc di
-    lodsb
-    and [es:di], al
-    add di, byte BZ_BOXW * 2 - BZ_BAL_RB + 1
-    dec dx
-    jnz .awhole
-    jmp short .ds
+    jmp .awhole                 ; bytes are what the word path saves), above
 .aclip:
     mov bp, BZ_BOXW * 2         ; ...clipped across: CX bytes of DX rows
     sub bp, cx
@@ -1459,13 +1460,7 @@ bz_blit:
     add di, bp
     dec dx
     jnz .arow
-    jmp short .ds
-.ds:
-    push es
-    pop ds                      ; DS = ours
-.out:
-    pop si
-    ret
+    jmp .ds
 
 ; AX (signed) clamped to 0 .. 255 -> AL (SPEC.md 137.15.5.1: the clamps keep
 ; the byte compares exact for ANY ball position).  Inline: the walk's every
@@ -1516,22 +1511,19 @@ bz_blit:
 ; would lay - for an AIRBORNE ball, or OCCG - some GROUNDED ball in the cell
 ; does - for a grounded one, or a harness POKED the ball, bz_pokd, when the window is behind
 ; until the next step and the pass runs ungated, which lays what the rule
-; lays, the flag being only a saving).  DS = ours.  Preserves all.
+; lays, the flag being only a saving).  DS = ours.  Preserves CX, SI and DS
+; (the compose loop's: a harness's red arm runs the pass inside it) and leaves
+; ES = ours; nothing else (the 2026-11-28 speed pass, as bz_boxc).
 bz_occ:
     cmp byte [bz_ogate], 0
     jne .gate
     ret
 .gate:
-    push ax
     inc word [bz_nocf]
-    push bx
     push cx
-    push dx
     push si
-    push di
-    push bp
     push ds
-    push es
+    pop es                      ; ES = ours, for the pass and after it
     mov bx, [bz_wtop]           ; the lines: [max(py, top), min(py + 16, top
     mov ax, [bz_py]             ; + BZ_LINES))
     cmp ax, bx
@@ -1618,8 +1610,6 @@ bz_occ:
     add ax, [bz_sb]
     add ax, [bz_osbias]
     mov [bz_ozk], ax
-    push ds
-    pop es                      ; ES = ours
     mov ds, [bz_mseg]           ; DS = the course's PICTURE part (137.30.5: occluders, map, blocks)
     call bz_otbk                 ; (CH: the first block row's band's kt)
 .brow:
@@ -1755,15 +1745,10 @@ bz_occ:
 .amod:
     call bz_amodel              ; SPEC.md 137.29: the model, in a VOID cell
 .out:
-    pop es
-    pop ds
-    pop bp
-    pop di
+    push es
+    pop ds                      ; DS = ours
     pop si
-    pop dx
     pop cx
-    pop bx
-    pop ax
     ret
 .top:                           ; ks < s': behind it - and under its top?
     cmp ch, [si + 2]
@@ -2091,6 +2076,8 @@ bz_amodel:
     or si, si
     jnz .pick
     ret
+.lno0:                          ; (.look's four refusals: a short jump's reach)
+    jmp .lno
 .look:
     mov [es:bz_awx], ax
     mov [es:bz_awy], si
@@ -2105,12 +2092,12 @@ bz_amodel:
     mov [es:bz_as], di
     sub di, [bx + BZG_SMIN]     ; r (a negative r is huge)
     cmp di, [bx + BZG_NROWS]
-    jae .lno
+    jae .lno0
     mov [es:bz_ar], di
     sub ax, [bx + BZG_AMIN]
     sar ax, 1                   ; k (a negative k is huge)
     cmp ax, [bx + BZG_KW]
-    jae .lno
+    jae .lno0
     shl di, 1
     add di, [bx + BZG_ROWTAB]
     mov si, [di]                ; ROWTAB[r]
@@ -2121,9 +2108,9 @@ bz_amodel:
     and al, 0fh
     jz .lvoid
     cmp al, BZ_KTB              ; SPEC.md 137.49.1: a SPLIT cell - its VOID
-    jb .lno                     ; pieces a bit each (bz_avm), and the model
+    jb .lno0                    ; pieces a bit each (bz_avm), and the model
     cmp al, BZ_KQ               ; runs where the ball's pick names one
-    ja .lno                     ; (anything else: today's pass alone)
+    ja .lno0                    ; (anything else: today's pass alone)
     mov [es:bz_avk], al
     mov bx, [si]                ; its records in D (this part, PLAIN)
     mov dl, 2
@@ -2350,7 +2337,7 @@ bz_amodel:
     mov word [es:di], 8000h     ; not readable (H / 2 under every key: no
                                 ; pass reads the rest of its slot)
     cmp ax, [es:bz_akw]
-    jae .cnext                  ; (a negative k is huge)
+    jae .cnx                    ; (a negative k is huge)
     mov si, bp                  ; SI = N's four bytes: a FLOOR, WALL or GOAL,
     mov bx, [si + 2]            ; not OBS, not FL_FLOAT unless a GOAL (BL the
     and bl, 0fh                 ; kind, BH the flags; SPEC.md 137.29.14: a
@@ -2358,23 +2345,24 @@ bz_amodel:
     cmp bl, 2
     jbe .cwh
     cmp bl, BZ_KQ - 1
-    ja .cnext
+    ja .cnx
     test bh, BZ_FL_FLOAT        ; SPEC.md 137.49.2: a SPLIT front cell - its
-    jnz .cnext                  ; slot stays unreadable (no shadow), its
+    jnz .cnx                    ; slot stays unreadable (no shadow), its
     push ax                     ; pieces go to the extra slots (a FLOATING
     mov al, bl                  ; one: passed over; bz_axcell keeps every
     inc al                      ; register)
     xor ah, ah
     call bz_axcell
     pop ax
-    jmp .cnext
+.cnx:                           ; (the cell's five ways past it reach .cnext
+    jmp .cnext                  ; through here, a short jump each)
 .cwh:
     test bh, BZ_FL_OBS
-    jnz .cnext
+    jnz .cnx
     cmp bl, 2
     je .cyes
     test bh, BZ_FL_FLOAT
-    jnz .cnext
+    jnz .cnx
 .cyes:                          ; READABLE: X, the slopes, H / 2 = z0 +
     push ax                     ; 2 max(sx, 0) + 2 max(sy, 0) and Y = 8 (s + d)
     push cx                     ; + Y0 - 2 z0 (z0 quarter units, 137.48)
