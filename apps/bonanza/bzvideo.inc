@@ -1178,6 +1178,10 @@ bz_frun:
 ; write back what they read.
 ; DS = ES = ours.  Preserves all but AX, BX, CX, DX, DI, BP.
 bz_blit:
+    ; STKBALANCE-OK: the cue's `push di` at .cwhole is made only with BP's bit
+    ; 15 set, and .spark (which pops it) is reached only with that bit set; the
+    ; clip path clears it before .wgo.  Balanced on every path, but the walk
+    ; cannot pair a push and a pop through a flag held in BP.
     cmp byte [bz_vga], 0        ; THE VGA: planar pairs at 8-pixel words, from
     je .c                       ; the converted copies (137.46.5), the part's
     BZ_VCALL BZV_BLIT
