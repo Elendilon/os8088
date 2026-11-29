@@ -189,6 +189,7 @@ way 12 4
 
 # item 17: each statement kind bbedopts answers for, bare and with every clause it may take written (one form)
 OPT_BARE = {
+    ("art", None): "art down_sign.bba 8 16",
     ("goal", None): "goal rect 4 4 6 6 flat 2", ("floor", None): "floor rect 4 4 6 6 flat 2",
     ("wall", None): "wall tile 4 4 flat 3", ("hole", None): "hole rect 4 4 6 6",
     ("water", None): "water rect 4 4 6 6 top 4 bed 0",
@@ -218,7 +219,7 @@ OPT_FULL = {
                        "seesaw 4 4 6 5 along x pivot 3 base ground"),
     ("archway", None): "archway rect 4 4 6 5 along y under 3 top",
     ("cup", None): "cup 4 4 capture 200 exit 1 hidden", ("checkpoint", None): "checkpoint 4 4 ball steel",
-    ("clock", None): "clock 4 4 frame pin digits 1 2 ink white", ("spring", None): "spring 4 4 500",
+    ("clock", None): "clock 4 4 frame pin digits 1 2 ink white", ("spring", None): "spring 4 4 500", ("art", None): "art down_sign.bba 8 16",
     ("pad", None): "pad steel 4 4", ("label", None): 'label 1 2 3 glyphs "HI" ink 2',
     ("way", None): "way 4 4 branch AB",
     ("prop", "windmill"): "prop windmill 4 4 period 32 closed 12 20 seed 5",
