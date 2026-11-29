@@ -42298,7 +42298,10 @@ def _sc_av(X, res):
                     if banded else compile_course(cpath, _hack=hk_, crsinfo=info)
                 break
             except CourseError as e:
-                if "occluder masks, over the 256" in str(e) and not banded:
+                if ("occluder masks, over the 256" in str(e)            # (the record's byte refusing, or since
+                        or "over the 256 occluder masks" in str(e)) and not banded:  # 137.58.62 the compile's own
+                                                                        # banding: a `masks` warning, refused by
+                                                                        # STRICT - retried with it written)
                     banded = True
                 elif "the occluder pass at cell" in str(e) and "recmax" not in hk_:
                     hk_ = dict(hk_, recmax=255)
