@@ -30373,6 +30373,20 @@ def _bl_flat(t):
             and t.wbed is None and not t.rail)
 
 
+BLEND_LATTICE = 4             # half-unit steps (z0) between two flat tops whose cell lattices coincide on screen
+
+
+def _bl_lattice(ta, tb):
+    """can B's top continue A's checker at all?  A whole cell's corners sit on a screen lattice whose vertical
+    period is 16 px = 2 units (BLEND_LATTICE z0 steps; _scr: 4 px a z0).  Two FLAT tops whose heights differ by
+    anything else (a quarter or half unit, 1.5 units) are OFFSET: their cells cannot line up, whatever a few
+    pixels by the seam happen to match (the owner, 2026-11-29: CASTL's 2.5 against 3 was flagged that way).
+    A top that is not one flat Tile (a ramp, a split or shaped cell) keeps the pixel test alone"""
+    if not (isinstance(tb, Tile) and tb.sx == 0 and tb.sy == 0):
+        return True
+    return (ta.z0 - tb.z0) % BLEND_LATTICE == 0
+
+
 def bl_adjoined(tiles, a, b):
     """grid neighbours across an edge whose two corners stand at the same heights on both sides (the ball rolls
     across it: a ramp meeting a floor at its edge's height adjoins it).  A shaped (FIELD) record either side:
@@ -30511,6 +30525,8 @@ def blend_pairs(c, obuf=None):
                 for name, m in cards:
                     for (px_, py_), (qx, qy), A, Bo in (((x, y), (x2, y2), a, b), ((x2, y2), (x, y), b, a)):
                         if A not in elig or not top[py_][px_] or m(pic[py_][px_]) != m(pat(A, px_, py_)):
+                            continue
+                        if not _bl_lattice(elig[A], tiles.get((Bo >> 8, Bo & 255))):
                             continue
                         dx, dy = qx - px_, qy - py_
                         got, ink = 0, False

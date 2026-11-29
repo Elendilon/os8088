@@ -7,19 +7,24 @@
  2. NOT A BLEND: the same two floors ADJOINED (one height: one floor), and the
     same two with the drop two units (137.47.2's height phase turns the
     checker over, so two cells of one colour meet along the seam) - no blend;
+    and two floors side by side a half and a quarter unit apart (STEP below:
+    their cell lattices are OFFSET, so no checker can run on whatever a few
+    seam pixels match - CASTL's 2.5 against 3, the owner, 2026-11-29);
  3. STRICT: the blending course is REFUSED under --strict, and a course that
     says `strict`;
  4. ACCEPT: `accept blend` and `accept blend X Y` (a cell of EITHER floor)
     let it build under --strict, the warning reported as accepted; a cell of
     neither does not;
  5. SHIPPED: every course in BZ_COURSES, the pathway and the title raises the
-    blend warnings 137.58.18 records (SHIPPED below: PLAYGROUND's and the
-    title's) - each compile the compile cache's when it has one, else a
+    blend warnings 137.58.18 records (SHIPPED below: PLAYGROUND's) - each compile the compile cache's when it has one, else a
     core each.
 
 Red arms, by hand (`--quick` skips item 5 for them): make bbcourse.blend_check
 return at once (items 1, 3 and 4 go red); make blend_pairs compare only where
-the outline is, not the cells' colours (item 2 goes red on the 2-unit drop).
+the outline is, not the cells' colours (item 2 goes red on the 2-unit drop);
+make bbcourse._bl_lattice return True (item 2 goes red on both offset steps:
+164 and 196 px; run it with BB_CACHE=0, since the cache keys no patched
+function).
 """
 
 import os
@@ -38,9 +43,17 @@ goal  rect 12 10 13 14 flat 4
 start 5 12
 %s"""
 
+STEP = """course STEP "Step"
+width 64
+floor rect 4 4 9 12 flat %s
+floor rect 9 4 13 12 flat %s
+goal  rect 4 10 5 12 flat %s
+start 5 6
+"""
+
 # SPEC.md 137.58.18: what the shipped courses raise (the record; a change here is a finding to report)
-SHIPPED = {"playground.bbc": [((26, 31), 101)],        # floor -8 (line 77) seen on past floor 0 (line 313)
-           "title.bbc": [((10, 13), 59)]}               # floor 3 (line 60) behind the half-unit step to 3.5
+SHIPPED = {"playground.bbc": [((26, 31), 101)]}        # floor -8 (line 77) seen on past floor 0 (line 313)
+# (the title's floor 3 behind the half-unit step to 3.5 was a false finding: an offset lattice, 2026-11-29)
 
 
 def blends(c):
@@ -84,6 +97,12 @@ def main():
         else:
             print("  2. %s: no blend (pairs under the threshold: %s)" % (
                 why, [len(p["seam"]) for p in B.blend_pairs(c)][:4]))
+    for lo, hi in (("2.5", "3"), ("2.5", "2.75")):
+        c = B.compile_course(STEP % (lo, hi, lo), "step.bbc", strict=False)
+        if blends(c):
+            bad.append("2: the offset step %s beside %s raised %s" % (lo, hi, blends(c)[0]["msg"]))
+        else:
+            print("  2. the offset step %s beside %s: no blend" % (lo, hi))
     # 3. strict
     for extra, strict, why in (("", True, "--strict"), ("strict", False, "the course's `strict`")):
         try:
