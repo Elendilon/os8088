@@ -58,6 +58,7 @@ import bonanza_ring as R       # noqa: E402
 
 CS, PS, SS, STUB = 0x1000, 0x3000, 0x7000, 0xFFF0
 KS = 0x5000                                     # SPEC.md 137.37: THE KIT's part (BZKIT.BIN), held: bz_kseg
+TS = 0x5F00                                     # SPEC.md 137.26.6.2: THE TEST PART (BZTEST.BIN), held: bz_tfp
 
 # THE NOTCH (R7, verify-dtool's): a floor N quarter between WALL W and E quarters; a ball rolled down the W
 # quarter's line from the cell above is pushed out of the cell by the FIRST line (nothing more of C's then)
@@ -114,6 +115,11 @@ class Guest:
         if "bz_kseg" in sym:                    # SPEC.md 137.37.5: the kit HELD, as bz_kget leaves it
             self.mu.mem_write(KS * 16, BB.kit_part(BB.kit_load()))
             self.w("bz_kseg", KS, 2)
+        if "bz_tfp" in sym:                     # SPEC.md 137.26.6.2: the BZDEV build's TEST PART HELD, as
+            tp = os.path.join(os.path.dirname(binp), "bztest.bin")             # bz_tget leaves it (a red
+            tp = tp if os.path.exists(tp) else R.at("build/bztest.bin")         # arm's own, build's)
+            self.mu.mem_write(TS * 16, open(tp, "rb").read())
+            self.w("bz_tfp", TS << 16, 4)
 
     def _hook(self, mu, addr, size, ud):
         if self.trace is not None:
@@ -148,6 +154,9 @@ def build(td, patches=()):
         shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), src)
         R.patch_tree(src, patches)
     R.assemble(src, art, binp)
+    if patches and os.path.exists(os.path.join(src, "bztest.asm")):    # SPEC.md 137.26.6.2: a red arm's TEST
+        R.shell_part(td, src, art, binp)        # PART, linked against ITS package (its bzlink.inc) - the
+        R.test_part(td, src, art)               # autopilot's red arms patch bztest.asm (Guest takes td's)
     return binp, R.symbols(src if patches else None, art)
 
 

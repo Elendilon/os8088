@@ -23858,7 +23858,7 @@ $(BUILD)/bonanza.bin: apps/bonanza/bonanza.asm apps/bonanza/bzvideo.inc apps/bon
                       apps/bonanza/fam/bzthunk.inc apps/bonanza/fam/bzdoor.inc \
                       apps/os88api.inc apps/os88ui.inc apps/os88alt.inc apps/os88parts.inc \
                       apps/os88partsbody.inc apps/os88rseq.inc apps/os88pself.inc apps/os88data.inc \
-                      apps/bonanza/bzshell.inc apps/bonanza/bzvga.inc apps/bonanza/bzcard.inc apps/bonanza/bzmenu.inc \
+                      apps/bonanza/bzshell.inc apps/bonanza/bzvga.inc apps/bonanza/bztest.inc apps/bonanza/bzcard.inc apps/bonanza/bzmenu.inc \
                       $(BZ_ART)/bzconst.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzsnd.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -l $(BUILD)/bonanza.lst -o $@ $<
 
@@ -23904,6 +23904,12 @@ $(BZ_ART)/bzwin.inc: tools/bzwinart.py tools/bbtitle.py | $(BUILD)
 $(BUILD)/bzvga.bin: apps/bonanza/bzvga.asm apps/bonanza/bzvga.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                     $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
+# THE TEST PART (SPEC.md 137.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
+# shell part is; that build's last row, after the VGA's (BZ_P_TEST), and in no other build
+$(BUILD)/bztest.bin: apps/bonanza/bztest.asm apps/bonanza/bztest.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
+                     $(BZ_ART)/bzlink.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
+BZ_TESTPART := $(if $(BZDEV),$(BUILD)/bztest.bin)
 $(BUILD)/bzshell.bin: apps/bonanza/bzshell.asm apps/bonanza/bzface.inc apps/bonanza/bzwface.inc apps/bonanza/bzshell.inc \
                       apps/os88api.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzlink.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
@@ -23919,11 +23925,11 @@ $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) ap
 # paragraph, its header's +11 its paragraphs - a row in every build
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
 	python3 tools/bbcourse.py fbundle $(BUILD) $(BZ_ART)
-$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin tools/os88pkg.py \
+$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin $(BZ_TESTPART) tools/os88pkg.py \
                       tools/os88lz.py $(PKGZSTAMP) $(BZPARTZSTAMP)
 	$(OS88PKG) $< -o $@ $$(sed 's|^|--part $(BZ_ART)/|' $(BZ_ART)/bzparts.lst) \
 		$(foreach p,$(BZ_PARTS2),--part $(p)) $$(python3 tools/bbcourse.py famparts $(BUILD)) \
-		--part $(BUILD)/bzvga.bin --part-compress $(BZPARTZF) $(BZPARTDEEP) \
+		--part $(BUILD)/bzvga.bin $(foreach p,$(BZ_TESTPART),--part $(p)) --part-compress $(BZPARTZF) $(BZPARTDEEP) \
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
 		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzparts.lst)
 

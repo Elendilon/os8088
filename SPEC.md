@@ -289623,9 +289623,11 @@ shipped `BONANZA.O88` is the player's alone. Behind the knob:
   `bz_clk_sample`, and every `BZ_MARKM` site assembles to nothing), the
   beam check (`bz_latechk`; the shipped `bz_wbox` IS `bz_boxw`), `bz_meas`,
   `bz_res`, `bz_dtr`, `bz_ppit`, `bz_psubs` and the results copy
-  (`bz_rcopy`, `bz_rframes` .. `bz_rnpwt`, 84 bytes);
+  (`bz_rcopy`, `bz_rframes` .. `bz_rnpwt`, 84 bytes - laid over `bz_osum`
+  since 137.26.6.2, no bss of their own);
 - **the scripted camera** (137.17.6.7: `bz_camera.script`, `.sax`,
-  `bz_scyc`), the harness's late frame (`bz_hspin`);
+  `bz_scyc`), the harness's late frame (`bz_hspin`) - the autopilot's
+  routine and the scripted step's in the TEST PART since 137.26.6.2;
 - **the TEST COURSES** (137.54: `BZ_TESTCRS`, after every other course of
   this build and in no other) - BENCH, the benchmark's course (137.10.11.1;
   course 0 of this build from 2026-11-19 until 137.54), TQUIK and TCUP;
@@ -289654,6 +289656,59 @@ bonanzareplay, bonanzaexit, bonanzapath, bonanzamega, bonanzasound,
 bonanzagame, bonanzademo, bonanzawheel, and the host rows bonanza_dsplit
 and bonanza_dfield. **bonanzatitle and bonanza_av are about the shipped
 game and read the shipped build.**
+
+##### 137.26.6.2 Room in the test build: the TEST PART and the results over `bz_osum` (BUILT, Bonanza pass 3)
+
+The `BZDEV=1` package must fit `APP_MAX_SIZE` too (image + bss, 65,024
+bytes), and at 3c193ca it had **35 bytes** left (image 55,210 + bss 9,779)
+against the shipped build's 1,633 - and every Bonanza emulator row builds
+it, so its room gates every measurement. Two moves make room that lasts,
+neither touching a shipped byte (the shipped `bonanza.bin` is
+byte-identical, `cmp`):
+
+1. **THE TEST PART, `BZTEST.BIN`** (`apps/bonanza/bztest.asm`, its ABI
+   `bztest.inc`): a lazy, compressed `OP_SEG` row of the `BZDEV=1` package
+   alone - its LAST, `BZ_P_TEST = BZ_P_VGA + 1`; the shipped table has no
+   such row - LINKED against the package's bss as the shell part is
+   (137.19.2: `bzlink.inc`, its own code through CS and nothing written
+   there, the package through DS, no claim of its own; the stamp, the image
+   and bss sizes, checked against our header as the shell's is). It holds
+   the test code that needs nothing of the package but its bss: the
+   AUTOPILOT (`bz_auto`, `bz_want`, `bz_abs`; vector `BZT_AUTO`) and the
+   SCRIPTED camera's step (`bz_camera.script`'s body and `.sax`; vector
+   `BZT_SCRIPT`, SI = `bz_scyc`, which stays in the package where
+   `bonanzaring` pokes it). The code is the package's as it stood, moved
+   whole: only `bz_auto`'s return became far, `.script`'s `jmp .moved` a far
+   return (the package's stub makes the jump) and the cycle read through
+   SI - compared instruction by instruction with every bss address resolved
+   to its name. In the package, `bz_auto` is a stub (`BZ_TCALL BZT_AUTO`,
+   `ret`) that its two callers in `bz_step` still call, and `.script` sets SI
+   and calls `BZT_SCRIPT`. **`bz_entry` fetches the part FIRST** (`bz_tget`,
+   before the kit, so the kit, the bundle and the arena keep their order
+   above it) and holds it for the instance; its code alias is taken once into
+   `bz_tfp + 2` (4 bytes of bss: the claim is pinned and never moves). A
+   refused fetch, or a part of another build, does not open the window.
+   Neither routine is on a measured path: a replay (`bzprof`) and a play
+   never call them, and a benchmark's autopilot pays a far call a step.
+2. **THE RESULTS COPY OVER `bz_osum`**: `bz_rframes` .. `bz_rnpwt` are
+   equates into `bz_osum` (the occluder rows' summary, 320 bytes), laid out as
+   `bz_frames` .. `bz_npwt` are. `bz_osmake` writes the summary at a launch
+   and only the frame loop reads it, so it is dead from the loop's end -
+   where `bz_rcopy` writes the copy - to the next launch, which is all the
+   time the RESULTS page and a row read the copy (a key that launches leaves
+   RESULTS first, 137.14.3.2).
+
+**MEASURED** (`nasm`, the header's +8 and +10): the `BZDEV=1` package
+**55,210 + 9,779 = 64,989 (35 free) -> 54,923 + 9,699 = 64,622 (402
+free)**: image -287 (the moved code 379, less the stubs, `bz_tget` and the
+row), bss -80 (the results' 84, less `bz_tfp`); `BZTEST.BIN` 389 bytes. The
+shipped package is unchanged, byte for byte (53,715 + 9,676, 1,633 free).
+The rows see it in four places: `bonanza_ring.after_shell` and `part_args`
+know the row in a `BZDEV` process (`test_part` assembles a red tree's),
+`bonanza_exit.title_rows` counts it among the rows held on the desktop, and
+`bonanza_dsplit.Guest` loads it under unicorn and fills `bz_tfp` (a red
+tree's own, built by `bonanza_dsplit.build` when a patch is in it -
+`bonanza_dfield`'s `autoplane` arm now patches `bztest.asm`).
 
 #### 137.26.7 The About card (BUILT)
 

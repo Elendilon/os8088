@@ -184,9 +184,12 @@ def title_rows():
     the start and never dropped - the three balls at its head since 137.25.5.2,
     so a row in every build - and (SPEC.md 137.37.5) THE KIT, BZ_P_KIT,
     fetched quietly at the open before the bundle and held for the instance
-    (kern_small gives it back at the open; none of these rows boots it)"""
+    (kern_small gives it back at the open; none of these rows boots it) - and
+    in the BZDEV=1 build (SPEC.md 137.26.6.2) THE TEST PART, BZ_P_TEST, fetched
+    at the open before the kit and held for the instance"""
     k = kit_row()
-    return {fbun_row()} | ({k} if k is not None else set())
+    t = link_row("BZ_P_TEST")
+    return {fbun_row()} | ({k} if k is not None else set()) | ({t} if t is not None else set())
 
 
 def kit_row():

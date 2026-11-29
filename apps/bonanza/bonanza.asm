@@ -61,6 +61,9 @@ OS88_DOCGLYPH8_END
 %include "bzsnd.inc"            ; the songs and the events (tools/bbmusic.py)
 %include "bzshell.inc"          ; the shell part's vectors (SPEC.md 137.19.2)
 %include "bzvga.inc"            ; the VGA part's vectors (SPEC.md 137.46.6)
+%ifdef BZDEV
+%include "bztest.inc"           ; the test part's vectors (SPEC.md 137.26.6.2)
+%endif
 %include "bzwin.inc"            ; the window's art: its sizes (the part draws it, 137.26.2)
 %include "drivers/sound/sndpkg.inc" ; SOUND.DRV's FM door (bzsound.inc), from the root
                                 ; as every bonanza row assembles it
@@ -204,6 +207,12 @@ BZ_P_FAM    equ BZ_P_KIT + 1    ; wave 9 (SPEC.md 137.25.6.2): the family part
                                 ; rows, after every other row: a `fetch` family's own (ID order),
 BZ_P_FBUN   equ BZ_P_FAM + BZ_NFFETCH ; then the RESIDENT BUNDLE's (137.25.6.9); bz_ftab maps an ID
 BZ_P_VGA    equ BZ_P_FBUN + 1   ; THE VGA's code part, BZVGA.BIN (SPEC.md 137.46.6): the last row
+%ifdef BZDEV                    ; ...but in the BZDEV=1 build, whose last is THE TEST PART,
+BZ_P_TEST   equ BZ_P_VGA + 1    ; BZTEST.BIN (SPEC.md 137.26.6.2): HELD from the open
+BZ_NTEST    equ 1
+%else
+BZ_NTEST    equ 0
+%endif
 BZ_LIVES    equ 5               ; a new game's lives (8b.5); a LIFE pickup raises
                                 ; them to BZ_LVMAX (bzcourse.inc, SPEC.md 137.55)
 ; --- BONANZA.DAT (SPEC.md 137.14.3.3, 137.22.5.1): SYSTEM\APPDATA, ONE sector, in [bz_dat] -
@@ -244,6 +253,12 @@ bz_entry:
     call op_load                ; SI is still the kernel's name: FIRST. Every
     pop es                      ; row is lazy, so this copies the name and
     jc .out                     ; claims nothing
+%ifdef BZDEV
+    push es                     ; THE TEST PART (SPEC.md 137.26.6.2), HELD for
+    call bz_tget                ; the instance: under the kit, before anything
+    pop es                      ; else claims (refused, op_fetch said why - or
+    jc .out                     ; its stamp is another build's: not opened)
+%endif
     push es                     ; THE KIT (SPEC.md 137.37.5), HELD for the instance:
     call bz_kget0               ; under the bundle, so the arena above it grows in
     pop es                      ; place (quiet: a launch tries again and says why)
@@ -4135,6 +4150,39 @@ bz_shcall:
     stc
     ret
 
+%ifdef BZDEV
+; -----------------------------------------------------------------------------
+; bz_tget - THE TEST PART (SPEC.md 137.26.6.2), bz_entry's: BZTEST.BIN fetched,
+; its stamp checked (the image and bss sizes it was LINKED against must be ours,
+; our header's +8 and +10, as the shell part's are) and its code alias taken
+; once into [bz_tfp + 2] - the claim is pinned and held, so the word stays good
+; while the instance runs.  CF = 1 refused (op_fetch toasted why; a part of
+; another build is left to the instance's end).  Clobbers AX - DI, ES.
+; -----------------------------------------------------------------------------
+bz_tget:
+    mov al, BZ_P_TEST
+    call op_fetch
+    jc .r
+    mov al, BZ_P_TEST
+    call op_seg
+    mov es, ax
+    mov ax, [8]                 ; our image and bss sizes (OS88_HEADER)
+    cmp ax, [es:BZT_IMAGE]
+    jne .bad
+    mov ax, [10]
+    cmp ax, [es:BZT_BSSW]
+    jne .bad
+    mov al, BZ_P_TEST
+    call op_cseg
+    mov [bz_tfp + 2], ax
+    clc
+.r:
+    ret
+.bad:
+    stc
+    ret
+
+%endif
 ; bz_shdrop - the shell part given back (before any course fetch, and when its
 ; stamp refused it).  ES = ours on the way in (op_drop restores ES after the
 ; free, and on kern_mega a dropped claim's selector there is a #GP).
@@ -5464,7 +5512,7 @@ bz_s_dat:   db 'BONANZA.DAT', 0
 ; (BZ_COURSES's order, bzcourse.inc's rows, every one the CGA's), the sound
 ; and its songs, and a shipped demo a course (every one but BENCH).  Fetched by bz_launch on the desktop (op_fetch,
 ; 1942's pattern) and dropped when the bracket returns.
-OS88_PARTS_BEGIN 2 * BZ_CRS_MAX + 3 + 2 * BZ_TITLE + BZ_NFROW + 1
+OS88_PARTS_BEGIN 2 * BZ_CRS_MAX + 3 + 2 * BZ_TITLE + BZ_NFROW + 1 + BZ_NTEST
     BZ_CRS_PARTS                            ; K: BZ<K>.BIN (the balls: the bundle's, 137.25.5.2; a world part in its ONE part, 137.30.5)
     BZ_DEMO_PARTS                           ; BZ_P_DEMO + K - 1: BZD<K>.BIN (137.14.7.4)
     OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_SHELL: BZSHELL.BIN, far-called (137.19.2)
@@ -5476,6 +5524,9 @@ OS88_PARTS_BEGIN 2 * BZ_CRS_MAX + 3 + 2 * BZ_TITLE + BZ_NFROW + 1
     OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_KIT: BZKIT.BIN, the standard kit, HELD (137.37.5)
     BZ_FAM_PARTS                            ; BZ_P_FAM on: the fetch families', then the BUNDLE (137.25.6.9)
     OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_VGA: BZVGA.BIN, the VGA's writers, far-called (137.46.6)
+%ifdef BZDEV
+    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_TEST: BZTEST.BIN, the test part, far-called (137.26.6.2)
+%endif
 OS88_PARTS_END
 %if BZ_P_DEMO != BZ_P_CRS + BZ_CRS_MAX || BZ_P_CRS != 0 || BZ_CRS_PATH != BZ_CRS_MAX
  %error "the demo rows follow the courses', at most one a course (SPEC.md 137.14.7.4)"
@@ -5519,6 +5570,9 @@ bz_lbuf     equ bz_boxbuf       ; the face's line (bzface.inc, bzwface.inc: buil
                                 ; buffers, which are the bracket's and a fetch's
                                 ; scratch only (SPEC.md 137.19.8.1)
 VAR bz_shfp,4                   ; the shell part's far pointer (bz_shcall)
+%ifdef BZDEV
+VAR bz_tfp,4                    ; the TEST part's far pointer (BZ_TCALL, SPEC.md 137.26.6.2)
+%endif
 VAR bz_dlo,2                    ; D3 (SPEC.md 137.24.5.2): the part's section D,
 VAR bz_dhi,2                    ; [bz_dlo, bz_dhi) (0, 0 none), and C, the cells
 VAR bz_clo,2                    ; (bz_cexp's, from the directory: every split
