@@ -1246,11 +1246,11 @@ STRICT = False
 KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a warning never refuses (the owner,
                             # 2026-11-28: "Kit should not be rejecting courses regardless of if they are strict")
 STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT reports rather than refuses
-VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark", "wall", "guard", "channel")  # the warnings' names
-#                                                           (`accept <kind>`; `wall`, `guard`, `channel`:
-#                                                           SPEC.md 137.58.62's, a sunk wall, a rail that
-#                                                           rails nothing, a gate's half-made pair; `mark`: the
-#                                                           visibility audit's mark under its share).  `shade`
+VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
+             "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
+             "wall", "guard", "channel")                  # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
+#                                                           rail with nothing to rail, a gate's half-made pair,
+#                                                           SPEC.md 137.58.62).  `shade`
 #                                                           (a windmill's doorway, 137.12.4.6) went 2026-11-25:
 #                                                           SPEC.md 137.12.19 - a line that still names it is
 #                                                           refused BY NAME, so the rule cannot come back unseen
@@ -14311,6 +14311,92 @@ def limit_rule(route_steps, tutorial=False):
 MEDAL_G, MEDAL_S = 1.15, 1.5    # wave 8c (SPEC.md 137.19.8.3): the tool's medals, times the route
 
 
+NOOCC_SHOW = 6              # SPEC.md 137.53.1: the cells a noocclude warning's words name (all ride its `cells`)
+NOOCC_WHY = {"no ball can be there": "no ball can be there (a wall or the void stands there now)",
+             "nothing stands in front of a ball there": "nothing stands in front of a ball there (the occluder it "
+                                                        "was written for is gone or has moved)"}
+
+
+def noocc_idle(src, reach, cv, x0, y0, cols, brows, tiles, hack, fshow, dyn):
+    """SPEC.md 137.53.1: {cell: why} for each `noocclude` cell that does NOTHING - no ball position is in it
+    ("no ball can be there"), or the cutter lays no occluder pixel over any position in it ("nothing stands in
+    front of a ball there"): the occluder it was written for is gone or has moved.  The plain cutter's test
+    (_occluders, the positions of that one cell), so AV's model (137.29) taking a cell's pixels anyway is not
+    counted: such a cell is kept, the statement's word standing"""
+    by = {}
+    for rc in reach:
+        if rc.reached:
+            by.setdefault((rc.wx, rc.wy), []).append(rc)
+    out = {}
+    for k in sorted({k for cs, _l in src.noocc for k in cs}):
+        pos = by.get(k)
+        if not pos:
+            out[k] = "no ball can be there"
+            continue
+        _r, pix = _occluders(cv, pos, x0, y0, cols, brows, tiles, hack.get("focc"), hack.get("fraise", 0),
+                             fshow, hack.get("flift", CLIMB), dyn)
+        if not pix:
+            out[k] = "nothing stands in front of a ball there"
+    return out
+
+
+def _nooc_list(cells, why=None):
+    s = "; ".join("(%d, %d)%s" % (k[0], k[1], (" " + ", ".join(why[k])) if why else "")
+                  for k in cells[:NOOCC_SHOW])
+    return s + (" and %d more" % (len(cells) - NOOCC_SHOW) if len(cells) > NOOCC_SHOW else "")
+
+
+def noocc_lint(c, src, fname, tiles):
+    """SPEC.md 137.53.1: no `noocclude` problem refuses a compile (the owner, 2026-11-29: "Occlusion should never
+    block a builder build").  Each statement that names a cell the ball is at in play - the start, a way, a flag,
+    the cup, a GOAL cell, or a cell the autopilot's ball crosses on the route - WARNS (kind `noocclude`); each
+    that names cells where it does nothing (noocc_idle) is a NOTE (kind `noocclude-stale`: reported, never
+    refused, under --strict too).  A cell on the path where the statement does nothing is the note's, not the
+    warning's: a ball drawn whole there loses nothing.  Each carries the statement's line (`stmt`) and its
+    `cells`, every one, for the builder's highlight and its fix (take them out of that statement).  Outside a
+    compile's warnings (_VWARN None: a caller of _compile_course itself) it says nothing - it never refuses"""
+    if _VWARN is None:
+        return
+    why = {}
+
+    def on(k, what):
+        k = tuple(k)
+        if what not in why.setdefault(k, []):
+            why[k].append(what)
+    if src.start:
+        on(src.start[0], "the start")
+    for w_, _l in src.ways:
+        on(w_, "a way")
+    for sp in src.ckpts:
+        on(sp["at"], "a flag")
+    for sp in src.cups:
+        on(sp["at"], "the cup")
+    for k, t in tiles.items():
+        if not isinstance(t, Split) and t.kind == KIND_GOAL:
+            on(k, "the goal")
+    for k in getattr(c, "route_cells", None) or ():
+        on(k, "the route")
+    idle = getattr(c, "nooc_idle", None)
+    for cs, ln in src.noocc:
+        hit = sorted(k for k in cs if k in why and not (idle and k in idle))
+        if hit:
+            _visual("%s:%d: noocclude on line %d takes the occluders off %d cell%s the ball is at in play: %s. "
+                    "A ball there is drawn whole, IN FRONT of any wall, pillar or prop that should hide it, so it "
+                    "shows through what it passes behind; take %s out of the statement (SPEC.md 137.53.1)"
+                    % (fname, ln, ln, len(hit), "" if len(hit) == 1 else "s", _nooc_list(hit, why),
+                       "it" if len(hit) == 1 else "them"), "noocclude",
+                    extra={"cells": hit, "stmt": ln, "why": [", ".join(why[k]) for k in hit]})
+        dead = sorted(k for k in cs if idle and k in idle)
+        if dead:
+            whys = " or ".join(NOOCC_WHY[w_] for w_ in sorted(set(idle[k] for k in dead)))
+            _visual("%s:%d: noocclude on line %d does nothing at %d cell%s: %s - %s, so the statement can lose %s "
+                    "(SPEC.md 137.53.1)" % (fname, ln, ln, len(dead), "" if len(dead) == 1 else "s",
+                                            _nooc_list(dead), whys, "it" if len(dead) == 1 else "them"),
+                    "noocclude-stale",
+                    extra={"cells": dead, "stmt": ln, "note": True,
+                           "all": len(dead) == len(cs)})
+
+
 def _course_medals(c, src, fname):
     """wave 8c (SPEC.md 137.19.8.3): -> (G, S) in whole seconds, (0, 0) none:
     the `medals` statement's, else from the autopilot's route (G = ceil(1.15
@@ -14337,19 +14423,33 @@ def _course_limit(c, src, fname):
     if c.name == "BENCH" and src.limit is None:
         return 0, None
     route_steps = None
+    c.route_cells = None                            # SPEC.md 137.53: the cells the autopilot's ball crosses, kept
+    want = bool(src.noocc)                          # only for a course that says `noocclude` (noocc_lint)
     if c.route and c.has_finish:
         p = Physics(c, play=True)
         n = 0
+        seen = set()
         try:
             while n < 8000 and not p.goal:
                 p.step(p.auto())
                 n += 1
+                if want:
+                    seen.add((p.gx >> 12, p.gy >> 12))
         except IndexError:                          # (the route ran out before the goal)
             pass
         route_steps = n if p.goal else None
         if route_steps is None:                     # SPEC.md 137.14.7.4.1: the arrows alone do not finish -
             plan = route_plan(c)                    # the hopping autopilot's route, when it finds one
             route_steps = len(plan) if plan is not None else None
+            if want and plan is not None:           # (its ball's cells: the plan played once more)
+                q = Physics(c, play=True)
+                q.tsec = 0
+                seen = set()
+                for k in plan:
+                    q.step(k)
+                    seen.add((q.gx >> 12, q.gy >> 12))
+        if want and route_steps is not None:
+            c.route_cells = frozenset(seen)
     if src.limit is not None:
         lim, ln = src.limit
         if route_steps is not None and lim * SEC_STEPS < route_steps * LIMIT_FLOOR:
@@ -14397,6 +14497,8 @@ def vis_settle(c, strict, skip=()):
         return out
     if strict or getattr(src, "strict", None):
         for w in out:
+            if w.get("note"):                       # (SPEC.md 137.53.1: a NOTE - a stale noocclude - never refuses)
+                continue
             if not w["accepted"] and not (w["kind"] in skip and not getattr(src, "strict", None)):
                 raise CourseError("%s (a %s warning, refused under %s: mark it `hidden` or `accept %s`, SPEC.md "
                                   "137.58.5)" % (w["msg"], w["kind"], "--strict" if strict else "the course's `strict`",
@@ -15504,18 +15606,16 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     if dyn is not None:                             # (SPEC.md 137.49.9: _hack rampplane False, the red arm)
         dyn = (dyn, hack.get("realsub", FOCC), hack.get("rampplane", True))
     # SPEC.md 137.53: `noocclude` - the cells no ball needs occluding in: no record is cut for a position there
-    # (the gate's flags and the merge's queries keep the whole reach); refused on the start and on a way
+    # (the gate's flags and the merge's queries keep the whole reach).  On the ball's path it is a WARNING
+    # (noocc_lint, after the route is known; 2026-11-29: "Occlusion should never block a builder build")
     noocc = frozenset(c_ for cs_, _l in src.noocc for c_ in cs_) if not hack.get("nonoocc") else frozenset()
+    # SPEC.md 137.53.1: the statement's cells that do nothing - no ball position, or no occluder over one
+    nooc_idle = noocc_idle(src, reach, cv, x0, y0, cols, brows, tiles, hack, fshow, dyn) \
+        if cutocc and noocc else None
     # SPEC.md 137.11.4.7: a VOID cell no flight reaches alive is passed over as `noocclude`'s are - no record is
     # cut for it (the gate's flags and the merge's queries keep it, as they keep those)
     unreached = frozenset((rc.wx, rc.wy) for rc in reach if not rc.reached)
     noocc = noocc | unreached
-    for cs_, ln_ in src.noocc:
-        for what_, c_ in ([("the start", tuple(src.start[0]))] if src.start else []) + \
-                [("a way", tuple(w_)) for w_, _l in src.ways]:
-            if c_ in cs_:
-                raise CourseError("%s:%d: noocclude names %s's cell (%d, %d): the ball is there in play "
-                                  "(SPEC.md 137.53)" % (fname, ln_, what_, c_[0], c_[1]))
     rcut = [rc for rc in reach if (rc.wx, rc.wy) not in noocc] if noocc else reach
     raw, occpix = _occluders(cv, rcut, x0, y0, cols, brows, tiles, hack.get("focc"), hack.get("fraise", 0),
                              fshow, hack.get("flift", CLIMB), dyn) if cutocc else ([], {})
@@ -16027,6 +16127,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.rule_raw, c.rule_records, c.rule_occpix, c.rule_by_block = rule
     c.av, c.av_rcs = av_on, av_rcs
     c.noocc = noocc                                 # SPEC.md 137.53: the proofs pass these cells over
+    c.nooc_idle = nooc_idle                         # SPEC.md 137.53.1: {cell: why} it does nothing at, or None
     c.cutdyn = dyn if cutocc else None              # (the cutter's DYN: the builder's occluder view, 137.58.32)
     c.raw, c.queries = raw, q
     c.masks = masks                         # the K section's: DITHERED (137.15.10.1), deduplicated again
@@ -16142,6 +16243,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                               % (fname, bad[0], bad[1], bad[2][0], bad[2][1], MAT_NAMES[bad[3]],
                                  "cup" if cups else "goal", bad[4]))
     c.limit, c.lroute = _course_limit(c, src, fname)   # wave 7 (SPEC.md 137.18.3): needs the part
+    if src.noocc and pth is None and not hack.get("nonoocc"):
+        noocc_lint(c, src, fname, tiles)            # SPEC.md 137.53.1: warnings, never a refusal (after the route)
     c.medals = _course_medals(c, src, fname)        # wave 8c (SPEC.md 137.19.8.3)
     c.lockx = lock_across(c, src.lockx) if src.lockx else None   # SPEC.md 137.45: (CGA c0, Hercules c0) or None
     c.lockb = lock_bottom(c) if src.stopd else None # SPEC.md 137.45.4: the BOTTOM LINE (`stop down`), or None
@@ -44771,7 +44874,8 @@ def main():
     if kitonly and not a.strict:                  # (`--only kit`: the kit refuses no course over a warning,
         STRICT = KIT_LAX                          # 2026-11-28 - every course compiles as the build compiles it)
     if a.selfcheck and not a.strict:              # SPEC.md 137.58.18: --selfcheck REPORTS a blend (the shipped
-        STRICT_SKIP = ("blend",)                  # PLAYGROUND and title do; --strict refuses it)
+        STRICT_SKIP = ("blend", "noocclude")      # PLAYGROUND and title do; --strict refuses it) and a noocclude
+        #                                           on the path (SPEC.md 137.53.1: MILL's one, the owner's call)
     FSHOW_ALL = a.fshow
     SHADOW = a.shadow
     JOBS[0] = a.jobs
