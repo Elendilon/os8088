@@ -252,8 +252,9 @@ def hostile(binp, sym, c):
 
 
 REDS = {
-    # 137.28.10: the autopilot steers every way as a plane way (no ground frame, no cruise)
-    "autoplane": [("bzgame.inc", "    and di, 1                   ; DI = 1 a FIELD way (137.28.10)\n    jz .plane\n",
+    # 137.28.10: the autopilot steers every way as a plane way (no ground frame, no cruise) - in the TEST
+    # PART since SPEC.md 137.26.6.2 (bonanza_dsplit.build assembles a red tree's own)
+    "autoplane": [("bztest.asm", "    and di, 1                   ; DI = 1 a FIELD way (137.28.10)\n    jz .plane\n",
                    "    and di, 1                   ; DI = 1 a FIELD way (137.28.10)\n    jmp .plane  ; RED\n")],
     # 137.28.10: the WAYS form writes a FIELD way as a plane's (no mark, its +1 read as slopes)
     "wayplane": [("bonanza.asm", "    cmp ch, BZ_KFIELD\n    je .fld\n", "    cmp ch, BZ_KFIELD  ; RED wayplane\n")],

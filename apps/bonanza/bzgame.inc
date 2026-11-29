@@ -443,35 +443,40 @@ VAR bz_nwc,2                    ; ...and the columns
 VAR bz_nhedge,2                 ; ...heavy frames whose edge clause released an axis
 VAR bz_wtmin,2                  ; the trim's lowest (100 when it never fell)
 VAR bz_npwt,2                   ; wave 3b: the platform's box WAITED (137.13.4.3)
-%ifdef BZDEV
-VAR bz_rframes,2
-VAR bz_rmfr,2
-VAR bz_rncol,2
-VAR bz_rnrow,2
-VAR bz_rnfull,2
-VAR bz_rmiss,2
-VAR bz_rfmax,4
-VAR bz_racc,4 * BZ_NPART
-VAR bz_rlate,2
-VAR bz_rnocf,2
-VAR bz_rnlay,2
-VAR bz_rn2bx,2
-VAR bz_rn3bx,2
-VAR bz_rnshd,2
-VAR bz_rwcom,2
-VAR bz_rwover,2
-VAR bz_rwlate,2
-VAR bz_rwlead,2
-VAR bz_rwskip,2
-VAR bz_rncon,2
-VAR bz_rnpbx,2
-VAR bz_rndef,2
-VAR bz_rnhvy,2
-VAR bz_rnwr,2
-VAR bz_rnwc,2
-VAR bz_rnhedge,2
-VAR bz_rwtmin,2
-VAR bz_rnpwt,2
+%ifdef BZDEV                    ; THE RESULTS COPY (bz_rcopy): the instruments at a
+                                ; benchmark's end, laid as bz_frames .. bz_npwt are,
+                                ; OVER bz_osum (SPEC.md 137.26.6.1): no bss of its own -
+                                ; the occluder summary is a launch's (bz_osmake) and dead
+                                ; from the loop's end to the next launch, which is all the
+                                ; time the RESULTS page and a row read the copy
+bz_rframes equ bz_osum + (bz_frames - bz_frames)
+bz_rmfr equ bz_osum + (bz_mfr - bz_frames)
+bz_rncol equ bz_osum + (bz_ncol - bz_frames)
+bz_rnrow equ bz_osum + (bz_nrow - bz_frames)
+bz_rnfull equ bz_osum + (bz_nfull - bz_frames)
+bz_rmiss equ bz_osum + (bz_miss - bz_frames)
+bz_rfmax equ bz_osum + (bz_fmax - bz_frames)
+bz_racc equ bz_osum + (bz_acc - bz_frames)
+bz_rlate equ bz_osum + (bz_late - bz_frames)
+bz_rnocf equ bz_osum + (bz_nocf - bz_frames)
+bz_rnlay equ bz_osum + (bz_nlay - bz_frames)
+bz_rn2bx equ bz_osum + (bz_n2bx - bz_frames)
+bz_rn3bx equ bz_osum + (bz_n3bx - bz_frames)
+bz_rnshd equ bz_osum + (bz_nshd - bz_frames)
+bz_rwcom equ bz_osum + (bz_wcom - bz_frames)
+bz_rwover equ bz_osum + (bz_wover - bz_frames)
+bz_rwlate equ bz_osum + (bz_wlate - bz_frames)
+bz_rwlead equ bz_osum + (bz_wlead - bz_frames)
+bz_rwskip equ bz_osum + (bz_wskip - bz_frames)
+bz_rncon equ bz_osum + (bz_ncon - bz_frames)
+bz_rnpbx equ bz_osum + (bz_npbx - bz_frames)
+bz_rndef equ bz_osum + (bz_ndef - bz_frames)
+bz_rnhvy equ bz_osum + (bz_nhvy - bz_frames)
+bz_rnwr equ bz_osum + (bz_nwr - bz_frames)
+bz_rnwc equ bz_osum + (bz_nwc - bz_frames)
+bz_rnhedge equ bz_osum + (bz_nhedge - bz_frames)
+bz_rwtmin equ bz_osum + (bz_wtmin - bz_frames)
+bz_rnpwt equ bz_osum + (bz_npwt - bz_frames)
 %endif
 VAR bz_tos,2
 ; the clock
@@ -659,8 +664,8 @@ BZ_WHEEL_VARS                   ; wave 3's lanes and wheel (bzwheel.inc)
 VAR bz_estp,1                   ; the steps the last wait ran (bz_early), their frame not presented yet
 VAR bz_ersp,1                   ; ...and one respawned the ball (the next frame's bz_resp)
 %ifdef BZDEV
-%if bz_rframes - bz_frames != BZ_LIVE || bz_npwt + 2 != bz_rframes
- %error "bz_rcopy copies the instruments as a block: their layout moved"
+%if BZ_LIVE > 2 * BZ_OSROWS
+ %error "bz_rcopy's results copy lies over bz_osum: it does not fit"
 %endif
 %endif
 %if bz_npwt + 2 - bz_frames != BZ_LIVE || bz_sox0 != bz_ofx0 + 8 || bz_snx0 != bz_nfx0 + 8 || bz_nfx0 != bz_sox0 + 8
@@ -2190,139 +2195,10 @@ bz_tmouse:
 ; velocity doubled until an axis reaches BZ_FVMIN.  Deterministic from the
 ; first frame.  Out: BL.  Preserves all else.
 %ifdef BZDEV
-; -----------------------------------------------------------------------------
+; (the TEST PART's, BZTEST.BIN: bztest.asm holds the routine, SPEC.md 137.26.6.2)
 bz_auto:
-    push ax
-    push cx
-    push dx
-    push si
-    push di
-    push es
-    mov es, [bz_cseg]           ; the route is the course part's (137.10.5.2)
-.again:
-    mov si, [bz_wp]
-    shl si, 1
-    shl si, 1
-    add si, [bz_wayoff]
-    mov ax, [es:si]             ; AX = the way's x
-    mov di, [es:BZC_GRID]
-    mov di, [es:di + BZG_X0]
-    xor di, ax
-    and di, 1                   ; DI = 1 a FIELD way (137.28.10)
-    jz .plane
-    xor ax, 1                   ; (its own x)
-    mov cx, [bz_by]             ; the ball's GROUND point: (by + gz) >> 8
-    mov dx, [bz_by + 2]
-    add cx, [bz_gz]
-    adc dx, [bz_gz + 2]
-    mov cl, ch
-    mov ch, dl
-    neg cx
-    add cx, [es:si + 2]         ; CX = dy
-    jmp short .dx
-.plane:
-    mov cx, [es:si + 2]
-    sub cx, [bz_by + 1]         ; CX = dy
-.dx:
-    sub ax, [bz_bx + 1]         ; AX = dx, px
-    mov dx, [bz_wp]
-    inc dx
-    cmp dx, [bz_nway]
-    jae .steer                  ; the last one is held
-    mov dx, ax
-    call bz_abs
-    cmp dx, BZ_REACH
-    jae .steer
-    mov dx, cx
-    call bz_abs
-    cmp dx, BZ_REACH
-    jae .steer
-    inc word [bz_wp]            ; reached: the next
-    jmp .again
-.steer:
-    xor bl, bl
-    call bz_want                ; the velocity wanted in x
-    xchg ax, cx                 ; CX = it, AX = dy
-    call bz_want                ; AX = the velocity wanted in y
-    mov dx, [bz_vy]             ; DX = the velocity compared in y
-    or di, di
-    jz .cmp
-    mov dx, [bz_gvx]            ; a FIELD way: the ground's, no dz
-    add dx, [bz_gvy]
-    sar dx, 1
-    mov si, [bz_wp]             ; the cruise floor, unless the last way or
-    inc si                      ; nothing wanted
-    cmp si, [bz_nway]
-    jae .cmp
-    mov si, ax
-    or si, cx
-    jz .cmp
-.dbl:
-    mov si, ax
-    add si, BZ_FVMIN - 1
-    cmp si, 2 * BZ_FVMIN - 1
-    jae .cmp
-    mov si, cx
-    add si, BZ_FVMIN - 1
-    cmp si, 2 * BZ_FVMIN - 1
-    jae .cmp
-    shl ax, 1
-    shl cx, 1
-    jmp short .dbl
-.cmp:
-    sub cx, [bz_vx]
-    cmp cx, BZ_ACC / 2
-    jle .notr
-    or bl, BZ_K_R
-    jmp short .y
-.notr:
-    cmp cx, -(BZ_ACC / 2)
-    jge .y
-    or bl, BZ_K_L
-.y:
-    sub ax, dx
-    cmp ax, BZ_ACC / 2
-    jle .notd
-    or bl, BZ_K_D
-    jmp short .out
-.notd:
-    cmp ax, -(BZ_ACC / 2)
-    jge .out
-    or bl, BZ_K_U
-.out:
-    pop es
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop ax
+    BZ_TCALL BZT_AUTO
     ret
-
-; DX -> |DX| (the autopilot's alone: bz_camera tests a range unsigned)
-bz_abs:
-    or dx, dx
-    jns .out
-    neg dx
-.out:
-    ret
-%endif
-
-%ifdef BZDEV
-; AX = a distance, px (|AX| < 4096) -> AX = 8 x it, clamped to +-BZ_VMAX
-bz_want:
-    shl ax, 1
-    shl ax, 1
-    shl ax, 1
-    cmp ax, BZ_VMAX
-    jle .lo
-    mov ax, BZ_VMAX
-.lo:
-    cmp ax, -BZ_VMAX
-    jge .out
-    mov ax, -BZ_VMAX
-.out:
-    ret
-
 %endif
 ; -----------------------------------------------------------------------------
 ; bz_foot - RULE 0's first half (SPEC.md 137.12.4.4), once a frame after the
@@ -2645,67 +2521,10 @@ bz_camera:
     jmp short .shkr
 %endif
 %ifdef BZDEV
-.script:
-    ; --- bz_camscr's SCRIPTED camera (SPEC.md 137.17.6.7, bbcourse.Glide.
-    ; _script): the cycle's (row, column) step, each held BZ_SCR_HOLD frames;
-    ; an axis whose step would leave the ball's footprint (137.4's, from
-    ; px & ~3) less than BZ_SCR_MX px / BZ_SCR_MY lines inside steps one unit
-    ; toward the ball instead.  No heavy rule; LATTICE's state is not touched.
-    ; .moved clamps it to the course (a cut step is lost) ---
-    mov al, [bz_scnt]
-    mov bl, al
-    inc ax
-    or al, 80h                  ; (bit 7: the script ran, 137.17.6.7's cut)
-    mov [bz_scnt], al
-    and bx, 38h                 ; (count >> 3) & 7, two bytes an entry
-    shr bx, 1
-    shr bx, 1
-    mov ax, [bz_scyc + bx]      ; AL = its row step, AH = its column's
-    push ax
-    mov si, bz_R0               ; rows: the footprint's top line, kept
-    mov dx, [bz_py]             ; BZ_SCR_MY inside
-    sub dx, BZ_SCR_MY
-    mov bx, BZ_LINES - BZ_BAL_ROWS - 2 * BZ_SCR_MY
-    call .sax                   ; (CL = bz_lsh)
-    mov [bz_R0n], ax
-    pop ax
-    mov al, ah
-    mov si, bz_c0               ; columns: its left px (px & ~3), kept
-    mov dx, [bz_px]             ; BZ_SCR_MX inside
-    and dl, 0fch
-    sub dx, BZ_SCR_MX
-    mov bx, [bz_W]
-    shl bx, 1
-    shl bx, 1
-    shl bx, 1
-    sub bx, BZ_FOOTW + 2 * BZ_SCR_MX
-    mov cl, 3
-    call .sax
-    mov [bz_c0n], ax
-    jmp .moved
-; one axis: AL = its scripted step, SI -> its position P, CL = log2 of its
-; unit, DX = the footprint's first px or line less the margin, BX = the most
-; DX may lie past the window's first after the step -> AX: P + the step, or
-; one unit toward the ball when that would leave the footprint less than the
-; margin inside
-.sax:
-    cbw
-    add ax, [si]
-    push ax
-    shl ax, cl
-    sub dx, ax
-    pop ax
-    jl .sdec
-    cmp dx, bx
-    jle .sret
-    mov ax, [si]
-    inc ax
-    ret
-.sdec:
-    mov ax, [si]
-    dec ax
-.sret:
-    ret
+.script:                        ; --- bz_camscr's SCRIPTED camera (SPEC.md
+    mov si, bz_scyc             ; 137.17.6.7): the TEST PART's step (bztest.asm,
+    BZ_TCALL BZT_SCRIPT         ; 137.26.6.2) - CL = bz_lsh in, bz_R0n and
+    jmp .moved                  ; bz_c0n out, clamped at .moved ---
 bz_scyc:                        ; the script's cycle: (row, column), R DR D DL
     BZ_SCR_CYCLE                ; L UL U UR (bzcourse.inc)
 %endif

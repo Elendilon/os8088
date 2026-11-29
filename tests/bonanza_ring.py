@@ -5178,8 +5178,9 @@ def build_tree(td, patches, size=360, src0=None, art=None, name="bonanza", appda
     shell = shell_part(td, src, art, binp)      # wave 8a (137.19.2): LINKED against this tree's package
     fams = fam_parts(td, src, art)              # wave 9 (137.25.6.2): ...and so is every family part
     vga = vga_part(td, src, art)                # SPEC.md 137.46.6: ...and the VGA's part
+    tst = test_part(td, src, art)               # SPEC.md 137.26.6.2: ...and the BZDEV build's test part
     subprocess.run(["python3", "tools/os88pkg.py", "--compress-if=lz4", binp, "-o", o88]
-                   + part_args(art, src, shell, fams, vga)
+                   + part_args(art, src, shell, fams, vga, tst)
                    + ["--part-compress", fmt or part_fmt()], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["python3", "tools/os88disk.py", "-o", img, "--size", str(size), o88] + list(extra)
                    + (["--folder", "SYSTEM/APPDATA"] if appdata else []), cwd=ROOT, check=True,
@@ -5265,15 +5266,30 @@ def vga_part(td, src, art):
 def after_shell(src=None):
     """the part rows AFTER the shell's (SPEC.md 137.19.2): the pathway's (wave
     8b, 137.19.5), the title's two (SPEC.md 137.23), (wave 9, 137.25.6.2)
-    one a family, and (SPEC.md 137.46.6) the VGA part's, the last, where SRC's
-    package carries them"""
+    one a family, (SPEC.md 137.46.6) the VGA part's, and in the BZDEV=1 build
+    (SPEC.md 137.26.6.2) the TEST part's, the last, where SRC's package carries
+    them"""
     asm = open(os.path.join(src or os.path.join(ROOT, "apps", "bonanza"), "bonanza.asm")).read()
     if "BZ_P_FBUN" in asm:                      # 137.25.6.9: a row a FETCH family, and the bundle's
         nf = BB.fam_nrows()
     else:
         nf = ("BZ_P_FAM" in asm) * len(BB.FAMILIES)
     return ("BZ_P_PATH" in asm) + 2 * ("BZ_P_TITLE" in asm) + ("BZ_P_KIT" in asm) + nf \
-        + ("BZ_P_VGA" in asm)                   # (137.37: the kit; 137.46.6: the VGA's part)
+        + ("BZ_P_VGA" in asm) \
+        + (DEV and "BZ_P_TEST" in asm)          # (137.37: the kit; 137.46.6: the VGA's part; 137.26.6.2)
+
+
+def test_part(td, src, art):
+    """SPEC.md 137.26.6.2: a BZDEV tree's TEST PART, BZTEST.BIN, assembled from the
+    tree's bztest.asm against the bzlink.inc shell_part wrote for the tree's
+    package.  -> its path, or None (a shipped-build process, or a tree with none)"""
+    inc = os.path.join(td, "bzlink-inc")
+    if not DEV or not os.path.exists(os.path.join(src, "bztest.asm")) or not os.path.exists(os.path.join(inc, "bzlink.inc")):
+        return None
+    out = os.path.join(td, "bztest.bin")
+    subprocess.run(NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", src + "/",
+                    "-I", inc + "/", "-I", art + "/", "-o", out, os.path.join(src, "bztest.asm")], cwd=ROOT, check=True)
+    return out
 
 
 def fam_parts(td, src, art):
@@ -5303,7 +5319,7 @@ def fam_parts(td, src, art):
     return out
 
 
-def part_args(art, src=None, shell=None, fams=None, vga=None):
+def part_args(art, src=None, shell=None, fams=None, vga=None, tst=None):
     """The --part list in the Makefile's BZ_PARTS order (SPEC.md 137.11.3.1):
     rows 0 - 2 the rubber, steel and glass balls (before SPEC.md 137.25.5.2:
     the bundle carries them since), then course K's one part
@@ -5345,6 +5361,8 @@ def part_args(art, src=None, shell=None, fams=None, vga=None):
             out += ["--part", fams[i] if fams else at("build/bzf-%s.bin" % f["name"])]
     if "BZ_P_VGA" in asm:                       # SPEC.md 137.46.6: the VGA's part, the last row
         out += ["--part", vga or at("build/bzvga.bin")]
+    if DEV and "BZ_P_TEST" in asm:              # SPEC.md 137.26.6.2: ...but the BZDEV build's last is its
+        out += ["--part", tst or at("build/bztest.bin")]    # TEST part (code: no --part-data)
     return out + data_parts(out, art)
 
 
@@ -5382,6 +5400,9 @@ def check_reds(reds, label):
             except AssertionError as e:
                 raise AssertionError("%s --red %s: %s" % (label, name, e))
             assemble(src, art, os.path.join(td, "bonanza.bin"))
+            if any(f == "bztest.asm" for f, _o, _n in patches):     # SPEC.md 137.26.6.2: an arm in the
+                shell_part(td, src, art, os.path.join(td, "bonanza.bin"))   # TEST PART assembles it too,
+                assert test_part(td, src, art), "%s --red %s: the test part is the BZDEV build's" % (label, name)
             fp = sorted({f for f, _o, _n in patches if f.startswith("fam/")})
             for f in fp:                        # story 9.8: an arm whose code is a FAMILY PART's - each
                 fams = [n["name"] for n in BB.FAMILIES]     # part that includes the patched file assembled,
@@ -5566,7 +5587,7 @@ REDS["camring"] = [("bzgame.inc", "    mov [bz_trx + bx], ax\n",
                     "    mov ax, [bz_by]\n    mov [bz_rtry + bx], ax\n    pop ax\n"),
                    ("bzgame.inc", "    mov [bz_gfast], al\n",
                     "    mov [bz_gfast], al\n    mov ax, [bz_by]             ; RED camring: the y half's verdict\n"
-                    "    mov dx, ax\n    xchg ax, [bz_rtry + bx]\n    sub dx, ax\n    call bz_abs\n"
+                    "    mov dx, ax\n    xchg ax, [bz_rtry + bx]\n    sub dx, ax\n    or dx, dx\n    jns .rfya\n    neg dx\n.rfya:\n"
                     "    cmp dx, 4 * 2 * 256 + 1\n    sbb al, al\n    inc ax\n    mov [bz_rfy], al\n"),
                    ("bzgame.inc", "bz_scyc:", "bz_rtry: dw 0, 0, 0, 0           ; RED camring's ring and verdict\n"
                     "bz_rfy: db 0\nbz_scyc:"),
