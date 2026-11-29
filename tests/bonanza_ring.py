@@ -5167,12 +5167,15 @@ def part_fmt(o88=None):
 
 
 def dict_args(art, fmt):
-    """the Makefile's BZPARTDICT (SPEC.md 137.37.16, 20.12.7.7): course rows 0 .. (each BZ<K>.BIN in ART)
-    packed against THE KIT's BZKDICT.BIN, LZB only - so a red tree's course parts are the shipped streams"""
-    d = os.path.join(art, "BZKDICT.BIN")
-    if fmt != "lzb" or not os.path.exists(d):
+    """the Makefile's BZPARTDEEP (SPEC.md 20.12.7.6) and BZPARTDICT (SPEC.md 137.37.16, 20.12.7.7): LZB's
+    deep parse, and course rows 0 .. (each BZ<K>.BIN in ART) packed against THE KIT's BZKDICT.BIN - so an
+    unpatched red tree's package is build/bonanza.o88 byte for byte (both were missing until 2026-11-29)"""
+    if fmt != "lzb":
         return []
-    out, k = [], 0
+    d = os.path.join(art, "BZKDICT.BIN")
+    out, k = ["--part-deep"], 0
+    if not os.path.exists(d):
+        return out
     while os.path.exists(os.path.join(art, "BZ%d.BIN" % k)):
         out += ["--part-dict", "%d=%s" % (k, d)]
         k += 1
