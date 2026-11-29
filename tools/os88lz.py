@@ -257,6 +257,110 @@ class Frontier:
         return out
 
 
+class Frontier:
+    """Every match worth costing at a position, for `lzb_compress(deep=N)`.
+
+    `Chains.find` answers ONE match, the longest of a bounded walk. LZB's
+    offset costs more the farther back it reaches (a gamma of its high
+    byte), so a SHORTER match NEARER can be the cheaper symbol, and the
+    longest match of a walk cut at `depth` is not the longest there is. The
+    matches that can win are the FRONTIER: going back from the position,
+    each candidate that is LONGER than every nearer one.
+
+    There is a chain for EVERY key length in KEYS, not one for two bytes:
+    `prev[k][i]` is the nearest position before i whose first k bytes are
+    i's. So with L the longest match found so far:
+
+      * where L + 1 is a key, the next frontier entry is `prev[L + 1][pos]`
+        itself - the NEAREST position that matches one byte more - with no
+        walk at all, and no such position means the frontier is complete;
+      * above the dense keys, the walk goes along the chain of the longest
+        key at or below L from the last candidate (which is on that chain:
+        it matches L bytes), so it passes only positions that already match
+        that many bytes. `depth` bounds these steps and nothing else.
+
+    HOST ONLY, and it changes no format: the stream is LZB's and the
+    kernel's decoder reads it as it reads any other (SPEC.md 20.12.7.6)."""
+
+    KEYS = (2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64,
+            96, 128, 192, 256, 512)
+
+    def __init__(self, src):
+        self.src = src
+        n = len(src)
+        keys = [k for k in self.KEYS if k <= n]
+        prev = []               # per key: the position before i with i's key,
+        for k in keys:          # -1 = none
+            last = {}
+            get = last.get
+            pv = [-1] * n
+            for i in range(n - k + 1):
+                key = src[i:i + k]
+                pv[i] = get(key, -1)
+                last[key] = i
+            prev.append(pv)
+        self.top = top = keys[-1] if keys else 0
+        self.walk = [None] * (top + 1)      # walk[L]: the longest key <= L's
+        self.jump = [None] * (top + 2)      # jump[L]: key L's own chain, or
+        j = 0                               # None where L is not a key
+        for length in range(LZB_MIN, top + 1):
+            while j + 1 < len(keys) and keys[j + 1] <= length:
+                j += 1
+            self.walk[length] = prev[j]
+            if keys[j] == length:
+                self.jump[length] = prev[j]
+
+    def at(self, pos, maxoff, maxlen, depth):
+        """[(length, offset)], nearest first, every length above the one
+        before it; [] for no match of LZB_MIN."""
+        src = self.src
+        limit = min(maxlen, len(src) - pos)
+        out = []
+        top = self.top
+        if limit < LZB_MIN or top < LZB_MIN:
+            return out
+        lo = max(pos - maxoff, -1)      # a candidate is ABOVE lo: an offset
+        walk, jump = self.walk, self.jump       # under maxoff, as find's is
+        best = LZB_MIN - 1
+        c = pos
+        steps = 0
+        while True:
+            pv = jump[best + 1] if best < top else None
+            if pv is not None:
+                c = pv[pos]             # the nearest that matches best + 1
+                if c <= lo:             # (-1: none anywhere)
+                    break
+                l = best + 1
+            else:
+                pv = walk[best if best < top else top]
+                c = pv[c]
+                while c > lo and steps < depth and \
+                        src[c + best] != src[pos + best]:       # cheap reject
+                    steps += 1
+                    c = pv[c]
+                if c <= lo or steps >= depth:
+                    break
+                steps += 1
+                l = 0
+            # the common prefix: slices that double, then halve
+            st = 16
+            while l + st <= limit and \
+                    src[c + l:c + l + st] == src[pos + l:pos + l + st]:
+                l += st
+                st += st
+            while st > 1:
+                st >>= 1
+                if l + st <= limit and \
+                        src[c + l:c + l + st] == src[pos + l:pos + l + st]:
+                    l += st
+            if l > best:
+                best = l
+                out.append((l, pos - c))
+                if l >= limit:
+                    break
+        return out
+
+
 # =============================================================================
 # the raw tail (SPEC.md 20.13.7) - the one rule both formats share
 # =============================================================================
@@ -686,7 +790,7 @@ class _BitOut:
             self.bit(1 if i else 0)
 
 
-def lzb_compress(src, depth=128, deep=0, prefix=b""):
+def lzb_compress(src, depth=128, deep=0):
     """Shortest-path parse. LZB's literal costs one tag bit wherever it sits,
     so unlike LZ4 the symbols ARE separable and an exact parse is affordable.
 
@@ -696,33 +800,22 @@ def lzb_compress(src, depth=128, deep=0, prefix=b""):
     than all nearer ones, N candidates a position, each costed over the
     lengths the one before it could not reach. The same symbols, the same
     decoder, fewer bits; `depth` is not read. Off by default so that a
-    caller who did not ask packs the bytes it packed before.
-
-    `prefix`: a PRESET DICTIONARY (SPEC.md 20.12.7.7) - bytes already in the
-    output in front of the first one this stream makes, which a match may
-    copy from (OSAPI_DECOMP's DI = len(prefix), SPEC.md 20.13.3). Every match
-    still reaches at most 65,535 bytes back of the byte it makes. Not part of
-    the stream, and no part of the raw tail's cut: what is produced and
-    consumed is counted from the stream's first byte, as without one. Empty,
-    the parse is the one it always was."""
+    caller who did not ask packs the bytes it packed before."""
     src = bytes(src)
     n = len(src)
     if n == 0:
         return b"\0\0"                 # a T word saying 0, and nothing else
-    pfx = bytes(prefix)
-    P = len(pfx)
-    full = pfx + src if P else src
     INF = float("inf")
     dp = [INF] * (n + 1)
     nxt = [(0, 0)] * (n + 1)
     dp[n] = 0
     if deep:
-        fr = Frontier(full).at
+        fr = Frontier(src).at
         for i in range(n - 1, -1, -1):
             best = 9 + dp[i + 1]
             pick = (0, 0)
             pl = LZB_MIN - 1            # the longest length already costed
-            for ml, off in fr(P + i, 65535, min(n - i, LZ_MAXLEN), deep):
+            for ml, off in fr(i, 65535, min(n - i, LZ_MAXLEN), deep):
                 # this offset is the NEAREST that reaches pl + 1 .. ml, so it
                 # is the cheapest for exactly those lengths (_lzb_cost rises
                 # with the offset and with nothing else) - and above the
@@ -738,7 +831,7 @@ def lzb_compress(src, depth=128, deep=0, prefix=b""):
             dp[i] = best
             nxt[i] = pick
         return _lzb_emit(src, nxt)
-    ch = Chains(full, LZB_MIN)
+    ch = Chains(src, LZB_MIN)
     for i in range(n - 1, -1, -1):
         dp[i] = 9 + dp[i + 1]
         nxt[i] = (0, 0)
@@ -769,9 +862,8 @@ def lzb_compress(src, depth=128, deep=0, prefix=b""):
                 if c < best:
                     best = c
                     nxt[i] = (k, off)
-            prevl = ml
-        dp[i] = best
-    ch.insert_to(P + n)
+            dp[i] = best
+    ch.insert_to(n)
     return _lzb_emit(src, nxt)
 
 
@@ -1048,11 +1140,8 @@ def is_filtered(stream, outlen=None):
 # =============================================================================
 # the two entry points everything else uses
 # =============================================================================
-def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b"",
-             tight=False):
-    """`tight`: lz4_compress's, for a stream only kernel/lz.inc reads.
-
-    `filt`: also try the near-call filter and keep whichever stream is
+def compress(data, fmt=LZ4, tail=True, filt=False, deep=0):
+    """`filt`: also try the near-call filter and keep whichever stream is
     SHORTER - per file, so data never takes it (SPEC.md 20.13.9). Only a
     stream with a tail can carry the escape, and only an output the decoder
     can address from one segment can be filtered.
@@ -1062,20 +1151,13 @@ def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b"",
     such parse and refuses the argument."""
     if deep and fmt != LZB:
         raise ValueError("deep is LZB's parse (lzb_compress); LZ4 has none")
-    if prefix:
-        # SPEC.md 20.12.7.7: a dictionary is LZB's, with a tail, and never
-        # filtered - the filter's inverse runs over ES:0, the dictionary too
-        if fmt != LZB or not tail or filt:
-            raise ValueError("a preset dictionary is an unfiltered LZB "
-                             "stream's alone (SPEC.md 20.12.7.7)")
-        return lzb_compress(data, deep=deep, prefix=prefix)
-    z = (lz4_compress(data, tail=tail, tight=tight) if fmt == LZ4
+    z = (lz4_compress(data, tail=tail) if fmt == LZ4
          else lzb_compress(data, deep=deep))
     if filt and tail and 3 <= len(data) <= FILT_MAX:
         f = bcj_encode(data)
         if f != bytes(data):
             try:
-                zf = compress(f, fmt, deep=deep, tight=tight)
+                zf = compress(f, fmt, deep=deep)
             except ValueError:  # all tail at 0xFFFF (_cut): longer than z
                 zf = z
             if len(zf) + 2 < len(z):

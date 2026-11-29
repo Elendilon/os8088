@@ -52086,7 +52086,7 @@ on the guest changes: the stream is LZB's (§20.13), `kernel/lz.inc` reads it as
 it reads any other, `len` and `zkb` mean what they meant, and the part still
 expands in place with no margin (§20.13.7). **Not given, a package's parts are
 packed exactly as before, byte for byte**, so no package but one that asks is
-moved by it. `BONANZA.O88` asks (bounce-bonanza's 142.15.9); no other package does.
+moved by it. `BONANZA.O88` asks (§137.15.9); no other package does.
 
 **What it changes.** `os88lz.lzb_compress` costs ONE match a position: the
 longest of a 128-step walk of a two-byte hash chain, and that match's shorter
@@ -52117,92 +52117,7 @@ the reference decoder and the in-place margin check, as it does every stream.
 parse it replaces; `python3 tools/os88lz.py --selfcheck --deep` is the same
 round trip over the tree's binaries.
 
-**What it costs and buys** is bounce-bonanza's 142.15.9's, where the one package that asks is.
-
-##### 20.12.7.7 `OP_WANT_DICT`: a lazy compressed row packed against a PRESET DICTIONARY (2026-11-29)
-
-A package whose lazy parts share bytes with a part it HOLDS - Bonanza's
-courses and its standard kit (bounce-bonanza's 142.37.16) - can have each such row packed with
-those bytes as an LZ dictionary in front of it: a match may then copy from the
-dictionary as from the row's own output. The stream is LZB's and the decoder
-the kernel's: `OSAPI_DECOMP` takes the dictionary's length in `DI` (§20.13.3).
-
-**The host side.** `os88pkg.py --part-dict ROW=FILE` packs row `ROW` (an
-`OP_COMP` row, `--part-compress lzb`, not `OP_ZFILL`) against `FILE`'s bytes,
-whole: `os88lz.compress(body, LZB, prefix=FILE's bytes)`, every match within
-64KB back of the byte it makes, as any LZB match is - so the far end of a
-row longer than 64KB less the dictionary sees less of it, or none. The row is
-NEVER filtered (§20.13.3), is put through the reference decoder WITH the
-dictionary and through the in-place check, as every stream is (the margin is
-the output's against its own stream, and the dictionary is no part of either),
-and the line `os88pkg` prints says `dict N`. A row with no `--part-dict` is
-packed exactly as before.
-
-**The guest side, opt-in.** `%define OP_WANT_DICT` before `os88parts.inc`
-adds four words, `op_dict` (a far pointer, offset then segment or selector,
-to the dictionary), `op_dpara` (its length in PARAGRAPHS: a dictionary is
-whole paragraphs, so its bytes are `16 x op_dpara`, under 64KB) and `op_dneed`
-(below), and the arm below to `op_fetch`. A package without the define
-assembles to the byte it did. The caller sets them before the `op_fetch` of a
-row packed against them, reads `op_dpara` after (the fetch's answer, below)
-and sets it to 0; while it is 0 the fetch is today's.
-
-**`op_fetch` with `op_dpara` = `D` on a compressed row of its own claim:**
-
-1. The claim is `op_lazyp`'s paragraphs PLUS `D`.
-2. The stream is read `R + D` paragraphs up the claim (§20.12.7.4's `R`).
-3. The dictionary is copied to the claim's base: `D x 8` words from
-   `op_dict` (`lds si`, so a selector on kern_mega is loaded as one, and no
-   arithmetic is done on it).
-4. `OSAPI_DECOMP` with `ES` = the claim and `DI` = `16 D`: the row expands
-   to `ES:16 D`, its stream `R` paragraphs above its first byte as without a
-   dictionary, so the writer never overtakes the reader for the reason it
-   never did (§20.13.7). A row's output past 64KB is the decoder's business,
-   as an `OP_BIG` row's always was (§20.12.15).
-5. **The room is KEPT if the heap can spare it** (2026-11-29, the owner:
-   *"Check if the 23kb ram is available; if it is, then use it. If not, then
-   do the compaction (and spend the extra load time to save the ram)"*).
-   The claim is cut to `D + len` paragraphs (`MEMP_REGROW`, a shrink, always
-   in place: the read's room comes back first), and the heap is ASKED
-   (`MEMP_AVAIL`): when its largest free run is at least `op_dneed`
-   paragraphs - what the caller's next claims need - the row STAYS `D`
-   paragraphs up its claim, no move is made, and `op_dpara` comes back `D`.
-6. **Otherwise the row is moved DOWN** `D` paragraphs onto the claim's base
-   (`op_bmove`, the forward copy the plain arm uses: safe down over the
-   overlap), `op_dpara` comes back 0, and it lies where every fetched row
-   lies.
-7. The shrink to `len` plus whatever `op_dpara` says is kept (§20.12.7.4):
-   moved, the dictionary's room is TRANSIENT, `16 D` bytes more for the length
-   of one fetch; kept, it is held with the row until `op_drop`.
-
-**Either way `op_seg` answers the CLAIM** (what `op_drop` frees); a row kept
-`D` up it is reached through `OSAPI_SEG`'s `SEG_SUB` of the claim with `AX` =
-`D` (a selector on kern_mega, tied to the claim and freed with it; the sum on
-every real-mode kernel), never by arithmetic on the claim. A pinned claim, or
-one whose relocation proc rebases every word derived from it, is unaffected:
-a SEG_SUB selector moves with its claim (§50.6.11). `op_dneed` = 0FFFFh never
-keeps the room.
-
-A refusal at 4 or 6 is a refusal of the fetch (the claim goes, the row is
-re-fetchable), as at every other step. `op_bmove` makes it need `OP_HAS_BIG`,
-and the define without it is refused at assembly. Not on an `OP_ARENA` row,
-whose slot has no room under it, and not on a plain row, which has no stream:
-the caller's to avoid, and a plain row fetched with `op_dpara` set is a
-correct fetch that wasted the room.
-
-**kern_mega.** The claim is `MEMP_CONV`, conventional on every kernel (as
-every lazy fetch's), so its selector has a segment and the decoder's 64KB
-bump works over it as for an `OP_BIG` row; the dictionary is read through
-the caller's own selector and the move-down is `op_bmove`'s windows. Nothing
-is written through CS, and no segment arithmetic is done on a selector.
-**kern_small** needs nothing: the cell is the same cell.
-
-**What it costs.** About 110 bytes of image and 8 of bss in the one package
-that defines it (BONANZA, bounce-bonanza's 142.37.16); at a fetch the copy (`16 D` bytes, a
-`rep movsw` at about 12.5 clocks a byte on an 8088) and two heap calls; then
-EITHER `16 D` bytes held with the row (kept) OR the move-down (`len` bytes at
-the same rate, the larger term for any row longer than the dictionary) and
-`16 D` bytes of transient claim.
+**What it costs and buys** is §137.15.9's, where the one package that asks is.
 
 #### 20.12.9 The standard takes only what the table asks for
 
@@ -285454,6 +285369,24 @@ are not kept.)
   kernel refuses.
 - The courses' compile does not read it (137.15.8), so changing it re-packs
   `BONANZA.O88` and recompiles nothing.
+- **The LZB parts are packed by the frontier parse** (the size pass,
+  2026-11-29): the rule passes `--part-deep` (§20.12.7.6) whenever
+  `BZPARTZF` is `lzb` (`BZPARTDEEP`), and `tools/bbgame.py` passes the same
+  word, since the `bbgame` row holds its package to this one byte for byte.
+  Host only: no guest byte, no RAM, no load time, the same decoder.
+  `bbcourse.packed_len`'s LZB figure (the `--sizes` report, the course
+  builder's "On the floppy" row) is that parse's too. MEASURED on the 24
+  data parts of a built `BZDEV=1` tree (21 courses, the kit, the pathway,
+  the title; 1,078,050 bytes): 189,808 packed before, **187,287 after
+  (-2,521)**, and the packer's CPU 26.9 s before, 20.9 s after on a loaded
+  4-core host - the walk is shorter than the 128-step one it replaces. That
+  tree's whole package by this rule's command: `BONANZA.O88` 263,231 ->
+  **260,670 (-2,561)**, every part through os88pkg's round trip and margin
+  check, os88pkg's CPU 40.1 s -> 31.5 s; without the flag the package is the
+  built one byte for byte. The SHIPPED build's own figure is not in this
+  commit (its course compile did not complete on the loaded host). The
+  rows' private trees (below) keep os88pkg's own parse: their packages hold
+  the same parts in a few more bytes.
 - **The rows' private trees pack with the shipped build's format.** Every
   row that builds a package of its own (`tests/bonanza_ring.py`'s
   `build_tree`, `tests/bonanza_perf.py`'s out-of-git builder, and each red

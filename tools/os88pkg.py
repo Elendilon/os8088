@@ -375,21 +375,8 @@ def main() -> int:
         if args.part_deep and args.part_compress != "lzb":
             fail("--part-deep is LZB's parse and --part-compress is "
                  f"{args.part_compress} (SPEC.md 20.12.7.6)")
-        pdict = {}
-        for spec in args.part_dict:
-            row, eq, path = spec.partition("=")
-            if not eq or not row.isdigit() or not path:
-                fail(f"--part-dict {spec!r}: ROW=FILE (SPEC.md 20.12.7.7)")
-            if args.part_compress != "lzb":
-                fail("--part-dict is an LZB stream's and --part-compress is "
-                     f"{args.part_compress} (SPEC.md 20.12.7.7)")
-            d = read_file(path)
-            if not d or len(d) % 16 or len(d) >= 0x10000:
-                fail(f"--part-dict {spec!r}: {len(d)} bytes - a dictionary "
-                     "is whole paragraphs, under 64KB (SPEC.md 20.12.7.7)")
-            pdict[int(row)] = d
         lay_out_parts(out, table, rows, args.part, args.part_compress,
-                      args.part_nofilter, args.part_deep, pdict, args.part_alias)
+                      args.part_nofilter, args.part_deep)
         if zfmt:
             z = compress_parted(out, image, bss, flags, table, rows, zfmt,
                                 soft=zsoft)
@@ -792,8 +779,7 @@ def zfill_cut(body: bytes):
 
 
 def compress_part(i: int, body: bytes, fmt: str, filt: bool = True,
-                  zfill: bool = False, deep: bool = False,
-                  prefix: bytes = b""):
+                  zfill: bool = False, deep: bool = False):
     """(the stream, its length) for an OP_COMP row - or a hard refusal.
 
     STRICT, like --compress and unlike --compress-if: the flag is on a row the
@@ -808,9 +794,6 @@ def compress_part(i: int, body: bytes, fmt: str, filt: bool = True,
     (SPEC.md 20.13.9). False only for a row whose reader has not learned the
     filter - none today; `--part-nofilter` is the door for one.
 
-    `prefix`: `--part-dict`'s dictionary (SPEC.md 20.12.7.7): the stream is
-    packed against it, never filtered, and round-trips WITH it in front.
-
     `deep`: LZB's frontier parse (`--part-deep`, SPEC.md 20.12.7.6), at
     os88lz.LZB_DEEP candidates a position. It changes the encoder's choices
     and nothing a decoder reads, so every check below is the same check.
@@ -820,18 +803,9 @@ def compress_part(i: int, body: bytes, fmt: str, filt: bool = True,
     fid = os88lz.LZ4 if fmt == "lz4" else os88lz.LZB
     deep = os88lz.LZB_DEEP if deep else 0
     if zfill:
-        if prefix:
-            fail(f"part {i}: --part-dict on an OP_ZFILL row, whose two "
-                 "streams land apart (SPEC.md 20.12.7.7)")
         return compress_zfill(i, body, fmt, fid, filt, deep)
-    if prefix:
-        if fid != os88lz.LZB:
-            fail(f"part {i}: --part-dict with {fmt}: a dictionary is an LZB "
-                 "stream's (SPEC.md 20.12.7.7)")
-        z = os88lz.compress(body, fid, deep=deep, prefix=prefix)
-    else:
-        z = os88lz.compress(body, fid, filt=filt, deep=deep, tight=True)
-    if os88lz.decompress(z, fid, len(body), prefix=prefix) != body:
+    z = os88lz.compress(body, fid, filt=filt, deep=deep)
+    if os88lz.decompress(z, fid, len(body)) != body:
         fail(f"part {i}: {fmt} did not round-trip - tools/os88lz.py is the "
              "reference the kernel copies, so this is a bug there, not here")
     if len(z) >= len(body):
@@ -843,8 +817,7 @@ def compress_part(i: int, body: bytes, fmt: str, filt: bool = True,
              "with a tail cannot (SPEC.md 20.13.7) - a bug in os88lz.py")
     print(f"os88pkg: part {i} compressed {fmt}"
           f"{'+E8' if os88lz.is_filtered(z) else ''}"
-          f"{' deep' if deep else ''}"
-          f"{f' dict {len(prefix)}' if prefix else ''}: {len(body)} -> "
+          f"{' deep' if deep else ''}: {len(body)} -> "
           f"{len(z)} bytes ({len(z) / len(body):.1%})")
     return z, len(z)
 
@@ -865,7 +838,7 @@ def compress_zfill(i: int, body: bytes, fmt: str, fid, filt: bool = False,
         # each stream lands at offset 0 of its own window, and the near-call
         # filter counts positions from there on both sides (SPEC.md 20.13.9),
         # so each takes it on its own merits
-        z = os88lz.compress(piece, fid, filt=filt, deep=deep, tight=True)
+        z = os88lz.compress(piece, fid, filt=filt, deep=deep)
         if os88lz.decompress(z, fid, len(piece)) != piece:
             fail(f"part {i}: {fmt} did not round-trip - tools/os88lz.py is "
                  "the reference the kernel copies, so this is a bug there")
@@ -896,7 +869,7 @@ def compress_zfill(i: int, body: bytes, fmt: str, fid, filt: bool = False,
 
 def lay_out_parts(out: bytearray, table: int, rows: int, parts,
                   part_fmt: str = "lz4", nofilt=(),
-                  deep: bool = False, pdict=None, alias: bool = False) -> None:
+                  deep: bool = False) -> None:
     """Append each part on a paragraph (SPEC.md 20.12.2) and fill its row.
 
     THE ROWS AND THE PAYLOADS ARE NOT ONE LIST: a row with no file bytes
@@ -1020,7 +993,6 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
 
     it = iter(parts)
     laid = []                   # (row, flags, first granule, granule count)
-    shared = {}                 # --part-alias: (kind byte, flags, payload, dictionary) -> row
     dz = {"deep": True} if deep else {}     # (named only when asked for: a
                                             # caller's compress_part without
                                             # it is called as it always was)
@@ -1087,7 +1059,8 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
             body, packed = compress_part(i, body, part_fmt,
                                          filt=i not in nofilt,
                                          zfill=bool(pflags & OPF_ZFILL and
-                                                    not pflags & OPF_LAZY))
+                                                    not pflags & OPF_LAZY),
+                                         **dz)
             # A LAZY COMPRESSED ROW'S zkb IS ALSO A SENTINEL (SPEC.md
             # 20.12.15): a low word of OP_SPENT reads as dropped before the
             # first fetch, and one of 0 leaves op_drop no shadow, so it
@@ -1100,7 +1073,7 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
                          "--part-nofilter leaves no other encoding to try "
                          "(SPEC.md 20.12.15)")
                 body, packed = compress_part(i, unpacked_body, part_fmt,
-                                             filt=False)
+                                             filt=False, **dz)
                 if packed & 0xFFFF in (0, OP_SPENT):
                     fail(f"part {i}: packs to {packed:,} bytes either way, "
                          "and that low word reads as OP_SPENT or as no "
