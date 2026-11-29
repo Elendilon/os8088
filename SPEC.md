@@ -301482,8 +301482,12 @@ compile - after `_compile_y0`, so the build, the window's check and an agent's `
   `wx + wy` and of its height in 2-unit steps (137.47.2), with a black line along each cell's two upper edges
   (render's outline). A floor 2 units lower and one cell further back lands on the same screen lattice, but the
   height term turns its checker over, so two cells of one colour meet along the seam: visible. A floor **4
-  units** (or 8, ...) lower, or a quarter- or half-unit step up AWAY from the viewer whose face the front floor
-  hides, continues the lattice AND the colours: no edge at all.
+  units** (or 8, ...) lower continues the lattice AND the colours: no edge at all. Any other difference (a
+  quarter or half unit, 1.5 units) moves one floor's lattice OFF the other's, so their cells cannot line up
+  and the checker cannot run on, whatever a few pixels by the seam match. This bullet once said a quarter- or
+  half-unit step away from the viewer blends too; the owner, 2026-11-29, on CASTL's floor 2.5 beside its
+  floor 3: *"The pattern finder is meant to find tiles that are not offset from each other and look like they
+  are on the same level."*
 - **Regions.** A region is a connected area of flat plain floor (a whole `Tile`, floor, level, `SURF_NORMAL`,
   not water or the rail), cells joined when they ADJOIN; any other top (a ramp, a wall top, the goal, a split
   or shaped cell) is grouped by its statement's line. Two cells ADJOIN (`bl_adjoined`) when they are grid
@@ -301497,6 +301501,12 @@ compile - after `_compile_y0`, so the build, the window's check and an agent's `
   predicts A's pixel and the `BLEND_RUN` = 4 pixels into B from the seam (at least `BLEND_MIN` = 2 owned by B,
   all tops, one of them a colour and not the outline): on the CGA picture, or on the Hercules one, where cyan
   and magenta are one ink (`herc_pair`). The VGA arm's picture is not checked: the compiler renders none.
+  **The lattice rule first** (`_bl_lattice`, 2026-11-29): when B's cell is a flat whole `Tile` too, the
+  pair is looked at only if the two heights differ by a multiple of `BLEND_LATTICE` = 4 half-unit steps (2
+  units, the lattice's 16 px vertical period); an offset pair never blends. A ramp, split or shaped cell on
+  B's side keeps the pixel test alone. Without the rule the 4-pixel run matched by chance near an offset
+  seam: CASTL's 2.5 beside 3 (76 px), the title's 3 behind 3.5 (59 px) and QSTP's six quarter steps were all
+  that false finding.
 - **A seam, not dots.** The blended pixels are kept only in 8-connected runs of `BLEND_LINE` = 8 or more:
   two tops share outline vertices by geometry alone (a pit's rim against the floor round it), which is a
   scatter of single pixels, never a line.
@@ -301524,11 +301534,11 @@ compile - after `_compile_y0`, so the build, the window's check and an agent's `
   - BZ_COURSES: **PLAYGROUND** one - the floor at -8 (line 77, `floor rect 24 24 34 34 flat -8`) seen on past
     the floor at 0 (line 313, `floor rect 31 34 33 41 flat 0`), 101 px, both cards; FIRST, DOWN, MILL, MOON,
     SUMMIT, ROLL and HOP none.
-  - The title (`title.bbc`): one - the floor at 3 (line 60) behind the half-unit step up to 3.5 (line 62),
-    59 px. The pathway: none.
-  - Test courses: QSTP six (each quarter step up away from the viewer: 96 px, one 71), TPLY one (2 behind 6,
-    95 px), WATER one (3 behind 7, 62 px); the other 24 none.
-  - The two shipped findings are REPORTED to the owner, not accepted.
+  - The title (`title.bbc`) and the pathway: none (the title's 59 px at 3 behind 3.5 was the offset-lattice
+    false finding, gone with the lattice rule; CASTL's 76 px at 2.5 beside 3 likewise).
+  - Test courses: TPLY one (2 behind 6, 95 px), WATER one (3 behind 7, 62 px); QSTP none (its six were the
+    false finding); the other 24 none. (Re-measured 2026-11-29 for CASTL, the title, QSTP, TPLY and WATER.)
+  - The shipped finding is REPORTED to the owner, not accepted.
 - **Cost.** The check renders the owners map (the audit's, not kept on the course, so the compile cache's
   pickle does not grow) and a tops map, then walks the picture once. MEASURED on a 4-core host, owners map
   plus walk: the pathway 0.03 s, FIRST 0.09, MILL 0.31, DOWN 0.66, PLAYGROUND 0.77 (the most) -

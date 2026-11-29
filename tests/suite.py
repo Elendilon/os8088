@@ -5717,9 +5717,10 @@ SOAK = [
         "the seam's pixels over BLEND_PX); the same two floors adjoined, and with a 2-unit drop (the height phase "
         "turns the checker over), do not; --strict and a course's `strict` refuse it; `accept blend` and `accept "
         "blend X Y` (a cell of either floor) let it build, a cell of neither does not; every BZ_COURSES course, "
-        "the pathway and the title raise exactly 137.58.18's list (PLAYGROUND and the title one each). Red by "
+        "the pathway and the title raise exactly 137.58.18's list (PLAYGROUND one); two floors side by side a half "
+        "and a quarter unit apart (an OFFSET lattice) do not. Red by "
         "hand (--quick): blend_check returning at once (items 1, 3, 4), the check blind to the cells' colours "
-        "(item 2, the 2-unit drop warns). secs "
+        "(item 2, the 2-unit drop warns), _bl_lattice returning True under BB_CACHE=0 (item 2, both offset steps warn). secs "
         "measured cold (259 s, the compile cache off, the shipped courses forked a core each, 4-core host) x 1.25; "
         "a warm cache is seconds"),
     Row("bonanzacourse", "soak", ["python3", "tools/bbcourse.py", "--selfcheck"], 1312.0,
