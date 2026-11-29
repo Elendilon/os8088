@@ -1,8 +1,58 @@
 # Bounce Bonanza: second speed pass and a size pass (2026-11-29)
 
-Status: IN PROGRESS. This is the hand-over. The session that ran the pass
-merged what its agents had proven, saved the rest as patches, and ran out of
-capacity before the merged tree was measured or soaked.
+Status: IN PROGRESS. Sections 1 to 9 are the first session's hand-over and
+are kept as written. **Section 0a is what the second session (pass 3, same
+day) landed on top of it; read it first.**
+
+## 0a. Pass 3: what landed after the hand-over
+
+Branch `bounce-bonanza` at 383033cc4, pushed. Every patch in section 3 is
+merged; nothing in `bonanza-pass2-patches/` is still waiting.
+
+| piece | commits | MEASURED (MartyPC, route demos through R) |
+|---|---|---|
+| exit check off the key map (3.5) | 61cacf1 | - |
+| whole-row refill (3.3) | 3c193ca | BZDEV -289 image; physhost: every scenario equals the model |
+| BZDEV test part BZTEST.BIN (section 1) | 99af8ac | BZDEV room 35 -> 402 bytes; shipped byte-identical |
+| box writer and still-camera skip (3.4) | 1f091c1, 57c6557 | KEEP CGA `bz_boxw` 4,926 -> 4,147 a box |
+| VGA arm (3.6) | d5bbaf4 .. b1691c4 | KEEP VGA busy mean 69,256 -> 66,285; column 23,166 -> 16,232 |
+| dispatcher, one forcing rule (3.1, item 5.1) | bb4651f5e | KEEP CGA on time 88.3% -> 95.5%, late 205 -> 85 |
+| wind, water, magnet (3.2) | 258bbc004 | KITE CGA 97.7% -> 98.7% |
+| see-saw off-window refills dropped (5.2, owner-approved) | 42909be72 | KEEP refills asked 74 -> 31; demos old model = new at every step |
+| earliest wake (5.5) | c3eb5a6bb | `bz_fstp` + tail KEEP 1,491 -> 1,102 (PREDICTED -900; a third of it) |
+| kit re-cut, KIT_MIN 2 (8, owner-approved RAM) | 78c4c6357, c4a5d2aa8 | O88 -3,120 bytes; kit held +11.4KB |
+| kit as each course's LZ dictionary (owner-approved) | 97437bc48, 8f137b6d1 | O88 -4,574 more; launch +20..54 ms kept, +80..369 ms moved (PRICED) |
+| demos as MTF/gamma bit streams | 73782fd18 | packed demos 5,210 -> 3,352 bytes |
+| `--part-alias`: 22 reserved rows share one paragraph | 73782fd18 | -416 bytes |
+| blend check: an offset lattice never blends | e4508912e | CASTL, title, QSTP false findings gone |
+| red trees pack like the Makefile | 383033cc4 | unpatched tree == `build/bonanza.o88` |
+
+Sizes at 383033cc4: `BONANZA.O88` **223,088** bytes (232,932 at 3ab8de3's
+merge, 236,838 at 3ab8de3), 221 of 354 clusters on `bonanza360.img`;
+shipped image 53,794 + bss 9,756 (1,474 bytes under APP_MAX_SIZE).
+
+The dictionary decides at run time (SPEC.md 137.37.16, 20.12.7.7): after the
+decode it asks `MEMP_AVAIL`; if the largest free run covers the course's
+arena reserve it KEEPS the course D paragraphs up its claim (no move, about
+23KB held during play), else it moves down and shrinks. The suspended play's
+shell part (about 12KB) is not counted in that test: an open question put to
+the owner.
+
+Retired red arms: `ttkept` and `arback` (a window cell kept from the previous
+refill, impossible since every refill is whole). `pinitwk` was masked by
+`bz_fwall` and is red again.
+
+**Still owed by pass 3:**
+- the scoped soak over the union (running at the time of writing,
+  20261129-050204) and `test-full` once after it;
+- a new dated course measurement (bzprof, 8 courses x 3 cards) on the merged
+  tree, as docs/reports/, since 2026-11-29's report predates the families
+  work;
+- the launch times and the kept/moved choice on a real heap (an emulator
+  boot), and kern_mega at run time (`bonanzamega`);
+- section 5 items 3, 4, 6 and 7's remainder; KEEP's gate turn step walks all
+  17 records at about 11.7k a turn (a list of only the timed bridges is the
+  next lever there).
 
 The owner's ask: one more speed pass now that real courses are in the game
 (docs/reports/BONANZA-COURSE-PERF-2026-11-28.md says several run late), split
