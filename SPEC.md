@@ -303770,3 +303770,37 @@ pixel (X, Y). It has no cell, so the Plan could not pick it.
 - **The check** is `tools/bbedart.py`, in the real window under Xvfb on FIRST: the parts list's add, the
   inspector's rows, *Nudge 8 right* (+8 in X), a press on its pixel in Iso selecting and outlining it, the same
   press again picking what is under it, and Delete putting the course back as it was.
+
+#### 137.58.70 A floor's guard rails follow it when it is resized (the owner, 2026-11-29)
+
+The owner: *"Resizing a floor piece with guardrails on it doesn't move the guard rails (it leaves them on the now
+blank spot)."* 137.58.22's resize carried the floor's own `surface` and `float` and nothing else; a `guard` is a
+statement of its own over the floor's cells (137.35.1: it names the FLOOR, and its rails go on that shape's
+outline), so a front strip stayed where the front edge had been - on empty cells when the floor shrank, in the
+middle of it when the floor grew. A MOVE was checked too and was already right: 137.58.34's riders carry every
+rail wholly on the floor, and split one reaching past it, its part on the floor going along.
+
+**The rule** (`bbedproj.Document.rails_follow`, called by `App.resize_sel` for a floor, wall or goal; not a hole):
+
+- **Whose rails.** Each `guard rect` / `guard tile` wholly on the old rect, and the part on it of one reaching
+  past it (the riders' split). A rail on another floor is not touched; a `band` guard is not a rider and is left.
+- **Along each axis**, against the floor's old extent there: a rail spanning the WHOLE extent takes the new one; a
+  rail at ONE end of it (an edge strip's depth, or a run from a corner along an edge) stays at that end, moved
+  with it, at its own length; a rail at neither end keeps its cells. So a strip along the floor's -y edge follows
+  the -y edge and is lengthened or shortened to the floor's new width, a rail over the whole floor takes the
+  floor's new shape, and an axis the drag did not change leaves the rail as it was.
+- **Then clipped to the new rect**; a rail with no cell left on the floor is TAKEN OUT, never left on blank cells.
+  A split rail's part off the floor stays where it was, less any cells the floor now covers.
+- **One edit.** The rails are rewritten inside the resize's own `doc.group`, found again by their text after the
+  floor's lines move (as the move does), so it is one undo step and one checked edit (`App._edit`). The status
+  line says *"its guard rails with it"*, and how many were taken out.
+
+**The check** is `tools/bbedrailresize.py`, in the real window under Xvfb (`xvfb-run -a python3
+tools/bbedrailresize.py`), driving the canvas's own press, motion and release on the selected floor's resize
+handles. FIRST's copy is given rails: the plateau's front and west strips, a floor of its own railed all round with
+an east strip and a tile in its middle, a rail on floor C alone, and one rail along two floors' north edges. Its
+south edge down a row (front strip moved, west strip lengthened, C's untouched, one undo step), its east edge in
+two columns (front strip shortened), the other floor grown from a corner (the whole rail reshaped, the east strip
+at the new edge, the middle tile kept) and narrowed to a column (the middle tile taken out), the shared rail's
+part following a north edge while its other part stays, and a MOVE (every rail riding). Red by hand
+(2026-11-29): `resize_sel` with the rail plan emptied fails 12 of its items.
