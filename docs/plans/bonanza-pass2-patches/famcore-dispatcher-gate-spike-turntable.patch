@@ -1,0 +1,1137 @@
+From bddb05fe925661ea78933ef513064c64360b0225 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 01:29:04 +0000
+Subject: [PATCH] Bonanza families: no wake depends on the slice or the window;
+ leaner dispatch
+
+bz_fstp forces every STEP only on a changed material or a respawn (bz_fwall
+is no longer read); gate, spike and turntable wake at the nearest turn of all
+their timers, computed inline (bz_ftnext, bz_ftnp, BZ_FTNEXT removed); gate
+keeps its bridges' next turn in bz_ftw; CELL writes wake 0 only for a
+membrane at the window's centre.  bz_fstp keeps no register for bz_step;
+bz_fone has its own loop.
+
+BEFORE, MEASURED (MartyPC, KEEP, CGA, route demo): bz_fstp 13,564 clk a step
+(dispatch 1,005; STEP gate 17,815 x 0.17, turntable 9,932 x 0.23, spike
+5,961 x 0.12; seesaw 6,495 every step, not this change's).
+AFTER, HOST PROXY ONLY (unicorn instruction bytes, not clocks; the proxy read
+the base at 10,633 against the measured 13,564): bz_fstp 6,659 a step; the
+three STEPs 5,010 -> 1,443; dispatch 1,102 -> 695.  Not re-measured on MartyPC.
+
+Exact: bonanza_phys's unicorn half scoped - every_family, KEEP's demo and its
+poisoned play, the SPIKE, GATE and TURN scenes with every red arm red.
+BZDEV build: bonanza.bin 55,117 -> 54,962, bss 9,790 -> 9,788; bzf-gate 782
+-> 793, bzf-spike 701 -> 690, bzf-turntable 450 -> 426.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Wo8a4oXqVRr7AxEg9WKqwW
+---
+ SPEC.md                        |  34 +++++
+ apps/bonanza/bzfam.inc         | 254 +++++++++++----------------------
+ apps/bonanza/fam/bzfwalk.inc   |  50 ++++---
+ apps/bonanza/fam/gate.asm      | 105 ++++++++------
+ apps/bonanza/fam/spike.asm     | 110 ++++++++------
+ apps/bonanza/fam/turntable.asm | 173 ++++++++++++----------
+ tests/bonanza_phys.py          |   4 +-
+ 7 files changed, 366 insertions(+), 364 deletions(-)
+
+diff --git a/SPEC.md b/SPEC.md
+index e023a88..385a299 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -288934,6 +288934,40 @@ walk's slice `[bz_lr0, bz_lr1)` or whose cell is in the window counts: a turn
+ anywhere else marks nothing (137.19.10 item 11) and refills nothing. The
+ STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
+ 
++**No wake depends on the slice or the window (2026-11-29, the speed pass).**
++The paragraphs above are the first build's. MEASURED on KEEP (MartyPC, CGA,
++its route demo): `bz_fstp` cost 13,564 clocks a step, of which GATE's STEP
++17,815 a call at 0.17 calls a step, TURNTABLE's 9,932 at 0.23 and SPIKE's
++5,961 at 0.12, because every move of the slice (184 of 1,798 steps) and every
++window refill (CELL wrote wake 0) ran all three again, and each run asked
++`bz_ftnext` by far call for every timer. Now:
++
++- `bz_fstp` forces every STEP only when the material changed or after a
++  respawn (`bz_frst` writes `bz_fwm` 0FFh, no ball's). `bz_fwall` is still
++  written by `bz_pinit` and `bz_props` and is read by nothing. A forced pass
++  reads the step count 4000h ahead, so a wake is at most n + 4000h.
++- A timer family's wake is the nearest turn of ALL its timers, wherever they
++  are: a turn off the slice marks nothing (`bz_fmark`'s own test). GATE and
++  SPIKE compute a timer's phase once a walk, `q = (n + SEED) AND MASK`: it
++  turns on this step when `q = ON - 1` or `q = MASK`, and its next turn is
++  the nearer of `((ON - q - 2) AND MASK) + 1` and `((MASK - q - 1) AND MASK)
++  + 1` steps on. `bz_ftnext`, `bz_ftnp` and `BZ_FTNEXT` are gone. GATE keeps
++  the step of its bridges' next turn in `bz_ftw` (0 at a play's start,
++  `bz_flist`'s) and walks its records only then, so a channel's art counting
++  its frames does not walk them. TURNTABLE's wake: with t' the step of the
++  quarter n + 1 is in and s0, s1 its SEQ bits for that quarter and the next,
++  `WAT - t'` when s0 alone and t' < WAT, `Q - t'` when s0 differs from s1,
++  else `Q - t' + WAT` (nothing turns in a quarter whose two bits are equal).
++- GATE's and TURNTABLE's CELL write no wake. SPIKE's writes 0 only when the
++  window's centre is a membrane.
++- `bz_fstp` preserves DS, SS and SP and nothing else (`bz_step` calls it
++  last, with nothing live). `bz_fone` has its own loop and keeps nothing
++  round its one call. `bz_fmkp`'s offset is written once a play (`bz_flist`),
++  its segment at every dispatch.
++
++The proof is the same: `bonanzaphys --check`'s unicorn half (KEEP's demo and
++its poisoned play, the SPIKE, GATE and TURN scenes, every red arm red).
++
+ | family | its STEP sleeps | wakes at |
+ |---|---|---|
+ | SPIKE | popspikes and membranes | the nearest popspike turn in the slice or the window; every step while a membrane is the window's centre or TORN is set |
+diff --git a/apps/bonanza/bzfam.inc b/apps/bonanza/bzfam.inc
+index b79b482..9675ef6 100644
+--- a/apps/bonanza/bzfam.inc
++++ b/apps/bonanza/bzfam.inc
+@@ -62,8 +62,9 @@ VAR bz_fhl,BZ_FHENT * BZF_HE    ; hook b's list runs from the word bz_fhs[b] to
+                                 ; bz_fhs[b + 1], inside ONE pool of entries,
+                                 ; packed: BZ_FHENT the family table's hooks summed,
+                                 ; so every family of the build fits at once
+-VAR bz_fmkp,4                   ; bz_fmark's far pointer, which every dispatch writes:
+-                                ; a hook MARKS a lane by `call far [bz_fmkp]`
++VAR bz_fmkp,4                   ; bz_fmark's far pointer: a hook MARKS a lane by
++                                ; `call far [bz_fmkp]` (its offset bz_flist's, a
++                                ; play's start; its segment every dispatch's)
+ VAR bz_frec,BZ_FAMMAX * BZF_REC ; the slot records
+ VAR bz_fls,BZ_FAMMAX * 2        ; per slot, ITS RECORDS (bz_flist, a play's start;
+ VAR bz_flst,BZ_PROPALL          ; SPEC.md 137.25.6.10): +0 its list's start in
+@@ -74,11 +75,12 @@ VAR bz_fwk,BZ_FAMMAX * 2        ; per slot, its STEP's WAKE (bz_fstp, SPEC.md
+                                 ; 137.25.6.11): the bz_nstep its STEP next runs
+                                 ; at, 0 every step (a family that never writes it)
+ VAR bz_fwkk,2                   ; a waking family's scratch: its nearest wake so far
+-VAR bz_ftnp,4                   ; bz_ftnext's far pointer (bz_fstp writes it)
+-VAR bz_fwm,1                    ; the material bz_fstp last saw
+-VAR bz_fwall,1                  ; 1: every STEP runs at the next bz_fstp (a play's
+-                                ; start, a respawn, the walk's slice moved, a
+-                                ; material changed)
++VAR bz_ftw,2                    ; the GATE family's: the step its timed bridges next
++                                ; turn at (0 a play's start, bz_flist's: due)
++VAR bz_fwm,1                    ; the material bz_fstp last saw; 0FFh (no ball's)
++                                ; after a respawn: every STEP runs at the next bz_fstp
++VAR bz_fwall,1                  ; (written by bz_pinit and bz_props, read by nothing:
++                                ; no wake depends on the slice now, 137.25.6.11)
+ %endmacro
+ 
+ ; -----------------------------------------------------------------------------
+@@ -88,11 +90,14 @@ VAR bz_fwall,1                  ; 1: every STEP runs at the next bz_fstp (a play
+ ; the element, both passed through.  -> AX as the last hook called left it
+ ; (POSE's AL the pose), 0 when none was called.  Preserves all but AX.  Each
+ ; walks the hook's LIST (bz_ffetch's): only the families that have the hook,
+-; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).
++; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).  One
++; head, two loops: bz_fone - the wheel's POSE of every lane it walks - tests a
++; kind an entry and calls its one hook with nothing kept round the call;
++; bz_fall keeps its place round each.
+ ; -----------------------------------------------------------------------------
+ bz_fall:
+     push dx
+-    xor dx, dx                  ; DL 0: no kind filter (a kind is 16 - 255)
++    xor dx, dx                  ; DL 0: every family (a kind is 16 - 255)
+     jmp short bz_fh0
+ bz_fone:
+     push dx
+@@ -103,46 +108,53 @@ bz_fh0:
+     push di
+     push bp
+     push es
+-    mov word [bz_fmkp], bz_fmark ; (the hooks' MARK, at the package's CS now:
+-    mov [bz_fmkp + 2], cs       ; a region can move between plays)
+-    xor bp, bp                  ; (the answer: none yet)
++    mov [bz_fmkp + 2], cs       ; (the hooks' MARK, at the package's CS now: a
++                                ; region can move between plays; its offset is
++                                ; bz_flist's)
+     mov dh, ah                  ; DH the argument
+     xor ah, ah
+     shl ax, 1
+     xchg ax, si
+     mov di, [bz_fhs + 2 + si]   ; DI = the hook's list's end, the next one's start
+     mov si, [bz_fhs + si]       ; SI = the hook's list (both absolute)
+-.s:
+-    cmp si, di
+-    jae .done
++    xor ax, ax                  ; (the answer: none yet)
+     or dl, dl
+-    jz .call
+-    mov al, dl                  ; kind - first < count: its family's
+-    sub al, [si + BZF_HEKF]
+-    cmp al, [si + BZF_HEKN]
+-    jae .next
+-.call:
++    jz .ae
++    jmp short .oe
++.on:
++    add si, BZF_HE
++.oe:                            ; bz_fone: the entry whose run of kinds holds DL
++    cmp si, di                  ; (kind - first < count; the runs are disjoint,
++    jae .done                   ; so the one family called)
++    mov cl, dl
++    sub cl, [si + BZF_HEKF]
++    cmp cl, [si + BZF_HEKN]
++    jae .on
++    mov al, [si + BZF_HESLOT]   ; AL the slot, AH the argument
++    mov ah, dh
++    push ds                     ; (the package keeps the direction flag clear:
++    pop es                      ; bz_pinit's rep stosw)
++    call far [si]
++    jmp short .done
++.as:                            ; bz_fall: every entry, its place kept
+     push dx
+     push si
+     push di
+     push bx
+-    mov al, [si + BZF_HESLOT]   ; AL the slot, AH the argument
++    mov al, [si + BZF_HESLOT]
+     mov ah, dh
+-    push ds                     ; (the package keeps the direction flag clear:
+-    pop es                      ; bz_pinit's rep stosw)
++    push ds
++    pop es
+     call far [si]
+     pop bx
+     pop di
+     pop si
+     pop dx
+-    xchg ax, bp
+-    or dl, dl                   ; (bz_fone: the one family called - the runs of
+-    jnz .done                   ; kinds are disjoint)
+-.next:
+     add si, BZF_HE
+-    jmp short .s
++.ae:
++    cmp si, di
++    jb .as
+ .done:
+-    xchg ax, bp
+     pop es
+     pop bp
+     pop di
+@@ -216,11 +228,15 @@ bz_fm1:
+ ; lies in its part's run (+9 the count, +10 the first), in record order, into
+ ; bz_flst, and bz_fls the list's start and count.  A family's walk reads its
+ ; list (BZ_FWALK, bzfwalk.inc), never the whole prop table: the kinds' runs
+-; are disjoint, so each record is on one list at most.  DS = ours, [bz_cseg],
+-; [bz_poff] and [bz_nprop] the course's.  Preserves ES; clobbers AX, BX, CX,
+-; DX, SI, DI, BP.
++; are disjoint, so each record is on one list at most.  And the offset of
++; the hooks' far pointer (bz_fmkp), which no dispatch writes again, and bz_ftw
++; (a play starts at step 0).  DS = ours, [bz_cseg], [bz_poff] and [bz_nprop] the course's.
++; Preserves ES; clobbers AX, BX, CX, DX, SI, DI, BP.
+ ; -----------------------------------------------------------------------------
+ bz_flist:
++    mov word [bz_fmkp], bz_fmark ; (the hooks' MARK's offset, once a play:
++    mov word [bz_ftw], 0        ; every dispatch writes its segment; and the
++                                ; gate family's timers due at the first STEP)
+     push es
+     mov di, bz_flst
+     mov bx, bz_frec
+@@ -267,163 +283,65 @@ bz_flist:
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+-; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's: as bz_fall's
+-; walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step still AHEAD
+-; is not called - a family that schedules itself (its timers' next flip, its
+-; ball-local work) costs a step nothing until then.  Every slot is called,
+-; whatever its wake, when bz_fwall is set or the material moved since the
+-; last call (a family's STEP compares it); bz_fwall cleared after.  DS = ours.
+-; Preserves all but AX.
++; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's last call: as
++; bz_fall's walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step
++; still AHEAD is not called - a family that schedules itself (its timers' next
++; turn, its ball-local work) costs a step nothing until then.  Every slot is
++; called, whatever its wake, when the material moved since the last call (a
++; family's STEP compares it) or a respawn said so (bz_frst: bz_fwm 0FFh, no
++; ball's): the step count is then read 4000h AHEAD, which no wake passes (a
++; wake is at most n + 4000h, "nothing due").  DS = ours.  Preserves DS (and
++; SS, SP) and NOTHING else: bz_step calls it with nothing live (its own CX
++; and ES are on the stack), and a hook may clobber every register.
+ ; -----------------------------------------------------------------------------
+ bz_fstp:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+-    push bp
+-    push es
+-    mov word [bz_fmkp], bz_fmark
+-    mov [bz_fmkp + 2], cs
+-    mov word [bz_ftnp], bz_ftnext
+-    mov [bz_ftnp + 2], cs
+-    mov al, [bz_mat]
+-    cmp al, [bz_fwm]
+-    je .m
+-    mov [bz_fwm], al
+-    mov byte [bz_fwall], 1
+-.m:
++    mov [bz_fmkp + 2], cs       ; (the hooks' MARK, at the package's CS now;
++                                ; its offset is bz_flist's)
+     mov si, [bz_fhs + 2 * BZ_HK_STEP]
+     mov di, [bz_fhs + 2 * BZ_HK_STEP + 2]
+-    mov dx, [bz_nstep]          ; DX = n, CL = forced (every slot called)
+-    mov cl, [bz_fwall]
+-.s:
+-    cmp si, di
+-    jae .done
+-    mov al, [si + BZF_HESLOT]
+-    or cl, cl
+-    jnz .call
+-    mov bl, al
+-    xor bh, bh
+-    shl bx, 1
+-    mov bx, [bz_fwk + bx]
+-    or bx, bx                   ; (0: every step)
+-    jz .call
+-    sub bx, dx
+-    jg .next                    ; (signed: the wake still ahead)
++    mov dx, [bz_nstep]          ; DX = n
++    mov al, [bz_mat]
++    cmp al, [bz_fwm]
++    je .e
++    mov [bz_fwm], al            ; FORCED: every wake reads as due
++    add dh, 40h
++    jmp short .e
+ .call:
+ %ifdef BZSSLOG
+     cmp al, 8                   ; (the see-saw log: slots 0 - 7's dispatches)
+     jae .ssn
+-    mov bl, al
+-    xor bh, bh
++    mov bx, ax
+     inc byte [bz_ssc + bx]
+ .ssn:
+ %endif
+-    push cx
+     push dx
+     push si
+     push di
+-    xor ah, ah                  ; AL the slot, AH 0
+-    push ds
++    push ds                     ; AL the slot, AH 0 (cbw's: a slot is under 128)
+     pop es
+     call far [si]
+     pop di
+     pop si
+     pop dx
+-    pop cx
+ .next:
+     add si, BZF_HE
+-    jmp short .s
++.e:
++    cmp si, di
++    jae .done
++    mov al, [si + BZF_HESLOT]
++    cbw
++    mov bx, ax
++    shl bx, 1
++    mov cx, [bz_fwk + bx]
++    jcxz .call                  ; (0: every step)
++    sub cx, dx
++    jg .next                    ; (signed: the wake still ahead)
++    jmp short .call
+ .done:
+-    mov byte [bz_fwall], 0
+-    pop es
+-    pop bp
+-    pop di
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
+     ret
+-
+-; -----------------------------------------------------------------------------
+-; bz_ftnext - a TIMER's next turn (SPEC.md 137.25.6.11), a family STEP's by
+-; `call far [bz_ftnp]` (fam/bzfwalk.inc's BZ_FTNEXT): ES:SI = its record, DL
+-; its element, AL = the offset of its ON, AH = 1 a turntable's (its MASK turn
+-; always, ON its warning while 0 < ON <= MASK) or 0 a popspike's (ON 0 never
+-; up, ON past MASK always: no turn), BX = the offset of its MASK, its SEED the
+-; byte after.  The STEP at n compares n with n + 1, so the turn is seen by the
+-; STEP at n + k, k >= 1 the least with ((n + k + seed) AND mask) = ON - 1 or
+-; MASK; when its lane is in the walk's slice [bz_lr0, bz_lr1) or its cell in
+-; the window, bz_fwkk (a distance) is lowered to k - a turn anywhere else marks
+-; and refills nothing.  Preserves all but AX and BX.
+-; -----------------------------------------------------------------------------
+-bz_ftnext:
+-    push cx
+-    cmp dl, [bz_lr0]
+-    jb .win
+-    cmp dl, [bz_lr1]
+-    jb .go
+-.win:
+-    mov cl, [es:si + 2]         ; (the window: wx, wy within one of its centre)
+-    sub cl, [bz_nwin]
+-    inc cx
+-    cmp cl, 2
+-    ja .x
+-    mov cl, [es:si + 3]
+-    sub cl, [bz_nwin + 1]
+-    inc cx
+-    cmp cl, 2
+-    ja .x
+-.go:
+-    push dx
+-    push di
+-    mov di, ax                  ; DI: ON's offset, the kind of timer
+-    mov cl, [es:si + bx]
+-    xor ch, ch                  ; CX = mask
+-    mov al, [bz_nstep]
+-    add al, [es:si + bx + 1]
+-    xor ah, ah
+-    and ax, cx                  ; AX = q, the phase on n
+-    mov dx, ax
+-    not ax                      ; the MASK turn: ((mask - q - 1) AND mask) + 1
+-    dec ax
+-    and ax, cx
+-    inc ax
+-    push ax
+-    mov bx, di
+-    xor bh, bh
+-    mov al, [es:si + bx]
+-    xor ah, ah                  ; AX = ON
+-    or ax, ax
+-    jz .no
+-    cmp ax, cx
+-    ja .no
+-    sub ax, dx                  ; the ON turn: ((ON - q - 2) AND mask) + 1
+-    dec ax
+-    dec ax
+-    and ax, cx
+-    inc ax
+-    pop dx
+-    cmp ax, dx
+-    jbe .min
+-    mov ax, dx
+-    jmp short .min
+-.no:
+-    pop ax
+-    mov bx, di
+-    or bh, bh                   ; (a popspike's no-turn: none)
+-    jz .out
+-.min:
+-    cmp ax, [bz_fwkk]
+-    jae .out
+-    mov [bz_fwkk], ax
+-.out:
+-    pop di
+-    pop dx
+-.x:
+-    pop cx
+-    retf
++%if BZ_FAMMAX > 127
++ %error "bz_fstp's cbw: a slot is under 128"
++%endif
+ 
+ ; -----------------------------------------------------------------------------
+ ; bz_frst - a RESPAWN's families (SPEC.md 137.25.6.3, 137.25.7.2), from bz_step's
+@@ -461,7 +379,7 @@ bz_frst:
+ .r:
+     pop es
+     pop ds
+-    mov byte [bz_fwall], 1      ; (every STEP runs next: 137.25.6.11)
++    mov byte [bz_fwm], 0ffh     ; (every STEP runs next: 137.25.6.11)
+     mov ax, 0100h | BZ_HK_RESET ; AH = 1: the RESPAWN class (a family with no
+     call bz_fall                ; RESET entry is not called)
+     pop di
+diff --git a/apps/bonanza/fam/bzfwalk.inc b/apps/bonanza/fam/bzfwalk.inc
+index ca2eada..5e57f29 100644
+--- a/apps/bonanza/fam/bzfwalk.inc
++++ b/apps/bonanza/fam/bzfwalk.inc
+@@ -12,7 +12,8 @@
+ ;       inc bx
+ ;       loop .l
+ ;
+-; xx_recp the same off BP, for a hook whose BX is busy.
++; xx_recp the same off BP, for a hook whose BX is busy (BZ_FWALKP hands the
++; list in BP).
+ ; =============================================================================
+ 
+ ; BZ_FWALK name: DI = the slot's bytes (bz_fsl + BZF_SLOT slot) -> ES = the
+@@ -35,6 +36,23 @@
+     ret
+ %endmacro
+ 
++; BZ_FWALKP name: as BZ_FWALK, the list in BP (DS: a read is [ds:bp]).
++; Clobbers BX.  Preserves all else.
++%macro BZ_FWALKP 1
++%1:
++    mov es, [bz_cseg]
++    mov bx, di
++    sub bx, bz_fsl
++    shr bx, 1
++    shr bx, 1
++    mov cl, [bz_fls + 1 + bx]
++    xor ch, ch
++    mov bl, [bz_fls + bx]
++    xor bh, bh
++    lea bp, [bx + bz_flst]
++    ret
++%endmacro
++
+ ; BZ_FWALKA name: AL = the slot (a hook's entry AL) -> as BZ_FWALK.
+ ; Preserves all else.
+ %macro BZ_FWALKA 1
+@@ -68,13 +86,14 @@
+ 
+ ; -----------------------------------------------------------------------------
+ ; THE WAKE (SPEC.md 137.25.6.11): a family that schedules its STEP writes the
+-; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step).  Between, the
+-; engine does not call it (bz_fstp) - unless a play starts, a respawn, the
+-; walk's slice moves or the material changes, when every STEP runs.  A STEP
+-; that schedules finds the nearest of its timers' next flips in bz_fwkk
+-; (BZ_FTNEXT: a timer counts only when its lane is in the walk's slice or its
+-; cell in the window - a flip anywhere else marks nothing and refills nothing),
+-; and a CELL or CONTACT that changes what the STEP must watch writes 0.
++; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step; at most 4000h
++; ahead, which is "nothing due").  Between, the engine does not call it
++; (bz_fstp) - unless a respawn or a changed material forces every STEP.  A
++; wake NEVER depends on the walk's slice or on the window (the engine forces
++; nothing when either moves): a STEP that schedules takes the nearest of ALL
++; its timers' next turns (a turn off the screen marks nothing, bz_fmark's
++; slice test, and costs the one call), and a CELL or CONTACT that changes
++; what the STEP must watch writes 0.
+ ; -----------------------------------------------------------------------------
+ 
+ ; BZ_FSETWK name: DI = the slot's bytes, AX = the wake -> bz_fwk.  Preserves all.
+@@ -89,18 +108,3 @@
+     pop bx
+     ret
+ %endmacro
+-
+-; BZ_FTNEXT name, ON, MASK, TT: a timer's next turn into bz_fwkk - the
+-; engine's bz_ftnext (bzfam.inc, far through bz_ftnp, which bz_fstp points;
+-; one copy for every family), told where the record keeps ON and MASK (SEED
+-; the byte after MASK) and TT (0 a popspike's timer, 1 a turntable's).  ES:SI
+-; = the record, DL its element.  Preserves all but AX.
+-%macro BZ_FTNEXT 4
+-%1:
+-    push bx
+-    mov ax, %2 | %4 << 8
+-    mov bx, %3
+-    call far [bz_ftnp]
+-    pop bx
+-    ret
+-%endmacro
+diff --git a/apps/bonanza/fam/gate.asm b/apps/bonanza/fam/gate.asm
+index 129f991..2ea75ae 100644
+--- a/apps/bonanza/fam/gate.asm
++++ b/apps/bonanza/fam/gate.asm
+@@ -65,14 +65,14 @@ gt_reset:
+     xor dx, dx
+     jcxz .x
+ .l:
+-    call gt_lrec
++    call gt_recp
+     cmp byte [es:si], BZ_FK_BRIDGE
+     jne .n
+     cmp byte [es:si + GT_CH], BZ_GT_TIMED
+     jne .n
+     inc dx
+ .n:
+-    inc bx
++    inc bp
+     loop .l
+ .x:
+     mov [di + 1], dl
+@@ -106,7 +106,7 @@ gt_contact:
+     call gt_walk                ; every element of the channel MARKED
+     jcxz .out
+ .l:
+-    call gt_lrec
++    call gt_recp
+     mov al, [es:si]
+     sub al, BZ_FK_PLATE
+     cmp al, 3
+@@ -115,19 +115,20 @@ gt_contact:
+     jne .n
+     cmp byte [es:si + GT_ART], 0    ; (an art element has no lane to mark)
+     jne .n
+-    push bx
+-    mov bl, [bx]                ; (its element: the list's byte)
++    mov bl, [ds:bp]             ; (its element: the list's byte)
+     xor bh, bh
+     call far [bz_fmkp]          ; (bz_fmark: the walk made; preserves all)
+-    pop bx
+ .n:
+-    inc bx
++    inc bp
+     loop .l
+ .out:
+     retf
+ 
+ ; STEP: each timed bridge the count about to be made flips MARKED, and the
+-; window refilled when it is in it
++; window refilled when it is in it.  The bridges are walked only on a step one
++; of them turns at (bz_ftw, the family's next: SPEC.md 137.25.6.11), wherever
++; it is, and each then says its next turn; a channel's art counting its frames
++; costs none of that.
+ gt_step:
+     call gt_slot
+     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
+@@ -153,18 +154,16 @@ gt_step:
+     call gt_walk                ; every art lane of channel c MARKED
+     jcxz .t
+ .ml:
+-    call gt_lrec
++    call gt_recp
+     cmp byte [es:si], BZ_FK_GATELANE
+     jne .mn
+     cmp [es:si + GT_DECK], al   ; (+19 its channel; AL = c)
+     jne .mn
+-    push bx
+-    mov bl, [bx]                ; (its element: the list's byte)
++    mov bl, [ds:bp]             ; (its element: the list's byte)
+     xor bh, bh
+     call far [bz_fmkp]
+-    pop bx
+ .mn:
+-    inc bx
++    inc bp
+     loop .ml
+ .t:
+     mov dl, [di]                ; (a channel open and its art not at its last
+@@ -181,42 +180,61 @@ gt_step:
+     jb .a
+     cmp byte [di + 1], 0
+     je .x
+-    call gt_walk
++    mov ax, [bz_ftw]            ; the bridges' next turn: a step still ahead -
++    sub ax, [bz_nstep]          ; AX the steps to it, and no walk
++    jg .w
++    call gt_walk                ; (CX > 0: RESET counted a timed bridge)
++    mov word [bz_ftw], 100h     ; the nearest turn after this step's, a distance
+ .l:
+-    jcxz .x
+-    call gt_lrec
++    call gt_recp
+     cmp byte [es:si], BZ_FK_BRIDGE
+     jne .nx
+     cmp byte [es:si + GT_CH], BZ_GT_TIMED
+     jne .nx
+-    mov al, [bz_nstep]          ; down on n against down on n + 1
+-    add al, [es:si + GT_SEED]
+-    mov ah, al
+-    inc ah
+-    mov dl, [es:si + GT_MASK]
+-    and al, dl
+-    and ah, dl
+-    cmp al, [es:si + GT_ON]
+-    sbb dl, dl
+-    cmp ah, [es:si + GT_ON]
+-    sbb dh, dh
+-    cmp dl, dh
+-    je .tn
+-    push bx                     ; its lane MARKED
+-    mov bl, [bx]                ; (its element: the list's byte)
++    mov ax, [es:si + GT_MASK]   ; AL = MASK, AH = SEED
++    add ah, [bz_nstep]
++    and ah, al                  ; AH = q, its phase on n: down while q < ON
++    mov dl, [es:si + GT_ON]
++    dec dx
++    sub dl, ah                  ; (ON - 1) - q: 0, it goes UP on n + 1
++    jz .f
++    cmp ah, al                  ; q = MASK: it comes DOWN
++    jne .d
++.f:
++    push ax
++    mov bl, [ds:bp]             ; its lane MARKED (its element: the list's byte)
+     xor bh, bh
+     call far [bz_fmkp]
+     call gt_win                 ; ...and in the window: the refill
+-    pop bx
+-    jc .tn
++    pop ax
++    jc .d
+     mov byte [bz_fref], 1
+-.tn:
+-    mov dl, [bx]                ; its NEXT turn, when it can matter
+-    call gt_next
++.d:
++    dec dx                      ; its NEXT turn: the nearer of ((ON - q - 2)
++    and dl, al                  ; AND mask) + 1 and ((mask - q - 1) AND mask)
++    not ah                      ; + 1 (mask is -1 and NOT q is -q - 1, mod
++    dec ah                      ; mask + 1)
++    and ah, al
++    cmp ah, dl
++    jbe .dm
++    mov ah, dl
++.dm:
++    mov al, ah
++    xor ah, ah
++    inc ax                      ; AX = 1 - 256
++    cmp ax, [bz_ftw]
++    jae .nx
++    mov [bz_ftw], ax
+ .nx:
+-    inc bx
+-    dec cx
+-    jmp short .l
++    inc bp
++    loop .l
++    mov ax, [bz_nstep]          ; the family's next turn kept, a step; AX the
++    xchg ax, [bz_ftw]           ; steps to it
++    add [bz_ftw], ax
++.w:
++    cmp ax, [bz_fwkk]
++    jae .x
++    mov [bz_fwkk], ax
+ .x:
+     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
+     add ax, [bz_nstep]
+@@ -255,10 +273,7 @@ gt_pose:
+ ; CELL: a shut gate's cell a WALL; a bridge's written from its record
+ gt_cell:
+     call gt_slot                ; DI = the slot
+-    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
+-    call gt_setwk
+     call gt_walk                ; ES = the course, BP its list, CX its count
+-    mov bp, bx
+     jcxz .x
+ .r:
+     call gt_recp
+@@ -376,13 +391,11 @@ gt_rec:
+     pop cx
+     ret
+ 
+-    BZ_FWALK gt_walk
++    BZ_FWALKP gt_walk
+     BZ_FSETWK gt_setwk
+-    BZ_FTNEXT gt_next, GT_ON, GT_MASK, 0
+ %if GT_SEED != GT_MASK + 1
+- %error "bz_ftnext reads the SEED at the MASK + 1"
++ %error "gt_step reads the MASK and the SEED as one word"
+ %endif
+-    BZ_FREC gt_lrec, bx
+     BZ_FREC gt_recp, bp
+ 
+ ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
+diff --git a/apps/bonanza/fam/spike.asm b/apps/bonanza/fam/spike.asm
+index ebd7c64..324d01d 100644
+--- a/apps/bonanza/fam/spike.asm
++++ b/apps/bonanza/fam/spike.asm
+@@ -100,8 +100,6 @@ sp_reset:
+ ; CELL: the window's cells of the family for this ball, then the centre's rule
+ sp_cell:
+     call sp_slot                ; DI = the slot
+-    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
+-    call sp_setwk
+     call sp_walk                ; ES = the course, BP its list, CX its count
+     mov bp, bx
+     xor dx, dx                  ; DL = the centre kills, DH = the kind less SPIKES
+@@ -114,23 +112,8 @@ sp_cell:
+     sub dh, BZ_FK_SPIKES
+     cmp dh, 2
+     ja .n
+-    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
+-    sub al, [bz_nwin]
+-    inc ax
+-    cmp al, 2
+-    ja .n
+-    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
+-    sub ah, [bz_nwin + 1]
+-    inc ah
+-    cmp ah, 2
+-    ja .n
+-    mov bl, ah                  ; BX = 4 (3 AH + AL)
+-    add bl, ah
+-    add bl, ah
+-    add bl, al
+-    xor bh, bh
+-    shl bx, 1
+-    shl bx, 1
++    call sp_win                 ; BX = its window cell's offset
++    jc .n
+     cmp dh, 2
+     je .mem
+     mov al, [es:si + SP_TIP]    ; steel's: the tips
+@@ -155,6 +138,11 @@ sp_cell:
+     mov [bz_nbr + bx], al
+     jmp short .n
+ .mem:
++    cmp bl, BZN_C               ; the window's centre a membrane: the STEP every
++    jne .mg                     ; step from this one (TORN, 137.25.6.11)
++    xor ax, ax
++    call sp_setwk
++.mg:
+     cmp byte [bz_mat], BZ_MAT_GLASS
+     je .n
+     mov al, [es:si + SP_MZ]     ; not glass: a NEAR VOID, its kill 3 units down
+@@ -213,38 +201,42 @@ sp_step:
+     je .mem
+     cmp byte [es:si], BZ_FK_POPSPIKES
+     jne .nx
+-    mov al, [bz_nstep]          ; up on n against up on n + 1
+-    add al, [es:si + SP_SEED]
+-    mov ah, al
+-    inc ah
+-    mov dl, [es:si + SP_MASK]
+-    and al, dl
+-    and ah, dl
+-    cmp al, [es:si + SP_ON]
+-    sbb dl, dl
+-    cmp ah, [es:si + SP_ON]
+-    sbb dh, dh
+-    cmp dl, dh
+-    je .tn
++    mov ax, [es:si + SP_MASK]   ; AL = MASK, AH = SEED
++    add ah, [bz_nstep]
++    and ah, al                  ; AH = q, its phase on n: up while q < ON
++    mov dl, [es:si + SP_ON]
++    dec dx
++    sub dl, ah                  ; (ON - 1) - q: 0, it goes DOWN on n + 1
++    jz .f
++    cmp ah, al                  ; q = MASK: it comes UP
++    jne .d
++.f:
++    push ax
+     push bx
+     mov bl, [bx]                ; (its element: the list's byte)
+     xor bh, bh
+     call far [bz_fmkp]          ; its lane MARKED
++    call sp_win                 ; ...and in the window: the refill
+     pop bx
+-    mov al, [es:si + 2]         ; ...and in the window: the refill
+-    sub al, [bz_nwin]
+-    inc al
+-    cmp al, 2
+-    ja .tn
+-    mov al, [es:si + 3]
+-    sub al, [bz_nwin + 1]
+-    inc al
+-    cmp al, 2
+-    ja .tn
++    pop ax
++    jc .d
+     mov byte [bz_fref], 1
+-.tn:
+-    mov dl, [bx]                ; its NEXT turn, when it can matter
+-    call sp_next
++.d:
++    dec dx                      ; its NEXT turn (137.25.6.11), wherever it is:
++    and dl, al                  ; the nearer of ((ON - q - 2) AND mask) + 1
++    not ah                      ; and ((mask - q - 1) AND mask) + 1 (mask is
++    dec ah                      ; -1 and NOT q is -q - 1, mod mask + 1)
++    and ah, al
++    cmp ah, dl
++    jbe .dm
++    mov ah, dl
++.dm:
++    mov al, ah
++    xor ah, ah
++    inc ax                      ; AX = 1 - 256
++    cmp ax, [bz_fwkk]
++    jae .nx
++    mov [bz_fwkk], ax
+ .nx:
+     inc bx
+     loop .l
+@@ -328,10 +320,34 @@ sp_pose:
+ 
+     BZ_FWALK sp_walk
+     BZ_FSETWK sp_setwk
+-    BZ_FTNEXT sp_next, SP_ON, SP_MASK, 0
+ %if SP_SEED != SP_MASK + 1
+- %error "bz_ftnext reads the SEED at the MASK + 1"
++ %error "sp_step reads the MASK and the SEED as one word"
+ %endif
++
++; ES:SI = a record -> CF clear and BX = its cell's offset in bz_nbr (4 (3 dy'
++; + dx'), dx' dy' 0 - 2), or CF set: not in the window.  Clobbers AX.
++sp_win:
++    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
++    sub al, [bz_nwin]
++    inc ax
++    cmp al, 2
++    ja .out
++    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
++    sub ah, [bz_nwin + 1]
++    inc ah
++    cmp ah, 2
++    ja .out
++    mov bl, ah                  ; BX = 4 (3 AH + AL)
++    add bl, ah
++    add bl, ah
++    add bl, al
++    xor bh, bh
++    shl bx, 1
++    shl bx, 1                   ; (CF clear: BX is 32 at most)
++    ret
++.out:
++    stc
++    ret
+     BZ_FREC sp_rec, bx
+     BZ_FREC sp_recp, bp
+ 
+diff --git a/apps/bonanza/fam/turntable.asm b/apps/bonanza/fam/turntable.asm
+index c37a62b..d0a7c6a 100644
+--- a/apps/bonanza/fam/turntable.asm
++++ b/apps/bonanza/fam/turntable.asm
+@@ -29,7 +29,9 @@
+ ;   STEP  each element whose pose differs between n and n + 1 is MARKED
+ ;         (bz_fmark) and, in the window, asks for the refill (bz_fref).  A pose
+ ;         can change only where t of n + 1 is 0 (a turn) or WAT (the warning),
+-;         so every other element costs the one test.
++;         so every other element costs the one test.  It runs at its WAKE
++;         (SPEC.md 137.25.6.11): the nearest step any element can turn at,
++;         wherever it is (`.tn`).
+ ;   POSE  the element's pose.
+ ;
+ ; A FAMILY PART (SPEC.md 137.25.6.2), linked against the package's bss as the
+@@ -67,11 +69,6 @@ TT_KFLOOR   equ 1               ; a floor's kind byte: KIND_FLOOR, SURF_NORMAL (
+ 
+ ; CELL: the window's gaps (and a fallen ball's centre) a NEAR VOID
+ tt_cell:
+-    call tt_slot                ; (a new window: the STEP runs next, 137.25.6.11)
+-    push ax
+-    xor ax, ax
+-    call tt_setwk
+-    pop ax
+     call tt_walk                ; ES = the course, BP its list, CX its count
+     mov bp, bx
+     jcxz .x
+@@ -79,23 +76,8 @@ tt_cell:
+     call tt_recp
+     cmp byte [es:si], BZ_FK_TURNTABLE
+     jne .n
+-    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
+-    sub al, [bz_nwin]
+-    inc ax
+-    cmp al, 2
+-    ja .n
+-    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
+-    sub ah, [bz_nwin + 1]
+-    inc ah
+-    cmp ah, 2
+-    ja .n
+-    mov bl, ah                  ; BX = 4 (3 AH + AL)
+-    add bl, ah
+-    add bl, ah
+-    add bl, al
+-    xor bh, bh
+-    shl bx, 1
+-    shl bx, 1
++    call tt_win                 ; BX = its window cell's offset
++    jc .n
+     mov al, [bz_nstep]
+     call tt_at
+     mov dl, [es:si + TT_TZ]     ; DX = a floor's z0 and kind byte
+@@ -122,20 +104,27 @@ tt_cell:
+     retf
+ 
+ ; STEP: each pose the count about to be made changes MARKED, and the window
+-; refilled when it is in it
++; refilled when it is in it; then THE WAKE (137.25.6.11), the nearest step an
++; element can turn at.  With t' the step of the quarter n + 1 is in and s0, s1
++; its SEQ bits for that quarter and the next: a floor whose next is a gap (s0
++; alone) and t' < WAT turns at its WARNING, WAT - t' steps on; s0 <> s1 at the
++; quarter's end, Q - t' on; s0 = s1 turns nowhere in this quarter, and the
++; first step the next one can turn at is its own WAT, Q - t' + WAT on (its
++; end, when WAT is Q: no warning).
+ tt_step:
+-    call tt_slot
++    push ax                     ; (the slot: the wake's index)
+     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
+     call tt_walk
+-.l:
+     jcxz .x
++.l:
++    push cx
+     call tt_rec
+     cmp byte [es:si], BZ_FK_TURNTABLE
+     jne .nx
+     mov al, [bz_nstep]          ; t of n + 1: 0 (a turn) or WAT (the warning)
+     inc ax
+-    add al, [es:si + TT_SEED]
+-    and al, [es:si + TT_QMASK]
++    call tt_ph                  ; AL = t', DH = s0 and s1, ZF = a turn
++    mov ch, al
+     jz .c
+     cmp al, [es:si + TT_WAT]
+     jne .tn
+@@ -152,29 +141,43 @@ tt_step:
+     mov bl, [bx]                ; (its element: the list's byte)
+     xor bh, bh
+     call far [bz_fmkp]          ; its lane MARKED
++    call tt_win                 ; ...and in the window: the refill
+     pop bx
+-    mov al, [es:si + 2]         ; ...and in the window: the refill
+-    sub al, [bz_nwin]
+-    inc ax
+-    cmp al, 2
+-    ja .tn
+-    mov al, [es:si + 3]
+-    sub al, [bz_nwin + 1]
+-    inc ax
+-    cmp al, 2
+-    ja .tn
++    jc .tn
+     mov byte [bz_fref], 1
+ .tn:
+-    mov dl, [bx]                ; its NEXT candidate step, when it can matter
+-    call tt_next
++    mov al, ch                  ; AL = t'
++    mov dl, [es:si + TT_QMASK]
++    inc dl
++    sub dl, al                  ; DL = Q - t': the quarter's end
++    mov ah, [es:si + TT_WAT]
++    and dh, 3
++    jpe .far                    ; (s0 = s1: an even parity)
++    dec dh
++    jnz .bd                     ; (a gap whose next is a floor: the end)
++    cmp al, ah
++    jae .bd                     ; (the warning already on: the end)
++    sub ah, al
++    mov dl, ah                  ; WAT - t': its warning
++    jmp short .bd
++.far:
++    add dl, ah                  ; Q - t' + WAT (128 at most)
++.bd:
++    xor dh, dh
++    cmp dx, [bz_fwkk]
++    jae .nx
++    mov [bz_fwkk], dx
+ .nx:
++    pop cx
+     inc bx
+-    dec cx
+-    jmp short .l
++    loop .l
+ .x:
++    pop bx                      ; BX = 2 slot: its wake
++    xor bh, bh
++    shl bx, 1
+     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
+     add ax, [bz_nstep]
+-    call tt_setwk
++    mov [bz_fwk + bx], ax
+     retf
+ 
+ ; POSE: BX = the element -> AL its pose
+@@ -191,8 +194,28 @@ tt_pose:
+ ; ES:SI the record, AL = n's low byte -> AL the pose (0 a floor, 1 the warning,
+ ; 2 a gap).  Preserves all else.
+ tt_at:
+-    push cx
+     push dx
++    call tt_ph
++    mov dl, 2
++    shr dh, 1
++    jnc .x                      ; a gap
++    dec dx
++    shr dh, 1
++    jc .f                       ; a floor after the turn too: no warning
++    cmp al, [es:si + TT_WAT]
++    jae .x                      ; the warning
++.f:
++    dec dx
++.x:
++    mov al, dl
++    pop dx
++    ret
++
++; ES:SI the record, AL = n's low byte -> AL = t, the step of its quarter (ZF
++; set when 0), DH bit 0: a floor in its rotation, bit 1: in the next (SEQ
++; holds the nibble twice).  Clobbers DL.  Preserves all else.
++tt_ph:
++    push cx
+     add al, [es:si + TT_SEED]   ; AL = m
+     mov dl, al
+     mov cl, [es:si + TT_QSH]
+@@ -200,43 +223,37 @@ tt_at:
+     mov cl, dl
+     and cl, 3                   ; CL = r
+     mov dh, [es:si + TT_SEQ]
+-    shr dh, cl                  ; DH bit 0: a floor now; bit 1: after the turn
+-    and al, [es:si + TT_QMASK]  ; AL = t
+-    mov cl, 2
+-    test dh, 1
+-    jz .x                       ; a gap
+-    dec cx
+-    test dh, 2
+-    jnz .f                      ; a floor after the turn too: no warning
+-    cmp al, [es:si + TT_WAT]
+-    jae .x                      ; the warning
+-.f:
+-    dec cx
+-.x:
+-    mov al, cl
+-    pop dx
+-    pop cx
++    shr dh, cl
++    and al, [es:si + TT_QMASK]  ; AL = t (the flags are this AND's: a pop
++    pop cx                      ; and a ret keep them)
+     ret
+ 
+-    BZ_FWALKA tt_walk
+-    BZ_FSETWK tt_setwk
+-    BZ_FTNEXT tt_next, TT_WAT, TT_QMASK, 1
+-%if TT_SEED != TT_QMASK + 1
+- %error "bz_ftnext reads the SEED at the MASK + 1"
+-%endif
+-
+-; AL = the slot -> DI = its bytes (the wake's index; the family keeps no slot
+-; byte).  Preserves all else.
+-tt_slot:
+-    push ax
+-    xor ah, ah
+-    mov di, ax
+-    shl di, 1
+-    shl di, 1
+-    shl di, 1
+-    add di, bz_fsl
+-    pop ax
++; ES:SI = a record -> CF clear and BX = its cell's offset in bz_nbr (4 (3 dy'
++; + dx'), dx' dy' 0 - 2), or CF set: not in the window.  Clobbers AX.
++tt_win:
++    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
++    sub al, [bz_nwin]
++    inc ax
++    cmp al, 2
++    ja .out
++    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
++    sub ah, [bz_nwin + 1]
++    inc ah
++    cmp ah, 2
++    ja .out
++    mov bl, ah                  ; BX = 4 (3 AH + AL)
++    add bl, ah
++    add bl, ah
++    add bl, al
++    xor bh, bh
++    shl bx, 1
++    shl bx, 1                   ; (CF clear: BX is 32 at most)
+     ret
++.out:
++    stc
++    ret
++
++    BZ_FWALKA tt_walk
+     BZ_FREC tt_rec, bx
+     BZ_FREC tt_recp, bp
+ 
+diff --git a/tests/bonanza_phys.py b/tests/bonanza_phys.py
+index 5d64ae2..1ec9a63 100644
+--- a/tests/bonanza_phys.py
++++ b/tests/bonanza_phys.py
+@@ -3372,7 +3372,7 @@ def sp_reds():
+             ("spput", ("    mov ax, [di + SP_HARD]\n    mov [bz_mrec + BZM_HARD], ax\n", ""), "spike-rubber",
+              "working values"),
+             ("spmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "pop-rise", "never drawn"),
+-            ("spfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "pop-rise", None),
++            ("spfref", ("    jc .d\n    mov byte [bz_fref], 1\n", "    jc .d\n"), "pop-rise", None),
+             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+             ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
+                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+@@ -3707,7 +3707,7 @@ def tt_reds():
+             ("ttkept", (("    jne .w                      ; its top, a gap all the same\n", "    jne .n\n"),
+                         ("    jge .w\n", "    jge .n\n")), "tt-fallen", "the window"),
+             ("ttmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "tt-rest", "never drawn"),
+-            ("ttfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "tt-rest", None),
++            ("ttfref", ("    jc .tn\n    mov byte [bz_fref], 1\n", "    jc .tn\n"), "tt-rest", None),
+             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+             ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
+                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+-- 
+2.43.0
+

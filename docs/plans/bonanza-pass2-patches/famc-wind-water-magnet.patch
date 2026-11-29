@@ -1,0 +1,1017 @@
+From 27fa5a14c930d052d3f03b79af5d032d6aa98a1f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 01:27:21 +0000
+Subject: [PATCH] Bonanza speed: wind's STEP at its wake, water's CELL cull, a
+ tighter magnet STEP
+
+MEASURED on MartyPC (CGA, each course's route demo through R, sound on):
+- wind (KITE): wd_step 4,947 clk a step every step -> 1,392 a step (2,168 a
+  call, 0.64 calls a step). STEP visits the busy elements alone, sleeps to
+  the next gust turn when none is busy, and a new CELL hook has a moved
+  window's regions tested again. The family row gains H_CELL with its FAMV
+  pinned (no course identity moves); BZ_FHENT 53; paras 38 -> 56.
+- water (DOWN): wa_cell 7,171 -> 1,394 clk a call (4,235 -> 676 a late
+  frame): no walk when no window cell is sand and OBS and IN is 0.
+- magnet (LODE): mg_step 1,172 -> 784 clk a call, mg_pose 353 -> 254.
+Parts: wind 600 -> 887 bytes, water 904 -> 907, magnet 489 -> 466.
+
+Exact: wind_host, water_host, mg_host, bp_host and KITE's, LODE's, DOWN's
+and PLAYGROUND's demos (plain and poisoned) equal to the model at every
+step under unicorn; new red arms wdcell, wdbusy, wdspinb, wdnear, wacull.
+SPEC.md 137.34.16, 137.36.12, 137.33.14, 137.25.6.11's table.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Wo8a4oXqVRr7AxEg9WKqwW
+---
+ SPEC.md                     |  73 +++++-
+ apps/bonanza/fam/magnet.asm |  71 +++---
+ apps/bonanza/fam/water.asm  |  41 +++-
+ apps/bonanza/fam/wind.asm   | 442 ++++++++++++++++++++++++------------
+ tests/bonanza_phys.py       |  28 ++-
+ tools/bbcourse.py           |   9 +-
+ 6 files changed, 467 insertions(+), 197 deletions(-)
+
+diff --git a/SPEC.md b/SPEC.md
+index e023a88..5baf57f 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -288945,7 +288945,8 @@ STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
+ | ARCHWAY | no archway in the window (CELL's LO still 8000h) | every step while one is |
+ | MAGNET | the ball not steel | the material's change; every step while steel (in a tube or holed too: nothing wakes it when it comes out) |
+ | WATER | the ball neither in nor over water | the next ripple turn (an ALWAYS one at (n + 1) AND 7 = 0, the ACTIVE one at (n + 1 - ENT) AND 7 = 0) |
+-| WIND, PROBE, SEESAW, ROTOR, SPRING, TUBE | - | every step, as before (the probe counts its steps; wind is 137.34.14's) |
++| WIND | nothing busy: the window's centre in no blower's region and no fan spinning | the next TURN step (the nearest gust turn of a wisp or a flag, 127 steps at most); CELL (a moved window) makes it run that step (137.34.16) |
++| PROBE, SEESAW, ROTOR, SPRING, TUBE | - | every step, as before (the probe counts its steps) |
+ 
+ **State**: none moves - the wake is the engine's and the families' cache,
+ never compared with the model, and every STEP that would change a slot, a
+@@ -294378,6 +294379,18 @@ in the scenes. `mg_host`: two more red arms on the part, both MEASURED red -
+ `mgbob` (the up kick gone: the ball parts at the hover's 48th step) and
+ `mgfresh` (a cell change's step counting the wiggle: the slot parts at
+ step 36). The seven scenes stay equal at every step.
++#### 137.33.14 A tighter STEP and scan (the speed pass, 2026-11-29)
++
++`mg_step` and `mg_pose` compute the slot in line, the wake is written once
++(0 for steel, n + 4000h otherwise), a cell with no magnet returns without a
++call, and `mg_scan` builds a record's address in line and drops the kind
++compare (the list holds magnets alone, 137.25.6.10). No rule changes.
++MEASURED on MartyPC (CGA, LODE's route demo): `mg_step` 1,172 -> **784
++clocks a call**, `mg_pose` 353 -> 254. The part 489 -> 466 bytes. The STEP
++does not sleep between cell changes: the ball's cell is taken from `bz_gx`
++and `bz_gy`, which a push can move across a cell edge with no window refill,
++so no CELL wake covers it.
++
+ ### 137.34 WIND: the blower family (the props round's P3, 2026-11-17)
+ 
+ The owner (docs/plans/BOUNCE-BONANZA-PROPS.md, P3): a BLOWER pushes the ball
+@@ -294910,6 +294923,46 @@ the model (more than one pose seen: the gust's turns), and the red arm (WIND
+ not groupable) refuses it. And 137.34.11 R8 - two timed lanes in a window
+ turning on one step refused - is retired by 137.19.10 item 14.
+ 
++#### 137.34.16 WIND's STEP at its wake (the speed pass, 2026-11-29)
++
++MEASURED on MartyPC (CGA, KITE's route demo through R): `wd_step` was 4,947
++clocks a step, every step. It now visits only what a step can change.
++
++- An element is BUSY while the window's centre (`bz_nwin`) is in its region
++  or its fan's SPIN byte is not 0. A gust's mark (a wisp's or a flag's) is
++  due only on a TURN step: the nearest step at which any wisp's blower's or
++  any flag's gust turns, whatever the walk's slice, 127 steps on at most.
++- With nothing busy STEP sleeps: `bz_fwk` is the next turn step. A call
++  before it (a forced one) returns at once.
++- With something busy STEP is called every step. `bz_fwk` then holds
++  `n + 1 - CODE`, which the next step reads back as `n - bz_fwk`: bits 0 - 6
++  the steps to the next turn step, bits 7 - 13 the busy elements (their
++  places in the slot's list), bit 14 the window moved. A wake of 0 is "not
++  known": every element, the turn tests, the turn step found again. This
++  relies on 137.25.6.11's rule as written: a slot whose wake is not ahead (a
++  signed 16-bit difference) is called every step.
++- WIND has a CELL hook (`wd_cell`), which only sets the code's bit 14 (a
++  sleeping wake becomes a code with its distance), so every blower's region
++  is tested again by that step's STEP. The family row's `hooks` gained
++  `H_CELL`; its FAMV folds the hooks it had (`"famv": {"hooks": ...}`), so no
++  course's identity moves. `BZ_FHENT` is 53.
++- A pass visits the busy elements alone; every element when the window
++  moved; on a turn step every element, where `wd_gust` marks a gust that
++  turns on this step (its lane markable, 137.34.14) and lowers `bz_fwkk` to
++  the nearer of its next turn on, `((MASK - q - 1) AND MASK) + 1` steps on,
++  and off, `((ON - q - 2) AND MASK) + 1` (q its phase on n).
++- A fan spinning before and after a step changes frame only when n + 1 is a
++  multiple of 4; the other three steps skip the frame compare.
++
++State: none moves. Every push, every SPIN byte and every mark `bz_fmark`
++keeps is the full step's; `bbcourse.WindFamily` is unchanged.
++
++MEASURED (same instrument): `wd_step` **1,392 clocks a step** (2,168 a call,
++0.64 calls a step), `wd_cell` 285 a call at 0.06 a frame. The part 600 -> 887
++bytes (`paras` 38 -> 56). Proofs: `wind_host`'s scenes and KITE's demo, plain
++and poisoned, equal to the model at every step; red arms `wdcell`, `wdbusy`,
++`wdspinb`, `wdnear` (each a piece of the wake broken) go red.
++
+ ### 137.35 The see-through GUARD RAIL (the owner's design, 2026-11-17; ON A FLOOR'S EDGE since 2026-11-22)
+ 
+ The owner: a thin GUARD RAIL that *"blocks anything from getting over"*,
+@@ -295803,6 +295856,24 @@ water's side seen, and a glass ball that floats off the edge falls.
+   does not prove it (no reach analysis by ball); a steel ball that did would
+   roll out at the bed through the open face, as the seal rule describes.
+ 
++#### 137.36.12 CELL's cull (the speed pass, 2026-11-29)
++
++MEASURED on MartyPC (CGA, DOWN's route demo): `wa_cell` walked DOWN's 19
++water records at every window refill, 7,171 clocks a call, 0.59 calls a
++late frame. A water cell is sand and OBS in the grid (the reader refuses
++any other), one prop owns a cell, and no hook writes a window cell's surface
++nibble or flags, so a window with no sand-and-OBS cell holds no water.
++
++`wa_cell` now returns at once, writing nothing and leaving the STEP's wake,
++when the slot's IN is 0 (no water in the last window) and none of the nine
++window cells is sand and OBS. Otherwise it is the walk it was, with the
++record's address in line and without the kind compare (the list holds water
++alone, 137.25.6.10). MEASURED: **1,394 clocks a call** (326 -> 63 a frame,
++4,235 -> 676 a late frame). The part 904 -> 907 bytes. Proofs:
++`water_host`'s scenes and DOWN's and PLAYGROUND's demos, plain and poisoned,
++equal to the model at every step; red arm `wacull` (the cull taking a
++window with water) goes red.
++
+ ### 137.37 The standard kit (the owner, 2026-11-17)
+ 
+ The owner's idea, priced by `docs/reports/BONANZA-KIT-2026-11-17.md` (the
+diff --git a/apps/bonanza/fam/magnet.asm b/apps/bonanza/fam/magnet.asm
+index 10b9451..ee5020f 100644
+--- a/apps/bonanza/fam/magnet.asm
++++ b/apps/bonanza/fam/magnet.asm
+@@ -51,10 +51,17 @@ org 0
+ ; cell moved (mg_scan), then the cell's magnet's force (mg_apply) and the
+ ; wiggle's count; anything else stops the wiggle
+ mg_step:
+-    call mg_slot
++    xor ah, ah                  ; BX = 2 slot (its wake), DI = its bytes
++    mov bx, ax
++    shl bx, 1
++    mov di, bx
++    shl di, 1
++    shl di, 1
++    add di, bz_fsl
+     cmp byte [bz_mat], BZ_MAT_STEEL
+     jne .stopf
+-    mov al, [bz_tube]
++    mov word [bz_fwk + bx], 0   ; (steel: every step, 137.25.6.11 - in a tube or
++    mov al, [bz_tube]           ; holed too: nothing wakes it when it comes out)
+     or al, [bz_hid]
+     jnz .stop
+     mov cl, 4                   ; DL, DH = the ball's cell (gx >> 12, gy >> 12)
+@@ -76,8 +83,10 @@ mg_step:
+     call mg_one                 ; (a cell change's step: the force, no count -
+     jmp short .out              ; it may have STOPPED a wiggle: one change a step)
+ .have:
+-    call mg_one
++    mov bl, [di + 6]            ; (mg_one, in line: no magnet in the cell is
++    sub bl, 1                   ; most steps)
+     jc .out
++    call mg_apply
+     mov al, [di + 7]            ; the wiggle: 1 .. 2 BZ_MG_WIG, round again
+     inc ax
+     cmp al, 2 * BZ_MG_WIG
+@@ -93,28 +102,28 @@ mg_step:
+     xor bh, bh
+     call far [bz_fmkp]          ; (bz_fmark: the walk made; BX the element)
+ .out:
+-    xor ax, ax                  ; (steel: every step, 137.25.6.11)
+-    call mg_setwk
+     retf
+-.stop:                          ; (steel in a tube or holed: every step -
+-    call mg_stop                ; nothing wakes it when it comes out)
+-    xor ax, ax
+-    call mg_setwk
++.stop:                          ; (steel in a tube or holed)
++    call mg_stop
+     retf
+ .stopf:                         ; (not steel: idle until the material moves,
+-    call mg_stop                ; which wakes every STEP, 137.25.6.11)
+-    mov ax, [bz_nstep]
+-    add ax, 4000h
+-    call mg_setwk
++    mov ax, [bz_nstep]          ; which wakes every STEP, 137.25.6.11)
++    add ah, 40h
++    mov [bz_fwk + bx], ax
++    call mg_stop
+     retf
+ 
+ ; POSE (BX the element): 0 idle; while it pulls 1, then 2
+ mg_pose:
+-    call mg_slot
++    xor ah, ah
++    mov di, ax
++    shl di, 1
++    shl di, 1
++    shl di, 1
+     inc bx
+-    cmp bl, [di + 6]
++    cmp bl, [bz_fsl + di + 6]
+     jne .z
+-    mov al, [di + 7]
++    mov al, [bz_fsl + di + 7]
+     or al, al
+     jz .z
+     cmp al, BZ_MG_WIG
+@@ -134,12 +143,15 @@ mg_scan:
+     call mg_walk                ; (the family's own records: 137.25.6.10)
+     jcxz .out
+ .l:
+-    call mg_rec
+-    cmp byte [es:si], BZ_FK_MAGNET
+-    jne .n
+-    mov al, dl                  ; AL along, AH across: the cell less the post
++    mov ah, [bx]                ; SI = its record (the list holds magnets alone:
++    xor al, al                  ; the family's one kind, 137.25.6.10)
++    shr ax, 1
++    shr ax, 1
++    shr ax, 1
++    add ax, [bz_poff]
++    xchg ax, si
++    mov ax, dx                  ; AL along, AH across: the cell less the post
+     sub al, [es:si + 2]
+-    mov ah, dh
+     sub ah, [es:si + 3]
+     test byte [es:si + 18], 2
+     jz .xa
+@@ -249,23 +261,10 @@ mg_stop:
+     ret
+ 
+     BZ_FWALK mg_walk
+-    BZ_FSETWK mg_setwk
+-    BZ_FREC mg_rec, bx
+ 
+-; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
+-%if BZF_SLOT != 8
+- %error "mg_slot's three shifts are BZF_SLOT = 8 (bbcourse.FSLOT)"
++%if BZF_SLOT != 8 || BZ_PROPREC != 32
++ %error "mg_step's and mg_pose's shifts are BZF_SLOT = 8 (bbcourse.FSLOT), a wake 2 bytes; mg_scan's a record's 32"
+ %endif
+-mg_slot:
+-    push ax
+-    xor ah, ah
+-    mov di, ax
+-    shl di, 1
+-    shl di, 1
+-    shl di, 1
+-    add di, bz_fsl
+-    pop ax
+-    ret
+ 
+ %if $ - $$ > BZ_FAMP_MAGNET * 16
+  %error "the magnet part passes its FAMILIES paras ceiling: raise it there"
+diff --git a/apps/bonanza/fam/water.asm b/apps/bonanza/fam/water.asm
+index 1fd3546..6689ed1 100644
+--- a/apps/bonanza/fam/water.asm
++++ b/apps/bonanza/fam/water.asm
+@@ -8,7 +8,12 @@
+ ; (BZ_WR_RIPPLE: a lane; BZ_WR_ALWAYS: animated always, else while the ball is
+ ; in it).  Four hooks:
+ ;   RESET the course's ALWAYS ripples counted (STEP walks for them only then).
+-;   CELL  every water cell in the window rewritten PER BALL: steel's at B (it
++;   CELL  NOTHING when no window cell can be water and none was in the last
++;         window (IN 0): a water cell is sand and OBS in the grid (the tool's
++;         rule) and no hook writes a window cell's surface or flags, so a
++;         window with no such cell holds none; the walk below is then for
++;         nothing and the STEP's wake stands (SPEC.md 137.36.12).  Else
++;         every water cell in the window rewritten PER BALL: steel's at B (it
+ ;         sinks down the column and rolls out of the arch), every other ball's
+ ;         at the FLOAT LINE, H less a half unit (it rides IN the water: its
+ ;         lower part behind the top, which the tool keys s + 1 with tops
+@@ -87,9 +92,7 @@ wa_reset:
+     call wa_walk                ; (the family's own records: 137.25.6.10)
+ .l:
+     jcxz .x
+-    call wa_lrec
+-    cmp byte [es:si], BZ_FK_WATER
+-    jne .n
++    call wa_lrec                ; (the list holds water alone, 137.25.6.10)
+     test byte [es:si + WA_RIP], WR_ALWAYS
+     jz .n
+     inc dx
+@@ -104,6 +107,20 @@ wa_reset:
+ ; CELL: the window's water cells for this ball, then the centre's rules
+ wa_cell:
+     call wa_slot                ; DI = the slot
++    test byte [di + WA_IN], 3   ; no water in the last window, and no cell of
++    jnz .w                      ; this one sand and OBS (a water cell is both):
++    mov si, bz_nbr + 2          ; nothing to write, and the wake stands
++    mov cx, 9
++.q:
++    lodsw                       ; (AL its kind and surface, AH its flags)
++    and ax, (BZ_FL_OBS << 8) | 0f0h
++    cmp ax, (BZ_FL_OBS << 8) | (BZ_SURF_SAND << 4)
++    je .w
++    inc si
++    inc si
++    loop .q
++    retf
++.w:
+     xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
+     call wa_setwk
+     call wa_walk                ; ES = the course, BP its list, CL its count
+@@ -125,9 +142,13 @@ wa_cell:
+     or cl, cl
+     jz .done
+ .r:
+-    call wa_recp
+-    cmp byte [es:si], BZ_FK_WATER
+-    jne .n
++    mov ah, [ds:bp]             ; SI = its record (the list holds water alone:
++    xor al, al                  ; the family's one kind, 137.25.6.10)
++    shr ax, 1
++    shr ax, 1
++    shr ax, 1
++    add ax, [bz_poff]
++    xchg ax, si
+     mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
+     sub al, [bz_nwin]
+     inc ax
+@@ -321,8 +342,6 @@ wa_step:
+ .wl:
+     jcxz .ac
+     call wa_lrec
+-    cmp byte [es:si], BZ_FK_WATER
+-    jne .wn
+     test byte [es:si + WA_RIP], WR_ALWAYS
+     jz .wn
+     push bx
+@@ -405,7 +424,6 @@ wa_pose:
+     BZ_FWALK wa_walk
+     BZ_FSETWK wa_setwk
+     BZ_FREC wa_lrec, bx
+-    BZ_FREC wa_recp, bp
+ 
+ ; SPEC.md 137.35.10: a water cell's GUARDED arches (ES:SI its record, AL its
+ ; column in the window, 0 - 2, BX its cell's offset in bz_nbr): each one's exit
+@@ -461,6 +479,9 @@ wa_slot:
+     pop ax
+     ret
+ 
++%if BZ_PROPREC != 32
++ %error "wa_cell scales a record's index by 32 (three shifts of index << 8)"
++%endif
+ %if BZN_C != 16
+  %error "the window's centre is its fifth cell (BZN_C 16): wa_cell's compare"
+ %endif
+diff --git a/apps/bonanza/fam/wind.asm b/apps/bonanza/fam/wind.asm
+index 867d4a1..bc8cc26 100644
+--- a/apps/bonanza/fam/wind.asm
++++ b/apps/bonanza/fam/wind.asm
+@@ -20,9 +20,21 @@
+ ; +28 the SEED, +30 an updraft's TOP (whole px).  A wisp's: +18 its blower.
+ ; The SLOT (+0 the count, +1 on the elements, record order) is RESET's.
+ ;
+-; THE FORCE-FIELD CORE is wd_field: one element's push given its record and
+-; the ball's cell.  A family that PULLS (magnets) is the same routine with the
+-; push's sign and weighting from its own record (SPEC.md 137.34.9).
++; THE FORCE-FIELD CORE is wd_field: one element's push given its record, for
++; a cell STEP found in its region.  A family that PULLS (magnets) is the same
++; routine with the push's sign and weighting from its own record (SPEC.md
++; 137.34.9).
++;
++; THE WAKE (SPEC.md 137.34.16, 137.25.6.11): STEP visits only what a step can
++; change.  An element is BUSY while the window's centre is in its region or
++; its fan spins; a gust's turn (a wisp's or a flag's mark) is due only on a
++; TURN step, the nearest of every gust's.  With nothing busy STEP sleeps to
++; the next turn step (bz_fwk = that step); with something busy it is called
++; every step and keeps, in the same word, a CODE the next step reads back as
++; n - bz_fwk: bits 0 - 6 the steps to the next turn step, bits 7 - 13 the
++; busy elements (the slot's list's places), bit 14 the window moved since
++; (CELL sets it: every blower's region is tested again).  0 is "not known":
++; every element, the turn tests, the turn step found again.
+ ;
+ ; A FAMILY PART (SPEC.md 137.25.6.2), linked against the package's bss
+ ; (bzlink.inc: no code label).  Entered by `call far` with DS = ES = the
+@@ -47,23 +59,25 @@ WD_SEED     equ 28
+ WD_TOP      equ 30
+ WD_FLIFT    equ 8               ; +18's flags over the face (bzcourse.inc's BZ_WD_FLIFT, BZ_WD_FFLAG)
+ WD_FFLAG    equ 16
++WD_NMAX     equ 7               ; the slot's list: its count, then this many elements (bbcourse.WD_NMAX)
++WD_KMAX     equ 127             ; the code's steps to a turn step: 7 bits
+ 
+     db 'BF'
+     db BZ_FID_WIND              ; (bzcourse.inc's: the ID is FAMILIES' alone)
+     db BZ_FAMV_WIND
+     dw BZL_IMAGE, BZL_BSS
+-    db BZ_FH_RESET | BZ_FH_STEP | BZ_FH_POSE
++    db BZ_FH_RESET | BZ_FH_STEP | BZ_FH_POSE | BZ_FH_CELL
+     db 2, BZ_FK_BLOWER          ; two kinds, the blower and its wisp
+     db 0
+-    dw wd_reset, 0, 0, wd_step, wd_pose, 0
++    dw wd_reset, 0, 0, wd_step, wd_pose, wd_cell
+ %if $ - $$ != BZF_HDR
+  %error "the family part's header is BZF_HDR bytes (SPEC.md 137.25.6.2)"
+ %endif
+ %if BZ_WD_GSH != 1 || BZ_WD_SSH != 2
+  %error "wd_field's weighting is one shift left for glass and two right for steel"
+ %endif
+-%if BZF_SLOT != 8
+- %error "wd_slot's three shifts are BZF_SLOT = 8 (bbcourse.FSLOT)"
++%if BZF_SLOT != 8 || WD_NMAX != BZF_SLOT - 1
++ %error "the slot's three shifts are BZF_SLOT = 8 (bbcourse.FSLOT); wd_step's code keeps the busy elements in 7 bits"
+ %endif
+ %if BZ_FK_WISP != BZ_FK_BLOWER + 1 || BZ_WD_FANP != 4 || WD_FLIFT != BZ_WD_FLIFT || WD_FFLAG != BZ_WD_FFLAG
+  %error "the kinds are blower, wisp; a fan's frame is (n >> 2) AND 3; the flags bzcourse.inc's"
+@@ -75,7 +89,12 @@ WD_FFLAG    equ 16
+ ; counter and the spin bytes (ATTEMPT) as they were, and a play's start draws
+ ; every lane at its true pose (bz_lfull)
+ wd_reset:
+-    call wd_slot
++    xor ah, ah
++    mov di, ax
++    shl di, 1
++    shl di, 1
++    shl di, 1
++    add di, bz_fsl              ; DI = its slot
+     mov byte [di], 0
+     mov cl, [bz_nprop]
+     xor ch, ch
+@@ -100,129 +119,299 @@ wd_reset:
+ .out:
+     retf
+ 
+-; STEP: each element of the list.  A WISP: its lane MARKED on its blower's
+-; gust's turns.  A BLOWER: a flagged gusting one's lane marked on its turns;
+-; while it blows this step its push (wd_field) - the ball's cell the WINDOW's
+-; centre, bz_nwin, and none (0FFh) for a ball in a tube, holed out or
+-; shattering; and without a flag its SPIN byte - WD_SPIN while it blows with
+-; the cell in its region, else one less (not under 0) - its fan's lane marked
+-; where the frame it shows moves
++; STEP at its wake (the head's THE WAKE): the elements this step can change,
++; each in turn.  On a TURN step every element is visited: a WISP's blower's
++; gust and a flagged blower's own (wd_gust: its lane MARKED when the gust
++; turns on this step, and the next turn step found), and a blower's BODY
++; when it was busy or the window moved.  Off one, the busy elements alone
++; (every element when the window moved), each its body.  A blower's body:
++; with the window's centre (bz_nwin) in its region it is busy, and while it
++; blows this step - never on a ball in a tube, holed out or shattering - its
++; push (wd_field); and without a flag its SPIN byte - WD_SPIN while it blows
++; with the cell in its region, else one less (not under 0), busy while not 0 -
++; its fan's lane marked where the frame it shows moves.
++; In the loop: CL the elements still to visit (bit 0 the next), BP that
++; element's bit, DL bit 7 a turn step and bits 0 - 6 the elements busy after
++; this step, DH the steps to the next turn step less 1 (on a turn step: the
++; elements whose body runs), DI its place in the slot's list, ES:SI its
++; record, BX its number (BH 0).
+ wd_step:
+-    call wd_slot
+-    mov dx, [bz_nwin]           ; DL wx, DH wy
+-    mov al, [bz_tube]
+-    or al, [bz_hid]
+-    jnz .dead
+-    cmp byte [bz_mst], BZ_ST_SHAT
+-    jne .live
+-.dead:
+-    mov dl, 0FFh
+-.live:
+-    mov al, [di]                ; (the list's count: a course naming the
+-    cbw                         ; family places one at least)
+-    xchg ax, bp
++    xor ah, ah
++    mov bx, ax
++    shl bx, 1                   ; BX = 2 slot: its wake
++    mov di, bx
++    shl di, 1
++    shl di, 1
++    add di, bz_fsl              ; DI = its slot
+     mov es, [bz_cseg]
++    mov dx, [bz_nstep]
++    mov ax, [bz_fwk + bx]
++    push bx
++    or ax, ax
++    jz .full                    ; not known: everything
++    sub dx, ax                  ; DX = n - the wake: the code; under 0 a
++    js .asleep                  ; call before its turn step - nothing is due
++    mov al, dl
++    shl dx, 1                   ; DH = the busy elements, bit 7 the window moved
++    and al, WD_KMAX
++    jz .turn                    ; a turn step
++    dec al
++    mov cl, dh
++    mov dh, al                  ; DH = the steps to the next turn step, less 1
++    mov dl, 0
++    or cl, cl
++    jns .go                     ; the busy ones alone
++    jmp short .all
++.turn:
++    mov dl, 80h                 ; (DH: the bodies are the busy elements', or
++    or dh, dh                   ; with the window moved every one's)
++    jns .tk
++.full:
++    mov dx, 7f80h
++.tk:
++    mov word [bz_fwkk], WD_KMAX ; the nearest turn step so far (wd_gust)
++.all:
++    mov cl, [di]                ; every element: (1 << the count) - 1
++    mov ch, 1
++    shl ch, cl
++    dec ch
++    mov cl, ch
++.go:
++    mov bp, 1
++    xor bx, bx
++    jmp short .l
++.asleep:
++    pop bx
++    retf
++.nx:
++    shl bp, 1
+ .l:
+     inc di
+-    mov bl, [di]
+-    xor bh, bh
+-    call wd_rec                 ; SI = its record
++    shr cl, 1
++    jc .el
++    jnz .nx
++    pop bx                      ; THE WAKE: on a turn step the next one found
++    mov al, dl
++    and al, 7fh                 ; AL = the busy elements
++    or dl, dl
++    jns .nk
++    mov dh, [bz_fwkk]           ; (1 - WD_KMAX on, less 1)
++    dec dh
++.nk:
++    mov cx, [bz_nstep]
++    inc cx
++    mov dl, dh
++    xor dh, dh
++    or al, al
++    jz .slp
++    mov ah, al                  ; busy: every step, a code step n + 1 reads back
++    xor al, al
++    shr ax, 1
++    or ax, dx
++    sub cx, ax
++    jmp short .w
++.slp:
++    add cx, dx                  ; nothing busy: asleep to the turn step
++.w:
++    mov [bz_fwk + bx], cx
++    retf
++.el:
++    mov ah, [di]                ; SI = its record (wd_recs, in line)
++    xor al, al
++    shr ax, 1
++    shr ax, 1
++    shr ax, 1
++    add ax, [bz_poff]
++    xchg ax, si
++    mov ch, [es:si + WD_DIR]    ; CH = its face and flags (a wisp: its blower)
+     cmp byte [es:si], BZ_FK_WISP
+-    jne .blower
+-    call wd_vis                 ; (off the slice its mark would be dropped:
+-    jnc .nx                     ; no gust test, 137.34.14)
+-    push si
+-    mov al, [es:si + WD_DIR]    ; (a wisp: its blower's gust)
+-    xor ah, ah
+-    xchg ax, bx
+-    call wd_rec
+-    xchg ax, bx
+-    call wd_turn
+-    pop si
+-    jmp short .nx
+-.blower:
+-    test byte [es:si + WD_DIR], WD_FFLAG
+-    jz .nf
+-    call wd_vis
+-    jnc .nf
+-    call wd_turn                ; (a flag: marked on its gust's turns)
+-.nf:
+-    mov ch, 0                   ; CH: 1 blowing with the cell in its region
+-    cmp dl, [es:si + WD_X0]     ; the REGION first: outside it neither the
+-    jb .nb                      ; push nor the spin wants the gust test
+-    cmp dl, [es:si + WD_X1]     ; (137.34.14; 0FFh dead is never inside)
+-    ja .nb
+-    cmp dh, [es:si + WD_Y0]
+-    jb .nb
+-    cmp dh, [es:si + WD_Y1]
+-    ja .nb
++    je .wisp
++    or dl, dl
++    js .tb                      ; (a turn step: out of the line)
++.reg:
++    mov ax, [bz_nwin]           ; AL wx, AH wy: the window's centre
++    cmp al, [es:si + WD_X0]
++    jb .out
++    cmp al, [es:si + WD_X1]
++    ja .out
++    cmp ah, [es:si + WD_Y0]
++    jb .out
++    cmp ah, [es:si + WD_Y1]
++    ja .out
++    mov ax, bp                  ; in its region: busy
++    or dl, al
++    mov al, [bz_tube]           ; (a ball in a tube, holed out or shattering
++    or al, [bz_hid]             ; is in no wind)
++    jnz .out
++    cmp byte [bz_mst], BZ_ST_SHAT
++    je .out
++    cmp word [es:si + WD_ON], 0 ; (wd_on, in line: steady, or its gust on)
++    je .blow
+     mov ax, [bz_nstep]
+-    call wd_on
+-    jnc .nb
+-    call wd_field
+-    adc ch, 0
+-.nb:
+-    test byte [es:si + WD_DIR], WD_FFLAG
++    add ax, [es:si + WD_SEED]
++    and ax, [es:si + WD_MASK]
++    cmp ax, [es:si + WD_ON]
++    jae .out
++.blow:
++    call wd_field               ; its push
++    test ch, WD_FFLAG
+     jnz .nx
+-    push bx                     ; THE FAN: its byte, old in AH -> new in CH
+-    mov bl, [es:si + WD_FSB]
+-    mov cl, 3
+-    shr bl, cl
+-    xor bh, bh
+-    mov ah, [bz_fst + bx]
+-    or ch, ch
++    call wd_fsb                 ; THE FAN: its byte, old in AH -> new in CH
+     mov ch, BZ_WD_SPIN
+-    jnz .sp
++    jmp short .spw
++.out:
++    test ch, WD_FFLAG
++    jnz .nx
++    mov bl, [es:si + WD_FSB]    ; (wd_fsb, in line)
++    shr bl, 1
++    shr bl, 1
++    shr bl, 1
++    mov ah, [bz_fst + bx]
++    or ah, ah
++    jz .nx                      ; at rest and not blown: nothing
+     mov ch, ah
+-    or ch, ch
+-    jz .sp
+     dec ch
+-.sp:
++.spw:
+     mov [bz_fst + bx], ch
+-    pop bx
++    mov bl, [di]
++    or ch, ch
++    jz .fr
++    xchg ax, bp                 ; still spinning: busy
++    or dl, al
++    xchg ax, bp
++    or ah, ah
++    jz .fr
++    mov al, [bz_nstep]          ; spinning before and after: its frame, (n >> 2)
++    inc al                      ; AND 3, moves when n + 1 is a multiple of 4 -
++    test al, 3                  ; three steps of four, no more to do
++    jnz .nx
++    call wd_vis
++    jc .mk
++    jmp .nx
++.fr:
+     call wd_vis                 ; (the frames compared only for a lane that
+     jnc .nx                     ; can be marked)
+     mov al, [bz_nstep]
+     call wd_fp                  ; the frame it showed (AH the old byte, n)
+-    mov cl, al
+     mov ah, ch
++    mov ch, al
+     mov al, [bz_nstep]
+     inc al
+     call wd_fp                  ; ...and the one it shows (the new, n + 1)
+-    cmp al, cl
++    cmp al, ch
+     je .nx
++.mk:
+     call far [bz_fmkp]          ; its lane MARKED, the next walk made (bz_fmark)
+-.nx:
+-    dec bp
+-    jnz .l
++    jmp .nx
++.wisp:
++    or dl, dl
++    jns .nx
++    mov bl, [di]
++    mov ah, ch                  ; (a wisp: its blower's gust)
++    call wd_vis                 ; CH: can its lane be marked (off the slice a
++    sbb ch, ch                  ; mark is dropped, 137.34.14)
++    call wd_recs
++    call wd_gust
++    jmp .nx
++.tb:                            ; A BLOWER ON A TURN STEP: a flag's gust, then
++    test ch, WD_FFLAG           ; its body if it was busy
++    jz .tq
++    mov bl, [di]
++    call wd_vis
++    sbb ch, ch
++    call wd_gust
++    mov ch, WD_FFLAG
++.tq:
++    mov ax, bp
++    test dh, al
++    jnz .reg
++    jmp .nx
++
++; CELL: the window moved, so every blower's region is tested again by this
++; step's STEP, which runs: a wake that was a turn step ahead made a code (its
++; distance the code's steps), and the code's bit 14 set.  A wake of 0 stays:
++; that STEP tests everything.
++wd_cell:
++    mov bl, al
++    xor bh, bh
++    shl bx, 1
++    mov cx, [bz_fwk + bx]
++    jcxz .x
++    mov ax, [bz_nstep]
++    mov dx, ax
++    sub ax, cx                  ; AX = the code, or under 0 asleep: the steps
++    jns .c                      ; to its turn step
++    neg ax
++.c:
++    or ah, 40h
++    sub dx, ax
++    mov [bz_fwk + bx], dx
++.x:
+     retf
+ 
++; A GUST on a turn step: ES:SI the record whose gust it is (ON, MASK, SEED; q
++; its phase on n), BX the element whose lane it decides, CH not 0 when that
++; lane can be marked.  The gust turns OFF at the step ((ON - q - 2) AND MASK)
++; + 1 on, and ON at ((MASK - q - 1) AND MASK) + 1: the nearer lowers
++; bz_fwkk, and a whole period (MASK + 1) says that turn is this step's (its
++; state on n is not its state on n + 1) - the lane MARKED.  Steady: nothing.
++; Clobbers AX.
++wd_gust:
++    mov ax, [es:si + WD_ON]
++    or ax, ax
++    jz .r
++    push dx
++    mov dx, [bz_nstep]
++    add dx, [es:si + WD_SEED]
++    and dx, [es:si + WD_MASK]   ; DX = q
++    sub ax, dx
++    dec ax
++    dec ax
++    and ax, [es:si + WD_MASK]   ; AX = the steps to its turn off, less 1
++    not dx
++    dec dx
++    and dx, [es:si + WD_MASK]   ; DX = to its turn on, less 1
++    cmp ax, dx
++    jbe .a
++    xchg ax, dx                 ; AX the nearer, DX the other
++.a:
++    inc ax
++    cmp ax, [bz_fwkk]
++    jae .b
++    mov [bz_fwkk], ax
++.b:
++    cmp dx, [es:si + WD_MASK]   ; (the other a whole period on: it turns now)
++    pop dx
++    jne .r
++    or ch, ch
++    jz .r
++    call far [bz_fmkp]          ; its lane MARKED, the next walk made (bz_fmark)
++.r:
++    ret
++
+ ; POSE: a wisp 1 while its blower blows on step bz_nstep (the next step's); a
+ ; flagged blower the same of its own; a fan its frame
+ wd_pose:
+     mov es, [bz_cseg]
+-    call wd_rec
+-    mov ax, [bz_nstep]
++    mov ah, bl
++    call wd_recs
+     cmp byte [es:si], BZ_FK_WISP
+     jne .b
+-    mov bl, [es:si + WD_DIR]
+-    xor bh, bh
+-    call wd_rec
++    mov ah, [es:si + WD_DIR]
++    call wd_recs
+     jmp short .on
+ .b:
+     test byte [es:si + WD_DIR], WD_FFLAG
+     jz .fan
+ .on:
++    mov ax, [bz_nstep]
+     call wd_on
+     mov al, 0
+     adc al, al
+     retf
+ .fan:
+-    mov bl, [es:si + WD_FSB]
+-    mov cl, 3
+-    shr bl, cl
+-    xor bh, bh
+-    mov ah, [bz_fst + bx]
++    call wd_fsb                 ; (BH 0: an element's number)
++    mov al, [bz_nstep]
+     call wd_fp
+     retf
+ 
+@@ -239,37 +428,12 @@ wd_fp:
+     mov al, 0
+     ret
+ 
+-; ES:SI an element whose gust decides its lane, BX the element to mark: MARKED
+-; when its state on step n + 1 differs from its state on n (none, steady).
+-; Clobbers AX, CX.
+-wd_turn:
+-    mov ax, [bz_nstep]
+-    call wd_on
+-    sbb ch, ch
+-    inc ax
+-    call wd_on
+-    sbb al, al
+-    cmp al, ch
+-    je .s
+-    call far [bz_fmkp]          ; its lane MARKED, the next walk made (bz_fmark)
+-.s:
+-    ret
+-
+-; wd_field - THE FORCE-FIELD CORE: element ES:SI, the ball's cell DL, DH -> CF
+-; set when the cell is in its region, and then its push added to the ball's
+-; velocity along its face; an updraft's below its TOP to an airborne ball
+-; while gvz < BZ_WD_LIFT, or with `lift` a grounded ball LAUNCHED when the
+-; push beats BZ_G: airborne, gvz the push, its take-off z its own.  Clobbers
+-; AX.
++; wd_field - THE FORCE-FIELD CORE: element ES:SI, blowing, the ball's cell in
++; its region (STEP's test) -> its push added to the ball's velocity along its
++; face; an updraft's below its TOP to an airborne ball while gvz <
++; BZ_WD_LIFT, or with `lift` a grounded ball LAUNCHED when the push beats
++; BZ_G: airborne, gvz the push, its take-off z its own.  Clobbers AX.
+ wd_field:
+-    cmp dl, [es:si + WD_X0]
+-    jb .out
+-    cmp dl, [es:si + WD_X1]
+-    ja .out
+-    cmp dh, [es:si + WD_Y0]
+-    jb .out
+-    cmp dh, [es:si + WD_Y1]
+-    ja .out
+     push bx
+     mov al, [es:si + WD_STR]    ; AX = the push: glass S x 2, rubber S, steel S / 4
+     xor ah, ah
+@@ -296,10 +460,6 @@ wd_field:
+     add [bz_gvx + bx], ax       ; (bz_gvy follows bz_gvx)
+ .in:
+     pop bx
+-    stc
+-    ret
+-.out:
+-    clc
+     ret
+ .up:
+     mov bx, [bz_gz + 1]         ; whole px
+@@ -362,22 +522,24 @@ wd_vis:
+     clc
+     ret
+ 
+-; BX = an element -> SI = its record's offset in [bz_cseg].  Clobbers CL.
+-wd_rec:
+-    mov si, bx
+-    mov cl, 5
+-    shl si, cl
+-    add si, [bz_poff]
++; ES:SI a fan's record, BH 0 -> BX = its SPIN byte's place in bz_fst, AH the
++; byte.  Preserves all else.
++wd_fsb:
++    mov bl, [es:si + WD_FSB]
++    shr bl, 1
++    shr bl, 1
++    shr bl, 1
++    mov ah, [bz_fst + bx]
+     ret
+ 
+-; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Clobbers AH.
+-wd_slot:
+-    xor ah, ah
+-    mov di, ax
+-    shl di, 1
+-    shl di, 1
+-    shl di, 1
+-    add di, bz_fsl
++; AH = an element -> SI = its record's offset in [bz_cseg].  Clobbers AX.
++wd_recs:
++    xor al, al
++    shr ax, 1
++    shr ax, 1
++    shr ax, 1
++    add ax, [bz_poff]
++    xchg ax, si
+     ret
+ 
+ %if $ - $$ > BZ_FAMP_WIND * 16
+diff --git a/tests/bonanza_phys.py b/tests/bonanza_phys.py
+index 5d64ae2..d418dc6 100644
+--- a/tests/bonanza_phys.py
++++ b/tests/bonanza_phys.py
+@@ -2852,7 +2852,10 @@ def wind_host(binp, lst, sym, fam):
+     `wdstep` (STEP's entry 0), `wdglass` (glass's shift NOPed: glass pushed as rubber), `wdfan` (the fan's
+     mark NOPed: a fan that turns never drawn), `wdgust` (the gust's marks NOPed: the wisp never drawn),
+     `wdspin` (the spin byte never set: bz_fst), `wdlift` (the updraft's gvz test NOPed), `wdpit` (the
+-    launch NOPed: glass stays on the grating)"""
++    launch NOPed: glass stays on the grating); and THE WAKE's (SPEC.md 137.34.16): `wdcell` (CELL's entry 0:
++    a moved window's regions never tested again), `wdbusy` (a blower with the cell in its region not busy:
++    its push stops after a step), `wdspinb` (a spinning fan not busy: its byte stops counting), `wdnear`
++    (the nearer turn step not kept: a gust's turn slept through, never drawn)"""
+     out, fails = [], []
+     src = wind_scene_src()
+     c = R.course("windscene", src)
+@@ -2873,18 +2876,23 @@ def wind_host(binp, lst, sym, fam):
+             fails.append("the wind %s scene, %s: %s, not %s" % (leg, BB.MAT_NAMES[mat], marks, WIND_WANT[(leg, mat)]))
+     part = open(R.at("build/bzf-wind.bin"), "rb").read()
+ 
+-    def nop(b, pat, k=0, n=None):
+-        """PART with the K-th occurrence of PAT made NOPs (N bytes of it: all)"""
++    def nop(b, pat, k=0, n=None, at=0):
++        """PART with the K-th occurrence of PAT made NOPs (N bytes of it, from its byte AT: all)"""
+         i = -1
+         for _ in range(k + 1):
+             i = b.find(pat, i + 1)
+         assert i >= 0, "a red arm's pattern is not in the wind part: %s" % pat.hex()
+         b = bytearray(b)
+-        b[i:i + (n or len(pat))] = b"\x90" * (n or len(pat))
++        b[i + at:i + at + (n or len(pat))] = b"\x90" * (n or len(pat))
+         return bytes(b)
+     lift = b"\x81\x3e" + struct.pack("<HH", sym["bz_gvz"], BB.WD_LIFT) + b"\x7d"   # cmp word [bz_gvz], LIFT; jge
+     mk = b"\xff\x1e" + struct.pack("<H", sym["bz_fmkp"])                          # call far [bz_fmkp]
+     launch = b"\xc6\x06" + struct.pack("<HB", sym["bz_air"], 1)                    # mov byte [bz_air], 1
++    busy = b"\x89\xe8\x08\xc2"                    # mov ax, bp; or dl, al: in its region, busy
++    spinb = b"\x95\x08\xc2\x95"                   # xchg ax, bp; or dl, al; xchg ax, bp: still spinning, busy
++    near = b"\xa3" + struct.pack("<H", sym["bz_fwkk"])                             # mov [bz_fwkk], ax
++    assert part.count(busy) == 1 and part.count(spinb) == 1 and part.count(near) == 1, \
++        "the wake's red arms: a pattern is not once in the wind part"
+     for name, ff, leg, mat, want in (
+             ("wdstep", fam_parts({"wind": _noentry(part, BB.H_STEP)}), "path", BB.MAT_STEEL, "the ball"),
+             ("wdglass", fam_parts({"wind": nop(part, b"\xd1\xe0")}), "path", BB.MAT_GLASS, "the ball"),
+@@ -2894,7 +2902,11 @@ def wind_host(binp, lst, sym, fam):
+              "bz_fst"),
+             ("wdlift", fam_parts({"wind": nop(part, lift, 0, len(lift) + 1)}), "updraft", BB.MAT_GLASS,
+              "the ball"),
+-            ("wdpit", fam_parts({"wind": nop(part, launch)}), "lift", BB.MAT_GLASS, "the ball")):
++            ("wdpit", fam_parts({"wind": nop(part, launch)}), "lift", BB.MAT_GLASS, "the ball"),
++            ("wdcell", fam_parts({"wind": _noentry(part, BB.H_CELL)}), "updraft", BB.MAT_GLASS, "the ball"),
++            ("wdbusy", fam_parts({"wind": nop(part, busy, 0, 2, 2)}), "updraft", BB.MAT_GLASS, "the ball"),
++            ("wdspinb", fam_parts({"wind": nop(part, spinb, 0, 2, 1)}), "path", BB.MAT_STEEL, "bz_fst"),
++            ("wdnear", fam_parts({"wind": nop(part, near)}), "gust", BB.MAT_RUBBER, "never drawn")):
+         _p, bad = urun(binp, lst, sym, "windscene", mat, sc[(leg, mat)][0], ff, src=src)
+         ok = any(want in b for b in bad)
+         out.append("red %s: %s" % (name, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
+@@ -2992,7 +3004,8 @@ def water_reds():
+     HTHR never put back on the way out (the working values, once steel leaves by the arch); warefill: no
+     refill on a changed material (the pad's swap leaves rubber's window: the window); wafloat: rubber's
+     window at the top, not the float line; waact: the ACTIVE ripple's flip unmarked; waalw: an ALWAYS
+-    ripple's flip unmarked (each a pose that changed with its lane never drawn)"""
++    ripple's flip unmarked (each a pose that changed with its lane never drawn); wacull: CELL's cull
++    (SPEC.md 137.36.12) taking a window that holds water for one that holds none (the slot's IN never set, its cells never written)"""
+     return (("wacell", ("    dw wa_reset, 0, 0, wa_step, wa_pose, wa_cell\n", "    dw wa_reset, 0, 0, wa_step, wa_pose, 0\n"), "water-steel",
+              "the window"),
+             ("wahthr", ("    mov [bz_mrec + BZM_HTHR], ax\n    mov byte [bz_surf], 0FFh\n",
+@@ -3009,7 +3022,8 @@ def water_reds():
+                        "    test byte [es:si + WA_RIP], WR_ALWAYS\n    jnz .x\n.x: "),
+              "water-rubber", "never drawn"),
+             ("waalw", ("    xor bh, bh\n    call far [bz_fmkp]\n    pop bx\n.wn:", "    xor bh, bh\n    pop bx\n.wn:"),
+-             "water-deep", "never drawn"))
++             "water-deep", "never drawn"),
++            ("wacull", ("    je .w\n    inc si\n", "    inc si\n"), "water-rubber", "slots"))
+ 
+ 
+ def water_host(binp, lst, sym, fam):
+diff --git a/tools/bbcourse.py b/tools/bbcourse.py
+index cc4a457..b564e87 100644
+--- a/tools/bbcourse.py
++++ b/tools/bbcourse.py
+@@ -628,12 +628,15 @@ FAMILIES = (
+     # (the fan lane turns while it is not 0); `lift` launches a GROUNDED ball an updraft out-lifts gravity;
+     # the pennant is an option (`flag`); a gusting blower without one gets a WISP, a second element the tool
+     # makes, whose lane is the region's squiggles - there while the gust blows.  CONSTS + WD_SPIN
+-    {"name": "wind", "id": 9, "rev": 2, "hooks": H_RESET | H_STEP | H_POSE, "slot": 8, "consts": (1, 2, 128, 160),
++    # CELL (SPEC.md 137.34.16) is the STEP's wake alone - a moved window has every region tested again - and
++    # changes no rule, so the FAMV folds the hooks it had: no course's identity moves
++    {"name": "wind", "id": 9, "rev": 2, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 8,
++     "consts": (1, 2, 128, 160), "famv": {"hooks": H_RESET | H_STEP | H_POSE},
+      "group": True,
+      "kinds": ({"name": "blower", "kind": FAM_K0 + 24, "bits": 8, "cls": CL_ATTEMPT, "art": "wind",
+                 "forms": ("own",), "states": (0,), "pickup": False},
+                {"name": "wisp", "kind": FAM_K0 + 25, "bits": 0, "cls": CL_ATTEMPT, "art": "wisp",
+-                "forms": ("own",), "states": (0,), "pickup": False}), "paras": 38,
++                "forms": ("own",), "states": (0,), "pickup": False}), "paras": 56,
+      "home": HOME_RESIDENT},
+     # BOOST PADS (SPEC.md 137.40, the props round's P4): a pad of CHEVRONS on a flat floor that pushes a GROUNDED
+     # ball whose centre is on it along its FACE (+18: +x -x +y -y) by its STRENGTH (+19), the SAME for every ball
+@@ -1020,7 +1023,7 @@ def famv(f):
+     hooks, slot and each kind's number, bits, class, art and forms, folded to a
+     byte as BZ_PHYSV is - never 0"""
+     fv = f.get("famv", {})                      # (SPEC.md 137.41.12: a row extended compatibly folds as it was)
+-    b = bytearray((f["id"], f["rev"] & 255, f["hooks"], fv.get("slot", f["slot"])))
++    b = bytearray((f["id"], f["rev"] & 255, fv.get("hooks", f["hooks"]), fv.get("slot", f["slot"])))
+     for k in f["kinds"][:fv.get("kinds", len(f["kinds"]))]:
+         b += bytes((k["kind"], k["bits"], 255 if k["cls"] is None else k["cls"],
+                     {None: 0, "pennant": 1, "crack": 2, "glass": 3, "icon": 4, "magnet": 5, "wind": 6,
+-- 
+2.43.0
+
