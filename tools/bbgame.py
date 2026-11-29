@@ -603,14 +603,16 @@ def compose(out, authors, pad0=None, disk=None, size=1440, work=None, log=print,
             open(fp, "wb").write(bytes(b))
         log("bbgame: %d tables written (%s)%s" % (len(patches), " ".join(sorted(patches)) or "none",
                                                   ", the course rows' flags" if rows is not None else ""))
-        rowfiles = [os.path.join(art, ln.strip()) for ln in open(os.path.join(art, "bzparts.lst")) if ln.strip()]
-        tail = [os.path.join(art, n) for n in ("BZPATH.BIN", "BZTITLE.BIN", "BZTDEMO.BIN", "BZKIT.BIN")]
+        import bbdemoz                          # the shipped demos as STREAMS (SPEC.md 137.14.7.7), as make's
+        bbdemoz.write_art(art)                  # $(BZ_ART)/bzpartz.lst
+        rowfiles = [os.path.join(art, ln.strip()) for ln in open(os.path.join(art, "bzpartz.lst")) if ln.strip()]
+        tail = [os.path.join(art, n) for n in ("BZPATH.BIN", "BZTITLE.BIN", "BZTDEMO.BZZ", "BZKIT.BIN")]
         fams = [os.path.join(bins, os.path.basename(p)) for p in B.fam_partfiles(bins)]
         cmd = [sys.executable, os.path.join(HERE, "os88pkg.py"), os.path.join(bins, "bonanza.bin"), "-o", out,
                "--compress-if=lz4"]
         for p in rowfiles + [os.path.join(bins, "bzshell.bin")] + tail + fams + [os.path.join(bins, "bzvga.bin")]:
             cmd += ["--part", p]
-        cmd += ["--part-compress", "lzb", "--part-deep"]         # (the Makefile's BZPARTZF and BZPARTDEEP)
+        cmd += ["--part-compress", "lzb", "--part-deep", "--part-alias"]         # (the Makefile's BZPARTZF and BZPARTDEEP)
         for k, p in enumerate(rowfiles):                        # (and BZPARTDICT: each course row packed against
             if os.path.basename(p) == "BZ%d.BIN" % k:            # the kit's blocks and masks, SPEC.md 137.37.16)
                 cmd += ["--part-dict", "%d=%s" % (k, os.path.join(art, "BZKDICT.BIN"))]

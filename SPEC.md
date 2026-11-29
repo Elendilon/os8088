@@ -53026,6 +53026,45 @@ byte and no ABI: the flag is in the package's own table (`os88pkg.py`
 reads bit 6 as `OP_ARENA` on a lazy row and `OP_ZFILL` on an eager one, and
 `os88parts.py` mirrors it).
 
+##### 20.12.17 Lazy rows may SHARE their bytes (`--part-alias`)
+
+§20.12.2 says each part starts on a paragraph of its own, in table order. A
+package that passes **`os88pkg.py --part-alias`** relaxes that for one case:
+an `OP_LAZY` row whose payload is the same bytes, under the same kind and
+flags, as an EARLIER lazy row's takes that row's paragraphs. Every word of
+the row - `off`, `len`, `zkb` (the packed length, on an `OP_COMP` row) and an
+`OP_BIG` row's high bits in the kind byte - is a copy of the earlier row's,
+and the file carries the bytes once.
+
+**Why it is safe, and the one place it would not be.** Every reader of a
+lazy row reads ITS ROW and nothing else: `op_fetch` claims and reads from
+that row's `off` and lengths, banks the segment in that row's `zkb` and the
+packed length in that row's shadow (§20.12.7.4.1), `op_drop` restores that
+row, `op_seg` answers that row. Two rows naming one span are two parts that
+happen to hold the same bytes, fetched into two claims if both are wanted.
+Nothing walks the offsets in order or sums them over the lazy rows (the
+carve's walk steps over every lazy row, §20.12.4). **A carved row never
+shares**: the carve is ONE contiguous read whose extent is its first row to
+its last, and a row pointing back into it would be read twice or leave a
+hole. The tool refuses nothing new; it simply does not alias a carved row.
+
+**It is opt-in** because a package that did not ask must lay out as it
+always did: without the flag every row has bytes of its own, byte for byte
+the file it was. No kernel byte, no `OP_*` flag and no ABI: the table's
+format is unchanged, only two rows may now hold the same numbers. On
+`kern_mega` nothing differs - `off` is a file position, and each fetch is
+still its own claim, a selector, read from and never added to.
+
+**Its one user is BONANZA**, whose `BZ_CRS_MAX` course rows and demo rows
+past its lists are RESERVED rows of one 8-byte payload (§137.58.36): 22 of
+them took a paragraph each. MEASURED (`make bonanza`, the shipped build):
+**-416 bytes** of `BONANZA.O88` - 21 paragraphs (336), and 80 more from the
+image's LZ4 stream, its 22 rows' `off` words now equal. `tests/unit/t_pkg.py`
+(fast) lays a table with and without the flag: a lazy row of an earlier
+lazy row's bytes and flags takes its words, a carved row, a row of other
+flags and a row of other bytes do not, and without the flag every row is
+its own (the red arm).
+
 #### 20.13.1 What stays in the clear, and why it is the whole design
 
 **The header, the icon and the association block are NOT compressed.** The
@@ -273217,7 +273256,7 @@ them symbolically and `tests/bonanza_sound.py` derives `3 + ncrs`; the
 demo rows follow the songs. The Makefile's `BZ_PARTS` becomes `$(BZ_BALLS)
 $(BZ_CRSPARTS) $(BZ_SNDPARTS) $(BZ_DEMOPARTS)`, in that order, and
 `tests/bonanza_exit.py`'s row count (3 balls, the courses, the sound, the
-songs) gains the demos. Each part is a log's bytes exactly. Its SOURCE is
+songs) gains the demos. Each part is a log's bytes exactly (since pass 3 the log's header and its runs as a stream, 137.14.7.7). Its SOURCE is
 text, `apps/bonanza/demos/<name>.bzd`, never a binary in the tree:
 
     demo    MILL                       the course's NAME
@@ -273735,6 +273774,80 @@ move is a quiet `GOTO_QM` each way, a directory read when the folder is not
 cached (PREDICTED one `int 13h` call each way, 137.14.12). About 60 bytes
 and 3 bytes of bss. `bonanzademo` saves with `W` to another folder and then
 plays (`nohome`, 137.14.14).
+
+##### 137.14.7.7 A shipped demo is a BIT STREAM (pass 3, 2026-11-29)
+
+The demo parts were BZR1 logs packed by LZB: 8,724 bytes of runs to 5,210
+(and the title's four, 1,190 to 728). A run is a key byte and a count, the
+key one of a handful and never the last run's, the count mostly 1 - 3, and
+LZB's matches and literals are the wrong model for that. So a SHIPPED demo
+is a stream, and nothing else about a demo changes: `bbcourse.py` writes the
+same BZR1 logs (`BZD<NAME>.BIN`, `BZTDEMO.BIN`), every reader of the art
+reads them, every identity and stamp is what it was, and **`tools/bbdemoz.py`**
+writes what ships beside them in the art - `BZD<NAME>.BZZ`, `BZTDEMO.BZZ`
+and `bzpartz.lst` (`bzparts.lst` with each demo row's `.BZZ`), which the
+Makefile, `bbgame.py` and the rows' private trees hand os88pkg. No course
+is compiled for it.
+
+**The form.** A course's demo part is **eight zero bytes** (`BZR_ZPAD`),
+then the log's 16-byte header exactly as it is, then the runs as a bit
+stream, MSB first. A run is two codes: the key's RANK in a move-to-front
+list of the 128 key bytes (bit 7 is never set, 137.11.8.2), then the count,
+each an Elias gamma in its interleaved form - a 1 and a data bit for each
+bit below the leading 1, then a 0. The list starts 7Fh, 00h, 01h ... 7Eh and
+a run's key moves to its front, so a rank is at least 1: consecutive runs
+never share a key, and 7Fh (all seven bits) is no key a shipped demo holds.
+`BZTDEMO.BZZ` keeps `BZTDEMO.BIN`'s layout (137.23.3), each demo's start
+block as it is and its log in the same form, with no zeros. `bbdemoz.py`
+refuses a TILT log (137.14.8.3), a repeated key, key 7Fh and a log of more
+than 1,976 runs (the list's place, below), and decodes every part it writes
+back to its log before it writes it.
+
+**The zeros** are there because a stream alone does not pack: os88pkg
+refuses an `OP_COMP` row that does not get smaller (20.12.7), and a plain
+`OP_LAZY` row would assemble the standard's plain-lazy arm (20.12.7.4.4),
+**49 bytes** of image MEASURED, for these rows alone. Eight zeros make every
+stream pay by 3 bytes under LZB and 2 under LZ4 (six were enough for LZB
+and not for LZ4, which a `COMPRESS=lz4` kernel forces, 20.13.6); `bbdemoz`
+checks both and refuses a part either would not shrink. So the demo rows
+stay `bzcourse.inc`'s `BZ_DEMO_PARTS`, `OP_LAZY | OP_COMP`, and the disk pays
+about 5 bytes a demo for the 49.
+
+**The guest.** `bz_tcopy` (`bz_tlog`'s and `bz_tdemo`'s copy) calls
+`bz_rin.di` with CX = 0, which is its DECODE ARM: the header is copied into
+`bz_rlog` as before (and a title demo's start block into `bz_tblk`), and the
+runs are decoded into the kit's tail (137.11.12.1) by the header's run
+count, with the list in the tail's last 128 bytes (`BZR_MTF`), the decoded
+runs below it - hence the 1,976. The bit reader is `lz.inc`'s GETBIT, a tag
+byte behind a guard bit (DH); the ranks shift the list down one byte a step.
+So **the log the guest builds is the BZR1 log byte for byte** and every
+replay is the replay it was; a user's `.BZR` (`bz_lfile`, `L`, the
+double-click) is still read as BZR1 through the same routine's copy. The
+arm runs once a demo LOAD - the title's attract, `V`, a course demo's
+fetch - and never in a frame: PREDICTED about 400 clocks a run (five or six
+bits and a rank of 1 - 3), about 0.1 s for KEEP's 615 runs at 4.77MHz,
+beside the part's own disk read. On `kern_mega` the source is `op_seg`'s
+answer and the kit's tail `[bz_kseg]`, both read and written at offsets, no
+segment arithmetic.
+
+MEASURED (`make bonanza`, the shipped build, against bounce-bonanza
+7672d63da): the twelve course demos 5,210 packed bytes as LZB to **3,352**
+as streams (3,292 of header and stream and 96 of zeros, less LZB's 3 a part), the title's part 728
+to **539**; `BONANZA.O88` 230,063 -> 227,699 with 20.12.17's reserved rows
+(-1,948 the demos, -416 the rows), and on the 360KB disk 228 -> 226
+clusters. The image +73 bytes (53,528 -> 53,601: the decode arm 86, the two
+callers' size computations gone, `bz_esz` moved under `bz_rout` so its jump
+went), the bss unchanged; the `BZDEV=1` build the same +73.
+
+**Checked**: `bbdemoz.py --selfcheck` (every shipped demo and title demo
+round trip on the host decoder; red arms - one stream bit flipped, the list
+unrotated - decode to other logs; a TILT log and a repeated key refused),
+and `tests/bonanza_phys.py --demoz` (in `--check` too): every course demo
+through the guest's own `bz_tlog` and every title demo through `bz_tdemo`
+under unicorn, each log the guest builds equal to the BZR1 log byte for
+byte, and three red arms patched into the guest's arm - the gamma's data
+bits dropped, the list's first entry 0, the zeros not stepped over - each
+red at the first demo.
 
 #### 137.14.8 The mouse as a tilt stick
 
@@ -285949,7 +286062,7 @@ expect  EVENT [N]         # the model's event EVENT (its `events` kinds) at leas
   `+9` gvx, `+11` gvy, `+13` gvz (words), `+15` the air flag, `+16` the
   respawn cell (wx, wy; FFh FFh none), `+18` zero - then its `BZR1` log
   (137.14.7.4), course `BZ_CRS_TITLE`, its identity the title course's as
-  BUILT. **BUILT** (T3.1): the four re-authored in rounds 2 and 3 (2026-11-16).
+  BUILT. *It ships as `BZTDEMO.BZZ`, each log a stream (137.14.7.7).* **BUILT** (T3.1): the four re-authored in rounds 2 and 3 (2026-11-16).
 - **The build's checks** (the course run, every build): each demo replayed
   on the model from its start block is **exactly `BZ_TSTEPS` steps**, ends
   with the ball alive or in a shatter or fall the file `expect`s, and meets
@@ -302325,7 +302438,8 @@ supersedes 137.58.17's variants (v0, v1 .. v4, 137.58.17.1's v0r) and its pad-co
    This is the cheapest legal form: os88pkg refuses an empty payload (`part N: the payload is empty`), an
    `OP_ZERO` row is eager scratch the carve claims at every launch, and a plain `OP_LAZY` row would assemble
    the standard's plain-lazy move-down arm (`OP_HAS_PLAZY`, 20.12.7.4.4) for nothing; a reserved row costs
-   the table its 8 bytes and the shadow its word (20.12.7.4.1) and the file one paragraph. `bbcourse.py`
+   the table its 8 bytes and the shadow its word (20.12.7.4.1) and the file one paragraph - *and since pass 3
+   (20.12.17, `--part-alias`) all 22 share ONE paragraph, -416 bytes of the file*. `bbcourse.py`
    writes `BZRES.BIN` and **`bzparts.lst`**, the 46 rows' files in row order, which the Makefile and
    bbgame.py hand os88pkg; `bzdemo.lst` stays the shipped demos alone. A course row's FLAGS follow its
    course (`OP_BIG` for one with a world part or sheets): data too, written by bbgame.py, from the forms the

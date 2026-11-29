@@ -234,6 +234,14 @@ def main() -> int:
                          "since data can spell `9A lo hi <KERNEL_SEG>` by "
                          "chance (SPEC.md 20.3.3). Name only a part no CPU "
                          "executes")
+    ap.add_argument("--part-alias", dest="part_alias", action="store_true",
+                    help="a LAZY row whose payload equals an earlier lazy "
+                         "row's - the same bytes, the same flags - takes that "
+                         "row's paragraphs instead of its own: its off, len "
+                         "and zkb are the earlier row's (SPEC.md 20.12.17). "
+                         "A carved row never shares, the carve being one "
+                         "contiguous read. Not given, every row has bytes of "
+                         "its own, as it always had")
     ap.add_argument("--part", metavar="PART.bin", action="append", default=[],
                     help="append a part after the image, 16-aligned, and "
                          "fill its row in the package's own part table. One "
@@ -397,7 +405,7 @@ def main() -> int:
                      "is whole paragraphs, under 64KB (SPEC.md 20.12.7.7)")
             pdict[int(row)] = d
         lay_out_parts(out, table, rows, args.part, args.part_compress,
-                      args.part_nofilter, args.part_deep, pdict)
+                      args.part_nofilter, args.part_deep, pdict, args.part_alias)
         if zfmt:
             z = compress_parted(out, image, bss, flags, table, rows, zfmt,
                                 soft=zsoft)
@@ -903,7 +911,7 @@ def compress_zfill(i: int, body: bytes, fmt: str, fid, filt: bool = False,
 
 def lay_out_parts(out: bytearray, table: int, rows: int, parts,
                   part_fmt: str = "lz4", nofilt=(),
-                  deep: bool = False, pdict=None) -> None:
+                  deep: bool = False, pdict=None, alias: bool = False) -> None:
     """Append each part on a paragraph (SPEC.md 20.12.2) and fill its row.
 
     THE ROWS AND THE PAYLOADS ARE NOT ONE LIST: a row with no file bytes
@@ -1027,6 +1035,7 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
 
     it = iter(parts)
     laid = []                   # (row, flags, first granule, granule count)
+    shared = {}                 # --part-alias: (kind byte, flags, payload, dictionary) -> row
     dz = {"deep": True} if deep else {}     # (named only when asked for: a
                                             # caller's compress_part without
                                             # it is called as it always was)
@@ -1116,6 +1125,22 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
             if big and packed >= OP_BIGPK:
                 fail(f"part {i}: packs to {packed:,} bytes; an OP_BIG row's "
                      "packed length is 19 bits (SPEC.md 20.12.15)")
+        # A LAZY ROW MAY SHARE AN EARLIER LAZY ROW'S BYTES (--part-alias,
+        # SPEC.md 20.12.17): the same kind and flags and the same payload, so
+        # the same stream, and every word of the row - off, len, zkb and an
+        # OP_BIG row's high bits - is the earlier row's. Every reader of a
+        # lazy row reads ITS row alone (op_fetch, op_drop, op_seg), so two
+        # rows naming one span are two parts that happen to hold the same
+        # bytes. A carved row never shares: the carve is one contiguous read.
+        if alias and pflags & OPF_LAZY:
+            off = table + PARTS_HDR + PART_ROW * i
+            key = (out[off], pflags, unpacked_body, pdict.get(i))   # (a dictionary row packs
+                                                                    # against ITS dictionary)
+            if key in shared:
+                j = table + PARTS_HDR + PART_ROW * shared[key]
+                out[off:off + PART_ROW] = out[j:j + PART_ROW]
+                continue
+            shared[key] = i
         # PADDING IS POISON, NOT ZERO. These are bytes no part declares and
         # nothing is meant to read, so a stub that strays into one - a length
         # rounded up to a granule, a run started a cluster early - has to

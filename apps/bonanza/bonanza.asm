@@ -188,6 +188,11 @@ BZR_K       equ BZ_KIT_RLOG     ; ...and WHERE it is (SPEC.md 137.11.12.1): its 
 %if BZ_KIT_RLOGB != BZR_SIZE
  %error "THE KIT's zero tail is the replay log's whole size (bbcourse.py's RLOG_SIZE)"
 %endif
+BZR_MTFN    equ 128             ; a shipped demo's decode (SPEC.md 137.14.7.7): its move-to-front
+BZR_MTF     equ BZR_K + BZR_SIZE - BZR_MTFN ; list, the tail's last 128 bytes - tools/bbdemoz.py's
+                                ; MTF_AT, which refuses a demo whose runs would reach it
+BZR_ZPAD    equ 8               ; ...and a course's demo part's ZEROS ahead of its header (bbdemoz.py's
+                                ; ZPAD): what makes a stream PAY under LZB and LZ4, so its row stays OP_COMP
 BZR_DONE    equ 1
 BZR_TRUNC   equ 2
 BZR_TILT    equ 4               ; (bzcourse.inc's BZ_RL_TILT, the tool's)
@@ -2600,9 +2605,6 @@ bz_tdemo:
     xor bh, bh
     shl bx, 1
     mov si, [es:bx + 8]         ; its offset (+8, a word a demo)
-    lea di, [si + BZ_TSTART]
-    call bz_esz                 ; CX = its log's bytes
-    add cx, BZ_TSTART
     mov di, bz_tblk             ; (bz_rlog follows bz_tblk: the block and the
     mov dx, BZ_TSTART + BZR_RUNS ; header one copy, then the runs)
     jmp short bz_tcopy
@@ -2619,14 +2621,13 @@ bz_tlog:
     call op_seg
     push es
     mov es, ax
-    xor di, di
-    call bz_esz
-    xor si, si
+    mov si, BZR_ZPAD            ; (past its zeros: SPEC.md 137.14.7.7)
     mov di, bz_rlog
     mov dx, BZR_RUNS
-bz_tcopy:                       ; CX bytes from the part (ES) at SI: DX to DI,
-    mov byte [bz_rown], 0       ; the rest the runs (the log no longer a play
-    call bz_rin.di              ; the player made)
+bz_tcopy:                       ; the part (ES) at SI: DX bytes to DI, then its
+    mov byte [bz_rown], 0       ; runs' STREAM decoded (SPEC.md 137.14.7.7: CX
+    xor cx, cx                  ; = 0, bz_rin's decode arm), the log no longer
+    call bz_rin.di              ; a play the player made
     pop es
     push ds                     ; (op_drop with ES = ours: bz_vkey's kern_mega
     pop es                      ; lesson)
@@ -5074,25 +5075,14 @@ bz_isbzr:
 .out:
     ret
 
-; ES:DI = a log -> CX = its bytes, `16 + 2 N` or with TILT `16 + 3 N`.
-; Clobbers AX.
-bz_esz:
-    mov cx, [es:di + BZR_NRUN]
-    mov ax, cx
-    shl cx, 1
-    test byte [es:di + BZR_FLAGS], BZR_TILT
-    jz .p
-    add cx, ax
-.p:
-    add cx, BZR_RUNS
-    ret
-
 ; bz_rin - a whole log, CX bytes (16 - 4,096) at ES:SI, into the session's
 ; (SPEC.md 137.11.12.1): its header into bz_rlog, its runs into THE KIT's
 ; tail.  bz_rin.di: DX bytes into DI first (bz_tdemo: the start block and the
-; header, bz_tblk and bz_rlog adjacent).  The kit is here (bz_rkit); a source
-; selector is read from, never added to.  Preserves ES; clobbers AX, CX, DX,
-; SI, DI.
+; header, bz_tblk and bz_rlog adjacent) - and with CX = 0 the runs that follow
+; are a shipped demo's STREAM (SPEC.md 137.14.7.7), decoded into the tail by
+; the header's run count.  The kit is here (bz_rkit); a source selector is
+; read from, never added to.  Preserves ES (and BX but in the decode arm);
+; clobbers AX, CX, DX, SI, DI.
 bz_rin:
     mov di, bz_rlog
     mov dx, BZR_RUNS
@@ -5105,15 +5095,69 @@ bz_rin:
     pop ds                      ; DS = the source, ES = ours
     pop es
     cld
-    sub cx, dx
-    xchg cx, dx
+    sub cx, dx                  ; (SF: CX was 0, a stream - a log's runs are 0 -
+    xchg cx, dx                 ; 4,080 bytes; nothing below touches the flags)
     rep movsb                   ; the resident head
     mov cx, dx
     mov es, ax
     mov di, BZR_K + BZR_RUNS
+    js .z
     rep movsb                   ; the runs
+.out:
     pop es
     pop ds
+    ret
+; THE STREAM (SPEC.md 137.14.7.7): a run is the key's RANK in a move-to-front
+; list of the 128 key bytes, then its count, each an interleaved Elias gamma
+; (1 and a bit while bits remain, 0 to end), MSB first.  The list is the
+; tail's last 128 bytes (BZR_MTF), 7Fh, 0, 1 ... 7Eh; the tag DH holds the
+; byte's bits behind a guard bit, as lz.inc's GETBIT.  DS:SI = the stream
+; (the header's run count 4 bytes behind it), ES:DI = the runs.  Clobbers BX
+; (op_fetch, the arm's one way in through bz_tcopy, clobbers it anyway).
+.z:
+    push di
+    mov di, BZR_MTF
+    mov al, 7Fh
+.zi:
+    stosb
+    inc ax
+    and al, 7Fh
+    cmp al, 7Fh
+    jne .zi
+    pop di
+    mov cx, [si - BZR_RUNS + BZR_NRUN]
+    mov dh, 80h                 ; (empty: the first bit reads a byte)
+.zr:
+    call .zg
+    xchg ax, bx                 ; BX = the rank, 1 - 127
+    mov dl, [es:bx + BZR_MTF]   ; the key...
+.zm:
+    mov al, [es:bx + BZR_MTF - 1]
+    mov [es:bx + BZR_MTF], al
+    dec bx
+    jnz .zm
+    mov [es:BZR_MTF], dl        ; ...to the front
+    call .zg                    ; AL = the count
+    mov ah, al
+    mov al, dl
+    stosw
+    loop .zr
+    jmp short .out
+.zg:                            ; AX = the next gamma code, >= 1
+    mov ax, 1
+.zg1:
+    call .zb
+    jnc .zb1
+    call .zb
+    adc ax, ax
+    jmp short .zg1
+.zb:                            ; CF = the next bit
+    add dh, dh
+    jnz .zb1
+    mov dh, [si]
+    inc si
+    adc dh, dh                  ; (the guard bit in, the byte's top bit out)
+.zb1:
     ret
 
 ; bz_rout - the session's log as ONE piece for a write (137.11.12.1): its
@@ -5127,8 +5171,19 @@ bz_rout:
     mov cx, BZR_RUNS / 2
     cld
     rep movsw
-    mov di, bx
-    jmp short bz_esz
+    mov di, bx                  ; (on into bz_esz)
+; ES:DI = a log -> CX = its bytes, `16 + 2 N` or with TILT `16 + 3 N`.
+; Clobbers AX.
+bz_esz:
+    mov cx, [es:di + BZR_NRUN]
+    mov ax, cx
+    shl cx, 1
+    test byte [es:di + BZR_FLAGS], BZR_TILT
+    jz .p
+    add cx, ax
+.p:
+    add cx, BZR_RUNS
+    ret
 
 ; bz_rkit - CF = 1 when a log has no home (137.11.12.1): THE KIT is not here
 ; and bz_kget is refused (aloud on the desktop; inside the bracket quiet,
@@ -5552,7 +5607,7 @@ bz_s_dat:   db 'BONANZA.DAT', 0
 ; 1942's pattern) and dropped when the bracket returns.
 OS88_PARTS_BEGIN 2 * BZ_CRS_MAX + 3 + 2 * BZ_TITLE + BZ_NFROW + 1 + BZ_NTEST
     BZ_CRS_PARTS                            ; K: BZ<K>.BIN (the balls: the bundle's, 137.25.5.2; a world part in its ONE part, 137.30.5)
-    BZ_DEMO_PARTS                           ; BZ_P_DEMO + K - 1: BZD<K>.BIN (137.14.7.4)
+    BZ_DEMO_PARTS                           ; BZ_P_DEMO + i: BZD<NAME>.BZZ, a stream (137.14.7.4, 137.14.7.7)
     OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_SHELL: BZSHELL.BIN, far-called (137.19.2)
     OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_PATH: BZPATH.BIN, the pathway (137.19.5)
 %if BZ_TITLE

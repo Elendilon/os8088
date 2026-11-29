@@ -2453,8 +2453,9 @@ def fam_host():
     to, tf = tilt_host(binp, lst, sym)             # THE SEE-SAW (SPEC.md 137.42)
     tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 137.43)
     po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (137.25.6.11)
-    return out + o_ + o2 + wo + ao + so + bo + go + to + tto + po, \
-        fails + f_ + f2 + wf + af + sf + bf + gf + tf + ttf + pf
+    zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (137.14.7.7)
+    return out + o_ + o2 + wo + ao + so + bo + go + to + tto + po + zo, \
+        fails + f_ + f2 + wf + af + sf + bf + gf + tf + ttf + pf + zf
 
 
 # ---- MAGNETS (SPEC.md 137.33): the test course's scenes, poked - each POKE a tile, a ground velocity, the steps,
@@ -3643,6 +3644,86 @@ def poison_host(binp, lst, sym, fam):
             "red on %s's demo at %s" % (where.upper(), bad[0][:160]) if bad else "STAYED GREEN"))
         if not bad:
             fails.append("red pinitwd stayed green on the unicorn")
+    return out, fails
+
+
+def demoz_host(binp, lst, sym, art=None):
+    """SPEC.md 137.14.7.7: every shipped demo's STREAM through the guest's own bz_tlog, and every title demo's
+    through bz_tdemo, under unicorn - the part answered by op_seg, the kit's tail at UMS - each log the guest
+    builds (bz_rlog's header, the kit's runs; bz_tblk's start block) equal to bbcourse's BZR1 log byte for
+    byte, so every replay is the replay it was.  Red arms (bytes patched in the guest's decode arm): the
+    gamma's data bits dropped (`adc ax, ax` -> `add ax, ax`), the list's first entry 0 (`mov al, 7Fh` ->
+    `mov al, 0`), the zeros not stepped over (bz_tlog's `mov si, BZR_ZPAD` -> 0) -> (lines, failures)"""
+    import bbdemoz
+    art = art or R.at("build/bonanza-art")
+    rows = open(os.path.join(art, "bzpartz.lst")).read().split()
+    names = open(os.path.join(art, "bzdemo.lst")).read().split()
+    ts = bbdemoz.tstart_of(art)
+    bzt = open(os.path.join(art, "BZTDEMO.BIN"), "rb").read()
+    tz = open(os.path.join(art, "BZTDEMO.BZZ"), "rb").read()
+    trow = len(rows) + 3                            # (after the shell's, the pathway's and the title's rows)
+    nd = struct.unpack_from("<H", bzt, 4)[0]
+    rlog = sym["bz_rlog"]
+    ksz = BB.RLOG_SIZE
+    import re
+    krl = int(re.search(r"^BZ_KIT_RLOG\s+equ\s+(\d+)", open(os.path.join(art, "bzcourse.inc")).read(),
+                        re.M).group(1))
+    op = lst_syms(lst, ("op_drop", "bz_rin"))
+    raw = open(binp, "rb").read()
+    r0 = op["bz_rin"]
+    span = raw[r0:r0 + 160]
+
+    def at_(pat, what):
+        i = span.find(pat)
+        assert i >= 0 and span.find(pat, i + 1) < 0, "red %s: its bytes are not in bz_rin once" % what
+        return r0 + i
+
+    def run(patch=()):
+        fails = []
+        fam = {rows.index(zn): open(os.path.join(art, zn), "rb").read() for zn in map(bbdemoz.zname, names)}
+        fam[trow] = tz
+        g = UGuest(binp, lst, sym, bytes(16), fam, ((op["op_drop"], b"\xc3"),) + tuple(patch))
+        g.w("bz_kseg", UMS, 2)
+        for d in names:
+            log = open(os.path.join(art, d), "rb").read()
+            g.mu.mem_write(UMS * 16 + krl, bytes(ksz))
+            _ax, cf = g.call("bz_tlog", ax=rows.index(bbdemoz.zname(d)))
+            got = bytes(g.mu.mem_read(UCS * 16 + rlog, 16)) + bytes(
+                g.mu.mem_read(UMS * 16 + krl + 16, len(log) - 16))
+            if cf or got != log:
+                fails.append("%s: the guest's log %s" % (d, "refused" if cf else "differs at byte %d" % next(
+                    i for i in range(len(log)) if got[i] != log[i])))
+        for i in range(nd):
+            a0 = struct.unpack_from("<H", bzt, 8 + 2 * i)[0]
+            a1 = struct.unpack_from("<H", bzt, 10 + 2 * i)[0] if i + 1 < nd else len(bzt)
+            want = bzt[a0:a1]
+            _ax, cf = g.call("bz_tdemo", ax=i)
+            got = bytes(g.mu.mem_read(UCS * 16 + sym["bz_tblk"], ts + 16)) + bytes(
+                g.mu.mem_read(UMS * 16 + krl + 16, len(want) - ts - 16))
+            if cf or got != want:
+                fails.append("title demo %d: the guest's start block and log %s" % (i + 1, "refused" if cf else
+                                                                                     "differ"))
+        return fails
+
+    out, fails = [], []
+    bad = run()
+    out.append("the shipped demos' streams, %d course demos and %d title demos, through bz_tlog and bz_tdemo: %s"
+               % (len(names), nd, "; ".join(bad[:2]) or "every log the BZR1 log, byte for byte"))
+    fails += bad
+    zp = struct.pack("<BH", 0xBE, bbdemoz.ZPAD)     # bz_tlog's `mov si, BZR_ZPAD`
+    t0 = sym["bz_tlog"]
+    zi = raw.find(zp, t0, t0 + 40)
+    assert zi > 0, "red zpad: bz_tlog's mov si, BZR_ZPAD not found"
+    for name, patch in (("zgamma", ((at_(b"\x11\xc0", "zgamma"), b"\x01\xc0"),)),
+                        ("zmtf", ((at_(b"\xb0\x7f", "zmtf") + 1, b"\x00"),)),
+                        ("zpad", ((zi + 1, b"\x00\x00"),))):
+        try:
+            bad = run(patch)
+        except AssertionError as e:
+            bad = ["faulted: %s" % e]
+        out.append("red %s: %s" % (name, "red at %s" % bad[0][:120] if bad else "STAYED GREEN"))
+        if not bad:
+            fails.append("red %s stayed green on the unicorn" % name)
     return out, fails
 
 
@@ -5556,9 +5637,19 @@ def main():
                     help="wave 9's family replays (PLAYGROUND's GLASS, PROBE and PICKUPS: no test course carries "
                          "a family yet) on the glass, by hand")
     ap.add_argument("--red", choices=sorted(REDS))
+    ap.add_argument("--demoz", action="store_true",
+                    help="the shipped demos' streams alone (SPEC.md 137.14.7.7), under unicorn on the SHIPPED build "
+                         "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
     ap.add_argument("--check", action="store_true",
                     help="the host half only: the replays proved on the model, every red arm assembled")
     a = ap.parse_args()
+    if a.demoz:
+        out, bad = demoz_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
+        for line in out:
+            print("bonanza_phys demoz (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --demoz: PASS")
+        return
     R.dev()                             # the BZDEV=1 build (SPEC.md 137.26.6.1)
     if a.check:
         # (the unicorn halves - fam_host's and the SPLIT leg's - are independent of the replays' proofs and

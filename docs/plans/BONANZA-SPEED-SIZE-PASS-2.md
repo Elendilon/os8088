@@ -630,6 +630,18 @@ To build, no frame cost:
 - **Reserved rows share a paragraph** (`--part-alias`, lazy rows only; it
   needs a new paragraph in the parts standard, SPEC.md 20.12): about -336. Every table reader checked was per-row.
 
+*Pass 3 (2026-11-29), BUILT on a branch off 7672d63da, both items above:*
+the demos are streams (SPEC.md 137.14.7.7, `tools/bbdemoz.py`, beside
+bbcourse's unchanged BZR1 logs, so no course compile and no identity
+moved), with 8 zero bytes ahead of each so the rows stay `OP_COMP` (the
+plain-lazy arm measured 49 bytes of image); and `os88pkg --part-alias`
+(SPEC.md 20.12.17) gives the 22 reserved rows one paragraph. MEASURED:
+`BONANZA.O88` 230,063 -> 227,699 (-1,948 the demos, -416 the rows), 360KB
+disk 228 -> 226 clusters, image +73 (both builds), bss 0. Proved:
+`bbdemoz.py --selfcheck` and `bonanza_phys.py --demoz` (every demo through
+the guest's bz_tlog / bz_tdemo under unicorn, byte for byte, three red
+arms red).
+
 What the research ruled out: a better whole-block kit (ceiling 1,710 bytes
 for a new course, 836 beyond today's), occlusion records recomputed at load
 (not buildable), a Huffman stage, rep-offset LZB.

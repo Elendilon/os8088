@@ -23881,16 +23881,22 @@ $(BUILD)/bonanza.bin: apps/bonanza/bonanza.asm apps/bonanza/bzvideo.inc apps/bon
 # family's part in one - so a family's home moves by its FAMILIES row alone, and this list follows.
 # SPEC.md 137.30.5: a TWO-PART course's world part is in its course's ONE part, BZ<K>.BIN (OP_BIG), as a
 # SHEETED course's is (137.30.12.5): no world rows, no BZ<K>W.BIN.
+# SPEC.md 137.14.7.7: the shipped demos ship as BIT STREAMS, tools/bbdemoz.py's, out of bbcourse.py's BZR1 logs
+# (which stay what every reader of the art reads): BZD<NAME>.BZZ, BZTDEMO.BZZ and bzpartz.lst - bzparts.lst with
+# each demo row's .BZZ - beside them in the art. No course is compiled for it.
+$(BZ_ART)/bzpartz.lst: $(BZ_ART)/bzparts.lst $(BZ_ART)/bzdemo.lst $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/.bz-crs tools/bbdemoz.py
+	python3 tools/bbdemoz.py $(BZ_ART)
+$(BZ_ART)/BZTDEMO.BZZ: $(BZ_ART)/bzpartz.lst ;
 BZ_PARTS1 := $(BZ_CRSPARTS)
 BZ_PARTS2 := $(BUILD)/bzshell.bin $(BZ_ART)/BZPATH.BIN \
-            $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN
+            $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BZZ $(BZ_ART)/BZKIT.BIN
 BZ_PARTS := $(BZ_PARTS1) $(BZ_PARTS2)
 # the parts that are DATA, no code (os88pkg --part-data, SPEC.md 20.3.3): a
 # course's bytes can spell a far call into the kernel by chance, and did
 # (ROLL, `9A 04 02 60 00`), so the far-call gate passes these over. The
 # shell, the families and the VGA part are code, and the gate keeps them.
 BZ_DATAPARTS := $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN \
-                $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN
+                $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BZZ $(BZ_ART)/BZKIT.BIN
 
 # THE SHELL PART (SPEC.md 137.19.2, wave 8a): the desktop face, out of the
 # resident image, LINKED against the package PiXEL's way (SPEC.md 106.20):
@@ -23930,13 +23936,13 @@ $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) ap
 # paragraph, its header's +11 its paragraphs - a row in every build
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
 	python3 tools/bbcourse.py fbundle $(BUILD) $(BZ_ART)
-$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin $(BZ_TESTPART) tools/os88pkg.py \
+$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzpartz.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin $(BZ_TESTPART) tools/os88pkg.py \
                       tools/os88lz.py $(PKGZSTAMP) $(BZPARTZSTAMP)
-	$(OS88PKG) $< -o $@ $$(sed 's|^|--part $(BZ_ART)/|' $(BZ_ART)/bzparts.lst) \
+	$(OS88PKG) $< -o $@ $$(sed 's|^|--part $(BZ_ART)/|' $(BZ_ART)/bzpartz.lst) \
 		$(foreach p,$(BZ_PARTS2),--part $(p)) $$(python3 tools/bbcourse.py famparts $(BUILD)) \
-		--part $(BUILD)/bzvga.bin $(foreach p,$(BZ_TESTPART),--part $(p)) --part-compress $(BZPARTZF) $(BZPARTDEEP) $(BZPARTDICT) \
+		--part $(BUILD)/bzvga.bin $(foreach p,$(BZ_TESTPART),--part $(p)) --part-compress $(BZPARTZF) $(BZPARTDEEP) $(BZPARTDICT) --part-alias \
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
-		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzparts.lst)
+		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzpartz.lst)
 
 #> [Applications] bonanza :: Bounce Bonanza's package, BONANZA.O88, with its generated art as parts (SPEC.md 137)
 bonanza: $(BUILD)/bonanza.o88
