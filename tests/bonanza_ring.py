@@ -5476,12 +5476,9 @@ REDS = {
     # inside, and the old stays on the card outside it
     "defer": [("bzwheel.inc", "    jnc .wheel\n    inc byte [bz_ccnt]\n",
                "    jnc .wheel\n    push ax                     ; RED defer: every contact candidate synced\n"
-               "    mov al, [bz_ltru + bx]\n    call bz_lsync\n    pop ax\n    inc byte [bz_ccnt]\n"),
-              # (its 9 bytes put a `jmp short .next` above it past the short reach - the red tree refused
-              # to assemble; that jump made near in the red tree only, which changes no logic)
-              ("bzwheel.inc", "    inc byte [bz_wcn]\n    jmp short .next\n.aged1:\n",
-               "    inc byte [bz_wcn]\n    jmp near .next              ; (RED defer: its insertion's reach)\n"
-               ".aged1:\n")],
+               "    mov al, [bz_ltru + bx]\n    call bz_lsync\n    pop ax\n    inc byte [bz_ccnt]\n")],
+              # (the finish clock's block, whose `jmp short .next` these 9 bytes once put past the short
+              # reach, is out of line since the 2026-11-28 speed pass: no second patch)
     # wave 3b (SPEC.md 137.13.12).  The RIDE BOX composed without the slab's layer under the ball (bz_pblit
     # skipped when the platform's box merged into the ball's group): the card loses the slab under the ball
     "ridebox": [("bzvideo.inc", "    cmp byte [bz_pov], 0\n    jne .shadow\n    call bz_pblit\n",
