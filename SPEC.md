@@ -287976,8 +287976,9 @@ slot when `bz_fwall` is set: a play's start (`bz_pinit`), a respawn
 (`bz_frst`), the walk's SLICE changed (`bz_props`' `.rng`, when `bz_lr0` or
 `bz_lr1` moved - a lane entered or left it, which needs its turns scheduled;
 not every move of the range, which while the camera pans is nearly every
-frame and woke every family that often) or the material changed since the last call (every
-STEP that compares it then runs). A family writes its wake (`BZ_FSETWK`,
+frame and woke every family that often), the material changed since the last call (every
+STEP that compares it then runs) or a tube took the ball (`bz_capture`, the TUBE part's: the ghost then
+crosses cells no window follows, 137.42.16). A family writes its wake (`BZ_FSETWK`,
 `fam/bzfwalk.inc`) at the end of its STEP; a CELL (a new window) or a CONTACT
 that starts something writes 0, so the STEP of that same step runs.
 
@@ -287999,7 +288000,8 @@ STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
 | ARCHWAY | no archway in the window (CELL's LO still 8000h) | every step while one is |
 | MAGNET | the ball not steel | the material's change; every step while steel (in a tube or holed too: nothing wakes it when it comes out) |
 | WATER | the ball neither in nor over water | the next ripple turn (an ALWAYS one at (n + 1) AND 7 = 0, the ACTIVE one at (n + 1 - ENT) AND 7 = 0) |
-| WIND, PROBE, SEESAW, ROTOR, SPRING, TUBE | - | every step, as before (the probe counts its steps; wind is 137.34.14's) |
+| SEESAW (137.42.16) | the weight not counting, the ball not in a tube nor within 2 cells of a plate the weight moves | CELL writes 0 when a window holds a cell of such a plate; else the nearest TIMED plate's next change of pose (every change is run at its step) |
+| WIND, PROBE | - | every step, as before (the probe counts its steps; wind is 137.34.14's). ROTOR, SPRING and TUBE have no STEP |
 
 **State**: none moves - the wake is the engine's and the families' cache,
 never compared with the model, and every STEP that would change a slot, a
@@ -296811,8 +296813,10 @@ count, 137.42.11).
   just cleared every plate's byte (RESPAWN), so each is back at rest.
 - **CELL**, every refill: every plate cell in the window written from its
   plate's pose - +0 its z0 and +1 its slopes byte; kind, surface and flags
-  kept. Idempotent (written from the record), as a kept cell needs.
-- **STEP**, every step: the ball grounded and not shattering, its cell a
+  kept. Idempotent (written from the record), as a kept cell needs. A plate
+  the weight moves, with a cell in the window, wakes the STEP (137.42.16).
+- **STEP**, at its wake (137.42.16: every step it would change anything, so
+  the rule reads as every step): the ball grounded and not shattering, its cell a
   plate's - else +0 = 0. A plate not +0's: +0 it, the count 0. The ball's
   place along the axis (whole gu) against the pivot's (16 x0 + 8 L): equal,
   nothing; below, the TARGET is the pose with the minus end down (0 at
@@ -297321,6 +297325,86 @@ does not move: the plate's own worst is 75,076 clk before and after. A toggle ru
 pose changes - a plate's nine lanes when it tips - about 40 clk a record and 100 a run (PREDICTED from the
 instructions, not measured): at most 65 records a lane on MILL, about 2.7k clk once a tip, outside the wheel's
 timed span.
+
+#### 137.42.16 The STEP's WAKE, and the walk of the plates alone (the speed pass of 2026-11-28)
+
+MEASURED before it (MartyPC, the CGA, each course's route demo through R): the see-saw's STEP ran every step and
+cost **3,518 clocks a step on MILL, 5,466 on CASTL and 6,069 on KEEP** - the largest family hook on all three,
+a fifth to a third of `bz_step` - and its CELL 4,594 - 5,665 clocks a refill. Nearly all of it was the walk: the
+slot's list holds the plates AND their lanes (MILL's one plate has nine), and STEP walked it twice
+(the weight, the timed plates) and CELL once, a record's address and its kind for each.
+
+**The plates alone.** A course's lane records are its first (137.12.3.1), so in a slot's list (record order,
+137.25.6.10) every lane comes before every plate. The part reads the list from its END (`tl_pwalk`, `tl_pnext`)
+and the first lane met ends the walk: a hook that wants plates passes no lane. The order the plates are met
+in is reversed; nothing depends on it (two see-saws never share a cell, the tool's refusal, so at most one
+plate holds the ball's cell or a window cell). `tl_mark` still walks the lanes, from the list's start, but
+calls `bz_fmark` only for a lane inside the walk's slice `[bz_lr0, bz_lr1)` - `bz_fmark` marks none outside it
+(137.19.10 item 11; a record with a lane is never a group member) - and stops at the first index at or past
+`bz_lr1` or the first plate.
+
+**The wake** (137.25.6.11). STEP writes `bz_fwk` when it ends:
+
+- **0, every step**, while the ball's cell is within `TL_NEAR` = 2 cells of the box of a plate the weight moves
+  (`tl_box`), or the ball is in a tube. Only then is the WEIGHT looked at (`tl_weigh`, unchanged); anywhere
+  else the weight's rule is its "on no plate" (+0 = 0), written without the walk.
+- else **n + k**, k the least steps to a STEP that sees a TIMED plate change pose (`tl_tnext`; 4000h with no
+  timed plate). A timed plate's pose (137.42.11) changes into phase 0 and into phase `h + 1 - FLAT` of each half
+  period (`h` = MASK / 2; FLAT is 1 to `h`, the tool's rule), and the STEP at n compares n + 1, so with
+  `v = (n + 1 + SEED) AND h`: `k = 1 + min(h - v, (h - v - FLAT) AND h)`. Every change of every timed plate is
+  run at its step, in the slice or not: its byte, `bz_fref`, the carry and the marks are the model's at every
+  step.
+
+**CELL wakes it**: a plate the weight moves, with a cell in the new window (its box within 1 cell of the
+window's centre, `tl_box`), writes `bz_fwk` 0 - the refill is the first thing that knows the ball came near.
+**A tube's capture forces it**: `bz_capture` (the TUBE part) sets `bz_fwall`, so every family's STEP runs on the
+step of a capture, and the see-saw's then stays awake while `bz_tube` is set.
+
+**Why no step is missed.** The engine refills the window round the ball's cell in the step the cell changes
+(step 4, and after every push that crosses an edge), so at a STEP the ball's cell is within one cell of the last
+refill's centre. A ball ON a weight plate therefore has that plate inside the last refill's window, and CELL
+woke the STEP there; and a STEP only goes back to sleep with the ball 3 or more cells from every such plate,
+which a ball one cell from the last refill's centre is not while that window holds a cell of the plate. The
+two ways the ball's place moves with no refill are covered apart: a respawn sets `bz_fwall` (137.25.6.11),
+and a tube's ghost (grounded by the capture's rule, 137.12.6.1, so the weight's rule can see it on a plate
+under the tube) is the capture's `bz_fwall` above. A harness that pokes the ball INTO a tube without the
+capture is not covered.
+
+**Bytes**: `bzf-seesaw.bin` 888 -> **1,062** (+174; its ceiling, FAMILIES' paras, 56 -> 68), `bzf-tube.bin`
+678 -> 683 (+5). `bonanza.bin` and its bss unchanged (`bz_fwk`, `bz_fwkk` and `bz_fwall` are 137.25.6.11's).
+
+**MEASURED** (MartyPC, the CGA, the route demos through R; each hook from its entry to its `retf`; clocks):
+
+| | MILL before | after | CASTL before | after | KEEP before | after |
+|---|---|---|---|---|---|---|
+| STEP, calls a step | 1.00 | 0.17 | 1.00 | 0.05 | 1.00 | 0.05 |
+| STEP, a call | 3,518 | 2,077 | 5,466 | 3,333 | 6,069 | 5,132 |
+| **STEP, a step** | **3,518** | **354** | **5,466** | **177** | **6,069** | **279** |
+| CELL, a refill | 5,665 | 1,392 | 4,594 | 1,315 | 4,795 | 1,604 |
+| POSE, a call (in line, no `tl_rec`) | 569 | 273 | 589 | 290 | 565 | 285 |
+| `bz_fstp` whole, a step | 7,339 | 4,000 | 7,425 | 1,918 | 13,543 | 7,542 |
+| every family hook of the course, a step | 6,491 | 3,091 | 6,627 | 1,010 | 14,060 | 7,827 |
+
+The calls that remain are the steps near MILL's plate, each timed change (four a period), and the steps
+`bz_fwall` forces (the walk's slice moving). KEEP's calls cost the most because its plate is on the screen:
+the marks of a change are real work there.
+
+**The proofs** (host, the package's own `bz_step` and parts under unicorn against the model, every step:
+`bonanzaphyshost`'s pieces, run scoped): `tilt_host` - TILT's eleven scenes and MILL's three equal at every
+step, its twelve red arms red (`tltpose`, the timer a step late, among them); the route demos of MILL (3,018
+steps, its tube rides) and KEEP (1,802), plain and POISONED (137.25.6.11), equal at every step; TMIL's route and
+the test courses' 86 replays (the tubes, the windmills' doorways) equal; and `tl_tnext` alone under unicorn
+against a brute force over `bbcourse.tl_tpose` - every period, every FLAT the tool accepts, five seeds, 261
+steps, 307,980 cases - leaves the model's next change of pose in every one. CASTL's demo (3,106 steps) was
+equal at every step with the wake as first built (three walks); its run on the one-walk STEP was not finished
+when this was written and is the final pass's (`bonanzaphyshost`'s poisoned CASTL).
+
+**The same pass, the ARCHWAY's and GLASS's CELL** (137.39.4, 137.25.18): each walks its list with the record's
+address computed in line (32 x its index) and the window's first cell held in a register; the archway no
+longer reads a record's kind (its list holds one kind). No rule moved. MEASURED, a refill: the archway's 1,135
+-> 1,015 clocks on MILL and 2,105 -> 1,569 on CASTL, glass's 798 -> 638 on CASTL; `bzf-archway.bin` 350 -> 343
+bytes, `bzf-glass.bin` 788 -> 776. Proofs: `arch_host` (its twelve scenes equal, its eight red arms red) and
+the six GLASS scenarios on PLAYGROUND equal at every step.
 
 ### 137.43 The QUARTER-TURN TURNTABLE, a family (the props round's P11, 2026-11-17; BUILT on `bb-turn`)
 

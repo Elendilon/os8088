@@ -71,20 +71,47 @@ ar_cell:
     call ar_walk                ; the family's own records (137.25.6.10):
     mov bp, bx                  ; BP the list, CX its count
     jcxz .x
+    mov dx, [bz_nwin]           ; DL = the window's first wx, DH its first wy
+    dec dl
+    dec dh
 .r:
-    call ar_recp
-    cmp byte [es:si], BZ_FK_ARCHWAY
-    jne .n
-    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
-    sub al, [bz_nwin]
-    inc ax
+    mov bh, [ds:bp]             ; BX = the record: 32 x its index (the index
+    xor bl, bl                  ; << 8 >> 3) + bz_poff, in line; every record
+    shr bx, 1                   ; of the list is an archway's (one kind), so
+    shr bx, 1                   ; its kind is not read
+    shr bx, 1
+    add bx, [bz_poff]
+    mov ax, [es:bx + 2]         ; AL = wx - the window's first, 0 - 2; AH = wy
+    sub al, dl                  ; the same
     cmp al, 2
     ja .n
-    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
-    sub ah, [bz_nwin + 1]
-    inc ah
+    sub ah, dh
     cmp ah, 2
     ja .n
+    call ar_in
+.n:
+    inc bp
+    loop .r
+.x:
+    xor ax, ax                  ; (137.25.6.11: an archway in the window, its
+    cmp word [di], 8000h        ; STEP every step; none - LO, HI and CC still
+    jne .w                      ; 8000h, 7FFFh, 7FFFh - no STEP until the next
+    cmp word [di + 2], 7fffh    ; window)
+    jne .w
+    cmp word [di + 4], 7fffh
+    jne .w
+    mov ax, [bz_nstep]
+    add ax, 4000h
+.w:
+    call ar_setwk
+    retf
+
+; ES:BX = an archway record in the window, AL, AH = its cell there (0 - 2
+; each), DI = the slot: its window copy and the slot's band (CELL's rule).
+; Preserves CX, DX, DI, BP.
+ar_in:
+    mov si, bx                  ; ES:SI = the record
+    push dx
     mov bl, ah                  ; BX = 4 (3 AH + AL)
     add bl, ah
     add bl, ah
@@ -121,22 +148,8 @@ ar_cell:
 .kn:
     and byte [bz_nbr + bx + 2], 0f0h    ; the kind, its surface kept
     or [bz_nbr + bx + 2], dh
-.n:
-    inc bp
-    loop .r
-.x:
-    xor ax, ax                  ; (137.25.6.11: an archway in the window, its
-    cmp word [di], 8000h        ; STEP every step; none - LO, HI and CC still
-    jne .w                      ; 8000h, 7FFFh, 7FFFh - no STEP until the next
-    cmp word [di + 2], 7fffh    ; window)
-    jne .w
-    cmp word [di + 4], 7fffh
-    jne .w
-    mov ax, [bz_nstep]
-    add ax, 4000h
-.w:
-    call ar_setwk
-    retf
+    pop dx
+    ret
 
 ; STEP: the centre's ceiling, then the band's refill
 ar_step:
@@ -169,7 +182,6 @@ ar_step:
 
     BZ_FWALK ar_walk
     BZ_FSETWK ar_setwk
-    BZ_FREC ar_recp, bp
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
 %if BZF_SLOT != 8
