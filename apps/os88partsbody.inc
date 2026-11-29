@@ -2148,6 +2148,13 @@ op_fetch:
                                 ; the fetch disagreed - and neither covered
                                 ; R plus a whole cluster of read on a volume
                                 ; whose clusters are bigger than 1KB
+%ifdef OP_WANT_DICT
+  %if OP_HAS_BIG == 0
+    %error "OP_WANT_DICT moves a fetched row down with op_bmove, which is OP_HAS_BIG's (SPEC.md 20.12.7.7)"
+  %endif
+    add ax, [op_dpara]          ; ...and a DICTIONARY's room under the output
+    jc .toobig                  ; (SPEC.md 20.12.7.7; 0 for none)
+%endif
 %if OP_HAS_ARENA
     test byte [si+OP_R_FLAG], OP_ARENA
     jz .own
@@ -2500,6 +2507,9 @@ op_fetch:
 %if OP_HAS_BIG
     call op_lenx                ; `len` in PARAGRAPHS, 20 bits (20.12.15)
     call op_gr
+  %ifdef OP_WANT_DICT
+    add ax, [op_dpara]          ; ...and a dictionary's room kept under it
+  %endif
     pop dx                      ; ...which both write DX: the claim back,
     push dx                     ; still banked for the row
 %else

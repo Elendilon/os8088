@@ -730,5 +730,21 @@ OP_ARBSS    equ 8
 %else
 OP_ARBSS    equ 0                   ; (every other package: the chain ends
 %endif                              ; where it always did, byte for byte)
-OP_BSS      equ 105 + OP_ARBSS
+%ifdef OP_WANT_DICT                 ; A PRESET DICTIONARY for op_fetch (SPEC.md
+op_dict     equ OP_BSS_AT + 105 + OP_ARBSS  ; 20.12.7.7), the CALLER'S three
+                                    ; words: its far pointer, offset then
+                                    ; segment (a selector on kern_mega)...
+op_dpara    equ OP_BSS_AT + 109 + OP_ARBSS  ; ...and its length in paragraphs,
+                                    ; 0 = none: op_fetch is then today's.
+                                    ; OUT: D if the row was left D paragraphs
+                                    ; up its claim (its room KEPT), 0 if it
+                                    ; was moved down onto the base
+op_dneed    equ OP_BSS_AT + 111 + OP_ARBSS  ; ...the paragraphs the heap's
+                                    ; largest free run must still hold for
+                                    ; the room to be kept (0FFFFh: never)
+OP_DIBSS    equ 8
+%else
+OP_DIBSS    equ 0
+%endif
+OP_BSS      equ 105 + OP_ARBSS + OP_DIBSS
 

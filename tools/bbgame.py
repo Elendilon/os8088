@@ -611,6 +611,9 @@ def compose(out, authors, pad0=None, disk=None, size=1440, work=None, log=print,
         for p in rowfiles + [os.path.join(bins, "bzshell.bin")] + tail + fams + [os.path.join(bins, "bzvga.bin")]:
             cmd += ["--part", p]
         cmd += ["--part-compress", "lzb", "--part-deep"]         # (the Makefile's BZPARTZF and BZPARTDEEP)
+        for k, p in enumerate(rowfiles):                        # (and BZPARTDICT: each course row packed against
+            if os.path.basename(p) == "BZ%d.BIN" % k:            # the kit's blocks and masks, SPEC.md 137.37.16)
+                cmd += ["--part-dict", "%d=%s" % (k, os.path.join(art, "BZKDICT.BIN"))]
         for p in sorted(set(rowfiles)) + tail:
             cmd += ["--part-data", p]
         r = subprocess.run(cmd, capture_output=True, text=True)

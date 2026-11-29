@@ -790,7 +790,7 @@ class _BitOut:
             self.bit(1 if i else 0)
 
 
-def lzb_compress(src, depth=128, deep=0):
+def lzb_compress(src, depth=128, deep=0, prefix=b""):
     """Shortest-path parse. LZB's literal costs one tag bit wherever it sits,
     so unlike LZ4 the symbols ARE separable and an exact parse is affordable.
 
@@ -800,22 +800,33 @@ def lzb_compress(src, depth=128, deep=0):
     than all nearer ones, N candidates a position, each costed over the
     lengths the one before it could not reach. The same symbols, the same
     decoder, fewer bits; `depth` is not read. Off by default so that a
-    caller who did not ask packs the bytes it packed before."""
+    caller who did not ask packs the bytes it packed before.
+
+    `prefix`: a PRESET DICTIONARY (SPEC.md 20.12.7.7) - bytes already in the
+    output in front of the first one this stream makes, which a match may
+    copy from (OSAPI_DECOMP's DI = len(prefix), SPEC.md 20.13.3). Every match
+    still reaches at most 65,535 bytes back of the byte it makes. Not part of
+    the stream, and no part of the raw tail's cut: what is produced and
+    consumed is counted from the stream's first byte, as without one. Empty,
+    the parse is the one it always was."""
     src = bytes(src)
     n = len(src)
     if n == 0:
         return b"\0\0"                 # a T word saying 0, and nothing else
+    pfx = bytes(prefix)
+    P = len(pfx)
+    full = pfx + src if P else src
     INF = float("inf")
     dp = [INF] * (n + 1)
     nxt = [(0, 0)] * (n + 1)
     dp[n] = 0
     if deep:
-        fr = Frontier(src).at
+        fr = Frontier(full).at
         for i in range(n - 1, -1, -1):
             best = 9 + dp[i + 1]
             pick = (0, 0)
             pl = LZB_MIN - 1            # the longest length already costed
-            for ml, off in fr(i, 65535, min(n - i, LZ_MAXLEN), deep):
+            for ml, off in fr(P + i, 65535, min(n - i, LZ_MAXLEN), deep):
                 # this offset is the NEAREST that reaches pl + 1 .. ml, so it
                 # is the cheapest for exactly those lengths (_lzb_cost rises
                 # with the offset and with nothing else) - and above the
@@ -831,10 +842,11 @@ def lzb_compress(src, depth=128, deep=0):
             dp[i] = best
             nxt[i] = pick
         return _lzb_emit(src, nxt)
-    ch = Chains(src, LZB_MIN)
+    ch = Chains(full, LZB_MIN)
     for i in range(n - 1, -1, -1):
         dp[i] = 9 + dp[i + 1]
         nxt[i] = (0, 0)
+        ml, off = ch.find(P + i, 65535, min(n - i, LZ_MAXLEN), depth)
         # A shorter match at the same offset is legal too and can win, because
         # its gamma is cheaper - so the candidates are not just the longest.
         # But walking every length is O(n * matchlen), which on a 4,066-byte
@@ -863,7 +875,7 @@ def lzb_compress(src, depth=128, deep=0):
                     best = c
                     nxt[i] = (k, off)
             dp[i] = best
-    ch.insert_to(n)
+    ch.insert_to(P + n)
     return _lzb_emit(src, nxt)
 
 
@@ -1140,7 +1152,7 @@ def is_filtered(stream, outlen=None):
 # =============================================================================
 # the two entry points everything else uses
 # =============================================================================
-def compress(data, fmt=LZ4, tail=True, filt=False, deep=0):
+def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b""):
     """`filt`: also try the near-call filter and keep whichever stream is
     SHORTER - per file, so data never takes it (SPEC.md 20.13.9). Only a
     stream with a tail can carry the escape, and only an output the decoder
@@ -1151,6 +1163,13 @@ def compress(data, fmt=LZ4, tail=True, filt=False, deep=0):
     such parse and refuses the argument."""
     if deep and fmt != LZB:
         raise ValueError("deep is LZB's parse (lzb_compress); LZ4 has none")
+    if prefix:
+        # SPEC.md 20.12.7.7: a dictionary is LZB's, with a tail, and never
+        # filtered - the filter's inverse runs over ES:0, the dictionary too
+        if fmt != LZB or not tail or filt:
+            raise ValueError("a preset dictionary is an unfiltered LZB "
+                             "stream's alone (SPEC.md 20.12.7.7)")
+        return lzb_compress(data, deep=deep, prefix=prefix)
     z = (lz4_compress(data, tail=tail) if fmt == LZ4
          else lzb_compress(data, deep=deep))
     if filt and tail and 3 <= len(data) <= FILT_MAX:

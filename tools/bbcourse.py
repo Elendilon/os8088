@@ -17488,6 +17488,26 @@ def kit_rlog_off(kit=None):
     return len(kit_part(kit if kit is not None else kit_load()))
 
 
+def kit_dpara(kit=None):
+    """SPEC.md 137.37.16: THE DICTIONARY a play course is packed against - the held kit's blocks and masks, back
+    to back from KIT_HDR - in paragraphs (BZ_KIT_DPARA): a piece is 16 bytes, so one a piece"""
+    kit = kit if kit is not None else kit_load()
+    return (KIT_SIZE["B"] * len(kit["B"]) + KIT_SIZE["K"] * len(kit["K"])) // 16
+
+
+def kit_dict(kit=None):
+    """SPEC.md 137.37.16: BZKDICT.BIN, the dictionary's bytes - kit_part's from KIT_HDR, classes B and K (os88pkg
+    --part-dict packs each play course against them; the guest's op_fetch copies the same bytes out of the held
+    kit, op_dict = BZ_KIT_DOFF in [bz_kseg]).  bz_kxf writes class F alone, so these are the kit as fetched"""
+    kit = kit if kit is not None else kit_load()
+    part = kit_part(kit)
+    d = part[KIT_HDR:KIT_HDR + 16 * kit_dpara(kit)]
+    if KIT_TAGS[:2] != "BK" or d != b"".join(kit["B"]) + b"".join(kit["K"]) or not d or len(d) >= 0x10000:
+        raise CourseError("the kit's blocks and masks are not one run of whole paragraphs under 64KB at +%d "
+                          "(SPEC.md 137.37.16)" % KIT_HDR)
+    return d
+
+
 def kit_bmlen(n):
     """a class of n pieces: its bitmap's bytes"""
     return (n + 7) // 8
@@ -24857,6 +24877,10 @@ def emit_inc(courses, path=None, title=None):
         % RLOG_SIZE,
         "BZ_KIT_BMB      equ %d       ; the bytes of the kit's largest bitmap, bz_cxkit's scratch (SPEC.md 137.37.4)"
         % max([kit_bmlen(len(kit_load()[t])) for t in KIT_TAGS] + [0]),
+        "BZ_KIT_DOFF     equ %d       ; THE DICTIONARY a play course's part is packed against (SPEC.md 137.37.16): "
+        "the held kit's blocks and masks, from this offset..." % KIT_HDR,
+        "BZ_KIT_DPARA    equ %d     ; ...for this many paragraphs (op_dict, op_dpara: SPEC.md 20.12.7.7)"
+        % kit_dpara(),
         "BZ_CRS_NAMEB    equ 6        ; BZ_CRS_NAMES: a row, the NAME NUL-padded",
         "BZ_CRS_TITLEB   equ 25       ; BZ_CRS_TITLES: a row, the title NUL-padded",
     ]
@@ -25588,8 +25612,12 @@ def crs_maxclaim(path, courses):
     It was the SUM of every claim the play made - course, balls, song, sound
     part, and not the victory fanfare, a defect - compared against the
     largest free run; the small parts are the ARENA's now (crs_armax).  A
-    TWO-PART course's is both its parts' claims, each so (SPEC.md 137.30.5)"""
-    return max([sum(_granule(_para(len(q)) + CLAIM_SLACK) for q in course_claims(courses[k]))
+    TWO-PART course's is both its parts' claims, each so (SPEC.md 137.30.5).  A play course's one claim is
+    fetched with the kit's DICTIONARY under it, BZ_KIT_DPARA paragraphs more until the fetch's shrink (SPEC.md
+    137.37.16, 20.12.7.7): the bound is that peak"""
+    dp = kit_dpara()
+    return max([sum(_granule(_para(len(q)) + CLAIM_SLACK + (dp if j == 0 and k < CRS_MAX else 0))
+                    for j, q in enumerate(course_claims(courses[k])))
                 for k in _pad_courses(path, courses)] + [0])
 
 
@@ -26393,6 +26421,7 @@ def _compile_all(paths, demo_dir=None, path=None, title=None):
         files["BZPATH.BIN"] = pc.stored
     compile_all.path = pc
     files["BZKIT.BIN"] = kit_file(kit_load())      # SPEC.md 137.37.2, 137.11.12.1: THE KIT, its own row, held for the session
+    files["BZKDICT.BIN"] = kit_dict()               # SPEC.md 137.37.16: os88pkg's --part-dict, no row of its own
     if tc is not None:
         files["BZTITLE.BIN"] = tc.stored
         BZ_TITLE_K[0] = CRS_MAX + 1                 # (BZ_CRS_TITLE: the demos' logs name it)
@@ -42264,6 +42293,16 @@ def _sc_kit(X, res):
                     len(part), ", ".join("%d %s" % (len(kit[t]), t) for t in KIT_TAGS)),
                 hdr_ok and off == len(part) and X.a[1].get("BZKIT.BIN") == kit_file(kit)
                 and (not kit["B"] or kit["B"][0] == bytes(16))))
+    # SPEC.md 137.37.16: the play courses' DICTIONARY is the kit's blocks and masks as the kit holds them, and the
+    # build ships it as BZKDICT.BIN (os88pkg --part-dict); a negative control - the masks alone - is another
+    kd = kit_dict(kit)
+    res.append(("16 the play courses' LZ DICTIONARY (SPEC.md 137.37.16) is the held kit's classes B and K, %d "
+                "paragraphs from +%d (BZ_KIT_DPARA, BZ_KIT_DOFF), byte for byte what the kit's RAM form holds "
+                "there and what kit_stored ships there (bz_kxf writes class F alone); the build ships it as "
+                "BZKDICT.BIN; negative control: the masks alone are another" % (kit_dpara(kit), KIT_HDR),
+                kd == part[KIT_HDR:KIT_HDR + len(kd)] == kit_stored(kit)[KIT_HDR:KIT_HDR + len(kd)]
+                and len(kd) == 16 * kit_dpara(kit) and X.a[1].get("BZKDICT.BIN") == kd
+                and b"".join(kit["K"]) != kd))
     # SPEC.md 137.37.14: the STORED form (class F 2-D predicted) and bz_kxf's model - in place, forward, equal
     # to the RAM form; the tail and everything before class F as in RAM; and the red arms
     st = kit_stored(kit)

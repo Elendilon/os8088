@@ -432,6 +432,16 @@ def claim_check(g, what):
         out.append("%s: claim leg, %s: [bz_mseg] %04X at fsx_run is not sheet 0's segment [bz_shseg] %04X "
                    "(bz_crshdr shows sheet 0, SPEC.md 137.30.12.3)" % (what, name.upper(), g.w("bz_mseg"),
                                                                        g.w("bz_shseg")))
+    # SPEC.md 137.37.16: a play course may sit the kit's DICTIONARY'S room (BZ_KIT_DPARA paragraphs) up its claim,
+    # kept when the heap could spare it - so its base is a claim's base or that many paragraphs past one
+    dks = (0, BB.kit_dpara()) if k < BB.CRS_MAX else (0,)
+
+    def claim_of(sg):
+        for dk in dks:
+            c_ = [c for c in mp.claims if c.seg == sg - dk]
+            if c_:
+                return c_, dk
+        return [], 0
     for word, want, cwant, which in legs:
         if isinstance(word, tuple):             # (a sheet's word: the i-th of bz_shseg)
             seg = struct.unpack("<H", bytes(m.read(g.a(word[0]) + 2 * word[1], 2)))[0]
@@ -443,21 +453,21 @@ def claim_check(g, what):
             key = ("bz_shseg", int(word.split()[-1]) // 2)
         if key in inner:                        # (a segment of the course's one claim, 137.30.5, 137.30.12.5:
             base = g.w("bz_mseg")               # its base the picture part's, or sheet 0's, checked above)
-            cl = [c for c in mp.claims if c.seg == base]
-            if not cl or seg - base != inner[key] or (cl[0].para - inner[key]) * 16 < len(want):
+            cl, dk = claim_of(base)
+            if not cl or seg - base != inner[key] or (cl[0].para - dk - inner[key]) * 16 < len(want):
                 out.append("%s: claim leg, %s: [%s] %04X is not the one claim's (at %04X) paragraph %d with "
                            "room for its %d bytes (SPEC.md 137.30.12.5)" % (what, name.upper(), word, seg, base,
                                                                             inner[key], len(want)))
                 continue
             cl = []
         else:
-            cl = [c for c in mp.claims if c.seg == seg]
+            cl, dk = claim_of(seg)
         if key not in inner and not cl:
             out.append("%s: claim leg, %s: [%s] %04X is no claim of the heap map" % (what, name.upper(), word, seg))
             continue
-        if cl and cl[0].para * 16 < len(want):
-            out.append("%s: claim leg, %s: the course's %sclaim at %04X is %d bytes, the RAM form %d" % (
-                what, name.upper(), which, seg, cl[0].para * 16, len(want)))
+        if cl and (cl[0].para - dk) * 16 < len(want):
+            out.append("%s: claim leg, %s: the course's %sclaim at %04X is %d bytes past it, the RAM form %d" % (
+                what, name.upper(), which, seg, (cl[0].para - dk) * 16, len(want)))
             continue
         got = bytes(m.read(seg * 16, len(want)))
         if got == want:
