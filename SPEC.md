@@ -263185,11 +263185,13 @@ other."*
   that floor off and looks it. Where a floor beside it is higher, the ball
   on that floor is stopped at the floor's lip - the wall "secures" both
   sides, which is what a platform beside it wants - and the picture shows
-  the floor's edge over the lower wall top. **Refused**: a wall (a whole
+  the floor's edge over the lower wall top. **Warned** (a `wall` warning
+  since 137.58.62, the owner 2026-11-29: *"if a wall is 'not above something
+  beside it' then great; that can be valid"*; refused until then): a wall (a whole
   cell, or a split cell's WALL piece across the line inside it, 137.24.4)
   that touches floors and is above NONE of them at any end of any line
   they share - sunk under everything it touches, it walls nothing off and
-  nothing shows the ball where it stops. The refusal says to raise it
+  nothing shows the ball where it stops. The warning says to raise it
   above the floor it walls off, or ramp it with a ramp it rails (a `wall
   ... ramp` follows a ramp exactly). A wall that touches no floor at all
   (the inside of a block, a wall over the void) is not checked.
@@ -294870,19 +294872,25 @@ side) is one rail, the taller. `height` is a multiple of 0.5 units.
 material, 137.22.8). The statement is laid AFTER every room, hole, FIELD
 cell, arch and see-saw (`lay_rails`).
 
-**Refused at the line** - each message saying what to do:
+**Warned at the line** (`guard` warnings since 137.58.62, refused until
+then: none of them changes a pixel or a grid bit that a rail would not) -
+each message saying what to do:
 
 - a shape that holds no floor ("a guard rail stands on a floor's edge: name
-  the floor's own cells, and the rail goes on their outer edges");
+  the floor's own cells, and the rail goes on their outer edges"): it lays
+  no rail;
 - a floor with nothing to rail - no open edge, or none on the named sides
   but walls at or above it, the message counting those ("only N beside a
   wall at or above it, none lower"; "name the edges with `side
-  +x|-x|+y|-y` to rail one between floors");
+  +x|-x|+y|-y` to rail one between floors"): it lays no rail, and the
+  builder offers *Remove this guard rail*;
 - a rail beside a SEE-SAW's plate, which tilts under it (`side` names it;
-  without `side` such an edge is left open): MILL closes its see-saw's side
-  with a low wall;
-- a height under 1.5 or over 3 units, and any clause but `side` and
-  `height`.
+  without `side` such an edge is left open, and with it that edge is now
+  left open too, the warning naming it): MILL closes its see-saw's side
+  with a low wall.
+
+**Refused at the line**: a height under 1.5 or over 3 units, and any clause
+but `side` and `height`.
 
 **What went** (each a workaround for the guard CELL, not a fact a designer
 would recognise): a guard on a solid cell, touching a ramp, a split or a
@@ -297475,7 +297483,12 @@ with a gate or bridge and no plate or key); a plate that opens nothing; two
 keys of one channel; a gate or bridge on the start's cell; a gate on a ramp;
 on another prop's cell; no `uses gate`; `uses gate` and no element; a gate
 hidden behind a wall in front of it. Two timed bridges turning on one step in
-a window are refused with the popspikes' and gusts' rule.
+a window are refused with the popspikes' and gusts' rule. Since 137.58.62 a
+half-made pair - a gate nothing opens, a plate or key that opens nothing - is
+a `channel` WARNING rather than a refusal (a gate nothing opens stays shut, a
+wall to the route and to NO TRAP; a plate that opens nothing does nothing);
+`--selfcheck` runs strict, so the two cases still refuse there, by the
+warning's words.
 
 #### 137.41.8 The proofs
 
@@ -302548,7 +302561,8 @@ met the float in turn. Nothing in the builder could get out.
 - **The cheap check knows the float rule**: `bbcourse.float_stranded` is the rule, asked by compile_course and by
   the builder's per-edit analysis alike, so the error shows on the plan at once rather than seconds later from
   the full check alone.
-- **An edit is refused only for a NEW error.** An error's identity is its words and the STATEMENT it names, not
+- **An edit is refused only for a NEW error** (since 137.58.62 "refused" means KEPT AND MARKED, never undone).
+  An error's identity is its words and the STATEMENT it names, not
   its line number (`Document.err_key`: inserting a line above it renumbers it and leaves it the same error), and
   "new" is against every error the course was already refused for - the first one and those behind it, each
   found by setting the one before aside (`error_keys`). A course opened broken, or broken by its text, takes

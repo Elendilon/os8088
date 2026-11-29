@@ -452,17 +452,17 @@ class ShapeEditor(object):
             self.pending = (line, want, d, was, self.app.doc.text())   # (the picture's compile may still refuse
                                                                        # it: picture_refused)
             self.app._msg("The %s is changed (line %d); the picture is checking it..." % (d["kind"], line))
-        else:
+        else:                                   # (an EditError: nothing could be written)
             self.draft = d
-            self.app._msg("Not changed: the %s was refused - the red bar says why; the draft is kept, fix it and "
-                          "Try it again, or Discard" % d["kind"])
+            self.app._msg("Not changed: the %s could not be written - the red bar says why; the draft is kept, fix "
+                          "it and Try it again, or Discard" % d["kind"])
         self.app._fill_inspector()
         self.app._redraw()
 
     def picture_refused(self, error, text):
         """the picture's compile (the full rules, a few seconds after Try it) refused the course: when it names the
-        line a draft was just tried on, and the course is still that text, the edit is undone and the draft is
-        back, the banner saying why"""
+        line a draft was just tried on, and the course is still that text, the banner says why with an Undo
+        (SPEC.md 137.58.62: the edit is KEPT, never undone by the builder) -> True when it said so"""
         pend, self.pending = getattr(self, "pending", None), None
         if not pend:
             return False
@@ -485,13 +485,15 @@ class ShapeEditor(object):
                 self.app._msg("The %s is changed, but the course is still refused as it was before: %s" % (
                     d["kind"], self.app_explain(error).split("\n")[0]))
                 return False
-        self.app.doc.undo()
-        if self.app.doc.redo_stack:
-            self.app.doc.redo_stack.pop()
-        self.line, self.draft = line, d
+        # SPEC.md 137.58.62 (the owner, 2026-11-29): never undone behind the author's back - the tried shape STAYS
+        # in the course, selected, the banner naming why it cannot be built, with an Undo that takes it back
+        self.line = line
         self.app.select(line)
-        self.app._banner("That change was undone: %s" % self.app_explain(error), keep=False)
-        self.app._msg("The %s's draft is back: fix it and Try it again, or Discard" % d["kind"])
+        self.app.undo_mark = (self.app.doc.text(), len(self.app.doc.undo_stack))
+        self.app._banner("Kept, but the course cannot be built like this (Undo takes the change back): %s"
+                         % self.app_explain(error), keep=True)
+        self.app._msg("The %s is in the course but the full check refuses it: change it here and Try it again, "
+                      "or Undo" % d["kind"])
         return True
 
     def picture_ok(self):

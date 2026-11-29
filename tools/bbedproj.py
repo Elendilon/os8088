@@ -1340,6 +1340,47 @@ FLY = 4                         # diagonals a ball's flight reaches past a floor
 KIND_NAMES = {B.KIND_FLOOR: "floor", B.KIND_WALL: "wall", B.KIND_GOAL: "goal", B.KIND_FIELD: "field"}
 
 
+def _hnum(v):
+    return ("%d" % v) if v == int(v) else ("%g" % v)
+
+
+def raised_toks(toks, by):
+    """SPEC.md 137.58.62: TOKS with every ABSOLUTE height it writes moved BY units - a ground statement's `flat`
+    and both ends of its `ramp`, water's `top` and `bed`, a pit's lip and a hump's base, a chute's way heights,
+    a tube's `body` (one, or one a leg) - or None when it writes none. Every other height in the grammar is
+    RELATIVE to the floor under it (a rail's, a float's, a blower's top, a mouth, an archway's clearance) and
+    moves with that floor by itself"""
+    t = list(toks)
+    if not t:
+        return None
+    k = t[0]
+    hit = []
+    if k in ("floor", "wall", "goal", "hole", "water"):
+        for i, w in enumerate(t):
+            if w == "flat" and i + 1 < len(t) and _isnum(t[i + 1]):
+                hit.append(i + 1)
+            elif w == "ramp" and i + 5 < len(t) and _isnum(t[i + 4]) and _isnum(t[i + 5]):
+                hit += [i + 4, i + 5]
+            elif k == "water" and w in ("top", "bed") and i + 1 < len(t) and _isnum(t[i + 1]):
+                hit.append(i + 1)
+    elif k in ("pit", "hump") and len(t) > 3 and _isnum(t[3]):
+        hit.append(3)
+    elif k == "chute":
+        for i, w in enumerate(t):
+            if w == "way" and i + 3 < len(t) and all(_isnum(v) for v in t[i + 1:i + 4]):
+                hit.append(i + 3)
+    elif k == "tube" and "body" in t:
+        i = t.index("body") + 1
+        while i < len(t) and _isnum(t[i]):
+            hit.append(i)
+            i += 1
+    if not hit:
+        return None
+    for i in hit:
+        t[i] = _hnum(float(t[i]) + by)
+    return t
+
+
 def reshape(toks, si, n, rect):
     """SPEC.md 137.58.22: a statement's shape (its tokens SI .. SI + N) laid over RECT (x0, y0, x1, y1 end-exclusive)
     instead - `tile` for one cell - and a ramp along x or y keeping its SLOPE: its span is the new extent along its
@@ -1407,7 +1448,7 @@ def analyse(text, fname="<course>"):
     A course that does not parse returns ok False and the message; one that
     parses but whose tiles are refused returns the src and no cells."""
     out = {"ok": False, "error": None, "error_line": None, "src": None, "cells": {}, "items": [], "zbase": 0,
-           "stranded": []}
+           "stranded": [], "warnings": []}
     try:
         src = B.parse(text, fname)
     except B.CourseError as e:
@@ -1416,26 +1457,37 @@ def analyse(text, fname="<course>"):
     out["src"] = src
     zb = src.zbase
     out["zbase"] = zb
+    # SPEC.md 137.58.62: the layout's WARNINGS (a sunk wall, a rail that rails nothing) collected as the compile
+    # collects them, so the cheap check never refuses what the build only warns about
+    held, B._VWARN = B._VWARN, []
     try:
-        tiles = B.build_tiles(src)
-    except B.CourseError as e:
-        out["error"], out["error_line"] = str(e), _line_of(str(e))
-        tiles = {}
-    except Exception as e:                  # a half-made statement the tool did not expect
-        out["error"] = "%s: %s" % (type(e).__name__, e)
-        tiles = {}
-    if tiles and not out["error"]:
-        try:                                # the props' own refusals (a family not named, a tube's body ...)
-            props = B.build_props(src, tiles, fname)
-            out["stranded"] = B.float_stranded(src, tiles, props)   # SPEC.md 137.58.38: the compile's own
-            if out["stranded"]:                                     # rule, in the cheap check
-                ln = out["stranded"][0][1]
-                raise B.CourseError("%s:%d: float floats nothing: no cell of its shape hangs a face over the void "
-                                    "(SPEC.md 137.27.2)" % (fname, ln))
+        try:
+            tiles = B.build_tiles(src)
         except B.CourseError as e:
             out["error"], out["error_line"] = str(e), _line_of(str(e))
-        except Exception as e:
+            tiles = {}
+        except Exception as e:              # a half-made statement the tool did not expect
             out["error"] = "%s: %s" % (type(e).__name__, e)
+            tiles = {}
+        if tiles and not out["error"]:
+            try:                            # the props' own refusals (a family not named, a tube's body ...)
+                props = B.build_props(src, tiles, fname)
+                out["stranded"] = B.float_stranded(src, tiles, props)   # SPEC.md 137.58.38: the compile's own
+                if out["stranded"]:                                     # rule, in the cheap check
+                    ln = out["stranded"][0][1]
+                    raise B.CourseError("%s:%d: float floats nothing: no cell of its shape hangs a face over the "
+                                        "void (SPEC.md 137.27.2)" % (fname, ln))
+            except B.CourseError as e:
+                out["error"], out["error_line"] = str(e), _line_of(str(e))
+            except Exception as e:
+                out["error"] = "%s: %s" % (type(e).__name__, e)
+        vw = B._VWARN
+    finally:
+        B._VWARN = held
+    hid, acc = getattr(src, "hidden_lines", set()), getattr(src, "accepts", [])
+    out["warnings"] = [dict(w, accepted=any(a_["kind"] == w["kind"] and (a_["cell"] is None or a_["cell"] == w["cell"])
+                                            for a_ in acc))
+                       for w in vw or () if not (w["kind"] == "hidden" and w["line"] in hid)]
     for cell, t in tiles.items():
         recs = B.tile_recs(t)
         if not recs:
