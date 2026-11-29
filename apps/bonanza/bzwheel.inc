@@ -73,6 +73,12 @@ BZ_CALN     equ 8               ; the calibration's samples a size
 BZ_PWHEEL   equ 6               ; the wheel's part (bz_tw .. bz_tv), appended
 BZ_WKN      equ 7               ; bz_vinit's per-card words, bz_wb0 .. bz_warr
 BZ_PLNONE   equ 8000h           ; bz_pline: the slab is not on the card
+BZ_LA_PEND  equ 2               ; bz_latt: the walk's own mark of a lane left DUE and
+                                ; SHOWN whose true pose only an EVENT can change (a
+                                ; family's or a group's, a post's with no lit frame):
+                                ; every writer outside the walk marks with 1 (or FFh),
+                                ; so while the mark reads PEND bz_ltru IS the true
+                                ; pose and bz_ltrue is not called (137.19.10 item 15)
 BZ_PLTE     equ 10              ; a lift table entry (bz_plt): its record, pad,
                                 ; and its track's four words
 %if BZ_LIFTLCM != BZ_LCM || BZ_LIFTMAX < 1
@@ -671,7 +677,8 @@ bz_lrecsi:
 ; state; physics never reads this.  Preserves all but AX and the flags.
 ; -----------------------------------------------------------------------------
 bz_ltrue:
-    cmp byte [bz_lknd + bx], BZ_PK_WINDMILL
+    mov ah, [bz_lknd + bx]      ; AH = the lane's kind
+    cmp ah, BZ_PK_WINDMILL
     jne .post
     push cx
     push dx
@@ -700,13 +707,13 @@ bz_ltrue:
     pop cx
     jmp short .out
 .post:                          ; (no record read but a new kick's)
-    cmp byte [bz_lknd + bx], BZ_PK_CKPT
+    cmp ah, BZ_PK_CKPT
     je .flag
-    cmp byte [bz_lknd + bx], BZ_PK_CLOCK
+    cmp ah, BZ_PK_CLOCK
     je .clock
-    cmp byte [bz_lknd + bx], BZ_PK_SIGN
+    cmp ah, BZ_PK_SIGN
     je .sign
-    cmp byte [bz_lknd + bx], BZ_FK0 ; wave 9 (137.25.6.3): a FAMILY kind's POSE
+    cmp ah, BZ_FK0              ; wave 9 (137.25.6.3): a FAMILY kind's POSE
     jae .fam                    ; (or a GROUP's, 137.32.5: past BZ_FK0)
     push bx
     shl bx, 1
@@ -717,8 +724,7 @@ bz_ltrue:
     je .held
     push si
     push es
-    mov es, [bz_cseg]
-    call bz_lrecsi
+    call .rec
     mov al, [es:si + BZP_BLIT]  ; a new kick: its lit frames
     mov [bz_lhold + bx], al
     pop es
@@ -730,14 +736,16 @@ bz_ltrue:
 .out:
     mov [bz_ltru + bx], al
     ret
+.rec:                           ; ES:SI = lane BX's record (the callers save both)
+    mov es, [bz_cseg]
+    jmp bz_lrecsi
 .fam:
     push dx
-    mov dl, [bz_lknd + bx]      ; DL the kind, BX the element (a lane's index is
+    mov dl, ah                  ; DL the kind, BX the element (a lane's index is
     cmp dl, BZ_PK_GROUP         ; its record's), AH the kind
     jne .fam1
     jmp .grp
 .fam1:
-    mov ah, dl
     mov al, BZ_HK_POSE
     call bz_fone                ; -> AL the pose
     pop dx
@@ -748,8 +756,7 @@ bz_ltrue:
     push cx
     push si
     push es
-    mov es, [bz_cseg]
-    call bz_lrecsi
+    call .rec
     mov cl, [es:si + BZP_CNUM]
     pop es
     pop si
@@ -766,8 +773,7 @@ bz_ltrue:
     push bx
     push si
     push es
-    mov es, [bz_cseg]
-    call bz_lrecsi
+    call .rec
     mov bl, [es:si + BZP_CPLACE] ; (+26: the digit's place; +16 - +25 are its
     xor bh, bh                  ; post's fields, 137.18.5.3)
     jmp short .cdig
@@ -775,8 +781,7 @@ bz_ltrue:
     push bx
     push si
     push es
-    mov es, [bz_cseg]
-    call bz_lrecsi
+    call .rec
     mov bl, [es:si + BZP_SNUM]
     xor bh, bh
     add bx, bz_nst - bz_tdig
@@ -794,8 +799,7 @@ bz_ltrue:
     push cx
     push si
     push es
-    mov es, [bz_cseg]
-    call bz_lrecsi
+    call .rec
     mov cx, BZ_GRP_MMAX         ; CH the sum (0), CL the entries left
 .ge:
     mov dl, [es:si + BZP_GENT + 1]
@@ -2833,19 +2837,21 @@ bz_props:
 .ret:
     ret
 .go2:
-    mov dx, [bz_c0]             ; the shown window's first column (the slab's
-    mov [bz_pwc], dx            ; tests)
+    xor bp, bp                  ; BP = 0 while THE WINDOW STANDS as the last walk
+                                ; made read it (bz_R0, bz_c0): .top and .walk count
+    mov cx, [bz_c0]             ; the shown window's first column (the slab's
+    mov [bz_pwc], cx            ; tests)
     mov dx, [bz_R0]             ; ITS ROWS AS THE LAST WALK READ THEM: the top
     cmp dx, [bz_pR0]            ; line, the range and the slice stand
     jne .top
-    mov dx, [bz_c0]             ; wave 7 (137.18.2): and its COLUMNS, or a
-    cmp dx, [bz_pc0]            ; lane outside the band may be coming back
-    jne .walk0
-    mov dx, [bz_tsec]           ; wave 7 (137.18.5): and its clocks' SECOND
-    cmp dx, [bz_lcsec]
-    jne .walk0
     cmp [bz_lqt], al            ; THE QUIET WALK: the last walk skipped every
-    je .walk0                   ; lane, and nothing a lane's skip reads has
+    je .walk0                   ; lane (asked first: a walk that walked one is
+                                ; the commonest reason for the next), and
+    cmp cx, [bz_pc0]            ; wave 7 (137.18.2): its COLUMNS stand, or a
+    jne .walk0                  ; lane outside the band may be coming back,
+    mov dx, [bz_tsec]           ; wave 7 (137.18.5): and its clocks' SECOND,
+    cmp dx, [bz_lcsec]          ; and nothing a lane's skip reads has
+    jne .walk0
     mov dx, [bz_lwake]          ; moved since - no rotor's next change is
     sub dx, [bz_nstep]          ; reached (bz_lwake, the first of them: a
     or dx, dx                   ; 16-bit difference, as the skip's), no flag
@@ -2856,6 +2862,7 @@ bz_props:
 .plat0:
     jmp .plat
 .top:
+    inc bp                      ; (the rows moved: a walk is made, here or at .rng)
     mov [bz_pR0], dx
     mov ax, dx
     mov cl, [bz_lsh]
@@ -2896,50 +2903,14 @@ bz_props:
 .rs:
     xor bx, bx                  ; lr0 on while that lane cannot reach ra (its
     mov bl, [bz_lr0]            ; brow + 3 <= ra: h is at most 3), back while
-.f0:                            ; the one before it can
-    cmp bl, [bz_nlane]
-    jae .b0
-    mov si, bx
-    shl si, 1
-    mov cx, [bz_lrw + si]
-    add cx, 3
-    cmp cx, dx
-    jg .b0
-    inc bx
-    jmp short .f0
-.b0:
-    or bx, bx
-    jz .b0d
-    dec bx
-    mov si, bx
-    shl si, 1
-    mov cx, [bz_lrw + si]
-    add cx, 3
-    cmp cx, dx
-    jg .b0
-    inc bx
-.b0d:
+    mov cx, dx                  ; the one before it can: the first lane whose
+    dec cx                      ; first row is ra - 2 or more
+    dec cx
+    call .sl
     mov [bz_lr0], bl
     mov bl, [bz_lr1]            ; lr1 on while that lane starts above rb, back
-.f1:                            ; while the one before it does not
-    cmp bl, [bz_nlane]
-    jae .b1
-    mov si, bx
-    shl si, 1
-    cmp [bz_lrw + si], ax
-    jge .b1
-    inc bx
-    jmp short .f1
-.b1:
-    or bx, bx
-    jz .b1d
-    dec bx
-    mov si, bx
-    shl si, 1
-    cmp [bz_lrw + si], ax
-    jge .b1
-    inc bx
-.b1d:
+    mov cx, ax                  ; while the one before it does not: the first
+    call .sl                    ; whose first row is rb or more
     mov [bz_lr1], bl
     pop ax                      ; 137.25.6.11: the SLICE moved (a lane entered
     cmp ax, [bz_lr0]            ; or left it, not merely the range) - every
@@ -2983,6 +2954,9 @@ bz_props:
     mov byte [bz_lnsk], 0
 .walk:
     mov byte [bz_lqt], 1        ; (quiet until a lane is walked: .w0)
+    push es                     ; ES = ours through the walk (the marks' scans:
+    push ds                     ; .cm's and .lane's; every call in it keeps ES)
+    pop es
     mov ax, [bz_c0]             ; wave 7 (137.18.2): THE COLUMN BAND, this
     sub ax, BZ_LCM              ; walk's [c0 - BZ_LCM, c0 + W + BZ_LCM): the
     mov [bz_pcl], ax            ; camera moves at most a column a frame, so a
@@ -2994,23 +2968,19 @@ bz_props:
     mov ax, [bz_c0]             ; (.l1's band test, here: one still out would
     cmp ax, [bz_pc0]            ; be walked only to be unmarked again, about
     je .cm0                     ; 0.7k clk a lane - 137.19.10 item 7)
+    inc bp                      ; (the columns moved)
 .cm:                            ; (137.19.10 item 13: the next OUT lane by a
     mov cl, [bz_lr1]            ; byte scan, as .lane's next mark - a lane in
     sub cl, bl                  ; the band costs about 15 clk, not a test)
     jbe .cm0
     xor ch, ch
-    push es
-    push ds
-    pop es
     lea di, [bz_lout + bx]
 .cmn:
     xor al, al
     jcxz .cmx
     repe scasb
     je .cmx                     ; (none OUT left)
-    mov bx, di
-    dec bx
-    sub bx, bz_lout             ; BX = that lane (BH 0: under 256)
+    lea bx, [di - 1 - bz_lout]  ; BX = that lane (BH 0: under 256)
     mov al, [bz_ltcl + bx]
     xor ah, ah
     cmp ax, [bz_pch]
@@ -3022,22 +2992,25 @@ bz_props:
     mov byte [bz_latt + bx], 1
     jmp short .cmn
 .cmx:
-    pop es
     xor bx, bx
 .cm0:
     mov bl, [bz_lr0]            ; ...and a new SECOND marks the clocks' digits
     mov ax, [bz_tsec]
     cmp ax, [bz_lcsec]
     je .ck0
-.ck:
-    cmp bl, [bz_lr1]
-    jae .ck0
-    cmp byte [bz_lknd + bx], BZ_PK_CLOCK
-    jne .ckn
-    mov byte [bz_latt + bx], 1
+.ck:                            ; (the slice's next clock digit by a byte scan of
+    mov cl, [bz_lr1]            ; the kinds, about 15 clk a lane passed over: a
+    sub cl, bl                  ; compare a lane was about 75, 2.4 - 5.7k of the
+    jbe .ck0                    ; second's frame on KEEP's 32 - 76 lane slice)
+    xor ch, ch
+    lea di, [bz_lknd + bx]
+    mov al, BZ_PK_CLOCK
 .ckn:
-    inc bx
-    jmp short .ck
+    jcxz .ck0
+    repne scasb
+    jne .ck0
+    mov byte [di - 1 - bz_lknd + bz_latt], 1
+    jmp short .ckn
 .ck0:
     mov ax, [bz_c0]             ; (the band's columns: .walk's)
     mov [bz_pc0], ax
@@ -3045,22 +3018,36 @@ bz_props:
     xor bx, bx
     mov bl, [bz_lr0]
 .lane:
-    cmp bl, [bz_lr1]            ; 137.19.10: the next MARKED lane - a byte
-    jae .ldone                  ; scan, about 15 clk a lane passed over, where
-    push es                     ; a skip cost about 800
-    push ds
-    pop es
-    mov cl, [bz_lr1]
-    sub cl, bl
+    mov cl, [bz_lr1]            ; 137.19.10: the next MARKED lane - a byte
+    sub cl, bl                  ; scan, about 15 clk a lane passed over, where
+    jbe .ldone                  ; a skip cost about 800 (ES = ours: .walk's)
     xor ch, ch
     lea di, [bz_latt + bx]
     xor al, al
     repe scasb
-    pop es
     je .ldone                   ; (none left)
     lea bx, [di - 1 - bz_latt]
-    jmp short .l1
+    cmp byte [di - 1], BZ_LA_PEND ; A PENDING LANE WHILE THE WINDOW STANDS
+    jne .l1                     ; (137.19.10 item 15): the last walk left it in
+    or bp, bp                   ; the range and the band, due and SHOWN, and no
+    jnz .l1                     ; event has marked it since - so it is all of
+    mov al, [bz_ldrw + bx]      ; those still, at the true pose bz_ltru holds,
+    cmp al, [bz_ltru + bx]      ; unless a commit or the contact group drew it
+    je .pdc                     ; (drawn = true: .pdc)
+    sbb ch, ch                  ; CH = bz_lmust's answer (.aged1): FFh drawn <
+    mov byte [bz_lqt], 0        ; true, 0 not (a lane walked)
+    jmp .shown
+.pdc:
+    mov ah, [bz_lknd + bx]      ; drawn since: a family's or a group's lane is
+    cmp ah, BZ_FK0              ; walked to be unmarked (.pdn), a post takes its
+    jb .pdp                     ; skip's tests as ever (.skb: AL its drawn pose,
+    jmp .pdn                    ; SI twice its index)
+.pdp:
+    mov si, bx
+    shl si, 1
+    jmp .skb
 .ldone:
+    pop es
     add dx, [bz_nstep]          ; (the quiet walk's wake: read while bz_lqt
     mov [bz_lwake], dx          ; is 1)
     mov al, [bz_cksn]           ; (every flag in the slice has read the
@@ -3106,8 +3093,9 @@ bz_props:
 .sk0:
     mov al, [bz_ldrw + bx]      ; due, no candidate, its age 0 - while it is
     cmp al, [bz_ltru + bx]      ; drawn at its true pose and ...
-    jne .w0
-    cmp byte [bz_lknd + bx], BZ_PK_WINDMILL
+    jne .w0p
+    mov ah, [bz_lknd + bx]
+    cmp ah, BZ_PK_WINDMILL
     jne .skp
     mov ax, [bz_lnext + si]     ; ...a ROTOR's next pose change is past this
     sub ax, [bz_nstep]          ; frame's last step (a 16-bit difference:
@@ -3117,15 +3105,16 @@ bz_props:
     jae .nx
     mov dx, ax
     jmp short .nx
-.skp:
-    cmp byte [bz_lknd + bx], BZ_PK_CKPT
+.skp:                           ; (AH = the lane's kind)
+    cmp ah, BZ_PK_CKPT
     je .skf
-    cmp byte [bz_lknd + bx], BZ_PK_CLOCK
+    cmp ah, BZ_PK_CLOCK
     je .skc
-    cmp byte [bz_lknd + bx], BZ_PK_SIGN ; (a SIGN is marked only when its pose
+    cmp ah, BZ_PK_SIGN          ; (a SIGN is marked only when its pose
     je .w0                      ; was written, bz_nset: walked)
-    cmp byte [bz_lknd + bx], BZ_FK0 ; (wave 9, 137.25.18: so is a FAMILY lane,
-    jae .w0                     ; by its hooks - never a post's skip)
+    cmp ah, BZ_FK0              ; (wave 9, 137.25.18: so is a FAMILY lane,
+    jae .w0f                    ; by its hooks - never a post's skip)
+.skb:
     or al, al                   ; ...or a POST is drawn dark, its lit frames
     jnz .w0                     ; none, every kick seen
     cmp [bz_lhold + bx], al
@@ -3134,7 +3123,7 @@ bz_props:
     cmp ax, [bz_lkick + si]
     jne .w0
 .nx:
-    jmp .next
+    jmp .nxd
 .skf:                           ; ...or a FLAG, no flag touched since the
     mov al, [bz_cksn]           ; last walk read them (bz_lcks)
     cmp al, [bz_lcks]
@@ -3144,7 +3133,23 @@ bz_props:
     mov ax, [bz_tsec]           ; the last walk read (bz_lcsec)
     cmp ax, [bz_lcsec]
     je .nx
+    jmp short .w0
+.w0f:                           ; a family's or a group's lane DRAWN at the pose
+    cmp byte [bz_latt + bx], BZ_LA_PEND ; bz_ltru holds: PENDING until now, that
+    jne .w0                     ; pose is its true one still - not due, and
+.pdn:                           ; unmarked at .next (the walk it was always
+    mov byte [bz_lqt], 0        ; given: bz_ltrue's answer is known)
+    mov byte [bz_lage + bx], 0
+    jmp short .nx
+.w0p:                           ; DUE at the pose bz_ltru holds: a PENDING lane's
+    sbb ch, ch                  ; true pose still (the window moved, so its
+    cmp byte [bz_latt + bx], BZ_LA_PEND ; window test is made again: .due; CH
+    jne .w0                     ; as the stands path's, .sk0's compare's borrow)
+    mov byte [bz_lqt], 0
+    mov al, [bz_ltru + bx]
+    jmp short .due
 .w0:
+    mov ch, 1                   ; (CH = 1: bz_lmust is asked, .aged1)
     mov byte [bz_lqt], 0        ; (a lane walked: the next walk is made)
     cmp byte [bz_lhold + bx], 0 ; 0. a lit post's frames ON THE GLASS: one
     je .t                       ; counted off each frame that begins with it
@@ -3168,7 +3173,7 @@ bz_props:
     jc .shown
     call bz_lsync               ; 2. wholly outside: the map now, in RAM
     mov byte [bz_lage + bx], 0
-    jmp short .nx
+    jmp .nxd
 .shown:
     mov al, [bz_lage + bx]      ; 3. its age
     inc al
@@ -3178,22 +3183,16 @@ bz_props:
     jne .aged
     inc word [bz_wlate]
 .aged:
-    cmp byte [bz_fcnt], 1       ; IN A FINISH a clock's digit is the WHEEL's
-    jbe .aged1                  ; alone, counted for its group (bz_wclk: the
-    cmp byte [bz_lknd + bx], BZ_PK_CLOCK ; flash's digits on the glass at
-    jne .aged1                  ; once) - never a contact lane, never the one
-    inc byte [bz_wgcn]          ; due longest (no promotion draws one alone)
-    mov al, [bz_wcn]
-    cmp al, 6
-    jae .next
-    cbw
-    mov di, ax
-    mov [bz_wcl + di], bl
-    inc byte [bz_wcn]
-    jmp short .next
+    cmp byte [bz_fcnt], 1       ; (in a finish: a clock's digit, .agf)
+    ja .agf
 .aged1:
+    cmp ch, 1                   ; (a PENDING lane's answer is the walk's own,
+    jb .cont                    ; CH: 0 not, FFh a post lighting - its poses
+    mov al, ch                  ; stood since bz_lmust last compared them)
+    jne .mc
     call bz_lmust               ; 4. a must-draw rotor or post ...
     jnc .cont
+.mc:
     inc byte [bz_mcnt]
     cmp al, 0ffh
     je .mp
@@ -3238,16 +3237,45 @@ bz_props:
     jbe .next
     mov [bz_wbage], al
     mov [bz_wbest], bl
-.next:
-    cmp byte [bz_lknd + bx], BZ_PK_WINDMILL
+.next:                          ; (a lane left DUE and SHOWN:)
+    cmp byte [bz_latt + bx], BZ_LA_PEND ; PENDING stays PENDING - no event
+    je .nn                      ; marked it, and it was not lit
+.nxd:
+    mov ah, [bz_lknd + bx]
+    cmp ah, BZ_PK_WINDMILL
     je .nn                      ; (a rotor stays marked: its own clock)
-    mov al, [bz_ldrw + bx]      ; 137.19.10: a SLOW lane stays marked while it
-    xor al, [bz_ltru + bx]      ; is pending - drawn not true (a candidate not
-    or al, [bz_lhold + bx]      ; yet committed) or lit
+    cmp byte [bz_lhold + bx], 0 ; 137.19.10: a SLOW lane stays marked while it
+    jne .n1                     ; is lit (1: its frames are the walk's to count)
+    mov al, [bz_ldrw + bx]      ; or pending - drawn not true (a candidate not
+    xor al, [bz_ltru + bx]      ; yet committed): PEND where only an event
+    jz .nw                      ; changes its true pose (item 15: a family's or
+    mov al, BZ_LA_PEND          ; a group's lane, a post), 1 where the walk
+    cmp ah, BZ_FK0              ; reads it each time (a flag, a clock's digit, a
+    jae .nw                     ; sign)
+    cmp ah, BZ_PK_BUMPER
+    je .nw
+.n1:
+    mov al, 1
+.nw:
     mov [bz_latt + bx], al
 .nn:
     inc bx
     jmp .lane
+.agf:
+    cmp byte [bz_lknd + bx], BZ_PK_CLOCK ; IN A FINISH a clock's digit is the
+    je .agc                     ; WHEEL's alone, counted for its group (bz_wclk:
+    jmp .aged1                  ; the flash's digits on the glass at once) -
+.agc:                           ; never a contact lane, never the one due
+    inc byte [bz_wgcn]          ; longest (no promotion draws one alone)
+    mov al, [bz_wcn]
+    cmp al, 6
+    jae .agx
+    cbw
+    mov di, ax
+    mov [bz_wcl + di], bl
+    inc byte [bz_wcn]
+.agx:
+    jmp .next
 .nxo:                           ; out of the range or the band: unmarked until
     mov byte [bz_latt + bx], 0  ; entering one marks it again - and its TRUE
     mov al, [bz_ldrw + bx]      ; pose its drawn one: neither is read until
@@ -3257,15 +3285,15 @@ bz_props:
                                 ; (an unknown 0FFh, never true: SPEC.md
                                 ; 137.19.10 item 7)
 .plat:
+    cmp byte [bz_pidx], 0ffh    ; (no lift on the course - most have none - and
+    je .choose                  ; so none in the range: bz_pin is 0, .rng's)
     cmp word [bz_plp], bz_plt + 2 * BZ_PLTE ; a second lift: the TRACKED one is
     jb .plat1                   ; the window's (SPEC.md 137.12.4.7)
     call bz_psel
 .plat1:
     cmp byte [bz_pin], 0        ; THE PLATFORM: its whole rise outside the
     jne .pin                    ; range (bz_pin, .rng's), not on the card, and
-    cmp byte [bz_pidx], 0ffh    ; no strip can reach it this frame
-    je .choose
-    mov word [bz_pline], BZ_PLNONE
+    mov word [bz_pline], BZ_PLNONE ; no strip can reach it this frame
     jmp short .choose
 .pin:
     call bz_ptrue
@@ -3410,6 +3438,31 @@ bz_props:
 .ret2:
     ret
 
+; BX = a lane (0 - bz_nlane), CX = a block row -> BX = the first lane whose
+; first row is CX or more (the lanes are sorted by it): on while this one's
+; is less, back while the one before's is not.  Clobbers SI
+; (bz_props's .rs).
+.sl:
+    cmp bl, [bz_nlane]
+    jae .slb
+    mov si, bx
+    shl si, 1
+    cmp [bz_lrw + si], cx
+    jge .slb
+    inc bx
+    jmp short .sl
+.slb:
+    or bx, bx
+    jz .sld
+    dec bx
+    mov si, bx
+    shl si, 1
+    cmp [bz_lrw + si], cx
+    jge .slb
+    inc bx
+.sld:
+    ret
+
 ; bz_wpro - CF = 1 when the wheel candidate due longest (bz_wbest) is
 ; PROMOTED to the contact slot (the final pass, SPEC.md 137.12.4.3): due
 ; BZ_WPRO frames on a frame that allows a contact lane (bz_conok), or
@@ -3436,16 +3489,14 @@ bz_wdrop:
     mov si, bz_wcl
 .f:
     jcxz .x
-    mov al, [si]
-    inc si
+    lodsb
     dec cx
     cmp al, bl
     jne .f
 .s:
     jcxz .d
-    mov al, [si]
-    mov [si - 1], al
-    inc si
+    lodsb
+    mov [si - 2], al
     dec cx
     jmp short .s
 .d:
@@ -3467,25 +3518,20 @@ bz_lshown:
     add ax, [bz_H]
     cmp ax, [bz_ltq0 + si]
     jle .no
-    mov al, [bz_ltcl + bx]
-    xor ah, ah
-    mov si, [bz_c0]
-    add si, [bz_W]
-    cmp ax, si
-    jge .no
-    mov si, ax
-    mov al, [bz_ltw + bx]
-    add ax, si
-    cmp ax, [bz_c0]
+    shl si, 1
+    shl si, 1
+    mov ax, [bz_c0]             ; (its words x0, x1 inclusive: bz_ltrc)
+    cmp ax, [bz_ltrc + si + 2]
+    jg .no
+    add ax, [bz_W]
+    cmp ax, [bz_ltrc + si]
     jle .no
-    pop si
-    pop ax
     stc
-    ret
+    db 0b0h                     ; (MOV AL, the CLC: AX is popped)
 .no:
+    clc
     pop si
     pop ax
-    clc
     ret
 
 ; CF = 1 when lane BX is MUST-DRAW (SPEC.md 137.12.5.2): a windmill whose prop
@@ -3496,12 +3542,25 @@ bz_lshown:
 ; LIGHTING, true lit and drawn dark (the owner's preview: a hit always shows,
 ; whatever the wheel's credit), AL = FFh.  Preserves all but AL and the flags.
 bz_lmust:
+    mov al, [bz_lknd + bx]
+    cmp al, BZ_PK_WINDMILL
+    je .mill
+    cmp al, BZ_PK_CKPT          ; (a FLAG is never must-draw: an ordinary due
+    je .pno                     ; lane, SPEC.md 137.14.4.2; nor a SIGN,
+    cmp al, BZ_PK_SIGN          ; 137.22.4.1)
+    je .pno
+    mov al, [bz_ldrw + bx]      ; a POST LIGHTING: true lit over drawn dark (the
+    cmp al, [bz_ltru + bx]      ; owner's preview: a hit always shows) - CF = 1
+    mov al, 0ffh                ; when drawn < true, and no register was spent
+    ret
+.pno:
+    clc
+    ret
+.mill:
     push cx
     push dx
     push si
     push di
-    cmp byte [bz_lknd + bx], BZ_PK_WINDMILL
-    jne .post
     mov cl, [bz_wol]            ; (a count, then (cell, index) pairs)
     xor ch, ch
     jcxz .no
@@ -3543,15 +3602,6 @@ bz_lmust:
     jnz .yes
     inc ax
     jmp short .yes
-.post:                          ; a POST LIGHTING: true lit over drawn dark
-    cmp byte [bz_lknd + bx], BZ_PK_CKPT ; (a FLAG is never must-draw: an
-    je .no                      ; ordinary due lane, SPEC.md 137.14.4.2)
-    cmp byte [bz_lknd + bx], BZ_PK_SIGN ; (nor a SIGN, 137.22.4.1)
-    je .no
-    mov al, [bz_ltru + bx]      ; (the owner's preview: a hit always shows)
-    cmp al, [bz_ldrw + bx]
-    mov al, 0ffh
-    ja .yes
 .no:
     clc
     jmp short .out
@@ -3588,74 +3638,55 @@ bz_lrect:
 
 ; CF = 1 when lane BX meets the ball's or the shadow's old or new footprint
 ; (bz_ofx0, bz_sox0, bz_nfx0, bz_snx0: words x lines, inclusive) - a hidden
-; ball (bz_tube) has no new one.  Its rect is bz_pread's (bz_ltrc): nothing
-; computed.  Preserves all but the flags.
+; ball (bz_tube) has no new one.  Its rect is bz_pread's (bz_ltrc), held in
+; AX, CX (its words) and DI, SI (its lines) for the four tests: no call, and
+; a footprint it misses costs the one or two compares that say so.  Preserves
+; BX, DX, BP; clobbers AX, CX, SI, DI (the walk's alone, which keeps none).
+%macro BZ_LFMEET 2              ; the lane meets the rect at %1: .yes; else on to %2
+    cmp ax, [%1 + 2]
+    jg %2
+    cmp cx, [%1]
+    jl %2
+    cmp di, [%1 + 6]
+    jg %2
+    cmp si, [%1 + 4]
+    jge bz_lfoot.yes
+%endmacro
 bz_lfoot:
-    push si
-    push di
-    mov di, bx
-    shl di, 1
-    shl di, 1
-    shl di, 1
-    add di, bz_ltrc
+    mov si, bx
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    mov ax, [bz_ltrc + si]
+    mov cx, [bz_ltrc + si + 2]
+    mov di, [bz_ltrc + si + 4]
+    mov si, [bz_ltrc + si + 6]
     cmp byte [bz_oldv], 0
     je .new
-    mov si, bz_ofx0
-    call bz_rmeet
-    jc .out
+    BZ_LFMEET bz_ofx0, .os
+.os:
     cmp byte [bz_sov], 0
     je .new
-    mov si, bz_sox0
-    call bz_rmeet
-    jc .out
+    BZ_LFMEET bz_sox0, .new
 .new:
     cmp byte [bz_tube], 0
     jne .no
-    mov si, bz_nfx0
-    call bz_rmeet
-    jc .out
+    BZ_LFMEET bz_nfx0, .ns
+.ns:
     cmp byte [bz_shc], 0
     je .no
-    mov si, bz_snx0
-    call bz_rmeet
-    jmp short .out
+    BZ_LFMEET bz_snx0, .no
 .no:
     clc
-.out:
-    pop di
-    pop si
     ret
-
-; SI = a rect, DI = another, words x lines inclusive: CF = 1 when they meet.
-; Preserves all but the flags.
-bz_rmeet:
-    push ax
-    mov ax, [si]
-    cmp ax, [di + 2]
-    jg .no
-    mov ax, [di]
-    cmp ax, [si + 2]
-    jg .no
-    mov ax, [si + 4]
-    cmp ax, [di + 6]
-    jg .no
-    mov ax, [di + 4]
-    cmp ax, [si + 6]
-    jg .no
-    pop ax
+.yes:
     stc
-    ret
-.no:
-    pop ax
-    clc
     ret
 
 ; bz_csync - lane BX is the CONTACT group: its map words synced now (drawn =
-; true), its rect (words x lines, inclusive) the group's.  Preserves all but
-; the flags.
+; true), its rect (words x lines, inclusive) the group's.  Clobbers AX, CX,
+; SI, DI (bz_props's choice alone, which keeps none of them).
 bz_csync:
-    push ax
-    push cx
     mov al, [bz_ldrw + bx]      ; (its drawn pose and its age, should a strip
     mov [bz_cold], al           ; meeting the slab take the slot back:
     mov al, [bz_lage + bx]      ; bz_pstrip, bz_pyield)
@@ -3666,21 +3697,20 @@ bz_csync:
     call bz_lsync
     mov byte [bz_ctype], 1
     mov [bz_cln], bl
-    push si                     ; (its rect: bz_pread's, bz_ltrc)
-    mov si, bx
+    mov si, bx                  ; (its rect: bz_pread's, bz_ltrc)
     mov cl, 3
     shl si, cl
-    mov ax, [bz_ltrc + si]
-    mov [bz_crect], ax
-    mov ax, [bz_ltrc + si + 2]
-    mov [bz_crect + 2], ax
-    mov ax, [bz_ltrc + si + 4]
-    mov [bz_crect + 4], ax
-    mov ax, [bz_ltrc + si + 6]
-    mov [bz_crect + 6], ax
-    pop si
-    pop cx
-    pop ax
+    add si, bz_ltrc
+    mov di, bz_crect
+bz_cr4:                         ; four words DS:SI to DS:DI, ES kept
+    push es
+    push ds
+    pop es
+    movsw
+    movsw
+    movsw
+    movsw
+    pop es
     ret
 
 ; bz_pyield - bz_mkboxes found no room for the lift's box beside a lighting
@@ -3698,14 +3728,13 @@ bz_pyield:
     inc word [bz_ndef]
     and byte [bz_pflag], 0fbh
     mov byte [bz_ctype], 2
-    mov ax, [bz_crect2]
-    mov [bz_crect], ax
-    mov ax, [bz_crect2 + 2]
-    mov [bz_crect + 2], ax
-    mov ax, [bz_crect2 + 4]
-    mov [bz_crect + 4], ax
-    mov ax, [bz_crect2 + 6]
-    mov [bz_crect + 6], ax
+    push si
+    push di
+    mov si, bz_crect2
+    mov di, bz_crect
+    call bz_cr4
+    pop di
+    pop si
     ret
 
 ; bz_cslab - the PLATFORM's box is the contact group (SPEC.md 137.12.4.3): its
@@ -3913,13 +3942,12 @@ bz_pnear:
 ; frame, and a heavy one's camera): bz_hedr = 1 when the ball's new footprint is within
 ; BZ_HEDGE lines of its top or bottom, bz_hedc = 1 within 24 px of its left or
 ; right.  A hidden ball (bz_tube) has no footprint and releases both (the
-; ghost's GLIDE).  Clobbers DX.
+; ghost's GLIDE).  Clobbers AX, BX, DX.
 bz_pedge:
-    push ax
-    mov word [bz_hedr], 0101h
+    mov bx, 0101h               ; (BL the rows' fact, BH the columns')
     cmp byte [bz_tube], 0
     jne .out
-    mov word [bz_hedr], 0
+    xor bx, bx
     mov ax, [bz_py]
     mov dx, [bz_pwy]
     add dx, BZ_HEDGE
@@ -3930,7 +3958,7 @@ bz_pedge:
     cmp ax, dx
     jle .c
 .r:
-    mov byte [bz_hedr], 1
+    inc bx
 .c:
     mov dx, [bz_c0]
     shl dx, 1
@@ -3951,9 +3979,9 @@ bz_pedge:
     cmp ax, dx
     jle .out
 .cc:
-    mov byte [bz_hedc], 1
+    inc bh
 .out:
-    pop ax
+    mov [bz_hedr], bx
     ret
 
 ; -> AL nonzero (ZF = 0) when this frame runs the OCCLUDER PASS: the centre's
@@ -3991,15 +4019,12 @@ bz_conok:
 bz_bsone:
     cmp byte [bz_tube], 0
     jne .yes
-    mov si, bz_ur               ; the union, from the ball's new footprint
-    mov ax, [bz_nfx0]
-    mov [si], ax
-    mov ax, [bz_nfx1]
-    mov [si + 2], ax
-    mov ax, [bz_nfy0]
-    mov [si + 4], ax
-    mov ax, [bz_nfy1]
-    mov [si + 6], ax
+    push di                     ; the union, from the ball's new footprint
+    mov si, bz_nfx0
+    mov di, bz_ur
+    call bz_cr4
+    pop di
+    mov si, bz_ur
     cmp byte [bz_oldv], 0
     je .ns
     mov bx, bz_ofx0
