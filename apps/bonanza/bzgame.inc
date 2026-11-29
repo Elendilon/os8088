@@ -572,7 +572,6 @@ VAR bz_xa,2
 VAR bz_xb,2
 VAR bz_xact,2
 VAR bz_bw,2
-VAR bz_bstep,2                  ; bz_boxw: buffer step from a line's end to the next
 VAR bz_wtab,10                  ; W * dr for dr = -2 .. 2 (bz_tf's incremental S)
 VAR bz_imin,2                   ; bz_blit: the rows and bytes it draws, the
 VAR bz_bly,2                    ; sprite's first line and mask
@@ -1174,6 +1173,9 @@ bz_tf:
     jne .new
     cmp byte [bz_vga], 0
     jne .shown
+    mov ax, [bz_dr]             ; A STILL CAMERA (SPEC.md 137.13.4.4): S as it
+    or ax, [bz_dc]              ; is (S + 0 + W*0), and the CRTC holds it
+    jz .shown
 .new:
     call bz_snew
     mov [bz_S], ax
@@ -4194,13 +4196,10 @@ bz_snew:
     jmp short .S
 .whole:
     mov ax, [bz_R0n]
-    cmp byte [bz_vga], 0
-    jne .vw
-    call bz_rbR                 ; a full write: W*R0 = rb*R0 / 2
-    shr ax, 1
-    jmp short .c
-.vw:
     mul word [bz_rb]            ; the VGA's: P*R0, P = rb (bytes a line)
+    cmp byte [bz_vga], 0
+    jne .c
+    shr ax, 1                   ; a full write: W*R0 = rb*R0 / 2
 .c:
     add ax, [bz_c0n]
 .S:

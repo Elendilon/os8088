@@ -270023,6 +270023,83 @@ the ring. Then the bank step was broken on purpose (`2000h - 2w + 2`), and
 the check failed. The `fastwrap` red arm is the tail's `cmp dx, bx` / `ja
 .fx` taken out, which sends a crossing row down the unrolled block.
 
+**Pass 3 (2026-11-29): the blocks entered by line, and the still camera.**
+`bz_bwrows` and its call are gone; `bz_boxw` is one routine again. A box
+with no band goes to one gate (`.gate`), asked at its first line and
+wherever the blocks stop. A card row whose offset is past `2000h - 2w`
+goes a line at a time through `bz_wseg` (`.cross`: the band's loop with no
+band), and so does every line of a 1-word box. Any other box goes to
+`BZ_BWRUN`, one copy for each card (its `rl`, `lsh` and `rb` as
+immediates). It splits the lines into the card rows, this one among them,
+and the lines after the last whole row. Then it enters the width's block
+(`.b2N`, `.b3N`, `.b4N`) at the line that leaves N of this row's lines to
+write, through the table `bz_bwt` and a `push` / `ret`, because every
+register is spoken for. A block is the Hercules' four lines, of which the
+CGA's two are the last two: `movsw` x w a line, `add di, bp` the bank's
+step. The shared tail (`.ftail`) is `sub di, ax` (AX: from past a row's
+last line to the next row's first), `dec cx` / `jz .fq`, the ring test
+`cmp di, bp` / `ja .fx`, and `jmp bx` to the width's whole-row entry. The
+lines after the last whole row are a `rep movsw` each (`.fq`). So a box
+that starts inside a card row (12.8% of `KEEP`'s boxes never reached the
+old whole-row path) and a 2-word box now take the blocks. `bz_rbR` is
+deleted: `rb R` is `mul word [bz_rb]` again at `bz_boxw`, `bz_row`,
+`bz_col` and `bz_snew`. 137.9 item 4's shifts were no faster than the MUL
+with their call; they stayed to keep DX, and DX is free at all four.
+`bz_boxw` now preserves all but AX (its one caller, `bz_wbox`, spends AX
+and DX), and VAR `bz_bstep` is gone. **-14 bytes of image, -2 of bss**, on
+both builds.
+
+The still camera: `bz_tf` skips `bz_snew` and `bz_flip` on a frame that is
+not a full write, not the VGA's, and has `bz_dr` = `bz_dc` = 0. S + 0 + W x
+0 is S, and the CRTC already holds it: in a play only `bz_flip` writes
+R12/R13, and a play's first frame is a full write. **+9 bytes.** And
+`bz_vr`'s rise path now runs on into `.done`: the `.rose` block moved last,
+and the `jmp short` it had is now the rare `.hcli` path's. 0 bytes, about
+-15 clk a frame inside the wait (PREDICTED; the wait absorbs it).
+
+Exactness, under unicorn, the old package (3c193ca) against the new one on
+the same inputs, comparing every card byte, every bss byte by variable,
+every register the contract keeps, the flags and every port write in
+order: `bz_boxw` on 44,320 enumerated boxes (every width 1 - 4, every
+height 1 - 32, every first line in its card row, and each card row of the
+box placed from two words before the ring's end to two past it), 21,072 on
+the CGA and 23,248 on the Hercules, with 6,000 banded boxes among them;
+`bz_row`, `bz_col` (127,420 CGA runs, 21,062 Hercules), `bz_rows`,
+`bz_fullw`, `bz_tcmid`, `bz_flip`, `bz_snew`, `bz_r0pend`, `bz_csplit`,
+`bz_blank` / `bz_unblank` and `bz_vr` against a scripted status port, on
+both cards: identical. On the Hercules a course of `KEEP`'s 118 card rows
+reaches only part of the ring from the window's top rows, so the case
+generator places only what the course reaches (and says how many it
+skipped). `bz_tf` .. `bz_tb` on 1,216 frames (720 CGA, 496 Hercules; full and not, every dr and dc,
+random S and boxes) is identical except that on a still frame the new
+package does not write the two CRTC words, which are the start the CRTC
+already holds. Red, on purpose: the Hercules block's `rb` (90) assembled as
+88 gives 2,337 differences in `bz_boxw`; comparing every port write on
+`bz_tf` without the skip expected gives 17 (the still frames). The
+`fastwrap` red arm (`tests/bonanza_ring.py`) is the tail's `cmp di, bp` /
+`ja .fx` taken out, and `wrapbox` counts the rows the blocks reach: 2 to 4
+words, after the run's first row, up to its last whole row; on the harness's quick set
+that arm gives 1,617 differences on the CGA and 1,386 on the Hercules.
+
+MEASURED (bzprof, MartyPC, the route demos replayed, sound on; 3c193ca, then
+the blocks alone, then with the still camera):
+
+| | `KEEP` CGA | `MILL` CGA | `KEEP` Hercules | `MILL` Hercules |
+|---|---|---|---|---|
+| `bz_boxw`, a box | 4,926 -> 4,147 | 4,861 -> 4,108 | 4,867 -> 3,842 | 4,835 -> 3,831 |
+| the box-write part, a frame | 4,714 -> 3,993 | 4,175 -> 3,662 | 5,051 -> 4,164 | 4,309 -> 3,520 |
+| `bz_row`, a call (and its clock sample) | 6,987 -> 6,900 | 6,980 -> 6,916 | 11,330 -> 11,351 | 11,278 -> 11,207 |
+| the flip + columns part, a frame | 1,894 -> 1,430 | 2,222 -> 1,811 | 2,048 -> 1,585 | 2,258 -> 1,806 |
+| frames that flip | 100% -> 14% | 100% -> 24% | 100% -> 12% | 100% -> 17% |
+| busy mean | 40,609 -> 39,048 | 37,408 -> 36,516 | 42,857 -> 41,347 | 36,784 -> 35,088 |
+| on time | 87.8% -> 88.7% | 97.5% -> 98.1% | 89.2% -> 90.4% | 98.9% -> 99.1% |
+
+The CGA's `bz_boxw`, box-write and `bz_row` lines are the blocks alone
+(3c193ca against the candidate), its other lines 3c193ca against both
+changes; the Hercules columns are 3c193ca against both changes together.
+The still camera is not in the box writer's or the row writer's path. The on-time line moves within its noise (about 1.5
+points). A skipped flip is about -500 clk on the frame that skips it.
+
 ##### 137.13.4.5 The lift's frames, PREDICTED, and the target
 
 From 137.13.3.1, 137.13.3.4 and 137.12.18 (MEASURED), less this round's
@@ -271029,10 +271106,11 @@ them).** Where this table and 137.13.7 leave a choice, the rows make it so:
   words in the course part (`bz_cseg`, `BZC_MAP`, a row `BZC_ROWB`) are
   compared with its pose map at `bz_ldrw`'s pose; the `MILL` leg and the
   play run it. `mapskip` leaves out all six of the pass's `mov [bx], si`.
-- **`wrapbox`** is a 3- or 4-word box with a WHOLE card row, not the
-  whole-row path's first, whose offset plus `2w` passes 2000h - the row
-  `bz_bwrows`'s tail sends to `bz_wseg`, the one `fastwrap` writes down
-  the unrolled block. Every such frame of any leg is checked at
+- **`wrapbox`** is a 2- to 4-word box with no band and a card row after
+  its run's first, up to its last whole row, whose offset (counted on from
+  the first row's, unmasked) plus `2w` passes 2000h - the row the blocks'
+  tail sends to `.fx` and the gate (137.13.4.4), the one `fastwrap` writes
+  down the unrolled block. Every such frame of any leg is checked at
   `bz_presented`; the row asserts one a card. `fastwrap` runs `BENCH`.
   AS MEASURED (137.13.16) no route makes one - the ring is world-anchored -
   so the MILL play ends in a RING'S-END SCENE that does, and `fastwrap` runs
