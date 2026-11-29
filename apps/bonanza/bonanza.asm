@@ -4235,7 +4235,15 @@ bz_vprep:
 .held:
     mov al, BZ_P_VGA
     call op_cseg
-    mov [bz_vfp + 2], ax
+    mov di, bz_vfp              ; each vector's far pointer (BZ_VCALL's): its
+    mov bx, BZV_VEC             ; offset, the code alias
+    mov cx, BZV_NVEC
+.vfp:
+    mov [di], bx
+    mov [di + 2], ax
+    add di, 4
+    add bx, BZV_VECB
+    loop .vfp
     cmp word [bz_vbseg], 0
     jne .conv
     mov bl, MEMP_AVAIL          ; ASKED first (os88api.inc, SPEC.md 38.6): a

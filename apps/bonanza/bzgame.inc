@@ -260,8 +260,8 @@ VAR bz_err,1
 VAR bz_herc,1
 VAR bz_vga,1                    ; SPEC.md 137.46.2: 1 a VGA play (bz_herc 0 then)
 VAR bz_cardk,1                  ; ...bz_adapter's 1 CGA, 2 Hercules, 3 VGA (bz_setcard)
-VAR bz_vfp,4                    ; 137.46.6: BZVGA.BIN's far vector (bz_vprep: its
-                                ; code alias; BZ_VCALL writes the offset)
+VAR bz_vfp,4 * BZV_NVEC         ; 137.46.6: BZVGA.BIN's far vectors, one a vector (its
+                                ; offset, the part's code alias: bz_vprep), BZ_VCALL's
 VAR bz_vbseg,2                  ; 137.46.5: the three balls' converted copies, a claim
 VAR bz_smask,2                  ; the start address's ring: 0FFFh, the VGA's 0FFFFh
 VAR bz_vpal0,4                  ; the VGA's AC 0 - 3 for the course (BZV_INIT's)
@@ -300,6 +300,10 @@ VAR bz_vwx1,2
 VAR bz_vwbr,2
 VAR bz_vcpal,2                  ; bz_cpals' offset, and bz_spr0's (the sparkles'
 VAR bz_vspr0,2                  ; CGA table): set by bz_vprep for the part
+VAR bz_vck,12                   ; BZV_BLIT's last three offsets into the ball part and
+                                ; each one's place in a converted copy (137.46.15):
+                                ; the shadow's mask, the ball's mask, the frame's
+                                ; distance - a key word, then its value
 %ifdef BZDEV                    ; (the instruments: a BZDEV build's, SPEC.md 137.26.6.1)
 VAR bz_res,1
 VAR bz_meas,1

@@ -171,8 +171,17 @@ def vga_check(td, c, art):
     R.assemble(os.path.join(ROOT, "apps", "bonanza"), art, binp)
     sym = R.symbols(None, art)
     lst, vbin = os.path.join(td, "bzvga.lst"), os.path.join(td, "bzvga.bin")
-    subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", "apps/", "-I", "apps/bonanza/", "-I", art + "/",
-                             "-l", lst, "-o", vbin, "apps/bonanza/bzvga.asm"], cwd=ROOT, check=True)
+    # the part LINKED against the package assembled here, not against the art directory's bzlink.inc: that
+    # one is whichever package build last wrote it (a tree's art copied in, another build's package), and a
+    # part linked to another package's bss reads the wrong bz_mseg - item 4 then fails at a block it never
+    # touched (2026-11-29: 32522 on TBLK, the package's bss 12 bytes apart)
+    lk = os.path.join(td, "link")
+    os.makedirs(lk, exist_ok=True)
+    subprocess.run([sys.executable, "tools/pxlink.py", binp, "--src", "apps/bonanza/bonanza.asm", "-I", "apps/",
+                    "-I", "apps/bonanza/", "-I", art + "/"] + R.pxdefs() + ["--prefix", "BZL", "--consts", "BZ",
+                    "-o", os.path.join(lk, "bzlink.inc")], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", "apps/", "-I", "apps/bonanza/", "-I", lk + "/",
+                             "-I", art + "/", "-l", lst, "-o", vbin, "apps/bonanza/bzvga.asm"], cwd=ROOT, check=True)
     off, seen = None, False
     for ln in open(lst):                        # (the listing: the offset of bzv_conv's first instruction)
         f = ln.split()
