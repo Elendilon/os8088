@@ -148,8 +148,16 @@ bonanzawide.
   on KEEP). **It does not compose with the see-saw commit as it stands**:
   it stops reading `bz_fwall`, which the see-saw's `bz_capture` wake now
   sets, so the two must be reconciled by hand and re-proved together.
-- The sound and camera pass and the VGA arm: their agents had no commit when
-  the session ended.
+- The VGA arm (`docs/plans/bonanza-pass2-patches/vga-arm.patch`, on
+  3ab8de3): `BZV_BOXW` 5,181 -> 4,280 clocks a call, `BZV_BLIT` 4,953 ->
+  4,634, `BZV_ROW` 5,935 -> 5,368, `BZV_COL` 23,274 -> 16,079 (measured,
+  KEEP on `os8088_xt_vga`); busy mean 95.3k -> 92.2k. On time read 85.8% ->
+  84.8% in one run each, inside the noise. `bzvga.bin` +150, package bss
+  +12 (which the BZDEV build has no room for). Same card bytes under unicorn
+  on KEEP. Held back because it reported after the final build started;
+  `bonanzablocks` was not run and the `vcolent` red arm's anchor in
+  `tests/bonanza_ring.py` must be re-made.
+- The sound and camera pass: its agent had no commit when the session ended.
 
 Findings worth building next (all measured at 3ab8de3 unless marked):
 
