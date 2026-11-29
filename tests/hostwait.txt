@@ -57,6 +57,8 @@ tests/blitplane.py                 poll        2  # pre-gate census 2026-11-15 (
 
 tests/blobsum.py                   poll        1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
+tests/bonanza_perf.py              advance     1  # Bonanza rows that joined this branch after the registry was written (bonanza_perf: one advance(frames=1) to stop on a frame's completion before a framed launch; vgaprobe: the V0 VGA probe's frame steps across mode switches); registered, not converted
+
 tests/bootstatus.py                advance     1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
 tests/bptrace.py                   passwait    1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
@@ -860,6 +862,8 @@ tests/vesabench.py                 deadline    2  # pre-gate census 2026-11-15 (
 tests/vesabench.py                 sleep       1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
 tests/vesafsx.py                   poll        3  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
+
+tests/vgaprobe.py                  advance     6  # Bonanza rows that joined this branch after the registry was written (bonanza_perf: one advance(frames=1) to stop on a frame's completion before a framed launch; vgaprobe: the V0 VGA probe's frame steps across mode switches); registered, not converted
 
 tests/vidbank.py                   poll        1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
