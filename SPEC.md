@@ -267375,8 +267375,10 @@ it); `artop` (the TOP never written: 137.39's wall); `arsink` (the centre never 
 `arnocap` (the STEP cap out: a Hop under the pipe rises into the slab); `puhi` (the slab keyed 16 px over its top: a
 ball ON it laid over); `notopreach` (the reach without the tops). `tests/bonanza_phys.py`'s `arch_host` replays
 OVER's scenes `over-top`, `over-hop`, `over-under` and `over-face` on the guest's archway part against the model,
-every step, with the red arms `artop`, `arkind` (the top's height written, its kind left a WALL) and `arback`
-(T11's write-back of a top's z0 gone: red on `over-face`'s window at step 27, the defect as found) - **the four
+every step, with the red arms `artop`, `arkind` (the top's height written, its kind left a WALL) and, until
+2026-11-29, `arback` (T11's write-back of a top's z0 gone: red on `over-face`'s window at step 27, the defect as
+found; RETIRED when every refill became a whole one, 137.13.8 - no window keeps a cell, so the write-back is
+insurance and the broken copy reads the grid's byte all the same) - **the four
 scenes and those arms RUN under unicorn for T11 (2026-11-23), not the whole soak row** (`bonanzaphys`: the lead's
 final pass). `tests/unit/t_bbedit.py` 13f: the
 shape editor reads and writes `top`, the builder adds `uses archway`, the records as above, none without it; item
@@ -288350,6 +288352,78 @@ walk's slice `[bz_lr0, bz_lr1)` or whose cell is in the window counts: a turn
 anywhere else marks nothing (137.19.10 item 11) and refills nothing. The
 STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
 
+**No wake depends on the slice or the window (2026-11-29, the speed pass).**
+The paragraphs above are the first build's. MEASURED on KEEP (MartyPC, CGA,
+its route demo): `bz_fstp` cost 13,564 clocks a step, of which GATE's STEP
+17,815 a call at 0.17 calls a step, TURNTABLE's 9,932 at 0.23 and SPIKE's
+5,961 at 0.12, because every move of the slice (184 of 1,798 steps) and every
+window refill (CELL wrote wake 0) ran all three again, and each run asked
+`bz_ftnext` by far call for every timer. Now:
+
+- `bz_fstp` forces every STEP only when the material changed, after a
+  respawn or on a tube's capture: `bz_frst` and `bz_capture` (the TUBE
+  part's) write `bz_fwm` 0FFh, no ball's, so the next `bz_fstp` reads it as
+  a changed material. ONE RULE, and `bz_fwall` is gone with its writes in
+  `bz_pinit` and `bz_props` (a play's start needs none: `bz_pinit` writes
+  every wake 0, so every slot runs at the first step whatever `bz_fwm`
+  holds). The capture is the see-saw's (137.42.16): the ghost in a tube
+  crosses cells no refill follows, so the see-saw's STEP must run on the
+  capture's step and then stays awake while `bz_tube` is set; every other
+  family is forced with it, as before. A forced pass reads the step count
+  4000h ahead, so a wake is at most n + 4000h.
+- A timer family's wake is the nearest turn of ALL its timers, wherever they
+  are: a turn off the slice marks nothing (`bz_fmark`'s own test). GATE and
+  SPIKE compute a timer's phase once a walk, `q = (n + SEED) AND MASK`: it
+  turns on this step when `q = ON - 1` or `q = MASK`, and its next turn is
+  the nearer of `((ON - q - 2) AND MASK) + 1` and `((MASK - q - 1) AND MASK)
+  + 1` steps on. `bz_ftnext`, `bz_ftnp` and `BZ_FTNEXT` are gone. GATE keeps
+  the step of its bridges' next turn in `bz_ftw` (0 at a play's start,
+  `bz_flist`'s) and walks its records only then, so a channel's art counting
+  its frames does not walk them. TURNTABLE's wake: with t' the step of the
+  quarter n + 1 is in and s0, s1 its SEQ bits for that quarter and the next,
+  `WAT - t'` when s0 alone and t' < WAT, `Q - t'` when s0 differs from s1,
+  else `Q - t' + WAT` (nothing turns in a quarter whose two bits are equal).
+- GATE's and TURNTABLE's CELL write no wake. SPIKE's writes 0 only when the
+  window's centre is a membrane.
+- `bz_fstp` preserves DS, SS and SP and nothing else (`bz_step` calls it
+  last, with nothing live). `bz_fone` has its own loop and keeps nothing
+  round its one call. `bz_fmkp`'s offset is written once a play (`bz_flist`),
+  its segment at every dispatch.
+
+The proof is the same: `bonanzaphys --check`'s unicorn half (KEEP's demo and
+its poisoned play, the SPIKE, GATE and TURN scenes, every red arm red).
+Landed with the see-saw's wake (137.42.16) under the one forcing rule: the
+KEEP, MILL, CASTL, KITE and DOWN demos plain, every shipped course's demo
+poisoned, `every_family`, `tilt_host`, `gt_host`, `spike_host` and `tt_host`
+equal to the model at every step. Red `pinitwk` (137.25.6.11's play-start
+guard: `bz_pinit`'s wake reset NOPped, poisoned) is RED again with this: at
+3c193ca it stayed green because `bz_pinit` also set `bz_fwall`, which forced
+every STEP at the first step and so masked the poisoned wakes; with `bz_fwall`
+gone the wake reset is the one guard and the arm sees its break (red at step 7
+of mill-rubber). `ttkept` and `arback` are retired (137.43.8, 137.12.3.7): no
+window keeps a cell since the whole refill (137.13.8), so neither break can
+show on any scene.
+
+**MEASURED** (MartyPC, the CGA, each course's route demo through R, sound on;
+each hook from its entry to its `retf`; clocks a physics step; before is
+3c193ca, the see-saw's wake merged and this not):
+
+| | KEEP before | after | MILL before | after |
+|---|---|---|---|---|
+| `bz_fstp` whole | 8,270 | **3,653** | 4,693 | **2,996** |
+| every family hook | 7,741 | 3,620 | 3,125 | 1,969 |
+| GATE STEP (calls a step, a call) | 2,973 (0.171, 17,395) | 1,010 (0.106, 9,525) | - | - |
+| TURNTABLE STEP | 2,268 (0.231, 9,799) | 776 (0.094, 8,269) | 2,241 (0.223, 10,048) | 1,189 (0.143, 8,327) |
+| SPIKE STEP | 661 (0.117) | 147 (0.032) | - | - |
+| on time / late frames | 88.3% / 205 | 95.5% / 85 | 97.5% / 80 | 98.5% / 49 |
+
+GATE's 191 calls on KEEP are its bridges' turns, not its art: KEEP's five
+timed bridges turn on 22 steps in every 256, 154 of the demo's 1,802 (the
+model's count), and each of those walks all 17 of the family's records
+(about 11.7k clocks); the other 37 are the steps a channel's art counts,
+which `bz_ftw` keeps cheap (no walk). What is left there is the walk itself
+(137.25.6.10's list holds the art lanes and plates too).
+
 | family | its STEP sleeps | wakes at |
 |---|---|---|
 | SPIKE | popspikes and membranes | the nearest popspike turn in the slice or the window; every step while a membrane is the window's centre or TORN is set |
@@ -288362,7 +288436,8 @@ STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
 | MAGNET | the ball not steel | the material's change; every step while steel (in a tube or holed too: nothing wakes it when it comes out) |
 | WATER | the ball neither in nor over water | the next ripple turn (an ALWAYS one at (n + 1) AND 7 = 0, the ACTIVE one at (n + 1 - ENT) AND 7 = 0) |
 | SEESAW (137.42.16) | the weight not counting, the ball not in a tube nor within 2 cells of a plate the weight moves | CELL writes 0 when a window holds a cell of such a plate; else the nearest TIMED plate's next change of pose (every change is run at its step) |
-| WIND, PROBE | - | every step, as before (the probe counts its steps; wind is 137.34.14's). ROTOR, SPRING and TUBE have no STEP |
+| WIND | nothing busy: the window's centre in no blower's region and no fan spinning | the next TURN step (the nearest gust turn of a wisp or a flag, 127 steps at most); CELL (a moved window) makes it run that step (137.34.16) |
+| PROBE | - | every step, as before (the probe counts its steps). ROTOR, SPRING and TUBE have no STEP |
 
 **State**: none moves - the wake is the engine's and the families' cache,
 never compared with the model, and every STEP that would change a slot, a
@@ -288398,7 +288473,7 @@ ceilings (`FAMILIES`' paras) spike 45, gate 50, turntable 29, glass 50,
 archway 21, magnet 32, water 54 (+31 paragraphs). No kernel byte.
 
 **Every wake is 0 at a play's start** (the owner's MILL see-saw, 2026-11-23).
-`bz_pinit` zeroes the whole `bz_fwk` table beside setting `bz_fwall`. A slot is
+`bz_pinit` zeroes the whole `bz_fwk` table (beside setting `bz_fwall`, until that word went). A slot is
 a course's family by POSITION in its `uses` list, and the wakes live per
 LAUNCH, so a wake a family wrote on the course played before - its "nothing
 due" `n + 4000h` - was left in the slot that course's family held. The
@@ -288424,6 +288499,41 @@ NOPped, fails MILL's see-saw scene at step 47. Found with the `BZSSLOG=1` knob (
 MEASURED on MartyPC with `001MILL.BZR` and 4000h planted in slot 3's wake
 before the replay: the pre-fix package never tips the plate, the fixed one
 tips it at steps 934 - 939. Cost: +13 bytes of code (`bonanza.bin` 53,246 -> 53,259), run once a play's start.
+
+###### 137.25.6.11.1 The EARLIEST WAKE: no walk while every slot sleeps (2026-11-29)
+
+MEASURED before it (MartyPC, the CGA, route demos through R, this pass's dispatcher): with every STEP slot asleep
+- most steps of a course with no family running every step - `bz_fstp` still walked its STEP list, about 300
+clocks an entry (KEEP's and MILL's four), about 1,490 clocks a step with the call's tail.
+
+**The rule.** Two words beside the wakes: `bz_fwe`, the least wake of the STEP list as its last walk left them,
+and `bz_fwd`, 1 when a wake was written since. A walk computes the least DISTANCE from n over every entry - an
+entry not called its wake less n, one called the wake its STEP has just written, read back (0, every step, is
+distance 0) - and writes `bz_fwe` = n + it and `bz_fwd` 0. `bz_fstp` walks only when the material changed or a
+respawn or capture forced it (`bz_fwm`), when `bz_fwd` is set, or when `bz_fwe - n` (signed) is not above 0;
+otherwise it returns with nothing walked and no register but the flags, CX and DX touched. A wake written outside
+the walk marks `bz_fwd`: `BZ_FSETWK` (every CELL's and CONTACT's, a STEP's too, which the walk then reads back),
+WIND's CELL (it writes its word itself), and `bz_pinit` (with the wakes' reset). MAGNET's and TURNTABLE's direct
+writes are their STEPs', inside the walk.
+
+**Why it is exact.** A slot is called on a step only when its wake is not ahead; the walk that skips is one where
+every wake is ahead, because none changed since the walk that found its least (`bz_fwd` 0) and that least is
+ahead. A forced pass still calls every slot. The wake is the engine's cache (above): no state the model compares
+moves.
+
+**Proof**: the whole of `fam_host` (`bonanzaphys --check`'s unicorn half: PLAYGROUND's demo and the probe, the
+four test routes, glass, groups, the 86 replays, every family's scenes and red arms, `every_family`, the poisoned
+demos), and the KEEP, CASTL, MILL, KITE, DOWN, LODE, PLAYGROUND, HOP and ROLL demos plain, equal at every step;
+`bz_fwe` and `bz_fwd` are poisoned with the rest (4040h and 0); red `pinitwd` (`bz_pinit`'s write of `bz_fwd`
+NOPped, `bz_fwm` poisoned to the ball's own material as a play after one with the same ball leaves it) is red on
+LODE's demo at step 0 - a magnet writes no wake from a CELL or a RESET, so nothing else marks it stale; on MILL the
+start's refill does.
+
+**MEASURED** (as above; `bz_fstp` with the tail of `bz_step` it returns into, clocks a step): KEEP 1,491 ->
+**1,102**, MILL 1,490 -> **1,190**; the list walked on 0.21 steps of 1 on KEEP, 0.30 on MILL. On time KEEP 95.3%,
+MILL 98.6%, CASTL 98.8% (inside the noise). Less than the 900 the plan predicted: the skip still pays the
+material test, the dirty test and the call. **Bytes**: BZDEV `bonanza.bin` image +66, bss +3; the parts +5 each
+that has `BZ_FSETWK`, WIND +5; LIFE trimmed by 3 to stay under its 18 paragraphs.
 
 #### 137.25.7 Per-play state and resets (story 9.2)
 
@@ -293850,6 +293960,18 @@ in the scenes. `mg_host`: two more red arms on the part, both MEASURED red -
 `mgbob` (the up kick gone: the ball parts at the hover's 48th step) and
 `mgfresh` (a cell change's step counting the wiggle: the slot parts at
 step 36). The seven scenes stay equal at every step.
+#### 137.33.14 A tighter STEP and scan (the speed pass, 2026-11-29)
+
+`mg_step` and `mg_pose` compute the slot in line, the wake is written once
+(0 for steel, n + 4000h otherwise), a cell with no magnet returns without a
+call, and `mg_scan` builds a record's address in line and drops the kind
+compare (the list holds magnets alone, 137.25.6.10). No rule changes.
+MEASURED on MartyPC (CGA, LODE's route demo): `mg_step` 1,172 -> **784
+clocks a call**, `mg_pose` 353 -> 254. The part 489 -> 466 bytes. The STEP
+does not sleep between cell changes: the ball's cell is taken from `bz_gx`
+and `bz_gy`, which a push can move across a cell edge with no window refill,
+so no CELL wake covers it.
+
 ### 137.34 WIND: the blower family (the props round's P3, 2026-11-17)
 
 The owner (docs/plans/BOUNCE-BONANZA-PROPS.md, P3): a BLOWER pushes the ball
@@ -294381,6 +294503,46 @@ each group lane's pose its members' classes x MULT at every step of 260 on
 the model (more than one pose seen: the gust's turns), and the red arm (WIND
 not groupable) refuses it. And 137.34.11 R8 - two timed lanes in a window
 turning on one step refused - is retired by 137.19.10 item 14.
+
+#### 137.34.16 WIND's STEP at its wake (the speed pass, 2026-11-29)
+
+MEASURED on MartyPC (CGA, KITE's route demo through R): `wd_step` was 4,947
+clocks a step, every step. It now visits only what a step can change.
+
+- An element is BUSY while the window's centre (`bz_nwin`) is in its region
+  or its fan's SPIN byte is not 0. A gust's mark (a wisp's or a flag's) is
+  due only on a TURN step: the nearest step at which any wisp's blower's or
+  any flag's gust turns, whatever the walk's slice, 127 steps on at most.
+- With nothing busy STEP sleeps: `bz_fwk` is the next turn step. A call
+  before it (a forced one) returns at once.
+- With something busy STEP is called every step. `bz_fwk` then holds
+  `n + 1 - CODE`, which the next step reads back as `n - bz_fwk`: bits 0 - 6
+  the steps to the next turn step, bits 7 - 13 the busy elements (their
+  places in the slot's list), bit 14 the window moved. A wake of 0 is "not
+  known": every element, the turn tests, the turn step found again. This
+  relies on 137.25.6.11's rule as written: a slot whose wake is not ahead (a
+  signed 16-bit difference) is called every step.
+- WIND has a CELL hook (`wd_cell`), which only sets the code's bit 14 (a
+  sleeping wake becomes a code with its distance), so every blower's region
+  is tested again by that step's STEP. The family row's `hooks` gained
+  `H_CELL`; its FAMV folds the hooks it had (`"famv": {"hooks": ...}`), so no
+  course's identity moves. `BZ_FHENT` is 53.
+- A pass visits the busy elements alone; every element when the window
+  moved; on a turn step every element, where `wd_gust` marks a gust that
+  turns on this step (its lane markable, 137.34.14) and lowers `bz_fwkk` to
+  the nearer of its next turn on, `((MASK - q - 1) AND MASK) + 1` steps on,
+  and off, `((ON - q - 2) AND MASK) + 1` (q its phase on n).
+- A fan spinning before and after a step changes frame only when n + 1 is a
+  multiple of 4; the other three steps skip the frame compare.
+
+State: none moves. Every push, every SPIN byte and every mark `bz_fmark`
+keeps is the full step's; `bbcourse.WindFamily` is unchanged.
+
+MEASURED (same instrument): `wd_step` **1,392 clocks a step** (2,168 a call,
+0.64 calls a step), `wd_cell` 285 a call at 0.06 a frame. The part 600 -> 887
+bytes (`paras` 38 -> 56). Proofs: `wind_host`'s scenes and KITE's demo, plain
+and poisoned, equal to the model at every step; red arms `wdcell`, `wdbusy`,
+`wdspinb`, `wdnear` (each a piece of the wake broken) go red.
 
 ### 137.35 The see-through GUARD RAIL (the owner's design, 2026-11-17; ON A FLOOR'S EDGE since 2026-11-22)
 
@@ -295274,6 +295436,24 @@ water's side seen, and a glass ball that floats off the edge falls.
 - **The designer's promise**: no steel ball reaches an `open` pool. The tool
   does not prove it (no reach analysis by ball); a steel ball that did would
   roll out at the bed through the open face, as the seal rule describes.
+
+#### 137.36.12 CELL's cull (the speed pass, 2026-11-29)
+
+MEASURED on MartyPC (CGA, DOWN's route demo): `wa_cell` walked DOWN's 19
+water records at every window refill, 7,171 clocks a call, 0.59 calls a
+late frame. A water cell is sand and OBS in the grid (the reader refuses
+any other), one prop owns a cell, and no hook writes a window cell's surface
+nibble or flags, so a window with no sand-and-OBS cell holds no water.
+
+`wa_cell` now returns at once, writing nothing and leaving the STEP's wake,
+when the slot's IN is 0 (no water in the last window) and none of the nine
+window cells is sand and OBS. Otherwise it is the walk it was, with the
+record's address in line and without the kind compare (the list holds water
+alone, 137.25.6.10). MEASURED: **1,394 clocks a call** (326 -> 63 a frame,
+4,235 -> 676 a late frame). The part 904 -> 907 bytes. Proofs:
+`water_host`'s scenes and DOWN's and PLAYGROUND's demos, plain and poisoned,
+equal to the model at every step; red arm `wacull` (the cull taking a
+window with water) goes red.
 
 ### 137.37 The standard kit (the owner, 2026-11-17)
 
@@ -297407,7 +297587,8 @@ each timed plate's byte to its pose on `n` (the engine has just cleared it:
 RESPAWN) and counts them into the slot's +2. STEP, after the weight (which
 now skips a timed plate: a ball on one weighs nothing, +0 = 0), and only
 when +2 is not 0: each timed plate's pose on n + 1; where it differs from its
-byte, the byte written, `bz_fref` set, its lanes MARKED, and a ball GROUNDED
+byte, the byte written, `bz_fref` set (since 2026-11-29 only when a cell of the
+plate is in the window, 137.42.17), its lanes MARKED, and a ball GROUNDED
 (`bz_air` 0) on one of its cells CARRIED - z the new floor at its point, the
 weight's own carry (`tl_carry`, shared). So the floor never passes through
 the ball, up or down, and a timed plate CAN LIFT the ball (the weight one
@@ -297773,17 +297954,17 @@ calls `bz_fmark` only for a lane inside the walk's slice `[bz_lr0, bz_lr1)` - `b
 
 **CELL wakes it**: a plate the weight moves, with a cell in the new window (its box within 1 cell of the
 window's centre, `tl_box`), writes `bz_fwk` 0 - the refill is the first thing that knows the ball came near.
-**A tube's capture forces it**: `bz_capture` (the TUBE part) sets `bz_fwall`, so every family's STEP runs on the
-step of a capture, and the see-saw's then stays awake while `bz_tube` is set.
+**A tube's capture forces it**: `bz_capture` (the TUBE part) writes `bz_fwm` 0FFh (137.25.6.11's one forcing
+rule; it set `bz_fwall` before that word went), so every family's STEP runs on the step of a capture, and the see-saw's then stays awake while `bz_tube` is set.
 
 **Why no step is missed.** The engine refills the window round the ball's cell in the step the cell changes
 (step 4, and after every push that crosses an edge), so at a STEP the ball's cell is within one cell of the last
 refill's centre. A ball ON a weight plate therefore has that plate inside the last refill's window, and CELL
 woke the STEP there; and a STEP only goes back to sleep with the ball 3 or more cells from every such plate,
 which a ball one cell from the last refill's centre is not while that window holds a cell of the plate. The
-two ways the ball's place moves with no refill are covered apart: a respawn sets `bz_fwall` (137.25.6.11),
+two ways the ball's place moves with no refill are covered apart: a respawn forces every STEP (137.25.6.11),
 and a tube's ghost (grounded by the capture's rule, 137.12.6.1, so the weight's rule can see it on a plate
-under the tube) is the capture's `bz_fwall` above. A harness that pokes the ball INTO a tube without the
+under the tube) is the capture's forcing above. A harness that pokes the ball INTO a tube without the
 capture is not covered.
 
 **Bytes**: `bzf-seesaw.bin` 888 -> **1,062** (+174; its ceiling, FAMILIES' paras, 56 -> 68), `bzf-tube.bin`
@@ -297821,6 +298002,47 @@ longer reads a record's kind (its list holds one kind). No rule moved. MEASURED,
 -> 1,015 clocks on MILL and 2,105 -> 1,569 on CASTL, glass's 798 -> 638 on CASTL; `bzf-archway.bin` 350 -> 343
 bytes, `bzf-glass.bin` 788 -> 776. Proofs: `arch_host` (its twelve scenes equal, its eight red arms red) and
 the six GLASS scenarios on PLAYGROUND equal at every step.
+
+#### 137.42.17 A timed change refills only a window that holds the plate (the owner, 2026-11-29)
+
+MEASURED (MartyPC, the CGA, KEEP's route demo, pass 2's profile): a refill step costs about 80.9k clocks, more than
+a CGA frame, and 49 of KEEP's 74 `bz_fref` refills were the see-saw's TIMED plates changing pose with no plate cell
+in the 3 x 3 window - a refill that re-reads nine cells the change did not touch. The owner approved the model
+change.
+
+**The rule** (binding: `TiltFamily.step` and the part do exactly this): a timed plate whose pose changes on n + 1
+writes its byte, MARKS its lanes and carries a grounded ball on it as before, but sets `bz_fref` only when its box
+is within one cell of the window's centre (`tl_box` with margin 1 round `bz_nwin`, the model's `tl_win` round
+`wcell`: the window holds one of its cells). The weight's change is unchanged: the ball is on that plate, so the
+window always holds it. The see-saw's `rev` 3 -> 4, so its FAMV and the identity of every course naming it (MILL,
+CASTL, KEEP, the test course TILT) moved: a log or best saved before is refused rather than replayed against
+other rules. The route demos the build makes for those three courses came out with the same keys and new
+identities (MILL 4729h -> E5D2h, CASTL 6BF1h -> 6557h, KEEP 2756h -> D0C9h); no committed demo names a see-saw.
+
+**What it moves**: nothing a play shows, on every see-saw play there is. The old model against the new, every
+step, the whole ball state, `bz_fst`, the material and the falls: identical on KEEP's, CASTL's and MILL's demos,
+TILT's eleven scenes and MILL's three (137.42.14), with the refills asked KEEP 74 -> 31, CASTL 56 -> 10, MILL 18 ->
+18, TILT's scenes 127 -> 31. A refill with no plate cell is not a no-op in principle - other families' CELL reads
+the ball's height (the archway's band, the turntable's fallen centre) - which is why it is a model change with a
+`rev`; on these plays it changed nothing.
+
+**Proof**: the guest's `bz_step` and parts under unicorn equal to the new model at every step on the KEEP, CASTL
+and MILL demos plain, every shipped course's demo poisoned (137.25.6.11), `tilt_host` (TILT's and MILL's scenes,
+every red arm red) and `every_family`; red `tloffref` (the old unconditional refill back) goes red on
+`ledge-glass` at step 7 (`bz_fref` 1, the model's 0).
+
+**MEASURED** (MartyPC, the CGA, route demos through R, sound on; before is this pass's wind commit):
+
+| | KEEP before | after | CASTL before | after |
+|---|---|---|---|---|
+| CELL refills, a step (every family's CELL) | 0.077 | 0.053 | 0.071 | 0.056 |
+| every family hook, clocks a step | 3,620 | 3,224 | 876 | 777 |
+| busy mean, a frame | 37,833 | 37,504 | 34,422 | 34,482 |
+| on time | 95.5% | 95.3% | 98.9% | 98.9% |
+
+The on-time line is inside run-to-run noise (about 1.5 points): with the dispatcher's wakes (137.25.6.11) a
+refill had already stopped forcing every STEP, so what this saves is the refills' own engine and CELL work.
+**Bytes**: `bzf-seesaw.bin` 1,062 -> 1,077 (+15, under its 68 paragraphs); `bonanza.bin` unchanged.
 
 ### 137.43 The QUARTER-TURN TURNTABLE, a family (the props round's P11, 2026-11-17; BUILT on `bb-turn`)
 
@@ -297986,7 +298208,9 @@ shipped course, demo or identity moves (MEASURED, `cmp`).
   on a cell that opens under it), each also judged on the model for what it is
   for. Red arms, the part assembled from a patched `turntable.asm`: `ttcell`
   (CELL never called: the window), `ttfallen` (D8 off: the ball), `ttkept`
-  (no floor written back: the window), `ttmark` (a change unmarked: never
+  (no floor written back: the window; RETIRED 2026-11-29 - every refill is
+  a whole one, 137.13.8, so the floor is the grid's already and no scene can
+  part), `ttmark` (a change unmarked: never
   drawn), `ttwarn` (no warning: the pose), `ttfast` (the filter skipping the
   turn: never drawn), `ttfref` (no refill on a change).
 

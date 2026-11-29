@@ -142,7 +142,8 @@ tl_cell:
     retf
 
 ; STEP, one walk of the plates.  Each TIMED plate to its pose on the next step
-; (SPEC.md 137.42.11): on a change its byte, the refill, its lanes MARKED, and
+; (SPEC.md 137.42.11): on a change its byte, the refill (only with a cell of it
+; in the window, 137.42.17), its lanes MARKED, and
 ; a ball grounded on it CARRIED.  Then the ball's WEIGHT - looked at only with
 ; the ball within TL_NEAR cells of a plate the weight moves; anywhere else it
 ; is the weight's "on no plate", +0 = 0.  Then its WAKE (137.42.16): every step
@@ -175,8 +176,17 @@ tl_step:
     mov [bx], al
     pop bx
     je .t
-    mov byte [bz_fref], 1       ; its window refilled
-    push ax
+    push ax                     ; its window refilled - when a cell of it
+    push bx                     ; is in the window (SPEC.md 137.42.17: the
+    push dx                     ; owner's, 2026-11-29; a change off it asks
+    mov dx, [bz_nwin]           ; nothing)
+    mov ah, 1
+    call tl_box
+    pop dx
+    pop bx
+    jnc .nf
+    mov byte [bz_fref], 1
+.nf:
     mov al, bl
     call tl_mark                ; ...its lanes drawn
     pop ax

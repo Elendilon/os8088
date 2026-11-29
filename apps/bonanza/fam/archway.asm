@@ -122,9 +122,9 @@ ar_in:
     mov ax, [es:si + AR_CLR]    ; AX = C
     mov dl, [es:si + AR_FZ]     ; DL = a top's z0 in the grid, DH = the kind:
     mov dh, BZ_AR_FLOOR         ; under C the FLOOR the grid holds, written
-    cmp [bz_gz + 1], ax         ; back - bz_win9i KEEPS window cells, so one
-    jle .o                      ; walled or topped for the last window's Z
-    cmp ax, [di]                ; must not stay so (SPEC.md 137.12.3.7 T11)
+    cmp [bz_gz + 1], ax         ; back (SPEC.md 137.12.3.7 T11: insurance
+    jle .o                      ; since every refill is a whole one, 137.13.8;
+    cmp ax, [di]                ; a kept cell topped for an old Z must not stay)
     jle .t                      ; Z > C: LO = max(LO, C)
     mov [di], ax
 .t:

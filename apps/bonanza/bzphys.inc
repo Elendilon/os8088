@@ -386,14 +386,14 @@ bz_pinit:
                                 ; first refill)
     call bz_flist               ; (137.25.6.10: each family's own records,
     mov es, [bz_cseg]           ; before its RESET walks them)
-    mov byte [bz_fwall], 1      ; (every STEP runs at the first step: 137.25.6.11)
-    xor ax, ax                  ; ...and every slot's WAKE 0, every step (137.25.6.11):
+    xor ax, ax                  ; every slot's WAKE 0, every step (137.25.6.11):
     mov bx, 2 * BZ_FAMMAX - 2   ; a wake a family set on the LAST course would
 .fwz:                           ; otherwise sleep this course's family in its
     mov [bz_fwk + bx], ax       ; slot - MILL's see-saw slept until step 16384
     dec bx                      ; behind a turntable's 4000h
     dec bx
     jns .fwz
+    mov byte [bz_fwd], 1        ; (and the earliest wake stale: 137.25.6.11.1)
     mov ax, BZ_HK_RESET         ; wave 9 (137.25.6.3): the families' RESET, class
     call bz_fall                ; 0 (bz_fst and the slots are zero), before the
                                 ; start's refill reads the state (none: no call)

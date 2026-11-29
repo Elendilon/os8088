@@ -65,14 +65,14 @@ gt_reset:
     xor dx, dx
     jcxz .x
 .l:
-    call gt_lrec
+    call gt_recp
     cmp byte [es:si], BZ_FK_BRIDGE
     jne .n
     cmp byte [es:si + GT_CH], BZ_GT_TIMED
     jne .n
     inc dx
 .n:
-    inc bx
+    inc bp
     loop .l
 .x:
     mov [di + 1], dl
@@ -106,7 +106,7 @@ gt_contact:
     call gt_walk                ; every element of the channel MARKED
     jcxz .out
 .l:
-    call gt_lrec
+    call gt_recp
     mov al, [es:si]
     sub al, BZ_FK_PLATE
     cmp al, 3
@@ -115,19 +115,20 @@ gt_contact:
     jne .n
     cmp byte [es:si + GT_ART], 0    ; (an art element has no lane to mark)
     jne .n
-    push bx
-    mov bl, [bx]                ; (its element: the list's byte)
+    mov bl, [ds:bp]             ; (its element: the list's byte)
     xor bh, bh
     call far [bz_fmkp]          ; (bz_fmark: the walk made; preserves all)
-    pop bx
 .n:
-    inc bx
+    inc bp
     loop .l
 .out:
     retf
 
 ; STEP: each timed bridge the count about to be made flips MARKED, and the
-; window refilled when it is in it
+; window refilled when it is in it.  The bridges are walked only on a step one
+; of them turns at (bz_ftw, the family's next: SPEC.md 137.25.6.11), wherever
+; it is, and each then says its next turn; a channel's art counting its frames
+; costs none of that.
 gt_step:
     call gt_slot
     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
@@ -153,18 +154,16 @@ gt_step:
     call gt_walk                ; every art lane of channel c MARKED
     jcxz .t
 .ml:
-    call gt_lrec
+    call gt_recp
     cmp byte [es:si], BZ_FK_GATELANE
     jne .mn
     cmp [es:si + GT_DECK], al   ; (+19 its channel; AL = c)
     jne .mn
-    push bx
-    mov bl, [bx]                ; (its element: the list's byte)
+    mov bl, [ds:bp]             ; (its element: the list's byte)
     xor bh, bh
     call far [bz_fmkp]
-    pop bx
 .mn:
-    inc bx
+    inc bp
     loop .ml
 .t:
     mov dl, [di]                ; (a channel open and its art not at its last
@@ -181,42 +180,61 @@ gt_step:
     jb .a
     cmp byte [di + 1], 0
     je .x
-    call gt_walk
+    mov ax, [bz_ftw]            ; the bridges' next turn: a step still ahead -
+    sub ax, [bz_nstep]          ; AX the steps to it, and no walk
+    jg .w
+    call gt_walk                ; (CX > 0: RESET counted a timed bridge)
+    mov word [bz_ftw], 100h     ; the nearest turn after this step's, a distance
 .l:
-    jcxz .x
-    call gt_lrec
+    call gt_recp
     cmp byte [es:si], BZ_FK_BRIDGE
     jne .nx
     cmp byte [es:si + GT_CH], BZ_GT_TIMED
     jne .nx
-    mov al, [bz_nstep]          ; down on n against down on n + 1
-    add al, [es:si + GT_SEED]
-    mov ah, al
-    inc ah
-    mov dl, [es:si + GT_MASK]
-    and al, dl
-    and ah, dl
-    cmp al, [es:si + GT_ON]
-    sbb dl, dl
-    cmp ah, [es:si + GT_ON]
-    sbb dh, dh
-    cmp dl, dh
-    je .tn
-    push bx                     ; its lane MARKED
-    mov bl, [bx]                ; (its element: the list's byte)
+    mov ax, [es:si + GT_MASK]   ; AL = MASK, AH = SEED
+    add ah, [bz_nstep]
+    and ah, al                  ; AH = q, its phase on n: down while q < ON
+    mov dl, [es:si + GT_ON]
+    dec dx
+    sub dl, ah                  ; (ON - 1) - q: 0, it goes UP on n + 1
+    jz .f
+    cmp ah, al                  ; q = MASK: it comes DOWN
+    jne .d
+.f:
+    push ax
+    mov bl, [ds:bp]             ; its lane MARKED (its element: the list's byte)
     xor bh, bh
     call far [bz_fmkp]
     call gt_win                 ; ...and in the window: the refill
-    pop bx
-    jc .tn
+    pop ax
+    jc .d
     mov byte [bz_fref], 1
-.tn:
-    mov dl, [bx]                ; its NEXT turn, when it can matter
-    call gt_next
+.d:
+    dec dx                      ; its NEXT turn: the nearer of ((ON - q - 2)
+    and dl, al                  ; AND mask) + 1 and ((mask - q - 1) AND mask)
+    not ah                      ; + 1 (mask is -1 and NOT q is -q - 1, mod
+    dec ah                      ; mask + 1)
+    and ah, al
+    cmp ah, dl
+    jbe .dm
+    mov ah, dl
+.dm:
+    mov al, ah
+    xor ah, ah
+    inc ax                      ; AX = 1 - 256
+    cmp ax, [bz_ftw]
+    jae .nx
+    mov [bz_ftw], ax
 .nx:
-    inc bx
-    dec cx
-    jmp short .l
+    inc bp
+    loop .l
+    mov ax, [bz_nstep]          ; the family's next turn kept, a step; AX the
+    xchg ax, [bz_ftw]           ; steps to it
+    add [bz_ftw], ax
+.w:
+    cmp ax, [bz_fwkk]
+    jae .x
+    mov [bz_fwkk], ax
 .x:
     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
     add ax, [bz_nstep]
@@ -255,10 +273,7 @@ gt_pose:
 ; CELL: a shut gate's cell a WALL; a bridge's written from its record
 gt_cell:
     call gt_slot                ; DI = the slot
-    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
-    call gt_setwk
     call gt_walk                ; ES = the course, BP its list, CX its count
-    mov bp, bx
     jcxz .x
 .r:
     call gt_recp
@@ -376,13 +391,11 @@ gt_rec:
     pop cx
     ret
 
-    BZ_FWALK gt_walk
+    BZ_FWALKP gt_walk
     BZ_FSETWK gt_setwk
-    BZ_FTNEXT gt_next, GT_ON, GT_MASK, 0
 %if GT_SEED != GT_MASK + 1
- %error "bz_ftnext reads the SEED at the MASK + 1"
+ %error "gt_step reads the MASK and the SEED as one word"
 %endif
-    BZ_FREC gt_lrec, bx
     BZ_FREC gt_recp, bp
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
