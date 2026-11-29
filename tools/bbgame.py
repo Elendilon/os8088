@@ -623,14 +623,10 @@ def compose(out, authors, pad0=None, disk=None, size=1440, work=None, log=print,
             raise Refused("os88pkg refused the package:\n" + (r.stderr or r.stdout).strip()[-2000:])
         log("bbgame: %s - %d bytes, %d courses%s" % (out, os.path.getsize(out), len(courses),
                                                       ", %s on pad 0" % pad0 if pad0 else ""))
-        if disk:
-            rd = os.path.join(work, "README.md")
-            src = os.path.join(BIN, "README.md")
-            subprocess.run([sys.executable, os.path.join(HERE, "os88lz.py"), "--wrap", rd, "--fmt", "lz4", src],
-                           check=True, capture_output=True)
-            pk = os.path.join(work, "BONANZA.O88")
+        if disk:                                # (the package alone, as the Makefile's $(BZ_DISKFILES) since
+            pk = os.path.join(work, "BONANZA.O88")  # 40fee47a3 took the README off the disk)
             shutil.copyfile(out, pk)
-            for c in ([sys.executable, os.path.join(HERE, "os88disk.py"), "-o", disk, "--size", str(size), pk, rd,
+            for c in ([sys.executable, os.path.join(HERE, "os88disk.py"), "-o", disk, "--size", str(size), pk,
                        "--folder", "SYSTEM/APPDATA"],
                       [sys.executable, os.path.join(HERE, "os88disk.py"), "--verify", disk]):
                 r = subprocess.run(c, capture_output=True, text=True)
@@ -654,7 +650,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", help="the package to write, BONANZA.O88")
     ap.add_argument("courses", nargs="*", help="the courses to add after the shipped ones (BZ_CRS_MAX in all)")
-    ap.add_argument("--disk", metavar="IMG", help="also a floppy: the package, its README and SYSTEM/APPDATA")
+    ap.add_argument("--disk", metavar="IMG", help="also a floppy: the package and SYSTEM/APPDATA (the Makefile's bonanza*.img)")
     ap.add_argument("--size", type=int, default=1440, choices=(360, 720, 1200, 1440))
     ap.add_argument("--pad0", metavar="NAME", help="put added course NAME on the pathway's pad 0")
     ap.add_argument("--no-trap", action="store_true", help="skip NO TRAP, the softlock search (SPEC.md 137.58.24): "
