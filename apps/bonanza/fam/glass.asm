@@ -272,41 +272,45 @@ gl_cell:
     call gl_walk                ; the family's own records (137.25.6.10):
     mov bp, bx                  ; BP the list, CX its count
     jcxz .x
+    mov dx, [bz_nwin]           ; DL = the window's first wx, DH its first wy
+    dec dl
+    dec dh
 .r:
-    call gl_recp
-    cmp byte [es:si], BZ_FK_CRACK
+    mov bh, [ds:bp]             ; BX = the record: 32 x its index (the index
+    xor bl, bl                  ; << 8 >> 3) + bz_poff, in line
+    shr bx, 1
+    shr bx, 1
+    shr bx, 1
+    add bx, [bz_poff]
+    cmp byte [es:bx], BZ_FK_CRACK
     jne .n
-    mov al, [es:si + 2]         ; dx = wx - window's wx + 1, 0 - 2 (the
-    sub al, [bz_nwin]           ; window first: a crack out of it costs no
-    inc al                      ; gl_byte - every crack of the course is
-    cmp al, 2                   ; looked at on every refill, SPEC.md
-    ja .n                       ; 137.25.18)
-    mov ah, [es:si + 3]
-    sub ah, [bz_nwin + 1]
-    inc ah
+    mov ax, [es:bx + 2]         ; AL = wx - the window's first, 0 - 2 (the
+    sub al, dl                  ; window first: a crack out of it costs no
+    cmp al, 2                   ; read of its byte - every crack of the course
+    ja .n                       ; is looked at on every refill, SPEC.md
+    sub ah, dh                  ; 137.25.18); AH = wy the same
     cmp ah, 2
     ja .n
-    mov dl, ah                  ; DI = 4 (3 dy' + dx')
-    add dl, ah
-    add dl, ah
-    add dl, al
-    xor dh, dh
-    shl dx, 1
-    shl dx, 1
-    mov di, dx
-    mov bl, [es:si + BZP_FSB]   ; its byte (gl_byte's, inline)
+    mov bl, [es:bx + BZP_FSB]   ; its byte (gl_byte's, inline)
     xor bh, bh
     shr bx, 1
     shr bx, 1
     shr bx, 1
     cmp byte [bz_fst + bx], GL_BROKEN
     jne .n
-    mov al, [bz_nbr + di + 2]
+    mov bl, ah                  ; BX = 4 (3 dy' + dx'): its window cell
+    add bl, ah
+    add bl, ah
+    add bl, al
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1
+    mov al, [bz_nbr + bx + 2]
     and al, 15
     cmp al, 1                   ; (a FLOOR still: not yet overlaid)
     jne .n
-    sub byte [bz_nbr + di], 12
-    mov byte [bz_nbr + di + 2], 0
+    sub byte [bz_nbr + bx], 12
+    mov byte [bz_nbr + bx + 2], 0
 .n:
     inc bp
     loop .r
@@ -340,7 +344,6 @@ gl_mark:
 
     BZ_FWALK gl_walk
     BZ_FSETWK gl_setwk
-    BZ_FREC gl_recp, bp
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
 gl_slot:
