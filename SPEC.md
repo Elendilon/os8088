@@ -272333,6 +272333,21 @@ were the check's, not the engine's:
   it; a 7-cell bridge down 16 steps of 256, which nothing crosses at any
   phase - refused.
 
+###### 137.14.4.1.5 A run goes on while the ball is still rolling (the owner, 2026-11-29)
+
+*"The finish check thinks the finish can't be reached with steel (I can reach it from every flag though, and steel
+is the only ball on the course)."* LODE's catch pen is 10 cells across, and the way out is a 4-unit ramp to the
+hoist's foot. Steel climbs it only from a run across the pen, and a run from the pen's far side takes about 190
+steps (3.5 s). A NO TRAP run held its direction for `TRAP_RUN` (128) steps and stopped wherever the ball was, so
+the run from (14, 21) ended at the ramp's foot still rolling at 352. From the start, steel never left the pen.
+
+- **The rule.** A run still ends at `TRAP_RUN` when its ball is grounded and slow: `|gvx| + |gvy|` under
+  `TRAP_GOING` (128). A ball still rolling faster than that runs on, as a player still holding the key would,
+  up to `TRAP_RUN_MAX` (384 steps, 7 s). A ball rocking in a dip keeps the old length.
+- **Measured on LODE:** steel from (14, 21) and (17, 21) holding +x reaches the hoist's foot (25, 21) at steps
+  190 and 199. The course compiles. With the old length (red arm `_TRAPSHORT`) it is refused from the start.
+- It only lets NO TRAP find MORE states, so it removes refusals.
+
 ##### 137.14.4.2 Records, the grid and the header
 
 Prop records (137.12.3.1), the kind's own 16 bytes at +16:
@@ -273727,6 +273742,30 @@ there, at way 6, reported as a stall at the gate.
   backs off along the arrows' own line, so it fails where the stand cell
   has no room behind it on that line. The stand is only the way before the
   switch's.
+
+###### 137.14.7.4.8 A way is taken at its own level (the owner, 2026-11-29)
+
+*"The autopilot can't get down the railed ramp ... it just stops."* 137.6's autopilot steers and takes a way in
+SCREEN pixels. On LODE the catch pen's cell (23, 19) at height 16 and the hoist foot's way (25, 21) at height 20
+are the same screen pixel, so the search took that leg from the pen floor, 4 units under the way, and its next
+leg steered from the pen straight at the hoist's top and stalled in the pen's corner.
+
+- **The rule.** `_plan_search` gives its Physics the ways' WORLD cells and floors (`rcells`). `_plan_leg` refuses a
+  leg (the autopilot moving on to its next way) when the ball's cell is more than one cell from the way's AND that
+  cell's FLOOR is more than `PLAN_LEVEL` (12 px, 1.5 units) from the way's floor: another level. (The cell's floor,
+  not the ball's height: MILL's steel sinks below a water cell's top and is on that level all the same. A ball in
+  the air, or over the void, is not judged: it is crossing a gap to the way.) That
+  try fails, and the search goes on to its other tries (Hops, holds, run-ups). The autopilot's own reach test,
+  the guest's (137.6), is unchanged: this is the route search's acceptance only.
+- **Red arm** `_PLAN_SCREENREACH`, and the memo's key carries it.
+- **What LODE still needs**, measured (2026-11-29):
+  - its way (22, 21), halfway up the 1-in-1 ramp out of the pen, stops the autopilot there. It slows to arrive
+    at a way, and steel cannot climb that ramp from rest. With the way taken out, the autopilot passes the hoist,
+    the sirens' bridge, the turn and the railed ramp;
+  - it then falls off the lodestone wall's tilted ledge at (46, 36). It comes down the 5-unit railed ramp at full
+    speed and leaves the level ledge at 270. The search has no move that LEANS into the wall against a tilt (the
+    owner finishes it without Grip, steering into the wall `wall rect 44 31 45 36`). That is a search move still
+    owed.
 
 ##### 137.14.7.5 The association, and the double-click's path
 
@@ -303688,3 +303727,46 @@ a real one. Items 18 and 30 now expect KEPT edits. Red by hand
 (2026-11-29), each red: `_visual` raising for `wall` or `guard` again, `_edit` undoing again (items 18, 30, 31),
 no riders, `picture_refused` undoing again, the guard's fix gone, water left out of `raised_toks`, the cheap check
 without `_VWARN`, `_walls_kept_up` doing nothing, and `vis_settle` without the `masks` warning.
+
+#### 137.58.63 Every stale noocclude taken out at once (the owner, 2026-11-29)
+
+*"There are a ton of old nooccludes that it says don't do anything; but removing one then hides the interface and
+sits there building for 30-45 s, so removing all of them is painfully slow."* Each fix was its own edit, so each
+was its own check and picture.
+
+- **A second button beside a stale noocclude's own fix**, shown when more than one statement has a stale note:
+  *Remove all N stale nooccludes (M cells)*, on its own row under the bar. It takes every idle cell the notes name out of its statement
+  (`Document.noocclude_without`, the last line first, so a statement rewritten as several lines moves none still
+  to come). ONE undo step, one check, one picture.
+- **Measured on the owner's LODE:** 34 statements with stale notes, 280 cells, the edit 1.6 s. After it, the
+  compile has no stale note, and the course's stored part is byte for byte the one before (they did nothing).
+
+#### 137.58.64 A demo saved past NO TRAP (the owner, 2026-11-29)
+
+*"The builder won't save a demo unless the entire compile succeeds."* Test Roll's *Save demo* names the part's
+identity, which only the full compile gave, and a course refused by NO TRAP had none.
+
+- **NO TRAP refuses a verdict on a part already laid** (`c.ident` is set before `trap_check` runs). When the
+  full compile is refused at NO TRAP, Test Roll's job compiles again with `_hack no_trap`. That is the shipped
+  part all the same: walls hide the ball and a demo can be saved. The window and the save's message still say
+  REFUSED and why.
+- **Checked** on the owner's LODE with the old run length (red `_TRAPSHORT`, which refuses it): the job reports
+  ok, the refusal kept, the identity CF8D.
+
+#### 137.58.65 Art in the builder (the owner, 2026-11-29)
+
+*"There is some art that is no longer useful (due to moved routes) - the builder has no way to select, remove, or
+add art, can we add that?"* An `art FILE X Y` (137.23.2.1) paints a `.bba` over the finished picture at picture
+pixel (X, Y). It has no cell, so the Plan could not pick it.
+
+- **Picked in the Iso view by its pixels.** Art is the topmost layer, so a press on one of its opaque pixels
+  selects that `art` line, over the void too, before any cell is asked. The same art clicked again hands the
+  click to what is under it. The selected art is outlined, dashed.
+- **Its inspector:** the picture file (every `.bba` in the courses folder, `bbedopts._art_names`), *Across (X)*
+  and *Down (Y)* in picture pixels, and Nudge buttons (1 and 8 px each way). Delete removes it as any part.
+- **Added from the parts list:** *Art picture* (Game) asks for a `.bba`, copying it into the courses folder when it
+  is elsewhere (asking before it replaces one of the same name), and places it centred on the target's first
+  cell at its height, selected.
+- **The check** is `tools/bbedart.py`, in the real window under Xvfb on FIRST: the parts list's add, the
+  inspector's rows, *Nudge 8 right* (+8 in X), a press on its pixel in Iso selecting and outlining it, the same
+  press again picking what is under it, and Delete putting the course back as it was.

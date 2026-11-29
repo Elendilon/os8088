@@ -134,6 +134,7 @@ PALETTE = [
         ("Goal tile", "cell", "goal tile {x} {y} flat {h}", "One finish cell"),
         ("Cup", "cell", "cup {x} {y}", "A hole to drop into to finish"),
         ("Clock", "cell", "clock {x} {y}", "The time, on the course"),
+        ("Art picture", "cell", "art", "A .bba picture painted over the course (pick it in Iso to move it)"),
         ("Gate", "cell", "prop gate {x} {y} channel ring along x", "Opened by its channel's plate or key"),
         ("Pressure plate", "cell", "prop plate {x} {y} channel ring", "Opens its channel while pressed"),
         ("Key", "cell", "prop key {x} {y} channel ring", "Opens its channel for good"),
@@ -612,6 +613,8 @@ class App(object):
         self.fix_l = ttk.Label(self.fixbar, text="", wraplength=640, foreground="#7a1a14", justify="left")
         self.fix_l.pack(side="left", fill="x", expand=True)
         self.fix_b = ttk.Button(self.fixbar, text="", command=self.do_fix)
+        # SPEC.md 137.58.63: beside a stale noocclude's own fix, every stale one taken out in ONE edit (one build)
+        self.fix_all_b = ttk.Button(self.fixbar, text="", command=self.do_fix_all_stale)
         self.fix = None
         self.fixbar.bind("<Configure>", lambda e: self._fit_fix())       # (137.58.54: wrapped to the view)
         self.probs = ttk.Treeview(pf, show="tree", height=4, selectmode="browse")
@@ -2178,6 +2181,8 @@ class App(object):
             return
         if it[0] in DIAG_CHOICES:               # SPEC.md 137.58.53: the area tools, from the palette
             return self.add_diagonal(it[0], self.add_choice.get() or DIAG_CHOICES[it[0]][0][0], t)
+        if it[0] == "Art picture":              # SPEC.md 137.58.65: a .bba, centred on the target's first cell
+            return self.add_art(t)
         name, mode, tpl, _hint = it
         x0, y0, x1, y1 = t
         inside, around = self._heights(t)
@@ -2582,6 +2587,8 @@ class App(object):
             row = self._route_rows(st, body, row)
         if st.kind == "prop" and st.toks[1:2] == ["crack"]:
             row = self._crack_rows(st, body, row)
+        if st.kind == "art":
+            row = self._art_rows(st, body, row)
         row = self._option_rows(st, body, row)      # every clause it may take, written or not (137.58.37)
         covered = OPT.covered_words(st.toks)
         for word, n, label in (("flat", 1, "Height"), ("top", 1, "Water top"), ("bed", 1, "Water bed"),
@@ -3314,6 +3321,124 @@ class App(object):
             return True
         self._edit(go)
 
+    # -- SPEC.md 137.58.65: ART - picked in Iso, moved by its X and Y, added from the parts list ------------------
+    _ART_CACHE = {}
+
+    def _art_pixels(self, name):
+        """the opaque pixels of courses/NAME ({(x, y)}, its width and height), or None when it does not read"""
+        path = os.path.join(B.COURSE_DIR, name)
+        try:
+            key = (path, os.path.getmtime(path))
+        except OSError:
+            return None
+        got = self._ART_CACHE.get(key)
+        if got is None:
+            try:
+                px = B.read_bba(path)
+            except B.CourseError:
+                return None
+            w = max((x for x, _ in px), default=-1) + 1
+            h = max((y for _, y in px), default=-1) + 1
+            got = self._ART_CACHE[key] = (frozenset(px), w, h)
+        return got
+
+    def _arts(self):
+        """every `art` statement -> [(line, file, x, y, pixels, w, h)], in file order (the last is drawn on top)"""
+        out = []
+        for st in self.doc.statements():
+            if st.kind != "art" or len(st.toks) < 4:
+                continue
+            try:
+                x, y = int(st.toks[2]), int(st.toks[3])
+            except ValueError:
+                continue
+            got = self._art_pixels(st.toks[1])
+            if got:
+                out.append((st.line, st.toks[1], x, y) + got)
+        return out
+
+    def _art_at(self, e):
+        """the line of the art whose opaque pixel is under the Iso pointer, the topmost first, or None"""
+        k = getattr(self, "iso_scale", None)
+        if not k or not self.pic or self.view.get() != "iso":
+            return None
+        px, py = int(self.cv.canvasx(e.x) / k[0]), int(self.cv.canvasy(e.y) / k[1])
+        for ln, _f, x, y, pix, _w, _h in reversed(self._arts()):
+            if (px - x, py - y) in pix:
+                return ln
+        return None
+
+    def _draw_art_sel(self, c):
+        """the selected art's box, dashed, in Iso"""
+        k = getattr(self, "iso_scale", None)
+        if not k or not self.sel:
+            return
+        for ln, _f, x, y, _pix, w, h in self._arts():
+            if ln == self.sel:
+                c.create_rectangle(x * k[0] - 1, y * k[1] - 1, (x + w) * k[0] + 1, (y + h) * k[1] + 1,
+                                   outline="#ffd54f", dash=(4, 3), width=2)
+
+    def _art_rows(self, st, body, row):
+        """an art's nudges: 1 and 8 picture pixels each way"""
+        ttk = self.ttk
+        ttk.Label(body, text="Nudge").grid(row=row, column=0, sticky="w")
+        fr = ttk.Frame(body)
+        fr.grid(row=row, column=1, sticky="w")
+        for k_, (lab, dx, dy) in enumerate((("\u2190 8", -8, 0), ("\u2190", -1, 0), ("\u2192", 1, 0), ("8 \u2192", 8, 0),
+                                            ("\u2191 8", 0, -8), ("\u2191", 0, -1), ("\u2193", 0, 1), ("8 \u2193", 0, 8))):
+            ttk.Button(fr, text=lab, width=4, command=lambda dx=dx, dy=dy, ln=st.line: self.nudge_art(ln, dx, dy)).grid(
+                row=k_ // 4, column=k_ % 4, padx=1, pady=1)
+        ttk.Label(body, text="Art is painted over the finished picture in picture pixels: it shows (and is "
+                  "picked) in the Iso view, not the Plan.", foreground="#666", wraplength=300,
+                  justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
+        return row + 2
+
+    def nudge_art(self, line, dx, dy):
+        st = self.doc.statement(line)
+        try:
+            x, y = int(st.toks[2]) + dx, int(st.toks[3]) + dy
+        except (ValueError, IndexError):
+            return
+        t = list(st.toks)
+        t[2], t[3] = str(max(0, x)), str(max(0, y))
+        if self._edit(self.doc.set_statement, line, " ".join(t), label="move the art") is not None:
+            self.select(line)
+
+    def add_art(self, t):
+        """SPEC.md 137.58.65: a .bba chosen (copied into the courses folder when it is not there), centred on the
+        target's first cell at its height, then selected - nudged from there"""
+        from tkinter import filedialog, messagebox
+        import shutil
+        path = filedialog.askopenfilename(title="Art picture (.bba)", initialdir=B.COURSE_DIR,
+                                          filetypes=[("Bonanza art", "*.bba"), ("all", "*")])
+        if not path:
+            return
+        name = os.path.basename(path)
+        dst = os.path.join(B.COURSE_DIR, name)
+        if os.path.abspath(os.path.dirname(path)) != os.path.abspath(B.COURSE_DIR):
+            if os.path.exists(dst) and not messagebox.askyesno(TITLE, "%s is in the courses folder already. "
+                                                               "Replace it with this one?" % name):
+                return
+            shutil.copyfile(path, dst)
+        got = self._art_pixels(name)
+        if not got:
+            self._error("%s does not read as art: one line a pixel row, every row the same length, '.' and 0 - 3 "
+                        "(SPEC.md 137.23.2)" % name)
+            return
+        _pix, w, h = got
+        meta = (self.pic or {}).get("meta") or {}
+        cx, cy = t[0], t[1]
+        inside, around = self._heights((cx, cy, cx, cy))
+        hgt = inside if inside is not None else around if around is not None else 0
+        x = 16 * (cx - cy) + meta.get("x0", 0) + 16 - w // 2
+        y = 8 * (cx + cy) + 8 - int(8 * hgt) + meta.get("y0", 0) - h // 2
+        code = "art %s %d %d" % (name, max(0, x), max(0, y))
+        n = self._edit(self.doc.insert, code, label="add art")
+        if n:
+            self.select(n)
+            self._msg("Added %s at picture pixel %d, %d. Pick it in the Iso view; the Nudge buttons and its X "
+                      "and Y move it." % (name, max(0, x), max(0, y)))
+
     def _crack_float(self, cell):
         """SPEC.md 137.58.61: the `float` statements whose cells take in CELL -> [(line, tile only)]"""
         a = self.doc.analysis()
@@ -3944,6 +4069,7 @@ class App(object):
 
     def _hide_fix(self):
         self.fixbar.pack_forget()
+        self.fix_all_b.pack_forget()
         self.fix = None
         self.fix_src = (None, None)
 
@@ -4002,7 +4128,49 @@ class App(object):
             self.fix_b.pack(side="right", padx=6, before=self.fix_l)
         else:
             self.fix_b.pack_forget()
+        w_ = self.noocc_warning(err) if err else None
+        stale = self.stale_noocc() if w_ is not None and w_.get("kind") == "noocclude-stale" else {}
+        if len(stale) > 1:
+            n = sum(len(v) for v in stale.values())
+            self.fix_all_b.config(text="Remove all %d stale nooccludes (%d cell%s)" % (
+                len(stale), n, "" if n == 1 else "s"))
+            self.fix_all_b.pack(side="bottom", anchor="e", padx=6, pady=(2, 0), before=self.fix_l)
+        else:
+            self.fix_all_b.pack_forget()
         self.fixbar.pack(side="top", fill="x", before=self.probs)
+
+    def stale_noocc(self):
+        """SPEC.md 137.58.63: every stale noocclude note of the last check or picture of the text as it stands ->
+        {its statement's line: the cells it names that do nothing}"""
+        ws = []
+        for got in (self.check, self.pic):
+            if got and got.get("text") == self.doc.text():
+                ws += (got.get("result") or got.get("meta") or {}).get("warnings") or []
+        out = {}
+        for w in ws:
+            if w.get("kind") == "noocclude-stale" and w.get("cells") and w.get("stmt"):
+                out.setdefault(int(w["stmt"]), set()).update(tuple(k) for k in w["cells"])
+        return out
+
+    def do_fix_all_stale(self):
+        """SPEC.md 137.58.63: every stale noocclude's idle cells taken out, ONE undo step and one build - the last
+        line first, so a statement split into several lines moves none still to come"""
+        stale = self.stale_noocc()
+        self._hide_fix()
+        if not stale:
+            return
+        n = sum(len(v) for v in stale.values())
+
+        def go():
+            with self.doc.group("remove every stale noocclude"):
+                for ln in sorted(stale, reverse=True):
+                    self.doc.noocclude_without(ln, stale[ln])
+            return True
+        self.sel, self.sels = None, []
+        self.hl_noocc = None
+        if self._edit(go) is not None:
+            self._msg("Removed %d stale noocclude cell%s from %d line%s (one undo step)" % (
+                n, "" if n == 1 else "s", len(stale), "" if len(stale) == 1 else "s"))
 
     def _fit_fix(self):
         w = self.fixbar.winfo_width() - 30 - (self.fix_b.winfo_reqwidth() + 12 if self.fix_b.winfo_manager() else 0)
@@ -4643,6 +4811,7 @@ class App(object):
             self._gap_say("")
         self.occ.draw(c)
         self.kitv.draw(c)
+        self._draw_art_sel(c)                   # SPEC.md 137.58.65
         self._draw_blends(c, "iso")
         self._draw_noocc(c, "iso")
 
@@ -4831,6 +5000,13 @@ class App(object):
             return
         cell = self._cell_at(e)
         self.hilite = self.hl_noocc = None
+        if self.view.get() != "plan" and self.tool.get() != "erase":
+            art = self._art_at(e)                       # SPEC.md 137.58.65: ART is the topmost layer - picked
+            if art is not None and art != self.sel:     # first, over the void too; clicked again, what is
+                self.here = None                        # under it
+                self.select(art)
+                self.last_click = cell
+                return
         if cell is None:
             return
         a = self.doc.analysis()
