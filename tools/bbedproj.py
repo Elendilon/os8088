@@ -1086,6 +1086,32 @@ class Document(object):
                     self.insert(code)
         return add, remove, refused
 
+    def noocclude_without(self, line, cells):
+        """SPEC.md 137.53.1: the fix of a noocclude warning - CELLS taken out of the ONE `noocclude` statement on
+        LINE (no other is touched, so their comments and order stay), as one undo step: what is left written as
+        the fewest `noocclude rect` / `noocclude tile` lines at its place (its comment kept on the first); nothing
+        left, the line goes. -> the cells taken out"""
+        src = self.analysis()["src"]
+        if src is None:
+            raise EditError("the course does not lay out, so no noocclude can be changed")
+        have = next((set(cs) for cs, ln in src.noocc if ln == line), None)
+        if have is None:
+            raise EditError("line %d is not a noocclude statement any more" % line)
+        out = {tuple(c) for c in cells} & have
+        if not out:
+            return set()
+        left = have - out
+        codes = ["noocclude %s" % ("tile %d %d" % (x0, y0) if (x1 - x0, y1 - y0) == (1, 1)
+                                   else "rect %d %d %d %d" % (x0, y0, x1, y1)) for x0, y0, x1, y1 in _rects(left)]
+        with self.group("noocclude: %d cell%s out of line %d" % (len(out), "" if len(out) == 1 else "s", line)):
+            if not codes:
+                self.remove(line)
+            else:
+                self.set_statement(line, codes[0])
+                for k, code in enumerate(codes[1:]):
+                    self.insert(code, after=line + k)
+        return out
+
     WAY_ERR = re.compile(r"way \((-?\d+), (-?\d+)\) is on a (WALL|VOID) tile")
 
     def relocate_ways(self, reach=4, tries=40):
