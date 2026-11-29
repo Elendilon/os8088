@@ -157,7 +157,16 @@ bonanzawide.
   on KEEP. Held back because it reported after the final build started;
   `bonanzablocks` was not run and the `vcolent` red arm's anchor in
   `tests/bonanza_ring.py` must be re-made.
-- The sound and camera pass: its agent had no commit when the session ended.
+- `bz_exitchk` off the key map (`docs/plans/bonanza-pass2-patches/misc-exitchk-keymap.patch`,
+  on 3ab8de3): Alt+Enter's edge read from the `OSAPI_KEY_MAP` copy instead
+  of `os88alt_edge`'s far call (a new `OS88ALT_MAPONLY` guard in
+  `apps/os88alt.inc`). `os88alt_edge` measured 650 clocks a frame; about 60
+  predicted after, not re-measured. Image -14 bytes. Equal under unicorn
+  over 611 frames with random keys. Held back because it reported after the
+  final build started. Built and reverted by the same agent, unmeasured: a
+  camera rest path (predicted -500 on at-rest frames, +30 bytes), the
+  speaker fold only when dirty (-250, -43 bytes), a byte-wide sound event
+  sum (-68).
 
 Findings worth building next (all measured at 3ab8de3 unless marked):
 
