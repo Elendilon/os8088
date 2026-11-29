@@ -361,6 +361,13 @@ C apps/bonanza/bonanza.asm bz_vbseg     # the three balls' converted copies on t
                                          # desktop before the bracket, read by every frame's
                                          # blits through DS, and freed by bz_vdrop as the
                                          # bracket returns - inside the launch's one call
+X apps/bonanza/bonanza.asm op:BZ_P_TEST # the BZDEV build's TEST part's CODE (SPEC.md 137.26.6.2),
+                                         # far-called through bz_tfp: bz_tget fetches it once at
+                                         # bz_entry and takes its code alias into bz_tfp + 2, held
+                                         # for the instance. A measuring build only (never shipped);
+                                         # as the VGA and shell parts, declaring it needs an
+                                         # OP_ONMOVE hook BONANZA does not assemble, and a CS on
+                                         # the stack across a call that can claim is a wrong return
 X apps/bonanza/bonanza.asm op:BZ_P_SHELL # the shell part's CODE, far-called through
                                          # bz_shfp (its op_cseg word cached) and held
                                          # while the face is up, dropped before any
