@@ -109,7 +109,7 @@ bz_fline:
     mov [bz_fy], ax
     shl bx, 1
     jmp [cs:bz_ftab + bx]
-bz_ftab:    dw bz_lhead, bz_l1, bz_l2, bz_l3, bz_l4, bz_l5, bz_l6
+bz_ftab:    dw bz_l0, bz_l1, bz_l2, bz_l3, bz_l4, bz_l5, bz_l6
 %if ($ - bz_ftab) / 2 != BZ_NLINE
  %error "MAIN is seven lines - no scorecard, whatever the courses (SPEC.md 137.26.8)"
 %endif
@@ -131,15 +131,8 @@ bz_redraw:
     ret
 
 ; ---- MAIN's builders: each draws its line at [bz_fy] and steps it -------------
-; MAIN's line 0 (BZ_LHEAD): a refused replay's reason (SPEC.md 137.12.8,
-; 137.14.7.2), else the title - RESULTS's line 0, the title always
-bz_lhead:
-    mov si, bz_s_err3
-    cmp byte [bz_err], 3
-    je bz_lline
-    mov si, bz_s_err4
-    cmp byte [bz_err], 4
-    je bz_lline
+; MAIN's line 0 (BZ_LHEAD): the title - RESULTS's line 0 too (a replay of
+; another build's log is played, not refused, SPEC.md 137.14.7.8: no reason)
 bz_l0:
     mov si, bz_s_title
 ; SI's string as a whole line
@@ -899,8 +892,6 @@ BZS bz_s_flags, ' flags '
 BZS bz_s_clamp, '20:00+'
 BZS bz_s_err,   'The full screen mode was refused'
 BZS bz_s_err2,  "The window's display changed"
-BZS bz_s_err3,  "Another course's log"
-BZS bz_s_err4,  "Other physics' log"
 BZS bz_s_cgar,  'CGA frames '
 BZS bz_s_hercr, 'Herc frames '
 BZS bz_s_vgar,  'VGA frames '
@@ -964,8 +955,6 @@ BZ_FIT 6m, 1 + bz_s_mhint_n
 BZ_FIT 6f, 1 + BZ_CRS_NAMEW + 1 + BZ_TIMEW + bz_s_secs_n + 1 + 12
 BZ_FIT 6l, 1 + BZ_CRS_NAMEW + 1 + BZ_TIMEW + bz_s_secs_n + bz_s_estop_n + bz_s_falls_n + 4 + bz_s_flags_n + 3
 BZ_FIT 6t, 1 + BZ_CRS_NAMEW + 1 + BZ_TIMEW + bz_s_secs_n + bz_s_etime_n + bz_s_falls_n + 4 + bz_s_flags_n + 3
-BZ_FIT 0e, 1 + bz_s_err3_n
-BZ_FIT 0p, 1 + bz_s_err4_n
 BZ_FIT r2, 1 + bz_s_hercr_n + 5 + bz_s_disp_n + 5 + bz_s_hz_n + 5
 BZ_FIT r3, 1 + bz_s_meas_n
 BZ_FIT r3d, 1 + bz_s_dmeas_n + BZ_CRS_NAMEW + 1 + BZ_TIMEW + bz_s_secs_n + bz_s_trunc_n

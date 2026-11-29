@@ -10,8 +10,9 @@
 ;                      log, step, identity and goal test (bz_mode >= 2) and a
 ;                      benchmark for bz_meas and the results (bit 0)
 ;   bz_fs       byte   1 while the bracket is up (mode set .. the loop's end)
-;   bz_err      byte   0; 1 the mode was refused; 2 the display changed under us;
-;                      3 a replay's log is another course's (SPEC.md 137.12.8)
+;   bz_err      byte   0; 1 the mode was refused; 2 the display changed under us
+;                      (3 and 4, a replay of another course's or physics' log,
+;                      are gone: such a log plays, SPEC.md 137.14.7.8)
 ;   bz_herc     byte   0 CGA, 1 Hercules
 ;   bz_S        word   the SHOWN start address, words, < 4096: (W*bz_R0 + bz_c0)
 ;                      mod 4096, written by bz_flip at bz_tf in the same frame
