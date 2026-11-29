@@ -5072,8 +5072,11 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
     clock and along y on each of the three columns behind it (the cell's middle and 4 gu either side), over every
     floor of the reach from 4 cells before the clock to 4 after (but a `noocclude` cell, SPEC.md 137.53), composited
     by the records.  -> [(clock number, its cell, positions that meet its face, of them positions where the ball
-    is drawn OVER a face pixel (the rule's composite: no ghost), the longest run of positions meeting the face with
-    EVERY lit pixel laid over)]; refused (CourseError) past BOUND - the owner's one ball length"""
+    is drawn OVER a face pixel of its GEOMETRY (the rule's composite: no ghost), the longest run of positions
+    meeting the face with EVERY lit pixel laid over, positions drawn over only its PAINT)]; a `ball-hidden`
+    warning past BOUND - the owner's one ball length.  PAINT is what a frame draws as a shadow is, with no top
+    (the shadow on the tile; KITE's `sock` arms, LODE's `cart` track and trestle, a beacon's or the heap's
+    glints: 137.18.5.2's art, drawn so on purpose) - a ball behind it is drawn over it, as over any paint"""
     out = []
     zr = {}
     noocc = getattr(c, "noocc", None) or frozenset()
@@ -5088,8 +5091,9 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
             continue
         else:
             face = set(p["face_pix"])
+        geo = face if arts else p.get("face_geo", face)
         (cx_, cy_) = p["at"]
-        met = over = worst = 0
+        met = over = worst = povr = 0
         for ax in (0, 1):
             for back in (1, 2, 3):
                 for off in (4, 8, 12):
@@ -5111,8 +5115,11 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
                             continue
                         met += 1
                         hid, mine = _arch_laid(c, px, py, (gx >> 4) + (gy >> 4), z, False, own=(cx_ + cy_, face))
-                        if any(q not in hid and c.pic[q[1]][q[0]] != lit[q] for q in on):
+                        drawn = [q for q in on if q not in hid and c.pic[q[1]][q[0]] != lit[q]]
+                        if any(q in geo for q in drawn):
                             over += 1
+                        elif drawn:
+                            povr += 1
                         # (wholly hidden BY the clock: with its pixels, and not without them - a ball a wall in
                         # front hides anyway is the picture's, as it was before the clock was an occluder)
                         run = run + 1 if all(q in hid for q in lit) and not all(q in hid - mine for q in lit) else 0
@@ -5122,7 +5129,7 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
                               "in a row, past one ball length (%d: SPEC.md %s)" % (
                                   c.fname, p["line"], "gate art" if arts else "clock", cx_, cy_, worst, bound,
                                   "137.41.12 A8" if arts else "137.18.5.4"), "ball-hidden")
-        out.append((p.get("num"), p["at"], met, over, worst))
+        out.append((p.get("num"), p["at"], met, over, worst, povr))
     return out
 
 
@@ -15522,6 +15529,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                     if keyed and (x, y) in ftops:
                         cv.sbuf[y][x], cv.tbuf[y][x] = sC, ftops[(x, y)]
                 p["face_pix"] = shown_
+                p["face_geo"] = {xy for xy in shown_ if xy in ftops}    # (its GEOMETRY: clock_vis's "over")
                 p["face_art"] = clock_art = set(face)
                 clock_seen = set(shown_)
             else:
@@ -15749,6 +15757,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     # each pose's, tagged; the gate's flags take every pose's rule.  _hack tlocc False: the cut from the rest
     # picture alone (--selfcheck's red arm, the defect it closes)
     tlrep = None
+    tl_occ = set()                                  # (the cells only a POSE's rule flags OCC: item 5 reads them)
     tl_plates = [p for p in props if p["kind"] == FK_TILT]
     if tl_plates and cutocc and hack.get("tlocc", True):
         def _render_pose(sw_, pose_):
@@ -15777,6 +15786,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             for c_, n_ in laid_.items():
                 if n_:
                     cells[c_][3] |= FL_OCC
+                    tl_occ.add(c_)
             t2_ = dict(tiles)
             t2_.update(tl_tiles(tl_plates[k_]["sw"], pose_))
             occg_ = _occg(tlreach, bb_, x0, y0, t2_, {**slabcells, **topz} if topz else slabcells,
@@ -15784,6 +15794,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             for c_, n_ in occg_.items():
                 if n_:
                     cells[c_][3] |= FL_OCC | FL_OCCG
+                    tl_occ.add(c_)
         per_row, per_block = {}, {}
         for r in records:
             per_row[r["brow"]] = per_row.get(r["brow"], 0) + 1
@@ -16194,6 +16205,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     #                                               dither: CUMULATIVE (137.11.4.2), the dither ORed into them after
     c.dithered = not hack.get("no_dither")
     c.laid, c.worst, c.occg = laid, worst, occg
+    c.tl_occ = frozenset(tl_occ)                    # SPEC.md 137.42.15: OCC from a see-saw pose's rule alone
     c.wprice = wp                                  # SPEC.md 137.11.4.2: the window's worst price
     c.millpass = millpass                          # SPEC.md 137.12.19: each windmill's must-draw frame's pass
     c.fshow = fshow if cutocc else None             # SPEC.md 137.28.6: the SHOW rule's bound, None off
@@ -33501,7 +33513,8 @@ def _w4_cases():
     C = _W4C
     many = lambda st, n: "".join(st % (5 + k % 8, 5 + k // 8 * 2) for k in range(n))
     return [
-        ("par given twice", C + "par 5\npar 6\n", "par given twice"),
+        ("limit given twice", C + "limit 5\nlimit 6\n", "limit given twice"),   # (was `par` twice: par is
+        #                                       refused outright since wave 7, so that case matched its own name)
         ("par 10 (wave 7: refused)", C + "par 10\n", "par is refused since wave 7"),
         ("limit 4", C + "limit 4\n", "limit takes whole seconds"),
         ("limit 1000", C + "limit 1000\n", "limit takes whole seconds"),
@@ -35157,20 +35170,23 @@ def _ground_checks(courses, res):
 def _w5_budget(courses, res):
     """item 12 (SPEC.md 137.15.12.3): the `target` statement and the budget"""
     import copy
-    peak = next((c for c in courses if c.name == "PEAK"), None)
-    if peak is not None and peak.src.target:
-        cc = copy.copy(peak)
-        cc.src = copy.copy(peak.src)
-        cc.target, cc.src.target = 30, (30, peak.src.target[1])
-        # (SPEC.md 137.27.5: the 1.5x line is REPORTED, never refused - PEAK as a 30 s course, over it, is
-        # accepted and its note says OVER; the red arm, the refusal put back, fails this)
+    # (SPEC.md 137.27.5: the 1.5x line is REPORTED, never refused - the shipped course with the most LZ4 bytes,
+    # as a 30 s course, over it, is accepted and its note says OVER; the red arm, the refusal put back, fails
+    # this.  It was PEAK until 2026-11-29: the kit as its LZ dictionary took PEAK to 9024 bytes, under the 30 s
+    # line of 9412, and the item then failed for want of a course over the line, not for a refusal)
+    big = max((c for c in courses if c.src.target), key=lambda c: (packed_len(c.stored), c.name), default=None)
+    if big is not None:
+        cc = copy.copy(big)
+        cc.src = copy.copy(big.src)
+        cc.target, cc.src.target = 30, (30, big.src.target[1])
         try:
             n_ = check_budget(cc, 1)
             got, ok_ = budget_note(cc, n_), n_ is not None and "OVER 1.5x" in budget_note(cc, n_)
         except CourseError as e:
             got, ok_ = "refused: %s" % e, False
-        res.append(("12 reported, not refused (137.27.5): PEAK as a 30 s course (its %d LZ4 bytes over the 1.5x "
-                    "line of %d) - %s" % (packed_len(peak.stored), budget_cap(30), got), ok_))
+        res.append(("12 reported, not refused (137.27.5): %s, the course with the most LZ4 bytes, as a 30 s course "
+                    "(its %d LZ4 bytes against the 1.5x line of %d) - %s" % (
+                        big.name, packed_len(big.stored), budget_cap(30), got), ok_))
     first = _first_text()
     for what, text, want in (("target 45", _swap(first, "target 30", "target 45"), "target takes 30, 60 or 90"),
                              ("target given twice", first + "target 60\n", "target given twice")):
@@ -35909,9 +35925,13 @@ def _split_cases():
         ("a chamfer whose cuts overlap", S + "floor box 4 8 26 30 chamfer 3 flat 0\n", "overlap"),
         ("half takes a side", S + "floor half middle tile 12 12 flat 0\n", "half takes up, down, left or right"),
         ("quarter takes an edge", S + "floor quarter up tile 12 12 flat 0\n", "quarter takes n, e, s or w"),
+        # (SPEC.md 137.58.62: the two sunk walls WARN, `wall`, and build.  The quarter's cell was (12, 12), the
+        # start's: refused in build_tiles it was refused before the start's split cell was looked at, and as a
+        # warning the start's refusal came first - so it is (13, 13), _wall_low_cases' cell, whose 0.5 is the
+        # accepted twin of this 0)
         ("a wall quarter above none of its floors (the one across its line included)",
-         S + "floor quarter e tile 12 12 flat 1\nwall quarter n tile 12 12 flat 0\n",
-         "is not above any floor beside it"),
+         S + "floor quarter e tile 13 13 flat 1\nwall quarter n tile 13 13 flat 0\n",
+         "wall (13, 13) is not above any floor beside it", None, "wall"),
         ("the start on a split cell", _swap(S, "start 12 12", "start 11 12"), "the start on cell (11, 12)"),
         ("a way on a split cell", S + "way 11 12\n", "a way on cell (11, 12)"),
         ("a pad on a split cell", S + "pad steel 11 12\n", "a pad on cell (11, 12)"),
@@ -35924,7 +35944,7 @@ def _split_cases():
         ("two floor surfaces in one split cell", S + "surface ice box 5 7 15 23\n", "two surfaces"),
         ("a wall half above none of its floors (the one across its diagonal included)",
          S + "wall half left tile 12 6 flat 0.5\n",
-         "is not above any floor beside it"),
+         "wall (12, 6) is not above any floor beside it", None, "wall"),
     ]
 
 
@@ -36835,12 +36855,18 @@ def _split_checks(res, t):
     """SPEC.md 137.24.11's `bonanzacourse` items on THE SPLIT COURSE (stories D1.1 - D1.4): the refusals, the
     normalisation, items 3 - 6 on halves, the reader's refusals of a bad pair, the stored form with D, the
     down half's key, and the shipped courses untouched"""
-    for what, text, want in _split_cases():
+    for case in _split_cases():
+        what, text, want = case[:3]
+        if len(case) > 4:                           # (SPEC.md 137.58.62: a WARNED case, by its kind)
+            fired, msg = _warned_case(what, text, want, {"no_finish": True}, case[4])
+            res.append(("2 warned (137.24.4, 137.58.62, `%s`): %s%s" % (case[4], what,
+                                                                       "" if fired else " -- got: " + msg), fired))
+            continue
         try:
             compile_course(text, fname="<%s>" % what, _hack={"no_finish": True})
             fired, msg = False, "compiled"
         except CourseError as e:
-            fired, msg = want in str(e), str(e)
+            fired, msg = _refused_by(want, e, what), str(e)
         res.append(("2 refused (137.24.4): %s%s" % (what, "" if fired else " -- got: " + msg), fired))
     c = compile_course(_SPLIT, "<SPLIT>", _hack={"no_finish": True})
     nsp = sum(1 for v in c.tiles.values() if isinstance(v, Split))
@@ -37259,9 +37285,16 @@ def _course_items(c, k, res, t):
             cl[3] |= FL_OCC
         res.append(("5 %s negative control: cell (%d, %d)'s OCC cleared is caught at its fractional-height line"
                     % (tag, rc.wx, rc.wy), caught))
-    occ_ok = all(bool(v[3] & FL_OCC) == bool(c.laid.get(k_, 0)) for k_, v in c.cells.items()
-                 if v[2] & 15 != KIND_WALL)
-    res.append(("5 %s: OCC set exactly on the cells some position of which lays a record" % tag, occ_ok))
+    # (SPEC.md 137.42.15: a see-saw's PER-POSE cut flags OCC where a pose's rule lays a record - a cell the rest
+    # picture's positions never lay one in: CASTL's (20, 17), two cells off its plate's end.  Until 2026-11-29
+    # this item held OCC to the rest picture's laid cells alone and failed CASTL on every tree since its see-saw)
+    tlo = getattr(c, "tl_occ", frozenset())
+    occ_bad = sorted(k_ for k_, v in c.cells.items() if v[2] & 15 != KIND_WALL
+                     and bool(v[3] & FL_OCC) != bool(c.laid.get(k_, 0) or k_ in tlo))
+    res.append(("5 %s: OCC set exactly on the cells some position of which lays a record (%d of them by a see-saw "
+                "pose's rule alone, 137.42.15)%s" % (tag, len(tlo - {k_ for k_, n_ in c.laid.items() if n_}),
+                                                     " -- not so at %s" % occ_bad[:6] if occ_bad else ""),
+                not occ_bad))
     if first_laid is not None:
         r, px, py, sb, z, air, cl_ = first_laid
         old = r["s"]
@@ -37430,6 +37463,28 @@ def _sc_crosscommit(X, res):
                         " -- DIFFER: %s" % diff), not diff))
 
 
+def _refused_by(want, e, what):
+    """a refusal case's verdict: WANT in the refusal's words with the case's own file name, "<WHAT>", taken out
+    (a case named for its refusal matched itself whatever refused it: the guard's no-open-edge and see-saw
+    cases did so from 137.58.62 to the fix, refused for a course with no finish and a family not named)"""
+    return want in str(e).replace("<%s>" % what, "")
+
+
+def _warned_case(what, text, want, hack, kind):
+    """SPEC.md 137.58.62: a case the compile WARNS for and builds - compiled NOT strict, -> (fired, what it got):
+    a `KIND` warning whose words hold WANT (WANT None: the control, no `KIND` warning at all)"""
+    try:
+        c = compile_course(text, fname="<%s>" % what, _hack=hack, strict=False)
+    except CourseError as e:
+        return False, "refused: " + str(e)
+    ws = [w["msg"].replace("<%s>" % what, "") for w in c.warnings if w["kind"] == kind]
+    if want is None:
+        return not ws, "%d `%s` warning%s%s" % (len(ws), kind, "" if len(ws) == 1 else "s",
+                                               (": " + ws[0]) if ws else "")
+    return any(want in m for m in ws), "built; its warnings: %s" % (
+        "; ".join("%s: %s" % (w["kind"], w["msg"]) for w in c.warnings) or "none")
+
+
 def _sc_grammar(X, res, part=(0, 1)):
     """--selfcheck's section `grammar` (selfcheck(): a fork of its state after the compile).  PART (k, n):
     the k-th of n contiguous slices of its cases, in their order (SC_SPLIT: the parallel run's spread)"""
@@ -37444,11 +37499,16 @@ def _sc_grammar(X, res, part=(0, 1)):
         if not mine():
             continue
         what, text, want = case[:3]
+        if len(case) > 4:                           # (SPEC.md 137.58.62: a WARNED case, by its kind)
+            fired, msg = _warned_case(what, text, want, case[3], case[4])
+            res.append(("2 warned (137.58.62, `%s`)%s: %s%s" % (case[4], "" if want else ", none", what,
+                                                              "" if fired else " -- got: " + msg), fired))
+            continue
         try:
             compile_course(text, fname="<%s>" % what, _hack=case[3] if len(case) > 3 else None)
             fired, msg = False, "compiled"
         except CourseError as e:
-            fired, msg = want in str(e), str(e)
+            fired, msg = _refused_by(want, e, what), str(e)
         res.append(("2 refused: %s%s" % (what, "" if fired else " -- got: " + msg), fired))
     for case in _wave3_cases():
         if not mine():
@@ -37458,7 +37518,7 @@ def _sc_grammar(X, res, part=(0, 1)):
             compile_course(text, fname="<%s>" % what, _hack=case[3] if len(case) > 3 else None)
             fired, msg = False, "compiled"
         except CourseError as e:
-            fired, msg = want in str(e), str(e)
+            fired, msg = _refused_by(want, e, what), str(e)
         res.append(("2 refused (wave 3): %s%s" % (what, "" if fired else " -- got: " + msg), fired))
     # wave 8 (SPEC.md 137.19.10): SLOW lanes are unbounded a window, and a course has more than 16 lanes -
     # each case COMPILES (the controls above are the same posts counted FAST, refused)
@@ -37511,7 +37571,7 @@ def _sc_grammar(X, res, part=(0, 1)):
             compile_course(text, fname="<%s>" % what)
             fired, msg = False, "compiled"
         except CourseError as e:
-            fired, msg = want in str(e), str(e)
+            fired, msg = _refused_by(want, e, what), str(e)
         res.append(("2 refused (wave 4): %s%s" % (what, "" if fired else " -- got: " + msg), fired))
     if mine():                                      # SPEC.md 137.14.4.1.3: springs have no cap of their own
         try:                                        # (stateless: a record each, read on contact)
@@ -37897,8 +37957,11 @@ def _wind_checks(res):
     # the updraft in the FINISH's reach (137.34.5): a goal ledge 6 units over the start, past every Hop, boost and
     # bounce, a `lift` thermal at its foot.  finish_reach_rule proves the goal as the model reaches it (rubber
     # rolled onto the fan, the arrows held toward the ledge); the red arm `nowindreach` (no carry in the closure)
-    # refuses it; and so does a push the course's ball cannot ride (rubber at 16, under G), which the model
-    # does not climb either
+    # leaves it BEYOND the closure; and so does a push the course's ball cannot ride (rubber at 16, under G),
+    # which the model does not climb either.  (Since 137.22.6.3, 2026-11-25, a finish beyond the closure with no
+    # clock in place is NOT refused - the clocks are blamed only for what they wall off - but named in the
+    # rule's verdict, "beyond the closure's reach"; until this item read that verdict it wanted a refusal there
+    # and failed on every tree since)
     fr = ('course W "w"\nwidth 64\norigin 224\nuses wind\nfloor rect 4 8 10 12 flat 2\nfloor rect 4 4 10 8 flat 8\n'
           'goal rect 6 5 8 6 flat 8\nstart 5 10\nprop blower 7 8 face up region 6 8 8 9 strength %d top 7 lift\n')
     got = {}
@@ -37908,10 +37971,11 @@ def _wind_checks(res):
             if arm == "nowindreach":
                 _CHECKS_OFF.add("windreach")
             try:
-                finish_reach_rule(cf)
-                got[(stg, arm)] = "reached"
+                v_ = finish_reach_rule(cf)
+                got[(stg, arm)] = "beyond the closure" if "beyond the closure's reach" in v_ else \
+                    "reached" if re.search(r": all \d+ finish cells? reachable", v_) else v_
             except CourseError as e:
-                got[(stg, arm)] = "refused" if "cannot be reached" in str(e) else str(e)
+                got[(stg, arm)] = "refused: %s" % e
             finally:
                 _CHECKS_OFF.discard("windreach")
         q = Physics(cf, play=True).poke(7, 10)
@@ -37926,8 +37990,9 @@ def _wind_checks(res):
                     got[(40, "shipped")], "finishes" if got[(40, "model")] else "does NOT finish",
                     got[(40, "nowindreach")], got[(16, "shipped")],
                     "finishes" if got[(16, "model")] else "does not finish"),
-                got[(40, "shipped")] == "reached" and got[(40, "model")] and got[(40, "nowindreach")] == "refused"
-                and got[(16, "shipped")] == "refused" and not got[(16, "model")]))
+                got[(40, "shipped")] == "reached" and got[(40, "model")]
+                and got[(40, "nowindreach")] == "beyond the closure"
+                and got[(16, "shipped")] == "beyond the closure" and not got[(16, "model")]))
 
 
 def _sc_wind(X, res):
@@ -39324,12 +39389,19 @@ def _clockocc_checks(res, courses, _hack=None):
                     for (x, y) in p["face_pix"] if (x, y) not in sh)
         met = sum(v[2] for v in c.clock_vis)
         over = sum(v[3] for v in c.clock_vis)
+        povr = sum(v[5] for v in c.clock_vis)
+        # (the bound is the `ball-hidden` warning's, so a clock the course ACCEPTS it for - CASTL's (39, 30), the
+        # owner's design, 2026-11-29 - is held to it no more than the compile holds it)
+        acc = {tuple(w["cell"]) for w in getattr(c, "warnings", ()) if w["kind"] == "ball-hidden" and w["accepted"]
+               and w.get("cell")}
         res.append(("17 %s: every clock's face keyed at its cell (SPEC.md 137.18.5.4)%s" % (
             c.name, "" if keyed else " -- a face pixel NOT keyed"), keyed))
         res.append(("17 %s: a ball rolled behind a clock is laid under it: at %d positions meeting a face, %d drawn "
-                    "over one; wholly hidden by a clock at most %s gu in a row (the bound %d)" % (
-                        c.name, met, over, ", ".join("%d" % v[4] for v in c.clock_vis), CLOCK_HIDE),
-                    met > 0 and over == 0 and all(v[4] <= CLOCK_HIDE for v in c.clock_vis)))
+                    "over its geometry (%d over its paint only, the art's: reported); wholly hidden by a clock at "
+                    "most %s gu in a row (the bound %d%s)" % (
+                        c.name, met, over, povr, ", ".join("%d" % v[4] for v in c.clock_vis), CLOCK_HIDE,
+                        "; `accept ball-hidden` at %s" % ", ".join("(%d, %d)" % a for a in sorted(acc)) if acc else ""),
+                    met > 0 and over == 0 and all(v[4] <= CLOCK_HIDE or tuple(v[1]) in acc for v in c.clock_vis)))
 
 
 def _clock_shadow(p, x0, y0):
@@ -39501,7 +39573,8 @@ def _sc_clockocc(X, res):
     """--selfcheck's section `clockocc` (SPEC.md 137.18.5.4): item 17 on the shipped courses, and its red arms"""
     _clockocc_checks(res, X.courses)
     for what, hack, want in (
-            ("the clock left a MARK, unkeyed (a ball behind drawn over it)", {"clocknoocc": True}, "drawn over one"),
+            ("the clock left a MARK, unkeyed (a ball behind drawn over it)", {"clocknoocc": True},
+             "drawn over its geometry"),
             ("the visibility bound at 1 position", {"clockvisb": True}, "WHOLLY hidden")):
         r_ = []
         try:
@@ -40184,11 +40257,22 @@ def _mill_gate_src(texts=None, _red=False):
     if top is None or not top < writes[0][1] < top + 40:
         return "bz_ogate's write is not at the head of bz_mkboxes"
     head = [ln.strip() for ln in ls[top + 1:writes[0][1]] if ln.strip()]
-    read = sorted(set(re.findall(r"\[(bz_\w+)", " ".join(head))))
-    want = ["bz_R0n", "bz_air", "bz_fcnt", "bz_lsh", "bz_nbr", "bz_pokd", "bz_wtop"]
-    if read != want:
-        return "bz_mkboxes reads %s before it writes bz_ogate, not %s: the gate is the ball's cell alone" % (
-            ", ".join(read), ", ".join(want))
+    # (2026-11-29, c90249f67's speed pass: bz_mkboxes' head now also decides NO SLAB - bz_pidx read, bz_pov
+    # written - before the gate, so the gate is the block from its `mov ah, BZ_FOCC` to its write: what that
+    # block reads is the whole of the gate's inputs, AL and AH both loaded inside it, and nothing the props'
+    # walk chose is read anywhere in the head)
+    bad = sorted(set(re.findall(r"\[(bz_\w+)", " ".join(head))) & {"bz_must", "bz_mustp", "bz_ctype", "bz_cln"})
+    if bad:
+        return "bz_mkboxes reads %s before it writes bz_ogate: the gate is the ball's cell alone" % ", ".join(bad)
+    g0 = max((i for i, ln in enumerate(head) if ln == "mov ah, BZ_FOCC"), default=None)
+    if g0 is None:
+        return "bz_mkboxes' gate does not start at `mov ah, BZ_FOCC` (its AH, the flag it tests, loaded there)"
+    gate = head[g0:]
+    read = sorted(set(re.findall(r"\[(bz_\w+)", " ".join(gate))))
+    want = ["bz_air", "bz_fcnt", "bz_nbr", "bz_pokd"]
+    if read != want or "mov al, [bz_nbr + BZN_C + 3]" not in gate or any(re.match(r"call\b", ln) for ln in gate):
+        return "bz_mkboxes' gate reads %s before it writes bz_ogate, not %s (AL from the centre cell's flags, no " \
+               "call): the gate is the ball's cell alone" % (", ".join(read), ", ".join(want))
     ov = code.get("bzvideo.inc", [])
     o = next((i for i, ln in enumerate(ov) if ln == "bz_occ:"), None)
     if o is None or [ln.strip() for ln in ov[o + 1:o + 4]] != ["cmp byte [bz_ogate], 0", "jne .gate", "ret"]:
@@ -41810,20 +41894,27 @@ _GGAP = ('course G "g"\nwidth 64\nfloor rect 4 8 9 13 flat 4\nfloor rect 10 6 12
 
 
 def _guard_cases():
-    """SPEC.md 137.35.1's refusals, each a string here (the ones a designer would make: there is no floor to stand
-    on, nothing to rail, a floor that moves, the height, the grammar)"""
+    """SPEC.md 137.35.1's refusals and (since 137.58.62) its WARNINGS, each a string here (the ones a designer
+    would make: there is no floor to stand on, nothing to rail, a floor that moves, the height, the grammar).  A
+    warned case is (what, text, a substring of the warning, its hack, the warning's KIND): _sc_grammar compiles it
+    NOT strict and wants that kind's warning, and the part built (137.58.62: it lays no rail, never refused)"""
     G = _GBASE
+    NF = {"no_finish": True}                        # (the base course has no finish: a warning is the compile's end)
+    GS = G.replace("width 64\n", "width 64\nuses seesaw\n")
     return [
-        ("a guard naming no floor", G + "guard tile 20 20\n", "its shape holds no floor"),
+        ("a guard naming no floor", G + "guard tile 20 20\n", "its shape holds no floor", NF, "guard"),
         ("a guard on a floor with no open edge (walls all round)", G + "wall rect 3 7 15 8 flat 6\n"
          "wall rect 3 11 15 12 flat 6\nwall rect 3 8 4 11 flat 6\nwall rect 14 8 15 11 flat 6\nguard rect 4 8 14 11\n",
-         "no open edge"),
+         "no open edge", NF, "guard"),
         ("a guard's side on a TALLER wall (its face the rail)", G + "wall rect 4 7 14 8 flat 6\n"
-         "guard rect 4 8 14 9 side -y\n", "no edge on its -y side, only 10 beside a wall at or above it"),
+         "guard rect 4 8 14 9 side -y\n", "no edge on its -y side, only 10 beside a wall at or above it", NF, "guard"),
         ("a guard's side on a wall at the floor's own height (a curb over a lower path)", G + "wall rect 4 7 14 8 "
-         "flat 4\nfloor rect 4 5 14 7 flat 0\nguard rect 4 8 14 9 side -y\n", "beside a wall at or above it, none lower"),
-        ("a rail beside a see-saw's plate", G + "seesaw 6 11 8 13 along y pivot 3\nguard rect 4 8 14 11 side +y\n",
-         "beside a see-saw's plate"),
+         "flat 4\nfloor rect 4 5 14 7 flat 0\nguard rect 4 8 14 9 side -y\n", "beside a wall at or above it, none lower",
+         NF, "guard"),
+        ("a rail beside a see-saw's plate", GS + "seesaw 6 11 8 13 along y pivot 3\nguard rect 4 8 14 11 side +y\n",
+         "beside a see-saw's plate", NF, "guard"),
+        ("the control: that rail with `side` left off, which leaves the plate's edge open (no guard warning)",
+         GS + "seesaw 6 11 8 13 along y pivot 3\nguard rect 4 8 14 11\n", None, NF, "guard"),
         ("a guard rail 1 unit high (under rubber's boost)", G + "guard rect 4 8 14 11 height 1\n",
          "a guard rail is 1.5 - 3.0 units"),
         ("a guard with a side that is no side", G + "guard rect 4 8 14 11 side +z\n", "guard takes a floor's shape"),
