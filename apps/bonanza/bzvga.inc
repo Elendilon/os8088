@@ -76,9 +76,9 @@ BZV_PSIZE   equ 2 * (BZV_CR + BZV_CS + BZV_CG) ; [bz_vbseg]'s bytes
  %error "the balls' copies: whole 5-byte rows, a paragraph each, one segment (137.46.5)"
 %endif
 
-; BZ_VCALL n - vector n of the held part (bz_vprep set its segment)
+; BZ_VCALL n - vector n of the held part: its far pointer in bz_vfp's table,
+; which bz_vprep fills (137.46.6) - one CALL FAR, no store of the offset first
 %macro BZ_VCALL 1
-    mov word [bz_vfp], BZV_VEC + BZV_VECB * (%1)
-    call far [bz_vfp]
+    call far [bz_vfp + 4 * (%1)]
 %endmacro
 %endif

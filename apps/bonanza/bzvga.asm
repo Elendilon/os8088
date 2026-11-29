@@ -331,10 +331,18 @@ bzv_row:
     push es
     mov es, [bz_vseg]
     mov si, ax                  ; SI = L
-    mov dx, BZV_P
-    mul dx
-    add ax, bx
-    mov di, ax                  ; DI = P L + c0 (mod 64K)
+    shl ax, 1                   ; P L = 44 L (mod 64K, as the MUL's low word)
+    shl ax, 1
+    mov di, ax
+    shl ax, 1
+    add di, ax
+    shl ax, 1
+    shl ax, 1
+    add di, ax
+%if BZV_P != 44
+ %error "bzv_row's shifts are P = 44"
+%endif
+    add di, bx                  ; DI = P L + c0 (mod 64K)
     mov ax, si
     shr ax, 1
     shr ax, 1
@@ -397,179 +405,19 @@ bzv_row:
     loop .p1
     jmp .out
 ; the body: cell k's map entry at [BX + 2 k], its line's byte at the entry +
-; BP (DS: BP alone would address SS), to ES:DI ascending
+; BP, to ES:DI ascending - a MOVSB (the speed pass, 137.46.15: 18 clocks where
+; the load through DS:BP+SI and the STOSB were 29)
 %if BZV_W != 42
  %error "the row body below is 42 cells: BZV_W's"
 %endif
-
-.r0:
-    mov si, [bx + 0]
-    mov al, [ds:bp + si]
-    stosb
-.r1:
-    mov si, [bx + 2]
-    mov al, [ds:bp + si]
-    stosb
-.r2:
-    mov si, [bx + 4]
-    mov al, [ds:bp + si]
-    stosb
-.r3:
-    mov si, [bx + 6]
-    mov al, [ds:bp + si]
-    stosb
-.r4:
-    mov si, [bx + 8]
-    mov al, [ds:bp + si]
-    stosb
-.r5:
-    mov si, [bx + 10]
-    mov al, [ds:bp + si]
-    stosb
-.r6:
-    mov si, [bx + 12]
-    mov al, [ds:bp + si]
-    stosb
-.r7:
-    mov si, [bx + 14]
-    mov al, [ds:bp + si]
-    stosb
-.r8:
-    mov si, [bx + 16]
-    mov al, [ds:bp + si]
-    stosb
-.r9:
-    mov si, [bx + 18]
-    mov al, [ds:bp + si]
-    stosb
-.r10:
-    mov si, [bx + 20]
-    mov al, [ds:bp + si]
-    stosb
-.r11:
-    mov si, [bx + 22]
-    mov al, [ds:bp + si]
-    stosb
-.r12:
-    mov si, [bx + 24]
-    mov al, [ds:bp + si]
-    stosb
-.r13:
-    mov si, [bx + 26]
-    mov al, [ds:bp + si]
-    stosb
-.r14:
-    mov si, [bx + 28]
-    mov al, [ds:bp + si]
-    stosb
-.r15:
-    mov si, [bx + 30]
-    mov al, [ds:bp + si]
-    stosb
-.r16:
-    mov si, [bx + 32]
-    mov al, [ds:bp + si]
-    stosb
-.r17:
-    mov si, [bx + 34]
-    mov al, [ds:bp + si]
-    stosb
-.r18:
-    mov si, [bx + 36]
-    mov al, [ds:bp + si]
-    stosb
-.r19:
-    mov si, [bx + 38]
-    mov al, [ds:bp + si]
-    stosb
-.r20:
-    mov si, [bx + 40]
-    mov al, [ds:bp + si]
-    stosb
-.r21:
-    mov si, [bx + 42]
-    mov al, [ds:bp + si]
-    stosb
-.r22:
-    mov si, [bx + 44]
-    mov al, [ds:bp + si]
-    stosb
-.r23:
-    mov si, [bx + 46]
-    mov al, [ds:bp + si]
-    stosb
-.r24:
-    mov si, [bx + 48]
-    mov al, [ds:bp + si]
-    stosb
-.r25:
-    mov si, [bx + 50]
-    mov al, [ds:bp + si]
-    stosb
-.r26:
-    mov si, [bx + 52]
-    mov al, [ds:bp + si]
-    stosb
-.r27:
-    mov si, [bx + 54]
-    mov al, [ds:bp + si]
-    stosb
-.r28:
-    mov si, [bx + 56]
-    mov al, [ds:bp + si]
-    stosb
-.r29:
-    mov si, [bx + 58]
-    mov al, [ds:bp + si]
-    stosb
-.r30:
-    mov si, [bx + 60]
-    mov al, [ds:bp + si]
-    stosb
-.r31:
-    mov si, [bx + 62]
-    mov al, [ds:bp + si]
-    stosb
-.r32:
-    mov si, [bx + 64]
-    mov al, [ds:bp + si]
-    stosb
-.r33:
-    mov si, [bx + 66]
-    mov al, [ds:bp + si]
-    stosb
-.r34:
-    mov si, [bx + 68]
-    mov al, [ds:bp + si]
-    stosb
-.r35:
-    mov si, [bx + 70]
-    mov al, [ds:bp + si]
-    stosb
-.r36:
-    mov si, [bx + 72]
-    mov al, [ds:bp + si]
-    stosb
-.r37:
-    mov si, [bx + 74]
-    mov al, [ds:bp + si]
-    stosb
-.r38:
-    mov si, [bx + 76]
-    mov al, [ds:bp + si]
-    stosb
-.r39:
-    mov si, [bx + 78]
-    mov al, [ds:bp + si]
-    stosb
-.r40:
-    mov si, [bx + 80]
-    mov al, [ds:bp + si]
-    stosb
-.r41:
-    mov si, [bx + 82]
-    mov al, [ds:bp + si]
-    stosb
+%assign bzv_k 0
+%rep BZV_W
+.r %+ bzv_k:
+    mov si, [bx + 2 * bzv_k]
+    add si, bp
+    movsb
+ %assign bzv_k bzv_k + 1
+%endrep
 .r42:
     ret
 .rtab:
@@ -595,104 +443,102 @@ bzv_row:
 ; BZV_COL - the entering column [bz_ccol], every line of the NEW window
 ; ([bz_R0n] on, BZV_H of them), before the start address (137.46.4 rule 1):
 ; the gutter's cells, off the glass.  A plane at a time, a block's lines from
-; one map entry, its eight UNROLLED (displacements, no per-line test: 44.6k
-; clocks a column looped, 137.46.12).  Preserves nothing (DS, ES the
-; package's again).
+; one map entry, its eight UNROLLED and entered at the first block's line (no
+; per-line test: 44.6k clocks a column looped, 137.46.12) - each a MOVSB, the
+; other plane's byte stepped over and the card's line added (the speed pass,
+; 137.46.15: 29 clocks a line where a load and a store by displacement were
+; 38).  Preserves nothing (DS, ES the package's again).
 ; =============================================================================
+BZV_CKB     equ 4               ; a line's bytes in the chain below
 bzv_col:
     mov es, [bz_vseg]
     mov ax, [bz_R0n]            ; L
     mov bx, [bz_ccol]
-    push ax
-    mov dx, BZV_P
-    mul dx
-    add ax, bx
-    mov di, ax                  ; DI = P L + c
-    pop ax
     mov dx, ax
-    and dx, 7                   ; DL = j, the first line's in its block
+    shl ax, 1                   ; P L = 44 L (mod 64K, as the MUL's low word)
+    shl ax, 1
+    mov di, ax
+    shl ax, 1
+    add di, ax
+    shl ax, 1
+    shl ax, 1
+    add di, ax
+%if BZV_P != 44
+ %error "bzv_col's shifts are P = 44"
+%endif
+    add di, bx                  ; DI = P L + c
+    mov ax, dx
+    and dx, 7                   ; DX = j, the first line's in its block
     shr ax, 1
     shr ax, 1
     and al, 0feh                ; AX = 2 (L >> 3)
     xchg ax, si
     mov si, [bz_mrow + si]
     shl bx, 1
-    add si, bx                  ; SI = its map entry
-    mov bp, [bz_rowb]           ; BP = a block row's map bytes
+    add bx, si                  ; BX = its map entry
+    mov cx, dx                  ; CX = the blocks, (j + H + 7) / 8: the last
+    add cx, BZV_H + 7           ; whole (137.46.12: at most 7 lines past the
+    shr cx, 1                   ; window's foot, off the glass, rewritten
+    shr cx, 1                   ; when they enter as rows)
+    shr cx, 1
+    mov si, [bz_rowb]           ; SI = a block row's map bytes
     push ds
     mov ds, [bz_mseg]
+    shl dx, 1                   ; DX = 2 j: the first line's word in its block
     mov ax, 0102h
-    xor dh, dh                  ; DH = the plane's byte
     call .plane
+    inc dx                      ; ...and its plane 1 byte
     mov ax, 0202h
-    inc dh
     call .plane
     pop ds
     push ds
     pop es
     retf
-.plane:                         ; AX = the map mask, DL = j, DH = the plane
+.plane:                         ; AX = the map mask, DX = 2 j + the plane, SI =
+    push bx                     ; the map's step, BX = the first block's entry,
+    push cx                     ; CX = the blocks, DI = the first line's byte
+    push dx
     push si
     push di
     push dx
-    push dx
     mov dx, 3c4h
     out dx, ax
-    pop dx
-    mov al, dl                  ; the first block entered at its line j: DI
-    mov ah, BZV_P               ; back to where its line 0 would be
-    mul ah
-    sub di, ax
-    mov cl, dl                  ; CX = the blocks, (j + H + 7) / 8: the last
-    xor ch, ch                  ; whole (137.46.12: at most 7 lines past the
-    add cx, BZV_H + 7           ; window's foot, off the glass, rewritten
-    shr cx, 1                   ; when they enter as rows)
-    shr cx, 1
-    shr cx, 1
-    mov bl, dl
-    xor bh, bh
-    shl bx, 1
-    mov ax, [cs:.tab + bx]      ; the entry, line j
-    mov dl, dh
-    xor dh, dh                  ; DX = the plane's byte of a line
-    mov bx, [si]
-    add bx, dx
-    jmp ax
+    pop ax                      ; AX = 2 j + the plane
+    mov dx, ax
+    and dx, 1                   ; DX = the plane's byte of a line
+    push si                     ; (the map's step)
+    mov si, ax
+    and si, 0eh
+    shl si, 1                   ; BZV_CKB bytes a line of the chain
+    add si, .k0
+    xchg ax, si                 ; AX = the entry, line j; SI = 2 j + the plane
+    add si, [bx]                ; SI = the first line's byte
+    mov bp, sp
+    xchg ax, [bp]               ; AX = the map's step; the entry, for the RET
+    mov bp, BZV_P - 1           ; BP = the card's line, less the byte laid
+    ret                         ; (into the chain, at line j)
 .k0:
-    mov al, [bx + 0]
-    mov [es:di + 0 * BZV_P], al
+    movsb
+    inc si
+    add di, bp
 .k1:
-    mov al, [bx + 2]
-    mov [es:di + 1 * BZV_P], al
-.k2:
-    mov al, [bx + 4]
-    mov [es:di + 2 * BZV_P], al
-.k3:
-    mov al, [bx + 6]
-    mov [es:di + 3 * BZV_P], al
-.k4:
-    mov al, [bx + 8]
-    mov [es:di + 4 * BZV_P], al
-.k5:
-    mov al, [bx + 10]
-    mov [es:di + 5 * BZV_P], al
-.k6:
-    mov al, [bx + 12]
-    mov [es:di + 6 * BZV_P], al
-.k7:
-    mov al, [bx + 14]
-    mov [es:di + 7 * BZV_P], al
-    add di, 8 * BZV_P
-    add si, bp
-    mov bx, [si]
-    add bx, dx
+%rep 7
+    movsb
+    inc si
+    add di, bp
+%endrep
+    add bx, ax                  ; the next block row's entry, its line 0
+    mov si, [bx]
+    add si, dx
     dec cx
     jnz .k0
-    pop dx
     pop di
     pop si
+    pop dx
+    pop cx
+    pop bx
     ret
-.tab:   dw .k0, .k1, .k2, .k3, .k4, .k5, .k6, .k7
+    times -((.k1 - .k0) != BZV_CKB) db 0    ; (a negative count fails: a line is BZV_CKB bytes)
 
 ; =============================================================================
 ; BZV_BOXW - box SI (a descriptor: +0 x0 world column, +2 y0 world line, +4 w
@@ -700,38 +546,62 @@ bzv_col:
 ; time in raster order (137.46.4 rule 5): each line's even bytes to plane 0,
 ; its odd to plane 1 - no conversion (137.46.5).  A later box overlapping an
 ; earlier one writes the same bytes again (the CGA's band skip is a saving,
-; not a rule).  ONE BODY A WIDTH (1 - 4 words), unrolled: per line the map
-; mask twice and a `movsb` / `inc si` a byte, the buffer's and the card's
-; steps folded into four adds (V1's measure: 785 clocks a line looped, the
-; bar 500).  All kept.
+; not a rule).  ONE BODY A WIDTH (1 - 4 words), unrolled, and ONE MAP MASK A
+; LINE (the speed pass, 137.46.15): the sequencer's index is set to the map
+; mask once a box and each change is a byte to 3C5h.  The lines go in pairs:
+; the first plane 0 left to right, then plane 1 right to left (DF set); the
+; second plane 1 right to left - no change of plane or direction between the
+; two lines - then plane 0 left to right.  So a line changes the plane once
+; where it changed it twice, and nothing steps back over a line.  Every byte
+; a line holds is on the card before the next line's first.  All kept.
 ; =============================================================================
-%macro BZV_BWL 1                ; a line of %1 words, the loop round its box
-.w%1:
-    mov ax, 0102h
-    out dx, ax
- %rep %1
-    movsb
-    inc si
- %endrep
-    sub si, 2 * %1 - 1          ; back to the line's first odd byte
-    sub di, %1
-    mov ax, 0202h
-    out dx, ax
- %rep %1
-    movsb
-    inc si
- %endrep
- %if 8 - 2 * %1 - 1 == -1
+%macro BZV_BWH 2                ; half a line of %1 words: %2 = 0 left to right
+ %rep %1                        ; (SI at the plane's first byte), 1 right to
+    movsb                       ; left (DF set, SI at its last): a byte, and
+  %if %2                        ; the other plane's stepped over
     dec si
- %else
-    add si, 8 - 2 * %1 - 1      ; the buffer's next line
+  %else
+    inc si
+  %endif
+ %endrep
+%endmacro
+%macro BZV_BWL 1                ; %1 words a line, the loop round its box: AL =
+.w%1:                           ; plane 0's mask (set), AH plane 1's, BX = 8 +
+    BZV_BWH %1, 0               ; 2 w, CX = P + w.  Plane 0, on from the
+    xchg al, ah                 ; line's first byte...
+    out dx, al
+    dec si                      ; ...plane 1, back from its last odd byte
+    dec di
+    std
+    BZV_BWH %1, 1
+    dec bp
+    jz .done
+    add si, bx                  ; the next line's last odd byte: plane 1, back
+    add di, cx
+    BZV_BWH %1, 1
+    xchg al, ah
+    out dx, al
+    inc si                      ; ...and plane 0, on from its first byte
+    inc di
+    cld
+    BZV_BWH %1, 0
+ %if %1 == 3
+    inc si                      ; the next line's first byte: 8 - 2 w on
+    inc si
+ %elif %1 < 3
+    add si, 8 - 2 * %1
  %endif
-    add di, BZV_P - %1          ; the card's
+    add di, BZV_P - %1
     dec bp
     jnz .w%1
-    jmp .done
+    jmp .even
 %endmacro
 bzv_boxw:
+    ; STKBALANCE-OK: the `push cx` / `ret` after the setup is the entry into
+    ; this routine's own body for the box's width (.w1 - .w4, out of .wtab),
+    ; not a return: no register is left free to jump through.  Every body runs
+    ; on to .even or .done and the pops below, at the depth of the eight
+    ; pushes; no static walk follows a computed entry (bz_frun's case).
     push ax
     push bx
     push cx
@@ -742,27 +612,49 @@ bzv_boxw:
     push es
     mov es, [bz_vseg]
     mov ax, [si + 2]
-    mov dx, BZV_P
-    mul dx
-    add ax, [si]
-    mov di, ax                  ; DI = the box's first byte on the card
+    shl ax, 1                   ; P y0 = 44 y0 = 4 y0 + 8 y0 + 32 y0 (mod 64K, as
+    shl ax, 1                   ; the MUL's low word)
+    mov di, ax
+    shl ax, 1
+    add di, ax
+    shl ax, 1
+    shl ax, 1
+    add di, ax
+%if BZV_P != 44
+ %error "bzv_boxw's shifts are P = 44"
+%endif
+    add di, [si]                ; DI = the box's first byte on the card
     mov bx, [si + 4]            ; BX = w
     mov bp, [si + 6]            ; BP = h
     mov si, [si + 8]            ; SI = the buffer
-    mov dx, 3c4h
     or bp, bp
     jz .done
     dec bx
     cmp bx, 3
     ja .done                    ; (w 1 - 4: a box is BZ_BOXW words at most)
+    mov dx, 3c4h
+    mov ax, 0102h               ; the index stays the map mask's: plane 0
+    out dx, ax
+    inc dx                      ; DX = 3C5h, the map mask itself
+    mov ax, 0201h               ; AL = the plane set, AH the other
     shl bx, 1
-    jmp [cs:.wtab + bx]
+    mov cx, [cs:.wtab + bx]
+    push cx
+    shr bx, 1                   ; BX = w - 1
+    lea cx, [bx + BZV_P + 1]    ; CX = P + w: the card's step between a pair's lines
+    shl bx, 1
+    add bx, 10                  ; BX = 8 + 2 w: the buffer's
+    ret                         ; (the body, by its width)
 .wtab:      dw .w1, .w2, .w3, .w4
     BZV_BWL 1
     BZV_BWL 2
     BZV_BWL 3
     BZV_BWL 4
+.even:
+    xchg al, ah                 ; (the map mask left plane 1's, as an odd number
+    out dx, al                  ; of lines leaves it - and as it always was)
 .done:
+    cld                         ; (a box of an odd number of lines ends going back)
     pop es
     pop bp
     pop di
@@ -787,10 +679,52 @@ bzv_boxw:
 ; =============================================================================
 bzv_blit:
     push si
+    mov bp, bx                  ; BP = the flags' and the distance
+    ; THE WHOLE SPRITE INSIDE THE BOX, from the converted copy - what a ball's
+    ; own box holds (the speed pass, 137.46.15; the CGA's own fast path,
+    ; bz_blit): four compares and the destination, no bss - where the clip
+    ; below stores and reloads imin, kmin and the row's words for a sprite
+    ; that has none to clip.  Anything else falls to the clip with AX, DX, DI
+    ; and BP as they came.
+    mov bx, ds
+    cmp bx, [bz_bseg]
+    je .gen                     ; (the dissolve's CGA rows: converted as laid)
+    mov bx, ax
+    sub bx, [si + 2]            ; y - y0: the sprite's first line in the box
+    jl .gen
+    mov cx, [si + 6]
+    sub cx, bx
+    cmp cx, dx
+    jl .gen                     ; (its foot is under the box's)
+    mov cx, [bz_px]
+    shr cx, 1
+    shr cx, 1
+    shr cx, 1
+    sub cx, [si]                ; px / 8 - x0: its first word in the box's lines
+    jl .gen
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1                   ; x 8, the buffer's stride
+    add bx, cx
+    add bx, cx
+    add cx, 3                   ; its three words inside the box's w
+    cmp cx, [si + 4]
+    ja .gen
+    add bx, [si + 8]            ; BX = the buffer's word under row 0, word 0
+    push bx                     ; (.spark's)
+    call .src                   ; SI = the mask's row 0, BX = the frame's distance
+    pop di
+    push di
+    push ds
+    mov ds, [bz_vbseg]
+    or bx, bx
+    jz .sh3
+    jmp .r3
+.gen:
+    mov bx, bp
+    and bx, 7fffh
     mov [bz_bly], ax
     mov [bz_blm], di
-    mov bp, bx                  ; BP = the flags' and the distance
-    and bx, 7fffh
     ; rows i in [imin, imax): AX + i inside [y0, y0 + h)
     mov cx, [si + 2]
     sub cx, ax
@@ -862,40 +796,10 @@ bzv_blit:
     jne .copy
     jmp .conv
 .copy:
-    ; the converted copy: its base + 16 + (o - 16) / 5 * 6, the frame BX / 5 * 6
-    push dx                     ; (the rows laid)
-    mov ax, [bz_blm]
-    sub ax, 16
-    xor dx, dx
-    mov cx, 5
-    div cx
-    mov cx, ax
-    shl ax, 1
-    add ax, cx
-    shl ax, 1                   ; 6 (o - 16) / 5
-    add ax, 16
-    mov si, ax
-    mov ax, bx
-    xor dx, dx
-    mov cx, 5
-    div cx
-    mov bx, ax
-    shl ax, 1
-    add bx, ax
-    shl bx, 1                   ; BX = the frame's distance, 6-byte rows
-    mov al, [bz_mat]
-    xor ah, ah
-    shl ax, 1
-    shl ax, 1                   ; 4 m: the material's pair in bzv_cbase
-    test byte [bz_px], 4
-    jz .c0
-    inc ax
-    inc ax                      ; ...its copy 1
-.c0:
-    xchg ax, bx
-    mov bx, [cs:bzv_cbase + bx]
-    xchg ax, bx
-    add si, ax                  ; SI = mask row 0 in [bz_vbseg]
+    push di                     ; the converted copy: the mask's row 0 and the
+    mov di, [bz_blm]            ; frame's distance in it
+    call .src
+    pop di
     mov ax, [bz_imin]           ; ...row imin, word kmin
     mov cx, ax
     shl ax, 1
@@ -905,7 +809,6 @@ bzv_blit:
     mov ax, [bz_kmin]
     shl ax, 1
     add si, ax
-    pop dx
     mov cx, [bz_bw]
     push ds
     mov ds, [bz_vbseg]
@@ -976,6 +879,70 @@ bzv_blit:
 .laid:
     pop ds
     jmp .spark
+
+; .src - DI = a mask's row 0 in the CGA ball part, BP = the frame's distance
+; and the flags (bz_blit's BX) -> SI = that row in the converted copy the
+; material and px & 4 say, in [bz_vbseg]; BX = the frame's distance there (0:
+; none).  An offset o is 16 + (o - 16) 6 / 5 in a copy and a distance d is 6 d
+; / 5: each a DIV, so the last one asked for is KEPT with its answer - the
+; shadow's mask, the ball's mask and the frame's distance each in a pair of
+; words of bz_vck, which a frame's two or three boxes ask for again and a
+; resting or steadily rolling ball asks for frame after frame.  A pair is a
+; pure function's value, so a stale one is still right; the zeroed bss holds
+; 0 -> 0, the distance's own answer, and no mask's offset is 0.  Clobbers AX,
+; CX, DI; keeps DX, BP.
+.src:
+    mov bx, bz_vck              ; the shadow's pair (no frame)...
+    mov ax, bp
+    and ax, 7fffh
+    jz .sk
+    mov bx, bz_vck + 4          ; ...or the ball's
+.sk:
+    cmp di, [bx]
+    je .sm
+    mov [bx], di
+    push ax
+    lea ax, [di - 16]
+    call .six
+    add ax, 16
+    mov [bx + 2], ax
+    pop ax
+.sm:
+    mov si, [bx + 2]
+    or ax, ax
+    jz .sf                      ; (the distance 0: none)
+    cmp ax, [bz_vck + 8]
+    je .sd
+    mov [bz_vck + 8], ax
+    call .six
+    mov [bz_vck + 10], ax
+.sd:
+    mov ax, [bz_vck + 10]
+.sf:
+    mov bl, [bz_mat]
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1                   ; 4 m: the material's pair in bzv_cbase
+    test byte [bz_px], 4
+    jz .s0
+    inc bx
+    inc bx                      ; ...its copy 1
+.s0:
+    add si, [cs:bzv_cbase + bx] ; SI = mask row 0 in [bz_vbseg]
+    mov bx, ax
+    ret
+; AX = a multiple of 5 -> AX = 6 AX / 5.  Clobbers CX
+.six:
+    push dx
+    xor dx, dx
+    mov cx, 5
+    div cx
+    mov cx, ax
+    shl ax, 1
+    add ax, cx
+    shl ax, 1
+    pop dx
+    ret
 
 ; THE DISSOLVE's copies, CGA rows of 5 bytes in the package ([bz_blm] the
 ; mask's row 0, BX on to the frame's): each word of copy (px & 4) / 4 made
@@ -1604,6 +1571,17 @@ BZV_TLA     equ 14              ; the pan's look-ahead (its extension's)
     add [di + 2], dx
     mov bx, ax
     sub bx, [di]                ; BX = rel, the ball in the display
+    cmp word [di + 4], 0        ; AT REST IN THE ZONE, the step 0 (the speed
+    jne .mgn                    ; pass, 137.46.15): what REST does there -
+    cmp bx, [cs:si + BZV_TZL]   ; the step's decay, the brake and the move,
+    jl .mgn                     ; each of 0 - is nothing, and the zone is
+    cmp bx, [cs:si + BZV_TZR]   ; inside the hard margins, so nothing else
+    jg .mgn                     ; runs: the axis is done
+    ret
+%if BZV_ZXL < BZV_MX || BZV_ZXR > 320 - BZV_MX || BZV_ZYL < BZV_MY || BZV_ZYR > 200 - BZV_MY
+ %error "bzv_cam's rest return: the dead zone must lie inside the hard margins"
+%endif
+.mgn:
     mov dx, -1                  ; THE HARD MARGINS: a ball past one is
     cmp bx, [cs:si + BZV_TMLO]  ; panned to (or tracked, if it already is
     jl .mg                      ; that way)

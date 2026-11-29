@@ -5712,10 +5712,10 @@ RED_WANT.update(RED_CAM_WANT)
 
 # THE VGA's CARD (SPEC.md 137.46, plan V3): its red arms, each on the VGA alone
 REDS.update({
-    # the column's entry table with its first two swapped: a column from a block's line 0 enters at line 1
-    "vcolent": [("bzvga.asm", ".tab:   dw .k0, .k1, .k2, .k3, .k4, .k5, .k6, .k7",
-                 ".tab:   dw .k1, .k0, .k2, .k3, .k4, .k5, .k6, .k7    ; RED vcolent")],
-    # the row's entry table with its first two swapped: a whole row enters at its second cell
+    # the column's chain entered a line late (its entry .k0 + BZV_CKB j made .k1 + BZV_CKB j): a column from
+    # a block's line j enters at line j + 1
+    "vcolent": [("bzvga.asm", "    add si, .k0\n", "    add si, .k1                 ; RED vcolent\n")],
+    # the row's entry table with its first two swapped: a whole row (k0 = 42 - CX = 0) enters at its second cell
     "vrowent": [("bzvga.asm", "    dw .r0, .r1, .r2", "    dw .r1, .r0, .r2")],
     # the pel pan never set: the display's x0 kept, the card showing whole columns
     "vpan": [("bzgame.inc", "    mov al, [bz_vpan]           ; the display's panning (137.46.10)\n",
