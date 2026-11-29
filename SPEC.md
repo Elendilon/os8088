@@ -303569,3 +303569,79 @@ under the crack, and nothing on the crack's own page said so.
 - **The check** is `tools/bbedcopymove.py` section 10, in the real window under Xvfb. FIRST has a crack on a
   front-edge cell. Ticking the box writes the float, the course builds, and the crack stays selected and shows
   ticked. Unticking it takes the float out.
+
+#### 137.58.62 Nothing undone behind the author's back; a selection raised as one; what only looks odd warns (the owner, 2026-11-29)
+
+The owner: *"it seems like every 2 clicks in the builder something 'refuses' and undoes a change, or blocks a
+build, when it could handle it smarter or warn because the thing doesn't actually break anything ... trying to
+select and lower a segment of the course (blocked because of guardrails? And because of walls? First try to be
+smart here, but then just warn; if a wall is 'not above something beside it' then great; that can be valid."*
+
+**The rule.** The builder refuses only what cannot be built or played: the compiler cannot write the part, or the
+ball provably cannot finish. Everything else is a WARNING in the problems list, with its cells, and a fix button
+where the fix is obvious. And even a refusal never takes the author's edit back:
+
+- **An edit is kept** (`App._edit`). One that leaves the course refused where it was not before stays in the
+  course. The banner says why in plain words, its button is *Undo this change* (`_undo_banner`: one step back,
+  only while the course is still the text that edit left), and the problems list shows the error red. This
+  replaces "That change was undone" and *Keep it anyway* (137.58.38's "new error" test still decides when the
+  banner shows). The same holds for a shape's *Try it* the picture's full compile refuses seconds later
+  (`ShapeEditor.picture_refused`: kept, selected, the banner), for a map edit (`MapPane.edit`) and for a part
+  past the grid with no room to move the course over.
+- **The cheap check collects warnings** (`bbedproj.analyse`'s `warnings`, the layout's `_visual` findings, as
+  the compile collects them), so a warning never refuses an edit. The problems list shows them at once and drops
+  the duplicate when the full check reports (`_wkey`: the words without the file name). An edit that adds one
+  says so in the status line.
+
+**Raise and lower a selection** (the inspector's *Raise -1 -0.5 +0.5 +1* and *Set*, `multi_height`):
+
+- **One plan, one write.** `App.height_plan` works the whole change out on the course as it stands and writes it
+  as ONE `set_many`, so no half-way state exists to be checked; the course is checked once, after.
+- **Every absolute height moves.** `bbedproj.raised_toks`: a floor's, wall's or goal's `flat` and both ends of its
+  `ramp`, water's `top` and `bed`, a pit's lip, a hump's base, a chute's way heights, a tube's `body` (one, or
+  one a leg). Every other height in the grammar is relative to the floor under it (a rail's, a float's, a
+  blower's top, a mouth, an archway's clearance) and follows by itself.
+- **What stands on a selected floor moves with it** (137.58.34's riders): a part wholly on its cells, ground laid
+  wholly over it later in the file (a floor tile, a wall, water), a tube with both ends on it.
+- **The smart half** (`_walls_kept_up`): a part RAISED past a wall that walled it off (a floor, a chute between
+  its curbs) would leave that wall sunk under every floor it touches. Such a wall, one the plan would sink, not
+  sunk before, beside a cell the plan raises, goes up with it, by the most its raised neighbours move.
+- **Then it warns.** A wall still left under the floors beside it (lowered alone, say) is a `wall` warning; a
+  rail whose side no longer faces a drop is a `guard` warning with *Remove this guard rail*.
+- **On the owner's LODE** (its live copy, 2026-11-29): the SIRENS' bridge and the slag gallery, selected by an
+  area touching them, lowered by 1 and by 0.5 and raised by 1 - each one edit, kept, no error, no warning. A scan
+  of 1,032 area selections across the course (3 x 3, 6 x 3 and 8 x 6 areas, every 4 cells, each way) raised and
+  lowered: no edit undone; 16 leave a refusal, all of them the gantry's posts raised so its hanging magnets'
+  ceiling passes the part's signed byte (kept, marked, explained).
+
+**What changed in the compiler** (each found by asking why the refusal was added; none changes the part of a course
+that compiled before - those courses never met them):
+
+| refusal until now | now | why it was there, and why it is safe |
+|---|---|---|
+| a wall above none of the floors beside it (137.10.3) | `wall` warning | it protected the picture (nothing shows the ball where it stops); the wall is a column at every height either way |
+| a guard whose shape holds no floor; one with nothing to rail (137.35.1) | `guard` warning, lays no rail | it lays nothing; the fix removes the line |
+| a guard `side` beside a see-saw's plate | `guard` warning, that edge left open | as without `side` |
+| a gate or bridge nothing opens; a plate or key that opens nothing (137.41.7) | `channel` warning | a gate nothing opens stays shut, a wall to the route and to NO TRAP; a plate that opens nothing does nothing |
+| over 256 occluder masks at every cut (137.15.5) | the compile bands the course itself, `masks` warning | the ONE table is full and the part has a second form for exactly that, a table a band (137.52), which the guest reads on the same path. Tried only after 137.49.5's re-cuts fail, finest cut first, so a course that built before is untouched. It costs the bands' tables in bytes; the fix writes `masks banded`, which makes it the course's own. `src.mbands` 0 (no line) is the mark |
+
+**Kept as refusals**, because they guard the game: a hanging magnet's ceiling outside its signed byte (the
+message names the cell; the explanation says lower the post or Undo), two keys on one channel and a gate on the
+start, a BAND past 256 masks, the grammar, ramp rates past the physics model's limits, heights off the part's
+range, a solid cell outside 3 .. 252, the start off a flat floor, a way on a wall or the void, NO TRAP when asked
+(137.58.24), and `--strict` or a course's own `strict` (the new kinds take `accept`). `float floats nothing`
+stays as 137.58.38 decided it. `--selfcheck` runs strict, so its refusal cases for the softened rules still
+refuse there, by the warning's words.
+
+**The check** is the `bbedit` row's item 31 (`tests/unit/t_bbedit.py`, `refusals_check`): LODE's bridge and
+gallery by -1, -0.5 and +1; a floor raised past its wall taking it up; the wall lowered alone warning, the compile
+warning and `--strict` refusing; a rail with nothing to rail warning and its fix; a wall tile riding its floor;
+`raised_toks` on every height-bearing statement and on three relative ones; the gantry raised past its byte kept,
+marked and undone by the banner; a course banded by the compile (its switch, on a small course) carrying
+the `masks` warning, whose fix writes `masks banded` and quiets it; a shape's refused Try it kept. The
+owner's LODE as it stood (290 - 296 masks at every cut) BUILDS with the builder's default (NO TRAP off, 58 s),
+banded, with the `masks` warning; NO TRAP on, it is refused for a softlock from the start (line 209),
+a real one. Items 18 and 30 now expect KEPT edits. Red by hand
+(2026-11-29), each red: `_visual` raising for `wall` or `guard` again, `_edit` undoing again (items 18, 30, 31),
+no riders, `picture_refused` undoing again, the guard's fix gone, water left out of `raised_toks`, the cheap check
+without `_VWARN`, `_walls_kept_up` doing nothing, and `vis_settle` without the `masks` warning.

@@ -550,6 +550,24 @@ def refusals_check():
     app._undo_banner()
     if app.doc.text() != lode:
         bad.append("refusals: the banner's Undo did not take the gantry back")
+    # (6b) a course the compile bands itself (the owner's LODE needs 290 - 296 masks at every cut; here the
+    # compile's own switch on a small course): src.mbands 0, a `masks` warning, the part's O stored banded, and the
+    # warning's fix writing `masks banded` - after which the course is banded by its own line and does not warn
+    c = B.compile_course(SUNK.replace("flat 6", "flat 8"), "m.bbc", occluders=False, _hack={"automband": True})
+    mw = [w for w in c.warnings if w["kind"] == "masks"]
+    if getattr(c.src, "mbands", None) != 0 or not mw:
+        bad.append("refusals: a course banded by the compile: mbands %r, warnings %r" % (
+            getattr(c.src, "mbands", None), [w["kind"] for w in c.warnings]))
+    else:
+        d = E.Document(SUNK.replace("flat 6", "flat 8"), "m.bbc")
+        fx = W.fix_for(mw[0]["msg"], None, d)
+        if not fx or "masks banded" not in fx[0]:
+            bad.append("refusals: no fix for the compile's banding: %r" % (fx and fx[0]))
+        else:
+            fx[1](d)
+            c2 = B.compile_course(d.text(), "m.bbc", occluders=False)
+            if "masks banded" not in d.text() or not c2.src.mbands or any(w["kind"] == "masks" for w in c2.warnings):
+                bad.append("refusals: `masks banded` written: %r" % [w["kind"] for w in c2.warnings])
     # (7) the shape editor's Try it the full rules refuse is KEPT (it was undone a few seconds later)
     base = B._W3W + "wall tile 7 13 flat 17\nfloor tile 7 14 flat 16\ntube launch 7 12 7 14 speed 0 384 300\n"
     tube_ln = B._W3W.count("\n") + 3

@@ -5338,6 +5338,9 @@ def masks_banded(d):
 WHOLE_FIXES = [
     (r"occluder masks, over the 256 a 4-byte record's mask byte names", "Give each band its own mask table "
      "(masks banded)", lambda d, ln, m: masks_banded(d)),
+    # SPEC.md 137.58.62: the compile banded the course itself - the same line written makes it the course's own
+    (r"so the compile gave each band its own table", "Write `masks banded` (the course's own)",
+     lambda d, ln, m: masks_banded(d)),
 ]
 
 
