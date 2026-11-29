@@ -295470,7 +295470,7 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
 
 | decision | chosen | why (the owner's, 2026-11-17, unless marked) |
 |---|---|---|
-| what the kit holds | every block and every mask at least **3** courses hold (`KIT_MIN`), and **every FIELD table** any course holds (the F library) | the report's small kit (its section 1.2: 3.4x on today's courses) plus the library its section 5 recommends |
+| what the kit holds | every block and every mask at least **2** courses hold (`KIT_MIN`; **3** until 2026-11-29, 137.37.15), and **every FIELD table** any course holds (the F library) | the report's small kit (its section 1.2: 3.4x on today's courses) plus the library its section 5 recommends; the re-cut at 2 the owner's of 2026-11-29: *"we have plenty of RAM; the kit could grow quite a bit and still be fine"* |
 | how a course names a piece | a BITMAP of the kit's pieces, one a class (`B`, `K`, `F`), in a new stored form, 8 `KITREF` | the report's explicit variant (1.1): no change to the decoder, the parts standard or the claim layout |
 | where the pieces live in RAM | COPIED into the course's own part at its load, at the head of their section, in kit order; the course's own pieces after them | 0 clk a frame and a step: the RAM form's layout is today's. Referenced in place is refused (the report's 3.1: +40 - 55% on every writer's word) |
 | the kit in RAM | **HELD for the session**, never dropped after the copy | the high-water mark (137.37.5); fetched once, before the first course |
@@ -295498,7 +295498,8 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
   TRIAL being a test course now; no test course, the owner's rule of
   2026-11-18; until then BENCH, SHAPE and PITS were in it too)
   WITHOUT the kit (`_hack` `nokit`), and keeps:
-  - **B**: every block at least `KIT_MIN` = 3 of them hold, the black block
+  - **B**: every block at least `KIT_MIN` = 2 of them hold (3 until the
+    re-cut of 2026-11-29, 137.37.15), the black block
     first (every course's block 0, 137.10.4);
   - **K**: every mask on the same rule;
   - **F**: every FIELD table any of them holds (the F library, 137.28.2).
@@ -295515,6 +295516,8 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
   masks, 49 tables, `BZKIT.BIN` 25,873 bytes (was 226, 84 and 22, 11,350).
   MEASURED on `BONANZA.O88`: the kit's part packed 3,952 -> 8,031 bytes, the
   twelve course parts 150,970 -> 140,807, the file 242,934 -> 236,838 (-6,096).
+- **The re-cut of 2026-11-29 at `KIT_MIN` 2** (the same twelve): 1,168 blocks,
+  275 masks, 49 tables, `BZKIT.BIN` 37,281 bytes; 137.37.15 has the figures.
 - **When to re-cut it**: after a change to a course's art, before a ship.
   The kit may lag the courses - a stale kit costs bytes and nothing else (a
   piece no course holds any more is carried for nothing, a newly shared one
@@ -295977,6 +295980,78 @@ held, and its red arms `kitlate` and `kitdrop`, which each end in a fresh
 fetch and so a fresh `bz_kxf`), `bonanzamega` (the kit written through its
 selector), `bonanzademo` and `bonanzareplay` (a FIELD course's demo replays
 only if its tables are right).
+
+#### 137.37.15 The re-cut at `KIT_MIN` 2 (2026-11-29; BUILT on `bz3-kit`)
+
+The owner, 2026-11-29: *"we have plenty of RAM; the kit could grow quite a bit
+and still be fine."* `bbcourse.KIT_MIN` is 2: a block or a mask joins the kit
+when two of `KIT_POOL`'s courses hold it (the F library is whole, as before).
+Nothing else in the tool, the format or the guest changed: the same form 8,
+the same `bz_cxkit`, the same `bz_kxf`. `bbcourse.py kit` was run once
+(about 5 minutes) and every course compiled again.
+
+**The kit as cut**: **1,168 blocks, 275 masks, 49 tables** (was 572, 158, 49);
+`BZKIT.BIN`'s RAM form 25,873 -> **37,281** bytes, 41,377 with the log's tail.
+The largest bitmap is 146 bytes (`BZ_KIT_BMB`, was 72), under `KIT_BMMAX`'s 512.
+
+**MEASURED** on the built package (`make bonanzadisk`), against `bounce-bonanza`
+`401202e7c`:
+
+| | before | after |
+|---|---|---|
+| the kit's part on the disk (LZB) | 6,001 | **10,358** (+4,357) |
+| the twelve course parts (LZB) | 138,849 | **131,374** (-7,475) |
+| `BONANZA.O88` | 232,932 | **229,812** (-3,120) |
+| `bonanza360.img` | 231 of 354 clusters | **228** |
+| RAM held for the session (the kit's claim, `BZ_KIT_CLAIM`) | 2,048 paragraphs | **2,752** (+11,264 bytes) |
+| `bonanza.bin` image, bss | 53,638, 9,738 | the same (the immediates `BZ_KIT_CLAIM`, `BZ_KIT_RLOG` change, no length) |
+
+The research's figure was -3,095 (docs/reports/BONANZA-SIZE-RESEARCH-2026-11-29.md, A2).
+
+**Each course** (LZB as `os88pkg --part-deep` packs it; `bz_cexp` under
+unicorn, every piece of the part, PRICED by `tests/bonanza_dsplit.py`'s method
+with `div` at 166 clocks and an `es`-prefixed string line at 20 - a table
+guess for the two forms that method does not price; the read at 35.6 ms a
+sector, 137.15.4.6):
+
+| course | LZB before | after | | `bz_cexp` before, clk | after | the copy | the read |
+|---|---|---|---|---|---|---|---|
+| FIRST | 1,821 | 1,711 | -110 | 629,710 | 681,729 | +10.9 ms | -8 ms |
+| DOWN | 14,542 | 14,123 | -419 | 7,158,189 | 7,314,447 | +32.8 ms | -29 ms |
+| MILL | 18,380 | 16,580 | -1,800 | 3,760,681 | 3,919,378 | +33.3 ms | -125 ms |
+| MOON | 6,661 | 6,271 | -390 | 2,532,244 | 2,611,119 | +16.5 ms | -27 ms |
+| PEAK | 8,058 | 7,297 | -761 | 2,689,218 | 2,778,910 | +18.8 ms | -53 ms |
+| PLAY | 17,493 | 16,620 | -873 | 4,044,059 | 4,155,385 | +23.3 ms | -61 ms |
+| ROLL | 8,345 | 7,886 | -459 | 2,642,650 | 2,723,763 | +17.0 ms | -32 ms |
+| HOP | 9,203 | 9,026 | -177 | 2,079,468 | 2,149,018 | +14.6 ms | -12 ms |
+| KITE | 12,328 | 11,796 | -532 | 3,374,906 | 3,463,852 | +18.6 ms | -37 ms |
+| LODE | 12,913 | 12,626 | -287 | 2,813,932 | 2,890,942 | +16.1 ms | -20 ms |
+| KEEP | 14,624 | 14,120 | -504 | 2,342,493 | 2,429,574 | +18.3 ms | -35 ms |
+| CASTL | 14,481 | 13,318 | -1,163 | 3,311,779 | 3,437,279 | +26.3 ms | -81 ms |
+
+So a launch reads 8 - 125 ms less and copies 11 - 33 ms more (PRICED; the
+decode, which makes the same bytes from fewer symbols, is not priced). **The
+open, once a session**: 4,357 more packed bytes (about 0.30 s of reading) and
+11,408 more bytes decoded (about 0.46 s at LZB's 191 clocks a byte): about
+**+0.76 s** (PRICED; the research's +0.77 s).
+
+**What moved**: every play course's RAM form keeps its length and its sections'
+places, and its bytes are its kit-less compile's with each class in kit order
+(`--selfcheck`'s section `kit`, item 16, on all twelve) - so the ORDER of its
+pieces moved, and with it **every play course's identity** (FIRST 9CB0h, DOWN
+1CA8h, MILL 5EF6h, MOON F3A2h, PEAK ADABh, PLAY 8B16h, ROLL BBDEh, HOP 1C61h,
+KITE 1E4Ch, LODE 619Eh, KEEP 10E5h, CASTL E5CFh). The route demos re-stamp
+themselves; the three AUTHORED demos were written again by `bbcourse.py
+author` (MOON FABAh -> F3A2h, PEAK AC46h -> ADABh, PLAYGROUND 02A2h -> 8B16h:
+their `ident` lines alone, every run the same).
+
+**Proved**: every piece of the twelve course parts (16 pieces) through the
+package's own `bz_cexp` under unicorn, with the new kit held at its segment,
+is the tool's `expand`, byte for byte; with the OLD kit held instead, 13 of
+the 16 differ (the red arm). `--selfcheck --only kit` passes on the twelve,
+and sections `budget`, `twoseg` and `sheets` (the items that read sizes)
+pass but for item 12's PEAK report, which is over its 30 s line at the base
+as well (LZ4 9,944 -> 9,024 bytes: reported, never refused, 137.27.5).
 
 ### 137.38 SPIKES and the crystal MEMBRANE, a family (the owner's designs P5 and P8, 2026-11-17; BUILT on `bb-spike`)
 
