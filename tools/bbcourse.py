@@ -14092,9 +14092,35 @@ def av_wrong_far(c, g, nw=None):
 def av_tile_edges(c, grid=None):
     """item 15: the model read from the PART against the TILES: every readable whole cell's edge E(x) against
     the first line of its top polygon's spans (the renderer's), the two end columns apart, and its H against
-    its corners -> (columns compared, [the first few that differ])"""
+    its corners -> (columns compared, [the first few that differ], columns compared with the FACES).
+    A column the top polygon draws no pixel in - an EDGE-ON ramp's, 4 half units a tile toward the viewer, whose
+    top is a line (SPEC.md 137.29.2; KITE's) - is compared with what the renderer draws there instead: the first
+    line of the cell's own front face (the draw ops' sw on the left half, se on the right), or, where it hangs
+    none there because the cell across that edge stands as high (the next tile of an edge-on ramp, in the same
+    plane), the first line that cell draws there (its faces or its top), and so on along the edge"""
     grid = grid or AGrid(world_of(c))
-    n, bad = 0, []
+    n, nf, bad = 0, 0, []
+    drawn = {}                                  # {(cell, which): {x: its first line}} - the renderer's ops
+    for sp0, which, _s, _mk, _l, _t, own in getattr(c, "ops", ()):
+        if which in ("sw", "se", "top") and own in c.tiles and not getattr(_t, "slab", None):
+            f = drawn.setdefault((own, which), {})
+            for y, runs in sp0.items():
+                for a_, b_ in runs:
+                    for x in range(a_, b_):
+                        if f.get(x, 1 << 30) > y + c.y0:
+                            f[x] = y + c.y0
+
+    def faces_first(wx, wy, x, right):
+        k, whs = (wx, wy), ("se",) if right else ("sw",)
+        for _ in range(8):
+            got = [drawn[(k, w)][x] for w in whs if x in drawn.get((k, w), ())]
+            if got:
+                return min(got), k
+            k = (k[0] + 1, k[1]) if right else (k[0], k[1] + 1)
+            if k not in c.tiles or isinstance(c.tiles[k], Split):
+                return None, k
+            whs = ("sw", "se", "top")
+        return None, k
     for (wx, wy), t in sorted(c.tiles.items()):
         if isinstance(t, Split):
             continue
@@ -14117,10 +14143,14 @@ def av_tile_edges(c, grid=None):
         X = cell[1]
         for x in range(X - 15, X + 15):
             n += 1
-            if first.get(x) != amodel_edge(cell, x) and len(bad) < 4:
-                bad.append(((wx, wy), "column %d: E %s, the spans' first line %s" % (
-                    x - X, amodel_edge(cell, x), first.get(x))))
-    return n, bad
+            got, what = first.get(x), "the spans' first line"
+            if got is None:                     # (the top draws nothing here: an edge-on top - the faces')
+                nf += 1
+                got, k = faces_first(wx, wy, x, x >= X)
+                what = "no top pixel; the first line %s draws" % (k,)
+            if got != amodel_edge(cell, x) and len(bad) < 4:
+                bad.append(((wx, wy), "column %d: E %s, %s %s" % (x - X, amodel_edge(cell, x), what, got)))
+    return n, bad, nf
 
 
 def _occg_field(rc, t, by_block, x0, y0):
@@ -41730,9 +41760,11 @@ def _av_checks(c, res, tag, off=None, flags_only=False):
                     tag, len(rcs), tried, " (%d without the far lists: they hide every one)" % tried0
                     if tried0 != tried else "", "" if not miss else " -- MISSED %s" % miss),
                 tried0 > 0 and not miss))
-    n, bad = av_tile_edges(c, g)
+    n, bad, nfc = av_tile_edges(c, g)
     res.append(("15 %s: the model's edges and heights read from the part are the tiles' (the top polygons' first "
-                "lines, %d columns, the end columns apart)%s" % (tag, n, "" if not bad else " -- %s" % bad[:3]),
+                "lines, %d columns, the end columns apart%s)%s" % (
+                    tag, n, "; %d of them an edge-on top's, against its faces' first lines" % nfc if nfc else "",
+                    "" if not bad else " -- %s" % bad[:3]),
                 n > 0 and not bad))
     nb, nw, worst, npos = av_wrong(c, g)
     share = nw / float(nb) if nb else 0.0
@@ -42360,7 +42392,7 @@ def _sc_av(X, res):
     if trial is not None:
         _AV_FLAT = True
         try:
-            _n, bad = av_tile_edges(trial)
+            _n, bad, _nf = av_tile_edges(trial)
         finally:
             _AV_FLAT = False
         res.append(("15 TRIAL negative control: the model reading every cell as flat is caught by the comparison "
