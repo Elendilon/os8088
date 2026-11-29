@@ -1248,8 +1248,9 @@ KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a 
 STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT reports rather than refuses
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
-             "wall", "guard", "channel")                  # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
+             "wall", "guard", "channel", "masks")         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
 #                                                           rail with nothing to rail, a gate's half-made pair,
+#                                                           a course banded by the compile,
 #                                                           SPEC.md 137.58.62).  `shade`
 #                                                           (a windmill's doorway, 137.12.4.6) went 2026-11-25:
 #                                                           SPEC.md 137.12.19 - a line that still names it is
@@ -14485,7 +14486,13 @@ def vis_settle(c, strict, skip=()):
     hid = getattr(src, "hidden_lines", set())
     acc = getattr(src, "accepts", [])
     out = []
-    for w in getattr(c, "vwarn", None) or []:
+    vw = list(getattr(c, "vwarn", None) or [])
+    if getattr(src, "mbands", None) == 0:          # SPEC.md 137.58.62: banded by the compile (src.mbands 0, no
+        vw.append({"kind": "masks", "line": None, "cell": None,     # line; never stored in vwarn, which the cache
+                   "msg": "%s: over the 256 occluder masks one mask table holds, so the compile gave each band its "
+                          "own table, as `masks banded` does (SPEC.md 137.52): the part is larger by those tables - "
+                          "write `masks banded` to make it the course's own" % src.fname})     # holds)
+    for w in vw:
         if w["kind"] == "hidden" and w["line"] in hid:
             continue
         w = dict(w, accepted=any(a["kind"] == w["kind"] and (a["cell"] is None or a["cell"] == w["cell"] or
@@ -14530,6 +14537,25 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
             if "occluder masks, over the 256" not in str(e):
                 raise
             last = e
+    # SPEC.md 137.58.62 (the owner, 2026-11-29: what "blocks a build, when it could handle it smarter"): past 256
+    # masks at every cut, it is the ONE table that is full, and the part has a second form for exactly that - a
+    # table a band (137.52), read by the guest on the same path. The compile takes it itself, the finest cut first,
+    # and says so as a `masks` warning (vis_settle): the bands' tables cost bytes, and `masks banded` written makes
+    # it the course's own. A BAND past 256 (the course banded already, or every cut banded) is still refused: no
+    # form of the part holds that
+    if re.search(r": band \d+ \(block rows", str(last)) or h.get("automband"):
+        raise last
+    for sub in (None,) + REALSUBS:
+        h2 = dict(h, automband=True, **({"realsub": sub} if sub else {}))
+        sys.stderr.write("bbcourse: %s; a mask table a band, as `masks banded` writes it (SPEC.md 137.58.62)%s\n" % (
+            last, " in %d gu squares" % sub if sub else ""))
+        try:
+            c = _compile_shadow(source, fname, occluders, h2, crsinfo)
+            c.recut = sub
+            return c
+        except CourseError as e:
+            if "occluder masks, over the 256" not in str(e):
+                raise
     raise last
 
 
@@ -14703,6 +14729,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         text = source
     global _LOOKB
     src = parse(text, fname)
+    if (hack or {}).get("automband") and src.mbands is None:   # SPEC.md 137.58.62: banded by the compile itself, the
+        src.mbands = 0                                          # course past 256 masks at every cut (line 0: no line)
     _LOOKB = 2 * src.zbase                          # SPEC.md 137.48.1: THE LOOK reads the height as written
     pth = None
     if src.pathway is not None:                     # wave 8R (SPEC.md 137.22.2): THE PATHWAY, its rooms laid
