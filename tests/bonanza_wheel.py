@@ -371,8 +371,8 @@ def pres_snap(g):
            "pkick": [ph.w("bz_pkick", k) for k in range(pn)], "drawn": list(h.bytes("bz_ldrw", n)),
            "hold": list(h.bytes("bz_lhold", pn)), "wcn": h.b("bz_wcn"), "wskip": cnt.w("bz_wskip"),
            "heavy": h.b("bz_heavy"), "ctype": h.b("bz_ctype"), "cln": h.b("bz_cln"), "mustp": g.b("bz_mustp")}
-    # THE EARLY STEP (SPEC.md 137.4) runs after the walk and the boxes, in the retrace wait: bz_estp says one
-    # did, so the step count the frame was DRAWN at (the walk's, and the gate's) is bz_nstep less it
+    # THE WAIT'S STEPS (SPEC.md 137.4) run after the walk and the boxes, in the retrace wait: bz_estp COUNTS
+    # them, so the step count the frame was DRAWN at (the walk's, and the gate's) is bz_nstep less it
     out["ndraw"] = out["nstep"] - ph.b("bz_estp")
     out["tsec"] = g.w("bz_tsec") if "bz_tsec" in g.sym else None   # wave 7: the clocks' seconds left
     if "bz_lnext" in g.sym:                     # (13): the walk's range and bz_lnext (SPEC.md 137.13.5.3)

@@ -1227,7 +1227,8 @@ class Bz:
                     self.b("bz_mat"), self.b("bz_hidn") if "bz_hidn" in self.sym else None)
 
     def nd(self):
-        """bz_nstep AS THE FRAME WAS DRAWN, at bz_tf or bz_presented: less the early step bz_estp says ran in the wait"""
+        """bz_nstep AS THE FRAME WAS DRAWN, at bz_tf or bz_presented: less the steps bz_estp COUNTS as run in the wait
+        (SPEC.md 137.4: a due step, the pre-step, or on a long wait several)"""
         return self.d("bz_nstep") - self.b("bz_estp")
 
     def dpx(self):
@@ -1700,7 +1701,8 @@ def bench(g, ref, trial=False, mill=False, hvoff=None, camscr=None, crs=None, st
             # line only over OCC cells, where the gate drops a box of its own),
             # so the leg MAKES one: the ball poked airborne across the window
             if trial and tpokes and not b3_checked and fr >= tpoke_next and len(tpokes) < TPOKE_MAX \
-                    and g.w("bz_subs") != g.w("bz_lsubs"):
+                    and 0 < ((g.w("bz_subs") - g.w("bz_lsubs")) & 0xFFFF) < 0x8000:   # (a step DUE at this top:
+                                                # not the wait's pre-step's lead, bz_lsubs one ahead, SPEC.md 137.4)
                 tpoke_next = fr + TPOKE_EVERY
                 got = tpoke(g, ref.c)
                 if got:

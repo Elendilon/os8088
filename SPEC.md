@@ -262383,7 +262383,7 @@ part 30,304 bytes.
 | `bz_t0` | input, the simulation's fixed steps (one per FASTTICK sub-tick elapsed, at most 8), the camera |
 | `bz_ts` | the BOX composed in RAM: the union of the ball's old and new footprints, clipped to the NEW window, filled from the course and the ball drawn into it (mask AND, frame OR) |
 | `bz_tr` | entering rows (rule 1) |
-| `bz_tv` | the retrace wait: CGA 3DAh bit 3 high, Hercules 3BAh bit 7 low, bounded by two sub-ticks (three on the Hercules); its time is IDLE |
+| `bz_tv` | the retrace wait: CGA 3DAh bit 3 high, Hercules 3BAh bit 7 low, bounded by two sub-ticks (three on the Hercules); its time is IDLE, but for the wheel (137.12.5) and the wait's steps, below |
 | `bz_tf` | `S_new` to R12/R13, then the entering column's rows above the boxes (rules 3 and 4) |
 | `bz_tb` | the boxes to the card, a line at a time, split where the ring wraps |
 | `bz_tc` | the entering column's remaining rows; a mark only on a frame that splits its column |
@@ -262393,19 +262393,77 @@ The instruments' "flip+columns" part is `bz_tf`..`bz_tb` plus
 `bz_tc`..`bz_presented`; "box write" is `bz_tb`..`bz_tc`, or
 `bz_tb`..`bz_presented` when no column rows follow the boxes.
 
-**The early step** (`bz_early`, at `bz_tv`: the wheel is done and the frame
-would now idle until the retrace): a physics step already due by the loop's
-own rule (a sub-tick sampled past `bz_lsubs`, never a predicted one) runs in
-the wait when at least `BZ_EROOM` PIT counts of it remain, and `bz_lsubs`
-takes it, so the next frame's top has one fewer to run: the same steps in the
-same order, only earlier. It never runs on a full-write frame, after the
-goal, a timeout or a wheel load, in `bz_mode` 4, or on a replay whose log is
-spent. The one difference from stepping at the frame's top: in live play it
-reads the keys as last sampled. It is unconditional. History: it shipped in
-the 2026-11-15 speed pass behind `BZ_NOEARLYSTEP` and a runtime `bz_noearly`
-byte, both retired 2026-11-17 once the shipped state was the only one under
-test (no row stated the two states as an equivalence; replays and
-demos end where they did by construction).
+**The wait's steps** (`bz_early`, at `bz_tv`: the wheel is done and the frame
+would now idle until the retrace). While at least `BZ_EROOM` PIT counts of the
+wait remain, physics steps run in it, one at a time, the clock sampled and the
+room judged again after each:
+
+- every step already DUE by the loop's own rule (a sub-tick sampled past
+  `bz_lsubs`): the early step of 2026-11-15 ran one of them a wait;
+- then ONE more, THE PRE-STEP, which the clock has not asked for yet.
+  `bz_lsubs` is then one past `bz_subs`: THE LEAD. The next frame's top takes
+  `bz_subs - bz_lsubs` as a SIGNED difference and runs no step while it is 0
+  or -1, so the simulation never leads the clock by more than one step, and
+  the first sub-tick that elapses spends the lead.
+
+The steps are the same steps in the same order with the same key bytes off a
+log, so a replay and a demo end where they did; only the frame a step runs in
+moves. A frame shows the state BEFORE its wait's steps (its boxes were
+composed before `bz_tv`). `bz_estp` COUNTS them until the next frame's top,
+and that frame is presented before a goal, a timeout or a log's end that one
+of them found ends the run; a respawn in one is the next frame's `bz_resp`
+(held in `bz_ersp`).
+
+No step runs in the wait: on a full-write frame; after the goal or a timeout;
+after a wheel load (`bz_wld`); in a frame whose steps, or whose wait's,
+respawned the ball (the cut's frame is presented first, with the ball where
+its camera read it); in `bz_mode` 4; on a replay whose log is spent; when the
+last wait gave no sample (`bz_wvok`); or within `BZ_ESYNC` counts after a sync
+that `bz_vr` may still take.
+
+**The room** is the counts from now to the next sync's rise, reckoned as the
+wheel reckons, from the last wait's sample S and the refresh `bz_wrefp`: the
+first `S + k refp` after now, so a frame that has already missed one sync (or
+two) reckons to the one after, and its long wait runs the steps that fell due
+in it. On the VGA at its held 35 Hz (137.46.10) a frame done before the first
+rise after S has room to the second, `S + 2 refp`, the rise it presents at.
+`BZ_EROOM` is 8000 counts (32k clocks): a step, a tick's interrupt, the keys,
+and the 16 lines by which S may sit inside its sync. MEASURED 2026-11-28 on
+KEEP and MILL: 6500 counts makes no difference that one run resolves (KEEP
+77.2% on time against 77.6%, MILL 93.9% against 93.6%).
+
+**The keys.** In live play a step in the wait reads the keys as they are
+THEN: `bz_early` calls `OSAPI_KEY_MAP` and `bz_input` again before each. A key
+is read at most one refresh before the frame that shows its step is composed
+(a step at a frame's top reads it in the frame that shows it). A replay reads
+its log.
+
+**What the lead is.** The work between two flips is the same wherever a step
+runs, so in a steady state the lead moves a step from one side of the flip to
+the other and saves nothing. It is a BANK of one step: filled by a frame with
+room, spent by the frame that would have missed with a step at its top, and
+refilled in the long wait of a frame that did miss, so a late frame is not
+followed by a frame that owes two steps. MEASURED 2026-11-28 (MartyPC's CGA,
+each course's route demo through R, one build, `bz_epol` 1 against 0): KEEP
+70.0% of frames on time to 76.8%, MILL 90.8% to 93.3%.
+
+**The VGA** keeps the 2026-11-15 rule: one DUE step a wait and no pre-step.
+At its held 35 Hz a frame's top has about a refresh of slack and its wait
+does not, so a long step run in the wait overruns a rise it would have made
+from the top. MEASURED on KEEP, one run each: 89.1% of frames on time with
+the old rule, 87.3% with the loop and the pre-step (frames whose wait's
+steps overran: 24 against 56).
+
+A pause, a card's wait and a centred full write set `bz_lsubs = bz_subs`
+(137.10.8 item 3): the lead goes with the discarded sub-ticks.
+
+History: the early step shipped in the 2026-11-15 speed pass behind
+`BZ_NOEARLYSTEP` and a runtime `bz_noearly` byte, both retired 2026-11-17 once
+the shipped state was the only one under test. The pre-step and the loop are
+the 2026-11-28 speed pass's. A BZDEV build alone has a byte nothing in the
+package writes, for an A/B in one build: `bz_epol` (1: one DUE step a wait and
+no pre-step, the 2026-11-15 rule; 2: no step in the wait; 3: every due step
+and no pre-step).
 
 **A retrace wait that times out** is counted (`bz_tos`) and the frame is
 finished anyway; it is not rolled back. A full-write frame skips the wait and
@@ -282054,7 +282112,7 @@ out: a stale pose enters with the column).
   step wins. RETURN, falls and respawns do not stop or reset the count; a
   pause stops it (its sub-ticks are discarded, 137.11.7).
 - **The frame loop** ends the play on `bz_tout` as it does on the goal (the
-  frame after it; the early step's guard and `bz_estp` treat it as a goal).
+  frame after it; the wait's steps' guard and `bz_estp` treat it as a goal).
 - **`bz_post`**: a timeout is `bz_lsend` 3, the face's line 6 ends
   **`TIME`** where it says `stop`, `goal` or `cup` (a longer word does not fit
   the line's 42 cells), no best is set, and a tour course that times out
@@ -284252,7 +284310,7 @@ each step:
 a row compares the guest's position with it every frame (137.22.10).
 
 *As built* (8R.3, bonanza.asm `THE PATHWAY`): the frame loop's step calls
-`bz_follow` in `bz_mode` 4 (`bz_t0`'s `.step`; no early step, `bz_early`; no
+`bz_follow` in `bz_mode` 4 (`bz_t0`'s `.step`; no step in the wait, `bz_early`; no
 log and no replay end, `bz_play`, `.live`); `bz_play` calls `bz_pwinit` after
 `bz_pinit`, which puts the marble on its pad's cell with `bz_placeat` (the
 cell's centre on its floor, grounded: the floor's height is the route
