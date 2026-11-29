@@ -510,6 +510,7 @@ VAR bz_wayoff,2                 ; course part (the autopilot's, 137.10.11.1)
 VAR bz_cseg,2
 %if BZ_NCRS2 + BZ_NSHC          ; SPEC.md 137.30.5: a two-part course's PICTURE part (bz_cseg the WORLD part's;
 VAR bz_mseg,2                  ; a one-part course's both the same segment)
+VAR bz_cdk,2                    ; SPEC.md 137.37.16: the dictionary's room kept under the one part (0 or D)
 %else
 bz_mseg     equ bz_cseg         ; (no two-part course in this build: one word, today's bytes)
 %endif

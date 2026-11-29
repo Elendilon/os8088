@@ -916,11 +916,13 @@ OSAPI_LZ_BIG equ 0x80            ; ...OR'd in: AH:CX is the length (20.13.3)
                                  ; margin - a source read from exactly
                                  ; output - packed above its destination is
                                  ; never overtaken),
-                                 ; ES:0 = where they go and DI = 0 (the offset
-                                 ; bound is "no match may reach further back
-                                 ; than we have produced", which reads that way
-                                 ; only from zero - every caller hands over a
-                                 ; claim's base), CX = compressed bytes,
+                                 ; ES:DI = where they go, and ES:0 .. DI-1 a
+                                 ; PRESET DICTIONARY a match may copy from
+                                 ; (DI = 0: none, every caller but one; the
+                                 ; offset bound is "no match reaches below
+                                 ; ES:0"; a FILTERED stream takes DI = 0; an
+                                 ; older kernel refuses DI != 0 - SPEC.md
+                                 ; 20.13.3, 20.12.7.7), CX = compressed bytes,
                                  ; BX:DX = the EXACT expected output length,
                                  ; 32 bits, AL = OSAPI_LZ_*.
                                  ; **AL | OSAPI_LZ_BIG** says AH is the

@@ -23777,7 +23777,8 @@ BZ_FAMS := probe glass rotor spring tube pickups water magnet wind boost spike a
 BZ_FAMPARTS := $(addprefix $(BUILD)/bzf-,$(addsuffix .bin,$(BZ_FAMS)))
 BZ_GEN := $(BZ_ART)/bzconst.inc $(BZ_BALLS)
 BZ_CGEN := $(BZ_ART)/bzcourse.inc $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN $(BZ_ART)/BZTITLE.BIN \
-           $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN
+           $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst \
+           $(BZ_ART)/BZRES.BIN
 .PHONY: bonanza bonanzadisk bonanza-art bonanza-check bonanza-course-check bonanza-music-check bonanza-sizes
 # The course part's RAM record is D's, 4 bytes (SPEC.md 137.15.5): wave
 # 5b's D/C acceptance, re-taken under the owner's smoothness rule
@@ -23800,6 +23801,10 @@ BZPARTZF := $(if $(filter lz4 lzb,$(COMPRESS)),$(COMPRESS),lzb)
 # passes nothing. tools/bbgame.py passes the same word (the bbgame row holds
 # its package to this one byte for byte).
 BZPARTDEEP := $(if $(filter lzb,$(BZPARTZF)),--part-deep)
+# ...and BZPARTDICT (SPEC.md 137.37.16, 20.12.7.7): every COURSE row (BZ0.BIN ..) packed against THE KIT's
+# blocks and masks as an LZ dictionary, BZKDICT.BIN, which the guest's op_fetch copies out of the held kit in
+# front of the course's decode. LZB's alone, as --part-deep is; tools/bbgame.py passes the same rows.
+BZPARTDICT = $(if $(filter lzb,$(BZPARTZF)),$(foreach k,$(shell seq 0 $$(( $(words $(BZ_COURSES)) - 1 ))),--part-dict $(k)=$(BZ_ART)/BZKDICT.BIN))
 BZPARTZSTAMP := $(BUILD)/.bzpartz-$(BZPARTZF)
 $(BZPARTZSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzpartz-*
@@ -23925,11 +23930,11 @@ $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) ap
 # paragraph, its header's +11 its paragraphs - a row in every build
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
 	python3 tools/bbcourse.py fbundle $(BUILD) $(BZ_ART)
-$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin $(BZ_TESTPART) tools/os88pkg.py \
+$(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin $(BZ_TESTPART) tools/os88pkg.py \
                       tools/os88lz.py $(PKGZSTAMP) $(BZPARTZSTAMP)
 	$(OS88PKG) $< -o $@ $$(sed 's|^|--part $(BZ_ART)/|' $(BZ_ART)/bzparts.lst) \
 		$(foreach p,$(BZ_PARTS2),--part $(p)) $$(python3 tools/bbcourse.py famparts $(BUILD)) \
-		--part $(BUILD)/bzvga.bin $(foreach p,$(BZ_TESTPART),--part $(p)) --part-compress $(BZPARTZF) $(BZPARTDEEP) \
+		--part $(BUILD)/bzvga.bin $(foreach p,$(BZ_TESTPART),--part $(p)) --part-compress $(BZPARTZF) $(BZPARTDEEP) $(BZPARTDICT) \
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
 		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzparts.lst)
 

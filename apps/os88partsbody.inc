@@ -2148,6 +2148,13 @@ op_fetch:
                                 ; the fetch disagreed - and neither covered
                                 ; R plus a whole cluster of read on a volume
                                 ; whose clusters are bigger than 1KB
+%ifdef OP_WANT_DICT
+  %if OP_HAS_BIG == 0
+    %error "OP_WANT_DICT moves a fetched row down with op_bmove, which is OP_HAS_BIG's (SPEC.md 20.12.7.7)"
+  %endif
+    add ax, [op_dpara]          ; ...and a DICTIONARY's room under the output
+    jc .toobig                  ; (SPEC.md 20.12.7.7; 0 for none)
+%endif
 %if OP_HAS_ARENA
     test byte [si+OP_R_FLAG], OP_ARENA
     jz .own
@@ -2276,6 +2283,9 @@ op_fetch:
 %if OP_HAS_ZLAZY
     OP_JPLAIN .plainrd
     call op_zrpara              ; AX = R, in paragraphs
+  %ifdef OP_WANT_DICT
+    add ax, [op_dpara]          ; ...past the dictionary's room (20.12.7.7)
+  %endif
     add [op_rdseg], ax
 .plainrd:
 %endif
@@ -2315,6 +2325,24 @@ op_fetch:
     ; below could not reach the bytes in front of it - a shrink only takes the
     ; TAIL - so a 32KB-cluster volume kept up to 31.5KB of dead slack for the
     ; whole session.
+%ifdef OP_WANT_DICT
+    mov cx, [op_dpara]          ; THE DICTIONARY (SPEC.md 20.12.7.7) to the
+    add ax, cx                  ; claim's base, ahead of the decode: CX x 8
+    jcxz .nodict                ; words out of the caller's far pointer, LDS
+    push ds                     ; loading a selector as one; the stream is
+    push si                     ; D paragraphs further up (the read put it
+    mov es, dx                  ; there)
+    xor di, di
+    lds si, [op_dict]
+    shl cx, 1
+    shl cx, 1
+    shl cx, 1
+    cld
+    rep movsw
+    pop si
+    pop ds
+.nodict:
+%endif
     push dx                     ; THE CLAIM: .zbad's, and now the OUTPUT's
     push si                     ; the row
     push ax                     ; the part's place in the READ, past the slack
@@ -2347,16 +2375,60 @@ op_fetch:
     pop es                          ; header records as the defect that
     push es                         ; refused every stream. ES = the claim
     push si
+%ifdef OP_WANT_DICT
+    mov si, [op_dpara]          ; (read while DS is ours)
+%endif
     push ds
     mov ds, di                  ; DS:SI the stream, ES:DI the output, DI = 0
+%ifdef OP_WANT_DICT
+    mov di, si                  ; ...or the dictionary's length: ES:0 .. DI - 1
+    shl di, 1                   ; is the dictionary (SPEC.md 20.13.3)
+    shl di, 1
+    shl di, 1
+    shl di, 1
+    xor si, si
+%else
     xor si, si                  ; being the contract (SPEC.md 20.13.3)
     xor di, di
+%endif
     call OSAPI_DECOMP
     pop ds                      ; ...and none of these three touches CF
 .zw:
     pop si                      ; the row
     pop dx                      ; the claim
     jc .zbad
+%ifdef OP_WANT_DICT
+    cmp word [op_dpara], 0      ; A DICTIONARY'S ROOM (SPEC.md 20.12.7.7):
+    je .nodmv                   ; KEPT under the row when the heap can spare
+    push si                     ; it - the claim cut to D + len first, so the
+    push dx                     ; read's room is free when the heap is asked
+    call op_lenx
+    call op_gr                  ; AX = len in paragraphs
+    add ax, [op_dpara]
+    pop dx
+    push dx
+    mov bl, MEMP_REGROW
+    call OSAPI_MEM_P            ; (a shrink: always in place)
+    mov bl, MEMP_AVAIL
+    call OSAPI_MEM_P            ; AX = the largest free run, asked
+    pop dx
+    pop si
+    cmp ax, [op_dneed]
+    jae .nodmv                  ; it holds what the caller needs: kept
+    mov ax, [op_dpara]          ; ...else THE ROW DOWN ONTO THE BASE, over
+    mov word [op_dpara], 0      ; the dictionary: op_bmove's forward copy,
+                                ; safe down over the overlap
+    push dx                     ; the claim, kept across the copy
+    push dx                     ; SOURCE: the claim, the dictionary up it
+    push ax
+    push dx                     ; DESTINATION: the claim, its base
+    xor ax, ax
+    push ax
+    call op_bmove
+    pop dx
+    jc .zbad                    ; (no window: op_at - and the claim goes)
+.nodmv:
+%endif
     ; THE SHADOW (SPEC.md 20.12.7.4.1): the packed length, one store before
     ; the segment takes its word, into the row's own shadow - op_drop's to
     ; put back, so a dropped part is a never-fetched one and not a spent one
@@ -2435,6 +2507,9 @@ op_fetch:
 %if OP_HAS_BIG
     call op_lenx                ; `len` in PARAGRAPHS, 20 bits (20.12.15)
     call op_gr
+  %ifdef OP_WANT_DICT
+    add ax, [op_dpara]          ; ...and a dictionary's room kept under it
+  %endif
     pop dx                      ; ...which both write DX: the claim back,
     push dx                     ; still banked for the row
 %else

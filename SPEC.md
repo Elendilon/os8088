@@ -51681,6 +51681,91 @@ round trip over the tree's binaries.
 
 **What it costs and buys** is §137.15.9's, where the one package that asks is.
 
+##### 20.12.7.7 `OP_WANT_DICT`: a lazy compressed row packed against a PRESET DICTIONARY (2026-11-29)
+
+A package whose lazy parts share bytes with a part it HOLDS - Bonanza's
+courses and its standard kit (§137.37.16) - can have each such row packed with
+those bytes as an LZ dictionary in front of it: a match may then copy from the
+dictionary as from the row's own output. The stream is LZB's and the decoder
+the kernel's: `OSAPI_DECOMP` takes the dictionary's length in `DI` (§20.13.3).
+
+**The host side.** `os88pkg.py --part-dict ROW=FILE` packs row `ROW` (an
+`OP_COMP` row, `--part-compress lzb`, not `OP_ZFILL`) against `FILE`'s bytes,
+whole: `os88lz.compress(body, LZB, prefix=FILE's bytes)`, every match within
+64KB back of the byte it makes, as any LZB match is - so the far end of a
+row longer than 64KB less the dictionary sees less of it, or none. The row is
+NEVER filtered (§20.13.3), is put through the reference decoder WITH the
+dictionary and through the in-place check, as every stream is (the margin is
+the output's against its own stream, and the dictionary is no part of either),
+and the line `os88pkg` prints says `dict N`. A row with no `--part-dict` is
+packed exactly as before.
+
+**The guest side, opt-in.** `%define OP_WANT_DICT` before `os88parts.inc`
+adds four words, `op_dict` (a far pointer, offset then segment or selector,
+to the dictionary), `op_dpara` (its length in PARAGRAPHS: a dictionary is
+whole paragraphs, so its bytes are `16 x op_dpara`, under 64KB) and `op_dneed`
+(below), and the arm below to `op_fetch`. A package without the define
+assembles to the byte it did. The caller sets them before the `op_fetch` of a
+row packed against them, reads `op_dpara` after (the fetch's answer, below)
+and sets it to 0; while it is 0 the fetch is today's.
+
+**`op_fetch` with `op_dpara` = `D` on a compressed row of its own claim:**
+
+1. The claim is `op_lazyp`'s paragraphs PLUS `D`.
+2. The stream is read `R + D` paragraphs up the claim (§20.12.7.4's `R`).
+3. The dictionary is copied to the claim's base: `D x 8` words from
+   `op_dict` (`lds si`, so a selector on kern_mega is loaded as one, and no
+   arithmetic is done on it).
+4. `OSAPI_DECOMP` with `ES` = the claim and `DI` = `16 D`: the row expands
+   to `ES:16 D`, its stream `R` paragraphs above its first byte as without a
+   dictionary, so the writer never overtakes the reader for the reason it
+   never did (§20.13.7). A row's output past 64KB is the decoder's business,
+   as an `OP_BIG` row's always was (§20.12.15).
+5. **The room is KEPT if the heap can spare it** (2026-11-29, the owner:
+   *"Check if the 23kb ram is available; if it is, then use it. If not, then
+   do the compaction (and spend the extra load time to save the ram)"*).
+   The claim is cut to `D + len` paragraphs (`MEMP_REGROW`, a shrink, always
+   in place: the read's room comes back first), and the heap is ASKED
+   (`MEMP_AVAIL`): when its largest free run is at least `op_dneed`
+   paragraphs - what the caller's next claims need - the row STAYS `D`
+   paragraphs up its claim, no move is made, and `op_dpara` comes back `D`.
+6. **Otherwise the row is moved DOWN** `D` paragraphs onto the claim's base
+   (`op_bmove`, the forward copy the plain arm uses: safe down over the
+   overlap), `op_dpara` comes back 0, and it lies where every fetched row
+   lies.
+7. The shrink to `len` plus whatever `op_dpara` says is kept (§20.12.7.4):
+   moved, the dictionary's room is TRANSIENT, `16 D` bytes more for the length
+   of one fetch; kept, it is held with the row until `op_drop`.
+
+**Either way `op_seg` answers the CLAIM** (what `op_drop` frees); a row kept
+`D` up it is reached through `OSAPI_SEG`'s `SEG_SUB` of the claim with `AX` =
+`D` (a selector on kern_mega, tied to the claim and freed with it; the sum on
+every real-mode kernel), never by arithmetic on the claim. A pinned claim, or
+one whose relocation proc rebases every word derived from it, is unaffected:
+a SEG_SUB selector moves with its claim (§50.6.11). `op_dneed` = 0FFFFh never
+keeps the room.
+
+A refusal at 4 or 6 is a refusal of the fetch (the claim goes, the row is
+re-fetchable), as at every other step. `op_bmove` makes it need `OP_HAS_BIG`,
+and the define without it is refused at assembly. Not on an `OP_ARENA` row,
+whose slot has no room under it, and not on a plain row, which has no stream:
+the caller's to avoid, and a plain row fetched with `op_dpara` set is a
+correct fetch that wasted the room.
+
+**kern_mega.** The claim is `MEMP_CONV`, conventional on every kernel (as
+every lazy fetch's), so its selector has a segment and the decoder's 64KB
+bump works over it as for an `OP_BIG` row; the dictionary is read through
+the caller's own selector and the move-down is `op_bmove`'s windows. Nothing
+is written through CS, and no segment arithmetic is done on a selector.
+**kern_small** needs nothing: the cell is the same cell.
+
+**What it costs.** About 110 bytes of image and 8 of bss in the one package
+that defines it (BONANZA, §137.37.16); at a fetch the copy (`16 D` bytes, a
+`rep movsw` at about 12.5 clocks a byte on an 8088) and two heap calls; then
+EITHER `16 D` bytes held with the row (kept) OR the move-down (`len` bytes at
+the same rate, the larger term for any row longer than the dictionary) and
+`16 D` bytes of transient claim.
+
 #### 20.12.9 The standard takes only what the table asks for
 
 `apps/os88parts.inc` is the package's code, not the kernel's, so what it costs
@@ -52997,8 +53082,10 @@ to copy `image` bytes to offset 0, which no packed file has.
 
 ```
     DS:SI = the compressed bytes          CX = compressed bytes
-    ES:0  = the destination, DI = 0       BX:DX = the EXACT expected output, 32
-    AL    = 0 LZ4 / 1 LZB                         bits
+    ES:DI = the destination; ES:0..DI-1   BX:DX = the EXACT expected output, 32
+            a PRESET DICTIONARY (DI = 0:          bits, written from ES:DI
+            none, every caller but one)
+    AL    = 0 LZ4 / 1 LZB
             | 0x80: AH is the compressed length's HIGH byte, so AH:CX is 24
             bits; without the bit AH is not read
     out:  CF=0 and ES:DI one past the last byte; CF=1 = refused, and nothing
@@ -53027,11 +53114,38 @@ the caller's — and has nothing of its own to address. Its two locals live in a
 stack frame, which SS addresses whatever DS is doing. `OSAPI_GFX_BLIT4` is the
 precedent for a cell taking a caller's far pointer this way.
 
-**`DI` must be zero.** The offset bound is `cmp bx, di`, which reads "no match
-may reach back further than we have produced" only when production started at
-zero. Every caller in the tree hands over a claim's base, so the precondition
-costs nothing and saves an instruction in the hottest test in the routine. It
-is checked, not assumed.
+**`DI` is the length of a PRESET DICTIONARY, and is 0 for none** (2026-11-29,
+§20.12.7.7; until then it had to be zero and the cell refused any other
+value). The offset bound is `cmp bx, di` against the destination OFFSET, so it
+reads "no match may reach back below `ES:0`": with `DI` = 0 that is "no
+further than we have produced", which is every caller there was, and with `DI`
+= `D` the `D` bytes at `ES:0` are behind the first byte written and a match
+may copy from them. That is an LZ preset dictionary, and the decoder needed no
+new instruction to read one: every bound was already against `DI` (the
+inline ones in `KHP_LZ`'s arms as well as `lz_match`), and the frame's two
+words that `push di` had been zeroing are zeroed by name. What the
+dictionary does NOT change:
+
+- **The output is still `BX:DX` bytes**, written from `ES:DI`; nothing below
+  `ES:DI` is written, and a refusal still writes nothing past the declared
+  length.
+- **Past 64KB of destination** the bound stops being a compare, as it always
+  did (`LZ_F_BUMP`): `DI` wrapped means 64KB lie behind it, dictionary or not.
+- **A FILTERED stream is decoded with `DI` = 0** (§20.13.9): the filter's
+  inverse runs over `ES:0` to the end and would rewrite a dictionary's `E8`s.
+  `os88pkg.py` never filters a dictionary row (§20.12.7.7); a hostile stream
+  that sets the escape anyway rewrites bytes of the caller's own buffer and
+  nothing outside it, which is the bound §20.13.9 already states.
+- **On kern_mega, an output in a pool selector above 1MB** is held to 64KB by
+  `BX:DX`, as before; `DI` + `DX` past 64KB there is the caller's to avoid
+  (a dictionary fetch is always a conventional claim, §20.12.7.7).
+- **An older kernel refuses `DI` != 0** (`CF` = 1), so a stream packed
+  against a dictionary is never misread by one: it is refused, as a corrupt
+  stream is.
+
+It costs the kernel nothing: the precondition's `or di, di` / `jnz` (4 bytes)
+went, and the frame's two zero words take a `xor bp, bp` (2), so `.cold` is 2
+bytes SMALLER on every kernel.
 
 **The cell is in BOTH kernels and is never `%ifdef`'d** (§20.8 rule 4): a slot
 present in one build and absent in another is an ABI that depends on a knob.
@@ -296052,6 +296166,147 @@ the 16 differ (the red arm). `--selfcheck --only kit` passes on the twelve,
 and sections `budget`, `twoseg` and `sheets` (the items that read sizes)
 pass but for item 12's PEAK report, which is over its 30 s line at the base
 as well (LZ4 9,944 -> 9,024 bytes: reported, never refused, 137.27.5).
+
+#### 137.37.16 The kit as each play course's LZ DICTIONARY (2026-11-29; BUILT on `bz3-kit`)
+
+The owner, 2026-11-29: the kit as an LZ preset dictionary in front of each
+course's decode, the part-decompress contract amended (*"we can alter the
+kernel, if there are no other downsides"*). Priced by the size research (its
+A6). A course's blocks and masks are mostly the kit's or near them, so a
+course packed with the kit's blocks and masks BEHIND it - matches may copy
+from them - packs smaller. The RAM form, `bz_cexp`, the identity and every
+frame are untouched: only the stream on the disk changes.
+
+**The dictionary** is the HELD kit's classes `B` and `K`, back to back from
+`KIT_HDR` (+32): `BZ_KIT_DPARA` = `NB + NK` paragraphs (a piece is 16 bytes),
+1,443 at this kit, 23,088 bytes - `bz_kxf` writes class `F` alone, so these
+are the kit's bytes as fetched. `bbcourse.kit_dict` writes them as
+`BZKDICT.BIN` (an art file, no part row), and the build packs every COURSE
+row against it (`os88pkg --part-dict K=BZKDICT.BIN`, the Makefile's
+`BZPARTDICT`, LZB's alone as `--part-deep` is; `tools/bbgame.py` passes the
+same rows). `--selfcheck`'s section `kit` checks the file is those bytes.
+
+**The guest** (`OP_WANT_DICT`, §20.12.7.7): `bz_cload`, after `bz_kget` and
+before a PLAY course's `op_fetch`, sets `op_dict` = `BZ_KIT_DOFF` in
+`[bz_kseg]` and `op_dpara` = `BZ_KIT_DPARA`, and 0 again after the fetch. The
+pathway and the title are fetched without it. The fetch claims `D` paragraphs
+more, copies the kit's blocks and masks to the claim's base and decodes the
+course behind them (`OSAPI_DECOMP`'s `DI` = `16 D`, §20.13.3). `BZ_CRS_MAXCLAIM`
+counts the room (the pathway's hold test is against that peak): 8,256 ->
+9,696 paragraphs. Then ONE OF TWO PATHS, decided at run time by asking the
+heap (§20.12.7.7 step 5; the owner, 2026-11-29: *"Check if the 23kb ram is
+available; if it is, then use it. If not, then do the compaction (and spend
+the extra load time to save the ram)"*):
+
+- **KEPT** (no move): `bz_cload` sets `op_dneed` to the course's own arena
+  reserve (`BZ_CRS_ARENA[K]`, `bz_carena`: the next claim the load makes,
+  the arena's regrow). When the heap's largest free run, with the claim cut
+  to `D + len`, still holds that, the course stays `D` paragraphs up its
+  claim: `bz_cseg` (and `bz_mseg`, `bz_shseg`) is `OSAPI_SEG`'s `SEG_SUB` of
+  the claim with `AX` = `D` (kern_mega: a selector tied to the claim; a
+  refusal - no LDT entry - refuses the load, `bz_cdrop` giving the claim
+  back), and `bz_cdk` = `D`, which `bz_cload2` adds to every sheet's and the
+  world part's paragraphs, asked of the CLAIM (`op_seg`) and never of a
+  selector made of it. The 23,088 bytes are held for the play, with the
+  course, and go with its `op_drop`.
+- **MOVED**: otherwise the course is moved down onto the claim's base and
+  the claim shrunk to it: no RAM held, the move's time spent.
+
+Every reader of the course goes through `bz_cseg`/`bz_mseg`/`bz_shseg`, so
+neither path changes a frame. The course claim is PINNED (BONANZA defines no
+`OP_ONMOVE`, `tests/pins.txt`), so no compaction moves it under the SEG_SUB;
+on kern_mega the selector would move with the claim anyway (§50.6.11).
+`tests/bonanza_exit.py`'s claim leg finds the course's claim at `[bz_cseg]`
+or `D` paragraphs under it. A stream packed without the dictionary
+decodes the same with it in front, so a row the build did not pack against
+it (none today) would still load.
+
+- **kern_mega**: `op_dict`'s segment is the kit's LDT selector, loaded by
+  `lds`; the claim is conventional (`MEMP_CONV`) and its 64KB crossings are
+  the decoder's, as for any `OP_BIG` course; nothing through CS, no
+  arithmetic on a selector, no `PKG_MEGA` arm.
+- **kern_small**: no launch (137.1), so no course fetch; unchanged.
+- **An older kernel** refuses `DI` != 0, so this package on one refuses every
+  play course ("would not expand"), never misreads one.
+- **The reach**: a match goes at most 65,535 bytes back, so the far end of a
+  course past about 42KB sees less of the dictionary, and DOWN's later sheets
+  none of it; the encoder knows the bound.
+
+**MEASURED** on the built package, against the `KIT_MIN` 2 build (137.37.15):
+
+| | before | after |
+|---|---|---|
+| the twelve course parts (LZB) | 131,374 | **126,636** (-4,738; the research's -4,762) |
+| `BONANZA.O88` | 229,812 | **225,216** (-4,596) |
+| `bonanza360.img` | 228 of 354 clusters | **223** |
+| `bonanza.bin` image, bss | 53,638, 9,738 | **53,736, 9,744** (+98, +6); with the KEPT path, against `bounce-bonanza` `7672d63da`: 53,528 + 9,746 -> **53,721 + 9,756** (+193, +10) |
+| the BZDEV build, image + bss | 54,847 + 9,761 (416 free) | **54,945 + 9,767** (312 free); with the KEPT path, against `7672d63da` (assembled against the BZDEV art of 3c193ca, so the free figure is approximate): 54,737 + 9,761 -> **54,930 + 9,771** (+193, +10; 526 -> 323 free) |
+| the kernel | | **-2 bytes of `.cold`** on every kernel (§20.13.3) |
+| a course fetch's peak claim | `len` + R + slack | **+1,443 paragraphs** (23,088 bytes): KEPT, held with the course for the play; MOVED, given back by the fetch's own shrink |
+
+**A launch, each path** (PRICED: the copy and the move at 12.5 clocks a
+byte, the 8088's `rep movsw`; the read at 35.6 ms a sector; the two heap
+calls and the SEG_SUB, well under a millisecond, and the decode, which makes
+the same bytes, not priced): the dictionary copied in (23,088 bytes, about
++61 ms), less a shorter read - and on the MOVED path the course moved down
+(`len` bytes: +26 ms for FIRST to +339 ms for DOWN's 129,388):
+
+| course | LZB before | after | | the read | the copy | the move | KEPT | MOVED |
+|---|---|---|---|---|---|---|---|---|
+| FIRST | 1,711 | 1,610 | -101 | -7 ms | +61 ms | +26 ms | **+54 ms** | +80 ms |
+| DOWN | 14,123 | 13,685 | -438 | -30 ms | +61 ms | +339 ms | **+31 ms** | +369 ms |
+| MILL | 16,580 | 15,996 | -584 | -41 ms | +61 ms | +190 ms | **+20 ms** | +209 ms |
+| MOON | 6,271 | 5,940 | -331 | -23 ms | +61 ms | +94 ms | **+38 ms** | +132 ms |
+| PEAK | 7,297 | 7,023 | -274 | -19 ms | +61 ms | +105 ms | **+42 ms** | +147 ms |
+| PLAY | 16,620 | 16,160 | -460 | -32 ms | +61 ms | +200 ms | **+29 ms** | +228 ms |
+| ROLL | 7,886 | 7,585 | -301 | -21 ms | +61 ms | +112 ms | **+40 ms** | +152 ms |
+| HOP | 9,026 | 8,582 | -444 | -31 ms | +61 ms | +98 ms | **+30 ms** | +128 ms |
+| KITE | 11,796 | 11,321 | -475 | -33 ms | +61 ms | +152 ms | **+28 ms** | +179 ms |
+| LODE | 12,626 | 12,195 | -431 | -30 ms | +61 ms | +147 ms | **+31 ms** | +177 ms |
+| KEEP | 14,120 | 13,640 | -480 | -33 ms | +61 ms | +135 ms | **+28 ms** | +162 ms |
+| CASTL | 13,318 | 12,899 | -419 | -29 ms | +61 ms | +157 ms | **+32 ms** | +189 ms |
+
+The research priced the copy (+31 to +60 ms) and "+0.1 s if the course is
+slid down after"; the slide is a course's whole length, so it is the larger
+term, and the KEPT path is what avoids it: a 640KB machine, whose heap holds
+far more than a course's arena reserve past the course, should keep the room
+on every course (PREDICTED: no emulator run has read the heap there). The open and the frame do not change.
+
+**Proved** (the package's own `op_fetch` and the kernel's own decoder under
+unicorn, real mode, both decoder arms - with and without `KHP_LZ` - on every
+course row of the built `BONANZA.O88`; the kernel's cells trapped, the file
+read served from the `.o88`'s bytes, the heap poisoned): each fetched claim
+is `BZ<K>.BIN` byte for byte, shrunk to the row's length, its peak `D`
+paragraphs above the dictionary-less claim. Three red arms each refuse or
+differ on every row tried: `op_dpara` left 0 (the stream's first match
+reaches below its output: refused), the old kernel's decoder (`DI` != 0
+refused), the move-down skipped (the dictionary at the claim's base). With
+137.37.15's proof (`bz_cexp` on `BZ<K>.BIN` is `expand`) that is the course's
+RAM form. **Both paths** (2026-11-29): `op_dneed` 0 keeps on every row
+(the claim `D + len`, the course at its paragraph `D`, `op_dpara` out `D`),
+0FFFFh moves on every row (as above), each under both decoders; at the
+boundary, a heap whose largest run after the cut is exactly `op_dneed` keeps
+and one paragraph less moves. Then `bz_cload2` itself, with `bz_cload`'s
+words set as it leaves them, on DOWN, MILL and PLAY on each path: every sheet
+and the world part at its paragraph past the course, each its RAM form after
+`bz_cexp`. Three more red arms each differ on every row tried: the heap's
+answer ignored (kept with too little free), `.keep`'s shrink forgetting the
+kept room (the course cut short), and `bz_cload2` forgetting `bz_cdk` (the
+world part read at the room's start). `bz_cload`'s own SEG_SUB was not run
+(its words were set as it writes them). A full `make` against the base's, file by file (139 artefacts):
+every package `.o88` but BONANZA's is byte-identical, except the two built
+from the kernel itself (INPUTCHK's map, SYSCHECK's manifest); the kernel
+moves by its 2 bytes, and with it the kernel modules linked against its map
+(`CTRL.DRV`, `SERIAL.DRV` and the rest), `OS88CZ.COM` (which includes
+`kernel/lz.inc`) and the disks that carry them. No other package's part, and
+no other package's decode, changes.
+
+**The rows** (named; the lead's final pass): `bonanzaexit` and `bonanzapath`
+(a course fetched through the new arm; `BZ_CRS_MAXCLAIM`'s hold test),
+`bonanzamega` (the dictionary read through the kit's selector, a course
+fetched past 64KB), `bonanzacourse` (section `kit`'s new item), `bonanzaperf`
+(the launch), `lzfence` and `lzcomp` (the kernel's decoder), `bbgame` (its
+package and the Makefile's, byte for byte).
 
 ### 137.38 SPIKES and the crystal MEMBRANE, a family (the owner's designs P5 and P8, 2026-11-17; BUILT on `bb-spike`)
 

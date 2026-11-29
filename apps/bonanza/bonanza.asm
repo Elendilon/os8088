@@ -55,6 +55,8 @@ OS88_DOCGLYPH8_END
                                 ; mode set, says nothing (SPEC.md 53.7, 137.19.5)
 %define OP_WANT_ARENA           ; a play's SMALL parts - the balls, the sound part,
                                 ; the songs - share ONE claim (SPEC.md 137.25.4)
+%define OP_WANT_DICT            ; a play course's part is packed against THE KIT's
+                                ; blocks and masks, op_fetch's DICTIONARY (137.37.16)
 %include "os88parts.inc"
 %include "bzconst.inc"          ; the ball part's layout (tools/bonanza_assets.py)
 %include "bzcourse.inc"         ; the courses and their part rows (tools/bbcourse.py)
@@ -693,6 +695,15 @@ bz_cload:
     jae .nokit                  ; the kit first, if the open's fetch was refused
     call bz_kget                ; (op_fetch said why: no course without it)
     jc .out
+    mov ax, [bz_kseg]           ; ...and the kit's blocks and masks are the
+    mov [op_dict + 2], ax       ; course's LZ DICTIONARY (SPEC.md 137.37.16,
+    mov word [op_dict], BZ_KIT_DOFF ; 20.12.7.7): op_fetch copies them in
+    mov word [op_dpara], BZ_KIT_DPARA ; front of the decode, for this fetch
+    mov bl, [bz_crs]            ; ...its room KEPT under the course (no move)
+    xor bh, bh                  ; when the largest free run still holds the
+    shl bx, 1                   ; course's arena reserve, the next claim the
+    mov ax, [bz_carena + bx]    ; load makes (137.37.16)
+    mov [op_dneed], ax
     mov al, [bz_pc]             ; (bz_kget spends AL)
 .nokit:
 %if BZ_PATH_NPAD
@@ -705,10 +716,24 @@ bz_cload:
 .nh:
 %endif
     call op_fetch               ; claim, read, expand - or a toast said why
-    jc .out                     ; (a held row: nothing to do, CF = 0)
+    jc .dz                      ; (a held row: nothing to do, CF = 0)
     mov al, [bz_pc]             ; (each fetch's segment stored before the next
     call op_seg                 ; fetch, so tests/pins.txt keys each claim by
-    mov [bz_cseg], ax           ; its own word: bz_cseg, bz_bsegs)
+    xchg ax, dx                 ; its own word: bz_cseg, bz_bsegs)
+    mov ax, [op_dpara]          ; THE DICTIONARY'S ROOM KEPT (137.37.16): the
+%if BZ_NCRS2 + BZ_NSHC          ; course D paragraphs up its claim, a SEG_SUB
+    mov [bz_cdk], ax            ; of it (a selector on kern_mega; bz_cload2's
+%endif                          ; segments are past it too)
+    or ax, ax                   ; (CF = 0)
+    jz .dz
+    xor cx, cx
+    mov bl, SEG_SUB
+    call OSAPI_SEG              ; CF = 1: no selector, and the load refused
+.dz:
+    mov word [op_dpara], 0      ; (the dictionary is this fetch's: MOV keeps CF)
+    jc .out
+    xchg ax, dx                 ; AX = the course's segment
+    mov [bz_cseg], ax
 %if BZ_NCRS2 + BZ_NSHC
     mov [bz_mseg], ax           ; (the PICTURE part, the one part's base: SPEC.md 137.30.5)
 %endif
@@ -846,7 +871,12 @@ bz_cload2:
     or ax, ax                   ; (CF = 0)
     jz .one
 .sub:                           ; AX paragraphs into the one part: a segment
-    mov dx, [bz_mseg]           ; of it (a real-mode kernel's DX + AX; CX 0:
+    add ax, [bz_cdk]            ; (past the dictionary's room when it was kept:
+    push ax                     ; 137.37.16 - asked of the CLAIM, never of a
+    mov al, [bz_pc]             ; selector made of it)
+    call op_seg
+    xchg ax, dx
+    pop ax                      ; of it (a real-mode kernel's DX + AX; CX 0:
     xor cx, cx                  ; 64KB, or to the part's end), in bz_cseg,
     mov bl, SEG_SUB             ; its STORED form expanded in place, once
     call OSAPI_SEG

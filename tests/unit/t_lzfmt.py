@@ -395,6 +395,56 @@ def deep_parse(name, data):
     return fails
 
 
+def dictionary():
+    """SPEC.md 20.12.7.7, 20.13.3: an LZB stream packed against a PRESET
+    DICTIONARY decodes with it in front and to the same bytes, needs no
+    margin, takes matches out of the dictionary (it packs smaller), and
+    refuses to decode without it (an offset past what was produced: the
+    kernel's refusal) - and a stream packed with NO dictionary decodes the
+    same with one in front, which is why a caller may hold one for any row.
+    A dictionary of 70KB tests the reach: no match goes further back than
+    65,535, so the decoder never refuses one."""
+    fails = []
+    x, d = 77, bytearray()
+    while len(d) < 70000:
+        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+        d += bytes(((x >> 16) & 0x1F,)) * (1 + (x >> 8) % 3)
+    d = bytes(d)
+    src = d[:3000] + half_text(4000) + d[-5000:] + d[30000:31000]
+    for deep in (0, os88lz.LZB_DEEP):
+        tag = "dictionary/deep %d" % deep
+        try:
+            z = os88lz.compress(src, os88lz.LZB, deep=deep, prefix=d)
+            back = os88lz.decompress(z, os88lz.LZB, len(src), prefix=d)
+        except Exception as e:                            # noqa: BLE001
+            fails.append("%s: raised %s" % (tag, e))
+            continue
+        if back != src:
+            fails.append("%s: round trip differs" % tag)
+        if os88lz.in_place_margin(src, os88lz.LZB, packed=z):
+            fails.append("%s: the stream needs an in-place margin" % tag)
+        z0 = os88lz.compress(src, os88lz.LZB, deep=deep)
+        if len(z) >= len(z0):
+            fails.append("%s: %d bytes against %d without it: no match came "
+                         "out of the dictionary" % (tag, len(z), len(z0)))
+        try:
+            os88lz.lzb_decompress(z, len(src))
+            fails.append("%s: decoded WITHOUT its dictionary" % tag)
+        except ValueError:
+            pass
+        if os88lz.lzb_decompress(z0, len(src), prefix=d) != src:
+            fails.append("%s: a stream with no dictionary decodes otherwise "
+                         "with one in front" % tag)
+    for bad in ({"filt": True}, {"fmt": os88lz.LZ4}):
+        kw = dict({"fmt": os88lz.LZB}, **bad)
+        try:
+            os88lz.compress(src, kw.pop("fmt"), prefix=d, **kw)
+            fails.append("dictionary: compress took %s with a prefix" % bad)
+        except ValueError:
+            pass
+    return fails
+
+
 def main():
     fails = []
     worst = 0
@@ -455,6 +505,7 @@ def main():
         fails.append("a refused cz_wrap did not return the input unchanged")
 
     fails += big_lzb()
+    fails += dictionary()
     fails += filtered()
     fails += escape_reserved()
     fails += lengths()
