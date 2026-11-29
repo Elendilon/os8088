@@ -5485,6 +5485,7 @@ OS88_PARTS_END
 %define OS88UI_NOGLYPH          ; (the Play Game button alone: no box, no dot)
 %define OS88UI_ABFIT            ; (the keys' card on a CGA content box, SPEC.md 137.26.7)
 %include "os88ui.inc"
+%define OS88ALT_MAPONLY          ; (bz_exitchk reads the edge off its key map: bzgame.inc)
 %include "os88alt.inc"
 
 %assign BZ_BSS OP_BSS           ; the parts standard's bss comes first
