@@ -293,7 +293,7 @@ KW_MAX = 41                   # CELLS' scratch rows, KW + 2 <= bz_cxcel's 44-byt
 KIT_FILE = os.path.join(COURSE_DIR, "kit.bzk")
 KIT_TAGS = "BKF"              # the classes, in the part's order: blocks, masks, FIELD tables
 KIT_SIZE = {"B": 16, "K": 16, "F": 289}     # a piece's bytes (a CGA block, a mask, a 17 x 17 table)
-KIT_MIN = 3                   # a block or a mask joins the kit when this many pool courses hold it; every
+KIT_MIN = 2                   # a block or a mask joins the kit when this many pool courses hold it; every
                               # FIELD table joins (the F library)
 KIT_Y0 = 4                    # the ONE alignment (the owner, 2026-11-17): a play course's Y0 is 4 (mod 8)
 KIT_HDR = 32                  # BZK1's header: magic, NCLS, an 8-byte entry a class, padding
