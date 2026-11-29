@@ -3156,7 +3156,8 @@ class App(object):
     def resize_sel(self, rect):
         """the selected floor, wall, goal or hole laid over RECT (end-exclusive) instead: it cuts its way into
         what is there (as a move does), a ramp keeps its slope along its run (its span and end heights follow the
-        new extent), its own surface and hang go with it, and the floor round it is rejoined"""
+        new extent), its own surface and hang go with it, its guard rails follow its edges (137.58.70), and the
+        floor round it is rejoined"""
         st, sh, old = self._resizable()
         x0, y0, x1, y1 = rect
         shape = ["tile", str(x0), str(y0)] if (x1 - x0, y1 - y0) == (1, 1) else ["rect"] + [str(v) for v in rect]
@@ -3173,6 +3174,9 @@ class App(object):
             elif csh:
                 comp.append(reshaped(cs.toks, csh[0], len(csh[1])))
         dest = (x0, y0, x1 - 1, y1 - 1)
+        # SPEC.md 137.58.70: its guard rails follow its edges (found again by their text: the lines above move)
+        rails = self.doc.rails_follow(old, tuple(rect), skip=[self.sel] + self._companions(self.sel)) \
+            if st.kind != "hole" else []
 
         def go():
             with self.doc.group("resize %s" % st.kind):
@@ -3182,12 +3186,29 @@ class App(object):
                 for cc in comp:
                     self.doc.replace_area(dest, ground=[cc], kinds=(), surfaces=cc.startswith("surface"))
                 self.doc.tidy((min(old[0], x0), min(old[1], y0), max(old[2], x1) - 1, max(old[3], y1) - 1))
+                done = set()
+                for _ln, gc, codes in rails:
+                    w = next((s_ for s_ in self.doc.statements() if s_.line not in done and s_.kind == "guard"
+                              and s_.code == gc), None)
+                    if not w:
+                        continue
+                    if not codes:
+                        self.doc.remove(w.line)
+                        done = {d - (d > w.line) for d in done}
+                        continue
+                    self.doc.set_statement(w.line, codes[0])
+                    for o in reversed(codes[1:]):
+                        self.doc.insert(o, after=w.line)
+                    done = {d + (len(codes) - 1) * (d > w.line) for d in done} | set(
+                        range(w.line, w.line + len(codes)))
             return True
         if self._edit(go):
             ln = next((s_.line for s_ in self.doc.statements() if s_.code == code), None)
             self.area = dest
             self.select(ln)
-            self._msg("Resized to %d x %d" % (x1 - x0, y1 - y0))
+            gone = sum(1 for r_ in rails if not r_[2])
+            self._msg("Resized to %d x %d%s" % (x1 - x0, y1 - y0, (", its guard rails with it" + (
+                " (%d no longer on it, taken out)" % gone if gone else "")) if rails else ""))
 
     def _route_ctrl(self):
         """does a Ctrl-click on the plan lay a route point (137.58.43)?  With Route on, when a branch is chosen
