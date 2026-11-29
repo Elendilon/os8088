@@ -390,7 +390,8 @@ MEASURED on `os8088_xt_vga`, KEEP's route demo, clocks a call:
 KEEP busy mean 95.3k -> 92.2k, p95 197.8k -> 189.7k. On time read 85.8% ->
 84.8% (148 -> 160 late frames), one run each, inside the 1.5 point noise;
 re-measure before believing either direction. MILL and KITE not measured.
-`bzvga.bin` 5,457 -> 5,607; package bss +12 (`bz_vck`); SPEC.md 137.46.15.
+`bzvga.bin` 5,457 -> 5,607; package bss +12 (`bz_vck`). The patch adds
+its own SPEC.md paragraph under the VGA arm's section.
 
 Proof: old part against new under unicorn on a planar card model, 300 boxw,
 900 blit, 300 row and 37 col scenes on KEEP: planes, map mask left behind,
@@ -626,8 +627,8 @@ To build, no frame cost:
   The alternative is a 6-zero-byte prefix that keeps `OP_COMP`: about -47
   bytes of RAM, +23 bytes of disk. The frame code is untouched either way.
   Mind section 1: this adds about 165 bytes to the image.
-- **Reserved rows share a paragraph** (`--part-alias`, lazy rows only,
-  SPEC.md 20.12.2.2): about -336. Every table reader checked was per-row.
+- **Reserved rows share a paragraph** (`--part-alias`, lazy rows only; it
+  needs a new paragraph in the parts standard, SPEC.md 20.12): about -336. Every table reader checked was per-row.
 
 What the research ruled out: a better whole-block kit (ceiling 1,710 bytes
 for a new course, 836 beyond today's), occlusion records recomputed at load
