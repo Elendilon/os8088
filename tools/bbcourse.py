@@ -4117,6 +4117,7 @@ def has_split(tiles):
 # point (u, v) is 17 V + U
 FSYM_MU, FSYM_MV, FSYM_SW = 1, 2, 4
 FTAB = 289                    # a table's bytes, 17 x 17
+FSIDE = 17                    # ...its side: heights a row, and rows (the kit's stored form predicts by it, 137.37.14)
 FSHAPE_MAX = 32               # tables a course may have (the shape's five bits: +1's bits 0 - 3 and 7)
 FSLOPE_MAX = 7                # |sx| + |sy| at every point (the floor rate within 7 x 384 / 4 = 672)
 F_PROFILES = ("round", "bank")
@@ -17421,12 +17422,62 @@ def kit_part(kit):
     return bytes(b)
 
 
+def kit_fspan(part):
+    """class F's (offset, tables) in a BZK1 part: its header's entry (the guest's BZK_F, bz_kxf's)"""
+    j = KIT_TAGS.index("F")
+    tg, _z, sz, n, off = struct.unpack_from("<BBHHH", part, 6 + 8 * j)
+    if chr(tg) != "F" or sz != FTAB:
+        raise CourseError("the kit's part names no class F of %d-byte tables at entry %d" % (FTAB, j))
+    return off, n
+
+
+def kit_stored(kit):
+    """THE KIT's STORED form (SPEC.md 137.37.14): kit_part's bytes with every FIELD table 2-D PREDICTED - each
+    height less the one before it in its row and the one above it, plus the one above and before (zeros
+    outside the table), mod 256.  A table is a smooth surface, so the stored bytes are mostly 0, 1 and FFh and
+    pack to about half.  The header, the blocks and the masks are as they sit in RAM.  bz_kxf sums the tables
+    back once after the fetch that decoded them; kit_expand is its model"""
+    b = bytearray(kit_part(kit))
+    off, n = kit_fspan(b)
+    for k in range(n):
+        o = off + FTAB * k
+        t = bytes(b[o:o + FTAB])
+        for i in range(FTAB):
+            v, u = divmod(i, FSIDE)
+            b[o + i] = (t[i] - (t[i - 1] if u else 0) - (t[i - FSIDE] if v else 0)
+                        + (t[i - FSIDE - 1] if u and v else 0)) & 255
+    return bytes(b)
+
+
+def kit_expand(st, _hack=None):
+    """bz_kxf's model (SPEC.md 137.37.14): the kit's stored form -> its RAM form, IN PLACE and forward, every
+    table of class F: a row's running sum of the stored bytes, plus the height above (already summed back).
+    It counts with the header's own count of the class and reads behind its write, so nothing is read after it
+    is written.  The log's tail after the pieces is not touched.  _hack: --selfcheck's red arms - "above"
+    another row's distance, "norow" the row's sum left out"""
+    hack = _hack or {}
+    b = bytearray(st)
+    off, n = kit_fspan(b)
+    up = hack.get("above", FSIDE)
+    for k in range(n):
+        o = off + FTAB * k
+        for v in range(FSIDE):
+            acc = 0
+            for u in range(FSIDE):
+                i = o + FSIDE * v + u
+                acc = b[i] if hack.get("norow") else (acc + b[i]) & 255
+                b[i] = (acc + (b[i - up] if v else 0)) & 255
+    return bytes(b)
+
+
 def kit_file(kit):
-    """BZKIT.BIN as shipped and held (SPEC.md 137.37.2, 137.11.12.1): kit_part's bytes, then RLOG_SIZE zero
-    bytes - the replay log's home.  The guest keeps the log's 16-byte header resident (bz_rlog) and its RUNS at
-    kit_rlog_off() + 16 in the held kit; the tail's first 16 bytes are where the header is copied for a write,
-    so a log goes to a file as one piece.  Zeros pack to almost nothing, and the kit's claim grows by them"""
-    return kit_part(kit) + bytes(RLOG_SIZE)
+    """BZKIT.BIN as shipped (SPEC.md 137.37.2, 137.37.14, 137.11.12.1): the kit's STORED form (kit_stored: its
+    FIELD tables predicted), then RLOG_SIZE zero bytes - the replay log's home.  HELD, it is kit_part's bytes
+    (bz_kxf's work) and the same tail: the same length, so the claim is this file's.  The guest keeps the
+    log's 16-byte header resident (bz_rlog) and its RUNS at kit_rlog_off() + 16 in the held kit; the tail's
+    first 16 bytes are where the header is copied for a write, so a log goes to a file as one piece.  Zeros
+    pack to almost nothing, and the kit's claim grows by them"""
+    return kit_stored(kit) + bytes(RLOG_SIZE)
 
 
 def kit_rlog_off(kit=None):
@@ -42181,6 +42232,21 @@ def _sc_kit(X, res):
                     len(part), ", ".join("%d %s" % (len(kit[t]), t) for t in KIT_TAGS)),
                 hdr_ok and off == len(part) and X.a[1].get("BZKIT.BIN") == kit_file(kit)
                 and (not kit["B"] or kit["B"][0] == bytes(16))))
+    # SPEC.md 137.37.14: the STORED form (class F 2-D predicted) and bz_kxf's model - in place, forward, equal
+    # to the RAM form; the tail and everything before class F as in RAM; and the red arms
+    st = kit_stored(kit)
+    foff, fn = kit_fspan(part)
+    reds = {"the row above taken one byte off": kit_expand(st, {"above": FSIDE - 1}) != part,
+            "the row's running sum left out": kit_expand(st, {"norow": 1}) != part,
+            "run twice": kit_expand(kit_expand(st)) != part,
+            "not run at all": st != part}
+    res.append(("16 the kit's STORED form (SPEC.md 137.37.14: BZKIT.BIN's, its %d FIELD tables 2-D predicted, "
+                "%d of their %d bytes 0, 1 or FFh) is its RAM form everywhere else, and bz_kxf's model sums it "
+                "back to the RAM form byte for byte; negative controls, each another RAM form: %s" % (
+                    fn, sum(1 for x in st[foff:foff + FTAB * fn] if x in (0, 1, 255)), FTAB * fn,
+                    "; ".join(sorted(reds))),
+                kit_expand(st) == part and st[:foff] == part[:foff] and len(st) == len(part)
+                and kit_file(kit) == st + bytes(RLOG_SIZE) and (not fn or all(reds.values()))))
     play = [c for c in X.courses if c.kit_use is not None]
     # every play course at the ONE alignment, and its kit pieces at its sections' heads (read_part's rules)
     res.append(("16 every play course's Y0 is %d (mod 8), the kit's alignment (%s)" % (KIT_Y0, ", ".join(
