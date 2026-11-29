@@ -451,12 +451,6 @@ bzw_reason:
     je .say
     mov si, bz_s_err2
     cmp byte [bz_err], 2
-    je .say
-    mov si, bz_s_err3
-    cmp byte [bz_err], 3
-    je .say
-    mov si, bz_s_err4
-    cmp byte [bz_err], 4
     jne .none
 .say:
     mov di, bz_lbuf             ; the line, in the package's bss

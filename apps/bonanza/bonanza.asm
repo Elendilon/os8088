@@ -628,21 +628,9 @@ bz_launch:
     ret
 .home:
     call bz_cload               ; the course, its balls and its song (CF: a
-    jc .drop                    ; refusal, its toast said why)
-    cmp byte [bz_mode], 2       ; a REPLAY (R or D) of a log made on another
-    jb .idok                    ; course (a re-seeded one: its identity
-    push es                     ; differs) is refused, and the face says so
-    mov es, [bz_cseg]           ; (SPEC.md 137.12.8) - and one made under
-    mov di, [bz_goff]           ; other PHYSICS (+7, 137.14.7.2)
-    mov ax, [es:di + BZG_ID]
-    pop es
-    mov byte [bz_err], 3
-    cmp ax, [bz_rlog + BZR_ID]
-    jne .drop
-    inc byte [bz_err]
-    cmp byte [bz_rlog + BZR_PHYS], BZ_PHYSV
-    jne .drop
-.idok:
+    jc .drop                    ; refusal, its toast said why).  A replay of a
+                                ; log of another build or physics PLAYS
+                                ; (SPEC.md 137.14.7.8: L said so; no refusal)
     mov byte [bz_err], 0
     mov bx, [bz_win]
     mov ax, bz_fullscreen
@@ -664,10 +652,6 @@ bz_launch:
     mov byte [bz_pgo], 0        ; gone and the shell part fetched again
     call bz_repaint             ; (SPEC.md 137.19.2)
 .nopend:
-    cmp byte [bz_err], 3        ; no bracket
-    jb .out                     ; ran: the face repainted with the refusal (3
-    mov byte [bz_pgo], 1        ; or 4), by bz_onkey (once, whatever page it
-.out:                           ; was on)
     ret
 
 ; -----------------------------------------------------------------------------
@@ -4064,7 +4048,7 @@ TOASTSTR bz_t_nofs, 'Bonanza: no full screen'
 BZ_NLINE    equ 7               ; MAIN's lines (SPEC.md 137.26.8: no scorecard, so MAIN
                                 ; never grows with the courses).  The CGA's content
                                 ; holds 13 lines of 42 cells; RESULTS draws all 13
-BZ_LHEAD    equ 0               ; line 0: the title, or a refused replay's reason
+BZ_LHEAD    equ 0               ; line 0: the title (137.14.7.8: no refused replay)
 BZ_FACEW    equ 42
 BZ_TIMEW    equ 6               ; a time: `ss.hh`, `ssss.h` (from 100 s) or `20:00+`
 BZ_FALLMAX  equ 9999            ; falls are shown, and filed, to four digits
@@ -5267,8 +5251,11 @@ bz_lfile:
     jne .ref
 .chk:
     call bz_lchk                ; 2 - 8
-    or si, si
-    jnz .ref
+    jc .ref
+    or si, si                   ; (accepted: 4 or 5 a NOTICE, 137.14.7.8 - the
+    jz .cp                      ; log plays, it may play another run)
+    call bz_toast
+.cp:
     mov cx, [bz_lfsz]            ; PASSED: the bytes into the log, from the
     xor si, si                  ; claim's own selector at 0
     call bz_rin
@@ -5309,34 +5296,31 @@ bz_lfile:
     ret
 
 ; bz_lchk - 137.14.7.2's checks 2 - 8 on the log at ES:0, [bz_lfsz] bytes (16 -
-; 4,096: check 1 is the caller's, so the header is inside it).  -> SI = 0 it
-; passed, else the toast: `Demo from other physics` (5) or `Damaged demo file`.
-; K indexes BZ_CRS_IDS only once bounded, and no run is read before N is tied
-; to the length.  Clobbers AX, BX, CX, DX, DI, BP (a register here: no [bp]).
+; 4,096: check 1 is the caller's, so the header is inside it).  -> CF = 1
+; REFUSED, SI `Damaged demo file`; CF = 0 accepted, SI = 0 or the NOTICE
+; `Demo from another build` - checks 4 and 5, the identity and the physics,
+; refuse nothing on a user's log and are taken LAST (SPEC.md 137.14.7.8: what
+; does not break is played).  K indexes BZ_CRS_IDS only once bounded, and no
+; run is read before N is tied to the length.  Clobbers AX, BX, CX, DX, DI, BP
+; (a register here: no [bp]).
+bz_lref:                        ; (bz_lchk's refusal for checks 2, 3 and 6's
+    stc                         ; N: in a short jump's reach of them)
+    ret
 bz_lchk:
     mov si, bz_t_dmg
     cmp word [es:0], 'BZ'       ; 2: the magic
-    jne .out
+    jne bz_lref
     cmp word [es:2], 'R1'
-    jne .out
+    jne bz_lref
     mov bl, [es:BZR_CRS]        ; 3: the course, the material, the flags
     cmp bl, [bz_ncrs]           ; (the list's count, data: SPEC.md 137.58.36)
-    jae .out
+    jae bz_lref
     cmp byte [es:BZR_MAT], BZ_NMAT
-    jae .out
+    jae bz_lref
     test byte [es:BZR_FLAGS], ~(BZR_DONE | BZR_TRUNC | BZR_TILT) & 0ffh
-    jnz .out
-    xor bh, bh                  ; 4: the course's IDENTITY, this build's
-    shl bx, 1
-    mov ax, [bz_cids + bx]
-    cmp ax, [es:BZR_ID]
-    jne .out
-    mov si, bz_t_phys           ; 5: the PHYSICS identity
-    cmp byte [es:BZR_PHYS], BZ_PHYSV
-    jne .out
-    mov si, bz_t_dmg
+    jnz bz_lref
     mov cx, [es:BZR_NRUN]       ; 6: N >= 1, the size exactly 16 + w N
-    jcxz .out
+    jcxz bz_lref
     cmp cx, (BZR_SIZE - BZR_RUNS) / 2
     ja .out
     mov ax, cx
@@ -5377,8 +5361,22 @@ bz_lchk:
     jne .out
     cmp bp, [es:BZR_STEPS + 2]
     jne .out
-    xor si, si
+    xor si, si                  ; PASSED; 4 and 5 are NOTICES (137.14.7.8)
+    mov bl, [es:BZR_CRS]        ; 4: the course's IDENTITY, this build's (K
+    xor bh, bh                  ; bounded by 3)
+    shl bx, 1
+    mov ax, [bz_cids + bx]
+    cmp ax, [es:BZR_ID]
+    jne .note
+    cmp byte [es:BZR_PHYS], BZ_PHYSV ; 5: the PHYSICS identity
+    je .ok                      ; (equal: CF = 0)
+.note:
+    mov si, bz_t_other
+.ok:
+    clc
+    ret
 .out:
+    stc
     ret
 
 ; the entry proc's: the document this instance was launched to open (SPEC.md
@@ -5476,13 +5474,14 @@ bz_vkey:
 
 %endif
 ; a new held log (L, V): the lines that name it and offer its keys - the demo
-; keys, the log's line, and line 0's refused-replay reason, now stale
+; keys and the log's line (line 0 has no refused-replay reason any more: such
+; a log plays, SPEC.md 137.14.7.8)
 bz_dheld:
     mov byte [bz_err], 0
 %ifdef BZDEV
     mov si, bz_heldl
     jmp bz_redraw
-bz_heldl:   db 5, 6, BZ_LHEAD, 0ffh
+bz_heldl:   db 5, 6, 0ffh
 %else
     ret                         ; (the player's face has no line to redraw)
 %endif
@@ -5518,7 +5517,7 @@ TOASTSTR bz_t_saved, 'Demo saved'
 %endif
 TOASTSTR bz_t_notbzr, 'Not a Bonanza demo'
 TOASTSTR bz_t_dmg, 'Damaged demo file'
-TOASTSTR bz_t_phys, 'Demo from other physics'
+TOASTSTR bz_t_other, 'Demo from another build'
 TOASTSTR bz_t_nomem, 'Bonanza: no memory'
 
 ; --- the window -----------------------------------------------------------------
