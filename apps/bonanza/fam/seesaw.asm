@@ -71,36 +71,44 @@ tl_reset:
     xor ax, ax
     mov [di], ax
     mov [di + 2], al
-    call tl_walk                ; (the family's own records: 137.25.6.10)
+    call tl_pwalk               ; (the family's own records: 137.25.6.10)
 .r:
-    jcxz .m
-    call tl_recp
-    call tl_timed
-    jz .n
+    call tl_pnext
+    jc .m
+    test byte [es:si + TL_FL], TLF_TIME
+    jz .r
     mov al, [bz_nstep]
     call tl_tpose
     call tl_sbyte
     mov [bx], al
     inc byte [di + 2]
-.n:
-    inc bp
-    dec cx
     jmp short .r
 .m:
     mov al, 0ffh                ; (every plate's lanes)
     call tl_mark
     retf
 
-; CELL: every plate cell in the window written from its plate's pose
+; CELL: every plate cell in the window written from its plate's pose.  A plate
+; whose box is not within a cell of the window's centre (tl_box) has no cell
+; there and is passed; one that has, and that the WEIGHT moves, WAKES the STEP
+; (SPEC.md 137.42.16: bz_fwk 0, every step from this one's)
 tl_cell:
     call tl_slot
-    call tl_walk                ; ES = the course, BP its list, CX its count
+    call tl_pwalk               ; ES = the course, the plates from the last
 .r:
-    jcxz .x
-    call tl_recp
-    cmp byte [es:si], BZ_FK_SEESAW
-    jne .n
+    call tl_pnext               ; ES:SI = a plate
+    jc .x
+    mov dx, [bz_nwin]           ; DL = wx, DH = wy
+    mov ah, 1
+    call tl_box
+    jnc .r
+    test byte [es:si + TL_FL], TLF_TIME
+    jnz .in
+    xor ax, ax                  ; (DI the slot)
+    call tl_setwk
+.in:
     push cx
+    push di
     call tl_sbyte
     mov ch, [bx]                ; CH = its pose
     xor di, di                  ; DI = the window cell's offset in bz_nbr
@@ -127,32 +135,37 @@ tl_cell:
     inc dh
     dec bh
     jnz .wy
+    pop di
     pop cx
-.n:
-    inc bp
-    dec cx
     jmp short .r
 .x:
     retf
 
-; STEP: the ball's weight on a plate; then each TIMED plate to its pose on the
-; next step (SPEC.md 137.42.11): on a change its byte, the refill, its lanes
-; MARKED, and a ball grounded on it CARRIED
+; STEP, one walk of the plates.  Each TIMED plate to its pose on the next step
+; (SPEC.md 137.42.11): on a change its byte, the refill, its lanes MARKED, and
+; a ball grounded on it CARRIED.  Then the ball's WEIGHT - looked at only with
+; the ball within TL_NEAR cells of a plate the weight moves; anywhere else it
+; is the weight's "on no plate", +0 = 0.  Then its WAKE (137.42.16): every step
+; while the ball is that near, or in a tube (its ghost crosses cells no window
+; follows); else the step of the nearest timed plate's next change of pose
+; (bz_fwkk: 4000h none, 0 the ball near)
 tl_step:
-    push ax
-    call tl_weigh
-    pop ax
     call tl_slot                ; DI = the slot
-    cmp byte [di + 2], 0        ; no timed plate: nothing to walk
-    je .x
-    call tl_walk
+    call tl_bcell               ; DL, DH = the ball's cell
+    mov word [bz_fwkk], 4000h
+    call tl_pwalk
 .t:
-    jcxz .x
-    call tl_recp
-    mov bl, [ds:bp]             ; BX = the record's index
-    xor bh, bh
-    call tl_timed
-    jz .tn
+    call tl_pnext               ; ES:SI = a plate, BX its element
+    jc .s
+    test byte [es:si + TL_FL], TLF_TIME
+    jnz .tm
+    mov ah, TL_NEAR             ; the weight's: is the ball near it?
+    call tl_box
+    jnc .t
+    mov word [bz_fwkk], 0
+    jmp short .t
+.tm:
+    call tl_tnext               ; (its next change: the wake's)
     mov al, [bz_nstep]          ; AL = its pose on n + 1
     inc ax
     call tl_tpose
@@ -161,58 +174,57 @@ tl_step:
     cmp [bx], al
     mov [bx], al
     pop bx
-    je .tn
+    je .t
     mov byte [bz_fref], 1       ; its window refilled
     push ax
     mov al, bl
     call tl_mark                ; ...its lanes drawn
     pop ax
     cmp byte [bz_air], 0        ; ...and a grounded ball on it CARRIED
-    jne .tn
-    push bx
+    jne .t
     push cx
     push dx
-    call tl_bcell
     call tl_on
     jae .tc
     call tl_carry
 .tc:
     pop dx
     pop cx
-    pop bx
-.tn:
-    inc bp
-    dec cx
     jmp short .t
-.x:
+.s:
+    mov ax, [bz_fwkk]           ; AX = the wake:
+    or ax, ax
+    jz .nr
+    mov byte [di], 0            ; near no weight plate: the weight on none,
+    cmp byte [bz_tube], 0       ; and the step of the next timed change ...
+    jne .z
+    add ax, [bz_nstep]
+    jmp short .w
+.nr:
+    call tl_weigh               ; near one: its weight ...
+.z:
+    xor ax, ax                  ; ... and 0, every step
+.w:
+    call tl_setwk
     retf
 
-; the WEIGHT (a near proc of STEP's): the ball grounded and whole on a plate's
-; cell - not a timed one's - for BZ_TL_DW<ball> steps tips it
+; the WEIGHT (a near proc of STEP's, DI the slot): the ball grounded and whole
+; on a plate's cell - not a timed one's - for BZ_TL_DW<ball> steps tips it.
+; Preserves DI.
 tl_weigh:
-    call tl_slot                ; DI = the slot
     cmp byte [bz_air], 0        ; airborne or shattering: no weight
     jne .off
     cmp byte [bz_mst], BZ_ST_SHAT
     je .off
     call tl_bcell               ; DL, DH = the ball's cell
-    call tl_walk
+    call tl_pwalk
 .f:
-    jcxz .off
-    call tl_recp
-    cmp byte [es:si], BZ_FK_SEESAW
-    jne .fn
-    mov bl, [ds:bp]             ; BX = the record's index
-    xor bh, bh
+    call tl_pnext               ; ES:SI = a plate, BX its element
+    jc .off
     call tl_on
-    jae .fn
+    jae .f
     test byte [es:si + TL_FL], TLF_TIME
     jz .on                      ; (on a TIMED plate: no weight)
-    jmp short .off
-.fn:
-    inc bp
-    dec cx
-    jmp short .f
 .off:
     mov byte [di], 0
     ret
@@ -330,15 +342,22 @@ tl_carry:
     mov [bz_gz + 3], dl
     ret
 
-; POSE: BX = a lane -> AL its plate's pose
+; POSE: BX = a lane -> AL its plate's pose (the lane's record, its plate's,
+; the plate's byte, in line)
 tl_pose:
     mov es, [bz_cseg]
-    call tl_rec
-    mov bl, [es:si + TL_PLATE]
+    mov cl, 5
+    shl bx, cl
+    add bx, [bz_poff]
+    mov bl, [es:bx + TL_PLATE]
     xor bh, bh
-    call tl_rec
-    call tl_sbyte
-    mov al, [bx]
+    shl bx, cl
+    add bx, [bz_poff]
+    mov bl, [es:bx + BZP_FSB]
+    xor bh, bh
+    mov cl, 3
+    shr bx, cl
+    mov al, [bz_fst + bx]
     retf
 
 ; ES:SI = a plate, AL = a pose, DL, DH = one of its cells -> AL its z0, AH its
@@ -384,27 +403,42 @@ tl_cellz:
     pop bx
     ret
 
-; AL = a plate's element (0FFh: every plate) -> each of its lanes MARKED
-; (bz_fmark).  DI = the slot.  Preserves all but ES.
+; AL = a plate's element (0FFh: every plate) -> each of its lanes in the walk's
+; slice MARKED (bz_fmark).  A lane outside [bz_lr0, bz_lr1) is not called for:
+; bz_fmark marks none there (SPEC.md 137.19.10 item 11; a lane's record is no
+; group member), and the list is in record order, the lanes first, so the
+; first index at or past bz_lr1, or the first plate, ends the walk.  DI = the
+; slot.  Preserves all but ES.
 tl_mark:
     push ax
     push bx
     push cx
     push si
     push bp
+    mov ah, al
     call tl_walk
 .l:
     jcxz .x
-    call tl_recp
+    mov bl, [ds:bp]
+    cmp bl, [bz_lr1]
+    jae .x
+    cmp bl, [bz_lr0]
+    jb .n
+    xor bh, bh                  ; BX = the lane, SI its record (32 a record)
+    mov si, bx
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    add si, [bz_poff]
     cmp byte [es:si], BZ_FK_SEESAWLANE
-    jne .n
-    cmp al, 0ffh
+    jne .x
+    cmp ah, 0ffh
     je .m
-    cmp [es:si + TL_PLATE], al
+    cmp [es:si + TL_PLATE], ah
     jne .n
 .m:
-    mov bl, [ds:bp]
-    xor bh, bh
     call far [bz_fmkp]
 .n:
     inc bp
@@ -448,14 +482,62 @@ tl_on:
     pop ax
     ret
 
-; ES:SI = a record -> ZF clear when it is a TIMED plate.  Preserves all else.
-tl_timed:
-    cmp byte [es:si], BZ_FK_SEESAW
-    jne .x                      ; (ZF clear: so set it)
-    test byte [es:si + TL_FL], TLF_TIME
-    ret
+; ES:SI = a plate, DL, DH = a cell, AH = a margin in cells -> CF set when the
+; cell is within the margin of the plate's box: cell + margin - its anchor
+; under N + 2 margins, each way (a far cell wraps to a byte past it).  CELL
+; asks it of the window's centre with 1 (the 3 x 3 window holds one of its
+; cells), STEP's wake of the ball's cell with TL_NEAR.  Clobbers AL, BL.
+TL_NEAR     equ 2
+tl_box:
+    mov al, dl
+    add al, ah
+    sub al, [es:si + 2]
+    mov bl, [es:si + TL_NX]
+    add bl, ah
+    add bl, ah
+    cmp al, bl
+    jae .x
+    mov al, dh
+    add al, ah
+    sub al, [es:si + 3]
+    mov bl, [es:si + TL_NY]
+    add bl, ah
+    add bl, ah
+    cmp al, bl
 .x:
-    cmp al, al
+    ret
+
+; ES:SI = a TIMED plate -> bz_fwkk lowered to the steps from n to the STEP that
+; next sees its pose change (SPEC.md 137.42.16): the pose changes into phase 0
+; and into phase h + 1 - FLAT of each half period (h + 1 steps, h = MASK / 2;
+; FLAT is 1 - h, the tool's), so with v = (n + 1 + SEED) AND h it is 1 + the
+; lesser of h - v and (h - v - FLAT) AND h.  Preserves all.
+tl_tnext:
+    push ax
+    push cx
+    mov ch, [es:si + TL_MASK]
+    shr ch, 1                   ; CH = h
+    mov al, [bz_nstep]
+    inc ax
+    add al, [es:si + TL_SEED]
+    and al, ch                  ; AL = v
+    mov cl, ch
+    sub cl, al                  ; CL = h - v
+    mov al, cl
+    sub al, [es:si + TL_FLAT]
+    and al, ch
+    cmp al, cl
+    jb .m
+    mov al, cl
+.m:
+    xor ah, ah
+    inc ax
+    cmp ax, [bz_fwkk]
+    jae .x
+    mov [bz_fwkk], ax
+.x:
+    pop cx
+    pop ax
     ret
 
 ; ES:SI = a TIMED plate, AL = a step's low byte n -> AL its pose: t = (n +
@@ -494,26 +576,54 @@ tl_sbyte:
     add bx, bz_fst
     ret
 
-; BX = a record's element -> SI its record (in [bz_cseg]).  Preserves all else.
-tl_rec:
-    push cx
-    mov si, bx
-    mov cl, 5
-    shl si, cl
+; THE PLATES' WALK (SPEC.md 137.42.16).  A course's lane records are its first
+; (137.12.3.1), so in the slot's list (record order, 137.25.6.10) every lane
+; comes before every plate: the plates are read from the list's END and the
+; first lane met ends the walk - a hook that wants plates passes no lane.
+; tl_pwalk: DI = the slot -> ES = the course, BP = past the list's last index,
+; CX the count.  tl_pnext: -> CF = 0, ES:SI = the next plate (toward the
+; list's start), BX its element; CF = 1 none left.  They preserve AX, DX, DI.
+tl_pwalk:
+    call tl_walk
+    add bp, cx
+    ret
+tl_pnext:
+    jcxz .none
+    dec cx
+    dec bp
+    mov bl, [ds:bp]
+    xor bh, bh
+    mov si, bx                  ; (32 a record)
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    shl si, 1
     add si, [bz_poff]
-    pop cx
+    cmp byte [es:si], BZ_FK_SEESAW
+    je .x                       ; (CF = 0)
+    xor cx, cx
+.none:
+    stc
+.x:
     ret
 
 ; DI = the slot -> ES = the course, BP = the slot's list of its records
-; (DS), CX their count (bzfwalk.inc).  Preserves all else.
+; (DS, bz_flist's: 137.25.6.10), CX their count.  Preserves all else.
 tl_walk:
-    push bx
-    call tl_fw
-    mov bp, bx
-    pop bx
+    mov es, [bz_cseg]
+    mov bp, di
+    sub bp, bz_fsl
+    shr bp, 1
+    shr bp, 1
+    mov cx, [ds:bp + bz_fls]    ; CL = the list's start, CH its count
+    mov bp, cx
+    and bp, 0ffh
+    add bp, bz_flst
+    mov cl, ch
+    xor ch, ch
     ret
-    BZ_FWALK tl_fw
-    BZ_FREC tl_recp, bp
+    BZ_FSETWK tl_setwk
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
 %if BZF_SLOT != 8
