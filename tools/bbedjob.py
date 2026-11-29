@@ -85,6 +85,7 @@ def palette(src):
 
 
 BLEND_KEYS = ("regions", "lines", "seam", "px", "cards", "x0", "y0")
+NOTRAP_KEYS = ("what", "ball")                  # SPEC.md 137.14.4.1.6: NO TRAP's warning, for the window
 NOOCC_KEYS = ("stmt", "why", "note", "all")
 
 
@@ -96,6 +97,12 @@ def warning(w):
     if w["kind"] in ("noocclude", "noocclude-stale"):   # SPEC.md 137.53.1: its statement's line and every cell,
         out.update({k: w[k] for k in NOOCC_KEYS if k in w})     # for the window's highlight and its fix
         out["cells"] = [list(k) for k in w.get("cells", ())]
+    if w["kind"] == "notrap":                   # SPEC.md 137.14.4.1.6: where - the source, the reached cells, the edge
+        out.update({k: w[k] for k in NOTRAP_KEYS if k in w})
+        out["src"] = list(w["src"]) if w.get("src") else None
+        out["strand"] = list(w["strand"]) if w.get("strand") else None
+        out["cells"] = [list(k) for k in w.get("cells", ())]
+        out["edge"] = [list(k) for k in w.get("edge", ())]
     return out
 
 

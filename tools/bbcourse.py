@@ -1248,7 +1248,8 @@ KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a 
 STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT reports rather than refuses
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
-             "wall", "guard", "channel", "masks")         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
+             "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
+             "notrap")                                    # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6)
 #                                                           rail with nothing to rail, a gate's half-made pair,
 #                                                           a course banded by the compile,
 #                                                           SPEC.md 137.58.62).  `shade`
@@ -16307,11 +16308,16 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         if mk:
             c.prop_pix[i] = {w: frozenset((x, y + y0) for (x, y) in pix) for w, pix in mk.items()}
     if occluders and not hack.get("no_trap") and c.has_finish:     # (from the start too: 137.14.4.1.1)
-        bad = trap_check(c)
-        if bad:
-            raise CourseError("%s:%d: NO TRAP: from the %s at (%d, %d) a %s ball cannot reach the %s%s"
-                              % (fname, bad[0], bad[1], bad[2][0], bad[2][1], MAT_NAMES[bad[3]],
-                                 "cup" if cups else "goal", bad[4]))
+        trap_check(c, every=True)                   # SPEC.md 137.14.4.1.6: a WARNING that says where - never a
+        for line, what, at, m, note, cells, strand in c.trapbad:  # refusal, but under --strict or `strict`
+            edge = trap_edge(c, cells)
+            _visual("%s:%d: NO TRAP: from the %s at (%d, %d) a %s ball cannot reach the %s%s - it gets to %d "
+                    "cell%s and no further: %d of them face floor it never reaches (a warning: if a player can, it "
+                    "blocks nothing, SPEC.md 137.14.4.1.6)"
+                    % (fname, line, what, at[0], at[1], MAT_NAMES[m], "cup" if cups else "goal", note,
+                       len(cells), "" if len(cells) == 1 else "s", len(edge)),
+                    kind="notrap", extra={"what": what, "src": tuple(at), "ball": MAT_NAMES[m],
+                                          "cells": sorted(cells), "edge": edge, "strand": strand})
     c.limit, c.lroute = _course_limit(c, src, fname)   # wave 7 (SPEC.md 137.18.3): needs the part
     if src.noocc and pth is None and not hack.get("nonoocc"):
         noocc_lint(c, src, fname, tiles)            # SPEC.md 137.53.1: warnings, never a refusal (after the route)
@@ -16595,16 +16601,18 @@ def _trap_phases(c):
     return (0,)
 
 
-def trap_reach(c, cell, mat, cache=None, limit=None, preset=b""):
+def trap_reach(c, cell, mat, cache=None, limit=None, preset=b"", seen_out=None):
     """from (cell, mat), is the goal or the cup reachable?  The eight plain runs from every state first; only
     when they are exhausted with no finish, the HOP RUNS (SPEC.md 137.14.4.1.1) - a state at a time, the one
     found LAST first (where the plain search got stuck), and every state a Hop finds closed by its plain runs
-    before the next Hop.  -> (bool, states explored, states whose Hop runs were asked for)"""
+    before the next Hop.  -> (bool, states explored, states whose Hop runs were asked for).  SEEN_OUT: a set
+    the explored (cell, material) states are added to (NO TRAP's warning says where, 137.14.4.1.6)"""
     cache = {} if cache is None else cache
     if preset:
         cache = cache.setdefault(("preset", preset), {})
     phases = _trap_phases(c)
-    seen = {(cell, mat)}
+    seen = {(cell, mat)} if seen_out is None else seen_out
+    seen.add((cell, mat))
     todo = [(cell, mat)]
     unhop = [(cell, mat)]               # states whose Hop runs are not asked for yet, in the order found
     nhop = 0
@@ -16775,7 +16783,7 @@ def _trap_par(c):
 _TRAPNORESP = False           # the red arm of `grammar`'s "the way on by a jump" (the pickup arm off)
 
 
-def trap_reach_resp(c, cell, mat, cache=None, preset=b""):
+def trap_reach_resp(c, cell, mat, cache=None, preset=b"", seen_out=None):
     """NO TRAP's PICKUP arm (SPEC.md 137.14.4.1.2): from (cell, mat) with no
     pickup held, taking the timed pickups (a `respawn` one as often as it comes
     back, any other once a life - a fall brings it back), is a finish reachable
@@ -16784,11 +16792,21 @@ def trap_reach_resp(c, cell, mat, cache=None, preset=b""):
     trap_reach presses it, plus: a state HOLDING the jump has its Hop runs from
     the start (the jump is nothing but a higher Hop), and a state the guard
     would refuse has its Hop runs before it is refused.
-    -> (ok, states explored, a stranded state or None, states with Hop runs)"""
+    -> (ok, states explored, a stranded state or None, states with Hop runs).  SEEN_OUT: a set the explored
+    states' (cell, material) are added to when it answers (137.14.4.1.6)"""
     cache = {} if cache is None else cache
     cache = cache.setdefault(("resp", preset), {})
     phases = _trap_phases(c)
-    graph, hopped, unhop = {}, set(), []
+    graph = {}
+    try:
+        return _trap_reach_resp(c, cell, mat, cache, preset, phases, graph)
+    finally:
+        if seen_out is not None:
+            seen_out.update((st[0], st[1]) for st in graph)
+
+
+def _trap_reach_resp(c, cell, mat, cache, preset, phases, graph):
+    hopped, unhop = set(), []
 
     def run(st, hop):
         o, h, f = trap_succ(c, st[0], st[1], cache, phases, preset, eff=st[2], resp=True, hop=hop)
@@ -16854,26 +16872,56 @@ def trap_reach_resp(c, cell, mat, cache=None, preset=b""):
         hop(more)                       # (a state the guard would refuse: its Hop runs first)
 
 
-def trap_check(c, cache=None):
+def trap_check(c, cache=None, every=False):
     """NO TRAP (item 7): from the start with the start's ball, every flag's
     cell with the flag's ball and every pad's cell with the pad's ball, the
     goal or the cup - with the Hop, and with no pickup or (137.14.4.1.2)
     taking the timed ones and stranding no ball that took one.  -> None or
-    (line, what, cell, ball, note) of the first that cannot"""
+    (line, what, cell, ball, note) of the first that cannot.  EVERY (the
+    compile's, SPEC.md 137.14.4.1.6): every source is searched, and c.trapbad
+    lists each that cannot as (line, what, cell, ball, note, the cells its
+    search reached, the pickup arm's stranded cell or None) - the first is the
+    one returned"""
     cache = {} if cache is None else cache
-    c.trap, c.trapr, c.traph = [], [], []
+    c.trap, c.trapr, c.traph, c.trapbad = [], [], [], []
     if _TRAPPAR[0] is None:                     # (every core: _TrapPar; the answer is the sequential run's)
         _TRAPPAR[0] = _trap_par(c)
         if _TRAPPAR[0] is not None:
             try:
-                return _trap_check(c, cache)
+                return _trap_check(c, cache, every)
             finally:
                 _TRAPPAR[0].close()
                 _TRAPPAR[0] = _TrapPar.course = None
-    return _trap_check(c, cache)
+    return _trap_check(c, cache, every)
 
 
-def _trap_check(c, cache):
+TRAP_EDGE_GAP = 4             # SPEC.md 137.14.4.1.6: how far across void or wall the edge looks for floor
+
+
+def trap_edge(c, cells):
+    """SPEC.md 137.14.4.1.6: the EDGE of NO TRAP's reached CELLS - each reached cell from which, along one of
+    the four axes, a floor cell the search never reached is the next floor within TRAP_EDGE_GAP cells (next to
+    it, or across a gap or a wall): where the ball could not get past.  A side of the path with no floor beyond
+    it is no edge"""
+    cells = set(map(tuple, cells))
+
+    def floorish(n):
+        t = c.tiles.get(n)
+        return n in getattr(c, "slabcells", ()) or (t is not None and getattr(t, "kind", None) not in
+                                                    (KIND_VOID, KIND_WALL))
+
+    def faces(k, dx, dy):                       # (the first cell along the axis that is reached or floor)
+        for d in range(1, TRAP_EDGE_GAP + 1):
+            n = (k[0] + dx * d, k[1] + dy * d)
+            if n in cells:
+                return False
+            if floorish(n):
+                return True
+        return False
+    return [k for k in sorted(cells) if any(faces(k, dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+
+
+def _trap_check(c, cache, every=False):
     rsp = not _TRAPNORESP and any(pr["kind"] in (K_SPEED, K_JUMP) and pr["cls"] == CL_RESPAWN for pr in c.props)
     fin = "cup" if any(q["kind"] == PK_CUP for q in c.part["props"]) else "goal"
     srcs = []
@@ -16899,12 +16947,14 @@ def _trap_check(c, cache):
         kind = "start" if what == "start" else what.split()[-1] if what.endswith("pad") else "flag"
         kind = {"pad": PK_NAMES[PK_PAD], "flag": PK_NAMES[PK_CHECKPOINT]}.get(kind, kind)
         for preset in (presets if presets is not None else trap_presets(c)):   # wave 9 (137.25.7.3)
-            ok, n, nh = trap_reach(c, at, m, cache, preset=preset)
+            seen = set() if every else None
+            ok, n, nh = trap_reach(c, at, m, cache, preset=preset, seen_out=seen)
             note = ""
+            strand = None
             if ok and nh:
                 c.traph.append((kind, at, m, nh))
             if not ok and rsp:                  # 137.14.4.1.2: the way on by a timed pickup
-                ok, n, strand, nh = trap_reach_resp(c, at, m, cache, preset=preset)
+                ok, n, strand, nh = trap_reach_resp(c, at, m, cache, preset=preset, seen_out=seen)
                 if ok:
                     c.trapr.append((kind, at, m, n))
                 elif strand:
@@ -16913,9 +16963,13 @@ def _trap_check(c, cache):
                             % (fin, strand[0][0], strand[0][1]))
             c.trap.append((kind, at, m, ok, n))
             if not ok:
-                return (line, what + (" with the ATTEMPT family state %s" % preset.hex() if preset else ""), at, m,
-                        note)
-    return None
+                bad = (line, what + (" with the ATTEMPT family state %s" % preset.hex() if preset else ""), at, m,
+                       note)
+                if not every:
+                    return bad
+                c.trapbad.append(bad + ({k[0] for k in seen} | {tuple(at)}, strand[0] if strand else None))
+                break                           # (a source is reported once: its first preset that cannot)
+    return c.trapbad[0][:5] if c.trapbad else None
 
 
 def exit_run(c, rec, mat, vin=TMIN, n=400, steps=None):
@@ -33847,12 +33901,12 @@ def _w9_checks(res):
     with _famtest():
         ok_g, msg_g = True, "compiled"
         try:
-            g = compile_course(_W9B + "uses wallprobe\nprop wallprobe 10 5 reset respawn\n", fname="<bridge>")
+            g = _trapc(_W9B + "uses wallprobe\nprop wallprobe 10 5 reset respawn\n", fname="<bridge>")
             msg_g = "compiled, %d flag run(s)" % len(g.trap)
         except CourseError as e:
             ok_g, msg_g = False, str(e)
         try:
-            compile_course(_W9B + "uses wallprobe\nprop wallprobe 10 5 reset attempt\n", fname="<bridge attempt>")
+            _trapc(_W9B + "uses wallprobe\nprop wallprobe 10 5 reset attempt\n", fname="<bridge attempt>")
             fired, msg = False, "compiled"
         except CourseError as e:
             fired, msg = "NO TRAP" in str(e) and "ATTEMPT family state" in str(e), str(e)
@@ -33864,7 +33918,7 @@ def _w9_checks(res):
     cb = _W9B + "uses glass\nprop crack 9 5\nprop crack 10 5\nprop crack 11 5\n"
     ok_g, msg_g = True, "compiled"
     try:
-        g = compile_course(cb, fname="<crack bridge>")
+        g = _trapc(cb, fname="<crack bridge>")
         msg_g = "compiled, %d flag run(s)" % len(g.trap)
     except CourseError as e:
         ok_g, msg_g = False, str(e)
@@ -33872,7 +33926,7 @@ def _w9_checks(res):
     keep = (kr["cls"], kr["states"])
     kr["cls"], kr["states"] = CL_ATTEMPT, (CR_WHOLE, CR_BROKEN)
     try:
-        compile_course(cb, fname="<crack bridge attempt>")
+        _trapc(cb, fname="<crack bridge attempt>")
         fired, msg = False, "compiled"
     except CourseError as e:
         fired, msg = "NO TRAP" in str(e) and "ATTEMPT family state" in str(e), str(e)
@@ -34323,6 +34377,34 @@ def _w4_physics(byname, res):
     res.append(("7 NO TRAP: with the refusal removed (the trap control) the check finds the glass flag that cannot "
                 "reach the cup (%s); the same flag naming rubber passes" % (found,),
                 found is not None and found[3] == MAT_GLASS and Tok.trap and all(t_[3] for t_ in Tok.trap)))
+    # SPEC.md 137.14.4.1.6: NO TRAP is a WARNING that says where - the trap course BUILDS, not strict, with one
+    # `notrap` warning: the flag's cell, glass, the cells its search reached (the low floor x 9 - 12, never the
+    # cup's floor x 15 on) and the edge it does not get past (x 12, facing the cup's floor across the gap); --strict (or `strict`) refuses it by the warning's
+    # words, and `accept notrap` keeps it.  Rubber: no warning
+    W = compile_course(_W4T % "glass", "<trap warned>", strict=False)
+    ws = [w for w in W.warnings if w["kind"] == "notrap"]
+    w0 = ws[0] if ws else {}
+    cl = set(map(tuple, w0.get("cells", ())))
+    try:
+        compile_course(_W4T % "glass", "<trap strict>", strict=True)
+        st = "compiled"
+    except CourseError as e:
+        st = str(e)
+    A = compile_course(_W4T % "glass" + "accept notrap\n", "<trap accepted>", strict=True)
+    acc = [w["accepted"] for w in A.warnings if w["kind"] == "notrap"]
+    R = compile_course(_W4T % "rubber", "<no trap warned>", strict=False)
+    res.append(("7 NO TRAP is a WARNING that says where (137.14.4.1.6): the trap course builds with %d `notrap` "
+                "warning(s) - from %s %s, %s, %d cells reached (%s .. %s), edge %s; under strict: %s; `accept "
+                "notrap`: %s; rubber: %d" % (
+                    len(ws), w0.get("what"), w0.get("src"), w0.get("ball"), len(cl), min(cl) if cl else "-",
+                    max(cl) if cl else "-", w0.get("edge"), st[-120:], acc,
+                    sum(1 for w in R.warnings if w["kind"] == "notrap")),
+                len(ws) == 1 and w0["src"] == (6, 11) and w0["ball"] == "glass" and w0["what"] == "flag 0"
+                and (6, 11) in cl and (10, 11) in cl and not any(x >= 15 for x, _y in cl)
+                and list(map(tuple, w0["edge"])) == [(12, 10), (12, 11), (12, 12)] and w0["msg"].startswith("<trap warned>:")
+                and ": NO TRAP: from the flag 0 at (6, 11) a glass ball cannot reach the cup" in w0["msg"]
+                and "a notrap warning, refused under" in st and acc == [True]
+                and not any(w["kind"] == "notrap" for w in R.warnings)))
 
 
 def play_demo_verdict(c, log):
@@ -37482,6 +37564,18 @@ def _sc_crosscommit(X, res):
                         " -- DIFFER: %s" % diff), not diff))
 
 
+def _trapc(text, fname=None, **kw):
+    """SPEC.md 137.14.4.1.6: NO TRAP's cases compiled NOT strict - a softlock is a `notrap` WARNING now, never a
+    refusal - and that warning raised as a CourseError of its own words, so a case that expected the refusal
+    still reads it: the course built, and the search found the trap (the words up to the warning's count of the
+    cells, which the cases' printed tails would show instead).  -> the course (no `notrap` warning)"""
+    c = compile_course(text, fname, strict=False, **kw)
+    ws = [w for w in c.warnings if w["kind"] == "notrap"]
+    if ws:
+        raise CourseError(ws[0]["msg"].split(" - it gets to ")[0])
+    return c
+
+
 def _refused_by(want, e, what):
     """a refusal case's verdict: WANT in the refusal's words with the case's own file name, "<WHAT>", taken out
     (a case named for its refusal matched itself whatever refused it: the guard's no-open-edge and see-saw
@@ -37507,7 +37601,7 @@ def _warned_case(what, text, want, hack, kind):
 def _sc_grammar(X, res, part=(0, 1)):
     """--selfcheck's section `grammar` (selfcheck(): a fork of its state after the compile).  PART (k, n):
     the k-th of n contiguous slices of its cases, in their order (SC_SPLIT: the parallel run's spread)"""
-    total = len(_grammar_cases()) + len(_wave3_cases()) + 3 + len(_w4_cases()) + 6 + len(_wall_low_cases())
+    total = len(_grammar_cases()) + len(_wave3_cases()) + 3 + len(_w4_cases()) + 7 + len(_wall_low_cases())
     lo, hi, n_ = total * part[0] // part[1], total * (part[0] + 1) // part[1], [-1]
 
     def mine():
@@ -37586,12 +37680,13 @@ def _sc_grammar(X, res, part=(0, 1)):
     for what, text, want in _w4_cases():
         if not mine():
             continue
-        try:
-            compile_course(text, fname="<%s>" % what)
+        try:                                        # (NO TRAP's case: the `notrap` WARNING, 137.14.4.1.6)
+            (_trapc if want == "NO TRAP" else compile_course)(text, fname="<%s>" % what)
             fired, msg = False, "compiled"
         except CourseError as e:
             fired, msg = _refused_by(want, e, what), str(e)
-        res.append(("2 refused (wave 4): %s%s" % (what, "" if fired else " -- got: " + msg), fired))
+        res.append(("2 %s (wave 4): %s%s" % ("warned" if want == "NO TRAP" else "refused", what,
+                                             "" if fired else " -- got: " + msg), fired))
     if mine():                                      # SPEC.md 137.14.4.1.3: springs have no cap of their own
         try:                                        # (stateless: a record each, read on contact)
             many = "".join("spring %d %d 300\n" % (5 + k % 8, 5 + k // 8 * 2) for k in range(12))
@@ -37617,9 +37712,9 @@ def _sc_grammar(X, res, part=(0, 1)):
         # 137.14.4.1.1, so the case is compiled with no Hop run too, and the red arm takes both away: the
         # carry alone gets the ball up)
         try:
-            compile_course(txt, fname="<a flag at a lift's foot>")
+            _trapc(txt, fname="<a flag at a lift's foot>")
             _TRAPNOHOP = True
-            compile_course(txt + "# no Hop\n", fname="<a flag at a lift's foot, no Hop run>")
+            _trapc(txt + "# no Hop\n", fname="<a flag at a lift's foot, no Hop run>")
             ok_, msg = True, "compiled"
         except CourseError as e:
             ok_, msg = False, str(e)
@@ -37627,7 +37722,7 @@ def _sc_grammar(X, res, part=(0, 1)):
             _TRAPNOHOP = False
         _TRAPNOLIFT = _TRAPNOHOP = True
         try:
-            compile_course(txt + "# red arm\n", fname="<a flag at a lift's foot, red arm>")
+            _trapc(txt + "# red arm\n", fname="<a flag at a lift's foot, red arm>")
             red = "compiled"
         except CourseError as e:
             red = str(e)
@@ -37662,7 +37757,7 @@ def _sc_trapresp(res):
 
     def go(text, what):
         try:
-            c_ = compile_course(text, fname="<%s>" % what)
+            c_ = _trapc(text, fname="<%s>" % what)
             return True, "compiled, the flag by the arm: %s" % (c_.trapr,), c_
         except CourseError as e:
             return False, str(e), None
@@ -37704,7 +37799,7 @@ def _sc_cktouch(res):
 
     def go(text, what):
         try:
-            return compile_course(text, fname="<%s>" % what), ""
+            return _trapc(text, fname="<%s>" % what), ""
         except CourseError as e:
             return None, str(e)
 
@@ -37753,7 +37848,7 @@ def _sc_trapchan(res):
 
     def go(text, what):
         try:
-            c_ = compile_course(text, fname="<%s>" % what)
+            c_ = _trapc(text, fname="<%s>" % what)
             return True, "compiled (%s)" % ", ".join("%s: %d states" % (k, n) for k, _a, _m, _ok, n in c_.trap)
         except CourseError as e:
             return False, str(e)
@@ -37791,7 +37886,7 @@ def _sc_traphop(res):
 
     def go(text, what):
         try:
-            c_ = compile_course(text, fname="<%s>" % what)
+            c_ = _trapc(text, fname="<%s>" % what)
             return True, "compiled, by the Hop: %s" % (c_.traph,), c_
         except CourseError as e:
             return False, str(e), None
