@@ -297,6 +297,7 @@ class _StubApp(object):
     no Tk - for item 18"""
     _edit = W.App._edit
     delete = W.App.delete
+    undo, _undo_banner, _new_warnings = W.App.undo, W.App._undo_banner, W.App._new_warnings
 
     def __init__(self, text):
         self.doc = E.Document(text, "d.bbc")
@@ -414,6 +415,156 @@ def _course(name):
     return open(os.path.join(ROOT, "apps", "bonanza", "courses", name), encoding="ascii").read()
 
 
+class _HeightApp(_StubApp):
+    """the window's area selection and its height change (SPEC.md 137.58.62), no Tk"""
+    _parts_in_area, select_area, multi_height, height_plan, _walls_kept_up, _shape = (
+        W.App._parts_in_area, W.App.select_area, W.App.multi_height, W.App.height_plan, W.App._walls_kept_up,
+        W.App._shape)
+
+    def __init__(self, text, path="d.bbc"):
+        _StubApp.__init__(self, text)
+        self.doc.path, self.doc._analysis, self.area = path, None, None
+
+
+# item 31's constructed courses: a floor with its back wall 2 over it (raised 3, the wall is sunk), and a floor railed
+# on its +x side toward a wall 1 under it, a floor under that (the wall raised 2, the rail has nothing to rail)
+SUNK = 'course S "s"\nwidth 64\nfloor rect 4 4 10 10 flat 4\nwall rect 4 3 10 4 flat 6\nstart 6 6\n'
+GUARDW = ('course G "g"\nwidth 64\nfloor rect 4 4 8 8 flat 4\nwall rect 8 4 9 8 flat 3\nguard rect 4 4 8 8 side +x\n'
+          'floor rect 9 4 12 8 flat 2\nstart 5 5\n')
+RIDE = 'course R "r"\nwidth 64\nfloor rect 4 4 10 10 flat 4\nwall tile 6 6 flat 6\nstart 5 5\n'
+
+
+def _warn_kinds(a):
+    return sorted({w["kind"] for w in a.get("warnings", []) if not w["accepted"]})
+
+
+def refusals_check():
+    """item 31 (SPEC.md 137.58.62): nothing the builder does is undone behind the author's back, and what the build
+    only warns about never refuses an edit"""
+    bad = []
+    # (1) the owner's case on LODE: the SIRENS' bridge and the slag gallery selected (every part touching the area)
+    # and lowered by 1 and by 0.5, and raised by 1 - each ONE edit, kept, nothing refused, every selected floor's
+    # height moved by exactly that, one Undo the text it was
+    lode = _course("lode.bbc")
+    for what, area in (("the SIRENS' bridge", (26, 17, 43, 21)), ("the slag gallery", (30, 37, 36, 41))):
+        for by in (-1, -0.5, 1):
+            app = _HeightApp(lode, "lode.bbc")
+            app.area = area
+            app.select_area(False)
+            sel = list(app.sels)
+            was = {ln: app.doc.statement(ln).toks for ln in sel}
+            app.multi_height(by=by)
+            a = app.doc.analysis()
+            moved = [ln for ln in sel if was[ln][0] in ("floor", "wall", "goal")]
+            wrong = [ln for ln in moved if app.doc.statement(ln).toks != E.raised_toks(was[ln], by)]
+            if app.doc.text() == lode or app.banner or a["error"] or len(app.doc.undo_stack) != 1 or wrong or \
+                    not moved:
+                bad.append("refusals: LODE's %s by %+g: %s, banner %r, error %r, %d step(s), %d of %d floors wrong"
+                           % (what, by, "changed" if app.doc.text() != lode else "NOT changed", app.banner,
+                              a["error"], len(app.doc.undo_stack), len(wrong), len(moved)))
+            app.doc.undo()
+            if app.doc.text() != lode:
+                bad.append("refusals: LODE's %s by %+g undone is not the text it was" % (what, by))
+    # (2) the smart half: a floor raised past the wall that walls it off takes that wall up with it (it would be
+    # sunk under every floor it touches); the wall alone lowered under its floor is KEPT, a `wall` WARNING naming
+    # its cell, no error - and the compile warns too, refusing only under --strict
+    app = _HeightApp(SUNK)
+    app.sels = [3]
+    app.multi_height(by=3)
+    if app.doc.lines[2:4] != ["floor rect 4 4 10 10 flat 7", "wall rect 4 3 10 4 flat 9"] or \
+            app.doc.analysis()["error"] or _warn_kinds(app.doc.analysis()) or len(app.doc.undo_stack) != 1:
+        bad.append("refusals: a floor raised past its wall: lines %r, error %r, warnings %r" % (
+            app.doc.lines[2:4], app.doc.analysis()["error"], _warn_kinds(app.doc.analysis())))
+    app = _HeightApp(SUNK)
+    app.sels = [4]
+    app.multi_height(by=-3)
+    a = app.doc.analysis()
+    ws = [w for w in a.get("warnings", []) if w["kind"] == "wall"]
+    if "wall rect 4 3 10 4 flat 3" not in app.doc.lines or a["error"] or app.banner or not ws or \
+            ws[0]["cell"] != (4, 3):
+        bad.append("refusals: a wall lowered under its floor: lines %r, error %r, banner %r, warnings %r" % (
+            app.doc.lines[2:4], a["error"], app.banner, [w["msg"] for w in a.get("warnings", [])]))
+    elif not any("warning" in m_ for m_ in app.msgs):
+        bad.append("refusals: the sunk wall's warning is not named in the status line: %r" % app.msgs[-2:])
+    try:
+        c = B.compile_course(app.doc.text(), "s.bbc", occluders=False)
+        if "wall" not in [w["kind"] for w in c.warnings]:
+            bad.append("refusals: the compile of the sunk wall carries no `wall` warning: %r" % c.warnings)
+    except B.CourseError as e:
+        bad.append("refusals: the sunk wall is refused by the compile: %s" % str(e)[:120])
+    try:
+        B.compile_course(app.doc.text(), "s.bbc", occluders=False, strict=True)
+        bad.append("refusals: the sunk wall compiles under --strict")
+    except B.CourseError as e:
+        if "is not above any floor beside it" not in str(e):
+            bad.append("refusals: the sunk wall under --strict: %s" % str(e)[:120])
+    # (3) a rail whose side no longer faces a drop (its wall raised over the floor): KEPT, a `guard` warning, the
+    # fix "Remove this guard rail" offered and taking the warning away
+    app = _HeightApp(GUARDW)
+    if app.doc.analysis()["error"] or _warn_kinds(app.doc.analysis()):
+        bad.append("refusals: the railed floor beside a lower wall: %r %r" % (app.doc.analysis()["error"],
+                                                                          _warn_kinds(app.doc.analysis())))
+    app.sels = [4]
+    app.multi_height(by=2)
+    a = app.doc.analysis()
+    gw = [w for w in a.get("warnings", []) if w["kind"] == "guard"]
+    if "wall rect 8 4 9 8 flat 5" not in app.doc.lines or a["error"] or app.banner or not gw:
+        bad.append("refusals: a rail with nothing to rail: lines %r, error %r, banner %r, warnings %r" % (
+            app.doc.lines[3:5], a["error"], app.banner, _warn_kinds(a)))
+    else:
+        fx = W.fix_for(gw[0]["msg"], gw[0]["line"], app.doc)
+        if not fx or fx[0] != "Remove this guard rail":
+            bad.append("refusals: no fix offered for %r" % gw[0]["msg"])
+        else:
+            app._edit(fx[1], app.doc)
+            if any(l_.startswith("guard") for l_ in app.doc.lines) or _warn_kinds(app.doc.analysis()):
+                bad.append("refusals: the guard's fix left %r" % _warn_kinds(app.doc.analysis()))
+    # (4) what stands on a selected floor moves with it: a wall tile laid over it rides the raise
+    app = _HeightApp(RIDE)
+    app.sels = [3]
+    app.multi_height(by=1)
+    if "wall tile 6 6 flat 7" not in app.doc.lines or "floor rect 4 4 10 10 flat 5" not in app.doc.lines or \
+            not any("1 more with them" in m_ for m_ in app.msgs):
+        bad.append("refusals: the wall on a raised floor did not ride: %r, %r" % (app.doc.lines[2:4], app.msgs[-1:]))
+    # (5) every ABSOLUTE height a statement writes, and none of the relative ones (bbedproj.raised_toks)
+    for code, by, want in (("floor rect 1 1 4 2 ramp x 1 4 2 3.5", -0.5, "floor rect 1 1 4 2 ramp x 1 4 1.5 3"),
+                           ("water rect 3 3 5 5 top 4 bed 2", -1, "water rect 3 3 5 5 top 3 bed 1"),
+                           ("pit 10 10 4 radius 3 depth 16", 0.5, "pit 10 10 4.5 radius 3 depth 16"),
+                           ("hump 5 5 2 along x 3", 1, "hump 5 5 3 along x 3"),
+                           ("chute 2 round depth 5 way 3 3 6 way 3 9", 1, "chute 2 round depth 5 way 3 3 7 way 3 9"),
+                           ("tube keep 3 3 6 6 via 3 6 body 5 4", 1, "tube keep 3 3 6 6 via 3 6 body 6 5"),
+                           ("prop magnet 3 3 face down +x", 1, None), ("guard rect 1 1 2 2 height 2", 1, None),
+                           ("float rect 1 1 2 2 thick 0.5", 1, None)):
+        got = E.raised_toks(E.tokens(code), by)
+        if (E.join_tokens(got) if got else None) != want:
+            bad.append("refusals: raised_toks(%r, %g) = %r, not %r" % (code, by, got and E.join_tokens(got), want))
+    # (6) what CANNOT be built - LODE's gantry raised past the hanging magnets' signed byte - is KEPT and marked: the
+    # banner names the cell, its Undo takes it back
+    app = _HeightApp(lode, "lode.bbc")
+    app.sels = [s.line for s in app.doc.statements() if "the gantry's post" in app.doc.lines[s.line - 1]]
+    app.multi_height(by=1)
+    err = app.doc.analysis()["error"] or ""
+    if app.doc.text() == lode or "ceiling" not in err or "(29, 32)" not in err or "Kept" not in (app.banner or ""):
+        bad.append("refusals: the gantry raised past the byte: %s, error %r, banner %r" % (
+            "changed" if app.doc.text() != lode else "NOT kept", err[:100], (app.banner or "")[:80]))
+    app._undo_banner()
+    if app.doc.text() != lode:
+        bad.append("refusals: the banner's Undo did not take the gantry back")
+    # (7) the shape editor's Try it the full rules refuse is KEPT (it was undone a few seconds later)
+    base = B._W3W + "wall tile 7 13 flat 17\nfloor tile 7 14 flat 16\ntube launch 7 12 7 14 speed 0 384 300\n"
+    tube_ln = B._W3W.count("\n") + 3
+    app = _StubApp(base)
+    se = S.ShapeEditor(app, None, None, None, None)
+    se.line = tube_ln
+    se.draft = S.parse("tube launch 7 12 7 14 speed 0 380 300".split())
+    se.try_draft()
+    tried = app.doc.text()
+    if not se.picture_refused("d.bbc:%d: a refusal the picture's compile made" % tube_ln, tried) or \
+            app.doc.text() != tried or "speed 0 380 300" not in tried or "Kept" not in (app.banner or ""):
+        bad.append("refusals: a shape's Try it the picture refused was undone (banner %r)" % app.banner)
+    return bad
+
+
 def copymove_check():
     """item 30 (SPEC.md 137.58.57): the whole course moved over (every kind of world cell, the picture the same),
     an addition past the grid's edge moving it in the same undo step or refused when there is no room, several
@@ -480,9 +631,9 @@ def copymove_check():
             'flat 4\nstart 4 4\n')
     app = _CopyApp(wide)
     app._edit(app.doc.insert, "floor tile 2 4 flat 4", label="add")
-    if app.doc.text() != wide or not app.banner or "no room" not in app.banner:
-        bad.append("copymove: an addition with no room to move the course: %r, banner %r" % (
-            app.doc.text() == wide, app.banner))
+    if app.doc.text() == wide or not app.banner or "no room" not in app.banner or "Kept" not in app.banner:
+        bad.append("copymove: an addition with no room to move the course (kept, marked): %r, banner %r" % (
+            app.doc.text() != wide, app.banner))
     # (3) several parts moved together: one checked edit, one undo, the moved set still selected
     app = _CopyApp(first)
     lines = [s.line for s in app.doc.statements() if " ".join(s.toks) in ("clock 3 6", "clock 11 4", "hole tile 12 5")]
@@ -500,8 +651,11 @@ def copymove_check():
     lines = [s.line for s in app.doc.statements() if " ".join(s.toks) in ("clock 3 6", "clock 11 4")]
     app.sels, app.sel = list(lines), lines[-1]
     app.move_multi(0, -3)                           # a clock onto the back wall, the other into the void
-    if app.doc.text() != first or not app.banner:
-        bad.append("copymove: a refused move of several was not undone with the banner")
+    if app.doc.text() == first or "Kept" not in (app.banner or ""):
+        bad.append("copymove: a refused move of several was not KEPT with the banner (SPEC.md 137.58.62)")
+    app._undo_banner()
+    if app.doc.text() != first:
+        bad.append("copymove: the banner's Undo did not take the refused move back")
     # ...a floor moved with others carries what stands on it and is laid over what it lands on
     app = _CopyApp(first)
     for code in ("floor rect 3 4 7 7 flat 4", "wall rect 3 3 7 4 flat 6"):
@@ -672,11 +826,15 @@ def stranded_check():
     app._edit(app.doc.insert, paint, after=nl)
     if paint not in app.doc.lines:
         bad.append("stranded: an edit above the float was refused: %s" % app.banner)
-    # (4) a NEW error is still refused: a statement the parser refuses
+    # (4) a NEW error is KEPT and marked (SPEC.md 137.58.62), never undone: a statement the parser refuses, the
+    # banner saying so, its Undo taking it back
     app = _StubApp(two)
     app._edit(app.doc.insert, "floor rect 1 1", after=nl)
-    if "floor rect 1 1" in app.doc.lines:
-        bad.append("stranded: an edit adding a new error was kept")
+    if "floor rect 1 1" not in app.doc.lines or "Kept" not in (app.banner or ""):
+        bad.append("stranded: an edit adding a new error was undone (banner %r)" % app.banner)
+    app._undo_banner()
+    if app.doc.text() != two:
+        bad.append("stranded: the banner's Undo did not take the new error's edit back")
     # (5) a floor deleted takes its float and its paint (one undo step); undone, all three are back
     own = "floor rect 30 30 32 32 flat 4\nfloat rect 30 30 32 32 thick 0.5\nsurface sand rect 30 30 32 32\n"
     app = _StubApp(base + own)
@@ -2095,6 +2253,7 @@ def main():
     bad += kit_view_check()
     bad += diag_check()                             # 29. diagonals and corners (137.58.53)
     bad += copymove_check()                         # 30. the course moved over, several moved, copy and paste
+    bad += refusals_check()                         # 31. nothing undone behind the author's back (137.58.62)
     for b_ in bad:
         print("FAIL " + b_)
     print("t_bbedit: %d courses, %s" % (len(courses), "%d problem(s)" % len(bad) if bad else "ok"))

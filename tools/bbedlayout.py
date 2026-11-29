@@ -319,7 +319,7 @@ def run_builder(rn, args):
     app.doc = E.Document.load(mill)
     app.doc.listeners.append(app._changed)
     app.sel = None
-    app._banner("The edit was refused: this is the banner's text, long enough to show how it wraps when a "
+    app._banner("Kept, but the course cannot be built like this: this is the banner's text, long enough to show how it wraps when a "
                 "refusal names the statement, the line and what to do about it instead.", keep=True)
     rn.page("build-banner", r)
     app._banner(None)

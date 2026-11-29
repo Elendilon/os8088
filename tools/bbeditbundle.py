@@ -103,9 +103,11 @@ IN THE WINDOW: SELECT FIRST, THEN ACT
        error: a secret is allowed (tick "Hidden on purpose" to quiet it).
      - An area's shape gives a part its direction: an archway selected one
        cell wide and three long runs that way (its legs at the two ends).
-  3. Nothing breaks the course: a change the course compiler refuses is
-     undone at once, and the red bar says why in plain words and what to
-     do instead ("Keep it anyway" if you want it regardless).
+  3. Nothing you do is undone behind your back: a change the course
+     compiler cannot build is kept, and the red bar says why in plain words
+     and what to do instead ("Undo this change" takes it back). What only
+     looks odd - a wall under the floor beside it, a rail with nothing to
+     rail - is a warning in the list, never a refusal.
   TEST ROLL (the toolbar): plays the course as it stands, in a window of
   its own, on the game's own physics and camera - no disk, no emulator.
   It starts on the selected floor cell when there is one, else at the

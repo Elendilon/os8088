@@ -131,13 +131,16 @@ app.undo()
 settle()
 chk("one Undo takes the move back", app.doc.text() == t0)
 
-# 2. a drag the course refuses is undone, the banner says why
+# 2. a drag the course cannot be built with is KEPT (SPEC.md 137.58.62), the banner says why, its Undo takes it back
 app.select(line_of("clock 3 6"))
 app.select(line_of("clock 11 4"), add=True)
 settle()
 drag((3, 6), (3, 3))                            # a clock onto the back wall, the other into the void
-chk("a refused multi-drag leaves the course as it was", app.doc.text() == t0)
-chk("...and the banner says why", bool(app.banner.winfo_ismapped()) and "undone" in app.banner_l.cget("text"))
+chk("a refused multi-drag is kept", app.doc.text() != t0)
+chk("...and the banner says why", bool(app.banner.winfo_ismapped()) and "Kept" in app.banner_l.cget("text"))
+app._undo_banner()
+settle()
+chk("...and its Undo takes it back", app.doc.text() == t0)
 app._banner(None)
 
 # 3. Ctrl+C, then Ctrl+V with the pointer OFF the plan: one cell over (diagonally), the pasted set selected

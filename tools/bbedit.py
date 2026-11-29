@@ -353,7 +353,7 @@ class App(object):
         self.clip = None                # Copy's course text (SPEC.md 137.58.57), beside the system clipboard
         self.drag = None
         self.good = None                # the last analysis that laid out (shown while one does not)
-        self.keep = None                # the edit "Keep it anyway" re-does
+        self.undo_mark = None           # SPEC.md 137.58.62: (text, undo depth) the banner's Undo takes back
         self.tmp = tempfile.mkdtemp(prefix="bbedit-")
         self.pic = None                 # the Iso picture: {meta, img_cga, img_herc, owners}
         self.pic_err = None             # (the text the last picture compiled, and its refusal or None)
@@ -583,7 +583,7 @@ class App(object):
         #  off the view: SPEC.md 137.58.54)
         self.banner_dismiss = tk.Button(self.banner, text="Dismiss", command=lambda: self._banner(None))
         self.banner_dismiss.pack(side="right")
-        self.banner_keep = tk.Button(self.banner, text="Keep it anyway", command=self._keep_anyway)
+        self.banner_keep = tk.Button(self.banner, text="Undo this change", command=self._undo_banner)
         self.banner_keep.pack(side="right", padx=6)
         self.banner_l.pack(side="left", fill="x", expand=True)
         self.banner.bind("<Configure>", lambda e: self._fit_banner())
@@ -1186,14 +1186,16 @@ class App(object):
         self._msg("Redid: %s" % lab if lab else "Nothing to redo")
 
     def _edit(self, fn, *a, _allow=False, **kw):
-        """every edit the window makes: done, `uses` added for it, and UNDONE AGAIN when it leaves the course
-        refused where it was not before - the course never ends up broken by a click; the banner says why
-        in plain words and offers to keep it anyway. SPEC.md 137.58.38: "where it was not before" is by the
-        error's IDENTITY (its statement and words, not its line number) against every error the course was
-        already refused for - so a course opened broken, or broken by its text, still takes unrelated edits -
-        and what only made sense on ground the edit removed (a float floating nothing, its paint) goes with it"""
+        """every edit the window makes: done, `uses` added for it, and KEPT. SPEC.md 137.58.62 (the owner,
+        2026-11-29): an edit is never undone behind the author's back - one that leaves the course refused where
+        it was not before stays in the course, the banner saying why in plain words with an Undo button, the
+        problems list showing it red, and a warning it adds is named in the status line. SPEC.md 137.58.38:
+        "where it was not before" is by the error's IDENTITY (its statement and words, not its line number)
+        against every error the course was already refused for - and what only made sense on ground the edit
+        removed (a float floating nothing, its paint) goes with it"""
         snap = self.doc.snapshot()
         before = self.doc.analysis()["error"]
+        w0 = self.doc.analysis().get("warnings", [])
         known = self.doc.error_keys() if before else set()
         n0 = len(self.doc.undo_stack)
         try:
@@ -1231,33 +1233,50 @@ class App(object):
                     "s" if len(moved) > 1 else "", "; ".join("line %d to %d, %d" % (ln, n[0], n[1])
                                                              for ln, _o, n in moved))
                 after = self.doc.analysis()["error"]
-        if new(after) and not _allow and len(self.doc.undo_stack) > n0:
-            while len(self.doc.undo_stack) > n0:
-                self.doc.undo()
-                if self.doc.redo_stack:
-                    self.doc.redo_stack.pop()
-            if shift and shift.get("refused"):      # (no room to move the course: a plain refusal, nothing to keep)
-                self.keep = None
-                self._error("That change was undone: it reaches the edge of the course's grid, and %s."
-                            % shift["refused"])
-                return None
-            self.keep = (fn, a, kw)
-            self._banner("That change was undone: %s" % explain(after), keep=True)
-            return None
         self.edit_note = self._note             # (what the edit did besides: a caller's own message keeps it)
-        self._banner(None)
-        if after and len(self.doc.undo_stack) > n0:
+        if new(after) and not _allow and len(self.doc.undo_stack) > n0:
+            # SPEC.md 137.58.62 (the owner, 2026-11-29): an edit is NEVER undone behind the author's back. What
+            # the course cannot be built with stays in the editor, marked - the banner says what and offers
+            # Undo, the problems list shows it red with its cells - and the next edit can fix it
+            self.undo_mark = (self.doc.text(), len(self.doc.undo_stack))
+            if shift and shift.get("refused"):      # (no room to move the course over)
+                why = "it reaches the edge of the course's grid, and %s." % shift["refused"]
+            else:
+                why = explain(after)
+            self._msg("Done, but the course cannot be built like this - the red line in the list below says why")
+            self._banner("Kept, but the course cannot be built like this (Undo takes the change back): %s" % why,
+                         keep=True)
+        else:
+            self._banner(None)
+        warned = self._new_warnings(w0) if len(self.doc.undo_stack) > n0 else []
+        self.edit_warned = warned
+        if new(after) and not _allow and len(self.doc.undo_stack) > n0:
+            pass
+        elif after and len(self.doc.undo_stack) > n0:
             self._msg("Done. The course was refused before this edit and still is, for the same reason - the "
                       "red line in the list below says what, and clicking it shows the part: %s"
                       % explain(after).split("\n")[0])
         elif self._note and len(self.doc.undo_stack) > n0:
             self._msg("Done.")
+        if warned:                              # SPEC.md 137.58.62: what the build will only WARN about
+            self._msg("Done, with %d new warning%s (the list below; nothing is refused): %s" % (
+                len(warned), "" if len(warned) == 1 else "s", warned[0]["msg"].split(": ", 1)[-1][:160]))
         plus, minus = [n for n in added if not n.startswith("-")], [n[1:] for n in added if n.startswith("-")]
         if plus:
             self._msg("Added `uses %s`: the course needs it for the part you added" % " ".join(plus))
         if minus:
             self._msg("Took `%s` off the `uses` line: nothing in the course uses it now" % " ".join(minus))
         return r
+
+    def _new_warnings(self, w0):
+        """SPEC.md 137.58.62: the cheap check's warnings the edit added (by their words, line numbers aside), not
+        accepted - against W0, the warnings before it"""
+        import re
+
+        def key(w):
+            return (w["kind"], re.sub(r"^[^:]*:\d+: ", "", w["msg"]))
+        was = {key(w) for w in w0}
+        return [w for w in self.doc.analysis().get("warnings", []) if not w["accepted"] and key(w) not in was]
 
     def _fit_mouth(self, e, text):
         """SPEC.md 137.58.41: a job refused TEXT because a tube's exit mouth is not wholly on its last wall's face,
@@ -1313,16 +1332,15 @@ class App(object):
         if w > 100 and abs(int(self.banner_l.cget("wraplength")) - w) > 2:
             self.banner_l.config(wraplength=w)
 
-    def _keep_anyway(self):
-        k, self.keep = self.keep, None
+    def _undo_banner(self):
+        """SPEC.md 137.58.62: the banner's Undo - the change it names taken back, when the course is still the
+        text that change left (a later edit came first: Ctrl+Z is the author's to use)"""
+        mark, self.undo_mark = getattr(self, "undo_mark", None), None
         self._banner(None)
-        if k:
-            fn, a, kw = k
-            try:
-                fn(*a, **kw)
-            except E.EditError as e:
-                self._error(str(e))
-            self.doc.auto_uses()
+        if mark and mark == (self.doc.text(), len(self.doc.undo_stack)):
+            self.undo()
+        elif mark:
+            self._msg("The course has changed since: Ctrl+Z steps back through the changes")
 
     def delete(self):
         lines = sorted(set(self.sels) | ({self.sel} if self.sel else set()), reverse=True)
@@ -2681,30 +2699,110 @@ class App(object):
             hc.bind("<<ComboboxSelected>>", lambda e: self.set_hang(hv2.get()))
             row += 1
 
-    def multi_height(self, set_to=None, by=None):
-        """every selected floor, wall and goal: a flat one to SET_TO, or every height (a ramp's two ends) BY"""
-        lines = list(self.sels)
+    def height_plan(self, lines, set_to=None, by=None):
+        """SPEC.md 137.58.62: the selection's height change as ONE set of new statements, {line: code}, worked
+        out on the course as it stands and written at once - so no state half-way through it exists to be
+        checked. BY: every absolute height of every selected part (bbedproj.raised_toks: a floor's, wall's or
+        goal's flat or ramp, water, a pit, a hump, a chute's ways, a tube's body) moved BY units; SET_TO: a
+        flat floor, wall or goal to that height (a ramp keeps its own). What stands on a selected floor, wall
+        or goal - a part wholly on its cells, the ground laid over it (a floor tile, a wall, water), a tube
+        with both ends on it - moves with it by the same amount, as it rides a drag (137.58.34); every other
+        height in the grammar is relative to the floor under it and follows by itself. -> ({line: code},
+        how many of them rode along)"""
+        codes, rode = {}, 0
+        delta, moved = {}, {}
+        for ln in lines:
+            st = self.doc.statement(ln)
+            if set_to not in (None, ""):
+                if st.kind in ("floor", "wall", "goal") and "flat" in st.toks:
+                    i = st.toks.index("flat") + 1
+                    delta[ln] = float(set_to) - float(st.toks[i])
+            elif by:
+                delta[ln] = by
+        sel = set(lines)
+        for ln in list(delta):
+            st = self.doc.statement(ln)
+            d = delta[ln]
+            t = E.raised_toks(st.toks, d) if d else None
+            if t is not None:
+                codes[ln], moved[ln] = E.join_tokens(t), d
+            sh = self._shape(st) if st.kind in ("floor", "wall", "goal") else None
+            if not sh or not d:
+                continue
+            rect = sh[2]
+            on = [w for w, _c in self.doc.riders(rect, skip=sel)[0]]
+            for o in self.doc.statements():         # (the ground laid wholly over it: a later tile, a wall, water)
+                if o.line in sel or o.line <= ln or o.kind not in ("floor", "wall", "goal", "water"):
+                    continue
+                g = self.doc._ground_shape(o)
+                if g and rect[0] <= g[1][0] and rect[1] <= g[1][1] and g[1][2] <= rect[2] and g[1][3] <= rect[3]:
+                    on.append(o.line)
+            for o in on:
+                if o in codes or o in delta:
+                    continue
+                t = E.raised_toks(self.doc.statement(o).toks, d)
+                if t is not None:
+                    codes[o], moved[o] = E.join_tokens(t), d
+                    rode += 1
+        rode += self._walls_kept_up(codes, moved)
+        return codes, rode
 
-        def f(v):
-            return ("%d" % v) if v == int(v) else ("%g" % v)
+    def _walls_kept_up(self, codes, moved):
+        """SPEC.md 137.58.62's smart half: a part RAISED past a wall beside it that walled it off (a floor, a chute
+        between its curbs) leaves that wall sunk under every floor it touches - a `wall` warning. Such a wall - one
+        the plan would sink, not sunk before, whose sunk cell is beside a cell of a part the plan raises - goes up
+        with it, by the most its raised neighbours move; a wall the plan sinks any other way is left, and warns.
+        MOVED: {line: units} of every line in CODES. CODES gains the walls -> how many"""
+        if not codes or not any(d > 0 for d in moved.values()):
+            return 0
+        a0 = self.doc.analysis()
+        up = {c: moved[d_["line"]] for c, d_ in a0["cells"].items() if moved.get(d_["line"], 0) > 0}
+        lines = list(self.doc.lines)
+        for ln, code in codes.items():
+            lines[ln - 1] = code
+        a1 = E.analyse("\n".join(lines) + "\n", self.doc.path or "<course>")
+        was = {w["line"] for w in a0.get("warnings", []) if w["kind"] == "wall"}
+        lift = {}
+        for w in a1.get("warnings", []):
+            ln, c = w["line"], w.get("cell")
+            if w["kind"] != "wall" or ln is None or c is None or ln in was or ln in codes:
+                continue
+            ds = [up[n] for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)) if n in up]
+            if ds:
+                lift[ln] = max([lift.get(ln, 0)] + ds)
+        n = 0
+        for ln, d in sorted(lift.items()):
+            t = E.raised_toks(self.doc.statement(ln).toks, d)
+            if t is not None:
+                codes[ln] = E.join_tokens(t)
+                n += 1
+        return n
+
+    def multi_height(self, set_to=None, by=None):
+        """every selected floor, wall and goal: a flat one to SET_TO, or every height (a ramp's two ends) BY - and
+        what stands on them with them; ONE edit, the course checked once, after (SPEC.md 137.58.62)"""
+        lines = sorted(set(self.sels) | ({self.sel} if self.sel else set()))
+        codes, rode = self.height_plan(lines, set_to=set_to, by=by)
+        if not codes:
+            self._msg("Nothing selected has a height to change")
+            return None
+        n = len(codes) - rode
+        label = ("set %d heights to %s" % (n, set_to)) if set_to not in (None, "") else \
+            ("%s %d parts by %g" % ("raise" if by > 0 else "lower", n, abs(by)))
 
         def go():
-            with self.doc.group("heights"):
-                for ln in lines:
-                    st = self.doc.statement(ln)
-                    t = list(st.toks)
-                    if "flat" in t:
-                        i = t.index("flat") + 1
-                        t[i] = f(float(set_to)) if set_to not in (None, "") else f(float(t[i]) + (by or 0))
-                    elif "ramp" in t and by:
-                        j = t.index("ramp")
-                        t[j + 4], t[j + 5] = f(float(t[j + 4]) + by), f(float(t[j + 5]) + by)
-                    else:
-                        continue
-                    self.doc.set_tokens(ln, t)
-            return True
-        self._edit(go)
+            return self.doc.set_many(codes, label=label)
+        r = self._edit(go)
+        if r is not None:
+            w = getattr(self, "edit_warned", None) or []
+            if getattr(self, "undo_mark", None) == (self.doc.text(), len(self.doc.undo_stack)):
+                label += " - kept, but the course cannot be built like this (the bar above says why, and Undoes it)"
+            self._msg(getattr(self, "edit_note", "") + "%s%s%s" % (
+                label[:1].upper() + label[1:], (", and %d more with them (on them, or a wall beside them kept above them)" % rode) if rode else "",
+                (" - %d new warning%s, nothing refused (the list below): %s" % (
+                    len(w), "" if len(w) == 1 else "s", w[0]["msg"].split(": ", 1)[-1][:120])) if w else ""))
         self._fill_inspector()
+        return r
 
     def multi_surface(self, surf):
         lines = list(self.sels)
@@ -3730,11 +3828,18 @@ class App(object):
         a = self.doc.analysis()
         if a["error"]:
             out.append(("err", a["error"], a["error_line"], None))
+        shown = set()
         if self.check and self.check.get("text") == self.doc.text():
             r = self.check["result"]
             if not r.get("ok") and r.get("error") and r.get("error") != a["error"]:
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
             for w in r.get("warnings", []):
+                shown.add(_wkey(w["msg"]))
+                out.append(("acc" if w["accepted"] else "warn", ("accepted: " if w["accepted"] else "") + w["msg"],
+                            w["line"], tuple(w["cell"]) if w.get("cell") else None))
+        for w in a.get("warnings", []):         # SPEC.md 137.58.62: the cheap check's, at once (a sunk wall, a
+            if _wkey(w["msg"]) not in shown:    # rail with nothing to rail) - the full check's own once it reports
+                shown.add(_wkey(w["msg"]))
                 out.append(("acc" if w["accepted"] else "warn", ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
         if self.pic and self.pic.get("text") == self.doc.text():
@@ -4872,6 +4977,10 @@ class App(object):
 HANGS = ("to the ground", "3 units", "2 units", "1.5 units", "1 units", "0.5 units", "0.25 units")
 
 EXPLAIN = [
+    # SPEC.md 137.58.62: one of the refusals kept - the part holds a hanging magnet's ceiling in one signed byte
+    (r"a hanging magnet on \((-?\d+), (-?\d+)\): its ceiling (-?\d+) px", "the hanging magnet on ({0}, {1}) keeps "
+     "its ceiling (a few px over its post's floor) in one byte of the part, -128 to 127 px from the course's base "
+     "height, and its post is now too high for that ({2} px). Lower that post's floor, or Undo."),
     (r"the (launch|drop) tube's exit, (\w+) ball[^:]*: (\w+) at \((-?\d+), (-?\d+)\), not a landing on a FLOOR",
      "the tube itself is fine - it is where the ball LANDS. Shot out of the {0} tube's mouth, the {1} ball comes "
      "down on the {2} at ({3}, {4}), and it must land on a floor. For a launch, change its speeds (along x and y "
@@ -4881,8 +4990,8 @@ EXPLAIN = [
      "where it lands."),
     (r"channel (\w+) has a gate and nothing opens it|channel (\w+)'s (plate|key) opens nothing",
      "a gate and what opens it are a pair: a gate needs a plate or key of its channel, and a plate or key needs "
-     "a gate or bridge of its channel. Press Keep it anyway, then add the other half on the same channel "
-     "(its inspector's Channel)."),
+     "a gate or bridge of its channel. Half a pair only warns (a gate nothing opens stays shut): add the other half "
+     "on the same channel (its inspector's Channel)."),
     (r"solid outside 3 \.\. 252|outside 3 \.\.", "it reaches the edge of the course's grid. Keep it at least "
      "3 cells from the edge."),
     (r"past the \d+ px width|footprint", "the course would be wider than its picture. Keep it nearer the rest "
@@ -4891,10 +5000,10 @@ EXPLAIN = [
      "Select a path one or two cells wide with nothing beside it."),
     (r"guard: its shape holds no floor", "a guard rail stands ON a floor's edge: select the floor itself (the "
      "rail goes on its outer edges), not the empty cells beside it."),
-    (r"guard: the floor in its shape has no open edge", "every edge of that floor is against a wall or more floor, "
+    (r"guard( on \([^)]*\))?: the floor in its shape has no open edge", "every edge of that floor is against a wall or more floor, "
      "so there is nothing to rail. To rail an edge between two floors, name its side: add `side +x` (or -x, +y, "
      "-y) to the line."),
-    (r"guard: the floor in its shape has no edge on its", "the sides you named are all against walls, which close "
+    (r"guard( on \([^)]*\))?: the floor in its shape has no edge on its", "the sides you named are all against walls, which close "
      "them already. Name another side, or leave the side off to rail the open edges."),
     (r"beside a see-saw's plate", "a see-saw's plate tilts, so a rail cannot stand beside it: close that side with "
      "a low wall, or leave it open."),
@@ -5110,6 +5219,14 @@ def shift_words(dx, dy):
                                            " and ".join([parts[0].split(" ", 1)[1]] + parts[1:]), dx, dy)
 
 
+def _wkey(msg):
+    """a warning's words with its file name off the front (the cheap check names the course's path, the full
+    check's job its temporary copy)"""
+    import re
+    m = re.match(r"^.*?(:\d+: .*)$", msg, re.S)
+    return m.group(1) if m else msg
+
+
 def explain(err):
     """the compiler's refusal, with what to do about it in plain words where we know it"""
     import re
@@ -5127,6 +5244,9 @@ FIXES = [
     (r"float floats nothing", "Remove this overhang (the float)",
      lambda d, ln, m: d.remove(ln, label="remove a float")),
     (r"gap bands nothing", "Remove this gap line", lambda d, ln, m: d.remove(ln, label="remove a gap line")),
+    # SPEC.md 137.58.62: a rail with nothing to rail is a WARNING - it lays nothing, so removing it changes nothing
+    (r"guard( on \(-?\d+, -?\d+\))?: (its shape holds no floor|the floor in its shape has .*nothing to rail)",
+     "Remove this guard rail", lambda d, ln, m: d.remove(ln, label="remove a guard rail")),
     # SPEC.md 137.58.41: a mouth the wall's face does not hold - the height the compiler names that it does
     (r"the tube on line \d+: its exit mouth .*: height (\S+) fits;", "Use height {0}",
      lambda d, ln, m: d.set_clause(ln, "height", [m.group(1)], label="lower a tube's mouth")),

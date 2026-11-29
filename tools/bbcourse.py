@@ -1246,7 +1246,10 @@ STRICT = False
 KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a warning never refuses (the owner,
                             # 2026-11-28: "Kit should not be rejecting courses regardless of if they are strict")
 STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT reports rather than refuses
-VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark")    # the warnings' names (`accept <kind>`; `mark`: the
+VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark", "wall", "guard", "channel")  # the warnings' names
+#                                                           (`accept <kind>`; `wall`, `guard`, `channel`:
+#                                                           SPEC.md 137.58.62's, a sunk wall, a rail that
+#                                                           rails nothing, a gate's half-made pair; `mark`: the
 #                                                           visibility audit's mark under its share).  `shade`
 #                                                           (a windmill's doorway, 137.12.4.6) went 2026-11-25:
 #                                                           SPEC.md 137.12.19 - a line that still names it is
@@ -2688,12 +2691,16 @@ def _gt_check(f, props, start):
     for ch, ps in sorted(by.items()):
         opens = [p for p in ps if p["kind"] in (GT_KP, GT_KK)]
         uses = [p for p in ps if p["kind"] in (GT_KG, GT_KB)]
+        # SPEC.md 137.58.62: a half-made pair WARNS (`channel`) - a gate nothing opens stays shut (a wall, as the
+        # route and NO TRAP see it), a plate or key that opens nothing does nothing; neither is a part it cannot hold
         if not opens:
-            raise CourseError("%s:%d: channel %s has a %s and nothing opens it (a plate or a key, SPEC.md 137.41.7)"
-                              % (f, uses[0]["line"], GT_CHANNELS[ch], PK_NAMES[uses[0]["kind"]]))
+            _visual("%s:%d: channel %s has a %s at (%d, %d) and nothing opens it (a plate or a key, SPEC.md "
+                    "137.41.7): it stays shut" % (f, uses[0]["line"], GT_CHANNELS[ch], PK_NAMES[uses[0]["kind"]],
+                                                  uses[0]["at"][0], uses[0]["at"][1]), kind="channel")
         if not uses:
-            raise CourseError("%s:%d: channel %s's %s opens nothing (no gate or bridge of its channel, SPEC.md "
-                              "137.41.7)" % (f, opens[0]["line"], GT_CHANNELS[ch], PK_NAMES[opens[0]["kind"]]))
+            _visual("%s:%d: channel %s's %s at (%d, %d) opens nothing (no gate or bridge of its channel, SPEC.md "
+                    "137.41.7)" % (f, opens[0]["line"], GT_CHANNELS[ch], PK_NAMES[opens[0]["kind"]],
+                                   opens[0]["at"][0], opens[0]["at"][1]), kind="channel")
         keys = [p for p in ps if p["kind"] == GT_KK]
         if len(keys) > 1:
             raise CourseError("%s:%d: a second key of channel %s (line %d): a channel has one key (SPEC.md 137.41.7)"
@@ -4645,18 +4652,21 @@ def lay_rails(src, tiles):
     (the owner, 2026-11-22: it looks like a drop): src.vrails, drawn and keyed as any rail, never a grid bit nor
     GF_EDGE; an edge to a wall at or above the floor is never railed.  Laid after every room, hole, FIELD cell,
     arch and see-saw.  -> src.rails = {(the owner cell, "x" | "y"): {h2, line}} (the ball's) and src.vrails (the
-    same, beside lower walls), an edge railed twice taking the taller rail.  Refused: a shape with no floor, a
-    shape with nothing to rail, a rail beside a see-saw's plate"""
+    same, beside lower walls), an edge railed twice taking the taller rail.  WARNED (`guard`, SPEC.md 137.58.62;
+    refused until then): a shape with no floor, a shape with nothing to rail (each lays no rail), a rail named
+    beside a see-saw's plate (that edge is left unrailed, as without `side`)"""
     f = src.fname
     rails, vrails = {}, {}
     moving = {c for sw in src.seesaws for c in sw["cells"]}
     for g in src.guards:
         ln, sides = g["line"], g["sides"]
         fset = {c for c in g["tiles"] if any(_floor_rec(tiles.get(c), e) for e in EDGE_D)}
-        if not fset:
-            raise CourseError("%s:%d: guard: its shape holds no floor - a guard rail stands on a floor's edge: name "
-                              "the floor's own cells, and the rail goes on their outer edges (SPEC.md 137.35.1)"
-                              % (f, ln))
+        if not fset:                                # SPEC.md 137.58.62: a WARNING (`guard`) - it lays nothing
+            c0 = min(g["tiles"]) if g["tiles"] else (0, 0)
+            _visual("%s:%d: guard: its shape holds no floor at (%d, %d) - a guard rail stands on a floor's edge: "
+                    "name the floor's own cells, and the rail goes on their outer edges; it lays no rail as it "
+                    "is (SPEC.md 137.35.1)" % (f, ln, c0[0], c0[1]), kind="guard")
+            continue
         n = hiw = 0
         for c in sorted(fset):
             t = tiles[c]
@@ -4678,12 +4688,12 @@ def lay_rails(src, tiles):
                         hiw += wall                 # (a wall at or above the floor: its face is the rail)
                         continue
                 if c in moving or nb in moving:
-                    if sides is None:
-                        continue
-                    raise CourseError("%s:%d: guard: the rail on (%d, %d)'s %s edge stands beside a see-saw's "
-                                      "plate, which tilts under it - close that side with a low wall, or leave the "
-                                      "edge out of `side` (SPEC.md 137.35.1)" % (f, ln, c[0], c[1],
-                                                                                  _SIDE_OF[e]))
+                    if sides is not None:           # SPEC.md 137.58.62: a WARNING (`guard`) - that edge is left
+                        _visual("%s:%d: guard: the rail on (%d, %d)'s %s edge stands beside a see-saw's "   # unrailed,
+                                "plate, which tilts under it - close that side with a low wall, or leave the "  # as
+                                "edge out of `side`; that edge is not railed (SPEC.md 137.35.1)" % (    # without
+                                    f, ln, c[0], c[1], _SIDE_OF[e]), kind="guard")                   # `side`
+                    continue
                 key = _edge_owner(c, e)
                 to = vrails if wall else rails      # (beside a LOWER wall: the picture's rail, not the ball's)
                 if wall and _RAIL_LWBALL and e in ("E", "S"):
@@ -4692,18 +4702,19 @@ def lay_rails(src, tiles):
                 to[key] = {"h2": g["h2"] if old is None else max(old["h2"], g["h2"]),
                            "line": ln if old is None else old["line"]}
                 n += 1
-        if not n:
-            raise CourseError("%s:%d: guard: the floor in its shape has %s - nothing to rail (an edge to a wall no "
-                              "lower than the floor is closed already, the wall's face its rail)%s (SPEC.md "
-                              "137.35.1)" % (
-                                  f, ln, ("no open edge, to the void or down to a lower floor or wall"
+        if not n:                                   # SPEC.md 137.58.62: a WARNING (`guard`) - it lays nothing
+            c0 = min(fset)
+            _visual("%s:%d: guard on (%d, %d): the floor in its shape has %s - nothing to rail (an edge to a wall no "
+                    "lower than the floor is closed already, the wall's face its rail)%s; it lays no rail as it is "
+                    "(SPEC.md 137.35.1)" % (
+                                  f, ln, c0[0], c0[1], ("no open edge, to the void or down to a lower floor or wall"
                                           if sides is None else
                                           "no edge on its %s side%s" % (" and ".join(_SIDE_OF[e] for e in sorted(sides)),
                                                                         "" if len(sides) == 1 else "s"))
                                   + (", only %d beside a wall at or above it, none lower" % hiw if hiw else ""),
                                   ": name the edges with `side +x|-x|+y|-y` to rail one between floors"
                                   if sides is None else ": name another side, or leave `side` off to rail its open "
-                                  "edges"))
+                                  "edges"), kind="guard")
     src.rails, src.vrails = rails, vrails
 
 
@@ -5829,11 +5840,14 @@ def build_tiles(src):
                         k = seen.setdefault(id(w_), [w_, False, (wx, wy)])
                         if _z2(w_, p0) > _z2(o_, p0) or _z2(w_, p1) > _z2(o_, p1):
                             k[1] = True
+    # SPEC.md 137.58.62 (the owner, 2026-11-29: "if a wall is 'not above something beside it' then great; that
+    # can be valid"): a WARNING, `wall`, not a refusal - the wall is a column at every height either way, and
+    # what the rule protected is the picture (nothing shows where the ball stops), never the part or the physics
     for k in sorted(seen.values(), key=lambda k: (k[0].line or 0, k[2])):
         if not k[1]:
-            raise CourseError("%s:%d: wall (%d, %d) is not above any floor beside it: sunk under every floor it "
-                              "touches, nothing shows the ball where it stops - raise it above the floor it walls "
-                              "off, or ramp it with a ramp it rails (SPEC.md 137.10.3)" % ((f, k[0].line) + k[2]))
+            _visual("%s:%d: wall (%d, %d) is not above any floor beside it: sunk under every floor it "
+                    "touches, nothing shows the ball where it stops - raise it above the floor it walls "
+                    "off, or ramp it with a ramp it rails (SPEC.md 137.10.3)" % ((f, k[0].line) + k[2]), kind="wall")
     return tiles
 
 
