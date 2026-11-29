@@ -641,7 +641,16 @@ def cut_check(g, name, frames, ev, win, Wc, rl, cuts, fails):
     """a respawn in this frame's steps takes a CUT (the frame's full write) exactly
     when 137.10.8 item 3 says: the respawned footprint not wholly inside the
     window the frame began with"""
-    resp = [e for e in ev if e[0] == "respawn"]
+    # A step run in the retrace WAIT (SPEC.md 137.4: bz_estp counts them) is drawn by the NEXT frame, and its
+    # respawn is that frame's cut (bz_ersp): such an event is held here until the frame that draws it.  (A frame
+    # with a respawn in it runs no wait step, so bz_px and bz_py below are as its camera read them.)
+    held = getattr(g, "_cut_held", None)
+    if held is None or held[0] is not cuts:
+        held = g._cut_held = (cuts, [])
+    nd = g.d("bz_nstep") - (g.b("bz_estp") if "bz_estp" in g.sym else 0)
+    resp = held[1] + [e for e in ev if e[0] == "respawn"]
+    held[1][:] = [e for e in resp if e[1] > nd]
+    resp = [e for e in resp if e[1] <= nd]
     if not resp:
         return
     px, py = g.w("bz_px"), g.w("bz_py")

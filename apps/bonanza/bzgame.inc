@@ -241,10 +241,10 @@ BZ_SPR_STR  equ 72              ; ...and rubber's stretch 72 (wave 6, 137.16.4.4
 BZ_NBOXMAX  equ 4
 BZ_AFL      equ 8               ; bz_amodel's front table: bytes a cell (137.29.5)
 BZ_AXMAX    equ 24              ; ...its EXTRA slots: a split piece's half-edge each (137.49.3)
-; THE EARLY STEP (bz_early): a step that is already due by the clock runs in
-; the retrace wait's idle time instead of at the next frame's top (SPEC.md
-; 137.4; shipped 2026-11-15, the A/B knob and the harness's off switch
-; retired 2026-11-17).
+; THE WAIT'S STEPS (bz_early): the steps already due by the clock, and one
+; more (the pre-step: the simulation leads the clock by at most a step), run
+; in the retrace wait's idle time instead of at the next frame's top (SPEC.md
+; 137.4; the due step shipped 2026-11-15, the pre-step 2026-11-28).
 BZ_EROOM    equ 8000            ; PIT counts (32k clk) the wait must still hold: the
                                 ; worst step MEASURED (21.8k clk, a bz_win9f refill
                                 ; and a tick's ISR in it), the 16 lines the last
@@ -305,6 +305,10 @@ VAR bz_res,1
 VAR bz_meas,1
 VAR bz_tpoke,1                  ; a harness's: time this play's boxes too (bz_wbox;
                                 ; nothing in the package writes it, bss is 0)
+VAR bz_epol,1                   ; a harness's: the wait's steps (bz_early) - 0 as
+                                ; shipped, 1 a DUE step alone and one a wait (the
+                                ; 2026-11-15 early step: an A/B's other arm), 2
+                                ; none, 3 every DUE step and no pre-step
 %endif
 VAR bz_full,1
 VAR bz_first,1
@@ -652,8 +656,8 @@ VAR bz_boxbuf,4 * BZ_BOXB          ; four box buffers (SPEC.md 137.11.10.1),
                                 ; whose first 512 bytes hold BZ_HTAB at a
                                 ; Hercules launch, before the bracket (137.11.3)
 BZ_WHEEL_VARS                   ; wave 3's lanes and wheel (bzwheel.inc)
-VAR bz_estp,1                   ; 1: an early step ran and its frame is not presented yet
-VAR bz_ersp,1                   ; ...and it respawned the ball (the next frame's bz_resp)
+VAR bz_estp,1                   ; the steps the last wait ran (bz_early), their frame not presented yet
+VAR bz_ersp,1                   ; ...and one respawned the ball (the next frame's bz_resp)
 %ifdef BZDEV
 %if bz_rframes - bz_frames != BZ_LIVE || bz_npwt + 2 != bz_rframes
  %error "bz_rcopy copies the instruments as a block: their layout moved"
@@ -983,9 +987,9 @@ bz_play:
 bz_t0:
     call bz_exitchk
     jc .out
-    cmp byte [bz_estp], 0       ; an early step ran in the last wait: this frame
-    jne .on                     ; presents it before the goal or a log's end
-                               ; ends the run, as the frame it was due in would
+    cmp byte [bz_estp], 0       ; steps ran in the last wait: this frame presents
+    jne .on                     ; them before the goal or a log's end ends the
+                               ; run, as the frame they were due in would
     cmp word [bz_goal], 0       ; the frame after the step whose centre is on
     je .live                    ; a GOAL cell, in play or a replay: the run is
     cmp byte [bz_fcnt], 1       ; over (SPEC.md 137.10.6.2) - but a PLAY runs
@@ -1049,11 +1053,12 @@ bz_t0:
 .nohold:
 %endif
     xor ax, ax                  ; (a respawn in this frame's steps: the cut) -
-    xchg al, [bz_ersp]          ; the early step is this frame's first, and its
-    mov [bz_resp], al           ; respawn this frame's
+    xchg al, [bz_ersp]          ; the last wait's steps are this frame's first,
+    mov [bz_resp], al           ; and their respawn this frame's
     mov [bz_estp], ah
     mov cx, [bz_subs]           ; (sampled at the last frame's end mark)
-    sub cx, [bz_lsubs]
+    sub cx, [bz_lsubs]          ; SIGNED: -1 while the last wait's pre-step holds
+    jle .camera                 ; the lead (bz_early), and then none is due
     add [bz_lsubs], cx
     cmp cx, BZ_STEPS
     jbe .n
@@ -1141,7 +1146,8 @@ bz_tw:
     mov bx, BZ_PWHEEL * 4       ; (the wheel's part: appended, so the wave-2
 bz_tv:                          ; parts keep their numbers)
     call bz_mark
-    call bz_early               ; a due step, in the wait's time (after the wheel)
+    call bz_early               ; the due steps and the pre-step, in the wait's
+                                ; time (after the wheel)
     mov byte [bz_wvok], 0       ; (no rise to reckon from: bz_vr sets it)
     pushf                       ; IF, for the row-0 box's critical section:
     cmp byte [bz_full], 0       ; bz_vr may shut interrupts at the rise, and
@@ -1331,38 +1337,68 @@ bz_presented:
     jmp bz_t0
 
 ; -----------------------------------------------------------------------------
-; bz_early - THE EARLY STEP, at bz_tv: the wheel is done and the frame would
-; now idle until the retrace.  If a step is ALREADY DUE by the loop's own rule
-; (a sub-tick sampled past bz_lsubs: never a predicted one) and the wait holds
-; BZ_EROOM counts still, it runs here and bz_lsubs takes it, so the next
-; frame's top has one fewer to run: the same steps in the same order with the
-; same key bytes off the log, only earlier.  A play's early step reads the keys
-; last sampled (bz_keys, bz_tilt: this frame's bz_input), where it would have
-; read the next frame's.
+; bz_early - THE WAIT'S STEPS, at bz_tv (SPEC.md 137.4): the wheel is done and
+; the frame would now idle until the retrace.  While the wait holds BZ_EROOM
+; counts still, steps run here, one at a time, the clock sampled and the room
+; judged again after each:
+;   - every step ALREADY DUE by the loop's own rule (a sub-tick sampled past
+;     bz_lsubs: the early step of 2026-11-15 ran one of them a wait);
+;   - then ONE more, THE PRE-STEP, which the clock has not asked for yet:
+;     bz_lsubs is then one past bz_subs, THE LEAD.  The next frame's top takes
+;     bz_subs - bz_lsubs SIGNED and runs none while it is 0 or -1, so the
+;     simulation never leads the clock by more than one step.
+; The same steps in the same order with the same key bytes off a log: only the
+; frame a step runs in moves.  The work between two flips is the same wherever
+; the step runs, so the lead saves nothing in a steady state: it is a BANK of
+; one step, filled by a frame with room and spent by a frame without - the
+; frame that would have missed with a step at its top - and refilled in the
+; long wait of a frame that did miss, where the due steps run too, so a late
+; frame is not followed by one that owes two.
+;   A PLAY's step here reads the keys as they are NOW (OSAPI_KEY_MAP and
+; bz_input again, as bz_exitchk and the frame's top do), not as the top found
+; them: a key is read at most one refresh before its step's frame is composed.
 ;   The room is reckoned as the wheel reckons (bz_wnow: the counts since the
 ; last wait's sample S, the refresh bz_wrefp): the next rise is at S + refp, or
 ; S + 2 refp on a frame already more than BZ_ESYNC past its first sync - the
-; long wait of a frame that missed, where a step most wants running.  No step
-; when the last wait gave no sample (bz_wvok: a time-out, a full write), on a
-; full write (no wait), when the wheel marked a lane for the LEAD (bz_wld: the
-; one thing after the wait that could commit a lane; with none, nothing drawn
-; or keyed after here reads the ball - the boxes are composed, the column is
-; the map's, bz_presented copies bz_foot's footprints), after the GOAL step,
-; or when a replay's log is spent.
-;   This frame shows the state BEFORE the step.  What the step leaves for the
-; frame level is carried to the next frame, where it was due: bz_estp makes
-; bz_t0 present that frame before the goal or the log's end stops the run,
-; and a respawn's bz_resp is held in bz_ersp over this frame's.
+; long wait of a frame that missed.  No step when the last wait gave no sample
+; (bz_wvok: a time-out, a full write), on a full write (no wait), when the
+; wheel marked a lane for the LEAD (bz_wld: the one thing after the wait that
+; could commit a lane; with none, nothing drawn or keyed after here reads the
+; ball - the boxes are composed, the column is the map's, bz_presented copies
+; bz_foot's footprints), after the GOAL step or a timeout, when a replay's log
+; is spent, or in a frame whose steps (or whose wait's) respawned the ball:
+; the cut's frame is presented first, with the ball where its camera read it.
+;   This frame shows the state BEFORE these steps.  What they leave for the
+; frame level is carried to the next frame: bz_estp COUNTS them, and makes
+; bz_t0 present that frame before the goal or the log's end stops the run;
+; a respawn's bz_resp is held in bz_ersp over this frame's.
+;   A BZDEV build's bz_epol (a harness's byte) is an A/B's other arm: 1 runs a
+; DUE step alone and one a wait (the 2026-11-15 rule), 2 none, 3 every due
+; step and no pre-step.
 ; Preserves nothing.
 ; -----------------------------------------------------------------------------
 bz_early:
+%ifdef BZDEV
+    cmp byte [bz_epol], 2       ; (a harness's: every step at a frame's top)
+    je .no
+%endif
     mov ax, [bz_subs]
-    cmp ax, [bz_lsubs]
-    je .no                      ; none due
+    sub ax, [bz_lsubs]
+    js .no                      ; the lead is held already: one step, no more
+    jnz .due
+    cmp byte [bz_vga], 0        ; THE VGA keeps the 2026-11-15 rule, one DUE
+    jne .no                     ; step a wait: its top has a refresh of slack
+%ifdef BZDEV                    ; and its wait does not (MEASURED, KEEP)
+    cmp byte [bz_epol], 0       ; (a harness's A/B: DUE steps alone)
+    jne .no
+%endif
+.due:
     mov al, [bz_full]
     or al, [bz_goal]
     or al, [bz_tout]            ; (wave 7: the timeout's step ends it too)
     or al, [bz_wld]
+    or al, [bz_resp]            ; a respawn in this frame's steps or the wait's:
+    or al, [bz_ersp]            ; the cut's frame first (and the stick's anchor)
     jnz .no
     cmp [bz_wvok], al
     je .no
@@ -1378,25 +1414,50 @@ bz_early:
     call bz_wnow                ; AX = the counts since S (CF: past a word)
     jc .no
     mov dx, [bz_wrefp]
+    cmp byte [bz_vga], 0        ; THE VGA at its held 35 Hz presents at the
+    je .one                     ; SECOND rise after S whichever refresh the
+    cmp byte [bz_vdiv], 2       ; frame is done in (bz_vstart, 137.46.10): a
+    jne .one                    ; frame before the first rise has room to
+    sub ax, dx                  ; the second, 2 refp - now
+    jae .one
     sub ax, dx
-    jb .left                    ; before the first sync
-    cmp ax, BZ_ESYNC            ; just past it: bz_vr may still take it
-    jb .no
+    jmp short .left
+.one:
     sub ax, dx
-    jae .no                     ; past the second: no reckoning that far
+    jb .left                    ; before the next sync
+    cmp ax, BZ_ESYNC            ; just past one: bz_vr may still take it - no
+    jae .one                    ; step; else on to the sync after it (a frame
+    ret                         ; that missed one, or two)
 .left:
     neg ax                      ; AX = the counts to the next rise
     cmp ax, BZ_EROOM
     jb .no
+    cmp byte [bz_mode], 0       ; a PLAY: the keys as they are NOW, not as the
+    jne .stp                    ; frame's top found them - bz_exitchk's call
+%ifdef BZDEV
+    cmp byte [bz_epol], 0       ; and bz_input, again
+    jne .stp
+%endif
+    push di
+    mov di, bz_kmap
+    call OSAPI_KEY_MAP
+    pop di
+    call bz_input
+.stp:
+    call bz_step                ; (bz_resp is 0 here: the test above)
     xor al, al
     xchg al, [bz_resp]
-    push ax
-    call bz_step
-    pop ax
-    xchg al, [bz_resp]
     mov [bz_ersp], al
-    mov byte [bz_estp], 1
+    inc byte [bz_estp]
     inc word [bz_lsubs]
+    cmp byte [bz_vga], 0        ; (the VGA: one a wait)
+    jne .no
+%ifdef BZDEV
+    cmp byte [bz_epol], 1       ; (the 2026-11-15 rule: one a wait)
+    je .no
+%endif
+    call bz_clk_sample          ; the next: one more due, or the lead's
+    jmp bz_early
 .no:
     ret
 
