@@ -628,12 +628,15 @@ FAMILIES = (
     # (the fan lane turns while it is not 0); `lift` launches a GROUNDED ball an updraft out-lifts gravity;
     # the pennant is an option (`flag`); a gusting blower without one gets a WISP, a second element the tool
     # makes, whose lane is the region's squiggles - there while the gust blows.  CONSTS + WD_SPIN
-    {"name": "wind", "id": 9, "rev": 2, "hooks": H_RESET | H_STEP | H_POSE, "slot": 8, "consts": (1, 2, 128, 160),
+    # CELL (SPEC.md 137.34.16) is the STEP's wake alone - a moved window has every region tested again - and
+    # changes no rule, so the FAMV folds the hooks it had: no course's identity moves
+    {"name": "wind", "id": 9, "rev": 2, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 8,
+     "consts": (1, 2, 128, 160), "famv": {"hooks": H_RESET | H_STEP | H_POSE},
      "group": True,
      "kinds": ({"name": "blower", "kind": FAM_K0 + 24, "bits": 8, "cls": CL_ATTEMPT, "art": "wind",
                 "forms": ("own",), "states": (0,), "pickup": False},
                {"name": "wisp", "kind": FAM_K0 + 25, "bits": 0, "cls": CL_ATTEMPT, "art": "wisp",
-                "forms": ("own",), "states": (0,), "pickup": False}), "paras": 38,
+                "forms": ("own",), "states": (0,), "pickup": False}), "paras": 56,
      "home": HOME_RESIDENT},
     # BOOST PADS (SPEC.md 137.40, the props round's P4): a pad of CHEVRONS on a flat floor that pushes a GROUNDED
     # ball whose centre is on it along its FACE (+18: +x -x +y -y) by its STRENGTH (+19), the SAME for every ball
@@ -718,7 +721,7 @@ FAMILIES = (
     # puts every plate back at rest); its LANES are records of their own (the second kind, +18 the plate), the
     # picture's change between the poses cut into lanes.  ID 14 (the props round's fixed assignment: 13 the gates'
     # on another branch, so a GAP here); kinds FAM_K0 + 64 on; home `resident`; CONSTS TL_DW, TL_TS
-    {"name": "seesaw", "id": 14, "rev": 3, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 3, "consts": "TL",
+    {"name": "seesaw", "id": 14, "rev": 4, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 3, "consts": "TL",
      "kinds": ({"name": "seesaw", "kind": FAM_K0 + 64, "bits": 8, "cls": CL_RESPAWN, "art": None,
                 "forms": ("own", "tilt"), "states": (0,), "pickup": False},
                {"name": "seesawlane", "kind": FAM_K0 + 65, "bits": 0, "cls": CL_ATTEMPT, "art": "tilt",
@@ -1020,7 +1023,7 @@ def famv(f):
     hooks, slot and each kind's number, bits, class, art and forms, folded to a
     byte as BZ_PHYSV is - never 0"""
     fv = f.get("famv", {})                      # (SPEC.md 137.41.12: a row extended compatibly folds as it was)
-    b = bytearray((f["id"], f["rev"] & 255, f["hooks"], fv.get("slot", f["slot"])))
+    b = bytearray((f["id"], f["rev"] & 255, fv.get("hooks", f["hooks"]), fv.get("slot", f["slot"])))
     for k in f["kinds"][:fv.get("kinds", len(f["kinds"]))]:
         b += bytes((k["kind"], k["bits"], 255 if k["cls"] is None else k["cls"],
                     {None: 0, "pennant": 1, "crack": 2, "glass": 3, "icon": 4, "magnet": 5, "wind": 6,
@@ -21235,6 +21238,13 @@ def tl_in(pr, c):
     return 0 <= c[0] - pr["at"][0] < pr["tlnx"] and 0 <= c[1] - pr["at"][1] < pr["tlny"]
 
 
+def tl_win(pr, w):
+    """SPEC.md 137.42.17: has the plate a cell in the 3 x 3 window round W (its box within a cell of the centre:
+    the part's tl_box with margin 1)?"""
+    return 0 <= w[0] + 1 - pr["at"][0] < pr["tlnx"] + 2 and 0 <= w[1] + 1 - pr["at"][1] < pr["tlny"] + 2
+
+
+
 def tl_slope(pr, pose):
     """the plate's slope in POSE (0 its rest, 1 FLAT, 2 the other end): +1 when its MINUS end is down (the floor
     rising along +x or +y), -1 its plus end"""
@@ -21299,7 +21309,7 @@ class TiltFamily(Family):
     def step(self, p, slot):
         self._weigh(p, slot)
         if not p.fsl[slot][2] or _TL_TIMEW:                      # SPEC.md 137.42.11: each TIMED plate to its pose on the next
-            return                                  # step: on a change its byte, the refill, its lanes MARKED, and
+            return                                  # step: on a change its byte, the refill (137.42.17: a cell in the window), its lanes MARKED, and
         n = p.nstep + 1 & 255                       # a ball GROUNDED on it carried
         fst = p.fst
         for pr, k, tab in _pix(p).tilt_timed:
@@ -21307,7 +21317,8 @@ class TiltFamily(Family):
             if fst[k] == q:
                 continue
             p.fst[k] = q
-            p.fref = 1
+            if p.wcell is None or tl_win(pr, p.wcell):  # SPEC.md 137.42.17 (the owner, 2026-11-29): the refill
+                p.fref = 1                          # only when a cell of the plate is in the window
             if not p.air and tl_in(pr, (p.gx >> 12, p.gy >> 12)) and not _TL_NOCARRY:
                 tl_carry(p, pr, q)
 

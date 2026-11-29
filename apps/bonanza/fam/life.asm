@@ -98,11 +98,10 @@ lf_step:
     dec byte [di]
     jz .c
     or al, 4
-.c:
-    mov [bz_cue], al
-    xor ax, ax                  ; (137.25.6.11: the rise running, every step;
-    cmp byte [di], 0            ; none, none until CONTACT starts one)
-    jne .w
+.c:                             ; (ZF: the count is 0 - je and jz come
+    mov [bz_cue], al            ; here with it set, `or al, 4` clears it)
+    mov ax, 0                   ; (137.25.6.11: the rise running, every step;
+    jnz .w                      ; none, none until CONTACT starts one)
     mov ax, [bz_nstep]
     add ax, 4000h
 .w:
@@ -137,8 +136,7 @@ lf_hid:
 .yes:
     stc
     ret
-.no:
-    clc                         ; (test cleared it already: kept for the reader)
+.no:                            ; (CF clear: `test` cleared it)
     ret
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.

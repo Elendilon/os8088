@@ -2861,7 +2861,10 @@ def wind_host(binp, lst, sym, fam):
     `wdstep` (STEP's entry 0), `wdglass` (glass's shift NOPed: glass pushed as rubber), `wdfan` (the fan's
     mark NOPed: a fan that turns never drawn), `wdgust` (the gust's marks NOPed: the wisp never drawn),
     `wdspin` (the spin byte never set: bz_fst), `wdlift` (the updraft's gvz test NOPed), `wdpit` (the
-    launch NOPed: glass stays on the grating)"""
+    launch NOPed: glass stays on the grating); and THE WAKE's (SPEC.md 137.34.16): `wdcell` (CELL's entry 0:
+    a moved window's regions never tested again), `wdbusy` (a blower with the cell in its region not busy:
+    its push stops after a step), `wdspinb` (a spinning fan not busy: its byte stops counting), `wdnear`
+    (the nearer turn step not kept: a gust's turn slept through, never drawn)"""
     out, fails = [], []
     src = wind_scene_src()
     c = R.course("windscene", src)
@@ -2882,18 +2885,23 @@ def wind_host(binp, lst, sym, fam):
             fails.append("the wind %s scene, %s: %s, not %s" % (leg, BB.MAT_NAMES[mat], marks, WIND_WANT[(leg, mat)]))
     part = open(R.at("build/bzf-wind.bin"), "rb").read()
 
-    def nop(b, pat, k=0, n=None):
-        """PART with the K-th occurrence of PAT made NOPs (N bytes of it: all)"""
+    def nop(b, pat, k=0, n=None, at=0):
+        """PART with the K-th occurrence of PAT made NOPs (N bytes of it, from its byte AT: all)"""
         i = -1
         for _ in range(k + 1):
             i = b.find(pat, i + 1)
         assert i >= 0, "a red arm's pattern is not in the wind part: %s" % pat.hex()
         b = bytearray(b)
-        b[i:i + (n or len(pat))] = b"\x90" * (n or len(pat))
+        b[i + at:i + at + (n or len(pat))] = b"\x90" * (n or len(pat))
         return bytes(b)
     lift = b"\x81\x3e" + struct.pack("<HH", sym["bz_gvz"], BB.WD_LIFT) + b"\x7d"   # cmp word [bz_gvz], LIFT; jge
     mk = b"\xff\x1e" + struct.pack("<H", sym["bz_fmkp"])                          # call far [bz_fmkp]
     launch = b"\xc6\x06" + struct.pack("<HB", sym["bz_air"], 1)                    # mov byte [bz_air], 1
+    busy = b"\x89\xe8\x08\xc2"                    # mov ax, bp; or dl, al: in its region, busy
+    spinb = b"\x95\x08\xc2\x95"                   # xchg ax, bp; or dl, al; xchg ax, bp: still spinning, busy
+    near = b"\xa3" + struct.pack("<H", sym["bz_fwkk"])                             # mov [bz_fwkk], ax
+    assert part.count(busy) == 1 and part.count(spinb) == 1 and part.count(near) == 1, \
+        "the wake's red arms: a pattern is not once in the wind part"
     for name, ff, leg, mat, want in (
             ("wdstep", fam_parts({"wind": _noentry(part, BB.H_STEP)}), "path", BB.MAT_STEEL, "the ball"),
             ("wdglass", fam_parts({"wind": nop(part, b"\xd1\xe0")}), "path", BB.MAT_GLASS, "the ball"),
@@ -2903,7 +2911,11 @@ def wind_host(binp, lst, sym, fam):
              "bz_fst"),
             ("wdlift", fam_parts({"wind": nop(part, lift, 0, len(lift) + 1)}), "updraft", BB.MAT_GLASS,
              "the ball"),
-            ("wdpit", fam_parts({"wind": nop(part, launch)}), "lift", BB.MAT_GLASS, "the ball")):
+            ("wdpit", fam_parts({"wind": nop(part, launch)}), "lift", BB.MAT_GLASS, "the ball"),
+            ("wdcell", fam_parts({"wind": _noentry(part, BB.H_CELL)}), "updraft", BB.MAT_GLASS, "the ball"),
+            ("wdbusy", fam_parts({"wind": nop(part, busy, 0, 2, 2)}), "updraft", BB.MAT_GLASS, "the ball"),
+            ("wdspinb", fam_parts({"wind": nop(part, spinb, 0, 2, 1)}), "path", BB.MAT_STEEL, "bz_fst"),
+            ("wdnear", fam_parts({"wind": nop(part, near)}), "gust", BB.MAT_RUBBER, "never drawn")):
         _p, bad = urun(binp, lst, sym, "windscene", mat, sc[(leg, mat)][0], ff, src=src)
         ok = any(want in b for b in bad)
         out.append("red %s: %s" % (name, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
@@ -3001,7 +3013,8 @@ def water_reds():
     HTHR never put back on the way out (the working values, once steel leaves by the arch); warefill: no
     refill on a changed material (the pad's swap leaves rubber's window: the window); wafloat: rubber's
     window at the top, not the float line; waact: the ACTIVE ripple's flip unmarked; waalw: an ALWAYS
-    ripple's flip unmarked (each a pose that changed with its lane never drawn)"""
+    ripple's flip unmarked (each a pose that changed with its lane never drawn); wacull: CELL's cull
+    (SPEC.md 137.36.12) taking a window that holds water for one that holds none (the slot's IN never set, its cells never written)"""
     return (("wacell", ("    dw wa_reset, 0, 0, wa_step, wa_pose, wa_cell\n", "    dw wa_reset, 0, 0, wa_step, wa_pose, 0\n"), "water-steel",
              "the window"),
             ("wahthr", ("    mov [bz_mrec + BZM_HTHR], ax\n    mov byte [bz_surf], 0FFh\n",
@@ -3018,7 +3031,8 @@ def water_reds():
                        "    test byte [es:si + WA_RIP], WR_ALWAYS\n    jnz .x\n.x: "),
              "water-rubber", "never drawn"),
             ("waalw", ("    xor bh, bh\n    call far [bz_fmkp]\n    pop bx\n.wn:", "    xor bh, bh\n    pop bx\n.wn:"),
-             "water-deep", "never drawn"))
+             "water-deep", "never drawn"),
+            ("wacull", ("    je .w\n    inc si\n", "    inc si\n"), "water-rubber", "slots"))
 
 
 def water_host(binp, lst, sym, fam):
@@ -3215,14 +3229,15 @@ def arch_reds():
 def over_reds():
     """THE WALKABLE PIPE's red arms on the unicorn (SPEC.md 137.12.3.7), each the part assembled from a patched
     archway.asm: artop (the TOP never written - 137.39's wall instead: the window), arkind (the top's height written
-    but its kind left a WALL, as a walkable wall's is in the grid: the window, on its legs), arback (under the
-    clearance a top's cell keeps the z0 the window already holds rather than the grid's - T where bz_win9i kept a
-    cell topped for the last window's z, the defect T11 closed: the window, on over-face's Hop at the face)"""
+    but its kind left a WALL, as a walkable wall's is in the grid: the window, on its legs).  RETIRED (2026-11-29):
+    arback (under the clearance a top's cell keeps the z0 the window already holds rather than the grid's - T where
+    bz_win9i kept a cell topped for the last window's z, the defect T11 closed).  Since 3c193ca every refill is a
+    WHOLE one (SPEC.md 137.13.8: the grid's nine cells, then the CELL hooks): the window a CELL hook reads holds the
+    grid's z0 there, so the broken copy reads the same byte and no scenario can part - the kept cell it caught no
+    longer exists, and the write-back it removed is insurance, not a rule"""
     return (("artop", ("    jnz .k                      ; centre's CC left open\n", ""), "over-top", "the window"),
             ("arkind", ("    mov dh, BZ_AR_FLOOR         ; under C the FLOOR the grid holds, written\n",
-                        "    mov dh, BZ_AR_WALL\n"), "over-top", "the window"),
-            ("arback", ("    mov dl, [es:si + AR_FZ]     ; DL = a top's z0 in the grid, DH = the kind:\n",
-                        "    mov dl, [bz_nbr + bx]\n"), "over-face", "the window"))
+                        "    mov dh, BZ_AR_WALL\n"), "over-top", "the window"))
 
 
 def arch_host(binp, lst, sym, fam):
@@ -3381,7 +3396,7 @@ def sp_reds():
             ("spput", ("    mov ax, [di + SP_HARD]\n    mov [bz_mrec + BZM_HARD], ax\n", ""), "spike-rubber",
              "working values"),
             ("spmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "pop-rise", "never drawn"),
-            ("spfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "pop-rise", None),
+            ("spfref", ("    jc .d\n    mov byte [bz_fref], 1\n", "    jc .d\n"), "pop-rise", None),
             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
             ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
@@ -3540,7 +3555,10 @@ def tl_reds():
             ("tltrst", ("    mov [bx], al\n    inc byte [di + 2]\n", "    inc byte [di + 2]\n"), "timed-respawn",
              None),
             ("tltmark", ("    call tl_mark                ; ...its lanes drawn\n    pop ax\n    cmp byte [bz_air], 0",
-                         "    pop ax\n    cmp byte [bz_air], 0"), "swing-glass", "never drawn"))
+                         "    pop ax\n    cmp byte [bz_air], 0"), "swing-glass", "never drawn"),
+            # SPEC.md 137.42.17 (the owner, 2026-11-29): a timed change refills only with a plate cell in the
+            # window - the old rule (every change refilled) back: bz_fref parts on a ledge scene's timed plate
+            ("tloffref", ("    jnc .nf\n", ""), "ledge-glass", "bz_fref"))
 
 
 def _poison_spans():
@@ -3548,7 +3566,8 @@ def _poison_spans():
     value) - the wakes, the slots, the state bits, the wake scratch, the material the wakes were last forced for"""
     fam_max, fstb = R.inc_equ("BZ_FAMMAX"), R.inc_equ("BZ_FSTB")
     return (("bz_fwk", 2 * fam_max, 0x40), ("bz_fsl", 8 * fam_max, 0x5A), ("bz_fst", fstb, 0xA5),
-            ("bz_fwkk", 2, 0x40), ("bz_fwm", 1, 0x7F))
+            ("bz_fwkk", 2, 0x40), ("bz_fwm", 1, 0x7F)) + tuple(
+                (n, w, v) for n, w, v in (("bz_fwe", 2, 0x40), ("bz_fwd", 1, 0)) if n in R.symbols())
 
 
 def _poisoned_urun(*a, **kw):
@@ -3600,6 +3619,30 @@ def poison_host(binp, lst, sym, fam):
                                                                          else "STAYED GREEN"))
     if not ok:
         fails.append("red pinitwk stayed green on the unicorn")
+    if "bz_fwd" in sym:                             # 137.25.6.11.1: the earliest wake marked stale at a play's
+        wd = sym["bz_fwd"]                          # start - red pinitwd, that write NOPped: the poisoned 4040h
+        wat = raw.find(bytes((0xC6, 0x06, wd & 255, wd >> 8, 1)), sym["bz_pinit"])   # sleeps every slot
+        assert 0 < wat - sym["bz_pinit"] < 400, "red pinitwd: bz_pinit's write of bz_fwd not found"
+        global _poison_spans                        # (bz_fwm left at the play's OWN material, as a play after one
+        spans0 = _poison_spans                      # with the same ball leaves it: 7Fh would force the first
+        _poison_spans = lambda: tuple((n, w, mat if n == "bz_fwm" else v) for n, w, v in spans0())   # step anyway)
+        bad, where = [], None
+        try:                                        # (LODE first: a magnet has no CELL or RESET that writes a wake,
+            for name in ("lode", "mill"):           # so nothing else marks it stale - on MILL the start's refill
+                log = open(R.at("build/bonanza-art/BZD%s.BIN" % name.upper()), "rb").read()     # does)
+                _k, dm, kt, _fl = BB.decode_log_t(log)
+                mat = dm
+                _p, bad = _poisoned_urun(binp, lst, sym, name, dm, [k_ for k_, _t in kt][:300], fam,
+                                         ((wat, b"\x90" * 5),))
+                if bad:
+                    where = name
+                    break
+        finally:
+            _poison_spans = spans0
+        out.append("red pinitwd (bz_fwd's reset NOPped, poisoned, bz_fwm the ball's): %s" % (
+            "red on %s's demo at %s" % (where.upper(), bad[0][:160]) if bad else "STAYED GREEN"))
+        if not bad:
+            fails.append("red pinitwd stayed green on the unicorn")
     return out, fails
 
 
@@ -3713,10 +3756,11 @@ def tt_reds():
              "tt-early", "the window"),
             ("ttfallen", ("    jne .w                      ; its top, a gap all the same\n",
                           "    jmp short .w\n"), "tt-fallen", None),
-            ("ttkept", (("    jne .w                      ; its top, a gap all the same\n", "    jne .n\n"),
-                        ("    jge .w\n", "    jge .n\n")), "tt-fallen", "the window"),
+            # (ttkept - no floor written back - RETIRED 2026-11-29: every refill is a WHOLE one since 3c193ca,
+            # SPEC.md 137.13.8, so a floor element's window cell already holds the grid's floor and the broken copy
+            # cannot part on any scene; the write-back stays as insurance)
             ("ttmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "tt-rest", "never drawn"),
-            ("ttfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "tt-rest", None),
+            ("ttfref", ("    jc .tn\n    mov byte [bz_fref], 1\n", "    jc .tn\n"), "tt-rest", None),
             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
             ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"

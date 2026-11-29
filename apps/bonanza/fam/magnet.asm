@@ -51,10 +51,17 @@ org 0
 ; cell moved (mg_scan), then the cell's magnet's force (mg_apply) and the
 ; wiggle's count; anything else stops the wiggle
 mg_step:
-    call mg_slot
+    xor ah, ah                  ; BX = 2 slot (its wake), DI = its bytes
+    mov bx, ax
+    shl bx, 1
+    mov di, bx
+    shl di, 1
+    shl di, 1
+    add di, bz_fsl
     cmp byte [bz_mat], BZ_MAT_STEEL
     jne .stopf
-    mov al, [bz_tube]
+    mov word [bz_fwk + bx], 0   ; (steel: every step, 137.25.6.11 - in a tube or
+    mov al, [bz_tube]           ; holed too: nothing wakes it when it comes out)
     or al, [bz_hid]
     jnz .stop
     mov cl, 4                   ; DL, DH = the ball's cell (gx >> 12, gy >> 12)
@@ -76,8 +83,10 @@ mg_step:
     call mg_one                 ; (a cell change's step: the force, no count -
     jmp short .out              ; it may have STOPPED a wiggle: one change a step)
 .have:
-    call mg_one
+    mov bl, [di + 6]            ; (mg_one, in line: no magnet in the cell is
+    sub bl, 1                   ; most steps)
     jc .out
+    call mg_apply
     mov al, [di + 7]            ; the wiggle: 1 .. 2 BZ_MG_WIG, round again
     inc ax
     cmp al, 2 * BZ_MG_WIG
@@ -93,28 +102,28 @@ mg_step:
     xor bh, bh
     call far [bz_fmkp]          ; (bz_fmark: the walk made; BX the element)
 .out:
-    xor ax, ax                  ; (steel: every step, 137.25.6.11)
-    call mg_setwk
     retf
-.stop:                          ; (steel in a tube or holed: every step -
-    call mg_stop                ; nothing wakes it when it comes out)
-    xor ax, ax
-    call mg_setwk
+.stop:                          ; (steel in a tube or holed)
+    call mg_stop
     retf
 .stopf:                         ; (not steel: idle until the material moves,
-    call mg_stop                ; which wakes every STEP, 137.25.6.11)
-    mov ax, [bz_nstep]
-    add ax, 4000h
-    call mg_setwk
+    mov ax, [bz_nstep]          ; which wakes every STEP, 137.25.6.11)
+    add ah, 40h
+    mov [bz_fwk + bx], ax
+    call mg_stop
     retf
 
 ; POSE (BX the element): 0 idle; while it pulls 1, then 2
 mg_pose:
-    call mg_slot
+    xor ah, ah
+    mov di, ax
+    shl di, 1
+    shl di, 1
+    shl di, 1
     inc bx
-    cmp bl, [di + 6]
+    cmp bl, [bz_fsl + di + 6]
     jne .z
-    mov al, [di + 7]
+    mov al, [bz_fsl + di + 7]
     or al, al
     jz .z
     cmp al, BZ_MG_WIG
@@ -134,12 +143,15 @@ mg_scan:
     call mg_walk                ; (the family's own records: 137.25.6.10)
     jcxz .out
 .l:
-    call mg_rec
-    cmp byte [es:si], BZ_FK_MAGNET
-    jne .n
-    mov al, dl                  ; AL along, AH across: the cell less the post
+    mov ah, [bx]                ; SI = its record (the list holds magnets alone:
+    xor al, al                  ; the family's one kind, 137.25.6.10)
+    shr ax, 1
+    shr ax, 1
+    shr ax, 1
+    add ax, [bz_poff]
+    xchg ax, si
+    mov ax, dx                  ; AL along, AH across: the cell less the post
     sub al, [es:si + 2]
-    mov ah, dh
     sub ah, [es:si + 3]
     test byte [es:si + 18], 2
     jz .xa
@@ -249,23 +261,10 @@ mg_stop:
     ret
 
     BZ_FWALK mg_walk
-    BZ_FSETWK mg_setwk
-    BZ_FREC mg_rec, bx
 
-; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
-%if BZF_SLOT != 8
- %error "mg_slot's three shifts are BZF_SLOT = 8 (bbcourse.FSLOT)"
+%if BZF_SLOT != 8 || BZ_PROPREC != 32
+ %error "mg_step's and mg_pose's shifts are BZF_SLOT = 8 (bbcourse.FSLOT), a wake 2 bytes; mg_scan's a record's 32"
 %endif
-mg_slot:
-    push ax
-    xor ah, ah
-    mov di, ax
-    shl di, 1
-    shl di, 1
-    shl di, 1
-    add di, bz_fsl
-    pop ax
-    ret
 
 %if $ - $$ > BZ_FAMP_MAGNET * 16
  %error "the magnet part passes its FAMILIES paras ceiling: raise it there"

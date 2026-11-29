@@ -62,8 +62,9 @@ VAR bz_fhl,BZ_FHENT * BZF_HE    ; hook b's list runs from the word bz_fhs[b] to
                                 ; bz_fhs[b + 1], inside ONE pool of entries,
                                 ; packed: BZ_FHENT the family table's hooks summed,
                                 ; so every family of the build fits at once
-VAR bz_fmkp,4                   ; bz_fmark's far pointer, which every dispatch writes:
-                                ; a hook MARKS a lane by `call far [bz_fmkp]`
+VAR bz_fmkp,4                   ; bz_fmark's far pointer: a hook MARKS a lane by
+                                ; `call far [bz_fmkp]` (its offset bz_flist's, a
+                                ; play's start; its segment every dispatch's)
 VAR bz_frec,BZ_FAMMAX * BZF_REC ; the slot records
 VAR bz_fls,BZ_FAMMAX * 2        ; per slot, ITS RECORDS (bz_flist, a play's start;
 VAR bz_flst,BZ_PROPALL          ; SPEC.md 137.25.6.10): +0 its list's start in
@@ -74,11 +75,14 @@ VAR bz_fwk,BZ_FAMMAX * 2        ; per slot, its STEP's WAKE (bz_fstp, SPEC.md
                                 ; 137.25.6.11): the bz_nstep its STEP next runs
                                 ; at, 0 every step (a family that never writes it)
 VAR bz_fwkk,2                   ; a waking family's scratch: its nearest wake so far
-VAR bz_ftnp,4                   ; bz_ftnext's far pointer (bz_fstp writes it)
-VAR bz_fwm,1                    ; the material bz_fstp last saw
-VAR bz_fwall,1                  ; 1: every STEP runs at the next bz_fstp (a play's
-                                ; start, a respawn, the walk's slice moved, a
-                                ; material changed)
+VAR bz_ftw,2                    ; the GATE family's: the step its timed bridges next
+                                ; turn at (0 a play's start, bz_flist's: due)
+VAR bz_fwe,2                    ; THE EARLIEST WAKE (137.25.6.11.1): the least of
+                                ; the STEP slots' wakes as the last walk left them
+VAR bz_fwd,1                    ; ...and 1 when a wake was written since (BZ_FSETWK,
+                                ; wind's CELL, bz_pinit): the next bz_fstp walks
+VAR bz_fwm,1                    ; the material bz_fstp last saw; 0FFh (no ball's)
+                                ; after a respawn: every STEP runs at the next bz_fstp
 %endmacro
 
 ; -----------------------------------------------------------------------------
@@ -88,11 +92,14 @@ VAR bz_fwall,1                  ; 1: every STEP runs at the next bz_fstp (a play
 ; the element, both passed through.  -> AX as the last hook called left it
 ; (POSE's AL the pose), 0 when none was called.  Preserves all but AX.  Each
 ; walks the hook's LIST (bz_ffetch's): only the families that have the hook,
-; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).
+; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).  One
+; head, two loops: bz_fone - the wheel's POSE of every lane it walks - tests a
+; kind an entry and calls its one hook with nothing kept round the call;
+; bz_fall keeps its place round each.
 ; -----------------------------------------------------------------------------
 bz_fall:
     push dx
-    xor dx, dx                  ; DL 0: no kind filter (a kind is 16 - 255)
+    xor dx, dx                  ; DL 0: every family (a kind is 16 - 255)
     jmp short bz_fh0
 bz_fone:
     push dx
@@ -103,46 +110,53 @@ bz_fh0:
     push di
     push bp
     push es
-    mov word [bz_fmkp], bz_fmark ; (the hooks' MARK, at the package's CS now:
-    mov [bz_fmkp + 2], cs       ; a region can move between plays)
-    xor bp, bp                  ; (the answer: none yet)
+    mov [bz_fmkp + 2], cs       ; (the hooks' MARK, at the package's CS now: a
+                                ; region can move between plays; its offset is
+                                ; bz_flist's)
     mov dh, ah                  ; DH the argument
     xor ah, ah
     shl ax, 1
     xchg ax, si
     mov di, [bz_fhs + 2 + si]   ; DI = the hook's list's end, the next one's start
     mov si, [bz_fhs + si]       ; SI = the hook's list (both absolute)
-.s:
-    cmp si, di
-    jae .done
+    xor ax, ax                  ; (the answer: none yet)
     or dl, dl
-    jz .call
-    mov al, dl                  ; kind - first < count: its family's
-    sub al, [si + BZF_HEKF]
-    cmp al, [si + BZF_HEKN]
-    jae .next
-.call:
-    push dx
-    push si
-    push di
-    push bx
+    jz .ae
+    jmp short .oe
+.on:
+    add si, BZF_HE
+.oe:                            ; bz_fone: the entry whose run of kinds holds DL
+    cmp si, di                  ; (kind - first < count; the runs are disjoint,
+    jae .done                   ; so the one family called)
+    mov cl, dl
+    sub cl, [si + BZF_HEKF]
+    cmp cl, [si + BZF_HEKN]
+    jae .on
     mov al, [si + BZF_HESLOT]   ; AL the slot, AH the argument
     mov ah, dh
     push ds                     ; (the package keeps the direction flag clear:
     pop es                      ; bz_pinit's rep stosw)
     call far [si]
+    jmp short .done
+.as:                            ; bz_fall: every entry, its place kept
+    push dx
+    push si
+    push di
+    push bx
+    mov al, [si + BZF_HESLOT]
+    mov ah, dh
+    push ds
+    pop es
+    call far [si]
     pop bx
     pop di
     pop si
     pop dx
-    xchg ax, bp
-    or dl, dl                   ; (bz_fone: the one family called - the runs of
-    jnz .done                   ; kinds are disjoint)
-.next:
     add si, BZF_HE
-    jmp short .s
+.ae:
+    cmp si, di
+    jb .as
 .done:
-    xchg ax, bp
     pop es
     pop bp
     pop di
@@ -216,11 +230,15 @@ bz_fm1:
 ; lies in its part's run (+9 the count, +10 the first), in record order, into
 ; bz_flst, and bz_fls the list's start and count.  A family's walk reads its
 ; list (BZ_FWALK, bzfwalk.inc), never the whole prop table: the kinds' runs
-; are disjoint, so each record is on one list at most.  DS = ours, [bz_cseg],
-; [bz_poff] and [bz_nprop] the course's.  Preserves ES; clobbers AX, BX, CX,
-; DX, SI, DI, BP.
+; are disjoint, so each record is on one list at most.  And the offset of
+; the hooks' far pointer (bz_fmkp), which no dispatch writes again, and bz_ftw
+; (a play starts at step 0).  DS = ours, [bz_cseg], [bz_poff] and [bz_nprop] the course's.
+; Preserves ES; clobbers AX, BX, CX, DX, SI, DI, BP.
 ; -----------------------------------------------------------------------------
 bz_flist:
+    mov word [bz_fmkp], bz_fmark ; (the hooks' MARK's offset, once a play:
+    mov word [bz_ftw], 0        ; every dispatch writes its segment; and the
+                                ; gate family's timers due at the first STEP)
     push es
     mov di, bz_flst
     mov bx, bz_frec
@@ -267,163 +285,92 @@ bz_flist:
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's: as bz_fall's
-; walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step still AHEAD
-; is not called - a family that schedules itself (its timers' next flip, its
-; ball-local work) costs a step nothing until then.  Every slot is called,
-; whatever its wake, when bz_fwall is set or the material moved since the
-; last call (a family's STEP compares it); bz_fwall cleared after.  DS = ours.
-; Preserves all but AX.
+; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's last call: as
+; bz_fall's walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step
+; still AHEAD is not called - a family that schedules itself (its timers' next
+; turn, its ball-local work) costs a step nothing until then.  Every slot is
+; called, whatever its wake, when the material moved since the last call (a
+; family's STEP compares it) or a respawn said so (bz_frst: bz_fwm 0FFh, no
+; ball's): the step count is then read 4000h AHEAD, which no wake passes (a
+; wake is at most n + 4000h, "nothing due").  DS = ours.  Preserves DS (and
+; SS, SP) and NOTHING else: bz_step calls it with nothing live (its own CX
+; and ES are on the stack), and a hook may clobber every register.
 ; -----------------------------------------------------------------------------
 bz_fstp:
-    push bx
-    push cx
-    push dx
-    push si
-    push di
-    push bp
-    push es
-    mov word [bz_fmkp], bz_fmark
-    mov [bz_fmkp + 2], cs
-    mov word [bz_ftnp], bz_ftnext
-    mov [bz_ftnp + 2], cs
+    mov dx, [bz_nstep]          ; DX = n
     mov al, [bz_mat]
     cmp al, [bz_fwm]
-    je .m
-    mov [bz_fwm], al
-    mov byte [bz_fwall], 1
-.m:
+    jne .force
+    cmp byte [bz_fwd], 0        ; THE EARLIEST WAKE (137.25.6.11.1): no wake
+    jne .walk                   ; written since the last walk, and the
+    mov cx, [bz_fwe]            ; nearest of them still ahead - no slot is
+    sub cx, dx                  ; due, and nothing is walked
+    jg .done
+.walk:
+    mov [bz_fmkp + 2], cs       ; (the hooks' MARK, at the package's CS now;
+                                ; its offset is bz_flist's)
     mov si, [bz_fhs + 2 * BZ_HK_STEP]
     mov di, [bz_fhs + 2 * BZ_HK_STEP + 2]
-    mov dx, [bz_nstep]          ; DX = n, CL = forced (every slot called)
-    mov cl, [bz_fwall]
-.s:
-    cmp si, di
-    jae .done
-    mov al, [si + BZF_HESLOT]
-    or cl, cl
-    jnz .call
-    mov bl, al
-    xor bh, bh
-    shl bx, 1
-    mov bx, [bz_fwk + bx]
-    or bx, bx                   ; (0: every step)
-    jz .call
-    sub bx, dx
-    jg .next                    ; (signed: the wake still ahead)
+    mov bp, 4000h               ; BP = the nearest wake, a distance from n
+    jmp short .e
+.force:
+    mov [bz_fwm], al            ; FORCED: every wake reads as due
+    add dh, 40h
+    jmp short .walk
 .call:
 %ifdef BZSSLOG
     cmp al, 8                   ; (the see-saw log: slots 0 - 7's dispatches)
     jae .ssn
-    mov bl, al
-    xor bh, bh
+    mov bx, ax
     inc byte [bz_ssc + bx]
 .ssn:
 %endif
-    push cx
     push dx
     push si
     push di
-    xor ah, ah                  ; AL the slot, AH 0
-    push ds
+    push bp
+    push ds                     ; AL the slot, AH 0 (cbw's: a slot is under 128)
     pop es
     call far [si]
-    pop di
-    pop si
-    pop dx
-    pop cx
-.next:
-    add si, BZF_HE
-    jmp short .s
-.done:
-    mov byte [bz_fwall], 0
-    pop es
     pop bp
     pop di
     pop si
     pop dx
-    pop cx
-    pop bx
+    mov al, [si + BZF_HESLOT]   ; the wake the STEP just wrote
+    cbw
+    mov bx, ax
+    shl bx, 1
+    mov cx, [bz_fwk + bx]
+    jcxz .near                  ; (0: every step)
+    sub cx, [bz_nstep]          ; (n itself: a forced DX is 4000h past it)
+    jmp short .near
+.e:
+    cmp si, di
+    jae .end
+    mov al, [si + BZF_HESLOT]
+    cbw
+    mov bx, ax
+    shl bx, 1
+    mov cx, [bz_fwk + bx]
+    jcxz .call                  ; (0: every step)
+    sub cx, dx
+    jng .call                   ; (signed: due; else the wake still ahead)
+.near:
+    cmp cx, bp                  ; BP = the least distance (signed)
+    jge .next
+    mov bp, cx
+.next:
+    add si, BZF_HE
+    jmp short .e
+.end:
+    add bp, [bz_nstep]          ; the earliest wake, a step; every wake read
+    mov [bz_fwe], bp
+    mov byte [bz_fwd], 0
+.done:
     ret
-
-; -----------------------------------------------------------------------------
-; bz_ftnext - a TIMER's next turn (SPEC.md 137.25.6.11), a family STEP's by
-; `call far [bz_ftnp]` (fam/bzfwalk.inc's BZ_FTNEXT): ES:SI = its record, DL
-; its element, AL = the offset of its ON, AH = 1 a turntable's (its MASK turn
-; always, ON its warning while 0 < ON <= MASK) or 0 a popspike's (ON 0 never
-; up, ON past MASK always: no turn), BX = the offset of its MASK, its SEED the
-; byte after.  The STEP at n compares n with n + 1, so the turn is seen by the
-; STEP at n + k, k >= 1 the least with ((n + k + seed) AND mask) = ON - 1 or
-; MASK; when its lane is in the walk's slice [bz_lr0, bz_lr1) or its cell in
-; the window, bz_fwkk (a distance) is lowered to k - a turn anywhere else marks
-; and refills nothing.  Preserves all but AX and BX.
-; -----------------------------------------------------------------------------
-bz_ftnext:
-    push cx
-    cmp dl, [bz_lr0]
-    jb .win
-    cmp dl, [bz_lr1]
-    jb .go
-.win:
-    mov cl, [es:si + 2]         ; (the window: wx, wy within one of its centre)
-    sub cl, [bz_nwin]
-    inc cx
-    cmp cl, 2
-    ja .x
-    mov cl, [es:si + 3]
-    sub cl, [bz_nwin + 1]
-    inc cx
-    cmp cl, 2
-    ja .x
-.go:
-    push dx
-    push di
-    mov di, ax                  ; DI: ON's offset, the kind of timer
-    mov cl, [es:si + bx]
-    xor ch, ch                  ; CX = mask
-    mov al, [bz_nstep]
-    add al, [es:si + bx + 1]
-    xor ah, ah
-    and ax, cx                  ; AX = q, the phase on n
-    mov dx, ax
-    not ax                      ; the MASK turn: ((mask - q - 1) AND mask) + 1
-    dec ax
-    and ax, cx
-    inc ax
-    push ax
-    mov bx, di
-    xor bh, bh
-    mov al, [es:si + bx]
-    xor ah, ah                  ; AX = ON
-    or ax, ax
-    jz .no
-    cmp ax, cx
-    ja .no
-    sub ax, dx                  ; the ON turn: ((ON - q - 2) AND mask) + 1
-    dec ax
-    dec ax
-    and ax, cx
-    inc ax
-    pop dx
-    cmp ax, dx
-    jbe .min
-    mov ax, dx
-    jmp short .min
-.no:
-    pop ax
-    mov bx, di
-    or bh, bh                   ; (a popspike's no-turn: none)
-    jz .out
-.min:
-    cmp ax, [bz_fwkk]
-    jae .out
-    mov [bz_fwkk], ax
-.out:
-    pop di
-    pop dx
-.x:
-    pop cx
-    retf
+%if BZ_FAMMAX > 127
+ %error "bz_fstp's cbw: a slot is under 128"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; bz_frst - a RESPAWN's families (SPEC.md 137.25.6.3, 137.25.7.2), from bz_step's
@@ -461,7 +408,7 @@ bz_frst:
 .r:
     pop es
     pop ds
-    mov byte [bz_fwall], 1      ; (every STEP runs next: 137.25.6.11)
+    mov byte [bz_fwm], 0ffh     ; (every STEP runs next: 137.25.6.11)
     mov ax, 0100h | BZ_HK_RESET ; AH = 1: the RESPAWN class (a family with no
     call bz_fall                ; RESET entry is not called)
     pop di

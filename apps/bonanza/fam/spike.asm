@@ -100,8 +100,6 @@ sp_reset:
 ; CELL: the window's cells of the family for this ball, then the centre's rule
 sp_cell:
     call sp_slot                ; DI = the slot
-    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
-    call sp_setwk
     call sp_walk                ; ES = the course, BP its list, CX its count
     mov bp, bx
     xor dx, dx                  ; DL = the centre kills, DH = the kind less SPIKES
@@ -114,23 +112,8 @@ sp_cell:
     sub dh, BZ_FK_SPIKES
     cmp dh, 2
     ja .n
-    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
-    sub al, [bz_nwin]
-    inc ax
-    cmp al, 2
-    ja .n
-    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
-    sub ah, [bz_nwin + 1]
-    inc ah
-    cmp ah, 2
-    ja .n
-    mov bl, ah                  ; BX = 4 (3 AH + AL)
-    add bl, ah
-    add bl, ah
-    add bl, al
-    xor bh, bh
-    shl bx, 1
-    shl bx, 1
+    call sp_win                 ; BX = its window cell's offset
+    jc .n
     cmp dh, 2
     je .mem
     mov al, [es:si + SP_TIP]    ; steel's: the tips
@@ -155,6 +138,11 @@ sp_cell:
     mov [bz_nbr + bx], al
     jmp short .n
 .mem:
+    cmp bl, BZN_C               ; the window's centre a membrane: the STEP every
+    jne .mg                     ; step from this one (TORN, 137.25.6.11)
+    xor ax, ax
+    call sp_setwk
+.mg:
     cmp byte [bz_mat], BZ_MAT_GLASS
     je .n
     mov al, [es:si + SP_MZ]     ; not glass: a NEAR VOID, its kill 3 units down
@@ -213,38 +201,42 @@ sp_step:
     je .mem
     cmp byte [es:si], BZ_FK_POPSPIKES
     jne .nx
-    mov al, [bz_nstep]          ; up on n against up on n + 1
-    add al, [es:si + SP_SEED]
-    mov ah, al
-    inc ah
-    mov dl, [es:si + SP_MASK]
-    and al, dl
-    and ah, dl
-    cmp al, [es:si + SP_ON]
-    sbb dl, dl
-    cmp ah, [es:si + SP_ON]
-    sbb dh, dh
-    cmp dl, dh
-    je .tn
+    mov ax, [es:si + SP_MASK]   ; AL = MASK, AH = SEED
+    add ah, [bz_nstep]
+    and ah, al                  ; AH = q, its phase on n: up while q < ON
+    mov dl, [es:si + SP_ON]
+    dec dx
+    sub dl, ah                  ; (ON - 1) - q: 0, it goes DOWN on n + 1
+    jz .f
+    cmp ah, al                  ; q = MASK: it comes UP
+    jne .d
+.f:
+    push ax
     push bx
     mov bl, [bx]                ; (its element: the list's byte)
     xor bh, bh
     call far [bz_fmkp]          ; its lane MARKED
+    call sp_win                 ; ...and in the window: the refill
     pop bx
-    mov al, [es:si + 2]         ; ...and in the window: the refill
-    sub al, [bz_nwin]
-    inc al
-    cmp al, 2
-    ja .tn
-    mov al, [es:si + 3]
-    sub al, [bz_nwin + 1]
-    inc al
-    cmp al, 2
-    ja .tn
+    pop ax
+    jc .d
     mov byte [bz_fref], 1
-.tn:
-    mov dl, [bx]                ; its NEXT turn, when it can matter
-    call sp_next
+.d:
+    dec dx                      ; its NEXT turn (137.25.6.11), wherever it is:
+    and dl, al                  ; the nearer of ((ON - q - 2) AND mask) + 1
+    not ah                      ; and ((mask - q - 1) AND mask) + 1 (mask is
+    dec ah                      ; -1 and NOT q is -q - 1, mod mask + 1)
+    and ah, al
+    cmp ah, dl
+    jbe .dm
+    mov ah, dl
+.dm:
+    mov al, ah
+    xor ah, ah
+    inc ax                      ; AX = 1 - 256
+    cmp ax, [bz_fwkk]
+    jae .nx
+    mov [bz_fwkk], ax
 .nx:
     inc bx
     loop .l
@@ -328,10 +320,34 @@ sp_pose:
 
     BZ_FWALK sp_walk
     BZ_FSETWK sp_setwk
-    BZ_FTNEXT sp_next, SP_ON, SP_MASK, 0
 %if SP_SEED != SP_MASK + 1
- %error "bz_ftnext reads the SEED at the MASK + 1"
+ %error "sp_step reads the MASK and the SEED as one word"
 %endif
+
+; ES:SI = a record -> CF clear and BX = its cell's offset in bz_nbr (4 (3 dy'
+; + dx'), dx' dy' 0 - 2), or CF set: not in the window.  Clobbers AX.
+sp_win:
+    mov al, [es:si + 2]         ; AL = wx - the window's wx + 1, 0 - 2
+    sub al, [bz_nwin]
+    inc ax
+    cmp al, 2
+    ja .out
+    mov ah, [es:si + 3]         ; AH = wy - the window's wy + 1
+    sub ah, [bz_nwin + 1]
+    inc ah
+    cmp ah, 2
+    ja .out
+    mov bl, ah                  ; BX = 4 (3 AH + AL)
+    add bl, ah
+    add bl, ah
+    add bl, al
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1                   ; (CF clear: BX is 32 at most)
+    ret
+.out:
+    stc
+    ret
     BZ_FREC sp_rec, bx
     BZ_FREC sp_recp, bp
 
