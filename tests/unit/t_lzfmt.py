@@ -357,6 +357,44 @@ def mirrors():
     return out
 
 
+def deep_parse(name, data):
+    """SPEC.md 20.12.7.6: LZB's FRONTIER parse (lzb_compress's `deep`, what
+    os88pkg's --part-deep asks for) writes the same format - so the same
+    decoder must give the bytes back, the stream must need no margin, and no
+    match may be one the kernel's decoder cannot count or reach.
+
+    The decoder is the judge: `lzb_decompress` refuses an offset past the
+    output and a length past a word, and it is the reference the kernel
+    copies. Three depths, because a walk cut short and a walk run to the
+    end take different paths through Frontier.at: 1 stops at the first step
+    above the dense keys, LZB_DEEP is the shipped figure, and the last is
+    longer than any chain here."""
+    fails = []
+    for deep in (1, os88lz.LZB_DEEP, 1 << 30):
+        tag = "%s/lzb deep %d" % (name, deep)
+        try:
+            z = os88lz.lzb_compress(data, deep=deep)
+            back = os88lz.lzb_decompress(z, len(data))
+        except Exception as e:                            # noqa: BLE001
+            fails.append("%s: raised %s" % (tag, e))
+            continue
+        if back != data:
+            fails.append("%s: round trip differs (%d -> %d -> %d bytes)"
+                         % (tag, len(data), len(z), len(back)))
+        elif data and os88lz.in_place_margin(data, os88lz.LZB, packed=z):
+            fails.append("%s: the stream needs an in-place margin" % tag)
+    if not fails and len(data) > 64:
+        # ...and the point of it: with the walk unbounded it is never a BIT
+        # worse than the parse it replaces. Bytes can differ by the cut, so
+        # the comparison allows the tail's own granule and no more.
+        a = len(os88lz.lzb_compress(data))
+        b = len(os88lz.lzb_compress(data, deep=1 << 30))
+        if b > a + 2:
+            fails.append("%s: the frontier parse packs %d bytes, the parse "
+                         "it replaces %d" % (name, b, a))
+    return fails
+
+
 def main():
     fails = []
     worst = 0
@@ -382,6 +420,7 @@ def main():
                     fails.append("%s/%s: in-place margin %d exceeds the %d "
                                  "the loader reserves"
                                  % (name, os88lz.NAMES[fmt], m, MARGIN_MAX))
+        fails += deep_parse(name, data)
 
     # --- the CZ container, and the file the feature is for -----------------
     beverly = os.path.join(ROOT, "apps", "tracker", "beverly.mod")

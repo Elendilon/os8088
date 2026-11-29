@@ -51633,6 +51633,47 @@ standard, and `tools/abilock.py` fingerprints neither. `tools/os88parts.py`'s
 `part_bytes` reads the format for host checks. Refused on a lazy row (it is
 `op_unpack`'s, and `op_fetch` expands a lazy one) and on a plain one (no stream).
 
+##### 20.12.7.6 `--part-deep`: LZB's frontier parse (host only)
+
+`os88pkg.py --part-deep` packs every `OP_COMP` part with a deeper parse of the
+same format. It needs `--part-compress lzb` and is refused with `lz4`. Nothing
+on the guest changes: the stream is LZB's (§20.13), `kernel/lz.inc` reads it as
+it reads any other, `len` and `zkb` mean what they meant, and the part still
+expands in place with no margin (§20.13.7). **Not given, a package's parts are
+packed exactly as before, byte for byte**, so no package but one that asks is
+moved by it. `BONANZA.O88` asks (§137.15.9); no other package does.
+
+**What it changes.** `os88lz.lzb_compress` costs ONE match a position: the
+longest of a 128-step walk of a two-byte hash chain, and that match's shorter
+lengths at the same offset. An LZB offset costs more the farther back it
+reaches (a gamma of its high byte), so a shorter match nearer can be the
+cheaper symbol, and the longest match within 128 steps is not always the
+longest there is. With `deep` the encoder costs the FRONTIER instead: going
+back from the position, every match that is longer than all nearer ones, each
+over the lengths the one before it could not reach. That set holds the cheapest
+offset for every length, so the shortest-path parse over it is the shortest
+there is for the lengths costed (above 34 bytes only a gamma bracket's ends are
+costed, as before).
+
+**How it is found** (`os88lz.Frontier`). There is a chain for each of 23 key
+lengths, 2 to 8 bytes and then steps up to 512: `prev[k][i]` is the nearest
+position before `i` whose first `k` bytes are `i`'s. With `L` the longest match
+so far, where `L + 1` is a key the next frontier entry is `prev[L + 1][pos]`
+itself, with no walk. Above the dense keys the walk follows the chain of the
+longest key at or below `L`, which holds only positions that already match
+that many bytes. `os88lz.LZB_DEEP` (256) bounds those steps, a position, and is
+the one figure every caller uses, so two builders of one package cannot
+disagree.
+
+**Checked the same way.** `compress_part` puts a `--part-deep` stream through
+the reference decoder and the in-place margin check, as it does every stream.
+`tests/unit/t_lzfmt.py` runs the parse over its fixed corpus at three depths
+(1, 256 and unbounded) and holds the unbounded one to no more bytes than the
+parse it replaces; `python3 tools/os88lz.py --selfcheck --deep` is the same
+round trip over the tree's binaries.
+
+**What it costs and buys** is §137.15.9's, where the one package that asks is.
+
 #### 20.12.9 The standard takes only what the table asks for
 
 `apps/os88parts.inc` is the package's code, not the kernel's, so what it costs
@@ -276418,6 +276459,24 @@ are not kept.)
   kernel refuses.
 - The courses' compile does not read it (137.15.8), so changing it re-packs
   `BONANZA.O88` and recompiles nothing.
+- **The LZB parts are packed by the frontier parse** (the size pass,
+  2026-11-29): the rule passes `--part-deep` (§20.12.7.6) whenever
+  `BZPARTZF` is `lzb` (`BZPARTDEEP`), and `tools/bbgame.py` passes the same
+  word, since the `bbgame` row holds its package to this one byte for byte.
+  Host only: no guest byte, no RAM, no load time, the same decoder.
+  `bbcourse.packed_len`'s LZB figure (the `--sizes` report, the course
+  builder's "On the floppy" row) is that parse's too. MEASURED on the 24
+  data parts of a built `BZDEV=1` tree (21 courses, the kit, the pathway,
+  the title; 1,078,050 bytes): 189,808 packed before, **187,287 after
+  (-2,521)**, and the packer's CPU 26.9 s before, 20.9 s after on a loaded
+  4-core host - the walk is shorter than the 128-step one it replaces. That
+  tree's whole package by this rule's command: `BONANZA.O88` 263,231 ->
+  **260,670 (-2,561)**, every part through os88pkg's round trip and margin
+  check, os88pkg's CPU 40.1 s -> 31.5 s; without the flag the package is the
+  built one byte for byte. The SHIPPED build's own figure is not in this
+  commit (its course compile did not complete on the loaded host). The
+  rows' private trees (below) keep os88pkg's own parse: their packages hold
+  the same parts in a few more bytes.
 - **The rows' private trees pack with the shipped build's format.** Every
   row that builds a package of its own (`tests/bonanza_ring.py`'s
   `build_tree`, `tests/bonanza_perf.py`'s out-of-git builder, and each red

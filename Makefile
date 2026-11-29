@@ -23794,6 +23794,12 @@ BZ_CGEN := $(BZ_ART)/bzcourse.inc $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN $(BZ_ART)/
 # image. The courses' compile does not read it (the course budget is LZ4's,
 # 137.15.8): a change re-packs BONANZA.O88 and recompiles nothing.
 BZPARTZF := $(if $(filter lz4 lzb,$(COMPRESS)),$(COMPRESS),lzb)
+# ...and BZPARTDEEP is os88pkg's --part-deep (SPEC.md 20.12.7.6, 137.15.9): the
+# LZB parts packed by the FRONTIER parse - the same stream format, read by the
+# same decoder, about 2KB less of it. LZB's alone, so a COMPRESS=lz4 build
+# passes nothing. tools/bbgame.py passes the same word (the bbgame row holds
+# its package to this one byte for byte).
+BZPARTDEEP := $(if $(filter lzb,$(BZPARTZF)),--part-deep)
 BZPARTZSTAMP := $(BUILD)/.bzpartz-$(BZPARTZF)
 $(BZPARTZSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzpartz-*
@@ -23914,10 +23920,10 @@ $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) ap
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
 	python3 tools/bbcourse.py fbundle $(BUILD) $(BZ_ART)
 $(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst $(BZ_ART)/BZRES.BIN $(BZ_FAMPARTS) $(BUILD)/bzfbun.bin $(BUILD)/bzvga.bin tools/os88pkg.py \
-                      $(PKGZSTAMP) $(BZPARTZSTAMP)
+                      tools/os88lz.py $(PKGZSTAMP) $(BZPARTZSTAMP)
 	$(OS88PKG) $< -o $@ $$(sed 's|^|--part $(BZ_ART)/|' $(BZ_ART)/bzparts.lst) \
 		$(foreach p,$(BZ_PARTS2),--part $(p)) $$(python3 tools/bbcourse.py famparts $(BUILD)) \
-		--part $(BUILD)/bzvga.bin --part-compress $(BZPARTZF) \
+		--part $(BUILD)/bzvga.bin --part-compress $(BZPARTZF) $(BZPARTDEEP) \
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
 		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzparts.lst)
 
