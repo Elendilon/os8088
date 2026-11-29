@@ -291556,7 +291556,20 @@ centre is inside the cell's top polygon as the renderer fills it
 (`spans`), in every column but the two end ones, where the polygon has no
 pixel and `E` is the line under its corner (MEASURED: the formula against
 the renderer's spans on every whole cell of FIRST and TRIAL, 0 columns
-differ but those two).
+differ but those two). **An EDGE-ON top** - a ramp at the steepest rate
+137.10.3 allows, 4 half units a tile along `x` or `y`, rising toward the
+viewer - is a line on the screen: its top and bottom corners project to
+one point, and its polygon has no pixel in any column. `E` is then the
+first line of the cell's own front face there (sw on the left half, se on
+the right), or, where the cell hangs no face because the cell across that
+edge stands as high (the next tile of an edge-on ramp, in the same plane),
+the first line that cell draws there. The formula is unchanged, and in
+those columns the picture draws a face of the cell's height from exactly
+that line. (MEASURED, 2026-11-29: KITE's four edge-on cells, (51, 58)
+along `y` and (52, 55 - 57) along `x`, 120 columns, all equal. At the 17
+VOID positions with one of them counting in front, WRONG-HIDE is 0
+pixels; with those four left out of the model, COMPLETENESS misses 4
+cases. The edges hide what the faces hide, and they are needed.)
 
 **The model hides** picture pixel `(x, y)` when some counting front cell has
 `E(x) <= y`. Below its top edge a column is the cell's top, then its face
@@ -291823,7 +291836,12 @@ beside it.
 - **The model read from the PART**: `amodel` takes the RAM form's own bytes
   (`read_part`'s grid), never the compile's `cells` or `tiles`, and item 15
   compares it with an independent evaluation from the tiles (the top
-  polygon's spans, the end columns apart) at every counting cell.
+  polygon's spans, the end columns apart) at every counting cell. In a
+  column an EDGE-ON top (137.29.2) has no pixel in, the comparison is with
+  the first line the renderer's draw ops lay there: the cell's front face,
+  or the face or top of the cell across that edge where the cell hangs
+  none. (Before 2026-11-29 such a column read as `None` and the item went
+  red on KITE's edge-on ramps, though the model was right there.)
 - **WRONG-HIDE**: over each course's VOID lattice (every cell, `z` in 2 px
   steps, the ball's top-left on a 4 px lattice over the cell's area, as
   `occproto.analytic_cells`), the share of the ball's lit pixels the model
