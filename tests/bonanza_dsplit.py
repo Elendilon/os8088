@@ -32,6 +32,9 @@ state6, bz_ps, the goal and its exit, the respawns): no tolerance.
      airborne or grounded, material) under random held keys - every step.
   4  A COURSE WITH NO SPLIT CELL (TRIAL): the same comparison, and bz_ps bit
      3 never set (the split path never entered).
+  5  THE KIT (SPEC.md 137.37.14): bz_kxf on BZKIT.BIN's STORED form (its FIELD
+     tables 2-D predicted) equals kit_part's RAM form, every write inside the
+     tables (this harness holds the kit for every other leg, so it is here).
 
 --price: each run's bz_step instructions priced by 137.11.15's method
 (max(EU + EA, 4.34 x bytes), 8088 word operands) from the listing, the
@@ -333,6 +336,41 @@ def cells_check(binp, sym, cs):
     return bad
 
 
+def kit_check(binp, sym, lst=None):
+    """SPEC.md 137.37.14: the package's bz_kxf on THE KIT's STORED form (BZKIT.BIN's bytes: its FIELD tables 2-D
+    predicted, the log's zero tail after them) -> its RAM form, kit_part's bytes and the tail, byte for byte;
+    every write watched: inside class F's tables alone.  -> ([complaints], the instructions it ran, their
+    clocks when LST, the listing, is given)"""
+    from unicorn import UC_HOOK_MEM_WRITE
+    kit = BB.kit_load()
+    st, ram = BB.kit_file(kit), BB.kit_part(kit) + bytes(BB.RLOG_SIZE)
+    foff, fn = BB.kit_fspan(ram)
+    g = Guest(binp, sym, bytes(16))
+    g.mu.mem_write(KS * 16, st)                     # (over Guest's own RAM form: as op_fetch decodes it)
+    lo, hi = KS * 16 + foff, KS * 16 + foff + BB.FTAB * fn
+    bad = []
+
+    def watch(mu, access, addr, size, value, ud):
+        if 0x10000 <= addr < 0xF0000 and not lo <= addr < hi and not SS * 16 <= addr < SS * 16 + 0x10000:
+            bad.append("a write at %05Xh, outside the kit's tables" % addr)
+    h = g.mu.hook_add(UC_HOOK_MEM_WRITE, watch)
+    img = bytes(g.mu.mem_read(CS * 16, len(g.image)))
+    g.trace = []
+    g.call("bz_kxf")
+    tr, g.trace = g.trace, None
+    g.mu.hook_del(h)
+    got = bytes(g.mu.mem_read(KS * 16, len(ram)))
+    if got != ram:
+        i = next(j for j in range(len(ram)) if got[j] != ram[j])
+        bad.append("bz_kxf's kit differs from kit_part's at offset %d (table %d, row %d, column %d)" % (
+            i, (i - foff) // BB.FTAB, (i - foff) % BB.FTAB // BB.FSIDE, (i - foff) % BB.FSIDE))
+    if bytes(g.mu.mem_read(CS * 16, len(g.image))) != img:
+        bad.append("bz_kxf wrote the package's own segment")
+    if g.r("bz_kseg", 2) != KS:
+        bad.append("bz_kxf moved [bz_kseg]")
+    return bad[:4], len(tr), (price(tr, lst) if lst is not None else None)
+
+
 def notch_sweep(binp, sym, c):
     """R7 (verify-dtool's): the model's own NOTCH sweep (bbcourse _split_physics) - a ball rolled down a WALL
     quarter's line out of the cell above, 192 starts x 30 steps - guest against model at every step; and how
@@ -423,6 +461,8 @@ REDS = {
                  "    je .h0 ", "    cmp byte [bz_dsn], 0        ; RED nostart\n    jmp short .h0 ")],
     # 137.24.5.2: the hostile bound dropped (bz_drec accepts every offset)
     "nobound": [("bonanza.asm", "    cmp ax, [bz_dhi]\n    ja .bad\n", "    cmp ax, [bz_dhi]  ; RED nobound\n")],
+    # SPEC.md 137.37.14: bz_kxf's "height above" taken one byte off (the row above's next column)
+    "kxfabove": [("bonanza.asm", "    add ah, [si - BZK_FSIDE]\n", "    add ah, [si - BZK_FSIDE + 1] ; RED kxfabove\n")],
 }
 
 
@@ -637,6 +677,12 @@ def check(n=200, seed=1124, verbose=True, patches=()):
             out.append(err)
         if not ch:
             out.append("the NOTCH sweep never reaches R7's push out of the cell")
+        b, ni, _ = kit_check(binp, sym)
+        print("bonanza_dsplit 137.37.14 THE KIT: bz_kxf under unicorn on BZKIT.BIN's stored form (%d FIELD tables "
+              "predicted), %d instructions: %s" % (len(BB.kit_load()["F"]), ni, "; ".join(b) or
+                                                   "kit_part's RAM form and the log's tail, byte for byte, and "
+                                                   "no write outside the tables"))
+        out += b
         b = cells_check(binp, sym, cs)
         pth = R.at("build/bonanza-art/BZPATH.BIN")
         if os.path.exists(pth):                     # the SHIPPED pathway part (D4's halves): the guest's
