@@ -283517,6 +283517,61 @@ the skip's kinds, three taken jumps) - item 6 below.
    one step accepted), `wind` item 2 (two gusting blowers on one step
    accepted; seven steady fans still refused as FAST lanes).
 
+15. **(the speed pass, 2026-11-28) A PENDING lane's pose is not asked
+   again.** On KEEP the frames are late, the wheel seldom has a wait to
+   commit in, and a due lane waits several frames; the walk visited it on
+   each of them and asked `bz_ltrue` each time, which for a family's lane is
+   the POSE hook through `bz_fone`, about 1.6k clk, to hear the pose it
+   already held. MEASURED at 3ab8de3 (MartyPC's CGA, KEEP's route demo
+   through R): `bz_props` 9,130 clk a frame, 22.4k on a late frame, of
+   which `bz_fone` and `bz_ltrue` 2.5k and 7.1k.
+
+   The mark's VALUE now says who made it. Every writer outside the walk
+   writes 1 (`bz_fm1`, a kick, a flag's touch, `bz_nset`, the clocks'
+   flash, a harness's mark; `bz_pread` and `bz_lfull` write FFh). The walk,
+   at `.next`, leaves a lane that is DUE and SHOWN marked `BZ_LA_PEND` (2)
+   when only an event can change its true pose: a family's or a group's
+   lane, and a post with no lit frame. A flag, a clock's digit, a sign and
+   a lit post are left marked 1 and walked as before; a rotor's mark is
+   not rewritten. While a lane's mark reads PEND no event has marked it, so
+   `bz_ltru` is its true pose and `bz_ltrue` is not called. Readers outside
+   the walk test a mark for nonzero only.
+
+   The walk's BP counts whether THE WINDOW moved since the last walk made
+   (`.top`: `bz_R0` against `bz_pR0`; `.walk`: `bz_c0` against `bz_pc0`).
+   With BP 0 a PEND lane is still in the range and the band and still
+   shown, as that walk found it: its range, band and window tests are not
+   made. With BP nonzero the tests are made and the pose is still the
+   held one (`.w0p`). A PEND lane drawn since (a commit, the contact
+   group) is unmarked at its next visit without a POSE call (`.pdn`); a
+   post takes its skip's tests as ever. `bz_lqt` is cleared on exactly the
+   visits that cleared it before. A PEND lane's must-draw answer is the
+   borrow of the walk's own compare of its drawn and true poses (CH at
+   `.aged1`); `bz_lmust` is asked for the others.
+
+   With it: `bz_lfoot` holds the lane's rect in registers and tests the
+   four footprints in line (`bz_rmeet` is gone); `bz_lmust` answers for a
+   post before it saves a register; the marks' scans keep ES for the whole
+   walk; a new second finds the slice's clock digits by a byte scan of the
+   kinds (the compare loop was 2.4 - 5.7k clk on that frame over KEEP's 32
+   - 76 lane slice); a course with no lift leaves `.plat` at its first
+   compare; the quiet test asks `bz_lqt` first; the slice's two ends are
+   one routine (`.sl`); `bz_pedge` builds its two facts in BX; `bz_csync`,
+   `bz_pyield` and `bz_bsone` copy their rects through `bz_cr4`.
+
+   **MEASURED** (the same replay): `bz_props` 9,130 -> 5,400 clk a frame
+   on KEEP and 22.4k -> 12.6k on its late frames; MILL 3,756 -> 3,337 and
+   10.5k -> 9.1k. `bz_wover` 0 on both before and after. The image +37
+   bytes, no bss.
+
+   **Proved by** an old-against-new run under unicorn: the guest's
+   memory dumped at `bz_props`'s entry on every frame of the replays (the
+   package's segment, the course and picture parts, the family parts),
+   `bz_props` run from each by this build and by 3ab8de3's `bzwheel.inc`
+   laid out the same, and every byte compared after it, a mark compared as
+   zero or nonzero. The rows are `bonanzawheel`, `bonanzaring`,
+   `bonanzaphys` and `bonanzaperf`.
+
 The rows at item 6: `bonanzawheel`'s BEAM sweep and LOW leg went red on
 their first run - the sweep poked a kick and marked nothing, the row
 seeing exactly what the mark exists for - and pass with the poke
