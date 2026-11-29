@@ -5166,6 +5166,19 @@ def part_fmt(o88=None):
     return "lz4" if img[t + os88pkg.PART_FMT_AT] == 0 else "lzb"
 
 
+def dict_args(art, fmt):
+    """the Makefile's BZPARTDICT (SPEC.md 137.37.16, 20.12.7.7): course rows 0 .. (each BZ<K>.BIN in ART)
+    packed against THE KIT's BZKDICT.BIN, LZB only - so a red tree's course parts are the shipped streams"""
+    d = os.path.join(art, "BZKDICT.BIN")
+    if fmt != "lzb" or not os.path.exists(d):
+        return []
+    out, k = [], 0
+    while os.path.exists(os.path.join(art, "BZ%d.BIN" % k)):
+        out += ["--part-dict", "%d=%s" % (k, d)]
+        k += 1
+    return out
+
+
 def build_tree(td, patches, size=360, src0=None, art=None, name="bonanza", appdata=True, extra=(), fmt=None):
     """apps/bonanza/ copied into TD, PATCHES [(file, old, new), ...] applied
     (each OLD must occur exactly once - a red arm whose anchor moved says so),
@@ -5187,7 +5200,10 @@ def build_tree(td, patches, size=360, src0=None, art=None, name="bonanza", appda
     tst = test_part(td, src, art)               # SPEC.md 137.26.6.2: ...and the BZDEV build's test part
     subprocess.run(["python3", "tools/os88pkg.py", "--compress-if=lz4", binp, "-o", o88]
                    + part_args(art, src, shell, fams, vga, tst)
-                   + ["--part-compress", fmt or part_fmt()], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+                   + ["--part-compress", fmt or part_fmt()] + dict_args(art, fmt or part_fmt())
+                   + (["--part-alias"] if "--part-alias" in open(
+                       os.path.join(ROOT, "tools", "os88pkg.py")).read() else []), cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
     subprocess.run(["python3", "tools/os88disk.py", "-o", img, "--size", str(size), o88] + list(extra)
                    + (["--folder", "SYSTEM/APPDATA"] if appdata else []), cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL)
@@ -5349,6 +5365,12 @@ def part_args(art, src=None, shell=None, fams=None, vga=None, tst=None):
     if os.path.exists(os.path.join(art, "bzparts.lst")):   # SPEC.md 137.58.36: BZ_CRS_MAX course rows and
         files = open(os.path.join(art, "bzparts.lst")).read().split()   # BZ_CRS_MAX demo rows, RESERVED past
     out = []                                                            # the list's (BZRES.BIN)
+    zs = "BZR_ZPAD" in asm                      # SPEC.md 137.14.7.7: the demos ship as STREAMS, bbdemoz's .BZZ
+    if zs:                                      # beside the art's BZR1 logs (written here when the art is
+        import bbdemoz                          # newer than them: idempotent, a rename a file)
+        bbdemoz.write_art(art)
+        dl = set(open(os.path.join(art, "bzdemo.lst")).read().split())
+        files = [bbdemoz.zname(f) if f in dl else f for f in files]
     for p in files:
         out += ["--part", os.path.join(art, p)]
     if "BZ_P_SHELL" in asm:                     # wave 8a (137.19.2): the shell part, the tree's own link
@@ -5356,7 +5378,8 @@ def part_args(art, src=None, shell=None, fams=None, vga=None, tst=None):
     if "BZ_P_PATH" in asm:                      # wave 8b (137.19.5): the pathway
         out += ["--part", os.path.join(art, "BZPATH.BIN")]
     if "BZ_P_TITLE" in asm:                     # SPEC.md 137.23: the title and its demos, the last rows
-        out += ["--part", os.path.join(art, "BZTITLE.BIN"), "--part", os.path.join(art, "BZTDEMO.BIN")]
+        out += ["--part", os.path.join(art, "BZTITLE.BIN"), "--part", os.path.join(art, "BZTDEMO.BZZ" if zs
+                                                                                    else "BZTDEMO.BIN")]
     if "BZ_P_KIT" in asm:                       # SPEC.md 137.37: the kit, after the title's rows
         out += ["--part", os.path.join(art, "BZKIT.BIN")]
     if "BZ_P_FBUN" in asm:                      # 137.25.6.9: the family ROWS - the fetch families' and
