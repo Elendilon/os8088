@@ -6030,7 +6030,8 @@ SOAK = [
         "then the same boxes (the Hercules); the build's VGA part's BZV_CONV on every block (the VGA). Red arms "
         "by hand, `--red mask2`, `--red swap`, `--red noform`: each went red when registered. secs MEASURED "
         "2026-11-21: 21 s wall, the tree already built (x 1.25).",
-        needs=("unicorn", "nasm")),
+        needs=("unicorn", "nasm"),
+        wants=("build/bonanza360.img",)),
     Row("bonanzasheet", "soak", py("tests/bonanza_sheet.py"), 34.0,
         "TWO-PART ONE PART (SPEC.md 137.30.13, 2026-11-21): item 4, each two-part course of the build (PLAYGROUND) - its ONE part at one segment, bz_cexp and the package's bz_cload2: the picture part at the base, the world part at BZ_CRS_WPARA's paragraphs, both RAM forms; red arm `world` re-aimed (the last sheet's entry, not BZ_CRS_WPARA) and `wpara` added (a paragraph late), each red on items 0 and 4. "
         "BONANZA's SHEETS in the guest (SPEC.md 137.30.12), host only: the BZDEV=1 build's package (its sheets' "
