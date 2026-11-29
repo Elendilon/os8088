@@ -269657,9 +269657,12 @@ resting in a flagged cell through two turns of the rotor sees it must-draw four 
 on (`Heavy.passon`) on all four, and the same 104 of its pixels hidden behind the wall on those frames as on
 every other. Negative controls: `mustnopass` (a must-draw frame that lays nothing: the ball shows over the wall
 on those four frames, and the item fails), `rule` (the old test put back: it fires on this course), and the
-guest's source (`_mill_gate_src`: `bz_ogate` written once, at the head of `bz_mkboxes`, reading nothing but
-`bz_air`, `bz_nbr`, `bz_pokd`, `bz_fcnt` and the window's top; red arm, a `cmp byte [bz_must], 0` before the
-write, named). Item 2: `accept shade` refused.
+guest's source (`_mill_gate_src`: `bz_ogate` written once, at the head of `bz_mkboxes`, the gate's own block -
+from its `mov ah, BZ_FOCC` to the write, no call in it - reading nothing but `bz_air`, `bz_nbr`, `bz_pokd` and
+`bz_fcnt`, and no `bz_must`, `bz_mustp`, `bz_ctype` or `bz_cln` read anywhere in the head; since the 2026-11-29
+speed pass the head also takes the window's top and the NO SLAB test, `bz_pidx` and `bz_pov`, before the gate,
+none of them its input; red arm, a `cmp byte [bz_must], 0` before the write, named). Item 2: `accept shade`
+refused.
 
 **Parts.** No course's part moves: `shade` only ever warned, so `MILL` (its `accept` lines gone), `CASTL`,
 `PEAK`, `TMIL` and the title compile to the bytes they had, and so does every course without a windmill.
@@ -283013,8 +283016,15 @@ until moved: *a course that then meets a bound is edited*, 137.37.6):
 
 **Proved by** `--selfcheck` section `clockocc`, item 17, on the shipped
 courses: every face pixel but the shadow keyed at its clock's cell; a ball
-rolled behind every clock never drawn over a face pixel; the longest
-wholly-hidden run within `CLOCK_HIDE`. Red arms: `clocknoocc` (the face left
+rolled behind every clock never drawn over a face pixel of its GEOMETRY;
+the longest wholly-hidden run within `CLOCK_HIDE`, but at a clock whose
+`ball-hidden` warning the course `accept`s (CASTL's (39, 30), the owner's,
+2026-11-29). A frame's PAINT - what it draws as a shadow is, with no top:
+KITE's `sock` arms, LODE's `cart` track and trestle, a beacon's or the
+heap's glints (137.18.5.2's art, drawn so on purpose) - is drawn under a
+ball behind it as any paint is, and the item REPORTS those positions
+rather than failing on them (until 2026-11-29 it counted them, and failed
+KITE, LODE and CASTL on every tree since their art). Red arms: `clocknoocc` (the face left
 a mark, unkeyed: FIRST's face unkeyed and a ball drawn over it at 5 of 58
 positions - caught) and `clockvisb` (the bound at 1 position: FIRST's clock
 at (11, 4) refused at its 2). `bonanza_phys`'s replay `clock` rolls into MILL's
@@ -290542,9 +290552,11 @@ There is **no per-course opt-out** statement; instead:
 - **Item 3's tube column** holds the course's own look (no bite) AND the
   floating look with the `deep` rule (no bite), and its negative control is
   the floating look without the rule (bitten).
-- **Item 12** (the budget): PEAK as a 30 s course is over its 1.5 x line
-  and is ACCEPTED, its note saying `OVER 1.5x`; each course's line passes
-  on its RAM form under 65,024.
+- **Item 12** (the budget): the shipped course with the most LZ4 bytes, as
+  a 30 s course, is over its 1.5 x line and is ACCEPTED, its note saying
+  `OVER 1.5x` (PEAK until 2026-11-29, when the kit as its LZ dictionary
+  took PEAK under the 30 s line); each course's line passes on its RAM form
+  under 65,024.
 - **Item 8R's re-stamp** is retired (137.22.6, 137.27.8): the item holds
   every shipped demo to its course's own identity.
 - **Red arms**, each run on a patched copy of the tool (MEASURED red): the
@@ -294390,9 +294402,12 @@ the engine does:
   over the start (past every Hop, boost and bounce) behind a `lift` thermal
   of 40 is REACHED, as the model reaches it (rubber rolled onto the fan with
   the arrows held toward the ledge finishes); the red arm `nowindreach`
-  (137.34.8's switch: no carry in the closure) REFUSES it; and the same
-  course with a thermal of 16, which rubber cannot ride and the model does
-  not climb, is refused too.
+  (137.34.8's switch: no carry in the closure) leaves it BEYOND the
+  closure; and the same course with a thermal of 16, which rubber cannot
+  ride and the model does not climb, is beyond it too. (Written as
+  "refuses" until 2026-11-29: since 137.22.6.3 a finish beyond the closure
+  with no clock in place is named in the rule's verdict, never refused, and
+  the item reads that verdict.)
 
 NO TRAP still needs nothing, for another reason than the one above: its
 runs are the MODEL's, and since 137.34.11 a run that rolls onto a `lift`
@@ -294909,6 +294924,14 @@ each message saying what to do:
 
 **Refused at the line**: a height under 1.5 or over 3 units, and any clause
 but `side` and `height`.
+
+`--selfcheck` item 2 holds each warned case to its `guard` warning, by
+kind, on a course that then BUILDS (compiled not strict), with a control
+(the see-saw's rail with `side` left off: no `guard` warning); the sunk
+wall quarter and half of 137.24.4 likewise to their `wall` warning. A
+refusal case's words are matched with its own file name taken out: two
+guard cases were named for their refusal and matched themselves, green
+from 137.58.62 until 2026-11-29 whatever refused them.
 
 **What went** (each a workaround for the guard CELL, not a fact a designer
 would recognise): a guard on a solid cell, touching a ramp, a split or a
@@ -298319,7 +298342,9 @@ them with the gate shut.
   holds in every pose.
 - **The gate**: `OCC` and `OCCG` take each pose's RULE records (the full cut, 137.29.1) over the positions round
   the changed blocks - `OCCG` a grounded ball at that pose's floor (the plate's cells at that pose) - ORed into
-  the rest flags.
+  the rest flags. So item 5's *"OCC set exactly on the cells some position of which lays a record"* counts a
+  pose's laying as well as the rest picture's (since 2026-11-29: until then it read the rest picture's alone
+  and failed CASTL, whose (20, 17), two cells off its plate's end, is flagged by a pose's rule only).
 
 **The part.** Records keep the 4-byte form (137.15.5.1). A posed record that is not laid at REST is stored with
 `s'` = 0, which no key is under (`ks < s'` is never true), so a part fresh from the disk lays the rest pose's
