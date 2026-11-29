@@ -298515,7 +298515,10 @@ The arm's writers are a code part, **`BZVGA.BIN`** (`OP_SEG`, lazy,
 compressed; the row after the bundle, `BZ_P_VGA`), linked against the package
 as the shell part is (`bzlink.inc`), fetched on the desktop only for a VGA
 play and dropped with the bracket. Its vectors are entered by `call far` with
-DS = ES = the package, clobber what each names, and `retf`. The resident image
+DS = ES = the package, clobber what each names, and `retf`: `BZ_VCALL n` is
+`call far [bz_vfp + 4 n]`, a table of `BZV_NVEC` far pointers in the package's
+bss that `bz_vprep` fills each time it takes the part's code alias again (each
+vector's offset, `BZV_VEC + BZV_VECB n`, and the alias). The resident image
 carries the dispatch at each writer (`[bz_vga]`) and nothing else of the
 VGA's. Nothing in it is written through CS (kern_mega's code alias).
 
@@ -298928,6 +298931,61 @@ step's size at most the largest n whose stopping distance n (n + 1) / 2 fits
 in the distance left - not one less a frame, which a TRACK pushing the step
 back up each frame out-ran (MILL's demo: held at 3 - 4, then clamped 3 to 0
 at the edge). Last frame's step met the cap, so it falls at most one a frame.
+
+#### 137.46.15 The speed pass (2026-11-28): the part's writers
+
+Pure speed changes in `BZVGA.BIN`: the card's bytes, the box buffer and every register a vector keeps are
+the base's (checked old against new under unicorn on a planar model of the card: the four planes, the map
+mask left behind, the package's memory, the kept registers, DF clear at the return). The one memory the
+two leave differently is the clip's scratch (`bz_bly`, `bz_blm`, `bz_imin`, `bz_kmin`, `bz_bw`), which the
+whole-sprite path does not write: every user of those words (this part's clip, bzvideo.inc's blit and box
+writer) writes them before it reads them.
+
+| vector | what changed | clocks a call, KEEP's demo, MartyPC (MEASURED) |
+|---|---|---|
+| `BZV_BOXW` | the sequencer's index set once a box and each plane change a byte to 3C5h; lines in pairs - plane 0 left to right then plane 1 right to left (DF set), the next line plane 1 right to left then plane 0 left to right - so a line changes the plane once, not twice, still a line at a time in raster order; `P y0` by shifts | 5,181 to 4,280 |
+| `BZV_BLIT` | the whole sprite inside the box skips the clip (the CGA's fast path); an offset's place in a converted copy (two DIVs) is kept with its key in `bz_vck` (12 bytes of bss: the shadow's mask, the ball's mask, the frame's distance) | 4,953 to 4,634 |
+| `BZV_ROW` | a cell is `mov si, [bx + 2 k]` / `add si, bp` / `movsb`; `P L` by shifts | 5,935 to 5,368 |
+| `BZV_COL` | a line is `movsb` / `inc si` / `add di, bp`, the chain entered at the first block's line | 23,274 to 16,079 |
+
+The frame on KEEP's demo: busy mean 95.3k to 92.2k clocks, rows 6,464 to 5,337 and box write 6,609 to 5,622
+a frame (a late frame's rows 13,601 to 11,000, its box write 10,393 to 8,395). The part 5,457 to 5,607 bytes (+150).
+
+Landed on `3c193ca` (pass 3, 2026-11-29) and MEASURED again there, base against the change in one bzprof
+session each, MartyPC's `os8088_xt_vga`, the route demo through R, sound on; a vector's clocks a call are
+the `call far` to the instruction after it:
+
+| | KEEP | MILL | KITE |
+|---|---|---|---|
+| `BZV_BOXW` | 4,996 to 4,104 | 5,085 to 4,155 | 4,989 to 4,073 |
+| `BZV_BLIT` | 4,886 to 4,568 | 5,342 to 5,040 | 5,000 to 4,561 |
+| `BZV_ROW` | 5,682 to 5,092 | 5,681 to 5,070 | 5,670 to 5,073 |
+| `BZV_COL` | 23,166 to 16,232 | 23,210 to 16,088 | 23,154 to 16,017 |
+| busy mean, a frame | 69,256 to 66,285 | 64,019 to 61,645 | 67,924 to 63,986 |
+| busy p95 | 138,138 to 130,960 | 104,818 to 99,332 | 107,989 to 98,976 |
+| on time | 94.4% to 94.6% | 99.4% to 99.9% | 99.3% to 100.0% |
+
+The package's bss +12 (`bz_vck`): the BZDEV build 9,779 to 9,791, its image unchanged.
+
+**`BZV_CAM` at rest in the dead zone** (pass 3): an axis at REST with its step 0 whose ball is inside the
+zone returns as soon as the ball's velocity is smoothed and its place in the display known. What REST does
+there - the step's decay, the brake and the move, each of 0 - changes nothing, and the zone lies inside
+the hard margins (an assembly-time check), so no other branch could have run. Proved old against new under
+unicorn on 2,000 captured KEEP and MILL calls and 2,400 perturbed (either axis at rest with or without a
+step left, every state with random steps and velocities, the ball unmoved or moved): the package's memory
+equal; two mutants (the test on the state alone, the zone's left edge dropped) red. MEASURED, `BZV_CAM` a
+call (once a frame): KEEP 3,464 to 2,986, MILL 3,501 to 2,993, KITE 3,509 to 3,023. The part +18 bytes.
+
+**`bz_vfp` a table** (pass 3, 137.46.6): a `BZ_VCALL` was a store of the vector's offset into one far
+pointer and a `call far` through it; it is the `call far` alone, through the vector's own entry, which
+`bz_vprep` fills. Fifteen call sites lose their 6-byte store: the BZDEV build's image 55,210 to 55,139
+(-71) and bss 9,791 to 9,843 (+52, the table's 56 bytes for the pointer's 4), 19 bytes of the segment
+freed; the shipped build's image 53,715 to 53,643 and bss 9,688 to 9,740. Proved by the call sites, in
+image order, naming the same vectors in both builds (the old store's offset against the new entry's index,
+fifteen of each), and the filled table read back off MartyPC's guest after `bz_vprep` (every entry the
+vector's offset and the part's segment). MEASURED, the routine around a call site, a call: `bz_wbox`
+(`BZV_BOXW`'s) 200 to 160 on KEEP, 197 to 159 on MILL; `bz_camera` (`BZV_CAM`'s) 1,124 to 1,085, 1,127
+to 1,086, 1,145 to 1,101 on KEEP, MILL and KITE - about 40 clocks a call.
 
 ### 137.47 THE LOOK and cast shadows (the owner, 2026-11-18; on `bb-depthcue`)
 
