@@ -25671,10 +25671,15 @@ _PACKED = {}
 def packed_len(data, fmt="lz4"):
     """the bytes os88pkg's compress_part packs `data` to (the near-call filter
     tried), in LZ4 or LZB - remembered by content, so a second compile of the
-    same part (item 1's) costs nothing"""
+    same part (item 1's) costs nothing.  LZB is BONANZA.O88's parts' format and
+    its figure is the shipped one: the frontier parse the package's rule asks
+    for (os88pkg's --part-deep, SPEC.md 137.15.9, 20.12.7.6)"""
     key = (hashlib.sha256(bytes(data)).digest(), fmt)
     if key not in _PACKED:
-        _PACKED[key] = os88lz.compress(bytes(data), os88lz.LZ4 if fmt == "lz4" else os88lz.LZB, filt=True)
+        if fmt == "lz4":
+            _PACKED[key] = os88lz.compress(bytes(data), os88lz.LZ4, filt=True)
+        else:
+            _PACKED[key] = os88lz.compress(bytes(data), os88lz.LZB, filt=True, deep=os88lz.LZB_DEEP)
     return len(_PACKED[key])
 
 
@@ -43589,7 +43594,8 @@ def _o88_arms(courses, demo_files):
         for fmt in ("lz4", "lzb"):
             o88 = os.path.join(td, "BONANZA.O88")
             r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "os88pkg.py"), "--compress-if=lz4", binf,
-                                "-o", o88, "--part-compress", fmt] + [a for p in parts for a in ("--part", p)]
+                                "-o", o88, "--part-compress", fmt] + (["--part-deep"] if fmt == "lzb" else [])
+                               + [a for p in parts for a in ("--part", p)]   # (LZB: the shipped parse, 137.15.9)
                                + [a for p in parts if p.startswith(td) for a in ("--part-data", p)],  # (the courses'
                                                     # and demos' data parts, as the Makefile's BZ_DATAPARTS: SPEC.md 20.3.3)
                                cwd=ROOT, capture_output=True, text=True)

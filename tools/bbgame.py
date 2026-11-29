@@ -610,7 +610,7 @@ def compose(out, authors, pad0=None, disk=None, size=1440, work=None, log=print,
                "--compress-if=lz4"]
         for p in rowfiles + [os.path.join(bins, "bzshell.bin")] + tail + fams + [os.path.join(bins, "bzvga.bin")]:
             cmd += ["--part", p]
-        cmd += ["--part-compress", "lzb"]
+        cmd += ["--part-compress", "lzb", "--part-deep"]         # (the Makefile's BZPARTZF and BZPARTDEEP)
         for p in sorted(set(rowfiles)) + tail:
             cmd += ["--part-data", p]
         r = subprocess.run(cmd, capture_output=True, text=True)

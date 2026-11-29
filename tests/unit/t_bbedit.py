@@ -899,7 +899,7 @@ def stats_check():
     c = B.compile_course(os.path.join(ROOT, "apps", "bonanza", "courses", "first.bbc"))
     B.attach_song(c, B._music()[1][B.course_song(c)])
     with contextlib.redirect_stdout(io.StringIO()):
-        lzb = os88pkg.compress_part(0, bytes(c.stored), "lzb")[1]
+        lzb = os88pkg.compress_part(0, bytes(c.stored), "lzb", deep=True)[1]   # (--part-deep: the shipped parse)
     want = {"records": (len(c.model["recs"]), None), "masks": (len(c.masks), 256), "blocks": (len(c.blocks), 1024),
             "picture": (len(c.cga), B.PARTMAX), "disk": (lzb, None), "width": (512, 1280)}
     for k, (n, mx) in want.items():

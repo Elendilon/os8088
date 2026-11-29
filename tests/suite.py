@@ -1169,11 +1169,15 @@ FAST = [
         "failures, and the reason took a screenshot to see. The gate reads "
         "the DRIVERS' OWN SOURCE for the names they load, so a third overlay "
         "is covered the day it is written"),
-    Row("lzfmt", "soak", py("tests/unit/t_lzfmt.py"), 10.0,
+    Row("lzfmt", "soak", py("tests/unit/t_lzfmt.py"), 12.0,
         "docs/plans/O88-COMPRESSION-PLAN.md wave 0: both compression formats "
         "round-trip. tools/os88lz.py is the REFERENCE and the kernel's "
         "decoders are the copy, so this is what makes that claim mean "
-        "anything. The corpus is small and FIXED on purpose - an empty file, "
+        "anything. LZB's FRONTIER parse (os88pkg's --part-deep, SPEC.md "
+        "20.12.7.6) goes through the same decoder at three depths, and "
+        "unbounded it may not pack more than the parse it replaces (secs "
+        "10 -> 12: its leg MEASURED 1.8 CPU-s). "
+        "The corpus is small and FIXED on purpose - an empty file, "
         "one byte, a file shorter than LZ4's 12-byte match limit, a long run "
         "and incompressible noise are each a place an end-of-block rule or a "
         "length field is got wrong, and not one of them occurs in a real "
