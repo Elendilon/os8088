@@ -259,7 +259,7 @@ their own check:
              every crowded frame - two PWAIT frames running with bz_pyld set,
              caught at bz_tf by the rule itself (the box-size check sees it
              only when the lift rose far enough during the scene)
-  fastwrap   (3b) bz_bwrows's ring test taken out: a crossing row written down
+  fastwrap   (3b) bz_boxw's block-tail ring test taken out: a crossing row written down
              the unrolled block - a `wrapbox` frame (the MILL play's
              ring's-end scene)
   mapskip    (3b) the pass's map stores left out: oracle check 5 (MILL)
@@ -1788,7 +1788,7 @@ def bench(g, ref, trial=False, mill=False, hvoff=None, camscr=None, crs=None, st
         lk, _ = g.look(ref.c)
         view = ref.rule(g.view(), lk)
         fr = g.w("bz_frames")
-        # THE RING'S END (SPEC.md 137.13.4.4): a 3- or 4-word box whose whole rows cross 2000h - every such
+        # THE RING'S END (SPEC.md 137.13.4.4): a 2- to 4-word box whose block rows cross 2000h - every such
         # frame checked (the `fastwrap` red writes its crossing row down the unrolled block)
         if not g.b("bz_full") and wrap_boxes(g, st, g.boxes()):
             wraps += 1
@@ -2395,11 +2395,14 @@ def box_check(g, where):
 
 
 def wrap_boxes(g, st, bxs):
-    """the frame's boxes the WHOLE-ROW path writes across the ring's end
-    (SPEC.md 137.13.4.4): no band (bz_boxw's own gate), 3 or 4 words, a whole card row other than the path's
-    first that crosses 2000h (its offset + 2w past it) - the row bz_bwrows's
-    tail sends to bz_wseg.  ST: (S, R0, c0, ...) of the window the boxes were
-    written to.  -> [(x0, y0, w, h, the crossing row's offset)]"""
+    """the frame's boxes the BLOCKS write across the ring's end (SPEC.md
+    137.13.4.4): no band (bz_boxw's own gate), 2 to 4 words, a card row after
+    the run's first (the box's first row, whole or entered mid-row: the gate
+    tested it) and up to its last WHOLE row, whose offset - counted on from the
+    first row's, unmasked, as the blocks' DI is - crosses 2000h or lies past it:
+    the row the block tail sends to .fx and the gate (`fastwrap` removes that
+    test).  ST: (S, R0, c0, ...) of the window the boxes were written to.
+    -> [(x0, y0, w, h, the crossing row's offset)]"""
     tag = g.tag
     rl, rb = RL[tag], RB[tag]
     S, R0, c0 = st[:3]
@@ -2407,16 +2410,19 @@ def wrap_boxes(g, st, bxs):
     out = []
     raw = g.m.read(g.a("bz_boxes"), 4 * BZ_BOXD)
     for i, (x0, y0, w, h, grp) in enumerate(bxs):
-        if w not in (3, 4) or x0 < c0:
+        if w not in (2, 3, 4) or x0 < c0:
             continue
         if struct.unpack_from("<H", raw, i * BZ_BOXD + 10)[0]:
-            continue                # a BANDED box: bz_boxw's per-line loop, never bz_bwrows (fastwrap's)
-        first = (y0 - top + rl - 1) // rl              # the first whole card row (its first line in bank 0)
+            continue                # a BANDED box: bz_boxw's per-line loop, never the blocks (fastwrap's)
+        first = (y0 - top) // rl                       # the run's first card row (the gate's)
         last = (y0 + h - top) // rl - 1                # the last whole one
+        d0 = (first * rb + 2 * S + 2 * (x0 - c0)) & 0x1FFF
+        if d0 + 2 * w > 0x2000:
+            continue                # the first row crosses: the gate's, and the rows after it start low
         for r in range(first + 1, last + 1):
-            dx = (r * rb + 2 * S + 2 * (x0 - c0)) & 0x1FFF
+            dx = d0 + (r - first) * rb
             if dx + 2 * w > 0x2000:
-                out.append((x0, y0, w, h, dx))
+                out.append((x0, y0, w, h, dx & 0x1FFF))
                 break
     return out
 
@@ -5511,9 +5517,9 @@ REDS = {
     # behind, and the box drawn at the PWAIT scene's end is past 30 lines (past BZ_BOXL: the box-size check)
     "pwait2": [("bzwheel.inc", "    mov al, [bz_pylp]           ; (which WAITS a frame - never two running,\n",
                 "    xor al, al                  ; RED pwait2: it waits two running\n")],
-    # the whole-row path taken on a row that crosses the ring's end (bz_bwrows's tail no longer stops
+    # the whole-row path taken on a row that crosses the ring's end (bz_boxw's block tail no longer stops
     # there): the crossing row written down the unrolled block, past 2000h
-    "fastwrap": [("bzvideo.inc", "    cmp dx, bx\n    ja .fx                      ; (it crosses the ring's end: bz_wseg's)\n",
+    "fastwrap": [("bzvideo.inc", "    cmp di, bp\n    ja .fx                      ; (it crosses the ring's end, or is past it)\n",
                   "    nop                         ; RED fastwrap: no crossing test\n")],
     # the pass's map store left out (every `mov [bx], si` of bz_wprect and its column writers): a whole
     # commit's map keeps the old pose - oracle check 5
