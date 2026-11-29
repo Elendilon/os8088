@@ -21120,7 +21120,14 @@ machine.
   one and the app's own `int 16h` poll cannot see the key either.
   `apps/os88alt.inc` asks the map instead, which is free in a loop that is
   already polling — and it finds the **edge**, because `OSAPI_KEY_DOWN` is a
-  level read and a hold looks identical on every pass.
+  level read and a hold looks identical on every pass. A bracket that
+  already takes the whole map every pass (`OSAPI_KEY_MAP`, §9.7.3) finds the
+  same edge with two `KEYMAP_TEST`s of its copy and the same `[os88alt_dn]`
+  byte, and says `%define OS88ALT_MAPONLY` before the include so that it
+  carries no `os88alt_edge`: the file's header has the eight instructions.
+  BONANZA's `bz_exitchk` does this (2026-11-28): `os88alt_edge` MEASURED 650
+  clk of every frame there (MartyPC, CGA, KEEP's and MILL's replays), one
+  `OSAPI_KEY_DOWN` far call, and the image is 14 bytes smaller.
 
 **`OS88_ALTENTER_SEED` at the top of a bracket is the part that looks
 optional and is not.** A user holds Alt+Enter a good deal longer than one

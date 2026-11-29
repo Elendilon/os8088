@@ -1677,12 +1677,21 @@ bz_rnext:
 ; on the pathway when Space shows the info card (bz_kinfow), BX - DI too.
 ; -----------------------------------------------------------------------------
 bz_exitchk:
-    call os88alt_edge
-    jc .towin
     push di                     ; THE FRAME'S KEYS, ONE CALL (SPEC.md 9.7.3):
     mov di, bz_kmap             ; Esc here, bz_input's six and bz_kedge's held
     call OSAPI_KEY_MAP          ; key are each one test of this copy, where
     pop di                      ; OSAPI_KEY_DOWN was a far call a key
+    KEYMAP_TEST bz_kmap, KSC_ALT ; ...and Alt+Enter's FRESH PRESS two more
+    jz .aup                     ; (os88alt.inc's rule and its byte, read off
+    KEYMAP_TEST bz_kmap, KSC_ENTER ; the copy: os88alt_edge was a far call a
+    jz .aup                     ; frame)
+    cmp byte [os88alt_dn], 1    ; CF = 1 exactly when the last pass did not
+    mov byte [os88alt_dn], 1    ; have them: a PRESS (a MOV keeps the flags)
+    jc .towin
+    jmp short .akept
+.aup:
+    mov byte [os88alt_dn], 0    ; released: the next both-down is a press
+.akept:
 %if BZ_PATH_NPAD
     cmp byte [bz_mode], 4       ; wave 8R (137.22.4.4): THE PATHWAY's keys are
     jne .npw                    ; TYPED ones too, those held from a course no
