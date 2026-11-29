@@ -360,7 +360,7 @@ class MapTab(object):
             "Drag a pad, a route's point, a lives counter or an icon on the picture. A route keeps its steps legal "
             "by itself: a step that is neither along one axis nor a true diagonal gets a corner. Double-click a "
             "route to add a point there. Every change is checked against the game's own rules; one it refuses "
-            "is undone with the reason."))
+            "is kept and marked, the bar saying why, with an Undo."))
         self.help_l.pack(anchor="w", pady=(10, 0))
         self.status_l = ttk.Label(right, wraplength=360, foreground="#0b6b80", justify="left", text="")
         self.status_l.pack(anchor="w", pady=(10, 0))
@@ -470,8 +470,8 @@ class MapTab(object):
     # -- edits ------------------------------------------------------------------
     def edit(self, codes, label, inserts=(), removes=()):
         """{line: code} rewritten, INSERTS ([code]) added after the last of their kind, REMOVES ([line]) taken
-        out - one undo step through the window's checked edit; the map compiled at once (0.3 s), and the whole
-        step undone with the reason when the game's rules refuse it"""
+        out - one undo step through the window's checked edit; the map compiled at once (0.3 s), and the step
+        KEPT and marked when the game's rules refuse it (SPEC.md 137.58.62): the banner says why, with an Undo"""
         doc, app = self.app.doc, self.app
         before = self._refusal(doc.text())
 
@@ -489,11 +489,9 @@ class MapTab(object):
             return False
         why = self._refusal(doc.text())
         if why and why != before and len(doc.undo_stack) > n0:
-            doc.undo()
-            if doc.redo_stack:
-                doc.redo_stack.pop()
-            app._banner("That change was undone: %s" % app_explain(why), keep=False)
-            return False
+            app.undo_mark = (doc.text(), len(doc.undo_stack))
+            app._banner("Kept, but the map cannot be built like this (Undo takes the change back): %s"
+                        % app_explain(why), keep=True)
         return True
 
     def _refusal(self, text):
