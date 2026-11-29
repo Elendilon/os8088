@@ -553,6 +553,9 @@ VAR bz_gr,32                    ; the frame's box rects, before the clip
 VAR bz_nbox,2
 VAR bz_opx,2                    ; the ball's px, py last frame (the idle test)
 VAR bz_opy,2
+%if bz_py != bz_px + 2 || bz_opy != bz_opx + 2
+ %error "bz_mkboxes compares and copies px, py against last frame's as pairs: keep each pair adjacent"
+%endif
 VAR bz_boxp,2                   ; bz_addbox: the next box's record in bz_boxes
 VAR bz_sgr,2                    ; bz_mkboxes: the shadow group's first rect in bz_gr
 VAR bz_xlo,2                    ; bz_boxw's copy of a box's overlap band
@@ -3598,9 +3601,15 @@ bz_mkboxes:
     mov cl, [bz_lsh]            ; pass, the column's split, the lateness)
     shl ax, cl
     mov [bz_wtop], ax
+    cmp byte [bz_pidx], 0ffh    ; NO SLAB (the 2026-11-28 speed pass): no strip
+    jne .slab                   ; meets one and bz_povr's answer is FFh - the
+    mov byte [bz_pov], 0ffh     ; two calls' own first tests, made here once
+    jmp short .og0
+.slab:
     call bz_pstrip              ; a strip meeting the slab: its clipped box
     call bz_povr                ; (the contact group), and the slab's one
                                 ; decision, under or over (SPEC.md 137.12.4.5)
+.og0:
     mov ah, BZ_FOCC             ; the occluder pass's gate (bz_occ): AIRBORNE
     cmp byte [bz_air], 0        ; the centre's OCC; GROUNDED (so at its
     jne .og                     ; floor) its OCCG, set wherever a grounded
@@ -3614,66 +3623,194 @@ bz_mkboxes:
     xor al, al
 .og2:
     mov [bz_ogate], al
-    mov ax, [bz_px]             ; BP = 0 when the ball has not moved and the
-    mov bp, ax                  ; window has not either (the old px, py are
-    xchg ax, [bz_opx]           ; this frame's from here on)
-    sub bp, ax
-    mov ax, [bz_py]
-    mov dx, ax
-    xchg ax, [bz_opy]
-    sub dx, ax
-    or bp, dx
-    or bp, [bz_dr]
-    or bp, [bz_dc]
+    ; THE IDLE TEST (SPEC.md 137.11.10.4), by COMPARES (the 2026-11-28 speed
+    ; pass: it exchanged each word with last frame's and ORed the differences,
+    ; ~1.0k clocks every frame).  A frame that differs in anything leaves at
+    ; its first difference and stores this frame's state whole (.chg); one that
+    ; differs in nothing has last frame's state already, and stores nothing.
+    mov si, bz_px               ; the ball has not moved (px and py, and last
+    mov di, bz_opx              ; frame's: each pair adjacent) ...
+    cmpsw
+    jne .chg
+    cmpsw
+    jne .chg
+    mov ax, [bz_dr]             ; ...nor the window ...
+    or ax, [bz_dc]
+    jnz .chg
     mov ax, [bz_sb]             ; ...and the ball's cell row, height and air
-    mov dx, ax                  ; flag have not either: with any of them
-    xchg ax, [bz_osb]           ; changed the occluders may lay back other
-    sub dx, ax                  ; pixels at the same picture position
-    or bp, dx                   ; (SPEC.md 137.10.8 item 2)
-    mov ax, [bz_gz + 1]
-    mov dx, ax
-    xchg ax, [bz_ozb]
-    sub dx, ax
-    or bp, dx
+    cmp ax, [bz_osb]            ; flag have not either: with any of them
+    jne .chg                    ; changed the occluders may lay back other
+    mov ax, [bz_gz + 1]         ; pixels at the same picture position
+    cmp ax, [bz_ozb]            ; (SPEC.md 137.10.8 item 2)
+    jne .chg
     mov al, [bz_air]
-    xchg al, [bz_oair]
-    xor al, [bz_oair]
-    mov ah, [bz_spr]            ; ...the same sprite (137.11.10.4; bit 7 the
-                                ; dissolve's density; bz_cuef sets bz_ospr
-                                ; unlike it when the cue's look changed: R1)
-    xchg ah, [bz_ospr]
-    xor ah, [bz_ospr]
-    or bp, ax
-    mov ax, 8000h               ; ...and the same shadow: this frame's
-    cmp byte [bz_shc], 0        ; candidate against what was drawn
-    je .s0
+    cmp al, [bz_oair]
+    jne .chg
+    mov al, [bz_spr]            ; ...the same sprite (137.11.10.4; bit 7 the
+    cmp al, [bz_ospr]           ; dissolve's density; bz_cuef sets bz_ospr
+    jne .chg                    ; unlike it when the cue's look changed: R1)
+    mov al, [bz_shc]            ; ...and the same shadow: this frame's
+    cmp al, [bz_sov]            ; candidate against what was drawn (each 0 or
+    jne .chg                    ; 1), and with one, its line
+    or al, al
+    jz .s1
     mov ax, [bz_spy]
-.s0:
-    mov dx, 8000h
-    cmp byte [bz_sov], 0
-    je .s1
-    mov dx, [bz_sox0 + 4]
+    cmp ax, [bz_sox0 + 4]
+    jne .chg
 .s1:
-    xor ax, dx
-    or bp, ax
     mov al, [bz_ctype]          ; ...and no contact group: a frame with one
     or al, [bz_hidn]            ; is never idle (SPEC.md 137.12.4.3), nor a
-    cbw                         ; hidden ball's, whose capture frame restores
-    or bp, ax                   ; the footprint it was drawn in (137.12.6.1)
-    mov word [bz_nbox], 0       ; (the new footprints are bz_foot's, rule 0)
+    jnz .chg                    ; hidden ball's, whose capture frame restores
+    xor bp, bp                  ; the footprint it was drawn in (137.12.6.1).
+    jmp short .state            ; BP = 0: idle, if the old footprints count
+.chg:                           ; NOT IDLE: this frame's state is the next
+    mov si, bz_px               ; frame's "last" (the old px, py are this
+    mov di, bz_opx              ; frame's from here on)
+    movsw
+    movsw
+    mov ax, [bz_sb]
+    mov [bz_osb], ax
+    mov ax, [bz_gz + 1]
+    mov [bz_ozb], ax
+    mov al, [bz_air]
+    mov [bz_oair], al
+    mov al, [bz_spr]
+    mov [bz_ospr], al
+    mov bp, sp                  ; (BP nonzero)
+.state:
+    xor ax, ax
+    mov [bz_nbox], ax           ; (the new footprints are bz_foot's, rule 0)
     mov word [bz_boxp], bz_boxes
-    mov byte [bz_ohold], 0       ; the old footprints count unless a full write
-    cmp byte [bz_full], 0       ; or the first frame
-    jne .go
-    cmp byte [bz_oldv], 0
-    je .go
-    mov byte [bz_ohold], 1
+    cmp [bz_full], al           ; the old footprints count unless a full write
+    jne .go0                    ; or the first frame
+    cmp [bz_oldv], al
+    je .go0
+    inc ax
+    mov [bz_ohold], al
     or bp, bp
     jnz .go
     ret                         ; idle: nothing to compose or write
+.grp0:                          ; (the one-box frame's way out, a short jump's
+    jmp .groups                 ; reach)
+.oacc:                          ; (the one-box frame's, below) the rect at SI
+    cmp ax, [si]                ; taken into AX, BX (x0, x1) and CX, DX (y0,
+    jle .oa1                    ; y1): bz_union's compares
+    mov ax, [si]
+.oa1:
+    cmp bx, [si + 2]
+    jge .oa2
+    mov bx, [si + 2]
+.oa2:
+    cmp cx, [si + 4]
+    jle .oa3
+    mov cx, [si + 4]
+.oa3:
+    cmp dx, [si + 6]
+    jge .oa4
+    mov dx, [si + 6]
+.oa4:
+    ret
+.ofit:                          ; CF = 1: the rect in AX, BX, CX, DX fits a box
+    mov si, bx                  ; (bz_union's two tests, unsigned as there:
+    sub si, ax                  ; x1 - x0 under BZ_BOXW, y1 - y0 under
+    cmp si, BZ_BOXW             ; BZ_BOXH).  Clobbers SI.
+    jnb .of1
+    mov si, dx
+    sub si, cx
+    cmp si, BZ_BOXH
+.of1:
+    ret
+.go0:
+    mov [bz_ohold], al          ; (0: the new footprints alone)
 .go:
     mov al, [bz_shc]
     mov [bz_snv], al
+    ; THE ONE-RECT FRAME (the 2026-11-28 speed pass, SPEC.md 137.11.10.1): no
+    ; hidden ball, and EVERY footprint the frame names - the ball's new, its
+    ; old, the shadow's old when one was drawn, its new when one is drawn -
+    ; inside one rect that fits a box.  Then each group below is one rect (a
+    ; part of a rect that fits, fits) and the two groups' union is that rect:
+    ; the groups' own answer, with no rect stored, no union called and nothing
+    ; to sort or band.  The four words stay in the registers bz_addbox takes.
+    ; A CONTACT GROUP beside it (.ocon: a lane's, a strip's) is merged when the
+    ; union fits, else a box of its own, group 2 - the groups' answer again.
+    ; Any other frame (footprints past one box, a hidden ball, the platform's
+    ; contact or the lift's second rect) is the groups', from their top.
+    xor ax, ax
+    cmp [bz_hidn], al
+    jne .grp0
+    mov [bz_grp], al            ; (group 0, and no contact rect: the groups
+    mov [bz_cgr], ax            ; set both again)
+    mov ax, [bz_nfx0]
+    mov bx, [bz_nfx1]
+    mov cx, [bz_nfy0]
+    mov dx, [bz_nfy1]
+    cmp byte [bz_ohold], 0
+    je .onew
+    mov si, bz_ofx0
+    call .oacc
+    cmp byte [bz_sov], 0
+    je .osn0
+    mov si, bz_sox0
+    call .oacc
+.osn0:
+    cmp byte [bz_snv], 0
+    je .osf
+.osn:
+    mov si, bz_snx0
+    call .oacc
+.osf:
+    call .ofit                  ; one box?
+    jc .obox
+    jmp .groups
+.onew:                          ; (the ball's new footprint alone is one)
+    cmp byte [bz_snv], 0
+    jne .osn
+.obox:
+    cmp byte [bz_ctype], 0
+    jne .ocon
+.obox1:
+    call bz_addbox
+    jmp .count
+.ocon:
+    cmp byte [bz_ctype], 2      ; (the platform's merges to the ride box's
+    je .groups                  ; limit, and the lift's second rect has its
+    test byte [bz_pflag], 4     ; own rules: the groups')
+    jnz .groups
+    mov word [bz_cgr2], 0       ; (as the groups leave it on a contact frame)
+    push ax
+    push bx
+    push cx
+    push dx
+    mov si, bz_crect
+    call .oacc
+    call .ofit
+    jnc .ocn2
+    add sp, 8                   ; the union fits: one box, the ball's group
+    jmp short .obox1
+.ocn2:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    call bz_addbox              ; the one rect's box, then the contact's own:
+    mov byte [bz_grp], 2        ; group 2, and its rect the groups' second
+    mov word [bz_cgr], bz_gr + 8
+    mov si, bz_crect
+    call .oadd
+    jmp .sort
+.oadd:                          ; the rect at SI, a box (SI: a word into it)
+    lodsw
+    mov bx, [si]
+    mov cx, [si + 2]
+    mov dx, [si + 4]
+    jmp bz_addbox
+.hid:
+    cmp byte [bz_ohold], 0      ; (SPEC.md 137.12.6.1: the capture's frame
+    je .sgrp                    ; restores it, the frames after compose
+    mov si, bz_ofx0             ; nothing for the ball)
+    BZ_RPUT
+    jmp short .sgrp
 .groups:
     mov di, bz_gr               ; DI = the next rect
     cmp byte [bz_hidn], 0       ; a HIDDEN ball (in a tube, or holed) has no
@@ -3732,12 +3869,6 @@ bz_mkboxes:
     mov si, bz_ur
     BZ_RPUT                     ; (DX = bz_gr + 8: the one rect is group 0)
     jmp short .emit
-.hid:
-    cmp byte [bz_ohold], 0      ; (SPEC.md 137.12.6.1: the capture's frame
-    je .sgrp                    ; restores it, the frames after compose
-    mov si, bz_ofx0             ; nothing for the ball)
-    BZ_RPUT
-    jmp short .sgrp
 .split:
     cmp byte [bz_ogate], 0      ; the pass runs and the shadow is not in the
     je .emit                    ; ball's box: not drawn this frame
@@ -3843,12 +3974,8 @@ bz_mkboxes:
     inc ax
 .g:
     mov [bz_grp], al
-    lodsw
-    mov bx, [si]
-    mov cx, [si + 2]
-    mov dx, [si + 4]
-    add si, 6
-    call bz_addbox              ; (keeps SI and BP)
+    call .oadd                  ; (bz_addbox keeps SI, a word into the rect,
+    add si, 6                   ; and BP)
     jmp short .e
 .sort:
     ; in the order of their first lines (at most four: a bubble sort)
