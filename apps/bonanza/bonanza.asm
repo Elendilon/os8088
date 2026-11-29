@@ -140,6 +140,11 @@ BZX_ENTB    equ 8               ; an entry's size (BZX_: not BONANZA.DAT's BZD_)
 BZK_ENT     equ 6               ; THE KIT's part, BZK1 (SPEC.md 137.37.2): +4 NCLS,
 BZK_ENTB    equ 8               ; +6 an entry a class: tag, 0, a piece's bytes,
                                 ; the pieces, their offset in the part
+BZK_F       equ BZK_ENT + 2 * BZK_ENTB ; ...class F's entry, the third (B, K, F)
+BZK_FSIDE   equ 17              ; a FIELD table's side: bz_kxf's (137.37.14)
+%if BZK_FSIDE * BZK_FSIDE != BZ_FIELDTAB
+ %error "bz_kxf sums a FIELD table of 17 rows of 17 (SPEC.md 137.37.14); BZ_FIELDTAB is another size"
+%endif
 BZG_NROWS   equ 4               ; (at GRIDOFF +) the rows
 BZG_SMIN    equ 6               ; row 0's s = wx + wy
 BZG_AMIN    equ 8               ; signed, even: the first cell's a = wx - wy
@@ -2298,13 +2303,62 @@ bz_kget0:
     mov byte [bz_fs], 0
     ret
 bz_kget:
+    mov al, BZ_P_KIT            ; here already? (op_fetch would do nothing, and
+    call op_seg                 ; bz_kxf must run ONCE a fetch that decoded,
+    or ax, ax                   ; SPEC.md 137.37.14: it sums, so a second run
+    jnz .have                   ; on the same bytes spoils every table)
     mov al, BZ_P_KIT
     call op_fetch
     jc .r
     mov al, BZ_P_KIT            ; (its segment: the claim is pinned and held, so
     call op_seg                 ; the word stays good while the instance runs)
     mov [bz_kseg], ax
+    jmp short bz_kxf            ; its FIELD tables summed back (CF = 0 out)
+.have:
+    mov [bz_kseg], ax           ; (CF = 0, OR's)
 .r:
+    ret
+
+; bz_kxf - THE KIT's FIELD tables summed back (SPEC.md 137.37.14).  They are
+; STORED 2-D predicted - each height less the one before it in its row and the
+; one above it, plus the one above and before, zeros outside the table - and
+; this is the inverse, in place and forward: a row's running sum of the stored
+; bytes, plus the height above (summed back already), so nothing is read after
+; it is written.  The kit's own header counts (class F's entry: its tables,
+; their offset); the tool proves the class there and its pieces BZ_FIELDTAB
+; bytes (--selfcheck's section kit).  ONCE a fetch that decoded: bz_kget's.
+; Read and written through the kit's own segment (kern_mega: its LDT selector,
+; op_seg's) at offsets inside the part; nothing through CS, no segment
+; arithmetic.  [bz_kseg] the kit.  -> CF = 0.  Clobbers AX, BX, CX, DX, SI.
+bz_kxf:
+    push ds
+    mov ds, [bz_kseg]           ; DS = the kit
+    mov si, [BZK_F + 6]         ; SI = the first table
+    mov dx, [BZK_F + 4]         ; DX = the tables
+    or dx, dx
+    jz .done                    ; (a kit with no table)
+.tab:
+    mov bl, BZK_FSIDE           ; BL = the rows left
+.row:
+    xor al, al                  ; AL = the row's running sum
+    mov cx, BZK_FSIDE
+.b:
+    add al, [si]
+    mov ah, al
+    cmp bl, BZK_FSIDE
+    je .top                     ; (the table's first row: nothing above it)
+    add ah, [si - BZK_FSIDE]
+.top:
+    mov [si], ah
+    inc si
+    loop .b
+    dec bl
+    jnz .row
+    dec dx
+    jnz .tab
+.done:
+    pop ds
+    clc
     ret
 
 ; bz_phfree - the pathway's part let go whatever it holds (the game's end, or

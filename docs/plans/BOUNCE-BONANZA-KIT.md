@@ -95,5 +95,16 @@ SPEC.md 137.58.52; branch `bb-kitview`.
 | KV.3 [x] | the **Kit** tab: every piece drawn with its index and pool users, the open course's use ringed, stale and missing pieces, the totals, the last commit; a piece shown on the Iso view | item 28's `kit_lib` counts; the window driven under Xvfb |
 | KV.4 [x] | its cost: the pool through the compile cache | 42 s cold, 1.4 s warm (four cores) |
 
+### Wave KS: the size pass (the owner, 2026-11-28)
+
+*"a disk size pass as well - anything we can do to condense the size of courses? A better kit?"* The
+research is the session's `SIZE-RESEARCH.md` (its ranks A3 and A2); the contract SPEC.md 137.37.14;
+branch `bzsize-kit`, a commit a story so that either can be taken alone. No pull request (the fork's
+rule): this table is the record.
+
+| # | story | verified by |
+|---|---|---|
+| KS.1 [x] | **The F library stored 2-D predicted** (137.37.14): `kit_stored`, `kit_expand`; `bz_kxf` after the fetch `bz_kget` makes, once | `BONANZA.O88` 236,838 -> 235,014, `bonanza360.img` 235 -> 233 clusters, the image +65 bytes, no RAM (MEASURED). `bz_kxf` under unicorn on the stored kit = `kit_part`, every write inside the tables, 1,367,211 clk PRICED (0.29 s once, at the open); its red arm `kxfabove` red. Every piece of the twelve course parts through the package's `bz_cexp` = the tool's `expand`, and every course part byte for byte 3ab8de3's. `--selfcheck`'s section `kit`: the new item and its four negative controls |
+
 Not done: the kit's LZB saving per course in the window (it needs the kit-less compile, `--sizes`'s); a
 Hercules look at the tiles (they are CGA's, as the kit is).

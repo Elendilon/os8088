@@ -552,7 +552,8 @@ def kit_lib(course=None, jobs=None):
     return {"pieces": {t: [q.hex() for q in kit[t]] for t in B.KIT_TAGS}, "size": B.KIT_SIZE, "min": B.KIT_MIN,
             "pool": [v["name"] for v in pool], "pool_err": errs, "uses": uses, "course": mine,
             "unused": {t: [i for i, u in enumerate(uses[t]) if not u] for t in B.KIT_TAGS}, "missing": missing,
-            "totals": {"part": len(part), "file": len(B.kit_file(kit)), "lzb": B.packed_len(part, "lzb"),
+            "totals": {"part": len(part), "file": len(B.kit_file(kit)),
+                       "lzb": B.packed_len(B.kit_stored(kit), "lzb"),     # (the STORED form's, SPEC.md 137.37.14)
                        "bytes": {t: B.KIT_SIZE[t] * len(kit[t]) for t in B.KIT_TAGS}},
             "cut": kit_cut_date(), "source": os.path.relpath(B.KIT_FILE, B.ROOT),
             "palette": (mine or {}).get("palette") or palette(_NoSrc())}

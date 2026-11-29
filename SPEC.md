@@ -294879,6 +294879,7 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
 | append-only | **no**: every ship rebuilds every course, so the kit may change freely | only loadable external courses would need care, and they can simply not use the kit |
 | the alignment | **ONE**: `Y0` = 4 (mod 8) for every play course; the Y0 search (137.25.3) is removed | all of today's courses but BENCH already ship there (the report's section 4), and 0 and 4 make the fewest blocks |
 | the 4-records-a-block bound (137.11.4.2) | unchanged (RETIRED 2026-11-22 for the window's price, 137.11.4.2) | it bounds the worst frame's occluder tests, 9 x 4 = 36; with a fixed alignment, respecting it is the author's |
+| the kit's stored form (2026-11-28, 137.37.14) | the RAM form everywhere but class F: every FIELD table is stored 2-D PREDICTED and summed back ONCE after the fetch that decoded it (`bz_kxf`) | a table is a smooth surface, and the F library is half the kit's packed bytes: 8,031 -> 6,151 LZB (MEASURED), for 65 bytes of image and no RAM |
 | not now | relocatable occluder records, the LZ dictionary, kit-global numbering and map runs, in-place referencing | the report's sections 2, 1.4, 1.5 and 3.1 |
 
 #### 137.37.2 The kit: its source, its generator and its part
@@ -294928,7 +294929,8 @@ The plan and its stories are `docs/plans/BOUNCE-BONANZA-KIT.md`.
   black block; each class's bitmap at most 512 bytes (`KIT_BMMAX`: 4,096
   pieces, the guest's scratch, 137.37.4); the part within one part's 65,024.
 - **The part**, `BZKIT.BIN` (`BZK1`), its RAM form its stored form (nothing
-  expands it; `os88pkg` packs it LZB as it packs every row) - and, after the
+  expands it; `os88pkg` packs it LZB as it packs every row; *since 137.37.14
+  class F alone is stored predicted, and `bz_kxf` sums it back once*) - and, after the
   pieces, a ZERO TAIL of 4,096 bytes that is the REPLAY LOG's home
   (137.11.12.1; `kit_file` = `kit_part` and the tail, `BZ_KIT_RLOG` its
   offset):
@@ -295065,7 +295067,9 @@ every course but BENCH already ships at 4 (mod 8), so only BENCH changes.
 #### 137.37.7 The tool
 
 - `kit_load`, `kit_check`, `kit_part`, `kit_order`, `kit_ref` and
-  `kit_decode`; `sec_form` and `stored_len` take the model's `kit`;
+  `kit_decode` (*and since 137.37.14 `kit_stored`, `kit_expand` and
+  `kit_fspan`: `kit_part` is the RAM form, `kit_file` the stored form and
+  the log's tail*); `sec_form` and `stored_len` take the model's `kit`;
   `stored_form`, `expand` (its `kit=` the red arms'), `decode_part(s)` and
   `read_part(s)` know form 8. `read_part` checks a `KITREF` section: a
   bitmap and whole pieces, the kit's share larger than its bitmap, each head
@@ -295118,6 +295122,9 @@ every course but BENCH already ships at 4 (mod 8), so only BENCH changes.
 | a launch with the kit held | about 0.1 - 0.2 s SHORTER than today (fewer sectors read and decoded) |
 | guest code | about 150 - 200 bytes of image, about 4 of bss, 0 kernel bytes |
 | RAM held | 3.8KB (the small kit) plus 10.4KB (the F library) |
+
+*Since 137.37.14 (MEASURED there): the kit on the disk 8,031 -> 6,151 LZB with the F library
+stored predicted, 65 more bytes of image, the open about 0.15 s longer.*
 
 #### 137.37.10 The rows
 
@@ -295286,6 +295293,93 @@ and 0.31 s decoded). MEASURED in the final pass (`bonanzaperf`).
 
 **The frame and the step: 0 clk** - no per-frame or per-step routine
 changed; the RAM forms are the layout they were.
+#### 137.37.14 The kit's stored form: the F library predicted, `bz_kxf` (2026-11-28; BUILT on `bzsize-kit`)
+
+The size pass of 2026-11-28 (the owner: *"a disk size pass as well ... A better
+kit?"*) measured the kit's part at 8,031 bytes of LZB, about 4.0KB of it the
+F library: 49 tables of 289 bytes, none of them in two courses, so the library
+shares nothing and is carried whole. A table is a smooth surface of heights,
+and LZ packs it poorly as it stands. Stored as its 2-D prediction error it is
+mostly 0, 1 and FFh.
+
+**The stored form.** `BZKIT.BIN` is the kit's RAM form (137.37.2) with every
+table of class `F` replaced, byte for byte, by
+
+    d[v][u] = h[v][u] - h[v][u-1] - h[v-1][u] + h[v-1][u-1]   (mod 256)
+
+`h` the table's heights, `u` the column and `v` the row, 0 - 16 each, and a
+height outside the table 0. The header, the blocks, the masks and the log's
+zero tail (137.11.12.1) are as they sit in RAM. The stored form is the RAM
+form's length, so the row's `len`, the claim and `BZ_KIT_CLAIM` do not move.
+
+**The expander, `bz_kxf`** (`apps/bonanza/bonanza.asm`). In place and
+forward, for each table of class F: for each row, a running sum of the row's
+stored bytes, and each sum plus the height above it (already summed back; the
+first row has nothing above). It reads the class's count and offset from the
+kit's own header entry (`BZK_F`, the third: B, K, F), and the table's side is
+`BZK_FSIDE` = 17, asserted against `BZ_FIELDTAB` at assembly. It writes only
+inside class F's tables.
+
+- **Exactly once a fetch that decoded.** `bz_kxf` sums, so a second run on
+  the same bytes spoils every table, and `op_fetch` of a row already here
+  does nothing and says so the same way (137.15.4.5). `bz_kget` therefore
+  asks `op_seg` first: a kit that is here is left alone (its segment kept),
+  and only a fetch `bz_kget` itself made is followed by `bz_kxf`. The kit is
+  fetched at the open and held; the open's refusal, kern_small's give-back
+  and a drop each lead to a fresh fetch, which decodes the stored form again.
+- **Before anything reads a table.** `bz_cxkit` copies tables out of the
+  kit at a course's load, and `bz_cload` calls `bz_kget` before the course's
+  fetch, so a table is always summed back before it is copied.
+- **kern_mega**: read and written through the kit's own segment, `op_seg`'s
+  word in `bz_kseg` (an LDT selector there), at offsets inside the part.
+  Nothing through CS, no segment arithmetic, no `PKG_MEGA` arm. The log's
+  runs are already written through the same word.
+- **The Hercules and the VGA**: a FIELD table is physics' and is never
+  translated.
+
+**The tool.** `kit_part` stays the RAM form (what `bz_cxkit` copies from, what
+`expand` models and what the unicorn harnesses hold at the kit's segment);
+`kit_stored` is the stored form, `kit_expand` is `bz_kxf`'s model, and
+`kit_file`, the bytes of `BZKIT.BIN`, is `kit_stored` and the log's tail.
+`--selfcheck`'s section `kit` gains an item: the stored form is the RAM form
+everywhere outside class F, `kit_expand` gives back the RAM form byte for
+byte, and four negative controls each give another: the row above taken one
+byte off, the row's running sum left out, the expander run twice, and not
+run at all.
+
+**MEASURED** on the built package, against `bounce-bonanza` `3ab8de3` (every
+course part is byte for byte that build's: the change moves `BZKIT.BIN` and
+the image alone):
+
+| | before | after |
+|---|---|---|
+| the kit's part on the disk (LZB) | 8,031 | **6,151** (-1,880) |
+| `BONANZA.O88` | 236,838 | **235,014** (-1,824) |
+| `bonanza360.img` | 235 of 354 clusters | **233** |
+| `bonanza.bin` image | 53,665 | **53,730 (+65)**: `bz_kxf` 51, `bz_kget`'s test 14 (45,803 -> 45,848 packed) |
+| bss | 9,688 | 9,688 |
+| RAM held | the kit's 29,969 | the same |
+
+**`bz_kxf` itself under unicorn** (`tests/bonanza_dsplit.py`'s leg 5, the
+package assembled from the tree, `BZKIT.BIN`'s bytes at the kit's segment):
+the result is `kit_part`'s RAM form and the log's tail, byte for byte, every
+write inside the tables; 115,943 instructions, PRICED by that harness's
+method (137.11.15) at **1,367,211 clk, 0.29 s at 4.77 MHz**, once a session,
+at the open. The open reads 1,880 fewer bytes (about 0.13 s at 35.6 ms a
+sector), so it is about **0.15 s longer** (PRICED). Its red arm `kxfabove`
+(the height above taken one byte off) goes red at table 0, row 2. The same
+run puts every piece of the twelve shipped course parts through the package's
+`bz_cexp` with the kit so summed back at its segment: each is the tool's
+`expand`, byte for byte.
+
+**The rows** (named; the lead's final pass runs them): `bonanzacourse`
+(`--selfcheck`'s section `kit`), `bonanzaphys` (its field leg and
+`bonanza_dsplit`'s leg 5: `bz_kxf` under unicorn), `bonanzaexit` (the kit
+held, and its red arms `kitlate` and `kitdrop`, which each end in a fresh
+fetch and so a fresh `bz_kxf`), `bonanzamega` (the kit written through its
+selector), `bonanzademo` and `bonanzareplay` (a FIELD course's demo replays
+only if its tables are right).
+
 ### 137.38 SPIKES and the crystal MEMBRANE, a family (the owner's designs P5 and P8, 2026-11-17; BUILT on `bb-spike`)
 
 The props plan's P5 (the SPIKE PIT, and POP-UP SPIKES on a timer) and P8 (a
