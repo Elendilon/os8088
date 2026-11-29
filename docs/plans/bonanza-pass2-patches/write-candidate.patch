@@ -1,0 +1,573 @@
+From e85fd5bc655c7ac0442de9c38a8460f564f4bee2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 01:23:59 +0000
+Subject: [PATCH] CANDIDATE, NOT MEASURED, NOT FOR MERGE: bz_boxw by entered
+ blocks, rb R by MUL
+
+bz_boxw: one gate, a card's run entered at the line that leaves the row's
+lines to write (head and short rows through the unrolled blocks, 2 to 4
+words), the ring's end tested a row in the tail, the lines after the last
+whole row a rep movsw each; the per-line loops replaced by the band's loop.
+bz_rbR deleted: rb R by MUL at bz_boxw, bz_row, bz_col, bz_snew; VAR
+bz_bstep deleted.  Image -14 bytes, bss -2 (BZDEV and shipped).
+
+Exactness: old against new under unicorn (scratchpad write/wcmp.py), every
+card byte, bss byte, register and port write: bz_boxw 44,320 enumerated
+boxes identical on both cards before the 2-word block and the MUL were
+added; after them only the quick set ran (boxw both cards, row both cards,
+col / rows / misc / vr on the CGA: identical; the Hercules' col, rows, misc
+and vr did not run).  NO MartyPC measurement was taken of the new code.
+Not done: make's gates, SPEC.md 137.13.4.4, the fastwrap red arm's anchor
+in tests/bonanza_ring.py (it names the old tail).
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Wo8a4oXqVRr7AxEg9WKqwW
+---
+ apps/bonanza/bzgame.inc  |  10 +-
+ apps/bonanza/bzvideo.inc | 438 ++++++++++++++++++---------------------
+ 2 files changed, 205 insertions(+), 243 deletions(-)
+
+diff --git a/apps/bonanza/bzgame.inc b/apps/bonanza/bzgame.inc
+index 0873b74..85a9456 100644
+--- a/apps/bonanza/bzgame.inc
++++ b/apps/bonanza/bzgame.inc
+@@ -560,7 +560,6 @@ VAR bz_xa,2
+ VAR bz_xb,2
+ VAR bz_xact,2
+ VAR bz_bw,2
+-VAR bz_bstep,2                  ; bz_boxw: buffer step from a line's end to the next
+ VAR bz_wtab,10                  ; W * dr for dr = -2 .. 2 (bz_tf's incremental S)
+ VAR bz_imin,2                   ; bz_blit: the rows and bytes it draws, the
+ VAR bz_bly,2                    ; sprite's first line and mask
+@@ -4178,13 +4177,10 @@ bz_snew:
+     jmp short .S
+ .whole:
+     mov ax, [bz_R0n]
+-    cmp byte [bz_vga], 0
+-    jne .vw
+-    call bz_rbR                 ; a full write: W*R0 = rb*R0 / 2
+-    shr ax, 1
+-    jmp short .c
+-.vw:
+     mul word [bz_rb]            ; the VGA's: P*R0, P = rb (bytes a line)
++    cmp byte [bz_vga], 0
++    jne .c
++    shr ax, 1                   ; a full write: W*R0 = rb*R0 / 2
+ .c:
+     add ax, [bz_c0n]
+ .S:
+diff --git a/apps/bonanza/bzvideo.inc b/apps/bonanza/bzvideo.inc
+index 78d74ea..d843f50 100644
+--- a/apps/bonanza/bzvideo.inc
++++ b/apps/bonanza/bzvideo.inc
+@@ -446,44 +446,6 @@ bz_vr:
+     pop ax
+     ret
+ 
+-; -----------------------------------------------------------------------------
+-; bz_rbR - AX = a world card row R -> AX = rb * R (mod 64K; every caller masks
+-; it to the 8KB ring): the CGA's 80 R = 64 R + 16 R, the Hercules' 90 R =
+-; 64 R + 16 R + 8 R + 2 R - shifts and adds where wave 0 had a MUL (SPEC.md
+-; 137.9 item 4).  NO FASTER than that MUL: with the call, the push/pop and
+-; the card test at the 8088's fetch floor it is ~170 clocks on the CGA and
+-; ~190 on the Hercules against ~150 for `mul word [bz_rb]` and its operand
+-; (wave 0b's review); it stays because it leaves DX alone.  And since rb = 2W,
+-; (rb * R) / 2 is W * R, the start address's product (a full write's S).
+-; Preserves all but AX and the flags.
+-; -----------------------------------------------------------------------------
+-bz_rbR:
+-    push dx
+-    shl ax, 1                   ; 2R
+-    cmp byte [bz_herc], 0
+-    jne .herc
+-    shl ax, 1
+-    shl ax, 1
+-    shl ax, 1                   ; 16R
+-    mov dx, ax
+-    shl ax, 1
+-    shl ax, 1                   ; 64R
+-    add ax, dx                  ; 80R
+-    pop dx
+-    ret
+-.herc:
+-    mov dx, ax                  ; 2R
+-    shl ax, 1
+-    shl ax, 1                   ; 8R
+-    add dx, ax                  ; 10R
+-    shl ax, 1                   ; 16R
+-    add dx, ax                  ; 26R
+-    shl ax, 1
+-    shl ax, 1                   ; 64R
+-    add ax, dx                  ; 90R
+-    pop dx
+-    ret
+-
+ ; -----------------------------------------------------------------------------
+ ; bz_row - THE ROW WRITER (SPEC.md 137.2 rules 1 and the full write): world
+ ; card row AX, world word columns BX .. BX+CX-1 (CX at least 1), every line of
+@@ -535,7 +497,7 @@ bz_row:
+     inc word [bz_nrow]
+     mov es, [bz_vseg]
+     mov si, ax                  ; SI = R
+-    call bz_rbR
++    mul word [bz_rb]            ; rb R (mod 64K, which the 8KB ring divides)
+     mov di, bx
+     shl di, 1
+     add di, ax
+@@ -686,7 +648,7 @@ bz_col:
+     mov si, ax
+     shl si, 1                   ; SI = 2c
+     mov ax, bx
+-    call bz_rbR
++    mul word [bz_rb]            ; rb R (DX is free here)
+     add ax, si
+     and ax, 1fffh
+     mov di, ax                  ; DI = (rb*R + 2c) mod 8192, bank 0
+@@ -3372,27 +3334,37 @@ bz_axtab:
+     db 13h, 02h, 16h, 88h, 1ch, 84h, 19h, 01h   ; N, E, S, W
+ 
+ ; bz_boxw - box SI (a descriptor) to the card, a line at a time, each line
+-; split where it crosses the ring's 8KB end.  DS = ours.  Preserves all.
++; split where it crosses the ring's 8KB end.  DS = ours.  Preserves all but AX.
+ ; The LATER of two boxes of one group skips their overlap (SPEC.md 137.9 item
+ ; 5, 137.11.10.2): its lines in the band (xlo, xhi] of lines-left counts write
+ ; only the words left of [xa, xb) and right of it - the earlier box already
+ ; put those bytes there, the same bytes.  bz_mkboxes sets the band in the
+ ; descriptor (+10 .. +16); xhi = 0 is none.
+ ;
+-; THE WHOLE-ROW PATH (SPEC.md 137.13.4.4): a box with no band, 3 or 4 words
+-; wide, writes each card row it covers from the row's FIRST line by an
+-; unrolled block - the CGA's two lines, the Hercules' four, `movsw` x w a
+-; line, the bank's step folded into an `add di` and the buffer's (2 bytes a
+-; line for a 3-word box) into `inc si` - the ring's end tested once a card
+-; row, as the per-line loop does (a crossing row goes to bz_wseg).  A row the
+-; box starts or ends inside, and any other width, take the per-line loop.
++; THE WHOLE-ROW PATH (SPEC.md 137.13.4.4, 137.57): a box with no band, 2 to 4
++; words wide, goes out by an unrolled BLOCK (.b2n, .b3n, .b4n): a card row a
++; turn - the Hercules' four lines, of which the CGA's two are the last two -
++; `movsw` x w a line, the bank's step and the way to the next row two register
++; adds, the ring's end tested once a card row (.ftail: the next row's first
++; line against the last offset a whole row may start at).  A box that starts
++; inside a card row, or ends inside its first, ENTERS the block at the line
++; that leaves its lines to write (bz_bwt), so a part row costs its words
++; alone; the lines after the last whole row are a `rep movsw` each (.fq).
++; THE GATE (.gate) is asked at the box's first line and wherever the blocks
++; stop: a row that crosses the ring's end goes a line at a time through
++; bz_wseg (.lines, the band's loop with no band), and so does every line of a
++; box 1 word wide.
+ bz_boxw:
++    ; STKBALANCE-OK: seven pushes at .c and seven pops at .done, the one way
++    ; out.  Between them the blocks are entered by a `push` of the entry and a
++    ; `ret` (BZ_BWRUN: every register is spoken for) and loop by `jmp bx`
++    ; inside the routine's own blocks, and .cross pushes the lines it leaves
++    ; and pops them after .lines, which is balanced in itself.
+     cmp byte [bz_vga], 0        ; THE VGA: even bytes to plane 0, odd to plane 1
+     je .c                       ; (137.46.5), the part's
+     BZ_VCALL BZV_BOXW
+     ret
+ .c:
+-    push ax
+     push bx
+     push cx
+     push dx
+@@ -3401,36 +3373,185 @@ bz_boxw:
+     push bp
+     push es
+     mov es, [bz_vseg]
+-    mov bp, [si + 6]            ; BP = lines left
+-    mov ax, [si + 2]            ; the first line L
+-    mov cl, [bz_lsh]
++    lodsw                       ; x0
++    shl ax, 1
++    xchg ax, di                 ; DI = 2 x0
++    lodsw                       ; the first line L
+     mov bx, ax
++    mov cl, [bz_lsh]
+     shr ax, cl                  ; R = L >> lsh
+-    call bz_rbR
+-    mov dx, [si]
+-    shl dx, 1
+-    add dx, ax
+-    and dh, 1fh                 ; DX = the line's offset in its bank
++    mul word [bz_rb]            ; rb R (mod 64K: the ring divides it)
++    add ax, di
++    and ah, 1fh
++    xchg ax, dx                 ; DX = the offset of the first line's card row
+     mov cx, [bz_rl]
+     dec cx
+-    and bx, cx                  ; L & (rl-1), under 8 ...
+-    ror bx, 1
+-    ror bx, 1
+-    ror bx, 1                   ; ... x 2000h: BX = the bank
+-    mov ax, [si + 4]
+-    mov [bz_bw], ax
+-    mov cx, [si + 10]           ; the band (0: none), read before SI is the
+-    mov di, si                  ; buffer
+-    mov si, [si + 8]            ; SI = the buffer
+-    jcxz .nob
+-    mov [bz_xact], cx           ; the band, copied
+-    mov ax, [di + 12]
+-    mov [bz_xlo], ax
+-    mov ax, [di + 14]
++    and bx, cx                  ; BX = k, the line's place in its card row
++    lodsw
++    mov [bz_bw], ax             ; w
++    lodsw
++    xchg ax, bp                 ; BP = the lines
++    lodsw
++    xchg ax, di                 ; DI = the buffer
++    lodsw                       ; the band's xhi (0: none)
++    mov [bz_xact], ax
++    xchg si, di                 ; SI = the buffer, DI at the band's xlo (+12)
++    or ax, ax
++    jz .gate
++    mov ax, [di]                ; the band (rare: two boxes that overlap),
++    mov [bz_xlo], ax            ; copied: every line by .lines
++    mov ax, [di + 2]
+     mov [bz_xa], ax
+-    mov ax, [di + 16]
++    mov ax, [di + 4]
+     mov [bz_xb], ax
+-.line:                          ; the band (rare: two boxes that overlap)
++    jmp short .slow
++.cross:                         ; the row at DX crosses the ring's end: its
++    mov ax, [bz_rl]             ; lines (to the row's end, or the box's) by
++    sub ax, bx                  ; .lines, and the gate again after them
++    cmp ax, bp
++    jb .sn
++.slow:                          ; every line left by .lines
++    mov ax, bp
++.sn:
++    sub bp, ax
++    push bp                     ; the lines after them
++    xchg ax, bp
++ %rep 3
++    ror bx, 1                   ; BX = the first line's bank
++ %endrep
++    call .lines
++    pop bp                      ; (any left start a card row: BX = 0)
++    or bp, bp
++    jnz .gate
++    jmp .done
++; THE GATE: BX = k, DX = the offset of the card row of the next line to write,
++; BP = the lines left (at least 1), SI = their place in the buffer; xact = 0
++.gate:
++    mov ax, [bz_bw]
++    shl ax, 1
++    mov cx, 2000h
++    sub cx, ax                  ; CX = a bank's step (2000h - 2 w), which is
++    sub ax, 4                   ; also the last offset a whole row starts at
++    cmp ax, 4
++    ja .slow                    ; 1 word: no block
++    cmp dx, cx
++    ja .cross
++    cmp byte [bz_herc], 0
++    jne .runh
++; a card's RUN: %1 = rl (the lines of a card row), %2 = lsh, %3 = rb.  AX =
++; 2 w - 4, BX = k, CX = a bank's step, DX = the row's offset, BP = the lines.
++; Into the block at the entry for this row's lines: SI the buffer, DI the
++; first line, CX the rows (this one among them), BX a whole row's entry, BP a
++; bank's step, AX from past a row's last line to the next row's first
++; ((rl - 1) 2000h + 2 w - rb), DX the lines after the last whole row.
++%macro BZ_BWRUN 3
++    xchg cx, bp                 ; BP = a bank's step, CX = the lines
++    shl ax, 1
++    shl ax, 1
++    xchg ax, di                 ; DI = (w - 2) 8: the width's entries (bz_bwt)
++    mov ax, %1
++    sub ax, bx                  ; the lines to the row's end
++    cmp ax, cx
++    jbe %%n
++    mov ax, cx                  ; (the box ends inside the row)
++%%n:
++    sub cx, ax                  ; CX = the lines after this row's
++ %rep 3
++    ror bx, 1
++ %endrep
++    add dx, bx                  ; DX = the first line
++    mov bx, ax
++    shl bx, 1
++    push word [bz_bwt - 2 + bx + di] ; the entry for this row's lines
++    mov bx, [bz_bwt + 2 * %1 - 2 + di] ; ...and a whole row's
++    mov di, dx
++    mov dx, cx
++    and dx, byte %1 - 1         ; DX = the lines after the last whole row
++ %rep %2
++    shr cx, 1
++ %endrep
++    inc cx                      ; CX = the rows
++    mov ax, %1 * 2000h - %3
++    sub ax, bp
++    ret                         ; (into the block)
++%endmacro
++    BZ_BWRUN 2, 1, 80
++.runh:
++    BZ_BWRUN 4, 2, 90
++; THE BLOCKS: a card row a turn from the line entered at (bz_bwt)
++%macro BZ_BWLN 1                ; one line of %1 words, DI past it
++ %rep %1
++    movsw
++ %endrep
++ %if 2 * (BZ_BOXW - %1) > 2     ; (the buffer's stride is BZ_BOXW words)
++    add si, byte 2 * (BZ_BOXW - %1)
++ %else
++  %rep 2 * (BZ_BOXW - %1)
++    inc si
++  %endrep
++ %endif
++%endmacro
++%macro BZ_BWBLK 2               ; %1 = w, %2 = the label's stem: <stem>N is
++ %assign %%n 4                  ; the entry with N lines of the row to write
++ %rep 3
++%2 %+ %%n:
++    BZ_BWLN %1
++    add di, bp
++  %assign %%n %%n - 1
++ %endrep
++%2 %+ 1:
++    BZ_BWLN %1
++%endmacro
++    BZ_BWBLK 2, .b2
++    jmp short .ftail
++    BZ_BWBLK 3, .b3
++    jmp short .ftail
++    BZ_BWBLK 4, .b4
++.ftail:
++    sub di, ax                  ; DI = the next row's first line
++    dec cx
++    jz .fq
++    cmp di, bp
++    ja .fx                      ; (it crosses the ring's end, or is past it)
++    jmp bx
++.fq:                            ; the rows are written: the DX lines after them
++    or dx, dx                   ; (under rl), a `rep movsw` each
++    jz .done
++    cmp di, bp
++    ja .fx
++    mov bx, [bz_bw]
++    lea ax, [bp - (2000h - 2 * BZ_BOXW)] ; the buffer's step past a line (8 - 2 w)
++.fl:
++    mov cx, bx
++    rep movsw
++    add si, ax
++    add di, bp
++    dec dx
++    jnz .fl
++.done:
++    pop es
++    pop bp
++    pop di
++    pop si
++    pop dx
++    pop cx
++    pop bx
++    ret
++.fx:                            ; CX rows and DX lines left, from the first
++    mov ax, cx                  ; line of the row at DI, which crosses the
++    mov cl, [bz_lsh]            ; ring's end or lies past it: the gate's
++    shl ax, cl
++    add ax, dx
++    xchg ax, bp                 ; BP = the lines left
++    mov dx, di
++    and dh, 1fh
++    xor bx, bx
++    jmp .gate
++; .lines - BP lines (at least 1) a line at a time through bz_wseg, from bank
++; BX of the card row at offset DX: whole, or in a band's lines the words
++; beside its overlap.  -> BX, DX the line after them, SI its place in the
++; buffer, BP = 0.  Clobbers AX, CX, DI.
++.lines:
+     push si
+     cmp bp, [bz_xact]           ; in the band: lines-left in (xlo, xhi]
+     ja .bwhole
+@@ -3458,179 +3579,24 @@ bz_boxw:
+     call bz_wseg
+ .bnext:
+     pop si
+-    call .step
+-    jnz .line
+-    jmp .done
+-; .next's step, for the band's loop (ZF set at the box's foot)
+-.step:
+     add si, BZ_BOXW * 2
+-    add bx, 2000h
+-    cmp bx, [bz_bend]
++    add bx, 2000h               ; the next line's bank, and past the last bank
++    cmp bx, [bz_bend]           ; the next card row
+     jb .bsame
+     xor bx, bx
+     add dx, [bz_rb]
+     and dx, 1fffh
+ .bsame:
+     dec bp
++    jnz .lines
+     ret
+-.nob:                           ; no band (AX = w): every line whole.  The
+-    shl ax, 1                   ; buffer's step from a line's end to the next
+-    neg ax                      ; line's start (8 - 2w: 0 for a 4-word box)
+-    add ax, BZ_BOXW * 2
+-    mov [bz_bstep], ax
+-.whole:                         ; a card row: does it cross the ring's end?
+-    mov ax, [bz_bw]             ; (the same answer for all its lines - the
+-    shl ax, 1                   ; banks share the offset - so asked once a ROW)
+-    add ax, dx
+-    cmp ax, 2000h
+-    ja .wsplit
+-    or bx, bx                   ; from the row's first line, a whole row or
+-    jnz .wline                  ; more left, 3 or 4 words: the whole-row path
+-    cmp bp, [bz_rl]
+-    jb .wline
+-    mov ax, [bz_bw]
+-    sub ax, 3
+-    cmp ax, 1
+-    jbe .fast
+-.wline:
+-    mov di, dx
+-    add di, bx
+-    mov cx, [bz_bw]
+-    rep movsw
+-    add si, [bz_bstep]
+-    dec bp
+-    jz .done
+-    add bx, 2000h               ; the next line's bank, and past the last bank
+-    cmp bx, [bz_bend]           ; the next card row
+-    jb .wline
+-    xor bx, bx
+-    add dx, [bz_rb]
+-    and dx, 1fffh
+-    jmp short .whole
+-.wsplit:                        ; it does: each line in two, through bz_wseg
+-    mov ax, dx
+-    mov cx, [bz_bw]
+-    call bz_wseg                ; (advances SI by the line)
+-    add si, [bz_bstep]
+-    dec bp
+-    jz .done
+-    add bx, 2000h
+-    cmp bx, [bz_bend]
+-    jb .wsplit
+-    xor bx, bx
+-    add dx, [bz_rb]
+-    and dx, 1fffh
+-    jmp short .whole
+-.done:
+-    pop es
+-    pop bp
+-    pop di
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
+-    pop ax
+-    ret
+-.fast:                          ; the whole-row path (bz_bwrows), then the
+-    call bz_bwrows              ; lines it left: a partial last row, or a row
+-    or bp, bp                   ; crossing the ring's end (bz_wseg's)
+-    jz .done
+-    jmp .whole
+-
+-; bz_bwrows - bz_boxw's WHOLE-ROW PATH (SPEC.md 137.13.4.4): from DX, the
+-; offset of a card row's first line (bank 0, BX = 0), the whole card rows of
+-; BP lines left for a box AX + 3 words wide (AX = 0, 1), DS:SI its buffer, ES
+-; the card: each card row by an unrolled block, the ring's end tested once a
+-; row.  -> BP the lines it left (a partial last row, or every line from a row
+-; that would cross the ring's end on), DX that row's offset, BX = 0, SI past
+-; what it wrote.  Clobbers AX, CX, DI.
+-bz_bwrows:
+-    ; STKBALANCE-OK: the blocks' `jmp bp` is the loop back into this routine's
+-    ; own blocks (bz_bwft: one card row a turn), not a tail call - every block
+-    ; runs on to .ftail and leaves through .fx, which pops what the entry
+-    ; pushed and returns.  No static walk follows a register jump (bz_boxc's
+-    ; `jmp dx` is the same shape).
+-    mov cl, [bz_lsh]            ; 1 the CGA, 2 the Hercules
+-    add al, cl
+-    add al, cl
+-    cbw
+-    shl ax, 1
+-    xchg ax, di                 ; DI = (w - 3 + 2 lsh) x 2: the block's entry
+-    mov ax, bp
+-    shr ax, cl
+-    xchg ax, cx                 ; CX = the whole card rows left
+-    mov ax, [bz_rl]
+-    dec ax
+-    and bp, ax
+-    push bp                     ; the lines after them (0 .. rl - 1)
+-    mov bp, [bz_bwft - 4 + di]  ; BP = the block, a card row a turn
+-    mov bx, [bz_bw]
+-    shl bx, 1
+-    neg bx
+-    add bh, 20h                 ; BX = 2000h - 2 w: a row starting past it
+-    mov ax, [bz_rb]             ; crosses the ring's end
+-    jmp bp
+-.fx:                            ; CX rows left (a crossing row stopped the
+-    mov ax, cx                  ; blocks, or 0): back into the line count
+-    mov cl, [bz_lsh]
+-    shl ax, cl
+-    pop bp
+-    add bp, ax
+-    xor bx, bx                  ; (the next row's first line)
+-    ret
+-; the blocks: one card row from offset DX, its first line in bank 0; the
+-; Hercules' first two lines run on into the CGA's two
+-%macro BZ_BWLN 1                ; one line of %1 words, DI past it ...
+- %rep %1
+-    movsw
+- %endrep
+- %rep 2 * (BZ_BOXW - %1)
+-    inc si                      ; (the buffer's stride is BZ_BOXW words)
+- %endrep
+-%endmacro
+-%macro BZ_BWNX 1                ; ... and on to the next bank's line
+-    add di, 2000h - 2 * %1
+-%endmacro
+-.fh3:
+-    mov di, dx
+-    BZ_BWLN 3
+-    BZ_BWNX 3
+-    BZ_BWLN 3
+-    BZ_BWNX 3
+-    jmp short .c3
+-.fc3:
+-    mov di, dx
+-.c3:
+-    BZ_BWLN 3
+-    BZ_BWNX 3
+-    BZ_BWLN 3
+-    jmp short .ftail
+-.fh4:
+-    mov di, dx
+-    BZ_BWLN 4
+-    BZ_BWNX 4
+-    BZ_BWLN 4
+-    BZ_BWNX 4
+-    jmp short .c4
+-.fc4:
+-    mov di, dx
+-.c4:
+-    BZ_BWLN 4
+-    BZ_BWNX 4
+-    BZ_BWLN 4
+-.ftail:
+-    add dx, ax                  ; the next card row
+-    and dh, 1fh
+-    dec cx
+-    jz .fx
+-    cmp dx, bx
+-    ja .fx                      ; (it crosses the ring's end: bz_wseg's)
+-    jmp bp
+ 
+-bz_bwft:                        ; bz_bwrows's blocks, by w - 3 + 2 lsh
+-    dw bz_bwrows.fc3, bz_bwrows.fc4, bz_bwrows.fh3, bz_bwrows.fh4
++bz_bwt:                         ; the blocks' entries, by (w - 2) 8 + 2 n - 2:
++    dw bz_boxw.b21, bz_boxw.b22, bz_boxw.b23, bz_boxw.b24 ; n lines of a card
++    dw bz_boxw.b31, bz_boxw.b32, bz_boxw.b33, bz_boxw.b34 ; row to write
++    dw bz_boxw.b41, bz_boxw.b42, bz_boxw.b43, bz_boxw.b44
+ %if BZ_BOXW != 4
+- %error "bz_boxw's whole-row path writes 3- and 4-word boxes of a 4-word stride"
++ %error "bz_boxw's blocks write 2- to 4-word boxes of a 4-word stride"
+ %endif
+ 
+ ; bz_wseg - CX words (at least 1) from DS:SI to bank BX of the card (ES) at
+-- 
+2.43.0
+
