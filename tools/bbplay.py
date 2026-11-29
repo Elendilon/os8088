@@ -127,7 +127,8 @@ def job(mode, path, out, name):
         if mode != "play" and ": NO TRAP: " in str(e):
             # SPEC.md 137.58.64: NO TRAP refuses a VERDICT on a part already laid - its identity is fixed before
             # the check runs - so the full compile again without it is the shipped part all the same: walls hide
-            # the ball and a demo can be saved, the refusal still reported
+            # the ball and a demo can be saved, the refusal still reported.  (Since 137.14.4.1.6 NO TRAP is a
+            # WARNING, so this is only a course held to `strict` - or --strict - refusing that warning)
             try:
                 c = B.compile_course(text, name or path, _hack={"no_trap": True})
                 refused = str(e)
@@ -137,7 +138,9 @@ def job(mode, path, out, name):
             print(json.dumps({"stage": "done", "ok": False, "error": str(e), "secs": round(time.time() - t0, 2)}))
             return 1
     save_course(c, out)
+    notrap = [w["msg"] for w in getattr(c, "warnings", ()) if w["kind"] == "notrap" and not w["accepted"]]
     print(json.dumps({"stage": "done", "ok": True, "out": out, "refused": refused,
+                      "notrap": notrap[0] if notrap else None,  # (SPEC.md 137.14.4.1.6: NO TRAP's warning)
                       "secs": round(time.time() - t0, 2)}))
     return 0
 
@@ -651,6 +654,7 @@ class Player(object):
         self.roll = self.art = None
         self.full = None                # the full compile, once it lands (or its refusal)
         self.full_refused = None        # ...NO TRAP's refusal when it landed without that check (137.58.64)
+        self.full_notrap = None         # ...or NO TRAP's warning (137.14.4.1.6)
         self.full_note = "the full compile is running: walls do not hide the ball yet, and Save waits for it"
         self.mismatch = None
         self.held = {}
@@ -879,8 +883,12 @@ class Player(object):
             msg += ("\n\nThis course is not in the game's course list (BZ_COURSES), so the log's course number is "
                     "0 and the game will not take it until the course is added (SPEC.md 137.58.9).")
         if getattr(self, "full_refused", None):
-            msg += ("\n\nThe course is still REFUSED by NO TRAP (%s). The demo names the part's identity all the "
-                    "same: it is the part the course ships once the check passes." % self.full_refused)
+            msg += ("\n\nThe course is still REFUSED by NO TRAP under `strict` (%s). The demo names the part's "
+                    "identity all the same: it is the part the course ships once the check passes or the "
+                    "warning is accepted." % self.full_refused)
+        elif getattr(self, "full_notrap", None):
+            msg += ("\n\nNO TRAP warns that a ball may get stuck (%s). It is a warning, not a refusal (SPEC.md "
+                    "137.14.4.1.6): the demo and the course are the shipped part." % self.full_notrap)
         messagebox.showinfo("Save demo", msg)
 
     # -- the loop
@@ -903,6 +911,7 @@ class Player(object):
                 else:
                     self.full = load_course(res["out"])
                     self.full_refused = res.get("refused")     # (SPEC.md 137.58.64: NO TRAP's verdict, set aside)
+                    self.full_notrap = res.get("notrap")        # (137.14.4.1.6: or its warning, which blocks nothing)
                     secs = time.time() - self.t0
                     if self.roll is None:
                         self._begin(self.full, "full compile in %.1f s" % secs)
@@ -921,6 +930,9 @@ class Player(object):
                                           "compile without that check, so walls hide the ball and a demo can be "
                                           "saved" % self.full_refused) + ("; " + self.full_note if self.full_note
                                                                           else "")
+                    elif self.full_notrap:
+                        self.full_note = ("NO TRAP warns (%s) - a warning, not a refusal" % self.full_notrap) + (
+                            "; " + self.full_note if self.full_note else "")
 
     def _begin(self, c, how):
         self.roll = Roll(c, self.mat, self.herc, self.start)

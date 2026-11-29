@@ -271998,9 +271998,12 @@ props. Each refusal names the line:
   every pad's cell with the pad's ball, the reachable set -
   pads, springs, tubes, the HOP and the timed pickups included
   (137.14.4.1.1, 137.14.4.1.2) - must contain the goal or the cup; a start,
-  flag or pad that fails is refused, naming it and the ball (an AS TOUCHED
-  flag's refusal says it names no `ball`, and which ball cannot go on: name
-  one that can, and every fall there returns as it).
+  flag or pad that fails is a `notrap` WARNING (137.14.4.1.6, 2026-11-29:
+  until then it was refused), naming it and the ball (an AS TOUCHED
+  flag's warning says it names no `ball`, and which ball cannot go on: name
+  one that can, and every fall there returns as it) and carrying where the
+  ball gets to and cannot get past; it refuses only under `--strict` or a
+  course's own `strict`, as every warning does (137.58.5).
   **It rides a lift UP** (2026-11-21, DOWN rev 18's steel flag at a lift's
   foot): a run continues while a lift's slab carries the ball (`onp`) and
   never records the shaft as a resting cell, and on a course with a lift
@@ -272347,6 +272350,64 @@ the run from (14, 21) ended at the ramp's foot still rolling at 352. From the st
 - **Measured on LODE:** steel from (14, 21) and (17, 21) holding +x reaches the hoist's foot (25, 21) at steps
   190 and 199. The course compiles. With the old length (red arm `_TRAPSHORT`) it is refused from the start.
 - It only lets NO TRAP find MORE states, so it removes refusals.
+
+###### 137.14.4.1.6 NO TRAP is a WARNING that says where (the owner, 2026-11-29)
+
+*"In general, we need to stop refusing things that don't actually break. ... The NO TRAP check was put in because
+early agents kept building courses with places that you would be completely stuck in, or indeed, courses that you
+couldn't finish at all. But since we switched to primarily building with a builder, and the no trap check is
+constantly broken, that should be optional - something to tell the user 'I think you would get stuck, and here is
+where' (aka a visualizer for no trap). But if the human making the course then says 'no, I don't get stuck there'
+it should not be a blocker."*
+
+A softlock NO TRAP finds is real only when the search tried what the player does; 137.14.4.1.1 - 137.14.4.1.5 are
+five rounds of finding that it had not. The search stays (it is still the one tool that finds a pocket nothing
+climbs out of); its verdict stops being the compiler's to enforce.
+
+- **The rule.** A start, flag or pad from which the search reaches no finish is a WARNING of kind `notrap`
+  (137.58.4), never a refusal by default: the course compiles, the part is the same part (NO TRAP is a check,
+  never part of a part, and `c.ident` is fixed before it runs, 137.58.64), the build, Test Roll, *Save demo*
+  and *Put this course in the game* all go on. The message keeps the refusal's words, so they are recognised -
+  `<file>:<line>: NO TRAP: from the <start | flag n | ball pad> at (x, y) a <ball> ball cannot reach the
+  <goal | cup>`, the pickup arm's *"without stranding it ..."* note where it applies - and adds
+  how far the ball gets: *"- it gets to N cells and no further: E of them face floor it never reaches (a warning:
+  if a player can, it blocks nothing, SPEC.md 137.14.4.1.6)"*.
+- **Every source is reported**, each its own warning - the start, each flag (an AS TOUCHED one per ball it cannot
+  go on with) and each pad - where the refusal stopped at the first. A source that fails under several ATTEMPT
+  presets (137.25.7.3) is reported once, at the first (`trap_check(c, every=True)`, `c.trapbad`). A course whose
+  every source passes - every shipped course - runs exactly the search it ran, so no verdict, byte or cost moves.
+- **WHERE, carried by the warning** (`_visual`'s extra keys, and `bbedjob.py`'s `warning()` to the builder):
+  `what` (`start`, `flag 0`, `glass pad`, ...), `src` the source's cell, `ball` the ball's name, `cells` every
+  cell of every state the search reached from it (`trap_reach`'s and, when it ran, the pickup arm's states'
+  cells - each a cell a ball grounded on while a run passed, so the whole place the ball can get to and not out
+  of to a finish), `edge` the reached cells at its EDGE (`trap_edge`: a reached cell from which, along one of the
+  four axes, the next cell that is reached or a floor is a floor never reached, within `TRAP_EDGE_GAP` (4)
+  cells - next to it, or across a gap or a wall; a side of the path with nothing beyond it is no edge), and
+  `strand` the pickup arm's stranded cell or none. The warning's `cell` is `src` (its message's first cell).
+- **Strict.** The owner's words put the decision with the author: a warning never blocks unless the author
+  asked for strictness. So `--strict` and a course's own `strict` (137.58.5) refuse a `notrap` warning as they
+  refuse any warning - an agent's course run uses `--strict`, which keeps NO TRAP the guard against agents'
+  softlocks it was written as - and `accept notrap [<wx> <wy>]` keeps it there, the author's *"no, I don't get
+  stuck there"*: at one cell (the source's, or any cell its warning reached) or course-wide. The kit's compiles
+  (`KIT_LAX`) never refuse it. `hidden` does not apply (a softlock is not an element).
+- **Where it runs** is unchanged: every compile with occluders and a finish while `TRAP_CHECK` is on - the
+  `make` build, `--selfcheck` and Test Roll's full compile (`bbplay.py`); the builder's full check only when
+  asked (137.58.24, for its cost), whose result now carries the warning to the problems list (137.58.66).
+  `bbplay.py`'s retry without NO TRAP (137.58.64) is left for a course held to `strict`, the one compile that
+  still refuses it; otherwise its job reports the warning (`notrap`), and the window says *"NO TRAP warns"*
+  rather than *REFUSED*.
+
+**The check** is `--selfcheck` section `w4` (`_w4_physics`): `_W4T`'s glass flag, compiled not strict, BUILDS
+with one `notrap` warning - from `flag 0` at (6, 11), glass, its reached cells the high floor and the low floor
+(x 4 - 12, never the cup's floor from x 15), its edge exactly (12, 10) - (12, 12), facing the cup's floor across
+the gap - refused under strict by the warning's words, and kept by `accept notrap`; rubber, no warning. Every
+NO TRAP case of sections `grammar` (`_w4_cases`, the lift, `_sc_trapresp`, `_sc_traphop`, `_sc_cktouch`,
+`_sc_trapchan`) and `w9` (the reset classes, GLASS's crack) compiles NOT strict and reads the `notrap` WARNING
+(`_trapc`) where it read the refusal - with each red arm still flipping its verdict, so the search is proved
+as it was. (`_sc_trapchan` had not run in section `grammar` since it was added: the section's case count was one
+short of its `mine()` calls, so its last case fell outside every slice. The count is corrected.) The `bbedit`
+row's item 20 (`tests/unit/t_bbedit.py`) reads the AS TOUCHED flag's words off the warning. Red by hand
+(2026-11-29): `trap_edge` answering nothing fails the `w4` item. The builder's half is 137.58.66.
 
 ##### 137.14.4.2 Records, the grid and the header
 
@@ -301405,7 +301466,7 @@ plan; 137.58.10 says what is built.
 #### 137.58.4 Errors and warnings
 
 A check is an ERROR when the course cannot be built or played: the grammar,
-the start reaching the goal, NO TRAP, the part's size and block limits, the
+the start reaching the goal, the part's size and block limits, the
 occluder record limits, anything drawn off the picture, a secret route's
 structure (137.22). It is a WARNING when it is about what the player SEES:
 
@@ -301417,7 +301478,9 @@ structure (137.22). It is a WARNING when it is about what the player SEES:
   share, the ball hidden over 0.5 s on the route - which only reports today;
 - the BLEND check (137.58.6), new;
 - a `noocclude` on the ball's path, and a stale one as a NOTE (137.53.1,
-  2026-11-29: they were refusals).
+  2026-11-29: they were refusals);
+- NO TRAP's softlock, `notrap` (137.14.4.1.6, 2026-11-29: until then an
+  error), with where the ball gets to and cannot get past.
 
 Warnings never block a save, a Test Roll, a build or an add-to-the-game,
 and the Makefile never passes `--strict`: the game ships courses with
@@ -303710,8 +303773,9 @@ that compiled before - those courses never met them):
 **Kept as refusals**, because they guard the game: a hanging magnet's ceiling outside its signed byte (the
 message names the cell; the explanation says lower the post or Undo), two keys on one channel and a gate on the
 start, a BAND past 256 masks, the grammar, ramp rates past the physics model's limits, heights off the part's
-range, a solid cell outside 3 .. 252, the start off a flat floor, a way on a wall or the void, NO TRAP when asked
-(137.58.24), and `--strict` or a course's own `strict` (the new kinds take `accept`). `float floats nothing`
+range, a solid cell outside 3 .. 252, the start off a flat floor, a way on a wall or the void, and `--strict` or a
+course's own `strict` (the new kinds take `accept`). *NO TRAP when asked (137.58.24) was on this list until
+137.14.4.1.6 made it a warning, 2026-11-29.* `float floats nothing`
 stays as 137.58.38 decided it. `--selfcheck` runs strict, so its refusal cases for the softened rules still
 refuse there, by the warning's words.
 
@@ -303770,6 +303834,34 @@ pixel (X, Y). It has no cell, so the Plan could not pick it.
 - **The check** is `tools/bbedart.py`, in the real window under Xvfb on FIRST: the parts list's add, the
   inspector's rows, *Nudge 8 right* (+8 in X), a press on its pixel in Iso selecting and outlining it, the same
   press again picking what is under it, and Delete putting the course back as it was.
+
+#### 137.58.66 NO TRAP's warning, shown where (the owner, 2026-11-29)
+
+*"Something to tell the user 'I think you would get stuck, and here is where' (aka a visualizer for no trap)."*
+137.14.4.1.6 made NO TRAP a `notrap` WARNING that carries where; this is the builder showing it.
+
+- **Listed like any warning.** The full check run with NO TRAP (Course > *Check for softlocks (NO TRAP) now*,
+  137.58.24) BUILDS the course and returns the warning; the problems list and the Checks tab list it as a
+  `warning` row (one a source), the badge counts it, and an `accept notrap` makes it an "accepted:" note.
+- **Picking it lights where** (`App.trap_warning`, `App._draw_trap`), in both views until another click on the
+  plan or canvas clears it: every cell its search reached tinted violet (`TRAP_REACH_INK`, "a ball gets here,
+  and from here cannot finish"), the reached cells at its EDGE outlined red (`TRAP_EDGE_INK`, where it cannot
+  get past), and the source - the start, flag or pad - ringed yellow (`TRAP_SRC_INK`). The Plan view draws them
+  over the grid; the Iso view on each cell's top where the picture draws it (137.53.1's way). The row also selects
+  the source's statement in the inspector, as any warning with a line does.
+- **The bar under the list** shows the warning's whole text, after the plain-words explanation, which now says
+  it is a warning and not a refusal: if a player really can, leave it - the course builds and plays.
+- *Put this course in the game...*'s "Check for softlocks first?" says the check only WARNS (the game is built
+  either way, unless the course says `strict`).
+- A check that REFUSED the warning (the window's *Treat warnings as errors*, or the course's `strict`) returns no
+  warning, so the row is the error and lights nothing.
+
+**The check** is `tools/bbednotrap.py`, in the real window under Xvfb (`xvfb-run -a python3
+tools/bbednotrap.py`): a course with a 6-cell pit 8 units down across the only way to the goal (written inline) -
+the softlock check builds it with one `notrap` warning from the start (44 cells reached, the edge x 14, y 10 -
+13); the problems list shows it as a warning; picking it draws 44 tinted cells, 4 red edges and the ringed start
+in Plan, in their inks, and the 45 tops on the Iso picture; the bar holds the whole text; cleared, nothing is lit.
+`--red` (the picked warning lights nothing) fails it at the Plan and Iso items.
 
 #### 137.58.70 A floor's guard rails follow it when it is resized (the owner, 2026-11-29)
 

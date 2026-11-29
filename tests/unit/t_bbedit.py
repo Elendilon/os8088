@@ -1490,6 +1490,9 @@ def flag_ball_check():
             c = B.compile_course(text, "ckt.bbc")
         except B.CourseError as e:
             return str(e)
+        ws = [w["msg"] for w in c.warnings if w["kind"] == "notrap"]
+        if ws:                                  # (SPEC.md 137.14.4.1.6: NO TRAP WARNS - its words, as the refusal's)
+            return ws[0]
         return [r["ball"] for r in c.part["props"] if r["kind"] == B.PK_CHECKPOINT]
     got = (balls(_CKT % ("", "")), balls(_CKT % (" ball glass", "")))
     if got != ([B.CK_TOUCH], [B.MAT_GLASS]):

@@ -918,7 +918,8 @@ class App(object):
             return
         trap = messagebox.askyesno(TITLE, "Check for softlocks first?\n\nNO TRAP searches every flag and pad for a "
                                    "place the ball can reach but never leave (a way to the goal for each ball). "
-                                   "It refuses the game if it finds one. It can take minutes on a big course, "
+                                   "It only WARNS if it finds one (SPEC.md 137.14.4.1.6): the game is built either "
+                                   "way, unless the course says `strict`. It can take minutes on a big course, "
                                    "and it cannot see every trick a player can do.", default="no")
         work = tempfile.mkdtemp(prefix="bbgame-")
         img = out.lower().endswith(".img")
@@ -4112,6 +4113,7 @@ class App(object):
             s = [iid]
             line, cell, raw = self.prob_rows[s[0]]
             self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 137.53.1: its cells, lit in both views
+            self.hl_trap = self.trap_warning(raw)       # SPEC.md 137.58.66: NO TRAP's where, lit in both views
             if line:                            # SPEC.md 137.58.38: the part on the plan and in the inspector
                 self.nb.select(0)
                 self.hilite = cell
@@ -4124,6 +4126,7 @@ class App(object):
             s = [iid]
             line, cell, raw = self.check_rows[s[0]]
             self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 137.53.1: its cells, lit in both views
+            self.hl_trap = self.trap_warning(raw)       # SPEC.md 137.58.66: NO TRAP's where, lit in both views
             if line:
                 self.nb.select(0)
                 self.hilite = cell
@@ -4188,7 +4191,7 @@ class App(object):
                     self.doc.noocclude_without(ln, stale[ln])
             return True
         self.sel, self.sels = None, []
-        self.hl_noocc = None
+        self.hl_noocc = self.hl_trap = None
         if self._edit(go) is not None:
             self._msg("Removed %d stale noocclude cell%s from %d line%s (one undo step)" % (
                 n, "" if n == 1 else "s", len(stale), "" if len(stale) == 1 else "s"))
@@ -4205,7 +4208,7 @@ class App(object):
             return
         label, fn = f
         self.sel, self.sels = None, []
-        self.hl_noocc = None                    # (SPEC.md 137.53.1: the cells it lit are fixed)
+        self.hl_noocc = self.hl_trap = None     # (SPEC.md 137.53.1: the cells it lit are fixed)
         if self._edit(fn, self.doc) is not None:
             self._msg("%s: done (one undo step)" % label)
 
@@ -4232,6 +4235,65 @@ class App(object):
         stale = " does nothing at " in raw
         return next((w for w in ws if raw.startswith(w["msg"])), None) or next(
             (w for w in ws if w.get("stmt") == int(m.group(2)) and (w["kind"] == "noocclude-stale") == stale), None)
+
+    def trap_warning(self, raw):
+        """SPEC.md 137.58.66: the NO TRAP warning (137.14.4.1.6) a problem row's text RAW is, from the last check
+        of the text as it stands - with its source, ball, the cells its search reached and their edge - or None
+        for any other row (and for a check that REFUSED it under strict: no warning came back)"""
+        if not raw:
+            return None
+        raw = raw[len("accepted: "):] if raw.startswith("accepted: ") else raw
+        if ": NO TRAP: " not in raw:
+            return None
+        got = self.check
+        if not got or got.get("text") != self.doc.text():
+            return None
+        ws = [w for w in (got.get("result") or {}).get("warnings") or [] if w.get("kind") == "notrap"]
+        return next((w for w in ws if raw.startswith(w["msg"])), None)
+
+    def _draw_trap(self, c, view):
+        """SPEC.md 137.58.66: the picked NO TRAP warning lit - every cell its search reached tinted violet ("a
+        ball gets here, and from here cannot finish"), the EDGE it does not get past outlined red, and the
+        source (the start, flag or pad) ringed yellow; in Plan over the grid, in Iso on each cell's top"""
+        w = getattr(self, "hl_trap", None)
+        if not w or not w.get("cells"):
+            return
+        reach, edge, src = TRAP_REACH_INK, TRAP_EDGE_INK, TRAP_SRC_INK
+        cells = [tuple(k) for k in w["cells"]]
+        edges = {tuple(k) for k in w.get("edge") or ()}
+        sc = tuple(w["src"]) if w.get("src") else None
+        if view == "plan":
+            s = CELL * self.zoom
+            for (x, y) in cells:
+                px, py = self._cpx(x, y)
+                c.create_rectangle(px, py, px + s, py + s, fill=reach, stipple="gray50", width=0,
+                                   tags=("trap", "trapcell"))
+                if (x, y) in edges:
+                    c.create_rectangle(px + 1, py + 1, px + s - 1, py + s - 1, outline=edge, width=max(2, s / 7),
+                                       tags=("trap", "trapedge"))
+            if sc:
+                px, py = self._cpx(*sc)
+                c.create_oval(px + 1, py + 1, px + s - 1, py + s - 1, outline=src, width=max(2, s / 6),
+                              tags=("trap", "trapsrc"))
+            return
+        if not self.pic or not getattr(self, "iso_scale", None):
+            return
+        meta = self.pic["meta"]
+        kx, ky = self.iso_scale
+        a = self.doc.analysis()
+        for k, role in [(k, "edge" if k in edges else "cell") for k in cells] + ([(sc, "src")] if sc else []):
+            pts = []
+            for (dx, dy) in noocc_corners():
+                z = 8 * (cell_corner(a, k, dx, dy) - a.get("zbase", 0))
+                gx, gy = 16 * (k[0] + dx), 16 * (k[1] + dy)
+                pts += [(gx - gy + meta["x0"]) * kx, ((gx + gy) / 2.0 - z + meta["y0"]) * ky]
+            if role == "src":
+                c.create_polygon(*pts, outline=src, fill="", width=max(2, kx * 2), tags=("trap", "trapsrc"))
+            elif role == "edge":
+                c.create_polygon(*pts, outline=edge, fill=reach, stipple="gray25", width=max(2, kx * 1.5),
+                                 tags=("trap", "trapedge"))
+            else:
+                c.create_polygon(*pts, outline="", fill=reach, stipple="gray25", tags=("trap", "trapcell"))
 
     def _draw_noocc(self, c, view):
         """SPEC.md 137.53.1: the picked noocclude warning's cells lit - in Plan each cell outlined and hatched, in
@@ -4790,6 +4852,7 @@ class App(object):
                           "left and press Add.", width=600)
         self._draw_blends(c, "plan")
         self._draw_noocc(c, "plan")              # (SPEC.md 137.53.1: the picked noocclude warning)
+        self._draw_trap(c, "plan")               # (SPEC.md 137.58.66: the picked NO TRAP warning)
 
     def _draw_iso(self):
         c = self.cv
@@ -4835,6 +4898,7 @@ class App(object):
         self._draw_art_sel(c)                   # SPEC.md 137.58.65
         self._draw_blends(c, "iso")
         self._draw_noocc(c, "iso")
+        self._draw_trap(c, "iso")
 
     # -- the gap band (SPEC.md 137.58.21, 137.57) --------------------------------
     def _gaps_toggled(self):
@@ -5020,7 +5084,7 @@ class App(object):
         if self.view.get() == "iso" and self.occ.press(e):   # the occluder overlay's click (137.58.32)
             return
         cell = self._cell_at(e)
-        self.hilite = self.hl_noocc = None
+        self.hilite = self.hl_noocc = self.hl_trap = None
         if self.view.get() != "plan" and self.tool.get() != "erase":
             art = self._art_at(e)                       # SPEC.md 137.58.65: ART is the topmost layer - picked
             if art is not None and art != self.sel:     # first, over the void too; clicked again, what is
@@ -5299,8 +5363,9 @@ EXPLAIN = [
      "there is no way to the {2}, even hopping with Space and taking the course's Speed and Jump pickups. Make the way on easier "
      "there: a rubber or glass ball's hop clears a gap of two cells (a steel ball's, one) and a Jump pickup lets "
      "any ball clear three, so narrow the gap, lower the step, add a ramp or put a Jump pickup before it - or "
-     "give that flag or pad a ball that can make it. If a player really can (a trick the check does not try), "
-     "the check is a helper, not a rule of the game: say No when asked to check for softlocks."),
+     "give that flag or pad a ball that can make it. The violet cells on the plan are where the ball gets to, "
+     "the red-edged ones where it cannot get past. This is a WARNING, not a refusal (SPEC.md 137.14.4.1.6): if a "
+     "player really can (a trick the check does not try), leave it - the course builds and plays."),
     (r"way \(\d+, \d+\) is on a", "a route point must be on floor."),
     # SPEC.md 137.58.49: the route's warnings (the builder's, never a refusal) - what the autopilot does with a way
     (r"route: way \((-?\d+), (-?\d+)\) is (on|next to) the see-saw", "the autopilot (the route demo's and the "
@@ -5324,9 +5389,9 @@ EXPLAIN = [
      "the house (the button beside this explanation adds it), makes the push go in."),
     (r"start .* is not a flat FLOOR", "the start must be on flat floor with no other part on it."),
     (r"NO TRAP: from the", "the softlock check (NO TRAP) found a flag or pad from which a ball, rolling and "
-     "hopping as its search does, cannot reach the goal. If a player really can (a jump pickup, a trick the "
-     "search does not try), put the game together without it (say No when asked) - it is a helper, not a rule "
-     "of the game. Otherwise connect that part, or move the flag or pad."),
+     "hopping as its search does, cannot reach the goal. It is a warning, not a refusal (SPEC.md 137.14.4.1.6): "
+     "if a player really can (a jump pickup, a trick the search does not try), leave it. Otherwise connect "
+     "that part, or move the flag or pad."),
     (r"its exit mouth .* is not wholly on the face of its last wall \((-?\d+), (-?\d+)\): height (\S+) fits",
      "a DROP tube's (or a raised LAUNCH's) mouth sits on the face of its last wall ({0}, {1}) - its height over "
      "the exit floor, and 9 px tall - and that face is too short to hold it: a Mouth height of {2} is the most it "
@@ -5569,6 +5634,11 @@ def noocc_fix(w):
     label = ("Remove this noocclude (it does nothing)" if w.get("note") and w.get("all") else
              "Take %s cell%s out of this noocclude" % ("the" if n == 1 else "these %d" % n, "" if n == 1 else "s"))
     return label, (lambda d, ln=w["stmt"], cs=cells: d.noocclude_without(ln, cs) or True)
+
+
+TRAP_REACH_INK = "#b05cff"     # SPEC.md 137.58.66: NO TRAP's reached cells, their edge, its source
+TRAP_EDGE_INK = "#ff3b3b"
+TRAP_SRC_INK = "#ffe14d"
 
 
 def noocc_corners():
