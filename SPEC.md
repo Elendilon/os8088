@@ -273954,6 +273954,69 @@ byte, and three red arms patched into the guest's arm - the gamma's data
 bits dropped, the list's first entry 0, the zeros not stepped over - each
 red at the first demo.
 
+##### 137.14.7.8 A user's log of another build is PLAYED, not refused (the owner, 2026-11-29)
+
+*"In general, we need to stop refusing things that don't actually break. A demo with a wrong identity may or
+may not play; it's not something we want to ship as a builtin demo, probably, but if the user saved it? It
+should still try to play - the worst that can happen is it gets stuck."* Binding; it amends 137.14.7.2's
+checks 4 and 5, 137.14.7.5's double-click, 137.12.8's launch refusal and 137.16.9's "a `.BZR` saved by a 5b
+build is refused".
+
+**The rule: a check refuses what would BREAK; it does not refuse what would only play differently.** A log
+of another build of its course (check 4, its +14 not `BZ_CRS_IDS[K]`) or recorded under other physics
+(check 5, its +7 not `BZ_PHYSV`) cannot hurt the machine: every key byte is an input the step takes, the
+course and the material are in range, and the replay stops at the log's last run (137.11.12.2). It may
+diverge, fall, or end short of the goal - the worst case is a ball that gets stuck until the log runs
+out, or until Esc. So both are now NOTICES on a user's log, and the checks that REFUSE are those whose
+failure would break:
+
+| check (137.14.7.2) | on a user's `.BZR` (L, the double-click) | why |
+|---|---|---|
+| 1 the bytes read the size | refused, `Not a Bonanza demo` / `Damaged demo file` | a truncated file: the runs are not all there |
+| 2 the magic `BZR1` | refused, `Damaged demo file` | not a log at all |
+| 3 `K` < the list's count, the material < 3, +6 bits 0 - 2 | refused | a wrong course NUMBER would index past the course list and load no course (or another's); a material past the table indexes past it |
+| 4 the IDENTITY | **played**, with the toast `Demo from another build` | the course is the right one, built otherwise: it may play another run |
+| 5 the PHYSICS identity | **played**, with the same toast | the material constants differ: it may play another run |
+| 6 - 8 the length, the step sum, every run | refused | the runs are the length fence (§19) and physics' inputs |
+
+**The order.** The refusals are taken first, in 137.14.7.2's order less 4 and 5 (2, 3, 6, 7, 8); 4 and 5
+are taken LAST, on a log that has passed every refusal, and either one sets the notice. So a log that is
+both damaged and of another build is refused as damaged, never noticed and then refused. One string serves
+both (`bz_t_other`, which replaces `Demo from other physics`): the player's question is "will this play
+true", and one answer covers both causes.
+
+**The guest.** `bz_lchk` answers CF = 1 refused (SI its toast) or CF = 0 accepted with SI = 0 or the
+notice; `bz_lfile` toasts the notice before it copies the log in. `bz_launch`'s identity and physics
+checks (137.12.8, 137.14.7.2's "R and D refuse a held log whose +7 differs") are TAKEN OUT: the only
+logs that reach a replay are a play's own (its identity and physics this build's by construction), a
+shipped demo (checked by the build, below) and a file L or the double-click accepted - which this rule
+plays. With them go `bz_err` 3 and 4 and the face's two lines (`Another course's log`, `Other physics'
+log`).
+
+**Shipped demos keep the strict check.** A demo the BUILD ships (137.14.7.4, `bbcourse.check_demo`) is
+still refused at check 4 or 5 - "record it again" / "write it again with `bbcourse.py author`" - because
+a builtin demo that diverges is a defect we would be shipping; a user's own file is theirs to try.
+`bbcourse.check_log` stays the strict 1 - 8 the build uses; `bbcourse.check_user_log` is the guest's
+model of L (SPEC.md 137.11.8's rule, that the guest does what the model says): `(refusal, notice)`.
+Test Roll (`tools/bbplay.py`) never refused a log on its identity and is unchanged.
+
+**Cost**, MEASURED as symbol spans (`build/bonanza.lst`, the shipped build, against 6e34a56d3): `bz_lfile`
+189 -> 197 bytes (+8: the CF test and the notice's toast), `bz_lchk` with its new short-reach refusal stub
+`bz_lref` 203 -> 198 (-5: checks 4 and 5 moved last, no `bz_t_phys` load, the stub's 2 bytes in), `bz_launch`
+179 -> 124 (-55: the replay's identity and physics refusal and its face-repaint tail gone); the notice
+string the same 24 bytes as the one it replaces. The resident image 53,794 -> 53,739 bytes (**-55**), the
+bss unchanged; the shell part `BZSHELL.BIN` 10,574 -> 10,514 (-60: the two face lines, their `bz_err` tests
+in `bz_lhead` and `bzw_reason`). Nothing is spent: the rule is a net saving.
+
+**Checked**: `tests/bonanza_phys.py --lchk` runs the guest's own `bz_lchk` under unicorn on THIS build's
+TQUIK log, the same log with its identity changed, with its physics changed, with both, and three
+malformed ones (the magic, `K` past the list, the step sum one off): the first four accepted (the
+changed ones with SI = `bz_t_other`), the malformed refused with `bz_t_dmg`, each as
+`bbcourse.check_user_log` decides it; its red arm `lchkident` puts check 4's refusal back and must turn
+it red. `tests/bonanza_demo.py --check` partitions the hostile set the same way (H08, H09, H17 - H19
+move from refused to NOTICED), and its emulator legs (`hostile`, `wave4`, `dclick`) and
+`tests/bonanza_replay.py`'s `refuse` leg now assert the play.
+
 #### 137.14.8 The mouse as a tilt stick
 
 ##### 137.14.8.1 Reading it

@@ -4,7 +4,7 @@
     make bonanzadisk && python3 tests/bonanza_demo.py [--adapter cga|herc|both] [--leg NAME ...]
     python3 tests/bonanza_demo.py --red NAME        (a red arm, below)
     python3 tests/bonanza_demo.py --check           (the host half: the hostile set built and each file's
-                                                     refusal decided by bbcourse.check_log; the reds assembled)
+                                                     refusal or notice decided by bbcourse.check_user_log; the reds)
 
 On MartyPC's CGA and Hercules, ONE BOOT A CARD, BONANZA on a disk the row builds (the
 shipped build/bonanza.o88, SYSTEM\\APPDATA, and a folder HOSTILE of files the HOST
@@ -27,32 +27,33 @@ found by NAME), never a prototype course's or demo's; the shipped demos are ROLL
            BZD<NAME>.BIN in bz_rlog byte for byte, D'd to its recorded end equal
            to the model's replay of it (nstep, the position, the velocities,
            the falls, and bz_nboost); each carries its course's identity (SPEC.md 137.15.10.5)
-  wave4    (wave 5b, SPEC.md 137.15.7) a TQUIK log whose +14 identity is not TQUIK's (ANOTHER BUILD's: the
-           identity XOR W4_XOR) put in the log and R pressed: REFUSED by the
-           launch's identity check ([bz_err] 3, no step) and the face says
-           "Another course's log"
+  wave4    (wave 5b, SPEC.md 137.15.7; 137.14.7.8) a TQUIK log whose +14 identity is not TQUIK's (ANOTHER
+           BUILD's: the identity XOR W4_XOR) put in the log and R pressed: it PLAYS
+           ([bz_err] 0, the bracket up) to the model's end - a log of another
+           build is tried, not refused (the owner, 2026-11-29)
   hostile  THE HOSTILE SET (137.14.7.2), each through L's Open dialog: an
            extension not BZR, 15 bytes, 4,097 bytes, a bad magic, K = BZ_NCRS,
-           material 3, +6 bit 3, an identity of another build (the wave4 leg's log),
-           +7 another physics, N = 0, a length one byte off 16 + 2N, a TILT log one off
-           16 + 3N, steps one off the sum, a count of 0, a key byte with bit 7,
-           a tilt nibble of 9, and (wave 6, SPEC.md 137.16.14) +7 = A0h (5b's
-           BZ_PHYSV) and +7 = 00h, and (wave 6b, 137.17.10) +7 = 25h (wave
-           6's, the owner's round-1 logs), each THIS build's TQUIK log with only +7
-           changed as H09 is - each REFUSED with its toast (`Not a Bonanza
-           demo` for the first three, `Demo from other physics` for +7, `Damaged
-           demo file` for the rest), bz_rlog unchanged byte for byte, no part
-           row fetched, the instance's claims as before (tools/heapmap.py), and
-           for the first three bz_lfile NEVER ENTERED - so no claim and no
-           OSAPI_FILE_READ (breakpoints on bz_lfile and its read)
+           material 3, +6 bit 3, N = 0, a length one byte off 16 + 2N, a TILT log
+           one off 16 + 3N, steps one off the sum, a count of 0, a key byte with
+           bit 7, a tilt nibble of 9 - each REFUSED with its toast (`Not a Bonanza
+           demo` for the first three, `Damaged demo file` for the rest), bz_rlog
+           unchanged byte for byte, no part row fetched, the instance's claims as
+           before (tools/heapmap.py), and for the first three bz_lfile NEVER
+           ENTERED - so no claim and no OSAPI_FILE_READ (breakpoints on bz_lfile
+           and its read).  And the NOTICED set (SPEC.md 137.14.7.8): an identity
+           of another build (the wave4 leg's log), +7 another physics, +7 = A0h
+           (5b's BZ_PHYSV), 00h and 25h (wave 6's) - each LOADED with the toast
+           `Demo from another build`, bz_rlog the file's bytes, no part row
+           fetched, the claims as before
   dclick   with the window closed, a DOUBLE-CLICK on SYSTEM\\QUIKA.BZR in the
            Disk window opens BONANZA with it loaded (bz_rlog, bz_lsv 2, bz_lfn),
            and R after it fetches TQUIK from home and replays to the model's end;
            then the double-click legs of the set, each a new instance: 4,097
            bytes refused by FERR_BIG before any data (`Not a Bonanza demo`, the
            read's capacity 4,096), 15 bytes (`Not a Bonanza demo`), a bad
-           identity (`Damaged demo file`) - no log held, no part fetched, the
-           instance's claims those of a plain open
+           magic (`Damaged demo file`) - no log held, no part fetched, the
+           instance's claims those of a plain open; and another build's log
+           (H08) LOADED with `Demo from another build` (SPEC.md 137.14.7.8)
 
 --red NAME builds a broken package in a temporary directory (never build/) and
 PASSES only if the row FAILS - at its own check:
@@ -134,8 +135,8 @@ def tilt_log():
 
 
 def hostile_set():
-    """[(file name, bytes, the toast's label, the check bbcourse.check_log fails
-    or None for a refusal before it, first-three)] - SPEC.md 137.14.14's set"""
+    """[(file name, bytes, the toast's label, (the refusal, the notice) bbcourse.check_user_log decides,
+    first-three)] - SPEC.md 137.14.14's set; toast bz_t_other is a NOTICED file, LOADED (SPEC.md 137.14.7.8)"""
     good = bytearray(quik_log())
     tl = bytearray(tilt_log())
     out = [("H01.BZX", bytes(good), "bz_t_notbzr", None, True),
@@ -150,15 +151,15 @@ def hostile_set():
     mut("H05.BZR", lambda b: b.__setitem__(4, GM.ncrs()))
     mut("H06.BZR", lambda b: b.__setitem__(5, 3))
     mut("H07.BZR", lambda b: b.__setitem__(6, b[6] | 8))
-    out.append(("H08.BZR", wave4_log(), "bz_t_dmg", None, False))     # another BUILD's identity: TQUIK's
+    out.append(("H08.BZR", wave4_log(), "bz_t_other", None, False))     # another BUILD's identity: TQUIK's
                                                                     # log with w4_ident (SPEC.md 137.15.13)
-    mut("H09.BZR", lambda b: b.__setitem__(7, (BB.PHYSV ^ 0x5A) & 0xFF), "bz_t_phys")
+    mut("H09.BZR", lambda b: b.__setitem__(7, (BB.PHYSV ^ 0x5A) & 0xFF), "bz_t_other")
     # wave 6 (SPEC.md 137.16.14): THIS build's log with +7 5b's BZ_PHYSV (A0h) and the unset 00h - a real 5b log
     # of a course whose identity moved fails check 4 first (137.16.9), so it cannot be this case
     # wave 6b (SPEC.md 137.17.10): and +7 = 25h, wave 6's - a log the owner saved from round 1's disk
     for nm, v in (("H17.BZR", PHYSV_5B), ("H18.BZR", 0x00), ("H19.BZR", PHYSV_6)):
         assert v != BB.PHYSV, "BZ_PHYSV %02Xh is an earlier physics' value" % v
-        mut(nm, lambda b, v=v: b.__setitem__(7, v), "bz_t_phys")
+        mut(nm, lambda b, v=v: b.__setitem__(7, v), "bz_t_other")
 
     def n0(b):
         struct.pack_into("<H", b, 12, 0)
@@ -176,22 +177,28 @@ def hostile_set():
     ids = [R.course_k(i).ident for i in range(GM.ncrs())]
     res = []
     for name, raw, toast, _c, first in out:
-        chk = BB.check_log(raw, GM.ncrs(), ids)
+        chk = BB.check_user_log(raw, GM.ncrs(), ids)
         res.append((name, raw, toast, chk, first))
     return res
 
 
 def check_set():
     """-> failure lines: every hostile file refused by the model's checks (but
-    the extension, refused by its name), in the toast the guest must give"""
+    the extension, refused by its name), in the toast the guest must give;
+    every NOTICED file accepted by them with its notice (SPEC.md 137.14.7.8)"""
     bad = []
     for name, raw, toast, chk, first in hostile_set():
         why = "its extension" if name.endswith(".BZX") else chk
         print("bonanza_demo hostile %s %4d bytes: %s -> %s" % (name, len(raw), why, toasts()[toast]))
-        if not name.endswith(".BZX") and chk is None:
-            bad.append("hostile %s: bbcourse.check_log ACCEPTS it" % name)
-        if chk and toast == "bz_t_phys" and chk[0] != 5:
-            bad.append("hostile %s: refused at check %d, not 5 (physics)" % (name, chk[0]))
+        if name.endswith(".BZX"):
+            continue
+        ref, note = chk
+        if toast == "bz_t_other":
+            if ref is not None or note is None:
+                bad.append("hostile %s: bbcourse.check_user_log %s, not accepted with a notice" % (
+                    name, "refuses it (%s)" % (ref,) if ref else "gives no notice"))
+        elif ref is None:
+            bad.append("hostile %s: bbcourse.check_user_log ACCEPTS it" % name)
     dks = R.demo_ks()
     for n in SHIPPED:                           # the ship leg's demos: the shipped courses' own
         if R.CRS_K[n] not in dks:
@@ -201,6 +208,8 @@ def check_set():
     ids = [R.course_k(i).ident for i in range(GM.ncrs())]
     if w4_ident() in ids:
         bad.append("wave4: another build's identity %04Xh is a course's of this build" % w4_ident())
+    if BB.check_log(wave4_log(), GM.ncrs(), ids) is None:
+        bad.append("wave4: the BUILD's strict check accepts another build's log (a shipped demo must match)")
     for nm, lg in (("TQUIK's autopilot", quik_log()), ("TQUIK's TILT", tilt_log())):
         if BB.check_log(lg, GM.ncrs(), ids) is not None:
             bad.append("the base %s log is itself refused: %s" % (nm, BB.check_log(lg, GM.ncrs(), ids)))
@@ -349,45 +358,28 @@ def leg_ship(g):
 
 
 def leg_wave4(g):
-    """WAVE 5B (SPEC.md 137.15.7, 137.15.13): a TQUIK log as another build
-    wrote it (w4_ident) put in the log and R pressed - the launch's own
-    identity check REFUSES it ([bz_err] 3, no step played) and the face says
-    "Another course's log".  (Through L the same file is refused earlier, by
-    the hostile pass's identity check - H08, `Damaged demo file`.)  -> failures"""
+    """WAVE 5B (SPEC.md 137.15.7), as 137.14.7.8 amends it: a TQUIK log as another build wrote it (w4_ident)
+    put in the log and R pressed - it PLAYS ([bz_err] 0, the bracket up) and ends where the model's replay of
+    its runs ends: a log of another build is tried, never refused (the owner, 2026-11-29).  -> failures"""
     m = g.m
     log = wave4_log()
     m.pause()
     g.write_log(log)
-    n0 = g.d("bz_nstep")
-    fl = R.FaceLines(g, extra=(g.a("bz_t0"),))  # (bz_line is in the shell part, SPEC.md 137.19.2)
-    fl.arm()
     m.run()
     GM.guard(g)
     g.key("KeyR")
-    found, played = None, False
-    for _ in range(60):
-        st = fl.next()
-        if st is None:
-            break
-        if st[0] == "extra":
-            played = True
-            break
-        line = st[1]
-        if line.startswith("Another course"):
-            found = line
-            break
-        m.run()
-    m.bp_exec()
-    m.run()
-    M.until(m, lambda _: g.b("bz_fs") == 0 and g.w("bz_cseg") == 0, "R's refusal to settle", guest=30)
     fails = []
-    if played or g.b("bz_err") != 3 or g.d("bz_nstep") != n0 or not found:
-        fails.append("wave4: TQUIK's log with another build's identity %04Xh PLAYED, or was not refused as "
-                     "another course's log (a play reached bz_t0: %s, [bz_err] %d, bz_nstep %d -> %d, the face's "
-                     "line %r; SPEC.md 137.15.7)" % (w4_ident(), played, g.b("bz_err"), n0, g.d("bz_nstep"), found))
+    try:
+        GM.bracket(g, "R of another build's log")
+    except (AssertionError, M.MartyError) as e:
+        fails.append("wave4: TQUIK's log with another build's identity %04Xh did not PLAY (%s, [bz_err] %d; "
+                     "SPEC.md 137.14.7.8)" % (w4_ident(), e, g.b("bz_err")))
+    if not fails and (g.b("bz_err") or end_state(g) != model_end(log)):
+        fails.append("wave4: R of another build's log left [bz_err] %d, ended at %s, the model's replay at %s" % (
+            g.b("bz_err"), end_state(g), model_end(log)))
     print("%s wave4: R of TQUIK's log as another build wrote it (identity %04Xh, TQUIK's %04Xh): %s" % (
-        g.tag, w4_ident(), R.course("tquik").ident, "refused, the face says %r" % found if not fails
-        else "PLAYED or not refused"), flush=True)
+        g.tag, w4_ident(), R.course("tquik").ident, "PLAYED to the model's end" if not fails else "NOT played"),
+        flush=True)
     return fails
 
 
@@ -421,7 +413,10 @@ def leg_hostile(g, ui):
         why = []
         if txt is None:
             why.append("no `%s` toast (it says %r)" % (T[toast], ui.toast()[0]))
-        if log1 != log0:
+        if toast == "bz_t_other":               # NOTICED (SPEC.md 137.14.7.8): loaded, and plays
+            if log1[:len(raw)] != raw or g.b("bz_lsv") != 2:
+                why.append("NOT LOADED (bz_lsv %d)" % g.b("bz_lsv"))
+        elif log1 != log0:
             why.append("bz_rlog CHANGED")
         f = rows_fetched(base_rows, rows_now)
         if f:
@@ -433,7 +428,8 @@ def leg_hostile(g, ui):
             why.append("bz_lfile (its claim and OSAPI_FILE_READ) reached %d time(s)" % nl)
         if why:
             fails.append("hostile %s (%d bytes): %s" % (name, len(raw), "; ".join(why)))
-    print("%s hostile: %d files through L, each refused with its toast, the log, rows and claims as before: %s" % (
+    print("%s hostile: %d files through L, each refused (or, another build's, loaded) with its toast, the "
+          "rows and claims as before: %s" % (
         g.tag, len(hostile_set()), "yes" if not fails else "NO"), flush=True)
     return fails
 
@@ -445,8 +441,10 @@ def leg_dclick(ui, tag, sym, g):
     m = ui.m
     base_claims = None
     want = quik_log()
+    hs = {n: r for n, r, _t, _c, _f in hostile_set()}
     cases = [("SYSTEM", SAVENAME, None)] + [("HOSTILE", n, t) for n, t in (
-        ("H03.BZR", "bz_t_notbzr"), ("H02.BZR", "bz_t_notbzr"), ("H08.BZR", "bz_t_dmg"))]
+        ("H03.BZR", "bz_t_notbzr"), ("H02.BZR", "bz_t_notbzr"), ("H04.BZR", "bz_t_dmg"),
+        ("H08.BZR", "bz_t_other"))]
     where = "B:/"
     for folder, name, toast in cases:
         ui.close(g.win)
@@ -477,6 +475,11 @@ def leg_dclick(ui, tag, sym, g):
             GM.bracket(g, "R after the double-click")
             if end_state(g) != model_end(want):
                 why.append("R after it ended at %s, the model's %s" % (end_state(g), model_end(want)))
+        elif toast == "bz_t_other":             # NOTICED (SPEC.md 137.14.7.8): loaded with the toast
+            if txt is None:
+                why.append("no `%s` toast (it says %r)" % (T[toast], ui.toast()[0]))
+            if bytes(g.read_log(len(hs[name]))) != hs[name] or g.b("bz_lsv") != 2:
+                why.append("another build's log NOT LOADED (bz_lsv %d)" % g.b("bz_lsv"))
         else:
             if txt is None:
                 why.append("no `%s` toast (it says %r)" % (T[toast], ui.toast()[0]))
@@ -488,7 +491,8 @@ def leg_dclick(ui, tag, sym, g):
             why.append("a part row is held")
         if why:
             fails.append("dclick %s: %s" % (name, "; ".join(why)))
-    print("%s dclick: %s opened BONANZA with it, R from home; three of the set refused: %s" % (
+    print("%s dclick: %s opened BONANZA with it, R from home; three of the set refused, another build's "
+          "loaded: %s" % (
         tag, SAVENAME, "yes" if not fails else "NO"), flush=True)
     return fails
 

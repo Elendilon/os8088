@@ -1965,11 +1965,11 @@ class UGuest:
     def rb(self, n, sz):
         return bytes(self.mu.mem_read(UCS * 16 + self.sym[n], sz))
 
-    def call(self, n, ax=0, bx=0):
+    def call(self, n, ax=0, bx=0, es=UCS):
         from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, \
             UC_X86_REG_SP, UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_IP, UC_X86_REG_FLAGS
         mu = self.mu
-        for reg, v in ((UC_X86_REG_CS, UCS), (UC_X86_REG_DS, UCS), (UC_X86_REG_ES, UCS), (UC_X86_REG_SS, USS)):
+        for reg, v in ((UC_X86_REG_CS, UCS), (UC_X86_REG_DS, UCS), (UC_X86_REG_ES, es), (UC_X86_REG_SS, USS)):
             mu.reg_write(reg, v)
         mu.mem_write(USS * 16 + 0xFFEE, struct.pack("<H", USTUB))
         mu.reg_write(UC_X86_REG_SP, 0xFFEE)
@@ -2454,8 +2454,9 @@ def fam_host():
     tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 137.43)
     po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (137.25.6.11)
     zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (137.14.7.7)
-    return out + o_ + o2 + wo + ao + so + bo + go + to + tto + po + zo, \
-        fails + f_ + f2 + wf + af + sf + bf + gf + tf + ttf + pf + zf
+    lo, lf = lchk_host(binp, lst, sym)             # a user's log of another build PLAYS (137.14.7.8)
+    return out + o_ + o2 + wo + ao + so + bo + go + to + tto + po + zo + lo, \
+        fails + f_ + f2 + wf + af + sf + bf + gf + tf + ttf + pf + zf + lf
 
 
 # ---- MAGNETS (SPEC.md 137.33): the test course's scenes, poked - each POKE a tile, a ground velocity, the steps,
@@ -3724,6 +3725,80 @@ def demoz_host(binp, lst, sym, art=None):
         out.append("red %s: %s" % (name, "red at %s" % bad[0][:120] if bad else "STAYED GREEN"))
         if not bad:
             fails.append("red %s stayed green on the unicorn" % name)
+    return out, fails
+
+
+ULS = 0xB000                    # lchk_host's log (bz_lfile's transient claim, ES:0)
+
+
+def lchk_host(binp, lst, sym, art=None):
+    """SPEC.md 137.14.7.8: the guest's own bz_lchk under unicorn, on a shipped demo's BZR1 log (this build's
+    identity and physics) and on that log changed - its +14 identity, its +7 physics, both, and three malformed
+    (the magic, K past the list, the step sum one off) - each answered as bbcourse.check_user_log decides it:
+    REFUSED (CF = 1, SI bz_t_dmg) only for what would break; ACCEPTED (CF = 0) for the rest, SI = bz_t_other
+    for another build's or physics' log and 0 for this build's.  Red arm `lchkident`: the notice's tail
+    patched back into a refusal (its `mov si` -> `stc` / `ret`, the old checks 4 and 5) - the log of another
+    build refused, red at that case -> (lines, failures)"""
+    from unicorn.x86_const import UC_X86_REG_SI
+    art = art or R.at("build/bonanza-art")
+    name = open(os.path.join(art, "bzdemo.lst")).read().split()[0]
+    good = open(os.path.join(art, name), "rb").read()
+    raw = open(binp, "rb").read()
+    sym = dict(sym, **lst_syms(lst, ("bz_ncrs", "bz_cids", "bz_lchk", "bz_argget")))
+    lo, hi = sym["bz_lchk"], sym["bz_argget"]
+    # the two toasts out of bz_lchk's own bytes (a TOASTSTR's label is not in the listing): its first
+    # instruction `mov si, bz_t_dmg`, and its notice tail `mov si, bz_t_other` / `clc` / `ret`
+    assert raw[lo] == 0xBE, "bz_lchk does not start with mov si, bz_t_dmg"
+    dmg = struct.unpack_from("<H", raw, lo + 1)[0]
+    import re
+    tails = [mt.start() for mt in re.finditer(re.escape(b"\xbe") + b"(..)" + re.escape(b"\xf8\xc3"),
+                                               raw[lo:hi], re.S)]
+    assert len(tails) == 1, "bz_lchk's notice tail (mov si / clc / ret) not found once"
+    ti = lo + tails[0]
+    other = struct.unpack_from("<H", raw, ti + 1)[0]
+    ncrs = raw[sym["bz_ncrs"]]
+    idents = [struct.unpack_from("<H", raw, sym["bz_cids"] + 2 * k)[0] for k in range(ncrs)]
+
+    def mut(f):
+        b = bytearray(good)
+        f(b)
+        return bytes(b)
+    cases = (("this build's", good),
+             ("another build's identity", mut(lambda b: struct.pack_into("<H", b, 14, BB.log_ident(good) ^ 0x5A5A))),
+             ("other physics", mut(lambda b: b.__setitem__(7, b[7] ^ 0x5A))),
+             ("both", mut(lambda b: (struct.pack_into("<H", b, 14, BB.log_ident(good) ^ 0x0101),
+                                     b.__setitem__(7, b[7] ^ 0x5A)))),
+             ("the magic BZR2", mut(lambda b: b.__setitem__(3, ord("2")))),
+             ("K past the list", mut(lambda b: b.__setitem__(4, ncrs))),
+             ("the steps one off", mut(lambda b: struct.pack_into("<I", b, 8, struct.unpack_from("<I", b, 8)[0] + 1))))
+    want_tag = {None: 0, "dmg": dmg, "other": other}
+
+    def run(patch=()):
+        g = UGuest(binp, lst, sym, bytes(16), None, tuple(patch))
+        got = []
+        for what, log in cases:
+            g.mu.mem_write(ULS * 16, log)
+            g.w("bz_lfsz", len(log), 2)
+            _ax, cf = g.call("bz_lchk", es=ULS)
+            si = g.mu.reg_read(UC_X86_REG_SI)
+            ref, note = BB.check_user_log(log, ncrs, idents)
+            want = (1, want_tag["dmg"]) if ref else (0, want_tag["other"] if note else 0)
+            got.append((what, (cf, si) == want, "%s CF %d SI %04Xh (the model: %s)" % (
+                what, cf, si, "refused at check %d" % ref[0] if ref else "notice, check %d" % note[0] if note
+                else "accepted")))
+        return got
+
+    out, fails = [], []
+    got = run()
+    out.append("bz_lchk on %s and six changes of it: %s" % (name, "; ".join(t for _w, _ok, t in got)))
+    fails += ["lchk: %s" % t for _w, ok, t in got if not ok]
+    if BB.check_user_log(cases[1][1], ncrs, idents)[0] is not None:
+        fails.append("lchk: the model refuses another build's log (SPEC.md 137.14.7.8: it plays)")
+    red = run(((ti, b"\xf9\xc3"),))              # the notice's `mov si` -> stc / ret: check 4 and 5 refuse again
+    bad = [t for _w, ok, t in red if not ok]
+    out.append("red lchkident: %s" % ("red at %s" % bad[0] if bad else "STAYED GREEN"))
+    if not bad:
+        fails.append("red lchkident stayed green on the unicorn")
     return out, fails
 
 
@@ -5640,9 +5715,19 @@ def main():
     ap.add_argument("--demoz", action="store_true",
                     help="the shipped demos' streams alone (SPEC.md 137.14.7.7), under unicorn on the SHIPPED build "
                          "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
+    ap.add_argument("--lchk", action="store_true",
+                    help="the guest's bz_lchk alone (SPEC.md 137.14.7.8), under unicorn on the SHIPPED build: "
+                         "another build's log accepted with its notice, a malformed one refused; its red arm")
     ap.add_argument("--check", action="store_true",
                     help="the host half only: the replays proved on the model, every red arm assembled")
     a = ap.parse_args()
+    if a.lchk:
+        out, bad = lchk_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
+        for line in out:
+            print("bonanza_phys lchk (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --lchk: PASS")
+        return
     if a.demoz:
         out, bad = demoz_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
         for line in out:

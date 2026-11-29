@@ -23582,9 +23582,11 @@ def decode_log(log):
 
 
 def check_log(log, ncrs, idents, physv=None):
-    """SPEC.md 137.14.7.2's checks 1 - 8 on a log's bytes, in order (the
-    guest's hostile pass, the build's for a shipped demo).  idents: each
-    course's identity (BZ_CRS_IDS).  -> None, or (check number, why)"""
+    """SPEC.md 137.14.7.2's checks 1 - 8 on a log's bytes, in order - the
+    STRICT form, the build's for a shipped demo (check_demo); the guest's L on
+    a user's log is check_user_log (137.14.7.8: 4 and 5 there are notices).
+    idents: each course's identity (BZ_CRS_IDS).  -> None, or (check number,
+    why)"""
     n = len(log)
     if not 16 <= n <= RLOG_SIZE:
         return (1, "size %d outside 16 - %d" % (n, RLOG_SIZE))
@@ -23611,6 +23613,26 @@ def check_log(log, ncrs, idents, physv=None):
         if w == 3 and ((log[o + 1] >> 4) > LVL_MAX or (log[o + 1] & 15) > LVL_MAX):
             return (8, "run %d: tilt %02Xh" % (i, log[o + 1]))
     return None
+
+
+def check_user_log(log, ncrs, idents, physv=None):
+    """SPEC.md 137.14.7.8: the guest's L (bz_lchk) on a USER's log - 137.14.7.2's checks, of which only what
+    would BREAK refuses (1 - 3 and 6 - 8, in that order); 4 (the identity) and 5 (the physics) are NOTICES,
+    taken last, on a log every refusal passed: such a log plays, and may play another run.  A shipped demo
+    is held to check_log's strict 1 - 8 instead (check_demo).  -> (None or (check number, why) the refusal,
+    None or (check number, why) the notice)"""
+    bad = check_log(log, ncrs, idents, physv=log[7] if len(log) > 7 else physv)
+    if bad is not None and bad[0] != 4:
+        return bad, None
+    if bad is not None:                             # check 4 stood in front of 5 - 8: take them with it waived
+        idents = list(idents)
+        idents[log[4]] = struct.unpack_from("<H", log, 14)[0]
+        ref = check_log(log, ncrs, idents, physv=log[7])
+        return (ref, None) if ref is not None else (None, bad)
+    pv = PHYSV if physv is None else physv
+    if log[7] != pv:
+        return None, (5, "physics %02Xh, this build's %02Xh" % (log[7], pv))
+    return None, None
 
 
 # --- the mouse as a tilt stick (SPEC.md 137.14.8.1): the guest's bz_tmouse ---------

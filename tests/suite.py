@@ -6089,7 +6089,9 @@ SOAK = [
         "a kick and a tube's capture, the model run off the log equal to the play; replayed "
         "on the Hercules; and the same log with its +14 identity changed REFUSED (bz_err 3, "
         "nothing played, the face's \"Another course's log\"). Red arms `--red propclock|"
-        "noident`. secs MEASURED in wave 3b's final pass (55 s, SPEC.md 137.13.16). WAVE 4 (SPEC.md "
+        "noident` (noident RETIRED with the check by SPEC.md 137.14.7.8: the changed-identity log now "
+        "PLAYS to the play's end, [bz_err] 0 - the `refuse` leg is `other build`; the rule's red arm is "
+        "bonanza_phys --lchk's lchkident). secs MEASURED in wave 3b's final pass (55 s, SPEC.md 137.13.16). WAVE 4 (SPEC.md "
         "137.14.14): a MOUSE play on MOON under T MOUSE, the pointer driven round the anchor on both "
         "axes (os88mouse's absolute verbs): the log TILT, each frame's tilt byte 137.14.8.1's mapping "
         "of the pointer placed (bbcourse.TiltStick), a respawn re-anchoring, the log replayed on the "
@@ -6302,6 +6304,13 @@ SOAK = [
         needs=("marty", "nasm"), timeout=1800 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzademo", "soak", py("tests/bonanza_demo.py"), 544.0,
+        "SPEC.md 137.14.7.8 (the owner, 2026-11-29: a user's log of another build is PLAYED, not refused): "
+        "the hostile set's identity and physics files (H08, H09, H17 - H19) are now the NOTICED set - each "
+        "LOADED through L with the toast `Demo from another build`, bz_rlog the file's bytes, no part "
+        "fetched, the claims as before; wave4's R of another build's log PLAYS to the model's end "
+        "([bz_err] 0); the double-click's third refusal is H04 (a bad magic) and H08 is LOADED there "
+        "too; `--check` decides each by bbcourse.check_user_log (the build's strict check_log still "
+        "refuses H08). Not re-measured: secs stand until the final pass. "
         "PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): every log MADE FROM THE MODEL on TQUIK (SPEC.md 137.54) - save / load / double-click on TQUIK's autopilot play (3 s, where MILL's five runs a card were), wave4 a TQUIK log with another build's identity, the hostile set built from TQUIK's logs; ship V and D of the SHIPPED demos alone (ROLL's, HOP's: [bz_vk] poked to each), the PLAYGROUND-must-boost check deleted (its subject was a prototype demo). One boot a card, as before. Red arms unchanged in aim. secs ESTIMATED (not measured: 2,597 s at 42432ee993 less five MILL runs and six demos a card). "
         "WAVE 4 OF THE SPACE PLAN (SPEC.md 137.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
         "WAVE 6B (SPEC.md 137.17.7, 137.17.10): V's six demos D'd to the model's end on both cards (the route demos regenerated with 53h, MOON's, PEAK's and the PLAYGROUND's re-authored); the hostile set gains H19, +7 = 25h (wave 6's BZ_PHYSV: a log saved from the owner's round-1 disk), refused at check 5 with `Demo from other physics`. No new red arm. WAVE 6 (SPEC.md 137.16.8, 137.16.14): V's six demos each D'd to the model's end on both cards, bz_nboost among the end state (BZD6, the PLAYGROUND's, boosts); the hostile set's physics cases H09 (+7 = BZ_PHYSV ^ 5Ah), H17 (+7 = A0h, 5b's) and H18 (+7 = 00h), each THIS build's log with only +7 changed, refused at check 5 with bz_t_phys. "

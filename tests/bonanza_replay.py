@@ -2,7 +2,7 @@
 """BONANZA: a play recorded, and replayed on the guest and on the host model, the same run (SPEC.md 137.11.12, 137.11.17.2).
 
     make bonanzadisk && python3 tests/bonanza_replay.py [--leg record|replay|inject|all]
-    python3 tests/bonanza_replay.py --red hopbit|framekeys|propclock|noident     (a red arm, below)
+    python3 tests/bonanza_replay.py --red hopbit|framekeys|propclock     (a red arm, below)
     python3 tests/bonanza_replay.py --check                     (the host half only)
 
 Physics is a function of the step count and the key byte alone, so a play is
@@ -55,9 +55,10 @@ bbcourse.Physics.run_log to one another:
      plain tube's transit has been seen and left): the model run off the log equals
      the play at every frame, and the play went through a knock-back, a
      windmill's capture, a kick and a tube's capture.  REPLAY on the
-     Hercules, every frame the model's, the end the play's.  REFUSE: the same
-     log with its identity changed - [bz_err] 3, nothing played, the face's
-     "Another course's log".
+     Hercules, every frame the model's, the end the play's.  ANOTHER BUILD
+     (SPEC.md 137.14.7.8, which retired 137.12.8's refusal): the same log with
+     its identity changed PLAYS - [bz_err] 0, the bracket up, and it ends where
+     the play ended (the runs are the same; only the stamp moved).
 
 --red NAME builds a broken package in a temporary directory (never build/)
 and PASSES only if its leg FAILS - at its own check:
@@ -70,8 +71,9 @@ and PASSES only if its leg FAILS - at its own check:
              (checked before the log's step count, which this also breaks)
   propclock  a windmill's gate judged on the FRAME count (the MILL leg): the
              model run off the MILL play's log parts from it at the gate
-  noident    the identity check taken out (the MILL leg): the log with
-             another identity PLAYS - refuse: fails
+  (noident, the identity check taken out, went with the check: SPEC.md
+  137.14.7.8 plays such a log; tests/bonanza_phys.py --lchk's `lchkident`
+  is the red arm of the rule that replaced it)
 
 WAVE 4 (SPEC.md 137.14.8, 137.14.14): a MOUSE play on TPLY, on the CGA - T to
 MOUSE, the pointer driven by the row (tools/os88mouse.py's absolute `to`, closed
@@ -714,44 +716,31 @@ def record_mill(g, delay):
     return fails, log, seen, end
 
 
-def refused(g, log):
-    """SPEC.md 137.12.8: the log with its +14 identity changed is REFUSED - R
-    plays nothing ([bz_err] 3, the bracket never up, bz_nstep untouched) and the
-    face says "Another course's log".  -> failures"""
+def other_build(g, log, end):
+    """SPEC.md 137.14.7.8 (retiring 137.12.8's refusal): the log with its +14 identity changed PLAYS - R
+    brings the bracket up ([bz_err] 0) and the replay ends at the play's own end, END (the same runs on the
+    same course: only the stamp moved).  -> failures"""
     m = g.m
     bad = bytearray(log)
     struct.pack_into("<H", bad, 14, BB.log_ident(log) ^ 0x5A5A)
     m.pause()
     g.write_log(bytes(bad))
-    n0 = g.d("bz_nstep")
-    fl = R.FaceLines(g, extra=(g.a("bz_t0"),))  # (bz_line is in the shell part, SPEC.md 137.19.2)
-    fl.arm()
     m.run()
     g.key("KeyR")
-    found, played = None, False
-    for _ in range(60):
-        st = fl.next()
-        if st is None:
-            break
-        if st[0] == "extra":
-            played = True
-            break
-        line = st[1]
-        if line.startswith("Another course"):
-            found = line
-            break
-        m.run()
-    m.bp_exec()
-    m.run()
-    M.until(m, lambda _: g.b("bz_fs") == 0 and g.w("bz_cseg") == 0, "R's refusal to settle", guest=30)
     fails = []
-    if played or g.b("bz_err") != 3 or g.d("bz_nstep") != n0 or not found:
-        fails.append("refuse: a log whose identity is not TMIL's PLAYED, or was not refused as another course's "
-                     "log (a play reached bz_t0: %s, [bz_err] %d, bz_nstep %d -> %d, the face's line %r; SPEC.md "
-                     "137.12.8)" % (played, g.b("bz_err"), n0, g.d("bz_nstep"), found))
-    print("%s refuse: the TMIL log with its identity %04Xh changed to %04Xh: %s" % (
-        g.tag, BB.log_ident(log), BB.log_ident(bytes(bad)), "refused, the face says %r" % found if not fails
-        else "PLAYED or not refused"), flush=True)
+    try:
+        M.until(m, lambda _: g.b("bz_fs") == 1, "R of another build's log: the bracket up", guest=60)
+        M.until(m, lambda _: g.b("bz_fs") == 0, "R of another build's log: its end", guest=240)
+        M.until(m, lambda _: g.w("bz_cseg") == 0, "R of another build's log: its parts dropped", guest=30)
+    except (AssertionError, M.MartyError) as e:
+        fails.append("other build: a log whose identity is not TMIL's did not PLAY (%s, [bz_err] %d; SPEC.md "
+                     "137.14.7.8)" % (e, g.b("bz_err")))
+    if not fails and (g.b("bz_err") or g.d("bz_nstep") != end[0][0]):
+        fails.append("other build: R left [bz_err] %d and %d steps, the play's %d" % (
+            g.b("bz_err"), g.d("bz_nstep"), end[0][0]))
+    print("%s other build: the TMIL log with its identity %04Xh changed to %04Xh: %s" % (
+        g.tag, BB.log_ident(log), BB.log_ident(bytes(bad)), "PLAYED to the play's end" if not fails
+        else "NOT played"), flush=True)
     return fails
 
 
@@ -1077,7 +1066,7 @@ def run_all(legs, apps=None, src=None):
                               "replay of the CGA's TMIL play")
                 fails += f
                 if not f:
-                    fails += refused(g, log)
+                    fails += other_build(g, log, ends["mill"])
             if "mouse" in legs and tag == "cga":
                 f, log, end = record_mouse(g, ui)
                 fails += f
@@ -1139,16 +1128,13 @@ REDS = {
                    "    and al, [es:si + BZP_MASK]\n    cmp al, [es:si + BZP_TC0]\n",
                    "    call bz_lrecsi\n    mov ax, [bz_frames]         ; RED propclock: the frame count\n"
                    "    add ax, [es:si + BZP_SEED]\n    and al, [es:si + BZP_MASK]\n    cmp al, [es:si + BZP_TC0]\n")],
-    # the identity check taken out: another course's log plays
-    "noident": [("bonanza.asm", "    cmp ax, [bz_rlog + BZR_ID]\n    jne .drop\n",
-                 "    cmp ax, [bz_rlog + BZR_ID]\n    nop                         ; RED noident\n")],
     # wave 4 (SPEC.md 137.14.14): the tilt stick's dead zone left out of the mapping
     "tiltmap": [("bzgame.inc", "    mov cx, ax\n    shr cx, 1\n    shr cx, 1                   ; CX = DZ\n",
                  "    xor cx, cx                  ; RED tiltmap: no dead zone\n")],
 }
 RED_WANT = {"hopbit": "parts from the play", "framekeys": "parts from the play", "propclock": "parts from the play",
-            "noident": "refuse:", "tiltmap": "tilt map"}
-RED_LEGS = {"hopbit": ("record",), "framekeys": ("record",), "propclock": ("mill",), "noident": ("mill",),
+            "tiltmap": "tilt map"}
+RED_LEGS = {"hopbit": ("record",), "framekeys": ("record",), "propclock": ("mill",),
             "tiltmap": ("mouse",)}
 
 
