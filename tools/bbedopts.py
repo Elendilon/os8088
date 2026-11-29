@@ -29,6 +29,15 @@ DEDICATED = {
 }
 
 
+def _art_names():
+    """SPEC.md 137.58.65: the art an `art` statement may name - every .bba in the courses folder (its top level:
+    a gate's designer art is in gates/, 137.41.12)"""
+    try:
+        return tuple(sorted(f for f in os.listdir(B.COURSE_DIR) if f.endswith(".bba")))
+    except OSError:
+        return ()
+
+
 def _ga_names(kind):
     """the art a gate (KIND B.GT_KG) or a bridge (B.GT_KB) may name (`art <name>`: SPEC.md 137.41.12): the .bba
     files there drawn for it"""
@@ -172,6 +181,11 @@ OPTIONS = {
     ("pad", None): [
         O(None, "choice", "Ball", pos=1, vals=tuple(B.MAT_NAMES), req=True),
     ],
+    ("art", None): [                                # SPEC.md 137.58.65: ART, a text pixmap over the picture
+        O(None, "choice", "Picture file", "a .bba in the courses folder", pos=1, vals=_art_names(), req=True),
+        O(None, "num", "Across (X)", "picture pixels, its left edge", pos=2, lo=0, hi=4095, inc=1, req=True),
+        O(None, "num", "Down (Y)", "picture pixels, its top", pos=3, lo=0, hi=4095, inc=1, req=True),
+    ],
     ("label", None): [
         O("ink", "num", "Ink", "0 - 3 (blank 3)", lo=0, hi=3, d="2"),
     ],
@@ -287,6 +301,7 @@ GRAMMAR = {
     ("guard", None): ("side", "height"), ("archway", None): ("along", "under", "top"), ("seesaw", None): ("rest", "base"),
     ("cup", None): ("capture", "exit", "hidden"), ("checkpoint", None): ("ball",),
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
+    ("art", None): ("#1", "#2", "#3"),
     ("label", None): ("ink",), ("way", None): ("branch",),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),
     ("prop", "platform"): ("#4", "period", "dwell", "seed"),

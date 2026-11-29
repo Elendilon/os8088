@@ -16334,6 +16334,9 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
 # =============================================================================
 
 TRAP_RUN = 128                            # steps a run holds its direction
+TRAP_RUN_MAX = 384                        # SPEC.md 137.14.4.1.5: ...and while it is still ROLLING (TRAP_GOING), up
+TRAP_GOING = 128                          # to this many: a ball still going this fast (|gvx| + |gvy|) when the
+_TRAPSHORT = False                        # 128 steps run out is a player still holding the key (red arm: trapshort)
 TRAP_DIRS = (K_R | K_D, K_L | K_U, K_L | K_D, K_R | K_U, K_R, K_L, K_U, K_D)
 TRAP_HOP_MARKS = 2                        # the HOP RUNS (137.14.4.1.1): a plain run's first MARKS (where it leaves
 TRAP_HOP_BEFORE = (1, 4, 8, 16)           # the ground by itself or meets a wall), and the Hop pressed this many
@@ -16478,11 +16481,13 @@ def _trap_run(c, cell, mat, k, hops, ph, preset, eff, resp, cup, shafts, out, wa
         p.fref = 1
     p.ckmat = mat
     events = p.events                       # (the model's one list: only ever appended to)
-    for st_ in range(TRAP_RUN + 320):
-        if st_ >= TRAP_RUN and not p.air and not p.tube and not (p.onp and not _TRAPNOLIFT):
+    for st_ in range(TRAP_RUN_MAX + 320):
+        if st_ >= TRAP_RUN and not p.air and not p.tube and not (p.onp and not _TRAPNOLIFT) and (
+                _TRAPSHORT or st_ >= TRAP_RUN_MAX or abs(p.gvx) + abs(p.gvy) < TRAP_GOING):
             break                       # (a run ends grounded - not on a lift's slab, which carries
-                                        # it on: SPEC.md 137.14.4.1, a lift ridden up)
-        if st_ >= TRAP_RUN + 64 and not p.onp:
+                                        # it on: SPEC.md 137.14.4.1, a lift ridden up - and, 137.14.4.1.5, not
+                                        # while it is still rolling fast, up to TRAP_RUN_MAX)
+        if st_ >= (TRAP_RUN if _TRAPSHORT else TRAP_RUN_MAX) + 64 and not p.onp:
             break
         n0 = len(events)
         p.step(k | (K_HOP if st_ in hops else 0))
@@ -26841,6 +26846,13 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0):
         if p.nfall != nf or p.nret or p.tout or p.mst == ST_SHATTER:
             return False, keys, i
         if p.goal or p.wp != w:
+            rc = getattr(p, "rcells", None)
+            here = (p.gx >> 12, p.gy >> 12)         # (the ball's CELL's floor, not its z: a ball sunk in water,
+            if not p.goal and rc is not None and w < len(rc) and not p.air and p._gc[here][3] != KIND_VOID \
+                    and max(abs(here[0] - rc[w][0][0]), abs(here[1] - rc[w][0][1])) > 1 \
+                    and abs(2 * p._gc[here][0] - rc[w][1]) > PLAN_LEVEL:    # is on it; a ball in the air or over a
+                                                                            # gap is judged where it lands)
+                return False, keys, i               # (SPEC.md 137.14.7.4.8: the way met from another LEVEL)
             return aim is None or bool(p.cksn >> aim[0] & 1), keys, i
         at = (p.gx >> 8, p.gy >> 8, p.gz >> 8)      # (the height too: a steel ball SINKING a deep water column,
                                                     # its ground point still, is not stuck - SPEC.md 137.14.7.4.3)
@@ -27077,6 +27089,9 @@ def _plan_stand(p, spent, s, pt, per):
 PLAN_RUNBACK = range(2, 42, 2)    # a RUN-UP's back-up lengths (SPEC.md 137.14.7.4.7), shortest first
 PLAN_RUNHOP = 48              # ...and the steps after it its Hop is tried on
 _NORUNUP = False              # the RUN-UPS' red arm (the selfcheck's `hopplan` item 9)
+PLAN_LEVEL = 12               # SPEC.md 137.14.7.4.8: px (1.5 units) between the ball and a way's floor that make
+                              # a far reach another LEVEL
+_PLAN_SCREENREACH = False     # SPEC.md 137.14.7.4.8's red arm: a leg taken where the screen-space reach test says
 
 
 def _plan_rev(k):
@@ -27180,7 +27195,7 @@ def route_plan(c, nohop=False, nohold=False):
     meet a table try the STANDS before the Hops.  nohop, nohold: the selfcheck's red arms (and _NOFLAG, the
     flag pass's, and _NOSTAND, the stands')"""
     memo = c.__dict__.setdefault("_hplan", {})     # (kept with the course, the compile cache's copy too;
-    key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP)   # by its identity and ball: a course edited is
+    key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH)   # by its identity and ball: a course edited is
     if key in memo:                                 # another)
         return memo[key]
     one = not nohold and any(q["kind"] == TT_K for q in c.props)    # (a TURNTABLE's course: ONE pass, every
@@ -27648,6 +27663,10 @@ def _plan_search(c, nohop, hold, flags=None, route=None):
     if route is not None:
         p0.route = list(route)
     p0.pswitch = _plan_switches(c, p0)              # (SPEC.md 137.14.7.4.7: the route's SWITCH ways)
+    # SPEC.md 137.14.7.4.8: the ways' WORLD cells - a leg is taken only with the ball beside its way's cell, not
+    # where 137.6's screen-space reach test meets the way from another level (LODE's pen under its hoist foot)
+    p0.rcells = [(tuple(t), 2 * p0._gc[tuple(t)][0]) for t, _ln in c.src.ways] \
+        if route is None and not _PLAN_SCREENREACH else None       # (each way's cell and its floor, px)
     spent = [0]
     w = PLAN_WATCH                                  # (SPEC.md 137.58.50: the Autopilot's watch - it reads, never steers)
     if w is not None:
