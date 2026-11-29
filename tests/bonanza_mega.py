@@ -375,14 +375,21 @@ def course_claims(what, b, pkg, hs, eq, k):
     ms = pkg.word("bz_mseg") if "bz_mseg" in pkg.sym else cs
     lc, lm = (b.lin(cs) if cs else None), (b.lin(ms) if ms else None)
     have = " ".join("%X" % x for x in bases)
+    # SPEC.md 137.37.16: a play course may sit the kit DICTIONARY's room (BZ_KIT_DPARA paragraphs) up its claim,
+    # kept when the heap could spare it - so its base is a claim's base or that many paragraphs past one (as
+    # bonanza_exit's claim leg)
+    dks = (0, 16 * BB.kit_dpara()) if k < BB.CRS_MAX else (0,)
+
+    def inb(x):
+        return x is not None and any(x - d in bases for d in dks)
     if crs_parts(k) == 3:                       # (the world part's selector a SEG_SUB inside the one claim)
-        want(cs and ms and lc != lm and lm in bases and lc not in bases
+        want(cs and ms and lc != lm and inb(lm) and lc not in bases
              and lc - lm == 16 * R.course_k(k).oplan["paras"][-1],       # (at the world part's paragraphs)
              "%s: the course's one part ([bz_mseg] %04Xh, at %s) a claim of the instance and its world "
              "part ([bz_cseg] %04Xh, at %s) inside it (SPEC.md 137.30.5, 137.30.12.5; its claims at %s)" % (
                  what, ms, "%X" % lm if lm is not None else "-", cs, "%X" % lc if lc is not None else "-", have))
     else:
-        want(cs and ms == cs and lc in bases, "%s: the course's one part ([bz_cseg] %04Xh, [bz_mseg] %04Xh, at "
+        want(cs and ms == cs and inb(lc), "%s: the course's one part ([bz_cseg] %04Xh, [bz_mseg] %04Xh, at "
              "%s) a claim of the instance (its claims at %s)" % (
                  what, cs, ms, "%X" % lc if lc is not None else "-", have))
 
