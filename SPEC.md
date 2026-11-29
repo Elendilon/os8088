@@ -267056,8 +267056,8 @@ and, for each `OBS` cell, scans the records for the one that owns it - the
 first whose anchor is the cell: a tube's or windmill's IN, a bumper's post,
 a lift's shaft - and appends `(the window's cell 0 - 8, the prop's index)` to
 **`bz_wol`** (a count and nine pairs), in the order the refill copies the
-cells (`bz_wrt`'s rows `s - 2` .. `s + 2`, each with `a` rising: NW, W, N,
-SW, C, NE, S, E, SE), which is the order step 5 tests the posts in (the
+cells (the grid's rows `s - 2` .. `s + 2`, each with `a` rising: NW, W, N,
+SW, C, NE, S, E, SE; `bz_wotab`), which is the order step 5 tests the posts in (the
 model's `Physics.WORDER`). **No prop's cell is SAFE** (the tool clears the
 flag on every `OBS` cell, as built: a respawn never lands in a drain, on a
 post or over a track). A refill is about one step in twenty
@@ -270792,6 +270792,47 @@ runs the instructions it ran, at the same price. `bz_step` +67 bytes. Proof: the
 state `bonanzaphys` compares, on `KEEP`'s and `MILL`'s demos, the four test
 courses' routes and the 86 replay scenarios (the lift, the posts, the cup,
 the tubes, the windmills, the pads and flags).
+
+**THE REFILL IS A WHOLE ONE, a row at a time (the 2026-11-28 speed pass).**
+`bz_fill` reads the window's nine cells from the grid at every refill and
+`bz_wtail` then runs the families' CELL, the rails, the centre's slopes and
+surface and `bz_wol`. The nine cells are five grid rows, `R - 2 .. R + 2`
+with `R` the centre's, runs of 1, 2, 3, 2, 1 cells consecutive in `k`: with
+`A = wx - wy - AMIN`, `K = A >> 1` and `P = A AND 1`, NW at `K`; W, N from
+`K - 1 + P`; SW, C, NE from `K - 1`; S, E from `K - 1 + P`; SE at `K`. A
+window wholly inside the grid (rows `R - 2 .. R + 2` and `k` `K - 1 .. K + 1`
+all the grid's) is copied a row at a time, `DS` the course and `ES` the
+package for the copy, two `MOVSW` a cell (no segment arithmetic: kern_mega's
+selectors swap as segments do); a window on the grid's rim is filled cell by
+cell in `bz_nbr`'s order, each tested against `NROWS` and `KW` and OPEN
+outside (`bz_fill.rim`). The grid's header is read where it is used:
+`bz_fr`, `bz_fnr`, `bz_fkw`, `bz_frt`, `bz_fka`, `bz_fdp` and the row table
+`bz_wrt` are gone.
+
+**No cell is kept from the window before.** Until this pass `bz_win9i`
+moved six cells inside `bz_nbr` and read three when the centre moved one
+cell (the 2026-11-15 pass), and a course with GUARD RAILS could not use it
+(137.35.1: a cell a refill walled must not move into the next window), so
+every shipped course with rails - all eight - refilled through the old
+`bz_fill`, 4.4k clocks of its own. `bz_win9i` is now the step's entry to the
+same whole refill (it keeps `ES` and nothing else; `bz_win9f` keeps every
+register but `AX`). A CELL hook that writes its cells both ways (137.12.3.7
+T11, 137.36 - 137.44) is still right and none may rely on a kept cell: the
+window is the grid's cells, then the hooks', then the rails'. The model's
+`_fill` is the same rule, so the guest's window is the model's at every
+refill on every course.
+
+`bz_owner`'s binary search runs on doubled indexes (the keys are words): no
+`push` / `shl` / `pop` a probe. MEASURED (MartyPC, `KEEP`'s demo, CGA, a
+refill, 137 of them): `bz_fill` and its nine cells REFILL_OLD -> REFILL_NEW
+clocks, `bz_owner` OWNER_OLD -> OWNER_NEW a search. The image REFILL_BYTES
+bytes, the bss -12. Proof: `bz_step` under unicorn against the model at
+every step, the window compared with the model's snapshot, on every shipped
+course's demo, the test routes, the 86 replay scenarios, the split and
+FIELD scenes (`bonanza_dsplit`, `bonanza_dfield`) and every family scene of
+`bonanza_phys --check`'s unicorn half (the knob courses without rails, where
+the refill was the six-and-three: ARCHES, TILT, TURNTABLE, WATER, SPIKES,
+GATE, GLASS).
 
 #### 137.13.9 The tidy items
 

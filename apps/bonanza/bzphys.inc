@@ -55,7 +55,7 @@
 ;   bz_ps       byte   bit 0 bz_wol not empty, bit 1 in a tube, bit 2 carried,
 ;                      bit 3 a SPLIT cell in the window (SPEC.md 137.24.7.6, D3)
 ;   bz_wol      19 bytes the window's OBS cells: a count, then (cell 0 - 8,
-;                      prop index) pairs in bz_wrt's order (bytes past the
+;                      prop index) pairs in bz_wotab's order (bytes past the
 ;                      count's pairs are stale)
 ;   bz_tube     byte   the tube in transit, its index + 1 (0 none); bz_tseg
 ;                      byte its segment; bz_tcnt word the steps left in it;
@@ -267,12 +267,6 @@ VAR bz_sgy,4                    ; is put back by its gvz)
 VAR bz_zq,2                     ; floor(start z / 64) quarter px, + 16 (the climb)
 VAR bz_tsx,2                    ; step 2's slopes of C, signed
 VAR bz_tsy,2
-VAR bz_fr,2                     ; bz_fill's grid row r; its copies of NROWS, KW,
-VAR bz_fnr,2                    ; ROWTAB; the centre's k and the rows s +- 1's
-VAR bz_fkw,2                    ; first k
-VAR bz_frt,2
-VAR bz_fka,2
-VAR bz_fdp,2
 VAR bz_kx,4                     ; (X0 - 8) << 8 and (Y0 - 13) << 8, 24.8: the
 VAR bz_ky,4                     ; projection's constants (bz_crshdr)
 VAR bz_nbr,36
@@ -420,7 +414,7 @@ bz_pinit:
     mov al, [bz_fhk]            ; SPEC.md 137.35.1: bz_fhk bit 7 (no family's)
     and al, 7fh                 ; the course's GUARD RAILS, GF_EDGE: every
     test ah, BZ_GF_EDGE         ; refill walls the railed edges (bz_wedge)
-    jz .wf3                     ; and is a whole one (bz_win9i)
+    jz .wf3                     ; (bz_wedge, at bz_wtail)
     or al, BZ_FH_EDGE
 .wf3:
     mov [bz_fhk], al
@@ -1359,7 +1353,7 @@ bz_step:
     mov al, [bz_pokd]           ; window round the ball's cell, whatever it was,
     mov word [bz_pokd], 0       ; and the drag's remainders zeroed after it
     push ax                     ; (bbcourse.Physics.poke, 137.16.3.1) - or a
-    call bz_win9f               ; family's REFILL REQUEST (bz_fref, 137.25.6.3):
+    call bz_win9i               ; family's REFILL REQUEST (bz_fref, 137.25.6.3):
     pop ax                      ; the refill alone
     or al, al
     jz .fref
@@ -2578,7 +2572,7 @@ bz_psync:
     ret
 
 ; bz_wolf - bz_wol rebuilt for the window just filled (bz_fill, a course with
-; props): its nine cells in bz_wrt's order - NW, W, N, SW, C, NE, S, E, SE, the
+; props): its nine cells in bz_wotab's order - NW, W, N, SW, C, NE, S, E, SE, the
 ; model's Physics.WORDER - and for each OBS cell the record that owns it
 ; (bz_owner), as a (cell 0 - 8, index) pair; then bz_ps.  Clobbers BX, CX,
 ; DX, SI, DI and AX.
@@ -2642,7 +2636,7 @@ bz_wolf:
 .none:
     mov [bz_wol], ah            ; (AH is 0)
     jmp bz_psync
-; the window's cells in bz_wrt's order: the cell 0 - 8, dx, dy, and its flags'
+; the window's cells by grid row, then k (the model's WORDER): the cell 0 - 8, dx, dy, and its flags'
 ; offset in bz_nbr
 bz_wotab:
     db 0, -1, -1, 3,  3, -1, 0, 15,  1, 0, -1, 7,  6, -1, 1, 27,  4, 0, 0, 19
@@ -2659,28 +2653,27 @@ bz_owner:
     push si                     ; equal ones first) for its LOWER BOUND - about
     xor bx, bx                  ; 7 compares for 100 props, not 100
     mov cl, [bz_nprop]
-    xor ch, ch                  ; [BX, CX) holds it
-.bs:
+    xor ch, ch
+    shl cx, 1                   ; [BX, CX) holds it, each TWICE an index (the
+.bs:                            ; keys are words)
     cmp bx, cx
     jae .lb
     mov si, bx
     add si, cx
-    shr si, 1                   ; the middle
-    push si
-    shl si, 1
+    shr si, 1
+    and si, 0fffeh              ; twice the middle
     cmp [bz_okey + si], dx
-    pop si
     jb .up
     mov cx, si
     jmp short .bs
 .up:
-    lea bx, [si + 1]
+    lea bx, [si + 2]
     jmp short .bs
 .lb:
+    mov si, bx
+    shr bx, 1
     cmp bl, [bz_nprop]
     jae .none
-    mov si, bx
-    shl si, 1
     cmp [bz_okey + si], dx
     jne .none
     mov al, [bz_oidx + bx]      ; AL the index, AH its kind
@@ -4396,208 +4389,60 @@ bz_smul:
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_win9i - bz_win9f for the step's own refills (its cell change, a post's
-; push, the fallback's undo): the centre moved AT MOST ONE CELL each way from
-; the window's (bz_nwin), so the six (or four) cells both windows hold are
-; MOVED inside bz_nbr and only the three (or five) new ones are read from the
-; grid - a move in wx first (a column), then one in wy (a row).  A window
-; entry is its own grid cell's four bytes and nothing else (or OPEN outside
-; the grid: the same two unsigned tests as bz_fill's, on the cell's own row
-; wx + wy - SMIN and its k (wx - wy - AMIN) >> 1), the grid is never written,
-; and bz_nbr always holds bz_nwin's window (bz_fill and this are its only
-; writers), so the result is bz_fill's, byte for byte; then bz_fill's own
-; tail (the slopes, the surface, bz_wol).  Any other move - a centre further
-; off, or a byte wx or wy that wrapped - is bz_fill itself.  bz_fnr, bz_fkw
-; and bz_frt are the course's, as its last bz_fill left them (bz_pinit's at
-; the least); bz_fr, bz_fka and bz_fdp, bz_fill's scratch, are not written.
-; ES = the course.  -> AX = bz_nwin.  Preserves ES and nothing else (bz_step's
-; three refills keep no register over it).
+; THE WINDOW'S REFILL (SPEC.md 137.10.7.1, 137.13.8).  bz_win9f - the window
+; round the ball's cell (wx, wy = the integer gu >> 4), refilled: preserves
+; all but AX and the flags.  bz_win9i - the same for the step's own refills
+; (its cell change, a post's push, the fallback's undo, a poke's or a family's
+; request): preserves ES and nothing else.  bz_fill - the window round AL =
+; wx, AH = wy: preserves ES and nothing else.  Each sets bz_nwin, bz_wgx,
+; bz_wgy (16 wx, 16 wy: what step 4's cell test compares), reads the nine
+; cells from the grid (OPEN outside it) and runs bz_wtail (the families' CELL,
+; the rails, the centre's slopes and surface, bz_wol).  -> AX = bz_nwin.
+; ES = the course.
+;
+; The nine cells are FIVE grid rows (137.10.4.3), R - 2 .. R + 2 with R the
+; centre's, each a run of 1, 2, 3, 2, 1 cells consecutive in k.  With
+; A = wx - wy - AMIN, K = A >> 1 the centre's k and P = A AND 1 (AMIN even):
+;     R - 2: NW at K            R - 1: W, N from K - 1 + P
+;     R:     SW, C, NE from K - 1
+;     R + 1: S, E from K - 1 + P            R + 2: SE at K
+; A window wholly inside the grid (rows R - 2 .. R + 2 and k K - 1 .. K + 1:
+; every window but one on the grid's rim) is copied a row at a time with DS
+; the course and ES ours, two MOVSW a cell; any other cell by cell in
+; bz_nbr's order, each tested against the grid (.rim).
+;
+; EVERY refill is a WHOLE one (SPEC.md 137.13.8): the window is the grid's
+; nine cells, then what the CELL hooks and the rails write over them - never
+; a cell kept from the window before.  (Until 2026-11-28 a one-cell move kept
+; six cells and read three, which a course with rails could not use: a cell
+; a refill walled must not move into the next window, 137.35.1.)
 ; -----------------------------------------------------------------------------
 %if BZ_FH_EDGE != 80h
- %error "bz_win9i and bz_wtail test bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 137.35.1)"
+ %error "bz_wtail tests bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 137.35.1)"
 %endif
-bz_win9i:
-    test byte [bz_fhk], 80h     ; (BZ_FH_EDGE) SPEC.md 137.35.1: a course with
-    jz .i0                      ; GUARD RAILS refills WHOLE - a cell a refill
-    jmp bz_win9f                ; walled is never moved into the next window
-.i0:
-    mov cl, 4
-    mov si, [bz_gx + 1]
-    and si, 0ff0h               ; SI = 16 wx, DI = 16 wy (bz_wgx, bz_wgy: wx
-    mov di, [bz_gy + 1]         ; and wy are the low BYTES of gu >> 4)
-    and di, 0ff0h
-    mov ax, di
-    shr ax, cl
-    mov ah, al
-    mov dx, si
-    shr dx, cl
-    mov al, dl                  ; AL = wx, AH = wy
-    mov bx, [bz_nwin]
-    mov dx, ax
-    sub dl, bl                  ; the move in wx: 0; 1 with no borrow; -1 with
-    jz .ty                      ; one - anything else is not a neighbour (a
-    sbb cl, cl                  ; byte that wrapped included)
-    or cl, 1
-    cmp dl, cl
-    jne .full
-.ty:
-    sub dh, bh                  ; ...and in wy
-    jz .go
-    sbb cl, cl
-    or cl, 1
-    cmp dh, cl
-    jne .full
-.go:
-    mov [bz_nwin], ax
-    mov [bz_wgx], si
-    mov [bz_wgy], di
-    mov bp, dx                  ; BP = the moves: wx's low, wy's high
-    mov cl, bh
-    xor ch, ch                  ; CX = the OLD wy: the column is read round
-    xor ah, ah                  ; (the new wx, the old wy)
-    mov dx, ax
-    mov si, [bz_goff]
-    add ax, cx
-    sub ax, [es:si + BZG_SMIN]  ; AX = R, that centre's grid row ...
-    sub dx, cx
-    sub dx, [es:si + BZG_AMIN]  ; ...DX = A: its k is A >> 1
-    mov bx, bp
-    or bl, bl
-    jz .ymv
-    js .west
-    mov si, bz_nbr + 4          ; EAST: cells 1 - 8 down one, then SE, E, NE
-    mov cx, 16                  ; read - (R + 2, A), (R + 1, A + 1), (R, A + 2)
-    call .shf
-    inc ax
-    inc ax
-    mov di, bz_nbr + BZN_SE
-    call .col
-    dec dx
-    dec dx
-    jmp short .ymv
-.west:
-    mov si, bz_nbr + 30         ; WEST: cells 0 - 7 up one, then SW, W, NW -
-    mov cx, 16                  ; (R, A - 2), (R - 1, A - 1), (R - 2, A)
-    call .shb
-    dec dx
-    dec dx
-    mov di, bz_nbr + BZN_SW
-    call .col
-    inc ax
-    inc ax
-.ymv:
-    mov bx, bp
-    or bh, bh
-    jz .done
-    js .north
-    mov si, bz_nbr + 12         ; SOUTH (R + 1, A - 1 the centre's): the rows
-    mov cx, 12                  ; up one, then SW, S, SE - from (R + 1, A - 3),
-    call .shf                   ; the row and A up one a cell
-    inc ax
-    sub dx, 3
-    mov di, bz_nbr + BZN_SW
-    jmp short .rowc
-.north:
-    mov si, bz_nbr + 22         ; NORTH (R - 1, A + 1): the rows down one,
-    mov cx, 12                  ; then NW, N, NE - from (R - 3, A + 1)
-    call .shb
-    sub ax, 3
-    inc dx
-    mov di, bz_nbr + BZN_NW
-.rowc:
-    call .cell
-    inc ax
-    inc dx
-    add di, 4
-    call .cell
-    inc ax
-    inc dx
-    add di, 4
-    call .cell
-.done:
-    jmp bz_wtail
-.full:
-    jmp bz_fill
-.col:                           ; three cells UP a column: the row down one,
-    call .cell                  ; A up one
-    dec ax
-    inc dx
-    sub di, 12
-    call .cell
-    dec ax
-    inc dx
-    sub di, 12
-.cell:                          ; [DI] = the grid's cell on row AX with A = DX,
-    cmp ax, [bz_fnr]            ; OPEN outside it (a negative row or k is
-    jae .open                   ; huge).  Preserves AX, DX, DI, BP.
-    mov si, dx
-    sar si, 1
-    cmp si, [bz_fkw]
-    jae .open
-    mov bx, ax
-    shl bx, 1
-    add bx, [bz_frt]
-    mov bx, [es:bx]             ; ROWTAB[r]: the row's first cell
-    shl si, 1
-    shl si, 1
-    mov cx, [es:bx + si]
-    mov [di], cx
-    mov cx, [es:bx + si + 2]
-    mov [di + 2], cx
-    ret
-.open:
-    mov word [di], BZ_ZOPEN     ; z0 -128, flat, VOID, no flags
-    mov word [di + 2], 0
-    ret
-.shf:                           ; CX words from SI DOWN to bz_nbr.  Preserve
-    mov di, bz_nbr              ; AX, DX, BP.
-    push es
-    push ds
-    pop es
-    rep movsw
-    pop es
-    ret
-.shb:                           ; CX words UP, the last from SI to bz_nbr + 34:
-    mov di, bz_nbr + 34         ; backwards, the direction flag set with the
-    push es                     ; interrupts off (no ISR meets it), and POPF
-    push ds                     ; puts both back
-    pop es
-    pushf
-    cli
-    std
-    rep movsw
-    popf
-    pop es
-    ret
-
-; -----------------------------------------------------------------------------
-; bz_win9f - the window round the ball's cell (wx, wy = the integer gu >> 4),
-; refilled.  bz_fill: the window round AL = wx, AH = wy.  Either sets bz_nwin,
-; bz_wgx, bz_wgy (16 wx, 16 wy: what step 4's cell test compares) and bz_tsx, bz_tsy (the
-; centre's slopes, sign-extended; 0 unless it is a plane floor, so step 2 reads
-; them as they are).  ES = the course.  Preserve all but AX and the flags.
-; -----------------------------------------------------------------------------
 bz_win9f:
-    push cx
-    mov ax, [bz_gx + 1]
-    mov cx, [bz_gy + 1]
-    shr ax, 1
-    shr ax, 1
-    shr ax, 1
-    shr ax, 1
-    shr cx, 1
-    shr cx, 1
-    shr cx, 1
-    shr cx, 1
-    mov ah, cl                  ; (both < 256)
-    pop cx
-bz_fill:
     push bx
     push cx
     push dx
     push si
     push di
     push bp
+    call bz_win9i
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    ret
+bz_win9i:
+    mov ax, [bz_gx + 1]
+    mov dx, [bz_gy + 1]
+    mov cl, 4
+    shr ax, cl
+    shr dx, cl
+    mov ah, dl                  ; (both < 256)
+bz_fill:
     mov [bz_nwin], ax
     mov bl, ah
     xor bh, bh
@@ -4609,88 +4454,129 @@ bz_fill:
     mov dx, bx
     shl dx, cl
     mov [bz_wgy], dx
-    ; The nine cells are FIVE grid rows (137.10.4.3): s - 2 .. s + 2, each a
-    ; run of 1, 2, 3, 2, 1 cells consecutive in k - so one ROWTAB read a row
-    ; (bz_wrt is the rows: the first cell's k against the centre's, the run,
-    ; the window cells).  A row or a k outside the grid is OPEN.
     mov di, [bz_goff]
-    mov cx, [es:di + BZG_NROWS]
-    mov [bz_fnr], cx
+    mov dx, ax
+    sub dx, bx
+    sub dx, [es:di + BZG_AMIN]  ; DX = A
+    add ax, bx
+    sub ax, [es:di + BZG_SMIN]  ; AX = R, the centre's grid row
+    mov bx, ax
+    dec bx
+    dec bx                      ; BX = R - 2: under NROWS - 4, unsigned, when
+    mov cx, [es:di + BZG_NROWS] ; the five rows are the grid's
+    sub cx, 4
+    jb .rim
+    cmp bx, cx
+    jae .rim
+    mov si, dx
+    sar si, 1
+    dec si                      ; SI = K - 1: under KW - 2 when the three k are
     mov cx, [es:di + BZG_KW]
-    mov [bz_fkw], cx
-    mov cx, [es:di + BZG_ROWTAB]
-    mov [bz_frt], cx
-    mov dx, ax
-    add dx, bx
-    sub dx, [es:di + BZG_SMIN]
-    dec dx
-    dec dx                      ; row s - 2's r (a negative r is huge)
-    mov [bz_fr], dx
-    sub ax, bx
-    sub ax, [es:di + BZG_AMIN]  ; a - AMIN: a's parity, AMIN even
-    mov cx, ax
-    and cx, 1
-    dec cx                      ; rows s +- 1 start at k - 1 for an even a, at
-    mov [bz_fdp], cx            ; k for an odd one
-    sar ax, 1
-    mov [bz_fka], ax            ; the centre's k
-    mov si, bz_wrt
-    mov cx, 5
-.row:
-    push cx
-    lodsw                       ; the first cell's k: 0, -1 or BZ_WRP (row s +- 1)
-    cmp ax, BZ_WRP
-    jne .dk
-    mov ax, [bz_fdp]
-.dk:
-    add ax, [bz_fka]
-    mov cx, ax
-    lodsw
-    xchg ax, cx                 ; CX = the run, AX = its first k
-    mov bx, [bz_fr]
-    cmp bx, [bz_fnr]
-    jb .rowin
-    mov ax, 8000h               ; a row outside the grid: every k "huge"
-    jmp short .cell
-.rowin:
+    sub cx, 2
+    jb .rim
+    cmp si, cx
+    jae .rim
     shl bx, 1
-    add bx, [bz_frt]
-    mov bx, [es:bx]             ; ROWTAB[r]: the row's first cell...
-    mov dx, ax
+    add bx, [es:di + BZG_ROWTAB] ; the course's BX: ROWTAB[R - 2]
+    shl si, 1
+    shl si, 1
+    mov cx, si                  ; CX = 4 (K - 1)
+    and dx, 1
     shl dx, 1
-    shl dx, 1
-    add bx, dx                  ; ...BX = the run's first
-.cell:
-    mov di, [si]                ; the window cell
-    inc si
-    inc si
-    cmp ax, [bz_fkw]
-    jae .open                   ; (a negative k is huge)
-    mov dx, [es:bx]
-    mov [di], dx
-    mov dx, [es:bx + 2]
-    mov [di + 2], dx
-    jmp short .next
-.open:
-    mov word [di], BZ_ZOPEN     ; z0 -128, flat, VOID, no flags
-    mov word [di + 2], 0
-.next:
-    add bx, 4
+    shl dx, 1                   ; DX = 4 P
+    push ds
+    push es
+    pop ds                      ; DS = the course, ES = ours, for the copy
+    pop es                      ; (the direction flag is clear: bz_pinit's)
+    mov si, [bx]                ; row R - 2: NW at K
+    add si, cx
+    add si, 4
+    mov di, bz_nbr + BZN_NW
+    movsw
+    movsw
+    mov si, [bx + 2]            ; row R - 1: W, N from K - 1 + P
+    add si, cx
+    add si, dx
+    mov di, bz_nbr + BZN_W
+    movsw
+    movsw
+    mov di, bz_nbr + BZN_N
+    movsw
+    movsw
+    mov si, [bx + 4]            ; row R: SW, C, NE from K - 1
+    add si, cx
+    mov di, bz_nbr + BZN_SW
+    movsw
+    movsw
+    mov di, bz_nbr + BZN_C
+    movsw
+    movsw
+    mov di, bz_nbr + BZN_NE
+    movsw
+    movsw
+    mov si, [bx + 6]            ; row R + 1: S, E from K - 1 + P
+    add si, cx
+    add si, dx
+    mov di, bz_nbr + BZN_S
+    movsw
+    movsw
+    mov di, bz_nbr + BZN_E
+    movsw
+    movsw
+    mov si, [bx + 8]            ; row R + 2: SE at K
+    add si, cx
+    add si, 4
+    mov di, bz_nbr + BZN_SE
+    movsw
+    movsw
+    push ds
+    push es
+    pop ds
+    pop es
+    jmp short bz_wtail
+.rim:                           ; a window on the grid's rim: AX = R, DX = A,
+    dec ax                      ; ES:DI the grid's header.  bz_nbr's order from
+    dec ax                      ; NW (row R - 2, a = A): along a line (row + 1,
+    mov si, bz_nbr              ; a + 1) a cell, and (row - 1, a - 3) from a
+    mov cl, 3                   ; line's last cell to the next line's first
+.rl:
+    mov ch, 3
+.rc:
+    cmp ax, [es:di + BZG_NROWS] ; OPEN outside the grid (a negative row or k
+    jae .ro                     ; is huge)
+    mov bx, dx
+    sar bx, 1
+    cmp bx, [es:di + BZG_KW]
+    jae .ro
+    shl bx, 1
+    shl bx, 1
+    mov bp, ax
+    shl bp, 1
+    add bp, [es:di + BZG_ROWTAB]
+    add bx, [es:bp]             ; ROWTAB[row] + 4 k: the cell
+    mov bp, [es:bx]
+    mov [si], bp
+    mov bp, [es:bx + 2]
+    jmp short .rs
+.ro:
+    mov word [si], BZ_ZOPEN     ; z0 -128, flat, VOID, no flags
+    xor bp, bp
+.rs:
+    mov [si + 2], bp
+    add si, 4
     inc ax
-    loop .cell
-    inc word [bz_fr]
-    pop cx
-    loop .row
-    call bz_wtail
-    pop bp
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    ret
-; bz_wtail - what a window owes after its nine cells (bz_fill's, bz_win9i's):
-; bz_tsx and bz_tsy, the centre's surface, bz_wol and bz_ps.  -> AX = bz_nwin.
+    inc dx
+    dec ch
+    jnz .rc
+    dec ax
+    dec ax
+    sub dx, 4
+    dec cl
+    jnz .rl
+; bz_wtail - what a window owes after its nine cells (bz_fill's): the
+; families' CELL and the rails, bz_tsx and bz_tsy (the centre's slopes,
+; sign-extended; 0 unless it is a plane floor, so step 2 reads them as they
+; are), the centre's surface, bz_wol and bz_ps.  -> AX = bz_nwin.
 ; Clobbers BX, CX, DX, SI, DI.
 bz_wtail:
     test byte [bz_fhk], BZ_FH_CELL | BZ_FH_ENTER | BZ_FH_EDGE ; wave 9 (137.25.6.3):
@@ -4985,22 +4871,11 @@ bz_surfset:
     mov cl, 3
     jmp bz_ramp
 
-; bz_fill's five grid rows, s - 2 .. s + 2: the first cell's k against the
-; centre's (BZ_WRP: -1 for an even a, 0 for an odd one), the run, and the
-; window cells in k order (a ascending)
-BZ_WRP      equ 1
-bz_wrt:
-    dw 0, 1, bz_nbr + BZN_NW                            ; s - 2: a
-    dw BZ_WRP, 2, bz_nbr + BZN_W, bz_nbr + BZN_N        ; s - 1: a - 1, a + 1
-    dw -1, 3, bz_nbr + BZN_SW, bz_nbr + BZN_C, bz_nbr + BZN_NE ; s: a - 2, a, a + 2
-    dw BZ_WRP, 2, bz_nbr + BZN_S, bz_nbr + BZN_E        ; s + 1: a - 1, a + 1
-    dw 0, 1, bz_nbr + BZN_SE                            ; s + 2: a
-
 ; -----------------------------------------------------------------------------
 ; bz_place - the ball on bz_safe's centre (16 wx + 8, 16 wy + 8) on its floor,
 ; at rest and grounded, the window filled round it (137.10.7.1, step 7).
 ; bz_placeat: on the cell AL = wx, AH = wy (wave 4's flag respawn).  ES =
-; the course.  Clobbers AX, BX, CX, DX, SI.
+; the course.  Clobbers AX, BX, CX, DX, SI, BP.
 ; -----------------------------------------------------------------------------
 bz_place:
     mov ax, [bz_safe]
@@ -5030,7 +4905,9 @@ bz_placeat:
     mov [bz_onp], al
     mov [bz_tcnt], ax
     pop ax
+    push di                     ; (bz_step's .resp keeps its counter in DI)
     call bz_fill
+    pop di
     mov si, bz_nbr + BZN_C
     mov dx, 0808h
     call bz_h4
