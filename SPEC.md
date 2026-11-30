@@ -296762,6 +296762,20 @@ form, read off `low`) and its TIP (a new `tip` form) unioned with the grid's
 base, and a membrane's near VOID (GLASS's `void` form); `_hack noforms` is the
 control (item 6).
 
+##### 137.38.4.1 A spike beside a lower floor is a warning (the owner, 2026-11-30)
+
+*"We need to stop refusing things that don't actually break."* A spiked cell beside a FLOOR or GOAL whose shared
+edge is lower than the spikes' base was refused, because rubber and glass rolling on from it climb onto the spike
+floor (half a unit under the base) without the landing that kills: they cross the spikes unharmed. Nothing breaks.
+It is a hole in the hazard, the author's to judge. On KEEP the owner put popspikes against a see-saw's end: in its
+low pose the ball crosses them, in its level or high pose it drops onto them and dies.
+
+- **The rule:** a warning of kind `spikebase` (`_sp_check` through `_visual`), with the same words and "they cross
+  them unharmed" added. `accept spikebase` keeps it; a `strict` course or `--strict` refuses it as any warning.
+  The other spike refusals (a spiked cell beside water, spikes on a surface that is not NORMAL) stay refusals.
+- **The check** is `--selfcheck` section `spike`. It runs strict, so its "lower than its base" case is refused by
+  the warning's words as before.
+
 #### 137.38.5 The art and rubber's POP (BUILT; LOOKED AT in the tool's previews, both cards)
 
 - **Spikes**: white blades 5 rows tall outlined black, each on a black foot,
