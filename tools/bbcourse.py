@@ -3676,7 +3676,11 @@ def _parse_text(text, fname="<course>"):
                 raise CourseError("%s: float takes a shape and nothing else" % where)
             tiles, _half, i = _shape_h(toks, 1, where, halves=False)
             depth = FACE8
-            if i + 2 == len(toks) and toks[i] == ('w', "thick"):
+            if i + 2 == len(toks) and toks[i] == ('w', "thick") and toks[i + 1] == ('w', "ground"):
+                # SPEC.md 137.27.2.4: `float <shape> thick ground` - cells an EARLIER float floats go on down to
+                # the ground plane again (a tower under a floating castle)
+                depth, i = None, i + 2
+            elif i + 2 == len(toks) and toks[i] == ('w', "thick"):
                 # EXPLORATORY (SPEC.md 137.27.2.1): `float <shape> thick <units>` - a BRIDGE slab, its faces
                 # over the void that deep (a quarter unit, 2 px, to 3 units) instead of 3 units
                 try:
@@ -9495,13 +9499,53 @@ def drawn_void_faces(tiles, props, hack=None):
     return void_face_cells({k: v for k, v in tiles.items() if k not in undrawn} if undrawn else tiles)
 
 
+def grounded_stranded(src):
+    """SPEC.md 137.27.2.4: the `float ... thick ground` statements none of whose cells an EARLIER float floats -
+    they ground nothing - as [(cells, line)]"""
+    seen, out = set(), []
+    for fcells, fln, d in src.floats:
+        if d is None:
+            if not fcells & seen:
+                out.append((fcells, fln))
+            seen -= fcells
+        else:
+            seen |= fcells
+    return out
+
+
 def float_stranded(src, tiles, props, hack=None):
     """SPEC.md 137.27.2, 137.58.38: the `float` statements that float nothing - no cell of the shape hangs a face
     over the void, the picture drawn as compile_course draws it (a glass tile's, a membrane's and a turntable's
     cells undrawn) - as [(cells, line)] in file order. compile_course refuses the first; the course builder asks
     after every edit, so that a float left with no floor edge over the void goes with the floor"""
     vface = drawn_void_faces(tiles, props, hack)
-    return [(fcells, fln) for fcells, fln, _d in src.floats if not fcells & vface]
+    allf = set()
+    for fcells, _fln, _d in src.floats:
+        if _d is not None:
+            allf |= set(fcells)
+    out = []
+    for fcells, fln, _d in src.floats:
+        if _d is None:                                  # (`thick ground`, 137.27.2.4: grounded_stranded asks)
+            continue
+        if fcells & vface:
+            continue
+        if not _FL_NOBEHIND and _faces_behind_float(tiles, fcells, allf - set(fcells)):
+            continue                                # (SPEC.md 137.27.2.3: its face behind a floating neighbour hangs)
+        out.append((fcells, fln))
+    return out
+
+
+def _faces_behind_float(tiles, cells, others):
+    """SPEC.md 137.27.2.3: does a cell of CELLS have a front face (sw or se) against a cell of OTHERS - a floating
+    cell, which the face goes on down past (137.27.2.2), so a `float` on it sets how far"""
+    for _k, (wx, wy), _t, _h, _s, _e, faces in _cell_faces(tiles):
+        if (wx, wy) not in cells:
+            continue
+        for f in faces:
+            n = (wx, wy + 1) if f[5] == "sw" else (wx + 1, wy) if f[5] == "se" else None
+            if n in others and f[4] is not None:
+                return True
+    return False
 
 
 GROUND_AUTO = object()          # draw_ops' default: the ground plane of the tiles it is given
@@ -14910,7 +14954,16 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     if stranded:
         raise CourseError("%s:%d: float floats nothing: no cell of its shape hangs a face over the void "
                           "(SPEC.md 137.27.2)" % (fname, stranded[0][1]))
+    gstr = grounded_stranded(src)
+    if gstr:
+        raise CourseError("%s:%d: float ... thick ground grounds nothing: no cell of its shape is floated by a float "
+                          "above it (SPEC.md 137.27.2.4)" % (fname, gstr[0][1]))
     for fcells, fln, fdep in src.floats:
+        if fdep is None:                            # (SPEC.md 137.27.2.4: `thick ground` - to the ground again)
+            for c_ in fcells:
+                floats.pop(c_, None)
+            bridges -= fcells
+            continue
         floats.update((c_, fdep) for c_ in fcells)     # (a later statement's depth wins)
         bridges = (bridges | fcells) if fdep != FACE8 else (bridges - fcells)
     for tb in src.tubes:                            # SPEC.md 137.12.3.5: a tube's `column <units>` - its body
@@ -33882,6 +33935,37 @@ def _w9_checks(res):
     res.append(("2 a vanishing crack on a grounded corner compiles (137.27.2.2: the face behind it already hangs "
                 "down); the red arm, the face stopped at its top, is refused as before: %s" % got,
                 got == ["compiled", "refused"]))
+    # SPEC.md 137.27.2.3: a half tile whose only front face stands behind a FLOATING neighbour floats something
+    # (that face hangs down by its own rule, 137.27.2.2), so its `float` is not "floats nothing" (KEEP's 21, 46)
+    hf_ = _W9B + ("floor rect 4 8 6 9 flat 4\nfloat rect 4 8 6 9 thick 0.25\nfloor half right tile 6 8 flat 4\n"
+                  "floor rect 7 8 9 9 flat 4\nfloat rect 7 8 9 9 thick 0.25\nfloat tile 6 8 thick 0.25\n")
+    got = []
+    for red in (False, True):
+        _FL_NOBEHIND = red
+        try:
+            compile_course(hf_, fname="<a half tile behind a floating cell>", occluders=False)
+            got.append("compiled")
+        except CourseError as e:
+            got.append("refused" if "float floats nothing" in str(e) else str(e))
+        finally:
+            _FL_NOBEHIND = False
+    res.append(("2 a float on a half tile whose face hangs behind a floating neighbour compiles (137.27.2.3); "
+                "under the red arm it floats nothing: %s" % got, got == ["compiled", "refused"]))
+    # SPEC.md 137.27.2.4: `float <shape> thick ground` takes cells an earlier float floats back to the ground
+    # (a tower under a floating castle), and is refused when no earlier float floats any of them
+    tg_ = _W9B + "float rect 4 4 17 8\n"
+    got = []
+    for add in ("", "float rect 12 4 17 8 thick ground\n"):
+        c_ = compile_course(tg_ + add, fname="<a castle float, a tower grounded>", occluders=False)
+        got.append(sorted({c for c in c_.floats if c[0] >= 12}))
+    try:
+        compile_course(_W9B + "float rect 12 4 17 8 thick ground\n", fname="<grounds nothing>", occluders=False)
+        gmsg = "compiled"
+    except CourseError as e:
+        gmsg = str(e)
+    res.append(("2 `float ... thick ground` grounds the cells an earlier float floats (%d floating, then %d), "
+                "and with no float above it is refused: %s" % (len(got[0]), len(got[1]), gmsg[-70:]),
+                len(got[0]) == 20 and got[1] == [] and "grounds nothing" in gmsg))
     # GROUP LANES (SPEC.md 137.32.9): the cap's refusal (a control: the cap lowered under a pair's 12 poses),
     # and every group lane's every pose, read back out of the PART, equal to the overlay of its members' own
     # marks at the poses its class maps give - over the bare picture, in painter's order
