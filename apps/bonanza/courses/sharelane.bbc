@@ -1,0 +1,15 @@
+# SHARE - a test course for SPEC.md 137.32.12: a timed see-saw with a popspike right against its end, their
+# lanes sharing blocks (KEEP's room, reduced)
+course SHARE "Shared Lanes"
+music fairway
+width 128
+origin 384
+ball rubber
+uses seesaw spike
+
+floor rect 6 6 14 10 flat 2
+seesaw 9 10 13 11 along x pivot 2 rest + period 128 flat 16
+floor rect 6 11 14 15 flat 2
+prop popspikes 9 9 period 128 on 64 seed 0
+start 7 7
+goal tile 12 13 flat 2

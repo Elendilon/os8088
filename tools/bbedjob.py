@@ -776,6 +776,10 @@ def course_stats(c):
         rows.append(_row("budget", "Size budget", "LZ4 %s of %s for a %d s target (1.5x: %s; reported, never "
                          "refused)" % (_fmt(lz4), _fmt(B.budget(c.target)), c.target, _fmt(cap)), lz4,
                          B.budget(c.target)))
+    # SHARED LANES (SPEC.md 137.58.69): what the group lanes cost against their props' own lanes apart
+    sh = getattr(c, "shared", None)
+    rows.append(_row("shared", "Shared lanes", B.shared_line(sh)[len("shared lanes: "):] if sh else
+                     "none (no two props' lanes share a block)", sh["extra"] if sh else 0))
     # TIME
     if c.limit:
         t = "limit %d s" % c.limit
@@ -789,8 +793,9 @@ def course_stats(c):
     elif c.target:
         rows.append(_row("time", "Time", "target %d s" % c.target))
     near = [r["label"] for r in rows if r["near"]]
-    summary = "%s records, %d masks, %s blocks; %s bytes in RAM, %s on the floppy%s%s" % (
+    summary = "%s records, %d masks, %s blocks; %s bytes in RAM, %s on the floppy%s%s%s" % (
         _fmt(ship), nm, _fmt(nb), _fmt(len(c.cga) * len(sheets or [0]) + len(c.wcga or b"")), _fmt(lzb),
+        "; shared lanes %+d bytes" % sh["extra"] if sh else "",
         "; past: " + ", ".join(a["name"] for a in above) if above else "",
         "; near or over a bound: " + ", ".join(near) if near else "")
     return {"rows": rows, "above": above, "summary": summary}

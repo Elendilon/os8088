@@ -294151,6 +294151,155 @@ along the group lab's three wide cracks - each cracked and broke on its own,
 the shared lanes through poses up to 15 of 16, solid rims and no specks,
 the drawn pose within one frame of the true one, and a fall restoring all
 three.
+#### 137.32.12 Shared lanes: any animated prop, and every lane sized to what it changes (the owner, 2026-11-30)
+
+*The owner's course KEEP: a `prop popspikes` right against a timed see-saw's end was refused - "the see-saw's
+picture changes in block (column 73, row 24), another prop's lane" - and "the spike beside the see-saw lift is
+the whole challenge of the room, so solve it ... make it generic enough we don't just hit this with the next
+prop."* Three decisions, in this order: the builder's play-only compile takes the game's alignment (137.37.6.1,
+137.58.68); a lane claims only the blocks its poses change (137.32.12.1); and any animated prop whose lane would
+share a block with another's joins a GROUP (137.32.12.2 - .5). The cost is on the course's stats (137.58.69).
+
+| question | answer |
+|---|---|
+| a fixed-size lane | **sized to what it changes**: the smallest rectangle of the blocks its poses change (137.32.12.1). A rectangle still - the guest's lane is one - so the guest is unchanged |
+| who may be a member | **any family element** whose family meets 137.32.12.2's three conditions: every family whose elements draw a lane of their own but the probe and the rotor |
+| the see-saw | a member: a see-saw lane that shares a block with another prop's lane is a group member (137.32.12.3); its plate stays a plate |
+| two lanes changing the SAME pixel | drawn by DEPTH, not painter's order alone (137.32.12.4): the plate's pose is the picture itself, and a prop's art shows where that pose's depth is at or behind its cell - a popspike's blades hidden by the raised plate appear when it tips away |
+| the caps | **unchanged** (137.32.1: members a lane 4, poses a member 4, a lane's poses 64, lanes an element is in 8): a see-saw member has 3 poses, a popspike 2, so the case is 6 poses a lane; nothing forced a change |
+| the guest | `bz_fmark`'s member branch and `bz_ltrue`'s GROUP case as they were; the SEE-SAW part's `tl_mark` walks past `bz_lr1` (137.32.12.3): **-12 bytes** of that part, no resident byte (137.32.12.6) |
+| a course with no share | byte-identical to a compile without this section - except that lanes are now sized to their change (137.32.12.6 lists which shipped parts moved and why) |
+
+##### 137.32.12.1 Lanes sized to what they change (`lane_shrink`)
+
+Until now a lane was built on its kind's FIXED rectangle: a popspike's, a crack's, a boost pad's, a plate's,
+a drawbridge's and a ripple's 2 x 2 blocks round its top's centre (137.25.18), a glass tile's 2 x 3, a gate's
+bars' bounds, a turntable cell's (`tt_lane_rect`), a rotor's 3 x 3 round its hub, and a pennant's, a fan's, a
+magnet's or a membrane's bounds of its art. A lane claimed every block of it whether it changed there or not:
+KEEP's popspike claimed block (73, 24) and changed **0 px** in it.
+
+**The rule** (`lane_shrink`, after every prop's lane is built and before the see-saws' are cut): a block of a
+lane CHANGES when its marks there (137.32.3 item 3: the set of (x, y, ink)) are not the same in every pose -
+or, on a course with a see-saw, when its unclipped art there (`raw`, 137.32.12.4) differs among the poses at a
+pixel some plate's pose redraws. The lane keeps the smallest rectangle holding every block that changes; its
+marks in the blocks it lets go are the same in every pose, so they are painted into the picture (pose 0's) and
+leave the poses. A lane no pose changes keeps its rectangle. Not cut: a vanishing crack and its companion
+(137.25.18.1: their two rectangles are their shared byte's design), and a lane with per-pose depth (`st`, a
+rotor's negative control). Every lane drawn in every pose is the same picture as before (`--selfcheck`'s
+`w9`: every lane element at every pose over the whole picture, with and without, on a course of five fixed
+lanes - 18 blocks against 22). `_hack noshrink` is the control.
+
+The guest assumes no kind's lane size: no family part reads +8 - +15 (only `bz_fmark`'s member list, and
+the engine's lane paths read the rectangle generically - `grep BZP_L apps/bonanza`), so nothing in the guest
+moved.
+
+##### 137.32.12.2 Who may be a member
+
+A family element may be a group member when its family's part meets three conditions, all on the part's code:
+
+1. **Its POSE hook answers from the element** - BX the element's index, any record, not only a lane's - and in
+   at most `GRP_QMAX` (4) poses. `bz_ltrue`'s GROUP case calls it for each member through `bz_fone`.
+2. **It marks a pose change only through `bz_fmark`** (137.25.6.3), BX the element: a member's call marks its
+   group lanes. A part that decides a mark itself against the walk's slice must let a `GRP` record through
+   (WIND's `wd_vis`).
+3. **Any walk over its elements covers its records**: `bz_nprop`, or its own list (`bz_flist`,
+   137.25.6.10), never `bz_nlane` - a member is not a lane - and never ending at the first index past
+   `bz_lr1` or the first record that is not a lane.
+
+A family that meets them carries `"group": True` in its row of `FAMILIES` (the row's flag is not in its FAMV:
+no course's identity moves). **Members now** - GLASS (crack, glass tile), WIND (fan, wisp), SPIKES (popspike,
+membrane), SWITCHES and GATES (plate, key, gate, bridge, art lane), as before, and since this section BOOST (its
+flash), MAGNETS (the wiggle), WATER (a ripple), the TURNTABLE (a cell's warning and gap), PICKUPS (an icon),
+THE LIFE (its heart) and THE SEE-SAW (a lane record, 137.32.12.3) - each was checked against the three: boost,
+magnet and turntable have no RESET and mark through `bz_fmark`; water's, pickups' and the life's RESET walk
+their list or `bz_nprop`; every POSE reads the element's own record, state bit or slot.
+
+**Not members**, and why: the PROBE (test-only: its RESET walks `bz_nlane`); a ROTOR's, a POST's, a FLAG's,
+a CLOCK's and a SIGN's lanes (engine kinds below `BZ_FK0`: `bz_ltrue` reads their per-lane tables -
+`bz_lnext`, `bz_pkick`, `bz_lhold`, the digit tables - by the LANE's index, which a member does not have);
+SPRINGS, TUBES and the ARCHWAY have no lane. A vanishing crack still never groups (137.25.18.1). Those still
+refuse: *"two lanes share blocks: ... a bumper's lane never joins a group"*.
+
+##### 137.32.12.3 The see-saw as a member
+
+- **The cut** (`tl_lanes`, 137.42.5.1): the plate's changed blocks are cut keeping off every other prop's lane's
+  blocks EXCEPT those the plate itself changes - the blocks it must share - so a lane holds no other prop's
+  block it need not (a needless share is a group's bytes); only where that leaves a changed block no lane can
+  hold does the cut fall back to keeping off the other see-saws' lanes alone. A lane that then shares a block
+  is handed to `group_lanes` - never refused. Two SEE-SAWS' lanes sharing a block are still refused (*"keep
+  the plates apart"*): their posed occluders would meet (137.42.15).
+- **The member** is the see-saw LANE record (kind 81), as a crack is: flag `GRP`, +8 - +15 its group lanes,
+  +18 its plate, +20 0 (no toggles: it has no pose maps). Its POSE hook (`tl_pose`) reads its plate's byte
+  through +18, whatever record it is. `read_part` takes a see-saw lane record that is a member (no lane, its
+  group list, +20 0) and refuses one that is neither.
+- **The order**: a member is a non-lane record, and the see-saw part's walks rely on the slot's list being
+  lanes, then plates (`tl_pnext` reads plates from the END to the first lane; `tl_mark` from the start).
+  So on a course with a see-saw member every plate is put after every other non-lane record (the archway
+  cells still last) - the list is then lanes, members, plates. A course with none keeps its order.
+- **`tl_mark`** walked the lanes from the start and STOPPED at the first index at or past `bz_lr1`: a member
+  is past every lane, so it was never reached. It now walks to the first plate and leaves the slice to
+  `bz_fmark` (137.19.10 item 11 is unchanged: a lane outside the slice is never marked). Red `tlmarklr`
+  (137.32.12.5).
+- **Per-pose occluders** (137.42.15): a posed block's records follow the drawn pose of the plate's lane
+  that holds it, else its nearest - and a member is not a lane, so a block inside a group lane follows the
+  plate's nearest OWN lane, which commits on its own frame: for a frame the records can be the other pose's
+  (as a block no lane holds already was). A see-saw ALL of whose lanes are members is refused: *"every lane of
+  the see-saw shares blocks with another prop's: its posed occluders have no lane of its own to follow"*.
+- **The model** (`TiltFamily.pose`) reads `tlp` of any see-saw lane record; `fpose` sums a group's members as
+  before. The bounds (`_tilt_chg`) count a plate's own lanes; a group lane is a SLOW lane (137.32.7).
+
+##### 137.32.12.4 Two lanes changing the same pixel: the composition by depth
+
+137.32.3 item 6 drew a group lane's pose as every member's marks over the bare region in painter's order -
+right for marks painted on tiles (two cracks), wrong for a see-saw, whose pose is not paint over the picture
+but the picture itself redrawn: where its end goes DOWN it uncovers what was behind it, and painter's order
+would lay its uncovered floor over a popspike's blades. So (`group_pix`):
+
+- a see-saw member (`under`) lays its pose's marks - the picture in that pose - and its `dep`: the row `s`
+  that pose's render draws at every pixel where its ink OR depth differs from rest (`tl_changes`);
+- then each other member in painter's order: a mark is drawn unless the depth a see-saw member now draws there
+  is in front of the member's cell (`s` > wx + wy - the plate risen over it); and where a see-saw's pose draws a
+  depth at or behind the cell, the member's UNCLIPPED art (`raw`: a popspike's blades, all of them, before the
+  rest picture's clip) is drawn too - what the plate at rest hid and the tipped plate shows.
+
+A member's CLASS (137.32.3 item 5) is then its marks, its `raw` at the pixels a see-saw redraws and its `dep`,
+so a pose that looks the same at rest but differs once the plate moves is its own class. A group with no
+see-saw member composes exactly as before (painter's order), so every shipped group is unchanged. Today a
+POPSPIKE gives its `raw`; any other member is drawn as its clip at rest left it (correct wherever the plate
+does not uncover it; a member whose art the plate uncovers gives its `raw` the same way - one dict at its lane).
+
+##### 137.32.12.5 The proofs
+
+- `--selfcheck --only w9` (`_shared_checks`): on SHARE (`apps/bonanza/courses/sharelane.bbc`, a test course in
+  no build: a timed 4-cell see-saw, a popspike against its end) - the play-only and the full compile at one
+  Y0 and the same lanes; a group of the see-saw's lane and the popspike, the member record before every plate;
+  **every pose of the group lane equal to the whole picture drawn again** (`group_oracle`: the shipped picture
+  with the plate's pose laid from its own render and the popspike's blades drawn afresh where that depth is at
+  or behind its cell - not group_pix's path), with **7 pixels both members change, each the spike's in one pose
+  and the plate's in another**; red `painter` (`_GRP_PAINTER`, the overlay in painter's order without depth)
+  differs. And lanes sized to their change: five fixed lanes, every pose the same picture, 18 blocks for 22.
+  The refusal kept: *"a wide crack sharing blocks with a post"* (a pickup's icon, the old case, groups now).
+  `--only wind`'s gusting blower (137.34.15) took a region of 16 10 - 18 11 for 16 10 - 20 11: sized to what
+  they change, the fan's and the wisp's lanes over the old region no longer share a block, so it grouped nothing
+  (the row went red on its "0 group lanes"); over the new one they group as before.
+- `tests/bonanza_phys.py --share` (and `--check`, which runs it beside the see-saw's scenes): SHARE under unicorn,
+  300 steps with the ball at rest while the plate swings and the spike pops on their clocks - the guest's
+  `bz_step`, its group lanes' `bz_ltrue` and their marks against the model every step; red `tlmarklr` (`tl_mark`
+  ending its walk at `bz_lr1` again) goes red with *"never drawn"*.
+
+##### 137.32.12.6 What it costs (MEASURED against `d37a5e861`, the same build number)
+
+| | MEASURED |
+|---|---|
+| `bonanza.bin` | 53,739 -> **53,739 (+0)**, bss 9,756 -> 9,756: no resident code moved (`bz_fmark` and `bz_ltrue` as they were); the bytes that differ are `bzcourse.inc`'s course identities and the pathway's claim, which follow the parts below |
+| the SEE-SAW part (`bzf-seesaw.bin`, resident in the bundle) | 1,082 -> **1,070 (-12)**: `tl_mark`'s two slice tests gone; the bundle 36,576 -> 36,560 |
+| every other family part | byte-identical |
+| a group with a see-saw member, a walk | `bz_ltrue`'s GROUP case as 137.32.10 measured it (about 2,100 clk a member); `tl_mark` now calls `bz_fmark` for a lane outside the slice too (a far call and a record read, about 100 clk, only on a plate's pose CHANGE) |
+| shipped course parts that moved - **every one by 137.32.12.1 alone** (each compiled again with `_hack noshrink` is byte-identical to the base's BZ<K>.BIN) | MILL `BZ2` 72,330 -> 72,234 (-96; 8 lanes, 32 -> 16 blocks; LZB 16,580 -> 16,524), PLAYGROUND `BZ5` 76,151 -> 75,975 (-176; 4 lanes, 32 -> 8 blocks; LZB 16,620 -> 16,550), KITE `BZ8` 57,661 -> 57,469 (-192; 7 lanes, 44 -> 18 blocks; LZB 11,713 -> 11,620), KEEP `BZ10` 51,337 -> 51,193 (-144; 13 lanes, 52 -> 26 blocks; LZB 14,120 -> 14,022), CASTL `BZ11` 60,061 -> 60,045 (-16; 1 lane, 4 -> 2 blocks; LZB 13,318 -> 13,312), the pathway `BZPATH` 35,711 -> 35,199 (-512; LZB 10,456 -> 10,386). FIRST, DOWN, MOON, PEAK, ROLL, HOP, LODE and the title byte-identical |
+| the demos | the shipped demo streams `BZD*.BIN` of CASTL, KEEP, KITE, MILL and PLAYGROUND carry their course's identity and move with it (same lengths); PLAYGROUND's authored `playground.bzd` re-stamped by `bbcourse.py author` - its `ident` line alone (8B16 -> 4CE7), every run the same, as 137.37.15's re-cut did |
+| `bonanza360.img` | 223 -> **222** of 354 clusters |
+| no shipped course has a share | so no shipped part has a see-saw member; PLAYGROUND's group lab (137.32.8) shows on its part line as `shared lanes: 2 groups (6 lanes, 5 members), +734 bytes (+10 blocks)` |
+
 ### 137.33 MAGNETS, a family (the owner's design, 2026-11-17; BUILT on `bb-magnet`)
 
 The props plan's P2 ([BOUNCE-BONANZA-PROPS.md](docs/plans/BOUNCE-BONANZA-PROPS.md)).
@@ -296162,6 +296311,15 @@ A course over the 4-a-block (since 2026-11-22 the window's price) or the
 128-a-row bound at the kit's alignment is REFUSED, and edited (137.11.4.2). PREDICTED (the report's section 4):
 every course but BENCH already ships at 4 (mod 8), so only BENCH changes.
 
+##### 137.37.6.1 A compile with no occluders takes the alignment too (the owner, 2026-11-30)
+
+*"A compile with no occluders keeps +0"* (137.37.6, above) is withdrawn: it was a leftover of the Y0 search,
+and it made the builder's play-only compile (137.58.16.1, Test Roll) draw its picture 4 px off the game's on a
+course whose least Y0 was not 4 (mod 8) - KEEP's -80 against -76 - so its blocks formed differently, and a
+lane refusal the game's compile would make was a different refusal there (KEEP's block row 23 against 24).
+Every compile of a play course now takes `(KIT_Y0 - Y0) mod 8`; `_hack y0add` still pins one. The shipped parts
+are occluder compiles and do not move. The builder's side is 137.58.68.
+
 #### 137.37.7 The tool
 
 - `kit_load`, `kit_check`, `kit_part`, `kit_order`, `kit_ref` and
@@ -296864,6 +297022,14 @@ low pose the ball crosses them, in its level or high pose it drops onto them and
   two to translate one table, so the Hercules needs nothing. The stored BZB3
   keeps the three literal (as glass's shatter). **No resident change**: the
   sprite reads entry k of the ball's own part.
+
+##### 137.38.5.1 A popspike's lane: sized to its blades, and its blades unclipped (the owner, 2026-11-30)
+
+A popspike's lane was the 2 x 2 blocks round its top's centre whatever its blades changed; it is now the
+smallest rectangle of the blocks they change (137.32.12.1) - against a see-saw's end that is what lets KEEP's
+spike stand at (25, 19). The lane also carries its blades UNCLIPPED (`raw`, pose 1: every blade pixel of the
+2 x 2, before the rest picture's `s <= wx + wy` clip), so in a group with a see-saw the blades the raised plate
+hid at rest appear when it tips away (137.32.12.4). The element, its record and its part are unchanged.
 
 #### 137.38.6 What it costs (MEASURED: `make bonanza`, against `250fd0933`)
 
@@ -298182,6 +298348,16 @@ The fulcrum (`tilt_post_pix`): a wedge 12 px tall, 3 px wide at the apex and
 apex at the FLAT plate's underside (`TL_THICK` = 4 px under PZ); a 'post' op
 keyed just before the plate's pivot cell (`tilt_ops`). `_hack notiltpost` is
 its control.
+
+##### 137.42.5.1 A see-saw's lanes may share a block (the owner, 2026-11-30)
+
+*"keep the lanes apart"* against another PROP's lane is gone: the plate's changed blocks are cut keeping off
+every other prop's lane's blocks but those it changes itself, and a lane that shares one joins a GROUP with that
+prop's (137.32.12.3: the see-saw lane record a member, the composition by depth, 137.32.12.4). Two see-saws'
+lanes on one block are still refused - *"another see-saw's lane: keep the plates apart"* - as their posed
+occluders are (137.42.15). The changed pixels are found once (`tl_changes`, the pose renders' inks and depths)
+before any lane is sized (137.32.12.1 asks where a plate redraws), and kept on the compile (`c.tl_chg`) for
+`--selfcheck`'s oracle.
 
 #### 137.42.6 The reach and the refusals
 
@@ -304072,3 +304248,47 @@ The *Hangs down* box looked only for a `float` over exactly the piece's shape. A
 - **The check.** On KEEP, under Xvfb, each of the three towers shows *3 units*, then *to the ground* after the
   pick, with a `thick ground` line each and the course laid out. The picture was looked at: the towers stand
   down past the castle.
+#### 137.58.68 The builder's play-only compile draws at the game's alignment (the owner, 2026-11-30)
+
+The builder's PLAY-ONLY compile (137.58.16.1: Test Roll, the picture job, the Kit overlay's first compile) left
+`Y0` at the least that holds the footprints, where the game's compile adds `(KIT_Y0 - Y0) mod 8` (137.37.6). On
+the owner's KEEP the two were -80 and -76: the blocks formed 4 px apart, so a lane the game's compile would
+refuse in block row 24 was refused in row 23 in the builder, and the shared block's counts were different
+again (the see-saw 3 px and the spike 12 there, against 24 and 0). **The play-only compile now takes the same
+alignment** (137.37.6.1), so the builder's pictures, lanes and refusals are the game's. What Physics reads was
+already the same (137.58.16.1): no world coordinate depends on Y0.
+
+**The callers with no occluders** (`grep occluders=False tools tests`): the selfcheck's grids and flats (physics
+and reach, which read world coordinates: unmoved), `bbplay.compile_play`, `bbedjob`'s picture and Kit
+compiles. The Kit overlay (137.58.52.2) compiled the course a second time at the kit's alignment when the
+picture's was not it; that second compile no longer happens - its `dy` is 0 - and `tests/unit/t_bbedit.py` item
+28 now asserts that `dy` is 0 and moves its red arm to a map placed 4 lines off (still red: 0 of the kit
+blocks fit there). The kit_overlay code path for a non-zero `dy` stays for a `view` course. No shipped byte
+moves: the parts are occluder compiles.
+
+#### 137.58.69 Shared lanes in the course's stats (the owner, 2026-11-30)
+
+*"This could be expensive in size, so call it out on the course build stats - how much space is used by
+shared prop lanes that would be saved if they were alone."* `shared_cost` (bbcourse) prices a course's GROUP
+lanes (137.32) against what their members' own lanes would cost apart, each drawn alone over its bare region
+as before it shared a block:
+
+- **shared**: each group lane's record (32 bytes), its pose maps (2 w h a pose) and 16 bytes a block its poses
+  add to the pool that no other lane and not the picture uses;
+- **apart**: each member's own lane's pose maps and the blocks its poses would add the same way (its record is
+  there either way, a lane or a member).
+
+The figures are on the compile (`c.shared`), on the build's part line - `shared lanes: N groups (L lanes, M
+members), +B bytes (+C blocks) against their props' own lanes apart - S bytes (D blocks) shared, A apart` - and
+on the builder's Course stats box (137.58.51) as a **Shared lanes** row, with "none (no two props' lanes share a
+block)" on a course without one, and the summary's *"shared lanes +B bytes"*. A course whose props share no
+block is unchanged.
+
+**MEASURED (2026-11-30).** SHARE (the test course, 137.32.12.5): `shared lanes: 1 group (2 lanes, 2 members),
++148 bytes (+1 blocks) against their props' own lanes apart - 356 bytes (9 blocks) shared, 208 apart`.
+PLAYGROUND (the group lab, 137.32.8): `2 groups (6 lanes, 5 members), +734 bytes (+10 blocks) ... 1,806 bytes
+(56 blocks) shared, 1,072 apart`. The owner's KEEP copy (the popspike at (25, 19) against the timed see-saw):
+**none** - sized to its blades (137.38.5.1), the spike's lane no longer holds the see-saw's block, so the two
+share nothing and the room costs no group (an earlier cut that let the plate's lanes run over the spike's
+blocks it does not change made a group of +132 bytes; 137.32.12.3's cut keeps off them). `tests/unit/t_bbedit.py`
+passes with the row (item 26's FIRST: "none").
