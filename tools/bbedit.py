@@ -2632,9 +2632,10 @@ class App(object):
         if st.kind in ("floor", "wall", "goal") and self._shape(st):
             hv = tk.StringVar(value=self._hang_label(st))     # (137.58.72: a float it is UNDER counts)
             ttk.Label(body, text="Hangs down").grid(row=row, column=0, sticky="w")
-            hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13, state="readonly")
+            hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13)     # (137.58.73: or typed, units)
             hc.grid(row=row, column=1, sticky="w")
             hc.bind("<<ComboboxSelected>>", lambda e, v=hv: self.set_hang(v.get()))
+            hc.bind("<Return>", lambda e, v=hv: self.set_hang(v.get()))
             row += 1
             if "ramp" in st.toks:
                 rf = ttk.Frame(body)
@@ -2643,13 +2644,20 @@ class App(object):
                 ttk.Button(rf, text="Smooth rails", command=lambda: self.add_rails("smooth")).pack(side="left",
                                                                                                   padx=4)
                 row += 1
-            cur = self._surface_of(st)
-            v = tk.StringVar(value=cur[0] if cur else "normal")
+            und = self._surface_under(st)            # (SPEC.md 137.58.74: what its cells really are)
+            v = tk.StringVar(value="(mixed)" if und == "mixed" else und)
             ttk.Label(body, text="Surface").grid(row=row, column=0, sticky="w")
             cb = ttk.Combobox(body, values=B.SURFACES, textvariable=v, width=8, state="readonly")
             cb.grid(row=row, column=1, sticky="w")
             cb.bind("<<ComboboxSelected>>", lambda e, v=v: self.set_surface(v.get()))
             row += 1
+            for ln_, nm_, code_ in self._surfaces_on(st):    # (137.58.74: one painted on PART of it, by name)
+                pf = ttk.Frame(body)
+                pf.grid(row=row, column=0, columnspan=2, sticky="w")
+                ttk.Label(pf, text="%s on part: %s" % (nm_, code_)).pack(side="left")
+                ttk.Button(pf, text="Remove", command=lambda l_=ln_: self._edit(
+                    self.doc.remove, l_, label="the surface")).pack(side="left", padx=4)
+                row += 1
         if st.kind in B.VIS_HIDEABLE:
             v = tk.BooleanVar(value=st.toks[-1] == "hidden")
             ttk.Checkbutton(body, text="Hidden on purpose (a secret: no warning)", variable=v,
@@ -2701,9 +2709,10 @@ class App(object):
             row += 1
             hv2 = tk.StringVar(value="")
             ttk.Label(body, text="Hangs down").grid(row=row, column=0, sticky="w")
-            hc = ttk.Combobox(body, values=HANGS, textvariable=hv2, width=13, state="readonly")
+            hc = ttk.Combobox(body, values=HANGS, textvariable=hv2, width=13)
             hc.grid(row=row, column=1, sticky="w")
             hc.bind("<<ComboboxSelected>>", lambda e: self.set_hang(hv2.get()))
+            hc.bind("<Return>", lambda e: self.set_hang(hv2.get()))
             row += 1
 
     def height_plan(self, lines, set_to=None, by=None):
@@ -2984,17 +2993,63 @@ class App(object):
                 return s_.toks[1], s_.line
         return None
 
+    def _shape_cells(self, st):
+        sh = self._shape(st)
+        if not sh:
+            return set()
+        x0, y0, x1, y1 = sh[2]
+        return {(x, y) for x in range(x0, x1) for y in range(y0, y1)}
+
+    def _surface_under(self, st):
+        """SPEC.md 137.58.74: the surface ST's cells really have, every `surface` read in file order as the
+        compiler reads them: its name when every cell has the same, "mixed" otherwise"""
+        cells = self._shape_cells(st)
+        src = self.doc.analysis().get("src")
+        got = {}
+        for surf, tiles, _ln, *_ in (src.surfaces if src is not None else ()):
+            for c in set(tiles) & cells:
+                got[c] = B.SURFACES[surf]
+        names = {got.get(c, "normal") for c in cells}
+        return names.pop() if len(names) == 1 else "mixed"
+
+    def _surfaces_on(self, st):
+        """the `surface` statements painted on PART of ST's cells (not its own, over exactly its shape):
+        [(line, surface, its text)]"""
+        cells = self._shape_cells(st)
+        own = self._surface_of(st)
+        src = self.doc.analysis().get("src")
+        out = []
+        for surf, tiles, ln, *_ in (src.surfaces if src is not None else ()):
+            if (own and ln == own[1]) or not set(tiles) & cells:
+                continue
+            try:
+                out.append((ln, B.SURFACES[surf], " ".join(self.doc.statement(ln).toks)))
+            except E.EditError:
+                pass
+        return out
+
     def set_surface(self, surf):
+        """the whole piece to SURF (SPEC.md 137.58.74): its own `surface` set, and every one painted wholly inside
+        it taken out, so what the box says is what every cell is"""
         st = self.doc.statement(self.sel)
         sh = self._shape(st)
-        cur = self._surface_of(st)
+        cells = self._shape_cells(st)
         line = self.sel
-        if cur and surf == "normal":
-            self._edit(self.doc.remove, cur[1], label="the surface")
-        elif cur:
-            self._edit(self.doc.set_word, cur[1], 1, surf, label="the surface")
-        elif surf != "normal":
-            self._edit(self.doc.insert, "surface %s %s" % (surf, " ".join(sh[1])), label="the surface")
+        src = self.doc.analysis().get("src")
+
+        def go():
+            with self.doc.group("the surface"):
+                own = self._surface_of(st)
+                inside = [ln for _s, tiles, ln, *_ in (src.surfaces if src is not None else ())
+                          if set(tiles) <= cells and not (own and ln == own[1])]
+                partial = [ln for _s, tiles, ln, *_ in (src.surfaces if src is not None else ())
+                           if set(tiles) & cells and not set(tiles) <= cells]
+                for ln in sorted(inside + ([own[1]] if own else []), reverse=True):
+                    self.doc.remove(ln)
+                if surf != "normal" or partial:      # (after any it only overlaps: a later surface wins)
+                    self.doc.insert("surface %s %s" % (surf, " ".join(sh[1])))
+            return True
+        self._edit(go)
         self.select(line if line <= len(self.doc.lines) else None)
 
     def _companions(self, line):
@@ -3351,6 +3406,20 @@ class App(object):
     def set_hang(self, how):
         """`Hangs down`: to the ground (no float), or so many units (`float <shape> [thick N]`)"""
         lines = [l_ for l_ in (self.sels or [self.sel]) if l_]
+        how = how.strip()
+        if how.lower() not in ("to the ground", "ground"):       # SPEC.md 137.58.73: any depth, typed
+            try:
+                u = float(how.split()[0])
+            except (ValueError, IndexError):
+                u = -1
+            if u * 4 != int(u * 4) or not 0.25 <= u <= B.FLOAT_THICK_MAX:
+                self.root.bell()
+                self.status.config(text="Hangs down takes units, a multiple of 0.25 from 0.25 to %d, or 'to the "
+                                "ground' - not %r" % (B.FLOAT_THICK_MAX, how))
+                return
+            how = "%g units" % u
+        else:
+            how = "to the ground"
 
         def go():
             with self.doc.group("hangs down"):

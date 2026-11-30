@@ -290819,6 +290819,17 @@ hang 3 units by that statement, and nothing could take a cell back out of a floa
 - **The checks.** `--selfcheck` section `w9`: a castle float with a tower grounded (20 floating cells, then 0),
   and the statement with no float above it refused. The builder side is 137.58.72.
 
+##### 137.27.2.5 Deeper than 3 units: a FAKE GROUND (the owner, 2026-11-30)
+
+*"Being able to set arbitrary hang down units would be nice; then I could set 'fake grounds' for things like this
+tower (and the future 'dungeon' which will go to the other side)."*
+
+- **`thick`** takes a multiple of 0.25 from 0.25 to `FLOAT_THICK_MAX`, 64 units, not 3. Past 3 units a float
+  is a fake ground: its faces over the void hang that deep, whatever the course's ground plane is.
+- **A BRIDGE** (137.27.2.1: a thin slab, its shadow and a crack's walkway) is a float THINNER than 3 units only.
+  A deep one is not a bridge (`fdep < FACE8`, where it was `!= FACE8`; no shipped float is deeper than 3).
+- **The checks.** `--selfcheck` section `w9`: `thick 6.5` hangs its cells 52 px; `thick 65` is refused.
+
 #### 137.27.3 Everything else that draws down into the void
 
 - **A tube's body** (137.12.6.1, `deep`): its rule lowers a body wall's
@@ -304452,3 +304463,28 @@ PLAYGROUND (the group lab, 137.32.8): `2 groups (6 lanes, 5 members), +734 bytes
 share nothing and the room costs no group (an earlier cut that let the plate's lanes run over the spike's
 blocks it does not change made a group of +132 bytes; 137.32.12.3's cut keeps off them). `tests/unit/t_bbedit.py`
 passes with the row (item 26's FIRST: "none").
+
+#### 137.58.73 Hangs down takes any depth, typed (the owner, 2026-11-30)
+
+The *Hangs down* box takes a typed depth as well as its list: a number of units (`12`, `6.5 units`), a multiple of
+0.25 up to 64 (137.27.2.5), or *to the ground*. Return writes it as 137.58.72 writes a pick. Anything else is
+refused in the status line with the bell, and nothing is written. Checked on KEEP under Xvfb: `12` on a tower writes
+`float rect 16 16 18 18 thick 12`, the box then says *12 units*, and `99` is refused.
+
+#### 137.58.74 A surface painted on part of a piece is shown and can be taken out (the owner, 2026-11-30)
+
+*"I'm trying to remove the sand, but I don't seem to have a way to do that without deleting basically the entire
+keep. Clicking a sand tile already lists 'Normal' even though its sand."* KEEP's sand is `surface sand rect 20 23
+22 26`, on part of the courtyard. The Surface box looked only for a `surface` over exactly the piece's shape, and a
+click on the sand selects the courtyard.
+
+- **The box** says what the piece's cells really are, every `surface` read in file order as the compiler reads
+  them: one name, or *(mixed)*.
+- **Each `surface` on part of the piece** is listed under it by name (*sand on part: surface sand rect 20 23 22
+  26*) with a **Remove** button.
+- **Setting the whole piece** takes out its own `surface` and every one painted wholly inside it, then writes the
+  new one (after any it only overlaps, since a later surface wins). *normal* with nothing overlapping writes
+  nothing. So what the box then says is what every cell is.
+- **The check.** On KEEP under Xvfb: the courtyard says *(mixed)* and lists the sand; *normal* takes the sand out,
+  and the course lays out.
+
