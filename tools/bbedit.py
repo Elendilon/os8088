@@ -2630,8 +2630,7 @@ class App(object):
             cb.bind("<<ComboboxSelected>>", lambda e, v=v: self._set_word(1, v.get()))
             row += 1
         if st.kind in ("floor", "wall", "goal") and self._shape(st):
-            fl = self._float_of(st)
-            hv = tk.StringVar(value="to the ground" if not fl else "3 units" if fl[0] == 3 else "%g units" % fl[0])
+            hv = tk.StringVar(value=self._hang_label(st))     # (137.58.72: a float it is UNDER counts)
             ttk.Label(body, text="Hangs down").grid(row=row, column=0, sticky="w")
             hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13, state="readonly")
             hc.grid(row=row, column=1, sticky="w")
@@ -3317,8 +3316,37 @@ class App(object):
         for s_ in self.doc.statements():
             if s_.kind == "float" and s_.toks[1:1 + len(sh[1])] == list(sh[1]):
                 rest = s_.toks[1 + len(sh[1]):]
-                return (float(rest[1]) if rest[:1] == ["thick"] else 3.0), s_.line
+                return (None if rest[:2] == ["thick", "ground"] else float(rest[1]) if rest[:1] == ["thick"]
+                        else 3.0), s_.line
         return None
+
+    def _hang_under(self, st, skip=None):
+        """SPEC.md 137.58.72: how far the cells of ST's shape hang by the OTHER float statements (all but line
+        SKIP), in file order as the compiler takes them: their depth in units when every cell hangs the same,
+        None when none floats (to the ground), "mixed" otherwise"""
+        sh = self._shape(st)
+        if not sh:
+            return None
+        x0, y0, x1, y1 = sh[2]
+        cells = {(x, y) for x in range(x0, x1) for y in range(y0, y1)}
+        src = self.doc.analysis().get("src")
+        dep = {}
+        for fcells, fln, d in (src.floats if src is not None else ()):
+            if fln == skip:
+                continue
+            for c in fcells & cells:
+                if d is None:
+                    dep.pop(c, None)
+                else:
+                    dep[c] = d / 8.0
+        got = {dep.get(c) for c in cells}
+        return got.pop() if len(got) == 1 else "mixed"
+
+    def _hang_label(self, st):
+        """the Hangs down box's value for ST: its own float's, else the one it is under (137.58.72)"""
+        fl = self._float_of(st)
+        u = (fl[0] if fl else self._hang_under(st))
+        return "to the ground" if u is None else "(mixed)" if u == "mixed" else "%g units" % u
 
     def set_hang(self, how):
         """`Hangs down`: to the ground (no float), or so many units (`float <shape> [thick N]`)"""
@@ -3334,6 +3362,10 @@ class App(object):
                     cur = self._float_of(st)
                     code = None if how == "to the ground" else "float %s%s" % (
                         " ".join(sh[1]), "" if how == "3 units" else " thick %s" % how.split()[0])
+                    if code is None and self._hang_under(st, skip=cur[1] if cur else None) is not None:
+                        # (SPEC.md 137.58.72: under a float that covers more - a castle's - "to the ground" is
+                        # `thick ground`, or the cells would go on hanging by the bigger one)
+                        code = "float %s thick ground" % " ".join(sh[1])
                     if cur and code:
                         self.doc.set_statement(cur[1], code)
                     elif cur:
@@ -3976,9 +4008,13 @@ class App(object):
         if a["error"]:
             out.append(("err", a["error"], a["error_line"], None))
         shown = set()
-        if self.check and self.check.get("text") == self.doc.text():
+        pe = self.pic_err                           # SPEC.md 137.58.71: a refused PICTURE is an error here too -
+        if pe and pe[1] and pe[0] == self.doc.text() and pe[1] != a["error"]:   # the full check does not cut
+            out.append(("err", pe[1], E._line_of(pe[1]), None))                # the picture's lanes, so only the
+        if self.check and self.check.get("text") == self.doc.text():            # picture's job sees some refusals
             r = self.check["result"]
-            if not r.get("ok") and r.get("error") and r.get("error") != a["error"]:
+            if not r.get("ok") and r.get("error") and r.get("error") != a["error"] \
+                    and not (pe and pe[1] == r.get("error")):
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
             for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 137.53.1 - is listed as one)
                 shown.add(_wkey(w["msg"]))
@@ -4370,6 +4406,10 @@ class App(object):
                 elif self.view.get() == "iso":
                     self._msg("No picture: %s" % e.get("error"))
                 self.pic_err = (text, None if e.get("ok") else e.get("error"))   # (what the NEXT one compares with)
+                if not e.get("ok"):                 # (SPEC.md 137.58.71: listed with the problems, and the Iso
+                    self._fill_problems()           # view says it rather than "drawing")
+                    if self.view.get() == "iso":
+                        self._redraw()
             elif e["stage"] not in ("exit", "log"):
                 self._job_say("Picture: %s" % e.get("what", e["stage"]))
         self.pic_job = Job(["picture", p, out, "--name", self._name()] + (["--gaps"] if self.show_gaps.get() else []) +
@@ -4857,6 +4897,12 @@ class App(object):
     def _draw_iso(self):
         c = self.cv
         c.delete("all")
+        pe = self.pic_err
+        if pe and pe[1] and pe[0] == self.doc.text() and not (self.pic_job and self.pic_job.running):
+            c.create_text(20, 20, anchor="nw", fill="#ff8a80", width=600,      # (SPEC.md 137.58.71)
+                          text="The picture cannot be drawn - the course is refused there:\n\n%s\n\n(It is "
+                          "listed with the problems below.)" % pe[1])
+            return
         if not self.pic:
             busy = bool(self.pic_after) or bool(self.pic_job and self.pic_job.running)
             c.create_text(20, 20, anchor="nw", fill="#e6e6e6", text="Drawing the game's picture (a few seconds "

@@ -290630,6 +290630,37 @@ see-saw.
     away, pixel for pixel;
   - section `w9`: the grounded-corner crack compiles, and under the red arm it is refused as before.
 
+##### 137.27.2.3 A float that floats only a face behind a floating cell (the owner, 2026-11-30)
+
+*"I was trying to change the half diagonal at 21, 46 to 0.25 hang down, and this just flashes and then reverts to
+'to the ground'."* KEEP's half tile at (21, 46) owns one front face, and the cell in front of it floats. By
+137.27.2.2 that face hangs on down, so a `float` on the half tile has something to float. `float_stranded` did not
+count it, refused the float as floating nothing, and the builder undid the edit.
+
+- **The rule.** A float's cell floats something when it has a face over the void (137.27.2), or a face whose
+  neighbour in front is another float's cell (`_faces_behind_float`). Under the red arm `_FL_NOBEHIND` the second
+  half does not apply.
+- **No shipped course changes.** The rule only lets through floats that were refused before.
+- **The checks.** `--selfcheck` section `w9` has a half tile behind a floating cell: it compiles, and under the
+  red arm it is refused as floating nothing. `tools/bbedpicref.py` (Xvfb, 137.58.71) sets *Hangs down* 0.25 on
+  that tile in KEEP and checks that the `float` is kept.
+
+##### 137.27.2.4 Back to the ground under a bigger float, `float <shape> thick ground` (the owner, 2026-11-30)
+
+*"I'm trying to make the keep's 3 tower walls hang down to the ground ... They are already set to 'to the ground'
+but they only hang down partway."* KEEP floats the whole castle (`float rect 10 14 45 44`). The towers inside it
+hang 3 units by that statement, and nothing could take a cell back out of a float.
+
+- **The statement.** `float <shape> thick ground` takes the shape's cells out of every float above it in the
+  file: their faces over the void go on down to the ground plane (137.27), as a grounded cell's do. A float
+  after it can float them again (a later statement wins, as for depths).
+- **Refused** when no float above it floats any of its cells: `float ... thick ground grounds nothing` (a
+  statement that changes no pixel is a mistake, as 137.27.2's `floats nothing`).
+- **The ground plane** is the course's, its lowest floor less 3 units, so on KEEP (whose lowest floor is the
+  ice path, at 1) a tower at 15 hangs 17 units.
+- **The checks.** `--selfcheck` section `w9`: a castle float with a tower grounded (20 floating cells, then 0),
+  and the statement with no float above it refused. The builder side is 137.58.72.
+
 #### 137.27.3 Everything else that draws down into the void
 
 - **A tube's body** (137.12.6.1, `deep`): its rule lowers a body wall's
@@ -304013,3 +304044,31 @@ that record hides the ball in (its `needs`) - often a run of cells, not the one 
 - **The check** is `tools/bbednoocpick.py`, in the real window under Xvfb on FIRST with the overlay shown: a record
   hiding the ball in 5 cells, one unticked, the button writing the 4 and not the 5th; the same with two records
   (8 cells, 7 written); the course put back by Undo. With the ticks ignored (the old button) it is red: 3 FAIL.
+
+#### 137.58.71 A refused picture is said, not drawn forever (the owner, 2026-11-30)
+
+*"This one doesn't find any 'errors', but it also never draws."* The full check compiles without cutting the
+picture's lanes, so it passed. The picture job cut them and was refused: KEEP's key at (27, 22) changes a picture
+block that the see-saw beside it also changes (a lane clash, 137.32). The Iso view went on saying "drawing".
+
+- **Where.** The picture job's refusal for the current text is listed with the problems as an error (it replaces
+  the check's copy of the same line), and the Iso view shows *The picture cannot be drawn* with the refusal
+  instead of the drawing message.
+- **The check** is `tools/bbedpicref.py COURSE_REFUSED COURSE_OK HALF_X HALF_Y`, in the real window under Xvfb.
+  On the owner's KEEP it checks that the refusal is listed and said in Iso, then runs 137.27.2.3's *Hangs down*
+  case. It takes the owner's in-progress course as an argument, because that course is not shipped.
+
+
+
+#### 137.58.72 Hangs down says the float a piece is UNDER (the owner, 2026-11-30)
+
+The *Hangs down* box looked only for a `float` over exactly the piece's shape. A piece inside a bigger float
+(KEEP's castle) said *to the ground* while it hung 3 units, and picking *3 units* changed nothing on the picture.
+
+- **The box** shows the depth the piece's cells really hang, reading every `float` in file order as the compiler
+  does (`_hang_under`): its own float's, else the one it is under, *(mixed)* when its cells differ.
+- **Picking *to the ground*** under a bigger float writes `float <shape> thick ground` (137.27.2.4), or changes
+  the piece's own float to it; with no float above, it removes the piece's own float as before.
+- **The check.** On KEEP, under Xvfb, each of the three towers shows *3 units*, then *to the ground* after the
+  pick, with a `thick ground` line each and the course laid out. The picture was looked at: the towers stand
+  down past the castle.
