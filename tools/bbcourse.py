@@ -349,6 +349,7 @@ _RAIL_LWBALL = False          # ...and laid as the ball's rail too, its edge bit
 
 # --- the world (SPEC.md 137.10.2) ---------------------------------------------
 TILE = 16                     # ground units a tile
+FLOAT_THICK_MAX = 64            # SPEC.md 137.27.2.5: the deepest `float ... thick`, in units (a fake ground)
 FACE8 = 24                    # a FLOATING face over the void hangs 3 units (24 px); every other one hangs to the
                               # course's ground plane, its lowest floor less FACE8 (SPEC.md 137.27.1)
 BALL_D = BA.D                 # 16
@@ -3691,8 +3692,10 @@ def _parse_text(text, fname="<course>"):
                     th = float(toks[i + 1][1])
                 except ValueError:
                     th = -1
-                if th * 4 != int(th * 4) or not 0.25 <= th <= 3:
-                    raise CourseError("%s: float's thick takes units, a multiple of 0.25 from 0.25 to 3, not %r"
+                if th * 4 != int(th * 4) or not 0.25 <= th <= FLOAT_THICK_MAX:
+                    # (SPEC.md 137.27.2.5: past 3 units too - a FAKE GROUND, a tower's or a dungeon's)
+                    raise CourseError("%s: float's thick takes units, a multiple of 0.25 from 0.25 to "
+                                      + "%d" % FLOAT_THICK_MAX + ", not %r"
                                       % (where, toks[i + 1][1]))
                 depth, i = int(th * 8), i + 2
             if i != len(toks):
@@ -15003,7 +15006,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             bridges -= fcells
             continue
         floats.update((c_, fdep) for c_ in fcells)     # (a later statement's depth wins)
-        bridges = (bridges | fcells) if fdep != FACE8 else (bridges - fcells)
+        bridges = (bridges | fcells) if fdep < FACE8 else (bridges - fcells)     # (a THIN slab; 137.27.2.5)
     for tb in src.tubes:                            # SPEC.md 137.12.3.5: a tube's `column <units>` - its body
         if tb.get("column") is None:                # FLOATS that deep, as `float ... thick` (the tube's own
             continue                                # clause, so it wins over a float statement on its cells)
@@ -34277,7 +34280,7 @@ def _w9_cases():
         ("a crack's hole of no size", _W9B + "uses glass\nprop crack 10 5 hole huge\n", "hole takes small|band|wide"),
         ("two vanishing cracks edge to edge", _W9B + "float rect 4 4 9 8\nuses glass\nprop crack 7 7\n"
          "prop crack 8 7\n", "never group"),
-        ("a float thick 4 units", _W9B + "float rect 9 5 12 6 thick 4\n", "float's thick takes units"),
+        ("a float thick 65 units", _W9B + "float rect 9 5 12 6 thick 65\n", "float's thick takes units"),
         ("a float thick 0.3 units", _W9B + "float rect 9 5 12 6 thick 0.3\n", "float's thick takes units"),
     ]
 
@@ -34391,6 +34394,10 @@ def _w9_checks(res):
     res.append(("2 `float ... thick ground` grounds the cells an earlier float floats (%d floating, then %d), "
                 "and with no float above it is refused: %s" % (len(got[0]), len(got[1]), gmsg[-70:]),
                 len(got[0]) == 20 and got[1] == [] and "grounds nothing" in gmsg))
+    # SPEC.md 137.27.2.5: a float past 3 units - a FAKE GROUND - hangs that deep and is no thin bridge
+    c_ = compile_course(_W9B + "float rect 12 4 17 8 thick 6.5\n", fname="<a fake ground>", occluders=False)
+    dd = {c_.floats.get((x, y)) for x in range(12, 17) for y in range(4, 8)}
+    res.append(("2 `float ... thick 6.5` (137.27.2.5) hangs its cells 52 px: %s" % sorted(dd), dd == {52}))
     # GROUP LANES (SPEC.md 137.32.9): the cap's refusal (a control: the cap lowered under a pair's 12 poses),
     # and every group lane's every pose, read back out of the PART, equal to the overlay of its members' own
     # marks at the poses its class maps give - over the bare picture, in painter's order
