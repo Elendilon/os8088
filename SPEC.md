@@ -303986,3 +303986,16 @@ two columns (front strip shortened), the other floor grown from a corner (the wh
 at the new edge, the middle tile kept) and narrowed to a column (the middle tile taken out), the shared rail's
 part following a north edge while its other part stays, and a MOVE (every rail riding). Red by hand
 (2026-11-29): `resize_sel` with the rail plan emptied fails 12 of its items.
+
+#### 137.58.67 A record's cells, a tick each (the owner, 2026-11-30)
+
+*"Seems like hiding sometimes hides more than I click, and then I have to remove a rect and try again."* A click in
+the Iso view's occluder overlay selects an occluder RECORD, and its *Don't hide the ball here* nooccluded every cell
+that record hides the ball in (its `needs`) - often a run of cells, not the one the author meant.
+
+- **The record's panel** (one record, or several selected, 137.58.47) lists those cells as a tick each, every one
+  ticked at first, with *All* and *None*. The button names and takes only the ticked cells (greyed with none), as
+  one edit. The start's and the route's cells are still left out, as before.
+- **The check** is `tools/bbednoocpick.py`, in the real window under Xvfb on FIRST with the overlay shown: a record
+  hiding the ball in 5 cells, one unticked, the button writing the 4 and not the 5th; the same with two records
+  (8 cells, 7 written); the course put back by Undo. With the ticks ignored (the old button) it is red: 3 FAIL.

@@ -142,7 +142,6 @@ noocclude rect 46 18 47 27
 noocclude rect 26 19 27 21
 noocclude rect 42 21 43 39
 noocclude rect 44 22 45 31
-noocclude rect 43 23 44 40
 noocclude rect 28 24 29 42
 noocclude rect 31 24 39 25
 noocclude rect 40 24 42 25
@@ -160,12 +159,14 @@ noocclude rect 35 30 36 34
 noocclude rect 41 30 42 39
 noocclude rect 33 31 34 33
 noocclude rect 31 32 32 39
-noocclude tile 34 34
-noocclude rect 30 35 31 39
-noocclude rect 33 35 34 39
-noocclude rect 34 36 41 39
+noocclude rect 33 34 35 39
+noocclude rect 30 35 31 37
+noocclude rect 38 35 41 39
+noocclude rect 35 36 38 39
 noocclude rect 44 36 45 38
+noocclude rect 43 37 44 40
 noocclude rect 45 37 46 39
+noocclude tile 30 38
 noocclude rect 36 39 40 40
 noocclude tile 44 39
 noocclude rect 41 40 43 41
