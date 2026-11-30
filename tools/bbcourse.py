@@ -26857,6 +26857,8 @@ PLAN_STEPS = 8000             # ...and the route's own steps, the limit's autopi
 PLAN_HOLD = (16, 32, 64, 128) # a HOLD's lengths (SPEC.md 137.14.7.4.2): the steps it holds one ground axis...
 PLAN_WAIT = (32, 64, 96, 128, 160, 192, 224, 256)   # a WAIT's lengths (SPEC.md 137.14.7.4.3): steps with no key
 _NOWAIT = False               # the WAITS' red arm (the selfcheck's `hopplan` item 5)
+_NOLEAN = False               # the LEANS' red arm (SPEC.md 137.14.7.4.9)
+PLAN_LEAN_GO = 160            # SPEC.md 137.14.7.4.9: the speed along the way's axis a lean rides on without pushing
 PLAN_FLAG_NEAR = 3            # an AIM's flags (SPEC.md 137.14.7.4.4): within this many cells of a leg's arrows' path
 _NOFLAG = False               # the AIMS' red arm (the selfcheck's `hopplan` item 6): no flag pass, flags not required
 _NOSWITCH = False             # the SWITCH WAYS' red arm (the selfcheck's `hopplan` item 9): a plate's way taken by reach,
@@ -26871,6 +26873,51 @@ PLAN_W2K = {(1, 0): K_R | K_D, (-1, 0): K_L | K_U, (0, 1): K_L | K_D, (0, -1): K
             (1, 1): K_D, (1, -1): K_R, (-1, 1): K_L, (-1, -1): K_U, (0, 0): 0}
 
 
+def _plan_lean(p, k):
+    """a LEAN's keys (SPEC.md 137.14.7.4.9): the CARDINAL hold - the world axis toward the leg's way (the one it is
+    further along), held with the two keys that push along it - and, on a cell whose floor slopes ACROSS that
+    axis, the uphill push on the cross axis ALONE (momentum carries it along): the ball hugs the high side of a
+    tilted ledge (against its wall or its magnets) instead of the tilt rolling it off the open side.  The way's world cell is the search's
+    (rcells, 137.14.7.4.8); without it, 137.6's arrows K"""
+    rc = getattr(p, "rcells", None)
+    if not rc or p.wp >= len(rc):
+        return k
+    cx, cy = p.gx >> 12, p.gy >> 12
+    dx, dy = rc[p.wp][0][0] - cx, rc[p.wp][0][1] - cy
+    if not dx and not dy:
+        return k
+    s = [(dx > 0) - (dx < 0), 0] if abs(dx) >= abs(dy) else [0, (dy > 0) - (dy < 0)]
+    C = p._gc[(cx, cy)]
+    cross = 1 if s[0] else 0
+    slope = C[2] if cross else C[1]                 # (the floor pushes the ball by -slope: uphill is +slope)
+    if slope and not _NOLEAN:                       # (on the tilt: the uphill push ALONE while the ball's
+        go = (p.gvx if cross else p.gvy) * (s[0] or s[1])   # momentum carries it along, as the owner rides
+        if go >= PLAN_LEAN_GO:                      # LODE's wall: LU, then RU - and the way's push again with
+            s = [0, 0]                              # it once the ball has slowed, the magnets holding it)
+        s[cross] = (slope > 0) - (slope < 0)
+    return PLAN_W2K[tuple(s)] | (k & ~(K_L | K_R | K_U | K_D))
+
+
+def _plan_leans(p, spent, fail):
+    """_plan_tries' LEANS (SPEC.md 137.14.7.4.9): the leg with _plan_lean's keys from its first step - after a
+    back-up of each of PLAN_RUNBACK's lengths, none first (a tight ledge wants JUST enough speed) - then from
+    every PLAN_HOLD_EVERY'th step up to the step the arrows failed on.  The second pass's, after the holds and
+    the waits, so a course the passes before solve keeps its route byte for byte; at most PLAN_ALT"""
+    found = 0
+    for back, t in [(b, 0) for b in (0,) + tuple(PLAN_RUNBACK)] + \
+            [(0, t) for t in range(PLAN_HOLD_EVERY, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY)]:
+        if spent[0] > PLAN_BUDGET:
+            return
+        q = _clone(p)
+        ok, keys, _f = _plan_leg(q, (), PLAN_SEG + back, back=back, lean=t)
+        spent[0] += len(keys)
+        if ok:
+            yield keys, q
+            found += 1
+            if found >= PLAN_ALT:
+                return
+
+
 def _plan_hold(p, k, ax):
     """a HOLD's keys (SPEC.md 137.14.7.4.2): 137.6's arrows K as a world push, its push on ground axis AX (0 x,
     1 y) replaced by a brake of the ball's velocity on that axis (against it past AUTO_ACC / 2, else none), the
@@ -26883,7 +26930,7 @@ def _plan_hold(p, k, ax):
     return PLAN_W2K[tuple(s)] | (k & ~(K_L | K_R | K_U | K_D))
 
 
-def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0):
+def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean=None):
     """step p in place: 137.6's autopilot, Space added on the steps in HOPS (counted from 0), for at most n
     steps -> (ok, keys, the step it failed on): ok when the next way is taken (p.wp moves) or the goal reached
     with no fall, no RETURN and no timeout; a fall, a shatter or PLAN_STALL steps stuck fail it.  HOLD: (axis,
@@ -26893,7 +26940,8 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0):
     ST (_LegHead's): [the step to go on from, its keys so far, last, still] - a leg whose first steps another
     has already stepped, P the Physics after them (its way and its falls are the leg's start's: a step that
     moved either ended the leg); the list is left as the leg stands when its N steps run out.  BACK: the arrows
-    REVERSED on the first BACK steps (a RUN-UP's back-up, SPEC.md 137.14.7.4.7)"""
+    REVERSED on the first BACK steps (a RUN-UP's back-up, SPEC.md 137.14.7.4.7).  LEAN: from that step on (after
+    the back-up), _plan_lean's keys in place of the arrows (SPEC.md 137.14.7.4.9)"""
     w, nf = p.wp, p.nfall
     sw = (getattr(p, "pswitch", None) or {}).get(w)    # (SPEC.md 137.14.7.4.7: the leg's way a SWITCH's cell)
     i0, keys, last, still = st if st is not None else (0, [], None, 0)
@@ -26914,6 +26962,8 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0):
             k = _plan_hold(p, _plan_hold(p, k, 0), 1) if hold[0] == 2 else _plan_hold(p, k, hold[0])
         if i < back:
             k = _plan_rev(k)
+        elif lean is not None and i >= lean:
+            k = _plan_lean(p, k)
         k |= K_HOP if i in hops else 0
         p.step(k)
         keys.append(k)
@@ -27000,6 +27050,8 @@ def _plan_tries(p, spent, nohop=False, hold=False, flags=None, tt=None):
     if hold:
         yield from _plan_holds(p, spent, fail)
         yield from _plan_waits(p, spent, fail)
+        if not _NOLEAN:                             # (SPEC.md 137.14.7.4.9; _NOLEAN its red arm)
+            yield from _plan_leans(p, spent, fail)
 
 
 def _plan_aims(p, spent, flags, trail):
@@ -27271,7 +27323,8 @@ def route_plan(c, nohop=False, nohold=False):
     meet a table try the STANDS before the Hops.  nohop, nohold: the selfcheck's red arms (and _NOFLAG, the
     flag pass's, and _NOSTAND, the stands')"""
     memo = c.__dict__.setdefault("_hplan", {})     # (kept with the course, the compile cache's copy too;
-    key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH)   # by its identity and ball: a course edited is
+    key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH,
+           _NOLEAN)   # by its identity and ball: a course edited is
     if key in memo:                                 # another)
         return memo[key]
     one = not nohold and any(q["kind"] == TT_K for q in c.props)    # (a TURNTABLE's course: ONE pass, every
