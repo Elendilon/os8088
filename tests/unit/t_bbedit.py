@@ -1121,7 +1121,8 @@ def kit_view_check():
     map, placed its `dy` lines up, puts each kit piece over the picture pixels that ARE that piece; occ.json is moved
     into the picture's lines; the Kit tab's job (kit_lib) counts MILL as using exactly c.kit_use, its staleness
     follows from its own counts; the summary line and the tint read the same figures. Red arms: a stubbed kit_use
-    makes the overlay's data differ; the map placed at dy 0 (the picture's own alignment) misses the pieces"""
+    makes the overlay's data differ; the map placed 4 lines off (another alignment) misses the pieces; the play-only picture IS at the kit's
+    alignment since SPEC.md 137.58.68, so its dy is 0"""
     import copy
     import io
     import contextlib
@@ -1165,8 +1166,9 @@ def kit_view_check():
     if named != set(c.kit_use["K"]):
         bad.append("item 28: the shipped records' kit masks %d, the compile names %d" % (len(named),
                                                                                           len(c.kit_use["K"])))
-    if kd["dy"] != c.y0 - c_pic.y0 or od.get("dy") != kd["dy"] or not kd["dy"]:
-        bad.append("item 28: dy %r (occ.json %r), wanted MILL's %d" % (kd["dy"], od.get("dy"), c.y0 - c_pic.y0))
+    if kd["dy"] or c.y0 != c_pic.y0 or od.get("dy") != kd["dy"]:      # (SPEC.md 137.58.68: the play-only picture
+        bad.append("item 28: dy %r (occ.json %r), the pictures' Y0 %d and %d: wanted 0, the play-only picture at "
+                   "the kit's alignment" % (kd["dy"], od.get("dy"), c_pic.y0, c.y0))    # is at the kit's alignment)
     else:                                            # occ.json in the picture's lines: the compile's runs moved up
         r0 = c.records[0]
         want = sorted((y - kd["dy"], x) for (x, y) in r0["pix"])
@@ -1176,9 +1178,10 @@ def kit_view_check():
     ok, n = _kit_fit(c_pic, kd, kit["B"], kd["dy"])
     if n < 100 or ok < 0.98 * n:
         bad.append("item 28: %d of %d kit blocks are the picture's pixels at dy %d" % (ok, n, kd["dy"]))
-    ok0, n0 = _kit_fit(c_pic, kd, kit["B"], 0)         # red arm: the picture's own alignment misses them
+    ok0, n0 = _kit_fit(c_pic, kd, kit["B"], kd["dy"] + 4)  # red arm: another alignment misses them
     if ok0 >= 0.9 * n0:
-        bad.append("item 28: placed at dy 0 the map still fits %d of %d: the alignment test proves nothing" % (ok0, n0))
+        bad.append("item 28: placed 4 lines off the map still fits %d of %d: the alignment test proves nothing"
+                   % (ok0, n0))
     ca = copy.copy(c_pic if not kd["dy"] else B.compile_course(text, name, occluders=False,
                                                               _hack={"y0add": kd["dy"]}))
     real = J.kit_data(ca, kd["dy"])
