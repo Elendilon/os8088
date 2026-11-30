@@ -1249,7 +1249,8 @@ STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT 
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
-             "notrap")                                    # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6)
+             "notrap", "spikebase")                       # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
+                                                          # spikes beside a lower floor, SPEC.md 137.38.4.1)
 #                                                           rail with nothing to rail, a gate's half-made pair,
 #                                                           a course banded by the compile,
 #                                                           SPEC.md 137.58.62).  `shade`
@@ -2744,11 +2745,12 @@ def _sp_check(f, props, tiles):
                 continue
             lo = min(n.corner(cx, cy) for cx in (0, 1) for cy in (0, 1)
                      if (not dx or cx == (0 if dx > 0 else 1)) and (not dy or cy == (0 if dy > 0 else 1)))
-            if lo < base:
-                raise CourseError("%s:%d: %s on (%d, %d) beside (%d, %d), lower than its base (%s against %s units): "
-                                  "rubber and glass would roll onto the spikes without the landing that kills "
-                                  "(SPEC.md 137.38)" % (f, p["line"], nm, at[0], at[1], c[0], c[1], _units(lo),
-                                                        _units(base)))
+            if lo < base:                           # SPEC.md 137.38.4.1: a WARNING (the owner, 2026-11-30)
+                _visual("%s:%d: %s on (%d, %d) beside (%d, %d), lower than its base (%s against %s units): "
+                        "rubber and glass rolling on from there climb onto the spikes without the landing that "
+                        "kills, so they cross them unharmed (a warning: a ball that drops onto them is killed as "
+                        "ever; SPEC.md 137.38.4.1)" % (f, p["line"], nm, at[0], at[1], c[0], c[1], _units(lo),
+                                                       _units(base)), "spikebase")
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 if (at[0] + dx, at[1] + dy) in wat:
