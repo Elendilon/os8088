@@ -304232,7 +304232,9 @@ block that the see-saw beside it also changes (a lane clash, 137.32). The Iso vi
   instead of the drawing message.
 - **The check** is `tools/bbedpicref.py COURSE_REFUSED COURSE_OK HALF_X HALF_Y`, in the real window under Xvfb.
   On the owner's KEEP it checks that the refusal is listed and said in Iso, then runs 137.27.2.3's *Hangs down*
-  case. It takes the owner's in-progress course as an argument, because that course is not shipped.
+  case. It takes the owner's in-progress course as an argument, because that course is not shipped. Since
+  137.32.12 (merged the same day) that KEEP's picture DRAWS: the key and the see-saw share a group lane. A
+  refused picture for the check's first half is now any other lane refusal, such as two see-saws on one block.
 
 
 
