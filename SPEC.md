@@ -304488,3 +304488,16 @@ click on the sand selects the courtyard.
 - **The check.** On KEEP under Xvfb: the courtyard says *(mixed)* and lists the sand; *normal* takes the sand out,
   and the course lays out.
 
+#### 137.58.75 Two clocks in one window warn, never refuse (the owner, 2026-11-30)
+
+*"Clocks fit one CGA window together. The clock rule was because agents kept trying to fill the course with clocks,
+sometimes within 1-2 tiles of each other. That one should never block in the builder."* The course guide's G10
+(`guide_static_rule`: no CGA window holds two clocks' digits whole) refused the compile. Two clocks on one
+screen break nothing.
+
+- **It is a WARNING now**, kind `clocks` (137.58.4), on the later clock's line: listed with the problems,
+  `accept clocks` takes it, and only `strict` refuses for it. The verdict line counts the pairs it warned of.
+- G9 (a clock in view from the start) is unchanged.
+- **The check.** `--selfcheck` section `w9`: KEEP with a fourth clock beside the start's compiles with one
+  `clocks` warning, on that clock's line.
+

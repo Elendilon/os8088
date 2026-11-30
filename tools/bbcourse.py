@@ -1254,7 +1254,7 @@ STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT 
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
-             "notrap", "spikebase")                       # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
+             "notrap", "spikebase", "clocks")                   # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
                                                           # spikes beside a lower floor, SPEC.md 137.38.4.1)
 #                                                           rail with nothing to rail, a gate's half-made pair,
 #                                                           a course banded by the compile,
@@ -3694,9 +3694,8 @@ def _parse_text(text, fname="<course>"):
                     th = -1
                 if th * 4 != int(th * 4) or not 0.25 <= th <= FLOAT_THICK_MAX:
                     # (SPEC.md 137.27.2.5: past 3 units too - a FAKE GROUND, a tower's or a dungeon's)
-                    raise CourseError("%s: float's thick takes units, a multiple of 0.25 from 0.25 to "
-                                      + "%d" % FLOAT_THICK_MAX + ", not %r"
-                                      % (where, toks[i + 1][1]))
+                    raise CourseError("%s: float's thick takes units, a multiple of 0.25 from 0.25 to %d, not %r"
+                                      % (where, FLOAT_THICK_MAX, toks[i + 1][1]))
                 depth, i = int(th * 8), i + 2
             if i != len(toks):
                 raise CourseError("%s: float takes a shape and nothing else (but `thick <units>`)" % where)
@@ -34398,6 +34397,17 @@ def _w9_checks(res):
     c_ = compile_course(_W9B + "float rect 12 4 17 8 thick 6.5\n", fname="<a fake ground>", occluders=False)
     dd = {c_.floats.get((x, y)) for x in range(12, 17) for y in range(4, 8)}
     res.append(("2 `float ... thick 6.5` (137.27.2.5) hangs its cells 52 px: %s" % sorted(dd), dd == {52}))
+    # SPEC.md 137.58.75: two clocks in one CGA window (GUIDE G10) are a WARNING on the clock's line, not a refusal
+    kt_ = open(os.path.join(COURSE_DIR, "keep.bbc")).read().rstrip("\n") + "\nclock 27 41 frame hourp\n"
+    try:
+        c_ = compile_course(kt_, fname="<two clocks in a window>", occluders=False, strict=False)
+        gw = [w_ for w_ in c_.warnings if w_["kind"] == "clocks"]
+        gmsg = "%d warning(s), line %s" % (len(gw), gw[0]["line"] if gw else None)
+        gok = len(gw) == 1 and gw[0]["line"] == kt_.count("\n")
+    except CourseError as e:
+        gmsg, gok = str(e), False
+    res.append(("2 GUIDE G10, two clocks in one CGA window, is a warning on the clock's line (137.58.75): %s"
+                % gmsg, gok))
     # GROUP LANES (SPEC.md 137.32.9): the cap's refusal (a control: the cap lowered under a pair's 12 poses),
     # and every group lane's every pose, read back out of the PART, equal to the overlay of its members' own
     # marks at the poses its class maps give - over the bare picture, in painter's order
@@ -45657,15 +45667,24 @@ def guide_static_rule(c, _hack=None):
         out.append("G9 the start sees clock %s" % (ok[0] if ok else "NONE"))
     boxes = {n: _rects_box(rs) for n, rs in clocks.items()}
     ns = sorted(boxes)
+    g10 = []
     for i, a in enumerate(ns):
         for b in ns[i + 1:]:
             A, B = boxes[a], boxes[b]
             wspan = max(A[2], B[2]) - min(A[0], B[0])
             hspan = max(A[3], B[3]) - min(A[1], B[1])
             if wspan <= VIEW_W and hspan <= VIEW_H and "g10" not in hk:
-                raise CourseError("%s: GUIDE G10: clocks %d and %d fit one CGA window together (%d x %d px of "
-                                  "320 x 200): two clocks never share a screen" % (c.fname, a, b, wspan, hspan))
-    out.append("G10 %d clocks, no two in one window" % len(ns))
+                # SPEC.md 137.58.75 (the owner, 2026-11-30): a WARNING - the rule keeps courses from being
+                # filled with clocks, and two in one window break nothing, so the builder never refuses for it
+                ln = next((q.get("line") for q in c.props if q["kind"] == PK_CLOCK and q["num"] == b), None)
+                if ln is None and 0 <= b < len(c.src.clocks):
+                    ln = c.src.clocks[b]["line"]
+                _visual("%s%s: GUIDE G10: clocks %d and %d fit one CGA window together (%d x %d px of "
+                        "320 x 200): two clocks never share a screen" % (
+                            c.fname, ":%d" % ln if ln else "", a, b, wspan, hspan), "clocks")
+                g10.append((a, b))
+    out.append("G10 %d clocks, %s" % (len(ns), "no two in one window" if not g10 else
+                                      "%d pair(s) in one window (warned)" % len(g10)))
     return "%s: %s" % (c.name, "; ".join(out))
 
 
