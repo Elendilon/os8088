@@ -460,17 +460,14 @@ class OccView(object):
             ttk.Label(body, text="Hide the ball in").grid(row=0, column=0, sticky="nw")
             ttk.Label(body, text="%d cells: %s" % (len(cells), _cells(cells) or "-"),
                       wraplength=220).grid(row=0, column=1, sticky="w")
-            b = ttk.Button(body, text="Don't hide the ball here (noocclude %d cell%s)" % (
-                len(ok), "" if len(ok) == 1 else "s"), command=lambda: self.noocclude(add=ok))
-            b.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 2))
-            if not ok:
-                b.state(["disabled"])
+            self._pick_rows(body, 1, ok)
             b2 = ttk.Button(body, text="Hide it again (remove noocclude from %d cell%s)" % (
                 len(back), "" if len(back) == 1 else "s"), command=lambda: self.noocclude(remove=back))
-            b2.grid(row=2, column=0, columnspan=2, sticky="w")
+            b2.grid(row=4, column=0, columnspan=2, sticky="w")
             if not back:
                 b2.state(["disabled"])
-            a.ins_help.config(text="Each button is ONE edit (one undo step) over every cell these records hide. "
+            a.ins_help.config(text="Each button is ONE edit (one undo step): the first over the cells left ticked "
+                              "(every cell these records hide, at first), the second over every cell. "
                               "Ctrl-click adds or takes away one record; drag a rectangle to choose again (with "
                               "Ctrl held, to add).%s" % (" The start and route points cannot take noocclude: %s." %
                                                          _cells(sorted(set(cells) - ok)) if len(ok) < len(cells)
@@ -504,18 +501,44 @@ class OccView(object):
         play = a.doc.in_play()
         cells = [tuple(c) for c in r["needs"]]
         ok = [c for c in cells if c not in play]
-        b = ttk.Button(body, text="Don't hide the ball here (noocclude %d cell%s)" % (len(ok), "" if len(ok) == 1
-                                                                                         else "s"),
-                       command=lambda: self.noocclude(add=set(ok)))
-        b.grid(row=len(rows), column=0, columnspan=2, sticky="w", pady=6)
-        if not ok:
-            b.state(["disabled"])
+        self._pick_rows(body, len(rows), ok)
         a.ins_help.config(text="These pixels are laid back over a ball in the cells it hides, so the ball shows "
                           "behind what drew them. noocclude names cells no ball needs occluding in (a place no "
                           "player realistically reaches): no record is cut for a ball there, and a record no other "
                           "cell needs goes.%s" % (" The start and route points cannot take it: %s." % _cells(
                               [c for c in cells if c in play]) if len(ok) < len(cells) else ""))
         return True
+
+    def _pick_rows(self, body, row, ok):
+        """SPEC.md 137.58.67: the cells a record hides the ball in, a tick each (all ticked at first), All and None,
+        and the button that nooccludes the ticked ones - rows ROW .. ROW + 2.  A record can hide the ball in a run
+        of cells, and the button took every one of them"""
+        a, ttk = self.app, self.app.ttk
+        picks = {}
+        b = ttk.Button(body, text="", command=lambda: self.noocclude(
+            add={c_ for c_, v_ in picks.items() if v_.get()}))
+        if ok:
+            ck = ttk.Frame(body)
+            ck.grid(row=row, column=0, columnspan=2, sticky="w")
+            for k_, c_ in enumerate(sorted(ok, key=lambda q: (q[1], q[0]))):
+                v = a.tk.BooleanVar(value=True)
+                picks[c_] = v
+                ttk.Checkbutton(ck, text="%d, %d" % c_, variable=v, command=lambda: self._picks_said(picks, b)).grid(
+                    row=k_ // 4, column=k_ % 4, sticky="w", padx=(0, 6))
+            lk = ttk.Frame(body)
+            lk.grid(row=row + 1, column=0, columnspan=2, sticky="w")
+            for k_, (lab, on) in enumerate((("All", True), ("None", False))):
+                ttk.Button(lk, text=lab, width=6, command=lambda on=on: (
+                    [v_.set(on) for v_ in picks.values()], self._picks_said(picks, b))).grid(row=0, column=k_)
+        b.grid(row=row + 2, column=0, columnspan=2, sticky="w", pady=(6, 2))
+        self._picks_said(picks, b)
+        return picks
+
+    def _picks_said(self, picks, b):
+        """the noocclude button's words for the cells ticked (SPEC.md 137.58.67), greyed with none"""
+        n = sum(1 for v in picks.values() if v.get())
+        b.config(text="Don't hide the ball here (noocclude %d cell%s)" % (n, "" if n == 1 else "s"))
+        b.state(["!disabled"] if n else ["disabled"])
 
     def noocclude(self, add=(), remove=()):
         a = self.app
