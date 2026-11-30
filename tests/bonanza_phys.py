@@ -2451,6 +2451,8 @@ def fam_host():
     bo, bf = bp_host(binp, lst, sym)               # BOOST PADS (SPEC.md 137.40)
     go, gf = gt_host(binp, lst, sym)               # SWITCHES, KEYS, GATES, DRAWBRIDGE (SPEC.md 137.41)
     to, tf = tilt_host(binp, lst, sym)             # THE SEE-SAW (SPEC.md 137.42)
+    sho, shf = share_host(binp, lst, sym)          # SHARED LANES: a see-saw and a popspike grouped (137.32.12)
+    to, tf = to + sho, tf + shf
     tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 137.43)
     po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (137.25.6.11)
     zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (137.14.7.7)
@@ -3863,6 +3865,67 @@ def tilt_host(binp, lst, sym):
         out.append("red %s (%s): %s" % (arm, scn, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
         if not hit:
             fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
+    return out, fails
+
+
+# ---- SHARED LANES (SPEC.md 137.32.12): SHARE, a timed see-saw with a popspike against its end, their lanes in a
+# GROUP (the see-saw's lane record a member) - the ball at rest while both run on their clocks, every step the
+# guest's bz_step, its group lanes' bz_ltrue and their marks against the model; red `tlmarklr`, tl_mark ending
+# its walk at bz_lr1 as it did before members (a member's lane record is past every lane, so its group lanes are
+# never marked and the plate's turn is never drawn) ------------------------------------------------------------
+SH_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "sharelane.bbc")
+
+
+def sh_run(binp, lst, sym, fam, keys):
+    """SHARE under unicorn, the walk's slice every LANE (bz_lr1 = the lane count, as a walk over the whole course
+    sets it - not 255, past every record, which would hide a walk that stops at bz_lr1)"""
+    nl = sum(1 for d in R.course("share", src=SH_SRC).part["props"] if d.get("lane"))
+    return urun(binp, lst, sym, "share", BB.MAT_RUBBER, keys, fam, src=SH_SRC, k=R.CRS_K["bench"], slice=(0, nl))
+
+
+def share_host(binp, lst, sym):
+    """SHARED LANES' unicorn half (SPEC.md 137.32.12) -> (lines, failures)"""
+    import shutil
+    import subprocess
+    out, fails = [], []
+    fam = fam_parts()
+    keys = [0] * 300
+    p, bad = sh_run(binp, lst, sym, fam, keys)
+    grp = [r for r in p.props if r["kind"] == BB.PK_GROUP]
+    mem = [r for r in p.props if r.get("grp")]
+    q = BB.Physics(R.course("share", src=SH_SRC), play=True, mat=BB.MAT_RUBBER)
+    combos = set()
+    for k_ in keys:
+        q.step(k_)
+        combos.add(tuple(q.fpose(r) for r in grp))
+    kinds = sorted({BB._pkname(r) for r in mem})
+    shape = len(grp) >= 1 and "seesawlane" in kinds and "popspikes" in kinds and \
+        max(len(r["ents"]) for r in grp) >= 2
+    out.append("shared lanes on SHARE, %d steps, %d group lanes, members %s, %d combinations of their poses: %s" % (
+        len(keys), len(grp), "+".join(kinds), len(combos), "; ".join(bad)[:200] or "the guest is the model at every "
+        "step"))
+    fails += ["shared lanes: %s" % b for b in bad]
+    if not shape or len(combos) < 4:
+        fails.append("shared lanes: SHARE is not what it is for (%d group lanes, members %s, %d combinations)"
+                     % (len(grp), kinds, len(combos)))
+    src0 = open(os.path.join(ROOT, "apps", "bonanza", "fam", "seesaw.asm")).read()
+    a_ = "    mov bl, [ds:bp]\n    xor bh, bh                  ; BX = the lane, SI its record (32 a record)\n"
+    b_ = "    mov bl, [ds:bp]\n    cmp bl, [bz_lr1]\n    jae .x\n    xor bh, bh\n"
+    assert src0.count(a_) == 1, "red tlmarklr: its patch does not apply"
+    with tempfile.TemporaryDirectory() as td:
+        d = os.path.join(td, "bonanza")
+        shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), d)
+        open(os.path.join(d, "fam", "seesaw.asm"), "w").write(src0.replace(a_, b_))
+        o = os.path.join(td, "part.bin")
+        subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", d + "/",
+                        "-I", R.at("build/bonanza-art") + "/", "-o", o, os.path.join(d, "fam", "seesaw.asm")],
+                       cwd=ROOT, check=True)
+        ff = fam_parts({"seesaw": open(o, "rb").read()})
+    _p, bad = sh_run(binp, lst, sym, ff, keys)
+    hit = next((b for b in bad if "never drawn" in b), None)
+    out.append("red tlmarklr: %s" % ("red at %s" % hit[:160] if hit else "STAYED GREEN"))
+    if not hit:
+        fails.append("red tlmarklr stayed green on the unicorn: %s" % bad[:1])
     return out, fails
 
 
@@ -5715,12 +5778,22 @@ def main():
     ap.add_argument("--demoz", action="store_true",
                     help="the shipped demos' streams alone (SPEC.md 137.14.7.7), under unicorn on the SHIPPED build "
                          "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
+    ap.add_argument("--share", action="store_true",
+                    help="SPEC.md 137.32.12's shared-lanes scene and its red arm alone (unicorn)")
     ap.add_argument("--lchk", action="store_true",
                     help="the guest's bz_lchk alone (SPEC.md 137.14.7.8), under unicorn on the SHIPPED build: "
                          "another build's log accepted with its notice, a malformed one refused; its red arm")
     ap.add_argument("--check", action="store_true",
                     help="the host half only: the replays proved on the model, every red arm assembled")
     a = ap.parse_args()
+    if a.share:                         # (SPEC.md 137.32.12's scene alone, on the BZDEV=1 build)
+        R.dev()
+        out, bad = share_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
+        for line in out:
+            print("bonanza_phys share (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --share: PASS")
+        return
     if a.lchk:
         out, bad = lchk_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
         for line in out:

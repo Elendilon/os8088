@@ -585,7 +585,7 @@ FAMILIES = (
     # REV 2 (SPEC.md 137.55, `bb-lives`): the timed two's `respawn` (+19 bit 1: back when the effect ends), and
     # the default duration 10 s (PU_DUR, in its CONSTS)
     {"name": "pickups", "id": 6, "rev": 2, "hooks": H_RESET | H_CONTACT | H_STEP | H_POSE, "slot": 6,
-     "consts": "PU",
+     "consts": "PU", "group": True,             # (SPEC.md 137.32.12: RESET walks the records, bz_nprop)
      "kinds": ({"name": "hourglass", "kind": FAM_K0 + 3, "bits": 1, "cls": CL_ATTEMPT, "art": "icon",
                 "forms": ("own",), "states": (0, 1), "pickup": True},
                {"name": "speed", "kind": FAM_K0 + 4, "bits": 1, "cls": CL_RESPAWN, "art": "icon",
@@ -601,6 +601,7 @@ FAMILIES = (
     # water cell the fall capped at WA_SINK; a changed material refills the window.  No state bits; home
     # `resident` (the owner's default, 2026-11-17); kind 26.  CONSTS fold WA_SINK, WA_HTHR and WA_ESH
     {"name": "water", "id": 7, "rev": 2, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 8, "consts": "WA",
+     "group": True,
      "kinds": ({"name": "water", "kind": FAM_K0 + 10, "bits": 0, "cls": CL_ATTEMPT, "art": None,
                 "forms": ("own", "bed"), "states": (0,), "pickup": False, "water": True},), "paras": 57,
      "home": HOME_RESIDENT},
@@ -610,7 +611,7 @@ FAMILIES = (
     # bit an element (reserved, 0: the recipe's), the state in the slot (the ball's cell's magnet, cached, and
     # the WIGGLE's count).  ID 8 (the lead's, beside WATER 7 and WIND 9: an ID may wait for its neighbours,
     # BZ_FTAB holds 0FFh in a gap); kind 32; home `resident` (the owner's rule, 2026-11-17: every family resident unless chosen otherwise; 137.33.9)
-    {"name": "magnet", "id": 8, "rev": 1, "hooks": H_STEP | H_POSE, "slot": 8, "consts": "MG",
+    {"name": "magnet", "id": 8, "rev": 1, "hooks": H_STEP | H_POSE, "slot": 8, "consts": "MG", "group": True,
      "kinds": ({"name": "magnet", "kind": FAM_K0 + 16, "bits": 1, "cls": CL_ATTEMPT, "art": "magnet",
                 "forms": ("own",), "states": (0,), "pickup": False},), "paras": 32,
      "home": HOME_RESIDENT},
@@ -651,6 +652,7 @@ FAMILIES = (
     # S, steel S - (S >> BP_SSH) (x3/4, "else it's going to hardly help it"); a pad's `flat` (record +18 bit 2,
     # BP_FFLAT) pushes every ball S.  CONSTS + BP_GSH, BP_SSH: the defaults, to retune as they are used
     {"name": "boost", "id": 10, "rev": 2, "hooks": H_CONTACT | H_STEP | H_POSE, "slot": 2, "consts": (12, 24, 2, 2),
+     "group": True,                             # (SPEC.md 137.32.12: its marks are bz_fmark's, its POSE the element's)
      "kinds": ({"name": "boost", "kind": FAM_K0 + 32, "bits": 0, "cls": CL_ATTEMPT, "art": "boost",
                 "forms": ("own",), "states": (0,), "pickup": False},), "paras": 20,
      "home": HOME_RESIDENT},
@@ -722,6 +724,7 @@ FAMILIES = (
     # picture's change between the poses cut into lanes.  ID 14 (the props round's fixed assignment: 13 the gates'
     # on another branch, so a GAP here); kinds FAM_K0 + 64 on; home `resident`; CONSTS TL_DW, TL_TS
     {"name": "seesaw", "id": 14, "rev": 4, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 3, "consts": "TL",
+     "group": True,                             # (SPEC.md 137.32.12: a LANE record joins a group; tl_mark walks on)
      "kinds": ({"name": "seesaw", "kind": FAM_K0 + 64, "bits": 8, "cls": CL_RESPAWN, "art": None,
                 "forms": ("own", "tilt"), "states": (0,), "pickup": False},
                {"name": "seesawlane", "kind": FAM_K0 + 65, "bits": 0, "cls": CL_ATTEMPT, "art": "tilt",
@@ -736,6 +739,7 @@ FAMILIES = (
     # changes and refills the window; POSE 0 floor, 1 the warning, 2 a gap.  STATELESS, no slot.  ID 15 (the
     # props round's fixed assignment: gates 13, see-saw 14 are a GAP here); kind FAM_K0 + 72; CONSTS TT_*
     {"name": "turntable", "id": 15, "rev": 2, "hooks": H_STEP | H_POSE | H_CELL, "slot": 0, "consts": "TT",
+     "group": True,
      "kinds": ({"name": "turntable", "kind": FAM_K0 + 72, "bits": 0, "cls": CL_ATTEMPT, "art": "turn",
                 "forms": ("own", "void"), "states": (0,), "pickup": False},), "paras": 29,
      "home": HOME_RESIDENT},
@@ -747,7 +751,7 @@ FAMILIES = (
     # BZ_BOKT and so BZ_PHYSV (every best and every demo); not a BOOST floor for that reason (BOOST_FLOOR_NAMES).
     # ID 16; kind FAM_K0 + 11; home `resident`; CONSTS LF_RISE, LF_MAX
     {"name": "life", "id": 16, "rev": 1, "hooks": H_RESET | H_CONTACT | H_STEP | H_POSE, "slot": 1,
-     "consts": "LF",
+     "consts": "LF", "group": True,
      "kinds": ({"name": "life", "kind": FAM_K0 + 11, "bits": 1, "cls": CL_ATTEMPT, "art": "icon",
                 "forms": ("own",), "states": (0, 1), "pickup": True},), "paras": 18,
      "home": HOME_RESIDENT},
@@ -5350,46 +5354,76 @@ def rail_ops(rails, tiles, ops, x0, _key=0):
     return out
 
 
-def tl_lanes(src, props, lanes, tiles, tlpose, ops_of, x0, y0, width, lines, owners, fname):
-    """SPEC.md 137.42.5: each see-saw's picture in each pose against its rest (every other plate at rest), the
-    changed pixels' blocks cut into lanes (cover_blocks: none on another lane's block) - each a record of the lane
-    kind naming its plate, its poses the changed pixels as that pose draws them (pose 0 the picture)"""
-    busy = set()
-    for L in lanes:
-        busy |= _rect_blocks(L["rect"])
-    fam, kr = FKIND[FK_TILTL]
-    rest = render(tiles, ops_of(tiles), x0, y0, width, lines, owners).rows
+def tl_changes(props, tiles, ops_of, x0, y0, width, lines, owners):
+    """SPEC.md 137.42.5: each see-saw's picture in poses 1 and 2 against its rest (every other plate at rest) ->
+    [(plate, {(x, y): {pose: ink} where the pose's ink differs}, {pose: {(x, y): s}} where the pose's ink or
+    DEPTH differs - the row s its render draws there, SPEC.md 137.32.12's composition)]"""
+    rest = render(tiles, ops_of(tiles), x0, y0, width, lines, owners)
+    out = []
     for p in [q for q in props if q["kind"] == FK_TILT]:
         sw = p["sw"]
-        chg = {}
+        chg, dep = {}, {0: {}}
         for pose in (1, 2):
             t2 = dict(tiles)
             t2.update(tl_tiles(sw, pose))
-            rows = render(t2, ops_of(t2), x0, y0, width, lines, owners).rows
+            rp = render(t2, ops_of(t2), x0, y0, width, lines, owners)
+            dq = dep[pose] = {}
             for y in range(lines):
-                a_, b_ = rest[y], rows[y]
+                a_, b_, sa_, sb_ = rest.rows[y], rp.rows[y], rest.sbuf[y], rp.sbuf[y]
                 if a_ != b_:
                     for x in range(width):
                         if a_[x] != b_[x]:
                             chg.setdefault((x, y), {})[pose] = b_[x]
+                if a_ != b_ or sa_ != sb_:
+                    for x in range(width):
+                        if a_[x] != b_[x] or sa_[x] != sb_[x]:
+                            dq[(x, y)] = sb_[x]
+        out.append((p, chg, dep))
+    return out
+
+
+def tl_lanes(src, props, lanes, tlchg, fname):
+    """SPEC.md 137.42.5: each see-saw's changed pixels' blocks (tl_changes) cut into lanes (cover_blocks: none on
+    another SEE-SAW's lane's block) - each a record of the lane kind naming its plate, its poses the changed
+    pixels as that pose draws them (pose 0 the picture).  A block another prop's lane holds is no refusal since
+    SPEC.md 137.32.12: the two lanes share it and group_lanes makes them a GROUP, the see-saw lane a member whose
+    marks are the picture itself in its pose (`under`, with `dep` the depth that pose draws)"""
+    busy = set()
+    others = set()
+    for L in lanes:
+        others |= _rect_blocks(L["rect"])
+    fam, kr = FKIND[FK_TILTL]
+    for p, chg, dq in tlchg:
+        sw = p["sw"]
         blocks = {(x >> 3, y >> 3) for (x, y) in chg}
         hit = sorted(blocks & busy)
         if hit:
-            raise CourseError("%s:%d: the see-saw's picture changes in block (column %d, row %d), another prop's lane: "
-                              "keep the lanes apart (SPEC.md 137.42.5)" % (fname, sw["line"], hit[0][0], hit[0][1]))
-        rects = cover_blocks(blocks, lambda b: (b[1], b[0]), busy, "%s:%d: the see-saw" % (fname, sw["line"]))
+            raise CourseError("%s:%d: the see-saw's picture changes in block (column %d, row %d), another see-saw's "
+                              "lane: keep the plates apart (SPEC.md 137.42.5)" % (fname, sw["line"], hit[0][0],
+                                                                                    hit[0][1]))
+        # (the cut keeps off every other prop's lane's blocks but those the plate itself changes - the blocks
+        # it must SHARE - so a lane holds no other prop's block it need not: a needless share is a group's bytes;
+        # where that leaves a block no lane can hold, the cut shares more, SPEC.md 137.32.12)
+        hard = blocks & others
+        try:
+            rects = cover_blocks(blocks, lambda b: (b[1], b[0]), busy | (others - hard), "")
+        except CourseError:
+            rects = cover_blocks(blocks, lambda b: (b[1], b[0]), busy, "%s:%d: the see-saw" % (fname, sw["line"]))
         for rect in rects:
             busy |= _rect_blocks(rect)
+            inr = lambda xy, rect=rect: rect[0] <= xy[0] >> 3 < rect[0] + rect[2] and \
+                rect[1] <= xy[1] >> 3 < rect[1] + rect[3]
             poses = {0: {}, 1: {}, 2: {}}
             for (x, y), d in chg.items():
-                if rect[0] <= x >> 3 < rect[0] + rect[2] and rect[1] <= y >> 3 < rect[1] + rect[3]:
+                if inr((x, y)):
                     for q, ink in d.items():
                         poses[q][(x, y)] = ink
             props.append({"kind": FK_TILTL, "line": sw["line"], "at": p["at"], "mask": 0, "shift": 0, "seed": 0,
                           "fam": fam, "frow": kr, "cls": CL_ATTEMPT, "art": "tilt", "bits": 0, "z4": p["z4"],
                           "dur": 0, "ow": 0, "noclaim": True, "tlof": p})
             lanes.append({"prop": len(props) - 1, "rect": rect, "poses": poses, "st": {}, "kind": FK_TILTL,
-                          "line": sw["line"]})
+                          "line": sw["line"], "under": True,
+                          "dep": {q: {xy: v for xy, v in d.items() if inr(xy)} for q, d in dq.items()}})
         p["tlnl"] = len(rects)
 
 
@@ -5539,6 +5573,10 @@ def tl_occ_poses(cv, plates, props, render_pose, base, records, rule_by_block, r
             if keys[0] == keys[1] == keys[2]:
                 continue
             nposed += 1
+            if not mylanes:                         # (SPEC.md 137.32.12: a posed block follows the plate's own
+                raise CourseError("%s:%d: every lane of the see-saw shares blocks with another prop's: its posed "     # lane)
+                                  "occluders have no lane of its own to follow (SPEC.md 137.32.12) - move the "
+                                  "prop off one end" % (fname, sw["line"]))
             near = min(mylanes, key=lambda L: (_rect_dist(L["rect"], b), L["rect"][1], L["rect"][0]))
             un = {}
             for pose in (0, 1, 2):
@@ -15039,9 +15077,10 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     y0 = max(-gtop, -ftop)
     y0add = 0
     if src.view is None:                            # SPEC.md 137.37.6: THE ONE ALIGNMENT, Y0 = KIT_Y0 (mod 8) -
-        y0add = hack["y0add"] if "y0add" in hack else (KIT_Y0 - y0) % 8 if occluders else 0   # the kit's (a
-        y0 += y0add                                 # view fixes its own, below; _hack y0add: the caller's; a
-                                                    # compile with no occluders +0, as the search left it)
+        y0add = hack["y0add"] if "y0add" in hack else (KIT_Y0 - y0) % 8   # the kit's (a view fixes its own,
+        y0 += y0add                                 # below; _hack y0add: the caller's) - a compile with no
+                                                    # occluders too since SPEC.md 137.58.68: the builder's play-only
+                                                    # compile's pictures, lanes and refusals are the game's
     elif hack.get("y0probe"):
         raise _Y0Probe(None)                        # nothing to search
     fbot = max(foot_top(rc, rc.zlo) + 30 for rc in reach)
@@ -15356,8 +15395,11 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                   if 8 * rect[0] <= x < 8 * (rect[0] + 2) and 8 * rect[1] <= y < 8 * (rect[1] + 2)
                   and 0 <= y < lines and cv.sbuf[y][x] <= sF and cv.rows[y][x] != c}
             p["fpix"] = poses = {0: {}, 1: q1}
+            raw = {0: {}, 1: {(x, y): c for (x, y), c in spike_pix(cx, cy, SPIKE_POPFEET).items()      # (SPEC.md
+                              if 8 * rect[0] <= x < 8 * (rect[0] + 2) and 8 * rect[1] <= y < 8 * (rect[1] + 2)   # 137.32.12:
+                              and 0 <= y < lines}}                  # its blades unclipped, for a plate that tips away)
             lanes.append({"prop": i, "rect": rect, "poses": poses, "st": {}, "kind": p["kind"],
-                          "line": p["line"]})
+                          "line": p["line"], "raw": raw})
         elif p["kind"] == TT_K:                     # THE TURNTABLE (SPEC.md 137.43): the table's ring and hub
             wx, wy = p["at"]                        # PAINTED before this loop; each switching cell's lane here
             sF = wx + wy
@@ -15625,10 +15667,14 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         elif p["kind"] == PK_SIGN:                  # wave 8R (SPEC.md 137.22.4.1): a sign, path_signs's lane
             lanes.append({"prop": i, "rect": p["spec"]["rect"], "poses": p["spec"]["poses"], "st": {},
                           "kind": PK_SIGN, "line": p["line"]})
+    tlchg = tl_changes(props, tiles, (lambda t_: _ops_of(t_, True)) if _TL_BASENOLANE else _ops_of,
+                       x0, y0, width, lines, owners) if src.seesaws else []    # (the red arm: the lanes cut without
+                                                                                # a `base` column, SPEC.md 137.42.12)
+    if not hack.get("noshrink"):                    # SPEC.md 137.32.12: every lane claims only the blocks its
+        lane_shrink(lanes, props, cv,               # poses change (_hack noshrink: the fixed rectangles, a control)
+                    {xy for _p, _c, dq in tlchg for d in dq.values() for xy in d})
     if src.seesaws:                                 # SPEC.md 137.42.5: THE SEE-SAW's LANES - the picture's change
-        tl_lanes(src, props, lanes, tiles, tlpose, (lambda t_: _ops_of(t_, True)) if _TL_BASENOLANE else _ops_of,
-                 x0, y0, width, lines, owners, fname)       # between poses (the red arm: the lanes cut without
-                                                            # a `base` column, SPEC.md 137.42.12)
+        tl_lanes(src, props, lanes, tlchg, fname)   # between poses
     if any(p.get("gart") is not None for p in props):   # SPEC.md 137.41.12: the designer's gate ART, its frames
         ga_lanes(props, lanes, cv, x0, y0, width, lines, fname, hack)
     if len(lanes) > PROP_MAX or len(props) > PROP_ALL:  # (a vanishing crack's companion, 137.25.18.1)
@@ -15671,6 +15717,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                         blocks.append(blk)
                     idxs.append(n)
             L["words"][q] = idxs
+    shared = shared_cost(lanes, blocks, bindex, nblk_pic)     # SPEC.md 137.58.69: what the group lanes cost
     if kit is not None:                             # SPEC.md 137.37.3: the blocks in kit order, then its own
         bo, kidx["B"] = kit_order([b"".join(cga_bytes(blk[y * 8:y * 8 + 8]) for y in range(8)) for blk in blocks],
                                   kit["B"])
@@ -15944,8 +15991,11 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     lane_of = {L["prop"]: L for L in lanes}
     order = sorted((i for i in range(len(props)) if i in lane_of),
                    key=lambda i: (lane_of[i]["rect"][1], props[i]["line"]))
-    order += sorted((i for i in range(len(props)) if i not in lane_of),    # (SPEC.md 137.39.3: the archway
-                    key=lambda i: (props[i]["kind"] == FK_ARCH, props[i]["line"]))   # cells LAST: never an owner)
+    tlmem = any(p_["kind"] == FK_TILTL and p_.get("grp") for p_ in props)     # (SPEC.md 137.32.12: a see-saw
+    order += sorted((i for i in range(len(props)) if i not in lane_of),    # lane that is a group MEMBER comes before
+                    key=lambda i: (props[i]["kind"] == FK_ARCH,             # every plate - seesaw.asm's walks - and
+                                   tlmem and props[i]["kind"] == FK_TILT,  # the archway cells LAST: never an owner,
+                                   props[i]["line"]))                      # SPEC.md 137.39.3)
     pmoff = PROPREC * len(props)
     tltog, tlsz = tl_toggles(records, props, mindex, lanes, fname)     # SPEC.md 137.42.15: a see-saw lane's TOGGLES
     segoff = pmoff + sum(2 * len(L["poses"]) * L["rect"][2] * L["rect"][3] + len(tltog.get(L["prop"], b""))
@@ -16106,8 +16156,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                 rec += struct.pack("<BBBBBbBBB7x", p["fsb"], p["cls"], p["tlnx"], p["tlny"], p["tlf"], zq(p["tlpz"]),
                                    p["tlmask"], p["tlflat"], p["tlseed"])     # (+22 - +24 a TIMED one's, 137.42.11)
             elif p["kind"] == FK_TILTL:             # ...+21 PZ; a lane's +18 its plate's record, +20 its TOGGLES'
-                rec += struct.pack("<BBBBH10x", 0, p["cls"], jofid[id(p["tlof"])], 0,   # bytes (SPEC.md 137.42.15)
-                                   len(tltog[i]))
+                rec += struct.pack("<BBBBH10x", 0, p["cls"], jofid[id(p["tlof"])], 0,   # bytes (SPEC.md 137.42.15;
+                                   len(tltog.get(i, b"")))         # a group MEMBER's 0: it has no lane, 137.32.12)
             elif p["kind"] == WD_K2:                # ...a WISP's: +18 its blower's record (SPEC.md 137.34.11)
                 rec += struct.pack("<BBB13x", 0, p["cls"], jofid[id(p["wof"])])
             else:                                   # (MAGNETS' +21 the strength, +22 a hanging one's ceiling)
@@ -16238,6 +16288,9 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.kit_use = {t: list(kidx.get(t) or ()) for t in KIT_TAGS} if kit is not None else None
     c.pic, c.sbuf, c.tbuf = pic, cv.sbuf, cv.tbuf
     c.ops = ops                             # the drawing, for an owners' render (the visibility audit)
+    c.tl_chg = [(next(i_ for i_, q_ in enumerate(props) if q_ is p_), chg_, dq_)   # (SPEC.md 137.32.12: each
+                for p_, chg_, dq_ in tlchg]         # plate's changed pixels and depths, --selfcheck's oracle)
+    c.shared = shared                               # (SPEC.md 137.58.69: the group lanes' cost, or None)
     c.blocks, c.map = blocks, mp
     c.nblk_pic = nblk_pic
     c.records, c.occpix, c.by_block = records, occpix, by_block
@@ -17379,6 +17432,211 @@ def _grp_ok(p):
         and not p.get("comp")
 
 
+def _lane_marks(L, q, b):
+    """lane L's marks at pose q inside block b ((column, row)), as a set of ((x, y), ink)"""
+    x0_, y0_ = 8 * b[0], 8 * b[1]
+    return frozenset((xy, c) for xy, c in L["poses"][q].items() if x0_ <= xy[0] < x0_ + 8 and y0_ <= xy[1] < y0_ + 8)
+
+
+def _lane_raw(L, q, b, reveal):
+    """lane L's UNCLIPPED art at pose q inside block b where a see-saw's pose changes the picture (REVEAL): what
+    a plate tipping away could show (SPEC.md 137.32.12; a lane with no `raw` shows nothing more)"""
+    x0_, y0_ = 8 * b[0], 8 * b[1]
+    return frozenset((xy, c) for xy, c in L.get("raw", {}).get(q, {}).items()
+                     if x0_ <= xy[0] < x0_ + 8 and y0_ <= xy[1] < y0_ + 8 and xy in reveal)
+
+
+def lane_shrink(lanes, props, cv, reveal=frozenset()):
+    """SPEC.md 137.32.12: LANES SIZED TO WHAT THEY CHANGE.  A lane built on a FIXED rectangle (a popspike's,
+    a crack's, a pad's 2 x 2 blocks round its top's centre; a glass tile's 2 x 3; a gate's bars' bounds; a
+    turntable cell's; a rotor's 3 x 3; a pennant's or a fan's art bounds) keeps only the smallest rectangle
+    holding every block its poses CHANGE - a block where its marks are not the same in every pose.  Its marks
+    in the blocks it lets go are the same in every pose: they are painted into the picture (pose 0's, which is
+    every pose's there) and leave the poses.  A lane no pose changes keeps its rectangle.  Not cut: a vanishing
+    crack and its companion (137.25.18.1: the pair's rectangles are their byte's design) and a lane with
+    per-pose depth (`st`: a rotor's negative control).  Every lane is a rectangle still, so the guest is the
+    same.  -> nothing (LANES changed in place; the poses' dicts too, so a prop's `fpix` follows)"""
+    for L in lanes:
+        p = props[L["prop"]]
+        if p.get("vanish") or p.get("comp") is not None or p.get("partner") is not None or any(L["st"].values()):
+            continue
+        bx, by, w, h = L["rect"]
+        if w * h == 1:
+            continue
+        dep = set()
+        for i in range(w):
+            for j in range(h):
+                b = (bx + i, by + j)
+                if len({(_lane_marks(L, q, b), _lane_raw(L, q, b, reveal)) for q in L["poses"]}) > 1:
+                    dep.add(b)
+        if not dep:
+            continue
+        c0, r0 = min(b[0] for b in dep), min(b[1] for b in dep)
+        rc = (c0, r0, max(b[0] for b in dep) - c0 + 1, max(b[1] for b in dep) - r0 + 1)
+        if rc == L["rect"]:
+            continue
+        inr = lambda xy: 8 * rc[0] <= xy[0] < 8 * (rc[0] + rc[2]) and 8 * rc[1] <= xy[1] < 8 * (rc[1] + rc[3])
+        for (x, y), ink in L["poses"][0].items():
+            if not inr((x, y)):
+                cv.rows[y][x] = ink
+        for q in list(L["poses"]):
+            L["poses"][q] = {xy: c for xy, c in L["poses"][q].items() if inr(xy)}
+        for q in list(L.get("raw", ())):
+            L["raw"][q] = {xy: c for xy, c in L["raw"][q].items() if inr(xy)}
+        L["shrunk"] = L["rect"]
+        L["rect"] = rc
+
+
+_GRP_PAINTER = False          # (SPEC.md 137.32.12's red arm: a group drawn in plain painter's order, no depth)
+
+
+def group_pix(Ls, props, qs, rc):
+    """SPEC.md 137.32.3 item 6 and 137.32.12: a group lane's picture over its bare region, the members of the
+    component Ls (painter's order) each at its pose in QS ({prop: pose}, 0 when not named), inside rectangle RC
+    -> {(x, y): ink}.  First every SEE-SAW member (`under`): its marks ARE the picture in its pose, and `dep` the
+    depth (row s) that pose draws where it changes it.  Then every other member in painter's order: a mark is
+    drawn unless the depth a see-saw now draws there is IN FRONT of the member's cell (s > wx + wy, the plate
+    risen over it); and where a see-saw's pose draws a depth at or behind it, the member's unclipped art (`raw`,
+    a popspike's blades) is drawn too - what the plate at rest hid and now shows.  With no see-saw member this
+    is the plain overlay in painter's order, as it was"""
+    bx, by, w, h = rc
+
+    def inr(xy):
+        return 8 * bx <= xy[0] < 8 * (bx + w) and 8 * by <= xy[1] < 8 * (by + h)
+    pix, dz = {}, {}
+    if _GRP_PAINTER:
+        for L in Ls:
+            pix.update((xy, c) for xy, c in L["poses"][qs.get(L["prop"], 0)].items() if inr(xy))
+        return pix
+    for L in Ls:
+        if L.get("under"):
+            q = qs.get(L["prop"], 0)
+            pix.update((xy, c) for xy, c in L["poses"][q].items() if inr(xy))
+            dz.update((xy, z) for xy, z in L["dep"].get(q, {}).items() if inr(xy))
+    for L in Ls:
+        if L.get("under"):
+            continue
+        q = qs.get(L["prop"], 0)
+        sF = sum(props[L["prop"]]["at"])
+        for xy, c in L["poses"][q].items():
+            if inr(xy) and dz.get(xy, sF) <= sF:
+                pix[xy] = c
+        if dz:
+            for xy, c in L.get("raw", {}).get(q, {}).items():
+                if xy in dz and dz[xy] <= sF and inr(xy) and xy not in L["poses"][q]:
+                    pix[xy] = c
+    return pix
+
+
+def group_oracle(c):
+    """SPEC.md 137.32.12's proof of the composition, independent of group_pix: every group lane of compile C that
+    holds a see-saw member and popspikes, in every combination, against the WHOLE picture drawn again - the
+    shipped picture with the plate's pose laid over it from its own render (its inks and depths where they
+    differ: c.tl_chg) and each popspike's blades (spike_pix, drawn afresh) where that depth is at or behind its
+    cell.  -> (lanes checked, combinations, [the first mismatches], pixels both members change, of which drawn
+    as the spike's in some combination and as the plate's in another)"""
+    tl = {i: (chg, dq) for i, chg, dq in c.tl_chg}
+    reach = {xy for _i, _c, dq in c.tl_chg for d in dq.values() for xy in d}     # (every pixel a plate's pose moves)
+    nl = nc = 0
+    bad, both, swap = [], set(), set()
+    for L in c.lanes:
+        if L["kind"] != PK_GROUP:
+            continue
+        G = c.props[L["prop"]]
+        kinds = {c.props[e["m"]]["kind"] for e in G["ents"]}
+        if FK_TILTL not in kinds or not kinds <= {FK_TILTL, SP_KP}:
+            continue
+        nl += 1
+        bx, by, w, h = L["rect"]
+        bare = L["bare"]
+        sp = []
+        for e in G["ents"]:
+            m = c.props[e["m"]]
+            if m["kind"] == SP_KP:
+                wx, wy = m["at"]
+                cx, cy = 16 * (wx - wy) + c.x0, 8 * (wx + wy) + 8 - m["z4"] + c.y0
+                sp.append((e, wx + wy, spike_pix(cx, cy, SPIKE_POPFEET)))
+        seen = {}
+        for q in range(len(L["poses"])):
+            nc += 1
+            want = {}
+            z = {}
+            for e in G["ents"]:
+                m = c.props[e["m"]]
+                if m["kind"] != FK_TILTL:
+                    continue
+                cl = (q // e["mult"]) % e["ncls"]
+                pose = e["cmap"].index(cl)
+                chg, dq = tl[next(i for i, p_ in enumerate(c.props) if p_ is m["tlof"])]
+                for xy, d in chg.items():
+                    if pose in d:
+                        want[xy] = d[pose]
+                z.update(dq.get(pose, {}))
+            for e, sF, blades in sp:
+                if (q // e["mult"]) % e["ncls"] == e["cmap"][0]:
+                    continue
+                for xy, ink in blades.items():
+                    if 0 <= xy[1] < c.lines and z.get(xy, c.sbuf[xy[1]][xy[0]]) <= sF:
+                        want[xy] = ink
+            got = L["pics"][q]
+            for y in range(8 * h):
+                for x in range(8 * w):
+                    xy = (8 * bx + x, 8 * by + y)
+                    wv = want.get(xy, bare[y][x])
+                    if got[y][x] != wv and len(bad) < 5:
+                        bad.append("lane %s pose %d pixel %s: %d, the picture drawn again %d" % (L["rect"], q, xy,
+                                                                                               got[y][x], wv))
+            for e, sF, blades in sp:
+                for xy in blades:
+                    if xy in reach and 8 * bx <= xy[0] < 8 * (bx + w) and 8 * by <= xy[1] < 8 * (by + h):
+                        both.add(xy)
+                        seen.setdefault(xy, set()).add(z.get(xy, c.sbuf[xy[1]][xy[0]]) <= sF)
+        swap |= {xy for xy, v in seen.items() if len(v) > 1}
+    return nl, nc, bad, len(both), len(swap)
+
+
+def shared_cost(lanes, blocks, bindex, nblk_pic):
+    """SPEC.md 137.58.69: what a course's GROUP lanes cost in its part, against what their members' own lanes
+    would cost apart (each drawn alone over its bare region, as before it shared a block).  A side's bytes are
+    its lanes' pose maps (2 w h poses each), its records (a group lane's 32; a member's record is there either
+    way) and 16 a block its poses add to the pool that no other lane and not the picture uses.  -> None for a
+    course with no group, else {"groups", "lanes", "members", "bytes", "blocks", "apart", "ablocks", "extra"}"""
+    gl = [L for L in lanes if L["kind"] == PK_GROUP]
+    if not gl:
+        return None
+    other = {n for L in lanes if L["kind"] != PK_GROUP for w_ in L["words"].values() for n in w_}
+    gb = {n for L in gl for w_ in L["words"].values() for n in w_ if n >= nblk_pic and n not in other}
+    gbytes = sum(PROPREC + 2 * L["rect"][2] * L["rect"][3] * len(L["poses"]) for L in gl) + 16 * len(gb)
+    comps = {id(L["mls"]): L["mls"] for L in gl}
+    ab, abytes, nm = set(), 0, 0
+    for Ls in comps.values():
+        for M in Ls:
+            nm += 1
+            bx, by, w, h = M["rect"]
+            abytes += 2 * w * h * len(M["poses"])
+            for q in M["poses"]:
+                reg = [bytearray(r) for r in M["bare"]]
+                for (x, y), ink in M["poses"][q].items():
+                    reg[y - 8 * by][x - 8 * bx] = ink
+                for r in range(h):
+                    for k in range(w):
+                        blk = b"".join(bytes(reg[8 * r + yy][8 * k:8 * k + 8]) for yy in range(8))
+                        n = bindex.get(blk)
+                        if n is None or not (n < nblk_pic or n in other):
+                            ab.add(blk)
+    abytes += 16 * len(ab)
+    return {"groups": len(comps), "lanes": len(gl), "members": nm, "bytes": gbytes, "blocks": len(gb),
+            "apart": abytes, "ablocks": len(ab), "extra": gbytes - abytes}
+
+
+def shared_line(sh):
+    """SPEC.md 137.58.69: the stats' and the part line's words for shared_cost's figures"""
+    return "shared lanes: %d group%s (%d lanes, %d members), %+d bytes (%+d blocks) against their props' own " \
+        "lanes apart - %d bytes (%d blocks) shared, %d apart" % (
+            sh["groups"], "" if sh["groups"] == 1 else "s", sh["lanes"], sh["members"], sh["extra"],
+            sh["blocks"] - sh["ablocks"], sh["bytes"], sh["blocks"], sh["apart"])
+
+
 def group_lanes(lanes, props, cv, fname, hack=None):
     """SPEC.md 137.32.3: lanes whose rectangles share a block join, transitively, into a COMPONENT; a
     component of one is its lane.  Every other component's members must be groupable (else "two lanes share
@@ -17445,11 +17703,21 @@ def group_lanes(lanes, props, cv, fname, hack=None):
         blocks_ = set()
         for L in Ls:
             blocks_ |= _rect_blocks(L["rect"])
-        # the bare picture of the union: the picture before any lane's pose 0 is laid (cv.rows as it is now)
+        # the bare picture of the union: the picture before any lane's pose 0 is laid (cv.rows as it is now).
+        # SPEC.md 137.32.12: a member's look in a block is its marks there - and, where a see-saw member (`under`:
+        # its marks are the picture in its pose) changes the picture's depth, that member's depth and the other
+        # members' unclipped art (`raw`), which a plate tipping away shows.  A group with no see-saw is as before
+        reveal = frozenset(xy for L in Ls if L.get("under") for d in L["dep"].values() for xy in d)
+
         def marks(L, q, b):
             x0_, y0_ = 8 * b[0], 8 * b[1]
-            return frozenset((xy, c) for xy, c in L["poses"][q].items()
-                             if x0_ <= xy[0] < x0_ + 8 and y0_ <= xy[1] < y0_ + 8)
+            m = frozenset((xy, c) for xy, c in L["poses"][q].items()
+                          if x0_ <= xy[0] < x0_ + 8 and y0_ <= xy[1] < y0_ + 8)
+            if not reveal:
+                return m
+            return (m, _lane_raw(L, q, b, reveal), frozenset(
+                (xy, z) for xy, z in L.get("dep", {}).get(q, {}).items()
+                if x0_ <= xy[0] < x0_ + 8 and y0_ <= xy[1] < y0_ + 8))
         dep = {}
         for b in blocks_:
             d = tuple(k for k, L in enumerate(Ls) if len({marks(L, q, b) for q in L["poses"]}) > 1)
@@ -17508,18 +17776,13 @@ def group_lanes(lanes, props, cv, fname, hack=None):
                 for e in ents:
                     cl = (c // e["mult"]) % e["ncls"]
                     qs[e["m"]] = e["cmap"].index(cl)
-                pix = {}
-                for L in Ls:
-                    for (x, y), ink in L["poses"][qs.get(L["prop"], 0)].items():
-                        if 8 * bx <= x < 8 * (bx + w) and 8 * by <= y < 8 * (by + h):
-                            pix[(x, y)] = ink
-                poses[c] = pix
+                poses[c] = group_pix(Ls, props, qs, rc)
             gi = len(props)
             props.append({"kind": PK_GROUP, "line": Ls[0]["line"], "at": SIGN_AT, "mask": 0, "shift": 0, "seed": 0,
                           "ents": ents})
             G = {"prop": gi, "rect": rc, "poses": poses, "st": {}, "kind": PK_GROUP, "line": Ls[0]["line"],
                  "bare": [bytes(cv.rows[y][8 * bx:8 * (bx + w)]) for y in range(8 * by, 8 * (by + h))],
-                 "group": [e["m"] for e in ents]}
+                 "group": [e["m"] for e in ents], "mls": Ls}     # (mls: the component's own lanes, the stats')
             out.append(G)
             for e in ents:
                 props[e["m"]].setdefault("grp", []).append(gi)
@@ -20127,9 +20390,9 @@ def read_props(p, propoff, nprop, blkoff, occidx, bad, end=None, pmaps=None):
                          gch=p[r + 19])
                 continue
             if kr["kind"] == FK_TILTL:              # ...a LANE of one: +18 its plate (checked below), +20 its
-                if cls != CL_ATTEMPT or fsb_ or p[r + 19] or p[r + 22:r + 32] != bytes(10) or not d["lane"] \
-                        or d["lane"]["poses"] != 3:
-                    bad("prop %d" % d["i"], "a see-saw lane's record")
+                if cls != CL_ATTEMPT or fsb_ or p[r + 19] or p[r + 22:r + 32] != bytes(10) or (
+                        d["lane"]["poses"] != 3 if d["lane"] else not d.get("grp") or p[r + 20:r + 22] != bytes(2)):
+                    bad("prop %d" % d["i"], "a see-saw lane's record")     # (a group MEMBER: no lane, no toggles)
                 d.update(fam=fam, frow=kr, fsb=fsb_, cls=cls, bits=0, art=kr["art"], dur=0, ow=0, tlp=p[r + 18],
                          tltime=bool(p[propoff + PROPREC * p[r + 18] + 20] & TL_FTIME)
                          if p[r + 18] < nprop else False)      # (a TIMED plate's lane, 137.42.11: not an event's)
@@ -29171,6 +29434,8 @@ def report(c, k=None):
               pt["nsec"], DIRENT, len(c.stored), sum(e["len"] - e["dlen"] for e in pt["dir"] if not e["part"]),
               "; LZ4 %d as RECB 4 (%s)" % (c.packed4, budget_note(c, c.packed4))
               if getattr(c, "packed4", None) else ""))
+    if getattr(c, "shared", None):                  # SPEC.md 137.58.69: what the group lanes cost
+        print("    %s (SPEC.md 137.32.12)" % shared_line(c.shared))
     if c.split:                                     # SPEC.md 137.30: the two parts
         print("    TWO PARTS (SPEC.md 137.30): the picture part %d bytes (%d under 65,024), the world part %d (%d "
               "under); stored %d and %d" % (len(c.cga), PARTMAX - len(c.cga), len(c.wcga), PARTMAX - len(c.wcga),
@@ -33833,8 +34098,9 @@ def _w9_cases():
         # GROUP LANES (SPEC.md 137.32): `hole` is a crack's; a lane of a family that does not group never groups
         ("`hole` on a probe", C + "uses probe\nprop probe 6 6 hole wide\n", "`hole` is a crack's"),
         ("`hole` on a pickup", C + "uses pickups\nprop speed 6 6 hole wide\n", "not 'hole'"),
-        ("a wide crack sharing blocks with a pickup's icon", C + "uses glass pickups\nprop crack 6 6 hole wide\n"
-         "prop speed 7 6\n", "two lanes share blocks"),
+        # (a pickup's icon groups since SPEC.md 137.32.12: a resident prop's lane - a post's - still refuses)
+        ("a wide crack sharing blocks with a post", C + "uses glass\nprop crack 6 6 hole wide\n"
+         "prop bumper 7 6\n", "two lanes share blocks"),
         # PICKUPS (SPEC.md 137.25.19): the element's own syntax
         ("an hourglass with a duration", C + "uses pickups\nprop hourglass 6 6 for 3\n", "not 'for'"),
         ("a speed for 0 s", C + "uses pickups\nprop speed 6 6 for 0\n", "the duration is a byte"),
@@ -38069,6 +38335,69 @@ def _sc_traphop(res):
 def _sc_w9(X, res):
     """--selfcheck's section `w9` (selfcheck(): a fork of its state after the compile)"""
     _w9_checks(res)
+    _shared_checks(res)
+
+
+SH_TEST = os.path.join(ROOT, "apps", "bonanza", "courses", "sharelane.bbc")    # SPEC.md 137.32.12's test course
+
+
+def _lane_views(c):
+    """every lane element of compile C at every pose, drawn over the whole picture: {(prop's line, kind, at):
+    {pose: {(x, y): ink} over its lane's rectangle}}"""
+    out = {}
+    for L in c.lanes:
+        p = c.props[L["prop"]]
+        bx, by, w, h = L["rect"]
+        v = out.setdefault((p["line"], p["kind"], tuple(p["at"])), {})
+        for q, reg in L["pics"].items():
+            v[q] = {(8 * bx + x, 8 * by + y): reg[y][x] for y in range(8 * h) for x in range(8 * w)}
+    return out
+
+
+def _shared_checks(res):
+    """SPEC.md 137.32.12 and 137.58.68: the play-only compile at the game's alignment, lanes sized to what they
+    change, and a see-saw and a popspike sharing blocks GROUPED - drawn as the whole picture drawn again"""
+    global _GRP_PAINTER
+    text = open(SH_TEST).read()
+    cp = compile_course(text, fname=SH_TEST, occluders=False)
+    cf = compile_course(text, fname=SH_TEST)
+    rp = sorted(L["rect"] for L in cp.lanes)
+    rf = sorted(L["rect"] for L in cf.lanes)
+    res.append(("9 the play-only compile is at the game's alignment (137.58.68): SHARE's Y0 %d and %d, its lanes %s"
+                % (cp.y0, cf.y0, "the same" if rp == rf else "%s against %s" % (rp, rf)),
+                cp.y0 == cf.y0 and (cp.y0 - KIT_Y0) % 8 == 0 and rp == rf))
+    gl = [L for L in cf.lanes if L["kind"] == PK_GROUP]
+    kinds = sorted({_pkname(cf.props[e["m"]]) for L in gl for e in cf.props[L["prop"]]["ents"]})
+    recs = cf.part["props"]
+    mi = [d["i"] for d in recs if d["kind"] == FK_TILTL and d.get("grp")]
+    pi = [d["i"] for d in recs if d["kind"] == FK_TILT]
+    res.append(("9 a see-saw and a popspike sharing blocks GROUP (137.32.12): %d group lanes, members %s; the "
+                "see-saw's member records %s before every plate %s" % (len(gl), "+".join(kinds), mi, pi),
+                "seesawlane" in kinds and "popspikes" in kinds and bool(mi) and max(mi) < min(pi)))
+    nl, nc, bad, both, swap = group_oracle(cf)
+    _GRP_PAINTER = True
+    try:
+        red = group_oracle(compile_course(text, fname=SH_TEST, occluders=False))[2]
+    finally:
+        _GRP_PAINTER = False
+    res.append(("9 the group's every pose is the whole picture drawn again (137.32.12): %d lanes, %d poses%s; %d "
+                "pixels both change, %d of them the spike's in one pose and the plate's in another; red "
+                "`painter` (no depth) %s" % (nl, nc, "" if not bad else " -- %s" % bad[:2], both, swap,
+                                             "differs: %s" % red[0] if red else "STAYED GREEN"),
+                nl >= 1 and not bad and swap > 0 and bool(red)))
+    # lanes sized to what they change: the same pictures, every pose, with and without the shrink
+    t2 = _W4C + "uses glass spike boost gate\nprop popspikes 7 5 period 64 on 32\nprop boost 9 5 face +x\n" \
+        "prop crack 11 7\nprop plate 7 8 channel ring\nprop gate 13 7 channel ring along y\n"
+    a = compile_course(t2, fname="<shrink>", occluders=False)
+    b = compile_course(t2, fname="<shrink>", occluders=False, _hack={"noshrink": True})
+    va, vb = _lane_views(a), _lane_views(b)
+    same = sorted(va) == sorted(vb) and [bytes(r) for r in a.pic] == [bytes(r) for r in b.pic] and all(
+        va[k][q].get(xy, a.pic[xy[1]][xy[0]]) == ink for k in vb for q in vb[k] for xy, ink in vb[k][q].items())
+    na = sum(L["rect"][2] * L["rect"][3] for L in a.lanes)
+    nb = sum(L["rect"][2] * L["rect"][3] for L in b.lanes)
+    res.append(("9 lanes sized to what they change (137.32.12): %d lanes, %d blocks against the fixed rectangles' "
+                "%d, every pose the same picture (%s)" % (len(a.lanes), na, nb, "the same" if same else "DIFFER"),
+                same and na < nb))
 
 
 def _wind_cases():
@@ -38494,7 +38823,9 @@ def _spike_cases():
 _GRP_MEMB = ('course T1 "m"\nmusic fairway\nwidth 128\nball rubber\nuses spike\nfloor rect 4 8 30 14 flat 4\n'
              'start 5 10\ngoal rect 30 8 32 14 flat 4\nprop membrane 15 9 19 12\n')
 _GRP_GUST = ('course T1 "g"\nmusic fairway\nwidth 128\nball rubber\nuses wind\nfloor rect 4 8 30 14 flat 4\n'
-             'start 5 10\ngoal rect 30 8 32 14 flat 4\nprop blower 16 9 face +y region 16 10 20 11 strength 8 '
+             # (a region whose squiggles meet the fan's blocks: sized to what they change since SPEC.md 137.32.12.1,
+             # 16 10 - 20 11's lanes no longer share one)
+             'start 5 10\ngoal rect 30 8 32 14 flat 4\nprop blower 16 9 face +y region 16 10 18 11 strength 8 '
              'gust 64 192\n')
 
 

@@ -413,12 +413,13 @@ tl_cellz:
     pop bx
     ret
 
-; AL = a plate's element (0FFh: every plate) -> each of its lanes in the walk's
-; slice MARKED (bz_fmark).  A lane outside [bz_lr0, bz_lr1) is not called for:
-; bz_fmark marks none there (SPEC.md 137.19.10 item 11; a lane's record is no
-; group member), and the list is in record order, the lanes first, so the
-; first index at or past bz_lr1, or the first plate, ends the walk.  DI = the
-; slot.  Preserves all but ES.
+; AL = a plate's element (0FFh: every plate) -> each of its lanes MARKED
+; (bz_fmark, which marks nothing outside the walk's slice [bz_lr0, bz_lr1):
+; SPEC.md 137.19.10 item 11).  A lane record that is a GROUP MEMBER (SPEC.md
+; 137.32.12: no lane of its own, its group lanes at +8) is past every lane in
+; record order, so the walk does not stop at bz_lr1; the tool puts every such
+; record before every plate, so the list is lanes, members, then plates, and
+; the first plate ends the walk.  DI = the slot.  Preserves all but ES.
 tl_mark:
     push ax
     push bx
@@ -430,10 +431,6 @@ tl_mark:
 .l:
     jcxz .x
     mov bl, [ds:bp]
-    cmp bl, [bz_lr1]
-    jae .x
-    cmp bl, [bz_lr0]
-    jb .n
     xor bh, bh                  ; BX = the lane, SI its record (32 a record)
     mov si, bx
     shl si, 1
@@ -588,8 +585,10 @@ tl_sbyte:
 
 ; THE PLATES' WALK (SPEC.md 137.42.16).  A course's lane records are its first
 ; (137.12.3.1), so in the slot's list (record order, 137.25.6.10) every lane
-; comes before every plate: the plates are read from the list's END and the
-; first lane met ends the walk - a hook that wants plates passes no lane.
+; comes before every plate - and the tool puts a lane that is a group MEMBER
+; (137.32.12: a non-lane record) before every plate too: the plates are read
+; from the list's END and the first lane met ends the walk - a hook that wants
+; plates passes no lane.
 ; tl_pwalk: DI = the slot -> ES = the course, BP = past the list's last index,
 ; CX the count.  tl_pnext: -> CF = 0, ES:SI = the next plate (toward the
 ; list's start), BX its element; CF = 1 none left.  They preserve AX, DX, DI.

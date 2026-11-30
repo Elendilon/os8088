@@ -85,8 +85,9 @@ def palette(src):
 def compile_play(text, name):
     """the PLAY-ONLY compile: no occluders, the block limit lifted for this call alone. What Physics reads
     is the full compile's (137.58.16.1: every cell's kind, heights, slopes, surface and the SAFE, OBS and
-    exit flags, the start, the route, the props' world fields); what it is not is a part that ships - its
-    picture's Y0, the occluder flags and records, the prop records' order and its identity differ"""
+    exit flags, the start, the route, the props' world fields); what it is not is a part that ships - the
+    occluder flags and records, the prop records' order and its identity differ.  Its picture's Y0 is the full
+    compile's since SPEC.md 137.58.68 (the kit's one alignment), so its pictures, lanes and refusals are too"""
     held = B.BLK_MAX
     B.BLK_MAX = 1 << 30
     try:
