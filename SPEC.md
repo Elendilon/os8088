@@ -273828,6 +273828,33 @@ leg steered from the pen straight at the hoist's top and stalled in the pen's co
     owner finishes it without Grip, steering into the wall `wall rect 44 31 45 36`). That is a search move still
     owed.
 
+###### 137.14.7.4.9 The LEAN: a tilted ledge ridden as the owner rides it (the owner, 2026-11-29)
+
+*"I hold the cardinal direction (it's isometric, so that's two keys at once) until I hit the ramp with the
+magnets, and then hug the ramp's angle to avoid falling off until the magnets can grab me. Both of these are
+purposely tight (I have to back up slightly usually on the second one to get just enough speed)."* The owner's
+LODE run (`LODE.BZR`, 2,106 steps) shows the keys: LD (+y) down the railed ramp at full speed, then on the tilted
+leg LU (straight up the tilt, -x), with no push along the way. Momentum carries the ball along the leg while the
+push holds it against the wall until the magnets have it. Then L and LD again once it has slowed. The second leg
+is the same with RU. The search had no such move (137.14.7.4.8's note), so steel fell off the open side.
+
+- **`_plan_lean(p, k)`**, the keys of a lean step:
+  - the CARDINAL hold: the world axis toward the leg's way (the one it is further along), with the two keys that
+    push along it;
+  - on a cell whose floor slopes ACROSS that axis, the uphill push on the cross axis, and nothing else, while
+    the ball still moves along the way's axis at `PLAN_LEAN_GO` (160) or more. Below that the way's push comes
+    back with it, so a ball the magnets have slowed is pushed on to the way.
+- **`_plan_leans`**, the tries: the leg with lean keys from its first step, after a back-up of each of
+  `PLAN_RUNBACK`'s lengths (none first; a tight ledge wants just enough speed), then from every
+  `PLAN_HOLD_EVERY`'th step up to the step the arrows failed on. At most `PLAN_ALT`.
+- **Where it sits:** the SECOND pass, after the holds and the waits. A course the passes before already solve
+  keeps its route byte for byte: every shipped part and route demo compiled the same with it (`make
+  bonanzadisk`, every `BZD*.BIN` and part `cmp`-equal). Red arm `_NOLEAN`, which is in the memo's key.
+- **LODE, measured:** the lean takes the wall's first leg from the railed ramp's top at every start speed tried.
+  With the course's turn way at (34, 25) (where the owner turns: the great lodestone's pull along +x makes a turn
+  at (36, 25) too late, and the ball leaves the pit ramp's east edge), the autopilot's search finds the whole
+  route: goal, no fall, 2,380 steps.
+
 ##### 137.14.7.5 The association, and the double-click's path
 
 The header gains `OS88_ASSOC16` with `OS88_ASSOC_EXT 'BZR'` and a document
