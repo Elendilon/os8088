@@ -272409,6 +272409,59 @@ short of its `mine()` calls, so its last case fell outside every slice. The coun
 row's item 20 (`tests/unit/t_bbedit.py`) reads the AS TOUCHED flag's words off the warning. Red by hand
 (2026-11-29): `trap_edge` answering nothing fails the `w4` item. The builder's half is 137.58.66.
 
+###### 137.14.4.1.7 The Hop ALONE, and a Hop that LANDS on a spring (the owner, 2026-11-30)
+
+*"The autopilot AND the trap check don't see how to get from the lower spring to the keep entry/spawn area (you
+have to jump and land on the spring tile roughly halfway or more onto the tile)."* The owner's KEEP in progress
+puts a spring (768) at the west end of a one-wide lower floor at 4, (31, 39) - (34, 39), and the barbican at 10
+three cells west of it: the spring's flight tops out at the barbican's own height (137.14.4.6: six units).
+NO TRAP warned from the start and from the flag at (34, 39), its edge the spring's cell.
+
+**What was wrong, MEASURED on the owner's copy** (the model, rubber, holding -x from rest):
+
+- A ball that ROLLS onto a spring is launched on the first step its centre is in the cell (137.14.4.6), at the
+  cell's near edge, so its flight starts 16 px further from the barbican than one that LANDS well into the
+  cell. From the centre of (34, 39): the rolling launch at step 61 comes down against the barbican's side and
+  falls, every time. A single Hop pressed on steps 46 - 52 (or 31 - 36, a bounce before it) lands on the spring
+  6 - 12 steps after the rolling launch would have been, and the spring throws the ball onto the barbican. From
+  (33, 39): steps 36 - 39 and 22 - 25.
+- NO TRAP's Hop runs (137.14.4.1.1) press the Hop only at its MARKS - a take-off or a wall - and the run
+  holding -x has one mark, step 105, the wall it falls against after the spring: its Hops are pressed after
+  the launch.
+- Its Hop runs press a PAIR, the Hop and its "and again" 2 steps later. The same course has a 1-cell gap
+  (26, 48) between ice tiles on the spur to its plate, and a single Hop crosses it where the pair does not:
+  from rest on (26, 46) holding +y the plain run's marks are 49 and 61, single Hops on steps 40 - 48 cross
+  (the pairs at the marks' steps, 45 and 48 among them, do not); from (26, 50) back north, marks 72 and 83,
+  single Hops on 64 - 71. A player presses the Hop once.
+
+**The rule.** A state's Hop runs (asked for as 137.14.4.1.1 says, lazily) are, per direction (`_trap_hops`):
+
+- the pairs at the marks, exactly as before and first;
+- then the Hop ALONE on each of those steps;
+- then, where the plain run was thrown by a SPRING (its first launch, at step s), the Hop alone pressed so it
+  LANDS on the spring `TRAP_SPRING_LAND` (4, 8, 12, 16) steps after s: on step s + j - F, F the material's Hop
+  flight, `ceil(2 HOP / G)` steps (rubber 21). Each step is run once.
+
+A course whose plain runs reach a finish from every source asks for no Hop run and runs exactly the search it
+ran; a course that asks for Hop runs runs MORE of them, so NO TRAP can only find more states, never fewer - it
+removes warnings and adds none. NO TRAP is a check, never part of a part.
+
+**MEASURED on the owner's KEEP** (`keep2.bbc`, 2026-11-30, not in the build): before, three `notrap` warnings -
+the start (edge the plate's gap and the gate at (24, 30)), flag 6 at (34, 39) (edge the spring's cell (32, 39)
+and the ice path's foot), flag 5 at (26, 49) (2 cells, nothing past the gap). Now NONE. Red arms: `_TRAPNOSPRING`
+(no spring Hops) warns from the start and both flags, flag 6's and flag 5's edges the spring's cell (32, 39);
+`_TRAPNOONE` (the pair only) warns from the start and flag 6 at the plate's gap (26, 47) and from flag 5 at
+(26, 49), exactly the warnings before this change but the spring's.
+
+**What does not move:** every shipped part and demo (`make bonanzadisk` before and after, 137.14.7.4.10's
+comparison: all `cmp`-equal - NO TRAP is never part of a part) and the build's output, which carries no NO TRAP
+warning either way.
+
+**`--selfcheck`'s `hopplan`, item 12** (`_sc_lastresort`): `_ICEPLATE` (137.14.7.4.10's spur, its 1-cell gap)
+and `_SPRLAND` (KEEP's lower spring in small, the barbican three cells beyond) compile with no `notrap` warning;
+RED ARM `_TRAPNOONE` warns on `_ICEPLATE` from the start and from its flag, `_TRAPNOSPRING` on `_SPRLAND` from
+the start.
+
 ##### 137.14.4.2 Records, the grid and the header
 
 Prop records (137.12.3.1), the kind's own 16 bytes at +16:
@@ -273854,6 +273907,111 @@ is the same with RU. The search had no such move (137.14.7.4.8's note), so steel
   With the course's turn way at (34, 25) (where the owner turns: the great lodestone's pull along +x makes a turn
   at (36, 25) too late, and the ball leaves the pit ramp's east edge), the autopilot's search finds the whole
   route: goal, no fall, 2,380 steps.
+
+###### 137.14.7.4.10 The BRAKE: a plate at the end of an icy spur (the owner, 2026-11-30)
+
+*"The autopilot doesn't brake when going for the first pressure plate, and thus, falls off."* The owner's KEEP in
+progress sends its route from the barbican down an ICE path to a PLATE (`prop plate 26 50`, itself an ice tile) at
+the end of a one-wide spur, across a 1-cell gap at (26, 48), and back. The planner had no move that STOPS: its
+holds and waits brake with the arrows, which on ice push at a quarter of their force (137.11.6.2: rubber 1 a
+step), and nothing pressed Grip. (137.14.7.4.1's *Not handled*, "never Grip", which this amends.)
+
+**What happened, MEASURED** (the model, the planner's own state at the leg into the plate): 137.6's arrows alone
+drop into the gap; a Hop on leg step 23 or 24 crosses it, and the ball bounces on (26, 49) and reaches the
+plate at about 235 along +y, airborne. The plate opens its gate - the leg's SWITCH way (137.14.7.4.7) is taken -
+and the ball is on the plate's ice at 154, which Grip's ice brake (2 a step) cannot stop inside the cell. It
+slides off the spur's end, at the very start of the next leg, every try of which then falls. A player holds Grip
+from the landing: Grip SUPPRESSES the bounce (137.11.7.2) and brakes at the floor's full rate on (26, 49).
+
+**The BRAKE** (`_plan_brakes`): every way the leg's arrows take its way - the arrows alone, a Hop on each step
+up to the step the arrows failed on (+1), a Hop and its "and again" on each - is tried again with GRIP held,
+and only Grip (no arrows), for each of `PLAN_BRAKE`'s lengths (8, 16, 32, 64 steps, shortest first) from every
+`PLAN_HOLD_EVERY`'th (4th) step after its last press; the arrows come back after the window. A base that does
+not take the way is not braked (a brake only stops a ball that gets there). While Grip is held the ball's
+standing still is not `PLAN_STALL`'s "stuck". At most `PLAN_ALT`. The keys are the arrows, Space and Left Shift
+(`K_GRIP`), all of which the log carries.
+
+**The LAST RESORTS, and where they sit.** This move, 137.14.7.4.11's and 137.14.7.4.12's are searched only
+after every pass before them has found no route, and only on a REAL course (`guide`, 137.14.7.4.6's rule,
+`_plan_real`): the prototype, lab and test courses keep the search - and the cost - they had, and so does
+every course a pass before solves, byte for byte. `route_plan`'s passes are now: the first (Hops), the second
+(holds, waits, leans; a turntable's course has only this one, from the start), the THIRD (the second's tries,
+then the BRAKES, then the SPRING HOPS), the FOURTH (the third's, a fall on a flag accepted, 137.14.7.4.12). Each
+pass has its own `PLAN_BUDGET`. `route_plan(..., nohold=True)` (the selfcheck's red arms) runs none of them.
+
+- **Red arm** `_NOBRAKE`, in the memo's key.
+- **MEASURED on the owner's KEEP** (`keep2.bbc`, rubber, not in the build): before, the search's furthest
+  progress was the plate (way 6), the ball sliding off the spur's end at (27, 51), 613 steps. Now the ball Hops
+  the gap on leg step 23, holds Grip from step 50, comes to rest on the plate, Hops the gap back and goes on to
+  the spring (way 10), where 137.14.7.4.11 takes it. `_NOBRAKE` puts it back on the plate's end: furthest
+  way 7, a fall at (27, 51) (with the fourth pass off too: 137.14.7.4.12).
+- **What does not move** (MEASURED, 2026-11-30): `make bonanzadisk` built with the tool before and after, in two
+  worktrees - every one of the 48 `bonanza-art/*.BIN` files (the parts, the route demos, the title and the
+  pathway) and the four disk images `cmp`-equal; the build's output the same line for line. Every shipped course
+  that has a `guide` is solved by the first or second pass, and no other runs the last resorts.
+- **`--selfcheck`'s `hopplan`, item 10** (`_sc_lastresort`): `_ICEPLATE`, KEEP's spur in small - a plate on an
+  ice tile at the end of a one-wide spur, a 1-cell gap before it, a flag between, the goal behind the plate's
+  gate, `guide`. 137.6's arrows fall; the search finds a route with Grip pressed, no fall, no return. RED ARM
+  `_NOBRAKE`: the route it finds falls (item 11).
+- **Not handled**: a brake is one window a leg, Grip alone (never Grip with an arrow); a dead end the ball must
+  stop on with no way on it is not braked for (a brake serves the way the leg takes).
+
+###### 137.14.7.4.11 The SPRING HOP: a spring landed on, not rolled onto (the owner, 2026-11-30)
+
+*"... you have to jump and land on the spring tile roughly halfway or more onto the tile."* KEEP's lower spring
+(137.14.4.1.7's case) throws a ball that ROLLS onto it from its cell's near edge, and that flight comes down
+against the barbican's side. The planner's leg from the ramp's top (34, 40) to the barbican's way (25, 39) had
+two faults besides: 137.6's arrows steer the way's SCREEN point, so the ball drifts off the one-wide floor at
+(32, 40) before the spring; and in the air they push only across the line (the ball is already at their
+cruise speed), so a Hop's flight is not carried west.
+
+**The SPRING HOP** (`_plan_springs`), on a leg whose ball, at rest on the way before (`_plan_rest`: 137.6's
+arrows aimed at that way's point, the route cut to end there, until the ball is on its cell, grounded, under 2
+`AUTO_ACC` - the STAND's approach, 137.14.7.4.5), is thrown by a SPRING when it then holds the CARDINAL push
+toward the leg's way (`_plan_lean`'s, 137.14.7.4.9: the world axis it is further along, both keys): that run
+first, then the same with a single Hop pressed on each step up to the step it failed on (+1), each given
+`PLAN_FLIGHT` steps after its press. A leg whose run meets no spring has no spring hop. At most `PLAN_ALT`.
+The third pass's (137.14.7.4.10), after the brakes.
+
+- **Red arm** `_NOSPRHOP`, in the memo's key.
+- **MEASURED on KEEP's copy:** the ball comes to rest on (34, 39), holds -x and Hops on step 46 - 52 (or
+  32 - 36): it lands well into (31, 39), the spring throws it onto the barbican, and the leg takes (25, 39).
+  `_NOSPRHOP`: furthest way 10, a fall at (32, 40), 1,111 steps.
+- **No selfcheck scene of its own**: `_SPRLAND` (137.14.4.1.7's scene, the same spring, ramp and floors) is
+  solved by the first passes - the ball reaches the ramp's top on another line than on KEEP - so the move is
+  proved on KEEP's copy, by hand, with its red arm.
+- **Not handled**: the run starts from the way before the spring's leg, so a spring that needs a longer
+  run-up than the way before gives is not found; the push is the cardinal one, so a spring that throws the
+  ball along a diagonal is reached only when the way's axis is that diagonal's longer one.
+
+###### 137.14.7.4.12 A fall on a flag, the very last resort (the owner, 2026-11-30)
+
+*"The autopilot doesn't respawn, even when it does fall off (though I would take 'falls off and respawns' as a
+very last resort to completing a checkpoint; I do not plan to design any checkpoints where you are required to
+respawn)."* A try that fell failed, always.
+
+**The rule.** The FOURTH pass (137.14.7.4.10) is the third's tries with ONE fall a leg accepted
+(`_plan_leg`'s `pfall`): a fall - not a shatter, not a RETURN, not a timeout - after which the model respawns
+the ball on a FLAG (`bz_ckpt` set on a course with flags, 137.14.4.5: the last flag touched, never the start),
+and the leg goes on from that flag, to take its way as any leg does. A second fall in the same leg fails the try.
+This is what the owner's words allow and no more: the fall is the route's only after every try with no fall,
+in every pass, has failed; it completes a leg (a way, a flag) from the flag's respawn rather than skipping it;
+and a course with no flag touched yet cannot use it.
+
+- **Why this shape.** The route demo is the planner's KEYS (137.14.7.4.1), and the respawn is the model's
+  `_respawn` (137.14.4.5), the guest's step 7 - on the same step, at the same flag, with the same ball and the
+  same latched channels (137.41.1 D3). So a demo that falls replays identically in the guest, its falls counted
+  (`bz_nfall`), and the limit's route (137.18.3) includes the respawn's time. An accepted RETURN was the other
+  candidate and was not taken: it is never a player's way to finish a leg the owner designs, and it would turn
+  every dead end into a "route".
+- **Red arm** `_NOFALL`, in the memo's key.
+- **MEASURED on KEEP's copy:** not used - the third pass finds the route. With the brakes off (`_NOBRAKE`) the
+  fourth pass finds one with 2 falls: the ball slides off the plate's end and respawns on flag 5 (26, 49) at step
+  614, the channel latched, and Hops the gap from there; and once in the cog hall, respawning on flag 2. Goal,
+  3,080 steps. With `_NOFALL` as well, no route (furthest way 7, the fall off the plate).
+- **`--selfcheck`'s `hopplan`, item 11**: on `_ICEPLATE` with `_NOBRAKE`, the route slides off the plate and
+  respawns on the flag (6, 9): 1 fall, the goal. RED ARMS: `_NOFALL` as well finds none; the same course
+  without `guide` (no last resort at all) finds none.
 
 ##### 137.14.7.5 The association, and the double-click's path
 

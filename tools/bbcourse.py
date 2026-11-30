@@ -16562,13 +16562,14 @@ def _trap_key(cell, mat, hop, eff=None, resp=False):
     return (cell, mat, eff, hop) if resp else (cell, mat, "hop") if hop else (cell, mat)
 
 
-def _trap_run(c, cell, mat, k, hops, ph, preset, eff, resp, cup, shafts, out, waits=frozenset()):
+def _trap_run(c, cell, mat, k, hops, ph, preset, eff, resp, cup, shafts, out, waits=frozenset(), sprs=None):
     """one of NO TRAP's runs: a ball at rest on `cell`'s centre holds direction K for TRAP_RUN steps, pressing
     the Hop at the steps in HOPS, from step PH; the states it reaches grounded go into OUT.  MAT is the state's:
     the material, and above TRAP_CHSH the channels OPEN as the run starts (SPEC.md 137.14.4.1.4) - each state it
     reaches carries the channels open THEN.  -> (hit, fell, touched: bit 0 a lift, bit 1 a TIMED drawbridge's cell
     (WAITS), MARKS: the steps at which it left the ground by itself, met a wall or began a fall, the first
-    TRAP_HOP_MARKS of them - where a Hop matters, 137.14.4.1.1)"""
+    TRAP_HOP_MARKS of them - where a Hop matters, 137.14.4.1.1).  SPRS: a list the step the run's first SPRING
+    launch is on is appended to (SPEC.md 137.14.4.1.7)"""
     hit = fell = False
     touched = 0
     marks = []
@@ -16609,6 +16610,8 @@ def _trap_run(c, cell, mat, k, hops, ph, preset, eff, resp, cup, shafts, out, wa
         if len(marks) < TRAP_HOP_MARKS and len(events) > n0 and any(e[0] in ("takeoff", "wall")
                                                                     for e in events[n0:]):
             marks.append(st_)
+        if sprs is not None and not sprs and p.nspr:
+            sprs.append(st_)                # (SPEC.md 137.14.4.1.7: where a Hop that LANDS on it is pressed from)
         if p.onp or here in shafts:
             touched |= 1
         if here in waits:
@@ -16659,11 +16662,13 @@ def trap_succ(c, cell, mat, cache, phases, preset=b"", eff=None, resp=False, hop
     for k in TRAP_DIRS:
         ran, met = [], 0
         for ph in phases:                       # (every phase only for a run that meets a LIFT: the others are the
-            h, f, touched, marks = _trap_run(c, cell, mat, k, (), ph, preset, eff, resp, cup, shafts, out, waits)
+            sprs = [] if hop else None
+            h, f, touched, marks = _trap_run(c, cell, mat, k, (), ph, preset, eff, resp, cup, shafts, out, waits,
+                                             sprs)
             hit, fell = hit or h, fell or f     # same run whatever the phase - SPEC.md 137.14.4.1)
             if hop and not (h and not resp):    # (the Hop and its "and again" where the plain run left the ground
-                for t in sorted({m - d for m in marks for d in TRAP_HOP_BEFORE if m >= d}):    # or met a wall;
-                    h, f, tch, _m = _trap_run(c, cell, mat, k, (t, t + TRAP_AGAIN), ph, preset, eff, resp, cup,
+                for t in _trap_hops(marks, sprs, mat):     # or met a wall - and a Hop that LANDS on a spring;
+                    h, f, tch, _m = _trap_run(c, cell, mat, k, t, ph, preset, eff, resp, cup,
                                               shafts, out, waits)   # an over-Hop is the course's rails' to catch)
                     hit, fell, touched = hit or h, fell or f, touched | tch
                     if hit and not resp:
@@ -16676,11 +16681,13 @@ def trap_succ(c, cell, mat, cache, phases, preset=b"", eff=None, resp=False, hop
             for ph in wph:                      # wait for it, so the run again from each phase not yet tried)
                 if ph in ran:
                     continue
-                h, f, _t, marks = _trap_run(c, cell, mat, k, (), ph, preset, eff, resp, cup, shafts, out, waits)
+                sprs = [] if hop else None
+                h, f, _t, marks = _trap_run(c, cell, mat, k, (), ph, preset, eff, resp, cup, shafts, out, waits,
+                                            sprs)
                 hit, fell = hit or h, fell or f
                 if hop and not (h and not resp):
-                    for t in sorted({m - d for m in marks for d in TRAP_HOP_BEFORE if m >= d}):
-                        h, f, _t, _m = _trap_run(c, cell, mat, k, (t, t + TRAP_AGAIN), ph, preset, eff, resp, cup,
+                    for t in _trap_hops(marks, sprs, mat):
+                        h, f, _t, _m = _trap_run(c, cell, mat, k, t, ph, preset, eff, resp, cup,
                                                  shafts, out, waits)
                         hit, fell = hit or h, fell or f
                         if hit and not resp:
@@ -16691,6 +16698,27 @@ def trap_succ(c, cell, mat, cache, phases, preset=b"", eff=None, resp=False, hop
             break
     cache[key] = (out, hit, fell) if resp else (out, hit)
     return cache[key]
+
+
+TRAP_SPRING_LAND = (4, 8, 12, 16)   # SPEC.md 137.14.4.1.7: a SPRING mark's Hops LAND this many steps after the
+                              # plain run's launch - well into the spring's cell, not at its edge
+_TRAPNOSPRING = False         # its red arm: no spring mark
+_TRAPNOONE = False            # SPEC.md 137.14.4.1.7's other red arm: no Hop ALONE at the marks (the pair only)
+
+
+def _trap_hops(marks, sprs, mat):
+    """a direction's HOP RUNS' presses (SPEC.md 137.14.4.1.1): the Hop and its "and again", (t, t + TRAP_AGAIN),
+    TRAP_HOP_BEFORE steps before each MARK; then (SPEC.md 137.14.4.1.7) the Hop ALONE at those steps - a player
+    presses it once, and an "and again" can spoil a landing a single Hop makes - and, where the plain run was
+    thrown by a SPRING at step s (SPRS), the Hop alone pressed the material's Hop flight F before s + j for each
+    j of TRAP_SPRING_LAND, so it LANDS on the spring well into its cell; a step already in the set is run once"""
+    ts = sorted({m - d for m in marks for d in TRAP_HOP_BEFORE if m >= d})
+    out = [(t, t + TRAP_AGAIN) for t in ts]
+    one = [] if _TRAPNOONE else ts
+    if sprs and not _TRAPNOSPRING:
+        f = (2 * MATERIALS[mat & TRAP_MATM]["HOP"] + G - 1) // G
+        one = sorted(set(one) | {sprs[0] + j - f for j in TRAP_SPRING_LAND if sprs[0] + j >= f})
+    return out + [(t,) for t in one]
 
 
 _TRAPNOLIFT = False           # the red arm of `grammar`'s "a flag at a lift's foot" (the carry not followed)
@@ -27248,7 +27276,7 @@ def _plan_hold(p, k, ax):
     return PLAN_W2K[tuple(s)] | (k & ~(K_L | K_R | K_U | K_D))
 
 
-def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean=None):
+def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean=None, grip=None):
     """step p in place: 137.6's autopilot, Space added on the steps in HOPS (counted from 0), for at most n
     steps -> (ok, keys, the step it failed on): ok when the next way is taken (p.wp moves) or the goal reached
     with no fall, no RETURN and no timeout; a fall, a shatter or PLAN_STALL steps stuck fail it.  HOLD: (axis,
@@ -27259,8 +27287,12 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean
     has already stepped, P the Physics after them (its way and its falls are the leg's start's: a step that
     moved either ended the leg); the list is left as the leg stands when its N steps run out.  BACK: the arrows
     REVERSED on the first BACK steps (a RUN-UP's back-up, SPEC.md 137.14.7.4.7).  LEAN: from that step on (after
-    the back-up), _plan_lean's keys in place of the arrows (SPEC.md 137.14.7.4.9)"""
+    the back-up), _plan_lean's keys in place of the arrows (SPEC.md 137.14.7.4.9).  GRIP: (t, length), Grip
+    alone on steps t .. t + length - 1, never stuck while held (a BRAKE, SPEC.md 137.14.7.4.10).  P.pfall (the
+    fourth pass): ONE fall in the leg accepted when the ball respawns on a flag, the leg going on from there
+    (SPEC.md 137.14.7.4.12)"""
     w, nf = p.wp, p.nfall
+    pf = getattr(p, "pfall", False)                 # (SPEC.md 137.14.7.4.12: the last resort's fall on a flag)
     sw = (getattr(p, "pswitch", None) or {}).get(w)    # (SPEC.md 137.14.7.4.7: the leg's way a SWITCH's cell)
     i0, keys, last, still = st if st is not None else (0, [], None, 0)
     for i in range(i0, n):
@@ -27282,12 +27314,19 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean
             k = _plan_rev(k)
         elif lean is not None and i >= lean:
             k = _plan_lean(p, k)
+        if grip is not None and grip[0] <= i < grip[0] + grip[1]:
+            k = K_GRIP | (k & K_HOP)          # (a BRAKE: Grip alone, SPEC.md 137.14.7.4.10)
         k |= K_HOP if i in hops else 0
         p.step(k)
         keys.append(k)
         if trail is not None:
             trail.append((p.gx >> 12, p.gy >> 12))
         if p.nfall != nf or p.nret or p.tout or p.mst == ST_SHATTER:
+            if pf and p.nfall == nf + 1 and not p.nret and not p.tout and p.mst != ST_SHATTER and p.ckpt \
+                    and p.gflags & GF_CKPT and getattr(p, "pfellw", None) != w:
+                p.pfellw, nf = w, p.nfall           # (SPEC.md 137.14.7.4.12: ONE fall a leg, the respawn on a
+                last, still = None, 0               # flag the ball has touched - the leg goes on from there)
+                continue
             return False, keys, i
         if p.goal or p.wp != w:
             rc = getattr(p, "rcells", None)
@@ -27300,7 +27339,8 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean
             return aim is None or bool(p.cksn >> aim[0] & 1), keys, i
         at = (p.gx >> 8, p.gy >> 8, p.gz >> 8)      # (the height too: a steel ball SINKING a deep water column,
                                                     # its ground point still, is not stuck - SPEC.md 137.14.7.4.3)
-        if hold is not None and hold[0] == 2 and (i < hold[1] + hold[2] or p.onp):
+        if (hold is not None and hold[0] == 2 and (i < hold[1] + hold[2] or p.onp)) or \
+                (grip is not None and i < grip[0] + grip[1]):
             still = 0                               # (a WAIT's stop, or the lift it waited for carrying the
                                                     # ball, is not stuck: SPEC.md 137.14.7.4.3)
         elif at == last and not p.air:
@@ -27326,7 +27366,7 @@ class _LegHead:
         self.p, self.st, self.done = _clone(p), [0, [], None, 0], None
         self.hold = (2, 1 << 30, 0) if wait else None
 
-    def leg(self, t, hops, n, hold=None):
+    def leg(self, t, hops, n, hold=None, grip=None):
         """-> _plan_leg's (ok, keys, fail) and the Physics after it, for a try whose own keys begin on step T"""
         if self.done is None and self.st[0] < t:
             r = _plan_leg(self.p, (), t, self.hold, st=self.st)
@@ -27336,7 +27376,7 @@ class _LegHead:
             ok, keys, fail = self.done
             return ok, list(keys), fail, _clone(self.p)
         q = _clone(self.p)
-        ok, keys, fail = _plan_leg(q, hops, n, hold, st=[t, list(self.st[1]), self.st[2], self.st[3]])
+        ok, keys, fail = _plan_leg(q, hops, n, hold, st=[t, list(self.st[1]), self.st[2], self.st[3]], grip=grip)
         return ok, keys, fail, q
 
 
@@ -27370,6 +27410,117 @@ def _plan_tries(p, spent, nohop=False, hold=False, flags=None, tt=None):
         yield from _plan_waits(p, spent, fail)
         if not _NOLEAN:                             # (SPEC.md 137.14.7.4.9; _NOLEAN its red arm)
             yield from _plan_leans(p, spent, fail)
+    if hold >= 2 and not _NOBRAKE:                  # (the BRAKES: the third pass's, SPEC.md 137.14.7.4.10)
+        yield from _plan_brakes(p, spent, fail)
+    if hold >= 2 and not nohop:                     # (the SPRING HOPS: the third pass's, SPEC.md 137.14.7.4.11)
+        yield from _plan_springs(p, spent)
+
+
+PLAN_BRAKE = (8, 16, 32, 64)  # a BRAKE's lengths (SPEC.md 137.14.7.4.10): steps Grip is held, shortest first
+_NOBRAKE = False              # the BRAKES' red arm (SPEC.md 137.14.7.4.10)
+
+
+def _plan_brakes(p, spent, fail):
+    """_plan_tries' BRAKES (SPEC.md 137.14.7.4.10): every way the leg's arrows take it - the arrows alone, a Hop on
+    each step up to the step the arrows failed on (+1), a Hop and its "and again" - each again with GRIP held for
+    PLAN_BRAKE's lengths (shortest first) from every PLAN_HOLD_EVERY'th step after its last press: the ball
+    STOPS where the way is, as a player stops on a plate at the end of an icy spur rather than sliding off it.
+    The third pass's, so a course the passes before solve keeps its route byte for byte; at most PLAN_ALT"""
+    found = 0
+    bases = [()] + [(t,) for t in range(min(fail + 2, PLAN_SEG))] + \
+        [(t, t + TRAP_AGAIN) for t in range(min(fail + 2, PLAN_SEG))]
+    for hops in bases:
+        if spent[0] > PLAN_BUDGET:
+            return
+        n0 = hops[0] + PLAN_FLIGHT if hops else PLAN_SEG
+        q = _clone(p)
+        ok, keys, _f = _plan_leg(q, hops, n0)
+        spent[0] += len(keys)
+        if not ok:                                  # (the base must take the way: a brake only STOPS a ball
+            continue                                # that gets there)
+        for n in PLAN_BRAKE:
+            for g in range(hops[-1] + 1 if hops else 0, len(keys) + 1, PLAN_HOLD_EVERY):
+                if spent[0] > PLAN_BUDGET:
+                    return
+                q = _clone(p)
+                ok, ks, _f = _plan_leg(q, hops, n0 + n, grip=(g, n))
+                spent[0] += len(ks)
+                if ok:
+                    yield ks, q
+                    found += 1
+                    if found >= PLAN_ALT:
+                        return
+
+
+_NOSPRHOP = False             # the SPRING HOPS' red arm (SPEC.md 137.14.7.4.11)
+_NOFALL = False               # the FALL ON A FLAG's red arm (SPEC.md 137.14.7.4.12)
+
+
+def _plan_real(c):
+    """a REAL course (`guide`, SPEC.md 137.14.7.4.6): the one the last resorts are searched on (SPEC.md
+    137.14.7.4.10) - the prototype, lab and test courses keep the search, and the cost, they had"""
+    g = getattr(c, "guide", None)
+    if g is None:
+        g = getattr(getattr(c, "src", None), "guide", None)
+    return g is not None
+
+
+def _plan_rest(p, s, pt, spent):
+    """137.6's arrows aimed at cell S's way point PT (the route cut to end there: the AIM's way, 137.14.7.4.4)
+    until the ball is on S, grounded, under 2 AUTO_ACC on both axes -> (the keys, the Physics at rest), or None
+    (a fall, a RETURN, a timeout, a shatter, the way taken or the goal on the way, or PLAN_SEG steps)"""
+    q = _clone(p)
+    w, pre = q.wp, []
+    for _i in range(PLAN_SEG):
+        base = q.route
+        q.route = list(base[:w]) + [pt]
+        k = q.auto()
+        q.route, q.wp = base, w
+        q.step(k)
+        pre.append(k)
+        if q.nfall != p.nfall or q.nret or q.tout or q.mst == ST_SHATTER or q.wp != w or q.goal:
+            break
+        if (q.gx >> 12, q.gy >> 12) == s and not q.air and abs(q.gvx) < 2 * AUTO_ACC \
+                and abs(q.gvy) < 2 * AUTO_ACC:
+            spent[0] += len(pre)
+            return pre, q
+    spent[0] += len(pre)
+    return None
+
+
+def _plan_springs(p, spent):
+    """_plan_tries' SPRING HOPS (SPEC.md 137.14.7.4.11): on a leg whose arrows, from rest on the way before
+    (the STAND's approach, 137.14.7.4.5), are thrown by a SPRING - the ball squares up on that way's cell, then
+    the leg again with 137.6's arrows and a Hop pressed on each step up to the one the arrows failed on (+1):
+    a Hop that LANDS on the spring well into its cell, which the spring then throws far enough (CLOCKWORK
+    KEEP's lower spring, whose rolling launch from the cell's edge falls short of the barbican).  The third
+    pass's; at most PLAN_ALT"""
+    rc = getattr(p, "rcells", None)
+    w = p.wp
+    if _NOSPRHOP or not rc or not w or w > len(rc):
+        return
+    r = _plan_rest(p, rc[w - 1][0], p.route[w - 1], spent)
+    if r is None:
+        return
+    pre, q = r
+    g = _clone(q)
+    ok, keys, fail = _plan_leg(g, (), PLAN_SEG, lean=0)
+    spent[0] += len(keys)
+    if g.nspr == q.nspr:                            # (no spring on the leg's line: not this move's)
+        return
+    found = 0
+    if ok:
+        yield pre + keys, g
+        found += 1
+    for t in range(min(fail + 2, PLAN_SEG)):
+        if spent[0] > PLAN_BUDGET or found >= PLAN_ALT:
+            return
+        g = _clone(q)
+        ok, keys, _f = _plan_leg(g, (t,), t + PLAN_FLIGHT, lean=0)
+        spent[0] += len(keys)
+        if ok:
+            yield pre + keys, g
+            found += 1
 
 
 def _plan_aims(p, spent, flags, trail):
@@ -27638,17 +27789,24 @@ def route_plan(c, nohop=False, nohold=False):
     again, the AIMS first in each leg and the goal taken only with every flag touched; its route, when it finds
     one, is the route - when a flag it skips is one its ball passes near (_route_near).  A course with a
     TURNTABLE (SPEC.md 137.14.7.4.5) is searched in ONE pass with every try from the start, and its legs that
-    meet a table try the STANDS before the Hops.  nohop, nohold: the selfcheck's red arms (and _NOFLAG, the
-    flag pass's, and _NOSTAND, the stands')"""
+    meet a table try the STANDS before the Hops.  On a REAL course (`guide`) with no route still, the LAST
+    RESORTS (SPEC.md 137.14.7.4.10 - .12): a THIRD pass with the BRAKES and the SPRING HOPS, then a FOURTH that
+    accepts a fall on a flag.  nohop, nohold: the selfcheck's red arms (and _NOFLAG, the flag pass's, _NOSTAND,
+    the stands', _NOBRAKE, _NOSPRHOP and _NOFALL the last resorts')"""
     memo = c.__dict__.setdefault("_hplan", {})     # (kept with the course, the compile cache's copy too;
     key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH,
-           _NOLEAN)   # by its identity and ball: a course edited is
+           _NOLEAN, _NOBRAKE, _NOSPRHOP, _NOFALL)   # by its identity and ball: a course edited is
     if key in memo:                                 # another)
         return memo[key]
     one = not nohold and any(q["kind"] == TT_K for q in c.props)    # (a TURNTABLE's course: ONE pass, every
     out = None if one else _plan_search(c, nohop, False)            # try from the start - 137.14.7.4.5)
     if out is None and not nohold:
         out = _plan_search(c, nohop, True)
+    real = out is None and not nohold and _plan_real(c)     # (the LAST RESORTS: a real course's, SPEC.md 137.14.7.4.10)
+    if real and not (_NOBRAKE and _NOSPRHOP):       # (the THIRD pass: the BRAKES and the SPRING HOPS, .10, .11)
+        out = _plan_search(c, nohop, 2)
+    if real and out is None and not _NOFALL:        # (the FOURTH: a fall on a flag, .12)
+        out = _plan_search(c, nohop, 3)
     flags = _plan_flags(c)
     if out is not None and flags and not _NOFLAG and _route_nflags(c, out) < len(flags) \
             and _route_near(c, out, flags):
@@ -28110,6 +28268,7 @@ def _plan_search(c, nohop, hold, flags=None, route=None):
     if route is not None:
         p0.route = list(route)
     p0.pswitch = _plan_switches(c, p0)              # (SPEC.md 137.14.7.4.7: the route's SWITCH ways)
+    p0.pfall = hold >= 3                            # (SPEC.md 137.14.7.4.12: the last resort's falls)
     # SPEC.md 137.14.7.4.8: the ways' WORLD cells - a leg is taken only with the ball beside its way's cell, not
     # where 137.6's screen-space reach test meets the way from another level (LODE's pen under its hoist foot)
     p0.rcells = [(tuple(t), 2 * p0._gc[tuple(t)][0]) for t, _ln in c.src.ways] \
@@ -41252,6 +41411,92 @@ _PLATESTEP = ('course N "n"\nwidth 64\norigin 256\nball rubber\nuses gate\n'
               'start 7 10\nway 7 10\nway 9 9\nway 10 9\nway 10 8\nway 6 11\nway 6 16\n')
 
 
+# SPEC.md 137.14.7.4.10 and .12's case (the owner's KEEP in small): a PLATE on an ICE tile at the end of a one-wide
+# spur, a 1-cell gap before it and a flag between the gap and the plate; the plate opens the gate the goal is
+# behind.  The ball crosses the gap with a Hop and arrives on the plate's ice too fast to stop: it presses the
+# plate and slides off the spur's end.  A `guide` course (%s), so the last resorts are searched
+_ICEPLATE = ('course N "n"\nwidth 64\norigin 256\n%sball rubber\nuses gate\nlimit 90\n'
+             'floor rect 3 6 14 7 flat 1\nfloor tile 6 7 flat 1\nsurface ice tile 6 7\n'
+             'floor rect 6 9 7 11 flat 1\nsurface ice tile 6 10\nprop plate 6 10 channel plus\n'
+             'prop gate 10 6 channel plus along y\ngoal rect 12 6 14 7 flat 1\ncheckpoint 6 9\n'
+             'start 4 6\nclock 3 6\nway 4 6\nway 6 6\nway 6 10\nway 6 6\nway 12 6\n')
+
+
+# SPEC.md 137.14.4.1.7's case (KEEP's lower spring): a 768 spring at the end of a one-wide floor at 4, a floor at 10
+# three cells beyond it - a ball that ROLLS onto the spring comes down against that floor's side; one that LANDS
+# well into the spring's cell is thrown onto it
+_SPRLAND = ('course N "n"\nwidth 128\norigin 496\nguide\nball rubber\nuses spring\nlimit 60\n'
+            'floor rect 31 39 35 40 flat 4\nspring 31 39 768\nfloor rect 34 40 35 46 ramp y 40 46 4 1\n'
+            'floor rect 22 46 35 47 flat 1\nfloor rect 22 37 28 42 flat 10\ngoal rect 22 37 24 42 flat 10\n'
+            'start 23 46\nclock 22 46\nway 23 46\nway 33 46\nway 34 39\nway 25 39\nway 23 39\n')
+
+
+def _sc_lastresort(res):
+    """--selfcheck section `hopplan`, items 10 - 12: the planner's LAST RESORTS (SPEC.md 137.14.7.4.10 - .12) on
+    _ICEPLATE - the BRAKE stops the ball on the plate (Grip pressed, no fall); RED ARM _NOBRAKE: the FALL ON A FLAG
+    finds a route that slides off the plate and respawns on the flag (1 fall); RED ARMS _NOBRAKE with _NOFALL,
+    and the same course without `guide`: no route - and NO TRAP's Hop ALONE and its Hop onto a SPRING (SPEC.md
+    137.14.4.1.7): _ICEPLATE and _SPRLAND warn nothing; RED ARMS _TRAPNOONE (the gap's) and _TRAPNOSPRING warn"""
+    def plan(c, **arms):
+        g = globals()
+        held = {k: g[k] for k in arms}
+        g.update(arms)
+        try:
+            c.__dict__.pop("_hplan", None)
+            keys = route_plan(c)
+        finally:
+            g.update(held)
+            c.__dict__.pop("_hplan", None)
+        q = Physics(c, play=True)
+        q.tsec = 0
+        for k in keys or ():
+            q.step(k)
+        grips = sum(1 for i, k in enumerate(keys or ()) if k & K_GRIP and not (i and keys[i - 1] & K_GRIP))
+        return keys, q, grips
+
+    c = compile_course(_ICEPLATE % "guide\n", "<a plate at the end of an icy spur>", occluders=False, strict=False)
+    plain = Physics(c, play=True)
+    for _i in range(PLAN_STEPS):
+        if plain.goal or plain.nfall:
+            break
+        plain.step(plain.auto())
+    (k1, q1, g1), (k2, q2, _g2), (k3, _q3, _g3) = plan(c), plan(c, _NOBRAKE=True), \
+        plan(c, _NOBRAKE=True, _NOFALL=True)
+    lab = compile_course(_ICEPLATE % "", "<the same, not a guide course>", occluders=False, strict=False)
+    k4 = route_plan(lab)
+    resp = [e[2] for e in q2.events if e[0] == "respawn"]
+    ok = plain.nfall and k1 is not None and q1.goal and not q1.nfall and not q1.nret and g1 \
+        and k2 is not None and q2.goal and q2.nfall == 1 and resp == [(6, 9)] and k3 is None and k4 is None
+    res.append(("10 the BRAKE (137.14.7.4.10): a plate on ice at the end of a spur past a 1-cell gap - 137.6's "
+                "arrows %s; the search finds a route (%s steps), its replay at the goal with %d falls, %d returns, "
+                "%d Hops and %d Grips; RED ARM: the brakes off (_NOBRAKE) the search finds %s" % (
+                    "FALL" if plain.nfall else "do not fall (the case is gone)", len(k1) if k1 else "NO",
+                    q1.nfall, q1.nret, q1.nhop, g1, "none" if k2 is None else "a route with %d fall(s)" % q2.nfall),
+                bool(plain.nfall and k1 is not None and q1.goal and not q1.nfall and not q1.nret and g1
+                     and (k2 is None or q2.nfall))))
+    res.append(("11 the FALL ON A FLAG (137.14.7.4.12), the last resort: with the brakes off the search's route "
+                "slides off the plate and respawns on the flag %s (%d fall%s, goal %s); RED ARMS: _NOFALL as well, "
+                "%s; the course without `guide` (no last resort), %s" % (
+                    resp, q2.nfall, "" if q2.nfall == 1 else "s", bool(q2.goal),
+                    "none" if k3 is None else "A ROUTE", "none" if k4 is None else "A ROUTE"), bool(ok)))
+    out = []
+    for src, name, arm in ((_ICEPLATE % "guide\n", "a 1-cell gap a single Hop crosses", "_TRAPNOONE"),
+                           (_SPRLAND, "a spring a Hop must land well into", "_TRAPNOSPRING")):
+        for on in (False, True):
+            g = globals()
+            held = g[arm]
+            g[arm] = on
+            try:
+                cc = compile_course(src, "<%s>" % name, strict=False)
+            finally:
+                g[arm] = held
+            out.append([(b[1].split(",")[0], b[2]) for b in cc.trapbad])
+    ok = not out[0] and out[1] and not out[2] and out[3]
+    res.append(("12 NO TRAP's Hop ALONE and its Hop onto a SPRING (137.14.4.1.7): the icy spur's gap warns %s, "
+                "RED ARM _TRAPNOONE %s; the spring a Hop must land into warns %s, RED ARM _TRAPNOSPRING %s" % (
+                    out[0] or "nothing", out[1] or "NOTHING", out[2] or "nothing", out[3] or "NOTHING"), bool(ok)))
+
+
 def _sc_hopplan(X, res):
     """--selfcheck's section `hopplan` (SPEC.md 137.14.7.4.1): the HOPPING autopilot finishes HOP (course 2,
     built on the Hop) with no fall and no RETURN, its route is the limit's and the route demo's, and its red
@@ -41422,6 +41667,7 @@ def _sc_hopplan(X, res):
                     len(plan) if plan else "NO", q.nfall, q.nret, q.nhop,
                     "none" if red1 is None else "one in %d" % len(red1),
                     "none" if red2 is None else "one in %d" % len(red2)), bool(ok)))
+    _sc_lastresort(res)                             # SPEC.md 137.14.7.4.10 - .12 and 137.14.4.1.7
     # every compiled course the arrows alone finish touching every flag: its route demo is the plain
     # autopilot's, key for key
     same, n = True, 0
