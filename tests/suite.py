@@ -5676,7 +5676,10 @@ SOAK = [
         "flipped (the table and the translated part both fail), glass's "
         "interior mask made solid, a squash parity copy altered, one rim pixel "
         "of steel made cyan. secs measured on the host (0.4 s, rounded up)"),
-    Row("bbedit", "soak", py("tests/unit/t_bbedit.py"), 85.0,
+    Row("bbedit", "soak", py("tests/unit/t_bbedit.py"), 370.0,
+        "secs: MEASURED COLD, 368 s (2026-11-30): a soak's frozen tree has no compile cache, so all 41 courses "
+        "compile from nothing (76 s warm); the 85 s that stood was a warm measure and timed the row out in the "
+        "soak of 82aedbdba. "
         "THE COURSE BUILDER'S MODEL AND THE WARNING TIER (SPEC.md 137.58.3 - 137.58.5), host only: every "
         "course read and written by tools/bbedproj.py byte-identical, and every positioned statement moved "
         "and undone byte-identical; every course moved (+1, +1) lays the same cells one over (coord_slots "
