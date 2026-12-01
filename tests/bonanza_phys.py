@@ -3999,7 +3999,9 @@ TP_SCENES = (
     # name        material        poke (wx, wy, gvx, gvy)  steps  the exit it must reach (cell)
     ("tp-flat",   BB.MAT_RUBBER, (6, 6, 200, 0),    160, (19, 5)),     # A: the flat pad, KEEP onto the platform
     ("tp-pit0",   BB.MAT_STEEL,  (7, 20, 160, 0),   260, (19, 8)),     # B: down a holeless pit's side onto its pad
-    ("tp-hole",   BB.MAT_GLASS,  (19, 21, 180, 0),  200, (20, 10)))    # C: into a pit's HOLE, a LAUNCH out
+    ("tp-hole",   BB.MAT_GLASS,  (19, 21, 180, 0),  200, (20, 10)),    # C: into a pit's HOLE, a LAUNCH out
+    ("tp-well",   BB.MAT_STEEL,  (12, 24, 200, 0),  200, (19, 11)))    # D: over a CONTACT pad's well, down onto it
+                                                                       # (SPEC.md 137.59.12)
 
 
 def tp_k():
@@ -4028,10 +4030,14 @@ def tp_verdict(name, mat, poke, n, out):
 
 
 def tp_reds():
-    """the TELEPORT's red arms on the unicorn, each the tube part assembled from a patched fam/bztube.inc: tpend (a
-    segment's END gx never written - the ghost comes out where its rounded increments left it, which a straight
-    teleport's one long segment leaves a cell short)"""
-    return (("tpend", ("    mov ax, [es:di + 8]\n    mov [bz_gx + 1], ax\n", ""), "tp-pit0", "the ball"),)
+    """the TELEPORT's red arms on the unicorn, each the tube part assembled from a patched source: tpend (fam/
+    bztube.inc: a segment's END gx never written - the ghost comes out where its rounded increments left it, which a
+    straight teleport's one long segment leaves a cell short); tpcontact (fam/tube.asm: the DRAIN blind to a pad's
+    CONTACT bit, SPEC.md 137.59.12 - D's pad takes the ball at its well's mouth, 18 px over the floor the model
+    waits for)"""
+    return (("tpend", "bztube.inc", ("    mov ax, [es:di + 8]\n    mov [bz_gx + 1], ax\n", ""), "tp-pit0",
+             "the ball"),
+            ("tpcontact", "tube.asm", ("    jz .pl ", "    jmp short .pl "), "tp-well", "the ball"))
 
 
 def tp_host(binp, lst, sym):
@@ -4052,13 +4058,13 @@ def tp_host(binp, lst, sym):
         out.append("teleport %s, %d steps: %s; %s" % (name, n, "; ".join(bad)[:200] or "equal at every step", saw))
         fails += ["teleport %s: %s" % (name, b) for b in bad] + ([] if ok else ["teleport %s is not what it is for: "
                                                                                "%s" % (name, saw)])
-    src0 = open(os.path.join(ROOT, "apps", "bonanza", "fam", "bztube.inc")).read()
-    for arm, (a_, b_), scn, want in tp_reds():
+    for arm, fn, (a_, b_), scn, want in tp_reds():
+        src0 = open(os.path.join(ROOT, "apps", "bonanza", "fam", fn)).read()
         assert src0.count(a_) == 1, "red %s: its patch does not apply" % arm
         with tempfile.TemporaryDirectory() as td:
             d = os.path.join(td, "bonanza")
             shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), d)
-            open(os.path.join(d, "fam", "bztube.inc"), "w").write(src0.replace(a_, b_))
+            open(os.path.join(d, "fam", fn), "w").write(src0.replace(a_, b_))
             o = os.path.join(td, "part.bin")
             subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", d + "/",
                             "-I", R.at("build/bonanza-art") + "/", "-o", o, os.path.join(d, "fam", "tube.asm")],

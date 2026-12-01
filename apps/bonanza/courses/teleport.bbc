@@ -1,12 +1,14 @@
 # Teleport Test - BONANZA's TELEPORTS test course (SPEC.md 137.59).  A `test` course in no build list: the
 # selfcheck's section `teleport` and tests/bonanza_phys.py's unicorn scenes compile it from this file.
 #
-# A ground plate at 2 units and a goal platform 4 units over it, nothing between them but three teleports:
+# A ground plate at 2 units and a goal platform 4 units over it, nothing between them but four teleports:
 #  - A: a 2 x 1 pad on the flat ground, KEEP, out on the platform's front edge (the route's way up);
 #  - B: the bottom of a holeless pit (`hole 0`): its four FIELD cells laid a flat floor at the bowl's bottom,
 #       KEEP, out on the platform;
 #  - C: the HOLE of a radius-3 pit (`hole 1`): its four VOID cells laid a floor at the hole's edge, a LAUNCH
-#       that pops the ball out onto the platform.
+#       that pops the ball out onto the platform;
+#  - D: the one-cell HOLE of an area pit (`pit rect`), laid a pad 4 units down a well (`at -2`), CONTACT: a
+#       ball rolling over the hole at the bowl's height is not taken, one that drops in and lands on it is.
 course TELE "Teleport Test"
 test
 music fairway    # a test course: SPEC.md 137.50.3, every course names its song
@@ -20,10 +22,12 @@ floor rect  18  4 30 12  flat 6                 # the goal's platform, 4 units u
 
 pit   11 21 2 radius 3 depth 16 hole 0
 pit   23 21 2 radius 3 depth 16
+pit   rect 14 22 19 27 2 depth 14             # D's: an area pit, its one-cell hole the CONTACT pad's well
 
 teleport keep    8  6 10  7 to 19  5 out +x
 teleport keep   10 20 12 22 to 19  8 out +x
 teleport launch 22 20 24 22 to 20 10 speed 128 0 200
+teleport keep   16 24 to 19 11 out +x at -2 contact      # D: a CONTACT pad down a well (SPEC.md 137.59.12)
 
 start 5 4
 goal  tile 28 10  flat 6

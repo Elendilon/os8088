@@ -304817,8 +304817,8 @@ inspector shows the pads' corners and the exit as coordinates (*Pad* / *Pads fro
 a **Pick the exit on the course** button that arms the same click again, and bbedopts' rows: *Comes out*
 (keep, launch, drop - a change of kind writes the clauses that kind owes and takes out the others: a launch's
 `speed`, a drop's `height` and a `+x` or `+y` `out`), *Leaves along* (`out`; blank: from the pads toward the
-exit), *Launch speed* (three numbers, the table's new `triple` type), *Mouth height* (`height`) and *Pad height*
-(`at`). The Plan rings the pads (lilac; yellow selected) and draws a dashed arrow from them to the exit; the
+exit), *Launch speed* (three numbers, the table's new `triple` type), *Mouth height* (`height`), *Pad height*
+(`at`) and, since 137.59.12, the tick box **Must land on the pad (not just pass over it)** (`contact`). The Plan rings the pads (lilac; yellow selected) and draws a dashed arrow from them to the exit; the
 item's glyph is a bullseye. Moving a teleport moves its pads and its exit together (`coord_slots`).
 
 - **The check.** `tests/unit/t_bbedit.py`'s `teleport_check`: the palette's add over TELE's holeless
@@ -304968,7 +304968,7 @@ legs were along an axis.
 
 | | the cost |
 |---|---|
-| **guest** | **0 bytes**: no instruction of the package or of any family part changes. `bonanza.bin` and every `bzf-*.bin` are byte-identical to the tree before (MEASURED, 137.59.10) |
+| **guest** | **0 bytes**: no instruction of the package or of any family part changes. `bonanza.bin` and every `bzf-*.bin` are byte-identical to the tree before (MEASURED, 137.59.10). *Since 137.59.12 `contact` adds 39 bytes to the TUBE part alone (no package byte)* |
 | **identity** | no `PHYS_REV` or family `rev` moves - the physics a record means is unchanged; a course with no `teleport` compiles byte for byte as before |
 | **a course** | **48 bytes a pad cell** in the part's tail (a 32-byte record and a 16-byte segment) and the picture's blocks for its marks; NPROP counts each pad (255 a course, 137.19.10) |
 
@@ -304984,6 +304984,7 @@ course uses it.
              speed <gvx> <gvy> <gvz>        launch only, and required (137.12.3.3's caps)
              height <h>                     drop: required; launch: optional - the MOUTH's height over OUT's floor
              at <units>                     the pads' height: they are laid a flat floor there (137.59.4)
+             contact                        taken only IN CONTACT with the pad's floor, never over it (137.59.12)
 
 The PADS are the cell, or the rectangle `wx .. x1 - 1` by `wy .. y1 - 1` (as a floor's `rect`: `x1`, `y1` past
 its last cell). `(owx, owy)` is OUT. Clauses in any order after `to`; each at most once. **`out`** defaults to
@@ -305007,7 +305008,9 @@ model for every ball as a tube's are (137.12.3.3): a LAUNCH's or DROP's landing 
 - **Touched** is the tube's DRAIN, unchanged: the ball's CENTRE in a pad cell after the step's move, grounded -
   or airborne with `z` at most the pad's floor + `BZ_CLIMB` (so a ball bouncing on a pad is taken on its first
   low bounce, and a ball flying over one is not). The footprint alone on the pad does not take it: the pad is a
-  cell, and a ball rolling past its edge is not in it.
+  cell, and a ball rolling past its edge is not in it. **A pad LOWER than the floor round it** (a well, `at`
+  under the bowl) takes a ball still GROUNDED at the mouth, the step its centre crosses in, at the higher
+  floor's height: `contact` (137.59.12) is the clause that waits for it to drop onto the pad.
 - **In between**: the ball is HIDDEN (no sprite, no shadow) while a ghost moves from the pad's centre to the exit
   in a straight line - one segment, its `m` the least that keeps the ghost inside the ball's own screen speed
   (3 px and 3 lines a step, `_segments`' rule), and **at least `TP_MIN` (24) steps, 0.44 s at 54.62 steps a
@@ -305113,3 +305116,60 @@ draws the course's picture from the same ops.
   physics unicorn's. A soak row for it is the lead's to add (the scenes are `tp_host`'s, ready for the glass row).
 - **One OUT a statement**: two pad areas to one exit are two statements naming the same OUT (allowed; OUT is not
   claimed), each drawing its rim - the second rim's ops are the first's again.
+
+#### 137.59.12 `contact`: a pad taken only on its floor (the owner, 2026-12-01)
+
+The owner, on KEEP's dungeon (`pit rect 43 35 48 40 6 depth 14` and `teleport keep 45 37 to 30 19 at 1`): *"It
+seems to be teleporting at a Z index above the teleporter. Can we add the option to have to hit the tile? Aka, I
+want them to need to go into the hole in the center of the pit, not just vaguely cross on top of it, before they
+get ported."*
+
+**Why it happened.** The area pit's one-cell hole (137.28.11) is a VOID cell, and the pad is LAID there at
+`at 1` (137.59.4, unchanged by the area pits: the hole is still VOID and still laid), 26 px under the bowl's
+bottom (4.25 units). The DRAIN (137.59.3) takes a GROUNDED ball the step its centre is in the pad cell, without
+reading its height: a ball rolling across the well's mouth is still grounded on that step - the floor under it
+is found missing only by step 6, after the drain - so it is taken at the bowl's height. MEASURED on the model on
+the owner's course: rolled into the well, every ball is taken with `z` 34 px the step before (the bowl's bottom),
+the pad's floor at 8.
+
+**The clause.** `contact` (a word, no value, once) on a `teleport`: its pads take the ball only **in contact
+with the pad's floor** - `z <= 64 h4` at the centre's point, grounded or airborne, `BZ_CLIMB`'s margin left
+out - so a ball rolling or flying over a lowered pad is never taken, and one that drops in is taken once it is
+on the pad's floor (MEASURED: rubber, steel and glass rolled into TELE's well each have `z` on the pad's floor
+the step before the capture). On a pad level with its floor a
+rolling ball is in contact all the time and nothing changes; what changes there is a LOW PASS (airborne within
+`BZ_CLIMB` of the pad), which the default takes and `contact` does not. **Named `contact`** because that is the
+rule - the ball touching the pad's floor - where `touch` would read as the default's word (137.59.3's
+"touched" is the drain) and `land` would wrongly exclude a ball rolling onto a level pad.
+
+**The default is unchanged.** The default takes the ball at a well's mouth, which is what the owner did not
+want - but it is also how every tube's IN has always drained, every TELE scene and the route plays it that
+way, and a pad level with its floor (A's) behaves the same either way but for the low pass. So `contact` is the
+opt-in, and the builder offers it as a tick box. (A lowered pad without `contact` is a candidate for a WARNING
+on the owner's word; none is built.)
+
+**The record and the guest.** A plain tube record's +19 (`BZP_TEG`, a windmill's gate restitution, always 0 for
+a tube until now) carries bit 0, `TT_CONTACT`; `read_part` refuses any other bit of a tube's +19. The TUBE
+part's DRAIN reads it: set, `bz_ztouch0` (the touch test with no climb, entering `bzztouch.inc`'s compare at its
+new `.cmp` label, so the ROTOR part, which includes the same file, is byte-identical) decides alone; clear, the
+DRAIN of 137.12.6.1 as before. The model's drain is the same rule (`Physics`, `TT_CONTACT`).
+
+**Identity.** No resident byte: `bonanza.bin` is byte-identical. The TUBE part grows **39 bytes** (683 -> 722;
+its RAM form 46 paragraphs of its 48-paragraph ceiling), and the packed package file 16. **The tube family's
+`rev` and `FAMV` do not move**, on 137.35.10's and 137.41.12.4's precedent: a record without the bit runs
+exactly as before, so no shipped course, demo or identity moves (`make bonanzadisk` against `10cc09993`: all 69
+files of `build/bonanza-art` byte-identical; only `bzf-tube.bin`, `bonanza.o88` and the floppies differ).
+`PHYS_REV` and `BZ_PHYSV` are untouched (no resident physics). A course WITH a `contact` pad needs a TUBE part
+that reads the bit - the part and the course always ship in one build.
+
+**The checks.**
+- `--selfcheck` section `teleport` item 9, on TELE's teleport D (an area pit `pit rect 14 22 19 27 2 depth 14`,
+  its one-cell hole laid at `at -2`, `contact`): steel rolled at the well is taken only on the pad's floor (the
+  step before, `z` -16 px, airborne: it fell in); the same pad without `contact` takes it at the well's mouth
+  (`z` 2, grounded - the owner's report); the red arm (the model's drain blind to the bit, `_nocontact`) is
+  caught. Item 1 refuses `contact` twice; item 3 holds the area pit's hole laid at `at -2`.
+- `tests/bonanza_phys.py --teleport`: the scene `tp-well` (steel at D's well) equal to the model at every step,
+  taken at step 81 on the pad's floor; its red arm `tpcontact` (`fam/tube.asm`'s DRAIN blind to the bit) parts
+  from the model at step 60, the guest taking the ball at the mouth.
+- The builder: the teleport inspector's tick box *Must land on the pad (not just pass over it)* (bbedopts'
+  `contact` row, held by `t_bbedit`'s option samples).

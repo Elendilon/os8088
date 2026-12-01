@@ -1804,6 +1804,8 @@ def _parse_tube(toks, where, ln):
     return t
 
 
+TT_CONTACT = 1                # SPEC.md 137.59.12: a plain tube record's +19 bit 0 (a windmill's is its eG): a CONTACT
+                              # pad - its drain takes the ball only with z on the pad's floor, grounded or not
 TP_MIN = 24                   # SPEC.md 137.59.3: a teleport's least transit, steps (~0.44 s): a near exit a beat,
                               # not a pop
 TP_DOT_R = 2.0                # SPEC.md 137.59.6: a pad's mark - a dot this radius in gu, inside the OUT rim's ring
@@ -1831,7 +1833,7 @@ def _parse_teleport(toks, where, ln):
     t = {"line": ln, "sub": TK_NAMES.index(toks[1][1]), "tele": True,
          "pads": [(x, y) for y in range(at[1], b[1]) for x in range(at[0], b[0])],
          "out": (_int(toks[i + 1], where, "owx"), _int(toks[i + 2], where, "owy")),
-         "via": [], "dir": None, "speed": None, "height": None, "body": None, "at": None}
+         "via": [], "dir": None, "speed": None, "height": None, "body": None, "at": None, "contact": False}
     i += 3
     while i < len(toks):
         w = _word(toks, i, where)
@@ -1851,6 +1853,9 @@ def _parse_teleport(toks, where, ln):
                 raise CourseError("%s: height is a DROP's or a LAUNCH's mouth, not a KEEP teleport's" % where)
             t["height"] = _height2(toks[i + 1], where, rel=True)
             i += 2
+        elif w == "contact" and not t["contact"]:   # SPEC.md 137.59.12: taken only IN CONTACT with the pad's floor
+            t["contact"] = True
+            i += 1
         elif w == "at" and i + 2 <= len(toks) and t["at"] is None:
             t["at"] = _height2(toks[i + 1], where)
             i += 2
@@ -1949,7 +1954,8 @@ def teleport_props(src, tiles, f, kind, claim):
             claim(c, ln, "pad")
             out.append({"kind": PK_TUBE, "line": ln, "at": c, "sub": tp["sub"], "inn": c, "out": o, "pts": [c, o],
                         "legs": [dr], "body": [], "dir": dr, "speed": tp["speed"] or (0, 0, 0), "h2": tp["height"],
-                        "mask": 0, "shift": 0, "seed": 0, "eG": 0, "door": None, "closed": (0, 0), "tele": ln,
+                        "mask": 0, "shift": 0, "seed": 0, "eG": TT_CONTACT if tp["contact"] else 0,
+                        "door": None, "closed": (0, 0), "tele": ln,
                         "tele_first": k == 0})
     return out
 
@@ -21061,6 +21067,8 @@ def read_props(p, propoff, nprop, blkoff, occidx, bad, end=None, pmaps=None):
             d.update(sub=sub, dir=dr, segs=segs, eG=eg, T=T, g=(g0, g1, g2), closed=(c0, c1))
             if d["kind"] == PK_WINDMILL and (sub != TK_KEEP or not d["lane"] or g0 > 1 or not eg):
                 bad("prop %d" % d["i"], "a windmill's record")
+            if d["kind"] == PK_TUBE and eg & ~TT_CONTACT:     # (SPEC.md 137.59.12: a tube's +19 is its CONTACT bit)
+                bad("prop %d" % d["i"], "a tube's +19 %02Xh" % eg)
         elif d["kind"] == PK_BUMPER:
             K, lit, ph, cx, cy, KA = struct.unpack_from("<HBBHHH", p, r + 16)
             if not d["lane"] or cx != 16 * d["at"][0] + 8 or cy != 16 * d["at"][1] + 8:
@@ -22575,6 +22583,7 @@ class Physics:
     in gu, gz in px.  play: the goal counts.  mat: the material (default the
     course's ball, rubber for a bare part).  The red-arm switches exist for
     --selfcheck's negative controls and nothing else."""
+    _nocontact = False          # SPEC.md 137.59.12's red arm (the section `teleport`): a CONTACT pad drains as any
 
     def __init__(self, course, play=False, mat=None, _slope_sign=1, _takeoff_zero=False, _ef_zero=False,
                  _east_w1=False, _no_stun=False, _abs_impact=False, _no_airclimb=False, _hop_add=False,
@@ -23528,7 +23537,9 @@ class Physics:
             pr = self.owner((cwx, cwy))
             if pr is not None and pr["kind"] == PK_TUBE:
                 u, v = (self.gx >> 8) & 15, (self.gy >> 8) & 15
-                if not self.air or self.gz <= (self.h4(C, u, v) << 6) + (CLIMB << 8):
+                fl = self.h4(C, u, v) << 6
+                if (self.gz <= fl if pr.get("eG", 0) & TT_CONTACT and not self._nocontact else   # (137.59.12:
+                        not self.air or self.gz <= fl + (CLIMB << 8)):          # a CONTACT pad: z on its floor)
                     self._capture(pr, n)
                     return self._end()
         # 5. walls: the circle, the edge test SYMMETRIC (137.11.8.3), every
@@ -44024,13 +44035,15 @@ def _tp_course_checks(res, tag="", hack=None):
                 "centre and exit height, at least %d steps (%s), the ghost inside 3 px and 3 lines a step%s"
                 % (tag, len(recs), want, TP_MIN, ", ".join("%d" % p["T"] for p in recs), " -- too fast at %s"
                    % fast[:3] if fast else ""), ok))
-    lay = {(10, 20): 0, (11, 21): 0, (22, 20): 0, (23, 21): 0}  # (half units: the pits' lip 2 less 16 px)
+    lay = {(10, 20): 0, (11, 21): 0, (22, 20): 0, (23, 21): 0,  # (half units: the pits' lip 2 less 16 px; D's
+           (16, 24): -4}                                         # area pit's one-cell hole, its `at -2`)
     got = {k: (type(c.tiles.get(k)).__name__, getattr(c.tiles.get(k), "z0", None)) for k in lay}
     ok = all(g == ("Tile", lay[k]) and c.tiles[k].kind == KIND_FLOOR for k, g in got.items())
     if not ok:
         bad.append("laid")
     res.append(("teleport 3%s a holeless pit's bottom (FIELD cells) and a pit's HOLE (VOID cells) under pads are "
-                "laid FLAT FLOORS at the bowl's bottom, 0 units (%s)" % (tag, got), ok))
+                "laid FLAT FLOORS at the bowl's bottom, 0 units, and an area pit's (137.28.11) one-cell hole at its "
+                "`at -2` (%s)" % (tag, got), ok))
     pix = []
     for p in recs:                              # the PAD's mark: the centre inked, a dot in a ring - not a hole
         marks = p["hole_pix"][0]
@@ -44085,7 +44098,8 @@ def _sc_teleport(X, res):
             ("a pad over nothing with no `at`", T.replace(A, A + "teleport keep 40 40 to 19 6 out +x\n"),
              "with `at <units>`"),
             ("two pads on one cell", T.replace(A, A + "teleport keep 8 6 to 19 6 out +x\n"), "already belongs"),
-            ("no `uses tube`", T.replace("uses   tube", "#"), "needs the tube family")):
+            ("no `uses tube`", T.replace("uses   tube", "#"), "needs the tube family"),
+            ("`contact` twice", T.replace(A, A.rstrip("\n") + " contact contact\n"), "repeated teleport clause")):
         try:
             compile_course(text, fname="<%s>" % what, occluders=False)
             fired, msg = False, "compiled"
@@ -44122,6 +44136,49 @@ def _sc_teleport(X, res):
         caught = _tp_course_checks(r_, " (red)", hack)
         res.append(("teleport 8 negative control: %s - caught (%s)" % (what, ", ".join(caught) or "NOT CAUGHT"),
                     want in caught))
+    _tp_contact_checks(res)
+
+
+_TP_DPOKE = (12, 24, 200, 0)       # SPEC.md 137.59.12: steel rolling +x across D's area pit into its one-cell hole
+
+
+def _tp_dcap(c, nocontact=False):
+    """steel rolled into D's well (_TP_DPOKE) on course C -> (z the step before the capture, px; air then; the exit
+    cell reached) or None when it is never taken"""
+    q = Physics(c, play=True, mat=MAT_STEEL)
+    q._nocontact = nocontact
+    q.poke(*_TP_DPOKE)
+    for _ in range(200):
+        zb, ab = q.gz >> 8, q.air
+        q.step(0)
+        cap = [e for e in q.events if e[0] == "capture"]
+        if cap:
+            sg = q.props[cap[0][2]]["segs"][-1]
+            return zb, ab, (sg["ex"] >> 4, sg["ey"] >> 4)
+    return None
+
+
+def _tp_contact_checks(res):
+    """SPEC.md 137.59.12's item 9: D's CONTACT pad takes the ball only on its floor (z the pad's, -16 px), after it
+    drops down the well; the same pad without `contact` takes it at the well's MOUTH (the bowl's height, the owner's
+    report: grounded, 18 px over the pad); the red arm (the model's drain blind to the bit) is caught"""
+    T = open(TP_SRC).read()
+    D = "teleport keep   16 24 to 19 11 out +x at -2 contact"
+    ok_ = T.count(D) == 1
+    c = compile_course(T, fname=TP_SRC)
+    rec = next((p for p in c.props if p.get("tele") and tuple(p["at"]) == (16, 24)), None)
+    got = _tp_dcap(c)
+    ok = ok_ and rec is not None and rec["eG"] == TT_CONTACT and got is not None and got[0] == -16 \
+        and got[2] == (19, 11)
+    res.append(("teleport 9 a CONTACT pad (D, +19 = %s): steel rolled at its well is taken only ON the pad's floor - "
+                "the step before the capture at %s" % (rec and rec["eG"], got), ok))
+    c0 = compile_course(T.replace(D, D[:-len(" contact")]), fname="<no contact>")
+    g0 = _tp_dcap(c0)
+    res.append(("teleport 9 the same pad WITHOUT `contact` (the default, unchanged) takes it at the well's mouth, "
+                "grounded at the bowl's height over the pad: %s" % (g0,), g0 is not None and g0[0] > -16 + CLIMB))
+    gr = _tp_dcap(c, nocontact=True)
+    res.append(("teleport 9 negative control: the model's drain blind to the CONTACT bit takes it at the mouth (%s) - "
+                "caught" % (gr,), gr is not None and gr[0] > -16 + CLIMB))
 
 
 def _sc_reachpath(X, res):
