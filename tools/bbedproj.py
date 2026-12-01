@@ -148,6 +148,9 @@ def coord_slots(toks):
             if t == "region" and i + 4 < len(toks):
                 pair(i + 1)
                 pair(i + 3)
+    elif st in ("pit", "hump") and toks[1:2] == ["rect"]:      # SPEC.md 137.58.76: an AREA pit or hump
+        pair(2)
+        pair(4)
     elif st in ("start", "checkpoint", "cup", "clock", "spring", "hump", "arch", "lives", "pit"):
         pair(1)
     elif st == "way" and len(toks) >= 3:
@@ -1426,6 +1429,8 @@ def raised_toks(toks, by):
                 hit += [i + 4, i + 5]
             elif k == "water" and w in ("top", "bed") and i + 1 < len(t) and _isnum(t[i + 1]):
                 hit.append(i + 1)
+    elif k in ("pit", "hump") and t[1:2] == ["rect"] and len(t) > 6 and _isnum(t[6]):   # (an area one: 137.58.76)
+        hit.append(6)
     elif k in ("pit", "hump") and len(t) > 3 and _isnum(t[3]):
         hit.append(3)
     elif k == "chute":
