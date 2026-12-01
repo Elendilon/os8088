@@ -61,6 +61,46 @@ Each is a file of its own under `apps/bonanza/courses/gates/`: GATE's lab art (`
 | the THRONE | `keep_throne.bba` | tile (40, 27), the dais's west side beside the goal; the void is behind it | a high-backed chair with a crown's three points, white with a magenta cushion. It is a picture: a ball that rolls onto its tile is drawn over it |
 | arrow slits, a pennant | `keep_tower0.bba`, `keep_tower1.bba` | the visible faces of the north-east and south-west towers; the pennant on the north-east one | a slit a face of each tower cell, a magenta pennant on a pole |
 
+## The treasure room (the owner, 2026-12-01; NOT in the repo's keep.bbc)
+
+*"Can we get some 'treasure room' Vault art? A pile of coins wrapping around the finish line in the Vault
+maybe?"* [treasure.py](treasure.py) is the source; it writes two files and prints their `art` lines.
+
+    python3 docs/plans/bonanza-courses/keep/treasure.py           # Y0 -60: the owner's KEEP of 2026-12-01
+    python3 docs/plans/bonanza-courses/keep/treasure.py --y0 N    # ...placed for a picture whose Y0 is N
+
+![the treasury before and after, CGA over Hercules](art-treasure.png)
+
+It is drawn for the **owner's** KEEP, whose treasury moved: the room is cells x 40 - 42, y 18 - 20 (floor 10),
+the VAULT finish `goal rect 41 19 42 21` - cells (41, 19) and (41, 20) - down its middle, entered from (41, 21)
+through the cross gate. The repo's `keep.bbc` (goal (41 - 42, 18 - 19), Y0 -76) does not carry it, and
+`sketch.py` does not emit it: the lines go into the owner's course by hand.
+
+| piece | file | `art` line (the owner's KEEP: origin 496, Y0 -60) | what |
+|---|---|---|---|
+| the HOARD | `keep_hoard.bba`, 79 x 60 | `art keep_hoard.bba 815 300` | an open chest in the far corner (40, 18) - magenta planks, black straps, a white lock plate, its lid leaning back on the rails and coins heaped over its lip - with coin heaps along both back rails: the back row (41 - 42, 18), highest beside the chest where they rise over the rail, and the west column's back cell (40, 19); five glints over the black above |
+| the east DRIFT | `keep_coins.bba`, 36 x 21 | `art keep_coins.bba 841 351` | coins drifted against the east rail on (42, 19) and (42, 20), at most 6 px high so the goal beside them stays clear |
+
+- **A heap is a height field**: cones `(a, b, h, r)` on the floor (a pile h px high, r cells round), one
+  silhouette for all of them - WHITE on its lit (left) flanks, CYAN on its shaded (right) ones, a black line
+  round it whose foot is a shadow on the floor, and coins' rims drawn over it as little black smiles on a
+  staggered 5 x 3 grid. On the Hercules the cyan is the grey checker, so a heap is white coins with grey
+  shade and black rims; the chest is a grey box with black straps and a white lock and lip.
+- **What it never paints**: the goal cells' tops and a pixel round them (tested in picture pixels, so a heap
+  rising from a cell beside the goal cannot climb onto it), (40, 20) - the gate's arch stands over it on the
+  screen - and a box round the gate itself (`_gate_box`, from the gate cell's centre). The way from the gate to
+  the goal is bare floor; MEASURED against the owner's picture's owner map and a compile without the gate: no
+  art pixel on (41, 19), (41, 20), (41, 21), (40, 20) or the gate's pixels.
+- **Paint over the BACK rails is in front of them**, as a heap against a rail is; the east drift is low enough
+  to cross only the feet of the east rail's posts.
+- **What it costs** (MEASURED, `bbedjob.py check` of the owner's course without and with the two lines):
+  **+48 blocks** (1,085 -> 1,133), **+768 bytes** of picture part in RAM (53,268 -> 54,036), **+545 bytes** on
+  the floppy (17,850 -> 18,395 LZB) and +634 LZ4 against the size budget (21,721 -> 22,355 of 18,825: the
+  course was over it before, and the budget is reported, never refused). No mask and no record: paint has no
+  depth of its own. It compiles at `strict KIT_LAX` with the same nine warnings as without it.
+- **Placement is in picture pixels**: a new Y0 (the picture grows or shrinks at its top) moves every piece, so
+  `--y0` re-places them; the `.bba` files themselves do not change.
+
 ## What it costs (MEASURED: compiles of the course in this step, with its song)
 
 | | part in RAM | blocks | masks (of 256) | LZ4 (class 18,825) |
@@ -81,7 +121,7 @@ The next thing it carries wants `masks banded` (SPEC.md 137.52) or a piece struc
   every pose, so paint on them would be drawn over and would not tilt or turn with them. (Paint BESIDE them is
   safe: the carpet shares blocks with both cogs' lanes and the up arrows with the stair's, and every pose of
   those lanes holds the decal's pixels - MEASURED, the compile's lanes against the `.bba` files.)
-- **A heap of crystals in the treasury**, banners on every tower: budget. The treasury is the secret's reward
-  and has a bare floor.
+- **Banners on every tower**: budget. (The treasury's heap, struck here for budget at first, is the owner's
+  treasure room above, on the owner's course.)
 - **The keys' glyphs large beside the keys**: a key is the engine's own icon on its tile (a lane).
 - **A rickety one-plank style** for the traitor's bridge: a new preset is a tool change.
