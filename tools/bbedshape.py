@@ -100,6 +100,32 @@ def parse(toks):
                 for k in range(1, len(hs)):
                     sh["ways"][k][2] = hs[k] if hs[k] != hs[k - 1] else None
             return sh
+        if k in ("pit", "hump") and t[1:2] == ["rect"]:     # SPEC.md 137.58.76: an AREA pit or hump
+            sh = {"kind": k, "rect": [int(v) for v in t[2:6]], "z": float(t[6])}
+            if k == "pit":
+                sh.update(depth=16, hole=None)
+            else:
+                sh.update(height=None, open=False)
+            i = 7
+            while i < len(t):
+                if k == "pit" and t[i] == "depth":
+                    sh["depth"] = int(t[i + 1])
+                    i += 2
+                elif k == "pit" and t[i] == "hole":
+                    sh["hole"] = 0 if t[i + 1] == "none" else int(t[i + 1])
+                    i += 2
+                elif k == "hump" and t[i] == "height":
+                    sh["height"] = int(t[i + 1])
+                    i += 2
+                elif k == "hump" and t[i] == "open":
+                    sh["open"] = True
+                    i += 1
+                    if i < len(t) and t[i] in ("x", "y"):
+                        sh["open"] = t[i]
+                        i += 1
+                else:
+                    return None
+            return sh
         if k == "pit":
             sh = {"kind": k, "x": int(t[1]), "y": int(t[2]), "z": float(t[3]), "radius": 3, "depth": 16, "hole": 1}
             i = 4
@@ -156,6 +182,16 @@ def code(sh):
         if sh.get("top"):
             out += " top"
         return out
+    if "rect" in sh:                            # SPEC.md 137.58.76: an AREA pit or hump
+        out = "%s rect %d %d %d %d %s" % ((sh["kind"],) + tuple(sh["rect"]) + (_g(sh["z"]),))
+        if sh["kind"] == "pit":
+            out += " depth %d" % sh["depth"]
+            if sh.get("hole") is not None:
+                out += " hole %s" % ("none" if sh["hole"] == 0 else sh["hole"])
+            return out
+        if sh.get("open"):
+            out += " open" + (" %s" % sh["open"] if sh["open"] in ("x", "y") else "")
+        return out + (" height %d" % sh["height"] if sh.get("height") else "")
     if sh["kind"] == "pit":
         out = "pit %d %d %s radius %d depth %d" % (sh["x"], sh["y"], _g(sh["z"]), sh["radius"], sh["depth"])
         return out + (" hole %d" % sh["hole"] if sh["hole"] != 1 else "")
@@ -337,9 +373,69 @@ def describe(sh):
         n = len(sh["ways"]) - 1
         return "Tube (%s): %d, %d to %d, %d, %d leg%s" % (sh["sub"], sh["ways"][0][0], sh["ways"][0][1],
                                                           sh["ways"][-1][0], sh["ways"][-1][1], n, "" if n == 1 else "s")
+    if "rect" in sh:
+        x0, y0, x1, y1 = sh["rect"]
+        return "%s over %d, %d to %d, %d (%d x %d)" % ("Pit" if sh["kind"] == "pit" else "Hump", x0, y0, x1, y1,
+                                                      x1 - x0, y1 - y0)
     if sh["kind"] == "pit":
         return "Pit at %d, %d: radius %d" % (sh["x"], sh["y"], sh["radius"])
     return "Hump at %d, %d%s" % (sh["x"], sh["y"], (", a ridge along %s" % sh["along"]) if sh["along"] else "")
+
+
+def to_area(sh):
+    """SPEC.md 137.58.76: an OLD-form pit or hump as the AREA form over the same cells (bbcourse.area_form, the
+    compiler's own rewrite) -> (the new fields, exact), or None"""
+    import bbcourse
+    af = bbcourse.area_form(code(sh).split())
+    if not af:
+        return None
+    new = parse(af[0])
+    return (new, af[1]) if new else None
+
+
+def rect_drag(rect, i, nx, ny, start=None):
+    """an area's handle I dragged to the cell corner (NX, NY): 0 - 3 its corners (x0 y0, x1 y0, x1 y1, x0 y1),
+    the far corner held and each side kept 2 - 16 cells; 4 its middle, the area moved by (NX, NY) - START ->
+    the new [x0, y0, x1, y1]"""
+    x0, y0, x1, y1 = rect
+    if i == 4:
+        dx, dy = nx - start[0], ny - start[1]
+        return [x0 + dx, y0 + dy, x1 + dx, y1 + dy]
+    lo, hi = 2, 16
+    if i in (0, 3):
+        x0 = max(x1 - hi, min(x1 - lo, nx))
+    else:
+        x1 = min(x0 + hi, max(x0 + lo, nx))
+    if i in (0, 1):
+        y0 = max(y1 - hi, min(y1 - lo, ny))
+    else:
+        y1 = min(y0 + hi, max(y0 + lo, ny))
+    return [x0, y0, x1, y1]
+
+
+def area_max(sh):
+    """the deepest (a pit) or tallest (a hump) SH's area takes, px (bbcourse.field_max; cached) or None"""
+    import bbcourse
+    x0, y0, x1, y1 = sh["rect"]
+    key = (sh["kind"], x1 - x0, y1 - y0, sh.get("hole"), sh.get("open"))
+    if key not in _AMAX:
+        _AMAX[key] = (bbcourse.pit_depth_max(0, 0, x1 - x0, y1 - y0, sh.get("hole")) if sh["kind"] == "pit" else
+                      bbcourse.hump_height_max(0, 0, x1 - x0, y1 - y0, sh.get("open") or False))
+    return _AMAX[key]
+
+
+_AMAX = {}
+
+
+def fit_area(sh):
+    """an area pit or hump after its area changed: a pit's written hole kept under what the area holds, so a
+    resize never makes a warning the author did not ask for -> the new fields"""
+    if sh["kind"] == "pit" and sh.get("hole"):
+        import bbcourse
+        hm = bbcourse.pit_hole_max(sh["rect"])
+        if sh["hole"] > hm:
+            sh = dict(sh, hole=hm if hm else 0)
+    return sh
 
 
 # ----------------------------------------------------------------------------
@@ -765,6 +861,8 @@ class ShapeEditor(object):
             ttk.Button(self.form, text="Remove the last leg", command=lambda: self.apply(
                 dict(sh, ways=remove_leg(sh["ways"])), "remove a leg")).grid(row=row[0], column=0, sticky="w")
             row[0] += 1
+        elif "rect" in sh:
+            self._area_form(sh, field, row)
         elif sh["kind"] == "pit":
             vs = {k: tk.StringVar(value=_g(sh[k]) if k == "z" else str(sh[k]))
                   for k in ("z", "radius", "depth", "hole")}
@@ -776,9 +874,10 @@ class ShapeEditor(object):
                         self.apply(dict(sh, **{k: v}), "pit %s" % k)
                 return f_
             field("Lip height", vs["z"], -8, 60, 0.5, setp("z", 0, 0))
-            field("Radius (2 - 4)", vs["radius"], 2, 4, 1, setp("radius", 2, 4))
-            field("Depth (px)", vs["depth"], 2, 40, 1, setp("depth", 2, 40))
-            field("Hole (0 - 2)", vs["hole"], 0, 3, 1, setp("hole", 0, 3))
+            field("Radius (1 - 8)", vs["radius"], 1, 8, 1, setp("radius", 1, 8))
+            field("Depth (px)", vs["depth"], 1, 60, 1, setp("depth", 1, 60))
+            field("Hole (0 - 7)", vs["hole"], 0, 7, 1, setp("hole", 0, 7))
+            self._convert_row(sh, row)
         else:
             vs = {"z": tk.StringVar(value=_g(sh["z"])), "height": tk.StringVar(value=str(sh["height"] or 8)),
                   "n": tk.StringVar(value=str(sh["n"] or 3))}
@@ -786,21 +885,149 @@ class ShapeEditor(object):
             ov = tk.BooleanVar(value=sh["open"])
 
             def seth():
-                n = self._ivar(vs["n"], 1, 12) or 3
+                n = self._ivar(vs["n"], 1, 14) or 3
                 new = dict(sh, z=self._fvar(vs["z"]) if self._fvar(vs["z"]) is not None else sh["z"],
-                           height=self._ivar(vs["height"], 2, 11), along=None if av.get() == "dome" else av.get(),
+                           height=self._ivar(vs["height"], 1, 60), along=None if av.get() == "dome" else av.get(),
                            n=0 if av.get() == "dome" else n, open=ov.get() and av.get() != "dome")
                 if new["height"] == 8 and not sh["height"]:
                     new["height"] = None
                 if code(new) != code(sh):
                     self.apply(new, "edit the hump")
             choice("Shape", av, ("dome", "x", "y"), seth)
-            field("Ridge length", vs["n"], 1, 12, 1, seth)
+            field("Ridge length", vs["n"], 1, 14, 1, seth)
             ttk.Checkbutton(self.form, text="Open ends (no caps)", variable=ov, command=seth).grid(
                 row=row[0], column=0, columnspan=2, sticky="w")
             row[0] += 1
             field("Base height", vs["z"], -8, 60, 0.5, seth)
-            field("Height (px)", vs["height"], 2, 11, 1, seth)
+            field("Height (px)", vs["height"], 1, 60, 1, seth)
+            self._convert_row(sh, row)
+
+    def _convert_row(self, sh, row):
+        """SPEC.md 137.58.76: an OLD-form pit or hump - a point and a radius or axis - offers to become an AREA one
+        over the same cells, which its corners then resize"""
+        conv = to_area(sh)
+        if not conv:
+            return
+        new, exact = conv
+        ttk = self.ttk
+        ttk.Button(self.form, text="Make it an area %s (resizable)" % sh["kind"],
+                   command=lambda: self.apply(new, "make it an area %s" % sh["kind"])).grid(
+            row=row[0], column=0, columnspan=2, sticky="w", pady=(6, 0))
+        row[0] += 1
+        ttk.Label(self.form, text="the same cells and the same %s%s; then drag its corners on the plan to resize "
+                                  "it, and Try it" % ("bowl" if sh["kind"] == "pit" else "hump",
+                                                      "" if exact else " (but its square hole becomes round: the "
+                                                      "corner cells of a hole of 2 or more turn to bowl)"),
+                  wraplength=290, foreground="#555").grid(row=row[0], column=0, columnspan=2, sticky="w")
+        row[0] += 1
+
+    def _area_form(self, sh, field, row):
+        """SPEC.md 137.58.76: an AREA pit's or hump's inspector - its area's four numbers, its lip or base, its
+        depth or height TYPED (Return puts it in the draft) with the most its area takes beside it, a pit's hole,
+        a hump's open ends"""
+        tk, ttk = self.tk, self.ttk
+        x0, y0, x1, y1 = sh["rect"]
+        rv = [tk.StringVar(value=str(v)) for v in sh["rect"]]
+
+        def setr():
+            try:
+                r = [int(float(v.get())) for v in rv]
+            except ValueError:
+                return
+            if r != list(sh["rect"]):
+                if not (2 <= r[2] - r[0] <= 16 and 2 <= r[3] - r[1] <= 16):
+                    self.app._msg("An area %s is 2 to 16 cells along each side" % sh["kind"])
+                    return
+                self.apply(fit_area(dict(sh, rect=r)), "resize the %s" % sh["kind"])
+        for lab, a, b in (("From (x, y)", 0, 1), ("To (x, y)", 2, 3)):
+            ttk.Label(self.form, text=lab).grid(row=row[0], column=0, sticky="w", pady=1)
+            fr = ttk.Frame(self.form)
+            fr.grid(row=row[0], column=1, sticky="w")
+            for k in (a, b):
+                sb = ttk.Spinbox(fr, from_=-999, to=999, width=4, textvariable=rv[k], command=setr)
+                sb.pack(side="left", padx=(0, 4))
+                sb.bind("<Return>", lambda e: setr())
+            row[0] += 1
+        ttk.Label(self.form, text="%d x %d cells (To is the cell corner past the last cell); it runs along %s. "
+                                  "Drag its corners on the plan to resize it, its middle to move it"
+                                  % (x1 - x0, y1 - y0, "x" if x1 - x0 > y1 - y0 else "y" if y1 - y0 > x1 - x0
+                                     else "both (round)"), wraplength=290, foreground="#555").grid(
+            row=row[0], column=0, columnspan=2, sticky="w")
+        row[0] += 1
+        zv = tk.StringVar(value=_g(sh["z"]))
+        field("Lip height" if sh["kind"] == "pit" else "Base height", zv, -8, 60, 0.5,
+              lambda: self._fvar(zv) is not None and self._fvar(zv) != sh["z"]
+              and self.apply(dict(sh, z=self._fvar(zv)), "%s height" % sh["kind"]))
+        key = "depth" if sh["kind"] == "pit" else "height"
+        mx = area_max(sh)
+        cur = sh[key] if sh.get(key) else 6
+        dv = tk.StringVar(value=str(cur))
+
+        def setd():
+            v = self._ivar(dv, 1, 60)
+            if v is not None and v != cur:
+                self.apply(dict(sh, **{key: v}), "%s %s" % (sh["kind"], key))
+        ttk.Label(self.form, text="Depth (px)" if key == "depth" else "Height (px)").grid(
+            row=row[0], column=0, sticky="w", pady=1)
+        fr = ttk.Frame(self.form)
+        fr.grid(row=row[0], column=1, sticky="w")
+        sb = ttk.Spinbox(fr, from_=1, to=60, increment=1, width=5, textvariable=dv, command=setd)
+        sb.pack(side="left")
+        sb.bind("<Return>", lambda e: setd())
+        sb.bind("<FocusOut>", lambda e: setd())
+        self.dmax_l = ttk.Label(fr, text="max %s px" % mx if mx else "", foreground="#555")
+        self.dmax_l.pack(side="left", padx=(6, 0))
+        row[0] += 1
+        if mx and cur > mx:
+            ttk.Label(self.form, text="%d px is more than this area takes: it is laid %d px deep%s. Make the area "
+                                      "bigger, or the %s %s" % (cur, mx, "" if key == "depth" else " (high)",
+                                                               key, "shallower" if key == "depth" else "lower"),
+                      wraplength=290, foreground="#a01818").grid(row=row[0], column=0, columnspan=2, sticky="w")
+            row[0] += 1
+        if sh["kind"] == "pit":
+            import bbcourse
+            hm = bbcourse.pit_hole_max(sh["rect"])
+            vals = ["none"] + [str(k) for k in range(1, hm + 1)]
+            hcur = sh.get("hole")
+            hv = tk.StringVar(value=("1" if hm else "none") if hcur is None else ("none" if hcur == 0 else str(hcur)))
+
+            def seth(e=None):
+                v = hv.get()
+                h = 0 if v == "none" else int(v) if v.isdigit() else None
+                if h is None:
+                    return
+                new = None if h == 1 else h
+                if new != hcur:
+                    self.apply(dict(sh, hole=new), "pit hole")
+            ttk.Label(self.form, text="Hole").grid(row=row[0], column=0, sticky="w", pady=1)
+            cb = ttk.Combobox(self.form, values=vals, textvariable=hv, width=6, state="readonly")
+            cb.grid(row=row[0], column=1, sticky="w")
+            cb.bind("<<ComboboxSelected>>", seth)
+            row[0] += 1
+            ttk.Label(self.form, text="the hole at the bottom the ball falls through (its reach in cells from the "
+                                      "middle), or none: a bowl", wraplength=290, foreground="#555").grid(
+                row=row[0], column=0, columnspan=2, sticky="w")
+            row[0] += 1
+        else:
+            w, h = x1 - x0, y1 - y0
+            vals = ["no"] + (["along x", "along y"] if w == h else ["yes"])
+            o = sh.get("open")
+            ov = tk.StringVar(value="no" if not o else ("along %s" % o if w == h else "yes"))
+
+            def seto(e=None):
+                v = ov.get()
+                new = False if v == "no" else v.split()[-1] if v.startswith("along") else True
+                if new != o:
+                    self.apply(dict(sh, open=new), "hump ends")
+            ttk.Label(self.form, text="Open ends").grid(row=row[0], column=0, sticky="w", pady=1)
+            cb = ttk.Combobox(self.form, values=vals, textvariable=ov, width=8, state="readonly")
+            cb.grid(row=row[0], column=1, sticky="w")
+            cb.bind("<<ComboboxSelected>>", seto)
+            row[0] += 1
+            ttk.Label(self.form, text="open: its two ends cut square (no round caps) - they must meet a wall or "
+                                      "the void", wraplength=290, foreground="#555").grid(
+                row=row[0], column=0, columnspan=2, sticky="w")
+            row[0] += 1
 
     def _way_picked(self, tv):
         s = tv.selection()
@@ -833,6 +1060,10 @@ class ShapeEditor(object):
         if sh["kind"] in PATHS:
             c = sh["width"] != 2
             return [(i, w[0], w[1], c) for i, w in enumerate(sh["ways"])]
+        if "rect" in sh:                        # SPEC.md 137.58.76: its four corners and its middle
+            x0, y0, x1, y1 = sh["rect"]
+            return [(0, x0, y0, False), (1, x1, y0, False), (2, x1, y1, False), (3, x0, y1, False),
+                    (4, (x0 + x1) / 2.0, (y0 + y1) / 2.0, False)]
         return [(0, sh["x"], sh["y"], False)]
 
     def draw(self, c):
@@ -851,6 +1082,8 @@ class ShapeEditor(object):
             else:
                 c.create_line(*[v for p in pts for v in p], fill="#29e6ff", width=3, capstyle="round",
                               joinstyle="round")
+        elif "rect" in sh:
+            self._draw_area(c, sh, s)
         elif sh["kind"] == "pit":
             cx_, cy_ = self._pt(sh["x"], sh["y"], False)
             r = sh["radius"] * s
@@ -868,7 +1101,31 @@ class ShapeEditor(object):
             px, py = self._pt(x, y, ctr)
             on = i == self.wsel and sh["kind"] in PATHS
             c.create_oval(px - 9, py - 9, px + 9, py + 9, fill="#ffd54f" if on else "#29e6ff", outline="#111")
-            c.create_text(px, py, text=str(i + 1), fill="#111", font=("TkDefaultFont", 8, "bold"))
+            c.create_text(px, py, text="+" if "rect" in sh and i == 4 else str(i + 1), fill="#111",
+                          font=("TkDefaultFont", 8, "bold"))
+
+    def _draw_area(self, c, sh, s):
+        """an AREA pit or hump on the plan: its area, its core (the crest or the bottom), a pit's hole cells"""
+        import bbcourse
+        col = "#ff9f1c" if self.draft or self.drag else "#29e6ff"
+        x0, y0, x1, y1 = sh["rect"]
+        ax, ay = self._pt(x0, y0, False)
+        bx, by = self._pt(x1, y1, False)
+        c.create_rectangle(ax, ay, bx, by, outline=col, width=2, dash=(6, 4) if self.draft or self.drag else ())
+        R, core = bbcourse.field_core(tuple(sh["rect"]), sh.get("open") if sh["kind"] == "hump" else False)
+        p0 = self._pt(core[0] / 16.0, core[1] / 16.0, False)
+        p1 = self._pt(core[2] / 16.0, core[3] / 16.0, False)
+        c.create_line(p0[0], p0[1], p1[0] + (1 if p0 == p1 else 0), p1[1], fill=col, width=4, capstyle="round")
+        if sh["kind"] == "pit":
+            hm = bbcourse.pit_hole_max(sh["rect"])
+            h = min(hm, 1 if sh.get("hole") is None else sh["hole"])
+            if h:
+                for wx in range(x0, x1):
+                    for wy in range(y0, y1):
+                        if bbcourse._core_d(16 * wx + 8, 16 * wy + 8, core) < 16 * h:
+                            qa, qb = self._pt(wx, wy, False), self._pt(wx + 1, wy + 1, False)
+                            c.create_rectangle(qa[0] + 2, qa[1] + 2, qb[0] - 2, qb[1] - 2, outline="#ff6b6b",
+                                               width=2, dash=(3, 2))
 
     def _draw_graph(self, sh):
         g = self.graph
@@ -927,9 +1184,15 @@ class ShapeEditor(object):
             g.create_text(Wg - 4, 8, anchor="ne", text="lip (green), bottom (blue), units; %g cells long" % L,
                           fill="#ccc", font=("TkDefaultFont", 7))
         else:                                   # a cross-section through the centre
-            depth = (sh["depth"] if sh["kind"] == "pit" else -(sh["height"] or 8)) / 8.0
-            r = sh["radius"] if sh["kind"] == "pit" else 1.5
-            hole = sh.get("hole", 0) if sh["kind"] == "pit" else 0
+            depth = (sh["depth"] if sh["kind"] == "pit" else -(sh["height"] or (6 if "rect" in sh else 8))) / 8.0
+            if "rect" in sh:                    # (across its short side: half of it the radius)
+                import bbcourse
+                r = min(sh["rect"][2] - sh["rect"][0], sh["rect"][3] - sh["rect"][1]) / 2.0
+                hole = (min(bbcourse.pit_hole_max(sh["rect"]), 1 if sh.get("hole") is None else sh["hole"])
+                        if sh["kind"] == "pit" else 0)
+            else:
+                r = sh["radius"] if sh["kind"] == "pit" else 1.5
+                hole = sh.get("hole", 0) if sh["kind"] == "pit" else 0
             import math
             pts = []
             for k in range(61):
@@ -979,7 +1242,7 @@ class ShapeEditor(object):
     def press(self, e, i):
         sh = self.cur()
         self.wsel = i if sh["kind"] in PATHS else None
-        self.drag = {"i": i, "sh": sh, "moved": False}
+        self.drag = {"i": i, "sh": sh, "moved": False, "at": self._cell(e, False)}
         self.app._redraw()
 
     def motion(self, e):
@@ -994,6 +1257,8 @@ class ShapeEditor(object):
             w = [list(p) for p in sh["ways"]]
             w[d["i"]][0], w[d["i"]][1] = nx, ny
             new = dict(sh, ways=w)
+        elif "rect" in sh:                      # SPEC.md 137.58.76: a corner resizes it, the middle moves it
+            new = fit_area(dict(sh, rect=rect_drag(sh["rect"], d["i"], nx, ny, d["at"])))
         else:
             new = dict(sh, x=nx, y=ny)
         if code(new) != code(d["sh"]):

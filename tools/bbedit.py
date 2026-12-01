@@ -61,13 +61,16 @@ PALETTE = [
          "on, on the right)"),
         ("Water", "cell", "water tile {x} {y} top {h} bed 0", "A pool: a surface and a bed"),
         ("Waterfall face", "cell", "arch {x} {y} +x", "The face a water column spills from"),
-        ("Hump", "cell", "hump {x} {y} {h}", "A rounded bump: a dome in a square area, a ridge along a long one. "
-         "Select it on the plan to edit it"),
+        ("Hump", "cell", "hump rect {x0} {y0} {x1} {y1} {h}", "A rounded bump over the area (2 to 16 cells each "
+         "way): a dome in a square area, a ridge along a long one - it runs the way the area is longer. Select it "
+         "to change its height, or drag its corners on the plan to resize it"),
         ("Archway", "rect", "archway tile {x} {y} along x", "A ceiling over a path: select the path (1 or 2 "
          "cells wide, with empty space on both sides for its legs)"),
         ("Chute", "cell", "chute 1 round depth 5 way {x} {y} {h} way {x4} {y}", "A curved channel, along the area's "
          "longer side (or trace it: Ctrl-click its cells)"),
-        ("Pit", "cell", "pit {x} {y} {h} radius 3 depth 16", "A bowl to ride round at speed, centred in the area"),
+        ("Pit", "cell", "pit rect {x0} {y0} {x1} {y1} {h} depth 16", "A bowl over the area (2 to 16 cells each "
+         "way; a trough in a long one), with a hole at the bottom or none. Select it to change its depth and "
+         "hole, or drag its corners on the plan to resize it"),
     ]),
     ("Diagonals and corners", [        # SPEC.md 137.58.53: the area tools, where a part is looked for
         ("Half tile", "rect", "half", "Cuts each cell of the area along a diagonal and keeps ONE half; the other "
@@ -1783,18 +1786,42 @@ class App(object):
         x0, y0, x1, y1 = area
         w, ht = x1 - x0 + 1, y1 - y0 + 1
         f = lambda v: ("%d" % v) if v == int(v) else ("%g" % v)      # noqa: E731
-        if kind == "hump":
-            if w >= 3 and w > ht:                       # a ridge along x: cells x - 1 .. x + n, y - 1 .. y
-                return "hump %d %d %s along x %d" % (x0 + 1, y0 + max(1, ht // 2), f(h), min(12, w - 2))
-            if ht >= 3 and ht > w:
-                return "hump %d %d %s along y %d" % (x0 + max(1, w // 2), y0 + 1, f(h), min(12, ht - 2))
-            return "hump %d %d %s" % (x0 + max(1, w // 2), y0 + max(1, ht // 2), f(h))
-        if kind == "pit":
-            r = max(2, min(4, min(w, ht) // 2))
-            return "pit %d %d %s radius %d depth 16" % (x0 + w // 2, y0 + ht // 2, f(h), r)
+        if kind in ("hump", "pit"):                     # SPEC.md 137.58.76: an AREA pit or hump over the whole area,
+            return self._fit_area(kind, area, f(h))     # its depth or height one the area takes
         if w >= ht:                                     # a chute along x through the area's middle row
             return "chute 1 round depth 5 way %d %d %s way %d %d" % (x0, y0 + ht // 2, f(h), x1, y0 + ht // 2)
         return "chute 1 round depth 5 way %d %d %s way %d %d" % (x0 + w // 2, y0, f(h), x0 + w // 2, y1)
+
+    def _fit_area(self, kind, area, z):
+        """SPEC.md 137.58.76: `pit rect` / `hump rect` over the selected AREA (inclusive cells) - one cell clicked is
+        a 2 x 2 hump or a 6 x 6 pit round it - its depth or height the STANDARD one (pit 16 px, hump 6) where the
+        area takes it, else the most it takes (bbcourse.field_max), so a plain Add is never refused or warned of.
+        An area under 2 cells across or over 16 along is said in plain words -> the statement, or None"""
+        x0, y0, x1, y1 = area
+        if (x0, y0) == (x1, y1):
+            x0, y0, x1, y1 = (x0, y0, x0 + 1, y0 + 1) if kind == "hump" else (x0 - 2, y0 - 2, x0 + 3, y0 + 3)
+        w, ht = x1 - x0 + 1, y1 - y0 + 1
+        nm = "A pit" if kind == "pit" else "A hump"
+        if min(w, ht) < B.FIELD_SIDEMIN:
+            self._msg("%s needs an area at least 2 cells wide each way (this one is %d x %d): drag a wider area"
+                      % (nm, w, ht))
+            return None
+        if max(w, ht) > B.FIELD_SIDE:
+            self._msg("%s's area is at most %d cells along each side (this one is %d x %d): drag a smaller area"
+                      % (nm, B.FIELD_SIDE, w, ht))
+            return None
+        r = (x0, y0, x1 + 1, y1 + 1)
+        if kind == "pit":
+            d = B.pit_depth_max(*r)
+            if d is None:
+                self._msg("A pit does not fit an area %d x %d: drag a bigger one" % (w, ht))
+                return None
+            return "pit rect %d %d %d %d %s depth %d" % (r + (z, min(B.PIT_STD, d)))
+        hm = B.hump_height_max(*r)
+        if hm is None:
+            self._msg("A hump does not fit an area %d x %d: drag a bigger one" % (w, ht))
+            return None
+        return "hump rect %d %d %d %d %s%s" % (r + (z, "" if hm >= B.HUMP_STD[0] else " height %d" % hm))
 
     def _show_shape(self, line):
         """the shape on LINE, selected for editing in place on the plan (SPEC.md 137.58.29)"""
@@ -2287,9 +2314,11 @@ class App(object):
             return
         code = tpl.format(x=x0, y=y0, x0=x0, y0=y0, x1=x1 + 1, y1=y1 + 1, h=f(h), x3=x0 + 3, x4=x0 + 4,
                           y1b=y0 + 1, y3=y0 + 3)
-        fitted = code.split()[0] in ("hump", "pit", "chute") and (x1 > x0 or y1 > y0)
-        if fitted:                              # fitted INSIDE the area (SPEC.md 137.58.30)
+        fitted = code.split()[0] in ("hump", "pit") or (code.split()[0] == "chute" and (x1 > x0 or y1 > y0))
+        if fitted:                              # fitted INSIDE the area (SPEC.md 137.58.30, 137.58.76)
             code = self._fit_shape(code.split()[0], (x0, y0, x1, y1), base)
+            if code is None:                    # (the area cannot take it: _fit_shape said why)
+                return
         if code.startswith("seesaw "):          # a plate is 2, 4 or 6 along and 1 or 2 across (137.42.2): the
             t_ = code.split()                   # largest that fits the area, along its longer side
             ax = "y" if (y1 - y0) > (x1 - x0) else "x"
