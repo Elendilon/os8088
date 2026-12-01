@@ -304894,6 +304894,24 @@ MOON's shipped `moon.bzd` names *Up held from step 101* at step 101 and plays to
 (`test-roll-replay`). No game byte moves: `make bonanzadisk` leaves every `build/bonanza-art/*.BIN` and the four
 images byte-identical (MEASURED).
 
+#### 137.58.80 Test Roll's key log: what the window was given (the owner, 2026-12-01)
+
+The owner's two recordings (137.58.79) of the plate jump on KEEP showed keys missing: in one, nothing at all
+after Space was let go, while Down, Left and Left Shift were held through the fall; in the other, Down and Left
+but no Grip until the respawn. The model only sees the key byte Test Roll builds, so whether the window was
+never TOLD of a key (the keyboard, the OS, Tk) or was told and dropped it (Test Roll's own settling of X11's
+autorepeat, a keysym it does not watch, focus) cannot be read off the steps.
+
+- **Every key event the window is given is logged** with the run: `[step, event, keysym, keycode, modifier
+  state, ms]`, the event `down`, `up`, `up-settled` (the 30 ms autorepeat check found it really up),
+  `up-ignored` (a press came within it), `focus-in` or `focus-out`. ALL keys are logged, not only the six Test
+  Roll watches, so a key that arrives under another keysym (`Shift_R`, `KP_Left`) shows by name. A restart starts
+  a new log. At most 20,000 events.
+- **Save run** writes it as the recording's `keylog` (with `keylog_about` naming the fields); the game never
+  reads it. Nothing else changes: the keys a step holds are exactly as before.
+- **Checked** in `tools/bbedreplay.py`: the saved file has each played key's `down` and `up-settled` on steps
+  inside the run.
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there

@@ -172,6 +172,11 @@ with open(saved) as f:
 chk("the file is a Test Roll recording naming the start cell, the course's text and hash, every step's keys",
     d["format"] == R.FORMAT and d["start"] == list(CELL) and d["steps"] == len(keys)
     and d["course"]["sha1"] == R.sha1(pl.text) and R.runs_keys(d["keys"]) == keys and d["end"]["state"] == end)
+kl = d.get("keylog") or []
+chk("...and the raw KEY LOG (137.58.80): each key's down and its settled up, on the step it fell (%d events)" % len(kl),
+    all(any(e[1] == "down" and e[2] == s_ for e in kl) and any(e[1] == "up-settled" and e[2] == s_ for e in kl)
+        for s_ in ("Right", "space", "Down", "Shift_L"))
+    and all(0 <= e[0] <= len(keys) for e in kl if e[1] in ("down", "up-settled")))
 
 # ---------------------------------------------------------------------------
 # 3. reopened with O: step 0, single steps, played to the end
