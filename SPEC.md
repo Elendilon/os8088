@@ -304649,6 +304649,32 @@ item's glyph is a bullseye. Moving a teleport moves its pads and its exit togeth
   there and disarms it; the course then compiles; a one-cell add writes no rectangle. The options table's
   samples (`OPT_FULL`, `OPT_BARE`) hold every row's round trip.
 
+#### 137.58.78 Art moved without a new picture, and dragged (the owner, 2026-12-01)
+
+*"Rebuilding a course can take over a minute. Each time I try to reposition the art, then, it takes a minute to
+see the result. Can we move art around visually, before rebuilding? And can I drag and drop it?"*
+
+Art (137.23.2) is the topmost layer and has no depth, so nothing in the course depends on where it sits: the
+window can paint it itself.
+
+- **The compile records what each art pixel covered** (`c.art_under`: `{(x, y): (the pixel under, the ink)}`,
+  bbcourse's art loop). The game's picture and parts are unchanged by it.
+- **The picture job takes the art back out** of a play course's Iso picture (meta `art_live`). A pixel something
+  later drew over the art is kept and listed (`art_over`); the window paints the art and then those pixels again,
+  so the picture shown is the game's pixel for pixel on both cards. A title or pathway's art (a `view`) stays in
+  the picture as before.
+- **The window paints every `art` statement as the course stands now** (`_art_paint`), so an edit that changes
+  only `art` statements (a drag, a Nudge, X or Y typed, an undo of one) starts NO picture job: the picture
+  stands, its text is taken as current, and the art shows at once. The full check still runs behind it, as it
+  does after any edit. An edit that adds or removes an art line, or anything else, draws a new picture.
+- **Drag and drop.** In Iso, press on an art's opaque pixel and drag: it follows the pointer in whole picture
+  pixels, drawn on its own over the picture, with its position in the status line; let go and its X and Y are
+  written (one undoable edit). A press on the art already picked that is let go without moving picks what is
+  under it, as the click did before.
+- **Checked by** `xvfb-run -a python3 tools/bbedartdrag.py [COURSE]` (HOP by default): the painted picture
+  equals the game's on CGA and Hercules and the art-less one does not; a drag of (12, 5) moves the statement by
+  exactly that with no picture job; a click picks what is under; undo needs no job; a non-art edit does.
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
