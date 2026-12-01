@@ -30,6 +30,7 @@ bz_ztouchp:
     mov si, bz_nbr + BZN_C
     call bz_h4
     add ax, BZ_CLIMB * 4
+.cmp:                           ; (AX the bound, quarter px: the tube's CONTACT entry)
     xchg ax, bx
     mov ax, [bz_gz]
     mov dx, [bz_gz + 2]
