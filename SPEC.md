@@ -264697,7 +264697,7 @@ stopping, and the wall-edge test is symmetric. Nothing spends a kernel byte: no
 | a landing | judged on the impact RELATIVE TO THE FLOOR under the ball (a ball meeting a ramp it is rolling down feels only the difference); the rebound is `e x` that impact, never more than `e x` the ball's own downward speed; a rebound under the material's `BMIN` lands; Grip held at the contact catches it (137.11.8.5) | a hop or a fall onto a down-ramp is not a fall from height; and a rebound of at most `e` times the speed keeps every flight under the height its energy came from, which is what bounds the reachable set (137.11.4.4) |
 | the Hop | from the ground, or at a CONTACT inside its 6-step window, where it replaces the rebound with `max(HOP, rebound)`: it never adds to a bounce (137.11.7.2) | Space pressed at a Hop's own landing hops again, the rhythm the window exists for; a Hop that ADDED to a rebound would let a ball carry its height across the whole course (137.11.4.4, O13) |
 | an airborne ball at a low step | it lands on a floor up to `BZ_CLIMB` (4 px) above it, as a rolling ball climbs one (137.11.8.2 step 5) | a Hop or the end of a bounce at a half-unit step otherwise bounced off what rolling would have climbed |
-| Grip's key | Left Shift read from the BIOS's shift flags (`int 16h` AH = 02h), not from §9.7's key-state map (137.11.7.2) | the map takes a 101-key keyboard's FAKE SHIFTS (the `E0 2A` before a grey arrow with NumLock on) as Left Shift held |
+| Grip's key | Left Shift read from the BIOS's shift flags (`int 16h` AH = 02h), not from §9.7's key-state map (137.11.7.2); since 2026-12-01 Ctrl (the same flags' bit 2) and Z (the map) as well (137.11.7.2.2) | the map takes a 101-key keyboard's FAKE SHIFTS (the `E0 2A` before a grey arrow with NumLock on) as Left Shift held |
 | the shadow | drawn under an airborne ball over a floor, when the floor's cell cannot hide a grounded ball (the new `OCCG` flag), and, while the BALL's cell has `OCC` set, only where it shares the ball's box (137.11.9.4) | a shadow behind an occluder needs a second occluder walk (up to the pass's own cost again, 137.11.15); and a shadow in a box of its own on a frame that also runs the pass is the frame that cannot fit a refresh |
 | boxes | up to FOUR (the ball's old and new, the shadow's old and new), each composed with everything that meets it, written in raster order INTERLEAVED with the entering column; the occluder pass DECIDES once a frame and lays into every box (137.11.10) | the shadow can be 50 lines below the ball; the column rows between them must not wait for both; and the pass's verdicts depend on the ball alone, not on the box |
 | the spin | its vertical phase from the GROUND line, not the screen line: a bouncing ball does not turn (137.11.9.2) | the BZB1 route 137.10.5.3 left to wave 2; free on the CGA, one line of wobble on the Hercules |
@@ -265761,6 +265761,26 @@ would show which: its runs hold the key byte of every step, H among them.
   `tests/bonanza_phys.py --grip` (unicorn, the shipped build): the same
   scenes, the guest equal to the model at every step, and both red arms
   assembled into the guest and red there.
+
+###### 137.11.7.2.2 Grip's second and third keys: Ctrl and Z (the owner, 2026-12-01)
+
+The owner's keyboard JAMS Left Shift with the arrows. Measured on their machine with a key-rollover logger and
+with Test Roll's key log (137.58.80): Up, Down, Left, Right and Space all register together, but Left Shift
+pressed after them does not; Left Shift held first and then Left, then Down, drops the Down; and a key whose
+press the keyboard withheld is not sent when the jam clears, so the game (and Test Roll) saw no Grip, or no
+arrows, while the ball rolled off the edge. Left Ctrl never failed.
+
+- **Grip is held while ANY of Left Shift, Ctrl or Z is down.** Ctrl is bit 2 of the BIOS's shift flags (the
+  same `int 16h` AH = 02h call; either Ctrl, the flags having one bit for both), so `test al, 2` became
+  `test al, 6`: no byte and no cycle. Z is a `KEYMAP_TEST` of the frame's key map (`bz_kmap`, already fetched
+  once a frame by `OSAPI_KEY_MAP`, 137.11.7.2): one `test byte [mem], imm`, a `jz` and an `or`, 10 bytes and a
+  few dozen cycles a FRAME (not a step), predicted, not measured. Ctrl has no fake shift (137.11.7.2's table is
+  about Shift's), and neither key is used by the game elsewhere.
+- **The key byte is unchanged** (its Grip bit, `BZ_K_GRIP`): no physics, demo, replay or identity moves.
+- **The hints** say *Shift/Ctrl/Z grip* (the face's line and the About box) and *Brake - Left Shift, Ctrl or
+  Z* (the title window).
+- **Test Roll** (137.58.16) takes `Control_L`, `Control_R` and `z` as Grip as well (a letter's keysym is read
+  lower-case, so Shift+Z is the same key), and its rewind moved from Z to **W**.
 
 ##### 137.11.7.3 Air control
 
