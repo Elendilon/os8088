@@ -193,6 +193,8 @@ OPTIONS = {
     ("way", None): [
         O("branch", "name", "Branch", "1 - 5 of A-Z 0-9; blank: the main route", pattern=r"^[A-Z0-9]{1,5}$",
           d="B"),
+        O("from", "num", "Forks from main point", "a branch's FIRST point: the main route point it leaves from "
+          "(the plan's 'fork N'; SPEC.md 137.58.82)", lo=1, hi=999, inc=1),
     ],
     ("teleport", None): [                           # SPEC.md 137.58.77, 137.59: a tube with no path
         O(None, "choice", "Comes out", "keep: rolling on along the exit; launch: fired at its speed; drop: out of a "
@@ -319,7 +321,7 @@ GRAMMAR = {
     ("cup", None): ("capture", "exit", "hidden"), ("checkpoint", None): ("ball",),
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
     ("art", None): ("#1", "#2", "#3"),
-    ("label", None): ("ink",), ("way", None): ("branch",),
+    ("label", None): ("ink",), ("way", None): ("branch", "from"),
     ("teleport", None): ("#1", "out", "speed", "height", "at", "contact"),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),
     ("prop", "platform"): ("#4", "period", "dwell", "seed"),

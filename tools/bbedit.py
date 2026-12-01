@@ -1210,6 +1210,8 @@ class App(object):
         w0 = self.doc.analysis().get("warnings", [])
         known = self.doc.error_keys() if before else set()
         n0 = len(self.doc.undo_stack)
+        m0 = [(x, y) for _l, x, y, b_ in self._ways() if b_ is None] \
+            if hasattr(self, "_ways") else None     # (SPEC.md 137.58.82: the forks' main points)
         try:
             r = fn(*a, **kw)
         except E.EditError as e:
@@ -1227,6 +1229,9 @@ class App(object):
         if shift and shift.get("moved"):
             self._note = ("It reached the edge of the course's grid, so the builder moved the whole course %s "
                           "(every part with it; the picture is the same). " % shift_words(*shift["moved"])) + self._note
+        if m0 is not None and len(self.doc.undo_stack) > n0 and App._carry_forks(self, m0):
+            self.doc.merge_since(n0)            # (SPEC.md 137.58.82: renumbered in the same undo step)
+            self._note += "Branch forks renumbered with the main route. "
         if len(self.doc.undo_stack) > n0:
             gone = self.doc.drop_dependents(snap)
             if gone:
@@ -3381,6 +3386,122 @@ class App(object):
     def _branches(self):
         return sorted({w[3] for w in self._ways() if w[3]})
 
+    def _carry_forks(self, m0):
+        """SPEC.md 137.58.82: the main route changed from M0 ([(x, y)]): each branch's `from N` follows the main
+        point it named - points inserted or removed before it renumber it, a point moved keeps its number, a
+        removed fork goes to the point after it -> whether a statement changed"""
+        import difflib
+        m1 = [(x, y) for _l, x, y, b_ in self._ways() if b_ is None]
+        if m1 == m0:
+            return False
+        mp = {}
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, m0, m1, autojunk=False).get_opcodes():
+            if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+                mp.update((i1 + k, j1 + k) for k in range(i2 - i1))
+            else:
+                mp.update((i1 + k, min(j1 + k, max(j2 - 1, j1), len(m1) - 1)) for k in range(i2 - i1))
+        changed = False
+        for st in self.doc.statements():
+            t = list(st.toks)
+            if st.kind != "way" or "from" not in t[:-1] or "branch" not in t[:-1]:
+                continue
+            try:
+                k = int(t[t.index("from") + 1])
+            except ValueError:
+                continue
+            j = mp.get(k - 1)
+            if j is None or j + 1 == k or not m1:
+                continue
+            t[t.index("from") + 1] = str(j + 1)
+            self.doc.set_statement(st.line, " ".join(t), label="renumber a branch's fork")
+            changed = True
+        return changed
+
+    def _fork_of(self, b):
+        """SPEC.md 137.58.82: the main point (1-based) branch B names with `from`, else None"""
+        for st in self.doc.statements():
+            t = st.toks
+            if st.kind == "way" and "branch" in t[:-1] and t[t.index("branch") + 1] == b and "from" in t[:-1]:
+                try:
+                    return int(t[t.index("from") + 1])
+                except ValueError:
+                    return None
+        return None
+
+    @staticmethod
+    def branch_fork(main, first):
+        """SPEC.md 137.58.81: where a branch whose first point is FIRST leaves the MAIN route ([(x, y)]), as
+        bbcourse._branch_ways decides it - the NEAREST main point (cells across plus down), the earliest of
+        several as near -> (its index, [every other index as near])"""
+        if not main:
+            return None, []
+        d = [abs(x - first[0]) + abs(y - first[1]) for x, y in main]
+        i0 = min(range(len(main)), key=lambda i: d[i])
+        return i0, [i for i in range(len(main)) if i != i0 and d[i] == d[i0]]
+
+    def branch_where(self, b):
+        """SPEC.md 137.58.81: branch B in words - where it leaves the main route and where it rejoins - and
+        whether that fork is in doubt -> (words, doubtful)"""
+        src = self.doc.analysis()["src"]
+        main = [t for t, _l in (src.ways if src is not None else ())]
+        bw = [(x, y) for _ln, x, y, br_ in self._ways() if br_ == b]
+        if not main or not bw:
+            return "", False
+        k_ = self._fork_of(b)
+        if k_ is not None and not 1 <= k_ <= len(main):
+            return ("%s forks from main point %d, and the main route has %d: set its first point's 'Forks from "
+                    "main point'" % (b, k_, len(main))), True
+        i0, ties = (k_ - 1, []) if k_ else self.branch_fork(main, bw[0])
+        on = tuple(bw[0]) == tuple(main[i0])
+        words = "%s leaves the main route at point %d (%d, %d)" % (b, i0 + 1, main[i0][0], main[i0][1])
+        if k_:
+            words += ", as its first point names (from %d)" % k_
+        elif not on:
+            words += ", the main point nearest its first point (%d, %d)" % tuple(bw[0])
+        rj = next((k for k in range(i0 + 1, len(main)) if tuple(main[k]) == tuple(bw[-1])), None)
+        words += ("; it rejoins at point %d" % (rj + 1)) if rj is not None else "; it ends on its own"
+        doubt = bool(ties) and not on
+        if doubt:
+            words += (" - IN DOUBT: point%s %s %s as near. To fork where you mean, select the branch's first point "
+                      "and set 'Forks from main point'" % ("s" if len(ties) > 1 else "",
+                                                                 ", ".join(str(t + 1) for t in ties),
+                                                                 "are" if len(ties) > 1 else "is"))
+        return words, doubt
+
+    def _draw_branch_points(self, c, s, src, b, bw):
+        """SPEC.md 137.58.81: a shown branch's points, numbered, its FORK off the main route and its REJOIN"""
+        main = [t for t, _l in src.ways]
+        r_ = max(3.0, s * .2)
+        for k, (ln_, x, y) in enumerate(bw):
+            px, py = self._cpx(x + .5, y + .5)
+            sel = ln_ == self.sel or ln_ in self.sels
+            c.create_oval(px - r_, py - r_, px + r_, py + r_, fill="#ffd54f" if sel else "#9fd3ff", outline="#111",
+                          width=2)
+            if s >= 10:
+                for dx_, col_ in ((1, "#000000"), (0, "#cfe9ff")):     # (a shadow: read on floor and void alike)
+                    c.create_text(px + r_ + 2 + dx_, py - r_ - 2 + dx_, anchor="sw", fill=col_, text=str(k + 1),
+                                  font=("TkDefaultFont", max(8, int(s / 3.0)), "bold"))
+        if not main:
+            return
+        k_ = self._fork_of(b)
+        if k_ is not None and not 1 <= k_ <= len(main):
+            return
+        i0 = k_ - 1 if k_ else self.branch_fork(main, bw[0][1:])[0]
+        fx, fy = self._cpx(main[i0][0] + .5, main[i0][1] + .5)
+        if tuple(bw[0][1:]) != tuple(main[i0]):     # (the leg the planner adds from the fork to the first point)
+            c.create_line(fx, fy, *self._cpx(bw[0][1] + .5, bw[0][2] + .5), fill="#ff9f1c", width=2, dash=(2, 3),
+                          arrow="last")
+        R = r_ * 1.9
+        c.create_oval(fx - R, fy - R, fx + R, fy + R, outline="#ff9f1c", width=3)
+        c.create_text(fx, fy + R + 2, anchor="n", fill="#ff9f1c", text="fork %d" % (i0 + 1),
+                      font=("TkDefaultFont", max(7, int(s / 3.0)), "bold"))
+        rj = next((k for k in range(i0 + 1, len(main)) if tuple(main[k]) == (bw[-1][1], bw[-1][2])), None)
+        if rj is not None:
+            jx, jy = self._cpx(main[rj][0] + .5, main[rj][1] + .5)
+            c.create_rectangle(jx - R, jy - R, jx + R, jy + R, outline="#7ee787", width=3)
+            c.create_text(jx, jy + R + 2, anchor="n", fill="#7ee787", text="rejoin %d" % (rj + 1),
+                          font=("TkDefaultFont", max(7, int(s / 3.0)), "bold"))
+
     def _branch_chosen(self, e=None):
         """the branch picker: NEW_BRANCH asks a name (the branch exists once its first point is Ctrl-clicked)"""
         if self.route_branch.get() == NEW_BRANCH:
@@ -3392,10 +3513,19 @@ class App(object):
                 self.route_branch.set(ALL_BRANCHES)
             else:
                 self.route_branch.set(name)
-                self._msg("Branch %s: Ctrl-click the main point it forks from (a faded dot) first, then its cells "
-                          "in order; end on a main point to rejoin" % name)
+                mains = [w[0] for w in self._ways() if w[3] is None]   # (SPEC.md 137.58.82: the SELECTED main
+                self.fork_from = (mains.index(self.sel) + 1) if self.sel in mains else None   # point is its fork)
+                self._msg(("Branch %s forks from main point %d: Ctrl-click its points in order; end on a main point "
+                           "to rejoin" % (name, self.fork_from)) if self.fork_from else
+                          ("Branch %s: Ctrl-click the main point it forks from (a faded dot) first, then its cells "
+                           "in order; end on a main point to rejoin" % name))
         self.show_route.set(True)
         self._redraw()
+        v = self.route_branch.get()
+        if v not in (ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH, ""):
+            words, _doubt = self.branch_where(v)    # (SPEC.md 137.58.81)
+            if words:
+                self._msg(words)
 
     def route_fork(self, line, name=None):
         """SPEC.md 137.58.43: a NEW branch forking from main route point LINE - its first point on that very cell
@@ -3414,7 +3544,9 @@ class App(object):
         if name in self._branches():
             self._msg("There is already a branch %s: choose it above to add to it" % name)
             return
-        ln = self._edit(self.doc.insert, "way %d %d branch %s" % (me[1], me[2], name),
+        mains = [w[0] for w in self._ways() if w[3] is None]
+        frm = (" from %d" % (mains.index(line) + 1)) if line in mains else ""   # (SPEC.md 137.58.82: named)
+        ln = self._edit(self.doc.insert, "way %d %d branch %s%s" % (me[1], me[2], name, frm),
                         after=self._ways()[-1][0], label="branch from a route point")
         if ln:
             self.route_branch.set(name)
@@ -3433,6 +3565,17 @@ class App(object):
         me = next((w for w in same if w[0] == self.sel), None)
         after = me[0] if me else (same[-1][0] if same else (ways[-1][0] if ways else None))
         code = "way %d %d%s" % (cell[0], cell[1], (" branch %s" % br) if br else "")
+        if br and not same:                     # SPEC.md 137.58.82: a branch's FIRST point names its fork
+            mains = [w for w in ways if w[3] is None]
+            k_ = getattr(self, "fork_from", None)
+            if not k_:
+                k_ = next((i + 1 for i, w in enumerate(mains) if (w[1], w[2]) == tuple(cell)), None)
+            if not k_:
+                self._error("Branch %s starts from a main route point: click the main point it leaves from, choose "
+                            "New branch again (or Ctrl-click that main point first), then lay its points" % br)
+                return
+            code += " from %d" % k_
+            self.fork_from = None
         ln = self._edit(self.doc.insert, code, after=after, label="add a route point")
         if ln:
             self.select(ln)
@@ -4922,6 +5065,10 @@ class App(object):
         ax, ay = self._rul_at
         c.move("rulx", 0, top - ay)
         c.move("ruly", left - ax, 0)
+        bb_ = c.bbox("brwhere")                 # (SPEC.md 137.58.81: the branch's words stay put as well)
+        if bb_:
+            c.move("brwhere", left + 30 - bb_[0], top + 23 - bb_[1])
+            c.tag_raise("brwhere")
         self._rul_at = (left, top)
         c.tag_raise("ruly")
         c.tag_raise("rulx")
@@ -5093,19 +5240,33 @@ class App(object):
             else:                               # 137.58.43: a branch chosen - the main route FADED, for reference
                 if len(pts) >= 4:               # (where to fork from and rejoin at), not pickable
                     c.create_line(*pts, fill="#6b7280", width=1, dash=(4, 6))
-                for (x, y), _l in src.ways:
+                for k_, ((x, y), _l) in enumerate(src.ways):
                     px, py = self._cpx(x + .5, y + .5)
                     r0 = max(2.0, s * .12)
                     c.create_oval(px - r0, py - r0, px + r0, py + r0, outline="#9aa3b2", width=1)
+                    if s >= 12:                 # (137.58.81: the main points' numbers, faded, to fork and rejoin by)
+                        c.create_text(px + r0 + 2, py - r0 - 2, anchor="sw", fill="#9aa3b2", text=str(k_ + 1),
+                                      font=("TkDefaultFont", max(7, int(s / 3.4))))
             for b in self._branches():          # each branch its own line, in file order (137.58.43)
                 if not self._br_shown(b):
                     continue
                 pts = []
-                for _ln, x, y, br_ in ways_:
-                    if br_ == b:
-                        pts += list(self._cpx(x + .5, y + .5))
+                bw = [(ln_, x, y) for ln_, x, y, br_ in ways_ if br_ == b]
+                for _ln, x, y in bw:
+                    pts += list(self._cpx(x + .5, y + .5))
                 if len(pts) >= 4:
                     c.create_line(*pts, fill="#9fd3ff", width=2, dash=(3, 4))
+                if not self._br_shown(None) and bw:
+                    self._draw_branch_points(c, s, src, b, bw)
+                    words, doubt = self.branch_where(b)     # (SPEC.md 137.58.81: in words, top left)
+                    if words:
+                        t_ = c.create_text(c.canvasx(0) + 34, c.canvasy(0) + 26, anchor="nw", text=words,
+                                           width=max(300, c.winfo_width() - 60), fill="#ff6b6b" if doubt else
+                                           "#9fd3ff", font=("TkDefaultFont", 10, "bold"), tags="brwhere")
+                        bb_ = c.bbox(t_)
+                        if bb_:
+                            c.tag_lower(c.create_rectangle(bb_[0] - 4, bb_[1] - 3, bb_[2] + 4, bb_[3] + 3,
+                                                           fill="#111318", outline="#444", tags="brwhere"), t_)
         # items
         wnum, wc, wbr = {}, {}, {}
         for ln_, _x, _y, br_ in ways_:

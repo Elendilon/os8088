@@ -305008,6 +305008,63 @@ autorepeat, a keysym it does not watch, focus) cannot be read off the steps.
 - **Checked** in `tools/bbedreplay.py`: the saved file has each played key's `down` and `up-settled` on steps
   inside the run.
 
+#### 137.58.81 A branch shows where it forks and rejoins (the owner, 2026-12-01)
+
+*"I branched off way 23 ... When viewing a branch, all that is shown is lines (no numbers, or circles). Can we make
+it more obvious where a branch is originating from, and what its branch points are, when viewing a branch?"*
+
+A branch's FORK is not written in the course: `_branch_ways` (137.58.49) forks from the main point NEAREST the
+branch's first point (cells across plus down), the earliest of several as near. The owner's KEEP VAULT starts at
+(28, 21), 4 from main point 15 (25, 22) and 4 from main point 23 (29, 24): it forked at 15, before the ring key,
+where the owner meant 23. Nothing showed it: the plan drew a branch's line and no points (a branch's `way`s are not
+among the analysis' items, so the points' circles and numbers were the main route's alone).
+
+With a branch chosen in the Route picker (the main route faded):
+
+- **The main points are numbered** (faded), so "point 23" is on the plan.
+- **The branch's points are drawn and numbered** 1, 2, ... in its own colour, a selected one in yellow.
+- **The FORK** - the main point the branch leaves from - is ringed in orange and labelled *fork N*; when the
+  branch's first point is not on it, an orange dashed arrow runs from the fork to the first point (the leg the
+  planner adds). **The REJOIN**, when the branch's last point is a later main point, is boxed in green, *rejoin N*.
+- **In words**, top left of the plan (kept in place as it scrolls) and in the status line when the branch is
+  chosen: *VAULT leaves the main route at point 15 (25, 22), the main point nearest its first point (28, 21); it
+  ends on its own*. When another main point is as near and the first point is on neither, it is **IN DOUBT**, in
+  red, naming the other point and the cure: name the fork (137.58.82). A fork the course NAMES says so (*as its
+  first point names (from N)*) and is never in doubt.
+
+The rule itself is unchanged (no game byte; the planner forks exactly as before). Checked in the window on the
+owner's KEEP (in doubt, fork 15, point 23 as near) and on the same course with `way 29 24 branch VAULT` first (fork 23, no doubt).
+
+#### 137.58.82 A branch NAMES the main point it forks from: `from N` (the owner, 2026-12-01)
+
+*"When originating a branch, I had selected way 23, then clicked create branch, then placed a branch point - can we
+make it actually work like that instead of 'it just randomly selects whatever it thinks is closest'? A branch has to
+start from a selected main node, and that node is shown as the origin when viewing the branch."*
+
+- **Grammar:** a branch's FIRST point may carry `from N`: `way <wx> <wy> branch <NAME> from <N>`, N the main route
+  point (1-based, in file order: the plan's numbers, 137.58.81) the branch leaves from. Refused on any later point of
+  the branch (*`from` goes on a branch's FIRST point*), below 1, or past the main route (*branch B forks from main
+  point N, and the main route has M*). `c.branch_from` holds it; `_branch_ways` forks at it, and only a branch
+  without one falls back to the nearest main point (137.58.81's rule, unchanged, and flagged IN DOUBT on a tie).
+  Way lines are not in the part: no game byte, no identity moves.
+- **The builder writes it** whenever it makes a branch: *Branch from here* (`route_fork`) on a selected main point
+  writes the first point on that point's cell with `from` its number; **New branch** with a main point SELECTED takes
+  that point as the fork, and the first Ctrl-clicked point (anywhere) is written with `from` it. With no main point
+  selected, the first point is written only on a main point's own cell (that point is the fork); anywhere else it is
+  refused, saying to select the main point first. The way inspector has **Forks from main point** to set or change
+  it on a branch's first point.
+- **It follows the main route.** An edit that inserts or removes main points (any edit: Ctrl-click, delete, the
+  source) renumbers every branch's `from` to the point it named, in the same undo step (`_carry_forks`: the old and
+  new main routes aligned by their cells; a moved point keeps its number; a removed fork goes to the point after it).
+- **The plan** draws the named fork as 137.58.81's *fork N*, and the words say *as its first point names (from N)*.
+- **Checked:** `tools/bbedfork.py` under Xvfb on the owner's KEEP at point 23 (Branch from here writes `from 23`; the
+  words and the plan's *fork 23* and numbered points; a main point inserted before renumbers it to 24 in one undo
+  step and undo puts it back; New branch with point 2 selected writes `from 2` on its first point; with none
+  selected a first point off the route is refused; the compile forks at 23) and `--selfcheck` section `w9` (a named
+  fork at point 3 where the nearest is point 2; the two refusals).
+- **The owner's KEEP:** its VAULT names no fork, so it still forks at the nearest, point 15, IN DOUBT with 23. Set
+  its first point's *Forks from main point* to 23 (or add ` from 23` to `way 28 21 branch VAULT`).
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
