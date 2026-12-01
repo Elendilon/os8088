@@ -1028,6 +1028,23 @@ class ShapeEditor(object):
                                       "the void", wraplength=290, foreground="#555").grid(
                 row=row[0], column=0, columnspan=2, sticky="w")
             row[0] += 1
+        # SPEC.md 137.58.83: Hangs down, as a floor's - its own `float <rect>` statement, written at once (not a
+        # draft: the pit or hump itself is unchanged by it)
+        app = self.app
+        st = app.doc.statement(app.sel) if app.sel else None
+        if st is not None and st.kind == sh["kind"] and st.toks[1:2] == ["rect"]:
+            hangs = getattr(sys.modules.get(type(app).__module__), "HANGS", ())
+            hv2 = tk.StringVar(value=app._hang_label(st))
+            ttk.Label(self.form, text="Hangs down").grid(row=row[0], column=0, sticky="w", pady=1)
+            hc = ttk.Combobox(self.form, values=hangs, textvariable=hv2, width=13)
+            hc.grid(row=row[0], column=1, sticky="w")
+            hc.bind("<<ComboboxSelected>>", lambda e: app.set_hang(hv2.get()))
+            hc.bind("<Return>", lambda e: app.set_hang(hv2.get()))
+            row[0] += 1
+            ttk.Label(self.form, text="how far its sides hang under it: to the ground, or so many units (written "
+                                      "at once, a float line of its own)", wraplength=290, foreground="#555").grid(
+                row=row[0], column=0, columnspan=2, sticky="w")
+            row[0] += 1
 
     def _way_picked(self, tv):
         s = tv.selection()
