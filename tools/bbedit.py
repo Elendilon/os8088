@@ -624,6 +624,10 @@ class App(object):
         self.fix_b = ttk.Button(self.fixbar, text="", command=self.do_fix)
         # SPEC.md 137.58.63: beside a stale noocclude's own fix, every stale one taken out in ONE edit (one build)
         self.fix_all_b = ttk.Button(self.fixbar, text="", command=self.do_fix_all_stale)
+        # SPEC.md 137.58.84: ANY warning row accepted from here (`accept <kind> [<wx> <wy>]`), or all of its kind
+        self.acc_b = ttk.Button(self.fixbar, text="Accept this warning", command=lambda: self.do_accept(False))
+        self.acc_all_b = ttk.Button(self.fixbar, text="", command=lambda: self.do_accept(True))
+        self.acc_w = None
         self.fix = None
         self.fixbar.bind("<Configure>", lambda e: self._fit_fix())       # (137.58.54: wrapped to the view)
         self.probs = ttk.Treeview(pf, show="tree", height=4, selectmode="browse")
@@ -2540,6 +2544,31 @@ class App(object):
                 side="left", padx=1)
 
     def _fill_inspector(self):
+        self._fill_inspector_main()
+        self._ins_warnings()
+
+    def _ins_warnings(self):
+        """SPEC.md 137.58.84: the selected part's own unaccepted warnings, each with its Accept, under its panel"""
+        if not self.sel or not getattr(self, "wkind", None):
+            return
+        mine = [(t, k, c) for t, v in self.wkind.items() for k, c, ln in [v + (None,) * (3 - len(v))]
+                if ln == self.sel and k in B.VIS_KINDS]
+        if not mine:
+            return
+        ttk = self.ttk
+        r0 = self.ins_body.grid_size()[1]
+        ttk.Label(self.ins_body, text="Its warnings", font=("TkDefaultFont", 9, "bold")).grid(
+            row=r0, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        for i, (t, k, c) in enumerate(mine[:12]):
+            fr = ttk.Frame(self.ins_body)
+            fr.grid(row=r0 + 1 + i, column=0, columnspan=2, sticky="we")
+            ttk.Button(fr, text="Accept", width=7,
+                       command=lambda k=k, c=c: (setattr(self, "acc_w", (k, c)), self.do_accept(False))).pack(
+                side="left")
+            ttk.Label(fr, text=" ".join(t.split(": ", 1)[-1].split())[:110], wraplength=260, foreground="#8a6d00",
+                      justify="left").pack(side="left", padx=4)
+
+    def _fill_inspector_main(self):
         for w in self.ins_body.winfo_children():
             w.destroy()
         self.ins_cv.yview_moveto(0)
@@ -4420,6 +4449,7 @@ class App(object):
         """[(tag, text, line, cell)]: the analysis's error, the last check's errors and warnings, and the
         picture's visibility marks below their share"""
         out = []
+        self.wkind = {}                             # SPEC.md 137.58.84: a warning row's text -> (its kind, its cell)
         a = self.doc.analysis()
         if a["error"]:
             out.append(("err", a["error"], a["error_line"], None))
@@ -4434,12 +4464,16 @@ class App(object):
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
             for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 137.53.1 - is listed as one)
                 shown.add(_wkey(w["msg"]))
+                if not w["accepted"] and not w.get("note"):
+                    self.wkind[w["msg"]] = (w.get("kind"), tuple(w["cell"]) if w.get("cell") else None, w.get("line"))
                 out.append(("acc" if w["accepted"] or w.get("note") else "warn",
                             ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
         for w in a.get("warnings", []):         # SPEC.md 137.58.62: the cheap check's, at once (a sunk wall, a
             if _wkey(w["msg"]) not in shown:    # rail with nothing to rail) - the full check's own once it reports
                 shown.add(_wkey(w["msg"]))
+                if not w["accepted"] and not w.get("note"):
+                    self.wkind[w["msg"]] = (w.get("kind"), tuple(w["cell"]) if w.get("cell") else None, w.get("line"))
                 out.append(("acc" if w["accepted"] or w.get("note") else "warn",
                             ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
@@ -4448,10 +4482,12 @@ class App(object):
                 if m["below"] or m["pct"] < 100:
                     cov = ", ".join("(%d, %d)" % (c[0], c[1]) for c in m["cover"][:3])
                     tag = "warn" if m["below"] and not m.get("accepted") else "acc"   # (`accept mark`, 137.58.5)
-                    out.append((tag, "%s%s at (%d, %d) is %d%% visible (needs %d%%)%s" % (
-                        "accepted: " if m["below"] and m.get("accepted") else "",
-                        m["what"], m["cell"][0], m["cell"][1], m["pct"], m["need"],
-                        "; in front: " + cov if cov else ""), m["line"], tuple(m["cell"])))
+                    t_ = "%s at (%d, %d) is %d%% visible (needs %d%%)%s" % (
+                        m["what"], m["cell"][0], m["cell"][1], m["pct"], m["need"], "; in front: " + cov if cov else "")
+                    if m["below"] and not m.get("accepted"):
+                        self.wkind[t_] = ("mark", tuple(m["cell"]), m.get("line"))
+                    out.append((tag, ("accepted: " if m["below"] and m.get("accepted") else "") + t_, m["line"],
+                                tuple(m["cell"])))
         return out
 
     def _fill_problems(self):
@@ -4544,6 +4580,9 @@ class App(object):
     def _hide_fix(self):
         self.fixbar.pack_forget()
         self.fix_all_b.pack_forget()
+        if hasattr(self, "acc_b"):
+            self.acc_b.pack_forget()
+            self.acc_all_b.pack_forget()
         self.fix = None
         self.fix_src = (None, None)
 
@@ -4613,7 +4652,52 @@ class App(object):
             self.fix_all_b.pack(side="bottom", anchor="e", padx=6, pady=(2, 0), before=self.fix_l)
         else:
             self.fix_all_b.pack_forget()
+        kc = getattr(self, "wkind", {}).get(err)    # SPEC.md 137.58.84: an unaccepted warning: Accept, and all
+        self.acc_w = kc[:2] if kc and kc[0] in B.VIS_KINDS else None      # of its kind when there are more
+        self.acc_b.pack_forget()
+        self.acc_all_b.pack_forget()
+        if self.acc_w:
+            self.acc_b.pack(side="right", padx=6, before=self.fix_l)
+            same = self._unaccepted(self.acc_w[0])
+            if len(same) > 1:
+                self.acc_all_b.config(text="Accept all %d %s warnings" % (len(same), self.acc_w[0]))
+                self.acc_all_b.pack(side="bottom", anchor="e", padx=6, pady=(2, 0), before=self.fix_l)
         self.fixbar.pack(side="top", fill="x", before=self.probs)
+
+    def _unaccepted(self, kind):
+        """SPEC.md 137.58.84: the unaccepted warnings of KIND in the problems list -> [their cells (None: none)]"""
+        return [v[1] for v in getattr(self, "wkind", {}).values() if v[0] == kind]
+
+    def do_accept(self, every):
+        """SPEC.md 137.58.84: `accept <kind> <wx> <wy>` (or `accept <kind>` for a warning with no cell) for the
+        picked warning - or EVERY unaccepted one of its kind - after the course's settings, ONE undo step"""
+        kc = self.acc_w
+        self._hide_fix()
+        if not kc:
+            return
+        kind = kc[0]
+        cells = self._unaccepted(kind) if every else [kc[1]]
+        have = {s.code for s in self.doc.statements() if s.kind == "accept"}
+        codes = []
+        for c in ([None] if None in cells else sorted(set(cells))):
+            code = "accept %s" % kind + ("" if c is None else " %d %d" % c)
+            if code not in have and code not in codes:
+                codes.append(code)
+        if not codes:
+            return
+
+        def go():
+            sts = self.doc.statements()
+            anchor = [s.line for s in sts if s.kind in ("course", "width", "ball", "uses", "strict", "accept",
+                                                        "masks")]
+            with self.doc.group("accept"):
+                at = anchor[-1] if anchor else 0
+                for code in codes:
+                    at = self.doc.insert(code, after=at, label="accept a warning") or at
+            return True
+        if self._edit(go) is not None:
+            self._msg("Accepted: %s (one undo step)" % "; ".join(codes) if len(codes) < 4 else
+                      "Accepted %d %s warnings (one undo step)" % (len(codes), kind))
 
     def stale_noocc(self):
         """SPEC.md 137.58.63: every stale noocclude note of the last check or picture of the text as it stands ->
