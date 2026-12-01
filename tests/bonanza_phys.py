@@ -2454,6 +2454,8 @@ def fam_host():
     sho, shf = share_host(binp, lst, sym)          # SHARED LANES: a see-saw and a popspike grouped (137.32.12)
     to, tf = to + sho, tf + shf
     tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 137.43)
+    tpo, tpf = tp_host(binp, lst, sym)             # TELEPORTS (SPEC.md 137.59)
+    tto, ttf = tto + tpo, ttf + tpf
     po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (137.25.6.11)
     zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (137.14.7.7)
     lo, lf = lchk_host(binp, lst, sym)             # a user's log of another build PLAYS (137.14.7.8)
@@ -3987,6 +3989,87 @@ def tt_reds():
             ("ttwarn", ("    jae .x                      ; the warning\n", "    jmp short .f\n"), "tt-rest",
              "pose"),
             ("ttfast", ("    jz .c\n", "    jz .nx\n"), "tt-rest", None))
+
+
+# ---- TELEPORTS (SPEC.md 137.59): the test course TELE, compiled from its source and played on the build's image and
+# parts (a teleport is the TUBE family's, in every build's resident bundle) - each scene a POKE rolling into a pad ---
+TP_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "teleport.bbc")
+TP_SCENES = (
+    # name        material        poke (wx, wy, gvx, gvy)  steps  the exit it must reach (cell)
+    ("tp-flat",   BB.MAT_RUBBER, (6, 6, 200, 0),    160, (19, 5)),     # A: the flat pad, KEEP onto the platform
+    ("tp-pit0",   BB.MAT_STEEL,  (7, 20, 160, 0),   260, (19, 8)),     # B: down a holeless pit's side onto its pad
+    ("tp-hole",   BB.MAT_GLASS,  (19, 21, 180, 0),  200, (20, 10)))    # C: into a pit's HOLE, a LAUNCH out
+
+
+def tp_k():
+    """the K the scenes borrow (the course is compiled here, its limit the model's): the build's first course"""
+    return min(R.crs_all().values())
+
+
+def tp_poke(mat, at):
+    wx, wy, gvx, gvy = at
+    return poke_of(BB.Physics(R.course("tele", src=TP_SRC), play=True, mat=mat).poke(wx, wy, gvx, gvy))
+
+
+def tp_verdict(name, mat, poke, n, out):
+    """what a teleport scene is for, on the model's trace: a capture by a teleport's pad, a transit hidden, and the
+    exit at its OUT - on the platform, 4 units over the ground, never a fall"""
+    p = model("tele", mat, poke, src=TP_SRC)
+    for _ in range(n):
+        p.step(0)
+    pads = {c_ for tp in R.course("tele", src=TP_SRC).src.teleports for c_ in tp["pads"]}
+    cap = [e for e in p.events if e[0] == "capture" and tuple(p.props[e[2]]["at"]) in pads]
+    ext = [e for e in p.events if e[0] == "exit"]
+    o = cap and (p.props[cap[0][2]]["segs"][-1]["ex"] >> 4, p.props[cap[0][2]]["segs"][-1]["ey"] >> 4)
+    ok = bool(cap and ext and o == out and not p.respawned and p.nfall == 0 and (p.gz >> 8) >= 48)
+    return ok, "captured %s, exit %s at %s, ended at (%d, %d) z %d px%s" % (
+        cap[:1], ext[:1], o, p.gx >> 12, p.gy >> 12, p.gz >> 8, ", FELL" if p.nfall else "")
+
+
+def tp_reds():
+    """the TELEPORT's red arms on the unicorn, each the tube part assembled from a patched fam/bztube.inc: tpend (a
+    segment's END gx never written - the ghost comes out where its rounded increments left it, which a straight
+    teleport's one long segment leaves a cell short)"""
+    return (("tpend", ("    mov ax, [es:di + 8]\n    mov [bz_gx + 1], ax\n", ""), "tp-pit0", "the ball"),)
+
+
+def tp_host(binp, lst, sym):
+    """TELEPORTS' unicorn half (SPEC.md 137.59.9): every scene equal at every step, what each is for, and the red
+    arm -> (lines, failures)"""
+    import shutil
+    import subprocess
+    out, fails = [], []
+    fam = fam_parts()
+    k = tp_k()
+    sc = {}
+    for name, mat, at, n, ex in TP_SCENES:
+        poke = tp_poke(mat, at)
+        keys = [0] * n
+        sc[name] = (mat, poke, keys)
+        _p, bad = urun(binp, lst, sym, "tele", mat, keys, fam, poke=poke, src=TP_SRC, k=k)
+        ok, saw = tp_verdict(name, mat, poke, n, ex)
+        out.append("teleport %s, %d steps: %s; %s" % (name, n, "; ".join(bad)[:200] or "equal at every step", saw))
+        fails += ["teleport %s: %s" % (name, b) for b in bad] + ([] if ok else ["teleport %s is not what it is for: "
+                                                                               "%s" % (name, saw)])
+    src0 = open(os.path.join(ROOT, "apps", "bonanza", "fam", "bztube.inc")).read()
+    for arm, (a_, b_), scn, want in tp_reds():
+        assert src0.count(a_) == 1, "red %s: its patch does not apply" % arm
+        with tempfile.TemporaryDirectory() as td:
+            d = os.path.join(td, "bonanza")
+            shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), d)
+            open(os.path.join(d, "fam", "bztube.inc"), "w").write(src0.replace(a_, b_))
+            o = os.path.join(td, "part.bin")
+            subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", d + "/",
+                            "-I", R.at("build/bonanza-art") + "/", "-o", o, os.path.join(d, "fam", "tube.asm")],
+                           cwd=ROOT, check=True)
+            ff = fam_parts({"tube": open(o, "rb").read()})
+        mat, poke, keys = sc[scn]
+        _p, bad = urun(binp, lst, sym, "tele", mat, keys, ff, poke=poke, src=TP_SRC, k=k)
+        ok = any(want in b for b in bad)
+        out.append("red %s (%s): %s" % (arm, scn, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
+        if not ok:
+            fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
+    return out, fails
 
 
 def tt_host(binp, lst, sym):
@@ -5780,6 +5863,8 @@ def main():
                          "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
     ap.add_argument("--share", action="store_true",
                     help="SPEC.md 137.32.12's shared-lanes scene and its red arm alone (unicorn)")
+    ap.add_argument("--teleport", action="store_true",
+                    help="SPEC.md 137.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
     ap.add_argument("--lchk", action="store_true",
                     help="the guest's bz_lchk alone (SPEC.md 137.14.7.8), under unicorn on the SHIPPED build: "
                          "another build's log accepted with its notice, a malformed one refused; its red arm")
@@ -5793,6 +5878,13 @@ def main():
             print("bonanza_phys share (unicorn): %s" % line)
         assert not bad, "; ".join(bad)
         print("bonanza_phys --share: PASS")
+        return
+    if a.teleport:                      # (SPEC.md 137.59.9's scenes alone, on the build in build/)
+        out, bad = tp_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
+        for line in out:
+            print("bonanza_phys teleport (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --teleport: PASS")
         return
     if a.lchk:
         out, bad = lchk_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
