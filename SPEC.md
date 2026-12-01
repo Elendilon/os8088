@@ -302442,7 +302442,8 @@ behind it plays slower (at most 4 frames a tick), never skipping steps.
 - **Save demo**: the run's step keys as the game's log (`encode_log`: BZR1, the course's K in
   BZ_COURSES, the run's ball, COMPLETE when the goal was reached, the FULL compile's identity, this
   build's BZ_PHYSV), and its `.bzd` beside it (`demo_text`). Refused, with the reason, from a `--start`
-  run (a demo replays from the start) and before the full compile lands (the identity is the shipped
+  run (a demo replays from the start; such a run is kept as a Test Roll RECORDING instead, 137.58.79)
+  and before the full compile lands (the identity is the shipped
   part's). After writing, the log is replayed through `Physics.run_log` from the start and the window says
   whether it ends where the run ended. A course outside BZ_COURSES gets K 0 and the warning that the game
   will not take it until it is added (137.58.9). MEASURED: a 1,650-step MILL run saved from the window
@@ -304674,6 +304675,84 @@ window can paint it itself.
 - **Checked by** `xvfb-run -a python3 tools/bbedartdrag.py [COURSE]` (HOP by default): the painted picture
   equals the game's on CGA and Hercules and the art-less one does not; a drag of (12, 5) moves the statement by
   exactly that with no picture job; a click picks what is under; undo needs no job; a non-art edit does.
+
+#### 137.58.79 Test Roll recordings: a run saved from any start, and replays of runs and demos (the owner, 2026-12-01)
+
+*"I'd save a demo, but demos can't be saved from an arbitrary starting position in the builder. That might be useful
+for debugging - as well as being able to play back demos in the builder's test roll."* The owner starts Test Roll
+from a selected cell (137.58.25) to repeat one jump; when a run misbehaves they want to keep it, replay it step by
+step, and hand it over.
+
+**Why not a demo.** A game demo is a BZR1 log (137.14.7.1): its 16-byte header holds the course, the material, the
+flags, the physics, the step count, the run count and the identity, and the replay starts at the course's start
+(137.11.12.2). There is no field for a start cell or a ball poked mid-course, and a format change would be a guest
+change. So the builder keeps a recording of its OWN, which only the host tools read; *Save demo...* is unchanged
+(137.58.16.3, refused from a `--start` run).
+
+**The file: a TEST ROLL RECORDING, `.bbrun`** - JSON, ASCII, written by `tools/bbrec.py` (`make`, `save`), read by
+`bbrec.load`:
+
+| field | holds |
+|---|---|
+| `format` | `"bbrun 1"`; `about` says what the file is in words |
+| `course` | `name` (its `course NAME`), `path` (the file Test Roll was started on), `sha1` of the text, and the `text` itself, so a recording sent on is self-contained |
+| `start` | the cell `[x, y]` the ball was poked onto (`Physics.poke`: the centre, grounded, at rest), or `null` for the course's start |
+| `ball`, `clock` | the material by name; whether the course's time limit ran (false for an autopilot run, 137.58.50) |
+| `compile`, `ident`, `physics` | `play-only` or `full` and the full compile's identity when it was the one played on; this build's `BZ_PHYSV` |
+| `steps`, `keys` | the step count, and every step's key byte as runs `[letters, count]` in the `.bzd`'s letters (`L R U D H G B`, `-` none; no 255 cap) |
+| `tilts` | a replayed TILT log's tilt byte a step (137.14.8.3), only then |
+| `trail` | eight hex digits a step: the CRC-32 of the step's world state (`bbrec.wstate`, 137.58.16.1's `wstate` moved there: `state()`, `state2()`, falls, returns, the goal, the flags touched, the clock, the material) |
+| `end` | the end: step, cell, goal, falls, returns, air, and `state` (the whole `wstate`) |
+
+Nothing in it is read by the game, `bbcourse.py` or the build. A 456-step MILL run is 15 KB, most of it the course's
+text (MEASURED).
+
+**Saving: Test Roll's *Save run... (S)*** writes the run as it stands - from the course's start or the selected cell,
+finished or not, a live run, the autopilot's or a replay - with no wait for the full compile (`Physics` reads the
+same on both compiles, 137.58.16.1). The window then reads the file back and replays it headless from its own start
+(`bbrec.replay`) and says whether it ends where the run did.
+
+**Replaying: *Open run or demo... (O)*** in Test Roll, the builder's Course menu *Replay a run or demo in Test
+Roll...* (Test Roll on the text as it stands, `--load FILE`), or `bbplay.py COURSE --load FILE`. It takes a
+recording, a game demo's text (`.bzd`) or its bytes (`.BZR`); a demo plays from the course's start with its ball, and
+stops at its time limit as the game's replay does. The replay is a `Roll` with the file's keys as its script
+(`steer` off: no `auto()`; the clock as recorded), so rewind, restart and the speeds work as for the autopilot.
+
+- **Paused at step 0.** P plays, **N steps exactly one step** (for every run now, not only a replay: the frame that
+  holds a step is cut to one and the rest carried in the accumulator, so a Hercules frame of two steps is two
+  presses).
+- **The step counter and the keys**: the line under the readout is `step S of N   held on it: Right Space   on the
+  next: Right`, and the last four and next four key changes, *"Space held from step 46; Space let go at step 58"*
+  (`bbrec.changes`).
+- **A course that is not the recorded one is WARNED, never refused** (137.14.7.8's rule): a recording whose text's
+  SHA-1 differs (*THE COURSE HAS CHANGED ... N lines differ, the first at line L*), a demo of another build (its
+  identity against the full compile's, once that lands), another course's name, or other physics. It plays
+  anyway: the point is to see what changed.
+- **Where it leaves the recording.** A recording's trail is compared step by step; at the first step whose state is
+  not the recorded one the replay PAUSES and says *THE RUN LEAVES THE RECORDING at step S* in red.
+- **At the end**: a recording's end state against its `end` (*END STATE MATCHES* or *END STATE DIFFERS*, naming each
+  field that differs and the first step that did), a demo's as the build judges one (137.16.9: COMPLETE reaches the
+  goal on its last step). *Play live* goes back to a live run from the window's start.
+
+**Headless: `bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]`.** The course is the
+recording's own copy of the text (`--course` plays it on another, with the warning), or a demo's course from the
+game's list (`bbcourse.default_paths`, by `course NAME` for a `.bzd`, by K for a `.BZR`). It prints a line for every
+step where a key is pressed or let go or `Physics.events` has an event (`hop`, `takeoff`, `land`, `bounce`, `hopc`,
+`boost`, `stun`, `wall`, `flag`, `goal` ... with their arguments), `--trace` every step's cell, position and velocity
+too, then the end and the recorded end and the verdict; exit 0 when it ends as recorded, 1 when not, 2 when it
+cannot run. A demo takes the full compile (to check its identity), a recording the play-only one unless `--full`.
+MOON's shipped demo: 9.4 s, 1983 steps, *THE DEMO ENDS AS RECORDED* (MEASURED).
+
+**Checked by** `xvfb-run -a python3 tools/bbedreplay.py [--shots DIR]`, in the real windows: the builder with a
+floor cell selected starts Test Roll there (`--start`) and its Course menu entry passes `--load`; Test Roll on MILL
+from that cell plays keys sent through its own bindings, *S* saves (the file names the start, the text's hash and
+every key), *O* reopens it at step 0, three *N* are three steps and the keys line follows, and it plays to the run's
+end state with no step leaving the recording; RED: the same file with one key flipped (Right for Left) pauses at
+that very step and ends DIFFERENT, in red; on the course with one line added it warns and still ends as recorded;
+MOON's shipped `moon.bzd` names *Up held from step 101* at step 101 and plays to the goal on its last step; and
+`--replay` exits 0 on the recording and 1 on the flipped one. `bbedlayout.py` adds the replay's page
+(`test-roll-replay`). No game byte moves: `make bonanzadisk` leaves every `build/bonanza-art/*.BIN` and the four
+images byte-identical (MEASURED).
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

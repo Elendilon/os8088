@@ -424,6 +424,8 @@ class App(object):
         cm.add_command(label="Check for softlocks (NO TRAP) now", command=lambda: self.run_check(trap=True))
         cm.add_checkbutton(label="Treat warnings as errors (--strict)", variable=self.strict,
                            command=self.run_check)
+        cm.add_separator()
+        cm.add_command(label="Replay a run or demo in Test Roll...", command=self.replay_roll)   # SPEC.md 137.58.79
         mb.add_cascade(label="Course", menu=cm)
         r.config(menu=mb)
         for k, fn in (("<Control-n>", self.new), ("<Control-o>", self.open_dialog), ("<Control-s>", self.save),
@@ -4749,6 +4751,27 @@ class App(object):
             argv += ["--start", str(cell[0]), str(cell[1])]
         subprocess.Popen(argv, stdin=subprocess.DEVNULL)
         self._msg("Test Roll: %s" % ("from cell %s, %s" % tuple(argv[-2:]) if "--start" in argv else "from the start"))
+
+    def replay_argv(self, path, rec):
+        """SPEC.md 137.58.79: Test Roll on the text in PATH, opening REC - a Test Roll recording (.bbrun) or a game
+        demo (.bzd, .BZR) - and replaying it, paused at step 0, from the start the recording names"""
+        return [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--load", rec]
+
+    def replay_roll(self):
+        """Course > Replay a run or demo in Test Roll... (SPEC.md 137.58.79): a recording or a demo replayed on the
+        course as it stands (Test Roll warns when it is not the course the recording was made on)"""
+        from tkinter import filedialog
+        rec = filedialog.askopenfilename(
+            title="Replay a Test Roll recording or a game demo",
+            filetypes=[("Test Roll recordings and game demos", "*.bbrun *.bzd *.BZR *.bzr"),
+                       ("Test Roll recording", "*.bbrun"), ("game demo", "*.bzd *.BZR *.bzr"), ("All", "*")])
+        if not rec:
+            return
+        p = os.path.join(self.tmp, "replay-%d.bbc" % int(time.time() * 1000))
+        with open(p, "w", encoding="ascii", newline="") as f:
+            f.write(self.doc.text())
+        subprocess.Popen(self.replay_argv(p, rec), stdin=subprocess.DEVNULL)
+        self._msg("Test Roll: replaying %s" % os.path.basename(rec))
 
     def autopilot_argv(self, path):
         """SPEC.md 137.58.50: Test Roll's AUTOPILOT on the text in PATH - the route the plan's branch picker
