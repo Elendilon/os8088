@@ -34,10 +34,18 @@ tu_prop:
     cmp ah, BZ_PQ_CAPTURE
     je .cap
     ja .tr
-    cmp byte [bz_air], 0        ; DRAIN: grounded, or airborne with z at most
-    je .dc                      ; IN's floor + BZ_CLIMB at the centre's point
-    push bx
+    push bx                     ; DRAIN: grounded, or airborne with z at most
+    call bz_lrecsi              ; IN's floor + BZ_CLIMB at the centre's point -
+    test byte [es:si + BZP_TEG], 1  ; a CONTACT pad's (SPEC.md 137.59.12: +19
+    jz .pl                      ; bit 0) only with z on its floor, grounded
+    call bz_ztouch0             ; or not
+    jmp short .t
+.pl:
+    cmp byte [bz_air], 0
+    stc
+    je .t
     call bz_ztouch
+.t:
     pop bx
     mov al, 0
     jnc .out
@@ -70,6 +78,18 @@ tu_prop:
 %include "fam/bzfcopy.inc"
 %include "fam/bzztouch.inc"
 %include "fam/bztube.inc"
+
+; bz_ztouch0 - CF = 1 when the ball is IN CONTACT with the centre cell's floor
+; at its point: z <= 64 h4, BZ_CLIMB's margin left out (a CONTACT pad, SPEC.md
+; 137.59.12).  Clobbers AX, BX, CX, DX, SI.
+bz_ztouch0:
+    mov dl, [bz_gx + 1]
+    and dl, 15
+    mov dh, [bz_gy + 1]
+    and dh, 15
+    mov si, bz_nbr + BZN_C
+    call bz_h4
+    jmp bz_ztouchp.cmp
 
 ; the part's RAM form against its row's ceiling in bbcourse.FAMILIES (paras)
 %if $ - $$ > BZ_FAMP_TUBE * 16

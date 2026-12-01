@@ -206,6 +206,9 @@ OPTIONS = {
           inc=0.5, d="3", need=lambda t: t[1:2] in (["drop"], ["launch"]), req=False),
         O("at", "num", "Pad height", "units: the pads laid a flat floor there (blank: a floor pad keeps its own, "
           "an empty or pit cell takes the bowl's bottom)", lo=-8, hi=60, inc=0.25, d="0"),
+        O("contact", "flag", "Must land on the pad (not just pass over it)", "SPEC.md 137.59.12: the pads take the "
+          "ball only in contact with their floor - into a pit's hole and down onto the pad, never as it rolls or "
+          "flies over the hole's mouth"),
     ],
     # -- movers (SPEC.md 137.12.3.3, 137.43) -----------------------------------------------------------------
     ("prop", "windmill"): [
@@ -317,7 +320,7 @@ GRAMMAR = {
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
     ("art", None): ("#1", "#2", "#3"),
     ("label", None): ("ink",), ("way", None): ("branch",),
-    ("teleport", None): ("#1", "out", "speed", "height", "at"),
+    ("teleport", None): ("#1", "out", "speed", "height", "at", "contact"),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),
     ("prop", "platform"): ("#4", "period", "dwell", "seed"),
     ("prop", "turntable"): ("size", "fill", "quarter", "turn", "seed", "warn"),
