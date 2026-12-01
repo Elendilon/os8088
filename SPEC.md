@@ -305144,11 +305144,12 @@ mostly hangs to the ground, 2 of its columns are hanging down 3 instead."*
   draws it as the other rails, DASHED (it stops nothing), and `at_cell` offers its statement. On the owner's KEEP:
   13 such rails beside the VAULT tube's body.
 - **Hangs down on an AREA pit or hump** (`pit rect` / `hump rect`, 137.28.11, 137.44.10): the same row as a
-  floor's (137.58.72, 137.58.73), writing `float <its rect> [thick N | thick ground]`. The owner's KEEP pit
+  floor's (137.58.72, 137.58.73), writing `float <its rect> [thick N | thick ground]` - in the shape editor's
+  panel the area pit or hump opens in (137.58.76), at once and not as a draft. The owner's KEEP pit
   (`pit rect 43 35 48 40`) has two columns under the castle's `float rect 10 14 45 44` (3 units) and the rest
   grounded: the box says *(mixed)*, and *to the ground* writes `float rect 43 35 48 40 thick ground`.
 - **Checked** by `tools/bbedpithang.py` under Xvfb on the owner's KEEP: the 13 rails drawn dashed, (31, 17)'s
-  click offering its `guard`, and the pit's *to the ground* writing that statement, the course laying out and the
+  click offering its `guard`, the pit's panel showing *Hangs down*, and the pit's *to the ground* writing that statement, the course laying out and the
   box then saying *to the ground*.
 
 #### 137.58.84 Accept any warning: on its row, all of its kind, or on its part (the owner, 2026-12-01)

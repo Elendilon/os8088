@@ -60,8 +60,12 @@ chk("the course has an area pit", pit is not None)
 if pit:
     app.select(pit.line)
     settle(r, 0.3)
-    labels = [w.cget("text") for w in app.ins_body.winfo_children() if w.winfo_class() == "TLabel"] \
-        if hasattr(app, "ins_body") else []
+    def _all(w):
+        for c_ in w.winfo_children():
+            yield c_
+            yield from _all(c_)
+    labels = [w.cget("text") for w in _all(app.root) if w.winfo_class() == "TLabel"]
+    chk("the pit's panel shows Hangs down", "Hangs down" in labels)
     before = app._hang_label(app.doc.statement(pit.line))
     app.set_hang("to the ground")
     settle(r, 0.5)
