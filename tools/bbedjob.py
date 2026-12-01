@@ -118,6 +118,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         text = f.read()
     path = name or path
     B.BLK_MAX = 1 << 30                         # the picture's alone: never a part that ships (137.58.8)
+    B.RAIL_PX = True                            # SPEC.md 137.58.87: the rails' pixels, for art behind them
     B.GAP_DETECT = gaps                         # the gap band's candidates, only while the overlay shows (137.58.21)
     emit(stage="compile", what="laying the course")
     dropped = []                                # SPEC.md 137.58.21: a `gap` an edit left banding nothing is
@@ -215,11 +216,26 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
             "warnings": [warning(w) for w in c.warnings] + (occm["warnings"] if occm else []), "occ": occm,
             "kit": kitm,
             "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
+            "rail_px": rail_runs(c) if art_live else None,
             "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
     with open(os.path.join(out, "meta.json"), "w") as f:
         json.dump(meta, f)
     emit(stage="done", ok=True, out=out, secs=meta["secs"])
     return 0
+
+
+def rail_runs(c):
+    """SPEC.md 137.58.87: the picture's guard-rail pixels (c.rail_px, the pixels a rail drew last) as runs
+    [[y, x0, x1], ...], x1 inclusive - the pixels a `behind rails` art leaves the rail's; [] when it has none"""
+    out = []
+    for y, row in enumerate(getattr(c, "rail_px", None) or ()):
+        x = row.find(1)
+        while x >= 0:
+            e = row.find(0, x)
+            e = len(row) if e < 0 else e
+            out.append([y, x, e - 1])
+            x = row.find(1, e)
+    return out
 
 
 def _runs(pix):

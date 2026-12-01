@@ -78,8 +78,8 @@ through the cross gate. The repo's `keep.bbc` (goal (41 - 42, 18 - 19), Y0 -76) 
 
 | piece | file | `art` line (the owner's KEEP: origin 496, Y0 -60) | what |
 |---|---|---|---|
-| the HOARD | `keep_hoard.bba`, 79 x 60 | `art keep_hoard.bba 815 300` | an open chest in the far corner (40, 18) - magenta planks, black straps, a white lock plate, its lid leaning back on the rails and coins heaped over its lip - with coin heaps along both back rails: the back row (41 - 42, 18), highest beside the chest where they rise over the rail, and the west column's back cell (40, 19); five glints over the black above |
-| the east DRIFT | `keep_coins.bba`, 36 x 21 | `art keep_coins.bba 841 351` | coins drifted against the east rail on (42, 19) and (42, 20), at most 6 px high so the goal beside them stays clear |
+| the HOARD | `keep_hoard.bba`, 79 x 60 | `art keep_hoard.bba 815 300 behind rails` | an open chest in the far corner (40, 18) - magenta planks, black straps, a white lock plate, its lid leaning back on the rails and coins heaped over its lip - with coin heaps along both back rails: the back row (41 - 42, 18), highest beside the chest where they rise over the rail, and the west column's back cell (40, 19); five glints over the black above |
+| the east DRIFT | `keep_coins.bba`, 36 x 21 | `art keep_coins.bba 841 351 behind rails` | coins drifted against the east rail on (42, 19) and (42, 20), at most 6 px high so the goal beside them stays clear |
 
 - **A heap is a height field**: cones `(a, b, h, r)` on the floor (a pile h px high, r cells round), one
   silhouette for all of them - WHITE on its lit (left) flanks, CYAN on its shaded (right) ones, a black line
@@ -91,8 +91,12 @@ through the cross gate. The repo's `keep.bbc` (goal (41 - 42, 18 - 19), Y0 -76) 
   screen - and a box round the gate itself (`_gate_box`, from the gate cell's centre). The way from the gate to
   the goal is bare floor; MEASURED against the owner's picture's owner map and a compile without the gate: no
   art pixel on (41, 19), (41, 20), (41, 21), (40, 20) or the gate's pixels.
-- **Paint over the BACK rails is in front of them**, as a heap against a rail is; the east drift is low enough
-  to cross only the feet of the east rail's posts.
+- **The rails stand in front of it** (the owner, 2026-12-01: *"can we either 'layer' art so that the guardrail
+  can visually sit in front of it - or, alternatively, bake the rail into the art?"*): both lines say `behind
+  rails` (SPEC.md 137.58.87), so the back rails' posts and bars, and the feet of the east rail's posts the drift
+  crosses, are drawn over the coins and the chest - 400 art pixels left the rail's, 267 of them visibly. A rail
+  baked into the `.bba` was not done: it would hold only where the art stands, and art is dragged (137.58.78).
+  Without the option (the first version) the heaps painted over the back rails.
 - **What it costs** (MEASURED, `bbedjob.py check` of the owner's course without and with the two lines):
   **+48 blocks** (1,085 -> 1,133), **+768 bytes** of picture part in RAM (53,268 -> 54,036), **+545 bytes** on
   the floppy (17,850 -> 18,395 LZB) and +634 LZ4 against the size budget (21,721 -> 22,355 of 18,825: the
