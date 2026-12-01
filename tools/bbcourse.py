@@ -1360,6 +1360,7 @@ class Source:
         self.limit = None           # wave 7: (seconds, line)
         self.target = None          # wave 5b (SPEC.md 137.15.8): (30|60|90, line), the tool's alone
         self.branches = {}          # name -> [((wx, wy), line)], the tool's alone
+        self.branch_from = {}       # name -> (its main FORK point, 1-based; its line): `from` (SPEC.md 137.58.82)
         self.palette = None         # wave 6 (SPEC.md 137.16.6): (the 3D9h byte, line); never in the part
         self.music = None           # wave 7 (SPEC.md 137.18.6): (the song's number, line); never in the part
         self.medals = None          # wave 8c (SPEC.md 137.19.8.3): (G, S, line), whole seconds
@@ -4004,11 +4005,23 @@ def _parse_text(text, fname="<course>"):
             src.holes.append((tiles, ln, half))
             if half and src.halves is None:
                 src.halves = ln
-        elif st == "way" and len(toks) == 5:
-            if toks[3][1] != "branch" or toks[4][0] != 'w' or not _NAME.match(toks[4][1]):
-                raise CourseError("%s: way takes <wx> <wy> [branch <name>] (a name of 1-5 of A-Z 0-9)" % where)
+        elif st == "way" and len(toks) in (5, 7):
+            cl_ = {toks[i][1]: toks[i + 1] for i in range(3, len(toks) - 1, 2)}    # (either order, 137.58.82)
+            bn_ = cl_.get("branch")
+            if len(cl_) != (len(toks) - 3) // 2 or set(cl_) - {"branch", "from"} or bn_ is None \
+                    or bn_[0] != 'w' or not _NAME.match(bn_[1]):
+                raise CourseError("%s: way takes <wx> <wy> [branch <name> [from <main point>]] (a name of 1-5 of "
+                                  "A-Z 0-9; SPEC.md 137.58.82)" % where)
             t = (_int(toks[1], where, "wx"), _int(toks[2], where, "wy"))
-            src.branches.setdefault(toks[4][1], []).append((t, ln))
+            if "from" in cl_:                       # SPEC.md 137.58.82: the main point the branch FORKS from
+                if bn_[1] in src.branches:
+                    raise CourseError("%s: `from` goes on a branch's FIRST point (branch %s has one already)"
+                                      % (where, bn_[1]))
+                k_ = _int(cl_["from"], where, "the main point")
+                if k_ < 1:
+                    raise CourseError("%s: from takes a main route point's number, 1 or more" % where)
+                src.branch_from[bn_[1]] = (k_, ln)
+            src.branches.setdefault(bn_[1], []).append((t, ln))
         elif st in ("start", "way"):
             if len(toks) != 3:
                 raise CourseError("%s: %s takes <wx> <wy>" % (where, st))
@@ -16856,6 +16869,12 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.pal = src.palette[0] if src.palette else PAL_DEFAULT     # wave 6: not in the part (137.16.6)
     c.nflags = len(src.ckpts)
     c.branches = src.branches
+    c.branch_from = {}
+    for b_, (k_, ln_) in sorted(src.branch_from.items()):     # SPEC.md 137.58.82: a fork names a main point
+        if k_ > len(src.ways):
+            raise CourseError("%s:%d: branch %s forks from main point %d, and the main route has %d"
+                              % (fname, ln_, b_, k_, len(src.ways)))
+        c.branch_from[b_] = k_
     # the forms (SPEC.md 137.15.12.1): .cga the RAM form (the bytes the guest
     # holds after bz_cexp and before bz_hxlat), .stored BZ<K>.BIN's, .herc the RAM form through htab();
     # .model what they all serialise
@@ -28415,7 +28434,9 @@ def _branch_ways(c, name):
     """branch_route's ways with each one's source line: [(way tile, line)] (SPEC.md 137.58.49)"""
     main = list(c.src.ways)
     pts = list(c.branches[name])
-    i0 = min(range(len(main)), key=lambda i: abs(main[i][0][0] - pts[0][0][0]) + abs(main[i][0][1] - pts[0][0][1]))
+    k_ = getattr(c, "branch_from", {}).get(name)    # SPEC.md 137.58.82: the fork the course names, else the nearest
+    i0 = k_ - 1 if k_ else min(range(len(main)), key=lambda i: abs(main[i][0][0] - pts[0][0][0])
+                                + abs(main[i][0][1] - pts[0][0][1]))
     out = main[:i0 + 1] + (pts[1:] if pts[0][0] == main[i0][0] else pts)
     mt = [t for t, _ln in main]
     if pts[-1][0] in mt[i0 + 1:]:
@@ -35141,6 +35162,24 @@ def _w9_checks(res):
         gmsg, gok = str(e), False
     res.append(("2 GUIDE G10, two clocks in one CGA window, is a warning on the clock's line (137.58.75): %s"
                 % gmsg, gok))
+    # SPEC.md 137.58.82: a branch's `from N` forks it from main point N (not the nearest), and is refused off its
+    # first point or past the main route
+    fb_ = _W9B + "way 5 6\nway 8 6\nway 10 5\nway 14 6\nway 8 5 branch FB from 3\nway 8 7 branch FB\n"
+    c_ = compile_course(fb_, fname="<a named fork>", occluders=False)
+    got = [t for t, _l in _branch_ways(c_, "FB")]
+    c2_ = compile_course(fb_.replace(" from 3", ""), fname="<the nearest fork>", occluders=False)
+    got2 = [t for t, _l in _branch_ways(c2_, "FB")]
+    errs = []
+    for bad in (fb_.replace("way 8 7 branch FB", "way 8 7 branch FB from 2"), fb_.replace("from 3", "from 9")):
+        try:
+            compile_course(bad, fname="<a bad fork>", occluders=False)
+            errs.append("compiled")
+        except CourseError as e:
+            errs.append(str(e))
+    res.append(("2 `way ... branch B from N` (137.58.82) forks at main point 3 (%s), not the nearest, point 2 (%s); "
+                "refused on a later point and past the route" % (got[:4], got2[:3]),
+                got[:3] == [(5, 6), (8, 6), (10, 5)] and got[3] == (8, 5) and got2[:2] == [(5, 6), (8, 6)]
+                and got2[2] == (8, 5) and "FIRST point" in errs[0] and "main route has 4" in errs[1]))
     # SPEC.md 137.10.3.1: a sunk wall the ball cannot meet (a rail on every edge it shares with a floor) is not
     # warned; the same wall unrailed is, and so is the railed one under the red arm `_NO_RAILSKIP`
     sw_ = _W9B + "wall rect 4 3 9 4 flat 2\n"
