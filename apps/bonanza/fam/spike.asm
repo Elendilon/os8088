@@ -13,7 +13,10 @@
 ;              are SHATTER, BZ_SHA_STEPS and 0: any landing there is the hard
 ;              landing's shatter (glass's pieces, rubber's POP: the ball part's
 ;              shatter entries), and the respawn as today.  The values replaced
-;              are kept once, on the way in, and put back on the way out.
+;              are kept once, on the way in, and put back on the way out.  A
+;              ball that ROLLS ON with no landing to come (from a floor not
+;              above LOW: step 6 would FOLLOW it) is shattering there and then,
+;              THE ROLL-ON (SPEC.md 137.38.4.2).
 ;   POPSPIKES  the same on a TIMER: +20 ON, +21 the period's MASK, +22 SEED; UP
 ;              while ((n + seed) AND mask) < on, n bz_nstep's low byte.  Up:
 ;              as SPIKES.  Down: B for every ball (an ordinary floor).  Its lane
@@ -167,6 +170,31 @@ sp_cell:
 .in:
     mov word [bz_mrec + BZM_HARD], BZ_HARD_SHATTER | BZ_SHA_STEPS << 8
     mov word [bz_mrec + BZM_HTHR], 0
+    cmp byte [bz_air], 0        ; THE ROLL-ON (137.38.4.2): a ball step 6
+    jne .x                      ; would make FOLLOW the spike floor - no
+    mov ax, [bz_hopw]           ; landing to come - shatters on it now.
+    dec ah                      ; Grounded; stunned (AH 1), or neither
+    jz .fol                     ; shattering nor its Hop window open (AL
+    inc ah                      ; hopw, AH mst: step 6's Hop test)
+    or ax, ax
+    jnz .x
+.fol:
+    mov al, [bz_nbr + BZN_C]    ; the spike floor's px (LOW, quarter units)
+    cbw
+    shl ax, 1
+    mov dx, [bz_gz + 1]         ; z within 4 px of it either way ...
+    sub dx, ax
+    add dx, 4
+    cmp dx, 8
+    ja .x
+    mov dh, dl                  ; ...DX = z - h, 1/256 px: the climb allowed
+    mov dl, [bz_gz]             ; (-4 px at most, BZ_CLIMB: no undo) and no
+    sub dh, 4                   ; takeoff (step 6's: z + gvz - h at most
+    add dx, [bz_gvz]            ; BZ_G + BZ_STICK px), so step 6 FOLLOWS the
+    cmp dx, BZ_G + 256 * BZ_STICK ; floor (z = h) - SHATTERING on it, as
+    jg .x                       ; bz_land's SHATTER: its steps, counted
+    mov word [bz_mst], BZ_HARD_SHATTER | BZ_SHA_STEPS << 8
+    inc word [bz_nshat]
     retf
 .out:                           ; not: on the way out, put back
     cmp byte [di + SP_IN], 0
@@ -368,6 +396,9 @@ sp_slot:
 
 %if BZN_C != 16
  %error "the window's centre is its fifth cell (BZN_C 16): sp_cell's compare"
+%endif
+%if bz_mst != bz_hopw + 1 || bz_mct != bz_mst + 1 || BZ_CLIMB != 4
+ %error "sp_cell's roll-on reads bz_hopw and bz_mst as one word, writes bz_mst and bz_mct as one, its window 4 px"
 %endif
 %if $ - $$ > BZ_FAMP_SPIKE * 16
  %error "the spike part passes its FAMILIES paras ceiling: raise it there"
