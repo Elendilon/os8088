@@ -2,7 +2,7 @@
 """bbplay - TEST ROLL, the course builder's player (SPEC.md 137.58.7, 137.58.16).
 
     python3 tools/bbplay.py COURSE.bbc [--start X Y] [--ball rubber|steel|glass] [--herc] [--name PATH]
-                                       [--autopilot [--branch NAME]] [--load FILE]
+                                       [--autopilot [--branch NAME]] [--load FILE] [--trap]
     python3 tools/bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]
 
 Plays a course on the host, on the game's own model: bbcourse's Physics (the
@@ -22,7 +22,10 @@ Two compiles run as processes as soon as the window opens:
              if they differ), and the window carries on on the full compile:
              the walls in front of the ball hide it as the card does, and the
              run's demo can be saved, because a .BZR names the shipped part's
-             identity.
+             identity.  It is the course builder's FULL CHECK's compile (NO
+             TRAP off unless --trap, as the builder's check runs it), so a
+             text the builder has checked comes out of the compile cache
+             (build/bbcache/) in a second or two (SPEC.md 137.58.86).
 
 Keys: arrows roll, Space hops, Left Shift, Ctrl or Z grip, Backspace goes back to the
 last flag (the game's RETURN), P pauses, N steps one step while paused,
@@ -112,8 +115,15 @@ def compile_play(text, name):
         B.BLK_MAX = held
 
 
-def compile_full(text, name):
-    return B.compile_course(text, name)
+def compile_full(text, name, trap=False):
+    """the FULL compile: the course builder's full check's (SPEC.md 137.58.86) - NO TRAP's search off unless TRAP,
+    as `bbedjob.py check` runs it unless given --trap (137.58.24) - so the compile cache's key is the check's and a
+    text the builder has checked is a hit.  TRAP_CHECK is set for this call alone"""
+    held, B.TRAP_CHECK = B.TRAP_CHECK, bool(trap)
+    try:
+        return B.compile_course(text, name)
+    finally:
+        B.TRAP_CHECK = held
 
 
 def save_course(c, out):
@@ -131,14 +141,16 @@ def load_course(path):
         return up.load()
 
 
-def job(mode, path, out, name):
-    """the child process: compile, pickle the Course to OUT, report a JSON line"""
+def job(mode, path, out, name, trap=False):
+    """the child process: compile, pickle the Course to OUT, report a JSON line - "cached": the compile came out of
+    the compile cache (SPEC.md 137.58.86).  TRAP: the full compile with NO TRAP's search (137.58.24)"""
     t0 = time.time()
+    hits = B._CACHE.get("hits", 0)
     with open(path, "r", encoding="ascii", newline="") as f:
         text = f.read()
     refused = None
     try:
-        c = (compile_play if mode == "play" else compile_full)(text, name or path)
+        c = compile_play(text, name or path) if mode == "play" else compile_full(text, name or path, trap)
     except B.CourseError as e:
         c = None
         if mode != "play" and ": NO TRAP: " in str(e):
@@ -146,8 +158,8 @@ def job(mode, path, out, name):
             # the check runs - so the full compile again without it is the shipped part all the same: walls hide
             # the ball and a demo can be saved, the refusal still reported.  (Since 137.14.4.1.6 NO TRAP is a
             # WARNING, so this is only a course held to `strict` - or --strict - refusing that warning)
-            try:
-                c = B.compile_course(text, name or path, _hack={"no_trap": True})
+            try:                                # (NO TRAP off as the builder's check: its key, 137.58.86)
+                c = compile_full(text, name or path, False)
                 refused = str(e)
             except B.CourseError:
                 c = None
@@ -158,6 +170,7 @@ def job(mode, path, out, name):
     notrap = [w["msg"] for w in getattr(c, "warnings", ()) if w["kind"] == "notrap" and not w["accepted"]]
     print(json.dumps({"stage": "done", "ok": True, "out": out, "refused": refused,
                       "notrap": notrap[0] if notrap else None,  # (SPEC.md 137.14.4.1.6: NO TRAP's warning)
+                      "cached": B._CACHE.get("hits", 0) > hits,  # (SPEC.md 137.58.86: out of the compile cache)
                       "secs": round(time.time() - t0, 2)}))
     return 0
 
@@ -668,7 +681,7 @@ class Player(object):
     KEYS = {"Left": B.K_L, "Right": B.K_R, "Up": B.K_U, "Down": B.K_D, "space": B.K_HOP, "Shift_L": B.K_GRIP,
             "Control_L": B.K_GRIP, "Control_R": B.K_GRIP, "z": B.K_GRIP}   # (Ctrl and Z: Grip too, 137.11.7.2.2)
 
-    def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None, load=None):
+    def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None, load=None, trap=False):
         import tkinter as tk
         self.tk = tk
         self.name = name or path
@@ -767,7 +780,8 @@ class Player(object):
         r.protocol("WM_DELETE_WINDOW", self.close)
         me = [sys.executable, "-u", os.path.abspath(__file__), "--job"]
         self.jplay = _Proc(me + ["play", self.src, os.path.join(self.tmp, "play.pkl"), "--name", self.name])
-        self.jfull = _Proc(me + ["full", self.src, os.path.join(self.tmp, "full.pkl"), "--name", self.name])
+        self.jfull = _Proc(me + ["full", self.src, os.path.join(self.tmp, "full.pkl"), "--name", self.name] +
+                           (["--trap"] if trap else []))       # (SPEC.md 137.58.86: the builder's check's compile)
         if autopilot:
             self.start_autopilot()
         if load:
@@ -1159,8 +1173,12 @@ class Player(object):
                     self.full_refused = res.get("refused")     # (SPEC.md 137.58.64: NO TRAP's verdict, set aside)
                     self.full_notrap = res.get("notrap")        # (137.14.4.1.6: or its warning, which blocks nothing)
                     secs = time.time() - self.t0
+                    if res.get("cached"):                       # (SPEC.md 137.58.86: the builder's check's compile)
+                        secs_how = "full compile in %.1f s, from the compile cache" % secs
+                    else:
+                        secs_how = "full compile in %.1f s" % secs
                     if self.roll is None:
-                        self._begin(self.full, "full compile in %.1f s" % secs)
+                        self._begin(self.full, secs_how)
                         self.full_note = ""
                     else:
                         if self.rec is not None:        # (a demo names the part it was recorded on: 137.58.79)
@@ -1171,8 +1189,9 @@ class Player(object):
                                 "(%r against %r) - a fault in the play-only compile (SPEC.md 137.58.16.1)" % (
                                     wstate(r.p)[:8], wstate(self.roll.p)[:8])
                         self.roll, self.art = r, Art(self.full)
-                        self.full_note = "on the full compile since %.1f s (%d steps replayed: %s)" % (
-                            secs, r.p.nstep, "the same end state" if not self.mismatch else "DIFFERENT")
+                        self.full_note = "on the full compile since %.1f s%s (%d steps replayed: %s)" % (
+                            secs, ", from the compile cache" if res.get("cached") else "", r.p.nstep,
+                            "the same end state" if not self.mismatch else "DIFFERENT")
                     if self.full_refused:
                         self.full_note = ("the full compile REFUSED it at NO TRAP (%s) - playing on the full "
                                           "compile without that check, so walls hide the ball and a demo can be "
@@ -1312,7 +1331,7 @@ def main(argv):
         name = argv[argv.index("--name") + 1] if "--name" in argv else None
         if mode == "plan":
             return plan_job(path, out, name, argv[argv.index("--branch") + 1] if "--branch" in argv else None)
-        return job(mode, path, out, name)
+        return job(mode, path, out, name, "--trap" in argv[4:])
     if "--replay" in argv:
         return replay_main(argv)
     ap = argparse.ArgumentParser(prog="bbplay.py", description="Test Roll: play a course on the host model")
@@ -1327,9 +1346,12 @@ def main(argv):
     ap.add_argument("--autopilot", action="store_true",
                     help="replay the autopilot's planned route, or where it gets stuck (SPEC.md 137.58.50)")
     ap.add_argument("--branch", help="with --autopilot: a branch's whole route instead of the main route")
+    ap.add_argument("--trap", action="store_true",
+                    help="the full compile with NO TRAP's softlock search, as the builder's Check for softlocks runs "
+                         "it (SPEC.md 137.58.24, 137.58.86; off: the builder's full check's compile, the cache's)")
     a = ap.parse_args(argv)
     mat = B.MAT_NAMES.index(a.ball) if a.ball else None
-    Player(a.course, a.name, a.start, mat, a.herc, a.autopilot or bool(a.branch), a.branch, a.load).run()
+    Player(a.course, a.name, a.start, mat, a.herc, a.autopilot or bool(a.branch), a.branch, a.load, a.trap).run()
     return 0
 
 
