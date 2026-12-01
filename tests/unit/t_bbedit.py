@@ -1261,10 +1261,12 @@ def _lint(text, noproof=False):
 class _AutoApp(_StubApp):
     """the toolbar's Autopilot (SPEC.md 137.58.50): its command line, no Tk"""
     autopilot_argv, _ways, _branches, _name = W.App.autopilot_argv, W.App._ways, W.App._branches, W.App._name
+    replay_argv, _roll_trap = W.App.replay_argv, W.App._roll_trap
 
     def __init__(self, text, br):
         _StubApp.__init__(self, text)
         self.route_branch = _SetVar(br)
+        self.check = None
 
 
 def route_lint_check():
@@ -1357,6 +1359,15 @@ def route_lint_check():
         av = _AutoApp(base, br).autopilot_argv("x.bbc")
         if av[-len(tail):] != tail or (br != "B" and "--branch" in av):
             bad.append("item 25: Autopilot with %r chosen runs %r" % (br, av[2:]))
+    # SPEC.md 137.58.86: Test Roll's full compile is the full check's - NO TRAP's only when the last check of the
+    # text as it stands ran it (its cache entry), never after an edit or a check without it
+    ap = _AutoApp(base, W.MAIN_ROUTE)
+    for chk, want_trap in ((None, False), ({"text": base, "trap": False}, False), ({"text": base, "trap": True}, True),
+                           ({"text": base + "# edited\n", "trap": True}, False)):
+        ap.check = chk
+        for av in (ap.autopilot_argv("x.bbc"), ap.replay_argv("x.bbc", "r.bbrun")):
+            if ("--trap" in av) != want_trap:
+                bad.append("item 25: Test Roll after the check %r runs %r" % (chk and chk["trap"], av[2:]))
     return bad
 
 
