@@ -15144,7 +15144,23 @@ def vis_settle(c, strict, skip=()):
 
 def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=None):
     """(SPEC.md 137.49.5: a course whose real-pose cut names more than the 256 masks a record's byte holds is cut
-    again in larger squares - 8, then 16 ground units - and then as before 137.49, and the run says so)"""
+    again in larger squares - 8, then 16 ground units - and then as before 137.49, and the run says so).
+    A re-cut's ROUTE goes in the compile cache (SPEC.md 137.58.86): under this call's own key (_cut_route_key,
+    every input as the call starts), the key of the cut that compiled.  The refused cuts before it are not
+    cached, and their compiles leave memos (_VANISH_MEMO, _GA_CACHE) that key the cut's compile apart from the
+    same cut in a fresh process - so the route names the ENTRY the ladder ended at, the ladder's result for
+    these inputs, rather than a cut to compile again"""
+    rkey = _cut_route_key(source, fname, occluders, _hack, crsinfo)
+    route = cache_get(rkey, False)
+    if isinstance(route, dict) and route.get("cutroute") == 2:
+        c = cache_get(tuple(route["key"]))
+        if c is not None:                           # (the cut's entry: else the ladder, as if no route)
+            c.recut = route["recut"]
+            if route.get("noshadow"):
+                c.noshadow = True
+            sys.stderr.write("bbcourse: %s: the compile cache's re-cut %s (SPEC.md 137.58.86)\n" % (
+                fname or source, route["how"]))
+            return c
     try:
         c = _compile_shadow(source, fname, occluders, _hack, crsinfo)
         c.recut = None                              # (SPEC.md 137.58.51: the course stats name a re-cut)
@@ -15161,6 +15177,7 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
         try:
             c = _compile_shadow(source, fname, occluders, h2, crsinfo)
             c.recut = sub or "cell"                 # (137.58.51: in SUB gu squares, or at whole cells)
+            _cut_route(rkey, c, "in %d gu squares" % sub if sub else "at whole cells")
             return c
         except CourseError as e:
             if "occluder masks, over the 256" not in str(e):
@@ -15181,11 +15198,30 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
         try:
             c = _compile_shadow(source, fname, occluders, h2, crsinfo)
             c.recut = sub
+            _cut_route(rkey, c, "a mask table a band" + (" in %d gu squares" % sub if sub else ""))
             return c
         except CourseError as e:
             if "occluder masks, over the 256" not in str(e):
                 raise
     raise last
+
+
+def _cut_route(rkey, c, how):
+    """write a re-cut's route (SPEC.md 137.58.86): the key of the entry C came from or went to (_compile_cached's
+    last), when it was written"""
+    k = _CACHE.get("last")
+    if rkey is not None and k is not None and k[0] == rkey[0] and os.path.exists(_cache_path(k)):
+        cache_put(rkey, {"cutroute": 2, "key": list(k), "recut": c.recut, "how": how,
+                         "noshadow": bool(getattr(c, "noshadow", False))})
+
+
+def _cut_route_key(source, fname, occluders, _hack, crsinfo):
+    """the compile cache's key of _compile_course_cut's ROUTE (SPEC.md 137.58.86): the call's own key - every input
+    and option, _compile_cached's `occ` as it adds it - with a `cutroute` hack no compile is given"""
+    h = dict(_hack or {}, cutroute=1)
+    if OCC_MODE != "void" and not h.get("occ"):
+        h["occ"] = OCC_MODE
+    return cache_key(source, fname, occluders, h, crsinfo)
 
 
 def _compile_shadow(source, fname=None, occluders=True, _hack=None, crsinfo=None):
@@ -15237,6 +15273,7 @@ def _compile_cached(source, fname=None, occluders=True, _hack=None, crsinfo=None
             _VWARN = held
         if fname is None or time.time() - t0 >= 1.0:
             cache_put(key, c)
+    _CACHE["last"] = key                            # (SPEC.md 137.58.86: a re-cut's route names it)
     return c
 
 
@@ -27096,12 +27133,14 @@ def _dump(obj, f, gids=None):
 # tools' source (this file and every tools/ module it has imported) and the interpreter, every file under
 # apps/bonanza/courses/ (the art a course names) and demos/, the font, the Makefile (the course list), and
 # this module's and bonanza_assets' module-level data as it stands at the call (a control that switches a
-# refusal off or tunes a material is a different key).  A key that names any input wrong is a MISS, never a
+# refusal off or tunes a material is a different key).  Of another COURSE (a `.bbc` there) only its `course` and
+# `test` lines are read, so only they are keyed (_input_digest, SPEC.md 137.58.86).  A key that names any input wrong is a MISS, never a
 # stale hit.  BB_CACHE=0 turns it off; compile_all (the build's, and --selfcheck item 1's two) compiles
 # fresh every time and only WRITES it.
 
 CACHE_DIR = os.path.join(ROOT, "build", "bbcache")
-_CACHE = {"mode": None}         # None: os.environ's BB_CACHE (0 off, else read and write); "w": write only
+_CACHE = {"mode": None}         # None: os.environ's BB_CACHE (0 off, else read and write); "w": write only;
+                                # "hits": how many lookups this process found (Test Roll's job says so, 137.58.86)
 _FP_SKIP = frozenset(("_LABEL_GLYPHS", "_LAD_C", "_FEEL_C", "_PACKED", "_REACH_MEMO", "_CACHE", "JOBS", "_TRAPPAR", "_NESTED",
                       "_SPANS_MEMO", "_CONES", "_MEMLOG",
                       "_SHADOW_DYN", "_SHADOW_IN", "_GAP",   # (137.47.5: per-compile scratch; SHADOW and _SHADOW_OK key it)
@@ -27130,8 +27169,15 @@ def _fp(o, depth=0):
 
 def _state_fp():
     """this module's and bonanza_assets' module-level DATA, and the data attributes of this module's
-    classes, as they stand now"""
+    classes, as they stand now.  The kit is loaded first (kit_load's memo, _KITS, holds KIT_FILE's kit from a
+    process's first compile on): a process's first compile and its later ones key alike, so a compile in a fresh
+    process (Test Roll's job) finds one made after another (a re-cut's, SPEC.md 137.58.86) - a kit put there by
+    hand (--selfcheck's red kit) still keys apart"""
     import types
+    try:
+        kit_load()
+    except Exception:                               # (no kit: the compile says why)
+        pass
     out = []
     for mod in (sys.modules[__name__], BA):
         for k, v in sorted(vars(mod).items()):
@@ -27177,9 +27223,22 @@ def tool_hash():
     return TOOL_HASH
 
 
+_CRS_LINES = re.compile(rb"^\s*(?:course|test)\b.*$", re.M)
+
+
+def _input_digest(path, data):
+    """one input file's part of _inputs_hash: its bytes - but of a COURSE (`.bbc`) only its `course` and `test`
+    lines, the whole of what a compile reads of a course other than its own (_course_info: a pathway's pads'
+    names, titles and test flags).  A course's own text is in the key by itself (cache_key), so saving the course
+    being edited (the builder's file sits in this folder) is not a new key for every compile (SPEC.md 137.58.86)"""
+    if path.endswith(".bbc"):
+        data = b"course-lines\0" + b"\n".join(_CRS_LINES.findall(data))
+    return hashlib.sha256(data).digest()
+
+
 def _inputs_hash():
     """every file under apps/bonanza/courses/ and apps/bonanza/demos/, the font and the Makefile, by content
-    (read again at every key: a file edited while a process runs is a new key)"""
+    (_input_digest; read again at every key: a file edited while a process runs is a new key)"""
     h = hashlib.sha256()
     fs = [LABEL_FONT, os.path.join(ROOT, "Makefile")]
     for d in (COURSE_DIR, os.path.join(ROOT, "apps", "bonanza", "demos")):
@@ -27189,7 +27248,7 @@ def _inputs_hash():
     for p in fs:
         try:
             with open(p, "rb") as f:
-                h.update(os.path.relpath(p, ROOT).encode() + b"\0" + hashlib.sha256(f.read()).digest())
+                h.update(os.path.relpath(p, ROOT).encode() + b"\0" + _input_digest(p, f.read()))
         except OSError:
             h.update(p.encode() + b"\0missing")
     return h.hexdigest()
@@ -27258,7 +27317,8 @@ def _resolve(path):
     return o
 
 
-def cache_get(key):
+def cache_get(key, count=True):
+    """the entry under KEY, or None; COUNT: a hit is counted in _CACHE["hits"] (a cut's route is not a compile)"""
     if key is None or _CACHE["mode"] == "w":
         return None
     import pickle
@@ -27266,9 +27326,12 @@ def cache_get(key):
         with open(_cache_path(key), "rb") as f:
             up = pickle.Unpickler(f)
             up.persistent_load = _resolve
-            return up.load()
+            c = up.load()
     except Exception:                               # (missing, or a torn file: a miss)
         return None
+    if count:                                       # (SPEC.md 137.58.86: a job says its compile was a hit)
+        _CACHE["hits"] = _CACHE.get("hits", 0) + 1
+    return c
 
 
 def cache_put(key, c):
@@ -44861,6 +44924,18 @@ def _sc_cache(X, res):
                                                            _tool="0" * 20) != k0
         moved["a file under courses/ or demos/, the font or the Makefile"] = cache_key(
             p, None, True, None, None, _inputs="0") != k0
+        # SPEC.md 137.58.86: of another course only its `course` and `test` lines are an input - a course's body
+        # edited (the builder saving the course it compiles) keeps every key, those lines or art moved do not
+        ctxt = b'# x\ncourse KEEP "The Keep"\nwidth 64\nfloor rect 0 0 4 4 flat 2\n'
+        d0 = _input_digest("k.bbc", ctxt)
+        moved["another course's `course` line"] = _input_digest("k.bbc", ctxt.replace(b"Keep", b"Hold")) != d0
+        moved["another course's `test` line"] = _input_digest("k.bbc", ctxt + b"test\n") != d0
+        moved["an art file's one byte"] = _input_digest("k.bba", ctxt.replace(b"4 4", b"4 5")) != \
+            _input_digest("k.bba", ctxt)
+        body_kept = _input_digest("k.bbc", ctxt.replace(b"4 4", b"4 5") + b"start 1 1\n") == d0
+        rk = _cut_route_key(p, None, True, None, None)     # (137.58.86: a re-cut's route, a key of its own)
+        moved["a cut's route, not the compile"] = rk is not None and rk != k0
+        moved["a cut's route with a _hack"] = _cut_route_key(p, None, True, {"y0add": 0}, None) != rk
         moved["occluders"] = cache_key(p, None, False, None, None) != k0
         moved["a _hack"] = cache_key(p, None, True, {"y0add": 0}, None) != k0
         moved["crsinfo"] = cache_key(p, None, True, None, [("X", "x")]) != k0
@@ -44884,6 +44959,8 @@ def _sc_cache(X, res):
                     "TOOL_HASH covers %s" % ("; ".join("%s %s" % (w, "moves" if v else "DOES NOT MOVE")
                                                        for w, v in moved.items()), ", ".join(TOOL_MODULES)),
                     all(moved.values()) and back and imp))
+        res.append(("1 another course's body is not an input of the key (its `course` and `test` lines are)",
+                    body_kept))
         # an entry is the compile it was: FIRST compiled fresh, written, read back - the same part, picture
         # and records - and a FALSE entry under another key is never what a lookup returns
         global CACHE_DIR

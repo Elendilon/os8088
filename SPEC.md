@@ -302701,7 +302701,7 @@ frame 0.8 - 1.2 s after the window opens (process start and the pickle included)
 poses are 14 of its 22 profiled seconds, so a faster first step would mean a compile without the picture,
 which no part can be today). The FULL compile runs beside it from the start: in the window MILL's lands at
 4.0 - 6.0 s and PLAY's at 119.5 s (126.7 s alone, in-process). The full compile writes the compiler's cache
-(`build/bbcache/`), so a second Test Roll of unchanged text has it at once.
+(`build/bbcache/`), so a second Test Roll of unchanged text has it at once, and since 137.58.86 so has a Test Roll of a text the builder's full check has built.
 
 ##### 137.58.16.2 The frame (the plan's story 0.4)
 
@@ -305246,6 +305246,71 @@ once off the first cut with no job of any kind; two quick noocclude edits run on
 return to the first cut with none; the red arm (`App.NOOCC_LIVE` False) - the record still shown after a second and
 a new picture drawn, the old wait. `tests/unit/t_bbedit.py` item 21 holds `derive` against a real compile on item
 16's floor without Tk (red by hand: its `gone` always False, "still shows record").
+
+#### 137.58.86 Test Roll's full compile is the builder's check's (the owner, 2026-12-01)
+
+*"Can Test Roll reuse the compiles done elsewhere? I had just run a bunch of nooccludes, which built, and then
+went to Test Roll to test them - and it's taking it the same 5-10 minutes to redo them all again before it shows
+them."* The builder's full check (`bbedjob.py check`, 137.58.8) runs two seconds after every edit and writes
+the compile cache (`build/bbcache/`; the bundle's `data/build/bbcache/`, 137.58.11); Test Roll's full compile
+(`bbplay.py --job full`, 137.58.16) looked the same text up there and never found it.
+
+- **Why it missed.** The cache's key holds every option and all of the module's data (`_state_fp`). The
+  builder's check runs with `TRAP_CHECK` off (137.58.24), which `compile_course` turns into the `no_trap` hack;
+  Test Roll's job left `TRAP_CHECK` at its default, on, so its key named a different compile and it ran NO TRAP's
+  softlock search as well (MILL 61 s against the check's 27 s compile). The text, its name (`--name`, the
+  course's path as the builder holds it), `occluders`, the alignment and the block limit were already the same;
+  `strict` is applied after the cache (`vis_settle`) and is not in the key. The picture's `--occ` compile
+  (137.58.32) stays keyed apart: it lifts `BLK_MAX` and may set `GAP_DETECT`, and a lifted limit can change
+  the compile (137.47.5's fallback), so sharing it would be a stale hit.
+- **The full compile IS the check's** (`bbplay.compile_full(text, name, trap=False)`): NO TRAP off for that call
+  unless asked, as the check runs it. NO TRAP is a verdict on a part already laid (137.58.64) and a warning
+  since 137.14.4.1.6, so the part, its identity and every demo are the same either way. The 137.58.64
+  fallback (a `strict` course refused at NO TRAP) compiles again with it off, which is the check's key too.
+- **The builder passes `--trap`** to Test Roll (the toolbar's, a replay's and the autopilot's:
+  `App._roll_trap`) only when its last full check of the text as it stands ran NO TRAP (Course > *Check for
+  softlocks (NO TRAP) now*); that compile is then the one Test Roll finds, and NO TRAP's warning shows in Test
+  Roll's note as before. `bbplay.py COURSE --trap` asks for it by hand.
+- **Saving the course is not a new key.** `_inputs_hash` hashed every file under `courses/` by content, and the
+  builder saves the course it edits there (the owner's `data/apps/bonanza/courses/keep.bbc`), so a Save between
+  the check and Test Roll missed every entry. A compile reads nothing of ANOTHER course but its `course` and
+  `test` lines (`_course_info`, a pathway's pads), and a course's own text is in the key by itself, so of a
+  `.bbc` only those lines are hashed now (`_input_digest`); art (`.bba`), the kit, gates, icons, demos, the font
+  and the Makefile are hashed whole as before. `--selfcheck`'s section `cache` holds it both ways: a `course`
+  or `test` line, or one byte of art, moves the key; a course's body does not.
+- **A re-cut course's cut is remembered.** A course past 256 masks is cut again (137.49.5) and then banded
+  (137.58.62): KEEP's compile is four refused cuts and the banded one that builds, and only the last is an
+  entry. Test Roll then compiled the four refused cuts again (80 - 120 s on KEEP) before it reached the hit -
+  and, worse, missed it: the refused cuts fill memos (`_VANISH_MEMO`, `_GA_CACHE`) that are module data and so
+  part of the key, so the last cut's key in a fresh process is not the one the check's process wrote. So
+  `_compile_course_cut` writes a ROUTE once a re-cut builds: under the call's own key as it starts (every input,
+  the options, with a `cutroute` hack no compile is given: `_cut_route_key`), the key of the entry the ladder
+  ended at (`_CACHE["last"]`, the outer `_compile_cached` call's) with its `recut` and `noshadow`. A call whose
+  route is there and whose entry is there takes that entry; else it runs the ladder as before. The route stands
+  for the whole ladder's result from the same inputs, which is what its key covers.
+- **A process's first compile keys as its later ones.** `kit_load`'s memo (`_KITS`) holds the kit from the
+  first compile on, and it is module data: a process's first compile keyed apart from every later one. `_state_fp`
+  now loads the kit before it fingerprints (a kit put there by hand, `--selfcheck`'s red kit, still keys apart).
+- **A job says it was a hit.** `cache_get` counts its hits (`_CACHE["hits"]`, outside the key); Test Roll's job
+  reports `"cached": true` on its `done` line and the window's note reads *full compile in N s, from the compile
+  cache*.
+- **Not shared:** a Test Roll started while the check is still running compiles beside it (neither waits for the
+  other); a compile of a text that took under a second is not written (137.58.8's rule), and costs that second.
+- **Windows.** `CACHE_DIR` is `ROOT/build/bbcache`, which in the bundle is `data/build/bbcache/` inside the
+  unpacked folder (written with `os.makedirs`, an entry replaced with `os.replace`; a failure to write is a miss,
+  never an error); both jobs are `sys.executable` on the same files, so `TOOL_HASH` and the key agree. Not run
+  on Windows here.
+- **MEASURED** (host, 4 cores under other work - a load of 15 - `bounce-bonanza` at `156d99a9a` + this change,
+  `tools/bbedrollcache.py`): MILL - the builder's check 31.2 s cold, Test Roll's full job after it 1.7 - 2.0 s (a
+  hit), before this change 53.2 s after the check (a miss and NO TRAP's search; 61.3 s with `--trap` now); the
+  owner's KEEP (`masks banded` by the compile) - the check 153.8 s cold, Test Roll after it 1.5 s (a hit, its
+  route), before this change 481 - 547 s after the check (a miss and NO TRAP's search), and 88 - 123 s with NO
+  TRAP off but no route (the four refused cuts again, then a miss).
+- **The check** is `tools/bbedrollcache.py` (headless): the check job on the course with a fresh comment line
+  (cold), then Test Roll's full job on the same text and name - `cached` and timed - and its red arms, each a
+  miss: the text one line changed, and `--trap` (`--quick` leaves that one out). It deletes the entries it wrote.
+  `--selfcheck`'s section `cache` holds the route's key apart from the compile's and moving with a hack. `--red` (Test Roll given
+  `--trap`, the keying before this) fails it at item 2. `t_bbedit` item 25 holds `--trap` to the last check.
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

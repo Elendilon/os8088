@@ -5049,7 +5049,7 @@ class App(object):
             if e["stage"] == "done":
                 if not e.get("ok") and self._fit_mouth(e, text):    # (SPEC.md 137.58.41: the check saw it first)
                     return
-                self.check = {"text": text, "strict": strict, "result": e}
+                self.check = {"text": text, "strict": strict, "trap": trap, "result": e}
                 self._fill_problems()
                 st = e.get("stats")             # (SPEC.md 137.58.51: its one line)
                 self._msg("Full check: %s in %.1f s%s" % ("builds" if e.get("ok") else "refused", time.time() - t0,
@@ -5075,6 +5075,14 @@ class App(object):
         d = self.doc.analysis()["cells"].get(cell)
         return cell if d and d["kind"] in ("floor", "goal", "field") else None
 
+    def _roll_trap(self):
+        """SPEC.md 137.58.86: Test Roll's full compile is the full check's (bbplay.compile_full), so it comes out
+        of the compile cache when the check has run on this text - with NO TRAP when the last check of the text
+        as it stands ran it (Course > Check for softlocks), so that compile is the one Test Roll finds and its
+        warning shows there too; else without, as the check runs after every edit"""
+        cur = self.check and self.check.get("text") == self.doc.text()
+        return ["--trap"] if cur and self.check.get("trap") else []
+
     def test_roll(self):
         """TEST ROLL (SPEC.md 137.58.16, 137.58.25): tools/bbplay.py on the text as it stands, as a process of
         its own - from the selected floor cell when there is one (the note beside the button says which), else
@@ -5083,7 +5091,7 @@ class App(object):
         p = os.path.join(self.tmp, "roll-%d.bbc" % int(time.time() * 1000))
         with open(p, "w", encoding="ascii", newline="") as f:
             f.write(self.doc.text())
-        argv = [sys.executable, os.path.join(HERE, "bbplay.py"), p, "--name", self._name()]
+        argv = [sys.executable, os.path.join(HERE, "bbplay.py"), p, "--name", self._name()] + self._roll_trap()
         if cell:
             argv += ["--start", str(cell[0]), str(cell[1])]
         subprocess.Popen(argv, stdin=subprocess.DEVNULL)
@@ -5092,7 +5100,8 @@ class App(object):
     def replay_argv(self, path, rec):
         """SPEC.md 137.58.79: Test Roll on the text in PATH, opening REC - a Test Roll recording (.bbrun) or a game
         demo (.bzd, .BZR) - and replaying it, paused at step 0, from the start the recording names"""
-        return [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--load", rec]
+        return [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--load", rec] + \
+            self._roll_trap()
 
     def replay_roll(self):
         """Course > Replay a run or demo in Test Roll... (SPEC.md 137.58.79): a recording or a demo replayed on the
@@ -5113,7 +5122,8 @@ class App(object):
     def autopilot_argv(self, path):
         """SPEC.md 137.58.50: Test Roll's AUTOPILOT on the text in PATH - the route the plan's branch picker
         chooses (a branch's whole route, branch_route), else the main route"""
-        argv = [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--autopilot"]
+        argv = [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--autopilot"] + \
+            self._roll_trap()
         br = self.route_branch.get()
         if br not in (ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH, "") and br in self._branches():
             argv += ["--branch", br]
