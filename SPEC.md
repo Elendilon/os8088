@@ -286599,6 +286599,19 @@ On a course with **`title`** (once, no clauses; refused beside `pathway`,
   - An art pixel with a depth of its OWN (art standing up in front of
     something it does not lie on) is not built. When a course wants one, it
     is a contract of its own, used sparingly.
+- **`art FILE X Y behind rails`** (the owner, 2026-12-01: *"can we either
+  'layer' art so that the guardrail can visually sit in front of it - or,
+  alternatively, bake the rail into the art?"*). The same art, painted
+  everywhere EXCEPT the pixels a GUARD RAIL draws in the finished picture -
+  its posts and bars (137.35.3), the ball's rails and the picture's own
+  beside a lower wall alike (`src.rails` and `src.vrails`, 137.35.1) - so
+  the rail stands in front of it. A rail pixel is one the rail's own drawing
+  put there and nothing drawn after it covered: a rail hidden by a cell in
+  front is not one, and the gaps between posts and bars are not either, so
+  the art shows through them. The rail is not baked into the `.bba`: art
+  moved (137.58.78's drag) keeps the rail in front wherever it goes. Without
+  the option an art is exactly as before, the topmost layer. Details and
+  checks: 137.58.87.
 - **`label N COL ROW glyphs "TEXT" [ink C]`**: a lane of ONE block at cell
   `(COL, ROW)` of the CGA window (0 - 39, 0 - 24), posed by `bz_nst[N]` (0 -
   15): pose 0 the bare picture, pose `1 + i` the `i`-th character of TEXT
@@ -305311,6 +305324,51 @@ the compile cache (`build/bbcache/`; the bundle's `data/build/bbcache/`, 137.58.
   miss: the text one line changed, and `--trap` (`--quick` leaves that one out). It deletes the entries it wrote.
   `--selfcheck`'s section `cache` holds the route's key apart from the compile's and moving with a hack. `--red` (Test Roll given
   `--trap`, the keying before this) fails it at item 2. `t_bbedit` item 25 holds `--trap` to the last check.
+
+#### 137.58.87 Art behind the guard rails (the owner, 2026-12-01)
+
+*"can we either 'layer' art so that the guardrail can visually sit in front of it - or, alternatively, bake the
+rail into the art?"* KEEP's treasure room (its `keep_hoard.bba` coin heaps, `docs/plans/bonanza-courses/keep/ART.md`)
+paints over the treasury's back rails, because art is the topmost layer (137.23.2). Baking the rail into the
+`.bba` was refused: it holds only where the art stands, and the art is dragged (137.58.78). The LAYER is built.
+
+- **The grammar: `art FILE X Y behind rails`.** Two plain words after the placement, read as English ("the art
+  goes behind the rails"). *rails*, not the statement's word `guard`, because it means every rail the picture
+  draws - a `guard`'s and the picture-only rail beside a lower wall (137.35.1) - and nothing else a `guard`
+  says. Anything else after X Y is refused, as before.
+- **What is skipped: the pixels a rail drew LAST.** The render (`render(..., rails=True)`) keeps a byte a pixel,
+  `Canvas.rbuf`: every fill writes 1 there for a rail's op (`rail_ops` marks its ops' `mk.rail`) and 0 for
+  anything else, a `paint` op clears it - so after the render it is 1 exactly where a post or a bar is what the
+  picture shows. A rail a nearer cell covers is not in it, nor are the gaps between the bars. It is kept only
+  when an art says `behind rails` (or the builder asks, below): a course without one renders as before, and the
+  shipped courses' parts are byte for byte the same.
+- **The art loop** skips those pixels for a `behind rails` art: they are not art, so they are not in
+  `c.art_under` (137.58.78) either. Art drawn later without the option still paints them (the layers keep the
+  file's order); a `behind rails` art over an earlier art leaves the earlier art's pixel there.
+- **A pathway's secret routes** (137.22.2) paint the art on their own renders; those are rendered with `rails`
+  too when an art asks, and skip the route's own rail pixels.
+- **The builder.** The picture job compiles with `B.RAIL_PX` on (the rail mask is always kept there, so ticking
+  the box needs no new picture) and hands the mask to the window as meta `rail_px`, runs `[y, x0, x1]` (x1
+  inclusive). `_art_paint` and `_draw_art_drag` skip those pixels for a `behind rails` art, so a dragged one
+  shows the rail in front as it moves, with no job. The art inspector has a tick box *Behind guard rails*
+  (bbedopts' `behind` row, an option of the `art` statement in its GRAMMAR table and held by
+  `tests/unit/t_bbedit.py`'s option samples); ticking it changes the `art` line only, so the picture stands.
+- **The checks.** `BB_CACHE=0 bbcourse.py --selfcheck --only art`, section `art` (`_sc_art`), on item 16's
+  course (137.35.6) with a solid magenta block laid over the walkway's back rail: (1) with `behind rails` every
+  pixel of the rails' mask under it keeps the rail's ink, every other pixel of the block is painted, and
+  `c.art_under` is exactly the block less the mask; (2) the mask is the rails' own pixels in the rail's ink (at
+  least nine tenths of the back rail's, the rest covered by what stands in front); (3) without the option the block
+  paints every pixel, no mask is kept unless an art asks, and keeping it changes no byte of the part; (4) `behind`
+  alone, `behind walls` and `rails behind` are refused; and the red arm `artrail` (the mask ignored by the art
+  loop) fails (1). `xvfb-run -a python3 tools/bbedartdrag.py COURSE` keeps 137.58.78's pixel-for-pixel equality
+  (the window's composite is the game's picture, both cards) and on a course with a `behind rails` art drags THAT
+  art: the job's `rail_px` is there, every rail pixel under the art is the rail's before the drag, no drawn piece
+  of it covers a rail pixel while it moves, and after a drag of (12, 5) - with no picture job - the rail pixels
+  under its new place are the rail's and the composite equals a fresh compile of the moved course on both cards.
+- **MEASURED on the owner's KEEP** (the treasure room, `keep_hoard.bba` and `keep_coins.bba` both `behind
+  rails`): the art pixels go from 3,511 to 3,111 - the 400 rail pixels under the hoard and the drift - of which
+  267 differ from the art-on-top picture (the rest were the rail's ink already); the picture compile is the same
+  time (65 s and 64 s here) with the mask kept.
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

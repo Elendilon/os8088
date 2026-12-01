@@ -70,7 +70,7 @@ def O(w, t, label, hint="", **kw):
     """one option: W the clause word (None for a positional value at `pos`), T its type -
     num   a number (lo, hi, inc; d the default it is written with)
     choice one of `vals` (shown as radio buttons when there are few; `blank` names the state with no clause)
-    flag  the bare word, on or off
+    flag  the bare word, on or off (`tail` words written after it: art's `behind rails`, SPEC.md 137.58.87)
     pair  two numbers (d "a b")
     triple three numbers (d "a b c": a LAUNCH's speed)
     name  a word matching `pattern`
@@ -84,7 +84,7 @@ def O(w, t, label, hint="", **kw):
     words between the clause word and its value (magnet's `face down <way>`)"""
     o = {"w": w, "t": t, "label": label, "hint": hint, "at": None, "need": None, "req": False, "skip": (),
          "vals": (), "blank": None, "lo": None, "hi": None, "inc": 1, "d": None, "pos": None, "pattern": None,
-         "modes": (), "implied": None}
+         "modes": (), "implied": None, "tail": ()}
     o.update(kw)
     o["n"] = {"num": 1, "choice": 1, "name": 1, "pair": 2, "triple": 3}.get(t, 0)
     return o
@@ -186,6 +186,8 @@ OPTIONS = {
         O(None, "choice", "Picture file", "a .bba in the courses folder", pos=1, vals=_art_names(), req=True),
         O(None, "num", "Across (X)", "picture pixels, its left edge", pos=2, lo=0, hi=4095, inc=1, req=True),
         O(None, "num", "Down (Y)", "picture pixels, its top", pos=3, lo=0, hi=4095, inc=1, req=True),
+        O("behind", "flag", "Behind guard rails", "SPEC.md 137.58.87: painted everywhere but a guard rail's "
+          "posts and bars, so the rail stands in front", tail=("rails",)),
     ],
     ("label", None): [
         O("ink", "num", "Ink", "0 - 3 (blank 3)", lo=0, hi=3, d="2"),
@@ -320,7 +322,7 @@ GRAMMAR = {
     ("guard", None): ("side", "height"), ("archway", None): ("along", "under", "top"), ("seesaw", None): ("rest", "base"),
     ("cup", None): ("capture", "exit", "hidden"), ("checkpoint", None): ("ball",),
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
-    ("art", None): ("#1", "#2", "#3"),
+    ("art", None): ("#1", "#2", "#3", "behind"),
     ("label", None): ("ink",), ("way", None): ("branch", "from"),
     ("teleport", None): ("#1", "out", "speed", "height", "at", "contact"),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),
@@ -446,10 +448,15 @@ def apply(toks, o, val):
             t[o["pos"]] = val
         return _fix(t, o)
     if k == "flag":
+        if o["w"] in t[1:] and o["tail"]:           # (its tail words go with it: art's `behind rails`)
+            i = t.index(o["w"], 1)
+            for w_ in o["tail"]:
+                if i + 1 < len(t) and t[i + 1] == w_:
+                    del t[i + 1]
         t = [t[0]] + [x for x in t[1:] if x != o["w"]]
         if val:
             i = _insert_at(t, o)
-            t[i:i] = [o["w"]]
+            t[i:i] = [o["w"]] + list(o["tail"])
         return _fix(t, o)
     if k == "bare":
         t = [t[0]] + [x for x in t[1:] if x not in o["vals"]]

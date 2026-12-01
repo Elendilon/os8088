@@ -187,4 +187,4 @@ if __name__ == "__main__":
     if "--y0" in sys.argv:
         Y0 = int(sys.argv[sys.argv.index("--y0") + 1])
     for ln in lines():
-        print(ln)
+        print(ln + " behind rails")             # (SPEC.md 137.58.87: the guard rails stand in front of the coins)

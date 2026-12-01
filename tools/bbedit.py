@@ -3796,6 +3796,19 @@ class App(object):
     def _art_live(self):
         return bool(self.pic and self.pic["meta"].get("art_live"))
 
+    def _art_behind(self):
+        """SPEC.md 137.58.87: the lines of the `art ... behind rails` statements"""
+        return {st.line for st in self.doc.statements() if st.kind == "art" and "behind" in st.toks[4:]}
+
+    def _rail_px(self):
+        """SPEC.md 137.58.87: the picture's guard-rail pixels {(x, y)} (meta `rail_px`, runs), kept with the picture"""
+        meta = self.pic["meta"] if self.pic else {}
+        got = getattr(self, "_rail_cache", None)
+        if got is None or got[0] is not meta:
+            got = self._rail_cache = (meta, frozenset((x, y) for y, a, b in meta.get("rail_px") or ()
+                                                      for x in range(a, b + 1)))
+        return got[1]
+
     @staticmethod
     def _art_key(text):
         """TEXT with every `art` statement's line blanked to one token: two texts with one key draw one picture
@@ -3816,9 +3829,13 @@ class App(object):
             return img
         img = img.copy()
         px = img.load()
-        for _ln, f, x, y, _pix, _w, _h in arts:
+        behind, rails = self._art_behind(), self._rail_px()
+        for ln, f, x, y, _pix, _w, _h in arts:
+            skip_ = rails if ln in behind else ()   # (137.58.87: a rail's pixel stays the rail's)
             for (ax, ay), v in (self._art_inks(f) or {}).items():
                 X, Y = x + ax, y + ay
+                if (X, Y) in skip_:
+                    continue
                 if 0 <= X < W and 0 <= Y < H:
                     if herc:
                         pr = B.herc_pair(v, Y, X)
@@ -3849,9 +3866,11 @@ class App(object):
             col = ["#%02x%02x%02x" % tuple(v) for v in pal] if not herc else \
                   ["#000000", "#aaaaaa", "#aaaaaa", "#ffffff"]
             rows = {}
-            for (ax, ay), v in (self._art_inks(f) or {}).items():
-                rows.setdefault(ay, []).append((ax, v))
             x, y = x + ad["d"][0], y + ad["d"][1]
+            rails = self._rail_px() if ln in self._art_behind() else ()   # (137.58.87: the rail in front, live)
+            for (ax, ay), v in (self._art_inks(f) or {}).items():
+                if (x + ax, y + ay) not in rails:
+                    rows.setdefault(ay, []).append((ax, v))
             for ay, run in rows.items():
                 run.sort()
                 i = 0
@@ -3880,8 +3899,15 @@ class App(object):
             self._redraw()                      # (once: the picture without it, and it on its own)
             return
         if (dx, dy) != ad["d"]:
-            self.cv.move("artdrag", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
             self.cv.move("artsel", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
+            if ad["line"] in self._art_behind() and self._rail_px():
+                ad["d"] = (dx, dy)                  # (SPEC.md 137.58.87: behind the rails - drawn again where it
+                self.cv.delete("artdrag")           # is now, so the rails it crosses stay in front)
+                self._draw_art_drag(self.cv)
+                if self.cv.find_withtag("artsel"):  # (under the dashed box and the overlays, as drawn first)
+                    self.cv.tag_lower("artdrag", "artsel")
+            else:
+                self.cv.move("artdrag", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
             ad["d"] = (dx, dy)
             st = self.doc.statement(d["art"])
             try:
