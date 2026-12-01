@@ -3582,10 +3582,124 @@ class App(object):
         k = getattr(self, "iso_scale", None)
         if not k or not self.sel:
             return
+        ad = getattr(self, "art_drag", None)
         for ln, _f, x, y, _pix, w, h in self._arts():
             if ln == self.sel:
+                if ad and ad["line"] == ln:
+                    x, y = x + ad["d"][0], y + ad["d"][1]
                 c.create_rectangle(x * k[0] - 1, y * k[1] - 1, (x + w) * k[0] + 1, (y + h) * k[1] + 1,
-                                   outline="#ffd54f", dash=(4, 3), width=2)
+                                   outline="#ffd54f", dash=(4, 3), width=2, tags="artsel")
+
+    _INK_CACHE = {}
+
+    def _art_inks(self, name):
+        """courses/NAME's opaque pixels with their inks {(x, y): 0 - 3}, or None"""
+        path = os.path.join(B.COURSE_DIR, name)
+        try:
+            key = (path, os.path.getmtime(path))
+            got = self._INK_CACHE.get(key)
+            if got is None:
+                got = self._INK_CACHE[key] = B.read_bba(path)
+            return got
+        except (OSError, B.CourseError):
+            return None
+
+    def _art_live(self):
+        return bool(self.pic and self.pic["meta"].get("art_live"))
+
+    @staticmethod
+    def _art_key(text):
+        """TEXT with every `art` statement's line blanked to one token: two texts with one key draw one picture
+        once the window paints the art itself (SPEC.md 137.58.78)"""
+        return tuple("art" if ln.split()[:1] == ["art"] else ln for ln in text.split("\n"))
+
+    def _art_paint(self, img, herc):
+        """SPEC.md 137.58.78: every art of the course AS IT STANDS painted over the picture (which left it out),
+        the one being dragged excepted - it is drawn on its own, under the pointer"""
+        if not self._art_live():
+            return img
+        meta = self.pic["meta"]
+        W, H = meta["width"], meta["lines"]
+        pal = [tuple(v) for v in meta.get("pal") or ((0, 0, 0), (85, 255, 255), (255, 85, 255), (255, 255, 255))]
+        skip = (getattr(self, "art_drag", None) or {}).get("line")
+        arts = [a for a in self._arts() if a[0] != skip]
+        if not arts and not meta.get("art_over"):
+            return img
+        img = img.copy()
+        px = img.load()
+        for _ln, f, x, y, _pix, _w, _h in arts:
+            for (ax, ay), v in (self._art_inks(f) or {}).items():
+                X, Y = x + ax, y + ay
+                if 0 <= X < W and 0 <= Y < H:
+                    if herc:
+                        pr = B.herc_pair(v, Y, X)
+                        px[2 * X, Y] = (255,) * 3 if pr & 2 else (0,) * 3
+                        px[2 * X + 1, Y] = (255,) * 3 if pr & 1 else (0,) * 3
+                    else:
+                        px[X, Y] = pal[v]
+        for X, Y, v in meta.get("art_over") or ():  # (what the game draws over the art, over it again)
+            if herc:
+                pr = B.herc_pair(v, Y, X)
+                px[2 * X, Y] = (255,) * 3 if pr & 2 else (0,) * 3
+                px[2 * X + 1, Y] = (255,) * 3 if pr & 1 else (0,) * 3
+            else:
+                px[X, Y] = pal[v]
+        return img
+
+    def _draw_art_drag(self, c):
+        """the dragged art, drawn on the canvas at its pointer offset (tag `artdrag`, moved as the pointer moves)"""
+        ad = getattr(self, "art_drag", None)
+        k = getattr(self, "iso_scale", None)
+        if not ad or not k:
+            return
+        for ln, f, x, y, _pix, _w, _h in self._arts():
+            if ln != ad["line"]:
+                continue
+            herc = self.adapter.get() == "herc"
+            pal = self.pic["meta"].get("pal") or ((0, 0, 0), (85, 255, 255), (255, 85, 255), (255, 255, 255))
+            col = ["#%02x%02x%02x" % tuple(v) for v in pal] if not herc else \
+                  ["#000000", "#aaaaaa", "#aaaaaa", "#ffffff"]
+            rows = {}
+            for (ax, ay), v in (self._art_inks(f) or {}).items():
+                rows.setdefault(ay, []).append((ax, v))
+            x, y = x + ad["d"][0], y + ad["d"][1]
+            for ay, run in rows.items():
+                run.sort()
+                i = 0
+                while i < len(run):
+                    j = i
+                    while j + 1 < len(run) and run[j + 1][0] == run[j][0] + 1 and run[j + 1][1] == run[i][1]:
+                        j += 1
+                    c.create_rectangle((x + run[i][0]) * k[0], (y + ay) * k[1], (x + run[j][0] + 1) * k[0],
+                                       (y + ay + 1) * k[1], fill=col[run[i][1]], width=0, tags="artdrag")
+                    i = j + 1
+
+    def _art_motion(self, e):
+        """SPEC.md 137.58.78: the art follows the pointer in whole picture pixels; nothing is compiled until it is
+        let go, and then only the `art` statement's X and Y change - the picture needs no new job"""
+        d = self.drag
+        k = getattr(self, "iso_scale", None)
+        if not k:
+            return
+        dx = int(round((self.cv.canvasx(e.x) - d["at"][0]) / k[0]))
+        dy = int(round((self.cv.canvasy(e.y) - d["at"][1]) / k[1]))
+        ad = getattr(self, "art_drag", None)
+        if ad is None:
+            if (dx, dy) == (0, 0):
+                return
+            self.art_drag = {"line": d["art"], "d": (dx, dy)}
+            self._redraw()                      # (once: the picture without it, and it on its own)
+            return
+        if (dx, dy) != ad["d"]:
+            self.cv.move("artdrag", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
+            self.cv.move("artsel", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
+            ad["d"] = (dx, dy)
+            st = self.doc.statement(d["art"])
+            try:
+                self._msg("Art at picture pixel %d, %d - let go to put it there"
+                          % (int(st.toks[2]) + dx, int(st.toks[3]) + dy))
+            except (ValueError, IndexError, AttributeError):
+                pass
 
     def _art_rows(self, st, body, row):
         """an art's nudges: 1 and 8 picture pixels each way"""
@@ -3598,7 +3712,8 @@ class App(object):
             ttk.Button(fr, text=lab, width=4, command=lambda dx=dx, dy=dy, ln=st.line: self.nudge_art(ln, dx, dy)).grid(
                 row=k_ // 4, column=k_ % 4, padx=1, pady=1)
         ttk.Label(body, text="Art is painted over the finished picture in picture pixels: it shows (and is "
-                  "picked) in the Iso view, not the Plan.", foreground="#666", wraplength=300,
+                  "picked) in the Iso view, not the Plan. Drag it there to move it - it moves at once, with "
+                  "no new picture.", foreground="#666", wraplength=300,
                   justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
         return row + 2
 
@@ -3645,7 +3760,7 @@ class App(object):
         n = self._edit(self.doc.insert, code, label="add art")
         if n:
             self.select(n)
-            self._msg("Added %s at picture pixel %d, %d. Pick it in the Iso view; the Nudge buttons and its X "
+            self._msg("Added %s at picture pixel %d, %d. Drag it in the Iso view; the Nudge buttons and its X "
                       "and Y move it." % (name, max(0, x), max(0, y)))
 
     def _crack_float(self, cell):
@@ -4528,8 +4643,16 @@ class App(object):
         a = self.doc.analysis()
         if a["src"] is None or not (a["cells"] or bbedmap.is_map(self.doc.text())):
             return
-        self.pic_after = self.root.after(400, self.run_picture)
+        if self._art_only():                    # SPEC.md 137.58.78: only art moved - the picture stands, the
+            self.pic["text"] = self.doc.text()  # window paints the art; the full check still runs
+        else:
+            self.pic_after = self.root.after(400, self.run_picture)
         self.check_after = self.root.after(2000, self.run_check)
+
+    def _art_only(self):
+        """the course differs from the picture's only in its `art` statements, and no picture is being drawn"""
+        return (self._art_live() and not (self.pic_job and self.pic_job.running)
+                and self._art_key(self.pic["text"]) == self._art_key(self.doc.text()))
 
     def _write_tmp(self, tag):
         p = os.path.join(self.tmp, "%s.bbc" % tag)
@@ -4696,6 +4819,8 @@ class App(object):
         if self.show_gaps.get() and meta.get("gaps") is None and not self.pic_after:
             self.root.after(10, self.run_picture)   # (drawn before the overlay was turned on: again, with them)
         first = self.pic is None
+        if meta.get("art_live") and self._art_key(text) == self._art_key(self.doc.text()):
+            text = self.doc.text()              # (an art moved while it drew: SPEC.md 137.58.78)
         self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text}
         self.occ.loaded(out, meta)
         self.kitv.loaded(out, meta)
@@ -5081,6 +5206,7 @@ class App(object):
         herc = self.adapter.get() == "herc"
         img = self.pic["herc"] if herc else self.pic["cga"]
         W, H = meta["width"], meta["lines"]
+        img = self._art_paint(img, herc)        # SPEC.md 137.58.78: the art as the course stands now
         if self.xray.get() and self.sel:
             img = self._xray(img, herc)
         img = self.occ.composite(img, herc)
@@ -5106,6 +5232,7 @@ class App(object):
             self._gap_say("")
         self.occ.draw(c)
         self.kitv.draw(c)
+        self._draw_art_drag(c)                  # SPEC.md 137.58.78
         self._draw_art_sel(c)                   # SPEC.md 137.58.65
         self._draw_blends(c, "iso")
         self._draw_noocc(c, "iso")
@@ -5298,10 +5425,14 @@ class App(object):
         self.hilite = self.hl_noocc = self.hl_trap = None
         if self.view.get() != "plan" and self.tool.get() != "erase":
             art = self._art_at(e)                       # SPEC.md 137.58.65: ART is the topmost layer - picked
-            if art is not None and art != self.sel:     # first, over the void too; clicked again, what is
-                self.here = None                        # under it
-                self.select(art)
-                self.last_click = cell
+            if art is not None:                         # first, over the void too; clicked again, what is
+                was = art == self.sel                   # under it. Pressed, it DRAGS (SPEC.md 137.58.78)
+                if not was:
+                    self.here = None
+                    self.select(art)
+                    self.last_click = cell
+                self.drag = {"art": art, "was": was, "cell": cell,
+                             "at": (self.cv.canvasx(e.x), self.cv.canvasy(e.y))}
                 return
         if cell is None:
             return
@@ -5314,17 +5445,26 @@ class App(object):
                 self._edit(self.doc.remove, lines[0], label="erase")
             return
         if self.view.get() != "plan":                    # Iso: a click selects what drew that pixel
-            lines = E.at_cell(a, cell, getattr(self, "frac", None))     # (in a split cell, the piece: 137.58.53)
-            self.area = (cell[0], cell[1], cell[0], cell[1])
-            if lines and self.sel in lines and cell == getattr(self, "last_click", None):
-                self.here = (cell, lines)               # (the same cell again: the next part there)
-                self.select(lines[(lines.index(self.sel) + 1) % len(lines)])
-            else:
-                self.here = (cell, lines)
-                self.select(lines[0] if lines else None)
-            self.last_click = cell
-            self._fill_add()
+            return self._iso_pick(cell)
+        self._press_plan(e, cell, a)
+
+    def _iso_pick(self, cell):
+        """Iso: a click selects what drew that pixel"""
+        if cell is None:
             return
+        lines = E.at_cell(self.doc.analysis(), cell, getattr(self, "frac", None))   # (a split cell's piece: 137.58.53)
+        self.area = (cell[0], cell[1], cell[0], cell[1])
+        if lines and self.sel in lines and cell == getattr(self, "last_click", None):
+            self.here = (cell, lines)                   # (the same cell again: the next part there)
+            self.select(lines[(lines.index(self.sel) + 1) % len(lines)])
+        else:
+            self.here = (cell, lines)
+            self.select(lines[0] if lines else None)
+        self.last_click = cell
+        self._fill_add()
+
+    def _press_plan(self, e, cell, a):
+        """the Plan view's press: a trace, a route point, a move or an area"""
         ctrl_ = bool(e.state & 0x0004) or (sys.platform == "darwin" and bool(e.state & 0x0008))
         if ctrl_ and self._is_path_part(self.part):     # Ctrl-click with a Tube or Chute chosen: trace its path
             self._trace(cell)
@@ -5365,6 +5505,8 @@ class App(object):
         d = self.drag
         if not d:
             return
+        if d.get("art") is not None:            # SPEC.md 137.58.78: an art dragged in Iso
+            return self._art_motion(e)
         if d.get("resize"):
             return self._resize_motion(e)
         if d.get("shape"):
@@ -5386,6 +5528,15 @@ class App(object):
             return self.occ.release(e)
         d, self.drag = self.drag, None
         if not d:
+            return
+        if d.get("art") is not None:            # SPEC.md 137.58.78: dropped where it was let go; not moved and
+            ad, self.art_drag = getattr(self, "art_drag", None), None    # already picked, what is under it
+            if ad and ad["d"] != (0, 0):
+                self.nudge_art(d["art"], *ad["d"])
+            elif ad:
+                self._redraw()
+            elif d["was"]:
+                self._iso_pick(d["cell"])
             return
         if d.get("shape"):                      # a shape's handle: dragged, an edit of the draft; pressed and
             moved = bool(self.shapes.drag and self.shapes.drag.get("moved"))   # let go where it was, a CLICK
