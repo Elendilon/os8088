@@ -1391,7 +1391,8 @@ class Source:
         self.title_ln = None        # the line of `title`
         self.view = None            # (SX, SY, line, drop): the CGA window's centre, projection px (a pathway's
                                     # page 0's, wave 8R)
-        self.arts = []              # [(file, SX, SY, line)]: text pixmaps painted over the picture
+        self.arts = []              # [(file, SX, SY, line, behind)]: text pixmaps painted over the picture
+        #                             (behind: `behind rails`, the guard rails' pixels left the rails', 137.58.87)
         self.labels = []            # [dict num col row glyphs ink line]
         self.halves = None          # SPEC.md 137.24.4: the line of the first statement that lays a HALF
         self.uses = []              # wave 9 (SPEC.md 137.25.6.4): [(family row, line)], the families named
@@ -4161,11 +4162,13 @@ def _parse_text(text, fname="<course>"):
             if not 16 <= drop <= 240:
                 raise CourseError("%s: view's drop margin is 16 - 240 lines, not %d" % (where, drop))
             src.view = (vx, vy, ln, drop)
-        elif st == "art":                           # art FILE SX SY (SPEC.md 137.23.2)
-            if len(toks) != 4 or toks[1][0] != 'w' or not re.match(r"^[a-z0-9_]+\.bba$", toks[1][1]):
-                raise CourseError("%s: art takes <file.bba> <SX> <SY> (a lower-case name beside the course)"
-                                  % where)
-            src.arts.append((toks[1][1], _int(toks[2], where, "SX"), _int(toks[3], where, "SY"), ln))
+        elif st == "art":                           # art FILE SX SY [behind rails] (SPEC.md 137.23.2, 137.58.87)
+            if (len(toks) not in (4, 6) or toks[1][0] != 'w' or not re.match(r"^[a-z0-9_]+\.bba$", toks[1][1])
+                    or (len(toks) == 6 and toks[4:] != [('w', "behind"), ('w', "rails")])):
+                raise CourseError("%s: art takes <file.bba> <SX> <SY> [behind rails] (a lower-case name beside the "
+                                  "course)" % where)
+            src.arts.append((toks[1][1], _int(toks[2], where, "SX"), _int(toks[3], where, "SY"), ln,
+                             len(toks) == 6))
         elif st == "label":                         # label N COL ROW glyphs "TEXT" [ink C] (137.23.2)
             if (len(toks) not in (6, 8) or toks[4] != ('w', "glyphs") or toks[5][0] != '"'
                     or (len(toks) == 8 and toks[6] != ('w', "ink"))):
@@ -5832,6 +5835,7 @@ def rail_ops(rails, tiles, ops, x0, _key=0):
     rops = []
     for (wx, wy), (pix, top) in by.items():
         mk = (lambda d, tp: lambda y0: (lambda x, y: d[(x, y - y0)], lambda x, y: tp))(pix, 4 * top)
+        mk.rail = True                              # (SPEC.md 137.58.87: render(rails=True)'s mask, the rail's op)
         rops.append(((wx + wy, wx), (_spans_of(pix), "post", wx + wy + _key, mk, False, None, (wx, wy))))
     rops.sort(key=lambda r: r[0])
     out, i = [], 0
@@ -9497,6 +9501,9 @@ class Canvas:
         # wave 3: the tile that drew each pixel last, 256 wx + wy (-1 none),
         # kept only for a course with a windmill (the house check, 137.12.3.3)
         self.obuf = [array("i", [-1]) * w for _ in range(h)] if owners else None
+        # SPEC.md 137.58.87: with render(rails=True), 1 where a GUARD RAIL's op drew the pixel last (rflag: the
+        # op being drawn is a rail's), for `art ... behind rails`; None otherwise (nothing kept, nothing spent)
+        self.rbuf, self.rflag = None, 0
         # SPEC.md 137.47.5: with CAST SHADOWS, the geometry each pixel shows: lk 0 none, 1 a top (a plane), 2 a
         # face (vertical); lz its height there, whole px (a face's own, not its top edge's); lo its cell
         self.lwhich = None
@@ -9547,6 +9554,8 @@ class Canvas:
                     tr[a:b] = v if type(v) is array else array("h", v)
                 if orow is not None:
                     orow[a:b] = o1 * n
+                if self.rbuf is not None:
+                    self.rbuf[y][a:b] = (b"\x01" if self.rflag else b"\x00") * n
         if self.lk is not None:
             self._look_fill(sp, owner)
 
@@ -10349,21 +10358,29 @@ def _SE_INK(x, y):
 _SE_INK.run = lambda a, b, y: (bytes((MAG, BLK) if (a + y) & 1 == 0 else (BLK, MAG)) * ((b - a + 1) >> 1))[:b - a]
 
 
-def render(tiles, ops, x0, y0, w, h, owners=False):
+def render(tiles, ops, x0, y0, w, h, owners=False, rails=False):
+    """RAILS (SPEC.md 137.58.87): keep cv.rbuf, the pixels a guard rail drew last"""
     cv = Canvas(w, h, owners)
+    if rails:
+        cv.rbuf = [bytearray(w) for _ in range(h)]
     for sp0, which, s, mk, left, t, (wx, wy) in ops:
         sp = _shift(sp0, y0)
         own = 256 * wx + wy
         cv.lwhich = which
+        if rails:
+            cv.rflag = 1 if which == "post" and getattr(mk, "rail", False) else 0
         if which in ("paint", "tline"):             # wave 3: a mark on what is drawn (137.24.6.1: a TB edge line)
             ink = mk(y0)
             for y, runs in sp.items():
                 row = cv.rows[y]
+                rb = cv.rbuf[y] if rails else None
                 for a, b in runs:
                     for x in range(a, b):
                         c = ink(x, y)
                         if c is not None:
                             row[x] = c
+                            if rb is not None:
+                                rb[x] = 0
             continue
         if which == "post":                         # wave 3: a post, geometry
             ink, top = mk(y0)
@@ -13167,6 +13184,7 @@ FSHOW = 8                     # SPEC.md 137.28.6, the SHOW rule: the most lit ba
 # "good art, not good info", kept for a disk that can afford it.  Light from -x+y, a shadow 1 gu long for each
 # px of height
 SHADOW = False
+RAIL_PX = False               # SPEC.md 137.58.87: keep c.rail_px whatever the arts say (the builder's picture job)
 GAP_DETECT = False            # SPEC.md 137.57: compile_course fills c.gap_faces (the builder's overlay, --gaps)
 _GAP = {"marks": frozenset(), "collect": None}   # (this compile's: the faces `gap` names, and the detector's dict)
 _SHADOW_DYN = frozenset()     # this compile's cells that MOVE or vanish: no shadow on or from them (137.47.5)
@@ -15656,8 +15674,9 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     gmarks = frozenset((c_, sd) for gcs, gsd, _gl in src.gaps for c_ in gcs for sd in gsd)
     gfound = {} if (src.gaps or GAP_DETECT) else None
     _GAP["marks"], _GAP["collect"] = gmarks, gfound
-    try:
-        cv = render(tiles, ops, x0, y0, width, lines, owners)
+    railpx = bool(redges) and (RAIL_PX or any(a_[4] for a_ in src.arts))   # SPEC.md 137.58.87: the rails' mask,
+    try:                                            # only when an art goes behind them (or the builder asks)
+        cv = render(tiles, ops, x0, y0, width, lines, owners, rails=railpx)
     finally:
         _GAP["collect"] = None                      # (the re-renders - a crack's, a bridge's - lay the marks alone)
     for gcs, gsd, gln in src.gaps:                  # SPEC.md 137.57: a `gap` that bands nothing is a mistake
@@ -15666,7 +15685,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                               "(a cell that moves or vanishes takes no band; SPEC.md 137.57)"
                               % (fname, gln, " or ".join(gsd)))
     art_under = {}                                  # SPEC.md 137.58.78: what each art pixel painted over, and
-    for afile, ax, ay, aln in src.arts:              # its ink - the builder paints the art itself, so it can move
+    rbuf = cv.rbuf if railpx and not hack.get("artrail") else None   # (137.58.87; artrail: its red arm, ignored)
+    for afile, ax, ay, aln, abehind in src.arts:      # its ink - the builder paints the art itself, so it can move
         for (x, y), ink in read_bba(os.path.join(COURSE_DIR, afile), fname, aln).items():
             if view is not None:                    # (the title's: the CGA window's pixels, 137.23.2)
                 px, py = 8 * view[1] + ax + x, view[0] + ay + y
@@ -15675,14 +15695,20 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             if not (0 <= px < width and 0 <= py < lines):
                 raise CourseError("%s:%d: art %s's pixel (%d, %d) is off the picture (%d x %d)"
                                   % (fname, aln, afile, x, y, width, lines))
+            if abehind and rbuf is not None and rbuf[py][px]:
+                continue                            # (SPEC.md 137.58.87: a rail's pixel stays the rail's - not art)
             art_under[(px, py)] = (art_under.get((px, py), (cv.rows[py][px],))[0], ink)
             cv.rows[py][px] = ink
+    c_rail_px = cv.rbuf if railpx else None
     if pth is not None:                             # ...its SIGNS (137.22.4.1), each a record and a lane
-        rcv = {ri: render(rtiles[ri], rops[ri], x0, y0, width, lines) for ri in rtiles}
-        for afile, ax, ay, aln in src.arts:          # a map's ART is on every secret route's picture too (137.22.2):
+        rcv = {ri: render(rtiles[ri], rops[ri], x0, y0, width, lines, rails=railpx) for ri in rtiles}
+        for afile, ax, ay, aln, abehind in src.arts:  # a map's ART is on every secret route's picture too (137.22.2):
             for (x, y), ink in read_bba(os.path.join(COURSE_DIR, afile), fname, aln).items():   # the topmost layer
                 for rc_ in rcv.values():            # there as in the picture, so a reveal's difference is the route
-                    rc_.rows[view[0] + ay + y][8 * view[1] + ax + x] = ink     # alone and never un-paints the art
+                    py_, px_ = view[0] + ay + y, 8 * view[1] + ax + x       # alone and never un-paints the art
+                    if abehind and rc_.rbuf is not None and rc_.rbuf[py_][px_] and not hack.get("artrail"):
+                        continue                    # (137.58.87: behind the route's own rails)
+                    rc_.rows[py_][px_] = ink
         for sp_ in path_signs(pth, src, props, cv, rcv, x0, y0, vinfo, fname):
             props.append({"kind": PK_SIGN, "line": sp_["line"], "at": SIGN_AT, "mask": 0, "shift": 0, "seed": 0,
                           "num": sp_["num"], "spec": sp_})
@@ -16834,6 +16860,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.kit_use = {t: list(kidx.get(t) or ()) for t in KIT_TAGS} if kit is not None else None
     c.pic, c.sbuf, c.tbuf = pic, cv.sbuf, cv.tbuf
     c.art_under = art_under                         # SPEC.md 137.58.78: {(x, y): (the pixel under the art, its ink)}
+    c.rail_px = c_rail_px                           # SPEC.md 137.58.87: [bytearray a line] 1 a rail's pixel, or None
     c.ops = ops                             # the drawing, for an owners' render (the visibility audit)
     c.tl_chg = [(next(i_ for i_, q_ in enumerate(props) if q_ is p_), chg_, dq_)   # (SPEC.md 137.32.12: each
                 for p_, chg_, dq_ in tlchg]         # plate's changed pixels and depths, --selfcheck's oracle)
@@ -44243,6 +44270,85 @@ def _sc_guard(X, res):
                     any(want in w for w in caught)))
 
 
+def _art_rail_checks(res, _hack=None):
+    """SPEC.md 137.58.87's checks on item 16's course (_GCRS): a solid art laid over the walkway's back rail with
+    `behind rails` leaves every pixel the rail drew last the rail's and paints the rest; the same art without the
+    option paints the rail; the rails' mask is the rails' own pixels (never one a cell in front covered) and is kept
+    only when an art asks; the grammar's refusals.  _HACK: the red arm's (artrail, the mask ignored)"""
+    import tempfile
+    global COURSE_DIR, RAIL_PX
+    nf = {"no_finish": True}
+    c0 = compile_course(_GCRS, fname="<art behind rails>", _hack=nf)
+    back = {k: v for k, v in c0.redges.items() if k[1] == "y" and k[0][1] == 7}     # the walkway's back rail
+    rail = {}
+    for key in back:
+        rail.update({(x, y + c0.y0): k for (x, y), k in rail_pix(key, back[key], c0.tiles, c0.x0).items()})
+    xs, ys = [x for x, _ in rail], [y for _, y in rail]
+    bx, by, bw, bh = min(xs) - 4, min(ys) - 4, max(xs) - min(xs) + 9, max(ys) - min(ys) + 9
+    box = {(bx + i, by + j) for i in range(bw) for j in range(bh)}
+    old, tmp = COURSE_DIR, tempfile.mkdtemp(prefix="bbart")
+    refused = []
+    try:
+        with open(os.path.join(tmp, "artrail_t.bba"), "w") as f:
+            f.write("# a solid magenta block (SPEC.md 137.58.87's check)\n" + ("2" * bw + "\n") * bh)
+        COURSE_DIR = tmp
+        art = "art artrail_t.bba %d %d" % (bx, by)
+        cb = compile_course(_GCRS + art + " behind rails\n", fname="<art behind rails>", _hack=dict(_hack or {}, **nf))
+        cp = compile_course(_GCRS + art + "\n", fname="<art on top>", _hack=nf)
+        RAIL_PX = True
+        try:
+            cr = compile_course(_GCRS, fname="<art behind rails, the mask kept>", _hack=nf)
+        finally:
+            RAIL_PX = False
+        for bad in (art + " behind\n", art + " behind walls\n", art + " rails behind\n"):
+            try:
+                compile_course(_GCRS + bad, fname="<art refused>", _hack=nf)
+                refused.append(False)
+            except CourseError as e:
+                refused.append("art takes <file.bba> <SX> <SY> [behind rails]" in str(e))
+    finally:
+        COURSE_DIR = old
+        for f_ in os.listdir(tmp):
+            os.remove(os.path.join(tmp, f_))
+        os.rmdir(tmp)
+    m = cb.rail_px
+    mask = {(x, y) for y in range(len(m or ())) for x in range(len(m[y])) if m[y][x]}
+    inbox = mask & box
+    kept = sum(1 for (x, y) in inbox if cb.pic[y][x] == c0.pic[y][x])
+    painted = sum(1 for (x, y) in box - mask if cb.pic[y][x] == MAG)
+    res.append(("art 1 behind rails (SPEC.md 137.58.87): a solid art over the walkway's back rail leaves the %d "
+                "rail pixels under it the rail's (%d kept) and paints the other %d (%d painted); none of the rail's "
+                "pixels is art (c.art_under)" % (len(inbox), kept, len(box - mask), painted),
+                m is not None and len(inbox) > 100 and kept == len(inbox) and painted == len(box - mask)
+                and set(cb.art_under) == box - mask))
+    rpx = rail_pixels(c0)
+    res.append(("art 2 the rails' mask is the rails' own pixels as the picture shows them (%d, every one a rail "
+                "pixel in the rail's ink; %d of the back rail's %d)" % (len(mask), len(mask & set(rail)), len(rail)),
+                bool(mask) and all(p in rpx and cr.pic[p[1]][p[0]] == rpx[p] for p in mask)
+                and len(mask & set(rail)) * 10 >= len(rail) * 9))
+    res.append(("art 3 without the option the art is the topmost layer (all %d pixels of its box painted); with no "
+                "art behind the rails no mask is kept (%s) and keeping it changes no byte of the part (%d bytes)"
+                % (len(box), "none" if c0.rail_px is None else "KEPT", len(c0.cga)),
+                all(cp.pic[y][x] == MAG for (x, y) in box) and c0.rail_px is None and cp.rail_px is None
+                and cr.rail_px is not None and cr.cga == c0.cga and cr.pic == c0.pic))
+    res.append(("art 4 refused: `behind` alone, `behind walls`, `rails behind` (%d of 3)" % sum(refused),
+                refused == [True] * 3))
+
+
+def _sc_art(X, res):
+    """--selfcheck's section `art` (SPEC.md 137.58.87): ART behind the guard rails, and its red arm `artrail`
+    (the rails' mask ignored by the art loop: the rail painted over)"""
+    _art_rail_checks(res)
+    r_ = []
+    try:
+        _art_rail_checks(r_, _hack={"artrail": True})
+    except CourseError as e:
+        r_.append(("compile: %s" % e, False))
+    caught = [w for w, g in r_ if not g]
+    res.append(("art negative control: the rails' mask ignored (artrail) - caught (%s)" % (
+        "; ".join(w[:70] for w in caught) or "NOT CAUGHT"), any(w.startswith("art 1") for w in caught)))
+
+
 # SPEC.md 137.11.4.7's checks: the reach against the ball the model actually flies
 def reach_misses(c, p, run, reach=None, stop=None):
     """step Physics P through RUN (key bytes, or (key, tilt) pairs) on course C -> [(step, cell, z, zlo, zhi,
@@ -46039,7 +46145,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
-             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_teleport")
+             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_teleport", "_sc_art")
 
 
 def _selfcheck(paths, res, skipped, S):
