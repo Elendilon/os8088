@@ -274189,6 +274189,66 @@ and a course with no flag touched yet cannot use it.
   respawns on the flag (6, 9): 1 fall, the goal. RED ARMS: `_NOFALL` as well finds none; the same course
   without `guide` (no last resort at all) finds none.
 
+###### 137.14.7.4.13 A branch is searched as the main route is, and finishes at its own finish (the owner, 2026-12-01)
+
+*"It's stuck again on the part that requires a jump onto the middle of the spring. And then, there is probably
+more broken past that - this VAULT path has never had an autopilot run and I can't see where else it will get
+stuck because I can't get past the first spring."* The owner's KEEP (rubber, `guide`, not in the build) with a
+`branch VAULT` (16 ways) that shares the main route's first 15, the lower spring among them. The MAIN route's
+autopilot finished (3,348 steps, no fall: the spring by 137.14.7.4.11's SPRING HOP); VAULT's stopped at the
+spring.
+
+**Why, MEASURED on the model.** `branch_plan` (item 8, 137.58.50's Autopilot on a branch) searched only the
+first two passes (Hops; holds, waits, leans) and never the LAST RESORTS of 137.14.7.4.10 - .12, which
+`route_plan` searches on a real course: no BRAKE, no SPRING HOP, no fall on a flag. And its search had no WORLD
+CELLS (`rcells`, 137.14.7.4.8: `_plan_search` built them from `c.src.ways` only, and a branch's points are
+`branch_route`'s), which the SPRING HOP and the LEAN steer by - without them the first is never tried and the
+second is the arrows. VAULT's furthest progress was way 10 (34, 39), the ramp's top, the ball off the one-wide
+floor at (32, 40) on the next step (1,165 steps): exactly where 137.14.7.4.11 found the main route's fault.
+
+And past that, once the branch could be searched, a second fault: the search took ANY finish as the route's
+end. With the ways fixed (below), the leg from the door (29, 24) to (41, 24) rolled on across the throne's dais
+into the MAIN goal (`goal rect 41 26 43 28`, exit 0) - "it finishes", 5,038 steps - while the branch's last way
+(41, 19) is the treasury, exit 1.
+
+- **Rule 1: a branch's search has the main route's passes.** `branch_plan` after its first two passes, on a
+  REAL course (`_plan_real`), searches the THIRD and FOURTH (137.14.7.4.10, .12) as `route_plan` does - with
+  the search's world cells made from the branch's way tiles (`branch_route`; `_plan_search`'s `tiles`). A
+  branch the first two passes solve keeps its keys byte for byte (the first two passes are unchanged: no world
+  cells, as before). Red arm `_NOBRLAST`.
+- **Rule 2: a branch finishes at its own finish.** On a branch's search (`_plan_end`, `_plan_early`) a finish
+  counts only on the leg to its LAST way (`pend`, the way's index), and - when that way's cell is a GOAL cell -
+  only at that cell's exit (`pexit`); any other finish ends the try as a fall does (`_plan_leg`; a STAND's
+  approach; the search's own goal test; the arrows' first try in `branch_plan`). A branch that rejoins the main
+  route ends at the main route's last way, so its finish is the main route's. The main route's search is
+  unchanged (it has no `pend`). Red arm `_NOBRGOAL`. `autopilot_run` says the same of the arrows' fallback: a
+  branch's run that reaches another finish is `goal` false, `reason` "elsewhere", its `exit` given, and
+  `bbplay.stuck_note` reads *"it reaches the course's other finish (exit 0), not the branch's"*.
+- **Both in the memo's key** (`_bplan`, with `_NOBRAKE`, `_NOSPRHOP` and `_NOFALL`, which a branch now reads).
+- **MEASURED on the owner's KEEP** (`keep.bbc` of 2026-12-01, the play-only compile, identity 6F33h): VAULT
+  now crosses the spring (the SPRING HOP, flag 5, the spring at step 1,278), the courtyard, the tube's launch
+  (31, 18) to (46, 32), the cross key (35, 34), the vault floor's hourglasses (50, 36) and (50, 37), the pit's
+  teleport to (30, 19) - and stalls at (29, 28) heading for (41, 24) (3,806 steps): the KEEP's DOOR (`prop gate
+  30 24 channel ring`) is shut, because the ring KEY (13, 26) is on the main route after the way the branch
+  leaves it by. That is the COURSE's: VAULT's first point (28, 21) is 4 cells (|dx| + |dy|) from both (25, 22)
+  and (29, 24), and `_branch_ways` takes the first, so the branch leaves before the battlements and the key.
+  With `way 29 24 branch VAULT` as VAULT's first line it leaves at the door instead, after the key; and with
+  the cog hall's four ways (31, 24), (34, 24), (37, 24), (40, 24) before its (41, 24) - the main route's own
+  stands for the two turntables - the planner FINISHES VAULT at the treasury, exit 1: 5,452 steps (99.8 s), no
+  fall, no return. Without the cog hall's ways, rule 2 refuses the throne and no route crosses the hall in one
+  leg (the run stalls at (29, 25)); `_NOBRGOAL` takes the throne.
+- **What does not move**: every shipped course's branch plans (DOWN's, MILL's GLASS, MOON's SHORT and STUN,
+  SUMMIT's GLASS, KEEP's VAULT; each with and without its flags wanted), compared with the tool before the
+  change: the same keys, the same misses. No shipped course's main route is searched differently: `make
+  bonanzadisk` built with the tool before and after, every one of the 48 `bonanza-art/*.BIN` files (the parts,
+  the route demos, the title and the pathway) `cmp`-equal.
+- **`--selfcheck`'s `hopplan`, items 13 and 14** (`_sc_branchplan`): 13, `_ICEPLATE`'s route as a branch -
+  `branch_plan` finds it with the BRAKE (one Grip, no fall); RED ARM `_NOBRLAST`: none. 14, `_BRFINISH` (a
+  corridor down a ramp to exit 0, a spur off it to exit 1, the branch up the spur): the route ends at exit 1;
+  RED ARM `_NOBRGOAL`: a "route" into exit 0.
+- **Not handled**: a branch to a CUP has no goal cell at its last way, so only the leg rule binds there; the
+  planner never adds a way the course leaves out (a key the branch skips is the course's to route).
+
 ##### 137.14.7.5 The association, and the double-click's path
 
 The header gains `OS88_ASSOC16` with `OS88_ASSOC_EXT 'BZR'` and a document

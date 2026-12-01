@@ -230,7 +230,9 @@ def stuck_note(r, step_hz=None):
     wx, wy, ln = route[r["wp"]]
     why = {"fell": "it falls off on the next step", "stalled": "it stalls - no progress for %d steps"
            % B.PLAN_STALL, "timed out": "it times out - %d steps on this leg without reaching the way" % B.PLAN_SEG,
-           "shattered": "the glass ball shatters", None: "the keys run out"}.get(r["reason"], r["reason"])
+           "shattered": "the glass ball shatters", None: "the keys run out",
+           "elsewhere": "it reaches the course's other finish (exit %s), not the branch's (SPEC.md "
+           "137.14.7.4.13)" % r.get("exit")}.get(r["reason"], r["reason"])
     return ("AUTOPILOT STUCK, %s: %s.  Step %d (%.1f s): heading for way %d of %d at (%d, %d), line %d; the ball "
             "at cell (%d, %d); %s" % (where, how, r["step"], r["step"] / step_hz, r["wp"], n - 1, wx, wy, ln,
                                      r["cell"][0], r["cell"][1], why))
