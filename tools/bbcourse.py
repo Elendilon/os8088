@@ -5105,6 +5105,9 @@ def _normal(q, ln):
     return Split(KIND_Q, [n, e, s_, w], ln)
 
 
+_NO_RAILSKIP = [False]                  # a red arm (SPEC.md 137.10.3.1): warn on railed walls and tube bodies again
+
+
 def _wall_shows(t, n, mine, theirs, seen, at):
     """SPEC.md 137.10.3: a WALL record t beside a FLOOR or GOAL record n along their shared line (corner pairs):
     note in SEEN that t touches a floor, and whether its top is above n's at either end of the line - where it is,
@@ -6356,6 +6359,8 @@ def build_tiles(src):
     # above NONE of the floors it shares a line with (an edge, or a split's line inside the cell): sunk under all
     # of them, nothing would show the ball where it stops
     seen = {}
+    open_ = {}                                  # SPEC.md 137.10.3.1: a wall record -> True when the ball can meet it
+    railed = set(getattr(src, "rails", None) or ()) | set(getattr(src, "vrails", None) or ())
     for (wx, wy) in sorted(tiles):
         t = tiles[(wx, wy)]
         for e in ("E", "W", "S", "N"):
@@ -6365,19 +6370,27 @@ def build_tiles(src):
                 continue
             mine = EDGE_CORNERS[e]
             theirs = tuple((m[0] - dx, m[1] - dy) for m in mine)
-            _wall_shows(edge_rec(t, e), edge_rec(n, OPP[e]), mine, theirs, seen, (wx, wy))
+            w_, o_ = edge_rec(t, e), edge_rec(n, OPP[e])
+            _wall_shows(w_, o_, mine, theirs, seen, (wx, wy))
+            if w_ is not None and o_ is not None and w_.kind == KIND_WALL and o_.kind != KIND_WALL \
+                    and (_edge_owner((wx, wy), e) not in railed or _NO_RAILSKIP[0]):
+                open_[id(w_)] = True            # (an edge to a floor with no rail on it: the ball can roll in)
         if isinstance(t, Split):
             for i, j, p0, p1, _k in INNER[t.diag]:
                 for w_, o_ in ((t.halves[i], t.halves[j]), (t.halves[j], t.halves[i])):
                     if w_ is not None and o_ is not None and w_.kind == KIND_WALL and o_.kind != KIND_WALL:
+                        open_[id(w_)] = True    # (a split's inner line takes no rail)
                         k = seen.setdefault(id(w_), [w_, False, (wx, wy)])
                         if _z2(w_, p0) > _z2(o_, p0) or _z2(w_, p1) > _z2(o_, p1):
                             k[1] = True
     # SPEC.md 137.58.62 (the owner, 2026-11-29: "if a wall is 'not above something beside it' then great; that
     # can be valid"): a WARNING, `wall`, not a refusal - the wall is a column at every height either way, and
     # what the rule protected is the picture (nothing shows where the ball stops), never the part or the physics
+    # SPEC.md 137.10.3.1 (the owner, 2026-12-01): no warning for a wall the ball cannot meet - every edge it shares
+    # with a floor carries a guard rail - nor for a tube's own body (a pipe, drawn as one, its `body` the author's)
+    tlines = {tb["line"] for tb in getattr(src, "tubes", ())} if not _NO_RAILSKIP[0] else set()
     for k in sorted(seen.values(), key=lambda k: (k[0].line or 0, k[2])):
-        if not k[1]:
+        if not k[1] and open_.get(id(k[0])) and k[0].line not in tlines:
             _visual("%s:%d: wall (%d, %d) is not above any floor beside it: sunk under every floor it "
                     "touches, nothing shows the ball where it stops - raise it above the floor it walls "
                     "off, or ramp it with a ramp it rails (SPEC.md 137.10.3)" % ((f, k[0].line) + k[2]), kind="wall")
@@ -35066,6 +35079,19 @@ def _w9_checks(res):
         gmsg, gok = str(e), False
     res.append(("2 GUIDE G10, two clocks in one CGA window, is a warning on the clock's line (137.58.75): %s"
                 % gmsg, gok))
+    # SPEC.md 137.10.3.1: a sunk wall the ball cannot meet (a rail on every edge it shares with a floor) is not
+    # warned; the same wall unrailed is, and so is the railed one under the red arm `_NO_RAILSKIP`
+    sw_ = _W9B + "wall rect 4 3 9 4 flat 2\n"
+    got = []
+    for add_, arm in (("", False), ("guard rect 4 4 9 5 side -y\n", False), ("guard rect 4 4 9 5 side -y\n", True)):
+        _NO_RAILSKIP[0] = arm
+        try:
+            c_ = compile_course(sw_ + add_, fname="<a sunk wall>", occluders=False, strict=False)
+            got.append(sum(1 for w_ in c_.warnings if w_["kind"] == "wall"))
+        finally:
+            _NO_RAILSKIP[0] = False
+    res.append(("2 a sunk wall warns unrailed, not with a rail on every floor edge, and does under the red arm "
+                "(137.10.3.1): %s" % got, got[0] > 0 and got[1] == 0 and got[2] > 0))
     # GROUP LANES (SPEC.md 137.32.9): the cap's refusal (a control: the cap lowered under a pair's 12 poses),
     # and every group lane's every pose, read back out of the PART, equal to the overlay of its members' own
     # marks at the poses its class maps give - over the bare picture, in painter's order
