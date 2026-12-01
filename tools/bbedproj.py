@@ -170,6 +170,12 @@ def coord_slots(toks):
         for i, t in enumerate(toks):
             if t == "way":
                 pair(i + 1)
+    elif st == "teleport":                  # SPEC.md 137.59.2: its pads (a cell, or a rect's two corners), its exit
+        pair(2)
+        if toks[4:5] != ["to"]:
+            pair(4)
+        if "to" in toks:
+            pair(toks.index("to") + 1)
     return out
 
 
@@ -1673,6 +1679,9 @@ def analyse(text, fname="<course>"):
         via = [via] if isinstance(via, tuple) and via and isinstance(via[0], int) else list(via or [])
         item("Tube", "tube", a, t["line"], cells=[c for c in (a, b) if c], path=[c for c in [a] + via + [b] if c],
              sub=t.get("sub"))
+    for t in getattr(src, "teleports", ()):     # SPEC.md 137.58.77: its pads and its exit, a line from one to the other
+        item("Teleport", "teleport", t["pads"][0], t["line"], cells=list(t["pads"]) + [t["out"]], pads=list(t["pads"]),
+             exit=t["out"], sub=t.get("sub"))
     for q in src.ckpts:
         item("Flag", "checkpoint", q.get("at"), q["line"])
     for q in src.pads:

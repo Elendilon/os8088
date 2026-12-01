@@ -1348,6 +1348,7 @@ class Source:
         self.gaps = []              # SPEC.md 137.57: [(frozenset of cells, sides, line)], the GAP bands
         self.ball = None            # (material, line); rubber when there is none
         self.tubes = []             # wave 3: [dict], in file order (SPEC.md 137.12.3.3)
+        self.teleports = []         # SPEC.md 137.59: [dict], in file order
         self.props = []             # [dict]: windmill, bumper, platform
         # wave 4 (SPEC.md 137.14.4.1): flags, pads, the cup, springs, par, branches
         self.ckpts = []             # [dict at ball line], in file order (their numbers)
@@ -1801,6 +1802,192 @@ def _parse_tube(toks, where, ln):
         raise CourseError("%s: a DROP's mouth faces %s: it must face +x or +y (a wall shows only those)"
                           % (where, DIR_NAMES[t["dir"]]))
     return t
+
+
+TP_MIN = 24                   # SPEC.md 137.59.3: a teleport's least transit, steps (~0.44 s): a near exit a beat,
+                              # not a pop
+TP_DOT_R = 2.0                # SPEC.md 137.59.6: a pad's mark - a dot this radius in gu, inside the OUT rim's ring
+
+
+def _parse_teleport(toks, where, ln):
+    """teleport keep|launch|drop <wx> <wy> [<x1> <y1>] to <owx> <owy> [out D] [speed <gvx> <gvy> <gvz>]
+    [height <h>] [at <units>]  (SPEC.md 137.59.2): a tube with no path - its PADS the cell or the rectangle (x1, y1
+    past its last cell, as a floor's `rect`), its exit a tube's"""
+    use = "teleport takes keep|launch|drop <wx> <wy> [<x1> <y1>] to <owx> <owy> ..."
+    if len(toks) < 7 or toks[1][1] not in TK_NAMES:
+        raise CourseError("%s: %s" % (where, use))
+    at = (_int(toks[2], where, "wx"), _int(toks[3], where, "wy"))
+    i = 4
+    if toks[i][0] != 'w' or toks[i][1] != "to":
+        b = (_int(toks[4], where, "x1"), _int(toks[5], where, "y1"))
+        i = 6
+    else:
+        b = (at[0] + 1, at[1] + 1)
+    if b[0] <= at[0] or b[1] <= at[1]:
+        raise CourseError("%s: the teleport's pads %d %d %d %d are an empty rectangle (x1, y1 past the last cell)"
+                          % (where, at[0], at[1], b[0], b[1]))
+    if i + 3 > len(toks) or toks[i][0] != 'w' or toks[i][1] != "to":
+        raise CourseError("%s: %s" % (where, use))
+    t = {"line": ln, "sub": TK_NAMES.index(toks[1][1]), "tele": True,
+         "pads": [(x, y) for y in range(at[1], b[1]) for x in range(at[0], b[0])],
+         "out": (_int(toks[i + 1], where, "owx"), _int(toks[i + 2], where, "owy")),
+         "via": [], "dir": None, "speed": None, "height": None, "body": None, "at": None}
+    i += 3
+    while i < len(toks):
+        w = _word(toks, i, where)
+        if w == "out" and i + 2 <= len(toks) and t["dir"] is None:
+            d = _word(toks, i + 1, where)
+            if d not in DIR_NAMES:
+                raise CourseError("%s: out is +x, -x, +y or -y, not %r" % (where, d))
+            t["dir"] = DIR_NAMES.index(d)
+            i += 2
+        elif w == "speed" and i + 4 <= len(toks) and t["speed"] is None:
+            if t["sub"] != TK_LAUNCH:
+                raise CourseError("%s: speed is a LAUNCH teleport's alone" % where)
+            t["speed"] = tuple(_int(toks[i + k], where, "speed") for k in (1, 2, 3))
+            i += 4
+        elif w == "height" and i + 2 <= len(toks) and t["height"] is None:
+            if t["sub"] == TK_KEEP:
+                raise CourseError("%s: height is a DROP's or a LAUNCH's mouth, not a KEEP teleport's" % where)
+            t["height"] = _height2(toks[i + 1], where, rel=True)
+            i += 2
+        elif w == "at" and i + 2 <= len(toks) and t["at"] is None:
+            t["at"] = _height2(toks[i + 1], where)
+            i += 2
+        else:
+            raise CourseError("%s: unknown or repeated teleport clause %r" % (where, w))
+    if t["sub"] == TK_LAUNCH and t["speed"] is None:
+        raise CourseError("%s: a LAUNCH teleport needs its speed <gvx> <gvy> <gvz>" % where)
+    if t["sub"] == TK_DROP and t["height"] is None:
+        raise CourseError("%s: a DROP teleport needs its height <h>" % where)
+    if t["speed"] is not None:
+        gvx, gvy, gvz = t["speed"]
+        if abs(gvx) > VMAXG or abs(gvy) > VMAXG or not 0 <= gvz <= VZMAX:
+            raise CourseError("%s: a LAUNCH speed %s is over the caps (|gvx|, |gvy| <= %d, 0 <= gvz <= %d)"
+                              % (where, t["speed"], VMAXG, VZMAX))
+    if t["height"] is not None and t["height"] < 2:
+        raise CourseError("%s: a %s height under 1 unit" % (where, "DROP" if t["sub"] == TK_DROP else "LAUNCH mouth"))
+    if t["dir"] is None:                        # (the way the ball was going: pads toward OUT, the longer axis)
+        cx = (at[0] + b[0]) / 2.0
+        cy = (at[1] + b[1]) / 2.0
+        dx, dy = t["out"][0] + 0.5 - cx, t["out"][1] + 0.5 - cy
+        t["dir"] = (0 if dx >= 0 else 1) if abs(dx) >= abs(dy) else (2 if dy >= 0 else 3)
+    if t["sub"] == TK_DROP and t["dir"] not in (0, 2):
+        raise CourseError("%s: a DROP's mouth faces %s: it must face +x or +y (a wall shows only those)"
+                          % (where, DIR_NAMES[t["dir"]]))
+    if t["out"] in t["pads"]:
+        raise CourseError("%s: the teleport's exit (%d, %d) is one of its own pads" % ((where,) + t["out"]))
+    return t
+
+
+def lay_teleport_pads(src, tiles):
+    """SPEC.md 137.59.4: a teleport LAYS a pad that is not a floor yet - a VOID cell (a pit's hole) or a FIELD
+    cell (a holeless pit's bottom) - as a FLAT FLOOR, at its `at` height or, without one, at the lowest point the
+    cell or the floors round it meet it at (a pit's bottom), down to a quarter unit; `at` re-lays a FLOOR pad
+    too.  A WALL, a GOAL or a split pad is left for build_props to refuse"""
+    f = getattr(src, "fname", "<course>")
+    for tp in () if _TP_NOLAY else getattr(src, "teleports", ()):
+        pads = set(tp["pads"])
+        for c in tp["pads"]:
+            t = tiles.get(c)
+            if t is not None and not isinstance(t, FieldTile) and not (
+                    type(t) is Tile and t.kind == KIND_FLOOR and tp["at"] is not None):
+                continue
+            if tp["at"] is not None:
+                z = tp["at"]
+            else:
+                lo = []                     # quarter px
+                if isinstance(t, FieldTile):
+                    lo.append(t.hmin)
+                for (dx, dy), edge in (((1, 0), lambda n: [n.h[k][0] for k in range(17)]),
+                                       ((-1, 0), lambda n: [n.h[k][16] for k in range(17)]),
+                                       ((0, 1), lambda n: n.h[0]), ((0, -1), lambda n: n.h[16])):
+                    n_ = (c[0] + dx, c[1] + dy)
+                    n = tiles.get(n_)
+                    if t is not None or n_ in pads or n is None:
+                        continue
+                    if isinstance(n, FieldTile):
+                        lo.append(min(edge(n)))
+                    elif type(n) is Tile and n.kind in (KIND_FLOOR, KIND_GOAL):
+                        a_, b_ = {(1, 0): ((0, 0), (0, 1)), (-1, 0): ((1, 0), (1, 1)), (0, 1): ((0, 0), (1, 0)),
+                                  (0, -1): ((0, 1), (1, 1))}[(dx, dy)]
+                        lo.append(16 * min(n.corner(*a_), n.corner(*b_)))
+                if not lo:
+                    raise CourseError("%s:%d: the teleport's pad (%d, %d) is over nothing, with no floor beside it to "
+                                      "take its height from: say its height with `at <units>` (SPEC.md 137.59.4)"
+                                      % ((f, tp["line"]) + c))
+                q = int(min(lo)) // 8 * 8       # (a quarter unit: 8 quarter px)
+                z = q // 16 if q % 16 == 0 else q / 16.0
+            tiles[c] = Tile(KIND_FLOOR, z, 0, 0, tp["line"])
+
+
+def teleport_props(src, tiles, f, kind, claim):
+    """SPEC.md 137.59.5: each teleport's records - one TUBE record a pad cell (its IN), every one leaving at the
+    same OUT as a tube's exit leaves; the checks of 137.12.3.3 a tube's exit owes, the path's left out"""
+    out = []
+    for tp in getattr(src, "teleports", ()):
+        ln, o, dr = tp["line"], tp["out"], tp["dir"]
+        if kind(o) != KIND_FLOOR:
+            raise CourseError("%s:%d: the teleport's exit (%d, %d) is not a FLOOR%s" % ((f, ln) + o + (
+                flat_why(src, tiles, o),)))
+        for c in tp["pads"]:
+            if kind(c) != KIND_FLOOR:
+                raise CourseError("%s:%d: the teleport's pad (%d, %d) is not a FLOOR%s" % ((f, ln) + c + (
+                    flat_why(src, tiles, c),)))
+        w = (o[0] - DIR_VEC[dr][0], o[1] - DIR_VEC[dr][1])
+        if tube_raised(tp):
+            if kind(w) != KIND_WALL:
+                raise CourseError("%s:%d: a %s teleport's mouth is on the face of the WALL behind its exit along "
+                                  "%s, and (%d, %d) is not a wall" % ((f, ln, "DROP" if tp["sub"] == TK_DROP else
+                                                                       "raised LAUNCH", DIR_NAMES[dr]) + w))
+            if tp["sub"] == TK_LAUNCH and dr not in (0, 2) and tiles[w].z0 < tiles[o].z0 + tp["height"] + 3:
+                raise CourseError("%s:%d: a raised LAUNCH's wall (%d, %d) is too low for its mouth: a taller wall, "
+                                  "or a lower mouth" % ((f, ln) + w))
+        if tp["sub"] == TK_KEEP:
+            _keep_exit_check(f, ln, tiles, o, dr)
+        for k, c in enumerate(tp["pads"]):
+            claim(c, ln, "pad")
+            out.append({"kind": PK_TUBE, "line": ln, "at": c, "sub": tp["sub"], "inn": c, "out": o, "pts": [c, o],
+                        "legs": [dr], "body": [], "dir": dr, "speed": tp["speed"] or (0, 0, 0), "h2": tp["height"],
+                        "mask": 0, "shift": 0, "seed": 0, "eG": 0, "door": None, "closed": (0, 0), "tele": ln,
+                        "tele_first": k == 0})
+    return out
+
+
+def _keep_exit_check(f, ln, tiles, o, dr):
+    """a KEEP exit's next cell along `out` a FLOOR the ball can roll onto (SPEC.md 137.12.3.3)"""
+    nx = (o[0] + DIR_VEC[dr][0], o[1] + DIR_VEC[dr][1])
+    tn, to = tiles.get(nx), tiles[o]
+    if tn is None or tn.kind not in (KIND_FLOOR, KIND_GOAL):
+        raise CourseError("%s:%d: a KEEP exit's next cell (%d, %d) along %s is not a FLOOR"
+                          % (f, ln, nx[0], nx[1], DIR_NAMES[dr]))
+    ea, eb = {0: ((1, 0), (1, 1)), 1: ((0, 0), (0, 1)), 2: ((0, 1), (1, 1)), 3: ((0, 0), (1, 0))}[dr]
+    na, nb = {0: ((0, 0), (0, 1)), 1: ((1, 0), (1, 1)), 2: ((0, 0), (1, 0)), 3: ((0, 1), (1, 1))}[dr]
+    if tn.corner(*na) > to.corner(*ea) + 1 or tn.corner(*nb) > to.corner(*eb) + 1:
+        raise CourseError("%s:%d: a KEEP exit's next cell (%d, %d) is too high to roll onto"
+                          % (f, ln, nx[0], nx[1]))
+
+
+_TP_FAST = False         # SPEC.md 137.59.9: --selfcheck section `teleport`'s red arm - the segment's m halved
+_TP_NOLAY = False        # ...and its other: no pad laid (a pit's hole and bottom stay what the pit made them)
+
+
+def tele_segments(start, zs0, end, ze):
+    """SPEC.md 137.59.3: a teleport's ONE segment, the pad's centre to the exit in a straight line - the tube's
+    m (the ghost inside 3 px and 3 lines a step), at least TP_MIN, and enough that each increment fits its
+    signed word (an exit far off in the world but near on the screen)"""
+    d = max(abs(end[0] - start[0]), abs(end[1] - start[1]), abs(ze - zs0))
+    m0 = max(TP_MIN, -(-256 * d // 32767))
+    sg = _segments([start, end], [zs0, ze])[0]
+    if _TP_FAST:
+        m0 = max(1, sg["m"] // 2)
+        sg["m"] = 0
+    if sg["m"] >= m0:
+        return [sg]
+    m = m0
+    dgx, dgy, dz = end[0] - start[0], end[1] - start[1], ze - zs0
+    inc = tuple(_rnd(256 * v, m) if v >= 0 else -_rnd(-256 * v, m) for v in (dgx, dgy, dz))
+    return [{"m": m, "incx": inc[0], "incy": inc[1], "incz": inc[2], "ex": end[0], "ey": end[1], "ez": ze}]
 
 
 def tube_raised(p):
@@ -4024,6 +4211,8 @@ def _parse_text(text, fname="<course>"):
                                 "gvz": gvz})
         elif st == "tube":
             src.tubes.append(_parse_tube(toks, where, ln))
+        elif st == "teleport":                      # SPEC.md 137.59
+            src.teleports.append(_parse_teleport(toks, where, ln))
         elif st == "prop":
             pp = _parse_prop(toks, where, ln)
             src.props.extend(pp if isinstance(pp, list) else [pp])     # (SPEC.md 137.38: a rect of spikes)
@@ -6141,6 +6330,7 @@ def build_tiles(src):
                                           "(SPEC.md 137.28.3)" % (f, t.line, wx + dx, wy + dy, wx, wy))
         field_seams(tiles, f)
         hump_ends(src, tiles)
+    lay_teleport_pads(src, tiles)           # SPEC.md 137.59.4: a pad over a pit's hole or bottom is laid a floor
     lay_tube_bodies(src, tiles)
     lay_arches(src, tiles)
     lay_seesaws(src, tiles)
@@ -7730,6 +7920,8 @@ def split_anchors(src, tiles, f):
     at += [(r["gate"], r["line"], "a route's gate") for r in src.routes if r.get("gate") is not None]
     for tb in src.tubes:
         at += [(c, tb["line"], "a tube's cell") for c in [tb["inn"]] + tb["via"] + [tb["out"]]]
+    for tp in getattr(src, "teleports", ()):
+        at += [(c, tp["line"], "a teleport's cell") for c in tp["pads"] + [tp["out"]]]
     at += [(q["at"], q["line"], "a %s" % PK_NAMES[q["kind"]]) for q in src.props]
     for cell, ln, what in at:
         if isinstance(tiles.get(tuple(cell)), Split):
@@ -7938,23 +8130,14 @@ def build_props(src, tiles, fname):
                 raise CourseError("%s:%d: a raised LAUNCH's last wall (%d, %d) is too low for its mouth: a "   # wall
                                   "taller wall, or a lower mouth" % (f, ln, body[-1][0], body[-1][1]))   # holds it
         if tb["sub"] == TK_KEEP:
-            o = tb["out"]
-            nx = (o[0] + DIR_VEC[dr][0], o[1] + DIR_VEC[dr][1])
-            tn, to = tiles.get(nx), tiles[o]
-            if tn is None or tn.kind not in (KIND_FLOOR, KIND_GOAL):
-                raise CourseError("%s:%d: a KEEP exit's next cell (%d, %d) along %s is not a FLOOR"
-                                  % (f, ln, nx[0], nx[1], DIR_NAMES[dr]))
-            ea, eb = {0: ((1, 0), (1, 1)), 1: ((0, 0), (0, 1)), 2: ((0, 1), (1, 1)), 3: ((0, 0), (1, 0))}[dr]
-            na, nb = {0: ((0, 0), (0, 1)), 1: ((1, 0), (1, 1)), 2: ((0, 0), (1, 0)), 3: ((0, 1), (1, 1))}[dr]
-            if tn.corner(*na) > to.corner(*ea) + 1 or tn.corner(*nb) > to.corner(*eb) + 1:
-                raise CourseError("%s:%d: a KEEP exit's next cell (%d, %d) is too high to roll onto"
-                                  % (f, ln, nx[0], nx[1]))
+            _keep_exit_check(f, ln, tiles, tb["out"], dr)
         claim(tb["inn"], ln, "IN")
         props.append({"kind": PK_TUBE, "line": ln, "at": tb["inn"], "sub": tb["sub"], "inn": tb["inn"],
                       "out": tb["out"], "pts": pts, "legs": legs, "body": body, "dir": dr,
                       "speed": tb["speed"] or (0, 0, 0), "h2": tb["height"], "mask": 0, "shift": 0, "seed": 0,
                       "eG": 0, "door": None, "closed": (0, 0)})
     tubes_at = {p["inn"]: p for p in props}
+    props += teleport_props(src, tiles, f, kind, claim)     # SPEC.md 137.59: after the tubes (a windmill names a tube)
     nwm = sum(1 for p in src.props if p["kind"] == PK_WINDMILL)
     npl = sum(1 for p in src.props if p["kind"] == PK_PLATFORM)
     iw = ip = 0
@@ -8192,7 +8375,8 @@ def build_props(src, tiles, fname):
                 break
             if not any(f_ is fm for f_, _l in src.uses):
                 raise CourseError("%s:%d: a %s needs the %s family, which the course does not name (`uses %s`, "
-                                  "SPEC.md 137.25.20)" % (f, p_.get("wline", p_["line"]), PK_NAMES[p_["kind"]],
+                                  "SPEC.md 137.25.20)" % (f, p_.get("wline", p_["line"]),
+                                                          "teleport" if p_.get("tele") else PK_NAMES[p_["kind"]],
                                                           fm["name"], fm["name"]))
     once = [p_ for p_ in props if p_["kind"] == K_LIFE and p_.get("ow", 0) & PU_ONCE]
     if len(once) > 1:                               # SPEC.md 137.55: the game keeps ONE bit a pad for it
@@ -8271,6 +8455,11 @@ def build_props(src, tiles, fname):
         z0 = _h4t(tin, u0, v0) / 4.0
         zs = [None] + [int(math.floor(z0 + (zout - z0) * dist[k] / dist[-1] + 0.5)) for k in range(1, len(gpts))]
         zs[-1] = zout
+        if p.get("tele"):                       # SPEC.md 137.59.3: ONE straight segment, the pad to the exit
+            p["gpts"], p["zs"] = [p["start"], gpts[-1]], [_h4t(tin, u0, v0) // 4, zout]
+            p["segs"] = tele_segments(p["start"], p["zs"][0], gpts[-1], zout)
+            p["T"] = sum(s["m"] for s in p["segs"])
+            continue
         # segment 0 starts at IN's floor exactly (24.8): its increments run
         # from there; a fractional IN floor (a ramp's half pixel) is refused
         if zin is None:
@@ -10735,6 +10924,8 @@ def prop_ops(tiles, ops, props, x0):
         if p["kind"] in (PK_TUBE, PK_WINDMILL):
             if p["kind"] == PK_TUBE:
                 for cell, hole in ((p["inn"], True), (p["out"], False)):
+                    if not hole and p.get("tele") and not p.get("tele_first"):    # (SPEC.md 137.59.6: a
+                        continue                    # teleport's OUT drawn once, by its first pad's record)
                     t = tiles[cell]
                     sp0 = _op_spans(ops, cell, "top")
                     wf = _top_world(t, cell[0], cell[1], x0)
@@ -10744,7 +10935,10 @@ def prop_ops(tiles, ops, props, x0):
                             for x in range(a, b):
                                 gx, gy = wf(x, y)
                                 d = math.hypot(gx - (16 * cell[0] + 8), gy - (16 * cell[1] + 8))
-                                if hole and d <= TUBE_HOLE_R:   # round (137.14.20): a disc, a ring
+                                if hole and p.get("tele"):     # SPEC.md 137.59.6: a PAD - a dot in a ring
+                                    if d <= TP_DOT_R or TUBE_RIM_R[0] < d <= TUBE_RIM_R[1]:
+                                        pix[(x, y)] = BLK
+                                elif hole and d <= TUBE_HOLE_R:   # round (137.14.20): a disc, a ring
                                     pix[(x, y)] = BLK
                                 elif not hole and TUBE_RIM_R[0] < d <= TUBE_RIM_R[1]:
                                     pix[(x, y)] = BLK
@@ -10785,7 +10979,7 @@ def prop_ops(tiles, ops, props, x0):
                                 elif d <= PIPE_R[1]:
                                     pix[(x, y)] = BLK
                     add(cell, "top", _paint_op(pix, cell[0] + cell[1], t, cell), True)
-            mo = mouth_of(p, x0)
+            mo = mouth_of(p, x0) if p.get("tele_first", True) else None    # (a teleport's: its first pad's)
             if mo is not None:                      # the EXIT MOUTH: an arch on the face the ball leaves by,
                 w, face, xm, rows, half, sill = mo  # its sill at the exit's height (the owner's preview)
                 sp0 = _op_spans(ops, w, face, slab=True)
@@ -10810,7 +11004,8 @@ def prop_ops(tiles, ops, props, x0):
                 p["mouth"] = (w, face, xm, rows, half, sill)
                 p["mouth_pix"] = pix
                 p["mouth_rim"] = ring
-            if p["kind"] == PK_TUBE and not _NORISER:   # the pipe DOWN a column's face where its path steps
+            if p["kind"] == PK_TUBE and not _NORISER and not p.get("tele"):     # the pipe DOWN a column's face
+                                                                                # where its path steps
                 p["riser"] = tube_riser_pix(tv, ops, p, x0)                     # (SPEC.md 137.12.3.3)
                 for owner, which, pix in p["riser"]:
                     add(owner, which, _paint_op(pix, owner[0] + owner[1], tv[owner], owner), True)
@@ -10891,6 +11086,9 @@ def prop_ops(tiles, ops, props, x0):
                 p["furl"], p["fly"] = _pennants(p, x0)
             if p["kind"] == WD_K:                   # (a flagged blower's squiggles, when it blows steadily)
                 _wind_static(p, tiles, ops, add, x0)
+    for p in props:                                 # (SPEC.md 137.59.6: a teleport's other pads share its OUT's art)
+        if p.get("tele") and not p.get("tele_first"):
+            p["rim_pix"] = next(q["rim_pix"] for q in props if q.get("tele") == p["tele"] and q.get("tele_first"))
     out = []
     for op in ops:
         out.append(op)
@@ -28404,7 +28602,8 @@ def route_lint(c):
                     mat = pads[cc]
     for q in tubes:                                 # 3. a tube's mouth the route never enters
         inn = tuple(q["inn"])
-        if inn in cover:
+        if inn in cover or (q.get("tele") and (not q.get("tele_first") or any(   # (SPEC.md 137.59.7: a teleport's
+                tuple(r["inn"]) in cover for r in tubes if r.get("tele") == q["tele"]))):    # pads one mouth)
             continue
         best = None
         for _name, ways in routes:
@@ -28413,7 +28612,8 @@ def route_lint(c):
                 if best is None or d < best[0]:
                     best = (d, ln, t, ways[i + 1][0])
         if best is not None and best[0] <= LINT_NEAR and not crossed(best[2], best[3]):
-            nm = "windmill" if q["kind"] == PK_WINDMILL else "%s tube" % TK_NAMES[q["sub"]]
+            nm = "windmill" if q["kind"] == PK_WINDMILL else "%s %s" % (TK_NAMES[q["sub"]], "teleport" if q.get(
+                "tele") else "tube")
             warn("mouth", best[1], best[2], "route: the %s of line %d goes in at (%d, %d), and no way sits on that "
                  "cell and no leg crosses it: the autopilot passes %d cell%s from it and never goes in - put a "
                  "way on (%d, %d)" % (nm, q["line"], inn[0], inn[1], best[0], "" if best[0] == 1 else "s",
@@ -33699,6 +33899,8 @@ def _opening_checks(c, res, tag):
                     ctl["norim"] += 1
         if p["kind"] == PK_TUBE:
             for cell, key in ((p["inn"], "hole_pix"), (p["out"], "rim_pix")):
+                if key not in p or (key == "hole_pix" and p.get("tele")):   # (SPEC.md 137.59.6: a pad is no hole;
+                    continue                                                 # a teleport's OUT is its first's)
                 t = c.tiles[cell]
                 marks, drawn = p[key]
                 ink = _top_rim_ink(t)
@@ -43054,7 +43256,8 @@ SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "crosscommit": 48, "
            "compact": 2, "hud": 2, "props": 2, "riser": 2, "clockvis": 1, "demos4": 1, "gap3": 1, "launch": 1, "millroute": 1,
            "seeds": 1, "tables": 1, "title": 1, "av": 40, "wind": 4, "airsafe": 90, "guard": 30, "water": 20, "kit": 12, "arch": 30,
            "spike": 20, "boost": 12, "hump": 30, "gate": 30, "tilt": 20, "tiltbase": 20, "tlocc": 60, "turn": 20, "clockocc": 10, "clockdig": 8, "hopplan": 30,
-           "lift2": 10, "width": 8, "sheets": 120, "blocks": 8, "pipeunder": 170, "pipeover": 200}
+           "lift2": 10, "width": 8, "sheets": 120, "blocks": 8, "pipeunder": 170, "pipeover": 200,
+           "teleport": 60}
 
 
 def _av_floats_want(c):
@@ -43557,6 +43760,174 @@ def _railreach_runs(c):
             m = reach_misses(c, p, run, stop=stop)
             out.append((at, s2, m, set(seen)))
     return out
+
+
+TP_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "bonanza", "courses", "teleport.bbc")
+_TP_PEN = """course TPEN "Pen"
+test
+music fairway
+width 128
+origin 480
+ball rubber
+uses tube
+floor rect 4 3 16 12 flat 6
+floor rect 4 12 16 18 flat 0
+wall rect 3 12 4 19 flat 10
+wall rect 16 12 17 19 flat 10
+wall rect 3 18 17 19 flat 10
+teleport keep 9 15 to 8 5 out +x
+start 5 4
+goal tile 14 4 flat 6
+checkpoint 6 15
+strict
+accept hidden
+way 5 4
+way 14 4
+"""
+_TP_SCENES = (("A", MAT_RUBBER, (6, 6, 200, 0), 160, (19, 5)), ("B", MAT_STEEL, (7, 20, 160, 0), 260, (19, 8)),
+              ("C", MAT_GLASS, (19, 21, 180, 0), 200, (20, 10)))
+
+
+def _tp_course_checks(res, tag="", hack=None):
+    """the TELE course's checks (SPEC.md 137.59.9 items 2 - 5) -> the failures' names (a red arm's want)"""
+    global _TP_FAST, _TP_NOLAY
+    hk = hack or {}
+    bad = []
+    _TP_FAST, _TP_NOLAY = bool(hk.get("fast")), bool(hk.get("nolay"))
+    try:
+        try:
+            c = compile_course(open(TP_SRC).read(), fname=TP_SRC, _hack={"tp": sorted(hk)} if hk else None)
+        except CourseError as e:
+            res.append(("teleport 2%s TELE compiles: %s" % (tag, e), False))
+            return ["compile"]
+    finally:
+        _TP_FAST = _TP_NOLAY = False
+    tps = c.src.teleports
+    recs = [p for p in c.props if p.get("tele")]
+    want = sum(len(tp["pads"]) for tp in tps)
+    one = all(len(p["segs"]) == 1 and (p["segs"][0]["ex"], p["segs"][0]["ey"]) == (16 * p["out"][0] + 8,
+                                                                                     16 * p["out"][1] + 8)
+              and p["segs"][0]["ez"] == p["zexit"] and p["T"] >= TP_MIN for p in recs)
+    fast = []
+    for p in recs:                              # the ghost inside 3 px and 3 lines a step, the snap included
+        sg, (x, y), z = p["segs"][0], p["start"], _h4t(c.tiles[p["inn"]], 8, 8) << 6
+        x, y = x << 8, y << 8
+        b0 = _ghost_bxy(x, y, z)
+        for k in range(sg["m"]):
+            if k == sg["m"] - 1:
+                x, y, z = sg["ex"] << 8, sg["ey"] << 8, sg["ez"] << 8
+            else:
+                x, y, z = x + sg["incx"], y + sg["incy"], z + sg["incz"]
+            b1 = _ghost_bxy(x, y, z)
+            if abs(b1[0] - b0[0]) > 768 or abs(b1[1] - b0[1]) > 768:
+                fast.append(p["inn"])
+                break
+            b0 = b1
+    ok = len(recs) == want and one and not fast
+    if not ok:
+        bad.append("segments")
+    res.append(("teleport 2%s TELE: one TUBE record a pad (%d of %d), each ONE straight segment ending at its OUT's "
+                "centre and exit height, at least %d steps (%s), the ghost inside 3 px and 3 lines a step%s"
+                % (tag, len(recs), want, TP_MIN, ", ".join("%d" % p["T"] for p in recs), " -- too fast at %s"
+                   % fast[:3] if fast else ""), ok))
+    lay = {(10, 20): 0, (11, 21): 0, (22, 20): 0, (23, 21): 0}  # (half units: the pits' lip 2 less 16 px)
+    got = {k: (type(c.tiles.get(k)).__name__, getattr(c.tiles.get(k), "z0", None)) for k in lay}
+    ok = all(g == ("Tile", lay[k]) and c.tiles[k].kind == KIND_FLOOR for k, g in got.items())
+    if not ok:
+        bad.append("laid")
+    res.append(("teleport 3%s a holeless pit's bottom (FIELD cells) and a pit's HOLE (VOID cells) under pads are "
+                "laid FLAT FLOORS at the bowl's bottom, 0 units (%s)" % (tag, got), ok))
+    pix = []
+    for p in recs:                              # the PAD's mark: the centre inked, a dot in a ring - not a hole
+        marks = p["hole_pix"][0]
+        t = c.tiles[p["inn"]]
+        cx, cy = 16 * (p["inn"][0] - p["inn"][1]) + c.x0, 8 * (p["inn"][0] + p["inn"][1]) + 8 - (_h4t(t, 8, 8) >> 2)
+        ring = [(x, y) for (x, y) in marks if abs(x - cx) >= 8]
+        gap = (cx + 4, cy) in marks or (cx - 5, cy) in marks    # (2.8 gu off the centre across: between the two)
+        pix.append(bool(((cx, cy) in marks or (cx - 1, cy) in marks) and ring and not gap))
+    ok = bool(pix) and all(pix)
+    if not ok:
+        bad.append("art")
+    res.append(("teleport 4%s every pad is drawn a DOT in a RING (its centre inked, the ring at the OUT rim's radii, "
+                "nothing between): %d of %d" % (tag, sum(pix), len(pix)), ok))
+    outs = []
+    for nm, mat, (wx, wy, gvx, gvy), n, ex in _TP_SCENES:   # the model through each pad, on its exit's platform
+        q = Physics(c, play=True, mat=mat)
+        q.poke(wx, wy, gvx, gvy)
+        for _ in range(n):
+            q.step(0)
+        cap = [e for e in q.events if e[0] == "capture"]
+        o = cap and (q.props[cap[0][2]]["segs"][-1]["ex"] >> 4, q.props[cap[0][2]]["segs"][-1]["ey"] >> 4)
+        outs.append((nm, bool(cap and o == ex and not q.nfall and (q.gz >> 8) >= 48), q.gx >> 12, q.gy >> 12,
+                     q.gz >> 8))
+    ok = all(o[1] for o in outs)
+    if not ok:
+        bad.append("model")
+    res.append(("teleport 5%s the model rolls into each pad, is captured, and leaves at its OUT onto the platform 4 "
+                "units up (%s)" % (tag, "; ".join("%s %s (%d, %d) z %d" % (o[0], "ok" if o[1] else "MISSED", o[2],
+                                                                            o[3], o[4]) for o in outs)), ok))
+    return bad
+
+
+def _sc_teleport(X, res):
+    """--selfcheck's section `teleport` (SPEC.md 137.59.9): the grammar's refusals, the TELE course (records,
+    segments, the laid pads, the art, the model through each pad, the autopilot through one), NO TRAP across a pad
+    out of a walled pen, and the red arms"""
+    T = open(TP_SRC).read()
+    A = "teleport keep    8  6 10  7 to 19  5 out +x\n"
+    for what, text, want in (
+            ("a pad on a WALL", T.replace(A, A + "wall tile 12 12 flat 4\nteleport keep 12 12 to 19 6 out +x\n"),
+             "pad (12, 12) is not a FLOOR"),
+            ("an exit off the floor", T.replace(A, "teleport keep 8 6 10 7 to 40 40 out +x\n"), "is not a FLOOR"),
+            ("an exit on its own pad", T.replace(A, "teleport keep 8 6 10 7 to 9 6\n"), "one of its own pads"),
+            ("an empty rectangle", T.replace(A, "teleport keep 8 6 8 7 to 19 5\n"), "empty rectangle"),
+            ("a launch with no speed", T.replace(A, "teleport launch 8 6 10 7 to 19 5\n"), "needs its speed"),
+            ("a drop's mouth facing -x", T.replace(A, "teleport drop 8 6 10 7 to 19 5 out -x height 2\n"),
+             "must face +x or +y"),
+            ("a drop with no wall behind its exit", T.replace(A, "teleport drop 8 6 10 7 to 21 5 out +x height 2\n"),
+             "is not a wall"),
+            ("a KEEP exit at a wall", T.replace(A, "wall tile 21 5 flat 10\nteleport keep 8 6 10 7 to 20 5 out +x\n"),
+             "is not a FLOOR"),
+            ("a pad over nothing with no `at`", T.replace(A, A + "teleport keep 40 40 to 19 6 out +x\n"),
+             "with `at <units>`"),
+            ("two pads on one cell", T.replace(A, A + "teleport keep 8 6 to 19 6 out +x\n"), "already belongs"),
+            ("no `uses tube`", T.replace("uses   tube", "#"), "needs the tube family")):
+        try:
+            compile_course(text, fname="<%s>" % what, occluders=False)
+            fired, msg = False, "compiled"
+        except CourseError as e:
+            fired, msg = want in str(e), str(e)
+        res.append(("teleport 1 refused (137.59.2): %s%s" % (what, "" if fired else " -- got: " + msg[:200]), fired))
+    try:
+        c = compile_course(T.replace(A, A.rstrip("\n") + " at 3\n"), fname="<at>", occluders=False)
+        ok, msg = all(c.tiles[(x, 6)].z0 == 6 for x in (8, 9)), "z0 %s" % [c.tiles[(x, 6)].z0 for x in (8, 9)]
+    except CourseError as e:
+        ok, msg = False, str(e)
+    res.append(("teleport 1 `at 3` re-lays a FLOOR pad at 3 units (%s)" % msg, ok))
+    _tp_course_checks(res)
+    c = compile_course(T, fname=TP_SRC)
+    r = autopilot_run(c)
+    res.append(("teleport 6 the autopilot plays TELE's route through pad A to the goal (%s, %s, step %s)" % (
+        "goal" if r["goal"] else "NO GOAL", r["reason"], r["step"]), bool(r["goal"])))
+    for what, text in (("with the pen's teleport", _TP_PEN), ("WITHOUT it (the negative control: a `notrap` "
+                                                               "warning, refused under `strict`)",
+                                                               _TP_PEN.replace("teleport keep 9 15 to 8 5 out +x\n",
+                                                                               "").replace("uses tube\n", ""))):
+        try:
+            compile_course(text, fname="<pen>")
+            got = "compiled"
+        except CourseError as e:
+            got = str(e)
+        ok = (got == "compiled") if what.startswith("with ") else "NO TRAP" in got
+        res.append(("teleport 7 NO TRAP from a flag in a walled pen %s: %s" % (what, got[:160]), ok))
+    for what, hack, want in (("the segment's steps halved (a ghost faster than the camera)", {"fast": 1},
+                              "segments"),
+                             ("no pad laid (a pit's hole and bottom left as the pit made them)", {"nolay": 1},
+                              "compile")):
+        r_ = []
+        caught = _tp_course_checks(r_, " (red)", hack)
+        res.append(("teleport 8 negative control: %s - caught (%s)" % (what, ", ".join(caught) or "NOT CAUGHT"),
+                    want in caught))
 
 
 def _sc_reachpath(X, res):
@@ -45070,7 +45441,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
-             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath")
+             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_teleport")
 
 
 def _selfcheck(paths, res, skipped, S):

@@ -304628,3 +304628,189 @@ was invalid."* The compiler's half is 137.28.11 (`pit rect`, the hole, depths la
   to 5 x 2 and its middle dragged; Height typed; an old pit and an old ridge converted with one click; a hump
   refused on a pit's cell still drawn, selected and dragged clear. `tests/unit/t_bbedit.py` and
   `tools/bbedlayout.py` unchanged in what they hold.
+
+#### 137.58.77 Teleports in the builder (the owner, 2026-12-01)
+
+The builder's side of 137.59. **Teleport pad** is on the palette's *Launch* list, a RECT part: drag the pad
+cells (one cell, a row, a pit's bottom or its hole) and Add. The statement is written with the area as its pads
+(one cell: no rectangle) and a first guess at its exit - the nearest flat floor at least 2 cells off the pads,
+the highest of the nearest - and **the pick is armed**: the message says *click the floor the ball should come
+out on*, and the next click on the course (Plan or Iso) writes that cell after `to` (one undo step). The
+inspector shows the pads' corners and the exit as coordinates (*Pad* / *Pads from*, *Pads to (past)*, *Exit*),
+a **Pick the exit on the course** button that arms the same click again, and bbedopts' rows: *Comes out*
+(keep, launch, drop - a change of kind writes the clauses that kind owes and takes out the others: a launch's
+`speed`, a drop's `height` and a `+x` or `+y` `out`), *Leaves along* (`out`; blank: from the pads toward the
+exit), *Launch speed* (three numbers, the table's new `triple` type), *Mouth height* (`height`) and *Pad height*
+(`at`). The Plan rings the pads (lilac; yellow selected) and draws a dashed arrow from them to the exit; the
+item's glyph is a bullseye. Moving a teleport moves its pads and its exit together (`coord_slots`).
+
+- **The check.** `tests/unit/t_bbedit.py`'s `teleport_check`: the palette's add over TELE's holeless
+  pit's bottom writes `teleport keep 10 20 12 22 to ...` with the pick armed; a click at (19, 8) writes the exit
+  there and disarms it; the course then compiles; a one-cell add writes no rectangle. The options table's
+  samples (`OPT_FULL`, `OPT_BARE`) hold every row's round trip.
+
+### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
+
+The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
+needing to be a tube path inbetween (the end plan here is a pit with a teleport pad in the bottom, taking them back
+out of the 'dungeon' in the keep, to the top)."* (This section is placed at the end of 137, after 137.58's
+subsections, because those keep being appended at the end of the file.)
+
+#### 137.59.1 The decision: a TUBE record, so the exit is a tube's exit and the guest does not change
+
+A teleport is a TUBE (137.12.6.1) whose path is not drawn and not walled: **one ordinary tube record for each
+pad cell** (kind 1, its IN the pad), all leaving at one OUT, each with **ONE segment** running in a straight line
+from the pad's centre to the exit. Everything the record already means is what a teleport needs: the capture
+(137.12.6.5 step 4's DRAIN, through the TUBE family's part), the hidden transit, the camera's pre-aim at the exit
+(`bz_lexit`, 137.17.6.2) and GLIDE's re-centring while `bz_tube` is set, the exit itself - KEEP, LAUNCH, DROP
+and a raised LAUNCH exactly as a tube's - and the window's refill round OUT. A segment may run in any direction
+in x, y and z (its increments are three signed words), so nothing in the record or the guest knew a tube's
+legs were along an axis.
+
+| | the cost |
+|---|---|
+| **guest** | **0 bytes**: no instruction of the package or of any family part changes. `bonanza.bin` and every `bzf-*.bin` are byte-identical to the tree before (MEASURED, 137.59.10) |
+| **identity** | no `PHYS_REV` or family `rev` moves - the physics a record means is unchanged; a course with no `teleport` compiles byte for byte as before |
+| **a course** | **48 bytes a pad cell** in the part's tail (a 32-byte record and a 16-byte segment) and the picture's blocks for its marks; NPROP counts each pad (255 a course, 137.19.10) |
+
+**Why a record a pad and not one record for an area**: the engine finds a cell's prop by its ANCHOR
+(`bz_owner`'s binary search of `bz_okey`, 137.19.10) and the drain asks only the window centre's owner, so an
+area would need a new lookup in the resident engine. A record a cell is the format as it is, and a 2 x 2 pad is
+192 bytes of one course's part - the trade the byte rule asks for: no resident byte, a few part bytes where a
+course uses it.
+
+#### 137.59.2 The grammar
+
+    teleport keep|launch|drop <wx> <wy> [<x1> <y1>] to <owx> <owy> [out +x|-x|+y|-y]
+             speed <gvx> <gvy> <gvz>        launch only, and required (137.12.3.3's caps)
+             height <h>                     drop: required; launch: optional - the MOUTH's height over OUT's floor
+             at <units>                     the pads' height: they are laid a flat floor there (137.59.4)
+
+The PADS are the cell, or the rectangle `wx .. x1 - 1` by `wy .. y1 - 1` (as a floor's `rect`: `x1`, `y1` past
+its last cell). `(owx, owy)` is OUT. Clauses in any order after `to`; each at most once. **`out`** defaults to
+the way the ball was going: from the pads' centre toward OUT, along the longer axis (`+x` on a tie). **`uses
+tube`**: a teleport is the TUBE family's (137.25.20), and a course naming none is refused in its words (*a
+teleport needs the tube family*).
+
+**Refused**, each at its line, in plain words: an empty rectangle; OUT one of its own pads; a pad or OUT that is
+not a FLOOR after the pads are laid (the message says what the cell is, `flat_why`); a pad another prop's cell
+already holds (one prop a cell, 137.12.3.2); a launch with no `speed` or over the caps; a drop with no `height`;
+a `height` under 1 unit; a drop whose mouth faces `-x` or `-y`; a drop or raised launch whose cell BEHIND OUT
+along `out` is not a WALL (its mouth is on that wall's face - a tube lays that wall, a teleport has none to lay,
+so the author's wall is the face) or whose mouth is not wholly on it (137.12.3.3's MouthFit, naming the height
+that fits); a KEEP exit whose next cell along `out` is not a floor the ball can roll onto (137.12.3.3's check, one
+function now for both); a pad over nothing with no floor beside it to take a height from and no `at`. A split
+cell as a pad or OUT is refused as every centre-standing statement is (137.24.4). The exits are proved by the
+model for every ball as a tube's are (137.12.3.3): a LAUNCH's or DROP's landing must be a floor.
+
+#### 137.59.3 What the ball does: captured, a hidden transit, a tube's exit
+
+- **Touched** is the tube's DRAIN, unchanged: the ball's CENTRE in a pad cell after the step's move, grounded -
+  or airborne with `z` at most the pad's floor + `BZ_CLIMB` (so a ball bouncing on a pad is taken on its first
+  low bounce, and a ball flying over one is not). The footprint alone on the pad does not take it: the pad is a
+  cell, and a ball rolling past its edge is not in it.
+- **In between**: the ball is HIDDEN (no sprite, no shadow) while a ghost moves from the pad's centre to the exit
+  in a straight line - one segment, its `m` the least that keeps the ghost inside the ball's own screen speed
+  (3 px and 3 lines a step, `_segments`' rule), and **at least `TP_MIN` (24) steps, 0.44 s at 54.62 steps a
+  second**, and enough that each increment fits its signed word (an exit far off in the world but near on the
+  screen). The camera pans to the exit from the capture (the pre-aim), at the speed it follows a fast ball, so
+  **the transit is exactly as long as the camera needs to arrive**: no cut, no pop. A near exit still takes the
+  quarter second and the capture's sound (the tube's, 137.20), so it reads as a teleport and not a glitch.
+  TELE's three take 48 - 120 steps (0.9 - 2.2 s).
+- **The exit** is the record's sub-kind, as a tube's (137.12.6.1): KEEP grounded at OUT's centre moving along
+  `out` at `max(s_in, BZ_TMIN)` (the entry speed kept); LAUNCH airborne at the record's velocity, from OUT's floor
+  or a raised mouth; DROP airborne out of a mouth, falling. A blocked exit is what the KEEP check and the exits'
+  model proof already refuse.
+
+**Respawn and checkpoints**: nothing new. A capture is not a fall; a ball that respawns does so at its flag or
+SAFE cell as ever (`bz_tube` is cleared by a respawn, 137.12.6.6). **NO TRAP and the reach** run the model, which
+captures and exits through a teleport's record as through a tube's, so a FLAG in a walled dungeon whose only way
+out is a pad passes NO TRAP, and the same flag with the teleport taken away is its `notrap` warning (137.59.9
+item 7). **The route and the autopilot**: a `way` on a pad is followed into it and the next way is past the exit;
+the route lint's *mouth* warning (137.58.49) treats a teleport's pads as one mouth, named *keep teleport*.
+**Demos**: a demo is the model's keys; no shipped course has a teleport, so no demo moves.
+
+#### 137.59.4 A pad over a pit: the pads are LAID
+
+The end plan's pad is at a pit's bottom, and a FIELD cell carries no prop (137.28.3) - the drain's touch test
+reads the centre cell's planar floor (`bz_h4`), which a FIELD cell does not have. So **a teleport LAYS its pads**,
+after every chute, pit, hump and water and before the tubes' bodies (`lay_teleport_pads`): a pad that is VOID (a
+pit's HOLE) or a FIELD cell (a holeless pit's bottom) becomes a **FLAT FLOOR**, at `at <units>` when given, else
+at the lowest point the cell or the floors round it meet it at - a FIELD cell's own lowest point, or, for a VOID
+cell, the lowest point of each edge it shares with a FIELD cell or a floor outside the pads - rounded down to a
+quarter unit. `at` re-lays a FLOOR pad too. A pit's hole is then a flat floor at the bowl's bottom (radius 3,
+16 px: its edge midpoints meet the bowl exactly, its corners 0.7 px under it), and a holeless pit's four bottom
+cells a flat floor at its centre's depth (a recess of up to 3.5 px under the bowl round it at a cell's far
+corner, under `BZ_CLIMB`). The cells round them stay the pit's: no table, seam or FIELD rule changes (a FIELD
+cell beside a FLOOR is 137.28.5.3's ordinary case). A ball rolling down into the bowl lands on the pad and is
+taken on the step its centre is in it.
+
+#### 137.59.5 The records and the compiler
+
+`teleport_props` (after the tubes, so a windmill can never name a teleport): one `PK_TUBE` record a pad, in pad
+order (rows, then columns), carrying `tele` (its line) and `tele_first` (the first pad: it draws OUT). Its `pts`
+are `[pad, OUT]`, its `body` empty, its `legs` `[out]`. The segment loop gives a teleport `tele_segments`
+(137.59.3) and none of a tube's leg arithmetic; a pad on a ramp is admitted (the ghost starts at the capture's
+quarter-pixel floor and the segment's END is exact, so no whole-pixel IN is owed). The family check names the
+teleport (*a teleport needs the tube family*). `split_anchors` holds its pads and OUT to 137.24.4.
+
+#### 137.59.6 The picture
+
+A pad is drawn on its top as **a DOT in a RING** - the OUT rim's ring (4.5 - 6.5 gu) and a dot of 2 gu at the
+centre, black, with a solid rim on a patterned top (137.14.20) - so it reads apart from a tube's IN (a solid
+disc) and its OUT (a ring with a chevron), on the CGA and on the Hercules (both cards' parts are built from the
+one picture). OUT is a tube's OUT (the rim and the chevron along `out`), drawn ONCE, by the first pad's record;
+a drop's or raised launch's mouth is drawn once on its wall's face. No pipe, no riser, no body: a teleport adds
+no wall and draws nothing between.
+
+#### 137.59.7 Memory and disk
+
+**Resident: 0 bytes. Family part: 0 bytes.** Per course: **48 part bytes a pad cell** plus the marks' blocks
+(MEASURED on TELE, 137.59.10). On disk the part is packed as every course part. Nothing reaches `bz_nprop`'s
+arrays but the records themselves (255 props a course).
+
+#### 137.59.8 kern_mega, kern_small, VGA
+
+Nothing: no guest code changes, so every kernel and both arms run a teleport as they run a tube. The VGA arm
+draws the course's picture from the same ops.
+
+#### 137.59.9 The checks
+
+- **`--selfcheck` section `teleport`**: item 1 every refusal of 137.59.2 at its line, and `at 3` re-laying a
+  FLOOR pad; item 2 TELE's records - one a pad, ONE segment each ending at its OUT's centre and exit height, at
+  least `TP_MIN` steps, the ghost inside 3 px and 3 lines every step; item 3 the pits' pads laid flat floors at
+  the bowl's bottom; item 4 every pad drawn a dot in a ring (the centre inked, nothing at 2.8 gu); item 5 the
+  model through each pad (A on the flat, B down a holeless pit's side, C into a pit's hole) captured and out on
+  the platform 4 units up; item 6 the autopilot plays TELE's route through pad A to the goal; item 7 NO TRAP from
+  a flag in a walled pen (`_TP_PEN`, `strict`): it compiles with the pen's teleport and is a `notrap` refusal
+  without it; item 8 the red arms - the segment's steps halved (caught: the ghost outruns the camera) and no pad
+  laid (caught: the compile refuses the pit's cells as pads).
+- **Guest against model, under unicorn**: `tests/bonanza_phys.py --teleport` (and in `--check`'s host half,
+  `tp_host`) plays TELE's three scenes (`TP_SCENES`) on the build's own package and TUBE part, the course compiled
+  from its source as MAGNETS' is: equal to `bbcourse.Physics` at EVERY step, each scene captured by a pad and out
+  at its OUT. Its red arm `tpend` (the segment END's `gx` never written, `fam/bztube.inc` patched) parts from the
+  model on the step the transit ends.
+- **TELE** (`apps/bonanza/courses/teleport.bbc`) is a `test` course in no build list (137.54): the section and the
+  unicorn scenes compile it from its file.
+
+#### 137.59.10 MEASURED (2026-12-01, against `f9352f320`)
+
+- **The shipped build is byte-identical**: `make bonanzadisk` at `f9352f320` and on this branch (one commit
+  count, uncommitted, so one build number) - all 69 files of `build/bonanza-art` (every `BZ<K>.BIN`, the demos,
+  the inc files), `build/bonanza.bin` and every `build/bzf-*.bin` compare equal. Resident and family-part cost:
+  **0 bytes**; no identity, `PHYS_REV` or family `rev` moved; no shipped course or demo changed.
+- **A teleport's part bytes**: TELE's teleport A (two pads on the flat, one OUT) costs **160 bytes** of the
+  course's part (37,165 without it, 37,325 with): 2 x 48 for its records and segments and 4 picture blocks (64
+  bytes) for its two pads' marks and its OUT's rim and chevron. TELE has ten pad records in all.
+- **The transits**: TELE's pads take 48 - 120 steps to their exits (0.9 - 2.2 s; `TP_MIN` 24 never binds there).
+- **Guest = model** at every step of the three unicorn scenes (160, 260 and 200 steps); the red arm `tpend`
+  parts at step 157 (`gx` 79,616 against the model's 79,872).
+
+#### 137.59.11 Not done, and open
+
+- **No shipped course has a teleport**: KEEP's dungeon is the owner's to lay (`pit ... hole none` from the other
+  round, or `hole 0`, with a `teleport` on its bottom).
+- **MartyPC**: no boot was taken to look at a teleport on the glass; the picture is the host renderer's and the
+  physics unicorn's. A soak row for it is the lead's to add (the scenes are `tp_host`'s, ready for the glass row).
+- **One OUT a statement**: two pad areas to one exit are two statements naming the same OUT (allowed; OUT is not
+  claimed), each drawing its rim - the second rim's ops are the first's again.

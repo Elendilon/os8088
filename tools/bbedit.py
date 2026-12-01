@@ -108,6 +108,9 @@ PALETTE = [
         ("Tube (keep)", "cell", "tube keep {x} {y} {x3} {y}", "In one mouth, out the other (body in a wall)"),
         ("Tube (launch)", "cell", "tube launch {x} {y} {x3} {y} speed 192 0 300", "Fires the ball out"),
         ("Tube (drop)", "cell", "tube drop {x} {y} {x3} {y} out +x height 3", "Drops the ball out"),
+        ("Teleport pad", "rect", "teleport keep {x0} {y0} {x1} {y1} to {x3} {y}", "Touch it and the ball comes "
+         "out of a tube exit anywhere, no pipe between: select its pad cells (a pit's bottom or hole works), then "
+         "click the floor it comes out on"),
         ("Boost pad", "cell", "prop boost {x} {y} face +x", "A shove the way its arrows point"),
         ("Blower", "cell", "prop blower {x} {y} face +y region {x} {y1b} {x4} {y3} strength 8", "A fan over a region"),
         ("Magnet", "cell", "prop magnet {x} {y} face -x range 4 strength 48", "Pulls the ball in"),
@@ -162,7 +165,7 @@ GLYPH = {"Windmill": "W", "Bumper": "B", "Lift": "L", "Turntable": "T", "Start":
          "Flag": "F", "Ball pad": "P", "Cup": "U", "Clock": "C", "Tube": "", "Spring": "Sp", "Boost": "»",
          "Blower": "~", "Magnet": "M", "Spikes": "^", "Pop-up spikes": "^", "Membrane": "=", "Cracked floor": "x",
          "Glass path": "g", "Hourglass": "H", "Speed": ">", "Jump": "J", "Life": "♥", "Gate": "G", "Pressure plate": "_",
-         "Key": "K", "Bridge": "#", "Seesaw": "/", "Probe": "?"}
+         "Key": "K", "Bridge": "#", "Seesaw": "/", "Probe": "?", "Teleport": "\u25ce"}
 
 # SPEC.md 137.58.53: the Piece row's words. A piece's button shows its triangle AS THE PLAN DRAWS IT
 # (bbedproj.PIECE_POLY: x right, y down) beside the grammar's name for it, a half named by the side of the SCREEN
@@ -2359,6 +2362,8 @@ class App(object):
             code = " ".join(t_)
             if " out +x" in code and best[2:] == (0, 1):
                 code = code.replace(" out +x", " out +y")
+        if code.startswith("teleport "):        # SPEC.md 137.58.77: its pads the area, its exit a guess until clicked
+            code = self._tp_code(code, a, (x0, y0, x1, y1))
         kind = code.split()[0]
         ground = []
         if name in self.ON_GROUND and (x0, y0) not in a["cells"]:
@@ -2383,8 +2388,54 @@ class App(object):
             self.select(ln)
             self._msg("Added %s%s (line %d). Edit it on the right; Ctrl+Z takes it back." % (
                 name.lower(), " with floor under it" if ground else "", ln))
+            if kind == "teleport":
+                self.tp_pick_exit(ln)
             if self._is_path_part(it):         # a tube or a chute: drafted further on the Shapes tab
                 self._show_shape(ln)
+
+    # -- teleports (SPEC.md 137.58.77) --------------------------------------------
+    def _tp_code(self, code, a, area):
+        """a new teleport's statement: its pads the area (one cell: no rectangle), its exit a first guess - the
+        nearest flat floor outside the pads, the highest of the nearest - until the author clicks one"""
+        x0, y0, x1, y1 = area
+        t_ = code.split()
+        if (x0, y0) == (x1, y1):
+            del t_[4:6]
+        pads = {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
+        best = None
+        for (x, y), d in a["cells"].items():
+            if (x, y) in pads or d["kind"] != "floor" or d["slope"] != (0, 0) or d.get("pieces"):
+                continue
+            r = max(abs(x - min(max(x, x0), x1)), abs(y - min(max(y, y0), y1)))
+            k = (r < 2, r, -d["h"], x, y)       # (2 cells off at least: not a step off the pad)
+            if best is None or k < best[0]:
+                best = (k, x, y)
+        ex, ey = (best[1], best[2]) if best else (x1 + 3, y0)
+        i = t_.index("to")
+        t_[i + 1:i + 3] = [str(ex), str(ey)]
+        return " ".join(t_)
+
+    def tp_pick_exit(self, line):
+        """the next click on the course names teleport LINE's exit"""
+        self.tp_pick = line
+        self._msg("Click the floor the ball should come out on (the teleport on line %d), or set Exit on the right"
+                  % line)
+
+    def _tp_set_exit(self, cell):
+        line, self.tp_pick = self.tp_pick, None
+        try:
+            st = self.doc.statement(line)
+        except E.EditError:
+            return
+        t_ = list(st.toks)
+        if st.kind != "teleport" or "to" not in t_:
+            return
+        i = t_.index("to")
+        t_[i + 1:i + 3] = [str(cell[0]), str(cell[1])]
+        if self._edit(self.doc.set_statement, line, E.join_tokens(t_), label="a teleport's exit") is not None:
+            self.select(line)
+            self._msg("The teleport on line %d now comes out at (%d, %d). Ctrl+Z takes it back." % (
+                line, cell[0], cell[1]))
 
     # -- selection and the inspector ---------------------------------------------
     def select(self, line, scroll=False, add=False):
@@ -2593,6 +2644,8 @@ class App(object):
             names = {1: ["At"], 2: ["From", "To"]}.get(len(pairs), ["Point %d" % (k + 1) for k in range(len(pairs))])
             if st.kind == "tube":
                 names = ["In", "Out"] + ["Via"] * 4
+            if st.kind == "teleport":           # SPEC.md 137.58.77
+                names = ["Pad", "Exit"] if len(pairs) == 2 else ["Pads from", "Pads to (past)", "Exit"]
             if "region" in st.toks and len(pairs) == 3:
                 names = ["At", "Region from", "Region to"]
             for k, pr in enumerate(pairs[:6]):
@@ -2611,6 +2664,10 @@ class App(object):
                 row=row, column=0, columnspan=2, sticky="w")
             row += 1
         row = self._slope_rows(st, body, row)
+        if st.kind == "teleport":
+            ttk.Button(body, text="Pick the exit on the course", command=lambda l_=st.line: self.tp_pick_exit(l_)).grid(
+                row=row, column=0, columnspan=2, sticky="w", pady=(2, 4))
+            row += 1
         if st.kind == "seesaw":
             row = self._seesaw_rows(st, body, row)
         if st.kind == "way":
@@ -3718,20 +3775,20 @@ class App(object):
                     ttk.Checkbutton(fr, text=d, variable=vs[d], command=lambda o=o, vs=vs: self.set_option(
                         ln, o, {d_ for d_, b in vs.items() if b.get()})).pack(side="left")
                 v = vs
-            elif k == "pair":
-                a_, b_ = (cur.split() + ["", ""])[:2] if cur else ("", "")
-                va, vb = tk.StringVar(value=a_), tk.StringVar(value=b_)
+            elif k in ("pair", "triple"):                 # (a triple: a teleport's launch speed, 137.58.77)
+                cs = (cur.split() + [""] * o["n"])[:o["n"]] if cur else [""] * o["n"]
+                vv = tuple(tk.StringVar(value=x_) for x_ in cs)
 
-                def setp(o=o, va=va, vb=vb):
-                    x, y = va.get().strip(), vb.get().strip()
-                    if bool(x) == bool(y):
-                        self.set_option(ln, o, ("%s %s" % (x, y)) if x else "")
-                for var in (va, vb):
+                def setp(o=o, vv=vv):
+                    xs = [q.get().strip() for q in vv]
+                    if all(xs) or not any(xs):
+                        self.set_option(ln, o, " ".join(xs) if xs[0] else "")
+                for var in vv:
                     sp = ttk.Spinbox(fr, from_=o["lo"], to=o["hi"], increment=o["inc"], width=5, textvariable=var,
                                      command=setp)
                     sp.pack(side="left", padx=(0, 2))
                     sp.bind("<Return>", lambda e, f=setp: f())
-                v = (va, vb)
+                v = vv
             else:                                           # num, name
                 v = tk.StringVar(value=cur or "")
                 if k == "num":
@@ -4862,6 +4919,16 @@ class App(object):
                 if len(pts) >= 4:
                     c.create_line(*pts, fill="#111", width=max(3, s / 3), capstyle="round", joinstyle="round")
                     c.create_line(*pts, fill="#9fd3ff", width=max(2, s / 5), capstyle="round", joinstyle="round")
+            if it["kind"] == "teleport" and it.get("pads"):     # SPEC.md 137.58.77: its pads ringed, and a dashed
+                xs_ = [x for x, _y in it["pads"]]               # line from them to its exit (no pipe between)
+                ys_ = [y for _x, y in it["pads"]]
+                sel_ = it["line"] == self.sel or it["line"] in self.sels
+                p0, p1 = self._cpx(min(xs_), min(ys_)), self._cpx(max(xs_) + 1, max(ys_) + 1)
+                c.create_rectangle(p0[0] + 2, p0[1] + 2, p1[0] - 2, p1[1] - 2, outline="#ffd54f" if sel_ else
+                                   "#c58bff", width=2)
+                a0 = self._cpx((min(xs_) + max(xs_) + 1) / 2.0, (min(ys_) + max(ys_) + 1) / 2.0)
+                a1 = self._cpx(it["exit"][0] + .5, it["exit"][1] + .5)
+                c.create_line(*a0, *a1, fill="#c58bff", width=2, dash=(5, 4), arrow="last")
         ways_ = self._ways()
         try:                                    # SPEC.md 137.58.43: the picker lists the course's branches
             self.br_cb.configure(values=(ALL_BRANCHES, MAIN_ROUTE) + tuple(self._branches()) + (NEW_BRANCH,))
@@ -5238,6 +5305,8 @@ class App(object):
                 return
         if cell is None:
             return
+        if getattr(self, "tp_pick", None):              # SPEC.md 137.58.77: the click names a teleport's exit
+            return self._tp_set_exit(cell)
         a = self.doc.analysis()
         if self.tool.get() == "erase":
             lines = E.at_cell(a, cell)
