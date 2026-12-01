@@ -93,7 +93,9 @@
     its status "N records shipped (M before AV)"; a noocclude over a shipped record's cells
     leaves no shipped record over its pixels needed by them alone. Red by hand: occ_data's `shipped` made the
     rule's rows ("304 records for the part's 215"), or OccView.shipped() False ("does not show the shipped records
-    by default").
+    by default").  SPEC.md 137.58.85: the overlay bbedocc.derive makes at once from the first cut for that
+    noocclude agrees with the real cut - the shipped record gone, no pixel of the rule's the real cut has taken out
+    (AV's residual may differ: the real cut wins), the same noocclude cells. Red by hand: derive's `gone` always False ("still shows record").
  22. OVER 256 MASKS (SPEC.md 137.58.45): the 256 masks' refusal explained and its fix button writing `masks banded`
     once; a band over its 256 explained with no button; the Course tab's box reading and writing the line. Red by
     hand: the WHOLE_FIXES row's pattern changed, or _apply_course without its `masks` row.
@@ -1578,6 +1580,22 @@ def occ_ship_check(c, od, text):
     if still:
         bad.append("item 21: noocclude over shipped record %d's cells %r left shipped record(s) %r over its pixels" % (
             k, r0["needs"], [r["id"] for r in still]))
+    # SPEC.md 137.58.85: the overlay DERIVED at once from the first cut agrees with the real one - the record gone,
+    # nothing the real cut ships taken out, the same noocclude cells
+    src0 = E.Document(text).analysis()["src"]
+    own0 = frozenset(k_ for cs, _l in src0.noocc for k_ in cs)
+    own1 = frozenset(k_ for cs, _l in do.analysis()["src"].noocc for k_ in cs)
+    d2 = J.occ_data(c2)
+    dv, pv = O.derive(od, own0, own1, O.line_map(text, do.text()))
+    ppx = lambda rs: {(x, y_) for r in rs for y_, x0_, x1_ in r["runs"] for x in range(x0_, x1_ + 1)}  # noqa: E731
+    kept = [r for r in dv["shipped"] if (r["runs"], r["s"], r["top"]) == (r0["runs"], r0["s"], r0["top"])]
+    if pv is None or kept or ppx(d2["records"]) - ppx(dv["records"]) or \
+            set(map(tuple, dv["noocc"])) != set(map(tuple, d2["noocc"])):
+        bad.append("item 21 (137.58.85): the provisional overlay %s - %d derived rule records against the real "
+                   "cut's %d, %d of its pixels taken out, noocclude cells %s" % (
+                       "still shows record %d" % k if kept else "disagrees", len(dv["records"]), len(d2["records"]),
+                       len(ppx(d2["records"]) - ppx(dv["records"])),
+                       "the same" if set(map(tuple, dv["noocc"])) == set(map(tuple, d2["noocc"])) else "differ"))
     return bad
 
 

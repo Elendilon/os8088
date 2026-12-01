@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""SPEC.md 137.58.85, in the REAL window under Xvfb: a noocclude shown AT ONCE, the occluders cut behind it.
+
+    xvfb-run -a python3 tools/bbednoocrt.py [COURSE.bbc]      (exit 1 on a failure; MILL by default)
+
+1. With Occluders shown, a shipped record's cells nooccluded (its inspector's button): within a second the record
+   is gone from the overlay, marked provisional, and NO picture job is started; the occluders alone are cut in the
+   background (one job) and land: the real cut agrees - the record not shipped, none of the rule's pixels the
+   provisional view took out, the same noocclude cells (the shipped count is said: AV's residual may differ).
+2. Undo: the record is back at once, the real cut of the old cells kept, and no job at all.
+3. Two quick noocclude edits run ONE background cut, not two.
+4. The red arm: the instant path off (App.NOOCC_LIVE False) - the edit waits for a whole new picture, and how long
+   it waits is the "before" figure."""
+import os
+import shutil
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = tempfile.mkdtemp(prefix="bbednoocrt")
+course = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "apps/bonanza/courses/mill.bbc")
+sys.path[:0] = [os.path.join(ROOT, "tools")]
+os.environ["HOME"] = os.path.join(OUT, "home")
+os.makedirs(os.environ["HOME"], exist_ok=True)
+import bbedit as W  # noqa: E402
+
+fails = []
+
+
+def chk(what, cond):
+    print(("ok   " if cond else "FAIL ") + what, flush=True)
+    cond or fails.append(what)
+
+
+def settle(secs=0.3):
+    t = time.time() + secs
+    while time.time() < t:
+        r.update()
+        time.sleep(0.02)
+
+
+def pix(recs):
+    return {(y, x) for rec in recs for y, a, b in rec["runs"] for x in range(a, b + 1)}
+
+
+def key(rec):
+    return (tuple(tuple(x) for x in rec["runs"]), rec["s"], rec["top"])
+
+
+def has(rec):
+    """the record (its pixels, row and top) is in the list the overlay shows"""
+    return key(rec) in {key(q) for q in app.occ.recs()}
+
+
+def wait_cut(secs=900):
+    """until no occluder job is pending or running -> seconds waited"""
+    t0 = time.time()
+    while time.time() < t0 + secs and (app.occ_after or app.occ_job or app.occ.prov):
+        settle(0.5)
+    return time.time() - t0
+
+
+def pick(exclude=()):
+    """a shipped record whose cells (none the start's or a route point's, none nooccluded yet) are 2 to 4"""
+    play, have = app.doc.in_play(), app.occ.own_cells()
+    for rec in app.occ.recs()[len(app.occ.recs()) // 3:]:
+        cs = {tuple(c) for c in rec["needs"]}
+        if 2 <= len(cs) <= 4 and not cs & (play | have | set(exclude)):
+            return rec, cs
+    return None, set()
+
+
+def nooc(cells):
+    """the record's inspector button: noocclude its cells, through the window's checked edit -> seconds it took"""
+    t = time.time()
+    app.occ.noocclude(add=cells)
+    settle(0.05)
+    return time.time() - t
+
+
+shutil.copy(course, OUT)
+app = W.App(os.path.join(OUT, os.path.basename(course)))
+r = app.root
+r.geometry("1366x768")
+settle(0.8)
+app.view.set("iso")
+app._view_changed()
+app.occ.show.set(True)
+app.occ.toggled()
+t0 = time.time()
+while time.time() < t0 + 900 and not (app.occ.data is not None and app.occ.bases and not
+                                      (app.pic_job and app.pic_job.running)):
+    settle(0.5)
+chk("the occluder overlay is cut (%.0f s, the picture and its occluders)" % (time.time() - t0),
+    app.occ.data is not None and len(app.occ.bases) == 1)
+text0 = app.doc.text()
+
+# 1. a record's cells nooccluded: shown at once, no picture job, one background cut that agrees
+rec, cells = pick()
+chk("a shipped record hides the ball in 2 to 4 free cells: %s" % sorted(cells), bool(cells))
+n0 = len(app.occ.recs())
+pjob, runs0 = app.pic_job, app.occ_runs
+secs = nooc(cells)
+shown = pix(app.occ.recs())
+chk("the edit is in the course", app.occ.own_cells() >= cells)
+chk("...and the overlay shows the record gone in %.2f s (under a second)" % secs, secs < 1.0 and not has(rec))
+chk("...marked provisional: %s" % (app.occ.prov or {}).get("said"), app.occ.prov is not None)
+chk("...its cells hatched as noocclude", cells <= app.occ.noocc)
+chk("...%d records shown, %d before" % (len(app.occ.recs()), n0), len(app.occ.recs()) < n0)
+chk("...NO picture job started (the picture stands: a noocclude lays no pixel)",
+    app.pic_job is pjob and not app.pic_after and app.pic["text"] == app.doc.text())
+chk("...the occluders alone are to be cut in the background", app.occ_after is not None)
+prov_pix, prov_noocc, n_prov = shown, set(app.occ.noocc), len(app.occ.recs())
+prov_rule = pix(app.occ.data["records"])
+w = wait_cut()
+chk("the background cut landed in %.0f s, one job (%d)" % (w, app.occ_runs - runs0),
+    app.occ.prov is None and app.occ_runs - runs0 == 1 and len(app.occ.bases) == 2)
+real = pix(app.occ.recs())
+print("note shipped: %d records (the provisional view showed %d); %d shipped pixels the view had taken out (AV's "
+      "residual can bring some back: the real cut wins)" % (len(app.occ.recs()), n_prov, len(real - prov_pix)))
+chk("...the real cut has none of the rule's pixels the provisional view took out (%d px)"
+    % len(pix(app.occ.data["records"]) - prov_rule), not pix(app.occ.data["records"]) - prov_rule)
+chk("...and hatches the same noocclude cells", set(app.occ.noocc) == prov_noocc)
+chk("...and it does not ship the record either", not has(rec))
+chk("...still no picture job", app.pic_job is pjob and not app.pic_after)
+
+# 2. undo: back at once, off the first cut, no job
+runs1 = app.occ_runs
+t = time.time()
+app.undo()
+settle(0.05)
+secs = time.time() - t
+chk("undo: the text is back", app.doc.text() == text0)
+chk("...the record is back in %.2f s, a real cut (not provisional)" % secs,
+    secs < 1.0 and has(rec) and app.occ.prov is None and len(app.occ.recs()) == n0)
+settle(1.5)
+chk("...with no job of any kind", app.occ_runs == runs1 and not app.occ_after and not app.occ_job
+    and app.pic_job is pjob and not app.pic_after)
+
+# 3. two quick edits: one background cut
+rec2, cells2 = pick(cells)
+rec3, cells3 = pick(cells | cells2)
+chk("two more records to noocclude: %s, %s" % (sorted(cells2), sorted(cells3)), bool(cells2 and cells3))
+nooc(cells2)
+settle(0.2)
+nooc(cells3)
+chk("...both shown at once", not has(rec2) and not has(rec3) and app.occ.prov is not None)
+w = wait_cut()
+chk("...and ONE background cut ran for the two (%d), landed in %.0f s" % (app.occ_runs - runs1, w),
+    app.occ_runs - runs1 == 1 and app.occ.prov is None)
+chk("...cut for the text as it stands", app.occ.own_cells() >= cells2 | cells3 and app.pic["text"] == app.doc.text())
+app.undo()
+app.undo()
+settle(0.5)
+chk("two undos: the first cut shown again, no job", app.doc.text() == text0 and app.occ.prov is None
+    and not app.occ_after and len(app.occ.recs()) == n0)
+
+# 4. the red arm: the instant path off - the change waits for a whole new picture with its occluders
+W.App.NOOCC_LIVE = False
+t = time.time()
+nooc(cells)
+settle(0.8)
+chk("RED ARM: with the instant path off the record is still shown after a second", has(rec))
+chk("...and a new picture is to be drawn", app.pic_after is not None or app.pic_job is not pjob)
+while time.time() < t + 900 and (app.pic_after or (app.pic_job and app.pic_job.running)
+                                 or app.pic["text"] != app.doc.text()):
+    settle(0.5)
+chk("...the old way, the overlay shows it after %.0f s (the picture and its occluders again)" % (time.time() - t),
+    not has(rec))
+W.App.NOOCC_LIVE = True
+app.cancel_jobs()
+r.destroy()
+print("FAILS", len(fails))
+shutil.rmtree(OUT, ignore_errors=True)
+sys.exit(1 if fails else 0)
