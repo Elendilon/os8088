@@ -305133,6 +305133,24 @@ start from a selected main node, and that node is shown as the origin when viewi
 - **The owner's KEEP:** its VAULT names no fork, so it still forks at the nearest, point 15, IN DOUBT with 23. Set
   its first point's *Forks from main point* to 23 (or add ` from 23` to `way 28 21 branch VAULT`).
 
+#### 137.58.83 A rail beside a lower wall on the plan; an area pit or hump hangs (the owner, 2026-12-01)
+
+*"When adding a guardrail against a wall (a visual only impact) it is not showing up in the builder; I've been having
+trouble with the vault for this reason."* and *"The pit doesn't have a 'hangs to' option - and while the one in keep
+mostly hangs to the ground, 2 of its columns are hanging down 3 instead."*
+
+- **A rail beside a LOWER wall** (137.35.1's `src.vrails`: the picture's alone, never the ball's) was laid and drawn
+  in the game's picture but left off the plan, and a click on its cell did not offer its `guard`. The plan now
+  draws it as the other rails, DASHED (it stops nothing), and `at_cell` offers its statement. On the owner's KEEP:
+  13 such rails beside the VAULT tube's body.
+- **Hangs down on an AREA pit or hump** (`pit rect` / `hump rect`, 137.28.11, 137.44.10): the same row as a
+  floor's (137.58.72, 137.58.73), writing `float <its rect> [thick N | thick ground]`. The owner's KEEP pit
+  (`pit rect 43 35 48 40`) has two columns under the castle's `float rect 10 14 45 44` (3 units) and the rest
+  grounded: the box says *(mixed)*, and *to the ground* writes `float rect 43 35 48 40 thick ground`.
+- **Checked** by `tools/bbedpithang.py` under Xvfb on the owner's KEEP: the 13 rails drawn dashed, (31, 17)'s
+  click offering its `guard`, and the pit's *to the ground* writing that statement, the course laying out and the
+  box then saying *to the ground*.
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there

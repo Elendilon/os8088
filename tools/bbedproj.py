@@ -1766,6 +1766,8 @@ def at_cell(analysis, cell, frac=None):
                 lines.append(p["line"])
     src = analysis.get("src")                   # a GUARD RAIL on one of the cell's edges (SPEC.md 137.35: a rail
     rails = getattr(src, "rails", None) if src is not None else None     # stands on a floor's edge)
+    if rails is not None and getattr(src, "vrails", None):      # (SPEC.md 137.58.83: and one beside a lower wall,
+        rails = {**src.vrails, **rails}   # the picture's alone)
     if rails:
         x, y = cell
         for key in ((cell, "x"), (cell, "y"), ((x - 1, y), "x"), ((x, y - 1), "y")):

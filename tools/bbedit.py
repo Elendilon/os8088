@@ -264,6 +264,7 @@ def save_config(cfg):
 # jobs: a tools/bbedjob.py process, its JSON lines, a kill that takes the group
 # ----------------------------------------------------------------------------
 
+HANG_KINDS = ("floor", "wall", "goal", "pit", "hump")  # (SPEC.md 137.58.83: an AREA pit or hump hangs too)
 ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH = "All branches", "Main route", "New branch..."   # SPEC.md 137.58.43
 
 
@@ -2722,7 +2723,7 @@ class App(object):
             cb.grid(row=row, column=1, sticky="w")
             cb.bind("<<ComboboxSelected>>", lambda e, v=v: self._set_word(1, v.get()))
             row += 1
-        if st.kind in ("floor", "wall", "goal") and self._shape(st):
+        if st.kind in HANG_KINDS and self._shape(st):
             hv = tk.StringVar(value=self._hang_label(st))     # (137.58.72: a float it is UNDER counts)
             ttk.Label(body, text="Hangs down").grid(row=row, column=0, sticky="w")
             hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13)     # (137.58.73: or typed, units)
@@ -3657,7 +3658,7 @@ class App(object):
                 for ln in sorted(lines, reverse=True):
                     st = self.doc.statement(ln)
                     sh = self._shape(st)
-                    if not sh or st.kind not in ("floor", "wall", "goal"):
+                    if not sh or st.kind not in HANG_KINDS:
                         continue
                     cur = self._float_of(st)
                     code = None if how == "to the ground" else "float %s%s" % (
@@ -5200,11 +5201,13 @@ class App(object):
                 c.create_text(cx_, cy_, text=txt, fill="#111", font=("TkDefaultFont", max(7, min(11, int(s / 2.4))),
                                                                    "bold"))
         # the guard rails, on the floors' edges (SPEC.md 137.35.1): a yellow line along each railed edge
-        for ((rx, ry), ax) in sorted(getattr(a["src"], "rails", {}) or {}) if a["src"] else ():
-            p0 = (rx + 1, ry) if ax == "x" else (rx, ry + 1)
+        vr_ = set(getattr(a["src"], "vrails", {}) or {}) if a["src"] else set()   # (SPEC.md 137.58.83: the rails
+        for ((rx, ry), ax) in sorted(set(getattr(a["src"], "rails", {}) or {}) | vr_) if a["src"] else ():   # beside
+            p0 = (rx + 1, ry) if ax == "x" else (rx, ry + 1)    # a lower WALL too, the picture's alone: dashed)
             p1 = (rx + 1, ry + 1)
             c.create_line(*self._cpx(*p0), *self._cpx(*p1), fill="#111", width=max(4, s / 5), capstyle="round")
-            c.create_line(*self._cpx(*p0), *self._cpx(*p1), fill="#ffd400", width=max(2, s / 9), capstyle="round")
+            c.create_line(*self._cpx(*p0), *self._cpx(*p1), fill="#ffd400", width=max(2, s / 9), capstyle="round",
+                          dash=(4, 3) if ((rx, ry), ax) in vr_ else ())
         # tubes and the route
         for it in a["items"]:
             if it["kind"] == "tube" and it.get("path"):
