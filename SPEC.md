@@ -305151,6 +305151,28 @@ mostly hangs to the ground, 2 of its columns are hanging down 3 instead."*
   click offering its `guard`, and the pit's *to the ground* writing that statement, the course laying out and the
   box then saying *to the ground*.
 
+#### 137.58.84 Accept any warning: on its row, all of its kind, or on its part (the owner, 2026-12-01)
+
+*"I need to 'Accept' a bunch of 'x is partially/fully hidden' warnings, but there is no 'Accept' button for almost
+any of them, either on the warning, or on the element itself."* The only way to accept one (137.58.5) was to type
+`accept <kind> [<wx> <wy>]` in the source.
+
+- **On the warning's row:** picking any unaccepted warning of a 137.58.5 kind (`VIS_KINDS`: hidden, ball-hidden,
+  blend, mark - the picture's visibility marks under their share -, noocclude, wall, guard, channel, masks, notrap,
+  clocks, shape, ...) shows **Accept this warning** beside its text. It writes `accept <kind> <wx> <wy>` for a
+  warning with a cell, `accept <kind>` for one without, after the course's settings (and the accepts already
+  there); one undo step.
+- **All of its kind:** when more than one of that kind is unaccepted, **Accept all N <kind> warnings** writes one
+  `accept` a cell for every one of them (one bare `accept <kind>` when any has no cell), one undo step. An accept
+  already in the course is not written twice.
+- **On the part:** a selected part's panel ends with *Its warnings* - each unaccepted warning whose line is the
+  part's, with its own **Accept**.
+- The window remembers each listed warning's kind, cell and line (`wkind`) from the full check's warnings, the cheap
+  check's and the picture's marks, so the buttons write exactly what the compiler matches (`vis_settle`).
+- **Checked** by `tools/bbedaccept.py` under Xvfb on the owner's KEEP: once the picture and the full check are
+  back, the most frequent unaccepted kind's row shows both buttons and its part's panel lists it; Accept writes its
+  statement and the row comes back *accepted*; Accept all is one undo step and leaves none of the kind unaccepted.
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
