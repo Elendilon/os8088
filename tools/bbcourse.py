@@ -1254,7 +1254,7 @@ STRICT_SKIP = ()            # SPEC.md 137.58.18: the kinds --selfcheck's STRICT 
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
-             "notrap", "spikebase", "clocks")                   # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
+             "notrap", "spikebase", "clocks", "shape")                   # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
                                                           # spikes beside a lower floor, SPEC.md 137.38.4.1)
 #                                                           rail with nothing to rail, a gate's half-made pair,
 #                                                           a course banded by the compile,
@@ -3186,14 +3186,55 @@ def _parse_water(toks, where, ln):
     return {"cells": frozenset(cells), "top": top, "bed": bed, "rip": rip, "line": ln, "open": opn}
 
 
-def _parse_hump(toks, where, ln):
-    """SPEC.md 137.44.1: hump <x> <y> <z> [along x|y <n>] [height <px>] -> the `fields` entry"""
-    use = "%s: hump takes <x> <y> <z> [along x|y <n>] [height <px>] (SPEC.md 137.44.1)" % where
-    if len(toks) < 4:
+def _rect4(toks, i, where, what):
+    """SPEC.md 137.28.11 / 137.44.10: an area pit's or hump's <x0> <y0> <x1> <y1> (end-exclusive, as `floor rect`)
+    at TOKS[i:] -> (x0, y0, x1, y1), each side FIELD_SIDEMIN - FIELD_SIDE cells; refused in plain words"""
+    x0, y0, x1, y1 = (_int(toks[i + k], where, n) for k, n in enumerate(("x0", "y0", "x1", "y1")))
+    w, h = x1 - x0, y1 - y0
+    if not (FIELD_SIDEMIN <= w <= FIELD_SIDE and FIELD_SIDEMIN <= h <= FIELD_SIDE):
+        raise CourseError("%s: an area %s is %d to %d cells along each side, and this one is %d x %d: make it %s"
+                          % (where, what, FIELD_SIDEMIN, FIELD_SIDE, w, h,
+                             "bigger" if min(w, h) < FIELD_SIDEMIN else "smaller"))
+    return x0, y0, x1, y1
+
+
+def _parse_pit_rect(toks, where, ln):
+    """SPEC.md 137.28.11: pit rect <x0> <y0> <x1> <y1> <z> depth <px> [hole <h>|none] -> the `fields` entry (hole
+    None: the default, 1 where it fits)"""
+    use = "%s: pit rect takes <x0> <y0> <x1> <y1> <z> depth <px> [hole <h>|none] (SPEC.md 137.28.11)" % where
+    if len(toks) not in (9, 11) or toks[7][1] != "depth" or (len(toks) == 11 and toks[9][1] != "hole"):
         raise CourseError(use)
-    at = (_int(toks[1], where, "x"), _int(toks[2], where, "y"))
-    z = _height2(toks[3], where)
-    along, n, hgt, i, opn = 0, 0, HUMP_STD[0], 4, False
+    rect = _rect4(toks, 2, where, "pit")
+    z = _height2(toks[6], where)
+    dep = _int(toks[8], where, "depth")
+    if not 1 <= dep <= FIELD_DMAX:
+        raise CourseError("%s: a pit's depth is 1 - %d px, not %d" % (where, FIELD_DMAX, dep))
+    hole = None
+    if len(toks) == 11:
+        hole = 0 if toks[10] == ('w', "none") else _int(toks[10], where, "hole")
+        if hole < 0:
+            raise CourseError("%s: a pit's hole is `none` or a number of cells, not %d" % (where, hole))
+    return {"what": "pit", "rect": rect, "z2": z, "depth": dep, "hole": hole, "line": ln}
+
+
+def _parse_hump(toks, where, ln):
+    """SPEC.md 137.44.1: hump <x> <y> <z> [along x|y <n>] [height <px>] -> the `fields` entry; SPEC.md 137.44.10:
+    hump rect <x0> <y0> <x1> <y1> <z> [open] [height <px>]"""
+    rect = None
+    if len(toks) > 1 and toks[1] == ('w', "rect"):
+        use = "%s: hump rect takes <x0> <y0> <x1> <y1> <z> [open] [height <px>] (SPEC.md 137.44.10)" % where
+        if len(toks) < 7:
+            raise CourseError(use)
+        rect = _rect4(toks, 2, where, "hump")
+        z, i = _height2(toks[6], where), 7
+    else:
+        use = ("%s: hump takes <x> <y> <z> [along x|y <n>] [height <px>] (SPEC.md 137.44.1), or hump rect <x0> <y0> "
+               "<x1> <y1> <z> [height <px>] for a hump over an area" % where)
+        if len(toks) < 4:
+            raise CourseError(use)
+        at = (_int(toks[1], where, "x"), _int(toks[2], where, "y"))
+        z, i = _height2(toks[3], where), 4
+    along, n, hgt, opn = 0, 0, HUMP_STD[0], False
     seen = set()
     while i < len(toks):
         w = toks[i][1]
@@ -3202,24 +3243,39 @@ def _parse_hump(toks, where, ln):
         seen.add(w)
         if w == "open":
             opn, i = True, i + 1
-        elif w == "along" and i + 2 < len(toks) and toks[i + 1][1] in ("x", "y"):
+            if rect is not None and i < len(toks) and toks[i][1] in ("x", "y"):    # (137.44.10: its axis)
+                opn, i = toks[i][1], i + 1
+        elif w == "along" and rect is None and i + 2 < len(toks) and toks[i + 1][1] in ("x", "y"):
             along, n = "xy".index(toks[i + 1][1]), _int(toks[i + 2], where, "n")
             if not 1 <= n <= HUMP_LMAX:
-                raise CourseError("%s: a ridge runs 1 - %d cells along its axis, not %d (SPEC.md 137.44.1)"
+                raise CourseError("%s: a ridge's crest runs 1 - %d cells along its axis, not %d (SPEC.md 137.44.1)"
                                   % (where, HUMP_LMAX, n))
             i += 3
         elif w == "height":
             hgt = _int(toks[i + 1], where, "height")
             if not HUMP_HMIN <= hgt <= HUMP_HMAX:
-                raise CourseError("%s: a hump stands %d - %d px over its base, not %d (SPEC.md 137.44.1: %d past "
-                                  "the slope bound, 137.28.2)" % (where, HUMP_HMIN, HUMP_HMAX, hgt, HUMP_HMAX + 1))
+                raise CourseError("%s: a hump stands %d - %d px over its base, not %d (SPEC.md 137.44.1)"
+                                  % (where, HUMP_HMIN, HUMP_HMAX, hgt))
             i += 2
         else:
             raise CourseError(use)
+    if rect is not None:
+        w_, h_ = rect[2] - rect[0], rect[3] - rect[1]
+        if opn is True and w_ == h_:
+            raise CourseError("%s: `open` cuts a ridge's two ends square, and on a square area it cannot tell which "
+                              "way the ridge runs: write `open x` or `open y` (SPEC.md 137.44.10)" % where)
+        if opn in ("x", "y") and w_ != h_ and opn != ("x" if w_ > h_ else "y"):
+            raise CourseError("%s: an open ridge runs along its area's long side, here %s: write `open %s` or just "
+                              "`open` (SPEC.md 137.44.10)" % (where, "x" if w_ > h_ else "y", "x" if w_ > h_ else "y"))
+        if opn is True:
+            opn = "x" if w_ > h_ else "y"
+        return {"what": "hump", "rect": rect, "z2": z, "height": hgt, "open": opn, "line": ln}
     if opn and not n:
         raise CourseError("%s: `open` is a ridge's: a dome has no ends (hump <x> <y> <z> along x|y <n> open, SPEC.md "
                           "137.44.1)" % where)
     return {"what": "hump", "at": at, "z2": z, "height": hgt, "along": along, "n": n, "open": opn, "line": ln}
+
+
 def _parse_seesaw(toks, where, ln):
     """SPEC.md 137.42.2: seesaw <x0> <y0> <x1> <y1> along x|y pivot <units> [rest -|+] [period <P> [flat <F>]
     [seed <S>]] - a TILT PLATE over the cells x0 <= wx < x1, y0 <= wy < y1, tilting along its axis about the pivot
@@ -3634,20 +3690,26 @@ def _parse_text(text, fname="<course>"):
                 raise CourseError("%s: a chute's first way gives the lip's height: way <x> <y> <z>" % where)
             src.fields.append({"what": "chute", "wide": int(toks[1][1]), "prof": toks[2][1], "depth": dep,
                                "ways": ways, "line": ln})
+        elif st == "pit" and len(toks) > 1 and toks[1] == ('w', "rect"):    # SPEC.md 137.28.11: a bowl over
+            src.fields.append(_parse_pit_rect(toks, where, ln))             # any rectangle
         elif st == "pit":                           # SPEC.md 137.28.3: a bowl of FIELD cells round a hole
             if len(toks) not in (8, 10) or toks[4][1] != "radius" or toks[6][1] != "depth" \
                     or (len(toks) == 10 and toks[8][1] != "hole"):
-                raise CourseError("%s: pit takes <x> <y> <z> radius <r> depth <px> [hole <h>]" % where)
+                raise CourseError("%s: pit takes <x> <y> <z> radius <r> depth <px> [hole <h>], or pit rect <x0> "
+                                  "<y0> <x1> <y1> <z> depth <px> [hole <h>|none] for a pit over an area"
+                                  % where)
             at = (_int(toks[1], where, "x"), _int(toks[2], where, "y"))
             z = _height2(toks[3], where)
             rad, dep = _int(toks[5], where, "radius"), _int(toks[7], where, "depth")
             hole = _int(toks[9], where, "hole") if len(toks) == 10 else 1
-            if not 2 <= rad <= 4:
-                raise CourseError("%s: a pit's radius is 2 - 4 cells, not %d" % (where, rad))
+            if not 1 <= rad <= FIELD_SIDE // 2:
+                raise CourseError("%s: a pit's radius is 1 - %d cells (it is %d cells across), not %d: give it "
+                                  "another radius" % (where, FIELD_SIDE // 2, 2 * FIELD_SIDE // 2, rad))
             if not 0 <= hole < rad:
-                raise CourseError("%s: a pit's hole is 0 - %d cells (under its radius), not %d" % (where, rad - 1, hole))
-            if not 1 <= dep <= 60:
-                raise CourseError("%s: a pit's depth is 1 - 60 px, not %d" % (where, dep))
+                raise CourseError("%s: a pit's hole must be smaller than the pit: with radius %d the hole is 0 - %d, "
+                                  "not %d" % (where, rad, rad - 1, hole))
+            if not 1 <= dep <= FIELD_DMAX:
+                raise CourseError("%s: a pit's depth is 1 - %d px, not %d" % (where, FIELD_DMAX, dep))
             src.fields.append({"what": "pit", "at": at, "z2": z, "radius": rad, "hole": hole, "depth": dep,
                                "line": ln})
         elif st == "hump":                          # SPEC.md 137.44: hump <x> <y> <z> [along x|y <n>] [height <px>]
@@ -4147,9 +4209,14 @@ FSLOPE_MAX = 7                # |sx| + |sy| at every point (the floor rate withi
 F_PROFILES = ("round", "bank")
 # SPEC.md 137.44: the HUMP - FIELD cells that rise ABOVE their base (the plate round them), laid by the tool alone
 HUMP_R = 16                   # gu: a hump's radius, so a round hump is the 2 x 2 cells round a cell corner
+PIT_STD = 16                  # px: the STANDARD pit depth (137.28.4: radius 3, hole 1), the builder's Add
 HUMP_STD = (6, 10)            # px: the STANDARD heights (137.28.4's rule: a course draws from these, 1 table a dome)
-HUMP_HMIN, HUMP_HMAX = 2, 11  # px: the heights a hump may have (11: the dome's slope bound, 137.28.2)
-HUMP_LMAX = 12                # cells: the longest ridge
+HUMP_HMIN, HUMP_HMAX = 1, 60  # px: the heights a hump may be written with (SPEC.md 137.44.10: past what its sides
+                              # allow - 11 px for a 2 x 2 dome - it is laid at the tallest they do, with a warning)
+HUMP_LMAX = 14                # cells: the longest ridge's crest (its cells, caps and all, FIELD_SIDE)
+FIELD_SIDE, FIELD_SIDEMIN = 16, 2   # cells: an area pit's or hump's sides (SPEC.md 137.28.11, 137.44.10)
+FIELD_DMAX = 60               # px: the deepest pit, the tallest hump a statement may ask for (60 x 4 = 240 quarter
+                              # px, under a table byte's 255); what is laid is the most its sides allow
 HUMP_HIDE = 16                # gu: the visibility rule - positions a ball behind a hump may be WHOLLY hidden in a row
 HUMP_PIECES = ("hump", "ridge")  # the FieldTile pieces a `hump` lays
 HUMP_BACK = 4                 # cells: how far behind a hump the visibility rule looks (a 16 px ball, 11 px hump)
@@ -4429,12 +4496,82 @@ def pit_cells(f, where):
     return out, hole
 
 
-def hump_profile(d, Hq):
+def hump_profile(d, Hq, R=HUMP_R):
     """SPEC.md 137.44.2: a hump's height over its base at distance d (gu) from its crest, in quarter px - a raised
-    cosine, Hq at the crest, 0 with no slope at HUMP_R (so the plate round it meets it with no edge); a float"""
-    if d >= HUMP_R:
+    cosine, Hq at the crest, 0 with no slope at R, HUMP_R for the point-and-axis form (so the plate round it meets
+    it with no edge); a float"""
+    if d >= R:
         return 0.0
-    return Hq * (1.0 + math.cos(math.pi * d / HUMP_R)) / 2.0
+    return Hq * (1.0 + math.cos(math.pi * d / R)) / 2.0
+
+
+def field_core(rect, opn=False):
+    """SPEC.md 137.28.11, 137.44.10: an area pit's or hump's geometry -> (R, the core segment (ax0, ay0, ax1, ay1)
+    in gu): R half the short side, the core along the long side through the middle, inset R at each end (a point
+    for a square); OPN (an open ridge, its axis x or y): not inset, the core the long side's whole length"""
+    x0, y0, x1, y1 = rect
+    w, h = x1 - x0, y1 - y0
+    R = 8 * min(w, h)
+    if (w > h and opn != "y") or opn == "x":
+        cy = 16 * y0 + 8 * h
+        return R, (16 * x0 + (0 if opn else R), cy, 16 * x1 - (0 if opn else R), cy)
+    cx = 16 * x0 + 8 * w
+    return R, (cx, 16 * y0 + (0 if opn else R), cx, 16 * y1 - (0 if opn else R))
+
+
+def _core_d(gx, gy, core):
+    ax0, ay0, ax1, ay1 = core
+    cx, cy = min(max(gx, ax0), ax1), min(max(gy, ay0), ay1)   # the nearest point of the core
+    return math.hypot(gx - cx, gy - cy)
+
+
+def pit_hole_max(rect):
+    """SPEC.md 137.28.11: the biggest hole an area pit takes - its hole's reach (16 h gu) under R"""
+    return (8 * min(rect[2] - rect[0], rect[3] - rect[1]) - 1) // 16
+
+
+def pit_rect_cells(f, where):
+    """SPEC.md 137.28.11: a parsed `pit rect` -> ({(wx, wy): (piece, fn)}, {hole cells}); f["hole"] the hole
+    LAID (field_lay resolves the written one)"""
+    x0, y0, x1, y1 = f["rect"]
+    R, core = field_core(f["rect"])
+    H, D, zl = 16 * f["hole"], 4 * f["depth"], 16 * f["z2"]
+
+    def fn(gx, gy, lip=False):
+        return zl if lip else zl - pit_profile(_core_d(gx, gy, core), R, H, D)
+    out, hole = {}, set()
+    for wx in range(x0, x1):
+        for wy in range(y0, y1):
+            if H and _core_d(16 * wx + 8, 16 * wy + 8, core) < H:
+                hole.add((wx, wy))
+            else:
+                out[(wx, wy)] = ("pit", fn)
+    return out, hole
+
+
+def hump_rect_cells(f, where):
+    """SPEC.md 137.44.10: a parsed `hump rect` -> ({(wx, wy): (piece, fn)}): the raised cosine of radius R round
+    the core; a cell inside the core's span along it a `ridge`, any other a `hump` (a cap's or a dome's)"""
+    x0, y0, x1, y1 = f["rect"]
+    R, core = field_core(f["rect"], f.get("open"))
+    zl, Hq = 16 * f["z2"], 4 * f["height"]
+
+    def fn(gx, gy, lip=False):
+        if lip:
+            return zl
+        return zl + hump_profile(_core_d(gx, gy, core), Hq, R)
+    alx = core[1] == core[3]                        # the core along x (a square's is a point: no ridge cells)
+    out = {}
+    for wx in range(x0, x1):
+        for wy in range(y0, y1):
+            if core[:2] == core[2:]:
+                rid = False
+            elif alx:
+                rid = core[0] <= 16 * wx and 16 * wx + 16 <= core[2]
+            else:
+                rid = core[1] <= 16 * wy and 16 * wy + 16 <= core[3]
+            out[(wx, wy)] = ("ridge" if rid else "hump", fn)
+    return out
 
 
 def hump_cells(f, where):
@@ -4460,6 +4597,15 @@ def hump_cells(f, where):
     return out
 
 
+class FieldSteep(CourseError):
+    """field_tile's refusal of a cell too steep (the slope bound) or too tall (a table byte): the one field_lay
+    answers by laying the shape shallower (SPEC.md 137.28.11)"""
+
+
+_FPIECE = {"straight": "chute", "taper": "chute's end", "corner": "chute's corner", "pit": "pit", "hump": "hump",
+           "ridge": "hump"}
+
+
 def field_tile(cell, piece, fn, line, where):
     """a FIELD cell's tile: its 17 x 17 world heights sampled from the piece's function, rounded half up,
     checked against the table's range and the slope bound under every symmetry"""
@@ -4467,17 +4613,160 @@ def field_tile(cell, piece, fn, line, where):
     h = [[_fround(fn(16 * wx + u, 16 * wy + v)) for u in range(17)] for v in range(17)]
     lip = [[_fround(fn(16 * wx + u, 16 * wy + v, lip=True)) for u in range(17)] for v in range(17)]
     t = FieldTile(h, line, piece, lip)
+    nm = _FPIECE.get(piece, piece)
     if t.hmax - 16 * t.z0 > 255:
-        raise CourseError("%s: the %s cell (%d, %d) spans %d quarter px from its base, over a table byte's 255 "
-                          "(SPEC.md 137.28.2): a shallower depth" % (where, piece, wx, wy, t.hmax - 16 * t.z0))
+        raise FieldSteep("%s: the %s is too deep for one cell: cell (%d, %d) rises %d quarter px, over the 255 a "
+                         "cell can hold (SPEC.md 137.28.2). Make it shallower" % (where, nm, wx, wy,
+                                                                                   t.hmax - 16 * t.z0))
     for v in range(16):
         for u in range(16):
             sx, sy = fslopes(h, u, v)
             if abs(sx) + abs(sy) > FSLOPE_MAX:
-                raise CourseError("%s: the %s cell (%d, %d) has slopes (%d, %d) at its point (%d, %d), over the "
-                                  "bound |sx| + |sy| <= %d (SPEC.md 137.28.2): a shallower depth"
-                                  % (where, piece, wx, wy, sx, sy, u, v, FSLOPE_MAX))
+                raise FieldSteep("%s: the %s is too steep for a ball at cell (%d, %d): a slope of %d there, over "
+                                 "the %d the game allows (|sx| + |sy| at its point (%d, %d), SPEC.md 137.28.2). "
+                                 "Make it shallower, or bigger" % (where, nm, wx, wy, abs(sx) + abs(sy),
+                                                                   FSLOPE_MAX, u, v))
     return t
+
+
+def field_cells(fd, where):
+    """a parsed chute, pit or hump (its laid hole, for an area pit) -> ({cell: (piece, fn)}, {hole cells})"""
+    w = fd["what"]
+    if w == "chute":
+        return chute_cells(fd, where), set()
+    if w == "hump":
+        return (hump_rect_cells if "rect" in fd else hump_cells)(fd, where), set()
+    return (pit_rect_cells if "rect" in fd else pit_cells)(fd, where)
+
+
+def _field_try(fd, where, key, v, cells):
+    f = dict(fd, **{key: v})
+    cs = field_cells(f, where)[0]
+    return {cl: field_tile(cl, cs[cl][0], cs[cl][1], fd["line"], where) for cl in cells}
+
+
+_FMAX_RED = False   # --selfcheck's red arm: field_max answers one px too many (a value that does not lay)
+
+
+def field_max(fd, where="<shape>", hi=FIELD_DMAX):
+    """the deepest pit or chute, the tallest hump, of FD's shape - whole px, 1 - HI - that lays with no cell past
+    the slope bound or a table byte (SPEC.md 137.28.11), or None when not even 1 px does.  A binary search: the
+    bound is reached as the depth grows, and a value returned has been laid"""
+    key = "height" if fd["what"] == "hump" else "depth"
+    cells = sorted(field_cells(dict(fd, **{key: 1}), where)[0])
+
+    def ok(v):
+        try:
+            _field_try(fd, where, key, v, cells)
+            return True
+        except FieldSteep:
+            return False
+    if ok(hi):
+        return hi
+    if not ok(1):
+        return None
+    lo = 1                                          # lo lays, hi does not
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if ok(m):
+            lo = m
+        else:
+            hi = m
+    return lo + 1 if _FMAX_RED else lo
+
+
+def _area_fd(what, rect, hole=None, opn=False):
+    if what == "pit":
+        hm = pit_hole_max(rect)
+        return {"what": "pit", "rect": tuple(rect), "z2": 0, "depth": 1, "line": 0,
+                "hole": min(1, hm) if hole is None else min(hole, hm)}
+    return {"what": "hump", "rect": tuple(rect), "z2": 0, "height": 1, "open": opn, "line": 0}
+
+
+def pit_depth_max(x0, y0, x1, y1, hole=None):
+    """SPEC.md 137.58.76: the deepest an area pit over x0 <= wx < x1, y0 <= wy < y1 may be (px; its hole as written,
+    None the default) - the builder's Add and its inspector's hint"""
+    return field_max(_area_fd("pit", (x0, y0, x1, y1), hole))
+
+
+def hump_height_max(x0, y0, x1, y1, opn=False):
+    """SPEC.md 137.58.76: the tallest an area hump over x0 <= wx < x1, y0 <= wy < y1 may be (px)"""
+    return field_max(_area_fd("hump", (x0, y0, x1, y1), opn=opn))
+
+
+def area_form(toks):
+    """SPEC.md 137.28.11, 137.44.10, 137.58.76: an OLD-form `pit` or `hump` statement's words -> (the AREA form's
+    words over the same cells, exact), EXACT False where the two differ (a pit's hole of 2 or more: the old hole
+    square, the area's round); None for anything else (an area form already, a malformed line)"""
+    t = list(toks)
+    try:
+        if len(t) < 4 or t[0] not in ("pit", "hump") or t[1] == "rect":
+            return None
+        x, y, z = int(t[1]), int(t[2]), t[3]
+        if t[0] == "pit":
+            kw = dict(zip(t[4::2], t[5::2]))
+            r, h = int(kw["radius"]), int(kw.get("hole", 1))
+            out = ["pit", "rect", str(x - r), str(y - r), str(x + r), str(y + r), z, "depth", kw["depth"]]
+            if h != 1:
+                out += ["hole", "none" if h == 0 else str(h)]
+            return out, h <= 1
+        opn = "open" in t
+        ax, n = None, 0
+        if "along" in t:
+            i = t.index("along")
+            ax, n = t[i + 1], int(t[i + 2])
+        o = 1 if opn else 0
+        if ax == "x":
+            r = (x - 1 + o, y - 1, x + n + 1 - o, y + 1)
+        elif ax == "y":
+            r = (x - 1, y - 1 + o, x + 1, y + n + 1 - o)
+        else:
+            r = (x - 1, y - 1, x + 1, y + 1)
+        out = ["hump", "rect"] + [str(v) for v in r] + [z] + (["open", ax] if opn and ax else [])
+        if "height" in t:
+            out += ["height", t[t.index("height") + 1]]
+        return out, True
+    except (ValueError, IndexError, KeyError):
+        return None
+
+
+def field_lay(fd, where):
+    """SPEC.md 137.28.11, 137.44.10: a parsed chute, pit or hump laid -> ({cell: FieldTile}, {hole cells}).  A pit's
+    hole past what its area takes is laid as the biggest it does, and a depth or height past what the shape's sides
+    allow (the slope bound, a table byte) is laid at the most they do - each a WARNING of kind `shape` (SPEC.md
+    137.58.4) on the statement's line, saying what was asked and what was laid; a shape not even 1 px of which
+    lays is refused"""
+    what = fd["what"]
+    if what == "pit" and "rect" in fd:
+        hm = pit_hole_max(fd["rect"])
+        h = fd["hole"]
+        if h is None:
+            h = min(1, hm)
+        elif h > hm:
+            _visual("%s: pit: you asked for hole %d; an area %d x %d has room for %s, so it is laid %s. Make the pit "
+                    "bigger to keep it" % (
+                        where, h, fd["rect"][2] - fd["rect"][0], fd["rect"][3] - fd["rect"][1],
+                        "hole %d at most" % hm if hm else "no hole", "with hole %d" % hm if hm else "with no hole"),
+                    "shape")
+            h = hm
+        fd = dict(fd, hole=h)
+    cs, hole = field_cells(fd, where)
+    key = "height" if what == "hump" else "depth"
+    try:
+        return {cl: field_tile(cl, cs[cl][0], cs[cl][1], fd["line"], where) for cl in sorted(cs)}, hole
+    except FieldSteep as e:
+        first = e
+    want = fd[key]
+    best = field_max(fd, where, want - 1) if want > 1 else None
+    if best is None:
+        raise first
+    _visual("%s: %s: you asked for %d px %s; its sides allow %d px (a ball's slope at most %d anywhere on it), so "
+            "it is laid %d px %s. Make the %s %s to keep it" % (
+                where, what, want, "high" if what == "hump" else "deep", best, FSLOPE_MAX, best,
+                "high" if what == "hump" else "deep", what,
+                "bigger or lower" if what == "hump" else "wider or shallower" if what == "chute"
+                else "bigger or shallower"), "shape")
+    return _field_try(fd, where, key, best, sorted(cs)), hole
 
 
 def build_fields(tiles):
@@ -5192,6 +5481,8 @@ def hump_ends(src, tiles):
 
 def hump_box(fd):
     """a parsed `hump`'s cells' bounding box (X0, Y0, X1, Y1), inclusive"""
+    if "rect" in fd:
+        return fd["rect"][0], fd["rect"][1], fd["rect"][2] - 1, fd["rect"][3] - 1
     (x, y), n, ax, o = fd["at"], fd["n"], fd["along"], 1 if fd.get("open") else 0
     if ax == 0:
         return (x - 1 + o, y - 1, x + n - o, y)
@@ -5281,10 +5572,10 @@ def hump_vis(c, bound=HUMP_HIDE, see=HUMP_SEE, attr=True):
             # diamond, or inside it where the flat cell would not lay over this top) would show
             bare = seen + sum(1 for p_ in allp if p_ in hp and not (p_ in flat and flat[p_] > s_))
             if see * seen < len(allp) and (see * bare >= len(allp) or not attr):
-                raise CourseError("%s:%d: the %s on (%d, %d) behind the hump shows %d of its top's %d pixels: under "
-                                  "1 / %d (SPEC.md 137.44.4: a mechanic is seen when the ball is not on it)"
-                                  % (c.fname, fd["line"], "goal" if t.kind == KIND_GOAL else "prop", wx, wy, seen,
-                                     len(allp), see))
+                _visual("%s:%d: the %s on (%d, %d) behind the hump shows %d of its top's %d pixels: under "
+                        "1 / %d (SPEC.md 137.44.4: a mechanic is seen when the ball is not on it)"
+                        % (c.fname, fd["line"], "goal" if t.kind == KIND_GOAL else "prop", wx, wy, seen,
+                           len(allp), see), "hidden")
             if low is None or seen * low[1] < low[0] * len(allp):
                 low = (seen, len(allp))
         out.append((fd["line"], worst, low))
@@ -5810,22 +6101,19 @@ def build_tiles(src):
     laid = {}
     for fd in src.fields:
         where = "%s:%d" % (f, fd["line"])
-        if fd["what"] == "chute":
-            cs, hole = chute_cells(fd, where), set()
-        elif fd["what"] == "hump":
-            cs, hole = hump_cells(fd, where), set()
-        else:
-            cs, hole = pit_cells(fd, where)
+        fd0 = fd if not (fd["what"] == "pit" and "rect" in fd) else dict(fd, hole=min(  # (its cells: the hole as
+            pit_hole_max(fd["rect"]), 1 if fd["hole"] is None else fd["hole"]))         # field_lay lays it)
+        cs, hole = field_cells(fd0, where)
         for cell in sorted(set(cs) | hole):
             if cell in laid:
                 raise CourseError("%s: cell (%d, %d) is laid by this %s and by the %s on line %d" % (
                     where, cell[0], cell[1], fd["what"], laid[cell][0], laid[cell][1]))
             laid[cell] = (fd["what"], fd["line"])
+        ft, hole = field_lay(fd, where)
         for cell in sorted(hole):
             tiles.pop(cell, None)
-        for cell in sorted(cs):
-            piece, fn = cs[cell]
-            tiles[cell] = field_tile(cell, piece, fn, fd["line"], where)
+        for cell in sorted(ft):
+            tiles[cell] = ft[cell]
     # SPEC.md 137.36: the WATER cells, laid after everything else - each a FLAT sand FLOOR at its top, its bed
     # kept on the tile (wbed) for the art, the reach's BED form and the element's record; never over a FIELD
     # cell, a split cell or another water statement's cell
@@ -37040,9 +37328,13 @@ def _field_cases():
         ("a 2-wide leg too short", S + "chute 2 round depth 4 way 8 30 2 way 9 30\n", "too short"),
         ("a slope not a whole number of half units a tile", S.replace("way 16 31 4", "way 16 31 3.5"),
          "not a whole number"),
-        ("a depth past the slope bound", S.replace("depth 10", "depth 16"), "the bound |sx| + |sy|"),
-        ("a pit's radius 5", S + "pit 22 28 2 radius 5 depth 8\n", "radius is 2 - 4"),
-        ("a pit's hole not under its radius", S + "pit 22 28 2 radius 2 depth 8 hole 2\n", "under its radius"),
+        ("a pit's radius 9", S + "pit 22 28 2 radius 9 depth 8\n", "radius is 1 - 8"),
+        ("a pit's hole not under its radius", S + "pit 22 28 2 radius 2 depth 8 hole 2\n", "smaller than the pit"),
+        ("an area pit 1 cell wide", S + "pit rect 20 26 21 30 2 depth 8\n", "make it bigger"),
+        ("an area pit 17 cells long", S + "pit rect 8 26 25 30 2 depth 8\n", "make it smaller"),
+        ("an area pit 61 px deep", S + "pit rect 20 26 24 30 2 depth 61\n", "depth is 1 - 60"),
+        ("an area pit with a hole of `some`", S + "pit rect 20 26 24 30 2 depth 8 hole some\n", "must be an integer"),
+        ("an area pit over a chute", S + "pit rect 12 10 16 14 2 depth 8\n", "is laid by this pit"),
         ("two chutes on one cell", S + "chute 1 round depth 4 way 9 10 2 way 9 16\n", "is laid by this chute"),
         ("the start on a FIELD cell", S.replace("start 7 7", "start 14 12"), "which is a FIELD cell"),
         ("a pad on a FIELD cell", S + "pad steel 14 12\n", "which is a FIELD cell"),
@@ -37188,7 +37480,7 @@ def _chute3_checks(c3, res):
                 _chute_lay(_FCHUTE3.replace("round depth 8", "%s depth %d" % (prof, dep)), "<CHUT3 %d>" % dep)
                 got.append(True)
             except CourseError as e:
-                got.append(False if "the bound |sx| + |sy|" in str(e) else str(e))
+                got.append(False if "too steep" in str(e) else str(e))
         ring.append((prof, deep, got))
     res.append(("2 CHUT3's deepest (137.28.4): every corner orientation takes %s; one more px is refused by the "
                 "slope bound" % ", ".join("%s %d px" % (p_, d_) for p_, d_, _g in ring),
@@ -37206,6 +37498,99 @@ def _chute3_checks(c3, res):
             _C3RED = was
         res.append(("2 CHUT3 red (137.28.4, 3-wide): %s is refused by the SEAM rule%s" % (
             what, "" if fired else " -- got: " + msg), fired))
+
+
+_FAREA = """course AREA "Area"
+width 128
+origin 544
+floor rect 8 8 22 22 flat 2
+start 9 9
+goal tile 21 21 flat 2
+"""
+
+
+def _field_lay_red(text, fname):
+    """red `fmax` (SPEC.md 137.28.11): field_max answering a px too many - the first FIELD statement of TEXT laid
+    by field_lay under it -> the refusal's words, or None when it laid"""
+    global _FMAX_RED, _VWARN
+    src = _parse_text(text, fname)
+    was, wv = _FMAX_RED, _VWARN
+    _FMAX_RED, _VWARN = True, []
+    try:
+        field_lay(src.fields[0], "%s:%d" % (fname, src.fields[0]["line"]))
+        return None
+    except CourseError as e:
+        return str(e)
+    finally:
+        _FMAX_RED, _VWARN = was, wv
+
+
+def _area_pit_checks(res):
+    """SPEC.md 137.28.11: area pits of several sizes with each hole lay with no warning; a pit, a chute asked too
+    deep laid at field_max with ONE `shape` warning naming both numbers; a hole too big for its area laid as the
+    biggest, warned; the old form's equivalence (PITS and LODE rewritten: the same part); red `fmax`"""
+    got = []
+    for w, h in ((2, 2), (3, 3), (5, 5), (6, 4), (3, 7), (9, 4)):
+        for hole in (None, 0, 2):
+            if hole == 2 and pit_hole_max((0, 0, w, h)) < 2:
+                continue
+            dmax = pit_depth_max(10, 10, 10 + w, 10 + h, hole)
+            d = min(16, dmax)
+            txt = _FAREA + "pit rect 10 10 %d %d 2 depth %d%s\n" % (10 + w, 10 + h, d, "" if hole is None else
+                                                                      " hole %s" % ("none" if hole == 0 else hole))
+            try:
+                c = compile_course(txt, "<area pit %dx%d>" % (w, h), occluders=False, strict=False,
+                                   _hack={"no_finish": True})
+                cells = {cl for cl, t in c.tiles.items() if isinstance(t, FieldTile)}
+                nh = sum(1 for x in range(10, 10 + w) for y in range(10, 10 + h) if (x, y) not in c.tiles)
+                deep = max(64 - min(min(r) for r in c.tiles[cl].h) for cl in cells)
+                ok = not c.warnings and len(cells) + nh == w * h and deep == 4 * d and (nh > 0) == (
+                    (hole is None and pit_hole_max((0, 0, w, h)) > 0) or bool(hole))
+                got.append(("%dx%d %s %d px%s" % (w, h, {None: "hole default", 0: "no hole"}.get(hole, "hole 2"), d,
+                                                  ", %d hole cells" % nh if nh else ""), ok))
+            except CourseError as e:
+                got.append(("%dx%d: %s" % (w, h, e), False))
+    res.append(("2 area pits (137.28.11) lay over any area, each hole, no warning: %s" % "; ".join(g for g, _o in got),
+                all(o for _g, o in got)))
+    dm = pit_depth_max(10, 10, 16, 16)
+    c = compile_course(_FAREA + "pit rect 10 10 16 16 2 depth 60\n", "<too deep>", occluders=False, strict=False,
+                       _hack={"no_finish": True})
+    sw = [w_ for w_ in c.warnings if w_["kind"] == "shape"]
+    deep = max(64 - min(min(r) for r in t.h) for t in c.tiles.values() if isinstance(t, FieldTile))
+    res.append(("2 an area pit 6 x 6 asked 60 px deep is laid %d px deep (its field_max %d) with ONE `shape` warning "
+                "on its line naming both: %s" % (deep // 4, dm, sw[0]["msg"] if sw else "none"),
+                len(c.warnings) == 1 and len(sw) == 1 and sw[0]["line"] == 7 and deep == 4 * dm and
+                "asked for 60 px" in sw[0]["msg"] and "laid %d px" % dm in sw[0]["msg"]))
+    c = compile_course(_FAREA + "pit rect 10 10 12 12 2 depth 6 hole 1\n", "<hole>", occluders=False, strict=False,
+                       _hack={"no_finish": True})
+    sw = [w_ for w_ in c.warnings if w_["kind"] == "shape"]
+    res.append(("2 an area pit 2 x 2 asked for hole 1 is laid with none, warned (137.28.11): %s"
+                % (sw[0]["msg"] if sw else "no warning"),
+                len(sw) == 1 and all((x, y) in c.tiles for x in (10, 11) for y in (10, 11))))
+    c = compile_course(_FCHUTE.replace("depth 10", "depth 16"), "<chute too deep>", occluders=False, strict=False,
+                       _hack={"no_finish": True})
+    sw = [w_ for w_ in c.warnings if w_["kind"] == "shape"]
+    res.append(("2 a chute asked 16 px deep (2-wide `round`: 10 is the deepest every corner takes) is laid at the most "
+                "its sides allow, one `shape` warning: %s" % (sw[0]["msg"] if sw else "none"),
+                len(sw) == 1 and "asked for 16 px" in sw[0]["msg"]))
+    msg = _field_lay_red(_FAREA + "pit rect 10 10 16 16 2 depth 60\n", "<red fmax>")
+    res.append(("2 area pits red `fmax` (field_max a px too deep): the pit is refused by the slope bound -- %s" % msg,
+                msg is not None and "too steep" in msg))
+    for f in ("pits.bbc", "lode.bbc"):
+        path = os.path.join(COURSE_DIR, f)
+        text = open(path).read()
+        out, n, exact = [], 0, True
+        for ln in text.split("\n"):
+            af = area_form(ln.split("#")[0].split())
+            if af and ln.split()[0] == "pit":
+                out.append(" ".join(af[0]))
+                n, exact = n + 1, exact and af[1]
+            else:
+                out.append(ln)
+        a = compile_course(text, path, occluders=False, _hack={"no_finish": True})
+        b = compile_course("\n".join(out), path, occluders=False, _hack={"no_finish": True})
+        res.append(("2 %s's %d pits rewritten as area pits (137.28.11, area_form) compile to the same part" % (a.name, n),
+                    n > 0 and exact and bytes(a.cga) == bytes(b.cga)))
 
 
 def _field_checks(res):
@@ -37251,6 +37636,7 @@ def _field_checks(res):
                     len(c.ftabs), len(hi), FSHAPE_MAX, drop),
                 len(c.ftabs) > 16 and hi and all(c.cells[cl][1] & 0x80 for cl, _t in hi) and drop == len(hi)))
     _chute3_checks(cs["CHUT3"], res)
+    _area_pit_checks(res)
     _field_occ_checks(cs, res)
     _field_join_checks(res)
     _field_auto_checks(res)
@@ -43891,10 +44277,15 @@ def _hump_cases():
         ("a hump with no height", B + "hump 8 8\n", "hump takes"),
         ("an unknown word", B + "hump 8 8 2 tall\n", "hump takes"),
         ("height given twice", B + "hump 8 8 2 height 6 height 8\n", "hump takes"),
-        ("a hump 1 px high", B + "hump 8 8 2 height 1\n", "stands 2 - 11 px"),
-        ("a hump 12 px high (past the slope bound)", B + "hump 8 8 2 height 12\n", "stands 2 - 11 px"),
-        ("a ridge 0 cells long", B + "hump 8 8 2 along x 0\n", "a ridge runs 1 - 12"),
-        ("a ridge 13 cells long", B + "hump 8 8 2 along y 13\n", "a ridge runs 1 - 12"),
+        ("a hump 0 px high", B + "hump 8 8 2 height 0\n", "stands 1 - 60 px"),
+        ("a hump 61 px high", B + "hump rect 8 8 12 12 2 height 61\n", "stands 1 - 60 px"),
+        ("a ridge 0 cells long", B + "hump 8 8 2 along x 0\n", "crest runs 1 - 14"),
+        ("a ridge 15 cells long", B + "hump 8 8 2 along y 15\n", "crest runs 1 - 14"),
+        ("an area hump 1 cell wide", B + "hump rect 8 8 9 12 2\n", "make it bigger"),
+        ("an area hump 17 cells long", B + "hump rect 5 8 22 10 2\n", "make it smaller"),
+        ("`open` on a square area with no axis", B + "hump rect 8 8 10 10 2 open\n", "write `open x`"),
+        ("`open` across an area's short side", B + "hump rect 8 8 12 10 2 open y\n", "long side"),
+        ("two area humps on one cell", B + "hump rect 8 8 10 10 2\nhump rect 9 9 12 12 2\n", "is laid by this hump"),
         ("an open dome", B + "hump 8 8 2 open\n", "`open` is a ridge's"),
         ("an open ridge's end at a floor", B + "hump 8 8 2 along x 2 open\n", "the open ridge's end"),
         ("a hump's rim off the plate's height", B + "hump 8 8 3\n", "off its base"),
@@ -43973,6 +44364,51 @@ def hump_laid(c, fd):
     return most, nany
 
 
+def _area_hump_checks(res):
+    """SPEC.md 137.44.10: area humps of several sizes lay (rims on the plate, the crest 4 H over it), with no
+    warning; one asked 60 px high is laid at field_max with ONE `shape` warning; HUMP rewritten in the area form
+    (area_form, the open ridge and all) compiles to the same part; red `fmax`"""
+    got = []
+    for w, h in ((2, 2), (2, 5), (5, 2), (3, 3), (6, 4), (4, 7)):
+        txt = _HMBASE + "hump rect 8 8 %d %d 2\n" % (8 + w, 8 + h)
+        try:
+            c = compile_course(txt, "<area hump %dx%d>" % (w, h), occluders=False, strict=False,
+                               _hack={"no_finish": True})
+            cells = {cl: t for cl, t in c.tiles.items() if isinstance(t, FieldTile)}
+            crest = max(max(r) for t in cells.values() for r in t.h) - 64
+            ok = (not c.warnings and set(cells) == {(x, y) for x in range(8, 8 + w) for y in range(8, 8 + h)}
+                  and crest == 4 * HUMP_STD[0] and all(t.z0 == 4 and t.piece in HUMP_PIECES for t in cells.values()))
+            got.append(("%dx%d %s" % (w, h, "ok" if ok else "crest %d, %d warnings" % (crest, len(c.warnings))), ok))
+        except CourseError as e:
+            got.append(("%dx%d: %s" % (w, h, e), False))
+    res.append(("2 area humps (137.44.10) lay over any area, rims on the plate and the crest 4 x 6 over it, no "
+                "warning: %s" % "; ".join(g for g, _o in got), all(o for _g, o in got)))
+    hm = hump_height_max(8, 8, 14, 12)
+    c = compile_course(_HMBASE + "hump rect 8 8 14 12 2 height 60\n", "<too tall>", occluders=False, strict=False,
+                       _hack={"no_finish": True})
+    sw = [w_ for w_ in c.warnings if w_["kind"] == "shape"]
+    crest = max(max(r) for t in c.tiles.values() if isinstance(t, FieldTile) for r in t.h) - 64
+    res.append(("2 an area hump 6 x 4 asked 60 px high is laid %d px high (its field_max %d) with ONE `shape` "
+                "warning: %s" % (crest // 4, hm, sw[0]["msg"] if sw else "none"),
+                len(sw) == 1 and crest == 4 * hm and "asked for 60 px" in sw[0]["msg"]))
+    msg = _field_lay_red(_HMBASE + "hump rect 8 8 14 12 2 height 60\n", "<red fmax>")
+    res.append(("2 area humps red `fmax` (field_max a px too tall): refused by the slope bound -- %s" % msg,
+                msg is not None and "too steep" in msg))
+    text = open(HM_TEST).read()
+    out, n = [], 0
+    for ln in text.split("\n"):
+        af = area_form(ln.split("#")[0].split())
+        if af and ln.split()[0] == "hump":
+            out.append(" ".join(af[0]))
+            n += 1
+        else:
+            out.append(ln)
+    a = compile_course(text, HM_TEST, occluders=False, _hack={"no_finish": True})
+    b = compile_course("\n".join(out), HM_TEST, occluders=False, _hack={"no_finish": True})
+    res.append(("2 HUMP's %d humps rewritten as area humps (137.44.10, area_form: domes, ridges, the open ridge) "
+                "compile to the same part" % n, n == 6 and bytes(a.cga) == bytes(b.cga)))
+
+
 def _sc_hump(X, res):
     """--selfcheck's section `hump` (SPEC.md 137.44.7): the refusals, the HUMP test course's cells, tables, scenes on
     the model, occluders and visibility rule, and the red arms"""
@@ -43983,6 +44419,7 @@ def _sc_hump(X, res):
         except CourseError as e:
             fired, msg = want in str(e), str(e)
         res.append(("2 refused (humps, 137.44.1): %s%s" % (what, "" if fired else " -- got: " + msg), fired))
+    _area_hump_checks(res)
     c = compile_course(HM_TEST)
     humps = [fd for fd in c.src.fields if fd["what"] == "hump"]
     cells = {cl: t for cl, t in c.tiles.items() if isinstance(t, FieldTile) and t.piece in HUMP_PIECES}

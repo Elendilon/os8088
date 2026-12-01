@@ -823,8 +823,20 @@ def shape_of(toks):
                 else:
                     i += 1
             return {"kind": k, "width": int(t[1]), "ways": ways}
+        if k in ("pit", "hump") and t[1:2] == ["rect"]:   # SPEC.md 137.58.76: an AREA pit or hump, as the old
+            x0, y0, x1, y1 = (int(v) for v in t[2:6])    # form's numbers the rides below read
+            w, h = x1 - x0, y1 - y0
+            if k == "pit":
+                kw = {t[i]: t[i + 1] for i in range(7, len(t) - 1)}
+                r = min(w, h) // 2
+                return {"kind": k, "at": (x0 + r, y0 + h // 2), "z": float(t[6]), "radius": r,
+                        "depth": int(kw.get("depth", 8)), "hole": 0 if kw.get("hole") == "none" else
+                        int(kw.get("hole", 1))}
+            along = "x" if w >= h else "y"
+            return {"kind": k, "at": (x0 + w // 2, y1 - 1) if along == "x" else (x1 - 1, y0 + h // 2),
+                    "z": float(t[6]), "along": along, "n": max(w, h) - 2}
         if k == "pit":
-            kw = {t[i]: t[i + 1] for i in range(4, len(t) - 1)}
+            kw ={t[i]: t[i + 1] for i in range(4, len(t) - 1)}
             return {"kind": k, "at": (int(t[1]), int(t[2])), "z": float(t[3]), "radius": int(kw.get("radius", 2)),
                     "depth": int(kw.get("depth", 8)), "hole": int(kw.get("hole", 1))}
         if k == "hump":

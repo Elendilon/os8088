@@ -291181,8 +291181,9 @@ FIELD's V read by records, as a split cell's).
 - **Refused**, each at its line: a way that leaves the leg's axis or
   doubles back; a leg too short for its corners and tapers (137.28.4's
   lengths); a slope that is not a whole number of half units a tile; a depth
-  whose table passes 255 quarter px or the slope bound; two chutes or pits
-  on one cell; a pit radius outside 2 - 4 or a hole not under it; a FIELD
+  whose table passes 255 quarter px or the slope bound (since 137.28.11 laid at
+  the most the sides allow, a `shape` WARNING, not refused); two chutes or pits
+  on one cell; a pit radius outside 1 - 8 (2 - 4 until 137.28.11) or a hole not under it; a FIELD
   cell outside 3 .. 252; and on a FIELD cell, as on a split one: `start`, a
   material `pad`, a pathway `pad`, `checkpoint`, `clock`, `cup`, `spring`, a
   route's `gate` and every prop's cell; a split cell in a FIELD cell's 3 x 3.
@@ -291859,6 +291860,56 @@ rows above); `tests/bonanza_dfield.py` leg 6 - the guest's `bz_auto` under
 PITS's 2,339, and the CELLS leg on their stored forms - with two red arms,
 `autoplane` (every way steered as a plane's) and `wayplane` (the WAYS form
 writing a FIELD way as a plane's), both red.
+
+#### 137.28.11 Area pits, the hole, and depths laid to what the sides allow (the owner, 2026-12-01)
+
+*"Right now, trying to add them at any but a handful of precise area selections errors with an unreadable, and
+not useful error about 'slopes' ... I'd like the pits to be a bit more generic - the ability to have a hole at
+the bottom or not, and not just error if they are not one exact area size."* And: *"I didn't ask for ANY depth
+or height. I just clicked 'add pit' ... it then makes up an invalid depth/height, and then errors out."*
+
+    pit rect <x0> <y0> <x1> <y1> <z> depth <px> [hole <h>|none]
+
+- **The area** is end-exclusive, as `floor rect`'s: the cells `x0 <= wx < x1`, `y0 <= wy < y1`, each side 2 -
+  16 cells (`FIELD_SIDEMIN`, `FIELD_SIDE`). `<z>` is the lip (units), `depth` px from it to the bottom.
+- **The geometry** (`bbcourse.field_core`): `R` is half the short side, `8 min(w, h)` gu; the CORE is the
+  segment along the long side through the area's middle, inset `R` from each end - a point, the centre, for a
+  square. `r` is a point's distance from the core and the height `lip - P(r)` by 137.28.4's `pit_profile` (`D`
+  at the hole's reach, 0 at `R`). So a square pit is round, a long one a TROUGH with round ends, and a cell
+  beyond `R` (an area's corner) lies flat at the lip.
+- **The hole**: `hole <h>` is VOID round the core - the cells whose centre is under `16 h` gu from it;
+  `hole none` (or `hole 0`) is a bowl with no hole, its bottom the core. Left out it is 1 where the area holds
+  one and none where it does not (a 2-cell side). A hole is at most `(8 min(w, h) - 1) // 16`
+  (`pit_hole_max`): a bigger one written is laid as the biggest, with a WARNING (below).
+- **Equivalence**: `pit <x> <y> <z> radius <r> depth <D> [hole <h>]` with `h` 0 or 1 lays exactly the cells and
+  heights of `pit rect <x-r> <y-r> <x+r> <y+r> <z> depth <D> [hole none]` (MEASURED: PITS's two pits and
+  LODE's one so written compile to byte-identical parts). With `hole 2` or more they differ: the old form's
+  hole is a SQUARE `2h x 2h`, the area form's the cells within `16 h` of the centre, so its four corner cells
+  are bowl - the old form keeps its square.
+- **The old form** keeps its grammar and its bytes; its radius is now 1 - 8 (it was 2 - 4, which only the slope
+  bound needed), its hole under the radius.
+
+**Depth laid to what the sides allow** - for every shape the tool lays, `chute`, `pit` (both forms) and `hump`
+(137.44.10). A depth or height whose table would pass the slope bound (`|sx| + |sy| <= 7`) or a table byte
+(255 quarter px) is no longer refused: `bbcourse.field_lay` lays the deepest (tallest) whole px under it that
+passes - a binary search on the shape's own cells, `field_max` - and gives a WARNING of kind `shape` (137.58.4)
+on the statement's line in plain words: *"pit: you asked for 20 px deep; its sides allow 19 px (a ball's slope
+at most 7 anywhere on it), so it is laid 19 px deep. Make the pit bigger or shallower to keep it."* `accept
+shape` takes it; only `strict` refuses for it. The written number stays in the text: the author's to change.
+
+- A shape not even 1 px of which lays is refused, in words naming the cell and what to change (*"the pit is too
+  steep for a ball at cell (x, y): a slope of 8 there, over the 7 the game allows ... Make it shallower, or
+  bigger"*). Every shipped statement lays as written, so no shipped byte moves.
+- **What stays a refusal**: an area side outside 2 - 16, a depth outside 1 - 60 px, two shapes on one cell,
+  more than 32 tables, the SEAM rule, and 137.28.3's FIELD-cell refusals - each a thing that cannot be built.
+- **The deepest, MEASURED** (`pit_depth_max`, hole default / none): 2 x 2 9 / 9 px; 3 x 3 5 / 14; 6 x 4 9 /
+  18; 6 x 6 19 / 27; 10 x 10 34 / 43; 16 x 3 5 / 14; 16 x 16 60 / 60. A hole costs depth: its edge is the
+  bowl's steepest-curving point.
+- **The check**: `--selfcheck --only splitphys` (137.28's items): area pits of 2 x 2, 3 x 3, 5 x 5, 6 x 4,
+  3 x 7 and 9 x 4 with the default hole, `hole none` and `hole 2` lay; a pit asked 60 px deep in a 6 x 6
+  is laid at its `field_max` with ONE `shape` warning naming both numbers; a 2 x 2 asked for `hole 1` is laid
+  without one, warned; the old-syntax equivalence above; red `fmax` (`field_max` one px too deep) is refused
+  by the slope bound.
 
 ### 137.29 Occlusion computed in the VOID cells: AV (the owner's decision, 2026-11-17)
 
@@ -297808,8 +297859,8 @@ unless marked PREDICTED.
 - **Laid** with the chutes and pits, after every room, surface and hole
   (137.28.3): its cells REPLACE what was there, as a chute's do.
 - **Refused**, each at its line (`--selfcheck` section `hump`, 15 cases): a
-  missing or unknown word, a word given twice; a height outside 2 - 11 px; a
-  ridge outside 1 - 12 cells; `open` on a dome; an open end that meets a floor;
+  missing or unknown word, a word given twice; a height outside 1 - 60 px (2 - 11 until 137.44.10: past what its sides allow it is laid at the most they do, warned); a
+  ridge outside 1 - 14 cells (1 - 12 until 137.44.10); `open` on a dome; an open end that meets a floor;
   a rim off the floor round it; two humps (or a hump and a chute or pit) on one
   cell; and every FIELD-cell refusal of 137.28.3 on a hump's cell (`start`, a
   `pad`, a `spring`, a `way`, every prop) - the visibility rule's two refusals
@@ -297859,7 +297910,7 @@ cell's.
   base the ball would not be wholly hidden) may not pass `HUMP_HIDE` (16 gu);
   and every mechanic - a prop on a whole flat floor, a goal - up to `HUMP_BACK`
   cells behind it keeps a third of its top's pixels (`HUMP_SEE`, the archway's
-  third, 137.39.1 A10), again only where the hump is why. Both are refusals.
+  third, 137.39.1 A10), again only where the hump is why. Both are warnings (`ball-hidden`; the mechanic half `hidden`, a refusal until 137.44.10).
   **By construction a hump cannot break them**: it stands at most 11 px over a
   rim level with the floor behind it, and a ball is 16 px tall, so a ball at
   that floor always shows its top, and a lower floor behind is first hidden by
@@ -297961,6 +298012,41 @@ short). Its route demo (no demo file) reaches the goal in 494 steps with no fall
    bound allows only low.
 4. Rubber does not bounce off a hump (H6). A BUMPER hump (a `bounce` surface
    on a FIELD cell) is not built: 137.28.3 applies no surface to a FIELD cell.
+
+#### 137.44.10 Area humps, any size, and heights laid to what the sides allow (the owner, 2026-12-01)
+
+*"... for the humps to not just be 2x2 or 2x3 and basically anything else errors out (and trying to get them to
+switch orientations without erroring out ... is hard)."*
+
+    hump rect <x0> <y0> <x1> <y1> <z> [open [x|y]] [height <px>]
+
+- **The area** is end-exclusive (`floor rect`'s), each side 2 - 16 cells; `<z>` the base, `height` px over it
+  (6 when left out, H4's LOW).
+- **The geometry** is 137.28.11's: `R = 8 min(w, h)` gu, the CORE along the long side through the middle, inset
+  `R` at each end (a point for a square), and the height `H (1 + cos(pi d / R)) / 2` at `d` gu from the core,
+  0 from `R` out (H2's raised cosine, `bbcourse.hump_profile` with its radius). A square area is a round DOME, a
+  long one a RIDGE with round caps; a wider area is a broader, gentler hump, so it may be taller (below).
+  **The way it runs is the area's long side**: turning a ridge round is resizing its area.
+- **`open`** cuts the ridge's two ends square - the core runs the long side's whole length, not inset - and
+  137.44.1's rule for an open end (a wall or the void past it) holds. On a square area it names its axis,
+  `open x` or `open y` (a bare `open` there is refused: it cannot tell which way).
+- **Pieces**: a cell wholly within the core's span along it is a `ridge`, every other a `hump` (a cap's or a
+  dome's) - both `HUMP_PIECES`, so the ink (H7), H8's tops and the occluder records are 137.44.3 - 137.44.4's.
+- **Equivalence** (MEASURED, HUMP's six humps and LOW-ridge-and-all rewritten): `hump <x> <y> <z>` is `hump
+  rect <x-1> <y-1> <x+1> <y+1> <z>`; `along x <n>` is `rect <x-1> <y-1> <x+n+1> <y+1>`; `along x <n> open` is
+  `rect <x> <y-1> <x+n> <y+1> open x` (and `along y` likewise) - the same cells, heights, tables and part, byte
+  for byte.
+- **Height laid to what the sides allow** (137.28.11's rule, `field_lay`): a height past what the area's slopes
+  allow is laid at the tallest whole px that passes, with a `shape` warning saying both numbers. The tallest,
+  MEASURED (`hump_height_max`): 2 x n 11 px (H4's 11, the dome's diagonal), 3 x 3 17, 6 x 4 22, 6 x 6 33,
+  10 x 10 54, 16 x 3 17. 137.44.1's written range is now 1 - 60 px and a ridge's crest 1 - 14 cells (both were
+  the slope bound's); the old form keeps its grammar and bytes.
+- **The visibility rule's mechanic half** (137.44.4: a prop or goal behind a hump keeps a third of its top) is a
+  WARNING now, kind `hidden`, as its ball half (`ball-hidden`) already was: a tall hump in front of a pad hides
+  it, and that is the author's choice (the owner, 2026-11-29: refuse only what breaks).
+- **The check**: `--selfcheck --only hump`: area humps 2 x 2, 2 x 5, 5 x 2, 3 x 3, 6 x 4 and an open 2 x 4
+  lay; one asked 60 px high is laid at its `field_max` with one `shape` warning; HUMP rewritten in the area form
+  compiles to the same part; `open` on a square without an axis, and on the short axis, refused.
 
 ### 137.41 SWITCHES, KEYS, GATES and the DRAWBRIDGE, a family (the props round's P6 and P7, 2026-11-17; BUILT on `bb-gate`)
 
@@ -304501,3 +304587,44 @@ screen break nothing.
 - **The check.** `--selfcheck` section `w9`: KEEP with a fourth clock beside the start's compiles with one
   `clocks` warning, on that clock's line.
 
+#### 137.58.76 Area pits and humps in the builder: any area, a valid depth, edited and resized (the owner, 2026-12-01)
+
+*"Next up: pits, and humps. Right now, trying to add them at any but a handful of precise area selections errors
+with an unreadable, and not useful error about 'slopes'. Something I've not had any ability to edit or affect
+when adding them, and cannot edit after adding them."* And: *"I didn't ask for ANY depth or height. I just
+clicked 'add pit' or 'add hump' - and it then makes up an invalid depth/height, and then errors out telling me it
+was invalid."* The compiler's half is 137.28.11 (`pit rect`, the hole, depths laid to what the sides allow) and
+137.44.10 (`hump rect`); this is the builder's.
+
+- **Add** (the palette's Pit and Hump, `_fit_area`, replacing 137.58.30's fit for these two): the selected area
+  becomes `pit rect` / `hump rect` over the WHOLE of it; one cell clicked is a 2 x 2 hump or a 6 x 6 pit round
+  it. The depth or height is chosen VALID for that area from the start - the standard one (pit 16 px, 137.28.4;
+  hump LOW 6 px, H4) where the area takes it, else the most it takes (`bbcourse.pit_depth_max`,
+  `hump_height_max`: the compiler's own `field_max`) - and written into the statement, so a plain Add is never
+  refused or warned of. An area under 2 cells across or over 16 along is said in a sentence instead (*"A pit
+  needs an area at least 2 cells wide each way (this one is 1 x 5): drag a wider area"*).
+- **The inspector** of an area pit or hump (the shape editor, 137.58.29, its edits a draft until Try it,
+  137.58.27): its area's numbers (From, To - To the corner past the last cell, as `floor rect`'s) and the way it
+  runs; its lip or base; **Depth / Height typed** (Return puts it in the draft) with **"max N px"** beside it, the
+  most its area takes - a value over it is kept as written and laid at the max, the box saying so in red and the
+  problems list carrying the compile's `shape` warning (137.28.11), which names both numbers; a pit's **Hole** (a
+  list: none, then 1 up to the most its area holds); a hump's **Open ends** (no / yes, on a square along x or y).
+- **On the plan**: the area's outline, its core (the bottom or the crest), a pit's hole cells, and five handles -
+  the four CORNERS, which resize it (the far corner held, each side kept 2 - 16; a pit's hole brought under what
+  the new area holds), and its MIDDLE, which moves it. A hump runs along its area's longer side, so turning one
+  round is dragging a corner (a 2 x 5 dragged to 5 x 2).
+- **An old pit or hump** (`pit x y z radius r`, `hump x y z [along ...]`) keeps its own form and fields (now a
+  radius 1 - 8, a hole up to 7, a height 1 - 60, a ridge 1 - 14) and offers **"Make it an area pit (resizable)"**:
+  one click (a draft, then Try it) writes the area form over the same cells (`bbcourse.area_form`, which the
+  compiler's checks hold to the same part byte for byte), with the one difference said where there is one (a
+  pit's hole of 2 or more becomes round).
+- **A refused shape does not stop the builder**: the plan still draws from what lays (137.58.62), the shape is
+  selected and its inspector filled from its own words, and a drag or a typed value mends it.
+- `pit rect` and `hump rect` move with the parts round them, are raised with a selection (137.58.62's
+  `raised_toks`: the lip or base, word 6) and are rolled by the shape's ride readout (`bbedjob.shape_of`).
+- **The check**: `xvfb-run -a python3 tools/bbedshapes.py`, the real window on a one-plate course - Add of each
+  over 2 x 2, 2 x 5, 3 x 3, 5 x 2, 7 x 4, 10 x 10 and 16 x 3 with no error and no warning; the max hint; 60 px
+  typed into a 6 x 6 pit laid at its max with one warning naming both; Hole none; a 2 x 5 hump's corner dragged
+  to 5 x 2 and its middle dragged; Height typed; an old pit and an old ridge converted with one click; a hump
+  refused on a pit's cell still drawn, selected and dragged clear. `tests/unit/t_bbedit.py` and
+  `tools/bbedlayout.py` unchanged in what they hold.
