@@ -22573,7 +22573,7 @@ class Physics:
                  _w6trig=False, _noheld=False, _nogate=False, _nofall=False, _bgrace=None,
                  _nospent=False, _noadd=False, _nolaunch=False, _toutoff=False, _own_swap=False, _pick_swap=False,
                  _dsig_flip=False, _ray_inv=False, _all_radial=False, _inner_on=False, _nolift=False,
-                 _ffblock=False, _auto_plane=False, _sprstun=False):
+                 _ffblock=False, _auto_plane=False, _sprstun=False, _gripold=False, _gripush=False):
         part = course.cga if isinstance(course, Course) else course
         if mat is None:
             mat = course.ball if isinstance(course, Course) else MAT_RUBBER
@@ -22595,6 +22595,9 @@ class Physics:
         self._slope_sign = _slope_sign
         self._auto_plane = _auto_plane              # (a red arm: 137.6's law on a FIELD way, SPEC.md 137.28.10)
         self._sprstun = _sprstun                    # (a red arm: a spring's landing stuns, SPEC.md 137.14.4.6.1)
+        self._gripold = _gripold                    # (a red arm: Grip loses to the boost and the contact Hop,
+        self._gripush = _gripush                    # and the arrows push along the travel while gripping,
+                                                    # SPEC.md 137.11.7.2.1)
         self._takeoff_zero = _takeoff_zero
         self._ef_zero, self._east_w1, self._no_stun = _ef_zero, _east_w1, _no_stun
         self._abs_impact, self._no_airclimb, self._hop_add = _abs_impact, _no_airclimb, _hop_add
@@ -23430,8 +23433,13 @@ class Physics:
                 fr = tab[lvl[1]] if K & K_R else 0
                 fu = tab[lvl[2]] if K & K_U else 0
                 fd = tab[lvl[3]] if K & K_D else 0
-                gvx += fr - fl + fd - fu
-                gvy += -fr + fl + fd - fu
+                px, py = fr - fl + fd - fu, -fr + fl + fd - fu
+                if K & K_GRIP and not self._gripush:
+                    d = px * gvx + py * gvy         # SPEC.md 137.11.7.2.1 rule 2: a gripped ball is never pushed
+                    if d > 0 and d >= abs(px * gvy - py * gvx):
+                        px = py = 0                 # ALONG its travel (a push within 45 degrees of it); across
+                gvx += px                           # or back it still carves
+                gvy += py
             sx, sy = (C[1], C[2]) if C[3] in _SOLID else (0, 0)
             gvx -= self._slope_sign * GSL * sx
             gvy -= self._slope_sign * GSL * sy
@@ -23852,6 +23860,15 @@ class Physics:
             self.nshat += 1
             self.events.append(("shatter", self.nstep + 1, lvz))
             out = "shatter"
+        elif K & K_GRIP and not self._gripold:
+            # SPEC.md 137.11.7.2.1 rule 1: Grip held at a contact CATCHES the ball, stunned or not - it
+            # lands, ahead of the boost, the contact Hop and the bounce (so no late grace opens), and an
+            # open Hop window closes, so no ground Hop follows on the next step
+            self.gvz = 0
+            self.air = 0
+            self.hopw = 0
+            self.events.append(("land", self.nstep + 1, (self.lfall, lvz)))
+            out = "land"
         elif ((tok and self.hopw if self._armwin or self._w6trig else tok == 2)
               and not stun and self._boost_ok(C, Cv, slab, r, bmin)):
             # 2a. the BOOST (SPEC.md 137.16.4.1): still airborne at BOOST (a level
@@ -24186,6 +24203,9 @@ PHYS_REV = 14                 # SPEC.md 137.16.4.1.1: the boost's rule 4 takes a
 PHYS_REV = 15                 # SPEC.md 137.35.1: the window's refill walls a GUARD RAIL's edge (the grid's EDGE
                               # bits) - the guest's bz_wedge
 PHYS_REV = 16                 # SPEC.md 137.14.4.6.1: a landing on a SPRING never stuns
+PHYS_REV = 18                 # SPEC.md 137.11.7.2.1: Grip held at a contact lands the ball (ahead of the boost
+                              # and the contact Hop), and a gripped ball is never pushed along its travel.  (17
+                              # is skipped: its fold is 7Bh, PHYS_REV 15's shipped value)
 # SPEC.md 137.16.4.1.1: the props whose OBS cell is a FLAT floor the ball rolls over - rubber's boost is
 # allowed there (rule 4).  Not a spring, water, spikes or the membrane, a cup or a tube, the lift, a turntable,
 # a drawbridge or a gate (moving, or barred overhead), nor an obstacle the ball never stands on (a windmill,
@@ -24217,7 +24237,7 @@ PHYS_CONSTS = (VMAXG, VZMAX, G, CLIMB, STICK, RAD, GSL, LVL_MAX, HOPWIN, SQTHR, 
 # APPENDS THE VALUE IT REPLACES, in the same commit; this build's own value is
 # never in it (bzcourse.inc is generated and untracked, so SPEC.md and this list
 # are where the values are recorded).
-PHYSV_SHIPPED = (0x00, 0x9A, 0xE6, 0xA0, 0x25, 0x53, 0xFD, 0x11, 0xD0, 0x21, 0xB1, 0x23, 0xED)
+PHYSV_SHIPPED = (0x00, 0x9A, 0xE6, 0xA0, 0x25, 0x53, 0xFD, 0x11, 0xD0, 0x21, 0xB1, 0x23, 0xED, 0x7B, 0x0D)
 
 
 def crc16_ccitt(data, crc=0xFFFF):
@@ -32254,6 +32274,150 @@ def _level_bgd():
     return None
 
 
+# SPEC.md 137.11.7.2.1: the owner's scene (2026-12-01), an excerpt of his KEEP - the plate's ice tile (26, 50) and
+# the normal tile before it, the gap at (26, 48), the ice tile (26, 47) and the one-tile walkway at y = 46, void
+# past it.  tests/bonanza_phys.py's --grip holds the guest to the same scenes
+GRIP_SRC = """course GRIP "grip"
+width 128
+origin 496
+ball rubber
+floor rect 22 46 33 47 flat 1
+goal tile 33 46 flat 1
+floor tile 26 47 flat 1
+floor rect 26 49 27 51 flat 1
+surface ice tile 26 47
+surface ice tile 26 50
+float rect 22 46 34 47 thick 0.25
+float tile 26 47 thick 0.25
+float tile 26 49 thick 0.25
+float tile 26 50 thick 0.25
+checkpoint 26 49
+start 26 50
+"""
+GRIP_FWD, GRIP_BACK = K_R | K_U, K_L | K_D     # toward -y (over the gap) and back
+
+
+def grip_keys(c, space, extra, gpre=3, hy=49.4, v=VMAXG, n=160, air=None):
+    """the owner's scene's keys on GRIP_SRC: rolled -y from the plate at V with the forward arrows held, a Hop
+    when the centre passes y = HY, Space held SPACE steps from the Hop's step, Grip + EXTRA from GPRE steps before
+    the Hop's first contact (found by the same run without Grip; AIR: the arrows held with Grip until that
+    contact, default EXTRA) -> (the keys, the poke (wx, wy, gvx, gvy))"""
+    pk = (26, 50, 0, -v)
+    p = Physics(c).poke(*pk)
+    hop, keys = None, []
+    for i in range(n):
+        k = GRIP_FWD
+        if hop is None and p.gy <= int(hy * 4096) and not p.air:
+            hop = i
+        if hop is not None and i < hop + space:
+            k |= K_HOP
+        keys.append(k)
+        p.step(k)
+    c1 = next(e[1] for e in p.events if e[0] in ("land", "boost", "bounce", "hopc")) - 1
+    g0 = c1 - gpre
+    return [(k & K_HOP) | K_GRIP | (extra if air is None or i >= c1 else air) if i >= g0 else k
+            for i, k in enumerate(keys)], pk
+
+
+def grip_run(c, keys, pk, **kw):
+    """-> (the Physics after KEYS, its contacts [(event, step)], the step it fell or None, the rest's y in tiles
+    or None, the ball's state() at every step)"""
+    p = Physics(c, **kw).poke(*pk)
+    fell = rest = None
+    tr = []
+    for i, k in enumerate(keys):
+        p.step(k)
+        tr.append(p.state())
+        if p.nfall:
+            fell = i
+            break
+    if fell is None and not p.air and p.gvx == 0 and p.gvy == 0:
+        rest = p.gy / 4096.0
+    return p, [(e[0], e[1]) for e in p.events if e[0] in ("land", "boost", "bounce", "hopc")], fell, rest, tr
+
+
+def grip_scenes(c):
+    """SPEC.md 137.11.7.2.1's scenes on GRIP_SRC: name -> (the keys, the poke)"""
+    return dict((name, grip_keys(c, space, extra, air=air)) for name, space, extra, air in (
+        ("tap", 1, GRIP_BACK, None), ("held", 80, GRIP_BACK, None), ("fwd", 80, GRIP_FWD, None),
+        ("alone", 80, 0, GRIP_FWD)))
+
+
+def _grip_say(r):
+    return "%s, %s" % ("+".join(e for e, _s in r[1]) or "no contact",
+                       "fell at step %d" % r[2] if r[2] is not None else
+                       "at rest at y = %.2f" % r[3] if r[3] is not None else "still moving")
+
+
+def _grip_checks(res):
+    """SPEC.md 137.11.7.2.1: Grip catches at a contact (rule 1) and pushes nothing along the travel (rule 2) - the
+    owner's scene on GRIP_SRC, the flat course's boost, rule 2's feel, and the red arms `gripold` and `gripush`"""
+    c = compile_course(GRIP_SRC, "<grip>", occluders=False)
+    out = {}
+    for name, (keys, pk) in grip_scenes(c).items():
+        out[name] = (grip_run(c, keys, pk), grip_run(c, keys, pk, _gripold=True),
+                     grip_run(c, keys, pk, _gripush=True))
+        print("    Grip (SPEC.md 137.11.7.2.1), the owner's scene %-5s: %s; the old order: %s; the old push: %s" % (
+            name, _grip_say(out[name][0]), _grip_say(out[name][1]), _grip_say(out[name][2])))
+    tap, held = out["tap"][0], out["held"][0]
+    res.append(("7 Grip catches (SPEC.md 137.11.7.2.1 rule 1): the owner's scene on GRIP_SRC (rubber at %d toward -y "
+                "off the plate, a Hop, Grip + Down + Left from 3 steps before the contact) lands on the ice and rests "
+                "on the walkway with Space tapped (%s) and with Space HELD through the contact (%s)" % (
+                    VMAXG, _grip_say(tap), _grip_say(held)),
+                [e for e, _s in tap[1]][:1] == ["land"] and [e for e, _s in held[1]][:1] == ["land"]
+                and tap[3] is not None and held[3] is not None and 46 <= held[3] < 47 and 46 <= tap[3] < 47))
+    ro = out["held"][1]
+    res.append(("7 negative control `gripold` (the old order, the boost and the contact Hop ahead of Grip): Space held "
+                "through the contact BOOSTS and the ball goes over the edge (%s)" % _grip_say(ro),
+                [e for e, _s in ro[1]][:1] == ["boost"] and ro[2] is not None))
+    # the flat course: Space tapped at the Hop, or held through the contact (released at step 75)
+    long_ = _flat("long")
+
+    def flat(rel, **kw):
+        p = Physics(long_, **kw).poke(4, 12)
+        for i in range(140):
+            k = K_R | K_D if i < 40 else K_L | K_U | K_GRIP if i >= 45 else 0
+            if i == 40 or 40 < i < rel:
+                k |= K_HOP
+            p.step(k)
+        return [e[0] for e in p.events if e[0] in ("hop", "boost", "land", "bounce", "hopc")]
+    fl = dict((rel, (flat(rel), flat(rel, _gripold=True))) for rel in (0, 75))
+    res.append(("7 Grip catches on B._flat('long') (Grip + Left + Up from step 45): Space tapped -> %s, held to step "
+                "75 through the contact -> %s; the old order %s and %s" % (fl[0][0], fl[75][0], fl[0][1], fl[75][1]),
+                fl[0][0] == fl[75][0] == ["hop", "land"] and fl[75][1] == ["hop", "boost", "land"]))
+    # rule 2: Grip + a forward arrow is Grip alone, step for step; the old push carries it over sooner
+    fwd, alone = out["fwd"], out["alone"]
+    c1 = fwd[0][1][0][1] if fwd[0][1] else 0     # (to the step it leaves the floor again: the air's arrows push)
+    off = next((i for i, st in enumerate(alone[0][4]) if i >= c1 and st[7]), len(alone[0][4]))
+    same = fwd[0][4][:off] == alone[0][4][:off] and fwd[0][2] == alone[0][2] and off > c1 + 10
+    res.append(("7 no push along (SPEC.md 137.11.7.2.1 rule 2): in the owner's scene Grip + a forward arrow (Right + "
+                "Up) steps as Grip alone from the contact on, to the edge (%s; Grip alone %s)" % (_grip_say(fwd[0]), _grip_say(alone[0])), same))
+    res.append(("7 negative control `gripush` (the arrows push along the travel while gripping): Grip + the forward "
+                "arrow goes over sooner than Grip alone (%s)" % _grip_say(fwd[2]),
+                fwd[2][2] is not None and alone[0][2] is not None and fwd[2][2] < alone[0][2]))
+    # rule 2's feel on the flat course, each ball from the cap (SPEC.md 137.11.7.2.1's table)
+    feel = {}
+    for m in range(3):
+        for nm, k in (("grip", 0), ("back", K_L | K_U), ("fwd", K_R | K_D), ("R", K_R), ("across", K_R | K_U)):
+            row = []
+            for kw in ({}, {"_gripush": True}):
+                p = Physics(long_, mat=m, **kw).poke(4, 12, VMAXG, 0)
+                x0, y0 = p.gx, p.gy
+                for i in range(1000):
+                    p.step(K_GRIP | k)
+                    if p.gvx == 0 and p.gvy == 0 and not p.air:
+                        break
+                row.append((i + 1, round((p.gx - x0) / 4096.0, 2), round((p.gy - y0) / 4096.0, 2)))
+            feel[(m, nm)] = row
+    print("    Grip's feel (SPEC.md 137.11.7.2.1 rule 2; steps, tiles along, tiles across; then the old push's): %s"
+          % "; ".join("%s %s %s / %s" % (MAT_NAMES[m], nm, r[0], r[1]) for (m, nm), r in feel.items()))
+    res.append(("7 rule 2's feel: Grip + a forward arrow (Right + Down, or Right) stops where Grip alone does, every "
+                "ball; Grip + Right + Up still carves glass sideways (%.2f tiles); the old push carried rubber with "
+                "Right + Down to the course's end" % -feel[(MAT_GLASS, "across")][0][2],
+                all(feel[(m, f)][0] == feel[(m, "grip")][0] for m in range(3) for f in ("fwd", "R"))
+                and -feel[(MAT_GLASS, "across")][0][2] > 1 and feel[(MAT_RUBBER, "fwd")][1][1] > 20))
+
+
 def _boost_checks(res, mill=None):
     """SPEC.md 137.16.5.3's item 7 list for the boost, with the model's controls"""
     long_ = _flat("long")
@@ -33238,6 +33402,7 @@ def _physics_checks(first, res, trial=None, mill=None):
         res.append(("4 negative control `%s` (BOOST %d, a contact apex of %.2f px): the import assertion refuses it "
                     "(%s)" % (name, bv, flight(bv - G)[0] / 256.0, why), want in why))
     _boost_checks(res, mill)
+    _grip_checks(res)
     upr = upramp_table()
     print("    the up-ramp distance per ball (SPEC.md 137.16.5.2): %s" % "; ".join(
         "%s: the lip at %d, %d steps back to its launch height, RADIUS %d tiles" % r for r in upr))

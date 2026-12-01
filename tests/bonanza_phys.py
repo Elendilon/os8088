@@ -4,6 +4,7 @@
     make bonanzadisk && python3 tests/bonanza_phys.py [--adapter cga|herc|both] [--leg bench|scen|replay|all]
                                                       [--only NAME ...]
     python3 tests/bonanza_phys.py --red NAME        (a red arm, below)
+    python3 tests/bonanza_phys.py --grip            (SPEC.md 137.11.7.2.1: Grip's scenes and red arms, unicorn)
     python3 tests/bonanza_phys.py --check           (the host half: every scenario built and proved on the
                                                      model, every red arm's broken copy assembled; and the
                                                      SPLIT leg, tests/bonanza_dsplit.py, under unicorn)
@@ -4072,6 +4073,87 @@ def tp_host(binp, lst, sym):
     return out, fails
 
 
+# SPEC.md 137.11.7.2.1 (2026-12-01): GRIP's unicorn half - the owner's scene on bbcourse.GRIP_SRC (an excerpt of his
+# KEEP: a Hop off the plate over the gap onto ice, one normal tile, the edge), the guest's bz_step against the model
+# at every step: Space tapped and HELD through the contact with Grip + the back arrows (rule 1: both land and rest on
+# the walkway), Grip + a forward arrow and Grip alone (rule 2).  Each red arm is the guest patched back to the old
+# rule, which the model no longer has: it must part from the model in its scene
+GRIP_REDS = {
+    "gripold": ("held", [("bzphys.inc", "    test byte [bz_kstep], BZ_K_GRIP ; 137.11.7.2.1 rule 1: Grip held CATCHES\n"
+                          "    jnz .catch                  ; the ball, ahead of the boost and the Hop\n",
+                          "                                ; RED gripold: no catch ahead of the boost\n")]),
+    "gripush": ("fwd", [("bzphys.inc", "    jne .nogrip\n    push cx                     ; 137.11.7.2.1 rule 2",
+                         "    jne .nogrip\n    jmp short .grip             ; RED gripush: the push kept\n"
+                         "    push cx                     ; 137.11.7.2.1 rule 2")]),
+}
+
+
+def grip_src(td):
+    """GRIP_SRC as a course file in TD (urun compiles a course from a path)"""
+    path = os.path.join(td, "grip.bbc")
+    with open(path, "w") as f:
+        f.write(BB.GRIP_SRC)
+    return path
+
+
+def grip_bin(td, patches=()):
+    """the package assembled from this tree, PATCHES applied to a copy (a red arm's), with its listing -> (image,
+    listing, symbols)"""
+    import shutil
+    import subprocess
+    art = R.at("build/bonanza-art")
+    src = os.path.join(ROOT, "apps", "bonanza")
+    if patches:
+        src = os.path.join(td, "bonanza")
+        shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), src)
+        R.patch_tree(src, patches)
+    binp, lst = os.path.join(td, "bonanza.bin"), os.path.join(td, "bonanza.lst")
+    subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", src + "/", "-I",
+                             art + "/", "-o", binp, "-l", lst, os.path.join(src, "bonanza.asm")], cwd=ROOT, check=True)
+    return binp, lst, R.symbols(src if patches else None, art)
+
+
+def grip_host():
+    """GRIP's unicorn half (SPEC.md 137.11.7.2.1): every scene equal at every step, what each is for, and the red
+    arms -> (lines, failures)"""
+    out, fails = [], []
+    with tempfile.TemporaryDirectory() as td:
+        src = grip_src(td)
+        c = R.course("grip", src=src)
+        fam = fam_parts()
+        k = tp_k()
+        sc = {}
+        for name, (keys, pk) in BB.grip_scenes(c).items():
+            sc[name] = (keys, poke_of(BB.Physics(c, play=True, mat=BB.MAT_RUBBER).poke(*pk)))
+        binp, lst, sym = grip_bin(td)
+        got = {}
+        for name, (keys, poke) in sc.items():
+            p, bad = urun(binp, lst, sym, "grip", BB.MAT_RUBBER, keys, fam, poke=poke, src=src, k=k)
+            ev = [e[0] for e in p.events if e[0] in ("land", "boost", "bounce", "hopc")]
+            got[name] = (ev, p.nfall, p.air, p.gvx, p.gvy, p.gy)
+            out.append("grip %s, %d steps: %s; contacts %s, %s" % (
+                name, len(keys), "; ".join(bad)[:200] or "equal at every step", ev,
+                "fell" if p.nfall else "at rest at y = %.2f" % (p.gy / 4096.0) if not (p.air or p.gvx or p.gvy)
+                else "moving"))
+            fails += ["grip %s: %s" % (name, b) for b in bad]
+        for name in ("tap", "held"):            # rule 1: both land on the ice and rest on the walkway
+            ev, nf, air, gvx, gvy, gy = got[name]
+            if ev[:1] != ["land"] or nf or air or gvx or gvy or not 46 * 4096 <= gy < 47 * 4096:
+                fails.append("grip %s is not what it is for (a landing, at rest on the walkway): %s" % (name, got[name]))
+        if not (got["fwd"][1] and got["alone"][1]):
+            fails.append("grip fwd and alone: the scenes should go over the edge (Grip alone cannot stop at 384)")
+        for arm, (scn, pat) in GRIP_REDS.items():
+            with tempfile.TemporaryDirectory() as td2:
+                rb, rl, rs = grip_bin(td2, pat)
+                keys, poke = sc[scn]
+                _p, bad = urun(rb, rl, rs, "grip", BB.MAT_RUBBER, keys, fam, poke=poke, src=src, k=k)
+            hit = next((b for b in bad if "the ball" in b), None)
+            out.append("red %s (%s): %s" % (arm, scn, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
+            if not hit:
+                fails.append("red %s stayed green on the unicorn" % arm)
+    return out, fails
+
+
 def tt_host(binp, lst, sym):
     """THE TURNTABLE's unicorn half (SPEC.md 137.43): every scene on TURN equal at every step, what each is for,
     and the red arms -> (lines, failures)"""
@@ -5863,6 +5945,9 @@ def main():
                          "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
     ap.add_argument("--share", action="store_true",
                     help="SPEC.md 137.32.12's shared-lanes scene and its red arm alone (unicorn)")
+    ap.add_argument("--grip", action="store_true",
+                    help="SPEC.md 137.11.7.2.1's Grip scenes (the owner's, on bbcourse.GRIP_SRC) and their red arms "
+                         "alone (unicorn, this tree assembled against build/bonanza-art)")
     ap.add_argument("--teleport", action="store_true",
                     help="SPEC.md 137.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
     ap.add_argument("--lchk", action="store_true",
@@ -5878,6 +5963,13 @@ def main():
             print("bonanza_phys share (unicorn): %s" % line)
         assert not bad, "; ".join(bad)
         print("bonanza_phys --share: PASS")
+        return
+    if a.grip:                          # (SPEC.md 137.11.7.2.1's scenes alone)
+        out, bad = grip_host()
+        for line in out:
+            print("bonanza_phys grip (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --grip: PASS")
         return
     if a.teleport:                      # (SPEC.md 137.59.9's scenes alone, on the build in build/)
         out, bad = tp_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
