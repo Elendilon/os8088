@@ -189,7 +189,7 @@ way 12 4
 
 # item 17: each statement kind bbedopts answers for, bare and with every clause it may take written (one form)
 OPT_BARE = {
-    ("art", None): "art down_sign.bba 8 16",
+    ("art", None): "art down_sign.bba 8 16", ("teleport", None): "teleport keep 4 4 6 6 to 9 4",
     ("goal", None): "goal rect 4 4 6 6 flat 2", ("floor", None): "floor rect 4 4 6 6 flat 2",
     ("wall", None): "wall tile 4 4 flat 3", ("hole", None): "hole rect 4 4 6 6",
     ("water", None): "water rect 4 4 6 6 top 4 bed 0",
@@ -222,6 +222,8 @@ OPT_FULL = {
     ("clock", None): "clock 4 4 frame pin digits 1 2 ink white", ("spring", None): "spring 4 4 500", ("art", None): "art down_sign.bba 8 16",
     ("pad", None): "pad steel 4 4", ("label", None): 'label 1 2 3 glyphs "HI" ink 2',
     ("way", None): "way 4 4 branch AB",
+    ("teleport", None): ("teleport launch 4 4 6 6 to 9 4 out +y speed 128 0 200 height 2 at 1.5",
+                         "teleport drop 4 4 to 9 4 out +x height 3"),
     ("prop", "windmill"): "prop windmill 4 4 period 32 closed 12 20 seed 5",
     ("prop", "bumper"): "prop bumper 4 4 kick 200",
     ("prop", "platform"): "prop platform 4 4 3 period 64 dwell 4 seed 3",
@@ -1765,9 +1767,48 @@ def multi_check(c, od, text):
     return bad
 
 
+class _TpApp(_PaletteApp):
+    """the teleport's add and its exit's pick (SPEC.md 137.58.77), no Tk"""
+    _tp_code, tp_pick_exit, _tp_set_exit = W.App._tp_code, W.App.tp_pick_exit, W.App._tp_set_exit
+
+
+def teleport_check():
+    """the teleport item (SPEC.md 137.58.77): the palette's Teleport pad over a holeless pit's bottom - its pads the
+    area, its exit a guess, the pick ARMED; a click names the exit; the course compiles; a one-cell pad has no rectangle
+    -> [problems]"""
+    bad = []
+    src = open(os.path.join(ROOT, "apps", "bonanza", "courses", "teleport.bbc")).read()
+    text = "".join(ln_ for ln_ in src.splitlines(True) if not ln_.startswith("teleport "))
+    app = _TpApp(text)
+    app.area = (10, 20, 11, 21)
+    app.add_part("Teleport pad")
+    st = next((st for st in app.doc.statements() if st.kind == "teleport"), None)
+    if st is None or st.toks[:6] != ["teleport", "keep", "10", "20", "12", "22"] or app.tp_pick != st.line:
+        bad.append("teleport: the palette's add made %r, the pick %r" % (st and st.code, getattr(app, "tp_pick", None)))
+        return bad
+    app._tp_set_exit((19, 8))
+    st = app.doc.statement(st.line)
+    if st.toks[st.toks.index("to") + 1:st.toks.index("to") + 3] != ["19", "8"] or app.tp_pick is not None:
+        bad.append("teleport: a click at (19, 8) made %r" % st.code)
+    if [n for n, _a in E.coord_slots(st.toks)] != [2, 3, 4, 5, 7, 8]:
+        bad.append("teleport: its coordinate slots %r" % E.coord_slots(st.toks))
+    err = _full_error(app.doc.text().replace("teleport keep 10 20 12 22 to 19 8", "teleport keep 10 20 12 22 to 19 8 "
+                                             "out +x"))
+    if err:
+        bad.append("teleport: the course with the builder's teleport is refused: %s" % err[:200])
+    app2 = _TpApp(text)
+    app2.area = (8, 6, 8, 6)
+    app2.add_part("Teleport pad")
+    st2 = next((st for st in app2.doc.statements() if st.kind == "teleport"), None)
+    if st2 is None or st2.toks[4] != "to":
+        bad.append("teleport: a one-cell add made %r" % (st2 and st2.code))
+    return bad
+
+
 def main():
     bad = []
     bad += options_check()
+    bad += teleport_check()
     bad += flag_ball_check()
     courses = sorted(glob.glob(os.path.join(ROOT, "apps", "bonanza", "courses", "*.bbc")))
     if not courses:

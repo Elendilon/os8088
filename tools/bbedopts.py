@@ -72,6 +72,7 @@ def O(w, t, label, hint="", **kw):
     choice one of `vals` (shown as radio buttons when there are few; `blank` names the state with no clause)
     flag  the bare word, on or off
     pair  two numbers (d "a b")
+    triple three numbers (d "a b c": a LAUNCH's speed)
     name  a word matching `pattern`
     sides guard's `side` edges: any of +x -x +y -y (none ticked: the clause out, the floor's open edges)
     bare  one of `vals` written alone (gap's sw | se)
@@ -85,7 +86,7 @@ def O(w, t, label, hint="", **kw):
          "vals": (), "blank": None, "lo": None, "hi": None, "inc": 1, "d": None, "pos": None, "pattern": None,
          "modes": (), "implied": None}
     o.update(kw)
-    o["n"] = {"num": 1, "choice": 1, "name": 1, "pair": 2}.get(t, 0)
+    o["n"] = {"num": 1, "choice": 1, "name": 1, "pair": 2, "triple": 3}.get(t, 0)
     return o
 
 
@@ -192,6 +193,19 @@ OPTIONS = {
     ("way", None): [
         O("branch", "name", "Branch", "1 - 5 of A-Z 0-9; blank: the main route", pattern=r"^[A-Z0-9]{1,5}$",
           d="B"),
+    ],
+    ("teleport", None): [                           # SPEC.md 137.58.77, 137.59: a tube with no path
+        O(None, "choice", "Comes out", "keep: rolling on along the exit; launch: fired at its speed; drop: out of a "
+          "mouth on the wall behind the exit", pos=1, vals=tuple(B.TK_NAMES), req=True),
+        O("out", "choice", "Leaves along", "the exit's direction (blank: from the pads toward the exit)",
+          vals=DIRS4, blank="toward the exit"),
+        O("speed", "triple", "Launch speed", "gvx gvy gvz, 1/256 gu a step (|gvx|, |gvy| <= %d, gvz 0 - %d)"
+          % (B.VMAXG, B.VZMAX), lo=-B.VMAXG, hi=B.VZMAX, inc=16, d="192 0 300", req=True,
+          need=lambda t: t[1:2] == ["launch"]),
+        O("height", "num", "Mouth height", "units over the exit's floor (a drop's, a raised launch's)", lo=1, hi=16,
+          inc=0.5, d="3", need=lambda t: t[1:2] in (["drop"], ["launch"]), req=False),
+        O("at", "num", "Pad height", "units: the pads laid a flat floor there (blank: a floor pad keeps its own, "
+          "an empty or pit cell takes the bowl's bottom)", lo=-8, hi=60, inc=0.25, d="0"),
     ],
     # -- movers (SPEC.md 137.12.3.3, 137.43) -----------------------------------------------------------------
     ("prop", "windmill"): [
@@ -303,6 +317,7 @@ GRAMMAR = {
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
     ("art", None): ("#1", "#2", "#3"),
     ("label", None): ("ink",), ("way", None): ("branch",),
+    ("teleport", None): ("#1", "out", "speed", "height", "at"),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),
     ("prop", "platform"): ("#4", "period", "dwell", "seed"),
     ("prop", "turntable"): ("size", "fill", "quarter", "turn", "seed", "warn"),
@@ -502,6 +517,18 @@ def _fix(t, o):
             t = _drop(t, "seed", 1)
     elif kk == ("prop", "magnet") and "down" in t:
         t = _drop(t, "range", 1)
+    elif kk == ("teleport", None) and w is None:   # (its kind changed: the clauses that kind owes, no others)
+        if t[1] == "launch" and "speed" not in t:
+            t += ["speed", "192", "0", "300"]
+        if t[1] != "launch":
+            t = _drop(t, "speed", 3)
+        if t[1] == "drop":
+            if "height" not in t:
+                t += ["height", "3"]
+            if _clause(t, "out", 1) not in (["+x"], ["+y"]):     # (a drop's mouth faces +x or +y)
+                t = _drop(t, "out", 1) + ["out", "+x"]
+        if t[1] == "keep":
+            t = _drop(t, "height", 1)
     elif kk == ("arch", None) and "guard" not in t:
         t = _drop(t, "height", 1)
     elif kk == ("prop", "turntable") and w == "size":
