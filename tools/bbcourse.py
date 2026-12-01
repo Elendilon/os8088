@@ -15609,7 +15609,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             raise CourseError("%s:%d: gap bands nothing: no %s face of its shape stands over a gap a floor cuts "
                               "(a cell that moves or vanishes takes no band; SPEC.md 137.57)"
                               % (fname, gln, " or ".join(gsd)))
-    for afile, ax, ay, aln in src.arts:              # SPEC.md 137.23.2: ART, the topmost layer, no depth
+    art_under = {}                                  # SPEC.md 137.58.78: what each art pixel painted over, and
+    for afile, ax, ay, aln in src.arts:              # its ink - the builder paints the art itself, so it can move
         for (x, y), ink in read_bba(os.path.join(COURSE_DIR, afile), fname, aln).items():
             if view is not None:                    # (the title's: the CGA window's pixels, 137.23.2)
                 px, py = 8 * view[1] + ax + x, view[0] + ay + y
@@ -15618,6 +15619,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             if not (0 <= px < width and 0 <= py < lines):
                 raise CourseError("%s:%d: art %s's pixel (%d, %d) is off the picture (%d x %d)"
                                   % (fname, aln, afile, x, y, width, lines))
+            art_under[(px, py)] = (art_under.get((px, py), (cv.rows[py][px],))[0], ink)
             cv.rows[py][px] = ink
     if pth is not None:                             # ...its SIGNS (137.22.4.1), each a record and a lane
         rcv = {ri: render(rtiles[ri], rops[ri], x0, y0, width, lines) for ri in rtiles}
@@ -16775,6 +16777,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.y0add = y0add                                 # (SPEC.md 137.37.6: what the alignment added to Y0)
     c.kit_use = {t: list(kidx.get(t) or ()) for t in KIT_TAGS} if kit is not None else None
     c.pic, c.sbuf, c.tbuf = pic, cv.sbuf, cv.tbuf
+    c.art_under = art_under                         # SPEC.md 137.58.78: {(x, y): (the pixel under the art, its ink)}
     c.ops = ops                             # the drawing, for an owners' render (the visibility audit)
     c.tl_chg = [(next(i_ for i_, q_ in enumerate(props) if q_ is p_), chg_, dq_)   # (SPEC.md 137.32.12: each
                 for p_, chg_, dq_ in tlchg]         # plate's changed pixels and depths, --selfcheck's oracle)

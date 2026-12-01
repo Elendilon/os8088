@@ -137,12 +137,25 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     emit(stage="render", what="drawing the picture")
     os.makedirs(out, exist_ok=True)
     pal = palette(c.src)
+    # SPEC.md 137.58.78: a play course's ART is taken back out of the picture and painted by the window itself, so
+    # an art moved (or dragged) shows at once with no new picture. A pixel something later drew over the art is
+    # kept, and listed (art_over) for the window to paint over the art again. A title or pathway's (a `view`)
+    # stays in the picture.
+    pic, art_over = c.pic, []
+    art_live = c.src.view is None and getattr(c, "art_under", None) is not None and not M.is_map(text)
+    if art_live and c.art_under:
+        pic = [bytearray(r) for r in c.pic]
+        for (x, y), (under, ink) in c.art_under.items():
+            if pic[y][x] == ink:
+                pic[y][x] = under
+            else:
+                art_over.append([x, y, pic[y][x]])
     img = Image.new("RGB", (c.width, c.lines))
-    img.putdata([pal[v] for r in c.pic for v in r])
+    img.putdata([pal[v] for r in pic for v in r])
     img.save(os.path.join(out, "cga.png"))
     h = Image.new("L", (c.width * 2, c.lines))
     data = []
-    for y, row in enumerate(c.pic):
+    for y, row in enumerate(pic):
         for x, v in enumerate(row):
             pr = B.herc_pair(v, y, x)
             data += [255 * (pr >> 1), 255 * (pr & 1)]
@@ -196,6 +209,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     meta = {"width": c.width, "lines": c.lines, "x0": c.x0, "y0": c.y0, "name": c.name, "marks": marks,
             "warnings": [warning(w) for w in c.warnings] + (occm["warnings"] if occm else []), "occ": occm,
             "kit": kitm,
+            "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
             "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
     with open(os.path.join(out, "meta.json"), "w") as f:
         json.dump(meta, f)
