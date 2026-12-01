@@ -119,6 +119,20 @@ IN THE WINDOW: SELECT FIRST, THEN ACT
   front of the ball hide it as the game does, and "Save demo" writes the
   run as a .BZR the game replays (and a .bzd beside it).
       python3 bbplay.py COURSE.bbc [--start X Y] [--ball steel] [--herc]
+  RECORDINGS AND REPLAYS: "Save run..." (S) in Test Roll keeps the run as
+  it stands - from the selected cell or the start, finished or not - as a
+  TEST ROLL RECORDING (.bbrun: the course text, the start cell, the ball,
+  every step's keys and the end state). Only Test Roll reads one; a demo
+  for the game is still "Save demo...", from the course's start. "Open run
+  or demo..." (O), or Course > "Replay a run or demo in Test Roll...",
+  replays a recording or a game demo (.bzd, .BZR) on the course as it
+  stands: paused at step 0, P plays, N steps one step, and the line under
+  the readout says which keys are held at the step and when each was
+  pressed or let go. It warns when the course is not the one it was
+  recorded on (and plays anyway), stops at the first step that leaves the
+  recording, and says at the end whether it ended as recorded. Headless,
+  every key change and bounce, landing and hop printed a line a step:
+      python3 bbplay.py --replay RUN.bbrun [--trace] [--course COURSE.bbc]
   Several parts on one cell (a tube in a wall, a windmill, a route point):
   click the cell again for the next one, or pick it under "Also here".
   Ctrl+Z / Ctrl+Y undo and redo. Esc clears the selection.

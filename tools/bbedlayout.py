@@ -443,6 +443,16 @@ def run_play(rn, args):
     while time.time() < t and pl.roll is None:
         rn.settle(r, 0.5)
     rn.page("test-roll", r)
+    if pl.roll is not None:                 # SPEC.md 137.58.79: a replay's lines (its note, the keys around a step)
+        for _ in range(60):
+            pl.roll.frame(P.B.K_R if pl.roll.nframe < 30 else P.B.K_D | P.B.K_HOP)
+        out = os.path.join(tempfile.mkdtemp(prefix="bbedlayout"), "first.bbrun")
+        pl.write_run(out)
+        pl.load_replay(out)
+        for _ in range(30):
+            pl.step_once()
+        rn.page("test-roll-replay", r)
+        shutil.rmtree(os.path.dirname(out), ignore_errors=True)
     for j in (pl.jplay, pl.jfull):
         try:
             j.p.kill()

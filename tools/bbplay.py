@@ -2,7 +2,8 @@
 """bbplay - TEST ROLL, the course builder's player (SPEC.md 137.58.7, 137.58.16).
 
     python3 tools/bbplay.py COURSE.bbc [--start X Y] [--ball rubber|steel|glass] [--herc] [--name PATH]
-                                       [--autopilot [--branch NAME]]
+                                       [--autopilot [--branch NAME]] [--load FILE]
+    python3 tools/bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]
 
 Plays a course on the host, on the game's own model: bbcourse's Physics (the
 step the guest runs), Glide and Heavy (its camera and its props' drawn poses)
@@ -24,8 +25,22 @@ Two compiles run as processes as soon as the window opens:
              identity.
 
 Keys: arrows roll, Space hops, Left Shift grips, Backspace goes back to the
-last flag (the game's RETURN), P pauses, N steps one frame (one that holds a step) while paused,
-1 / 2 / 4 set the speed (1, 1/2, 1/4), Z rewinds 5 s, R restarts, A runs the autopilot, Esc closes.
+last flag (the game's RETURN), P pauses, N steps one step while paused,
+1 / 2 / 4 set the speed (1, 1/2, 1/4), Z rewinds 5 s, R restarts, A runs the autopilot,
+S saves the run, O opens a run or demo, Esc closes.
+
+RECORDINGS AND REPLAYS (SPEC.md 137.58.79). "Save run..." (S) writes the run as
+it stands - from the course's start or the selected cell, the whole of it or
+mid-course - as a TEST ROLL RECORDING (.bbrun, JSON: the course text and its
+SHA-1, the start cell, the ball, every step's keys, a CRC of every step's state
+and the end state), which only these host tools read. "Open run or demo..." (O,
+or --load FILE) replays a recording or a game demo (.bzd, .BZR) in the window,
+paused at step 0: P plays, N steps one step, the keys held around each step on
+the line under the readout. It warns when the course is not the recorded one
+(it still plays), stops at the first step whose state leaves a recording's, and
+says at the end whether it ended as recorded. --replay FILE does the same
+headless, printing each step's key changes and Physics events (--trace: every
+step's state); exit 0 when it ends as recorded, 1 when not.
 
 AUTOPILOT (--autopilot [--branch NAME], the A key or its button; SPEC.md 137.58.50)
 replays what the planner plays: route_plan's keys (branch_plan's for a branch),
@@ -55,6 +70,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bbcourse as B  # noqa: E402
 import bonanza_assets as BA  # noqa: E402
+import bbrec as R  # noqa: E402  (SPEC.md 137.58.79: recordings, and the replays of them and of game demos)
 
 SNAP_STEPS = 27                 # a rewind point every 27 steps (0.49 s); a snapshot is ~0.5 ms (137.58.16)
 REWIND_S = 5.0
@@ -265,31 +281,33 @@ def route_marks(im, roll, origin, sx, sy):
 # the run (no Tk)
 # ----------------------------------------------------------------------------
 
-def wstate(p):
-    """the world state a replay must reproduce: Physics.state(), state2() and the run's counters"""
-    return p.state() + p.state2() + (p.nfall, p.nret, p.goal, p.cksn, p.tsec, p.mat)
+wstate = R.wstate      # the world state a replay must reproduce (137.58.16.1); bbrec's, which a recording holds
 
 
 class Roll:
     """one run of a course at the card's refresh (CARD_HZ, a frame's steps from the accumulator exactly as
     glide_run counts them, the first frame's discarded), the camera after each frame's steps"""
 
-    def __init__(self, course, mat=None, herc=False, start=None, script=None, route=None):
+    def __init__(self, course, mat=None, herc=False, start=None, script=None, route=None, steer=True, clock=None,
+                 tilts=None):
         self.c = course
         self.mat = course.ball if mat is None else mat
         self.herc = herc
         self.start = tuple(start) if start else None
         self.script = script            # SPEC.md 137.58.50: the AUTOPILOT's keys, step by step from the start
         self.route = route              # ...and the way points it steers (a branch's), for its next way
+        self.steer = steer              # ...auto() before each scripted step (False: a REPLAY's keys, 137.58.79)
+        self.clock = (script is None) if clock is None else clock   # the course's time limit runs (not the planner's)
+        self.tilts = tilts              # a replayed TILT log's tilt byte a step (137.14.8.3), else the keyboard's
         self.spf = (B.PIT_HZ / B.CARD_HZ[herc]) / B.STEP_PIT
         self.reset()
 
     def reset(self):
         p = B.Physics(self.c, play=True, mat=self.mat)
-        if self.script is not None:     # (the planner's run: no course limit, as route_plan steps it)
+        if not self.clock:              # (the planner's run: no course limit, as route_plan steps it)
             p.tsec = 0
-            if self.route is not None:
-                p.route = list(self.route)
+        if self.script is not None and self.route is not None:
+            p.route = list(self.route)
         if self.start:
             p.poke(*self.start)
         g = B.Glide(p, self.herc, self.c.brows, self.c.cols, heavy=B.Heavy(p))
@@ -298,6 +316,7 @@ class Roll:
         self.acc = 0.0
         self.nframe = 0
         self.keys = []                  # every step's key byte: the run's log
+        self.trail = []                 # every step's bbrec.crc(): a recording's TRAIL (137.58.79)
         self.fsteps = []                # every frame's steps' key bytes (a replay's frames)
         self.snaps = []
         self.ret = False                # a RETURN pulse for the next step (Backspace)
@@ -306,31 +325,40 @@ class Roll:
     def _memo(self):
         return {id(self.c): self.c, id(self.p.grid): self.p.grid}
 
-    def frame(self, K, steps=None):
+    def frame(self, K, steps=None, limit=None):
         """one frame: its steps, each with K (plus a pending RETURN on the first), then the camera.
-        steps: a replay's own key bytes for the frame"""
+        steps: a replay's own key bytes for the frame.  limit: at most this many steps, the rest carried in the
+        accumulator to the next frame (a single STEP, 137.58.79)"""
         self.acc += self.spf
         n = int(self.acc)
         self.acc -= n
         n = min(n, 8)
         if self.nframe == 0:
             n = 0
+        if limit is not None and n > limit:
+            self.acc += n - limit
+            n = limit
         if steps is not None:
             assert len(steps) == n, "a replayed frame's steps (%d) are not the accumulator's (%d)" % (len(steps), n)
         ks = []
         for i in range(n):
-            if self.script is not None and steps is None:
+            if self.script is not None:
                 j = len(self.keys) + i          # (the script's step: rewind and restart follow len(keys))
                 if j >= len(self.script):
                     break                       # (the script is over: where the autopilot got stuck)
                 k = self.script[j]
-                self.p.auto()                   # (only its way moves: the way it heads for, for the marks)
+                if self.steer:
+                    self.p.auto()               # (only its way moves: the way it heads for, for the marks)
             else:
                 k = steps[i] if steps is not None else K
             if steps is None and self.ret:
                 k |= B.K_RET
                 self.ret = False
-            self.p.step(k)
+            if self.tilts is not None:
+                self.p.step(k, self.tilts[len(self.keys) + i])
+            else:
+                self.p.step(k)
+            self.trail.append(R.crc(self.p))
             ks.append(k)
             if self.p.nstep % SNAP_STEPS == 0:
                 self.snaps.append((self.p.nstep, None))     # (taken once the frame's camera has run)
@@ -343,7 +371,7 @@ class Roll:
         return len(ks)
 
     def script_over(self):
-        """SPEC.md 137.58.50: the autopilot's keys all stepped"""
+        """SPEC.md 137.58.50: the autopilot's keys all stepped (or a replay's, 137.58.79)"""
         return self.script is not None and len(self.keys) >= len(self.script)
 
     def _snap(self):
@@ -362,6 +390,7 @@ class Roll:
         self.p, self.g, self.acc, self.nframe = p, g, acc, nf
         p.glide = g
         del self.keys[nk:]
+        del self.trail[nk:]
         del self.fsteps[nfs:]
         self.ret = False
 
@@ -371,13 +400,9 @@ class Roll:
     def replay_on(self, course):
         """this run's frames replayed on another compile of the course -> the new Roll (its world state is
         compared by the caller)"""
-        r = Roll(course, self.mat, self.herc, self.start, self.script, self.route)
-        if self.script is not None:             # (the autopilot's: its own keys, frame by frame, as far as this)
-            while r.nframe < self.nframe:
-                r.frame(0)
-            return r
-        for ks in self.fsteps[1:]:
-            r.frame(0, steps=ks)
+        r = Roll(course, self.mat, self.herc, self.start, self.script, self.route, self.steer, self.clock, self.tilts)
+        for ks in self.fsteps[1:]:              # (frame by frame, each frame's own steps: a single step's frame
+            r.frame(0, steps=ks, limit=len(ks))  # was cut short, its remainder carried, so it is cut again here)
         return r
 
     # the readout
@@ -391,6 +416,12 @@ class Roll:
     def log(self, K, ident):
         """the run as the game's log: BZR1, course K, the run's ball, complete when the goal was reached"""
         return B.encode_log(self.keys, K, self.mat, bool(self.p.goal), ident)
+
+    def recording(self, text, path, compile_kind="play-only", ident=None, how="played"):
+        """the run as a TEST ROLL RECORDING (SPEC.md 137.58.79): from wherever it started, as far as it got"""
+        return R.make(text, path, self.keys, self.p, start=self.start, mat=self.mat, clock=self.clock,
+                      trail=self.trail, tilts=self.tilts[:len(self.keys)] if self.tilts is not None else None,
+                      compile_kind=compile_kind, ident=ident, how=how)
 
 
 def course_number(name):
@@ -634,11 +665,19 @@ class _Proc(object):
 class Player(object):
     KEYS = {"Left": B.K_L, "Right": B.K_R, "Up": B.K_U, "Down": B.K_D, "space": B.K_HOP, "Shift_L": B.K_GRIP}
 
-    def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None):
+    def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None, load=None):
         import tkinter as tk
         self.tk = tk
         self.name = name or path
         self.start, self.mat, self.herc = start, mat, herc
+        self.start0 = start             # (where a live run starts: "Play live" goes back to it, 137.58.79)
+        self.rec = None                 # SPEC.md 137.58.79: the recording or game demo being replayed (bbrec.load's)
+        self.rec_notes = []             # ...what differs between its course and this one (warnings: it still plays)
+        self.rec_err = None             # ...a file that would not open
+        self.rec_diff = None            # ...the first step whose state is not the recorded one (a recording's trail)
+        self.rec_verdict = None         # ...(ok, words) once its keys are all stepped
+        self.rec_changes, self.rec_steps = [], []
+        self._chk = 0
         self.branch = branch            # SPEC.md 137.58.50: the AUTOPILOT's route (a branch's, else the main one)
         self.jplan = None               # ...its planning job, the run it gave (autopilot_run's), its end in words
         self.plan = self.plan_err = None
@@ -647,6 +686,7 @@ class Player(object):
             start = self.start = None   # (the planner's run is from the course's start)
         with open(path, "r", encoding="ascii", newline="") as f:
             text = f.read()
+        self.text = text                # (the course as played: a recording names it, 137.58.79)
         self.tmp = tempfile.mkdtemp(prefix="bbplay")
         self.src = os.path.join(self.tmp, "course.bbc")
         with open(self.src, "w", encoding="ascii", newline="") as f:
@@ -691,6 +731,18 @@ class Player(object):
                           ("Restart (R)", self.restart), ("Autopilot (A)", self.start_autopilot),
                           ("Save demo...", self.save_demo), ("Close", self.close)):
             tk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
+        # SPEC.md 137.58.79: a TEST ROLL RECORDING saved from wherever the run started, and replays of one or of a
+        # game demo - paused at step 0, N one step at a time, the keys held at each step on the line below
+        bar2 = tk.Frame(r, background="#202020")
+        bar2.pack(side="top", fill="x", padx=8, pady=(0, 6))
+        for label, fn in (("Save run... (S)", self.save_run), ("Open run or demo... (O)", self.open_replay),
+                          ("Play live", self.end_replay)):
+            tk.Button(bar2, text=label, command=fn).pack(side="left", padx=2)
+        tk.Label(bar2, text="a run (.bbrun): Test Roll's own, any start; a demo (.bzd, .BZR): the game's",
+                 background="#202020", foreground="#a0a0a0").pack(side="left", padx=8)
+        self.keysl = tk.Label(r, text="", anchor="w", justify="left", background="#202020", foreground="#80e0ff",
+                              font=("TkFixedFont", 11), wraplength=940)
+        self.keysl.pack(side="top", fill="x", padx=8, after=self.read)
         # SPEC.md 137.58.50: the autopilot's route and the way it heads for, over the frame
         self.marks = tk.BooleanVar(r, value=bool(autopilot))
         tk.Checkbutton(r, text="Show the route the autopilot steers (and the way it heads for)", variable=self.marks,
@@ -711,12 +763,15 @@ class Player(object):
         self.jfull = _Proc(me + ["full", self.src, os.path.join(self.tmp, "full.pkl"), "--name", self.name])
         if autopilot:
             self.start_autopilot()
+        if load:
+            self.load_replay(load)
         self.r.after(20, self.tick)
 
     # -- the autopilot (SPEC.md 137.58.50)
     def start_autopilot(self):
         """plan the autopilot's run in a job of its own (it can take tens of seconds) - or, planned already,
         replay it again from the start"""
+        self.rec = None                         # (a replay gives way to the autopilot, 137.58.79)
         if self.plan is not None:
             self._autoroll()
             return
@@ -735,6 +790,7 @@ class Player(object):
         if c is None or self.plan is None:
             return
         pts = [B._way_point(c, (x, y)) for x, y, _ln in self.plan["route"]]
+        self.rec = None
         self.roll = Roll(c, None, self.herc, None, script=self.plan["keys"], route=pts)
         self.start = None
         self.ended = self.paused = False
@@ -787,6 +843,10 @@ class Player(object):
             self.rewind()
         elif ks in ("a", "A"):
             self.start_autopilot()
+        elif ks in ("s", "S"):
+            self.save_run()
+        elif ks in ("o", "O"):
+            self.open_replay()
         elif ks == "1":
             self.set_speed(1.0)
         elif ks == "2":
@@ -819,9 +879,12 @@ class Player(object):
         self.gacc = 0.0
 
     def step_once(self):
-        if self.roll and self.paused:           # one frame with a step in it (a frame can hold none)
-            while not self.roll.script_over() and not self.roll.frame(self.keybyte()):
+        """one STEP (SPEC.md 137.58.79): frames until one holds a step, that frame cut to the one step and the rest
+        carried to the next (so a Hercules frame of two steps is two presses of N)"""
+        if self.roll and self.paused:
+            while not self.roll.script_over() and not self.roll.frame(self.keybyte(), limit=1):
                 pass
+            self._check_replay()
             self.draw()
 
     def set_speed(self, s):
@@ -842,7 +905,162 @@ class Player(object):
         if self.roll:
             self.roll.reset()
             self.ended = False
+            self.rec_verdict = None
+            self._chk = 0
+            if self.rec is not None:
+                self.paused = True
             self.draw()
+
+    # -- recordings and replays (SPEC.md 137.58.79)
+    def write_run(self, out):
+        """the run as it stands saved as a TEST ROLL RECORDING to OUT, then read back and replayed headless from
+        its own start -> (the recording, (ok, words): whether that replay ends where this run did)"""
+        roll = self.roll
+        full = isinstance(self.full, B.Course) and roll.c is self.full
+        how = ("a replay of %s" % os.path.basename(self.rec["file"]) if self.rec is not None else
+               "the autopilot's run" if roll.script is not None else "played")
+        rec = roll.recording(self.text, os.path.abspath(self.name), "full" if full else "play-only",
+                             self.full.ident if full else None, how)
+        R.save(rec, out)
+        back = R.load(out)
+        res = R.replay(roll.c, back)
+        return rec, R.verdict(back, res["p"], res["first_goal"], res["first_diff"])
+
+    def save_run(self):
+        from tkinter import filedialog, messagebox
+        if self.roll is None:
+            return
+        was, self.paused = self.paused, True
+        out = filedialog.asksaveasfilename(
+            defaultextension=R.EXT, initialfile="%s-step%d%s" % (self.roll.c.name, len(self.roll.keys), R.EXT),
+            filetypes=[("Test Roll recording", "*" + R.EXT), ("all", "*")], title="Save run (a Test Roll recording)")
+        self.paused = was
+        if not out:
+            return
+        rec, (ok, words) = self.write_run(out)
+        messagebox.showinfo("Save run", "Saved %s: %d steps %s.\n\n%s%s\n\nA TEST ROLL RECORDING is for the host "
+                            "tools only (Open run or demo..., or bbplay.py --replay FILE --trace); the game plays a "
+                            "demo, which Save demo... writes from the course's start (SPEC.md 137.58.79)." % (
+                                out, rec["steps"], "from cell %d, %d" % tuple(rec["start"]) if rec["start"] else
+                                "from the course's start", "Read back and replayed: " if ok else
+                                "WARNING, read back and replayed: ", words))
+
+    def open_replay(self):
+        from tkinter import filedialog
+        out = filedialog.askopenfilename(
+            title="Open a Test Roll recording or a game demo",
+            filetypes=[("Test Roll recordings and game demos", "*%s *.bzd *.BZR *.bzr" % R.EXT),
+                       ("Test Roll recording", "*" + R.EXT), ("game demo", "*.bzd *.BZR *.bzr"), ("all", "*")])
+        if out:
+            self.load_replay(out)
+
+    def load_replay(self, path):
+        """replay a recording (.bbrun) or a game demo (.bzd, .BZR) on this window's course -> False when the file
+        would not open (the note says why)"""
+        try:
+            rec = R.load(path)
+        except (R.RecError, OSError) as e:
+            self.rec_err = "Could not open %s: %s" % (os.path.basename(path), e)
+            if self.roll is not None:
+                self.draw()
+            return False
+        self.rec_err = None
+        self.rec = rec
+        self.rec_changes = R.changes(rec["keys"])
+        self.rec_steps = [ch[0] for ch in self.rec_changes]
+        self._replay_roll()
+        return True
+
+    def _replay_roll(self):
+        if self.roll is None or self.rec is None:
+            return                              # (the course has not landed: _begin starts it)
+        rec = self.rec
+        self.rec_notes = R.course_notes(rec, self.text, self.full.ident if isinstance(self.full, B.Course) else None)
+        self.roll = Roll(self.roll.c, rec["mat"], self.herc, rec["start"], script=rec["keys"], steer=False,
+                         clock=rec["clock"], tilts=rec["tilts"])
+        self.start = rec["start"]
+        self.rec_verdict = self.rec_diff = None
+        self._chk = 0
+        self.ended = False
+        self.paused = True                      # (at step 0: P plays, N steps)
+        self.gacc = 0.0
+        self.draw()
+
+    def end_replay(self):
+        """back to a live run, from where the window started"""
+        if self.rec is None or self.roll is None:
+            return
+        self.rec = None
+        self.rec_verdict = self.rec_diff = None
+        self.start = self.start0
+        self.roll = Roll(self.roll.c, self.mat, self.herc, self.start)
+        self.ended = self.paused = False
+        self.draw()
+
+    def _first_goal(self):
+        return next((e[1] for e in self.roll.p.events if e[0] == "goal"), None)
+
+    def _check_replay(self):
+        """the replay against its recording: the first step whose state differs, and the verdict once its keys are
+        all stepped (or a game demo's time is up) -> True when the window should pause there"""
+        if self.rec is None or self.roll is None or self.roll.script is None:
+            return False
+        roll, rec = self.roll, self.rec
+        stop = False
+        tr = rec["trail"]
+        self._chk = min(self._chk, len(roll.trail))
+        if tr and self.rec_diff is None:
+            for i in range(self._chk, min(len(roll.trail), len(tr))):
+                if roll.trail[i] != tr[i]:
+                    self.rec_diff = i + 1
+                    stop = True
+                    break
+        self._chk = len(roll.trail)
+        if roll.script_over() or (rec["kind"] == "demo" and roll.p.tout):
+            if self.rec_verdict is None:
+                self.rec_verdict = R.verdict(rec, roll.p, self._first_goal(), self.rec_diff)
+                stop = True
+        else:
+            self.rec_verdict = None
+        return stop
+
+    def _replay_lines(self):
+        """the note's lines for a replay, and whether any is red"""
+        if self.rec_err:
+            return [self.rec_err], True
+        if self.rec is None:
+            return [], False
+        out = ["REPLAY of the " + R.describe(self.rec)]
+        red = False
+        out += ["WARNING: " + n for n in self.rec_notes]
+        if self.rec_diff:
+            out.append("THE RUN LEAVES THE RECORDING at step %d: the state after it is not the recorded one"
+                       % self.rec_diff)
+            red = True
+        if self.rec_verdict is not None:
+            out.append(self.rec_verdict[1])
+            red = red or not self.rec_verdict[0]
+        return out, red
+
+    def keys_line(self):
+        """the step counter and the keys held (SPEC.md 137.58.79): in a replay, the keys pressed and let go
+        around this step"""
+        import bisect
+        roll = self.roll
+        n = len(roll.keys)
+        if self.rec is None:
+            return "step %d   keys held on it: %s" % (n, R.key_names(roll.keys[-1]) if roll.keys else "none")
+        keys = self.rec["keys"]
+
+        def say(ch):
+            return "%s %s %d" % (ch[1], "held from step" if ch[2] == "down" else "let go at step", ch[0])
+        i = bisect.bisect_right(self.rec_steps, n)
+        before = [say(ch) for ch in self.rec_changes[max(0, i - 4):i]]
+        after = [say(ch) for ch in self.rec_changes[i:i + 4]]
+        return ("step %d of %d   held on it: %s   on the next: %s\n  before: %s\n  next:   %s" % (
+            n, len(keys), R.key_names(keys[n - 1]) if n else "(not started)",
+            R.key_names(keys[n]) if n < len(keys) else "(the end)", "; ".join(before) or "-",
+            "; ".join(after) or "-"))
 
     def close(self):
         import shutil
@@ -857,7 +1075,9 @@ class Player(object):
             return
         if self.roll.start:
             messagebox.showinfo("Save demo", "A demo replays from the course's start: this run began at cell "
-                                "%d, %d (--start). Restart the course from its start to record one." % self.roll.start)
+                                "%d, %d (--start). Restart the course from its start to record one - or keep this "
+                                "run with \"Save run...\", a Test Roll recording from any start that Test Roll "
+                                "replays (SPEC.md 137.58.79)." % self.roll.start)
             return
         if not isinstance(self.full, B.Course):
             messagebox.showinfo("Save demo", "A demo names the shipped part's identity, which the full compile "
@@ -918,6 +1138,8 @@ class Player(object):
                         self._begin(self.full, "full compile in %.1f s" % secs)
                         self.full_note = ""
                     else:
+                        if self.rec is not None:        # (a demo names the part it was recorded on: 137.58.79)
+                            self.rec_notes = R.course_notes(self.rec, self.text, self.full.ident)
                         r = self.roll.replay_on(self.full)
                         if wstate(r.p) != wstate(self.roll.p):
                             self.mismatch = "MISMATCH: the run replayed on the full compile ends in another state " \
@@ -941,7 +1163,9 @@ class Player(object):
         self.first = how
         self.view.config(text="")
         self.last = time.time()
-        if self.plan is not None:               # (the autopilot's run planned before the course landed)
+        if self.rec is not None:                # (a replay opened before the course landed, 137.58.79)
+            self._replay_roll()
+        elif self.plan is not None:             # (the autopilot's run planned before the course landed)
             self._autoroll()
         elif self.jplan is not None:            # (planning: the course at its start, paused)
             self.paused = True
@@ -967,8 +1191,13 @@ class Player(object):
                     for _ in range(n):
                         self.roll.frame(self.keybyte())
                         adv += 1
-                        if (self.roll.p.goal or self.roll.p.tout) and not self.ended:
+                        left = self._check_replay()             # SPEC.md 137.58.79: the run leaves its recording,
+                        if (self.roll.p.goal or self.roll.p.tout) and not self.ended:   # or its keys run out
                             self.ended = self.paused = True     # the course is over: R restarts, P rolls on
+                            break
+                        if left:
+                            self.paused = True
+                            self.ended = self.ended or self.roll.script_over()
                             break
                         if self.roll.script_over():             # SPEC.md 137.58.50: where the autopilot stops
                             self.ended = self.paused = True
@@ -996,10 +1225,13 @@ class Player(object):
         st = "PAUSED" if self.paused else ("%gx" % self.speed)
         goal = "  FINISHED" if p.goal else "  TIME UP" if p.tout else ""
         clock = "  clock %d" % p.tsec if getattr(roll.c, "limit", 0) and roll.script is None else ""
+        self.keysl.config(text=self.keys_line())
         self.read.config(text="time %6.2f s   falls %d   back %d   flags %d/%d%s%s   %s   ball %s at cell %d, %d" % (
             roll.seconds(), p.nfall, p.nret, f, nf, clock, goal, st, B.MAT_NAMES[p.mat], p.gx >> 12, p.gy >> 12))
-        notes = [self.mismatch] if self.mismatch else []
-        red = bool(self.mismatch)
+        notes, red = self._replay_lines()
+        if self.mismatch:
+            notes.append(self.mismatch)
+            red = True
         auto = self._auto_notes()
         if auto:
             notes += auto
@@ -1033,7 +1265,7 @@ class Player(object):
             return [self.plan_err]
         if self.jplan is not None:
             return [self._plan_progress()]
-        if self.plan is None or self.roll is None or self.roll.script is None:
+        if self.plan is None or self.roll is None or self.roll.script is None or self.rec is not None:
             return []
         r = self.plan
         if self.roll.script_over() or self.roll.p.goal:
@@ -1056,8 +1288,13 @@ def main(argv):
         if mode == "plan":
             return plan_job(path, out, name, argv[argv.index("--branch") + 1] if "--branch" in argv else None)
         return job(mode, path, out, name)
+    if "--replay" in argv:
+        return replay_main(argv)
     ap = argparse.ArgumentParser(prog="bbplay.py", description="Test Roll: play a course on the host model")
     ap.add_argument("course")
+    ap.add_argument("--load", metavar="FILE",
+                    help="open a Test Roll recording (.bbrun) or a game demo (.bzd, .BZR) and replay it, paused at "
+                         "step 0 (SPEC.md 137.58.79)")
     ap.add_argument("--start", nargs=2, type=int, metavar=("X", "Y"), help="start on this cell (Physics.poke)")
     ap.add_argument("--ball", choices=B.MAT_NAMES, help="the ball (default the course's)")
     ap.add_argument("--herc", action="store_true", help="the Hercules picture and camera")
@@ -1067,8 +1304,102 @@ def main(argv):
     ap.add_argument("--branch", help="with --autopilot: a branch's whole route instead of the main route")
     a = ap.parse_args(argv)
     mat = B.MAT_NAMES.index(a.ball) if a.ball else None
-    Player(a.course, a.name, a.start, mat, a.herc, a.autopilot or bool(a.branch), a.branch).run()
+    Player(a.course, a.name, a.start, mat, a.herc, a.autopilot or bool(a.branch), a.branch, a.load).run()
     return 0
+
+
+def replay_main(argv):
+    """SPEC.md 137.58.79: `bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]` - a
+    recording or a game demo replayed headless, its key changes and Physics events printed a line a step (every
+    step's state with --trace), then its end against the recorded one.  Exit 0 when it ends as recorded, 1 when
+    not, 2 when it cannot run"""
+    import argparse
+    ap = argparse.ArgumentParser(prog="bbplay.py --replay", description="replay a Test Roll recording or a game "
+                                 "demo headless (SPEC.md 137.58.79)")
+    ap.add_argument("--replay", required=True, metavar="FILE", help="a Test Roll recording (.bbrun) or a game demo "
+                    "(.bzd, .BZR)")
+    ap.add_argument("--course", metavar="PATH", help="replay on this course file (default: a recording's own copy "
+                    "of the course; a demo's course from the game's list)")
+    ap.add_argument("--trace", action="store_true", help="every step's state, not only its key changes and events")
+    ap.add_argument("--from", dest="lo", type=int, default=1, metavar="N", help="print from step N")
+    ap.add_argument("--to", dest="hi", type=int, default=None, metavar="N", help="print to step N")
+    ap.add_argument("--full", action="store_true", help="the FULL compile (the part's identity, slower) rather than "
+                    "the play-only one; a game demo always takes it, to check its identity")
+    a = ap.parse_args(argv)
+    try:
+        rec = R.load(a.replay)
+    except (R.RecError, OSError) as e:
+        print("bbplay: %s" % e)
+        return 2
+    print(R.describe(rec))
+    if a.course:
+        path = a.course
+        with open(path, "r", encoding="ascii", newline="") as f:
+            text = f.read()
+        print("course: %s" % path)
+    elif rec["kind"] == "run" and rec["text"]:
+        path, text = rec["path"] or "<the recording's course>", rec["text"]
+        print("course: the recording's own copy of %s (--course PATH plays it on another)" % path)
+    else:
+        path = R.find_course(rec)
+        if path is None:
+            print("bbplay: no course in the game's list is %s: name it with --course PATH" % (
+                rec["name"] or "course %s" % rec.get("K")))
+            return 2
+        with open(path, "r", encoding="ascii", newline="") as f:
+            text = f.read()
+        print("course: %s" % path)
+    ident = None
+    try:
+        if a.full or rec["kind"] == "demo":
+            try:
+                c = compile_full(text, path)
+                ident = c.ident
+            except B.CourseError as e:
+                print("the full compile refuses (%s): the play-only compile, identity unchecked" % e)
+                c = compile_play(text, path)
+        else:
+            c = compile_play(text, path)
+    except B.CourseError as e:
+        print("bbplay: the course does not compile: %s" % e)
+        return 2
+    for n in R.course_notes(rec, text, ident):
+        print("WARNING: " + n)
+    lo, hi = a.lo, a.hi if a.hi is not None else len(rec["keys"])
+    held = [0]
+
+    def each(p, step, k, evs):
+        prev, held[0] = held[0], k
+        if not lo <= step <= hi:
+            return
+        what = []
+        for b, nm in R.KEY_NAMES:
+            if (k ^ prev) & b:
+                what.append("%s %s" % (nm, "down" if k & b else "up"))
+        if not (what or evs or a.trace):
+            return
+        line = "step %5d  keys %-7s" % (step, B.keys_text(k))
+        if a.trace:
+            line += "  cell %3d,%3d  g %7d %7d %5d  v %5d %5d %5d %s" % (
+                p.gx >> 12, p.gy >> 12, p.gx, p.gy, p.gz, p.gvx, p.gvy, p.gvz, "air" if p.air else "gnd")
+        if what:
+            line += "  | " + ", ".join(what)
+        if evs:
+            line += "  | " + "; ".join(R.event_text(e) for e in evs)
+        print(line)
+    res = R.replay(c, rec, each)
+    p = res["p"]
+    print("end: step %d, cell (%d, %d), %s, falls %d, returns %d%s" % (
+        p.nstep, p.gx >> 12, p.gy >> 12, "in the air" if p.air else "grounded", p.nfall, p.nret,
+        ", at the goal (first at step %d)" % res["first_goal"] if res["first_goal"] else ""))
+    if rec["kind"] == "run":
+        print("recorded end: step %d, cell (%d, %d), %s, falls %d, returns %d%s" % (
+            rec["end"]["step"], rec["end"]["cell"][0], rec["end"]["cell"][1],
+            "in the air" if rec["end"]["air"] else "grounded", rec["end"]["falls"], rec["end"]["returns"],
+            ", at the goal" if rec["end"]["goal"] else ""))
+    ok, words = R.verdict(rec, p, res["first_goal"], res["first_diff"])
+    print(words)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
