@@ -700,6 +700,8 @@ class Player(object):
         self.mismatch = None
         self.held = {}
         self.pressed = {}
+        self.keylog = []                # SPEC.md 137.58.80: every key event the window was GIVEN, saved with a run
+        self.keylog_t0 = time.time()
         self.paused = False
         self.ended = False              # the goal or the time-out paused the run once
         self.speed = 1.0
@@ -757,6 +759,8 @@ class Player(object):
                        activebackground="#202020", activeforeground="#ffffff").pack(side="top", fill="x", padx=8)
         r.bind("<KeyPress>", self.kdown)
         r.bind("<KeyRelease>", self.kup)
+        r.bind("<FocusIn>", lambda e: e.widget is r and self._klog("focus-in", e))
+        r.bind("<FocusOut>", lambda e: e.widget is r and self._klog("focus-out", e))
         r.protocol("WM_DELETE_WINDOW", self.close)
         me = [sys.executable, "-u", os.path.abspath(__file__), "--job"]
         self.jplay = _Proc(me + ["play", self.src, os.path.join(self.tmp, "play.pkl"), "--name", self.name])
@@ -826,8 +830,18 @@ class Player(object):
         return "AUTOPILOT: compiling the course to plan on (%.0f s)" % pr.get("secs", 0)
 
     # -- input
+    def _klog(self, what, e, ks=None):
+        """SPEC.md 137.58.80: one event as the window was given it - the step it fell on, what (down, up, up-settled,
+        up-ignored, focus-in, focus-out), the keysym, the keycode, the modifier state and the ms since the run began"""
+        if len(self.keylog) < 20000:
+            step = len(self.roll.keys) if getattr(self, "roll", None) is not None else -1
+            self.keylog.append([step, what, ks if ks is not None else getattr(e, "keysym", None),
+                                getattr(e, "keycode", None), getattr(e, "state", None),
+                                int((time.time() - self.keylog_t0) * 1000)])
+
     def kdown(self, e):
         ks = e.keysym
+        self._klog("down", e)
         if ks in self.KEYS:
             self.held[ks] = True
             self.pressed[ks] = time.time()
@@ -858,6 +872,7 @@ class Player(object):
 
     def kup(self, e):
         ks = e.keysym
+        self._klog("up", e)
         if ks in self.KEYS:                     # (X11's autorepeat sends release+press pairs: settle first)
             t = time.time()
             self.r.after(30, lambda: self._settle(ks, t))
@@ -865,6 +880,9 @@ class Player(object):
     def _settle(self, ks, t):
         if self.pressed.get(ks, 0) <= t:        # no press since this release: really up
             self.held[ks] = False
+            self._klog("up-settled", None, ks)
+        else:
+            self._klog("up-ignored", None, ks)
 
     def keybyte(self):
         k = 0
@@ -902,6 +920,7 @@ class Player(object):
             self.roll.back_to_flag()
 
     def restart(self):
+        self.keylog, self.keylog_t0 = [], time.time()   # (a new run, a new log: 137.58.80)
         if self.roll:
             self.roll.reset()
             self.ended = False
@@ -921,6 +940,9 @@ class Player(object):
                "the autopilot's run" if roll.script is not None else "played")
         rec = roll.recording(self.text, os.path.abspath(self.name), "full" if full else "play-only",
                              self.full.ident if full else None, how)
+        rec["keylog"] = [list(k) for k in self.keylog]  # SPEC.md 137.58.80: what the window was given, raw
+        rec["keylog_about"] = ("[step, event, keysym, keycode, modifier state, ms]; Test Roll holds the keys "
+                               + ", ".join(sorted(self.KEYS)))
         R.save(rec, out)
         back = R.load(out)
         res = R.replay(roll.c, back)
