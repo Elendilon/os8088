@@ -265619,12 +265619,148 @@ owner whether `kbd_track` should drop `2Ah`, `AAh`, `36h` and `B6h` after an
   rebound; the window need not be open at the contact. Steel's and glass's
   "hop again" is unchanged.*
 - **Grip**, held and grounded: each ground axis moves toward 0 by the brake
-  of `BZ_SURFTAB`, never past 0, after the drag (the arrows still push, so a
-  gripped ball CARVES); held at a contact that would bounce, the ball lands
-  instead (137.11.8.5). A stunned ball's BRAKE ignores it (no carving
-  while dazed); the contact rule does not - Grip held at a contact lands
-  the ball whatever its state, a stunned ball included, as 137.11.8.5 item
-  4, `Physics._land` and `bz_land` all have it.
+  of `BZ_SURFTAB`, never past 0, after the drag. The arrows still push
+  ACROSS the travel or AGAINST it, so a gripped ball CARVES, but never
+  ALONG it (137.11.7.2.1 rule 2, 2026-12-01). Held at ANY contact the ball
+  LANDS - ahead of the boost and the contact Hop, not only instead of a
+  bounce (137.11.7.2.1 rule 1; 137.11.8.5 item 2b). A stunned ball's BRAKE
+  ignores it (no carving while dazed); the contact rule does not - Grip
+  held at a contact lands the ball whatever its state, a stunned ball
+  included, as 137.11.8.5 item 2b, `Physics._land` and `bz_land` all have
+  it.
+
+###### 137.11.7.2.1 Grip catches, and does not push along (the owner, 2026-12-01; PHYS_REV 18)
+
+*"Sometimes brake (Grip, Left Shift) just has no effect."* The owner's
+scene, on his KEEP (`prop plate 26 50`, an ice tile; the gap at (26, 48);
+(26, 47) ice; the one-tile walkway `floor rect 22 46 34 47`, void past it
+at y = 45): a Hop off the plate toward -y over the gap, a landing on the
+ice, one tile of normal path, the edge. Holding Grip and the back arrows
+(Down, Left) through the landing, the ball sometimes stopped a few pixels
+from the edge and sometimes "keeps going as if nothing was held" and went
+over, at the same visible speed.
+
+**The cause, MEASURED on the model.** `_land`'s order was stun, shatter,
+BOOST, contact Hop, bounce unless Grip, land: Grip cancelled only the
+BOUNCE. Space still held at the contact ARMS the boost (round 3,
+137.17.16), and a second Space edge in the flight arms it too (137.17.4.2),
+so such a contact BOOSTED whatever Grip said, and an open Hop window made
+it a contact Hop. On the owner's course (rubber, rolled -y at 384, the Hop
+when the centre passes y = 49.4, Grip + Down + Left from 3 steps before the
+contact): Space tapped - a landing on the ice at y = 47.31, at rest at
+y = 46.08; Space held through the contact - a BOOST there and over the
+edge 41 steps later. Whether the key was still down at the contact
+decided it: the coin-flip. On `B._flat("long")` the same: Space released
+one step before the contact lands, held through it boosts.
+
+**The owner's second report** (Space released in the air, Grip pressed
+in the air): SWEPT on the model and on the guest under unicorn (below).
+The sweep: rolled toward -y from the plate at 0 - 384, the Hop
+taken as the centre passes y = 50.4 - 49.1, Space held 1 - 18 steps from
+the Hop and Grip + Down + Left pressed 1 - 19 steps after it (the arrows
+forward until then). On the MODEL under the old rules, every one of the
+1,030 combinations that reaches the ice with Space up at the contact and
+Grip down at it LANDS - no boost, no bounce, no contact Hop, no late grace
+(which opens only on a bounce, and Grip already refused the bounce), on
+the ice or at its lip alike; the rest are Hops too short for the gap (a
+wall: the ice tile's face, then the void). On the GUEST under unicorn, the
+old `bz_step` on his whole KEEP (the plate's gate family and every other
+family in it) against the old model, 108 of those combinations: equal at
+every step, the same events. So neither the model nor the guest boosts or
+bounces a gripped contact with Space truly up and no second Space edge in
+the flight: (a) holding Space after the take-off arms nothing until the
+contact (a held key arms only AT the contact, round 3; in the flight only
+an EDGE arms, 137.17.4.2); (b) a landing near the tile's edge is a landing
+(the centre over the gap is a fall, never a rim contact); (c) ice lands as
+any floor. The paths that DO boost or hop a gripped contact are Space down
+at the contact and a second Space edge in the flight or in the 6 steps
+before the contact - a release the game did not see, or a key that
+chattered on release - and rule 1 closes all of them: Grip at the contact
+now lands whatever Space reads. A play log (`.BZR`) of a failing landing
+would show which: its runs hold the key byte of every step, H among them.
+
+- **Rule 1: Grip held at a contact CATCHES the ball.** After the stun and
+  the shatter (items 1 and 2 of 137.11.8.5, which stay first), a contact
+  with Grip held (bit 5 of the step's key byte) LANDS: `gvz = 0`,
+  grounded, the squash as any landing's - ahead of the boost (2a), the
+  contact Hop (3) and the bounce (4). The Hop's window closes with it
+  (`hopw = 0`), so an edge just before the contact does not take the
+  ground Hop on the next step instead, and no late grace opens (it opens
+  only on a bounce). A stunned ball lands as before. **The Grip chain**
+  (137.16.4.1: a boost, Grip through the boost's landing, then Space) is
+  unchanged: its boost's contact has no Grip held.
+- **Rule 2: a gripped ball is not pushed along its travel.** Grounded,
+  Grip held, not stunned: the step's arrow push `(px, py)` (137.11.8.2
+  step 2) is DROPPED when it lies within 45 degrees of the ground
+  velocity `(gvx, gvy)` the step began with:
+
+      d = px gvx + py gvy        x = px gvy - py gvx
+      d > 0 and d >= |x|:  px = py = 0
+
+  Otherwise it is kept, so pushing back still adds to the brake and a
+  push across the travel still carves - until the ball has turned 45
+  degrees toward it, past which it is "along". A ball at rest (`d = 0`)
+  takes the push; at the next step it is moving along it and the push is
+  dropped, so Grip and an arrow from rest creep and stop. The airborne
+  arrows are unchanged. The suggested rule, the push dropped whenever
+  `d > 0`, was MEASURED first and refused: a push across the travel gives
+  the ball a little velocity along it in one step, so after one step it is
+  dropped and a gripped ball never carved (rubber's lateral drift 0.00
+  tiles). In the guest the two products and their sums are 32-bit (`|p|
+  < 256`, `|gv| < 1024`).
+- **What rule 2 measures** (the model, `B._flat("long")`, poked at (4, 12)
+  at `(BZ_VMAXG, 0)`, held until rest; "wall" is the course's end or side,
+  where the ball would not have stopped):
+
+  | ball | Grip | + back (L+U) | + forward (R+D) | + forward (R) | + across (R+U) |
+  |---|---|---|---|---|---|
+  | rubber, before | 1.78 tiles, 44 steps | 1.07, 24 | wall at 28 tiles | 2.97, 82 | 2.00 x, wall at 2.00 across |
+  | rubber, after | 1.78, 44 | 1.07, 24 | 1.78, 44 | 1.78, 44 | 1.78, 44, 0.15 across |
+  | steel, before | 4.31, 95 | 2.30, 49 | wall at 28 | 8.15, 183 | 4.31, 95, 0 across |
+  | steel, after | 4.31, 95 | 2.30, 49 | 4.31, 95 | 4.31, 95 | 4.31, 95, 0 across |
+  | glass, before | 2.27, 75 | rolled back 1.00 tile, 102 | wall at 28 | 5.00 and 2.00 across (wall) | 2.00 x, wall at 2.00 across |
+  | glass, after | 2.27, 75 | 0.97, 24 | 2.27, 75 | 2.27, 75 | 2.27, 77, 1.28 across |
+
+  So Grip with a forward arrow now stops where Grip alone does (rubber
+  had never stopped: 28 tiles to the wall), Grip with the back arrows is
+  unchanged except glass, which no longer reverses under the push and
+  rolls back, and a push across still carves (glass 1.28 tiles; rubber's
+  brake is stronger than its push, so it stops first).
+- **The owner's scene after the change**: Space tapped or held through
+  the contact, Grip and the back arrows: a landing on the ice and at rest
+  on the walkway both ways (y = 46.08 on his KEEP, 46.09 on `GRIP_SRC`'s
+  scene, whose Grip starts 3 steps before the contact). With Grip and a forward arrow the
+  ball goes over from that speed as with Grip alone (the brake on ice and
+  one normal tile is not enough at 384) - and steps the same as Grip alone,
+  where the old push carried it over 3 steps sooner.
+- **The identity.** Two rules with no table: `PHYS_REV` 18 (17 is
+  skipped: its fold is 7Bh, which `PHYS_REV` 15 shipped), `BZ_PHYSV`
+  **0Dh -> D1h**; 0Dh appended to `PHYSV_SHIPPED`, and 7Bh with it, which
+  137.14.4.6.1's commit replaced without appending. The three authored
+  demos' `physics` lines are D1; their runs are unchanged, and they replay
+  step for step as under the old rules (no Grip in MOON's or PEAK's;
+  PLAYGROUND's `G 40` is Grip alone at no air contact). Every route the
+  autopilot plans (`route_demo`, all 21 courses) and every authored
+  demo's search was run on a model that counts each step where either
+  rule changes an outcome: none (the planner presses Grip only alone, as
+  a brake on the ground). A `BONANZA.DAT` written under 0Dh loses its
+  bests once (137.16.9).
+- **Bytes**: +76 bytes in the package's image (`build/bonanza.bin` 53,739 ->
+  53,815; `bonanza.o88` 224,033 -> 224,115): `bz_step`'s forces +72 (rule
+  2: two 32-bit dot terms, two cross terms, the absolute value and the
+  compare, only on a grounded gripped step) and `bz_land` +4 (the catch's
+  test and the window's clear, less the bounce's own Grip test, which the
+  catch makes dead). About 600 - 700 clocks on a grounded step with Grip
+  held (four `IMUL`s), PREDICTED, none on any other step but the Grip
+  test that was already there.
+- **Checks.** `--selfcheck` section `physics` (item 7, the Grip): the
+  owner's scene on `GRIP_SRC` (an excerpt of his KEEP), both Space cases
+  and the forward arrow, and the flat course's boost case; red arms
+  `gripold` (the old order: the held case boosts and goes over) and
+  `gripush` (the old push: Grip and a forward arrow outruns Grip alone).
+  `tests/bonanza_phys.py --grip` (unicorn, the shipped build): the same
+  scenes, the guest equal to the model at every step, and both red arms
+  assembled into the guest and red there.
 
 ##### 137.11.7.3 Air control
 
@@ -265671,7 +265807,8 @@ and `bz_ghv`.
    shattering ball does not move. STUNNED: `mct -= 1`; at 0 the state is
    none.
 2. **Forces.** Grounded: `gvx`, `gvy` += the arrows' `ftg` (none while
-   stunned), along 137.10.7.2's mapping; `-= BZ_GSL sx`, `-= BZ_GSL sy`;
+   stunned; none with bit 5 set when the push lies within 45 degrees of
+   the step's starting ground velocity, 137.11.7.2.1 rule 2), along 137.10.7.2's mapping; `-= BZ_GSL sx`, `-= BZ_GSL sy`;
    each through the DRAG of `BZ_SURFTAB` (none on ice); then the BRAKE if
    bit 5 is set and the ball is not stunned; clamped to `+-BZ_VMAXG`;
    `gvz = (sx gvx + sy gvy) >> 2`. Airborne: `gvx`, `gvy` += the arrows'
@@ -265773,6 +265910,9 @@ then, by the surface's and the material's rules (137.11.5.1, 137.11.6.2):
 2. not a `bounce` mat, the material SHATTERS and `lvz >= 552`: grounded,
    every velocity 0, SHATTERING for 24 steps, `nshat += 1` (step 1 then
    respawns it);
+2b. Left Shift (bit 5) held: it LANDS as item 5, and `hopw = 0` - ahead
+   of the boost and items 3 and 4 (137.11.7.2.1 rule 1, 2026-12-01; before
+   it Grip cancelled item 4 alone);
 3. the Hop's window open (137.11.7.2): a HOP AT THE CONTACT - still
    airborne, `gvz = max(HOP, r if r >= BMIN else 0) + min(fr, 0)`, `ztop =
    z`, `hopw = 0`, `nhop += 1`;

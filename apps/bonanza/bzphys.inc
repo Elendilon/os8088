@@ -772,7 +772,43 @@ bz_step:
     test byte [bz_kstep], BZ_K_GRIP ; its brake, while Grip is held and the
     jz .nogrip                  ; ball is not stunned
     cmp byte [bz_mst], 0
-    je .grip
+    jne .nogrip
+    push cx                     ; 137.11.7.2.1 rule 2: gripped, the arrows'
+    mov ax, di                  ; push (DI, BP) is dropped when it is ALONG
+    imul word [bz_gvx]          ; the travel - within 45 degrees of it: dot
+    xchg ax, bx                 ; = px gvx + py gvy > 0 and dot >= |px gvy -
+    mov cx, dx                  ; py gvx|, all in 32 bits (CX:BX the dot,
+    mov ax, bp                  ; DX:AX the cross; |p| < 256, |gv| < 1024)
+    imul word [bz_gvy]
+    add bx, ax
+    adc cx, dx
+    jl .gkeep                   ; (dot 0: at rest, or straight across)
+    jg .gdot
+    or bx, bx
+    jz .gkeep
+.gdot:
+    mov ax, bp
+    imul word [bz_gvx]
+    xchg ax, si
+    push dx
+    mov ax, di
+    imul word [bz_gvy]
+    sub ax, si
+    pop si
+    sbb dx, si
+    jns .gabs
+    neg dx
+    neg ax
+    sbb dx, 0
+.gabs:
+    sub bx, ax
+    sbb cx, dx
+    jl .gkeep
+    xor di, di
+    xor bp, bp
+.gkeep:
+    pop cx
+    jmp short .grip
 .nogrip:
     xor ch, ch
 .grip:
@@ -1608,11 +1644,12 @@ bz_step:
 ; TO THE FLOOR: fr = (sx gvx + sy gvy) >> 2, lvz = max(0, fr - gvz), and the
 ; rebound r = (e min(lvz, -gvz)) >> 8, e the surface's floor restitution for
 ; the material (bz_se).  Then, in order: a STUN or a SHATTER (not on a mat);
-; the BOOST (137.16.4.1 as wave 6b's 137.17.4.2 has it: the flight ARMED,
+; Grip held: it LANDS and the Hop's window closes (137.11.7.2.1 rule 1); the
+; BOOST (137.16.4.1 as wave 6b's 137.17.4.2 has it: the flight ARMED,
 ; bz_btok 2, not stunned, and bz_bok's rules 3 - 5) leaving at BOOST with the
 ; stretch and no squash; a Hop at the contact (the window open, not stunned)
 ; leaving at max(HOP, r if r >= BMIN else 0) + min(fr, 0); a BOUNCE (r >=
-; BMIN, Grip not held) at r + min(fr, 0), which OPENS the late grace when the
+; BMIN) at r + min(fr, 0), which OPENS the late grace when the
 ; token was 1 (unarmed), the ball not stunned and rules 3 - 5 hold
 ; (137.17.4.5); else it lands.  A landing at lvz >= BZ_SQTHR squashes, but a
 ; shatter's and a boost's.  Every contact clears bz_btok and closes the grace.
@@ -1697,6 +1734,8 @@ bz_land:
     jle .base
     xor di, di
 .base:
+    test byte [bz_kstep], BZ_K_GRIP ; 137.11.7.2.1 rule 1: Grip held CATCHES
+    jnz .catch                  ; the ball, ahead of the boost and the Hop
     cmp byte [bz_mst], 0        ; stunned: a bounce or a landing, nothing else
     jne .bnc
     cmp byte [bz_btok], 1       ; round 3 (137.17.16): Space HELD at the
@@ -1726,10 +1765,8 @@ bz_land:
     inc word [bz_nhop]
     jmp short .leave
 .bnc:
-    or bp, bp                   ; 4. a BOUNCE: r >= BMIN and Grip not held
-    jz .ground
-    test byte [bz_kstep], BZ_K_GRIP
-    jnz .ground
+    or bp, bp                   ; 4. a BOUNCE: r >= BMIN (Grip is not held:
+    jz .ground                  ; .catch took it)
     inc word [bz_nbnc]
     mov al, [bz_btok]           ; wave 6b (137.17.4.5): an UNARMED first
     dec ax                      ; contact (the token 1), not stunned, may
@@ -1743,6 +1780,8 @@ bz_land:
     mov ax, [bz_gz + 1]
     mov [bz_ztop], ax
     jmp short .sq
+.catch:                         ; (CH = 0: .soft's) the Hop's window closes
+    mov [bz_hopw], ch           ; with the catch, so no ground Hop follows
 .ground:                        ; 5. lands as wave 1 (and 1., 2.)
     xor ax, ax
     mov [bz_gvz], ax
