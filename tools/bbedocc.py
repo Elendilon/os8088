@@ -30,6 +30,8 @@ def _tint(o):
 
 class OccView(object):
     """the overlay and its row of the Iso view's options"""
+    prov = None             # (SPEC.md 137.58.85: set by __init__ too; here for a view made without Tk, as the row's)
+    bases = ()
 
     def __init__(self, app, row):
         self.app = app
@@ -43,6 +45,8 @@ class OccView(object):
         self.hot = None                 # the record under the pointer
         self.which = tk.StringVar(value="shipped")     # 137.58.44: "shipped" (c.records) or "cut" (the rule's)
         self.cache = None               # (key, the composited overlay image)
+        self.bases = []                 # SPEC.md 137.58.85: this picture's real cuts, by their noocclude cells
+        self.prov = None                # ...and, while the view is DERIVED from one, what it took out
         ttk.Label(row, text="  |").pack(side="left")
         ttk.Checkbutton(row, text="Occluders", variable=self.show, command=self.toggled).pack(side="left")
         for v, t in (("shipped", "as shipped"), ("cut", "as cut")):
@@ -61,6 +65,8 @@ class OccView(object):
         if self.wanted() and (a.pic_job and a.pic_job.running or a.pic and a.pic["meta"].get("occ") is None):
             a.run_picture()
             self._say("Cutting the occluders (the full rules: tens of seconds on a big course)...")
+        elif self.wanted() and self.bases and not self.retext() and not (a.occ_job or a.occ_after):
+            a.run_occ()                 # (noocclude changed while it was off: shown at once, cut again, 137.58.85)
         self.hot = None                 # (the list shown may be another now: 137.58.44)
         if self.sel and self.sel[0] in ("rec", "recs"):
             self.sel = None
@@ -98,15 +104,18 @@ class OccView(object):
         else:
             what = "%s occluder records as cut" % format(n, ",")
         ref = self.data.get("refused")
-        self._say("%s%s%s; cut in %.1f s; %d cells where a ball can be hidden" % (
+        pv = self.prov
+        self._say("%s%s%s%s; cut in %.1f s; %d cells where a ball can be hidden" % (
+            ("PROVISIONAL, cutting again in the background (137.58.85): %s\n" % pv["said"]) if pv else "",
             ("REFUSED, shown as cut before the refusal - noocclude cells no ball reaches to come under it: %s\n"
              % _bare(ref)) if ref else "",
             what, " - showing the rule's" if self.which.get() == "cut" else "", om.get("secs", 0), len(self.flags)))
 
     def loaded(self, out, meta):
         """the picture job's OUTDIR read: its occ.json, when it cut one (meta's `occ`); a picture drawn before an
-        overlay was turned on is drawn again with it"""
-        self.data, self.cache, self.hot = None, None, None
+        overlay was turned on is drawn again with it.  The cut is this picture's first BASE (137.58.85)"""
+        self.data, self.cache, self.hot, self.prov = None, None, None, None
+        self.bases = []
         om = meta.get("occ")
         if om and (not om.get("error") or om.get("partial")):     # (137.58.46: a bound's refusal, the cut shown)
             try:
@@ -115,22 +124,8 @@ class OccView(object):
             except (OSError, ValueError) as e:
                 om["error"] = "occ.json could not be read: %s" % e
         if self.data is not None:
-            W = meta["width"]
-            self.ats = {}               # per list: pixel index -> [record ids], the front-most (highest s) first
-            for k in ("records", "shipped"):
-                at = self.ats[k] = {}
-                for r in sorted(self.data.get(k, ()), key=lambda r: -r["s"]):
-                    for y, x0, x1 in r["runs"]:
-                        for x in range(x0, x1 + 1):
-                            at.setdefault(y * W + x, []).append(r["id"])
-            self.flags = {(x, y): f for x, y, f in self.data["cells"]}
-            self.noocc = {tuple(c) for c in self.data.get("noocc", ())}
-            if self.sel and self.sel[0] == "rec" and self.sel[1] >= len(self.recs()):
-                self.sel = None
-            if self.sel and self.sel[0] == "recs":
-                self._set_sel("recs", {k for k in self.sel[1] if k < len(self.recs())})
-            if self.sel and self.sel[0] == "noocs":
-                self._set_sel("noocs", set(self.sel[1]) & self.noocc)
+            self._base(self.data, self.app.pic.get("text", ""))
+            self._index()
         if self.wanted() and om is None and not self.app.pic_after:
             self.app.root.after(10, self.app.run_picture)
         if self.wanted():
@@ -138,6 +133,89 @@ class OccView(object):
                 self._say("No occluders: the full rules refuse the course - %s" % om["error"][:200])
             elif self.data is not None:
                 self._counts()
+
+    def _index(self):
+        """self.data's lookups: each list's pixel -> record ids, the flagged cells, the noocclude cells; a selection
+        kept where it still names something"""
+        W = self.app.pic["meta"]["width"]
+        self.ats = {}               # per list: pixel index -> [record ids], the front-most (highest s) first
+        for k in ("records", "shipped"):
+            at = self.ats[k] = {}
+            for r in sorted(self.data.get(k, ()), key=lambda r: -r["s"]):
+                for y, x0, x1 in r["runs"]:
+                    for x in range(x0, x1 + 1):
+                        at.setdefault(y * W + x, []).append(r["id"])
+        self.flags = {(x, y): f for x, y, f in self.data["cells"]}
+        self.noocc = {tuple(c) for c in self.data.get("noocc", ())}
+        if self.sel and self.sel[0] == "rec" and self.sel[1] >= len(self.recs()):
+            self.sel = None
+        if self.sel and self.sel[0] == "recs":
+            self._set_sel("recs", {k for k in self.sel[1] if k < len(self.recs())})
+        if self.sel and self.sel[0] == "noocs":
+            self._set_sel("noocs", set(self.sel[1]) & self.noocc)
+
+    # -- noocclude at once (SPEC.md 137.58.85) ------------------------------------
+    def _base(self, data, text):
+        """a real cut of this picture, for TEXT, kept as a BASE by the author's own noocclude cells it was cut with
+        (the newest of each set; six at most).  -> False for a cut that does not say them (no provisional view)"""
+        if "noocc_own" not in data:
+            return False
+        own = frozenset(tuple(c) for c in data["noocc_own"])
+        self.bases = [b for b in self.bases if b["own"] != own][-5:] + [{"data": data, "text": text, "own": own}]
+        return True
+
+    def own_cells(self):
+        """the author's noocclude cells in the course as it stands (None: it does not lay out)"""
+        src = self.app.doc.analysis()["src"]
+        return None if src is None else frozenset(k for cs, _l in src.noocc for k in cs)
+
+    def retext(self):
+        """the course's text changed in its `noocclude` statements alone (the picture stands): the overlay shown
+        for the cells it names NOW, at once, off the best base - one cut with exactly those cells (the real cut),
+        else one cut with fewer (every record the new cells need is in it), else the newest; from any but the
+        first PROVISIONAL (self.prov), the records no remaining cell needs taken out (derive).  -> True when what
+        is shown is a real cut (no job is wanted); False when it is provisional, or no cut has landed"""
+        a = self.app
+        own = self.own_cells()
+        if not self.bases or own is None or not a.pic:
+            return False
+        same = [b for b in self.bases if b["own"] == own]
+        sub = sorted((b for b in self.bases if b["own"] <= own), key=lambda b: len(b["own"]))
+        b = same[-1] if same else sub[-1] if sub else self.bases[-1]
+        self.data, self.prov = derive(b["data"], b["own"], own, line_map(b["text"], a.doc.text()))
+        self.cache, self.hot = None, None
+        self._index()
+        if self.wanted():
+            self._counts()
+        return self.prov is None
+
+    def landed(self, out, occm, text):
+        """the background occluder job's OUTDIR (SPEC.md 137.58.85), cut for TEXT - the picture shown: kept as a
+        base, and the overlay shown again for the course as it stands (the real cut wins over the provisional)"""
+        a = self.app
+        a.pic["meta"]["occ"] = occm
+        data = None
+        if not occm.get("error") or occm.get("partial"):
+            try:
+                with open(os.path.join(out, "occ.json")) as f:
+                    data = json.load(f)
+            except (OSError, ValueError) as e:
+                occm["error"] = "occ.json could not be read: %s" % e
+        was = self.prov
+        if data is None:
+            self.bases, self.data, self.prov, self.cache = [], None, None, None
+            if self.wanted():
+                self._say("No occluders: the full rules refuse the course - %s" % (occm.get("error") or "")[:200])
+        elif self._base(data, text) and self.retext() and was:
+            a._msg("Occluders cut again: %s" % self._agree(was))
+        a._fill_inspector()
+        a._redraw()
+
+    def _agree(self, was):
+        """the short note when the real cut lands over a provisional view: what it ships against what that showed"""
+        n = len(self.recs()) if self.data is not None else 0
+        return "%s records, as the provisional view showed" % format(n, ",") if n == was["n"] else \
+            "%s records (the provisional view showed %s)" % (format(n, ","), format(was["n"], ","))
 
     def _say(self, text):
         """the overlay's status, on a line of its own under the options row (the counts do not fit beside them)"""
@@ -158,7 +236,7 @@ class OccView(object):
         if not self._ready():
             return img
         from PIL import Image
-        key = (id(self.app.pic), herc, self.show.get(), self.shipped())
+        key = (id(self.app.pic), id(self.data), herc, self.show.get(), self.shipped())
         if self.cache and self.cache[0] == key:
             return self.cache[1]
         meta = self.app.pic["meta"]
@@ -228,6 +306,9 @@ class OccView(object):
                 if bb:
                     c.create_rectangle(bb[0] * kx, bb[1] * ky, (bb[2] + 1) * kx, (bb[3] + 1) * ky, outline="#3c8cff",
                                        width=2)
+        if self.prov:                                   # (SPEC.md 137.58.85: shown at once, cut behind)
+            c.create_text(c.canvasx(8), c.canvasy(24), anchor="nw", fill="#7fd7ff",
+                          text="(occluders: provisional - cutting again in the background)")
         d = self.drag
         if d and d["moved"]:                            # the rectangle being dragged out
             x0, x1 = sorted((d["x"], d["x1"]))
@@ -548,11 +629,81 @@ class OccView(object):
         added, removed, refused = r
         self.sel = None
         a._fill_inspector()
-        a._msg("%s%s%s - the picture is cut again" % (
+        a._msg("%s%s%s - shown at once; the occluders are cut again in the background" % (
             ("noocclude added for %s" % _cells(sorted(added))) if added else "",
             ("; " if added and removed else "") + (("noocclude taken out of %s" % _cells(sorted(removed)))
                                                    if removed else ""),
             ("; not on the start or a route point: %s" % _cells(sorted(refused))) if refused else ""))
+
+
+def is_noocc(ln):
+    """a `noocclude` statement's line (SPEC.md 137.53)"""
+    return ln.split()[:1] == ["noocclude"]
+
+
+def line_map(old, new):
+    """SPEC.md 137.58.85: {line in OLD: its line in NEW} for two texts that differ in their `noocclude` statements
+    alone - the other lines, in order ({} when they are not as many)"""
+    a = [i + 1 for i, ln in enumerate(old.split("\n")) if not is_noocc(ln)]
+    b = [i + 1 for i, ln in enumerate(new.split("\n")) if not is_noocc(ln)]
+    return dict(zip(a, b)) if len(a) == len(b) else {}
+
+
+def derive(data, own0, own1, lmap=None):
+    """SPEC.md 137.58.85: the overlay for the author's noocclude cells OWN1 off DATA, a real cut made with OWN0.  The
+    compiler cuts no record for a ball position in a noocclude cell, and occ_data's `needs` of a record are the reach
+    cells whose ball needs it (over the WHOLE reach), so a record whose every `needs` cell is noocclude now is one no
+    position left needs: taken out, of both lists (one needed by none - the merge's, AV's residual - stays).  A
+    flagged cell (OCC/OCCG) whose every rule record listed as flagging it is taken out loses its flag; one no record
+    lists keeps it.  The cells hatched are the VOID no flight reaches (DATA's noocc beyond OWN0, 137.11.4.7) and
+    OWN1.  A cell taken OUT of noocclude has no record in DATA (none was cut for it): its records come with the
+    real cut.  LMAP (line_map) moves the rails' line numbers.  -> (the data, None when OWN1 is OWN0 - the real cut -
+    else what it took out: {"n": records left in the list shown by default, "drop": (rule, shipped) taken out,
+    "back": cells taken out of noocclude whose records are still to come, "said": the status's words})"""
+    lmap = {k: v for k, v in (lmap or {}).items() if k != v}
+
+    def rails(r):
+        return [lmap.get(l_, l_) for l_ in r.get("rails") or ()]
+    if own1 == own0:
+        if not lmap:
+            return data, None
+        out = dict(data)
+        for k in ("records", "shipped"):
+            if k in data:
+                out[k] = [dict(r, rails=rails(r)) for r in data[k]]
+        return out, None
+    nooc = ({tuple(c) for c in data.get("noocc", ())} - set(own0)) | set(own1)
+
+    def gone(r):
+        return bool(r["needs"]) and all(tuple(c) in nooc for c in r["needs"])
+    out = dict(data)
+    rid, recs = {}, []
+    for r in data["records"]:
+        if not gone(r):
+            rid[r["id"]] = len(recs)
+            recs.append(dict(r, id=len(recs), rails=rails(r)))
+    named, kept = set(), set()
+    for r in data["records"]:
+        for c in r.get("flags", ()):
+            named.add(tuple(c))
+            if r["id"] in rid:
+                kept.add(tuple(c))
+    out["records"] = recs
+    if "shipped" in data:
+        out["shipped"] = [dict(r, id=k, rails=rails(r), rule=[rid[i] for i in r.get("rule", ()) if i in rid])
+                          for k, r in enumerate([r for r in data["shipped"] if not gone(r)])]
+    out["cells"] = [[x, y, f] for x, y, f in data["cells"] if (x, y) not in named or (x, y) in kept]
+    out["noocc"] = sorted(nooc)
+    out["noocc_own"] = sorted(own1)
+    add, back = set(own1) - set(own0), sorted(set(own0) - set(own1))
+    dr = len(data["records"]) - len(recs)
+    ds = len(data["shipped"]) - len(out["shipped"]) if "shipped" in data else dr
+    said = "%s record%s taken out for %d noocclude cell%s added" % (
+        format(ds, ","), "" if ds == 1 else "s", len(add), "" if len(add) == 1 else "s")
+    if back:
+        said += "; %d cell%s taken out of noocclude - their records show when the cut lands" % (
+            len(back), "" if len(back) == 1 else "s")
+    return out, {"n": len(out.get("shipped", recs)), "drop": (dr, ds), "back": back, "said": said}
 
 
 def _bare(err):

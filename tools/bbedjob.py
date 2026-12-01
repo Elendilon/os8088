@@ -7,6 +7,7 @@ the next edit:
     python3 tools/bbedjob.py kit     OUTDIR [COURSE.bbc] [--name PATH] [--masks]   # the Kit tab: the kit, who uses it
     python3 tools/bbedjob.py check   COURSE.bbc [--strict] [--trap] [--name PATH]   # the full check
     python3 tools/bbedjob.py ride    COURSE.bbc LINE [--name PATH]     # how each ball rides a shape
+    python3 tools/bbedjob.py occ     COURSE.bbc OUTDIR Y0 [--name PATH]   # the occluders alone (SPEC.md 137.58.85)
 
 Each line is a JSON object: {"stage": ..., "what": ...} while it works, then
 {"stage": "done", "ok": true|false, ...}.
@@ -39,6 +40,10 @@ regions' cells and the seam's pixels (137.58.18); and the ROUTE's warnings
 `way` line to move or add beside.  Its `done` line carries the course's STATS
 (course_stats, SPEC.md 137.58.51): each figure against its bound, the bytes on
 the floppy, and every option the course uses to go past a usual bound.
+
+OCC (SPEC.md 137.58.85) is PICTURE's --occ half alone, for an edit that changed only `noocclude` statements:
+the picture stands (a noocclude lays no pixel), so only OUTDIR/occ.json is written, in the lines of the picture
+whose Y0 is given; its `done` line carries what meta's `occ` would.
 
 RIDE (SPEC.md 137.58.19) rolls each ball over the shape on line LINE - a
 chute, a pit or a hump - on the play-only compile, and answers in words.
@@ -392,9 +397,24 @@ def occluders(path, out, name=None, pic_y0=None):
         shift_occ(d, d["dy"])
     d["secs"] = round(time.time() - t0, 2)
     d["refused"] = refused
+    d["noocc_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "noocc", None) or () for k in cs})
     with open(os.path.join(out, "occ.json"), "w") as f:
         json.dump(d, f, separators=(",", ":"))
     return [warning(w) for w in getattr(c, "warnings", None) or []], refused
+
+
+def occ_job(path, out, name=None, pic_y0=None):
+    """OCC (SPEC.md 137.58.85): the --occ half of PICTURE alone - OUTDIR/occ.json for the picture of Y0 PIC_Y0, with
+    the picture's block limit lifted as there; its `done` line carries meta's `occ` (`occ`)"""
+    B.BLK_MAX = 1 << 30                         # (as the picture's: never a part that ships, 137.58.8)
+    emit(stage="occluders", what="cutting the occluders (the full rules: a while on a big course)")
+    os.makedirs(out, exist_ok=True)
+    t1 = time.time()
+    _ws, err = occluders(path, out, name, pic_y0=pic_y0)
+    occm = {"error": err, "secs": round(time.time() - t1, 2),
+            "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")), "warnings": []}
+    emit(stage="done", ok=True, out=out, occ=occm, secs=occm["secs"])
+    return 0
 
 
 def shift_occ(d, dy):
@@ -986,6 +1006,8 @@ def main(argv):
         argv = argv[:i] + argv[i + 2:]
     if len(argv) >= 3 and argv[0] == "picture":
         return picture(argv[1], argv[2], name, "--gaps" in argv[3:], "--occ" in argv[3:], "--kit" in argv[3:])
+    if len(argv) >= 4 and argv[0] == "occ":
+        return occ_job(argv[1], argv[2], name, int(argv[3]))
     if len(argv) >= 2 and argv[0] == "kit":
         rest = [a for a in argv[2:] if a != "--masks"]
         return kit_job(argv[1], rest[0] if rest else None, name, "--masks" in argv[2:])
