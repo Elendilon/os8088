@@ -263246,6 +263246,22 @@ from (7, 4), past the rail's east end, the rail's last cell (6, 3) is a
 corner neighbour whose two edge neighbours do not block, so the corner
 pushes it out along the corner's normal.
 
+##### 137.10.3.1 No warning for a sunk wall the ball cannot meet (the owner, 2026-12-01)
+
+*"The 'the wall covers nothing' - it doesn't, because it's not a wall, it's a tube. We don't need to warn on walls
+that either can't be hit (because a guardrail blocks them off) or don't touch anything on any side."*
+
+The `wall` warning (*not above any floor beside it*, 137.58.62) is given only for a wall record the ball can
+MEET: one with at least one edge to a floor that carries no guard rail (`src.rails` or `src.vrails`, 137.35.1),
+or a split cell's inner line to a floor (which takes no rail). So:
+
+- a wall every one of whose floor edges is railed is not warned;
+- a wall that touches no floor was never warned;
+- a TUBE's own body (`lay_tube_bodies`, its `body` height the author's) is never warned: it is drawn as the pipe.
+
+KEEP's VAULT tube (`body 1`) gave 14 of these; it gives none. Checked in `--selfcheck` section `w9`: a sunk wall
+warns unrailed, not with a rail on every floor edge, and does again under the red arm `_NO_RAILSKIP`.
+
 #### 137.10.4 `tools/bbcourse.py`
 
 *Amended by 137.15 (waves 5a and 5b): the tool writes `BZC2`'s STORED form
