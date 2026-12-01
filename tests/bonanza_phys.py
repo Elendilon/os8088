@@ -5,6 +5,7 @@
                                                       [--only NAME ...]
     python3 tests/bonanza_phys.py --red NAME        (a red arm, below)
     python3 tests/bonanza_phys.py --grip            (SPEC.md 137.11.7.2.1: Grip's scenes and red arms, unicorn)
+    python3 tests/bonanza_phys.py --rollon          (SPEC.md 137.38.4.2: spikes' roll-on scenes and red arm, unicorn)
     python3 tests/bonanza_phys.py --check           (the host half: every scenario built and proved on the
                                                      model, every red arm's broken copy assembled; and the
                                                      SPLIT leg, tests/bonanza_dsplit.py, under unicorn)
@@ -4079,6 +4080,61 @@ def tp_host(binp, lst, sym):
     return out, fails
 
 
+# SPEC.md 137.38.4.2 (2026-12-01): SPIKES' ROLL-ON - bbcourse.SP_ROLL_SRC's scenes (rubber and glass rolled onto
+# spikes from a floor a half unit and a whole unit below their base, steel against them, a level entry, a Hop over),
+# the guest's bz_step against the model at every step; the red arm is the part with the roll-on left out, which must
+# part from the model where the ball crosses the spikes whole
+SPR_RED = ("    cmp byte [bz_air], 0        ; THE ROLL-ON (137.38.4.2): a ball step 6\n",
+           "    jmp .x                      ; RED sproll: the roll-on left out\n"
+           "    cmp byte [bz_air], 0        ; THE ROLL-ON (137.38.4.2): a ball step 6\n")
+
+
+def spr_host(binp, lst, sym):
+    """THE ROLL-ON's unicorn half (SPEC.md 137.38.4.2): every scene of bbcourse.SP_ROLL_SC equal at every step and
+    what it is for (bbcourse.sp_roll_verdict), and the red arm -> (lines, failures)"""
+    import shutil
+    import subprocess
+    out, fails = [], []
+    fam = fam_parts()
+    k = tp_k()
+    with tempfile.TemporaryDirectory() as td:
+        src = os.path.join(td, "sproll.bbc")
+        with open(src, "w") as f:
+            f.write(BB.SP_ROLL_SRC)
+        c = R.course("sproll", src=src)
+        sc = {}
+        for name, mat, at, keys in BB.sp_roll_scenes():
+            poke = poke_of(BB.Physics(c, play=True, mat=mat).poke(*at))
+            sc[name] = (mat, poke, keys)
+            _p, bad = urun(binp, lst, sym, "sproll", mat, keys, fam, poke=poke, src=src, k=k)
+            q = model("sproll", mat, poke, src=src)
+            for k_ in keys:
+                q.step(k_)
+            ok, saw = BB.sp_roll_verdict(name, q)
+            out.append("roll-on %s, %d steps: %s; %s" % (name, len(keys), "; ".join(bad)[:200] or "equal at every step",
+                                                          saw))
+            fails += ["roll-on %s: %s" % (name, b) for b in bad] + ([] if ok else ["roll-on %s is not what it is for: "
+                                                                                  "%s" % (name, saw)])
+        src0 = open(os.path.join(ROOT, "apps", "bonanza", "fam", "spike.asm")).read()
+        a_, b_ = SPR_RED
+        assert src0.count(a_) == 1, "red sproll: its patch does not apply"
+        d = os.path.join(td, "bonanza")
+        shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), d)
+        open(os.path.join(d, "fam", "spike.asm"), "w").write(src0.replace(a_, b_))
+        o = os.path.join(td, "part.bin")
+        subprocess.run(R.NASM + ["-f", "bin", "-w+error", "-I", os.path.join(ROOT, "apps") + "/", "-I", d + "/",
+                        "-I", R.at("build/bonanza-art") + "/", "-o", o, os.path.join(d, "fam", "spike.asm")],
+                       cwd=ROOT, check=True)
+        ff = fam_parts({"spike": open(o, "rb").read()})
+        for scn in ("half-rubber", "unit-glass"):
+            mat, poke, keys = sc[scn]
+            _p, bad = urun(binp, lst, sym, "sproll", mat, keys, ff, poke=poke, src=src, k=k)
+            out.append("red sproll (%s): %s" % (scn, "red at %s" % bad[0][:160] if bad else "STAYED GREEN"))
+            if not bad:
+                fails.append("red sproll stayed green on the unicorn (%s)" % scn)
+    return out, fails
+
+
 # SPEC.md 137.11.7.2.1 (2026-12-01): GRIP's unicorn half - the owner's scene on bbcourse.GRIP_SRC (an excerpt of his
 # KEEP: a Hop off the plate over the gap onto ice, one normal tile, the edge), the guest's bz_step against the model
 # at every step: Space tapped and HELD through the contact with Grip + the back arrows (rule 1: both land and rest on
@@ -5956,6 +6012,9 @@ def main():
                          "alone (unicorn, this tree assembled against build/bonanza-art)")
     ap.add_argument("--teleport", action="store_true",
                     help="SPEC.md 137.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
+    ap.add_argument("--rollon", action="store_true",
+                    help="SPEC.md 137.38.4.2's roll-on scenes (spikes entered from a lower floor) and their red arm "
+                         "alone (unicorn, the build in build/)")
     ap.add_argument("--lchk", action="store_true",
                     help="the guest's bz_lchk alone (SPEC.md 137.14.7.8), under unicorn on the SHIPPED build: "
                          "another build's log accepted with its notice, a malformed one refused; its red arm")
@@ -5983,6 +6042,13 @@ def main():
             print("bonanza_phys teleport (unicorn): %s" % line)
         assert not bad, "; ".join(bad)
         print("bonanza_phys --teleport: PASS")
+        return
+    if a.rollon:                        # (SPEC.md 137.38.4.2's scenes alone, on the build in build/)
+        out, bad = spr_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
+        for line in out:
+            print("bonanza_phys rollon (unicorn): %s" % line)
+        assert not bad, "; ".join(bad)
+        print("bonanza_phys --rollon: PASS")
         return
     if a.lchk:
         out, bad = lchk_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())

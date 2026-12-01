@@ -297322,7 +297322,7 @@ window for the ball that is rolling. **No resident engine code, no surface,
 | the family | `spike`, ID **11**, kinds **56** `spikes`, **57** `popspikes`, **58** `membrane` (`FAM_K0 + 40` on, the round's fixed assignment), hooks RESET, STEP, POSE, CELL, home **`resident`** (the owner's default) |
 | the spikes | the cell's grid floor is its BASE B; the record's +18 **LOW** = B less a half unit, +19 **TIP** = B plus a half unit (4 px, `BZ_CLIMB`: steel rolls up onto the tips from a floor at B) |
 | steel | its window holds TIP: pushed up onto the tips, it rolls on (a material GATE) |
-| rubber and glass | their window holds LOW, a 4 px drop - so a ball rolling on LANDS - and while the window's CENTRE is a spike cell `bz_mrec`'s HARD, HSTEPS and HTHR are **SHATTER, `BZ_SHA_STEPS` (24), 0**: any landing there is 137.11's hard landing's SHATTER, then the respawn as today. Glass shows its four shatter frames, rubber its **POP** (137.38.5). The three values replaced are kept once, on the way in, and put back on the way out (WATER's HTHR rule) |
+| rubber and glass | their window holds LOW, a 4 px drop - so a ball rolling on LANDS - and while the window's CENTRE is a spike cell `bz_mrec`'s HARD, HSTEPS and HTHR are **SHATTER, `BZ_SHA_STEPS` (24), 0**: any landing there is 137.11's hard landing's SHATTER, then the respawn as today. Glass shows its four shatter frames, rubber its **POP** (137.38.5). The three values replaced are kept once, on the way in, and put back on the way out (WATER's HTHR rule). **A ball that ROLLS ON with no landing to come** - from a floor not above LOW, which step 6 would make it FOLLOW - **shatters on the spikes there and then: THE ROLL-ON** (137.38.4.2, 2026-12-01) |
 | a Hop | an airborne ball over spikes is not killed; rubber Hops one row, so a GATE covers most of the floor (the owner's reading, the plan's P1 note) |
 | pop-up spikes | the same on a timer: UP while `((n + SEED) AND MASK) < ON` (n `bz_nstep`'s low byte; the period `MASK + 1` 32, 64, 128 or 256 steps); UP as spikes, DOWN an ordinary floor at B for every ball. Two poses, a SLOW timed lane, marked on change |
 | the membrane | FLOOR for glass alone; every other ball's window holds a NEAR VOID there (z0 less 6 half units, kind and surface 0, its flags kept: a broken crack's, 137.25.18), so it falls through to the kill 3 units down and respawns. It is a NET OF THREADS, and glass the lightest ball (137.42's weights): a heavier ball TEARS it, the cell's lane showing the torn net while the ball is under it (137.38.5, the owner's, 2026-11-18) |
@@ -297357,7 +297357,8 @@ not a NORMAL flat FLOOR at B with OBS, not SAFE. The slot (all 8 of
 spike at the last refill), +2 HARD and +3 HSTEPS as they were, +4 HTHR (word)
 as it was, +6 the course's popspikes and membranes, +7 TORN (the torn
 membrane's element + 1, 0 none). The family's REV is 2 (the slot and the
-membrane's lane, 2026-11-18).
+membrane's lane, 2026-11-18); 3 with the quarter units (137.48); **4 with the
+roll-on** (137.38.4.2, 2026-12-01).
 
 - **RESET** counts the popspikes and membranes (+6), so STEP walks the
   records only on a course that has one.
@@ -297365,8 +297366,9 @@ membrane's lane, 2026-11-18).
   a spike or an UP popspike TIP for steel and LOW for any other ball; a DOWN
   popspike B (TIP less one) for every ball; a membrane, for every ball but
   glass, the near void. Then by the CENTRE: a spike or UP popspike and the
-  ball not steel - the kill values (kept on the way in); otherwise, IN set -
-  put back.
+  ball not steel - the kill values (kept on the way in), and THE ROLL-ON
+  (137.38.4.2): a ball step 6 would make FOLLOW that floor shatters now;
+  otherwise, IN set - put back.
 - **STEP**: a changed material (a pad's swap, a respawn's flag ball) sets
   `bz_fref` (WATER's rule); each popspike whose pose differs between n and
   n + 1 is MARKED (`bz_fmark`) and refills the window (`bz_fref`) when its
@@ -297394,10 +297396,7 @@ family runs exactly the code it ran.
 #### 137.38.4 The refusals and the reach (BUILT)
 
 Refused, naming the line (`--selfcheck` section `spike`, item 2): a spike,
-popspike or membrane on a surface other than NORMAL; a spiked cell whose
-FLOOR or GOAL edge neighbour is LOWER than its base at their shared edge (a
-ball rolling on from it would meet LOW level, with no landing to kill it); a
-spiked cell beside water; a popspike period that is not 32, 64, 128 or 256,
+popspike or membrane on a surface other than NORMAL; a spiked cell beside water; a popspike period that is not 32, 64, 128 or 256,
 an `on` not under it, a seed past it; an empty rect; the family's kinds
 without `uses spike`. (Two TIMED lanes meeting one window turning on the
 same step - popspikes, WIND's gusting pennants and wisps, `_wind_turns` - were
@@ -297407,7 +297406,11 @@ form, read off `low`) and its TIP (a new `tip` form) unioned with the grid's
 base, and a membrane's near VOID (GLASS's `void` form); `_hack noforms` is the
 control (item 6).
 
-##### 137.38.4.1 A spike beside a lower floor is a warning (the owner, 2026-11-30)
+##### 137.38.4.1 A spike beside a lower floor is a warning (the owner, 2026-11-30; RETIRED 2026-12-01 by 137.38.4.2)
+
+*Retired*: the hole it warned of is closed by THE ROLL-ON (137.38.4.2), so the check is gone; `spikebase` stays a
+kind `accept` names (a course that says `accept spikebase` still compiles) and nothing produces it. Kept for the
+record:
 
 *"We need to stop refusing things that don't actually break."* A spiked cell beside a FLOOR or GOAL whose shared
 edge is lower than the spikes' base was refused, because rubber and glass rolling on from it climb onto the spike
@@ -297420,6 +297423,71 @@ low pose the ball crosses them, in its level or high pose it drops onto them and
   The other spike refusals (a spiked cell beside water, spikes on a surface that is not NORMAL) stay refusals.
 - **The check** is `--selfcheck` section `spike`. It runs strict, so its "lower than its base" case is refused by
   the warning's words as before.
+
+##### 137.38.4.2 THE ROLL-ON: a ball that rolls onto spikes with no landing to come dies there (the owner, 2026-12-01; BUILT)
+
+*"That seems like an implementation bug. Is doing it the normal way (like any other tile entry is checked) a
+performance issue? Can we fix the issue, instead of trying to build around it?"* Spikes killed only through the hard
+landing (137.38.1): rubber and glass met LOW from a floor not above it - a half unit under the base, or a unit (the
+most a ball climbs, `BZ_CLIMB`), a see-saw's low end - climbed or rolled level onto the spike floor, and step 6's
+grounded branch FOLLOWED it (`z = h`) with no landing, so they crossed unharmed (137.38.4.1's warning). Not a
+performance question: the check costs nothing on the hot path, because it lives where the kill values already
+are - in CELL, which runs on a REFILL (the window's centre changed), never every step.
+
+| | decision |
+|---|---|
+| **the rule** | in CELL, after the kill values are written (the centre a spike or an UP popspike, the ball not steel): when the ball is one **step 6 would make FOLLOW the spike floor** it is SHATTERING now - `bz_mst` SHATTER, `bz_mct` `BZ_SHA_STEPS`, `bz_nshat` counted: 137.11's hard landing's SHATTER, so the same 24 steps, glass's pieces and rubber's POP (137.38.5), the respawn, the shatter's sound off `bz_nshat`. Step 6 then follows the floor (`z = h`) as it would have; the ball shatters ON the spikes |
+| **"would FOLLOW"**, exactly step 6's own tests (`bbcourse.sp_follows`) | grounded (`bz_air` 0); not shattering; no Hop from the ground - its window shut, or the ball stunned (the guest's `bz_mst` test: a stunned ball follows); and, h the floor's px (2 LOW) and d = z - h in 1/256 px: **-4 px <= d < 5 px** (the guest's 16-bit window; its lower edge is `BZ_CLIMB`, so the fallback's undo - h > z + `BZ_CLIMB` - never takes back a ball the rule killed) and **d + gvz <= `BZ_G` + `BZ_STICK` px** (no takeoff: step 6's own test, `gvz` the step's floor rate as step 6 reads it) |
+| **what stays as it was, step for step** | a LEVEL entry (from the base: d = 4 px, d + gvz > 280) still takes off over the 4 px drop and dies on its landing, at the same step; steel (its window holds TIP: never a kill); an AIRBORNE ball (a Hop over the spikes, a fall across them); a ball against a face it cannot climb (more than 4 px under LOW: the wall, as before); a ball whose Hop leaves from the spike cell on the step it enters (step 6's Hop) |
+| **a popspike rising** under a ball | the refill (`bz_fref`, 137.38.3) runs CELL with the ball where it is, by the same rule: a ball resting on a DOWN popspike is at B, d = 4 px, so the 4 px drop and its landing, as before. A ball at LOW there is one that rolled on while it was UP, which the rule has already killed |
+| **the model and the guest** | identical integers: `SpikeFamily.cell` and `sp_cell` (`fam/spike.asm`), the guest testing `bz_hopw` and `bz_mst` as one word and writing `bz_mst` and `bz_mct` as one (assembly-time asserts) |
+| **the warning** | `spikebase` (137.38.4.1) RETIRED: the check is gone; the kind stays in `VIS_KINDS` so `accept spikebase` still parses, and nothing produces it. A spiked cell beside a lower floor compiles clean, strict included |
+
+**Identity.** The guest's physics (`bzphys.inc`) is untouched, so `PHYS_REV` and `BZ_PHYSV` do not move, and the
+demos' `physics` line stays `D1`. The spike FAMILY's rules changed - a log that crossed the hole would replay to
+another end - so its **REV moves 3 -> 4**: its FAMV moves and with it the identity of every course naming `spike`
+(137.25.6.1), so no log recorded under the old rule is replayed under the new one. The shipped courses naming it
+are DOWN, PLAYGROUND and KEEP; PLAYGROUND's authored demo is written again with only its `ident` line changed
+(4CE7h -> 155Dh). `PHYSV_SHIPPED` is unchanged (it lists `BZ_PHYSV`s, which did not move).
+
+**No shipped outcome changed** (MEASURED, the model with the roll-on and with it left out - the `noroll` arm):
+DOWN's, PLAYGROUND's and KEEP's route demos and PLAYGROUND's authored demo replay identically, every event and
+the end state (DOWN's route 2,477 steps, KEEP's 1,802, PLAYGROUND's 235 and its demo 1,504: zero shatters in each,
+with the rule and without). The other shipped courses do not name the family, so CELL never runs there.
+
+**The owner's case** (his KEEP draft, not in the tree): it compiles with no `spikebase` warning. Rubber poked onto
+the see-saw's end cell (25, 20) and rolled -y onto the popspikes at (25, 19) - every start step of the 256-step
+timers, twelve velocities - meets the hole 44 times without the rule (a grounded entry at 92 px, LOW, while they are
+UP, no shatter), and shatters all 44 times with it. Rolled at 200 (a takeoff off the plate's raised end, every
+fourth start step), rubber and glass end the same with the rule and without it.
+
+**What it costs** (MEASURED, `make bonanzadisk` against `0975c9376`):
+
+| | before | after | |
+|---|---|---|---|
+| the part `bzf-spike.bin` | 695 | **764** | **+69 bytes** |
+| its `paras` ceiling | 45 | **48** | the part's room in the bundle |
+| the resident bundle `bzfbun.bin` (RAM, every play) | 36,608 | **36,672** | **+64 bytes** |
+| `bonanza.bin` | 53,830 | 53,830 | 0 bytes; no code byte - 6 bytes differ, the identity words of DOWN, PLAYGROUND and KEEP (their FAMV moved) |
+| `BONANZA.O88` | 224,181 | **224,229** | +48 |
+
+**Per step (PREDICTED, not measured on MartyPC):** nothing on any step that does not refill; nothing on a refill
+whose centre is not a killing spike for this ball (the new code sits after the kill values' writes, which only
+that refill reaches). On that refill about 15 instructions, roughly **250 - 300 clocks** on the 8088 (the
+memory tests, the 16-bit window, the floor-rate add, the two writes when it kills) - beside a refill's own
+several thousand.
+
+**The proofs.** `--selfcheck` section `spike`: item 2 now ACCEPTS spikes beside a floor a half unit lower, a
+popspike beside one a unit lower and `accept spikebase` - strict, with no warning; item 12 runs
+`bbcourse.SP_ROLL_SRC` (spikes on a base-2 yard's edge beside floors a half unit, a unit and a unit and a quarter
+lower, a level entry, one in the yard's middle row) on the model: rubber and glass rolled on from a half unit and
+from a unit below shatter and respawn; rubber against the 1.25-unit face, steel from both, and a rubber Hop over
+the middle-row spike stay whole; a level entry shatters (rubber and glass) - and the red arm `noroll` (the rule
+left out): the four roll-ons cross whole, every other scene identical step for step (the level entries at the same
+step, 34 and 43); SPIKE's own scenes (item 11) are identical with and without it.
+`tests/bonanza_phys.py --rollon`: the same scenes under unicorn, the guest's `bz_step` against the model at every
+step, and the red arm `sproll` (the part assembled with the roll-on jumped over) parting from the model in
+`half-rubber` and `unit-glass`.
 
 #### 137.38.5 The art and rubber's POP (BUILT; LOOKED AT in the tool's previews, both cards)
 

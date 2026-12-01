@@ -664,14 +664,14 @@ FAMILIES = (
     # bz_mrec's HARD, HSTEPS and HTHR while the window's centre is one); a POPSPIKE the same on a timer (+20 ON,
     # +21 MASK, +22 SEED), an ordinary floor while down, its lane the spikes; a MEMBRANE floor for glass alone,
     # a NEAR VOID (a broken crack's) for the others.  STATELESS; home `resident`; CONSTS SP_*
-    {"name": "spike", "id": 11, "rev": 3, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 8, "consts": "SP",
+    {"name": "spike", "id": 11, "rev": 4, "hooks": H_RESET | H_STEP | H_POSE | H_CELL, "slot": 8, "consts": "SP",
      "group": True,
      "kinds": ({"name": "spikes", "kind": FAM_K0 + 40, "bits": 0, "cls": CL_ATTEMPT, "art": None,
                 "forms": ("own", "bed", "tip"), "states": (0,), "pickup": False},
                {"name": "popspikes", "kind": FAM_K0 + 41, "bits": 0, "cls": CL_ATTEMPT, "art": "spikes",
                 "forms": ("own", "bed", "tip"), "states": (0,), "pickup": False},
                {"name": "membrane", "kind": FAM_K0 + 42, "bits": 0, "cls": CL_ATTEMPT, "art": "web",
-                "forms": ("own", "void"), "states": (0,), "pickup": False}), "paras": 45,
+                "forms": ("own", "void"), "states": (0,), "pickup": False}), "paras": 48,
      "home": HOME_RESIDENT},
     # THE ARCHWAY (SPEC.md 137.39, the props round's P10): an arch over a path that a ball ROLLS UNDER - a
     # CEILING.  Each archway cell an element (+18 its CLEARANCE, whole px), anchored on its cell but NO owner (no
@@ -1255,7 +1255,8 @@ VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names
              "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 137.53.1; a sunk wall, a
              "notrap", "spikebase", "clocks", "shape")                   # (NO TRAP, a softlock found: SPEC.md 137.14.4.1.6;
-                                                          # spikes beside a lower floor, SPEC.md 137.38.4.1)
+                                                          # `spikebase` RETIRED, SPEC.md 137.38.4.2: an `accept`
+                                                          # still names it, nothing produces it)
 #                                                           rail with nothing to rail, a gate's half-made pair,
 #                                                           a course banded by the compile,
 #                                                           SPEC.md 137.58.62).  `shade`
@@ -2923,10 +2924,10 @@ def sp_up(pr, n):
 
 def _sp_check(f, props, tiles):
     """SPIKES' refusals (SPEC.md 137.38) over the course's elements: a spike, popspike or membrane on a NORMAL
-    surface; a spiked cell's FLOOR or GOAL edge neighbour never LOWER than its base at their shared edge (a ball
-    rolling on from it would meet rubber's and glass's spike floor, a half unit under the base, without the
-    landing that kills); and no spiked cell beside a WATER cell, edge or corner (each family keeps the HTHR it
-    replaced: a refill moving the centre from one to the other would keep the other's)"""
+    surface, and no spiked cell beside a WATER cell, edge or corner (each family keeps the HTHR it replaced: a
+    refill moving the centre from one to the other would keep the other's).  A spiked cell beside a LOWER floor was
+    refused, then warned of (`spikebase`, 137.38.4.1): retired 2026-12-01, the roll-on (137.38.4.2) kills a ball
+    rolling on from it"""
     sp = dict((p["at"], p) for p in props if p["kind"] in (SP_K, SP_KP, SP_KM))
     wat = set(p["at"] for p in props if p["kind"] == FK_WATER)
     for at, p in sorted(sp.items(), key=lambda kv: kv[1]["line"]):
@@ -2936,20 +2937,6 @@ def _sp_check(f, props, tiles):
                               % (f, p["line"], nm, at[0], at[1], SURFACES[p["surf"]]))
         if p["kind"] == SP_KM:
             continue
-        base = tiles[at].z0
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            c = (at[0] + dx, at[1] + dy)
-            n = tiles.get(c)
-            if c in sp and sp[c]["kind"] != SP_KM or not isinstance(n, Tile) or n.kind not in (KIND_FLOOR, KIND_GOAL):
-                continue
-            lo = min(n.corner(cx, cy) for cx in (0, 1) for cy in (0, 1)
-                     if (not dx or cx == (0 if dx > 0 else 1)) and (not dy or cy == (0 if dy > 0 else 1)))
-            if lo < base:                           # SPEC.md 137.38.4.1: a WARNING (the owner, 2026-11-30)
-                _visual("%s:%d: %s on (%d, %d) beside (%d, %d), lower than its base (%s against %s units): "
-                        "rubber and glass rolling on from there climb onto the spikes without the landing that "
-                        "kills, so they cross them unharmed (a warning: a ball that drops onto them is killed as "
-                        "ever; SPEC.md 137.38.4.1)" % (f, p["line"], nm, at[0], at[1], c[0], c[1], _units(lo),
-                                                       _units(base)), "spikebase")
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 if (at[0] + dx, at[1] + dy) in wat:
@@ -22156,7 +22143,9 @@ class SpikeFamily(Family):
     CELL: a spike (or a popspike UP) holds TIP for steel, LOW for every other ball; a popspike DOWN its base for
     every ball; a membrane, for every ball but glass, a NEAR VOID (z0 less 6 half units, kind and surface 0, its
     flags kept).  With the centre a spike or an UP popspike and the ball not steel, HARD SHATTER, HSTEPS
-    SHA_STEPS and HTHR 0 (kept once, on the way in); with it not and IN set, put back.  STEP: a material that
+    SHA_STEPS and HTHR 0 (kept once, on the way in) - and a ball step 6 would make FOLLOW that floor (sp_follows:
+    rolled on from a floor not above it, so no landing is to come) shatters there and then (THE ROLL-ON, 137.38.4.2);
+    with it not and IN set, put back.  STEP: a material that
     changed asks for a refill; a popspike whose pose flips between n and n + 1 MARKS its lane (the guest's
     bz_fmark) and refills the window when it is in it; TORN is the membrane at the window's centre while the ball
     is not glass and its whole-px z is under 4 z0 (fallen through its web), and a change marks both lanes.
@@ -22191,6 +22180,10 @@ class SpikeFamily(Family):
                 sb[1] = 1
                 sb[2], sb[3], sb[4], sb[5] = p.hard, p.hsteps, p.hthr & 255, (p.hthr >> 8) & 255
             p.hard, p.hsteps, p.hthr = HARD_SHATTER, SHA_STEPS, 0
+            if not _SP_NOROLL and sp_follows(p, win[cen][0]):
+                p.mst, p.mct = ST_SHATTER, SHA_STEPS    # SPEC.md 137.38.4.2: THE ROLL-ON - a ball step 6 would
+                p.nshat += 1                            # make FOLLOW the spike floor (no landing to come) is
+                p.events.append(("shatter", p.nstep + 1, 0))    # SHATTERING on it now (step 6 still follows)
         elif sb[1]:
             sb[1] = 0
             p.hard, p.hsteps, p.hthr = sb[2], sb[3], sb[4] | sb[5] << 8
@@ -22224,6 +22217,21 @@ class SpikeFamily(Family):
         if p.props[i]["kind"] == SP_KM:
             return int(p.fsl[slot][7] == i + 1)
         return int(sp_up(p.props[i], p.nstep & 255))
+
+_SP_NOROLL = False            # (--selfcheck `spike`'s red arm `noroll`: SPEC.md 137.38.4.2's roll-on left out)
+
+
+def sp_follows(p, low):
+    """SPEC.md 137.38.4.2: would step 6 make this ball FOLLOW a spike floor at LOW (quarter units), so that no landing
+    is to come?  Grounded and not shattering; no Hop from the ground (its window shut, or the ball stunned: the
+    guest's bz_mst test); z within 4 px of the floor either way (the guest's 16-bit window, d = z - h in 1/256 px),
+    so the climb is allowed (d >= -BZ_CLIMB px: the fallback's undo never takes it back) and no takeoff (d + gvz <=
+    BZ_G + BZ_STICK px, step 6's own test)"""
+    if p.air or p.mst == ST_SHATTER or (p.hopw and p.mst == ST_NONE):
+        return False
+    d = p.gz - ((2 * low) << 8)
+    return -(CLIMB << 8) <= d < 5 << 8 and d + p.gvz <= G + (STICK << 8)
+
 
 _AR_NOWALL = False            # (--selfcheck's red arms: the CELL hook's wall left out, the STEP cap left out)
 _AR_NOCAP = False
@@ -39864,8 +39872,6 @@ SP_TEST = os.path.join(COURSE_DIR, "spike.bbc")
 def _spike_cases():
     """(what, text, the refusal's words): SPEC.md 137.38's refusals"""
     return (("spikes on sand", _SPK + "surface sand rect 9 5 10 6\nprop spikes 9 5\n", "NORMAL ground"),
-            ("spikes beside a lower floor (rubber would roll on without landing)",
-             _SPK + "floor rect 9 8 10 9 flat 1.5\nprop spikes 9 7\n", "lower than its base"),
             ("spikes beside water", _SPK.replace("uses spike", "uses spike water") + "floor rect 4 8 12 10 flat 0\n"
              "water tile 7 7 top 2 bed 0\narch 7 7 +y\nprop spikes 8 6\n", "beside the water"),
             ("a popspike's period not a power of two of 32 - 256", _SPK + "prop popspikes 9 5 period 100 on 50\n",
@@ -39929,10 +39935,18 @@ def _grp_proof(what, text, fam, kinds, steps, drive=None):
 
 class _SpArm(SpikeFamily):
     """SPIKES' red arms ON THE MODEL (--selfcheck `spike`): "nokill" (the centre's kill never written: rubber and
-    glass land on the spikes whole), "allfloor" (a membrane a floor for every ball)"""
+    glass land on the spikes whole), "allfloor" (a membrane a floor for every ball), "noroll" (137.38.4.2's roll-on
+    left out: a ball rolled on from a floor not above the spikes crosses them, the hole it closed)"""
     arm = None
 
     def cell(self, p, slot, win):
+        global _SP_NOROLL
+        if _SpArm.arm == "noroll":
+            _SP_NOROLL = True
+            try:
+                return SpikeFamily.cell(self, p, slot, win)
+            finally:
+                _SP_NOROLL = False
         if _SpArm.arm == "allfloor" and p.mat != MAT_GLASS:
             m = p.mat
             p.mat = MAT_GLASS
@@ -39975,6 +39989,92 @@ def sp_model_scenes(c, arm=None):
     return out
 
 
+# SPEC.md 137.38.4.2: THE ROLL-ON's course (--selfcheck `spike` item 12, tests/bonanza_phys.py --rollon) - spikes
+# along the base-2 yard's south edge, each beside a lower floor south of it: (6, 7) a half unit lower (1.5, level
+# with the spikes' LOW), (9, 7) a whole unit (1: the most a ball climbs, BZ_CLIMB), (12, 7) a unit and a quarter
+# (0.75: a face no ball climbs); (13, 7) beside nothing lower (a level entry, from the yard); (11, 5) one cell in
+# the yard's middle row (a Hop over it)
+SP_ROLL_SRC = """course SR "roll"
+width 64
+origin 224
+ball rubber
+uses spike
+floor rect 4 4 15 8 flat 2
+goal tile 15 5 flat 2
+floor rect 6 8 7 10 flat 1.5
+floor rect 9 8 10 10 flat 1
+floor rect 12 8 13 10 flat 0.75
+prop spikes 6 7
+prop spikes 9 7
+prop spikes 12 7
+prop spikes 13 7
+prop spikes 11 5
+start 5 5
+"""
+
+
+def sp_roll_scenes():
+    """[(name, material, (wx, wy, gvx, gvy), keys)] on SP_ROLL_SRC: each ball rolled -y from the lower floors onto
+    the spikes, steel against them, a level entry +y from the yard, and a Hop over (11, 5) along +x"""
+    up = (0, -300)
+    sc = [("half-rubber", MAT_RUBBER, (6, 9) + up, [0] * 80), ("half-glass", MAT_GLASS, (6, 9) + up, [0] * 80),
+          ("unit-rubber", MAT_RUBBER, (9, 9) + up, [0] * 80), ("unit-glass", MAT_GLASS, (9, 9) + up, [0] * 80),
+          ("face-rubber", MAT_RUBBER, (12, 9) + up, [0] * 80), ("half-steel", MAT_STEEL, (6, 9) + up, [0] * 80),
+          ("unit-steel", MAT_STEEL, (9, 9) + up, [0] * 80), ("level-rubber", MAT_RUBBER, (13, 5, 0, 300), [0] * 80),
+          ("level-glass", MAT_GLASS, (13, 5, 0, 300), [0] * 80)]
+    return sc + [("hop-rubber", MAT_RUBBER, (8, 5, VMAXG, 0), sp_roll_hop())]
+
+
+def sp_roll_hop(n=80):
+    """the keys of the Hop over (11, 5): rubber rolled +x at VMAXG from (8, 5), Space pressed the first step its
+    centre passes x = 10.5 cells (found on the model, so the scene follows the physics)"""
+    c = compile_course(SP_ROLL_SRC, fname="<roll-on>")
+    p = Physics(c, play=True, mat=MAT_RUBBER).poke(8, 5, VMAXG, 0)
+    keys = []
+    for _ in range(n):
+        k = K_HOP if not keys.count(K_HOP) and p.gx >= int(10.5 * 4096) and not p.air else 0
+        keys.append(k)
+        p.step(k)
+    return keys
+
+
+def sp_roll_verdict(name, p):
+    """what a SP_ROLL_SRC scene is for, on the model at its end -> (ok, what it saw).  A ball rolled onto the spikes
+    from a floor a half or a whole unit lower SHATTERS (rubber's POP) and respawns; one against the face it cannot
+    climb, steel, and a Hop over the spikes do not; a level entry shatters on its landing"""
+    sh = next((e for e in p.events if e[0] == "shatter"), None)
+    ld = [e for e in p.events if e[0] in ("land", "shatter")]
+    if name in ("half-rubber", "half-glass", "unit-rubber", "unit-glass", "level-rubber", "level-glass"):
+        ok = sh is not None and p.nfall >= 1
+    else:
+        ok = sh is None and p.nfall == 0 and (name != "hop-rubber" or (p.gx >> 12) >= 12)
+    return ok, "%s at step %s, %d respawn(s), %d contact(s), ended at (%d, %d)" % (
+        "shattered" if sh else "whole", sh and sh[1], p.nfall, len(ld), p.gx >> 12, p.gy >> 12)
+
+
+def sp_roll_runs(arm=None):
+    """each of sp_roll_scenes() on SPIKE's model (ARM: _SpArm's) -> {name: (the first shatter's step or None,
+    respawns, the end's cell, whole-px z, ok, what it saw)}"""
+    c = compile_course(SP_ROLL_SRC, fname="<roll-on>")
+    old = FAM_MODEL["spike"]
+    if arm:
+        _SpArm.arm = arm
+        FAM_MODEL["spike"] = _SpArm()
+        FAM_MODEL["spike"].row = old.row
+    out = {}
+    try:
+        for name, mat, at, keys in sp_roll_scenes():
+            p = Physics(c, play=True, mat=mat).poke(*at)
+            for k in keys:
+                p.step(k)
+            sh = next((e[1] for e in p.events if e[0] == "shatter"), None)
+            out[name] = (sh, p.nfall, (p.gx >> 12, p.gy >> 12), p.gz >> 8) + sp_roll_verdict(name, p)
+    finally:
+        FAM_MODEL["spike"] = old
+        _SpArm.arm = None
+    return out
+
+
 def _sc_spike(X, res):
     """--selfcheck's section `spike` (SPEC.md 137.38): the refusals, the test course's records, cells, lanes,
     reach and art, the scenes on the model and its red arms"""
@@ -39993,6 +40093,18 @@ def _sc_spike(X, res):
         ok_, msg = False, str(e)
     res.append(("2 accepted (spikes, 137.19.10 item 14): two popspikes in one window turning on one step -- %s" % msg,
                 ok_))
+    for what, text in (("spikes beside a floor a half unit lower", _SPK + "floor rect 9 8 10 9 flat 1.5\nprop spikes 9 7\n"),
+                       ("a popspike beside a floor a unit lower",
+                        _SPK + "floor rect 9 8 10 9 flat 1\nprop popspikes 9 7 period 64 on 32\n"),
+                       ("`accept spikebase` (the retired kind still parses)",
+                        _SPK + "accept spikebase\nfloor rect 9 8 10 9 flat 1.5\nprop spikes 9 7\n")):
+        try:                                        # SPEC.md 137.38.4.2: the roll-on kills, so no warning (strict)
+            c_ = compile_course(text, fname="<%s>" % what, strict=True, _hack={"no_finish": True})
+            wk = [w.get("kind") for w in c_.warnings]
+            ok_, msg = not wk, "compiled, warnings %s" % wk
+        except CourseError as e:
+            ok_, msg = False, str(e)
+        res.append(("2 accepted (spikes, 137.38.4.2): %s, strict, no `spikebase` -- %s" % (what, msg), ok_))
 
     def tear(p, n):                                 # (rubber poked over the membrane's middle row, falling in)
         if n == 0:
@@ -40043,6 +40155,19 @@ def _sc_spike(X, res):
         bad = sp_model_scenes(c, arm)
         res.append(("11 spikes red %s: %s %s (it must part from %s)" % (arm, scn, bad[scn], good[scn]),
                     bad[scn] != good[scn]))
+    noroll = sp_model_scenes(c, "noroll")           # SPEC.md 137.38.4.2: the roll-on changes no SPIKE scene
+    res.append(("12 spikes (137.38.4.2): SPIKE's scenes the same with the roll-on left out (%s)" % (
+        "identical" if noroll == good else noroll), noroll == good))
+    rg, rb = sp_roll_runs(), sp_roll_runs("noroll")
+    res.append(("12 spikes (137.38.4.2): THE ROLL-ON on the model - %s" % "; ".join(
+        "%s: %s" % (k, v[5]) for k, v in rg.items()), all(v[4] for v in rg.values())))
+    roll = ("half-rubber", "half-glass", "unit-rubber", "unit-glass")
+    res.append(("12 spikes red noroll: the four roll-ons cross whole (%s), every other scene step for step as with "
+                "it (a level entry shatters at the same step: %s)" % (
+                    "; ".join("%s %s" % (k, rb[k][5]) for k in roll), [(rb[k][0], rg[k][0]) for k in ("level-rubber",
+                                                                                                "level-glass")]),
+                all(rb[k][0] is None and rg[k][0] is not None for k in roll)
+                and all(rb[k] == rg[k] for k in rg if k not in roll)))
 
 
 _TLK = ('course T "t"\nwidth 64\norigin 224\nuses seesaw\nfloor rect 4 4 8 8 flat 2\nstart 5 5\n')
