@@ -1955,12 +1955,16 @@ bz_input:
     or bl, BZ_K_D
 .sp:
     KEYMAP_TEST bz_kmap, KSC_SPACE
-    jz .sh
+    jz .z
     or bl, BZ_K_HOP
+.z:
+    KEYMAP_TEST bz_kmap, BZ_KSC_Z ; Z: Grip's second key (SPEC.md 137.11.7.2.2)
+    jz .sh
+    or bl, BZ_K_GRIP
 .sh:
-    mov ah, 2                   ; the BIOS's shift flags: bit 1 Left Shift
-    int 16h
-    test al, 2
+    mov ah, 2                   ; the BIOS's shift flags: bit 1 Left Shift,
+    int 16h                     ; bit 2 Ctrl (either: 137.11.7.2.2, a key the
+    test al, 6                  ; arrows' rollover does not jam)
     jz .ms
     or bl, BZ_K_GRIP
 .ms:

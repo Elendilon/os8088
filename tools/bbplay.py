@@ -24,9 +24,9 @@ Two compiles run as processes as soon as the window opens:
              run's demo can be saved, because a .BZR names the shipped part's
              identity.
 
-Keys: arrows roll, Space hops, Left Shift grips, Backspace goes back to the
+Keys: arrows roll, Space hops, Left Shift, Ctrl or Z grip, Backspace goes back to the
 last flag (the game's RETURN), P pauses, N steps one step while paused,
-1 / 2 / 4 set the speed (1, 1/2, 1/4), Z rewinds 5 s, R restarts, A runs the autopilot,
+1 / 2 / 4 set the speed (1, 1/2, 1/4), W rewinds 5 s, R restarts, A runs the autopilot,
 S saves the run, O opens a run or demo, Esc closes.
 
 RECORDINGS AND REPLAYS (SPEC.md 137.58.79). "Save run..." (S) writes the run as
@@ -663,7 +663,8 @@ class _Proc(object):
 
 
 class Player(object):
-    KEYS = {"Left": B.K_L, "Right": B.K_R, "Up": B.K_U, "Down": B.K_D, "space": B.K_HOP, "Shift_L": B.K_GRIP}
+    KEYS = {"Left": B.K_L, "Right": B.K_R, "Up": B.K_U, "Down": B.K_D, "space": B.K_HOP, "Shift_L": B.K_GRIP,
+            "Control_L": B.K_GRIP, "Control_R": B.K_GRIP, "z": B.K_GRIP}   # (Ctrl and Z: Grip too, 137.11.7.2.2)
 
     def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None, load=None):
         import tkinter as tk
@@ -729,7 +730,7 @@ class Player(object):
         bar.pack(side="top", fill="x", padx=8, pady=6)
         for label, fn in (("Pause (P)", self.toggle_pause), ("Step (N)", self.step_once), ("1x", lambda: self.set_speed(1.0)),
                           ("1/2x", lambda: self.set_speed(0.5)), ("1/4x", lambda: self.set_speed(0.25)),
-                          ("Rewind 5 s (Z)", self.rewind), ("Back to flag (Backspace)", self.back),
+                          ("Rewind 5 s (W)", self.rewind), ("Back to flag (Backspace)", self.back),
                           ("Restart (R)", self.restart), ("Autopilot (A)", self.start_autopilot),
                           ("Save demo...", self.save_demo), ("Close", self.close)):
             tk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
@@ -840,7 +841,7 @@ class Player(object):
                                 int((time.time() - self.keylog_t0) * 1000)])
 
     def kdown(self, e):
-        ks = e.keysym
+        ks = e.keysym if len(e.keysym) != 1 else e.keysym.lower()   # (Shift+Z is "Z": one key, one name)
         self._klog("down", e)
         if ks in self.KEYS:
             self.held[ks] = True
@@ -853,7 +854,7 @@ class Player(object):
             self.step_once()
         elif ks in ("r", "R"):
             self.restart()
-        elif ks in ("z", "Z"):
+        elif ks == "w":                     # (Z is Grip's second key now: rewind moved to W, 137.11.7.2.2)
             self.rewind()
         elif ks in ("a", "A"):
             self.start_autopilot()
@@ -871,7 +872,7 @@ class Player(object):
             self.close()
 
     def kup(self, e):
-        ks = e.keysym
+        ks = e.keysym if len(e.keysym) != 1 else e.keysym.lower()
         self._klog("up", e)
         if ks in self.KEYS:                     # (X11's autorepeat sends release+press pairs: settle first)
             t = time.time()

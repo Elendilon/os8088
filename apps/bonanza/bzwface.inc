@@ -525,7 +525,7 @@ BZW_NKEYS   equ 3
 bzw_keyt:
     db 'Roll - Arrow Keys', 0
     db 'Hop / Double Bounce - Space', 0
-    db 'Brake - Left Shift', 0
+    db 'Brake - Left Shift, Ctrl or Z', 0
 bzw_keys:
     push si
     push di

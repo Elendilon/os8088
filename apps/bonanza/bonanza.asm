@@ -92,6 +92,7 @@ OS88_DOCGLYPH8_END
 %endmacro
 
 BZ_LH       equ 10              ; the face's line pitch: an 8px cell and 2px of air
+BZ_KSC_Z    equ 0x2C            ; Z's scancode: Grip's second key (SPEC.md 137.11.7.2.2)
 BZ_LMAX     equ 88              ; the longest padded line (a 720px Hercules content box)
 
 ; --- the part rows: the Makefile's BZ_PARTS order (SPEC.md 137.11.3.1) ---------
@@ -5530,7 +5531,7 @@ bz_title: db 'Bounce Bonanza',0
 bz_credits: dw bz_title, bz_ck1, bz_ck2, bz_ck3, bz_ck4, bz_ck5, bz_ck6, bz_ck7, bz_ck8, bz_credit1, 0
 bz_credit1: db 'Contributed by Elendilon',0
 bz_ck1:     db 'Arrows roll, Space hop',0       ; the player's keys no menu carries
-bz_ck2:     db 'L.Shift grip, P pause',0        ; (SPEC.md 137.26.7)
+bz_ck2:     db 'Shift/Ctrl/Z grip, P pause',0        ; (SPEC.md 137.26.7)
 bz_ck3:     db 'Bksp back to the flag',0
 bz_ck4:     db 'Pad: Enter play, Space info',0
 bz_ck5:     db 'Pad: V demo, F6 replay',0

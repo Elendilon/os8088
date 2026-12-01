@@ -112,8 +112,8 @@ IN THE WINDOW: SELECT FIRST, THEN ACT
   its own, on the game's own physics and camera - no disk, no emulator.
   It starts on the selected floor cell when there is one, else at the
   course's start - the note beside the button says which. Arrows
-  roll, Space hops, Left Shift grips, Backspace goes back to the last
-  flag, P pauses, N steps a frame, 1 / 2 / 4 set the speed, Z rewinds
+  roll, Space hops, Left Shift, Ctrl or Z grip, Backspace goes back to the last
+  flag, P pauses, N steps a frame, 1 / 2 / 4 set the speed, W rewinds
   5 s, R restarts, Esc closes. It plays at once on a quick compile; when
   the full one lands (seconds, or minutes on a big course) the walls in
   front of the ball hide it as the game does, and "Save demo" writes the
