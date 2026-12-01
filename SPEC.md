@@ -302437,7 +302437,9 @@ One PICTURE job (render and owners, under a second on a small course) and
 one FULL job (the compile with occluders, NO TRAP, the visibility audit, the
 blend check). An edit kills a running FULL job's process group and starts a
 new one 2 s after the last edit; the PICTURE job runs on every edit and a
-newer one replaces an older. The status bar shows each job's stage and
+newer one replaces an older - but an edit of `art` alone (137.58.78) or of
+`noocclude` alone (137.58.85: the OCC job, the occluders alone, behind the
+overlay shown at once) draws no new picture. The status bar shows each job's stage and
 Cancel. Results are the compiler's cache's (`cache_put`) where it has them.
 
 #### 137.58.9 Add to the game (the last wave)
@@ -305173,6 +305175,77 @@ any of them, either on the warning, or on the element itself."* The only way to 
 - **Checked** by `tools/bbedaccept.py` under Xvfb on the owner's KEEP: once the picture and the full check are
   back, the most frequent unaccepted kind's row shows both buttons and its part's panel lists it; Accept writes its
   statement and the row comes back *accepted*; Accept all is one undo step and leaves none of the kind unaccepted.
+
+#### 137.58.85 A noocclude shown at once, the occluders cut behind it (the owner, 2026-12-01)
+
+*"When editing masks to noocclude them, it's taking 5-10 minutes to reflect the edits on screen. Can we make the
+nooccludes happen in real time, with the course build reflecting them happening later? Or in the background?"*
+A `noocclude` edit changed the text, so the picture job ran again with `--occ` - the whole picture and then the
+full occluder rules (MILL: about a minute here, while the full check's own compile shares the machine) - before the
+overlay showed it.
+
+**What a noocclude changes.** It lays no pixel: the picture compile (`occluders=False`) of MILL with and without
+its 34 `noocclude` statements is byte for byte the same `cga.png`, `herc.png` and `owners.bin`, and meta differs
+only in the marks' line numbers and the picture compile's own `noocclude` warnings (137.53.1). What it changes is
+the CUT: the compiler cuts no record for a ball position in a noocclude cell (137.53; `rcut`), so a record goes
+when no position left outside them needs it, and the OCC/OCCG flags (137.11.4.3, counted on the rule's records
+over the whole reach) can go with the records that set them.
+
+- **The picture stands.** The window's picture key (`_pic_key`) leaves out every `noocclude` line (and blanks the
+  art lines as 137.58.78 did), so an edit that changes only `noocclude` statements - adding cells, taking them out,
+  either inspector button of 137.58.47 and 137.58.67, a stale one's fix, and the Undo or Redo of any of them -
+  starts NO picture job. The picture is taken as the new text's (`_carry_pic`): its marks' and warnings' lines are
+  moved past the noocclude lines added or taken out (`bbedocc.line_map`), and the picture compile's noocclude
+  warnings are dropped (they name the old statements; the full check says the new ones). The full check still
+  runs 2 s after the edit, as after any (137.58.8), and may lag.
+- **The overlay at once** (`OccView.retext`, `bbedocc.derive`). Each real cut of this picture is kept as a BASE
+  by the author's own noocclude cells it was cut with (occ.json's new `noocc_own`; `noocc` also holds the VOID no
+  flight reaches, 137.11.4.7) - six at most, the newest of each set. For the cells the course names now: a base cut
+  with exactly those is shown as it is, a real cut (an Undo of a cut that has landed needs no job); else one cut
+  with fewer (every record the new cells could need is in it), else the newest, DERIVED and marked
+  **provisional**: every record of both lists (as shipped, as cut) whose `needs` (137.58.44: the reach cells whose
+  ball needs it, over the whole reach) are all noocclude now is taken out - a record needed by no cell, the merge's
+  or AV's residual, stays; a flagged cell every rule record listed as flagging it was taken out of loses its flag
+  (one no record lists keeps it); the cells hatched are the unreached VOID and the new cells. A cell taken OUT of
+  noocclude has no record in the base (none was cut for it), so its records come with the real cut and the status
+  says so. The status opens *"PROVISIONAL, cutting again in the background (137.58.85): N records taken out for M
+  noocclude cells added"* and the canvas says *(occluders: provisional - cutting again in the background)*;
+  hovering, selecting and both buttons work on the provisional lists for the next edit.
+- **The cut behind it.** `bbedjob.py occ COURSE OUTDIR Y0` is the picture job's `--occ` half alone
+  (`occ_job`: occ.json in the lines of the picture whose y0 is given, the block limit lifted as there). The window
+  starts it `OCC_DELAY` (1 s) after the LAST noocclude edit, and only while the overlay shows; each edit kills the
+  running one first, so a run of quick edits makes ONE job, the newest. When it lands and the picture it was cut
+  for still stands it becomes a base and replaces the provisional view (the real cut wins; the status line says
+  *"Occluders cut again: N records, as the provisional view showed"* or what the view showed instead). A new
+  picture (any other edit) kills it: the picture job cuts its own. Turned on after noocclude edits made with it
+  off, the overlay derives at once and cuts behind.
+- **One edit is one change.** A noocclude rewrite is many steps of the model (MILL's 34 statements: 68 removes and
+  inserts), and each step redrew the window and scheduled the jobs. `App._edit` now holds the model's notices while
+  its edit runs and makes them ONE change at its end: the edit on MILL in Plan went from 3.95 s to 0.16 s (every
+  grouped edit gains the same).
+- **What it is not.** The provisional view is the base's records less those the new cells alone need, and the real
+  cut can differ: a merged record's `needs` are its members' together, so the view can keep one the cut drops;
+  and AV's residual (137.29) is not monotonic in the positions - on item 16's floor of `t_bbedit` the real cut
+  shipped 156 records against the view's 166 and laid 138 pixels the view had none of, the rule's list agreeing.
+  The real cut wins when it lands. On MILL, the three cells of one shipped record nooccluded, the view showed 1,600
+  records and the cut shipped 1,591, every real pixel among the view's, the same cells hatched. Nothing in the
+  compiler or any shipped course changes.
+
+MEASURED (MILL, this 4-core container, the full check sharing it as in use): the old way (the instant path off: a
+new picture and its occluders) the overlay showed a noocclude after **69-93 s**; now after **0.43-0.49 s** (in
+Iso, with the overlay's 1,610 records; the edit was 22 s before `_edit`'s one change), the background cut landing
+**62-66 s** later; an Undo of it **0.38-0.55 s**, with no job. The owner's 5-10 minutes is the same wait on his
+machine - now his edit shows at once and that wait is behind it.
+
+**Checked by** `xvfb-run -a python3 tools/bbednoocrt.py [COURSE]` (MILL by default), in the real window with
+Occluders shown: a shipped record's cells nooccluded through its inspector's button - the record gone from the
+overlay within a second, provisional, the cells hatched, no picture job, one occluder job scheduled; it lands, and
+the real cut does not ship the record, has none of the rule's pixels the provisional view took out and hatches the
+same cells (the shipped count is said); Undo shows the record again at
+once off the first cut with no job of any kind; two quick noocclude edits run one background cut, and two undos
+return to the first cut with none; the red arm (`App.NOOCC_LIVE` False) - the record still shown after a second and
+a new picture drawn, the old wait. `tests/unit/t_bbedit.py` item 21 holds `derive` against a real compile on item
+16's floor without Tk (red by hand: its `gone` always False, "still shows record").
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

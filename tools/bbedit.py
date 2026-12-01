@@ -367,6 +367,8 @@ class App(object):
         self.pic_err = None             # (the text the last picture compiled, and its refusal or None)
         self.pic_job = self.check_job = None
         self.pic_after = self.check_after = None
+        self.occ_job = self.occ_after = None    # SPEC.md 137.58.85: the occluders alone, after a noocclude edit
+        self.occ_runs = 0                       # (how many it has started: the Xvfb check counts them)
         self.check = None               # the last full check's result
         self.photo = None
         self._build_ui()
@@ -1175,7 +1177,12 @@ class App(object):
         self.root.title("%s%s - %s" % (nm, " *" if self.doc.dirty else "", TITLE))
 
     # -- edits ------------------------------------------------------------
+    _hushed = None          # (inside one edit's own steps: their notices, made one change at its end - _edit)
+
     def _changed(self, what):
+        if self._hushed is not None:
+            self._hushed.append(what)
+            return
         self._title()
         a = self.doc.analysis()
         if a["cells"] and not a["error"]:
@@ -1217,11 +1224,16 @@ class App(object):
         n0 = len(self.doc.undo_stack)
         m0 = [(x, y) for _l, x, y, b_ in self._ways() if b_ is None] \
             if hasattr(self, "_ways") else None     # (SPEC.md 137.58.82: the forks' main points)
-        try:
+        self._hushed = []                       # (SPEC.md 137.58.85: the steps of ONE edit - a noocclude rewritten as
+        try:                                    # 34 lines is 68 - make ONE change: redrawn and scheduled once)
             r = fn(*a, **kw)
         except E.EditError as e:
             self._error(str(e))
             return None
+        finally:
+            hushed, self._hushed = self._hushed, None
+            if hushed:
+                self._changed(hushed[-1])
         added = self.doc.auto_uses()
         # SPEC.md 137.58.57: a part past the grid's edge moves the WHOLE course back inside, when there is room
         shift = self.doc.auto_shift() if len(self.doc.undo_stack) > n0 and not E._GRID_ERR.search(before or "") \
@@ -3707,6 +3719,8 @@ class App(object):
 
     # -- SPEC.md 137.58.65: ART - picked in Iso, moved by its X and Y, added from the parts list ------------------
     _ART_CACHE = {}
+    NOOCC_LIVE = True       # SPEC.md 137.58.85: a noocclude-only edit keeps the picture (False: the red arm - it waits)
+    OCC_DELAY = 1000        # (ms after the last noocclude edit before the occluders are cut again: one job, the newest)
 
     def _art_pixels(self, name):
         """the opaque pixels of courses/NAME ({(x, y)}, its width and height), or None when it does not read"""
@@ -4873,16 +4887,105 @@ class App(object):
         a = self.doc.analysis()
         if a["src"] is None or not (a["cells"] or bbedmap.is_map(self.doc.text())):
             return
-        if self._art_only():                    # SPEC.md 137.58.78: only art moved - the picture stands, the
-            self.pic["text"] = self.doc.text()  # window paints the art; the full check still runs
+        stands = self._pic_stands()
+        if stands:                              # SPEC.md 137.58.78: only art moved - the picture stands, the window
+            noocc = stands == "noocc"           # paints the art; 137.58.85: only noocclude changed - it lays no
+            self._carry_pic(self.doc.text(), noocc)     # pixel: the overlay at once, the occluders cut behind
+            if noocc:
+                self._noocc_changed()
         else:
             self.pic_after = self.root.after(400, self.run_picture)
         self.check_after = self.root.after(2000, self.run_check)
 
     def _art_only(self):
         """the course differs from the picture's only in its `art` statements, and no picture is being drawn"""
-        return (self._art_live() and not (self.pic_job and self.pic_job.running)
-                and self._art_key(self.pic["text"]) == self._art_key(self.doc.text()))
+        return self._pic_stands() == "art"
+
+    def _pic_key(self, text):
+        """TEXT as the picture sees it: every `art` line blanked when the window paints the art (137.58.78), and
+        every `noocclude` line left out - a noocclude lays no pixel, it takes out occluder records (SPEC.md
+        137.58.85); two texts with one key draw one picture"""
+        art = self._art_live()
+        return tuple("art" if art and ln.split()[:1] == ["art"] else ln for ln in text.split("\n")
+                     if not (self.NOOCC_LIVE and bbedocc.is_noocc(ln)))
+
+    def _pic_stands(self):
+        """-> "noocc" when the course differs from the picture's only in `noocclude` statements (and perhaps art),
+        "art" when only in art, None when a new picture is wanted (or one is being drawn)"""
+        if not self.pic or (self.pic_job and self.pic_job.running) or \
+                self._pic_key(self.pic["text"]) != self._pic_key(self.doc.text()):
+            return None
+        return "noocc" if self._noocc_lines(self.pic["text"]) != self._noocc_lines(self.doc.text()) else "art"
+
+    @staticmethod
+    def _noocc_lines(text):
+        return [ln.strip() for ln in text.split("\n") if bbedocc.is_noocc(ln)]
+
+    def _carry_pic(self, text, noocc=True):
+        """the picture taken as TEXT's (SPEC.md 137.58.85): its marks' and warnings' lines moved past the noocclude
+        lines added or taken out (bbedocc.line_map), and - when the noocclude statements changed - the picture
+        compile's own noocclude warnings dropped: they name the old statements, and the full check says the new"""
+        old = self.pic["text"]
+        if old == text:
+            return
+        lm = {k: v for k, v in bbedocc.line_map(old, text).items() if k != v}
+        meta = self.pic["meta"]
+        if lm:
+            for m in meta.get("marks") or ():
+                m["line"] = lm.get(m.get("line"), m.get("line"))
+        ws = []
+        for w in meta.get("warnings") or ():
+            if noocc and w.get("kind") in ("noocclude", "noocclude-stale"):
+                continue
+            if lm:
+                w = dict(w, line=lm.get(w.get("line"), w.get("line")))
+                if "stmt" in w:
+                    w["stmt"] = lm.get(w["stmt"], w["stmt"])
+            ws.append(w)
+        meta["warnings"] = ws
+        self.pic["text"] = text
+
+    def _noocc_changed(self):
+        """SPEC.md 137.58.85: a noocclude-only edit (or its undo): the overlay shows the cells as they stand at
+        once (OccView.retext: a real cut kept for them, else derived from one, provisional) and, when that is not a
+        real cut and the overlay shows, the occluders alone are cut again OCC_DELAY after the LAST such edit - a
+        running cut is killed, so quick edits make one job, the newest"""
+        if self.occ_after:
+            self.root.after_cancel(self.occ_after)
+            self.occ_after = None
+        if self.occ_job:
+            self.occ_job.kill()
+            self.occ_job = None
+        exact = self.occ.retext()
+        if not exact and self.occ.wanted():
+            self.occ_after = self.root.after(self.OCC_DELAY, self.run_occ)
+        if self.view.get() == "iso":
+            self._redraw()
+
+    def run_occ(self):
+        """SPEC.md 137.58.85: the occluders alone (bbedjob `occ`) for the course as it stands, in the lines of the
+        picture shown; it lands as a base of the overlay when that picture still stands"""
+        self.occ_after = None
+        if self.occ_job:
+            self.occ_job.kill()
+        if not self.pic:
+            return
+        text = self.doc.text()
+        out = os.path.join(self.tmp, "occ-%d" % int(time.time() * 1000))
+        p = self._write_tmp("occ")
+
+        def ev(job, e):
+            if e["stage"] == "done":
+                if job is self.occ_job:
+                    self.occ_job = None
+                if e.get("ok") and self.pic and self._pic_key(text) == self._pic_key(self.pic["text"]):
+                    self.occ.landed(out, e["occ"], text)
+                elif not e.get("ok"):
+                    self._msg("The occluders could not be cut: %s" % e.get("error"))
+            elif e["stage"] not in ("exit", "log"):
+                self._job_say("Occluders: %s" % e.get("what", e["stage"]))
+        self.occ_runs += 1
+        self.occ_job = Job(["occ", p, out, str(self.pic["meta"]["y0"]), "--name", self._name()], ev).start()
 
     def _write_tmp(self, tag):
         p = os.path.join(self.tmp, "%s.bbc" % tag)
@@ -4897,6 +5000,12 @@ class App(object):
         self.pic_after = None
         if self.pic_job:
             self.pic_job.kill()
+        if self.occ_after:                      # (SPEC.md 137.58.85: a new picture cuts its own occluders)
+            self.root.after_cancel(self.occ_after)
+            self.occ_after = None
+        if self.occ_job:
+            self.occ_job.kill()
+            self.occ_job = None
         text = self.doc.text()
         out = os.path.join(self.tmp, "pic-%d" % int(time.time() * 1000))
         p = self._write_tmp("pic")
@@ -5023,17 +5132,17 @@ class App(object):
             "branch %s" % argv[-1] if "--branch" in argv else "the main route"))
 
     def cancel_jobs(self):
-        for j in (self.pic_job, self.check_job):
+        for j in (self.pic_job, self.check_job, self.occ_job):
             if j:
                 j.kill()
-        self.pic_job = self.check_job = None
+        self.pic_job = self.check_job = self.occ_job = None
 
     def _tick(self):
         busy = False
-        for j in (self.pic_job, self.check_job):
+        for j in (self.pic_job, self.check_job, self.occ_job):
             if j:
                 j.poll()
-                busy = busy or j.running
+                busy = busy or bool(j.running)
         self.shapes.poll()
         busy = self.kittab.poll() or busy
         if busy:
@@ -5070,10 +5179,13 @@ class App(object):
         if self.show_gaps.get() and meta.get("gaps") is None and not self.pic_after:
             self.root.after(10, self.run_picture)   # (drawn before the overlay was turned on: again, with them)
         first = self.pic is None
-        if meta.get("art_live") and self._art_key(text) == self._art_key(self.doc.text()):
-            text = self.doc.text()              # (an art moved while it drew: SPEC.md 137.58.78)
         self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text}
         self.occ.loaded(out, meta)
+        if text != self.doc.text() and self._pic_key(text) == self._pic_key(self.doc.text()):
+            noocc = self._noocc_lines(text) != self._noocc_lines(self.doc.text())
+            self._carry_pic(self.doc.text(), noocc)     # (an art moved while it drew: SPEC.md 137.58.78; a
+            if noocc:                                   # noocclude changed, 137.58.85: shown at once, cut again)
+                self._noocc_changed()
         self.kitv.loaded(out, meta)
         if getattr(self, "map", None) and self.map.shown():
             self.map.draw()
