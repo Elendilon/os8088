@@ -80,6 +80,9 @@ sp_contact:
     call bz_toff                ; (round 3b, 137.17.17: the launch TAKES the
 .sl:                            ; token, bz_toff's; a contact's, bz_atok's)
     mov byte [bz_bgr], 0        ; wave 6b: a spring closes the grace
+%if BZ_GGRACE
+    mov byte [bz_ggr], 0        ; 137.11.7.2.3: ...and Grip's (a launch, not the rebound)
+%endif
     inc word [bz_nspr]
 .launched:                      ; the shadow's floor for the now airborne ball
     mov byte [bz_ghv], 1        ; (its cell solid: BX the h4)
