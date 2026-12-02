@@ -303016,7 +303016,9 @@ new one 2 s after the last edit; the PICTURE job runs on every edit and a
 newer one replaces an older - but an edit of `art` alone (137.58.78) or of
 `noocclude` alone (137.58.85: the OCC job, the occluders alone, behind the
 overlay shown at once) draws no new picture. The status bar shows each job's stage and
-Cancel. Results are the compiler's cache's (`cache_put`) where it has them.
+Cancel. Results are the compiler's cache's (`cache_put`) where it has them. Since 137.58.91 the picture is shown
+before its occluders are cut, the occluders' compile is the check's own (one compile between the jobs, and a
+restarted builder finds it), and the bar names every running job's stage.
 
 #### 137.58.9 Add to the game (the last wave)
 
@@ -306102,6 +306104,102 @@ window: a shipped record's drawers nohided through the inspector, gone within a 
 other drawers' records of its cells still shown, no picture job; the background cut lands with no pixel they drew
 in either list, the rule's pixels within the provisional view's and the other drawers' records still cut; Undo
 back at once with no job). `tools/bbedlayout.py` lays out the nohide cell's panel (`ins-nohide`).
+
+#### 137.58.91 The builder's jobs make each compile once, and a restart finds them (the owner, 2026-12-02)
+
+*"Could we also do anything to speed up the builds in general? 10 minutes on a 9800X3D is a lot of time ... Cache
+something after a first build to speed up the future builds?"*, and *"each time I restart it, the full build runs
+again"*. On his KEEP the status bar sat at *"Check: the course's stats"* for about 8.5 of the 10 minutes while the
+Course tab's stats were already filled in and the Iso view's occluders had not come.
+
+**What the 10 minutes were** (measured on KEEP, the owner's `keep-world.bbc`, in the unpacked bundle, the window's
+own sequence: the picture job with `--occ` at once, the check 2 s later, each a fresh process):
+
+- the check: 73 s, its stats among them 2.5 s - done, the Course tab filled;
+- the PICTURE job: its picture compile 59 s, then its occluders' compile 164 s (wall; 7.5 min of CPU) - a SECOND
+  full compile with NO TRAP's softlock search on (`TRAP_CHECK`'s default: the picture job never turned it off, the
+  check does, 137.58.24), keyed apart from the check's (the block limit lifted, the rail and depth buffers,
+  137.58.86) so made again beside it. NO TRAP forks its workers (`_trap_par`); Windows has no `fork`, so there it
+  runs in ONE process - the owner's 8.5 minutes;
+- the status bar shows ONE job message, the last any job said: the check's "stats" stood while the picture job cut;
+- the restart: the picture came out of the cache and its occluders did NOT. The cache's key holds the module's data
+  (`_state_fp`), and two memos a compile leaves there (`_VANISH_MEMO`, `_GA_CACHE`) were filled by the picture's own
+  compile in the process that cut the occluders - and empty in a restarted one, whose picture was a hit: every
+  restart after an edit missed the occluders and cut them again.
+
+In a compile itself (cProfile, KEEP, `BB_CACHE=0`): the hopping autopilot's route search (`route_plan`, for the
+limit, 137.18.3, and the noocclude lint) is 75% (118 of 157 s profiled), the reach 9%, `occ_window` 11%; the cut,
+AV, the parts and the packing the rest. KEEP no longer passes 256 masks (225, one cut).
+
+**So:**
+
+- **A compile's memos start empty** (`_memos_clear`, at an outermost `compile_course`: `_CC_DEPTH`): every
+  process keys a compile alike whatever it compiled before - a restarted builder finds the occluders it cut, and
+  Test Roll's full compile after its quick one keys as the check's. The memos' entries are made again on demand
+  (the compile reads each right after making it), so no compile changes. What a cached course holds of a memo is
+  pickled by value (`_MEMO_NAMES`, out of `_globals_ids`): a name into one resolves in no other process, which
+  was a miss too.
+- **The occluders' compile IS the check's** (`bbedjob.check_compile`): the picture job's `--occ` and the OCC job
+  (137.58.85) compile with the check's module state - the block limit as the part has it, no rail or depth
+  buffers, no gap candidates, NO TRAP off - so the check, the occluders and Test Roll's full compile (137.58.86)
+  are ONE cache entry. The block limit is only a refusal (ROWNIBS's index, 137.56) and no shadow retry runs without
+  `--shadow` (137.47.5), so where the check's compile gets past it the lifted one is the same compile; a refusal
+  at the block limit, or a `--shadow` run, cuts with the limit lifted as before (NO TRAP off: its warnings were
+  never shown by the overlay). The rail and depth buffers keep what the picture shows and change no record.
+- **One compile between processes** (`_busy_take`, `_busy_wait`): an outermost compile that misses writes a BUSY
+  file beside its entry (`<key>.busy`, kept touched every `BUSY_BEAT` 2 s by a thread); another process that
+  misses the same key while it is live WAITS for the entry (its job says *"waiting for the full check's compile of
+  this text"*) instead of making it again, and compiles itself when the maker goes (killed by an edit, refused, a
+  compile under a second that is not written) or falls silent for `BUSY_STALE` 12 s. A re-cut course's ladder is
+  one wait: the busy file is the route's key (137.58.86), and the waiter looks for the route and the first cut's
+  entry. Test Roll's full compile started while the check runs waits for it the same way (137.58.86's *neither
+  waits for the other* is retired). `compile_all` (the build, write-only) and `BB_CACHE=0` take no part. The cache's directory is the same
+  `data/build/bbcache/` in the bundle (137.58.86); a busy file left by a killed process is taken over when stale.
+- **The picture shown first.** The picture job runs no route search (`PIC_NOPLAN`, module data: the picture's key
+  is its own): the picture lays no pixel from it. Its compile then has no limit from the route (a course's own
+  `limit` stands), no medals from it and no noocclude lint from the route's cells - those are the check's, which
+  the problems list shows when it lands, as it already did for NO TRAP. With `--occ` or `--kit` the job writes the
+  picture's meta with `occ`/`kit` `{"pending": true}` and says `{"stage": "picture"}`; the window shows the
+  picture at once (`bbedocc`/`bbedkit` read pending as *being cut*) and reads the whole meta again at `done`.
+  meta.json is replaced whole (`_put_json`).
+- **The status bar says every running job** (`App._job_say(text, who)`): the picture's, the occluders' and the
+  check's own last stage, side by side, each taken off when its job ends; a re-cut names its cut (*"the masks past
+  256: cut again in 8 gu squares (cut 2 of at most 7)"*, `CUT_SAY`).
+- The jobs' `done` lines say what came from the cache: the picture's `cached` and `occ_cached`, the OCC job's
+  `occ.cached`, the check's `cached`.
+
+**MEASURED** (this 4-core container, quiet; the window's sequence, an edit = a fresh comment line):
+
+| | before | after |
+|---|---|---|
+| KEEP, picture shown | 59 s | **6.6 s** |
+| KEEP, occluders shown | 224 s (7.5 min CPU, one core on Windows) | **68 s** (the check's compile, waited for) |
+| KEEP, check done | 73 - 75 s | 75 s |
+| KEEP, restarted: occluders | 172 s (a miss) | **1.2 s** with the picture (hits) |
+| MILL, picture shown | 38 s (with its occluders) | **4.8 s** |
+| MILL, occluders / check | 38 s / 29.7 s | 24 s / 29 s |
+| MILL, restarted | picture 0.4 s, occluders a miss | picture, occluders and check hits: 1.6 s / 8.6 s |
+
+The overlay's occluders after an edit are now the check's own compile: on the owner's 8-core machine the picture in
+seconds and the occluders when the check finishes, the 7.5 single-core minutes of NO TRAP gone. Not run on Windows
+here.
+
+**What is left, and what it would take.** An edit of geometry compiles again from nothing (KEEP's check 73 s here):
+the cache is per text. The route search is three quarters of it; reusing it across edits needs a key of exactly what
+the model reads of the part (the Grid's cells, records and routes, not the picture or the occluder records - which
+an art or noocclude edit moves), which `Physics` gets through the part's bytes; written down, not built. Per-region
+reuse of the render, the reach or the cut needs each keyed on everything that can reach it (the reach is global: a
+floor can open a flight anywhere): also not built. A re-cut course's ladder is remembered per text (137.58.86) but
+not across edits: a hint that skipped the refused cuts would be a different compile whenever an edit made a finer
+cut fit.
+
+**Checked by** `tools/bbedrestart.py` (headless; MILL by default, `--course` KEEP): the picture job alone on a fresh
+text - shown before its occluders - then RESTARTED (new processes, a new temp folder): the picture and its
+occluders each a hit; the window's sequence on a second fresh text - one job waits for the other's compile - and its
+restart, all three hits; the text one line changed: compiled again (a hit only by waiting). `--red` (the memos kept,
+`BB_RED_MEMOS=1`) fails at item 2, the restarted occluders a miss. Every shipped course's parts byte-identical
+(`make bonanza-art`, all `build/bonanza-art/*`), the owner's KEEP's check compile equal before and after (records,
+masks, warnings, part bytes); `--selfcheck`'s section `cache`.
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

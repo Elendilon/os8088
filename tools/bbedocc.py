@@ -121,7 +121,8 @@ class OccView(object):
         self.data, self.cache, self.hot, self.prov = None, None, None, None
         self.bases = []
         om = meta.get("occ")
-        if om and (not om.get("error") or om.get("partial")):     # (137.58.46: a bound's refusal, the cut shown)
+        if om and not om.get("pending") and (not om.get("error") or om.get("partial")):  # (137.58.46: a bound's
+                                                                # refusal, the cut shown; 137.58.91: not yet cut)
             try:
                 with open(os.path.join(out, "occ.json")) as f:
                     self.data = json.load(f)
@@ -133,7 +134,9 @@ class OccView(object):
         if self.wanted() and om is None and not self.app.pic_after:
             self.app.root.after(10, self.app.run_picture)
         if self.wanted():
-            if om and om.get("error") and self.data is None:
+            if om and om.get("pending"):            # (SPEC.md 137.58.91: the picture shown first, its cut to come)
+                self._say("Occluders: being cut - they show when the cut lands (SPEC.md 137.58.91)")
+            elif om and om.get("error") and self.data is None:
                 self._say("No occluders: the full rules refuse the course - %s" % om["error"][:200])
             elif self.data is not None:
                 self._counts()

@@ -15299,6 +15299,10 @@ def _course_medals(c, src, fname):
     return (gm, sm) if gm >= 1 else (0, 0)
 
 
+PIC_NOPLAN = False      # SPEC.md 137.58.91: the builder's picture job - _course_limit runs no route_plan (module
+                        # data: the picture's compile is keyed apart from every other)
+
+
 def _course_limit(c, src, fname):
     """wave 7 (SPEC.md 137.18.3): -> (the course's limit in whole seconds, 0
     none, its autopilot route in steps or None).  BENCH has none (the
@@ -15323,7 +15327,9 @@ def _course_limit(c, src, fname):
         except IndexError:                          # (the route ran out before the goal)
             pass
         route_steps = n if p.goal else None
-        if route_steps is None:                     # SPEC.md 137.14.7.4.1: the arrows alone do not finish -
+        if route_steps is None and PIC_NOPLAN:      # SPEC.md 137.58.91: the builder's PICTURE - no hopping search
+            want = False                            # (no limit, medal or noocclude lint from it: the check's own)
+        elif route_steps is None:                   # SPEC.md 137.14.7.4.1: the arrows alone do not finish -
             plan = route_plan(c)                    # the hopping autopilot's route, when it finds one
             route_steps = len(plan) if plan is not None else None
             if want and plan is not None:           # (its ball's cells: the plan played once more)
@@ -15358,9 +15364,35 @@ def compile_course(source, fname=None, occluders=True, _hack=None, crsinfo=None,
     compiles (its cut and --selfcheck's section `kit`, SPEC.md 137.37.2): the kit takes every course"""
     if not TRAP_CHECK:                              # SPEC.md 137.58.24: NO TRAP off (the course builder's default),
         _hack = dict(_hack or {}, no_trap=1)        # through the hack so the compile cache keys it apart
-    c = _compile_course_cut(source, fname, occluders, _hack, crsinfo)
+    if not _CC_DEPTH[0]:                            # SPEC.md 137.58.91: an outermost compile starts with the memos
+        _memos_clear()                              # a fresh process has, so its key is the same in every process
+    _CC_DEPTH[0] += 1
+    try:
+        c = _compile_course_cut(source, fname, occluders, _hack, crsinfo)
+    finally:
+        _CC_DEPTH[0] -= 1
     vis_settle(c, STRICT if strict is None else strict, STRICT_SKIP if strict is None else ())
     return c
+
+
+_CC_DEPTH = [0]         # (compile_course's nesting: 0 outside every compile; not module DATA for the key: a list
+                        # it holds is the same between compiles)
+
+
+def _memos_clear():
+    """SPEC.md 137.58.91: the memos a compile leaves in module data (_VANISH_MEMO's renders, _GA_CACHE's gate art)
+    emptied, as a fresh process has them.  They are part of the compile cache's key (_state_fp), so a compile
+    after another in one process (the picture job's occluder cut after its picture, Test Roll's full compile
+    after its quick one) keyed apart from the same compile in a fresh process - a builder restarted found its
+    picture in the cache and then missed the occluders it had cut before.  Their entries are recomputed on
+    demand (the compile reads one right after making it), so the compile is the same"""
+    if _MEMOS_RED:                                  # (the red arm: the memos kept, as before 137.58.91)
+        return
+    _VANISH_MEMO.clear()
+    _GA_CACHE.clear()
+
+
+_MEMOS_RED = os.environ.get("BB_RED_MEMOS") == "1"    # (tools/bbedrestart.py --red: SPEC.md 137.58.91's red arm)
 
 
 def vis_settle(c, strict, skip=()):
@@ -15406,6 +15438,30 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
     same cut in a fresh process - so the route names the ENTRY the ladder ended at, the ladder's result for
     these inputs, rather than a cut to compile again"""
     rkey = _cut_route_key(source, fname, occluders, _hack, crsinfo)
+    c = _cut_cached(rkey, source, fname, occluders, _hack, crsinfo)
+    if c is not None:
+        return c
+    busy = _busy_take(rkey) if _CC_DEPTH[0] <= 1 else None
+    if busy == "wait":                              # SPEC.md 137.58.91: another process is making this compile
+        sys.stderr.write("bbcourse: %s: another process is compiling it; waiting for its result (SPEC.md "
+                         "137.58.91)\n" % (fname or source))
+        if BUSY_SAY is not None:                    # (the builder's job says so on its status line)
+            BUSY_SAY()
+        c = _busy_wait(rkey, lambda: _cut_cached(rkey, source, fname, occluders, _hack, crsinfo))
+        if c is not None:
+            return c
+        busy = _busy_take(rkey)                     # (it ended with no entry - refused, killed, under a second)
+        busy = None if busy == "wait" else busy
+    try:
+        _CUT_N[0] = 0
+        return _compile_course_ladder(rkey, source, fname, occluders, _hack, crsinfo)
+    finally:
+        _busy_drop(busy)
+
+
+def _cut_cached(rkey, source, fname, occluders, _hack, crsinfo):
+    """_compile_course_cut's result from the compile cache, or None: the re-cut's route (SPEC.md 137.58.86), else
+    the first cut's own entry (_compile_cached's key, the memos as at the call's start: 137.58.91)"""
     route = cache_get(rkey, False)
     if isinstance(route, dict) and route.get("cutroute") == 2:
         c = cache_get(tuple(route["key"]))
@@ -15416,6 +15472,89 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
             sys.stderr.write("bbcourse: %s: the compile cache's re-cut %s (SPEC.md 137.58.86)\n" % (
                 fname or source, route["how"]))
             return c
+    if rkey is None or SHADOW:                      # (--shadow: _compile_shadow's own retry decides; its keys stand)
+        return None
+    h = _hack
+    if OCC_MODE != "void" and not (h or {}).get("occ"):
+        h = dict(h or {}, occ=OCC_MODE)
+    c = cache_get(cache_key(source, fname, occluders, h, crsinfo))
+    if c is not None:
+        c.recut = None
+    return c
+
+
+# ---- SPEC.md 137.58.91: one compile between processes - a BUSY file beside the entry while one is made ----
+BUSY_SAY = None         # (a job's callback, called once as it starts to wait: not module DATA for the key)
+BUSY_BEAT = 2.0         # (s: the maker touches its busy file this often)
+BUSY_STALE = 12.0       # (s: a busy file not touched for this long is a maker that died, or was killed)
+
+
+def _busy_path(key):
+    return _cache_path(key)[:-4] + ".busy"
+
+
+def _busy_take(key):
+    """KEY's busy file made (O_EXCL) and kept touched by a thread -> a handle for _busy_drop; "wait" when a live
+    maker holds it; None when the cache is off or cannot be written (then nothing is shared: compile)"""
+    if key is None or _CACHE["mode"] == "w":
+        return None
+    p = _busy_path(key)
+    for _try in range(2):
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                if time.time() - os.path.getmtime(p) < BUSY_STALE:
+                    return "wait"
+                os.remove(p)                        # (a dead maker's: taken over)
+            except OSError:
+                pass
+            continue
+        except OSError:
+            return None
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        import threading
+        stop = threading.Event()
+
+        def beat():
+            while not stop.wait(BUSY_BEAT):
+                try:
+                    os.utime(p)
+                except OSError:
+                    return
+        threading.Thread(target=beat, daemon=True).start()
+        return (p, stop)
+    return None
+
+
+def _busy_drop(h):
+    if isinstance(h, tuple):
+        h[1].set()
+        try:
+            os.remove(h[0])
+        except OSError:
+            pass
+
+
+def _busy_wait(key, look):
+    """LOOK() until it gives a result, while KEY's busy file is live -> the result, or None once the maker has gone
+    (or gone silent) without leaving one"""
+    p = _busy_path(key)
+    while True:
+        c = look()
+        if c is not None:
+            return c
+        try:
+            if time.time() - os.path.getmtime(p) >= BUSY_STALE:
+                return look()
+        except OSError:                             # (gone: its result is written first, so a last look)
+            return look()
+        time.sleep(0.25)
+
+
+def _compile_course_ladder(rkey, source, fname=None, occluders=True, _hack=None, crsinfo=None):
     try:
         c = _compile_shadow(source, fname, occluders, _hack, crsinfo)
         c.recut = None                              # (SPEC.md 137.58.51: the course stats name a re-cut)
@@ -15429,6 +15568,7 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
         h2 = dict(h, realsub=sub) if sub else dict(h, realcut=False)
         sys.stderr.write("bbcourse: %s; cut again %s (SPEC.md 137.49.5)\n" % (
             last, "in %d gu squares" % sub if sub else "at whole cells"))
+        _cut_say("the masks past 256: cut again %s" % ("in %d gu squares" % sub if sub else "at whole cells"))
         try:
             c = _compile_shadow(source, fname, occluders, h2, crsinfo)
             c.recut = sub or "cell"                 # (137.58.51: in SUB gu squares, or at whole cells)
@@ -15450,6 +15590,8 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
         h2 = dict(h, automband=True, **({"realsub": sub} if sub else {}))
         sys.stderr.write("bbcourse: %s; a mask table a band, as `masks banded` writes it (SPEC.md 137.58.62)%s\n" % (
             last, " in %d gu squares" % sub if sub else ""))
+        _cut_say("the masks past 256 at every cut: a mask table a band%s" % (
+            " in %d gu squares" % sub if sub else ""))
         try:
             c = _compile_shadow(source, fname, occluders, h2, crsinfo)
             c.recut = sub
@@ -15459,6 +15601,19 @@ def _compile_course_cut(source, fname=None, occluders=True, _hack=None, crsinfo=
             if "occluder masks, over the 256" not in str(e):
                 raise
     raise last
+
+
+CUT_SAY = None          # (a job's callback: CUT_SAY(words) as each re-cut starts; not module DATA for the key)
+
+
+def _cut_say(words):
+    """the re-cut ladder's step, told to the builder's job (SPEC.md 137.58.91: its status line says which cut runs)"""
+    if CUT_SAY is not None and _CC_DEPTH[0] <= 1:
+        _CUT_N[0] += 1
+        CUT_SAY("%s (cut %d of at most %d)" % (words, _CUT_N[0] + 1, 2 * len(REALSUBS) + 3))
+
+
+_CUT_N = [0]
 
 
 def _cut_route(rkey, c, how):
@@ -27460,7 +27615,7 @@ CACHE_DIR = os.path.join(ROOT, "build", "bbcache")
 _CACHE = {"mode": None}         # None: os.environ's BB_CACHE (0 off, else read and write); "w": write only;
                                 # "hits": how many lookups this process found (Test Roll's job says so, 137.58.86)
 _FP_SKIP = frozenset(("_LABEL_GLYPHS", "_LAD_C", "_FEEL_C", "_PACKED", "_REACH_MEMO", "_CACHE", "JOBS", "_TRAPPAR", "_NESTED",
-                      "_SPANS_MEMO", "_CONES", "_MEMLOG",
+                      "_SPANS_MEMO", "_CONES", "_MEMLOG", "_CC_DEPTH", "BUSY_SAY", "CUT_SAY", "_CUT_N",
                       "_SHADOW_DYN", "_SHADOW_IN", "_GAP",   # (137.47.5: per-compile scratch; SHADOW and _SHADOW_OK key it)
                       "GROUND_AUTO"))   # (a sentinel object(): its repr is an ADDRESS, so every process keyed apart)
 # (memo tables whose contents are a function of their keys, and this machinery's own state)
@@ -27612,7 +27767,7 @@ def _globals_ids():
     out = {}
     for mn, mod in (("bb", sys.modules[__name__]), ("ba", BA)):
         for k, v in vars(mod).items():
-            if k.startswith("__") or isinstance(v, (int, float, str, bytes, bool)) or v is None:
+            if k.startswith("__") or isinstance(v, (int, float, str, bytes, bool)) or v is None or k in _MEMO_NAMES:
                 continue
             todo = [((mn, k), v, 0)]
             while todo:
@@ -27626,6 +27781,11 @@ def _globals_ids():
                 elif d < 3 and isinstance(o, (list, tuple)):
                     todo += [(path + (("i", i),), vv, d + 1) for i, vv in enumerate(o)]
     return out
+
+
+_MEMO_NAMES = frozenset(("_VANISH_MEMO", "_GA_CACHE", "_REACH_MEMO"))
+# (SPEC.md 137.58.91: memos a fresh process has EMPTY - what a Course holds of theirs is pickled by value, since a
+# name into one resolves in no other process: a cached course pointing into _GA_CACHE was a miss in every other)
 
 
 def _resolve(path):
