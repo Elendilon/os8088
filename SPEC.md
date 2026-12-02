@@ -265207,7 +265207,7 @@ reach (its `OCC` gate flags and the merge's queries, as `noocclude`'s cells,
   prop names (a windmill's door, an arch, a gate, a see-saw's or a
   turntable's area, a tube's mouths, a lift's shaft: every prop but
   `_STILL_KINDS`' posts, clocks, marks, pads, springs, pickups, blowers and
-  magnets) and every SPLIT cell are FREE: their walls are not trusted, a rail
+  magnets, and since 137.29.15.2 spikes and pop-up spikes) and every SPLIT cell are FREE: their walls are not trusted, a rail
   on their edge is open, and a crossing out of one costs nothing.
 - *Motion is at most `BZ_VMAXG` an axis a step* (`gvx`, `gvy` clamped in both
   air states, 137.11.8.2; a speed pickup's raised cap is `pickup_reach`'s
@@ -293273,6 +293273,174 @@ MILL's** (+1.2k, its 92 listed cells): what 137.29.12 said was not a speed-up no
 eight. The first filter's coefficients (`AVP_COEF`) were fitted to the guest before 137.29.14.3 and are not
 refitted: the filter compares a list's estimate with the course's own worst estimate, both from the same
 coefficients, and the guest it was fitted to is the dearer one.
+
+#### 137.29.15 KEEP's occluders: what ships them, spikes that are still, and floats PROVED WHOLE (the owner, 2026-12-01)
+
+The owner, on KEEP: *"KEEP is setting shipped occluder masks for guardrails you can never get behind, pipes you
+can never get close to, and the entire 'floating' segment near the start (which, based on work we did for the
+floating segment of MILL, should be handled by AV now I think?)"*; and, handing over a KEEP hand-nooccluded
+after playing all over it: *"Some of these nooccs are 'they can't get behind that, at all'. Others are 'they could
+get behind it if they took a flying leap off the side of a bridge, but that case isn't worth keeping the records
+for' ... the first set - most of the rear edge guardrails, for example - we should be able to automate."*
+
+##### 137.29.15.1 What ships, and why (MEASURED)
+
+Every shipped record of three KEEPs - the tree's `keep.bbc` (BZ_COURSES' pad 10), the owner's working copy with
+the VAULT, and the same with the owner's 53 `noocclude` lines - classified by the BEST class of position that
+needs a pixel of it (the cutter's test pixel by pixel; where AV runs, the residual), and by what drew most of its
+pixels (`owners_canvas`, the rails' own pixels):
+
+- **G** a ball GROUNDED on a floor; **A** airborne over a floor; **FIELD** in the pit;
+- **VA** a ball in a VOID cell at or above the lowest floor within two cells - a Hop, a bounce, a leap over a gap;
+- **VF** a ball in a VOID cell BELOW every floor within two cells: off the course, falling to the kill.
+
+| KEEP | records | G | A | FIELD | VA | VF | none | masks | AV |
+|---|---|---|---|---|---|---|---|---|---|
+| the tree's | 2,238 | 1,058 | 4 | - | 461 | 706 | 9 | 240 | **off** |
+| the owner's working copy | 3,846 | 1,383 | 19 | 57 | 783 | 1,595 | 9 | 309 | **off** |
+
+("none": a see-saw pose's records, which the classifier does not pose.) By what drew them, the working copy: a
+RAIL 1,143 (703 G, 418 VA, 22 VF), a FLOAT's faces and tops 1,320 (274 G, 187 VA, 615 VF and more under walls),
+a TUBE 128 (121 VF, 3 VA, 4 G), walls, floors, props and the pit the rest.
+
+**The three cases**:
+
+- **(a) Rails.** 703 rail records are G and are right: a ball on a floor is BEHIND the rail on that floor's own
+  front edge (137.35.4) and shows through its gaps. The 440 VA / VF rail records are positions behind REAR
+  rails, and the reach put a ball there through two doors: the battlements' POP-UP SPIKES, whose cells were
+  FREE (137.11.4.7: every prop not in `_STILL_KINDS`), so the rails on their edges were open - **a reach that
+  holds positions the ball cannot be in** (137.29.15.2 fixes it); and genuinely OPEN edges the reach is right
+  about - the key room's east edge beside the portcullis (`(14, 25)`, `(14, 27)`), the turntables' unrailed
+  sides over the cog hall's pit, the tube's exit tile `(46, 32)`, the vault's floors - from which a BOOST
+  (137.16.5.1) flies far.
+- **(b) Tubes.** No tube record is a mistake of the rule: the tube is drawn by its prop and the positions behind
+  it are VOID cells the reach holds. The NORTH tube's 14 (behind `wy` 13 - 14) were reached only through the
+  spiked battlements and go with 137.29.15.2. The EAST tube's (the void it encloses, `(44 - 47, 25 - 32)`) are
+  reached by a boost off the tube's exit tile `(46, 32)`, an unrailed one-cell floor: every one is VF, a ball
+  falling to the kill there.
+- **(c) The floating segment.** **AV does not run on KEEP at all**, and never has: `float rect 10 14 45 44`
+  floats the castle's GOAL cells, and a floating GOAL keeps a course off `GF_ANA` (137.29.1: a goal's bit 6 is
+  its exit's, so it cannot carry `FL_FLOAT`, and the model would count it as a whole cell). So every VOID
+  position on KEEP ships the rule's records. **And with AV on, the model passes over every floating cell
+  (`FL_FLOAT`) - as it does on MILL**: MILL's floating islands were never taken by AV. 137.29.12 measured a
+  float slab and a cheap float and took NEITHER (both failed the owner's two bars), and nothing has changed for
+  floats since. "Handled by AV now" is not so; 137.29.15.3 is what would.
+
+##### 137.29.15.2 SPIKES are still (BUILT; amends 137.11.4.7)
+
+A `spikes` or `popspikes` cell (137.38) moves its FLOOR a half unit and nothing else: never a wall, a rail or the
+centre (its rails are `bz_wedge`'s, after the CELL hook, 137.35.1). So both join `_STILL_KINDS`' reasoning
+(`REACH_SPIKESTILL`, `_STILL_SPIKES` = `SP_KINDS`): their cells are no longer FREE, and a rail on a spiked cell's
+edge is a rail to a flight. The membrane stays free (a ball falls through it). `bz_occ`, the part's format and the
+guest's code are unchanged: the records are 137.10.4.4's, fewer.
+
+- **`--selfcheck` item 19** (section `reachpath`): the railed floor with pop-up spikes on two of its railed edge
+  cells - 56 flights (Hops, boosts armed, falls) enter no void cell, and the reach leaves all 56 void cells
+  UNREACHED; red arm `spikefree` (`REACH_SPIKESTILL` False) reaches every one.
+- **MEASURED** (`make bonanzadisk` against `bounce-bonanza` 156d99a9a built in a private tree; the parts as
+  `os88pkg` packs them, LZB): only KEEP moves among `BZ_COURSES` (DOWN and PLAY carry pop-up spikes, none on a
+  railed edge their reach crossed); KEEP's part `BZ10.BIN` 51,193 -> 49,209 bytes (2,238 -> 1,953 records, 240 -> 231 masks, 13,150 -> 12,966 LZB, 46 VOID cells newly unreached, Y0 -76 -> -108: the picture 32 lines shorter); `BONANZA.O88` 224,229 -> **223,989 (-240)**; `bonanza.bin` 53,830 bytes on both, its code the same (its course tables move: KEEP's identity, its paragraphs, `BZ_CRS_MAXCLAIM` 9,696 -> 9,568 paragraphs); `bonanza360.img` 222 clusters on both. The owner's working copy: 3,846 -> 3,535 records, 309 -> 301
+  masks, 20,590 -> 20,421 LZB, 42 -> 78 VOID cells unreached (the battlements' north side, `(14 - 34, 13 -
+  17)`), its picture 32 lines shorter (Y0 -60 -> -92).
+
+##### 137.29.15.3 THE FLOATS PROVED WHOLE (BUILT, OFF: the owner's decision)
+
+**The rule.** A floating FLOOR, WALL or GOAL whole cell is counted by the model as a grounded cell is - no
+`FL_FLOAT` - when it is PROVED WHOLE: at no position the model runs at whose near walk reads it, at no height of
+the position's range under its `H`, is a pixel of the position's superset footprint at or under its edge one the
+rule does NOT lay there. It is 137.29.13.1's second filter on a near cell, exact: the residual is cut with the
+model as the guest runs it, so COMPLETENESS holds, and WRONG-HIDE is unchanged by construction. A course whose
+floating GOALS are all proved whole gets `GF_ANA`; one whose floating goal is not stays off it, as before. No
+byte of the guest: `FL_FLOAT` is read by the model alone, and a cell without it is counted as every grounded cell
+is. `av_whole_floats`, `AV_WHOLEFLOAT` (False), `_hack` `wholefloat`.
+
+**Checks** (`--selfcheck` item 15, section `av`): KEEP compiled with it on passes item 15 whole (the flags, with
+the proved floats out of `FL_FLOAT`'s want; COMPLETENESS; the edges; WRONG-HIDE) and a new comparison -
+WRONG-HIDE with the proved floats equal to WRONG-HIDE with them passed over again (`av_unwhole`); red arm
+`wholenoproof` (every float counted, unproved) is caught by that comparison (14,899 pixels against 0 on the
+tree's KEEP - **under** the 0.25% bound, so the bound alone would not have caught it). `tests/bonanza_av.py` (the
+guest against the host under unicorn) holds on KEEP, DOWN, PLAY and KITE with it on.
+
+**MEASURED** (`--occ void`, the parts packed LZB; masks are the part's; WRONG-HIDE in pixels):
+
+| course | records | masks | LZB | WRONG-HIDE | floats proved / floating |
+|---|---|---|---|---|---|
+| KEEP (the tree's, with 137.29.15.2) | 1,953 -> 1,610 | 231 -> 228 | 12,966 -> 12,868 (-98) | 0 -> 0 | 242 / 278, AV **on** |
+| DOWN | 1,877 -> 1,551 | 187 -> **194** | 11,706 -> 11,709 (**+3**) | 40 -> 40 | 87 / 100 |
+| MILL | 1,610 -> 1,592 | 209 -> 208 | 16,077 -> 16,079 (**+2**) | 1,813 -> 1,813 | 4 / 38 |
+| PLAY | 2,261 -> 1,883 | 225 -> 221 | 16,152 -> 16,055 (-97) | 39 -> 39 | 137 / 192 |
+| ROLL / HOP | 987 / 692, same | same | -1 / -4 | same | 1 / 2, 5 / 7 |
+| KITE | 1,349 -> 1,229 | 172 -> 168 | 11,010 -> 10,837 (-173) | 90 -> 90 | 29 / 34 |
+| FIRST, MOON, PEAK, LODE, CASTL | the same | | | | none proved |
+
+`BONANZA.O88` -624 bytes with it on (224,229 -> 223,605, 137.29.15.2 included). **The owner's working copy stays
+off AV with it on**: its treasury goal `(41, 18 - 19)` would hide a ball falling past `(38 - 39, 16 - 19)` below
+its slab (the VOID cells there reach -16 px: the tube's 1-unit body is the lowest solid within two cells). With
+the owner's `noocclude` file those cells are out of the cut and the goal is proved: 1,903 records, 238 masks, 16,976 LZB, WRONG-HIDE 0 pixels, 264 of 328 floats proved, AV on (137.29.15.4's row).
+
+**The clocks** (PRICED: `tests/bonanza_av.py --price`, the pass's executed instructions at the VOID positions,
+the same seed and positions on both sides, against the same course with it off; KEEP's against `--occ off`, which
+is what KEEP ships today):
+
+| course | VOID cells: mean / max, off -> on | split pieces: mean / max, off -> on |
+|---|---|---|
+| KEEP (the tree's) | today's records 6,971 / 26,152 -> AV 15,678 / 71,704 | - |
+| DOWN | 10,445 / 56,581 -> 11,019 / 56,581 | 9,433 / 22,163 -> 13,162 / **52,607** |
+| PLAY | 11,283 / 70,189 -> 12,284 / 69,873 | 17,990 / 119,445 -> 19,286 / 118,856 |
+| KITE | 12,328 / 66,435 -> 12,617 / 66,435 | 14,373 / 86,858 -> 14,374 / 86,858 |
+
+**Why it is OFF.** It fails the owner's bars on the shipped courses: the model's MEAN fall frame rises on every
+course it touches (+0.3k - +3.7k: more counting cells), DOWN's split pieces' worst more than doubles (22.2k ->
+52.6k, under DOWN's own worst frame of 56.6k), and DOWN grows 7 masks and 3 bytes, MILL 2 bytes. On KEEP it is
+what AV costs any grounded course (+8.7k a fall frame in the mean, worst 71.7k, under every shipped course's
+worst entering frame) for -98 bytes and AV itself. The owner's call (137.29.15.5).
+
+##### 137.29.15.4 The owner's `noocclude` lines (MEASURED, the working copy)
+
+Each of the 53 statements against the same course compiled with NONE (with 137.29.15.2), per cell: (A) no
+position the reach holds needs occluding there - UNREACHED (by 137.29.15.2's spikes, or already); (B) only a
+VOID position needs it - a leap (VA) or a fall (VF): the author's call, what `noocclude` is for; (C) a FLOOR
+cell whose GROUNDED ball needs records - the statement draws a ball on the floor over the scenery in front of
+it. A statement is (C) if any cell is, (A) if every cell is, else (B).
+
+| class | the statements (the file's line numbers, its cells) |
+|---|---|
+| **(A)**, the reach holds no ball there now - all four by the spikes | 242 `rect 29 13 31 16`, 243 `rect 31 13 39 15`, 246 `tile 39 14`, 250 `tile 41 16` |
+| (B) with some (A) cells in it (the spikes' too) | 244 `rect 14 14 16 18` (2 of 8), 245 `rect 16 14 18 16` (2 of 4), 247 `rect 18 15 20 18` (2 of 6), 248 `rect 20 16 31 18` (14 of 22) |
+| **(C)**, a grounded ball loses its occluders | 251 `(18, 18)`, `(18, 19)`; 252 `(19, 18)`; 253 `(22, 18)`, `(22, 19)` (pop-up spikes); 256 `(42, 18)` and 264 `(40, 20)` (the treasury); 257 `(25, 19)`, `(25, 20)` and 260 `(26, 20)` (the spike and the stair's plate); 269 `(29, 23)` (by the stair's end wall); 274 `(15, 26)` (the portcullis); 281 `(22, 29)`, `(23, 29)` (before the gatehouse); 285 `(42, 30)`, 291 `(33, 34)`, 294 `(32, 35)`, `(33, 35)` (the vault's floors) |
+| (B) | the other 36: every cell a VOID one only a leap (VA) or a fall (VF) reaches |
+
+So of "they can't get behind that, at all", the reach can be made to agree only where it was WRONG - the spiked
+battlements; every other rear rail's void is reached by a BOOST (137.16.5.1) off a genuinely open edge (the cog
+hall's turntables over the pit, the key room's east edge beside the portcullis, the tube's exit tile, the vault)
+and flown round in the air, which 137.11.4.7's sound bound keeps. Deciding that a leap that long is not worth
+its records is the author's call - `noocclude` - and the (B) lines are exactly that.
+
+**MEASURED** (the working copy with the owner's lines, the parts packed LZB): the file as written on the tree
+before 137.29.15.2, **2,109 records, 234 masks, 17,023 LZB** (53,268 bytes of RAM); the file LESS the four (A)
+lines with it, **2,109 records, 234 masks, 17,032 LZB** (52,300 of RAM: the picture 32 lines shorter, the LZB +9
+from its alignment) - the same records and masks as the file as written with it, so the four lines do nothing
+now, and the compile's own `noocclude-stale` NOTES (137.53.1: "no ball can be there") name them and the (A)
+cells of 244 - 248, one click each in the builder. The (C) lines are for the owner to look at: each cell is a
+FLOOR whose grounded ball the rule hides behind something (159 - 962 pixels each), and `noocclude` draws it over
+that instead.
+
+##### 137.29.15.5 The options, priced (for the owner)
+
+| option | what it does | KEEP (the working copy, the owner's lines) | `BZ_COURSES` | the bars |
+|---|---|---|---|---|
+| **1. 137.29.15.3 on** (`AV_WHOLEFLOAT` True) | floats proved whole are counted; KEEP's AV turns on | 2,109 -> 1,903 records, 234 -> **238** masks, 17,032 -> 16,976 LZB (-56); the fall frame becomes AV's (+8.7k mean) | 137.29.15.3's table: -368 LZB over the twelve (KITE -173, KEEP -98, PLAY -97), DOWN +3 / +7 masks, MILL +2 | WRONG-HIDE 0; mean frame dearer everywhere it applies: **fails** "as performant as AV" on DOWN, PLAY, KITE |
+| **2. a failed floating GOAL counted anyway** (the guest counts every goal), the bound of 137.29.7 its only limit | AV on for a course whose floating goal cannot be proved | without the owner's lines: 3,535 -> 2,787 records, 301 -> 302 masks, 20,421 -> 19,851 LZB; WRONG-HIDE 0 -> **0.038%** (a WHOLE ball hidden at `(39, 17)`, -16 px, under the treasury's slab) | none (no other course floats a goal) | WRONG-HIDE: **fails** |
+| **3. no occluder for a FALLING ball** (VF: under every floor within two cells - drawn whole over the scenery as it drops to the kill, as option (c) of 137.11.4.5 drew a back-edge fall) | the model still runs; the residual is cut only from the lowest floor near up | the tree's KEEP with option 1: 1,610 -> 1,399 records, 228 -> 215 masks, 12,868 -> 12,526 LZB (-342). The working copy: 1,391 of its 3,535 records (39%) are VF only | not priced on them | no WRONG-HIDE; a visible fault on every fall, which 137.11.4.5 refused for wave 2 |
+| **4. the authors' `noocclude`** (today) | the (B) lines | as above | - | the course's own call |
+
+**Recommendation**: keep 137.29.15.2 (built, shipped). Take option 1 on KEEP only if the owner accepts AV's
+fall-frame price there - it is the price every grounded course already pays, and it is what "handled by AV"
+means - but not as the default for every course while it makes DOWN's, PLAY's and KITE's model frames dearer; a
+per-course `float ... count` opt-in would be its form (not built). Do not take option 2 (it hides a whole falling
+ball). Option 3 is the automatic form of most of the owner's (B) lines and is worth the owner's look in play:
+if a ball dropping out of sight behind the castle may be drawn over it for its last few frames, it saves a third
+of KEEP's records with no guest change.
 
 ### 137.30 Two-segment courses (the owner's brief, 2026-11-17)
 
