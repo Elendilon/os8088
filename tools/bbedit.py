@@ -1438,7 +1438,8 @@ class App(object):
                 if sh:
                     block.update(self.doc.paint_in(sh[2], skip=block))
                     block.update(w for w, _c in self.doc.riders(sh[2], skip=block)[0])
-        codes = [E.shifted_code(self.doc.statement(ln).code, dx, dy) for ln in sel]
+        bc = self.doc.block_codes(sorted(block), dx, dy)     # (a teleport's exit stays unless its floor moves)
+        codes = [bc[ln] for ln in sel]
         held = (self.sel, list(self.sels))
         self.sel, self.sels = None, []          # (the edit renumbers lines: the selection is found again after)
         r = self._edit(self.doc.move_block, sorted(block), dx, dy, label="move %d parts" % len(sel))

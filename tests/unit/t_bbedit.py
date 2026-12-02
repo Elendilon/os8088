@@ -590,6 +590,34 @@ def refusals_check():
     return bad
 
 
+def telemove_check():
+    """SPEC.md 137.58.92: moving a teleport moves its pads and leaves its exit, unless the moved block holds the
+    floor under the exit; a whole-course shift still moves both -> [problems]"""
+    bad = []
+    text = ("course t\nfloor rect 4 4 12 8 flat 4\nfloor rect 20 4 26 8 flat 4\n"
+            "teleport keep 5 5 to 22 6 out +x\n")
+    d = E.Document(text, "t.bbc")
+    tl = next(s_.line for s_ in d.statements() if s_.kind == "teleport")
+    fl = [s_.line for s_ in d.statements() if s_.kind == "floor"]
+    if d.moved_code(tl, 1, 0) != "teleport keep 6 5 to 22 6 out +x":
+        bad.append("telemove: a drag moved the exit: %s" % d.moved_code(tl, 1, 0))
+    if d.block_codes([fl[0], tl], 1, 0).get(tl) != "teleport keep 6 5 to 22 6 out +x":
+        bad.append("telemove: a block without the exit's floor moved the exit")
+    if d.block_codes([fl[0], fl[1], tl], 1, 0).get(tl) != "teleport keep 6 5 to 23 6 out +x":
+        bad.append("telemove: a block holding the exit's floor left the exit behind")
+    held = E.part_slots                         # (red: part_slots as coord_slots - the exit moves with the pads)
+    try:
+        E.part_slots = E.coord_slots
+        if d.block_codes([fl[0], tl], 1, 0).get(tl) == "teleport keep 6 5 to 22 6 out +x":
+            bad.append("telemove: the red arm (exit slots kept) still leaves the exit - the check is blind")
+    finally:
+        E.part_slots = held
+    d.shift_course(2, 0)
+    if "teleport keep 7 5 to 24 6 out +x" not in d.text():
+        bad.append("telemove: a whole-course shift left the teleport's exit behind")
+    return bad
+
+
 def copymove_check():
     """item 30 (SPEC.md 137.58.57): the whole course moved over (every kind of world cell, the picture the same),
     an addition past the grid's edge moving it in the same undo step or refused when there is no room, several
@@ -2414,6 +2442,7 @@ def main():
     bad += kit_view_check()
     bad += diag_check()                             # 29. diagonals and corners (137.58.53)
     bad += copymove_check()                         # 30. the course moved over, several moved, copy and paste
+    bad += telemove_check()                         # 137.58.92: a teleport's pads move, its exit stays
     bad += refusals_check()                         # 31. nothing undone behind the author's back (137.58.62)
     for b_ in bad:
         print("FAIL " + b_)
