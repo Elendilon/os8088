@@ -353,6 +353,11 @@ def run_builder(rn, args):
         app.occ.sel = ("noocc", (3, 3))
         app._fill_inspector()
         rn.page("ins-noocclude", r)
+        app.occ.nohide = {(3, 3)}                   # (SPEC.md 137.58.90: a nohide cell's panel)
+        app.occ.sel = ("nohid", (3, 3))
+        app._fill_inspector()
+        rn.page("ins-nohide", r)
+        app.occ.nohide = set()
         app.occ.sel = None
     app.occ.show.set(False)
     app.occ.toggled()

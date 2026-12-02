@@ -344,7 +344,9 @@ def occ_data(c):
         o["flags"] = sorted(o["flags"])
     return {"records": out, "shipped": ship, "av": bool(c.av),
             "cells": [[x, y, f] for (x, y), f in sorted(fl.items())],
-            "noocc": sorted(getattr(c, "noocc", ()) or ())}
+            "noocc": sorted(getattr(c, "noocc", ()) or ()),
+            "nohide": sorted(getattr(c, "nohide", ()) or ())}      # (SPEC.md 137.53.2: cells whose drawing hides
+                                                                    # no ball)
 
 
 def _rec_rows(c, recs, ob, rails):
@@ -426,6 +428,7 @@ def occluders(path, out, name=None, pic_y0=None):
     d["secs"] = round(time.time() - t0, 2)
     d["refused"] = refused
     d["noocc_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "noocc", None) or () for k in cs})
+    d["nohide_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "nohide", None) or () for k in cs})
     with open(os.path.join(out, "occ.json"), "w") as f:
         json.dump(d, f, separators=(",", ":"))
     return [warning(w) for w in getattr(c, "warnings", None) or []], refused
@@ -681,6 +684,7 @@ def partial_course(e):
     c.records, c.by_block = g("records"), g("by_block")
     c.av, c.av_rcs = bool(g("av_on")), g("av_rcs")
     c.noocc = g("noocc") or frozenset()
+    c.nohide, c.nohide_px = g("nohide") or frozenset(), g("nhpx") or frozenset()
     c.cutdyn = g("dyn") if g("cutocc") else None
     c.warnings = []
     return c
