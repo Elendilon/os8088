@@ -509,23 +509,32 @@ section's two items), and the built art and `BONANZA.O88` are byte-identical.
   (`bonanza_ring.py`, `bonanza_phys.py`, `bonanza_dsplit.py`, and the soak
   rows on the same host) read it instead of compiling it again - that is
   where most of their minutes were. `BB_CACHE=0` turns it off.
-- **Independent work in FORKED children, a core each** (`BB_JOBS`, default
-  the cores up to 4; `--jobs 1` or `BB_JOBS=1` is the sequential run): the
-  courses' compiles inside `compile_all`, `--selfcheck`'s sections (the
-  courses compiled once, then each section a fork of that state, longest
-  first), `bonanza_phys.py --check`'s two unicorn halves beside its replay
-  proofs, and the red arms' assemblies (threads over nasm). A child sees
-  exactly the state the sequential run would have, and its items and output
-  are spliced back in at its place, so **the report is the sequential one,
-  line for line** - diffed, not assumed. Under a soak's own parallel lanes,
-  `BB_JOBS=1`.
-- **NO TRAP computes ahead on every core** (`_TrapPar`): the check asks for
-  its states in a fixed order and each is a pure function, so `BB_JOBS`
-  forked workers compute the ones the loop is about to ask for and the loop
-  reads them from its cache, unchanged. A course compiled on one core and on
-  four is the same object. Only a process that is not itself a child does
-  it (the builder's check, a one-course compile); `BB_TRAPPAR=0` turns it
-  off.
+- **Independent work on every core** (`BB_JOBS`, default the cores - one
+  left free past four - up to 8; `--jobs 1` or `BB_JOBS=1` is the sequential
+  run). `--selfcheck`'s sections are FORKED children (the courses compiled
+  once, then each section a fork of that state, longest first), as are
+  `bonanza_phys.py --check`'s two unicorn halves beside its replay proofs;
+  the red arms' assemblies are threads over nasm. The courses' compiles
+  inside `compile_all` (and the kit's) are jobs on the WORKER POOL
+  (`tools/bbpool.py`, SPEC.md 137.58.94): processes SPAWNED once a process -
+  the start method Windows has, so the owner's builder gets them too - each
+  brought into the parent's module state by value before its job. A child
+  or a job sees exactly the state the sequential run would have, and its
+  items and output are spliced back in at its place, so **the report is the
+  sequential one, line for line** - diffed, not assumed. Under a soak's own
+  parallel lanes, `BB_JOBS=1`.
+- **NO TRAP and the autopilot's route search compute ahead on the pool**
+  (`_TrapPar`, `_tryseq`, SPEC.md 137.58.94): each asks for its work in a
+  fixed order and each piece is a pure function, so the pool's workers
+  compute what the loop is about to ask for and the loop reads it in its
+  own order, unchanged - its budget, its counts and its first success are
+  the sequential run's. A course compiled on one core and on four is the
+  same object. Only a process that is not itself a child or a worker does
+  it (the builder's check, Test Roll, a one-course compile, a section run
+  with `-j 1`); `BB_POOL=0` turns the pool off, `BB_TRAPPAR=0` NO TRAP's
+  share of it, `BB_POOL_JOBS` sizes it apart from `--jobs`, and
+  `BB_START=fork` starts it by fork for a comparison. `--selfcheck`'s
+  section `pool` holds all of it to the sequential run.
 - **The Y0 search's eight probes share one reach** (`_reach_once`): the
   reach is computed before Y0 exists, so each probe and the compile after
   them take a deep copy of the first one's instead of building it again.
