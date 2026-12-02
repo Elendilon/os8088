@@ -201,10 +201,10 @@ floor tile 31 39  flat 15
 float tile 31 39
 floor tile 51 43  flat 9
 float tile 51 43
-art roll_tee.bba 242 101
-art roll_chev.bba 230 401
-art roll_pen0.bba 127 590
-art roll_pen1.bba 383 830
+art roll_tee.bba -14 -47 world
+art roll_chev.bba -26 253 world
+art roll_pen0.bba -129 442 world
+art roll_pen1.bba 127 682 world
 # ---- end ART ----
 # the two pennant pillars stand alone in the void, out of every route's reach:
 # no ball is ever behind them, so they cut no occluder records (SPEC.md 137.53)
