@@ -282920,7 +282920,8 @@ with no token, and `nospent` boosts twice.
 - **The reach** (137.16.5.1) grows: on a firm level floor reached with
   energy, the bounce's source is joined by the added boost's,
   `min(VZMAX, max(BOOSTMAX, rh + BADDMAX))` (`build_reach` and
-  `reach_closure`). The occluder merge reads the reach, so **every course
+  `reach_closure`; since 137.29.16 `build_reach`'s `rh` is the energy of a
+  flight that TOOK THE TOKEN, never the fixed point's). The occluder merge reads the reach, so **every course
   whose reach grew has new parts and a new identity** - `MILL` DAE0h ->
   F790h, `MOON` 4472h -> 5E25h, `PLAY` 18E6h -> 9D5Eh; `BENCH`, `FIRST`,
   `TRIAL` and `PEAK` unchanged (MEASURED) - its demos re-authored (MOON,
@@ -293434,7 +293435,8 @@ from its alignment) - the same records and masks as the file as written with it,
 now, and the compile's own `noocclude-stale` NOTES (137.53.1: "no ball can be there") name them and the (A)
 cells of 244 - 248, one click each in the builder. The (C) lines are for the owner to look at: each cell is a
 FLOOR whose grounded ball the rule hides behind something (159 - 962 pixels each), and `noocclude` draws it over
-that instead.
+that instead. (137.29.16.1 measured them again on the physics, by the ball's own sprite at its legal rests: those
+pixels were the footprint box's, and only four of the lines hide a ball worth seeing.)
 
 ##### 137.29.15.5 The options, priced (for the owner)
 
@@ -293452,6 +293454,130 @@ per-course `float ... count` opt-in would be its form (not built). Do not take o
 ball). Option 3 is the automatic form of most of the owner's (B) lines and is worth the owner's look in play:
 if a ball dropping out of sight behind the castle may be drawn over it for its last few frames, it saves a third
 of KEEP's records with no guest change.
+
+#### 137.29.16 The owner's "likely mistakes", proved on the physics; ONE BOOST A TAKE-OFF in the reach (the owner, 2026-12-02)
+
+The owner, on 137.29.15.4's (C) lines and its claim that every rear rail's void is reached by a boost off a
+genuinely open edge: *"The vault is utterly unreachable to fall behind - the only thing open anywhere near it is
+the turntables, and going back as far as possible, getting as much speed as possible, then double bouncing off the
+edge barely reaches the rear guard rails of the hall before death and respawn - nowhere near reaching behind the
+Vault."* And: *"Let's track this down so I actually understand it"* - a picture a line, with the occluders marked
+and a ball where it needs them, and demos that get there.
+
+##### 137.29.16.1 The 13 (C) lines, position by position (MEASURED, the owner's working copy)
+
+137.29.15.4 classed a cell (C) when the cutter's test - its 20 x 16 FOOTPRINT BOX, over the reach's whole height
+range - put a record over a GROUNDED ball there. Measured instead on the PHYSICS (the same course compiled without
+the 13 lines, against the owner's file): every 1 gu centre in the cell at 16 clock phases, kept only when one step
+with no key leaves the ball where it was, grounded and alive (a rail, a wall, a post, a higher floor or the spikes
+push or kill an illegal one), and judged by the pixels of the ball's own SPRITE the occluder pass lays back (records
+and the model, the gate flags, the see-saw poses), less what the owner's file lays there:
+
+| line | statement | cell | the legal rest hidden most | ball px hidden | by |
+|---|---|---|---|---|---|
+| 251 | `rect 15 18 19 20` | (18, 18); (18, 19) | the corner by the flag | 3; 4 | flag 1's post at (19, 19) |
+| 252 | `tile 19 18` | (19, 18) | the corner by the flag | 4 | flag 1's post |
+| 253 | `rect 22 18 23 20` | (22, 18); **(22, 19)** | (22 + 6/16, 19 + 10/16), spikes down | 0 (box 12); **73** | the battlement's wall (22, 20) |
+| 256 | `tile 42 18` | (42, 18) | (42 + 10/16, 18 + 6/16) | 9 | the treasury's rail |
+| 257 | `rect 25 19 26 21` | (25, 19); (25, 20) | - | 0 (box 8); 0 (box 2) | - |
+| 260 | `tile 26 20` | (26, 20) | - | 0 (no record at all) | - |
+| 264 | `rect 40 20 41 22` | **(40, 20)** | (40 + 6/16, 20 + 10/16) | **19** | the treasury's front rail |
+| 269 | `tile 29 23` | (29, 23) | - | 0 (box 56) | - |
+| 274 | `rect 15 26 16 28` | (15, 26) | no legal rest on the portcullis' cell; in the air | 2 | a rail |
+| 281 | `rect 22 29 24 30` | **(22, 29); (23, 29)** | the front row by the gatehouse | **24; 24** | the gatehouse's cheek wall (23, 30) |
+| 285 | `rect 42 30 47 31` | (42, 30) | (42 + 15/16, 30 + 1/16) | 8 | the tube's exit (46, 32) |
+| 291 | `tile 33 34` | (33, 34) | - | 1 | a rail |
+| 294 | `rect 32 35 34 36` | (32, 35); (33, 35) | - | 0 (box 13); 3 | a rail |
+
+So **4 of the 13 lines hide a ball worth seeing** (253 at (22, 19), 264, 281, and 256's 9 px); 251, 252, 285, 291 and
+294 hide 1 - 8 px of the ball's rim; **257, 260 and 269 hide nothing at all** - their (C) was the footprint BOX, the
+corners of the 20 x 16 rectangle the round sprite never fills, and a see-saw plate's or a spike's height range taken
+whole. 137.29.15.4's "159 - 962 pixels each" counted box pixels over every height; the ball's own were 0 - 73.
+Each is a picture (two panels: without the line, records tinted, hidden pixels boxed; with it), and four are
+recorded demos (137.58.79's `.bbrun`; `bbplay.py --replay` ends as recorded): (22, 19) from flag 1, (23, 29) from
+flag 0, (42, 30) from flag 0 up the rocking stair, through the tube onto the vault's lower floor, and (40, 20) from a
+treasury cell.
+
+**Behind the vault IS reachable, and needs no boost.** The vault's lower floor, `floor rect 39 30 43 34 flat 4`,
+where the tube's exit lands every flight (each of the eight arrow choices in the air lands on it, MEASURED), has
+**no guard rail on any side**: its north edge (`y` 30, `x` 39 - 42) opens on the void (39 - 42, 28 - 29). A ball rolled
+off it is behind the vault: the fifth demo reaches (41, 28), 12 px below the floor's top, falling, where the floor
+hides 68 of its pixels and the owner's lines 280 and 282 draw it whole over the floor. That void is one of
+137.29.15.4's (B) cells, and it is right; what the owner's play found unreachable - the void behind the COG HALL's
+rear rails - is 137.29.16.3's.
+
+##### 137.29.16.2 The defect: the reach pumped a boost on a boost (BUILT; amends 137.17.17.4)
+
+137.17.17's round 3b adds the boost to a bounce: `min(VZMAX, max(BOOST, rh + BADD))`, `rh` the rebound of the
+highest a ball is over the floor. `build_reach` took that height from the FIXED POINT - every source, the bounces'
+and the boosts' among them - so a boost's own flight, landing on the floor, was boosted again, and again: `v' = e v +
+BADD` settles near `BADD / (1 - e)`, 745 against `BZ_VZMAX` 768 for rubber, an apex of 47 px. KEEP's cog hall and
+throne dais (80 px floors) were reached at **127 px**, the battlements (96 - 104 px) at **143**, and from there every
+rear rail's void.
+
+The physics never does it (137.16.4.1, red arm `pump`): the TOKEN is set by a take-off from the ground (a Hop, a
+fall off an edge, a spring under a grounded ball, the cup's lip-out) or by a launch out of the air with no boost
+SPENT (a spring under a contact, a tube's exit), and **every contact clears it**: a boost is the FIRST contact of a
+flight that took the token, and its own landing has none.
+
+**The rule.** The energy a boost adds to is what a flight that TOOK THE TOKEN has over the floor: the reach of the
+FIRST round's sources less the boosts' (`REACH_ONEBOOST`: the flood of the launches, the springs, the tubes'
+exits, the posts' tops, the lift, the updrafts), never the fixed point's. Bounces keep the fixed point (a bounce
+after a boost is real: its rebound is less than what fell). **Sound**: a flight with the token is one of those
+sources' flights, and their flood bounds each; the bounce-and-boost chain the old bound allowed needs a token no
+contact leaves. **MEASURED tight**: `--selfcheck` section `reachpump` (item 19b), a 20-unit floor with a ledge 3
+units over it, 492 boosts flown (each arrow, Hops and the armed Space swept, Space mashed every 2 and 3 steps, the
+Grip hopper, the ledge's fall boosted): no step outside the reach, the reach over the floor 218 px against the
+physics' highest 217; red arm `pumped` (`REACH_ONEBOOST` False) 243. The owner's KEEP after: the cog hall and the
+dais 120 px, the battlements 113 - 122.
+
+**What it moves** (MEASURED, each course compiled with `REACH_ONEBOOST` False and True, the parts packed LZB;
+WRONG-HIDE unchanged on every AV course):
+
+| course | records | masks | LZB | RAM | Y0 | VOID unreached | identity |
+|---|---|---|---|---|---|---|---|
+| FIRST | 58 | 26 | 1,268 -> 1,265 | 9,191 -> 8,801 | 68 -> 44 | 0 | 9CB0h -> AA8Bh |
+| MILL | 1,610 -> 1,606 | 209 -> 207 | 16,077 -> 16,060 | 60,047 -> 59,999 | 60 | 20 -> 22 | 0CD5h -> 1C32h |
+| MOON | 827 -> 825 | 55 | 5,712 -> 5,707 | 34,927 -> 34,917 | 172 | 130 -> 142 | F3A2h -> 2994h |
+| ROLL | 987 | 133 | 7,264 -> 7,271 | 41,519 -> 41,275 | 164 -> 148 | 42 -> 48 | BBDEh -> E4F9h |
+| HOP | 692 | 103 | 8,382 -> 8,579 | 36,198 -> 35,778 | 60 -> 44 | 15 -> 21 | 1C61h -> 08B5h |
+| KITE | 1,349 | 172 | 11,010 -> 10,876 | 56,194 -> 55,518 | 68 -> 52 | 0 | 502Fh -> 9576h |
+| KEEP (the tree's) | 1,953 -> 1,882 | 231 -> 234 | 12,966 -> 12,939 | 47,585 -> 47,355 | -108 | 46 -> 91 | 983Eh -> F5DEh |
+| DOWN, PEAK, PLAY, LODE, CASTL | the same | | | | | PEAK 124 -> 133, CASTL 72 -> 82 | the same |
+| the owner's KEEP (working copy, its 53 lines) | 2,109 | 234 | 17,032 -> 17,039 | 52,300 -> 51,892 | -92 -> -108 | 78 -> 95 | 59B9h -> EE58h |
+
+A cell's `zhi` only falls, so the picture's top (Y0) can only fall: FIRST, ROLL, HOP and KITE are 16 - 24 lines
+shorter, and their parts' alignment moves the LZB a few bytes either way (HOP +197, the picture's blocks re-cut).
+MOON's authored demo is written again by `bbcourse.py author` (its `ident` line alone, 137.29.8's precedent).
+`make bonanzadisk` against the tree before it: exactly those seven courses' parts move (`BZ0`, `BZ2`, `BZ3`, `BZ6`,
+`BZ7`, `BZ8`, `BZ10.BIN`; KEEP's 49,209 -> 48,969 bytes) with their route demos (`BZD*.BIN`, the identity alone);
+`bonanza.bin` 53,830 bytes on both, 16 bytes of its course tables moving; `BONANZA.O88` 223,989 -> 224,005 (**+16**,
+the seven parts' LZB: HOP +199, KITE -138, KEEP -27, MILL -19, ROLL +7, MOON -5, FIRST -1); `bonanza360.img` 222
+clusters on both. The owner's working copy loses no record: the 17 VOID cells it newly leaves unreached ((14 - 23, 15 - 17), behind the
+battlements' north rails) are inside the owner's own lines already, whose `noocclude-stale` notes (137.53.1) now
+name them.
+
+##### 137.29.16.3 What is still loose (MEASURED, NOT built)
+
+The reach still holds the void behind the cog hall's rear rails ((35 - 39, 16 - 23), 107 - 120 px), the owner's
+"barely reaches the rear guard rails ... before death". Three bounds, each sound and loose, carry it there:
+
+- **No acceleration.** A flight's motion is priced at `BZ_VMAXG` on both axes from its first step. The physics'
+  arrows from rest move the ball 1.6 gu in 20 steps (one arrow) and 4.0 gu along an axis (two): a run-up of a cell or
+  two is nowhere near the cap, and air control turns a flight round no faster. A bound that charged the speed a
+  path can have built up would be tighter, and is a bigger change (the search's state would carry a speed).
+- **Launches off a slope at its steepest.** A ramp's or the pit's launch is `(|sx| + |sy|) x BZ_VMAXG / 4 + HOPMAX`
+  (a FIELD's at `FSLOPE_MAX`): KEEP's pit (43 - 47, 35 - 39) launches to 119 px over the dais (40, 27), the
+  battlements' ramp (18 - 19, 20) to 129 px - the course's highest tokened flights.
+- **The turntables' rings are FREE** (137.11.4.7: a moving prop's area and the ring of cells round it): the hall's
+  rails on (34, 22 - 23), (34, 26), (40, 22 - 23) and (40, 26 - 27) open, and a crossing out of a free cell costs
+  nothing - the very opening the owner names.
+
+`noocclude` stays the author's answer for those cells; each bound tightened is a reach change of its own.
+
+**Checks**: `--selfcheck` section `reachpump` (item 19b above, red arm `pumped`); section `reachpath` (item 19:
+every shipped demo's model replay inside the new reach); the five recordings' model replays inside the owner's
+KEEP's reach, with `REACH_ONEBOOST` on and off.
 
 ### 137.30 Two-segment courses (the owner's brief, 2026-11-17)
 
