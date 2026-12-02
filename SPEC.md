@@ -306659,6 +306659,141 @@ shift of the whole course (137.58.57, `shifted_lines`) still move every position
 The same report found a crash: a pad laid with no `at` (137.59.4) at a quarter-unit height was a plain float, and
 the build failed with *unsupported operand type(s) for <<*. `lay_teleport_pads` now lays it as a `Q` (137.48), the
 same type every other quarter-unit height uses.
+#### 137.58.94 Every core on every OS: the worker pool, and the route search's tries on it (the owner, 2026-12-02)
+
+*"Build the Windows-friendly route search."* The owner runs the builder bundle on Windows, a 9800X3D (8 cores).
+The autopilot's route search (`route_plan`, 137.14.7.4) was 75% of a full check (137.58.91) and single-threaded
+on every OS; the tools' only parallelism was `os.fork()`, which Windows does not have, so there NO TRAP's
+workers (137.14.4.1.6) and the courses' compiles in `compile_all` and the Kit ran on one core too.
+
+**Where `route_plan`'s time goes** (MEASURED, the owner's KEEP, `keep-world.bbc`, the model, one process): a
+step of the model is about 8 us (125,000 steps a second), so a search's cost is its steps. KEEP's search is a
+TURNTABLE course's single first pass with the holds (no route: it spends `PLAN_BUDGET`, 3,000,000 counted steps),
+the third pass (the BRAKES and SPRING HOPS: the route, 3,348 keys, 5% of the time) and the FLAG pass (no better
+route: the budget again). VAULT's `branch_plan` is three passes the same way (17 + 23 + 20 s of about 60 s). Inside a
+pass, counted by the loop that stepped them: the WAITS 44.5% of the steps, the HOLDS 25.2%, the HOPS 20.7%, the
+LEANS 9.2% - and each leg's own first try, the arrows alone, 0.3%. **Almost every step is a TRY in one of the
+try loops** (`_plan_hops`, `_plan_holds`, `_plan_waits`, `_plan_leans`, `_plan_brakes`, `_plan_springs`,
+`_plan_runups`): from one leg state, a list of tries in a fixed order, each a pure function of that state and
+the try's own keys.
+
+**What runs in parallel, and why the result is the same.** Each of those loops asks for its tries in its order,
+checks the budget (`spent > PLAN_BUDGET`) before each, adds the try's steps after it and yields the ones that take
+the next way. `_tryseq` hands it the tries in that order. A list's first `PLAN_PAR_LOCAL` (4) tries are stepped
+here, always: on KEEP 90% of the lists end in them (`PLAN_ALT` ways taken and the search gone deeper), holding a
+fifth of the steps, and a list that ends there costs the pool nothing. Past them, and past `PLAN_PAR_AFTER`
+(40,000) counted steps of a `route_plan` or `branch_plan` call, the tries the loop is ABOUT to ask for are stepped
+AHEAD on the pool's workers, `PLAN_PAR_CHUNK` (2) tries a job (twice that once a list has gone past two chunks a
+worker), one chunk a worker ahead of the one being read, while this process steps the chunk the loop is on itself
+when no worker has started it. The loop's code is unchanged in what it decides: the same tries, read in the same
+order, the same budget at every check, the same yields - so **the planner's output is the sequential one**: its
+keys, which pass found them, and every number made from them (the limit, the medals, the route demos' bytes, the
+noocclude lint's cells). A try's work is the same either way: `_TryRun` steps a spec exactly as the loop did
+(`_LegHead` a head a group - the hops' `again`, a hold's or a wait's length - or `_plan_leg` on a clone), and a
+worker's head goes on from the last try asked of it, as the loop's did; a try before it gets a head of its own (the
+head's steps are the arrows', the same however far one goes at a time). A try that took the way comes back as the
+Physics after it: its attributes that are not the leg state's own objects (`_pdiff`; the events as the ones it
+added), pickled with the course and the module's objects by reference (`_pdump`), and laid over a copy of the leg
+state as `_clone` copies one (`_pfrom`). A job that fails, or that no worker has started when the loop reaches it,
+is stepped here. Nothing else is shared: a worker that starts no job changes nothing.
+
+Not done, on purpose: the PASSES tried at once (KEEP's longest pass alone is half its search, so at best twice
+the speed, with a cancelled search's work wasted on every course the first pass solves); the legs' DFS split
+by subtree (its budget is one count over the whole search, so a subtree's cut depends on every subtree before it).
+
+**The pool** (`tools/bbpool.py`): processes started with multiprocessing's **SPAWN** method on every OS (Linux
+runs the path Windows runs; `BB_START=fork` or `forkserver` for a comparison), started once a process, on first
+use, and reused; each fed jobs over its own pipe, one job at a time (`DEPTH` 1: a job no longer wanted is taken
+out of the queue, never run behind a wanted one), the highest PRIORITY first (the newest try list: the search's
+deepest leg). A job names a MODULE-LEVEL function by module and name - never a lambda or a closure - and a
+CONTEXT, sent to a worker the first time one of its jobs goes there: the module state and, for the planner and
+NO TRAP, the course (pickled once, as the compile cache pickles one: KEEP's is 8.8 MB, 0.12 s to pickle, 0.07 s
+to load). A leg's state goes to a worker once a list (`Blob`), however many of its chunks the worker steps. While
+a worker starts, the parent's `__main__` has no file and no spec, so a spawned process does not run the parent's
+script again (`bbcourse.py` from its source is a second, slow import); a worker imports `bbcourse` by name. A
+worker writes nothing to the parent's output, and dies with its parent (a thread waits on it: the builder's
+window stops a job by killing it, on Windows by its process alone).
+
+**The module state** (`_pool_context`, `_wenter`): a spawned worker is a fresh import, not a fork of the
+parent's moment. Its first words are a digest of every module-level datum of `bbcourse` and `bonanza_assets`
+and their classes' data (`_sync_items`, by `_fp` as the compile cache keys them, 137.58.86); a context sends,
+by value, every datum whose digest differs from the worker's - a red arm switched on, the builder's check state
+(137.58.91), the kit loaded - with `os.environ` and the working folder, and a worker puts back what a context
+before it replaced. Memos whose contents are a function of their keys stay out (`_SYNC_SKIP`), as do
+`GROUND_AUTO` and `_PMISS`, sentinels whose identity is their meaning. A module FUNCTION swapped since import
+(a red arm that patches code: `_patched`, against `_IMPORT_FUNCS`) cannot be sent, so the pool is not used and
+the call runs here, as it always did. A par_map job that leaves the worker's module state other than it found it
+retires the worker (a fresh one takes its place), so the next job starts from the parent's state as a fork did.
+
+**The other users.** NO TRAP's `_TrapPar` (137.14.4.1.6) is the pool's: its shares (`WAVE` states a worker) are
+jobs on the trap's context, this process steps the state the loop asked for, a share no worker has started is
+left to the loop. `par_map` (`compile_all`'s courses, the Kit's compiles, bbedjob's Kit tab) is the pool's,
+each job SOLO in its worker with its output captured and printed in order. The compile cache's key leaves the
+pool's own state out (`_PLANSCOPE`, `_SYNC`, `_POOLSTAT`, `_IMPORT_FUNCS`, `_PMISS`), and `_globals_ids` too:
+a course the planner holds while it plans is no module datum. `--selfcheck`'s SECTIONS stay forked children
+(each reads every compiled course in memory, which a spawned process would have to be sent); with no `fork`
+(Windows) they run in one process, and each one's planner and NO TRAP then use the pool. A process that is a
+pool worker or a forked child (`_NESTED`) has no pool of its own: one core is its.
+
+**The core count**: `BB_JOBS`, else the cores this process may use, one left for the window past four, at most 8
+(`jobs_default`: 8 on the owner's 16 threads, 4 here; it was "at most 4" because each fork held every compiled
+course - a worker holds the course it is sent). `BB_POOL_JOBS` sizes the pool apart from `--jobs` (a selfcheck
+`-j 1` with a pool: sections in one process, the planner on the pool); `BB_POOL=0` turns the pool off,
+`BB_TRAPPAR=0` NO TRAP's use of it. One job, or a pool that will not start, runs exactly the sequential code.
+
+**MEASURED** (this 4-core container, quiet - load 1 to 2 - `BB_CACHE=0`; *jobs* is `BB_JOBS`, the pool's
+workers, beside this process; 1 is the sequential code, no pool; the route search alone is `route_plan`'s own
+time on a compile with no occluders, the check is `bbedjob.py check`'s `secs`, NO TRAP alone is `trap_check`
+on every source):
+
+| | 1 | 2, spawn | 4, spawn | 4, fork |
+|---|---|---|---|---|
+| KEEP's route search (3,348 keys; budget-bound passes) | 59.7 s | 44.9 s | **39.5 s** | 40.1 s |
+| KEEP's VAULT `branch_plan` (5,189 keys) | 66.2 s | | **33.9 s** | |
+| LODE's route search | 14.9 s | 9.1 s | **5.8 s** | 6.0 s |
+| GATE's route search (no route: the whole budget) | 21.5 s | 12.4 s | **8.0 s** | 7.7 s |
+| MILL's route search | 4.1 s | 2.7 s | 2.2 s | 2.3 s |
+| KEEP's full check (the builder's, no NO TRAP) | 81.2 s | 67.7 s | **64.0 s** | 63.1 s |
+| MILL's full check (its arrows finish: no search) | 28.4 s | 28 - 30 s | 28 - 30 s | |
+| KEEP's NO TRAP alone (64 sources) | 287.8 s | | **118.1 s** | 115.9 s |
+| ...the tool before, its forked workers (Linux only) | | | 112.9 s | |
+
+Spawn costs here what fork does: 4 workers start in 0.14 s (8 in 0.21 s; fork 0.05 s), KEEP's context is
+made in 0.12 s and is at every worker in 0.10 - 0.18 s, a job's round trip is 0.08 ms. On Windows a spawned
+Python starts slower (tenths of a second each, in parallel), once a process.
+
+**Why KEEP's search gains less than LODE's or GATE's**: its search is a bushy tree - 8,110 try lists, 7,279 of
+them over in their first 4 tries (`PLAN_ALT` ways taken at once), a fifth of the steps, all stepped here, one
+after the other, as the depth-first search descends into each. The parallel part is the long lists (`<= 256`
+tries: 457 lists, 71% of the steps). This process's own share (those short lists, every list's first tries,
+each leg's arrows) is now about half of KEEP's search; LODE's and GATE's lists are long. What would take the
+rest is the DEPTH-FIRST SEARCH ITSELF in parallel - a sibling's subtree searched ahead on a worker, with its
+budget checks recorded so the merge can find where the sequential search's single count would have cut it -
+which is written down here and not built.
+
+**What to expect on the owner's 9800X3D** (8 cores, 16 threads: `jobs_default` 8 workers; predicted, not
+measured - Windows was not run here): the route search by about what 4 workers gave here or a little more
+(KEEP's 1.5 times, a long-list course's 2.5 - 4 times), so KEEP's check about a fifth shorter; NO TRAP (the
+builder's "check for softlocks", Test Roll's full compile) from ONE core to eight - KEEP's softlock check about
+2.5 times faster here on 4, and on Windows, where it ran on one core, five times or more; `compile_all` and the
+Kit's compiles from one core to eight there.
+
+**Checked by** `--selfcheck`'s section `pool`: (1) `par_map` on the pool - spawned workers, the values and the
+output in order, each job seeing the parent's module state; (2) a module function patched: `par_map` runs here;
+(3) HOP's route with every try list on the pool equals the search here; RED ARM `_POOLRED` (a worker's chunk
+read back to front: a merge out of order) gives another route; (4) NO TRAP on FIRST with its states computed on
+the pool: the same verdicts, states and Hops. And, for this change (against `4cc452830`, the tool before it):
+`route_plan` and every `branch_plan` of the 43 courses in `apps/bonanza/courses/` and the owner's KEEP - 51
+plans - the same keys with the pool at its defaults and with it forced onto every try list (`PLAN_PAR_AFTER`
+0); 234,740 tries a worker stepped on MILL, DOWN, CASTLE, LODE and KEEP checked against the same try stepped here,
+0 differ (the result and the keys; for the 30,199 that took the way the Physics after it, attribute by attribute,
+its sharing with the leg state included); NO TRAP's verdicts, states, Hops, the warnings, the limit, the route,
+the identity and the parts of the full compiles of MILL, DOWN, LODE, KEEP, CASTLE and the owner's KEEP, equal;
+`--selfcheck --only hopplan,demos4,w4 -j 1`'s 92 items the same lines before, after, and after with the pool on
+(`BB_POOL_JOBS=3`); `make bonanzadisk`'s 33 files `bbcourse.py` writes (the parts, the route demos, the title,
+the pathway, the kit, `bzcourse.inc` and the lists) byte-identical before and after; `tests/unit/t_bbedit.py`
+and `t_bbplay.py`. Not run on Windows: this container runs the SPAWN path, the start method Windows has, and
+the bundle's entry points (`bbedjob.py`, `bbplay.py`) were not started there.
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
