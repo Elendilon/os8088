@@ -1,5 +1,5 @@
-20261109
-* ARCADE plays Space Invaders and more
-* Video Battle: a battle told in video
-* 286+ kernel ships on its own disks
-* Sound debug disk for field reports
+20261123
+* Borat Teaches Typing, a typing tutor
+* Wide Control Panel on VGA and VESA
+* Display page lists every VESA mode
+* Drivers page with categories, details

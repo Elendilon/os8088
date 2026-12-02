@@ -19,17 +19,24 @@ ran to Done by itself: on an emulated 8237 that wraps, every run that ran
 played on - except NOAUTO, the control, which must FREEZE at the end of its
 cycle, so a lab that can no longer see a frozen 8237 goes red here. And the
 two benchlib reports are on the disk, read back off the guest's floppy
-(os88flush), the B one complete.
+(os88flush), the B one complete. After the
+tone and the lab, an injected reported DMA 3 and a refused route exercise
+the actual displayed text; this is not a claim that the emulator played
+through DMA 3. Optional --image/--apps/--machine select an adapter, and
+--evidence saves its report.
 """
 import argparse
 import os
 import re
 import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 os.chdir(ROOT)
 import os88marty as M          # noqa: E402
+import os88build                # noqa: E402
+import os88drvsym               # noqa: E402
 import os88geom as G           # noqa: E402
 import os88flush as F          # noqa: E402
 
@@ -39,6 +46,42 @@ MACHINE = "os8088_5150_herc_sb_720_gla"
 HDR = re.compile(rb" os8088 Sound Debug  build \d")
 ROWS, LW = 17, 79
 RATE = 22050
+
+
+# The code bytes the injection trusts the maps by: sdg_copy is the routine
+# that reads [sbl_dma] into the record, so its encoding carries the very
+# offset the injection writes. Read at the base the kernel map and drv_owner
+# give, they are build/snddiag/sound.bin's - or one of the three maps (the
+# kernel's, the driver's, the base the compactor last left) does not describe
+# the machine, and a byte written through them lands somewhere else in
+# silence: the page then never shows it, which reads as a broken diagnostic.
+IDENT = "sdg_copy", 64
+
+
+def drv_poke(m, dsym, bin_, off, val):
+    """Write byte `val` at offset `off` of the running SOUND.DRV and answer
+    the byte that was there - in ONE heap_read, on a paused guest with the
+    compactor idle, because a driver image is MOVABLE (SPEC.md 66.6.3) and a
+    base read on a running guest can be retired before the write lands."""
+    io, n = dsym[IDENT[0]], IDENT[1]
+
+    def act(mm):
+        row = int.from_bytes(mm.read(mm.sym("drv_owner"), 2), "little")
+        seg = int.from_bytes(mm.readseg(M.KERNEL_SEG, row + G.DRVR_SEG, 2),
+                             "little")
+        base = G.drv_base(seg)
+        got = bytes(mm.read(base + io, n))
+        if got != bin_[io:io + n]:
+            raise M.MartyError(
+                "the SOUND.DRV at %04X (drv_owner row %04X) is not "
+                "build/snddiag/sound.bin: its %s bytes differ, so offset "
+                "%04X is not its [sbl_dma]. The image under test was rebuilt "
+                "during the run, or the kernel map is another kernel's - "
+                "nothing is written through either" % (seg, row, IDENT[0], off))
+        old = bytes(mm.read(base + off, 1))
+        mm.write(base + off, bytes([val]))
+        return old
+    return M.heap_read(m, act, "SOUND.DRV's [sbl_dma]")
 
 
 def page(m):
@@ -79,6 +122,10 @@ def show(rows, what):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--image", default=IMG)
+    ap.add_argument("--apps", default=APPS)
+    ap.add_argument("--machine", default=MACHINE)
+    ap.add_argument("--evidence")
     a = ap.parse_args()
     fails = []
 
@@ -87,11 +134,17 @@ def main():
         if not cond:
             fails.append(what)
 
-    for p in (IMG, APPS):
+    for p in (a.image, a.apps):
         if not os.path.exists(p):
             print("snddiag: %s missing - make" % p)
             return 1
-    with M.launch(IMG, apps=APPS, machine=MACHINE) as m:
+    # The driver's map is HOST work: made before the boot, so it spends none
+    # of the guest's time and the injection lands at the same guest moment
+    # after page 1 on an idle box and a loaded one.
+    dsym = os88drvsym.symbols("snddiag/sound.bin")
+    with open(os88build.at("build/snddiag/sound.bin"), "rb") as f:
+        sbin = f.read()
+    with M.launch(a.image, apps=a.apps, machine=a.machine) as m:
         rows = None
         for _ in range(240):                # the play test, then the lab
             m.advance(frames=50)
@@ -158,6 +211,41 @@ def main():
         check("base 220h" in p1[4], "the DSP at 220h")
         check(p1[11].startswith("BLASTER=A220"), "a BLASTER= line")
         check("tier attached" in p1[13], "the verdict says the tier is up")
+
+        # The real tone has finished. Change only the driver's reported DMA
+        # byte to exercise the diagnostic on a card the emulator cannot model;
+        # never start playback with this injection in place.
+        dma = dsym["sbl_dma"]
+        original = drv_poke(m, dsym, sbin, dma, 3)
+        try:
+            m.key("Digit1")
+            m.go()                         # (running again: a no-op confirm)
+            M.until(m, lambda mm: " D3" in page(mm)[11],
+                    "the diagnostic's selected DMA 3", limit=30, guest=5)
+            selected = page(m)
+            check("DMA 3 HDMA" in selected[4], "DSP row reports selected DMA 3")
+            check(" D3" in selected[11], "BLASTER reports D3 (injected state, no DMA-3 audio)")
+            if a.evidence:
+                M.ui_done(m)
+                M.guest_sleep(m, 0.06)
+                path = Path(a.evidence)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if "vga" in a.machine:
+                    M.write_png_rgb(str(path), *m.fbuf())
+                else:
+                    M.write_png(str(path), *m.vram())
+                print("DMA-3 report injection screenshot: " + str(path))
+            drv_poke(m, dsym, sbin, dma, 255)
+            m.key("Digit1")
+            m.go()                         # (running again: a no-op confirm)
+            M.until(m, lambda mm: "DMA none" in page(mm)[4],
+                    "a refused DMA route", limit=30, guest=5)
+            refused = page(m)
+            check(not refused[11].startswith("BLASTER="), "refused DMA omits BLASTER")
+            check("DMA route is unusable" in refused[13],
+                  "a refused DMA route's verdict names the DMA, not the IRQ")
+        finally:
+            drv_poke(m, dsym, sbin, dma, original[0])
 
         turn(m, "Digit3", "[3 Regs]")
         p3 = page(m)

@@ -283,8 +283,9 @@ wr_aentck:
     mov [wr_abrem], ax
     mov [wr_abrem + 2], bx
     inc byte [wr_abig]
-    mov ax, [wr_dmax]               ; the first piece is a whole claim, and
-    mov [wr_asize], ax              ; wr_anext sizes the rest
+    mov ax, [wr_apmax]              ; the first piece is a claim's worth of
+    mov [wr_asize], ax              ; whole clusters, and wr_anext sizes the
+                                    ; rest
     mov [wr_asto], ax
 .sok:
     mov cl, [wr_ehdr + WA_DEPTH]
@@ -556,6 +557,29 @@ wr_arcbase:
     call OSAPI_FILE_HERE            ; DX = the folder, BL = the drive
     mov [wr_bclus], dx
     mov [wr_bdrv], bl
+    ; --- A PIECE IS WHOLE CLUSTERS (SPEC.md 92.13.1, issue #381). Every
+    ; piece after a big entry's first is an append, and an append wants the
+    ; file's size on a cluster boundary: 63KB is one on a floppy and is not
+    ; on a hard disk's 2KB+. Asked HERE, standing on the volume the tree
+    ; goes to, and only for version 2 - the one kind with a piece.
+    mov ax, [wr_dmax]
+    mov [wr_apmax], ax              ; the claim whole, unless...
+    cmp byte [wr_ahdr + WA_VER], WARC_VER2
+    jb .piece
+    call OSAPI_FILE_DFREE           ; BX = sectors per cluster (<= 64)
+    jc .piece
+    mov cl, 9
+    shl bx, cl                      ; ...the cluster in BYTES, <= 32KB
+    or bx, bx
+    jz .piece                       ; no answer: keep the claim
+    mov ax, [wr_dmax]
+    xor dx, dx
+    div bx
+    or ax, ax                       ; a cluster past the claim: keep it
+    jz .piece                       ; whole, and the append will say so
+    mul bx
+    mov [wr_apmax], ax              ; the claim, rounded DOWN to a cluster
+.piece:
     mov cx, [wr_ahdr + WA_TOTAL]    ; --- ONE BAR FOR THE TREE (SPEC.md
     mov dx, [wr_ahdr + WA_TOTAL + 2] ; 12.8.10): an entry is written a wake,
     call OSAPI_FS_OP                ; so the widget blinked once per entry.
@@ -726,7 +750,7 @@ wr_aname:
 wr_anext:
     push ax
     inc byte [wr_apiece]
-    mov ax, [wr_dmax]
+    mov ax, [wr_apmax]
     cmp word [wr_abrem + 2], 0
     jne .full
     cmp ax, [wr_abrem]
@@ -837,6 +861,9 @@ wr_ramck:
     call wr_selrec
     mov ax, [es:si+WC_NEEDKB]
     mov [wr_needkb], ax
+    mov al, [es:si+WC_FLAGS]        ; WF_DISK on an ARCHIVE (the only records
+    and al, WF_DISK                 ; asked about here) is a version 2 tree,
+    mov [wr_rdbig], al              ; whose big file wants XMS (92.13.1)
     mov bx, (RD_CLASS << 8) | RDPV_IDENT
     call OSAPI_DRV_CALL
     jc .nodrv
@@ -845,6 +872,13 @@ wr_ramck:
     mov bx, (RD_CLASS << 8) | RDPV_STATE
     call OSAPI_DRV_CALL
     jc .nodrv                       ; an OLDER driver, whose RDPV_MAX is 1
+    cmp byte [wr_rdbig], 0          ; --- A VERSION 2 TREE NEEDS AN XMS STORE
+    je .loc                         ; (92.13.1): its big file in a store in
+    cmp ah, RDL_XMS                 ; conventional memory is heap its own
+    je .loc                         ; program then cannot start in. AH is the
+    mov si, wr_r_rdxms              ; location setting - the mounted store's
+    jmp short .no                   ; when there is one
+.loc:
     cmp al, 0xFF
     je .none
     mov bl, al                      ; --- A STORE IS MOUNTED and is REUSED:
@@ -877,12 +911,20 @@ wr_ramck:
     mov bl, 0xFF                    ; the PREDICATE only asked, and mounting
     jmp short .yes                  ; from a painter would put a volume on the
 .doit:                              ; desktop every time the window redrew
-    mov bx, (RD_CLASS << 8) | RDPV_MOUNT
-    call OSAPI_DRV_CALL             ; AX = the KB, rounded already
-    jc .short                       ; it refused after answering that it could:
-                                    ; say the size, which is still the thing a
-                                    ; person can act on
-    mov bl, al
+    mov cx, ax                      ; CX = the KB, rounded already, and
+    mov bx, (RD_CLASS << 8) | RDPV_MOUNTC   ; ASKED AS THE MACHINE: through
+    mov ah, DRVU_CALL               ; the package door the store's XMS block
+    call OSAPI_DRV_USE              ; was stamped with OUR instance, so every
+                                    ; file verb's copy (the kernel's) was
+                                    ; refused - `Could not write` on the
+                                    ; first big entry - and our close would
+                                    ; have freed it under the volume
+                                    ; (SPEC.md 62.9.16). AL = the index
+    xchg ax, cx                     ; AX = the KB again for the figure, CX =
+    jc .short                       ; the answer (xchg leaves CF): it refused
+                                    ; after answering that it could - say the
+                                    ; size, the thing a person can act on
+    mov bl, cl
 .yes:
     clc
     jmp short .out

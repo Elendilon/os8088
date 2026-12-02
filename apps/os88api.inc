@@ -370,7 +370,13 @@ ICON_SOLID  equ 0                ; the record's first byte for a picture whose
                                  ; species (SPEC.md 38.1): a driver's windows,
                                  ; and a package's second one. An app's own
                                  ; window needs neither - closing it tears the
-                                 ; instance down and the kernel frees the record
+                                 ; instance down and the kernel frees the record.
+                                 ; NEVER destroy the window your instance is
+                                 ; BOUND to while it has a worker: the worker's
+                                 ; end posts the instance's teardown against that
+                                 ; slot (SPEC.md 20.6), and a freed slot is a
+                                 ; close nobody takes - your record, image and
+                                 ; claims stay for the session
 %define OSAPI_WM_FRONT      OS88_DOOR           ; BX=win ptr
 %define OSAPI_WM_CONTENT    KERNEL_SEG:0x0076   ; BX=win ptr; out AX=content left, DX=top
 %define OSAPI_WM_OBSCURED   KERNEL_SEG:0x007E   ; BX=win ptr; out CF=1 if covered -
@@ -1124,6 +1130,27 @@ OSAPI_LZ_BIG equ 0x80            ; ...OR'd in: AH:CX is the length (20.13.3)
                                  ; to assemble
 OSAPI_FCP_COPY equ 0             ; ...and its two verbs, in AL
 OSAPI_FCP_MOVE equ 1
+%define OSAPI_FILE_PLACE    OS88_DOOR           ; A FOLDER IN 32 BITS (SPEC.md
+                                 ; 19.12.8): AL = an FPL_* verb, the folder DX
+                                 ; = low, CX = HIGH, BL = the volume. An N
+                                 ; cell: DS:SI is staged for EVERY verb, so SI
+                                 ; must address your data (0 will do) even
+                                 ; where no name is read. kern_mega only:
+                                 ; elsewhere CF=1 AX=1, and the 16-bit doors
+                                 ; are complete there (no folder needs more)
+FPL_HERE       equ 0             ; out BL, DX, CX = OSAPI_FILE_HERE, whole
+FPL_GOTO       equ 1             ; in BL, DX, CX: OSAPI_FILE_GOTO
+FPL_GOTO_Q     equ 2             ; ...OSAPI_FILE_GOTO_Q (AX = 0 / FERR_*)
+FPL_GOTO_QM    equ 3             ; ...OSAPI_FILE_GOTO_QM
+FPL_ARG        equ 4             ; out BL, DX, CX = OSAPI_ARG_FILE's folder
+FPL_STAT       equ 5             ; SI = a name here: AL = attribute, DX:CX =
+                                 ; its first cluster (low, high)
+OSAPI_FCP_FAR  equ 0x80          ; ...OR'd into AL (SPEC.md 19.12.8): ES:DI ->
+                                 ; four words - the source folder's low and
+                                 ; high, then the destination's - in place of
+                                 ; DX and CX, so a FAT32 folder past cluster
+                                 ; 65,535 can be named. Without it DX/CX =
+                                 ; 0FFFFh is refused (FERR_NAME) on FAT32
 %define OSAPI_FILE_WRITE_AT OS88_DOOR           ; SI = a NUL 8.3 name, ES:BX =
                                  ; the bytes, CX = how many (>= 1), DX:AX =
                                  ; the byte offset (a multiple of the
@@ -1901,6 +1928,10 @@ MEMC_WHATIF_P equ 2              ; AH: MEMC_WHATIF in PARAGRAPHS - the same
 ; onto a VGA arrives as coloured noise):
 ;
 ;   bytes = planes * (y2-y1+1) * ((x2>>3) - (x1>>3) + 1)
+;
+; A STRADDLING window is answered with its more restrictive display, and its
+; panel can lie wholly on the other, deeper one: size for the DEEPEST display
+; (SPEC.md 5.3.1) - apps/os88ui.inc's os88ui_bankpl is that rule, once.
 ;
 ; ...with planes = DH AS IT COMES: 4 on VGA and EGA, 1 on a 1bpp card, and 8
 ; or 16 on a packed VESA display (SPEC.md 120.5), where the save is the pixels
@@ -3444,10 +3475,10 @@ DQ_A       equ 2                 ; dw: the class's own three words. For
 DQ_B       equ 4                 ; dw: DRVC_SOUND: the DSP base port, then
 DQ_C       equ 6                 ; dw: (IRQ | DMA<<8), then the DSP version -
 DQ_SIZE    equ 8                 ;     which is what a BLASTER= is made of
-DQ_MAXREC  equ 12                ; the most records one call can write, so
+DQ_MAXREC  equ 13                ; the most records one call can write, so
                                  ; a caller can size a buffer without
                                  ; mirroring the kernel's own DRV_MAX -
-                                 ; which is 12, 11 or 4 depending on the
+                                 ; which is 13, 12, 11 or 4 depending on the
                                  ; build and is asserted against this at
                                  ; assembly time (SPEC.md 51.11.2)
 %define OSAPI_DRV_SUSPEND   OS88_DOOR           ; AL = 1 suspend / 0 resume /
@@ -3599,10 +3630,10 @@ PKGV_IDENT   equ 0              ; **VERB 0 OF EVERY PACKAGE DOOR IS IDENTIFY**
 ; tests/unit/t_mirror.py holds this copy level with that one. A package copies
 ; the ANSWER here and derives nothing, which is what makes it different from
 ; the per-driver copy 51.12.1 refuses.
-DRVM_CEIL_DISK equ 4           ; DRVC_DISK's ceiling, in KB
+DRVM_CEIL_DISK equ 5           ; DRVC_DISK's ceiling, in KB
 DRVM_CEIL_NET  equ 34          ; ...and DRVC_NET's on kern_small, which has
                                 ; no PCIETHER.DRV row
-DRVM_CEIL_NET_PCI equ 40       ; ...and DRVC_NET's on kern_big, kern_emu and
+DRVM_CEIL_NET_PCI equ 39       ; ...and DRVC_NET's on kern_big, kern_emu and
                                 ; kern_mega, whose PCIETHER.DRV (SPEC.md
                                 ; 125.5) is the class's larger row: DOS.O88
                                 ; quotes this one
@@ -6430,6 +6461,10 @@ WSEQF_CKPT  equ 8               ; AL bit 3 on a CLOSE (CX = 0): commit what is
 ;                  reserved and zero. This word WAS reserved and zero, so a
 ;                  package written before it still works
 OSAPI_FIND_CZ equ 1              ; ...that bit
+OSAPI_FIND_FAR equ 2             ; ...and bit 1 (SPEC.md 19.12.8): +16 is
+                                 ; 0FFFFh because the first cluster does not
+                                 ; fit a word (a FAT32 volume, kern_mega) -
+                                 ; OSAPI_FILE_PLACE's FPL_STAT names it
 OSAPI_FIND_SZ equ 24
 
 ; The type word at +14, and the one thing about this record that has already
@@ -6483,7 +6518,7 @@ OSAPI_FT_UP   equ 3             ; the synthesized '..' (SPEC.md 19.5)
                                  ; 8088; this is ~650 for all of them). It
                                  ; ARMS the map as OSAPI_KEY_DOWN does, and the
                                  ; first answer is all up: ask once at entry.
-                                 ; Every kernel, kern_small and a FSXF_REAL
+                                 ; Every kernel but kern_small, a FSXF_REAL
                                  ; bracket included
 KEYMAP_BYTES equ 16              ; ...its size: 128 bits, one per make code
 
@@ -6996,6 +7031,45 @@ DRVU_CALL    equ 2
                                  ; either. kern_small has no theme to set and
                                  ; does nothing
 
+; Optional international keyboard and CP850 glyph lifetime (SPEC.md 9.16).
+%define OSAPI_KEYBOARD KERNEL_SEG:0x023C ; AL=KBDV_*, AH=layout for SET/boolean RAW.
+                                 ; Out CF=0: AL=current layout, AH=1 while module
+                                 ; needed. CF=1 AX=error; other registers kept.
+                                 ; QUERY/RAW work on every task; other verbs require
+                                 ; UI task0 (CF=1 AX=3 otherwise). AX=1 invalid,
+                                 ; AX=2 resources. QUERY never loads or drops.
+                                 ; HOLD/RELEASE are idempotent
+                                 ; per instance; teardown releases. RAW marks its
+                                 ; owner for BIOS/guest input without loading.
+KBDV_QUERY equ 0
+KBDV_SET equ 1
+KBDV_HOLD equ 2
+KBDV_RELEASE equ 3
+KBDV_CANCEL equ 4
+KBDV_RAW equ 5
+KBDL_BIOS equ 0
+KBDL_US equ 1
+KBDL_ES equ 2
+KBDL_LA equ 3
+KBDL_FR equ 4
+
+; The ORIGIN of the display a window is on (SPEC.md 39.16.4.3).
+%define OSAPI_WM_DORIGIN KERNEL_SEG:0x0244 ; BX = your window. Out AX = x, DX = y
+                                 ; of the display's top-left corner in the
+                                 ; VIRTUAL coordinates your W_X/W_Y and every
+                                 ; drawing slot use; every other register kept.
+                                 ; The same display OSAPI_WM_DISPLAY answers
+                                 ; the size of, so the display's own rect is
+                                 ; AX, DX, that cell's AX x BX - which is what
+                                 ; a widget comparing its position with "the
+                                 ; edge of my screen" needs (on display 1 of
+                                 ; an extended desktop it is NOT at 0,0). One
+                                 ; display: (0, 0). No lock, any context.
+                                 ; Appended past the released table (SPEC.md
+                                 ; 92.2's cell fence): needs a kernel from
+                                 ; this table on.
+
+
 ; ---- BEGIN CELL KINDS (SPEC.md 20.3.3) -----------------------------------------
 ; Generated by tools/os88cells.py --write from build/kernel.bin's rd_tab -
 ; never edit by hand. tests/unit/t_api_abi.py (fast tier) fails `make`
@@ -7097,4 +7171,5 @@ DRVU_CALL    equ 2
 %xdefine OSAPI_FILE_COPY        __OSAPI_RARE 0x5D ; RN
 %xdefine OSAPI_FILE_WRITE_AT    __OSAPI_RARE 0x5E ; RN
 %xdefine OSAPI_FILE_WRITE_SEQ   __OSAPI_RARE 0x5F ; RN
+%xdefine OSAPI_FILE_PLACE       __OSAPI_RARE 0x60 ; RN
 ; ---- END CELL KINDS -------------------------------------------------------------

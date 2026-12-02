@@ -230,10 +230,8 @@ _MIRROR = {
     # twelve-glyph caption wide
     "DESK_CW": ("kernel/desk.inc", {"big": 96, "small": 32}),
     "DESK_PX": ("kernel/desk.inc", {"big": 102, "small": 44}),
-    "DSL_SLOT": ("kernel/desk.inc", 0x3F),
-    "DSL_PIN": ("kernel/desk.inc", 0x40),   # a placed item: tools/os88pmcfg.py
-                                            # and os88deskcfg.py write it
-    "DSL_GONE": ("kernel/desk.inc", 0x80),
+    # desk_zslot / desk_zpin: one whole byte, the cell, or DSL_NONE (26.9.2)
+    "DSL_NONE": ("kernel/desk.inc", 0xFF),
     # kernel/desksc.inc - one LINK row, which is OSAPI_DESK_ITEM's record too
     "SC_REC": ("kernel/desksc.inc", {"big": 128}),   # OS88_SHORTCUTS: big only
     # ...and the rows the table never exceeds - tests/desksc.py's and
@@ -817,7 +815,7 @@ def snapw(w, flush=False, x=None, screen=None):
     return down if down > c else w
 
 
-def snapx(x, nosnap=False, span=False):
+def snapx(x, nosnap=False, span=False, vx1=None):
     """Where a frame asked to sit at `x` ACTUALLY lands (SPEC.md 11.94).
 
     `span` IS THE CASE snapw's docstring said no test subject was. SPEC.md
@@ -848,6 +846,11 @@ def snapx(x, nosnap=False, span=False):
 
     `nosnap` is W_FLAGS bit 4 (WF_NOSNAP), whose sense is inverted - a window
     that OPTS OUT is not snapped at all.
+
+    `vx1` is display 1's VX on an EXTENDED desktop (None otherwise). Its left
+    edge is the x = 0 case again (SPEC.md 11.94): a round-down to VX - 1 goes
+    RIGHT to VX + 7 instead, as the 0..6 arm does - the refusal caveat above
+    applying to it the same way.
     """
     if nosnap:
         return x
@@ -855,6 +858,8 @@ def snapx(x, nosnap=False, span=False):
         return x & 0xFFF8           # no left border: the content origin IS
                                     # the frame's, so 0 stays 0
     c = ((x + 1) & 0xFFF8) - 1
+    if vx1 is not None and c + 1 == vx1:
+        c += 8
     return c if c >= 0 else c + 8
 
 
@@ -1040,7 +1045,7 @@ def drive_ordinal(m, letter="B", sym=None):
 
     NOT the drive number, and since SPEC.md 26.9 not a position you can count
     either: every desktop item - volume, service item, shortcut - is a zone
-    with one byte of `desk_zslot` naming its cell, and a drive packs round
+    with one byte of `desk_zslot` naming the cell it is shown in, and a drive packs round
     whatever is placed in the grid. So the table is read, which also turns
     "no window opened" into "B: has no cell", the difference between a test
     that fails and a test that says why. The name stays for its callers.
@@ -1058,9 +1063,7 @@ def drive_ordinal(m, letter="B", sym=None):
     if not word(m, "desk_rows", sym):
         return None
     v = m.read(_sym(m, sym)("desk_zslot") + want, 1)[0]
-    if v >= DSL_GONE:
-        return None
-    return v & DSL_SLOT
+    return None if v == DSL_NONE else v
 
 
 def drive_xy(m, ordinal, sym=None):

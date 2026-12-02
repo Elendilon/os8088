@@ -234,7 +234,7 @@ ld_unreserve:
 %ifdef KERN_BIG
     COLDCALL desk_drop_x        ; ld_alloc's early IF_DESK off, and DESK.DRV
 %endif                          ; with it if nobody else is a widget (11.103.10)
-    KDOOR xm_release_rec                ; DI = the record
+    KDOOR inst_rel_rec          ; DI = unpublished record: all entry grants
     call ld_slot
     call mem_free_owner_x
     mov bx, [ld_base]
@@ -627,17 +627,21 @@ loader_run_x:
     ; against the global snapshot, so an empty one is fatal there (SPEC.md
     ; 18.9, docs/FIELD-NOTES.md 4). Here the entry comes out of the window's
     ; own cache, and a quiet mount does not touch that.
-    mov dl, [di+FS_DRV]
-    cmp dl, [disk_drive]
-    jne .move
-    mov dx, [di+FS_CWD]
-    cmp dx, [dsk_cwd]
+    mov dl, [di+FS_DRV]         ; DL = the poster's drive, HELD to .move:
+    cmp dl, [disk_drive]        ; the folder is compared in BX, which the
+    jne .move                   ; KENT frame banked and nothing below reads
+    mov bx, [di+FS_CWD]         ; (kernel size pass 21: .move's reload of
+    cmp bx, [dsk_cwd]           ; DL went, -3)
+%ifdef OS88_FAT32
+    jne .move                   ; ...all of it (SPEC.md 19.12.3)
+    mov bx, [di+FS_CWDH]
+    cmp bx, [dsk_cwd+2]
+%endif
     je .stage
 .move:
     push ax                     ; the index: dsk_chdir_q_x wants AX
-    mov ax, [di+FS_CWD]         ; stand where the poster stands, QUIETLY
-    mov dl, [di+FS_DRV]         ; (assoc_back's shape, SPEC.md 18.9/54.9)
-    call dsk_chdir_q_x
+    FS_CWD_LD ax, di            ; stand where the poster stands, QUIETLY
+    call dsk_chdir_q_x          ; (assoc_back's shape, SPEC.md 18.9/54.9)
     pop ax
     jc .loud                    ; the folder is gone or the disk changed:
                                 ; fmv_sync carries the recovery for that -
@@ -793,14 +797,26 @@ ld_take:
                                     ; here, it is answered by a number
                                     ; belonging to another disk
 %endif
+%ifdef OS88_FAT32
+    push ax                     ; BX:[dsk_ch], range-checked whole (19.12.3)
+    mov ax, bx
+    call dskw_clok
+    pop ax
+    jc .bad
+%else
     cmp bx, 2                   ; mount already validated (SPEC.md 21 step 1 -
     jb .bad                     ; this check stands alone if the mount code
-    cmp bx, [dsk_maxclus]       ; ever changes)
-    ja .bad
-.clusok:
-    mov [ld_clus], bx
+    cmp [dsk_maxclus], bx       ; ever changes). Turned round, dskw_clok's
+    jb .bad                     ; way: CF = 1 exactly when BX is past the
+%endif                          ; last, so the `jb` not taken IS CF = 0
+.clusok:                        ; (the REDIR arm's `je` too, and the FAT32
+    mov [ld_clus], bx           ; arm's `jc`): no `clc` (kernel size pass
+%ifdef OS88_FAT32               ; 21, -1)
+    push word [dsk_ch]
+    pop word [ld_clus+2]
+%endif
     xchg ax, bx                 ; ...AND IN AX: `.peek` takes the cluster (or
-    clc                         ; the handle) from the register, and one byte
+                                ; the handle) from the register, and one byte
                                 ; does it - BX becomes the old AX, which is
                                 ; the directory index on step 1's path and
                                 ; dskw_stat_x's attribute byte on the name
@@ -899,6 +915,10 @@ ld_run_body_x:
     mov dx, [si+LD_DE_SIZE+2]   ; the size and the cluster, in dskw_stat_x's
     mov cx, [si+LD_DE_SIZE]     ; own registers, because ld_take answers for
     mov bx, [si+LD_DE_CLUS]     ; both entries and that is its input shape.
+%ifdef OS88_FAT32
+    push word [si+14]           ; ...and the listing's high word, the name's
+    pop word [dsk_ch]           ; +14 (SPEC.md 19.12.6)
+%endif
     call ld_take                ; BX, CX and DX are loader_run_x's to bank and
     jc .ret1                    ; it does. On the error arm ld_take answers
                                 ; with CF=1 as well as AL, and CF=1 on the way
@@ -914,11 +934,19 @@ ld_run_body_x:
     ; ld_check_hdr reads it through ES.
 .peek:
 %ifdef DSK_RAHINT
+%ifdef KERN_BIG
+    push word [dsk_mntok]       ; BR-16's gate as the prefetch finds it
+%endif
     call dsk_rah_pre            ; THE FILE IS ABOUT TO BE READ, so its first
                                 ; cylinder is read now, in one int 13h, and the
                                 ; peek and step 6 are served out of the cache
                                 ; (SPEC.md 18.95.13). An explicit call that
                                 ; leaves nothing armed; AX, the cluster, kept
+%ifdef KERN_BIG
+    pop cx                      ; ...and a prefetch whose 06h SHUT it (SPEC.md
+    cmp [dsk_mntok], cl         ; 18.9.1) fails the load: the peek would read
+    jb .edisk                   ; the NEW disk at the old cluster. CF = 1
+%endif
 %endif
     mov cx, 512                 ; ...whichever transport (SPEC.md 20.14.6.2).
     call dsk_peek_x             ; A redirected volume has no sectors at all -
@@ -939,6 +967,7 @@ ld_run_body_x:
                                 ; verdict on a directory entry naming a
                                 ; cluster this volume has not got, and the
                                 ; only behaviour this factoring moved
+.edisk:
     mov al, LD_EDISK            ; (the tails HERE, where the peek's refusal
 .ret1:                          ; falls into them and the steps below jump
     ret                         ; back: no `jmp short .read` over them -
@@ -972,7 +1001,7 @@ ld_run_body_x:
                                 ; BX HELD to the read: dsk_bytes_secs_x spends
                                 ; CL alone (kernel size pass 18, -10)
     call dsk_bytes_secs_x       ; DX = ceil(AX/512)
-    mov ax, [ld_clus]           ; (ES = the package's OWN segment: ld_where)
+    CLU_LD ld_clus              ; (ES = the package's OWN segment: ld_where)
     call dsk_read_chain_x ; in: AX=cluster, DX=sectors, ES:BX -> dest.
     jc .ret2                    ; on CF, AL is ALREADY the status: 1 =
                                 ; LD_EDISK (disk error), 2 = LD_EBAD (chain
@@ -1001,23 +1030,26 @@ ld_run_body_x:
     mov es, ax                  ; below, once DS reaches it)
     mov ds, ax                  ; source and destination are one region
     mov al, [si+LD_H_FLAGS]     ; the CLEAR prefix, off the header the file
-    mov bx, LD_HDR_SIZE         ; carries at R: what the mount reads out of
+    mov bx, LD_HDR_SIZE / 16    ; carries at R: what the mount reads out of
     test al, 1                  ; the first sector and must never have to
     jz .noico                   ; decompress to get (SPEC.md 20.13.1) - the
-    add bx, 64                  ; header, the icon, the association block,
+    add bx, 64 / 16             ; header, the icon, the association block,
 .noico:                         ; the glyph, the card. At most 320, and ALWAYS
     test al, 2                  ; a multiple of 16, which is what lets the
-    jz .noasc                   ; body's destination be a SEGMENT below
-    add bx, 16
-.noasc:
-    test al, LD_HF_GLYPH        ; ...and the document glyph (SPEC.md 54.3.2),
-    jz .nogly                   ; sixteen bytes for eight of glyph for the
-    add bx, 16                  ; multiple-of-16 reason above
+    jz .noasc                   ; body's destination be a SEGMENT below - so
+    inc bx                      ; it is counted IN PARAGRAPHS, where the two
+.noasc:                         ; 16-byte blocks are an `inc` each (kernel
+    test al, LD_HF_GLYPH        ; size pass 21, -5). ...and the document
+    jz .nogly                   ; glyph (SPEC.md 54.3.2), sixteen bytes for
+    inc bx                      ; eight of glyph for that reason
 .nogly:
     test al, LD_HF_STIK         ; ...and the Sticky App card (SPEC.md 110.12),
     jz .nostk                   ; 192 bytes, so at most 320 in all - still
-    add bx, LD_STIK_SIZE        ; inside the first sector and under R's 512
+    add bx, LD_STIK_SIZE / 16   ; inside the first sector and under R's 512
 .nostk:
+%if LD_HDR_SIZE % 16 || LD_STIK_SIZE % 16
+  %error "ld_run_body_x counts the clear prefix in paragraphs: every block in it is a multiple of 16"
+%endif
     test al, 0x10               ; bit 4 says which format (SPEC.md 20.13): the
     mov al, LZ_LZ4              ; decoder wants 0 or 1, and CX - the file's
     jz .fmt                     ; length - is not a register to shift by
@@ -1028,15 +1060,14 @@ ld_run_body_x:
 .fmt:
     xor di, di
     push ax                     ; ...the format, across the copy
-    push cx
-    mov cx, bx
+    push cx                     ; (the file's length: CL is the shift now)
+    mov cl, 4
+    mov ax, bx                  ; AX = the prefix in PARAGRAPHS...
+    shl bx, cl                  ; ...and BX in bytes, for the copy and the
+    mov cx, bx                  ; two lengths below
     cld
     rep movsb                   ; the prefix, down to offset 0 - and this
-                                ; leaves SI on the compressed body, and CX
-                                ; spent, which is when it can be a shift count
-    mov cl, 4
-    mov ax, bx
-    shr ax, cl                  ; the prefix in PARAGRAPHS...
+                                ; leaves SI on the compressed body
     mov cx, es
 %ifdef KERN_MEGA
     xchg ax, cx                 ; (the region is its pair's DATA selector in
@@ -1252,11 +1283,12 @@ ld_alloc:
                                 ; was a whole KB, and 64 << 10 is 0 in a word,
                                 ; which is what `sbb ax, 0` was for (SPEC.md
                                 ; 20.1.1)
-    mov [ld_need], ax
-    clc                         ; `shl ax, cl` above WRITES CF, and this
-    ret                         ; routine's answer is CF - it was the caller's
-                                ; fall-through before the split, where the
-                                ; flag went nowhere
+    mov [ld_need], ax           ; ...and CF = 0 is the answer: `shl ax, cl`
+    ret                         ; writes CF as the last bit shifted out, bit
+                                ; 12 of a paragraph count, which a 16-bit
+                                ; byte count cannot reach (paragraphs <=
+                                ; 0FFFh) - so the `clc` that stood here wrote
+                                ; the 0 the shift had (kernel size pass 21, -1)
 .nodrv:
 %ifdef KERN_BIG
     COLDCALL desk_drop_x        ; the region refused AFTER desk_need: DI is
@@ -1509,7 +1541,8 @@ ld_start:
     ; nothing believed, and the sweep only ever touches records wm_create
     ; stamped itself. BEFORE ld_unreserve, so no window outlives the region
     ; its procs live in - a survivor's repaint would far-call a freed claim.
-    ; The reserved instance record was never published, so it needs nothing.
+    ; The reserved record is unpublished; ld_unreserve still sweeps every
+    ; stamped entry grant, including optional keyboard glyph holds.
     call .sweep
     ; ...but NOT its toast (SPEC.md 20.12.4). A refusal the entry proc SAID -
     ; os88parts.inc's four, a C package's - carries the reserved slot as its
@@ -1755,10 +1788,10 @@ ld_start:
     mov es, ax                  ; ES = the program, whose class byte is read
     cmp cx, 0x0FFF
     ja .rhbig                   ; ...over one segment: KERN-MEGA-PLAN 14.48
-    shl cx, 1                   ; paragraphs -> bytes
-    shl cx, 1
-    shl cx, 1
-    shl cx, 1
+    xchg ax, cx                 ; paragraphs -> bytes, through AX: ld_hisi
+    mov cl, 4                   ; reloads it before it reads it (kernel size
+    shl ax, cl                  ; pass 21, -2)
+    xchg ax, cx
     call ld_hicx
     jmp short .rhnohi
 .rhbig:                         ; ONE pool block of the whole keep, the pair
@@ -1973,6 +2006,9 @@ ld_pkg_byname:
                                 ; an instruction for it
     push si                     ; the staged NAME, across the document's copy
     mov si, di
+%ifdef OS88_FAT32
+    and word [assoc_dcluh], 0   ; a locator's folder is a WORD (19.12.8)
+%endif
     mov di, assoc_doc
     mov cx, 16                  ; **THE WHOLE LOCATOR, ONE WALK** (21.5.3.3):
     call assoc_stage            ; name, directory word and volume byte land in
@@ -1980,6 +2016,10 @@ ld_pkg_byname:
                                 ; order. It was a 13-byte stage and then
                                 ; `mov ax, [es:si]` / `mov al, [es:si+2]`
                                 ; against the two fields SI had been left on
+%ifdef OS88_FAT32
+    cmp word [assoc_dclus], 0xFFFF  ; ARG_FILE's far folder, which refuses
+    je .ebad                    ; wherever it is taken (19.12.8)
+%endif
 
     ; --- THE CACHE IS SEEDED HERE, because no caller's path does it ---------
     ; (SPEC.md 21.5.3.1) assoc_app_of and assoc_find read an IN-RAM table that
@@ -2120,7 +2160,7 @@ ld_said:    resb 1              ; 1 = the aborting entry proc's own toast is
                                 ; up and ld_say_status must not talk over it
                                 ; (set at .abort, consumed by the next
                                 ; ld_say_status - SPEC.md 20.12.4)
-ld_clus:    resw 1              ; loader_run scratch: the file's first cluster
+ld_clus:    CLURES 1            ; loader_run scratch: the file's first cluster
 ld_fsz:     resw 2              ; file size, BYTES, in 32 bits: a package
                                 ; that carries parts is bigger than its image
                                 ; and may be bigger than a segment (SPEC.md

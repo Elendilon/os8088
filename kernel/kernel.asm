@@ -258,6 +258,9 @@ PKG_DISP     equ 12             ; the dispatcher's fixed offset INSIDE the
   %define KERN_BIG
  %endif
 %endif
+%include "clu.inc"              ; OS88_FAT32 and the CLU_* macros (SPEC.md
+                                ; 19.12.3): kern_mega's FAT32, named by
+                                ; instance.inc and others before disk.inc
 ; --- KHP_* - kernel hot-paths pass 1's optimisations, ONE KNOB A GROUP ------
 ; (docs/plans/khp1/LOG.md section L.2, docs/plans/LAST-DROP-PERF.md section 7.)
 ; Each knob selects the rewritten body of a hot path; undefined, the source
@@ -1045,6 +1048,16 @@ ksg_%1_%2:
 ; dsk_xfer, which kern_small does not assemble at all.
 %ifdef KERN_BIG
   %define OS88_IMG 1
+%endif
+
+; ...and SPEC.md 18.5.3's DIRECTORY MUTATIONS. Rename, New Folder and folder
+; removal are RESIDENT (diskw.inc) on every kernel but one, so a package - DOS
+; under a full-screen arena above all - reaches OSAPI_FILE_RENAME, _MKDIR and
+; _RMDIR without a module load (the owner, 2026-11-26). kern_small keeps them
+; in DISKOPS.DRV (diskmut.inc) because its heap rung is LOCKED (guard 1b) and
+; the bodies are +468 bytes of `.cold` there against 136 left in the rung.
+%ifdef KERN_SMALL
+  %define DSKW_DIRMOD 1
 %endif
 
 ; ...and SPEC.md 37.90's RTC LADDER, for a reason that is about the HARDWARE
@@ -2438,6 +2451,13 @@ section .modwb   nobits vstart=MODW_IMG ; WIN95.DRV's own scratch: one
 section .modn    start=MODN_START vstart=0  ; STIKMENU.DRV (SPEC.md 110.12)
 %endif
 section .mods    start=MODSER_START vstart=0 ; SERIAL.DRV (SPEC.md 115)
+section .modq    start=MODQ_START vstart=0   ; KEYBOARD.DRV (SPEC.md 9.16)
+section .modqb   nobits vstart=MODQ_IMG
+%ifdef KERN_BIG
+section .modv    start=MODV_START vstart=0   ; CPWIDE.DRV (SPEC.md 135.2)
+section .modvb   nobits vstart=MODV_IMG ; ...its scratch: the data view's
+                                ; name and the working area (cpwide.inc)
+%endif
 %ifdef OS88_FSCKIMG
 section .modfs   start=MODFS_START vstart=0 ; FSCHECK.DRV (SPEC.md 118.14)
 %endif
@@ -2968,6 +2988,8 @@ api_gfx_blit4:                    ; (named: SPEC.md 5.4.1.5's walk far-calls it)
                                   ;          SI = signed dy. The vacated rows
                                   ;          are the caller's to repaint
 ; --- and from here on, the slots added since ----------------------------------
+apic_font_run:                    ; (named: CPWIDE.DRV draws its own strings
+                                  ; through it, SPEC.md 135.5)
     OSAPI_XCELL font_run_x      ; 0x012D - one OPAQUE text run (SPEC.md 6.1):
                                   ;          CX = x, DX = y, SI = ASCIIZ,
                                   ;          AL = ink, AH = background. Draws
@@ -3504,7 +3526,12 @@ rmk_11:           ; (a real-mode bracket keeps it: fsx_rkeep)
                                   ;          9.7.3): DS:DI = 16 bytes, filled
                                   ;          with the held keys' bits; CF = 0
 rmk_11e:          ; (a real-mode bracket keeps it: fsx_rkeep)
-osapi_table_end:                  ; 0x023C today (0x0239 before KEY_MAP;
+    OSAPI_SLOT osapi_keyboard     ; 0x023C - optional native input (9.16)
+    OSAPI_JCELL osapi_wm_dorigin  ; 0x0244 - OSAPI_WM_DORIGIN: the ORIGIN of
+                                  ;          the display a window is on, in
+                                  ;          virtual coordinates (39.16.4.3)
+osapi_table_end:                  ; 0x0247 today (0x0244 before WM_DORIGIN;
+                                  ; 0x0239 before KEY_MAP;
                                   ; 0x0236 before MOUSE_REL;
                                   ; 0x0233 before FIND_SEQ;
                                   ; 0x046D before kernel size
@@ -3554,8 +3581,8 @@ OSAPI_TABLE_LEN equ osapi_table_end - osapi_table
 %if OSAPI_TABLE_OFF != 0x0010
 %error "os8088 API jump table must start at offset 0x0010"
 %endif
-%if OSAPI_TABLE_LEN != 45*8 + 15*7 + 8*3 + 6 + 7*5 + 3*6 + 8
-%error "os8088 API jump table must be exactly 0x022C bytes: 45 SLOT (8, the yield's YSLOT among them), 15 XCELL (7, OSAPI_FILE_READ_SEQ's NCELL among them), 8 JCELL (3, OSAPI_KEY_MAP the last), 1 FCELL (6), 11 ICELL (7 of 5, 3 of 6, 1 of 8 - OSAPI_THM_SET, SPEC.md 76.14.14). Kernel size pass 19's T5 moved every RARE cell behind the door (SPEC.md 20.3.4) - the table holds no six-byte cell any more - and promoted OSAPI_GFX_DESK to a SLOT (V7)"
+%if OSAPI_TABLE_LEN != 46*8 + 15*7 + 9*3 + 6 + 7*5 + 3*6 + 8
+%error "os8088 API jump table must be exactly 0x0237 bytes: 46 SLOT (8, the yield's YSLOT among them), 15 XCELL (7, OSAPI_FILE_READ_SEQ's NCELL among them), 9 JCELL (3, OSAPI_WM_DORIGIN the last), 1 FCELL (6), 11 ICELL (7 of 5, 3 of 6, 1 of 8 - OSAPI_THM_SET, SPEC.md 76.14.14). Kernel size pass 19's T5 moved every RARE cell behind the door (SPEC.md 20.3.4) - the table holds no six-byte cell any more - and promoted OSAPI_GFX_DESK to a SLOT (V7)"
 %endif
                                 ; (THE PARITY PAD kernel size pass 19 left
                                 ; here went with OSAPI_FILE_FIND_SEQ's three
@@ -3571,6 +3598,9 @@ OSAPI_TABLE_LEN equ osapi_table_end - osapi_table
                                 ; went again with OSAPI_KEY_MAP's (9.7.3): the
                                 ; table is EVEN with both cells and no pad.
                                 ; The next three-byte cell brings it back
+    nop                         ; ...and it is back, for OSAPI_WM_DORIGIN's
+                                ; three (SPEC.md 39.16.4.3): PARITY, never
+                                ; executed - nothing falls through the table
 
 %ifdef KERN_MEGA
 ; kern_mega's DATA SEGMENT WORD (KDS/KES above, kernel/mega.inc), and it is
@@ -3716,6 +3746,15 @@ api_refuse:                     ; OSAPI_XMEM_SEL's and _XMEM_RUN's index here
     mov ax, 1
     stc
     ret
+                                ; ...and OSAPI_FILE_PLACE's, an RN cell whose
+                                ; body is kern_mega's alone (SPEC.md 19.12.8):
+                                ; its refusal is OSAPI_VOL_STAT's no-volume
+                                ; exit, which is `mov ax, FERR_NODISK / stc /
+                                ; retf` by that cell's published contract
+                                ; (CF = 1, AX = FERR_NODISK = 1) and writes no
+                                ; other register - the six `.cold` bytes this
+                                ; spelled out again (kernel size pass 21)
+api_refusec equ dwf_dskw_vstat.bad ; (FERR_NODISK = 1 asserted below)
  %endif
 %ifndef FPG_PARK
 osapi_fs_op equ api_refuse      ; kern_small: OSAPI_FS_OP refused, and DISKOPS's
@@ -3875,9 +3914,9 @@ api_fdlg_open:
     KDS
                                 ; DS = KERNEL
     call COLD_SEG:fdf_fdlg_open
-    pop si
-    pop ds
-    retf
+    jmp short api_ff_go.tail    ; ...and api_ff_go's `pop si / pop ds / retf`,
+                                ; this stub's own three bytes (kernel size
+                                ; pass 21, -1: a dialog's open, not a listing)
 
 ; -----------------------------------------------------------------------------
 ; api_gfx_save / api_gfx_rest - slots 0x0508 / 0x0510 (SPEC.md 5.3)
@@ -3998,9 +4037,10 @@ api_ff_go:
 %endif
     pop bx
     call COLD_SEG:dsk_find_x
-    pop si
-    pop ds
-    retf
+.tail:                          ; THE SHARED `pop si / pop ds / retf` of the
+    pop si                      ; name stubs - api_fdlg_open's, kern_big's
+    pop ds                      ; api_file_write_sys and api_file_rename jump
+    retf                        ; here; FILE_FIND, the per-entry one, falls in
 
 ; -----------------------------------------------------------------------------
 ; api_file_path - a door cell (X). in ES:DI = the caller's buffer, CX = its
@@ -4041,10 +4081,11 @@ api_file_path equ xm_copy       ; kern_small carries the cell and no walker
                                 ; answer, AX = FERR_NODISK (1) and CF = 1 from
                                 ; a near `ret`, IS xm_copy's bytes, so it is
                                 ; that routine rather than a second copy of it
-                                ; (api_refuse's precedent; -5 on kern_small)
-    nop                         ; ...and ONE byte back, never executed, so
-                                ; every hot routine after this keeps its
-                                ; parity (tests/unit/t_hotpar.py)
+                                ; (api_refuse's precedent; -5 on kern_small).
+                                ; Its parity pad went in kernel size pass 21
+                                ; with vid_reboot's (vidsel.inc), the other odd
+                                ; byte ahead of the hot routines: -2, an even
+                                ; shift for everything after both
 %endif
 
 ; -----------------------------------------------------------------------------
@@ -4089,36 +4130,37 @@ api_file_write_sys:             ; kern_small: the fence refuses EVERY caller,
 api_file_write_sys:
     push ds
     push si
+    call api_cpname             ; caller DS:SI -> KERNEL:api_name, <= 13 bytes
+                                ; (ES - the buffer - and DI kept). FIRST, as
+                                ; api_nb (the N body) does it: the copy reads
+                                ; the name through the caller's DS, so it runs
+                                ; BEFORE anything touches DS. The first
+                                ; version of this stub switched for the fence
+                                ; and never switched back - so it staged 13
+                                ; bytes of KERNEL image as the file name -
+                                ; and the fix was a `push ds / pop ds` round
+                                ; the fence and a second KDS, which staging
+                                ; first does not need (kernel size pass 21,
+                                ; -4; a refused caller's name is staged and
+                                ; dropped, which no file call can see: they
+                                ; are all the UI task's, SPEC.md 20.6 rule 7)
     push bx                     ; the caller's buffer offset: live, and
     mov bx, ds                  ; drv_owns_seg wants a register
-    push ds                     ; ...AND THE CALLER'S DS IS KEPT, because
-    KDS                         ; api_copyname below reads the name through
-                                ; it. The fence needs DS = KERNEL to reach
-    call COLD_SEG:dvf_drv_owns_seg ; drv_tab, and the first version of this stub
-    pop ds                      ; switched and never switched back - so it
-                                ; staged 13 bytes of KERNEL image as the file
-                                ; name and handed that to dskw_write_sys.
-                                ; api_nb (the N body) avoids it by copying BEFORE it
-                                ; touches DS; this one has to put it back
+    KDS                         ; DS = KERNEL: the fence reaches drv_tab
+    call COLD_SEG:dvf_drv_owns_seg
     pop bx
     jc .refuse
-    call api_cpname             ; caller DS:SI -> KERNEL:api_name, <= 13 bytes
-                                ; (ES - the buffer - and DI kept)
-    KDS
-                                ; DS = KERNEL
                                 ; NO V (SPEC.md 19.2.1): the installer names
                                 ; the volume it is building and must not have
                                 ; its own instance's folder put underneath it
     mov si, api_name
     call COLD_SEG:dwf_dskw_write_sys
-.out:
-    pop si
-    pop ds
-    retf
+    jmp short api_ff_go.tail    ; the name stubs' one `pop si / pop ds / retf`
+                                ; (kernel size pass 21, -1)
 .refuse:                        ; DS is already KERNEL; unwind what is left
     mov ax, FERR_PROT           ; the same answer DSKW_PROT gives a package
     stc                         ; that names a system file: it is protected,
-    jmp short .out              ; and from out there that is the whole truth
+    jmp short api_ff_go.tail    ; and from out there that is the whole truth
 %endif                          ; OS88_DRIVERS
 
 ; ...and the two-name case, which needs DI as well and so is written out
@@ -4131,22 +4173,20 @@ api_file_rename:
     call api_cpname0            ; copy, which needs DI itself - the old name,
                                 ; and ES = KERNEL for the second from here
     pop si                      ; SI = the caller's DI = the new name
-    mov di, api_name2
-    call api_copyname           ; new name
-    pop es
+    push di                     ; ...and it lands where the old one's NUL
+    call api_copyname           ; left DI: at most 13 + 13 bytes, which is
+    pop di                      ; api_name and api_name2 (kernel size pass
+    pop es                      ; 21, -4: the two `mov di, api_name2`)
     KDS
                                 ; DS = KERNEL
     call inst_vol_enter         ; V, as the three above (SPEC.md 19.2.1):
                                 ; BOTH names resolve in the calling
                                 ; instance's directory, which is the only
                                 ; reading of a rename that makes sense
-    mov si, api_name
-    mov di, api_name2
+    mov si, api_name            ; DI = the staged new name, from the pop
     call COLD_SEG:dwf_dskw_rename
     pop di
-    pop si
-    pop ds
-    retf
+    jmp short api_ff_go.tail    ; ...and the name stubs' shared three (-1)
 
 ; -----------------------------------------------------------------------------
 ; api_copyname - stage a NUL 8.3 name across the segment boundary
@@ -4281,7 +4321,12 @@ sch_dphc:   db 0, 0             ; digit as a string. The panel ends in `hlt`
                                 ; they live here and not in .bss (kernel size
                                 ; pass 20, -4). Staged names (.text, not .bss: the file
 api_name2:  times 13 db 0       ; slots are not reached before kmain, and
-                                ; by then .bss is zero as well)
+                                ; by then .bss is zero as well). The rename's
+                                ; second name follows the first's NUL, so
+                                ; this is api_name's second 13 bytes
+%if api_name2 - api_name != 13
+  %error "api_file_rename stages two names of up to 13 bytes into api_name's 26"
+%endif
 ; THE BLOB'S FAR POINTER, and there is exactly one of it (SPEC.md 2.9.6). The
 ; loading screen and the boot overlay are two sections of one image at one
 ; address - stage 2 copies the whole rung to HEAP_SEG and publishes the segment
@@ -5204,11 +5249,17 @@ kmain:
 %ifdef BOOT_MARK
     call mark_beacon            ; BEFORE anything: no state of ours is needed
 %endif
-    KDATAR ax                   ; the boot sector jumped here with its own
-    mov ds, ax                  ; segments; setting ours up is our job
-    mov es, ax
+    push cs                     ; the boot sector jumped here with its own
+    pop ds                      ; segments, and setting ours up is our job:
+    push cs                     ; its far jump was to KERNEL_SEG:0000
+    pop es                      ; (cold_entry), so CS IS the kernel's data
+                                ; segment - on kern_mega too, whose [k_dsel]
+                                ; is KERNEL_SEG until mega_enter at kmain's
+                                ; foot. KDS's own spelling, a byte under
+                                ; `mov ax, KERNEL_SEG` and the two moves, and
+                                ; AX is loaded below (kernel size pass 21, -3)
 %ifdef BOOT_MARK
-    MARK 50                     ; ...and the first one down the ORDINARY path,
+    MARK 50                    ; ...and the first one down the ORDINARY path,
                                 ; while SS is still the boot sector's. A corner
                                 ; with no 50 beside it means the drawing helpers
                                 ; are what is broken, not the boot
@@ -5353,6 +5404,7 @@ kmain_hic:
     call COLD_SEG:drv_hiboot_f  ; ...the boot's drivers above 1MB, now that
                                 ; there is a pool (item 82)...
     call COLD_SEG:mem_hicaches_f ; ...and its caches (item 84)
+    call COLD_SEG:kl_boot_x     ; optional keyboard after font promotion
 %ifdef OS88_SHORTCUTS
     call stik_boot              ; ...the Sticky Apps, bound in the mode they
                                 ; run in (KERN-MEGA-PLAN 14.78; drv_notice_x
@@ -5772,11 +5824,39 @@ osapi_rand:
 ; int 10h and carried the kernel's F000:FA6E fallback - 40 lines to arrive
 ; at a table the kernel already had.
 osapi_font_glyphs:
-    mov si, [font_base]         ; wherever font_init found it: the ROM's own
-    mov dx, [font_seg]          ; table, its MEM_K_FONT heap copy on a slow-ROM
-                                ; machine (SPEC.md 6.0.1), or a baked face's
-                                ; copy in LOW_SEG
-    mov ax, FONT_FIRST | (FONT_LAST << 8)   ; AL and AH in one instruction
+    pushf
+    cli                         ; snapshot before a module can be disabled
+%ifdef KERN_MEGA
+    mov si, [font_base]
+    mov dx, [font_seg]
+    cmp byte [font_last], FONT_LAST
+    jbe .table
+    push es
+    mov es, [KLFP + KL_CMD + 2] ; readable image+BSS code alias, also on mega
+    mov si, [es:klf_saved_base] ; old clients always borrow the stable ASCII
+    mov dx, [es:klf_saved_seg]  ; face, never the optional provider's storage
+    pop es
+.table:
+%else
+    ; Both pairs are the SEGMENT word and then the OFFSET (font.inc's, and
+    ; keyfont.inc's bank of them - asserted below the includes), so one
+    ; `les dx` reads either into DX and ES, and `mov si, es` finishes the
+    ; pair. ES is only a scratch word here, which a real-mode kernel may load
+    ; with anything; kern_mega may not (an offset is no selector), so it
+    ; keeps the four loads (kernel size pass 21, -7).
+    push es
+    les dx, [font_seg]          ; DX = the segment, ES = the offset
+    cmp byte [font_last], FONT_LAST
+    jbe .ascii                  ; (not `.table`: the two arms are one source
+                                ; to tools/stkbalance.py, at two depths)
+    mov es, [KLFP + KL_CMD + 2] ; readable image+BSS code alias
+    les dx, [es:klf_saved_seg]  ; old clients always borrow the stable ASCII
+.ascii:                         ; face, never the optional provider's storage
+    mov si, es
+    pop es
+%endif
+    popf
+    mov ax, FONT_FIRST | (FONT_LAST << 8)
     mov cx, 8
     ret
 
@@ -5860,12 +5940,17 @@ osapi_vol_stat equ osapi_snd_fm     ; a refusal on this kernel (SPEC.md
 ; DX and BL are the outputs; SPEC.md 1 makes everything else this routine's
 ; to preserve, BH and AX included.
 osapi_file_here:
+%ifdef OS88_FAT32
+    call COLD_SEG:dsk_here16f   ; kern_mega: the 0FFFFh rule (SPEC.md 19.12.8),
+    ret                         ; in `.cold`, which this segment is short of
+%else
     push ax                     ; the reading is instance.inc's inst_where (DL
     call inst_where             ; = drive, AX = directory, the machine's own for
     mov bl, dl                  ; no instance), which banks BX - so BH is still
     xchg ax, dx                 ; the caller's here - and spends only DH, an
     pop ax                      ; output. (`xchg`, a byte under `mov dx, ax`:
     ret                         ; AX is the pushed one - kernel size pass 16)
+%endif
 
 ; OSAPI_VOL_SYS (out BL = [dsk_bootvol], nothing else touched, flags
 ; included) is an INLINE cell (SPEC.md 20.3). [dsk_bootvol] is A: on a floppy
@@ -5878,7 +5963,11 @@ osapi_file_goto:
     push ax
     mov ax, dx
     mov dl, bl
+%ifdef OS88_FAT32
+    call COLD_SEG:dkf_dsk_chdir16   ; (0FFFFh refused, 19.12.8)
+%else
     call COLD_SEG:dkf_dsk_chdir ; CF = the mount failed; it has already put
+%endif
     jc .out                     ; the volume back at the root
     call inst_vol_mark          ; ...and the instance follows the machine:
                                 ; this is a deliberate move, so it is where
@@ -5932,7 +6021,11 @@ osapi_file_goto_q:
     push dx
     mov al, bl                  ; dsk_goto takes AL = drive, BX = cluster
     mov bx, dx
+%ifdef OS88_FAT32
+    call COLD_SEG:dskf_dsk_goto16   ; (0FFFFh refused, 19.12.8)
+%else
     call COLD_SEG:dskf_dsk_goto ; ...already published for DISKOPS.DRV (18.99.8)
+%endif
     jc .out
     xor ax, ax                  ; the documented AX = 0, and it clears CF with
 .out:                           ; it; on the CF=1 arm AX is dsk_goto's FERR_*
@@ -6105,6 +6198,9 @@ osapi_seed:  dw 0                ; PRNG state (inline data: .bss takes no init)
 %ifdef KERN_BIG
   %define ct_cw_wm_clip_test KERNEL_SEG:cw_wm_clip_test ; 2 sites (small: 3)
 %endif
+%define ct_cw_font_run KERNEL_SEG:cw_font_run ; 1 site, os88ui's UI_RUN, on
+                                ; kern_big and none on kern_small: fm_brun,
+                                ; its tail, makes the far call (pass 21, -1)
 
 ; -----------------------------------------------------------------------------
 ; KSW_SECT / KSWK - THE ADAPTER SWITCH IS CTRL.DRV's (SPEC.md 39.11.2, kernel
@@ -6253,8 +6349,12 @@ osapi_seed:  dw 0                ; PRNG state (inline data: .bss takes no init)
 ; all call it and every one of them is %included first.
 EXT_EXTEND  equ 0               ; vid_disp_init's Extend arm; CF = 1 Single
 EXT_LAND    equ 1               ; ui_drag_size, CF INVERTED (1 = not moved)
-EXT_STRADS  equ 2               ; wm_strads: CF = 1 not straddling
-EXT_APPLY   equ 3               ; wm_strads + wm_strad_fit; CF = 1 not
+EXT_STRADS  equ 2               ; wm_strads: CF = 1 not straddling. CF = 1
+                                ; IN asks wm_strad_fit after it too (it was
+                                ; EXT_APPLY, slot 3); mod_gone's CF = 1 out
+                                ; answers both callers (kernel size pass 21)
+EXT_DEAD    equ 3               ; ui_drag_dead, UNGATED: registers kept - the
+                                ; last entry, moved into EXT_APPLY's slot
 EXT_FITBOX  equ 4               ; wm_fit_box: registers kept = the primary
 EXT_KINDNOW equ 5               ; wm_kind_now's arm: AL kept = the primary's
 EXT_FSX     equ 6               ; fsx.inc's second-display arms, by AH:
@@ -6272,8 +6372,8 @@ EXT_PHASE   equ 10              ; ui_drag_phase's arm, UNGATED: registers kept
                                 ; entry, took its slot: the slot block is 4
                                 ; bytes of .bss an entry - kernel size pass 20)
 EXT_YLOW    equ 11              ; ui_ylow's arm, behind its caller's gate
-EXT_DEAD    equ 14              ; ui_drag_dead, UNGATED: registers kept (12 and
-                                ; 13 are the seam cuts, font.inc/vga12.inc)
+                                ; (12 and 13 are the seam cuts, font.inc and
+                                ; vga12.inc: the last two entries)
 %macro EXTCALL 1
     call far [EXFP + %1*4]
 %endmacro
@@ -6456,6 +6556,7 @@ EXT_DEAD    equ 14              ; ui_drag_dead, UNGATED: registers kept (12 and
 %include "stikmenu.inc"           ; STIKMENU.DRV, the Sticky Apps menu (110.12)
                                   ; (SPEC.md 39.19.6) - kern_big only
 %include "serial.inc"             ; SERIAL.DRV, desktop UART lease (115)
+%include "keyboard.inc"           ; KEYBOARD.DRV and narrow lifetime glue
 %include "fsck.inc"               ; FSCHECK.DRV, the disk checker and
                                   ; defragmenter System Check loads (118.14)
 %include "ctrl.inc"
@@ -6466,6 +6567,9 @@ EXT_DEAD    equ 14              ; ui_drag_dead, UNGATED: registers kept (12 and
 %include "hiber.inc"            ; hibernate and resume (SPEC.md 87): the
                                 ; resident thunks, the probe, and HIBER.DRV.
                                 ; After mod.inc for MOD_*, a size here
+%include "cpwide.inc"           ; CPWIDE.DRV, the wide Control Panel's face
+                                ; (SPEC.md 135) - after ctrl.inc, whose
+                                ; numbers it reads; kern_big only
 
 ; --- the modules' far-pointer slots (SPEC.md 2.8.1): ONE BLOCK PER MODULE,
 ; --- EXACTLY AS LONG AS THAT MODULE'S OWN X_NENT. Here, below every module's
@@ -6513,6 +6617,10 @@ mod_fpt:
     MODFP SMNFP, MOD_STIKM, SMN_NENT
 %endif
     MODFP SERFP, MOD_SER, SER_NENT
+    MODFP KLFP, MOD_KEYBOARD, KL_NENT
+%ifdef KERN_BIG
+    MODFP CPWFP, MOD_CPW, CPW_NENT ; the wide panel's one entry (SPEC.md 135.4)
+%endif
 %ifdef OS88_SHORTCUTS
     MODFP SETFP, MOD_SETS, 1    ; the settings core's ONE slot, CPE_SC (2.8.7)
 %endif
@@ -6980,8 +7088,9 @@ cw_gfx_disp_enter:      call gfx_disp_enter
 cw_gfx_fill:            call gfx_fill
                     retf
 cw_gfx_fill_gray equ apic_gfx_fill_gray ; THE CELL IS THE DOOR (size pass 9)
-cw_gfx_fill_pat:        call gfx_fill_pat
-                    retf
+;(cw_gfx_fill_pat and cw_vga_xor_rect_vram went in kernel size pass 21: their
+; one site each, files.inc's fm_more_mark and fm_dgxor, bank BP and go through
+; cw_mem_disp's `call bp`)
 %ifdef OS88_THEME              ; (kern_small: vga12.inc aliases it)
 cw_thm_desk equ apic_thm_desk   ; THE CELL IS THE DOOR (size pass 13): the
                                 ; desktop's ground, once per damaged zone
@@ -7046,8 +7155,6 @@ cw_drv_pkg_call equ apic_drv_pkg_call ; ...and its PAINT, which is the same
                                 ; DS, which desk.inc's one caller has just
                                 ; made ES itself
 %endif
-cw_vga_xor_rect_vram:   call vga_xor_rect_vram
-                    retf
 ; (cw_vid_disp_init went in kernel size pass 13: its two callers are boot-only
 ; and run the boot's own expansion, bvs_disp_init (driver.inc) - kmain_o and
 ; drv_boot_x, both near and all three `.boot3`'s since BOOT3-PLAN wave 4)
@@ -7213,7 +7320,6 @@ rd_tab:
     RDENT RDK_RS, cursor_show
     RDENT RDK_RS, blk_relit
     RDENT RDK_RS, inst_ptr
-    RDENT RDK_RS, vid_disp_of
 %endif
 %ifdef WM_ANIM
     RDENT RDK_RS, inst_unmin
@@ -7229,11 +7335,13 @@ rd_tab:
     RDENT RDK_RS, wm_dmg_wins
     RDENT RDK_RS, wm_hit
     RDENT RDK_RS, wm_idx2ptr
-    RDENT RDK_RS, wm_paint_all
+%ifndef KERN_BIG                ; (kern_big's one site, HIBER.DRV's, takes the
+    RDENT RDK_RS, wm_paint_all  ; image's own hop: kernel size pass 21)
+%endif
     RDENT RDK_RS, wm_paint_dmg
     RDENT RDK_RS, wm_rect_empty     ; fm_paste_res's union (kernel size pass
     RDENT RDK_RS, wm_runion         ; 20: its own seed and compares were 30)
-    RDENT RDK_RS, xm_release_rec
+    RDENT RDK_RS, inst_rel_rec
     RDENT RDK_RS, wm_win_rect
 %assign rd_p rd_n
 RD_P        equ rd_p            ; the published block's first index (the
@@ -8079,6 +8187,21 @@ RD_RK       equ 3               ; (fsx_rdownf's bound, past the private block)
                                   ;          size once, at the close or when
                                   ;          the UI unlocks. kern_big; the
                                   ;          small door refuses
+%ifdef OS88_FAT32
+    RDPUB RDK_RN, dsk_fpl_door, FILE_PLACE ; N: A FOLDER IN 32 BITS (SPEC.md
+                                  ;          19.12.8): AL = FPL_* verb, a
+                                  ;          folder DX = low, CX = high, BL =
+                                  ;          the volume; SI = FPL_STAT's name.
+                                  ;          kern_mega; every other kernel
+                                  ;          refuses (CF=1, AX=1) - its 16-bit
+                                  ;          doors are already complete
+%elifndef KERN_SMALL
+    RDREF RDK_RN, api_refusec, FILE_PLACE
+%endif                            ; kern_small: NO ENTRY. Its heap rung is
+                                  ; locked (guard 1b) and this is the
+                                  ; table's LAST cell, so its index is past
+                                  ; small's RD_N and .lim's `jae .ref` gives
+                                  ; RDREF's own answer for no bytes (20.3.4)
 %if rd_n > 128
  %error "rd_tab: the door compares index x 2 in one byte, so 128 entries at most"
 %endif
@@ -8245,10 +8368,9 @@ section .text
 ; jumps both, re-measured off the listing at kernel size pass 13; a target
 ; whose CALL count falls to 2 is paying for its trampoline and goes back to
 ; the plain far call (3 is a wash) - on that build alone, through the
-; %define block above the includes. ct_cw_font_run's are mostly TAILS, which
-; a far call cannot replace for less, so it stays at 2 on kern_big; on
-; kern_small its one caller, fm_brun, makes the far call itself (kernel size
-; pass 20).
+; %define block above the includes. ct_cw_font_run went the same way: its
+; one tail, fm_brun, makes the far call itself (kernel size pass 20 on
+; kern_small, 21 on kern_big), which left kern_big one call site.
 section .cold
 osapi_vol_kind_x:               ; (see osapi_vol_kind's header above)
     push bx
@@ -8263,10 +8385,6 @@ ct_cw_gfx_unlock:   call KERNEL_SEG:cw_gfx_unlock
                     ret                     ; 11 / 8 sites
 ct_cw_gfx_lock:     call KERNEL_SEG:cw_gfx_lock
                     ret                     ; 12 / 8 sites
-%ifndef KERN_SMALL
-ct_cw_font_run:     call KERNEL_SEG:cw_font_run
-                    ret                     ; 2 / - sites
-%endif
 ct_cw_wm_content:   call KERNEL_SEG:cw_wm_content
                     ret                     ; 3 / 3 sites
 ct_cw_mem_disp:     call KERNEL_SEG:cw_mem_disp
@@ -9072,11 +9190,18 @@ MODJ_START   equ MODW_START + MODW_SIZE   ; DESK.DRV (SPEC.md 11.103.10) and
 MODN_START   equ MODJ_START + MODJ_SIZE   ; STIKMENU.DRV (SPEC.md 110.12) are
 MODSER_START equ MODN_START + MODN_SIZE   ; serial follows the big desktop modules
 %endif
+MODQ_START   equ MODSER_START + SER_IMAGE_SIZE
+%ifdef KERN_BIG
+MODV_START   equ MODQ_START + MODQ_SIZE ; CPWIDE.DRV (SPEC.md 135.2), MOD_CPW
+MODQ_NEXT    equ MODV_START + MODV_SIZE ; ...and what follows it
+%else
+MODQ_NEXT    equ MODQ_START + MODQ_SIZE
+%endif
 %ifdef OS88_FSCKIMG
-MODFS_START  equ MODSER_START + SER_IMAGE_SIZE ; FSCHECK.DRV: an image and NO
+MODFS_START  equ MODQ_NEXT              ; FSCHECK.DRV: an image and NO
 MODMAP_START equ MODFS_START + MODFS_SIZE      ; mod_tab row (SPEC.md 118.14.1)
 %else
-MODMAP_START equ MODSER_START + SER_IMAGE_SIZE
+MODMAP_START equ MODQ_NEXT
 %endif
 
 ; MODB_TAIL img, bss - A MODULE'S BSS IS ZEROS IN ITS OWN FILE
@@ -9159,6 +9284,16 @@ MODC_BSS equ modcb_end - $$
 %if sd_down - sd_arm != 1
 %error "shutdown: sd_arm and sd_down are cleared and set with one word store"
 %endif
+%ifndef KERN_MEGA
+ %if font_base - font_seg != 2 || klf_saved_base - klf_saved_seg != 2
+  %error "osapi_font_glyphs reads each glyph table's segment and offset with one les"
+ %endif
+ %ifndef KERN_SMALL
+  %if FERR_NODISK != 1
+   %error "api_refusec is OSAPI_VOL_STAT's refusal, which answers AX = FERR_NODISK: it must be OSAPI_XREFUSE's AX = 1"
+  %endif
+ %endif
+%endif
 
 section .modc
     CSDO_SDOOR csd_modc          ; (the settings core's: .modu's sites use it)
@@ -9225,6 +9360,32 @@ section .modd
     MODB_TAIL MODD_IMG, MODD_BSS
 modd_end:
 MODD_SIZE equ modd_end - $$
+%endif
+
+section .modqb
+modqb_end:
+MODQ_BSS equ modqb_end - $$
+section .modq
+    MODB_TAIL MODQ_IMG, MODQ_BSS
+modq_end:
+MODQ_SIZE equ modq_end - $$
+%if MODQ_SIZE > MOD_MAX_KB*1024
+%error "the keyboard module is over MOD_MAX_KB"
+%endif
+%ifdef KERN_BIG
+section .modvb
+modvb_end:
+MODV_BSS equ modvb_end - $$
+section .modv
+    MODB_TAIL MODV_IMG, MODV_BSS
+modv_end:
+MODV_SIZE equ modv_end - $$
+%if MODV_SIZE > MOD_MAX_KB*1024
+%error "CPWIDE.DRV is over MOD_MAX_KB - mod_need would refuse it at run time"
+%endif
+%if CPD_ROWS + DRV_MAX > CPW_W_PAGE + CPW_W_PAGEN
+  %error "cpwide: the Drivers page's rows outgrew the page's working bytes"
+%endif
 %endif
 
 ; ...and each of them has to fit the claim mod_need makes for it. MOD_MAX_KB
@@ -9309,6 +9470,12 @@ mod_map:
 %endif
     dd MODSER_START, SER_IMAGE_SIZE
     dw SER_NENT
+    dd MODQ_START, MODQ_SIZE
+    dw KL_NENT
+%ifdef KERN_BIG
+    dd MODV_START, MODV_SIZE    ; the wide Control Panel (SPEC.md 135.2)
+    dw CPW_NENT
+%endif
 %ifdef OS88_FSCKIMG
     dd MODFS_START, MODFS_SIZE  ; FSCHECK.DRV, LAST: the package loads it, so
     dw FSK_NENT                 ; its id is past every mod_tab row's (118.14.1)

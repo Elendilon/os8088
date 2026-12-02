@@ -172,7 +172,7 @@ def zone_rect(q):
     shown = sum(1 for i in range(DVOL_MAX)
                 if vtab[i * DV_SIZE + DV_FLAGS] & 1)
     v = q.read(os88sym.linear("desk_zslot") + DVOL_MAX, 1)[0]
-    cell = v & 0x3F if v < 0x80 else shown
+    cell = v if v != 0xFF else shown    # its shown cell (SPEC.md 26.9.2)
     col, row = divmod(cell, rows)
     x = zx - DESK_PX * col
     y = DESK_ZY0 + step * row
@@ -213,6 +213,11 @@ def open_drivers_page(q):
     kernel's own fixed layout; a miss shows up as [desk_svc_seg] never
     reaching 0 below, which is what the failure says.
     """
+    # the COMPACT face: these coordinates are its fixed layout, and kern_mega's
+    # port boots mega.img (CPWIDE.DRV) on Bochs' VGA, where the panel would
+    # open WIDE (SPEC.md 135.2, 135.13, tests/cpface.py)
+    import cpface
+    cpface.compact(q, os88sym.linear)
     sys.argv = ["mouse.py", SOCK]
     import mouse                                            # noqa: E402
     mouse.SOCK = SOCK

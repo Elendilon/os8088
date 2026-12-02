@@ -4,7 +4,10 @@
 ; THE DISK OPERATIONS MODULE, `DISKOPS.DRV`. It was CLONE.DRV, named for the
 ; first thing it did, and it is a collection now: the disk cloner and Write Img
 ; (SPEC.md 18.99, prefix `clo_`), and the compressor and Uncompress To...
-; that ride in the same image (compress.inc, prefix `cmz_`, SPEC.md 20.15.3).
+; that ride in the same image (compress.inc, prefix `cmz_`, SPEC.md 20.15.3),
+; plus the recursive folder removal - and on kern_small (DSKW_DIRMOD) New
+; Folder, Rename and the empty folder too (diskmut.inc, prefix `dmo_`, SPEC.md
+; 18.5.3).
 ;
 ; The disk cloner (SPEC.md 18.99), prefix `clo_`. It copies LBA 0 to
 ; LBA N-1 from one floppy to another - or from one floppy to a second disk in
@@ -104,6 +107,23 @@ CLV_UNMNT    equ 8              ; a desktop zone's Unmount Image: the image
 CLV_UNMNTW   equ 9              ; Disk > Unmount Image: the image the acting
                                 ; window is SHOWING, off [fm_vp]
 
+%ifdef OS88_IMG
+CLV_DIRV     equ 10             ; private mutation block follows image verbs
+%else
+CLV_DIRV     equ 6              ; ...or the six common clone verbs
+%endif
+%ifdef DSKW_DIRMOD              ; kern_small: all four (SPEC.md 18.5.3)
+CLV_MKDIR    equ CLV_DIRV
+CLV_RENAME   equ CLV_DIRV + 1
+CLV_RMDIR    equ CLV_DIRV + 2
+CLV_RMTREE   equ CLV_DIRV + 3
+%if CLV_RENAME != CLV_MKDIR + 1 || CLV_RMDIR != CLV_MKDIR + 2 || CLV_RMTREE != CLV_MKDIR + 3
+  %error "diskw.inc's dskw_dirb is entered at the verb's own byte: CLV_MKDIR .. CLV_RMTREE must be consecutive, in this order"
+%endif
+%else                           ; ...elsewhere the tree alone
+CLV_RMTREE   equ CLV_DIRV
+%endif
+
 ; --- the job block, at offset 0 of the claim (SPEC.md 18.99.1) ---------------
 CL_SRC       equ 0              ; db: the source volume index
 CL_TGT       equ 1              ; db: the target's - equal for a same-drive clone
@@ -150,6 +170,10 @@ CLE_IMG      equ 0xFE           ; ...and the volume index that means "not a
                                 ; volume at all, a file" (SPEC.md 18.99.8). It
                                 ; is outside DVOL_MAX by construction, so no
                                 ; row lookup can be handed it by accident
+%ifdef OS88_FAT32
+CL_FCLUH     equ 72             ; dw: CL_FCLUS's high word (SPEC.md 19.12.3),
+                                ; past CL_FCUR's 16 bytes, kern_mega only
+%endif
 CL_BOOT      equ 256            ; 512 bytes: the source's sector 0, kept to
                                 ; the end (SPEC.md 18.99.2)
 CL_HDRPARA   equ 64             ; the header is 1KB of the claim
@@ -265,6 +289,10 @@ modl_e_cmz:     call cmz_verb   ; CF and AX are the answer, and `retf` leaves
 ; property that has to be checked when another one is added, not assumed.
 ; -----------------------------------------------------------------------------
 clo_disp_x:
+%ifndef DSKW_DIRMOD             ; (kern_small's four are clo_vtab's words)
+    cmp dl, CLV_DIRV
+    jae dmo_rtbody              ; the tree owns no clone/join state
+%endif
 %ifdef KERN_BIG
     cmp word [clo_seg], 0       ; Uncompress To... (SPEC.md 22.23.6) rides the
     jne .claimed                ; cloner's claim word and its mode 7. With NO
@@ -312,6 +340,12 @@ clo_vtab:                       ; one word per CLV_*, in CLV_* order
     dw clo_start, clo_key, clo_line, clo_free, clo_saved, clo_wimg
 %ifdef OS88_IMG
     dw clo_mount, clo_mntdlg, clo_unmnt, clo_unmntw
+%endif
+%ifdef DSKW_DIRMOD              ; kern_small's directory mutations (diskmut.inc):
+    dw dmo_mkbody, dmo_nbody, dmo_rmbody, dmo_rtbody ; they own no clone/join
+  %if CLV_MKDIR != 6            ; state, and its clo_disp_x has no other arm
+    %error "clo_vtab is indexed by CLV_*: kern_small's CLV_MKDIR follows CLV_WIMG"
+  %endif                        ; (driver size pass 2: dmo_dispatch went)
 %endif
 %if CLV_START != 0 || CLV_KEY != 1 || CLV_LINE != 2 || CLV_FREE != 3 || CLV_SAVED != 4 || CLV_WIMG != 5
   %error "clo_vtab is indexed by CLV_*: its words are in that order"
@@ -1043,6 +1077,10 @@ clo_fbank:
     mov [es:CL_FDRV], al
     mov ax, [dsk_cwd]           ; ...AND THE FOLDER. [dsk_cwd] is one global
     mov [es:CL_FCLUS], ax       ; word for the whole machine, and `Write Img`
+%ifdef OS88_FAT32
+    mov ax, [dsk_cwd+2]         ; (its high word, 19.12.3)
+    mov [es:CL_FCLUH], ax
+%endif
                                 ; puts a KEYSTROKE between the dialog that
                                 ; chose the file and the Enter that reads it -
                                 ; the UI mounts what it likes in between, and
@@ -1085,6 +1123,10 @@ clo_fend:
     mov [disk_drive], al
     mov ax, [es:CL_FCLUS]       ; ...and the folder, which a raw transfer on
     mov [dsk_cwd], ax           ; the disk end does not touch but which one
+%ifdef OS88_FAT32
+    mov ax, [es:CL_FCLUH]
+    mov [dsk_cwd+2], ax
+%endif
                                 ; word is cheaper to restore than to reason
                                 ; about (clo_imgrun's own note)
     pop ax
@@ -1881,6 +1923,10 @@ clo_imgrun:
 %endif
     mov al, [es:CL_FDRV]        ; STAND WHERE THE FILE IS, once, before
     mov bx, [es:CL_FCLUS]       ; anything reads or writes it. Free when the
+%ifdef OS88_FAT32
+    push word [es:CL_FCLUH]     ; BX:[dsk_ch]
+    pop word [dsk_ch]
+%endif
     call COLD_SEG:dskf_dsk_goto ; volume has not moved - dsk_goto re-aims
     jc .badgo                   ; [dsk_cwd] and returns - and a real remount
                                 ; when it has, which is what makes the global
@@ -2186,9 +2232,9 @@ clo_move:
     jc .done
     mov ax, si
     call clo_boot0
-    jmp short .done
+%ifdef CLO_XMS                  ; (without the store .done is the next byte:
+    jmp short .done             ; kernel size pass 21, -2 on kern_small)
 
-%ifdef CLO_XMS
     ; --- through the store: CL_STAGE sectors at a time, each load copied up
     ;     or down. A staging copy is a memcpy and not a TRIP, so the swap
     ;     count is unchanged at one (SPEC.md 18.99.4).
@@ -2469,8 +2515,7 @@ clo_boot0:
     or bl, bl
     jnz .out                    ; a write: the keep is a READ's business
     or ax, ax
-    jnz .out
-    jmp clo_keepboot
+    jz clo_keepboot             ; (one jcc: kernel size pass 21, -2)
 .out:
     ret
 
@@ -3128,7 +3173,7 @@ clo_mount:
                                 ; reads through DS (SPEC.md 18.99.8)
     mov di, [fm_vp]             ; ...and the window's own folder current: the
     mov al, [di+FS_DRV]         ; listing it was clicked in may not be what is
-    mov bx, [di+FS_CWD]         ; mounted now
+    FS_CWD_LD bx, di            ; mounted now
     call COLD_SEG:dskf_dsk_goto
     jc .ioerr
 .named:                         ; the host current: [dsk_cwd] is its folder
@@ -3141,6 +3186,10 @@ clo_mount:
     ; --- the host must have SECTORS, and must not be an image itself -------
     cmp byte [dsk_vkind], DVK_FILE
     je .nohost
+%ifdef OS88_FAT32
+    cmp byte [dsk_fattype], 2   ; an image's claim keeps its host folder and
+    je .nohost                  ; cluster as WORDS (IMG_M_DIR/CLUS, 19.12.9)
+%endif
     push bx
     mov al, [disk_drive]        ; the host's own row, through the image test
     call clo_mrowal             ; the walkers use: ZF = 1 an image's. The
@@ -3478,6 +3527,8 @@ clo_mvol:    db 0               ; ...and the volume it is
   %error "clo_mount takes IMG_FLG as the attribute's read-only bit itself, and clears it with one dec"
 %endif
 %endif ; OS88_IMG
+
+%include "diskmut.inc"         ; directory mutations (SPEC.md 18.5.3)
 
 section .text
 ; The one resident datum (SPEC.md 18.99.1). `.text` and not `.bss`, because

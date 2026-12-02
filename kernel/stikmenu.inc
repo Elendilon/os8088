@@ -254,7 +254,8 @@ stm_scan:
     repe cmpsb
     je .kept                    ; nothing written: the list stands
 .scan:
-%endif
+    CSDO mov byte [CSEG stm_kok], 1 ; kept - unless stm_scanvol says a read
+%endif                          ; failed, which is no answer to keep
     CSDO mov byte [CSEG stm_n], 0
     CSDO mov byte [CSEG stm_over], 0
     call COLD_SEG:drvf_drv_vol_bank
@@ -290,7 +291,6 @@ stm_scan:
 %ifdef MOD_CACHE
     call stm_kgw                ; ...and the generations it was taken under
     rep movsb
-    CSDO mov byte [CSEG stm_kok], 1
 .kept:
 %endif
     ret
@@ -346,11 +346,17 @@ stm_scanvol:
     mov di, stm_find
     mov ax, 0x0100              ; AH = 1 the token walk, AL = 0 no system
     call COLD_SEG:dsk_find_x
-    jc .ret                     ; the end, or a read that failed
+    jc .end                     ; the end, or a read that failed
     push cx
     call stm_take
     pop cx
     jmp short .f
+.end:
+%ifdef MOD_CACHE
+    cmp ax, FERR_NOENT          ; the end of the folder is an answer; a read
+    je .ret                     ; that failed leaves a SHORT list, which the
+    CSDO mov byte [CSEG stm_kok], 0 ; next press scans again (SPEC.md 110.12.2)
+%endif
 .ret:
     ret
 
@@ -361,6 +367,7 @@ stm_scanvol:
 stm_gohome:
     mov al, [cs:stm_vol]
     xor bx, bx
+    CLU_HI0                     ; the root's high word too (SPEC.md 19.12.3)
     call COLD_SEG:dskf_dsk_goto
     jc .r
     mov si, stm_s_dir
@@ -369,7 +376,12 @@ stm_gohome:
     jc .r
     test al, 0x10
     jz .no                      ; a FILE of that name is not the folder
+%ifdef OS88_FAT32
+    mov ax, bx                  ; BX:[dsk_ch], the stat's cluster: a folder
+    CLU_TAX                     ; at k*10000h is not cluster 0 (19.12.3)
+%else
     or bx, bx
+%endif
     jz .no
     mov al, [cs:stm_vol]
     call COLD_SEG:dskf_dsk_goto
@@ -382,19 +394,26 @@ stm_gohome:
 ; stm_take - stm_find holds one entry: list it if it is a .O88 whose clear
 ; prefix carries a valid card and whose name is not listed yet.
 ; clobbers AX, BX, CX, DX, SI, DI, BP, ES
+;
+; ITS REFUSALS ARE JUMPS TO THE NEAREST `ret` (driver size pass 2): stm_scanvol
+; reads nothing back, flags included, and the one at the routine's end was
+; out of a short jump's reach from all of them - eight `jcc` / `jmp` pairs.
+; The first few take stm_gohome's, the bytes before this one; the rest the
+; no-room path's, which is the middle of this one
 stm_take:
+.out equ stm_gohome.r
     test byte [cs:stm_find+13], 0x10
-    jnz .no                     ; a folder
+    jnz .out                    ; a folder
     mov si, stm_find
 .dot:
     mov al, [cs:si]
     or al, al
-    jz .no
+    jz .out
     inc si
     cmp al, '.'
     jne .dot
     cmp word [cs:si], 'O8'
-    jne .no
+    jne .out
     cmp word [cs:si+2], '8'     ; '8', then the NUL
     jne .no
     call stm_dup
@@ -435,7 +454,8 @@ stm_take:
     cmp byte [cs:stm_n], STM_MAX
     jb .room
     CSDO mov byte [CSEG stm_over], 1 ; a real App with no room: left out,
-    ret                         ; and the hint row says so
+.no:                            ; and the hint row says so - and every
+    ret                         ; refusal above this is a jump to a `ret`
 .room:
     mov al, [cs:stm_n]
     call stm_ent                ; CS:DI = the next entry
@@ -469,7 +489,6 @@ stm_take:
     mov byte [CSEG di-STM_C_SIZE+STM_C_PIC-1], 0  ; ...and the description
     inc byte [CSEG stm_n]
     CSDO_OFF
-.no:
     ret
 
 ; stm_cpy - CX bytes from ES:SI to CS:DI; SI, DI past them. clobbers AL, CX
@@ -1256,8 +1275,7 @@ stm_c_item:
 .t:
     xor dl, dl
     test byte [cs:bx+SL_FLAGS], SF_DIS
-    jz .live
-    jmp stm_greytext
+    jnz stm_greytext            ; (one jcc: kernel size pass 21, -2)
 .live:
     jmp stm_text
 

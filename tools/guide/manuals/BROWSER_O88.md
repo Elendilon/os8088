@@ -5,8 +5,21 @@ disk or fetches them over the network, and shows them with headings, lists,
 bold, italic and underlined text, tables and simple forms. Links are
 underlined: click one to follow it.
 
-It does not show pictures, colours or styles. A picture appears as its
-description, if the page gives one. It cannot open secure (`https`) sites by
+Body text is set in Times, as the browsers of the period set it, with
+larger and smaller letters where the page asks for them. On a colour screen
+(VGA or EGA) a page shows its own colours: its background, its text and the
+ground of its table cells. Tables are drawn with a bevelled grid, or none,
+and take the widths the page gives them, and text runs beside a picture
+placed at the left.
+
+Pictures are fetched after the page and drawn in it, in the colours the
+screen can show: GIF, PNG, JPEG, BMP, TIFF, PCX, TGA, ICO, IFF, MacPaint,
+PNM and XBM, up to 64 a page. A GIF appears as it arrives, and an animated
+one plays while it is in view. Other pictures, a picture file of 192 KB or
+more, and an animation of more than 60,000 bytes appear as a box of their
+size, with their description inside if the page gives one. Right-click a picture and choose Save Image As to keep its
+file. A picture that is a map takes you to the place you click on it. A picture that is a link can be clicked anywhere in its box.
+It cannot open secure (`https`) sites by
 itself, because the encryption they use would take minutes on this machine.
 The os8088 web proxy, running on a modern computer, does that work for it.
 
@@ -49,7 +62,7 @@ page. Then these keys move through it:
 | `Ctrl+D` | Bookmark the page, or remove its bookmark |
 | `Ctrl+U` | View the page's source |
 
-**Help > Keyboard Shortcuts...** lists them.
+**Options > Keyboard Shortcuts...** lists them.
 
 The scroll bar on the right works with the mouse: click its arrows, click
 above or below the thumb to move a window at a time, or drag the thumb.
@@ -75,7 +88,7 @@ the `http://`, and you may add a port number after the name, as in
 
 The Browser follows a link from a page on a disk only if the link is a full
 `http://` address. A link that only makes sense next to the page on its
-server answers **Relative link: this page has no server**.
+server answers **Link has no server**.
 
 ![An address typed on a machine with no network driver loaded.](shot:browser-nolink){full}
 
@@ -138,7 +151,9 @@ A link to something the Browser cannot show as a page, such as a text file, a
 picture or an archive, opens the **Downloads** window instead of a page. It
 asks where to save the file, then shows the file's name and address, how much
 has arrived, a progress bar, the speed and the time left. **Cancel** stops the
-transfer and removes the part that arrived. When the file is complete, **Close**
+transfer and removes the part that arrived. A file already saved under the
+same name is replaced only when the new one is complete, so a cancelled or
+failed transfer leaves it as it was. When the file is complete, **Close**
 closes the window and the file stays where you saved it. **File > Downloads**
 opens the window again.
 
@@ -155,7 +170,9 @@ opens the window again.
 | Go > Reload | Fetch the page again, like the Reload button |
 | History | The last eight pages you visited. Pick one to go back to it |
 | Bookmarks | Your saved pages. Pick one to go there |
-| Help > Keyboard Shortcuts... | The keys the Browser answers to |
+| Options > Keyboard Shortcuts... | The keys the Browser answers to |
+| Options > [x] Images, Images on Click, Animations, Colors, Fonts, Tables, Underline Links, Cookies, Cache | Turn each on or off; saved in SYSTEM/APPDATA/BROWSER.CFG, and the page is laid out again |
+| Options > Set Home Page | The page in the address bar opens when the Browser starts with no document |
 | Browser > About Browser | Who made it |
 | Browser > Close | Close this Browser |
 
@@ -216,13 +233,29 @@ The toolbar says **Saved**, or **Save failed**. With no page loaded it says
 
 ## Good to know
 
-- A long page is kept for as long as the machine has memory to spare, and
-  then cut off, with **Page truncated** in the toolbar. Past 400 links it says
+- A long page is kept for as long as the machine has memory to spare,
+  expanded memory (EMS) included when the machine has a board, and then cut
+  off, with **Page truncated** in the toolbar. So is a page whose connection
+  breaks, or that ends short of the length its server announced. Past 400 links it says
   **Links limited**. A table shows at most eight columns, and a page at most
   eight forms.
+- Pictures are kept in memory while their page is shown, in expanded memory
+  (EMS) too when the machine has a board, and then in a file in the
+  `SYSTEM/APPDATA/BRCACHE` folder of the Browser's disk. A picture there is
+  no room for keeps its box and description. Up to four animated pictures a
+  page stay in memory so that they keep playing; one is stopped on the frame
+  it shows only when memory is too short for anything else.
+- When the Browser runs from a hard disk, that folder also keeps the
+  pictures of the last eight pages you visited. **Back**, **Fwd** and the
+  **History** menu show them again at once, without fetching them. **Reload**
+  and an address typed in the bar ask the server whether a picture has
+  changed, and fetch it only if it has. On a floppy only the page you are
+  reading is kept. Closing the Browser empties the folder.
 - An address can be up to 159 characters long. A longer one answers **URL
   too long**.
 - The Browser follows up to three redirects from a server. More answer **Too
   many redirects**.
-- Pages made of frames are joined into one page, frame after frame.
+- A page made of frames is shown as one page: its frames side by side or
+  one under another, each as wide as the page asks, and each in its own
+  colours. The frames scroll together, with the page's scroll bar.
 - If a fetch fails, open the page you want again.

@@ -18,7 +18,7 @@
 ; REDLINE use: a TEXT FILE, numbered so no run overwrites another. Started
 ; from a link whose parameter is AUTO (the debug disk's \AUTOSTRT\SNDDIAG.LNK)
 ; the program saves SOUNDAn.TXT after the play test and SOUNDBn.TXT after
-; the lab - two files on the input debug disk's precedent (SPEC.md 129.12): a
+; the lab - two files on the input debug disk's precedent (SPEC.md 136.12): a
 ; machine that hangs in the lab still leaves the A file. S saves SOUNDSn.TXT
 ; at any time. Each holds every page as text and the raw samples behind them.
 ;
@@ -278,7 +278,7 @@ sl_start:
     test ah, SLN_AUTO               ; the DSP's version, not the driver's
     jz .na                          ; regime: on a machine whose 8237 cannot
     cmp byte [sd_rec+SDG_O_VERHI], 2    ; wrap the driver plays single-cycle
-    jb .skip                        ; (SPEC.md 34.5.8), and the lab is how
+    jb .skip                        ; (SPEC.md 34.5.9), and the lab is how
                                     ; that is SEEN
 .na:
     test ah, SLN_HISP

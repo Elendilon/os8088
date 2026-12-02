@@ -65,6 +65,119 @@ def say(*a):
     sys.stdout.flush()
 
 
+LN_SIZE, LNF_IROW = 10, 8
+
+
+def bss_offset(name, image):
+    """A Browser BSS symbol's offset past the image, out of build/browser.map."""
+    with open(os88build.at("build/browser.map"), encoding="ascii") as f:
+        for line in f:
+            fields = line.split()
+            if len(fields) >= 3 and fields[-1] == name:
+                return int(fields[0], 16) - image
+    sys.exit("brtest: %s is missing from build/browser.map" % name)
+
+
+def image_rows(m, win):
+    """SPEC.md 71.25 on IMAGES.HTM, read out of the guest's line table.
+
+    Every continuation row (LNF_IROW) must name, by its signed LN_X, a text
+    row that is not one itself, carry an EMPTY span at that row's start
+    (above it) or end (below it), and the line table must hold as many of
+    them as tools/htmsim.py's reference layout does at the same width."""
+    import htmsim
+    fails = []
+    rec = m.read(S("wm_wins") + win * dispcp.WIN_SIZE, dispcp.WIN_SIZE)
+    pseg = rec[os88geom.W_SEG] | (rec[os88geom.W_SEG + 1] << 8)
+    image = os.path.getsize(os88build.at("build/browser.bin"))
+
+    def word(off):
+        raw = m.readseg(pseg, image + off, 2)
+        return raw[0] | (raw[1] << 8)
+
+    # The layout is laid out AGAIN as each picture's size arrives, so the
+    # first nonzero count can be an early one: wait for it to hold still
+    seen = [0, 0]
+    # ...AND NO PART IS STILL OWED (1.8): a layout that met a table, a colour
+    # or a tall heading laid it out inline and wants part 7 or 8, which the UI
+    # task reads off the floppy - seconds of a 4.77MHz machine, during which
+    # the count holds perfectly still at the INLINE answer. Five equal reads
+    # are microseconds of guest time on the guest-clock harness
+    owed = [bss_offset(n, image) for n in ("br_tbw", "br_cwant", "br_fwant")]
+    # A flag of 2 is ASKED, not answered: br_fnwake sets it BEFORE the
+    # synchronous read, so it is owed until the part's binding is in. 2 with
+    # no binding is a refusal's resting state too, so one that outlasts any
+    # floppy read is reported rather than waited out (br_tbok is a byte)
+    bound = [(bss_offset("br_fwant", image), bss_offset("br_fnseg", image),
+              0xFFFF),
+             (bss_offset("br_tbw", image), bss_offset("br_tbok", image), 0xFF)]
+    asked = [None, False]           # cycles the unbound ask was first seen
+
+    def held(_m):
+        n = word(38)
+        if any(word(o) & 0xFF == 1 for o in owed):
+            n = 0
+        elif any(word(f) & 0xFF == 2 and not word(b) & k for f, b, k in bound):
+            n, c = 0, int(_m.status().get("cycles", 0))
+            asked[0] = c if asked[0] is None else asked[0]
+            if (c - asked[0]) / os88marty.GUEST_HZ > 20:
+                asked[1] = True
+                return True
+        else:
+            asked[0] = None
+        seen[1] = seen[1] + 1 if n and n == seen[0] else 0
+        seen[0] = n
+        return seen[1] >= 5
+    os88marty.until(m, held, "the image page's layout to hold still",
+                    limit=90)
+    if asked[1]:
+        return ["part 7 refused: a font or table ask still had no binding "
+                "after 20 guest seconds"]
+    cols, nlines = word(10), word(38)
+    lseg = word(bss_offset("br_lseg", image))
+    raw = m.readseg(lseg, 0, nlines * LN_SIZE)
+    recs = []
+    for i in range(nlines):
+        r = raw[i * LN_SIZE:(i + 1) * LN_SIZE]
+        recs.append((int.from_bytes(r[0:4], "little"),
+                     int.from_bytes(r[4:8], "little"), r[8], r[9]))
+    if os.environ.get("BRIMDUMP"):
+        for i, (ofs, end, x, fl) in enumerate(recs):
+            say("  ln %2d ofs %5d end %5d x %3d fl %02x" % (i, ofs, end, x, fl))
+    irows = 0
+    for i, (ofs, end, x, fl) in enumerate(recs):
+        if not fl & LNF_IROW:
+            continue
+        d = x - 256 if x >= 128 else x
+        t = i + d
+        if 0 <= t < nlines and recs[t][2] & 0x80 and d == -1:
+            continue    # a TALL line's second row (SPEC.md 71.35), with Fonts
+                        # on: a heading's, not a picture's, and htmsim has none
+        irows += 1
+        if fl != LNF_IROW or d == 0 or not 0 <= t < nlines:
+            fails.append("line %d: a continuation row naming line %d" % (i, t))
+            continue
+        tofs, tend, _, tfl = recs[t]
+        want = tofs if d > 0 else tend
+        if tfl & LNF_IROW:
+            fails.append("line %d names line %d, itself a continuation"
+                         % (i, t))
+        elif ofs != end or ofs != want:
+            fails.append("line %d: span %d..%d, want empty at %d"
+                         % (i, ofs, end, want))
+    ops, _ = htmsim.parse(open(os88build.at("tests/htm/images.htm"),
+                               "rb").read())
+    ops, _, _, _ = htmsim.simplify(ops)
+    model = sum(1 for line in htmsim.layout(ops, cols)
+                if line.kind == "irow")
+    say("image rows: %d continuation rows of %d lines at %d cols "
+        "(htmsim: %d)" % (irows, nlines, cols, model))
+    if irows != model:
+        fails.append("%d continuation rows, the reference layout has %d"
+                     % (irows, model))
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", default="cga", choices=sorted(MACHINE))
@@ -133,6 +246,9 @@ def main():
                 fails.append("line arena did not grow enough for its records")
             if b"END OF 3000 LINE ARENA TEST" not in doc:
                 fails.append("the local formatted stream lost its final sentinel")
+
+        if args.page.upper() == "IMAGES.HTM":
+            fails += image_rows(m, wins2[-1])
 
         # --- 1: it has to have DRAWN something -------------------------------
         # Without this the comparison below passes on a blank window: two

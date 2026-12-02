@@ -457,6 +457,7 @@ hb_probe_x:
     call COLD_SEG:drvf_drv_vol_bank
     mov dl, al
     xor ax, ax                  ; the root
+    CLU_HI0                     ; ...and its high word (SPEC.md 19.12.3)
     call COLD_SEG:dkf_dsk_chdir_q
     jc .back
     mov si, hb_s_ptr
@@ -543,7 +544,40 @@ hb_probe_x:
 .ret:
     mov al, HBP_P2              ; a P1 (still 1: early) that did not settle it
     cmp byte [hb_down], 1       ; leaves P2 to ask - a deferral, a refusal
+%ifdef MOD_CACHE
+    jne .p2                     ; (P2 then finds nothing), no fixed volume yet
+    ; --- ...AND A P1 LEAVES NO KEPT IMAGE BEHIND (jggonz/os8088#370) --------
+    ; A P1 that read HIBER.DRV and did not resume dropped it, and under
+    ; MOD_CACHE a drop KEEPS the image (mod_drop): MODR_SEG still names it.
+    ; drv_boot's pass 1 is next, and XMEM.DRV's COLDHMA.SYS refuses to put
+    ; `.cold` in the HMA while ANY mod_tab row is non-zero (osrom.asm's
+    ; `.held`) - rightly, since a kept image re-adopted later skips
+    ; mod_cfix and would still name `.cold`'s RAM. So `.cold` stayed in RAM,
+    ; and P2 met an image whose head says FF (hbm_ptrfix_set) on a boot that
+    ; says 08: 'Hibernation: other build', both files deleted - every resume
+    ; on every machine with an HMA that boots from the image's own disk. The
+    ; image is EVICTED here instead, as mem_shed_one would: the naming word
+    ; zeroed (its mem_rr_tab row then matches nothing) and the record freed
+    ; under its kept tag. Its slots already read mod_gone (mod_drop's
+    ; mod_disarm). `.boot3`, so not a resident byte; tests/hdhiber.py
+    push bx
+    push dx
+    xor dx, dx
+    xchg dx, [mod_tab + MOD_HIBER * MODR_SIZE + MODR_SEG]
+    or dx, dx
+    jz .nokept                  ; never read, or freed outright by the drop
+    mov bx, MEM_P_MOD + MOD_HIBER * MODR_SIZE / 2  ; mod_drop's kept tag
+    mov bp, mem_free_x          ; (wm_cbd: kmain_o holds nothing in BP)
+    call COLD_SEG:wm_cbd
+.nokept:
+    pop dx
+    pop bx
+    mov al, HBP_P2
+    jmp short .st
+.p2:
+%else
     je .st                      ; (P2 then finds nothing), no fixed volume yet
+%endif
     mov al, HBP_DONE            ; ...and after P2, or once settled, nothing is
 .st:                            ; left to ask
     mov [hb_down], al
@@ -676,6 +710,15 @@ hb_pick1:                       ; is volume BL one? out: CF = 0 and AL = BL
     jz .no
     cmp ah, DVK_FILE
     je .no
+%ifdef OS88_FAT32
+    push cx                     ; NOR A FAT32 ONE (SPEC.md 19.12.9): passed
+    mov cl, bl                  ; over HERE, so the item, the probe and the
+    mov ch, 1                   ; DOS handoff all go on to the next fixed
+    shl ch, cl                  ; volume; hbm_root's test stays the backstop
+    test [dsk_f32mask], ch      ; for a volume this bit has not seen mounted
+    pop cx
+    jnz .no
+%endif
     mov al, bl
     CLC_OR_STC .no              ; CF = 0 AL = BL, or (.no) CF = 1
     ret
@@ -1033,6 +1076,33 @@ hbm_knk_n   equ $ - hbm_knk
 ; --- what the far entry does.
 hbm_kd:     call KERNEL_SEG:cw_mem_disp     ; BP = a .text body
             ret
+
+; -----------------------------------------------------------------------------
+; hbm_findimg - find HIBERNAT.IMG in the volume standing now
+; out: CF = 0 with BX = its first cluster and DX:CX = its size;
+;      CF = 1 = there is no such file
+; clobbers: AX, BX, CX, DX (the outputs)
+;
+; **BY NAME OFF THE DIRECTORY, not out of the global listing** (SPEC.md 18.4).
+; It was `dsk_find_name_x` then `dsk_get_dir_x` - two thunked far calls to
+; reach a staged entry from which its three callers took exactly two things,
+; the first cluster at +18 and the size at +20. `dskw_stat_x` answers both in
+; REGISTERS off a directory walk, so this is one far call instead of two and
+; the entry is never staged at all.
+;
+; It is also what takes hibernate out of the global snapshot's consumer list
+; (docs/plans/LISTING-HOME-PLAN.md): a resume runs with no Disk window in
+; existence, so it was the reader that no window's cache could ever serve.
+; The walk it pays for instead is noise beside writing a whole memory image.
+;
+; IT FALLS INTO hbm_cb, which is why it lives here among the doors (driver
+; size pass 2, kmod's queue): the far call's own `ret` is its answer, where
+; a `call hbm_cb` and a `ret` of its own stood
+; -----------------------------------------------------------------------------
+hbm_findimg:
+    call hbm_nimg               ; SI = the name - this build has ONE, and the
+    mov bp, dskw_stat_x         ; extension is stamped on (SPEC.md 87.3); CF,
+                                ; BX and DX:CX are all the stat's answer
 hbm_cb:     call COLD_SEG:wm_cbd            ; BP = a .cold body
             ret
 hbm_vbn:    call COLD_SEG:drvf_drv_vol_bank
@@ -1545,34 +1615,19 @@ hbm_root:
     push dx
     mov dl, [hb_vol]
     xor ax, ax                  ; the root: both files live in it (87.3)
+    CLU_HI0
     mov bp, dsk_chdir_x         ; ...through the one far entry (SPEC.md 2.6)
     call hbm_cb         
+%ifdef OS88_FAT32
+    jc .r
+    cmp byte [dsk_fattype], 2   ; NOT ON FAT32: the image's records are
+    clc                         ; cluster words (SPEC.md 19.12.9)
+    jne .r
+    stc
+.r:
+%endif
     pop dx                      ; ...and a pop does not touch the chdir's CF
     ret
-
-; -----------------------------------------------------------------------------
-; hbm_findimg - find HIBERNAT.IMG in the volume standing now
-; out: CF = 0 with BX = its first cluster and DX:CX = its size;
-;      CF = 1 = there is no such file
-; clobbers: AX, BX, CX, DX (the outputs)
-;
-; **BY NAME OFF THE DIRECTORY, not out of the global listing** (SPEC.md 18.4).
-; It was `dsk_find_name_x` then `dsk_get_dir_x` - two thunked far calls to
-; reach a staged entry from which its three callers took exactly two things,
-; the first cluster at +18 and the size at +20. `dskw_stat_x` answers both in
-; REGISTERS off a directory walk, so this is one far call instead of two and
-; the entry is never staged at all.
-;
-; It is also what takes hibernate out of the global snapshot's consumer list
-; (docs/plans/LISTING-HOME-PLAN.md): a resume runs with no Disk window in
-; existence, so it was the reader that no window's cache could ever serve.
-; The walk it pays for instead is noise beside writing a whole memory image.
-; -----------------------------------------------------------------------------
-hbm_findimg:
-    call hbm_nimg               ; SI = the name - this build has ONE, and the
-    mov bp, dskw_stat_x         ; extension is stamped on (SPEC.md 87.3)
-    call hbm_cb         
-    ret                         ; CF, BX and DX:CX are all its answer
 
 ; -----------------------------------------------------------------------------
 ; hbm_forget - delete the pointer and the image (SPEC.md 87.6 step 5, and
@@ -1776,7 +1831,18 @@ hbm_geom:
     mov [hb_spt], dx
     mov dx, [dsk_boothds]
     mov [hb_heads], dx
-    jmp short .check
+.check:                         ; (the BIOS arm falls in, and the driver arm
+    mov ax, [hb_spt]            ; is laid after the exit: driver size pass
+    dec ax                      ; 2, so the first refusal reaches .no short)
+    cmp ax, 62                  ; 1..63 and 1..255 as ONE unsigned window
+    ja .no                      ; each: 0 wraps to 0xFFFF and is refused by
+    mov ax, [hb_heads]          ; the same `ja` the upper bound needs
+    dec ax
+    cmp ax, 254
+    ja .no
+    CLC_OR_STC .no              ; CF = 0, or (.no) CF = 1
+    pop bp
+    jmp hbm_ret6                ; pops neither touch CF
 .drv:
     cmp byte [bx+DV_KIND], DVK_DRV
     jne .no
@@ -1799,18 +1865,7 @@ hbm_geom:
     mov [hb_base + 2], cx
     mov [hb_spt], si
     mov [hb_heads], di
-.check:
-    mov ax, [hb_spt]            ; 1..63 and 1..255 as ONE unsigned window
-    dec ax                      ; each: 0 wraps to 0xFFFF and is refused by
-    cmp ax, 62                  ; the same `ja` the upper bound needs
-    ja .no
-    mov ax, [hb_heads]
-    dec ax
-    cmp ax, 254
-    ja .no
-    CLC_OR_STC .no              ; CF = 0, or (.no) CF = 1
-    pop bp
-    jmp hbm_ret6                ; pops neither touch CF
+    jmp short .check
 
 ; -----------------------------------------------------------------------------
 ; hbm_arm - the Hibernate button (SPEC.md 87.2, 87.4): the disk in [hb_vol]
@@ -3040,6 +3095,15 @@ hbm_dosrun:
     mov ax, DVK_FREE            ; AL = DVK_FREE, AH = unit 0, base 0
     cmp si, DVOL_MAX            ; this kernel may have FEWER rows than the
     jae .vput                   ; block has room for - kern_small's four -
+%ifdef OS88_FAT32
+    push cx                     ; A FAT32 VOLUME IS NO DOS DRIVE (O3, SPEC.md
+    mov cx, si                  ; 19.12.9): kern_dos's FAT code would misread
+    mov ch, 1                   ; it, so its row goes over as FREE
+    shl ch, cl
+    test [dsk_f32mask], ch
+    pop cx
+    jnz .vput
+%endif
                                 ; and the tail is FREE rather than absent
     cmp byte [bx+DV_KIND], DVK_BIOS
     je .vbios
@@ -3105,6 +3169,8 @@ hbm_dosrun:
     ; --- 2. stand where DOS.O88 is, and find it -----------------------------
     call hbm_vbn                        ; hbm_enter's first half: bank where
     mov ax, [cs:hbm_dosrec + KDH_DIR]   ; the user stands, then stand where
+    CLU_HI0                             ; (a WORD: DOS.O88 asked FILE_HERE,
+                                        ; whose far answer is 0FFFFh, 19.12.8)
     mov dl, [cs:hbm_dosrec + KDH_VOL]   ; DOS.O88 is - a FOLDER cluster, not
     mov bp, dsk_chdir_x                 ; hbm_root's zero, because a package
     call hbm_cb                         ; lives in APPS/ and not in the root
@@ -5353,6 +5419,8 @@ hbm_wake:
     ;     read in place, which is slower and never wrong. The same TIMED
     ;     pick, so the fastest candidate is still the one taken. Nothing is live across
     ;     it - every register below is reloaded before it is read.
+    mov al, KLC_SUSPEND
+    call far [KLFP+KL_CMD]      ; original face for repair; no load/drop
     FONT_PICK hbf               ; DX:BP = this machine's fastest table
 %ifdef KERN_MEGA
     MEGA_ISHI word [font_seg]   ; a POOL block is the heap copy too: kern_mega
@@ -5381,6 +5449,8 @@ hbm_wake:
     mov [font_seg], dx
     mov [font_base], bp
 .fdone:
+    mov al, KLC_REARM
+    call far [KLFP+KL_CMD]      ; refresh provider and current BIOS key state
 %endif
     mov byte [hb_mode], HB_M_GONE   ; before the close: app_close_win's hook
     call hbm_win                ; leaves a GONE window's image to the thunk
@@ -5438,7 +5508,12 @@ hbm_wake:
     call hbm_wakem              ; the KEPT rows woken, a refusal joining DX
 %endif
     push dx
-    KDOOR wm_paint_all
+%ifdef KERN_BIG
+    call hbg_kgo                ; the image's own hop (KGO_PAIR): rd_tab's word
+    dw wm_paint_all             ; for it went (kernel size pass 21, -2 resident)
+%else
+    KDOOR wm_paint_all          ; (kern_small keeps the word: desk.inc's .cold
+%endif                          ; site is the door too)
     ; 5. the busy pointer, then the two files spent and the drivers loaded.
     ; **THE CLOCK FROM THE FIRST FRAME** (SPEC.md 87.6 step 5): from here to
     ; step 6's gfx_unlock the machine takes no input - the deletes and every
@@ -5925,6 +6000,11 @@ kds_stub_end:
 %include "hbstub.inc"         ; ...and the stub's body, in THIS host's
                               ; `.modh` - the section is the includer's
 %ifdef KERN_MEGA
+; megados.inc's mega_dstubup names the park stub in the resident kernel as an
+; immediate (`add ax, mpk_stub`), assembled from this label in the same
+; build, so it follows the stub wherever it lands - a value that moves with
+; the module's layout (driver size pass 2's record, docs/plans/completed/dsp2/RECORD.md
+; 3; the MEGADIAG arms put more code above it, which a fixed place refused)
 %include "megapark.inc"       ; ...and kern_mega's PARK stub, which the kernel
                               ; copies out of this image (kernel/megados.inc)
 %include "megares.inc"        ; ...and its STREAMING RESUME's stub and tail

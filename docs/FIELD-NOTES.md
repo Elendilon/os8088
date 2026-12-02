@@ -4400,7 +4400,7 @@ every `INPUTnnA.TXT` should show keys stored before the check, port 64h idle,
 and no aux byte waiting - and a PS/2 mouse other than the special one should
 be tried through a splitter.
 
-## 70. STPC 486 SBC, ESS ES1868: Sound Blaster PCM plays one ring and goes quiet while its IRQs run on (OPEN - mechanism found, fix landed, SPEC.md 34.5.8; awaiting the reporter's run of it)
+## 70. STPC 486 SBC, ESS ES1868: Sound Blaster PCM plays one ring and goes quiet while its IRQs run on (OPEN - mechanism found, fix landed, SPEC.md 34.5.9; awaiting the reporter's run of it)
 
 **The machine.** Entry 69's STPC 486 board, with an ISA ESS AudioDrive
 ES1868F card (a Dream SAM2695 General MIDI daughterboard on it). Sound
@@ -4456,7 +4456,7 @@ played the whole 2.4 s at the right rate** (53,706 bytes, 26 IRQs). The ESS
 controller registers are unremarkable (B8/B9 00: compatibility mode,
 single transfers).
 
-**The fix** (SPEC.md 34.5.8): `sbl_f_aiprobe`, attach-only, plays a 32-byte
+**The fix** (SPEC.md 34.5.9): `sbl_f_aiprobe`, attach-only, plays a 32-byte
 auto-init cycle once a load and looks for exactly this signature; found,
 `[sbl_auto]` is cleared and every stream takes the single-cycle path the
 SINGLE run proved. What the board loses with auto-init: rates above

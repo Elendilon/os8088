@@ -89,6 +89,9 @@ IDE_C_INITP  equ 0x91
 
 %include "hddabi.inc"
 %include "hdcom.inc"
+%if DRVV_ATTACH != 0 || DRVV_DETACH != 1
+  %error "hd_entry tells ATTACH from DETACH with one compare"
+%endif
 %include "cfg.inc"
 %include "hdtool.inc"
 %include "mount.inc"
@@ -111,13 +114,12 @@ IDE_C_INITP  equ 0x91
 hd_entry:
     cmp al, DRVV_DETACH
     je hd_detach
-    cmp al, DRVV_READY
-    je .ready
-    cmp al, DRVV_ATTACH         ; DRVV_TIER means nothing here: this driver
+    jb .attach                  ; DRVV_ATTACH, the one verb below DETACH
+    cmp al, DRVV_READY          ; DRVV_TIER means nothing here: this driver
     jne .refuse                 ; has one tier and its refusal changes
-    jmp hd_attach               ; nothing, which is the contract (51.2)
-.ready:
-    jmp hd_ready
+    jmp hd_ready                ; nothing, which is the contract (51.2)
+.attach:
+    jmp hd_attach
 .refuse:
     mov al, DRVE_HW             ; the reason, explicitly: attach's refusal may
     stc                         ; carry a DRVE_* now (SPEC.md 51.2), and this
@@ -311,6 +313,25 @@ hd_vol_row:
     ret
 
 ; -----------------------------------------------------------------------------
+; hd_xfer_rst - rung 0's retry: an int 13h failed, so reset the controller and
+;               spend an attempt (hd_xfer's and hd_xfer_ext's, one copy)
+; in:  AH = the failed call's status, BP = attempts left, DI = the device row
+; out: ZF = 1 when that was the last attempt; AX kept
+; clobbers: DL, flags
+; -----------------------------------------------------------------------------
+hd_xfer_rst:
+    push ax                     ; AH = the status, across the reset
+    mov ah, 0x00
+    mov dl, [di+HDD_BIOS]
+%ifdef INSTBENCH
+    inc word [hd_bn_rst]
+%endif
+    int 0x13
+    pop ax
+    dec bp
+    ret
+
+; -----------------------------------------------------------------------------
 ; hd_xfer - one transfer to a DEVICE, on whichever rung it is reached by
 ; in:  DI = the device row, [hd_lba], [hd_bcnt], [hd_bseg]:[hd_bofs], [hd_bop]
 ; out: CF = 0 and AL = 0 done; CF = 1 and AL = an int 13h status byte
@@ -340,7 +361,7 @@ hd_xfer:
     or si, si
     jz hd_xfer_ok
     call hd_chs
-    jc hd_xfer_fail4
+    jc hd_xfer_ext              ; past cylinder 1,023: the packet calls'
     call hd_bios_run            ; AX = sectors this one int 13h may carry
     jc hd_xfer_fail9            ; ...or none of them can: an unaligned buffer
     mov [hd_run], ax            ; whose next sector would straddle a DMA page,
@@ -364,19 +385,11 @@ hd_xfer:
 %endif                          ; install, which nothing else counts
     int 0x13
     jnc .next
-    push ax                     ; AH = the status, across the reset
-    mov ah, 0x00                ; reset the controller and try again
-    mov dl, [di+HDD_BIOS]
-%ifdef INSTBENCH
-    inc word [hd_bn_rst]
-%endif
-    int 0x13
-    pop ax
-    dec bp
+    call hd_xfer_rst            ; reset the controller and try again
     jnz .attempt
     mov al, ah
     jmp short hd_xfer_fail
-.next:
+.next:                          ; ...and hd_xfer_ext's, whose run ends here too
     mov cx, [hd_run]            ; hd_buf_step is per sector, and the LBA it
 .step:                          ; walks is what hd_chs reads next time round
     call hd_buf_step
@@ -403,6 +416,68 @@ hd_xfer_out:
     pop cx
     pop bx
     ret
+
+; -----------------------------------------------------------------------------
+; hd_xfer_ext - rung 0's run for a sector CHS cannot name: AH=42h/43h with a
+;               disk address packet (SPEC.md 52.1.6), reached by hd_xfer's
+;               jump and leaving by its labels
+;
+; Only on a row whose ROM said it has them (HDF_EBIOS, asked at attach and
+; never under kern_mega, whose reflection carries ES:BX and not DS:SI). THE
+; PACKET IS ON THE STACK, so the ROM reads it through DS = SS: our own segment
+; is the HMA's on a kern_big that put us there, and the stack is conventional
+; memory on every kernel that asks. The run is bounded the way a CHS one is -
+; a track's worth and the DMA page, hd_bios_run's - because a ROM that moves
+; sectors by DMA still has the 8237's page; a track's worth is 63 sectors at
+; most, which is a fine run for a disk past 8GB.
+; -----------------------------------------------------------------------------
+hd_xfer_ext:
+    test byte [di+HDD_FLAGS], HDF_EBIOS
+    jz hd_xfer_fail4
+    call OSAPI_CPU_INFO         ; NEVER IN PROTECTED MODE (SPEC.md 52.1.6),
+    test ah, CPU_F_PM           ; and it is asked HERE: a boot driver attaches
+    jnz hd_xfer_fail4           ; before mega_enter, so attach cannot know
+    xor ax, ax                  ; a whole track's worth for hd_bios_run: the
+    mov [hd_head], ax           ; packet has no track, only the page
+    inc ax
+    mov [hd_sec], ax
+    call hd_bios_run
+    jc hd_xfer_fail9
+    mov [hd_run], ax
+    mov bp, 3
+.attempt:
+    push si
+    xor ax, ax
+    push ax                     ; +12 the LBA's top 32 bits: none
+    push ax
+    push word [hd_lba+2]        ; +8  the LBA
+    push word [hd_lba]
+    push word [hd_bseg]         ; +4  the buffer, segment:offset
+    push word [hd_bofs]
+    push word [hd_run]          ; +2  sectors
+    mov al, 0x10
+    push ax                     ; +0  the packet's size, 16
+    mov si, sp
+    mov ax, 0x4200              ; AL = 0: no verify, which 43h reads too
+    add ah, [hd_bop]            ; 42h read, 43h write: hd_bop is 0 or 1
+    mov dl, [di+HDD_BIOS]
+%ifdef INSTBENCH
+    call hd_bn_hit
+%endif
+    push ds
+    push ss
+    pop ds                      ; DS:SI = the packet
+    int 0x13
+    pop ds
+    sbb cx, cx                  ; CX = -1 on the int 13h's CF, banked before
+    add sp, 16                  ; the ADD that takes the packet off moves it
+    pop si
+    jcxz hd_xfer.next           ; the run is done: hd_xfer's own walk of it
+    call hd_xfer_rst            ; reset and try again, CHS's own retry
+    jnz .attempt
+    mov al, ah
+    jmp short hd_xfer_fail
+
 
 ; -----------------------------------------------------------------------------
 ; hd_xfer_ide - rung 1's half of hd_xfer, reached by its jump and leaving by
@@ -440,25 +515,39 @@ hd_xfer_ide:
     jz hd_xfer_ok
     mov di, bp                  ; DI = the row again, for hd_chs
     call hd_chs                 ; the CHS of the run's FIRST sector
-    jc hd_xfer_fail4
-    cmp word [hd_head], 15      ; the task file has FOUR bits of head, and
-    ja hd_xfer_fail4            ; hd_chs is shared with the BIOS rung, which
+    jc .lba                     ; past the drive's own geometry
+    mov ch, [hd_head]
+    cmp ch, 15                  ; the task file has FOUR bits of head, and
+    jbe .sel                    ; hd_chs is shared with the BIOS rung, which
                                 ; legitimately carries 255 of them in DH. An
                                 ; IDE geometry that cannot be expressed is a
                                 ; refusal here, not a silent truncation into
                                 ; the drive-select bit (SPEC.md 52.1)
+.lba:                           ; LBA MODE, for a sector CHS cannot name and
+    test byte [di+HDD_FLAGS], HDF_LBA   ; only on a drive that said it takes
+    jnz .lbaok                  ; it (SPEC.md 52.1.5): to a drive that does
+.refuse:                        ; not, bit 6 is a different address. (Here
+    jmp hd_xfer_fail4           ; and not at .fail: both jumps stay short)
+.lbaok:
+    mov ch, [hd_lba+3]
+    cmp ch, 0x0F                ; 28 bits: the top four in the head nibble
+    ja .refuse
+    or ch, 0x40                 ; ...and bit 6, which says LBA
+    mov al, [hd_lba]            ; bits 0..7 where the sector goes, 8..23
+    mov [hd_sec], al            ; where the cylinder does: the registers
+    mov ax, [hd_lba+1]          ; below are written the same either way
+    mov [hd_cyl], ax
+.sel:
     mov cl, [di+HDD_UNIT]
-    mov ch, [hd_head]
     call hd_ide_select
     jc .fail
     mov ax, si                  ; the whole remainder in one command, up to
-    cmp ax, 255                 ; what the count register holds
-    jbe .n
+    test ah, ah                 ; what the count register holds: 256 and up
+    jz .n                       ; has a high byte, and only then is it cut
     mov ax, 255
 .n:
     mov [hd_run], ax
-    mov dx, bx
-    add dx, IDE_SCNT
+    lea dx, [bx+IDE_SCNT]
     out dx, al                  ; AL = the run: 1..255
     inc dx                      ; IDE_SNUM
     mov al, [hd_sec]
@@ -469,8 +558,7 @@ hd_xfer_ide:
     inc dx                      ; IDE_CYLH
     mov al, [hd_cyl+1]
     out dx, al
-    mov dx, bx
-    add dx, IDE_STAT
+    lea dx, [bx+IDE_STAT]
     mov al, IDE_C_READ
     cmp byte [hd_bop], 0
     je .cmd
@@ -705,8 +793,7 @@ HD_WAITN    equ 128
 hd_ide_wait:
     push cx
     push dx
-    mov dx, bx
-    add dx, IDE_STAT
+    lea dx, [bx+IDE_STAT]
     xor cx, cx
     mov ah, HD_WAITN            ; AH is this routine's to clobber (AX's output
 .poll:                          ; is AL)
@@ -736,8 +823,7 @@ hd_ide_wait:
 hd_ide_drq:
     push cx
     push dx
-    mov dx, bx
-    add dx, IDE_STAT
+    lea dx, [bx+IDE_STAT]
     xor cx, cx
     mov ah, HD_WAITN
 .poll:
@@ -762,18 +848,18 @@ hd_ide_drq:
 ; -----------------------------------------------------------------------------
 hd_ide_select:
     push dx
-    mov dx, bx
-    add dx, IDE_DRVH
+    lea dx, [bx+IDE_DRVH]
     mov al, 0xA0                ; the two bits ATA-1 pins high...
     test cl, 1
     jz .d0
     mov al, 0xB0                ; ...and the drive in bit 4
 .d0:
     mov ah, ch
-    and ah, 0x0F                ; ...and the head in bits 0..3. MASKED: head 16
-    or al, ah                   ; would set bit 4 and address the OTHER drive on
-    out dx, al                  ; the channel, and head 64 would set LBA mode.
-                                ; hd_chs refuses such a geometry before we get
+    and ah, 0x4F                ; ...and the head in bits 0..3, or LBA mode's
+    or al, ah                   ; bit 6 and its top four bits (SPEC.md 52.1.5).
+    out dx, al                  ; MASKED: head 16 would set bit 4 and address
+                                ; the OTHER drive on the channel. hd_chs and
+                                ; hd_xfer_ide refuse such a head before we get
                                 ; here - this is the last line, not the only one
     pop dx
     jmp short hd_ide_wait
@@ -833,12 +919,10 @@ hd_ide_setparams:
     and ch, 0x0F
     call hd_ide_select
     jc .out
-    mov dx, bx
-    add dx, IDE_SCNT
+    lea dx, [bx+IDE_SCNT]
     mov al, [di+HDD_SPT]
     out dx, al
-    mov dx, bx
-    add dx, IDE_STAT
+    lea dx, [bx+IDE_STAT]
     mov al, IDE_C_INITP
     out dx, al
     call hd_ide_wait
@@ -883,7 +967,10 @@ hd_bn_rst:   dw 0               ; ...and controller resets, which are retries
                                 ; hd_idbuf is in hd_mbr's 512 bytes, with the
                                 ; probe that fills it (SPEC.md 52.13.6)
 
-hd_pslot:    db 0               ; the partition hd_mount is working on
+hd_xslot:    db 0               ; the extended partition's primary slot, 0FFh
+                                ; = none (SPEC.md 52.4.1). Its base, length
+                                ; and the record being read are the walk's
+                                ; own, on the stack (hd_mount_chain)
 hd_wantmnt:  db 0               ; bit n = mount device n at DRVV_READY: it
                                 ; was mounted last session, or the probe
                                 ; just found it (SPEC.md 52.6.1)
@@ -964,7 +1051,8 @@ hd_svc_end:                     ; ...AND STOPS HERE, its length in the header
 ; out: CF = 0 yes - the BIOS reported it and this unit gets no row of its own,
 ;      and that BIOS row is now SPENT: ZF = 1 and DI = the row to pair it
 ;      with, or ZF = 0 and no pairing (AMBIGUOUS, or more heads than a task
-;      file has); CF = 1 no
+;      file has); CF = 1 no, and AL = how many BIOS rows no unit has spent
+;      have its sectors per track (0 = HDF_XCYL, SPEC.md 52.1.5)
 ; clobbers: AX, CX, DX, DI, flags (BX, the base port, is kept)
 ;
 ; The key is the GEOMETRY, because it is the only thing the two rungs both
@@ -1000,7 +1088,8 @@ hd_svc_end:                     ; ...AND STOPS HERE, its length in the header
 hd_at_dup:
     push si
     xor si, si                  ; SI = the first unspent match, 0 = none
-    xor ch, ch                  ; CH = how many OTHER rows match
+    xor cx, cx                  ; CH = how many OTHER rows match, CL = how
+                                ; many UNSPENT rows share its sectors/track
     mov dx, 0x0100              ; DL = the row index, DH = its bit in [hd_dupd]
 .scan:
     cmp dl, [hd_ndev]
@@ -1009,11 +1098,15 @@ hd_at_dup:
     call hd_dev_row
     cmp byte [di+HDD_KIND], HDK_BIOS
     jne .next
+    mov ax, [hd_idbuf + 6*2]    ; word 6: sectors per track - FIRST, because
+    cmp ax, [di+HDD_SPT]        ; it is the past-1,024 question's key as well
+    jne .next                   ; (SPEC.md 52.1.5): a BIOS that TRANSLATES a
+    test [hd_dupd], dh          ; big drive keeps its sectors per track, so
+    jnz .spent                  ; an unspent row that has this drive's could
+    inc cx                      ; be this drive, translated. CL counts them
+.spent:                         ; for hd_at_channel's HDF_XCYL
     mov ax, [hd_idbuf + 3*2]    ; word 3: heads
     cmp ax, [di+HDD_HEADS]
-    jne .next
-    mov ax, [hd_idbuf + 6*2]    ; word 6: sectors per track
-    cmp ax, [di+HDD_SPT]
     jne .next
     mov ax, [hd_idbuf + 1*2]    ; word 1: cylinders - the BIOS may report
     cmp [di+HDD_CYL], ax        ; fewer, never more
@@ -1035,6 +1128,7 @@ hd_at_dup:
     shl dh, 1
     jmp short .scan
 .end:
+    mov al, cl                  ; AL = CL, for a drive that gets a row
     mov di, si
     cmp si, 1                   ; CF = 1: no row matched
     jc .out
@@ -1134,6 +1228,63 @@ hd_twins:
     inc ax
     jmp .row
 .out:
+    ret
+
+; -----------------------------------------------------------------------------
+; hd_at_ident - IDENTIFY DEVICE: the three words the probe reads, into hd_idbuf
+; in:  BX = base, CL = drive 0/1
+; out: CF = 0 and hd_idbuf holds words 0..6 and 49; CF = 1 = no such drive
+; clobbers: AX, CX, DX, DI, ES, flags
+;
+; A drive that predates ATA-1 answers ABRT here, and that is not a failure -
+; it is exactly the machine the page's manual geometry exists for. It is
+; refused as a DEVICE, though: without IDENTIFY there is nothing to tell us a
+; drive is even present, and inventing one would put a row on the page for a
+; controller that is not there.
+;
+; ALL 256 WORDS ARE STILL READ - the drive holds DRQ until the sector is
+; drained - and the 248 nobody looks at are read into AX and dropped, which
+; is what lets hd_idbuf be 16 bytes. ATTACH-ONLY, and out in the padding
+; before hd_mbr with hd_at_dup for the reason given there: the run that IS
+; hd_mbr is 512 bytes and no longer.
+; -----------------------------------------------------------------------------
+hd_at_ident:
+    mov ch, 0
+    call hd_ide_select
+    jc .no
+    cmp al, 0xFF                ; a floating bus reads as all ones
+    je .no
+    test al, IDE_ST_DRDY
+    jz .no
+    lea dx, [bx+IDE_STAT]
+    mov al, IDE_C_IDENT
+    out dx, al
+    call hd_ide_drq
+    jc .no
+    mov dx, bx                  ; IDE_DATA
+    push ds
+    pop es
+    mov di, hd_idbuf
+    mov cx, 7
+    cld
+    db 0xF3, 0x6D               ; REP INSW: 16-bit, and the reason this rung
+                                ; is gated on a 16-bit bus (SPEC.md 52.1) -
+                                ; so on a 286 and up, and a 186's string op
+                                ; is legal here as in hd_xfer_ide (52.1.2)
+    mov cl, 49 - 7              ; on to word 49, the capabilities (CH = 0
+.skip:                          ; after the REP, and after a LOOP below)...
+    in ax, dx
+    loop .skip
+    in ax, dx
+    stosw                       ; ...at hd_idbuf+14, DI following the insw:
+    mov cl, 256 - 50            ; bit 9 is LBA (SPEC.md 52.1.5)
+.drain:
+    in ax, dx
+    loop .drain
+    clc
+    ret
+.no:
+    stc
     ret
 
 %include "hdxms.inc"            ; the read straight into XMS (52.1.4): in
@@ -1270,7 +1421,19 @@ hd_at_bios:
     mov byte [di+HDD_KIND], HDK_BIOS
     mov [di+HDD_UNIT], bl
     mov [di+HDD_BIOS], bl       ; ...which is what rung 0 transfers ask by
-    jmp hd_at_geom              ; (in the run with us since kernel size pass 19)
+    call hd_at_geom             ; (in the run with us since kernel size pass 19)
+    mov ah, 0x41                ; THE PACKET CALLS (SPEC.md 52.1.6): what the
+                                ; ROM has, on every kernel - hd_xfer_ext is
+                                ; what refuses them in protected mode
+    mov dl, bl                  ; (the drive, still)
+    mov bx, 0x55AA
+    int 0x13
+    jc .out                     ; an XT ROM's 'bad command'
+    cmp bx, 0xAA55
+    jne .out
+    test cl, 1                  ; bit 0: the 42h/43h packet calls
+    jz .out
+    or byte [di+HDD_FLAGS], HDF_EBIOS
 .out:
     ret
 
@@ -1297,7 +1460,7 @@ hd_at_channel:
     mov [di+HDD_UNIT], cl       ; (hd_at_dup's ZF). Rung 0 asks HDD_BIOS for
     mov [di+HDD_BASE], bx       ; the drive, so HDD_UNIT is free to carry the
                                 ; IDE unit until then
-    jmp short .next
+    jmp short .lba              ; ...and the drive's LBA answer with them
 .new:
     call hd_at_new
     jc .full
@@ -1306,12 +1469,20 @@ hd_at_channel:
     mov byte [di+HDD_KIND], HDK_IDE
     mov [di+HDD_UNIT], cl
     mov [di+HDD_BASE], bx
+    or al, al                   ; PAST 1,024 CYLINDERS only when no BIOS row
+    jnz .xcyl                   ; the pairing left unspent has this drive's
+    or byte [di+HDD_FLAGS], HDF_XCYL    ; sectors per track (hd_at_dup's AL,
+.xcyl:                          ; SPEC.md 52.1.5) - hd_at_geom reads it
     mov cx, [hd_idbuf + 1*2]    ; word 1: cylinders
     mov dx, [hd_idbuf + 3*2]    ; word 3: heads
     mov ax, [hd_idbuf + 6*2]    ; word 6: sectors per track
     call hd_at_geom
     call hd_ide_setparams       ; tell the drive the geometry we will use -
                                 ; without it every read lands somewhere else
+.lba:
+    test byte [hd_idbuf + 7*2 + 1], 0x02  ; word 49, kept at word 7:
+    jz .next                    ; bit 9: LBA addressing (SPEC.md 52.1.5)
+    or byte [di+HDD_FLAGS], HDF_LBA
 .next:
     pop cx
     inc cx
@@ -1320,56 +1491,6 @@ hd_at_channel:
     ret
 .full:
     pop cx
-    ret
-
-; -----------------------------------------------------------------------------
-; hd_at_ident - IDENTIFY DEVICE: the three words the probe reads, into hd_idbuf
-; in:  BX = base, CL = drive 0/1
-; out: CF = 0 and hd_idbuf holds words 0..6; CF = 1 = no such drive
-; clobbers: AX, CX, DX, DI, ES, flags
-;
-; A drive that predates ATA-1 answers ABRT here, and that is not a failure -
-; it is exactly the machine the page's manual geometry exists for. It is
-; refused as a DEVICE, though: without IDENTIFY there is nothing to tell us a
-; drive is even present, and inventing one would put a row on the page for a
-; controller that is not there.
-;
-; ALL 256 WORDS ARE STILL READ - the drive holds DRQ until the sector is
-; drained - and the 249 nobody looks at are read into AX and dropped, which
-; is what lets hd_idbuf be 14 bytes.
-; -----------------------------------------------------------------------------
-hd_at_ident:
-    mov ch, 0
-    call hd_ide_select
-    jc .no
-    cmp al, 0xFF                ; a floating bus reads as all ones
-    je .no
-    test al, IDE_ST_DRDY
-    jz .no
-    mov dx, bx
-    add dx, IDE_STAT
-    mov al, IDE_C_IDENT
-    out dx, al
-    call hd_ide_drq
-    jc .no
-    mov dx, bx                  ; IDE_DATA
-    push ds
-    pop es
-    mov di, hd_idbuf
-    mov cx, 7
-    cld
-    db 0xF3, 0x6D               ; REP INSW: 16-bit, and the reason this rung
-                                ; is gated on a 16-bit bus (SPEC.md 52.1) -
-                                ; so on a 286 and up, and a 186's string op
-                                ; is legal here as in hd_xfer_ide (52.1.2)
-    mov cx, 256 - 7
-.drain:
-    in ax, dx
-    loop .drain
-    clc
-    ret
-.no:
-    stc
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1606,7 +1727,7 @@ hd_pcnt:     db 0               ; how many fixed disks the BIOS said it has
 hd_dupd:     db 0               ; bit n = rung 0's row n is the same drive as
                                 ; an IDE unit rung 1 has already seen, so it
                                 ; can pair with no other (hd_at_dup)
-hd_idbuf:    times 7 dw 0       ; IDENTIFY's words 0..6 (hd_at_ident)
+hd_idbuf:    times 8 dw 0       ; IDENTIFY's words 0..6, then 49 (hd_at_ident)
 hd_mbr_end:
 %if hd_attach != hd_mbr || hd_ready - hd_mbr < HDC_FBUF
   %error "hd_cfgbuf is hd_mbr's first bytes: only hd_attach may be under them"

@@ -1154,6 +1154,10 @@ dos_entry:
     call OSAPI_WM_CREATE            ; dos_size is GONE: it computed 90% of the
     jc .out                         ; desktop band with a mul and a div, and
     mov [dos_win], bx               ; the requirement is a COUNT of columns
+%ifndef KD_BACKEND
+    mov ax, 0x0100 | KBDV_RAW        ; SPEC.md 9.16.1: this instance keeps
+    call OSAPI_KEYBOARD             ; its guest BIOS/CP437 input, even when
+%endif                              ; a native layout is selected later.
     WIN_ONLYF                       ; THE WINDOW'S FURNITURE
     mov si, dos_menus               ; ...and the menu bar gains a Program menu
     call OSAPI_MENU_SET             ; (SPEC.md 96.32.3)
@@ -7666,11 +7670,14 @@ dos_con_pub:
 .settop:                            ; home can, and it markalls anyway
     mov [con_vtop], cx
 .mono:
-    call OSAPI_VIDEO                ; DH = bits per pixel, 4 or 1 - the PRIMARY's
-    cmp dh, 1                       ; (osapi_video's own contract), which on an
-    mov dh, 0                       ; extended desktop is the wrong question for
-    ja .colour                      ; the far display and is stated rather than
-    mov dh, 1                       ; hidden, exactly as te_layout states it
+    push si                         ; DH = bits per pixel, 4 or 1, of the
+    mov bx, [dos_win]               ; display THIS WINDOW is on (SPEC.md
+    call OSAPI_WM_DISPLAY           ; 39.16.4) - OSAPI_VIDEO is the primary's,
+    pop si                          ; and a console dragged onto a mono card
+    cmp dh, 1                       ; beside a colour one drew its colour band
+    mov dh, 0                       ; there (SPEC.md 96.33.1). BX is the
+    ja .colour                      ; caller's again at the pop below
+    mov dh, 1
 .colour:
     mov [con_mono], dh
     pop dx
@@ -15219,8 +15226,9 @@ dos_xms_move:
 ; A DOS program that wants the Sound Blaster wants to program it ITSELF -
 ; reset the DSP, set its own IRQ and DMA, own the card completely - and
 ; os8088's SOUND.DRV is in the way of that in three separate ways: it owns an
-; IRQ vector, it owns DMA channel 1, and its refill worker is TF_SERVICE, so
-; it KEEPS RUNNING inside the bracket by design (SPEC.md 53.2) and can feed
+; IRQ vector, it owns its DMA channel (1, or an ESS's 3 - SPEC.md 34.5.8),
+; and its refill worker is TF_SERVICE, so it KEEPS RUNNING inside the
+; bracket by design (SPEC.md 53.2) and can feed
 ; the DSP while the DOS program is resetting it.
 ;
 ; SPEC.md 51.11 is the door: one call, and every driver that owns hardware is

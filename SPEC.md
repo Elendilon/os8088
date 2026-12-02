@@ -1542,8 +1542,10 @@ figure beside each in `kernel.asm` is the count it was taken at, kern_big's /
 kern_small's; a target whose CALL sites fall to two on one build takes the
 plain far call there instead, through the `%define` block above the includes
 (`cw_snd_beep` on `kern_small`, `cw_wm_clip_test` on `kern_big`), and three is
-a wash. `ct_cw_font_run` stays at two on `kern_big` because its sites are
-mostly tail jumps, which a far call cannot replace for less.
+a wash. `ct_cw_font_run` went the same way on both builds: its one tail
+jump, `fm_brun`, makes the far call itself (kernel size pass 20 on
+`kern_small`, 21 on `kern_big`), which left `kern_big` one call site, the
+kernel arm's `UI_RUN`, and the trampoline's name is the far call there.
 
 ### 2.6.3 A kernel window's callbacks are `.cold` — no thunk per callback
 
@@ -1776,8 +1778,10 @@ sector nothing: unset, the `%ifdef` is not assembled.
 kernel image.** It is read into a heap claim when its feature is asked for,
 far-called through a table of entry pointers, and freed when the feature is
 finished. Both builds carry `CTRL.DRV`, the Control Panel (§31),
-`FORMAT.DRV`, the floppy formatter (§18.96), and `DISKOPS.DRV`, the disk cloner
-(§18.99). `kern_big` also carries `HIBER.DRV` (§87), the optional
+`FORMAT.DRV`, the floppy formatter (§18.96), `DISKOPS.DRV`, the disk cloner
+and the recursive folder removal (§18.99, §18.5.3), `SERIAL.DRV`, the serial
+service (§9.15), and `KEYBOARD.DRV`, optional input layouts and CP850 glyphs
+(§9.16). `kern_big` also carries `HIBER.DRV` (§87), the optional
 `DOCK.DRV`, advanced Dock behavior (§30.5), `EXTD.DRV`, the extended
 desktop's placement policy (§39.19.6), `WIN95.DRV`, the Windows theme's
 chrome (§76.14), `DESK.DRV`, the desk layer's verbs, hover edge, show
@@ -1798,10 +1802,9 @@ against 9,214, `HIBER.DRV` 4,814 against 5,489 and `FORMAT.DRV` 1,097 against
 four still give the 360KB disk five clusters. Every fetch decodes about 6KB,
 ~50 ms on the 8088, against the sectors it no longer reads.
 
-**A module's claim is its image rounded UP to whole KB** (`mem_bytes_kb_x`), and
-its own bss lives in that rounding's slack, asserted at assembly - so a byte
-moves the claim only where it crosses a KB, and that is the number a machine
-feels. The second size pass on the two biggest images took all four of their
+**A module's claim includes its image and BSS, rounded UP to512 bytes**
+(§50.2.1). A byte changes the allocation when it crosses that granule.
+The following whole-KB figures are historical: the second size pass on the two biggest images took all four of their
 claims down one: `CTRL.DRV` **12 → 11 KB** on `kern_big` (11,119 bytes and
 `cpc_buf`'s 131 of bss, against 11,649 with the buffer in the image) and
 **6 → 5 KB** on `kern_small` (4,363 against 5,347); `DISKOPS.DRV` **10 → 9 KB**
@@ -1883,13 +1886,14 @@ in the tree.
   bytes) allocated and never armed on each kernel, made an eighth entry a hard
   NASM error in whichever module grew, and could not be per-build because the
   host tool scraped it with a regex. Removing it was −36 bytes on `kern_big`
-  and −38 on `kern_small`. `MOD_MAX` is 12 on `kern_big` (ten images,
-  `MOD_SETS`, §2.8.7, and `MOD_KBM`, §2.8.8) and 7 on `kern_small`. BIG has
+  and −38 on `kern_small`. `MOD_MAX` is 13 on `kern_big` (eleven images,
+  `MOD_SETS`, §2.8.7, and `MOD_KBM`, §2.8.8) and 8 on `kern_small`. BIG has
   `MOD_HIBER` 3, `MOD_DOCK` 4, `MOD_EXT` 5, `MOD_WIN` 6, `MOD_DESK` 7
   (`DKD_NENT` 4, §11.103.10), `MOD_STIKM` 8 (`SMN_NENT` 2, §110.12),
-  `MOD_SER` 9 (`SERIAL.DRV`, §115), `MOD_SETS` 10 and `MOD_KBM` 11
-  (`KBM_NENT` 3); SMALL has `MOD_FCP` 3, `MOD_FDLG` 4, `MOD_SER` 5 and
-  `MOD_KBM` 6.
+  `MOD_SER` 9 (`SERIAL.DRV`, §115), `MOD_KEYBOARD` 10 (`KEYBOARD.DRV`,
+  `KL_NENT` 2, §9.16), `MOD_SETS` 11 and `MOD_KBM` 12 (`KBM_NENT` 3); SMALL
+  has `MOD_FCP` 3, `MOD_FDLG` 4, `MOD_SER` 5, `MOD_KEYBOARD` 6 and
+  `MOD_KBM` 7.
 - **`mod_fpr` indexes by `MOD_TAB_OFF` and not `mod_tab`, and that is an
   ASSEMBLER constraint rather than a taste.** An expression like
   `mod_fpt - mod_tab/2` is label arithmetic nasm 3 refuses outright
@@ -1910,7 +1914,8 @@ in the tree.
   of those zeros, and `MOD_H_IMG`, the module map and the directory size are
   all image + bss. `mod_need` claims the FILE through the paragraph door, to
   the granule (§50.2.1; the `MOD_MAX_KB` bound is taken on the bytes, before
-  the round-up), so the claim holds the bss with no figure of it in the
+  the round-up - 17KB since kern_mega's `CTRL.DRV` passed 16KB with
+  §26.8.6.1's `SX` writer, which moved the refusal and no claim), so the claim holds the bss with no figure of it in the
   kernel, and the read - or the ROM's copy (§2.10.5) - delivers it zeroed on
   every load. A packed module pays a handful of disk bytes for the zeros; a
   plain one (`kern_big`'s `CTRL.DRV`, §2.8.7) pays them in full. It replaced
@@ -2097,6 +2102,7 @@ words `mod_cfix` re-pointed at the load (the load's, not a use's).
 | `DESK.DRV` | `modj_scr`, ONE zero byte: it writes no byte of itself, and `MOD_H_SCR` = 0 is "freed" | - |
 | `STIKMENU.DRV` | `stm_cellx` to the end | every byte the menu writes but its KEPT SCAN: the geometry, the census, the band. The scan - `stm_kok`, `stm_kgen`, `stm_n`, `stm_over`, `stm_ents` - sits just BELOW the tail on purpose, so the drop keeps it (§110.12.2) |
 | `SERIAL.DRV` | the lease, its last 16 bytes: `srl_base` .. `srl_seen` | - (`srl_base` = 0 is "no lease"; `srl_open` writes every other cell before it sets `srl_base`, and `srl_body`, `srl_open` and now `srl_release` test it first - so `srl_owner` and `srl_div` lost their non-zero initialisers, and a `srl_release` with no lease no longer reaches `srl_close` with `srl_base` 0) |
+| `CPWIDE.DRV` | `.modvb`, 874 bytes: the Display page's filter labels (`cpv_tlab`), `cpw_dseg` (0 = not open) and the 848-byte working area (§135.5.1, zeroed again at every open) | - (`CPWIDE.DAT`, assembled into the image since driver size pass 2, is never written, §135.6) |
 
 **`CTRL.DRV`'s tail serves both rows, and the core zeroes its part itself.**
 The settings core's read stops at `MODS_SIZE` (§2.8.7), so on `MOD_SETS`'s
@@ -2204,8 +2210,8 @@ round is §2.8.3.2.
 its claim from first use to power-off, pinned - the bytes a module exists to
 give back - and nothing refuses it: the feature works and the heap is merely
 smaller. `DESK.DRV` shipped that way until §11.103.10's drop rule.
-`tests/unit/t_moddrop.py` (fast tier) reads every `mod_tab` row and fails the
-build unless the row's `MOD_*` reaches a `mod_drop` in kernel code, or
+`tests/unit/t_moddrop.py` (soak tier) reads every `mod_tab` row and fails the
+row unless the row's `MOD_*` reaches a `mod_drop` in kernel code, or
 `tests/moddrop.txt` says why that module is held until restart. The list
 turns one way and is empty today. `MOD_KBM`'s drop is the one a feature does
 not decide: it belongs to the first pointer that speaks (§2.8.8). **A drop
@@ -2360,6 +2366,11 @@ ignored"), and `cmz_jcur` sat 18 bytes from `DISKOPS.DRV`'s end - so on
 copy ran 4 bytes past its limit and took a #GP (`mega-czto`'s first
 Uncompress To... rebooted the machine). The helpers had been those 4 bytes.
 `kern_mega` pads the cursor to `FSEQ_XSIZE` (4 zero bytes, in the tail).
+**The over-read itself is gone since 2026-11-18**: `READ_SEQ` copies the
+run's 6 bytes in only when `+3` carries `FSEQF_RUN` (§18.4.8.3), after the
+Browser 1.8 review put the parts cursor at the end of a 65,023-byte package's
+bss and `kern_mega` faulted at its first part fetch. The pad stays; it costs
+4 bytes of tail and nothing resident.
 
 **What it cost** (`kernsize`, against `8ef75fa1`): `kern_mega` `.text` +8 -
 the `mem_pg_own` row's 6 and `dsk_rah_lim`'s 2 (§18.95.13 came with it) -
@@ -2751,7 +2762,7 @@ first.**
 |---|---|---:|
 | `.modc` | the header and the SETTINGS CORE: `modc_e_sc` and the `sc_m_*` gestures (§26.8.7), the SYSTEM.CFG writer (`CFG_DATA`/`CFG_SAVE cpc`, `cp_cfg_save`), `cp_flush_x`, `cp_flush_cfg`, `cp_toast`/`sc_m_say`, and the image's epilogue ladder | `MODS_SIZE` = 2,838 bytes, 6 sectors (with main's Color presets, at the `elendilon -> main` merge; kernel size pass 12 had it at 2,615, and 2,650 before) |
 | `.modu` | the panel: every page, `cp_flush_close_x`'s RTC half, `clockw.inc` and shutdown (§12.3.2) | the rest, 12,502 in all (`MODC_SIZE`) |
-| `.modcb` | the writer's file buffer, `cpc_buf` (`CFG_FBUF`, 159 bytes): BSS, as zeros at the file's end (§2.8.1) | 159 |
+| `.modcb` | BSS, as zeros at the file's end (§2.8.1): the Keyboard page's sample and pending pick, `cp_key_state` (26 bytes, §31.16), the writer's file buffer, `cpc_buf` (`CFG_FBUF`, 164 bytes with the `KL` key), and the scratch tail `cps_scr` .. `modcb_end` (22 bytes, §2.8.3) | `MODC_BSS` = 212 on `kern_big` |
 
 `.modu` is `follows=.modc vfollows=.modc align=1`, so the two halves are
 one image at one set of offsets, and the panel reaches the core with a near
@@ -2824,8 +2835,8 @@ in all**.
 
 #### 2.8.8 A row adopted from memory: `KBMOUSE`, the keyboard mouse's pointer half
 
-**One row has no file.** `MOD_KBM` (`kernel/mod.inc`, the last row: 11 on
-kern_big, kern_emu and kern_mega, 6 on kern_small, so `MOD_MAX` is 12 and 7)
+**One row has no file.** `MOD_KBM` (`kernel/mod.inc`, the last row: 12 on
+kern_big, kern_emu and kern_mega, 7 on kern_small, so `MOD_MAX` is 13 and 8)
 is the keyboard mouse's pointer half (§9.6.7): the direction table, the key
 test, the button, the right button, the step and paint, keypad 5's spend and
 the end-of-pass service - what only a machine with **no** pointer runs. Its
@@ -5631,6 +5642,7 @@ VIEW_KB       equ 1          ; a listing claim's floor (2, fixed, on
 | `kernel/disk.inc`   | BIOS int 13h floppy transfers (`disk_read`/`disk_write`), FAT12/16 mount + directory + chain walk (§18–19); and `dsk_ncopy`, the **counted DS:SI→DS:DI byte copy the whole `.cold` segment shares** — `diskw.inc`, `filecp.inc`, `files.inc` and `fdlg.inc` all call it, and it lives here because `disk.inc` is the first `.cold` `%include`, so every site is a backward near reference. It was the same seventeen bytes in four files. (Its NUL string compare, `dsk_streq`, was down to one caller and is written at it since kernel size pass 14.) Not to be confused with a NUL-stopping bounded copy, which answers a different question |
 | `kernel/diskw.inc`  | the FAT write path (§18.4): name parsing, cluster allocation + free, FAT flush, directory entry create/update/delete, the five whole-file operations — prefix `dskw_`; the ONLY caller of `disk_write`. **`.cold`** (§2.6) |
 | `kernel/diskops.inc`  | the disk cloner (§18.99): the on-demand `DISKOPS.DRV` — sector-for-sector copy between any two floppy drives or one drive twice, its XMS/heap planner, its own geometry probe and its status-line prompts — prefix `clo_`; the resident half is one word and one thunk, both **`.cold`**/`.text` (§2.6) |
+| `kernel/diskmut.inc` | `DISKOPS.DRV` directory mutation bodies (§18.5.3): recursive folder removal on every kernel, and on `kern_small` alone (`DSKW_DIRMOD`) New Folder, Rename and empty-folder removal too; prefix `dmo_`; shared FAT commit/rollback and load dispatch stay resident |
 | `kernel/hiber.inc`  | hibernate and resume (§87): the on-demand `HIBER.DRV` — the Hibernate window, the image write, the boot-time question, the extent walk, the stub that puts memory back from the text framebuffer and the wake — prefix `hbm_`/`hbs_`; the resident half is the template, the state block, the `.text` thunks a kernel window needs, and in **`.cold`** the boot probe, the greying predicate and the loading thunks (`hb_`/`hbf_`/`hbk_`) |
 | `kernel/loader.inc` | package validation, pool allocation, per-instance load + relocate, launch (§21). **`.cold`** (§2.6) |
 | `kernel/files.inc`  | Disk window: file list UI, selection, open, refresh (§22). **`.cold`** (§2.6), with its strings and dispatch tables toggled back to `.text` |
@@ -5746,6 +5758,32 @@ one side and not the other is the kind that costs somebody a day.
 `OSAPI_WM_DISPLAY`'s DH, never from `OSAPI_VIDEO`** — the depth is the
 *display's*, and `OSAPI_VIDEO` answers about the primary alone (§39.2.1).
 That distinction is §39.14.8's field bug, one register along.
+
+**…and from the DEEPEST display when the panel can land on another one
+(§5.3.1).**
+
+#### 5.3.1 A straddling window's panel can sit on the deeper card
+
+`OSAPI_WM_DISPLAY` answers a straddling window with the *more restrictive*
+of its two displays (§39.16.4.1), because that is what its frame is sized
+for. Its dropdown is a rect of its own, and it can lie wholly on the OTHER
+display - a window across a Hercules and a VGA whose menu bar is past the
+seam. `OSAPI_GFX_SAVE` accepts that rect, since it straddles nothing, and
+writes **four planes into a buffer sized for one**: past the claim, over the
+heap. The extended-desktop audit (2026-11-27, L2) found the pattern in
+`os88ui_drbank`, `os88ui_mnbank`, Sheet's `sh_mbank` and WIN16's
+`w16_mpsave`.
+
+So a save-under is sized for **`OSAPI_WM_DISPLAY`'s DH, raised to 4 when any
+display on the machine is planar** (`OSAPI_FSX_CAPS` with BX = 1, 2, ...
+names each display's kind; VGA and EGA are planar). `apps/os88ui.inc`'s
+`os88ui_bankpl` is that rule written once (in BX = the window, out BX = the
+planes), and all four sites call it. On a one-display machine, and on a
+two-display one with no planar card, it is DH unchanged; with a VGA beside a
+mono card a bank over a mono window costs four times the bytes it needs,
+which is a short list's few KB of transient claim against an overrun. A
+packed VESA display is never one of two (§120.5's extended-desktop row), so
+DH ≥ 4 is final.
 
 **Software-renderer dispatch (§32/§39.5).** Every public drawing entry above
 (`gfx_pixel` … `gfx_restore`) reaches a `[vid_planes]` test at its raw body,
@@ -6426,7 +6464,9 @@ valid for exactly the lock hold the blit runs inside.
    untranslated**, each column resolving its own display: §39.14.6's answer for
    `font_run` ("a run that does not fit one display goes per CELL and
    untranslated"), one granularity coarser. It is NOT refused, and the caller
-   never re-letters the row in another face.
+   never re-letters the row in another face. **A band crossing a ROW seam
+   (the Below layout) is first cut at that row** (§39.14.7.3), because every
+   column of it would cross too.
 5. **Only then the PEN** (§5.4.2.2), on the display this band — or this column
    of it — is actually going to. It was resolved up in step 1's company, which
    on a two-card desktop is the very defect step 2 exists to prevent: §5.4.2.4.
@@ -7608,7 +7648,12 @@ rows `vga_prow_emit` writes were left as bytes: nothing measured them.
 **in** AX/BX/CX/DX = x1/y1/x2/y2 inclusive, absolute screen coordinates;
 SI = dy **signed**, positive scrolling the content *up*. Caller holds the
 gfx lock. **out** CF=0 moved, CF=1 refused and nothing touched. Every
-register preserved — CF is the whole answer.
+register preserved — CF is the whole answer. **ES included**: every backend
+loads ES with the framebuffer, and until the extended-desktop audit the mono
+backend's `mov es, [vid_rseg]` came back to the caller unbanked. A package
+holding ES across the call (a `rep movsb` source segment, a claim) then read
+the framebuffer through it. `gfx_scroll` now banks ES round its whole body,
+for 2 bytes.
 
 **It lives in `vga12.inc`.** It was in `softgfx.inc` while it had three
 backends and one of them was §32's back buffer; with the buffer gone it has
@@ -7648,6 +7693,10 @@ repaint:
   Whole-shape clipping, the `font_char`/`ico_core` class: a blit cannot be
   cut per pixel, so it refuses and the caller repaints — which clips per
   strip. This is the granularity rule in its third instance.
+- **A rect crossing a ROW seam** (the Below layout of an extended desktop):
+  its rows would have to move between cards. A rect crossing a COLUMN seam
+  (Right) is not refused. It is cut there and scrolled as two rects, one on
+  each card (§39.14.7.4).
 
 Three backends, one contract (§39), and they are *coherent* rather than
 merely parallel:
@@ -10358,6 +10407,10 @@ tenth sector moves where the image's runs split, and that boot's `int 13h`
 lost a revolution.
 
 **The resume re-asks** (`hbm_wake` step 4a, HIBER.DRV - no resident byte).
+When the optional CP850 provider is held, private SUSPEND/REARM commands
+bracket this repair. FONT_PICK sees the original font pointer throughout,
+not KEYBOARD.DRV's table; the provider is rebound only after the repaired
+cache or replacement ROM pointer is ready (§9.16.1).
 The image carries the pointer the writing machine's boot chose; the reading
 machine runs the same timed `FONT_PICK`, refills a heap copy in place (its
 claim came back with the image) or replaces a ROM pointer. It makes no
@@ -12058,6 +12111,15 @@ Three knobs, set before the `%include`:
   Font Viewer sets it (§90.12); Word, Scribe and CWORD pass `clc` at their one
   call site too and could.
 - `OS88TY_SLANT` (§6.5.3) is the one opt-IN.
+- **`%define OS88TY_FACEBUF proc`** is the other: `ty_open` asks the
+  INCLUDER for a buffer before it claims one. The proc takes AX = the KB the
+  face needs and answers CF=0 with DX = a segment whose offset 0 starts that
+  many KB on a 512-byte linear boundary, or CF=1 to claim as usual. A face
+  read there holds no claim - `ty_close` frees nothing for it and it never
+  moves. It exists for a package at §50's cap of eight claims: the Browser's
+  part 8 (§71.35) is the ninth thing the Browser would hold, and a claim for
+  its face was refused with 355KB free. Real mode only, in the one includer:
+  under kern_mega a segment is a selector and its sum is nothing.
 
 **`TY_BSS_SIZE` is exact** and `TY_BSS` asserts it against the last label it
 lays out, so a scalar added to the block without growing the size fails the
@@ -12285,6 +12347,51 @@ they met the rule at a merge rather than at a keystroke, and the ratchet did
 for them exactly what §6.6.3 says it does for a tree it arrives in: it took the
 count they had - 21 sites in two more files - and stopped it going up. Both
 lines are mixed, and both say which halves are cases and which are the pair.
+
+### 6.7 Optional CP850 extension (`kernel/keyfont.inc`)
+
+The native keyboard module (§9.16) can supply glyphs 128..255 in CP850
+without adding their bytes to the core kernel. Its `klf_enable` helper
+copies the current ASCII face (32..126) into a module-owned 32..255 table,
+clears DEL's cell and fills the extended rows from the generated,
+repository-authored glyph source. That cleared DEL cell, `FONT_BYTES` past
+glyph 32, is the blank an unprintable cell draws on a `BAKED_FONT` build
+(§6.2), as `font_zero` is beside the baked copy: `FONT_BLANK` and the run
+walkers address it from the live `[font_base]`, so it follows the table
+(the ROM arm draws the live table's SPACE). `klf_disable` restores the original
+`font_seg`/`font_base` and ASCII bounds before that module is dropped.
+The original slow-ROM-copy claim stays pinned and valid; on mega,
+activation must follow any boot-time relocation of that original face.
+A hibernate or DOS-return wake suspends this binding before FONT_PICK and
+its heap/ROM repair, so a nonzero-offset module table is never mistaken for
+a heap font at offset zero; it rearms after that original face is repaired.
+The module remains pinned by the same layout or glyph-only client holds.
+Activation/restoration reuse the caller's drawing-lock hold, or acquire
+and release that lock when called without one. This protects a worker
+paused between reading the font offset and reading its segment; an atomic
+pointer store alone cannot protect that caller.
+
+The core retains only the live last-code/span fields and the existing
+renderer routing. The live upper bound is 126 with the provider absent
+and 255 while held. A renderer outside the kernel reads the same two
+bytes, never a constant: VESA.DRV's one-pass run takes them through
+`VXB_FONTLIM` (§120.3.2). Every glyph index is zero-extended before multiplying
+by eight: `cbw` is incorrect for extended codes whose index exceeds 127.
+`OSAPI_FONT_GLYPHS` preserves its ASCII-only range 32..126 and returns
+its original stable face pointer even while native rendering uses the
+optional table. Existing clients that cache that pointer or allocate only
+95 glyph cells therefore need no new hold or larger buffer.
+Inside a kern_mega FSXF_REAL bracket this slot instead borrows the held
+conventional provider's ASCII facet until the bracket returns, as it already
+borrows a service-area copy for an original pool font. Live bounds are
+clamped to ASCII only for that bracket, avoiding a protected module-selector
+lookup in real mode, then restored before protected callers resume. The private
+seam cells still use their private guard and temporary table and are not exposed as alternate CP850 glyphs.
+
+The generated source reuses `tools/cp437font.py`'s authored shapes by
+character identity, rather than by code-page byte. New accented capitals
+and symbols are derived/authored in `tools/cp850font.py`. No font download
+or generation service is part of a guest load or a build.
 
 ## 7. Concurrency model (read carefully — this is the crux)
 
@@ -13286,9 +13393,11 @@ slice as its `gfx_unlock`, so it re-takes the flag before the waiter has been
 
 **What it cost, measured on `os8088_5150_herc` with `apps/wire` drawing** — a
 memory breakpoint on `evq_tail` starts the clock where the mouse ISR queues the
-press, one on `menu_ent` stops it where `menu_track` has the pull-down up, so
-the number is the kernel's own and carries none of the harness's injection
-delay (§7.3.1):
+press, one on `menu_cell` stops it where `menu_track` has found the pressed
+title and starts on the pull-down (its `.found` store; the word `menu_ent`,
+written one instruction earlier, was the stop until kernel size pass 21 took
+it away), so the number is the kernel's own and carries none of the harness's
+injection delay (§7.3.1):
 
 | | press queued → menu up | blocks on the lock |
 |---|---|---:|
@@ -13677,6 +13786,37 @@ inside 420 cycles.
 None of this is a defect and none of it is new — it is §7.1.4's promise being
 settled on the way out, and it is what makes the arrow arrive where the hand
 actually is rather than where the freeze began.
+
+#### 7.4.6 kern_mega: the arrow through a reflection, on two displays too
+
+On kern_mega an `int 13h` is a SERVICE REFLECTION: the BIOS call runs in
+real mode, and the pointer's ISR runs there with it only if `mega_rmaskf`
+leaves the mouse's line open. The cursor path draws through `[vid_seg]` and
+VSEG's `[k_vsa]`, and both are SELECTORS in protected mode. So `mega_vrm`
+turns them into the real-mode segments they name for the call and banks the
+selectors in `[mega_vsw]`. `mega_vback` puts them back on the way out, from
+`mega_svc_back` and from `fsx_rdownf`, with IF = 0 throughout
+(KERN-MEGA-PLAN 14.75). A display `mega_vrm` cannot convert keeps the line
+shut, and the pointer freezes for the call.
+
+**Two displays used to be one of those.** `cur_move_multi` switches display
+per move through `vid_ctx_act`, and that COPIES each display's `vid_ctx`
+record into the live block. Converting only the live words was therefore not
+enough: each record's own `[vid_seg]` word was still a selector. So with the
+desktop extended the line stayed shut for every BIOS disk call. Measured on
+86Box (`286-mega-multimon`), the pointer froze for 1,175 to 1,250 ms through
+a spin-up, and 25 to 29% of the motion was lost (the audit's D1).
+
+**Now both records' `[vid_seg]` words are converted too**, and `[mega_vsw]`
+is four words: live, `[k_vsa]`, record 0, record 1. The live word is asked
+first and is the only one that can refuse: each record's word is a card's
+aperture below 1MB, and the live word is one of them. So a refusal still
+changes nothing. The live block
+on the way back is the display that was current at entry, because
+`cur_move_multi` ends by re-activating that one, so the banked live selector
+is the right one to restore. Nothing else in a record is a word the cursor
+path reads. Cost: conventional `.text` +4 (the two words of the bank). The
+conversion and the shared restore are in `.mega`, above 1MB.
 
 ### 7.5 The clock belongs to a LOCK HOLD, not to a window
 
@@ -15218,7 +15358,7 @@ have left it is three things, and each is one instruction:
   scribbling on the slot underneath. So `SP` moves first — to
   task 0's, the largest in the machine and, at `IF` = 0 for ever, owned by
   nobody — and the evidence (the slot, its parked SP, its instance) is then
-  read out of the task table into registers and pushed there. If task 0
+  pushed there straight out of the task table. If task 0
   *is* the corpse, the evidence came from the table and not from its stack,
   so overwriting that stack costs the panel nothing.
 - **No armed clip region.** `font_run` honours one (§11.3), and a package that
@@ -17539,7 +17679,11 @@ Five things hold it up.
   `8F00`, `9000` for `-`, `5`, `+`), and Pause (`E1 1D 45 E1 9D C5`) and
   Ctrl+Break (`E0 46`) are swallowed whole: the ROM's E1 flag (40:96 bit 0)
   and its pause bit (40:18 bit 3) take exactly the one byte each expects, so a
-  keyboard that sends no `45` loses no key. `tests/megakbcodes.py` is the row.
+  keyboard that sends no `45` loses no key. These are the scans the adapter
+  passes to `mega_k09`: on a machine whose real pointer has not spoken,
+  §9.6.4's keyboard mouse may claim keypad 5 first. `tests/megakbcodes.py`
+  establishes a real serial pointer before checking the ROM-code matrix;
+  the keyboard-mouse rows retain their separate mouseless coverage.
 
   **This replaced a `kbd_aeclaim` that decoded `AL` instead** (`AH = 1C` whose
   `AL` is neither `0Dh` typed-or-shifted nor `0Ah` with Ctrl), and the
@@ -18292,10 +18436,10 @@ reset's missing `0xFA` costs ~275 ms, then §9.9.1.1's drain at least
 Phoenix BIOS, a Winbond W83977 super I/O whose keyboard controller runs AMI's
 MEGAKEY firmware, a PS/2 keyboard and NOTHING in the aux port). On some boots
 the keyboard was dead for the whole session - no keys, no LEDs - and on others
-it worked, with nothing changed. Input Check's automatic run (§129.12) caught
+it worked, with nothing changed. Input Check's automatic run (§136.12) caught
 both halves on one disk:
 
-- the controller check (§129.11.2) found port 64h at `7D` - output buffer
+- the controller check (§136.11.2) found port 64h at `7D` - output buffer
   FULL, the byte an AUX byte, the TIMEOUT bit set - and the byte waiting was
   `FE`;
 - every keystroke the BIOS stored that boot was stored AFTER the check took
@@ -19249,7 +19393,7 @@ baseline of its own in docs/KERNEL-MEMORY.md, blessable by
 | drivers | `$(EMUDRIVERS)` = `$(DRIVERS)` **plus** `VMMOUSE.DRV` — an addition, where `$(SMALLDRIVERS)` is a restatement from nothing |
 | `SYSTEM.CFG` | **shipped on this disk and on §80.7's browser image, and on no other**, bit 5 set. Every row is not-wanted by default (§51.3), and a `kern_emu` machine that must be told to enable the one feature it was built for has been given nothing |
 | apps disk | the **shipped** `build/apps.img`, unchanged — `kern_emu` defines `KERN_BIG`, so it holds the same API table at the same offsets |
-| `DRV_MAX` | 7 here, 6 on `kern_big` (both counting §9.12's USB mouse), 4 on `kern_small` |
+| `DRV_MAX` | 13 on `kern_emu`, one fewer on `kern_big`/`kern_mega`, 4 on `kern_small` |
 | geometry | 1.44MB only. 360KB exists for real period hardware, and no machine that needs a 360KB floppy can execute a 386 instruction |
 
 **Rows 0-4 do not move, so `SYSTEM.CFG` stays readable both ways.** The row
@@ -19947,8 +20091,12 @@ shape, §19.7.1.1), in every kernel:
 Each word is read and zeroed by one `xchg`, which no interrupt can split.
 There is deliberately no `cli` round the pair: a report landing between the
 two answers its dx now and its dy at the next call, a frame late and never
-lost, and leaving it out keeps the body at 22 bytes, an EVEN count, which
-every hot routine assembled after it needs (`tests/unit/t_hotpar.py`). The first call after
+lost. On the real-mode kernels the body reads the three cells through `cs:`
+(CS is KERNEL_SEG in `.text`) instead of banking DS: 21 bytes, the odd one
+taking the place of the PARITY byte after `mou_p2_off`, so every hot routine
+assembled after it keeps its parity (`tests/unit/t_hotpar.py`; kernel size
+pass 21). kern_mega's CS is a read-only selector in protected mode, so it
+keeps the DS bank and the 22 bytes, pad and all. The first call after
 boot answers whatever motion the desktop saw, so a mouse-look calls it once
 on entry and discards the answer.
 
@@ -19964,6 +20112,266 @@ itself (WireBall's shape, §109.1), which kern_small cannot do (no rate hook,
 there (§53.1). It is NOT in `fsx_rkeep` (§53.2.3), so a `FSXF_REAL` bracket
 on kern_mega does not have it; a protected-mode bracket does.
 
+### 9.15 The Olivetti Prodest PC1 mouse (`PC1MOUSE.DRV`)
+
+The PC1's built-in mouse is **not** a Microsoft serial mouse and is not on an
+8042 auxiliary port. It is the Yamaha V6335D's mouse interface. The DOS source
+supplied with this work (`pc1mouse.asm`, Simone Riminucci, 2016) reads signed
+movement counters by selecting registers 10h/11h at port D4h and reading port
+D5h. Its left and right buttons are presented by the PC1 keyboard controller
+as set-1 make/break codes 77h and 79h (78h is the unused middle button).
+To enable those codes, the PC1 keyboard controller receives the five-byte data
+sequence `12h, 77h, 78h, 79h, 01h` at port 60h after command 12h at port 64h
+reports that the mapping is not already active. The sequence bytes, including
+the leading 12h, are all data-port writes.
+
+`PC1MOUSE.DRV` is a `DRVC_POINT` worker driver, wanted only when the user
+selects it in the Drivers page. Its attach check asks `OSAPI_CPU_INFO` for an
+8086-class CPU (kern_mega's protected mode has no F000h segment to read) and
+then uses the PC1 BIOS signature before touching the controller; a refusal is
+`DRVE_HW`, and every verb other than attach, detach and ready is refused
+(§51.2.2). It does not install the DOS
+driver's INT 08h/09h/33h handlers and does not program the V6335 hardware
+cursor: movement and buttons enter the existing OS cursor/event path through
+`OSAPI_MOUSE_FEED`, so os8088 retains its normal cursor, clipping and click
+semantics. The worker polls both movement counters and asks `OSAPI_KEY_DOWN`
+for the PC1 button make codes; it feeds a report only for movement or a button
+change. Attach arms the kernel's key-state map before enabling the PC1 key
+codes. While the PC1 row is attached, the kernel records 77h/78h/79h in that
+map and prevents those bytes from being enqueued as typed keys. Since the PC1
+is an XT, the kernel consumes them in INT 09h, pulses bit 7 of port 61h to
+acknowledge the 8255 byte, then sends IRQ1's EOI. Ordinary scancodes keep their
+normal path, and keypad 5 is one of them: §9.6.4's press marks `[kbm_p5]` and
+then chains to the BIOS like any other key. That is why the eat tail sits after
+`kbm_isr`'s chain on every kernel, reached only by jumps. From #371 until kernel
+size pass 21 it sat between `KBM_SCAN` and `.chain` on kern_big, kern_emu and
+kern_mega, and keypad 5 fell into it and never reached the BIOS
+(`tests/unit/t_pc1mouse.py` guards the layout). The middle code 78h is consumed
+but does not map to an OS button.
+Detach stops the worker, which feeds a release for any held button on its way
+out.
+
+**The controller setup is session-long.** Nothing sends the PC1 a sequence
+that turns the button codes off again - the DOS reference has none - so once
+the row is unloaded (unticked, or suspended for a DOS session or a hibernate
+sweep, where `mouse_unhook` also returns int 09h to the ROM) the kernel no
+longer consumes 77h/78h/79h and a click reaches the BIOS as a key until the
+machine is restarted. Recording what the PC1 BIOS makes of those codes is
+part of the field checklist in `docs/plans/PC1-MOUSE-PLAN.md`.
+
+The one `DRVC_POINT` publication slot means `PC1MOUSE.DRV` and
+`USBMOUSE.DRV` are alternatives: attach of the second one is refused with the
+class-in-use error. They remain separate optional rows; neither is wanted by
+default. The PC1 row is available on `kern_big`, `kern_emu` and `kern_mega`,
+the kernels with the driver framework (kern_mega's probe refuses at the CPU
+check); `kern_small` has no driver layer.
+
+The source DOS driver's comments call register 10h horizontal (negated) and
+11h vertical, and `PC1MOUSE.DRV` maps them so: the negated register 10h is
+screen X and register 11h screen Y. The first PC1 field report's sideways
+pointer was the right-button query overwriting the X delta (now banked), and
+the field PC1 confirmed the DOS mapping once that was fixed. It starts at
+one count per pixel. The normal arm doubles a signed delta whose magnitude is
+greater than two mickeys in a sample, matching the DOS driver's default
+`Max_speed_D2 = 2` acceleration. This mapping and sensitivity remain subject
+to field measurement; no emulator in this tree models the V6335D mouse. Record
+the result for horizontal and vertical sweeps, both buttons, simultaneous
+keyboard input, and detach/restart in `docs/plans/PC1-MOUSE-PLAN.md`.
+
+### 9.16 Optional international keyboard module (`KEYBOARD.DRV`)
+
+**Delivery contract, issue #385.** The story list is
+`docs/plans/INTERNATIONAL-KEYBOARD-PLAN.md`; checked stories and recorded
+verification, rather than this contract alone, establish shipped behavior.
+
+#### 9.16.1 Ownership and module control
+
+International input is a §2.8 internal module, `KEYBOARD.DRV`, built with
+the kernel and extracted by `tools/os88mod.py`. Its translation code,
+layout tables, composition data, mutable state and extended glyph storage
+are absent from the stripped core kernel. The default is BIOS input with
+no keyboard-module claim or module read. An explicit US, Spanish (Spain),
+Latin American Spanish or French legacy AZERTY selection loads the module
+in task context; a saved explicit selection may load it during boot.
+
+The narrow public control surface is `OSAPI_KEYBOARD`: AL = verb, AH =
+layout ID for SET; all registers except AX and flags are preserved. A
+successful call clears carry and returns AL = current layout, AH = 1 while
+an explicit layout or glyph client holds the module, otherwise zero.
+Failure sets carry and returns AX = an error; an absent module or failed
+load never disables usable BIOS input. QUERY with no module succeeds with
+AX = 0. No existing package's entry or slot moves. The cell is appended at
+0x023C, past the table v1.0.20261116 released at `PKG_FMT` 13, so a
+package that calls it needs Wire level 8 (§92.2's cell fence).
+
+QUERY and RAW are legal from every task. SET, HOLD, RELEASE and CANCEL
+require the UI task (task 0); a worker receives CF = 1, AX = 3 before any
+load or mutation. A worker's QUERY/RAW runs interrupt-masked from the
+controller's entry to its return, so the UI task's final RELEASE/SET cannot
+drop the module while the worker is inside its image. AX = 1 means an invalid verb, layout or owner, and AX = 2
+means unavailable module resources. QUERY and CANCEL never drop an
+activation still being established by another control call.
+
+| verb | value | effect |
+| --- | --- | --- |
+| QUERY | 0 | Return selection/hold state without loading anything. |
+| SET | 1 | AH = 0 BIOS default, 1 US QWERTY, 2 Spanish (Spain), 3 Latin American Spanish, 4 French legacy AZERTY. Validate and publish atomically; failure retains the prior selection. |
+| HOLD | 2 | Ensure the glyph provider exists and retain it for the calling instance. Repeated holds for that instance are idempotent. |
+| RELEASE | 3 | Release that instance's glyph hold; its teardown also releases it. |
+| CANCEL | 4 | Cancel pending composition without changing the layout. |
+| RAW | 5 | AH = 0 native / nonzero BIOS/guest input for the calling instance. Stores `IF_RAWKBD` in its existing flags byte and never loads the module. |
+
+HOLD/RELEASE are instance-scoped: the kernel supplies the caller's identity,
+as with the serial lease. An instance may keep its hold while its document
+or controls contain extended text; clearing/replacing that content releases
+it only after all of that instance's consumers have finished. Closing the
+last client with BIOS input selected disarms callbacks and drops the
+module. A stamped package entry may HOLD before its record is published;
+the loader abort sweep calls the same instance grant release before the
+reserved slot is reused. Final SET/RELEASE leaves every module frame before
+tail-transferring to the resident drop helper; its original FAR return is
+still the core controller's. A live IRQ entry is pinned and is never relocated or freed under
+its handler. Module data uses a writable alias on kern_mega; no protected
+code writes through CS or carries a selector into a real-mode bracket.
+
+The module has a raw-scan entry and a control entry. A raw scan is observed
+after existing physical-key tracking, with the original set-1 byte intact.
+The scan entry preserves registers: CF = 1 passes the scan, including the
+unloaded `mod_gone` refusal, and CF = 0 means consumed. Entry offset and
+segment are published together under the existing interrupt mask, so an IRQ
+cannot observe a torn FAR pointer while a new image is armed. The default slot
+therefore passes without an additional resident activation flag. The
+hardware adapter owns acknowledgement, BIOS chaining and the exact
+INT 15h return flags. The handler performs no file I/O, allocation, module
+load, rendering or arbitrary kernel/API calls. IRQ stack use is bounded
+and measured before delivery.
+
+Only the private KL_CMD module entry accepts SUSPEND (6) and REARM (7),
+used by HIBER.DRV around wake's existing font selection and repair. They
+never load or drop the module and never change layout/client holds.
+SUSPEND restores the original face, retaining a suspended state in the
+provider's existing active byte. REARM only rebinds a suspended provider:
+it refreshes its ASCII face from the repaired original pointer, cancels
+composition/prefix state and seeds modifiers from the current BIOS data
+area in the same interrupt-masked window. Neither verb is in the public
+SDK; OSAPI_KEYBOARD continues to refuse values above RAW.
+
+#### 9.16.2 Translation and physical keys
+
+There is one translator with separately reviewed definitions for US,
+Spanish (Spain), Latin American Spanish and French legacy AZERTY. Modifier
+state belongs to the arriving scan, not to the time a later INT 16h read
+drains the ring. E0/E1 handling distinguishes right Alt from left Alt and
+the ISO extra key at scan 56h. While the BIOS holds a Pause (BDA 40:18
+bit 3), a printable make passes untranslated and cancels a pending accent,
+so the ROM's own resume path ends the pause and discards the key. Each layout defines Shift/Caps behavior,
+AltGr/Ctrl+Alt, control-letter output and dead-key composition explicitly.
+
+`OSAPI_KEY_DOWN`, `OSAPI_KEY_MAP` and their make/break semantics remain
+physical. Printable output reaches the existing BIOS ring once, retaining
+its physical scan in AH; navigation and other BIOS special-key spellings
+remain compatible. Alt+Enter's existing edge latch, the keyboard mouse,
+function keys, Num Lock/keypad behavior and Ctrl+Alt+Del remain usable.
+
+A dead accent waits for the next key. A supported pair emits its single
+encoded character; accent plus Space emits the literal accent. An
+unsupported printable pair emits the literal accent then the character,
+reserving both ring slots before publishing either. The composition table
+is one run per accent, so a miss scans that accent's pairs only. Repeating
+an accent and cancellation are pinned by the layout vectors.
+Focus/ownership and layout changes cancel pending composition. A full ring
+obeys §9.8's overrun policy without publishing half a two-character result:
+a pair with no room for its second word is dropped whole and announced with
+§9.8's beep, under the same per-burst cap.
+
+The XT IRQ1, AT INT 15h AH=4Fh and mega native paths adapt the same module
+contract. They add no second port-60h read on the 8042 path. DOS, WIN16 and
+foreign guests have explicit conversion/bypass boundaries; a native
+CP850 byte must not be displayed silently with a CP437 meaning. Restoring
+the desktop restores its selection and callable module state.
+
+RAW uses bit 3 of the existing instance `I_FLAGS` byte (`IF_RAWKBD = 8`),
+with caller identity supplied by the kernel. The optional handler reads the
+front visible window's owning instance and bypasses translation while its
+bit is set, still tracking modifiers. This flag persists if the layout is
+activated after the foreign window opens; no module or extra instance byte
+is needed to register it. Instance teardown clears the flag with the record.
+
+#### 9.16.3 Optional glyphs and native text
+
+Native extended text uses CP850 byte positions for the supported Spanish
+and French characters. ASCII and control meanings are unchanged. The
+encoding is independent of the selected input layout. Euro/Unicode input
+and international filenames are outside this contract.
+
+The optional provider supplies extended glyphs to the existing opaque
+text renderers, preserving the original ASCII face. The glyph-copy slot
+retains its original stable ASCII pointer and range 32..126; it never
+exposes the optional table to legacy callers. The provider is acquired in
+task context before rendering extended content; paint routines never load it. A glyph client can hold it with BIOS input
+selected, so accented text survives a layout switch or a file reopen.
+The provider restores the original font state before its last drop, including ROM, baked and
+slow-ROM-copy paths. Private seam glyphs remain private.
+
+Shared text controls and Notepad accept and edit the supported bytes,
+including find/replace and raw-byte save/reopen. Fields with an ASCII-only
+domain retain that validation. Console codepages and proportional/PDF font
+formats keep their existing interpretation; no global reinterpretation of
+their high bytes is implied.
+
+#### 9.16.4 Selection and persistence
+
+Control Panel's Keyboard page offers BIOS default and the four explicit
+layouts with the existing controls and scrolling item list. Its UI and
+loading requests are in CTRL.DRV. The page includes a typing sample and
+does not grow the window beyond the supported adapter geometry.
+
+The page's five radio rows use full layout names. A changed pick is staged
+in the panel's own BSS; the outer mouse callback applies it only after the
+page procedure has returned. File loading follows the existing UI
+callback's graphics-lock discipline. The typing sample accepts printable
+characters, Backspace and Escape (clear). Its optional glyph hold uses the
+private built-in owner FFh and is released when no extended sample bytes
+remain or the panel closes; public callers cannot claim that owner.
+
+Big, emu and mega persist the ID in a versioned SYSTEM.CFG record through
+the existing shared parser/save discipline. Old, absent, invalid or unknown
+records use BIOS default without resetting other settings. Kern_small
+offers live selection for the session and says it lasts until restart;
+this feature does not add settings persistence to that kernel. Save failure
+retains the working in-memory selection and uses the panel's feedback.
+
+The record is `KL`, version 1, length 1, containing the layout ID above.
+The live selection is queried when settings are packed, so changing it
+outside the panel cannot leave a stale duplicate. CFG_KL is staging only.
+Boot validates it before activation; mega defers activation until its font
+and module pointers have reached their protected-mode form.
+
+#### 9.16.5 No core kernel growth
+
+For each of big, small, emu and mega, the stripped core image and default
+resident footprint must not increase against the implementation baseline,
+built with identical options/toolchain/metadata. Exact unrounded core
+code/data/BSS totals also must not increase: rung slack is not a saving.
+Hooks, entry cells, module rows, preference staging and glyph routing count
+in full and must be paid for by equal or larger savings in this change.
+Record the compressed shipped image size as well. All existing budget,
+near-window, boot-floor and small-heap guards remain unchanged.
+
+Report optional module file, image/BSS and enabled claims separately at
+§50.2.1's 512-byte granule. Adding another layout adds no core bytes.
+Selecting BIOS default and closing the last glyph client releases the
+active optional footprint; an unexplained pinned claim is a failure.
+
+#### 9.16.6 Delivery evidence
+
+The plan's final pass covers independent assembled-code vectors, all three
+international layouts, persistence/refusal, glyph-client teardown and the
+existing keyboard regressions. Check VGA/CGA/Hercules visually, XT cycle
+cost and stack use, the 8042 queued-byte case, and protected/real-mode
+transitions on mega. Publish four baseline/final size rows and screenshots
+of the tested head. Planned stories remain unchecked until their evidence
+exists.
 
 ## 10. events.inc
 
@@ -20446,7 +20854,7 @@ Frame drawing (paint-all does this before calling W_PAINT):
 | `wm_win_rect`  | in SI = win ptr; out AX,BX,CX,DX = its occupied rect, inclusive, drop shadow included (WF_FULL: no shadow). Clobbers only those four. |
 | `wm_top`       | out BX = frontmost visible window ptr, 0 if none. Takes no lock, touches no VRAM and reads only `wm_zord`, so a **worker task** may call it — which is what a door cell (§20.3) is for: a package is told when it *gains* the front (`W_ONCLICK`, `W_PAINT`) and never when it loses it, and `W_FLAGS` bit 1 answers *visible*, which a covered window still is. apps/arkanoid pauses on it (§44.8) — together with `menu_owner` (§12.6), which answers the other half: a click on the bare desktop changes the active application without touching `wm_zord`, so this routine correctly reports that nothing moved. |
 | `wm_hit`       | in CX=x, DX=y; out BX = topmost visible window ptr containing the point (0 if none), AL = 0 content, 1 title bar, 2 close box, 3 minimize box, 4 grow box. AL=2/AL=3 only when BX is the frontmost visible window (the only one with the boxes drawn); on any other window those regions report AL=1. AL=4 only when BX is the frontmost visible window **and** has WF_SIZABLE (and not WF_FULL): the 13×13 grow-box rect of the frame drawing above; anywhere else that region is plain content (AL=0). A WF_FULL window reports AL=0 for every point — it has no chrome. |
-| `wm_paint_all` | full repaint: `wm_paint_dmg` over the whole virtual desktop, `(0, 0)` to the far corner (§11.91.7) — the dither where no window stands, every zone, the dock and the menu bar, and every visible window back→front, each drawn only where nothing above it will be. Forces neither the bar nor the strip. Caller holds gfx lock; all registers preserved. |
+| `wm_paint_all` | full repaint: `wm_paint_dmg` over the whole virtual desktop, `(0, 0)` to the far corner (§11.91.7) — the dither where no window stands, every zone, the dock and the menu bar, and every visible window back→front, each drawn only where nothing above it will be. Forces neither the bar nor the strip (the strip on `kern_big`; `kern_small` forces it, §11.91.7). Caller holds gfx lock; all registers preserved. |
 | `wm_content`   | in BX = win ptr; out AX = content left, DX = content top. WF_FULL set → AX = W_X, DX = W_Y (no border, no title bar — §11.2). |
 | `wm_flag`      | `OSAPI_WM_FLAG`: in BX = win ptr, AH = a W_FLAGS bit number (`WFB_*`), AL = 0 clear / non-zero set. The run-time half of the style word, and the seven flag setters it replaced (§11.104.3). Every register and the flags kept. |
 | `wm_grow_paint`| in BX = win ptr (caller holds the gfx lock): draw the grow box **iff** BX is the frontmost visible window with WF_SIZABLE set and WF_FULL clear; a no-op otherwise, so it is always safe to call; **every register preserved**. wm_draw_win uses it after W_PAINT, and a resizable window's **self-initiated content repaint must end with it** — the white-fill idiom (§22) erases the corner, and without the call the box vanishes until the next full repaint while wm_hit still reports AL=4 there. Packages reach it through a door cell (§20.3). |
@@ -22387,7 +22795,14 @@ and its `W_PAINT` under the cull (§11.3.3); the dither lays only the ground no
 window holds (§11.91.1) and keeps to each display's band (§39.16.2.1), which
 floors display 0 at `MBAR_H` and stops it above the strip. It forces neither
 the bar nor the strip: a caller whose app drew over them says so first
-(`blk_relit`, hibernation's resume). The settled screen is the one the walk
+(`blk_relit`, hibernation's resume). The pass is told so: this rect always
+reaches the strip, which on any other rect means something moved off it and
+owes the damaged span a restore (`dock_force_r`), so on `kern_big`
+`wm_paint_all` enters with BP nonzero and `.fill` skips the force;
+`wm_paint_dmg`'s own entry zeroes BP. Without it every whole-desktop pass
+rebuilt every tile of an unchanged strip. **`kern_small` still pays that
+rebuild** (`dock_force_x` over the whole width): its heap rung is locked
+(guard 1b) and the six bytes did not fit. The settled screen is the one the walk
 left — the incremental-equals-full property every damage path rests on
 (`tests/dispcorner.py`).
 
@@ -22721,6 +23136,23 @@ Three consequences worth naming:
   right edge is re-tested. A window too wide for that is **left unsnapped**
   rather than made illegal: it simply misses the fast path, which is a normal
   path and not a failure.
+- **Display 1's left edge is the same case as x = 0** (§39.16, Right
+  layout). Its origin `VX` is a multiple of 8, so a candidate x in
+  `VX .. VX + 6` rounds LEFT to `VX - 1`: one column onto the display to its
+  left. The window then straddles, and the straddle sizes it for the more
+  restrictive display (§39.16.3). That was the audit's K4 and K5. Every
+  snapped window dragged to display 1's left edge, and every zoom there,
+  landed one pixel short. So when `[vid_ndisp]` > 1 and the rounded content
+  origin equals display 1's `VX`, the snap moves RIGHT to `VX + 7`, exactly
+  as the `x = 0..6` arm does. The right-edge test that follows is the same
+  test, so a window spanning display 1 is refused that move and stays at
+  `VX`. There `wm_flush_ck` already says it spans its display
+  (§11.95.2.1), so it drops its left border and its content origin is `VX`,
+  which is aligned. **This is not §11.95.2's rule taking effect; it is the
+  snap breaking that rule.** A zoom on display 1 committed `x = VX`, and the
+  snap then moved it to `VX - 1`, where it neither spans its display nor
+  sits on it. The gate on `[vid_ndisp]` is there because a collapsed desktop
+  leaves display 1's record stale.
 - **Dragging becomes 8-pixel steps horizontally** — **on every adapter now,
   VGA included**, which is the whole of what removing the `[vid_mono]` gate
   costs. It is cheaper than it sounds because `ui_drag` drags an XOR *outline*
@@ -24460,7 +24892,7 @@ then have `wm_dmg_stale` treat the windows above a `WF_DESK`
 `.text`.
 
 **The drop's bound is the title bar's**, `y + TITLE_H <= [vid_h]`
-(`vid_ymax`), and a widget has no title bar: its grab handle and close box
+(computed at the drop since §39.16.1.1; it was the word `vid_ymax`), and a widget has no title bar: its grab handle and close box
 are in the tag row at the BOTTOM of its face. With `wm_dock_snap`'s
 half-strip rule, a widget can be dropped with only its top 18 rows on the
 glass - card 1, where a press is not a drag - so the tag row, the handle and
@@ -25788,16 +26220,24 @@ About box's build number to the commit count, so an ordinary commit moves
 three bytes and can flip it by itself. A defect that travels between commits
 on its own reads as intermittent hardware, or as a fix that did not hold.
 
-Two things are wrong and both are fixed:
+Two things were wrong, and this is what stands of their fixes:
 
 - **`wm_ptr2idx` now zeroes `AH`.** The remainder is not part of the answer,
   and a routine whose documented output is "AL = index" should not hand back a
   second byte that a caller might fold in.
-- **`wm_su_slot` and the two API cells VALIDATE the pointer** through
-  `wm_win_ok`: in range, record-aligned, and `W_FLAGS` bit 0 set. A package
-  that names something that is not one of its windows is refused, which is
-  §20's rule about bytes that come from a package applied to the one argument
-  every window call takes.
+- **No door validates the pointer now; `wm_ptr2idx`'s clamp is the guard.**
+  `wm_su_slot` and the two API cells once checked it through `wm_win_ok` (in
+  range, record-aligned, `W_FLAGS` bit 0 set), and `wm_isrec` after it. The
+  cells are one door now, `OSAPI_WM_FLAG` (§11.104.3), and it and
+  `OSAPI_WM_BAND` TRUST `BX`: packages are trusted (the owner's ruling,
+  §34.11.1), so the check went in the size passes. What keeps a bad pointer
+  off `.text` is that `wm_ptr2idx` also BOUNDS the index to `MAX_WIN - 1`: a
+  pointer that is not a window names the LAST window's slot, so `wm_su_drop`
+  drops that window's cache instead of zeroing a word of the kernel. That
+  holds for an offset under `256 * WIN_SIZE` past `wm_wins`; below the table,
+  or past that, the `div` raises INT 0 first. Step 1 above is not guarded:
+  `wm_flag` sets or flips a bit at `KERNEL_SEG:BX` whatever `BX` holds, so a
+  package must hand `OSAPI_WM_FLAG` its own window and nothing else.
 
 Nothing validates the jump table at run time — `api-abi` decodes it out of
 `build/kernel.bin`, so every gate passed while the live table was wrong. That
@@ -27663,7 +28103,8 @@ cell weaker and the case against a *fourth* hand-written exception stronger —
 `apps/paint`'s `pt_wfix` is the tree's only remaining hand-write of a window
 record and it carries a paragraph explaining why it cannot be given up. One
 cell and five bytes of body is what the rule staying one rule costs. (The
-body has since gained `wm_isrec`'s guard - BX comes from a package - and on a
+body gained `wm_isrec`'s guard - BX comes from a package - and lost it again
+when it was folded into `wm_flag`, which trusts `BX` (§11.96.11.4); and on a
 kernel with no zoom, `kern_small` or an `ANIMOFF` build, it is a bare `ret`:
 the bit's one reader is the zoom, so there the call is taken and ignored, as
 `OSAPI_WM_QUIET`'s is on `kern_small` - kernel size pass 12.)
@@ -31335,6 +31776,21 @@ button row, and each button's visible rows must equal the same rows once the
 window is moved off. The body before this reads 20 of 56 rows wrong on the VGA
 XT; it reads 0.
 
+##### 13.8.9.2 …and the mono rule is the WINDOW's display's
+
+Which of the two band encodings to stage is a question about the display the
+button is drawn on, and the first build asked `OSAPI_VIDEO` - the PRIMARY.
+On a two-display machine a window on a mono second monitor beside a VGA
+primary staged the colour band and the lit pixels came out inverted; the
+reverse put the mono band on a VGA. The extended-desktop audit (2026-11-27,
+L4) found it by reading.
+
+So `os88ui_btn` banks the record's `OS88UI_BT_WIN` in `os88ui_bwin` (package
+arm, `OS88UI_BIMG` only) and `UI_ISMONO` asks `OSAPI_WM_DISPLAY` about that
+window; a record no `os88ui_btninit` has met has no window, and keeps the
+primary's answer. A straddling window gets the more restrictive display's
+answer (§39.16.4.1), which is the same face its frame was sized for.
+
 #### 13.8.10 A button the PACKAGE paints — `OS88UI_BOWN` and `OS88UI_OWN`
 
 The library draws two looks, the plain one and §13.8.9's one-write body, and
@@ -33865,8 +34321,14 @@ onkey. Kind behavior:
   `[sch_coop]`): "pre-emptive" or "cooperative", and the adapter the
   boot probe found (§39.1): "VGA - 640x480 - 16 colors",
   "Hercules - 720x348 - mono", "CGA - 640x200 - mono" or, on kern_big,
-  "EGA - 640x350 - 16 colors" (a VESA desktop, kind 4, has no row yet:
-  §39.29.4). The geometry cannot
+  "EGA - 640x350 - 16 colors". **A VESA desktop (kind 4, §120) has no
+  row: its line is COMPOSED** from the mode VESA.DRV chose — the width and
+  height in `vid_vxrow` and the depth in `[vx_bpp]`, which the Display
+  page's label reads too (§120.6) — as "VESA - 1024x768 - 8-bit", staged in
+  `fm_hdrbuf` (borrowed: every painter of that buffer stages it afresh, and
+  this paint holds the gfx lock as they do). Until it was, the paint indexed
+  the four-row table with 4 and lettered whatever words followed it as a
+  string pointer: a garbled fourth line on every VESA machine. The geometry cannot
   be a constant in the third line any more, which is why it moved into a
   fourth; `app_about_center` re-measures every string, so unequal line
   lengths cost nothing. No onkey. Singleton (cap 1).
@@ -37455,6 +37917,124 @@ publisher, and the walker that already followed the chain. `kern_dos` refuses
 as before (`KD_BUILD`): its image is at `KD_IMG_KB`'s edge, and raising it is
 a layout decision (`kerndos/kdlayout.inc`).
 
+#### 18.5.3 Directory mutations: resident file operations, the tree in the disk module
+
+**The owner's rule (2026-11-26):** the on-demand disk module is for the File
+Manager's UI-sized jobs, not for wrappers round a few bytes of file
+operation. So **Rename, New Folder and empty-folder removal are RESIDENT**
+(`diskw.inc`'s `dskw_nbody`, `dskw_mkbody`, `dskw_rmbody`) on `kern_big`,
+`kern_emu` and `kern_mega`, and `OSAPI_FILE_RENAME`, `OSAPI_FILE_MKDIR` and
+`OSAPI_FILE_RMDIR` with AL = 0 answer without loading anything. That is what
+DOS's 17h/56h, 39h and 3Ah reach (§96), and they used to fail under a
+full-screen DOS program whose arena had taken the heap the 11KB module needed
+(`dosfcbwr`, FERR_IO). #396 (§9.16) had moved all four bodies into
+`DISKOPS.DRV` to pay for the keyboard hooks; this undoes the three.
+
+**What stays in `DISKOPS.DRV` (`diskmut.inc`, prefix `dmo_`):**
+
+- **The recursive folder removal** (`OSAPI_FILE_RMDIR` AL ≠ 0,
+  `dskw_rmtree`): the File Manager's folder Delete, a Cut's second half and
+  WIN16's Delete Group. 296 bytes on `kern_big`, 412 on `kern_mega`, and with
+  it resident `KERNEL.SYS` takes a 167th packed sector, which costs the
+  360KB and 720KB system disks an int 13h call at boot (`t_blobruns`).
+- **On `kern_small`, all four** (`DSKW_DIRMOD`, `kernel.asm`): the 128KB
+  machine's heap rung is locked (guard 1b) and the three bodies are 250
+  bytes of `.cold` there against 136 left in the rung (468 with the tree).
+  `kern_small` is byte-identical to the split it had; DOS does not ship on
+  its disks.
+
+**Where the empty-folder removal is resident, the tree calls it** (driver size
+pass 2, docs/plans/completed/dsp2/dops.md): on `kern_big`, `kern_emu` and `kern_mega`
+the walk removes each folder it has emptied through `dskw_rmbody_n83`, and a
+redirected volume whose driver has no tree verb through `dskw_rmbody`, both
+reached through `wm_cbd` - the same gate, find, emptiness scan and commit,
+where the image carried a copy of all four. `kern_small`, which has no
+resident copy, keeps the image's. The image answers its own refusals
+(`FERR_IO`, `FERR_PROT`, `FERR_NAME`, `FERR_NODISK`, `FERR_EXIST`) rather than
+hopping to the kernel's three-instruction tails, and on `kern_small` its four
+verbs are words of the cloner's verb table. `DISKOPS.DRV` -150 bytes on
+`kern_big` and `kern_emu`, -194 on `kern_mega`, -116 on `kern_small`, with
+every answer and every `int 13h` call as it was.
+
+**Measured cost of the three resident bodies (`.cold` symbol spans, bytes):**
+
+| | `kern_big`/`kern_emu` | `kern_mega` | `kern_small` (not taken) |
+|---|---:|---:|---:|
+| New Folder (`dskw_mkbody`) | 62 | 62 | 58 |
+| Rename (`dskw_nbody`, less its thunk's 3) | 78 | 83 | 67 |
+| empty rmdir (`dskw_rmbody`, `_n83`, `dskw_fdir`, `dskw_isempty`, `dskw_scan1`, the AL split) | 132 | 151 | 125 |
+| `dskw_dir_mkclus_f` gone | −4 | −4 | |
+| `dskw_dircall`'s media check (§18.9.1.3) | +7 | +7 | |
+| a folder Copy no longer loads the module (`fcp_step`) | +7 | +7 | |
+| **total `.cold`** | **+282** | **+306** | |
+
+`kern_mega`'s `.cold` is above 1MB, so its conventional `MEGA_RESIDENT` does
+not move. `DISKOPS.DRV` is 265 bytes smaller on `kern_big`, 270 on
+`kern_mega`.
+
+**Kernel size pass 21 made them smaller, with the swapped-floppy check, every
+refusal and every int 13h call as they were** (docs/plans/completed/ksp21/diskw.md):
+`dskw_rmbody_n83` carries the folder test and the emptiness scan itself
+(`dskw_fdir`, `dskw_isempty` and `dskw_scan1` were its single-caller
+helpers; `dskw_isempty` is left as the pop tail `drvvol.inc` shares); both
+renames hold the new name's pointer in BX and parse it a second time into
+the staged entry, so `dskw_n83b` is gone from `.bss`; `dskw_commit` spends
+`[dskw_isdir]` at its last read, so New Folder neither clears it nor banks
+round its rollback; `dskw_wck` banks once and reads the gate and
+`[dsk_mvok]` as one word; and the module's verbs are `dskw_wrap7` bodies
+(`dskw_dirbody`, and on `kern_small` `dskw_dirb`) where `dskw_dircall` was a
+ladder of its own. The three bodies and their door, kern_big/kern_emu:
+New Folder -11 (`dskw_mkbody`'s tails and the commit), Rename -14 `.cold`
+and -11 `.bss`, empty rmdir -35, the media check -18, the tree's door -32.
+
+**The module path (the tree; all four on `kern_small`).** Their public
+register, CF, validation and disk-integrity contracts remain those in
+§18.4–§18.6. A mutation in the module loads it on the UI task before making
+changes, so the system disk must be available when one is first invoked.
+The loader preserves/restores the caller's mounted target volume; loading
+must not redirect a mutation to the system disk. **The mount gate is tested
+BEFORE the module is loaded**: the dispatch refuses `[dsk_mntok]` ≠ 1 with
+CF=1, AX = `FERR_NODISK` (§18.4's gate answer) and loads nothing, because a
+shut gate is exactly the state in which `mod_need`'s `drv_vol_bank` banks the
+BOOT volume's root (§51.5.2.1: a failed mount is not banked), so the load
+would open the gate there and the verb would run on the system disk. On
+`kern_small` that is `dskw_dirb`, one `dskw_wrap7` body for all four verbs,
+entered at the verb's own byte (kernel size pass 21). Where §18.9.1.3's media
+check is built (every kernel but `kern_small`) the tree's dispatch is
+`dskw_dirbody`, a `dskw_wrap7` body like every resident write body's
+(kernel size pass 21): `dskw_wck` asks its media question first - a shut gate
+passes it with no I/O, and a quiet mount it makes either opens the gate again
+or refuses - and `dskw_dirbody` then tests the gate before anything loads. So
+a swapped floppy refuses before the module loads, as it always did, and the
+answers and the I/O are the ones `dskw_dircall` gave in the other order. The
+module's own gate stays, for the state after a load. A
+missing or mismatched module refuses through the existing file-error path
+(FERR_IO) before any metadata is modified. It must never report success or
+partially rename, create or remove a directory on a load refusal.
+
+Module code reaches the shared resident helpers through documented private
+gates and preserves their segment/register contracts. No paint callback or
+IRQ loads it. The operation releases its module claim when finished, using
+the existing disk-module cache/drop policy; no new default boot claim or
+permanent scratch buffer is permitted. No operation in `mod_need`'s
+transitive cone may move into a module that it loads.
+
+**A folder paste (§22.3) that will need the module takes its hold BEFORE its
+copy buffer** - a folder Cut (its rmtree) on every kernel, and on
+`kern_small` any folder paste (its mkdirs). `fcp_claim` sizes the buffer from
+the largest free run, up to 64KB, and
+counts every cache as free (§22.5), so a buffer claimed first can take the
+room the module needs and shed a kept image - on a 128KB machine every
+mkdir of the walk would then refuse `FERR_IO`. So `fcp_step`, when the entry
+is such a folder, asks `mod_live` and `clo_need`s the image before `fcp_claim`,
+recording in `fcp_dhold` whether the hold is its own (the image was not
+LIVE). It is held across the overwrite question, like the buffer, and
+`fcp_stop` - every end of the operation, the stop a closed window's
+`.pastegone` sends included - drops only its own hold, through `fm_cldrop`,
+so a clone armed meanwhile keeps the image it now owns. A load refused at
+that point refuses nothing: each verb still tries its own load. Inside the
+hold each module verb finds the image LIVE and neither reloads nor drops it.
+
 ### 18.6 `dskw_rmdir` — removing an empty subdirectory
 
 ```
@@ -38777,6 +39357,20 @@ kern_big and kern_emu, where they and `DSK_PMHD`'s odd 51 make an even pair
 and the parity pad they needed goes; +12 on kern_small and kern_mega, which
 carry that pad here instead. An XT has no change line and never answers `06h`.
 
+**A speculative read's `06h` fails the transfer that started it** (kern_big,
+kern_emu, kern_mega). A read-ahead fill or the loader's prefetch (§18.95.14)
+meeting `06h` while mounted shuts the gate and fails - but only the GUESS, and
+the fill's CF = 1 means "read it yourself": the direct read behind it then
+succeeds, the BIOS having already reset the line, on the NEW disk at the old
+volume's LBA, and the operation goes on with the old FAT. So `dsk_xfer` keeps
+`[dsk_mntok]` across `dsk_rah_serve` and, when a missed serve finds the gate
+lower than it left it, fails with the fill's `06h` instead of reading; the
+loader does the same across `dsk_rah_pre` and answers `LD_EDISK`. A gate that
+was already 0 (inside a mount) compares equal, so neither test can be tripped
+by a stale `[dsk_ioerr]`. 14 bytes at the cache gate and 11 in the loader,
+`.cold`; kern_small leaves both out for the reason above and guard 1b's, and
+kern_dos, which assembles `disk.inc` without `KERN_BIG`, leaves them out too.
+
 Three things about the implementation:
 
 - **`dsk_here_ok` preserves every register**, so the motor bit comes out of
@@ -38936,11 +39530,21 @@ quiet mount, which is ONE `int 13h` (LBA 0; the FAT window is kept) and a
 seek to cylinder 0 - which a create, replace, delete, rename or mkdir on a
 floppy pays anyway for its FAT and directory, so the extra is a revolution;
 a write-at inside a file or a `WRITE_SEQ` chunk after a pause pays the seek
-as well. It bumps `[dsk_mgen]`, so a `READ_SEQ` cursor re-walks once. Inside
-a batch (§18.9.3) the mount takes the banked head and does no I/O.
+as well. It bumps `[dsk_mgen]`, so a `READ_SEQ` cursor re-walks once.
 
-**Bytes**: `kern_big` `.cold` +80 and `.bss` +1 (`[dsk_mvok]`), `.text`
-unchanged, resident; `kern_mega` the same (its `.cold` above 1MB). The warm
+**Not inside a batch** (§18.9.3): there the caller has said the disk is the
+same disk, and §18.9.3 rejects a motor gate for exactly that bracket, so
+`dskw_wck` goes straight to the body while `[dsk_batch]` is non-zero. The
+re-mount would have read nothing there anyway - a banked head - and it was
+not free: it PARKS the volume onto itself in the middle of a `WRITE_SEQ` call,
+where `dws_hpark` cannot bank, so a held stream's dirt was flushed at every
+block and a join's target was back to two FAT writes a block (`czseq`: 44 FAT
+writes for 20 blocks, 131.8 guest s; with the batch test 7 and 108.2 s,
+§18.8.5's table being 6). `[dsk_mvok]` is left as it was, so the first write
+after the batch ends re-checks.
+
+**Bytes**: `kern_big` `.cold` +87 (+80 as first built, +7 the batch test)
+and `.bss` +1 (`[dsk_mvok]`), `.text` unchanged, resident; `kern_mega` the same (its `.cold` above 1MB). The warm
 test's store is `mov [dsk_mvok], ch` (CH is 0 there, four bytes) and
 `.publish` carries a one-byte pad after its word store, so `dsk_runcap` and
 `dsk_next_clus_x` keep their measured parity (`hotpar`).
@@ -40261,8 +40865,11 @@ the knowledge sits with the code that has it, and the kernel's part is a
 compare.
 
 **The cursor grows to 22 bytes for a caller that asks** (`FSEQ_XSIZE`); a
-16-byte cursor is read and written exactly as before, and the kernel copies
-16 back to every caller - the run is the caller's and is never written. `+3`,
+16-byte cursor is read and written exactly as before - the kernel reads
+`+16..+21` only when `+3` carries `FSEQF_RUN`, so a 16-byte cursor may end a
+package's bss on `kern_mega`, where it is read through the package's selector
+- and the kernel copies 16 back to every caller - the run is the caller's and
+is never written. `+3`,
 the byte that was 0, is the caller's FLAGS:
 
 | off | size | |
@@ -40655,7 +41262,7 @@ buffering, written once and costing the kernel nothing - the write side of
 
 | call | in | does |
 |---|---|---|
-| `os88_wseq_open` | SI = a NUL 8.3 name, DS:DI = a `WSEQ_SIZE`-byte stream, BX = a buffer in DS, CX = its size | creates the file EMPTY in the current directory (size 0 is a cluster multiple), and asks `OSAPI_VOL_STAT` for that volume's cluster ONCE - a FAT walk, ~105 ms on a 20 MB disk at 4.77 MHz (18.4.5), paid per stream and never per put. A buffer smaller than one cluster is refused `FERR_NAME` |
+| `os88_wseq_open` | SI = a NUL 8.3 name, DS:DI = a `WSEQ_SIZE`-byte stream, BX = a buffer in DS, CX = its size | creates the file EMPTY in the current directory (size 0 is a cluster multiple), and asks `OSAPI_FILE_DFREE` for that volume's cluster ONCE (its BX: `OSAPI_VOL_STAT`'s AX scales on FAT32, §19.12.8) - a FAT walk, ~105 ms on a 20 MB disk at 4.77 MHz (18.4.5), paid per stream and never per put. A buffer smaller than one cluster is refused `FERR_NAME` |
 | `os88_wseq_put` | DS:DI = the stream, ES:SI = any bytes, CX = any count (0 legal) | copies into the buffer; a full buffer writes the largest whole number of clusters it holds and moves the rest to its front - so a buffer that is itself a cluster multiple never moves a byte |
 | `os88_wseq_close` | DS:DI = the stream | writes what is buffered, any size: the last chunk is the one the slots let be short |
 
@@ -40864,8 +41471,10 @@ DOS was the only caller of the offset door and of `OSAPI_VOL_STAT` when
 they were cut, and it does not ship on the small disks (§24.5, `SMALLPKGS`).
 So on `kern_small` both cells are `stc`/`ret` stubs — legitimate here because
 every caller tests `CF` (KERN-SMALL-CUT-PLAN §10): `apps/os88data.inc`'s
-`od_write` falls back to a full write (§19.9.1), and `apps/os88wseq.inc`'s
-open refuses its stream, so REDLINE's Inspect report is refused there —
+`od_write` falls back to a full write (§19.9.1), and `apps/os88wseq.inc`,
+which was refused at its open here, no longer asks `OSAPI_VOL_STAT`: it takes
+`OSAPI_FILE_DFREE`'s cluster (§18.4.9.4) and appends every chunk through the
+offset cell's append, so REDLINE's Inspect report is written here too —
 and with them go the INSIDE
 arm of the body, `dsk_write_chain` and its direction byte, and the two far
 entries: **395 bytes of that kernel** (`.text` −11, `.bss` −1, `.cold` −383).
@@ -42823,6 +43432,20 @@ so `dsk_runcap` and `dsk_next_clus_x` behind it keep their measured parity
 (`hotpar`) - and the two `mov`s, one byte each over `inc`/`dec`
 (`dsk_rah_rdst` 57 -> 59; kern_mega's `dsk_rah_fill` 238 -> 240). No `.text`,
 no `.bss`.
+
+**`06h` is not a failing disk, so it keeps the retry** (kern_big, kern_emu,
+kern_mega). Inside a mount `[dsk_mntok]` is already 0, so BR-16's arm (§18.9.1)
+lets `06h` fall to the ladder - and an AT BIOS answers `06h` to the first
+access after EVERY swap, which is exactly the listing mount's eight-sector LBA
+0 fill (18.95.11). Abandoned there, the fill cost the boot sector, the FAT
+window and the root's first sectors a call each again. So after the reset,
+`[dsk_ioerr]` = `06h` goes to the attempt count before the `DSK_RAH_SPEC` test:
+the fill retries once, as it did before this section. A MOUNTED `06h` never
+reaches it - BR-16 has already failed that transfer. 7 bytes of `.cold`, and
+the PARITY byte above now stands for them, BR-16's 14 at the cache gate and
+three relaxed jumps (23, odd). kern_small, an XT-class machine with no change
+line and no `.cold` byte to spare (guard 1b), leaves it out, and so does
+kern_dos (no `KERN_BIG`).
 
 ### 18.96 Formatting a floppy — the mount's verdict, run backwards
 
@@ -45058,7 +45681,7 @@ DataSec         = TotSec16 - FirstDataSec
 CountOfClusters = DataSec / SecPerClus
 CountOfClusters <  4085  -> FAT12
 CountOfClusters < 65525  -> FAT16
-else                     -> reject (FAT32 out of scope)
+else                     -> reject (FAT32 out of scope; kern_mega: §19.12)
 ```
 
 Reachability: detection runs after §18.2 rule 13 has passed, so TotSec16 ≤
@@ -45150,7 +45773,7 @@ at a stride of 24. `kernel/dskwin.inc` carries the `%error` for each.
 |-----|------|--------------------------------------------------------------|
 | 0   | 16   | display name, NUL-padded: raw name[0..7] with trailing spaces trimmed, then '.', then ext[0..2] trimmed (dot omitted when the ext is blank); **every byte outside 0x21..0x7E replaced with '_'** (OEM-codepage bytes never reach the font renderer). Max 12 chars — fits every §22 truncation budget |
 | 16  | 2    | type: 1 = loadable package, 2 = subdirectory, 3 = the parent link (§19.5), else 0 (rules below) |
-| 18  | 2    | first cluster = raw FstClusLO (word @26), copied verbatim even when type=0 (harmless; the loader only reads it behind type==1, and `dsk_chdir` only behind type==2). FstClusHI (@20) is FAT32-only per spec — ignored |
+| 18  | 2    | first cluster = raw FstClusLO (word @26), copied verbatim even when type=0 (harmless; the loader only reads it behind type==1, and `dsk_chdir` only behind type==2). FstClusHI (@20) is FAT32-only per spec — ignored (on a FAT32 volume, `kern_mega` only, the high word is in the name field's +14, §19.12.6) |
 | 20  | 4    | size in bytes = raw size dword @28, verbatim (lo word @20, hi @22 — drawn whole by `fm_ultoa`, or in K/M by `fm_szfig_x` per §22.7.1); forced to 0 for type 2 |
 | 24  | 8    | zero — except that a `DRVC_FILE` driver's `FSV_ENUM` may put a FAT attribute byte at **+24**, which FIND reports (§62.9.17.1) — and **not stored in a staged listing**: `DSK_DE_STRIDE` stops at 24, `dsk_ent` is still 32 wide, and no consumer in the tree reads these eight bytes |
 
@@ -46996,6 +47619,341 @@ the Makefile, where an `.OVL` may only be a cut (`os88ovl.py -o`), a
 exemption is `tests/cfsx`, the C SDK's sidecar mode's own fixture, which
 ships nowhere.
 
+### 19.12 FAT32 — read and written on `kern_mega` (2026-11-19)
+
+**FAT32 is a format, and `kern_mega` reads and writes it; no other kernel
+does.** §19's own arithmetic stops at 65,524 clusters because every cluster
+number in this file system was a word. FAT32 widens the CLUSTER, not only the
+data area's sectors (§18.7.5), and that is resident code on every file
+operation's path — so on `kern_big` it fails the module test (§2.8) inside a
+budget held at zero growth, and on the XT it would also be slow
+(docs/plans/FAT32-MEGA-PLAN.md §1). On `kern_mega` the `.cold` rung is above
+1MB and costs no conventional memory, which is where almost all of this lives.
+**The XT's answer stays FAT16**: up to six volumes of up to 2GB, primary or
+logical (§52.4.1).
+
+The owner's decisions (2026-11-19, the plan's §5): the API names a far folder
+through **new 32-bit forms with the high word in a second register**, the old
+doors refusing what they cannot name (O1); the ceiling is **2TB**, the format's
+own (O2); a FAT32 volume is **hidden from DOS sessions** (O3); and it is
+**read-write from the first build that mounts it** (O4).
+
+#### 19.12.1 One switch, `OS88_FAT32`, and the bytes it does not cost
+
+`OS88_FAT32` is defined by `KERN_MEGA` and nothing else. Every site that
+differs is an `%ifdef` on it or one of the `CLU_*` macros (§19.12.3), which
+assemble to the word-wide instruction they replace on every other build — so
+**`kern_big`, `kern_small` and `kern_dos` assemble to the bytes they were**,
+and that is checked by hashing the three images before and after, not
+asserted. Code goes in `.cold`; what must be resident is `.bss`, counted
+against `KERN_MEGA_RESIDENT_KB` and `tests/megaseg.txt`.
+
+`[dsk_fattype]` gains a third value: 0 = FAT12, 1 = FAT16, **2 = FAT32**.
+Every FAT32 arm is reached by `cmp byte [dsk_fattype], 2` (or by the
+`jb`/`ja` the existing 0/1 tests already make), so a FAT12/16 volume on
+`kern_mega` takes the path it takes on `kern_big`.
+
+#### 19.12.2 The mount: what FAT32's boot sector must say
+
+The staged BPB (§18.9.2) grows on `kern_mega` to cover the sector's bytes
+11..50 (`DSK_BPB_SZ` = 40, 22 bytes of `.bss`). **The per-volume bank does
+not** (`DSK_BPB_BANK` stays 18): a FAT32 head is never banked, so a FAT32
+volume's remount reads its sector 0 again — one transfer on a 286-class
+machine's fixed disk, against 176 bytes of the kernel segment for every
+volume row, which is the one segment `kern_mega` is short of (tests/
+megaseg.txt). The type is still decided by the cluster count alone (§19), but the
+count is reached by a different layout, chosen by **`BPB_FATSz16` = 0**:
+
+| field | FAT12/16 | FAT32 |
+|---|---|---|
+| RootEntCnt (rule 7) | 1..512, ×16 | **must be 0** |
+| FATSz16 (rule 10) | ≥ 1 | **0**, and FATSz32 @36 ≥ 1 |
+| TotSec | TotSec16, or TotSec32 folded (§18.7.5) | **TotSec32 @32, all 32 bits** — 2TB |
+| FSVer @42 | — | **must be 0** |
+| RootClus @44 | — | in [2, CountOfClusters+1] |
+| FSInfo @48 | — | 0 or 0FFFFh = none; else < RsvdSecCnt |
+| ExtFlags @40 | — | bit 7 set = mirroring off: refused unless the live FAT (`ExtFlags & 0Fh`) is FAT 0 |
+| CountOfClusters (rule 15) | < 65,525 | **≥ 65,525** and ≤ 0FFFFFF5h |
+
+**A FAT32 BPB is refused on a floppy** (rule 13's `[dsk_vflop]` test): the
+format needs at least 65,525 clusters and no floppy has them, so a floppy that
+claims to be FAT32 is hostile or broken. **And it is refused on every kernel
+that is not `kern_mega`**, by rules 7 and 10 as before — the arms below do not
+exist there.
+
+Layout, all of it 32-bit: `FirstDataSec = RsvdSecCnt + NumFATs × FATSz32`;
+`[dsk_rootsecs]` = 0; the root region does not exist (§19.12.5). The live FAT's
+first sector is `RsvdSecCnt`, as on FAT16: a volume with mirroring off is
+mounted only when its live FAT is the first (`(ExtFlags & 8Fh) > 80h` is
+refused), and writes go to every copy either way — with mirroring on (bit 7
+clear, every volume mtools, DOS and Windows make) that is the rule, and with
+it off the other copies are unused, so refreshing them is what a driver
+turning mirroring back on does anyway. Reading a FAT other than the first is
+not worth its bytes: no tool this project knows of makes such a volume. **Nor
+does a FAT 1 read error fall back to FAT 2 with mirroring off** (§18.3's
+redundancy is a mirror's): FAT 2 is then stale, and the window's next flush
+would write it over the live FAT 1, so the load fails and the caller answers
+`FERR_IO`.
+
+#### 19.12.3 A cluster is AX and `[dsk_ch]`
+
+A cluster number is 28 bits. The FAT layer's contracts all say "AX =
+cluster", and they keep saying it: on `kern_mega` **the high word rides in
+`[dsk_ch]`**, a `.bss` word that is to a cluster what `[dsk_lbahi]` is to an
+LBA — the second half of one value — except that it is a register, not a
+one-shot. Every routine whose input or output is a cluster in AX takes or
+answers its high word there. On a FAT12/16 volume it is 0, and stays 0 because
+nothing that can only make a 16-bit cluster writes it non-zero.
+
+This is safe for the reason the rest of the FAT layer's module state is: the
+file system runs on the UI task alone (§18.4's single-task rule), so nothing
+can be inside it twice, and an ISR never touches it.
+
+What HOLDS a cluster for longer holds all 32 bits: every `.bss` cluster
+variable is `CLURES` — `resd` on `kern_mega`, `resw` elsewhere — and the
+macros load and store the pair: `CLU_LD v` is `mov ax, [v]` plus `push word
+[v+2] / pop word [dsk_ch]` (no register spent), `CLU_ST v` the reverse,
+`CLU_Z` zeroes both, `CLU_CMPMAX` compares the pair against
+`[dsk_maxclus]`'s dword. A sentinel that used to be 0FFFFh becomes
+0FFFFFFFFh, which no FAT32 cluster can be (the entry is 28 bits).
+
+**`[dsk_ch]` is scratch that every FAT call rewrites** — a listing, a stat, a
+chain step, a free count — so a caller that hands a cluster to `dsk_goto` or
+`dsk_chdir` SETS it: `CLU_HI0` for one that is a word by construction (the
+root, 0), and a folder kept across other file calls keeps its high word with
+it (Root Folder, a drive's mount, the Sticky Apps scan, an Alt-drop's link,
+a join's two folders).
+
+#### 19.12.4 The FAT window holds 4-byte entries
+
+The window (§18.8) is the same 4,608 bytes, 1,152 FAT32 entries. An entry is
+read masked to 28 bits; a write preserves the top four (the format reserves
+them); end-of-chain is any value ≥ 0FFFFFF8h, which the range test already
+treats as "the chain ends here" because it is past `[dsk_maxclus]`. A FAT32
+entry is 4-byte aligned and never straddles a sector. FAT sector numbers are
+32-bit: `[dsk_fatw0]` carries a high word (`[dsk_fatw0h]`, banked per volume
+beside it), every FAT transfer arms `[dsk_lbahi]`, and the dirty range is kept
+as LOW words, which is sufficient because it never leaves the window: the
+range's offset into the window is `d − w0` in sixteen bits, correct across a
+65,536-sector boundary. **No window starts at a low word of 0FFFFh**, which is
+`[dsk_fatw0]`'s "nothing resident": such a start moves down one sector, or,
+when it was clamped to keep the window whole at the FAT's end, UP one — down
+would drop the FAT's last sector, the one asked for. The sector past the end
+is then read (FAT 2's first, or the data area's) and never addressed: rule 16
+puts no entry in it, so nothing dirties it.
+
+#### 19.12.5 The root is a chain, and everything above the walker calls it 0
+
+On FAT32 the root directory is an ordinary cluster chain starting at RootClus.
+**"Cluster 0 is the root" stays true above the walker**: `dsk_dirw_start_x`
+resolves 0 to RootClus on a FAT32 volume, `[dsk_cwd]` is 0 at the root, every
+door's 0 still means the root, and a `..` entry whose cluster is 0 — or
+RootClus, which some tools write — goes to the root. A subdirectory's `..`
+written HERE is 0 when its parent is the root, as the format says.
+
+Because the walker resolves the root to a real chain, `[dsk_wlast]` is set by
+the root walk too, and **`dskw_dirgrow` grows the root** on FAT32 with no code
+of its own; on FAT12/16 the root region is fixed and still cannot.
+`dsk_byclus_x` (the path walk, §19.2.4) treats RootClus as 0 for the same
+reason.
+
+#### 19.12.6 FstClusHI, the listing's high word, and the compression hint
+
+**Every read of an entry's first cluster on a FAT32 volume combines FstClusHI
+@20 with FstClusLO @26**; every write of one writes both, `.` and `..`
+included. On FAT12/16 @20 is ignored, as §19.1 has always said.
+
+**The compression hint (§20.14) is not written on a FAT32 volume and not
+trusted there**: its size word is @20, which IS FstClusHI on this format, so
+writing it would point the file's first cluster into another file. The hint is
+a cache and the read path already checks the file's own `CZ` header
+(`DSK_R_CZL`, §20.14.3), so on FAT32 the mark bytes @12/@13 are cleared, @20
+holds the cluster, and a compressed file's unpacked size comes from its header,
+for `FILE_READ` (`dskw_czknow`) and for the compressor's sizes (`cmz_sizes`).
+**`OSAPI_FILE_FIND` does NOT read it on FAT32**: +18 is the size the file
+occupies and +22 bit 0 is clear, because there is no hint to report from and
+the header's peek goes through `dskw_raw` and `dsk_secbuf`, which the write
+paths own (a sniff there, tried in review, broke a paste). So a package that
+sizes a claim off FIND's +18 for a packed file on a FAT32 volume is refused
+`FERR_BIG` by the read; a package that must read such a file sizes it with
+the read's own answer. Open: a FIND-side header read that owns its buffers.
+
+**The staged listing (§19.1) keeps its 24-byte stride**: the cluster's high
+word goes in the NAME field's last two bytes, +14..+15. A display name is at
+most twelve characters and its NUL is at or before +12, so those two bytes are
+never read as text — the trick `IMG_DVSEG` plays on a volume label (§18.101).
+On FAT12/16 they are zero, as before.
+
+#### 19.12.7 Writes: allocation, root growth and FSInfo
+
+The allocator scans the window for a zero entry **under the 28-bit mask** and
+marks the cluster 0FFFFFFFh; the rover, the free count and the chain walks are
+32-bit. `dskw_free_chain` writes 0 under the mask.
+
+**FSInfo's free count is advisory, so it is never trusted and never kept**:
+the first mount of each volume in a boot (`dsk_f32_fsi`, from `disk_mount_x`;
+`[dsk_fsimask]` holds one bit a volume, cleared when `dsk_vol_add` reuses the
+slot) writes FSInfo's FSI_Free_Count and FSI_Nxt_Free as 0FFFFFFFFh,
+"unknown", after checking its three signatures (41615252h @0, 61417272h @484,
+AA550000h @508) — a sector that does not carry them is not written, and
+neither is one already saying unknown. Every FAT32 driver must recompute an
+unknown count, so the value is always truthful whatever this kernel then
+writes. It is at the mount and not at the first FAT flush because the flush
+runs with `dsk_secbuf` in use by its caller; the cost is one read and at most
+one write per volume per boot, including a boot that only reads. The free count this kernel answers is its own FAT scan
+(`dsk_free_clus_x`, §18.4.10), a window at a time — on a large volume that is
+the FAT's whole size read, which is why the copy engine's room test keeps its
+early stop (`[dsk_fcgoal]`, which is a dword here). The Disk window's status line
+(§22.7) keeps that count in **KB** on a FAT32 volume rather than bytes - a
+free 4GB is past a dword of bytes and not of KB under the 2TB ceiling - and
+prints it with a third unit, `G`, after K and M (`fm_szfig_kb`); every other
+volume's figure is the bytes it was.
+
+#### 19.12.8 The API: `OSAPI_FILE_PLACE`, and the 0FFFFh rule
+
+**A 16-bit door cannot name a folder past cluster 65,535, and it says so
+instead of guessing.** The rule, on every kernel:
+
+- a door that ANSWERS a cluster (`OSAPI_FILE_HERE`, `OSAPI_ARG_FILE`, FIND's
+  +16) answers **0FFFFh** when the high word is non-zero — `HERE` with CF = 1
+  as well; `ARG_FILE` with CF = 0, because its CF says whether there IS a
+  document and there is (the name is answered, and the folder word then
+  refuses wherever it is taken); FIND with its record's flags bit
+  `OSAPI_FIND_FAR` (+22 bit 1) set and the entry still listed;
+- a door that TAKES one (`OSAPI_FILE_GOTO`, `GOTO_Q`, `GOTO_QM`,
+  `OSAPI_FILE_COPY`'s DX/CX) **refuses 0FFFFh** with CF = 1 — and AX =
+  `FERR_NAME` where the door answers a code in AX (`GOTO_Q`, `GOTO_QM`,
+  `FILE_COPY`; `FILE_GOTO` keeps AX, as it always has). On FAT12/16 it
+  always did (0FFFFh is past `[dsk_maxclus]`); on `kern_mega` it is refused
+  by name, because on FAT32 it could be a real folder. The doors' `.text` is
+  unchanged: each calls a `.cold` far entry (`dkf_dsk_chdir16`,
+  `dskf_dsk_goto16`, `dsk_here16f`) in place of the one it called.
+  `OSAPI_PKG_START`'s document locator (§21.5.3), whose folder is a word,
+  refuses it on `kern_mega` with AL = `LD_EBAD`.
+
+So a package built before this reaches a far folder and is refused there,
+loudly, and never lands in the wrong one. Cluster 65,535 itself is nameable
+only through the 32-bit forms.
+
+**`OSAPI_FILE_PLACE`** (an RN door, so it is an ABI addition with no
+`PKG_FMT` bump) is the 32-bit form, one verb in AL. The cluster is DX = low,
+**CX = high**; BL = the volume. Being RN, it stages DS:SI as a name for
+every verb, so SI must address the caller's own data even where the verb
+reads no name (SI = 0, the package's header, will do):
+
+| AL | verb | in | out |
+|---|---|---|---|
+| 0 | `FPL_HERE` | — | BL, DX, CX: `OSAPI_FILE_HERE`'s answer, whole |
+| 1 | `FPL_GOTO` | BL, DX, CX | `OSAPI_FILE_GOTO` |
+| 2 | `FPL_GOTO_Q` | BL, DX, CX | `OSAPI_FILE_GOTO_Q` |
+| 3 | `FPL_GOTO_QM` | BL, DX, CX | `OSAPI_FILE_GOTO_QM` |
+| 4 | `FPL_ARG` | — | BL, DX, CX: `OSAPI_ARG_FILE`'s folder, whole (the name comes from `ARG_FILE`, which answers it even when its DX is 0FFFFh) |
+| 5 | `FPL_STAT` | SI = an 8.3 name in the current folder | AL = its attribute, DX, CX = its first cluster |
+
+An unknown verb is refused with CF = 1, AX = 1. **Only `kern_mega` has a
+body** (`dsk_fpl_door`, `.cold`); every other kernel holds the index with a
+refusal (CF = 1, AX = 1, `RDREF`), because no folder there needs a second
+word and a body would be resident bytes for nothing (docs/KERNEL-MEMORY.md).
+A package written to the 32-bit forms asks `FPL_HERE` once: CF = 1 with
+AX = 1 means the 16-bit doors are complete on this kernel, and it uses
+them. `OSAPI_FILE_COPY`
+gains **`OSAPI_FCP_FAR`** (AL bit 7): ES:DI points at four words, the source
+folder's low and high then the destination's, in place of DX and CX. Every
+other kernel refuses the bit for nothing: AL is then a verb its door does not
+name (`cmp al, 1 / ja`), CF = 1 - which `FPL_HERE`'s refusal already told the
+package to expect.
+
+**`OSAPI_VOL_STAT`** answers DOS's four registers, and on a volume whose count
+does not fit a word it SCALES: AX (sectors per cluster) doubles and BX/DX halve
+until both fit, so AX × CX × BX is still the free bytes to within one cluster;
+past AX = 32,768 the counts clamp at 0FFFFh. `OSAPI_FILE_DFREE` answers free
+BYTES in DX:AX, exact below 4GB and clamped at 0FFFFFFFFh above — a package
+that needs the figure on a larger volume multiplies `VOL_STAT`'s registers,
+which is within a cluster of it. **A scaled AX is therefore NOT the cluster
+size**, and AX × CX passes a word at AX = 128: a package that chunks, aligns
+or masks by the cluster takes `OSAPI_FILE_DFREE`'s BX, which is the true
+sectors per cluster (1..64) on every volume - `os88wseq.inc` (§18.4.9.4),
+PIXEL's ring and XTMP3's destination test do.
+
+**`OSAPI_FILE_READ_SEQ`'s cursor** is the caller's 16 bytes and has no room for
+a second word. On a FAT32 volume `RSQ_CUR` is the cluster's low word and the
+kernel keeps its high word in its own copy of the last cursor (`dwr_c`); a
+cursor whose high word the kernel does not hold — another stream read in
+between — walks from the file's first cluster, which is correct and slower.
+**`FSEQF_RUN` and `FSEQF_MAP` are refused on a FAT32 volume** (CF = 1, AX =
+`FERR_NAME`): their runs are word pairs, and a caller of MAP must already
+handle refusal (a redirected volume has always refused it).
+
+#### 19.12.9 What refuses FAT32, by name
+
+- **FSCHECK** (§60) answers `FSKE_NOFAT`: its bitmaps are a bit a cluster in
+  one segment, which cannot cover 2^28.
+- **The formatter and the disk tool** format FAT12/16, which an XT can read too.
+- **DOS sessions** (§96): the gather that builds kern_dos's volume table drops
+  a FAT32 row (O3), so a DOS program sees no such drive rather than one its
+  FAT code would misread.
+- **Hibernation** (§99) refuses a FAT32 volume as its target; its image
+  records are cluster words. `hb_pick`, THE predicate (§47 rule 5), passes
+  over a volume whose `[dsk_f32mask]` bit is set and goes on to the next
+  fixed one, so the menu item, the probe, the write and the DOS handoff's
+  no-park image all agree; `hbm_root`'s refusal stays as the backstop for a
+  volume that bit has not seen mounted.
+- **The installer** (§117) does not offer a FAT32 partition as a target: the
+  boot path reads FAT12/16.
+- **Mounting a disk image** whose file is on a FAT32 volume answers 'Cannot
+  mount from here': the claim keeps the host folder and the file's first
+  cluster as words (`IMG_M_DIR`/`IMG_M_CLUS`). Clone's image end is whole
+  (`CL_FCLUH`).
+- **The association cache** (§54.7): `ASSOC.DAT`'s rows hold a program's
+  folder as a cluster word, so the writer keeps no cache on a FAT32 volume
+  and a row read there is a hint with a zero high word — a miss costs the
+  search the cache exists to save, nothing worse. The in-memory hints and
+  the pending document's folder are whole (`assoc_cluh`, `assoc_dcluh`).
+
+#### 19.12.10 HDD.DRV offers 0Bh/0Ch; the kernel's mount decides
+
+`HDD.DRV` hands partition types 0Bh and 0Ch to `osapi_vol_mount` on every
+kernel, and the kernel is the fence: `kern_mega` reads the volume, and every
+other kernel's BPB check refuses FATSz16 = 0 as it refuses any boot sector
+not in its format, so the slot is dropped again exactly as a partition whose
+type lies is (§52.4). No flag says which kernel reads FAT32, because none is
+needed — and the driver had no byte to spend on asking: it is on its 4,608-
+byte rung (§52.4.1), and the acceptance was paid for inside it
+(`hd_part_isfat` became a one-word bit table, `hd_sel`/`hd_pslot` one word
+load). The cost on the other kernels is one boot-sector read at the
+automount for a partition that would have been skipped by type.
+
+A FAT32 slot is mounted without the 2GB FAT16 bound (`hd_part_big` is not
+asked at the mount; the Format window still clamps to it, because what it
+writes is FAT16): the partition's own 32-bit length is the volume's
+(`HDV_LEN`, §18.7.5), and the transport is the last bound — rung 1's native
+ATA is LBA28, **128GB**, and a transfer past what the drive's rung addresses
+fails as a disk error. The installer (§117) names the slot "FAT32" and does
+not offer it as a target (§19.12.9).
+
+**On `kern_mega` a FAT32 partition takes its letter in slot order like any
+other volume** - DOS's and Windows' lettering of the same disk - so a volume
+after it on that disk moves one letter later than in builds before this one:
+a FAT32 primary ahead of a FAT16 logical drive makes the FAT32 volume C: and
+the FAT16 one D:, where it was C:. What was saved against the old letter
+names the FAT32 volume now - a desk shortcut's `SC_R_VOL` is a bare volume
+index - and misses there ('not found'); nothing is written to the wrong
+volume. The other kernels drop the refused row before the next slot mounts,
+so their letters are unchanged.
+
+#### 19.12.11 Gates
+
+`tests/fat32.py` builds a FAT32 volume on the host with mtools (`mformat -F`)
+behind a hand-made MBR, with files and a folder placed past cluster 65,535, and
+boots `kern_mega` with `HDD.DRV` on it. The guest lists the root, enters the
+far folder, launches a package off the volume, copies a file onto it, makes a
+folder and deletes a file; the host then reads the volume back with mtools
+(`mdir`, `mtype`, `fsck.fat -n` where present) byte for byte. A second leg
+checks that `kern_big` still refuses the partition with the driver's caption.
+That the three other kernels are the bytes they were is checked by hashing
+their images at the merge base and at the head (the PR's evidence), not by a
+row: a row cannot know the base's bytes once the build number has moved.
+
 ## 20. Loadable programs — the .o88 package format
 
 ### 20.1 A package owns a segment, and its region is a heap claim
@@ -48184,7 +49142,16 @@ real-mode answer, the inline `mov ax, dx / cmp ax, 1` it was, is a five-byte
 `.text` body off kern_mega. `tests/unit/t_api_abi.py --all` decodes `rd_tab`
 on all four kernels and fails on an index that differs, a kind out of its
 range, or an entry naming the wrong routine (`DOOR_OWN` ledgers the
-refusals).
+refusals). **A kernel may instead END its table before a cell it refuses**,
+but only the table's LAST cells: step 3 below answers an index at or past
+its `RD_N` with the refusal entry's own CF = 1, AX = 1, for no bytes, while
+a gap mid-table would move every later index. kern_small does this for
+`OSAPI_FILE_PLACE` (§19.12.8), its heap rung being locked; kern_big holds
+an `RDREF` row for it (`api_refusec`, which there is `OSAPI_VOL_STAT`'s
+no-volume exit - `mov ax, FERR_NODISK` / `stc` / `retf`, the same answer by
+that cell's own contract, so no byte of its own) because the SDK's
+indices are generated from kern_big's table, and t_api_abi passes a cell
+past a kernel's `RD_N - RD_P` as refused.
 
 **The door, step by step.** The `int` pushes FLAGS, CS and an IP that names
 the index byte, and clears IF and TF.
@@ -49318,9 +50285,11 @@ Two teardown corollaries, both about not trading a crash for a leak:
   this routine used to carry for a corrupt table is gone with the teardown
   it guarded (BR-4). A package that destroys its OWN bound window with
   `OSAPI_WM_DESTROY` breaks the record's binding and is outside the
-  contract: its close is posted to a dead slot and spent unread, and the
-  record leaks (before BR-4 the worker destroyed whatever then held the
-  slot). A `T_INST` outside the table exits with no release byte and posts
+  contract (`os88api.inc` says so at the cell): its close is posted to a
+  dead slot and spent unread - or, if another window has taken the slot
+  since, closes THAT window - and the record, its image and its claims leak
+  for the session (before BR-4 the worker destroyed whatever then held the
+  slot). The kernel spends no guard on it; nothing in the tree does it. A `T_INST` outside the table exits with no release byte and posts
   nothing, the `sbl_refill_task` precedent (§34.5).
 - **The UI task is never exited.** Task 0's `T_INST` is a hard 0xFF, so a
   package that calls ALIVE from a *window callback* with a stale BX would
@@ -50997,6 +51966,23 @@ fetch 53 to 60 bytes of image (XTMP3 +56, measured), and **every such package
 then needs Wire level 7** (§92.2). `%define OP_NO_FSOP` before
 `apps/os88parts.inc` assembles the reads as they were: WireFleet does, its
 image and bss being at `APP_MAX_SIZE` with three bytes to spare.
+
+##### 20.12.9.7 `OP_HUSH`, for an `op_fetch` inside an fsx bracket
+
+`op_fetch`'s refusals are toasts, and a toast composes the menu bar - a
+drawing slot §53.7 forbids once `OSAPI_FSX_MODE` has set a foreign mode. A
+package that fetches a part from inside its bracket, as Wire Arena's
+rotation does (§128.4), names a word of its own with `%define OP_HUSH
+<word>` before `apps/os88parts.inc`. While that word is nonzero, `op_say`
+stores the refusal's string offset in it and refuses with CF = 1 instead
+of toasting; the package sets it to 1 before the fetch, clears it on
+success, and toasts the banked string itself (`OSAPI_TOAST`, ES:SI = its
+own segment) after `OSAPI_FSX_RUN` returns. While it is 0 the toast is as
+it always was, so the same package's setup-window fetches still say why. It is
+a DEFINE, so every other includer assembles byte-identical. The fetch is
+still the standard's own `op_fetch`, so its claim, read, expansion and
+shadow (§20.12.7.4.1) are not copied into the package, as Excitebike's
+`xb_partget` (§20.12.9.5) copies them for rows that are all `OP_SELF`.
 
 #### 20.12.10 A LOADER hands its identity to one of its own parts
 
@@ -59626,7 +60612,11 @@ Seven packages are **core**: `NOTEPAD.O88`, `FONTVIEW.O88`, `PAINT.O88`,
 **system** disks in addition to the apps disks, each in the folder it already
 occupies over there — `APPS/` for the first five, `GAMES/` for Mines. **A
 second copy, never a move:** the roomier apps disks carry every package there
-is exactly as before.
+is exactly as before. **Except the Browser since §71.30**, whose PNG and JPEG
+parts put the 360 KB and 720 KB apps disks over: at 720 KB it is on the system
+disk alone, with `BROWSER.HTM` still in `apps720.img`'s `MEDIA/`, and at
+360 KB it is on `network360.img` alone (§24.6), program and page, the 360 KB
+system disk having left it off since §24.3.1.2.
 
 **FONT VIEWER IS THE ONE EXCEPTION AND IT IS NOW A DECISION RATHER THAN A
 CAPACITY** (§90.3). It is core, so it is in `APPS/` on all four system disks
@@ -60134,10 +61124,25 @@ roomier geometries the shipped pair did not carry it at all. 28 KB, measured
 against the free space each system disk had (82 of 713 clusters at 720 KB, far
 more at the other two) and held to `t_sysfree`'s floor.
 
-One disk leaves it off. **The 360 KB system disk** (`SYS360OMIT`):
-`util360.img` carries it there beside System Check (§24.3.1.7). The everything
-set and the live media take it through `CORE_SYSONLY`, as they take
-`FONTVIEW.O88`.
+Two disks leave it off. **The 360 KB system disk** (`SYS360OMIT`):
+`util360.img` carries it there beside System Check (§24.3.1.7). **The 720 KB
+system disk** (`SYS720OMIT`, the owner's decision of 2026-11-11): the
+Browser's PNG and JPEG parts (§71.30) are 25 KB and put that disk 17 clusters
+over, and `more720.img` (§24.7) carries REDLINE at that geometry instead. The
+everything set and the live media take it through `CORE_SYSONLY`, as they
+take `FONTVIEW.O88`. **Telnet joined it** the same day: the older formats and
+the image maps (§71.31, §71.32) took the Browser to 100 KB and that disk to
+712 of 713 clusters, under `t_sysfree`'s floor of ten. Telnet, 11 clusters,
+stays on `apps720.img`, and `more720.img` takes it too; the owner left the
+choice to the agent, The Wire (§92) fetching what a disk leaves off. **CDRack
+followed** (11 clusters, §119.6) once `main`'s tree of the same day put the
+disk back at 708 of 713: a CD-ROM drive is an AT's, whose 1.44 MB system disk
+keeps it, and `more720.img` carries it at 720 KB. **The Browser itself
+followed** on 2026-11-14, the owner's decision: Browser 1.8 (§71.34) took it
+to 109 clusters and that disk to 6 KB free, under the floor. It is on no
+primary 720 KB disk - `apps720.img` left it off on 2026-11-11 and
+`more720.img` has 62 clusters spare, so `SYS720MORE` keeps it off that one -
+and a 720 KB machine takes it from The Wire (§92) or another geometry's disk.
 
 **kern_mega's system disks carry it too**, in `APPS/` beside the other core
 tools, and as the same shipped build: there is no `PKG_MEGA` arm. They left it
@@ -60917,7 +61922,7 @@ contents are DERIVED from those omissions rather than listed again:
 
 | Folder | Carries |
 |---|---|
-| `APPS/` | `PIXEL.O88`; `MIDIRACK.O88`, a second copy |
+| `APPS/` | `PIXEL.O88`; `MIDIRACK.O88`, a second copy; `REDLINE.O88`, `TELNET.O88` and `CDRACK.O88`, which the 720 KB system disk leaves off (`SYS720OMIT`, §24.3.2) |
 | `GAMES/` | `REALDMG.O88`, `DRMARCO.O88`, `WIRERENA.O88` (2026-11-15: `apps720.img` had 25 KB free) |
 | `MEDIA/` | `GBDEMO.GB` (packed), `OS8088.V88`, and in `MIDI/` the eight songs `apps720.img` does not carry |
 | `PICTURES/` | PiXEL's 360 KB gallery selection, five pictures (§106.7) |
@@ -61815,7 +62820,8 @@ AH=08h for units 0 and 1 with `CF = 1, AH = 01h`, exactly as it does with
 360KB ones. Several of this tree's own 86Box XTs (`xt-z`, `xt-word`,
 `xt-paccman`, `xt-sound-1.44`) boot a 3.5" drive 0 on an XT ROM. So on a
 marked row the **first mount corrects it from the medium**: `disk_mount_x`
-calls `desk_learn_x` right after `dsk_bpb_check`, and the medium settles the
+asks right after `dsk_bpb_check` (its DESK_LEARN block - `desk_learn_x` until
+kernel size pass 21 wrote it in at its one call), and the medium settles the
 drive where the medium CAN —
 
 | mounted medium | the drive must take |
@@ -62566,7 +63572,7 @@ there would be nothing to keep one in.
 | off | len | field |
 |---|---|---|
 | 0 | 1 | the volume index (0 = A:), `0xFF` = a free row |
-| 1 | 1 | its byte of `[desk_zslot]` — in the FILE only: CTRL.DRV writes it from the table and the boot reader puts it back (§26.8.6) |
+| 1 | 1 | its PLACED cell as a v2 byte (`0x40` + a cell below 63, else `0xFF`; the whole byte is in the `SX` block's `DZ`) — in the FILE only: CTRL.DRV writes it from `[desk_zpin]` and the boot reader puts it back (§26.8.6, §26.8.6.1) |
 | 2 | 1 | the kind: 0 document, 1 package, 2 folder (§19.1's type word) |
 | 3 | 1 | NOT spare, whatever this table said until §110: `\` (0x5C) on a shortcut dragged out of a Disk window — `sc_m_new` writes the path one byte early so `dsk_path`'s leading separator lands here — 0 on a package's link (`sc_m_add` stores it), and **`'D'`** (0x44) on a Sticky App row (§110.2). The Sticky App mark is an EQUALITY, so neither of the other two values can be read as one |
 | 4 | 45 | the entry's path BELOW THE ROOT, `APPS\CALC.O88`, NUL: `dsk_path`'s 32-byte folder path less its leading `\`, a `\` and an 8.3 name |
@@ -62737,17 +63743,26 @@ a shortcut, or an item the user PLACED (§26.9.5):
 ```
 +0     'O88CFG',0,0  dw 3            ; unchanged
 +10    records ... dw 0              ; unchanged - every reader stops here
++X     the SX block (26.8.6.1)       ; a v2 reader never looks here
 +T     count * SC_REC                ; the live rows, verbatim and compacted,
-                                     ;   each row's +1 its table byte
-+T'    DESK_SC0 bytes                ; zones 0..8's table bytes: a PLACED
-                                     ;   one's, 0xFF for everything else
-+end-4 dw 'SC'  db SC_VER  db count  ; SC_VER = 2
+                                     ;   each row's +1 its cell as a v2 byte
++T'    DESK_SC0 bytes                ; zones 0..8's cells as v2 bytes: a
+                                     ;   PLACED one's, 0xFF for one that flows
++end-4 dw 'SC'  db SC_VER  db count  ; SC_VER = 2, for ever
 ```
+
+A **v2 byte** is `0x40` over a cell 0..62, or `0xFF`. That is the byte the
+table itself was until §26.9.2 split it, and it is what every kernel since
+version 2 decodes.
 
 The footer is read from the END, so the reader never walks the records to
 find it. With nothing placed the file is byte for byte what it was before.
 Version 1 (no pins block, a two-byte column/row cell) is refused rather than
 read: it went to nobody.
+
+**`SC_VER` is frozen at 2** (§26.8.6.1). The cells §26.9.1 widened to a
+whole byte travel in an `SX` record that a version-2 reader never sees, so a
+file this kernel writes is a file every older shortcut-reading kernel reads.
 
 - **The writer is `CTRL.DRV`'s.** `sc_m_ser` composes settings, rows, pins
   and footer in a claim of its own, PINNED, for the length of the write.
@@ -62765,14 +63780,84 @@ read: it went to nobody.
   untouched for a file of `CFG_FBUF` or less, which is every file with no
   trailer. A bigger file is read whole into the shortcut claim; a valid
   trailer's rows move down to the claim's base with every string
-  force-terminated, and the pins block and each row's table byte go into
-  `[desk_zslot]` VERBATIM, because the file is untrusted only in what it can
-  break and §26.9.3's first reflow drops any cell this screen has not got.
+  force-terminated, and the pins block and each row's cell go into
+  `[desk_zpin]`, taken from the `SX` block's `DZ` record when the file has
+  one and decoded from the v2 bytes when it does not, and are copied into
+  `[desk_zslot]` as well, so every placed item starts SHOWN in its cell, as
+  the old byte's placed-and-not-gone state did. That way the first reflow
+  keeps it there if it is live, and a flowing drive earlier in index order
+  cannot take its cell first. Nothing else is validated: the file is
+  untrusted only in what it can break, and §26.9.3's reflow shows an item
+  whose cell this screen has not got somewhere else, keeping the cell.
 - **An OLDER kernel refuses a file that carries a trailer, and loses every
   setting.** Its `ovc_load` reads with `CX = CFG_FBUF` and `dskw_read`
   answers a larger file with `FERR_BIG` before any I/O. It cannot be fixed
   from this side, and it bites only on a downgrade, since the file sits
   beside `KERNEL.SYS` on the one boot volume.
+
+##### 26.8.6.1 Upgrading SYSTEM.CFG: the trailer only grows, and only where old readers do not look
+
+§51.5's settings already evolve safely. Every value is a record with a key, a
+`ver` and a `len`, an unknown key is skipped (rule 1), and a changed meaning
+is a new `ver` (rule 2). The trailer is positional and has a single version,
+so bumping it is the one change that costs a downgraded kernel something. A
+version 3 that held whole-byte cells was written once, on the branch that
+widened the cells, and never shipped. Under it an older kernel found no
+trailer and booted with its settings but without a single shortcut or
+placement. So the rule for the trailer is:
+
+1. **`SC_VER` stays 2.** The rows, the pins block and the footer keep the
+   layout and the encoding a version-2 kernel reads.
+2. **What a newer kernel adds goes in the `SX` block**, between the settings'
+   terminator and the rows. Every settings reader stops at the `dw 0`, and
+   the trailer reader works back from the END of the file to where the rows
+   start, so neither reads a byte of it:
+
+   ```
+   records: dw key  db ver  db len  data[len]   ...as §51.5's, one after another
+   tail:    dw length-of-the-records  dw 'SX'   ...ending where the rows start
+   ```
+
+   `ovl_sc_load`'s `.sx` finds the tail, walks the records, and skips any key
+   or `ver` it does not know by its length, as §51.5 rule 1 does. A length
+   that runs past either end is not a block, and the v2 bytes stand.
+3. **A value too wide for its v2 byte is written in both places.** The v2 byte
+   says what an older kernel can use, and the `SX` record carries the whole
+   value. Today there is one record:
+
+   | key | ver | len | data |
+   |---|---|---|---|
+   | `DZ` | 1 | `DESK_SC0` + count | every placed cell as a whole byte, `[desk_zpin]`'s: the table zones 0..8, then each row in file order |
+
+   The row's own byte holds that cell as a v2 byte: `0x40` + the cell below
+   63, and `0xFF` above it, which an older kernel places in its first free
+   cell. CTRL.DRV writes the block with every trailer, so the path runs on
+   every save and is not a special case for VESA.
+
+**What each pairing gets:**
+
+| writer → reader | shortcuts | placements |
+|---|---|---|
+| this kernel → this kernel | all | all, every cell up to 254 (`DZ`) |
+| this kernel → a v2 kernel | all | every cell below 63: all of VGA, EGA, CGA, Hercules and VESA 800×600. A cell past that flows to the reader's first free one |
+| a v2 kernel → this kernel | all | all it had (v2 bytes, decoded) |
+| this → v2 → this | all | the v2 kernel's save drops `SX` (§51.5 rule 1), so cells past 62 come back as it left them |
+
+The cost is no resident byte. The writer is CTRL.DRV's settings core (about
+74 bytes, which took `kern_mega`'s image to 16,430 and `MOD_MAX_KB` from 16
+to 17 - the owner's call, 2026-11-20: a refusal bound, so only that one
+claim grows, by a 512-byte granule while it is loaded), the reader is `.boot3`, and `.sx` copies the `DZ` record into `[desk_zold]`,
+which nothing reads before the first reflow. The file grows by
+8 + `DESK_SC0` + count bytes, 32 with fifteen shortcuts.
+
+**The gate is a frozen version-2 reader.** `tools/os88stik.py`'s `parse_cfg_v2`
+is the version-2 kernel's `ovl_sc_load` written once in Python and never
+edited. `tests/unit/t_stik.py` holds `os88stik.cfg`'s files to it: the
+shortcuts come back, each cell below 63 is that cell, a wider one is `0xFF`,
+and the settings head parses to its terminator. `tests/desksc.py` holds the
+SYSTEM.CFG the KERNEL writes to it as well, after a drag, so the writer cannot
+drift from the host's copy. **A change that makes a file it writes unreadable
+to a version-2 kernel fails both.**
 
 #### 26.8.7 What is resident, and what is CTRL.DRV's
 
@@ -62852,26 +63937,48 @@ of adapters.** Two rules make that true, and both were wrong once:
 | Hercules 720×348 | 5 | 7 | 35 |
 | EGA geometry 640×350 | 5 | 6 | 30 |
 | CGA 640×200 | 4 | 6 | 24 |
+| VESA 800×600 (§120) | 9 | 7 | 63 — exactly the old cap |
+| VESA 1024×768 | 12 | 10 | 120 |
 
 `[desk_ncell]` (kern_big) is how many cells this screen has: the columns from
 cell 0's left to the band's left edge, a left dock included, times
-`[desk_rows]`, capped at 63. `desk_rowcalc` computes it with the rows, so a
+`[desk_rows]`, capped at `DESK_CMAX`. `desk_rowcalc` computes it with the rows, so a
 display switch (§39.11.2) or a dock move re-shapes the grid and reflows it in
 the same call. The ITEM count does not follow the cell count: it stays at
 24 (§26.8.1's `SC_MAX` is 15), the CGA's cells. More cells means more places
 to put the same items.
 
+**`DESK_CMAX` is 255, and the build proves every screen fits under it.** A cell
+is a whole byte, `DSL_NONE` (`0xFF`) being "no cell", so 255 cells is what the
+tables can name. Until VESA it was 63: six bits of a byte that also carried
+a placed bit and a gone bit. A 1024×768 desktop has 120 cells, so the grid
+stopped after the 63rd and an item could be dropped only in the six or so
+columns nearest the right edge, about 600 px of a 1024 px screen.
+`DESK_FITS` (`desk.inc`) works out the cell count of a screen with no dock
+in the way and fails the build when it exceeds `DESK_CMAX`. It is applied to
+Hercules's 720×348 and, under `VID_EXT`, to `vxabi.inc`'s `VXG_WMAX` ×
+`VXG_HMAX`, the widest primary `VESA.DRV` will choose (§120.2.2, the
+driver's `VX_XMAX`/`VX_YMAX`). So **a larger VESA mode is a kernel build that
+checks the grid can hold it**: 1280×1024 (12 × 16 = 192 cells) fits, and
+1600×1200 (285) fails here, and then needs a 16-bit cell. The runtime cap
+stays as the guard behind that check. `kern_small` keeps 64, because its
+volumes take the first cells in order and never the 64th.
+
 #### 26.9.2 The table
 
-`[desk_zslot]` holds ONE BYTE PER ZONE, and that byte is the whole answer to
-"where is it, and is it shown":
+Two bytes per zone, in two adjacent tables, answer "where is it, and is it
+shown":
 
-| bits | | |
+| table | holds | `DSL_NONE` (`0xFF`) |
 |---|---|---|
-| 0..5 | `DSL_SLOT` | the cell, 0..`[desk_ncell]`−1 |
-| 6 | `DSL_PIN` | PLACED: the user put it there. A shortcut always is |
-| 7 | `DSL_GONE` | not shown. On a placed item it is a REMEMBERED cell — an unmounted drive's, or the cell an `OSAPI_DESK_ITEM` caller asked for — which it gets back when it is live and the cell is free |
-| `0xFF` | | nothing: no item, or a flowing one that is not live |
+| `[desk_zslot]` | the cell it is SHOWN in, 0..`[desk_ncell]`−1 | not shown |
+| `[desk_zpin]` (kern_big) | the cell it is PLACED in: the user put it there (a shortcut always is). While the item is not shown it is a REMEMBERED cell — an unmounted drive's, or the cell an `OSAPI_DESK_ITEM` caller asked for — which it gets back when it is live and the cell is free. Shown and placed, the two are the same cell | it FLOWS |
+
+A third, `[desk_zold]`, is `desk_reflow`'s scratch (§26.9.4). The tables were
+one byte, with the cell in bits 0..5, `DSL_PIN` at bit 6 and `DSL_GONE` at
+bit 7, and that is the 63-cell cap §26.9.1 retired. `desk_init` fills
+`[desk_zslot]` and `[desk_zpin]` with one `rep stosb`, because they are
+adjacent.
 
 The ZONE INDEX says what the item is: 0..`DVOL_MAX`−1 the volumes, `DESK_SVZ`
 = 8 the service item, `DESK_SC0` = 9 .. `DESK_NZ`−1 = 23 the shortcuts.
@@ -62883,8 +63990,11 @@ live, so it holds no cell and is never painted or hit. That test has to be
 resident, on the reflow's own path, which never touches a disk. `desk_owner` answers the inverse, which
 zone a cell is showing.
 
-**A cell no screen has is DSL_SLOT itself**, 63, which `[desk_ncell]` is
-capped below — so "nothing" needs no test of its own in the reflow's compares.
+**A cell no screen has is `DSL_NONE` itself**, which `[desk_ncell]` (at most
+`DESK_CMAX`, 255) never reaches, so in the reflow's compares "nothing" needs
+no test of its own: a flowing item's `[desk_zpin]` is past every screen's
+cells and goes to the first free one. `desk_cmark` passes over any cell at
+or past `DESK_CMAX`, so posting "no cell" is harmless.
 
 #### 26.9.3 The placement rule: `desk_reflow`
 
@@ -62894,20 +64004,41 @@ live — so it is the whole of "a volume came", "a volume went", "the Wire
 came", "an item was moved or removed" and "the screen changed shape". Two
 passes, and their order is the design:
 
-1. **Let go.** Every FLOWING item releases its cell (kept under `DSL_GONE`
-   for the repaint). A PLACED item that is no longer live goes from the
-   screen but REMEMBERS its cell. Any item in a cell this screen has not got
-   is forgotten.
+1. **Let go.** Every item releases its cell UNLESS it is placed, live, and
+   shown in its own `[desk_zpin]` cell. A FLOWING item always lets go. So
+   does a DISPLACED one, shown somewhere else because its cell was taken or
+   this screen has not got it, so that it tries its own cell again first. A
+   PLACED item that is no longer live goes from the screen and keeps
+   `[desk_zpin]`, so it REMEMBERS its cell.
 2. **Take.** Every live item without a cell, IN INDEX ORDER, takes one: a
-   placed one its remembered cell if that is free, otherwise — and every
-   flowing one — the first free cell. Index order is volumes, then the
-   service item, then shortcuts, so the Wire follows the drives whichever
-   driver loaded first, exactly as it did.
+   placed one its own cell if this screen has it and it is free, otherwise
+   — and every flowing one — the first free cell, and **the cell of its own
+   is kept**. Index order is volumes, then the service item, then shortcuts,
+   so the Wire follows the drives whichever driver loaded first, exactly as
+   it did. A shortcut with no cell of its own (a wish of `0xFF`) is placed
+   wherever it lands.
+
+**`[desk_zpin]` is never forgotten by the reflow.** It was: an item in a cell
+the screen had not got lost its placement, and a placed item whose cell was
+taken became a flowing one. With 63 cells on every screen that cost little.
+With VESA it cost every placement past the VGA's 42 cells on every boot,
+because kmain runs the first pass (`[desk_ready]`, below) on the boot's VGA
+grid and `vx_boot_x` switches the desktop to 1024×768 only after it. A drive
+dragged to the left of a VESA desktop came back in the right-hand column.
+Now that item is shown in the first free cell of the small grid and goes back
+to its own cell in the reflow `vid_switch`'s `desk_rowcalc` runs. A trip
+through the Display page to a smaller adapter and back keeps the layout for
+the same reason. Only the user (a drag, a remove) and `OSAPI_DESK_ITEM`
+write `[desk_zpin]`, and the boot reader seeds it from SYSTEM.CFG. Two items
+whose own cells are the same (a drive dragged elsewhere while unmounted,
+then a shortcut dropped into its cell) settle without flapping. Pass 1 keeps
+whichever one is shown there, the other takes the same first free cell on
+every pass, and it goes back once the cell is free.
 
 So the plan's D2 — *gapless, by re-adding every unplaced drive on any
 change* — costs no knowledge of what changed: an unplaced item is a "drive"
 to the reflow whatever it is. **A WISH IS A REMEMBERED CELL**: `OSAPI_DESK_ITEM`
-writes the asked-for cell as `DSL_PIN | DSL_GONE | cell` and pass 2 grants it
+writes the asked-for cell into `[desk_zpin]`, not shown, and pass 2 grants it
 if it can — "the slot you ask for, or the first available" is this routine
 and nothing new.
 
@@ -62930,8 +64061,13 @@ answer written down, and it needs neither `desk_owner` nor `[desk_ready]`.
 #### 26.9.4 What a change repaints
 
 `desk_reflow` posts every cell it CHANGED — the one an item left and the one
-it took — through `desk_cmark`, which sets the cell's bit in the 64-bit
-`[desk_cdirty]` and `[desk_zdirty]`, and posts `ui_task`. Nothing else is
+it took — through `desk_cmark`, which sets the cell's bit in
+`[desk_cdirty]` (`DESK_CMAX` bits, 32 bytes on kern_big) and
+`[desk_zdirty]`, and posts `ui_task`. It is a DIFF: pass 1 copies every
+`[desk_zslot]` into `[desk_zold]`, and pass 2 posts a zone's old and new cell
+only when they differ, so an item that went nowhere costs nothing.
+`desk_zones_paint` steps over a clean `[desk_cdirty]` byte eight cells at a
+time, so 255 cells cost it 32 compares when only one is dirty. Nothing else is
 needed to repaint a mount, an unmount, a driver attaching, a drag or a
 remove. `desk_zones_paint` runs `wm_paint_dmg` (§11.91) once per dirty cell:
 the desktop dither under it, any item now in it, and only the windows that
@@ -63457,7 +64593,7 @@ makes a link.
 `fm_dgdrop` asks `fm_mods`, which now answers Alt (bit 3) beside Ctrl and
 Shift, AT THE DROP. The drag's armed Cut is disarmed as a desktop drop's is,
 and the gesture goes to CTRL.DRV as `SC_OP_LNK` with the destination's volume
-and folder. `sc_m_lnk` composes the record in `cpc_buf` from the drag's
+and folder (on `kern_mega` its high word too, in CX, §19.12.3). `sc_m_lnk` composes the record in `cpc_buf` from the drag's
 `fcp_cb*`, sc_m_new's path code minus the picture, writes it with
 `dskw_write` (an existing link of that name is replaced) and ends in
 `fm_paste_res`, so the listing is re-read and repainted like a paste's.
@@ -71344,9 +72480,12 @@ care (`inst_find_kind`, and `app_launch`'s cap check by way of not caring) ask
 `I_STATE` themselves. A **free** record is not a walk: `inst_alloc` is looking
 for exactly the row this skips, and keeps its own scan.
 
-`files.inc`'s **`fm_reloc`** is the sixth caller and the only one outside this
-file — the listing cache's relocation proc (§66.6), which walks the Disk
-instances to find the one holding the block being moved.
+`files.inc`'s **`fm_reloc`** was a sixth caller, the only one outside this
+file — the listing cache's relocation proc (§66.6), which walked the Disk
+instances to find the one holding the block being moved. Since kernel size
+pass 21 it walks no records at all: it matches the old base against the five
+`fm_pool` blocks' `FS_VSEG` by value, as `kern_small`'s `mem_evw` does
+(§50.6.13), which is 16 bytes of `.text` smaller.
 
 ##### 29.1.1.1 The five walks that are NOT this one
 
@@ -73327,7 +74466,7 @@ function*:
 
 | row | KB | = image + what it holds to work |
 |---|---|---|
-| Sound | ~23 | 7 image + 16 (`SBL_PLAYKB`): a player's 16KB ring, which the card reads in place (§34.5.2). It was 35 — image + the 8KB double buffer + the pool's 20KB ceiling, a worst case no shipped program reaches. Recording holds 31 (a 16KB grant + the 8KB capture buffer); an idle card holds its image alone |
+| Sound | ~27 | 11 image + 16 (`SBL_PLAYKB`; `DRVM_IMG_SND` = 22 half-KB units, §34.5.8, §34.5.9): a player's 16KB ring, which the card reads in place (§34.5.2). It was 35 — image + the 8KB double buffer + the pool's 20KB ceiling, a worst case no shipped program reaches. Recording holds 31 (a 16KB grant + the 8KB capture buffer); an idle card holds its image alone |
 | Hard Drive | ~4 | 4 image, and no heap claim at all — §22.6 retired the 4 × 6KB listing claims, and §52.13 took the Control Panel page out of the image |
 | Ethernet | ~33.5 | 17 image + 16.5, the socket RING POOL at its top rung (§72.21: the bulk pair and three lean ones, 16,896 bytes since §72.4.3's send window, where a pair per slot was 36,864), claimed in paragraphs (§50.3.7) where a KB door took 17 |
 | Ram Disk | ~20+ | 5.5 image + 6.5 directory and chain table, one claim taken at Mount (`RD_TABMAXB`, 6,400 bytes, §62.9.13.1; claimed in paragraphs, §50.3.7, where a KB door took 7) + 8 bounce (`RD_EXTMAXKB`). Loaded with nothing mounted it holds the image alone |
@@ -73731,8 +74870,10 @@ number* as a keystroke. Measured, that is a field that takes the caret and then
 ignores every digit typed into it — no error, no diagnostic, and the caret
 still blinking to say the machine is listening.
 
-**A driver's page only**, and that is not a gap to be filled in later: a key
-that reached a static page would have nothing to do there.
+**A driver's page and the Keyboard page (§31.16) only**, on both kernels: a
+key that reached any other static page would have nothing to do there, so
+`modc_e_onkey` hands the selected `CP_IKEY` record's keys to `cp_key_key` and
+everything else to the driver's page (kern_big) or drops it.
 
 **It is in the image, beside `cp_item_click`, as `CPE_ONKEY`** — and it was
 resident for most of its life, as a size decision that has since expired. When
@@ -73741,8 +74882,10 @@ spent (paint, click, flush, tick), so a fifth doubled that table for *every*
 module, in `.bss` every machine carries, and forty-one resident bytes was the
 cheaper of the two. §2.8.1's per-module blocks retired the cap: an entry costs
 `CTRL.DRV`'s own four bytes, so the body moved and what stays resident is
-`cpf_cp_onkey`, a far call and a `ret` — **−32 resident bytes on `kern_big`**
-(`kern_small` has no key handler, §62.9.15). It does NOT call `mod_need`: a key
+`cpf_cp_onkey`, a far call and a `ret` — **−32 resident bytes on `kern_big`**.
+`kern_small` had no key handler (§62.9.15) until the Keyboard page's sample
+gave it one: `cp_tpl` names `cpf_cp_onkey` there too, with `CPE_ONKEY` in its
+own slot block. It does NOT call `mod_need`: a key
 reaches the panel only while its window is up, and the image is loaded before
 the window opens and dropped when it closes, so a load here could only ever be
 a floppy read on a keystroke — and a slot resting on `mod_gone` drops the key,
@@ -74119,6 +75262,49 @@ the kernel's DS (§12.4), so CTRL.DRV stages a menu into `cp_sbuf`, and 28
 bytes do not hold twelve items. Widening it is resident `.bss` for one view;
 the arrows are none. `kern_small` has none of this: there is no driver to pin.
 
+### 31.16 Keyboard page — optional layouts and typing sample
+
+The Keyboard item appends after the existing static items, preserving their
+record IDs. The frame remains 320×151, with the existing list scrolling on
+big kernels and the shorter static list on small.
+Display remains the only hidden static page. The hide bitmap covers the
+first eight records; additional records are always visible. The build
+asserts that the hideable Display record stays in that bitmap.
+
+The right pane has five existing radio controls at x4, y22/36/50/64/78,
+with full labels at x22, two pixels below each glyph: BIOS default,
+US QWERTY, Spanish (Spain), Latin American Spanish and French AZERTY.
+The selected ID is queried from the keyboard module. A changed choice is
+staged, then applied after the page returns. Load failure retains the prior
+choice and reports it. Selecting the current choice changes nothing.
+An extended sample byte (80h and up) first HOLDs the keyboard module, which
+may load it; a refused HOLD drops the byte and shows the same `Keyboard not
+loaded` toast. Nothing latches the refusal, since on `kern_mega` CTRL.DRV
+was a few bytes short of the `MOD_MAX_KB` claim kernel.asm asserts when this
+was written (the bound is 17KB since §26.8.6.1), so each later extended byte
+asks, and is answered, again.
+Only the previous and new selected glyphs are redrawn after activation.
+
+The sample caption is at (4,96), its frame is (2,108)–(217,121), and 24
+character cells start at (6,111). While this page is selected it receives
+ordinary typed keys, including the supported CP850 characters; Backspace
+removes its last character and Escape clears it. This is a sample, with no
+document or file format of its own. The field uses opaque padded runs, so
+a shorter replacement does not need an erase-and-letter pass.
+
+The saved-setting caption at (4,122) says `Saved when panel closes` on
+kernels with settings persistence and `Until the next restart` on small.
+The shared label helper adds 2 pixels to the text position, so its final row spans
+y124–131, wholly inside the 132-pixel content pane on CGA.
+Changing a layout marks the existing deferred settings write owed; closing
+Control Panel saves once. The sample and pending transaction reside in
+26 bytes of CTRL.DRV's own BSS, separate from the save buffer: desktop
+placement gestures can save settings while the panel is still open. A clean
+close also reaches the existing module flush entry to release the sample's
+glyph hold, without loading an absent module or writing settings.
+The page reuses the existing 28-byte kernel string staging buffer without
+expanding its backing.
+
 ## 32. softgfx.inc — the software renderer (§39's 1bpp driver)
 
 **What it is.** A latch-free, port-free CPU implementation of `vga12.inc`'s
@@ -74465,15 +75651,14 @@ hands its row to unit 2), so `cp_fdltr` reads the letter off the unit's row
 when it has one and otherwise names the one `dsk_flop_add_x`'s order would give
 it — A:, B:, D:, E: on a machine that has not put something there first.
 
-#### 31.14.2 Where the row sits: last, so the hard disk's page is under it
+#### 31.14.2 Static category order
 
-The static list is grouped rather than appended: Scheduler, Date/Time,
-Drivers, Display, then **Sound, Theme and Dock** together — how the machine
-sounds and looks — and **Floppy last**. Driver pages follow the static rows in
-class order (§31.9), and `DRVC_DISK` is the lowest class that publishes one
-(`DRVC_SOUND` publishes none), so when `HDD.DRV` is loaded its page is the row
-directly under Floppy and the two disk pages read as a pair. Without it,
-Floppy is simply the last row.
+The static list groups Scheduler, Date/Time, Drivers, Display, Sound, Theme,
+Dock and Floppy. Keyboard (§31.16) is appended after Floppy so the existing
+category IDs remain stable. Driver pages follow all static rows in class
+order (§31.9); `DRVC_DISK` is the lowest class that publishes one
+(`DRVC_SOUND` publishes none). Thus a loaded `HDD.DRV` page follows Keyboard.
+The keyboard page also exists on kern_small, after its existing categories.
 
 Nothing keys on the order but the record constants, which moved with it:
 `CP_IVID` 4 → 3 and `CP_ISND` 3 → 4 (and 3 ↔ 2 on kern_small), and
@@ -75189,13 +76374,14 @@ version, and all mono unsigned-8:
 |---|---|---|---|---|
 | ≤ 22,222 Hz | time-constant (any DSP) | `40h` + TC | `1Ch` (auto-init) / `14h` (single) | `D0h` / `D4h` |
 | 22,223–44,100, DSP ≥ 4.00 | wide (SB16) | `41h` + Hz | `C6h` + mode | `D0h` / `D4h` |
-| 22,223–44,100, DSP ≥ 3.00 | **high-speed (SB Pro v1/v2)** | `40h` + TC | `90h` | mask/unmask DMA ch 1; DSP **reset** on close |
+| 22,223–44,100, DSP ≥ 3.00 | **high-speed (SB Pro v1/v2)** | `40h` + TC | `90h` | mask/unmask the selected DMA channel (§34.5.8); DSP **reset** on close |
 
 The high-speed regime is what an XT/286 with an SB Pro actually uses — there is
 no SB16 for an 8-bit ISA XT. It borrows the wide regime's 4 KB double buffer
 and `SBL_WD_WIDE` watchdog. Its one hardware quirk drives the last column: once
 `90h` runs the DSP accepts **no command** until a reset, so `sbl_halt` masks
-8237 channel 1 instead of writing `D0h`, `sbl_go_on` unmasks, and
+the selected 8237 channel (§34.5.8) instead of writing `D0h`,
+`sbl_go_on` unmasks, and
 `sbl_stop_stream` masks in the `cli` window then runs `sbl_f_reset` — the
 probe's own DSP reset, the driver's only one — after `popf` (the stream
 already dead) to leave high-speed mode for the next open.
@@ -75223,8 +76409,8 @@ exactly that much.
 
 `OSAPI_SND_STREAM` verb 9 (`SND_V_PPOS`) is verb 3 with `DX` = the bytes
 played **exactly**: the block-granular count plus the 8237's own progress
-into the block now sounding, read off channel 1's count register inside the
-same `cli` window. Any-task, like verb 3, and the kernel routes it through
+into the block now sounding, read off the selected DMA channel's count
+register inside the same `cli` window. Any-task, like verb 3, and the kernel routes it through
 verb 3's `.status` path so the answer in `DX` is not banked away. One race is
 handled rather than ignored: the DMA can already be in the next half while the
 ISR that counts the last one is pending behind this very `cli`, which shows as
@@ -75286,8 +76472,8 @@ record stream (the capture ring lives in it) — claims it at verb 0 or 4
 (`sbl_dma_get`) and frees it at close (`sbl_unpin`). Verbs 0 and 4 answer
 **8** when it cannot be had, verb 7's "no space"; attach no longer claims
 anything, so it can no longer fail for memory. `sbl_stop_stream` now masks
-channel 1 as well as halting the DSP, because the memory it was pointed at is
-about to be freed or allowed to move.
+the selected DMA channel (§34.5.8) as well as halting the DSP, because its
+memory is about to be freed or allowed to move.
 
 Measured on a 4.77 MHz 5150 (MartyPC, Hercules + SB), Tracker playing
 BEVERLY.MOD windowed in XT mode:
@@ -75509,8 +76695,8 @@ is what the open then forces. **+19 bytes of driver image** (6,641 →
 #### 34.5.4 Pausing an external ring (verb 10)
 
 **Verb 10, `SND_V_PAUSE`, halts an external ring's stream where it is**:
-`D0h` (or, in high speed, channel 1 masked at the 8237), the stream marked
-underrun-paused, and **verb 1 with the total resumes it** exactly as it
+`D0h` (or, in high speed, the selected channel masked at the 8237), the
+stream marked underrun-paused, and **verb 1 with the total resumes it** exactly as it
 resumes an underrun. Any other stream answers 7. It exists for the Video
 Player's Space (§98.3.4): an external ring's producer keeps the ring full, so
 a pause that waited for it to run dry would sound for up to a ring's worth -
@@ -75831,7 +77017,72 @@ before the reloc rebuilds the gates (`drv_hi_ivt`, KERN-MEGA-PLAN 14.130;
 kern_mega `.cold` +70, kern_big and kern_small byte-identical). And
 `SNDV_RMODE`'s door (AL = 2, §53.2.3) no longer runs the discovery it used
 to run for a real-mode bracket: that is `SBL_ONCE`'s now and not resident.
-#### 34.5.8 An 8237 that does not wrap: the auto-init probe (2026-11-18)
+
+#### 34.5.8 ESS AudioDrive resource setup
+
+At attach, a DSP reporting 3.01 is asked for its ESS `E7h` identification.
+Only `68h 8xh` followed by mixer `40h`'s four-read identity `18h 68h`
+(ES1868) or `18h 69h` (ES1869) permits ESS configuration writes. The next
+two bytes name the configuration port: it must be an eight-port-aligned
+address in `100h..FF8h`, and its audio-base registers `60h/61h` must match
+the DSP that answered. Older ESS parts and other Sound Blasters retain the
+DMA-1 path. An unconfigured PnP card that exposes no DSP still needs firmware
+or an external configurator; this is not a bus-wide ISA PnP enumerator.
+
+The direct ESS configuration interface (index at base, data at base+1)
+exposes Audio 1 DMA in `74h` and Audio 2 DMA in `75h`. Sound Blaster
+compatibility uses **Audio 1**, for recording as well as playback. Keep its
+existing channel when it is 1 or 3. Otherwise, if Audio 2 owns 1 or 3,
+disconnect Audio 2 (`75h = 4`) and route that channel to Audio 1. Reassert
+and read back Audio 1's route before publishing it. On failure restore both
+saved routes and refuse the PCM tier. DMA 0 is avoided because the XT uses
+it for refresh; DMA 2 belongs to the floppy. No unassigned DMA channel is
+claimed merely because it is the traditional Sound Blaster default.
+
+**DMA 3 is the XT disk's when §34.5.6 says IRQ 5 is.** An IBM/Xebec or ST11
+controller takes IRQ 5 *and* DMA 3, and an 8-bit ES1868 card exists for
+8088/V20 machines. So on the evidence `sbl_irq5_taken` already reads - a
+`CPU_8086` machine whose int 0Dh points below E000h - 3 is not a usable
+route: Audio 1 on 3 moves to Audio 2's 1 when it has one, and is refused
+otherwise. Sharing the channel would let the card's requests take a disk
+transfer's count and acknowledges.
+
+**The PCM tier is refused on evidence, never on doubt.** Only two things
+refuse it: Audio 1 read back on 0 or 2 (or the XT disk's 3) with no usable
+channel on Audio 2 to move, and a route write that did not read back (after
+the rollback). A part that does not finish identifying, a configuration port
+out of range or not naming the DSP's base, routes that read 4 (none, or a
+register that does not read back), and a DSP reset that does not answer after
+`E7h` all keep **DMA 1**, which is what the driver did for every card before
+this section - and the reset is given the attach's own 65,536 polls, so a slow
+DSP 3.01 that is not an ESS is not refused here: `sbl_attach`'s reset decides
+it, as for every other card. A refused route also skips the IRQ discovery
+(`[sbl_irq]` = 0FFh), so Sound Debug's verdict names the DMA route rather
+than an IRQ that was never looked for. The routes are not put back at unload:
+a DSP reset leaves them, `int 19h` re-runs no PnP setup, and keeping the three
+bytes to restore them is resident memory, so a moved route lasts until the
+next power-on or firmware configuration.
+
+This specifically handles a BIOS assigning the ESS pair **0,3**: use 3,
+without forcing 1. A card configurator cannot fix a motherboard that does
+not deliver DMA 1. The reported AWARD 6.0/BTC failure after 1–3 seconds even
+under ESSCFG and UniSound has no verified root cause here; a host DMA routing
+fault is a hypothesis. [docs/ESS-SOUND.md](docs/ESS-SOUND.md) records the research and
+the limits of the evidence.
+
+Every 8-bit DMA operation uses the selected channel: address/count `2*n`
+and `2*n+1`, page `83h` for 1 / `82h` for 3, mode low bits, mask/unmask,
+high-speed pause/resume, stereo primer, close and consumed-count reads.
+`DRVV_HWINFO` publishes the same channel for DOS's `BLASTER` string. The
+SB16's independent 16-bit DMA path is unchanged. Discovery and ESS setup
+are attach-only, beyond `snd_keepmix`; only the channel and two port bytes
+remain resident and survive a tier toggle. A DSP software reset preserves
+the ESS resource configuration. The full load-time image claim is 11KB
+(`DRVM_IMG_SND = 22` half-KB units, with §34.5.9's probe); the Drivers page estimate includes
+this before the attach-only tail is released. `essdma` runs the assembled
+driver against scripted ESS/configuration and 8237 ports; physical ESS playback remains a
+field check.
+#### 34.5.9 An 8237 that does not wrap: the auto-init probe (2026-11-18)
 
 **Found on an STPC 486 SBC with an ESS ES1868** (docs/FIELD-NOTES.md 70, by
 the sound debug disk's DMA lab, §127.4.1). At an auto-init terminal count the
@@ -75847,25 +77098,49 @@ stopped.
 
 So **`sbl_find` asks, once a load** (`sbl_f_aiprobe`, attach-only with the
 rest of §34.5.7): with `[sbl_auto]` set, a line found and no PicoMEM, a
-32-byte auto-init cycle over `0000:0400` (the BIOS data area - read, never
-written: playback DMA is memory to card), `40h D3`, `48h 1F 00`, `1Ch`, the
-card's line masked at the PIC and the speaker never switched on; then 2,048
-samples of channel 1 after its first TC. **Every sample at `{base, 0000}` is
-the signature, and `[sbl_auto]` is cleared**: every stream from then on takes
+16-byte auto-init cycle of SILENCE - `80h` bytes in the attach-only tail
+(`sbl_aip_sil`), its first paragraph by `OSAPI_SEG` `SEG_LIN`, so it never
+crosses a 64KB page - `40h D3`, `48h 0F 00`, `1Ch`, the card's line masked
+at the PIC and the speaker never switched on; then 2,048 samples of the
+SELECTED channel (`[sbl_dma]`: its own address/count ports, status bit and
+mask, §34.5.8) after its first TC. **The cycle is silence because the card
+plays it**: `D3h` mutes nothing on an SB16 (Bochs) or in 86Box's SB 2.0,
+and the probe's first cycle was a burst of the BIOS data area (`0000:0400`,
+what it read until 2026-11-26) - the first sound of the session, ahead of
+the first stream's byte 0 (`vidrmbtwice`'s play 1; a phase break in
+`vidrmbsnd`'s capture) - with the DAC left holding its last byte.
+**Every sample at `{base, 0000}` is the signature, and `[sbl_auto]` is cleared**: every stream from then on takes
 the single-cycle path a DSP below 2.00 takes - the double buffer, `14h` per
 2KB half, the ISR re-arming the 8237 (§34.5). A sample anywhere else is a
 reload, and auto-init stays; no TC at all is no answer and changes nothing.
 That is the conservative way round on purpose: a false "broken" costs a
 working card its auto-init regimes, a missed one costs what it cost.
 
+**The probe ends its cycle the way a stream stops** (`sbl_stop_stream`):
+the channel masked, `D0h`, then `14h 00 00` - a one-byte transfer the
+masked channel never serves, there only to hand the card a NEW transfer,
+which drops whatever the cycle left buffered (Bochs's SB16 passed that
+buffer to its streaming resampler at the next completion, whose state then
+bent the first stream's phase for half a second) - then `DAh`, and only then
+the DSP reset and the `2xEh` read.
+A reset over a still-live auto-init is the one ending it may not use: Bochs's
+SB16 completes that DMA inside the reset with a block IRQ, then clears its
+own pending flag, so the `2xEh` read lowers nothing - the line stays HIGH at
+an edge-triggered 8259 and the card never interrupts again. Every stream
+after the load then had no block IRQ and was ended by the watchdog
+(`SND_ST_ENDED`; XT-MP3's "The sound card stopped"), which is how `x3mega`
+found it.
+`DAh` first leaves no DMA for the reset to complete.
+
 What a machine that fails the probe loses with auto-init: rates above
 22,222 Hz (wide and high-speed are both auto-init; err 2, never a clamp),
 stereo and 16-bit formats (err 7), ADPCM4, recording (`SND_CAP_PCM_IN` is not
 published) and direct rings (the copy path plays them). `snd_sb_pub` already
 derives the caps from `[sbl_auto]`, so a package greys what is gone rather
-than being refused it. The probe is ~150 bytes of attach-only code - nothing
-resident - and runs in about 10 ms on the board that needs it. The debug
-build records its answer (`SDG_O_AIP`, record v3, §127.3) and page 1 says
+than being refused it. The probe is 239 bytes of attach-only code and
+data (its silence 31; 275 as it landed, driver size pass 2) - nothing
+resident - and runs in about 10 ms on
+the board that needs it. The debug build records its answer (`SDG_O_AIP`, record v3, §127.3) and page 1 says
 `(8237 no wrap)` beside `auto no`; the DMA lab still runs its auto-init runs
 there, by the DSP's version rather than the driver's regime, because the lab
 is how the fault is seen.
@@ -76061,7 +77336,8 @@ other way, and it is opened the same way.
 **What runs.** The open zeroes `SND_EXT_CONS`, publishes the record with no
 drain task and no 8KB buffer (`sbl_dma_get` is not called; `[sbl_direct]` and
 `[sbl_ext]` are both 1, so `sbl_unpin` frees nothing at the close), and
-`sbl_hw_start_in` programs channel 1 for an auto-init WRITE cycle (55h) over
+`sbl_hw_start_in` programs the selected channel for an auto-init WRITE cycle
+(55h on DMA 1, 57h on ESS DMA 3, §34.5.8) over
 the whole ring - `[sbl_xoff]`, `[sbl_xpage]`, count RL - 1, as verb 0's
 direct stream does - with `48h` set to the block and `2Ch`. The ISR's input
 leg tests `[sbl_ext]` first and, for such a stream, does exactly two things:
@@ -76078,8 +77354,8 @@ PLAYING with the same count; verb 9 answers verb 3's, as for every record
 stream; verbs 1 and 10 answer 7.
 
 **Stopping.** Verb 2 is the existing input stop, `sbl_stop_stream`: `D0h`,
-`DAh` (leave auto-init at the block edge), `D3h`, channel 1 masked, a latched
-IRQ retired, the record dead. **The watchdog still ends it**: `sbl_tick`
+`DAh` (leave auto-init at the block edge), `D3h`, the selected DMA channel
+masked, a latched IRQ retired, the record dead. **The watchdog still ends it**: `sbl_tick`
 counts down while the stream is PLAYING with an IRQ expected, which an
 external record stream always is, and every block IRQ rewinds it - so a card
 whose IRQs stop is halted and reads `SND_ST_ENDED`, with no drain task needed
@@ -76222,9 +77498,9 @@ a fifth wants). Here the ordering is not arranged, it is structural:
 `pm_init` runs three instructions before `opl_probe`, in the same routine.
 
 **The configuration is very nearly forced, which is why it asks the user
-nothing.** DMA is channel 1 because `sb.inc` programs channel 1 and no other
-(§34.5, binding — channel 2 is the floppy's). The port is 220h because that is
-the head of `sbl_bases` and every later entry costs another reset scan — unless
+nothing.** PicoMEM uses DMA 1. The ESS-specific DMA 3 path (§34.5.8) does
+not change its configuration; channel 2 is the floppy's. The port is 220h
+because that is the head of `sbl_bases` and every later entry costs another reset scan — unless
 the card's CMS emulation holds it, which §34.10.2 covers. That
 leaves the IRQ, and the card is the only thing that knows which lines are
 free: `dev_sbdsp_set_irq_dma` refuses its own multiplexed line, so the
@@ -76349,8 +77625,9 @@ Three rules now, all in the tier:
 A **PicoMEM 2.x** has a jumper per line (3, 5, 6, 7), takes the highest for
 itself, raises any other jumpered line directly and multiplexes the rest the
 1.x way — so the same three rules are right there too. It also does **real
-DMA, on the channel its DMA jumper selects**: `sb.inc` programs channel 1 and
-no other (§34.5), so that jumper must be on **1**. And a 2.x cannot DMA from
+DMA, on the channel its DMA jumper selects**: `sb.inc` programs channel 1
+for every card that is not an identified ESS (§34.5.8), so that jumper must be
+on **1**. And a 2.x cannot DMA from
 memory it is itself emulating — a ring in PicoMEM-provided conventional RAM
 would be silent there. Neither is detectable from software, so both are
 setup facts rather than code.
@@ -77673,7 +78950,8 @@ around the blit (it borrowed the popup's slider band until kernel size pass
 15 moved that band into the popup's claim). Verb 10 stays in the driver for an older kernel; this kernel calls
 12 alone, so a sound driver built before the themed verb shows no speaker
 rather than costing every kernel the fallback. SOUND.DRV rounds to 11KB of
-image plus state on the heap; `DRVM_IMG_SND` is 11. **That is the IMAGE**: loaded,
+image plus state on the heap; `DRVM_IMG_SND` is 22 half-KB units.
+**That is the IMAGE**: loaded,
 the driver holds 9KB with a mixer and 6KB without, the attach-only code -
 and with no mixer the mixer verbs and this popup too - having been handed
 back after the attach (§34.15.1). The popup claims only while open: its
@@ -77740,7 +79018,7 @@ https://www.phatcode.net/res/243/files/sbhwpg.pdf .
 
 ### 34.15.1 What a machine cannot run leaves the claim
 
-SOUND.DRV is 10,460 bytes (11,151 when this was written) and four runs of
+SOUND.DRV is 10,835 bytes (11,151 when this was written) and four runs of
 it are dead weight once its attach has answered - one on every machine, and
 three on every machine without the hardware each one drives:
 
@@ -78313,7 +79591,9 @@ mid-format while the UI task carries a second. Two rules make that safe, and bot
 1. **Every carrying write is one critical section.** `clk_inc_sec` and
    `clk_fld_adj` mutate under `pushf`/`cli` … `popf` (§1), so the fields
    are only ever observed before or after a whole second (or a whole edit),
-   never mid-carry. The guard sits inside `clk_inc_sec`, per second, rather
+   never mid-carry. The guard sits inside `clk_inc_sec` (the body of
+   `clk_tick`'s catch-up loop, its one caller, since kernel size pass 21),
+   per second, rather
    than around `clk_tick`'s catch-up loop — an hour of held-open menu owes
    3600 seconds and must not hold interrupts off for all of them at once.
 2. **Every reader formats from `clk_snapshot`**, which copies the six fields
@@ -78376,7 +79656,7 @@ the caller cannot know which rung answered.
 | `clk_tick` | UI task only. Advances the clock from the `[ticks]` delta. Out: AL = the change mask above. Clobbers AX only — AH is left 0 or 2, which is inside that, and the one caller reads AL. **It drains `[clk_barq]` with an `xchg` and DOUBLES the byte into mask bit 1, so `[clk_barq]` is 0 or 1 and nothing else**: a 2 would set bit 2 and a 0x80 would double to 0 and lose the request silently. Every writer stores 0 or 1; a new one must too, or it owes this routine a compare instead. |
 | `clk_snapshot` | Copies the six fields to `clk_sn_*` under `pushf`/`cli`. Preserves all registers. Read by §31.5. |
 | `clk_fmt` | Calls `clk_snapshot`, then formats the bar's line into `clk_str` in the live form: `'Mmm DD YYYY  HH:MM'`, plus `':SS'` if `[clk_secs]`, and in 12-hour mode the hour drawn 1..12 **without a leading zero** and a trailing `' AM'`/`' PM'`. 18..24 glyphs; `clk_str` is 25 bytes — 24 + the NUL, counted off the format itself and no longer carrying a guard byte, because the RTC probe's scratch is now declared *into* it (§37.90). Out: SI = `clk_str`, **CX = its length**. Preserves everything else. The length is free here — the routine ends holding the pointer it wrote the NUL through — and it is what **both** callers wanted: each used to walk the string again the instant it came back. |
-| `str_len` | In: SI = an ASCIIZ string in `KERNEL_SEG`. Out: CX = its length, NUL excluded; SI one past the NUL; every other register preserved. The kernel's only strlen, hosted in `clock.inc` beside `clk_fmt` and reached by a near call from `.text` alone — a site in `.modc` or `.cold` is in another segment and needs a shim, which is worth more than the loop it would replace. |
+| `str_len` | **Gone (kernel size pass 21).** It had one caller, `toast_place` (`toast.inc`), and is written there: the same six-instruction loop over `toast_buf`, CX = the length, NUL excluded. A `.text` routine wanting a strlen writes the loop at its site (it is cheaper than a call and a `ret` until a second caller). |
 | `clk_fld_str` | **In `CTRL.DRV`, not in the kernel (§37.93).** In: AL = field 0..6 (month, day, year, hour, minute, second, meridiem). Out: SI = a NUL string for that field alone in `clk_fbuf` — `'Mmm'`, `'DD'`, `'YYYY'`, `'HH'`, `'MM'`, `'SS'`, `'AM'`/`'PM'`. Always the field's **full width, zero-padded** — unlike `clk_fmt`, because a field is a fixed-width editable cell whose highlight box must not change size under it; in 12-hour mode the hour reads `'12'`, `'01'`..`'11'`. Reads the last `clk_snapshot` and does **not** take one. Preserves everything else. Read by §31.5. |
 | `clk_fld_adj` | **In `CTRL.DRV`, not in the kernel (§37.93).** In: AL = field 0..6, BL = +1 or −1. Steps that field with wrap (month 1..12, day 1..month length, year 1980..2099, hour 0..23, min/sec 0..59); field 6 flips the meridiem by ±12 hours, either sign. Then re-clamps the day to the new month length (31 Mar − 1 month = 28 Feb, never 31 Feb), zeroes `clk_acc` and re-samples `clk_last` so the new second starts from now, and sets `[clk_dirty]` + `[clk_barq]`. Preserves all registers. Called by §31.5, which is its only caller and now also its host. |
 
@@ -79854,7 +81134,7 @@ or single instructions with no register to spare for the arithmetic:
 `vid_w`, `vid_h`, `vid_wm1`, `vid_hm1`, `vid_wm8`, `vid_cwm1`, `vid_chm1`,
 `vid_cwm8`, `vid_chm8`, `vid_bankmask`, `vid_rseg`, `vid_tseg`, `vid_pw`,
 `vid_ph`, `vid_pwm1`, `vid_phm1`, `vid_dock_y0`, `vid_dock_ty0`,
-`vid_clk_hx`, `vid_ymax`, `vid_desk_zx`, and the bytes
+`vid_clk_hx`, `vid_desk_zx`, and the bytes
 `vid_kind`, `vid_mono`, `vid_planes`, `vid_planes_w`.
 
 **`vid_popmax` left that list and became a CONSTANT.** `[vid_h]` at the point
@@ -79906,7 +81186,9 @@ draw writes past the end of the framebuffer.
 
 `MBAR_H` (20) and `TITLE_H` (18) stay assembly-time constants: they are font
 and chrome dimensions, not screen-derived. Only `SCREEN_H - TITLE_H`
-combined them, and that is the precomputed `[vid_ymax]`.
+combined them, and that was the precomputed `[vid_ymax]` - gone since
+§39.16.1.1, because the drag's bound is the DESKTOP's (`[vid_h]`) and the
+precomputed word was the primary's.
 
 ### 39.2.1 The display's extent and the desktop's — `vid_cw` / `vid_w`
 
@@ -81543,9 +82825,10 @@ mouse SAMPLE and each segment resolves its own display, so a test that only
 draws proves nothing. It is the REPAINT the two builds disagree about.
 
 **`gfx_scroll` is NOT the same case and must keep its hook.** It moves pixels
-that are already on a card; a source rect crossing the seam would have to move
-them *between* cards. Its refusal (CF = 1, the caller repaints) is the right
-answer and the reason `GFX_SCROLL 256x128` reads 368us in a straddled
+that are already on a card; a source rect crossing a ROW seam would have to
+move them *between* cards. (A COLUMN seam is cut instead, since §39.14.7.4:
+every row stays on its own card.) Its refusal (CF = 1, the caller repaints)
+is the right answer there and the reason `GFX_SCROLL 256x128` reads 368us in a straddled
 `gfxbench` — that is the refusal, not a fast scroll. `gfx_line` and the walk
 keep theirs too (§39.14.5): a line's unit is a pixel, and resolving a display
 per pixel is the inner loop §5.6.6 exists to keep tight.
@@ -81706,6 +82989,77 @@ for `vid_ndisp`'s reason (§39.12): `-f bin` zeroes nothing, and this is the
 one byte of `gfx_blit4`'s block that is READ BEFORE IT IS WRITTEN — the gate
 sits above every store in the routine. A stale non-zero there is a display
 index handed to `vid_ctx_act` that indexes past a two-record array.
+
+#### 39.14.7.3 …and a BAND is cut at a row seam too
+
+`gfx_blit1`'s straddle path (§5.4.2 step 4) goes per 8-pixel column, and that
+is a cut for exactly one seam: a COLUMN, the Right layout's. On the **Below**
+layout the seam is a ROW, so every column of a band that crosses it crosses it
+too. Each column re-entered, was refused a second time, and met the "already
+one column" exit, which answers CF = 0 and draws nothing. **The whole band was
+dropped, silently.** The extended-desktop audit found it twice: Desk Clock at
+y = 270 on a VGA over a Hercules lost its 64-row slab (rows 334 to 397), and
+RealDMG lost every band crossing y = 480.
+
+So a refused band is first offered to `EXT_B1CUT` (`EXTD.DRV`'s `ext_b1cut`),
+which is §39.14.7.2's `.cutv` for a band. On the Below layout, with the seam
+strictly inside the band's rows, it draws the rows above the seam as one
+`gfx_blit1` and the rows from the seam down as another. The second one's
+source is `n` strides along. As in the blit's cut, `BP` may be negative and
+`mul` gives the low sixteen bits that matter. Each half re-enters the whole
+routine, so it resolves its own display, its own clip and its own pen. A half
+that still does not fit (it hangs into the dead zone across the other axis)
+goes per column as before, and there each column does fit or is not there.
+CF = 1 from the slot sends the band down the per-column path unchanged: the
+Right layout, a band that does not cross the seam row, or no image.
+
+**Cost.** 10 resident bytes on kern_big, kern_emu and kern_mega: 6 of
+`.cold` at the refusal and the slot's 4 of `.bss`. kern_small has no second
+display. The rest is in `EXTD.DRV`. The stack the halves add is the slot's
+far frame, `ext_b1cut`'s two words and one `EXK` hop, and only a straddling
+band pays it.
+
+**The other primitives were checked for the same drop.** `gfx_blit4` has had
+the row cut since §39.14.7.2 (`.cutv`). `gfx_fill` and everything built on it
+(`gfx_frame`, `gfx_xor_fill`) split per display through `gfx_disp_run`, in
+both axes. `gfx_blitp` REFUSES a straddle with CF = 1 (a plane byte carries no
+x), which its callers already handle. `font_run` goes per cell and the cell has
+its own cut (§39.14.11). Only the band's per-column path answered "drawn"
+for a shape it had not drawn.
+
+#### 39.14.7.4 …and a SCROLL is cut at a column seam
+
+A text window straddling the Right layout's seam (Note Pad, Frotz, Telnet,
+DOS) had every `gfx_scroll` refused. §39.14.2 made that refusal free, and
+the caller then repainted the whole view, once per line. That is the
+~71 ms-a-row lettering §5.5 exists to avoid, paid on every row of the window
+for every newline. It also took Frotz's worker 300 bytes deep of its 384.
+
+**A scroll's rows never leave their card on the Right layout.** The seam is
+a column, so each row of the rect is a run on display 0 and a run on display
+1. The two halves are independent scrolls by the same `dy`. So a refused
+scroll is offered to `EXT_SCUT` (`EXTD.DRV`'s `ext_scut`), which scrolls
+`[seam, x2]` and then `[x1, seam - 1]`, each a whole `gfx_scroll` on its own
+card. The seam is display 1's `VX`, the primary's width (640 or 720), a
+multiple of 8, so a rect that passes §5.5's alignment test cuts into two that
+pass it too.
+
+**"Refused means nothing moved" survives the cut.** That contract is why a
+caller can simply repaint (§5.5), so the second half must not be refused
+after the first has moved. Refusing the RIGHT half moves nothing, so it goes
+first, and its own tests cover display 1's rows, its right edge, `x2 + 1`'s
+alignment and `dy`. What is left that could refuse the LEFT half is checked
+before either half moves: `x1`'s alignment, `y2` inside display 0, and the
+clip region holding the WHOLE rect (`wm_clip_test` in virtual space, which a
+half inside it passes too). A rect the cut does not apply to is refused as
+before: the Below layout (its rows cross cards), one that does not cross the
+seam, or a call nested inside a whole-shape hook.
+
+**Cost.** Resident on kern_big, kern_emu and kern_mega: `gfx_scroll` becomes
+a 10-byte wrapper (`call`, `jnc`, `EXTCALL`, `ret`) round its old body, plus
+the slot's 4 bytes of `.bss`. kern_small has no second display and no
+wrapper. On one display a refusal costs one far call more, to `mod_gone`,
+and that is the path that repaints anyway. The rest is in `EXTD.DRV`.
 
 
 #### 5.4.3.4 …and `gfx_blitp` asked HOW DEEP before it asked WHICH DISPLAY
@@ -82285,7 +83639,7 @@ monitor is *for*.
 without a special case anywhere. `vid_desk_union` then grows `[vid_w]`,
 `[vid_h]`, `[vid_wm1]` and `[vid_hm1]` past them and touches nothing else —
 which is why every derived chrome word (`[vid_dock_y0]`, `[vid_clk_hx]`,
-`[vid_ymax]`, `[vid_desk_z*]`) is already right: `vid_apply` computed them
+`[vid_desk_z*]`) is already right: `vid_apply` computed them
 before the desktop grew. `[vid_popmax]` is not derived at all any more — it is
 a constant, and §39.2 says why a union cannot change it either. On a machine
 with one display the two sets are the same numbers and nothing above happens
@@ -82435,6 +83789,28 @@ drag therefore crosses the seam** — the frame is clamped only when the origin
 lands somewhere no display has — and a window straddling the two cards is
 drawn by §39.14's split, one fragment per display, with no code in the window
 manager aware of it.
+
+#### 39.16.1.1 The drop's lowest row is the DESKTOP's, and the title bar must be on a display
+
+`ui_drag` bounded a drop's y with `[vid_ymax]`, which `vid_apply` derives as
+`vid_h - TITLE_H` **for the display it is applying** - the primary, last - and
+which `vid_desk_union` never grew. So the one bound that is about the desktop
+was the primary's: in every Below layout no window could be dragged wholly onto
+display 1 (it stopped `TITLE_H` rows above the seam), and in a Right layout
+under a CGA primary the Hercules rows below the CGA's bottom could not be
+reached (audit K1, docs/reports/EXTENDED-DESKTOP-AUDIT-2026-11-27.md).
+
+The bound is now computed at the drop from `[vid_h]` - the union on an
+extended desktop, the primary on every other machine, where it is the same
+number `[vid_ymax]` held - and the word is gone (one store and one word fewer
+than the two reads cost, so kern_small and kern_mega pay nothing either).
+
+The union's bound is a bounding box, so it allows a title bar into the dead
+zone below the SHORTER display. `EXT_DEAD` (EXTD.DRV, §39.19.6) is what keeps
+that out, and it now asks about the title bar's LAST row before its first: a
+bar whose bottom row no display holds is clamped into the pointer's display and
+lifted by `TITLE_H - 1`, so the whole bar lands on glass - which `[vid_ymax]`
+used to guarantee on the primary alone and nothing guaranteed on display 1.
 
 #### 39.16.3 …and a window may hang off the DESKTOP, but not into a HOLE in it
 
@@ -82618,6 +83994,49 @@ load is exactly when "nothing armed" is the right answer.
 from geometry may not be asked either side of a write to that geometry. §12.9's
 `menu_bcell` is the same discipline in the drawing half of the system —
 compose once, and let the composition be the record.
+
+##### 39.16.4.3 `OSAPI_WM_DORIGIN` — WHERE that display is
+
+`OSAPI_WM_DISPLAY` answers a display's SIZE. A package that compares a
+desktop position with that size also needs the display's ORIGIN. Its own
+`W_X`/`W_Y` are virtual coordinates, and display 1 of an extended desktop
+is not at (0, 0). The Sticky widgets (`apps/os88stik.inc`) compared a
+widget's virtual y with display 1's own height and lifted a widget dropped
+at y = 330 to y = 238 at the next beat (the audit's L1).
+
+**`OSAPI_WM_DORIGIN`** (0x0244, BX = the window): out **AX = x, DX = y** of
+that display's top-left corner, in virtual coordinates. Every other register
+is preserved. It is the display `wm_disp_now` names, the same one
+`OSAPI_WM_DISPLAY` describes, so a straddler gets the restrictive display's
+origin with that display's size. One display gives (0, 0). There is no lock
+and any context may ask. The C SDK's `os88_wm_dorigin(win, &pt)` fills a
+`struct os88_pt`, and AX/DX are `OSAPI_WM_CONTENT`'s point convention.
+Inside the kernel it is `EXT_DISPLAY` entered with CF = 1, which `EXTD.DRV`
+answers out of the display's `vid_ctx` record. `wm_display` enters it with
+CF = 0, because its gate's compare leaves CF clear.
+
+**Why a new cell, and not two more outputs from `OSAPI_WM_DISPLAY`** (the
+written decision §20.2.0.1 asks for):
+
+- That cell already answers in AX, BX, CX, SI and DX, and **preserves DI**.
+  The C SDK's compiled thunk holds its struct pointer in DI across the
+  call. So DI cannot become an output without breaking every C package
+  built before, which is a `PKG_FMT` bump.
+- BP is preserved by every cell, and a caller may hold it.
+- An input selector cannot be added either. That cell has no input but BX,
+  so an old caller's CF, DI or anything else is arbitrary, and would select
+  the new answer at random.
+- **The rare door** (§20.3.4) cannot take a new RS-kind cell anywhere but
+  in the middle of its kind-ordered table, which renumbers every later
+  cell. Its last kind, RN, stages a file name and enters the instance's
+  folder, so it can cost a disk read.
+
+So it is a JCELL appended at 0x0244: three bytes of table and a far body.
+`ABI`: an addition at the end, so `PKG_FMT` stays 13 (`tools/abi.lock.json`
+records the fingerprint). It lies past the released table end (§92.2's cell
+fence), so a package that calls it needs a kernel built from this table
+on. The release that first publishes such a package through The Wire cuts
+the next fence row.
 
 #### 39.16.3.3 The trigger is a change of ADAPTER KIND, and there is one of it
 
@@ -82872,6 +84291,87 @@ should also stop banking its own clamp is left as the separate question it is.
 at *"it does not straddle the seam"*, because the window it is trying to make
 wide is the one this discards.
 
+#### 39.16.3.6 …and on the FREE axis, never larger than the smaller display
+
+**The owner's model** (2026-11-27): *"a window can't draw in two modes at
+once — so inside its window it draws in the more restrictive mode or
+height."* A straddler is sized for the restrictive display on BOTH axes.
+§39.16.3 leaves the axis the displays tile along free, so that a straddler
+may SPAN them, and it still may: its origin is the user's, and so is the
+seam it is dropped on. What it may not do is be LARGER on that axis than
+the smaller of the two displays' extents. So after the dead-zone clamp,
+`wm_strad_fit` caps the free axis at
+`min(the primary's usable extent, display 1's extent)`. The primary's
+usable extent is the band's width (`[vid_band_xe] - [vid_band_x0]`) or its
+height (`[vid_dock_y0] - MBAR_H - 1`, `wm_fit`'s rule). When x is cut, it
+is rounded DOWN onto a byte boundary, because a straddler keeps both side
+borders and its content is `W - 2`. It is never rounded up (§11.94.5).
+Rounding up after a cut is what made a 640 frame 642 (§39.16.3.4).
+§11.100.2's floor still outranks the cap.
+
+Two audit findings are this one rule:
+
+- **K2(b).** On a Below layout, a window sized for the 480-row VGA kept its
+  460 rows across the seam. It could then never be dragged wholly onto the
+  348-row Hercules, so its kind never changed back.
+- **K2(a).** A 640 frame snapped up to 642 in a Right straddle could never
+  sit wholly on a 640 display again. That was DOS's 642, Telnet's and
+  Weave's.
+
+**Entering a straddle and leaving one are each a trigger** (§39.16.3.3),
+even when the adapter kind does not change. A Below layout's VGA primary
+is the narrower display, so a window from the VGA keeps kind VGA across the
+seam. A window that never changed kind would never be capped, and one that
+was capped would never get its size back. So `W_PKIND` carries **bit 7**
+for "sized for a straddle". `ui_drag_size` compares `kind | (straddles ?
+80h : 0)` against it, and banks the bit beside the kind. The zoom's
+`ext_knote` (§39.17.2.1) does the same. No other reader of `W_PKIND`
+exists: tests print it.
+
+**Returning to one display restores that display's size.** It is
+`ui_drag_size`'s landing, which takes the natural size back out of the
+bank (§11.100.3). Nothing here writes that bank, so the cap costs the
+window nothing it will not get back.
+
+Like the rest of `wm_strad_fit` it is `wm_reflows`-gated (§39.16.3.1). A
+fixed layout that published no preference keeps its size and hangs, which
+is WINDOW-SIZING-PLAN 12.5's third row. Cost: EXTD.DRV only, 0 resident.
+
+#### 39.16.3.7 …and a capped straddler's CONTENT ORIGIN is on the byte grid too
+
+**§11.94 holds for every frame, and a straddler was the one that escaped it.**
+`ui_drag` snaps a dropped frame's x with `wm_snap_ax` *before* `EXT_LAND`
+sizes it, against the width it had - and `wm_snap_ax`'s right-edge test is
+the window's OWN display's (`wm_zoom_xmax`, §39.17.2), which a straddler is
+past by definition, so it is refused and the x is left where the hand put
+it. §39.16.3.6's cap then leaves a 634 frame at, say, x = 320: content at
+321, and 632 columns of which only 625 start on a byte. isoTron counts
+whole bytes and refused the window as too small (`tests/isotrontwodisp.py`,
+vgaherc, dropped at 320 and correct at 319).
+
+So `ui_drag_size`, once the origin clamps are done and only for a frame
+that STRADDLES (bit 7 of the kind it banks, §39.16.3.6), runs `ext_sgrid`:
+
+- **The width first, DOWN onto the grid** - content `W - 2` to a multiple
+  of 8 - unless the frame is flush (§11.95.2, `wm_flush_ck`, whose content
+  is `W - 1` from column 0 and already aligned), unless the content is
+  under one byte, and never below §11.100.2's floor. On a Right layout the
+  cap already rounded and this is a no-op; on a **Below** layout x is the
+  CONSTRAINED axis and `wm_strad_fit`'s clamp to the room right of the
+  origin is what leaves it off the grid.
+- **Then the origin, LEFT** to the nearest x with x + 1 a multiple of 8,
+  `wm_snap_ax`'s arithmetic. Both moves only pull the right edge in, so
+  neither can reach a dead zone the clamps above kept it out of. An x of
+  0..6 has no such x at or below it and is left alone - the frame simply
+  misses the fast path, as `wm_snap_ax` leaves one it cannot place.
+
+The cap stays `min` of the two extents rounded down (634 on a 640 VGA
+beside a 720 Hercules): the landing gives the natural size back
+(§39.16.3.6), so the cap is a bound on what a straddler may be, not a
+size it must be able to keep on one display. A grow across the seam takes
+the same routine, `EXT_LAND` being its fit too. Cost: EXTD.DRV only, 0
+resident.
+
 #### 39.16.3.4 …and the width it leaves must still be a WHOLE NUMBER OF BYTES
 
 **A window dragged across the seam came back two pixels narrower than it went,
@@ -82943,6 +84443,30 @@ a window on the secondary went away. The record still holds the fullscreen
 rect at both sites — `wm_fs_drop` has not run yet — so it is the shadow-free
 rect and nothing else.
 
+##### 39.17.1.1 ...from a straddle: the other card is repainted, and the way back is the user's
+
+A window that goes fullscreen while straddling goes to the display it is
+MOSTLY on (`wm_disp_of`, the centre). That follows the owner's rule: *"where
+do I go fullscreen? The one I am more on."* The audit's K7 found two things
+wrong at the edges of that move:
+
+- **The other card kept a stale image of its part of the window,** and once
+  a stale title bar over the dock. `wm_fullscreen` raises the new rect,
+  which is wholly on the target display, and nothing repainted what the old
+  rect left on the other one. `EXTD.DRV`'s `ext_e_fsrect` now damages the
+  saved rect, shadow included and cut to the OTHER display, with
+  `wm_paint_dmg`. It never damages the part on the target display: the raise
+  draws that whole, and a damage pass there would draw it twice.
+- **The window came back somewhere else on exit.** Missile went to (7,40)
+  on display 0, and C64 from (551,20) to (375,20). `wm_fs_drop` refits the
+  saved rect with `wm_fit` for §39.11.2.1's reason (the adapter may have
+  changed underneath). But `wm_fit` is single-display and clamps a legal
+  straddle onto its origin's display. So the fit is skipped when the saved
+  rect straddles (`EXT_STRADS`, CF = 0). One display (`mod_gone`'s CF = 1)
+  still fits, which keeps 39.11.2.1's case.
+
+Cost: 6 bytes resident on kern_big's three kernels, the rest EXTD.DRV.
+
 #### 39.17.2 Zoom follows the window, not the machine
 
 §11.95's "standard state" is *the whole live screen*, and on a virtual desktop
@@ -82951,6 +84475,61 @@ monitor must not move it to the first. `wm_disp_span` answers the origin and
 width, `wm_zoom_xmax` the largest legal x for a given width, and both are
 `wm_disp_of` again. The restore path's clamp floors at that display's left
 edge rather than at 0, for the same reason.
+
+##### 39.17.2.1 A zoom lands wholly on one display, and the window is told
+
+**The owner's rule** (2026-11-27): *"Nothing should size wrong on a maximize
+- if the window is straddling, then they zoom it, when it finishes zooming
+it's fully on one screen (and thus that is its answer for where it is, what
+mode it should now be drawing in, and at what size)."* Two questions have
+two different answers, and both answers are deliberate:
+
+| question | answer | routine |
+|---|---|---|
+| *Where do I go fullscreen, and which display do I maximize on?* | the display the window is MOSTLY on: its centre | `wm_disp_of` |
+| *How do I size and draw my window where it stands?* | while it straddles, the MORE RESTRICTIVE display; otherwise the one it is on | `wm_disp_now` (§39.16.4.1) |
+
+A window cannot draw in two modes at once, so inside a straddle it draws for
+the restrictive display. A zoom moves it, so the zoom's target is a question
+about where it is going, and that is the first row.
+
+Three things make the zoom honour it:
+
+- **Before the size is asked, the display is decided once.** `wm_zoom`
+  enters `EXT_SPAN` with CF = 1, and EXTD.DRV then arms §39.16.4.2's latch
+  with `wm_disp_of`'s answer. From then on, until the zoom ends,
+  `OSAPI_WM_DISPLAY` and `wm_kind_now` answer the TARGET display for this
+  window. So a negotiator (§11.1) that reads its display, as Paint's
+  `pt_onsize` does, sizes for the display it is being zoomed onto, not for
+  the straddle it is leaving. When the target's adapter kind differs from
+  the kind the window was last sized for (`W_PKIND`, §11.100.4), the kind
+  is banked and the §11.98 handler is told there and then. That is BEFORE
+  the ask and BEFORE the paint, so the window relays out once and is painted
+  right the first time.
+- **The commit clamps into that display's box, not the primary's.**
+  `wm_resize_nb`'s height cap, its floor and its y clamp read `wm_box`, the
+  same five registers `wm_fit` uses: the menu bar to the dock on the
+  primary, and on display 1 its own extent through `EXT_FITBOX`, by the
+  origin, which a zoom has just put there. Its x bound stays the union's
+  `[vid_w]`: an app that resizes itself while straddling must not be pulled
+  off the seam the user dropped it on. Before this, a zoom on a Below
+  layout's display 1 was capped at the primary's band and pulled up onto
+  display 0. Its rect then no longer matched the standard rect, so the next
+  zoom zoomed again instead of restoring (the audit's K5).
+- **The latch is spent when the zoom ends,** in `wm_zoom` with BX = 0 and
+  CF = 1 into `EXT_SPAN`. The restore path spends it BEFORE its paint,
+  because the user state it puts back may straddle again. Then the window's
+  kind is the restrictive display's once more, and if that differs from the
+  target's, the kind is banked and the handler told before the pixels are
+  drawn. `WIN95.DRV`'s title paint also asks `EXT_SPAN`, and it enters with
+  CF = 0, so it arms nothing.
+
+Un-zooming replays the user state (§11.95, §11.100). The size it puts back
+is the one the window had in the straddle, which §39.16.3 already sized
+within both displays.
+
+Cost: resident, `.text` only and kern_big's three kernels; the measured
+bytes are in the commit that landed it. EXTD.DRV carries the rest.
 
 ### 39.18 Inside an fsx bracket the machine is single-display again
 
@@ -83213,6 +84792,54 @@ so a task switch cannot land inside it. And `mc_dispck` is skipped while
 `[mc_fsx]` is set, because inside a bracket the caps are the bracket's rather
 than the desktop's — belt and braces, since Missile takes no
 `FSXF_KEEPWORKER` and its worker does not run there at all.
+
+#### 39.18.4 The pointer stays where the user left it
+
+`vid_apply` homes the pointer to the centre of the screen it publishes,
+and must: `[mouse_x]`/`[mouse_y]` may lie outside the new geometry, and
+`cur_draw`'s unsigned clip then writes past the framebuffer (its header).
+On an extended desktop, though, it runs inside two sequences that end with
+the desktop whole again. One is the bracket's restore (`vid_fsx_leave`) and
+the other is Extend (`ext_extend_b`). In both, the last `vid_apply` is the
+PRIMARY's, so every fullscreen session and every Extend put the pointer at
+the primary's centre (the audit's K8, seen on kern_mega). The window the
+user was working in might be on the other monitor.
+
+So both sequences bank the pointer before they start and put it back once
+the union is up, through `ext_mput`:
+
+- **Leaving a bracket.** The banked point is LOCAL to the bracket's
+  display, which sat at the virtual origin, so that display's `VX`/`VY` is
+  added back.
+- **Extend.** The banked point is on the primary, which is display 0.
+
+Either way it is clamped into that display (`vid_pt_clamp`, §39.15.4) and
+`[cur_disp]` is set to it, both under one `cli`. `vid_apply`'s
+`[cur_shchk]` already says the pointer moved. Cost: EXTD.DRV only.
+
+#### 39.18.5 A VGA running as the CGA goes dark through its Sequencer
+
+`vid_bk` darks a CGA by clearing 3D8h's video-enable bit. A VGA ignores
+3D8h, and on a VGA + Hercules machine the VGA can BE the CGA: BIOS mode 6,
+`[vid_kind]` = CGA, `[vid_avail]`'s VGA bit set. A bracket on the Hercules
+then left that monitor lit with a frozen desktop (the audit's D3). So
+`EXTD.DRV`'s `vid_fsx_enter` and `vid_fsx_unblank` also set and clear
+**SR01 bit 5**, the VGA Sequencer's screen-off, when the other display's
+kind is CGA and the machine has a VGA. The test is the machine's VGA bit
+and not the kind, because only the VGA has that bit: an EGA's SR01 bit 5
+means something else. The index and data writes happen under one `cli`,
+because the cursor's planar paths write 3C4h too. A real CGA has nothing at
+3C4h, and the test keeps it from being written there. Cost: EXTD.DRV only.
+
+**Why not `vid_bk`'s planar arm.** That arm darks through the Attribute
+Controller's Colour Plane Enable, and routing this case to it would be 7
+resident bytes. But its unblank writes 0Fh, the value for the planar modes,
+and BIOS mode 6 sets 01h. With 0Fh, planes 1 to 3 (plane 2 holds the font)
+would show through the CGA picture. So that route also needs the restore
+value per mode. SR01 is a read-modify-write of one bit, so it puts back
+exactly what the mode had, whatever that was. It was chosen for that
+correctness. MartyPC parses SR01 bit 5 and does not render it, so the
+bracket is checked on 86Box.
 
 ### 39.19 Single or Extend, and where the second display sits
 
@@ -83813,8 +85440,8 @@ every register kept (§2.8.1) — and every call site is either behind a
 |---|---|---|---|
 | 0 | `EXT_EXTEND` — the Extend arm | `vid_disp_init` `.extend` | CF = 1 → `jc .single`, with AL/AH the two kinds `.single` wants: the arrangement is Single. This IS the refusal path |
 | 1 | `EXT_LAND` — `ui_drag_size` | `ui_drag`, `ui_grow` | the image answers CF **inverted** (1 = NOT moved) and `ui_drag` follows the call with `cmc`, so `mod_gone` reads "not moved" and the drag cache survives on one display. `ui_grow` ignores CF |
-| 2 | `EXT_STRADS` | `wm_snap_far` (written into `wm_snap_w` since kernel size pass 16) | CF = 1 is "not straddling" — the one-display answer |
-| 3 | `EXT_APPLY` — straddle test + fit | `wm_apply_wh` | CF = 1 → its existing `jc .one` |
+| 2 | `EXT_STRADS` — the straddle test, and with **CF = 1 in** the fit after it (`wm_strads` + `wm_strad_fit`: slot 3's `EXT_APPLY` until kernel size pass 21 made CF the selector, −4 `.bss`) | `wm_snap_far` (written into `wm_snap_w` since kernel size pass 16), CF = 0 in; `wm_apply_wh`, CF = 1 in | CF = 1 is "not straddling" — the one-display answer for both: `wm_apply_wh`'s `jnc` falls into its one-display path |
+| 3 | `EXT_DEAD` — `ext_e_dead`, §39.16.1's dead-zone pull (was `ui_drag_dead`). The last entry until slot 3 was freed, and it moved in rather than leave a 4-byte hole (kernel size pass 21, as pass 20 did for slot 10) | `ui_drag`, UNGATED (once, at the release) | every register kept: one display has no dead zone |
 | 4 | `EXT_FITBOX` | `wm_fit` | registers kept = the primary's box = the one-display answer |
 | 5 | `EXT_KINDNOW` — `wm_kind_now`'s arm | `wm_kind_now`, UNGATED (a create, fit or resize) | AL kept, and the caller loaded `[vid_kind]`: the primary's kind |
 | 6 | `EXT_FSX`, AH = enter/leave/unblank, and `EXTF_KIND`/`EXTF_CAPS` | `fsx_mode` ×2, `fsx_restore` ×2, `fsx_caps` | the bracket's three read no flags and are no-ops on one display; the two queries keep BL/DL, which the caller loaded with `[vid_kind]` |
@@ -83825,7 +85452,8 @@ every register kept (§2.8.1) — and every call site is either behind a
 | 11 | `EXT_YLOW` — `ui_ylow`'s arm | `ui_drag`, GATED (the release) | never reached; the caller loaded `MBAR_H` into SI |
 | 12 | `EXT_FCUT` — `ext_fcut`, §39.14.11's cell cut | `font_ch_spill`, GATED (`[gfx_dnest]` = 1) | never reached; CF = 1 would be §39.14.2's whole-cell drop |
 | 13 | `EXT_BCUT` — `ext_bcut`, §39.14.7.2's blit cut | `gfx_blit4`, GATED (`[vid_ndisp]` > 1, a straddle) | never reached; CF = 1 (and an ODD cut) is §39.14.7's run-splitting path |
-| 14 | `EXT_DEAD` — `ext_e_dead`, §39.16.1's dead-zone pull (was `ui_drag_dead`) | `ui_drag`, UNGATED (once, at the release) | every register kept: one display has no dead zone |
+| 14 | `EXT_B1CUT` — `ext_b1cut`, §39.14.7.3's band row cut | `gfx_blit1_x`, GATED (`[vid_ndisp]` > 1, `vid_span_wh` refused) | never reached; CF = 1 (Right, or no crossing row) is §5.4.2 step 4's per-column path |
+| 15 | `EXT_SCUT` — `ext_scut`, §39.14.7.4's scroll cut | `gfx_scroll`, UNGATED (a refusal) | CF = 1, every register kept: the refusal stands and the caller repaints |
 
 `mod_init_x` rests the slots on `mod_gone` before `wm_init`, which is before
 the first of these can run; the early `vid_disp_init` in `kmain_o`, before
@@ -83909,8 +85537,9 @@ resize, zoom, drag release, whole-desktop repaint or fsx bracket, and on an
 (`OSAPI_WM_DISPLAY`, the drag release) are gated, so one display pays nothing
 there. `EXT_DISPLAY` names display 1's record in line rather than through an
 `EXK` hop, and its path (`wm_disp_now`, `wm_strads`, `wm_disp_rest`) makes
-none - the record pointer is a near copy and `vid_disp_of` is far-called
-through its resident shim `cw_vid_disp_of` - so an extended desktop's `OSAPI_WM_DISPLAY` costs the one far call
+one - the record pointer is a near copy, and `vid_disp_of` is `ext_org_disp`'s
+`EXK` hop (it was the resident shim `cw_vid_disp_of`, then a rare-door word:
+kernel size passes 19 and 21) - so an extended desktop's `OSAPI_WM_DISPLAY` costs the one far call
 `EXT_DISPNOW` already cost it. `OSAPI_WM_DISPLAY` and `OSAPI_FSX_CAPS` on
 an extended desktop go one far frame (~10 bytes of stack) deeper, and are the
 only two that can run on a worker slice. And there is a new failure: Extend can be REFUSED, with a reason,
@@ -89853,6 +91482,26 @@ the row. Two things go with it:
   a user's grow takes it over the strip. §11.93's argument against hanging
   over the dock by default is about every boot; this is about a size somebody
   asked for.
+
+#### 42.9.2 ...and the negotiator asks which display BEFORE it answers
+
+Being `WF_KEEPH` (42.9.1) means the kernel never takes Paint's height in for
+it: a landing on another adapter (§39.16.3.3) proposes the size Paint asked
+for and leaves the cut to `pt_onsize`, which caps the proposal at
+`[pt_cwmax]`/`[pt_chmax]`. Those were `pt_screen`'s facts about the display
+the window was LAST on, because the kernel asks (§11.1) before it notifies
+(§11.98) and `pt_onresize` is what re-read them. So from #365 on, each move
+gave Paint the previous display's height: on `os8088_5150_both_gla`
+(Hercules primary, CGA Right) 300 rows on the 200-row CGA and 200 on the
+Hercules, the audit's K2/K3 (docs/reports/EXTENDED-DESKTOP-AUDIT-2026-11-27.md).
+Before #365 the kernel shrank the frame itself and the stale ceiling only
+ever bound a grow, which is why Paint "used to" follow the display.
+
+`pt_onsize` now runs `pt_screen` for its window first. `OSAPI_WM_DISPLAY`
+answers the display the landing latched (§39.16.4.2), so the ceiling is the
+one the window is arriving on. Measured on that machine after the change:
+Hercules 498x300, straddle and CGA 498x200, Hercules again 498x300, and the
+same on every further trip. No kernel bytes; Paint +11 bytes of code.
 
 ### 42.10 A window that resizes itself inside its own paint must re-derive its layout
 
@@ -98225,6 +99874,15 @@ later. On a 4.77 MHz machine that is the better part of a second.
 
 Both windows now declare `WF_OWNBG`. What keeps the promise:
 
+- **the frames**: each is exactly its layout plus the chrome - two columns
+  wide and `TITLE_H + 1` rows tall (the title bar holds the top border,
+  `wm_geom`), so the content is the 416x184, 416x136 or 256x136 the tiles
+  cover. They were `TITLE_H + 2` while the kernel's fill still ran, which
+  hid it; under `WF_OWNBG` that spare bottom row was painted by nobody and
+  kept whatever was on the glass (`tests/dispsize.py` leg C: 72 stale
+  pixels on the CGA). `tools/trkface.py` checks every frame against its
+  layout as well as the cover.
+
 - **the face**: the tiles, the LCD, every transport and option button
   (`tw_lastf` is forgotten to FFFFh), both sliders, the status row, and
   the pane's well. Each of the four pane modes grounds its whole interior when
@@ -102552,6 +104210,32 @@ cycles (-0.70%)**, median frame 134,439 -> 131,919, the same 33 frames over
 one tick, the same end state (`C3B7`) and the same final screen
 (`91e91066db9890ee`). It is the same game, drawn the same way, a little faster.
 
+### 48.27 Two displays, two questions (2026-11-27)
+
+The extended-desktop audit (K6) found Missile taking its depth from one
+display and its frame size from another. `mc_adapter` asked
+`OSAPI_FSX_CAPS` for both `mc_mono` and Mode X, and that answers the
+display the window's CENTRE is on. The frame is sized by the kernel for the
+MORE RESTRICTIVE display of a straddle (§39.16.4.1). So a window straddling
+a Hercules and a VGA, centre on the VGA, was sized 634x303 for the Hercules
+and drew the colour ramp, with half its pixels on the 1bpp card.
+
+Now each question asks the display it is about:
+
+- **The depth** (`mc_mono`, `mc_ecoarse`, `mc_expfr`) comes from
+  `OSAPI_WM_DISPLAY`'s kind, `[mc_wkind]`. That is the display the window is
+  drawn and sized for. In the §11.2 full-screen surface the window lies
+  wholly on one display, so it is that display's answer.
+- **Mode X** is a full-screen mode, so it is asked of the full-screen target
+  (§53.1.2.1, `fsxw_pick`): the display the window is mostly on when it has
+  Mode X, else the first display that does. `mc_cmd_modex` hands
+  `OSAPI_FSX_RUN` that display as CH (`[mc_fsdisp]`). The item is offered on
+  a Hercules with a VGA beside it, and greyed only on a machine with no VGA.
+
+`mc_dispck` already ran every frame for exactly this reason: no callback
+says the window moved. It now compares both answers and re-runs
+`mc_adapter` when either changed.
+
 ## 49. TameGram — the thirteenth package (apps/tamegram/tamegram.asm)
 
 A four-direction, dual-faction containment matrix, contributed by **Jason
@@ -102638,13 +104322,18 @@ centred in it by `[tg_bx0]`. A zero cell size is refused, because a zero cell
 makes every rect inside-out and an inside-out rect is a stripe rather than a
 small mistake.
 
-### 49.4 Two colours are chosen at boot, not pinned
+### 49.4 Two colours are chosen by the display, not pinned
 
 §39.4 leaves a 4bpp screen three greys and a 1bpp screen none. On VGA the HUD
 band is `CDGRAY` under `CLGRAY`-bordered matrix; on Hercules and CGA both of
 those land in the **dither** class, and white text on a 50% pattern is
 legible only in principle. `[tg_hudbg]`/`[tg_frcol]` are set from
-`OSAPI_VIDEO`'s `DH`: black band and a solid white border on 1bpp. The HUD
+`OSAPI_WM_DISPLAY`'s `DH` - the WINDOW's display (§39.16.4), asked again by
+`tg_track` before every draw, so a window dragged onto the other card of an
+extended desktop takes that card's pair - black band and a solid white border
+on 1bpp. They were `OSAPI_VIDEO`'s at the entry until the extended-desktop
+audit of 2026-11-27 found a dithered band on a Hercules d1 and a mono one on
+a VGA d1. The HUD
 text itself is `CWHITE` on every adapter — §47's lesson, that a dithered 8x8
 glyph loses the half of each stroke the pattern masks out, so text comes from
 the white class and only a filled *area* may dither.
@@ -106519,6 +108208,11 @@ DRVV_SLEEP (5)  in: nothing. Stop the hardware (a bus master stops its DMA
                 NOW: the picture is about to be taken), close what a peer
                 holds open, unhook every vector you hooked - a DOS program
                 gets the machine next - and keep your image and claims.
+                END EVERY WORKER (OSAPI_DRV_TASK) here, as USBMOUSE's
+                um_dsleep does: WAKE and a refusal's DETACH run with the
+                scheduler locked, so a worker still alive never reaches
+                its exit, drv_unload_x's wait times out and the refused
+                row stays loaded, detached and not reloadable.
                 out CF=0 kept; CF=1 = "unload me as before", NOTHING done.
 DRVV_WAKE  (6)  in: nothing. The same image, after a POST (a resume) or a
                 DOS program (the return), neither of which you saw. Find
@@ -107846,8 +109540,8 @@ system disk; `drv_dlg_done_x`, a kernel window's completion, stays resident.
 
 ## 52. HDD.DRV — the hard-disk driver (drivers/hdd/)
 
-MFM through an XT controller card's own ROM, and CHS-only IDE, as a loadable
-driver (§51.8). **Everything the user can see is in the driver** — the Control
+MFM through an XT controller card's own ROM, and IDE through the task file in
+CHS or LBA mode (§52.1.5), as a loadable driver (§51.8). **Everything the user can see is in the driver** — the Control
 Panel's Hard Drive page, the partitioner, the FAT formatter and the Mount
 button — because the kernel's half of this is four API slots and a volume
 table, and nothing above them belongs in a kernel that boots machines with no
@@ -107945,9 +109639,11 @@ reference copy (nine files, 175KB, HDD C to HDD D): 1,918 commands became 394.
   further. One sector always fits both, so the run is never zero.
 
 `hd_chs` needs **one `div` pair and
-no 32/16 two-step**, provably: `spt × heads` is at most 63 × 255, the highest
-LBA CHS can name is 1024 × 255 × 63, and the quotient — the cylinder — is under
-1024, so DX before each divide is far below the divisor.
+no 32/16 two-step**, provably: the first divide is refused unless DX is below
+`spt × heads`, so its quotient — the cylinder — fits a word, and the second
+divides a remainder already below the divisor. The cylinder it then accepts is
+the rung's: under 1,024 on every row (int 13h's ten bits), and on an IDE row
+past that, under the drive's own `HDD_CYL` (§52.1.5).
 
 **Geometry the probe could not determine is the user's to type in**, and that
 is an ordinary state rather than an exotic one: it is a 286 with an early IDE
@@ -108185,6 +109881,122 @@ of sectors is the 286's shape and stays parked with its wave L2.
 416 bytes went into the 451 the `align 512` in front of hd_mbr (52.13.6) was
 padding with nothing. No kernel byte.
 
+#### 52.1.5 Rung 1 past 504MB: the whole cylinder register, then LBA mode (2026-11-18)
+
+**Rung 1 stopped where int 13h stops, and nothing about the task file made it
+stop there.** `hd_chs` refused cylinder 1,024 on every row and `hd_geom_ok`
+called any geometry past 1,024 cylinders unusable — int 13h's ten bits — so an
+IDE drive at 16 heads and 63 sectors ended at 1,024 × 16 × 63 sectors, 504MB,
+and every drive over that reported by IDENTIFY (16,383 cylinders for anything
+past 8GB) was listed with an unusable geometry and never mounted. The task
+file carries sixteen bits of cylinder, and an LBA-capable drive takes 28 bits
+of address with no geometry at all.
+
+- **An IDE row's cylinder bound is 1,024 or its own `HDD_CYL`, whichever is
+  larger**, in `hd_chs`. Below it the transfer is CHS exactly as before, with
+  the high cylinder byte in `IDE_CYLH`; at or past it, `hd_xfer_ide` goes to
+  **LBA mode** — drive/head
+  bit 6 set and the address's bits 24..27 in the head nibble, bits 0..23 where
+  the sector and the cylinder go, so the four register writes below it are the
+  same either way. `hd_ide_select` masks the head with `4Fh` where it masked
+  with `0Fh`: bit 4, the other drive, is still the one it must never set.
+- **Only on a drive that said so**: `IDENTIFY` word 49 bit 9, read at attach
+  (`hd_at_ident` keeps word 49 as `hd_idbuf`'s eighth word) into
+  `HDF_LBA` on the row, a taken BIOS row (§52.1.1) included. To a drive that
+  predates LBA, bit 6 is part of a different address, so a sector its geometry
+  cannot name is refused (04h) there as it always was.
+- **Mixing the two modes is safe because they name the same sectors**: the
+  row's geometry is the one `91h INITIALIZE DEVICE PARAMETERS` told the drive,
+  and LBA = (cylinder × heads + head) × spt + sector − 1 under that geometry,
+  so a volume that used to be reached by CHS is read through the same sectors
+  now, and CHS is still what reaches it.
+- **A geometry past 1,024 cylinders is usable on an IDE row only with
+  `HDF_XCYL`, and that is the double-mount guard.** A BIOS that TRANSLATES a
+  big drive — 32, 64, 128 or 255 heads, the scheme every BIOS past 1994 uses —
+  reports a geometry `hd_at_dup` cannot pair (heads must be equal), so that
+  drive has a BIOS row AND an IDE row, and what kept the second from mounting
+  every partition a second time, through another transport, was only the
+  1,024-cylinder refusal this section lifts. So attach sets `HDF_XCYL` only
+  when no BIOS row the pairing left unspent has this drive's sectors per
+  track — the one field a translation keeps. (It was a scan of its own,
+  `hd_at_xcyl`; since driver size pass 2 `hd_at_dup`'s scan counts those
+  rows on its way past, the same set, and hands the count back in AL.) A drive that fails
+  it is exactly as it was: listed, unusable, and its BIOS row reaching it
+  through rung 0 and §52.1.6. One that passes is a drive no BIOS row can be:
+  the BIOS does not know it, or knows it exactly and paired it.
+- **The installer refuses what the BIOS cannot boot**: `Past BIOS Reach`,
+  for a slot whose last sector is past cylinder 1,023 at the row's geometry
+  (`hd_iw_reach`). An installed machine reads its kernel through
+  `BOOTHD.SYS`'s int 13h AH=02h before any driver loads (§52.10.3), so a
+  partition rung 1 can mount is no longer one the boot can read. It asks the
+  LAST sector because the kernel's file may land anywhere in a kept volume
+  (§52.10.15). **It is a 1,024-cylinder test and never the row's own count**:
+  a drive rung 1 takes carries the BIOS's geometry (§52.1.1), and a BIOS
+  reserves the drive's last cylinder from AH=08h while still reading it - a
+  first cut bounded `hd_chs` by `HDD_CYL` alone, and `hmadrv`'s install, whose
+  partition runs into that cylinder, stopped on the partition page.
+- **An entry's CHS halves past cylinder 1,023 are the 1023/254/63 marker**
+  (`hd_lba_chs` clamps there now on an IDE row too, CF = 1), and
+  `hd_tw_geomok` compares only the CYLINDER of a start past it: the entry must
+  say 1,023, which every tool writes there, while the head and sector beside
+  it are each tool's own (254 or 255, 63 or the drive's). An entry that names
+  some other cylinder is still `Wrong Geometry` — `inststate`'s disk b.
+
+**What it does not do**: the partitioner still sizes a disk from its CHS
+geometry, so a drive past 8.4GB is offered its first 16,383 cylinders — four
+FAT16 primaries of 2GB fit in that with room left over. The rest of such a drive
+is reachable by partitions another machine made.
+
+`hdextlba` is the gate (QEMU, `ide-hd` with the drive's geometry and the
+BIOS's set apart): a 1GB drive at 2,080/16/63 that SeaBIOS reports as
+1,024/16/63, so rung 1 TAKES it with the BIOS's geometry and the one partition,
+at LBA 1,100,000, is reachable only in LBA mode. Broken on purpose — the LBA
+arm refused — nothing mounts. `hdextebios` holds the guard: a 9GB drive SeaBIOS
+translates to 255 heads, whose IDE row must stay without `HDF_XCYL`; with
+that count skipped (`HDF_XCYL` set on every new IDE row) it mounts its one
+volume TWICE.
+
+#### 52.1.6 Rung 0 past cylinder 1,023: the packet calls (2026-11-18)
+
+**A BIOS row ends at cylinder 1,023 because AH=02h has ten bits of it**: with
+the 255 heads a translating BIOS reports, that is 1,024 × 255 × 63 sectors,
+8.4GB, and a partition past it — another machine's, on a CF card or a big IDE
+drive — was one `hd_chs` refused (04h) on every transfer. The BIOS extensions'
+packet calls, AH=42h read and AH=43h write, take a 64-bit LBA and no geometry.
+
+- **Asked at attach**, `hd_at_bios`: AH=41h with BX = 55AAh, and a ROM that
+  answers CF = 0, BX = AA55h and CX bit 0 (the packet functions) gets
+  `HDF_EBIOS` on its row. An XT ROM answers "bad command" with CF = 1.
+- **Used only where CHS cannot name the sector** (`hd_xfer_ext`, reached when
+  `hd_chs` refuses): everything a BIOS row could reach before is reached
+  exactly as before, through the call every ROM has.
+- **The packet is on the stack**, and the ROM reads it through DS = SS. The
+  driver's own segment is the HMA's on a kern_big that put it there, which is
+  no address to hand a ROM; the stack is conventional memory on every kernel
+  that asks. The buffer in it is the transfer's own, bounded as a CHS run is —
+  a track's worth (63 sectors) and the DMA page, `hd_bios_run`'s, because a ROM
+  that moves sectors by DMA still has the 8237's page. Three attempts with an
+  AH=00h reset between them, as on the CHS path.
+- **Never in protected mode** (`CPU_F_PM`): kern_mega's reflection of int 13h
+  carries ES:BX and not DS:SI. On a 286 or better the drives a BIOS knows are
+  rung 1's anyway (§52.1.1, §52.1.5); what stays on rung 0 there is the
+  ROM-only controllers, which keep the ten-bit reach. **The test is made at
+  each transfer, in `hd_xfer_ext`, not at attach**: a driver kern_mega loads at
+  boot attaches BEFORE `mega_enter` (§51.3), in real mode, so an attach-time
+  `CPU_F_PM` test passed there and banked `HDF_EBIOS` for a session that then
+  ran in protected mode - while the same driver loaded from the Control Panel
+  got a different row, which is how `megahddtick` caught it. `HDF_EBIOS` is
+  therefore the ROM's answer on every kernel, and the row is the same however
+  the driver came to be loaded. It cost no byte: the gate's ten were taken
+  out of the same routine.
+
+`hdextebios` is the gate: QEMU, a 9GB drive SeaBIOS translates to 1,024/255/63
+and one FAT16 partition at LBA 16,600,000 — past BIOS cylinder 1,023 — that
+must mount through device row 0 (the BIOS's, `HDF_EBIOS`), once, and launch
+`CALC.O88`.
+
+**The two sections' cost**, with §52.4.1's: see there.
+
 ### 52.2 The disk tool — one window, one button
 
 Partitioning and formatting are **one operation to the user and one window in
@@ -108402,7 +110214,10 @@ each other — arming Format and then clicking Delete asks Delete's question, it
 does not delete. Two words that had to agree would have been the obvious shape
 and the wrong one.
 
-**The table entry goes down before the volume**, which is the same argument as
+**Whatever is mounted on the slot goes first** (§52.4.1): `hd_tw_unmount_slot`,
+as Delete does (§52.2.4), and the mounted set staged — on an Extended row that
+is every logical drive in it. **Then the table entry goes down before the
+volume**, which is the same argument as
 the boot sector going last inside the format: every way this can be
 interrupted has to leave a state the tool can describe and re-offer. Entry
 first, volume second means an interruption leaves `Not Formatted` — a claimed
@@ -108805,32 +110620,129 @@ control ids, `hd_btn_ok`'s indices and `hd_page_button`'s CL are still
 and says so.
 
 **Mount is per PARTITION, not per drive.** It walks all four slots and mounts
-every one that is FAT, so a disk partitioned into three comes up as three
+every one that is FAT, then the logical drives of the disk's extended
+partition (§52.4.1), so a disk partitioned into three comes up as three
 volumes, three drive letters and three desktop icons. Two tests decide, and
 both are needed:
 
-- the partition **TYPE** byte is one of 01h, 04h, 06h, 0Eh. Extended (05h/0Fh)
-  and FAT32 (0Bh/0Ch) are not — the first is a chain this driver does not walk
-  and the second a format this kernel does not read;
+- the partition **TYPE** byte is one of 01h, 04h, 06h, 0Eh, 0Bh, 0Ch. An
+  extended partition (05h/0Fh) is not a volume but a chain of them, and is
+  walked rather than mounted (§52.4.1); FAT32 (0Bh/0Ch) is offered to every
+  kernel's mount, which only `kern_mega`'s accepts (§19.12.10), and without
+  the 2GB bound below;
 - and the volume actually **mounts**. A partition whose type says FAT and
   whose content does not gets its row and its claim handed straight back, and
   the walk carries on to the next slot. That is the half a type byte cannot
   answer.
 
-A partition over 65,535 sectors is skipped for §18.7's reason. Each volume
-claims its own listing buffer first (§22.6); a refused claim is not an error,
-it is a 32-entry listing.
+A partition past FAT16's own ceiling — just under 2GB, `hd_part_big` — is
+skipped and the page says `Partition is over 2GB` (§18.7.5; it was 65,535
+sectors, §18.7's, until the LBA's high word). A mounted volume claims no
+listing buffer of the driver's (§22.6).
 
 **The kernel names them.** The driver passes no label, because the drive
 letter is the kernel's to assign and the driver could not know it: a
-driver-backed volume with no label of its own derives `HDD C`..`HDD F` from
-its index the way a floppy derives `Disk A` (§26.1). So "HDD C appearing under
+driver-backed volume with no label of its own is captioned with its drive
+letter, `C:` to `H:`, built from its index as a floppy's `A:` is (§26.4; it
+was `HDD C`, §26.1). So "HDD C appearing under
 Disk B" is not something this driver arranges — and on CGA it appears *beside*
 Disk A instead, which is the column wrap and also not something it knows
 about.
 
 **Unmount is the other half**: it drops every volume the selected device has,
 not the first.
+
+### 52.4.1 Logical drives: the extended partition's chain (2026-11-18)
+
+**Issue #386: "On DOS, my CF (XTIDE) shows 2 partitions (C: and D:), os8088
+shows only C:".** MS-DOS's FDISK makes ONE primary DOS partition per disk, and
+that is C:; every other letter on that disk is a **logical drive** inside an
+**extended partition** (type 05h, or 0Fh for the LBA flavour), and this
+driver read only the four primaries. §52.9 justified that with "four
+primaries of ≤32MB is 128MB" — true when a volume was 32MB, and beside the
+point once a user's disk was the one DOS had partitioned.
+
+**The format is DOS's, and it is two different bases.** The extended
+partition's first sector is an **extended boot record**: a partition table
+of its own, signature and all, whose **entry 0** is a logical drive — its LBA
+relative to THAT record — and whose **entry 1** links the next record, its LBA
+relative to the EXTENDED PARTITION's start. The chain ends at a record whose
+entry 1 is not an extended type.
+
+`hd_mount` walks it **after** the four primaries — `hd_mount_chain` reads
+each record into `hd_mbr`, the buffer the primary loop is still reading
+entries out of, so the extended slot is only banked on the way past (the
+first one: DOS writes one per disk) — and turns entry 0's LBA into the
+device's in place, so the one partition routine every primary goes through
+(`hd_mount_slot`: type, ceiling, already-mounted, the kernel's own boot
+volume, then `hd_mount_one`) is the logical drive's too.
+
+- **A logical drive is slot 4 + n**, n its record's place in the chain, in
+  `HDV_PART` — and `HDV_PARENT` (offset 11, a spare byte) carries the PRIMARY
+  slot it lives in: its own for a primary, the extended partition's for a
+  logical drive. `hd_vol_find` matches a slot by either, so **every volume
+  inside the extended slot is that slot's**: the disk tool's Delete and Format
+  and the installer's unmount-first (§52.2.4, §52.10.8), which name a slot,
+  drop every logical drive in it before the table changes — a volume left on
+  sectors the table no longer calls its own is the failure §52.2.4 exists to
+  prevent. The installer's State column letters an Extended row with its
+  first logical drive's letter, by the same match.
+- **Format unmounts first now, as Delete always did** (`hd_tw_format`,
+  §52.2.3). It never had to: it rewrote a volume nobody but the formatter had
+  mounted, or the boot partition, which it refuses. A mounted logical drive
+  under an Extended row Format is about to reclaim is the case that made it
+  matter, and a mounted primary had the same fault without anybody hitting
+  it: a FAT window and cached directory sectors (§18.8, §19.2.3) describing a
+  volume the format had just replaced.
+- **`HD_MAXVOL` is 6** — the kernel's `DVOL_MAX` (8) less the two floppies, so
+  a seventh row could never be registered. A chain with more FAT drives than
+  rows stops at `No free volume`, and stops READING there too.
+
+**The chain comes off a disk, so it is hostile** (§18.2's rule), and three
+things bound it:
+
+- **A link must point FORWARD**, past the record it is in, so no record is
+  read twice and no drive mounted twice. Without it a link back to the first
+  record mounts the same two logical drives again and again under new slot
+  numbers until the volume table is full — measured, `hdextloop` broken on
+  purpose: six volumes over three partitions. A chain written out of disk
+  order (Linux's `fdisk` after a deletion) stops at its first backward link: a
+  drive missing rather than a volume doubled.
+- **`HD_MAXLOG` (24) links and no more**, whatever they say. DOS letters D:
+  to Z: are 23 logical drives.
+- **A logical drive must END inside the extended partition**, with every sum
+  carried in 32 bits and an overflow refused, so it cannot alias a partition
+  outside it. A link that points outside reads a record whose drive cannot
+  pass that test. A drive whose start lands on its own record reads that
+  record as a boot sector, which BPB rule 2 refuses.
+
+**What it costs**: `HDD.DRV`'s image is **4,608 bytes, 4,096 before** — a
+ninth half-KB claimed on every machine with a hard disk, and the owner's
+decision (2026-11-18) rather than a build fix: `tests/unit/t_install.py`
+held it at 4,096 and holds it at 4,608 now, `DRVM_IMG_HDD` is 9 and the
+class ceiling `DRVM_CEIL_DISK` 5 KB. That half-KB is §52.4.1, §52.1.5 and
+§52.1.6 together — the resident proper grew 2,889 → 3,364 bytes (the walk and
+the slot routine it shares with the primaries, two `hd_vols` rows, LBA mode,
+the packet calls) and the attach-only code beside it by the IDENTIFY word,
+`hd_at_xcyl` and the AH=41h probe, with 4 bytes left before the `align 512`
+in front of `hd_mbr`. `HDDTOOL.DRV` grew ~100 bytes (Format's unmount, the
+installer's reach test, the clamp) and that crossed ITS `hd_mbr` alignment:
+16,153 → 16,665, half a KB more claimed while the tool is open. **No kernel
+byte**: `DRVM_IMG_HDD` and the ceiling are values in words already there.
+Driver size pass 2 took the resident span in front of the `align` from 4,094
+to 3,901 bytes and the file 4,021 → 3,927 - the image stays 4,608, the span
+being 317 bytes above the 3,584 that would give the half-KB back - and the
+tool back under its alignment: 16,665 → 16,231, a 16,384-byte claim again
+(docs/plans/completed/dsp2/hdd.md).
+
+`hdext` is the gate (QEMU's 386, the disk written sector by sector as FDISK
+writes it): C: a primary and an extended partition with two logical drives;
+`hd_vols` rows on slots 0, 4 and 5, the two logical ones parented on slot 1,
+the walk stopped at slot 5, and `CALC.O88` launched off E:. `hdextloop` is
+the hostile chain above. `hdextxt` is issue #386's own machine — the same
+disk on MartyPC's 8088 behind an XT-IDE, read through the card's ROM on rung
+0. Broken on purpose, `hd_mount_chain`'s call taken out, the default leg
+finds one volume.
 
 ### 52.6 The mount survives a reboot
 
@@ -108990,8 +110902,16 @@ stays 3,584 and the claim 4 KB.
 - **Low-level (surface) MFM formatting**, §52.3.
 - **The XT DCB register path**, §52.1. The row exists in the ladder so the
   page can one day say "not supported" rather than "no drive".
-- **Extended partitions.** Four primaries of ≤32MB is 128MB of usable disk,
-  against MFM drives of 10–40MB and early IDE drives of 20–120MB.
+- ~~**Extended partitions.**~~ **Retired — this is §52.4.1.** It said "four
+  primaries of ≤32MB is 128MB of usable disk, against MFM drives of 10–40MB
+  and early IDE drives of 20–120MB", which was a fair count of capacity and
+  missed the user: a disk DOS's FDISK partitioned has ONE primary and every
+  other letter in an extended partition (issue #386). Making logical drives
+  in the disk tool is still out of scope — DOS's FDISK does that — and an
+  install target is still a primary, which is what a BIOS boots.
+- **FAT32** on `kern_big`. A format, not a partition type: cluster numbers are
+  words through the whole of that kernel's file system. `kern_mega` reads and
+  writes it (§19.12); docs/plans/FAT32-MEGA-PLAN.md is the survey and the plan.
 
 ## 52.10 Install — booting os8088 from a hard-disk partition
 
@@ -111336,7 +113256,10 @@ routine or a string across the buffers, never padding. Since driver size pass
 1 the controls (`os88ui.inc`) and `ipkg.inc`'s code are what sit after them,
 and three routines and the install log's strings were moved in front to take
 a pad of 319 to 0: the image 16,508 -> 16,153, a 16,896-byte claim -> 16,384
-(docs/plans/completed/dsp1/hdd.md).
+(docs/plans/completed/dsp1/hdd.md). §52.4.1's code in front made it a pad of
+397 and a 16,665-byte image; driver size pass 2 freed 48 bytes there and moved
+those three routines back out, to the END past the buffers: a pad of 11, the
+image 16,231 and the claim 16,384 (docs/plans/completed/dsp2/hdd.md).
 
 ### 52.12 Every label on both surfaces is one opaque run
 
@@ -111590,7 +113513,8 @@ to the kernel. A `call` there would return into a partition table. Nothing
 outside the run may name a label inside it but `hd_entry`'s two jumps, and the
 routines carry `hd_at_` in their names for that reason.
 
-**`hd_idbuf` is fourteen bytes now** (§52.13.3's union, one step further):
+**`hd_idbuf` is fourteen bytes now** (§52.13.3's union, one step further;
+sixteen since §52.1.5 kept word 49 as well):
 IDENTIFY's words 0..6 are the only ones the probe reads, and the other 249 are
 still read off the data port - the drive holds DRQ until the sector is drained
 - and dropped. **`hd_cfgbuf` is `hd_mbr`'s first 34 bytes**: a blob's
@@ -111752,6 +113676,42 @@ MODE-SETTING bracket should take a CH**: a same-mode bracket (§53.7) draws
 through the desktop's own slots and is told the rect it owns, so on another
 display than its window's it would paint where it has no window - the
 Video Player asks for CH only on the fullscreen path, which sets a mode.
+
+### 53.1.2.1 Full screen goes to a display the content can use (2026-11-27)
+
+**The owner's rule: if the content runs on display type A and not on type B,
+going full screen is never a refusal because of where the window happens to
+stand. It goes to a screen of the type the content supports, if the machine
+has one.** The extended-desktop audit (docs/reports/EXTENDED-DESKTOP-AUDIT-2026-11-27.md,
+K6) found Pixelstein and Lemmings refusing Full Screen with the right card
+one inch away, and DrMarco refusing on the owner's own 5150 arrangement.
+
+Two questions about a straddling window have two answers, and both are right:
+
+- **Where full screen goes** is the display the window is MOSTLY on - its
+  centre, which is what `OSAPI_FSX_CAPS` and `OSAPI_FSX_RUN` with CH = 0 ask
+  (§39.17) - when that display can set one of the package's modes. Otherwise
+  it is the first display, walked `OSAPI_FSX_CAPS` BX = 1, 2, ..., that can,
+  and `OSAPI_FSX_RUN` takes it with CH = n. Only when no display on the
+  machine can is it a refusal, and the menu says so.
+- **How the window sizes and draws** is the MORE RESTRICTIVE display
+  (`OSAPI_WM_DISPLAY`, §39.16.4.1): one window cannot draw in two modes at
+  once.
+
+A package's full-screen mode menu describes the first answer and its
+in-window colour or face describes the second. **Both are asked where they
+are used**: a drag that moves the centre across the seam without changing
+the restrictive display fires no `OSAPI_WM_ONRESIZE`, so a mode row banked
+only in the notice is stale exactly when it matters. The bracket's entry
+asks again, and a package with a worker re-asks between frames.
+
+`apps/os88fsxw.inc`'s `fsxw_pick` is the walk written once (in: BX = the
+window, DX = the FSXM_* bits the content can use; out: AX = what the target
+can set of those, DL = its kind, CH = the bracket's display, CF = 1 when no
+display can). It returns CH = 0 whenever the window's own display answers,
+which keeps `kern_small` (whose door refuses any CH) and every one-display
+machine on the path they always took. A same-mode bracket (§53.7) may not
+take a CH and does not use it. C packages have it as `os88_fsx_pick()`.
 
 ### 53.2 The freeze — a whitelist, not `sch_lock` (binding)
 
@@ -112169,6 +114129,16 @@ for the exit (a tone is not the bracket's: the speaker is the door's).
     `OSAPI_FSX_PAGE`, `OSAPI_VIDEO`, `OSAPI_FONT_GLYPHS`, `OSAPI_KEY_DOWN`,
     `OSAPI_KEY_MAP` (§9.7.3), `OSAPI_SND_CAPS`, `OSAPI_WM_CONTENT` and
     `OSAPI_WM_WAKE` (MEGA-VIDEO-REALMODE-PLAN 7.2);
+  When the optional native provider is held (§9.16.3), its table is already
+  conventional and needs no service-area copy. The existing `fsx_rfont`
+  word carries FFFFh for this case (every normal copy offset is even).
+  Entry keeps its converted real segment and nonzero base, and clamps live
+  bounds to 32..126 so FONT_GLYPHS does not inspect protected KLFP selectors.
+  The returned ASCII pointer is borrowed only until the bracket returns;
+  the provider stays pinned by the unchanged layout/glyph clients. Return
+  restores the provider's 255/223 bound/span after the selector walk, before
+  another protected-mode caller can run. Ordinary pool-font copies and
+  default-face brackets retain their existing behavior.
   * **as it is, with a real-mode arm** of a few bytes: `OSAPI_FSX_WAIT`,
     whose `FSXW_FRAME` waits on `hlt` (there is no scheduler to yield to),
     and `OSAPI_MOUSE`, which answers the pointer's words and does not run
@@ -112372,7 +114342,12 @@ Each was one test at the door and each test is gone:
   at the exit as a driver's is (it runs where it is when the claim is
   conventional already), and at the drop every `EXFP` slot's SEGMENT becomes
   that copy's paragraph, the offsets kept; the return puts the code selector
-  back. What a bracket reaches of the module is `OSAPI_FSX_MODE`'s two verbs,
+  back. A KEPT one (`MOD_CACHE`, §2.8.3: held, every slot disarmed to
+  `mod_gone`) is NOT loaded here - `fsx_rextf` and `FSXF_PREP`'s count ask
+  `[EXFP]` = `mod_gone`, `mod_live`'s question, before `MODR_SEG` - so it gets
+  no row, no KB and `fsx_rgone`'s slots, as a freed one does: kept offsets in
+  a copy's segment would far-call `mod_gone`'s `.cold` offset inside EXTD's
+  image. What a bracket reaches of the module is `OSAPI_FSX_MODE`'s two verbs,
   `EXTF_KIND` and `EXTF_ENTER` (the collapse onto the bracket's display) -
   `OSAPI_FSX_CAPS` is not a kept cell, and `OSAPI_WM_CONTENT`'s
   second-display arm is resident - and that path is real-mode code as it
@@ -112588,6 +114563,10 @@ than pass 1.
 id n), DL = `vid_kind`; callable from any context, lock held or not (the
 `osapi_video` precedent), so an app can grey its mode menu per §47
 *before* entering. The masks: VGA 0x1EF, CGA 0x00F, HERC 0x011, EGA 0x00F.
+On kern_small, which has no VGA renderer and never answers `VID_VGA` (a VGA
+card runs there as a CGA), the table's VGA slot holds the CGA's 0x00F, so no
+kind offers ids 5-8 and `fsx_mode`'s row and BIOS-mode tables stop at id 4
+(kernel size pass 21, 61 bytes).
 The approximation that used to stand here — *"`vid_detect` admits EGA-class
 cards as `VID_VGA`"* — is gone: §39.24 gave the EGA its own kind and its own
 row of `fsx_capstab`, and this is the finer probe that paragraph asked for.
@@ -113168,7 +115147,10 @@ A window is now re-listed when either:
 
 A window neither describes keeps its cache and its pixels. **The repaint union
 is the reload's now** — the reload folds each visible window it re-lists into
-`fmv_ux1`… as it goes, and `fmv_repaint_all` only commits the union. It walked
+the union as it goes, and `fmv_repaint_all` only commits it. (The union was
+`fmv_ux1`…, a private rect copied into `wm_dmg_x1`… for `wm_dmg_wins`; since
+kernel size pass 21 it is folded into `wm_dmg_x1`… itself, nothing between the
+seed and `wm_dmg_wins` painting or unlocking: −23 bytes.) It walked
 `wm_zord` for every visible Disk window, and once the reload is selective a
 separate walk would have to re-derive the predicate after the reload had
 already cleared its `FS_DIRTY` half. `kern_big` **−5 bytes**: the walk it
@@ -113255,8 +115237,9 @@ package and for `kern_big` - byte for byte what they were - and on
 `fdb_kbtn`, `fdb_bhit`), with `OS88UI_KFAR`'s far primitives. The include is
 still assembled once; the body is what is assembled twice, which is the
 answer to pass 13's refusal. `os88ui_btn_f` does not exist on any kernel
-now (kernel size pass 15 removed `kern_big`'s too); `os88ui_krect` and the
-staging record stay in `.bss`, read through DS.
+now (kernel size pass 15 removed `kern_big`'s too); `os88ui_krect` stays in
+`.bss` and the staging record is in `.text` with its four constant words
+assembled in (kernel size pass 21), both read through DS.
 
 #### 38.0.1 The drop is guarded on the IMAGE, not on the window
 
@@ -113326,6 +115309,24 @@ task, and a task cannot pre-empt itself. `mod_need`'s disk read takes
 had stopped loading the module fails the first half rather than passing the
 second. Against the kernel before this it reads three failures and one pass,
 which is the table above.
+
+##### 38.0.1.1 …and since `MOD_CACHE`, on the image LIVE
+
+§2.8.3.4 turned the cache on here, and `FDLG.DRV` names its whole bss, so
+its drop KEEPS the image: `mod_r_fdlg` stays non-zero, every `FDFP` slot is
+disarmed to `mod_gone`, and the claim is re-tagged. A guard on "held" then
+stays open on every later pass, and each one far-called `fdlg_reap_x` into a
+full `mod_drop` of an image already kept - the scratch re-zeroed, the slots
+re-disarmed under `cli`, a `mem_tab` walk and the same tag - until a claim
+evicted the cache. **The question is "held and ARMED"**, `mod_live`'s own
+non-`kern_mega` test: a live slot's segment is `MODR_SEG`, a disarmed one
+names `.cold`'s, and a row that holds nothing (0) matches neither. `ui.inc`
+compares `[mod_r_fdlg]` with `[FDFP+2]` and skips the rung unless they are
+equal. A dialog closed from inside its own callback still leaves the image
+armed until this drop, so the drop still runs exactly once; `mod_need.held`
+re-arms it for the next dialog. It costs **+2 bytes** of `.text` on
+`kern_small` (`mov`, `cmp`, `jne` for `cmp`, `je`), and the other kernels
+carry no `FDLG_MOD`.
 
 ## 54. assoc.inc — file type associations
 
@@ -113516,6 +115517,8 @@ that is not harvested off a disk (`dsk_folder_ico` is the other). Its white
 interior holds an **8×8 inset at x=4..11, y=5..12**, one pixel clear of the
 border on every side. `assoc_compose` lays the frame down and ORs the glyph
 into data rows 5..12, shifted left by 4 so a glyph byte's bit 7 lands on x=4.
+(It is the ASSOC_COMPOSE block of `disk.inc`'s `dsk_docpass`, its one caller,
+since kernel size pass 21; the name is kept for what it does.)
 
 **The frame is GENERATED, not stored.** Twenty-four of its thirty-two words
 are one of two constants, so `assoc.inc`'s `.text` carries only the seven
@@ -116065,7 +118068,7 @@ Everything past that first word belongs to the section owning the block
 ### 57.3 The rules
 
 1. **Shipped software may not read a block, with ONE NAMED EXCEPTION.** No
-   `.o88` on either floppy does but INPUTCHK (§129). A block is internals with
+   `.o88` on either floppy does but INPUTCHK (§136). A block is internals with
    no compatibility promise; a package that depends on one is a package that
    breaks when the kernel is tidied. The tags live in `apps/os88api.inc`
    because a test package needs them, not as an invitation.
@@ -116078,7 +118081,7 @@ Everything past that first word belongs to the section owning the block
    change to the `'MO'` block changes INPUTCHK in the same commit, which the
    row `inputchk` (`tests/unit/t_inputchk.py`, soak until the tier lock admits it to fast) enforces. It costs the
    kernel zero bytes. The exception is that package's, not a precedent: a
-   second shipped reader is an owner decision of its own (§129.4).
+   second shipped reader is an owner decision of its own (§136.4).
 2. **A reader that cannot find its block says so and continues.** Never
    assume, never fail the run. `sysbench` prints `This kernel carries no disk
    instrument - build DISKCNT=1.` and skips the block — which is what lets one
@@ -118337,7 +120340,96 @@ between a cache that exists and one that does not: the 558×377 content is
 Two bytes of bss, the two helpers in `zio.inc` and a call in each of the four
 waits and the four withdrawal sites. Found on the way and left for its own
 change: `zi_readline`'s echo (`zw_typec`) runs after `zx_park` has dropped the
-gfx lock, although `zwin.inc` documents it as lock-held.
+gfx lock, although `zwin.inc` documents it as lock-held - which turned out to
+be a machine-killer on an extended desktop, and §61.18 is that change.
+
+### 61.17 The status line re-entered the text decoder
+
+**A story halted mid-sentence with `unknown opcode 0x1F at 0x00000E15
+es=0000`** (docs/reports/EXTENDED-DESKTOP-AUDIT-2026-11-27.md, Severity 1
+#1): four of about seven sessions that dragged Frotz across the seam of an
+extended desktop, never one that stayed on one display. The `es=0000` is not
+evidence - `zx_badseg` is written only by `zx_lost`, and this was `zx_bad`,
+an opcode decoded from the right segment at the wrong address.
+
+**`zt_print_ret` is not reentrant, and `zw_status` called it from inside
+itself.** The decoder's cursor is bss (`zt_al`/`zt_ah`, `zt_ci`, `zt_cw`,
+`zt_end`, the alphabet and the abbreviation bank), because a decode is one
+flat loop and nothing was meant to start a second one while it ran. But a
+character it prints can reach `zw_paint` - a refused `OSAPI_GFX_SCROLL`
+(§61.5's fallback), a pending resize (`zw_sync`), a split - and `zw_paint`
+draws the v1-3 status line, and `zw_status` captures the location's short
+name by DECODING it. The inner decode ran to its end bit, so the outer one
+found its cursor exhausted and stopped mid-word; and an inline `@print`
+resumes at the address `zt_print_ret` answers, which was now the end of the
+object's name in dynamic memory. Measured on MartyPC
+(`os8088_5150_both_gla`, Hercules primary, CGA to the right), the instruction
+ring read `@print` at `0x8527` followed by a PC of `0x0E12`, every time.
+
+The seam is why it showed there: `OSAPI_GFX_SCROLL` refuses a band that
+crosses two displays (§39.14.2), so every line on a straddling window falls
+back to `zw_paint`, and every wrap inside a sentence was a chance. A grow-box
+drag or an adapter switch reaches the same `zw_paint` through `zw_sync`, and
+the UI task's own `W_PAINT` reaches it while the worker waits under `[MORE]`
+mid-sentence - so one display was never immune, only lucky.
+
+**`[zt_busy]` is set for the length of a decode, and `zw_status` does not
+re-capture the name while it is.** The row is still drawn - score, moves and
+the clock are global reads, which touch no cursor - from the name the last
+capture left in `zw_stat`, which is the name on the glass anyway: a location
+does not change in the middle of a sentence about it. One byte of bss and
+fifteen of code, and the worker's stack gains nothing.
+
+**What this does not cover.** The worker's slice reaches 298-300 of its 384
+bytes on a straddle with or without the nest - the depth is the full repaint
+itself, cut per cell at the seam (§39.14.6), which a refused scroll costs on
+every line. And on a VGA primary with the Hercules to the right, dragging a
+straddling window onto the Hercules WHILE the worker is printing still takes
+the machine down (SS = 0, CS:IP in ROM; three runs of three, with and without
+this fix, never with the worker idle); the audit's STACK OVERFLOW panel for
+slot `0C` was on that same pairing. It looked like the kernel's display
+switching and was not: it is §61.18, the worker drawing without the lock.
+
+### 61.18 The line editor drew without the gfx lock
+
+**`@read`'s echo was drawn lock-free.** `zxo_read` parks the lock before the
+wait (`zx_park`; a worker that waits under the lock is a hung machine, §20.6
+rule 3), and `zi_readline` then called `zw_typec` for each key, `zw_rubc` for
+a Backspace and `zw_newline` for the Enter BARE - three routines `zwin.inc`
+documents as lock-held, and the Enter's is the expensive one: on a straddling
+window the scroll is refused (§39.14.2) and the newline is a whole
+`zw_paint`. So the worker drew while the UI task drew, and on one display
+that is a race over the renderer's scratch and the Graphics Controller that
+usually loses nothing visible.
+
+**On an extended desktop it lost the machine.** The display context - the
+live geometry block, `[vid_cur]`, `[vid_ox]`/`[vid_oy]` - is the LOCK
+HOLDER'S (§39.14.3: the last display drawn on stays current until
+`gfx_unlock`), so a drag's outline, its cursor bracket and the unlock's
+reset all switched it under the worker's half-drawn row, and the rest of the
+row went through the other card's geometry with coordinates translated for
+the first. Measured on MartyPC (`os8088_xt_vga_herc`, VGA primary, the
+Hercules to the right) with a diagnostic kernel that records every switch and
+checks the live block against `[vid_cur]` at every `vid_ctx_act`: the first
+disagreement was the Frotz worker, task 12, switching with `[gfx_lock_flag]`
+0, called from `zi_readline.store` -> `zw_typec` -> `zw_putc` ->
+`zw_ensuresnap` -> `zw_paint`; the glass showed the Hercules half of each
+line drawn at the VGA's x = 0 before the machine went wild (SS = 0, CS:IP in
+ROM, or no progress in 180 guest seconds). A VGA beside a Hercules is the
+pairing where that is fatal rather than a smear because the two renderers
+differ - the planar one through `[vid_rseg]` = 0 is §39.14.6's wild write -
+which is why the two 1bpp pairings never fell over.
+
+**`zi_echo` takes the lock for each of the three** and gives it back, so the
+wait itself still holds nothing; `zw_morewait`, reachable from the newline,
+now drops and retakes a lock this worker really holds instead of releasing
+the UI task's. Twenty-eight bytes of image, no bss. The same diagnostic kernel
+dragged Fractal, Arkanoid, Tamegram, Skies, Tracker, Tank and Cyclone across
+the seam on that pairing with no switch by a non-holder and no disagreement,
+so the kernel needed nothing: a package that draws without the lock breaks
+§7's contract, and a resident guard against a package is not spent (§34.11.1).
+`tests/zecholock.py` is the gate: breakpoints on the three in the live
+package, and every stop must read the lock held by the running task.
 
 ## 62. NET.DRV — the parallel link (`drivers/net/net.asm`)
 
@@ -119523,7 +121615,8 @@ RD_MAXKB    16384       the ARITHMETIC ceiling - never what is offered
 RD_MINKB    8
 RD_DEFKB    64          what a machine with no saved settings gets
 RD_STEPKB   8           the step of - and +, and the granule of every size
-RD_FILEMAX  65024       the largest single file (see below)
+RD_FILEMAX  65024       RETIRED: the largest single file before the 32-bit
+                        walk (see below); a file is bounded by its store
 RD_MAXENT   96          directory rows, over the whole volume - in the
                         table's claim, ahead of the chain (62.9.13.1)
 ```
@@ -119551,13 +121644,16 @@ that half succeeds must fail as a whole, and taking the small one first is
 what makes the failure cheap. The directory rides in the same claim, ahead of
 the chain (§62.9.13.1).
 
-**A file is capped at `RD_FILEMAX` and the reason is arithmetic, not policy.**
-Every offset inside a file here is a word — `FSV_READAT` takes one — and
-65,024 is the largest multiple of 1,024 under 64KB. A larger file is refused
-with `FERR_BIG` before a byte moves, which is the refusal the one-extent store
-already made and in the same words. The *transfer* arithmetic is 32-bit
-throughout (`rd_read`, `rd_write`, `rd_append` all take `DX:CX`), because the
-file API's counts are and a store this size can hold one.
+**A file is bounded by its store, and no longer by `RD_FILEMAX`.** The cap
+was arithmetic, not policy: while every offset inside a file was a word,
+65,024 - the largest multiple of 1,024 under 64KB - was the largest file. The
+walk is 32-bit now: `FSV_READAT` takes its offset in DI:SI, `rd_io` walks the
+extents from a 32-bit `[rd_off]` and folds the caller's buffer after every
+piece, and `rd_fits` (`drivers/ramdisk/rdfsv.inc`) refuses with `FERR_BIG`
+only a file larger than the whole volume, before a byte moves. The *transfer*
+arithmetic was always 32-bit (`rd_read`, `rd_write`, `rd_append` all take
+`DX:CX`). So a store in XMS holds a file of megabytes, up to `RD_MAXKB`, and a
+package larger than 64KB runs from it with its parts read at their offsets.
 
 **The store may live above 1MB.** `RDC_LOC` selects the conventional claim heap
 (§50) or the extended store (§41), and the toggle is **greyed on a machine
@@ -120355,7 +122451,24 @@ RDPV_MOUNT  = 3   in   AX = KB wanted; rounded UP to RD_STEPKB
                        has RDPV_STATE for its size); nothing is resized
                        CF = 1, AL = RDERR_MEM: rd_kb_max is under the size,
                        and nothing was claimed; or rd_mount's own RDERR_*
+RDPV_MOUNTC = 4   in   CX = KB wanted; otherwise exactly RDPV_MOUNT
 ```
+
+**Mount AS THE MACHINE: `RDPV_MOUNTC` through `OSAPI_DRV_USE`'s `DRVU_CALL`.**
+The package door (`OSAPI_DRV_CALL`) keeps the caller's dispatch stamp on
+purpose - a sockets or sound verb answers FOR the caller - so an extended
+store mounted through it was claimed with `OSAPI_XMEM_ALLOC` stamped as the
+CALLING INSTANCE, not the kernel's `0xFF` `rd_mount` assumes. Two faults
+followed, invisible until a Wire Load reached an XMS store (92.13.1): every
+file verb's stage copy, which `drv_fs_call` asks as the kernel, was fenced
+against the block (`xm_chk`) and refused - `FERR_IO`, `Could not write` on
+the first big entry - and the caller's teardown would have force-freed the
+block under the still-mounted volume. `DRVU_CALL` clears the stamp the
+calling task set, which is the Control Panel's own `drv_cp_call` bracket, but
+it keeps AX for itself and passes CX, DX, SI and DI through; `RDPV_MOUNTC` is
+`RDPV_MOUNT` with the size in CX, so the Wire mounts through it and the store
+is the machine's. `RDPV_MAX` is 4; a driver from before answers verb 4 CF = 1
+and AX = 0, which the Wire reads as the store refused.
 
 **UI-task context only, both of them**: `RDPV_STATE` asks `OSAPI_MEM_AVAIL`
 and `RDPV_MOUNT` registers a volume and paints a desktop zone, neither of
@@ -124695,8 +126808,12 @@ naming words — `FS_VSEG` in the window's state block and `[fm_vseg]`, the
 global mirror `fmv_fit`'s own comment calls *"what every reader looks at"* —
 and that pair is what decided §66's shape in the first place (§66.1). A word
 poke would move the block, update the state block, and leave every painter
-reading the old address. It finds its owner by walking the Disk instances,
-because the compactor knows a claim and not a window.
+reading the old address. It finds its owner by value — the `fm_pool` block
+whose `FS_VSEG` equals the old base — because the compactor knows a claim and
+not a window, and no two live windows share a listing (it walked the Disk
+instances until kernel size pass 21). A free block's stale `FS_VSEG` may be
+re-pointed with it, which nothing reads: `fm_kinit_x` stores 0 over it before
+a new window uses the block.
 
 **Every one of them is safe for the same reason**: each reader loads its
 segment immediately before a short in-memory burst and never carries it across
@@ -126412,6 +128529,56 @@ included - a pinned cache in the way is still dissolved under pressure. The
 plan and the run are the same walk, so they still agree. No bytes: the jump
 changes its target and stays short.
 
+#### 66.10.6 ...but coming DOWN there is no other pass, and the posted request has no shed
+
+§66.10.5's barrier is right going up, because *"the other pass packs it"* is
+true there: the descending pass is still to come. **Coming down it is false.**
+The descending pass is the last thing `mem_compact` runs - alone after `.flip`,
+or second in `.both` - so a movable bottom-up cache it meets is a barrier
+nothing will ever move out of the way, and every top-down mover below it stays
+packed under it. `mem_avail`'s plan (§66.4.3.1: `mem_pg_cheap` is asked before
+`mem_can_move`) counts that cache as DISSOLVED, so the two disagreed in the
+dangerous direction: the plan promised room the pass did not produce.
+
+§66.10.4 accepted exactly that divergence, and its argument holds for
+`mem_claim`: the plan over-reports *"by a cache the retry loop is about to
+shed anyway"*. **It does not hold for §66.4.3's posted request**, which is a
+compaction with no claim behind it and therefore no shed. Tracker's what-if
+reads the plan, posts, and on the wake re-asks plain `OSAPI_MEM_AVAIL` with
+its own region pinned again (§45.3.2) - so a 5KB cache standing above the
+ceiling run turned a load the what-if had funded into `Too big for free
+memory`.
+
+Found by `soak -k trkcompact` (`os8088_5150_cga_512k_gla`), which went red
+the day `KERN_SIZE` crossed a rung (§18.5.3, 95,232 -> 95,744). Nothing in
+the compactor changed then: the heap floor moved up 512 bytes, so the ninth
+Tracker's region overlapped the icon store (§25.9, owner `fb01`, 5KB,
+movable) where it stood at the floor and shed it, and the store was claimed
+again bottom-up into the hole the two closed Trackers left - **above** the
+seven survivors, at `7960`. The what-if planned 121KB with the store
+dissolved; the posted pass ran `.both`, whose floor pass packed the store DOWN
+onto the asker's region at `6ac0` and whose ceiling pass then found it a
+barrier directly above every region. Nothing moved (`6020 -> 6020`), the wake
+read 85KB and the 114KB module was refused. One rung earlier the store
+survived at the floor, and the same clicks moved the asker `6020 -> 7560` and
+loaded the module.
+
+**The fix is in the run, coming down only.** The door test sends a claim of
+the other door to `.door`, which is `.barrier` going up - §66.10.5 unchanged,
+so the kept module image is still moved by the descending pass and never
+dropped by an ascending one - and `.pinned` coming down, where a cache the
+rank allows is dissolved exactly as a pinned one is and anything else is
+still a barrier. The descending PLAN is the same walk, so `mem_compact`'s own
+decision and its run still agree, and both now agree with `mem_avail`'s plan.
+A rank of 0 (`mem_unblob_x`) still dissolves nothing. **+6 bytes of `.cold`,
+resident, on kern_big** (37,824 -> 37,830; `KERN_SIZE` 95,744 either way, and
+per §1's banner the six bytes are the figure): `mov ax, [mem_cp_msk]` /
+`inc ax` / `jnz .barrier`, six bytes and not a `cmp byte`'s seven, so
+`t_hotpar`'s routines behind it keep their parity. kern_mega's `.cold` -
+above 1MB once it has switched - reads 53,075 -> 53,078; kern_small has no
+compactor and is byte-identical. `soak -k trkcompact` is the gate: red at the
+base on the shifted heap, green with the fix, and `mega-trkcompact`,
+`modcache`, `megamodcache`, `heapcheck` and `trackmove` stay green.
 
 ## 67. Cyclone 88 — the seventeenth package (`apps/cyclone/cyclone.asm`)
 
@@ -128448,6 +130615,19 @@ initials entered on game over, the table kept in `CYCLONE.HS` in
 construction (§34.3) and needs no driver; FM would need one loaded and would
 say nothing on the machine this is calibrated against, which has no sound card
 at all (docs/FIELD-MACHINES.md).
+### 67.28 The inks: the window's display, or the bracket's (2026-11-27)
+
+`cy_pal` picks the colour or the mono inks. It asked `OSAPI_FSX_CAPS`, which
+answers for the display the window's CENTRE is on. That is right for the
+full screen, a same-mode bracket on that display. It is wrong for the
+window: a straddling window is sized and drawn for its more restrictive
+display (§39.16.4.1), so its inks came from one monitor and its frame from
+the other.
+
+`cy_pal` now asks `OSAPI_WM_DISPLAY` while `[cy_fsx]` is clear, and
+`OSAPI_FSX_CAPS` once it is set. It is set before the call that precedes
+the bracket, and cleared before the call that follows it.
+
 ## 68. Microsoft Word — the word processor (`apps/word/word.asm`)
 
 A faithful native reimplementation of Microsoft Word for Windows 1.1a
@@ -131463,13 +133643,14 @@ and it is stated rather than hidden.
 **The depth is asked in `te_layout` and not once at launch**, which is the
 same argument one level down: `te_layout` re-derives everything the live
 content box implies on every paint, click, key and worker draw, so the answer
-is never older than the last event. It is `OSAPI_VIDEO`'s `DH`, and that is
-**the PRIMARY's depth** by that slot's own contract — on an extended desktop
-with a mono card beside a colour one it is the wrong question for the far
-display, and there is no per-display depth published to ask instead (§39.14
-has none). Stated rather than hidden; `OSAPI_FSX_CAPS` answers `DL` per
-display but a `VID_*` kind is not a depth, and inventing a slot for one
-package is what CLAUDE.md's index exists to prevent.
+is never older than the last event. It is `OSAPI_WM_DISPLAY`'s `DH` for
+[te_win] - the depth of the display the WINDOW is on (§39.16.4) - and
+`OSAPI_VIDEO`'s only before the window exists. It was `OSAPI_VIDEO`'s, the
+PRIMARY's, written when no per-display depth was published; the
+extended-desktop audit (2026-11-27) found iCE Colours still live on a
+Hercules beside a VGA primary and greyed on a VGA beside a Hercules one. The
+Session menu's iCE item is re-labelled in the same `te_layout`, so it follows
+the drag.
 
 #### 70.8.6 Two hundred and fifty-six glyphs, and where they come from
 
@@ -133738,7 +135919,7 @@ Three things are load-bearing. **Every rect is derived in `br_locrect`**, on
 live content box on every measure. **The state's field is a CAP and not a
 size**: `br_srect` gives it whatever is left between the last button and the
 content's right edge and only clamps at `BR_SCELLS`, because the field was
-fixed at 22 cells and cut `Relative link: this page has no server` in half on
+fixed at 22 cells and cut the no-server refusal (then `Relative link: this page has no server`) in half on
 the one path that produces it. And **`br_toolbar` is called wherever the
 history moves** — after `br_hpush` and on a fetch completing — because Back
 and Forward grey on a fact (§47 rule 3) that the fetch itself has just
@@ -133996,6 +136177,52 @@ the existing shared clipboard owns the copied text. Selection rendering is
 limited to the rows whose contents changed, and the normal page paint path pays
 no selection cost.
 
+#### 71.19.1 Selection, Copy and Tab across the whole document
+
+The page selection and the link focus are **document offsets, held as
+dwords**: `br_selanch`, `br_selend`, `br_seloldend`, `br_selcur`, and the
+focused link's `br_tstart` and `br_tend`. A formatted document past 64 KiB
+is selected, copied and tabbed through like a small one, in conventional
+memory, in EMS and under kern_mega. They held low words until this section,
+so on such a document a press past the seam started no selection, Select
+All and Copy were refused, and Tab did not focus links.
+
+- **One span is drawn.** `br_selspan` puts the anchor and the end in order
+  as `[br_spanlo, br_spanhi)`. A forward drag is `[anchor, end)`. A reverse
+  one is `[end, anchor + 1)`, because it includes the anchor cell. Whatever
+  moves the anchor or the end recomputes it. `br_build` marks a cell when
+  its 32-bit offset is in that span (`br_cmpdx`). The row repaint
+  (`br_selpaint`) repaints a line when it crosses the old span or the new
+  one (`br_spanline`), and the focus repaint does the same for
+  `[br_tstart, br_tend)`.
+- **Copy reads what is drawn.** It walks the span through `br_docmap` a
+  16 KiB page at a time, from part 0 through the `br_dl_r_docmap` vector
+  (71.20.5). The walk is the same in every arm: the conventional sum, EMS's
+  page maps, kern_mega's window. Copy used to read `[br_docseg]` directly,
+  which is a selector on kern_mega. A marker's payload is skipped: the three
+  `D_LNK1` index nibbles, `D_CMETA`'s span and `D_HEAD`'s level (a level of 1
+  or 2 used to read as a line break). The 32 KiB `OSAPI_CLIP_PUT` ceiling
+  still refuses a longer copy, leaving the clipboard as it was.
+- **Tab walks the document from the focus.** `br_tabfind` reads the stream
+  with `br_docnext`, a cursor that asks `br_docmap` once per 16 KiB page. It
+  starts from the focused link's end, or from the top, to the next
+  `D_LNK1`. A Tab costs the distance to the next link. It used to cost a
+  walk from byte 0 per link before it, which is O(links × document): about
+  half a second a Tab on a 48 KB page on the XT. The order is the document's,
+  which is the order the reader sees, frames included. A link index with no
+  marker (a frameset's hidden source) is never reached.
+- **A click past the seam hits the right cell.** `br_hitofs` clears both
+  words of `br_hofs` before its walk. It tests the answer for zero in a
+  register of its own. It used to OR the high word into the low word it
+  returned, which moved every hit past the seam, and to leave a stale high
+  word from the last click.
+
+`tests/brarena.py` drags from below its wide fixture's seam onto the line
+past it. It requires the end there and Ctrl+C to copy exactly the visible
+text of both sides, then Tabs to the link past the seam. `tests/brmega.py`
+does the same on the page's last rows under kern_mega, where the document
+claim is a selector.
+
 The Browser menu includes a Keyboard Shortcuts reference listing only actions
 the current build implements: Tab focus traversal, Enter, page scrolling and
 Home/End, Escape to leave the address bar, and the implemented Ctrl shortcuts.
@@ -134015,6 +136242,1810 @@ per-instance cache and records any status/star redraw for the next locked paint
 or input callback. Navigation also requests a wake refresh so the current page's
 star reflects changes made by another Browser instance. The bookmark menu is
 rebuilt from that per-instance cache after each refresh.
+
+### 71.23 Browser 1.7 preparation — the claims table and the URL store
+
+`MEM_OWNER_MAX` is 8 claims per owner word (§50, §20.12.4), and every
+Browser claim is the instance's. Inline images (1.7,
+docs/plans/BROWSER-IMAGES-PLAN.md) need two claims of their own, so the
+Browser's claims are decided here as one table, before any image code. A
+claim nobody planned is the one that refuses on a machine where every other
+claim is live, which is never the machine it was tested on.
+
+**The table.** kern_mega allows twelve (§50), but the table is cut against
+eight, the limit on every real-mode kernel.
+
+| slot | claim | taken by | held | moves (§66) |
+|---|---|---|---|---|
+| 1 | page source | `br_load`, `br_srcgrow` | while a page is | yes |
+| 2 | formatted document | `br_claimrest` | while a page is | yes |
+| 3 | line table | `br_claimrest` | while a page is | yes |
+| 4 | link arena | `br_linkensure` | while a page is | yes |
+| 5 | URL store, with a transfer's buffer and a Copy's text carved after it | `br_urlneed`, `br_urlgrow` | from first use to the close | yes |
+| 6 | part 0 (§71.20.5, §71.24): the Download Manager and the rarely used UI | `op_fetch` in `br_dl_partload` | while the manager, a transfer, an open context menu or a rare action needs it | no: its code is far-called |
+| 7 | 1.7: the image store - every image's ready-to-draw copy carved in one claim, a decode's scratch carved off its end while it runs (§71.25, BROWSER-IMAGES-PLAN 3) | 1.7 | while a page with images is | yes |
+| 8 | 1.7: the image part - part 1, the decoders' host, and while a PNG, JPEG or other PiXEL decoder runs, that decoder's own part beside it: TWO claims then, one decoder at a time (`bri_pxprep`) | 1.7, `op_fetch` | while an image decodes or animates | no |
+
+**Row 8 shares with row 6.** A decoder's part (§71.30) is a lazy row and
+`op_fetch` claims every lazy row it fetches, so a PNG or JPEG decoding on a
+page with links and a pushed URL holds rows 1 to 5, 7 and both of row 8's:
+eight, and part 0 cannot also be in. The second use is refused in words.
+Part 0 wanted while a decoder part is in (a context menu, View Source, a
+form, a bookmark, the Download Manager) is refused `Busy decoding an image`
+(`br_dl_why`), not `Browser part unavailable`, which reads as a missing
+file; the decode ends at `IE_END`, which drops both. A decoder wanted while
+part 0 is in is refused with the toast `No image during download`, and that
+image keeps its alt box. kern_mega's twelve hold both.
+
+Rules that keep it true:
+
+- **A transient claim is a row too.** Copy's text used to be a claim of its
+  own for one callback. That is a ninth claim on a page with images during a
+  download. It is carved in the URL store now.
+- **An EMS page frame is not a claim.** `[br_emsseg]` is the driver's frame.
+- **A new claim needs a row here first.** If the table is full, the new
+  thing carves into an existing row, as the transfer's buffer and Copy do.
+  Otherwise, what it shares with must be stated, and the second use refused
+  in words when both are wanted.
+- **Part 0 is one claim** whatever it carries (§71.24). The rare UI went
+  into it rather than into a part of its own for that reason.
+- **The EMS code stays resident** (`br_srcems_ensure`, `br_docems_ensure`,
+  `br_lineems_ensure`, `br_docems_release`, `br_savesourceems`, 1,779 bytes).
+  A page goes to EMS only when the conventional reserve refuses to grow
+  (§71.18), so a part read at that moment needs the conventional memory EMS
+  was there to spare. The page would be cut where it used to spill. A part of
+  their own, fetched while EMS.DRV answers, would be a ninth claim once 1.7's
+  two are in. Releasing a handle must not depend on a disk read either. This
+  was roadmap step S4, and it is not done for these reasons.
+
+**The URL store** (`[br_urlseg]`) is one movable claim. It holds what the
+segment used to carry for URLs that are read only when navigating or saving:
+
+| offset | bytes | what |
+|---|---|---|
+| `BR_URLHIST` = 0 | 1,280 | the Back stack's eight 160-byte URLs (`br_hslot`) |
+| `BR_URLBM` = 1,280 | 1,477 | the bookmark file's image, `BM01`, the count and eight records |
+| `BR_URLDL` = 3,072 | a cluster | a transfer's buffer, from `br_dl_claim` to `br_dl_freebuf` |
+| `BR_URLDL` + that | up to 32 KiB | one Copy's text, for the callback |
+
+`BR_URLSTORE` (2,768) is the first two rows, to a paragraph, and is what the
+store holds between uses. The transfer's buffer starts on the next 512-byte
+boundary because a cluster is written to the disk from there, and every
+disk-visible base is 512-aligned (§1). The claim's base is a heap granule.
+
+- **The store is claimed the first time it is needed**: a page pushed on the
+  Back stack, the first bookmark refresh, a transfer or a Copy. The kernel
+  frees it at the close. `br_entry` still claims nothing (BROWSER-PLAN 3.4).
+  If it is refused, nothing breaks. That page is not remembered, the
+  Bookmarks menu reads `(empty)` and refuses to save, and a download or a
+  Copy is refused as it would be without the room.
+- **`br_urlgrow AX`** carves AX bytes at `BR_URLDL`. `AX = 0` gives them
+  back, and a shrink succeeds in place. A grow may move the store, and
+  `br_reloc` follows it. A transfer carves its cluster. A Copy during a
+  transfer carves the cluster plus its text, and gives back only the text.
+- **Copy's text is bounded by the store's 64 KiB.** Behind a 32 KiB cluster
+  buffer, a long selection is cut to what is left (29,680 bytes), and a
+  selection that does not fit is refused as a full one always was.
+- **The store moves**, so a file call or `OSAPI_CLIP_PUT` whose ES:BX or
+  ES:SI is in it pins it for the call (`br_pagepin`, §66.3 rule 5), as every
+  page claim is pinned. The worker writes a cluster through `[br_urlseg]`,
+  which it loads each pass, so it follows a compaction, which waits for the
+  worker to park. A Copy's grow is a regrow, which can move the store with
+  the worker pre-empted mid-copy, so the two hand off (`br_dlx_put`): the UI
+  sets `br_dl_ugrow` and waits while `br_dl_wbusy` is set, and the worker
+  sets `br_dl_wbusy` over its load and copy and waits while `br_dl_ugrow`
+  is set. Each stores its own byte before it reads the other's, as
+  `br_imghalt` does.
+- **The bookmark menu reads a copy of each title** in the segment
+  (`br_bmtitles`), because a menu item is a near pointer. `br_bmmenuset`
+  rebuilds it after every change to the records.
+- **`br_bmfindurl` compares each record from the query's start.** It used to
+  leave SI where the previous record's mismatch was, so only record 0 could
+  be found. With two or more bookmarks, Ctrl+D added a duplicate and the
+  star could not remove the second.
+
+The store took the buffer's and Copy's claims out of the table, and image +
+BSS went from 56,805 to 54,425 bytes (the code grew by 288).
+
+### 71.24 Part 0 carries the rarely used UI too
+
+Four things the Browser does only when the user asks are in part 0 with the
+Download Manager (`apps/browser/brcold.inc`):
+
+- the right-button context menu: shown, drawn, clicked, erased, and Copy Link;
+- View Source and Close Source;
+- a form's submit, with the resolution of its action;
+- a bookmark's commit: adding or removing the record, then writing the file.
+
+This is roadmap step S3. The primary segment went from 43,306 to 41,251
+bytes, and image + BSS from 54,425 to 52,396. Each costs a disk read the
+first time it is used after the part was dropped, and the package disk must
+be in the drive. That is the same rule the Download Manager already follows,
+and an action the user asked for can wait for it.
+
+**What stayed resident**, because it runs on every page or every wake:
+
+- the bookmark file's refresh, its menu and `br_bmfindurl`. A navigation
+  re-reads the file, and a part read on top of every navigation would cost
+  more than the bytes it saves;
+- the menu's strings, which the kernel reads through DS;
+- the star, the status line and the request path a click takes.
+
+**The thunks** keep the names the Browser always called (`br_ctxshow`,
+`br_ctxclick`, `br_sourcetoggle`, `br_submit`, `br_bmcommit`). Each one names
+its `BRDL_*` entry and goes through `br_dl_cold`. That loads the part, calls
+the entry far, and leaves through `br_dl_after`. If the part cannot be read,
+the status line says `Browser part unavailable`. A bookmark commit then
+reports the save as failed, as any other failed save is reported.
+
+**Two more reasons to keep the part**, added to `br_dl_after`'s rule
+(§71.20.5):
+
+- `br_dl_depth` counts the cold calls that are inside the part. The context
+  menu's Save Page As opens a dialog whose callbacks can repaint (`br_paint`).
+  Its Save Link As runs the Download Manager's link entry. Either can reach
+  `br_dl_after` while the menu's click handler is still running in the part.
+- `[br_ctxopen]` keeps the part while the menu is on the glass, because the
+  next click is the part's. A full repaint closes the menu, and `br_paint`
+  then asks `br_dl_after` whether the part can go.
+
+**View Source reads and writes through the accessors now.** It used to read
+`[br_srcseg]:SI` and write `[br_docseg]:DI` with 16-bit offsets. It sized the
+document as `[br_dockb] << 10`, which wraps at 64 KiB, and ignored the
+source's high word. A page past 64 KiB, in EMS or under kern_mega was
+therefore projected from and into the wrong bytes.
+
+- It reads the source through `br_srcptr`, a chunk of at most 248 bytes at a
+  time.
+- It writes the document into `br_obuf` and empties it with `br_flushbuf`
+  before each chunk. The source and the document share EMS's frame, and
+  `br_obuf` takes 250 bytes before it would flush, so nothing remaps the frame
+  under the chunk (§71.18).
+- The document grows through `br_docensure` like a parse's. A source larger
+  than the document's ceiling is truncated and says so.
+- CR LF, a lone CR and a lone LF are each one `D_BR`. A tab is a space, and
+  any other control or high byte is `?`, as before.
+
+### 71.25 Browser 1.7 — inline images: the box, its record and its rows
+
+docs/plans/BROWSER-IMAGES-PLAN.md is the design and this is its contract.
+Delivery 4.1 lays out and draws every `<img>` as a BOX - a frame with the alt
+text in it - at its declared size, on every adapter, with no memory of its
+own. The deliveries after it fill the box with pixels (4.2 on); the box, the
+record and the rows below are what they draw into, so they do not change
+again.
+
+**The record in the document.** An `<img>` (not a close tag) writes:
+
+| bytes | what |
+|---|---|
+| 1 | `D_IMG` = 25 |
+| 14 (`BR_IMGPAY`) | base-6 digits, each 26 + its value (26..31), most significant first: COLS (3), ROWS (3), ALIGN (1), ALEN (3), INDEX (4) |
+| ALEN | the alt text: folded as page text is, whitespace collapsed to one space, ends trimmed, at most `BR_IALTMAX` = 80 bytes |
+
+- **Why 25..31.** Every walker in the Browser skips a byte below 0x20 that it
+  does not know, and none of them acts on 25..31. So the record costs no
+  change to a walker that does not draw or lay out an image: Copy, Find, Tab,
+  the anchor scroll and the table composer see the alt text as text and step
+  over the rest. `br_linkat`'s backward scan steps over 16..31, so an image
+  inside a link is inside its span.
+- **A link's nibble can be 25** (16..31). Only a walker that consumes
+  `D_LNK1`'s triple may recognise `D_IMG`, and every one that does
+  (`br_layout`, `br_imgrows`, `br_build`) consumes it first.
+- **COLS** is `ceil((width + 2 * border) / 8)`, 1 to `BR_MAXCOL` (96).
+  **ROWS** is `ceil((height + 2 * border) / 8)`, 1 to `BR_IMGRMAX` (120).
+  A width or height that is missing, zero or a percentage is unknown: an
+  unknown width is ALEN + 2 cells, 4 to 40, and an unknown height is 2 rows.
+  4.2 replaces an unknown size with the header's and lays the page out again.
+- **ALIGN**: 0 bottom (the default, and `baseline`, `absbottom`, anything
+  unknown), 1 middle (`middle`, `absmiddle`, `center`), 2 top (`top`,
+  `texttop`), 3 left, 4 right.
+- **INDEX** counts the page's images from 0. 1295 means past the 1,295th,
+  which 4.2 never fetches. The image store (§71.23 row 7) is keyed by it.
+- A pending space is spent BEFORE the marker (`br_wflush`), so the space
+  between two images is a breakpoint between them.
+
+**The layout.** An image is ONE unbreakable unit of COLS cells:
+
+- after text it does not fit beside, it starts the next line; alone and
+  wider than the band, it overflows and is drawn clipped. It is never split;
+- left and right are a line of their own (text before it ends its line, text
+  after it starts a new one), and right sits against the band's right edge.
+  Text does not flow beside a floated image in 4.1;
+- a line holding images is `above + 1 + below` rows tall, where an image of
+  ROWS `r` reaches `r - 1` rows above the text row aligned bottom, `r / 2`
+  above and `r - 1 - r / 2` below aligned middle, and `r - 1` below aligned
+  top; the line takes the largest of each.
+
+**The rows.** The text row's line record is unchanged. Each row above and
+below it is a CONTINUATION record:
+
+| field | continuation |
+|---|---|
+| `LN_FL` | `LNF_IROW` = 8, nothing else |
+| `LN_X` | the signed distance to the text row's record: +d above it, -d below |
+| `LN_OFS`, `LN_END` | both the text row's `LN_OFS` (above) or `LN_END` (below) |
+
+The span is EMPTY, so every reader that finds a line by its span - the field
+repaint, the anchor scroll, a line's hit - never lands on one, and the spans
+stay in order. `br_emitline` writes the rows above, the text row, then the
+rows below, in one call; `br_imgrows` measures the span before any record is
+written, because a line table in EMS shares the frame with the document.
+
+**The paint.** `br_build` given a continuation record builds the text row's
+cells from ITS record, as row `k` = -d of the line, and blanks every cell that
+is not an image's: text is drawn on the text row only. For each image the row
+is slice `s = k + its rows above`; when `0 <= s < r` its COLS cells are its
+box on this row:
+
+- the alt text is drawn in the TOP slice, from the box's second cell to its
+  last but one, so the frame never crosses a glyph's sides;
+- `br_imgframes`, after the row's text and underline, draws the frame: the
+  two sides, the top edge on slice 0 and the bottom edge on slice `r - 1`,
+  one `OSAPI_GFX_FILL` each - two to four calls a row, never a pixel twice.
+  A box running past the band loses its right side, not its cells;
+- at most `BR_RIMGMAX` = 8 boxes a row are framed; the rest keep their cells
+  and alt text.
+
+**The click.** A box's cells on every one of its rows name the image's
+`D_IMG` byte, so `br_linkat` finds the link an image sits in from anywhere in
+its box. A cell outside every box on a continuation row names nothing.
+
+**What 4.1 does not do**, and which delivery does:
+
+- inside a composed table the composer dropped `D_IMG` as it drops every
+  other marker, so an image in a table cell was its alt text and no box,
+  until §71.33 (1.8) carried it;
+- no pixels: the store, the fetch and the decoders are 4.2 to 4.6;
+- `hspace` and `vspace` are ignored (`usemap` and `ismap`: §71.32).
+
+**What it cost**: 1,803 bytes of image + BSS, 1,664 of code and 139 of BSS
+(80 of them the alt text gathered at parse time), from 53,660 to 55,463, so
+9,561 of 65,024 are left for the deliveries after it. `brimages` is its row:
+`tests/brtest.py --page IMAGES.HTM` reads every continuation record out of
+the guest against the contract and `tools/htmsim.py`'s count, then holds a
+blitted arrival to a repainted one.
+
+### 71.26 Browser 1.7 — static GIF: the fetch, the store and the GIF part
+
+Delivery 4.2 (docs/plans/BROWSER-IMAGES-PLAN.md) puts pixels in §71.25's
+box: the first frame of a GIF fetched over HTTP after the page, decoded once
+into a copy that is ready to draw, and blitted on every paint and scroll.
+
+**The image table.** `br_itab` is `BR_IMGTMAX` = 32 entries of 16 bytes in
+the resident BSS. Entry k belongs to the image of INDEX k, and `br_image`
+fills it at parse time:
+
+| offset | field | what |
+|---|---|---|
+| 0 | `IT_ST` | 0 waiting, 1 ready, 2 none: the box keeps its alt text for good, 3 ready in EMS, 4 ready in the cache file (§71.27) |
+| 1 | `IT_FLG` | bit 0 no width given, bit 1 no height given, bit 2 `IF_LAID` (the last layout drew it as a box), bits 3-7 the border in pixels |
+| 2 | `IT_SRC` | the `src` value's offset in the link arena, NUL-terminated; `FFFFh` when none was kept (0 is an arena offset) |
+| 4 | `IT_W`, 6 `IT_H` | the declared width and height in pixels, 0 = not given |
+| 8 | `IT_DOC` | dword: the logical document offset of its `D_IMG` byte |
+| 12 | `IT_PARA` | its ready copy, in paragraphs from the store's base, from the EMS arena's first page when `IT_ST` is 3, or from the cache file's first byte when it is 4 |
+| 14 | `IT_COLS`, 15 `IT_ROWS` | the box the ready copy was made for |
+
+An entry is born none when the tag has no `src`, when INDEX is 32 or more,
+when it is in a frame's child document (its base is not the page's), or when
+the link arena refuses the `src` (the same cap as an href, `Links limited`).
+`br_layout` sets a bit in `[br_ilaid]` (32 bits) for each `D_IMG` it lays
+out as a box, and at the walk's end makes every `IF_LAID` that bit in one
+critical section (`br_imgsetlaid`) and bumps `[br_ilgen]`. The worker's
+`IE_NEXT` scan, which banks `[br_ilgen]` before it, so sees the last
+layout's boxes or this one's and never a half-walked page; when the count
+moved during a scan that found nothing, `IE_NEXT` stands and the next pass
+looks again rather than ending the engine. An image in a composed table
+cell is a box since §71.33, laid and fetched like any other.
+
+**The fetch (D8).** One image at a time, on the worker, after the page has
+settled (`br_nstate` outside `BN_OPEN..BN_BODY`, the layout done), in INDEX
+order, and only images with `IF_LAID`. It has its own socket handle
+(`br_ihnd`), state (`br_ie`) and generation (`br_igen`), and it shares
+`br_reqb` and `br_rxb` with the page fetch, which is idle then. The `src` is
+resolved against the page's `<base href>` if it has one, else against the
+host and path it came from: absolute `http://`, `//host/path`, `/path`, or
+relative to the path's directory. `https://`, or a relative `src` on a page
+with no server, makes the image none. The request is an HTTP/1.0 `GET` with
+`Host` and `Connection: close`. A status other than 200, a body that does
+not start `GIF8`, or one longer than `BR_IFMAX` = 60,000 bytes makes the image
+none. The body is read to the close, or to `Content-Length` when there is one,
+and is staged whole in the store.
+
+**The engine.** `br_ie` says whose move it is. In a UI state the worker posts
+`OSAPI_WM_WAKE` on every pass until the UI task answers, as `[br_fin]` does
+(§71.14):
+
+| `br_ie` | name | who | what |
+|---|---|---|---|
+| 0 | `IE_OFF` | - | no engine, no part, no socket |
+| 1 | `IE_START` | UI | fetch part 1 and claim the store, then `IE_NEXT`; refused: every waiting image none, `IE_OFF` |
+| 2 | `IE_NEXT` | worker | the next waiting laid image, or `IE_END` |
+| 3-7 | `IE_OPEN`, `IE_WAIT`, `IE_SEND`, `IE_HEAD`, `IE_BODY` | worker | the exchange |
+| 8 | `IE_GROW` | UI | grow the staging, then `IE_BODY`; refused: the image none, `IE_NEXT` |
+| 9 | `IE_PREP` | UI | size the box (below), lay the page out again if the box changed, grow the scratch, then `IE_DEC`; refused: none, `IE_NEXT` |
+| 10 | `IE_DEC` | worker | decode, convert, move the copy down, then `IE_SHOW` |
+| 11 | `IE_SHOW` | UI | give the scratch back, draw the image, then `IE_NEXT` |
+| 12 | `IE_END` | UI | drop part 1, then `IE_OFF` |
+
+**Stopping it.** `br_free_all`, which every load and the close run first,
+stops the engine before it frees anything: it bumps `br_igen`, writes
+`IE_OFF`, waits while `br_ibusy` is set, closes the socket, frees the store,
+drops the part and clears the table. The worker stores `br_ibusy` = 1 BEFORE
+it reads `br_ie` and the UI task writes `br_ie` BEFORE it reads `br_ibusy`, so
+on one CPU either the UI task waits or the worker sees `IE_OFF` and does not
+start (§71.14's handshake). The worker checks `br_igen` after every receive
+and after every decoded row, so the wait is one row at most.
+
+**The store** (`[br_istseg]`, §71.23 row 7) is one movable claim in
+paragraphs (`OSAPI_MEM_P`), named in `br_reloc` and `br_pagepin` with the
+page's claims:
+
+| from | what |
+|---|---|
+| 0 | the ready copies not moved to EMS, each on a paragraph, `[br_iready]` paragraphs in all |
+| `[br_iready]` | while an image is fetched and decoded: its staged file, then 23,040 bytes of LZW table (`LZW_KB`) and decode scratch (a row, the column map, the 256 plans and 1bpp thresholds), then its new ready copy |
+
+When the decode ends the new copy is copied down to `[br_iready]`, and the
+UI task cuts the claim back to the ready copies (a shrink never moves). Only
+the UI task grows it, inside `br_memroom`'s 20-percent reserve, so another
+application can still be launched. The worker reaches the store only in
+`IE_BODY` and `IE_DEC`, and reloads `[br_istseg]` on every pass: a running
+worker pins the claims, and it parks only at the top of its loop. On kern_mega
+a region is reached through `OSAPI_SEG`'s `SEG_SUB`; on the real-mode kernels
+it is the sum.
+
+**The EMS tier (D2).** When the UI task cannot grow the store for the next
+file or decode (the reserve or the heap refuses) and the store holds ready
+copies, it moves them to EMS and asks once more. `bri_spill` (`bri_espill`)
+takes every ready copy that no animation holds (§71.29, `bri_spillable`):
+
+- takes the frame's four quarters (`br_emsframe`, the page's arenas' own
+  frame, §71.18) and grows `br_imgar`, an arena of §71.18's shape, to hold
+  `[br_iemsp]` paragraphs and theirs (at most 65,535, 1 MB);
+- copies each one to the arena from paragraph `[br_iemsp]` on, one after
+  another, a page at a time through quarter 0 (`bri_ecopy`);
+- marks each entry 3 with `IT_PARA` its paragraph in the arena, and adds
+  their paragraphs to `[br_iemsp]`;
+- closes the store up (`bri_compact`): what is left - the copies the
+  animations hold, their blocks, then the staged file - moves down to
+  `[br_ibase]` in its order, each `IT_PARA` and each record's paragraphs
+  with it, and `[br_iready]` is their end.
+
+The store then holds only the animations' copies and the scratch of the
+image in hand, and the cut after its decode gives that back. When the copies
+the animations hold are all that is left and the store still cannot grow, the
+last animation is let go (`bri_adrop`: it stays on the frame it shows), its
+block is given back and its copy may go too; that repeats while an animation
+is left, so an image keeps its alt box only once every animation is still. With no board, no free quarter, or an
+arena the board will not grow, nothing moves and the image is none, as
+before. So conventional memory is used first, EMS only when it runs short,
+and EMS is never required. The paint maps the two pages that hold a slice
+(at most 2,880 bytes: 90 columns, four planes, eight rows) into quarters 0
+and 1 (`br_imgmap`) and blits from the frame. The document and the line
+table reached through the same frame are mapped again by every `br_docmap`
+and `br_laddr`, and `br_paint_line` holds no pointer into the frame across
+its blits, so §71.18's rule holds. Only the UI task maps, grows or copies
+the image arena, and it is freed with the page's other arenas
+(`br_docems_release`).
+
+**The ready copy (D1)** covers the whole box, COLS x 8 by ROWS x 8 pixels:
+
+- **VGA and EGA**: four planes, row-interleaved: a row is `4 x COLS` bytes,
+  plane p at `p x COLS`. It is drawn with `OSAPI_GFX_BLITP`, `DI` = COLS with
+  bit 14 set (an armed clip is walked, §5.4.3.6), `BP` = `4 x COLS`.
+- **CGA and Hercules**: 1bpp, COLS bytes a row, 1 = lit, drawn with
+  `OSAPI_GFX_BLIT1`.
+- At most 65,520 bytes: COLS x ROWS up to 2,047 cells in colour, 8,190 in
+  1bpp. A bigger copy makes the image none (the disk tier, 4.3, is where that
+  limit moves).
+- White, the border's `border` pixels black at the box's edge, the picture at
+  (`border`, `border`), and white to the cell past it.
+
+**The size.** The natural size is the GIF's logical screen. A declared width
+and height are taken as they are. With only one of them, the other is scaled
+to the picture's aspect. With neither, it is the natural size. The result is
+cut, keeping the aspect, so that the box fits `BR_MAXCOL` and `BR_IMGRMAX`.
+If the box's COLS or ROWS differ from the record's, the UI task writes the
+new digits into the record and lays the page out again before the decode, so
+the box takes its real size first and its pixels after (header-first sizing).
+The picture is scaled to the nearest pixel: box pixel (x, y) shows logical
+pixel (x W / w, y H / h).
+
+**The colour (D7).** The rows are `tools/pixelsim.py`'s `gif_rows`: the
+first frame placed on the logical screen, the rest of the screen the
+background index (the transparent index when a graphic control extension
+gives one), with the transparent entry white. Each palette entry's mixing
+plan `(c1, c2, t)` is PiXEL's search (§106.11), `pl_plan1`, which moved to
+`apps/pixel/pxplan1.inc` so both programs assemble the same source; PiXEL's
+bytes do not change. A pixel is `c2` when `BAYER8[y & 7][x & 7] < t`,
+else `c1`, with x and y counted from the box's corner. In 1bpp it is lit when
+`BAYER8 < t1`, `t1` being PiXEL's `px_t1for` (`apps/pixel/pxt1.inc`). A
+frame that ends before its last row, a code the table never built, a frame
+of no size or no palette make the image none, as `gif_rows` refuses them.
+
+**The paint.** For every box on a row whose image is ready and whose COLS
+and ROWS still match its record, `br_paint_line` blits the box's slice (its
+eight rows) first. Then it draws the row's text as `OSAPI_FONT_RUN` runs
+around those boxes, and frames only the boxes it did not draw, so no pixel
+is written twice. A refused blit (a box across a screen edge or a display
+seam, a kernel without planes) draws that box as §71.25 does. When an image
+becomes ready the UI task runs an images-only pass over the visible rows,
+which blits that image's slices and draws nothing else. A styled row
+(`br_paintstyled`) is drawn whole and the slices blitted over it.
+
+**Part 1** of `BROWSER.O88` (`apps/browser/brimage_part.asm`, lazy and
+compressed) carries the engine's worker step, the exchange and its header
+reader, the resolver, the GIF reader, `os88lzw.inc`, the plans and the UI
+task's half of each hand-over. It is fetched at `IE_START` and dropped at
+`IE_END`. The ready copies are drawn by resident code, so a page with its
+images in needs no part. It reaches the primary's routines through far
+vectors, as part 0 does (§71.20.5), and its data through the symbols
+`tools/brdlsyms.py` exports.
+
+**What 4.2 does not do:**
+
+- a ready copy that fits neither the reserve nor EMS goes to the cache file
+  (§71.27), and one that fits none of the three leaves its image none;
+- only the first frame is shown (animation is 4.4);
+- JPEG, PNG and the older formats are 4.5 and 4.6;
+- a page loaded from a file fetches only absolute `http://` sources;
+- an image refused after its header was read (cut short, a bad code) keeps
+  the header's box, which can be too small for its alt text.
+
+**What it cost**: image + BSS went from 55,463 to 57,459 bytes (+1,996: code
++1,253, BSS +743, of which 512 are the table), so 7,565 of 65,024 are left.
+Part 1 is 14,537 bytes, 7,712 in the file: 5,376 of it are its zeroed
+tables, and PiXEL's plan search with its shipped plans is most of the rest.
+The rows are `brgif` (VGA's four planes), `brgifcga` (a forced CGA, 1bpp)
+and `brgifreload` (F5 while an image is half in): `tests/ethernet.py`
+serves `tests/brgifs.py`'s page and holds every ready copy to
+`tests/brgifref.py`'s, built from `tools/pixelsim.py`'s decode and plans.
+
+The EMS tier cost 54 bytes more: code +16 (its paint arm and `br_imgmap`,
+less what `br_emsframe` saved, the frame claim three arenas had each
+written out), BSS +38 (`br_imgar` and `[br_iemsp]`). Image + BSS is 57,513,
+7,511 free. Part 1 grew 286 bytes (`bri_spill` and the relative store
+requests). Its row is `brgifems`: twelve 256x128 GIFs on 86Box's 384 KB XT
+with an NE1000 and a Lo-tech board. Ten go to EMS, and every slice of every
+EMS copy, read through the frame where `br_imgblits` blits it, is the
+reference's.
+
+### 71.27 Browser 1.7 — the disk tier of the image store
+
+The last tier of §71.26's store (BROWSER-IMAGES-PLAN D2, D3): when the
+reserve and EMS both refuse, the ready copies go to a cache file on the
+Browser's own volume, a floppy included, and the paint reads each slice back.
+This section is delivery 4.3a. The loop of the last pages on a fixed volume
+and the revalidation of a copy (`If-Modified-Since`, `304`) are §71.28.
+
+**The file.** `SYSTEM\APPDATA\BRCACHE\Bssssvvv.BRC`, on the volume the
+Browser was launched from (`apps/os88data.inc`'s walk, then the folder
+`BRCACHE`, made with `OSAPI_FILE_MKDIR` the first time). `ssss` is the
+instance's data segment in hex and `vvv` a count of the files this instance
+has made, so two Browsers never share a name and a name is never used twice
+in a session. It is made empty with `OSAPI_FILE_WRITE` at the first spill of
+a page and deleted when the page goes (`br_imgstop`) and when a close is
+accepted (`br_dl_mainclose`). `[br_icstate]` is 0 no file, 1 the file is
+this page's, 2 the cache is off until the next page: a refused make, write
+or read sets it, and nothing is said.
+
+**The spill.** `bri_spill` (§71.26) tries EMS first. When EMS refuses and
+`[br_icstate]` is not 2, `bri_dspill`:
+
+- stands in `BRCACHE` (`br_icenter`) and asks `OSAPI_FILE_DFREE` once: the
+  copies' bytes, a cluster and 16 KB must be free. The free count is the
+  FAT snapshot's, so it is read on the volume and not remembered;
+- makes the file if `[br_icstate]` is 0;
+- chooses as many whole copies as the disk holds, the first ones in the
+  store that no animation holds (§71.29): in the store's order, until one
+  does not fit. The room is the free count less a cluster and 16 KB, and a
+  copy that starts a new run (one an animation holds lies between) costs a
+  cluster more, the last run's rounding;
+- appends each run of them that lies together in the store at `[br_ifend]`
+  with `OSAPI_FILE_WRITE_AT`, in 32 KB pieces (a whole number of any
+  cluster up to 32 KB), and sets `[br_ifend]` to the allocated end, the
+  file's size rounded up to a cluster, which is where the next append must
+  start. The file holds at most 1 MB, so a copy's place is a paragraph;
+- marks those entries 4, with `IT_PARA` their first paragraph in the file,
+  once every run is written (a failed write marks none), and closes the
+  store up to the new base (`bri_compact`, as for EMS; `bri_pmove`: 32 KB
+  at a time, from the far end when it moves up). A disk with room for none
+  of them refuses the spill and the image is none; the cache stays on.
+
+**The paint buffer.** The first disk spill keeps the store's first
+`BR_IDBUF` = 8,192 bytes as the buffer the paint reads slices into, so
+`[br_ibase]` becomes 512 and copies made afterwards follow it. When the
+copies written were fewer than 8 KB, the store is grown for the buffer
+first (`bri_spnew`), inside the reserve, and the spill is refused if it
+cannot be. The worker never writes below `[br_ibase]`.
+
+**The paint.** For an entry in state 4, `br_imgdisk` looks for the slice in
+the buffer's two windows of `BR_IDWIN` = 4,096 bytes, which hold the file's
+bytes from `[br_idoff]` for `[br_idlen]` and from `[br_idoff1]` for
+`[br_idlen1]`. On a miss it reads 4 KB from the slice's sector
+(`OSAPI_FILE_READ_AT`, whose offset and count are whole sectors on
+`kern_big`, §18.4.4.2) into the window the last hit was not in
+(`[br_idlast]`), and the slices after it come from the buffer. A slice is
+at most 2,880 bytes, so with its sector's rounding it always fits one
+window. A full box of 16 slices of a 32-column VGA copy is four reads, and
+two such boxes on the same rows are at most eight, each keeping a window:
+with one 8 KB window, which made a lone box two reads, the second box's
+miss threw out the first's slices and every row the two shared was a read
+for each. A refused read, or one that ends short, turns the cache
+off, and the box is drawn as §71.25 draws it. **Only the UI task touches the
+file**: the spill is a UI hand-over, the worker paints only while the page
+arrives, and the engine starts only after that.
+
+**A swapped floppy.** `OSAPI_FILE_GOTO_QM` mounts the volume again when the
+motor has stopped (§18.9.1.1), and the file's name is unique, so another
+disk has no such file. The read then fails, the cache is off, and nothing is
+read from or written to a disk the page did not write.
+
+**What a crash leaves.** The first time an instance starts its engine, it
+counts the live instances that bear its name (`OSAPI_SYS_SNAPSHOT`, read into
+part 1's row buffer). When there is no other, it deletes every file in
+`BRCACHE`.
+
+**What it does not do:** decode into the disk. The decode's scratch (the
+staged file, the LZW table and the new copy) is conventional memory, so an
+image whose decode does not fit there is none whatever the disk holds.
+§71.28 adds the loop of the last pages and the revalidation.
+
+**What it cost**: image + BSS went from 57,513 to 57,946 bytes (+433: code
++391, BSS +42 with part 1's 10 working bytes), so 7,078 of 65,024 are left.
+Part 1 grew 685 bytes (the disk spill, the name and the sweep). The row is
+`brgifdisk`: `tests/brgifems.py` on 86Box's 384 KB XT with no board. Seven
+copies go to B:'s cache file and every slice is the reference's through the
+paint buffer. F5 deletes the file, and a lone start sweeps one the instance
+forgot. With twelve pictures the 360 KB floppy fills after eight, the last
+spill writing the one copy of two that fits, and the last two keep their
+alt boxes: the 16 KB margin holds.
+### 71.28 Browser 1.7 — the kept pages and asking again
+
+Delivery 4.3b (BROWSER-IMAGES-PLAN D3). On a volume `OSAPI_VOL_KIND`
+answers `VK_FIXED` for (a hard disk or a RAM drive), `[br_ickeep]` is set
+at the engine's start and the cache file keeps every copy of the page, so a
+later visit draws them without a fetch or a decode. On a floppy nothing
+here applies, and §71.27 is the whole tier.
+
+**The index.** A kept page's file begins with `BRI_IXSZ` = 3,072 bytes:
+
+| offset | what |
+|---|---|
+| 0 | `BRC1` |
+| 4 | dword: the page's hash: its host, path and port (`bri_hashz`) |
+| 8 | dword: the file's allocated end |
+| 64 | `BRI_SLOTS` = 32 slots of 80 bytes |
+
+A slot is: `S_HASH` (dword, 0 = free) the hash of the image's whole request
+(`GET`, the path and the `Host` line, the port xored in), `S_GW`/`S_GH` the
+GIF's logical screen, `S_COLS`/`S_ROWS` the box its copy was made for,
+`S_MONO` 1 for a 1bpp copy, `S_PARA` the copy's first paragraph in the
+file, `S_LM` the response's `Last-Modified` (30 bytes) and `S_ETAG` its
+`ETag` (36 bytes), each NUL-ended. A longer value is cut, and a cut one
+never matches, so the server answers 200. The copies follow the index's
+cluster. The hash is a 32-bit rotate-and-xor of the bytes; a collision
+draws the wrong picture in a box of the right size, which is the risk
+taken for not keeping the URLs.
+
+**Keeping.** At `IE_SHOW`, a new copy in the store is appended to the
+file (`bri_kput`). Its slot is the one with its hash, or the first free
+one, and is written with the size and the validators. The index is then
+written back in one `WRITE_AT` inside what the file owns. `OSAPI_FILE_DFREE`
+is asked once a page, at `IE_START`, because it counts the whole FAT; each
+copy is kept only while the disk keeps a cluster and 16 KB besides. A copy
+that does not fit is not kept, and that is all. On a kept volume a disk
+spill (§71.27) only marks the copies, as they are in the file already
+(`bri_allkept`).
+
+**The loop.** When a page goes (`br_imgstop`), `br_icpush` keeps its file
+in `br_icring`, the page's hash and its file's number, and deletes the
+oldest file first when `BR_ICRING` = 8 are kept. A close deletes them all
+(`br_icclose`); the lone-start sweep takes what a crash left.
+
+**A visit.** At `IE_START`, `bri_kstart` hashes the page and looks for it
+in the loop. Found, the file's index is read back and checked (`BRC1` and
+the page's hash; anything else deletes the file), the file is the page's
+again, and the store is claimed with the paint buffer already in it. Then,
+for each image, `IE_NEXT` builds its request, hashes it and finds its slot
+(`bri_kfind`):
+
+- **Trusted** (`[br_icnav]` = 0: a link, Back, Fwd, History, a bookmark):
+  no request. `IE_CACHED` (13, the UI task's) sizes the box from the slot's
+  logical screen, as the header would. When that is the box the copy was
+  made for, in the same depth, the entry is 4 on the slot's copy, the
+  record is written and the page laid out as header-first sizing does, and
+  the image is drawn. Otherwise `bri_ixk` marks it, and the next `IE_NEXT`
+  fetches it.
+- **Asked again** (`[br_icnav]` = 1: Reload, or an address typed in the
+  bar; `br_go` clears it and those two set it after): the request carries
+  `If-Modified-Since` and `If-None-Match` from the slot, before its blank
+  line (`bri_condreq`). `304 Not Modified` closes the socket and goes to
+  `IE_CACHED`; `200` is read and decoded as always, and its copy replaces
+  the slot's. A slot with neither validator is fetched plainly. The
+  session is the trust's whole span: the files go at close, as Netscape's
+  *Verify documents: Once per session* trusted its cache until the program
+  ended.
+
+**The header reader** (`bri_hbyte`) matches `content-length:`,
+`last-modified:` and `etag:` at once, a bit each in `[bri_hmask]`, case
+blind, and keeps a validator's value as it came, without its leading
+spaces.
+
+**What it does not do:** read `Expires` or `Cache-Control`; keep the page's
+own HTML (only its pictures); cap the loop's bytes other than by the
+free-space margin. A copy kept on the disk is drawn from it on the visit,
+even when conventional memory could hold it.
+
+**What it cost**: image + BSS went from 57,946 to 58,315 bytes (+369: the
+loop's 56 bytes of BSS, the naming moved from part 1, the push, the close
+and the deletion), so 6,709 of 65,024 are left. Part 1 grew by 5,301 bytes,
+3,170 of them its zeroed index and validators. The row is `brkeep`
+(`tests/brkeep.py`, QEMU booting `build/brkeep.img` as C:). Every copy in
+the file is the reference's, by the request's hash in the index read on
+the host. Back asks for none and draws the first visit's pixels, Reload's
+are all 304 and draw the same, and the close leaves `BRCACHE` empty.
+
+**Back is not a Reload.** `br_hgo` (Back, Fwd, History) fetches through
+`br_reload`, which marks a page to be asked again, so `br_hgo` clears the
+mark after it. Until it did, Back sent every request conditional and
+`brkeep` counted ten.
+### 71.29 Browser 1.7 — animated GIF
+
+Delivery 4.4 (BROWSER-IMAGES-PLAN D5, D6). An animated GIF's first frame is
+drawn as §71.26 draws any GIF, and its animation is set up from the same
+fetch. Once every image of the page is in, the animations play, a frame at a
+time on the worker, each frame held to `tools/pixelsim.py`'s `gif_anim`.
+
+**Which play.** At `IE_PREP`, before its decode, `bri_isanim` walks past the
+first image's sub-blocks and its extensions: a second image descriptor marks
+the image animated (`gif_animated`'s rule) in part 1's `bri_amask`. On a
+kept volume the slot says so too (`S_ANIM`), and `bri_kfind` does not take a
+kept copy of an animated image, so a revisit fetches it and it plays. The
+first `BRI_AMAX` = 4 animated images play; one past them, or one whose
+block the store cannot hold, stays still on its first frame.
+
+**Set up as it arrives.** `bri_aplan` (at `IE_PREP`, UI) takes a free
+record and checks the limits: the logical screen at most `BRI_ROWMAX` wide
+and at most 65,520 bytes. It then grows the store, without letting another
+animation go (`bri_ustore0`), for the copy, the animation's block and the
+LZW table after them, and moves the staged file up past where the copy will
+be, so that the decode writes the copy in its place and the file stays
+behind it:
+
+| from `[br_iready]` | what |
+|---|---|
+| 0 | the copy |
+| after it | the file, as staged: the block's start |
+| after it | the master: the logical screen, a byte an index |
+| after it | the saved rect, as large as the master, only when a frame has disposal 3 |
+| after it | the plans and 1bpp thresholds, 1,024 bytes |
+| after it | the LZW table |
+
+A refusal decodes the image as a still one. After the decode `IE_SHOW`
+draws it, keeps the store as it is and hands over to `IE_ASET` (15,
+worker), which makes the plans, fills the master with the background index
+B (frame 0's transparent index when its GCE gives one, else the screen's
+background) and draws frame 0 on it by the frame rules: `gif_restart`, which
+is frame 0's master. The block joins the copies (`[br_iready]` past it), the
+record in `bri_arec` is written, and the next image is fetched. So an
+animated GIF is fetched once (it was fetched twice before, a second time in
+a second phase after the page's images, which `IE_APREP`, 14, served).
+
+When `IE_NEXT` finds no image waiting and an animation was set up,
+`IE_AGO` (18, UI) keeps the LZW table past the copies, and the engine stays
+in `IE_ANIM` (16, worker), with part 1 held. A refused table lets the last
+animation go and gives its block back (`bri_adrop`, `bri_compact`, the
+order `bri_ustore` takes) and asks again, so the others still play; with
+none left the pictures stay still. Part 1 is dropped by the stop
+(`br_imghalt`), so a navigation or a close ends every animation, and by
+`IE_AEND` (14, UI): when `IE_ANIM`'s scan finds no animation playing or
+paused (every one stopped on its last frame), every record is let go, the
+blocks and the LZW table are given back (`bri_compact`, `bri_ushrink`) and
+the engine ends (`IE_END`). Each copy stays on the frame it shows.
+
+**Held in the store.** The copy of an image a record holds (`A_ON` not 0),
+and the record's block, never go to EMS or the cache file: the spills of
+§71.26 and §71.27 take the other copies and close the store up round them
+(`bri_compact`, which moves each record's `A_BLK`, `A_MST`, `A_SAV` and
+`A_PLN` with its block). Only when nothing else is left to move is an
+animation let go (`bri_adrop`), from the last record back.
+
+**A frame** (`bri_aframe`, on the worker), when the record's due tick has
+come (`OSAPI_GET_TICKS`). `IE_ANIM`'s scan starts at the record after the
+last one served, so on a machine whose frame costs more than its delay
+every due animation still has its turn rather than the first in order
+alone:
+
+- the extensions are walked to the next image descriptor. A GCE sets the
+  disposal, the delay and the transparent index. A zero-sized frame is
+  skipped. The trailer, the file's end, a frame with no table, or a
+  minimum code size outside 2 to 8 ends the pass;
+- the last frame's disposal 2 sets its rect to B, and disposal 3 restores
+  it from the saved rect;
+- a frame with disposal 3 saves its own rect first;
+- its pixels are decoded onto the master, each whole row at its final y,
+  clipped, a transparent pixel left as it was. With no local table on a
+  page whose frame 0 used the global one, an index is itself. Otherwise it
+  is the nearest entry of frame 0's palette, `gif_anim`'s
+  `3 dr² + 6 dg² + db²` with the first of equals, found for each index the
+  frame uses and remembered for the frame;
+- the dirty rect is the last disposal's rect and this frame's, unioned and
+  clipped. Every box row whose logical row is inside it is made again from
+  the master (`bri_trowfill`, `bri_convrow`, the column map across the
+  whole screen), in the copy in the store. `bri_aconv` tests the
+  generation before each box row, so a stop waits for one row and not a
+  whole picture's conversion; a refused close may keep a copy part made;
+- `IE_AFRAME` (17, UI) draws the image alone, as `IE_SHOW` does, and the
+  next frame is due after its delay (`gif_delay`: hundredths to ticks,
+  under 2 read as 10).
+
+A frame that ends part-drawn is shown and ends the pass. At a pass's end,
+an image with no NETSCAPE2.0 loop count stops on its last frame. A count of
+0 plays for ever, and a count of n plays n more passes. A new pass is
+`gif_restart`: the master to B, frame 0 drawn, the whole screen dirty.
+
+**Pausing.** `br_imgblits` sets image k's bit in `[br_iseen]` (32 bits)
+when it draws one of its slices. `IE_AFRAME` clears the bit before its
+draw. When the draw draws nothing (scrolled off, the window covered or
+minimised) the animation is paused. It plays again once a paint draws it,
+so a page scrolled away costs no decode. `[br_iframes]` counts the frames
+drawn, for the rows.
+
+**What it does not do:** animate a copy in EMS or the cache file (an
+animation let go stays where it is); a logical screen past the limits
+above; draw only the dirty slices (the image is drawn whole, a slice a
+row); play an image that is not wholly fetched.
+
+**Two bugs the row found.** A kernel call does not keep `ES`, so the first
+records were written through whatever it left; `bri_now` keeps every
+register round `OSAPI_GET_TICKS`, and `br_imgsub`'s kern_mega arm keeps `ES`
+round `OSAPI_SEG`. And `bri_arp`'s `mul` wrote `DX`, which held the tick
+count: no frame was ever due.
+
+**What it cost**: image + BSS went from 58,315 to 58,416 bytes (+101: the
+dispatch, `[br_iseen]` set by `br_imgblits`, `[br_iframes]`, and part 1's
+working state, 60 bytes of it), so 6,608 of 65,024 are left. Part 1 grew by
+4,288 bytes to 25,097, 784 of them its records and index map. The row is
+`brganim` (`tests/brganim.py`, QEMU).
+
+**Delivery 4.4b** set an animation up from the fetch that drew its first
+frame, and held it in the store through the spills: no resident byte (image
+and BSS are the same 58,416; `bri_aphase` became `bri_apend`), and part 1
+grew 641 bytes to 25,738 - the compaction, the runs of the disk spill and the
+copy by copy EMS spill, less the second phase's fetch. `brganim` counts the
+requests (each GIF once), and `brgifems` and `brgifdisk` put an animated GIF
+third on their pages: fetched once, its copy still in the store after the
+spills that took the stills on both sides of it, and playing. With nine stills
+on brgifdisk's 384 KB XT the floppy holds eight copies and the store two, so
+the animation was let go, went to the file, and every still was shown: the
+order this section asks for (the row asks eight, the animation in a box half
+the stills', whose copy and block fit beside two stills there).
+
+### 71.30 Browser 1.7 — PNG and JPEG through PiXEL's decoder parts
+
+Delivery 4.5 (BROWSER-IMAGES-PLAN D4). A PNG or a JPEG is read by PiXEL's
+own decoders, `apps/pixel/pxpng.asm` and `apps/pixel/pxjpeg.asm`, assembled a
+second time as parts 2 and 3 of BROWSER.O88 (`OP_SEG | OP_COMP | OP_LAZY`).
+Nothing is copied: the source is PiXEL's, and PiXEL builds and runs as it did
+(its parts' bytes are unchanged; `PXP_BG` in `apps/pixel/pxpart.inc` became
+`%ifndef`, so the Browser's assembly composites a transparent pixel over
+white, 255, where PiXEL's is the canvas's grey, 85).
+
+**The host is part 1, not the resident Browser** - a departure from D4,
+which had the Browser's bss hold the decoders' variables (about 1.6 KB) and
+its code the services. A decoder part reads its host's variables through DS
+and calls its services far on `[cs:PXP_PKG]`; nothing says that host must be
+a package. So part 1 (§71.26) is the host: the 27 variables the two parts
+name (`px_spal`, `px_plan`, `px_cur`, `px_k` and the rest, 2.5 KB) are part
+1's own data, `$(BUILD)/brpx/pxlink.inc` is written from part 1's symbol map
+by `tools/brpxlink.py` (the same refusal as PiXEL's: the map must describe
+the `browser.imgpart.bin` it is beside) - in a directory of its own, because
+PiXEL's decoders `%include "pxlink.inc"` and PiXEL's own
+`$(BUILD)/pxlink.inc` must not be on their include path - and a decoder is called with DS =
+part 1's data segment, `PXP_PKG` = part 1's code, `PXP_PKGD` = its data and
+`PXP_SELF` = the decoder's own. The services are part 1's procs that end in
+`retf` and set DS to the Browser themselves. **The resident Browser grows by
+the two part rows and the shims that fetch and drop a part** (`br_im_r_pxload`,
+`br_im_r_pxdrop`); a decoder is dropped with part 1.
+
+**Which.** `bri_ended` sniffs the staged file: `GIF8` is §71.26's GIF, the
+eight bytes `89 50 4E 47 0D 0A 1A 0A` a PNG, `FF D8 FF` a JPEG; anything else
+keeps its alt box. The media type is not read.
+
+**IE_PREP for a decoder** (`bri_pxprep`, UI task):
+
+1. The part is fetched (`br_im_r_pxload`), the other decoder dropped first:
+   one decoder part at a time, kept while images are of its kind (106.18's
+   rule).
+2. The file is the head, whole: `px_rflat` = 1 and `px_flatseg` /
+   `px_flatlen` the stage, so a JPEG's marker past the first 2 KB is a
+   pointer moved (106.19's in-memory file) and never a read. HEAD (DI =
+   `px_k`) answers the size (upright, for a JPEG), the row format, the
+   scratch; a refusal keeps the alt box.
+3. The box (`bri_size`) and the record, as for a GIF. **The scale**: a PNG's
+   is 1/1. A JPEG's is the coarsest of 1/1, 1/2, 1/4 and 1/8 that HEAD offers
+   (`PXK_DSC` not FFFFh) whose master, `floor(S / 2^s)` each way (what
+   `pj_fsizes` emits), is still at least the box's picture each way - the
+   IDCT then does the shrinking for nothing (D4).
+4. The store is grown behind the copies for the file, the decoder's scratch
+   (`PXK_DPARA`, or `PXK_DSC` at the scale), the ROW BUFFER (the master's
+   width, three bytes a pixel for truecolour, one else) and the copy; the
+   copy is grounded as a GIF's is, then IE_DEC.
+
+**IE_DEC** (worker) calls DECODE once, with the context's scale, master size,
+row buffer, scratch and `px_spal`, and the copy moves down as a GIF's does.
+The services:
+
+| service | here |
+|---|---|
+| `K_NEXT` | the staged file, whole, on the first call; then the end (CF = 1) |
+| `K_EMIT` | master row AX in the row buffer: every box row it fills (`bri_tyof`, as a GIF frame row) is made through the column map |
+| `K_SCAT` | an Adam7 pass's row at columns `CL + k CH` of master row AX: each box pixel of that row whose column is one of them is written alone |
+| `K_COLS` | a JPEG's band turned (orientations 5-8): BX master rows of DX pixels from row AX, column CX; each box pixel inside it written alone |
+| `K_TICK` | nothing but the stop |
+| `K_PAL` | the plans, once (below) |
+| `K_RING` | never called by these two; it answers the end |
+
+Each answers CF = 1 with `PXD_ABORT` once the engine has been stopped
+(`bri_gchk`), which the part unwinds from. A refusal the part answers keeps
+the alt box, as a GIF's damaged stream does.
+
+**Pixels to the copy.** A box pixel's source index is made from the row
+buffer's pixel at its column (`bri_cmap`):
+
+- `RF_IDX`: the index itself; the plans are `px_spal`'s entries, black past
+  its entries;
+- `RF_GREY`: the grey level; the plans are the 256 greys;
+- `RF_RGB`: a point of the 6 x 6 x 6 CUBE, each channel `v` taken to
+  `q = floor(5 v / 255)`, plus one when `64 ((5 v) mod 255) / 255` exceeds
+  the pixel's `BAYER8` threshold; the plans are the cube's 216 colours.
+
+and the copy's pixel is the plan's as for a GIF (`bri_convrow`, or
+`bri_pplot` for a pixel written alone): one Bayer threshold, from the box's
+corner, for the cube's choice and the plan's. `tests/brgifref.py` makes the
+same copy from `tools/pixelsim.py`'s rows.
+
+**The plans are made where they are read.** A 256-entry search is 10.9 M
+cycles, 2.28 s on an XT (§106.17), so neither `bri_plans` (a GIF's) nor
+`bri_pxplans` (a decoder's) runs it for nothing. On a 1bpp adapter
+`bri_convrow` and `bri_pplot` read `t1` alone, so both make `t1` alone. The
+greys' and the cube's plans are the same for every picture: the greys' are
+PiXEL's shipped `px_plgrey`, copied, and either set, once made, stays in
+part 1's tables for as long as the part is loaded. `[bri_pkey]` names the
+set they hold (its `RF_*`, plus 80h on 1bpp; `RF_IDX` for none), and a
+GIF's plans, an animation's restore and an indexed picture's plans clear it.
+Both searches look at the stop every sixteen entries. A stopped
+`bri_pxplans` leaves `bri_planed` clear and its service answers
+`PXD_ABORT`.
+
+**Not done here**: a file past `BR_IFMAX` (60,000 bytes) keeps its alt box;
+progressive painting (a picture is drawn when its decode ends, as a GIF's
+is); a PNG's gamma or a JPEG's colour profile, which PiXEL does not read
+either.
+
+**A bug the row found.** `op_fetch` keeps no register it is not asked to,
+so the shim that fetched the part and then asked its segments by a part
+number held in `CX` asked for another row's on the first fetch: the first
+PNG of a page kept its alt box and every later one showed. The number is
+kept on the stack (`br_im_rs_pxload`).
+
+**What it cost**: image + BSS 58,416 -> 58,497 bytes (+81, the part rows
+and the two shims), so 6,527 of 65,024 are left. Part 1 grew by 4,143 bytes
+to 29,881 - the host block (1,704 bytes, half of it the names only PLANS
+reads), the services, the cube's table and the conversion - and the two
+decoder parts are PiXEL's sizes, 12,018 and 19,101 bytes (9,486 and 14,000
+packed). BROWSER.O88 is 79,616 bytes on the disk, 25,504 more. **The disks
+paid for it** (the owner's decision of 2026-11-11): REDLINE leaves the 720 KB
+system disk for `more720.img` (§24.3.2), and the Browser leaves
+`apps720.img` (the 720 KB system disk carries it; `BROWSER.HTM` stays in
+`apps720.img`'s `MEDIA/`) and `apps360.img` (`network360.img` carries it).
+The row is `brpx` (`tests/brpx.py`, QEMU).
+
+**A release obligation, The Wire's.** This takes BROWSER.O88 past
+`WIRE_FILEMAX` (64,512 bytes, §92.2) - about 100 KB once §71.31 and §71.32
+are in - and a plain record over that bound refuses the WHOLE catalog on
+every Wire in the field. The Browser's Wire record is a plain one (no flags,
+`needs_wire` 7), and the disk decisions above lean on The Wire to give it
+back to a machine whose disks leave it off (§24.3.1.2). So the release that
+first ships 1.7 publishes the Browser as a **version 2 archive** (`WF_ARC`,
+§92.13.1), as C64 and APPLE2 were when they crossed the same bound, with
+`needs_wire` at 7 or above. `tools/os88wire.py` refuses the plain record
+rather than pack it, so the obligation cannot be missed, only met late.
+
+### 71.31 Browser 1.7 — the older formats
+
+Delivery 4.6 (BROWSER-IMAGES-PLAN D10). Three more decoder parts, hosted by
+part 1 exactly as §71.30's two are:
+
+| part | source | formats |
+|---|---|---|
+| 4 | `apps/pixel/pxextra.asm`, PiXEL's EXTRAS | TIFF, ICO and CUR, IFF (ILBM and PBM), MacPaint |
+| 5 | `apps/pixel/pxsimp.asm`, PiXEL's SIMPLE FORMATS | BMP (1 to 32 bits, RLE4, RLE8, the masks), PCX, TGA, PNM, PIX |
+| 6 | `apps/browser/brxbm.asm`, the Browser's own | XBM, the X bitmap Netscape showed inline |
+
+**D10 had `pxsimp` written again**, on the ground that it calls PiXEL's
+resident reader. That was true before SPEC.md 106.25 made it a part; today it
+names only VARIABLES of its host, so part 1's host block grows by them
+(`px_wseg`, `px_dbpp`, `px_doff` and the rest, and the ring window's words: 108 bytes) and the source is
+PiXEL's, assembled a second time, as `pxextra`'s is. PiXEL's own parts are
+unchanged. XBM is in neither (`tools/pixelsim.py`'s `xbm_header` and
+`xbm_rows` are `brxbm.asm` in Python), so it is a part of the same shape,
+628 bytes.
+
+**Which.** `bri_pxsniff` reads the staged file in `pixelsim.sniff`'s order
+after the GIF, PNG and JPEG: `BM`; a PCX's `0A ?? 01` when the URL names
+.PCX; `II*` or `MM*`; `O8PI`; `P1`..`P6`; `FORM` with `ILBM` or `PBM `; an
+ICO's six-byte directory; a MacBinary's `PNTG` at 65; `#define` at 0. Then,
+with no signature, the URL's extension (`bri_extof`, taken from the request
+line `bri_resolve` built): .TGA, .PCX, .MAC or .PNTG, .XBM. A TGA has no
+signature at all, nor has a MacPaint outside MacBinary. The media type is
+still not read.
+
+**What the host gives these parts that the PNG and JPEG parts did not
+ask for**:
+
+- the RECORD's format and size (`px_cur + PXR_FMT`, `PXR_FSIZE` - a PCX finds
+  its 769-byte tail palette from the size), and `px_spal` cleared to black
+  first, as PiXEL's resident leaves it: a part writes only the entries it has
+  (MacPaint writes white and leaves black);
+- the RING WINDOW, the worker's stream: `px_rsegc:px_rpos..px_rend` is the
+  staged file whole, `px_rbase` 0, and `K_RING` answers the end;
+- `pxsimp`'s WORK: `px_wseg` the row buffer, `px_wslin` a PCX line and
+  `px_wslut` a KB of tables after it, carved from the scratch, whose size is
+  the line's paragraphs and 65;
+- a row buffer of PiXEL's work row, `max(3w + 4, px_drawsz)`;
+- **B, G, R rows**: a 24-bit BMP or TGA hands its row in the file's order and
+  says so (`px_bgr`), and the cube (`bri_cube`) reads the channels backwards.
+
+**Refused, keeping the alt box**: a PNG inside an ICO (`PXD_REDIR`: PiXEL
+hands that to its PNG part; the Browser does not, a favicon being the
+case and a favicon not being an `<img>`), and everything PiXEL refuses.
+
+**What it cost**: the resident Browser 28 bytes (the three part rows and the
+drop loop), image + BSS 58,525, so 6,499 of 65,024 are left. Part 1 grew
+756 bytes to 30,637 (the host block's 108, the sniff, the extension and the
+work). The three parts are 20,696, 10,550 and 628 bytes (10,104, 8,615 and
+609 packed); BROWSER.O88 is 99,633 bytes on the disk, 20,017 more. Every
+disk holds it: the 720 KB system disk is 712 of 713 clusters, so the next
+byte the Browser grows by there is a decision (§24.3.2). The row is `brold` (`tests/brold.py`, QEMU): nineteen pictures, every
+copy byte for byte `tests/brgifref.py`'s - which found that it painted a
+simple format's palette black (pixelsim keeps its count in `pal`, not
+`npal`) - and a page of PNG, JPEG and BMP after.
+
+### 71.32 Browser 1.7 — Save Image As and image maps
+
+Delivery 4.7 (BROWSER-IMAGES-PLAN 4.7, less colours and backgrounds, which
+are their own plan).
+
+**Save Image As.** A right click on a picture's box opens the context menu
+(§71.24, part 0) with **Save Image As...**: alone (`br_ctxkind` 3) on a
+picture that is not a link, and as the link menu's fourth row on one that
+is (`BR_CTXH_LINK + 12` high). Which picture: the box cell names its `D_IMG`
+byte (§71.25), so `br_cx_imgat` reads the record after it
+(`br_dl_r_imgdec`, `br_imgdec` through part 0's one new callback) for the
+INDEX; `br_ctximg` keeps it while the menu is up. The row hands the Download
+Manager (§71.20) the index `FFFEh`, for which `br_dlx_link` takes the
+picture's `src` (`IT_SRC`) instead of a link's href and resolves it against
+the page as part 1's fetch does. The file is fetched again, as Save Link As
+fetches: the store holds the decoded copy, not the file's bytes. A picture
+with no `src` kept (`IT_SRC` = `FFFFh`: a frame child's, `src=""`, `Links
+limited`) is refused with the bad-URL line, as an unresolvable link is.
+
+**Image maps.** Both kinds the 1990s web used:
+
+- **Client side** (`<img usemap="#name">` and `<map name>`/`<area>`): the
+  parser keeps up to `BR_AREAMAX` = 32 areas a page in `br_areas`, 8 bytes
+  each - the map's name hash, the area's link, its `coords` in the link arena
+  and its shape (`rect`, the default; `circle`; `poly`; `default`). An area's
+  `href` is a link like an anchor's (`br_lnknew`, which `br_anchor` now calls
+  as well: its target and frame are worked out the same way) with no run in
+  the document; with no `href` it answers nothing. A `<map>` may come
+  anywhere in the page, before or after its `<img>`.
+- **Server side** (`<a href><img ismap></a>`): the link is followed with
+  `?x,y` appended, the point in the picture (`br_mapquery`, when it fits the
+  address buffer).
+
+`br_imap` holds a word for each of the first 32 pictures: 0 no map, 1
+`ismap`, else the `usemap` name's hash (`h = 33 h + c`, `#` dropped, at
+least 2). **The click.** `br_buildimg`, rebuilding the clicked row for
+`br_hitofs`, records the hit cell's place in its box (`br_hicell`,
+`br_hislice`, `br_hiimg`), and `br_mapchk` hands a click on a picture with a
+map to part 0 (`BRDL_MAPCLICK`) before any link is looked for. The point is
+`8 cell + (pointer - band) mod 8 - border` each way, in the picture's drawn
+pixels, which are the page's (a box is drawn at its declared size); a point
+on the border answers nothing. The first area of the map holding it wins:
+`rect` with its corners in either order, both edges inside; `circle` by
+`dx^2 + dy^2 <= r^2` in 32 bits; `poly` by crossings of a ray to the right,
+the coordinates streamed out of the arena with no buffer; `default` always.
+A coordinate is clamped to 0..4,096, so every product stays in range.
+
+**What it cost**: the resident Browser 962 bytes (619 of code - the tags,
+`br_lnknew`, the hash, the query - and 343 of BSS, the area table and
+`br_imap`), image + BSS 59,487, so 5,537 of 65,024 are left. Part 0 grew 832
+bytes to 12,592: the menu row, the click and the shapes. The row is `brmap`
+(`tests/brmap.py`, QEMU): a rect, a circle, a triangle, a default with no
+`href` and the border on one map, an `ismap` link's `?13,7`, and Save Image
+As from both menus, each read off the requests the server got or the
+Download Manager's URL.
+
+### 71.33 Browser 1.8 — pictures in table cells
+
+docs/plans/BROWSER-1.8-PLAN.md step 1. Most pictures on a 1996-1999 page sit
+in table cells: the survey of eleven archived front pages found about 230
+pictures and fewer than 20 outside a table, so before this step a period
+page showed almost none of them. The composer (BROWSER-PLAN 3.2) dropped a
+cell's `D_IMG` record with the other markers; it now carries it.
+
+- **Measure** (`br_tmeas`, `br_tmimg`): a picture is `COLS` cells of its
+  column's width and a word of its own, and its whole width is the column's
+  FLOOR - not capped at `BR_TFLRMAX` as a word is. A table whose cells hold
+  only pictures has content (`br_tany`) and is no longer dropped as
+  decoration. A link's three nibbles are skipped as a unit, since one of them
+  can read as `D_IMG`.
+- **Squeeze** (`br_tfit`): the trim that gives excess back from the widest
+  column no longer trims a column with a picture in it (`br_tpicm`'s bit,
+  set by `br_tmimg`) through its floor; a column of text alone is still
+  trimmed through its words, down to 2, splitting them. A table overflows the
+  band only when its pictures' columns alone are wider than it, and that
+  overflow is clipped at the band (`br_build`): the Browser has no
+  horizontal scroll.
+- **Wrap** (`br_twrap`): a picture is one unit of `COLS` cells. A fragment
+  that cannot take it ends before it; alone and wider than its column it is
+  placed anyway. Its record and alt text are copied whole into the composed
+  row (`br_twimg`), the picture is laid out (`br_imglaid`, so §71.26 fetches
+  it) and the rows it reaches above and below the text row are kept for the
+  row (`br_creach`). A cell's alignment spare is never negative.
+- **Emit** (`br_cend`): a composed row is written as §71.25 writes a line -
+  its picture rows above (`LNF_IROW`, `LN_X` = +d, the span its start), the
+  text row, and its rows below (`LN_X` = -d, the span its end) - so the
+  painter, the click, the map (§71.32) and the menu need nothing new. Other
+  cells' text sits on the text row, as text beside a picture does.
+
+**A bug the survey found, in the step's own first build:** CNN's top table
+squeezes a right-aligned 120-pixel cell under its picture, and the
+alignment's spare (`di - cx`) went negative and padded 65,000 spaces: the
+table never ended. The floor and the clamp are both the fix.
+
+**Still not done:** the image table is `BR_IMGTMAX` = 32 a page (CNN has 63
+pictures, Apple 55); raising it changes §71.28's kept-page index and is a
+decision of its own.
+
+**What it cost**: 325 bytes of code and 6 of BSS resident, image + BSS
+59,899. The row is `brtabimg` (`tests/brtabimg.py`, QEMU): eight tables,
+every picture laid out, fetched once and byte for byte its reference, its
+picture rows written and the text after the table laid out.
+
+### 71.34 Browser 1.8 — a page's colours
+
+docs/plans/BROWSER-1.8-PLAN.md step 2, `apps/browser/brcolor.inc`. On VGA
+and EGA the browser draws `<body bgcolor text link>`, `<font color>`, and
+the `bgcolor` of a `<table>`, `<tr>`, `<td>` and `<th>`. A window on a
+1bpp display reaches none of it: the parser writes no colour there and every
+row draws as 1.7 drew it. That is the display the WINDOW is on, not the
+primary (§71.34.16).
+
+**Part 7** (`brcolor_part.asm`, `brcolor_const.inc`) holds what a
+monochrome machine has no use for: the colour names, the hex reader and the
+layout's checkpoints. It is fetched once, on the UI task, when the window
+opens on a colour display, and held for the session - the parser that
+calls it may be on the network worker, which may not read a file. A
+Hercules or CGA machine never reads it; refused for memory, the page is
+black on white.
+
+**A colour is a name or six hex digits**, with or without `#`: the sixteen
+HTML 3.2 names and `grey`, `magenta`, `cyan`, `orange`, `darkblue` and
+`darkred`. It is matched to the nearest of the sixteen by
+`apps/os88rgb.inc`'s `rgb_near` - the picture decoders' own search
+(`os88img.inc`, section 93), shared as source so a page and a picture never
+disagree. Anything else is no colour.
+
+**The record** is `D_COL` (31) and two digits `D_IMGDIG + 0..5`, the value
+`high * 6 + low`: 0 the page's ink again, 1..16 ink `v - 1`, 17 the page's
+ground again, 18..33 ground `v - 18`. It ends no line and occupies no cell.
+`<font>` keeps a stack of eight inks; a `</table>` that closes the
+outermost table puts back the ink it opened in, so a `<font>` left open in
+a cell does not colour the page after it.
+
+**The layout** keeps a checkpoint of every ink change it walks (`br_cprec`,
+128 a page, in part 7; past that a line starts in the page's ink), so `br_build` knows
+the colour a line starts in without scanning backward (`br_cplook`). A
+ground in the document's own lines is not drawn: a ground belongs to a
+cell.
+
+**The composer** re-opens a cell's colours at the head of each fragment and
+closes them at its tail (`br_tcolon`, `br_tcoloff`) - the link's discipline
+(`br_tlnk`) - so a composed row is complete in itself; the inset before a
+cell takes its ground, and a cell's ink starts as the table's.
+
+**Drawing.** `br_build` gives each cell an attribute, ground << 4 | ink
+(`br_lattr`); a row with any cell not in the page's colours is drawn as one
+`font_run` per run of equal attributes (`br_runseg`), and a row without is
+the one call it was. Ink equal to its ground is replaced by black or white.
+A link takes the page's link colour, the underline the link colour, a
+styled (bold, italic) row the pen of its first lettered cell, and the
+band's right margin and last part-row the page's ground (`br_margin`, two
+fills, none on a white page that was white).
+
+**A page with `background` and no `bgcolor`** is black on white and its
+`text` and `link` are dropped: they were chosen against a picture this
+browser does not tile.
+
+**A link is in the SYSTEM's accent** unless the page names `link`, the way
+IE3 had a default: part 7's `BRCL_THEME` (UI task, at the window's start)
+reads `SYSTEM.CFG` off the system disk's root into its own memory - `TH`
+byte 0 the theme, `TP` byte 2 the focused title bar's ground (§76.14.14) -
+and under Color and Windows that colour is the links' (`[br_tlink]`, put in
+`[br_plink]` by `br_cdefault`): blue on Classic, green on Forest, red on
+Desert. Bright, Dark, kern_mega, a missing or foreign file and a black accent
+are blue (`CBLUE`). There is no API cell for the theme's colours, and the
+file is the one place they are written (§76.14.14).
+
+**A FOLLOWED link is in the text's colour** (black on a page that names
+none), the accent only on one not yet followed. Followed means the History's
+eight URLs (`BR_HISTN`): an absolute href equal to one, a relative one that
+one ENDS with - no resolve, so a frame's or a `<base>`'s relative link may
+read unvisited. It is asked once a link and page and kept two bits a link
+(`[br_lvc]`, `BR_LNKMAX` / 4 bytes, cleared by `br_cdefault`); `br_build`
+asks at a `D_LNK1` (`br_bvisit`) and, for a line that begins inside a link,
+through `br_linkat` (`br_bvline`), and `br_battr` gives a followed link's
+cells the text's ink.
+
+**Not done:** tiling `background`; a picture's transparent pixels stay
+white on a coloured ground.
+
+**What it cost**: image + BSS 61,702 bytes of 65,024 (`APP_MAX_SIZE`),
+1,803 more than step 1; the names, the matcher and the 512-byte checkpoint
+table are part 7's, in a heap claim a colour display alone takes. The row is
+`brcolor` (`tests/brcolor.py`, QEMU): six pages read off a screendump by
+colour.
+
+### 71.34.1 Browser 1.8 — tables, IE3's way: the grid
+
+**`border` decides whether a table has a grid at all**, as it did in IE3 and
+Navigator: most of the period's tables are `border=0`, laying a page out,
+and this browser drew every one with `+---+` rules and `|` edges. The parser
+keeps one bit an OUTER table, in the order they open (`br_tbord`,
+`[br_tbits]`, 64 of them; past that, none) - its own depth count, so a 1bpp
+machine reads it too - and the layout takes the bit when it meets the table
+(`br_tlook`, `[br_tbrd]`). A table met inside one the layout inlined as a
+box (BROWSER-PLAN 3.2.1) is a nested one the parser never numbered: the
+layout counts the boxes it is in (`[br_tind]`, up at an inlined `D_TAB1`,
+down at its `D_TAB0`) and takes no bit there, so the outer tables after it
+keep their own. With none, `br_trule` writes no rule and the edges are
+spaces (`br_tbar`): the cells keep their places and lose the grid.
+
+**IE3's bevel, in one colour** (`br_bglyph`, part 8's `brf_vline`): every
+grid line is a PAIR in its cell - a 50% dither (the lighter grey, read as
+such at this size) on the left or top, a solid line on the right or bottom.
+One shape serves every place a line is: a cell's light bottom and right
+beside the next cell's dark top and left, so cells read sunken, and the
+table's own edge the same way round, raised. `cellpadding` and
+`cellspacing` are not read: below a cell of 8 pixels there is nothing to
+give, and the inset each cell already has is a cell.
+
+**A grid is solid lines**, not the cell font's dotted `-`, `|` and `+`: the
+composer writes `BR_BH`, `BR_BV` and `BR_BX` (80h-82h, brdocmarks.inc),
+which `br_build` sends down the bitmap path (`br_bline`) and
+`br_paintstyled` draws as a line across row 3, one down column 3, or both
+(`br_bglyph`). On a colour display they are dark grey (`br_bgrey`), and the
+bitmap path now puts a styled row up a RUN OF EQUAL ATTRIBUTE at a time
+(`br_strun`), so a styled row keeps its cells' colours where it used to take
+its first letter's pen for all of them - each run ONCE, eight rows tall
+(§71.34.15).
+
+### 71.34.2 Browser 1.8 — the table composer left the primary
+
+**The composer left the primary whole** (`apps/browser/brtable.inc`, in part
+7, `brext_part.asm`): `br_table` to `br_tskip` - the measure, the wrap, the
+rows and the composed-text arena - and the table-only colour helpers that
+were brcolor.inc's (`br_ccol`, `br_tcabs`..`br_twcol`, `br_tbar`). It runs
+with DS = the primary, every `br_*` datum and the eight constants `BRTBLK`
+names imported from browser.map by `tools/brdlsyms.py`, and reaches the ten
+primary routines it calls far, through `br_tb_rtab`'s shims (`brtabres.inc`),
+whose segment words `br_tbload` fills with the primary's own CS - part 1's
+shape (§71.26). It freed 2,203 bytes of the primary's image, which is what
+the composer's next waves (pixel columns, a cell's own type, `cellpadding`,
+frames) are built into.
+
+**ONE PART FOR COLOURS, FONTS AND TABLES** (part 7, `brext_part.asm` with
+`brcolor_body.inc`, `brfont_body.inc` and `brtable.inc`). They were parts 7,
+8 and 9, and a lazy part is a HEAP CLAIM of its own: with the page's own
+arenas the Browser then held §50's eight, the image engine had none, and no
+picture in a table was ever fetched (`brtabimg` caught it: asked for 0
+times). One part is one claim. Its entry block is the colour block's
+(`BRCL_*`, the 512-byte checkpoint table inside it) and then the fonts'
+(`BRFN_*`) and the composer's (`BRTB_ENTRY`); each body keeps its own
+convention (§71.34, §71.35, above). `br_tbcall` answers CF=1 while it is
+not in - inline it, the box `br_table` itself falls back to (BROWSER-PLAN
+3.2.1) - and sets `[br_tbw]`, and `br_fnwake` fetches part 7 on the UI
+task's next wake with the page standing still and lays the page out again.
+The Times face is still read only by the first tall line.
+
+**Part 7 is held only by a page that uses it** (1.8 cleanup 5). It is
+~12 KB, and holding it from the window's start cost every page on a colour
+display that much heap: a 384 KB XT had 174 KB at a page's load against
+1.7's 189. `br_cpload` still fetches it at the start, on a colour display,
+for one thing - the theme's link colour, which reads SYSTEM.CFG - and then
+drops it (`op_drop`). A colour is
+resolved at PARSE time, so `br_colattr` with no part only notes that a
+colour was named (`[br_cwant]` = 1); when the page is all in, `br_fnwake`
+fetches the part, binds the matcher (`br_cpbind`), parses the page again
+from its kept source (`br_reparse`, not a frameset) and lays it out. The
+pictures wait for that parse (the engine's start in `brimage.inc`), which
+rewrites their table.
+`[br_cwant]` = 2 is "asked this session", answered or refused, as
+`[br_fwant]` is for the face.
+
+### 71.34.3 Browser 1.8 — a cell's own type
+
+**A table cell sets its letters in the face the page asks for** (§71.35's
+sizes), the rest of the row in the cell, columns where they were. The
+composer measures and wraps in cells as before - the face is narrower than
+the 8x8 cell on average, so a column sized in cells holds it - and:
+
+- **copies a size record** (`D_COL` 34/35) into its row where it copied only
+  colours (`br_twcol`), keeps each column's size across its fragments
+  (`[br_tsz]`, a word a column like `[br_tclr]`; `br_tcolon` reopens it,
+  `br_tcoloff` closes it back to the cell), and takes one a cell OPENS with
+  as the cell's state (`br_tcabs`);
+- **marks each cell's first letter** with `D_CMETA`, `BR_SNAP` (0FFh) - a
+  payload no source cell hint has - which `br_build` turns into `LM_SNAP`
+  (16) on the cell after it;
+- **makes a composed row tall** when a face record is on it (`[br_cface]`,
+  `br_cend`: `LN_X` bit 7, base the cell, one continuation row), unless a
+  picture reaches the row.
+
+Part 8 then snaps its pen to the column at every `LM_SNAP` letter and every
+grid line, so a narrower face never drifts the next column over, and draws a
+grid's verticals down both slices (`brf_vline`); `br_thit` snaps the same way,
+so a click in a cell finds its letter. Rows with no face record are drawn and
+measured exactly as before.
+
+### 71.34.4 Browser 1.8 — widths: pixels or a percent
+
+**A `width` is PIXELS or a PERCENT**, on a `<table>` and on a `<td>`/`<th>`, as
+IE3 and Navigator read it; this browser read neither. One byte carries
+either (`br_wattr`): 0 none, `80h` + pixels / 16 rounded up (two cells a
+unit, at most 63 = 1,008 pixels, so `C0h`-`FEh` stay a picture's slices and
+`0FFh` `BR_SNAP`), `20h` + percent / 2 (2% steps, at most 100).
+
+- **The table's** rides beside its border bit (`[br_twid]`, 64 outer tables,
+  `br_tbord`), and `br_tlook` takes it with the border (`[br_twd]`).
+  `br_ttarget` turns it into cells - a percent of the band - and `br_tfit`
+  squeezes the columns to it when it is narrower than the band
+  (`[br_ttin]`, less the separators), then GROWS them to it (`br_tgrow`).
+- **A cell's** is a second `D_CMETA` after its span's (`br_tcwput`), payload
+  20h and up so no span byte (0..23) is mistaken for it. The measure makes it
+  its column's wanted width at least (`br_tcwidth`; a percent is of the
+  table's width, else of the band), and marks the column as having one
+  (`[br_tfix]`). `br_tcells_of` steps over it so a cell's content still
+  starts at its own first byte.
+- **Growing is IE3's**: a cell at a time round the columns WITHOUT a width of
+  their own, so a `width="30%"` column keeps its 30%; round all of them when
+  every column has one. A spanning cell's width is not applied.
+
+**The UI task is woken when a layout wants a part** (`br_tkick`, at
+`br_layout`'s end): the worker may post its last wake BEFORE the layout that
+asks, and a page with a table and no heading then never fetched part 9.
+
+### 71.34.5 Browser 1.8 — frames, and what a cell holds
+
+**Frames are a table** (§71.15), so they take everything §71.34.1-4 gave
+tables - the bevelled grid as IE3's dividers, a cell's own type, widths -
+once three gaps are closed:
+
+- **A frameset's tables are counted.** They are written straight into the
+  stream (`br_frameset`, brnet.inc's frame row), not by a `<table>` tag, so
+  every table after them took the wrong border and width bit; `br_tbfake`
+  counts each as a bordered table the band's full width.
+- **`cols` is read** (`br_fcols`: pixels, a percent or `*`), each frame takes
+  the next width (`br_fwnext`, `[br_framew]`), and its cell carries it as a
+  `<td width>` does (`br_fcellw`). `rows` keeps its frames one under another.
+- **A frame's `<body bgcolor text>` is its cell's** (`br_fbody`): records at
+  the head of the frame's cell, which the composer takes as the cell's
+  state, where they had painted the whole page.
+- **On a colour display part 7 is bound before the children are fetched**
+  (`br_frameclaim`): a frame's `<body bgcolor text>` is read as the child is
+  parsed, and a frameset is never parsed again (`br_reparse` - the children's
+  sources are not kept), so the part arriving after them left every frame
+  black on white.
+- **A frameset carries up to `BR_FRMAX` = 16 frames** (it was 8, and a 4x4
+  grid lost its second half without a word). Each frame costs 10 bss bytes
+  across `br_frameflags`, `br_frameurls`, `br_framebaseoff`,
+  `br_framebaseseen`, `br_frametargetoff`, `br_framenameoff` and
+  `[br_framew]`; the room came from sharing `br_s_webbrowser` with the tail
+  of `br_s_titlesfx`, a shorter no-server refusal (`Link has no server`) and
+  one fill for the two adjacent offset tables.
+
+**A cell's text breaks its line at a block** - `<br>`, `<p>`, a heading, an
+item, a rule, and a nested table's own D_TAB1/D_ROW/D_CELL (`br_isbrk`) -
+where it ran the blocks together ("MenuHomeNews"): the wrap ends the fragment
+at one, and the emit stops at one once its characters are out, so the
+records after it (a nested cell's ground) open the next line instead of
+colouring the end of this one. A nested table is still inlined, a line a
+cell; its plain cells say the default ground (`br_cellbg`) and `</table>`
+puts the ground back, so a sibling's colour does not run on.
+
+**A top-aligned picture in a cell runs beside its text**: it keeps no rows
+of its own below the line (`br_tpset`) - its column puts the next SLICE on
+each of the row's following lines instead (`br_tpslice`: `D_CMETA`, `C0h` + k,
+then a copy of its record), which `br_build` draws as slice k (`br_bslice`,
+`[br_bslc]`), so the next cell's text runs down beside the whole picture
+rather than below it. 63 slices at most, 504 pixels. Only when nothing but
+spaces and markers follows it in its cell, and only one at a time in a
+column: a caption after it, text that wraps or a second top-aligned picture
+would put the cell's own lines between its slices, so its rows then go below
+the line as any other picture's do.
+
+**TEXT BESIDE A PICTURE (1.8 step 4)**: `<img align=left>` outside a table
+is written as an invisible table the band's width (`br_fltopen`,
+`br_fltcell`, `br_fltend`): one row, the picture's cell its own width and
+top-aligned, the text's cell after it, to the next block, `<br clear>` or the
+end of the page. A row of cells is what this renderer has; IE3's float is a
+picture beside a run of text, which is exactly that row. `align=right` stays
+a line of its own: its picture would have to be written AFTER the text that
+wraps beside it, and an image's record is its place in the document (71.26).
+
+**Not done**: a frame scrolls with the page, not on its own; IE3 gave each
+frame its own scroll bar.
+
+### 71.34.6 Browser 1.8 — sixty-four pictures a page
+
+**`BR_IMGTMAX` is 64** (was 32): a page of the period with a picture a link
+of its menu, a picture a bullet and a counter at the bottom ran out at 32
+and kept the rest as alt boxes. Three bitmaps were a DWORD and so 32 images
+wide - `bri_amask` (part 1's animated images, now at the end of
+`br_iwork`, `BR_IMGTMAX` / 8 bytes), `br_iseen` (the drawn ones) and
+`br_ilaid` (the layout's boxes, which `br_imgsetlaid` makes `IF_LAID` a byte
+at a time) - and are `BR_IMGTMAX` / 8 now: a dword `br_ilaid` set images
+32-63's bits in `br_ilgen` and `br_idoff1` and never fetched them. **`BR_RIMGMAX` is 32** (was 8): the boxes one
+display row records for its frames AND its blits, so a row of nineteen small
+pictures drew eight. The kept-page index stays `BRI_SLOTS` = 32 copies a page
+(SPEC.md 71.28): past it a picture is fetched again rather than kept. Cost:
+720 bytes of the primary's bss.
+
+### 71.34.7 Browser 1.8 — pictures past 64 KB
+
+**A picture may be staged to 192 KB** (`BR_IFMAXH` = 3, the staged length's
+high word): `bri_rx` and `bri_clen` gained high words (`bri_rxh`,
+`bri_clenh`), Content-Length is read in 32 bits (`bri_clendig`), the
+staging is addressed in 32 KB GRANULES - a segment every 2,048 paragraphs and
+an offset under 32 KB (`bri_stash`, the segment kept in `bri_sgk`/`bri_sgp`/
+`bri_sgs` until the granule changes) - so no stash crosses 64 KB and
+kern_mega spends one `SEG_SUB` LDT entry a granule, not one a chunk (a
+refused `SEG_SUB` refuses the picture), and `bri_room`, `bri_ugrow` and
+every paragraph count (`bri_rxpar`) are 32 bits. The stage stops at
+`bri_ugrow`'s cap, (`BR_IFMAXH` - 1):FFF0h bytes: a body still coming there
+is refused (`bri_needgrow`), not grown again. Every reset of the stage
+clears `bri_rxh` with `bri_rx`, or compaction moves a 64 KB+ stage that is
+no longer there. The GIF
+reader rebases its own segment every 32 KB (`bri_fill`'s `[bri_fseg]`,
+`[bri_fbase]`, `bri_frebase`, `bri_fleft`); a header and an animation's
+scan read the first 64 KB (`bri_rx16`), and an ANIMATION plays only from a
+file under `BR_IFMAX` = 60,000 bytes (`bri_aplanbig`: its frames' table
+holds words) - past it the first frame is the picture. PiXEL's decoders are
+handed the flat file's 32-bit length (`px_flatlen`), but **a PNG or a JPEG
+over 65,520 bytes is refused** (`bri_pxsniff`): those two read the file
+through `K_NEXT`, one window of the first 64 KB, and would decode it cut
+short. Measured: a 96,766-byte GIF decodes and draws.
+
+**The ready copy is still one segment** (`BR_IRMAX` = 65,520 bytes, a word of
+`bri_rbytes`), and a VGA's copy is four planes: 480 x 400 is 96,000 bytes.
+Such a picture was refused and the page kept its alt text; `bri_box` now
+makes it an eighth smaller each way until the copy fits (`.big`, as `.cut`
+fits a picture to the page) - the test page's 480 x 400 GIF draws at about
+368 x 307.
+
+### 71.34.8 Browser 1.8 — the URL store and the link arena share a claim
+
+**Each claim a package holds is one of eight** (§50, `MEM_OWNER_MAX`), and
+1.8's part 7 made a page with a PNG or a JPEG need nine: the URL store, the
+source, the document, the line table, the link arena, the image store and
+part 7, then part 1 and PiXEL's decoder part - so every such picture was
+refused (`brpx`). In real mode **the link arena now lives in the URL
+store's claim**, after the store (`br_lnkgrow`: the claim grows to
+`BR_URLSTORE` + the arena; `[br_lnkseg]` = the store's segment +
+`BR_URLSTORE` / 16, so no offset in the arena moved; `br_lnkfree` shrinks
+the claim back at a page's end; `br_lnkfix` follows a move in `br_reloc`,
+and `br_pagepin` skips the derived word). The transfer's cluster buffer and
+Copy's text, which the store used to grow for, are **a claim of their own
+while in use** (`br_dlgrow`, `[br_dlclaim]`), addressed as ever at
+`BR_URLDL` - from `[br_dlseg]`, that claim less `BR_URLDL` / 16. That word
+follows a move (`br_reloc`) only while it IS the store's (`[br_dlclaim]` 0):
+derived from a pinned claim of its own, it can equal a moved claim's old base
+by adjacency and must not be rewritten to the new one. A page standing still
+holds six; a PiXEL picture's decode, eight. kern_mega keeps the three apart:
+twelve claims, and selectors take no sums.
+
+**The worker's parse grows the arena, so the WORKER can move the store**
+(§50.3.1's regrow moves when it must, pins or no, and calls no relocation
+proc). `br_lnkgrow` therefore runs the two-byte handshake of `br_dlx_put`
+the other way round: it sets `[br_lgbusy]` FIRST, then reads the UI's
+`[br_dl_ugrow]`, and waits a held store out; the UI task's `br_ustake` sets
+`[br_dl_ugrow]` and waits out a grow under way. The bookmark transaction
+(`br_bmservice` - the file read into the store, the records, part 0's
+commit and write, and the menu's copy of the titles) holds the store that
+way from its read to its menu.
+
+### 71.34.9 Browser 1.8 — progressive drawing
+
+**A still GIF is drawn as it decodes** (`bri_prog`, from `bri_rowdone`), the
+way Navigator and IE3 drew one: every quarter of its height or every 16
+rows, whichever is more, the worker ASKS for the copy so far on the glass -
+`[bri_preq]` = k + 1 with the generation in its high byte, and
+`OSAPI_WM_WAKE` - and the UI task draws it (`bri_uprog`, IE_DEC's wake):
+the entry made READY on the copy in progress (`[bri_newp]`) for the one
+images-only pass (`[br_ionly]`) and WAITING again after, unless IE_DEC's end
+made it READY for good meanwhile (`[bri_pon]`, cleared in the same critical
+section as that READY). The worker never takes the gfx lock: `br_imghalt`,
+called under a key or click callback's lock, waits on `br_ibusy`, so a
+worker blocked on the lock inside the decode froze the desktop. IE_DEC's end
+clears the request and waits out a draw under way before moving the copy
+down. An images-only pass leaves the margins (`br_margin`) alone. What is not in yet is the copy's ground, laid before the
+decode (`bri_ground`); an interlaced picture shows its passes. Pictures under
+32 rows, animations (their frame 0 too) and PiXEL's decoders draw at the end
+as before.
+
+**Every frame's decode restarts the GIF reader's rebased segment**
+(`bri_fstart`): §71.34.7 set it for a still picture alone, and an
+animation's frames then read where the last decode left it - `brganim`
+caught it, every copy none of its frames.
+
+### 71.34.10 Browser 1.8 — a drop-down's labels
+
+**A `<select>` is as wide as its widest option** (`br_selwidth`, 4 to 30
+cells), as IE3 sized one, where it was 8 cells whatever its options said and
+cut "Tom & Jerry here" to "Tom & Je". **Its label decodes entities**
+(`br_tentity`, the title's decoder) where `&amp;` showed as written, both
+where the field is drawn (`br_select`) and where a click moves it on
+(`br_fsetval`); an `&` with no `;` before the option's end stays a literal
+one. A TEXT field's `value=` is not decoded, by Reset (`br_fsetval` decodes a
+select's only) any more than by `br_input` when the page is drawn: the field
+a page shows, Reset restores and a submit sends are the same bytes. A bare `&` no longer eats the text up to the next option - the plan's
+item had already gone with 1.7's entity rework, and the page that
+reproduced it shows "R&D dept" whole.
+
+**What a submit sends is what the field shows**: an option's value - its
+`value` attribute, or its label without one - is copied with its entities
+decoded (`br_copyent`, `br_tentity` again, from `br_selvalue`), where it
+went as written and a form sent `Op%26ccedil%3B`. A value is still
+`BR_VALMAX` - 1 = 11 characters.
+
+### 71.34.11 Browser 1.8 — the decoder part goes when the pictures are in
+
+**A page that animates kept its last decoder part for the page's life.**
+Part 1 holds one decoder at a time (`[bri_pxheld]`, §71.30) and lets it go
+only for the next one or with itself at IE_END - and an animation keeps part
+1 up. The 1.8 test page then held §50's eight: the URL store, the source,
+the document, the line table, part 7, part 1, the image store and the XBM
+decoder (part 6), so its form's submit found no claim for part 0. IE_AGO
+(`bri_uago`, every picture in, the animations taking over) **drops the held
+decoder**, and such a page stands at seven. A submit or a map click that
+still meets the eight sheds the pictures and asks again (`br_dl_cold`,
+§71.20.5).
+
+### 71.34.12 Browser 1.8 — the save-under promise waits for the pictures
+
+**§71.11's promise was made at BN_DONE**, which was the page standing still
+until 1.7: pictures arrive after it, an animation never stops, and 1.8's
+parts lay the page out again when they come in (§71.34.2, §71.35). A window
+raised over the Browser after BN_DONE was put back off the save-under cache
+- a Task Manager dragged off a page of pictures left the page as it had been
+when it was opened, its colours gone and the Task Manager's columns in it.
+`br_promise` now also asks that the image engine be off (`[br_ie]` IE_OFF),
+no picture waiting (`[br_ipend]`) and neither part 7 nor its faces wanted
+(`[br_cwant]`, `[br_fwant]`); the engine's start withdraws it (`br_im_wake`
+IE_START), its end and `br_fnwake`'s answer put it back. A page that
+animates never promises. A table's part (`[br_tbw]`) is not asked: the 8
+bytes it costs are the 8 the Browser does not have (SPEC.md 20.1.1, and the
+image + bss AT the cap failed to load on kern_mega - six bytes under it
+did not), and the part follows BN_DONE by a wake.
+
+### 71.34.13 Browser 1.8 — a size pass, and the document and line table in one claim
+
+**The primary had six bytes left** (§71.34.12) and 1.8b's script needs room
+in it, so two things only a user's command runs went to part 0 (§71.20.5's
+`br_dl_cold`, a thunk under the old name): Save As's write - `br_saved`'s
+body and its EMS chunk writer, `br_cx_saved` / `br_cx_savesrc` in
+`brcold.inc`, reaching `br_getname`, `br_srcpin` and `br_srcems_map` through
+three shims - and Options > an item (`br_cx_optcmd`, through `br_optapply`,
+`br_okrel` and `br_reload`'s). Each costs the command a read of part 0;
+reading BROWSER.CFG at a window's start (`br_optwake`) stays resident, or
+every start would read it. 425 + 74 bytes.
+
+**Then the line table moved into the document's claim** (real mode): the
+claim is `[br_dockb]` + `[br_linekb]` KB, `[br_lseg]` = `[br_docseg]` +
+`[br_dockb]` x 64, and `[br_lshare]` says so. Nothing that addresses a record
+changed - `br_laddr` still takes `[br_lseg]` as the table's segment.
+
+- **The document grows** (`br_docensure`, the table composer through it):
+  the claim grows by the step and the table moves up by it (`br_lsresize`,
+  `br_lsmove`'s backward copy - under 62 KB, and a step is a KB, so it is
+  the rare move and not the per-record one).
+- **The table grows** (`br_lineensure`): the claim grows at its end - and
+  may MOVE (§50.3.1), under the layout walk's own ES. So the walk takes the
+  document's window again after every record it writes: `br_ldocback` after
+  the caller's `pop es` (`br_emitline`, `br_blank`, `br_emitrule`), and
+  `br_cend` reloads `[br_docseg]` as `br_cput` does.
+- **The document shrinks** at a page's end with no EMS: the table moves down
+  first, then the claim shrinks.
+- **Either goes to EMS**: the document's spill moves the table to the
+  claim's base and shrinks the claim to it, which is then the table's own
+  (`[br_lshare]` 0); the table's spill shrinks the claim to the document.
+- **A move** (`br_reloc`) is followed by `br_lsfix`; `br_pagepin`,
+  `br_free_all` and `br_frameclaim` skip the derived word (`br_lsdrop`), as
+  they do the arena's.
+
+A page standing still holds five claims, the 1.8 test page with its
+animation six - two free for part 0, a decoder or 1.8b's script. kern_mega
+keeps the two apart: twelve claims, and selectors take no sums. The primary
+is 64,927 of `APP_MAX_SIZE`'s 65,024.
+
+### 71.34.14 Browser 1.8 — after a file dialog, and the name a download suggests
+
+**A lazy part is read by its bare name in the INSTANCE's folder** (§19.2.1),
+and a Save dialog leaves the instance where the user put the file. After one
+Save As every part was "unavailable" - the Download Manager, bookmarks, the
+source view, the context menu - because `BROWSER.O88` was not in that
+folder. Save As now does what a download always did: part 0 comes in
+before the dialog (`br_dl_partload`) and banks the folder it opened from
+(`br_dl_dirbak`), and the dialog's opening raises `[br_dl_gohome]` and
+HOLDS NOTHING - a cancel, a close box or a minimize calls nothing back
+(§38.6), so a hold taken there was never given back and pinned part 0 for
+the session, and the next part fetch stands the instance home wherever the
+chooser browsed. `br_saved` banks the folder chosen (`OSAPI_FILE_HERE`,
+carried into the part in AL:DX, which `br_dl_cold` keeps), part 0 is read
+at home, and `br_cx_saved` stands back in the chosen folder
+(`OSAPI_FILE_GOTO_QM`, wfetch.inc's quiet stand), writes the file, raises
+the flag again, and `br_saved` repaints the whole content - §38's
+completion owes its own repaint, and the one the dialog's close drew had
+run while the colour part could not be read, so the links came back cut
+where the dialog had been.
+
+**A download does the same, at its end.** The transfer writes its `.$$$`
+by bare name where the user chose, so the instance stays there for the
+transfer's length; `br_dlx_link` banks where it stood before the dialog
+(`br_dl_dirbak`). The commit and the partial delete run where
+`OSAPI_FILE_GOTO` moves the MACHINE and not the instance, so they raise
+`[br_dl_gohome]` instead, and `br_fetch` - every `op_fetch` site - stands
+the instance back (`OSAPI_FILE_GOTO_QM`) before the next part read. Save
+As's chooser is part 0's (`BRDL_SAVEAS`), suggests the page's own name
+the way a download does (`br_dlf_pagename`: the leaf of `br_path` made
+8.3, `.HTM` when it has no extension, `INDEX.HTM` when it has no leaf,
+built in `br_basescratch` because the chooser copies it on opening),
+banks the same words, and
+`br_saved` raises the same flag. **A transfer owns those words**, from
+`DL_OPEN` up to `DL_DONE`, so Save As is refused then (`Download Manager is
+busy`): banked over, the download's commit stood the instance where the
+download went, and a commit landing while the chooser was up stood it at
+the download's folder before the page was written. The primary is 65,023
+of `APP_MAX_SIZE`'s 65,024.
+
+**The suggested name is the REAL one, made 8.3** (`br_dl_defaultname`): the
+stem up to the leaf's LAST dot, its first eight letters, digits, `-` and `_`
+(case kept, the volume folds it), then three of the extension.
+`relatorio-final.zip` suggests `relatori.zip` where any leaf past twelve
+characters used to become `DOWNLOAD.BIN`, which is now only a stem with
+nothing legal in it. The server's `filename=` takes the same builder.
+
+**A name typed with no extension gets the suggested one** (`br_dlx_saved`),
+Windows' `lpstrDefExt` and the Disk window's rename rule (§22.10): `MEU`
+saves `MEU.ZIP`. A typed `.` - even a trailing one - is the user's and wins.
+A suggestion with no extension (`LICENSE`, `download`) gives none: it
+banked its last letter until the scan stopped on the NUL, and `LICENSE`
+saved as `LICENSEE`.
+The kernel's Save chooser has no default extension, so this is the Browser's,
+in part 0. `tests/unit/t_brautosave.py` holds the names.
+
+### 71.34.15 Browser 1.8 — a coloured styled row is a run once, eight rows tall
+
+**A bordered table cost eight times the drawing calls on a colour display.**
+`br_bgrey` gives every grid cell dark grey ink, so every text row of a
+bordered table is a coloured row and goes down `br_paintstyled`, which
+composes a cell-font row one scan line at a time. `br_strun` then put up
+each scan line a run of equal attribute at a time: a row of N bordered cells
+alternates grey line and text ink, about 2N + 1 runs, and was 8 x (2N + 1)
+`OSAPI_GFX_BLIT1` calls (and as many pens) where the same row on a 1bpp
+display, or without colour, is 8. A four-column table's row was 72 calls,
+about 55 ms more a line on an XT at §PERFORMANCE's 756 us a call, and about
+a second more for a 20-row table's band. Any bold or italic row with a
+coloured span paid the same.
+
+**Part 7 puts each run up once** (`brs_f_run`, `brext_part.asm`): it banks
+the eight scan lines in its font band (`ty_bandbuf`, 8 x `[br_cols]` bytes,
+stride `[br_cols]`) and on the eighth puts each run up with one pen and one
+`OSAPI_GFX_BLIT1` with DX = 8, which is 2N + 1 calls for the row, as part
+8's tall slices already did. The band is idle: `brf_draw` fills it afresh
+for every tall slice, and `br_paintstyled`'s eight scan lines are one call
+with nothing between them. It costs no memory. Its entry is CODE at a fixed
+offset (`BRST_CODE`, right after the entry table), so the primary keeps one
+far vector (`br_stv`), binds its segment in `br_p7get` and clears it when
+`br_cpload` drops the part.
+
+**A row coloured with part 7 out still pays a run a scan line** (`br_strun`'s
+`.rows`): a link in the theme's colour needs no part (§71.34), so a bold
+line holding one is coloured with nothing to bank in. Such a row has three
+runs, not a table's nine.
+
+**What it cost**: the primary went DOWN. This, §71.34.16 and §71.35's
+kern_mega buffer together took image + BSS from 65,023 to 65,013 bytes of
+65,024 (`APP_MAX_SIZE`). The hook, its bind and §71.34.16's byte and
+crossing test are less than the four strings nothing referenced, which are
+gone: `br_s_subbtn`,
+`br_s_crlf`, `br_dl_s_open` (which repeated `br_s_ctxopen`) and
+`br_dl_s_stream`. Part 7 grew 174 bytes, from 15,971 to 16,145 unpacked.
+
+### 71.34.16 Browser 1.8 — the colour decision follows the window
+
+**On a two-display machine the colour decision followed the PRIMARY.**
+`br_size` read bits per pixel once, at launch, from `OSAPI_VIDEO`, which
+answers about the primary (§39.2.1). A Browser opened on a VGA primary and
+dragged onto the Hercules kept parsing and drawing colours there. §39.4's
+table reduces them, so a `<body bgcolor=blue text=green>` page went black on
+black. `br_paintstyled`'s polarity read the same byte, and a styled row went
+up in the wrong sense.
+
+**`[br_wbpp]` is the window's display**: `br_size` seeds it from
+`OSAPI_VIDEO`, because `br_cpload` runs before the window exists, and
+`br_keeph` sets it from `OSAPI_WM_DISPLAY` (§39.16.4) at launch and on every
+`OSAPI_WM_ONRESIZE`, which fires on a drag across the seam. Every colour gate
+reads it: the parser's (`br_colput`, `br_body`, `br_font`, `br_tcolhook`,
+`br_cellbg`), `br_cpload`, `br_frameclaim`, the paint's (`br_bcstart`,
+`br_bgrey`, `br_strun`) and `br_paintstyled`'s polarity.
+
+**A crossing parses the page again.** The paint gates alone are not enough,
+because the page was PARSED under the other display's gates. `<body>` put its
+colours in the page pen (`[br_ppen]`), and every plain row is one `font_run`
+in that pen, so a blue-and-green page dragged onto the Hercules stayed black
+on black. A page parsed on the Hercules never wrote its colour records, so
+dragged onto the VGA it had none. So when `br_keeph` sees the bits per pixel
+change, it sets `[br_cwant]` = 1 and calls `br_tkick`. The UI task's next
+wake (`br_fnwake`, once the page stands still) binds part 7, fetching it if a
+1bpp start never did, and parses the kept source again (`br_reparse`) under
+the new gates. Then it lays the page out and repaints it. The kernel's own
+repaint after the drag comes first, in the old pen, so a crossing draws the
+band twice. That costs one extra paint per drag across the seam, not per
+paint. A frameset and a plain-text page are not parsed again (`br_reparse`),
+and they keep what they were parsed with. The theme's link colour is read
+only at a window's start on a colour display, so a window started on a 1bpp
+one has links in the text's colour.
+
+**`[br_bpp]` stays the primary's**, because it is the IMAGE STORE's format.
+A picture is decoded four planes or one by it (`bri_csize`, `bri_plans`),
+and a store that changed format under a drag would be read at the wrong
+stride.
+
+### 71.35 Browser 1.8 — tall headings
+
+`<h1>`, `<h2>` and `<h3>` are set **two rows tall** (16 pixels) where the
+body stays in the 8x8 cell: `<h1>` in the kernel's cell doubled and struck
+twice for bold, `<h2>` and `<h3>` in the system's Times face
+(`SYSTEM/FONTS/TIMES.F88`, §6.4, §19.8; Tinos, Times' metric twin) struck
+twice a pixel apart. `<h4>`–`<h6>` keep the bold cell. The face is the
+machine's and not the Browser's: nothing ships a second copy.
+
+**Part 7's font body** (`apps/browser/brfont_body.inc`, `brfont_const.inc`) holds
+`apps/os88type.inc` (§6.5), the doubled cell and the draw; the primary keeps
+`apps/browser/brfont.inc`. Its entries are far: `BRFN_OPEN` (UI task, finds
+the family with `ty_scan` and opens it), `BRFN_ADV` (AL = a character -> AL =
+its advance, memory only, so the worker's layout may call it) and
+`BRFN_DRAW` (ES:SI the text, CX its length, DI a `BRFP_*` block in the
+caller's DS -> one 8-row slice put up with one `OSAPI_GFX_BLIT1`). The part
+switches DS to its own data segment at each entry, because os88type keeps
+its state and band in DS.
+
+**On demand, twice over.** Nothing is read at launch. A layout that meets one
+of the three headings with the part absent sets `[br_fwant]` and lays the
+line in the cell; the UI task's next wake with the page standing still
+(`[br_fin]` 0, no layout running) fetches the part, reads the face, and lays
+the page out again (`br_fnwake`). A page with no such heading reads neither.
+A refusal of the part is asked once a session and leaves the cell; a machine
+with no `SYSTEM/FONTS` (the 360KB system disk, §24.3.1.5) keeps the part and
+its doubled `<h1>`, and sets `<h2>` and `<h3>` in the cell (`[br_fface]`). `[br_fon]` is on at
+every start, an 8086's too (the owner's choice of 2026-11-15: it was off
+there), and **Options > Fonts** (§71.36) turns it off.
+
+**A tall line** is a text record with `LN_X` bit 7 set (a column is below
+`BR_MAXCOL` = 96) and one `LNF_IROW` continuation row below it, the picture
+rows' own record. Its kind rides in `LNF_UNDER`, which a tall line does not
+otherwise use: set is the doubled cell. The paint draws the top slice on the
+text row and the bottom slice on the continuation row, each from the whole
+line composed again, so a band that repaints one row alone draws it right.
+The wrap measures a tall line in pixels (`[br_tpx]` beside the cell count it
+already keeps) and breaks where its own letters reach the edge; its cell
+count, which centring reads, is the pixels rounded up. A line that also
+holds a picture stays one row, in the cell.
+
+**The face lives in part 8's own memory** (`OS88TY_FACEBUF`, §6.5.5): by
+the time a page has a heading the Browser holds §50's eight claims, and a
+ninth for the face was refused with 355KB free. It would be refused on
+kern_mega too, with claims to spare: `ty_open` runs in the part, and a part
+may not claim (§20.12.5) - the kernel reads the caller's DS as who is
+asking. So `brf_facebuf` answers on both kernels. In real mode the buffer is
+a segment sum, the first 512-byte boundary in `brf_fbuf`. Under kern_mega a
+segment is a selector and its sum is nothing, so it finds the same boundary
+in linear terms (`OSAPI_SEG` `SEG_LIN`) and asks for a data selector there
+(`SEG_SUB`), which is over the part's own block, moves with it and goes with
+it. Before this, `ty_open` fell through to `OSAPI_MEM_P` from the part, was
+refused, and every h2, h3 and big letter on kern_mega was set in the 8x8
+cell with no word said.
+
+**A click on a tall line** (`br_thit`, in `br_hitofs`) is rebased to the
+text row from either slice and to the character under it by the letters'
+own advances, so a link in a heading is hit where it is drawn. A picture in
+a heading keeps the line one row, and its box answers its own cells as
+everywhere (§71.25).
+
+**The page chooses the face** (1.8 step 3c, the owner's rule): the body is
+the 8x8 cell by default, and the page's own markup sets letters in the face -
+`<font size>` 3 and up or any `+`, `<font face>`, `<big>`, a heading. A
+size of 1 or 2, any `-` and `<small>` set them in the cell. The parser keeps
+0 the default, 1 the cell asked for, 2 the face asked for; the record is 35
+for the face and 34 otherwise. Bold letters (`<b>`, a heading) are struck
+twice, a link's or `<u>`'s take a rule on visual row 14 (`brf_ul`), and a
+selected or focused letter is inverted in the band (`brf_inv`). **Colours
+are the page's, letter by letter**: part 8 keeps each letter's first pixel
+(`brf_px`) and puts the slice up in one `OSAPI_GFX_BLIT1` per run of equal
+attribute (`br_lattr`), each run's left edge rounded down to its byte - a
+link's colour beside the text's on one line. PRE, form fields and table
+cells stay in the cell.
+
+**Big letters among small ones** (1.8 step 3b): (superseded in its sizes by
+3c above) `<big>`/`<small>`/`<font size>` choose the face or the cell. The three share one stack, as tags nest (`br_zstk`), and leave
+a `D_COL` record of value 34 (the cell) or 35 (the face) - outside the
+colours' 0..33, so every colour reader refuses it through `br_coldec`. A
+line with a big letter on it is tall; its other letters stay in the 8x8
+cell, drawn on the face's baseline (visual rows 5-12 of the 16). A tall
+line's `LN_FL` is the paint's: bit 32 the face is its base kind (h2, h3),
+128 the doubled cell (h1), neither the cell; 64 its first letter is big,
+which is the size the line starts in, since a wrapped `<big>` span opens on
+a line with no record of its own. A letter's kind rides in its cell mark as
+`LM_BIG` (2), which `br_build` sets from the records, and both the draw and
+the click (`br_thit`) read it. Inside a table's composed rows the size
+records are not copied (`br_twcol` takes colours only): a cell's big text
+is the cell's.
+
+**Not done:** `<font face>`. The body is the 8x8 cell on every machine, so
+a face name could only change big letters and headings, from Times to
+Helvetica or Courier - a second and third face for part 8 to hold.
+
+**What it cost**: image + BSS 63,130 bytes of 65,024 (`APP_MAX_SIZE`),
+1,428 more than §71.34; part 8 is 2,736 bytes packed (8,207 unpacked, the
+face's 2.5KB buffer among them) in a claim only a page with a tall line
+takes. The row is `brfont`
+(`tests/brfont.py`, QEMU).
+
+### 71.36 Browser 1.8 — the Options menu
+
+**A menu of switches**, not a dialog (`apps/browser/bropts.inc`): each item
+reads `[x] Name` or `[ ] Name` and a pick toggles it in place - the kernel
+reads a menu's items when it drops it (§12.2) - saves the options at once and
+reloads the page. The bar holds five menus (`MENU_APPMAX`), so **Options takes
+Help's place** and Help's one item, Keyboard Shortcuts..., is its last.
+
+| item | `br_opts` bit | what it turns off |
+|---|---|---|
+| Images | `OPT_IMG` | the image engine: every picture keeps its box (`br_imgallow` in `br_imgtab`) |
+| Images on Click | `OPT_IMGCLK` | with Images off, a click on a picture's box reloads the page WITH its pictures, for that load (`br_imgclick`, `[br_imgforce]`, `br_imgnav`) |
+| Animations | `OPT_ANIM` | an animated GIF plays (`bri_aplanbig`): off, its first frame is the picture |
+| Colors | `OPT_COLOR` | the page's colours (`br_colput`, `br_colattr`); the theme's link accent stays |
+| Fonts | `OPT_FONT` | the faces (§71.35, `[br_fon]`); its default is off on an 8086 |
+| Tables | `OPT_TABLE` | the composer (`br_tbcall`): every table inlined |
+| Underline Links | `OPT_ULINK` | the rule under a link (`[br_ulmask]`, `br_ultest`, part 7's `BRFP_ULM`); `<u>` keeps its |
+| Cookies | `OPT_COOKIE` | the session cookie, neither kept nor sent |
+| Cache | `OPT_CACHE` | BRCACHE (§71.27/71.28): nothing kept |
+| Set Home Page | - | the address bar's URL becomes the home page |
+
+**`SYSTEM/APPDATA/BROWSER.CFG`** is `'BO01'`, the options word and the home
+page's URL with its NUL (`[br_ocfg]`, `BR_OCFGSZ`), written with `od_write` and
+read once, at the first `W_ONWAKE` (`br_optwake`), where the bookmarks are; a
+missing or foreign file leaves the defaults - everything on but Images on
+Click, and Fonts on a CPU past the 8086. A Browser opened with no document
+goes to the home page then, under the gfx lock it takes for that one
+`br_go` (`W_ONWAKE` runs without it, and §71.14's generation check relies on
+`br_go` running under it). There is no password store.
 
 ## 72. `ETHER.DRV` — an Ethernet card and a TCP/IP stack (`drivers/ether/`)
 
@@ -134297,7 +138328,11 @@ Why no other copy of a segment survives a move:
 
 +86 bytes of image. `pkgmove-browser` is the gate (a file load on a VGA XT,
 Note Pad opened first so its claims leave a hole under the page's), red with
-`br_reloc` a bare `ret`.
+`br_reloc` a bare `ret`. Since 1.8 the line table and the link arena are no
+claims of their own in real mode (§71.34.13, §71.34.8): the row names
+`[br_urlseg]` as the third claim and checks `[br_lseg]` and `[br_lnkseg]` as
+DERIVED words (`--derived`), each at the same offset into its moved claim -
+red as well with `br_lnkfix` and `br_lsfix` not called.
 
 **Browser 1.6 (§71.18) broke the first bullet and the merge that brought it
 in mended it rather than pinning.** 1.6 GROWS these claims while a segment is
@@ -134449,6 +138484,106 @@ show a measured reduction in conventional pressure before it is enabled by
 default. EMS/XMS capacity does not relax the 16-bit per-store limits above.
 No kernel or driver change is implied by this package contract.
 
+**The source and the document share ONE EMS frame.** `br_srcems_map` and
+`br_docmap` each map their pages into the same four quarters. So a pointer
+into the source is stale after any `br_docmap`, and the reverse holds too.
+The rule follows from that:
+
+- **The parser** copies each source slice into `br_rxb` before it emits
+  output.
+- **A `<select>` in the parse** walks its options with `br_srcptr`, which maps
+  the frame and not a slice. Two things follow:
+  - the shown option's text is gathered into `br_fval` before the field's
+    first `br_fput`;
+  - after `br_skipelem`, the parse goes back to a staged slice at SI
+    (`br_srcabs`, then `br_srcmap`).
+
+  Until both, a page with a select re-parsed with its document in EMS (Close
+  Source) read the document's own bytes as source from the select on. Bytes
+  went missing, and the read jumped 16 KiB a page later. The first parse
+  never showed it, because its document was still conventional at the select.
+- **An event-time form operation** gathers what it needs from the source
+  before it maps the document. This covers Reset of a text field, Reset of a
+  select, and a select's next option. They share one helper,
+  `br_fsetval`, which copies the value into `br_fval` first. Until it did,
+  each of the three read the source after `br_docmap`, and on a page whose
+  source and document were both in EMS it filled the field with the
+  document's bytes.
+- **A receive stays inside one EMS page.** `br_take` maps the page a chunk
+  starts in and masks every offset to it. `br_nstep` bounded only a short
+  receive to that page, so a full 512-byte chunk that crossed a 16 KiB
+  boundary wrapped onto its own page's start and left the next page's start
+  unwritten. Every receive is bounded now. This was found by reading the
+  code, and no row reproduced it.
+- **`br_flushbuf` keeps DX.** It wrote the document's high word there, and
+  View Source's walk (§71.24) held its source position in DX. Past 64 KiB of
+  output it read the source from its start again.
+- **The layout gets its document window back after every line record.** Once
+  the line table moves to its four EMS pages (`br_lineems_ensure`, when
+  conventional growth would eat the reserve), `br_laddr` maps all four frame
+  quarters to them. The layout walk holds ES:SI into the document across
+  `br_emitline`, `br_blank` and `br_emitrule`, so it then read line records,
+  whose zero bytes are `D_END`, and ended. `br_ldocback` maps `[br_docbase]`
+  again when both the table and the document are in EMS; anything
+  conventional costs two compares. Before it, View Source of a 300 KB page
+  moved the table to EMS and lost about 90 lines, and Close Source then laid
+  out two lines of thirteen, the heading and nothing under it. A page long
+  enough in LINES to move the table could lose its text on first load too.
+  `tests/brems.py --pre --kb 300` (a 300 KB one-`<pre>` page) reproduces it.
+- **The EMS arenas grow in chunks, and the board is their ceiling.** The
+  source, the formatted document and the line records each live in EMS as
+  up to eight handles (`br_ar_*`, `AR_MAX`), one logical run of pages across
+  them. Growth adds a handle and copies nothing; only the first spill copies
+  the conventional bytes in. 1.6c grew each arena by allocating a larger
+  handle, copying, then freeing the old one, so it needed the old run and the
+  new run at once, each CONTIGUOUS (`EMSV_ALLOC`). A 2 MB board refused a
+  768 KiB page's source at 512 KiB and View Source's document at 512 KiB,
+  with most of its pages free. A chunk is half what the arena already holds,
+  never less than what is missing and never less than an eighth of the
+  board's free pages (4 to 16, `br_armin`, so a 512 KB board is not handed
+  out 256 KB at a time); a run the board refuses is asked again at half its
+  size. **The slack goes back once the page stands still**: the worker's
+  last paint sets `br_trimdue` and the UI task's wake cuts each arena to
+  what it holds (`br_trimall`, `br_ar_trim`), only while the fetch is
+  `BN_DONE`; `br_free_all` clears a trim still owed, so one whose wake was
+  refused never cuts the next page's arenas mid-receive. A chunk wholly
+  past it is freed, a last chunk with four or more spare pages is replaced by one of
+  its used length, a copy of one chunk at the most, kept as it was when the
+  board has no such run. Growth can then be generous (few handles) without
+  the board paying for it after the load.
+- **A page whose server says its length is held whole at once.**
+  `Content-Length` is read a byte at a time beside `Content-Type`
+  (`br_clbyte`); an empty, non-numeric or 32-bit-overflowing value leaves
+  the length unknown. Known, the source's first growth asks for all of it
+  (`br_srcgrow`), so a page that fits is one conventional claim or one EMS
+  run instead of a regrow every 4 KiB - each of which may copy the whole
+  claim - and a refused whole length falls back to the 4 KiB step. A full
+  buffer holding every announced byte is the page's end, not a growth; a
+  body that ends short of its length is `Page truncated`. Without the field
+  nothing changes. This is the conventional path's gain as much as EMS's. None of the three has a
+  page ceiling of its own any more: the source's 1 MiB cap, the document's
+  1 MiB (`br_docensure`) and the line table's 62 KiB in EMS (6,348 lines;
+  a record is now a 32-bit offset, DX:AX) are gone. What stops a page is
+  the board (`EMSV_ALLOC`, eight handles on the machine) or 65,535 lines.
+  Without EMS nothing changes: the conventional reserve still cuts a page
+  and says `Page truncated`. Arenas a later feature needs (images, a script
+  heap) take the same `br_ar_*` routines.
+- **A broken connection is a cut page.** A socket that ends `NSK_FAILED`
+  rather than closing sets `br_trunc`, so the status says `Page truncated`
+  instead of presenting the bytes that arrived as the whole page. Pages
+  carry no `Content-Length` check (HTTP/1.0), so this is the only signal.
+
+`tests/brems.py` is the row, on `os8088_5150_cga_lpt_ems`: MartyPC's cable
+machine with a Lo-tech 2 MB board and 256 KB of conventional memory. It is
+the one machine with a network and EMS at once, and only a network fetch puts
+a source in EMS. An 80 KB page is fetched over the cable, and its source and
+document are both in EMS. The row then checks three things:
+
+- a select's next option, read out of the frame at `br_fsetval`'s last
+  instruction;
+- View Source against the source, byte for byte, past the 64 KiB seam;
+- Close Source's document and line count against the first parse's.
+
 The acceptance fixture is a deterministic 40 KB response over QEMU's NE2000
 path, plus a second launchable app. It checks the exact retained source length,
 truncation/capacity verdict, formatted bytes and lines, the grown document
@@ -134564,10 +138699,10 @@ socket handle, stream token, transfer state, and a 32-bit received-byte count.
 The record distinguishes connecting, receiving, complete, failed, and
 cancelled. The window shows the name, current state, and byte count; when a
 valid Content-Length is present it also shows the total. Cancel closes the
-socket and closes the file stream, committing the complete clusters already
-received. The partial file remains on disk with its current byte count shown;
-the Browser never launches it automatically. A second transfer starts only
-after the current one is terminal.
+socket and closes the file stream, then deletes the partial, which was
+written under a temporary name (71.20.3), so a file the user chose to replace
+is still there. The Browser never launches a download automatically. A
+second transfer starts only after the current one is terminal.
 
 The network worker owns socket calls and receives body data into a temporary
 buffer sized to one destination cluster. It parses and discards HTTP headers,
@@ -134625,8 +138760,8 @@ There is no Pause button in 1.6b: neither the socket driver nor the Browser's
 transfer state provides a safe pause contract. The active control is Cancel;
 after completion, cancellation or failure it becomes Close. Cancel is a
 request/acknowledge handshake with the network worker, so the UI never frees a
-buffer the worker may still be using. It commits a final partial cluster when
-possible and leaves a valid partial file on failure. Closing the manager hides
+buffer the worker may still be using. A failed or cancelled transfer deletes
+its temporary file and leaves the destination as it was (71.20.3). Closing the manager hides
 its secondary window; `File > Downloads` reopens it and the active transfer
 continues. Closing the Browser itself first completes any active page-fetch
 cancellation through the Browser's generation handshake, so the navigation
@@ -134658,13 +138793,16 @@ For an ordinary GET navigation, the Browser sends a URL whose final path
 component has an extension it does not render to the same Save dialog and
 Download Manager automatically. This applies to typed addresses and followed
 links. The final suffix is case-insensitive; a query or fragment is not part
-of it. `.htm`, `.html`, `.cgi`, and common server-rendered page suffixes
-(`.php`, `.phtml`, `.shtml`, `.asp`, `.aspx`, `.jsp`) remain Browser
-navigations. An extensionless URL also remains a Browser navigation because
-many sites serve their home page that way. Form submissions remain page
-navigations. The Browser does not infer file type from `Content-Type`; the
-existing response parser does not retain that header, and adding a second
-classification path would make link behavior depend on response timing.
+of it, and a dot in a directory name is ignored. `.htm`, `.html`, `.xhtml`,
+`.cgi`, and common server-rendered page suffixes (`.php`, `.phtml`, `.shtml`,
+`.asp`, `.aspx`, `.jsp`, and the period's Perl CGI `.pl` and ColdFusion
+`.cfm`) remain Browser navigations. An extensionless URL also remains a
+Browser navigation because many sites serve their home page that way.
+`tests/unit/t_brautosave.py` (fast) runs `br_dl_autosave` out of the built
+image under unicorn on 39 paths, and holds it to preserving every register. Form submissions remain page
+navigations. The suffix decides BEFORE a fetch. A page navigation whose
+response turns out not to be a page is the second route (71.20.4), decided at
+the headers by `Content-Type`.
 
 A non-rendered resource is a download action, not a page navigation. Opening
 the Save dialog and completing or cancelling the transfer must leave the
@@ -134675,14 +138813,153 @@ therefore continue to refer to the displayed page rather than the file URL.
 The `brdownload` and `brdownload-length` soak rows use a deterministic NE2000
 HTTP server to serve a binary body larger than the Browser page cap, once
 without `Content-Length` and once with it. They verify the reported total and
-compare the saved FAT file byte-for-byte. The current automated pair does not
-yet exercise redirect, cancellation, disk-full, busy refusal or repeated
-downloads; these remain acceptance checks for follow-up coverage. The
+compare the saved FAT file byte-for-byte. Cancellation and a failed transfer
+have rows of their own (71.20.3). Redirect, disk-full, busy refusal and
+repeated downloads are not exercised yet and remain acceptance checks for
+follow-up coverage. The
 `brdownload --automatic` row also checks that the location buffer and history
 remain on the displayed page through completion, then closes the manager and
 uses Reload to verify that the page is fetched again instead of reopening the
 download dialog. A later launch should open the downloaded file through the
 existing file association to verify exact bytes independently.
+
+#### 71.20.3 A download replaces the chosen file only when it completes
+
+The Save dialog never asks before replacing (§38): the name it returns is
+written over. A transfer is therefore **written under a temporary name** in
+the destination folder and renamed onto the chosen one only once it has
+completed. Before this, the transfer's first act was an empty
+`OSAPI_FILE_WRITE` of the chosen name, so an existing file was truncated
+before the first byte arrived. A failure then deleted what was left: the user
+lost the old file and got no new one.
+
+- **The name** (`br_dl_tmpmake`): the chosen base with the extension `$$$`,
+  or `$$1` to `$$9` when that one exists or *is* the chosen name.
+  - Existence is probed with a zero-capacity `OSAPI_FILE_READ`, which
+    answers from the directory entry and reads no data; `FERR_NOENT` means
+    free.
+  - With no free name, or a disk error, the transfer refuses as
+    `No writable destination` before connecting.
+- **Every write goes to it**: the creating write, every
+  `OSAPI_FILE_WRITE_SEQ` and `OSAPI_FILE_APPEND` call, and the stream's
+  close.
+- **On completion** (`br_dl_commit`, in the destination folder, bracketed
+  by `OSAPI_FILE_GOTO` as the partial delete is):
+  - it deletes the chosen name (`FERR_NOENT` is not an error), then
+    `OSAPI_FILE_RENAME`s the temporary file onto it;
+  - rename refuses an existing name, hence the delete first.
+  - If either step fails, the temporary file **stays**: from the delete on,
+    it may be the only copy. The manager says
+    `Saved as .$$$; could not rename`, and clears any pending cancel so no
+    cancel path deletes it.
+- **On failure or cancel**, only the temporary file is deleted. The chosen
+  name is never touched.
+
+**A settled download stays settled.** `DL_DONE`, `DL_FAIL` and `DL_CANCEL`
+are terminal:
+
+- The worker's `br_dl_step` acts only from `DL_OPEN` up to, but not
+  including, `DL_DONE`. A cancel request is not cleared when it completes.
+  Before this rule the worker read the request every tick and turned
+  `DL_CANCEL` back into `DL_CANCELREADY`. The UI then deleted the partial
+  that was already gone, failed, and the loop repeated for as long as the
+  Browser ran.
+- Exit on a terminal state only dismisses the manager. On `DL_FAIL` it used
+  to fall through to a cancel request, which re-deleted the gone partial and
+  stayed on `Could not delete partial file`. Under `Saved as .$$$` it would
+  have deleted the only copy.
+- The title-bar close on a settled manager dismisses it too (`br_dl_mgr_close_after`
+  = 2). It used to re-enter the raced-cancel path that keeps an error on the
+  glass, so a failed download's manager could not be closed.
+
+`tests/brdownload.py` puts a `DOWNLOAD.BIN` on its disk first. A completed
+transfer must replace it with the exact payload and leave no `.$$`*x* file.
+These legs must leave the file byte for byte, leave no temporary file, close
+the manager, and then hold the download's state for four seconds:
+
+- `--cancel-active` (`brdownload-cancel`) and `--close-active`
+  (`brdownload-close`) hold `DL_CANCEL`;
+- `--fail-exit` and `--fail-close` (`brdownload-failexit`,
+  `brdownload-failclose`) serve half of an announced body and hold
+  `DL_FAIL`.
+
+#### 71.20.4 A page fetch that answers a file becomes a download
+
+A link whose suffix is a page's, such as `download.php?id=5`, `get.cgi?f=x`,
+or one with no suffix, navigates (71.20). The period's sites serve files
+exactly that way. Such a fetch used to drain the whole body and discard it,
+then say `Response is not HTML`, so a click could not fetch the file at all.
+
+**At the headers, the worker hands the fetch to the Download Manager.** In
+`br_nstep`, on the first receive that ends the header block (`BN_BODY`) with
+`[br_nonhtml]` set, the worker:
+
+- checks that the status is 200, that the fetch is the top-level page (not a
+  frame child), that it is not a POST (which a GET cannot repeat), and that it
+  is still this fetch's (`br_gchk`);
+- if all hold, fails the fetch with `Not a page: saving it` (`BN_ERR`),
+  closes the socket at once instead of after the whole file, and only then
+  sets `[br_fin]` = 11 and wakes the UI task. Both are written before the
+  wake, so the wake always finds them.
+
+`[br_nonhtml]` is set where the Content-Type line ends, which can be mid
+header block. Until the blank line the worker keeps draining and parsing
+headers, so a `Content-Disposition` filename or a `Set-Cookie` after
+Content-Type still reaches the Download Manager.
+
+Any other status, a frame child or a POST keeps the old message.
+
+**The UI task does the rest** (`br_onwake`), only when `[br_fin]` = 11 and
+`[br_nstate]` = `BN_ERR`. A newer navigation resets both, so a stale wake
+does nothing.
+
+- It calls `br_dl_link` with `AX` = `FFFFh` on `br_ubuf`, the URL this
+  fetch was for after any redirect. That is the route a `.zip` link takes in
+  `br_go`: the Save dialog, then the Download Manager's own GET.
+- If `br_go` pushed the URL to the history (`[br_pushed]`, set by
+  `br_hpush`), it had released the page before it, so the entry is dropped
+  and `br_hgo` brings the page back the way Back does: bar resynced, no push.
+  The page fetch and the download then run on their own sockets.
+- With nothing before it in the history, or when this fetch pushed nothing
+  (Back, Forward, a History pick, Reload, or a URL store that refused), the
+  history is left as it is and the window stays empty with the status said.
+  The entry it stands on is the URL that answered the file, so fetching it
+  again would only answer the file again.
+
+The file is fetched twice, once cut at the headers, because the page fetch's
+receive claim is the page's and the Download Manager streams to disk with a
+buffer of its own. Handing a socket from one to the other would be a second
+transfer path. 146 bytes of the primary image.
+
+**The suggested name is the server's when it can be.** These URLs end in
+`get.cgi` or `download.php`, which is no name for a file. While the page
+fetch parses its headers, `br_cdbyte` watches every header line for
+`filename=` (folded; only `Content-Disposition` carries it):
+
+- it keeps the value, quoted or not, up to `"`, `;` or the line's end;
+- it drops the value when it is over 12 characters, empty, or holds any of
+  `/ \ : * ? < > |`. A path is never a name, and `../../AUTOEXEC.BAT` names
+  nothing. RFC 5987's `filename*=` does not match the key;
+- its state lives in `br_cdstate`, `br_cdlen` and `br_cdname`, and is
+  cleared at the top of every `br_go` and on every redirect.
+
+`br_dl_defaultname` offers that name only when `br_dl_index` = `FFFFh` (this
+route). A `.zip` link's `br_go` cleared it first, and a link index never
+reads it. Otherwise the name is the URL's last component, else
+`DOWNLOAD.BIN`. 213 bytes: `.text` 198 and `.bss` 15.
+`tests/unit/t_brautosave.py` feeds whole header blocks through `br_hdrb`
+under unicorn and asks `br_dl_defaultname` on 11 cases.
+
+`brdownload-ctype` (`tests/brdownload.py --content-type`) clicks
+`get.cgi?id=7`, served as `application/octet-stream` with
+`filename="DOWNLOAD.BIN"`. It requires:
+
+- the Save dialog;
+- the page URL and the history count unchanged;
+- a byte-exact file under the header's name, where the URL would have
+  suggested `get.cgi`;
+- two GETs of the link at the server. One GET would be the suffix's route,
+  not this one.
 
 ### 71.17 Browser 1.4 — table spans, cell alignment and form POST
 
@@ -134735,6 +139012,57 @@ unsupported controls; a local HTTP test checks the POST request line, headers,
 exact length and body. Existing GET, formatting and frame-navigation behavior
 remains covered.
 
+#### 71.20.5 The Download Manager is part 0
+
+The Download Manager is in the Browser's lazy part 0 (§20.12): its window,
+the Save dialog's answer, the disk writes and the transfer engine
+(`apps/browser/brdownload_engine.inc`), with the painter and icons that were
+already there. A Browser that never downloads never reads it.
+
+The primary segment went from 48,189 to 43,105 bytes. Part 0 went from 3,342
+to 9,221 bytes (6,886 packed), and is claimed only while it is in. This is
+roadmap step S2 (docs/plans/BROWSER-1.7-ROADMAP.md).
+
+**What stays resident** (`brdownload.inc`) is what must answer while the part
+is out, plus what the part reads:
+
+- the strings and tables, read through DS;
+- `br_dl_autosave`, the suffix test every link click asks;
+- the button's layout proc (`br_dl_btplace`, an `os88ui` slot);
+- one **thunk** per entry the kernel or the Browser calls. A callback's
+  address is an offset in the primary's code segment, so a far call into the
+  part has to start there. The vectors are `br_dl_vec`, in the order of
+  `BRDL_*` in `brdownload_const.inc`. The part leads with its table of
+  offsets, and `br_dl_partload` sets each vector's segment from `op_cseg`;
+- `br_dl_rtab`, one far vector per primary routine the part calls back, onto
+  a `call`/`retf` shim. A near call from the part would land in the part's
+  own segment. `tools/brdlsyms.py`, which exports the primary's offsets to
+  the part, refuses a near `call` or `jmp` to an imported name.
+
+**When the part is dropped** is decided in one place, `br_dl_after`. Every
+thunk returns through it. The part is dropped when there is no manager window
+and no download between the Save dialog and its end (`DL_PICK` up to
+`DL_DONE`). The part never drops itself, because the code after an `op_drop`
+would run in freed memory. Copy of a page selection loads the part, uses it
+and is dropped the same way, where it used to stay in until a download ended.
+
+**The worker is never inside a dropped part:**
+
+- The worker enters the part only from `br_dl_step` (resident), and only in
+  `DL_OPEN` to `DL_BODY` with nothing pending and no cancel request.
+- The pending re-wake and the cancel acknowledgement (`DL_CANCELREADY`) are
+  resident.
+- Where the engine hands the UI a cluster (`DL_PENDING`) or the transfer's
+  end (`DL_ENDWAIT`), it sets `br_dl_publish` and returns. `br_dl_step`
+  stores the state and wakes the UI only after the far call is back.
+- The UI moves a transfer to an end only from a state the worker published
+  (`DL_ENDWAIT`, `DL_CANCELREADY`). It moves `DL_OPEN` to `DL_BODY` only to
+  `DL_CANCELREQ`, which still holds the part.
+
+**A link to save loads the part first**, before the Save dialog opens. If it
+cannot be read (no room, or `BROWSER.O88` is gone), the status line says
+`Download Manager unavailable` and no dialog opens.
+
 ### 71.21 Browser 1.6c — incremental HTML and classic navigation
 
 This section is the 1.6c acceptance contract, not a claim that every item has
@@ -134752,7 +139080,8 @@ Browser's other page arenas. Source growth and each worker write remain
 bounded by the allocated capacity; the worker is parked while the UI grows or
 migrates the source. Without EMS, the existing conventional-memory ceiling
 still produces a visible source cutoff. EMS source capacity grows in 256 KiB
-groups and is capped at 1 MiB by the Browser's logical source representation.
+groups, and its ceiling is the board's: the 1 MiB cap 1.6c shipped is
+withdrawn (71.18, *The EMS arenas grow in chunks*).
 The parser consumes only the newly
 available source range and retains a logical source cursor plus its compact
 semantic state between worker passes. An incomplete tag, quoted attribute or
@@ -135723,6 +140052,16 @@ exchange, and it changes three answers and nothing else:
 Nothing pumps a driver no package is using (§72.2.1), so the answer is read
 by the first socket verb after the wake, or by the page; until then the
 address is the one the picture held, which is the point.
+
+**A REQUEST still outstanding at SLEEP is asked again**, because the wake
+banks the picture's MAC over `dhcp_off` and half of `dhcp_srv` to compare
+the card against: a wake's own (`dhcp_wk` = 1, a second hibernate before
+anything pumped the first answer) goes out again in the INIT-REBOOT form
+from `eth_ip`, and an offer's (`dhcp_wk` = 0) starts again from DISCOVER.
+Without that the next retry asked for the MAC's first four bytes by name,
+and the server's NAK cost the kept address. SLEEP also lets go of the
+resolver (`dns_drop`): `[dns_sk]` lives outside the socket records, and a
+lookup that outlived the reset would land on whoever the slot went to next.
 `tests/b4lease.py` drives all three against a host-side DHCP server, since
 QEMU's slirp never refuses.
 
@@ -136097,7 +140436,7 @@ DNS). What these verbs add is a **package's port** and a queue for it.
 |---|---|---|
 | `NETV_UDP` 18 | `AL` = 1 bind `CX` = a port, 0 release | CF=0. CF=1 `AX=NETE_BUSY` (another port is bound: one at a time) or `NETE_ARG` (port 0) |
 | `NETV_UDPTX` 19 | `SI` = the payload, `CX` = its length (<= 512), `DI` = six bytes: the IP address, then the port (a little-endian word) | CF=0 sent. CF=1 `AX=NETE_NOLINK`: no port bound, or no ARP answer yet (a request has gone out: send again on the next tick) |
-| `NETV_UDPRX` 20 | `DI` = a buffer, `CX` = its capacity | CF=0: the source's six bytes (as `UDPTX`'s `DI`) at `DI`, the payload after them, and `CX` = the payload's **true** length (72.22.2's rule); CF=1 = none queued |
+| `NETV_UDPRX` 20 | `DI` = a buffer, `CX` = its capacity | CF=0: the source's six bytes (as `UDPTX`'s `DI`) at `DI`, the payload after them, and `CX` = the payload's **true** length (72.22.2's rule); CF=1 = none queued; CF=1 `AX`=`NETE_ARG`: capacity < 6, the datagram left queued |
 
 - **The source comes first in the buffer** because `OSAPI_DRV_CALL` takes
   the class and the verb in `BX`, so no verb can take a pointer there.
@@ -139962,6 +144301,16 @@ at four planes and ~16KB at one. `apps/runcpm/hosttest/rcuitest.c` asserts
 the three edges: promised at the prompt, withdrawn by the key inside
 `os88_onkey`, promised again once the echo's wake has flushed.
 
+### 74.8 The frame on another display (2026-11-27)
+
+The window is authored `RC_WIN_W` x `RC_WIN_H` (219 rows), and the kernel
+clamps it at creation on a 200-row CGA primary. A window dragged from a VGA
+or a Hercules onto a CGA beside it was never clamped (the extended-desktop
+audit's K3). `os88_main` now declares the template as its preference on all
+three adapter kinds with `os88_wm_prefer()` (§11.100.1). The kernel refits
+it at every landing, clamped to the display, which is what a CGA primary's
+launch gets.
+
 ## 75. Closing — the negotiation, and the standard alert
 
 Everything about closing a window in this system was final the moment the user
@@ -140282,6 +144631,41 @@ Sixteen bytes of any package that opts into the alert — eight for the row and
 eight for the one label that was not already there. `Proceed` is SEVEN
 characters because that is what `OS88UI_ABW` holds; `Continue` would not fit
 the row, which is the constraint §75.3 above is about.
+
+#### 75.3.4 It opens on the asking window's DISPLAY — `os88ui_centre`
+
+The alert was centred on `OSAPI_VIDEO`'s width and height, which are the
+PRIMARY's (§39.2.1), so on a two-display machine a window on the second
+monitor asked its question on the first one. **`os88ui_centre`** (AX = the
+frame's width, DX = its height, BX = the asking window; out AX/BX = x/y)
+centres the box on the asking window's DISPLAY: `OSAPI_WM_DISPLAY`'s size
+from `OSAPI_WM_DORIGIN`'s origin (§39.16.4.3), never left of that display
+nor above its first row, and never up under the menu bar on the primary. A
+straddling window's display is the restrictive one `OSAPI_WM_DISPLAY`
+names. On one display the origin is (0, 0) and the size the primary's, so it
+is the old arithmetic exactly. Until that cell it centred over the asking
+window's content when `OSAPI_FSX_CAPS` admitted a second display, and left
+`wm_create`'s fit to pull the box back onto a display - the box's own
+display, which for a window across the seam need not be the asker's - and
+it is 11 bytes shorter now. SHEET's seven dialogs that
+copied the alert's placement call it too (§81's dialogs, the extended-desktop
+audit of 2026-11-27).
+
+#### 75.3.5 The caption is read through KERNEL_SEG, not through ES
+
+`os88ui_ask` took the asking window's caption as `[es:bx + W_TITLE]`, on the
+rule that ES is `KERNEL_SEG` on entry to every callback. That is true at the
+entry and not after it: a C package's thunks spend ES (§73, `os88thunk.asm`'s
+window-record readers load `KERNEL_SEG` themselves for this reason), and
+Loom's close negotiator reaches `os88ui_ask` through several of them. The
+alert's title was then a word out of Loom's own image - an offset into its
+code - and read `^[ PSQRVW N` (the extended-desktop audit, 2026-11-27; on
+one display too). **The C packages' wrappers load `KERNEL_SEG` into ES before
+the call**, as the thunks do, and give it back: Loom's `_lm_ask`, Weave's
+`_wd_ask`, Breadboard XT's `_bb_ask` and ByteOpoly's `_bp_ask`. An assembly
+package's callback still arrives with it. It is not done inside `os88ui_ask`
+because six bytes there would cost every package with the alert, and REDLINE
+has no six bytes to give.
 
 ## 76. The theme — Bright and Dark (`kernel/vga12.inc`, `kernel/ctrl.inc`)
 
@@ -140706,8 +145090,8 @@ therefore refused rather than reduced, and the refusal lives in `thm_set` —
 the one routine both callers go through — rather than at the callers.
 
 **The test is the PRIMARY's kind mapped to a depth, and NOT `[vid_mono]`.**
-`VID_VGA` and `VID_EGA` are the two four-plane kinds and qualify; `VID_HERC`
-and `VID_CGA` are 1bpp and are refused. It was `cmp [vid_kind], VID_VGA` for
+`VID_VGA` and `VID_EGA` are the two four-plane kinds and qualify, as does
+`VID_VESA` (§120); `VID_HERC` and `VID_CGA` are 1bpp and are refused. It was `cmp [vid_kind], VID_VGA` for
 as long as VGA was the only colour adapter, where the identity and the
 capability were the same fact; `VID_EGA` (§39.24) is a colour adapter that is
 not a VGA, so the identity test refused Color on the one machine class this
@@ -140722,6 +145106,17 @@ while the same panel on the VGA accepted it. `[vid_kind]` is the primary's and
 `vid_ctx_act` never moves it (§39.12), so `cp_thm_colgrey` reads the same byte
 as `thm_set` and the greying and the refusal cannot disagree — with each
 other, or with which monitor the panel happens to be on.
+
+**`cp_thm_colgrey` is `thm_set`'s own arithmetic, not a list of kinds.** Both
+take `[vid_kind]` − 1 and compare it unsigned against 2, which is below for
+`VID_HERC` and `VID_CGA` (the 1bpp kinds) and not below for every other kind.
+`VID_VESA` (§120) is 8 or 16 bits deep and draws the same 16-colour desktop
+through its DAC (§120.1), so it qualifies. The predicate used to name `VID_VGA`
+and `VID_EGA`, and when kind 4 arrived `thm_set` accepted Color on a VESA
+desktop while the Theme page greyed the row and refused the click: the two
+had drifted apart, which is exactly what §47 rule 1 forbids. A kind added
+after VESA is colour by default to both of them, so a new 1bpp kind has to
+be numbered below `VID_EGA` or change the ONE compare in both places.
 
 - The Control Panel's row is **greyed** on a 1bpp machine (§47 rule 3: grey a
   *fact*), and `cp_thm_colgrey` is the single predicate behind the greying,
@@ -141739,8 +146134,8 @@ other end.
 `drivers/ether/tcp.inc`). A connection the stack has completed but
 `NETV_ACCEPT` has not taken is marked `SKF_ACPT` and belongs to *nobody*: the
 package was never given a handle for it, so it cannot close it, and
-`eth_v_accept` will not hand it over once the peer has closed, because it
-matches on `NSK_UP`. So it sat in the socket table until the machine was
+`eth_v_accept` would not hand it over once the peer had closed, because it
+matched on `NSK_UP` (it does since 77.54). So it sat in the socket table until the machine was
 turned off. **The fourth handle is what makes that fatal rather than untidy**:
 `NET_SOCKS` is 4 precisely so a server can hold a listener, a control
 connection and a data connection at once, so one stranded socket is the whole
@@ -145293,6 +149688,29 @@ before it finishes, which is what netpkg.inc says end of stream is. And the
 failure that remains (`NSK_FAILED`, `NSK_CLOSED`, a driver error) **answers
 425** through `fd_xfail` - abort the data socket, forget the transfer, say
 so - instead of leaving the client to time out.
+
+### 77.54 ...and so is a passive one the peer closed before it was accepted
+
+77.53's race has a passive half, and that half was in the DRIVER. The stack
+completes a connection to a listener on its own, before anyone accepts it.
+It marks the connection `SKF_ACPT` and ACKs the client's data into its
+receive ring. `eth_v_accept` (`drivers/ether/ethsock.inc`) handed over only
+a child in `NSK_UP`. A host client that connects, sends 8 KB and closes
+before the guest's next accept poll is waited on with no reply. Its child
+goes to `NSK_CLOSING` with the bytes and the FIN still waiting, and it is
+never accepted. The server sat after its 150 with `[fd_dmode]` at
+`DM_PASV`, and the client waited for a 226 that never came. `tests/ftpd.py`'s
+8d (`STOR TWTEST.DAT` straight after a `LIST`) hit it in a full soak, with
+the guest clock running all 30 seconds. The client is the host and pays
+nothing for the load that starves the guest, so a loaded box widens the
+window.
+
+**`NETV_ACCEPT` hands over a connection whose peer has already closed**, as
+every sockets implementation does. The readable bytes are still there, and
+`NSK_CLOSING` is the end of stream that netpkg.inc's receive contract
+already describes (77.53). The package needed no change: `fd_data_ready`'s
+passive arm reaches `DM_UP`, and the receive stage drains the ring to
+CX = 0.
 
 ## 78. WIREFRAME — a rotating solid, drawn only with lines (`apps/wire/wire.asm`)
 
@@ -154480,10 +158898,11 @@ and Word's (§68.2.1):
 - **`sh_mbank`** runs between `sh_mdrop_geo` and the first draw and calls
   `OSAPI_GFX_SAVE` over the panel's rect. Its size is §13.16.4's formula,
   planes × rows × byte columns, with the plane count from
-  `OSAPI_WM_DISPLAY` (never `OSAPI_VIDEO`, §39.16.4) and taken AS IT COMES,
+  `os88ui_bankpl` (§5.3.1: `OSAPI_WM_DISPLAY`'s DH, never `OSAPI_VIDEO`'s,
+  raised to the deepest display's) and taken AS IT COMES,
   §120.5's package rule: DH ≥ 4 is DH planes, 8 or 16 being the bytes a
-  column on a packed display, and only 1 is one plane. The bottom is clamped
-  to the display's last row, in `[sh_mbky2]`.
+  column on a packed display, and only 1 is one plane. The bottom is the
+  display's last row, found by §81.98.2, in `[sh_mbky2]`.
 - **`sh_mclose`** writes it back with `OSAPI_GFX_REST` and redraws the bar
   so the title is plain again. The full `sh_repaint` it used to make is now
   the REFUSAL path only: no bank (a rect straddling two displays, or one
@@ -154529,6 +158948,36 @@ dragged 24 rows lower, where the panel runs off the screen. Skipping the
 restore fails both comparisons.
 
 **Resident +174 bytes, bss +3** on the build this section first shipped on.
+
+#### 81.98.2 The bank's bottom is the DISPLAY's, found by asking the save
+
+The first `sh_mbank` clamped the panel's bottom to `OSAPI_WM_DISPLAY`'s
+height less one. That height is LOCAL - the display's own rows - and the
+panel's rect is VIRTUAL, so the clamp was right only on display 0. In a
+Below layout display 1 starts at the primary's height: a Hercules primary
+over a VGA put SHEET's bar at y = 477 and its Data panel to 522, the clamp
+cut the bank at 479, and the close left rows 480-522 of the panel on the
+glass (the extended-desktop audit, 2026-11-27, L2). A VGA primary over a
+Hercules had the panel run three rows onto the Hercules, where no bank and
+no repaint of SHEET's window reaches.
+
+No cell answers where a display starts, and none is needed: `OSAPI_GFX_SAVE`
+already refuses a rect that leaves the display holding its top-left. So
+`sh_mbank` saves the whole panel first - the common case, one call - and
+only when that is refused finds the display's last row by asking the same
+question of a ONE-COLUMN rect from the panel's top, halving the interval
+(at most nine probes, each a column of bytes, on the refused path only).
+One more one-pixel probe asks whether the row under that one belongs to
+ANOTHER display. If it does, the panel is **shortened to the whole items
+that fit above the seam, with its frame closed under them**, and banked: it
+never draws onto the other display, and what it banked is all it drew. If it
+does not - the screen's end, or the dead zone beside a shorter monitor - the
+tail is drawn nowhere, so the panel stays whole and the bank stops at the
+last row, which is the old behaviour exactly (`tests/sheetmtail.py`'s
+dragged-down arm). kern_small's save does not refuse a rect past the screen,
+so there the first save succeeds clipped, as before. A refusal across a
+vertical seam (the column fits, the width does not) is the old repaint. The
+plane count is §5.3.1's.
 
 #### 81.98.1 What the VGA machine found
 
@@ -160250,7 +164699,7 @@ closed:
 |---|---|---|
 | a module calling resident code | every `SHOUT` (`call far [sh_v_*]`) and `CHFP` (`call far [ch_v_*]`): 1,170 + 18 sites in `CHART.OVL`, 336 in `MACRO.OVL` | the shim is `CHX` → **`ch_xthunk`** (`apps/os88chartovl.inc`) |
 | `MACRO.OVL` calling `CHART.OVL` | `CHOUT`, 17 sites: `call far [ch_ovfar]` straight across | `SHOUT ch_ovcall` — through resident code like any other call out |
-| a module calling a kernel slot that can claim | `WM_CREATE`/`SHOW`/`DESTROY` (raise caches), every `FILE_*` (sector cache, FAT window, mount): 30 sites in `CHART.OVL` (one of them `os88chart.inc`'s BMP export, `CH_FWRITE`), 9 in `MACRO.OVL` | **`SHK`**: a vector, a `CHX` shim and a two-instruction resident stub (`sh_k_*`) — one byte SHORTER a site than the far call it replaces |
+| a module calling a kernel slot that can claim | `WM_CREATE`/`SHOW`/`DESTROY` (raise caches), every `FILE_*` (sector cache, FAT window, mount): 30 sites in `CHART.OVL` (one of them `os88chart.inc`'s BMP export, `CH_FWRITE`), 9 in `MACRO.OVL`; and `KEYBOARD` (a HOLD loads `KEYBOARD.DRV`, §9.16.1): `os88kbd.inc`'s two sites in `CHART.OVL`, the Note box's CP850 (§83.7), through `OS88KBD_CALL` | **`SHK`**: a vector, a `CHX` shim and a two-instruction resident stub (`sh_k_*`) — one byte SHORTER a site than the far call it replaces |
 | `ES` = the module's own claim across a file call | `MACRO.OVL`'s text channels read into and write from its own tail (§81.91.1, `push cs / pop es`) | `SHK m2read` / `m2write`: the claim is PINNED for the call and declared again after (`sh_m2pin`/`sh_m2unpin`, §66.5.7.1's `np_dmov` pair), because `dsk_xfer` pins a destination per transfer and not the walk between them (§66.3 rule 5) |
 
 **`ch_xthunk` is `cc_ovthunk`'s shape done in place**, because no register
@@ -160276,7 +164725,8 @@ the loop. No `jmp far`/`call far` with an immediate segment exists in either
 module, and no resident code far-calls a vector. The slots a module still calls
 DIRECTLY are the ones that cannot reach `mem_claim`: the drawing and font
 slots, `SET_COLOR`, `WM_CONTENT`, `VIDEO`, `KEY_DOWN`, `WM_KEEPH`,
-`WM_ONWHEEL`, and `MEM_AVAIL` (which plans and moves nothing).
+`WM_ONWHEEL`, and `MEM_AVAIL` (which plans and moves nothing). `KEYBOARD` is
+NOT one of them: its HOLD loads a module (`mod_need`, which claims).
 
 **Declared after the read and the stamp check**, never before — the read
 holds `ES:BX` in the claim: `ch_ovneed` with `ch_ovreloc` (two stores,
@@ -160635,6 +165085,37 @@ wants the stipple keeps font_run. WireChat never disables its field.
 It is `OS88LINE_PENS`' shape (§83.5): each site a macro that is the call it
 replaced when nothing is defined, so every other package assembles
 byte-identical.
+
+### 83.7 CP850 text input and explicit glyph holds
+
+`apps/os88kbd.inc` provides `os88kbd_hold`, `os88kbd_release` and a bounded
+buffer probe. They preserve registers and pass failures as carry. Calls
+that can load the provider belong in task/key/file-load context, never in
+a paint routine. Holds are idempotent per instance (§9.16.1).
+A HOLD can load `KEYBOARD.DRV` and so claim, which may compact: an includer
+whose copy of the file sits in a movable module defines `OS88KBD_CALL`
+before the include to route the slot call through resident code, as SHEET's
+chart module does with `SHK keyboard` (§82.16.11). The default is the plain
+`call OSAPI_KEYBOARD`.
+
+`OS88LINE_CP850` opts a one-line field into extended native input; its
+absence retains the existing ASCII-only contract for addresses, filenames
+and other restricted fields. An opted-in field accepts 32..126 and
+128..255 after acquiring a glyph hold. DEL (127) stays a control byte.
+The multiline prose field accepts the same set by default; defining
+`OS88TEXT_ASCII` restores its ASCII-only input contract.
+
+Neither control guesses that another control's buffer is gone: a caller
+releasing an instance hold must first finish all its extended-text users.
+Instance teardown supplies the final release. Notepad uses these same
+holds for keyboard, file and clipboard input, preserves extended document
+bytes through line-ending normalization and save/reopen, and releases the
+hold on New when no remaining find/replace buffer needs extended glyphs.
+A paste only ACQUIRES: the selection it replaced is in the undo arena, and
+Undo can restore extended bytes no scan of the document would find.
+If extended file content cannot acquire the provider, the bytes remain
+preserved and the app reports that the keyboard module is needed; it
+never substitutes a different codepage or silently deletes those bytes.
 
 ## 84. Software floating point (`apps/os88fp.inc`)
 
@@ -163208,6 +167689,25 @@ machine does being none:
   and the overlay). It costs no image byte, the overlay's own `align 2`
   giving one back.
 
+#### 85.10.8 Two displays, two questions (2026-11-27)
+
+`tk_adapter` answered both questions off `OSAPI_FSX_CAPS`, the display the
+window's CENTRE is on. The first is the attract window's ink. The second is
+the raster Play would take. They are now asked separately:
+
+- **The ink** (`[tk_vidk]`) comes from `OSAPI_WM_DISPLAY`: the display the
+  window is drawn and sized for, which is the more restrictive one of a
+  straddle (§39.16.4.1).
+- **The raster** comes from `fsxw_pick` (§53.1.2.1): Mode X, CGA 320 or
+  Hercules, on the display the window is mostly on when it can, else the
+  first that can. `[tk_fsdisp]` is the bracket's CH.
+
+`tk_cmd_play` runs `tk_adapter` again before the bracket. `W_ONRESIZE`
+fires only when the restrictive display changes. A drag from a Hercules
+until the window's centre was on a VGA kept the Hercules raster, so Play
+opened on the VGA, was refused the Hercules mode, and did nothing. That is
+the case Pixelstein (§97.14.1) had.
+
 ## 86. AUDIO PLAYER — background music from a streamed WAV (`apps/audio/`)
 
 `AUDIO.O88`, "AUDIO PLAYER" in the header name field. Lightweight background
@@ -163648,6 +168148,12 @@ the region the player painted over its own Open dialog. The
 elapsed clock is derived from the free-running `verb 3` consumed count
 accumulated into a 32-bit `ap_played`, so it survives the counter's ~3–6 s
 wrap.
+
+**The bar's frame sets its own pen.** `apu_draw_time_full` framed the bar in
+whatever colour was current, and `ap_paint` (`W_PAINT`) does not set one, so
+a repaint the KERNEL drove - a drag across a display seam is one - framed it
+in the ground fill's white and the bar vanished until the next track (the
+extended-desktop audit, 2026-11-27). It sets black first.
 
 **The first paint can beat `wm_fit`**: the loader shows the window after the
 entry proc returns, so `OSAPI_WM_GEOM` / `OSAPI_WM_CONTENT` can answer CF=1
@@ -164505,7 +169011,9 @@ is what changes them: `[api_coldseg]`'s high byte (`XMEM.DRV` puts `.cold` in
 the HMA) and `[vid_kind]` (SYSTEM.CFG's adapter switch); the HMA pool's table
 (`ROMF_HTAB`) does not exist before `XMEM.DRV` either. So `hbm_ask` takes a
 mismatch there as **not yet** while `[hb_down]` = 1 (P1): no toast, nothing
-deleted, the image dropped, and P2 asks again and decides — a P1 that deleted
+deleted, the image dropped - and under `MOD_CACHE` evicted rather than kept
+(`hb_probe_x`, jggonz/os8088#370), so `COLDHMA.SYS` finds no module held
+(2.10.7) - and P2 asks again and decides — a P1 that deleted
 an HMA image would be silent data loss. `[hb_down]` is the window's armed
 button, which nothing reads until the Hibernate window opens and zeroes it,
 so it carries the state between the two calls for no resident byte: 0 before
@@ -175571,6 +180079,20 @@ there are `CSI_LIFT`'s, read at `cs_r_end` so the read cannot land between
 the erase and the fill; in the Cessna they are not. `--no-lift` (`cs_mapair`
 a bare `ret`) and a map with its transpose taken out both go red.
 
+### 88.17 Fly goes to the display that can, asked when it is pressed (2026-11-27)
+
+`cs_adapter` asks `fsxw_pick` (§53.1.2.1) for Mode X, CGA 320 or Hercules.
+The answer is the display the window is mostly on when it can set one of
+them, else the first display that can. `[cs_caps]`, `[cs_vidk]` (which picks
+the Mode row's two names and the 16-colour text hack's real-CGA offer) and
+`[cs_fsdisp]`, the bracket's CH, all describe that display.
+
+`cs_cmd_fly` runs `cs_adapter` again first. The answer used to be banked
+only in `W_ONRESIZE`, which fires on a change of the restrictive display. A
+window dragged from a Hercules until its centre was on a VGA flew into a
+bracket on the VGA, asked it for the Hercules mode, was refused, and did
+nothing. Tank (§85.10.8) and Pixelstein (§97.14.1) had the same case.
+
 ## 89. Pac-Man (`apps/pacman/pacman.asm`) — **RETIRED**
 
 > **THIS PACKAGE IS RETIRED AND SHIPS NOWHERE** (§20.16, `apps/RETIRED.txt`).
@@ -177595,6 +182117,22 @@ the card is up, because the card stands still until a key or a command takes
 it down. `os88_fullscreen` needs nothing: the frame changes, and §11.96's
 rect compare refuses a cache taken at the old one.
 
+### 91.2 The frame on another display (2026-11-27)
+
+`os88_main` picks the frame height from `os88_video()`, the primary's
+figures: 307 rows for every source row of the field, or 163 for alternate
+rows where the desktop cannot hold that. The extended-desktop audit (K3)
+dragged the window from a VGA onto a 200-row CGA. It kept 307 rows and lost
+the bottom of the maze.
+
+The window now declares a preference with `os88_wm_prefer()` (§11.100.1):
+226x307 on a VGA and a Hercules, 226x163 on a CGA. The kernel refits the
+frame at every landing on another kind of display. `pmc_layout` already
+picks every row or alternate rows off the live box at each frame, so the
+layout follows the frame. The floor (`os88_wm_minsize`) is the CGA's 163 on
+every display, because a floor of 307 would lift the CGA frame past the
+display.
+
 ## 92. THE WIRE — the online software library (`apps/thewire/thewire.asm`)
 
 The Wire is a window listing every program the project publishes, fetched
@@ -177731,7 +182269,7 @@ WC_PKGFMT with ITS OWN `PKG_FMT`, which needs nothing from the kernel: a
 running package's format IS the kernel's, or the loader would not have
 started it (§20.2.0). Higher greys both buttons with `Needs a newer os8088 -
 update the system disk`, lower with `Made for an older os8088`; a WC_NEEDW
-above `WIRE_LEVEL` (7) greys them with `Needs a newer Wire - update the
+above `WIRE_LEVEL` (8) greys them with `Needs a newer Wire - update the
 system disk`. 0 in either is a catalog from before the bytes and is not
 judged. **Every Wire released before these bytes reads none of them** - the
 reader never looked past +252 - so the bytes protect machines from the
@@ -177757,16 +182295,18 @@ disk beside its kernel, so `Needs a newer Wire - update the system disk` is
 the true sentence for it too. The rows are `WIRE_CELL_LEVELS` in
 `tools/os88wire.py`.
 
-**A new `PKG_FMT` starts a new generation, and `PKG_FMT` 13 has no rows yet.**
+**A new `PKG_FMT` starts a new generation, and `PKG_FMT` 13 has one row.**
 A row describes a RELEASED kernel at this format; every older package is
 fenced by WC_PKGFMT whatever its level. Kernel size pass 19's flag day moved
 `PKG_FMT` 10 -> 13 and renumbered the table (§20.3.4), so the rows that
 stood for v1.0.20261014 .. the level-6 Wire (levels 3 to 7, 0x046D ..
 0x04E9 in the pre-flag-day numbering) describe no kernel a format-13 package
-can meet, and `WIRE_CELL_LEVELS` is empty: the first release at 13 is the
-floor, and the release after it that first adds a cell adds the first row.
-`WIRE_LEVEL` stays 7 - it is also the reader's capability (the archive
-formats, §92.13.1), which the generation does not reset.
+can meet, and were dropped: the first release at 13 is the floor.
+v1.0.20261116 was that release (20261117 and 20261118 followed at the same
+format), its table ending at 0x023C, so `OSAPI_KEYBOARD` (§9.16), the first
+cell appended after it, cuts the first row: `(0x023C, 8)`. `WIRE_LEVEL` did
+not restart at 3 - it is also the reader's capability (the archive formats,
+§92.13.1), which the generation does not reset - so the row is level 8.
 
 **A DOOR cell needs no level.** A rare cell is an index into the kernel's
 door table (§20.3.4), and a kernel with no word for an index REFUSES it - CF
@@ -177779,10 +182319,11 @@ image carrying data spells `CD 81 FF` by chance.
 of the last release** (the rule the PKG_FMT 10 rows were cut by: two
 releases shared that format and both Wires were level 2, so one byte had to
 hold both back, and the older table decided).
-`WIRE_TABLE_END` (0x023C, the flag day's `osapi_table_end` with `OSAPI_FILE_FIND_SEQ` (§19.7.1.1),
+`WIRE_TABLE_END` (0x0244: the flag day's `osapi_table_end` with `OSAPI_FILE_FIND_SEQ` (§19.7.1.1),
 `OSAPI_MOUSE_REL` (§9.14) and `OSAPI_KEY_MAP` (§9.7.3) appended before any kernel at `PKG_FMT` 13 was released - a cell added to an UNRELEASED generation moves the
-end and cuts no row) is the end of the table the TOP level's kernel
-has. **A call at or past `WIRE_TABLE_END` is refused** by `--verify
+end and cuts no row - which made 0x023C, and then `OSAPI_KEYBOARD` (§9.16)
+appended after that table was released, which cut the level-8 row) is the
+end of the table the TOP level's kernel has. **A call at or past `WIRE_TABLE_END` is refused** by `--verify
 --pkgdir`, because no Wire in the field can be told about it: the release
 that first publishes such a package adds a row (the next level, its first
 cell), moves `WIRE_TABLE_END` to that kernel's `osapi_table_end`, and raises
@@ -178110,6 +182651,7 @@ File menu's items carry a `MENU_DIS` prefix from it.
 | `Made for an older os8088` | both: `WC_PKGFMT` is below it |
 | `Needs a newer Wire - update the system disk` | both: `WC_NEEDW` is above `WIRE_LEVEL` |
 | `Needs RAMDISK.DRV - use Add to Disk` | `WF_ARC`, Load only: no driver of the class answers `RDPV_IDENT` with `RD_SIG`, or it refuses `RDPV_STATE` (an older driver) |
+| `Needs an XMS RAM disk - use Add to Disk` | `WF_ARC` with `WF_DISK` (a version 2 tree, 92.13.1), Load only: `RDPV_STATE`'s location is not `RDL_XMS` |
 | `Needs NNNK free for a RAM disk` | `WF_ARC`, Load only: no store is mounted and `RDPV_STATE`'s largest possible store is under `WC_NEEDKB` rounded up to `RD_STEPKB` (92.14) |
 | `RAM disk needs NNNK more room` | `WF_ARC`, Load only: a store is mounted and its free KB is under `WC_NEEDKB` |
 
@@ -178448,13 +182990,23 @@ the cap for one kind of entry and changes nothing else.**
   archive that needs no big entry stays version 1 and every Wire in the
   field keeps reading it.
 - **The record carries `WF_DISK`** with `WF_ARC` and `WF_FLOPPY` (92.2), and
-  the writer derives it: a version 2 archive cannot go to a RAM disk, whose
-  largest file is `RD_FILEMAX` = 65,024 bytes (62.9), so Load Program greys
-  with `Needs its files on a disk - use Add to Disk` and Add to Disk is the
-  path. The predicate tests `WF_DISK` on an archive BEFORE the RAM disk
-  decision (92.7). A reader from before this section does not, and its Load
-  Program fetches the archive and refuses it at the header - the same
-  outcome, said later.
+  the writer derives it. It once meant "no RAM disk at all": a RAM disk file
+  stopped at `RD_FILEMAX` = 65,024 bytes. 62.9.10's 32-bit walk took that cap
+  away, so it now means **a RAM disk in extended memory only**. A store big
+  enough for a version 2 tree in conventional memory is heap its own program
+  then cannot start in - Borat Teaches Typing's 227KB, mounted on a 640KB
+  machine, would leave too little to run it - so `wr_ramck`, which the
+  predicate and the click both ask, requires `RDPV_STATE`'s location (AH) to
+  be `RDL_XMS` for a `WF_DISK` archive and otherwise greys Load Program with
+  `Needs an XMS RAM disk - use Add to Disk`. In XMS the store is bounded by
+  `RD_MAXKB` (16MB) and the machine's extended memory, and the usual room
+  reasons follow. The pieces land with `OSAPI_FILE_APPEND` on the RAM disk
+  exactly as on a floppy. **A Wire from before this rule greys Load Program
+  on every `WF_DISK` archive** (`Needs its files on a disk - use Add to
+  Disk`), which is the safe half of it, so the catalog needs no new level;
+  one from before this section refuses the archive at the header.
+  `tests/thewire.py` asserts the grey on its 360KB machine, and `--xms` (the
+  `thewirexms` row) runs a version 2 tree from an XMS store.
 
 **On the machine it is a third pause.** The worker stores a big entry's bytes
 into the claim exactly as it stores a small one's; when the claim is full and
@@ -178470,6 +183022,24 @@ before. Nothing else moves: one claim, one transfer, the status cell's
 `N of M files` counting entries and the `NNK of MMK` beside it the stream.
 A failure in any piece is `Could not write <name>` and leaves the pieces
 before it on the disk, which is 92.8's rule.
+
+**A piece is a whole number of the DESTINATION's clusters** (issue #381).
+An append is refused unless the file's size is a cluster multiple (18.4.7.3),
+so every piece but the last must leave the file on a cluster boundary. The
+claim's 64,512 bytes are 63 KB: a multiple of a floppy's 512-byte and 1KB
+clusters and of nothing larger, so on a hard disk - 2KB to 32KB clusters
+(52.3) - the first piece landed and the second was refused, leaving a 63KB
+file and `Could not write <name>`. So `wr_arcbase`, standing in `home` on
+the volume the tree is going to, asks `OSAPI_FILE_DFREE` for its sectors per
+cluster on a version 2 archive (the only kind with a piece; one FAT count,
+~105 ms on a 20MB disk at 4.77MHz, once a tree) and keeps **`[wr_apmax]`**,
+the claim rounded DOWN to that cluster: 64,512 on a floppy, 63,488 on 2KB
+clusters, 32,768 on 32KB ones. `wr_aentck` and `wr_anext` size a piece by it;
+`[wr_dmax]` is still the claim and still what an ordinary entry must fit. A
+refused `DFREE`, or a cluster larger than the claim (none: the kernel's
+clusters stop at 32KB), keeps the claim whole - today's behaviour, and the
+append says so. `tests/thewire.py` writes onto a 2KB-cluster data disk so
+that assertion 13 crosses a piece boundary that is not a 63KB one.
 
 **What it costs**: 182 bytes of image and 7 of bss in `THEWIRE.O88` - the
 image 11,521 -> **11,703** of the 12,288 ceiling (92.11), 585 to spare - and
@@ -178527,7 +183097,7 @@ second time by name from the RAM disk's Disk window with the Wire still open,
 it comes up again. Loading `CPMTOOLS` after it wants a store the core's mount
 did not size for, and says so with the figure (`RAM disk needs NNNK more
 room`) — the RAM disk's page sets a larger one first, or Add to Disk takes it
-to a floppy. `RD_MAXENT` is 96 rows and `RD_FILEMAX` 63KB; the core is 39
+to a floppy. `RD_MAXENT` is 96 rows; the core is 39
 entries in 42 rows with its three folders, and its largest file is the
 package. On a 286 with XMS the store is
 above 1MB and none of this is tight.
@@ -185619,7 +190189,7 @@ every paint:
 | `[con_topy]` | **0**: §96.32's band origin is the text's origin, where Telnet's is the window's and its own chrome is above |
 | `[con_vcols]`/`[con_vrows]` | `[dos_concols]`/`[dos_conrows]` |
 | `[con_vtop]` | **`[con_cy] + 1 - [con_vrows]`, floored at 0** — the window FOLLOWS THE CURSOR (§96.33.8). It was `CON_ROWS - [con_vrows]`, the bottom of the buffer, which is the same number only once the console has filled and is a blank screen before that |
-| `[con_mono]` | `OSAPI_VIDEO`'s `DH`, asked here and not at launch (§11.96.12) |
+| `[con_mono]` | `OSAPI_WM_DISPLAY`'s `DH` for `[dos_win]`, asked here and not at launch (§11.96.12) - the WINDOW's display, since `OSAPI_VIDEO` is the primary's (§39.16.4; it was, until the extended-desktop audit of 2026-11-27) |
 
 **`con_open` is called once, from the entry proc**, and it is not optional: the
 loader zeroes bss (§21 step 5), so an unopened console has attribute 0 — black
@@ -189420,8 +193990,8 @@ to unload it.
 A DOS program that wants the Sound Blaster wants to program it **itself** —
 reset the DSP, set its own IRQ and DMA, own the card completely — and
 `SOUND.DRV` is in the way of that three separate ways: it owns an IRQ vector,
-it owns DMA channel 1, and **its refill worker is `TF_SERVICE`, so it keeps
-running inside the bracket by design** (§53.2) and can feed the DSP while the
+it owns its selected DMA channel (1, or ESS 3 under §34.5.8), and **its refill
+worker is `TF_SERVICE`, so it keeps running inside the bracket by design** (§53.2) and can feed the DSP while the
 DOS program is resetting it.
 
 §51.11 is the door. `dos_drv_take` calls it on the way in and `dos_drv_back`
@@ -191025,7 +195595,10 @@ A driver about to be unloaded is the **last thing that knows where its
 hardware is**, so the suspend asks each one before it goes: `DRVV_HWINFO`,
 no inputs, `CF=0` with three class-defined words or `CF=1` for a driver with
 nothing to say. For `DRVC_SOUND` they are the DSP base port, `(IRQ | DMA<<8)`
-and the DSP version — which is what a `BLASTER=` is made of.
+and the DSP version — which is what a `BLASTER=` is made of. `SOUND.DRV` also
+answers `CF=1` for an ESS whose DMA route §34.5.8 refused: there is no channel
+the card could be named on, and a `D` that is not the card's would send a DOS
+program's own DMA to a line nothing drives.
 
 The records land in the **caller's** buffer (`ES:DI`, hence an X cell), one
 `DQ_SIZE` record per driver that answered, and `CX` counts them. A driver that
@@ -191034,11 +195607,13 @@ the number of drivers that went — the bitmap of classes the first body also
 answered in `AX` is withdrawn, its one reader having stored it in a word
 nothing read back. `DQ_MAXREC` is published in `os88api.inc` so a
 caller can size that buffer without mirroring the kernel's own `DRV_MAX`.
-It is 12: kern_emu has twelve rows (CD-ROM, HTTP, VESA and §125's
-`PCIETHER.DRV`), kern_big and kern_mega eleven, and kern_small four. VESA is
-kept by the suspend sweep (§120.4) and `DRVC_NET` is never suspended
-(§96.23.6), so neither of the two rows that widened it adds a record to an
-older caller's buffer.
+It is 13, the maximum `kern_emu` table size with the optional VESA and §125
+`PCIETHER.DRV` rows and the appended PC1 mouse row; `kern_big` and `kern_mega`
+can have 12 rows, and `kern_small` has four. The PC1 row does not implement
+`DRVV_HWINFO` today, but the public buffer bound follows the table maximum so
+a later driver implementation cannot overrun a caller's buffer. VESA is kept
+by the suspend sweep (§120.4) and `DRVC_NET` is never suspended (§96.23.6), so
+those rows do not add records to an older caller's buffer.
 The kernel asserts `DRV_MAX <= DQ_MAXREC` at assembly time, because a row
 added here without widening the SDK
 would write past the end of somebody's buffer.
@@ -191062,8 +195637,8 @@ BLASTER=A220 D1 T1
 ```
 
 Every field of that is the wreckage of a failed scan rather than a reading of
-any hardware: `A220` is the retry's leftover, `D1` is the constant this driver
-always reports, no `I` appears because `sbl_irq` is still `sbl_state_init`'s
+any hardware: `A220` is the retry's leftover, `D1` is the channel this driver
+reported for every card until §34.5.8, no `I` appears because `sbl_irq` is still `sbl_state_init`'s
 `0FFh`, and `T1` is a DSP major version of **zero** — a number no DSP that ever
 answered `E1h` could produce. The fix is one store on `.no`; `sbl_state_init`
 cannot cover it, running *before* the probe rather than after it.
@@ -191073,7 +195648,9 @@ writing down. They differ on `sbl_attach`'s `.nomem` arm — a card that really
 is in the machine, found and version-gated, whose 12KB page-safe DMA claim the
 heap refused. Our driver cannot stream from it; a DOS program with the whole
 machine can, and does its own DMA. `BLASTER=` describes the **hardware**, so a
-card we could not use is still a card to name.
+card we could not use is still a card to name. The one exception is a card
+whose DMA is the reason it cannot be used (§34.5.8's refused ESS route): its
+hardware has no `D` to describe, so it is not named at all.
 
 #### 51.11.3 One cell, three verbs, and what it costs
 
@@ -195144,7 +199721,9 @@ does.** `dskw_clok` — is `AX` a cluster that could exist — sits in the middl
 of the pipeline because it was once rmtree's alone, and ten places ask it now,
 `dskw_rmdir` among them. And **`dskw_isempty` is LIVE**: it is what
 `dskw_rmdir` calls to refuse a populated directory, which is exactly what
-`AH=3Ah` is. `DSKW_RT_MAX` comes out of the band too — it emits nothing, and
+`AH=3Ah` is (since kernel size pass 21 its scan is written into
+`dskw_rmbody_n83`, its one caller, and the name is the pop tail drvvol.inc
+shares). `DSKW_RT_MAX` comes out of the band too — it emits nothing, and
 `dskw_append`'s own chain walk bounds itself with it.
 
 **A static call-graph walk got `dskw_isempty` WRONG**, calling it dead, and a
@@ -203184,6 +207763,23 @@ spare) is not reached. The eager run is **112 unpacked sectors of 128**
 (111 after wave 4), `PXSTEIN.O88` **48,847 bytes packed** of the 57,344
 the recipe allows (48,335 after wave 4). The kernel is unchanged. *Wave 6's
 figures are 97.15's: part 0 59,378, the run 116, the file 50,476.*
+
+#### 97.14.1 The Mode row describes the full-screen target (2026-11-27)
+
+The Mode menu and Full Screen follow §53.1.2.1. `px_adapter` asks
+`fsxw_pick` for Mode X, CGA 320 or Hercules: the display the window is mostly
+on when it has one of them, else the first display that does. The two Mode
+items name that display's modes, and `[px_fsdisp]` is the CH that
+`px_go_fsx` hands `OSAPI_FSX_RUN`. The Colour item still asks
+`OSAPI_WM_DISPLAY`, the restrictive display, because it is about the window.
+
+The audit's case was a VGA-and-Hercules desktop with the window dragged from
+the Hercules until its centre was on the VGA. The restrictive display stayed
+the Hercules, so no `W_ONRESIZE` came. The Mode row still said Hercules, and
+Full Screen opened on the VGA, asked it for the Hercules mode, was refused,
+and did nothing. Now `px_adapter` runs at the top of `px_go_fsx` and in the
+worker's `px_back_ck` between frames, as well as in the notice, so the row
+and the bracket agree with the window as it stands.
 
 ### 97.15 What shipped: the final frame table, the machines, the price of wave 6
 
@@ -214948,7 +219544,11 @@ that holds a `00-VIDS.TXT` - `herc/`, `cga/` and `vga/`, the owner's - as
   `OS8088.V88` in `MEDIA/` because the apps disk carries them. **No
   SETTING in its SYSTEM.CFG**: the disk boots on the defaults, the sound
   card mounted where there is one, and a machine's settings stay its
-  owner's. The file is there for the desktop alone (below).
+  owner's. The file is there for the desktop alone (below). **One
+  exception, the owner's (2026-11-16): the CGA disk leaves the Browser
+  off**, and its `BROWSER.HTM` with it. Wire Arena and Browser 1.7 put the
+  derived install 10 clusters past the ST11R volume, and the 5150 that
+  disk is for has no network card.
 - **A shortcut on the desktop for the guide and every demo video**
   (2026-11-09, the owner's layout): `tools/os88deskcfg.py` writes a
   SYSTEM.CFG that is 26.8.6's trailer behind a settings head carrying ONE
@@ -216436,6 +221036,16 @@ exclusive bracket; Escape/Alt+Enter restores the desktop with the game paused.
 VGA selects FSXM_MODEX (320x240); CGA selects FSXM_CGA320 (320x200), black
 background and bright green/red/yellow palette 0 (3D9h=10h). VGA retains
 blue/red/yellow. Unsupported adapters refuse fullscreen with an explanation.
+**The display that plays is asked, not assumed** (§53.1.2): the window's own
+first, then - refused there - each display of an extended desktop in turn,
+`OSAPI_FSX_CAPS` with BX = 1, 2, ... until it says there is none, the first
+offering Mode X or CGA 320 being `[dm_fsdisp]` and the bracket opening on it
+with `OSAPI_FSX_RUN` CH = n. So a window on the Hercules of a Hercules + CGA
+or Hercules + VGA pair plays on the colour card, the window staying where it
+is, and the splash's play label says Enter rather than VGA/CGA. The walk is
+the same `dm_playdisp` the splash's label and the Enter key both ask, at
+every paint and every press, so a window dragged between displays is asked
+again. A lone Hercules still refuses: BX = 1 is that card and BX = 2 is none.
 Original artwork uses offline converted native pixels: 16x12 VGA cells and
 16x10 CGA cells. Cells are horizontally doubled, so VGA batches dirty cells in two passes,
 each writing one stored plane to a plane pair (map masks 3 and 0Ch); cells
@@ -216658,6 +221268,16 @@ banks and scenes (`n_loadgfx`/`n_dropgfx`, `op_fetch` and `op_drop`), and the
 13 KB PCM ring (`n_audio_open`/`n_audio_close`), D while the card is armed on
 it and freed with the bracket. +38 bytes of image. `pkgmove-1942` is the
 gate.
+
+#### 101.2.2 The game plays on a display that can (2026-11-27)
+
+`n_launch` asks `fsxw_pick` (§53.1.2.1) for Mode X or CGA 320. The target
+is the display the window is mostly on when it has one of them, else the
+first display that does. It banks that display's kind (`[n_fskind]`, which
+picks Mode X on a VGA and CGA 320 elsewhere inside the bracket) and its
+display (`[n_fsdisp]`, the bracket's CH). A window on a Hercules beside a
+CGA or a VGA plays on the colour card, as DrMarco does. A lone Hercules
+still refuses.
 
 ### 101.3 Gameplay and validation
 
@@ -218203,6 +222823,21 @@ and an edge rider are interpreted. The Hercules's skip lists are not built: an e
 writes all 200 lines (~19.2k clocks; 18.9k a two-opponent frame, 9% of it), because the shear's pitch is 45
 columns and its row step 4 lines, so the plan's precomputed "plain over plain" lists (pitch 40, step 1
 line) do not apply and would have to be compiled for the (45, 4) pair.
+
+#### 102.7.7 The race plays on a display that can (2026-11-27)
+
+`xb_frontpick` decides where the race plays, following §53.1.2.1. It asks
+the display the window is mostly on first. If that one cannot play, it asks
+each display in turn with `OSAPI_FSX_CAPS` BX = 1, 2, ... (DrMarco's walk).
+The predicate is unchanged: a VGA with 0Dh, a real CGA with 320x200x4, a
+Hercules. An EGA alone is not playable.
+
+`[xb_fskind]` is the kind `xb_fullscreen` sets its mode for, read instead of
+asking again inside the bracket. `[xb_fsdisp]` is the CH that `xb_launch`
+hands `OSAPI_FSX_RUN`. A window on the EGA or MDA of a two-display machine
+plays on the other card. The splash says Enter there rather than the EGA's
+sentence. The walk is not `fsxw_pick`, because its predicate is per kind:
+an EGA offers CGA 320 and is still refused.
 
 ### 102.8 Polish, the four geometries, the low-memory refusal (wave 7)
 
@@ -221171,8 +225806,14 @@ between 0/1 and 2/3, and the four bytes are the planes (`OSAPI_GFX_BLITP`,
 DI bit 14 set so an armed clip is walked); when BLITP refuses (CF), the lanes
 are made packed pairs through a 256-byte table and go to `OSAPI_GFX_BLIT4`
 instead; on 1bpp, eight pixels a byte straight to `OSAPI_GFX_BLIT1`. The
-image's left edge is always on the byte grid: the canvas starts on it (the
-tool column is 32 pixels) and the horizontal pan moves in steps of 8. At
+image's left edge is always on the byte grid: the horizontal pan moves in
+steps of 8 and the picture's left is rounded UP onto the SCREEN's grid
+(`px_vclamp`) - the canvas starts 32 pixels into the content, which is on
+the grid only when the window is. A window that landed at an odd x (an
+extended desktop's landing, the extended-desktop audit's PX1, 2026-11-27)
+put the canvas off it, and the composer's first column (`x & ~7`) then
+lay LEFT of the picture: a negative first sample, the picture wrapped round
+or noise. The up-to-7-pixel gap the rounding leaves is the canvas ground. At
 exactly one master pixel a screen pixel (a picture at 100%) the DDA is left
 out of the loop and CX counts the groups. **What it costs on an 8088**
 (106.17): on VGA, 137 cycles a pixel zoomed in (the DDA) and 116 at 100%,
@@ -221480,8 +226121,10 @@ Makefile's guard that `pixel.asm`'s `PXA_*` numbers and widths are the art's.
 **They are PART 9 of `PIXEL.O88`** - `OP_ASSET|OP_COMP|OP_LAZY`, the last
 row of the table (106.5), 27,648 bytes packed to 5,529 - fetched at entry,
 after the window is made so a failed entry holds no claim, into a claim of
-its own, **only on a colour primary**: a Hercules or a CGA machine never
-reads a byte of it. PiXEL's master is **sized from the heap** (106.8), and
+its own, **only when a display is colour** - any display, walked with
+`OSAPI_FSX_CAPS` (BX = 1, 2, ...), not `OSAPI_VIDEO`'s primary: on an
+extended desktop the window can be dragged to the colour card whatever the
+primary is. A Hercules or a CGA machine never reads a byte of it. PiXEL's master is **sized from the heap** (106.8), and
 a 27 KB claim can be the difference between 1/1 and 1/2, so nothing is read,
 and every button is the code-drawn bevel, unless the heap has **256 KB**
 (`PXA_MINFREE`) free beside the pictures: `px_artload` asks `op_lazyok`
@@ -225375,6 +230018,26 @@ Rejected, with ISOTRON-PLAN 8.1's reasons: 13h, Mode X and 12h on the VGA,
 C160 and 640 x 200 composite on the CGA, and direct planar writes on the
 EGA's own desktop mode (ISOTRON-PLAN 18 item 3, an owner's decision).
 
+##### 108.12.1.1 …on the display that can, when the window's cannot (2026-11-27)
+
+The display is the full-screen target of §53.1.2.1, not only the window's.
+`it_fs_pick` asks `fsxw_pick` for 0Dh, CGA 320 or Hercules: the display the
+window is mostly on when it can set its kind's mode, else the first display
+that can. Then it picks the table row above for that display's kind.
+`[it_fsdisp]` is the CH `it_fs_go` hands `OSAPI_FSX_RUN`. "Full Screen (no
+mode)" now means no display on the machine has one.
+
+`it_fs_go` stores the surface in `[it_fsk]` before the bracket opens, and
+`it_fs_setup` reads it rather than asking again. Inside a bracket on another
+display, the machine has collapsed onto that display (§39.18.3). An EGA's
+same-mode row needs CH = 0, so an EGA reached by the walk is set to CGA 320
+like a CGA.
+
+**Colours stays the window's.** It greys while the window's own picture is
+mono. A straddling window draws for its more restrictive display
+(§39.16.4.1), so it is greyed on a straddle that touches a Hercules. C
+still changes the look inside a colour bracket.
+
 #### 108.12.2 The looks
 
 **CGA**, an id's ink at an even x / an odd x (palette 1: 0 black, 1 cyan,
@@ -229113,10 +233776,21 @@ repaints, once, before the place is saved. **The layout is the PRIMARY's**
 (`OSAPI_VIDEO`'s height, chosen once at `stik_load`), so a face dropped on a
 shorter second display - a MID face on a 200-row CGA beside a Hercules, a
 TALL one on a 348-row Hercules beside a VGA - may not fit it at any `y`:
-the re-fit then lifts it to the menu bar ONCE and leaves it, because it
-moves a frame only UP. Without that rule it was hidden and shown again
+the re-fit then lifts it to that display's top ONCE and leaves it, because
+it moves a frame only UP. Without that rule it was hidden and shown again
 every beat, forever. `deskdrag`'s H leg drops the
 probe to a bottom at 544 on a 480-row screen and reads it back at 480.
+
+**Every one of these compares in the display's OWN place** (`stik_dbox`):
+`W_X`/`W_Y` are virtual, so the bottom it is held above is the display's
+`OSAPI_WM_DORIGIN` y plus its `OSAPI_WM_DISPLAY` height, its right edge the
+origin's x plus the width, and its top the menu bar's foot on the primary
+and the display's own first row anywhere else (§39.16.4.3). The beat's
+re-fit, the restore at launch and `stik_resize` all ask it. Before, they
+compared a virtual `y` with display 1's LOCAL height, so a calendar dropped
+at y = 330 on the VGA under a Hercules (Below) was lifted to 238 at the next
+beat, and a size change on the Right layout's second display threw the
+widget back onto the primary (the extended-desktop audit's L1).
 
 **The state file's place is the FACE's origin** (header +3 bit 1,
 `STIK_HF_CONT`, §110.5): a v1 file holds a titled frame, so its face is
@@ -229223,12 +233897,20 @@ resident was added), and a write that touched no `STIKAPPS\` - a
 Sticky App's own `SYSTEM.CFG` registration, a saved document - costs one
 ordinary scan on the next press, which is every press's cost before this.
 An 8-bit generation that wraps by exactly 256 writes between two presses is
-read as unchanged; the list is then merely stale, below.
+read as unchanged; the list is then merely stale, below. **A walk that ends
+on a failed read is not kept**: `dsk_find_x` answering anything but
+`FERR_NOENT` - a directory sector that did not read - leaves a SHORT list,
+so `stm_scanvol` clears `stm_kok` (set when the scan starts) and the next
+press scans again, as every press did before the kept scan (+11 bytes of
+the module image, nothing resident).
 
 **What does NOT re-scan, and is the ACTION's to find**: a floppy SWAPPED in
 `A:` (a 5150 has no change line, and asking the drive is the disk access
 this removes), a write the OS never made (a raw `int 13h` from a DOS
-program, a host editing a mounted image). The list then shows what the last
+program, a host editing a mounted image), a fixed disk mounted or lost since
+the scan with no write between (`HDD.DRV` loaded from the Control Panel
+lists its `C:\STIKAPPS` once the panel's own `SYSTEM.CFG` write has moved a
+generation). The list then shows what the last
 scan saw, and a pick re-walks the disk as it always did: `Add` stands in the
 entry's volume's `STIKAPPS\` by name (`stm_gohome`'s `dsk_goto`, whose mount
 reads the boot sector and so sees the other disk) and its refusals are
@@ -229623,7 +234305,13 @@ the name (`np_arg`), so Ctrl+S writes back to the note.
   blue (`CLCYAN`) or white. A 1bpp adapter does not read the pen, so the
   papers are white there, and **the Color menu greys every item `(color
   screen)`** (§47), as it does with no note. The pen is reset after the pad's
-  slabs so the include's tag is drawn in the default one.
+  slabs so the include's tag is drawn in the default one. **"1bpp" is the
+  PAD's display** (`sn_monoask`: `OSAPI_WM_DISPLAY`, §39.16.4), asked at every
+  beat - the menu said again when the answer changes - and at every pick, so
+  a pad dragged onto the mono card of an extended desktop greys the menu
+  there and a pad on the colour one offers it, whichever card is primary
+  (the extended-desktop audit of 2026-11-27 found it decided once, from
+  `OSAPI_VIDEO`).
 
 **A press on the pad** acts only on its controls - `+`, the arrow, `<`, `>`
 and a box; the rest of the card only hands the widget the bar, as the
@@ -229755,7 +234443,8 @@ other Sticky App **byte for byte** what it was (measured: `deskcal.bin` and
 - **`stik_resize`** (SI = the window, the lock held): the package changed
   something its size depends on. A frame of the same size is one
   `stik_redraw`; another size is HIDDEN, re-sized from its top-left (kept on
-  its display and on the byte grid) and SHOWN - there is no move cell, and the
+  its display - in that display's own place, `stik_dbox`, §110.5's re-fit -
+  and on the byte grid) and SHOWN - there is no move cell, and the
   kernel's Arrange does the same (§110.12.4) - and a widget that owned the bar
   takes it back with `OSAPI_WM_FRONT`, which on a desk window activates and
   raises nothing (§11.103.4). The titled fallback goes through
@@ -229786,7 +234475,13 @@ frame grows for them and shrinks back after.
 
 A dial is as tall as it is wide **to the eye**: its rows are its width times
 the screen's aspect (`[dk_ys]`, 256 on VGA's square pixels, 186 on EGA, 165 on
-Hercules, 107 on CGA), so every circle stays round on every adapter. A
+Hercules, 107 on CGA), so every circle stays round on every adapter. The
+aspect is the display the clock is ON (`OSAPI_WM_DISPLAY`, §39.16.4), asked
+again every beat: dropped on a display of another aspect, the clock is laid
+out again for it at the next beat (`dk_relay`, `stik_resize`, which keeps it
+on that display, §110.5). It was the primary's, asked once at launch, so a
+clock on the CGA beside a Hercules drew the Hercules' ellipse, 1.5 times too
+tall on the CGA's glass (the extended-desktop audit, 2026-11-27). A
 digital face's height is its own share of its width (`dk_fhr`: the Casios
 0.66, Mono Digital 0.53, the LEDs 0.5, the flip clock 0.47).
 
@@ -232277,7 +236972,7 @@ discovering them at publication:
 
 | limit | value | what the converter does |
 |---|---:|---|
-| the largest single file, `WIRE_FILEMAX` (§92.13) — and `RD_FILEMAX` = 65,024 one device along (§62.9.10), because every offset inside a RAM-disk file is a word | **64,512** | **refuses to write a band over it.** A bank that would exceed it — a 4bpp VGASPEC picture at 76,800 bytes, or any future style — is written as **numbered parts**, and the package reads them in sequence into ONE claim with one `os88_file_read_seg` per part at successive 512-aligned offsets. Each part is 512-padded, so the next part's base is aligned by construction |
+| the largest single file, `WIRE_FILEMAX` (§92.13) — which was also `RD_FILEMAX` = 65,024 one device along (§62.9.10) until the RAM disk's walk went 32-bit | **64,512** | **refuses to write a band over it.** A bank that would exceed it — a 4bpp VGASPEC picture at 76,800 bytes, or any future style — is written as **numbered parts**, and the package reads them in sequence into ONE claim with one `os88_file_read_seg` per part at successive 512-aligned offsets. Each part is 512-padded, so the next part's base is aligned by construction |
 | directory rows over the whole RAM-disk volume, `RD_MAXENT` (§62.9.10) | 96 | keeps the folder **under about 90 files**. The 80 level records are grouped **eight to a file**, the way the DOS `LEVELxxx.DAT` files already do, and there is one band per style bank — so the folder is about 30 to 40 files with the package, the overlay and the manifests in it |
 | the whole archive, `WIRE_ARCMAX` (§92.13) — the first size refused | 1,048,575 | the full set is ~836KB of converted data plus the package and the overlay, which fits with room. The converter prints the archive total beside its per-geometry cluster manifests |
 | every name | uppercase 8.3, `[A-Z0-9_-]` | the band, part and manifest names are generated in that alphabet, not derived from the level titles |
@@ -234397,6 +239092,24 @@ rather than a greyed control:
   them, which is what leaves the letter free for §11.2.1's fullscreen door.
 - **Custom / Lemmini level loading, the level finder, and any level editor.**
 
+#### 116.8.1 The Mode row describes the full-screen target (2026-11-27)
+
+The Mode row and Play follow §53.1.2.1. `lem_probe_mode` asks
+`os88_fsx_pick()` for 320x200x16, CGA 320 or Hercules: the display the
+launcher is mostly on when it can set one of them, else the first display
+that can. `lem_vidkind` and `lem_caps` are that display's, so the row's
+caption, the second screen's mode (`ovl_scr_id`) and the bracket's mouse map
+all describe it. `lem_fsdisp` is the display `os88_fsx_run()` is handed.
+
+The audit (K6) had the launcher straddling a Hercules and a VGA with its
+centre on the VGA. No `W_ONRESIZE` came, because the restrictive display was
+still the Hercules. The row said "Hercules 720x348", the bracket opened on
+the VGA, was asked for the Hercules mode and refused, and Play did nothing.
+So the probe now also runs before every Play and in every `W_PAINT`
+(`lem_reprobe`, which lays the window out again only when the answer
+changed). A drop repaints the window, so the row is right when it is next
+seen.
+
 ### 116.9 The names, and the four disks
 
 | | |
@@ -236223,7 +240936,9 @@ being the image's. The retired form is **+229 bytes of image** (5,679 ->
 `sc_fload`) and **+251** and 4 of bss for the second question (18,175;
 23,944 -> 23,948). §118.8.3's two more kinds of file are **+116 bytes of
 image** (6,176; 5,085 packed) and System Check **+93** (18,268), the kernel
-still byte-identical.
+still byte-identical. Driver size pass 2 found it at 6,294 (5,280 packed) and
+left it at **6,241 (5,239)** - kern_emu 6,230, kern_mega 6,239 - with every
+transfer of a run the same call in the same place (docs/plans/completed/dsp2/hdd.md).
 
 **What a run costs, measured on MartyPC's 4.77MHz 5150 with a 360KB floppy**
 (`tests/fsckdisk.py`): *Check the disk* is 5 seconds; *Check and repair*
@@ -236383,6 +241098,12 @@ an ATAPI device answers 256 words, of which word 0 must say ATAPI (bits
 15-14 = 10b) and a CD-ROM (bits 12-8 = 5). Bits 1-0 give the packet length:
 12 bytes, or 16. Words 27-46 are the model string, kept for `CDV_DRIVE`.
 **The first CD-ROM found is the drive**; a second is not used (§119.8).
+**The probe is the last thing in the image and attach gives it back**
+(`DRV_H_KEEP`, §51.1.3; driver size pass 2): it runs once, after every cell
+of the driver's state, and its bytes take the loaded claim from 17 of the
+heap's 512-byte granules to 16. A second `DRVV_ATTACH` into the same image is
+refused `DRVE_TWICE` by a test of the drive's base, a cell before the offset,
+so nothing reaches the probe again.
 
 **The transport** (`cd_packet`): wait for BSY and DRQ clear, select the
 device, write the byte-count limit (8000h) and `PACKET` (A0h), wait for DRQ,
@@ -236967,7 +241688,10 @@ fourth byte of the `VM` record** (ver 3, 4 bytes: kind, `[vid_dmode]`,
 (`kernel/vxabi.inc`'s `VXC_*`): 0 is Auto; else bit 7 set, bits 0-1 the
 width (640, 720, 800, 1024), bits 2-3 the height (400, 480, 600, 768), bit 4
 the depth (clear 8, set 16; a 15bpp mode answers for 16). The attach takes
-it in CL and picks the offered mode matching all three, falling back to Auto
+it in CL and picks the offered mode matching all three - the DEEPEST of them
+when a 15bpp and a 16bpp record share the class, ties to the first (`vx_find`,
+since §135.9.1: before it the first answered, so no class reached QEMU's 0111h
+and `VXV_NEXT` cycled 0110h/0111h for ever) - falling back to Auto
 when none does — a settings disk carried to a card without that mode gets the
 best that card has, never a refusal (the §39.11.3 safety story, one byte
 along). `VXV_PICK` (CL = a class) chooses again at run time, and `VXV_NEXT`
@@ -237115,7 +241839,10 @@ Then one private verb, `VXV_INIT` (0x40), hands the driver `vx_blk` in DX:SI
 state that already exists (`vid_tab` row 4, `gfx_color`, `vga_xorm`,
 `vga_pn`, `gfx_sub_st`, `font_seg`, `wm_clip_r0`, `wm_clip_cm`, `cur_tabp`,
 `cur_hx`, `cur_drawn_x`, the `ico_*` cells, `vid_kind`, `gfx_pat`, `vx_ep`
-itself, and the two kernel addresses `vx_kret` and `vx_null`). The driver
+itself, the two kernel addresses `vx_kret` and `vx_null`, and `font_last`
+with `font_span` - §6.7's LIVE glyph bounds, `VXB_FONTLIM`, which
+`VX_FONTRUN` reads with the table it bounds; until `VX_ABI_VER` 6 the run
+tested the constant 126 and drew every CP850 code as a blank cell). The driver
 banks the kernel's segment (ES) and COPIES the pointers, and **fills
 `vid_tab` row 4** (`vid_vxrow`, which is that row where the table is
 resident and the one resident row where it is not, §39.2) from the chosen
@@ -237395,6 +242122,16 @@ depth blit went 7.9 → 3.4 ms, the fill's rate to within 10%, and the
 sixteen-colour `OSAPI_GFX_BLIT4` of the same rows is 5.3x it, which is
 what §120.7 buys a package. PERFORMANCE.md Part 5 carries the rows.
 
+**The text run puts a glyph row down in one pass** (driver size pass 2):
+`VX_FONTRUN` wrote every pixel through `vx_px` - a call, the depth test and
+the window-edge test a pixel, and at 16bpp the RGB word looked up each time.
+A row whose eight pixels end short of the window's last byte (DI + 8, or
++ 16, does not carry - so no edge test would have fired) is now one
+`stosb`/`stosw` loop with the run's two pixel values looked up once; a row
+that reaches the edge keeps the per-pixel loop, so every window switch
+happens where it did. Counted in a unicorn model of a banked VBE, not timed:
+the same pixels and the same `4F05h` calls in 55% of the instructions.
+
 ### 120.9 Testing
 
 QEMU's standard VGA carries a VBE 2.0/3.0 BIOS, so `-vga std` — the default
@@ -237413,8 +242150,11 @@ sixteen back off the glass (white is white, black is black). `tests/vesacp.py`
 (S4) drives the Display page: the VESA row at the four-row pitch, two clicks
 on it cycling the class 0 → 128 → 132 with the label changing and a longer
 label's tail erased, then Set Primary landing on 640x480x8 with `vx_class`
-0x84 and a 640x480 screendump. All three are soak rows (QEMU by name,
-CLAUDE.md's closed list). The resident hook is measured by
+0x84 and a 640x480 screendump. `tests/vesakbd.py` types n-tilde into the
+Keyboard page's sample under Spanish (Spain) and reads its eight authored
+rows back off the glass - §6.7's CP850 face through `VX_FONTRUN`, which
+drew every code past 126 as a blank cell until `VXB_FONTLIM`. All four are
+soak rows (QEMU by name, CLAUDE.md's closed list). The resident hook is measured by
 `tests/unit/t_buildmatrix.py`'s `novidext` row, and `t_vidext.py` keeps the
 selector inventory of §120.3.1 honest. The fullscreen round trip is S8's
 driving pass, not a row of its own: `fsx_capstab`'s VESA row is VGA's and
@@ -237424,6 +242164,56 @@ Bochs's vgabios offers nothing above 800x600, so Auto lands on 0114h there,
 and `tests/vesa.py`'s `px` re-expands a 565 pixel QEMU's way because Bochs's
 display fills the low bits with ones. `vesablitd` is not ported: its
 picture disk carries the shipped PiXEL, and kern_mega runs PiXEL's arm.
+
+### 120.10 Mode information for a mode changer - `VXV_INFO`
+
+The wide Control Panel's mode table (§135.9) needs every offered mode's
+geometry, depth and memory, and the card's VBE version and video memory -
+which `VXV_NEXT` (§120.2.3) answers only one class at a time and the card
+facts not at all. `VXV_INFO` (`0x44`, `kernel/vxabi.inc`) answers both in
+registers, one call a record, so the table is `count` calls and no walk.
+
+**Why registers.** The caller reaches the driver through `drv_call`, which
+spends BX on the driver row and enters the image with ES = the kernel's
+segment: there is no buffer a caller can name for the driver to fill that is
+in the driver's own segment, and the kernel's segment is not the caller's
+when the caller is a module. Three verbs' worth of precedent (`VXV_NEXT`)
+already returns in CL/CH/DL/DH.
+
+| in | out |
+|---|---|
+| `AL` = `VXV_INFO`, `CL` = `0FFh` (the CARD) | CF = 0. `AX` = the VBE version word (QEMU answers `0300h`), `DX` = total video memory in 64KB units (4F00h +18), `CL` = the offered count, `CH` = the index of the RUNNING record, `SI` = the index Auto would pick (the "recommended" mode, §120.2.3) |
+| `AL` = `VXV_INFO`, `CL` = i < count (RECORD i, the table's order, which is the card's) | CF = 0. `AX` = X, `DX` = Y, `CL` = its class byte (`VXC_*`, exactly the `VE` byte `VXV_NEXT`/`VXV_PICK` use), `CH` = its depth (8, 15 or 16 - a 15bpp mode says 15 here although its class says 16), `SI` = the framebuffer KB it needs (BytesPerScanLine x Y, rounded up to a KB), `DI` = the VBE mode number |
+| `CL` >= count and not `0FFh`, or the image never initialised | CF = 1, nothing else defined |
+
+**Registers.** BX is kept (it is the caller's driver row); AX, CX, DX, SI and
+DI are outputs, so the verb **clobbers SI and DI**, unlike `VXV_NEXT`, whose
+caller paints a pane through them. The card's version and memory are read
+once at attach and copied into four bytes of the driver's state, because the
+4F00h buffer is the attach-only region that is zeroed once the mode is
+chosen (§120.2.1, `vx_attok`). Memory is in KB, not banks, so the page's
+column is one divide away from a figure a user knows; a mode that fits in
+the card is not tested here - the card's memory is in the same answer and
+the table greys the rows that exceed it.
+
+**The index is the record's position** in the driver's table (at most 16,
+`VX_NMODES`), stable for the life of the image. `VXV_PICK`/`VXV_NEXT` still
+speak classes; the index is only for the information verb.
+
+**ABI decision: `VX_ABI_VER` stays 6.** This verb is ADDITIVE in
+`VXV_PM`'s exact sense: a kernel that predates it never sends it, and an
+image that predates it refuses an unknown verb with CF = 1 (`vx_entry`'s
+`.no`), which the panel reads as "no information: fall back to the
+`VXV_NEXT` walk". Stepping the number would refuse a stale `VESA.DRV` beside
+the new kernel for nothing. A change to the record's meaning (a register
+moving) is the case that WOULD step it. `tools/abi.lock.json` covers
+`apps/os88api.inc` and `drivers/os88drv.inc` for `PKG_FMT` and `DRV_VER`
+and `kernel/vxabi.inc` for `VX_ABI_VER`: the fingerprint of the latter moves
+with this change, which is a clarification of the contract and not a bump
+(`tools/abilock.py --update`).
+
+**Cost.** `VESA.DRV` image (bss included) 7,421 -> 7,542 bytes (+121); no
+resident kernel byte.
 
 ## 121. XTMP3 — an adaptive MP3 player (`apps/xtmp3/`, `XTMP3.O88`)
 
@@ -241231,6 +246021,20 @@ A glyph is never wider than its advance, so a glyph's cell is its advance,
 and the composer needs no second width. A character outside 32-126 is drawn
 as `?`.
 
+#### 124.7.2 A drag onto the other display re-reads it
+
+`w16_dispinit` ran once, at the first wake, so a window dragged across a
+display seam kept the launch display's state: every opaque text run was drawn
+with the other depth's polarity (inverted), and `GetDeviceCaps` and the
+system metrics answered for the display it had left (the extended-desktop
+audit, 2026-11-27). The main window's class now has `W_ONRESIZE`
+(`w16_onresize`), which fires on a drag across the seam as well as a resize
+(§39.16.4), and calls `w16_dispinit` again; the full repaint that follows
+draws with the new state. **The System font is NOT re-fetched**: it is a part,
+a file read, and the handler runs with the lock held - so a program keeps the
+face of the display it started on, which is also what Windows does with a
+font a program has already measured.
+
 ### 124.8 USER: windows, the queue and the pump *(shipped in S3)*
 
 **Classes.** At most 64 (`W16_MAXCLS`; 12 until §124.25.18.1 moved the table out of bss, 8 before File Manager's nine, 124.27.1). `RegisterClass` copies:
@@ -241858,7 +246662,13 @@ aside for the end goal: it has no nested popup, a one-byte action and os8088's
   callbacks while the program waits inside `DefWindowProc`, which is the
   menu loop (§124.2.2's host send). A pick POSTS `WM_COMMAND`, as Windows
   does. A greyed or disabled item does nothing. A click outside the menu,
-  or on the open title, closes it. Alt+F4 posts `WM_CLOSE` and Alt+Space is
+  or on the open title, closes it - **and so does a click outside every
+  window of WIN16's** (the bare desktop, another program), which os8088
+  never tells a package about: while the loop runs WIN16's tick is armed
+  every second tick and asks `OSAPI_MENU_OWNER` (`w16_mlost`); a bar that is
+  Locator's or another window's ends the loop as Esc would. Before
+  2026-11-27 the popup stayed drawn over the desktop with the bar gone
+  (the extended-desktop audit; any one display shows it). Alt+F4 posts `WM_CLOSE` and Alt+Space is
   does nothing (there is no system menu to open).
 
 ### 124.12 How a program ends *(shipped in S5)*
@@ -249580,14 +254390,14 @@ leaves the slot free for `PCIETHER.DRV`). What the row's builds add is the words
 `DRVE_CLASS`, `Class already in use`, in place of `DRVE_TWICE`'s
 `Attached twice (bug)` (§51.2.1). Its `SYSTEM.CFG` bit is **11** on every
 build that has the row (§125.8 item 2), so one settings file means the same
-on all three. Its Drivers-page price is `DRVM_PCIETH` = `DRVM_IMG_PCIETH` (35
-half-KB: 17,432 bytes with its bss, the UDP verbs of §72.24 included) + `DRVM_RT_PCIETH` (23: `rt_claim`'s
+on all three. Its Drivers-page price is `DRVM_PCIETH` = `DRVM_IMG_PCIETH` (34
+half-KB: 17,233 bytes with its bss, the UDP verbs of §72.24 included - 17,432 until driver size pass 2 sized them) + `DRVM_RT_PCIETH` (23: `rt_claim`'s
 ring, slack, overrun and transmit buffer, `RT_CLAIM` = 11,280 bytes, held
 from attach to detach) + `DRVM_SK_PCIETH` (21: the socket pool at the
 **middle** rung, because `sk_cardcap` holds a rung to the 8KB ring less
-`SK_RINGSLK` and `SK_RXMAX` never fits) = **79 half-KB, 40 KB** — against
+`SK_RINGSLK` and `SK_RXMAX` never fits) = **78 half-KB, 39 KB** — against
 `ETHER.DRV`'s 68. The two are alternatives, so the big builds' `DRVC_NET`
-ceiling is the larger and not their sum: `DRVM_CEIL_NET_PCI` = 40, which every
+ceiling is the larger and not their sum: `DRVM_CEIL_NET_PCI` = 39 (40 until driver size pass 2), which every
 `DOS.O88` quotes (the shipped one and kern_mega's `-DDOS_MEGA` copy), while
 `DRVM_CEIL_NET` is 34 (35 with §72.24's UDP before driver size pass 1) for kern_small, which has no PCI row and no DOS
 (§51.12.1; `tests/unit/t_drvmem.py` re-derives every term from
@@ -249599,10 +254409,11 @@ stays free and `PCIETHER.DRV` attaches. Unticking the owner releases the slot
 (`drv_release` zeroes `[drv_owner]` only for the row that holds it). It must
 cross no resident rung on any of the three; `make budget-check` holds
 `KERN_BUDGET` for kern_big and kern_emu and `KERN_MEGA_RESIDENT_KB` for
-kern_mega. The row is LAST on each, so it is row 10 on kern_big and kern_mega
-(after `VESA.DRV`'s row 9) and row 11 on kern_emu, whose absolute mouse is
-its row 5; `DRV_MAX` is 11, 12 and 11, and `DQ_MAXREC` went to 12 for
-kern_emu (§51.11.2).
+kern_mega. The row was LAST on each until §9.15's PC1 mouse row followed it,
+so it is row 10 on kern_big and kern_mega (after `VESA.DRV`'s row 9) and row
+11 on kern_emu, whose absolute mouse is its row 5; the PC1 row follows the
+optional driver rows, making
+`DQ_MAXREC` 13 on kern_emu (§51.11.2).
 
 ### 125.6 Disks and machines (pinned)
 
@@ -250636,6 +255447,20 @@ host's decode (VGA's planes read off the card), the fade, the band exact
 against the engine's own buffer converted by the host, the idle frames,
 and victory to its end loop. Measured on the owner's H3 battle: CGA4 3.0
 MB, VGA4 at eight colours 4.0 MB, Hercules 4.1 MB.
+
+##### 126.3.2.1 The play goes to a display that can show the rendition (2026-11-27)
+
+The bracket's mode is the loaded bundle's adapter's: 0Dh for VGA4,
+Hercules for Hercules, CGA 320 otherwise (`vb_main1`). `vb_target` runs
+after `vb_load` and asks `fsxw_pick` (§53.1.2.1) for that mode. The target
+is the display the window is mostly on when it can set the mode, else the
+first display that can. `[vb_capm]` and `[vb_vid]` become that display's,
+and `[vb_fsdisp]` is the CH the play's `OSAPI_FSX_RUN` takes.
+
+So a battle with only a CGA rendition, played from a window on a Hercules
+beside a CGA or a VGA, plays on the colour card instead of saying "Needs
+... on a Hercules". The refusal remains only where no display on the
+machine has the mode.
 
 #### 126.3.3 A clip's own palette: every colour its own, over black
 
@@ -251704,6 +256529,14 @@ kept.
 page: like CGA's, a cut is drawn where it can be seen. Their second page is
 not used yet. An EGA takes the CGA4 bundle in mode 4.
 
+**A display's refusal is the display's.** A play refused because the
+window's display has not the battle's mode ("Needs CGA, EGA or VGA", "Needs
+BATTLEH.VBT on a Hercules") sets `[vb_dispno]`, and `vb_onresize` (§11.98)
+puts Ready back when the window lands on another display of an extended
+desktop (§39.16.3.3), so the word never describes a card the window has
+left; Enter asks the new one. It read "Needs CGA, EGA or VGA" on a VGA d1
+where Enter played, until the extended-desktop audit of 2026-11-27.
+
 **Hardware not yet heard.** The PC speaker (VIDEO-BATTLE-PLAN 3.2) is not
 an output.
 
@@ -251985,9 +256818,19 @@ assumes the machine boots and asks what a driver made of its hardware.
    carried this way runs against the disk's drivers, not its own disk's -
    Sound Debug beside the shipped `SOUND.DRV` says it has no detail (rule 2),
    and Input Check beside `-DSNDDIAG`'s reads a boot that driver took part in -
-   so the tool's own disk stays the one to send. **The pattern holds until the
-   360KB disks run out** (29 and 30 clusters free with three tools), and is
-   then re-assessed, not trimmed.
+   so the tool's own disk stays the one to send. **A debug disk is a boot
+   disk, not a system disk** (the owner, 2026-11-26, when the 360KB sound
+   disk ran out at 15 clusters free against its two reports' ~24): it keeps
+   every driver that drives hardware and every OS tool, and leaves out what
+   serves a desktop somebody lives on - `SAVER.DRV` (the kernel's blanker is
+   the fallback, §79.1), `HIBER.DRV`, `RAMDISK.DRV` and its page
+   `RAMPAGE.DRV`, `MEDIA\OS8088.GIF`, and the system `README.TXT`, whose
+   place a short `README.TXT` of the debug disks' own takes
+   (`apps/snddiag/README.TXT`, shared by both families; the Makefile's `$(DIAGDOC)` and
+   `$(DIAGDROPDRV)`, whose guard refuses a drop that matches nothing). The
+   360KB pair then has 47 and 49 clusters free: one boot's reports fit with
+   room, a second boot's do not always, and a disk that fills says so in its
+   own report line.
 7. **A debug disk follows its driver.** A probe added to the driver is a row
    added to the record and a line added to a page in the same change; the
    record carries a version byte (`SDG_VER`) for a program reading an older
@@ -252020,6 +256863,16 @@ the layout has one source. Built with `-DSNDDIAG` the driver keeps:
 - and, read at the copy, the whole stream record (the regime, the time
   constant, the block size, the three counters, the watchdog, the 8237
   cycle) and the 8259's mask, request and in-service registers.
+
+The 174-byte record's version 2 also carries the selected low DMA channel
+(§34.5.8), without growing the caller's buffer: `SDG_O_AUTO` bit 0 is
+still auto-init; bits 2:1 are 00 = DMA 1, 01 = DMA 3, 11 = no usable DMA
+(10 reserved). Other bits are zero. Version 1 meant DMA 1 implicitly.
+Sound Debug accepts version 1 with that default, masks bit 0 for its auto-init
+label, and uses version 2's channel in both the DSP row and `BLASTER=` line.
+A refused DMA route prints `none` and omits `BLASTER=`, and page 1's verdict
+and IRQ row name the route rather than an IRQ the refusal never looked for. This diagnostic-only
+extension changes no shipped-driver bytes or public sound API.
 
 `SNDV_DIAG` = **14**, after `SNDV_RMODE`. `AL` is the sub-function:
 
@@ -252062,7 +256915,7 @@ ISA reads after each 8237 write), `LF_QUIET` (the ISR reads nothing of the
 what it was.
 
 Record **v3** (2026-11-18) adds one byte at the end, `SDG_O_AIP`: what
-§34.5.8's auto-init probe answered (0 not run, 1 the 8237 wraps, 2 it does
+§34.5.9's auto-init probe answered (0 not run, 1 the 8237 wraps, 2 it does
 not and the driver plays single-cycle, 3 no terminal count seen).
 
 ### 127.4 SNDDIAG.O88 - Sound Debug (shipped)
@@ -252159,7 +257012,7 @@ plus `INPUTCHK.O88` and `INPDEBUG.TXT` at the root and
 `\AUTOSTRT\INPUTCHK.LNK`, a link to `INPUTCHK.O88` on its own volume
 (`LNK_SELF`) carrying the parameter **`AUTO`** (§26.10.7, written by
 `tools/os88lnk.py --arg AUTO`). It boots into Input Check's automatic run
-(§129.12): keys asked for, a numbered report `INPUTnnA.TXT` written to the
+(§136.12): keys asked for, a numbered report `INPUTnnA.TXT` written to the
 root, the keyboard controller checked, keys asked for again, the report
 written again. Each boot writes its own file, so a user who boots until the
 fault shows sends the good boot and the bad one together.
@@ -252173,7 +257026,7 @@ WRITES its report, because the machine it is for may have no keyboard on the
 boot that matters, and a file survives where a photograph of a scrolled list
 does not. Rule 5 holds with no `SYSTEM.CFG` (no driver to ask for), and rules
 3, 6 and 7 hold as written: `make debugdisks` builds the eight debug images,
-and a probe added to the kernel's §9.9.1 handshake is a row added to §129's
+and a probe added to the kernel's §9.9.1 handshake is a row added to §136's
 sections in the same change.
 
 ## 128. Wire Arena — a text-mode arena shooter (`apps/wirearena/`, `WIRERENA.O88`)
@@ -252197,6 +257050,15 @@ disagree, this section and the source win.
 - **kern_big and kern_mega.** kern_small refuses it at entry, before a
   sector of its parts is read: `OSAPI_MOUSE_REL` (§9.14) is the test, and
   the toast is *Needs kern_big or mega*.
+- **kern_emu runs it with the keys alone while `VMMOUSE.DRV` is live**
+  (§9.11.7), which is how os8088.com's demo boots (§80.7). The game steers
+  only by `OSAPI_MOUSE_REL`'s mickeys, and §9.14 says those words do not
+  move under the absolute pointer, so mouse look does nothing there. The
+  buttons still fire, and the arrows turn and pitch. This is a
+  known limitation and not a refusal: kern_emu answers `OSAPI_MOUSE_REL`, so
+  the entry test admits it. Steering by differencing `OSAPI_MOUSE` would stop
+  at the screen's edge, because an absolute host pointer cannot be put back
+  in the middle.
 - **kern_mega runs the shipped build as it is.** There is no `PKG_MEGA` arm
   (§20.18 rule 2). The class byte is `OS88_HIGH | OS88_HIGHMEM`: the region and the
   parts' carve may live above 1MB. Every segment the package holds is
@@ -252237,6 +257099,9 @@ bracket uses no `FSXF_RATE` and no `FSXF_REAL`.
 - **The width.** The default is 40 columns on an 8086/8088 and 80 on a
   286 or better (`OSAPI_CPU_INFO`), changed with `-` and `+` in a match or
   with Columns in the setup. A Hercules refuses 40, and the game then takes 80.
+  In a match, `-` on a Hercules changes nothing: `OSAPI_FSX_MODE` refuses
+  before it touches the card, so only `wa_mode` goes back. There is no
+  second mode set and no repaint, and the HUD says `Columns 80`.
 - **The screen.** Rows 0..23 are the view; row 24 is the HUD (health, the
   weapon and its rounds, the score against the goal, the message cell).
   Text memory is `FSI_SEG` from `OSAPI_FSX_MODE`, and on kern_mega it is a
@@ -252404,7 +257269,11 @@ the arenas the chosen mode can play.
 - **Win at**: each mode has its own list of scores (`20 Kills`, `3
   Captures`, `10 Points`...), and `No Limit`. A win shows
   for 10 s (`WC_WINT`, 300 ticks) and the match goes on in the next arena
-  of the mode's ROTATION. That is `wa_srot`, a bit for each arena for each
+  of the mode's ROTATION. That arena's part is fetched INSIDE the bracket
+  (`wc_go`, `wa_loadin`), so its refusal is banked through `OP_HUSH`
+  (§20.12.9.7) rather than toasted into the text mode: the match ends, and
+  the setup window toasts why once `OSAPI_FSX_RUN` has returned
+  (`wa_saidin`). That is `wa_srot`, a bit for each arena for each
   mode, all of them by default. The setup's Rotation window (R) changes it,
   and the last arena left checked stays checked.
 - **Teams** are red and blue, with side spawns. In a team mode a teammate takes no
@@ -252493,6 +257362,26 @@ another tag is dropped.
 
 - **Slots**: identities ascending, the lowest is the host, slot 0. Bots
   take the slots after the players. A match has four slots.
+- **What a frame may say** (every byte off the wire is hostile, and these
+  are the fences on the bytes that index a table):
+  - **The host's alone**: ROLL, FLAG, GAME and NEXT events, and an HSNAP's
+    own fields (who dealt the damage, and the bots), are applied only on a
+    guest and only from slot 0 (`wa_lkhostsays`). From anyone else, an
+    event's sequence still counts, so the stream does not stall, but the
+    event does nothing. An HSNAP from anyone else is read as a SNAP.
+  - **A slot a frame names** (an HSNAP's damage dealer, a FIRE's owner
+    nibble, a FLAG's carrier) must be below the players plus the bots
+    (`wa_lkslotin`). A FIRE with any other owner is not spawned, and a FLAG
+    with any other carrier is not applied. An HSNAP's damage with any
+    other dealer is charged to the sender.
+  - **A FLAG's state** is home, carried or dropped (`WC_DROP` at most), and
+    a **ROLL's kind** is below `WA_NPKIND` (7), the count both pickup tables
+    are checked against at build time. Anything else drops the event.
+  - **A SNAP's x and y** are clamped to the room (0..2047), in the frame
+    itself, before the figure's record or the host's bots hear them.
+  - **A HELLO's state** and **the host's skill** are clamped to 2, as its
+    bots byte already was, so the lobby's three state names and the Skill
+    list's three items are never read past their end.
 - **The mesh**: every body goes to each peer (at most three copies). Every
   per-peer quantity (the damage dealt, the last event applied, the ack of
   our queue, when it was last heard) lives in that peer's record (`wa_pt`,
@@ -252501,7 +257390,14 @@ another tag is dropped.
   match has acked it, and resent when an ack is `WL_RESEND` (20) ticks
   late. A receiver applies only the sequence one past the last it applied.
 - **Silence**: 55 ticks without a frame shows LINK LOST, and frames
-  resuming clear it. A HELLO from the peer in the window shows OPPONENT LEFT.
+  resuming clear it. A HELLO from the peer in the window shows OPPONENT LEFT,
+  but only once its match frames have also stopped for `WL_GONEQ` (10)
+  ticks, two SNAPs at the slower rate. A HELLO can arrive late. The two
+  guests both enter on the host's tag, so each one's last lobby HELLO can
+  reach the other after the other has entered. Believing it at once
+  stopped each guest's SNAPs to the other, and those SNAPs were all that
+  cleared the flag. A peer that really left sends a HELLO every 9 ticks
+  and stops its frames, so it is still marked as gone.
   In the lobby a quiet peer is dropped after 55 ticks, and the host
   starts only when every peer it has bound is READY.
 - **Not in this release** (MULTIPLAYER-FPS-PLAN 17.1, 17.4): joining a
@@ -252525,13 +257421,4532 @@ another tag is dropped.
   `cswrite`, `megagrid` and `movable`, and the shipped-image lists
   (`t_image`, `t_diskverify`, `t_catdisk`).
 
+## 129. PageDesk — a native PDF viewer and editor (`apps/pagedesk/`, `PAGEDESK.O88`)
 
-## 129. INPUTCHK — Input Check, a keyboard and mouse diagnostic (`apps/inputchk/`)
+PageDesk's contract is **docs/PAGEDESK-SPEC.md**, cited as `PAGEDESK-SPEC §N`,
+outside this file on the C64-SPEC/WEAVE-SPEC precedent: a PDF profile, a
+three-module C package and its exchange-block ABI, 16.16 and pt16 numbers, one
+view transform, standard annotation representations and an incremental writer
+are a document's worth of contract on their own. docs/plans/PAGEDESK-PLAN.md
+is the story list (PD-01 to PD-30), the platform record and the capability
+matrix. Nothing in the kernel changes for it: it is a package over the
+published API (`READ_SEQ`, `WRITE_SEQ`, the Standard File dialog, the
+clipboard, the parts standard of §20.12) and §73's C toolchain.
+
+
+## 130. Breadboard XT — educational circuit workbench, written in C
+
+Breadboard XT (`apps/breadxt/`, `BREADXT.O88`, `.BBX`) is a native editable
+breadboard with bounded DC, four-state HC logic and backward-Euler transient
+simulation, including an idealized pin-level NE555. This section is the
+application contract; `docs/plans/BREADXT-PLAN.md` records delivery status,
+`docs/breadxt/CONTRACT.md` the source interfaces, and
+`docs/HOW-BREADXT-WAS-BUILT.md` the measured build diary. Planned capabilities
+are not claims of implemented or tested behavior.
+
+### 130.1 Authority and boundaries
+
+The user's Breadboard XT brief and concept provide product/UI direction.
+BreadboardSim at commit `0ba38d35a9f7b9cd53a226865d20b7d94faff948` is
+workflow inspiration only: none of its GPL code, models, artwork or data is
+copied. `docs/breadxt/SOURCES.md` identifies inspected files and datasheets.
+Native controls, fonts, menus, close alerts and file dialogs use the SDK.
+The shell permits five menus: File, Edit, Parts, Simulate and View; Help is
+a View command and About uses the standard application entry. There is no
+private application menu bar and no new kernel facility.
+
+### 130.2 Document and physical topology
+
+One board has 30 columns, terminal rows a–j, and four power-rail rows.
+Hole = row*30 + zero-based column, 0..419: rows0/1 upper positive/negative,
+2..6 a..e, 7..11 f..j, 12/13 lower positive/negative. Each terminal column
+has independent a–e and f–j strips. Every rail is split between columns15
+and16, making eight separate rail segments; this break is drawn.
+
+At most64 parts and128 wires, two drawing-only orthogonal bends per wire,
+64 active electrical nets and24 unknown analog voltages. Only occupied
+strips count against the electrical-net limit. Connections are made through
+strips and wire endpoints, never a drawing intersection. One inserted lead
+per hole includes wire endpoints. Removing a part leaves independent wires
+in their holes; removal is one undoable command. Sixteen complete commands
+retain before/after records; an edit after Undo discards the redo branch.
+
+Parts and wires have stable nonzero16-bit IDs. DIP pin1 starts on row f
+with the notch at the left; lower pins increase to the right, upper pins
+return left along e. Rotation reverses this footprint while retaining pin
+identity. Resistors, LEDs, switches, capacitors, pots, ground, supply, logic
+inputs/indicators/clocks, SN74HC00/04/08/32/86N and NE555P use actual pins.
+Pin maps and validation are defined once in the model.
+
+### 130.3 Numbers, solver and publication
+
+C integers and pointers are16bits. Addressable objects are static and no
+C floating type, long integer, struct-by-value or FPU is used. The solver
+uses V/mS/mA opaque eight-byte records through the shared `apps/os88fp.inc` software
+arithmetic, never initializes its optional hardware path, and checks
+accepted ranges, pivots, finite results, residuals and iteration bounds.
+Parameters: resistance in10-ohm units (100..655350ohms), capacitance in nF
+(1..60000), supply4500..6000mV, pot wiper0..1000 permille. Time is a pair
+of unsigned words counting100us; default step10units (1ms), convergence
+fixture5units (0.5ms). Published voltages are mV, branch currents uA from
+pin1 to pin2, magnitude at most30000uA; larger values fail before conversion.
+Analog domain is0..6000mV; negative published sentinel values mean floating,
+unknown or failed, never valid zero. A supplying source has negative pin1-to-pin2
+current; current absorbed into its positive terminal is positive. Exactly one
+ground-referenced supply is supported; a second source is diagnosed rather than
+silently choosing a logic rail or inventing parallel-source currents.
+
+The absolute pivot threshold is1e-9mS, with1e-12 relative to the row maximum.
+KCL residual allowance is1e-6mA plus1e-7 times the incident absolute current;
+tiny incident sums use the absolute allowance alone. Voltage enclosure allows
+1uV rounding at0/6V. Results are rounded to integer mV/uA only after validation.
+
+Nodal analysis uses fixed ground/supply nodes, bounded pivoting and bounded
+LED active-set iteration. The LED is an ideal reverse block and a forward
+2V source plus explicitly documented10ohm on-resistance; it has no hidden
+current limiter. An active all-LED path between different ideal fixed rails
+is diagnosed even when the summed on-resistance yields less than30mA; a parallel
+resistor is not a series limiter. Zero-current
+LED boundaries are checked without their diode stamp: an otherwise unreferenced
+node publishes FLOAT/Z rather than an invented2V. Genuine resistor/capacitor
+references retain valid boundary solutions. Each step re-arms ON candidates
+within the bounded active-set iteration. Ambiguous cyclic zero-current LED-only
+references receive a conservative floating-network diagnostic; this educational
+model does not claim a general diode complementarity solver.
+Capacitors use backward-Euler companions, retaining the previous committed
+terminal voltage. A pot endpoint's zero-length segment is ideal connectivity.
+Diagnostics distinguish absent ground, floating/disconnected nets, fixed
+voltage conflict, source short, singularity, numeric range, nonconvergence,
+invalid power, contention, oscillation/event bound and unsupported bridges.
+
+HC input levels are LOW<=0.3VCC, HIGH>=0.7VCC; intermediate, undriven or
+conflicting inputs retain explicit X/Z state. Ideal HC output levels are
+0/VCC; unsupported analog feedback/output bridges are diagnosed.
+Ideal HC/555 output drivers supply loads directly; their load and quiescent
+consumption are omitted from power-pin current. The DC source reading covers
+the external stamped network at its node, not a complete IC power budget.
+NE555 pins1GND/2TRIG/3OUT/4RESET/5CONT/6THRES/7DISCH/8VCC follow TI's
+function table: RESET below0.7V dominates; otherwise TRIG belowVCC/3 sets;
+otherwise THRES above2VCC/3 resets; otherwise retain. Output and discharge
+stamps act on actual nets. Only default CONT with an optional bypass
+capacitor to ground is supported; externally driven control is diagnosed.
+
+Edits pause, invalidate results and require compile on Run/Step. Pause
+retains dynamic state and inspectable results; Reset returns capacitors,
+clocks and timer latches to initial conditions and clears scope capture.
+Simulation work occurs only in bounded lock-free wake batches, never paint.
+Publication occurs only after an entire numerical step completes; paint
+reads committed results. Simulation time is independent of wall/OS time.
+
+### 130.4 Scope and display
+
+Two channels each retain256 signed-mV samples with shared32-bit100us
+timestamps. Free/rising/falling capture and time/voltage scales derive from
+actual timestamps, with explicit undersampling and insufficient-cycle state.
+Traces hold the older sample until the next timestamp, then change vertically;
+they do not interpolate a false analog ramp between digital edges.
+The compact frequency/duty readout accepts periods through6.5535s; longer
+measured periods retain their32-bit timestamps and show `long period`.
+OUT and timing-capacitor probes use ordinary hole bindings.
+VGA640x480 shows palette, canvas, inspector and docked scope; Hercules
+720x348 uses monochrome patterns; CGA640x200 uses a readable panned canvas
+and alternate palette/inspector/scope views. Rendering follows window
+damage and caches changed instrument fields; no full-screen framebuffer.
+
+### 130.5 Persistence and distribution
+
+BBX version1 is bounded little-endian binary:48-byte header and16-byte
+part/wire records, maximum3120bytes. The final field table and host inspector
+live in `docs/breadxt/CONTRACT.md`; serialized source contains no authoritative
+netlist or solver cache. Header includes board-profile1 and hole/stable-part-
+ID/pin/branch probe bindings. Loads validate into a separate document before
+commit. Whole-file native writes use the OS's allocate-new-chain, commit
+directory, then free-old-chain replacement behavior (18.4), retaining dirty
+state on reported failure. No application delete-before-save path exists.
+
+The C package uses an embedded eager overlay when needed (73.14.2), native
+BBX association and original procedural icon/art. On-demand `breadxt`,
+`breadxtdisk` and `breadxtbundle` build the package, all four software-disk
+geometries and a conventionally verified WPK. The everything-disk/live payload
+includes its own BREADXT folder. Included examples are ordinary
+editable BBX files. There is no build-time upstream dependency. The final
+verification includes actual VGA/CGA/Hercules XT models, a256KB machine and
+kern_mega; measured sizes/memory and any unavailable emulator check belong to
+the evidence report, separately from build results.
+
+### 130.6 The workbench face
+
+The user's concept, `docs/breadxt/design/workbench-mockup.png` (2026-11-16),
+is the authority for the face; this section is how the OS answers it. The
+document model, solver, file format and every behaviour in 130.1-130.5 are
+unchanged. The face replaces the text-button strip and the bare board: a
+tool bar of picture buttons, a parts palette with categories and an examples
+list, a cream breadboard with drawn components, a right-hand inspector with
+a value spinner, a probe readout and circuit figures, a docked oscilloscope
+and a status bar.
+
+**The OS's answers to the concept.** The bar keeps `BreadXT`: `Breadboard
+XT` fits the app cell (15 characters, 12.2) but pushes View off a 640-pixel
+bar; the window title carries the full name. There is no sixth menu (`MENU_APPMAX` = 5):
+Help is View > Help and F1, and the status bar's `F1 Help` box opens it; About
+is the application menu's (`OSAPI_ABOUT_SET`). The window's title bar and
+stripes are the window manager's. Nothing else in the concept needs a kernel
+facility.
+
+#### 130.6.1 Layouts
+
+One layout is chosen at every full paint from the content box
+(`OSAPI_WM_GEOM`), largest that fits:
+
+| layout | content | adapter it is for | what is on it |
+|---|---|---|---|
+| FULL | w >= 600, h >= 380 | VGA 640x480 | tool bar, palette and examples, tabs over the board, inspector, docked scope, `Hole:` line, status bar |
+| MID | w >= 560, h >= 240 | EGA 640x350, Hercules 720x348 | as FULL without the docked scope: the centre tabs are Breadboard, Net list and Scope; the Examples list ends in `More...` when fewer than eight rows fit |
+| COMPACT | anything smaller | CGA 640x200, a small window | a short tool bar, view tabs (Board, Parts, Inspect, Scope, Nets) and one view at a time over the whole width; the palette and examples lists run in two columns |
+
+Type is the WIN16 faces, shared as SOURCE (`apps/win16/fonts/*.txt`, read by
+the art tool; Wine's System and MS Sans Serif strikes, LGPL-2.1-or-later):
+`dlg13` on FULL, `dlg10` on MID, `dlg08` on COMPACT, and the readout's
+digits from `sys16`/`sys12` (COMPACT's from `dlg08`). Board hole pitch is
+12 px across and 12/10/8 px down on FULL/MID/COMPACT; COMPACT 624 px or
+wider takes 20 px across, which is square on CGA's tall pixels. Zoom is
+20 px across. The rails stand half a row off the terminal strips and the
+trench is one row. Every hole position, hit test and test harness reads
+`bu_hx`/`bu_hy` (`gx + (col - panx) * pitch`, `gy + (row - pany) * py +
+gap(row) - gap(pany)`, gap = half a row below row 2, a row below row 7 and
+half a row below row 12), never a copy.
+
+#### 130.6.2 Drawing: one band in the card's own format
+
+Every face element is composed off the glass into ONE band and put down
+with one call. The band is already what the card wants, so nothing is
+converted on the way out: on a 4bpp display four bit planes (plane k at
+k * pw * h, pw = w / 8) for `OSAPI_GFX_BLITP` with the region-walk bit; on a
+1bpp display one plane for `OSAPI_GFX_BLIT1`, each colour becoming a 2x2
+pattern from the face's mono table. Where BLITP refuses (a window part off
+the screen) `bx_rows` says so first, the strip holds half the rows, and the
+planes are unpacked into the other half for `OSAPI_GFX_BLIT4`. An area
+taller than the band is emitted in strips; each strip recomposes only what
+falls inside it.
+
+The band is a heap claim of its own, 16 KB (51 rows a strip at 640 wide;
+the file buffer's 3,120 bytes held 9), declared movable with an
+`os88_onmove` that keeps `bx_bseg`. Refused, the package's 3,120-byte file
+buffer (`bu_workbits`; file I/O and paint never overlap, 130.3) stands in,
+so a tight machine pays in strips, never in a refused launch. Every strip
+re-walks the face's sections, so strip count is the first cost of a paint.
+
+The drawing core is `apps/breadxt/draw.inc` (`bx_*`, resident assembly):
+
+- **fill and dither** - a masked first byte, `rep stosw`, a masked last
+  byte, the even/odd row bytes swapped, nothing per row read from memory; a
+  solid one-byte-wide column (a frame side, a wire) is one OR or AND a row;
+- **sprite** - light magenta transparent, every colour through `bx_map`
+  (resistor bands, lit and dim LEDs, greyed buttons from one picture), eight
+  pixels gathered into four plane bytes and a mask a step on colour;
+- **text** - transparent glyphs over the band, a glyph row read whole and
+  merged into each plane as an OR or an AND (a solid colour is 00h or FFh a
+  plane); on 1bpp a glyph is white where its colour is all lit, else black,
+  never a grey's dot pattern;
+- **dots** - dotted lines, a patterned span for steps 2, 4 and 8;
+- **out** - the emitters above.
+
+No element writes the glass twice and the face keeps no framebuffer.
+
+Colour roles (EGA indices): window ground light grey dithered with white;
+panels white; headers black text over dark-grey pinstripes; board cream
+(white with a one-in-four yellow dither); holes dark grey; positive rails
+red, negative rails blue; trench light grey dither; selection a dark-grey
+dashed box; list selection blue with white text; scope ground black, grid
+green dots, channel A light green, channel B yellow; status lamp light
+green running, yellow paused, light red error, grey stale. Light magenta is
+the art's transparency key and is never drawn. On 1bpp, black, the blues,
+greens, reds, cyan and magenta are black; white, yellow, light green and
+light cyan are white; brown and dark grey are 50% checkers and light grey is
+75% white, so wires on the board stay black lines and traces on the scope
+stay white. Channel B is drawn dashed on 1bpp.
+
+#### 130.6.3 Art
+
+`tools/os88bbart.py` builds `BBART.BIN` from `apps/breadxt/art/sprites.txt`
+(one character per EGA colour, `.` transparent; drafted once from the codex
+master `art/master.png`, then finished by hand - `art/PROMPT.md` keeps the
+exact prompt), the WIN16 font art and `art/help.txt`. It writes a table of
+16-bit offsets in `apps/breadxt/art.h` order (`BA_*`, checked both ways);
+sprites as width, height and packed 4bpp rows; fonts as height, ascent,
+widths and, per glyph, its first lit row, its lit row count and two bytes a
+row (no glyph is wider than 16), so the core never walks bits; and the help
+text (`BA_HELP`) as NUL-terminated lines ending in an empty one, read a line
+at a time by `bx_artstr`. `--selfcheck` and `png DIR` run as for CDRack.
+
+The art is part 1 of `BREADXT.O88`, `OP_ASSET | OP_COMP | OP_LAZY`, after the
+eager overlay (`CC_PARTS_AFTER_OVL`, 73.14.2). `os88_main` fetches it when
+`os88_part_lazyok(1)` says it fits. When it does not (too little heap left -
+the 256 KB machine of 130.5 still has room, measured in
+`docs/breadxt/DEVELOPER.md`), the face is drawn PLAIN: the same layout with the kernel's 8x8 glyphs
+(`OSAPI_FONT_GLYPHS`) and text captions instead of pictures, the status bar
+says `Plain face: low memory`, and Help points at `HELP.TXT`, which every
+disk carries. The face never refuses a launch the previous one accepted.
+
+The examples are ordinary `.BBX` files in the package's own folder (130.5):
+`os88_main` notes that folder before any document is opened, and an example
+is read from it and the document's folder restored. Their builders are
+host-only (`examples.c` under `BB_HOST`), the exporter that writes them.
+
+#### 130.6.4 Sections and the cache
+
+The face is 27 SECTIONS (`S_*` in `face.c`): the tool bar, nine buttons, the
+run state, the compact tabs, the palette, the centre box, the tabs, the
+view, the `Hole:` line, the scope header and plot, the right box, the
+inspector, the probe box, the circuit figures, the status bar and its time,
+message and readout fields. Each has a rect from the layout, and a paint of
+any rect walks every section that crosses it, in that order, each laying its
+own ground, so a part of the glass is composed the same way whatever asked
+for it. **A section draws only inside its rect**: a pixel outside one is
+drawn by a full paint and missed by an incremental one. `breadxtuihost`'s
+`sections` mode holds this over every layout and view.
+
+Each section but the grounds and the scope plot keeps a 16-bit key: its
+draw code run with `bu_keying` set, hashing the primitives' arguments
+instead of drawing them. An update re-keys and repaints only the sections
+whose key moved; a full paint keys everything first, so both are one code
+path. A user event or a command (`BU_UIKEY`) re-keys every section; the
+simulation alone re-keys only the ones it can move (the run state, Run and
+Pause, the inspector, probe and circuit boxes, the `Hole:` line, the scope
+header, the view and the status fields). The board keeps 130.4's dirty row
+span. The scope recomposes at most every fourth tick while running (130.4),
+and then only its plot and the line under it. A paint caches the trace's
+points and every part's and wire's extent once, in `bb_stage` (free between
+commands), so each strip only compares.
+
+#### 130.6.5 Controls
+
+| control | does |
+|---|---|
+| Select, Wire, Probe | the tools (V, W, P); the current one is drawn pressed |
+| Rotate, Undo | Edit > Rotate, Edit > Undo |
+| Run, Pause, Step, Reset | Simulate's four commands; Pause greys while stopped, Run while running |
+| run-state field | lamp and `Running`, `Paused`, `Stale` or the diagnostic; a click on a diagnostic locates it |
+| Parts category box | cycles Basics, Logic, More (also F2, and Tab while the palette shows) |
+| a palette row | chooses that part (Wire chooses the wire tool); the chosen row is highlighted |
+| an Examples row | opens that example through the save/discard/cancel rule; `More...` opens the Examples page |
+| Breadboard / Net list / Scope tabs | the centre view; Net list prints each occupied net, its committed voltage and its connections, the selected hole's net highlighted (PgUp/PgDn page it) |
+| inspector value box | opens the value editor (E); its up/down arrows step the value through E12 (resistance), 1-2.2-4.7 (capacitance), 100 mV (supply) or 1-2-5 (clock period) and commit as one undoable edit |
+| inspector Rotate / Toggle | rotate the part; Toggle opens or closes a switch and steps a logic input |
+| probe box | switches channel A/B (Tab) |
+| scope header button | hides or shows the docked scope (F4) |
+| status bar | a click locates the diagnostic, switching to the board view; the `F1 Help` box opens Help |
+
+Every key of 130.4's UI keeps its meaning; F1-F4, the arrows, PgUp/PgDn,
+`+`/`-` (time/div) and G (trigger) are unchanged.
+
+#### 130.6.6 Cost
+
+The face spends resident bytes on its drawing core and nothing else: the
+layout, sections and controls are overlay code (`ovl_*`) except `bu_layout`,
+which every paint and click calls; the 40 help lines moved from resident
+literals into the art; the example builders moved to the host. The art part,
+the band claim, the resident image and bss, the overlay and the 640 KB and
+256 KB heap figures are recorded in `docs/breadxt/DEVELOPER.md`.
+
+Measured on MartyPC's 4.77 MHz XT, the 555 flasher opened (guest seconds for
+the paint that follows the load; main before the face in brackets):
+
+| adapter | first paint | running pace |
+|---|---|---|
+| CGA (5150) | 1.43 s (1.05 s) | 0.9 ms simulated per s (0.9) |
+| Hercules (5150) | 2.95 s (1.45 s) | 0.9 ms per s (0.7) |
+| VGA (XT) | 6.22 s (1.42 s) | 0.6 ms per s (0.7) |
+
+A paint is priced by planes: every lit byte on VGA is four read-modify-
+writes where 1bpp is one, which is why VGA's first paint is the outlier.
+While running, a VGA update (the scope plot, the readouts) costs about
+0.5 s and the simulation keeps the rest.
+
+## 131. Byteopoly — a vintage-computer trading game, written in C (`apps/byteopoly/`, `BYTEOPLY.O88`)
+
+Byteopoly is a property-trading board game for 2-4 players: on one machine
+(the seats share a keyboard and optional mouse), or on two machines joined by
+a null-modem cable with one or more seats on each (1+1, 1+2, 2+1, 2+2, 1+3,
+3+1). It is a native C package (§73) over the existing window, band-drawing,
+file, serial-lease (§115) and sound facilities; it adds no kernel facility
+and no OSAPI slot. `docs/plans/BYTEOPOLY-PLAN.md` is the story list and the
+evidence, `docs/HOW-BYTEOPOLY-WAS-BUILT.md` the build diary,
+`docs/BYTEOPOLY-GUIDE.md` the player guide. Planned behaviour is not a claim
+of implemented or tested behaviour: the plan says which is which.
+
+### 131.1 Authority, scope and boundaries
+
+The owner's build brief and five concept screenshots are the product
+direction: navy headers, an ivory perimeter board, small collectible
+computer sprites, a teal centre, floppy-disk event cards, a right sidebar,
+bitmap text and compact bevelled controls. Where a screenshot repeats a
+property or contradicts the rules, this section wins. All code, text and
+art are original; no commercial board-game artwork, rules text or trademark
+lettering is copied.
+
+Out of scope: computer opponents, TCP/IP, modems, more than two machines,
+accounts, downloads and board editors. The engine's seat interface admits a
+computer seat later; none is built. No gameplay dependency on protected
+mode, an FPU, EMS/XMS, the network or a host process. Target: an 8088 at
+4.77 MHz with 640 KB; later machines run the same rules and protocol.
+
+**Board orientation.** The 28 spaces run CLOCKWISE on the glass: BOOT
+(0) at the bottom-left, up the left side to REPAIR SHOP (7) at the
+top-left, across the top to SWAP MEET (14) at the top-right, down the right
+to CRASH! (21) at the bottom-right, and back along the bottom. This is the
+brief's "clockwise ring" and the concept screenshots' corners; the brief's
+one sentence listing the sides in the other order is read as a slip.
+Selection and movement use space ids, never pixels.
+
+### 131.2 Rules
+
+Binding in full. Money is exact integer credits (`cr`), held as logical
+32-bit values (131.4.1); a balance never goes negative and never wraps.
+
+#### 131.2.1 The board
+
+| id | space | kind | collection | price | base rent |
+|---:|---|---|---|---:|---:|
+| 0 | BOOT | start, salary | | | |
+| 1 | Commodore PET | computer | C | 100 | 6 |
+| 2 | Floppy Find | event deck 0 | | | |
+| 3 | VIC-20 | computer | C | 120 | 8 |
+| 4 | Commodore 64 | computer | C | 140 | 10 |
+| 5 | POWER | utility | | 150 | special |
+| 6 | Import Duty | charge 100 | | | |
+| 7 | REPAIR SHOP | visiting / detention | | | |
+| 8 | TRS-80 | computer | H | 160 | 12 |
+| 9 | Atari 800 | computer | H | 180 | 14 |
+| 10 | System Error | event deck 1 | | | |
+| 11 | ZX Spectrum | computer | H | 200 | 16 |
+| 12 | Apple II | computer | A | 240 | 20 |
+| 13 | Apple IIe | computer | A | 260 | 22 |
+| 14 | SWAP MEET | rest | | | |
+| 15 | Macintosh 128K | computer | A | 280 | 24 |
+| 16 | BBS | utility | | 150 | special |
+| 17 | IBM PC 5150 | computer | I | 300 | 26 |
+| 18 | Floppy Find | event deck 0 | | | |
+| 19 | PC XT 5160 | computer | I | 320 | 28 |
+| 20 | PC AT 5170 | computer | I | 340 | 30 |
+| 21 | CRASH! | go to Repair Shop | | | |
+| 22 | Amiga 500 | computer | R | 360 | 32 |
+| 23 | Atari ST | computer | R | 380 | 34 |
+| 24 | System Error | event deck 1 | | | |
+| 25 | 386DX | computer | P | 400 | 36 |
+| 26 | 486DX2 | computer | P | 420 | 40 |
+| 27 | E-waste Fee | charge 75 | | | |
+
+Computer prices never decrease along the ids (100, 120, 140, 160, ... 420;
+rent 6 ... 40), as the classic board's prices rise round the track. The two
+utilities stay at a flat 150, as utilities do in the classic game, so they
+are outside that rule.
+
+16 computers, 2 utilities, 4 event spaces, 2 charges, 4 corners. The
+eighteen purchasable spaces have a PROP INDEX 0..17 in id order
+(`bp_board.c`); ownership, levels and mortgages are indexed by it.
+Collections and the price of one upgrade step: C Commodore 3 members 50,
+H Home Micros 3 75, A Apple 3 100, I IBM 3 125, R 16-bit Rivals 2 150,
+P Power PCs 2 200.
+
+#### 131.2.2 Money, order and salary
+
+Each of 2-4 seats starts on BOOT with 1,500 cr. The bank has no finite
+cash. The first player is chosen by the authority's dice: every seat rolls
+two dice; ties among the highest re-roll among themselves; play then runs in
+roster order from the winner. Forward movement that crosses or lands on BOOT
+pays 200 cr once per crossing; backward movement and transport to detention
+pay nothing; card text may say otherwise explicitly. Purchases and auctions
+pay the bank; rent pays the owner; charges and card payments pay the bank.
+Every payment names its reason, debtor, creditor and exact amount (the
+result's events, 131.3.4). Classic ends when one player remains; a resolved
+match accepts no economic command.
+
+#### 131.2.3 Sets and upgrades
+
+A computer has level 0..5: stock, 1-4 RAM chips, 5 a Workshop (which
+replaces the four chips). Owning every member of a collection doubles the
+base rent of an unupgraded member, provided no member is mortgaged. An
+upgrade needs the whole collection, no mortgage in it, the cash, and a
+management phase; building and selling are EVEN: after each step the
+collection's highest and lowest levels differ by at most one. Rent at levels
+1..5 is 5, 15, 30, 45, 60 times base rent, replacing (not multiplying) the
+set doubling. A step costs the collection's price; selling one returns half,
+rounded down (5 -> 4 is one step). Utilities are never upgraded. Selling is
+allowed in debt; buying is not.
+
+#### 131.2.4 Mortgages and utilities
+
+A property or utility mortgages for half its price, rounded down, and earns
+no rent while mortgaged. A computer mortgages only when every member of its
+collection is at level 0. Redemption costs principal plus 10% of principal
+rounded up, shown before confirmation. POWER/BBS rent is 4 x the movement
+dice total when the owner holds one unmortgaged utility, 10 x with both
+unmortgaged. A card-induced utility landing uses the turn's recorded dice
+total (BPState.d1 + d2, `rolled` set); a state lacking it is invalid. An
+unowned utility is bought or auctioned like a computer.
+
+#### 131.2.5 Turns and the Repair Shop
+
+Management -> roll -> move -> resolve the landing and every consequence ->
+management -> end turn, or roll again on doubles. Normal doubles grant
+another roll after the landing fully resolves; a third consecutive double
+sends the player straight to detention before moving. CRASH! transports to
+space 7 detained, without salary, ending the turn once obligations resolve.
+Landing on 7 is visiting. SWAP MEET does nothing. A detained player may pay
+50 cr, use a held Recovery Disk, or roll for doubles at the start of the
+turn; paying or the disk restores a normal turn including its doubles. A
+doubles release moves the rolled sum with no bonus roll; a failed attempt
+ends the first or second detained turn; the third failure creates a 50 cr
+obligation, after whose payment the recorded total is moved and resolved
+(no bonus roll); bankruptcy cancels that movement. Detained players receive
+rent, bid in auctions, trade and manage. The consecutive-doubles count
+resets at turn end or detention; tries, the pending payment and the pending
+movement are saved and replicated.
+
+#### 131.2.6 Auctions
+
+Declining, or being unable to afford, a direct purchase opens an auction
+among all solvent players including the decliner. Order starts with the
+landing player, then roster order. Opening minimum 10 cr; a later bid is a
+multiple of 10 and at least 10 above the high bid; no bid exceeds the
+bidder's cash. On each turn a seat bids or passes permanently. The high
+bidder is skipped until outbid. A seat that cannot make a legal higher bid
+is passed automatically, with a visible reason (event PASS, other = 1).
+When every other eligible seat has passed, the high bidder pays exactly the
+bid and receives the lot in the same transaction; if all pass without a
+bid, the bank keeps it. During an auction only BID and PASS are legal: no
+trade, upgrade, mortgage or roll, no wall-clock deadline, no proxy bid for a
+disconnected seat.
+
+#### 131.2.7 Trades
+
+The current player may propose a trade with one other solvent player in a
+management phase (MANAGE, REPAIR, AFTER), never past an unresolved debt,
+landing, auction or card. Terms: any subset of either side's properties and
+utilities, either side's Recovery Disks, and one cash amount with an
+explicit payer; a one-sided gift is legal, an empty proposal is not. No
+property of a collection with any upgrade may be traded. A mortgaged
+property may be traded and stays mortgaged. The offer is FROZEN under an
+offer id and the revision it was made at; the recipient alone accepts or
+rejects, the proposer may cancel. Acceptance re-validates every asset and
+balance and applies the whole exchange in one transaction or none of it.
+While an offer is pending nothing else economic happens; a disconnect pauses
+it and is never consent.
+
+#### 131.2.8 Debt, bankruptcy, rounds and scoring
+
+An obligation larger than cash opens DEBT for the active seat (the debtor is
+always the active seat: rent, charges, cards and the Repair Shop's third
+failure are its own). DEBT shows amount, creditor, cash and shortfall and
+permits only even upgrade sales, legal mortgages, SETTLE (when cash
+suffices; pays the whole obligation once) and BANKRUPT. On bankruptcy:
+every upgrade is sold at resale value; the debtor's cash goes to the
+creditor up to the debt, and any excess follows the estate; a PLAYER
+creditor receives every property, utility and Recovery Disk, mortgages
+kept, no interest; the BANK absorbs cash, returns properties at level 0
+unmortgaged (offered normally on later landings, no liquidation auctions)
+and Recovery Disks to the bottom of their decks. The seat is eliminated:
+removed from turn, round and bidding order, its pending commands invalid.
+Victory is evaluated only after the whole transaction. Quick Match ends
+after 10, 20 or 30 completed rounds (a round: every seat active at its start
+has completed a turn or been eliminated; bonus rolls belong to their turn);
+the final turn's consequences finish, then score = cash + each owned
+property's price minus outstanding mortgage principal + upgrade resale
+value (Recovery Disks score 0); ties share the win.
+
+#### 131.2.9 Cards
+
+Two original eight-card decks, shuffled once at setup by the authority's
+PRNG; drawn from the top, resolved cards returned to the bottom; a held
+Recovery Disk is out of the cycle until used (then to its own deck's bottom)
+or transferred. Card ids are `deck * 8 + n` (`bp_cards.c`).
+
+| deck | card | effect |
+|---|---|---|
+| Floppy Find | Boxed New Old Stock | receive 100 |
+| Floppy Find | Garage Sale Treasure | receive 50 |
+| Floppy Find | Duplicate Manual | receive 25 |
+| Floppy Find | Reboot to BOOT | advance to BOOT; receive 200 once, also when already there |
+| Floppy Find | Dial Into the BBS | advance to 16, salary only if crossing BOOT, resolve the BBS |
+| Floppy Find | Turbo Button | forward 3, collecting crossed salary, resolve |
+| Floppy Find | Recovery Disk | keep |
+| Floppy Find | Replacement Cable | pay 25 |
+| System Error | Leaking Battery | pay 100 |
+| System Error | Failed Capacitor | pay 50 |
+| System Error | Shipping Damage | pay 35 |
+| System Error | Bench Service | pay 25 per RAM chip + 100 per Workshop owned (a Workshop is no chips) |
+| System Error | General Protection Fault | detained, no salary, end turn |
+| System Error | Roll Back | back 3, no salary, resolve |
+| System Error | Warranty Replacement | receive 50 |
+| System Error | Recovery Disk | keep |
+
+Card destinations resolve through the ordinary landing code. The chains on
+this board terminate (Roll Back from 10 lands on 7, from 24 on 21; neither
+draws); the engine still bounds continuation depth (`BPState.depth`) and
+answers BP_EDEPTH rather than drop a payment or a move.
+
+### 131.3 The canonical match, phases and commands
+
+`apps/byteopoly/bp.h` is the source of truth for every record named here.
+
+#### 131.3.1 Canonical state
+
+`BPState` holds everything that decides the game and nothing that does not:
+match id and revision, turn and round, status/rules, phase, active and
+deciding seats, the roster (names, tokens, machine assignment, alive,
+position, cash, detention, tries, held disks), owner/level/mortgage per prop
+index, dice and doubles, pending movement, deck order and positions, the
+current card, the return phase, continuation depth, PRNG state, the auction,
+the debt, the frozen offer and the scores. Selection, focus, animation,
+sound, the log and window state are presentation and live outside it; they
+never enter a digest. Booleans and enums are explicit bytes, validated on
+every decode.
+
+#### 131.3.2 Phases
+
+`BP_PH_MANAGE` (before the roll), `REPAIR` (detained, before a release
+choice), `BUY`, `AUCTION`, `CARD` (the drawn card is shown; ACK_CARD
+resolves its effect), `DEBT`, `TRADE` (an offer awaits its recipient),
+`AFTER` (landing resolved: END_TURN, or ROLL for a doubles bonus), `OVER`.
+MOVING, RESOLVE_LANDING and TURN_COMPLETE are inside one transaction and
+never observable. START_ROLL is inside `bp_new_match`. HANDOFF is
+presentation only: it changes no canonical byte and needs no peer. LINK
+PAUSED is a session overlay that leaves the underlying phase intact.
+Dismissing a card is canonical (ACK_CARD); dismissing a handoff is not.
+
+#### 131.3.3 Commands
+
+`BPCmd` carries the type, the actor seat and the revision the actor saw,
+plus the arguments its type uses. `bp_apply` is the single mutation door: it
+checks phase, actor (`decider`), revision, ownership, cash and every rule,
+and either commits the whole transaction (BP_OK, `rev` + 1) or changes
+nothing and answers a `BP_E*` with a readable reason (`bp_err_text`).
+Wrong seat, wrong phase, stale revision, foreign asset, insufficient cash,
+malformed offer and an eliminated actor are each refused without change.
+
+#### 131.3.4 Results
+
+A committed transaction reports a `BPResult`: the dice and card it consumed
+and up to `BP_EV_MAX` events naming every payment (debtor, creditor,
+amount, reason), movement, ownership change and phase-relevant fact, in
+order. The log, the sounds and the client's cross-check read events; the
+renderer reads only `bp_game`.
+
+#### 131.3.5 Ownership of source
+
+One owner per file (the table in `bp.h`'s header). `bp_game` is mutated
+only by the session (`bp_link.c`) through `bp_apply` / `bp_new_match` /
+an adopted load or snapshot. The face and panels read it; they never write
+cash or ownership.
+
+### 131.4 The engine
+
+The engine is four files of the one translation unit: `bp_board.c` and
+`bp_cards.c` (the immutable tables of 131.2.1 and 131.2.9), `bp_math.c`
+(131.4.1) and `bp_rules.c` (everything below). It is OS-free: the same
+source runs in the host harness under `BP_HOST` and on the guest. It has
+no recursion, and every loop is bounded by a constant of the board (28
+spaces, 18 props, 4 seats, 8 cards), so a transaction's cost is bounded
+whatever the state holds. The arithmetic is 131.4.1; the transitions are
+131.4.2-131.4.9.
+
+**The door.**
+
+`bp_apply(s, c, r)` is the only function that changes a match. It runs
+`bp_check(s, c)` (pure), then copies `*s` into a static scratch record,
+executes the command there, adds one to the scratch `rev`, and copies the
+scratch back over `*s` only if every step answered `BP_OK`. Any later
+refusal (`BP_EOVERFLOW` on a balance, `BP_EDEPTH` on a full result or a
+card chain past its bound, `BP_EINVALID` on a state that cannot be
+resolved) therefore leaves `*s` byte-identical, and `r->n` is 0. The
+scratch record is the engine's (one `BPState` of bss); the engine is
+called only from the UI task, so it is never re-entered.
+
+`bp_check` refuses in this order, and the first refusal is the answer:
+
+| # | refusal | when |
+|---:|---|---|
+| 1 | `BP_EARG` | `c->type` is 0 or not below `BP_C_COUNT` |
+| 2 | `BP_EOUT` | `s->status` is not `BP_ST_PLAY` (an OVER match refuses everything) |
+| 3 | `BP_ESEAT` | `c->seat` is not below `s->nseats` |
+| 4 | `BP_EOUT` | the seat is eliminated |
+| 5 | `BP_ESTALE` | `c->rev` is not `s->rev` (both words) |
+| 6 | `BP_EPHASE` | the phase table below does not list `c->type` in `s->phase` |
+| 7 | `BP_ESEAT` | `c->seat` is not the command's actor (below) |
+| 8 | the command's own checks | ownership `BP_EOWNER`, cash `BP_EFUNDS`, a rule `BP_ERULE`, a malformed argument `BP_EARG` |
+
+The actor is `s->decider` for every command except `BP_C_CANCEL`, whose
+actor is the proposer `s->offer_from`. The decider is the active seat in
+every phase except AUCTION (the seat whose bid is required, `auc_turn`)
+and TRADE (the recipient, `offer_to`).
+
+#### 131.4.1 Two-word arithmetic
+
+A `BPU32` is a logical 32-bit unsigned value held as two named 16-bit
+words, value = `hi` x 65,536 + `lo`. Money, revisions, identities, digests
+and the PRNG state are BPU32s, and every arithmetic operation on one is a
+function in `bp_math.c`; no other file adds, subtracts or multiplies the
+words (reading them, `bp_u32_set` and `bp_u32_copy` are free).
+
+| function | contract |
+|---|---|
+| `bp_u32_set`, `bp_u32_copy` | never fail |
+| `bp_u32_add(r, a)`, `bp_u32_addw(r, v)` | r += a; a carry out of `hi` is `BP_EOVERFLOW` |
+| `bp_u32_sub(r, a)`, `bp_u32_subw(r, v)` | r -= a; a borrow out of `hi` is `BP_EFUNDS` (a balance never goes negative) |
+| `bp_u32_mulw(r, a, b)` | r = a x b, the exact 32-bit product of two words; never overflows (at most FFFE0001h) |
+| `bp_u32_mul(r, a, b)` | r = a x b for a BPU32 and a word; a product above FFFFFFFFh is `BP_EOVERFLOW` |
+| `bp_u32_cmp`, `bp_u32_cmpw` | -1, 0, 1 |
+| `bp_u32_iszero` | 1 when both words are 0 |
+| `bp_u32_fmt(buf14, a)` | decimal with a comma every three digits from the right, no sign, no leading zero ("0", "1,280", "4,294,967,295"); at most 13 characters and the NUL; answers `buf14` |
+| `bp_u32_parse(r, s)` | one or more decimal digits, commas allowed between them and ignored; anything else, or nothing, is `BP_EARG`; a value above FFFFFFFFh `BP_EOVERFLOW` |
+
+**Overflow policy.** Every mutator answers `BP_OK` or an error and leaves
+`*r` unchanged on error; nothing saturates, truncates or wraps. The engine
+turns the error into a refusal of the whole transaction (131.4's door), so
+a corrupt or hostile state can stop a command but can never mint money.
+Nothing in a real match approaches 2^32 credits; the policy exists so the
+question never has to be asked.
+
+**Why multiplication is by hand.** On the 8088, C's `unsigned * unsigned`
+keeps the low 16 bits and SmallerC has no 32-bit type to widen into, so
+`bp_u32_mulw` forms the product from four byte-by-byte partial products
+(each at most 65,025, which fits in a word on either compiler) and adds
+them with explicit carries. Division by ten for `bp_u32_fmt` is long
+division a byte at a time: the running remainder times 256 plus a byte is
+at most 2,559, so every intermediate is a 16-bit value.
+
+**The host discipline** (131.12): under `BP_HOST`, `BPWord` is `unsigned
+short` but C promotes it to a 32-bit `int`. Every intermediate is cast back
+to `BPWord` before it is stored or compared, and every carry and borrow is
+derived from the 16-bit results (`(BPWord)(x + y) < x`), never from a
+wider sum, so the host computes exactly the guest's numbers and an
+overflow the guest would suffer cannot hide in a host register.
+
+**Fixtures.** `hosttest/t_rules.c` checks the boundaries by values
+computed by hand: carry from `lo` FFFFh into `hi`, borrow from `hi`, add
+and sub at FFFFFFFFh and 0 (refused, target unchanged), `mulw` of FFFFh x
+FFFFh, 100h x 100h, 0 and 1, `mul` across the overflow line, `fmt` and
+`parse` round trips at 0, 999, 1,000, 65,535, 65,536, 999,999, 1,000,000
+and 4,294,967,295, and the parse refusals. `tests/bpmath/` runs the same
+table on the 8088 itself (`make bpmath`): a target-execution fixture, so
+the host's integer promotion cannot hide a defect the guest would have.
+
+#### 131.4.2 Phases and their commands
+
+| phase | decider | legal | leaves to |
+|---|---|---|---|
+| MANAGE | active | ROLL; UPGRADE SELL MORTGAGE REDEEM; PROPOSE | landing outcome; TRADE |
+| REPAIR | active | ROLL (attempt), PAY_BAIL, USE_DISK; UPGRADE SELL MORTGAGE REDEEM; PROPOSE | MANAGE (paid / disk), landing outcome (doubles), AFTER (failed), DEBT (third failure, short); TRADE |
+| BUY | active | BUY, DECLINE | AFTER; AUCTION |
+| AUCTION | `auc_turn` | BID, PASS | AUCTION; AFTER |
+| CARD | active | ACK_CARD | landing outcome |
+| DEBT | active | SELL, MORTGAGE, SETTLE, BANKRUPT | `ret_phase` or the pending move; the next turn or OVER |
+| TRADE | `offer_to` | ACCEPT, REJECT; CANCEL (by `offer_from`) | `ret_phase` |
+| AFTER | active | ROLL (bonus), END_TURN; UPGRADE SELL MORTGAGE REDEEM; PROPOSE | landing outcome; the next turn or OVER; TRADE |
+| OVER | - | nothing | - |
+
+A "landing outcome" is the phase the landing dispatcher (131.4.4)
+leaves: BUY, CARD, DEBT, or AFTER when nothing is left to decide.
+
+#### 131.4.3 Turns, rolls and the Repair Shop
+
+**A turn begins** (`bp_new_match`, END_TURN, a bankruptcy): `active` and
+`decider` become the seat, `turn` + 1, `doubles`, `rolled`, `d1`, `d2`
+and `depth` 0, event TURN, and the phase is REPAIR if the seat is
+detained, else MANAGE.
+
+**ROLL in MANAGE, or the bonus ROLL in AFTER.** The bonus is legal only
+while `doubles` > 0 and the seat is not detained; END_TURN is refused
+(`BP_ERULE`) while it is legal, so a doubles roll is never skipped. The
+roll draws `d1` then `d2` (131.4.7), sets `rolled`, and reports ROLL.
+Not doubles: `doubles` = 0. Doubles: `doubles` + 1; the third detains
+before moving (event DETAIN; `doubles` 0) and the phase is AFTER;
+otherwise event DOUBLES, and the move runs. `depth` is 0 for a dice move.
+
+**Movement.** Forward by n: every step that reaches space 0 pays salary
+200 (event SALARY; one crossing per lap), then event MOVE with the
+destination, then the landing dispatcher. Backward movement (Roll Back) and
+transport to detention pay nothing. **Detention**: `pos` 7, `detained` 1,
+`tries` 0, `doubles` 0, event DETAIN, no landing; the phase becomes AFTER
+with no bonus roll, and the turn passes on END_TURN.
+
+**REPAIR.** PAY_BAIL (cash at least 50, else `BP_EFUNDS`) pays the bank 50;
+USE_DISK `arg` = deck needs bit `arg` of the seat's `disks`, clears it and
+returns that deck's Recovery Disk to the bottom of its deck. Either one
+clears `detained` and `tries`, reports RELEASE (other 0 pay, 1 disk) and
+makes the phase MANAGE: a normal turn, doubles included. ROLL is an
+attempt: `doubles` stays 0 whatever it shows. Doubles release (RELEASE
+other 2) and move the total with no bonus roll. A failed first or second
+attempt adds one to `tries` and the phase is AFTER (the turn is spent).
+The third failure owes 50 to the bank with `pending_move` = `d1` + `d2`:
+paid at once when cash suffices (RELEASE other 3, then the move), else
+DEBT with reason `BP_DR_BAIL`; SETTLE pays it, releases and moves;
+BANKRUPT cancels the move. Detention is cleared only when the 50 is paid.
+
+**END_TURN** (AFTER, no bonus owed): the seat's bit leaves `round_left`
+(masked to the living); if that leaves it empty, `round` + 1 (event ROUND)
+and, in a Quick Match whose `round` has reached `rounds_limit`, the match
+ends by score (131.4.6); otherwise `round_left` becomes every living seat
+and the next living seat in roster order after the active one begins its
+turn.
+
+#### 131.4.4 The landing dispatcher
+
+One function resolves every arrival, by dice, release or card, and it
+never calls itself:
+
+| space | outcome |
+|---|---|
+| BOOT, REPAIR SHOP (visiting), SWAP MEET | nothing; AFTER |
+| computer or utility, unowned | BUY (decider active) |
+| owned by the lander, or mortgaged | nothing; AFTER |
+| owned by another seat | rent (below) paid to the owner; AFTER, or DEBT |
+| charge | its amount to the bank (event CHARGE); AFTER, or DEBT |
+| event space | the deck's top card is shown: `card` = its id, event CARD, phase CARD |
+| CRASH! | detention (131.4.3); AFTER |
+
+**Rent.** A computer at level 1..5 pays base x 5, 15, 30, 45, 60; at level
+0 it pays base x 2 when its owner holds the whole collection and no member
+is mortgaged, else base. A utility pays 4 x (`d1` + `d2`) when its owner
+holds one unmortgaged utility, 10 x with both; a utility landing with
+`rolled` 0 is `BP_EINVALID`. Every amount is a 16 x 16 product
+(`bp_u32_mulw`), so none overflows. `bp_rent_quote` is this function.
+
+**Payment.** A debt the active seat cannot cover in full opens DEBT: nothing
+is paid, `debt_to` (creditor seat or `BP_NOBODY` for the bank),
+`debt_amount`, `debt_reason` (`BP_DR_RENT`, `BP_DR_CHARGE`, `BP_DR_CARD`,
+`BP_DR_BAIL`) and `ret_phase` = AFTER are set and event DEBT reports it.
+Otherwise the whole amount moves at once (event RENT or CHARGE).
+
+**Cards.** The card is drawn when the token lands and resolved when the
+active seat sends ACK_CARD, so a redraw, a handoff or a save in between
+cannot apply it twice. The deck is a cycle of `deck_n[d]` ids in
+`deck[d][0..n-1]` read from `deck_top[d]`; the shown card is
+`deck[d][deck_top[d]]`. ACK_CARD first returns the card to the bottom
+(`deck_top` + 1 modulo n) or, for a Recovery Disk, takes it out of the
+cycle (delete at `deck_top`, n - 1, the seat's `disks` bit d set, event
+DISK). A disk coming back is inserted just before `deck_top` (the bottom),
+`deck_top` + 1. Then the effect: GAIN pays from the bank; PAY and Bench
+Service (25 per level 1..4 computer level, 100 per Workshop, over the
+seat's computers) pay the bank; TO advances to the space forward (a
+distance of 0 is a full lap, so Reboot to BOOT pays 200 also from BOOT),
+FORWARD moves forward, BACK moves backward without salary, DETAIN detains;
+movement ends in the landing dispatcher. `depth` counts the cards drawn since
+the last dice move: every draw adds one, and a draw that would take it
+beyond `BP_DEPTH_MAX` (3) refuses the whole transaction with `BP_EDEPTH`. No chain on this
+board draws twice (131.2.9), so the bound is never met by play.
+
+#### 131.4.5 Auctions, trades, management and debt
+
+**DECLINE** (allowed whatever the cash) opens the auction on `auc_space` =
+the landed space: `auc_open` = every living seat (a mask), `auc_passed` 0,
+`auc_high` `BP_NOBODY`, `auc_bid` 0, event AUCTION, and the turn goes to
+the landing seat. **Seeking the next bidder** walks roster order from the
+seat after the last one to act (from the landing seat itself at the
+opening), at most four steps: a seat not in `auc_open`, passed or holding
+the high bid is skipped; a seat whose cash is below the minimum is passed
+for it (event PASS, other 1). The first seat left is `auc_turn` and
+`decider`. When none is left the lot goes to the high bidder for exactly
+`auc_bid` (event WON) or, with no bid, stays with the bank (event UNSOLD);
+the phase is AFTER. Every bid is a multiple of 10; the minimum is 10 with
+no bid and `auc_bid` + 10 after one (`bp_bid_min`); a bid below the
+minimum or not a multiple of 10 is `BP_ERULE`, one above the bidder's cash
+`BP_EFUNDS`. PASS is
+permanent for this auction.
+
+**PROPOSE** (MANAGE, REPAIR, AFTER; the active seat) carries `to`, `give`
+(prop mask of the proposer's), `get` (of the recipient's), `disks` (bit d:
+the proposer gives deck d's disk; bit 4 + d: receives it), `amount` and
+`payer` (0 proposer, 1 recipient). Refused: `to` not a living other seat,
+a mask bit above 17 or a disks bit other than 0, 1, 4, 5, a payer other
+than 0/1 (`BP_EARG`); everything empty (`BP_EARG`); an asset its side does
+not hold (`BP_EOWNER`); a computer of a collection with any upgrade on it
+(`BP_ERULE`); cash above the payer's (`BP_EFUNDS`). It freezes the terms in
+`offer_*` with `offer_id` + 1 (0 skipped), `ret_phase` = the phase, event
+OFFER, phase TRADE. ACCEPT (`arg` = low byte of `offer_id`, else
+`BP_EARG`) re-runs every PROPOSE check on the current state and exchanges
+all of it at once (event TRADED); REJECT and CANCEL change nothing but the
+phase (events REJECTED, CANCELLED). All three clear `offer_*` back to idle
+and return to `ret_phase` with the active seat deciding. Mortgages travel
+with their property; no interest is charged.
+
+**UPGRADE** a computer: the seat owns the whole collection, none of it
+mortgaged, the level is below 5 and equal to the collection's lowest, and
+the seat has the step's price; not in DEBT. **SELL** one step: level above
+0 and equal to the collection's highest; refunds half the price, rounded
+down. **MORTGAGE**: owned, not mortgaged, and for a computer every member
+of the collection at level 0; pays half the price rounded down.
+**REDEEM**: mortgaged and owned, cost principal + ceil(principal / 10)
+(`bp_redeem_cost`); not in DEBT.
+
+**DEBT.** SETTLE needs cash at least `debt_amount` and pays it once to
+the creditor (event SETTLED, then RENT/CHARGE naming the reason); the
+record returns to idle; with `pending_move` the seat is released (RELEASE
+other 3) and moves, else the phase is `ret_phase`. **BANKRUPT** (any time in
+DEBT): every upgrade of the seat is sold to the bank at resale value (one
+event SELL a computer, other 0); all of the seat's cash goes to a player
+creditor or is absorbed by the bank (event ESTATE, other = creditor); a
+player creditor takes every property (mortgages kept) and the Recovery
+Disks; with the bank every property returns unowned at level 0 and
+unmortgaged and each disk goes to the bottom of its deck. The seat is
+eliminated: `alive` 0, cash, detention, tries, disks and `pending_move` 0,
+its bit out of `round_left`, event BANKRUPT. Then, with one seat left the
+match ends (131.4.6); otherwise the turn passes as END_TURN would.
+
+#### 131.4.6 The end
+
+Classic ends when one seat is alive; a Quick Match also ends when its
+round count is reached. Either way, every living seat's score is computed
+(`bp_score_of`: cash + each owned property's price, less half of it when
+mortgaged, + level x half the collection's step price; disks 0; an
+eliminated seat 0), `winners` is the mask of the highest scores in a Quick
+Match and the survivor in Classic, `status` and `phase` become OVER and
+event OVER carries the mask. Victory is evaluated only at the end of the
+transaction that eliminated a seat or completed the round.
+
+#### 131.4.7 The PRNG (`BP_RNG_ALG` 1)
+
+xorshift32 with shifts 13, 17, 5 over `BPState.rng`, done in two 16-bit
+words (`bp_rand_next`): a state of 0 is first replaced by 92D68CA2h (the
+generator's one fixed point is never stepped). After the step the
+answer is the high word of (new high word x bound), i.e. 0..bound-1; a
+bound of 0 answers the new high word itself. Dice are `1 + next(6)`, `d1`
+first. **`bp_new_match` consumes the stream in this order**, so a fixed
+seed reproduces a match: `rng` = seed; `match_id.lo`, `match_id.hi` (two
+bound-0 draws); deck 0 then deck 1 shuffled Fisher-Yates from the last
+index down (`j = next(i + 1)` for i = 7..1, swapping `deck[i]` and
+`deck[j]`, starting from `deck[d][i] = d * 8 + i`); then the roll-off, each
+round rolling `d1`, `d2` for every candidate seat in roster order (event
+ORDER, amount `d1 * 16 + d2`) and keeping the tied highest totals until
+one remains (at most 16 rounds; a result that cannot hold the events is
+`BP_EDEPTH`, and the caller seeds again). Only rolls, shuffles and the
+match id consume randomness: no text, redraw, retry or animation does.
+
+#### 131.4.8 The new match and the idle record
+
+`bp_setup_check`: 2..4 seats, rules 0/1, rounds 0 for Classic and 10, 20
+or 30 for Quick, every name 1..8 printable characters with its NUL inside
+the field, tokens below 4 and distinct, machines 0/1 (`BP_EARG`).
+`bp_new_match` builds the record in scratch and copies it out only on
+`BP_OK`: `status` PLAY, `rev` 1 (a zeroed record never matches a live
+match), every seat 1,500 cr on BOOT, unused seats zero with `alive` 0,
+every prop unowned (`BP_NOBODY`), level 0, unmortgaged, both decks full
+(n 8, top 0), `round_left` = every seat, events ORDER..., FIRST, TURN, and
+the first seat's MANAGE.
+
+Idle values, which `bp_state_check` requires outside their phase: `card`
+`BP_NOBODY` outside CARD; `auc_space`, `auc_turn` and `auc_high`
+`BP_NOBODY`, `auc_open`, `auc_passed` and `auc_bid` 0 outside AUCTION;
+`debt_to` `BP_NOBODY`, `debt_reason` and `debt_amount` 0 outside DEBT;
+`offer_from`, `offer_to` `BP_NOBODY`, the other `offer_*` terms 0 outside
+TRADE (`offer_id` keeps counting); `ret_phase` `BP_PH_NONE` outside DEBT and
+TRADE; `pending_move` 0 unless DEBT with reason `BP_DR_BAIL`.
+
+#### 131.4.9 Queries (pure; the UI greys with these)
+
+`bp_can(s, seat, type, arg)` builds the command a button would send (the
+current `rev`; `arg` as given; for BID the seat's minimum bid; for PROPOSE
+only the phase and actor, since the terms are not yet chosen) and answers
+exactly what `bp_check` would: the same predicates, so a greyed button and
+a refused command never disagree. What only execution can find
+(`BP_EOVERFLOW`, `BP_EDEPTH`, `BP_EINVALID` from a corrupt record) it does
+not predict; `hosttest/t_rules.c` compares the two on every button at
+every sixteenth step of its scripted games. `bp_rent_quote(s, space, out)`: BP_OK
+with the rent the active seat would pay now; for a utility with no
+recorded total, `BP_ERULE` with `*out` = the multiplier (4 or 10); for an
+unowned, own or non-property space, `BP_EOWNER` with 0.
+`bp_mortgage_value`, `bp_redeem_cost`, `bp_group_owner` (seat holding the
+whole collection, or `BP_NOBODY`), `bp_score_of`, `bp_seat_assets` (prop
+mask, answer = count), `bp_bid_min`. `bp_state_check(s)` answers
+`BP_OK` or `BP_EINVALID` for every rule-level invariant: enums in range,
+seat fields of unused and eliminated seats, one owner per prop and only
+living owners, levels only on fully held unmortgaged collections and even,
+no level on a utility, every card id 0..15 exactly once across the two
+cycles and the held disks, each in its own deck, the idle values above, the
+phase's own fields (the deciding seat alive, the shown card on top, the
+auction lot unowned, the debt owed by the active seat). The save lane's
+`bp_validate` calls it; it is the rules' own description of a legal
+match, kept beside the code that makes one.
+
+### 131.5 The cable protocol
+
+Binding choices made before the lane: the framer is `apps/os88cable.inc`
+(§115, written once for any two-machine package): 7Eh/7Dh framing,
+CRC-16/CCITT-FALSE, at most 32 body bytes a frame, one length per type.
+The port search, lease, mouse-port refusal and teardown are its own; this
+package does not touch a UART, an interrupt vector or the PIT. Byteopoly has
+its own frame identity and never answers a WireFleet or Wire Arena peer.
+
+The session (`bp_link.c`) is OS-free C: it reaches the UART only through
+the `bp_ck_*` bridge in `bp.h` and time only through `os88_ticks()`, so the
+host harness (`hosttest/t_link.c`) runs the whole protocol between two
+endpoints in one process. On the guest the bridge is `bp_cable.inc`
+(131.5.1); every byte below is the protocol, not an implementation detail.
+
+#### 131.5.1 The bridge to `apps/os88cable.inc`
+
+`bp_cable.inc` includes `os88cable.inc` and provides what it asks of an
+includer: `lk_blk` (LK_SIZE), `lk_sbuf` (SER_BUFFER_SIZE, in the package's
+own region, so §115's buffer check passes), `lk_crct` (512), `lk_lens` (the
+table below, 24 entries) and `lk_take`. Every `bp_ck_*` is a near cdecl
+function (§73.3) that keeps BP, DS and DF.
+
+| C | does |
+|---|---|
+| `bp_ck_open(port)` | 0: `lk_auto` (COM2 first, the lease moving between the two ports until a peer is heard, §114.9); 1/2: `lk_connect` with the user-named bit (§115.1.1). BP_EIO and `bp_ck_msg()` says why |
+| `bp_ck_close()` | `lk_disconnect`, the RX ring emptied |
+| `bp_ck_tick()` | `lk_tick` (the search), then the TX staging flushed; copies the framer's counters into `bp_diag.crc` (frames dropped: CRC, length, type, an escape at a delimiter) and `bp_diag.overrun` (line errors and overflows, plus frames the RX ring had no slot for) |
+| `bp_ck_heard()` | `LK_HEARD` = 1: a Byteopoly HELLO arrived, the search stops moving |
+| `bp_ck_send(body, n)` | `lk_send`; BP_EPENDING when the staging has no room for the worst case (2n + 6) |
+| `bp_ck_recv(body)` | the next valid body, without its CRC, out of a 4-slot RX ring; with the ring empty it first runs `lk_poll` for at most 32 bytes, which completes at most four frames (the shortest is 8 bytes on the wire, the first may need only its closing delimiter), so the ring cannot overflow from one poll |
+| `bp_ck_port()`, `bp_ck_msg()` | `LK_PORT` while the lease is open, `LK_MSG` |
+| `bp_ck_rand()` | `OSAPI_RAND`: endpoint and checkpoint identities only, never the game's dice |
+
+**The region rule.** `lk_lease` pins the region (`OSAPI_MEM_MOVABLE`, AX = 0)
+before the rings are published, as §115 requires, and `lk_disconnect` and a
+refused lease re-declare it movable with `OS88_REGION_MOVABLE`'s own `ret`.
+For a C package with an overlay that is WRONG: the region's relocation proc
+is `cc_regreloc` (= `cc_ovbind`, §73.14), which rewrites the overlay's back
+vectors, and a bare `ret` in its place would leave them naming the old base
+after the next compaction. So every bridge call that can close the lease
+(`bp_ck_open`, `bp_ck_close`, `bp_ck_tick`) ends by re-declaring the region
+with `cc_regreloc` and DX = DS when the lease is no longer held and was, or
+a lease was tried and refused.
+
+#### 131.5.2 Frames
+
+`os88cable.inc`'s framing: 7Eh, the body with 7Eh/7Dh escaped, 7Eh. Byte 0
+is the type, the last two bytes CRC-16/CCITT-FALSE over the rest, and each
+type has exactly one length (with its CRC: `lk_lens`); a frame of another
+length or an unknown type is dropped by the framer. Every multi-byte field
+is little-endian; a 32-bit field is a `BPU32`, low word first. Every frame
+but HELLO carries at [1..2] the TAG, the low word of the SENDER's endpoint
+id (131.6.1); a frame whose tag is not the bound peer's is dropped and
+counted (`bp_diag.frame`) before any other field is read.
+
+| type | name | dir | body bytes (no CRC) | fields after the type (and tag) |
+|---|---|---|---|---|
+| 1 | HELLO | both | 24 | 'BYTO', protocol version (2; 1 was the board before the monotonic prices, and is refused as a bad peer), role (1 host, 2 client), endpoint id (4), `bp_fingerprint` (4), the peer's id this side has bound (4, 0 none), intent (0 new match, 1 resume), match id (4, 0 for a new match) |
+| 2 | LOBBY1 | H to C | 25 | lobby revision (2), nseats, rules, rounds, token[4], machine[4], ready mask (bit 0 host, bit 1 client), name[0] (8, NUL-padded) |
+| 3 | LOBBY2 | H to C | 29 | lobby revision (2), name[1..3] (24) |
+| 4 | NAME | C to H | 15 | lobby revision (2), seat, token, name (8) - the client proposes its own seat |
+| 5 | READY | C to H | 6 | lobby revision (2), ready (0/1) |
+| 6 | START | H to C | 17 | lobby revision (2), seed (4), revision (4), digest (4) |
+| 7 | INTENT | C to H | 27 | seq (2), the command: type, seat, arg, to, rev (4), amount (4), give (4), get (4), disks, payer |
+| 8 | TERMS | H to C | 16 | origin (0 host, 1 client), seq (2), give (4), get (4), disks, payer |
+| 9 | RESULT | H to C | 25 | origin, seq (2), new revision (4), digest (4), d1, d2, card, the command: type, seat, arg, to, amount (4) |
+| 10 | REFUSE | H to C | 10 | seq (2), code, the host's revision (4) |
+| 11 | ACK | C to H | 11 | revision (4), digest (4) - the APPLIED acknowledgement |
+| 12 | PING | both | 12 | revision (4), digest (4), flags (bit 0 a transaction outstanding, bit 1 paused, bit 2 diverged) |
+| 13 | CHAT | both | 28 | chat seq, text (24, NUL-padded) |
+| 14 | CHATACK | both | 4 | chat seq |
+| 15 | SNAPREQ | C to H | 9 | match id (4), the next offset wanted (2) |
+| 16 | SNAPHEAD | H to C | 17 | match id (4), revision (4), digest (4), length (2) |
+| 17 | SNAPDATA | H to C | 29 | offset (2), 24 bytes of `bp_encode` |
+| 18 | RESUME | both | 29 | role, agreed (0 offer, 1 adopted), match id, checkpoint id, revision, digest, host id, client id (4 each) |
+| 19 | CKREQ | C to H | 7 | match id (4) |
+| 20 | CKBEGIN | H to C | 27 | match id, checkpoint id, revision, digest, host id, client id (4 each) |
+| 21 | CKREPLY | C to H | 9 | checkpoint id (4), stage (1 written, 2 committed), code |
+| 22 | CKCOMMIT | H to C | 7 | checkpoint id (4) |
+| 23 | BYE | both | 4 | reason (0 left) |
+
+The largest body is 29 bytes, 31 with its CRC (`LK_MAXF` is 32). A frame on
+the wire is at most 2 x 31 + 2 = 64 bytes escaped and typically n + 4.
+**Own identity**: WireFleet's 64-byte bodies exceed `LK_MAXF`, WireArena's
+types have other lengths, and a HELLO must carry 'BYTO', the version and
+the fingerprint, so neither is ever answered; nothing but a bound peer's
+tag reaches the session.
+
+The BPCmd crosses as INTENT (all of it) and as RESULT (all but the trade
+masks, which a PROPOSE's TERMS carries just before its RESULT; `rev` is
+implied: the revision before the new one). The host CANONICALISES a command
+before it applies it: fields its type does not use are zeroed (bp.h), so
+what the client replays is exactly what the host applied.
+
+#### 131.5.3 Time, bandwidth and capacities
+
+Every timeout is in guest ticks (18.2 a second) from `os88_ticks()`, the
+difference of two 16-bit readings. Silence is counted in SERVICE ticks: each
+`bp_sess_tick` adds at most 2, so a long paint on this machine (the session
+was not reading) never counts as the peer's silence; the lease's 255-byte
+RX ring holds the bytes meanwhile (~1 s of a saturated line, and the
+protocol's idle traffic is ~16 bytes a second).
+
+| constant | ticks | what |
+|---|---|---|
+| `BPL_BEAT` | 9 | HELLO while unbound; LOBBY1/2, READY and RESUME every 2 beats |
+| `BPL_PING` | 18 | a PING when nothing else was sent for this long |
+| `BPL_RETRY` | 27 | INTENT, START, RESULT (+TERMS), CHAT, SNAP*, CK*, RESUME re-sent; doubled while paused |
+| `BPL_QUIET` | 128 | service ticks of silence: PAUSED (in a lobby: the binding is dropped) |
+| `BPL_TRIES` | 5 | retries of one frame without an answer: PAUSED, even if PINGs arrive |
+
+At 2,400 baud 8N1 the line carries 240 bytes a second. A transaction is an
+INTENT (~33 bytes on the wire), a RESULT (~31) and an ACK (~17): about 81
+bytes, a third of a second of line, a PROPOSE 20 more. Idle, a PING a
+second each way is 7% of the line. A snapshot (at most `BP_STATE_MAX` = 320
+bytes) is 14 SNAPDATA frames of 24 bytes, ~33 on the wire each: about 2 s,
+shown as progress. A lobby rebroadcasts ~75 bytes every 2 beats (~1 s).
+
+| queue | capacity |
+|---|---|
+| the lease's rings (§115.1) | 255 bytes each way |
+| `os88cable.inc` TX staging | 136 bytes: two worst-case frames |
+| the RX ring (`bp_cable.inc`) | 4 slots of 30 bytes (a length and a body); a full ring drops and counts |
+| outstanding economic transactions | 1, globally |
+| chat | 1 line in flight, 24 characters |
+| snapshot window | 3 chunks beyond the last acknowledged offset |
+
+**The parser's budget** per `bp_sess_tick`: one `lk_tick`, then at most 8
+frames out of the RX ring (each refill a `lk_poll` of at most 32 bytes),
+then at most one retry, one PING, one snapshot chunk and one chat frame.
+Nothing in a tick loops over a length a frame names: every length is the
+type's, and every offset is checked against the buffer before it is used.
+
+**Send priority.** A RESULT, ACK, REFUSE or INTENT goes out at once when it
+is made; snapshot chunks, PINGs and chat are sent only in a tick with no
+transaction frame queued behind a full staging, so chat and heartbeats
+never outrank a pending acknowledgement.
+
+### 131.6 Sessions, authority and recovery
+
+Binding choices made before the lane: ONE banker host per match for its
+whole life; one outstanding economic transaction at a time. The client
+sends INTENTs only and never optimistically mutates. The host applies a
+legal intent once, retains the result, and publishes it with the new
+revision and the canonical digest (131.7). The client then applies the SAME
+command with the SAME production engine: the PRNG state is canonical, so
+the replay is deterministic, and it cross-checks the result's dice/card and
+the digest; any disagreement stops economic input and offers the banker's
+snapshot within the same match. Local play and both cable roles call the
+same `bp_apply`. The trust model is friendly: the banker is trusted;
+nothing here claims cheat resistance or secrecy from a modified peer, and
+the ordinary interface never shows a future card.
+
+The session owns `bp_game`: nothing else writes it, and every write is
+`bp_new_match`, `bp_apply`, an adopted snapshot or checkpoint (131.6.6,
+131.7.5) or an adopted local load (`bp_sess_load_local`, after the save
+lane's validation). The UI learns of a write through `bp_ui_committed`
+(with an empty result for an adoption) and of a link change through
+`bp_ui_link`.
+
+#### 131.6.1 Modes, identities and binding
+
+`bp_mode` is LOCAL, HOST or CLIENT; `bp_here` is 0 (local and host) or 1
+(client) and is the value `BPState.machine[]` and `BPSetup.machine[]` use.
+**Local** is a pass-through: `bp_sess_submit` is `bp_apply` on `bp_game`
+and the tick does nothing.
+
+`bp_link_host(port)` / `bp_link_join(port)` open the bridge and draw a fresh
+32-bit **endpoint id** (two `bp_ck_rand`s and the ticks; a low word of 0 is
+redrawn): the identity of this machine for this LINK SESSION. A session is
+bound when a compatible HELLO arrives (state PEER) and confirmed when the
+peer's HELLO names our id, or any tagged frame arrives from it (LOBBY).
+Compatible means: 'BYTO', protocol version 1, the same `bp_fingerprint`
+(rules and content), the OTHER role, and the same intent (both new, or both
+resuming the same match id). Anything else is BADPEER with the reason on
+the status line - "The other PC chose Host too", "Different Byteopoly
+version", "The other PC is resuming a saved match" - and changes no state;
+a compatible HELLO later still binds. While unbound both sides send HELLO
+every beat; a HELLO is ANSWERED only while its sender does not yet name our
+id, so two bound sides never echo HELLOs at each other. Once a match has started, a HELLO from another id is a stranger
+("Another Byteopoly answered: not this match's partner"): counted, never
+bound. **There is no host migration and no role reversal**: the host is the
+banker for the match's whole life.
+
+#### 131.6.2 The lobby
+
+The host owns the `BPSetup` and a 16-bit **lobby revision**, raised by
+every change: `bp_lobby_set` on the host (checked with `bp_setup_check`,
+2-4 seats, at least one on each machine), or a NAME the host accepts. The
+client's `bp_lobby_set` proposes only the names and tokens of ITS seats
+(machine 1): one NAME a beat per changed seat until LOBBY1/2 show it, and
+the host refuses a NAME for another machine's seat, an old lobby revision
+or a token in use. The host rebroadcasts LOBBY1 + LOBBY2 every two beats;
+the client takes a setup only when both halves of the same revision have
+arrived. **Ready belongs to a revision**: `bp_lobby_ready` on the client
+sends READY (lobby revision, flag) every two beats, the host records it only
+for the current revision, and any change clears both flags
+(`bp_lobby_peer_ready` answers the other machine's flag). `bp_lobby_start`
+(host, both ready on the current revision) freezes the roster: the host runs
+`bp_new_match` with a fresh seed (another, up to four draws, when the
+engine answers BP_EDEPTH - a roll-off tie storm, 131.4.7 - so a client never
+reseeds by itself) and sends START (the lobby revision, the seed, the
+revision and digest it produced) as an ordinary outstanding
+transaction (131.6.3): the client runs `bp_new_match` with the SAME setup
+and seed, checks the digest and acknowledges with ACK. Names and tokens are
+bounded (8 characters, NUL-padded on the wire; a received name is cut at
+its eighth byte).
+
+#### 131.6.3 The transaction: stop-and-wait, one outstanding
+
+**Seat gating.** A seat is played on the machine `bp_game.machine[seat]`
+names (`bp_sess_mine`). `bp_sess_submit` refuses BP_ENOTMINE for a seat of
+the other machine BEFORE any traffic, BP_EPAUSED when the link is not in
+PLAY, and BP_EPENDING (not taken) while a transaction, a checkpoint or a
+snapshot is outstanding - the UI greys with `bp_sess_busy`. The host
+refuses an INTENT whose seat is not a client seat (REFUSE BP_ENOTMINE)
+whatever the frame says; that the seat is the DECIDER is `bp_apply`'s own
+check (BP_ESEAT), so neither machine can act for the other's seats, in an
+auction or a trade response included.
+
+**Host-local command.** The host canonicalises it, `bp_apply`s it, and if
+it commits: `bp_ui_committed`, then the retained RESULT (origin 0, the
+host's seq) is sent - TERMS first for a PROPOSE - and retried every
+`BPL_RETRY` until the client's ACK names the new revision and the host's
+digest. Returns BP_OK.
+
+**Client command.** The client checks it with `bp_check` (pure: the same
+answer the banker would give, so a refusal costs no traffic), takes the next
+16-bit seq, sends INTENT and returns BP_EPENDING ("sent"). The INTENT is
+retried every `BPL_RETRY` until a RESULT for (origin 1, that seq) or a
+REFUSE for that seq arrives. The client NEVER mutates on its own: not cash,
+not ownership, not the dice, not a phase.
+
+**The host and an INTENT.** In order: the tag is the peer's; a seq at or
+below the client's high-water mark is a duplicate - the retained answer for
+exactly that seq (RESULT or REFUSE) is sent again and nothing is applied -
+or, older, dropped and counted; while a transaction is outstanding the
+answer is REFUSE BP_EPENDING, which does NOT advance the high-water mark,
+and the client keeps the intent and retries it; otherwise the seat is
+gated, the command canonicalised and applied once, the high-water mark set
+to the seq, and the answer (RESULT, or REFUSE with the engine's code and the
+host's revision) retained and sent. **One identity per command**: (the
+client's endpoint id, its seq), scoped to the link session; the tag carries
+the first, the frame the second, and `cmd.rev` is checked by the engine as
+well, so even a replayed intent that fooled the seq check is BP_ESTALE.
+
+**Sequence wrap.** A seq is 16 bits, starts at 1 in each link session and
+never wraps: at 65,535 the client refuses further commands (BP_EOVERFLOW,
+"Save and resume the match") - a resume is a new link session with new
+endpoint ids, where seqs start again and a frame of the old session carries
+the wrong tag. A game is a few thousand commands.
+
+**The client and a RESULT.** If its new revision is the client's revision
++ 1, the client rebuilds the command (TERMS supplies a PROPOSE's masks; a
+PROPOSE RESULT without matching TERMS is ignored until the retry brings
+both), applies it with `bp_apply`, compares the dice and card it consumed
+with the RESULT's, computes `bp_digest`, and sends ACK (the revision, ITS
+digest). Equal: `bp_ui_committed`, and if it was its own seq the intent is
+done. Different, or `bp_apply` refused: DIVERGED (131.6.5). A RESULT whose
+revision the client already has only resends the ACK; an older one is
+dropped; a later one (a revision skipped) is a divergence. **The host and
+an ACK**: the outstanding revision with the host's digest retires the
+transaction (the result stays retained for duplicates); the revision with
+another digest is DIVERGED; anything else is dropped. Only then is the next
+economic command admitted, from either machine.
+
+A REFUSE for the client's seq ends its intent: the status line says
+"Banker: <bp_err_text>" and the UI is told.
+
+#### 131.6.4 Pause and live resume
+
+PAUSED is entered after `BPL_QUIET` service ticks without a valid frame from
+the peer, or `BPL_TRIES` retries of one frame without its answer; PINGs keep
+a quiet but healthy link alive. While paused, economic input is refused
+(BP_EPAUSED) on both machines; the phase, the pending decision (an auction,
+a debt, a frozen trade) and the outstanding transaction are all KEPT -
+nothing reverts, nothing becomes a local game. Retries continue at half
+rate. The first valid frame from the bound peer ends the pause; the
+retained INTENT or RESULT then finishes the transaction exactly once,
+because of 131.6.3's identities: a lost intent is applied when its retry
+arrives, a result lost after the host's commit is re-sent from the retained
+copy, an ACK lost after the client's apply is answered by the client's
+revision check (resend the ACK). Nothing is rerolled, repaid, rebid or
+re-accepted. `bp_link_leave` is the only way out of a cable match, and it
+ENDS the match on this machine: BYE twice, the port let go, `bp_mode` back
+to LOCAL and `bp_game.status` EMPTY - the match is never turned into a local
+game, and a paired checkpoint stays on disk to resume. The peer shows "The
+other PC left the match" and stays paused. A peer that comes back as a new
+instance has a new endpoint id and is a stranger; the match continues only
+from a paired checkpoint (131.7.5).
+
+#### 131.6.5 Divergence and snapshot adoption
+
+The client's check of each RESULT, and every PING at an equal revision (a
+PING's digest is computed afresh as it is sent, so damage to a board that no
+command touched is found within a few seconds), compare digests. Any
+disagreement is DIVERGED (`BP_L_DIVERGED`) on the client, and on the host
+when the client's ACK or PING carries the other digest: economic input stops
+on both. The client offers `bp_sess_adopt` ("Use the banker's board"); the
+choice is the player's, never automatic. It sends SNAPREQ (match id, offset
+0); the host answers SNAPHEAD (match id, revision, digest, length) and
+`bp_encode`'s bytes in SNAPDATA chunks, at most 3 beyond the client's last
+SNAPREQ offset, going back to that offset after `BPL_RETRY` without
+progress. The client accepts chunks only in order, only for the match id
+`bp_game` already has (**never a stranger's or another match's state**),
+decodes into a scratch `BPState` (`bp_decode` validates), checks the
+decoded digest against SNAPHEAD's, and only then copies it over `bp_game`,
+sends ACK and returns to PLAY. A failed adoption leaves `bp_game` as it was
+and stays DIVERGED. Histories are never merged and neither side is chosen by
+a clock or a turn count: the banker's board is the one adopted.
+
+#### 131.6.6 Chat and diagnostics
+
+`bp_chat_send(text)` takes at most 24 characters (more are cut) and refuses
+BP_EPENDING while a line is in flight or within `BPL_PING` ticks of the last
+one (counted in `bp_diag.chatdrop`). A line is retried until its CHATACK, at
+most `BPL_TRIES` times, then dropped and counted. A receiver shows a chat
+seq once (`bp_ui_chat(machine, text)`) and acknowledges every copy. Chat
+never touches `bp_game`, the dice or the transaction. `bp_diag` counts CRC
+and framing drops, retries, frames refused by the session (wrong tag,
+malformed, wrong match, stale), serial overruns, snapshot adoptions, frames
+received and sent, and dropped chat; reading it changes nothing.
+`bp_link_msg()` is one line: the state, the role and port, and while
+playing the synchronised revision and "waiting" when a transaction is
+outstanding.
+
+### 131.7 Saves and paired checkpoints
+
+(Save lane: the canonical encoding, its validation, the digest, the local
+save file and the file half of a paired checkpoint. Link lane: the
+checkpoint protocol between the machines. Reserved.)
+
+Binding choices made before the lane: one canonical field-by-field
+little-endian encoding (`bp_encode`) serves the save files, the snapshot
+and the digest; nothing is written raw from a struct. A load decodes into a
+scratch `BPState` and validates completely before anything replaces the
+running match.
+
+#### 131.7.1 The encoding
+
+`bp_encode(s, buf, cap)` writes the canonical match as exactly
+`BP_ENC_LEN` = **233** bytes (0 when `cap` is smaller; it never validates,
+so a test can encode an invalid state). Every integer is little-endian with
+the width below; nothing is a struct copy. A `BPU32` is its `lo` word then
+its `hi` word. `BP_STATE_MAX` (320) caps every encoded state; the version
+byte is the first byte so a later layout can be told apart before anything
+else is read. Offsets (version 1, `BP_ENC_VER`):
+
+| off | bytes | field | off | bytes | field |
+|---:|---:|---|---:|---:|---|
+| 0 | 1 | encoding version = 1 | 151 | 1 | `d1` |
+| 1 | 1 | `status` | 152 | 1 | `d2` |
+| 2 | 1 | `rules` | 153 | 1 | `doubles` |
+| 3 | 1 | `rounds_limit` | 154 | 1 | `rolled` |
+| 4 | 1 | `nseats` | 155 | 1 | `pending_move` |
+| 5 | 4 | `match_id` | 156 | 16 | `deck[2][8]`, deck 0 then 1 |
+| 9 | 4 | `rev` | 172 | 2 | `deck_n[2]` |
+| 13 | 2 | `turn` | 174 | 2 | `deck_top[2]` |
+| 15 | 2 | `round` | 176 | 1 | `card` |
+| 17 | 1 | `round_left` | 177 | 1 | `ret_phase` |
+| 18 | 1 | `phase` | 178 | 1 | `depth` |
+| 19 | 1 | `active` | 179 | 4 | `rng` |
+| 20 | 1 | `decider` | 183 | 1 | `auc_space` |
+| 21 | 32 | `name[4]`, 8 bytes each | 184 | 1 | `auc_open` |
+| 53 | 4 | `token[4]` | 185 | 1 | `auc_passed` |
+| 57 | 4 | `machine[4]` | 186 | 1 | `auc_turn` |
+| 61 | 4 | `alive[4]` | 187 | 1 | `auc_high` |
+| 65 | 4 | `pos[4]` | 188 | 4 | `auc_bid` |
+| 69 | 16 | `cash[4]`, 4 each | 192 | 1 | `debt_to` |
+| 85 | 4 | `detained[4]` | 193 | 1 | `debt_reason` |
+| 89 | 4 | `tries[4]` | 194 | 4 | `debt_amount` |
+| 93 | 4 | `disks[4]` | 198 | 2 | `offer_id` |
+| 97 | 18 | `owner[18]` | 200 | 1 | `offer_from` |
+| 115 | 18 | `level[18]` | 201 | 1 | `offer_to` |
+| 133 | 18 | `mortgaged[18]` | 202 | 1 | `offer_disks` |
+| | | | 203 | 1 | `offer_payer` |
+| | | | 204 | 4 | `offer_give` |
+| | | | 208 | 4 | `offer_get` |
+| | | | 212 | 4 | `offer_cash` |
+| | | | 216 | 16 | `score[4]`, 4 each |
+| | | | 232 | 1 | `winners` |
+
+A seat name is its characters then NUL padding to 8 bytes; the encoder
+writes ZERO after the first NUL whatever the struct holds (so stale bytes
+never reach a digest) and the decoder sets the ninth byte to NUL.
+
+**Digest.** `bp_digest` is a 32-bit value over the 233 bytes: `lo` =
+CRC-16/CCITT-FALSE (poly 1021h, init FFFFh, no reflection, no final xor) and
+`hi` = Fletcher-16 (`s1`, `s2` start 0; per byte `s1 = (s1 + b) mod 255`,
+`s2 = (s2 + s1) mod 255`; `hi = s2 * 256 + s1`). Two CRCs with different
+inits would differ only by a constant of the length, so the second half is a
+different family. A state's digest is therefore a property of its encoding
+alone: equal states have equal digests, and any one-field change moves it.
+
+**Fingerprint.** `bp_fingerprint` is the same 32-bit function over the byte
+stream: `BP_RULES_VER` (u16), then for each of the 28 spaces `kind, group,
+prop` (u8) and `price, rent` (u16), then for each of the 16 cards `id, deck,
+effect, arg` (u8) and `amount` (u16), all as stored in `BPSpace` / `BPCard`
+(strings excluded: a wording change must not split a pair). It is what the
+handshake (131.5) and every file carry.
+
+`bp_crc16(p, n, crc)` continues a CRC-16/CCITT-FALSE from `crc` (pass FFFFh
+to start). The codec keeps one static scratch buffer, `bp_io` (512 bytes),
+which `bp_digest` and every file function use; no caller holds it.
+
+#### 131.7.2 Validation
+
+`bp_validate(s)` answers `BP_OK` or `BP_EINVALID` and, on refusal, records
+the first failing rule, readable as `bp_invalid_rule()`. It is
+STRUCTURAL: it proves a state could have arisen, not how. `bp_decode` fills
+the caller's scratch and validates it completely; on any failure the scratch
+is undefined and nothing else has been touched, so a load never alters
+`bp_game`. A saved match is always `BP_ST_PLAY` or `BP_ST_OVER`; an empty
+match is not savable. Rules, in the order checked:
+
+1. `status` PLAY or OVER; `rules` 0 or 1; `nseats` 2..4; `rounds_limit` 0
+   for Classic and 10, 20 or 30 for Quick; Quick `round` <= `rounds_limit`.
+2. `phase` 1..9; `phase == OVER` exactly when `status == OVER`.
+3. `alive[]` 0/1, seats at and above `nseats` 0, at least two alive in PLAY
+   (one in OVER); `active` below `nseats` and `decider` too (in OVER `decider` may be
+   `BP_NOBODY`), both alive in PLAY;
+   `round_left` inside the seat mask and, in PLAY, inside the alive mask.
+4. Roster: each used seat's name is 1..8 printable characters (20h-7Eh) then
+   a NUL (bytes after it are not state: the encoder writes zeros, and a
+   decoded payload with a non-zero byte there is refused as rule 4); tokens below 4 and distinct; `machine[]` 0 or 1; every
+   field of an unused seat (name, token, machine, position, cash, detention,
+   tries, disks, score) is 0.
+5. Seat state: `pos` < 28; `detained` 0/1 and a detained seat is on space 7;
+   `tries` <= 3 and non-zero only while detained; `disks` inside bits 0-1;
+   `cash` below 2^30 (hi word < 4000h, "sane"); an eliminated seat has no
+   cash, detention, tries or disks.
+6. Properties: an owner is an alive seat below `nseats` or `BP_NOBODY`;
+   `level` <= 5; `mortgaged` 0/1; an unowned property has level 0 and is not
+   mortgaged.
+7. Sets: a utility's level is 0; a computer with level > 0 belongs to a
+   collection owned entirely by one seat with no member mortgaged (so a
+   mortgage anywhere in a collection means level 0 group-wide), and the
+   collection's highest and lowest levels differ by at most 1.
+8. Dice: `d1`, `d2` 0..6 and both zero or both not; `rolled` 0/1 and, when
+   1, the dice are not zero; `doubles` <= 2; `pending_move` 0/1 and only in
+   DEBT with `rolled` set.
+9. Decks: at most one seat holds each deck's Recovery Disk; `deck_n[d]` is 8
+   minus the disks held from deck `d`; `deck_top[d]` < `deck_n[d]` (0 when
+   empty); the first `deck_n[d]` entries of `deck[d]` are distinct cards of
+   deck `d`, and a held disk's card is not among them. So every card id
+   appears exactly once across the two cycles and the held disks. **The card
+   shown in `CARD` stays in its cycle until ACK_CARD resolves it** (a Recovery
+   Disk leaves the cycle for the holder at that ACK). `card` is `BP_NOBODY`
+   or 0..15 outside `CARD`.
+10. `REPAIR`: the active seat is detained. `BUY`: the active seat stands on
+    an unowned computer or utility.
+11. `AUCTION`: `auc_space` is a SPACE id (0..27) of an unowned property;
+    `auc_open` is the eligible mask fixed at the opening, exactly the alive
+    mask, and `auc_passed` a subset of it (passers stay in `auc_open`);
+    `auc_turn` is in `auc_open`, not in `auc_passed` and not the high bidder;
+    `auc_high` is `BP_NOBODY` with `auc_bid` 0, or a seat in `auc_open` and not
+    passed with `auc_bid` a non-zero multiple of 10 not above that seat's
+    cash. `ret_phase` is not used.
+12. `CARD`: `card` is in 0..15 and in its deck's cycle; when its effect moves
+    the active seat (TO, FORWARD, BACK) onto a utility, `rolled` is set (a
+    card-induced utility landing needs the turn's dice total, 131.2.4).
+13. `DEBT`: `debt_amount` non-zero; `debt_to` is `BP_NOBODY` or an alive seat
+    other than the active seat; `ret_phase` is MANAGE, REPAIR, BUY, CARD or
+    AFTER.
+14. `TRADE`: `ret_phase` is MANAGE, REPAIR or AFTER; `offer_from` is the
+    active seat and `offer_to` another alive seat; `offer_payer` 0/1;
+    `offer_disks` inside bits 0, 1, 4, 5 with the give bits held by
+    `offer_from` and the get bits by `offer_to`; `offer_give` / `offer_get`
+    are masks below 2^18 of properties owned by `offer_from` / `offer_to`;
+    the offer is not empty.
+15. `winners` is 0 in PLAY; in OVER it is non-zero inside the seat mask.
+
+Fields a phase does not use (`auc_*`, `debt_*`, `offer_*` outside their
+phases, deck slots past `deck_n`, `depth`, `rng`, `score`) are carried as
+they are and not constrained, so a rule that leaves a different resting
+value cannot make a saved match unloadable.
+
+#### 131.7.3 The save file
+
+One file is a 40-byte header, the 233-byte payload (131.7.1) and a 2-byte
+CRC; at most `BP_SAVE_MAX` (512), 275 bytes today. Little-endian:
+
+| off | bytes | field |
+|---:|---:|---|
+| 0 | 4 | magic `BPSV` |
+| 4 | 1 | file format version = 1 |
+| 5 | 1 | role: 0 local, 1 host, 2 client |
+| 6 | 1 | state: 1 candidate, 2 committed (a local save is 2) |
+| 7 | 1 | 0 |
+| 8 | 2 | `BP_RULES_VER` |
+| 10 | 4 | fingerprint (131.7.1) |
+| 14 | 4 | `match_id` |
+| 18 | 4 | `ckpt_id` (0 for a local save) |
+| 22 | 4 | `rev` |
+| 26 | 4 | state digest |
+| 30 | 4 | `host_id` |
+| 34 | 4 | `client_id` |
+| 38 | 2 | payload length |
+| 40 | n | payload |
+| 40+n | 2 | CRC-16/CCITT-FALSE over bytes 0 .. 40+n-1 |
+
+`bp_file_build(meta, s, buf, cap)` produces the image (the match id, rev and
+digest are taken from `s`; the rest from `meta`; 0 = no room).
+`bp_file_peek(buf, n, meta)` checks everything that does not need the
+payload decoded and answers the first failure: not `BPSV`, or the length
+field disagrees with `n` (truncated or trailing bytes), or the payload is
+over `BP_STATE_MAX`: `BP_EFORMAT`; a file or encoding format this code does
+not read, or another `BP_RULES_VER`: `BP_EVERSION`; a bad CRC: `BP_ECRC`
+(checked before the fields behind it are believed); a role or state outside
+the table: `BP_EFORMAT`; the same `BP_RULES_VER` with another fingerprint
+(the board or cards differ): `BP_EMATCH`. Saves carry no prices, only the
+fingerprint over the board table, so a save made under the old prices
+(PET 120, VIC-20 140, C64 220) is refused with `BP_EMATCH`, not loaded under
+the new ones. `bp_file_parse(buf, n, meta, out)`
+adds the decode and validation (`BP_EINVALID`, a CRC-correct file whose
+content breaks a rule), then requires the header's match id, `rev` and
+digest to be the payload's (`BP_EFORMAT`: a header that lies), a local file
+to have every `machine[]` 0 and a cable file to have seats on both machines
+(`BP_EMATCH`). `out` is written only to the caller's scratch.
+
+**The local file.** `bp_save_local(name, s)` refuses an invalid state
+(`BP_EINVALID`), builds the image and writes it in ONE `os88_file_write`.
+§18.4's write allocates and fills a new chain, flushes it, commits by
+rewriting the directory entry in a single sector and only then frees the old
+chain, so a failure or loss of power before the commit leaves the previous
+save whole; a local save therefore needs no alternate slot. The file is then
+read back and its length and CRC must equal what was built (this is the
+short-write check: the OS reports an all-or-nothing write, and the read-back
+proves the name now means the new bytes). `os88_ferr()` is mapped: disk
+full, directory full, write-protected media and a protected name are
+`BP_EFULL`; every other refusal, a missing file included, `BP_EIO`
+(`os88_ferr()` still holds the precise code for the UI); a file over
+`BP_SAVE_MAX` is `BP_EFORMAT`; an empty file is `BP_EFORMAT`.
+`bp_load_local(name, out)` reads, parses (a cable file is `BP_EMATCH`: use
+the copy action) and leaves `bp_game` to the caller.
+
+#### 131.7.4 The checkpoint files
+
+A cable match has one file per machine, and the file half of a paired save
+must never leave a machine without its last good checkpoint. Each role owns
+TWO slots, `BPHOSTA.BPC` / `BPHOSTB.BPC` (host) and `BPCLNTA.BPC` /
+`BPCLNTB.BPC` (client), in the folder the package's file calls resolve to.
+A slot holds one file of 131.7.3 with role 1 or 2. Its `state` is the
+commit marker:
+
+| call | effect |
+|---|---|
+| `bp_ckpt_write(meta, s)` | validates `s` (`meta->match_id`/`rev` must be `s`'s, and a non-zero `meta->digest` must be `bp_digest(s)`: `BP_EMATCH`), then writes a CANDIDATE (state 1) into the VICTIM slot, then deletes any slot of a different match |
+| `bp_ckpt_commit(meta)` | finds the candidate with `meta->ckpt_id` and `match_id`, checks its CRC, rewrites it with state 2 (one whole-file write, same atomicity) and reads it back; already committed answers `BP_OK`; no such candidate `BP_EMATCH` |
+| `bp_ckpt_open(role, which, meta, out)` | `which` 0 = current, 1 = previous, 2 = candidate; `out` 0 answers the header only (CRC, version, fingerprint) |
+| `bp_ckpt_load(role, meta, out)` | `bp_ckpt_open(role, 0, ...)`: the current committed checkpoint, fully decoded and validated |
+| `bp_ckpt_load_id(role, &ckpt_id, meta, out)` | the checkpoint with that id, committed (preferred) or candidate (`meta->state` 2 or 1), fully decoded and validated; absent: `BP_EIO` (or a damaged slot's error). It is how the exchange rolls a candidate forward (load by id, then `bp_ckpt_commit`) or falls back to a committed one |
+
+The VICTIM is the slot ranked lowest by (missing or invalid < candidate <
+committed, then lower `ckpt_id`, then slot B), so a committed checkpoint is
+only ever overwritten when the slot holds the OLDER of two committed ones, and
+the newest committed file is never the victim. While candidate n+2 is being
+written the slots hold committed n+1 (kept) and the candidate, so the last
+completed pair is always intact. CURRENT is the
+committed slot with the higher `ckpt_id`, PREVIOUS the other committed one.
+`bp_ckpt_load` answers CURRENT and never reaches for PREVIOUS by itself: an
+older checkpoint is a different state, and only the exchange (131.7.5), which
+knows the peer's ids, may choose it with `bp_ckpt_open(role, 1, ...)`. A slot
+file that exists but fails its CRC, version, fingerprint or role ranks as
+missing, so CURRENT may then be an older checkpoint than the machine last
+wrote: `bp_ckpt_damaged(role)` counts such slots (0-2) so the exchange can
+say so, and a resume is accepted ONLY when the peer reports the same
+`ckpt_id` and digest. When no slot ranks for the `which` asked, `bp_ckpt_open`
+answers the first damaged slot's own error (`BP_ECRC`, `BP_EFORMAT`,
+`BP_EVERSION`, `BP_EMATCH`), else `BP_EMATCH` for `which` 0 with only a
+candidate present (not a pair), else `BP_EIO`.
+
+Intermediate states, per machine (X = current, Y = other slot):
+
+| state | files | what a loader reports |
+|---|---|---|
+| steady | X committed n, Y committed n-1 or nothing | current n |
+| writing | Y being rewritten as candidate n+1 (the write is atomic: Y is n-1 or the whole candidate) | current n |
+| candidate written | X committed n, Y candidate n+1 | current n, candidate n+1 (not a pair: it is on one side, or until the peer confirms it) |
+| committed | X committed n, Y committed n+1 (current is now Y) | current n+1, previous n |
+| torn pair | one machine reached `committed n+1`, the other holds only `candidate n+1` | exchange: the machine with the candidate commits it when the peer proves `committed n+1`; otherwise both resume n (`which` 1 on the machine that committed) |
+| no peer proof | a candidate with no matching committed on the peer | never promoted; resume n |
+
+A candidate on one side only is NOT a pair, and nothing here promotes one on
+its own: only `bp_ckpt_commit`, which the exchange calls after both sides
+have exchanged readiness, does. A disk full or write-protected write fails
+before any directory entry changes, so the previous slots stay intact, and
+the call answers `BP_EFULL`; the UI must report the incomplete checkpoint and
+must not report "paired save complete" until both machines have committed.
+
+What the exchange (131.7.5) must call, in order, on EACH machine: build the
+agreed `meta` (role, `ckpt_id`, `match_id`, `rev`, `host_id`, `client_id`);
+`bp_digest(&bp_game, ...)` and compare with the peer's; `bp_ckpt_write`;
+exchange "written"; `bp_ckpt_commit`; exchange "committed"; only then report
+success. On resume: `bp_ckpt_open(role, 0, &meta, 0)` and `(role, 1, ...)`
+on each side to learn the ids, exchange them, agree on the newest id both
+machines hold as committed (committing a held candidate first when the peer
+proves it), then `bp_ckpt_open(role, which, &meta, &scratch)` for the full
+validated state and compare digests.
+
+#### 131.7.5 The checkpoint exchange
+
+The protocol half of a paired save; the files are the save lane's
+`bp_ckpt_write` (a CANDIDATE that never disturbs the newest committed
+checkpoint), `bp_ckpt_commit` (the candidate becomes the newest committed;
+the previous one stays loadable until the next commit) and `bp_ckpt_load`
+(meta's `ckpt_id` 0 for the newest committed, or a named id found as
+committed or as a candidate, `state` saying which). Role 1 is the host's
+file, role 2 the client's; each machine writes only its own.
+
+**Saving.** `bp_sess_save_pair()` on either machine; the client's sends
+CKREQ until CKBEGIN arrives. The request WAITS behind an outstanding
+transaction - it never cancels or rerolls one - and from the moment the host
+starts it, economic input is frozen on both machines (`bp_sess_busy`). The
+host starts only with no RESULT of its own outstanding, so a client INTENT
+that crossed the request has not been applied: the host refuses it
+(BP_EPENDING, the client keeps retrying) until the save ends, and the client
+answers CKBEGIN with that intent still out, since CKBEGIN's revision is its
+own. (Holding CKBEGIN until the intent is answered would deadlock: each side
+would be waiting on the other.)
+
+1. The host takes a checkpoint id one above every id this match has in its
+   own slots (`bp_ckpt_open`, all three: the files rank slots by id, so ids
+   only grow) and writes its candidate: match id, that id, the revision,
+   `bp_digest`, both endpoint ids (the PAIR identity) and role 1. A failure here ends the save on the host ("Save failed: <code>")
+   and nothing is sent.
+2. CKBEGIN carries the same metadata; it is retried until CKREPLY stage 1.
+   The client checks match id, revision and digest against its own
+   `bp_game` (a difference is code BP_EMATCH: no file written) and writes its
+   candidate with role 2; CKREPLY stage 1 carries the code. A repeated
+   CKBEGIN for the same id resends the stored reply without writing again.
+3. A non-zero code ends the save on both ("The other PC could not save:
+   <reason>"): neither side commits, the previous pair stands.
+4. Both written: the host commits ITS candidate; only after that succeeds
+   does it send CKCOMMIT (retried until CKREPLY stage 2). The client
+   commits its candidate and replies with the code; a repeated CKCOMMIT
+   resends it.
+5. The host reports **"Paired save complete"** on CKREPLY stage 2 with code
+   0; the client reports it once its own commit succeeded, which follows the
+   host's (CKCOMMIT is sent only after the host's commit). Before both, no
+   UI says complete.
+
+**The intermediate states, and what each side reports.** Cable or machine
+lost before step 4: two candidates or one, no commit: both newest committed
+checkpoints are still the previous pair, and the side that saw the failure
+says "Paired save incomplete - the previous save is kept". Host committed,
+client not (lost CKCOMMIT, a client crash or a full disk at its commit): the
+host has N+1 committed, the client a candidate N+1 and N committed - resume
+ROLLS FORWARD (below). A client with N+1 committed and a host without it
+cannot arise from this order and is refused as a mismatched pair.
+
+**Resuming.** After both applications are reopened: Host or Join, then
+`bp_sess_resume_pair()`, which loads this machine's newest committed
+checkpoint for its role into a scratch state (a missing or bad file is
+refused with the save lane's reason and nothing changes) and sets the
+handshake's intent to resume with that match id. Bound, each side sends
+RESUME (role, match id, checkpoint id, revision, digest, the pair's host and
+client ids) every two beats. A side receiving the peer's offer:
+
+- refuses, with the reason, the same role or another match id - **never a
+  stranger's or another match's file**;
+- with the same checkpoint id, requires the same pair identity (both
+  endpoint ids recorded by that exchange: "These saves are not a pair"),
+  revision and digest ("Same save, different board");
+- with a different id: the client, offered a newer id by the host, looks
+  for that id as its own candidate - present, it is the roll-forward and is
+  committed when the resume is agreed; the host, offered an OLDER id by the
+  client, looks for that id among its committed checkpoints (the previous
+  one) - present, it falls back to it. Anything else is "These saves are not
+  a pair".
+
+Agreed, each side copies its scratch state over `bp_game`, sends RESUME with
+agreed = 1 (a side that lost the offer adopts on it), and enters PLAY with no
+transaction outstanding and seqs starting again; the link session's NEW
+endpoint ids are what the next paired save records. Resume restores the last
+completed paired checkpoint: moves made after it and before the machines
+were closed are lost, and the guide says so - there is no per-action journal,
+so a crash rolls back to that checkpoint and is not called recovery. A live
+cable pull is different (131.6.4): nothing is lost, the transaction in
+memory completes.
+
+### 131.8 The face
+
+Binding choices made before the lane: drawing is Breadboard XT's band core
+(`apps/breadxt/draw.inc`, §130.6.2), shared as SOURCE with `BX_CORE_ONLY`
+leaving out Breadboard's own tail: every repaint is strips, each composed in
+one band (four planes on colour, one on 1bpp, 2x2 patterns standing in for
+colour) and put down with one call. Three layouts are picked from the
+content box, never from the adapter's name: FULL (VGA 640x480 class), MID
+(Hercules 720x348 class) and COMPACT (CGA 640x200 class). No meaning is
+carried by hue alone: collections have letters, owners have token marks,
+mortgage and upgrades have shapes.
+
+#### 131.8.1 Layouts
+
+`bp_face_paint` reads the window's content origin (`os88_wm_content`) and
+size (`os88_wm_geom`) on every call and lays out again only when origin or
+size changed, or `bp_pn_covers()` moved into or out of `BP_PN_FULL` (the cache
+key; such a change repaints everything). A change between 0 and
+`BP_PN_CENTRE` - the bottom bar and a centre panel, both inside `bp_r_center`
+- is not a layout change: it repaints the centre and the hint bar, and
+nothing of the board or the sidebar (131.8.5).
+The adapter is never named: the content box alone picks the layout, and the
+live bit depth sets `bp_mono` (bpp < 4).
+
+| layout | picked when (content w x h) | reference box | side | cell w x h | ring | font (body / small) |
+|---|---|---|---:|---|---|---|
+| `BP_LAY_FULL` | w >= 600 and h >= 380 | VGA 640 x 418 | 192 | 56 x 50 | 448 x 400 | TEXT10 / TEXT08 |
+| `BP_LAY_MID` | w >= 560 and h >= 240 | Hercules 720 x 288 | 208 | 64 x 34 | 512 x 272 | TEXT08 / TEXT08 |
+| `BP_LAY_COMPACT` | otherwise | CGA 640 x 142 | 192 | 56 x 16 | 448 x 128 | TEXT08 / TEXT08 |
+
+The reference boxes are what the window gives on a 640x480, 720x348 and
+640x200 screen (menu bar, title bar and dock taken). A bigger window grows
+the sidebar; a smaller one shrinks the cell down to 16 x 16 and, under 96 px
+of sidebar, drops the sidebar.
+
+The geometry, all from (ax, ay, aw, h) = the content box with x rounded UP and
+w rounded down to multiples of 8 (the band's contract; a sliver left over is
+never painted):
+
+* `cw` = ((aw - side) / 8) rounded down to a multiple of 8, `ch` = (h - hint
+  minimum) / 8, where the hint bar needs body-font height + 4 rows.
+* `bp_r_board` = (ax, ay, 8 cw, 8 ch). The ring is 8 x 8 cells; space ids run
+  CLOCKWISE from BOOT at the bottom-left (131.1): ids 0..7 climb the left
+  column (7, REPAIR SHOP, is top-left), 7..14 run the top row to SWAP MEET,
+  14..21 descend the right column to CRASH!, 21..27 return along the bottom.
+* `bp_r_center` = (ax + cw, ay + ch, 6 cw, 6 ch): the inner 6 x 6.
+* `bp_r_side` = (ax + 8 cw, ay, aw - 8 cw, 8 ch), tiled exactly by four boxes
+  top to bottom (131.8.4): players (FULL 130, MID 86, COMPACT four 11 px
+  rows + 4), details (124, 104, half of the rest), collection / link (76, 44,
+  one row + 4) and the log, which takes the remainder. A column wider than
+  the 192 / 208 px the boxes are drawn at centres them on a face-grey ground.
+* `bp_r_hint` = (ax, ay + 8 ch, aw, h - 8 ch).
+
+Every section tiles its rect completely and paints every pixel of it, so a
+strip (a rect in the band, widened to 8) never carries stale band bytes.
+
+When `bp_pn_covers()` is `BP_PN_FULL` (the setup and lobby screens) the face
+sets `bp_r_center` to the whole aligned content above the hint bar, draws
+NOTHING of the board, and calls only `bp_pn_draw` and then the hint bar (D17); `bp_face_hit_space` then answers -1 and
+`bp_face_key` 0. Back to 0 or `BP_PN_CENTRE`, the layout is rebuilt and
+everything repainted - the only coverage change that costs a whole window.
+
+**Two files.** The face is `bp_face.c` (layout, the ring and its cells, the
+centre, the hint bar, painting, damage, input and the widget kit) and
+`bp_side.c` (the sidebar: the players, details, link and log boxes, their
+signatures, the sidebar's share of the layout, `fc_sidelayout`, and the log
+ring). `byteoply.c` includes `bp_side.c` right after `bp_face.c`, which
+forward-declares the side's entry points; they share one translation unit
+and the `fc_` prefix, so the split moves code without changing it, and two
+lanes can own the board and the sidebar apart.
+
+#### 131.8.2 A cell
+
+A cell is its own repaint unit (`ovl_fc_cell`): ground white, a 1 px black
+line along its top and left edges (the outer right and bottom edges belong to
+the cells on the ring's rim), then, by what it is:
+
+**FULL cells (56 x 50, the concept board's ivory cards; `fc_cfull`)** are
+laid out top to bottom, every picture by `bx_size`: a collection band 7 rows
+tall in the collection's colour (black on 1bpp) with the collection LETTER in
+white at the left, the owner's token mark (the white-outlined silhouette)
+after it and the level on the band's right - one `BP_A2_CHIP` per RAM level,
+overlapped five pixels apart, or the `BP_A_WORKSHOP` block; the NAME in bold
+8-row type, centred, in one or two lines (the text handles `TF_CELL00` + space
+in `art/tx-face.txt`, `/` breaking the line; `i` has no dot in the 8-row face,
+so the names that carry one are in capitals); the SMALL picture - the TINY one
+when the name took two lines, whichever `fc_pick` finds room for in the rows
+down to the price - centred, with the mortgage mark at the left of its row and
+a sparse grey dither over it when mortgaged; and the price as "120 cr"
+centred in the last row. TOKENS standing on the cell take the price's row
+(its details are in the sidebar). Corners and specials have no band: the name
+in the bold 10-row face, two lines for REPAIR / SHOP, SWAP / MEET, FLOPPY /
+FIND and SYSTEM / ERROR, one for BOOT and CRASH! (CRASH! in the 12-row System
+face, which is the one with a real `!`), the `BP_A2_C_*` picture below it
+(BOOT's red arrow points UP, the way play leaves it; its 1bpp twin
+`BP_A2_M_C_BOOT`) and, for BOOT, "Collect" / "200" under the arrow; the two
+charges (IMPORT / DUTY, E-WASTE / FEE) set their name in the 8-row face over
+their SMALL picture and the amount. The SELECTED cell has a 2 px yellow frame
+inside its black edge, drawn over the band and under every mark (on 1bpp a 3 px
+black frame); there is no name bar. MID and COMPACT keep the layouts below.
+
+* A **property** (computer or utility): a bar of the collection's colour
+  (blue C, green H, cyan A, red I, magenta R, grey utility; on 1bpp always
+  solid black, so the LETTER carries the meaning: C H A I R P, `U` for a
+  utility) holding the letter at the left in white and the price at the right;
+  the short name centred beneath (one wider than the cell is drawn with its
+  tail in lower case - "E-waste", "Power" - and only then cut; an owner's
+  cell shows nothing else of its owner here); the picture, the biggest of
+  SMALL / TINY that fits the room left (on 1bpp the `BP_A_MTINY` twin,
+  131.10.5), centred in the rest; the OWNER's mark in the collection bar,
+  right of the letter: the owner's token silhouette outlined in WHITE on the
+  bar's dark ground (on 1bpp a white ring), so it never reads as a token
+  standing on the cell (those are black-outlined on the white ground, along
+  the bottom); the level in the picture row's right margin: one to four
+  `BP_A_RAM` chips (stacked in as many columns as the margin holds) or one
+  `BP_A_WORKSHOP`, drawn pips when the art part is absent; a MORTGAGED
+  property the `BP_A_MORTGAGE` mark at the top of the left margin (inside
+  the cell on MID's 34 rows too) and a sparse grey dither over its picture.
+* A **corner or special space**: the name at the top, the picture below
+  (`fc_specart`: BOOT, REPAIR, SWAP, CRASH, the two decks, DUTY, E-WASTE), and
+  for BOOT and the two charges the amount ("+200", "-100", "-75") beside it.
+  The first that fits the room under the name wins: the SMALL picture with
+  the amount, the SMALL picture alone (FULL's charges: the details box gives
+  the amount), the TINY `BP_A_TSPECIAL` twin (on 1bpp `BP_A_MTSPECIAL`) with
+  the amount, then alone (MID), and the amount alone.
+* **COMPACT** cells (16 rows: not enough for a picture) trade it for two
+  rows: row A is an 8 x 7 collection letter chip, a 2 px gap, then the short
+  name (fitted as above); row B an 8 x 8 chip with the owner's SEAT NUMBER in
+  the seat's dark colour, then the price. Levels are black bars (four) or one
+  wide block (Workshop); a mortgaged cell strikes its name through with a
+  dotted line and shows an `M` right-aligned 2 px inside the cell's edge.
+* **Selection** (`bp_sel`): on MID and COMPACT the short name on a navy/black
+  bar in white (visible on every adapter), and on MID a 1 px yellow (black on
+  1bpp) frame inside the edge; FULL is the 2 px frame described above. It is drawn over ground only, so it never erases an
+  owner mark, level, token or the mortgage mark.
+* **Tokens**: up to four on one cell, a 7 x 7 silhouette each, side by side
+  along the bottom (COMPACT: in row B in place of the price). The silhouette's
+  SHAPE is the token's identity (floppy a square, mouse a round, joystick a
+  triangle, cassette a diamond) and its fill the seat's colour (red, blue,
+  yellow, green; on 1bpp white, black, white, white), a black outline on a
+  light ground and a WHITE one on a dark ground (the owner mark on the
+  collection bar, the players box's inverted active row), so the black-filled mouse never vanishes on
+  1bpp; on 1bpp a white-outlined token keeps a black inside, so on a dark
+  ground every token is a white ring and the owner mark never reads as a
+  white-filled token standing on the cell. The owner mark uses the same
+  shapes.
+
+#### 131.8.3 The centre
+
+With no panel over it (`bp_pn_covers() == 0`) the centre is a teal ground with
+a sparse light-cyan stipple (on 1bpp black with white dots) in a 2 px sunken
+well (`GK_SUNKEN2`), then, on FULL (scene `BP_A2_SC_BOARD`, 336 x 300): the
+mascot (`BP_A2_MASCOT_UP`) pointing, with `BP_A2_RAYS_L` at its fingertip,
+between the tilted Floppy Find and System Error cards, `BYTEOPOLY` as nine
+`gk_keycap`s in the bold 16-row face beneath them, and under those the two 3D
+dice (`BP_A2_DIE1..6`) of `bp_game.d1/d2` (drawn only while a match is live).
+MID (scene 401, 384 x 204) has the key caps on top, then the older 64 x 64
+mascot between two small cards and the small dice. COMPACT is code: a dithered
+ground and the nine `BP_A_KEYCAP` sprites above the dice. Then, always,
+`bp_pn_draw()` runs.
+
+**The bottom bar belongs to the panel** (DECISIONS D9): with no panel over the
+centre the landing / Buy panel and the turn bar are bottom panels of
+`bp_face_barh()` rows of `bp_r_center` - FULL 96, MID 64, COMPACT 0 (the panel
+sizes its own there). The face paints the teal ground under them and the art
+only above; `fc_aty`, the line of the dice row (FULL: 152 rows down the centre,
+MID: 40), is where a centre repaint with the art standing starts, so the key
+caps, mascot and cards are not redrawn for a dice change. With `BP_PN_CENTRE`
+the panel owns every pixel of `bp_r_center` inset by 2: the face draws only
+the 2 px sunken edge and nothing under the panel - no art, no stipple. A
+sprite wider than 64 px needs the band core's 64-byte `bx_srow` (`BX_ART2`
+builds: draw.inc).
+
+#### 131.8.4 The sidebar and the hint bar
+
+* **The column** is four boxes on a face-grey ground (131.8.1), each a kit
+  panel (SPEC.md 133.3): a navy title bar with the title left-aligned and
+  embossed, a raised bevel, a 1 px outline. FULL draws every frame, title
+  and fixed label as a SCENE (`art/scenes-side.txt`, ids `BP_A2_SC_SIDE` +
+  0..9, 133.6) and only the live values and pictures in code; MID draws the
+  frame with `gk_panel` and the rows and the details card as scenes;
+  COMPACT keeps four plain bevelled boxes (its details lines, link line and
+  rows are scenes too). All of it is `gk_role` colour, so 1bpp is the kit's
+  mono table: the title bar is black, the highlighted row is INVERSE. A
+  panel's title bar is `bar` rows starting 3 px inside the edge with a dark
+  line under it, so a scene's first row of content starts at `bar + 5`.
+* **Players** (FULL 192 x 130, MID 208 x 86, COMPACT four rows): the title is
+  the seat to act - "PLAYER n • YOUR TURN" when `bp_sess_mine`, else
+  "NAME • THEIR TURN" (the other PC's seat) - with the round ("R3") at the
+  right; during an auction "BIDDING ORDER", at the end "GAME OVER", before a
+  match "Players". FULL shows the acting seat's `BP_A2_TOKL_*` beside a
+  sunken white well with its cash in the big font (during an auction the
+  high bid, or "No bid" beside the gavel). One row per seat: the `BP_A_TOK_*`
+  token, the name, the cash right-aligned (during an auction a status word:
+  PASSED / BIDDING / HIGH BID / IN), a divider under it (FULL); the seat to
+  act is the whole row in `GK_R_HILITE` (yellow; inverse on 1bpp); an
+  eliminated seat shows "OUT" and a dotted strike through its name, a DETAINED
+  seat an `R` chip. Each row is ONE scene call (`BP_A2_SC_SIDE` + 8 FULL, + 9
+  MID, + 6 COMPACT; slots: name, right text; flags: highlight, token (+4 on
+  1bpp), dead, divider, detained; COMPACT draws its 7 x 7 token in code).
+  Before a match: "No match - Game > New Game". The dice are not drawn here
+  (the board's centre shows them).
+* **Details** is a card of the space, the lot, or (FULL only) the cable: during
+  an auction it is the auctioned space titled "THE LOT" (an auction's list
+  price is its Price, its owner the Bank); on FULL, while the cable link is
+  not in step (`bp_mode` is not local and `bp_link_state()` is not
+  `BP_L_PLAY`) it is CONNECTION - `BP_A2_MODEM`, "Banker host" or "Joined
+  PC", "COMn • 2400 baud" (the port `bp_ck_port()` holds, "No port held" when
+  none; 2400 is the cable's fixed speed, 114.3), a banner with the state
+  ("Disconnected" for `BP_L_PAUSED`, else the state name) and the framer's own
+  `bp_link_msg()` line; on FULL during a trade over the cable it is OTHER PC
+  LINKED with `BP_A2_LINKED`, "Cable linked" (" • waiting" while
+  `bp_sess_busy()`) and the port; otherwise it is the space `bp_sel`: the full
+  name in the title bar; for a property the `BP_A_LARGE` picture, its
+  collection bar and (FULL) name on the left and Price, Mortgage (Redeem, with
+  131.2.4's cost, once mortgaged), Owner and Level on the right (the concept's
+  "Buy / Rent / Set" lines carry the same facts); then, under a rule, the rent
+  schedule of 131.2.3 computed from the base rent - Base, Set (x2), 1..4 RAM
+  (5, 15, 30, 45, 60 x base) and Workshop - or a utility's 4x/10x dice rule;
+  any other space its picture and one plain sentence (a charge its amount).
+  The values are the scene's string slots (`$1..$12`) and flags (`%0..%3`);
+  one scene per layout (+ 5 FULL, + 7 MID) serves all of them. COMPACT:
+  three lines (name; price or the sentence; owner and level).
+* **Collection / link** (FULL 192 x 76, MID 208 x 44): "YOUR COLLECTION" with
+  `BP_A_SMALL` pictures (MID `BP_A_TINY`) of the computers of the seat this PC
+  plays - the acting seat when it is ours, else our first living seat (FULL ten
+  pictures on same-PC play, five over the cable; MID nine; "+n" for the rest).
+  Over the cable a status line under them: the LED (`BP_A2_LED_GREEN`, yellow
+  while `bp_sess_busy()`, red on MID when the link is down, the 1bpp ball on
+  a mono display) and "Cable linked • 2400 baud" (" • waiting" while busy; on
+  MID the link's state word while the link is down). While the link is down
+  FULL's box is PAIRED SAVE instead: two `BP_A2_DISK_OK` and the arrow when
+  `bp_sess_pair() == BP_PAIR_DONE`, and a status button - "Paired save
+  complete", "Paired save failed", "Saving...", else "Waiting for link" greyed
+  (`GK_B_DISABLED`; it is a status, the keys stay the panel's R / L / D).
+  COMPACT is one line: the round and the link state (PAUSED and BADPEER struck
+  through), " ..." while busy. Status never depends on colour: every state
+  has its word.
+* **Log**: `BP_LOG_LINES` (8) lines of `BP_LOG_LEN` (40) characters in a
+  sunken white well, newest at the bottom, truncated to the box width; as
+  many as the box holds.
+* **Hint bar**: navy/black; each `bp_pn_hint(i)` is split at its first space:
+  the head (under 8 characters) becomes a key cap, the rest its label beside
+  it; the entries are spread evenly along the bar (the concept's bottom row),
+  and one that no longer fits is dropped. On FULL the cap is `gk_keycap`; on
+  MID and COMPACT, whose 8-row labels do not read inside the kit's cap once
+  colour is 2 x 2 patterns, a flat white cap with a shade line.
+
+#### 131.8.5 Sections, dirty bits and what an update costs
+
+A paint is a list of rects, each painted in strips of the band
+(`bx_rows` rows at a time, `bx_new`, the scene, one `bx_out`). The scene is
+run per strip, so it skips whatever does not touch the strip: a cell by its
+rect, a sidebar line by its y.
+
+| bit | repainted when | rect |
+|---|---|---|
+| `BP_D_BOARD` | a cell's signature (owner, level, mortgage, the tokens standing on it, selected) changed, or `bp_face_dirty_space` named it; more than ten cells: the four sides of the ring | each cell |
+| `BP_D_CENTER` | always (the panel's state is not the face's to hash) | `bp_r_center` |
+| `BP_D_PLAYERS` | signature (round, active seat, status, phase, the auction's seat/bid fields, cash, alive, detained, token, name) changed - the dice are no longer drawn here | players box |
+| `BP_D_DETAILS` | signature (`bp_sel`, phase, the auctioned space, every owner/level/mortgage, names; over the cable the link state, busy, port and, while down, the message) changed | details box |
+| `BP_D_LINK` | signature (link state, busy, mode, port, pair state, the active seat and every owner; COMPACT: round, dice, message text) changed | collection / link box |
+| `BP_D_LOG` | `bp_log_add` was called (a version counter) | log box |
+| `BP_D_HINT` | signature of the hint strings changed | hint bar |
+| `BP_D_FORCE` | with other bits: repaint them even when the signature says nothing changed | |
+
+So `bp_face_dirty(BP_D_ALL)` after a commit repaints only what the commit
+touched, and an idle board repaints nothing. `os88_paint` (`full` = 1) repaints
+the whole content, the kernel's clip region doing the rest.
+
+**Damage smaller than a section.** `bp_face_dirty_rect(r)` names a screen
+rect that changed - a panel's button row, an editor line, a list row - when
+nothing else did. The rects named before a paint are kept as their bounding
+box (the panels name one per key); at the paint it is widened to multiples
+of 8, clipped to the content and painted in strips of ITS width, with only
+the sections it touches (inside the centre: `BP_D_CENTER` alone - the
+centre's art and `bp_pn_draw` clipped to the strip). It is dropped when it
+lies inside the centre and the same pass repaints the whole centre, and by a
+`full` paint. The centre itself is painted whole only
+for `BP_D_CENTER`: a panel that changes its KIND dirties the centre, a key
+that changes a line inside one names the line.
+
+The coverage change (131.8.1) between the bottom bar and a centre panel is
+`BP_D_CENTER | BP_D_HINT`, never a whole window.
+
+Measured on MartyPC, strips per update (a strip is one `bx_new`, the scene and
+one blit; "paints" are rects). FULL (band 16 KB, 51 rows of the 640-wide
+content, 97 of the 336-wide centre):
+
+| update | paints | strips FULL | strips MID | strips COMPACT |
+|---|---:|---:|---:|---:|
+| arrow key / click: selection moves | 3 (two cells, details) | 4 | 3 | 3 |
+| click on the selected cell | 0 | 0 | 0 | 0 |
+| a token moves | 3 (two cells, centre) | 6 | 3 | 3 |
+| one player's cash changes | 2 (players, centre) | 5 | 2 | 2 |
+| a property is bought and upgraded | 3 (cell, details, centre) | 7 | 3 | 3 |
+| a log line | 1 | 1 | 1 | 1 |
+| an expose (`full`) | whole content | 9 | 2 | 1 |
+
+The centre is the largest single cost and is forced because a panel's
+contents are not the face's to hash; a panel that is not changing keeps the
+commit's repaint to the centre alone.
+
+What it costs on the target, MartyPC's 4.77 MHz XT with VGA (FULL), guest
+seconds from the key to the UI going idle, two seats, on the QA head (every
+coverage change a whole window) and now (QA list Qqa1-4; the method of the
+QA run's report, section 3):
+
+| update | before (QA head) | now |
+|---|---:|---:|
+| End Turn (the bar -> the handoff panel) | 7.42 | 2.14 |
+| handoff acknowledged (panel -> the bar) | 8.78 | 2.72 |
+| Collection opened / closed | 7.88 / 8.80 | 1.53 / 2.75 |
+| F1 Rules / Esc out of Rules | 10.34 / 8.80 | 4.00 / 2.74 |
+| a roll that lands on a property (bar -> Buy panel, cell, players, log) | 8.00 | 2.79 |
+| Tab on the bar (the panel names the button row) | 2.66 | 0.63 |
+| Tab in the auction | 2.20 | 0.63 |
+| bid + / - (the panel names the editor and the rows below it) | 2.30 | 1.38 / 1.35 |
+
+A centre panel itself is ~1.5-2.0 s of the figures above (four strips of
+the 336-wide centre, the panel's ground, text and the blit), and bringing
+the bar back costs the centre's art as well (its sprites - mascot, cards, dice -
+are ~40% of it); a panel key that names its rows with `bp_face_dirty_rect`
+pays for those rows' strip only.
+
+#### 131.8.6 The widget kit
+
+`bp_w_*` is valid only while `bp_pn_draw` runs (it draws into the current
+strip's band) and is the game kit's (133): `bp_w_panel` is `gk_panel` (a raised
+slab with a navy title bar `fc_fh + 3` tall and the title embossed, no drop
+shadow: a panel's shadow would fall outside its rect), `bp_w_box` a sunken
+white well (`GK_SUNKEN2`) for a white fill and a raised slab for any other,
+`bp_w_button` `gk_button` with `GK_B_FLAT` (no drop shadow; the panels' button
+rows sit tight): NORMAL, FOCUS (navy face, white text), DEFAULT (an extra
+ring) and DISABLED (greyed text; on 1bpp a screen-door over the label). A label
+wider than the button is cut to fit. Everything else (`bp_w_text`, `_sprite`,
+`_fill`) is the band core's call, and a panel may call `gk_*` or `gk_scene`
+directly.
+
+#### 131.8.7 Keys and hits
+
+`bp_face_key`: the arrow keys move `bp_sel` along the ring spatially (a step
+that would leave the ring crosses to the far side of the same row or column);
+Home selects the active player's space. Both answer 1. `bp_face_hit_space`
+answers the space under a screen point (exact: the cell grid is 8 x 8 and the
+centre and sidebar answer -1), so every cell is one hit target in every
+layout.
+
+### 131.9 Panels, flows and input
+
+131.9.1-131.9.6 are the app's half (`bp_app.c`, `bp_setup.c`: modes, the
+New Game screen, the cable lobby, menus and keys, sound, files and the close
+decision); 131.9.7-131.9.11 are the in-game panels' (`bp_panels.c`).
+
+Binding choices made before the lanes: the face calls one door
+(`bp_pn_*`); `bp_app.c` routes it to the setup screens (drawn over the whole
+content) or to the game panels (`bp_gp_*`, drawn in the centre). Every
+decision a panel takes becomes a `BPCmd` through `bp_sess_submit`.
+About is the standard application entry (`OSAPI_ABOUT_SET`, §12.2), not a
+private menu item.
+
+#### 131.9.1 Modes and routing
+
+The application has three modes (`bp_ap_mode`): `BP_M_SETUP` (the New Game
+screen, the launch default), `BP_M_LOBBY` (the same screen with a cable link
+open) and `BP_M_GAME` (the board and the game panels). The face calls only
+the `bp_pn_*` door; `bp_app.c` routes it: setup and lobby go to the setup
+screens, which cover the WHOLE content (`bp_pn_covers` = `BP_PN_FULL`), game
+goes to `bp_gp_*`. Input order is fixed: a global hot key the app owns, then
+the door (panel or setup screen), then the board (`bp_face_key`,
+`bp_face_hit_space`). A repaint is requested only by something that changed
+(`bp_ap_need`: set by committed results, link changes, consumed input and
+cues; cleared by the repaint), so an idle match draws nothing and plays
+nothing. The window is created once and never recreated; two instances share
+nothing (every variable is the package's own, the band claim and the timer
+are per window). A match starts in exactly one place, `bp_ap_started`: it
+sets `BP_M_GAME`, snapshots the token positions for damage and dirties the
+whole face.
+
+`bp_ui_committed` turns each `BPEvent` into one log line of at most
+`BP_LOG_LEN` characters (names are `BP_NAMELEN`, spaces use their short
+names, money is `bp_u32_fmt`), dirties precisely (the players, log, hint and
+centre; a space only when its owner, level, mortgage or occupant changed,
+found by comparing each seat's position with the one last drawn), picks ONE
+sound cue by rank (win, bankruptcy, Crash!, card, rent, buy, dice), and calls
+`bp_pn_sync`. A new, loaded or adopted match clears the log first; each
+roll-off roll reads "NAME rolls a+b" and one line says who goes first; a rent
+line names the space and its RAM level, a landing on a mortgaged computer logs
+"no rent", and a detention straight after a roll is marked "third double". A
+commit also dirties the link row. A cable commit never marks a local save as owed. Each event
+is also handed to the panels (`bp_gp_event`), each chat line
+(`bp_gp_chat`) and every timer tick in game mode (`bp_gp_tick`); after a
+key or click on a finished match the app polls `bp_gp_overchoice` (2 New
+Game: the setup screen, 3 Exit: close).
+
+#### 131.9.2 The New Game screen
+
+Tabs Same PC, Host Cable and Join Cable. A roster of 2-4 players (Same PC
+and Host: the `-` / `+` buttons), each a name (at most `BP_NAMELEN`
+characters; Enter or a click edits, Enter keeps, Esc cancels the EDIT and not
+the screen, an empty name reverts to "Player N") and a token (Floppy, Mouse,
+Joystick, Cassette: Left/Right or a click cycles). A duplicate token is
+refused at Start with a line saying so, as is any `bp_setup_check` failure
+(`bp_err_text`). Rules are Classic or Quick Match of 10, 20 or 30 rounds.
+`S` or the Start Game button starts a Same PC match through
+`bp_sess_new`; starting while an unsaved match is running first asks
+"Discard the unsaved match?". Esc or Back returns to the running match when
+there is one, else it does nothing.
+
+Layout: the screen is DATA, not code. `art/scenes-lobby.txt` (SPEC.md 133.6;
+scene IDs 440-443, `art2.h`) draws every frame, label, table line and picture,
+and `bp_setup.c`'s `ovl_su_slots` fills its string slots (`$n`: names, the
+mode's one-line description, the roster footer, the rule lines, the link
+status, the peer line, the status line) and integer slots (`%n`: tab and
+button states, seat presence, token pictures, ready ticks, the LED, the link
+mode). The slots are refilled for every strip (a few string copies; the
+list of them is the scene file's header). The face gives the screen the whole
+content (`BP_PN_FULL`); the screen draws a teal ground, then the scene.
+FULL (content at least 600 x 380, VGA) is the concept board `4-lobby.png`:
+a navy "NEW GAME" / "CABLE LOBBY" plate with yellow rays (`BP_A2_RAYS_L/R`),
+the three tabs (the active one yellow), a well with the mode's description, a
+PLAYER ROSTER panel (a table Player | Token | Computer | Ready - the colour
+square is the seat's colour, the picture its token, `This PC` / `Other PC` a
+drop-down, a `BP_A2_CHECK` tick - and a footer, `2 players` or `1 player here
+- 3 players there`, with the `-` / `+` buttons), a GAME RULES panel (the
+Classic and Quick Match radios, the Quick Match round count 10 / 20 / 30 as a
+drop-down, and what the rule means - `Cash: 1,500 cr` and `Last one standing
+wins.` or `Richest after 20 rounds.`), the NULL-MODEM LINK panel, the
+mascot (`BP_A2_MASCOT_UP`) and a bottom bar with the status line and
+`[S] Start Game` / `[Esc] Back`. Same PC replaces the Computer and Ready
+columns and the link panel with a second scene (441) that says everyone
+plays on this computer and that no cable is needed - the screen never shows
+a value the game does not have. MID and COMPACT (a short content) share one
+scene (442, 640 x 142, centred across and a third of the spare height
+down) with the same parts in the 8 x 8 font, token NAMES instead of
+pictures, and a Same PC half (443). Every hit rect is read from the scene's
+own `#tag` (`gk_scene_rect`; tag = widget id + 1, 27 the status line, 28 the
+roster panel, 29 the rules panel, 30 the link panel, 31 the description), so
+the draw, the click and the key paths cannot disagree. Every state has a mark
+besides colour (the selected tab is the raised yellow one, the selected
+radio a filled dot, a disabled button the kit's DISABLED one with its screen
+door on 1bpp, the keyboard focus on a widget the scene draws plainly - a tab,
+a name, a token, a drop-down, the Ready column, a radio - a black ring inside a
+yellow one drawn after the scene; a button shows focus as its navy face). The
+`-` and `+` buttons grey at 2 and 4 players. Editing a name starts with the
+old name selected: the first typed character replaces it. A disabled widget is
+skipped by focus and ignores a click. The widget ids (and so the Tab order) are
+unchanged: 0-2 tabs, 3 `-`, 4 `+`, 5-8 names, 9-12 tokens, 13-16 computers,
+17 Ready, 18 Classic, 19 Quick Match, 20 its rounds, 22 port, 23 connect, 24
+Start, 25 Back (21 is unused). Damage (131.8.5): a key or click names the rect
+of the widget it changed (`bp_face_dirty_rect`; the pad covers the focus
+ring), of the roster / rules / link panel when a change reaches past one
+widget, or of the whole screen for a tab or a link change; the status line has
+its own tag. The face repaints only those strips once `bp_app.c` stops marking
+the whole centre dirty for every key in setup mode.
+
+#### 131.9.3 The cable lobby
+
+Host Cable and Join Cable add the NULL-MODEM LINK panel: the two computers
+with the cable between them (its plugs apart until the link reaches
+`BP_L_LOBBY`, then joined), the framer's and the session's one-line status
+(`bp_link_msg`: searching, the port, the peer found, compatible or the reason
+it is not, ready) behind an LED (`BP_A2_LED_*`: red off or refused, yellow
+searching or handshaking, green linked), the role (Banker host or Guest), the
+port choice (Auto, COM1, COM2: a button that cycles; refused while a link is
+open), 2400 baud and 8N1, the other computer's line - its first player's name,
+that player's token and Ready or Waiting - once linked, a Connect / Leave
+button (`bp_link_host` / `bp_link_join` / `bp_link_leave`) and the Ready
+column's ticks (`bp_lobby_ready`, enabled once the link reaches `BP_L_LOBBY`;
+the column is one widget, its Enter or a click toggles this computer's own
+ticks). The bottom bar's line says "All players are ready. Press Start." when
+both machines are ready and "Waiting for the host." on a client. Opening a link switches to `BP_M_LOBBY`: the tabs lock. The
+host edits the roster and rules; every change is sent whole with
+`bp_lobby_set`, once when the link first reaches `BP_L_LOBBY` and after each
+edit. The roster's Computer column reads This PC or Other PC from this
+machine's index (`bp_here`), so the same agreed roster reads correctly on
+both screens; the client's roster is read-only and is copied from
+`bp_lobby_setup` whenever the link changes. The host's Start Game button is
+enabled in `BP_L_LOBBY` and calls `bp_lobby_start`; both machines enter
+`BP_M_GAME` when the session reports `BP_L_PLAY`. A link that goes away in
+the lobby leaves the screen showing the message; nothing is lost. Close Link,
+Back and Esc leave the link.
+
+#### 131.9.4 Menus and keys
+
+The bar holds `Byteopoly` and four menus. `menu_relayout` drops a cell that
+would reach `vid_clk_hx` (432 px on a 640 px adapter), and a title's cell is
+8 px a character plus 16, after the 128 px name cell (40 + 9 x 8 + 16):
+Game 48 + Collection 96 + Options 72 + Help 48 end at 128 + 264 = 392. **Do
+not add a fifth menu**: the concept boards' Trade (56) beside "Collection"
+ends at 448, past 432, and the kernel drops Help - Rules, Keys and Chat -
+on every 640 px adapter. So Trade's one item is Collection's first
+(uplift DECISIONS D5); T stays its key on the hint bar. About
+is the application menu's (`OSAPI_ABOUT_SET`), never a Help item. Items grey
+(`OS88_MENU_DIS`) where illegal and are re-evaluated by `bp_pn_sync` and on
+every mode change; Propose Trade follows `bp_can(BP_C_PROPOSE)` for the
+active seat, Collection > My Collection needs a running match, and
+`bp_gp_open` dirties what a menu-opened panel changes.
+
+| menu | items |
+|---|---|
+| Game | New Game... / Load... F3 / Save... F2 / Paired Save / Resume Pair / Close |
+| Collection | Propose Trade... / My Collection... / Standings |
+| Options | Sound: On|Off / Music: On|Off / Fast Animation: On|Off / Diagnostics |
+| Help | Rules F1 / Keys / Chat... |
+
+Load and Save are local-match items; Paired Save needs a cable match, Resume
+Pair a link in `BP_L_LOBBY`; Propose, My Collection and Rules need a running
+match; Chat and Diagnostics need a cable. The Options flags are exported as
+`bp_opt_sound`, `bp_opt_music` and `bp_opt_fast`. Keys: F1 Rules, F2 Save, F3 Load; in the
+setup screens Tab/Down and Up move focus, Left/Right change the focused
+value, Enter/Space act, S starts, Esc goes back.
+
+#### 131.9.5 Sound
+
+Byteopoly plays through the game kit's player (§133.8): a song bank and an
+effects bank in the second art part, `BP_A2_MUSIC` (384) and `BP_A2_SFX`
+(385), compiled from `art/music.txt` and `art/sfx.txt`. Without that part the
+game is silent - the banks are art, like the pictures the plain face goes
+without (§131.10).
+
+**Options.** `Sound: On|Off` (effects) and `Music: On|Off`, both through
+`gkm_volume`. Sound starts on. Music starts on **only when `gkm_init`
+answers `GKM_FM`**: on the PC speaker the melody alone over a game is more
+nagging than musical, so it is a choice there, not a default. Turning Music
+on plays the song the state wants now; turning it off releases the FM
+channels at once.
+
+**The songs, chosen on every tick from state** (`bp_ap_music`): a song is
+started only when the choice CHANGES, so a song the driver refused (another
+program holds the channels) stays off until the state moves on, and never
+retries 18 times a second.
+
+| song | `BP_MUS_*` | when | shape |
+|---|---|---|---|
+| 0 title | `TITLE` | the New Game / lobby screen is up (`bp_ap_mode` != `BP_M_GAME`, i.e. `bp_pn_covers()` == `BP_PN_FULL`) | C major, 136.5 BPM; a 2-bar intro, then 16 bars that loop (31.6 s, loop 28.1 s) |
+| 1 game | `GAME` | a match in play | F major, 91 BPM, 16 bars, loops whole (42.2 s) |
+| 2 auction | `AUCTION` | `phase == BP_PH_AUCTION` | A minor, 136.5 BPM, 8 bars, loops whole (14.1 s) |
+| 3 fanfare | `FANFARE` | `status == BP_ST_OVER`; plays ONCE | C major, 182 BPM, 4 bars (5.3 s) |
+
+All four are original, written for this game; no melody is taken from any
+other game or song.
+
+**The effects.** One effect per committed result (`ovl_bp_ap_committed`):
+each event kind has a rank and an effect in one byte (`bp_ap_kfx`, rank << 5
+| effect), the highest rank wins and the first of equals. `bp_sound(cue)` is
+`gkm_sfx(cue)`, so the setup screens' `BP_SND_ERROR` and every `BP_SND_*` of
+bp.h are the first eight effects, unchanged in meaning.
+
+| # | effect | `BP_FX_*` | played for (rank) |
+|---|---|---|---|
+| 0 | dice rattle | `DICE` | `ROLL`, `ORDER` (2) |
+| 1 | the till, "ka-ching" | `BUY` | `BUY` (5) |
+| 2 | coins out | `RENT` | `RENT`, `CHARGE` (4) |
+| 3 | Floppy Find card | `FLOPPY` | `CARD` from deck 0 (6) |
+| 4 | CRASH! (ducks) | `CRASH` | `DETAIN` (7) |
+| 5 | bankruptcy (ducks) | `BANKRUPT` | `BANKRUPT` (7) |
+| 6 | victory (ducks) | `VICTORY` | `OVER`, only with Music off - on, the fanfare is the victory (7) |
+| 7 | error buzz | `ERROR` | `bp_sound(BP_SND_ERROR)`: refusals |
+| 8 | token step | `STEP` | `MOVE` (1) |
+| 9 | BOOT salary | `SALARY` | `SALARY` (3) |
+| 10 | System Error card, an alarm | `SYSERR` | `CARD` from deck 1 (6) |
+| 11 | upgrade, rising | `UPGRADE` | `UPGRADE`, `REDEEM` (5) |
+| 12 | mortgage, falling | `MORTGAGE` | `MORTGAGE`, `SELL` (5) |
+| 13 | bid blip | `BID` | `BID`, `AUCTION`, `OFFER` (3) |
+| 14 | the gavel | `SOLD` | `WON`, `UNSOLD` (5) |
+| 15 | trade accepted | `TRADEOK` | `TRADED` (6) |
+| 16 | trade rejected | `TRADENO` | `REJECTED`, `CANCELLED` (6) |
+| 17 | link lost (ducks) | `LINKLOST` | the link leaves `BP_L_PLAY` during a match |
+| 18 | link restored | `LINKOK` | the link returns to `BP_L_PLAY` from `PAUSED` or later |
+| 19 | your turn | `TURN` | `TURN` of a seat on this machine (every seat, on one PC) (2) |
+
+`tests/unit/t_gkmus.py` holds the three numberings together: the order of
+`sfx` and `song` blocks in the two files, `bp_app.c`'s `BP_FX_*` /
+`BP_MUS_*`, and `bp.h`'s `BP_SND_*`. A renumbering in one of them plays the
+wrong sound with no other symptom.
+
+**Costs** (against base d242a0e53+uplift): resident image +778 bytes (the
+player's 893, the old cue tables and stepper -175, the rank table +35, the
+picker +125), bss +59, overlay +220; the banks 1,129 + 357 bytes of
+BPART2.BIN.
+
+#### 131.9.6 Files and the close decision
+
+Save... and Load... use the Standard File dialog (`os88_file_dlg`; the
+result arrives in `os88_onfile`). A load refuses a file larger than
+`BP_SAVE_MAX`, decodes through `bp_load_local` into a scratch `BPState`,
+validates, and only then calls `bp_sess_load_local`; any failure leaves the
+running match untouched and says `bp_err_text` in a toast and the log. A
+save writes `bp_game` through `bp_save_local`. Load while an unsaved local
+match is running asks first ("Discard the unsaved match?"). Paired Save and
+Resume Pair call the session. Closing (the close box, Game > Close, the dock):
+a local match with moves since the last save asks Save / Discard / Cancel
+(Save opens the dialog and closes when the save lands; any later menu command
+forgets the pending close); a cable match asks "Leave the cable game?"
+Yes / No (the alert's Yes/No set; the Save/Discard/Cancel and Cancel/Proceed
+sets are the others used - the OK/Cancel set needs `OS88UI_AEXTRA`, which
+Byteopoly does not define); anything else closes. `os88_wm_close` does NOT
+consult `os88_onclose` (SPEC.md 75.2), so Game > Close, the end panel's Exit
+and a finished save-then-close all run the same decision first
+(`ovl_bp_ap_close`) and only then call it. A close releases the link
+(`bp_link_leave`) and disarms the timer; the OS frees the instance's claims,
+the band's among them, when the window goes.
+
+#### 131.9.7 The decision panels
+
+`apps/byteopoly/bp_panels.c` owns every panel inside the board's centre
+(`bp_r_center`). **One function decides what is on screen**: `gp_spec`
+maps (`bp_game`, the link state, the panel the player opened with
+`bp_gp_open`) to one panel KIND and its row of buttons, and draw, key, click
+and the hint bar all read that one answer, so a button, its key, its mouse
+rectangle and its hint entry cannot disagree. Nothing here writes `bp_game`:
+a decision is a `BPCmd` (`type`, `seat` = the decider, `rev` = the revision
+the panel was drawn from, the arguments) through `bp_sess_submit`, and a
+refusal's `bp_err_text` is shown in the panel's status line while nothing
+changes. Precedence: the panels a player opened that never act (chat,
+diagnostics, rules, keys, standings) > LINK PAUSED (any non-local mode whose
+`bp_link_state` is PAUSED or RESYNC) > HANDOFF (131.9.8) > Collection and
+trade composer > the panel of `bp_game.phase`.
+
+| phase | panel | buttons (key) |
+|---|---|---|
+| BUY | a BOTTOM panel on FULL and MID (131.9.12): the picture, "You landed on NAME", price, rent; COMPACT covers the centre | Buy (B), Auction (A) - Buy greyed with `bp_can`'s reason |
+| AUCTION | lot, list price, high bid and bidder, the bidder's cash, the editor, the minimum, "if you win: N left", the seats auto-passed for want of a raise (from `bp_gp_event`, PASS with other = 1) | Bid N (B), Pass (P); editor: `-`/`+` or Down/Up step 10, digits type, Backspace erases |
+| CARD | deck name and art (FULL; MID too when the 48x64 deck picture fits above the buttons, its mono twin on 1bpp), title, wrapped text | OK (Enter) -> ACK_CARD |
+| REPAIR | detention, failed tries of 3, cash, the Recovery Disks held | Pay 50 (P), a disk per deck held (F Floppy Find, S System Error), Roll (R), Manage (M) |
+| DEBT | creditor, amount, cash, shortfall | Manage (M), Settle (S, when `bp_can` allows), Bankrupt (K) then a confirmation: Go bankrupt (K), No (Esc), opened focused on No |
+| TRADE | the frozen offer (131.9.9) | Accept (A), Reject (R) for the recipient; Cancel (C) for the proposer |
+| MANAGE, AFTER | the TURN BAR, a bottom panel (131.9.12; the centre art stays): the mover's token, whose move, the buttons | Roll (Space), End Turn (E), Trade (T), Manage (M) |
+| OVER | winners, standings (131.9.11) | Review (R), New Game (N), Exit (X) |
+
+Greying is the engine's word: every button asks `bp_can(&bp_game, seat,
+type, arg)` (or the editor's own bid test: at least the minimum, a multiple
+of 10, within cash) and shows the reason when pressed disabled. **A panel
+shows its facts even when the seat deciding is not played on this machine**;
+it then has no buttons and its status line reads "Waiting for NAME on the
+other PC", and while `bp_sess_busy` it reads "Sent - waiting for the other PC
+to confirm" and every button is grey with BP_EPENDING. Economic keys of a
+seat not on this machine do nothing.
+
+Keys (US-21): Space roll, B buy / bid, A auction / accept, P pass / pay, T
+trade, C or M collection, E end turn, R roll / reject / redeem, S settle /
+sell, K bankrupt, U upgrade, Esc back (closes an opened panel, cancels a
+confirmation, otherwise falls through to the app). Tab moves the focus along
+the ENABLED buttons, Enter presses the focused one. **Focus never carries
+from one panel to the next**: whenever the panel's identity changes - its
+kind, a confirmation opening or closing, or the deciding seat - the focus is
+reset to the first enabled button, and a confirmation opens on No, so no
+number of Enters walks from DEBT into a bankruptcy. After a commit, a focus
+left on a button the new state greys (Roll once rolled) moves to the first
+enabled one, and so does a Rules/Keys page turn that greys Next or Prev;
+an editor or list change (a bid being typed, a Collection cursor) never
+moves it, so Enter on an invalid bid explains instead of passing. Each button is its label's
+width (plus the kit's edge) and the row's buttons are spread evenly along the panel's foot - or,
+on a scene panel, stretched to fill the row the scene tags (131.9.12); a row too narrow for every
+"[K] Label" drops the "[K]" prefixes and the hint bar still names the keys; on 1-bit
+adapters the focused label is prefixed ">" in addition to the face's focus
+state. Hit targets are the rectangles the last draw recorded, the very ones
+it drew. The hint bar lists the ENABLED buttons only (the same answer as the
+greying: no "Space Roll" once the roll is spent).
+
+**The panels name their own damage** (131.8.5). Each key, click and
+`bp_gp_open` compares what the panel was before with what it is after (its
+identity, focus, buttons, status line, editor and list state) and dirties
+only that: `BP_D_CENTER` when the identity changed; otherwise ONE
+`bp_face_dirty_rect` from the topmost line that changed to the panel's
+bottom - the button row for a focus move or a relabelled button, the editor,
+minimum and buttons for a bid step, the list and the detail lines below it
+for a cursor move, the status line and buttons for a refusal - and the
+one-line bar whole on MANAGE/AFTER; `BP_D_HINT` only when the hint entries
+changed. The app dirties nothing on the panels' behalf. A key that changes
+nothing repaints nothing.
+
+Layout is picked from `bp_layout`, never the adapter: COMPACT (CGA class)
+uses 1-pixel line spacing, drops the sprite and the secondary lines (a panel
+there has about five rows, so each states its decision first), and a line
+that does not fit above the buttons is not drawn rather than overlapped.
+A status line is reserved only while it has something to say. A list that
+shows fewer rows than it holds says so: the Collection list and each
+composer column mark their first shown row "^" when rows are hidden above
+and their last shown row "v" when rows are hidden below.
+
+The Collection panel (BP_GP_MANAGE, key M) lists the viewing seat's
+computers and utilities (cursor with the arrows or the mouse) with level,
+Workshop, mortgage and collection letter, the cursor's exact amounts
+(upgrade cost, sale +half, mortgage +half price, redeem principal plus 10%)
+and Upgrade (U), Sell (S), Mortgage (M), Redeem (R), each greyed by `bp_can`.
+It stays open across revisions and closes when the decider changes. In DEBT
+the same panel is the legal liquidation view: the engine refuses an upgrade
+there, so that button is grey with its reason.
+
+#### 131.9.8 Handoff
+
+HANDOFF is presentation only: no command, no canonical byte, no peer. When
+the decider becomes a seat played on this machine other than the one the
+last handoff covered (`gp_ack`), and this machine plays two or more live
+seats, the centre is covered by "Pass to NAME - next: <phase>" until a FRESH
+Enter or Space. This covers the active player changing and also an
+out-of-turn local bidder or trade recipient. A machine playing one seat
+never shows it; a cable machine playing two does, between those two only.
+**A held or queued key never acts for the next person**, by the clock alone.
+Two facts decide the mechanism. First, a key event says when it was
+PROCESSED, never when it was typed: during a repaint of several seconds on
+the XT (131.8.5's table) the typematic repeats of a held key - or a second
+press typed ahead - wait in the BIOS keyboard buffer and then arrive back to
+back, so a gap measured from the previous key's ARRIVAL spans that repaint
+and looks fresh (QA Qqa1-3: one held Enter ended a turn, confirmed the next
+player's handoff, rolled for them and acknowledged their card). Second, the
+key-state map (SPEC.md 9.7) would tell a held key from a fresh one, but
+arming it makes every E0-prefixed key step twice on some machines for the
+rest of the session, for every program, and kern_small refuses the map; and
+the BIOS buffer's head and tail are not a package's to read (kern_mega). So
+the quiet is measured from the END of the previous key's handling: the app
+calls `bp_gp_keyend()` as the last thing `os88_onkey` and `os88_onclick` do,
+after their repaint, and drawing the handoff restarts it too. A queued key
+then arrives within a tick of that stamp and a held key's repeats within one
+typematic period of it, however long the repaint was.
+
+- **The handoff** takes Enter or Space only after 20 ticks (1.1 s) of quiet:
+  no key event, no end of a key's handling and no draw of the handoff in that
+  time; raising it starts the quiet too. 20 ticks is longer than any
+  typematic delay (at most 1 s) and any repeat period (at most 9.1 ticks at
+  2 per second), so neither a held key nor one typed during the repaint that
+  raised the handoff can confirm it, and every rejected key restarts the
+  wait; the panel says "a held key does not count - let go first". Mouse
+  clicks on "Ready" count at once. Because a local game raises a handoff
+  whenever the decider becomes another seat played here, this is what
+  guarantees the rule: the next person's first decision is always behind a
+  fresh press.
+- **A confirmation's Yes** (Go bankrupt, Yes leave) obeys the same 20 quiet
+  ticks when pressed by key, so the K that armed it, held or typed twice,
+  cannot answer it; the status line then reads "Let go, then press again".
+  Enter on a confirmation presses No (131.9.7). A click on Yes counts at once.
+- Other keys are NOT filtered. A same-player key typed ahead of a repaint
+  acts on that player's next panel: the clock cannot tell it from a fast
+  deliberate press or from a test driver keying 1-2 ticks after the UI goes
+  idle, and it cannot act for anyone else.
+- The handoff follows the decider it was raised for: if the state changes
+  under it (a Load of an earlier position of the same match, a revision
+  going backwards) to another decider, it is dropped and raised again for
+  the new one, so it never names the wrong player.
+
+`bp_gp_tick` (every timer tick) dirties the centre and the hint when, in a
+cable game, the link state or a pending command changes without a commit, so
+"Sent - waiting" and the pause panel never outlive their cause; a received
+chat line repaints an open chat panel.
+
+#### 131.9.9 Trades
+
+Compose (BP_GP_TRADE, key T; allowed when `bp_can(PROPOSE)` is): the
+decider's tradable holdings in the left column, the recipient's in the
+right; Left/Right change column, Up/Down the cursor, Space or a click
+toggles `[x]`. The active column's heading and the cursor row are marked by
+a leading ">" as well as the highlight, because yellow is white on 1bpp and
+no meaning is carried by hue alone (131.8). A computer of a collection with any upgrade shows `[-]` and
+refuses ("Upgraded sets cannot be traded"); `*` marks a mortgage; held
+Recovery Disks are rows after the properties. Digits type the cash, `+`/`-`
+step it by 10, P switches which side pays, N cycles the recipient. A line
+under the lists previews both seats' cash before and after, "short" where a
+payer cannot cover it. Propose (Enter) submits `BP_C_PROPOSE` (`to`, `give`
+and `get` prop masks, `disks` bit d give / bit 4+d get, `payer`, `amount`); an
+empty offer is greyed. Review (phase TRADE) shows the frozen offer: each
+side's names with `*` for mortgages, the cash and who pays it, the cash
+before and after for both, the offer id, and who decides. Accept sends the
+low byte of the offer id; the engine re-validates and the revision check
+catches a stale view.
+
+#### 131.9.10 Pause, chat and diagnostics
+
+LINK PAUSED / RESYNCING covers the centre (131.9.12 draws it) with whose PC
+is awaited, the last log line ("last action retained") and Retry (R: `bp_link_host` /
+`bp_link_join` on the held port), Load Pair (L: `bp_sess_resume_pair`),
+Details (D) and Leave (X, with a confirmation: leaving abandons the match).
+The panel underneath is untouched: it reappears unchanged when the link
+resumes, and no economic key reaches it meanwhile. Chat (BP_GP_CHAT)
+is a bounded field (`BP_CHAT_LEN` = 24 characters) with sender labels
+("You:", "Them:") over the last three lines; while it is open EVERY key is
+typed text (F-keys excepted), Esc clears the line and a second Esc closes.
+Diagnostics (BP_GP_DIAG) shows role, link state, port and baud, the
+revision, pending/idle, and the `bp_diag` counters. Neither touches the
+game's RNG, log or state.
+
+#### 131.9.11 The end
+
+BP_PH_OVER (or `status` OVER) shows the winners (a shared win lists every
+name), the Quick Match round count, and per seat cash, assets (the score
+less cash: property price less mortgages plus upgrade resale) and the
+canonical score; Review hides the panel for a one-line bar (Standings brings
+it back), New Game and Exit are handed to the app through
+`bp_gp_overchoice()` (1 review, 2 new, 3 exit, read once). Economic buttons
+do not exist on this panel. Standings (BP_GP_STANDINGS) is the same table in
+mid-match from `bp_score_of`. Rules and Keys (BP_GP_RULES, BP_GP_KEYS) page
+the art's help record (`BP_A_HELP`): lines before a `#KEYS` line are the
+rules, those after it the keys; PgUp/PgDn (or Up/Down) or the buttons page,
+by as many lines as the panel shows. Each page shows only its own section:
+the last Rules page ends at `#KEYS`, paging stops at the last page rather
+than wrapping, and Prev is greyed on the first page and Next on the last
+(so a page opens focused on Next, and Enter reads on).
+
+#### 131.9.12 The uplifted panels
+
+The landing, the auction, the trade review, the link-lost panel and the turn
+bar are drawn after the concept boards (`1-board.png`, `2-auction.png`,
+`3-trade.png`, `5-linklost.png`; the uplift's U11) as game-kit SCENES
+(§133.6), records in `BPART2.BIN` compiled from `apps/byteopoly/art/
+scenes-pana.txt`: panel n is scene `BP_A2_SC_PANA + 2n` on FULL, the next ID
+on MID and `BP_A2_SC_PANAC + n` on COMPACT (n = 0 landing, 1 auction, 2 trade
+review, 3 link lost, 4 turn bar; 420..429 and 455..459). A scene is the
+panel's whole static layout - its frames, title bars, wells, banners, rules,
+pictures and words - and the C only fills SLOTS and draws once:
+`ovl_gp_sbeg` empties them, the panel's function fills them, `ovl_gp_scene`
+calls `gk_scene` and takes the panel's rects back with `gk_scene_rect`. Every
+scene keeps one set of conventions:
+
+- `%0` is always 0, so `if %0` marks a PLACEHOLDER: an op never drawn whose
+  rect the C reads. `#200` is the panel (damage, clicks), `#201` the status
+  line (a refusal's damage starts there), `#202` the BUTTON ROW, and the
+  auction's `#1`, `#45`, `#43` the editor and its `-` / `+`, the trade's
+  `#2`..`#5` its list areas.
+- `$1` is the status line (a refusal, "Sent - waiting ...", "Waiting for NAME
+  on the other PC") and `%1` says it has something to say. Money slots carry
+  " cr". The strings are pooled in the hint entries' buffer (`gp_hb`), free
+  while a panel draws because the face asks for each hint entry afresh and
+  uses it at once; a string that does not fit is cut, never overflowing.
+- The BUTTONS are 131.9.7's, from `gp_spec`, drawn by the C along `#202`:
+  the row's buttons share it evenly, 4 px apart, as on the boards; the rects drawn
+  recorded as the mouse targets. So a button, its key, its hint entry and
+  its click are still one table, and a confirmation (Yes, leave / No) or a
+  missing button (a seat on the other PC) needs no scene of its own.
+
+What each shows (all facts the engine and the session hold; nothing is
+drawn that the game does not know):
+
+| panel | FULL / MID | COMPACT |
+|---|---|---|
+| landing | a BOTTOM panel (`bp_pn_covers()` 0, DECISIONS D9: the bottom 96 / 64 rows of the centre, `bp_face_barh()`, the idle art above it): the LARGE picture in a sunken well with its collection's colour bar, a divider, "You landed on NAME", Price, Rent ("follows the dice" for a utility; the status line takes the Rent line while it has something to say), [B] Buy, [A] Auction | the whole centre: "BUY NAME?", price, rent, "Decline puts it up for auction." |
+| auction | "AUCTION • NAME"; the picture, colour bar and list price; a HIGH BID box (the bid in the big font in a white well, the bidder's token and name, or "no bid yet"); a yellow banner "BIDDER • YOUR BID" (or "• BIDDING" for a seat on the other PC) with the bidder's token; for a bidder played here the editor `[-] amount [+]`, "Minimum N • You have N", [B] Bid N, [P] Pass, "If you win: N left"; "Passing leaves this auction." or who passed for want of a raise; the status line | the same facts in lines, the editor one row |
+| trade review | "TRADE OFFER • FROM TO TO"; a banner "TO • YOUR DECISION" (or "WAITING FOR TO"); two "X GIVES" boxes with the trade arrows between: a side giving ONE computer and nothing else shows the boards' card (picture, colour bar, name, value, mortgage, upgrades - the PLUS box takes the last line when that side pays cash); a side of several shows its first computer as the card and "+ the rest" wrapped under it (short names, "(mortgaged)", the disks); a side with no computer its names ("nothing"); a card whose computer is mortgaged carries the mortgage mark on its picture; "PLUS N cr" with the coins in the paying side; AFTER THIS TRADE: each side's cash before -> after ("short" when it cannot pay) and the collection the trade completes, with its pictures; the lock line "Offer locked • Both sides shown above" (the status line takes it while it has something to say); [A] Accept, [R] Reject, and [C] Cancel for the proposer | the boxes as two framed lists (a lone computer its name, value and mortgage; "(mortgaged)" spelled out), the cash lines, "Offer locked. TO decides." |
+| link lost | the title (CABLE LINK LOST, RESYNCING, BOARDS DIFFER); the two PCs, their plugs and the beacon around a "Game paused" pill ("Input stopped" when the boards differ); "Waiting for NAME's PC..." (the first live seat not played here; the link's message when the boards differ); LAST ACTION RETAINED: the active seat's token, the newest log line, and a yellow line saying whether a move of this PC is still waiting for the other to confirm (`bp_sess_busy`); LAST PAIRED SAVE: `bp_sess_pair`'s state - "Saved on both PCs" with the two ticked disks, "Saving or resuming...", "Failed - the old pair stands", or "None made this session"; [R] Retry Link, [L] Load Pair, [D] Details (the diagnostics panel), [X] Leave; "Reconnect to continue this turn." | the same in lines |
+| turn bar | a BOTTOM panel: the mover's token, "NAME: roll the dice" (or the status line), [Space] Roll, [E] End Turn, [T] Trade, [M] Manage | the same, without the token |
+
+Deliberate departures from the boards, and why: the concept's "[D] Details"
+on the trade review is not drawn (no trade detail view exists; Details is
+the link panel's, where it opens the diagnostics); the link panel's paired
+save shows its state, not "Round 6 • Turn 23" or "unsaved moves" (the session
+does not record the round of the last paired save, nor whether moves were
+made since), and the last action's picture is the active seat's token (the
+log line is text; which computer it names is not kept); the turn bar keeps
+Manage (the concept's idle board has no bar to copy); "->" stands for the
+boards' arrow (the fonts have no arrow glyph); the pictures are the art's
+LARGE 48x32, smaller than the boards' renders; buttons inside panels are
+the kit's FLAT buttons (no drop shadow), as on the boards. The boards' heavy
+type is the art's two faces: titles, headers, banners, names and figures in
+BP_F_BIG12 / BP_F_BIG16 (the system face) where the row allows, running text
+in the dialog face, which is already a heavy one.
+
+Damage keeps 131.9.7's discipline: a bid step names the editor (`#1`) and
+the rows under it, a focus move the button row, a refusal the status line
+(`#201`); a new panel kind dirties the centre. The landing and the turn bar
+are bottom panels, so a roll that lands on a property repaints only the
+centre's bottom bar region, the idle art staying. Costs (against the uplift
+tip, lane report): overlay +484 bytes, resident image +62 (the overlay's
+function table and the collection colours) and bss +78 (the slot arrays);
+the scene records 6,125 bytes of `BPART2.BIN`; the panel text about 580
+bytes smaller than before (the code-drawn bodies' strings are gone).
+
+#### 131.9.13 The kit-drawn panels (panels B)
+
+Every centre panel the concept boards do not draw - card, Repair Shop, debt,
+handoff, Collection, the trade composer, standings and game over, chat,
+diagnostics and Rules/Keys - is drawn with the game kit (SPEC.md 133) in the
+board's 3D style: a raised panel, yellow banners that name whose decision it
+is, navy-headed sections, sunken white wells for numbers and lists, pictures
+from BPART2 and the panel's own buttons under it. `gp_spec`, the keys, the
+clicks and the damage rules of 131.9.7 are untouched; only the drawing
+changed, and `gp_x`, `gp_xr`, `gp_y`, `gp_btop`, `gp_vy`, `gp_lr`/`gp_lrow`
+and `gp_ttop` keep the meanings 131.9.7 gives them (a status line still
+reserves one line, a cursor move still dirties from `gp_vy` down).
+
+**Scene ids** 430..439 are this lane's (`apps/byteopoly/art/scenes-panb.txt`,
+133.6): 430 card, 431 Repair Shop, 432 debt, 433 a Collection row, 434 a
+labelled cell (Collection amounts, the composer's cash line, diagnostics),
+435 a standings row and its header, 436 a composer row, 438 the victory
+block, 439 handoff. `%0` is the variant: the fixed panels are CORE scenes
+332 x at most 150 rows, drawn centred in the free area of FULL and MID alike
+(COMPACT has its own block, drawn at the top, `%0` + 1), a confirming debt
+adds 2; the row scenes take the layout (0 FULL, 1 MID, 2 COMPACT).
+Dynamic values come through `gp_sv` (strings: names, numbers formatted into
+`gp_ub`, `gp_line`) and `gp_iv` (pictures, lamps, the cursor, widths); a
+picture slot with no picture holds `GP_NOSPR` (459, an ID with no record,
+which draws nothing). Two literals in one scene need the kit's `gk_lit` fix
+(an insert after the first read a wild slot under BX_ART2).
+
+| panel | FULL (centre 336 x 300) | MID (384 x 204) | COMPACT (336 x 96) |
+|---|---|---|---|
+| card | banner, the tilted deck picture in a well, title and wrapped text in a well | same, smaller | banner and the text |
+| Repair Shop | wrench and the Recovery Disks held, three failed-try lamps, cash, ways out | same | three lines |
+| debt | banner, the amount (coins) in a well, cash and shortfall cells; a confirming debt is a banner and two lines | same | banner and two lines |
+| Collection | cash strip, one picture row per computer (level chips, mortgage mark, group letter), four amount cells | tiny pictures, 14-row rows | text rows, no amounts |
+| composer | a header per column (yellow and ">" on the active one), a ticked picture row per holding, the trade arrows, the cash line, the before/after line | same | text rows |
+| standings, game over | token rows with winners yellow; game over adds the victory block | rows 20 tall, a "Winner:" banner | text rows |
+| handoff | the next player's token and name in a well | same | banner and two lines |
+| chat, diagnostics, Rules, Keys | a sunken well under the old text lines; a link lamp (green, yellow, red) | same | same |
+
+Nothing here is the only carrier of a meaning: the banner of an active
+column is also marked ">", a cursor row has an outline, a disabled holding
+is also refused, so 1bpp (yellow is white) loses nothing.
+
+### 131.10 Art
+
+#### 131.10.1 Sources
+
+THE TEXT ART IS THE SOURCE (the Breadboard XT model, 130.6.3): `apps/byteopoly/art/sprites.txt`
+holds every picture as `sprite BP_A_NAME W H` and H rows of W characters, one per EGA colour
+(`kbgcrmnldBGCR.yw`, `.` = 13 light magenta = transparent); `art/help.txt` is the in-game rules
+and key list (`BP_A_HELP`); the type is WIN16's committed strikes (`apps/win16/fonts/`:
+`dlg13`/`dlg10`/`dlg08` for `BP_F_TEXT13/10/08`, `sys16`/`sys12` for `BP_F_BIG16/12`), shared as
+source. `apps/byteopoly/art.h` is the ID list; IDs are dense and in order and `BP_A_COUNT` and
+`BP_A_HELP` are last. `make` reads only those text files, never a PNG and never a service.
+
+#### 131.10.2 The master and the prompt
+
+The pictures were drafted ONCE from three codex-generated master sheets
+(`art/master1.png` computers, `master2.png` icons, `master3.png` mascot and card backs; the one
+sanctioned binary, as Breadboard XT's). `art/PROMPT.md` keeps the exact prompts, the date and the
+tool version (codex-cli 0.169.0, 2026-11-17). The sheets are original pixel art on a light-magenta
+key in the 16 EGA colours with no lettering or trademark marks and nothing taken from a
+commercial board game. `os88bpart.py draft` quantises each picture's extent to its logical size
+and `sprites.txt` is then finished by hand; from then on the text is the source.
+
+#### 131.10.3 BPART.BIN
+
+Little-endian, read by the shared drawing core (`bx_art_at`, 130.6.3): `'BP'`, the ID count, one
+word offset per ID (0 = absent), then the records: sprites as `db w, db h` and packed 4bpp rows (high
+nibble left, colour 13 transparent); fonts as height, ascent, first, count, widths and per-glyph
+two-byte rows; the help and `BP_A_UITEXT` as INDEXED text records (131.10.7: a line count, a
+word offset per line, then the NUL-terminated lines; `bx_artstr`, 47 characters at most; in
+`BP_A_HELP` a `#KEYS` line starts the Keys page; `BP_A_UITEXT`, last, is empty - the UI strings
+are BPART2.BIN's `tx-*` records). Packing is deterministic and shares `tools/os88bbart.py`'s
+packers as imports. It is lazy part 1 of `BYTEOPLY.O88`, and REQUIRED (131.10.7): without it
+Byteopoly does not open.
+
+#### 131.10.4 Sizes
+
+TINY 16x12 props, and TINY specials `BP_A_T_BOOT..EWASTE` for MID cells (`BP_A_TSPECIAL(id)` maps `BP_A_BOOT..BP_A_EWASTE`), small card backs `BP_A_CARD_FF_S`/`_SE_S` 24x32 for the MID card panel (COMPACT and MID cells; every one has a mono twin `BP_A_M_T_*`, 131.10.5), SMALL 32x24 (FULL cells, sidebar, specials), LARGE 48x32
+(panels), tokens 16x16, dice 24x24, RAM 8x6, Workshop 12x10, mortgage 12x10, mascot 64x64, card
+backs 48x64, cable 32x12, keycap 16x16 (see the table printed by `--selfcheck`; the face asks
+`bx_size`).
+
+#### 131.10.5 Monochrome
+
+On 1bpp the core draws each colour as a 2x2 pattern (`bx_mono`): black for black and every dark
+chromatic colour, grey 3/4 (light grey), 1/2 (dark grey, brown), white for the light colours.
+A dark chromatic fill therefore merges with its black outline. Where that turns a picture to
+mush it has a `_M` twin drawn in black and white only (dark chromatic fills as a 50% checker),
+as an ID added after the colour ones; the face prefers `BP_A_M_x` when `bp_mono`. `art.h` lists
+which exist. `os88bpart.py png DIR --mono` previews every sprite through the core's mapping.
+
+**`bp_mono` is the WINDOW's display's**, not the launch's: `os88_onresize` (§11.98, which fires when
+the window lands on a display of another kind, §39.16.3.3) asks `os88_wm_display` (§39.16.4), and a
+change of depth goes through `bp_face_depth` - `bp_mono`, `bx_setup`'s planes and `gk_init`'s roles
+again, the next paint laying out and drawing the whole face. The colour art dithered past reading on
+a Hercules d1 under a VGA primary until the extended-desktop audit of 2026-11-27.
+
+The Apple IIe, PC AT, Atari ST and 486 were redrawn from a fourth master (`art/master4.png`) so no two
+machines are near-twins: a light-grey keyboard with a separate amber monitor, a tall grey case with
+three bays and a yellow screen, a dark-grey wedge with a blue-screen monitor, and a lone black tower.
+The Keys page of `BP_A_HELP` states exactly the keys of 131.9.7 and 131.9.4 (F1, P, R, S, K, U, Home,
+PgUp/PgDn; C and M are one Collection panel; Esc does not open the menu); `--selfcheck` requires
+rules lines, the `#KEYS` line, then key lines.
+
+#### 131.10.6 Tool and size
+
+`os88bpart.py build -o`, `--selfcheck`, `draft`, `png DIR [--mono]`. The measured size is in
+`art/PROMPT.md` and the art lane's report: BPART.BIN is 55,592 bytes (44,295 of sprites, 9,087 of fonts,
+2,210 of indexed text; cap 56 KB = 57,344 unpacked), 17,614 packed in `BYTEOPLY.O88` (lz4), so it rides every disk geometry, the 360KB one
+included; loaded it is a 55KB lazy claim, and a machine without the room is refused (131.10.7).
+
+#### 131.10.7 The second art part (the uplift)
+
+**The art parts are required.** From the uplift on, Byteopoly opens only with
+both art parts in memory: the UI text lives in them (below), and a plain face
+would double every drawing path for a machine the game does not target.
+`ovl_bp_ap_start` asks `os88_part_lazyok` for each and fetches them before it
+claims anything else; when either cannot be had it drops what it fetched and
+`os88_main` answers 0 after one toast saying why - "Not enough memory" when
+the part would not fit, "Cannot read the art" when the read failed (§47: a
+refusal names a fact). Both stay lazy rather than eager so each is its own
+claim (the eager carve would be one ~180 KB block). The no-art fallbacks the
+core's callers carried (a die drawn as a number in a box, a level as drawn
+pips where the RAM chip art exists, the mortgage "M" box, the Rules page's
+"the help text is part of the art file") are gone; COMPACT's drawn pips and
+the framed keycaps of FULL and MID stay, being layout choices, not
+fallbacks.
+
+**`BPART2.BIN`** is lazy part 2 of `BYTEOPLY.O88` (OP_ASSET, OP_LAZY|OP_COMP,
+cap 56 KB unpacked = 57,344 bytes). Its IDs are `apps/byteopoly/art2.h`'s,
+256 (`BP_A2_BASE`) up to `BP_A2_COUNT`; ranges are reserved per lane there.
+The layout is BPART.BIN's (131.10.3) with magic `'B2'`, the count
+`BP_A2_COUNT - 256`, one word offset per index (ID - 256; 0 = no record),
+then the records: sprites (`art/sprites2.txt`, the same text format with
+`BP_A2_` names; an ID with no record is offset 0 and draws nothing), the
+indexed text records below (`art/tx-*.txt`), the kit's scene records
+(SPEC.md 133.6; `tools/os88gk.py`'s `compile_scenes` over every
+`art/scenes-*.txt`, only when that tool exists) and the music records (the
+sound lane's delimited block, SPEC.md 133.8). `os88bpart.py build2 -o`
+builds it; `make` rebuilds it when `art2.h`, any `art/*.txt` or the kit's
+and the player's tools change.
+
+**Routing (`BX_ART2`).** The band core (`apps/breadxt/draw.inc`) assembles
+with `BX_ART2` defined only for Byteopoly; Breadboard XT, which includes the
+same core without it, assembles byte for byte as before. Under it
+`bx_art_at` sends an ID of 256..511 to the second segment with index ID - 256,
+so `bx_spr`, `bx_size`, fonts, scenes and the music player reach either part
+by ID alone, and `void bx_setart2(unsigned seg)` names that segment (both
+parts are pinned: `CC_ONMOVE_PARTS` is not defined).
+
+**Indexed text records.** Under `BX_ART2` every text record is INDEXED: `dw n`,
+`n` word offsets from the record's start, then the `n` lines, each
+NUL-terminated - line k is found in one step, not by walking k lines. This
+holds for `BP_A_HELP` and `BP_A_UITEXT` in BPART.BIN as well (the Rules page
+used to rescan the help from line 0 for every line of every strip), so
+`bx_artstr(id, n, buf)` keeps its contract (line n, at most 47 characters
+and a NUL; 0 and "" when absent) and costs the same for line 0 and line 90.
+
+**Text handles.** A UI string that lives in a text record is named in the C
+by a HANDLE, a `const char *` whose value is 1000h + (r << 9) + k: line k
+(0..511) of text record `BP_A2_TX_APP + r` (r = 0..7). No string of the
+package can sit below 2000h (`.rodata` follows `.text`, which starts with
+the runtime), so the value cannot be mistaken for a real pointer, and NULL
+stays NULL. A handle is resolved where text is CONSUMED, never where it is
+named: `bx_text` and `bx_twidth` resolve their string argument themselves,
+and C code that reads the characters (copies, appends, hashes, a toast, an
+alert) calls `const char *bx_str(const char *s)` first, which answers a
+real pointer unchanged and a handle as the line copied into the next of four
+64-byte slots of a resident ring (63 characters at most). A slot is good
+until four more handles are resolved, so code takes a resolved pointer to
+its use at once. Handles compare equal when they name the same line, so
+`bpl.msg != why` keeps working.
+
+The text source is `apps/byteopoly/art/tx-<file>.txt`, one record per C file
+(`tx-app` 460, `tx-panels` 461, `tx-setup` 462, `tx-face` 463, `tx-side`
+464, `tx-save` 465, `tx-link` 466, `tx-rules` 467 - the engine's error texts
+and the cards' titles and texts): `#` comments and lines `NAME "text"`, NAME
+`T<letter>_...` (A app, P panels, S setup, F face, D side, V save, L link,
+R rules), C escapes, printable ASCII. Line order is handle order. `os88bpart.py`
+writes `apps/byteopoly/bptx.h` from them (checked in, as `docs/INDEX.md` is;
+`os88bpart.py --selfcheck` fails the build when it is stale and `os88bpart.py
+txh` rewrites it): one `#define NAME BPT(handle, "text")` a line, where the
+host harness (`BP_HOST`, 131.12) defines `BPT(h, s)` as the literal `s` and
+`bx_str(s)` as `s`, so the harness sees the same text the guest draws, and
+the guest defines it as the handle. Kept as literals: the menus, the About
+card and anything the OS reads or keeps (window title, file names, the file
+dialog's default name, a question an alert shows while it is up - a ring
+slot would not outlive it), the board's names (`bp_board.c`), single characters, and the
+templates whose layout code indexes into (`ovl_msg`'s "Banker COM0 2400 rev ").
+
+**The bullet.** The concept boards separate words with a bullet
+("AUCTION • COMMODORE 64"), which no WIN16 strike has, so every Byteopoly font
+carries one more glyph, code 127: a 2 px (3 px from 12 rows) square dot centred
+on the face's x-height with 2 px either side, made by `os88bpart.py` and passed
+to the shared packer as an extra glyph (`os88bbart.pack_font(name, extra)`;
+without it the record is byte-identical, so Breadboard XT's art does not
+change). A `tx-*.txt` line or a scene literal writes it as `•` (or `\177`
+in a text file). Cost: 46 bytes of BPART.BIN.
+
+#### 131.10.8 The uplift's pictures
+
+The pictures of `art2.h` 256..383 are `apps/byteopoly/art/sprites2.txt`, the same
+`sprite NAME W H` syntax as `sprites.txt` and THE SOURCE; they ride `BPART2.BIN`
+(131.10.7). They are drawn after the owner's concept boards, which are the design:
+`art/master5.png` is the sheet of board crops each was drawn after, and
+`art/PROMPT.md` records the method (constructed on the logical grid, finished by
+hand; no image generation) and the date. Drawing rules for every picture: a
+1-pixel black outline; light from the top-left (white lit edge, darker
+bottom-right edge); a drop shadow as a black checker on the key, down and right,
+so it dithers over any ground; beige plastic as white lit faces and a white/brown
+checker for faces in shade.
+
+| picture | size | | picture | size |
+|---|---|---|---|---|
+| `C_BOOT` (up), `M_C_BOOT` | 24x24 | | `TOK_FLOPPY/MOUSE/JOY/CASS` | 24x24 |
+| `C_REPAIR`, `C_SWAP` | 40x28 | | `TOKL_FLOPPY/MOUSE/JOY/CASS` | 32x32 |
+| `C_CRASH` | 40x32 | | `PC_SMILE`, `PC_MOUSE` | 56x52 |
+| `C_FLOPPY` / `C_SYSERR` | 24x24 / 28x24 | | `PLUG_L`, `PLUG_R` | 32x16 |
+| `CHIP` | 14x7 | | `BEACON` | 40x28 |
+| `MASCOT_UP` | 96x84 | | `MODEM` | 64x24 |
+| `CARD_FF_T`, `CARD_SE_T` (lettered) | 72x80 | | `LINKED` | 120x44 |
+| `DIE1`..`DIE6` | 32x32 | | `DISK_OK` / `DARROW` | 28x28 / 20x10 |
+| `RAYS_L`, `RAYS_R` | 24x24 | | `CHECK` / `LOCK` | 16x14 / 16x18 |
+| `TRADE_ARR` / `COINS` / `GAVEL` | 28x32 / 28x22 / 28x24 | | `LED_GREEN/RED/YELLOW`, `M_LED_RED` (311..314) | 10x10 |
+
+Sizes include the shadow; the face asks `bx_size`. Where a picture has a visual
+anchor it is: `RAYS_L`'s rays radiate from its bottom-right corner (`RAYS_R`
+bottom-left), placed just beyond the mascot's fingertip; the mascot's fingertip
+is at (13, 6) of its 96x84; a die's face is its top-left 28x28; the cards' and
+PCs' shadows take the last 2-3 columns and rows.
+
+Monochrome (131.10.5): only `BP_A2_M_C_BOOT` and `BP_A2_M_LED_RED` (green and red
+both map to white, so red's twin is a black ball) are drawn. Every other picture
+was checked through the core's mapping and reads on 1bpp as it is, so the other
+reserved `_M` IDs have no record and the face draws the colour ID on 1bpp.
+
+BOOT's four arrows in `sprites.txt` (`BP_A_BOOT`, `BP_A_M_BOOT` 32x24,
+`BP_A_T_BOOT`, `BP_A_M_T_BOOT` 16x12) point UP, the way a token leaves BOOT
+(play runs clockwise, 131.1), at their old sizes. Measured: `sprites2.txt` is 45
+records, 29,171 bytes packed (budget 30 KB); `BPART.BIN` is unchanged at 55,473.
+
+### 131.11 Memory and parts
+
+Every byte is measured, not assumed (US-25). `APP_MAX_SIZE` (65,024 bytes)
+bounds the resident image plus bss; the eager embedded overlay (§73.14.2)
+has its own 64 KB segment and holds code only; the art is two lazy parts,
+both required (131.10.7); the band is a 16 KB movable heap claim with a 2 KB
+bss fallback.
+
+| part | row | kind | holds | measured (uplift prep, unpacked / lz4) |
+|---|---|---|---|---|
+| resident image + bss | - | the package | runtime, core, rules, codec, link, face, side, app | 49,372 + 8,863 = 58,235 of 65,024 |
+| `BYTEOPLY.OVL` | 0 | eager, embedded (`CC_OVL_PART`) | every `ovl_*` function | 63,430 of 65,536 / 30,362 |
+| `BPART.BIN` | 1 | lazy asset, required | art.h: sprites, fonts, the help | 55,592 of 57,344 / 17,614 |
+| `BPART2.BIN` | 2 | lazy asset, required | art2.h: new sprites, the UI text, scenes, music | 7,665 of 57,344 / 5,087 (text only so far) |
+
+String literals in the resident image fell from 7,001 bytes to 941 when the
+UI text moved to `BPART2.BIN` (131.10.7); what is left is the board's names,
+the menus, the About card and what the OS reads. A literal named in overlay
+code is still resident (§73.14), so new UI text goes in a `tx-*.txt` record,
+never in the C. Budgets at the foundation (each lane measures its own and
+reports it):
+
+| part | budget | holds |
+|---|---|---|
+| runtime, thunks, draw core, os88ui | ~14 KB (measured 14,102 with the skeleton) | |
+| rules (resident) | 16 KB | the engine, the tables, the arithmetic |
+| codec (resident) | 3 KB | encode, digest |
+| link (resident) | 8 KB | serial service, parser, the session |
+| face (resident) | 10 KB | layout, board, sidebar, widgets |
+| app glue (resident) | 3 KB | callbacks, routing |
+| bss | 8 KB | three BPState-sized records, buffers, the link's rings |
+| overlay | 64 KB | panels and flows, saves/loads, lobby, checkpoint and snapshot, help |
+
+A resident function called on every paint, key, click or timer tick stays
+resident; anything reached from a menu, a dialog, a file or a lobby goes in
+the overlay (`ovl_*`), split by frequency (§73.14).
+
+### 131.12 Build, distribution and verification
+
+`make byteopoly` builds `build/byteoply.o88` (SmallerC at the pin
+`tools/setup-cc.sh` fetches, then `tools/cc8086.py` with its gates, then the
+ordinary package pipeline); `make byteopolydisk` the software disk in all
+four geometries; `make byteopolyhost` the host harness; `make
+byteopoly-pair` two 86Box XTs on a COM2 null modem. Every included `.c`,
+`.h` and `.inc`, the art text and the art tool are make prerequisites. The
+host harness compiles the SHIPPING rules, codec and link C with `BP_HOST`
+(16-bit stored words) under ASan/UBSan; it supplements, never replaces,
+the guest runs. (Reserved: the registered rows, the paired-emulator fault
+cases and the acceptance evidence.)
+
+## 132. 2BASIC — a BASIC interpreter and its resource editor (`apps/2basic/`, `2BASIC.O88`, `2BRES.O88`)
+
+2BASIC runs numbered BASIC programs in a console window: immediate commands,
+a stored program of up to 288 lines, integer expressions, one-dimensional
+arrays, graphics primitives, one custom form with up to twelve controls,
+modal message and input boxes, PC-speaker and AdLib FM sound, and named
+resource packs. 2BRES edits those packs. Both are hand-written 8086 assembly
+and add no kernel facility and no OSAPI slot.
+
+### 132.1 Provenance
+
+Contributed by techdistractions, from `github.com/techdistractions/2basic`
+at commit `cb41a82` (build B37 of 2BASIC, B36 of 2BRES). Upstream built it
+against this repo's SDK pinned at `d401cf8ca`, `PKG_FMT` 10. The language,
+the file formats and the user documentation are upstream's; what this tree
+changed is the port to the flag day (132.3), the conventions in 132.4 and the
+build (132.6). `apps/2basic/docs/` is upstream's documentation as shipped;
+`docs/COMMANDS.TXT` is the language reference and the authority on syntax
+and limits. `THIRD-PARTY-NOTICES.TXT` beside the source is upstream's.
+
+### 132.2 Shape
+
+| package | image | bss | windows | worker |
+|---|---|---|---|---|
+| `2BASIC.O88` | 27,826 | 23,401 | console (sizable), FORM, dialog | one, the interpreter |
+| `2BRES.O88` | 11,692 | 20,246 | editor, with a menu set | none |
+
+**The interpreter runs on a worker** (§20.6) that executes one statement per
+loop iteration and yields; every piece of interpreter state it needs across
+statements lives in bss. The UI task owns every file: a program's
+`LOADBMP`/`LOADRES` literals are preloaded on the UI task before `RUN`
+starts the worker, and the worker's variable-store write (`SVAR`) posts
+`OSAPI_WM_WAKE` and is committed by the console's `WC_ONWAKE` handler (§20.6
+rule 7, §77's shape). Esc or Ctrl+C sets a break flag the worker polls.
+
+**Memory beyond the region is three transient claims**, each claimed for one
+command and freed after it: 6 KB for a whole-file `LOAD`/`SAVE`/`LOADBMP`,
+13 KB for `HELP.TXT`, and 8 KB to stage a resource pack until it validates.
+All three are disk buffers, so none is `MEMP_CPU` (§50.2.1.1).
+
+### 132.3 The port from PKG_FMT 10 to 13
+
+Nothing built at format 10 runs on the flag-day kernel (§20.2.0), and the
+source no longer assembled. The changes, all mechanical:
+
+- **Window classes (§11.104).** The three 2BASIC templates and 2BRES's lost
+  their handler words for a `WT_CLASS` pointer to an `OS88_CLASS`. The
+  console's class carries `WF_SIZABLE` and its `ONWAKE` handler, replacing
+  the withdrawn `OSAPI_WM_SIZABLE` and `OSAPI_WM_ONWAKE` calls; FORM's
+  run-time sizable bit is `OSAPI_WM_FLAG` with `WFB_SIZABLE`.
+- **Paragraph claims (§50.3.7).** The five `OSAPI_MEM_CLAIM` sites call
+  `bas_claim_kb`, which keeps the KB door's contract (AX = KB in, DX out,
+  every other register kept) over `OSAPI_MEM_P`. `FRE(0)` reads
+  `MEMP_AVAIL` in paragraphs and reports bytes, saturating at 32,767 as
+  before.
+- **`OSAPI_GFX_PIXEL`/`_VLINE` clobber AX..DX** (§5.7.3). Every call site
+  was read: none uses those registers after the call.
+
+### 132.4 Conventions taken on in the port
+
+- **Text is runs (§6.1, §6.6).** Eight FORM and dialog captions were a fill
+  followed by `OSAPI_FONT_STR_XPARENT`; each is `OSAPI_FONT_RUN` over the
+  ground it stood on. A FRAME control's caption now breaks the frame's top
+  edge under it, a group box's usual look.
+- **Both regions are movable (§66.6.1.1)**, and the interpreter's worker is
+  declared restartable (§66.6.2): it parks only in `OSAPI_TASK_ALIVE`, at the
+  top of its loop. The three claims are pinned for the length of one command
+  and registered as such (`tests/pins.txt`, bucket C).
+- **Both declare `OS88_HIGH | OS88_HIGHMEM`** (§20.18, KERN-MEGA-PLAN
+  14.51): neither does arithmetic on its own segment or a claim's - a claim
+  segment is only ever loaded into ES or DS - and neither calls the BIOS,
+  stamps a vector or hands a buffer to DMA.
+
+- **Grey grounds are white on 1bpp (§39.4).** FORM, the dialogs and 2BRES's
+  window stand on light grey in colour. On a 1bpp adapter grey is a dither,
+  and an opaque run cannot put a dither under its glyphs: every caption read
+  as a black bar on Hercules. Each package picks its ground from
+  `OSAPI_VIDEO`'s DH at entry (`bas_ui_ground`, `br_ground`): grey at 4 bpp
+  and up, white below.
+- **`SCREENW`, `SCREENH`, `SCREENBPP` and `VIDEOMODE` answer the CONSOLE
+  WINDOW's display** (`bas_video`: `OSAPI_WM_DISPLAY` on `[bas_window]`,
+  §39.16.4), asked at each call. On one display that is `OSAPI_VIDEO`'s
+  answer; on an extended desktop (§39.19) a program whose console stands on
+  the second card is told that card's width, height, depth and kind - it was
+  told the primary's until the extended-desktop audit of 2026-11-27.
+- **Two upstream layout defects fixed.** 2BRES's footer drew the current file
+  name unpadded on a partial refresh, so `MIXED.RES` opened over
+  `UNTITLED.RES` read `MIXED.RESRES`; it is padded to twelve cells. And its
+  full layout is 374 rows, which a 348-line Hercules or 350-line EGA screen
+  cuts off below the panels; the compact layout, which upstream chose below
+  300 lines, is now chosen below 400.
+
+- **The About card (§12.2, §20.5.1).** Both classes register `ABOUT`, and
+  each package draws the standard card from `apps/os88ui.inc`
+  (`OS88UI_ABOUT`, `OS88UI_ABDISMISS`). A key or a click takes it down and
+  repaints the window. The painters draw it last, so a repaint under it
+  keeps it on top. 2BASIC's worker holds a running program between
+  statements while the card is up, and its presenter leaves the dirty mark
+  for the dismissal's repaint, so a program's output never lands on the
+  card. 2BRES's upstream `Help ▸ About 2BRES`, which only rewrote the
+  status line, is gone; the app-name menu's `About 2BRES` replaces it.
+- **The variable store is in `SYSTEM\APPDATA\` (§19.9).** `SVAR`/`LVAR`'s
+  `2BASIC.DAT` goes through `apps/os88data.inc` (`od_read`, `od_write`) on
+  the volume 2BASIC was launched from, where upstream wrote it to whichever
+  program folder was current, so a game's `SVAR` scattered stores across
+  `GAMES\`. A volume without the folder answers `FERR_NOENT`; the store
+  then lives in memory for the session and nothing is reported, which is
+  19.9's rule. `make 2basicdisk` builds the folder.
+- **2BRES's compact status line sits under the toolbar**, at +36, between
+  the buttons (12..34) and the panels (45..). Upstream drew it at +140; a
+  CGA window clamped above the dock has about 136 content rows, so the line
+  was off the bottom.
+- **The worker presents under the gfx lock.** It read and cleared the
+  console's dirty kind and then waited for `OSAPI_GFX_LOCK`. An immediate
+  command on the UI task, which holds that lock in its key callback, could
+  meanwhile append rows and restart the row range. The worker then painted
+  only the new range, and the rows it had taken stayed blank until the next
+  output: `HELP`'s first three rows on kern_small, whose slower disk read
+  is what let the worker run inside the command. The worker now takes the
+  lock first and reads the kind and its range under it.
+
+### 132.5 The B: disk
+
+`make 2basicdisk` builds `build/2basic{,720,120,360}.img`, a data disk laid
+out exactly as upstream's 360 KB one, because `README.TXT`, `HELP.TXT` and
+every sample name their files from the volume's root (`LOAD "\GAMES\2B99"`):
+
+| folder | holds |
+|---|---|
+| root | `2BASIC.O88`, `2BRES.O88`, `README.TXT`, `HELP.TXT`, `RESGUIDE.TXT` |
+| `EXAMPLES` | five short programs and `RESDEMO.RES` |
+| `GAMES\2B99`, `GAMES\BLACKJAK`, `GAMES\2BCHECK` | three games and their packs |
+| `TESTS` | upstream's acceptance programs (`TESTS\UAT.TXT`, `docs/TESTING.TXT`) |
+| `TOOLS\2BRES` | 2BRES's sample inputs and `MIXED.RES` |
+
+It also carries an empty `SYSTEM\APPDATA\` for `2BASIC.DAT` (§19.9). It
+uses 134 of the 360 KB disk's 354 clusters.
+
+**The live media carries the same tree one folder down**, in `2BASIC\`
+(§80.6: the live volume carries every program). There the documentation's
+root paths gain the folder - `LOAD "\2BASIC\GAMES\2B99"` - and `HELP`,
+which reads `HELP.TXT` from the launch folder, is unaffected. **2BASIC is on
+no general apps disk**: that curation is a decision with a date on it
+(§24.6.1), and the owner's to take.
+
+### 132.6 Build
+
+`make 2basic` builds both packages, and `all` names them, so an SDK change
+cannot break them unseen. `apps/2basic/disk/` mirrors the floppy; `res/`
+holds the host-side 2BR3 inputs; four files are placed in two folders each
+from one source. `apps/2basic/tools/2br3.py` is upstream's 2BR3 builder and
+validator: `build` reproduces `RESDEMO.RES` and `CARDS.RES` byte for byte
+from their manifests, and `verify` accepts all four shipped packs.
+`2B99.RES` was converted from a legacy 2BR2 pack that is not in the tree, so
+it is data rather than build output.
+
+### 132.7 Verification
+
+No suite row runs 2BASIC; the rows its build reaches are the fast tier's
+`textrules`, `stkapps`, `movable`, `livefull`, `retired` and `docindex`, and
+the full tier's `megahigh` and `pins`.
+Upstream's own acceptance programs were run by hand on the glass:
+`AUTOLANG` (36 checks), `AUTOR3` (10), `FORMISO` (6) and `AUTOFORM` (10)
+pass on kern_big in QEMU; `AUTOLANG` passes on MartyPC's 4.77 MHz CGA
+5150 within 60 guest seconds; `AUTOR3` and `HELP` run on kern_small on the
+128 KB CGA machine, and `AUTOLANG`, `AUTOR3`, `HELP`, `SAVE`/`LOAD` and
+Blackjack on kern_mega in QEMU with both high bits declared. FORM events, `INPUTBOX`,
+`MESSAGEBOX`, `SAVE`/`LOAD`, `SVAR`/`LVAR` (the wake path), `FRE(0)`, the
+graphics primitives, Blackjack and 2B99 were driven in QEMU, 2BRES opened
+`MIXED.RES` through the file dialog, and the FORM, a dialog and 2BRES were
+looked at on VGA, CGA and Hercules under MartyPC. On MartyPC's CGA 5150 a
+`SVAR` was flushed back to the host and found in `SYSTEM\APPDATA\`, and
+`LVAR` read it back after 2BASIC was closed and reopened. Both About cards
+were opened and dismissed there, and 2BASIC's over a running 2B99 on VGA.
+2BRES's compact status line was checked on CGA, and `HELP` on kern_small's
+128 KB CGA machine drew every row. Upstream's interactive
+tests (`EVENTUI`, `UTVIS`, `UTSOUND`) and a 2BRES save round trip were not
+run.
+
+## 133. The C game kit - 3D widgets, scenes and music for C packages (`apps/cc/gk.h`)
+
+The game kit is shared source for C packages (§73) that draw through the band
+core (§130.6.2): 3D widgets, data-driven scenes and a music and effects player,
+written once in assembly so a game pays for them in bytes it can measure.
+`apps/cc/gk.h` is its C contract. Byteopoly (§131) is the first user;
+docs/plans/BYTEOPOLY-UPLIFT-PLAN.md is the story list.
+
+### 133.1 Scope and inclusion
+
+The drawing half is `apps/cc/gk.inc`, near cdecl assembly (§73.3: arguments
+at `[bp+4]`.., BP, DS and DF preserved, everything else the caller's) with
+the `gk_` prefix, over the band core `apps/breadxt/draw.inc` (§130.6.2),
+which it calls by its INTERNAL register entries (`bx_solid`, `bx_rect`,
+`bx_art_at`, `bx_face`, `bx_gwid`) as well as its C ones, so it must follow
+the core in the same assembly:
+
+    %define BX_CORE_ONLY
+    %include "breadxt/draw.inc"
+    %include "cc/gk.inc"
+
+A package `#include`s `cc/gk.h`. The kit adds no kernel facility, no OSAPI
+slot and no heap claim: its bss is 158 bytes (a 64-byte text buffer, the
+scene interpreter's ten arguments, the current rect and the widgets'
+scratch), its data 137 bytes (the two role tables, the ring sets, the button
+states and the scene op table). 133.9 gives the code, routine by routine.
+
+Every `gk_` drawing call is legal only while a strip is composed (between
+`bx_new` and `bx_out`) and draws only into the band, clipped by the core to
+the strip; a panel or a scene is drawn WHOLE for every strip it touches and
+costs per strip only what falls inside it. Nothing reaches the glass but
+`bx_out`, so layering inside a strip (a face filled, then its edge, then its
+label) is not the double draw §6.6 forbids. Coordinates are screen pixels,
+`w`/`h` sizes, colours EGA indices that the core turns into 2x2 patterns on
+1bpp. `gk_init`, `gk_theme`, `gk_role`, `gk_scene_rect` and
+`gk_scene_size` draw nothing and are legal at any time after `bx_setup`.
+
+### 133.2 The role table
+
+Every colour the kit draws with comes from the ROLE TABLE (16 bytes, an EGA
+index per role), except a label colour a caller passes and the drawn check
+mark (green 2, black on 1bpp). `gk_init(bpp)` picks the kit's colour table
+on a colour display, else the mono one, reading the plane count `bx_setup`
+took (its bpp is this bpp); `gk_theme(t)` swaps in a caller's static table
+(read in place), `gk_theme(0)` restores that default.
+`gk_role(r)` answers a role's colour now, for a package drawing its own
+pieces in the same theme. Until `gk_init` runs the colour table is in force.
+
+| role | colour | mono | used for |
+|---|---|---|---|
+| `GK_R_OUTLINE` 0 | black 0 | 0 | the 1 px outline; the emboss under a title |
+| `GK_R_FACE` 1 | light grey 7 | 15 | panel, button and key-cap side faces |
+| `GK_R_LIGHT` 2 | white 15 | 15 | the lit (top/left) edge |
+| `GK_R_SHADE` 3 | dark grey 8 | 0 | the shaded (bottom/right) edge; with FACE, the key-cap skirt's checker |
+| `GK_R_FIELD` 4 | white 15 | 15 | check and radio wells, sunken fields |
+| `GK_R_TEXT` 5 | black 0 | 0 | labels on face and field, the radio dot, the drop-down triangle |
+| `GK_R_TITLE` 6 | blue 1 | 0 | title-bar ground |
+| `GK_R_TITLELT` 7 | light blue 9 | 8 | the title bar's top line and left column |
+| `GK_R_TITLETX` 8 | white 15 | 15 | title text |
+| `GK_R_FOCUS` 9 | blue 1 | 0 | a focused button's face |
+| `GK_R_FOCUSTX` 10 | white 15 | 15 | its label |
+| `GK_R_HILITE` 11 | yellow 14 | 0 | the active tab, banners, `GK_B_HILITE` |
+| `GK_R_HILITETX` 12 | black 0 | 15 | text on a highlight |
+| `GK_R_DISABLED` 13 | dark grey 8 | 0 | a disabled label (1bpp adds the screen door) |
+| `GK_R_DROP` 14 | black 0 | 0 | drop-shadow ink |
+| `GK_R_KEY` 15 | white 15 | 15 | a key cap's top face |
+
+On 1bpp, white surfaces carry black edges, so a bevel reads as a black
+outline with a heavier black bottom/right, the Mac System 1 convention; a
+highlight is INVERSE (black ground, white text), because yellow is white
+there and would vanish into a white face; title bars are black with a 50%
+top line; a key-cap skirt is a 50% checker. The core's 1bpp text rule (§130.6.2: white only where the colour
+is all lit) is why every mono text role is 0 or 15.
+
+### 133.3 The 3D look
+
+Light comes from the top left. Every surface is a stack of RINGS drawn
+outermost first, each one pixel wide: a ring's top row and left column take
+its first role, its bottom row and right column its second (so the
+top-right and bottom-left corner pixels take the second), and `-` draws no
+side. The face fill is laid FIRST, over everything inside the outermost
+ring, and the rings over it, so a side a ring does not draw and a corner it
+cuts show the face, never what was under the box.
+
+| style | rings, outermost first | inside from the edge |
+|---|---|---|
+| `GK_FLAT` 0 | OUTLINE/OUTLINE | 1 |
+| `GK_RAISED` 1 | OUTLINE/OUTLINE, LIGHT/SHADE | 2 |
+| `GK_RAISED2` 2 | OUTLINE/OUTLINE, LIGHT/SHADE, LIGHT/SHADE | 3 (light 2 px, shade 2 px: the concept boards' moulded edge) |
+| `GK_SUNKEN` 3 | SHADE/LIGHT | 1 |
+| `GK_SUNKEN2` 4 | SHADE/LIGHT, OUTLINE/FACE | 2 |
+| `GK_ETCHED` 5 | SHADE/LIGHT, LIGHT/SHADE | 2 |
+| (pressed) 6 | OUTLINE/OUTLINE, SHADE/- | 2 |
+| (default) 7 | OUTLINE/OUTLINE, OUTLINE/OUTLINE, LIGHT/SHADE, LIGHT/SHADE | 4 |
+
+Styles 6 and 7 are the kit's own (a pressed button, a default button's
+extra ring); a caller may pass them to `gk_box` too. `GK_ROUND` leaves the
+four corner pixels of the first TWO rings undrawn: the outline's corners
+show what is beneath the box, the bevel's show the face, and the corner
+reads as moulded, two pixels round. `GK_SHADOW` casts
+`GK_DROPW` (3) px of DROP right and down, outside the rect: the strip
+`(x+w .. x+w+2, y+3 .. y+h+2)` and the strip `(x+3 .. x+w-1, y+h .. y+h+2)`.
+
+**A shadow is a screen door, not a fill**: only the pixels with `x + y` even
+take the DROP colour and the others keep what was under them, so a shadow
+darkens a teal dither, a cream cell or a white well alike, and on 1bpp is a
+50% black checker. It is drawn a strip row at a time with the core's dot
+mask (`bx_pat` 0AAh on even rows, 55h on odd, one `bx_rect` per row inside
+the strip). The same door in the FACE colour greys a disabled label on
+1bpp, where a grey text colour would be black.
+
+### 133.4 Surfaces and text
+
+- `gk_box(x,y,w,h,style,fill)`: the shadow (when asked), the rings, then
+  `fill` over the inside (`-1` leaves it alone, so a box can frame what is
+  already in the band).
+- `gk_hline(x,y,w,raised)`, `gk_vline(x,y,h,raised)`: a two-pixel line, a
+  GROOVE (SHADE then LIGHT, `raised` 0) or a RIDGE (LIGHT then SHADE), drawn
+  as one ring of a w x 2 (2 x h) rect; its two end pixels are the ring's
+  corners.
+- `gk_shadow(x,y,w,h,d)`: the screen door alone, `d` px right and down.
+- `gk_text(x,y,w,s,colour,font,flags)`: `s` in a `w`-wide slot, `y` the
+  face's top row. `GK_LEFT` puts it at `x`, `GK_CENTRE` at
+  `x + (w - width) / 2`, `GK_RIGHT` at `x + w - width` (a negative slack
+  puts it left of `x`: a zero `w` centres on `x`). `GK_FIT` cuts it at the
+  last whole glyph that fits in `w` (no ellipsis). `GK_EMBOSS` draws a copy
+  in OUTLINE 1 px down and right first, on colour only (on 1bpp a dark copy
+  under light text on a dark ground is invisible, and under dark text it is
+  a blur). At most 63 characters are drawn. Answers the drawn width.
+- `gk_textbox(x,y,w,h,...)`: the same, its top row at
+  `y + (h - fontheight) / 2`.
+
+**Text handles.** Every `const char *` the kit takes is read in exactly
+two places, `gk_tdo` (every label and text call, which copies it to measure
+and cut it) and the scene's `$n` insertion into a literal. Assembled with
+`BX_ART2` (Byteopoly, SPEC.md 131.10.7) both pass it through the core's
+`bx_hstr` first, so a TEXT HANDLE (1000h-1FFFh) is drawn as its record's
+line and a DS string as itself; the kit then draws only its own copy, with
+`bx_text`, so a widget, a slot or a scene literal may be either. The copy
+lives in the kit's buffer, so a handle's ring slot is not held past the
+call. Under `BX_ART2` a DS string the kit is given must not lie at
+1000h-1FFFh, where it would read as a handle; the kit's own buffer is in
+the package's bss, past its image. Without `BX_ART2` the strings are DS
+strings and nothing is resolved.
+
+### 133.5 Widgets
+
+All are built from the rings, the door and the text above; heights are the
+caller's, and 133.9 gives the ones the WIN16 faces want.
+
+| widget | drawn as |
+|---|---|
+| `gk_panel(x,y,w,h,bar,title,font,style)` | `gk_box(style, FACE)`, where a FLAT or RAISED ring set becomes `GK_RAISED2 \| GK_ROUND` (the boards' panel; SUNKEN, SUNKEN2, ETCHED and the flags are kept); with `bar` > 0 a `gk_titlebar` one pixel inside the rings, `(xi+1, yi+1, wi-2, bar)` (`(x+4, y+4, w-8, bar)` in the thick edge), title centred, or left-aligned 6 px in when the style has `GK_PLEFT` (40h, which the box itself ignores). Answers the first row under the bar, `yi + bar + 2` (`y + bar + 5` in the thick edge; `yi`, the inside's top, with no bar) |
+| `gk_titlebar(x,y,w,h,s,font,flags)` | one ring, TITLELT top/left (the light line over the bar) and OUTLINE bottom/right (the dark line under it), TITLE inside; `s` embossed and cut to fit in TITLETX inside the ring; `flags` is the alignment, `GK_LEFT` indenting 6 px from the ring |
+| `gk_button(...,state)` | `GK_RAISED2 \| GK_ROUND \| GK_SHADOW` (DEFAULT: style 7; PRESSED: style 6, no shadow, label 1 px down-right), label centred and cut to fit in the inside. `GK_B_FLAT` (10h) ORed into the state drops the shadow of any state (a button on a busy ground) and is masked off before the state is read. Faces and labels per state: NORMAL, DEFAULT and PRESSED FACE/TEXT, FOCUS FOCUS/FOCUSTX, HILITE HILITE/HILITETX, DISABLED FACE/DISABLED plus the 1bpp screen door over the inside |
+| `gk_keycap(x,y,w,h,label,font)` | an OUTLINE ring (round), inside it the SKIRT: SHADE with a FACE screen door over it (a mid-grey checker); FACE over the upper-left body `(x+1, y+1 .. x+w-5, y+h-2-s)`, KEY over the top face `(x+2, y+1 .. x+w-6, y+h-3-s)` with `s = max(3, h / 4)`: a light left side, a 3 px skirt on the right, an `s` px skirt in front; label centred and cut to fit on the top face in TEXT |
+| `gk_tab(...,active)` | a button face without its bottom edge (the box runs 3 px past `y+h` and the strip is cut at `y+h`), no shadow; active: HILITE face, 2 px taller (from `y-2`) |
+| `gk_check(x,y,size,on,tick)` | style 6 over FIELD; on: the art sprite `tick` (when `tick` > 0 and present) centred on the box, else a drawn tick of 2x2 dots in green 2: `s/2 - 2` of them down-right from `(x+s/4, y+s/2-1)`, then up-right from two rows above the last to `x+s-3`, `s` = size |
+| `gk_radio(x,y,size,on)` | a disc of OUTLINE `size` across, a FIELD disc 2 smaller inside, on: a TEXT disc `size - 6` across; a disc row spans the columns whose centres lie within `size/2` of the disc's centre |
+| `gk_drop(x,y,w,h,label,font)` | `GK_RAISED2 \| GK_ROUND` over FACE; label left at `x+4`, cut at `x+w-h-4`; a TEXT down-triangle in the `h/2`-square at `(x+w-h+h/4, y+h/4)` |
+| `gk_banner(x,y,w,h,s,font,fill)` | `GK_RAISED \| GK_ROUND` over `fill`, `s` centred and cut to fit in TEXT; `fill` -1 is HILITE with HILITETX |
+| `gk_arrow(x,y,w,h,dir,colour)` | a solid triangle centred in the box, apex toward `dir`: `n = min(along, (across + 1) / 2)` lines, line k (from the base) `2(n-1-k)+1` px long, so the base is odd and the apex one pixel |
+| `gk_sprshadow(x,y,id,d)` | the sprite's SILHOUETTE as a screen door in DROP at `(x+d, y+d)` (each run of non-transparent pixels on a row one door span), then the sprite. Answers its width, 0 absent |
+
+### 133.6 Scenes
+
+A SCENE is a record in an art part (looked up by `bx_art_at`, so it may live
+in any part the core routes), compiled by `tools/os88gk.py` (133.7):
+
+    +0  db 'S'                  magic; anything else draws nothing, answers 0
+    +1  dw w, dw h              the scene's declared size (gk_scene_size)
+    +5  db ntags
+    +6  ntags x { db tag, dw x, dw y, dw w, dw h }    (gk_scene_rect)
+    then ops, then db 0:
+        db len                  bytes of this op, len included
+        db op                   bits 0-5 the op number, bit 7 = conditional
+        dw top, dw bot          the rows it can touch, relative, inclusive
+        [db c, db k]            when conditional (below)
+        args...                 to the end of the op
+
+`gk_scene` skips an op with `len` and no decoding whenever
+`y + bot < bx_y0` or `y + top >= bx_y0 + bx_h`: a strip pays a few compares
+for each op outside it. A conditional op reads `v = iv[c & 31]` and `k` (a
+signed byte); bit 5 of `c` set draws it when `v == k`, clear when `v != k`
+(`if %n` is clear with k 0, `if !%n` set with k 0). Bits 6-7 of `c` are 0.
+
+Each ARG is one of:
+
+| byte | value |
+|---|---|
+| 00h-7Fh | that number |
+| 80h-9Fh | `iv[b - 80h]` (int slot `%n`) |
+| A0h-BFh | `sv[b - A0h]` (string slot `$n`) |
+| C0h, word | the word |
+| C1h, bytes, 00h | a string literal; inside it a byte 01h-1Fh inserts `sv[b - 1]` |
+| C2h, role | the role's colour now (`gk_role`) |
+| E0h-FFh | -32 .. -1 |
+
+C3h-DFh are refused (nothing is drawn after them). Literals and slot
+insertions are copied into the kit's 64-byte text buffer (at most 63
+characters, the rest dropped). Args 0 and 1 of every op are x and y and get
+the scene origin added; for `fill`, `dither` and `dots` args 2 and 3 are x2
+and y2 and get it too. The arguments are then pushed and the op's routine
+called with the C convention:
+
+| op | routine | op | routine | op | routine |
+|---|---|---|---|---|---|
+| 0 | `gk_box` | 7 | `gk_titlebar` | 14 | `gk_banner` |
+| 1 | `gk_hline` | 8 | `gk_button` | 15 | `gk_arrow` |
+| 2 | `gk_vline` | 9 | `gk_keycap` | 16 | `gk_sprshadow` |
+| 3 | `gk_shadow` | 10 | `gk_tab` | 17 | `bx_spr` |
+| 4 | `gk_text` | 11 | `gk_check` | 18 | `bx_fill` |
+| 5 | `gk_textbox` | 12 | `gk_radio` | 19 | `bx_dither` |
+| 6 | `gk_panel` | 13 | `gk_drop` | 20 | `bx_dots` |
+
+An op number past 20 ends the scene. At most ten arguments. `gk_scene`
+answers 1 when the record was found (drawn or wholly outside the strip), 0
+when absent; `gk_scene_rect` copies a tag's static rect (tags never carry
+slots, so the compiler refuses one on an op whose rect is not constant) and
+`gk_scene_size` the declared size, each answering 1 found or 0.
+
+### 133.7 The scene compiler
+
+`tools/os88gk.py` is the only writer of the format. The build interface is
+`compile_scenes(paths, symbols) -> {id: bytes}` (every `scene` in the files,
+`symbols` every `#define NAME <int>` the package's art headers hold); the
+CLI is `--selfcheck` (compiles its own sample, decodes it and checks every
+field) and `dump FILE [--sym HEADER ...]` (prints each compiled op).
+
+    # a comment; blank lines are ignored
+    fonth BP_F_TEXT13 13            # rows a font takes (default 24): the row range
+    scene BP_S_LANDING 400 120      # id (a symbol or a number), w, h
+      panel 0 0 400 120 16 "YOU LANDED ON $0" BP_F_TEXT13 raised|shadow
+      textbox 8 24 200 14 $1 @TEXT BP_F_TEXT13 left|fit
+      button 8 90 96 20 "[B] Buy" BP_F_TEXT13 %2 #1
+      if %3 banner 120 90 120 20 "Your turn" BP_F_TEXT13 -1
+      if %4=2 {
+        arrow 300 40 16 16 1 red
+      }
+    end
+
+One op per line, its arguments POSITIONAL in the `gk.h` order (for `fill`,
+`dither` and `dots`: `x y w h` and the rest, converted to inclusive corners,
+which must then be constants). An argument is a number (`-1`, `0x10`), a
+symbol, a `|`-joined set of the kit's constants (`GK_RAISED`, or lower case
+without the prefix: `raised|round|shadow`, `centre|emboss|fit`, `focus`,
+`pressed`), an EGA colour name (`black` .. `white`, `lightgrey`,
+`darkgrey`), `@ROLE` (`@FACE`, a role's colour at draw time), `%n` or `$n`
+(n < 32), or a `"literal"` (`$n` inside it inserts that string slot, `$$` is
+a dollar sign; 63 characters at most). A trailing `#tag` (0-255 or a symbol)
+makes the op's rect findable by `gk_scene_rect`. A leading `if %n`,
+`if !%n`, `if %n=k` or `if %n!=k` (k -128..127) makes it conditional; the
+same head with `{` applies to every op up to the matching `}`, and blocks do
+not nest. The compiler refuses, naming the file and line: an unknown op or
+name, a wrong argument count, a slot past 31, a string where a number goes
+(or the reverse), a tag on an op without a constant rect, a duplicate tag or
+scene id, a record over 4,096 bytes, and anything after a `scene` with no
+`end`. The row range of each op is computed from its arguments, its shadow,
+emboss or tab overhang and the declared font height (24 for a font with no
+`fonth`, 8 for the kernel's, a sprite 255 rows); an op whose y or height
+comes from a slot is given every row.
+
+A literal may contain the bullet `•` (U+2022), stored as byte 127; a package
+whose fonts have no glyph 127 draws nothing for it (Byteopoly's do, 131.10.7).
+
+### 133.8 Music and effects
+
+`apps/cc/gkmus.inc` is the player and `tools/os88gkmus.py` its compiler. A
+C package includes the player after the band core (it finds its banks
+through `bx_art_at`), declares nothing else, and drives it from five places:
+`gkm_init` once (after `bx_setup`), `gkm_tick` from its timer, `gkm_play` /
+`gkm_sfx` where the game decides, `gkm_volume` from its Options, `gkm_done`
+at close. `tests/gkmusdemo` (`make gkmusdemo`, GKMJUKE.O88) is the worked
+example and a jukebox to listen with.
+
+#### 133.8.1 Routing
+
+Asked of `OSAPI_SND_CAPS` at `gkm_init` and again at every `gkm_play`, so a
+tier changed in the Control Panel is honoured by the next song:
+
+| route | when | music | effects |
+|---|---|---|---|
+| `GKM_FM` (1) | `SND_CAP_FM` **and** BL = 1 (the user's tone route is the driver) | three FM voices on channels claimed by patch-load (`OSAPI_SND_FM` verb 2), tried from 0 up to 7 | the tone tier: the driver's channel 8 |
+| `GKM_SPK` (2) | `SND_CAP_TONE`, any other answer - including an FM card the user routed to the speaker | voice 1 alone, `OSAPI_SND_TONE` at priority **20h**, each note a lease of its own length (a tick short when it is longer than 2, so repeated notes separate) | the tone tier: the speaker |
+| `GKM_NONE` (0) | neither | nothing | nothing |
+
+**Effects always go through the tone tier at priority 40h**, on both routes.
+The tier is already shared, prioritised and leased (§34.3): an effect steals
+the speaker from the melody (20h < 40h) and the melody comes back at its next
+note, with no code here to arrange it; a kernel beep (C0h) steals from both;
+and on FM the effect sounds on channel 8, which no claim ever covers, over the
+music. An effect marked **`duck`** also keys the three FM voices off and holds
+them silent until it ends - the sequencer keeps time underneath, so the song
+resumes in place, not from where it stopped.
+
+**Channels, claimed and given back** (Gorillas' rules, `apps/gorillas/
+grbgm.inc`): three or none - the first refusal releases what was claimed
+(verb 3) and the song does not play. They are released at `gkm_stop`, at
+`gkm_volume(0, …)`, at a once-song's end, at `gkm_done`, and **the moment
+any note-on or key-off is refused** (the driver was unloaded, or the claim
+revoked): music then stays off until the next `gkm_play`, so a lost claim
+costs one refusal, not one every tick. Channel 8 is never tried.
+
+**The patch is read where it lies.** Verb 2 stages its 11 bytes from the
+caller's DS (§34.2, the X stub), so the player points DS at the bank's
+segment for that one call instead of copying the patch into its own.
+
+#### 133.8.2 Timing
+
+`gkm_tick` is the clock: once per OS tick from the package's timer, never
+drawing, never waiting. It reads `OSAPI_GET_TICKS` and advances by the ticks
+that really passed since the last call - **at most 8** (`GKM_CATCHUP`), so a
+long repaint on an XT skips the tune forward in time rather than stretching
+it, and a stall of seconds does not replay seconds of notes. Within one
+step only the LAST note a voice reached is sounded. `gkm_play` and `gkm_sfx`
+sound their first note at once, not a tick late. Every note retriggers (a
+key-off, then a key-on), so a repeated pitch is heard as two notes; the
+patches' envelopes shape the rest.
+
+A duration is whole OS ticks, so a tempo is ticks per quarter note
+(`beat`): 8 is 136.5 BPM, 12 is 91, 6 is 182. The compiler refuses a note
+whose length is not a whole number of ticks at its song's `beat`, which is
+what makes every voice of a loop the same length to the tick: loops are
+seamless by construction, never by rounding luck.
+
+#### 133.8.3 The banks
+
+Both are art records (any art part the core reads; Byteopoly's are in
+BPART2.BIN), little endian, offsets from the record's first byte. Each starts
+with a two-byte magic the player checks, so an ID a part does not hold - read
+through an offset table as anything at all - is refused, not played.
+
+```
+song bank   'G' 'M' 01 nsongs  hz_off:w  patch_off:w
+            nsongs x 18: per voice 1..3 (start:w loop:w patch:b 0); start 0 = silent
+            ...voice streams, then patterns...
+            hz:w[n]           the pitches the bank uses, 19..6208 Hz
+            patch:11b[p]      20h 40h 60h 80h E0h of the modulator, the same
+                              of the carrier, then C0h (OSAPI_SND_FM verb 2)
+stream      n          00..7C  a note: 0 rest (key off), n -> hz[n-1]; the
+                               voice's last duration
+            80|n d             a note with a new duration, d = 1..255 ticks
+            7E o:w c           call the pattern at o, c (1..255) times
+            7D                 a pattern's end
+            7F                 a voice's end: to its loop offset, or silence
+effect bank 'G' 'X' 01 nfx  off:w[nfx]
+            per effect: flags (bit 0 = duck), then (ticks:b hz:w)...,
+            ticks 0 ends it; hz 0 is a rest
+```
+
+Patterns nest one level only. The first note of a stream, of a loop, of a
+pattern, and the note after a call carry their own duration. The song record
+names a patch per voice; patches and pitches are shared by every song. A
+`once` song ends when every voice has reached 7F.
+
+#### 133.8.4 The notation
+
+`tools/os88gkmus.py` compiles a text score; its docstring is the reference
+and `apps/byteopoly/art/music.txt` the worked example:
+
+```
+patch chip                       # an OPL2 instrument, registers in hex
+  mod 20=21 40=1A 60=F2 80=24 E0=00
+  car 20=21 40=12 60=F2 80=44 E0=00
+  c0  0C
+end
+pattern pc beat 8                # a phrase, at a beat, called by name
+  C3:8 C4 C3 C4 C3 C4 C3 C4
+end
+song title
+  beat 8                         # ticks a quarter note
+  time 4/4                       # for the | bar checks
+  voice 1 chip                   # voice 1 is the melody the speaker plays
+  voice 2 pluck
+  1: C5:16 E5 G5 C6 E6:8 r G6:4 E6:8 C6 | ...
+  2: C3:4 r:4 C3:8 C3 r:4 | ... % @pc | @pam |
+end
+```
+
+A note is `PITCH[:DUR]` - `C4` is middle C, `F#3`, `Bb4`, `r` a rest; `DUR`
+1/2/4/8/16/32 or any N (1/N of a whole note), with dots and `+` ties; with
+none, the last holds. `@NAME*N` calls a pattern N times. `%` marks the loop
+point - in every voice at the same tick, or in none. A `#` that starts a word
+is a comment. Effects (`sfx NAME [duck]` … `end`) are steps in OS ticks:
+`PITCH:T`, `HZ:T`, `r:T`, and `slide A B N` (N one-tick steps, geometric).
+
+The pinned entries are `compile_music(path, symbols)` and
+`compile_sfx(path, symbols)` → the record bytes (D1); `info`, `render
+--song NAME --wav OUT [--speaker] [--once]`, `render-sfx` and `part`
+(a two-record art part, the jukebox's) are for people. **The renderer is a
+preview, not an OPL2**: a two-operator FM voice with the patch's
+multipliers, levels, envelopes, waveforms and feedback, approximated; the
+sequencing under it is the player's, decision for decision (`play`, which
+the selfcheck holds to hand-worked tick lists).
+
+#### 133.8.5 What was heard
+
+QEMU 11 with `-device adlib` and `-audiodev wav`: the jukebox reported
+`GKM_FM`, played all four songs and twenty effects, and the capture's
+Goertzel magnitudes at the score's pitches matched the title's opening,
+two ticks a sixteenth; the title went on after a `duck` effect played over
+it (that the voices were silent DURING it is not separable in a mixed
+capture, and was not measured). Without a card the jukebox reported `GKM_SPK`
+and the speaker capture's per-tick pitches follow voice 1 of every song.
+Byteopoly on the same machine played the title theme on New Game, the
+game loop after Start and the auction loop when an auction opened (a
+scratch build with the banks in BPART.BIN at 384/385, before BPART2
+existed). Not heard: a Sound Blaster (the OPL2 is the same chip), real
+hardware, and the timing on a 4.77 MHz XT (MartyPC has no audio path here).
+
+### 133.9 Sizes
+
+The drawing half's bytes, measured from the listing of the core and the kit
+assembled alone: what a package pays once it includes `cc/gk.inc`. Every
+routine is reachable from `gk_scene`'s op table, so none is dead. The sound
+lane's rows (133.8) follow these.
+
+| routines | bytes |
+|---|---|
+| roles: `gk_init`, `gk_theme`, `gk_role`, `gk_rc`, `gk_rc2` | 66 |
+| the current rect and fills: `gk_ld`, `gk_enter`, `gk_setr`, `gk_setxywh`, `gk_setsq`, `gk_inset`, `gk_fill`, `gk_fillro` | 113 |
+| the screen door and shadows: `gk_door` (84), `gk_shad`, `gk_shadow` | 132 |
+| rings and boxes: `gk_ring` (84), `gk_boxr` (82), `gk_box` | 180 |
+| `gk_hline`, `gk_vline` | 50 |
+| text: `gk_tdo` (140), `gk_lab`, `gk_text`, `gk_textbox`, `gk_bxt`, `gk_tail` | 267 |
+| `gk_panel` (`GK_PLEFT`), `gk_titlebar` | 148 |
+| `gk_button` (`GK_B_FLAT`), `gk_tab` (`gk_btn` 97) | 179 |
+| `gk_keycap` | 80 |
+| `gk_drop` | 67 |
+| `gk_banner` | 31 |
+| `gk_check` and its drawn tick | 157 |
+| `gk_radio` and its discs (`gk_disc` 103) | 157 |
+| `gk_arrow` (`gk_arw` 126) | 149 |
+| `gk_sprshadow` | 221 |
+| `gk_scene` (303) and its literal and header readers | 393 |
+| `gk_scene_size`, `gk_scene_rect` | 71 |
+| **code** | **2,461** |
+| data: role tables 32, ring sets 43, button states 18, op table 42, the theme pointer 2 | 137 |
+| **image total** | **2,598** |
+| ...assembled with `BX_ART2` (the text-handle calls in `gk_tdo` and `gk_lit`, 133.4): Byteopoly's price | **2,615** |
+| bss | 158 |
+
+**Per strip.** `gk_scene` reads a skipped op's length, number and two row
+words and compares them with the strip: about 20 instructions, a few hundred
+8088 cycles (estimated from the instruction count, not measured), so a
+40-op scene costs a strip whose rows it misses on the order of 10 ms. An op
+the strip does reach costs its routine's work only inside the strip: every
+fill is clipped by the core, `gk_door` walks only the strip's rows, and
+`gk_sprshadow` skips the sprite rows outside it before reading them.
+
+**Metrics for callers** (the WIN16 faces: `dlg13` 13 rows, `dlg10` 10,
+`dlg08` 8, `sys16` 16, `sys12` 12):
+
+- a box's inside starts 1 (FLAT, SUNKEN), 2 (RAISED, SUNKEN2, ETCHED), 3
+  (RAISED2) or 4 (a default button) px in from every edge;
+- `GK_SHADOW`, and every button but a pressed one, needs 3 px right and
+  below; an active tab rises 2 px above its `y`;
+- a title bar wants the font's rows + 4 or more (`dlg13`: 18, `sys16`: 22);
+  its text sits inside its 1 px ring. `gk_panel` (the thick edge) puts it
+  at `(x+4, y+4, w-8, bar)` and answers `y + bar + 5`;
+- a button or drop-down wants the font's rows + 7 or more (`dlg13`: 20-22,
+  `dlg10`: 17); a key cap the font's rows + `h/4` + 4 (`sys16` caps 28-30
+  tall, `dlg10` caps 20-22; the skirt is 3 px right and `max(3, h/4)` below).
+
+**The player** (`apps/cc/gkmus.inc`, sound lane), from the nasm listing of
+BYTEOPLY.O88 at the commit that wired it - each entry with the internal
+routines that follow it:
+
+| routine | bytes | with |
+|---|---|---|
+| `gkm_init` | 48 | `gkm_route` |
+| `gkm_playing` | 5 | |
+| `gkm_volume` | 40 | |
+| `gkm_done` | 3 | |
+| `gkm_stop` | 68 | `gkm_mbank`, `gkm_xbank`, `gkm_bank` |
+| `gkm_play` | 202 | |
+| `gkm_tick` | 335 | `gkm_mstep`, `gkm_out` |
+| `gkm_sfx` | 192 | `gkm_fstep`, `gkm_fxend` |
+| **.text** | **893** | |
+| .bss | 61 | three 14-byte voices, seven words, five flags |
+
+Byteopoly's banks: song bank 1,129 bytes (4 songs, 37 pitches, 7 patches,
+20 patterns), effects bank 357 (20 effects), of a 5 KB allowance.
+
+## 134. Borat Teaches Typing (`apps/boratype/`)
+
+Native C typing tutor. Its binding contract is docs/BORATYPE-SPEC.md;
+its story list is docs/plans/BORATYPE-PLAN.md. It reuses the C package
+runtime (§73), band core (§130.6), game kit (§133), native fullscreen
+latch (§11.2), and the exclusive bracket (§53) for CGA color gameplay.
+No new resident kernel memory or API slot is allocated.
+
+## 135. The wide Control Panel - a second face for VGA and VESA (`kernel/cpw*.inc`, `CPWIDE.DRV`)
+
+**Status: the plan is `docs/plans/CPWIDE-PLAN.md`; each story there says
+whether a subsection below is pinned only or shipped.** Until a story is
+ticked, what its subsection describes is a design, not a fact about the
+kernel.
+
+**Premise.** The Control Panel of §31 is 320×151 because CGA is 200 rows:
+§31.1 pins 151 as the minimum that holds nine list rows under `wm_fit`'s CGA
+ceiling, and every page lives in a 221×132 pane. On a 640×480 VGA or an
+800×600 / 1024×768 VESA desktop that pane is a postage stamp: the Drivers
+page shows four drivers at a time with no room to say what any of them is,
+the Display page cannot list the modes a VBE card offers (§120.6 cycles them
+through one radio row), and the Theme page names four themes it cannot show.
+The owner's brief (2026-11-21):
+
+> redesign the control panel for vga and vesa video modes where there is
+> more room to show information and provide a more powerful control panel
+> layout. Use a modular approach to determine what control panel UI to load
+> without bloat. Color, assets, icons and other UI elements to enable better
+> usability are allowed. The drivers view is especially in need of a
+> redesign since we plan to grow the library of drivers. I also want to have
+> a more powerful video mode changer and theme changer since I am going to
+> build out more VESA video modes and special video drivers in the future.
+
+The design reference is three mockups and two icon sheets made with Codex's
+image generation, kept with their prompts as source (`docs/cpwide/`,
+`kernel/cpwart/`).
+
+### 135.1 What it is, in one table
+
+| | |
+|---|---|
+| what | a second FACE of the same Control Panel: the same `KIND_CTRL` window, the same settings, the same `SYSTEM.CFG` bytes, the same close-time flush (§31.8) - drawn as a large two-pane window with icons, grouped page list, a header strip and a status line |
+| where | **`kern_big`, `kern_emu` and `kern_mega` only.** `kern_small` has no VGA renderer (§39.27) and no driver layer (§51.0); it never assembles a byte of this section and its `CTRL.DRV` is byte for byte unchanged |
+| when | at OPEN, when the primary display is a colour display whose WORK AREA holds the 616×408 face: `[vid_kind]` is `VID_VGA` or `VID_VESA`, and the band `wm_fit` places windows in is at least 632 wide and 408 high (§135.2 step 4) - so EGA's 640×350, VESA's 640×400, Hercules, CGA, and a 640×480 VGA with the Dock on its left or right edge keep the compact face. The decision is taken once per open; a `vid_switch` while the panel is open does not change face until it is closed and opened again (§135.2) |
+| how it loads | `CTRL.DRV` is loaded exactly as today, and then `CPWIDE.DRV` - a second on-demand module (§2.8), `MOD_CPW` - beside it. `CTRL.DRV` keeps ALL the panel's logic and every compact page; `CPWIDE.DRV` carries only the wide chrome, the shared widget kit of §135.5 and the three pages drawn natively wide (Drivers §135.8, Display §135.9, Theme §135.11). The two call each other through slot blocks (§135.4). Nothing is assembled twice |
+| assets | `CPWIDE.DAT`, the icon sheets as 4bpp + mask and the driver catalog (§135.6, §135.7), assembled INTO `CPWIDE.DRV`'s image: one file and one read, no sidecar (the owner's rule, driver size pass 2). It was a data file of its own beside `CTRL.DRV` until then, read at every open into a heap claim of its own |
+| refusal | **a refusal is a normal path, and it is the compact face.** `CPWIDE.DRV` missing, refused by `mod_check`, or a heap that cannot fund it: the panel opens compact, exactly as before this section existed, with no message. The wide face is an improvement, never a requirement |
+| resident cost | the `MOD_CPW` row, its name, its `mod_fpt` word and slot block, the open-time predicate, and one slot more in `CTRL.DRV`'s block for the gate - **no rung crossed on any kernel** (CLAUDE.md, and the owner's standing zero-resident rule). Measured per wave in the plan |
+
+### 135.2 Choosing the face, loading it, and falling back
+
+Shipped by story S1. The pieces, and who owns each:
+
+| piece | where | what it is |
+|---|---|---|
+| `MOD_CPW` = 11 | `kernel/mod.inc` | the module id, after every id already numbered (so none moved; `MOD_NIMG` is 12 on kern_big, and `MOD_FSCK`/`MOD_SETS`/`MOD_KBM` follow it). A `mod_tab` row and `mod_f_cpw` (`'CPWIDE.DRV'`), kern_big's alone; in `MOD_HIOK` (kern_mega keeps it above 1MB like every module) |
+| `CPWFP` | `kernel/kernel.asm` | its `MODFP` slot block: ONE far entry, `cpw_ev` (`CPW_NENT` = 1) |
+| `.modv` / `.modvb` | `kernel/kernel.asm` | the image's sections, between `.modq` (KEYBOARD.DRV) and FSCHECK's; the Makefile cuts it as `-m 11=cpwide.drv` (`BIGMODS`), `os88ovlchk`, `os88modcost` and `kernsize` know the section |
+| `[cp_wide]` | `CTRL.DRV`'s bss (`.modcb`) | 0 compact, 1 wide. Written by `cpg_open` and `cp_wclose` alone, zero in the file tail - a re-adopted image starts compact |
+| `CPG_OPEN` | `CTRL.DRV`, through `CPE_GATE` | the choice AND the launch: the resident `cp_open_x` calls it once `CTRL.DRV` is in (`mov ah, CPG_OPEN` / `call far [CPFP + CPE_GATE*4]` / `jmp short`), in place of the `app_launch` and its beep that were there - so `.cold` is 2 bytes SMALLER, which is what kept kern_emu inside its rung (§135.12) |
+| `cpw_open` / `cpw_close` | `CPWIDE.DRV` (`CWV_OPEN` / `CWV_CLOSE`) | the window's size, the image's data view named (`cpw_dseg`) and the working area zeroed; a Test... reverted and the compact template put back |
+
+**The open**, in order (`cpg_open`):
+
+1. A panel that is already up keeps its face: `app_launch` only fronts it,
+   so nothing below runs.
+2. A face left by an open that never showed (an `app_launch` that refused)
+   is closed first (`cp_wclose`), so a claim can never be stranded.
+3. What `KD_INIT` used to do - `[cp_down]` and the shared arm cleared
+   (§13.8.3) - is done here, in the image: every launch of `KIND_CTRL` is
+   `cp_open_x`'s, and the 13 resident bytes of `cp_kinit` paid for the row.
+4. The predicate: `[vid_kind]` is `VID_VGA` or (kernels with `VID_EXT`)
+   `VID_VESA`, and **the work area, not the screen, holds the face**: the
+   band `wm_fit` clamps every window to (§11, §30.5) is at least
+   `CPW_W1` + `CPW_FITX` = 632 wide (`[vid_band_xe]` - `[vid_band_x0]`) and
+   at least `CPW_H1` = 408 high (`[vid_dock_y0]` - `MBAR_H` - 1, the height
+   clamp's own count). The 16 px over the frame are `wm_fit`'s snap (§11.94):
+   it may move the frame up to 7 px left and widen it by 2, and a frame it
+   had to snap DOWN would be under the face. So a Dock standing Left or Right
+   on a 640 screen (a 608-wide band) opens compact, where the Dock page is in
+   reach to move it back; an auto-hiding Dock reserves one column and keeps
+   the wide face; an 800×600 screen with a side Dock still holds it. The
+   band includes every reservation `dock_geom` makes, so a future edge
+   strip is answered by the same two numbers. (A screen narrower than 640 or
+   shorter than 480 fails this test too, so no separate size test is kept.)
+5. `mod_need MOD_CPW` - ONE read, the assets with the code (§135.6), or no
+   read at all when `MOD_CACHE` kept the image (§2.8.3) - then `CWV_OPEN`,
+   which refuses nothing: `CPWIDE.DAT` is the image's own bytes, stamped
+   with this build by `mod_check` (§2.8.2) like its code, so the checks a
+   file read off a disk needed (its magic, version, size field and block
+   bounds) have nothing left to guard. Until driver size pass 2 this step
+   looked `CPWIDE.DAT` up (`drv_find`), claimed `CPW_WSZ` + its bytes top-down
+   beside the module (`MEM_K_MOD`), read it whole (`dskw_read_x`) and
+   checked it, at EVERY open - so a re-open with the image kept still read
+   the disk.
+6. The window: **616×408** on a primary under 800×600, **760×520** on one
+   of at least 800×600, centred on the primary (never above the menu bar),
+   written into `cp_tpl` - which `app_launch` then copies. `cp_tpl`'s
+   compact frame is named (`CP_TX`, `CP_TY`, `CP_TW`, `CP_TH` = 160, 130,
+   320, 151) so the close can put it back.
+7. `[cp_wide]` = 1.
+8. `app_launch` (`KIND_CTRL`), as `cp_open_x` did it: a refusal - no
+   instance slot, no window - closes a face just chosen, beeps (§34.3) and
+   answers CF = 1, which `cp_open_x` hands its callers as before.
+
+**Any refusal is the compact face, silently**: no `CPWIDE.DRV`, an image
+`mod_check` refuses, or a heap that cannot fund it - all three are
+`mod_need`'s refusal - and the panel opens at 320×151 exactly as before
+§135. No toast, no beep. (`cpg_open` still drops the image if `CWV_OPEN`
+answers CF = 1, which `CPWIDE.DRV` no longer does.)
+
+**A refused `CPWIDE.DRV` is not asked for again** until the next boot:
+when `mod_need MOD_CPW` refuses, `cpg_open` writes 0 over the first byte of
+the module's resident file name (`mod_f_cpw`, `kernel/mod.inc`) and tests
+that byte before any later lookup. Without it a VGA machine with no
+`CPWIDE.DRV` (one booted off the 360KB system disk, which omits it) read the
+disk at EVERY open - one `int 13h` a press, a media check on a drive with no
+change line, where main made none on a re-adopted panel (2.8.3; measured on
+MartyPC's XT with VGA). A flag in `CTRL.DRV`'s own bss would not do: a
+re-adoption zeroes it. The name costs no byte. `mod_need` gives no reason,
+so a refusal for want of heap is remembered too, until the next boot - a
+price taken for the common case. Since the assets joined the image (driver
+size pass 2) that is the WHOLE heap case: the asset claim was a second,
+smaller refusal that was NOT remembered (it may be heap), so a heap that
+could fund the module but not the assets opened compact that once and tried
+again at the next open; now one contiguous claim answers both, and a heap
+that cannot fund it is remembered until the next boot (§135.12 measures
+it; the owner's to rule on).
+
+**The close**: `CPE_FLUSH`'s stub (`modc_e_flush`) runs the compact close
+(`cp_flush_close_x`, §31.8 - `SYSTEM.CFG` is written exactly as before),
+then `cp_wclose`: `CWV_CLOSE` reverts a Test... and restores `cp_tpl`,
+`mod_drop MOD_CPW`, `[cp_wide]` = 0. Then the resident thunk drops
+`CTRL.DRV` as it always did. `MOD_CACHE` keeps both images as purgeable
+caches (§2.8.3).
+
+**A `vid_switch` while the panel is open does not change face**, and nor
+does a Dock moved to a side edge from the Dock page. The window manager
+clamps the window to the new work area; the wide face lays itself out from
+the content box it is given, and if that box is smaller than 616×408's
+(`cpw_big`, the one test) it is in the SMALL state: it draws one line -
+"Close and reopen the Control Panel." - and nothing that could run past its
+edge (`cpw_small`), and **nothing in it is pressed or acts**: `cpw_click`,
+`cpw_up`/`cpw_drag`, `cpw_key`, the Date/Time clock's `cpw_tick` and
+`cpw_listev` each ask `cpw_big` first and return. The one exception is the
+Display page during a Test... (§135.9.3), whose Keep group is drawn and
+pressed in the small state; that page guards its own edges (`cpv_big`).
+Closing and opening chooses again, by step 4's test - so the reopened panel
+is compact when the new work area cannot hold the face.
+
+**Forwarding.** `CTRL.DRV`'s far entries `CPE_PAINT`, `CPE_ONCLICK`,
+`CPE_ONUP`, `CPE_ONDRAG`, `CPE_ONKEY` and `CPE_TICK` open with `CPWF CWV_*`
+(`call cp_wfwd` / `db` the event, 3 bytes each): compact, `cp_wfwd` steps
+past the byte into the entry's own body (one compare); wide, it calls
+`CPWIDE.DRV`'s `cpw_ev` with BP = the event and returns far for the entry.
+The resident `cpf_*` thunks are unchanged. `cp_list` (the list's membership
+changed - a driver came up or went) sends `CWV_LIST` instead of drawing.
+
+**Not on the 360KB system disk (the owner's decision, 2026-11-22).**
+`CPWIDE.DRV` is in `$(SYS360OMITDRV)` beside CDROM.DRV and PCIETHER.DRV
+(with `CPWIDE.DAT` until that became part of it): with the three wide pages
+the disk needed 708 clusters of 706. A machine booted from the 360KB system
+disk therefore opens the compact face, by this section's own refusal path -
+an XT, where the wide face's drawing and its ~29KB of heap fit worse than on
+a 286 or better; the 720KB, 1.2MB and 1.44MB system disks, the emu disk and
+the live media carry it.
+
+### 135.3 The window, its panes, and the hosted pages
+
+Shipped by S2. The layout, CONTENT-relative (`kernel/cpwlay.inc`; every
+inner dimension derives from the content box, so both sizes are one layout):
+
+| element | where | drawn as |
+|---|---|---|
+| page list | x 0..119 (`CPW_LW` 120), y 0 to the status rule | white ground in spans; a heading every group (`SYSTEM`, `HARDWARE`, `APPEARANCE`: dark grey words and the rest of their rows ONE fill - padded to 14 cells until driver size pass 2, the same pixels and 18 glyph cells fewer a list - 13 rows with the air); a row every page (20 px pitch: a 19-row bar, the 16×16 icon at x 6, the name at x 26); the selection a blue bar with white text |
+| rule | x 120, y 0 to the status rule | 1 px black |
+| header strip | x 121 (`CPW_PX`) to the right edge, y 0..43 (`CPW_HDRH`) | the page's 32×32 icon at (PX+8, 5); its list name at (PX+48, 10) and a one-line description at (PX+48, 24), each padded with its paper to the right edge; a 1 px rule at y 41 |
+| page area | x 121.., y 44 (`CPW_BY`).. | the hosted page (below), or a wide page |
+| status line | the content's last 14 rows (`CPW_STH`), a 1 px rule above | light grey band, one run: `"<K> K free - <n> of <m> drivers loaded - settings saved when the panel closes"` - K is `OSAPI_MEM_AVAIL`'s largest claim; redrawn only when K, n or m changed |
+
+The list's groups are `cpw_lay`'s, in the image: SYSTEM = Scheduler,
+Date/Time, Keyboard, Floppy; HARDWARE = Drivers, Display, Sound, then one row
+per driver-owned page (§31.9, in `drv_cp_class` order); APPEARANCE = Theme,
+Dock. A record `[cp_hide]` hides (§31.10.1) is hidden here too. The list does
+not scroll: at 616×408 it holds the three headings, the nine static rows
+and six driver pages, and a row that would cross the status line is not
+laid out.
+
+Icons: each static record has a 16×16 and a 32×32 out of `CPWIDE.DAT`
+(`cpw_rtab`, in record order, checked at assembly against `CP_ITEMS`); a
+driver page's is its class's - `DRVC_DISK` the disk, `DRVC_NET` the
+network, any other the gear.
+
+**Redraw only what changed** (PERFORMANCE.md rule 1). A click on a list row
+redraws the row losing the bar, the row gaining it (each one fill, one blit,
+one run), the header strip's icon and two lines (no erase: opaque), and the
+page area - never the list's ground, the rules or the status line. A driver
+coming up or going (`CWV_LIST`) rebuilds the list and redraws it whole -
+every row may have moved - and the status line if a number moved.
+
+**A page without a wide version is HOSTED**, and until S7-S9 land, that is
+every page. `cp_origin` is the ONE place that computes the compact pane's
+origin, and on the wide face it answers the content origin plus
+(`CPW_HX`, `CPW_HY`) = (32, 44): so `cp_page`'s own erase, from
+DI + `CP_DIVX` + 1, starts exactly at `CPW_PX`, the pane is 229×132 at the
+page area's top left, and every compact paint, probe, arm, release, drag,
+key and tick computes the same origin through the same code. A hosted page
+has no heading (`cp_item_paint` skips it while `[cp_wide]` is 1: the header
+strip names the page). `CPWIDE.DRV` lays the white ground to the right of
+and under the hosted rect, and hands the rest to `CTRL.DRV` through the gate:
+`CPG_HPAINT` paints, and the page area's press, release, drag, key and tick
+go to `CPG_HCLICK`, `CPG_HUP`, `CPG_HDRAG`, `CPG_HKEY`, `CPG_HTICK` - the
+compact face's own far bodies, unchanged. A release or drag whose arm is a
+wide control's (`CPW_ID0` and up, §135.5) is the wide face's own.
+
+The Drivers list itself is the wide face's own page (§135.8).
+
+### 135.4 The gate - how the two images call each other
+
+Shipped by S3. Two entries, one each way:
+
+- **`CPWIDE.DRV` → `CTRL.DRV`: `CPE_GATE`** (`CTRL.DRV` entry `CPE_B + 10`;
+  `CP_NENT` is `CPE_B + 12` on kern_big). Entered FAR with AH = a `CPG_*`
+  opcode; an opcode past `CPG_N` answers CF = 1. The first `CPG_NFAR` (5)
+  ARE the compact face's far bodies, entered past their `CPWF` forward; the
+  rest are near procs returning through the gate's `retf`. Dispatch is a
+  `ret` into `cpg_tab`'s word, checked at assembly against `CPG_N`.
+  `cpw_gate` calls it with the ES the event arrived with.
+- **`CTRL.DRV` → `CPWIDE.DRV`: `cpw_ev`** (`CPWFP` slot 0). Entered FAR with
+  BP = a `CWV_*` event; it preserves every register but BP (the forwarder
+  owns it) and answers CF for `CWV_OPEN` alone. An event other than
+  `CWV_OPEN` before the open has named the image's data view (`cpw_dseg`
+  0) is dropped.
+
+| `CWV_*` | | in |
+|---|---|---|
+| 0 `CWV_PAINT` | W_PAINT | SI = the window, gfx lock held |
+| 1 `CWV_CLICK` | W_ONCLICK | CX/DX = the SCREEN point, SI = the window |
+| 2 `CWV_UP` | W_ONMOUSEUP | the same |
+| 3 `CWV_DRAG` | W_ONDRAG | the same |
+| 4 `CWV_KEY` | W_ONKEY | AX = the key word, SI = the window |
+| 5 `CWV_TICK` | CPE_TICK | nothing (the resident tick gate still asks `[cp_sel]` = Date/Time) |
+| 6 `CWV_LIST` | `cp_list` | nothing: the list's membership changed |
+| 7 `CWV_CLOSE` | the close | nothing |
+| 8 `CWV_OPEN` | the open | nothing; out CF = 1 refused |
+
+| `CPG_*` | | in | out |
+|---|---|---|---|
+| 0 `CPG_HCLICK` | the hosted page's press (`cp_onclick_x`) | CX/DX screen, SI = the window | - |
+| 1 `CPG_HUP` | ...its release (`cp_onup_x`) | the same | - |
+| 2 `CPG_HDRAG` | ...its drag (`cp_ondrag_x`) | the same | - |
+| 3 `CPG_HTICK` | ...the Date/Time clock (`cp_tick_x`) | - | - |
+| 4 `CPG_HKEY` | ...a key (`cp_onkey_x`) | BX = the key word, SI = the window | - |
+| 5 `CPG_OPEN` | choose the face and launch the panel (§135.2) - the resident `cp_open_x`'s | - | CF = 1 app_launch refused (beeped); every register kept |
+| 6 `CPG_HPAINT` | the selected page at the hosted origin, its erase and all (`cp_page`) | BX = the window | - |
+| 7 `CPG_NAME` | a record's list name, staged (`cp_item_name`) | AL = a record | SI = `cp_sbuf` |
+| 8 `CPG_DRVON` | load `drv_tab` row AL if it is down: want = 1, `cdl_load`, answered, owed (`cp_drv_on`) | AL = a row | - |
+| 9 `CPG_DRVOFF` | unload it - VESA.DRV puts the desktop on the VGA first (§120.4) - not wanted, error cleared, answered, owed (`cp_drv_off`) | AL = a row | - |
+| 10 `CPG_DRVWANT` | the want bit alone, answered and owed (Start at boot) | AL = a row, CL = 0/1 | - |
+| 11 `CPG_DRVTTL` | its `DRV_TITLES` name, staged ('' for an empty row) | AL = a row | SI = `cp_sbuf` |
+| 12 `CPG_DRVSTAT` | its status sentence, staged (`drv_status_x`) | AL = a row | SI = `cp_sbuf` |
+| 13 `CPG_DRVMEM` | its `drv_memk` word (half-KB; `DRVM_PLUS` in bit 15, §31.6.2) | AL = a row | AX |
+| 14 `CPG_VIDSET` | Set Primary (`cp_vid_set`): the VESA row has the driver pick the class first, a display on the VBE leaves and comes back; `vid_switch`; every window repainted | AL = a `VID_*`, CL = a class | CF = 1 refused; AX spent |
+| 15 `CPG_VXCALL` | a verb to VESA.DRV (`cp_vid_vxcall`; CF = 1 while `vesa_row` is not loaded - on every kernel with `VID_EXT`, kern_mega included) | AL = a `VXV_*`, CL = a class | the verb's |
+| 16 `CPG_VGC` | Force Color toggled, owed, applied on a tick (`cp_vgc_tog`) | - | - |
+| 17 `CPG_THMSET` | a theme applied (`cp_thm_apply`), greying already asked | AL = a `THM_*` | CF = 1 it was live |
+| 18 `CPG_THMCUST` | Customize... (THMPAL.DRV, §76.14.14), its refusal said | - | - |
+| 19 `CPG_SAVER` | the screen saver's settings (§79.7), its refusal said | - | - |
+| 20 `CPG_WDSET` | `SYSTEM.CFG` owed at the close (`cp_wdset`) | - | - |
+| 21 `CPG_REPOST` | every window repainted, owed (`cp_repost`) | - | - |
+| 29 `CPG_THMPRE` | Color applied after a preset was installed (`cp_thm_pre`, §135.11) | - | CF = 0 |
+
+Ops 8-21 are the compact pages' own bodies, factored out of their click
+paths so both faces run ONE body (`cp_drv_tog`/`cp_drv_off`/`cp_drv_on`,
+`cp_vid_set`, `cp_vgc_tog`, `cp_thm_apply`, `cp_thm_saver`/`cp_thm_cust`;
+kern_small's compact code is untouched by the factoring). They are the ONLY
+way a wide page changes state `CTRL.DRV` owns; a wide page may read kernel
+data directly (DS = `KERNEL_SEG`: `drv_tab`, `[cp_sel]`, `[vid_kind]`...) and
+may write the page-selection bytes `[cp_sel]` and `[cp_dview]` itself, as
+the list does. Theme PRESETS have no op: they are THMPAL.DRV's (§76.14.14).
+**A countdown on a wide page (§135.9's Test...) needs a tick on a page other
+than Date/Time**, which the resident `cp_tick_due_x` does not deliver today;
+S8 owns that change and its resident bytes.
+
+### 135.5 The widget kit
+
+Shipped by S4: `kernel/cpwkit.inc`, assembled into `CPWIDE.DRV` behind
+`cpwide.inc`, so the wave-2 pages draw with these and not with copies.
+**The common contract**: every coordinate is CONTENT-relative (the working
+area's `CPW_W_OX`/`CPW_W_OY`, set at every window event); ES = the image's
+own DATA view (its segment; on kern_mega in protected mode its writable data
+alias, `PUSH_CSDATA`), which holds the working area and `CPWIDE.DAT`;
+DS = `KERNEL_SEG`, the gfx lock held; every register is preserved but
+a documented output; text is ONE opaque `font_run` (§6.1) and nothing writes
+a pixel twice - a band with text in it is laid as the spans around the run;
+a widget's label is an IMAGE string (CS); text from elsewhere goes through
+`cpw_run`/`cpk_text`, whose BL names the segment: 0 the image (CS), 1 the
+kernel's (DS - `cp_sbuf`, what the gate stages), 2 ES (the image's data
+view - the catalog, the working area). A renderer may leave the pen at the ink
+after a run (VESA.DRV does): a proc sets `[gfx_color]` before every fill.
+
+| proc | in | out | what |
+|---|---|---|---|
+| `cpw_fill` | AX/BX/CX/DX = left/top/right/bottom, inclusive; `[gfx_color]` | - | one filled rect |
+| `cpw_run` | CX/DX = x/y; SI = a string in segment BL; AL = ink, AH = paper | CX = the x past it (8 a cell) | one opaque run: DS set to the string's segment for the one `OSAPI_FONT_RUN` call (an X cell reads through the caller's DS), so no copy whatever its length |
+| `cpw_runp` | `cpw_run`'s | `cpw_run`'s; pen = paper | the run, and its paper to the content's right edge on its 8 rows: a shorter line replaces a longer one in one pass |
+| `cpw_icon` | AL = a `CWI16_*`/`CWI32_*`, AH = 0 16×16 / 1 32×32, BL = the ground, CX/DX = x/y | - | the icon's pixels copied into the working area with every transparent nibble (mask bit 0, §135.6) made the ground, and ONE `OSAPI_GFX_BLIT4` - no ground under it, any ground colour |
+| `cpk_group` | AX/BX/CX/DX = the box; SI = its title | - | a group box: a 12-row light grey title band (black words) laid in five spans round the run, and a black frame - left, right, bottom - under it. The body is the page's ground |
+| `cpk_button` | AX/BX/CX/DX = the rect; SI = the label; DI = `OS88UI_DIS`/`OS88UI_DEF`/0 | - | §20.5.1.3's button, through `os88ui_kbtn` (the rect staged absolute in `os88ui_krect`, the label in `cp_sbuf`). A page arms it with an id from `CPW_ID0` (0C000h) and acts on the release |
+| `cpk_inrect` | SI = 4 words in the image (a rect); CX/DX = a point | CF = 0 inside | the hit test for a page's own rect tables |
+| `cpk_tabs` | CX/DX = the strip's left/top; SI = its labels (NUL strings, an empty one last); AL = the chosen | CX = past the last tab | a tab / filter strip, 14 rows: each tab its label with 4 px either side, the chosen white on blue, the rest black on light grey, a 1 px white gap after each |
+| `cpk_tabhit` | SI = the labels; CX = x from the strip's left | AL = the tab, CF = 0; CF = 1 none | its hit test |
+| `cpk_table` | BX = its block in the working area | - | a scrolling table: the visible rows through the page's ROW PAINTER, then `os88ui_sbar` (§13.10) with the block copied absolute into `os88ui_ksb` |
+| `cpk_tbrows` | BX = the block | - | the rows alone (a scroll) |
+| `cpk_tbclick` | BX = the block; CX/DX = a press | CF = 1 outside; CF = 0, AX = the row pressed, or 0FFFFh for the bar - ACTED ON: an arrow is one row, the track a page, the view redrawn by its rows and `os88ui_sbmove`; the THUMB is taken (`os88ui_sbgrab`, §13.10.5) | the table's press |
+| `cpk_tbdrag` / `cpk_tbdrop` | BX = the block; DX = the pointer's y, SCREEN | - | a thumb drag's movement and release (`os88ui_sbtrack` / `os88ui_sbdrop`): the element moves the thumb under the hand, and the view FOLLOWS LIVE at `CPK_SBRATE` = 1 tick - the Disk window's rate - by its rows alone; the release lands it where the hand stopped. `cpk_tbsb` ends in `os88ui_sbfix`, so a repaint mid-drag draws the thumb where the hand is. `cpw_edge` routes a drag and a release here while `os88ui_sbdragging` says one is live, and `cpw_click` clears a live record a lost release left (§13.10.5.7's net) |
+| `cpk_badge` | CX/DX; AL = `CPK_OK`/`CPK_ERR`/`CPK_WARN`; AH = the ground; SI = a label or 0 | CX = past it | a status badge: the 16×16 mark (`CWI16_OK` + AL) and a black label on its middle rows |
+| `cpk_text` | CX/DX; SI = a string in segment BL; DI = a width in cells (1-95); AX = ink/paper | DX = the row under the last line | long text: lines broken at the last space that fits (hard at the width when a word is longer), each padded with spaces to the full width - one opaque run a line, 10 px apart |
+
+**The table block** (`CPKT_*`, 18 bytes in the working area): x, y, width
+(the 12 px bar included), row pitch, rows that fit, rows there are, the
+first row shown, the ROW PAINTER - a near proc in the image, entered with
+AX = the row, BL = its ground (`CWHITE`, `CBLUE` for the selected row), CX/DX
+its left/top, DI its width without the bar, which paints the whole row
+opaque and keeps every register - and the selected row (0FFFFh none). The
+columns, their headings and the selection bar's ink are therefore the
+PAGE's: a column layout is the row painter's arithmetic, and a header row is
+a `cpw_run` over it.
+
+**The working area** (`CPW_WAN` = 848 bytes at `cpw_wa`, the image's bss
+tail, `cpwide.inc`; every `CPW_W_*` is ES-relative): the content origin and size, the window, the caller's ES,
+the status line's cache, the list's 28 entries, a 96-byte composed line
+(`CPW_W_STR`), the 80-byte PAGE BLOCK (`CPW_W_PAGE`), 16 KEPT bytes
+(`CPW_W_KEEP`), the kit's 12-byte scratch, and the 512-byte icon staging
+buffer. It is zeros in the file, so a load delivers it zero and a drop
+zeroes it again before a re-adoption (`MOD_H_SCR`, §2.8.3), and `cpw_open`
+zeroes it at every open as well (the KEPT bytes are per open). `CPWIDE.DAT`
+is in the image's initialised part, `CPW_WSZ` its first byte (§135.6). It
+followed the working area in a claim of its own until driver size pass 2,
+**on a paragraph** then, for a packed read's sake.
+
+#### 135.5.1 The working area's map - who owns which byte
+
+**The page block belongs WHOLE to the page showing.** Each wide page lays
+its own map over all 80 bytes, so leaving a page loses its block: a page
+must rebuild everything it reads there on a FRESH entry, and anything that
+has to outlive a visit is a KEPT byte, outside the block, that no other page
+writes. Before this rule the Drivers page kept its filter and selection at
+page + 18 and + 20, which the Theme page's `CPT_B` and the Display page's
+`CPV_FLT`/`CPV_ASEL` also wrote, and coming back to Drivers showed an empty
+table or another page's filter. A new page adds its row here, its kept
+bytes in `CPW_W_KEEP` (12 of its 16 are spare; it grows by whole paragraphs), and a
+fresh-entry flag of its own if it keeps anything in the block across
+repaints.
+
+| bytes (from `cpw_wa`) | name | owner | lifetime |
+|---|---|---|---|
+| 0-17 | `CPW_W_OX` .. `CPW_W_LSEL` | the chrome (`cpwide.inc`) | the open |
+| 18 | `CPW_W_FULL` | the list paint | one paint |
+| 19 | `CPV_LIVE` | the Display page's fresh-entry flag: 1 while the block is its own; `cpw_page` clears it for any other page (§135.9.2) | the open |
+| 20-31 | `CPW_W_KIT` | the kit's scratch (§135.5) | one call |
+| 32-143 | `CPW_W_LIST` | the page list's 28 entries | rebuilt by every list paint |
+| 144-239 | `CPW_W_STR` | a composed line | one call |
+| 240-319 | `CPW_W_PAGE` | **the page showing, whole**: Drivers `CPD_*` (the table block, what DETAILS has on the glass, the categories, the columns' air, the box's top, a row's x's, the listed rows - checked against the block in `kernel.asm`), Display `CPV_*` (checked in `cpw_vid.inc`), Theme `CPT_*` (checked in `cpw_thm.inc`) | one visit |
+| 320 | `CPW_W_DFLT` | the Drivers page's filter (0 All, else a `CWC_*`) | the open |
+| 321 | `CPW_W_DSEL` | the Drivers page's selected `drv_tab` row (0 at the open: row 0 if it is listed, else the first row) | the open |
+| 322 | `CPW_W_DON` (`CPW_D_ON`) | 1 while the page block is the Drivers page's; `cpw_page` clears it before drawing any other page (§135.8) | the open |
+| 323 | `CPW_W_LIT` | the chrome: 1 while the armed wide control is DRAWN pressed - set by its press, followed by every drag (`cpw_lit`), 0 at the release and at every press | one gesture |
+| 324-335 | - | spare kept bytes (the file stays on a paragraph) | - |
+| 336-847 | `CPW_W_ICON` | the icon staging buffer | one blit |
+
+`cpwide.inc` refuses to assemble if the kept bytes leave the gap between the
+block and the icons, and each page refuses one that outgrows the block.
+
+**The worked example** is the Drivers page (§135.8): tabs over a subset (one
+`cpk_tabs` call a tab), a table with a row painter of its own, a group box, text
+lines, buttons and icons - all of this kit and nothing else.
+
+### 135.6 `CPWIDE.DAT` - the assets, inside `CPWIDE.DRV`
+
+Built by `tools/cpwdat.py` from `kernel/cpwart/*.png` and
+`drivers/catalog.toml`; deterministic, no generation service in `make`
+(CLAUDE.md, *Treat artwork as source*). **It is not a file on any disk**:
+the build writes it UNPACKED to `build/cpwdat.bin`, a prerequisite of the
+kernel's assembly like `stiklib.bin`, and `kernel/cpwide.inc` `incbin`s it
+as the LAST of `CPWIDE.DRV`'s initialised bytes (`cpw_dat`, on a word), so
+the module file's own `'CZ'` packing covers it and the one `mod_need` read
+brings code and assets together. Nothing writes a byte of it, so a kept
+image (§2.8.3) is its file's own. `CPW_WSZ` is its first byte, ES-relative,
+and every offset the format holds is from there. Little-endian:
+
+```
++0   db 'CW'          magic
++2   db 2             version (2: 16x16 slots, 44-byte records)
++3   db n16           16x16 icons (slots)
++4   db n32           32x32 icons
++5   db ncat          catalog entries (§135.7)
++6   dw off16         offset of the 16x16 block
++8   dw off32         offset of the 32x32 block
++10  dw offcat        offset of the catalog
++12  dw size          the file's length
++14  dw offstr        offset of the description string block (§135.7)
+16x16 icon, 160 bytes: 128 bytes 4bpp (stride 8, high nibble leftmost,
+         §5.4) + 16 mask words (bit 15 = leftmost pixel, 1 = opaque)
+32x32 icon, 640 bytes: 512 bytes 4bpp (stride 16) + 32 mask dwords
+         (two words a row, left word first, same bit order)
+```
+
+**Exact layout.** The header is 16 bytes (`CWD_HDR`); then, back to back, the
+26 16×16 slots at `off16` (= 16; 4,160 bytes), the 12 32×32 icons at `off32`
+(= 4,176; 7,680 bytes), the catalog at `offcat` (= 11,856; `ncat` × 44 bytes)
+and the description strings at `offstr` (NUL-terminated, in catalog order, line
+1 before line 2). Every offset in the file is from the file's start, and the
+three block offsets are fixed by the counts: `kernel/cpwfmt.inc` carries them
+as `CWD_OFF16`, `CWD_OFF32` and `CWD_OFFCAT`, the module reads the blocks at
+those constants (never through the header), and `cpwdat.py` refuses a file
+whose header disagrees. A 16×16 icon's mask is 16 words, one a row, bit 15
+the leftmost pixel; a 32×32's is 32 rows of two words, the left 16 pixels
+first. (A mask word before each sixteen pixels read faster still and packed
+310 bytes worse, so the pixels-then-mask layout stayed: `cpw_icon`'s copy is
+`es lodsb` / `stosb` over it, driver size pass 2.) A pixel is opaque (mask bit 1) or
+transparent (mask bit 0, nibble 0); colour nibbles are indices into the sixteen
+EGA/VGA colours in their usual order - black, blue, green, cyan, red, magenta,
+brown, light grey, dark grey, light blue, light green, light cyan, light red,
+light magenta, yellow, white - which are the sheets' RGB values `#000000`,
+`#0000AA`, `#00AA00`, `#00AAAA`, `#AA0000`, `#AA00AA`, `#AA5500`, `#AAAAAA`,
+`#555555`, `#5555FF`, `#55FF55`, `#55FFFF`, `#FF5555`, `#FF55FF`, `#FFFF55`,
+`#FFFFFF`; the key `#FF00FF` is the transparent pixel and anything else is a
+build error (`tools/cpwdat.py` names the file, cell and pixel).
+
+**Measured (2026-11-21, 13 catalog entries): 14,642 bytes** - header
+16, icons 12,800, catalog 832, strings 994 - 5,290 bytes packed (LZ4) when it
+was a file of its own. **Driver size pass 2: 13,422 bytes** - icons 11,840
+(the six duplicate 16×16 cells stored once, -960), catalog 572 (the records'
+20 reserved bytes gone, -260). Each new driver adds 44 bytes and its
+description strings; the image's bound is `MOD_MAX_KB` (`kernel/mod.inc`), which
+`kernel.asm` checks at assembly.
+
+**One file, one read (the owner, driver size pass 2).** *"We have a policy
+against required sidecars, so if that is true then as part of this work
+combine them so we don't need an extra int13 for every wide control panel
+load."* It was true: a missing, refused or unaffordable `CPWIDE.DAT` opened
+the compact face exactly as a missing `CPWIDE.DRV` did, so the two were one
+feature in two files - and the second cost more than its sectors, because
+`cpw_open` looked it up and read it at EVERY open while `MOD_CACHE` kept the
+module's image re-adoptable with no read at all. It rode `$(DRIVERS)` as
+`CPWIDE.DAT`, hidden + system and not read-only (§19.6), on every kern_big,
+kern_emu and kern_mega system disk but the 360KB one, and the installer
+carried it with the drivers; `tests/icohd.py` met it as a visible root entry
+on an installed hard disk while it still was one (2026-11-26). Measured
+before the 360KB omission (2026-11-21), it cost 11 of that disk's 706
+512-byte clusters and one root directory slot. §135.12 has what the merge
+moved.
+
+A transparent pixel's colour nibble is 0 and means nothing; the drawer
+substitutes the ground. The sheets' cells are row-major: 16×16 cells 0-15
+are page icons (Scheduler, Date/Time, Keyboard, Floppy, Drivers, Display,
+Sound, Theme, Dock, Hard disk, Network, Debug monitor, generic driver page,
+Mouse, Memory, Ports) and 16-31 the driver categories and status marks
+(Display, Sound, Storage, CD-ROM, RAM disk, Network card, Input, Memory,
+System, Screen saver, USB, Virtual machine, Unknown, OK, Error, Warning).
+**A 16×16 index is a SLOT, not a cell**: six category cells are pixel for
+pixel a page icon (Display, Sound, Storage, Input, Memory and System are the
+Display, Sound, Hard disk, Mouse, Memory and gear pages'), so the block
+stores each distinct cell once, in sheet order - 26 slots; those six names
+are the earlier cell's slot and CD-ROM .. Warning are slots 16-25.
+`cpwfmt.inc` writes each name's cell after it (`; cell N`), and `cpwdat.py`
+and `t_cpwdat` both refuse a name whose slot does not hold its cell, or a
+sheet whose distinct cells are not `CWI16_N`. 32×32 indices 0-11 are the
+cells of the header icons (Scheduler,
+Date/Time, Keyboard, Floppy, Drivers, Display, Sound, Theme, Dock, Hard
+disk, Network, generic driver). `kernel/cpwfmt.inc` carries the offsets,
+sizes and index `equ`s (`CWD_*`, `CWI16_*`, `CWI32_*`, `CWC_*`) that the
+module assembles with; `tools/cpwdat.py` refuses to write a file that
+disagrees with it.
+
+### 135.7 The driver catalog - what a driver IS, outside the kernel
+
+`drv_tab` (§51) knows a driver's file, title, class and memory figure and
+nothing a user would call a description. A library that grows by dozens
+cannot put that in resident tables, so it lives in `drivers/catalog.toml`,
+one table per driver FILE, compiled into `CPWIDE.DAT`'s catalog: 44-byte
+fixed records -
+
+```
++0   db file[12]      8.3 name, NUL-padded - the key, matched against
+                      the drv_tab row's DRVR_FILE name
++12  db cat           CWC_*: 0 unknown, 1 display, 2 sound, 3 storage,
+                      4 network, 5 input, 6 memory, 7 system
++13  db icon          16x16 slot (a CWI16_*)
++14  db long[26]      long name, NUL-terminated (<= 25 chars)
++40  dw d1            offset (from the file's start) of description line 1
++42  dw d2            ...of line 2, or 0
+```
+
+and the description lines themselves - NUL-terminated, at most 46
+characters each - in the string block at `offstr`. The constants are
+`kernel/cpwfmt.inc`, which the module assembles with and `tools/cpwdat.py`
+checks against. A `drv_tab` row with
+no catalog entry is shown with the Unknown icon, its `drv_tab` title and no
+description - a new driver works before anyone writes its entry.
+`tests/unit/t_cpwdat.py` (fast tier) fails the build for any shipped
+`drv_tab` row of any kernel without an entry, an entry whose file is no
+row's, a line over its limit, or an icon outside the palette.
+
+**The 13 entries (2026-11-21)** are every file `drv_tab` names on any kernel:
+SOUND.DRV, HDD.DRV, ETHER.DRV, RAMDISK.DRV, NET.DRV, VMMOUSE.DRV (kern_emu),
+USBMOUSE.DRV, EMS.DRV, CDROM.DRV, HTTPFS.DRV, VESA.DRV, PCIETHER.DRV and
+PC1MOUSE.DRV. A file that is not a `drv_tab` row - THMPAL.DRV, HDDTOOL.DRV,
+the on-demand modules - has no entry and needs none. Each entry says what the
+driver does and what hardware it needs in plain words; the page shows the
+description in its details box. The file's header comment is the recipe for a
+new driver, and `python3 tools/cpwdat.py --check` lists the rows that lack one.
+
+**What `t_cpwdat.py` reads.** The `drv_tab` side is `kernel/driver.inc`'s table,
+scraped as the union of every kernel's rows (one source, ifdefs per kernel),
+and the asset side is what `cpwdat.py` writes now, read back by a second
+reader written in the test from `kernel/cpwfmt.inc`'s numbers and compared
+pixel by pixel with the sheets and record by record with the catalog.
+`build/cpwdat.bin` differing from it fails the row, and so does a
+`build/cpwide.drv` whose image does not carry it exactly once (on a word), so
+a stale icon or catalog cannot ship inside the module.
+
+### 135.8 The Drivers page
+
+Shipped by S7: `kernel/cpw_drv.inc`, %included into `CPWIDE.DRV` beside the
+kit, to the mockup `docs/cpwide/cp-drivers-vga-640x480.png`. It is the wide
+face's OWN page - drawn natively, not hosted - for the Drivers record while
+`[cp_dview]` is 0; its Ports view (below) is the compact page, hosted. It
+replaced the kit's worked example (the read-only catalog group under the hosted
+list). Everything is built to scale to dozens of drivers: the table scrolls,
+the tabs are the categories a kernel really has, and a driver is described by
+its `CPWIDE.DAT` catalog entry (§135.7), never by a table in this file.
+
+**Layout** (content-relative; `XL` = `CPW_PX` + 8 = 129; `TW` = content width
+- `XL` - 8: 477 at 616x408, 621 at 760x520; the box and table share it):
+
+| element | where | drawn as |
+|---|---|---|
+| page ground | page area, to the status rule | one fill, then every widget opaque |
+| filter tabs | (`XL`, 48), 14 rows | `All`, then each `CWC_*` (§135.7) that has a `drv_tab` row on this kernel, in category order: Display, Sound, Storage, Network, Input, Memory, System. One `cpk_tabs` call per tab (the kit's strip over a subset). A row with no catalog entry is Unknown: no tab, shown under All |
+| column heads | (`XL`, 64), 12 rows | one opaque run on light grey: Name, Status, Memory, Start at boot |
+| table | (`XL`, 76), 18 px pitch, `TW` wide, the 12 px bar included | `cpk_table` over `cpd_row`: **10 rows at 616x408, 16 at 760x520** - the rows are what the box leaves |
+| DETAILS box | (`XL`, status rule - 116), 112 rows, `TW` wide | `cpk_group` titled `DETAILS`; its body: the 32x32 icon at (+8, +16), the text column at +52 |
+| status line | the shell's | redrawn when the driver count moved |
+
+A row, row-relative, in the spans round its runs (nothing written twice): the
+16x16 category icon at x 2 (the catalog's icon, the gear for a file the
+catalog does not know); the name at 20, 22 cells (the catalog's long name, else
+the `drv_tab` title through `CPG_DRVTTL`; cut at 22); the badge at 196, 12
+cells; the memory at 292, 8 cells; the Start at boot box at 356 + 46, 12x12.
+The window's width above 616 is shared out in whole cells to the badge, memory
+and boot columns, a third each (`cpd_geo`): at 760 they sit at 244, 388 and
+500.
+
+**The badge** is `drv_status`'s own reading of the row's live state - a
+reported reason (`DRVR_ERR` 1..`DRVE_NERR`-1) outranks Loaded, else a loaded
+row is Loaded and anything else Not loaded - mapped to four colours and never
+to a second opinion: green **Loaded**; grey **Off** (Not loaded); red **No
+hardware** (`DRVE_HW`); yellow **Error** (every other refusal). The DETAILS
+box says the full sentence. The **memory** is `drv_memk`'s figure through
+`CPG_DRVMEM` with §31.6.2's rules (`~`, the half KB, `+`). The **check box**
+is the system's (`os88ui_glyph` through `CPG_GLYPH`, §13.15 - the solid
+square, never a private bitmap) and shows the row's WANT bit (`DRVR_WANT`). It
+behaves as every check box does (§13.8): a press on the boot column arms
+`CPW_ID0` + 8 + the list row and draws the box pressed, a drag off it draws it
+up and back on draws it down, and only a release over the same row toggles
+the bit through `CPG_DRVWANT` - the want bit alone, answered and owed (§31.8),
+nothing loaded or unloaded - and repaints that one row.
+
+**DETAILS** is the selected row's: the category's header icon (Display,
+Sound, Storage and Network have theirs; any other the gear), the long name, the
+file name (dark grey), the catalog's two description lines, the status sentence
+(`CPG_DRVSTAT`) and `Memory: ~N K`. Each line is ONE opaque run padded to the
+text width (`cpk_text`), so a shorter one replaces a longer in the same pass.
+Four buttons (x 52, 116, 188, 300 from the box's left, 18 rows, the box's last
+22 rows):
+
+| button | live when | does |
+|---|---|---|
+| **Load** (id `CPW_ID0`) | the row is down | `CPG_DRVON`: want = 1 and `cdl_load` |
+| **Unload** (+1) | the row is up, or down and wanted | `CPG_DRVOFF`: unload, want cleared, error cleared - "unloaded but wanted clears the want" (§31.6): the only gesture for *stop asking* |
+| **Settings...** (+2) | the driver is loaded and publishes a page (§31.9: its class is among `drv_cp_class`'s) | selects that page in the list (`cpw_select`) |
+| **Ports...** (+3) | always | hosts the compact page's Ports view (§31.15): `[cp_dview]` = 1 and the hosted paint; its own Back (a hosted release) brings this page back whole (`cpw_dsync`) |
+
+A button arms `CPW_ID0` + its number on the press and is drawn down; a drag
+TRACKS it (§13.8.2: up while the pointer is off it, down again when it comes
+back, drawn only on a change - `[CPW_W_LIT]`); the release draws it up and
+acts only if the pointer is still over it (§13.8.3). A greyed button arms
+nothing. Every wide page's controls track the same way (`cpw_edge`, then the
+page's `*_drag`).
+
+**What each action redraws** (CLAUDE.md, Performance rules 1-2): a **tab** the
+two tabs whose look changed (the rest of the strip is stepped past at its
+widths), the table (top 0) and DETAILS; a **row** the row losing the bar, the
+one gaining it and DETAILS (every row and the scroll bar's thumb -
+`os88ui_sbmove`, not the whole bar - when the selection scrolls the view);
+the **bar** the rows and `os88ui_sbmove`; the **check box** one row; **Load /
+Unload** that row, DETAILS, the status line's driver count and - only when its
+length moved - the page list (a driver page may have appeared or gone, §31.9).
+**DETAILS draws its 32x32 icon and each of its four buttons only when that
+look is not the one on the glass** (a byte each in the page block, forgotten by
+every full paint), so a selection between two rows of one category and one
+state draws neither. A failed load shows its reason in the row's badge and in
+DETAILS. Nothing else. **Up** and **Down** move the selection a row (the
+panel's own key edge).
+
+**A row is 19 primitive calls** at either width: twelve spans of its ground,
+two of the badge's paper, the icon, the name's, the badge's and the memory's
+runs and the check box. Every x it is laid at is worked out once a paint
+(`CPD_XA`), and a wide window's air between the name and the badge, and the
+badge and the memory, is those runs' own spaces. Measured on the XT with a VGA
+(MartyPC `os8088_xt_vga_144`, 616x408, 12 rows; driver size pass 2, every
+gesture's pixels identical before and after): the page's first paint 316
+calls, 1.40 s; a selection 45 calls, 0.37 s; a filter tab back to All 232
+calls, 0.97 s; a scroll by key 204 calls, 1.01 s; the bar's arrow 197 calls,
+0.83 s; a Start at boot box 19 calls, 0.10 s. A row is ~85 ms of it.
+
+**Gate ops.** None added: the page uses `CPG_DRVON`/`OFF`/`WANT`/`TTL`/`STAT`/
+`MEM` (§135.4); `CPG_N` stays 22 and opcodes 22-24 are unused.
+
+**State** is the working area's 80-byte page block (§135.5.1): the kit's
+table block, what DETAILS has on the glass (its icon, each button's look), the
+categories present, the cells the badge, memory and boot columns gain over
+616's, the box's top, the thirteen x's a row is laid at and one byte for each
+of at most `DRV_MAX` listed rows - all rebuilt by every paint -
+and two KEPT bytes outside it, the filter (0 All, else a `CWC_*`) and the
+selected `drv_tab` row. **The filter and the selection are kept while the
+panel is open**, whatever page was visited between. A FRESH entry (`CPW_D_ON`
+= 0: another page has had the block, or the Ports view was showing) also
+resets the table's first row, to the top or as far down as brings the kept
+selection into view; a repaint while the page shows keeps the scroll.
+
+### 135.9 The Display page - the mode changer
+
+Shipped by S8 (`kernel/cpw_vid.inc`, prefix `cpv_`), to
+`docs/cpwide/cp-display-vesa-1024x768.png`. The owner's brief asks for "a
+more powerful video mode changer ... since I am going to build out more VESA
+video modes and special video drivers", so **the page reads what the
+hardware offers and encodes no list**: the adapters are `[vid_avail]`'s bits,
+and the modes are §120.10's `VXV_INFO` records, one call a record. A future
+driver that answers that verb gets this page for nothing.
+
+#### 135.9.1 What is on it
+
+| element | what it is |
+|---|---|
+| **Adapter** group | one row per adapter the machine HAS (§31.10's rule: an absent adapter is no row, not a greyed one), in the order VGA, VESA, EGA, Hercules, CGA; VESA only while `VID_A_VESA` is lit (the driver loaded). A row reads `VGA 640x480`, `VESA 1024x768` (the live mode while it runs) and `, running` on the running adapter. The selection is a blue bar - a PENDING choice, as `[cp_vsel]` is on the compact page (§31.10: selecting and switching are two actions); the page keeps its own copy and does not write `[cp_vsel]` |
+| the desktop line | `Desktop` and three radios, Single / Right / Below (§31.10.2), on the group's last line - drawn only where `vid_dual_ok` allows a pairing, exactly as the compact page, and applied on the spot through `CPG_VIDARR` |
+| **Mode preview** group | a monitor drawn to the SELECTED mode's aspect - the screen in cyan inside a dark grey bezel, fitted to a 64×40 box (five fills, and the ground in four spans round it) - and two lines beside it: the resolution and the colours |
+| **Modes** group | for the VESA adapter: a filter strip (`All`, then one tab per colour depth the card offers - `256`, `32,768`, `65,536` - built from the records, never fixed), a header line, and a scrolling table (`cpk_table`) with the columns Resolution, Colours, Memory (the record's framebuffer KB) and Status. Status carries `current` (the running record, §120.10's `CH`), `recommended` (Auto's pick, `SI`) and `startup` (the record whose class is the `VE` byte; the Auto row when it is 0). The table's first row is **Auto** - "the recommended mode", the class byte 0. For any other adapter the group says what that adapter is in one line (it has one mode, §31.10); with the VESA adapter selected and no answer from the verb (an older `VESA.DRV`, CF = 1) the table is the Auto row alone and a line says so |
+| **Use mode at startup** | a check box (the system's glyph through `CPG_GLYPH` in every state, §13.15): ticked when the `VE` byte (`CFG_VE`, §120.2.3) is the selected row's class (Auto: 0). Ticking writes that class, un-ticking writes 0 (Auto), owed through `CPG_WDSET` - **the byte alone**; nothing switches. Greyed off the VESA adapter, and on the Auto row while it is ticked (there is nothing to un-tick to) |
+| **Force Color** | §31.10.4's box through `CPG_VGC`, greyed without a VGA **and while `[vid_kind]` = `VID_VESA`**: Force Color is a VGA BIOS power-on setting (§39.30) and its live half reloads DAC 0..63 with the EGA table, which on a packed 8bpp desktop is the desktop's palette (QA-4) - a fact (§47), through `cp_vid_fcok`, so the compact page's box greys alike. The bit is set from a planar display and is owed for the next start |
+| **Apply** | switch now and keep: Set Primary's meaning (§31.10, §120.6) through `CPG_VIDSET` - AL = the selected adapter, CL = the selected row's class (Auto 0); the VESA kind has the driver pick first and leaves and comes back when it is already on the VBE. Greyed when the selection is what is running: the adapter is the running one and, for VESA, the row's record is the running record (Auto's is the recommended one) |
+| **Test...** | Apply for 15 seconds (§135.9.3). Greyed with Apply |
+| **Running mode** group | two lines: the running adapter and mode (`VESA 1024x768, 65,536 colours`), and the card (`VBE 3.0, 16 MB video memory` - the version word as major.minor, memory in MB from 1MB up, else KB; `VESA Display is not loaded` without the driver, `Restart to use VESA Display` when `vesa_row` is loaded but `VID_A_VESA` is not lit - VESA attaches at boot only, §120.4; the one-mode line under Modes says the same). The startup mode is the table's `startup` mark, not a line here. During a test this group's place is the **Keep this mode?** group |
+
+Colours are named from the depth (8 → 256, 15 → 32,768, 16 → 65,536) and,
+for the planar adapters, from the kind (VGA and EGA 16, Hercules and CGA 2).
+
+**One row per CLASS, and the row is the record the class reaches.** The
+class byte (§120.2.3) does not tell a 15bpp record from a 16bpp one, so a
+card that offers both at one geometry (QEMU offers ten records: 0110h/0111h,
+0113h/0114h, 0116h/0117h are such pairs) has records no class can select.
+S8 made `vx_find` answer the DEEPEST record of a class (ties: the first), so
+that the class means "this geometry at the best depth the card has for it",
+`VXV_PICK` lands on it and `VXV_NEXT` walks each class once (before S8 it
+answered the first, and the compact page's cycle stuck on 640x480x16 for
+ever, 0110h and 0111h each naming the other's class); and this table lists
+only the records `vx_find` would answer. On QEMU that is seven rows and Auto:
+640x400, 640x480, 800x600 and 1024x768 at 256 colours, the three larger at
+65,536. Rows keep the card's order (§120.10).
+
+#### 135.9.2 Geometry - one layout, two window sizes
+
+CONTENT-relative, from the content box, so the 616×408 and the 760×520
+window (§135.2) are the same arithmetic; `L` = `CPW_PX` + 4 = 125 and `R` =
+the content width - 5. Every text line is a 12-row ROW (`cpv_row`): two rows
+of paper, one opaque run padded with spaces to the row's width in cells, two
+rows of paper, and the paper in the last few columns the cells do not reach -
+four primitives, and nothing written twice.
+
+| block | rows | x |
+|---|---|---|
+| ground | 44..47, and the 3 rows above the status rule | the page area |
+| Adapter | 48..122: band, four row slots (60, 72, 84, 96), the desktop line (108), 2 rows of paper | `L`..`L`+255 |
+| Mode preview | 48..122: the picture in an 80×62 zone, its two lines beside it | `L`+260..`R` |
+| Modes | 127..`C0`-5: band; the filter strip at +14 (14 rows, its row's paper round it); the header line at +30; the table from +42, `NV` = whole 12-row rows to 2 above the frame | `L`..`R` |
+| controls | `C0` = the status top - 54, 50 rows: the two check boxes (12-row glyph + row, 2 rows apart), then Apply and Test... (64×18, 4 apart) at `C0`+32 | `L`..`L`+211 |
+| Running mode / Keep this mode? | `C0`..`C0`+49 | `L`+216..`R` |
+
+At 616×408 the table holds 12 rows, at 760×520 21. The list's ground, rules,
+header strip and status line are the chrome's (§135.3) and never redrawn by
+the page.
+
+**Redraw only what changed** (CLAUDE.md, Performance rule 1): a press on an
+adapter row redraws the two rows that changed, the preview and the Modes
+group (its content depends on the adapter), the controls (their greying) and
+nothing else; a filter tab, the strip and the table - and the preview and the
+controls, the selection going to Auto - the rows re-filtered from the records
+the last paint read, the card not asked again; a table row, the two rows, the
+preview and the controls; Force Color, its glyph; the startup box, its glyph,
+its label and the table's rows (their marks moved); Keep, the right group.
+The preview and the Modes group are their INSIDES: a group's box and title
+never change after the paint. "The controls" a press redraws are the startup
+box and its label, Apply and Test... - Force Color is changed by no press but
+its own (driver size pass 2 made the code match this paragraph: an adapter
+press redrew all four rows and both boxes, a filter tab asked the card for
+every record again, and the startup box redrew the Running mode group).
+**Nothing is drawn after `CPG_VIDSET` or `CPG_VIDARR` returns** -
+§31.10's rule: the switch re-fits every window, so the origin the press was
+handed may describe a rectangle that no longer exists, and `cp_repost` has
+already handed the whole screen to `ui_task`, whose repaint comes back here
+as `CWV_PAINT` with the new origin.
+
+**The page's state** is the page area of the working area (`CPW_W_PAGE`,
+§135.5): the table block, the filter, the adapter and row chosen, the
+record count, running and recommended indices, a class byte per record (bit
+5 marks a 16bpp one, and 0 a record no row shows - not the one its class
+reaches, driver size pass 2), the rows, the filter's depths, and the test's
+state.
+Working-area byte 19 (`CPV_LIVE`, the pad between `CPW_W_FULL` and the kit's
+scratch) is 1 while that state belongs to this page: `cpw_page` clears it
+when any other page is drawn, so coming back to Display builds the page again
+from the running mode, while a repaint of Display - every `vid_switch`'s -
+keeps the selection, the filter and a running test. (`CPW_D_ON` is a kept
+byte outside the block since §135.5.1, and `cpw_page` clears it before
+drawing this page.)
+
+#### 135.9.3 Test... - the state machine
+
+```
+IDLE --Test...--> save kind, class, arrangement; left = 15; [cp_tickp] = CP_IVID;
+                  CPG_VIDSET(target)   (CF = 1: back to IDLE, CPG_REPOST)
+TESTING --tick--> left - 1; 0 -> REVERT, else the countdown line redrawn
+TESTING --Keep--> IDLE, [cp_tickp] = CP_ITIME; the right group is Running mode again
+TESTING --Revert, Esc, the countdown, the panel closing--> REVERT
+REVERT:  IDLE, [cp_tickp] = CP_ITIME;
+         CPG_VIDSET(saved kind, saved class) - CF = 1: CPG_VIDSET(VID_VGA);
+         the arrangement saved != the live one: CPG_VIDARR(saved)
+```
+
+- **What is saved** is what was RUNNING: `[vid_kind]`, `[vx_class]` (the
+  live record's class, which `vx_find` maps back to that same record - the
+  deepest of its class, and Auto's pick is the deepest of the largest), and
+  the arrangement as the radio it reads (`[vid_dmode]` ? `[vid_dlay]` + 1 :
+  0). Nothing about the TEST mode's picture is needed to go back, so an
+  unreadable picture reverts exactly.
+- **A revert that fails leaves a working display**: the VGA, which every
+  machine this face opens on has (VESA is a mode of the VGA card).
+- **Keep commits like Apply**: the switch already happened and `cp_repost`
+  already owed `SYSTEM.CFG`; Keep only ends the test.
+- **The page is modal while the test runs**: a press anywhere but Keep and
+  Revert - the page list included - does nothing, so the countdown cannot be
+  left on a page that does not tick. `cpw_click` hands the Display page the
+  whole window's press (one dispatch line) for that reason.
+- **The countdown** is the panel's 1 Hz `CPE_TICK`, which the resident gate
+  delivers only for the page named by `[cp_tickp]` (below). It counts on
+  every tick that arrives; it DRAWS only while the window is visible and
+  nothing covers it (`wm_obscured`, the §14 background-drawing contract). A
+  tick does not arrive while a fullscreen program or a screen-saver session
+  covers the desktop, or while the panel is hidden (its W_FLAGS visible bit,
+  the gate's own test) - the countdown waits then, and those are states the
+  user had to see the picture to enter.
+- **The panel closing during a test reverts first.** `modc_e_flush` calls
+  `cp_wclose` BEFORE `cp_flush_close_x` on kern_big (the order was the other
+  way), so `CWV_CLOSE` reverts (`cpv_quit`) while the claim is still held and
+  `SYSTEM.CFG` is written with the mode the user had before the test. The
+  revert takes the gfx lock unless the running task already holds it
+  (`[gfx_lock_own]` = `[sch_cur]`). The reboot path reaches the same body.
+- **A test into a smaller desktop**: after any switch `wm_refit` clamps the
+  window, and a content box under the face's 616×408 is §135.2's small
+  state. On the Display page during a test that state is the **Keep this
+  mode?** group alone, at content (4, 4), 264×50 - so a test of 640x400, of
+  a Hercules (720×348) or of a CGA (640×200) can still be kept or reverted
+  with the mouse, and Esc and the countdown need nothing visible. Kept, the
+  panel shows §135.2's line until it is closed and opened again; reverted,
+  the window manager's natural bank (§39.11.2.1) gives the window its size
+  back and the wide page returns.
+
+#### 135.9.4 The resident tick gate - 3 bytes
+
+`cp_tick_due_x` asked `[cp_sel] == CP_ITIME` with an immediate. On kern_big,
+kern_emu and kern_mega it asks `[cp_sel] == [cp_tickp]` instead (`xor al,
+imm8` → `xor al, [mem]`, +2 bytes of `.cold`), and `cp_tickp` is one byte of
+`ctrl.inc`'s resident data, `CP_ITIME` at assembly (+1 byte of `.text`). The
+Display page writes `CP_IVID` there for the length of a test and puts
+`CP_ITIME` back at every way out of one. The alternative that cost nothing
+resident - a test of two records (`and al, ~(CP_ITIME ^ CP_IVID)`, 2 bytes) -
+was refused: it would take the gfx lock once a second whenever EITHER face's
+Display page is up, and the lock's cursor promise is the very flicker the
+"seconds in menu bar" setting exists to avoid (ui.inc's step 4).
+kern_small is unchanged (`KERN_BIG` only).
+
+#### 135.9.5 Its gate ops and its doors
+
+| `CPG_*` | | in | out |
+|---|---|---|---|
+| 25 `CPG_VIDARR` | the desktop arrangement applied now (§31.10.2's click body, factored out as `cp_vid_arr`: the two bytes, EXTD.DRV's sync, `vid_disp_init`, `wm_rowcalc`, `wm_refit`, `cp_repost`; EXTD.DRV refusing toasts the panel's load line) | AL = 0 Single, 1 Right, 2 Below | CF = 1 refused; every register kept |
+| 26 `CPG_GLYPH` | `os88ui_glyph` - a check box or radio, which lives in `CTRL.DRV`'s image (`OS88UI_KGLYPH`) and nowhere a wide page can reach - for any wide page | CX/DX = SCREEN x/y, AL = `OS88UI_G*` (with `GON`/`GDOWN`), BL = 1 greyed | every register kept |
+| 27, 28 | reserved for S8, unused | | |
+
+`CPG_N` is 27 on the S8 branch; 22-24 are S7's and are refusals there. The
+rest is existing ops - `CPG_VIDSET`, `CPG_VXCALL` (`VXV_INFO`), `CPG_VGC`,
+`CPG_WDSET`, `CPG_REPOST` - and kernel data read directly (`[vid_kind]`,
+`[vid_avail]`, `[vx_class]`, `[vid_dmode]`, `[vid_dlay]`, `[drv_cfg+CFG_VE]`,
+written with `CPG_WDSET` beside it as the compact page writes it),
+`vid_dual_ok` through the image's KGO hop. Controls arm `CPW_ID0` + n
+(`cpw_edge` hands the release of a wide control to the Display page while it
+is the page) and fire on the release inside the same control, drawn pressed
+between (§13.8.3).
+
+#### 135.9.6 What differs from the mockup
+
+The info box shares the bottom band with the controls instead of running the
+page's width (the table keeps the rows at 616×408); the Keep group's band
+is blue with white words, as the mockup's, but drawn by the page rather than
+by `cpk_group` - in the small state after a test of a Hercules or a CGA the
+desktop is 1bpp, where the kit's grey band sets black words on black and blue
+rounds to black under white ones; the filter has no `16` (16 colours is the
+VGA adapter, which is a row of the Adapter group, not a VBE mode); the
+adapter rows say `VGA 640x480` rather than `VGA 640x480 16 colours` (the
+colours are in the preview); the preview has no aspect line - the picture
+is drawn to the aspect, and the line cost ~110 bytes of a page over its
+budget.
+
+### 135.10 Reserved (VESA mode information - see §120.10)
+
+The verb the mode table reads is the VESA driver's, so its contract is in
+§120.10 beside the others; this number is kept so §135's numbering does not
+move.
+
+### 135.11 The Theme page - the theme changer
+
+Pinned by S9, to `docs/cpwide/cp-theme-vga-640x480.png`; the code is
+`kernel/cpw_thm.inc` (prefix `cpt_`), assembled into CPWIDE.DRV after the
+chrome. `cpw_page` hands the page to `cpw_thm_paint` while `[cp_sel]` is
+`CP_ITHM`, `cpw_click` hands the press to `cpw_thm_click`, and `cpw_edge`'s
+release of a wide control to `cpw_thm_up`; the compact Theme page
+(`cp_thm_paint`) is no longer hosted on the wide face. A display that cannot
+show Color (1bpp, §76.12.1) never reaches this face, so no control here is
+greyed; `thm_set` keeps the refusal.
+
+**Contents** (page-relative to the content box; L = `CPW_PX` + 8 = 129,
+R = content width - 9; "extra" = content height - 389, so 0 at 616x408 and
+112 at 760x520):
+
+| element | where | what |
+|---|---|---|
+| four cards | y 52 (`CPT_TOP`), x = L + i x (w + 8), i = 0..3 = `THM_BRIGHT`, `THM_DARK`, `THM_COLOR`, `THM_WIN`; w = (content width - 161) / 4 (113 / 149); h = 84 + extra / 2 (84 / 140) | a miniature desktop, menu bar, window and title bar, drawn from a table of rects (`cpt_tab`) in the THEME'S OWN pens: the row is `thm_tab`'s Bright / Dark row, and for Color and Windows the live Color row `THM_CROW` (a Windows card wears the Color row, §76.14.13, with a bevelled grey window), so a changed preset previews truthfully; a dithered desktop (`THM_DITHER`) is `gfx_fill_gray`. Under it its name, centred. The LIVE theme (`[thm_kind]`) has a 2 px blue ring and its name on a blue bar; the rest a 1 px black ring |
+| COLOR PRESETS | group at y = 52 + h + 8, 60 tall, x L..R | the eight rows of `drivers/thmpal/thmrows.inc` (the same macro `THM_PRESET_ROWS`, so THMPAL.DRV and this page cannot disagree about a colour) as 28x32 swatches at x = L + 14 + 38 i: the title colour (row byte 3) over the desktop colour (byte 5) in a black outline; the live preset (the 'TP' byte, `[drv_cfg + CFG_THMP]`), while the theme is Color or Windows, has a 3 px blue ring. **Customize...** right-aligned in the group |
+| Effects | group at y = presets + 68, 56 tall, x L, half the width | "Window animations", the system's CHECK BOX (`CPG_GLYPH`, §13.15) over `[wm_animon]` - it was an On / Off tab strip, which no other on/off setting in the system is. §11.99's zoom IS this setting (the compact page's second group, `CFG_ANIM`), so the mockup's separate "Desktop zoom" box is not drawn: it would be a second control for the same byte |
+| Screen Saver | group beside it, x L + half + 8 .. R | a 96x34 black picture with ten stars (primitives, no bitmap) and **Settings...** |
+
+**Acting.** A card or a swatch acts on the PRESS, as the compact radio does
+(§13.8.3): a card is `CPG_THMSET` with its `THM_*` (CF = 1: already live,
+nothing drawn). **A click draws no card and no swatch itself**: `cp_thm_apply`
+asks `cp_repost`, `ui_task` repaints every window - this one included, through
+`CWV_PAINT` - so the frame moves with the world, once, and nothing is drawn
+twice. The **Window animations** box (with its label one target) is armed
+(`CPW_ID0` + 3), drawn pressed, tracked, and on a release over it toggles
+`[wm_animon]`, owes `SYSTEM.CFG` (`CPG_WDSET`) and redraws the one box
+(nothing else is on screen to repaint). **Customize...** (`CPG_THMCUST`) and
+**Settings...** (`CPG_SAVER`) are armed (`CPW_ID0` + 1 and + 2, the pressed
+look drawn at once), track the pointer (§13.8.2) and fire on the release,
+only if it lands inside the same rect - the compact page's rule (§13.7).
+
+**Presets: the decision.** A preset is applied with ONE click and no driver
+ABI change (`THMV_ABI_VER` and THMPAL.DRV are untouched; the dialog stays
+Customize...'s). CPWIDE.DRV carries the eight rows itself (80 bytes, the one
+macro) and does what `tv_install` does: the preset's row over the Color row
+`THM_CROW`, its number into 'TP'. `[thm_cstrp]`, the title style, is NOT
+touched, so a preset recolours a Windows theme and keeps it Windows. Then
+**`CPG_THMPRE` (29)**: `thm_set` with `THM_COLOR` unconditionally (it promotes
+to Windows by itself when bit 2 of `[thm_cstrp]` says so), a refusal
+toasted, `cp_repost`. **A swatch switches the theme to Color** when Bright or
+Dark was live, as Customize... does (§76.14.14): the swatches are never
+inert. `CPG_THMSET` could not serve: it answers "already live" for Color and
+changes nothing, which is exactly a second preset.
+
+| `CPG_*` | | in | out |
+|---|---|---|---|
+| 29 `CPG_THMPRE` | the Color row and 'TP' were just installed: apply Color (`cp_thm_pre`, `CTRL.DRV`'s 6 bytes beside `cp_thm_apply`) | - | CF = 0 |
+
+Numbers 30 and 31 are reserved and unused; `CPG_N` is 30 on this branch, and
+the table pads 22-28 (`cpg_none`: CF = 1) for the agents who own them - the
+merge drops the pads.
+
+**Cost on the XT.** A full paint is: the page ground (1 fill), each card
+about 21 `gfx_fill`s and one text run (Windows card 26) = 90 calls, the preset
+group's band and frame (about 9) and 8 swatches of 3 fills (+ 4 for the live
+ring) and a button, the Effects group (about 9) and the Screen Saver group
+(about 25: ten stars). About 170 drawing calls and 3 buttons, which is
+170 x 756 us = about 130 ms of fixed cost plus the pixels, once per theme
+change - beside the world's own repaint it is not the bill. No call is made
+while the page merely sits, and a press that changes nothing draws nothing.
+Measured (driver size pass 2, MartyPC `os8088_xt_vga_144`): the page's paint
+is 174 primitive calls and 0.47 s on the XT; a card's desktop starts under
+its menu bar and its window's face under its title bar, the rows the later
+rect covers whole, so a card writes 19 rows fewer for the same pixels.
+
+**Measured (S9, 2026-11-21).** `CPWIDE.DRV` +1,551 bytes (4,471 -> 6,022 on
+kern_big, 6,022 on kern_emu, 4,485 -> 6,034 on kern_mega) with the whole
+page, the eight rows and all the strings; `CTRL.DRV` +22 on each kernel
+(`cpg_none` and its seven pad words, `cp_thm_pre`, the table word); no
+resident byte on any kernel (`kernsize`: kern_big 265 left, unchanged).
+
+**Where it differs from the mockup.** No "Desktop zoom" box (above); the
+animation choice is a tab strip, not two radio buttons, because the kit has
+no radio and `os88ui_glyph` lives in CTRL.DRV's image where CPWIDE.DRV cannot
+call it; the swatches' selection is a 3 px blue ring around the whole swatch.
+
+### 135.12 Cost, measured
+
+Filled per wave from `tools/kernsize.py` (all three kernels), the images'
+sizes, the heap held while the panel is open, and the open time on the XT
+with VGA (MartyPC `os8088_xt_vga`) against the compact face.
+
+**Wave 1 (S1-S4), 2026-11-21**, against `feature/cpwide` before it
+(`tools/kernsize.py` on fresh builds of each; `make budget-check` holds all
+four kernels):
+
+| | kern_big | kern_emu | kern_mega | kern_small |
+|---|---|---|---|---|
+| `.text` | 39,506 → 39,509 (+3) | 39,752 → 39,755 (+3) | 45,271 → 45,274 (+3) | byte-identical |
+| `.bss` | 4,964 → 4,972 (+8) | 4,964 → 4,972 (+8) | 5,195 → 5,203 (+8) | |
+| `.cold` | 37,456 → 37,454 (−2) | 37,456 → 37,454 (−2) | 52,682 → 52,680 (−2) | |
+| rungs | kernel 274 → 265 left | kernel 28 → 19 left | image 222 → 211, cold 54 → 56 left | unchanged |
+| KERN_SIZE | 95,232 (unchanged) | 95,232 (unchanged) | resident 61,952 (unchanged) | 57,344 |
+| `CTRL.DRV` | 16,200 → 16,663 (+463) | 16,218 → 16,681 (+463) | 16,431 → 16,902 (+471) | 5,896 (unchanged) |
+| `CPWIDE.DRV` | 4,471 | 4,471 | 4,485 | - |
+
+The resident +9 is: the `mod_tab` row (4) and `'CPWIDE.DRV'` (11), the
+`mod_fpt` word (2) and `CPWFP`'s slot (4), `CPE_GATE`'s slot in `CTRL.DRV`'s
+block (4) - less `cp_kinit`'s body, whose work moved into `CPG_OPEN`, and
+two bytes of `cp_open_x` (the launch moved into the image with the choice).
+**kern_emu was the binding rung**: 28 bytes of slack at the start, and the
+first cut (the choice resident, the launch where it was) crossed it - the
++11 of `.text`+`.bss` moved the FAT window up a paragraph and `.cold`'s +6
+then pushed `.vgabuf` past the 512-byte step. Moving `app_launch` into
+`CPG_OPEN` made `cp_open_x` two bytes shorter rather than six longer, and
+kern_emu now has 19 bytes left; nothing in this section may add a resident
+byte to kern_emu without finding one first.
+
+Heap while the wide panel is open, beyond the compact panel's: `CPWIDE.DRV`
+(4,471 bytes, one 4,608-byte claim) and the asset claim, `CPW_WSZ` (832; 848 since §135.5.1) +
+`CPWIDE.DAT` (14,642 unpacked; 5,290 on the disk) = 15,474 bytes (15,490
+since §135.5.1's kept bytes), a 15,872-byte claim - 20,480 bytes in all, both `MEM_K_MOD` and both given back
+at the close. The open reads one file more than the compact face (the
+module) and one data file; the XT open time is the QA pass's to measure.
+
+**S7 (the Drivers page), 2026-11-21:** CPWIDE.DRV 4,471 -> 6,092 (big), 6,092 (emu), 4,485 -> 6,102 (mega): +1,621 / +1,621 / +1,617. CTRL.DRV unchanged (16,663 / 16,681 / 16,902), no resident byte, no rung moved, no gate op added.
+
+**Wave 2, S8 (the Display page), 2026-11-21**, against `feature/cpwide`
+94a7d9784 (fresh builds of each; `make budget-check` holds all four kernels):
+
+| | kern_big | kern_emu | kern_mega | kern_small |
+|---|---|---|---|---|
+| resident | +3 (`cp_tickp` +1 `.text`, `xor al, [mem]` +2 `.cold`) | +3 | +3 | byte-identical |
+| rungs | kernel 265 → 262 left | kernel 19 → 16 left | image 211 → 210, cold 56 → 54 left | unchanged |
+| `CTRL.DRV` | 16,663 → 16,695 (+32) | 16,681 → 16,713 (+32) | 16,902 → 16,934 (+32) | unchanged |
+| `CPWIDE.DRV` image+bss (`MODV_SIZE`) | 5,153 → 9,860 (+4,707) | 5,153 → 9,860 | → 9,890 | - |
+| `CPWIDE.DRV` on the disk (lz4) | 4,471 → 8,474 | 4,471 → 8,474 | 4,485 → 8,488 | - |
+| `VESA.DRV` | 3,677 → 3,698 (+21, `vx_find`) | same | same | same |
+
+The page is 4,707 bytes of `CPWIDE.DRV` against the fan-out's 3,300
+allocation; the lead accepted it (the Drivers and Theme pages came in near
+1,600 each, and the module's cap, `MOD_MAX_KB` 17,408, holds with room). The heap while the
+wide panel is open grows by the module's claim, 5,120 → 10,240 bytes.
+
+**Driver size pass 2 (2026-11-27): `CPWIDE.DAT` folded into `CPWIDE.DRV`**
+(§135.6; `docs/plans/completed/dsp2/cpwshell.md` is the record), against `1b01907f1`.
+Fresh builds of each; MartyPC `os8088_xt_vga_144` (XT 4.77 MHz, VGA, the
+1.44MB system disk) for the open, guest seconds from `cp_open_x` to the
+last primitive:
+
+| | before (two files) | after (one) |
+|---|---|---|
+| `CPWIDE.DRV` image (+ bss) kern_big / emu | 13,763 (+ `CPWIDE.DAT`'s 848 + 14,642 in the asset claim) | 27,638 (bss 874: `cpw_dseg`, `cpv_tlab`, the working area) |
+| ...kern_mega | 13,793 | 27,662 |
+| on the disk (lz4), kern_big / emu | 11,653 + 5,281 = 16,934, two files | 16,461, one file (-1 cluster on every system disk that carries it, one root slot fewer) |
+| ...kern_mega | 11,670 + 5,281 = 16,951 | 16,455 |
+| heap while the wide panel is open | 13,824 + 15,872 = 29,696 bytes in two claims | 27,648 in ONE contiguous claim |
+| first open: `int 13h` calls / guest s | 8 / 3.78 | 6 / 3.22 |
+| re-open, the image kept (§2.8.3): `int 13h` / guest s | 2 / 1.64 (the DAT read again) | **0** / 0.90 |
+| the open's paint: the face's `cw_gfx_fill` / `apic_font_run` / `api_gfx_blit4` calls | 39 / 15 / 10 | 39 / 15 / 10 (18 glyph cells fewer: the headings, §135.3) |
+| the Drivers page switch | 289 calls, 1.40 s | 289 calls, 1.39 s |
+
+`MOD_MAX_KB` is 30 on kern_big, kern_emu and kern_mega (17 on kern_small,
+which has no wide panel): one immediate in resident `mod_need`, the only
+resident byte the fold moved. The framebuffers after each step matched the
+base's but for the status line's free-memory figure (500K → 502K).
+
+**The pass merged** (the fold above, the Drivers and Theme pages
+`docs/plans/completed/dsp2/cpwpages.md`, the Display page `docs/plans/completed/dsp2/cpwvid.md`;
+`docs/plans/completed/dsp2/RECORD.md` is the whole): `CPWIDE.DRV` is **26,336** image
+with its bss on kern_big and kern_emu (26,348 on kern_mega) and **15,732** on
+the disk (15,749), against 29,253 and 16,934 in two files before the pass;
+the open panel holds ONE claim of 26,624 bytes where it held 29,696 in two.
+The merged tree was compared on MartyPC's `os8088_xt_vga_144` against the
+base, gesture by gesture on the Drivers and Theme pages: the same pixels,
+but for PCI Ethernet's memory figure, which the same pass moved (§125.5).
+
+### 135.13 Testing
+
+The rows the plan names, and the QA pass of the plan's final section. The
+compact face's rows (`dispcp`, `cpnames`, `cplistrow`, `cpup`, `cppromise`,
+`btnall`, `cfgtrip`, ...) must stay green on CGA, Hercules and EGA, where it
+is still the only face.
+
+**Wave 1 (S1-S4) reaches**, and names for the final pass (none was run
+during the wave, by the owner's rule): every Control Panel row - `dispcp`,
+`cpnames`, `cplistrow`, `cpup`, `cppromise`, `btnall`, `cfgtrip`, and every
+row that opens the panel on a VGA or VESA desktop, which now opens WIDE:
+the VESA rows that drive the Display page (`vesacp`, `vesa`, `vesa8`,
+`vesashut`, `vesapref`), the driver-page rows (`ethcfg` and the RAM disk's,
+hard disk's and PicoMEM's panel rows), `colorpresets_qemu` (Customize...),
+and the kern_mega rows that open the panel. **A row that clicks the compact
+panel's coordinates on VGA will miss on the wide face**: such a row either
+reads the window's origin and `cp_origin`'s (`tools/os88geom.py`) or is
+pinned to the compact face by an image without `CPWIDE.DRV` (deleting it
+opens compact, §135.2) - which the QA pass decides per row. Host gates the
+wave changed: `btnrules` (`tests/btnsites.txt`: `cpwkit.inc`'s button),
+`stkbalance`, `ovlchk`, `pins` (`tests/pins.txt`: the asset claim),
+`moddrop` (MOD_CPW's drop is `cp_wclose`'s).
+
+**What the final pass decided, per row** (2026-11-23). A row that drives a
+compact page's LOGIC on a VGA or VESA desktop is PINNED to the compact face
+by `tests/cpface.py`: before the first open it writes 0 over the first byte
+of `mod_f_cpw` - the kernel's own mark that `CPWIDE.DRV` was refused (135.2)
+- so the open takes the compact face without a lookup, as a machine whose
+system disk has no `CPWIDE.DRV` does after its first open; no image changed
+and no kernel byte spent. The wide face
+hosts the very same page code (135.3), so a pinned row still tests the page
+it was written for. Pinned: `hmadrv`, `heaphi`, `rdxms`, `ethcfg`,
+`vesakbd`, `vesacp`, and `colorpresets` (whose desktop sample sits under a
+wide frame moved aside) - and, found after the pass (2026-11-26), the rows
+whose own legs boot the 360KB disk (no `CPWIDE.DRV`) but whose kern_mega
+ports boot `mega.img` on Bochs' VGA and opened wide: `rdpreserve`,
+`kbdlayouttext`, `rdcz`/`rdboot`/`fpgop` (through `rdcz.ramdisk_page`),
+`rdup`, `rdmove`, `drvcall`, `drvmove`, `dtfield`, `dtwrite`, `lzdrv`,
+`hdsize` (and `hdmap` through it), `instdeep` (and `bigvol` through it),
+`hddcp`, `hdnoclaim`, `sndmove` and `wirezone`. The same pass found a second, separate miss in the driver-page
+rows: since the Keyboard page joined the statics, a machine that shows all
+nine (VGA, the Display row not hidden) puts the first DRIVER page below the
+eight rows a scrolling list shows (31.1.5), so a click at ordinal
+`[cp_nst]` lands on the arrows. `tests/cpface.py`'s `select` and
+`scroll_to` reach a list ordinal through the arrows, each step confirmed off
+`[cp_sel]`/`[cp_ltop]`, and every driver-page row uses them (`ethcfg`,
+`rdxms`, `cpnames` among them). **`cpwide`** (`tests/cpwide.py`, soak, QEMU) is the
+row that drives the WIDE face: it opens at 618x408 on 640x480, the page list
+selects Drivers, Theme, Display and Dock (each click answered by `cp_sel`,
+which is also the row's check that its mirror of `cpw_lay` still matches the
+build), the Drivers page redrawn after Theme and after Display is pixel for
+pixel the one drawn first (QA-3, 135.5.1), and the hosted Dock page's Left
+makes the next open compact while the compact Dock page's Bottom makes the
+one after it wide again (QA-1, step 4 above).
+
+Looked at on the glass, QEMU (wave 1): VGA 640×480 opens wide at 616×408
+(every hosted page drawn; the list, header and status line; the Keyboard
+page's radio and typed text through the gate; Theme → Color repainting the
+world; the catalog's tabs and scroll bar; a driver loaded on the hosted
+list updating the status line); VESA 1024×768 opens at 760×520, and Set
+Primary back to the VGA keeps the open panel drawn on the smaller desktop;
+CGA opens compact and a hosted-code refactor (the Drivers page's toggle)
+behaves as before; a VGA system disk without `CPWIDE.DRV` opens compact
+silently. Not looked at: Hercules and EGA (compact by the predicate), the
+two VESA sizes between, and any real-hardware or MartyPC timing.
+
+## 136. INPUTCHK — Input Check, a keyboard and mouse diagnostic (`apps/inputchk/`)
 
 *A port of upstream's MOUSECHK (Mouse Check, jggonz/os8088 PR 340, its §126
 there; its plan and diary are that PR's docs/plans/MOUSECHK-PLAN.md and
-docs/HOW-MOUSECHK-WAS-BUILT.md), with the KEYBOARD added (§129.11) and an
-AUTOMATIC RUN for a debug disk (§129.12, §127.5). This fork's record:
+docs/HOW-MOUSECHK-WAS-BUILT.md), with the KEYBOARD added (§136.11) and an
+AUTOMATIC RUN for a debug disk (§136.12, §127.5). This fork's record:
 docs/plans/INPUTCHK-PLAN.md.*
 
 `INPUTCHK.O88` opens one window, *Input Check*, that shows every auto-detected
@@ -252540,15 +261955,15 @@ the keyboard's BIOS state, vectors, IRQ 1 and its controller, COM1 to COM4
 serial mice, the PS/2 auxiliary port, the VMware absolute pointer, the USB
 mouse driver and the keyboard mouse - with a lamp per section and one plain
 verdict at the top. On a button it **runs the PS/2 handshake again by itself,
-with a trace**, and on K it **checks the keyboard controller** (§129.11.2).
+with a trace**, and on K it **checks the keyboard controller** (§136.11.2).
 It is §9.4.6's `MOUDIAG=1` and the `KBDDIAG=1` knob's question as a shipped
 package: a knob kernel needs somebody to build it and send a disk, and the
 person whose keyboard or mouse is not found has the disk they have. Label
 prefix `mc_` for the shell and `au_`, `sum_`, `kb_`, `ser_`, `p2_`, `oth_`
 for the sections. It runs on kern_big, kern_emu and kern_mega, from the
 keyboard alone, and **it changes no kernel byte**; it DECODES only on the
-kernel it was built against (§129.4), which is kern_big - a copy carried to
-another kernel runs and shows raw hex (§129.14).
+kernel it was built against (§136.4), which is kern_big - a copy carried to
+another kernel runs and shows raw hex (§136.14).
 
 **Why the keyboard is in the same program** (the owner, 2026-11-17). The
 field report that started it is one STPC board whose PS/2 MOUSE is found only
@@ -252559,20 +261974,20 @@ the one thing os8088 does to that controller that the BIOS, DOS and Windows do
 not, so the evidence for both symptoms is the same controller's, read in one
 report.
 
-### 129.1 What it shows (the section list)
+### 136.1 What it shows (the section list)
 
 One scrolling list, in this order, each section a heading with a lamp and then
 label/value rows:
 
 | section | contract | owner | what |
 |---|---|---|---|
-| Automatic report | §129.12 | auto | only when started with `AUTO`: the run's stage, the file it wrote |
-| Summary | §129.5 | other | which pointer the kernel is using, its live position and buttons, the kernel and CPU and adapter, and **one verdict line** |
-| Keyboard | §129.11 | kbd | keys the BIOS stored and keys that reached the window, the BIOS keyboard bytes, the three vectors, IRQ 1, port 64h, what the boot's probe did, and the controller check's results |
-| Serial mice | §129.6 | serial | per COM port: the UART, the kernel's identify burst and contest, the hot-plug poller, live line status |
-| PS/2 | §129.7 | ps2 | the boot record: how far §9.9.1's handshake got, the device ID, the 8042 command byte as the BIOS left it, the BIOS's own opinion, §9.9.6's decision table |
-| PS/2 probe | §129.8 | ps2 | after *Probe PS/2*, the handshake's trace, step by step |
-| Other pointers | §129.9 | other | VMware absolute, USB, the keyboard mouse |
+| Automatic report | §136.12 | auto | only when started with `AUTO`: the run's stage, the file it wrote |
+| Summary | §136.5 | other | which pointer the kernel is using, its live position and buttons, the kernel and CPU and adapter, and **one verdict line** |
+| Keyboard | §136.11 | kbd | keys the BIOS stored and keys that reached the window, the BIOS keyboard bytes, the three vectors, IRQ 1, port 64h, what the boot's probe did, and the controller check's results |
+| Serial mice | §136.6 | serial | per COM port: the UART, the kernel's identify burst and contest, the hot-plug poller, live line status |
+| PS/2 | §136.7 | ps2 | the boot record: how far §9.9.1's handshake got, the device ID, the 8042 command byte as the BIOS left it, the BIOS's own opinion, §9.9.6's decision table |
+| PS/2 probe | §136.8 | ps2 | after *Probe PS/2*, the handshake's trace, step by step |
+| Other pointers | §136.9 | other | VMware absolute, USB, the keyboard mouse |
 
 A lamp is one of five (`LP_*`): **Info** (a blue arrow), **OK** (a green tick),
 **Warning** (brown checks), **Problem** (red, solid), **Not applicable** (grey,
@@ -252583,9 +261998,9 @@ rounds to black. A section's lamp is the worst its rows raise (`mc_lamp`).
 *Pinned and shipped (wave 1): the list, the lamps, the order and the stub
 sections. Each section's content is its own subsection's.*
 
-### 129.2 The window, the row model, drawing and refresh
+### 136.2 The window, the row model, drawing and refresh
 
-#### 129.2.1 The row API: the contract between the shell and a section
+#### 136.2.1 The row API: the contract between the shell and a section
 
 A section is a pair of procs in its own `.inc` - `xx_init`, called once at
 open, and `xx_rows`, called on **every rebuild** (at open, about every half
@@ -252627,7 +262042,7 @@ records; a section that overflows loses its tail and the last row shown says
 `(list full - more rows not shown)`. Lamp numbers: `LP_INFO` 0, `LP_OK` 1,
 `LP_WARN` 2, `LP_BAD` 3, `LP_NA` 4.
 
-#### 129.2.2 The rows being built
+#### 136.2.2 The rows being built
 
 `mc_buf` is a packed run of records, `kind` (0 heading, 1 row, 2 line), `lamp`
 (a heading's), then the NUL-terminated text; `mc_roff[i]` is record *i*'s
@@ -252635,7 +262050,7 @@ offset. A rebuild writes it from nothing, so a section is a pure function from
 the machine's state to rows with no screen state of its own. Nothing in
 `rows.inc` draws.
 
-#### 129.2.3 The rows shown, and what a refresh redraws
+#### 136.2.3 The rows shown, and what a refresh redraws
 
 The shell keeps **two frames**: the rows being built, and the rows shown. The
 shown frame is one 16-bit hash per screen line, `mc_shown[k]`, of the kind,
@@ -252663,17 +262078,17 @@ because a title-bar drag replays the window and never calls `W_PAINT`
 (§11.96.12.0). The window's preferred size is 626x436 on a VGA, 712x330 on a
 Hercules and 632x300 on a CGA. The scroll bar is the standard one (§13.10).
 
-#### 129.2.4 Refresh
+#### 136.2.4 Refresh
 
 A one-shot window timer (§13.9, `OSAPI_WM_TIMER`, **9 ticks**, about 0.5 s) that
 `mc_tick` re-arms before it does anything else - never a spin, never a worker.
 The tick rebuilds, arms the clip (the timer dispatch does not), and draws the
 diff. With the About card up the list is rebuilt and not drawn: the card is
 opaque over it and its dismissal repaints. `kern_small` answers the timer slot
-CF = 1 and carries no body; **the package is not shipped there** (§129.12), and
+CF = 1 and carries no body; **the package is not shipped there** (§136.12), and
 on a build that did have no timer the Refresh button is the only refresh.
 
-### 129.3 Controls, the keyboard, the report and Copy
+### 136.3 Controls, the keyboard, the report and Copy
 
 Five buttons, the standard control (§20.5.1.3), in one record, and one key with no button:
 
@@ -252683,7 +262098,7 @@ Five buttons, the standard control (§20.5.1.3), in one record, and one key with
 | Probe PS/2 | P | `p2_probe`, then a rebuild. **Greyed** (§47) when `p2_canprobe` answers CF = 1, and a press or the key then toasts its reason |
 | Save Report | S | the standard **Save dialog** (§38) with `INPUTCHK.TXT` in the name box |
 | Copy | C | the same text on the clipboard (§55) |
-| (no button) | K | `kb_check`, the keyboard controller check (§129.11.2), then a rebuild |
+| (no button) | K | `kb_check`, the keyboard controller check (§136.11.2), then a rebuild |
 | Quit | Q or Esc | closes |
 
 **The keys are chosen for the machine this package is FOR**, the one whose
@@ -252717,13 +262132,13 @@ standard card; any key takes it down.
 
 **The report** is the list as text: a head (`Input Check report (keyboard and
 mouse), os8088 package build N`, the date from the clock, and the kernel's `'ID'` words with
-whether they matched, §129.4), then for every section a blank line and
+whether they matched, §136.4), then for every section a blank line and
 `[INFO|OK|WARN|PROBLEM|N/A] Heading`, then its rows indented two spaces, each
 line ending CR LF. It is composed from a rebuild made at that moment, into a
 transient claim of `nrows * 70 + 512` bytes, rounded up to a KB
 (`OSAPI_MEM_P`, `MEMP_CLAIM`: 512-aligned, because `int 13h` writes out of
 it). `mc_writerep` composes, writes and frees in one call, for Save Report and
-for §129.12's two writes alike.
+for §136.12's two writes alike.
 
 **Where Save Report writes (decided by the foundation).** SYSCHECK writes to the
 root of the volume it checks and asks nothing; here the question is real,
@@ -252738,7 +262153,7 @@ report, writes it with `OSAPI_FILE_WRITE` on the folder the dialog left the volu
 on, toasts `Saved <name>`, `Save failed` or `Out of memory`, and repaints. A refusal (a dialog
 already up) is silently nothing. *Copy* needs no destination.
 
-### 129.4 Reading the kernel: the §57.3 exception and the build check
+### 136.4 Reading the kernel: the §57.3 exception and the build check
 
 **INPUTCHK is the one shipped package that reads the debug registry** (owner
 decision O1, 2026-11-05; §57.3 rule 1 names it). It reads three tags: `'MO'`
@@ -252774,31 +262189,31 @@ Carried to kern_mega it opens, finds `[mc_kok]` = 0, says so and shows raw hex
 rather than the kernel, is the same there.
 
 **Any change to the `'MO'` block changes INPUTCHK in the same commit**, and
-`tests/unit/t_inputchk.py` (the row `inputchk`, in soak until the tier lock admits it, §129.10) is what enforces it: it
+`tests/unit/t_inputchk.py` (the row `inputchk`, in soak until the tier lock admits it, §136.10) is what enforces it: it
 holds every constant in `moblk.inc` to the kernel's real label distances from
 `build/kernel.map` (and `build/megak/kernel.map` when `make mega` has built
 it), reads the descriptor's four words off the image, and checks the generated
 fingerprint against the lengths worked out from the map by hand.
 
-### 129.5 The Summary section and its verdict
+### 136.5 The Summary section and its verdict
 
 `apps/inputchk/summary.inc` (`sum_init`, `sum_rows`). The top section, lamp
 Info raised by its verdict. It names what is happening; the detail is the
 sections below it. `sum_snap` reads the kernel's `'MO'` block (§9.4.2-§9.4.4)
 once per rebuild into statics (`sum_ok`, `sum_seen`, `sum_port`, `sum_p2`,
-`sum_st`, `sum_x`, `sum_y`, `sum_btn`, `sum_cpu`) that §129.9's section reads
+`sum_st`, `sum_x`, `sum_y`, `sum_btn`, `sum_cpu`) that §136.9's section reads
 too: `sum_rows` runs first, so the two cannot disagree.
 
 | row | value |
 |---|---|
 | Pointer in use | by `[mou_port]` when `[mou_seen]`: 0 `COM1 serial mouse`, 2 `COM2 serial mouse`, 4 `PS/2 mouse`, 6 `VMware absolute pointer`, 8 `USB mouse (USBMOUSE.DRV)` (§9.12: `MOU_FEEDROW`, the row a `DRVC_POINT` driver's `OSAPI_MOUSE_FEED` settles); any other row `unknown source (row not recognised)`; not seen, a live PS/2 mouse (`[mou_p2]` with `[mou_p2st]` = 9) `PS/2 mouse found; no movement seen yet`, else a serial port that answered `mouse_init`'s identify window like a mouse (`[mou_ident]`, per port, §9.4.1; COM1 named first) `COM1 mouse found; no movement seen yet` (or `COM2`), else `none yet - the keyboard mouse is on` |
-| Position | the cursor words (§9.4.3), `x N  y N  buttons LR` with `-` for a button up. **It is the live row**: moving the mouse changes this row and no other, which is how §129.2.3's diff redraw is seen working |
-| Kernel | `kern_mega` when `OSAPI_CPU_INFO` says `CPU_F_PM`; else `kern_big` when the `'ID'` words match ([mc_kok], §129.4), because the recipe makes this package against kern_big's own map; else `another real-mode build (not decoded)`. **No slot and no registry block names the kernel**: the `'ID'` match is the only discriminator, so kern_emu, kern_small, a knob build and another release all read the same. The `CPU_F_PM` test is display only and is registered in `tests/megapkg.txt` |
-| Kernel id | the three `'ID'` words (§57.6) and `matches this package` or `differs: raw` ([mc_kok], §129.4) |
+| Position | the cursor words (§9.4.3), `x N  y N  buttons LR` with `-` for a button up. **It is the live row**: moving the mouse changes this row and no other, which is how §136.2.3's diff redraw is seen working |
+| Kernel | `kern_mega` when `OSAPI_CPU_INFO` says `CPU_F_PM`; else `kern_big` when the `'ID'` words match ([mc_kok], §136.4), because the recipe makes this package against kern_big's own map; else `another real-mode build (not decoded)`. **No slot and no registry block names the kernel**: the `'ID'` match is the only discriminator, so kern_emu, kern_small, a knob build and another release all read the same. The `CPU_F_PM` test is display only and is registered in `tests/megapkg.txt` |
+| Kernel id | the three `'ID'` words (§57.6) and `matches this package` or `differs: raw` ([mc_kok], §136.4) |
 | CPU | `8086/8088`, `80286` or `80386 or later` (`OSAPI_CPU_INFO`), `, protected mode` on `CPU_F_PM` |
 | Display | `OSAPI_VIDEO`: adapter name, width x height, bits a pixel |
 
-**[mc_kok] = 0 decodes nothing** (§129.4, owner decision O1). The pointer row
+**[mc_kok] = 0 decodes nothing** (§136.4, owner decision O1). The pointer row
 becomes `raw: port 04 seen 01 p2 01 st 09` (the four bytes, hex), the position
 row says `unknown`, and the verdict says so. A kernel that publishes no `'MO'`
 block (`mc_dbgfind` fails) says `unknown (no mouse record)`.
@@ -252819,13 +262234,13 @@ gate asserts on them), with the lamp it raises:
 image, which is writable). Seen: QEMU, kern_big, the default serial mouse and
 `MOUSEPORT=ps2`; not seen: the other verdicts and an 8088.*
 
-### 129.6 Serial mice
+### 136.6 Serial mice
 
 `apps/inputchk/serial.inc` (`ser_init`, `ser_rows`). Everything here is read:
 the kernel's `'MO'` block (§9.4.2, offsets in `moblk.inc`, decoded only while
 `[mc_kok]`), the BIOS's COM table, and each probed UART's MCR, MSR and, where
-§129.6.1 allows it, IIR. It owns **no bss** (its state is statics in the
-image) and costs 2,557 bytes of image (§129.6.2).
+§136.6.1 allows it, IIR. It owns **no bss** (its state is statics in the
+image) and costs 2,557 bytes of image (§136.6.2).
 
 **Rows.** Four rows, `COM1` to `COM4 (BIOS)`, give the base the BIOS data area
 (0040:0000, reached through an `OSAPI_SEG` `SEG_WIN` window so it is also legal
@@ -252843,7 +262258,7 @@ UART:
 | Answered as a mouse | `mou_ident` | §9.4.1's rules 1-4 |
 | Clean packets | `mou_run`, `mou_need` | the contest's run against what a port must manage (§9.5) |
 | MSR, MCR | the UART | live, flags named: `DCD RI DSR CTS` (pins in), `AFE LOOP OUT2 OUT1 RTS DTR` (pins out) |
-| IIR | the UART | live: the pending cause, or *not read: a serial link is open* (§129.6.1) |
+| IIR | the UART | live: the pending cause, or *not read: a serial link is open* (§136.6.1) |
 
 Then plain-language verdict lines, §9.4.6's table turned into words: nothing
 answered the reset (no mouse, or it is unpowered: a serial mouse takes its
@@ -252872,12 +262287,12 @@ cross-wired card or an unpowered mouse, BAD for the unread byte. When another
 pointer won the section stays INFO: the ports are reported, not judged (a
 loser's IER is 0 after `mou_lockon`, so its IIR can show no unread byte).
 
-**`[mc_kok]` = 0** (§129.4): the layout cannot be decoded, so the section
+**`[mc_kok]` = 0** (§136.4): the layout cannot be decoded, so the section
 shows the BIOS table (no kernel column), says so, and dumps the 34 bytes the
 `MO` block's span pointer names as hex. It reads no UART and asks no lease.
 If the kernel publishes no `MO` block at all, it says that.
 
-#### 129.6.1 Which UART registers it reads, and why not LSR
+#### 136.6.1 Which UART registers it reads, and why not LSR
 
 It **never reads RBR** (that takes a byte from the ISR) and **never writes**
 a UART register. Of the rest, each read was weighed against who else's
@@ -252915,7 +262330,7 @@ evidence lives in that register:
   settled winner alone, which can never be leased (§115.1), and every other
   port says *not read: a serial link is open*.
 
-#### 129.6.2 Cost
+#### 136.6.2 Cost
 
 2,557 bytes of image (1,186 code, 1,371 strings and statics), 0 bss, against
 the 2 KB section budget: 509 over. The verifier took it from 2,717 by removing
@@ -252925,7 +262340,7 @@ the two-line `[mc_kok]` = 0 notice into one, and dropping the IRQ rows' "(the
 its line. The rest is the verdict text, which is what the section is for; 2 KB
 would cost diagnostics rather than repetition, so it stands over budget.
 
-### 129.7 PS/2: the boot record
+### 136.7 PS/2: the boot record
 
 *Shipped in wave 2 (`apps/inputchk/ps2.inc`, owner `ps2`). Seen on QEMU's
 i8042 with the kernel's PS/2 mouse live (`make test MOUSEPORT=ps2`).*
@@ -252939,7 +262354,7 @@ is read on `CPU_8086`** (`OSAPI_CPU_INFO`), where there is no 8042 and 64h is
 not decoded (§9.9.2). There the section is one row, *Controller: none on an
 8088*, with the Not-applicable lamp.
 
-#### 129.7.1 The rows
+#### 136.7.1 The rows
 
 | row | from | what it says |
 |---|---|---|
@@ -252960,13 +262375,13 @@ kern_mega the window is a data selector (§50.6.11), so the same code reads the
 same bytes there. Paragraph 0 is deliberately not asked for, being the null
 selector under protected mode.
 
-#### 129.7.2 `[mou_p2cmdr]`, and decoding only a known kernel
+#### 136.7.2 `[mou_p2cmdr]`, and decoding only a known kernel
 
 The span §9.4.4 publishes ends with `[mou_p2cmd0]`, and that byte is the
 **doctored** one: bit 4 cleared and **bit 5 forced set** for `mou_p2_off`'s
 sake (§9.9.7). Its bit 5 says nothing about the machine. The raw byte is
 `[mou_p2cmdr]`, declared one byte past the span, outside the part §9.4.4 pins.
-INPUTCHK reads it at span + 7 **only when `[mc_kok]` = 1** (§129.4): the
+INPUTCHK reads it at span + 7 **only when `[mc_kok]` = 1** (§136.4): the
 fingerprint says this is the exact kernel the package was made with, and in
 that kernel `mou_p2cmdr` follows `mou_p2cmd0` (kernel/mouse.inc declares it
 unconditionally on every build). On any other kernel the section is one row,
@@ -252979,7 +262394,7 @@ step 7 the ID was never banked and its row is not shown either. A row that
 shows a zero the kernel never wrote would be the one thing a diagnostic may not
 do.
 
-#### 129.7.3 The verdict
+#### 136.7.3 The verdict
 
 One line, and the section's lamp, from `[mou_p2st]` and `[mou_p2]`:
 
@@ -253002,7 +262417,7 @@ BIOS saw one at POST: report it.`, and the Problem lamp. The BIOS found a
 pointing device and the kernel did not, which is a kernel defect on that
 machine and exactly what the reporter's Advantech SBC looks like from here.
 
-### 129.8 PS/2: the live probe
+### 136.8 PS/2: the live probe
 
 *Shipped in wave 2 (`apps/inputchk/probe.inc`, owner `ps2`; owner decision O2).
 Seen on QEMU's i8042 on a private `NOPS2=1` tree.*
@@ -253013,7 +262428,7 @@ roads §9.9.1 did not take, and records a **trace**: per step, the command, the
 waited for one that never came. The trace appears under the boot record in the
 same section and is in the report and on the clipboard with everything else.
 
-#### 129.8.1 What it refuses, and why
+#### 136.8.1 What it refuses, and why
 
 `p2_canprobe` answers CF = 1 with a reason (toasted on a press, and the button
 greyed, §47):
@@ -253045,9 +262460,9 @@ leaves protected mode by a triple fault rather than through the 8042, so it
 writes nothing to 64h; on a BIOS that re-initialises the 8259 on that path,
 `mega_kdrain` may take a reply out from under one step, which shows on the
 trace as `none` and changes nothing the restore depends on. What kern_mega
-does not get is the BIOS leg (§129.8.4).
+does not get is the BIOS leg (§136.8.4).
 
-#### 129.8.2 The legs, in order, and why that order
+#### 136.8.2 The legs, in order, and why that order
 
 The discipline is the kernel's, step for step:
 
@@ -253120,7 +262535,7 @@ aux side, status bit 5 is the transmit time-out instead, and an `a` there is
 that flag. QEMU's controller marks nothing on its own replies, so its trace
 carries no `a`.
 
-#### 129.8.3 What the trace looks like, and how to read a field report
+#### 136.8.3 What the trace looks like, and how to read a field report
 
 QEMU's i8042 on a private `NOPS2=1` tree, so the kernel never touched the
 controller, after a probe and then the BIOS leg, as the report writes the
@@ -253222,7 +262637,7 @@ kernel's road stops here), then the first leg with `a device, ID`, then the
 `k` marks. A kernel fix for that machine is the difference between leg 1 and
 that leg.
 
-#### 129.8.4 The BIOS leg (opt-in)
+#### 136.8.4 The BIOS leg (opt-in)
 
 For ten seconds after a probe finishes, a line offers it and a second press
 of *Probe PS/2* runs **leg 6, the BIOS's own `int 15h` AX=C2xx interface**,
@@ -253273,7 +262688,7 @@ It is **not offered on kern_mega** (`CPU_F_PM`): a BIOS call there is
 reflected, on a 286 through a CPU reset, and the BIOS's IRQ12 handler would run
 reflected too, so the answer would not be about the same machine.
 
-#### 129.8.5 Cost and limits
+#### 136.8.5 Cost and limits
 
 **Measured on the build of 2026-11-05** (`ps2.inc` and `probe.inc` against the
 foundation's stubs): **4,769 bytes of image** in the two files (code 2,612,
@@ -253311,7 +262726,7 @@ a `none` - and the restore line still says whether the controller came back.
 Nothing in a package can hold the scheduler off for a probe whose waits need
 the tick.
 
-### 129.9 VMware absolute, USB, the keyboard mouse
+### 136.9 VMware absolute, USB, the keyboard mouse
 
 `apps/inputchk/other.inc` (`oth_init`, `oth_rows`): three sections and, while
 no pointer has worked, a fourth. **Read-only, and no port I/O at all.** The
@@ -253331,7 +262746,7 @@ gate, §9.11.2). While it is not in use, two lines: `kern_emu only: Control
 Panel > Drivers > Absolute mouse.` (the row's title, `kernel/driver.inc`), then
 `This kernel is not kern_emu.` when that is a fact - `CPU_F_PM` (kern_mega has
 no `KERN_EMU` arm, `kernel/kernel.asm` refuses the pair) or an `'ID'` match
-(§129.5's Kernel row) - and otherwise `Nothing this package can read names
+(§136.5's Kernel row) - and otherwise `Nothing this package can read names
 this kernel.` `VMMOUSE.DRV` is `DRVC_OVL` with no class, so `OSAPI_DRV_CLASSK`
 cannot see it. **`SYSTEM.CFG` bit 5 is in no slot and no published block**;
 the FILE holds it (its `DW` record, §51.5, which SYSCHECK's `sc_p_cfg` reads),
@@ -253369,11 +262784,11 @@ PS/2 mouse a PS/2 port, then *Probe PS/2*.
 *Shipped (wave 2): `other.inc`, 1.3 KB of image. With `summary.inc` 2.8 KB
 against the 2.5 KB budget, the overshoot being the explanatory strings.*
 
-### 129.10 The gate
+### 136.10 The gate
 
 **The row `inputchk`** (`tests/unit/t_inputchk.py`, registered in soak: a new fast row is the owner's to admit, tests/tierlock.txt) holds `moblk.inc` to
 the kernel's map exactly as upstream's `t_mousechk` does, and adds the two
-bytes the keyboard section reads PAST the published span (§129.11.1):
+bytes the keyboard section reads PAST the published span (§136.11.1):
 `mou_p2cmdr` one past it, and on kern_big `mou_p2m1` at `KBO_P2M1` (12).
 
 **Upstream's soak row is not ported yet.** `tests/mousechk.py` (soak row
@@ -253384,14 +262799,14 @@ floppy. Until then the evidence for this section is the QEMU boot recorded in
 docs/plans/INPUTCHK-PLAN.md: the automatic run on `debug-input.img`, both
 writes, the controller check's rows and keystrokes counted.
 
-### 129.11 The keyboard (`apps/inputchk/kbd.inc`)
+### 136.11 The keyboard (`apps/inputchk/kbd.inc`)
 
 The 8042's other half. Everything below is about the controller and the
 keyboard behind it, and the section is between the Summary and the serial
 mice, because on the board this was written for the keyboard is the device
 that fails.
 
-#### 129.11.1 The passive half: what every refresh reads
+#### 136.11.1 The passive half: what every refresh reads
 
 `kb_sample` runs once at open and on every refresh tick (`mc_tick`, before the
 rebuild), so its counters cover the whole time the window has been up. It
@@ -253401,18 +262816,18 @@ writes no keyboard port.
 |---|---|---|
 | Keys the BIOS stored | the BIOS buffer's TAIL (40:1C), counted in keys since open, wrap-safe against 40:80/40:82; and changes of 40:17 (shift keys never enter the buffer) | whether the ROM's int 09h is turning IRQ 1s into keys AT ALL, whoever reads them afterwards - the keyboard mouse (§9.6) takes the arrows before any window does, and they still count |
 | Keys reaching here | the window's own `ONKEY` count | the ROM stored them and the system delivered them |
-| After the check | both counts again, from §129.11.2 on | whether the keyboard survived the check |
+| After the check | both counts again, from §136.11.2 on | whether the keyboard survived the check |
 | BIOS buffer | head, tail and bounds | a buffer that is full or whose pointers are nonsense |
 | Shift flags 17/18 | 40:17, 40:18, the toggles by name | whether Num/Caps/Scroll Lock reached the BIOS |
 | KB flag 2 (97) | 40:97 | the LED handshake: the LED bits, ACK and RESEND received, an LED update in flight and **bit 7, the ROM's own keyboard transmit error** - a line of its own and a WARN lamp when set |
 | KB flag 3 (96) | 40:96 | bit 4, whether the ROM read a 101-key keyboard's ID at POST |
-| int 09h, int 15h, int 16h | the IVT, classified by segment as int 74h is (§129.7) | who owns the keyboard path; and **Kernel's key hook**: int 15h AH=4Fh where the kernel's `kbm_i15` is in that chain (the ROM reads 60h alone), int 09h where `kbm_isr` peeks 60h first (§9.7.2) |
+| int 09h, int 15h, int 16h | the IVT, classified by segment as int 74h is (§136.7) | who owns the keyboard path; and **Kernel's key hook**: int 15h AH=4Fh where the kernel's `kbm_i15` is in that chain (the ROM reads 60h alone), int 09h where `kbm_isr` peeks 60h first (§9.7.2) |
 | IRQ 1 | the master 8259's mask, and how many looks found IRQ 1 REQUESTED (its IRR, read through OCW3) | **masked** is a PROBLEM lamp: no keystroke can be delivered |
 | Port 64h now | the status byte, bit by bit: Parity, Timeout, Aux, Keyboard-not-inhibited, command, system, IBF, OBF | a controller reporting errors or an inhibited keyboard |
 | Byte left waiting | the longest run of looks that found **a keyboard byte** (OBF set, AUX clear) still in the output buffer | three looks or more (about 1.5 s) is a PROBLEM: a byte nobody took, which is an IRQ 1 that is not being serviced. It is COUNTED, never read - reading 60h would take it |
 
 Then, only where the kernel is the build the package was made with
-(§129.4), **what the boot's own probe did** (§9.9.1):
+(§136.4), **what the boot's own probe did** (§9.9.1):
 
 - **Command byte at boot** - `[mou_p2cmdr]`, the BIOS's byte with only bit 4
   cleared, decoded as the keyboard reads it: IRQ 1 on or off (bit 0) and
@@ -253427,15 +262842,15 @@ Then, only where the kernel is the build the package was made with
 
 `mou_p2cmdr` and `mou_p2m1` are PAST the published span (§9.4.4): reading
 them is §57.3's exception stretched by two bytes, under the same
-fingerprint, and `t_inputchk` holds both offsets to the map (§129.10).
+fingerprint, and `t_inputchk` holds both offsets to the map (§136.10).
 
-#### 129.11.2 The active half: the controller check (`kb_check`)
+#### 136.11.2 The active half: the controller check (`kb_check`)
 
-On **K**, and once in the automatic run (§129.12), never by itself otherwise.
+On **K**, and once in the automatic run (§136.12), never by itself otherwise.
 It keeps the kernel's own discipline (§9.9.1), step for step:
 
 1. **IRQ 1 stays live for `P2X_KEYW` ticks first**, so the release of the
-   key that asked reaches int 09h rather than the flush (§129.8.2's reason).
+   key that asked reaches int 09h rather than the flush (§136.8.2's reason).
 2. **IRQ 1 and IRQ 12 masked** at the 8259s, the two bits banked and put back
    bit by bit at the end (`p2x_mset`).
 3. **A byte already waiting is TAKEN AND SHOWN** - 60h, and whose (64h bit
@@ -253469,7 +262884,7 @@ comparison, the output port, the interface test and the echo.
 **The section's verdict** is the worst its rows raised, and its last line says
 whether any keystroke has reached the BIOS since the window opened.
 
-### 129.12 The automatic run (`apps/inputchk/auto.inc`)
+### 136.12 The automatic run (`apps/inputchk/auto.inc`)
 
 **Started from a link whose parameter is `AUTO`** (§26.10.7, any case),
 Input Check runs a fixed script with nobody needing to drive it. The input
@@ -253481,7 +262896,7 @@ the entry proc's FIRST call, because `OSAPI_ARG_TEXT` is valid there only.
 |---|---|---|
 | 1 | `AU_T1` ticks (about 20 s) of sampling | *PRESS SOME KEYS NOW*, and a countdown |
 | 2 | the report written to **`INPUTnnA.TXT`**, the first `nn` (01-99) with no A file of that name in the instance's folder - the root of the disk it was started from; existence is asked with a zero-capacity `OSAPI_FILE_READ`, which answers from the directory entry alone. All 99 taken, the 99th is rewritten | *First report INPUTnnA.TXT* |
-| 3 | on the next tick: the controller check (§129.11.2) and, where `p2_canprobe` allows (the kernel found no PS/2 mouse), Probe PS/2 (§129.8) | *Controller check done* |
+| 3 | on the next tick: the controller check (§136.11.2) and, where `p2_canprobe` allows (the kernel found no PS/2 mouse), Probe PS/2 (§136.8) | *Controller check done* |
 | 4 | `AU_T2` ticks (about 10 s) more | *PRESS SOME KEYS AGAIN: did the keyboard survive it?* |
 | 5 | the report written to **`INPUTnnB.TXT`**, complete; a toast | *Final report*, and what to send |
 
@@ -253501,7 +262916,7 @@ or Esc. From stage 5 on it is the interactive program.
 **Writes failing are said, not hidden**: the row names the file and the
 `FERR_*`, with a PROBLEM lamp, and the final toast says *Save failed*.
 
-### 129.13 Cost
+### 136.13 Cost
 
 | | bytes |
 |---|---|
@@ -253509,28 +262924,28 @@ or Esc. From stage 5 on it is the interactive program.
 | `INPUTCHK.O88`, lz4 | 15,361 |
 | kernel | **0**: no file under `kernel/`, `boot/`, `drivers/` or `apps/os88api.inc` changes |
 
-The bss grew with the list (192 rows, 8,192 bytes of records, §129.14). It
+The bss grew with the list (192 rows, 8,192 bytes of records, §136.14). It
 ships on the four `debug-input` images only (§127.5).
 
-### 129.14 Limits, and what it deliberately does not do
+### 136.14 Limits, and what it deliberately does not do
 
 - **Only on the input debug disk** (§127.5). Not on a system disk, so not on
   kern_small's, kern_emu's or kern_mega's images; the package would run on all
   three (on kern_small without the half-second refresh, the Refresh button then
-  the only one), decoding none of their `'MO'` blocks (§129.4).
+  the only one), decoding none of their `'MO'` blocks (§136.4).
 - **It reads; it never writes, except in the probe and the controller check.**
-  Everything but §129.8 and §129.11.2 is a read of kernel memory, of the BIOS
+  Everything but §136.8 and §136.11.2 is a read of kernel memory, of the BIOS
   data area or of a port with no side effect (and the 8259's OCW3, which
-  selects which register a read returns). §129.8's rules are the PS/2 owner's,
-  and §129.11.2 keeps them.
-- **It cannot decode a kernel it was not made with** (§129.4): raw hex, and it
+  selects which register a read returns). §136.8's rules are the PS/2 owner's,
+  and §136.11.2 keeps them.
+- **It cannot decode a kernel it was not made with** (§136.4): raw hex, and it
   says so.
 - **A stale line is possible and bounded.** The hash that decides whether a line
-  redraws (§129.2.3) can collide, 1 in 65,534 per changed row; the next change
+  redraws (§136.2.3) can collide, 1 in 65,534 per changed row; the next change
   or Refresh repaints it.
 - **The list is bounded**: 192 rows (8,192 bytes of records), 60 characters a row. A section that needs
   more shortens its text, it does not grow the buffer.
 - **No saved settings, no network.** It shows the present and writes one file
-  when asked - or, started with `AUTO`, the one numbered file of §129.12.
+  when asked - or, started with `AUTO`, the one numbered file of §136.12.
 - **It does not fix anything.** Its job is the report that makes a kernel fix
   possible (upstream's docs/plans/INPUTCHK-PLAN.md (jggonz/os8088 PR 340), *Deferred*).

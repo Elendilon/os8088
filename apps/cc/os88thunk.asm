@@ -414,6 +414,27 @@ _os88_gfx_blit1:
     ret
 %endif
 
+; int os88_gfx_blit1_seg(unsigned seg,unsigned off,int stride,int x,int y,int w,int rows)
+; os88_gfx_blit1 with the band in a claim: ES:SI = seg:off, the rest as above.
+CC_GATE _os88_gfx_blit1_seg
+%ifdef CC_U__os88_gfx_blit1_seg
+_os88_gfx_blit1_seg:
+    push bp
+    mov bp, sp
+    mov es, [bp+4]                  ; ES:SI - THEIR segment
+    mov si, [bp+6]
+    mov di, [bp+8]                  ; the stride, parked until BP is free
+    mov ax, [bp+10]
+    mov bx, [bp+12]
+    mov cx, [bp+14]
+    mov dx, [bp+16]
+    mov bp, di                      ; BP = stride, as the slot wants
+    call OSAPI_GFX_BLIT1
+    sbb ax, ax                      ; CF -> 0 / -1
+    pop bp                          ; the CALLER's BP
+    ret
+%endif
+
 ; void os88_gfx_blit4(const void *pix,int stride,int x,int y,int w,int h)
 ; ES:SI = packed 4bpp pixels (two per byte, high nibble leftmost), BP =
 ; stride, AX/BX = x/y, CX/DX = w/h. Same BP dance as above.
@@ -698,6 +719,23 @@ _os88_wm_display:
     ret
 %endif
 
+; void os88_wm_dorigin(void *win, struct os88_pt *o) - BX = win; out AX/DX =
+; the origin of the display os88_wm_display() describes, virtual coordinates
+; (SPEC.md 39.16.4.3). OSAPI_WM_CONTENT's point convention, so the same body.
+CC_GATE _os88_wm_dorigin
+%ifdef CC_U__os88_wm_dorigin
+_os88_wm_dorigin:
+    push bp
+    mov bp, sp
+    mov bx, [bp+4]
+    call OSAPI_WM_DORIGIN
+    mov bx, [bp+6]
+    mov [bx], ax
+    mov [bx+2], dx
+    pop bp
+    ret
+%endif
+
 ; int os88_wm_damage(void *win, struct os88_rect *r) - from inside your own
 ; os88_paint(). Returns 1 = draw the WHOLE content, 0 = draw exactly r, which
 ; may be EMPTY (x1 > x2) meaning draw nothing. Requires os88_wm_ownbg(win, 1);
@@ -783,6 +821,27 @@ _os88_wm_minsize:
     mov cx, [bp+6]
     mov dx, [bp+8]
     call OSAPI_WM_MINSIZE
+    pop bp
+    ret
+%endif
+
+; void os88_wm_prefer(void *win, const int *table) - BX = win, SI = the
+; offset of a 12-byte table, three (w, h) pairs in VGA, Hercules, CGA order
+; (SPEC.md 11.100.1); 0 withdraws it. THE KERNEL KEEPS THE OFFSET and reads
+; the table through the window's segment at every landing, so the table must
+; be a STATIC that outlives the window - never an automatic, which is a
+; stack offset read through the package segment (SPEC.md 73.5). It registers
+; AND applies, and preserves the flags (os88api.inc).
+CC_GATE _os88_wm_prefer
+%ifdef CC_U__os88_wm_prefer
+_os88_wm_prefer:
+    push bp
+    mov bp, sp
+    push si
+    mov bx, [bp+4]
+    mov si, [bp+6]
+    call OSAPI_WM_PREFER
+    pop si
     pop bp
     ret
 %endif
@@ -1107,6 +1166,30 @@ _os88_fsx_caps:
 ; predicate each: already in a bracket, the file dialog is up, the caller is
 ; not task 0, or the ownership fence (the window must be a live instance of
 ; ours and the entry inside our image+bss).
+; int os88_fsx_pick(void *win, int want, int *kd) - the FULL-SCREEN TARGET
+; (SPEC.md 53.1.2.1): apps/os88fsxw.inc's fsxw_pick. `want` = the FSXM_* bits
+; the content can use. Answers what the target can set of them, 0 when no
+; display on the machine can; *kd = the target's VID_* kind in the low byte
+; and, in the HIGH byte, the display to hand os88_fsx_run() - pass
+; `flags | (kd & 0xFF00)`, which is 0 whenever the window's own display
+; answers (so kern_small, which refuses any display, is never handed one).
+; `kd` is an out-parameter and must be a static (SPEC.md 73.5).
+CC_GATE _os88_fsx_pick
+%ifdef CC_U__os88_fsx_pick
+_os88_fsx_pick:
+    push bp
+    mov bp, sp
+    mov bx, [bp+4]
+    mov dx, [bp+6]
+    call fsxw_pick                  ; AX = the target's modes, DL = its kind,
+    mov dh, ch                      ; CH = its display; CF = 1, AX = 0: none
+    mov bx, [bp+8]
+    mov [bx], dx
+    pop bp
+    ret
+%include "os88fsxw.inc"
+%endif
+
 CC_GATE _os88_fsx_run
 %ifdef CC_U__os88_fsx_run
 _os88_fsx_run:
@@ -1349,19 +1432,22 @@ _os88_key_down:
     ret
 %endif
 
-; void os88_key_map(unsigned char *map) - DS:DI = the caller's
+; int os88_key_map(unsigned char *map) - DS:DI = the caller's
 ; OS88_KEYMAP_BYTES (16); the kernel's whole key-state map copied in, bit
 ; (s & 7) of byte (s >> 3) set while make scancode s is held (SPEC.md 9.7.3).
 ; ONE crossing for every key a frame asks about, where os88_key_down is one
 ; EACH. The map must be a `static` - DS-relative, SPEC.md 73's first rule -
 ; and the call ARMS the map exactly as os88_key_down does: the first answer is
-; all up. The cell keeps every register, and the thunk owes none (73.3)
+; all up. Answers 0 = copied, -1 = REFUSED (kern_small, CF = 1): poll
+; os88_key_down there. The cell keeps every register, and the thunk owes none
+; (73.3)
 CC_GATE _os88_key_map
 %ifdef CC_U__os88_key_map
 _os88_key_map:
     mov bx, sp                      ; no frame: one argument
     mov di, [ss:bx+2]
     call OSAPI_KEY_MAP
+    sbb ax, ax                      ; CF -> -1 = refused, else 0
     ret
 %endif
 
@@ -2006,6 +2092,38 @@ _os88_file_goto_q_mark:
     ret
 %endif
 
+; int os88_file_place(int verb, struct os88_fplace *p, const char *name) -
+; OSAPI_FILE_PLACE (SPEC.md 19.12.8): AL = the verb, DX:CX = p's cluster (low,
+; high), BL = p's volume, SI = name (0 is fine: the door stages DS:SI for
+; every verb, and offset 0 is our own header). What the door answers in BL,
+; DX and CX goes back into p, so HERE, ARG and STAT fill it and the GOTO
+; forms leave it as it was. 0, or -1 with os88_ferr() = the FERR_* (1 off
+; kern_mega, which has no such door).
+CC_GATE _os88_file_place
+%ifdef CC_U__os88_file_place
+_os88_file_place:
+    push bp
+    mov bp, sp
+    mov di, [bp+6]
+    mov dx, [di]
+    mov cx, [di+2]
+    mov bl, [di+4]
+    mov si, [bp+8]
+    mov al, [bp+4]
+    call OSAPI_FILE_PLACE
+    jc .err
+    mov [di], dx
+    mov [di+2], cx
+    mov [di+4], bl
+    mov byte [di+5], 0
+    xor ax, ax                      ; CF = 0
+.err:
+    mov [cc_ferr], ax
+    sbb ax, ax                      ; CF -> 0 / -1
+    pop bp
+    ret
+%endif
+
 ; int os88_vol_sys(void) - BL = the volume this machine BOOTED from (SPEC.md
 ; 19.7): A: on a floppy machine, the installed partition on one that boots
 ; from its hard disk. No disk I/O and it cannot fail. BH is cleared here
@@ -2168,6 +2286,8 @@ CC_GATE _os88_mem_claim
 _os88_mem_claim:
     mov bx, sp                      ; no frame: one argument
     mov ax, [ss:bx+2]
+    cmp ax, 1024                    ; 1MB and more (or a negative int):
+    jae .no                         ; refused BEFORE the shift, which wraps
     mov cl, 6                       ; the KB in paragraphs, OSAPI_MEM_P's one
     shl ax, cl                      ; unit (SPEC.md 50.3.7): no head, the DISK
     mov bl, MEMP_CLAIM              ; class
@@ -2176,6 +2296,9 @@ _os88_mem_claim:
     not ax
     and ax, dx                      ; ...-> 0 = refused, and nothing was
                                     ; claimed; or the segment
+    ret
+.no:
+    xor ax, ax                      ; 0 = refused, nothing claimed
     ret
 %endif
 
@@ -2618,6 +2741,120 @@ _os88_fs_op:
     ret
 %endif
 
+; --- PageDesk's four (docs/PAGEDESK-SPEC.md 6.1, 14): the streaming file I/O,
+; the volume's medium and the kernel's refusal text ----------------------------
+
+; unsigned os88_file_read_seq(const char *name, unsigned seg, unsigned off,
+;                             unsigned cap, unsigned *cursor)
+; OSAPI_FILE_READ_SEQ (SPEC.md 18.4.8). SI = name, DX:BX = the buffer in a
+; claim of its own, CX = its capacity (a cluster multiple), ES:DI = the 16-byte
+; cursor, which is OURS (DS) here. Zero the cursor and set its dword at byte 12
+; to start or seek. The answer is the bytes delivered (a 16-bit count: cap is
+; a word), 0 at the end; os88_ferr() separates the end from a refusal, and the
+; small kernel's FERR_NAME is a refusal like any other.
+CC_GATE _os88_file_read_seq
+%ifdef CC_U__os88_file_read_seq
+_os88_file_read_seq:
+    push bp
+    mov bp, sp
+    mov si, [bp+4]
+    mov dx, [bp+6]
+    mov bx, [bp+8]
+    mov cx, [bp+10]
+    mov di, [bp+12]
+    push ds
+    pop es                          ; ES:DI - the cursor is ours
+    call OSAPI_FILE_READ_SEQ
+    sbb cx, cx                      ; -1 refused, 0 delivered
+    and cx, ax                      ; CX = the FERR_*, or 0
+    mov [cc_ferr], cx
+    sub ax, cx                      ; AX = the count, or 0 - os88_ferr() says why
+    pop bp
+    ret
+%endif
+
+; int os88_file_write_seq(const char *name, unsigned seg, unsigned off,
+;                         unsigned count, unsigned flags, unsigned *token)
+; OSAPI_FILE_WRITE_SEQ (SPEC.md 18.4.9). SI = name, ES:BX = the bytes in a
+; claim, CX = the count (a cluster multiple but the last), AL = WSEQF_*,
+; DI = the token. *token goes in (0 to start) and comes back for the next call.
+; 0 = written, -1 = see os88_ferr(). The file must exist.
+CC_GATE _os88_file_write_seq
+%ifdef CC_U__os88_file_write_seq
+_os88_file_write_seq:
+    push bp
+    mov bp, sp
+    mov si, [bp+4]
+    mov ax, [bp+6]
+    mov es, ax
+    mov bx, [bp+8]
+    mov cx, [bp+10]
+    mov ax, [bp+12]                 ; AL = the flags
+    mov di, [bp+14]
+    mov di, [di]                    ; the token
+    call OSAPI_FILE_WRITE_SEQ
+    jc .e
+    mov bx, [bp+14]
+    mov [bx], di                    ; the token for the next call
+    xor ax, ax
+    mov [cc_ferr], ax
+    pop bp
+    ret
+.e:
+    mov [cc_ferr], ax
+    mov ax, -1
+    pop bp
+    ret
+%endif
+
+; int os88_vol_kind(int vol) - OSAPI_VOL_KIND (SPEC.md 18.7.2). -1 = no such
+; volume, else AL | AH << 8: VK_REMOVABLE/VK_FIXED in the low byte,
+; VT_BIOS/VT_DRIVER/VT_FILE in the high one.
+CC_GATE _os88_vol_kind
+%ifdef CC_U__os88_vol_kind
+_os88_vol_kind:
+    mov bx, sp
+    mov ax, [ss:bx+2]
+    call OSAPI_VOL_KIND
+    jnc .k
+    mov ax, -1
+.k:
+    ret
+%endif
+
+; void os88_ferr_text(int ferr, char *dst, unsigned cap) - OSAPI_FERR_TEXT
+; (SPEC.md 18.4.11): the kernel's own wording for a FERR_*, copied into dst
+; (always NUL-terminated, cap counts the NUL) because the text lives in the
+; kernel's segment and a C pointer cannot name it.
+CC_GATE _os88_ferr_text
+%ifdef CC_U__os88_ferr_text
+_os88_ferr_text:
+    push bp
+    mov bp, sp
+    mov ax, [bp+4]
+    call OSAPI_FERR_TEXT            ; ES:SI = the kernel's text
+    mov di, [bp+6]
+    mov cx, [bp+8]
+    test cx, cx
+    jz .d
+    dec cx
+.l:
+    jcxz .z
+    mov al, [es:si]
+    test al, al
+    jz .z
+    mov [di], al
+    inc si
+    inc di
+    dec cx
+    jmp .l
+.z:
+    mov byte [di], 0
+.d:
+    pop bp
+    ret
+%endif
+
 ; =============================================================================
 ; THE RUNTIME'S OWN HELPERS
 ;
@@ -2921,6 +3158,12 @@ cc_nul: db 0
   %assign cc__ferr 1
 %endif
 %ifdef CC_U__os88_file_append
+  %assign cc__ferr 1
+%endif
+%ifdef CC_U__os88_file_read_seq
+  %assign cc__ferr 1
+%endif
+%ifdef CC_U__os88_file_write_seq
   %assign cc__ferr 1
 %endif
 %ifdef CC_U__os88_file_read_huge

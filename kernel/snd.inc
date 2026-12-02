@@ -523,7 +523,7 @@ snd_release_inst:
 ; extended-memory one were always called as an adjacent PAIR, in that order,
 ; at all three, and each separately converted the same DI into the same slot.
 ; One caller-side helper does the conversion once and tail-jumps into
-; xm_release_rec, which keeps its own entry for loader.inc's fourth caller.
+; xm_release_rec, reached by the same sweep for a reserved entry abort.
 ; The helper is in instance.inc because the record is instance.inc's and the
 ; pair is what SPEC.md 29.4 asks for, not something sound owns.
 
@@ -1069,12 +1069,13 @@ spk_off:
     mov [sch_rdiv], ax
     call sch_pit0
     popf
-    call spk_pcm_idle           ; ch2's ports and its ownership, one window
-.out:
-    ret
+    jmp spk_pcm_idle            ; ch2's ports and its ownership, one window -
+                                ; a TAIL, its `ret` ours (kernel size pass 21,
+                                ; -1: the `ret` here and .err's are one)
 .err:                           ; osapi_fsx_spk's refusals, AX = the code
     stc
-    ret
+.out:                           ; ...and nothing open: CF = 1 from the
+    ret                         ; `cmp`, as it always answered
 
 ; -----------------------------------------------------------------------------
 ; osapi_fsx_spk - slot 0x020D (SPEC.md 34.11.1): a THIN door. The kernel does

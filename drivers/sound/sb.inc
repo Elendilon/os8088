@@ -32,13 +32,13 @@
 ; looping (SPEC.md 34.5, binding). Single-cycle DSPs (< 2.00) re-arm DMA +
 ; 14h for the other half here; auto-init DSPs have nothing to re-arm.
 ;
-; DMA recipe (SPEC.md 34.5, binding): channel 1 only - never channel 2, the
-; floppy's. Mask 0Ah=05h; each 16-bit value is flip-flop clear via 0Ch then
-; two successive byte writes (lo, hi); page 3 -> 83h; mode 49h single /
-; 59h auto-init (memory->card reads); unmask 0Ah=01h. NOTHING is multiplied
-; by 2 - address doubling is a 16-bit-channel concept the XT does not have.
-; The double buffer is 2 x 2KB at SND_SEG:0 - wholly inside 8237 physical
-; page 3, page-crossing-safe by construction (SPEC.md 2.2).
+; DMA recipe (SPEC.md 34.5/34.5.8): channel 1, or ESS channel 3.
+; Never DMA 2 (floppy) or 0 (XT refresh). Mask 0Ah = channel | 4;
+; flip-flop clear via 0Ch before each low/high byte pair; address/count
+; ports = 2*channel / 2*channel+1; page port 83h / 82h for channel 1 / 3;
+; mode = 48h single / 58h auto-init plus channel (memory -> card);
+; unmask 0Ah = channel. Byte addresses are never doubled. Every cycle
+; stays within one physical 64KB page, guaranteed by the DMA allocator.
 ;
 ; The kernel owns stream pacing (SPEC.md 34.5): verb 0 spawns a TRANSIENT
 ; kernel task from the 12-slot pool that copies grant -> double-buffer
@@ -228,35 +228,49 @@ sbl_tc_out:
 ; in:       AL = byte; [sbl_base] set
 ; out:      CF = 1 the DSP never went ready (timeout)
 ; clobbers: nothing else (flags)
+;
+; The FIRST status read is taken alone: a DSP is ready at once nearly every
+; time (an XT's next write is tens of microseconds away), and then the poll
+; budget's register is never touched - no CX bank, no load. The loop after it
+; reads the SBL_POLLS - 1 the budget has left, so a DSP that never goes
+; ready is asked exactly as often as it was. Every DSP byte comes through
+; here: the single-cycle ISR's re-arm sends three.
 ; -----------------------------------------------------------------------------
 sbl_dsp_wr:
     push ax
-    push cx
     push dx
     mov ah, al                  ; park the byte
     mov dx, [sbl_base]
     add dx, 0x0C                ; 2xCh: write-buffer status
-    mov cx, SBL_POLLS
-.poll:
     in al, dx
     test al, 0x80               ; bit 7 clear = ready for a write
-    jz .ok
-    loop .poll
-    SDG_DSPHOOK 1               ; snddiag.inc: the debug disk's log (nothing
-    stc                         ; in a shipped build)
-    jmp .out
+    jnz .busy
 .ok:                            ; (CF = 0: the TEST cleared it)
     SDG_DSPHOOK 0
     mov al, ah
     out dx, al                  ; 2xCh is also the write port
 .out:
     pop dx
-    pop cx
     pop ax
     ret
+.busy:
+    push cx
+    mov cx, SBL_POLLS - 1
+.poll:
+    in al, dx
+    test al, 0x80
+    jz .okc
+    loop .poll
+    pop cx
+    SDG_DSPHOOK 1               ; snddiag.inc: the debug disk's log (nothing
+    stc                         ; in a shipped build)
+    jmp short .out
+.okc:
+    pop cx
+    jmp short .ok
 
 ; =============================================================================
-; DMA channel 1 + DSP transfer control (.text)
+; Selected 8-bit DMA channel + DSP transfer control (.text)
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
@@ -269,50 +283,34 @@ sbl_dsp_wr:
 ; The DMA byte pairs run under pushf/cli (the 8237 flip-flop is shared
 ; state); the DSP 14h + length writes are bounded polls. Called from verb-0
 ; start and from sbl_isr's re-arm branch - the ~40-instruction audible-gap
-; mitigation on 1.x DSPs (SPEC.md 34.5).
+; mitigation on 1.x DSPs (SPEC.md 34.5), so its every cycle is a gap's.
 ; -----------------------------------------------------------------------------
 sbl_arm_half:
     push ax
-    push dx
-    xor dx, dx                  ; DX = half * SBL_HALF: the offset INSIDE
-    or al, al                   ; our buffer. A half is 0 or 1, so the
-    jz .base                    ; stride is a test and an add rather than a
-    mov dx, SBL_HALF            ; hand-counted shift - DERIVED, so a change
-.base:                          ; to the geometry cannot leave it behind
-    add dx, [sbl_dmaoff]        ; ...and this is where that buffer sits in
+    push bx
+    push cx
+    neg al                      ; AX = half * SBL_HALF: the offset INSIDE
+    cbw                         ; our buffer. A half is 0 or 1, so 0 or
+    and ax, SBL_HALF            ; FFFFh masked by the stride, with no branch
+                                ; - DERIVED, so a change to the geometry
+                                ; cannot leave it behind
+    add ax, [sbl_dmaoff]        ; ...and this is where that buffer sits in
                                 ; its 8237 page, computed at its claim
                                 ; (sbl_dma_get). Nothing is doubled - address
                                 ; doubling is a 16-bit-channel concept the XT
                                 ; does not have
-    pushf
-    cli
-    mov al, 0x05
-    out 0x0A, al                ; mask channel 1
-    out 0x0C, al                ; clear the flip-flop (any value)
-    mov al, dl
-    out 0x02, al                ; address lo
-    mov al, dh
-    out 0x02, al                ; address hi
-    out 0x0C, al                ; clear the flip-flop again
-    mov al, (SBL_HALF-1) & 0xFF
-    out 0x03, al                ; count lo (len - 1)
-    mov al, (SBL_HALF-1) >> 8
-    out 0x03, al                ; count hi
-    mov al, 0x49                ; single mode, read (memory -> card), ch 1
-    out 0x0B, al
-    mov al, [sbl_page]          ; the 8237 page our claim landed in
-    out 0x83, al
-    mov al, 0x01
-    or al, [sbl_drqmask]        ; (05h, still masked, where DRQ1 runs free)
-    out 0x0A, al                ; unmask channel 1
-    popf
+    mov bx, SBL_HALF-1
+    mov cl, 0x49
+    mov ch, [sbl_page]
+    call sbl_dma_auto           ; (keeps DX and AH)
     mov al, 0x14                ; DSP 14h, 8-bit single-cycle out, then the
     call sbl_dsp_wr             ; length
     mov al, (SBL_HALF-1) & 0xFF
     call sbl_dsp_wr
     mov al, (SBL_HALF-1) >> 8
     call sbl_dsp_wr
-    pop dx
+    pop cx
+    pop bx
     pop ax
     ret
 
@@ -355,7 +353,8 @@ sbl_hw_start:
 .dma:
     mov ax, [sbl_xoff]          ; the cycle: the double buffer's 2*half, or
     mov bx, [sbl_xcnt]          ; a DIRECT ring's RL (SPEC.md 34.5.2); verb 0
-    mov cl, 0x59                ; set all three. Auto-init, read, channel 1
+    mov cl, 0x59                ; set all three. Auto-init, read (the channel
+                                ; is sbl_dma_auto's: 59h on 1, 5Bh on 3)
     mov ch, [sbl_xpage]
     test byte [sbl_fmt], SND_FMT_16
     jz .dma8
@@ -431,64 +430,71 @@ sbl_hw_start_in:
     push ax
     push bx
     push cx
-    push dx
     mov al, 0xD3                ; speaker (DAC) off for the capture path
     call sbl_dsp_wr
     call sbl_tc_out             ; 40h and the time constant
     mov ax, [sbl_xoff]          ; the caller's ring, where verb 4 found it
-    mov bx, [sbl_rmask]         ; (SPEC.md 34.6.4): count RL - 1...
+    mov bx, [sbl_rmask]         ; (SPEC.md 34.6.4): count RL - 1
     mov ch, [sbl_xpage]
-    mov dx, [sbl_half]          ; ...and its block
-    dec dx
-    mov cl, 0x55                ; auto-init, write (card -> memory), ch 1
+    mov cl, 0x55                ; auto-init, write (card -> memory); the
+                                ; channel bits are sbl_dma_auto's
     call sbl_dma_auto
-    mov bx, dx
+    mov bx, [sbl_half]          ; ...and its block
+    dec bx
     mov al, 0x48
     call sbl_dsp_wr3
     mov al, 0x2C                ; auto-init 8-bit DMA input
     call sbl_dsp_wr
-    pop dx
     pop cx
     pop bx
     pop ax
     ret
 
 ; -----------------------------------------------------------------------------
-; sbl_dma_auto - program DMA channel 1 for an AUTO-INIT cycle: both starts'
+; sbl_dma_auto - program the selected 8-bit DMA channel: both starts'
 ;                one recipe (SPEC.md 34.5, binding)
 ; in:       AX = the address inside the page, BX = the count - 1, CL = the
-;           mode byte (59h playback, 55h capture), CH = the page
+;           mode byte FOR CHANNEL 1 (59h playback, 55h capture, 49h single:
+;           every caller's ends in 01, the lab's forced so), CH = the page
 ; out:      nothing; clobbers AL (flags)
 ;
 ; Mask, flip-flop, address lo/hi, flip-flop, count lo/hi, mode, page, unmask,
 ; under one pushf/cli: the flip-flop is shared state. Called from task
-; context at a start, never from the ISR - the single-cycle re-arms that DO
-; run in the ISR (sbl_arm_half / sbl_arm_rec) keep their own inline sequence
+; context at a start, or from the single-cycle ISR re-arm (sbl_arm_half).
+; The mode byte's channel bits are OR'd with the selected channel: 01 | 1
+; is 1 and 01 | 3 is 3, so no mask is owed first.
 ; -----------------------------------------------------------------------------
 sbl_dma_auto:
+    push dx
     pushf
     cli
-    push ax
-    mov al, 0x05
-    out 0x0A, al                ; mask channel 1
+    xchg ax, dx                 ; DX = the address while AL masks
+    mov al, [sbl_dma]
+    or al, 4
+    out 0x0A, al                ; mask the selected 8-bit channel
     out 0x0C, al                ; flip-flop clear (any value)
-    pop ax
-    out 0x02, al                ; address lo
+    xchg ax, dx                 ; AX = the address again (AH is the caller's)
+    mov dx, [sbl_dmaport]       ; (a word: its high byte is 0)
+    out dx, al                 ; address lo
     mov al, ah
-    out 0x02, al                ; address hi
-    out 0x0C, al                ; flip-flop clear
+    out dx, al                 ; address hi
+    inc dx                     ; count = address port + 1
+    out 0x0C, al
     mov al, bl
-    out 0x03, al                ; count lo
+    out dx, al
     mov al, bh
-    out 0x03, al                ; count hi
+    out dx, al
     mov al, cl
-    out 0x0B, al                ; mode
+    or al, [sbl_dma]            ; direction/auto-init plus channel
+    out 0x0B, al
+    mov dl, [sbl_pageport]
     mov al, ch
-    out 0x83, al                ; the page our cycle sits in
-    mov al, 0x01
-    or al, [sbl_drqmask]        ; (05h, still masked, where DRQ1 runs free)
-    out 0x0A, al                ; unmask
+    out dx, al
+    mov al, [sbl_dma]
+    or al, [sbl_drqmask]        ; PicoMEM may keep the hardware DMA masked
+    out 0x0A, al
     popf
+    pop dx
     ret
 
 ; -----------------------------------------------------------------------------
@@ -521,15 +527,14 @@ sbl_hdma_auto:
     pushf
     cli
     push ax
-    mov al, cl
-    or al, 4
-    out 0xD4, al                ; mask it
+    mov al, [sbl_hdma]          ; its index | 4, which for 5, 6 and 7 IS the
+    out 0xD4, al                ; channel number: mask it
     out 0xD8, al                ; flip-flop clear (any value)
     mov dx, cx
-    shl dx, 1
-    shl dx, 1
-    add dx, 0xC0                ; C4h/C8h/CCh: its address register
-    pop ax
+    shl dl, 1
+    shl dl, 1
+    add dl, 0xC0                ; C4h/C8h/CCh: its address register (DH = 0:
+    pop ax                      ; CH was)
     out dx, al                  ; address lo
     mov al, ah
     out dx, al                  ; address hi
@@ -544,8 +549,7 @@ sbl_hdma_auto:
     out 0xD6, al
     mov al, bl                  ; the page
     mov bx, cx
-    mov dl, [sbl_hpage+bx-1]    ; 8Bh/89h/8Ah
-    mov dh, 0
+    mov dl, [sbl_hpage+bx-1]    ; 8Bh/89h/8Ah (DH is still 0)
     out dx, al
     mov al, cl
     out 0xD4, al                ; unmask
@@ -598,7 +602,7 @@ sbl_pro_st:
     mov byte [sbl_prime], 1
     mov ax, [sbl_xoff]
     xor bx, bx                  ; one byte: count 0
-    mov cl, 0x49                ; single-cycle, read, channel 1
+    mov cl, 0x49                ; single-cycle, read (channel: sbl_dma_auto)
     mov ch, [sbl_xpage]
     call sbl_dma_auto
     mov al, 0x14                ; 8-bit single-cycle out, length 0 (1 byte)
@@ -653,15 +657,16 @@ sbl_dsp_wr3:
 ; in/out: nothing; clobbers nothing (flags)
 ;
 ; High-speed (SB Pro, SPEC.md 34.5): the DSP ignores D0h once 90h has run, so
-; mask DMA channel 1 at the 8237 instead - one OUT, ISR-safe, and the DSP just
-; sees its requests dry up. sbl_go_on unmasks; the transfer picks up from the
+; mask the selected channel at the 8237 instead - one OUT, ISR-safe.
+; The DSP sees its requests dry up. sbl_go_on unmasks; the transfer picks up from the
 ; 8237's live address/count with the DSP never having left high-speed mode.
 ; -----------------------------------------------------------------------------
 sbl_halt:
     push ax
     cmp byte [sbl_hisp], 0
     je .cmd
-    mov al, 0x05               ; mask 8-bit DMA channel 1
+    mov al, [sbl_dma]
+    or al, 4                   ; mask the selected 8-bit channel
     out 0x0A, al
     pop ax
     ret
@@ -709,7 +714,7 @@ sbl_go_on:
     push ax
     cmp byte [sbl_hisp], 0
     je .noths
-    mov al, 0x01               ; high-speed: unmask DMA channel 1 (the DSP
+    mov al, [sbl_dma]          ; high-speed: unmask our channel (the DSP
     or al, [sbl_drqmask]       ; never left high-speed mode - no D4h; still
     out 0x0A, al               ; masked where DRQ1 runs free)
     jmp .out
@@ -1323,14 +1328,16 @@ sbl_v_open:
     jne .e1n                     ; one stream per card (SPEC.md 34.3)
     cmp byte [sbl_clip], 0
     jne .e1n                     ; an exclusive clip holds the machine
-    or al, al
-    jz .mono
+    or al, al                   ; (a format is held only on an auto-init
+    jz .mono                    ; card: verb 11 takes no format whose cap
+                                ; is unpublished, and snd_sb_pub publishes
+                                ; SND_CAP_STEREO and _PCM16 only with
+                                ; [sbl_auto], settled before it at the
+                                ; attach - SPEC.md 34.5.9)
     mov ah, [sbl_oflags]        ; A FORMAT (SPEC.md 34.5.5): a ring only -
     and ah, SND_OPENF_RING | SND_OPENF_ADPCM4   ; a linear stream's tail
     cmp ah, SND_OPENF_RING      ; pads with 8-bit silence - and never
     jne .e7x                    ; ADPCM4, which is a format of its own
-    cmp byte [sbl_auto], 0      ; ...and auto-init: both formats' starts are
-    je .e7x                     ; (SPEC.md 34.5.8)
     cmp bx, 4000
     jb .e2n
     cmp byte [sbl_verhi], 4
@@ -1354,7 +1361,7 @@ sbl_v_open:
     cmp bx, 44100               ; above 22,222 Hz needs one of two regimes -
     ja .e2n                      ; err 2 above 44,100, never a clamp
     cmp byte [sbl_auto], 0      ; ...and both are auto-init: not where the
-    je .e2n                     ; 8237 cannot wrap (SPEC.md 34.5.8)
+    je .e2n                     ; 8237 cannot wrap (SPEC.md 34.5.9)
     cmp byte [sbl_verhi], 3     ; below DSP 3.00 there is neither wide (41h,
     jb .e2n                      ; SB16) nor high-speed (90h, SB Pro): err 2,
     mov bp, 2*SBL_HALF          ; never a clamp. WHICH of the two is not
@@ -1901,7 +1908,7 @@ sbl_v_close:
 ; delivered after popf lands on the ISR's spurious path, which EOIs it.
 ;
 ; High-speed (SB Pro): the DSP takes no command until a reset, so the cli
-; window only masks DMA channel 1 (sbl_halt) and retires the IRQ; the reset
+; window masks the selected channel (sbl_halt) and retires the IRQ. The reset
 ; that actually leaves high-speed mode - a few ms of ISA polling - runs
 ; AFTER popf, on the task, with the stream already dead (act/expect clear).
 ; -----------------------------------------------------------------------------
@@ -1926,7 +1933,8 @@ sbl_stop_stream:
     mov al, 0xD3                ; speaker (DAC) off
     call sbl_dsp_wr
 .hs_ports:
-    mov al, 0x05                ; and MASK the channel: the memory it was
+    mov al, [sbl_dma]           ; MASK the channel: the memory it was
+    or al, 4
     out 0x0A, al                ; pointed at is about to be freed or let move
     test byte [sbl_fmt], SND_FMT_16 ; (below), and every start unmasks it
     jz .m8                      ; again - the 16-bit channel too, when that
@@ -2114,7 +2122,7 @@ sbl_v_ppos:
     ret
 
 ; sbl_dleft - CX = the bytes left in the open stream's DMA cycle, off the
-; 8237's count register: channel 1's, which is bytes left - 1 (FFFFh at
+; 8237's selected 8-bit count register, bytes left - 1 (FFFFh at
 ; terminal count), or THE 16-BIT CHANNEL's (SPEC.md 34.5.5), which counts
 ; WORDS - its register, at C2h + 4 x its index, is words left - 1. IF = 0:
 ; the flip-flop is shared state (verb 9, and the block IRQ's direct ring).
@@ -2122,12 +2130,16 @@ sbl_v_ppos:
 sbl_dleft:
     test byte [sbl_fmt], SND_FMT_16
     jnz .w16
+    push dx
+    mov dx, [sbl_dmaport]       ; (a word: its high byte is 0)
+    inc dx
     out 0x0C, al                ; flip-flop clear (any value)
-    in al, 0x03                 ; channel 1's count: lo...
+    in al, dx                  ; selected channel's count: lo...
     mov cl, al
-    in al, 0x03                 ; ...hi
+    in al, dx                  ; ...hi
     mov ch, al
     inc cx
+    pop dx
     ret
 .w16:
     push dx
@@ -2685,8 +2697,7 @@ sbl_attach:
     je .nohw                    ; ...or no line it can use (SPEC.md 34.5.6)
     call sbl_state_init         ; before any port write: a re-attach starts clean
     push cx
-    xor cx, cx                  ; 65536 polls: the scan's slow-DSP allowance
-    call sbl_f_reset
+    call sbl_f_reset0           ; 65536 polls: the scan's slow-DSP allowance
     pop cx
     jc .nohw
     mov ax, [sbl_base]          ; the block IRQ's ACK port: 2xEh, and 2xFh
@@ -3165,10 +3176,13 @@ sbl_state_init:
 ; -----------------------------------------------------------------------------
 ; sbl_f_reset - reset the DSP at [sbl_base] and wait for 0AAh (far-local)
 ;
-; in:       [sbl_base], CX = poll budget (0 = 65536)
+; in:       [sbl_base], CX = poll budget (0 = 65536) - or sbl_f_reset0,
+;           which sets CX = 0 itself
 ; out:      CF = 0 a DSP answered; CF = 1 nothing there
 ; clobbers: AL, CX (flags)
 ; -----------------------------------------------------------------------------
+sbl_f_reset0:                   ; ...with CX = 0: the 65,536-poll budget,
+    xor cx, cx                  ; the attach's and the slow-DSP allowance
 sbl_f_reset:
     push dx
     mov dx, [sbl_base]
@@ -3271,6 +3285,174 @@ sbl_cell:
 ; =============================================================================
 %macro SBL_ONCE 0
 
+; ESS setup is discarded with the other attach-only code (SPEC.md 34.5.8).
+; This is the card's direct configuration interface, as used by Linux es18xx,
+; not the bus-wide ISA PnP address/write/read-data protocol. No LDN is written.
+; in: DSP/version found, default DMA 1; out: selected DMA/ports, or DMA FFh
+; clobbers AX/flags; keeps every other register. All DSP waits are bounded.
+; FFh only on evidence: Audio 1 read back on 0/2 (or the XT disk's 3) with
+; no usable channel to move, or a route write that did not read back. A part
+; or port that cannot be confirmed keeps DMA 1, as before 34.5.8.
+sbl_ess_setup:
+    cmp word [sbl_verhi], 0x0103    ; DSP 3.01 ([sbl_verlo] follows)
+    jne .done
+    push bx
+    push cx
+    push dx
+    push si
+    mov al, 0xE7
+    call sbl_dsp_wr
+    jc .reset
+    call sbl_dsp_rd
+    jc .reset
+    cmp al, 0x68
+    jne .reset
+    call sbl_dsp_rd
+    jc .reset
+    and al, 0xF0
+    cmp al, 0x80
+    jne .reset
+    call sbl_f_reset0           ; drain/reset before any resource changes
+    jc .out                     ; unanswered: sbl_attach's own reset decides
+    push es
+    xor ax, ax
+    mov es, ax
+    call sbl_irq5_taken         ; CF = 1: an XT disk controller on IRQ 5 - the
+    pop es                      ; IBM/Xebec/ST11 class, whose DMA is 3
+    sbb si, si                  ; SI = FFFFh: DMA 3 is the disk's (34.5.8)
+    mov dx, [sbl_base]
+    add dx, 4
+    pushf
+    cli
+    mov al, 0x40
+    out dx, al
+    inc dx
+    call sbl_ess_din
+    cmp al, 0x18
+    jne .unlock                ; 688/1688 or another part: no config writes
+    call sbl_ess_din
+    or al, 1                    ; 68h (ES1868) or 69h (ES1869)
+    cmp al, 0x69
+    jne .unlock
+    call sbl_ess_din
+    mov ah, al
+    call sbl_ess_din            ; AX = the configuration port
+    test al, 7
+    jnz .unlock
+    cmp ax, 0x100
+    jb .unlock
+    cmp ax, 0xFF8
+    ja .unlock
+    xchg ax, dx
+    mov cx, [sbl_base]
+    mov al, 0x60
+    call sbl_ess_rd
+    cmp al, ch
+    jne .unlock
+    mov al, 0x61
+    call sbl_ess_rd
+    cmp al, cl
+    jne .unlock                ; floating/misdirected config port
+    mov al, 0x74
+    call sbl_ess_rd
+    mov bl, al                 ; original Audio 1 route
+    mov al, 0x75
+    call sbl_ess_rd
+    mov bh, al                 ; original Audio 2 route
+    mov cl, bl
+    call sbl_ess_ok
+    je .route
+    mov cl, bh                 ; e.g. BIOS 0,3: move the allocated 3 to Audio 1
+    call sbl_ess_ok
+    je .second
+    cmp bl, 3                  ; Audio 1 on 0 or 2, or the XT disk's 3 with
+    jbe .refuse                ; nothing to move (never 1: that is usable);
+                               ; not 0..3 (4 = none or unreadable): DMA 1
+.unlock:                       ; as before
+    popf
+    jmp short .out
+.second:
+    mov ax, 0x7504             ; disconnect Audio 2 before assigning its DMA
+    call sbl_ess_wr
+    mov al, 0x75
+    call sbl_ess_rd
+    cmp al, 4
+    jne .undo
+.route:
+    mov ah, 0x74
+    mov al, cl
+    call sbl_ess_wr
+    mov al, 0x74
+    call sbl_ess_rd
+    cmp al, cl
+    jne .undo
+    cmp cl, 1                   ; publish only the route that read back:
+    je .unlock                  ; DMA 1 is what sbl_find's cells say already
+    mov word [sbl_dma], 0x0603  ; DMA 3, address port 06h...
+    mov byte [sbl_pageport], 0x82   ; ...and page register 82h
+    jmp short .unlock
+.undo:
+    mov ah, 0x74
+    mov al, bl
+    call sbl_ess_wr
+    mov ah, 0x75
+    mov al, bh
+    call sbl_ess_wr             ; a refused tier leaves the firmware routes
+.refuse:
+    mov byte [sbl_dma], 0xFF
+    jmp short .unlock
+.reset:
+    call sbl_f_reset0           ; 65536 polls, as sbl_attach's reset: a slow
+.out:                           ; non-ESS DSP clears its unknown E7h state, and
+    pop si                      ; a dead one is refused there, not guessed here
+    pop dx
+    pop cx
+    pop bx
+.done:
+    ret
+
+; CL = a route, SI = FFFFh when DMA 3 is the XT disk's. ZF = 1 usable: 1, or
+; 3 when the disk does not own it. Nothing else changed.
+sbl_ess_ok:
+    cmp cl, 1
+    je .ret
+    cmp cl, 3
+    jne .ret
+    test si, si
+.ret:
+    ret
+
+; DX = configuration index port. AL = index -> AL = value; DX kept.
+sbl_ess_rd:
+    out dx, al
+    inc dx
+    in al, dx
+    dec dx
+    ret
+
+; DX = configuration index port, AH = index, AL = value; AX/DX kept.
+sbl_ess_wr:
+    xchg al, ah
+    out dx, al
+    inc dx
+    xchg al, ah
+    out dx, al
+    dec dx
+    ret
+
+; At least 10 us, then AL = a read of DX: the identity's sequential reads,
+; with ISA I/O cycles between them, not a CPU-speed-dependent delay loop,
+; on fast hosts too. AH/CX/DX kept.
+sbl_ess_din:
+    push cx
+    mov cx, 32
+.delay:
+    in al, 0x80
+    loop .delay
+    pop cx
+    in al, dx
+    ret
+
 sbl_bases:                      ; the pinned scan order (SPEC.md 34.2)
     dw 0x220, 0x240, 0x210, 0x230, 0x250, 0x260, 0
 
@@ -3345,11 +3527,19 @@ sbl_stub_c:
 ;      usable line), [sbl_hdma]; clobbers: AX (flags)
 ; -----------------------------------------------------------------------------
 sbl_find:
+    mov word [sbl_dma], 0x0201  ; DMA 1, address port 02h (the port's high
+    mov byte [sbl_pageport], 0x83   ; byte is never written), page 83h
     call sbl_f_probe
     or al, al
     jz .ret
+    call sbl_ess_setup
+    cmp byte [sbl_dma], 0xFF
+    jne .irq
+    mov byte [sbl_irq], 0xFF     ; identified ESS with unusable resources
+    ret
+.irq:
     call sbl_f_irqdisc
-    call sbl_f_aiprobe          ; does channel 1's auto-init WRAP? (34.5.8)
+    call sbl_f_aiprobe          ; does the channel's auto-init WRAP? (34.5.9)
     cmp byte [sbl_verhi], 4     ; a DSP 4.xx: its 16-bit channel too
     jb .ret                     ; (SPEC.md 34.5.5)
     call sbl_hdma_find
@@ -3378,8 +3568,9 @@ sbl_hdma_find:
     push ax
     push cx
     push dx
-    mov byte [sbl_hdma], 0
-    mov dx, [sbl_base]
+    mov dx, [sbl_base]          ; ([sbl_hdma] is 0 already: the image's zero
+                                ; state, and this runs once, at the attach a
+                                ; freshly loaded image gets first)
     add dx, 4
     mov al, 0x81
     pushf
@@ -3414,12 +3605,11 @@ sbl_hdma_find:
     out dx, al
     out 0xD8, al
     in al, dx
-    mov ch, al                  ; CH = the low byte read back...
-    in al, dx                   ; ...AL = the high
+    mov cl, al                  ; CL = the low byte read back...
+    in al, dx
+    mov ch, al                  ; ...CH the high
     popf
-    cmp ch, 0x5A
-    jne .no
-    cmp al, 0xA5
+    cmp cx, 0xA55A
     jne .no
     mov [sbl_hdma], ah
 .no:
@@ -3429,12 +3619,12 @@ sbl_hdma_find:
     ret
 
 ; -----------------------------------------------------------------------------
-; sbl_f_aiprobe - does DMA channel 1's AUTO-INIT reload its count? (SPEC.md
-;                 34.5.8, docs/FIELD-NOTES.md 70)
+; sbl_f_aiprobe - does the 8-bit channel's AUTO-INIT reload its count?
+;                 (SPEC.md 34.5.9, docs/FIELD-NOTES.md 70)
 ; in:  sbl_find, after the discovery: [sbl_auto], [sbl_base], [sbl_irq]
 ; out: [sbl_auto] = 0 when the 8237 shows the STPC signature, so every
 ;      stream takes the single-cycle path (14h, re-armed per block)
-; clobbers: nothing (flags)
+; clobbers: AX (flags) - sbl_find's, the one caller, which clobbers it too
 ;
 ; An STPC 486's integrated 8237 reloads channel 1's ADDRESS at an auto-init
 ; terminal count and not its COUNT: from the first TC on it reads base/0000
@@ -3442,115 +3632,137 @@ sbl_hdma_find:
 ; counter raises IRQs as if it were playing. Every auto-init regime froze at
 ; the first wrap there (1Ch, 90h, demand mode, any order, any cycle, any
 ; buffer); 14h re-armed per block played. So it is ASKED, once a load: a
-; 32-byte auto-init cycle over the BIOS data area (read, never written:
-; playback DMA is memory to card), speaker off and the card's line masked,
-; then 2,048 samples of the channel after its first TC. A sample anywhere
+; 16-byte auto-init cycle of SILENCE (80h, sbl_aip_sil in this attach-only
+; tail - the card PLAYS what it reads, and "speaker off" mutes nothing on an
+; SB16 or in 86Box's SB 2.0: a cycle of the BIOS data area was the first
+; sound of the session, and the DAC held its last byte after), the card's
+; line masked, then 2,048 samples of the channel ([sbl_dma], its own ports
+; and status bit) after its first TC. A sample anywhere
 ; but {base, 0000} is a reload, and auto-init stays; all of them there is
 ; the signature, and it goes. No TC at all is no answer, and changes
 ; nothing - the conservative way round, because a false "broken" costs a
 ; working card its auto-init regimes and a missed one costs what it cost.
 ; Not on a PicoMEM, whose DMA is its own (SPEC.md 34.10).
 ; -----------------------------------------------------------------------------
-SBL_AIP_BUF  equ 0x0400         ; 0000:0400, the BIOS data area
-SBL_AIP_LEN  equ 32
+SBL_AIP_LEN  equ 16             ; the cycle, a paragraph: aligned, so it
+                                ; never crosses a 64KB page
+sbl_aip_sil: times 2 * SBL_AIP_LEN - 1 db 0x80  ; the paragraph inside it
 sbl_f_aiprobe:
-    cmp byte [sbl_auto], 0
-    je .ret
-    cmp byte [sbl_irq], 0xFF
-    je .ret
+    mov ax, [sbl_auto]          ; AL = [sbl_auto], AH = [sbl_irq] (the next
+    or al, al                   ; byte): auto-init and a line found, or
+    jz .ret                     ; nothing to ask. AX is sbl_find's to clobber
+    inc ah
+    jz .ret
 %ifdef PICOMEM
     cmp byte [pm_up], 0
     jne .ret
 %endif
-    push ax
     push bx
     push cx
     push dx
     push si
-    mov cl, [sbl_irq]           ; the card's line, masked for the probe
-    mov dx, 0x21
-    cmp cl, 8
-    jb .m
-    mov dl, 0xA1
-    sub cl, 8
-.m:
-    mov ah, 1
-    shl ah, cl
-    in al, dx
-    push dx
+    mov cl, [sbl_irq]           ; the card's line, masked for the probe: the
+    mov ah, 1                   ; master 8259's, as every line sbl_dsc_irqn
+    shl ah, cl                  ; offers is
+    in al, 0x21
     push ax                     ; the mask as it was (AL)
     or al, ah
-    out dx, al
-    xor cx, cx
-    call sbl_f_reset
+    out 0x21, al
+    call sbl_f_reset0
     jc .rest
     mov al, 0x40                ; the stream's own time constant
     call sbl_dsp_wr
     mov al, 0xD3
     call sbl_dsp_wr
     in al, 0x08                 ; status: retire a stale TC bit
-    mov ax, SBL_AIP_BUF
+    mov dx, ds                  ; the silence's linear address: asked, a
+    mov bl, SEG_LIN             ; selector under kern_mega (MC7)
+    call OSAPI_SEG
+    add ax, sbl_aip_sil + 15    ; up to its first paragraph...
+    adc dl, 0
+    and al, 0xF0
+    mov si, ax                  ; SI = the base the samples compare with
+    mov ch, dl                  ; ...CH its page, CL auto-init read (the
+    mov cl, 0x59                ; channel is sbl_dma_auto's)
     mov bx, SBL_AIP_LEN - 1
-    mov cx, 0x0059              ; CL mode (auto-init, read, ch 1), CH page 0
     call sbl_dma_auto
     mov al, 0x48                ; one block = the cycle, then 1Ch
     call sbl_dsp_wr3
     mov al, 0x1C
     call sbl_dsp_wr
+    mov cl, [sbl_dma]
+    mov ah, 1                   ; AH = the channel's TC bit in the status
+    shl ah, cl
+    mov dx, [sbl_dmaport]       ; DX = its address port, the count's next
     mov cx, 0xFFFF              ; the first terminal count, bounded
 .tc:
     in al, 0x08
-    test al, 0x02
+    test al, ah
     jnz .got
     loop .tc
+%ifdef SNDDIAG
     mov al, 3                   ; none: no answer, auto-init stays
+%endif
     jmp short .done
 .got:
-    mov si, 2048
+    mov cx, 2048
 .s:
     pushf
     cli
     out 0x0C, al                ; flip-flop clear (any value)
-    in al, 0x02
+    in al, dx
     mov bl, al
-    in al, 0x02
+    in al, dx
     mov bh, al                  ; BX = the address
-    in al, 0x03
-    mov cl, al
-    in al, 0x03
-    mov ch, al                  ; CX = the count
+    inc dx
+    in al, dx
+    mov ah, al
+    in al, dx                   ; AL:AH = the count
+    dec dx
     popf
-    cmp bx, SBL_AIP_BUF
+    cmp bx, si
     jne .ok
-    or cx, cx
-    jne .ok
-    dec si
-    jnz .s
+    or ah, al                   ; (AL is the next flip-flop clear's, as it
+    jnz .ok                     ; always was)
+    loop .s
     mov byte [sbl_auto], 0      ; the signature, every sample: single-cycle
+%ifdef SNDDIAG
     mov al, 2
     jmp short .done
+%endif
 .ok:
-    mov al, 1
+%ifdef SNDDIAG
+    mov al, 1                   ; a reload: auto-init stays
+%endif
 .done:
-    SDG_SET sdg_aip, al
-    mov al, 0xD0                ; stop, then the reset that leaves 1Ch
-    call sbl_dsp_wr
-    xor cx, cx
-    call sbl_f_reset
-    mov al, 0x05
-    out 0x0A, al                ; channel 1 masked, as every start expects
+    SDG_SET sdg_aip, al         ; (AL above is the record's alone)
+    mov al, [sbl_dma]
+    or al, 4
+    out 0x0A, al                ; the channel masked, as every start expects
+    mov al, 0xD0                ; stop; then 14h of ONE byte the masked
+    call sbl_dsp_wr             ; channel never serves, which hands the
+    xor bx, bx                  ; card a new transfer and so DROPS what the
+    mov al, 0x14                ; cycle buffered (Bochs's SB16 passes a
+    call sbl_dsp_wr3            ; flushed buffer to its resampler, whose
+                                ; state then bent the first stream's
+                                ; phase); then DAh, ending the transfer
+    mov al, 0xDA                ; (sbl_stop_stream's D0h DAh), then the
+    call sbl_dsp_wr             ; reset that leaves 1Ch. Never a reset over
+                                ; a live transfer: Bochs ends it with a
+                                ; block IRQ the reset then forgets, its line
+                                ; left HIGH - no edge, no IRQ, for good
+                                ; (SPEC.md 34.5.9)
+    call sbl_f_reset0
     mov dx, [sbl_base]
     add dx, 0x0E
     in al, dx                   ; retire the card's IRQ SB-side
 .rest:
     pop ax
-    pop dx
-    out dx, al                  ; the line's mask as it was
+    out 0x21, al                ; the line's mask as it was
     pop si
     pop dx
     pop cx
     pop bx
-    pop ax
 .ret:
     ret
 
@@ -3631,8 +3843,7 @@ sbl_f_probe:
     jmp short .out
 .retry:
     mov word [sbl_base], 0x220
-    xor cx, cx                  ; 65536 polls: the ~100ms slow-DSP allowance
-    call sbl_f_reset
+    call sbl_f_reset0           ; 65536 polls: the ~100ms slow-DSP allowance
     SDG_SCANHOOK
     jnc .found
 .no:
@@ -3864,6 +4075,15 @@ sbl_verlo:    db 0              ;   minor - FOLLOWS sbl_verhi: sbl_f_probe
                                 ;   stores the two as one word
 sbl_auto:     db 0              ; 1 = auto-init strategy (DSP >= 2.00, 34.5)
 sbl_irq:      db 0              ; discovered IRQ line, 0xFF = none usable
+sbl_dma:      db 0              ; 8-bit channel 1 or 3; FFh = ESS refused
+sbl_dmaport:  dw 0              ; 2 * channel (address); count is the next
+                                ; port. A WORD whose high byte nothing
+                                ; writes, so `mov dx, [sbl_dmaport]` is the
+                                ; port with no zero-extension - and
+                                ; sbl_pageport, the third byte the three
+                                ; channel cells were, is at the END of this
+                                ; block, so every hot word cell below keeps
+                                ; the alignment it had
 sbl_hdma:     db 0              ; the SB16's 16-bit DMA channel (5..7), 0 =
                                 ; none or no second 8237 (sbl_hdma_find)
 sbl_zb:                         ; --- cleared at every attach ----------------
@@ -3944,6 +4164,9 @@ sbl_ze:                         ; --- end of the attach-time clear -----------
 %if sbl_ext - sbl_direct != 1 || sbl_hisp - sbl_wide != 1 || sbl_verlo - sbl_verhi != 1
   %error "sbl_v_open clears sbl_direct/sbl_ext and sbl_wide/sbl_hisp as words, and sbl_f_probe stores sbl_verhi/sbl_verlo as one"
 %endif
+%if sbl_dma - sbl_irq != 1 || sbl_dmaport - sbl_dma != 1
+  %error "snd_hwinfo reads sbl_irq/sbl_dma as one word, and sbl_find and sbl_ess_setup store sbl_dma/sbl_dmaport as one"
+%endif
 
 sbl_oldvec:   dw 0, 0           ; the winner's saved vector (off, seg)
 sbl_rseg:     dw 0              ;   the ring's segment for sbl_ring_phys
@@ -3984,4 +4207,6 @@ sbl_clip:     db 0              ; 1 = the kernel says a PCM_EXCL clip owns
 sbl_gr_off:   times SBL_GMAX dw 0     ; staging grants (SPEC.md 34.6): offset,
 sbl_gr_size:  times SBL_GMAX dw 0     ;   size in bytes (the owner is in
                                       ;   sbl_gr_act's low byte)
+sbl_pageport: db 0              ; 83h for channel 1, 82h for channel 3 -
+                                ; settled by sbl_find, with sbl_dma
 %endmacro

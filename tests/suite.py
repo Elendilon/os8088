@@ -306,6 +306,14 @@ FAST = [
         "when the unit moved assembles cleanly and reads 32 times too far "
         "into the file. Tracks the loaded VALUE, so a later unrelated shift "
         "is not one; red on rw_jpart's old conversion put back"),
+    Row("gkscene", "soak", py("tests/unit/t_gkscene.py"), 0.2,
+        "THE GAME KIT'S SCENE RECORD IS THE ONE SPEC.md 133.6 PINS. "
+        "tools/os88gk.py is its only writer and gk_scene (apps/cc/gk.inc) its "
+        "only guest reader, and a drifted byte draws the wrong widget or reads "
+        "an argument as an op, silently. A second reader written from the SPEC "
+        "table holds a golden record, a round trip of every op, gk.inc's "
+        "gk_ops and gk.h's GK_* against the compiler's, and the 133.7 "
+        "refusals; red on two gk_ops rows swapped"),
     Row("coldsym", "soak", py("tests/unit/t_coldsym.py"), 1.2,
         "SOAK (owner, 2026-11-11): about the suite's own harness and "
         "fixtures, not the OS - the release soak runs every row "
@@ -570,6 +578,27 @@ FAST = [
         wants=("build/os8088.img", "build/coldhma.sys", "build/recorder.o88",
                "build/hdd.hma.bin", "build/net.hma.bin",
                "build/sound.hma.map", "build/hdd.hma.map")),
+    Row("hdhiber", "soak", py("tests/hdhiber.py"), 5.0,
+        "SPEC.md 87.5, jggonz/os8088#370: a hibernation RESUMES on a machine "
+        "that boots from the image's own fixed disk AND has an HMA - the live "
+        "USB's shape, which the 2026-11-16 release refused on every such "
+        "machine (`Hibernation: other build`, both files deleted). P1 defers "
+        "an HMA image, and its drop KEPT HIBER.DRV (MOD_CACHE), so "
+        "COLDHMA.SYS refused to move `.cold` with a module row standing and "
+        "P2 saw 08 against the image's FF. hmahiber boots the FLOPPY, so its "
+        "P1 never meets a pointer; every MartyPC row is an 8088 with no HMA - "
+        "nothing had this machine. A FAT16 C: with the kernel, XMEM.DRV, "
+        "COLDHMA.SYS and HIBER.DRV, -m 128: premise `.cold` in the HMA, "
+        "hibernate, power off, boot C: -> [hb_resumes] 1, no refusal toast, "
+        "[api_coldseg] FFFF, both files gone. RED verified with hb_probe_x's "
+        "eviction reverted: [hb_resumes] 0, 'other build', 0842. WHY QEMU: "
+        "the closed list, entry 1. NEEDS QEMU 9, as hmahiber. secs measured "
+        "3.3. timeout=300, p2hiber's reason: its two waits are GUEST-budgeted "
+        "(120 + 120 guest s) and the default 60s wall backstop would report "
+        "the red arm as a bare timeout instead of step 2's numbers",
+        needs=("qemu", "qemu9", "nasm"), timeout=300,
+        wants=("build/kernel.sys", "build/mbr.bin", "build/boothd.bin",
+               "build/xmem.drv", "build/coldhma.sys", "build/hiber.drv")),
     Row("p2hiber", "soak", py("tests/p2hiber.py"), 10.0,
         "SPEC.md 96.45.2.4, docs/plans/KERN-MEGA-PLAN.md 14.57: kern_big's "
         "PS/2 mouse after a hibernate's REBOOT-route resume. WHY QEMU: the "
@@ -707,7 +736,7 @@ FAST = [
         "the window after the zoom equal to a forced full repaint",
         needs=("qemu", "nasm", "pil"), serial=True, timeout=600,
         wants=("build/os8088.img", "build/wrfix.img", "build/waverack.bin")),
-    Row("waverackplay", "soak", py("tests/waverackplay.py"), 50.0,
+    Row("waverackplay", "soak", py("tests/waverackplay.py"), 150.0,
         "WaveRack's transport (SPEC.md 123.6, 123.8, 123.9) on QEMU's SB16, "
         "its output captured by the wav audiodev at the rate the card plays "
         "and each play a slice held to tools/wrsim.py's convert(): "
@@ -724,7 +753,9 @@ FAST = [
         "a DSP 2.01 (no PCM_HI) TONE44.WAV at d = 2 with VOLUME 50% from the "
         "keys, every sample; and on an SB16 TONE44.WAV at d = 1 - 44,100 Hz, "
         "the card's 4 KB block against eleven 2 KB halves - ending IDLE with "
-        "no underrun and every sample captured",
+        "no underrun and every sample captured. Under -icount, and on "
+        "`qemuvt` where the box has it: a capture in host time is a different "
+        "stream on a loaded box. 150s is 152 measured beside a soak",
         needs=("qemu", "nasm", "numpy"), serial=True, timeout=900,
         wants=("build/os8088.img", "build/wrfix.img", "build/waverack.bin",
                "build/mixercfg/SYSTEM.CFG")),
@@ -1453,7 +1484,7 @@ FAST = [
         "mem_regrow taken out, and red at 7K on the SB leg with snd_keep "
         "written unconditionally",
         wants=("build/covoxsys720.img", "build/mixer360.img")),
-    Row("snddiag", "soak", py("tests/snddiag.py"), 25.0,
+    Row("snddiag", "soak", py("tests/snddiag.py", "--evidence", "build/ess-sound/herc-dma3.png"), 25.0,
         "THE SOUND DEBUG DISK, BOOTED (SPEC.md 127.2-127.4.3): "
         "debug-sound-720.img on the SB 5150 with nobody at it. \\AUTOSTRT "
         "opens SNDDIAG.O88 AUTO, the play test starts by itself and runs ten "
@@ -1466,9 +1497,25 @@ FAST = [
         "lab stops seeing a frozen 8237), and the benchlib reports "
         "SOUNDA1.TXT and SOUNDB1.TXT are read back off the guest's floppy - "
         "the A one with E1h in its DSP log, the B one complete. Read out of "
-        "the package's own text buffer, which is what its rows draw",
-        needs=("marty",),
+        "the package's own text buffer, which is what its rows draw. "
+        "Then, after the tone has stopped, inject "
+        "reported DMA 3 and FFh to check the DSP/BLASTER text and refusal "
+        "without claiming physical ESS playback",
+        needs=("marty", "nasm"),
         wants=("build/debug-sound-720.img", "build/apps720.img")),
+    Row("snddiag-vga", "soak", py("tests/snddiag.py", "--image", "build/debug-sound-360.img",
+        "--apps", "build/apps360.img", "--machine", "os8088_xt_vga_sb",
+        "--evidence", "build/ess-sound/vga-dma3.png"), 25.0,
+        "SPEC.md 127.4/34.5.8: Sound Debug on VGA, including the ten-second "
+        "tone, the DMA lab and DMA-3/refused report injection; no physical "
+        "ESS claim",
+        needs=("marty", "nasm"), wants=("build/debug-sound-360.img", "build/apps360.img")),
+    Row("snddiag-cga", "soak", py("tests/snddiag.py", "--image", "build/debug-sound-360.img",
+        "--apps", "build/apps360.img", "--machine", "os8088_5150_sb_gla",
+        "--evidence", "build/ess-sound/cga-dma3.png"), 28.0,
+        "SPEC.md 127.4/34.5.8: Sound Debug fits the 640x200 CGA display, including "
+        "the ten-second tone and DMA-3/refused report injection",
+        needs=("marty", "nasm"), wants=("build/debug-sound-360.img", "build/apps360.img")),
     Row("sndonce", "soak", py("tests/unit/t_sndonce.py"), 1.0,
         "SPEC.md 34.15.1: nothing SOUND.DRV keeps reaches into what its "
         "attach hands back - read off the assembler's own listing, no "
@@ -1559,6 +1606,14 @@ FAST = [
         "stops being obvious. docs/plans/HEAP-UNPIN-PLAN.md 12 question 4. "
         "SOAK and not fast: it can only fire when a SECOND driver gains a "
         "service task, which is not a build-to-build event"),
+    Row("pc1mouse", "soak", py("tests/unit/t_pc1mouse.py"), 0.1,
+        "PC1MOUSE.DRV's button polls use AL for a keyboard scancode while AX "
+        "holds the sampled horizontal delta. Bank AX around both queries or "
+        "the 79h right-button code becomes a positive cursor step each pass, "
+        "so a stationary mouse drifts to the right. The kernel must also "
+        "consume the PC1's 77h/78h/79h scans before KBM_SCAN's early BIOS-chain "
+        "exit, including its shared mem expansion; the host-side source check "
+        "guards both paths without charging every build"),
     Row("inktab", "soak", py("tests/unit/t_inktab.py"), 0.2,
         "SPEC.md 42.23.1: Paint's two ink-class masks ARE the kernel's "
         "gfx_inktab. A one-bit canvas stores what a 1bpp SCREEN shows, so the "
@@ -1737,6 +1792,25 @@ FAST = [
         "by different people - the system-side size pass shrank RAMDISK.DRV "
         "and NET.DRV across a KB with no kernel edit, and every make stayed "
         "green with the page quoting 9K and 7K for drivers that claim 8 and 5"),
+    Row("cpwdat", "fast", py("tests/unit/t_cpwdat.py"), 0.3,
+        "SPEC.md 135.6/135.7: every drv_tab row of every kernel has an entry "
+        "in drivers/catalog.toml and every entry names a row; names <= 25 and "
+        "description lines <= 46 characters; icon indices inside the sheet; "
+        "every sheet pixel a palette colour or the #FF00FF key; and "
+        "build/cpwdat.bin is what tools/cpwdat.py writes NOW - and what "
+        "CPWIDE.DRV's image carries, once (the assets ride inside the module) "
+        "- read back by a second reader against the sheets and the catalog. "
+        "FAST as THE "
+        "BOUNDARY, drvmem's reason: a driver is added in kernel/driver.inc by "
+        "one person and its words live in a TOML file nobody opens, so the "
+        "wide Drivers page would show it as Unknown with no description and "
+        "every other check stays green",
+        needs=(), inputs=("tools/cpwdat.py", "drivers/catalog.toml",
+                          "kernel/cpwfmt.inc", "kernel/driver.inc",
+                          "kernel/cpwide.inc",
+                          "kernel/cpwart/cp-icons-16.png",
+                          "kernel/cpwart/cp-icons-32.png",
+                          "tests/unit/t_cpwdat.py", "tests/unit/harness.py")),
     Row("installabi", "fast", py("tests/unit/t_install.py"), 0.2,
         "SPEC.md 117: INSTALL.O88 in the ROOT of every kern_big system disk "
         "and on no kern_small one; HD_ABI_VER the same in hddabi.inc and the "
@@ -1758,6 +1832,200 @@ FAST = [
     Row("ccmake", "soak", py("tests/unit/t_ccmake.py"), 2.1,
         "automatic compiler setup: missing/partial install, parallel dependents, "
         "warm reuse, setup failure propagation and fresh live-media dependencies", cpus=4),
+    Row("boratypehost", "soak", py("tests/boratype_host.py"), 3.4,
+        "SPEC.md 134: production uint16 scoring, PIT wrap/deadlines,24 lessons, "
+        "profiles/codec and independent arithmetic; four production mutations must fail",
+        needs=("cc",)),
+    Row("boratypefiles", "soak", py("tests/boratype_files.py"), 0.6,
+        "SPEC.md 134: production alternating-generation transport under35 "
+        "read/write/truncate/readback faults preserves last valid progress",
+        needs=("cc",)),
+    Row("boratypeanimpack", "soak", py("tests/boratype_animpack.py"), 1.9,
+        "SPEC.md 134: decode all 30 poses, compare each strip and its bank signature, "
+        "and reject malformed lengths and frame addresses"),
+    Row("boratypeface", "soak", py("tests/boratype_face.py"), 2.4,
+        "SPEC.md 134:24 color/mono geometries, full ASCII opposite Shift/finger map, "
+        "bounded dirty rendering, all actions and honest empty results; reversed Shift goes red",
+        needs=("cc",)),
+    Row("boratypemenus", "soak", py("tests/boratype_menus.py"), 2.4,
+        "SPEC.md 134: paging, actions, records and settings on native color/mono layouts; "
+        "the selected lesson stays visible and the menu paint leaves engine state intact", needs=("cc",)),
+    Row("boratypeaudiohost", "soak", py("tests/boratype_audio_host.py"), 1.3,
+        "SPEC.md 134: original music/effects and visual-reaction policy, cooldown, "
+        "recent-four exclusion, neutral empty results and unchanged scoring under sanitizers",
+        needs=("cc",)),
+    Row("boratypetarget", "soak", py("tests/boratype_target.py", "--scenario", "smoke",
+        "--evidence", "build/boratype-final/vga"), 144.6,
+        "SPEC.md 134: installed VGA strict/mixed lessons and independent counters, "
+        "four profile names, native windows/fullscreen/Help, single writer and all profiles after cold reboot",
+        needs=("marty", "nasm", "cc"), timeout=700,
+        wants=("build/boratype360.img",)),
+    Row("boratypedeadlines", "soak", py("tests/boratype_target.py", "--scenario", "challenges",
+        "--evidence", "build/boratype-final/deadlines"), 160.6,
+        "SPEC.md 134: real1/3/5minute no-input deadlines1093/3278/5462ticks, "
+        "neutral captions, no false record and ranked versus deliberately paused1minute tests",
+        needs=("marty", "nasm", "cc"), timeout=500,
+        wants=("build/boratype360.img",)),
+    Row("boratypestorage", "soak", py("tests/boratype_storage_target.py",
+        "--evidence", "build/boratype-final/storage"), 72.7,
+        "SPEC.md 134: real missing/corrupt/version-invalid/readonly/full FAT12 "
+        "volumes, actionable notices, live profile preservation and exported last valid save",
+        needs=("marty", "nasm", "cc"), timeout=360,
+        wants=("build/boratype.o88",)),
+    Row("boratypepractice", "soak", py("tests/boratype_practice_target.py",
+        "--evidence", "build/boratype-final/practice"), 36.9,
+        "SPEC.md 134: actual three-error/low-accuracy/comeback/poor-result "
+        "reactions, sampled F weakness, recommended drill and independently selected digits practice",
+        needs=("marty", "nasm", "cc"), timeout=360,
+        wants=("build/boratype360.img",)),
+    Row("boratypemotion", "soak", py("tests/boratype_motion.py"), 31.1,
+        "SPEC.md 134: three hardware mistakes must show six complete VGA reaction poses "
+        "in order on the 4.77 MHz XT, identified from actual scanout pixels",
+        needs=("marty", "nasm", "cc"), timeout=240,
+        wants=("build/boratype360.img", "build/os8088-360.img")),
+    Row("boratypeperformance", "soak", py("tests/boratype_performance.py",
+        "--evidence", "build/boratype-final/performance"), 19.3,
+        "SPEC.md 134: real4.77MHz input through30 hardware keys, completed "
+        "feedback within100ms,220 periodic callbacks, sound enabled and sampled shipping stack guard",
+        needs=("marty", "nasm", "cc"), timeout=300, alone=True,
+        wants=("build/boratype360.img", "build/boratype.bin")),
+    Row("boratyperelocation", "soak", py("tests/boratype_performance.py", "--relocation-only",
+        "--evidence", "build/boratype-final/relocation"), 31.8,
+        "SPEC.md 134: public HEAPFRAG compaction moves the app region, eager "
+        "art/music/overlay carve and band; immutable bytes, score and postmove native input survive",
+        needs=("marty", "nasm", "cc"), timeout=300,
+        wants=("build/boratype360.img", "build/boratype.bin", "build/chello.o88", "build/heapfrag.o88")),
+    Row("boratypepcm", "soak", py("tests/boratype_pcm.py"), 113.4,
+        "SPEC.md 134: captures two copies of the sampled music loop and matches "
+        "greeting, error and praise after real XT input; checks pause, mute and released grants",
+        needs=("marty", "nasm", "cc", "ffmpeg"), timeout=300,
+        wants=("build/boratype.o88", "build/mixer360.img")),
+    Row("boratypefm", "soak", py("tests/boratype_audio_target.py", "--route-probe",
+        "--evidence", "build/boratype-final/fm"), 36.6,
+        "SPEC.md 134: captured actual XT FM music/effects, master mute, phase "
+        "resume, real OS speaker route, SOUND detach/reattach and close cleanup; technical waveform evidence",
+        needs=("marty", "nasm", "cc", "numpy"), timeout=300,
+        wants=("build/boratype.o88", "build/mixer360.img")),
+    Row("boratypespeaker", "soak", py("tests/boratype_audio_target.py", "--backend", "speaker",
+        "--evidence", "build/boratype-final/speaker"), 19.5,
+        "SPEC.md 134: captured title/lesson/error/result speaker output without "
+        "SOUND.DRV, master mute and released tone/heap claims; technical evidence, not subjective audition",
+        needs=("marty", "nasm", "cc", "numpy"), timeout=240,
+        wants=("build/boratype.o88",)),
+    Row("boratypecgamono", "soak", py("tests/boratype_target.py", "--scenario", "smoke", "--adapter", "cga",
+        "--evidence", "build/boratype-final/cgamono"), 74.6,
+        "SPEC.md 134: complete native CGA640x200 mono strict/mixed lessons, "
+        "four profiles, minimum128px content, fullscreen, readonly writer and cold-reboot progress",
+        needs=("marty", "nasm", "cc"), timeout=700,
+        wants=("build/boratype360.img",)),
+    Row("boratypecgacolor", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "cga",
+        "--evidence", "build/boratype-final/cgacolor"), 21.1,
+        "SPEC.md 134: actual CGA640mono to320four-color FSX, strict full lesson, "
+        "first completed prompt cell/flush under100ms and restored native desktop",
+        needs=("marty", "nasm", "cc"), timeout=300,
+        wants=("build/boratype360.img",)),
+    Row("boratypeega", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "ega",
+        "--backend", "86box", "--evidence", "build/boratype-final/ega"), 26.6,
+        "SPEC.md 134: real EGA640x350 native installed wrong/correct typing "
+        "and fullscreen/restoration, asserting actual mode rather than a VGA screenshot label",
+        needs=("86box", "nasm", "cc"), timeout=300, serial=True,
+        wants=("build/boratype360.img",)),
+    Row("boratypeegareboot", "soak", py("tests/boratype_target.py", "--scenario", "reboot", "--adapter", "ega",
+        "--backend", "86box", "--evidence", "build/boratype-final/ega-reboot"), 80.3,
+        "SPEC.md 134: full beginner lesson/results on real EGA, actual save, "
+        "second-instance writer refusal, fullscreen-close cleanup and exported-disk cold reboot",
+        needs=("86box", "nasm", "cc"), timeout=500, serial=True,
+        wants=("build/boratype360.img",)),
+    Row("boratypevesa800", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "vesa800",
+        "--evidence", "build/boratype-final/vesa800"), 12.3,
+        "SPEC.md 134: actual installed VESA.DRV800x600x8, native typing, "
+        "expanded layout and fullscreen/restoration through the OS, no private VBE path",
+        needs=("qemu", "nasm", "cc"), timeout=240, serial=True,
+        wants=("build/boratype360.img",)),
+    Row("boratypevesa1024", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "vesa1024",
+        "--evidence", "build/boratype-final/vesa1024"), 14.9,
+        "SPEC.md 134: actual installed banked VESA.DRV1024x768x16, native "
+        "typing and fullscreen/restoration using live geometry",
+        needs=("qemu", "nasm", "cc"), timeout=240, serial=True,
+        wants=("build/boratype360.img",)),
+    Row("boratypemega286", "soak", ["env", "OS88_MEGA=1", "OS88_MEGA_EMU=86box"] +
+        py("tests/boratype_target.py", "--scenario", "smoke", "--adapter", "vga", "--backend", "86box",
+        "--app-build", "build", "--evidence", "build/boratype-final/mega286"), 98.5,
+        "SPEC.md 134: ordinary shipped package on actual protected-mode286 "
+        "Mega with actual high region/band; full lessons, profiles, fullscreen-close and cold reboot",
+        needs=("86box", "nasm", "cc"), timeout=700, serial=True,
+        wants=("build/boratype360.img", "build/mega.img")),
+    Row("breadxtcore", "soak", py("tests/breadxt_core.py"), 12.1,
+        "SPEC.md 130: shipping topology, editor history, staged BBX codec, "
+        "DC/HC/RC/555 and scope against independent fixtures and randomized "
+        "Cholesky/KCL answers; six expectation and three measured-output "
+        "corruptions must fail. Host arithmetic only; target ABI has its own row",
+        needs=("cc",)),
+    Row("breadxtuihost", "soak", py("tests/breadxt_ui_host.py"), 6.3,
+        "SPEC.md 130: actual native UI callbacks under a clipped host glass "
+        "check queued-edit ownership, modal text damage, deferred repaint and "
+        "diagnostic location/staleness and sample-hold scope; eight "
+        "reintroduced defects must go red",
+        needs=("cc",)),
+    Row("breadxttarget", "soak", py("tests/breadxt_target.py"), 55.4,
+        "SPEC.md 130: real8088 software-number cdecl ABI (including a red "
+        "answer and restoration), analog HC thresholds, reset priority, "
+        "floating LED, source current direction, B-only edges, RC oracle and "
+        "measured UI stack; host-double correctness cannot establish these",
+        needs=("marty", "nasm"), timeout=360,
+        wants=("build/breadxt-check360.img",)),
+    Row("breadxtcapacity", "soak", py("tests/breadxt_target.py", "--capacity"), 15.0,
+        "SPEC.md 130: installed24-unknown series network checks every "
+        "voltage/current, accepts real Help input during elimination, and "
+        "records XT guest cycles for computation, input and scope painting",
+        needs=("marty", "nasm"), timeout=300, alone=True,
+        wants=("build/breadxt-check360.img",)),
+    Row("breadxtcga", "soak", py("tests/breadxt.py", "--only", "cga"), 17.5,
+        "SPEC.md 130: actual640x200 compact board/inspector/scope, pan, "
+        "native322x128 minimum, value/help/diagnosis and owned-claim cleanup",
+        needs=("marty", "nasm"), timeout=240,
+        wants=("build/breadxt360.img",)),
+    Row("breadxteditor", "soak",
+        py("tests/breadxt.py", "--only", "vga", "--editor-only"), 35.6,
+        "SPEC.md 130: real mouse resistor/bent-wire editing, Undo/Redo, "
+        "330-to680 LED current, stable probes and native save; flushed FAT "
+        "reboots cold, BBX association reopens and solves the saved circuit",
+        needs=("marty", "nasm"), timeout=300,
+        wants=("build/breadxt360.img",)),
+    Row("breadxtmanual", "soak", py("tests/breadxt_manual.py"), 23.4,
+        "SPEC.md 130: empty board to working LED entirely through native "
+        "Power/Ground/R/LED placement and two wires, calculated signed "
+        "current and A/B probes, SaveAs/New/Open/Step plus independent "
+        "flushed FAT/BBX decoding and full owned-claim cleanup",
+        needs=("marty", "nasm"), timeout=300,
+        wants=("build/breadxt360.img",)),
+    Row("breadxt256", "soak", py("tests/breadxt.py", "--only", "256"), 17.2,
+        "SPEC.md 130: BIOS256KB verified, full-capacity package loads and "
+        "solves LED, compact/minimum views and error navigation work, and "
+        "all115712 owned region/overlay bytes return on close",
+        needs=("marty", "nasm"), timeout=240,
+        wants=("build/breadxt360.img",)),
+    Row("breadxtherc", "soak", py("tests/breadxt.py", "--only", "herc"), 18.0,
+        "SPEC.md 130: real720x348 Hercules board/inspector/scope, native "
+        "minimum window and locatable error, LED oracle and claim cleanup",
+        needs=("marty", "nasm"), timeout=240,
+        wants=("build/breadxt360.img",)),
+    Row("breadxtbundle", "soak", py("tests/breadxt.py", "--only", "bundle"), 19.0,
+        "SPEC.md 130: verified current WPK unpacked with the canonical "
+        "reader to a fresh FAT installation, booted from its installed "
+        "folder, LED solved and minimum views/owned-claim cleanup exercised",
+        needs=("marty", "nasm"), timeout=240,
+        wants=("build/breadxt360.img", "build/BREADXT.WPK")),
+    # Measured802.8s in the final union with three absent periods after the
+    # timing-wire deletion; the guest clock gates the calculation.
+    Row("breadxtflasher", "soak",
+        py("tests/breadxt.py", "--only", "vga", "--flasher-only"), 802.8,
+        "SPEC.md 130: installed pin-level555 at68k/4ms and edited10k/1ms, "
+        "three settled periods within2% independent period/duty oracles, "
+        "actual two-channel capture, Pause/Step, timing-wire Delete/Undo and "
+        "recovery; guest-cycle speed is reported separately from simtime",
+        needs=("marty", "nasm"), timeout=2400,
+        wants=("build/breadxt360.img",)),
     Row("imager", "soak", py("tests/unit/t_imager.py"), 0.1,
         "host media detection, image compatibility, confirmation and read-back "
         "verification without writing physical devices"),
@@ -1797,6 +2065,94 @@ FAST = [
         "C message and a tool's help text and stands for comments and code. "
         "~2s: it walks the built disks and hashes the packages' strings",
         needs=()),
+    Row("pdfix", "fast", py("tests/unit/t_pdfix.py"), 0.3,
+        "PAGEDESK-SPEC 18 / 20.1: tools/os88pdfgen.py regenerates PageDesk's "
+        "eight sample PDFs byte-identically to the committed "
+        "apps/pagedesk/samples/, every XT-profile sample passes qpdf --check "
+        "(SKIP, never pass, without qpdf on PATH), and every negative file's "
+        "expected PDE_* code exists in pdabi.h",
+        needs=()),
+    Row("pdstk", "fast", py("tests/unit/t_pdstk.py"), 1.3,
+        "DECISIONS D21/D23 (PageDesk's stack): tools/os88pdstk.py reads every "
+        "PageDesk segment's source and build/*.gen.asm, builds the call graph "
+        "with each frame, push and return address, and fails on recursion "
+        "outside its bounded ratchet, a module verb deeper than the 2 KiB "
+        "private stack less 256, or a callback chain on the UI task's 512-byte "
+        "stack over 384 (dispatch + frames + the kernel call). bez() recursing "
+        "seven deep wrote over the kernel's menu bar. Three synthetic negative "
+        "controls always run; the real tree SKIPs, by name, until `make "
+        "pagedesk` has built it",
+        ),
+    Row("pdjr", "fast", py("tests/unit/t_pdjr.py"), 2.0,
+        "PAGEDESK-SPEC 20.17 (PD-20): PageDesk's recovery journal on the host - "
+        "the whole-store rewrite and its debounce, recovery through the 20.8 "
+        "edit-store API, a stale fingerprint, a torn or corrupt journal, a "
+        "read-only volume, the 8 KiB limit, the interrupted-save note and "
+        "its retirement on Save, and the /NM seed",
+        needs=()),
+    Row("pdfixstress", "full", py("tests/unit/t_pdfix.py", "--stress"), 0.8,
+        "t_pdfix's stress-set claims (PD-06/PD-21): a >640 KiB file, a "
+        ">64 KiB stream, 64 pages, 10,000 sparse objects within "
+        "PD_MAXSUBSEC, a 3-revision chain where the newest wins, 256 "
+        "annotations - 0.45 s of image generation kept out of the fast tier",
+        needs=()),
+    Row("pdprep", "fast", py("tests/unit/t_pdprep.py"), 1.5,
+        "PAGEDESK-SPEC 20.14 / PD-22: tools/os88pdprep.py on generated "
+        "inputs - RunLength, dither, tokenizer, an objstm+Flate six-page PDF "
+        "prepared (raster of shading/alpha/poster pages, invisible text, Info "
+        "stamp, byte-reproducible), qpdf/os88pdfcheck/profile/PDENG "
+        "verification, refusals, decrypt, the input never overwritten, "
+        "negative control. SKIP without qpdf",
+        needs=()),
+    Row("pdlay", "fast", py("tests/unit/t_pdlay.py"), 0.5,
+        "PAGEDESK-SPEC 17.1 / 20.6.4: apps/pagedesk/pdulay.c - the layout "
+        "the package compiles - built on the host and swept over every "
+        "content box 320x100..720x460 in every mode and the five displays by "
+        "name (VGA, EGA, Hercules 348 and 350, CGA): regions and controls "
+        "inside the box and their own bar, no overlap, the canvas on the "
+        "8-pixel grid, the kind from the thresholds, every mode's tools on "
+        "the glass. ~15M checks in ~0.4 s",
+        needs=("cc",)),
+    Row("pderrlen", "fast", py("tests/unit/t_pderrlen.py"), 0.1,
+        "PAGEDESK-SPEC 20.22.6 / QA F14: every PDE_* sentence in "
+        "apps/pagedesk/pduerr.c fits the empty-view card's one line in the "
+        "narrowest canvas (39 cells) - the card cuts a longer one"),
+    Row("pdssarg", "fast", py("tests/unit/t_pdssarg.py"), 0.1,
+        "QA F32 / CLAUDE.md's near model: PageDesk's assembly reads a stack "
+        "slot after `mov bx, sp` as [ss:bx+n] - _pdu_claimhi read its size "
+        "through DS, the edit store came out 0.5 KiB, and a typed note was "
+        "overwritten by the page's content stream. A negative control takes "
+        "the override out and must be caught"),
+    Row("pd360", "fast", py("tests/unit/t_pd360.py"), 0.2,
+        "PAGEDESK-SPEC 20.22.2.8: the 360KB program disk (the Makefile's "
+        "PD360DISK1: PAGEDESK.O88 and the packed PDFONTS.TXT) built again "
+        "from the CURRENT package keeps 4 of 354 clusters free - "
+        "pagedesk360.img is on demand and went stale while the fix round "
+        "grew the program to 359 of 354. It SKIPS on a tree that has not "
+        "built the package, which `all` does not",
+        needs=("pagedesk",)),
+    Row("pdnotes", "fast", py("tests/unit/t_pdnotes.py"), 0.5,
+        "PAGEDESK-SPEC 20.9 / PD-12, PD-16: apps/pagedesk/pdunotes.c's list "
+        "model - the filters (This page / All pages / Changes), order, "
+        "seek/step/find consistency, copy-on-edit shadowing, review state "
+        "(resolve/reopen as a reply), 256 records, the kind table and the "
+        "change words - built on the host over a fake store "
+        "(hosttest/pdu_nt.c; SKIP without cc)",
+        needs=("cc",)),
+    Row("pded", "fast", py("tests/unit/t_pded.py"), 0.5,
+        "PAGEDESK-SPEC 13.1.1 / 13.6 / 20.8: apps/pagedesk/pduedit.c and "
+        "pduundo.c - the edit store and undo the package compiles - built on "
+        "the host: every kind's layout, the limits, undo/redo against "
+        "snapshots, typing coalescing, the 64-command history, the save "
+        "point, source annotations, page-op deltas and 40 seeded random "
+        "walks. ~0.5 s",
+        needs=("cc",)),
+    Row("pdkgate", "fast", py("tests/unit/t_pdkgate.py"), 0.1,          # deepstk
+        "PAGEDESK-SPEC 20.15 (D23): every far call to KERNEL_SEG in the "
+        "BUILT PDENG/PDREND/PDWRT and the stand-ins sits in a pdkgate.inc "
+        "slot (near call to one pdk_up before, jump to one pdk_dn after), so "
+        "no kernel call runs on the private module stack. SKIP when no "
+        "module is built"),
     Row("livefull", "fast", py("tests/unit/t_livefull.py"), 0.2,
         "SPEC.md 80.6: the live USB/CD is the ONE image whose premise is "
         "completeness, and until this row nothing in the tree had ever read "
@@ -2204,9 +2560,7 @@ FAST = [
         "nothing refuses it, so the feature works and the heap is merely "
         "smaller. DESK.DRV shipped that way, with 'no mod_drop anywhere' in "
         "its own banner and a 5 KB claim priced as 1 (SPEC.md 11.103.10). "
-        "FAST and not soak, though it is about the kernel: new features keep "
-        "arriving as modules, a new mod_tab row is the one path every one of "
-        "them takes, and the place to refuse it is the next `make`. It reads "
+        "It reads "
         "that a drop is WRITTEN; that it is reached is stiknodesk's G"),
     Row("toast", "full", py("tests/unit/t_toast.py"), 2.0,
         "FULL (owner, 2026-11-11): each costs over a second, so it runs "
@@ -2986,6 +3340,18 @@ FULL = [
         "files already there",
         needs=("qemu",), serial=True, wants=("build/hello.o88", "build/mines.o88", "build/mseg.o88", "build/thewire360.img", "build/thewiredata.img"),
         locks=("port:8092",)),
+    Row("thewirexms", "soak", py("tests/thewire.py", "--xms"), 60.0,
+        "THE WIRE's version 2 archive RUN FROM AN XMS RAM DISK (SPEC.md "
+        "92.13.1): the thewire row on build/thewirexms.img, a 1.44MB system "
+        "disk carrying XMEM.DRV whose SYSTEM.CFG puts the RAM disk in XMS. "
+        "Assertion 10 loads BIGTREE - a 150,000-byte entry, past the 65,024 a "
+        "RAM disk file once stopped at (62.9.10) - so the store mounts above "
+        "1MB, the big entry lands as a write and two appends, and MSEG runs "
+        "from it by name and reads its seven parts back. The thewire row on "
+        "the 360KB disk, with no XMS, asserts the other arm: Load Program "
+        "greyed with `Needs an XMS RAM disk - use Add to Disk`",
+        needs=("qemu",), serial=True, wants=("build/hello.o88", "build/mines.o88", "build/mseg.o88", "build/thewirexms.img", "build/thewiredata.img"),
+        locks=("port:8092",)),
     Row("stk0water", "soak", py("tests/stk0water.py"), 20.0,
         "how deep TASK 0's stack has actually been (SPEC.md 15.1). That "
         "section says `redo the fill probe before lowering either` and the "
@@ -3093,13 +3459,13 @@ FULL = [
 # --------------------------------------------------------------------------
 SOAK = [
     Row("inputchk", "soak", py("tests/unit/t_inputchk.py"), 0.1,
-        "SPEC.md 129.4: INPUTCHK reads the kernel's 'MO' debug block by "
+        "SPEC.md 136.4: INPUTCHK reads the kernel's 'MO' debug block by "
         "offset - the one shipped reader SPEC.md 57.3 names - so "
         "apps/inputchk/moblk.inc must equal kernel/mouse.inc's real layout "
         "(every MOS_*, MOP_*, MOC_* member, the descriptor's four words read "
         "off the image), the two bytes the keyboard section reads past the "
         "span (mou_p2cmdr, and kern_big's mou_p2m1 at KBO_P2M1, SPEC.md "
-        "129.11.1) must be where it reads them, and the three 'ID' words "
+        "136.11.1) must be where it reads them, and the three 'ID' words "
         "build/inputchk_kid.inc carries must be what the map says they are. "
         "Upstream registers its twin in FAST, because any KERNEL change can "
         "break it and only `make` runs on every kernel change; here it is "
@@ -3144,6 +3510,31 @@ SOAK = [
         "WireFleet on VGA/CGA/Hercules: native deployment, bounds/overlap refusal, rotation, removal, auto, Ready, release/cancel and About (SPEC.md 114)",
         needs=("marty", "nasm", "pil"),
         wants=("build/wireflet360.img", "build/os8088-360.img"), timeout=240),
+    Row("byteopolyhost", "soak", py("tests/byteopoly_host.py"), 9.5,
+        "SPEC.md 131.12: the shipped Byteopoly C sources under ASan/UBSan on "
+        "the host - 21 scripted complete games with conservation and "
+        "invariant checks every step, save's validator on every resting "
+        "state, the codec against damaged files, complete cable games under "
+        "dropped/duplicated/corrupted/delayed frames and a pulled cable, and "
+        "the panels' handoff and greying; a salary of 210 turns it red",
+        inputs=("apps/byteopoly/**",)),
+    Row("gkmus", "soak", py("tests/unit/t_gkmus.py"), 0.1,
+        "SPEC.md 133.8: Byteopoly's song and effects banks walked by a decoder "
+        "written from the spec, not the compiler's - every stream ends, every "
+        "pattern returns, every note a table entry in OSAPI_SND_FM's range, "
+        "every voice the same length from its start and its loop point (a "
+        "seamless loop), 5 KB - and bp_app.c's BP_MUS_*/BP_FX_* and bp.h's "
+        "BP_SND_* in the files' order. Swapping two sfx blocks turns it red. "
+        "Soak until the owner's tierlock line puts it in fast (0.06 s)",
+        inputs=("apps/byteopoly/art/*.txt", "apps/byteopoly/bp_app.c",
+                "apps/byteopoly/bp.h", "tools/os88gkmus.py")),
+    Row("byteopolylink", "soak", py("tests/byteopoly_link.py"), 120.0,
+        "SPEC.md 131.5-131.7.5: two shipped BYTEOPLY.O88 on two QEMU guests "
+        "joined by a fault-injecting relay - lobby, start, six frame faults, "
+        "a pulled cable, a paired save, close and reopen both, Resume Pair, "
+        "play on to the end with the same digest at every revision",
+        needs=("qemu", "nasm"), timeout=600,
+        wants=("build/byteopoly.img", "build/os8088.img")),
     Row("wireballphysics", "soak", py("tests/wireball.py", "--physics"), 30.0,
         "WireBall 8088 physics: center/end contact, paddle motion, ball extent, "
         "rally acceleration, swept end contact and remaining substep motion (SPEC.md 109)",
@@ -3476,6 +3867,79 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=300,
         wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
                "build/calc.o88")),
+    Row("hdext", "soak", py("tests/hdext.py"), 5.0,
+        "SPEC.md 52.4.1, issue #386: a primary C: and an extended partition "
+        "(0Fh) holding two logical drives, written sector by sector as DOS's "
+        "FDISK writes them, on QEMU's 386. HDD.DRV must mount all three - "
+        "hd_vols slots 0, 4 and 5, the logical ones parented on slot 1 - stop "
+        "the walk at the last record, and launch CALC.O88 off E:, the second "
+        "logical drive",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
+               "build/calc.o88")),
+    Row("hdextloop", "soak", py("tests/hdext.py", "--loop"), 5.0,
+        "SPEC.md 52.4.1's hostile chain: the second record's link points "
+        "BACK at the first. The walk must stop there (links move forward "
+        "only) and mount the two logical drives once each - broken on "
+        "purpose it mounts them again and again under new slot numbers",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
+               "build/calc.o88")),
+    Row("hdextxt", "soak", py("tests/hdext.py", "--xt"), 10.0,
+        "SPEC.md 52.4.1 on issue #386's own machine: hdext's disk - a "
+        "primary and two logical drives - as a 654/16/63 VHD behind "
+        "MartyPC's XT-IDE on an 8088, so the chain is read through the "
+        "card's ROM on rung 0. Row 0 the BIOS's, the same three volumes, the "
+        "walk stopped at slot 5, CALC.O88 opened off E:",
+        needs=("marty", "nasm"), serial=True, timeout=400,
+        wants=("build/os8088-360.img", "build/apps360.img",
+               "build/hdd.bin", "build/calc.o88")),
+    Row("hdextlba", "soak", py("tests/hdext.py", "--lba"), 5.0,
+        "SPEC.md 52.1.5: a 1GB drive whose BIOS reports 1,024/16/63, taken "
+        "by rung 1 with the BIOS's geometry, and one FAT16 partition past "
+        "cylinder 1,023 - reachable only in LBA mode. Row 0 IDE with "
+        "HDF_LBA, the volume mounted, CALC.O88 launched off it",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
+               "build/calc.o88")),
+    Row("hdextebios", "soak", py("tests/hdext.py", "--ebios"), 5.0,
+        "SPEC.md 52.1.6: a 9GB drive SeaBIOS translates to 1,024/255/63 and "
+        "a partition past BIOS cylinder 1,023, reachable only through "
+        "AH=42h. Row 0 the BIOS's with HDF_EBIOS; the IDE row of the same "
+        "disk WITHOUT HDF_XCYL (52.1.5's double-mount guard); ONE volume, "
+        "and CALC.O88 launched off it",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
+               "build/calc.o88")),
+    Row("fat32", "soak", py("tests/fat32.py"), 20.0,
+        "SPEC.md 19.12 (docs/plans/FAT32-MEGA-PLAN.md): kern_mega on QEMU "
+        "with a FAT32 partition (type 0Ch, mformat -F, one sector a "
+        "cluster) whose 40MB FILLER.BIN puts FAR/ at cluster 81,923 - past "
+        "65,535, so every high word is live. C: mounts, its root lists, FAR "
+        "opens and CALC.O88 launches out of it; HELLO.TXT is deleted and "
+        "New Folder makes NEWDIR there, and Ctrl+C / Ctrl+V copies the "
+        "root's CALC.O88 into it; the host then reads the volume back "
+        "through tests/instdeep.py's reader (FAT32 since this row), mtype, "
+        "mdir and fsck.fat -n where present - FAR without HELLO.TXT, "
+        "NEWDIR's . and .. right, the copy a chain past 65,535 holding the "
+        "package, FILLER.BIN byte-exact and FSInfo's count 0FFFFFFFFh. "
+        "Broken on purpose (the "
+        "Disk window's sync handing dsk_chdir the folder's HIGH word as its "
+        "low) the New Folder lands in FILLER.BIN's chain. Measured 17.7s on "
+        "2026-11-19. kern_mega's selectors decoded as tests/pciether.py's "
+        "MQemu does",
+        needs=("qemu", "nasm", "mtools"), serial=True, timeout=300,
+        wants=("build/mega.img", "build/megaapps.img",
+               "build/megak/kernel.map", "build/hdd.bin",
+               "build/calc.o88")),
+    Row("fat32big", "soak", py("tests/fat32.py", "--big"), 5.0,
+        "SPEC.md 19.12.1: the fat32 row's disk under kern_big, which has no "
+        "FAT32 - HDD.DRV offers the 0Ch partition and the kernel's BPB "
+        "check refuses it, so no C: appears and nothing on it is written. "
+        "Measured 1.9s on 2026-11-19",
+        needs=("qemu", "nasm", "mtools"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/hdd.bin",
+               "build/calc.o88")),
     Row("hdtakeboot", "soak", py("tests/hdtake.py", "--boot"), 10.0,
         "SPEC.md 52.1.1 on an INSTALLED machine (QEMU, booted from the IDE "
         "disk): C:, the kernel's own int 13h boot volume, must be HANDED to "
@@ -3737,17 +4201,29 @@ SOAK = [
         needs=("marty",), serial=True, wants=("build/apps360.img",)),
     Row("pkgmove-browser", "soak",
         py("tests/pkgmove.py", "--app", "browser", "--machine",
-           "os8088_xt_vga", "--first", "B:/APPS/NOTEPAD.O88", "--open",
+           "os8088_xt_vga", "--disk", "network360.img",
+           "--first", "B:/FTPD.O88", "--open",
            "B:/MEDIA/BROWSER.HTM", "--word", "br_srcseg", "--word",
-           "br_docseg", "--word", "br_lseg", "--word", "br_lnkseg"), 30.0,
-        "NO-PINNING A3 (SPEC.md 71.14.1): the Browser's four page claims - "
-        "source, document, line table, link arena - MOVE, each named by one "
-        "word. A file load (no NIC needed: the worker idles at BN_IDLE and "
+           "br_docseg", "--word", "br_urlseg", "--derived",
+           "br_lseg:br_docseg", "--derived", "br_lnkseg:br_urlseg"), 30.0,
+        "NO-PINNING A3 (SPEC.md 71.14.1): the Browser's page claims - "
+        "source, document, URL store - MOVE, each named by one word; in real "
+        "mode the line table lives in the document's claim (71.34.13) and "
+        "the link arena in the URL store's (71.34.8), so br_lseg and "
+        "br_lnkseg are DERIVED words that must keep their offset into the "
+        "moved claim (br_lsfix, br_lnkfix). A file load (no NIC needed: the "
+        "worker idles at BN_IDLE and "
         "parks at OSAPI_TASK_ALIVE). On a VGA XT because on CGA the Browser "
         "is allowed over the dock and Note Pad's tile cannot be reached. "
-        "Measured: 3760/3f60/4f20/5120 -> 2420/2c20/3be0/3de0; red with "
-        "br_reloc a bare ret (all four stale). 25s measured",
-        needs=("marty",), serial=True, wants=("build/apps360.img",)),
+        "Measured: src/doc/url 3480/3700/3600 -> 2220/2420/2320, lseg "
+        "3780 -> 24a0 (doc+80), lnkseg 36ad -> 23cd (url+ad = BR_URLSTORE/16); "
+        "red with br_reloc a bare ret (stale words), and red ONLY on the "
+        "derived check with br_reloc's br_lnkfix/br_lsfix calls nop'd "
+        "(3780, 36ad left behind). 20s measured. Off "
+        "network360.img, where the Browser and its page live at 360KB "
+        "(SPEC.md 71.30); FTPD is the package under it (it starts with no "
+        "card, and that disk has no Note Pad)",
+        needs=("marty",), serial=True, wants=("build/network360.img",)),
     Row("pkgmove-ftpd", "soak",
         py("tests/pkgmove.py", "--app", "ftpd", "--first",
            "B:/APPS/NOTEPAD.O88", "--open", "B:/APPS/FTPD.O88", "--word",
@@ -3893,6 +4369,20 @@ SOAK = [
         "cycles are printed (--pkg OLD.o88 is the A/B: 140.70M against "
         "141.84M for `go`). Red with zx_jrel's page step taken out: `go` "
         "never comes back to its prompt. 57s measured",
+        needs=("marty",), serial=True,
+        wants=("build/frotz.o88", "build/zt/ZBIG.Z5")),
+    Row("zecholock", "soak", py("tests/zecholock.py", "-q"), 8.0,
+        "SPEC.md 61.18: Frotz's line editor draws its echo, rub-out and the "
+        "Enter's newline UNDER THE GFX LOCK. @read's wait runs with the lock "
+        "parked, and the three were called bare, so the worker drew lock-free "
+        "beside the UI task - on an extended desktop (VGA primary + "
+        "Hercules) a drag at the Enter switched the display context under "
+        "the half-drawn row and took the machine down. Exec breakpoints on "
+        "zw_typec/zw_rubc/zw_newline in the live package; a key, Backspace, "
+        "a key and Enter at ZBIG.Z5's prompt; every stop must read "
+        "[gfx_lock_flag] = 1 owned by the running task, each routine must be "
+        "stopped in, and the prompt must come back. Red with the three bare "
+        "calls restored: every stop reads the lock free. 5-8s measured",
         needs=("marty",), serial=True,
         wants=("build/frotz.o88", "build/zt/ZBIG.Z5")),
     Row("megafrotz", "soak", py("tests/megafrotz.py"), 45.0,
@@ -6728,6 +7218,17 @@ SOAK = [
         "window double-clicked open. QEMU by name, vesa's reason",
         needs=("qemu", "nasm"), serial=True, timeout=300,
         wants=("build/os8088.img", "build/apps.img", "build/vesa8.img")),
+    Row("cpwide", "soak", py("tests/cpwide.py"), 10.0,
+        "The wide Control Panel on a VGA desktop (SPEC.md 135): the panel "
+        "opens 618x408 on 640x480; the page list selects Drivers, Theme, "
+        "Display and Dock (each answered by cp_sel); the Drivers page drawn "
+        "after Theme and after Display is pixel for pixel the one drawn "
+        "first (QA-3, 135.5.1); the hosted Dock page puts the Dock on the "
+        "left and the next open is COMPACT, whose Dock page puts it back and "
+        "the next open is wide again (QA-1, 135.2 step 4). The one row that "
+        "drives the wide face - the compact rows are pinned (tests/cpface.py)",
+        needs=("qemu", "nasm"), timeout=180,
+        wants=("build/os8088.img", "build/apps.img")),
     Row("vesacp", "soak", py("tests/vesacp.py"), 60.0,
         "Choosing a VESA mode on the Display page (SPEC.md 120.6): on the "
         "1024x768x16 desktop, the Control Panel's Display page lists the "
@@ -6800,6 +7301,19 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=400,
         wants=("build/os8088.img", "build/apps.img", "build/vesapref.img",
                "build/solitair.o88")),
+    Row("vesakbd", "soak", py("tests/vesakbd.py"), 7.0,
+        "CP850 text on the packed display (SPEC.md 6.7, 120.3.2): on "
+        "vesa.img's 1024x768x16 desktop the Control Panel's Keyboard page "
+        "picks Spanish (Spain) and `a` and the n-tilde key go into its typing "
+        "sample, a font_run and so VESA.DRV's VX_FONTRUN. Asserts the sample "
+        "bytes, font_last/font_span 255/223 (the sample's glyph hold), then "
+        "the glass: n-tilde's eight authored rows exact in cell 1, ink in "
+        "cell 0, none in the padding. As first shipped the driver bounded "
+        "the index by the constant 126 and every CP850 cell drew blank; "
+        "putting that bound back fails cell 1. 6.8s measured. QEMU by name, "
+        "vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesa.img")),
     Row("vesagor", "soak", py("tests/vesagor.py"), 32.0,
         "Gorillas' field on the packed desktop (SPEC.md 120.5, the package "
         "rule for DH): build/vesafsx.img's autostart opens Gorillas on the "
@@ -7764,13 +8278,18 @@ SOAK = [
         "NO-PINNING P1b (SPEC.md 82.16.11): SHEET's chart module MOVES out from "
         "under its own call chain and the return lands in the new home. F5 is "
         "ch_ovcall -> SHM_IDOPEN -> SHK wm_show -> ch_xthunk -> OSAPI_WM_SHOW "
-        "-> wm_su_take's mem_claim, which the row inflates to one KB past the "
+        "-> wm_su_precover -> wm_su_take's mem_claim for the DISK window the "
+        "dialog lands on (SHEET withdraws its own promise before a dialog "
+        "shows, 81.120, so it is shrunk clear of the Disk window and that "
+        "window's purgeable cache is shed as mem_shed_one would), which the "
+        "row inflates to one KB past the "
         "largest run; a claim record OWNED BY NOTE PAD, placed between SHEET's "
         "data (whose staging buffer is a pinned wall) and its modules, is the "
         "hole. The module's frame is read off the stack and its IP watched at "
         "BOTH homes, and the old home is poisoned with HLT. Red with CHX put "
         "back to `call routine / retf`: the return lands at the OLD home "
-        "5c00:2559 and Esc never closes the dialog; 35s measured",
+        "5c00:2559 and Esc never closes the dialog (re-verified on the Disk "
+        "window arrangement: OLD home 5920:2543, 2, 5 and 6 red); 35s measured",
         needs=("marty",), serial=True,
         wants=("build/sheetovl360.img", "build/sheet.chart.bin",
                "build/sheet.macro.bin")),
@@ -8181,7 +8700,10 @@ SOAK = [
         "reboot from C:, and a scratch B: of ten shipped packages padded by "
         "16 bytes (another build of the same programs: same names, new "
         "sizes, so new keys), XTMP3 and a BACKUP.IMG. Every live entry of "
-        "every folder on both is asked whether it references ICO_R_NONE. "
+        "every folder on both that HAS a picture (a package, a *.IMG, a "
+        "document whose extension is claimed) is asked whether it references "
+        "ICO_R_NONE; a file nothing claims draws that icon by design (24.1, "
+        "54.4.3 - BROWSER.HTM on the 720KB pair, whose Browser is off it). "
         "The tree before the grow stops at 60 rows with MINES, SOLITAIR, "
         "TELNET and BACKUP.IMG generic; with it the store takes a sixth KB "
         "and nothing is, and the row also fails if the scenario stops "
@@ -8657,11 +9179,116 @@ SOAK = [
         "4 (an 8042); MartyPC's 8255 keeps the peek. 8s is 5.1 measured",
         needs=("qemu",), serial=True,
         wants=("build/os8088.img", "build/apps.img")),
+    Row("kbdlayouts", "soak", py("tests/kbdlayouts.py"), 3.0,
+        "SPEC.md 9.16: actual module bytes from all four kernels execute 375 "
+        "independent layout facts, dead keys, modifier/RAW/ring rules, bounded "
+        "stack, no-allocation worker QUERY and atomic module-slot publication. "
+        "Deliberate table/AltGr/CLI corruptions must be detected. 2.42s measured.",
+        needs=("unicorn",),
+        wants=("build/os8088.img", "build/small360.img", "build/emu.img", "build/mega.img")),
+    Row("kbdlayoutfont", "soak", py("tests/kbdlayoutfont.py"), 1.0,
+        "SPEC.md 6.7: actual provider/render-index source under Unicorn keeps "
+        "the original ASCII face, unsigned CP850 indexes, mutex ownership and "
+        "atomic legacy FONT_GLYPHS snapshots. Missing CLI and damaged enie "
+        "glyph are negative controls. 0.13s measured.",
+        needs=("nasm", "unicorn")),
+    Row("kbdlayouttransitions", "soak", py("tests/kbdlayouttransitions.py"), 2.0,
+        "SPEC.md 6.7, 9.16: actual HIBER/FSX source and module bytes preserve "
+        "layout/glyph-only holds across heap/ROM font repair, Mega owner stamps "
+        "and bracket-only ASCII borrowing. Missing suspend, missing DX save "
+        "and missing bounds clamp must fail. 1.23s measured.",
+        needs=("nasm", "unicorn"),
+        wants=("build/os8088.img", "build/mega.img")),
+    Row("kbdlayoutat", "soak", py("tests/kbdlayoutat.py"), 2.0,
+        "SPEC.md 9.16: QEMU's real 8042/INT15-4F path consumes French keys "
+        "exactly once, including batched make/break, AltGr and composition, "
+        "with physical key bits released. Removing saved-FLAGS carry clear "
+        "duplicates BIOS words. 1.49s measured.",
+        needs=("qemu",), serial=True,
+        wants=("build/os8088.img", "build/apps.img")),
+    Row("kbdlayoutabort", "soak", py("tests/kbdlayoutabort.py"), 8.0,
+        "SPEC.md 9.16: a real package HOLDs then refuses entry; ld_unreserve "
+        "must release its provider. Reusing the instance slot may reacquire, "
+        "repeat HOLD idempotently, RELEASE, reacquire and close. Removing "
+        "the cleanup call leaks the claim. 6.02s measured.",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/kbdlayoutabort.img", "build/kbdhold.bin")),
+    Row("kbdsettings", "soak", py("tests/kbdsettings.py"), 50.0,
+        "SPEC.md 31.16: all five Keyboard radios, physical sample/clear, clean "
+        "close, glyph-only lifetime, independent saved KL decode/reboot and "
+        "unrelated clock setting; malformed/missing KL and missing/mismatched "
+        "module refuse without disk changes; foreign-media save failure keeps the working layout and retry flag. Wrong saved layout is red. "
+        "34.86s measured on Hercules.",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/apps360.img")),
+    Row("kbdsettings-small", "soak", py("tests/kbdsettings.py", "--small"), 10.0,
+        "SPEC.md 31.16: the real 128KB CGA machine can select all five layouts "
+        "and exercise sample glyph holds, then returns to BIOS at restart "
+        "without writing session settings. 8.61s measured.",
+        needs=("marty",), serial=True,
+        wants=("build/small360.img", "build/apps360.img")),
+    Row("kbdlayouttext-vga", "soak", py("tests/kbdlayouttext.py", "--profile"), 52.0,
+        "SPEC.md 6.7, 9.16, 83.7: physical ES/LA/FR typing, CP850 edit/find/"
+        "replace, two live instances, BIOS-default repaint, save/read by an "
+        "independent FAT reader, reopen/New/final drop. Trace the complete "
+        "XT KL_SCAN call/return, including unsupported dead-key composition; "
+        "removing RELEASE must leak. 45.62s measured including profiling; system media is swapped out for accented typing/repaint.",
+        needs=("marty", "nasm", "pil"), serial=True,
+        wants=("build/os8088-360.img", "build/apps360.img", "build/notepad.bin")),
+    Row("kbdlayouttext-cga", "soak",
+        py("tests/kbdlayouttext.py", "--machine", "os8088_5150_cga_gla"), 37.0,
+        "The complete CP850 text round trip and provider lifetime on CGA's "
+        "1bpp renderer. Independent file bytes and exact accented glyph "
+        "occupancy are checked, not inferred from VGA. 31.35s measured.",
+        needs=("marty", "nasm", "pil"), serial=True,
+        wants=("build/os8088-360.img", "build/apps360.img", "build/notepad.bin")),
+    Row("kbdlayouttext-herc", "soak",
+        py("tests/kbdlayouttext.py", "--machine", "os8088_5150_herc_gla"), 37.0,
+        "The complete CP850 text round trip and provider lifetime on Hercules' "
+        "1bpp renderer, including stable accented pixels after choosing BIOS. "
+        "31.52s measured.",
+        needs=("marty", "nasm", "pil"), serial=True,
+        wants=("build/os8088-360.img", "build/apps360.img", "build/notepad.bin")),
+    Row("kbdlayouthiber", "soak", py("tests/kbdlayouthiber.py"), 38.0,
+        "SPEC.md 6.7: actual fixed-disk hibernate/resume with Spanish active "
+        "and BIOS plus a glyph-only Note Pad hold. Module header/code, glyph, "
+        "document/layout and a post-resume key survive; the original font "
+        "repair overwrote the module header and hung. 32.32s measured.",
+        needs=("marty", "nasm"), serial=True,
+        wants=("build/os8088.img", "build/boothd.bin", "build/mbr.bin",
+               "build/keyboard.drv", "build/hiber.drv", "build/ctrl.drv",
+               "build/format.drv", "build/diskops.drv", "build/notepad.o88",
+               "build/notepad.bin")),
+    Row("kbdlayoutlegacy", "soak", py("tests/kbdlayoutlegacy.py"), 24.0,
+        "SPEC.md 9.16: actual DOS window/fullscreen and idle WIN16 entries "
+        "publish RAW on their real owner and retain BIOS q/a/w/z with French "
+        "selected. Renaming/focus changes retain the flag; returning native "
+        "focus produces French again. Clearing RAW must fail the byte vector. "
+        "No reference NE execution is claimed. 19.82s measured.",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/kbdlayoutlegacy.img")),
+    Row("kbdlayoutreal", "soak", ["env", "OS88_MEGA=1"] + py("tests/kbdlayoutreal.py"), 16.0,
+        "SPEC.md 6.7, 53: an actual high-memory package selects Spanish, borrows "
+        "legacy ASCII glyphs before/inside FSXF_REAL/after, proves CR0.PE and "
+        "real CS inside the bracket, then retains CP850 and native input. "
+        "12.13s measured under Bochs.",
+        needs=("bochs", "nasm"), serial=True,
+        wants=("build/mega.img", "build/kbdlayoutreal.img", "build/kbdreal.bin")),
+    Row("diskmut", "soak", py("tests/diskmut.py"), 25.0,
+        "SPEC.md 18.5.3: Rename/New Folder/empty removal/recursive removal "
+        "through actual public APIs on a B: subdirectory. Rename, New Folder "
+        "and empty removal are RESIDENT: they must succeed with DISKOPS.DRV "
+        "present, absent and mismatched; the recursive removal (the module's) "
+        "succeeds with it and refuses FERR_IO without, leaving both disk "
+        "images byte-identical. Registers, mount/CWD and write gate kept; "
+        "independent FAT fsck after each case. 20.86s measured across twelve cases.",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/diskmut.img", "build/diskmut.bin")),
     Row("keymap", "soak", py("tests/keymap.py"), 1.0,
         "OSAPI_KEY_MAP (0x0239) COPIES THE WHOLE KEY-STATE MAP (SPEC.md 9.7.3). "
         "Each built kernel's own bytes under Unicorn - the jump cell, kbd_track "
         "(the int 09h writer) and the kbd_down slot: the cell jumps to the body "
-        "and the table ends at 0x023C; with the map unarmed and poisoned one "
+        "and the table ends at 0x0244; with the map unarmed and poisoned one "
         "call ARMS it and answers 16 zero bytes; scancodes fed through "
         "kbd_track (makes, breaks, E0-prefixed grey keys on the keypad bits) "
         "copy out as bit s&7 of byte s>>3 into an odd offset of a foreign DS, "
@@ -10967,7 +11594,8 @@ SOAK = [
         "refusal the LAUNCH earned fell through it and came back `File not "
         "found` about a document that was there. 173.2s measured.",
         needs=("marty",), serial=True,
-        wants=("build/apps360.img", "build/piano.o88")),
+        wants=("build/apps360.img", "build/piano.o88",
+               "build/fontview.o88", "build/faces/charter.f88")),
     Row("dosext", "soak", py("tests/dosext.py"), 120.0,
         "A TYPED EXTENSION, AND THE ARGUMENTS AFTER IT (SPEC.md 96.33.15.1). "
         "COMMAND.COM's rule has two halves - no extension is a search, an "
@@ -11108,8 +11736,8 @@ SOAK = [
         wants=("build/os8088.img", "build/xmtest.img")),
     Row("brpromise", "soak", py("tests/brpromise.py"), 30.0,
         "SPEC.md 71.11: the Browser's WF_SAVEU promise follows the FETCH - "
-        "withdrawn when br_go starts one, back when it settles. The plain apps "
-        "disk, so unlike the other br* rows it needs no `make browsertest`",
+        "withdrawn when br_go starts one, back when it settles. The network "
+        "disk (the Browser left apps360.img, SPEC.md 71.30), so unlike the other br* rows it needs no `make browsertest`",
         needs=("marty",), serial=True),
     # --- the Browser's page rows (SPEC.md 71). They boot `make browsertest`'s
     # disk, which `wants=` builds before the run; until the shared-wins round
@@ -11120,9 +11748,20 @@ SOAK = [
         "page parses and RENDERS, and the location bar holds the file's URL",
         needs=("marty",), serial=True,
         wants=("build/brtest360.img",)),
+    Row("brimages", "soak", py("tests/brtest.py", "--page", "IMAGES.HTM"),
+        25.0,
+        "SPEC.md 71.25: IMAGES.HTM's image boxes - every continuation row in "
+        "the line table names a text row and carries an empty span at its "
+        "edge, as many of them as tools/htmsim.py lays out, and a blitted "
+        "arrival equals a repainted one with the frames on the glass",
+        needs=("marty",), serial=True,
+        wants=("build/brtest360.img",)),
     Row("brarena", "soak", py("tests/brarena.py"), 180.0,
         "BROWSER-MEMORY-ROADMAP: a local 3,000-line page grows the Browser's "
-        "line-index arena past 16 KiB in QEMU, without NE2000 traffic",
+        "line-index arena past 16 KiB in QEMU, without NE2000 traffic; then "
+        "SPEC.md 71.19.1 on the wide page - a drag from below the 64 KiB seam "
+        "ends past it, Ctrl+C copies exactly both sides' visible text, Tab "
+        "focuses the link past the seam",
         needs=("qemu",), serial=True,
         wants=("build/brtest360.img",)),
     Row("brcapacity", "soak", py("tests/brcapacity.py"), 45.0,
@@ -11134,7 +11773,7 @@ SOAK = [
         "SPEC.md 71: the PAGE takes the mouse - links parse in order and "
         "underline, a click on a form field focuses it, the submit button "
         "fires",
-        needs=("marty",), serial=True,
+        needs=("marty", "mtools"), serial=True,
         wants=("build/brtest360.img",)),
     Row("brlink", "soak", py("tests/brlink.py"), 30.0,
         "BROWSER-PLAN 2.6: two links with a space between them are TWO "
@@ -11180,6 +11819,17 @@ SOAK = [
         "server this row runs on the host, and the reply renders",
         needs=("marty",), serial=True,
         wants=("build/brtest360.img",)),
+    Row("brems", "soak", py("tests/brems.py"), 300.0,
+        "SPEC.md 71.18, 71.24: a page fetched over the cable into a 256 KB "
+        "machine with a Lo-tech EMS board (os8088_5150_cga_lpt_ems), so its "
+        "source AND its document are in EMS and share the frame. A select's "
+        "next option (br_fsetval) must put the option's text in the field's "
+        "cells, read out of the frame at br_frepaint - the document's own "
+        "bytes went in while the value was read after br_docmap; View Source "
+        "must project exactly the source's length past the 64 KiB seam, and "
+        "Close Source give the page back",
+        needs=("marty",), serial=True,
+        wants=("build/brtest360.img", "build/emstest.img")),
     Row("brrace", "soak", py("tests/brrace.py"), 90.0,
         "SPEC.md 71.14: a Reload clicked while the worker is inside br_parse "
         "must neither write through a freed buffer (the interrupt vector "
@@ -12456,7 +13106,12 @@ SOAK = [
         "GREEN as of 4a1dc3d5, on the run its whole shape was written for - "
         "launched on the VGA with Mode X live, dragged onto the Hercules and "
         "greyed, dragged back and live again, then launched from the other "
-        "display and corrected. What is below is what this row learned while "
+        "display and corrected. SINCE SPEC.md 48.27 (the owner's full-screen "
+        "rule, 53.1.2.1) Mode X is NOT greyed on the Hercules: its bracket "
+        "goes to the VGA beside it, so mc_caps is Mode X's bit wherever the "
+        "window stands and the row asserts that, with mc_mono (the window's "
+        "own depth) following the window and corrected after a launch from "
+        "the Hercules. What is below is what this row learned while "
         "it was red, and it stands either way. "
         "The rate was measured on the kernel's "
         "own [ticks] over GUEST seconds so contention is not in it. The row "
@@ -12472,8 +13127,12 @@ SOAK = [
         needs=("marty",), serial=True,
         wants=("build/apps360.img", "build/missile.o88")),
     Row("dispnp", "soak", py("tests/dispnp.py"), 30.0,
-        "Does a WIDE straddling Note Pad letter its whole row? (SPEC.md"
-        "27.2.1)",
+        "Does a WIDE straddling Note Pad letter its whole row? (SPEC.md "
+        "27.2.1) Since the owner's straddle cap (SPEC.md 39.16.3.6) no "
+        "straddler is wider than the smaller display, so the 90-column case "
+        "is gone by design: the row asserts the cap on a grow across the "
+        "Hercules/CGA seam and that the row is lettered to its band on both "
+        "cards",
         needs=("marty",), serial=True),
     Row("cfgtrip", "soak", py("tests/cfgtrip.py"), 20.0,
         "SPEC.md 51.5.3: does a setting still survive the panel and a reboot?"
@@ -20030,7 +20689,11 @@ SOAK = [
         "from before 14.44 (no OS88_HIGH), or PXSTEIN.O88 from before 14.48: "
         "its I_SPTR comes back a conventional segment. 60s is 41 measured",
         needs=("bochs",),
-        wants=("build/mega.img", "build/megarun.o88", "build/mbr.bin")),
+        # scribe.o88 is in `all` and on no shipped disk, so a snapshot that
+        # builds only the declared artefacts had none (kernel size pass 21's
+        # union: FileNotFoundError). The other four ride the shipped disks.
+        wants=("build/mega.img", "build/megarun.o88", "build/mbr.bin",
+               "build/scribe.o88")),
     Row("megamod", "soak", py("tests/megamod.py"), 265.0,
         "KERN-MEGA-MEMORY-PLAN MC7: a module and a wavetable bank over 64KB "
         "under kern_mega, where every claim is an LDT selector and the "
@@ -20486,16 +21149,19 @@ SOAK = [
         needs=("86box",),
         wants=("build/mega.img", "build/megarmbe.o88", "build/megarmbe.bin",
                "build/ems.bin")),
-    Row("vbtvgaflash", "soak", py("tests/vbtvgaflash.py"), 100.0,
+    Row("vbtvgaflash", "soak", py("tests/vbtvgaflash.py"), 110.0,
         "SPEC.md 126.3.2: VGA4's FLASHES - a pixel's planes are separate "
         "stores, and written mask by mask over the whole frame a changing "
         "pixel shows a colour of neither frame for the frame's whole decode "
         "(the owner's 'VGA tears constantly'). On 86Box's VGA XT, a title of "
-        "Conway's Life in 16-row bands: its colours' values in Gray order "
-        "over 60 flash pixels a sampled frame (98 to 142 measured), the CHOSEN "
-        "tearing (os88vbt.vga_order) two thirds or less, and the banded title the "
+        "Conway's Life in 16-row bands, sampled every 15.1 emulated ms through "
+        "one whole loop: its colours' values in Gray order over 60 flash "
+        "pixels a sample (97 to 112 measured), the CHOSEN "
+        "tearing (os88vbt.vga_order) two thirds or less (1.9x to 2.4x fewer), "
+        "and the banded title the "
         "same frames on the host as a whole-frame one. Gray order IS the "
-        "broken arm (vga_order answering its CODES0). 100s is 68 measured",
+        "broken arm (vga_order answering its CODES0). 110s is 100 measured "
+        "beside a soak",
         needs=("86box", "ffmpeg", "numpy"),
         wants=("build/vbattle.o88",)),
     Row("vbtmega", "soak", py("tests/vbtmega.py"), 240.0,
@@ -22537,6 +23203,18 @@ SOAK = [
         "writes, absent/stuck bus, IF and SS != DS, detach restoration and a "
         "deliberately wrong register that must fail",
         needs=("nasm", "unicorn")),
+    Row("essdma", "soak", py("tests/essdma.py"), 2.0,
+        "SPEC.md 34.5.8: the assembled SOUND.DRV identifies ES1868/ES1869, "
+        "validates its direct configuration port, reuses assigned DMA 1/3 "
+        "and moves a BIOS 0,3 pair to Audio 1 on 3 without claiming DMA 1. "
+        "Scripted ports check read-back/rollback, foreign or absent parts, "
+        "playback/capture, high-speed pause/resume, close, consumed counts "
+        "and DOS HWINFO, with IF and SS != DS. An unconfirmed part, port or "
+        "reset keeps DMA 1 (a slow non-ESS 3.01 reset among them), and an XT "
+        "disk on IRQ 5 keeps DMA 3. The row runs --break-dma's old DMA-1 "
+        "address port itself and fails unless that arm fails. This does not "
+        "claim physical ESS playback",
+        needs=("unicorn", "nasm"), wants=("build/sound.bin",)),
     Row("sbirq5", "soak", py("tests/sbirq5.py"), 3.0,
         "SPEC.md 34.5.6: SOUND.DRV REFUSES a Sound Blaster on IRQ 5 when IRQ 5 "
         "is TAKEN on an XT - OSAPI_CPU_INFO's CPU_8086 tier and int 0Dh hooked "
@@ -22733,6 +23411,165 @@ SOAK = [
         needs=("qemu",), serial=True,
         wants=("build/brtest360.img", "build/ether360.img", "build/browser.o88"),
         locks=("port:8090",)),
+    Row("brgif", "soak", py("tests/ethernet.py", "--gif-fixtures"), 60.0,
+        "SPEC.md 71.26: tests/brgifs.py's page and GIFs served over HTTP - "
+        "every image fetched after the page, a box with no size taking its "
+        "header's, and each ready copy (four planes on this VGA) byte for "
+        "byte tests/brgifref.py's, made from tools/pixelsim.py's decode and "
+        "plans; cut short, a bad code, not a GIF and a 404 keep their alt "
+        "boxes. QEMU by name: MartyPC has no NIC.",
+        needs=("qemu",), serial=True,
+        wants=("build/brtest360.img", "build/ether360.img", "build/browser.o88"),
+        locks=("port:8090",)),
+    Row("brgifcga", "soak",
+        py("tests/ethernet.py", "--gif-fixtures", "--video", "cga"), 120.0,
+        "SPEC.md 71.26: brgif's page on a forced CGA, a private tree "
+        "(tools/os88build.py): every ready copy is the 1bpp one, byte for "
+        "byte the reference's",
+        needs=("qemu", "nasm"), serial=True, timeout=1800,
+        locks=("port:8090",)),
+    Row("brgifreload", "soak",
+        py("tests/ethernet.py", "--gif-fixtures", "--reload-during-images",
+           "--response-chunk-size", "64", "--response-delay-ms", "20"), 90.0,
+        "SPEC.md 71.26's stop: F5 while an image is half in - the engine "
+        "stopped, its socket closed and its store freed under it - and the "
+        "reload's images all in again, byte for byte",
+        needs=("qemu",), serial=True,
+        wants=("build/brtest360.img", "build/ether360.img", "build/browser.o88"),
+        locks=("port:8090",)),
+    Row("brgifems", "soak", py("tests/brgifems.py"), 600.0,
+        "SPEC.md 71.26's EMS tier: twelve 256x128 GIFs on 86Box's 384 KB XT "
+        "with an NE1000 and a Lo-tech board (xt_vga_ne1k_ems_384k) - the "
+        "copies outgrow the reserve and go to EMS, every picture is shown, "
+        "the store's copies are tests/brgifref.py's byte for byte, and every "
+        "slice of every EMS copy, read through the frame where br_imgblits "
+        "blits it while the page is scrolled end to end, is too. 86Box by "
+        "name: the one emulator with a card and a board",
+        needs=("86box",), serial=True, timeout=3000,
+        wants=("build/brtest360.img", "build/etherems360.img",
+               "build/browser.o88")),
+    Row("brganim", "soak", py("tests/brganim.py"), 90.0,
+        "SPEC.md 71.29: four animated GIFs (disposals 1, 2 and 3, transparent "
+        "pixels, a local table mapped to frame 0's palette, an interlaced "
+        "frame, a box scaled up, a loop for ever and one that plays once) "
+        "play; stopped every 0.4 s, each image's copy in the store is one of "
+        "tools/pixelsim.py gif_anim's frames made a ready copy, every frame "
+        "of each is seen, and a page scrolled away draws no frame until it "
+        "comes back. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8095",)),
+    Row("brpx", "soak", py("tests/brpx.py"), 120.0,
+        "SPEC.md 71.30: PNG and JPEG through PiXEL's decoder parts, hosted by "
+        "the Browser's part 1 - an indexed PNG with tRNS, a 1-bit grey, RGB "
+        "(the cube), RGBA over white, Adam7 (K_SCAT), BALLOONS.PNG scaled "
+        "down; JPEG 4:2:0, grey, progressive, EXIF orientation 6 (K_COLS), "
+        "the IDCT's 1/4 and LAKE.JPG - every copy byte for byte "
+        "tests/brgifref.py expected_px's, an arithmetic JPEG and a PNG cut "
+        "short keeping their alt boxes, each file asked for once, and a GIF "
+        "page after. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8096",)),
+    Row("brold", "soak", py("tests/brold.py"), 180.0,
+        "SPEC.md 71.31: the older formats through PiXEL's EXTRAS and SIMPLE "
+        "parts and the Browser's own XBM part, hosted by part 1 - BMP at 8, "
+        "24 (B, G, R), RLE8, 1 and 16 bits; PCX at 8 (its tail palette) and "
+        "24; TGA at 24 and colour-mapped RLE (by the URL's .TGA); TIFF LZW "
+        "and PackBits; an ICO with its mask; an ILBM; MacPaint in MacBinary "
+        "and plain (.MAC); an XBM - every copy byte for byte "
+        "tests/brgifref.py expected_px's, a BMP cut short and a JPEG-in-TIFF "
+        "keeping their alt boxes, each file asked for once, and a page of "
+        "PNG, JPEG and BMP after. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8096",)),
+    Row("brmap", "soak", py("tests/brmap.py"), 150.0,
+        "SPEC.md 71.32: image maps and Save Image As - on one usemap picture "
+        "(its <map> after it) a click in the rect, the circle and the "
+        "triangle asks for each area's href, the default with no href and "
+        "the border ask for nothing; an ismap link asks for ?13,7; a right "
+        "click opens the image menu and a linked picture's link menu with a "
+        "fourth row, and each hands the picture's URL to the Download "
+        "Manager. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8096",)),
+    Row("brmegaimg", "soak", py("tests/brmegaimg.py"), 300.0,
+        "SPEC.md 71.26-71.32 under kern_mega on a REAL 286 (86Box's mr286, "
+        "an NE2000 on slirp): a GIF, an animated GIF, a PNG, a JPEG, a BMP, "
+        "a TIFF, a PCX and an XBM - every decoder part fetched, hosted and "
+        "dropped with its segments selectors - each copy read out of the "
+        "store by its LDT descriptor and byte for byte tests/brgifref.py's, "
+        "the animation playing, each file asked for once",
+        needs=("86box",), serial=True, timeout=1800,
+        wants=("build/mega.img", "build/browser.o88")),
+    Row("brtabimg", "soak", py("tests/brtabimg.py"), 150.0,
+        "SPEC.md 71.33 (Browser 1.8): pictures in table cells - alone, between "
+        "words, linked, right-aligned, beside a nested table, wider than the "
+        "band, aligned top, and CNN's right-aligned cell squeezed under its "
+        "picture (the negative spare that never ended the table): every "
+        "picture laid out, fetched once and byte for byte its reference, its "
+        "picture rows written, the text after the table laid out. QEMU by "
+        "name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8096",)),
+    Row("brcolor", "soak", py("tests/brcolor.py"), 150.0,
+        "SPEC.md 71.34 (Browser 1.8): a page's colours on VGA - body bgcolor, "
+        "text and link with the margins, <font color> in a sentence and "
+        "across a wrapped paragraph, a cell's bgcolor, a background picture "
+        "with no bgcolor kept black on white, and a <font> left open in a "
+        "cell ending with the table - read off a screendump by colour. QEMU "
+        "by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8097",)),
+    Row("brfont", "soak", py("tests/brfont.py"), 120.0,
+        "SPEC.md 71.35 (Browser 1.8): tall headings - part 8 fetched on "
+        "demand by the first <h1>-<h3>, the Times face found on the "
+        "Browser's own volume, h1 as the doubled cell and h2 in the face, "
+        "each a tall record and its continuation row, and on the glass h1 "
+        "over 12 rows of ink, h2 over 8, the body 8. QEMU by name: MartyPC "
+        "has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/ether360.img", "build/brtest360.img",
+               "build/browser.o88"),
+        locks=("port:8100",)),
+    Row("brkeep", "soak", py("tests/brkeep.py"), 90.0,
+        "SPEC.md 71.28: the Browser opened from a hard disk (build/brkeep.img, "
+        "TESTHD=) keeps every picture of a page in C:'s BRCACHE - each copy, "
+        "found by its request's hash in the file's index read on the host, is "
+        "tests/brgifref.py's with the server's Last-Modified and ETag; Back "
+        "asks for no picture and draws the first visit's pixels from the "
+        "file; Reload asks for every one with If-None-Match and "
+        "If-Modified-Since, is answered 304 and draws the same pixels; the "
+        "close leaves BRCACHE empty. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/brkeep.img", "build/ether360.img",
+               "build/brtest360.img"),
+        locks=("port:8094",)),
+    Row("brgifdisk", "soak",
+        py("tests/brgifems.py", "--machine", "xt_vga_ne1k_384k", "--n", "5"),
+        600.0,
+        "SPEC.md 71.27's disk tier: brgifems' page on the same 384 KB XT with "
+        "no board - the copies the reserve refuses go to "
+        "B:\\SYSTEM\\APPDATA\\BRCACHE, every picture is shown, every "
+        "slice of every copy in the file, read through the paint buffer where "
+        "br_imgblits blits it, is the reference's; F5 deletes the page's "
+        "file, and a file the instance forgot (a crash) is swept by the next "
+        "lone start. Five stills (the B: disk also carries the 100 KB Browser) and an animated GIF third (SPEC.md 71.29): "
+        "fetched once, its copy kept in the store while the spills take the "
+        "stills round it, and playing",
+        needs=("86box",), serial=True, timeout=3000,
+        wants=("build/brtest360.img", "build/etherems360.img",
+               "build/browser.o88")),
     Row("pciether", "soak", py("tests/pciether.py"), 20.0,
         "SPEC.md 125 (docs/plans/PCIETHER-PLAN.md S8): PCIETHER.DRV on "
         "kern_mega with a PCI RTL8139 (`-device rtl8139` on slirp, "
@@ -22791,7 +23628,54 @@ SOAK = [
         needs=("qemu",), serial=True,
         wants=("build/browser.o88", "build/ether360.img"),
         locks=("port:8090",)),
-    Row("brnav", "soak", py("tests/brnav.py"), 155.0,
+    Row("brdownload-ctype", "soak",
+        py("tests/brdownload.py", "--content-type"), 180.0,
+        "SPEC.md 71.20.4: a link with a PAGE suffix (.cgi) whose 200 answers "
+        "application/octet-stream and filename=\"DOWNLOAD.BIN\" navigates, and the Browser turns the fetch "
+        "into a download at the headers - the Save dialog opens, the page and "
+        "history come back as they were, the file is byte-exact under the "
+        "header's name (the URL would say GET.CGI), and the "
+        "server sees the link fetched twice (the cut page fetch, then the "
+        "Download Manager's). Where it said `Response is not HTML` after "
+        "draining the whole file and throwing it away.",
+        needs=("qemu",), serial=True,
+        wants=("build/browser.o88", "build/ether360.img"),
+        locks=("port:8090",)),
+    Row("brdownload-cancel", "soak",
+        py("tests/brdownload.py", "--cancel-active"), 180.0,
+        "SPEC.md 71.20.3: Cancel during a transfer deletes only the temporary "
+        "file, leaves the old DOWNLOAD.BIN byte for byte, closes the manager, "
+        "and the download then STAYS DL_CANCEL - where a cancel request left "
+        "standing turned it back into CANCELREADY every tick, the UI deleted "
+        "the gone partial again and failed, for as long as the Browser ran.",
+        needs=("qemu",), serial=True,
+        wants=("build/browser.o88", "build/ether360.img"),
+        locks=("port:8090",)),
+    Row("brdownload-close", "soak",
+        py("tests/brdownload.py", "--close-active"), 180.0,
+        "SPEC.md 71.20.3: the title-bar close during a transfer is a cancel "
+        "request, with brdownload-cancel's checks.",
+        needs=("qemu",), serial=True,
+        wants=("build/browser.o88", "build/ether360.img"),
+        locks=("port:8090",)),
+    Row("brdownload-failexit", "soak",
+        py("tests/brdownload.py", "--fail-exit"), 180.0,
+        "SPEC.md 71.20.3: a body cut short ends in DL_FAIL with no file left, "
+        "and Exit then dismisses the manager. It fell through to a cancel "
+        "request, re-deleted the gone partial and stayed on `Could not delete "
+        "partial file` - and under `Saved as .$$$` would delete the only copy.",
+        needs=("qemu",), serial=True,
+        wants=("build/browser.o88", "build/ether360.img"),
+        locks=("port:8090",)),
+    Row("brdownload-failclose", "soak",
+        py("tests/brdownload.py", "--fail-close"), 180.0,
+        "SPEC.md 71.20.3: the same failed transfer, dismissed by the title-bar "
+        "close box, which did nothing: it re-entered the raced-cancel path "
+        "that keeps an error on the glass.",
+        needs=("qemu",), serial=True,
+        wants=("build/browser.o88", "build/ether360.img"),
+        locks=("port:8090",)),
+    Row("brnav", "soak", py("tests/brnav.py"), 215.0,
         "SPEC.md 71.8 (BROWSER-PLAN 5): Back, Forward, Reload and Save As "
         "over the NE2000 against pages the row serves on :8091 - a navigation "
         "pushes, Back and Forward move the cursor AND fetch without pushing, "
@@ -22837,6 +23721,9 @@ SOAK = [
         "page whose claims all sit above 1MB (OS88_HIGH/OS88_HIGHMEM, the "
         "region too) - the stream's tail and the line table read out by "
         "their descriptors, End painting the last lines, no CLOSED/FAULT. "
+        "On the last rows a drag selects past the seam, Ctrl+C copies its "
+        "visible text and Tab reaches the last link (SPEC.md 71.19.1); a "
+        ".zip downloads through part 0 (71.20.5). "
         "Red with br_docmap taking the sum (CLOSED BROWSER 0D) - as the "
         "pre-MC7 Browser is - and with br_take's (leg 2). 48s measured",
         needs=("bochs", "nasm"),
@@ -22850,6 +23737,30 @@ SOAK = [
         "sizes and counts the Browser capacity gate expects. builds=True only "
         "because the registry reads tests/brcapacity.py for `make`; the "
         "--fixtures mode runs no make and no QEMU.", builds=True),
+    Row("brautosave", "fast", py("tests/unit/t_brautosave.py"), 0.5,
+        "SPEC.md 71.20: which link the Browser opens as a PAGE and which it "
+        "hands to DOWNLOADS, decided by the last path component's suffix "
+        "(.htm .html .cgi .php .phtml .shtml .asp .aspx .jsp .pl .cfm "
+        ".xhtml navigate; any other suffix downloads; none navigates; the "
+        "query and fragment are not part of it). br_dl_autosave AS IT SHIPS, "
+        "out of build/browser.bin under unicorn, on 39 paths - and every "
+        "register but the flags must come back as it went in, which DX did "
+        "not until this row. Then the NAME a download suggests (SPEC.md 71.20.4): "
+        "whole header blocks through br_hdrb, Content-Disposition filename= "
+        "kept or refused, br_dl_defaultname asked on 11 cases - out of "
+        "build/browser.part.bin, where it lives since SPEC.md 71.20.5, with "
+        "CS the part's and DS the primary's", needs=("unicorn",)),
+    Row("brbookmarks", "fast", py("tests/unit/t_brbookmarks.py"), 0.5,
+        "SPEC.md 71.23: the bookmark records in the URL store, a claim of "
+        "their own, as they ship - build/browser.bin under unicorn with a "
+        "three-record store. br_bmfindurl finds EVERY record (it compared "
+        "record n with the query's tail past record n-1's mismatch, so only "
+        "record 0 could be found and Ctrl+D added duplicates), ignores case, "
+        "misses a prefix and keeps every register but AX; br_bmmenuset "
+        "copies each title into br_bmtitles and points the menu at the "
+        "copies; br_bmurlget copies a record's URL into br_ubuf and refuses "
+        "past the count; and with no store all three miss, show `(empty)` "
+        "and refuse rather than read segment 0", needs=("unicorn",)),
     Row("netcoexist", "soak", py("tests/netcoexist.py"), 20.0,
         "SPEC.md 72.9.1 and 34.13.1: a network card and an MPU-401 in one "
         "machine. The field lost its network the moment an MPU was added: "
@@ -23272,6 +24183,148 @@ SOAK = [
         "here) that saturate in every stage that can, so each out-of-line "
         "clamp is held to the model too. Needs `make` to have built the parts",
         needs=("qemu", "nasm", "numpy")),
+    # ---- PageDesk (rows): the host harnesses behind `make pd*`, one row a
+    # target (tests/pagedeskhost.py), and PD-29's two emulator rows ----
+    Row("pdeng", "soak", py("tests/pagedeskhost.py", "pdeng"), 10.0,
+        "PAGEDESK-SPEC 20.2 / PD-06: `make pdeng` - PDENG.MOD built (its "
+        "size line and cap) and the engine's host harness "
+        "(hosttest/pde_check.py) over its own fixtures, the shared samples,"
+        " the stress set and the negative corpus, each answer checked "
+        "against qpdf. Red when the reader opens, walks or refuses a file "
+        "differently from what the corpus pins. Measured 7.5s warm",
+        needs=("cc",), builds=True),
+    Row("pdefuzz", "soak", py("tests/pagedeskhost.py", "pdefuzz"), 40.0,
+        "PAGEDESK-SPEC 20.2.1 / PD-28: `make pdefuzz` - the engine under "
+        "AddressSanitizer + UBSan, every verb driven over 100 mutations of "
+        "each corpus file. Red on any out-of-bounds read, overflow or "
+        "undefined behaviour a hostile PDF reaches. Measured 28.3s",
+        needs=("cc",), builds=True),
+    Row("pdflate", "soak", py("tests/pagedeskhost.py", "pdflate"), 8.0,
+        "PAGEDESK-SPEC 20.13 / PD-25: `make pdflate` - FlateDecode and the "
+        "PNG/TIFF predictors in PDENG against Python's zlib, a predictor "
+        "written from the spec, and qpdf (hosttest/pde_fl_check.py). "
+        "Measured 5.8s",
+        needs=("cc",), builds=True),
+    Row("pdflatefuzz", "soak", py("tests/pagedeskhost.py", "pdflatefuzz"), 5.0,
+        "PAGEDESK-SPEC 20.13 / PD-28: `make pdflatefuzz` - the inflater "
+        "under ASan + UBSan over mutated streams at every read size: no "
+        "crash and no write outside the 43 KiB slot. Measured 2.2s warm",
+        needs=(), builds=True),
+    Row("pdrend", "soak", py("tests/pagedeskhost.py", "pdrend"), 8.0,
+        "PAGEDESK-SPEC 20.3: `make pdrend` - PDREND.MOD built, the "
+        "renderer's host harness (hosttest/pdr_check.py) and, with Unicorn,"
+        " the asm row primitives against their C twins byte for byte "
+        "(hosttest/pdr_primtest.py; a SKIP line without unicorn, which the "
+        "row prints). Measured 5.3s",
+        needs=("cc",), builds=True),
+    Row("pdrendfuzz", "soak", py("tests/pagedeskhost.py", "pdrend-fuzz"), 215.0,
+        "PAGEDESK-SPEC 20.3.6 / 20.12 / PD-28: `make pdrend-fuzz` - PDREND "
+        "under ASan + UBSan over 38 hostile content streams and 400 random "
+        "ones, again through the REAL engine, and again with a hostile edit"
+        " store (bad offsets, 60,000 points, inverted rects, no such kind)."
+        " Measured 171.4s, which is why it is soak",
+        needs=(), builds=True),
+    Row("pdrendreal", "soak", py("tests/pagedeskhost.py", "pdrend-real"), 6.0,
+        "PAGEDESK-SPEC 20.3 / PD-07: `make pdrend-real` - PDREND linked "
+        "with the REAL PDENG draws every committed sample as VGA, Hercules "
+        "and CGA see it and compares each with mutool "
+        "(hosttest/pdr_real.py, 52 renders). Needs mutool. Measured 3.2s",
+        needs=(), builds=True),
+    Row("pdrendannot", "soak", py("tests/pagedeskhost.py", "pdrend-annot"), 15.0,
+        "PAGEDESK-SPEC 20.12 / PD-12..15: `make pdrend-annot` - an edit "
+        "store of every kind saved by the REAL writer over the REAL engine "
+        "(hosttest/pdr_mkstore.c), qpdf-clean, rendered by mutool and drawn"
+        " by PDREND from the store, compared; source /AP appearances, "
+        "dashes and inline images. Needs qpdf and mutool. RED at 8e00bef0d:"
+        " pdr_mkstore.c predates PDWRT's verify-through-PDENG (14.2 step 4)"
+        " and answers PDE_IO 48 - rows-report.md carries the three-line "
+        "harness fix",
+        needs=(), builds=True),
+    Row("pdwrt", "soak", py("tests/pagedeskhost.py", "pdwrt"), 6.0,
+        "PAGEDESK-SPEC 20.5 / PD-17: `make pdwrt` - PDWRT.MOD built under "
+        "its cap and the writer's host harness (hosttest/pdw_test.c) whose "
+        "every output is read back by qpdf, mutool and Poppler "
+        "(pdw_verify.py). The harness hangs off a stamp, so the row deletes"
+        " it first: a fresh stamp ran nothing. Measured 4.0s",
+        needs=("cc",), builds=True),
+    Row("pdwrtreal", "soak", py("tests/pagedeskhost.py", "pdwrt-real"), 6.0,
+        "PAGEDESK-SPEC 20.5 / 20.11 / 20.16 / PD-17..19: `make pdwrt-real` "
+        "- PDWRT over the REAL PDENG: incremental saves twice over "
+        "MARKUP.PDF, page operations, Extract, Insert from another PDF "
+        "(foreign windows, Esc inside one, a full disk in the middle), each"
+        " output qpdf --check clean and its page tree checked "
+        "(pdw_pgcheck.py). Measured 4.2s",
+        needs=(), builds=True),
+    Row("pdwrtenc", "soak", py("tests/pagedeskhost.py", "pdwrt-enc"), 25.0,
+        "PAGEDESK-SPEC 20.22.4 / AP-06: `make pdwrt-enc` - PDWRT's saves "
+        "(every mark kind, a second save over the first, Extract, Insert "
+        "with an encrypted foreign file pausing on PDE_PASSWORD) over qpdf-"
+        "made sources: xref stream + object stream, AES-128 (empty and user "
+        "password, classic table), AES-256, RC4-128, RC4-40; each output "
+        "qpdf --check clean, decrypted by qpdf to the plain control's "
+        "annotations and appearance-stream bytes, drawn by mutool with no "
+        "encryption complaint; a wrong held key fails the verify. The PDENG "
+        "verbs eng/crypt own are stood in for (hosttest/pdw_enc.c); needs "
+        "qpdf, mutool and libcrypto. Measured 18s",
+        needs=("cc",), builds=True),
+    Row("pdnav", "soak", py("tests/pagedeskhost.py", "pdnav"), 6.0,
+        "PAGEDESK-SPEC 20.10 / PD-10, PD-11: `make pdnav` - PDENG's SEARCH "
+        "matcher against a reference over 400 random pages and piece sizes "
+        "(pde_srch.py), and the link records of the sample guide "
+        "(XTGUIDE.PDF has exactly 7). Measured 4.0s",
+        needs=(), builds=True),
+    Row("pdmathtest", "soak", py("tests/pagedeskhost.py", "pdmathtest"), 30.0,
+        "PAGEDESK-SPEC 4 / 20.7: `make pdmathtest` - pdmath.inc (8086, in "
+        "Unicorn's real mode) against pdmath.c bit for bit over 126,439 "
+        "cases: 32-bit and fixed-point arithmetic, the view transform, far "
+        "memory. Red when the target's arithmetic and the host's disagree, "
+        "which every host harness above assumes they do not. Measured 22.2s",
+        needs=("unicorn", "nasm"), builds=True),
+    Row("pdabicheck", "soak", py("tests/pagedeskhost.py", "pdabi-check"), 2.0,
+        "PAGEDESK-SPEC 20.7: `make pdabi-check` - pdabi.h against its "
+        "generated assembly mirror pdabi.inc and pdmath.inc's constants "
+        "(tools/os88pdabi.py --check). `all` runs it too; the row is so "
+        "that `soak -k 'pd*'` is the whole PageDesk host set. Measured 0.7s",
+        needs=(), builds=True),
+    Row("pdfonts", "soak", py("tests/pagedeskhost.py", "pdfonts"), 3.0,
+        "PAGEDESK-SPEC 20.4 / PD-05: `make pdfonts` - PDRES.BIN and "
+        "PDFONTX.RES rebuilt from the committed sources and checked "
+        "(os88pdfont.py check), PDFONTS.TXT, and the art atlas "
+        "(os88pdart.py check). Measured 0.4s warm",
+        needs=(), builds=True),
+    Row("pagedesk", "soak", py("tests/pagedesk.py"), 300.0,
+        "PAGEDESK-SPEC 20 / PD-28: PageDesk's user flows end to end on QEMU, "
+        "VGA (FULL layout) and a VIDEO=cga private tree (COMPACT) - XTGUIDE "
+        "opened by association, paged, zoomed, Find `Index` (page 12), an "
+        "area Mark and a typed Note, Insert from PDF (MARKUP.PDF page 1), "
+        "Preferences (Flate Off, written to SYSTEM/APPDATA/PAGEDESK.CFG) and "
+        "Save As - each step confirmed off PageDesk's statics, then the "
+        "floppy read back on the host: qpdf --check exit 0, 13 pages, one "
+        "/Square and one /Text on page 12, XTGUIDE's 7 /Link kept, the CFG's "
+        "Flate byte 1. Without qpdf the PDF half SKIPs, never passes. On "
+        "VGA, back on page 12 the re-opened mark must draw all four edges "
+        "(it drew two before PAGEDESK-SPEC 20.3.2's outward BBox clip). "
+        "Measured 122s VGA + 176s CGA with the knob tree built cold",
+        needs=("qemu", "nasm", "cc"), serial=True, timeout=1200,
+        wants=("build/os8088.img", "build/pagedesk.img",
+               "build/pagedesk.bin")),
+    Row("pagedeskxt", "soak", py("tests/pagedeskxt.py"), 1200.0,
+        "PAGEDESK-SPEC 20 / PD-29's XT proof on MartyPC: a 640 KiB 8088 at "
+        "4.77 MHz on VGA (5160), CGA and a real Hercules (5150 GLaBIOS), one "
+        "thread each, B: an 80-cylinder 720 KB drive with pagedesk720.img "
+        "(every sample; the 360 KB pair's first disk holds the program alone) "
+        "- HELLO.PDF and XTGUIDE.PDF opened, a page turned, "
+        "zoomed, Find over XTGUIDE, an area mark, Save As read back and "
+        "qpdf-checked. ASSERTS >= 32 KiB unclaimed after every step and "
+        "reachable at every trough with the caches shed, task 0's stack <= "
+        "384 (D22) and the private module stack <= 1792 (D23) with their "
+        "canaries; REPORTS every step's guest seconds at 4.77 MHz and never "
+        "asserts them (first page ~2.3 guest minutes, Find ~24). The legs "
+        "run concurrently: 10-16 wall minutes each, 20 for VGA + Hercules "
+        "beside another session's MartyPC",
+        needs=("marty", "nasm", "cc"), serial=True, timeout=3600, cpus=3,
+        wants=("build/os8088-360.img", "build/os8088-720.img",
+               "build/pagedesk720.img", "build/pagedesk.bin")),
 ]
 
 

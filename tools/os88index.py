@@ -56,7 +56,7 @@ GROUPS = [
     ("Text and fonts", ["6", "83"],
      ["FONT_"]),
     ("Input - keyboard and mouse", ["9", "10", "13"],
-     ["KEY_", "MOUSE", "EVQ_", "CUR_"]),
+     ["KEY_", "KEYBOARD", "MOUSE", "EVQ_", "CUR_"]),
     ("Files and volumes", ["18", "19", "22", "38", "54", "20.13"],
      ["FILE_", "VOL_", "FS_", "ASSOC", "ARG_FILE", "ARG_TEXT", "BATCH_", "DECOMP",
       "DSK_", "FERR_"]),
@@ -116,6 +116,11 @@ INCLUDES = [
      "no check box or radio sheds that code with `%define OS88UI_NOGLYPH`, "
      "and one whose every button is a picture sheds the caption, ink and "
      "default-ring paths with `%define OS88UI_BIMGONLY`."),
+    ("os88kbd.inc", "9.16",
+     "Optional CP850 glyph lifetime for native text: prepare a bounded buffer "
+     "from the UI task before drawing, retain an idempotent instance hold "
+     "while extended content remains, and release it after all consumers clear. "
+     "Painting and workers never load the keyboard module."),
     ("os88alt.inc", "11.2.1.1",
      "Alt+Enter, the full-screen key, for a package on SPEC.md 53's BRACKET - "
      "where no event is dispatched, so the kernel's synthesised keystroke "
@@ -205,6 +210,11 @@ INCLUDES = [
      "Picture decoders: .PIX, .BMP and .PCX into the packed 4bpp that "
      "OSAPI_GFX_BLIT4 takes. Owns no state - the caller passes a block "
      "in SI. 8-bit files are refused by name, not approximated."),
+    ("os88rgb.inc", "93",
+     "An RGB triple to the nearest of os8088's sixteen colours "
+     "(`rgb_near`, |dR|+|dG|+|dB|, no mul) and the table of them "
+     "(`rgb_pal8088`, read through CS). Shared as source by os88img.inc's "
+     "palette map and the Browser's colour part (71.34)."),
     ("os88spkfx.inc", "34.11.9",
      "The SPEAKER SHAPER, beside os88spk.inc: 8-bit PCM made into pulse "
      "counts a 5150's cone can play - a first-difference pre-emphasis, a "
@@ -362,6 +372,10 @@ INCLUDES = [
      "`puff` in 8086, ~1KB of work space (`INF_WS`) and no window of its own. "
      "ARCADE's zip import is the user (ARCADE-SPEC, its section on import); a stream too "
      "big to hold wants PIXEL's table-driven ring decoder, 106.18's."),
+    ("os88fsxw.inc", "53.1.2.1",
+     "`fsxw_pick`: the display a full screen goes to - the window's own when "
+     "it can set one of your modes, else the first display that can, and the "
+     "`OSAPI_FSX_RUN` CH for it. In C, `os88_fsx_pick()`."),
     ("os88pit.inc", "72.15.1",
      "`pit_now`: a 32-bit clock in 838ns units off the 8253 and the BIOS tick, "
      "good for an hour before it wraps. Sub-tick timing for a profiler."),

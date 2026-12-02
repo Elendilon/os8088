@@ -294,7 +294,7 @@ THEMES = (
     # knob-only (`make KBDDIAG=1`), 0 in every shipped build, and what a byte
     # it grows is is the input hardware's question.
     ("hardware: drivers, clock, mouse, sound, CPU, XMS",
-     ("mouse.inc", "mouproto.inc", "moudiag.inc", "kbddiag.inc", "vmmouse.inc", "clock.inc",
+     ("mouse.inc", "keyboard.inc", "mouproto.inc", "moudiag.inc", "kbddiag.inc", "vmmouse.inc", "clock.inc",
       "driver.inc", "hiber.inc", "snd.inc", "serial.inc", "cpudet.inc", "xmem.inc")),
     # mouproto.inc (SPEC.md 9.5) goes beside mouse.inc, and it always MEASURES
     # ZERO: it is the serial packet's arithmetic as a macro, so its bytes are
@@ -321,7 +321,8 @@ THEMES = (
     ("the kernel proper: API table, heap, scheduler, events",
      (RESIDUAL, "memory.inc", "sched.inc", "events.inc", "mod.inc",
       "bootprof.inc", "stkdiag.inc", "boot3.inc")),
-    ("the Control Panel", ("ctrl.inc",)),
+    ("the Control Panel", ("ctrl.inc", "cpwlay.inc", "cpwide.inc", "cpwkit.inc",
+                           "cpw_drv.inc", "cpw_vid.inc", "cpw_thm.inc")),
     # mega.inc is 0 in every variant but kern_mega's, where it is the whole of
     # what that kernel adds (megados.inc, the DOS park, is %include'd from it
     # and lands on its row). Listed so `--modules -DKERN_MEGA` places it
@@ -445,12 +446,20 @@ def instrument(src):
     have been seen already.
     """
     mods, out, last_at, sect, at = [], [], None, ".text", ".text"
+    declared = False
     for line in src.splitlines(keepends=True):
         d = SECTION.match(line)
         if d:
             sect = "." + d.group(1)
+            declared = True
         m = INCLUDE.match(line)
-        if m:
+        # An %include ABOVE kernel.asm's first `section` line is a header
+        # (clu.inc: macros and equates) met before the sections are
+        # declared, and a marker there would be the first mention of
+        # `.lowbss` - as progbits, so its `nobits` declaration later is an
+        # error. It is left unbracketed; were it ever to emit a byte, that
+        # byte lands in the residual and the binary compare still holds.
+        if m and declared:
             out.append(_markers(len(mods), sect))
             mods.append(m.group(1))
             last_at = len(out) + 1        # ...after the include line itself

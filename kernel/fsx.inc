@@ -174,7 +174,18 @@ fsx_caps:
     ret
 
 fsx_capstab:                    ; indexed by VID_* (VGA 0, HERC 1, CGA 2, EGA 3)
+%ifdef GFX_VGA
     dw 0x01EF                   ; VGA:  0,1,2,3 + 5,6,7,8
+%else
+    dw 0x000F                   ; ...and on a build with no VGA renderer
+                                ; (kern_small) the CGA's row: no kind there is
+                                ; ever VID_VGA (a VGA card runs as a CGA,
+                                ; kernel.asm's GFX_VGA), and THIS row is what
+                                ; makes ids 5..8 unreachable by construction -
+                                ; this file's own proof, not viddet.inc's - so
+                                ; fsx_mtab and fsx_bmodes stop at id 4 there
+                                ; (kernel size pass 21, -61 on kern_small)
+%endif
     dw 0x0011                   ; HERC: 0 (mode 7 text) + 4 (its own graphics)
     dw 0x000F                   ; CGA:  0,1,2,3
 %ifdef GFX_VGA                  ; the EGA row is kern_big's alone
@@ -1124,11 +1135,10 @@ fsx_mine:
     cmp ah, MAX_TASKS           ; the %if above
     jae .no                     ; not a slot: no bracket, whatever the value
     cmp al, ah
-    pop ax                      ; pop leaves the flags alone
-    ret
-.no:
-    or ah, ah                   ; AH >= MAX_TASKS, so AH != 0 and ZF = 0
-    pop ax
+    SKIPAX2                     ; mov ax, imm16 over the `or`: no flag, and AX
+.no:                            ; is the pop's (kernel size pass 21, -1: one
+    or ah, ah                   ; `pop ax / ret`). AH >= MAX_TASKS, so AH != 0
+    pop ax                      ; and ZF = 0. pop leaves the flags alone
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1199,6 +1209,8 @@ fsx_mtab:
     dw 0xB000, 720, 348, 90
     db FSIF_BANKED, 1, 4, 2
     dw 0x2000                   ; 4 HERC (seg <- [vid_seg] at fill)
+%ifdef GFX_VGA                  ; (the four VGA rows: no caps row offers them
+                                ; without a VGA renderer - fsx_capstab above)
     dw 0xA000, 320, 200, 40
     db FSIF_PLANAR, 4, 1, 8
     dw 0                        ; 5 VGA0D
@@ -1211,20 +1223,21 @@ fsx_mtab:
     dw 0xA000, 320, 240, 80
     db FSIF_PLANAR, 8, 1, 3
     dw 0                        ; 8 MODEX (stride = bytes per PLANE row)
+%endif
 
 fsx_bmodes:                     ; the plain-BIOS rows' mode numbers, INDEXED
     db 0x01, 0x04, 0x06        ; FROM 1 (see the `- 1` at the xlatb): id 0
-    db 0x00, 0x0D, 0x13, 0x12  ; dispatches to .text before it and never read
-    db 0x13                    ; its row. Id 4's hole stays, because the index
-                                ; has to stay linear; and SO DOES ID 8'S ROW,
-                                ; deliberately - it is dead only while the
-                                ; %ifdef GFX_VGA dispatch above catches Mode X,
-                                ; which a kern_small build compiles out, and
-                                ; the argument that it still cannot arrive
-                                ; there (fsx_capstab's VGA row is unreachable
-                                ; because [vid_kind] can never be VID_VGA) is
-                                ; sound but crosses two files. One byte is not
-                                ; worth making a wrong BIOS mode the failure
+%ifdef GFX_VGA                  ; dispatches to .text before it and never read
+    db 0x00, 0x0D, 0x13, 0x12   ; its row. Id 4's hole stays, because the index
+    db 0x13                     ; has to stay linear; and SO DOES ID 8'S ROW on
+%endif                          ; a VGA build, deliberately - it is dead only
+                                ; while the GFX_VGA dispatch above catches
+                                ; Mode X. WITHOUT a VGA renderer ids 5..8 stop
+                                ; at fsx_mtab's row 4: fsx_capstab gives them
+                                ; to no kind there, in THIS file, so the proof
+                                ; no longer crosses into viddet.inc - and id
+                                ; 4, .herc's, never reaches the xlatb, so its
+                                ; hole goes too (kernel size pass 21)
 
 ; --- state -------------------------------------------------------------------
 ; **`.text`, SEEDED, AND NOT `.bss`** (SPEC.md 12.8.5.1). This byte used to be
@@ -1629,6 +1642,8 @@ fsx_rprepp:
     pop bp
     call fsx_rkb
     call fsx_rdrvprep           ; THE DRIVERS, down or counted
+    cmp word [EXFP], mod_gone   ; KEPT, disarmed (MOD_CACHE): not loaded,
+    je .nx                      ; mod_live's test - the drop's fsx_rgone
     mov dx, [mod_tab + MOD_EXT * MODR_SIZE + MODR_SEG]
     lsl cx, dx                  ; EXTD.DRV's copy, when it is above 1MB (no
     jnz .nx                     ; descriptor: not loaded)
@@ -2007,8 +2022,10 @@ fsx_rsvcf:
     mov [es:rms_slot - rms_lo], al
     mov al, [cpu_tier]
     mov [es:rms_tier - rms_lo], al
-    mov di, [ss:fsx_rfont]      ; the glyph table's copy, out of the pool
-    or di, di
+    mov di, [ss:fsx_rfont]      ; even copy offset, 0 none, FFFF provider
+    inc di
+    jz .nf                     ; conventional provider needs no copy
+    dec di
     jz .nf
     push ds
     mov si, [font_base]
@@ -2057,6 +2074,11 @@ fsx_rsvcsz:
 .nser:
     mov [ss:fsx_rserb], dx
     xor dx, dx                  ; ...and THE GLYPH TABLE'S COPY last, when it
+    cmp byte [font_last], 255
+    jne .fpool
+    dec dx                      ; FFFF: held conventional provider, no copy
+    jmp short .nfnt
+.fpool:
     push ax                     ; is above 1MB (MEM_K_FONT, KERN-MEGA-PLAN
     mov ax, [font_seg]          ; 14.120/14.131): no real segment reaches it
     call MEGA_SEL_CODE:mega_ishif ; (MEGA_ISHI less its real-mode test:
@@ -2211,13 +2233,15 @@ fsx_rdrvf:
 ; fsx_rextf - EXTD.DRV LOW (W7, SPEC.md 53.2.3): a loaded extended desktop's
 ; module gets the service area's RMD_EXT row - its whole claim (LSL: the
 ; image and its tail), copied down and back up as a driver's is - and the
-; drop aims EXFP's segments at RMD_SEG. Nothing when it is not loaded (the
-; row stays zero, and the drop's fsx_rgone stands). CF = 1 and AL =
+; drop aims EXFP's segments at RMD_SEG. Nothing when it is not loaded or is
+; KEPT, disarmed (the row stays zero, and the drop's fsx_rgone stands). CF = 1 and AL =
 ; FSXR_DROOM: no room for the copy. PM, DS = KDATA. Clobbers AX, CX, DX, BP
 fsx_rextf:
     mov dx, [mod_tab + MOD_EXT * MODR_SIZE + MODR_SEG]
     or dx, dx                   ; its DATA selector (mega_mods_fix), 0 = not
     jz .o                       ; loaded: CF = 0 from the `or`
+    cmp word [EXFP], mod_gone   ; KEPT, disarmed (MOD_CACHE): its slots name
+    je .o                       ; mod_gone, so not loaded either (CF = 0)
     push es
     mov es, [ss:fsx_rsvc]
     mov bp, rms_drv - rms_lo + RMD_EXT
@@ -2422,14 +2446,10 @@ fsx_rdownf:
     mov byte [mega_irqr], 0     ; (a service's masks, not an IRQ's)
     mov bx, 0x3FB8
     call MEGA_SEL_CODE:mega_rmaskf.nv ; BX = the lines to shut, [mega_rmask]
-    xor ax, ax                  ; ...and mega_vrm's two words, if it made
-    xchg ax, [mega_vsw]         ; them segments for the pointer: put back,
-    or ax, ax                   ; since the walk below banks and converts
-    jz .nvs                     ; all of them
-    mov [vid_seg], ax
-    mov ax, [mega_vsw+2]
-    mov [k_vsa], ax
-.nvs:
+    call mega_vback             ; ...and mega_vrm's words, if it made them
+                                ; segments for the pointer: put back, since
+                                ; the walk below banks and converts all of
+                                ; them
     call fsx_rsnddn             ; SOUND.DRV low, its lines open (W4) -
     call fsx_rserdn             ; ...a SERIAL.DRV lease served, its line
                                 ; open (W7) -
@@ -2467,13 +2487,20 @@ fsx_rdownf:
     mov ax, fsx_rvdn
     call mega_vwalk
     mov ax, [ss:fsx_rfont]      ; THE GLYPH TABLE above 1MB (fsx_rvdn left
-    or ax, ax                   ; its selector, which real mode cannot use):
+    inc ax                     ; FFFF marks the held conventional provider
+    jz .fprovider
+    dec ax
     jz .fnt                     ; the service area's copy instead, in the
     add ax, rms_lo              ; twins' own paragraph (KERN-MEGA-PLAN
     xchg ax, [font_base]        ; 14.131). [font_seg] goes back off the
     mov [ss:fsx_rfbase], ax     ; bank at the return, [font_base] off this
     mov ax, [ss:fsx_rmsseg]
     mov [font_seg], ax
+    jmp short .fnt
+.fprovider:
+    mov word [font_last], ((FONT_LAST-FONT_FIRST) << 8) | FONT_LAST
+                                ; only the bracket borrows provider ASCII:
+                                ; no protected KLFP selector lookup in RM
 .fnt:
 %ifdef VID_EXT
     mov ax, [vx_ep]             ; the VESA desktop's hook: VESA.DRV's code
@@ -3020,10 +3047,16 @@ fsx_rupf:
     mov si, fsx_rbank
     mov ax, fsx_rvup
     call mega_vwalk
-    cmp word [ss:fsx_rfont], 0  ; the glyph table's offset back (the drop's
-    je .fnt                     ; copy: KERN-MEGA-PLAN 14.131)
+    mov ax, [ss:fsx_rfont]      ; even copy offset, 0 none, FFFF provider
+    inc ax
+    jz .fprovider
+    dec ax
+    jz .fnt
     mov ax, [ss:fsx_rfbase]
     mov [font_base], ax
+    jmp short .fnt
+.fprovider:
+    mov word [font_last], (223 << 8) | 255 ; selector walk already restored it
 .fnt:
     mov byte [fsx_rmode], 0
     sti                         ; the copy back at IF = 1: no other task runs
@@ -4272,8 +4305,8 @@ fsx_rserb   resw 1              ; a SERIAL.DRV lease's ring copy (W7): its
                                 ; lease (fsx_rsvcf)
 fsx_rfont   resw 1              ; the GLYPH TABLE's copy in the service area
                                 ; (KERN-MEGA-PLAN 14.131): its offset in the
-                                ; claim, 0 = none - the table is not above
-                                ; 1MB (fsx_rsvcf)
+                                ; claim (even), 0 = no high table, FFFF = held
+                                ; conventional provider: borrow ASCII in RM
 fsx_rfbase  resw 1              ; ...and [font_base], banked at the drop
 fsx_rsfp    resw 1              ; ...SERFP's code selector, banked
 fsx_rsrsg   resw 1              ; ...and the module's srl_seg and srl_buf -

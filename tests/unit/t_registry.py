@@ -44,6 +44,11 @@ BUILDS_WITHOUT_MAKE = {
 
 # Not registered, and why. Keep the reason specific and true.
 UNREGISTERED = {
+    "boratype_badges.py": "run by boratypemenus, which imports its packaged badge checks",
+    "boratype_settings.py": "run by boratypemenus, which imports its settings mutation test",
+    "cpface.py": "not a test: the shared pin that puts a row's Control "
+                 "Panel on its compact face (SPEC.md 135.13) - imported by "
+                 "dispcp and the rows that click compact coordinates",
     "modkeep.py": "run by the `modcache` row (tests/modcache.py imports and "
                   "runs it): every on-demand module kept in RAM after its "
                   "drop, its tail zero in the file, its re-adoption free",
@@ -123,6 +128,14 @@ UNREGISTERED = {
                  "tests/pixelstein.py and tests/pxssim.py, and not a test: "
                  "dispcp.py's lesson one entry up, a library registered as a "
                  "row is a row that cannot fail",
+    "brgifs.py": "the FIXTURE BUILDER for the Browser's GIF rows (SPEC.md "
+                 "71.26): the page and its GIFs, made by tools/pixcorpus.py's "
+                 "encoder so nothing binary is committed. It asserts nothing; "
+                 "tests/ethernet.py --gif-fixtures imports it and is the row "
+                 "(brgif, brgifcga, brgifreload)",
+    "brgifref.py": "the REFERENCE ready copy those rows hold the guest's to "
+                   "(SPEC.md 71.26), built from tools/pixelsim.py's decode "
+                   "and plans; imported by tests/ethernet.py --gif-check",
     "imgfix.py": "the FIXTURE BUILDER for tests/imgmount.py (SPEC.md "
                  "18.101): it writes host volumes carrying disk images, one "
                  "of them fragmented by moving its clusters about, and "

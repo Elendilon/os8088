@@ -367,7 +367,7 @@ user gives a different workflow. `apps/wirefleet/` and its SPEC.md section
   one pass. Transparent text is a **closed list of six cases** (§6.6.2) and
   `tests/textsites.txt` is the ratchet: a new call site is registered there
   with a reason, and the count can only go down. **The sweep is
-  finished** (§6.6.5): the registry stands at 70 sites in 21 files, every one
+  finished** (§6.6.5): the registry stands at 69 sites in 21 files, every one
   with a reason, so a new transparent call is now an argument to win rather
   than a queue to join.
 - **Three adapters, one binary (§39).** `SCREEN_W`/`SCREEN_H`/`ROW_BYTES` are
@@ -1432,4 +1432,7 @@ Default environment serves every repository, so it cannot carry one either.
   pushing a new branch name but refuses deleting one, so a branch pushed
   under the wrong name stays on GitHub until the owner deletes it there.
 - **When this section is lifted for upstream,** `tools/session-sync.sh` and
-  `tools/session-branch.sh` go with it.
+  `tools/session-branch.sh` go with it - **and come back with it at the
+  re-cut.** A three-way merge whose base predates the lift reads their
+  absence from `main` as a deletion and takes it, which is how 2026-11-26's
+  re-cut restored this rule's text without its scripts (docs/UPSTREAM.md).

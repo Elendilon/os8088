@@ -120,7 +120,8 @@ eth_sleep:
     call os88_ent
     mov byte [eth_busy], 1
     call eth_dropall
-    call nic_sleep
+    call dns_drop               ; ...and the resolver lets go of its slot,
+    call nic_sleep              ; which the next sk_alloc may hand anyone
     clc
     jmp ep_bp
 
@@ -154,8 +155,16 @@ eth_wake:
     jne .other
     call arp_flush              ; the gateway may be another box now
     mov byte [eth_busy], 0
-    cmp byte [dhcp_st], DH_BOUND
-    jne .ok
+    mov al, [dhcp_st]
+    cmp al, DH_BOUND
+    je  .rq
+    cmp al, DH_REQUEST          ; a REQUEST SLEEP left outstanding had its
+    jne .ok                     ; offer under the bank: a wake's is asked
+    cmp byte [dhcp_wk], 0       ; again by name, an offer's from DISCOVER
+    jne .rq
+    call dhcp_begin
+    jmp short .ok
+.rq:
     cmp byte [eth_mode], ECM_MAN
     je  .ok                     ; no server owns a manual address
     mov si, eth_ip              ; THE LEASE BYPASS: the address we hold,
@@ -368,8 +377,7 @@ eth_dropall:
 .l:
     call sk_ptr
     call sk_rst                 ; a peer is told (tcp.inc), every register kept
-    mov byte [bx+SKO_TS], TS_CLOSED
-    mov byte [bx+SKO_ST], NSK_FREE
+    and word [bx+SKO_ST], 0     ; NSK_FREE and TS_CLOSED, one store
     inc ax                      ; AL is the slot (never past NET_SOCKS)
     loop .l
     jmp ep_cx
@@ -631,6 +639,9 @@ eth_v_state:
     OS88_PIN                    ; the Ports view's byte (SPEC.md 51.9.2)
 
 %include "ethstate.inc"         ; ...and the state it all runs on
+    ETHUI_ZSTATE                ; ...and the page's and the Setup window's,
+    ETHCFG_ZSTATE               ; zero at load: the tail of the trailing
+                                ; zeros (etherui.inc, ethcfg.inc)
     OS88_DRV_END
 
 ; --- the published frame bounds against the real ones ------------------------

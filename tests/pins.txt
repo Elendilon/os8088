@@ -201,6 +201,12 @@ X apps/syscheck/disk.inc sc_fseg         # FSCHECK.DRV, KERNEL CODE the kernel f
 C apps/notepad/notepad.asm np_stgseg     # the save's CR/LF staging, held only
                                          # across the OSAPI_FILE_WRITE it is the
                                          # ES:BX of
+C apps/2basic/2basic.asm bas_io_seg       # 2BASIC's whole-file staging (SPEC.md 132.2):
+                                          # claimed and freed inside one HELP, LOAD,
+                                          # SAVE or LOADBMP command (bas_free_io)
+C apps/2basic/2basic.asm bas_res_stage    # LOADRES's 8KB stage, held only until the
+                                          # pack validates and is copied resident,
+                                          # freed before the command returns
 C apps/word/word.asm wd_stgseg           # the load/save staging, claimed and freed
                                          # inside one command, a transfer's buffer
                                          # throughout (SPEC.md 68.3.2)
@@ -253,7 +259,7 @@ C apps/recorder/recorder.asm @rc_do_play # the speaker play buffer, held for one
 C apps/stiknote/stiknote.asm @sn_flip    # the note read whole for a checkbox flip
                                          # and written back, inside one callback
 C apps/inputchk/inputchk.asm mc_rseg   # Save Report's and Copy's text (SPEC.md
-                                         # 129.3), composed, written or put on
+                                         # 136.3), composed, written or put on
                                          # the clipboard and freed in one callback
 C apps/syscheck/out.inc sc_rseg          # Save Report's text, composed and written
                                          # inside one command
@@ -478,9 +484,6 @@ X apps/imgtest/imgtest.asm @it_entry     # ...the same instrument's source claim
                                          # grown per case for the same one test
                                          # run, never on a user's machine
 
-C apps/browser/brcopyselection.inc br_copyseg  # Copy Selection's text buffer,
-                                         # claimed, handed to OSAPI_CLIP_PUT and
-                                         # freed inside br_copyselection
 C apps/xtmp3/x3pars.inc x3p_pseg         # the front end's probe scratch,
                                          # claimed and freed inside x3p_probe
 D apps/xtmp3/x3eng.inc x3_xseg           # the external ring a DSP 3.00+ plays
@@ -575,11 +578,22 @@ N apps/pixelstein/pxstein.asm op:PX_PART_LEV  # the 10KB levels, behind the same
                                          # fence (6.5)
 N apps/pixelstein/pxstein.asm pxl_sseg   # the 60KB sprite set, behind the same
                                          # fence (6.5)
-N apps/browser/brdownload.inc op:0      # the Download Manager's
-                                         # lazy part: far-called, and Copy
-                                         # Selection claims under that far call, so
-                                         # op_movable's rule (SPEC.md 20.12.12)
-                                         # refuses it; held while the manager is up
+N apps/browser/browser.asm @br_fetch  # every Browser part is fetched through
+                                         # this one wrapper (SPEC.md 71.34.14).
+                                         # Part 0, the Download Manager (SPEC.md
+                                         # 71.20.5): banked in br_dl_vec and
+                                         # far-called - by the WORKER too, mid-
+                                         # transfer - with claims made under
+                                         # that call, so op_movable's rule
+                                         # (SPEC.md 20.12.12) refuses it. Part 1,
+                                         # images (71.26): banked in br_im_vec,
+                                         # far-called by the worker mid-decode,
+                                         # and it hosts the decoder parts 2-6
+                                         # (71.30, 71.31), which hold its
+                                         # segments; dropped at IE_END. Part 7,
+                                         # colours, fonts and the table composer
+                                         # (71.34): far-called by layout with
+                                         # claims made under that call
 N apps/waverack/waverack.asm wr_bseg   # WaveRack's composing band (10KB),
                                          # claimed at entry and held for the
                                          # window's life; UI-only, so a relocation
@@ -669,3 +683,27 @@ C apps/arcade/arcimp.inc ar_zclaim       # the import's zip, read whole and free
     # inside the same chooser callback (and its parent's, ar_z2)
 D apps/arcade/arcsnd.inc ar_sbseg        # the Sound Blaster's ring: the DMA
     # channel reads it for the whole bracket (SND_EXT, ARCADE-SPEC 8)
+
+# --- PAGEDESK (docs/PAGEDESK-SPEC.md): the N lines are segments handed to the
+# three far-called modules, so one re-INIT verb would retire them -------------
+C apps/pagedesk/pdovlrecov.c rc_js     # PageDesk's recovery journal (16KB at
+                                         # most), read into it and freed inside
+                                         # one command: the open's offer
+                                         # (ovl_rc_offer) or the Enter that
+                                         # answers it (ovl_rc_answer)
+C apps/pagedesk/pdovlrecov.c rc_ss     # the journal's staging block, composed
+                                         # and written inside one ovl_rc_flush
+                                         # and freed before it returns
+N apps/pagedesk/pduslot.inc @pd_claimhi# PageDesk's one claim door (20.22.2):
+                                         # the launch claim (exchange block,
+                                         # font index, keys), the document's
+                                         # claims (block cache, arena, tables,
+                                         # display list, Flate slots, the edit
+                                         # store), the slot's S/W/X and PDWRT's
+                                         # buffers. Their segments sit in PDENG's,
+                                         # PDREND's, PDWRT's and the occupant's
+                                         # INIT records; a relocation proc that
+                                         # re-INITs them would retire this line
+N apps/pagedesk/pdusel.c pdu_cpseg0    # Copy's text buffer (up to 32KB), held
+                                         # across the copy job's slices and
+                                         # freed when the clipboard has it

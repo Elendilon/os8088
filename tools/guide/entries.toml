@@ -104,6 +104,12 @@ kind = "system"
 summary = "The Control Panel, loaded when you open it: display, theme, sound, clock, drivers and other settings."
 short = "Display, sound and settings"
 
+["CPWIDE.DRV"]
+title = "Wide Control Panel"
+kind = "system"
+summary = "The Control Panel's large layout for VGA and VESA screens, loaded beside it when there is room: grouped pages with icons, a driver library with categories and descriptions, a display mode changer with Test, and a theme gallery. Its icons and driver catalog are inside it. Without it the Control Panel opens in its compact layout."
+short = "Large Control Panel layout"
+
 ["DESK.DRV"]
 title = "Desktop widgets"
 kind = "system"
@@ -113,7 +119,7 @@ short = "Support for desktop widgets"
 ["DISKOPS.DRV"]
 title = "Disk operations"
 kind = "system"
-summary = "Copies a whole floppy sector for sector, to another floppy or to an image file and back, and compresses or expands files."
+summary = "Copies a whole floppy sector for sector, to another floppy or to an image file and back; compresses or expands files; and creates, renames or removes folders."
 short = "Copy disks, compress files"
 
 ["DOCK.DRV"]
@@ -295,6 +301,13 @@ summary = "Lets you use a USB mouse plugged into a Book8088's USB socket or a Pi
 short = "USB mouse on the Book8088"
 needs = "A Book8088 (CH375 USB) or a PicoMEM card"
 
+["PC1MOUSE.DRV"]
+title = "Olivetti PC1 mouse driver"
+kind = "driver"
+summary = "Adds support for the built-in mouse on an Olivetti Prodest PC1."
+short = "Built-in mouse on an Olivetti PC1"
+needs = "An Olivetti Prodest PC1"
+
 # --- programs: applications -------------------------------------------------
 
 ["CALC.O88"]
@@ -302,6 +315,78 @@ title = "Calculator"
 kind = "program"
 summary = "A four-function desk calculator with a fold-out history. Click a past answer to start the next sum from it."
 short = "Desk calculator with history"
+
+["PAGEDESK.O88"]
+title = "PageDesk"
+kind = "program"
+summary = "Reads and marks up PDF files. Highlights, notes, text boxes and drawings are saved into a new copy; pages can be rotated, moved, extracted and inserted from another file."
+short = "PDF viewer and editor"
+
+["PAGEDESK/"]
+title = "PageDesk"
+kind = "folder"
+summary = "PageDesk's decoders for compressed images, fonts and encrypted files. They are read from here when a page needs them, so leave the folder where it is."
+short = "PageDesk's helper modules"
+
+["PDFONTS.TXT"]
+title = "PageDesk font licence"
+kind = "document"
+summary = "The licence of the Liberation fonts PageDesk draws text in. Opens in Note Pad."
+short = "Font licence for PageDesk"
+
+["PDFONTX.RES"]
+title = "PageDesk extra font sizes"
+kind = "data"
+summary = "The other text sizes PageDesk uses for pages set in 6 to 24 pixel type. Optional: without it PageDesk scales the nearest size it has."
+short = "Extra text sizes for PageDesk"
+
+["HELLO.PDF"]
+title = "Hello (PDF)"
+kind = "document"
+summary = "A one-page sample with text and simple drawings, the quickest file to try PageDesk on. Opens in PageDesk."
+short = "One-page sample"
+
+["XTGUIDE.PDF"]
+title = "XT guide (PDF)"
+kind = "document"
+summary = "A twelve-page illustrated guide with a table of contents and links between pages. Opens in PageDesk."
+short = "Twelve-page sample with links"
+
+["MARKUP.PDF"]
+title = "Markup worksheet (PDF)"
+kind = "document"
+summary = "A two-page worksheet to practise highlights, notes and text boxes on. Opens in PageDesk."
+short = "Sample to mark up"
+
+["PAGES.PDF"]
+title = "Pages (PDF)"
+kind = "document"
+summary = "Eight pages in different sizes and rotations, for trying page rotation, moving, extracting and inserting. Opens in PageDesk."
+short = "Sample for page operations"
+
+["LATIN.PDF"]
+title = "Latin text (PDF)"
+kind = "document"
+summary = "A sample of text in several encodings, with accented letters and punctuation in the standard fonts. Opens in PageDesk."
+short = "Accented-text sample"
+
+["MONOIMG.PDF"]
+title = "Black and white pictures (PDF)"
+kind = "document"
+summary = "A sample with one-bit, grey and stencil images. Opens in PageDesk."
+short = "Image sample"
+
+["FLATE.PDF"]
+title = "Compressed streams (PDF)"
+kind = "document"
+summary = "A sample whose page is stored compressed, as most PDFs are. Opens in PageDesk."
+short = "Compressed sample"
+
+["ACROFORM.PDF"]
+title = "Form (PDF)"
+kind = "document"
+summary = "A sample with form fields. PageDesk shows the form as printed and does not fill it. Opens in PageDesk."
+short = "Form sample"
 
 ["NOTEPAD.O88"]
 title = "Note Pad"
@@ -634,6 +719,12 @@ kind = "driver"
 summary = "Puts the desktop on a VGA card's high-resolution screen, up to 1024 by 768, when the card has a VESA BIOS. The desktop keeps 16 colours; a program can draw a picture in up to 65,536."
 short = "High-resolution desktop on a VESA card"
 needs = "A VGA card with a VESA BIOS (VBE 1.2 or later), in a 286 or better"
+
+["KEYBOARD.DRV"]
+title = "Keyboard layouts"
+kind = "system"
+summary = "Optional US, Spanish (Spain), Latin American Spanish and French AZERTY input, selected in Control Panel. Supplies accented CP850 glyphs for native text and unloads when no longer needed."
+short = "Optional international keyboard layouts"
 
 ["SERIAL.DRV"]
 title = "Desktop serial service"
@@ -1079,6 +1170,24 @@ title = "ARCADE notes"
 kind = "document"
 summary = "How to add your ROM sets, the keys for each game, settings and sound. Double-click to read it in Note Pad."
 short = "Notes on ARCADE"
+
+["BORATYPE.O88"]
+title = "Borat Teaches Typing"
+kind = "program"
+summary = "A touch-typing course with Borat as the coach: 24 lessons, practice for your weakest keys, one-, three- and five-minute timed challenges, four profiles, records and achievements."
+short = "Typing tutor"
+
+["BORATYPE/"]
+title = "Borat Teaches Typing"
+kind = "folder"
+summary = "The Borat Teaches Typing program. Double-click BORATYPE.O88 to start it."
+short = "Borat Teaches Typing"
+
+["HELP.TXT"]
+title = "Help"
+kind = "document"
+summary = "A program's help, to read in Note Pad. On the Borat Teaches Typing disk it covers lessons, practice, challenges, the keys, sound, display modes and saving; on the Breadboard XT disk it is a first-steps guide to the board, the parts, running and measuring, the examples and the limits."
+short = "Help for the program beside it"
 
 ["CWORD.O88"]
 title = "Word, C edition"
@@ -1536,3 +1645,63 @@ title = "About these videos"
 kind = "document"
 summary = "What each demo video is, what it needs, and how to play it."
 short = "Guide to the demo videos"
+
+["BREADXT.O88"]
+title = "Breadboard XT"
+kind = "program"
+summary = "A breadboard on the screen: plug in resistors, LEDs, switches, capacitors, logic chips and a 555 timer, wire them up, then run the circuit and read its voltages, currents and logic levels with a probe and a two-channel oscilloscope. Opens .BBX projects."
+short = "Circuit breadboard simulator"
+
+["LEDTEST.BBX"]
+title = "LED test example"
+kind = "document"
+summary = "A Breadboard XT example: a 5 V supply lighting a red LED through a 330-ohm resistor, about 8.8 mA. Double-click to open it in Breadboard XT."
+short = "Example: an LED and its resistor"
+
+["DIVIDER.BBX"]
+title = "Voltage divider example"
+kind = "document"
+summary = "A Breadboard XT example: two 10k resistors halve 5 V to 2.5 V at the midpoint, with 250 uA flowing. Double-click to open it in Breadboard XT."
+short = "Example: a voltage divider"
+
+["POT.BBX"]
+title = "Potentiometer example"
+kind = "document"
+summary = "A Breadboard XT example: a 10k potentiometer set halfway, giving 2.5 V on its wiper. Select it and press T to move the wiper, and the reading follows. Double-click to open it in Breadboard XT."
+short = "Example: a potentiometer"
+
+["SWITCH.BBX"]
+title = "Switch example"
+kind = "document"
+summary = "A Breadboard XT example: a switch that lights an LED through its resistor. Select the switch and press Space to open and close it. Double-click to open it in Breadboard XT."
+short = "Example: a switch and an LED"
+
+["LOGIC.BBX"]
+title = "Logic gate example"
+kind = "document"
+summary = "A Breadboard XT example: a powered 74HC00 NAND chip with two HIGH inputs, so its output is LOW. Set an input LOW and the output goes HIGH. Double-click to open it in Breadboard XT."
+short = "Example: a NAND gate"
+
+["BROKEN.BBX"]
+title = "Broken circuit example"
+kind = "document"
+summary = "A Breadboard XT example with a mistake in it: an LED wired straight across 5 V. Run it to see the warning, then add a 330-ohm resistor in series and run it again. Double-click to open it in Breadboard XT."
+short = "Example: a mistake to fix"
+
+["RC.BBX"]
+title = "RC charging example"
+kind = "document"
+summary = "A Breadboard XT example: a 10uF capacitor charging through a 10k resistor, reaching about 3.15 V after 0.1 s. Watch it on the oscilloscope. Double-click to open it in Breadboard XT."
+short = "Example: a capacitor charging"
+
+["FLASHER.BBX"]
+title = "555 flasher example"
+kind = "document"
+summary = "A Breadboard XT example: a 555 timer flashing an LED about once a second, with the oscilloscope showing its output and its timing capacitor. Double-click to open it in Breadboard XT."
+short = "Example: a 555 LED flasher"
+
+["BYTEOPLY.O88"]
+title = "Byteopoly"
+kind = "program"
+summary = "A property-trading board game about collecting vintage computers, for 2 to 4 players on one PC or on two PCs joined by a null-modem cable. Buy, auction, trade and upgrade computers from the Commodore PET to the 486DX2, and outlast the others."
+short = "Vintage-computer trading game"

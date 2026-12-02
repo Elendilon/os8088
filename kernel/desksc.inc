@@ -65,7 +65,17 @@ SC_REC      equ 128
 SC_PERKB    equ 8               ; rows a KB: 8 * 128, exactly. SC_MAX, the
                                 ; rows [sc_nrows] never exceeds, is desk.inc's
 SC_VER      equ 2               ; the trailer's own version (SPEC.md 26.8.6):
-                                ; 2 carries the placed drives' cells
+                                ; 2 carries the placed drives' cells. FROZEN
+                                ; (26.8.6.1): a v2 kernel reads every file a
+                                ; later one writes, so what is new goes in an
+                                ; SX record a v2 reader never looks at
+SC_V2PIN    equ 0x40            ; a v2 cell byte: this bit over a cell 0..62,
+SC_V2MAX    equ 63              ; or 0xFF - what every v2 kernel decodes
+SC_SXHDR    equ 4               ; an SX record's header: dw key, db ver, db len
+SC_SXTAIL   equ 4               ; ...and the block's tail: dw length, dw 'SX'
+SC_DZVER    equ 1               ; 'DZ': every placed cell as a whole byte, the
+                                ; DESK_SC0 table zones, then each row's
+SC_SXFIX    equ SC_SXHDR + SC_SXTAIL   ; the block's bytes, past its cells
 %if SC_PERKB * SC_REC > 1024
   %error "desksc: SC_PERKB records must fit one KB of the claim"
 %endif
@@ -169,6 +179,7 @@ sc_walk:
     xchg ax, bp                 ; BP holds both for the walk
     call drv_vol_bank
     xor bx, bx                  ; the volume's ROOT first
+    CLU_HI0
 .dir:
     mov ax, bp
     call dsk_goto               ; CF = no disk, or no such folder
@@ -219,6 +230,10 @@ sc_walk:
     je .run
     mov ax, [dsk_cwd]           ; a DOCUMENT: the locator is the name, the
     mov [assoc_dclus], ax       ; directory it is in and the volume
+%ifdef OS88_FAT32
+    mov ax, [dsk_cwd+2]
+    mov [assoc_dcluh], ax
+%endif
     mov ax, bp
     mov [assoc_ddrv], al
     push ds
@@ -436,15 +451,13 @@ osapi_arg_text_x:
 ; -----------------------------------------------------------------------------
 sc_modcall:
     push bx                     ; mod_live answers a row in BX
-    push ax
-    mov al, MOD_CTRL
-    call mod_live               ; CF = 0: a Control Panel is open
-    pop ax
-    jnc .full
-    push ax
+    push ax                     ; ...and the operation, banked ONCE for both
+    mov al, MOD_CTRL            ; questions (kernel size pass 21, -1: it was
+    call mod_live               ; popped and pushed again between them).
+    jnc .full                   ; CF = 0: a Control Panel is open
     mov al, MOD_SETS
     call mod_need
-    pop ax
+    pop ax                      ; (a pop writes no flag: CF is mod_need's)
     jc .no
     call far [SETFP]            ; the core's one slot, CPE_SC
     push ax
@@ -454,6 +467,7 @@ sc_modcall:
     pop bx
     ret
 .full:
+    pop ax
     call far [CPFP + CPE_SC * 4]
     pop bx
     ret
@@ -649,40 +663,25 @@ modc_e_sc:                      ; CPE_SC (SPEC.md 2.8.7): AH = the operation
     pop ax
 %endif
     push bp                     ; wm_cbd takes its routine in BP
-    or ah, ah
-    jz .new
+    call .op                    ; ONE return address for every operation,
+.out:                           ; which each reaches by a JUMP (driver size
+    pop bp                      ; pass 2: a call and a jump an operation, -13)
+    retf                        ; AL is the operation's answer (sc_m_add);
+                                ; sc_modcall decides whether the image goes
+.op:                            ; ...and AH counted down to the operation's
+    or ah, ah                   ; ZF exactly as before: every body is entered
+    jz sc_m_new                 ; with the registers it always had
     dec ah
-    jz .move
+    jz sc_m_move
     dec ah
-    jz .del
+    jz sc_m_del
     dec ah
-    jz .add
+    jz sc_m_add
     dec ah
-    jz .pdel
+    jz sc_m_pdel
     dec ah
-    jz .vgc
-    call sc_m_lnk               ; SC_OP_LNK (SPEC.md 26.10.4)
-    jmp short .out
-.vgc:
-    call cp_vgc_force           ; SC_OP_VGC (SPEC.md 39.28)
-    jmp short .out
-.add:
-    call sc_m_add
-    jmp short .out
-.pdel:
-    call sc_m_pdel
-    jmp short .out
-.del:
-    call sc_m_del
-    jmp short .out
-.new:
-    call sc_m_new
-    jmp short .out
-.move:
-    call sc_m_move
-.out:
-    pop bp                      ; AL is the operation's answer (sc_m_add);
-    retf                        ; sc_modcall decides whether the image goes
+    jz cp_vgc_force             ; SC_OP_VGC (SPEC.md 39.28)
+    jmp sc_m_lnk                ; SC_OP_LNK (SPEC.md 26.10.4)
 
 ; sc_m_cold - call the kernel's cold routine at BP (wm_cbd), near from here:
 ; one far entry the kernel already has, where a resident stub per routine
@@ -835,8 +834,8 @@ sc_m_new:
     xor bh, bh                  ; 26.9) - and posted, so ui_task paints it
     mov al, [cs:sc_bc]
     call sc_m_cmark
-    or al, DSL_PIN
-    mov [bx+desk_zslot], al
+    mov [bx+desk_zslot], al     ; shown there...
+    mov [bx+desk_zpin], al      ; ...and placed there
     jmp sc_m_save
 
 ; -----------------------------------------------------------------------------
@@ -906,11 +905,11 @@ sc_m_add:
     call sc_m_cold              ; a link nobody can see
     jc .full
     mov al, [es:di+SC_R_SLOT]   ; THE CELL IT ASKED FOR, as a wish: the
-    or al, DSL_PIN | DSL_GONE   ; reflow in sc_m_save gives it that cell if it
-.zs:                            ; can and the first free one if not (SPEC.md
-    mov bl, [cs:sc_mz]          ; 26.9) - 0xFF stays 0xFF, "any"
-    xor bh, bh
-    mov [bx+desk_zslot], al
+.zs:                            ; reflow in sc_m_save gives it that cell if it
+    mov bl, [cs:sc_mz]          ; can and the first free one if not (SPEC.md
+    xor bh, bh                  ; 26.9) - DSL_NONE is "any"
+    mov [bx+desk_zpin], al
+    mov byte [bx+desk_zslot], DSL_NONE  ; ...not shown until it is granted
     push bx
     call sc_m_save
     pop ax                      ; AL = the zone
@@ -1028,7 +1027,8 @@ sc_m_same:
 ; -----------------------------------------------------------------------------
 ; sc_m_lnk - SC_OP_LNK: a Disk window's entry Alt-dropped on a Disk window
 ; in:  AL = the destination's volume, DX = its folder's first cluster (the
-;      folder under the drop, fm_dgdrop's own reading); the drag's [fcp_cb*]
+;      folder under the drop, fm_dgdrop's own reading), and on kern_mega CX
+;      its high word (SPEC.md 19.12.3); the drag's [fcp_cb*]
 ;      = the entry (the Cut fm_drag armed, which the caller has disarmed)
 ; out: nothing; <STEM>.LNK written there and every Disk window owed the new
 ;      listing, or the reason it was not, said
@@ -1044,6 +1044,9 @@ sc_m_same:
 sc_m_lnk:
     push ax                     ; the destination, for after the path
     push dx
+%ifdef OS88_FAT32
+    push cx                     ; ...whole: sc_m_go and the path's walk both
+%endif                          ; rewrite [dsk_ch] (SPEC.md 19.12.3)
     call sc_m_go                ; ...standing in the ENTRY's folder
     jc .nopath
     push ds                     ; THE LINK'S NAME, the entry's stem and .LNK,
@@ -1087,12 +1090,19 @@ sc_m_lnk:
     stosb                       ; LNK_VOL...
     call sc_m_kind
     stosb                       ; ...and LNK_KIND
+%ifdef OS88_FAT32
+    pop cx                      ; (its high word)
+%endif
     pop bx                      ; the destination's folder...
     pop ax                      ; ...and volume
     cmp al, [fcp_cbdrv]         ; A LINK OVER ITS OWN SOURCE: FOO.LNK dropped
     jne .other                  ; into its own folder would be rewritten as a
     cmp bx, [fcp_cbcwd]         ; link to itself, and what it named is lost
     jne .other
+%ifdef OS88_FAT32
+    cmp cx, [fcp_cbcwh]
+    jne .other
+%endif
     mov si, fcp_cbname
     mov di, assoc_doc
 .same:
@@ -1108,6 +1118,9 @@ sc_m_lnk:
     jmp sc_m_say
 .other:
     mov [fcp_ddrv], al          ; fmv_reload_all's question: which volumes
+%ifdef OS88_FAT32
+    mov [dsk_ch], cx            ; BX:[dsk_ch], the destination whole
+%endif
     call COLD_SEG:dskf_dsk_goto ; changed
     jc .err
     lea bx, [cs:cpc_buf]        ; ES = CS still: dsk_goto writes AX alone
@@ -1121,6 +1134,9 @@ sc_m_lnk:
 .nopath:
     pop ax
     pop ax
+%ifdef OS88_FAT32
+    pop ax
+%endif
     call COLD_SEG:drvf_drv_vol_back
     mov si, sc_s_path
     jmp sc_m_say
@@ -1156,6 +1172,10 @@ sc_m_go:
     call COLD_SEG:drvf_drv_vol_bank
     mov al, [fcp_cbdrv]
     mov bx, [fcp_cbcwd]
+%ifdef OS88_FAT32
+    push word [fcp_cbcwh]       ; BX:[dsk_ch] (SPEC.md 19.12.3)
+    pop word [dsk_ch]
+%endif
     call COLD_SEG:dskf_dsk_goto
     ret
 
@@ -1391,13 +1411,9 @@ sc_m_cell:
     inc bx
     jmp .cell                   ; (short where it reaches: kern_mega's CSDO
 .end:                           ; is longer)
-    cmp word [cs:sc_best], 0xFFFF
-    je .none
-    clc
-    ret
-.none:
-    stc
-    ret
+    cmp word [cs:sc_best], 0xFFFF   ; CF = 1: a cell was found...
+    cmc                         ; ...so CF = 1 when none was (driver size
+    ret                         ; pass 2: -4, the same flags both ways)
 
 ; -----------------------------------------------------------------------------
 ; sc_m_move - SC_OP_MOVE: ANY item dragged past the threshold (SPEC.md 26.9.5)
@@ -1452,14 +1468,13 @@ sc_m_move:
     mov bl, [cs:sc_mz]
     xor bh, bh
     mov al, [bx+desk_zslot]
-    and al, DSL_SLOT
     cmp al, [cs:sc_bc]
     je .ret                     ; it went nowhere: nothing to write
     call sc_m_cmark    ; the old cell, bare desktop or the next
     mov al, [cs:sc_bc]          ; drive to pack into it...
     call sc_m_cmark    ; ...and the new one
-    or al, DSL_PIN              ; PLACED, whatever it is: a drive dragged is
-    mov [bx+desk_zslot], al     ; where the user put it (SPEC.md 26.9)
+    mov [bx+desk_zslot], al     ; PLACED, whatever it is: a drive dragged is
+    mov [bx+desk_zpin], al      ; where the user put it (SPEC.md 26.9)
     jmp sc_m_save
 .ret:
     ret
@@ -1561,12 +1576,10 @@ sc_m_del:
 .ns:
     mov bl, al                  ; its cell goes, and is posted bare (SPEC.md
     xor bh, bh                  ; 26.9)
-    mov al, 0xFF
+    mov al, DSL_NONE
+    mov [bx+desk_zpin], al
     xchg al, [bx+desk_zslot]
-    cmp al, DSL_GONE
-    jae .kbz
-    and al, DSL_SLOT
-    call sc_m_cmark
+    call sc_m_cmark             ; (desk_cmark passes over DSL_NONE)
 .kbz:
     mov cl, [sc_nrows]          ; the highest row still in use decides the KB
 .h:
@@ -1642,10 +1655,10 @@ sc_m_ser:
     call sc_m_off
     cmp byte [es:di+SC_R_VOL], 0xFF
     je .cn
-    push bx                     ; the table's byte into the row: the FILE's
-    mov bl, al                  ; copy of where it is (SPEC.md 26.9)
+    push bx                     ; the PLACED cell into the row: the FILE's
+    mov bl, al                  ; copy of where it is (SPEC.md 26.9, 26.8.6)
     xor bh, bh
-    mov ah, [bx+desk_zslot]
+    mov ah, [bx+desk_zpin]
     mov [es:di+SC_R_SLOT], ah
     pop bx
     inc dx
@@ -1659,17 +1672,14 @@ sc_m_ser:
     or dl, dl
     jnz .go
     push cx                     ; no shortcut - but a PLACED drive is kept
-    mov si, desk_zslot          ; the same way
+    mov si, desk_zpin           ; the same way
     mov cx, DESK_SC0
     cld
 .anyp:
     mov al, [si]                ; the KERNEL's table, through DS
     inc si
-    cmp al, 0xFF
-    je .anyn
-    test al, DSL_PIN
-    jnz .anyy
-.anyn:
+    cmp al, DSL_NONE
+    jne .anyy
     loop .anyp
     pop cx
     jmp .plain                  ; nothing placed at all
@@ -1677,10 +1687,10 @@ sc_m_ser:
     pop cx
 .go:
     mov al, dl
-    mov ah, SC_REC
+    mov ah, SC_REC + 1          ; a row, and its 'DZ' cell
     mul ah
     add ax, cx
-    add ax, DESK_SC0 + 4 + 1023
+    add ax, SC_SXFIX + DESK_SC0 + 4 + 1023
     push cx
     mov cl, 10
     shr ax, cl                  ; the KB the whole file needs
@@ -1699,6 +1709,24 @@ sc_m_ser:
     cld
     rep movsb                   ; the settings...
     pop ds
+    mov ax, 'DZ'                ; ...THE SX BLOCK (SPEC.md 26.8.6.1), which a
+    stosw                       ; v2 kernel never reads: every placed cell as
+    mov al, SC_DZVER            ; a whole byte - the table zones', verbatim...
+    stosb
+    mov al, [cs:sc_tcnt]
+    add al, DESK_SC0
+    stosb
+    mov si, desk_zpin
+    mov cx, DESK_SC0
+    rep movsb
+    mov bx, di                  ; ...each row's, written below as it goes...
+    mov al, [cs:sc_tcnt]
+    cbw
+    add di, ax
+    add ax, SC_SXHDR + DESK_SC0
+    stosw                       ; ...and the tail: the records' length, 'SX'
+    mov ax, 'SX'
+    stosw
     mov ax, [sc_seg]
     mov dh, [sc_nrows]
     or dh, dh
@@ -1710,7 +1738,12 @@ sc_m_ser:
     cmp byte [si+SC_R_VOL], 0xFF
     je .skip
     mov cx, SC_REC
-    rep movsb                   ; ...the rows...
+    rep movsb                   ; ...the rows, their cell a v2 byte...
+    mov al, [es:di-SC_REC+SC_R_SLOT]
+    mov [es:bx], al             ; (the whole byte, into 'DZ')
+    inc bx
+    call .v2
+    mov [es:di-SC_REC+SC_R_SLOT], al
     jmp short .nx
 .skip:
     add si, SC_REC
@@ -1719,19 +1752,15 @@ sc_m_ser:
     jnz .r
     pop ds
 .rows:
-    mov si, desk_zslot          ; ...the placed drives' cells, the table's
-    mov cx, DESK_SC0            ; own bytes, 0xFF for any that flows...
+    mov si, desk_zpin           ; ...the placed drives' cells as v2 bytes:
+    mov cx, DESK_SC0            ; DSL_NONE for any that flows...
 .pin:
-    mov al, [si]
+    mov al, [si]                ; (the KERNEL's table, through DS)
     inc si
-    test al, DSL_PIN            ; placed - or 0xFF, which has the bit too -
-    jnz .sp                     ; goes as it is, for the boot to read back
-
-    mov al, 0xFF
-.sp:
+    call .v2
     stosb
     loop .pin
-    mov ax, 'SC'                ; ...and the footer
+    mov ax, 'SC'                ; ...and the footer, version 2 for ever
     stosw
     mov al, SC_VER
     stosb
@@ -1746,6 +1775,18 @@ sc_m_ser:
     pop si
     pop dx
     pop ax
+    ret
+
+; .v2 - cell AL as a v2 trailer byte: SC_V2PIN over a cell below SC_V2MAX,
+; else DSL_NONE - which a v2 kernel flows to its first free cell, the cell
+; itself riding in 'DZ' (SPEC.md 26.8.6.1). Clobbers AL.
+.v2:
+    cmp al, SC_V2MAX
+    jae .v2n
+    or al, SC_V2PIN
+    ret
+.v2n:
+    mov al, DSL_NONE
     ret
 
 ; sc_m_serx - give sc_m_ser's claim back. CF and AX survive: the write's
@@ -1872,7 +1913,8 @@ ovl_sc_load:
     cmp di, CFG_REC0 + 2
     jb .stage
     mov dx, di                  ; ...unless a trailer is there
-    inc bh
+    mov bh, 1                   ; BH = 1 a trailer, 2 with a 'DZ' record
+    call .sx
 .stage:
     mov cx, dx                  ; the settings head, into ovc_buf
     cmp cx, CFG_FBUF
@@ -1907,20 +1949,30 @@ ovl_sc_load:
     rep movsb                   ; ...which leaves DS:SI on the placed cells
     pop es                      ; ES = the kernel
     push es
-    mov di, desk_zslot          ; THE TABLE'S zones 0..DESK_SC0-1, verbatim
-    mov cl, DESK_SC0            ; (SPEC.md 26.9): the writer put them in their
-    rep movsb                   ; final form, and the boot's rowcalc drops any
-    pop ds                      ; cell this screen does not have
+    mov di, desk_zpin           ; zones 0..DESK_SC0-1's PLACED cells (SPEC.md
+    mov cl, DESK_SC0            ; 26.9.2), as the file has them, and the
+    rep movsb                   ; reflow shows one this screen has not got
+    pop ds                      ; elsewhere, keeping it (SPEC.md 26.9.3)
     pop es                      ; ES = the claim
     mov [sc_nrows], bl
+    mov dl, bh                  ; DL = 2: the cells are .sx's, in [desk_zold]
+    mov si, desk_zpin           ; ...decoded from v2 bytes where they are not
+    mov cl, DESK_SC0
+.dv:
+    mov al, [si]
+    call .cell
+    mov [si], al
+    inc si
+    loop .dv
     mov cl, bl
     jcxz .none                  ; placed drives and no shortcut: no claim
     xor di, di                  ; every string terminated, whatever the file
-    mov bx, desk_zslot + DESK_SC0   ; said, and each row's cell into the table
+    mov si, desk_zpin + DESK_SC0    ; said, and each row's cell into the table
 .san:
     mov byte [es:di+SC_R_PATH+SC_PATHMAX-1], 0
     mov byte [es:di+SC_R_CAP+SC_CAPMAX-1], 0
     mov ax, [es:di+SC_R_SLOT]   ; AL = the cell, AH = SC_R_KIND, the next
+    call .cell
     cmp ah, 2                   ; byte - and a row sc_m_add would refuse is
     ja .kill                    ; a FREE row: a kind or a volume no open can
     cmp byte [es:di+SC_R_VOL], DVOL_MAX ; follow (SPEC.md 26.9.6)
@@ -1929,17 +1981,99 @@ ovl_sc_load:
     mov al, 0xFF
     mov [es:di+SC_R_VOL], al
 .keep:
-    mov [bx], al
-    inc bx
+    mov [si], al
+    inc si
     add di, SC_REC
     loop .san
     jmp short .done
 .none:
     call ovl_sc_free            ; no trailer after all: give the claim back
 .done:
+    push es                     ; EVERY PLACED ITEM STARTS SHOWN in its cell,
+    push ds                     ; as the old byte's placed-and-not-gone did:
+    pop es                      ; the first reflow keeps it there if it is
+    mov si, desk_zpin           ; live and lets it go bare if not - and a
+    mov di, desk_zslot          ; flowing drive earlier in index order cannot
+    mov cx, DESK_NZ             ; take its cell first (SPEC.md 26.9.3)
+    rep movsb
+    pop es
     pop ax                      ; the head's length
     clc
     jmp ovl_sc_out
+
+; .cell - zone [desk_zpin + SI]'s placed cell: the 'DZ' record's whole byte
+; when the file had one (DL = 2, .sx put it at [SI + DESK_NZ], desk_zold),
+; else AL, its v2 byte, less the placed and gone bits - DSL_NONE kept
+; (SPEC.md 26.8.6.1). Clobbers AL.
+.cell:
+    cmp dl, 2
+    jne .v2
+    mov al, [si+DESK_NZ]        ; (desk_zold follows desk_zpin, zone for zone)
+    ret
+.v2:
+    cmp al, DSL_NONE
+    je .cv
+    and al, SC_V2PIN - 1        ; the six cell bits
+.cv:
+    ret
+
+; .sx - the SX block before the rows at ES:DI, if the file has one (SPEC.md
+; 26.8.6.1): its 'DZ' record, of DESK_SC0 + BL bytes at version SC_DZVER, is
+; copied into [desk_zold] and BH set to 2. Every other record is skipped by
+; its length, as SPEC.md 51.5 rule 1 skips a settings key. A block that does
+; not hold together - a length past its start, a record past its end - is no
+; block: the v2 bytes stand. Keeps everything but BH and flags.
+.sx:
+    push ax
+    push cx
+    push si
+    push di
+    cmp word [es:di-2], 'SX'
+    jne .sxo
+    mov cx, di
+    sub cx, SC_SXTAIL           ; CX = where the records end
+    mov si, cx
+    sub si, [es:di-SC_SXTAIL]   ; SI = where they start
+    jb .sxo
+    cmp si, CFG_REC0 + 2
+    jb .sxo
+.sxr:
+    lea ax, [si+SC_SXHDR]
+    cmp ax, cx
+    ja .sxo                     ; no whole header left: done
+    add al, [es:si+3]
+    adc ah, 0                   ; AX = the next record
+    cmp ax, cx
+    ja .sxo
+    cmp word [es:si], 'DZ'
+    jne .sxn
+    cmp byte [es:si+2], SC_DZVER
+    jne .sxn
+    mov ah, bl
+    add ah, DESK_SC0
+    cmp [es:si+3], ah
+    jne .sxn                    ; not one cell a table zone and a row: skip
+    mov cl, ah
+    xor ch, ch
+    add si, SC_SXHDR
+    mov di, desk_zold           ; (nothing reads it before the first reflow)
+.sxc:
+    mov al, [es:si]
+    mov [di], al
+    inc si
+    inc di
+    loop .sxc
+    mov bh, 2
+    jmp short .sxo
+.sxn:
+    xchg si, ax
+    jmp short .sxr
+.sxo:
+    pop di
+    pop si
+    pop cx
+    pop ax
+    ret
 
 ;
 ; =============================================================================
@@ -1992,6 +2126,7 @@ ovl_sc_load:
                                 ; and could write the disk under the image
                                 ; (SPEC.md 26.10.5, 87.5; stik_boot's test)
     xor bx, bx
+    CLU_HI0                     ; (SPEC.md 19.12.3)
     call .go                    ; the boot volume's ROOT
     jc .out
 %ifdef KERN_MEGA
@@ -2100,6 +2235,7 @@ ovl_sc_load:
 %endif
 .root:
     xor bx, bx                  ; ...and the boot volume's root again, where
+    CLU_HI0                     ; (SPEC.md 19.12.3)
     call .go                    ; the boot left it
 .out:
     retf
