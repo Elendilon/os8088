@@ -1032,8 +1032,8 @@ def course_tab_check():
         def __init__(self, text):
             _StubApp.__init__(self, text)
             self.cv_dirty = self.cv_filling = False
-            for k in ("cv_title", "cv_name", "cv_width", "cv_ball", "cv_music", "cv_pal", "cv_gstyle", "cv_target",
-                      "cv_limit", "cv_gold", "cv_silver", "cv_cstrict", "cv_mbanded", "cv_lock", "cv_over",
+            for k in ("cv_title", "cv_name", "cv_width", "cv_ball", "cv_music", "cv_pal", "cv_ground", "cv_gstyle",
+                      "cv_target", "cv_limit", "cv_gold", "cv_silver", "cv_cstrict", "cv_mbanded", "cv_lock", "cv_over",
                       "cv_overc"):
                 setattr(self, k, _SetVar(""))
             self.cv_stops = {e: _SetVar("") for e in B.STOP_EDGES}
@@ -1082,6 +1082,44 @@ def course_tab_check():
     a._apply_course()
     if any(l.startswith(("stop", "lock")) for l in a.doc.text().split("\n")):
         bad.append("item 26: the Course tab's stops cleared leave %r" % a.doc.text()[-80:])
+    bad += _ground_case(_C, base)
+    return bad
+
+
+def _ground_case(_C, base):
+    """SPEC.md 141.58.96: the Course tab's Background - one checked edit writes `palette 0 dim ground 9`, the
+    compile's byte carries the ground (09h), the picture's colour 0 is light blue, the tab reads it back, one undo
+    takes it out; a Background on the default palette is palette 1's. Red arm, run every time: palette_code
+    stubbed to drop the ground must fail the same read"""
+    import bbedjob as J
+    bad = []
+
+    def run(code_fn):
+        held, W.palette_code = W.palette_code, code_fn
+        try:
+            a = _C(base)
+            a.cv_pal.set("0 dim")
+            a.cv_ground.set(W.GROUND_CHOICES[1 + 9])
+            a._edit(a._apply_course)
+            got = [l for l in a.doc.text().split("\n") if l.startswith("palette")]
+            src = B.parse(a.doc.text(), "d.bbc")        # (the statement's byte, as the compile takes it)
+            back = (a.cv_pal.get(), a.cv_ground.get())
+            a.undo()
+            return got, src.palette and src.palette[0], J.palette(src)[0], back, a.doc.text()
+        finally:
+            W.palette_code = held
+    got, pal, c0, back, after = run(W.palette_code)
+    if got != ["palette 0 dim ground 9"] or pal != 0x09 or c0 != (85, 85, 255) or back != ("0 dim", "9 light blue"):
+        bad.append("141.58.96: the Background 9 on palette 0 dim wrote %r, byte %r, colour 0 %r, read back %r" % (
+            got, pal, c0, back))
+    if after != base:
+        bad.append("141.58.96: one undo after the Background left %r" % after)
+    if W.palette_code("(default)", W.GROUND_CHOICES[2]) != "palette 1 ground 1" or \
+            W.palette_code("2", W.GROUND_CHOICES[0]) != "palette 2" or W.palette_code("(default)", "") is not None:
+        bad.append("141.58.96: palette_code on the default palette or the default Background is wrong")
+    red = run(lambda p, g: "palette %s" % p)
+    if red[0] == got or red[1] == pal:
+        bad.append("141.58.96: the red arm (the ground dropped) still reads as written - the check is blind")
     return bad
 
 
@@ -1795,8 +1833,8 @@ class _CourseApp(object):
     def __init__(self, text):
         self.doc = E.Document(text)
         self.cv_dirty = self.cv_filling = False
-        for n in ("title", "name", "width", "ball", "music", "pal", "target", "limit", "gold", "silver", "gstyle",
-                  "cstrict", "mbanded", "lock", "over", "overc"):
+        for n in ("title", "name", "width", "ball", "music", "pal", "ground", "target", "limit", "gold", "silver",
+                  "gstyle", "cstrict", "mbanded", "lock", "over", "overc"):
             setattr(self, "cv_" + n, _SVar(""))
         self.cv_stops = {e: _SVar("") for e in B.STOP_EDGES}
         self.msgs = []
