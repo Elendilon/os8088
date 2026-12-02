@@ -85,8 +85,17 @@ def refusal(e):
     return {"mouth": [e.line, e.fit]} if isinstance(e, B.MouthFit) else {}
 
 
+# the CGA's sixteen colours (IRGB), by number: a course's `palette ... ground <n>` (SPEC.md 141.16.6, 141.58.96)
+CGA16 = (("black", (0, 0, 0)), ("blue", (0, 0, 170)), ("green", (0, 170, 0)), ("cyan", (0, 170, 170)),
+         ("red", (170, 0, 0)), ("magenta", (170, 0, 170)), ("brown", (170, 85, 0)), ("light grey", (170, 170, 170)),
+         ("dark grey", (85, 85, 85)), ("light blue", (85, 85, 255)), ("light green", (85, 255, 85)),
+         ("light cyan", (85, 255, 255)), ("light red", (255, 85, 85)), ("light magenta", (255, 85, 255)),
+         ("yellow", (255, 255, 85)), ("white", (255, 255, 255)))
+
+
 def palette(src):
-    """the course's CGA colours (SPEC.md 141.16.6): its `palette` byte, else palette 1 bright"""
+    """the course's CGA colours (SPEC.md 141.16.6): its `palette` byte, else palette 1 bright; colour 0 is the
+    byte's GROUND (bits 0 - 3, one of the sixteen - SPEC.md 141.58.96), black without one"""
     b = src.palette[0] if src.palette else 0x30
     bright = bool(b & 0x10)
     if b & 0x40:                                # palette 2: mode 5's (the B/W bit), cyan, red, white
@@ -98,7 +107,7 @@ def palette(src):
     else:
         cols = [(85, 255, 85), (255, 85, 85), (255, 255, 85)] if bright else \
                [(0, 170, 0), (170, 0, 0), (170, 85, 0)]
-    return [(0, 0, 0)] + cols
+    return [CGA16[b & 15][1]] + cols
 
 
 BLEND_KEYS = ("regions", "lines", "seam", "px", "cards", "x0", "y0")
