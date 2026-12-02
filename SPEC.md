@@ -290880,14 +290880,18 @@ rather than flashing the seconds remaining."* Two changes to the sequence
 above, BUILT:
 
 - **What flashes is the RUN's time**: the whole seconds the play took, the
-  course's limit less `bz_tsec` (`bz_fflash`) - exactly `bz_nstep` / 55
-  rounded down at the finishing step, since the clock counts down one a 55
-  steps from the limit (141.18.3) - where the clocks counted the seconds
-  LEFT. It shows from the finishing step itself (`bz_fstart` calls
+  course's limit plus the seconds the hourglasses added (`bz_tbon`, the
+  owner's report of 2026-12-02: an hourglass extends the time to finish, it
+  does not shorten the run) less `bz_tsec` (`bz_fflash`) - exactly
+  `bz_nstep` / 55 rounded down at the finishing step, since the clock counts
+  down one a 55 steps from the limit (141.18.3) - where the clocks counted
+  the seconds LEFT. `bz_tbon` is phys state (`bz_pinit` zeroes it) and
+  PICKUPS adds `BZ_PU_HGSEC` to it beside `bz_tsec` (141.25.9). It shows from the finishing step itself (`bz_fstart` calls
   `bz_fflash`), not after the first blank. `bz_tsec` and the physics are
   untouched: only the digits' poses (`bz_tdig`, display state, through
   `bz_tdsax`) change, so no replay, log or `state7()` moves. The run's time
-  fits the clock's digits: it is at most the limit, which sized them. **A
+  fits the clock's digits: it is at most the limit and the hourglasses'
+  seconds, which the countdown showed already. **A
   TIMEOUT still flashes 0** (time's up: the run's time would be the limit
   itself), and EXPLORE (no limit, no countdown) flashes what its clocks
   show.

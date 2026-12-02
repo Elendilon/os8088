@@ -234,6 +234,9 @@ VAR bz_vup,2                    ; wave 9 (SPEC.md 141.25.19): what a family adds
                                 ; the cap BZ_VMAXG (bz_gax.clamp; PICKUPS' speed)
 VAR bz_nfev,2                   ; ...a family's EVENTS, the PICKUP sound's counter
                                 ; (bzs_events: added to its sum, never compared)
+VAR bz_tbon,2                   ; ...the seconds the HOURGLASSES added to bz_tsec this
+                                ; play (141.22.6.1: the finish's run time adds them
+                                ; back, so a bonus extends the limit, not the run)
 VAR bz_wacc,1                   ; ...what it adds to every force table's force
                                 ; (bz_ramp: the air's ACC and the surface's A)
 VAR bz_cue,1                    ; ...the timed effect's CUE, display only: bit 0
@@ -1997,7 +2000,8 @@ bz_fend:
 
 ; bz_fflash - the clock digits' new state - blank (bit 7 of bz_ffl) or the
 ; RUN's time, frozen (SPEC.md 141.22.6.1: the whole seconds the play took,
-; the limit less the seconds left, where the clocks counted those down; a
+; the limit and the hourglasses' seconds less the seconds left, where the
+; clocks counted those down; a
 ; timeout's 0 and EXPLORE's clock as they stand) - and
 ; EVERY clock lane MARKED (141.19.10 item 6 marks them only on a new second);
 ; bz_lcsec is made unequal so the walk's clock skip does not hold either.  The
@@ -2019,9 +2023,10 @@ bz_fflash:
     mov bl, [bz_crs]
     xor bh, bh
     shl bx, 1
-    mov bx, [bz_clims + bx]     ; ...else the limit (bz_pinit's) less them
-    or bx, bx
+    mov bx, [bz_clims + bx]     ; ...else the limit (bz_pinit's) and the
+    or bx, bx                   ; hourglasses' seconds (bz_tbon) less them
     jz .sh
+    add bx, [bz_tbon]
     sub bx, ax
     mov ax, bx
 .sh:
