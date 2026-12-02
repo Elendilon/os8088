@@ -301820,6 +301820,10 @@ to, and seems simple."*
 
     noocclude <shape>        no record is cut for a ball position in the shape's cells
 
+**AMENDED 2026-12-02 (137.53.2): `noocclude` names where the BALL is, and takes every occluder of a ball there,
+whatever drew it - a wall's and a flag's with the rail's. Its per-OCCLUDER sibling is `nohide <shape>`, no record
+cut from the pixels the shape's cells DRAW; `noocclude` is unchanged.**
+
 - **What it does**: the cutter (137.49.5) and AV's residual (137.49.4) leave
   out every reach position whose cell is in a `noocclude` shape; a ball there
   is drawn whole but for AV's model, which costs no record. The gate's flags
@@ -301929,6 +301933,53 @@ find on the ISO occlusion screen."* Their edits moved the route through
   warning under `--strict`; `--selfcheck` REPORTS a `noocclude` warning and
   does not refuse it (`STRICT_SKIP`, as 137.58.18's blend).
 - **The row** `bbnoocc` (soak, `tests/unit/t_bbnoocc.py`).
+
+#### 137.53.2 `nohide`: what a cell DRAWS never hides the ball (the owner, 2026-12-02)
+
+The owner, working through KEEP with the Occluders overlay (137.58.90), nooccluded the records of things *"a ball
+can never get behind"* - rear guard rails, floor tiles up top, pop-up spikes - and lost the records of a
+checkpoint flag and a battlement wall they had not selected: *"The flag doesn't occlude"*, and *"I only selected
+the spikes ... It made a rect that removes occluders on the wall - which does need those records, you can roll
+behind it."* `noocclude` names BALL POSITIONS (137.53), so a cell the spikes' record hides the ball in loses every
+record a ball there needs, the wall's too. The owner thinks per OCCLUDER: this rail can never hide anything.
+
+    nohide <shape>           no record is cut from a pixel the shape's cells DREW
+
+- **The rule** (pixel by pixel): a pixel of the picture whose OWNER - the cell whose drawing op put it there LAST
+  (`render(owners=True)`, 256 wx + wy, the builder's `owners.bin`) - is a cell of a `nohide` shape is no
+  occluder at any ball position. A cell's drawing is its faces and top, every guard rail keyed at it (137.35.4: a
+  floor's back rails are keyed at the cells behind it) and every prop at it. Every other drawer's pixels are cut
+  exactly as before, for the same positions: a ball behind the rail AND the flag keeps the flag's records.
+- **Pixels, not records.** A record (137.15.5) is one block's pixels of one row and top band, and can hold several
+  drawers' pixels; the compiler drops the nohide cells' PIXELS before the records are grouped (`_occluders`'
+  `skip`, `nohide_px`), so a mixed record keeps its other drawers' pixels and no other drawer is under-hidden.
+  Dropping only records ALL of whose drawers are in the shape would keep those mixed records whole: fewer records
+  saved for nothing.
+- **Where it applies**: the rule's cut (`c.rule_records`, so the OCC/OCCG flags, counted on them, can go too), AV's
+  residual (137.29.3, 137.49.4: its pixels passed over the same, before the merge and the far lists' budget) and
+  every see-saw pose's cut (137.42.15, each pose's own owners). The model (137.29) is the guest's and is not
+  touched: where it hides a ball behind a nohide drawer it still does.
+- **The proofs pass those pixels over** as they pass a `noocclude` cell's positions over (137.53): item 5's
+  per-pixel composite (`composite` and `_composite_pose`, `via="pixels"`, skip `c.nohide_px`), item 15's
+  COMPLETENESS (`av_proof`) and WRONG-HIDE (`av_wrong`), 137.18.5.4's `clock_vis` and 137.49.9's ramp-plane poses.
+- **Grammar**: whole cells (no `half` or `quarter`), a shape and nothing else, any number of statements; never
+  refused for where it is and never a warning (a drawer the ball cannot get behind costs the route nothing).
+  `noocclude` is unchanged, byte for byte, and both may name one cell.
+- **The check**: `--selfcheck --only nohide` (section `nohide`, `_NOHIDE`): two walls side by side in front of a
+  floor, A `nohide`d - the rule's pixels exactly the plain cut's less A's, B's all kept, AV's residual within the
+  plain one's less A's; a `noocclude` over the cells under A's pixels takes B's too; item 5's composite, item 15's
+  COMPLETENESS and WRONG-HIDE hold; `nohide half`, a word after the shape and no shape refused. Red arms: `_hack
+  nonohide` (the statement ignored: A's pixels cut again) and the proofs blind to it (`c.nohide_px` emptied: item
+  5's composites differ). No shipped course says `nohide`, so no shipped byte moves.
+- **The owner's two KEEP cases, MEASURED** (the owner's KEEP with every `noocclude` removed, its shipped records
+  listed by the cells that drew them, `nh/an1.py`): (18, 18) needs 2 records, both drawn by the FLAG at (19, 19);
+  (19, 18) needs 5, the flag's 2 and the floor (20, 20)'s 3; (18, 19) 17, drawn by the floors (18 - 21, 20 - 21)
+  and the flag - no rail's among them. So the `noocclude` over those cells removed the flag's and the floors'
+  records and nothing a rail drew: a `nohide` on the rails the owner meant leaves all of them. The pop-up spikes:
+  (22, 18) needs 22 records and (22, 19) 26; the spikes at (22, 19) drew 5 of them, the battlement wall (22, 20) /
+  (23, 20) / (24, 20) 23, the floors (23, 18) / (23, 19) the rest. `noocclude rect 22 18 23 20` removed all 48 - the
+  wall's 23 among them, the owner's complaint; `nohide rect 22 18 23 20` removes only the spikes' 5. Not measured:
+  how many of the owner's 53 lines become `nohide` (each needs the owner's own reading of what it meant).
 
 ### 137.54 TEST COURSES: courses the rows play, in the test build alone (the owner, 2026-11-19)
 
@@ -305937,6 +305988,43 @@ art slid 48 px down the course. Any later reach, alignment or width change would
   picture's Y0) gives back the world text in one undo step. `make bonanzadisk`: all 48 `build/bonanza-art/*.BIN`
   byte-identical before and after the conversion of the eight courses (castle, down, hop, keep, kite, lode, roll
   and the test course twide, whose part and picture were compared by compile).
+
+#### 137.58.90 Never hide the ball behind THIS: the occluder overlay's per-occluder button (the owner, 2026-12-02)
+
+The owner, working through KEEP with the Occluders overlay, selected records on rear guard rails, floor tiles up
+top and pop-up spikes and pressed 137.58.67's *Don't hide the ball here*: *"The flag doesn't occlude"* (the
+checkpoint flag at (19, 19) lost its records in (18, 18), (18, 19) and (19, 18) to the rear rails' cells), and
+*"I only selected the spikes ... It made a rect that removes occluders on the wall - which does need those
+records"* (the popspikes at (22, 18) and (22, 19), the battlement wall at (22, 20) and (23, 20)). The rect was the
+ticked cells exactly (`_rects`); `noocclude` names BALL POSITIONS and takes every occluder there. The selection is
+of OCCLUDERS, so the inspector now offers the per-occluder statement first (137.53.2).
+
+- **One record selected** (137.58.32, 137.58.67): after its rows, **Never hide the ball behind THIS - the guard
+  rail at 18, 17 (nohide N cells)** (`OccView.drawer_name`: *guard rail* when its pixels are a rail's, else the
+  plain name of the course's statement at its first drawing cell - *pop-up spikes*, *flag*, *wall* - with *and
+  N more cells*), writing `nohide` over every cell that DREW the record (its `own`), one checked edit; greyed when
+  all are `nohide` already. Under it, the cells it hides the ball in, a tick each, and **Don't hide the ball in
+  these cells - removes every occluder there (noocclude N cells)**, as 137.58.67 had it.
+- **Several selected** (137.58.47): *Drawn by* the union of their drawing cells and **Never hide the ball behind
+  these (nohide N cells)** first; then *Hide the ball in*, the ticks, the noocclude button and *Hide it again*.
+- **A `nohide` cell** has its pixels hatched orange in the overlay (a noocclude cell's stay blue); hovered it says
+  so, and a click selects it: **Hide the ball behind it again (remove nohide)** and **Remove every nohide (N
+  cells)**. `Document.set_nohide` writes the fewest `nohide rect` / `nohide tile` lines at the first one's place,
+  as `set_noocclude` writes its own (one `_set_cells`); it refuses no cell.
+- **Shown at once** (137.58.85): a `nohide` line lays no pixel, so it is left out of the picture's key with the
+  noocclude lines (`bbedocc.is_noocc`) - no picture job, the lines carried. A real cut is kept as a base by its
+  noocclude AND nohide cells (occ.json's `nohide_own`; `nohide` the cells in force); `derive` takes out, of both
+  lists, every record ALL of whose drawing cells (`own`) are `nohide` now, at once, marked provisional - a record
+  they drew in part loses those pixels only with the real cut, which `bbedjob occ` makes in the background as
+  for a noocclude edit; a cell taken out of `nohide` has its records come with that cut.
+
+**Checked by** `tests/unit/t_bbedit.py` item 21 (item 16's floor, no Tk: `set_nohide` writes the drawing cells,
+the real cut has no record with a pixel they drew, the derived view no record they alone drew and every pixel of
+the real cut's rule list, fewer shipped) and `xvfb-run -a python3 tools/bbednoocrt.py` part 3b (MILL, the real
+window: a shipped record's drawers nohided through the inspector, gone within a second and provisional with the
+other drawers' records of its cells still shown, no picture job; the background cut lands with no pixel they drew
+in either list, the rule's pixels within the provisional view's and the other drawers' records still cut; Undo
+back at once with no job). `tools/bbedlayout.py` lays out the nohide cell's panel (`ins-nohide`).
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

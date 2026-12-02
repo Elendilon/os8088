@@ -32,7 +32,8 @@ sys.path.insert(0, HERE)
 import bbcourse as B  # noqa: E402
 
 # The statements whose first operand is a SHAPE (SPEC.md 137.10.3, 137.24.4).
-SHAPED = ("floor", "wall", "goal", "hole", "surface", "float", "guard", "water", "noocclude", "archway", "gap")
+SHAPED = ("floor", "wall", "goal", "hole", "surface", "float", "guard", "water", "noocclude", "nohide", "archway",
+          "gap")
 MATERIALS = ("rubber", "steel", "glass")
 # prop kinds that take a rectangle, not a cell (SPEC.md 137.38, 137.41)
 RECT_PROPS = ("spikes", "membrane", "bridge")
@@ -1072,13 +1073,24 @@ class Document(object):
         and the route points' left out: refused there), REMOVE cells taken out - and every `noocclude` statement
         rewritten as the fewest `noocclude rect` / `noocclude tile` lines over what is left, at the first one's
         place (its comment kept); none left, the lines go. -> (cells added, cells removed, cells refused)"""
+        return self._set_cells("noocclude", add, remove, self.in_play())
+
+    def set_nohide(self, add=(), remove=()):
+        """SPEC.md 137.53.2, 137.58.90: the `nohide` cells - the cells whose DRAWING never hides the ball - changed as
+        one undo step, written as set_noocclude writes its own (no cell refused: what a cell draws hiding no ball
+        costs the route nothing). -> (cells added, cells removed, cells refused: none)"""
+        return self._set_cells("nohide", add, remove, set())
+
+    def _set_cells(self, kw, add, remove, play):
+        """set_noocclude's and set_nohide's one edit: KW's statements (src.noocc, src.nohide) rewritten over the
+        cells they name, ADD put in (PLAY refused) and REMOVE taken out"""
         src = self.analysis()["src"]
         if src is None:
-            raise EditError("the course does not lay out, so no noocclude can be changed")
+            raise EditError("the course does not lay out, so no %s can be changed" % kw)
+        stmts = src.noocc if kw == "noocclude" else src.nohide
         have = set()
-        for cs, _ln in src.noocc:
+        for cs, _ln in stmts:
             have |= set(cs)
-        play = self.in_play()
         add = {tuple(c) for c in add}
         refused = add & play
         add = add - play - have
@@ -1086,10 +1098,11 @@ class Document(object):
         if not add and not remove:
             return set(), set(), refused
         cells = (have | add) - remove
-        codes = ["noocclude %s" % ("tile %d %d" % (x0, y0) if (x1 - x0, y1 - y0) == (1, 1)
-                                   else "rect %d %d %d %d" % (x0, y0, x1, y1)) for x0, y0, x1, y1 in _rects(cells)]
-        lines = sorted(ln for _cs, ln in src.noocc)
-        with self.group("noocclude: %s" % ("don't hide the ball" if add else "hide the ball again")):
+        codes = ["%s %s" % (kw, "tile %d %d" % (x0, y0) if (x1 - x0, y1 - y0) == (1, 1)
+                            else "rect %d %d %d %d" % (x0, y0, x1, y1)) for x0, y0, x1, y1 in _rects(cells)]
+        lines = sorted(ln for _cs, ln in stmts)
+        with self.group("%s: %s" % (kw, ("don't hide the ball" if kw == "noocclude" else "never hide the ball behind")
+                                    if add else "hide the ball again")):
             for ln in reversed(lines[1:]):
                 self.remove(ln)
             if lines and codes:

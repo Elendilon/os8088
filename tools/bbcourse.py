@@ -1368,6 +1368,7 @@ class Source:
         self.version = None         # SPEC.md 137.22.5.1: `version <n>`, (n, line): the save key's (a course's) or
                                     # the slots' (the pathway's); in no part and no identity
         self.noocc = []             # SPEC.md 137.53: [(frozenset of cells, line)] - `noocclude`'s
+        self.nohide = []            # SPEC.md 137.53.2: [(frozenset of cells, line)] - `nohide`'s (what they DRAW)
         self.mbands = None          # SPEC.md 137.52: `masks banded`'s line - a mask table a band (opted into)
         self.fshow = None           # SPEC.md 137.28.6: `fshow`'s line - the SHOW rule on this course (the toggle)
         self.guide = None           # wave 11 (story 11.13): `guide`'s line - a real course, held to the course guide
@@ -4063,6 +4064,15 @@ def _parse_text(text, fname="<course>"):
             if i != len(toks):
                 raise CourseError("%s: noocclude takes a shape and nothing else (SPEC.md 137.53)" % where)
             src.noocc.append((frozenset(tiles), ln))
+        elif st == "nohide":                        # SPEC.md 137.53.2: cells whose DRAWING never hides the ball
+            if len(toks) > 1 and toks[1] in (('w', "half"), ('w', "quarter")):
+                raise CourseError("%s: nohide takes whole cells (SPEC.md 137.53.2)" % where)
+            if len(toks) < 2:
+                raise CourseError("%s: nohide takes a shape and nothing else (SPEC.md 137.53.2)" % where)
+            tiles, _half, i = _shape_h(toks, 1, where, halves=False)
+            if i != len(toks):
+                raise CourseError("%s: nohide takes a shape and nothing else (SPEC.md 137.53.2)" % where)
+            src.nohide.append((frozenset(tiles), ln))
         elif st == "masks":                         # SPEC.md 137.52: a mask table a band, opted into
             if src.mbands is not None or len(toks) != 2 or toks[1] != ('w', "banded"):
                 raise CourseError("%s: masks takes `banded`, once (a mask table a band, SPEC.md 137.52)" % where)
@@ -5598,6 +5608,7 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
     out = []
     zr = {}
     noocc = getattr(c, "noocc", None) or frozenset()
+    nhp = getattr(c, "nohide_px", None) or frozenset()     # (SPEC.md 137.53.2: a nohide cell's pixels hide nothing)
     for rc in c.reach:
         zr.setdefault((rc.wx, rc.wy), rc)
     for p in c.props:
@@ -5633,7 +5644,7 @@ def clock_vis(c, bound=CLOCK_HIDE, arts=False):
                             continue
                         met += 1
                         hid, mine = _arch_laid(c, px, py, (gx >> 4) + (gy >> 4), z, False, own=(cx_ + cy_, face))
-                        drawn = [q for q in on if q not in hid and c.pic[q[1]][q[0]] != lit[q]]
+                        drawn = [q for q in on if q not in hid and q not in nhp and c.pic[q[1]][q[0]] != lit[q]]
                         if any(q in geo for q in drawn):
                             over += 1
                         elif drawn:
@@ -13507,6 +13518,21 @@ def feet_real(reach, tiles, x0, dyn=None):
     return out
 
 
+def nohide_px(cv, cells):
+    """SPEC.md 137.53.2: the pixels of CV (rendered with its owners) drawn last by a cell of CELLS - a `nohide`
+    shape's: its faces and top, the guard rails keyed at it, a prop at it - which no occluder record lays back over
+    the ball (frozenset; empty for no cells)"""
+    if not cells:
+        return frozenset()
+    own = {256 * wx + wy for wx, wy in cells}
+    out = set()
+    for y, row in enumerate(cv.obuf):
+        for x, o in enumerate(row):
+            if o in own:
+                out.add((x, y))
+    return frozenset(out)
+
+
 def ball_plane(tiles, rc, x0, y0):
     """SPEC.md 137.49.9: the plane a ball in reach cell RC rests on or flies over, as the picture's top function
     (_top_fn: the plane's height, whole px, where a pixel's line of sight meets it) - a static sloped FLOOR whole
@@ -13522,7 +13548,7 @@ def ball_plane(tiles, rc, x0, y0):
 
 
 def _occluders(cv, reach, x0, y0, cols, brows, tiles=None, sub=None, _raise=0, show=FSHOW, lift=CLIMB, dyn=None,
-               avsplit=()):
+               avsplit=(), skip=None):
     """-> (records, occ pixel set): SPEC.md 137.10.4.4.  A pixel is an occluder
     when SOME reachable position's footprint covers it and the rule lays it
     back there: the ball's cell row before the pixel's, and the ball lower
@@ -13531,7 +13557,8 @@ def _occluders(cv, reach, x0, y0, cols, brows, tiles=None, sub=None, _raise=0, s
     FIELD cell's ball is taken at its real poses (_field_occ, SPEC.md 137.28.6)
     unless sub is 16 (feet()'s whole cell: the red arm); _raise, the arm that
     takes its floor too high; show, the SHOW rule's bound (None: off).  The FIELD cells are cut LAST, so
-    the SHOW rule knows every pixel the rest of the reach needs"""
+    the SHOW rule knows every pixel the rest of the reach needs.  SKIP: pixels that are no occluder whatever the
+    position (SPEC.md 137.53.2: drawn last by a `nohide` cell, nohide_px)"""
     occ = {}                                   # (x, y) -> (s, top)
     w, h = cv.w, cv.h
     tiles = tiles or {}
@@ -13579,6 +13606,9 @@ def _occluders(cv, reach, x0, y0, cols, brows, tiles=None, sub=None, _raise=0, s
     other = set(occ)
     for rc, t in fcells:
         _field_occ(cv, rc, t, x0, y0, occ, _raise, other, show, lift)
+    if skip:                                   # (SPEC.md 137.53.2: what a `nohide` cell drew never hides the ball)
+        for p_ in skip:
+            occ.pop(p_, None)
     # group: block, cell row (one cell per row per block column is not
     # guaranteed, so the key is the cell's row AND the drawing tile), band
     groups = {}
@@ -14793,27 +14823,30 @@ def _group_occ(occ):
 
 def av_records(cv, reach, grid, slabcells, x0, y0, q, depth=None, _noresidual=False, tiles=None, sub=None,
                _raise=0, show=None, lift=CLIMB, dyn=None, far=None, _nowrong=False, _nobudget=False, farfix=None,
-               _noprune=False, _prunebad=False):
+               _noprune=False, _prunebad=False, skip=None):
     """AV's records (SPEC.md 137.29.3, 137.49.4): today's occluder pixels over every position the model does not run
     at (_occluders', a FIELD cell's ball at its real poses: TILES, SUB, _RAISE, SHOW and LIFT as there, 137.28.6;
     a split cell's FLOOR squares at their floor, 137.49.5), the residual over the ones it does (VOID cells, a
     split cell's VOID squares: never a FIELD cell), grouped and merged as today -> (raw, merged, occ pixels, the
-    model's positions)"""
+    model's positions).  SKIP: _occluders', the residual's pixels passed over the same (SPEC.md 137.53.2)"""
     rcs = av_positions(reach, grid, slabcells, x0)
     ids = {id(p_.rc) for p_ in rcs if p_.pts is None}
     sids = {id(p_.rc) for p_ in rcs if p_.pts is not None}
     _r, occ = _occluders(cv, [rc for rc in reach if id(rc) not in ids], x0, y0, 0, 0, tiles, sub, _raise, show,
-                         lift, dyn, avsplit=sids)  # (SHOW and LIFT: 137.28.6's toggle, as the compile's own cut)
-    occ = dict(occ)
+                         lift, dyn, avsplit=sids, skip=skip)  # (SHOW and LIFT: 137.28.6's toggle, as the compile's
+    occ = dict(occ)                                                 # own cut)
+
+    def _res(d):                                # (SPEC.md 137.53.2: a `nohide` cell's pixels, the residual's too)
+        return {p_: v_ for p_, v_ in d.items() if p_ not in skip} if skip else d
     if not _noresidual:
         recs0 = ()
         if far is not None and not _nobudget and farfix is None:   # (SPEC.md 137.29.13: today's records, the
                                                     # first filter's)
             occ0 = dict(occ)
-            occ0.update(av_residual(cv, rcs, grid, x0, y0, depth))
+            occ0.update(_res(av_residual(cv, rcs, grid, x0, y0, depth)))
             recs0 = merge_records(_group_occ(occ0), q)
-        occ.update(av_residual(cv, rcs, grid, x0, y0, depth, far, _nowrong, _nobudget, recs0, farfix,
-                               None if _noprune else occ, _prunebad))   # (SPEC.md 137.29.14.1: the prune)
+        occ.update(_res(av_residual(cv, rcs, grid, x0, y0, depth, far, _nowrong, _nobudget, recs0, farfix,
+                                    None if _noprune else occ, _prunebad)))   # (SPEC.md 137.29.14.1: the prune)
     raw = _group_occ(occ)
     return raw, merge_records(raw, q), occ, rcs
 
@@ -14830,13 +14863,14 @@ def av_proof(c, grid=None, rcs=None):
         for p in r["pix"]:                      # so dropped: laying it changes no pixel - counts as laid: since
             pix_rec.setdefault(p, []).append(r)     # 137.28's real-pose cut, PLAYGROUND's pit makes one-pixel ones)
     tried, miss = 0, []
+    nhp = getattr(c, "nohide_px", None) or ()   # (SPEC.md 137.53.2: a nohide cell's pixels the rule never lays)
     for q in rcs:
         xl, xh = max(q.xl, 0), min(q.xh, c.width - 1)
         cols = amodel_cols(grid.front(q.wx, q.wy), xl, xh)
         for y, zlo_y, zhi_y in _av_lines(q, c.y0, c.lines):
             sr, tr = c.sbuf[y], c.tbuf[y]
             for x in range(xl, xh + 1):
-                if sr[x] <= q.s:
+                if sr[x] <= q.s or (x, y) in nhp:
                     continue
                 lo, hi = max(zlo_y, amodel_z(cols, x, y)), min(zhi_y, tr[x] - 1)
                 if lo > hi:
@@ -14857,7 +14891,8 @@ def av_wrong(c, grid=None, step=2):
     nb = nw = npos = 0
     worst = None
     seen = set()
-    for q in av_positions(c.reach, grid, c.slabcells, c.x0):
+    nhp = getattr(c, "nohide_px", None) or ()       # (SPEC.md 137.53.2: the model hides what it hides there; the
+    for q in av_positions(c.reach, grid, c.slabcells, c.x0):     # author's word is that no ball is behind it)
         if (q.wx, q.wy) in getattr(c, "noocc", ()):
             continue                                # (SPEC.md 137.53)
         xl, xh = q.xl, q.xh
@@ -14884,7 +14919,7 @@ def av_wrong(c, grid=None, step=2):
                     if t is None:
                         sp = c.sbuf[y][x]
                         t = zs[(x, y)] = (amodel_z(cols, x, y), c.tbuf[y][x] if sp > q.s else -(1 << 30))
-                    if t[0] > z >= t[1]:
+                    if t[0] > z >= t[1] and (x, y) not in nhp:
                         w += 1
                 npos += 1
                 nb += len(bp)
@@ -15879,7 +15914,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         vinfo = page_windows(src.view, pth["npages"], x0, y0, fname)
     lines = max(MINLINES, (lines + 7) // 8 * 8)
     cols, brows = src.width, lines // 8
-    owners = any(p["kind"] == PK_WINDMILL for p in props)
+    owners = any(p["kind"] == PK_WINDMILL for p in props) or bool(src.nohide)    # (SPEC.md 137.53.2: who drew it)
     gmarks = frozenset((c_, sd) for gcs, gsd, _gl in src.gaps for c_ in gcs for sd in gsd)
     gfound = {} if (src.gaps or GAP_DETECT) else None
     _GAP["marks"], _GAP["collect"] = gmarks, gfound
@@ -16582,8 +16617,13 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     unreached = frozenset((rc.wx, rc.wy) for rc in reach if not rc.reached)
     noocc = noocc | unreached
     rcut = [rc for rc in reach if (rc.wx, rc.wy) not in noocc] if noocc else reach
+    # SPEC.md 137.53.2: `nohide` - the cells whose DRAWING never hides the ball: a pixel one of them drew last is
+    # no occluder at any position (the rule's cut, AV's residual, every pose's), every other drawer's still is.
+    # _hack nonohide: the statement ignored (--selfcheck's red arm)
+    nohide = frozenset(c_ for cs_, _l in src.nohide for c_ in cs_) if not hack.get("nonohide") else frozenset()
+    nhpx = nohide_px(cv, nohide) if cutocc else frozenset()
     raw, occpix = _occluders(cv, rcut, x0, y0, cols, brows, tiles, hack.get("focc"), hack.get("fraise", 0),
-                             fshow, hack.get("flift", CLIMB), dyn) if cutocc else ([], {})
+                             fshow, hack.get("flift", CLIMB), dyn, skip=nhpx) if cutocc else ([], {})
     q = block_queries(reach, x0, y0, width, feet(reach, tiles, x0, hack.get("focc"))) if cutocc else {}
     records = merge_records(raw, q)
     per_row, per_block = {}, {}
@@ -16657,7 +16697,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                                                   _nowrong=hack.get("farnowrong"),
                                                   _nobudget=hack.get("farnobudget"),
                                                   _noprune=hack.get("farnoprune") or not AV_FARPRUNE,
-                                                  _prunebad=hack.get("farprunebad"))
+                                                  _prunebad=hack.get("farprunebad"), skip=nhpx)
         if far:
             farv, farl = far_blob(far, fname)
             if hack.get("fardrop"):                 # (--selfcheck's red arm: an entry of the part's lists dropped)
@@ -16679,20 +16719,25 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         def _render_pose(sw_, pose_):
             t2_ = dict(tiles)
             t2_.update(tl_tiles(sw_, pose_))
-            return render(t2_, _ops_of(t2_), x0, y0, width, lines)
+            return render(t2_, _ops_of(t2_), x0, y0, width, lines, bool(nohide))
+
+        def _nh(cvp):                               # (SPEC.md 137.53.2: what a nohide cell drew in THIS picture)
+            return nhpx if cvp is cv else nohide_px(cvp, nohide) if nohide and getattr(cvp, "obuf", None) is not None else nhpx
 
         def _cut(cvp, rsub):
             if av_on:
                 return av_records(cvp, rsub, ag, slabcells, x0, y0, q, depth=hack.get("occdepth"),
                                   _noresidual=hack.get("noresidual"), tiles=tiles, sub=hack.get("focc"),
                                   _raise=hack.get("fraise", 0), show=fshow, lift=hack.get("flift", CLIMB), dyn=dyn,
-                                  farfix=far if far else {})[1]
+                                  farfix=far if far else {}, skip=_nh(cvp))[1]
             return merge_records(_occluders(cvp, rsub, x0, y0, cols, brows, tiles, hack.get("focc"),
-                                            hack.get("fraise", 0), fshow, hack.get("flift", CLIMB), dyn)[0], q)
+                                            hack.get("fraise", 0), fshow, hack.get("flift", CLIMB), dyn,
+                                            skip=_nh(cvp))[0], q)
 
         def _rule_cut(cvp, rsub):
             return merge_records(_occluders(cvp, rsub, x0, y0, cols, brows, tiles, hack.get("focc"),
-                                            hack.get("fraise", 0), fshow, hack.get("flift", CLIMB), dyn)[0], q)
+                                            hack.get("fraise", 0), fshow, hack.get("flift", CLIMB), dyn,
+                                            skip=_nh(cvp))[0], q)
         records, tl_rbb, tlrep = tl_occ_poses(cv, tl_plates, props, _render_pose,
                                               render(tiles, ops, x0, y0, width, lines), records, rule[3], rcut,
                                               x0, y0, _cut, _rule_cut, lanes, fname, hack)
@@ -17123,6 +17168,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.rule_raw, c.rule_records, c.rule_occpix, c.rule_by_block = rule
     c.av, c.av_rcs = av_on, av_rcs
     c.noocc = noocc                                 # SPEC.md 137.53: the proofs pass these cells over
+    c.nohide, c.nohide_px = nohide, nhpx            # SPEC.md 137.53.2: ...and these pixels
     c.nooc_idle = nooc_idle                         # SPEC.md 137.53.1: {cell: why} it does nothing at, or None
     c.cutdyn = dyn if cutocc else None              # (the cutter's DYN: the builder's occluder view, 137.58.32)
     c.raw, c.queries = raw, q
@@ -26262,9 +26308,10 @@ def composite(course, px, py, sb, zb, air, via="records", ghost=False, cell=None
                                 out[(x, y)] = course.pic[y][x]
     elif via == "pixels":
         raised = course._raised
+        nhp = getattr(course, "nohide_px", None) or ()      # (SPEC.md 137.53.2: no occluder, at any position)
         for (x, y) in list(out):
             s = course.sbuf[y][x]
-            if s == -32768 or (cut is not None and (x, y) not in cut):
+            if s == -32768 or (cut is not None and (x, y) not in cut) or (x, y) in nhp:
                 continue
             top = raised.get((x, y), course.tbuf[y][x])
             if sb < s and zb + m < top:
@@ -34034,9 +34081,10 @@ def _composite_pose(c, L, q, px, py, sb, zb, air, via, cell=None):
                             if (x, y) in out:
                                 out[(x, y)] = pic[y][x]
     else:
+        nhp = getattr(c, "nohide_px", None) or ()          # (SPEC.md 137.53.2)
         for (x, y) in list(out):
             s_, t_ = st.get((x, y), (c.sbuf[y][x], c.tbuf[y][x]))
-            if s_ == -32768:
+            if s_ == -32768 or (x, y) in nhp:
                 continue
             if (x, y) not in st:
                 t_ = c._raised.get((x, y), t_)
@@ -41409,6 +41457,105 @@ _RAMPPLANE = ('course P "p"\nwidth 96\norigin 384\nfloor rect 6 6 12 9 flat 12\n
               'wall rect 5 5 18 6 flat 40\nwall rect 5 6 6 18 flat 40\nstart 8 7\n')
 
 
+# SPEC.md 137.53.2: --selfcheck section `nohide`'s course - a floor with two walls in front of it side by side, A
+# (7, 6) - (7, 7) and B (8, 6) - (9, 7), and ball positions behind both (the owner's KEEP: a rail and a flag, a
+# spike and a battlement, hiding the same cells)
+_NOHIDE = ('course NH "nohide"\nwidth 64\nball rubber\nfloor rect 3 3 13 8 flat 4\nwall rect 7 6 8 8 flat 20\n'
+           'wall rect 8 6 10 8 flat 20\nstart 4 4\ngoal rect 12 3 13 5 flat 4\nway 4 4\nway 12 4\n')
+_NOHIDE_A = frozenset({(7, 6), (7, 7)})
+
+
+def _nohide_items(c):
+    """item 5's composite and item 15's completeness on a compiled course C, `nohide` pixels passed over as the
+    compiler passes them -> (positions, composites that differ, item 15's (tried, misses, WRONG-HIDE's share) or
+    None with AV off)"""
+    c._raised = _raised_tops(c)
+    tried = mism = 0
+    for rc in c.reach:
+        if (rc.wx, rc.wy) in c.noocc:
+            continue
+        gx, gy = (16 * rc.wx + 8) << 8, (16 * rc.wy + 8) << 8
+        po_ = pose_of(c, rc, gx, gy)
+        zl_, f_ = po_ or (None, None)
+        for z in (sorted({zl_, rc.zhi}) if po_ else ()):
+            for air in ((1,) if f_ is None else (0, 1)):
+                air = oair_at(air, z, f_)
+                px = ((gx - gy) >> 8) + c.x0 - 8
+                py = (((gx + gy) >> 1) >> 8) - z + c.y0 - 13
+                tried += 1
+                if composite(c, px, py, rc.s, z, air, "records", cell=mcell(gx, gy)) != composite(
+                        c, px, py, rc.s, z, air, "pixels", cell=mcell(gx, gy)):
+                    mism += 1
+    av = None
+    if c.av:
+        g = AGrid(world_of(c))
+        av = av_proof(c, g, [q for q in av_positions(c.reach, g, c.slabcells) if (q.wx, q.wy) not in c.noocc])
+        nb, nw, _w, _n = av_wrong(c, g)
+        av = av + (nw / float(nb) if nb else 0.0,)
+    return tried, mism, av
+
+
+def _sc_nohide(X, res):
+    """--selfcheck's section `nohide` (SPEC.md 137.53.2): what a `nohide` cell DRAWS is no occluder - the rule's
+    pixels are exactly the plain cut's less those, every other drawer's kept, where a `noocclude` over the same
+    records' cells takes the other drawer's too; item 5's composite and item 15's completeness hold over it; the
+    grammar's refusals; and the red arms - the statement ignored, and the proofs blind to it - caught"""
+    c0 = compile_course(_NOHIDE, "<nohide>")
+    c1 = compile_course(_NOHIDE + "nohide rect 7 6 8 8\n", "<nohide>")
+    ob = owners_canvas(c0)
+    a_own = {256 * x + y for x, y in _NOHIDE_A}
+    b_own = {256 * x + y for x in (8, 9) for y in (6, 7)}
+    pix0, pix1 = set(c0.rule_occpix), set(c1.rule_occpix)
+    apx = {p for p in pix0 if ob[p[1]][p[0]] in a_own}
+    bpx = {p for p in pix0 if ob[p[1]][p[0]] in b_own}
+    ship0 = {p for r in c0.records for p in r["pix"]}
+    ship1 = {p for r in c1.records for p in r["pix"]}
+    res.append(("5 nohide (137.53.2): wall A's (7, 6) - (7, 7) %d occluder pixels are no record's, the rule's cut is "
+                "exactly the plain one's less them (%d -> %d px), wall B's %d kept; AV's residual (%s) within the plain "
+                "one's less them (%d -> %d px: %d more the far lists, picked again, leave to the model - item 15 "
+                "below holds them), %d records shipped of %d" % (
+                    len(apx), len(pix0), len(pix1), len(bpx), "on" if c1.av else "off", len(ship0), len(ship1),
+                    len(ship0 - apx - ship1), len(c1.records), len(c0.records)),
+                bool(apx) and bool(bpx) and pix1 == pix0 - apx and ship1 <= ship0 - apx and bool(ship0 & apx)
+                and c1.nohide_px >= apx and len(c1.records) < len(c0.records)))
+    # the owner's case: the cells A's pixels hide the ball in, nooccluded, take B's records there too
+    need = set()
+    for rc, zlo, zhi, xl, xh, yt0, yb0, flo, _vd in feet_real(c0.reach, c0.tiles, c0.x0, c0.cutdyn):
+        for y in range(max(yt0 - zhi + c0.y0, 0), min(yb0 - zlo + c0.y0, c0.lines - 1) + 1):
+            if any((x, y) in apx for x in range(max(xl, 0), min(xh, c0.width - 1) + 1)):
+                need.add((rc.wx, rc.wy))
+    cn = compile_course(_NOHIDE + "".join("noocclude tile %d %d\n" % k for k in sorted(need)), "<nohide>")
+    lost = bpx - set(cn.rule_occpix)
+    res.append(("5 nohide: the %d cells under A's pixels `noocclude`d instead take %d of wall B's %d pixels with "
+                "them; nohide keeps every one" % (len(need), len(lost), len(bpx)), bool(lost)))
+    tried, mism, av = _nohide_items(c1)
+    res.append(("5 nohide: item 5's composite through the records equals the per-pixel buffer's with A's pixels "
+                "passed over (%d positions, %d differ)%s" % (
+                    tried, mism, "; item 15's COMPLETENESS %d cases, %d missed, WRONG-HIDE %.4f%% (at most %.2f%%)" % (
+                        av[0], len(av[1]), 100 * av[2], 100 * OCC_WRONG_MAX) if av else " (AV off: no item 15)"),
+                tried > 0 and mism == 0 and (av is None or (av[0] > 0 and not av[1] and av[2] <= OCC_WRONG_MAX))))
+    # the red arms: the statement ignored lays A's pixels again; the proofs blind to it (A's pixels not passed
+    # over) find the records and the buffer differ
+    r = compile_course(_NOHIDE + "nohide rect 7 6 8 8\n", "<nohide>", _hack={"nonohide": True})
+    keep, c1.nohide_px = c1.nohide_px, frozenset()
+    try:
+        _t, mism2, _av = _nohide_items(c1)
+    finally:
+        c1.nohide_px = keep
+    res.append(("5 nohide negative controls: the statement ignored (nonohide) cuts %d of A's %d pixels again; the "
+                "proofs blind to it find %d composites differ" % (len(set(r.rule_occpix) & apx), len(apx), mism2),
+                set(r.rule_occpix) == pix0 and mism2 > 0))
+    bad = []
+    for t_ in ("nohide half 7 6", "nohide rect 7 6 8 8 x", "nohide"):
+        try:
+            compile_course(_NOHIDE + t_ + "\n", "<nohide>")
+            bad.append(t_)
+        except CourseError:
+            pass
+    res.append(("7 nohide: `nohide half ...`, a shape with a word after it and no shape are refused%s" % (
+        " -- taken: %s" % bad if bad else ""), not bad))
+
+
 def _rampplane_poses(c):
     """SPEC.md 137.49.9 on a compiled course: at the REAL poses on every cell with a ball plane (ball_plane: its
     centre on a 2 gu lattice, every whole height from its floor to BZ_CLIMB + 2 over it, with and without a
@@ -41437,7 +41584,8 @@ def _rampplane_poses(c):
                             for (x, y) in ball_pixels(px, py):
                                 if c.tbuf[y][x] == pl(x, y):
                                     wrong += (x, y) in laid
-                                elif c.sbuf[y][x] > rc.s and c.tbuf[y][x] > z + m:
+                                elif c.sbuf[y][x] > rc.s and c.tbuf[y][x] > z + m \
+                                        and (x, y) not in getattr(c, "nohide_px", ()):    # (SPEC.md 137.53.2)
                                     hid += 1
                                     miss += (x, y) not in laid
     return wrong, hid, miss, n
@@ -44066,7 +44214,7 @@ SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "crosscommit": 48, "
            "seeds": 1, "tables": 1, "title": 1, "av": 40, "wind": 4, "airsafe": 90, "guard": 30, "water": 20, "kit": 12, "arch": 30,
            "spike": 20, "boost": 12, "hump": 30, "gate": 30, "tilt": 20, "tiltbase": 20, "tlocc": 60, "turn": 20, "clockocc": 10, "clockdig": 8, "hopplan": 30,
            "lift2": 10, "width": 8, "sheets": 120, "blocks": 8, "pipeunder": 170, "pipeover": 200,
-           "teleport": 60}
+           "teleport": 60, "nohide": 10}
 
 
 def _av_floats_want(c):
@@ -46746,7 +46894,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
-             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
+             "_sc_pipeover", "_sc_rampplane", "_sc_nohide", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
 
 
 def _selfcheck(paths, res, skipped, S):

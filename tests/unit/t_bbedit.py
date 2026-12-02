@@ -1609,6 +1609,25 @@ def occ_ship_check(c, od, text):
                        "still shows record %d" % k if kept else "disagrees", len(dv["records"]), len(d2["records"]),
                        len(ppx(d2["records"]) - ppx(dv["records"])),
                        "the same" if set(map(tuple, dv["noocc"])) == set(map(tuple, d2["noocc"])) else "differ"))
+    # SPEC.md 137.58.90: the record's DRAWERS `nohide`d - one edit; the real cut has no pixel they drew in either
+    # list, the overlay derived at once drops every record they alone drew, and keeps the real cut's pixels
+    dn = E.Document(text)
+    dcells = {(o[0], o[1]) for o in r0["own"]}
+    dn.set_nohide(add=dcells)
+    nh_lines = [ln for ln in dn.text().split("\n") if ln.startswith("nohide")]
+    if not nh_lines or frozenset(k_ for cs, _l in dn.analysis()["src"].nohide for k_ in cs) != dcells:
+        bad.append("item 21 (137.58.90): set_nohide wrote %r for %r" % (nh_lines, sorted(dcells)))
+    d3 = J.occ_data(B.compile_course(dn.text(), "occ.bbc", occluders=True))
+    drew = [r["id"] for r in d3["records"] + d3["shipped"] if {(o[0], o[1]) for o in r["own"]} & dcells]
+    dv3, pv3 = O.derive(od, own0, own0, O.line_map(text, dn.text()), frozenset(), dcells)
+    alone = [r["id"] for r in dv3["shipped"] if r["own"] and all((o[0], o[1]) in dcells for o in r["own"])]
+    if drew or pv3 is None or alone or ppx(d3["records"]) - ppx(dv3["records"]) or \
+            set(map(tuple, dv3["nohide"])) != dcells or len(d3["shipped"]) >= len(sh):
+        bad.append("item 21 (137.58.90): nohide on %r - the real cut keeps %d record(s) they drew, the derived "
+                   "view %s, %d of the real cut's rule pixels taken out, %d shipped of %d" % (
+                       sorted(dcells), len(drew), "is the real cut" if pv3 is None else
+                       "keeps %d record(s) they alone drew" % len(alone),
+                       len(ppx(d3["records"]) - ppx(dv3["records"])), len(d3["shipped"]), len(sh)))
     return bad
 
 
