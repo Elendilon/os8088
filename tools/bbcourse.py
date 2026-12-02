@@ -18120,66 +18120,25 @@ def trap_reach(c, cell, mat, cache=None, limit=None, preset=b"", seen_out=None):
 class _TrapPar:
     """NO TRAP ON EVERY CORE: trap_succ is a pure function of (course, cell, material, phases, preset, Hop) and
     the module's switches, and trap_reach asks for its states in a fixed order - so the states it is ABOUT
-    to ask for are computed AHEAD, a share in each of `jobs` forked workers while this process computes the
-    one asked for, and put in the
-    cache trap_reach reads.  trap_reach's own loop is unchanged and reads them in its order: the answer, the
-    count of states and the first refusal are the sequential run's.  (A reach that ends on a hit has computed
-    at most one wave's states it would not have asked for: cache entries nothing reads.)  A worker that
-    raises, or dies, answers nothing: the loop computes that state itself and raises where it always did.
-    The workers are forked as trap_check starts and killed as it ends; no fork (Windows), one job, or a
-    process that is itself a child (the build's a-course-a-core) runs exactly the sequential code."""
-    WAVE = 4                                    # states a process a wave
+    to ask for are computed AHEAD, a share on each of the pool's workers (SPEC.md 137.58.94: spawned, so on
+    Windows too) while this process computes the one asked for, and put in the cache trap_reach reads.
+    trap_reach's own loop is unchanged and reads them in its order: the answer, the count of states and the
+    first refusal are the sequential run's.  (A reach that ends on a hit has computed at most one wave's states
+    it would not have asked for: cache entries nothing reads.)  A share that fails, or that no worker had
+    started by the time this process asks (a pool still starting), answers nothing: the loop computes that
+    state itself and raises where it always did.  The pool is taken as trap_check starts and given back as it
+    ends; one job, a worker or a forked child itself (the selfcheck's sections), or a patched function runs
+    exactly the sequential code."""
+    WAVE = 4                                    # states a worker a wave
 
-    def __init__(self, n):
-        self.kids = []
-        sys.stdout.flush()
-        sys.stderr.flush()
-        for _ in range(n):
-            tr, tw = os.pipe()
-            rr, rw = os.pipe()
-            pid = os.fork()
-            if pid == 0:
-                try:
-                    os.close(tw)
-                    os.close(rr)
-                    for _p, w_, r_ in self.kids:        # (the earlier workers' ends are the parent's)
-                        os.close(w_.fileno())
-                        os.close(r_.fileno())
-                    self._serve(os.fdopen(tr, "rb"), os.fdopen(rw, "wb"))
-                finally:
-                    os._exit(0)
-            os.close(tr)
-            os.close(rw)
-            self.kids.append((pid, os.fdopen(tw, "wb"), os.fdopen(rr, "rb")))
-
-    @staticmethod
-    def _serve(fi, fo):
-        import pickle
-        dn = os.open(os.devnull, os.O_WRONLY)       # (a worker says nothing: the parent's run does)
-        os.dup2(dn, 1)
-        os.dup2(dn, 2)
-        cs = {}                                     # (the course: this process's own copy, as it was forked)
-        while True:
-            try:
-                job = pickle.load(fi)
-            except EOFError:
-                return
-            keys, phases, preset, hop, resp = job
-            out = []
-            for st in keys:
-                try:
-                    out.append(trap_succ(_TrapPar.course, st[0], st[1], cs.setdefault((phases, preset, resp), {}),
-                                         phases, preset, eff=st[2] if resp else None, resp=resp, hop=hop))
-                except BaseException:
-                    out.append(None)
-            pickle.dump(out, fo, 2)
-            fo.flush()
+    def __init__(self, pool, c):
+        self.pool, self.n = pool, max(1, pool.n)
+        self.ctx = _pool_context(c)             # (the course and the module state, sent to a worker once)
 
     def ahead(self, c, todo, i, cache, phases, preset, hop=False, resp=False):
-        import pickle
         if c is not _TrapPar.course:
             return
-        n = len(self.kids)
+        n = self.n
         keys = []
 
         def key(st):
@@ -18192,59 +18151,62 @@ class _TrapPar:
         if len(keys) < 2:
             return
         share = [keys[k::n] for k in range(n)]
-        sent = []
-        for (pid, fo, fi), ks in zip(self.kids, share):
-            if not ks:
-                continue
-            try:
-                pickle.dump((ks, phases, preset, hop, resp), fo, 2)
-                fo.flush()
-                sent.append((fi, ks))
-            except OSError:
-                pass
+        sent = [(self.pool.submit(self.ctx, "bbcourse", "_trap_job", (ks, phases, preset, hop, resp), prio=1 << 30),
+                 ks) for ks in share if ks]
         try:                                        # (this process computes only what the loop asked for -
             trap_succ(c, todo[i][0], todo[i][1], cache, phases, preset, eff=todo[i][2] if resp else None,
                       resp=resp, hop=hop)           # todo[i] - so the course's own lazy tables hold exactly the
         except Exception:                           # sequential run's entries;
             pass                                    # an exception is raised again by the loop's own call)
-        for fi, ks in sent:
-            try:
-                got = pickle.load(fi)
-            except Exception:
+        self.pool.poll()
+        self.pool.cancel([j for j, _ks in sent])    # (a share no worker has started: the loop's own)
+        for j, ks in sent:
+            self.pool.wait(j)
+            if j.err is not None:
+                _POOLSTAT["here"] += 1
                 continue
-            for st, r in zip(ks, got):
+            _POOLSTAT["jobs"] += 1
+            for st, r in zip(ks, j.res):
                 if r is not None:
                     cache[key(st)] = r
 
     def close(self):
-        for pid, fo, fi in self.kids:
-            try:
-                fo.close()
-                fi.close()
-            except OSError:
-                pass
-        for pid, fo, fi in self.kids:
-            try:
-                os.waitpid(pid, 0)
-            except OSError:
-                pass
-        self.kids = []
+        self.pool.give()
 
 
 _TrapPar.course = None
 _TRAPPAR = [None]             # trap_check's workers while it runs (None: the sequential code)
-_NESTED = [False]             # this process is a _Kid: it has one core, its parent has the others
+_NESTED = [False]             # this process is a _Kid or a pool's worker: it has one core, its parent the others
+
+
+def _trap_job(ctx, keys, phases, preset, hop, resp):
+    """a worker: trap_succ for each state of KEYS, on the context's course (None for a state that raised)"""
+    _wenter(ctx)
+    cs = ctx.trap
+    out = []
+    for st in keys:
+        try:
+            out.append(trap_succ(ctx.course, st[0], st[1], cs.setdefault((phases, preset, resp), {}), phases,
+                                 preset, eff=st[2] if resp else None, resp=resp, hop=hop))
+        except BaseException:
+            out.append(None)
+    return out
 
 
 def _trap_par(c):
-    """trap_check's workers, or None (one job, no fork, a child process, BB_TRAPPAR=0)"""
-    if _NESTED[0] or not hasattr(os, "fork") or os.environ.get("BB_TRAPPAR", "1") == "0":
+    """trap_check's workers, or None (one job, a worker or a child process, no pool, BB_TRAPPAR=0)"""
+    if _NESTED[0] or os.environ.get("BB_TRAPPAR", "1") == "0":
         return None
-    n = _jobs()
-    if n <= 1:
+    pool = _pool_take()
+    if pool is None:
         return None
-    _TrapPar.course = c
-    return _TrapPar(n)
+    try:
+        _TrapPar.course = c
+        return _TrapPar(pool, c)
+    except Exception:                               # (a course that will not pickle: the sequential code)
+        pool.give()
+        _TrapPar.course = None
+        return None
 
 
 _TRAPNORESP = False           # the red arm of `grammar`'s "the way on by a jump" (the pickup arm off)
@@ -27870,15 +27832,17 @@ def finish_reach_rule(c, _hack=None, _posts=()):
 
 # =============================================================================
 # the host checks' speed (2026-11-16, docs/TESTING.md *BONANZA's host checks*): independent work in FORKED
-# children, a core each.  Nothing here changes what a compile or a check computes - a child is a fork of
-# this process at the point the work would have run, so it sees exactly the state the sequential run would
-# have, and only its RESULT (pickled) and its OUTPUT (captured) come back, spliced in where the sequential
-# run would have printed and appended them.  BB_JOBS=1 (or --jobs 1) is the sequential run.
+# children, a core each (--selfcheck's sections; since SPEC.md 137.58.94 the courses' compiles, NO TRAP and the
+# route search use the WORKER POOL below, which every OS has).  Nothing here changes what a compile or a check
+# computes - a child is a fork of this process at the point the work would have run, so it sees exactly the
+# state the sequential run would have, and only its RESULT (pickled) and its OUTPUT (captured) come back,
+# spliced in where the sequential run would have printed and appended them.  BB_JOBS=1 (or --jobs 1) is the
+# sequential run.
 # =============================================================================
 
 def jobs_default():
-    """BB_JOBS, else the cores this process may use, at most 4 (each child is a fork of a process that holds
-    every compiled course: four is what the 15 GB hosts here hold beside everything else they run)"""
+    """BB_JOBS, else the cores this process may use - one left for the window past four (the builder's on the
+    owner's desktop) - at most 8 (SPEC.md 137.58.94: a worker holds one course, not every one, as the forks did)"""
     v = os.environ.get("BB_JOBS")
     if v:
         return max(1, int(v))
@@ -27886,7 +27850,7 @@ def jobs_default():
         n = len(os.sched_getaffinity(0))
     except AttributeError:
         n = os.cpu_count() or 1
-    return max(1, min(4, n))
+    return max(1, min(8, n - 1 if n > 4 else n))
 
 
 JOBS = [None]                   # main()'s --jobs; None: jobs_default()
@@ -27945,7 +27909,8 @@ _CACHE = {"mode": None}         # None: os.environ's BB_CACHE (0 off, else read 
 _FP_SKIP = frozenset(("_LABEL_GLYPHS", "_LAD_C", "_FEEL_C", "_PACKED", "_REACH_MEMO", "_CACHE", "JOBS", "_TRAPPAR", "_NESTED",
                       "_SPANS_MEMO", "_CONES", "_MEMLOG", "_CC_DEPTH", "BUSY_SAY", "CUT_SAY", "_CUT_N", "_SEED",
                       "_SHADOW_DYN", "_SHADOW_IN", "_GAP",   # (137.47.5: per-compile scratch; SHADOW and _SHADOW_OK key it)
-                      "GROUND_AUTO"))   # (a sentinel object(): its repr is an ADDRESS, so every process keyed apart)
+                      "GROUND_AUTO", "_PMISS",  # (sentinels object(): a repr is an ADDRESS, so every process keyed apart)
+                      "_PLANSCOPE", "_SYNC", "_POOLSTAT", "_IMPORT_FUNCS"))    # (SPEC.md 137.58.94: the pool's own state)
 # (memo tables whose contents are a function of their keys, and this machinery's own state)
 
 
@@ -28095,7 +28060,8 @@ def _globals_ids():
     out = {}
     for mn, mod in (("bb", sys.modules[__name__]), ("ba", BA)):
         for k, v in vars(mod).items():
-            if k.startswith("__") or isinstance(v, (int, float, str, bytes, bool)) or v is None or k in _MEMO_NAMES:
+            if k.startswith("__") or isinstance(v, (int, float, str, bytes, bool)) or v is None or k in _MEMO_NAMES \
+                    or k in _GIDS_SKIP:
                 continue
             todo = [((mn, k), v, 0)]
             while todo:
@@ -28112,6 +28078,9 @@ def _globals_ids():
 
 
 _MEMO_NAMES = frozenset(("_VANISH_MEMO", "_GA_CACHE", "_REACH_MEMO"))
+_GIDS_SKIP = frozenset(("_PLANSCOPE", "_SYNC", "_POOLSTAT", "_TRAPPAR", "_IMPORT_FUNCS", "PLAN_WATCH"))
+# (SPEC.md 137.58.94: this process's own state - a course the planner holds while it plans is no module datum, and a
+# name into one resolves in no other process)
 # (SPEC.md 137.58.91: memos a fresh process has EMPTY - what a Course holds of theirs is pickled by value, since a
 # name into one resolves in no other process: a cached course pointing into _GA_CACHE was a miss in every other)
 
@@ -28367,12 +28336,282 @@ class _Pool:
         self.live.clear()
 
 
+# =============================================================================
+# THE WORKER POOL (SPEC.md 137.58.94, the owner, 2026-12-02): every core, on every OS.  tools/bbpool.py's
+# processes are SPAWNED (Windows has no fork), started once a process and reused; a job names a module-level
+# function and carries a CONTEXT - the module state it runs under and, for the planner and NO TRAP, the course.
+# A spawned worker starts as a fresh import, so a context brings it into step: every module-level DATUM of this
+# module and bonanza_assets (and their classes' data) that differs from what the worker started with, by value,
+# and os.environ and the working folder.  A module FUNCTION patched since import (a red arm that swaps code)
+# cannot be sent, so then nothing goes to the pool and the call runs here, as it always did.  Nothing a job
+# returns is ever needed: a job that fails is computed here instead, so the pool moves a result's TIME, never
+# the result.
+# =============================================================================
+
+POOL_PAR_MAP = True             # par_map's jobs on the pool (False: here, one after the other)
+_SYNC_SKIP = frozenset(("_LABEL_GLYPHS", "_LAD_C", "_FEEL_C", "_PACKED", "_REACH_MEMO", "JOBS", "_TRAPPAR",
+                        "_NESTED", "_SPANS_MEMO", "_CONES", "_MEMLOG", "_CC_DEPTH", "BUSY_SAY", "CUT_SAY",
+                        "GROUND_AUTO", "_VANISH_MEMO", "_GA_CACHE", "PLAN_WATCH", "_PLANSCOPE", "_IMPORT_FUNCS",
+                        "_SYNC", "_POOLSTAT", "TOOL_HASH", "TOOL_MODULES", "_PMISS", ("_TrapPar", "course")))
+# (memos whose contents are a function of their keys, this machinery's own state - NO TRAP's course, the
+# context's own, among it - the hooks a job's messages go through, and GROUND_AUTO and _PMISS: sentinels whose
+# identity is what they mean - sent by value they would mean nothing)
+_SYNC = {"orig": {}, "cur": None, "dirty": False}   # a worker's: the values a context replaced, and the context applied now
+_POOLSTAT = {"jobs": 0, "here": 0, "ctx": 0, "sent": 0, "wait": 0.0, "tries": 0}    # what went to the pool and what was computed here instead
+
+
+def _sync_items():
+    """[(key, value)]: the module data a worker is brought into step with"""
+    import types
+    out = []
+    for tag, mod in (("bb", sys.modules[__name__]), ("ba", BA)):
+        for k, v in vars(mod).items():
+            if k.startswith("__") or k in _SYNC_SKIP or isinstance(v, (types.ModuleType, types.FunctionType,
+                                                                        types.BuiltinFunctionType)):
+                continue
+            if isinstance(v, type):
+                if v.__module__ == mod.__name__:
+                    for a_, b_ in vars(v).items():
+                        if not a_.startswith("__") and not callable(b_) and not isinstance(
+                                b_, (staticmethod, classmethod, property)) and (k, a_) not in _SYNC_SKIP:
+                            out.append(((tag, k, a_), b_))
+                continue
+            out.append(((tag, k), v))
+    return out
+
+
+def _sync_hash(v):
+    return hashlib.sha1(_fp(v).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def _sync_set(key, v):
+    mod = sys.modules[__name__] if key[0] == "bb" else BA
+    if len(key) == 3:
+        setattr(getattr(mod, key[1]), key[2], v)
+    else:
+        setattr(mod, key[1], v)
+
+
+def _func_table():
+    """every module function and class method of this module and bonanza_assets, by key: what was imported"""
+    import types
+    out = {}
+    for tag, mod in (("bb", sys.modules[__name__]), ("ba", BA)):
+        for k, v in vars(mod).items():
+            if isinstance(v, types.FunctionType) and k not in _SYNC_SKIP:
+                out[(tag, k)] = v
+            elif isinstance(v, type) and v.__module__ == mod.__name__:
+                for a_, b_ in vars(v).items():
+                    if isinstance(b_, types.FunctionType):
+                        out[(tag, k, a_)] = b_
+    return out
+
+
+def _patched():
+    """True when a function of this module was swapped since import (a red arm): a spawned worker has the
+    imported one, so the pool is not used"""
+    return _func_table() != _IMPORT_FUNCS
+
+
+def _pool_jobs():
+    """the pool's size: BB_POOL_JOBS, else _jobs()"""
+    v = os.environ.get("BB_POOL_JOBS")
+    return max(1, int(v)) if v else _jobs()
+
+
+def _pool_take():
+    """this process's pool, taken for this thread, or None (one job, a worker or a forked child itself, a
+    function patched, BB_POOL=0, no pool would start, another thread using it)"""
+    if _NESTED[0] or os.environ.get("BB_POOL", "1") == "0":
+        return None
+    n = _pool_jobs()
+    if n <= 1 or _patched():
+        return None
+    import bbpool
+    pool = bbpool.get(n)
+    if pool is None or not pool.take():
+        return None
+    return pool
+
+
+def _pool_context(course=None):
+    """a pool Context: the module state now, os.environ and the working folder, and COURSE (pickled once, as
+    the compile cache pickles one) - the payload for each worker made against the state it said it started
+    with"""
+    import bbpool
+    import io
+    import pickle
+    items = _sync_items()
+    mine = {k: _sync_hash(v) for k, v in items}
+    vals = dict(items)
+    env, cwd = dict(os.environ), os.getcwd()
+    cb = None
+    if course is not None:
+        b = io.BytesIO()
+        _dump(course, b, _globals_ids())
+        cb = b.getvalue()
+
+    def build(hello):
+        base = (hello or {}).get("hashes") or {}
+        send = {k: vals[k] for k, h in mine.items() if base.get(k) != h}
+        _POOLSTAT["ctx"] += 1
+        for k, v in send.items():                   # (a datum that will not go: named, and the jobs run here)
+            try:
+                pickle.dumps(v, pickle.HIGHEST_PROTOCOL)
+            except Exception as e:
+                raise RuntimeError("bbcourse: the module datum %s does not pickle (%r)" % (".".join(k[1:]), e))
+        return pickle.dumps((pickle.dumps(send, pickle.HIGHEST_PROTOCOL), env, cwd, cb), pickle.HIGHEST_PROTOCOL)
+    return bbpool.Context(build)
+
+
+class _WCtx(object):
+    """a context as a worker holds it: its module values, environment and folder, and its course"""
+    def __init__(self, token, vals, env, cwd):
+        self.token, self.vals, self.env, self.cwd, self.course = token, vals, env, cwd, None
+        self.T = self.gids = None
+        self.trap = {}
+
+
+def _pool_hello():
+    """a worker's first words (tools/bbpool.py): what its module state is as it starts"""
+    _NESTED[0], _TRAPPAR[0] = True, None            # (a worker is one core: no pool of its own)
+    table = {k: _sync_hash(v) for k, v in _sync_items()}
+    return {"key": hashlib.sha1(repr(sorted(table.items())).encode()).hexdigest(), "hashes": table,
+            "pid": os.getpid()}
+
+
+def _wenter(ctx):
+    """a worker: the module state, environment and folder of CTX, if another's are in place"""
+    if ctx is None or _SYNC["cur"] is ctx:
+        return
+    orig = _SYNC["orig"]
+    for k in list(orig):                            # (what the last context replaced, put back first)
+        if k not in ctx.vals:
+            _sync_set(k, orig.pop(k))
+    for k, v in ctx.vals.items():
+        if k not in orig:
+            mod = sys.modules[__name__] if k[0] == "bb" else BA
+            o = getattr(mod, k[1], None)
+            orig[k] = getattr(o, k[2], None) if len(k) == 3 else o
+        _sync_set(k, v)
+    if dict(os.environ) != ctx.env:
+        os.environ.clear()
+        os.environ.update(ctx.env)
+    try:
+        if os.getcwd() != ctx.cwd:
+            os.chdir(ctx.cwd)
+    except OSError:
+        pass
+    _SYNC["cur"] = ctx
+
+
+def _pool_ctx(token, payload):
+    """a worker: a context made from its payload (bbpool's "ctx")"""
+    import io
+    import pickle
+    vb, env, cwd, cb = pickle.loads(payload)
+    ctx = _WCtx(token, pickle.loads(vb), env, cwd)
+    _wenter(ctx)                                    # (the module state first: the course's names resolve in it)
+    if cb is not None:
+        up = pickle.Unpickler(io.BytesIO(cb))
+        up.persistent_load = _resolve
+        ctx.course = up.load()
+    return ctx
+
+
+def _pool_drop(ctx):
+    if _SYNC["cur"] is ctx:
+        _SYNC["cur"] = None
+
+
+def _fn_name(fn):
+    """(module, name) a spawned worker finds FN by - a module-level function's; __main__'s by its file - or None"""
+    mod = getattr(fn, "__module__", None)
+    name = getattr(fn, "__qualname__", "")
+    if not mod or "<" in name or "." in name:
+        return None
+    if mod == "__main__":
+        f = getattr(sys.modules.get("__main__"), "__file__", None)
+        if not f:
+            return None
+        mod = os.path.splitext(os.path.basename(f))[0]
+    return mod, name
+
+
+def _par_job(ctx, mod, name, a):
+    """a worker: par_map's FN(A), its output captured -> (the pickled (value, exception), its output); whether
+    it left the module state other than it found it is _pool_retire's"""
+    import importlib
+    import io
+    import tempfile
+    _wenter(ctx)
+    before = {k: _sync_hash(v) for k, v in _sync_items()}
+    fn = getattr(importlib.import_module(mod), name)
+    fd, tmp = tempfile.mkstemp(prefix="bbpool", suffix=".out")
+    sys.stdout.flush()
+    sys.stderr.flush()
+    s1, s2 = os.dup(1), os.dup(2)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    try:
+        try:
+            val, exc = fn(a), None
+        except BaseException as e:                  # (the parent raises it where the sequential run would)
+            import traceback
+            traceback.print_exc()
+            val, exc = None, e
+        sys.stdout.flush()
+        sys.stderr.flush()
+    finally:
+        os.dup2(s1, 1)
+        os.dup2(s2, 2)
+        os.close(s1)
+        os.close(s2)
+        os.close(fd)
+    try:
+        with open(tmp, encoding="utf-8", errors="replace") as f:
+            out = f.read()
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    exc = _kid_exc(exc)
+    b = io.BytesIO()
+    try:
+        _dump((val, exc), b, _globals_ids())
+    except Exception as e2:                         # (an unpicklable result: said, not lost)
+        b = io.BytesIO()
+        _dump((None, RuntimeError("bbcourse: a worker's result did not pickle: %r (%r)" % (e2, exc))), b)
+    _SYNC["dirty"] = {k: _sync_hash(v) for k, v in _sync_items()} != before
+    return b.getvalue(), out
+
+
+def _pool_retire():
+    """a worker, after a job: True when the job left the module state other than it found it (bbpool retires
+    the worker: the next job starts from the parent's state, as a fork did)"""
+    d, _SYNC["dirty"] = _SYNC.get("dirty"), False
+    return bool(d)
+
+
 def par_map(fn, args, jobs=None):
-    """[(fn(a), None) or (None, its CourseError)] for each A of ARGS, in order: each in a forked child when
-    there is more than one job and more than one A, else here, one after the other.  Any other exception is
-    raised; the children's output is printed in ARGS' order"""
-    n = _jobs() if jobs is None else jobs
-    if n <= 1 or len(args) <= 1 or not hasattr(os, "fork"):
+    """[(fn(a), None) or (None, its CourseError)] for each A of ARGS, in order: each a job on the worker pool
+    (SPEC.md 137.58.94) when there is more than one job and more than one A, else here, one after the other.
+    Any other exception is raised; the jobs' output is printed in ARGS' order.  A worker a job left in another
+    module state than it found is replaced, so each job starts from the parent's state as a fork did.  A job
+    the pool could not run is run here, in its place in the order"""
+    import io
+    import pickle
+    n = _pool_jobs() if jobs is None else jobs
+    fid = _fn_name(fn)
+    pool = None
+    if n > 1 and len(args) > 1 and fid is not None and POOL_PAR_MAP and not _NESTED[0] \
+            and os.environ.get("BB_POOL", "1") != "0" and not _patched():
+        import bbpool
+        pool = bbpool.get(n)
+        if pool is not None and not pool.take():
+            pool = None
+    if pool is None:
         out = []
         for a in args:
             try:
@@ -28380,20 +28619,32 @@ def par_map(fn, args, jobs=None):
             except CourseError as e:
                 out.append((None, e))
         return out
-    pool = _Pool(n)
     try:
-        kids = [pool.start(fn, a, label="%s(%s)" % (getattr(fn, "__name__", "?"), repr(a)[:120]))
-                for a in args]
+        ctx = _pool_context()
+        js = [pool.submit(ctx, "bbcourse", "_par_job", (fid[0], fid[1], a), solo=True) for a in args]
         out = []
-        for k in kids:
-            val, text, exc = pool.wait(k)
+        for a, j in zip(args, js):
+            pool.wait(j)
+            if j.err is not None:                   # (no answer: run here, in its place)
+                _POOLSTAT["here"] += 1
+                try:
+                    out.append((fn(a), None))
+                except CourseError as e:
+                    out.append((None, e))
+                continue
+            _POOLSTAT["jobs"] += 1
+            data, text = j.res
+            up = pickle.Unpickler(io.BytesIO(data))
+            up.persistent_load = _resolve
+            val, exc = up.load()
             sys.stdout.write(text)
             if exc is not None and not isinstance(exc, CourseError):
+                pool.cancel(js)
                 raise exc
             out.append((val, exc))
         return out
     finally:
-        pool.kill()
+        pool.give()
 
 
 def compile_all(paths, demo_dir=None, path=None, title=None):
@@ -28681,12 +28932,14 @@ def _plan_leans(p, spent, fail):
     every PLAN_HOLD_EVERY'th step up to the step the arrows failed on.  The second pass's, after the holds and
     the waits, so a course the passes before solve keeps its route byte for byte; at most PLAN_ALT"""
     found = 0
-    for back, t in [(b, 0) for b in (0,) + tuple(PLAN_RUNBACK)] + \
-            [(0, t) for t in range(PLAN_HOLD_EVERY, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY)]:
+    specs = [("c", (), PLAN_SEG + back, {"back": back, "lean": t}) for back, t in
+             [(b, 0) for b in (0,) + tuple(PLAN_RUNBACK)] +
+             [(0, t) for t in range(PLAN_HOLD_EVERY, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY)]]
+    tries = _tryseq(p, specs, spent)
+    for _s in specs:
         if spent[0] > PLAN_BUDGET:
             return
-        q = _clone(p)
-        ok, keys, _f = _plan_leg(q, (), PLAN_SEG + back, back=back, lean=t)
+        ok, keys, _f, q = next(tries)
         spent[0] += len(keys)
         if ok:
             yield keys, q
@@ -28813,6 +29066,250 @@ class _LegHead:
         return ok, keys, fail, q
 
 
+class _TryRun:
+    """a leg's TRIES from state P (SPEC.md 137.58.94): a spec ("h", group, wait, t, hops, n, hold, grip) is
+    _LegHead.leg's - a head a GROUP, made as the group's first try is asked for, exactly as the loops made one
+    a group, and gone on with while the tries asked for come in order (a worker's chunks of one list do; a try
+    before where the head stands gets a head of its own: _LegHead's steps are the arrows', the same however
+    far one goes at a time) - and ("c", hops, n, kw) _plan_leg on a clone of P with KW.  Each -> (ok, keys,
+    the step it failed on, the Physics after it)"""
+
+    def __init__(self, p):
+        self.p, self.g, self.head, self.t = p, None, None, 0
+
+    def run(self, s):
+        if s[0] == "h":
+            _k, grp, wait, t, hops, n, hold, grip = s
+            if self.head is None or grp != self.g or t < self.t:
+                self.g, self.head = grp, _LegHead(self.p, wait)     # (a head goes on from the last try asked
+            self.t = t                                              # of it: never back - a try before, a new one)
+            return self.head.leg(t, hops, n, hold, grip)
+        _k, hops, n, kw = s
+        q = _clone(self.p)
+        ok, keys, fail = _plan_leg(q, hops, n, **kw)
+        return ok, keys, fail, q
+
+
+# SPEC.md 137.58.94: a leg's tries ON EVERY CORE.  _plan_leg is a pure function of the Physics it is handed and
+# the try's keys, and every try loop asks for its tries in a fixed order, checks the budget before each and adds
+# its steps after it - so the tries it is ABOUT to ask for are stepped AHEAD on the pool's workers, a chunk a
+# job, and the loop reads them in its order: the same tries, the same budget at every check, the same yields.
+PLAN_PAR_AFTER = 40000        # steps a call's search makes here before its tries go to the pool (the cost of
+                              # sending the course is paid only by a search that is long)
+PLAN_PAR_LOCAL = 4            # a try list's first tries, stepped here always (KEEP: 90% of its lists end in 4,
+                              # with a fifth of the steps; the lists past them hold the rest)
+PLAN_PAR_CHUNK = 2            # tries a job
+PLAN_PAR_AHEAD = 1            # chunks ahead of the one being read, a worker
+_PLANSCOPE = [None]           # route_plan's or branch_plan's call: its course, the pool and its context, or None
+_PMISS = object()
+
+
+def _plan_scoped(fn):
+    """route_plan's and branch_plan's call in a _PlanScope (SPEC.md 137.58.94)"""
+    @functools.wraps(fn)
+    def scoped(c, *a, **kw):
+        with _PlanScope(c):
+            return fn(c, *a, **kw)
+    return scoped
+
+
+class _PlanScope(object):
+    """route_plan's and branch_plan's call: the scope its passes' tries take the pool in (taken at the first
+    try list past PLAN_PAR_AFTER steps, given back as the call ends)"""
+
+    def __init__(self, c):
+        self.c = c
+
+    def __enter__(self):
+        self.top = _PLANSCOPE[0] is None
+        if self.top:
+            _PLANSCOPE[0] = {"c": self.c, "pool": None, "off": False, "seq": 0}
+        return self
+
+    def __exit__(self, *a):
+        if self.top:
+            sc, _PLANSCOPE[0] = _PLANSCOPE[0], None
+            if sc["pool"] is not None:
+                sc["pool"].give()
+        return False
+
+
+def _plan_pool(spent):
+    """the scope's pool for a try list, or None: no scope, not past PLAN_PAR_AFTER, no pool (_pool_take)"""
+    sc = _PLANSCOPE[0]
+    if sc is None or sc["off"] or spent[0] < PLAN_PAR_AFTER:
+        return None
+    if sc["pool"] is None:
+        pool = _pool_take()
+        if pool is None:
+            sc["off"] = True
+            return None
+        try:
+            sc["ctx"] = _pool_context(sc["c"])
+            sc["T"] = Physics(sc["c"], play=True)
+            sc["gids"] = _globals_ids()
+        except Exception:                           # (a course that will not pickle: the tries stay here)
+            pool.give()
+            sc["off"] = True
+            return None
+        sc["pool"] = pool
+    return sc
+
+
+def _pdump(obj, c, gids):
+    """OBJ pickled with the course C and the module's objects (GIDS, _globals_ids) by reference: a Physics'
+    state between this process and a worker that holds the same course"""
+    import io
+    import pickle
+
+    class _P(pickle.Pickler):
+        def persistent_id(self, o):
+            if o is c:
+                return ("c",)
+            g = gids.get(id(o))
+            return ("g", g[0]) if g is not None and g[1] is o else None
+    b = io.BytesIO()
+    _P(b, protocol=pickle.HIGHEST_PROTOCOL).dump(obj)
+    return b.getvalue()
+
+
+def _pload(data, c):
+    import io
+    import pickle
+    up = pickle.Unpickler(io.BytesIO(data))
+    up.persistent_load = lambda pid: c if pid[0] == "c" else _resolve(pid[1])
+    return up.load()
+
+
+def _pdiff(q, p, tail=False):
+    """Q's attributes that are not P's own objects (what a Physics stepped from P changed).  TAIL: its events
+    as what it added to P's ((_PMISS, the new ones): the events only grow, and a deep leg's list is long)"""
+    d = p.__dict__
+    out = {k: v for k, v in q.__dict__.items() if d.get(k, _PMISS) is not v}
+    ev, e0 = out.get("events"), d.get("events")
+    if tail and ev is not None and isinstance(e0, list) and len(ev) >= len(e0) and ev[:len(e0)] == e0:
+        out["events"] = ("+", ev[len(e0):])
+    return out
+
+
+def _pfrom(p, d):
+    """a Physics that is P but for D's attributes: a copy as _clone makes one, then D's (_pdiff's TAIL: the
+    events P's and the new ones, a list of its own as _clone gives)"""
+    import copy
+    q = copy.copy(p)
+    q.__dict__.update(d)
+    ev = d.get("events")
+    if isinstance(ev, tuple) and len(ev) == 2 and ev[0] == "+":
+        q.events = list(p.events) + ev[1]
+    return q
+
+
+def _plan_job(ctx, pdata, specs):
+    """a worker: SPECS' tries (_TryRun) from the state PDATA (a bbpool blob: one a try list) on the context's
+    course -> for each (True, keys, fail, the Physics after it, pickled as its change) or (False, the count of
+    its keys, fail, None)"""
+    _wenter(ctx)
+    c = ctx.course
+    if ctx.T is None:
+        ctx.T = Physics(c, play=True)
+        ctx.gids = _globals_ids()
+        ctx.ps = {}
+    run = ctx.ps.get(pdata.bid)                    # (the list's state and its heads, kept for its next chunk)
+    if run is None:
+        run = ctx.ps[pdata.bid] = _TryRun(_pfrom(ctx.T, _pload(pdata.data, c)))
+        while len(ctx.ps) > 8:
+            del ctx.ps[next(iter(ctx.ps))]
+    p = run.p
+    out = []
+    for s in specs:
+        ok, keys, fail, q = run.run(s)
+        out.append((True, keys, fail, _pdump(_pdiff(q, p, True), c, ctx.gids)) if ok else (False, len(keys), fail,
+                                                                                            None))
+    return out
+
+
+class _Spent(object):
+    """a try's keys when only their count is read (a try that did not take the way: the budget's count)"""
+    __slots__ = ("n",)
+
+    def __init__(self, n):
+        self.n = n
+
+    def __len__(self):
+        return self.n
+
+
+def _tryseq(p, specs, spent):
+    """SPECS' tries from P (_TryRun), in their order -> yields each one's (ok, keys, fail, q) as the loop asks:
+    the first PLAN_PAR_LOCAL here, one by one, and the rest too - or, past PLAN_PAR_AFTER steps in a route_plan
+    or branch_plan call with a pool, read off the pool's workers, which step them ahead (SPEC.md 137.58.94).
+    The same tries either way: the loop's checks and counts are its own"""
+    mine = _TryRun(p)
+    n0 = min(len(specs), PLAN_PAR_LOCAL)            # (a list's first tries here, always: most lists end in them -
+    for i in range(n0):                             # PLAN_ALT ways taken, the search gone deeper - and a list that
+        yield mine.run(specs[i])                    # ends there costs the pool nothing)
+    sc = _plan_pool(spent) if n0 < len(specs) else None
+    if sc is None:
+        for s in specs[n0:]:
+            yield mine.run(s)
+        return
+    import bbpool
+    pool, c, m = sc["pool"], sc["c"], PLAN_PAR_CHUNK
+    w = max(1, pool.n)
+    bounds, i = [], n0                              # (the chunks: PLAN_PAR_CHUNK tries while a list is young,
+    while i < len(specs):                           # twice that once it has gone past a chunk a worker twice -
+        n_ = m if len(bounds) < 2 * w else 2 * m    # a list read that far is read on: fewer messages)
+        bounds.append((i, min(len(specs), i + n_)))
+        i += n_
+    nch = len(bounds)
+    sc["seq"] += 1
+    prio = sc["seq"]                                # (the newest list first: the search is at its deepest leg)
+    ahead = w * PLAN_PAR_AHEAD
+    pdata = None
+    jobs, have = {}, {}
+    k = 0
+    try:
+        for i in range(n0, len(specs)):
+            if i >= bounds[k][1]:
+                k += 1
+            a, b = bounds[k]
+            if k not in have:
+                if pdata is None:
+                    pdata = bbpool.Blob(_pdump(_pdiff(p, sc["T"]), c, sc["gids"]))
+                for kk in range(k + 1, min(nch, k + 1 + ahead)):
+                    if kk not in jobs:
+                        _POOLSTAT["sent"] += 1
+                        jobs[kk] = pool.submit(sc["ctx"], "bbcourse", "_plan_job",
+                                               (pdata, specs[bounds[kk][0]:bounds[kk][1]]), prio=prio)
+                j = jobs.pop(k, None)
+                if j is not None:
+                    pool.poll()
+                    if j.w is None:                 # (no worker has it yet: this process steps it)
+                        pool.cancel([j])
+                    else:
+                        t0 = time.time()
+                        pool.wait(j)
+                        _POOLSTAT["wait"] += time.time() - t0
+                if j is not None and j.err is None:
+                    _POOLSTAT["jobs"] += 1
+                    have[k] = j.res[::-1] if _POOLRED else j.res     # (_POOLRED: the section `pool`'s red arm)
+                else:
+                    _POOLSTAT["here"] += 1
+                    have[k] = (mine, [])                # (this process's head goes on: its chunks are in order)
+            got = have[k]
+            _POOLSTAT["tries"] += 1
+            if isinstance(got, tuple):              # (this process's chunk: each try as it is asked for)
+                run, done = got
+                while len(done) <= i - a:
+                    done.append(run.run(specs[a + len(done)]))
+                yield done[i - a]
+            else:
+                ok, keys, fail, qd = got[i - a]
+                yield (True, keys, fail, _pfrom(p, _pload(qd, c))) if ok else (False, _Spent(keys), fail, None)
+    finally:
+        pool.cancel(list(jobs.values()))
+
+
 def _plan_tries(p, spent, nohop=False, hold=False, flags=None, tt=None):
     """a leg's tries from state p, in order, the ones that take the next way: the arrows alone; then a Hop
     pressed on each step t from the leg's first up to the step the arrows failed or took the way on (+1),
@@ -28862,27 +29359,29 @@ def _plan_brakes(p, spent, fail):
     found = 0
     bases = [()] + [(t,) for t in range(min(fail + 2, PLAN_SEG))] + \
         [(t, t + TRAP_AGAIN) for t in range(min(fail + 2, PLAN_SEG))]
+    bspecs = [("c", hops, hops[0] + PLAN_FLIGHT if hops else PLAN_SEG, {}) for hops in bases]
+    btries = _tryseq(p, bspecs, spent)
     for hops in bases:
         if spent[0] > PLAN_BUDGET:
             return
         n0 = hops[0] + PLAN_FLIGHT if hops else PLAN_SEG
-        q = _clone(p)
-        ok, keys, _f = _plan_leg(q, hops, n0)
+        ok, keys, _f, _q = next(btries)
         spent[0] += len(keys)
         if not ok:                                  # (the base must take the way: a brake only STOPS a ball
             continue                                # that gets there)
-        for n in PLAN_BRAKE:
-            for g in range(hops[-1] + 1 if hops else 0, len(keys) + 1, PLAN_HOLD_EVERY):
-                if spent[0] > PLAN_BUDGET:
+        gspecs = [("c", hops, n0 + n, {"grip": (g, n)}) for n in PLAN_BRAKE
+                  for g in range(hops[-1] + 1 if hops else 0, len(keys) + 1, PLAN_HOLD_EVERY)]
+        gtries = _tryseq(p, gspecs, spent)
+        for _s in gspecs:
+            if spent[0] > PLAN_BUDGET:
+                return
+            ok, ks, _f, q = next(gtries)
+            spent[0] += len(ks)
+            if ok:
+                yield ks, q
+                found += 1
+                if found >= PLAN_ALT:
                     return
-                q = _clone(p)
-                ok, ks, _f = _plan_leg(q, hops, n0 + n, grip=(g, n))
-                spent[0] += len(ks)
-                if ok:
-                    yield ks, q
-                    found += 1
-                    if found >= PLAN_ALT:
-                        return
 
 
 _NOSPRHOP = False             # the SPRING HOPS' red arm (SPEC.md 137.14.7.4.11)
@@ -28972,11 +29471,12 @@ def _plan_springs(p, spent):
     if ok:
         yield pre + keys, g
         found += 1
-    for t in range(min(fail + 2, PLAN_SEG)):
+    specs = [("c", (t,), t + PLAN_FLIGHT, {"lean": 0}) for t in range(min(fail + 2, PLAN_SEG))]
+    tries = _tryseq(q, specs, spent)
+    for _s in specs:
         if spent[0] > PLAN_BUDGET or found >= PLAN_ALT:
             return
-        g = _clone(q)
-        ok, keys, _f = _plan_leg(g, (t,), t + PLAN_FLIGHT, lean=0)
+        ok, keys, _f, g = next(tries)
         spent[0] += len(keys)
         if ok:
             yield pre + keys, g
@@ -29013,18 +29513,20 @@ def _plan_waits(p, spent, fail):
     into the empty shaft).  The second pass's, so a course the first pass solves keeps its route byte for
     byte; at most PLAN_ALT"""
     found = 0
-    for n in () if _NOWAIT else PLAN_WAIT:         # (_NOWAIT: the selfcheck's red arm)
-        head = _LegHead(p, True)
-        for t in range(0, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY):
-            if spent[0] > PLAN_BUDGET:
+    specs = [("h", n, True, t, (), PLAN_SEG + n, (2, t, n), None)
+             for n in (() if _NOWAIT else PLAN_WAIT)       # (_NOWAIT: the selfcheck's red arm)
+             for t in range(0, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY)]
+    tries = _tryseq(p, specs, spent)
+    for _s in specs:
+        if spent[0] > PLAN_BUDGET:
+            return
+        ok, keys, _f, q = next(tries)
+        spent[0] += len(keys)
+        if ok:
+            yield keys, q
+            found += 1
+            if found >= PLAN_ALT:
                 return
-            ok, keys, _f, q = head.leg(t, (), PLAN_SEG + n, (2, t, n))
-            spent[0] += len(keys)
-            if ok:
-                yield keys, q
-                found += 1
-                if found >= PLAN_ALT:
-                    return
 
 
 def _plan_tt(c):
@@ -29187,35 +29689,36 @@ def _plan_runups(p, spent, stand):
         return
     spent[0] += len(pre)
     found = 0
-    for n in PLAN_RUNBACK:
-        for t in range(PLAN_RUNHOP):
-            if spent[0] > PLAN_BUDGET:
+    specs = [("c", (n + t,), n + t + PLAN_FLIGHT, {"back": n}) for n in PLAN_RUNBACK for t in range(PLAN_RUNHOP)]
+    tries = _tryseq(q, specs, spent)
+    for _s in specs:
+        if spent[0] > PLAN_BUDGET:
+            return
+        ok, keys, _f, g = next(tries)
+        spent[0] += len(keys)
+        if ok:
+            yield pre + keys, g
+            found += 1
+            if found >= PLAN_ALT:
                 return
-            g = _clone(q)
-            ok, keys, _f = _plan_leg(g, (n + t,), n + t + PLAN_FLIGHT, back=n)
-            spent[0] += len(keys)
-            if ok:
-                yield pre + keys, g
-                found += 1
-                if found >= PLAN_ALT:
-                    return
 
 
 def _plan_hops(p, spent, fail):
     """_plan_tries' Hops (SPEC.md 137.14.7.4.1)"""
     found = 0
-    for again in (False, True):
-        head = _LegHead(p)
-        for t in range(min(fail + 2, PLAN_SEG)):
-            if spent[0] > PLAN_BUDGET:
+    specs = [("h", again, False, t, (t, t + TRAP_AGAIN) if again else (t,), t + PLAN_FLIGHT, None, None)
+             for again in (False, True) for t in range(min(fail + 2, PLAN_SEG))]    # (a head a group: `again`)
+    tries = _tryseq(p, specs, spent)
+    for _s in specs:
+        if spent[0] > PLAN_BUDGET:
+            return
+        ok, keys, _f, q = next(tries)
+        spent[0] += len(keys)
+        if ok:
+            yield keys, q
+            found += 1
+            if found >= PLAN_ALT:
                 return
-            ok, keys, _f, q = head.leg(t, (t, t + TRAP_AGAIN) if again else (t,), t + PLAN_FLIGHT)
-            spent[0] += len(keys)
-            if ok:
-                yield keys, q
-                found += 1
-                if found >= PLAN_ALT:
-                    return
 
 
 def _plan_holds(p, spent, fail):
@@ -29223,21 +29726,22 @@ def _plan_holds(p, spent, fail):
     lengths (shortest first) from every PLAN_HOLD_EVERY'th step up to the step the arrows failed on (+1), the
     ground's x axis held before its y at each; at most PLAN_ALT"""
     found = 0
-    for n in PLAN_HOLD:
-        head = _LegHead(p)
-        for t in range(0, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY):
-            for ax in (0, 1):
-                if spent[0] > PLAN_BUDGET:
-                    return
-                ok, keys, _f, q = head.leg(t, (), PLAN_SEG, (ax, t, n))
-                spent[0] += len(keys)
-                if ok:
-                    yield keys, q
-                    found += 1
-                    if found >= PLAN_ALT:
-                        return
+    specs = [("h", n, False, t, (), PLAN_SEG, (ax, t, n), None) for n in PLAN_HOLD
+             for t in range(0, min(fail + 2, PLAN_SEG), PLAN_HOLD_EVERY) for ax in (0, 1)]
+    tries = _tryseq(p, specs, spent)
+    for _s in specs:
+        if spent[0] > PLAN_BUDGET:
+            return
+        ok, keys, _f, q = next(tries)
+        spent[0] += len(keys)
+        if ok:
+            yield keys, q
+            found += 1
+            if found >= PLAN_ALT:
+                return
 
 
+@_plan_scoped
 def route_plan(c, nohop=False, nohold=False):
     """the HOPPING autopilot (SPEC.md 137.14.7.4.1): the keys of a route from the start to the goal that
     follows 137.6's autopilot way by way, pressing Space only where the arrows alone fail a leg, found by a
@@ -29321,6 +29825,7 @@ def _branch_ways(c, name):
     return out
 
 
+@_plan_scoped
 def branch_plan(c, name, want=()):
     """item 8's keys for a `branch` (branch_route): 137.6's arrows along it, or - when they do not finish -
     route_plan's search over it (its Hops, then its holds and waits); and when that route skips a flag of
@@ -44871,7 +45376,7 @@ class _Sections:
 # parallel run starts them in, longest first - a section missing here is started as if 30 s
 SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "crosscommit": 48, "physics": 34, "play": 34, "clockrule": 18,
            "split": 17, "grammar": 16, "w9": 16, "inc": 14, "y0moon": 12, "courses": 10, "budget": 9, "dither": 9,
-           "flags": 7, "palette": 7, "routes": 7, "gaps": 6, "w4": 6, "path": 4, "splitphys": 4, "cache": 3,
+           "flags": 7, "palette": 7, "routes": 7, "gaps": 6, "w4": 6, "path": 4, "splitphys": 4, "cache": 3, "pool": 20,
            "compact": 2, "hud": 2, "props": 2, "riser": 2, "clockvis": 1, "demos4": 1, "gap3": 1, "launch": 1, "millroute": 1,
            "seeds": 1, "tables": 1, "title": 1, "av": 40, "wind": 4, "airsafe": 90, "guard": 30, "water": 20, "kit": 12, "arch": 30,
            "spike": 20, "boost": 12, "hump": 30, "gate": 30, "tilt": 20, "tiltbase": 20, "tlocc": 60, "turn": 20, "clockocc": 10, "clockdig": 8, "hopplan": 30,
@@ -47703,11 +48208,122 @@ def selfcheck(paths=None, only=None, jobs=None):
     paths = paths or default_paths()
     res = []
     skipped = []
-    S = _Sections(res, _jobs() if jobs is None else jobs, only)
+    n = _jobs() if jobs is None else jobs
+    if jobs is None and JOBS[0] is None and not os.environ.get("BB_JOBS"):
+        n = min(4, n)                               # (forks of a process holding every compiled course: four is
+    S = _Sections(res, n, only)                     # what the 15 GB hosts here hold, SPEC.md 137.58.94)
     try:
         return _selfcheck(paths, res, skipped, S)
     finally:
         S.close()
+
+
+_POOLRED = False              # SPEC.md 137.58.94's red arm: a worker's chunk read back to front (the merge out of order)
+_SC_POOLVAL = [0]             # the section `pool`'s module datum, set before a job reads it in a worker
+
+
+def _sc_pool_job(a):
+    """the section `pool`'s par_map function: says where it runs and what it sees"""
+    print("job %d" % a)
+    return a * a, os.getpid(), _SC_POOLVAL[0]
+
+
+def _sc_pool(X, res):
+    """--selfcheck's section `pool` (SPEC.md 137.58.94): the worker pool is SPAWNED (the start method Windows
+    has, here too), par_map's jobs come back in order with their output and see the parent's module state, a
+    patched function keeps the pool out, the planner's tries stepped on the workers give the route the search
+    gives here (RED ARM _POOLRED, a chunk read back to front: another route), and NO TRAP on the workers
+    gives the verdicts and counts it gives here"""
+    global PLAN_PAR_AFTER
+    import bbpool
+    import io
+    held = (_NESTED[0], os.environ.get("BB_POOL_JOBS"), os.environ.get("BB_POOL"), PLAN_PAR_AFTER)
+    _NESTED[0] = False                              # (a section may be a forked child: this one wants a pool)
+    os.environ["BB_POOL_JOBS"] = "3"
+    os.environ.pop("BB_POOL", None)
+    try:
+        # 1. par_map on the pool: spawned workers, results and output in order, the parent's module state
+        _SC_POOLVAL[0] = 7
+        out, sys.stdout = sys.stdout, io.StringIO()
+        n0 = _POOLSTAT["jobs"]
+        try:
+            got = par_map(_sc_pool_job, [1, 2, 3, 4])
+            text = sys.stdout.getvalue()
+        finally:
+            sys.stdout = out
+        pool = bbpool._POOL["pool"]
+        pids = {v[1] for v, _e in got if v}
+        res.append(("1 par_map on the pool (%s): %d jobs on %d %s worker(s), none of them this process, values in order %s, "
+                    "their output in order, each seeing the parent's module state" % (
+                        bbpool.start_method(), _POOLSTAT["jobs"] - n0, len(pids), bbpool.start_method(),
+                        [v[0] for v, _e in got]),
+                    [v[0] for v, _e in got] == [1, 4, 9, 16] and os.getpid() not in pids and pids
+                    and text == "job 1\njob 2\njob 3\njob 4\n" and all(v[2] == 7 for v, _e in got)
+                    and _POOLSTAT["jobs"] - n0 == 4 and pool is not None
+                    and pool.mp.get_start_method() == bbpool.start_method()))
+        # 2. a function patched since import: the pool is not used (a worker would run the imported one)
+        g = globals()
+        keep = g["trap_edge"]
+        g["trap_edge"] = lambda c_, cells: keep(c_, cells)
+        try:
+            n0 = _POOLSTAT["jobs"]
+            out, sys.stdout = sys.stdout, io.StringIO()
+            try:
+                got2 = par_map(_sc_pool_job, [1, 2])
+            finally:
+                sys.stdout = out
+        finally:
+            g["trap_edge"] = keep
+        res.append(("2 a module function patched (a red arm's swap): par_map runs here, not on the pool",
+                    _POOLSTAT["jobs"] == n0 and [v[1] for v, _e in got2] == [os.getpid()] * 2))
+        # 3. the planner: HOP's route searched with every try list on the pool, against the search here
+        c = next(c_ for c_ in X.courses if c_.name == "HOP")
+
+        def plan(pooled, red=False):
+            global PLAN_PAR_AFTER, _POOLRED
+            c.__dict__.pop("_hplan", None)
+            PLAN_PAR_AFTER, _POOLRED = (0 if pooled else 1 << 60), red
+            n0 = _POOLSTAT["jobs"]
+            try:
+                return route_plan(c), _POOLSTAT["jobs"] - n0
+            finally:
+                PLAN_PAR_AFTER, _POOLRED = held[3], False
+        keep_plan = c.__dict__.get("_hplan")
+        try:
+            here, _n = plan(False)
+            there, nj = plan(True)
+            red, nr = plan(True, True)
+        finally:
+            c.__dict__["_hplan"] = keep_plan
+        res.append(("3 HOP's route, every try list on the pool (%d jobs): %s, the search here: %s" % (
+            nj, "%d keys" % len(there) if there else "none", "%d keys" % len(here) if here else "none"),
+            here is not None and there == here and nj > 0))
+        res.append(("3 RED ARM _POOLRED (a worker's chunk read back to front, %d jobs): %s" % (
+            nr, "another route, caught" if red != here else "THE SAME route: the item proves nothing"),
+            red != here and nr > 0))
+        # 4. NO TRAP: FIRST's sources searched with its states computed ahead on the pool, against the compile's
+        import copy
+        f = next(c_ for c_ in X.courses if c_.name == "FIRST")
+        seq = copy.copy(f)
+        par = copy.copy(f)
+        os.environ["BB_POOL_JOBS"] = "1"
+        r0 = trap_check(seq, every=True)
+        os.environ["BB_POOL_JOBS"] = "3"
+        n0 = _POOLSTAT["jobs"]
+        r1 = trap_check(par, every=True)
+        nj = _POOLSTAT["jobs"] - n0
+        res.append(("4 NO TRAP on FIRST with its states computed ahead on the pool (%d shares): the same verdicts, "
+                    "states and Hops as here (%d sources)" % (nj, len(seq.trap)),
+                    r0 == r1 and (seq.trap, seq.trapr, seq.traph, seq.trapbad) ==
+                    (par.trap, par.trapr, par.traph, par.trapbad) and nj > 0))
+    finally:
+        _NESTED[0] = held[0]
+        for k_, v_ in (("BB_POOL_JOBS", held[1]), ("BB_POOL", held[2])):
+            if v_ is None:
+                os.environ.pop(k_, None)
+            else:
+                os.environ[k_] = v_
+        PLAN_PAR_AFTER = held[3]
 
 
 def selfcheck_sections():
@@ -47719,7 +48335,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_split", "_sc_splitphys", "_sc_gaps", "_sc_physics", "_sc_props", "_sc_riser", "_sc_routes", "_sc_millroute",
              "_sc_camcheck", "_sc_play", "_sc_launch", "_sc_clockvis", "_sc_gap3", "_sc_w4", "_sc_flags",
              "_sc_y0moon", "_sc_hud", "_sc_demos4", "_sc_hopplan", "_sc_inc", "_sc_compact", "_sc_dither", "_sc_budget",
-             "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache",
+             "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache", "_sc_pool",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
              "_sc_pipeover", "_sc_rampplane", "_sc_nohide", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
@@ -48947,8 +49563,9 @@ def main():
                     help="--selfcheck: only these sections, comma-separated (`--only list` names them); the "
                          "courses are compiled whatever is named (docs/TESTING.md, *BONANZA's host checks*)")
     ap.add_argument("--jobs", "-j", type=int, metavar="N",
-                    help="processes at once: the courses' compiles and --selfcheck's sections (default BB_JOBS, "
-                         "else the cores, at most 4); 1 is the sequential run")
+                    help="processes at once: the courses' compiles, --selfcheck's sections and the worker pool "
+                         "(default BB_JOBS, else the cores - one left free past four - at most 8); 1 is the "
+                         "sequential run")
     ap.add_argument("--png", metavar="DIR", help="write preview PNGs (needs Pillow)")
     ap.add_argument("--tune", nargs="+", metavar="NAME=VALUE",
                     help="compile every course under trial values of MATERIALS (HOP=r,s,g BOOST=b ...), write "
@@ -49065,6 +49682,10 @@ def main():
     except CourseError as e:
         print("bbcourse: %s" % e, file=sys.stderr)
         return 1
+
+
+_IMPORT_FUNCS = _func_table()   # SPEC.md 137.58.94: the functions as imported (_patched: a red arm that swaps one
+                                # keeps the pool out - a spawned worker would run the imported one)
 
 
 if __name__ == "__main__":
