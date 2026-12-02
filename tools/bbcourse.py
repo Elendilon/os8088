@@ -8687,6 +8687,11 @@ REACH_TELE = 6                # gu: the most a push moves the centre on an axis 
 # (a post's circle and a clock's, a checkpoint, a pad, a spring, the pickups, a blower, a magnet: still)
 _STILL_KINDS = frozenset((PK_BUMPER, PK_CLOCK, PK_SIGN, PK_CHECKPOINT, PK_PAD, PK_SPRING, K_HOURGLASS, K_SPEED,
                           K_JUMP, WD_K, K_MAGNET))
+# SPEC.md 137.29.15: SPIKES and POP-UP SPIKES (137.38) are still too - a spike moves its cell's FLOOR a half unit
+# and never a wall, a rail or the centre (its rails are bz_wedge's, after the CELL hook) - so a rail on a spiked
+# cell's edge is a rail.  (False: the A/B, and --selfcheck's red arm `spikefree`)
+REACH_SPIKESTILL = True
+_STILL_SPIKES = frozenset(SP_KINDS)
 _FREE_KEYS = ("at", "out", "inn", "in", "pts", "body", "track", "house", "D", "cells")
 
 
@@ -8707,7 +8712,7 @@ def reach_free(props, cells):
                 if isinstance(w, tuple) and len(w) == 2 and all(type(x) is int for x in w):
                     to.add(w)
     for p in props:
-        if p["kind"] in _STILL_KINDS:
+        if p["kind"] in _STILL_KINDS or (REACH_SPIKESTILL and p["kind"] in _STILL_SPIKES):
             continue
         for k in _FREE_KEYS:
             if k in p:
@@ -13796,6 +13801,10 @@ AV_FARD0, AV_FARD = 5, 18     # SPEC.md 137.29.13: THE FAR LIST's cells, at i + 
 AV_FARBLOB = 255              # ...the lists' section A, whose offset back from ROWTAB a VOID cell's +1 holds
 AV_FAR = True                 # (False: no far list - the A/B, and --selfcheck's controls)
 AV_FARPRUNE = True            # SPEC.md 137.29.14: each list cut to the entries some residual pixel needs (False: the A/B)
+AV_WHOLEFLOAT = False         # SPEC.md 137.29.15.3: a float PROVED WHOLE is counted (no FL_FLOAT), and a course whose
+#                               floating GOALS are all proved whole runs the model - BUILT, PRICED and OFF: the
+#                               owner's decision (it costs the model's mean frame); _hack wholefloat turns it on
+AV_WHOLEFLOOR = True          # ...the floating FLOORS and WALLS among them (False: the goals alone)
 # the first filter's estimate of the model's ENTERING frame (SPEC.md 137.29.13, av_mfeat's terms in its order), clk:
 # the frame, a counting half, a footprint column of one, a far entry, a word passed by, a word laid under the
 # checker alone and a line of it, a word laid under a built mask and a line of it, a cell counting at all, a split
@@ -14136,6 +14145,67 @@ def _av_lines(q, y0, lines):
         if lo <= hi:
             out.append((y, lo, hi))
     return out
+
+
+def av_whole_floats(cv, rcs, grid, y0, cands, depth=None, _noproof=False):
+    """SPEC.md 137.29.15: the FLOATS PROVED WHOLE - each whole cell of CANDS (a floating FLOOR, WALL or GOAL) that,
+    counted by the model as a grounded cell is, hides no pixel the RULE shows at any position the model runs at
+    (RCS, AvPos): at no position whose near walk (DEPTH) reads it, at no height of the position's range under its H,
+    is a pixel of the position's superset footprint at or under its edge one the rule does not lay there - the far
+    list's second filter (137.29.13.1), on a near cell.  -> the set proved (_noproof: every candidate, the red arm)"""
+    cands = set(cands)
+    if _noproof or not cands:
+        return cands
+    bad = set()
+    dmax = OCCDEPTH if depth is None else depth
+    INF = 1 << 30
+    for q in rcs:
+        fr = []
+        for d in range(1, dmax + 1):
+            for i in range(d + 1):
+                n_ = (q.wx + i, q.wy + d - i)
+                if n_ in cands and n_ not in bad:
+                    fr.append((n_, d, i))
+        if not fr:
+            continue
+        xl, xh = max(q.xl, 0), min(q.xh, cv.w - 1)
+        if xl > xh:
+            continue
+        lines = _av_lines(q, y0, cv.h)
+        if not lines:
+            continue
+        ytop = lines[0][0]
+        nl = lines[-1][0] - ytop + 1
+        suf = {}                                    # column -> the least height at which the rule SHOWS a pixel at
+        for x in range(xl, xh + 1):                 # or under each line (a suffix minimum, by line from ytop)
+            col = [INF] * (nl + 1)
+            for y, lo, hi in lines:
+                sp, tp = cv.sbuf[y][x], cv.tbuf[y][x]
+                m = max(lo, tp) if sp > q.s else lo
+                if m <= hi:
+                    col[y - ytop] = m
+            for k in range(nl - 1, -1, -1):
+                if col[k + 1] < col[k]:
+                    col[k] = col[k + 1]
+            suf[x] = col
+        for n_, d, i in fr:
+            b = grid.raw(*n_)
+            if b is None:
+                continue
+            H, X, Y, kr, kl = grid.geom((b[0], b[1]), q.s + d, q.wx - q.wy + 2 * i - d)
+            if H <= q.zlo:
+                continue
+            for he in ((H, X, Y, kr, True, False), (H, X, Y, kl, False, False)):
+                lo_, hi_ = (X, X + 15) if he[4] else (X - 16, X - 1)
+                for x in range(max(lo_, xl), min(hi_, xh) + 1):
+                    e = amodel_hedge(he, x)
+                    k = max(e - ytop, 0)
+                    if k < nl and suf[x][k] <= H - 1:
+                        bad.add(n_)
+                        break
+                if n_ in bad:
+                    break
+    return cands - bad
 
 
 def _far_cands(grid, q, xl, xh, ylast):
@@ -16388,19 +16458,36 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     # records are the RESIDUAL over the VOID positions the model runs in and today's over every other, and the
     # bounds below are refused on those.  A FLOATING GOAL cell (its flag bits 4 - 7 its exit) keeps a course off
     rule = (raw, records, occpix, by_block)
-    av_on = bool(cutocc) and hack.get("occ", "void") == "void" and not any(    # (137.31: no records, no model)
-        c_ in tiles and not isinstance(tiles[c_], Split) and tiles[c_].kind == KIND_GOAL for c_ in floats)
-    av_rcs = []
+    # (SPEC.md 137.29.15: ...unless every floating GOAL is PROVED WHOLE, below)
+    fgoals = {c_ for c_ in floats if c_ in tiles and not isinstance(tiles[c_], Split) and tiles[c_].kind == KIND_GOAL}
+    wholef = bool(AV_WHOLEFLOAT or hack.get("wholefloat")) and not hack.get("nowholefloat")
+    av_on = bool(cutocc) and hack.get("occ", "void") == "void" and (not fgoals or wholef)   # (137.31: no records,
+    av_rcs = []                                                                             # no model)
     far, farv, farl = None, {}, b""
+    av_whole = set()
     if av_on:
-        for c_ in floats:
-            t_ = tiles.get(c_)
-            if t_ is not None and not isinstance(t_, Split) and t_.kind in (KIND_FLOOR, KIND_WALL) \
-                    and c_ not in gcells and not hack.get("nofloatflag"):
-                cells[c_][3] |= FL_FLOAT
+        fflo = [c_ for c_ in floats if c_ in tiles and not isinstance(tiles[c_], Split)
+                and tiles[c_].kind in (KIND_FLOOR, KIND_WALL) and c_ not in gcells and not hack.get("nofloatflag")]
         cells_v = {k_: list(v_) for k_, v_ in cells.items()}
+        for c_ in fflo:
+            cells_v[c_][3] |= FL_FLOAT
         for c_ in pcell:
             cells_v[c_][3] |= FL_OBS
+        if wholef and (fflo or fgoals):             # SPEC.md 137.29.15: THE FLOATS PROVED WHOLE - counted as a
+            ag_ = AGrid.of_cells(cells_v, smin, amin, kw, nrows, x0, y0, GF_ANA, pairs)    # grounded cell is
+            ag_.split = AV_SPLIT and not hack.get("noavsplit")
+            av_whole = av_whole_floats(cv, av_positions(rcut, ag_, slabcells, x0), ag_, y0,
+                                       (set(fflo) if AV_WHOLEFLOOR else set()) | fgoals,
+                                         hack.get("occdepth"), _noproof=hack.get("wholenoproof"))
+            if fgoals - av_whole:                 # (a floating GOAL the model would count and which hides a
+                av_on = False                       # pixel the rule shows: the course keeps today's records)
+                av_whole = set()
+    if av_on:
+        for c_ in fflo:
+            if c_ in av_whole:
+                cells_v[c_][3] &= ~FL_FLOAT
+            else:
+                cells[c_][3] |= FL_FLOAT
         if AV_SPLIT and not hack.get("noavsplit") and not hack.get("nofloatflag"):
             for c_ in floats:                       # SPEC.md 137.49.1: a FLOATING split cell is FL_FLOAT too, and
                 if isinstance(tiles.get(c_), Split) and c_ not in gcells:   # the model passes over its pieces
@@ -16849,6 +16936,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.fname, c.name, c.title = fname, src.name, src.title
     c.src, c.tiles, c.cells, c.reach = src, tiles, cells, reach
     c.ground, c.floats = ground, floats             # SPEC.md 137.27: the ground plane (px), the FLOATING cells
+    c.av_whole = frozenset(av_whole)                # SPEC.md 137.29.15: the floats the model counts, PROVED WHOLE
     c.behind = behind                               # SPEC.md 137.27.2.2: the floating cells a face goes on down past
     c.gap_faces = gap_list(gfound, gmarks) if gfound is not None else None   # SPEC.md 137.57: the detector's
     c.rails = frozenset(rails)                      # (SPEC.md 137.35's guard cells, none since 137.35.1's rework)
@@ -43832,25 +43920,50 @@ def _av_floats_want(c):
     if not c.av:
         return set()
     gc = {p_["at"] for p_ in c.props if p_.get("art") == "glass" or p_["kind"] == SP_KM}
-    return {k for k in c.floats if k in c.tiles and k not in gc and (
-        c.tiles[k].kind in (KIND_FLOOR, KIND_WALL) if not isinstance(c.tiles[k], Split) else AV_SPLIT)} \
-        | set(getattr(c, "rails", ()))
+    return ({k for k in c.floats if k in c.tiles and k not in gc and (
+        c.tiles[k].kind in (KIND_FLOOR, KIND_WALL) if not isinstance(c.tiles[k], Split) else AV_SPLIT)}
+        | set(getattr(c, "rails", ()))) - set(getattr(c, "av_whole", ()))     # (SPEC.md 137.29.15: PROVED WHOLE)
+
+
+def av_unwhole(c):
+    """SPEC.md 137.29.15: course C's model read from its PART with the floats PROVED WHOLE passed over again, as
+    the model passed over every float before - a floor's or a wall's FL_FLOAT set, a GOAL's cell read as OBS (its
+    bit 6 is its exit's) - for item 15's comparison.  -> the AGrid"""
+    g = AGrid(world_of(c))
+    wh = set(getattr(c, "av_whole", ()))
+    b0 = g._b
+
+    def b(r, k):
+        z0, sl, kd, fl = b0(r, k)
+        s_ = g.smin + r
+        a_ = g.amin + 2 * k + (s_ & 1)
+        if ((s_ + a_) >> 1, (s_ - a_) >> 1) in wh:
+            fl |= FL_OBS if kd & 15 == KIND_GOAL else FL_FLOAT
+        return z0, sl, kd, fl
+    g._b = b
+    return g
 
 
 def _av_checks(c, res, tag, off=None, flags_only=False):
     """item 15 (SPEC.md 137.29.7) on one course: the flags, completeness, the model against the tiles,
     WRONG-HIDE, and the gate and the picture against --occ off's compile (OFF)"""
     g = AGrid(world_of(c))
-    fgoal = any(k in c.tiles and not isinstance(c.tiles[k], Split) and c.tiles[k].kind == KIND_GOAL for k in c.floats)
+    fgoals = {k for k in c.floats if k in c.tiles and not isinstance(c.tiles[k], Split)
+              and c.tiles[k].kind == KIND_GOAL}
+    wh = set(getattr(c, "av_whole", ()))
     want_f = _av_floats_want(c)
     got_f = {k for k in c.cells if g.raw(*k) is not None and g.raw(*k)[3] & FL_FLOAT
              and g.raw(*k)[2] & 15 != KIND_GOAL}  # (a GOAL's bit 6 is its exit's, 137.19.4: never read as FL_FLOAT)
     path = getattr(c, "pth", None) is not None          # (SPEC.md 137.31: the pathway cuts no occluder, so no model)
-    flags_ok = c.av == (not fgoal and not path) and bool(g.gflags & GF_ANA) == c.av and got_f == want_f
+    # (SPEC.md 137.29.15: a floating GOAL keeps GF_ANA off unless every one is PROVED WHOLE)
+    flags_ok = (c.av == (not path and (not fgoals or fgoals <= wh)) or (not c.av and not path and fgoals and not wh)) \
+        and bool(g.gflags & GF_ANA) == c.av and got_f == want_f and wh <= set(c.floats)
     res.append(("15 %s: GF_ANA %s%s; FL_FLOAT on exactly the %d floating FLOOR, WALL and split cells the picture "
-                "draws (SPEC.md 137.29.4, 137.49.1)" % (tag, "set" if g.gflags & GF_ANA else "clear",
-                                        " (a floating GOAL cell keeps it off)" if fgoal else
-                                        " (the pathway: no occluders, 137.31)" if path else "", len(want_f)),
+                "draws and the model does not count (SPEC.md 137.29.4, 137.49.1; %d PROVED WHOLE, 137.29.15)" % (
+                    tag, "set" if g.gflags & GF_ANA else "clear",
+                    " (its %d floating GOAL cells proved whole)" % len(fgoals) if fgoals and c.av else
+                    " (a floating GOAL cell keeps it off)" if fgoals else
+                    " (the pathway: no occluders, 137.31)" if path else "", len(want_f), len(wh)),
                 flags_ok))
     if not c.av or flags_only:
         return
@@ -43881,6 +43994,11 @@ def _av_checks(c, res, tag, off=None, flags_only=False):
                     "%.1f%% of the ball (cell %s at %d px, top-left %d, %d)" % (100 * worst[0], worst[1], worst[2],
                                                                                 worst[3], worst[4])
                     if worst else "none"), share <= OCC_WRONG_MAX))
+    if wh:                                      # SPEC.md 137.29.15: the floats PROVED WHOLE hide no ball pixel
+        nw0 = av_wrong(c, av_unwhole(c))[1]     # the rule shows - WRONG-HIDE exactly what it is with every one of
+        res.append(("15 %s: THE FLOATS PROVED WHOLE (SPEC.md 137.29.15, %d cells the model counts) hide no ball "   # them
+                    "pixel the rule shows: WRONG-HIDE with them %d pixels, with them passed over %d" % (
+                        tag, len(wh), nw, nw0), nw == nw0))
     nl = av_wrong_far(c, g, nw)
     if nl is not None:
         res.append(("15 %s: THE FAR LISTS (SPEC.md 137.29.13, %d cells, %d entries) hide no ball pixel the rule "
@@ -44706,6 +44824,28 @@ def _sc_reachpath(X, res):
     res.append(("19 control: with the paths off (REACH_PATHS False, 137.11.4.4's squares) the railed floor's void "
                 "is reached (%d of %d unreached)" % (sum(1 for r in cq.reach if not r.reached), nvoid),
                 all(r.reached for r in cq.reach)))
+    # SPEC.md 137.29.15: a SPIKED cell is still - the same railed floor with pop-up spikes on two of its railed
+    # edge cells (KEEP's battlements): its void stays unreached, and the flights at it enter none.  The red arm
+    # (REACH_SPIKESTILL False: a spike's cell FREE, its rails open, as before) reaches it
+    sp_ = _RAILREACH.replace("ball rubber\n", "ball rubber\nuses spike\n") % (
+        "guard rect 6 6 12 10\nprop popspikes 11 8 period 32 on 16\nprop popspikes 9 6 period 64 on 32 seed 7\n")
+    cs = compile_course(sp_, fname="<railed, spiked>", occluders=False)
+    rs = _railreach_runs(cs)
+    ws = set().union(*[x[3] for x in rs])
+    unr_s = sum(1 for r in cs.reach if r.kind == KIND_VOID and not r.reached)
+    nv_s = sum(1 for r in cs.reach if r.kind == KIND_VOID)
+    ss = REACH_SPIKESTILL
+    try:
+        globals()["REACH_SPIKESTILL"] = False
+        cf = compile_course(sp_, fname="<railed, spiked, free>", occluders=False)
+    finally:
+        globals()["REACH_SPIKESTILL"] = ss
+    unr_f = sum(1 for r in cf.reach if r.kind == KIND_VOID and not r.reached)
+    res.append(("19 a spiked edge is still a rail (SPEC.md 137.29.15): pop-up spikes on two railed edge cells, %d "
+                "flights enter no void cell (%d entered) and the reach leaves all %d void cells unreached (%d); red "
+                "arm `spikefree` (a spike's cell FREE, REACH_SPIKESTILL False) reaches %d of them"
+                % (len(rs), len(ws), nv_s, unr_s, nv_s - unr_f),
+                not ws and nv_s and unr_s == nv_s and not [x for x in rs if x[2]] and unr_f < nv_s))
 
 def _sc_av(X, res):
     """--selfcheck's section `av`: item 15 (SPEC.md 137.29.7) - AV on every course, the pathway and the title,
@@ -44812,6 +44952,16 @@ def _sc_av(X, res):
         _av_checks(nf, r_, "PLAY (no FL_FLOAT)", flags_only=True)
         res.append(("15 PLAY negative control: the compile with FL_FLOAT never set is caught by the flags' check "
                     "(its platform's %d floating cells)" % len(_av_floats_want(play)), not r_[0][1]))
+    keep = byname.get("KEEP")
+    if keep is not None:                        # SPEC.md 137.29.15.3: THE FLOATS PROVED WHOLE (built, OFF: the
+        kpath = os.path.join(ROOT, keep.fname) if not os.path.isabs(keep.fname) else keep.fname     # owner's call)
+        kwf = compile_course(kpath, _hack={"wholefloat": True})
+        _av_checks(kwf, res, "KEEP (wholefloat, 137.29.15.3)")
+        kw_ = compile_course(kpath, _hack={"wholefloat": True, "wholenoproof": True})
+        nw1, nw0 = av_wrong(kw_, AGrid(world_of(kw_)))[1], av_wrong(kw_, av_unwhole(kw_))[1]
+        res.append(("15 KEEP negative control: every float counted whole UNPROVED (`wholenoproof`, %d cells against "
+                    "%d proved) is caught by the comparison (WRONG-HIDE %d pixels with them, %d passed over)"
+                    % (len(kw_.av_whole), len(kwf.av_whole), nw1, nw0), nw1 > nw0))
     mill = byname.get("MILL")
     if mill is not None:
         pos = [q for q in getattr(mill, "_vis_pos", ()) if AGrid(world_of(mill)).runs(*q[5])]
