@@ -106,6 +106,7 @@ pu_contact:
     cmp dl, BZ_K_HOURGLASS
     jne .timed
     add word [bz_tsec], BZ_PU_HGSEC
+    add word [bz_tbon], BZ_PU_HGSEC ; (the finish adds it back: 141.22.6.1)
 .out:
     retf
 .timed:
