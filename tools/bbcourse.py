@@ -404,6 +404,11 @@ HOPWIN = 6                    # the Hop's window, steps (Space's key-down edge)
 BGRACE = 4                    # wave 6b: the boost's LATE GRACE, steps after an unarmed
                               # bouncing first contact (SPEC.md 137.17.4.5; 4 since
                               # gate 1's round 3, 137.17.16)
+# SPEC.md 137.11.7.2.3 (the owner, 2026-12-02): GRIP'S LATE GRACE, steps after a BOUNCING contact with Grip up in
+# which Grip held still catches the ball (Physics.ggr; the guest's bz_ggr, under %if BZ_GGRACE).  THE SWITCH: 0
+# turns it off - the old physics exactly, the guest's code assembled out, PHYS_REV 18 and BZ_PHYSV D1 again (then
+# `python3 tools/bbcourse.py author` re-stamps the three authored demos' `physics` line, and rebuild)
+GGRACE = 3
 WMIN = 16                     # a wall rebound under this is 0 (no chatter)
 # SPEC.md 137.24.7 (story D2): a WALL ALONG A DIAGONAL.  Its distance and the normal speed are taken x sqrt 2
 # (w = pu - pv, wv = gvx - gvy, ...), so the radius is too: DIAG = round(6 sqrt 2 x 256), 1/256 gu.  DWMIN is
@@ -23131,7 +23136,7 @@ class Physics:
                  _w6trig=False, _noheld=False, _nogate=False, _nofall=False, _bgrace=None,
                  _nospent=False, _noadd=False, _nolaunch=False, _toutoff=False, _own_swap=False, _pick_swap=False,
                  _dsig_flip=False, _ray_inv=False, _all_radial=False, _inner_on=False, _nolift=False,
-                 _ffblock=False, _auto_plane=False, _sprstun=False, _gripold=False, _gripush=False):
+                 _ffblock=False, _auto_plane=False, _sprstun=False, _gripold=False, _gripush=False, _ggrace=None):
         part = course.cga if isinstance(course, Course) else course
         if mat is None:
             mat = course.ball if isinstance(course, Course) else MAT_RUBBER
@@ -23253,6 +23258,11 @@ class Physics:
         # controls: no spent flag, round 3's boost (BOOST, rule 5), and no
         # token from a launch out of the air
         self.bsp = 0
+        # SPEC.md 137.11.7.2.3 (2026-12-02): GRIP'S LATE GRACE - bz_ggr: GGRACE + 1 where a bounce opens it, one
+        # less at every step's head, 0 none; open after the count, Grip held makes step 6's floor test a contact.
+        # _ggrace: a red arm's length (0: no grace, the rule before it)
+        self.ggr = 0
+        self.ggrace = GGRACE if _ggrace is None else _ggrace
         self._nospent, self._noadd, self._nolaunch = _nospent, _noadd, _nolaunch
         self._toutoff = _toutoff                    # (the `toutoff` arm: no timeout)
         # SPEC.md 137.24.11's red arms (story D2): the owning halves swapped, the pick's sides swapped, the
@@ -23584,6 +23594,7 @@ class Physics:
         self.tube, self.tseg, self.tcnt = pr["i"] + 1, 0, pr["segs"][0]["m"]
         self.btok = 0                               # wave 6: a tube's capture spends the token
         self.bgr = 0                                # wave 6b: ...and closes the grace
+        self.ggr = 0                                # 137.11.7.2.3: ...and Grip's
         self.ntube += 1
         self._ps()
         self.events.append(("capture", self.nstep + 1, pr["i"], self.tsin))
@@ -23755,6 +23766,7 @@ class Physics:
         self.mst = self.mct = self.sqf = 0
         self.btok = self.stf = self.drx = self.dry = 0   # wave 6 (137.16.4.3): all but nboost
         self.bgr = 0                                # wave 6b: a respawn (and RETURN) closes the grace
+        self.ggr = 0                                # 137.11.7.2.3: ...and Grip's
         self.lvl = [0, 0, 0, 0]
         self.hopw = 0
         self.ghv = 0
@@ -23939,6 +23951,10 @@ class Physics:
         # grace's rebound into the boost; otherwise the grace counts down, and an
         # edge ARMS a ground Hop's flight (the token 1 -> 2).  The Hop's own edge
         # comes here with the token still 0, so a Hop never arms its own flight
+        if self.ggr:                                # SPEC.md 137.11.7.2.3, GRIP'S LATE GRACE (GGRACE; this block,
+            self.ggr -= 1                           # step 6's floor test and _land's opening are the whole of it):
+            if self.ggr and K & K_GRIP:             # counted down; still open with Grip held, the boost's grace
+                self.bgr = 0                        # closes (Grip catches first, at step 6's floor test)
         if self.bgr:
             if edge:
                 self._convert()
@@ -24285,7 +24301,9 @@ class Physics:
                 self.gz = h
                 onslab = slab is not None
         else:
-            if solid and self.gz <= h:
+            if solid and (self.gz <= h or (self.ggr and K & K_GRIP)):
+                # (137.11.7.2.3: Grip in the open late grace - the rebound's flight ends on the floor under the
+                # ball, the contact Grip would have caught: _land's rule 1, gz = h, gvz = 0)
                 contact = self._land(C, h, K, stun, Cv, slab)
                 onslab = slab is not None
             elif Cv[3] == KIND_VOID and not solid and self.gz < (2 * Cv[0] << (Cv[0] == Z_OPEN)) << 8:
@@ -24388,6 +24406,7 @@ class Physics:
         if not self._no_clear:
             self.btok = 0                           # ... and cleared at EVERY contact
         self.bgr = 0                                # wave 6b: every contact closes the grace
+        self.ggr = 0                                # 137.11.7.2.3: ...and Grip's
         fr = (C[1] * self.gvx + C[2] * self.gvy) >> 2
         lvz = max(0, fr - self.gvz) if not self._abs_impact else -self.gvz
         e = (surf_entry(self.mat, surf, self._iceplain)[3] if self.wef is None else self.wef) \
@@ -24460,6 +24479,8 @@ class Physics:
             self.nbnc += 1
             self.events.append(("bounce", self.nstep + 1, lvz, r))
             out = "bounce"
+            if self.ggrace:                         # SPEC.md 137.11.7.2.3: a BOUNCE opens GRIP'S LATE GRACE
+                self.ggr = self.ggrace + 1
             if tok == 1 and not stun and not (self._nograce or self._w6trig) and self._boost_ok(C, Cv, slab, r, bmin):
                 # wave 6b (SPEC.md 137.17.4.5): an UNARMED first contact that the
                 # boost's rules 1, 3, 4 and 5 pass, and that bounces, opens the
@@ -24520,6 +24541,7 @@ class Physics:
         self.stf = BZ_STRS
         self.sqf = 0
         self.bgr = 0
+        self.ggr = 0                                # 137.11.7.2.3: a converted rebound is a boost, not Grip's
         self.bsp = 1                                # round 3b: spent until the ball is on the ground
         self.events.append(("boostg", self.nstep + 1, k, self.gvz))
 
@@ -24582,6 +24604,7 @@ class Physics:
         else:
             return
         self.bgr = 0                                # wave 6b: a spring closes the grace
+        self.ggr = 0                                # 137.11.7.2.3: ...and Grip's (a launch, not the rebound)
         self.nspr += 1
         self.events.append(("spring", self.nstep + 1, self.gvz))
 
@@ -24766,6 +24789,8 @@ PHYS_REV = 16                 # SPEC.md 137.14.4.6.1: a landing on a SPRING neve
 PHYS_REV = 18                 # SPEC.md 137.11.7.2.1: Grip held at a contact lands the ball (ahead of the boost
                               # and the contact Hop), and a gripped ball is never pushed along its travel.  (17
                               # is skipped: its fold is 7Bh, PHYS_REV 15's shipped value)
+PHYS_REV = 19 if GGRACE else 18     # SPEC.md 137.11.7.2.3: GRIP'S LATE GRACE (GGRACE 0: the rule is not there, and
+                              # PHYS_REV, PHYS_CONSTS and BZ_PHYSV are 18's again - D1)
 # SPEC.md 137.16.4.1.1: the props whose OBS cell is a FLAT floor the ball rolls over - rubber's boost is
 # allowed there (rule 4).  Not a spring, water, spikes or the membrane, a cup or a tube, the lift, a turntable,
 # a drawbridge or a gate (moving, or barred overhead), nor an obstacle the ball never stands on (a windmill,
@@ -24787,7 +24812,7 @@ def boost_floor_table():
     return bytes(t)
 PHYS_CONSTS = (VMAXG, VZMAX, G, CLIMB, STICK, RAD, GSL, LVL_MAX, HOPWIN, SQTHR, SQSTEPS, WMIN, E_BUMPER, E_MAT,
                BMIN_MAT, SAND_K, SHA_STEPS, TMIN, E_GATE, PRAD, KICK_K, KICK_A, PL_VMAX, LIPZ, BGRACE, SEC_STEPS,
-               DIAG, DWMIN, PHYS_REV)
+               DIAG, DWMIN) + ((GGRACE,) if GGRACE else ()) + (PHYS_REV,)   # (137.11.7.2.3: GGRACE 0 leaves 18's)
 # The BZ_PHYSV values of EARLIER physics (SPEC.md 137.16.9).  The fold is a byte,
 # so a new CRC can land on an old value: the build refuses a BZ_PHYSV in this
 # list.  00h is the unset value (every pre-wave-6 BONANZA.DAT has +5 = 0), 9Ah
@@ -24797,7 +24822,8 @@ PHYS_CONSTS = (VMAXG, VZMAX, G, CLIMB, STICK, RAD, GSL, LVL_MAX, HOPWIN, SQTHR, 
 # APPENDS THE VALUE IT REPLACES, in the same commit; this build's own value is
 # never in it (bzcourse.inc is generated and untracked, so SPEC.md and this list
 # are where the values are recorded).
-PHYSV_SHIPPED = (0x00, 0x9A, 0xE6, 0xA0, 0x25, 0x53, 0xFD, 0x11, 0xD0, 0x21, 0xB1, 0x23, 0xED, 0x7B, 0x0D)
+PHYSV_SHIPPED = (0x00, 0x9A, 0xE6, 0xA0, 0x25, 0x53, 0xFD, 0x11, 0xD0, 0x21, 0xB1, 0x23, 0xED, 0x7B, 0x0D) + (
+    (0xD1,) if GGRACE else ())      # (SPEC.md 137.11.7.2.3: GRIP'S LATE GRACE replaced D1; GGRACE 0 IS D1's physics)
 
 
 def crc16_ccitt(data, crc=0xFFFF):
@@ -26719,6 +26745,7 @@ def emit_inc(courses, path=None, title=None):
               "BZ_LVLMAX       equ %d        ; the arrows' ramp levels 0 .. 8" % LVL_MAX,
               "BZ_HOPWIN       equ %d        ; the Hop's window, steps" % HOPWIN,
               "BZ_BGRACE       equ %d        ; wave 6b: the boost's late grace, steps (137.17.4.5)" % BGRACE,
+              "BZ_GGRACE       equ %d        ; Grip's late grace, steps; 0 assembles it out (137.11.7.2.3)" % GGRACE,
               "BZ_SQTHR        equ %d      ; a landing at lvz >= this squashes (but a shatter)" % SQTHR,
               "BZ_SQSTEPS      equ %d        ; ...for this many steps" % SQSTEPS,
               "BZ_SHA_STEPS    equ %d       ; a shatter's steps (every shattering material's)" % SHA_STEPS,
@@ -33061,6 +33088,117 @@ def _grip_checks(res):
                 "Right + Down to the course's end" % -feel[(MAT_GLASS, "across")][0][2],
                 all(feel[(m, f)][0] == feel[(m, "grip")][0] for m in range(3) for f in ("fwd", "R"))
                 and -feel[(MAT_GLASS, "across")][0][2] > 1 and feel[(MAT_RUBBER, "fwd")][1][1] > 20))
+    _griplate_checks(res)
+
+
+# SPEC.md 137.11.7.2.3 (2026-12-02): GRIP'S LATE GRACE on the owner's NoGrip and GoodGrip Test Roll recordings - his
+# `keep-noocc` copy of KEEP, excerpted (GRIP_SRC without its ice: the floors, the gap and the checkpoint his hop
+# crosses), each scene his own keys from his recorded state a few steps before the Hop.  tests/bonanza_phys.py's
+# --grip holds the guest to the same scenes
+GRIPL_SRC = GRIP_SRC.replace('course GRIP "grip"', 'course GRIPL "grip late"').replace(
+    "surface ice tile 26 47\n", "").replace("surface ice tile 26 50\n", "")
+_GL_KEYS = {"L": K_L, "R": K_R, "U": K_U, "D": K_D, "H": K_HOP, "G": K_GRIP}
+# name -> (gx, gy, gvy, the arrows' levels L R U D, the recording's step, its key runs from the next step)
+GRIPL_SCENES = {
+    "late1": (109803, 194593, 182, (8, 0, 0, 8), 466, (("LD", 5), ("LDH", 18), ("LD", 3), ("L", 2), ("G", 60),
+                                                         ("-", 6))),
+    "late2": (108400, 203611, -142, (0, 8, 8, 0), 640, (("RU", 11), ("RUH", 19), ("RU", 2), ("R", 3), ("G", 65))),
+    "good": (108538, 192915, 174, (8, 0, 0, 8), 490, (("LD", 14), ("LDH", 4), ("LH", 2), ("H", 5), ("G", 45))),
+}
+
+
+def gripl_keys(runs):
+    """a scene's key runs -> its key bytes"""
+    return [sum(_GL_KEYS[ch] for ch in nm if ch != "-") for nm, n in runs for _i in range(n)]
+
+
+def gripl_physics(c, name, **kw):
+    """a GRIPL_SCENES scene's start on C (GRIPL_SRC): the ball where the owner's recording had it, grounded ->
+    Physics (the fields tests/bonanza_phys.py's POKE writes, and the arrows' levels)"""
+    gx, gy, gvy, lvl = GRIPL_SCENES[name][:4]
+    p = Physics(c, play=True, mat=MAT_RUBBER, **kw).poke(gx >> 12, gy >> 12)
+    p.gx, p.gy, p.gvx, p.gvy = gx, gy, 0, gvy
+    p.lvl = list(lvl)
+    p._derive(True)
+    return p
+
+
+def gripl_late(c, name, k):
+    """NAME's keys with Grip moved to the k-th step after its bouncing contact (no Grip before it, the arrows held
+    before Grip held until then) -> keys"""
+    keys = gripl_keys(GRIPL_SCENES[name][5])
+    p = gripl_physics(c, name, _ggrace=0)
+    ci = None
+    for i, key in enumerate(keys):
+        p.step(key & ~K_GRIP)
+        if any(e[0] == "bounce" for e in p.events):
+            ci = i
+            break
+    g0 = next(i for i, key in enumerate(keys) if key & K_GRIP)
+    hold = keys[g0 - 1]
+    return [keys[i] if i <= ci else hold if i < ci + k else K_GRIP for i in range(len(keys))]
+
+
+def gripl_run(c, name, keys, **kw):
+    """-> (the contacts [(event, step)], the step it respawned or None, at rest at y (tiles) or None, the
+    state at every step)"""
+    p = gripl_physics(c, name, **kw)
+    tr = []
+    for key in keys:
+        p.step(key)
+        tr.append(p.state() + p.state2() + p.state6())
+    rest = p.gy / 4096.0 if not (p.air or p.gvx or p.gvy or p.nfall) else None
+    return ([(e[0], e[1]) for e in p.events if e[0] in ("land", "boost", "bounce", "hopc")],
+            next((e[1] for e in p.events if e[0] == "respawn"), None), rest, tr)
+
+
+def _griplate_checks(res):
+    """SPEC.md 137.11.7.2.3: GRIP'S LATE GRACE - the owner's NoGrip run's two jumps caught (k 2 and 3) and at rest on
+    the run-out, GoodGrip's unchanged, every k = 1 .. GGRACE caught and GGRACE + 1 bouncing; the red arm `ggrace0`"""
+    if not GGRACE:                              # (the switch off: the rule is not there, nothing to hold it to)
+        res.append(("7 Grip's late grace is OFF (GGRACE 0, SPEC.md 137.11.7.2.3): PHYS_REV %d, BZ_PHYSV %02Xh" % (
+            PHYS_REV, PHYSV), PHYS_REV == 18 and PHYSV == 0xD1))
+        return
+    c = compile_course(GRIPL_SRC, "<gripl>", occluders=False)
+
+    def say(r):
+        return "%s, %s" % ("+".join("%s@%d" % ev for ev in r[0]),
+                           "over the edge (respawn at %d)" % r[1] if r[1] is not None else "at rest at y = %.2f" % r[2]
+                           if r[2] is not None else "moving")
+
+    def evs(r):
+        return [e for e, _s in r[0]]
+    own = {}
+    for nm in ("late1", "late2"):
+        keys = gripl_keys(GRIPL_SCENES[nm][5])
+        own[nm] = (gripl_run(c, nm, keys), gripl_run(c, nm, keys, _ggrace=0))
+    band = {"late1": (50, 51), "late2": (46, 47)}
+    kk = {"late1": 2, "late2": 3}
+    res.append(("7 Grip's late grace (SPEC.md 137.11.7.2.3, GGRACE %d) on the owner's NoGrip run: jump 1 %s; jump 2 "
+                "%s - each caught on the step Grip went down (k 2, k 3), at rest on the run-out" % (
+                    GGRACE, say(own["late1"][0]), say(own["late2"][0])),
+                GGRACE >= 3 and all(
+                    r[0][1] is None and r[0][2] is not None and band[nm][0] <= r[0][2] < band[nm][1]
+                    and evs(r[0]) == ["bounce", "land"] and r[0][0][1][1] - r[0][0][0][1] == kk[nm]
+                    for nm, r in own.items())))
+    res.append(("7 negative control `ggrace0` (no late grace, the rule before 137.11.7.2.3): the owner's NoGrip jumps "
+                "bounce and go over, as he recorded (jump 1 %s; jump 2 %s)" % (say(own["late1"][1]),
+                                                                            say(own["late2"][1])),
+                all(r[1][1] is not None and evs(r[1])[:2] == ["bounce", "land"] for r in own.values())))
+    gk = gripl_keys(GRIPL_SCENES["good"][5])
+    g3, g0 = gripl_run(c, "good", gk), gripl_run(c, "good", gk, _ggrace=0)
+    res.append(("7 the owner's GoodGrip (Grip down before the contact) is unchanged by the grace, step for step: %s"
+                % say(g3), g3[3] == g0[3] and evs(g3) == ["land"]))
+    sweep = {}
+    for nm in ("late1", "late2"):
+        for k in range(1, GGRACE + 2):
+            sweep[(nm, k)] = gripl_run(c, nm, gripl_late(c, nm, k))
+    ok = all((evs(r)[:2] == ["bounce", "land"] and r[0][1][1] - r[0][0][1] == k and r[1] is None) if k <= GGRACE
+             else (evs(r)[:1] == ["bounce"] and (len(r[0]) < 2 or r[0][1][1] - r[0][0][1] > GGRACE + 1))
+             for (nm, k), r in sweep.items())
+    res.append(("7 the late grace is k = 1 .. GGRACE and no more: Grip from the k-th step after the bouncing contact "
+                "catches the ball on that step, from GGRACE + 1 it flies its rebound (%s)" % "; ".join(
+                    "%s k %d: %s" % (nm, k, say(r)) for (nm, k), r in sweep.items()), ok))
 
 
 def _boost_checks(res, mill=None):

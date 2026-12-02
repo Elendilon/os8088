@@ -190,6 +190,12 @@ VAR bz_nret,2
 VAR bz_nboost,2                 ; wave 6 (SPEC.md 137.16.4.3): boosts this play
 VAR bz_bgd,2                    ; wave 6b (137.17.4.5): BOOST less the rebound's
                                 ; gvz, written where the grace opens (never cleared)
+%if BZ_GGRACE
+VAR bz_ggr,2                    ; SPEC.md 137.11.7.2.3: GRIP'S LATE GRACE, BZ_GGRACE
+                                ; + 1 where a bounce opens it, one less at every
+                                ; step's head, 0 none (the model's ggr; a byte, its
+                                ; word's high byte 0: bz_pinit zeroes the state as words)
+%endif
 VAR bz_ckpt,1                   ; ...the last flag touched + 1 (0: none, the start)
 VAR bz_ckmat,1                  ; ...the ball a respawn gets (the start's, then
                                 ; the last flag's record +17, or the touching
@@ -645,6 +651,16 @@ bz_step:
     BZ_LVL1 dh
     mov [bz_lvl], ax
     mov [bz_lvl + 2], dx
+%if BZ_GGRACE                   ; SPEC.md 137.11.7.2.3, GRIP'S LATE GRACE (BZ_GGRACE
+    mov al, [bz_ggr]            ; 0 assembles it out; this, .airsolid's test and
+    sub al, 1                   ; bz_land's opening are the whole of it): counted
+    jc .hopw                    ; down; still open with Grip held, the boost's
+    mov [bz_ggr], al            ; grace closes (Grip catches first, at step 6's
+    jz .hopw                    ; floor test)
+    test bl, BZ_K_GRIP
+    jz .hopw
+    mov byte [bz_bgr], 0
+%endif
 .hopw:
     mov al, bl                  ; the Hop's window: Space's key-down EDGE opens
     xchg al, [bz_kprev]         ; it, else it counts down (137.11.7.2)
@@ -715,6 +731,9 @@ bz_step:
     xor ax, ax                  ; stretch, no squash; the state's countdown
     mov [bz_bgr], ax            ; below leaves bz_stf at BZ_STRS - 1, as a
     mov [bz_sqf], al            ; contact's boost the step after it)
+%if BZ_GGRACE
+    mov [bz_ggr], al            ; 137.11.7.2.3: a boost now, not Grip's rebound
+%endif
     inc word [bz_nboost]
     mov byte [bz_stf], BZ_STRS
     mov byte [bz_bsp], 1        ; round 3b: spent until the ball is grounded
@@ -1264,7 +1283,16 @@ bz_step:
     sbb dx, 0
     BZ_Q64
     cmp bx, ax
+%if BZ_GGRACE
+    jg .gland                   ; 137.11.7.2.3: or Grip in the open late grace -
+    cmp byte [bz_ggr], 0        ; the rebound's flight ends on this floor, the
+    je .gh                      ; contact Grip would have caught (bz_land's
+    test byte [bz_kstep], BZ_K_GRIP ; .catch: z = h, gvz = 0)
+    jz .gh
+.gland:
+%else
     jle .gh
+%endif
     call bz_land
 .gh:                            ; bz_gh, bz_ghv: the floor under an airborne
     mov al, [bz_air]            ; ball over a FLOOR or GOAL (BX = its h4; not
@@ -1420,6 +1448,9 @@ bz_step:
     mov [bz_lvl], ax            ; levels, (6b) the grace, the window, the
     mov [bz_lvl + 2], ax        ; ball's state, the squash and bz_ghv; wave
     mov [bz_bgr], ax            ; 4's bz_inmo
+%if BZ_GGRACE
+    mov [bz_ggr], al            ; (137.11.7.2.3: Grip's late grace too)
+%endif
     mov [bz_mst], ax
     mov [bz_sqf], ax
     mov [bz_inmo], al
@@ -1658,6 +1689,9 @@ bz_step:
 ; -----------------------------------------------------------------------------
 bz_land:
     mov byte [bz_bgr], 0        ; wave 6b: every contact closes the grace
+%if BZ_GGRACE
+    mov byte [bz_ggr], 0        ; 137.11.7.2.3: ...and Grip's
+%endif
     push bx
     call bz_frate               ; AX = fr, the floor's own rate (C's slopes)
     pop bx
@@ -1768,6 +1802,9 @@ bz_land:
     or bp, bp                   ; 4. a BOUNCE: r >= BMIN (Grip is not held:
     jz .ground                  ; .catch took it)
     inc word [bz_nbnc]
+%if BZ_GGRACE
+    mov byte [bz_ggr], BZ_GGRACE + 1 ; 137.11.7.2.3: a BOUNCE opens Grip's late grace
+%endif
     mov al, [bz_btok]           ; wave 6b (137.17.4.5): an UNARMED first
     dec ax                      ; contact (the token 1), not stunned, may
     or al, [bz_mst]             ; open the late grace (.grace, out of line)

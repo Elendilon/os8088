@@ -69,6 +69,9 @@ bz_capture:
     mov [bz_sqf], ax            ; (and bz_ghv)
     mov [bz_btok], al           ; wave 6: a capture spends the boost's token,
     mov [bz_bgr], al            ; and (6b) closes the grace
+%if BZ_GGRACE
+    mov [bz_ggr], al            ; (137.11.7.2.3: Grip's late grace too)
+%endif
     mov [bz_onp], al
     mov [bz_tseg], al
     mov di, [es:si + BZP_TSEGS]

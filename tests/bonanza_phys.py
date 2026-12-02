@@ -4,7 +4,7 @@
     make bonanzadisk && python3 tests/bonanza_phys.py [--adapter cga|herc|both] [--leg bench|scen|replay|all]
                                                       [--only NAME ...]
     python3 tests/bonanza_phys.py --red NAME        (a red arm, below)
-    python3 tests/bonanza_phys.py --grip            (SPEC.md 137.11.7.2.1: Grip's scenes and red arms, unicorn)
+    python3 tests/bonanza_phys.py --grip            (SPEC.md 137.11.7.2.1 - .3: Grip's scenes and red arms, unicorn)
     python3 tests/bonanza_phys.py --rollon          (SPEC.md 137.38.4.2: spikes' roll-on scenes and red arm, unicorn)
     python3 tests/bonanza_phys.py --check           (the host half: every scenario built and proved on the
                                                      model, every red arm's broken copy assembled; and the
@@ -4213,6 +4213,56 @@ def grip_host():
             out.append("red %s (%s): %s" % (arm, scn, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
             if not hit:
                 fails.append("red %s stayed green on the unicorn" % arm)
+        if BB.GGRACE:
+            o2, f2 = gripl_host(td, binp, lst, sym, fam, k)
+            out += o2
+            fails += f2
+    return out, fails
+
+
+# SPEC.md 137.11.7.2.3 (2026-12-02): GRIP'S LATE GRACE's unicorn half - the owner's NoGrip and GoodGrip scenes on
+# bbcourse.GRIPL_SRC (his own keys from his recorded state), Grip moved to k = 1, GGRACE and GGRACE + 1 steps after
+# the bouncing contact; the red arm `ggrace0` is the guest's .airsolid catch patched out (the rule before it)
+GRIPL_REDS = {
+    "ggrace0": ("late1", [("bzphys.inc", "    cmp byte [bz_ggr], 0        ; the rebound's flight ends on this floor, the\n",
+                           "    jmp .gh                     ; RED ggrace0: no late catch\n")]),
+}
+
+
+def gripl_host(td, binp, lst, sym, fam, k):
+    """the late grace's scenes on the guest (this tree's build BINP), every one equal to the model at every step,
+    what each is for, and the red arm -> (lines, failures)"""
+    out, fails = [], []
+    src = os.path.join(td, "gripl.bbc")
+    with open(src, "w") as f:
+        f.write(BB.GRIPL_SRC)
+    c = R.course("gripl", src=src)
+    sc = {}
+    for nm in ("late1", "late2", "good"):
+        sc[nm] = (BB.gripl_keys(BB.GRIPL_SCENES[nm][5]), poke_of(BB.gripl_physics(c, nm)))
+    for kk in (1, BB.GGRACE, BB.GGRACE + 1):
+        sc["late1 k %d" % kk] = (BB.gripl_late(c, "late1", kk), sc["late1"][1])
+    for name, (keys, poke) in sc.items():
+        p, bad = urun(binp, lst, sym, "gripl", BB.MAT_RUBBER, keys, fam, poke=poke, src=src, k=k)
+        ev = [e[0] for e in p.events if e[0] in ("land", "boost", "bounce", "hopc")]
+        out.append("grip late %s, %d steps: %s; contacts %s, %s" % (
+            name, len(keys), "; ".join(bad)[:200] or "equal at every step", ev,
+            "fell" if p.nfall else "at rest at y = %.2f" % (p.gy / 4096.0) if not (p.air or p.gvx or p.gvy)
+            else "moving"))
+        fails += ["grip late %s: %s" % (name, b) for b in bad]
+        want_fall = name == "late1 k %d" % (BB.GGRACE + 1)
+        if ev[:2] != (["land"] if name == "good" else ["bounce", "land"])[:2] or bool(p.nfall) != want_fall:
+            fails.append("grip late %s is not what it is for (%s): %s, falls %d" % (
+                name, "a bounce and over the edge" if want_fall else "caught, no fall", ev, p.nfall))
+    for arm, (scn, pat) in GRIPL_REDS.items():
+        with tempfile.TemporaryDirectory() as td2:
+            rb, rl, rs = grip_bin(td2, pat)
+            keys, poke = sc[scn]
+            _p, bad = urun(rb, rl, rs, "gripl", BB.MAT_RUBBER, keys, fam, poke=poke, src=src, k=k)
+        hit = next((b for b in bad if "the ball" in b), None)
+        out.append("red %s (%s): %s" % (arm, scn, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
+        if not hit:
+            fails.append("red %s stayed green on the unicorn" % arm)
     return out, fails
 
 
@@ -6008,8 +6058,9 @@ def main():
     ap.add_argument("--share", action="store_true",
                     help="SPEC.md 137.32.12's shared-lanes scene and its red arm alone (unicorn)")
     ap.add_argument("--grip", action="store_true",
-                    help="SPEC.md 137.11.7.2.1's Grip scenes (the owner's, on bbcourse.GRIP_SRC) and their red arms "
-                         "alone (unicorn, this tree assembled against build/bonanza-art)")
+                    help="SPEC.md 137.11.7.2.1's Grip scenes (the owner's, on bbcourse.GRIP_SRC), 137.11.7.2.3's late "
+                         "grace (bbcourse.GRIPL_SRC) and their red arms alone (unicorn, this tree assembled against "
+                         "build/bonanza-art)")
     ap.add_argument("--teleport", action="store_true",
                     help="SPEC.md 137.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
     ap.add_argument("--rollon", action="store_true",
