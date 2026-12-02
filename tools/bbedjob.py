@@ -181,6 +181,9 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         a.extend(row)
     with open(os.path.join(out, "owners.bin"), "wb") as f:
         a.tofile(f)
+    with open(os.path.join(out, "parts.bin"), "wb") as f:     # (SPEC.md 137.53.2: which PART of the owner drew it)
+        for row in B.parts_canvas(c):
+            f.write(row)
     depth = None
     if art_live and getattr(c, "depth_px", None) is not None:   # SPEC.md 137.58.88: which op drew each pixel last
         top = max(c.cell_rank.values()) if c.cell_rank else 0     # (+ 1, 0 none) and each cell's last op, for an art
@@ -330,7 +333,8 @@ def occ_data(c):
             two = len(bases[B.rail_key(key, c.tiles)]) > 1
             for (x, y) in B.rail_pix(key, c.redges[key], c.tiles, c.x0, two):
                 rails[(x, y + y0)] = c.redges[key].get("line")
-    out = _rec_rows(c, recs, ob, rails)
+    pb = B.parts_canvas(c)                      # (SPEC.md 137.53.2: which part of its owner's drawing, each pixel)
+    out = _rec_rows(c, recs, ob, rails, pb)
     _needs(c, recs, out, c.rule_by_block)
     # the flags, and which records set them
     fl = {}
@@ -349,7 +353,7 @@ def occ_data(c):
     # SPEC.md 137.58.44: the records the PART ships (c.records: AV's residual and today's records, merged) - the
     # same rows, their `needs` by the same test over their own blocks, and `rule`: the rule's records sharing
     # their pixels (what each shipped record was cut as)
-    ship = _rec_rows(c, c.records, ob, rails)
+    ship = _rec_rows(c, c.records, ob, rails, pb)
     _needs(c, c.records, ship, c.by_block)
     at = {}
     for o in out:
@@ -364,23 +368,25 @@ def occ_data(c):
     return {"records": out, "shipped": ship, "av": bool(c.av),
             "cells": [[x, y, f] for (x, y), f in sorted(fl.items())],
             "noocc": sorted(getattr(c, "noocc", ()) or ()),
-            "nohide": sorted(getattr(c, "nohide", ()) or ())}      # (SPEC.md 137.53.2: cells whose drawing hides
-                                                                    # no ball)
+            "nohide": sorted(getattr(c, "nohide", ()) or ())}      # (SPEC.md 137.53.2: the DRAWERS - wx, wy, part
+                                                                    # - whose drawing hides no ball)
 
 
-def _rec_rows(c, recs, ob, rails):
-    """occ_data's row for each record of RECS: its pixels as runs, s, top, the cells that drew them, a rail's line"""
+def _rec_rows(c, recs, ob, rails, pb):
+    """occ_data's row for each record of RECS: its pixels as runs, s, top, the DRAWERS that drew them (`own`: [wx,
+    wy, pixels, part] - the part of that cell's drawing, SPEC.md 137.53.2's NHP_* code, PB the parts), a rail's line"""
     out = []
     for i, r in enumerate(recs):
         own = {}
         rl = set()
         for p in r["pix"]:
-            o = ob[p[1]][p[0]]
+            o = (ob[p[1]][p[0]], pb[p[1]][p[0]])
             own[o] = own.get(o, 0) + 1
             if p in rails:
                 rl.add(rails[p])
         out.append({"id": i, "s": r["s"], "top": r["top"], "brow": r["brow"], "col": r["col"],
-                    "own": [[o >> 8, o & 255, n] for o, n in sorted(own.items(), key=lambda kv: -kv[1]) if o >= 0],
+                    "own": [[o >> 8, o & 255, n, k] for (o, k), n in sorted(own.items(), key=lambda kv: (-kv[1], kv[0]))
+                            if o >= 0],
                     "rails": sorted(l_ for l_ in rl if l_), "runs": _runs(r["pix"]), "needs": set(), "flags": set()})
     return out
 
@@ -447,7 +453,7 @@ def occluders(path, out, name=None, pic_y0=None):
     d["secs"] = round(time.time() - t0, 2)
     d["refused"] = refused
     d["noocc_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "noocc", None) or () for k in cs})
-    d["nohide_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "nohide", None) or () for k in cs})
+    d["nohide_own"] = sorted(B.nh_src_drawers(getattr(c, "src", None)))     # (137.53.2: drawers, wx, wy, part)
     with open(os.path.join(out, "occ.json"), "w") as f:
         json.dump(d, f, separators=(",", ":"))
     return [warning(w) for w in getattr(c, "warnings", None) or []], refused
@@ -749,7 +755,8 @@ def partial_course(e):
     c.records, c.by_block = g("records"), g("by_block")
     c.av, c.av_rcs = bool(g("av_on")), g("av_rcs")
     c.noocc = g("noocc") or frozenset()
-    c.nohide, c.nohide_px = g("nohide") or frozenset(), g("nhpx") or frozenset()
+    nh = g("nohide") or {}                      # (SPEC.md 137.53.2: {256 wx + wy: the parts' mask} there)
+    c.nohide, c.nohide_px = B.nh_drawers(nh) if isinstance(nh, dict) else frozenset(nh), g("nhpx") or frozenset()
     c.cutdyn = g("dyn") if g("cutocc") else None
     c.warnings = []
     return c

@@ -1076,18 +1076,45 @@ class Document(object):
         return self._set_cells("noocclude", add, remove, self.in_play())
 
     def set_nohide(self, add=(), remove=()):
-        """SPEC.md 137.53.2, 137.58.90: the `nohide` cells - the cells whose DRAWING never hides the ball - changed as
-        one undo step, written as set_noocclude writes its own (no cell refused: what a cell draws hiding no ball
-        costs the route nothing). -> (cells added, cells removed, cells refused: none)"""
-        return self._set_cells("nohide", add, remove, set())
+        """SPEC.md 137.53.2, 137.58.90: the `nohide` DRAWERS - the parts of cells' drawing that never hide the ball -
+        changed as one undo step: ADD and REMOVE hold drawers (wx, wy, part: bbcourse's NHP_* code) or bare cells (wx,
+        wy: every part of it).  Every `nohide` statement is rewritten, at the first one's place (its comment kept), as
+        the fewest `nohide rect` / `nohide tile` lines a set of parts - the cells with every part bare, first, then
+        each other set with its words (`faces`, `top`, `prop`, `rails [-x ...]`); none left, the lines go.  No drawer
+        is refused (what hides no ball costs the route nothing). -> (drawers added, drawers removed, refused: none)"""
+        src = self.analysis()["src"]
+        if src is None:
+            raise EditError("the course does not lay out, so no nohide can be changed")
+        have = set(B.nh_src_drawers(src))
+
+        def drawers(items):
+            out = set()
+            for it in items:
+                it = tuple(it)
+                out |= {it} if len(it) == 3 else {(it[0], it[1], k) for k in range(1, 8) if B.NHP_ALL >> k & 1}
+            return out
+        add, remove = drawers(add) - have, drawers(remove) & have
+        if not add and not remove:
+            return set(), set(), set()
+        masks = {}
+        for x, y, k in (have | add) - remove:
+            masks[(x, y)] = masks.get((x, y), 0) | 1 << k
+        codes = []
+        for m in sorted(set(masks.values()), key=lambda m: (m != B.NHP_ALL, B.nh_words(m))):
+            w = B.nh_words(m)
+            codes += ["nohide %s%s" % ("tile %d %d" % (x0, y0) if (x1 - x0, y1 - y0) == (1, 1)
+                                       else "rect %d %d %d %d" % (x0, y0, x1, y1), " " + w if w else "")
+                      for x0, y0, x1, y1 in _rects({c for c, v in masks.items() if v == m})]
+        self._write_cells("nohide", sorted(ln for _cs, ln, _m in src.nohide), codes, add)
+        return add, remove, set()
 
     def _set_cells(self, kw, add, remove, play):
-        """set_noocclude's and set_nohide's one edit: KW's statements (src.noocc, src.nohide) rewritten over the
-        cells they name, ADD put in (PLAY refused) and REMOVE taken out"""
+        """set_noocclude's one edit: KW's statements (src.noocc) rewritten over the cells they name, ADD put in (PLAY
+        refused) and REMOVE taken out"""
         src = self.analysis()["src"]
         if src is None:
             raise EditError("the course does not lay out, so no %s can be changed" % kw)
-        stmts = src.noocc if kw == "noocclude" else src.nohide
+        stmts = src.noocc
         have = set()
         for cs, _ln in stmts:
             have |= set(cs)
@@ -1100,7 +1127,11 @@ class Document(object):
         cells = (have | add) - remove
         codes = ["%s %s" % (kw, "tile %d %d" % (x0, y0) if (x1 - x0, y1 - y0) == (1, 1)
                             else "rect %d %d %d %d" % (x0, y0, x1, y1)) for x0, y0, x1, y1 in _rects(cells)]
-        lines = sorted(ln for _cs, ln in stmts)
+        self._write_cells(kw, sorted(ln for _cs, ln in stmts), codes, add)
+        return add, remove, refused
+
+    def _write_cells(self, kw, lines, codes, add):
+        """set_noocclude's and set_nohide's rewrite: KW's statements on LINES replaced by CODES, one undo step"""
         with self.group("%s: %s" % (kw, ("don't hide the ball" if kw == "noocclude" else "never hide the ball behind")
                                     if add else "hide the ball again")):
             for ln in reversed(lines[1:]):
@@ -1114,7 +1145,6 @@ class Document(object):
             else:
                 for code in codes:
                     self.insert(code)
-        return add, remove, refused
 
     def noocclude_without(self, line, cells):
         """SPEC.md 137.53.1: the fix of a noocclude warning - CELLS taken out of the ONE `noocclude` statement on

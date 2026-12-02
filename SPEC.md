@@ -302104,6 +302104,54 @@ record a ball there needs, the wall's too. The owner thinks per OCCLUDER: this r
 
     nohide <shape>           no record is cut from a pixel the shape's cells DREW
 
+**AMENDED 2026-12-02 (the owner, reworking KEEP's `noocclude` lines into `nohide`): a statement names the PARTS of
+its cells' drawing it means.** *"It seems to have the same issue as noocclude had (or worse) that we added nohide to
+fix. See the dungeon's internal guardrails. I took and very carefully selected the occluders that were NOT the
+inside guardrails, and then clicked nohide - and it hid all of the unselected internal guardrails."* A cell's
+drawing is its faces, its top, every guard rail KEYED at it (137.35.4: at the cell across the rail's edge from the
+floor it stands on) and a prop on it; the overlay's button (137.58.90) wrote `nohide` over the CELLS of the face
+records the owner selected, and the Dungeon's inner rails are keyed at those same cells, so their records went
+too. The drawer is now finer than a cell:
+
+    nohide <shape> [faces] [top] [prop] [rails [-x] [+x] [-y] [+y]]
+
+| part | the pixels of the cell's drawing it names |
+|---|---|
+| `faces` | its vertical sides: the sw and se faces, an LR half's front face (137.24.6.1), a water column's arch (137.36) |
+| `top` | its top (a FIELD cell's facets, 137.28.6, a crystal rail's top) |
+| `prop` | the art of a prop on it - its marks on the top or a face (a tube's hole, a pad, spikes, a windmill's doorway) and its posts (a flag's pole, a bumper, a magnet); and a turntable's platter, a see-saw's post and an archway's lintel |
+| `rails` | every guard rail keyed at it; `rails -x` ... only those on the named EDGES of this cell (the edge the rail stands on, seen from the cell it is keyed at: a rail on a floor's west edge, keyed at the void cell west of it, is that cell's `+x`); a water column's guarded arch (137.35.10) too |
+
+- **No part word is every part** - the statement as it was, byte for byte (`nohide_px` takes the whole cell then,
+  the old test). Each word at most once, an edge only after `rails` and each once; anything else is refused at its
+  line naming the words. Several statements over one cell add their parts.
+- **The bookkeeping, on the owners path alone**: `render(owners=True)` keeps beside each pixel's owner a byte
+  (`Canvas.pbuf`: `NHP_FACES` 1, `NHP_TOP` 2, `NHP_PROP` 3, `NHP_RAIL` + 0 - 3 for a rail on the owner's -x, +x,
+  -y, +y edge; 0 nothing) - the part being drawn is the op's (`_nh_part`: a face op, a post op's `nhpart` - a
+  rail's per pixel by its edge, `mk.redge` - a prop's mark, anything else the top). A render without owners keeps
+  nothing and spends nothing; the picture's pixels, a course's part and every shipped byte are unchanged (no
+  shipped course says `nohide`). `nohide_px(cv, {256 wx + wy: mask})` skips a pixel whose owner is named and whose
+  part's bit is in the mask. The builder's picture job writes `parts.bin` beside `owners.bin`.
+- **The red arm** `_hack nhwhole` (every statement taken as every part) is the owner's bug back:
+  `--selfcheck --only nohide`'s `_NOHIDE_P` (wall B with a floor 1 unit over it railed on its +x edge, so B's cells
+  draw faces, a top and a rail keyed at them on their -x edge) - `nohide rect 8 6 9 8 faces` cuts exactly the
+  faces' 1,824 pixels and keeps the rail's 232, `... rails -x` exactly the rail's and keeps the faces'; item 5's
+  composite (336 positions, 0 differ) and item 15's COMPLETENESS (35,097 cases, 0 missed, WRONG-HIDE 0%) hold with
+  the faces passed over; nhwhole takes all 232 rail pixels with the faces'; the words' refusals.
+- **MEASURED on the owner's file** (their KEEP, `keep-noocc-2.bbc`, its 35 `nohide` lines; host, compile cache
+  off). The Dungeon's two lines `nohide rect 31 30 35 38` and `nohide rect 35 30 37 33` (38 cells) cover 15 rails
+  keyed at their cells - (31, 30) - (31, 37) on their +x edge (the rail on the floor's west edge) and (34, 30),
+  (34, 32), (34, 34), (34, 35), (34, 37) -x, (34, 33), (34, 36) -y (the inner rails) - with 1,433 occluder pixels in
+  125 rule records. AS WRITTEN (every part, today's statement) all 1,433 go and no rule record carries a rail: the
+  bug. The 166 rule records those cells' OTHER parts alone draw, selected and given the button, write six lines -
+  `nohide rect 36 30 37 33 faces top`, `nohide rect 32 37 35 38 faces top`, `nohide rect 32 30 36 33 top`, `nohide
+  rect 32 33 35 36 top`, `nohide rect 32 36 34 37 top`, `nohide tile 34 36 top prop` (the checkpoint's flag) - and
+  every one of the 1,433 rail pixels stays cut (125 records carrying a rail, as before), the selected parts' 7,094
+  pixels none; 3,383 records shipped with no `nohide`, 3,096 as written, 3,217 with the button's lines. **14 of the
+  owner's 35 lines name cells with rails keyed at them that draw occluder pixels**, and so took those rails' records
+  too: lines 247, 248, 249, 250, 252, 257, 258, 259, 261, 263, 266, 270, 273 and 274 (as the file stood: 248, 259,
+  263, 266 and 273's cells draw ONLY rail occluders, so those lines are a rail's `nohide` already, meant or not).
+
 - **The rule** (pixel by pixel): a pixel of the picture whose OWNER - the cell whose drawing op put it there LAST
   (`render(owners=True)`, 256 wx + wy, the builder's `owners.bin`) - is a cell of a `nohide` shape is no
   occluder at any ball position. A cell's drawing is its faces and top, every guard rail keyed at it (137.35.4: a
@@ -302121,8 +302169,8 @@ record a ball there needs, the wall's too. The owner thinks per OCCLUDER: this r
 - **The proofs pass those pixels over** as they pass a `noocclude` cell's positions over (137.53): item 5's
   per-pixel composite (`composite` and `_composite_pose`, `via="pixels"`, skip `c.nohide_px`), item 15's
   COMPLETENESS (`av_proof`) and WRONG-HIDE (`av_wrong`), 137.18.5.4's `clock_vis` and 137.49.9's ramp-plane poses.
-- **Grammar**: whole cells (no `half` or `quarter`), a shape and nothing else, any number of statements; never
-  refused for where it is and never a warning (a drawer the ball cannot get behind costs the route nothing).
+- **Grammar**: whole cells (no `half` or `quarter`), a shape and (since the amendment above) its part words, any
+  number of statements; never refused for where it is and never a warning (a drawer the ball cannot get behind costs the route nothing).
   `noocclude` is unchanged, byte for byte, and both may name one cell.
 - **The check**: `--selfcheck --only nohide` (section `nohide`, `_NOHIDE`): two walls side by side in front of a
   floor, A `nohide`d - the rule's pixels exactly the plain cut's less A's, B's all kept, AV's residual within the
@@ -306179,13 +306227,40 @@ of OCCLUDERS, so the inspector now offers the per-occluder statement first (137.
   they drew in part loses those pixels only with the real cut, which `bbedjob occ` makes in the background as
   for a noocclude edit; a cell taken out of `nohide` has its records come with that cut.
 
+**AMENDED 2026-12-02 (the owner's Dungeon, 137.53.2's amendment): the button writes exactly the PARTS the selected
+records' pixels came from.** It wrote the drawing CELLS, so selecting a face's records nohided the rails keyed at
+the same cells. Now:
+
+- **A record's drawers** (occ.json's `own`) are `[wx, wy, pixels, part]` - the cell AND the part of its drawing
+  (`NHP_*`: 1 faces, 2 top, 3 prop, 4 - 7 a rail on the cell's -x, +x, -y, +y edge), read off the picture's
+  `parts.bin` beside `owners.bin`; occ.json's `nohide` and `nohide_own` are drawers `[wx, wy, part]` too.
+- **The button** (`_nohide_row`) adds exactly the selected records' drawers, multi-select their union: a face's
+  records write `nohide <cells> faces`, a rail's `nohide <cells> rails -x`, a flag's `... prop`. It is named for
+  its first drawer's part, on three lines: **Never hide the ball behind THIS / the wall faces of 32, 30 and 3 more /
+  (nohide 4 cells: faces)** - *the guard rail at 33, 30 (its -x edge)*, *the floor top of ...*, *the pop-up spikes
+  at 22, 19*. *Drawn by* (several selected) lists each cell with its parts.
+- **`Document.set_nohide(add, remove)`** takes drawers (or bare cells: every part) and writes every `nohide` line
+  again at the first one's place, the cells grouped by the SET of their parts: the cells with every part first, as
+  bare `nohide rect` / `tile` lines, then each other set with its words (a cell with faces and a -x rail is
+  `nohide tile 8 6 faces rails -x`). Taking one part out of a cell leaves its others.
+- **The instant view** (137.58.85) derives per drawer: a record every drawer of which is `nohide` now is taken out
+  at once; bases are kept by the drawers they were cut with. **The hatch** is per part: only the pixels whose
+  part the cell's `nohide` names are hatched orange (every pixel of the cell with a picture job older than
+  `parts.bin`); a nohide cell's panel and hover say its parts (*nohide faces rails -x*).
+
 **Checked by** `tests/unit/t_bbedit.py` item 21 (item 16's floor, no Tk: `set_nohide` writes the drawing cells,
 the real cut has no record with a pixel they drew, the derived view no record they alone drew and every pixel of
 the real cut's rule list, fewer shipped) and `xvfb-run -a python3 tools/bbednoocrt.py` part 3b (MILL, the real
 window: a shipped record's drawers nohided through the inspector, gone within a second and provisional with the
 other drawers' records of its cells still shown, no picture job; the background cut lands with no pixel they drew
 in either list, the rule's pixels within the provisional view's and the other drawers' records still cut; Undo
-back at once with no job). `tools/bbedlayout.py` lays out the nohide cell's panel (`ins-nohide`).
+back at once with no job). `tools/bbedlayout.py` lays out the nohide cell's panel (`ins-nohide`). Since
+2026-12-02 item 21 sets the record's DRAWERS (cell and part) and `nohide_parts_check` writes parts on
+`bbcourse._NOHIDE_P` - faces, then a rail merged onto that line (`faces rails -x`), a bare cell, one part taken
+out - and nohides B's faces: the real cut and the derived view keep every rail pixel and no faces' record; and
+`bbednoocrt.py` part 3c picks a shipped record ONE part of a cell drew whose other parts draw occluders too,
+presses the inspector's button, checks the button and the line name the part, and when the cut lands that part's
+pixels are gone and the cell's other parts' exactly as they were.
 
 #### 137.58.91 The builder's jobs make each compile once, and a restart finds them (the owner, 2026-12-02)
 

@@ -1373,7 +1373,7 @@ class Source:
         self.version = None         # SPEC.md 137.22.5.1: `version <n>`, (n, line): the save key's (a course's) or
                                     # the slots' (the pathway's); in no part and no identity
         self.noocc = []             # SPEC.md 137.53: [(frozenset of cells, line)] - `noocclude`'s
-        self.nohide = []            # SPEC.md 137.53.2: [(frozenset of cells, line)] - `nohide`'s (what they DRAW)
+        self.nohide = []            # SPEC.md 137.53.2: [(frozenset of cells, line, mask of the parts: NHP_*)] - `nohide`'s
         self.mbands = None          # SPEC.md 137.52: `masks banded`'s line - a mask table a band (opted into)
         self.fshow = None           # SPEC.md 137.28.6: `fshow`'s line - the SHOW rule on this course (the toggle)
         self.guide = None           # wave 11 (story 11.13): `guide`'s line - a real course, held to the course guide
@@ -4070,14 +4070,27 @@ def _parse_text(text, fname="<course>"):
                 raise CourseError("%s: noocclude takes a shape and nothing else (SPEC.md 137.53)" % where)
             src.noocc.append((frozenset(tiles), ln))
         elif st == "nohide":                        # SPEC.md 137.53.2: cells whose DRAWING never hides the ball
+            nhsay = ("%s: nohide takes a shape of whole cells and then the parts of their drawing it means, each once "
+                     "- faces, top, prop, rails [-x|+x|-y|+y ...] - or none for all of it (SPEC.md 137.53.2)" % where)
             if len(toks) > 1 and toks[1] in (('w', "half"), ('w', "quarter")):
                 raise CourseError("%s: nohide takes whole cells (SPEC.md 137.53.2)" % where)
             if len(toks) < 2:
-                raise CourseError("%s: nohide takes a shape and nothing else (SPEC.md 137.53.2)" % where)
+                raise CourseError(nhsay)
             tiles, _half, i = _shape_h(toks, 1, where, halves=False)
-            if i != len(toks):
-                raise CourseError("%s: nohide takes a shape and nothing else (SPEC.md 137.53.2)" % where)
-            src.nohide.append((frozenset(tiles), ln))
+            nhm = 0                                 # (137.53.2, 2026-12-02: the PARTS - a mask of 1 << NHP_*)
+            while i < len(toks):
+                w_ = dict(NH_WORDS).get(toks[i][1]) if isinstance(toks[i][1], str) else None
+                if w_ is not None and not nhm >> w_ & 1:
+                    nhm, i = nhm | 1 << w_, i + 1
+                elif toks[i][1] == "rails" and not nhm & NHP_RAILS:
+                    i, e_ = i + 1, 0
+                    while i < len(toks) and toks[i][1] in NH_EDGES and not e_ >> (NHP_RAIL + NH_EDGES.index(
+                            toks[i][1])) & 1:
+                        e_, i = e_ | 1 << (NHP_RAIL + NH_EDGES.index(toks[i][1])), i + 1
+                    nhm |= e_ or NHP_RAILS
+                else:
+                    raise CourseError(nhsay)
+            src.nohide.append((frozenset(tiles), ln, nhm or NHP_ALL))
         elif st == "masks":                         # SPEC.md 137.52: a mask table a band, opted into
             if src.mbands is not None or len(toks) != 2 or toks[1] != ('w', "banded"):
                 raise CourseError("%s: masks takes `banded`, once (a mask table a band, SPEC.md 137.52)" % where)
@@ -5857,16 +5870,21 @@ def rail_ops(rails, tiles, ops, x0, _key=0):
     order = sorted(rails, key=lambda k_: (k_[1] == "x", k_[0]))     # (the y edges - a cell's N - first)
     for key in order:
         bases.setdefault(rail_key(key, tiles), set()).add(rail_base(key, tiles))
+    edge = {}                                       # (SPEC.md 137.53.2: each pixel's rail, by its key cell's edge)
     for key in order:
         kc = rail_key(key, tiles)
         pix, top = by.get(kc, ({}, None))
-        pix.update(rail_pix(key, rails[key], tiles, x0, len(bases[kc]) > 1))
+        rp = rail_pix(key, rails[key], tiles, x0, len(bases[kc]) > 1)
+        pix.update(rp)
+        ek = NHP_RAIL + (0 if kc != key[0] else 1) + (2 if key[1] == "y" else 0)    # (the back cell's +x / +y edge,
+        edge.setdefault(kc, {}).update(dict.fromkeys(rp, ek))                       # the front's -x / -y)
         t2 = rail_tops(key, rails[key], tiles)
         by[kc] = (pix, t2 if top is None else max(top, t2))
     rops = []
     for (wx, wy), (pix, top) in by.items():
         mk = (lambda d, tp: lambda y0: (lambda x, y: d[(x, y - y0)], lambda x, y: tp))(pix, 4 * top)
         mk.rail = True                              # (SPEC.md 137.58.87: render(rails=True)'s mask, the rail's op)
+        mk.nhpart, mk.redge = NHP_RAIL, edge[(wx, wy)]
         rops.append(((wx + wy, wx), (_spans_of(pix), "post", wx + wy + _key, mk, False, None, (wx, wy))))
     rops.sort(key=lambda r: r[0])
     out, i = [], 0
@@ -9621,6 +9639,11 @@ class Canvas:
         # wave 3: the tile that drew each pixel last, 256 wx + wy (-1 none),
         # kept only for a course with a windmill (the house check, 137.12.3.3)
         self.obuf = [array("i", [-1]) * w for _ in range(h)] if owners else None
+        # SPEC.md 137.53.2 (2026-12-02 amendment): with owners, WHICH PART of its owner cell's drawing put each pixel
+        # there last (NHP_*: its faces, its top, a prop on it, a guard rail keyed at it by its edge; 0 none), the
+        # part being drawn in `part` - `nohide <shape> <part> ...`'s; None without owners (nothing kept)
+        self.pbuf = [bytearray(w) for _ in range(h)] if owners else None
+        self.part = 0
         # SPEC.md 137.58.87: with render(rails=True), 1 where a GUARD RAIL's op drew the pixel last (rflag: the
         # op being drawn is a rail's), for `art ... behind rails`; None otherwise (nothing kept, nothing spent)
         self.rbuf, self.rflag = None, 0
@@ -9642,6 +9665,7 @@ class Canvas:
         # a RUN at a time (the same pixels as one at a time: an ink and a top are functions of the pixel alone);
         # an ink or a top that carries .run(a, b, y) gives its run's values in one call
         ob = self.obuf
+        pb = self.pbuf
         ink = colour if callable(colour) else None
         crun = getattr(colour, "run", None) if ink is not None else None
         trun = getattr(top, "run", None)
@@ -9663,6 +9687,7 @@ class Canvas:
                         c1 = bytes((colour,))
                     if ob is not None:
                         o1 = array("i", [owner])
+                        p1 = bytes((self.part,))
                 if ink is None:
                     row[a:b] = c1 * n
                 elif crun is not None:
@@ -9677,6 +9702,7 @@ class Canvas:
                     tr[a:b] = v if type(v) is array else array("h", v)
                 if orow is not None:
                     orow[a:b] = o1 * n
+                    pb[y][a:b] = p1 * n
                 if self.rbuf is not None:
                     self.rbuf[y][a:b] = (b"\x01" if self.rflag else b"\x00") * n
                 if self.dbuf is not None:
@@ -10455,6 +10481,7 @@ def water_ops(tiles, ops, arch, x0, guards=None):
                 raise CourseError("line %d: the arch in (%d, %d)'s %s face is not wholly on it (a column at "
                                   "least 2 units deep)" % (t.line, at[0], at[1], DIR_NAMES[side]))
             mk2 = (lambda m: lambda y0: (lambda x, y: BLK, m(y0)))(mk)
+            mk2.nhpart = NHP_FACES                  # (SPEC.md 137.53.2: the arch is in the face)
             out.insert(k + 1, (_spans_of(pix), "post", s1 - (0 if _WATER_S0 else 1), mk2, False, t, own))
             pix_[(at, side)] = pix
             if guards and (at, side) in guards:     # SPEC.md 137.35.10: the rail along the face's top
@@ -10462,6 +10489,8 @@ def water_ops(tiles, ops, arch, x0, guards=None):
                 g = arch_guard_tile(t, at, side, guards[(at, side)])
                 gp = guard_pix(g, ex[0], ex[1], x0)
                 mk3 = (lambda d, top: lambda y0: (lambda x, y: d[(x, y - y0)], lambda x, y: top))(gp, 4 * g.z0)
+                dv = (at[0] - ex[0], at[1] - ex[1])     # (SPEC.md 137.53.2: a rail on ex's edge toward the column)
+                mk3.nhpart = NHP_RAIL + {(-1, 0): 0, (1, 0): 1, (0, -1): 2, (0, 1): 3}[dv]
                 j = max(i for i, o in enumerate(out) if o[6] == at)     # (after ALL of the column's art: its
                 out.insert(j + 1, (_spans_of(gp), "post", ex[0] + ex[1], mk3, False, g, ex))  # top's rings too)
     return out, pix_
@@ -10516,14 +10545,18 @@ def render(tiles, ops, x0, y0, w, h, owners=False, rails=False, depth=False):
         own = 256 * wx + wy
         cv.lwhich = which
         cv.dop = i_op + 1
+        if cv.pbuf is not None:                     # (SPEC.md 137.53.2: which part of its cell's drawing, owners only)
+            cv.part = _nh_part(which, mk)
         if rails:
             cv.rflag = 1 if which == "post" and getattr(mk, "rail", False) else 0
         if which in ("paint", "tline"):             # wave 3: a mark on what is drawn (137.24.6.1: a TB edge line)
             ink = mk(y0)
+            pp = cv.part if cv.pbuf is not None and getattr(mk, "nhpart", 0) else 0  # (137.53.2: a PROP's mark)
             for y, runs in sp.items():
                 row = cv.rows[y]
                 rb = cv.rbuf[y] if rails else None
                 db = cv.dbuf[y] if depth else None
+                pr = cv.pbuf[y] if pp else None
                 for a, b in runs:
                     for x in range(a, b):
                         c = ink(x, y)
@@ -10533,10 +10566,15 @@ def render(tiles, ops, x0, y0, w, h, owners=False, rails=False, depth=False):
                                 rb[x] = 0
                             if db is not None:
                                 db[x] = i_op + 1
+                            if pr is not None:
+                                pr[x] = pp
             continue
         if which == "post":                         # wave 3: a post, geometry
             ink, top = mk(y0)
             cv.fill(sp, ink, s, top, own)
+            if cv.pbuf is not None and getattr(mk, "redge", None):     # (137.53.2: each rail's pixels by its edge)
+                for (x, y), k in mk.redge.items():
+                    cv.pbuf[y + y0][x] = k
             continue
         if which == "facet":                        # SPEC.md 137.28.6: a FIELD top's facet, its ink in `left`
             cv.fill(sp, left.bind(y0), s, mk(y0), own)
@@ -11107,6 +11145,7 @@ def prop_ops(tiles, ops, props, x0):
     slabs = {k for k, t in tiles.items() if t is not tv[k]}     # and is drawn after the slab's op, not the floor's)
 
     def add(owner, which, op, pipe=False):
+        op[3].nhpart = NHP_PROP                     # (SPEC.md 137.53.2: a prop's part of its cell's drawing)
         after.setdefault((owner, which, pipe and owner in slabs), []).append(op)
     for p in props:
         if p["kind"] in (PK_TUBE, PK_WINDMILL):
@@ -13523,17 +13562,70 @@ def feet_real(reach, tiles, x0, dyn=None):
     return out
 
 
-def nohide_px(cv, cells):
-    """SPEC.md 137.53.2: the pixels of CV (rendered with its owners) drawn last by a cell of CELLS - a `nohide`
-    shape's: its faces and top, the guard rails keyed at it, a prop at it - which no occluder record lays back over
-    the ball (frozenset; empty for no cells)"""
-    if not cells:
+# SPEC.md 137.53.2 (amended 2026-12-02): the PARTS of a cell's drawing, render(owners=True)'s pbuf codes - its faces,
+# its top, a prop's art on it (a turntable's platter, a see-saw's post and an archway's lintel too), and a guard rail
+# KEYED at it (137.35.4) on its -x, +x, -y or +y edge.  A `nohide` statement's parts are a mask of 1 << code
+NHP_FACES, NHP_TOP, NHP_PROP, NHP_RAIL = 1, 2, 3, 4
+NH_EDGES = ("-x", "+x", "-y", "+y")             # (NHP_RAIL + the index: the rail's edge of the cell it is keyed at)
+NHP_RAILS = 0xF << NHP_RAIL
+NHP_ALL = (1 << NHP_FACES) | (1 << NHP_TOP) | (1 << NHP_PROP) | NHP_RAILS     # (no part word: everything)
+NH_WORDS = (("faces", NHP_FACES), ("top", NHP_TOP), ("prop", NHP_PROP))
+
+
+def nh_part_name(k):
+    """a pbuf part code in the course's words: faces, top, prop, rail -x ..."""
+    return dict((v, w) for w, v in NH_WORDS).get(k) or ("rail " + NH_EDGES[k - NHP_RAIL] if NHP_RAIL <= k < NHP_RAIL + 4
+                                                        else "nothing")
+
+
+def nh_words(m):
+    """a `nohide` mask M -> its part words as a statement writes them ("" for every part: the bare statement)"""
+    if m & NHP_ALL == NHP_ALL:
+        return ""
+    w = [w_ for w_, k in NH_WORDS if m >> k & 1]
+    if m & NHP_RAILS:
+        w.append("rails" + ("" if m & NHP_RAILS == NHP_RAILS else "".join(
+            " " + e for i, e in enumerate(NH_EDGES) if m >> (NHP_RAIL + i) & 1)))
+    return " ".join(w)
+
+
+def nh_drawers(nh):
+    """{256 wx + wy: mask} (the compile's `nohide`) -> frozenset of DRAWERS (wx, wy, part code)"""
+    return frozenset((o >> 8, o & 255, k) for o, m in nh.items() for k in range(1, 8) if m >> k & 1)
+
+
+def nh_src_drawers(src):
+    """the drawers (wx, wy, part code) a course's `nohide` statements name (src.nohide: (cells, line, mask))"""
+    return frozenset((x, y, k) for cs, _l, m in getattr(src, "nohide", None) or () for x, y in cs
+                     for k in range(1, 8) if m >> k & 1)
+
+
+def _nh_part(which, mk):
+    """the part of its cell's drawing an op of render's draws (Canvas.pbuf): a face, a post's own (a rail's by its
+    edge, else a prop's), a mark's (a prop's: `nhpart`), else its top"""
+    if which in ("sw", "se", "front"):
+        return NHP_FACES
+    if which == "post":
+        return getattr(mk, "nhpart", NHP_PROP)
+    if which in ("paint", "tline"):
+        return getattr(mk, "nhpart", 0)
+    return NHP_TOP
+
+
+def nohide_px(cv, nh):
+    """SPEC.md 137.53.2: the pixels of CV (rendered with its owners) drawn last by a PART of a `nohide` cell's
+    drawing the statement names - NH {256 wx + wy: mask of NHP_* codes}; NHP_ALL is the whole drawing: its faces and
+    top, the guard rails keyed at it, a prop at it - which no occluder record lays back over the ball (frozenset;
+    empty for none)"""
+    if not nh:
         return frozenset()
-    own = {256 * wx + wy for wx, wy in cells}
     out = set()
+    pb = cv.pbuf
     for y, row in enumerate(cv.obuf):
+        prow = pb[y]
         for x, o in enumerate(row):
-            if o in own:
+            m = nh.get(o)
+            if m is not None and (m == NHP_ALL or m >> prow[x] & 1):
                 out.add((x, y))
     return frozenset(out)
 
@@ -16779,8 +16871,13 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     rcut = [rc for rc in reach if (rc.wx, rc.wy) not in noocc] if noocc else reach
     # SPEC.md 137.53.2: `nohide` - the cells whose DRAWING never hides the ball: a pixel one of them drew last is
     # no occluder at any position (the rule's cut, AV's residual, every pose's), every other drawer's still is.
-    # _hack nonohide: the statement ignored (--selfcheck's red arm)
-    nohide = frozenset(c_ for cs_, _l in src.nohide for c_ in cs_) if not hack.get("nonohide") else frozenset()
+    # _hack nonohide: the statement ignored (--selfcheck's red arm); 2026-12-02: only the PARTS of each cell's
+    # drawing its statement names ({256 wx + wy: mask}; _hack nhwhole: the parts ignored, every part - the red arm)
+    nohide = {}
+    for cs_, _l, m_ in (src.nohide if not hack.get("nonohide") else ()):
+        for c_ in cs_:
+            k_ = 256 * c_[0] + c_[1]
+            nohide[k_] = nohide.get(k_, 0) | (NHP_ALL if hack.get("nhwhole") else m_)
     nhpx = nohide_px(cv, nohide) if cutocc else frozenset()
     raw, occpix = _occluders(cv, rcut, x0, y0, cols, brows, tiles, hack.get("focc"), hack.get("fraise", 0),
                              fshow, hack.get("flift", CLIMB), dyn, skip=nhpx) if cutocc else ([], {})
@@ -17328,7 +17425,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.rule_raw, c.rule_records, c.rule_occpix, c.rule_by_block = rule
     c.av, c.av_rcs = av_on, av_rcs
     c.noocc = noocc                                 # SPEC.md 137.53: the proofs pass these cells over
-    c.nohide, c.nohide_px = nohide, nhpx            # SPEC.md 137.53.2: ...and these pixels
+    c.nohide, c.nohide_px = nh_drawers(nohide), nhpx    # SPEC.md 137.53.2: ...and these pixels (the drawers)
     c.nooc_idle = nooc_idle                         # SPEC.md 137.53.1: {cell: why} it does nothing at, or None
     c.cutdyn = dyn if cutocc else None              # (the cutter's DYN: the builder's occluder view, 137.58.32)
     c.raw, c.queries = raw, q
@@ -32206,8 +32303,18 @@ def owners_canvas(c):
     the cell whose drawing put it there last, -1 none): render(owners=True)
     over the very ops the picture was drawn with"""
     if getattr(c, "_obuf", None) is None:
-        c._obuf = render(c.tiles, c.ops, c.x0, c.y0, c.width, c.lines, owners=True).obuf
+        cv = render(c.tiles, c.ops, c.x0, c.y0, c.width, c.lines, owners=True)
+        c._obuf, c._pbuf = cv.obuf, cv.pbuf
     return c._obuf
+
+
+def parts_canvas(c):
+    """SPEC.md 137.53.2: owners_canvas's PARTS - which part of its owner cell's drawing put each pixel there last
+    (NHP_*: faces, top, prop, a rail by its edge; 0 none), rows of bytes"""
+    if getattr(c, "_pbuf", None) is None or getattr(c, "_obuf", None) is None:
+        c._obuf = None
+        owners_canvas(c)
+    return c._pbuf
 
 
 def _own_name(o):
@@ -32631,7 +32738,7 @@ def blend_check(c):
         pairs = blend_pairs(c)
     finally:
         if had is None:
-            c._obuf = None                          # (not pickled into the compile cache with the course)
+            c._obuf = c._pbuf = None                # (not pickled into the compile cache with the course)
     out = []
     zb = getattr(c.src, "zbase", 0) or 0
     for pr in pairs:
@@ -41761,6 +41868,10 @@ _RAMPPLANE = ('course P "p"\nwidth 96\norigin 384\nfloor rect 6 6 12 9 flat 12\n
 _NOHIDE = ('course NH "nohide"\nwidth 64\nball rubber\nfloor rect 3 3 13 8 flat 4\nwall rect 7 6 8 8 flat 20\n'
            'wall rect 8 6 10 8 flat 20\nstart 4 4\ngoal rect 12 3 13 5 flat 4\nway 4 4\nway 12 4\n')
 _NOHIDE_A = frozenset({(7, 6), (7, 7)})
+# ...and its PARTS (137.53.2, 2026-12-02: the owner's Dungeon - a face's records and a guard rail's of ONE cell): A a
+# floor 1 unit over B, railed on its +x edge, so the rail is keyed at B's (8, 6) - (8, 7) (a LOWER wall across,
+# 137.35.1) on their -x edge, and B's cells draw faces, a top and that rail
+_NOHIDE_P = _NOHIDE.replace("wall rect 7 6 8 8 flat 20", "floor rect 7 6 8 8 flat 24") + "guard rect 7 6 8 8 side +x\n"
 
 
 def _nohide_items(c):
@@ -41852,6 +41963,55 @@ def _sc_nohide(X, res):
             pass
     res.append(("7 nohide: `nohide half ...`, a shape with a word after it and no shape are refused%s" % (
         " -- taken: %s" % bad if bad else ""), not bad))
+    _sc_nohide_parts(res)
+
+
+def _sc_nohide_parts(res):
+    """--selfcheck section `nohide`, its PARTS (SPEC.md 137.53.2, 2026-12-02): two parts of ONE cell's drawing -
+    wall B's faces and the guard rail keyed at it (_NOHIDE_P) - one `nohide`d, the other kept; the proofs over it;
+    the part words' grammar; and the red arm, the parts ignored (_hack nhwhole: the owner's bug back)"""
+    c0 = compile_course(_NOHIDE_P, "<nohide>")
+    ob, pb = owners_canvas(c0), parts_canvas(c0)
+    kb = {256 * 8 + 6, 256 * 8 + 7}
+    pix0 = set(c0.rule_occpix)
+    by = {}
+    for (x, y) in pix0:
+        if ob[y][x] in kb:
+            by.setdefault(pb[y][x], set()).add((x, y))
+    fpx, rpx, tpx = by.get(NHP_FACES, set()), by.get(NHP_RAIL, set()), by.get(NHP_TOP, set())
+    cf = compile_course(_NOHIDE_P + "nohide rect 8 6 9 8 faces\n", "<nohide>")
+    cr = compile_course(_NOHIDE_P + "nohide rect 8 6 9 8 rails -x\n", "<nohide>")
+    pf, pr = set(cf.rule_occpix), set(cr.rule_occpix)
+    res.append(("5 nohide parts (137.53.2): wall B's (8, 6) - (8, 7) draw %d face, %d top and %d guard-rail (its -x edge) "
+                "occluder pixels; `nohide ... faces` cuts exactly the faces' (%d -> %d px), every rail pixel kept; "
+                "`nohide ... rails -x` exactly the rail's (-> %d px), every face pixel kept" % (
+                    len(fpx), len(tpx), len(rpx), len(pix0), len(pf), len(pr)),
+                bool(fpx) and bool(rpx) and pf == pix0 - fpx and pr == pix0 - rpx and rpx <= pf and fpx <= pr))
+    tried, mism, av = _nohide_items(cf)
+    res.append(("5 nohide parts: item 5's composite with B's faces passed over and its rail's kept (%d positions, %d "
+                "differ)%s" % (tried, mism, "; item 15's COMPLETENESS %d cases, %d missed, WRONG-HIDE %.4f%%" % (
+                    av[0], len(av[1]), 100 * av[2]) if av else " (AV off)"),
+                tried > 0 and mism == 0 and (av is None or (av[0] > 0 and not av[1] and av[2] <= OCC_WRONG_MAX))))
+    rw = compile_course(_NOHIDE_P + "nohide rect 8 6 9 8 faces\n", "<nohide>", _hack={"nhwhole": True})
+    lost = rpx - set(rw.rule_occpix)
+    res.append(("5 nohide parts negative control: the parts ignored (nhwhole) - `faces` taken as the whole cell - "
+                "cuts %d of the rail's %d pixels with the faces' (the owner's Dungeon, 2026-12-02)" % (len(lost), len(rpx)),
+                lost == rpx and bool(rpx)))
+    bad, ok = [], []
+    for t_ in ("nohide rect 8 6 9 8 faces faces", "nohide rect 8 6 9 8 -x", "nohide rect 8 6 9 8 rails rails",
+               "nohide rect 8 6 9 8 rails -x -x", "nohide rect 8 6 9 8 face"):
+        try:
+            compile_course(_NOHIDE_P + t_ + "\n", "<nohide>")
+            bad.append(t_)
+        except CourseError:
+            pass
+    src = parse(_NOHIDE_P + "nohide rect 8 6 9 8 top prop rails +y -x faces\nnohide tile 9 6\n", "<nohide>")
+    ms = [m for _c, _l, m in src.nohide]
+    if ms != [NHP_ALL ^ (1 << (NHP_RAIL + 1)) ^ (1 << (NHP_RAIL + 2)), NHP_ALL]:
+        ok.append(ms)
+    res.append(("7 nohide parts: a part word twice, an edge with no `rails`, `rails` twice, an edge twice and an "
+                "unknown word refused; `top prop rails +y -x faces` read as written and a bare shape as every part%s"
+                % ((" -- taken: %s" % bad if bad else "") + (" -- read %r" % ok if ok else "")), not bad and not ok))
 
 
 def _rampplane_poses(c):
