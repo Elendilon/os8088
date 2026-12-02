@@ -36,12 +36,12 @@ index c5e29f9..06e8582 100644
 +**No cell is kept from the window before.** Until this pass `bz_win9i`
 +moved six cells inside `bz_nbr` and read three when the centre moved one
 +cell (the 2026-11-15 pass), and a course with GUARD RAILS could not use it
-+(137.35.1: a cell a refill walled must not move into the next window), so
++(141.35.1: a cell a refill walled must not move into the next window), so
 +every shipped course with rails - all eight - refilled through the old
 +`bz_fill`, 4.4k clocks of its own. `bz_win9i` is now the step's entry to the
 +same whole refill (it keeps `ES` and nothing else; `bz_win9f` keeps every
-+register but `AX`). A CELL hook that writes its cells both ways (137.12.3.7
-+T11, 137.36 - 137.44) is still right and none may rely on a kept cell: the
++register but `AX`). A CELL hook that writes its cells both ways (141.12.3.7
++T11, 141.36 - 141.44) is still right and none may rely on a kept cell: the
 +window is the grid's cells, then the hooks', then the rails'. The model's
 +`_fill` is the same rule, so the guest's window is the model's at every
 +refill on every course.
@@ -58,7 +58,7 @@ index c5e29f9..06e8582 100644
 +the refill was the six-and-three: ARCHES, TILT, TURNTABLE, WATER, SPIKES,
 +GATE, GLASS).
 +
- #### 137.13.9 The tidy items
+ #### 141.13.9 The tidy items
  
  - **`bbcourse.Heavy`** mirrors the guest's contact choice as this round
 diff --git a/apps/bonanza/bzphys.inc b/apps/bonanza/bzphys.inc
@@ -67,7 +67,7 @@ index ff7bcd5..f6cf818 100644
 +++ b/apps/bonanza/bzphys.inc
 @@ -55,7 +55,7 @@
  ;   bz_ps       byte   bit 0 bz_wol not empty, bit 1 in a tube, bit 2 carried,
- ;                      bit 3 a SPLIT cell in the window (SPEC.md 137.24.7.6, D3)
+ ;                      bit 3 a SPLIT cell in the window (SPEC.md 141.24.7.6, D3)
  ;   bz_wol      19 bytes the window's OBS cells: a count, then (cell 0 - 8,
 -;                      prop index) pairs in bz_wrt's order (bytes past the
 +;                      prop index) pairs in bz_wotab's order (bytes past the
@@ -88,7 +88,7 @@ index ff7bcd5..f6cf818 100644
  VAR bz_ky,4                     ; projection's constants (bz_crshdr)
  VAR bz_nbr,36
 @@ -420,7 +414,7 @@ bz_pinit:
-     mov al, [bz_fhk]            ; SPEC.md 137.35.1: bz_fhk bit 7 (no family's)
+     mov al, [bz_fhk]            ; SPEC.md 141.35.1: bz_fhk bit 7 (no family's)
      and al, 7fh                 ; the course's GUARD RAILS, GF_EDGE: every
      test ah, BZ_GF_EDGE         ; refill walls the railed edges (bz_wedge)
 -    jz .wf3                     ; and is a whole one (bz_win9i)
@@ -99,9 +99,9 @@ index ff7bcd5..f6cf818 100644
 @@ -1359,7 +1353,7 @@ bz_step:
      mov al, [bz_pokd]           ; window round the ball's cell, whatever it was,
      mov word [bz_pokd], 0       ; and the drag's remainders zeroed after it
-     push ax                     ; (bbcourse.Physics.poke, 137.16.3.1) - or a
--    call bz_win9f               ; family's REFILL REQUEST (bz_fref, 137.25.6.3):
-+    call bz_win9i               ; family's REFILL REQUEST (bz_fref, 137.25.6.3):
+     push ax                     ; (bbcourse.Physics.poke, 141.16.3.1) - or a
+-    call bz_win9f               ; family's REFILL REQUEST (bz_fref, 141.25.6.3):
++    call bz_win9i               ; family's REFILL REQUEST (bz_fref, 141.25.6.3):
      pop ax                      ; the refill alone
      or al, al
      jz .fref
@@ -180,7 +180,7 @@ index ff7bcd5..f6cf818 100644
 -; the least); bz_fr, bz_fka and bz_fdp, bz_fill's scratch, are not written.
 -; ES = the course.  -> AX = bz_nwin.  Preserves ES and nothing else (bz_step's
 -; three refills keep no register over it).
-+; THE WINDOW'S REFILL (SPEC.md 137.10.7.1, 137.13.8).  bz_win9f - the window
++; THE WINDOW'S REFILL (SPEC.md 141.10.7.1, 141.13.8).  bz_win9f - the window
 +; round the ball's cell (wx, wy = the integer gu >> 4), refilled: preserves
 +; all but AX and the flags.  bz_win9i - the same for the step's own refills
 +; (its cell change, a post's push, the fallback's undo, a poke's or a family's
@@ -191,7 +191,7 @@ index ff7bcd5..f6cf818 100644
 +; the rails, the centre's slopes and surface, bz_wol).  -> AX = bz_nwin.
 +; ES = the course.
 +;
-+; The nine cells are FIVE grid rows (137.10.4.3), R - 2 .. R + 2 with R the
++; The nine cells are FIVE grid rows (141.10.4.3), R - 2 .. R + 2 with R the
 +; centre's, each a run of 1, 2, 3, 2, 1 cells consecutive in k.  With
 +; A = wx - wy - AMIN, K = A >> 1 the centre's k and P = A AND 1 (AMIN even):
 +;     R - 2: NW at K            R - 1: W, N from K - 1 + P
@@ -202,18 +202,18 @@ index ff7bcd5..f6cf818 100644
 +; the course and ES ours, two MOVSW a cell; any other cell by cell in
 +; bz_nbr's order, each tested against the grid (.rim).
 +;
-+; EVERY refill is a WHOLE one (SPEC.md 137.13.8): the window is the grid's
++; EVERY refill is a WHOLE one (SPEC.md 141.13.8): the window is the grid's
 +; nine cells, then what the CELL hooks and the rails write over them - never
 +; a cell kept from the window before.  (Until 2026-11-28 a one-cell move kept
 +; six cells and read three, which a course with rails could not use: a cell
-+; a refill walled must not move into the next window, 137.35.1.)
++; a refill walled must not move into the next window, 141.35.1.)
  ; -----------------------------------------------------------------------------
  %if BZ_FH_EDGE != 80h
-- %error "bz_win9i and bz_wtail test bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 137.35.1)"
-+ %error "bz_wtail tests bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 137.35.1)"
+- %error "bz_win9i and bz_wtail test bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 141.35.1)"
++ %error "bz_wtail tests bz_fhk bit 7 as BZ_FH_EDGE (SPEC.md 141.35.1)"
  %endif
 -bz_win9i:
--    test byte [bz_fhk], 80h     ; (BZ_FH_EDGE) SPEC.md 137.35.1: a course with
+-    test byte [bz_fhk], 80h     ; (BZ_FH_EDGE) SPEC.md 141.35.1: a course with
 -    jz .i0                      ; GUARD RAILS refills WHOLE - a cell a refill
 -    jmp bz_win9f                ; walled is never moved into the next window
 -.i0:
@@ -417,7 +417,7 @@ index ff7bcd5..f6cf818 100644
      mov dx, bx
      shl dx, cl
      mov [bz_wgy], dx
--    ; The nine cells are FIVE grid rows (137.10.4.3): s - 2 .. s + 2, each a
+-    ; The nine cells are FIVE grid rows (141.10.4.3): s - 2 .. s + 2, each a
 -    ; run of 1, 2, 3, 2, 1 cells consecutive in k - so one ROWTAB read a row
 -    ; (bz_wrt is the rows: the first cell's k against the centre's, the run,
 -    ; the window cells).  A row or a k outside the grid is OPEN.
@@ -619,7 +619,7 @@ index ff7bcd5..f6cf818 100644
 +; are), the centre's surface, bz_wol and bz_ps.  -> AX = bz_nwin.
  ; Clobbers BX, CX, DX, SI, DI.
  bz_wtail:
-     test byte [bz_fhk], BZ_FH_CELL | BZ_FH_ENTER | BZ_FH_EDGE ; wave 9 (137.25.6.3):
+     test byte [bz_fhk], BZ_FH_CELL | BZ_FH_ENTER | BZ_FH_EDGE ; wave 9 (141.25.6.3):
 @@ -4985,22 +4871,11 @@ bz_surfset:
      mov cl, 3
      jmp bz_ramp
@@ -637,7 +637,7 @@ index ff7bcd5..f6cf818 100644
 -
  ; -----------------------------------------------------------------------------
  ; bz_place - the ball on bz_safe's centre (16 wx + 8, 16 wy + 8) on its floor,
- ; at rest and grounded, the window filled round it (137.10.7.1, step 7).
+ ; at rest and grounded, the window filled round it (141.10.7.1, step 7).
  ; bz_placeat: on the cell AL = wx, AH = wy (wave 4's flag respawn).  ES =
 -; the course.  Clobbers AX, BX, CX, DX, SI.
 +; the course.  Clobbers AX, BX, CX, DX, SI, BP.

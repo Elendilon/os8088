@@ -468,7 +468,7 @@ life, and report while it is in flight.
 
 ### BONANZA's host checks: what a change owes, and what each costs
 
-Bounce Bonanza (SPEC.md 137) has five HOST checks beside its soak rows, and
+Bounce Bonanza (SPEC.md 141) has five HOST checks beside its soak rows, and
 for a while every merge and every fix ran all five in a row (the owner,
 2026-11-16: *"when every action invokes another action that takes this long
 it slows everything to a crawl"*). Two things changed, and neither weakened
@@ -516,7 +516,7 @@ section's two items), and the built art and `BONANZA.O88` are byte-identical.
   `bonanza_phys.py --check`'s two unicorn halves beside its replay proofs;
   the red arms' assemblies are threads over nasm. The courses' compiles
   inside `compile_all` (and the kit's) are jobs on the WORKER POOL
-  (`tools/bbpool.py`, SPEC.md 137.58.94): processes SPAWNED once a process -
+  (`tools/bbpool.py`, SPEC.md 141.58.94): processes SPAWNED once a process -
   the start method Windows has, so the owner's builder gets them too - each
   brought into the parent's module state by value before its job. A child
   or a job sees exactly the state the sequential run would have, and its
@@ -524,7 +524,7 @@ section's two items), and the built art and `BONANZA.O88` are byte-identical.
   sequential one, line for line** - diffed, not assumed. Under a soak's own
   parallel lanes, `BB_JOBS=1`.
 - **NO TRAP and the autopilot's route search compute ahead on the pool**
-  (`_TrapPar`, `_tryseq`, SPEC.md 137.58.94): each asks for its work in a
+  (`_TrapPar`, `_tryseq`, SPEC.md 141.58.94): each asks for its work in a
   fixed order and each piece is a pure function, so the pool's workers
   compute what the loop is about to ask for and the loop reads it in its
   own order, unchanged - its budget, its counts and its first success are

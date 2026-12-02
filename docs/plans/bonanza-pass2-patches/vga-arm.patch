@@ -4,7 +4,7 @@ Date: Sun, 29 Nov 2026 01:29:56 +0000
 Subject: [PATCH] BONANZA VGA part: one map mask a line in the box writer,
  MOVSB rows and columns, the blit's whole-sprite path
 
-Pure speed, the card's bytes unchanged (SPEC.md 137.46.15). MEASURED on MartyPC's
+Pure speed, the card's bytes unchanged (SPEC.md 141.46.15). MEASURED on MartyPC's
 os8088_xt_vga, KEEP's route demo through R, clocks a call, base 3ab8de3 to this:
   BZV_BOXW 5,181 -> 4,280   BZV_BLIT 4,953 -> 4,634
   BZV_ROW  5,935 -> 5,368   BZV_COL 23,274 -> 16,079
@@ -28,7 +28,7 @@ index e023a88..aa0b268 100644
  back up each frame out-ran (MILL's demo: held at 3 - 4, then clamped 3 to 0
  at the edge). Last frame's step met the cap, so it falls at most one a frame.
  
-+#### 137.46.15 The speed pass (2026-11-28): the part's writers
++#### 141.46.15 The speed pass (2026-11-28): the part's writers
 +
 +Pure speed changes in `BZVGA.BIN`: the card's bytes, the box buffer and every register a vector keeps are
 +the base's (checked old against new under unicorn on a planar model of the card: the four planes, the map
@@ -44,9 +44,9 @@ index e023a88..aa0b268 100644
 +The frame on KEEP's demo: busy mean 95.3k to 92.2k clocks, rows 6,464 to 5,337 and box write 6,609 to 5,622
 +a frame (a late frame's rows 13,601 to 11,000, its box write 10,393 to 8,395). The part 5,457 to 5,607 bytes (+150).
 +
- ### 137.47 THE LOOK and cast shadows (the owner, 2026-11-18; on `bb-depthcue`)
+ ### 141.47 THE LOOK and cast shadows (the owner, 2026-11-18; on `bb-depthcue`)
  
- *THE LOOK (137.47.2, 137.47.3) is how every course is drawn - the owner played it and made it the default,
+ *THE LOOK (141.47.2, 141.47.3) is how every course is drawn - the owner played it and made it the default,
 diff --git a/apps/bonanza/bzgame.inc b/apps/bonanza/bzgame.inc
 index 0873b74..ce5dcf9 100644
 --- a/apps/bonanza/bzgame.inc
@@ -56,10 +56,10 @@ index 0873b74..ce5dcf9 100644
  VAR bz_vcpal,2                  ; bz_cpals' offset, and bz_spr0's (the sparkles'
  VAR bz_vspr0,2                  ; CGA table): set by bz_vprep for the part
 +VAR bz_vck,12                   ; BZV_BLIT's last three offsets into the ball part and
-+                                ; each one's place in a converted copy (137.46.15):
++                                ; each one's place in a converted copy (141.46.15):
 +                                ; the shadow's mask, the ball's mask, the frame's
 +                                ; distance - a key word, then its value
- %ifdef BZDEV                    ; (the instruments: a BZDEV build's, SPEC.md 137.26.6.1)
+ %ifdef BZDEV                    ; (the instruments: a BZDEV build's, SPEC.md 141.26.6.1)
  VAR bz_res,1
  VAR bz_meas,1
 diff --git a/apps/bonanza/bzvga.asm b/apps/bonanza/bzvga.asm
@@ -94,7 +94,7 @@ index 83b0cc8..1d3e81d 100644
      jmp .out
  ; the body: cell k's map entry at [BX + 2 k], its line's byte at the entry +
 -; BP (DS: BP alone would address SS), to ES:DI ascending
-+; BP, to ES:DI ascending - a MOVSB (the speed pass, 137.46.15: 18 clocks where
++; BP, to ES:DI ascending - a MOVSB (the speed pass, 141.46.15: 18 clocks where
 +; the load through DS:BP+SI and the STOSB were 29)
  %if BZV_W != 42
   %error "the row body below is 42 cells: BZV_W's"
@@ -281,15 +281,15 @@ index 83b0cc8..1d3e81d 100644
  .rtab:
 @@ -595,104 +443,102 @@ bzv_row:
  ; BZV_COL - the entering column [bz_ccol], every line of the NEW window
- ; ([bz_R0n] on, BZV_H of them), before the start address (137.46.4 rule 1):
+ ; ([bz_R0n] on, BZV_H of them), before the start address (141.46.4 rule 1):
  ; the gutter's cells, off the glass.  A plane at a time, a block's lines from
 -; one map entry, its eight UNROLLED (displacements, no per-line test: 44.6k
--; clocks a column looped, 137.46.12).  Preserves nothing (DS, ES the
+-; clocks a column looped, 141.46.12).  Preserves nothing (DS, ES the
 -; package's again).
 +; one map entry, its eight UNROLLED and entered at the first block's line (no
-+; per-line test: 44.6k clocks a column looped, 137.46.12) - each a MOVSB, the
++; per-line test: 44.6k clocks a column looped, 141.46.12) - each a MOVSB, the
 +; other plane's byte stepped over and the card's line added (the speed pass,
-+; 137.46.15: 29 clocks a line where a load and a store by displacement were
++; 141.46.15: 29 clocks a line where a load and a store by displacement were
 +; 38).  Preserves nothing (DS, ES the package's again).
  ; =============================================================================
 +BZV_CKB     equ 4               ; a line's bytes in the chain below
@@ -329,7 +329,7 @@ index 83b0cc8..1d3e81d 100644
 -    mov bp, [bz_rowb]           ; BP = a block row's map bytes
 +    add bx, si                  ; BX = its map entry
 +    mov cx, dx                  ; CX = the blocks, (j + H + 7) / 8: the last
-+    add cx, BZV_H + 7           ; whole (137.46.12: at most 7 lines past the
++    add cx, BZV_H + 7           ; whole (141.46.12: at most 7 lines past the
 +    shr cx, 1                   ; window's foot, off the glass, rewritten
 +    shr cx, 1                   ; when they enter as rows)
 +    shr cx, 1
@@ -365,7 +365,7 @@ index 83b0cc8..1d3e81d 100644
 -    mul ah
 -    sub di, ax
 -    mov cl, dl                  ; CX = the blocks, (j + H + 7) / 8: the last
--    xor ch, ch                  ; whole (137.46.12: at most 7 lines past the
+-    xor ch, ch                  ; whole (141.46.12: at most 7 lines past the
 -    add cx, BZV_H + 7           ; window's foot, off the glass, rewritten
 -    shr cx, 1                   ; when they enter as rows)
 -    shr cx, 1
@@ -447,15 +447,15 @@ index 83b0cc8..1d3e81d 100644
  ; =============================================================================
  ; BZV_BOXW - box SI (a descriptor: +0 x0 world column, +2 y0 world line, +4 w
 @@ -700,36 +546,55 @@ bzv_col:
- ; time in raster order (137.46.4 rule 5): each line's even bytes to plane 0,
- ; its odd to plane 1 - no conversion (137.46.5).  A later box overlapping an
+ ; time in raster order (141.46.4 rule 5): each line's even bytes to plane 0,
+ ; its odd to plane 1 - no conversion (141.46.5).  A later box overlapping an
  ; earlier one writes the same bytes again (the CGA's band skip is a saving,
 -; not a rule).  ONE BODY A WIDTH (1 - 4 words), unrolled: per line the map
 -; mask twice and a `movsb` / `inc si` a byte, the buffer's and the card's
 -; steps folded into four adds (V1's measure: 785 clocks a line looped, the
 -; bar 500).  All kept.
 +; not a rule).  ONE BODY A WIDTH (1 - 4 words), unrolled, and ONE MAP MASK A
-+; LINE (the speed pass, 137.46.15): the sequencer's index is set to the map
++; LINE (the speed pass, 141.46.15): the sequencer's index is set to the map
 +; mask once a box and each change is a byte to 3C5h.  The lines go in pairs:
 +; the first plane 0 left to right, then plane 1 right to left (DF set); the
 +; second plane 1 right to left - no change of plane or direction between the
@@ -589,7 +589,7 @@ index 83b0cc8..1d3e81d 100644
 -    mov [bz_blm], di
      mov bp, bx                  ; BP = the flags' and the distance
 +    ; THE WHOLE SPRITE INSIDE THE BOX, from the converted copy - what a ball's
-+    ; own box holds (the speed pass, 137.46.15; the CGA's own fast path,
++    ; own box holds (the speed pass, 141.46.15; the CGA's own fast path,
 +    ; bz_blit): four compares and the destination, no bss - where the clip
 +    ; below stores and reloads imin, kmin and the row's words for a sprite
 +    ; that has none to clip.  Anything else falls to the clip with AX, DX, DI

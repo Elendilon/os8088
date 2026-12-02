@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.86: TEST ROLL'S FULL COMPILE IS THE BUILDER'S CHECK'S - the course builder's full check
+"""SPEC.md 141.58.86: TEST ROLL'S FULL COMPILE IS THE BUILDER'S CHECK'S - the course builder's full check
 (`bbedjob.py check`, run after every edit) and Test Roll's full compile (`bbplay.py --job full`) of the same
 text and name are one compile-cache entry, so Test Roll after a check comes out of build/bbcache/ instead of
 compiling again.  Headless (no Tk): the two jobs run as processes with the command lines the builder gives them
@@ -15,8 +15,8 @@ compiling again.  Headless (no Tk): the two jobs run as processes with the comma
 
 --quick leaves out the --trap arm (NO TRAP's search: minutes on a big course).
 --red breaks the sharing on purpose (Test Roll's job given --trap after a check without it, the keying before
-137.58.86) and must FAIL at item 2.  Default course: HUMPS (seconds: a compile of a text under a second is not
-cached, 137.58.86); MILL, or the owner's KEEP (a re-cut course: its route, 137.58.86), for the measurement."""
+141.58.86) and must FAIL at item 2.  Default course: HUMPS (seconds: a compile of a text under a second is not
+cached, 141.58.86); MILL, or the owner's KEEP (a re-cut course: its route, 141.58.86), for the measurement."""
 import json
 import os
 import shutil

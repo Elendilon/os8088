@@ -1,13 +1,13 @@
 ; =============================================================================
-; apps/bonanza/bztest.asm - BONANZA's TEST PART, BZTEST.BIN (SPEC.md 137.26.6.2)
+; apps/bonanza/bztest.asm - BONANZA's TEST PART, BZTEST.BIN (SPEC.md 141.26.6.2)
 ;
 ; The BZDEV=1 build's code that only a row reaches and that needs nothing of
 ; the package but its bss - the AUTOPILOT (bz_auto, bz_want, bz_abs) and the
 ; SCRIPTED camera's step (bz_camera's .script and .sax) - out of the resident
-; image, whose 64KB the measuring build had all but spent (SPEC.md 137.26.6.1),
+; image, whose 64KB the measuring build had all but spent (SPEC.md 141.26.6.1),
 ; and into a lazy, compressed OP_SEG row of that build alone, fetched by
 ; bz_entry before anything else and HELD for the instance.  The shell part's
-; shape (SPEC.md 137.19.2), taken whole:
+; shape (SPEC.md 141.19.2), taken whole:
 ;   1. ITS OWN CODE THROUGH CS: nothing here is WRITTEN through CS, and it reads
 ;      no table of its own (the script's cycle, bz_scyc, stays in the package,
 ;      where a row pokes it, and comes in SI), so on kern_mega, where CS is the
@@ -42,7 +42,7 @@ bz_auto:
     push si
     push di
     push es
-    mov es, [bz_cseg]           ; the route is the course part's (137.10.5.2)
+    mov es, [bz_cseg]           ; the route is the course part's (141.10.5.2)
 .again:
     mov si, [bz_wp]
     shl si, 1
@@ -52,7 +52,7 @@ bz_auto:
     mov di, [es:BZC_GRID]
     mov di, [es:di + BZG_X0]
     xor di, ax
-    and di, 1                   ; DI = 1 a FIELD way (137.28.10)
+    and di, 1                   ; DI = 1 a FIELD way (141.28.10)
     jz .plane
     xor ax, 1                   ; (its own x)
     mov cx, [bz_by]             ; the ball's GROUND point: (by + gz) >> 8
@@ -170,16 +170,16 @@ bz_want:
 ; bz_camera's SCRIPTED step (BZT_SCRIPT): SI = bz_scyc, CL = bz_lsh
 ; -----------------------------------------------------------------------------
 bzt_script:
-    ; --- bz_camscr's SCRIPTED camera (SPEC.md 137.17.6.7, bbcourse.Glide.
+    ; --- bz_camscr's SCRIPTED camera (SPEC.md 141.17.6.7, bbcourse.Glide.
     ; _script): the cycle's (row, column) step, each held BZ_SCR_HOLD frames;
-    ; an axis whose step would leave the ball's footprint (137.4's, from
+    ; an axis whose step would leave the ball's footprint (141.4's, from
     ; px & ~3) less than BZ_SCR_MX px / BZ_SCR_MY lines inside steps one unit
     ; toward the ball instead.  No heavy rule; LATTICE's state is not touched.
     ; bz_camera's .moved clamps it to the course (a cut step is lost) ---
     mov al, [bz_scnt]
     mov bl, al
     inc ax
-    or al, 80h                  ; (bit 7: the script ran, 137.17.6.7's cut)
+    or al, 80h                  ; (bit 7: the script ran, 141.17.6.7's cut)
     mov [bz_scnt], al
     and bx, 38h                 ; (count >> 3) & 7, two bytes an entry
     shr bx, 1

@@ -2871,7 +2871,7 @@ op_arset:
     cmp byte [OP_ARFORCE], 0    ; HARNESS: from the CEILING (the verb's bit 0),
     je .lo                      ; with a claim right above it, so the next
     inc bx                      ; growth cannot extend it in place and MOVES
-.lo:                            ; it (SPEC.md 137.25.13, bz_arforce)
+.lo:                            ; it (SPEC.md 141.25.13, bz_arforce)
   %endif
     xor cx, cx
 .go:

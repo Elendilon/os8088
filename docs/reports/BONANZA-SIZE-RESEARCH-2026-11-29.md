@@ -10,7 +10,7 @@ How the figures are marked:
   all 14 course-shaped parts to the byte (140,807 = 140,807 over the twelve). It charges each symbol's bits to
   the section its output lands in, takes a preset dictionary, and has an optimal-parse mode.
 - **PRICED**: from 8088 instruction timings for routines sketched and not written. 4,770 clk = 1 ms. Disk: 35.6
-  ms a sector (SPEC.md 137.15.4.6), so 1,000 packed bytes = 70 ms of reading. LZB decode: about 191 clk an
+  ms a sector (SPEC.md 141.15.4.6), so 1,000 packed bytes = 70 ms of reading. LZB decode: about 191 clk an
   output byte, LZ4 63.8.
 - **PREDICTED**: an extrapolation, its model stated.
 
@@ -289,10 +289,10 @@ All over the twelve courses, whole part re-packed with the shipped parse. A plus
 | Records raw (no WDIFF) | +19,372 | (WDIFF is doing its job) |
 | Cells: by field, by row planes, cell differences, XOR the cell two rows up | +2,853 to +4,063 | |
 | Map: XOR with (r-1, c-2), (r-2, c) or (r, c-4), the isometric lattice's predictors | +8,499 to +12,833 | LZ already finds the lattice's period |
-| Map: whole low and high planes | -823 | cannot expand in place (137.15.4.3's own finding) |
+| Map: whole low and high planes | -823 | cannot expand in place (141.15.4.3's own finding) |
 | Map: a reserved index for "the next new block" (own blocks are numbered in first-use order) | -497 (-142 to -227 on six courses, worse on four) | about 15 bytes of code a map form. Marginal |
 | A per-course picture alignment (HOP, 58% of whose tiles sit at odd quarter units, at each even alignment) | best -115 (9,180 against 9,295) | the kit's share went DOWN (139 against 149 blocks). HOP's own blocks are its ramps and art, not its phase |
-| The 137.47 look switched off (`nolook`), HOP and KEEP | +18, -46 | the look costs nothing |
+| The 141.47 look switched off (`nolook`), HOP and KEEP | +18, -46 | the look costs nothing |
 | The F library as a shared library | 287 bytes | no table is in two courses |
 | A REP-OFFSET symbol in LZB (a format and kernel decoder change), single-arrival optimal parse | MILL -167 (-0.9%), HOP -54 (-0.6%), KEEP -179 (-1.2%) | not worth a format |
 | A Huffman stage behind LZ (zlib -9 as the proxy) | MILL -2.2%, HOP -3.0%; DOWN +57% (its 32KB window) | a 600 - 900 byte decoder for 2 - 3% |
@@ -313,11 +313,11 @@ All over the twelve courses, whole part re-packed with the shipped parse. A plus
 | The kit | 8,031 | A3: the F library is half of it | MEASURED |
 | The pathway | 10,630 | 830 blocks, 8 of them kit blocks: its art is its own. A1 gives -179 | MEASURED |
 | The title | 6,293 | 99 of its 480 blocks are kit blocks already, at its own alignment. KITREF for the title would save about 0.7KB (PREDICTED: 99 blocks at 7.3 bytes) and makes the title need the kit before it draws | MEASURED count |
-| The balls | 2,154 in the bundle | already generated at the open (137.25.5). Nothing left | MEASURED |
+| The balls | 2,154 in the bundle | already generated at the open (141.25.5). Nothing left | MEASURED |
 | The families' code | about 7.5KB in the bundle | 15 parts of 201 - 904 bytes, 80 - 95% incompressible | MEASURED |
 | The shell and VGA parts | 5,365 + 4,358 | code. A1: -30, 0 | MEASURED |
 | The 22 reserved rows | 352 with padding, and 176 bytes of image for their table rows | A7 | MEASURED |
-| The directory and header of each part | 2,093 over the twelve (1.5%) | every entry's offset and length is implied by header fields (137.15.4.2), so 4 of its 8 bytes are redundant. About -0.5KB for a change to every reader. Not worth it | PREDICTED |
+| The directory and header of each part | 2,093 over the twelve (1.5%) | every entry's offset and length is implied by header fields (141.15.4.2), so 4 of its 8 bytes are redundant. About -0.5KB for a change to every reader. Not worth it | PREDICTED |
 
 **Authoring prices** (what a feature costs a course today, MEASURED, for the owner's designs):
 - an animated prop's poses: 1,214 pose blocks, 9,898 bytes over the twelve; MILL 2.1KB, PLAY 1.8KB, CASTL
@@ -364,19 +364,19 @@ depends on the kit's size. Rank 5 is one Makefile word and an owner's sentence.
 
 ### Sketch 2: the kit at MIN 2, F predicted (rank 2)
 
-- SPEC.md 137.37.1 and 137.37.2 first: `KIT_MIN` 2; the kit's STORED form is no longer its RAM form (class F
-  predicted); 137.37.9's figures.
+- SPEC.md 141.37.1 and 141.37.2 first: `KIT_MIN` 2; the kit's STORED form is no longer its RAM form (class F
+  predicted); 141.37.9's figures.
 - `tools/bbcourse.py`: `KIT_MIN = 2` (line 296). `kit_part` keeps the RAM form; a new `kit_stored` writes
   class F as `h[v][u] - h[v][u-1] - h[v-1][u] + h[v-1][u-1]` mod 256 (zeros outside the table); `kit_file`
   ships the stored form; `kit_expand` is its model. `BZ_KIT_CLAIM` and `BZ_KIT_BMB` follow by themselves
   (146-byte bitmap against `KIT_BMMAX` 512).
-- The owner runs `python3 tools/bbcourse.py kit` (137.37.12: the re-cut is the owner's). Every play course's
+- The owner runs `python3 tools/bbcourse.py kit` (141.37.12: the re-cut is the owner's). Every play course's
   identity moves; the route demos re-stamp themselves and `bbcourse.py author` rewrites the three authored
   ones.
 - `apps/bonanza/bonanza.asm`: `bz_kget`, after a fetch that DECODED (the row was not here: `bz_kseg` was 0),
   calls a new `bz_kxf`: for each of class F's pieces (count and offset from the kit's header entry), 17 rows of
   17: `al = [si-1] + [si-17] - [si-18]`, `add [si], al`, with the first row and column taking zeros. About 45
-  bytes. It must run exactly once a decoding fetch, as `bz_cexp` must (137.15.4.5); the kit is fetched once
+  bytes. It must run exactly once a decoding fetch, as `bz_cexp` must (141.15.4.5); the kit is fetched once
   and held, and the kern_small give-back and the refused-at-open path fetch afresh.
 - Gates: `--selfcheck --only kit` (item 17): add "the kit's stored form expands to its RAM form" and a red
   arm (the predictor one row off); `make bonanza-course-check`. `tests/bonanza_dsplit.py`'s unicorn `Guest`
@@ -387,7 +387,7 @@ depends on the kit's size. Rank 5 is one Makefile word and an owner's sentence.
 
 ### Sketch 3: the demos (rank 3)
 
-- SPEC.md 137.14.7 first: a shipped demo part is `BZR2`: BZR1's header trimmed to what the copy needs, then a
+- SPEC.md 141.14.7 first: a shipped demo part is `BZR2`: BZR1's header trimmed to what the copy needs, then a
   bit stream, MSB first: the key by a canonical Huffman code (the lengths of the 17 keys the shipped demos
   use, plus an escape of 8 raw bits), the count as Elias gamma of `count + 1`.
 - `tools/bbcourse.py`: `encode_log` / `decode_log` / `check_log` gain the BZR2 pair; the code lengths are

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.89: a Bounce Bonanza course's LEGACY `art FILE X Y` lines (X Y pixels of the PICTURE, which slide
+"""SPEC.md 141.58.89: a Bounce Bonanza course's LEGACY `art FILE X Y` lines (X Y pixels of the PICTURE, which slide
 when the picture's top-left moves) rewritten in the WORLD form `art FILE X Y world` (X Y pixels of the course's
 own projection, world cell corner (0, 0) at height 0 the origin), in place:
 
@@ -11,7 +11,7 @@ own projection, world cell corner (0, 0) at height 0 the origin), in place:
 
 A course with a `view` (the title, the pathway) is left alone: its art is in the CGA window's pixels, which the view
 pins to the projection already.  The picture's x0 is the course's `origin` (else 4 width) and needs no compile; its
-y0 is the compile's (the reach and the alignment, SPEC.md 137.11.4.7, 137.37.6), so converting by the CURRENT
+y0 is the compile's (the reach and the alignment, SPEC.md 141.11.4.7, 141.37.6), so converting by the CURRENT
 picture compiles the course once (without occluders: the same y0).  Nothing is guessed: a converted line keeps the
 pixel it had on the picture named."""
 import argparse
@@ -82,7 +82,7 @@ def main(argv=None):
         if a.check:
             if leg:
                 print("%s: legacy (picture-pixel) art on line%s %s - convert with tools/bbartworld.py (SPEC.md "
-                      "137.58.89)" % (f, "s" if len(leg) > 1 else "", ", ".join(map(str, leg))))
+                      "141.58.89)" % (f, "s" if len(leg) > 1 else "", ", ".join(map(str, leg))))
                 bad += 1
             continue
         if not leg:

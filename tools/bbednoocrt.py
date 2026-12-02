@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.85, in the REAL window under Xvfb: a noocclude shown AT ONCE, the occluders cut behind it.
+"""SPEC.md 141.58.85, in the REAL window under Xvfb: a noocclude shown AT ONCE, the occluders cut behind it.
 
     xvfb-run -a python3 tools/bbednoocrt.py [COURSE.bbc]      (exit 1 on a failure; MILL by default)
 
@@ -9,12 +9,12 @@
    provisional view took out, the same noocclude cells (the shipped count is said: AV's residual may differ).
 2. Undo: the record is back at once, the real cut of the old cells kept, and no job at all.
 3. Two quick noocclude edits run ONE background cut, not two.
-3b. SPEC.md 137.58.90: a record's DRAWERS `nohide`d (its inspector's first button): within a second every record
+3b. SPEC.md 141.58.90: a record's DRAWERS `nohide`d (its inspector's first button): within a second every record
    they alone drew is gone, provisional, no picture job; the background cut lands with no pixel any of them drew
    in either list, the provisional view's rule pixels a superset of it, and the other drawers' records of the same
    cells still cut; undo brings it back at once with no job.  (A drawer is a cell AND the PART of its drawing,
-   137.53.2: its faces, its top, a rail keyed at it by its edge, a prop.)
-3c. SPEC.md 137.53.2 (2026-12-02, the owner's Dungeon): a record ONE part of a cell drew, selected and the
+   141.53.2: its faces, its top, a rail keyed at it by its edge, a prop.)
+3c. SPEC.md 141.53.2 (2026-12-02, the owner's Dungeon): a record ONE part of a cell drew, selected and the
    inspector's button pressed: the button names that part, the line written says it (`nohide ... <part>`), and when
    the cut lands the cell's OTHER parts keep every occluder pixel they had - only that part's are gone.
 4. The red arm: the instant path off (App.NOOCC_LIVE False) - the edit waits for a whole new picture, and how long
@@ -164,7 +164,7 @@ settle(0.5)
 chk("two undos: the first cut shown again, no job", app.doc.text() == text0 and app.occ.prov is None
     and not app.occ_after and len(app.occ.recs()) == n0)
 
-# 3b. SPEC.md 137.58.90: nohide on a record's drawers - shown at once, the other drawers' records of its cells kept
+# 3b. SPEC.md 141.58.90: nohide on a record's drawers - shown at once, the other drawers' records of its cells kept
 W_ = app.pic["meta"]["width"]
 OW = app.pic["owners"]
 PT = app.pic.get("parts")
@@ -226,7 +226,7 @@ chk("undo: the text and the record back at once, no job", app.doc.text() == text
 settle(1.5)
 chk("...with no job of any kind", app.occ_runs == runs3 and not app.occ_after and not app.occ_job)
 
-# 3c. SPEC.md 137.53.2: ONE part of a cell nohided through the inspector's button - the cell's other parts keep theirs
+# 3c. SPEC.md 141.53.2: ONE part of a cell nohided through the inspector's button - the cell's other parts keep theirs
 import bbcourse as B  # noqa: E402
 
 

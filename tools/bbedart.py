@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.65: ART in the builder - an `art` statement picked by its pixels in the Iso view, outlined, its
+"""SPEC.md 141.58.65: ART in the builder - an `art` statement picked by its pixels in the Iso view, outlined, its
 file and X / Y in the inspector, nudged, deleted, and added from the parts list - driven through the REAL window
 (the canvas's own press, the inspector's own buttons), so it needs a Python with Tk and a display:
 
@@ -92,7 +92,7 @@ app.add_part("Art picture")
 settle(0.5)
 art = [s for s in app.doc.statements() if s.kind == "art"]
 chk("Art picture adds an `art` line naming the file (%s)" % [" ".join(s.toks) for s in art],
-    len(art) == 1 and art[0].toks[1] == ART and "world" in art[0].toks[4:])    # (the world form, 137.58.89)
+    len(art) == 1 and art[0].toks[1] == ART and "world" in art[0].toks[4:])    # (the world form, 141.58.89)
 chk("...and selects it", bool(art) and app.sel == art[0].line)
 ln = art[0].line if art else None
 
@@ -114,7 +114,7 @@ chk("Nudge 8 right moves it 8 picture pixels (%s)" % (" ".join(st.toks) if st el
 # 3. picked in Iso by its pixels (the topmost layer), outlined; a click elsewhere picks the course
 picture()
 st = app.doc.statement(app.sel)
-ax, ay = next((a[2], a[3]) for a in app._arts() if a[0] == st.line)   # (the picture's pixels, 137.58.89)
+ax, ay = next((a[2], a[3]) for a in app._arts() if a[0] == st.line)   # (the picture's pixels, 141.58.89)
 app.select(None)
 settle(0.2)
 px, py = sorted(pix)[len(pix) // 2]

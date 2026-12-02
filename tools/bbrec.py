@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""bbrec - Test Roll's RECORDINGS and its replays of them (SPEC.md 137.58.79).
+"""bbrec - Test Roll's RECORDINGS and its replays of them (SPEC.md 141.58.79).
 
 A TEST ROLL RECORDING (`.bbrun`, JSON) is a run as Test Roll played it, from wherever it started - the
-course's start or a selected cell (137.58.25), the whole run or as far as it got - for the HOST tools alone:
+course's start or a selected cell (141.58.25), the whole run or as far as it got - for the HOST tools alone:
 tools/bbplay.py replays it in its window (Open run or demo...) and on the command line
 (`bbplay.py --replay FILE [--trace]`). The game never reads one: a demo the game plays is a `.BZR` from the
-course's start (137.14.7), which Test Roll's "Save demo..." still writes as it did.
+course's start (141.14.7), which Test Roll's "Save demo..." still writes as it did.
 
-The same replay takes an ordinary game demo too - a `.bzd` (137.14.7.4's text) or a `.BZR` (the log's
+The same replay takes an ordinary game demo too - a `.bzd` (141.14.7.4's text) or a `.BZR` (the log's
 bytes) - from the course's start, as the game would.
 
 No Tk, no Pillow: the model half bbplay's window and its command line share, and what
@@ -30,7 +30,7 @@ import bbcourse as B  # noqa: E402
 
 FORMAT = "bbrun 1"
 EXT = ".bbrun"
-ABOUT = ("a Bounce Bonanza TEST ROLL RECORDING (SPEC.md 137.58.79): a run from wherever Test Roll started it, "
+ABOUT = ("a Bounce Bonanza TEST ROLL RECORDING (SPEC.md 141.58.79): a run from wherever Test Roll started it, "
          "read by tools/bbplay.py (Open run or demo..., or --replay FILE) and never by the game")
 
 # the keys as the owner names them (bbcourse.KEY_LETTERS' letters, in its order)
@@ -44,7 +44,7 @@ class RecError(Exception):
 
 def wstate(p):
     """the world state a replay must reproduce: Physics.state(), state2() and the run's counters (SPEC.md
-    137.58.16.1)"""
+    141.58.16.1)"""
     return p.state() + p.state2() + (p.nfall, p.nret, p.goal, p.cksn, p.tsec, p.mat)
 
 
@@ -246,7 +246,7 @@ def find_course(rec):
 
 def course_notes(rec, text, ident=None):
     """what differs between the course the replay plays on and the one the recording was made on - each a
-    sentence; none is a refusal (SPEC.md 137.58.79: it still plays, so the change can be seen).  IDENT: the full
+    sentence; none is a refusal (SPEC.md 141.58.79: it still plays, so the change can be seen).  IDENT: the full
     compile's identity, once known (a demo names the part it was recorded on)"""
     out = []
     name = course_name(text)
@@ -303,7 +303,7 @@ def replay(course, rec, each=None):
 
 def verdict(rec, p, first_goal=None, first_diff=None):
     """-> (ok, words): a run's end state against the one it recorded; a demo's end as the game judges it (one
-    marked COMPLETE reaches the goal on its last step, 137.16.9)"""
+    marked COMPLETE reaches the goal on its last step, 141.16.9)"""
     if rec["kind"] == "run":
         end = rec["end"]["state"]
         got = _flat(wstate(p))

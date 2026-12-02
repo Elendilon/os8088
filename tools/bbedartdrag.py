@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.78, in the REAL window under Xvfb:
+"""SPEC.md 141.58.78, in the REAL window under Xvfb:
 
     xvfb-run -a python3 tools/bbedartdrag.py [COURSE.bbc]      (exit 1 on a failure; HOP by default)
 
@@ -10,13 +10,13 @@
 3. a press on the art already picked, let go without moving, picks what is under it (the old click), and a
    non-art edit still draws a new picture.
 
-SPEC.md 137.58.87: on a course with an `art ... behind rails` (the owner's KEEP with its treasure room), that art
+SPEC.md 141.58.87: on a course with an `art ... behind rails` (the owner's KEEP with its treasure room), that art
 is the one dragged, and also: the picture job hands the window the rails' pixels (meta `rail_px`); every rail
 pixel under the art is the rail's in the composite; while it is dragged no drawn piece of it covers a rail pixel;
 and after the drag the composite is the game's picture of the moved course, pixel for pixel, the rails under its
 new place still the rail's.
 
-SPEC.md 137.58.88: on a course with an `art ... on WX WY` (the owner's KEEP with its treasure room standing on
+SPEC.md 141.58.88: on a course with an `art ... on WX WY` (the owner's KEEP with its treasure room standing on
 cells), THAT art is the one dragged, and also: the picture job hands the window the depth (meta `depth`,
 depth.bin); while it is dragged no drawn piece of it covers a pixel drawn in front of its cell; and after the drag
 the composite is the game's picture of the moved course, pixel for pixel, on both cards."""
@@ -107,8 +107,8 @@ chk("...and with the art painted it is the game's CGA picture, pixel for pixel",
 chk("...and the game's Hercules picture", ok_h)
 chk("...and without it, it is NOT (the art really was left out)", list(app.pic["cga"].getdata()) != list(want.getdata()))
 
-# 2. drag an art by (12, 5): the first `on` one when the course has one (SPEC.md 137.58.88), else the first `behind
-# rails` one (137.58.87), else the first
+# 2. drag an art by (12, 5): the first `on` one when the course has one (SPEC.md 141.58.88), else the first `behind
+# rails` one (141.58.87), else the first
 arts = app._arts()
 behind = app._art_behind()
 ln, f, ax, ay, pix, aw, ah = next((a for a in arts if app._art_front(a[0]) is not None),
@@ -116,7 +116,7 @@ ln, f, ax, ay, pix, aw, ah = next((a for a in arts if app._art_front(a[0]) is no
 BEHIND = ln in behind
 ON = app._art_front(ln) is not None
 st0 = app.doc.statement(ln)
-WORLD = app._art_world(st0)                      # SPEC.md 137.58.89: the form the line is written in, kept by a drag
+WORLD = app._art_world(st0)                      # SPEC.md 141.58.89: the form the line is written in, kept by a drag
 tx, ty = int(st0.toks[2]), int(st0.toks[3])
 if WORLD:
     chk("world: %s's line is in the world form, placed at its X Y + the picture's origin (%d, %d) -> (%d, %d)"
@@ -156,7 +156,7 @@ for t in range(1, 7):
     app._motion(Ev(sx + 12 * k[0] * t / 6.0, sy + 5 * k[1] * t / 6.0))
     settle(r, 0.05)
 chk("...the dragged art is drawn under the pointer", len(app.cv.find_withtag("artdrag")) > 0)
-if BEHIND:                                  # (SPEC.md 137.58.87: no drawn piece of it over a rail pixel, live)
+if BEHIND:                                  # (SPEC.md 141.58.87: no drawn piece of it over a rail pixel, live)
     rp, hit = app._rail_px(), 0
     for it in app.cv.find_withtag("artdrag"):
         x0_, y0_, x1_, y1_ = app.cv.coords(it)
@@ -164,7 +164,7 @@ if BEHIND:                                  # (SPEC.md 137.58.87: no drawn piece
         X1, Y1 = int(round(x1_ / k[0])), int(round(y1_ / k[1]))
         hit += sum(1 for X in range(X0, X1) for Y in range(Y0, Y1) if (X, Y) in rp)
     chk("...behind rails: while dragged, none of it is drawn over a rail pixel (%d)" % hit, hit == 0)
-if ON:                                      # (SPEC.md 137.58.88: no drawn piece of it over a pixel in front, live)
+if ON:                                      # (SPEC.md 141.58.88: no drawn piece of it over a pixel in front, live)
     fr_, hit, drawn = app._art_front(ln), 0, 0
     for it in app.cv.find_withtag("artdrag"):
         x0_, y0_, x1_, y1_ = app.cv.coords(it)
@@ -214,7 +214,7 @@ settle(r, 0.5)
 chk("undo puts the art back with no picture job either", app.pic_job is job0 and app.pic["text"] == app.doc.text()
     and (int(app.doc.statement(ln).toks[2]), int(app.doc.statement(ln).toks[3])) == (tx, ty))
 
-# 4. SPEC.md 137.58.89: the course's art written back in picture pixels (legacy) is the same picture in the window,
+# 4. SPEC.md 141.58.89: the course's art written back in picture pixels (legacy) is the same picture in the window,
 # and the builder's Convert (by this picture's Y0) gives back exactly the world lines, as one undo step
 if WORLD:
     world_text = app.doc.text()
