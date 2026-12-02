@@ -5182,7 +5182,7 @@ class App(object):
                 m["line"] = lm.get(m.get("line"), m.get("line"))
         ws = []
         for w in meta.get("warnings") or ():
-            if noocc and w.get("kind") in ("noocclude", "noocclude-stale"):
+            if noocc and w.get("kind") in ("noocclude", "noocclude-stale", "unocclude"):
                 continue
             if lm:
                 w = dict(w, line=lm.get(w.get("line"), w.get("line")))
@@ -6653,6 +6653,9 @@ FIXES = [
     (r"float floats nothing", "Remove this overhang (the float)",
      lambda d, ln, m: d.remove(ln, label="remove a float")),
     (r"gap bands nothing", "Remove this gap line", lambda d, ln, m: d.remove(ln, label="remove a gap line")),
+    # SPEC.md 141.53.3: an unocclude that takes no pixel now is a NOTE - it does nothing, so removing it changes nothing
+    (r"unocclude on line \d+ takes no pixel now", "Remove this unocclude (it does nothing)",
+     lambda d, ln, m: d.remove(ln, label="remove an unocclude")),
     # SPEC.md 141.58.62: a rail with nothing to rail is a WARNING - it lays nothing, so removing it changes nothing
     (r"guard( on \(-?\d+, -?\d+\))?: (its shape holds no floor|the floor in its shape has .*nothing to rail)",
      "Remove this guard rail", lambda d, ln, m: d.remove(ln, label="remove a guard rail")),

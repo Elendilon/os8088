@@ -111,6 +111,8 @@ def warning(w):
     lines and seam pixels with the picture's origin they were measured at (SPEC.md 141.58.18), for the window"""
     out = {k: w[k] for k in ("kind", "msg", "line", "cell", "accepted")}
     out.update({k: w[k] for k in BLEND_KEYS if k in w})
+    if w["kind"] == "unocclude":                # SPEC.md 141.53.3: a stale unocclude's NOTE and its statement's line
+        out.update({k: w[k] for k in NOOCC_KEYS if k in w})
     if w["kind"] in ("noocclude", "noocclude-stale"):   # SPEC.md 141.53.1: its statement's line and every cell,
         out.update({k: w[k] for k in NOOCC_KEYS if k in w})     # for the window's highlight and its fix
         out["cells"] = [list(k) for k in w.get("cells", ())]
@@ -462,6 +464,7 @@ def occluders(path, out, name=None, pic_y0=None):
     d["refused"] = refused
     d["noocc_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "noocc", None) or () for k in cs})
     d["nohide_own"] = sorted(B.nh_src_drawers(getattr(c, "src", None)))     # (141.53.2: drawers, wx, wy, part)
+    d["unocc_own"] = sorted(B.unocc_key(*u[:4]) for u in getattr(getattr(c, "src", None), "unocc", None) or ())
     with open(os.path.join(out, "occ.json"), "w") as f:
         json.dump(d, f, separators=(",", ":"))
     return [warning(w) for w in getattr(c, "warnings", None) or []], refused

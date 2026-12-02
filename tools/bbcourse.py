@@ -1257,7 +1257,7 @@ KIT_LAX = "never"           # compile_course's strict for the KIT's compiles: a 
                             # 2026-11-28: "Kit should not be rejecting courses regardless of if they are strict")
 STRICT_SKIP = ()            # SPEC.md 141.58.18: the kinds --selfcheck's STRICT reports rather than refuses
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
-             "noocclude", "noocclude-stale",              # visibility audit's mark under its share; the two
+             "noocclude", "noocclude-stale", "unocclude", # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 141.53.1; a sunk wall, a
              "notrap", "spikebase", "clocks", "shape")                   # (NO TRAP, a softlock found: SPEC.md 141.14.4.1.6;
                                                           # `spikebase` RETIRED, SPEC.md 141.38.4.2: an `accept`
@@ -1374,6 +1374,8 @@ class Source:
                                     # the slots' (the pathway's); in no part and no identity
         self.noocc = []             # SPEC.md 141.53: [(frozenset of cells, line)] - `noocclude`'s
         self.nohide = []            # SPEC.md 141.53.2: [(frozenset of cells, line, mask of the parts: NHP_*)] - `nohide`'s
+        self.unocc = []             # SPEC.md 141.53.3: [(X, Y, 64-bit mask, frozenset of `by` cells or None, line)] -
+                                    # `unocclude`'s: picture pixels, from the course's origin, that are no occluder
         self.mbands = None          # SPEC.md 141.52: `masks banded`'s line - a mask table a band (opted into)
         self.fshow = None           # SPEC.md 141.28.6: `fshow`'s line - the SHOW rule on this course (the toggle)
         self.guide = None           # wave 11 (story 11.13): `guide`'s line - a real course, held to the course guide
@@ -4091,6 +4093,8 @@ def _parse_text(text, fname="<course>"):
                 else:
                     raise CourseError(nhsay)
             src.nohide.append((frozenset(tiles), ln, nhm or NHP_ALL))
+        elif st == "unocclude":                     # SPEC.md 141.53.3: THESE pixels are no occluder (the builder's
+            src.unocc.append(_unocc_parse(toks, where) + (ln,))     # "leave these records out")
         elif st == "masks":                         # SPEC.md 141.52: a mask table a band, opted into
             if src.mbands is not None or len(toks) != 2 or toks[1] != ('w', "banded"):
                 raise CourseError("%s: masks takes `banded`, once (a mask table a band, SPEC.md 141.52)" % where)
@@ -13658,6 +13662,62 @@ NHP_ALL = (1 << NHP_FACES) | (1 << NHP_TOP) | (1 << NHP_PROP) | NHP_RAILS     # 
 NH_WORDS = (("faces", NHP_FACES), ("top", NHP_TOP), ("prop", NHP_PROP))
 
 
+def _unocc_parse(toks, where):
+    """SPEC.md 141.53.3: `unocclude X Y MASK [by WX WY ...]` -> (X, Y, MASK as an int, frozenset of the `by` cells or
+    None)"""
+    say = ("%s: unocclude takes X Y (the window's top left pixel, from the course's origin), its MASK (16 hex "
+           "digits: 8 rows of 8 pixels, top row first, the leftmost pixel the high bit) and then, optionally, `by` and "
+           "the cells WX WY ... whose drawing those pixels must be (SPEC.md 141.53.3)" % where)
+    w = [t[1] for t in toks[1:]]
+    if len(w) < 3 or not all(_INT.match(v) for v in w[:2]) or not re.match(r"^[0-9a-fA-F]{16}$", w[2]) \
+            or not int(w[2], 16):
+        raise CourseError(say)
+    by = None
+    if len(w) > 3:
+        cs = w[4:]
+        if w[3] != "by" or not cs or len(cs) % 2 or not all(_INT.match(v) for v in cs):
+            raise CourseError(say)
+        by = frozenset((int(cs[i]), int(cs[i + 1])) for i in range(0, len(cs), 2))
+    return int(w[0]), int(w[1]), int(w[2], 16), by
+
+
+def unocc_key(x, y, m, by=None):
+    """SPEC.md 141.53.3: an `unocclude` statement's words after its keyword, canonical - "X Y MASK[ by WX WY ...]" (the
+    cells sorted by y then x): the statement's identity for the builder (141.58.95)"""
+    return "%d %d %016x%s" % (x, y, m, "" if not by else " by " + " ".join(
+        "%d %d" % c for c in sorted(by, key=lambda c: (c[1], c[0]))))
+
+
+def unocc_window(x, y, m):
+    """SPEC.md 141.53.3: an `unocclude` window's pixels, from the course's origin -> [(x, y)]"""
+    return [(x + i, y + j) for j in range(8) for i in range(8) if m >> (63 - 8 * j - i) & 1]
+
+
+def unocc_origin(src, x0, y0):
+    """SPEC.md 141.53.3: the course's ORIGIN in its picture - the pixel of world (0, 0) at height 0 AS WRITTEN: the
+    picture's X0, and its Y0 less a rebased course's lift (141.48.1: src.zbase whole units, 8 px each)"""
+    return x0, y0 + 8 * (getattr(src, "zbase", 0) or 0)
+
+
+def unocc_px(cv, src, x0, y0):
+    """SPEC.md 141.53.3: the pixels of CV the course's `unocclude` statements take out of occluding - each window's
+    pixels (moved by the course's origin in the picture: unocc_origin of X0, Y0) that are in the picture and, with
+    `by`, drawn last by one of its cells (cv.obuf: render(owners=True)) -> (frozenset of pixels, {line: how many of
+    its pixels it takes})"""
+    out, per = set(), {}
+    ob = getattr(cv, "obuf", None)
+    x0, y0 = unocc_origin(src, x0, y0)
+    for x, y, m, by, ln in getattr(src, "unocc", None) or ():
+        own = None if by is None else {256 * wx + wy for wx, wy in by}
+        n = 0
+        for px, py in unocc_window(x + x0, y + y0, m):
+            if 0 <= px < cv.w and 0 <= py < cv.h and (own is None or (ob is not None and ob[py][px] in own)):
+                out.add((px, py))
+                n += 1
+        per[ln] = per.get(ln, 0) + n
+    return frozenset(out), per
+
+
 def nh_part_name(k):
     """a pbuf part code in the course's words: faces, top, prop, rail -x ..."""
     return dict((v, w) for w, v in NH_WORDS).get(k) or ("rail " + NH_EDGES[k - NHP_RAIL] if NHP_RAIL <= k < NHP_RAIL + 4
@@ -15542,7 +15602,7 @@ def _course_limit(c, src, fname):
 
 
 # ---- SPEC.md 141.58.92: the ROUTE off the builder's critical path - a check compile with the search DEFERRED ----
-ROUTE_FREE = ("noocclude", "nohide", "art")     # (statements the model never reads: they move occluder records
+ROUTE_FREE = ("noocclude", "nohide", "unocclude", "art")     # (statements the model never reads: they move occluder records
                                                 # and picture pixels, never a cell, a prop or a way)
 _SEED = [None]          # (the outermost deferred compile's ROUTE SEED key: _seed_key; not module DATA for the key)
 
@@ -15690,6 +15750,12 @@ def vis_settle(c, strict, skip=()):
                    "msg": "%s: over the 256 occluder masks one mask table holds, so the compile gave each band its "
                           "own table, as `masks banded` does (SPEC.md 141.52): the part is larger by those tables - "
                           "write `masks banded` to make it the course's own" % src.fname})     # holds)
+    for ln, n in sorted((getattr(c, "unocc_per", None) or {}).items()):     # SPEC.md 141.53.3: a NOTE, never refused
+        if not n:
+            vw.append({"kind": "unocclude", "line": ln, "cell": None, "stmt": ln, "note": True, "all": True,
+                       "msg": "%s:%d: unocclude on line %d takes no pixel now - nothing its cells draw is there any more "
+                              "(the course was edited under it), so it does nothing and can go (SPEC.md 141.53.3)"
+                              % (src.fname, ln, ln)})
     for w in vw:
         if w["kind"] == "hidden" and w["line"] in hid:
             continue
@@ -16354,7 +16420,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         vinfo = page_windows(src.view, pth["npages"], x0, y0, fname)
     lines = max(MINLINES, (lines + 7) // 8 * 8)
     cols, brows = src.width, lines // 8
-    owners = any(p["kind"] == PK_WINDMILL for p in props) or bool(src.nohide)    # (SPEC.md 141.53.2: who drew it)
+    owners = any(p["kind"] == PK_WINDMILL for p in props) or bool(src.nohide) or bool(src.unocc)  # (SPEC.md 141.53.2,
+                                                                                                # 141.53.3: who drew it)
     gmarks = frozenset((c_, sd) for gcs, gsd, _gl in src.gaps for c_ in gcs for sd in gsd)
     gfound = {} if (src.gaps or GAP_DETECT) else None
     _GAP["marks"], _GAP["collect"] = gmarks, gfound
@@ -17067,6 +17134,11 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             k_ = 256 * c_[0] + c_[1]
             nohide[k_] = nohide.get(k_, 0) | (NHP_ALL if hack.get("nhwhole") else m_)
     nhpx = nohide_px(cv, nohide) if cutocc else frozenset()
+    # SPEC.md 141.53.3: `unocclude` - THESE pixels (from the course's origin; with `by`, only where those cells drew
+    # them) are no occluder either: passed over exactly as a nohide part's, everywhere nhpx is.  A statement that
+    # takes no pixel now is a NOTE (vis_settle), never a refusal.  _hack nounocc: the statement ignored (the red arm)
+    uopx, uo_per = unocc_px(cv, src, x0, y0) if cutocc and src.unocc and not hack.get("nounocc") else (frozenset(), {})
+    nhpx = nhpx | uopx if uopx else nhpx
     raw, occpix = _occluders(cv, rcut, x0, y0, cols, brows, tiles, hack.get("focc"), hack.get("fraise", 0),
                              fshow, hack.get("flift", CLIMB), dyn, skip=nhpx) if cutocc else ([], {})
     q = block_queries(reach, x0, y0, width, feet(reach, tiles, x0, hack.get("focc"))) if cutocc else {}
@@ -17164,10 +17236,13 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         def _render_pose(sw_, pose_):
             t2_ = dict(tiles)
             t2_.update(tl_tiles(sw_, pose_))
-            return render(t2_, _ops_of(t2_), x0, y0, width, lines, bool(nohide))
+            return render(t2_, _ops_of(t2_), x0, y0, width, lines, bool(nohide) or bool(uopx))
 
-        def _nh(cvp):                               # (SPEC.md 141.53.2: what a nohide cell drew in THIS picture)
-            return nhpx if cvp is cv else nohide_px(cvp, nohide) if nohide and getattr(cvp, "obuf", None) is not None else nhpx
+        def _nh(cvp):                               # (SPEC.md 141.53.2: what a nohide cell drew in THIS picture;
+            if cvp is cv or getattr(cvp, "obuf", None) is None:     # 141.53.3: and the unocclude pixels its `by`
+                return nhpx                                         # cells drew there)
+            return (nohide_px(cvp, nohide) if nohide else frozenset()) | (unocc_px(cvp, src, x0, y0)[0] if uopx
+                                                                           else frozenset())
 
         def _cut(cvp, rsub):
             if av_on:
@@ -17614,6 +17689,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c.av, c.av_rcs = av_on, av_rcs
     c.noocc = noocc                                 # SPEC.md 141.53: the proofs pass these cells over
     c.nohide, c.nohide_px = nh_drawers(nohide), nhpx    # SPEC.md 141.53.2: ...and these pixels (the drawers)
+    c.unocc_px, c.unocc_per = uopx, uo_per          # SPEC.md 141.53.3: the `unocclude` pixels (in nhpx too), and how
+                                                    # many each statement's line takes (0: a note, vis_settle)
     c.nooc_idle = nooc_idle                         # SPEC.md 141.53.1: {cell: why} it does nothing at, or None
     c.cutdyn = dyn if cutocc else None              # (the cutter's DYN: the builder's occluder view, 141.58.32)
     c.raw, c.queries = raw, q
@@ -27860,20 +27937,24 @@ def _jobs():
     return JOBS[0] if JOBS[0] is not None else jobs_default()
 
 
-def _mkfn(code, mod, name, qual, defaults, kwdefaults, cells):
+def _mkfn(code, mod, name, qual, defaults, kwdefaults, cells, attrs=None):
     import marshal
     import types
     f = types.FunctionType(marshal.loads(code), sys.modules[mod].__dict__, name, defaults,
                            None if cells is None else tuple(types.CellType(v) for v in cells))
     f.__kwdefaults__, f.__qualname__ = kwdefaults, qual
+    if attrs:                                       # (SPEC.md 141.53.2: an op's mark keeps its `nhpart`, `redge`,
+        f.__dict__.update(attrs)                    # `rail` - the PART each pixel is - through the cache)
     return f
 
 
-def _dump(obj, f, gids=None):
+def _dump(obj, f, gids=None, _nodict=False):
     """pickle OBJ to F, a compile's closures included (draw_ops' top-makers, in Course.ops): a nested
-    function goes as its code and its cells' values and comes back the same function.  The code is this
-    interpreter's (the cache's key holds its version).  GIDS: {id: (path, object)} of module-level objects
-    pickled by name (_globals_ids)"""
+    function goes as its code, its cells' values AND its attributes (a rail op's `nhpart`, `redge` and `rail`,
+    SPEC.md 141.53.2: without them a cached course's parts canvas called every rail pixel a PROP's) and comes
+    back the same function.  The code is this interpreter's (the cache's key holds its version).  GIDS: {id:
+    (path, object)} of module-level objects pickled by name (_globals_ids).  _NODICT: the attributes dropped,
+    as before 2026-12-02 (--selfcheck section `nohide`'s red arm)"""
     import marshal
     import pickle
     import types
@@ -27887,7 +27968,8 @@ def _dump(obj, f, gids=None):
             if isinstance(o, types.FunctionType) and "<locals>" in o.__qualname__:
                 return (_mkfn, (marshal.dumps(o.__code__), o.__module__, o.__name__, o.__qualname__,
                                 o.__defaults__, o.__kwdefaults__,
-                                None if o.__closure__ is None else tuple(c.cell_contents for c in o.__closure__)))
+                                None if o.__closure__ is None else tuple(c.cell_contents for c in o.__closure__),
+                                None if _nodict or not o.__dict__ else dict(o.__dict__)))
             return NotImplemented
     _P(f, protocol=pickle.HIGHEST_PROTOCOL).dump(obj)
 
@@ -42721,6 +42803,156 @@ def _sc_nohide_parts(res):
     res.append(("7 nohide parts: a part word twice, an edge with no `rails`, `rails` twice, an edge twice and an "
                 "unknown word refused; `top prop rails +y -x faces` read as written and a bare shape as every part%s"
                 % ((" -- taken: %s" % bad if bad else "") + (" -- read %r" % ok if ok else "")), not bad and not ok))
+    _sc_nohide_cache(res, c0, pb)
+
+
+def _nh_roundtrip(c, nodict=False):
+    """C pickled as the compile cache pickles it (_dump) and loaded back as cache_get loads it, its owners and parts
+    canvases dropped so they are made again from its ops (as a job's occ_data makes them)"""
+    import io
+    import pickle
+    b = io.BytesIO()
+    _dump(c, b, _globals_ids(), _nodict=nodict)
+    b.seek(0)
+    up = pickle.Unpickler(b)
+    up.persistent_load = _resolve
+    d = up.load()
+    d._obuf = d._pbuf = None
+    return d
+
+
+def _sc_nohide_cache(res, c0, pb0):
+    """--selfcheck section `nohide` (SPEC.md 141.53.2, 2026-12-02): the PARTS canvas of a course out of the compile
+    cache is the fresh compile's - the owner's greyed button: a cached course's rail ops lost their `nhpart` and
+    `redge` (a function's attributes, which _dump did not keep), so every rail pixel read as a PROP's, the builder
+    wrote `nohide ... prop` for the rails the owner selected, the compiler (whose own picture is fresh) took nothing,
+    and the button stayed greyed on rails that still shipped.  Red arm: _dump's attributes dropped (_nodict)"""
+    want = [bytes(r) for r in pb0]
+    rails = sum(1 for r in want for k in r if k >= NHP_RAIL)
+
+    def diff(nodict):
+        got = [bytes(r) for r in parts_canvas(_nh_roundtrip(c0, nodict))]
+        n = sum(1 for a, b in zip(want, got) for x, y in zip(a, b) if x != y)
+        asprop = sum(1 for a, b in zip(want, got) for x, y in zip(a, b) if x >= NHP_RAIL and y == NHP_PROP)
+        return n, asprop
+    n, _p = diff(False)
+    n2, p2 = diff(True)
+    res.append(("5 nohide parts through the compile cache (141.53.2, the owner's greyed button): a course pickled "
+                "and loaded as the cache does reads the same part for every pixel (%d of %d differ; %d rail pixels); "
+                "red arm, the ops' attributes dropped as before: %d differ, %d rail pixels read as a prop's" % (
+                    n, sum(len(r) for r in want), rails, n2, p2),
+                rails > 0 and n == 0 and n2 > 0 and p2 == rails))
+
+
+# SPEC.md 141.53.3: --selfcheck section `unocclude`'s course is _NOHIDE_P - wall B (8, 6) - (9, 7) draws faces, a top
+# and the guard rail keyed at it, side by side with floor A, ball positions behind both
+def _uo_lines(c, recs):
+    """the `unocclude` statements over exactly the pixels of the records RECS of compiled course C, as the builder's
+    button writes them (bbedocc.OccView.uo_windows): 8 x 8 windows on a grid from the course's origin, by the cells
+    that drew them"""
+    ob = owners_canvas(c)
+    ox, oy = unocc_origin(c.src, c.x0, c.y0)
+    win = {}
+    for r in recs:
+        for (x, y) in r["pix"]:
+            wx, wy = x - ox, y - oy
+            X, Y = wx - wx % 8, wy - wy % 8
+            m, cs = win.get((X, Y), (0, set()))
+            cs.add((ob[y][x] >> 8, ob[y][x] & 255))
+            win[(X, Y)] = (m | 1 << (63 - 8 * (wy - Y) - (wx - X)), cs)
+    return "".join("unocclude %s\n" % unocc_key(X, Y, m, cs) for (X, Y), (m, cs) in sorted(win.items()))
+
+
+def _sc_unocclude(X, res):
+    """--selfcheck's section `unocclude` (SPEC.md 141.53.3): THESE pixels are no occluder - the selected rule records
+    (a rail's records, some of them only, and a face's: whatever drew them) are cut no more and every other record is
+    cut exactly as before; it survives an unrelated edit that moves the picture's origin; a statement that takes
+    nothing is a NOTE (never refused, under strict too); the model never reads it (ROUTE_FREE); item 5's composite
+    and item 15's completeness hold over it; the grammar's refusals; and the red arms - the statement ignored, and the
+    proofs blind to it - caught"""
+    c0 = compile_course(_NOHIDE_P, "<unocclude>")
+    ob, pb = owners_canvas(c0), parts_canvas(c0)
+    kb = {256 * 8 + 6, 256 * 8 + 7}
+
+    def drew(r, part):
+        return any(ob[y][x] in kb and (pb[y][x] >= NHP_RAIL if part == "rail" else pb[y][x] == NHP_FACES)
+                   for (x, y) in r["pix"])
+    rails = sorted((r for r in c0.rule_records if drew(r, "rail")), key=lambda r: (r["brow"], r["col"], r["s"]))
+    faces = [r for r in c0.rule_records if drew(r, "faces") and not drew(r, "rail")]
+    sel = rails[::2] + faces[:1]                        # (every other rail record: a rail only PARTLY selected)
+    spx = set().union(*[r["pix"] for r in sel]) if sel else set()
+
+    def sig(r):
+        return (r["s"], r["top"], frozenset((x - c0.x0, y - c0.y0) for (x, y) in r["pix"]))
+    lines = _uo_lines(c0, sel)
+    c1 = compile_course(_NOHIDE_P + lines, "<unocclude>")
+    pix0, pix1 = set(c0.rule_occpix), set(c1.rule_occpix)
+    keep0 = {sig(r) for r in c0.rule_records if not (r["pix"] & spx)}
+    have1 = {sig(r) for r in c1.rule_records}
+    res.append(("5 unocclude (141.53.3): %d of the %d records B's guard rail draws and 1 of its faces' (%d px, %d "
+                "statements) left out - the rule's cut is exactly the plain one's less those pixels (%d -> %d px) and "
+                "every other record (%d) is cut exactly as before; %d records shipped of %d, none with a pixel left "
+                "out" % (len(sel) - 1, len(rails), len(spx), lines.count("\n"), len(pix0), len(pix1), len(keep0),
+                         len(c1.records), len(c0.records)),
+                len(rails) > 2 and bool(faces) and pix1 == pix0 - spx and keep0 <= have1
+                and not any(r["pix"] & spx for r in c1.records) and c1.unocc_px == frozenset(spx)
+                and not [w for w in c1.warnings if w["kind"] == "unocclude"]))
+    # an unrelated edit that moves the picture's origin (a tall pillar far back: more lines over the course): the
+    # statements still take exactly the same records, moved with the picture
+    far = "wall tile 3 3 flat 60\n"               # (tall enough to REBASE the course, 141.48.1: Y0 and the lift move)
+    c2b = compile_course(_NOHIDE_P + far, "<unocclude>")
+    c2 = compile_course(_NOHIDE_P + far + lines, "<unocclude>")
+    o0, o2 = unocc_origin(c0.src, c0.x0, c0.y0), unocc_origin(c2b.src, c2b.x0, c2b.y0)
+    dx, dy = o2[0] - o0[0], o2[1] - o0[1]
+    gone2 = set(c2b.rule_occpix) - set(c2.rule_occpix)
+    res.append(("5 unocclude: an unrelated edit rebases the course and moves its drawing by (%d, %d) px (Y0 by %d) - "
+                "the statements take the same %d pixels, moved with it (%d taken)" % (
+                    dx, dy, c2b.y0 - c0.y0, len(spx), len(gone2)),
+                bool(dx or dy) and gone2 == {(x + dx, y + dy) for (x, y) in spx}))
+    # a statement that takes nothing now: a NOTE, never a refusal (strict too)
+    stale = "unocclude 2000 2000 ffffffffffffffff by 8 6\n"
+    try:
+        cs = compile_course(_NOHIDE_P + lines + stale, "<unocclude>", strict=True)
+        ws = [w for w in cs.warnings if w["kind"] == "unocclude"]
+        ok = len(ws) == 1 and ws[0].get("note") and ws[0]["stmt"] == (_NOHIDE_P + lines).count("\n") + 1 \
+            and set(cs.rule_occpix) == pix1
+        said = ws[0]["msg"] if ws else "no note"
+    except CourseError as e:
+        ok, said = False, "refused: %s" % e
+    res.append(("5 unocclude: a statement that takes no pixel now compiles under strict, a NOTE: %s" % said, ok))
+    res.append(("5 unocclude: ROUTE_FREE - the route's view of the text is the same with the statements (the route "
+                "seed reused, 141.58.92)", route_geo(_NOHIDE_P + lines) == route_geo(_NOHIDE_P)))
+    tried, mism, av = _nohide_items(c1)
+    res.append(("5 unocclude: item 5's composite through the records equals the per-pixel buffer's with the pixels "
+                "passed over (%d positions, %d differ)%s" % (
+                    tried, mism, "; item 15's COMPLETENESS %d cases, %d missed, WRONG-HIDE %.4f%%" % (
+                        av[0], len(av[1]), 100 * av[2]) if av else " (AV off)"),
+                tried > 0 and mism == 0 and (av is None or (av[0] > 0 and not av[1] and av[2] <= OCC_WRONG_MAX))))
+    r = compile_course(_NOHIDE_P + lines, "<unocclude>", _hack={"nounocc": True})
+    keep, c1.nohide_px = c1.nohide_px, frozenset()
+    try:
+        _t, mism2, _av = _nohide_items(c1)
+    finally:
+        c1.nohide_px = keep
+    res.append(("5 unocclude negative controls: the statement ignored (nounocc) cuts %d of the %d pixels again; the "
+                "proofs blind to it find %d composites differ" % (len(set(r.rule_occpix) & spx), len(spx), mism2),
+                set(r.rule_occpix) == pix0 and mism2 > 0))
+    bad = []
+    for t_ in ("unocclude 0 0", "unocclude 0 0 ffff", "unocclude 0 0 0000000000000000", "unocclude x 0 ffffffffffffffff",
+               "unocclude 0 0 ffffffffffffffff by 8", "unocclude 0 0 ffffffffffffffff by", "unocclude 0 0 "
+               "ffffffffffffffff 8 6", "unocclude 0 0 fffffffffffffffg"):
+        try:
+            compile_course(_NOHIDE_P + t_ + "\n", "<unocclude>", occluders=False)
+            bad.append(t_)
+        except CourseError:
+            pass
+    src = parse(_NOHIDE_P + "unocclude -24 16 00000000000000FF by 9 7 8 6\n", "<unocclude>")
+    got = src.unocc[0][:4] if src.unocc else None
+    res.append(("7 unocclude: no mask, a short or empty or bad mask, a bad number, `by` with an odd count, no cells or "
+                "no `by` refused; `-24 16 00000000000000FF by 9 7 8 6` read as written%s" % (
+                    (" -- taken: %s" % bad if bad else "") + (" -- read %r" % (got,) if got != (
+                        -24, 16, 0xFF, frozenset({(9, 7), (8, 6)})) else "")),
+                not bad and got == (-24, 16, 0xFF, frozenset({(9, 7), (8, 6)}))))
 
 
 def _rampplane_poses(c):
@@ -45381,7 +45613,7 @@ SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "crosscommit": 48, "
            "seeds": 1, "tables": 1, "title": 1, "av": 40, "wind": 4, "airsafe": 90, "guard": 30, "water": 20, "kit": 12, "arch": 30,
            "spike": 20, "boost": 12, "hump": 30, "gate": 30, "tilt": 20, "tiltbase": 20, "tlocc": 60, "turn": 20, "clockocc": 10, "clockdig": 8, "hopplan": 30,
            "lift2": 10, "width": 8, "sheets": 120, "blocks": 8, "pipeunder": 170, "pipeover": 200,
-           "teleport": 60, "nohide": 10}
+           "teleport": 60, "nohide": 10, "unocclude": 20}
 
 
 def _av_floats_want(c):
@@ -48338,7 +48570,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache", "_sc_pool",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
-             "_sc_pipeover", "_sc_rampplane", "_sc_nohide", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
+             "_sc_pipeover", "_sc_rampplane", "_sc_nohide", "_sc_unocclude", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
 
 
 def _selfcheck(paths, res, skipped, S):
