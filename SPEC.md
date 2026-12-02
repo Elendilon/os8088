@@ -293709,6 +293709,83 @@ their key - 216 flights enter no void cell, the reach leaves all 56 unreached; r
 gate shut behind a poke), and is outside it from its first step - the position the owner's finish never shows. The
 search's `cog-hall-furthest.bbrun` inside it.
 
+#### 137.29.18 A reach that tracks the speed a ball has built up (the owner, 2026-12-02: MEASURED, NOT built)
+
+The owner, on 137.29.17.3: *"'needs the search to track the speed a ball has actually built up': If we can do this
+and not double the time to build occluders, or provide it as an option, then it would be good."* The question was
+whether pricing each flight from the speed its ball can really have - rather than at `BZ_VMAXG` from its first step
+(137.11.4.7) - takes the void west of the Vault, `(36 - 39, 16 - 23)`, out of the owner's KEEP's reach. **It does
+not**, and this section is the measurement that says so.
+
+##### 137.29.18.1 The bounds measured
+
+- **The take-off speed.** A source in cell `k` leaves at no more than `u(k)` an axis and gains at most `A` a step:
+  the arrows' AIR force, both arrows on one axis at the top level, `2 x fta_table(ACC)[8]` - rubber 4, glass 6 (8
+  with the speed pickup's `PU_SACC`); nothing else acts on an airborne ball in open air. Its steps into a cell
+  whose least motion is `m` are then the least `n` with `sum(min(BZ_VMAXG, u + A i), i = 1 .. n) >= m`, not
+  `ceil(m / BZ_VMAXG)`. A sound `u(k)` needs a run-up pass (the ground force, the drag, slopes, the speed a flight
+  lands with).
+- **The turn.** Each axis's label-setting search (137.11.4.7) also carries the motion of the run since that axis
+  last TURNED ROUND (a crossing back over the line it last crossed) in a QUIET cell, and its cost adds what that
+  run lost accelerating from rest: `V T(m) >= m + OVER(m)`, `T(m)` the least `n` with `sum(min(V, A i)) >= m`,
+  `OVER` its non-decreasing lower envelope. A cell is LOUD - the run there may be at `BZ_VMAXG` - when anything
+  but the arrows can change a ball's ground velocity in it: a free cell (137.11.4.7), moving air (`air_cells`), or
+  anything a ball of radius 6 gu can touch in its 3 x 3 block (a cell of any kind but VOID, a guard rail's edge
+  bit, any cell a prop names). Sound: in a quiet cell no contact can flip the sign, so an axis that turns round
+  there passes through 0 and gains at most `A` a step until the next loud cell. Built in the tool and measured:
+  `build_reach`'s main call on the owner's KEEP 0.70 s -> 0.99 s (**+41%**).
+
+##### 137.29.18.2 What it buys on the owner's KEEP (MEASURED)
+
+**The physics first** (the model, `keep3`'s working copy): from REST in the cog hall, Up and Right held (the two
+arrows that push `-y`), the drag keeps the ball under the cap - `gvy` 260 crossing into row 24 from the near floor's
+south rail, 308 into row 23, 352 after 80 steps; from the island `(37, 25)` 252. A ball POKED at `BZ_VMAXG` north on
+the cog row `(35 - 39, 25)`, Hopping at any step 0 - 38 (a Space mash for the boost changes nothing), gets no further
+than `y` 20.83, at 56 px, where it dies - as 137.29.17.3's searches found. So the NEAR void (`y` 20 - 23, its kill
+52 px) is reachable and the DEEP void (`y` 16 - 19, kill -20 px) is not.
+
+`build_reach`'s main call on the compile's own inputs, each bound switched in (the unsound ones are upper bounds on
+what any bound of that kind can do); VOID cells reached of the 12 DEEP and 14 NEAR:
+
+| | bound | DEEP | NEAR | VOID reached (course) | time |
+|---|---|---|---|---|---|
+| A | the tree: every flight at `BZ_VMAXG` from its first step | 12 | 14 | 542 | 0.70 s |
+| B | every flight from REST (unsound: the best any take-off bound can do) | 5 | 14 | 494 | 0.71 s |
+| B2 | every flight leaving at 250 (the hall's measured run-up), rubber's air force | 12 | 14 | 541 | 0.70 s |
+| B3 | every flight leaving at 200, rubber's air force | 8 | 14 | 537 | 0.70 s |
+| C | from rest AND no axis ever turned round (unsound: the best any speed in the state can do) | 1 | 14 | 462 | 0.37 s |
+| D | **the turn, as built** (sound) | **12** | 14 | 542 | 0.99 s |
+| E | the turntables' rings not free (sound: 137.29.18.3) | 8 | 14 | 538 | 0.70 s |
+| F | every slope launch at a bare Hop (unsound: the best a slope bound can do) | 8 | 14 | 535 | 0.62 s |
+| G | D + E + F | 8 | 14 | 535 | 0.85 s |
+| H | every guard rail a rail, free cells' too, and no see-saw or turntable ring (not argued) | 8 | 14 | 538 | 0.70 s |
+| I | B + C + F + H, every bound at its most optimistic | 0 | 8 | 431 | 0.32 s |
+
+**Speed is not what carries the reach there.** The hall's real run-up already leaves at 250 - 310 (B2: nothing
+moves); every turn the cells near the hall can make is beside a rail, a floor or a turntable (D: nothing moves);
+even the unreachable ideal of B leaves 5 DEEP cells. What carries a flight over the DEEP void is the HEIGHT the reach
+gives the hall: boosts and bounces at `(32 - 34, 22)` to **104 - 112 px**, over 80 px floors whose
+physical best is a Hop or a boost (86 - 89 px). They come from bounces on the battlements (96 px, `(28 - 31,
+18 - 19)`) at 112 - 118 px, carried into the hall through FREE cells - the see-saw's area and its ring (whose wall
+`(29, 20)`, 100 px, is free), the tube's mouth `(31, 18)` (its rails open), the turntables' rings (`(34, 23)`'s `+x`
+rail) - and through the door passage on flights that turn in mid-air at no cost. With every rail a rail and no ring
+(H), `(32, 22)` still keeps 112 px from `(28, 18)`, through the see-saw's area and the door.
+
+##### 137.29.18.3 The decision, and what is left
+
+**Not built, neither as the default nor as an option**: the turn moves no cell of the owner's at +41% of the reach's
+time, and a take-off bound (with the run-up pass it needs) at best 7 of 12 - a tick box that changes nothing where
+it was asked for. `noocclude` stays the author's answer there; the owner's lines (`rect 34 16 40 18`, `rect 38 18
+40 23`, `rect 34 20 35 22`, `tile 36 20`) already cover it. What would move it, each a reach change of its own:
+
+- **The turntables' rings** (E, 4 DEEP cells): a turntable's cells flip between floor and gap at the CELL hook and
+  never leave its N x N area; a rail on a ring cell's edge is `bz_wedge`'s after the hook, as 137.29.15.2's and
+  137.29.17.2's are, and a ring cell newly faced by a floored table cell is pushed at most `REACH_TELE`, which
+  `disc` already allows (a free cell is a pusher). Sound by that argument and free in time; the area stays free.
+- **A FIELD's launch at its own steepest** rather than `FSLOPE_MAX` (F's ceiling: 4 DEEP cells).
+- **The height chains into the hall** - the see-saw's free area and ring and the tube's mouth - the lever that
+  matters (I: with every bound at its most optimistic, 0 DEEP cells), and the one this section did not argue.
+
 ### 137.30 Two-segment courses (the owner's brief, 2026-11-17)
 
 **The brief.** A course must be able to pass ONE 64KB segment: the owner's
