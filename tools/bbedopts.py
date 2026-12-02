@@ -184,8 +184,10 @@ OPTIONS = {
     ],
     ("art", None): [                                # SPEC.md 137.58.65: ART, a text pixmap over the picture
         O(None, "choice", "Picture file", "a .bba in the courses folder", pos=1, vals=_art_names(), req=True),
-        O(None, "num", "Across (X)", "picture pixels, its left edge", pos=2, lo=0, hi=4095, inc=1, req=True),
-        O(None, "num", "Down (Y)", "picture pixels, its top", pos=3, lo=0, hi=4095, inc=1, req=True),
+        O(None, "num", "Across (X)", "its left edge: a world position (`world`, SPEC.md 137.58.89), else the "
+          "picture's pixels (legacy)", pos=2, lo=-4095, hi=4095, inc=1, req=True),
+        O(None, "num", "Down (Y)", "its top: a world position (`world`), else the picture's pixels (legacy)", pos=3,
+          lo=-4095, hi=4095, inc=1, req=True),
         O("on", "pair", "Stands on cell", "SPEC.md 137.58.88: wx wy - the art takes that cell's place in the "
           "painter's order: what is drawn before it (the back rails) is behind the art, what is drawn after it in "
           "front (blank: over everything)", lo=0, hi=255, d="4 4", need=lambda t: "behind" not in t[4:]),

@@ -115,9 +115,16 @@ ln, f, ax, ay, pix, aw, ah = next((a for a in arts if app._art_front(a[0]) is no
                                   next((a for a in arts if a[0] in behind), arts[0]))
 BEHIND = ln in behind
 ON = app._art_front(ln) is not None
+st0 = app.doc.statement(ln)
+WORLD = app._art_world(st0)                      # SPEC.md 137.58.89: the form the line is written in, kept by a drag
+tx, ty = int(st0.toks[2]), int(st0.toks[3])
+if WORLD:
+    chk("world: %s's line is in the world form, placed at its X Y + the picture's origin (%d, %d) -> (%d, %d)"
+        % (f, meta["x0"], meta["y0"], ax, ay), (tx + meta["x0"], ty + meta["y0"]) == (ax, ay))
 if ON:
     chk("on a cell: the picture job hands the window the depth (%d cells ranked) and %s stands on %s"
-        % (len(meta["depth"]["rank"]), f, " ".join(app.doc.statement(ln).toks[5:7])), bool(meta.get("depth")))
+        % (len(meta["depth"]["rank"]), f, " ".join(st0.toks[st0.toks.index("on", 4) + 1:][:2])),
+        bool(meta.get("depth")))
     fr_ = app._art_front(ln)
     n_ = sum(1 for (x, y) in pix if fr_(ax + x, ay + y))
     chk("on a cell: %d of its %d pixels are drawn in front of its cell (left the picture's)" % (n_, len(pix)),
@@ -170,8 +177,9 @@ if ON:                                      # (SPEC.md 137.58.88: no drawn piece
 app._release(Ev(sx + 12 * k[0], sy + 5 * k[1]))
 settle(r, 1.0)
 st = app.doc.statement(ln)
-chk("...let go, its statement moved by (12, 5): %s" % " ".join(st.toks),
-    (int(st.toks[2]), int(st.toks[3])) == (ax + 12, ay + 5))
+chk("...let go, its statement moved by (12, 5), in the form it had (%s): %s"
+    % ("world" if WORLD else "legacy", " ".join(st.toks)),
+    (int(st.toks[2]), int(st.toks[3])) == (tx + 12, ty + 5) and app._art_world(st) == WORLD)
 chk("...with NO new picture job", app.pic_job is job0 and not app.pic_after)
 chk("...and the picture is current at once (no 'updating')", app.pic["text"] == app.doc.text())
 shown = app._art_paint(app.pic["cga"], False).load()
@@ -204,7 +212,34 @@ chk("a click on the picked art picks what is under it (line %s)" % app.sel,
 app.undo()
 settle(r, 0.5)
 chk("undo puts the art back with no picture job either", app.pic_job is job0 and app.pic["text"] == app.doc.text()
-    and (int(app.doc.statement(ln).toks[2]), int(app.doc.statement(ln).toks[3])) == (ax, ay))
+    and (int(app.doc.statement(ln).toks[2]), int(app.doc.statement(ln).toks[3])) == (tx, ty))
+
+# 4. SPEC.md 137.58.89: the course's art written back in picture pixels (legacy) is the same picture in the window,
+# and the builder's Convert (by this picture's Y0) gives back exactly the world lines, as one undo step
+if WORLD:
+    world_text = app.doc.text()
+    leg = []
+    for line_ in world_text.split("\n"):
+        t_ = line_.split()
+        if t_[:1] == ["art"] and "world" in t_[4:]:
+            t_ = t_[:2] + [str(int(t_[2]) + meta["x0"]), str(int(t_[3]) + meta["y0"])] + \
+                [w for w in t_[4:] if w != "world"]
+            line_ = " ".join(t_)
+        leg.append(line_)
+    app._edit(app.doc.set_text, "\n".join(leg), label="t")
+    settle(r, 1.0)
+    ok_c, ok_h, _w = composite_ok(app, c)
+    chk("legacy: the same lines in picture pixels draw the same composite (CGA %s, Hercules %s), %d legacy lines"
+        % (ok_c, ok_h, len(app._legacy_arts())), ok_c and ok_h and len(app._legacy_arts()) > 0)
+    n_ = app.convert_art_world(y0=meta["y0"])
+    settle(r, 0.5)
+    norm = (lambda t: [" ".join(x.split("#")[0].split()) for x in t.split("\n")])
+    chk("convert: %s legacy lines back in the world form, the text the course had" % n_,
+        norm(app.doc.text()) == norm(world_text) and not app._legacy_arts())
+    app.undo()
+    settle(r, 0.5)
+    chk("...one undo step puts the legacy lines back", len(app._legacy_arts()) == len(
+        [x for x in leg if x.split()[:1] == ["art"]]))
 n = app._edit(app.doc.insert, "# a comment line", label="t")
 settle(r, 1.0)
 chk("a non-art edit still draws a new picture", app.pic_after is not None or app.pic_job is not job0)

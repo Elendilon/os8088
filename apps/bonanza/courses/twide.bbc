@@ -28,4 +28,4 @@ way 14 42
 way 40 42
 way 75 40
 clock 70 44                                # the finish clock (SPEC.md 137.22.6)
-art twide_east.bba 1244 600               # the EAST MARKER: ink in word columns 155 - 159, beside the goal
+art twide_east.bba 636 884 world               # the EAST MARKER: ink in word columns 155 - 159, beside the goal

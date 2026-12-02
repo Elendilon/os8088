@@ -286573,10 +286573,25 @@ On a course with **`title`** (once, no clauses; refused beside `pathway`,
   reason to restrict 'art' to title only; we can just make sure we use it
   smartly so it doesn't need collision or physics, and use occlusion on art
   very sparingly. And avoid blowing up the size budget."*). The same
-  statement on any course but the pathway. On a play course `(X, Y)` is a
-  pixel of the PICTURE: x from its left edge (`16 (wx - wy) + x0` is a
-  cell's centre), y from its top (`8 (wx + wy) - h + y0`). No collision, no
-  physics.
+  statement on any course but the pathway. No collision, no physics. Its
+  `(X, Y)` comes in two forms (137.58.89):
+  - **`art FILE X Y world`** - the form the builder writes (2026-12-02 on):
+    `(X, Y)` is a pixel of the course's own PROJECTION, the frame the
+    geometry is drawn in before the picture is placed: world cell corner
+    `(0, 0)` at height 0 is `(0, 0)`, a cell's centre `(wx, wy)` on a floor
+    `h` px up is `(16 (wx - wy), 8 (wx + wy) + 8 - h)`. The compiler adds the
+    picture's own `(x0, y0)`. That point never moves when the reach, the
+    alignment (137.37.6), the picture's size, the `width` or the `origin`
+    change, so an art written this way stays on the course whatever the
+    picture's top does.
+  - **`art FILE X Y`** - LEGACY, kept so that a file written before stays
+    the same picture: `(X, Y)` is a pixel of the PICTURE, x from its left
+    edge (`16 (wx - wy) + x0` is a cell's centre), y from its top
+    (`8 (wx + wy) - h + y0`). It SLIDES against the course whenever `x0` or
+    `y0` moves (a reach change raising the picture's top, 137.11.4.7), which
+    is why the world form replaced it. Every shipped play course is in the
+    world form; `tools/bbartworld.py` converts a file, the builder has a
+    button (137.58.89).
   - **Its occlusion is whatever is UNDER it** (the owner's question: *"its
     pixels, ignore it and use whatever is under it's occlusion"*). The
     canvas keeps, for every pixel, the cell row that drew it and that
@@ -305745,6 +305760,68 @@ has.
   back rail lies under it. Against `behind rails` the chest and the back heaps are whole again, the east and front
   rails still in front (looked at, CGA and Hercules, cropped and zoomed). The picture job writes a 1,392,640-byte
   `depth.bin` for KEEP (1024 x 680, 550 cells ranked) beside its 2,785,280-byte `owners.bin`.
+
+#### 137.58.89 Art placed on the course, not on the picture: `art FILE X Y world` (the owner, 2026-12-02)
+
+*"While playing with occluders, I notice all of the artwork is misplaced again. I'm guessing this is because the
+course got realigned? But if we change the whole course's position, can we change the artwork's position with
+it?"* An `art` line's X Y were pixels of the PICTURE (137.23.2), whose top-left `(x0, y0)` the compiler chooses:
+`x0` from the `origin` (or `4 width`), `y0` from the highest point a ball can reach (137.11.4.7) and the kit's
+alignment (137.37.6). The reach fixes of the same day (137.29.15, 137.29.16) raised the owner's KEEP's picture
+top - its `y0` -60 (the tree of 2026-12-01 evening, when the owner last placed art) to -92 to -108 - and every
+art slid 48 px down the course. Any later reach, alignment or width change would do it again.
+
+- **The reference: the projection's own origin.** `art FILE X Y world` puts the art's top-left at projection pixel
+  `(X, Y)`: picture pixel `(X + x0, Y + y0)`, where projection `(0, 0)` is world cell corner `(0, 0)` at height 0
+  (137.23.2's formulas less `x0`, `y0`). It is the one point that moves with nothing: the reach, the alignment
+  and the picture's height move `y0`, the `width` and the `origin` move `x0`, and the projection is what every
+  cell, face and prop is drawn in before either is added. The course's `origin` was the other candidate and is
+  refused for the reason it exists: it is a PICTURE offset (`x0` itself), moved by the builder's whole-course
+  shift (137.58.57), and it says nothing about Y.
+- **Legacy.** `art FILE X Y` keeps its meaning (picture pixels), so a file written before compiles to exactly the
+  picture it did - its art where it is today, slid or not. `world` is a bare word after Y, anywhere among the
+  clauses (`world on 42 18`, `behind rails world`); taken twice, or on a course with a `view` (the title, the
+  pathway: their art is in the CGA window's pixels, and the window is pinned to the projection by `view SX SY`,
+  so it never slid), it is refused at the line. Every shipped play course was converted in this commit, parts
+  byte-identical.
+- **Converting cannot guess.** A legacy line converts by the picture it is ON: `X - x0`, `Y - y0` of a compile of
+  the file as it stands, which by construction keeps the picture byte for byte - so a file converted is the same
+  picture, and an art that had slid stays slid. A file whose art has slid is fixed in one of two ways, never by
+  the tool's guess: drag the art back first and then convert, or convert with the `y0` (and `x0`) of the picture
+  the art was placed on (`--y0 N`, `--x0 N`; the builder's dialog asks for the Y0, the current one filled in).
+  - `tools/bbartworld.py FILE.bbc [--y0 N] [--x0 N] [--check]` rewrites every legacy `art` line of a play course
+    in place (the rest of the file, comments and spacing kept); `--check` writes nothing and exits 1 when a
+    legacy line is left (the shipped courses' ratchet is selfcheck item art 10).
+  - The builder: the art inspector says, in orange, that a legacy line's X and Y are the PICTURE's pixels and
+    slide when its top moves, and offers **Convert this course's art to world positions** (greyed with no picture:
+    there is no origin to convert by); the Course tab has the same button (*Convert the art to world positions*)
+    while any legacy line is left. Both ask *the picture's Y0 the art was placed on* (the current picture's filled
+    in, its X0 used as it is: `App.convert_art_world`) and rewrite every legacy line in ONE undo step, through
+    `bbartworld.convert_text`.
+- **The builder writes the world form** for every art it adds (`add_art`: the cell's projection, no `x0`/`y0`), and
+  a drag, a nudge and a typed X or Y change the numbers in whichever form the line has (a delta is the same in
+  both). `_arts` places a world line with the picture's meta `x0`, `y0`, so 137.58.78's live painting, the drag,
+  the pick and 137.58.87/88's rails and depth work as before: the window paints the picture it has with that
+  picture's own origin. The whole-course shift (137.58.57) moves a world line by `(16 (dx - dy), 8 (dx + dy))`
+  with its cells (a legacy line stays: the shift keeps the picture), and an `on WX WY` cell by `(dx, dy)` in both
+  forms.
+- **The owner's KEEP** (never committed): its six art lines were all placed on the picture of Y0 -60 (the four by
+  eye on 2026-12-01 at the tree `1d76c1c0c`, where `keep-noocc.bbc` compiles to `x0` 496, `y0` -60; the treasure by
+  `treasure.py`'s `Y0 = -60`); at `922ef34a0` it compiles to -108. The world lines: `art keep_carpet.bba 115 371
+  world`, `art keep_throne.bba 231 445 world`, `art keep_tower0.bba 229 260 world`, `art keep_tower1.bba -250 291
+  world`, `art keep_hoard.bba 319 360 world on 42 18`, `art keep_coins.bba 345 411 world on 42 20`.
+- **The checks.** `BB_CACHE=0 bbcourse.py --selfcheck --only art`: (art 8) on item 16's course a world art and its
+  legacy twin `(x0, y0)` further are one picture and one part; a high floor added away from the walkway (`floor
+  tile 3 3 flat 30`) moves the picture's top by 240 lines and the world art's 24 pixels move with the course - the
+  walkway round them the same pixels - while the legacy one stays on the picture's pixel; (art 9) `world` twice,
+  `world behind` and `world` on a `view` course refused, `bbartworld.convert_text` writes the world line; (art 10)
+  no course in `apps/bonanza/courses/` has a legacy line; the red arm `artlegacy` (world read as picture pixels)
+  fails art 8. `xvfb-run -a python3 tools/bbedartdrag.py` (HOP, whose lines are world): a world line is placed at
+  its X Y plus the picture's origin, the composite is the game's picture on both cards, a drag writes the line in
+  the form it had; the same lines written back in picture pixels draw the same composite, and *Convert* (by this
+  picture's Y0) gives back the world text in one undo step. `make bonanzadisk`: all 48 `build/bonanza-art/*.BIN`
+  byte-identical before and after the conversion of the eight courses (castle, down, hop, keep, kite, lode, roll
+  and the test course twide, whose part and picture were compared by compile).
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

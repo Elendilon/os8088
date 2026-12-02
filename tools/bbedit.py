@@ -871,6 +871,9 @@ class App(object):
         self.cv_note.grid(row=len(rows) + 3, column=1, columnspan=4, sticky="w", pady=4)
         ttk.Label(g, text="Extras the course loads (`uses`) are added for you as you place parts.",
                   foreground="#666").grid(row=len(rows) + 4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        self.cv_artw = ttk.Button(g, text="Convert the art to world positions",    # SPEC.md 137.58.89: shown
+                                  command=self.convert_art_world)                  # while a legacy art is left
+        self.cv_artw.grid(row=len(rows) + 5, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
         c = ttk.LabelFrame(f, text="Ready to play?", padding=10)
         c.grid(row=0, column=1, sticky="nsew")
@@ -3740,9 +3743,23 @@ class App(object):
             got = self._ART_CACHE[key] = (frozenset(px), w, h)
         return got
 
+    @staticmethod
+    def _art_world(st):
+        """SPEC.md 137.58.89: whether the `art` statement ST is in the world form (X Y the projection's pixels)"""
+        return "world" in st.toks[4:]
+
+    def _art_origin(self):
+        """the shown picture's top-left (x0, y0) in the projection (meta x0, y0), or None with no picture: what a
+        world art's X Y are moved by onto the picture (SPEC.md 137.58.89)"""
+        meta = (self.pic or {}).get("meta") or {}
+        return (meta["x0"], meta["y0"]) if "x0" in meta and "y0" in meta else None
+
     def _arts(self):
-        """every `art` statement -> [(line, file, x, y, pixels, w, h)], in file order (the last is drawn on top)"""
+        """every `art` statement -> [(line, file, x, y, pixels, w, h)], in file order (the last is drawn on top);
+        X Y the PICTURE's pixels - a world art's moved by the shown picture's origin (SPEC.md 137.58.89; with no
+        picture it is left out)"""
         out = []
+        org = self._art_origin()
         for st in self.doc.statements():
             if st.kind != "art" or len(st.toks) < 4:
                 continue
@@ -3750,6 +3767,10 @@ class App(object):
                 x, y = int(st.toks[2]), int(st.toks[3])
             except ValueError:
                 continue
+            if self._art_world(st):
+                if org is None:
+                    continue
+                x, y = x + org[0], y + org[1]
             got = self._art_pixels(st.toks[1])
             if got:
                 out.append((st.line, st.toks[1], x, y) + got)
@@ -3815,14 +3836,15 @@ class App(object):
         None for an art with no `on`, or a picture with no depth (a refused cell: the check says why)"""
         st = self.doc.statement(line)
         dp = self.pic.get("depth") if self.pic else None
-        if st is None or dp is None or "on" not in st.toks[4:5]:
+        if st is None or dp is None or "on" not in st.toks[4:]:
             return None
         meta = self.pic["meta"]
         got = getattr(self, "_rank_cache", None)
         if got is None or got[0] is not meta:
             got = self._rank_cache = (meta, {(wx, wy): r for wx, wy, r in meta["depth"]["rank"]})
+        i = st.toks.index("on", 4)                  # (SPEC.md 137.58.89: `world` may stand before it)
         try:
-            r = got[1].get((int(st.toks[5]), int(st.toks[6])))
+            r = got[1].get((int(st.toks[i + 1]), int(st.toks[i + 2])))
         except (ValueError, IndexError):
             return None
         if r is None:
@@ -3939,8 +3961,9 @@ class App(object):
             ad["d"] = (dx, dy)
             st = self.doc.statement(d["art"])
             try:
-                self._msg("Art at picture pixel %d, %d - let go to put it there"
-                          % (int(st.toks[2]) + dx, int(st.toks[3]) + dy))
+                self._msg("Art at %s %d, %d - let go to put it there"
+                          % ("world position" if self._art_world(st) else "picture pixel (legacy)",
+                             int(st.toks[2]) + dx, int(st.toks[3]) + dy))
             except (ValueError, IndexError, AttributeError):
                 pass
 
@@ -3954,17 +3977,70 @@ class App(object):
                                             ("\u2191 8", 0, -8), ("\u2191", 0, -1), ("\u2193", 0, 1), ("8 \u2193", 0, 8))):
             ttk.Button(fr, text=lab, width=4, command=lambda dx=dx, dy=dy, ln=st.line: self.nudge_art(ln, dx, dy)).grid(
                 row=k_ // 4, column=k_ % 4, padx=1, pady=1)
-        ttk.Label(body, text="Art is painted over the finished picture in picture pixels: it shows (and is "
-                  "picked) in the Iso view, not the Plan. Drag it there to move it - it moves at once, with "
-                  "no new picture.", foreground="#666", wraplength=300,
-                  justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
+        ttk.Label(body, text="Art is painted over the finished picture: it shows (and is picked) in the Iso "
+                  "view, not the Plan. Drag it there to move it - it moves at once, with no new picture. "
+                  + ("Its X and Y are a WORLD position (the course's own projection), so it stays on the course "
+                     "when the picture's top moves." if self._art_world(st) else
+                     "LEGACY: its X and Y are pixels of the PICTURE, so it slides whenever the picture's top "
+                     "moves (a reach or alignment change). Convert the course's art to world positions below "
+                     "(SPEC.md 137.58.89)."), foreground="#666" if self._art_world(st) else "#b04000",
+                  wraplength=300, justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
         cell = self._art_cell_under(st.line)        # SPEC.md 137.58.88: anchored on the cell under its foot
         b = ttk.Button(body, text="Stand on the cell under it" + (" (%d, %d)" % cell if cell else ""),
                        command=lambda ln=st.line: self.art_stand(ln))
         b.grid(row=row + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         if cell is None:
             b.state(["disabled"])
-        return row + 3
+        row += 3
+        if not self._art_world(st):                 # SPEC.md 137.58.89: the legacy lines converted, all at once
+            cb = ttk.Button(body, text="Convert this course's art to world positions",
+                            command=self.convert_art_world)
+            cb.grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            if self._art_origin() is None:
+                cb.state(["disabled"])
+            row += 1
+        return row
+
+    def _legacy_arts(self):
+        """SPEC.md 137.58.89: the lines of the course's legacy (picture-pixel) `art` statements; none on a course
+        with a `view` (its art is the window's)"""
+        if any(st.kind == "view" for st in self.doc.statements()):
+            return []
+        return [st.line for st in self.doc.statements() if st.kind == "art" and len(st.toks) >= 4
+                and not self._art_world(st)]
+
+    def convert_art_world(self, y0=None):
+        """SPEC.md 137.58.89: every legacy `art` line rewritten in the world form, in ONE undo step, by the picture
+        the art was placed on: the shown picture's x0 and the Y0 asked for (the shown picture's filled in: the
+        same picture; an art that has slid since goes back by giving the Y0 it was placed on). Y0 given: no
+        question. -> the number of lines converted, or None"""
+        lines = self._legacy_arts()
+        org = self._art_origin()
+        if not lines or org is None:
+            self._msg("No art to convert" if not lines else "Convert needs the course's picture: wait for it")
+            return None
+        if y0 is None:
+            from tkinter import simpledialog
+            y0 = simpledialog.askinteger(
+                TITLE, "Convert %d art line%s to world positions.\n\nThe picture's Y0 the art was placed on - "
+                "this picture's is %d, which keeps every art exactly where it is now. If the art has slid since "
+                "you placed it (the picture's top moved), give the Y0 of the picture you placed it on instead, "
+                "or drag it back first. (X0 %d stays.)" % (len(lines), "" if len(lines) == 1 else "s", org[1],
+                                                           org[0]),
+                initialvalue=org[1], parent=self.root)
+            if y0 is None:
+                return None
+        import bbartworld
+        try:
+            text, done = bbartworld.convert_text(self.doc.text(), self.doc.path or "<course>", org[0], y0, lines)
+        except B.CourseError as e:
+            self._error(str(e))
+            return None
+        if self._edit(self.doc.set_text, text, label="convert the art to world positions") is None:
+            return None
+        self._msg("Converted %d art line%s to world positions (by the picture's X0 %d, Y0 %d%s)" % (
+            len(done), "" if len(done) == 1 else "s", org[0], y0, "" if y0 == org[1] else ", not this picture's"))
+        return len(done)
 
     def _art_cell_under(self, line):
         """SPEC.md 137.58.88: the cell the picture drew under the art's bottom-centre pixel (owners.bin, the first
@@ -3990,7 +4066,7 @@ class App(object):
         st = self.doc.statement(line)
         if cell is None or st is None:
             return
-        t = list(st.toks[:4]) + ["on", str(cell[0]), str(cell[1])]
+        t = list(st.toks[:4]) + (["world"] if self._art_world(st) else []) + ["on", str(cell[0]), str(cell[1])]
         if t != list(st.toks) and self._edit(self.doc.set_statement, line, " ".join(t),
                                              label="stand the art on a cell") is not None:
             self.select(line)
@@ -4002,7 +4078,10 @@ class App(object):
         except (ValueError, IndexError):
             return
         t = list(st.toks)
-        t[2], t[3] = str(max(0, x)), str(max(0, y))
+        if self._art_world(st):                     # (SPEC.md 137.58.89: a world position may be negative)
+            t[2], t[3] = str(x), str(y)
+        else:
+            t[2], t[3] = str(max(0, x)), str(max(0, y))
         if self._edit(self.doc.set_statement, line, " ".join(t), label="move the art") is not None:
             self.select(line)
 
@@ -4032,14 +4111,16 @@ class App(object):
         cx, cy = t[0], t[1]
         inside, around = self._heights((cx, cy, cx, cy))
         hgt = inside if inside is not None else around if around is not None else 0
-        x = 16 * (cx - cy) + meta.get("x0", 0) + 16 - w // 2
-        y = 8 * (cx + cy) + 8 - int(8 * hgt) + meta.get("y0", 0) - h // 2
-        code = "art %s %d %d" % (name, max(0, x), max(0, y))
+        x = 16 * (cx - cy) + 16 - w // 2            # (SPEC.md 137.58.89: a WORLD position - the projection's
+        y = 8 * (cx + cy) + 8 - int(8 * hgt) - h // 2   # pixels, which no reach or alignment change moves; kept
+        x = max(x, -meta.get("x0", 0))                  # on the picture's top-left as the legacy form was)
+        y = max(y, -meta["y0"]) if "y0" in meta else y
+        code = "art %s %d %d world" % (name, x, y)
         n = self._edit(self.doc.insert, code, label="add art")
         if n:
             self.select(n)
-            self._msg("Added %s at picture pixel %d, %d. Drag it in the Iso view; the Nudge buttons and its X "
-                      "and Y move it." % (name, max(0, x), max(0, y)))
+            self._msg("Added %s at world position %d, %d. Drag it in the Iso view; the Nudge buttons and its X "
+                      "and Y move it." % (name, x, y))
 
     def _crack_float(self, cell):
         """SPEC.md 137.58.61: the `float` statements whose cells take in CELL -> [(line, tile only)]"""
@@ -4494,6 +4575,9 @@ class App(object):
         ov = st.toks.index("over") if st and "over" in st.toks else None    # SPEC.md 137.45.6
         self.cv_over.set(ov is not None)
         self.cv_overc.set(" ".join(st.toks[ov + 1:]) if ov is not None else "")
+        btn = getattr(self, "cv_artw", None)        # SPEC.md 137.58.89: only while there is legacy art to convert
+        if btn is not None:
+            btn.grid() if self._legacy_arts() else btn.grid_remove()
 
     def _fill_source(self):
         t, g = self.src_t, self.src_g

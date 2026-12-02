@@ -1391,7 +1391,7 @@ class Source:
         self.title_ln = None        # the line of `title`
         self.view = None            # (SX, SY, line, drop): the CGA window's centre, projection px (a pathway's
                                     # page 0's, wave 8R)
-        self.arts = []              # [(file, SX, SY, line, behind, on)]: text pixmaps painted over the picture
+        self.arts = []              # [(file, SX, SY, line, behind, on, world)]: text pixmaps painted over the picture
         #                             (behind: `behind rails`, the guard rails' pixels left the rails', 137.58.87;
         #                             on: `on WX WY`, the cell it stands on in the painter's order, 137.58.88)
         self.labels = []            # [dict num col row glyphs ink line]
@@ -4163,15 +4163,21 @@ def _parse_text(text, fname="<course>"):
             if not 16 <= drop <= 240:
                 raise CourseError("%s: view's drop margin is 16 - 240 lines, not %d" % (where, drop))
             src.view = (vx, vy, ln, drop)
-        elif st == "art":                           # art FILE SX SY [on WX WY | behind rails] (SPEC.md 137.23.2,
-            on_ = len(toks) == 7 and toks[4] == ('w', "on")     # 137.58.87, 137.58.88)
+        elif st == "art":                           # art FILE X Y [world] [on WX WY | behind rails] (SPEC.md
+            wtok = ('w', "world")                   # 137.23.2, 137.58.87, 137.58.88, 137.58.89: `world` anywhere
+            world = toks[4:].count(wtok)            # after Y - the projection's pixels, else the picture's)
+            if world > 1:
+                raise CourseError("%s: art takes `world` once (SPEC.md 137.58.89)" % where)
+            toks = toks[:4] + [t_ for t_ in toks[4:] if t_ != wtok]
+            on_ = len(toks) == 7 and toks[4] == ('w', "on")
             if (len(toks) not in (4, 6, 7) or toks[1][0] != 'w' or not re.match(r"^[a-z0-9_]+\.bba$", toks[1][1])
                     or (len(toks) == 6 and toks[4:] != [('w', "behind"), ('w', "rails")])
                     or (len(toks) == 7 and not on_)):
-                raise CourseError("%s: art takes <file.bba> <SX> <SY> [on <WX> <WY> | behind rails] (a lower-case "
-                                  "name beside the course)" % where)
+                raise CourseError("%s: art takes <file.bba> <SX> <SY> [world] [on <WX> <WY> | behind rails] (a "
+                                  "lower-case name beside the course)" % where)
             src.arts.append((toks[1][1], _int(toks[2], where, "SX"), _int(toks[3], where, "SY"), ln,
-                             len(toks) == 6, (_int(toks[5], where, "WX"), _int(toks[6], where, "WY")) if on_ else None))
+                             len(toks) == 6, (_int(toks[5], where, "WX"), _int(toks[6], where, "WY")) if on_ else None,
+                             bool(world)))
         elif st == "label":                         # label N COL ROW glyphs "TEXT" [ink C] (137.23.2)
             if (len(toks) not in (6, 8) or toks[4] != ('w', "glyphs") or toks[5][0] != '"'
                     or (len(toks) == 8 and toks[6] != ('w', "ink"))):
@@ -4266,6 +4272,12 @@ def _parse_text(text, fname="<course>"):
         if v is None:
             raise CourseError("%s: no '%s' statement%s" % (fname, what, " (the pathway's start is pad 0)"
                                                             if what == "start" and src.pathway is not None else ""))
+    if src.view is not None:                        # SPEC.md 137.58.89: a view's art is the CGA window's pixels,
+        for a_ in src.arts:                         # pinned to the course by the view - never slid, never `world`
+            if a_[6]:
+                raise CourseError("%s:%d: art ... world on a course with a `view`: its art is in the CGA window's "
+                                  "pixels, which the view already pins to the course (SPEC.md 137.58.89)"
+                                  % (fname, a_[3]))
     return src
 
 
@@ -15811,13 +15823,15 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     rbuf = cv.rbuf if railpx and not hack.get("artrail") else None   # (137.58.87; artrail: its red arm, ignored)
     cell_rank = art_ranks(ops) if depthpx else None  # (SPEC.md 137.58.88: each cell's place in the painter's order)
     dbuf = cv.dbuf if depthpx and not hack.get("artdepth") else None  # (artdepth: its red arm, the depth ignored)
-    for afile, ax, ay, aln, abehind, aon in src.arts:  # its ink - the builder paints the art itself, so it can move
-        arank = art_rank(cell_rank, aon, fname, aln, afile) if aon is not None else None
+    for afile, ax, ay, aln, abehind, aon, aworld in src.arts:  # its ink - the builder paints the art itself, so it
+        arank = art_rank(cell_rank, aon, fname, aln, afile) if aon is not None else None    # can move
+        if aworld and not hack.get("artlegacy"):    # (SPEC.md 137.58.89: the projection's pixels - the picture's
+            ax, ay = ax + x0, ay + y0               # less its origin; artlegacy: the red arm, read as legacy)
         for (x, y), ink in read_bba(os.path.join(COURSE_DIR, afile), fname, aln).items():
             if view is not None:                    # (the title's: the CGA window's pixels, 137.23.2)
                 px, py = 8 * view[1] + ax + x, view[0] + ay + y
-            else:                                   # (a play course's: the PICTURE's pixels, 137.23.2.1)
-                px, py = ax + x, ay + y
+            else:                                   # (a play course's: the PICTURE's pixels, 137.23.2.1, or the
+                px, py = ax + x, ay + y             # projection's moved onto it, 137.58.89)
             if not (0 <= px < width and 0 <= py < lines):
                 raise CourseError("%s:%d: art %s's pixel (%d, %d) is off the picture (%d x %d)"
                                   % (fname, aln, afile, x, y, width, lines))
@@ -15830,7 +15844,7 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     c_rail_px = cv.rbuf if railpx else None
     if pth is not None:                             # ...its SIGNS (137.22.4.1), each a record and a lane
         rcv = {ri: render(rtiles[ri], rops[ri], x0, y0, width, lines, rails=railpx, depth=depthpx) for ri in rtiles}
-        for afile, ax, ay, aln, abehind, aon in src.arts:   # a map's ART is on every secret route's picture too
+        for afile, ax, ay, aln, abehind, aon, _aw in src.arts:  # a map's ART is on every secret route's picture too
             for ri, rc_ in rcv.items():             # (137.22.2): the topmost layer there as in the picture, so a
                 rrank = None                        # reveal's difference is the route alone and never un-paints it
                 if aon is not None and not hack.get("artdepth"):
@@ -44488,7 +44502,7 @@ def _art_rail_checks(res, _hack=None):
                 compile_course(_GCRS + bad, fname="<art refused>", _hack=nf)
                 refused.append(False)
             except CourseError as e:
-                refused.append("art takes <file.bba> <SX> <SY> [on <WX> <WY> | behind rails]" in str(e))
+                refused.append("art takes <file.bba> <SX> <SY> [world] [on <WX> <WY> | behind rails]" in str(e))
     finally:
         COURSE_DIR = old
         for f_ in os.listdir(tmp):
@@ -44589,10 +44603,94 @@ def _art_depth_checks(res, _hack=None):
                 "draws nothing for (%d of 4)" % sum(refused), refused == [True] * 4))
 
 
+def _art_world_checks(res, _hack=None):
+    """SPEC.md 137.58.89's checks on item 16's course (_GCRS): an `art ... world` line is its legacy twin moved by
+    the picture's (x0, y0) - one picture; a high floor far away raises the picture's top and the world art's pixels
+    move with the course while the legacy one stays on the picture's pixel; the grammar's refusals; no shipped play
+    course has a legacy line.  _HACK: the red arm's (artlegacy, world read as picture pixels)"""
+    import tempfile
+    sys.modules.setdefault("bbcourse", sys.modules[__name__])    # (bbartworld's `import bbcourse`: this module)
+    import bbartworld
+    global COURSE_DIR
+    nf = {"no_finish": True}
+    hk = dict(_hack or {}, **nf)
+    high = "floor tile 3 3 flat 30\n"               # (away from the walkway, far above it: the picture's top rises)
+    c0 = compile_course(_GCRS, fname="<art world>", _hack=nf)
+    t = c0.tiles[(8, 9)]
+    wx_, wy_ = 16 * (8 - 9) - 3, 8 * (8 + 9) + 8 - 4 * t.z0 - 2    # (a 6 x 4 block on the walkway's (8, 9))
+    old, tmp = COURSE_DIR, tempfile.mkdtemp(prefix="bbart")
+    refused = []
+    try:
+        with open(os.path.join(tmp, "artw_t.bba"), "w") as f:
+            f.write("# a solid magenta block (SPEC.md 137.58.89's check)\n" + ("2" * 6 + "\n") * 4)
+        COURSE_DIR = tmp
+        aw = "art artw_t.bba %d %d world\n" % (wx_, wy_)
+        al = "art artw_t.bba %d %d\n" % (wx_ + c0.x0, wy_ + c0.y0)
+        cw = compile_course(_GCRS + aw, fname="<art world>", _hack=hk)
+        cl = compile_course(_GCRS + al, fname="<art legacy>", _hack=nf)
+        hw = compile_course(_GCRS + high + aw, fname="<art world, the top raised>", _hack=hk)
+        hl = compile_course(_GCRS + high + al, fname="<art legacy, the top raised>", _hack=nf)
+        for bad, want in ((aw.strip() + " world\n", "art takes `world` once"),
+                          ("art artw_t.bba %d %d world behind\n" % (wx_, wy_), "art takes <file.bba>")):
+            try:
+                compile_course(_GCRS + bad, fname="<art refused>", _hack=nf)
+                refused.append(False)
+            except CourseError as e:
+                refused.append(want in str(e))
+        try:
+            parse('course T "t"\nwidth 64\ntitle\nview 160 100\nfloor rect 4 4 8 8 flat 0\nstart 5 5\n'
+                  'art artw_t.bba 0 0 world\n', "<art world on a view>")
+            refused.append(False)
+        except CourseError as e:
+            refused.append("on a course with a `view`" in str(e))
+        conv, done = bbartworld.convert_text(_GCRS + al, "<art legacy>", c0.x0, c0.y0)
+        refused.append(conv == _GCRS + aw and len(done) == 1)
+    finally:
+        COURSE_DIR = old
+        for f_ in os.listdir(tmp):
+            os.remove(os.path.join(tmp, f_))
+        os.rmdir(tmp)
+    dy = hw.y0 - c0.y0
+    moved = {(x, y + dy) for (x, y) in cw.art_under}
+    walk = 16 * (8 - 9) + c0.x0, 8 * (8 + 9) + 8 - 4 * t.z0 + c0.y0     # (the walkway cell's centre, both pictures)
+    under = all(hw.pic[y][x] == MAG for (x, y) in moved) and \
+        all(hw.pic[y + dy][x] == cw.pic[y][x] for y in range(walk[1] - 12, walk[1] + 12)
+            for x in range(walk[0] - 20, walk[0] + 20))
+    res.append(("art 8 world (SPEC.md 137.58.89): `art ... world` at projection (%d, %d) is its legacy twin at "
+                "picture (%d, %d) - one picture, one part (%d bytes); a high floor far away moves the picture's top "
+                "by %d lines and the world art's %d pixels move with the course (the walkway round it the same "
+                "pixels: %s), the legacy art's stay on the picture's pixel" % (
+                    wx_, wy_, wx_ + c0.x0, wy_ + c0.y0, len(cw.cga), dy, len(cw.art_under),
+                    "yes" if under else "NO"),
+                cw.pic == cl.pic and cw.cga == cl.cga and len(cw.art_under) == 24 and dy >= 8
+                and hw.x0 == c0.x0 and set(hw.art_under) == moved and under
+                and set(hl.art_under) == set(cl.art_under) != moved))
+    res.append(("art 9 refused: `world` twice, `world behind` (no `rails`), `world` on a course with a view; the "
+                "converter writes the world line (%d of 4)" % sum(refused), refused == [True] * 4))
+    ships = sorted(os.path.join(COURSE_DIR, f) for f in os.listdir(COURSE_DIR) if f.endswith(".bbc"))
+    left = []
+    for f in ships:
+        with open(f, encoding="ascii") as fh:
+            src_ = parse(fh.read(), f)
+        left += ["%s:%d" % (os.path.basename(f), ln) for ln in bbartworld.legacy_lines(src_)]
+    res.append(("art 10 every shipped play course's art is in the world form (%d courses; legacy: %s)"
+                % (len(ships), ", ".join(left) or "none"), not left))
+
+
 def _sc_art(X, res):
-    """--selfcheck's section `art` (SPEC.md 137.58.87, 137.58.88): ART behind the guard rails, and its red arm
-    `artrail` (the rails' mask ignored by the art loop: the rail painted over); ART standing on a cell, and its red
-    arm `artdepth` (the depth ignored: the art over everything)"""
+    """--selfcheck's section `art` (SPEC.md 137.58.87, 137.58.88, 137.58.89): ART behind the guard rails, and its
+    red arm `artrail` (the rails' mask ignored by the art loop: the rail painted over); ART standing on a cell, and
+    its red arm `artdepth` (the depth ignored: the art over everything); ART in the world form, and its red arm
+    `artlegacy` (world read as picture pixels)"""
+    _art_world_checks(res)
+    r_ = []
+    try:
+        _art_world_checks(r_, _hack={"artlegacy": True})
+    except CourseError as e:
+        r_.append(("compile: %s" % e, False))
+    caught = [w for w, g in r_ if not g]
+    res.append(("art negative control: world read as picture pixels (artlegacy) - caught (%s)" % (
+        "; ".join(w[:70] for w in caught) or "NOT CAUGHT"), any(w.startswith(("art 8", "compile")) for w in caught)))
     _art_rail_checks(res)
     r_ = []
     try:
