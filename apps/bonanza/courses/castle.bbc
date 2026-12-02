@@ -261,8 +261,8 @@ noocclude rect 21 22 23 23
 # ART (docs/plans/bonanza-courses/castle/ART.md; castle/art.py writes the files): four pieces, a line each -
 # delete a line to strike its piece.  The ring and arrow to the
 # ring key, the ring on the keep's gate, up over the tube, the keep's pennant
-art castle_ring.bba 451 307
-art castle_flag.bba 351 9
+art castle_ring.bba 67 223 world
+art castle_flag.bba -33 -75 world
 # the plate up the side stair is MEANT to be found (the owner, 2026-11-25): its being half hidden is the course (`hidden` on its prop line)
 # the ball behind the second clock (39, 30) is MEANT to be hidden (the owner, 2026-11-29): the course is designed so in the builder
 accept ball-hidden 39 30

@@ -192,13 +192,21 @@ def world_slots(toks):
         k = toks.index("over")
         if len(toks) == k + 5 and all(_isnum(t) for t in toks[k + 1:]):
             out += [(k + 1, "x"), (k + 2, "y"), (k + 3, "x"), (k + 4, "y")]
+    elif toks[0] == "art" and len(toks) >= 4:       # SPEC.md 137.58.89: a WORLD art's X Y are the projection's
+        if "world" in toks[4:] and _isnum(toks[2]) and _isnum(toks[3]):     # pixels: the cells' move, 16 (dx -
+            out += [(2, "px"), (3, "py")]           # dy) and 8 (dx + dy) (a legacy art's are the picture's, and
+        if "on" in toks[4:]:                        # the shift keeps the picture); the cell it stands ON moves
+            k = toks.index("on", 4)                 # with the cells in both forms (137.58.88)
+            if k + 2 < len(toks) and _isnum(toks[k + 1]) and _isnum(toks[k + 2]):
+                out += [(k + 1, "x"), (k + 2, "y")]
     return out
 
 
 def shifted_code(code, dx, dy, slots=None):
-    """CODE (one statement) with every world position moved by (DX, DY): coord_slots' by default"""
+    """CODE (one statement) with every world position moved by (DX, DY): coord_slots' by default (an art's world
+    pixels, world_slots' "px" and "py", by the projection's 16 (dx - dy) and 8 (dx + dy))"""
     toks = tokens(code)
-    d = {"x": dx, "y": dy, "a": dx - dy, "s": dx + dy}
+    d = {"x": dx, "y": dy, "a": dx - dy, "s": dx + dy, "px": 16 * (dx - dy), "py": 8 * (dx + dy)}
     for i, ax in (slots or coord_slots)(toks):
         toks[i] = _shift(toks[i], d[ax])
     return join_tokens(toks)

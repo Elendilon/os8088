@@ -173,8 +173,8 @@ noocclude rect 41 40 43 41
 noocclude tile 44 41
 noocclude rect 30 42 35 43
 # ART (docs/plans/bonanza-courses/lode/art.py draws the files and places them: ART.md)
-art lode_runway.bba 101 520
-art lode_great.bba 341 413
+art lode_runway.bba -171 452 world
+art lode_great.bba 69 345 world
 
 floor rect 20 21 24 23 ramp x 20 24 16 20
 floor tile 46 17 flat 18
