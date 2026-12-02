@@ -1932,7 +1932,7 @@ def lay_teleport_pads(src, tiles):
                                       "take its height from: say its height with `at <units>` (SPEC.md 137.59.4)"
                                       % ((f, tp["line"]) + c))
                 q = int(min(lo)) // 8 * 8       # (a quarter unit: 8 quarter px)
-                z = q // 16 if q % 16 == 0 else q / 16.0
+                z = Q.of(q / 16.0)          # (a quarter unit is a Q, n.5 half units: a plain float broke the build)
             tiles[c] = Tile(KIND_FLOOR, z, 0, 0, tp["line"])
 
 
@@ -45598,6 +45598,23 @@ def _sc_teleport(X, res):
     except CourseError as e:
         ok, msg = False, str(e)
     res.append(("teleport 1 `at 3` re-lays a FLOOR pad at 3 units (%s)" % msg, ok))
+    # SPEC.md 137.58.92: a pad with no `at` laid at a QUARTER unit (an area pit's depth 14) is a Q and builds; the
+    # red arm lays it a plain float, as before the fix, and the build fails
+    qt = T.replace("pit   rect 14 22 19 27 2 depth 14", "pit   rect 14 22 19 27 2 depth 13").replace(
+        "16 24 to 19 11 out +x at -2 contact", "16 24 to 19 11 out +x contact")
+    for red in (False, True):
+        held = Q.of
+        try:
+            if red:
+                Q.of = staticmethod(lambda v: v)
+            c = compile_course(qt + ("# red\n" if red else ""), fname="<quarter>", occluders=False)
+            z, ok = c.tiles[(16, 24)].z0, True
+        except (CourseError, TypeError) as e:
+            z, ok = str(e)[:80], False
+        finally:
+            Q.of = held
+        res.append(("teleport 1 a pad laid at a quarter unit with no `at` %s (z0 %s)" % (
+            "builds" if not red else "- red arm, a plain float - is refused", z), ok != red))
     _tp_course_checks(res)
     c = compile_course(T, fname=TP_SRC)
     r = autopilot_run(c)

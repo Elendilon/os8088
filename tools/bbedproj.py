@@ -203,6 +203,22 @@ def world_slots(toks):
     return out
 
 
+def tele_exit_slots(toks):
+    """a teleport's EXIT cell's slots ([] for any other statement): a teleport's pads and its exit are far apart,
+    so moving the pads (a drag, a nudge, a block that does not hold the exit's floor) leaves the exit where it is
+    (SPEC.md 137.58.92)"""
+    if toks[:1] != ["teleport"] or "to" not in toks:
+        return []
+    i = toks.index("to") + 1
+    return [(i, "x"), (i + 1, "y")] if i + 1 < len(toks) and _isnum(toks[i]) and _isnum(toks[i + 1]) else []
+
+
+def part_slots(toks):
+    """coord_slots, less a teleport's exit (tele_exit_slots): what moving a PART moves"""
+    ex = set(tele_exit_slots(toks))
+    return [s for s in coord_slots(toks) if s not in ex]
+
+
 def shifted_code(code, dx, dy, slots=None):
     """CODE (one statement) with every world position moved by (DX, DY): coord_slots' by default (an art's world
     pixels, world_slots' "px" and "py", by the projection's 16 (dx - dy) and 8 (dx + dy))"""
@@ -457,7 +473,7 @@ class Document(object):
     def moved_code(self, line, dx, dy):
         """line LINE's statement moved by (DX, DY), as code (no edit)"""
         st = self.statement(line)
-        slots = coord_slots(st.toks)
+        slots = part_slots(st.toks)
         if not slots:
             raise EditError("line %d (%s) has no position to move" % (line, st.kind))
         toks = list(st.toks)
@@ -800,6 +816,27 @@ class Document(object):
         self._notify("shift")
         return {"moved": n}
 
+    def block_codes(self, lines, dx, dy):
+        """LINES' statements as move_block writes them, {line: code}: each moved whole, but a teleport's exit only
+        when the block holds the floor, wall or goal under it (part_slots, SPEC.md 137.58.92)"""
+        held = set()
+        for ln in lines:
+            st = self.statement(ln)
+            if st.kind in ("floor", "wall", "goal"):
+                sh = self._ground_shape(st)
+                if sh:
+                    x0, y0, x1, y1 = sh[1]
+                    held.update((x, y) for x in range(x0, x1) for y in range(y0, y1))
+        out = {}
+        for ln in lines:
+            st = self.statement(ln)
+            if not coord_slots(st.toks):
+                continue
+            ex = tele_exit_slots(st.toks)
+            whole = not ex or (int(float(st.toks[ex[0][0]])), int(float(st.toks[ex[1][0]]))) in held
+            out[ln] = shifted_code(st.code, dx, dy, None if whole else part_slots)
+        return out
+
     def move_block(self, lines, dx, dy, label=None):
         """SPEC.md 137.58.57: several statements (LINES, with whatever rides with them) moved together by
         (DX, DY) as ONE edit: each rewritten in its own place, and the ground they land on (floor, wall, goal,
@@ -808,11 +845,12 @@ class Document(object):
         lines = sorted(set(lines))
         new = list(self.lines)
         codes, areas = [], []
+        shifted = self.block_codes(lines, dx, dy)
         for ln in lines:
             st = self.statement(ln)
-            if not coord_slots(st.toks):
+            if ln not in shifted:
                 continue
-            code = shifted_code(st.code, dx, dy)
+            code = shifted[ln]
             new[ln - 1] = st.indent + code + st.comment
             codes.append(code)
             if st.kind in ("floor", "wall", "goal", "hole"):
@@ -1400,7 +1438,7 @@ class Document(object):
         """shift every world position of line LINE's statement by (DX, DY)
         cells (the screen axes of band and box by dx - dy and dx + dy)"""
         s = self.statement(line)
-        slots = coord_slots(s.toks)
+        slots = part_slots(s.toks)
         if not slots:
             raise EditError("line %d (%s) has no position to move" % (line, s.kind))
         toks = list(s.toks)
