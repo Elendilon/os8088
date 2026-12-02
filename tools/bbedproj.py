@@ -1060,6 +1060,43 @@ class Document(object):
         self._commit(label or "rejoin the floor", out)
         return True
 
+    def cut_out(self, line, rect, h, label=None):
+        """SPEC.md 141.58.97: cut RECT (x0, y0, x1, y1 end-exclusive) out of line LINE's floor, wall or goal (laid
+        by tile or rect) and lay it at height H - in the statement's place, the up-to-four pieces round the hole
+        (_rect_minus: above, below, left, right) keeping every clause, then the piece with its `flat` (or its
+        `ramp`) made `flat H`, every other clause kept. ONE commit. -> the new piece's line"""
+        st = self.statement(line)
+        sh = self._ground_shape(st) if st.kind in ("floor", "wall", "goal") else None
+        if not sh:
+            raise EditError("only a floor, wall or goal laid by tile or rect can have a piece cut out of it")
+        k, whole, n = sh
+        a0, b0, a1, b1 = rect
+        if not (whole[0] <= a0 < a1 <= whole[2] and whole[1] <= b0 < b1 <= whole[3]):
+            raise EditError("the piece to cut out must lie inside the %s's cells (%d, %d) to (%d, %d)" % (
+                st.kind, whole[0], whole[1], whole[2] - 1, whole[3] - 1))
+        if tuple(rect) == tuple(whole):
+            raise EditError("that is the whole %s: set its Height instead" % st.kind)
+        head, rest = st.toks[:k], st.toks[k + n:]
+        hv = _hnum(float(h))
+        if "flat" in rest and rest.index("flat") + 1 < len(rest):
+            j = rest.index("flat")
+            mine = rest[:j] + ["flat", hv] + rest[j + 2:]
+        elif "ramp" in rest and rest.index("ramp") + 5 < len(rest):
+            j = rest.index("ramp")
+            mine = rest[:j] + ["flat", hv] + rest[j + 6:]
+        else:
+            raise EditError("the %s writes no height to change" % st.kind)
+
+        def shape(r):
+            return ["tile", str(r[0]), str(r[1])] if (r[2] - r[0], r[3] - r[1]) == (1, 1) else \
+                ["rect"] + [str(v) for v in r]
+        codes = [join_tokens(head + shape(r) + rest) for r in _rect_minus(whole, tuple(rect))]
+        codes.append(join_tokens(head + shape(rect) + mine))
+        new = list(self.lines)
+        new[line - 1:line] = [st.indent + c + (st.comment if i == 0 else "") for i, c in enumerate(codes)]
+        self._commit(label or "cut out a piece at %s" % hv, new)
+        return line + len(codes) - 1
+
     def toggle_gap(self, cell, side, faces):
         """SPEC.md 141.58.21, 141.57: mark or unmark ONE face (cell, side 'sw'|'se') for the gap band, as one undo
         step. FACES is every face the detector found (c.gap_faces as {((wx, wy), side)}): a statement naming the
