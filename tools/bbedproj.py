@@ -206,7 +206,7 @@ def world_slots(toks):
 def tele_exit_slots(toks):
     """a teleport's EXIT cell's slots ([] for any other statement): a teleport's pads and its exit are far apart,
     so moving the pads (a drag, a nudge, a block that does not hold the exit's floor) leaves the exit where it is
-    (SPEC.md 137.58.92)"""
+    (SPEC.md 137.58.93)"""
     if toks[:1] != ["teleport"] or "to" not in toks:
         return []
     i = toks.index("to") + 1
@@ -818,7 +818,7 @@ class Document(object):
 
     def block_codes(self, lines, dx, dy):
         """LINES' statements as move_block writes them, {line: code}: each moved whole, but a teleport's exit only
-        when the block holds the floor, wall or goal under it (part_slots, SPEC.md 137.58.92)"""
+        when the block holds the floor, wall or goal under it (part_slots, SPEC.md 137.58.93)"""
         held = set()
         for ln in lines:
             st = self.statement(ln)

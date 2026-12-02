@@ -269,9 +269,11 @@ ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH = "All branches", "Main route", "New branch
 
 
 class Job(object):
-    def __init__(self, argv, on_event):
+    def __init__(self, argv, on_event, text=None):
         self.argv = [sys.executable, "-u", os.path.join(HERE, "bbedjob.py")] + list(argv)
         self.on_event = on_event
+        self.text = text                # (the course text it runs on: SPEC.md 137.58.92 keeps it or kills it by that)
+        self.opts = None
         self.p = None
         self.killed = False
         self.q = queue.Queue()
@@ -369,6 +371,10 @@ class App(object):
         self.pic_after = self.check_after = None
         self.occ_job = self.occ_after = None    # SPEC.md 137.58.85: the occluders alone, after a noocclude edit
         self.occ_runs = 0                       # (how many it has started: the Xvfb check counts them)
+        self.route_job = None                   # SPEC.md 137.58.92: the check's ROUTE, finished in the background
+        self.last_act = time.monotonic()        # SPEC.md 137.58.92: the author's last ACTIVITY (_activity)
+        self.runs = {"pic": 0, "check": 0, "occ": 0, "route": 0}    # (jobs started, and killed: tools/bbedidle.py)
+        self.kills = {"pic": 0, "check": 0, "occ": 0, "route": 0}
         self.check = None               # the last full check's result
         self.photo = None
         self._build_ui()
@@ -645,6 +651,8 @@ class App(object):
         c.bind("<B1-Motion>", self._motion)
         c.bind("<ButtonRelease-1>", self._release)
         c.bind("<Motion>", self._hover)
+        for seq in ("<Motion>", "<ButtonPress>", "<B1-Motion>", "<B2-Motion>", "<B3-Motion>"):
+            c.bind(seq, self._activity, add="+")    # SPEC.md 137.58.92: working over the course is ACTIVITY
         c.bind("<MouseWheel>", self._wheel)
         c.bind("<Button-4>", lambda e: self.set_zoom(self.zoom * 1.25))
         c.bind("<Button-5>", lambda e: self.set_zoom(self.zoom / 1.25))
@@ -654,6 +662,8 @@ class App(object):
         c.bind("<ButtonRelease-3>", self._right_release)
         c.bind("<B3-Motion>", lambda e: c.scan_dragto(e.x, e.y, gain=1))
         r = self.root
+        for seq in ("<KeyPress>", "<ButtonPress>", "<<MenuSelect>>"):
+            r.bind_all(seq, self._activity, add="+")    # (SPEC.md 137.58.92: typing, clicks and menus anywhere)
         r.bind("<Tab>", self._toggle_view)
         r.bind("<Escape>", lambda e: self._escape())
         r.bind("<Delete>", lambda e: self._key_delete(e))
@@ -1200,6 +1210,7 @@ class App(object):
         self._fill_problems()
         if getattr(self, "map", None) and self.map.shown():
             self.map.refresh()
+        self._activity()
         self._schedule_jobs()
         if a["error"]:
             self._msg(a["error"])
@@ -4650,6 +4661,9 @@ class App(object):
             if not r.get("ok") and r.get("error") and r.get("error") != a["error"] \
                     and not (pe and pe[1] == r.get("error")):
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
+            if r.get("ok") and r.get("route") == "pending":     # SPEC.md 137.58.92: what the route will add
+                out.append(("acc", "route: computing... - the time limit, the medals and the route's warnings come "
+                            "when the autopilot's route is found (SPEC.md 137.58.92)", None, None))
             for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 137.53.1 - is listed as one)
                 shown.add(_wkey(w["msg"]))
                 if not w["accepted"] and not w.get("note"):
@@ -4709,9 +4723,10 @@ class App(object):
             self.check_l.config(text="Checking...")
         elif self.check and self.check.get("text") == self.doc.text():
             r = self.check["result"]
-            self.check_l.config(text="%s - full check took %s s%s" % (
+            self.check_l.config(text="%s - full check took %s s%s%s" % (
                 "Builds" if r.get("ok") else "REFUSED", r.get("secs", "?"),
-                " (strict)" if self.check.get("strict") else ""))
+                " (strict)" if self.check.get("strict") else "",
+                "; route: computing..." if r.get("route") == "pending" else ""))
         else:
             self.check_l.config(text="Not checked since the last edit.")
         for tag, text, line, cell in probs:
@@ -5050,14 +5065,65 @@ class App(object):
             c.create_polygon(*pts, outline=ink, fill=ink, stipple="gray25", width=max(2, kx * 1.5))
 
     # -- jobs -----------------------------------------------------------------
+    # SPEC.md 137.58.92: the jobs start when the author has STOPPED WORKING - QUIET ms after the last ACTIVITY (an edit,
+    # a key, a click, a drag or the pointer moving over the course, a menu) - and an edit kills only the jobs whose
+    # result it changes: one that moves the course as the model sees it (bbcourse.route_geo) kills the check and the
+    # route; a noocclude, nohide or art edit kills nothing (the newest text's job replaces an older one as it starts)
+    IDLE_LIVE = True        # (False: the red arm - fixed delays after the edit, and every edit kills the check)
+    QUIET = 800             # (ms of no activity before the jobs start)
+    HOVER_SPAN = 10.0       # (s: the pointer merely MOVING over the course is activity this long after a real act)
+    last_real = 0.0
+
+    def _activity(self, e=None):
+        """the author is working (SPEC.md 137.58.92): an edit, a key, a click, a drag, a menu - or the pointer moving
+        over the course within HOVER_SPAN of one of those (hunting for the next occluder to click; a pointer that
+        only wanders while the author reads does not hold the jobs back for longer than that)"""
+        now = time.monotonic()
+        st = getattr(e, "state", 0)
+        if e is not None and str(getattr(e, "type", "")) in ("Motion", "6") and \
+                not (st & 0x700 if isinstance(st, int) else 0):      # (a move with no button held: a hover)
+            if now - self.last_real > self.HOVER_SPAN:
+                return
+        else:
+            self.last_real = now
+        self.last_act = now
+
+    def _later(self, attr, fn, ms):
+        """FN once the author has stopped working (SPEC.md 137.58.92): QUIET ms after the last activity, its pending
+        call kept in ATTR (an after id: cancelled and replaced by the next); MS, the fixed delay, in the red arm"""
+        if getattr(self, attr):
+            self.root.after_cancel(getattr(self, attr))
+        if not self.IDLE_LIVE:
+            setattr(self, attr, self.root.after(ms, fn))
+            return
+        setattr(self, attr, self.root.after(self.QUIET, lambda: self._when_quiet(attr, fn)))
+
+    def _when_quiet(self, attr, fn):
+        left = self.QUIET / 1000.0 - (time.monotonic() - self.last_act)
+        if left > 0.01:                         # (still working: again when the quiet would be over)
+            setattr(self, attr, self.root.after(int(left * 1000) + 1, lambda: self._when_quiet(attr, fn)))
+            return
+        setattr(self, attr, None)
+        fn()
+
+    def _kill(self, attr, who):
+        j = getattr(self, attr)
+        if j:
+            if j.running:
+                self.kills[who] += 1
+            j.kill()
+            setattr(self, attr, None)
+
     def _schedule_jobs(self):
         for attr in ("pic_after", "check_after"):
             if getattr(self, attr):
                 self.root.after_cancel(getattr(self, attr))
                 setattr(self, attr, None)
-        if self.check_job:                  # an edit makes a running check stale: cancelled (137.58.8)
-            self.check_job.kill()
-            self.check_job = None
+        geo = B.route_geo(self.doc.text())
+        for attr, who in (("check_job", "check"), ("route_job", "route")):
+            j = getattr(self, attr)             # an edit that moves the course as the model sees it makes a running
+            if j and (not self.IDLE_LIVE or B.route_geo(j.text) != geo):    # check and route stale: cancelled
+                self._kill(attr, who)           # (137.58.8); a noocclude, nohide or art edit leaves them (137.58.92)
         a = self.doc.analysis()
         if a["src"] is None or not (a["cells"] or bbedmap.is_map(self.doc.text())):
             return
@@ -5067,9 +5133,9 @@ class App(object):
             self._carry_pic(self.doc.text(), noocc)     # pixel: the overlay at once, the occluders cut behind
             if noocc:
                 self._noocc_changed()
-        else:
-            self.pic_after = self.root.after(400, self.run_picture)
-        self.check_after = self.root.after(2000, self.run_check)
+        elif not self._pic_coming():
+            self._later("pic_after", self.run_picture, 400)
+        self._later("check_after", self.run_check, 2000)
 
     def _art_only(self):
         """the course differs from the picture's only in its `art` statements, and no picture is being drawn"""
@@ -5086,10 +5152,17 @@ class App(object):
     def _pic_stands(self):
         """-> "noocc" when the course differs from the picture's only in `noocclude` statements (and perhaps art),
         "art" when only in art, None when a new picture is wanted (or one is being drawn)"""
-        if not self.pic or (self.pic_job and self.pic_job.running) or \
+        if not self.pic or (self.pic_job and self.pic_job.running and not self._pic_coming()) or \
                 self._pic_key(self.pic["text"]) != self._pic_key(self.doc.text()):
             return None
         return "noocc" if self._noocc_lines(self.pic["text"]) != self._noocc_lines(self.doc.text()) else "art"
+
+    def _pic_coming(self):
+        """SPEC.md 137.58.92: the picture being drawn is the course's as it stands (only noocclude, nohide or art
+        differ): it is not replaced - it lands and is carried (_load_picture)"""
+        j = self.pic_job
+        return bool(self.IDLE_LIVE and j and j.running and j.text is not None and
+                    self._pic_key(j.text) == self._pic_key(self.doc.text()))
 
     @staticmethod
     def _noocc_lines(text):
@@ -5127,12 +5200,11 @@ class App(object):
         if self.occ_after:
             self.root.after_cancel(self.occ_after)
             self.occ_after = None
-        if self.occ_job:
-            self.occ_job.kill()
-            self.occ_job = None
+        if self.occ_job and not self.IDLE_LIVE:     # (SPEC.md 137.58.92: left running - it lands as a base of the
+            self._kill("occ_job", "occ")            # overlay, and the next one, at the quiet, replaces it)
         exact = self.occ.retext()
         if not exact and self.occ.wanted():
-            self.occ_after = self.root.after(self.OCC_DELAY, self.run_occ)
+            self._later("occ_after", self.run_occ, self.OCC_DELAY)
         if self.view.get() == "iso":
             self._redraw()
 
@@ -5140,8 +5212,9 @@ class App(object):
         """SPEC.md 137.58.85: the occluders alone (bbedjob `occ`) for the course as it stands, in the lines of the
         picture shown; it lands as a base of the overlay when that picture still stands"""
         self.occ_after = None
-        if self.occ_job:
-            self.occ_job.kill()
+        if self.IDLE_LIVE and self.occ_job and self.occ_job.running:
+            return                              # (SPEC.md 137.58.92: it runs on, a base when it lands; the course
+        self._kill("occ_job", "occ")            # as it stands is cut next, when the overlay still wants it)
         if not self.pic:
             return
         text = self.doc.text()
@@ -5154,12 +5227,16 @@ class App(object):
                     self.occ_job = None
                 if e.get("ok") and self.pic and self._pic_key(text) == self._pic_key(self.pic["text"]):
                     self.occ.landed(out, e["occ"], text)
+                    if self.IDLE_LIVE and text != self.doc.text() and self.occ.prov is not None and \
+                            self.occ.wanted() and not self.occ_after:      # (SPEC.md 137.58.92: edited since -
+                        self._later("occ_after", self.run_occ, self.OCC_DELAY)     # the course now)
                 elif not e.get("ok"):
                     self._msg("The occluders could not be cut: %s" % e.get("error"))
             elif e["stage"] not in ("exit", "log"):
                 self._job_say("Occluders: %s" % e.get("what", e["stage"]), "occ")
         self.occ_runs += 1
-        self.occ_job = Job(["occ", p, out, str(self.pic["meta"]["y0"]), "--name", self._name()], ev).start()
+        self.runs["occ"] += 1
+        self.occ_job = Job(["occ", p, out, str(self.pic["meta"]["y0"]), "--name", self._name()], ev, text).start()
 
     def _write_tmp(self, tag):
         p = os.path.join(self.tmp, "%s.bbc" % tag)
@@ -5172,14 +5249,11 @@ class App(object):
 
     def run_picture(self):
         self.pic_after = None
-        if self.pic_job:
-            self.pic_job.kill()
+        self._kill("pic_job", "pic")
         if self.occ_after:                      # (SPEC.md 137.58.85: a new picture cuts its own occluders)
             self.root.after_cancel(self.occ_after)
             self.occ_after = None
-        if self.occ_job:
-            self.occ_job.kill()
-            self.occ_job = None
+        self._kill("occ_job", "occ")
         text = self.doc.text()
         out = os.path.join(self.tmp, "pic-%d" % int(time.time() * 1000))
         p = self._write_tmp("pic")
@@ -5207,38 +5281,87 @@ class App(object):
                         self._redraw()
             elif e["stage"] not in ("exit", "log"):
                 self._job_say("Picture: %s" % e.get("what", e["stage"]), "pic")
+        self.runs["pic"] += 1
         self.pic_job = Job(["picture", p, out, "--name", self._name()] + (["--gaps"] if self.show_gaps.get() else []) +
                            (["--occ"] if self.occ.wanted() or self.kitv.wants_occ() else []) +
-                           (["--kit"] if self.kitv.wanted() else []), ev).start()
+                           (["--kit"] if self.kitv.wanted() else []), ev, text).start()
 
     def run_check(self, trap=False):
         """the full check; TRAP: NO TRAP too (SPEC.md 137.58.24 - the softlock search, off unless asked)"""
         self.check_after = None
-        if self.check_job:
-            self.check_job.kill()
-        if self.doc.analysis()["src"] is None:
-            return
         text = self.doc.text()
         strict = self.strict.get()
-        p = self._write_tmp("check")
+        j = self.check_job
+        if j and j.running and (j.text == text and j.opts == (strict, trap) or
+                                self.IDLE_LIVE and B.route_geo(j.text) == B.route_geo(text)):
+            return                              # (SPEC.md 137.58.92: this text's check is running already - or a
+        self._kill("check_job", "check")        # noocclude/nohide/art variant's, which runs on: when it lands, this
+        if self.doc.analysis()["src"] is None:  # text's is started)
+            return
+        p = self._write_tmp("check-%d" % int(time.time() * 1000))
         t0 = time.time()
 
         def ev(job, e):
             if e["stage"] == "done":
                 if not e.get("ok") and self._fit_mouth(e, text):    # (SPEC.md 137.58.41: the check saw it first)
                     return
-                self.check = {"text": text, "strict": strict, "trap": trap, "result": e}
+                self.check = {"text": text, "strict": strict, "trap": trap, "result": e, "t0": t0}
                 self._fill_problems()
                 st = e.get("stats")             # (SPEC.md 137.58.51: its one line)
-                self._msg("Full check: %s in %.1f s%s" % ("builds" if e.get("ok") else "refused", time.time() - t0,
-                                                          " - " + st["summary"] if st else ""))
+                self._msg("Full check: %s in %.1f s%s%s" % (
+                    "builds" if e.get("ok") else "refused", time.time() - t0, " - " + st["summary"] if st else "",
+                    "; the route is being computed (the limit, the medals, the route's warnings)"
+                    if e.get("route") == "pending" else ""))
+                self._want_route()
+                if self.IDLE_LIVE and self.doc.text() != text and not self.check_after:
+                    self._later("check_after", self.run_check, 2000)    # (an edit it ran on past: the course now)
             elif e["stage"] == "exit":            # (the process ends after its "done": the box's "Checking..."
                 self._fill_checks(self._problems())     # was filled while it still ran)
             elif e["stage"] != "log":
                 self._job_say("Check: %s" % e.get("what", e["stage"]), "check")
+        self.runs["check"] += 1
         self.check_job = Job(["check", p, "--name", self._name()] + (["--strict"] if strict else []) +
-                             (["--trap"] if trap else []), ev).start()
+                             (["--trap"] if trap else []), ev, text).start()
+        self.check_job.opts = (strict, trap)
         self._fill_checks(self._problems())
+
+    def _want_route(self):
+        """SPEC.md 137.58.92: the check's ROUTE in the background, when the last check said `"route": "pending"` - for
+        the text that check ran on while the course is the same as the model sees it (route_geo).  One at a time: a
+        route job running for the same course carries on (its ROUTE SEED serves every noocclude, nohide and art
+        variant), and when it lands this is asked again (a later text then finishes off the seed in seconds)"""
+        ck = self.check
+        if not (ck and ck["result"].get("route") == "pending") or self.route_job:
+            return
+        if B.route_geo(ck["text"]) != B.route_geo(self.doc.text()):
+            return
+        text, strict, trap = ck["text"], ck["strict"], ck["trap"]
+        p = os.path.join(self.tmp, "route-%d.bbc" % int(time.time() * 1000))
+        with open(p, "w", encoding="ascii", newline="") as f:
+            f.write(text)
+        t0 = ck.get("t0") or time.time()
+
+        def ev(job, e):
+            if e["stage"] == "done":
+                if job is self.route_job:
+                    self.route_job = None
+                cur = self.check
+                if cur and cur["text"] == text and cur["result"].get("route") == "pending":
+                    self.check = {"text": text, "strict": strict, "trap": trap, "result": e, "t0": t0}
+                    self._fill_problems()
+                    st = e.get("stats")
+                    self._msg("The route is in: %s%s" % ("builds" if e.get("ok") else "refused",
+                                                         " - " + st["summary"] if st else ""))
+                self.root.after(10, self._want_route)
+            elif e["stage"] == "exit":
+                if job is self.route_job:
+                    self.route_job = None
+                self._fill_checks(self._problems())
+            elif e["stage"] != "log":
+                self._job_say("Route: %s" % e.get("what", e["stage"]), "route")
+        self.runs["route"] += 1
+        self.route_job = Job(["route", p, "--name", self._name()] + (["--strict"] if strict else []) +
+                             (["--trap"] if trap else []), ev, text).start()
 
     def _roll_cell(self):
         """where Test Roll starts (SPEC.md 137.58.25): the selected one-cell part's cell, or the selected area's
@@ -5320,14 +5443,14 @@ class App(object):
             "branch %s" % argv[-1] if "--branch" in argv else "the main route"))
 
     def cancel_jobs(self):
-        for j in (self.pic_job, self.check_job, self.occ_job):
+        for j in (self.pic_job, self.check_job, self.occ_job, self.route_job):
             if j:
                 j.kill()
-        self.pic_job = self.check_job = self.occ_job = None
+        self.pic_job = self.check_job = self.occ_job = self.route_job = None
 
     def _tick(self):
         busy = False
-        for j in (self.pic_job, self.check_job, self.occ_job):
+        for j in (self.pic_job, self.check_job, self.occ_job, self.route_job):
             if j:
                 j.poll()
                 busy = busy or bool(j.running)
@@ -6211,7 +6334,7 @@ class App(object):
         self._status_full = note + text
         self._fit_bar()
 
-    JOB_ORDER = ("pic", "occ", "check")
+    JOB_ORDER = ("pic", "occ", "check", "route")
 
     def _job_say(self, text, who=None):
         """SPEC.md 137.58.91: the status bar's job message - each RUNNING job's own last stage (WHO: "pic", "occ",
@@ -6227,7 +6350,8 @@ class App(object):
     def _job_gone(self):
         """the messages of the jobs that are no longer running taken off the bar (SPEC.md 137.58.91)"""
         msgs = self.__dict__.get("_job_msgs") or {}
-        gone = [k for k, j in (("pic", self.pic_job), ("check", self.check_job), ("occ", self.occ_job))
+        gone = [k for k, j in (("pic", self.pic_job), ("check", self.check_job), ("occ", self.occ_job),
+                               ("route", self.route_job))
                 if msgs.get(k) and not (j and j.running)]
         if gone:
             for k in gone:
