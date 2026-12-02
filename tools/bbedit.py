@@ -264,6 +264,19 @@ def save_config(cfg):
 # jobs: a tools/bbedjob.py process, its JSON lines, a kill that takes the group
 # ----------------------------------------------------------------------------
 
+def _cut_height(toks):
+    """SPEC.md 141.58.97: the height a Cut out offers - one unit over the statement's flat height (or its ramp's
+    higher end)"""
+    t = list(toks)
+    try:
+        if "flat" in t:
+            return E._hnum(float(t[t.index("flat") + 1]) + 1)
+        j = t.index("ramp")
+        return E._hnum(max(float(t[j + 4]), float(t[j + 5])) + 1)
+    except (ValueError, IndexError):
+        return "1"
+
+
 HANG_KINDS = ("floor", "wall", "goal", "pit", "hump")  # (SPEC.md 141.58.83: an AREA pit or hump hangs too)
 ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH = "All branches", "Main route", "New branch..."   # SPEC.md 141.58.43
 
@@ -2654,6 +2667,16 @@ class App(object):
                     row=0, column=0, padx=1)
                 ttk.Button(sf_, text="Parts touching", command=lambda: self.select_area(False)).grid(
                     row=0, column=1, padx=1)
+                host = self._cut_host(self.area)            # SPEC.md 141.58.97: inside one floor - raise it
+                if host:
+                    hs = self.doc.statement(host)
+                    ttk.Label(self.ins_body, text="Cut out at:").grid(row=8, column=0, sticky="w")
+                    of_ = ttk.Frame(self.ins_body)
+                    of_.grid(row=8, column=1, sticky="w")
+                    hv_ = tk.StringVar(value=_cut_height(hs.toks))
+                    ttk.Spinbox(of_, from_=-99, to=999, increment=0.5, width=5, textvariable=hv_).pack(side="left")
+                    ttk.Button(of_, text="Cut out", command=lambda l_=host, v=hv_: self.cut_out(
+                        l_, self.area, v.get())).pack(side="left", padx=4)
                 ttk.Label(self.ins_body, text="Paint:").grid(row=1, column=0, sticky="w")
                 pf_ = ttk.Frame(self.ins_body)
                 pf_.grid(row=1, column=1, sticky="w")
@@ -2794,6 +2817,8 @@ class App(object):
                 ttk.Button(rf, text="Smooth rails", command=lambda: self.add_rails("smooth")).pack(side="left",
                                                                                                   padx=4)
                 row += 1
+            if st.kind in ("floor", "wall", "goal"):
+                row = self._cut_rows(st, body, row)
             und = self._surface_under(st)            # (SPEC.md 141.58.74: what its cells really are)
             v = tk.StringVar(value="(mixed)" if und == "mixed" else und)
             ttk.Label(body, text="Surface").grid(row=row, column=0, sticky="w")
@@ -4432,10 +4457,82 @@ class App(object):
                 row += 1
         return row
 
+    def _cut_host(self, area):
+        """the line of the ONE floor, wall or goal laid by tile or rect whose shape holds every cell of AREA (cells
+        inclusive) and that is the ground there, or None (SPEC.md 141.58.97)"""
+        if not area:
+            return None
+        x0, y0, x1, y1 = area
+        cells = self.doc.analysis()["cells"]
+        lines = {cells.get((x, y), {}).get("line") for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
+        if len(lines) != 1 or None in lines:
+            return None
+        ln = lines.pop()
+        st = self.doc.statement(ln)
+        sh = self._shape(st) if st.kind in ("floor", "wall", "goal") else None
+        if not sh or sh[0] != 1 or "ramp" not in st.toks and "flat" not in st.toks:
+            return None
+        return ln if sh[2][0] <= x0 and sh[2][1] <= y0 and x1 < sh[2][2] and y1 < sh[2][3] else None
+
+    def cut_out(self, line, area, h):
+        """SPEC.md 141.58.97: the cells AREA (inclusive) of line LINE's floor, wall or goal laid at height H, the
+        rest of it kept round them - one checked edit, the new piece selected. Its rails keep their cells: a rail's
+        height is over the floor under it (raised_toks), so the part on the piece rises with it"""
+        try:
+            h = float(str(h).strip())
+        except ValueError:
+            self._msg("Cut out: the height %r is not a number" % h)
+            return
+        x0, y0, x1, y1 = area
+        n_ = self._edit(self.doc.cut_out, line, (x0, y0, x1 + 1, y1 + 1), h, label="cut out a piece")
+        if n_:
+            self.area = None
+            self.select(n_)
+            self._msg("Cut out (%d, %d) to (%d, %d) at height %g; the rest kept its height. Ctrl+Z takes it back"
+                      % (x0, y0, x1, y1, h))
+
+    def _cut_rows(self, st, body, row):
+        """SPEC.md 141.58.97: a floor's, wall's or goal's Cut out row - the cells (inclusive; the dragged area when it
+        lies inside, else the middle cell) and the height they are laid at"""
+        sh = self._shape(st)
+        if not sh or sh[0] != 1 or "flat" not in st.toks and "ramp" not in st.toks:
+            return row
+        ttk, tk = self.ttk, self.tk
+        X0, Y0, X1, Y1 = sh[2]
+        ar = self.area
+        if not (ar and X0 <= ar[0] <= ar[2] < X1 and Y0 <= ar[1] <= ar[3] < Y1):
+            ar = ((X0 + X1 - 1) // 2, (Y0 + Y1 - 1) // 2) * 2
+        ttk.Label(body, text="Cut out").grid(row=row, column=0, sticky="w")
+        fr = ttk.Frame(body)
+        fr.grid(row=row, column=1, sticky="w")
+        vs = []
+        for lab, v0 in (("x", ar[0]), ("y", ar[1]), ("to x", ar[2]), ("y", ar[3])):
+            v = tk.StringVar(value=str(v0))
+            ttk.Label(fr, text=lab).pack(side="left")
+            ttk.Spinbox(fr, from_=-999, to=999, width=4, textvariable=v).pack(side="left", padx=(1, 4))
+            vs.append(v)
+        row += 1
+        fr = ttk.Frame(body)
+        fr.grid(row=row, column=1, sticky="w")
+        hv = tk.StringVar(value=_cut_height(st.toks))
+        ttk.Label(fr, text="at height").pack(side="left")
+        ttk.Spinbox(fr, from_=-99, to=999, increment=0.5, width=5, textvariable=hv).pack(side="left", padx=(1, 4))
+
+        def go(l_=st.line):
+            try:
+                area = tuple(int(v.get()) for v in vs)
+            except ValueError:
+                self._msg("Cut out: the cells must be whole numbers")
+                return
+            self.cut_out(l_, area, hv.get())
+        ttk.Button(fr, text="Cut out", command=go).pack(side="left")
+        return row + 1
+
     def move_sel(self, dx, dy):
         """move the selection. GROUND (a floor, wall, goal or hole laid by tile or rect) moves as one layer:
-        its old cells are left empty, it cuts its way into the cells it lands on, a flat floor or goal takes
-        the height of the floor it lands on, its own surface and hang go with it, and the floor round it is
+        its old cells are left empty, it cuts its way into the cells it lands on, a flat GOAL takes the height
+        of the floor it lands on (a floor keeps its own, so a raised piece stays raised and rejoins only floor
+        of its own height: SPEC.md 141.58.97), its own surface and hang go with it, and the floor round it is
         rejoined (SPEC.md 141.58.14)"""
         st = self.doc.statement(self.sel)
         sh = self._shape(st) if st.kind in ("floor", "wall", "goal", "hole") else None
@@ -4449,7 +4546,7 @@ class App(object):
         under = [d["hmax"] for (x, y), d in a["cells"].items() if dest[0] <= x <= dest[2] and dest[1] <= y <= dest[3]
                  and d["line"] != self.sel and d["kind"] in ("floor", "goal", "field")]
         toks = self.doc.moved_code(self.sel, dx, dy).split()
-        if under and st.kind in ("floor", "goal") and "flat" in toks:
+        if under and st.kind == "goal" and "flat" in toks:
             h = max(under)
             toks[toks.index("flat") + 1] = ("%d" % h) if h == int(h) else ("%g" % h)
         code = E.join_tokens(toks)
@@ -4498,7 +4595,7 @@ class App(object):
                      "tube": "its tubes", "cup": "the cup"}
             self._msg("Moved%s%s" % ((", with " + ", ".join(names.get(k, "its " + k) for k in rode)) if rode else "",
                                     ("; it took the height of the floor it landed on (%g)" % max(under))
-                                    if under and st.kind in ("floor", "goal") else ""))
+                                    if under and st.kind == "goal" and "flat" in toks else ""))
 
     def _set_word(self, i, value):
         if not self.sel:

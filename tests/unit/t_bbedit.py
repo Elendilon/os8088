@@ -414,6 +414,69 @@ class _CopyApp(_StubApp):
         self.sel = ln
 
 
+class _CutApp(_CopyApp):
+    """the window's move of ground and its Cut out (SPEC.md 141.58.14, 141.58.97) with no Tk"""
+    move_sel = W.App.move_sel
+    cut_out = W.App.cut_out
+    _cut_host = W.App._cut_host
+
+
+def cutout_check():
+    """SPEC.md 141.58.97: a raised piece dragged inside a lower floor keeps its height and stays a piece of its
+    own; a same-height piece still rejoins; Cut out lays the expected statements and undoes in one step
+    -> [problems]"""
+    bad = []
+    base = ('course CUT "Cut"\nwidth 64\nball rubber\n\nfloor rect 4 4 14 12 flat 4\nstart 5 5\n'
+            'goal rect 12 10 14 12 flat 4\ntarget 30\nway 5 5\nway 13 11\n')
+    floors = lambda d: sorted(l_ for l_ in d.lines if l_.startswith("floor"))
+    ring = ["floor rect 4 4 14 6 flat 4", "floor rect 4 6 7 8 flat 4", "floor rect 4 8 14 12 flat 4",
+            "floor rect 7 6 9 8 flat 6", "floor rect 9 6 14 8 flat 4"]
+    # (1) Cut out: the cells (7, 6) to (8, 7) at 6 - four pieces round the hole and the piece, one undo step
+    app = _CutApp(base)
+    if app._cut_host((7, 6, 8, 7)) != 5 or app._cut_host((3, 6, 8, 7)) is not None:
+        bad.append("cutout: the host of an area inside the floor is %r, of one reaching past it %r" % (
+            app._cut_host((7, 6, 8, 7)), app._cut_host((3, 6, 8, 7))))
+    app.cut_out(5, (7, 6, 8, 7), "6")
+    if floors(app.doc) != ring or len(app.doc.undo_stack) != 1 or \
+            app.doc.statement(app.sel).code != "floor rect 7 6 9 8 flat 6":
+        bad.append("cutout: %r in %d step(s), selected %r" % (floors(app.doc), len(app.doc.undo_stack), app.sel))
+    elif app.doc.analysis()["cells"][(7, 6)]["h"] != 6 or app.doc.analysis()["cells"][(6, 6)]["h"] != 4:
+        bad.append("cutout: the piece's cells are not at 6 and the rest at 4")
+    app.doc.undo()
+    if app.doc.text() != base:
+        bad.append("cutout: one Undo does not take the cut out back")
+    # ...red: the pieces round the hole left out - the statements differ
+    held = E._rect_minus
+    try:
+        E._rect_minus = lambda g, r: []
+        app = _CutApp(base)
+        app.cut_out(5, (7, 6, 8, 7), "6")
+        if floors(app.doc) == ring:
+            bad.append("cutout: with no pieces round the hole the statements still match (the check is blind)")
+    finally:
+        E._rect_minus = held
+    # (2) the raised piece dragged two cells right, still inside the floor at 4 (its old cells left empty, as a
+    # move leaves them): it keeps its 6 and stays a statement of its own
+    def holder(d, cell):
+        ln = d.analysis()["cells"].get(cell, {}).get("line")
+        return d.statement(ln).code if ln else None
+    app = _CutApp(base)
+    app.cut_out(5, (7, 6, 8, 7), "6")
+    app.move_sel(2, 0)
+    if holder(app.doc, (9, 6)) != "floor rect 9 6 11 8 flat 6" or holder(app.doc, (12, 6)) != \
+            "floor rect 11 6 14 8 flat 4":
+        bad.append("cutout: the raised piece dragged inside the floor is %r (swallowed?)" % floors(app.doc))
+    # ...red: a piece at the floor's own height (what the move made of a raised one before: it took the height it
+    # landed on) rejoins the floor round it - the check above would find no piece of its own
+    app = _CutApp(base)
+    app.cut_out(5, (7, 6, 8, 7), "4")
+    app.move_sel(2, 0)
+    h = holder(app.doc, (9, 6))
+    if h in ("floor rect 9 6 11 8 flat 4", None) or h != holder(app.doc, (12, 6)) or len(floors(app.doc)) != 4:
+        bad.append("cutout: a same-height piece dragged inside the floor does not rejoin: %r" % floors(app.doc))
+    return bad
+
+
 def _norm(doc):
     return [" ".join(s.toks) for s in doc.statements()]
 
@@ -2010,6 +2073,7 @@ def main():
     bad = []
     bad += options_check()
     bad += teleport_check()
+    bad += cutout_check()
     bad += flag_ball_check()
     courses = sorted(glob.glob(os.path.join(ROOT, "apps", "bonanza", "courses", "*.bbc")))
     if not courses:

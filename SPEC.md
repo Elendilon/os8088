@@ -308378,8 +308378,8 @@ ramp, as rails; and floors and walls that FLOAT a chosen depth ("Overhang" had r
 
 - **Moving ground** (`move_sel`): a floor, wall, goal or hole laid by tile or rect leaves its old cells
   empty, cuts its way into the cells it lands on (`replace_area`), takes the height of the floor it lands
-  on when it is a flat floor or goal, carries its own surface and hang, and the floor round both places is
-  rejoined - one undo step (`Document.group`).
+  on when it is a flat goal (*since 141.58.97 a floor keeps its own*), carries its own surface and hang, and
+  the floor round both places is rejoined - one undo step (`Document.group`).
 - **Joining ramps** (`_ramp_fit`): Make it Ramp on an area with floor on two opposite sides runs along
   that axis (the one whose two floors differ most), its low end at the lower floor's edge height (each
   cell's `edges`, from its corners), rising toward the higher as nearly as whole half units a tile allow.
@@ -311739,6 +311739,44 @@ This one writes 141.53.3's `unocclude` over the selection's PIXELS.
 windows of some shipped records, one undo step; the derived view at once has no record with a left-out pixel and
 every other record as it was; undo puts the text back; the real cut of the edited text leaves out exactly those
 pixels; put back by key removes the line) and `xvfb-run -a python3 tools/bbedidle.py` (the window's own session).
+
+#### 141.58.97 A raised piece stays raised: Cut out at a new height (the owner, 2026-12-02)
+
+The owner: *"I'm having a terrible time trying to get a bit of floor to raise up, and stay raised. It keeps
+rejoining the floor below it because it fits into a larger rect. If the heights are different (when dragging into
+place) can they not rejoin please? And also, a button to "cut out" a rect of a rect at a new height. I do still
+like that rects rejoin (when they are the same height)."*
+
+- **The cause** was not the rejoin: `Document.tidy` (141.58.14) already joins only statements with the same
+  clauses, `flat` and its height among them. It was the MOVE: `move_sel` gave a dragged flat floor the height of
+  the floor it landed on, so a raised piece dragged into a lower rect arrived at that rect's height and the
+  rejoin then took it, correctly. And Make it Floor on an area inside a floor takes that floor's height, so the
+  new piece rejoins at once and the selection lands on the whole rect - setting a height then raised all of it.
+- **A dragged floor keeps its own height**; it rejoins only floor of that height, exactly as before. A dragged
+  GOAL still takes the height of the floor it lands on (141.58.14: the finish dropped into a higher floor).
+- **Cut out** (`Document.cut_out(line, rect, h)`, the window's `cut_out`): a floor, wall or goal laid by tile or
+  rect, a rectangle of its cells inside it and a height. The statement is replaced, in its own place, by the up
+  to four pieces round the hole (above, below, left, right: `_rect_minus`), every clause kept, and then the piece
+  with its `flat` - or its whole `ramp` clause - made `flat H`, every other clause kept: ONE checked edit through
+  `_edit`, one undo step, the new piece selected. No rejoin runs after it. A piece outside the shape, the whole
+  shape, a half or quarter, or a statement writing no height is refused in a sentence.
+- **Where**: the floor's (wall's, goal's) inspector has a *Cut out* row - the cells, from the dragged area when
+  it lies inside the shape, else the middle cell, and *at height*, offered one unit over its flat height (a
+  ramp's higher end). And the area's inspector has *Cut out at: [height] Cut out* when the dragged area lies
+  inside ONE such statement (`_cut_host`: every cell's ground is that line) - drag the sub-rectangle, type the
+  height, press.
+- **Guard rails are left as they are.** A rail's height is over the floor under it (`raised_toks`, 141.58.62),
+  so a rail standing on the cut-out cells rises with them and one on the rest stays; the floor's outline is
+  unchanged, so 141.58.70's resize rule has nothing to follow. Its own `surface` and `float` companions are left
+  too: they still cover the same cells, the piece's included, so its paint and hang are kept - they no longer
+  match one piece's shape, so they stop travelling with a later drag of one piece.
+
+**Checked by** `tests/unit/t_bbedit.py`'s `cutout_check` (no Tk): Cut out (7, 6) to (8, 7) at 6 of
+`floor rect 4 4 14 12 flat 4` gives the four pieces at 4 and `floor rect 7 6 9 8 flat 6`, selected, in one step,
+and one Undo restores the text (red: no pieces round the hole); the raised piece dragged two cells right stays
+`floor rect 9 6 11 8 flat 6` beside the floor at 4 - and with the old move rule put back by hand it is
+swallowed and the case goes red; its red arm in the row is the same cut at 4 dragged the same way, which rejoins
+the floor round it.
 
 ### 141.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
