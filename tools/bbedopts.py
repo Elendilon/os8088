@@ -186,8 +186,12 @@ OPTIONS = {
         O(None, "choice", "Picture file", "a .bba in the courses folder", pos=1, vals=_art_names(), req=True),
         O(None, "num", "Across (X)", "picture pixels, its left edge", pos=2, lo=0, hi=4095, inc=1, req=True),
         O(None, "num", "Down (Y)", "picture pixels, its top", pos=3, lo=0, hi=4095, inc=1, req=True),
+        O("on", "pair", "Stands on cell", "SPEC.md 137.58.88: wx wy - the art takes that cell's place in the "
+          "painter's order: what is drawn before it (the back rails) is behind the art, what is drawn after it in "
+          "front (blank: over everything)", lo=0, hi=255, d="4 4", need=lambda t: "behind" not in t[4:]),
         O("behind", "flag", "Behind guard rails", "SPEC.md 137.58.87: painted everywhere but a guard rail's "
-          "posts and bars, so the rail stands in front", tail=("rails",)),
+          "posts and bars, so every rail stands in front (Stands on cell is the finer one)", tail=("rails",),
+          need=lambda t: "on" not in t[4:]),
     ],
     ("label", None): [
         O("ink", "num", "Ink", "0 - 3 (blank 3)", lo=0, hi=3, d="2"),
@@ -322,7 +326,7 @@ GRAMMAR = {
     ("guard", None): ("side", "height"), ("archway", None): ("along", "under", "top"), ("seesaw", None): ("rest", "base"),
     ("cup", None): ("capture", "exit", "hidden"), ("checkpoint", None): ("ball",),
     ("clock", None): ("frame", "digits", "ink"), ("spring", None): ("#3",), ("pad", None): ("#1",),
-    ("art", None): ("#1", "#2", "#3", "behind"),
+    ("art", None): ("#1", "#2", "#3", "on", "behind"),
     ("label", None): ("ink",), ("way", None): ("branch", "from"),
     ("teleport", None): ("#1", "out", "speed", "height", "at", "contact"),
     ("prop", "windmill"): ("period", "closed", "seed"), ("prop", "bumper"): ("kick",),

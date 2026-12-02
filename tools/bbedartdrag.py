@@ -14,7 +14,12 @@ SPEC.md 137.58.87: on a course with an `art ... behind rails` (the owner's KEEP 
 is the one dragged, and also: the picture job hands the window the rails' pixels (meta `rail_px`); every rail
 pixel under the art is the rail's in the composite; while it is dragged no drawn piece of it covers a rail pixel;
 and after the drag the composite is the game's picture of the moved course, pixel for pixel, the rails under its
-new place still the rail's."""
+new place still the rail's.
+
+SPEC.md 137.58.88: on a course with an `art ... on WX WY` (the owner's KEEP with its treasure room standing on
+cells), THAT art is the one dragged, and also: the picture job hands the window the depth (meta `depth`,
+depth.bin); while it is dragged no drawn piece of it covers a pixel drawn in front of its cell; and after the drag
+the composite is the game's picture of the moved course, pixel for pixel, on both cards."""
 import os
 import shutil
 import sys
@@ -102,11 +107,21 @@ chk("...and with the art painted it is the game's CGA picture, pixel for pixel",
 chk("...and the game's Hercules picture", ok_h)
 chk("...and without it, it is NOT (the art really was left out)", list(app.pic["cga"].getdata()) != list(want.getdata()))
 
-# 2. drag an art by (12, 5): the first `behind rails` one when the course has one (SPEC.md 137.58.87), else the first
+# 2. drag an art by (12, 5): the first `on` one when the course has one (SPEC.md 137.58.88), else the first `behind
+# rails` one (137.58.87), else the first
 arts = app._arts()
 behind = app._art_behind()
-ln, f, ax, ay, pix, aw, ah = next((a for a in arts if a[0] in behind), arts[0])
+ln, f, ax, ay, pix, aw, ah = next((a for a in arts if app._art_front(a[0]) is not None),
+                                  next((a for a in arts if a[0] in behind), arts[0]))
 BEHIND = ln in behind
+ON = app._art_front(ln) is not None
+if ON:
+    chk("on a cell: the picture job hands the window the depth (%d cells ranked) and %s stands on %s"
+        % (len(meta["depth"]["rank"]), f, " ".join(app.doc.statement(ln).toks[5:7])), bool(meta.get("depth")))
+    fr_ = app._art_front(ln)
+    n_ = sum(1 for (x, y) in pix if fr_(ax + x, ay + y))
+    chk("on a cell: %d of its %d pixels are drawn in front of its cell (left the picture's)" % (n_, len(pix)),
+        0 < n_ < len(pix))
 if BEHIND:
     chk("behind rails: the picture job hands the window the rails' pixels (%d)" % len(app._rail_px()),
         len(app._rail_px()) > 0)
@@ -116,7 +131,9 @@ if BEHIND:
 later = set()
 for a in arts[arts.index(next(a for a in arts if a[0] == ln)) + 1:]:
     later |= {(a[2] + x, a[3] + y) for (x, y) in a[4]}
-opts = sorted(p for p in pix if (ax + p[0], ay + p[1]) not in later and (ax + p[0], ay + p[1]) not in app._rail_px())
+fr0 = app._art_front(ln) or (lambda X, Y: False)
+opts = sorted(p for p in pix if (ax + p[0], ay + p[1]) not in later and (ax + p[0], ay + p[1]) not in app._rail_px()
+              and not fr0(ax + p[0], ay + p[1]))
 pix_press = opts or sorted(pix)
 k = app.iso_scale
 px0 = pix_press[len(pix_press) // 2]
@@ -140,6 +157,16 @@ if BEHIND:                                  # (SPEC.md 137.58.87: no drawn piece
         X1, Y1 = int(round(x1_ / k[0])), int(round(y1_ / k[1]))
         hit += sum(1 for X in range(X0, X1) for Y in range(Y0, Y1) if (X, Y) in rp)
     chk("...behind rails: while dragged, none of it is drawn over a rail pixel (%d)" % hit, hit == 0)
+if ON:                                      # (SPEC.md 137.58.88: no drawn piece of it over a pixel in front, live)
+    fr_, hit, drawn = app._art_front(ln), 0, 0
+    for it in app.cv.find_withtag("artdrag"):
+        x0_, y0_, x1_, y1_ = app.cv.coords(it)
+        X0, Y0 = int(round(x0_ / k[0])), int(round(y0_ / k[1]))
+        X1, Y1 = int(round(x1_ / k[0])), int(round(y1_ / k[1]))
+        drawn += (X1 - X0) * (Y1 - Y0)
+        hit += sum(1 for X in range(X0, X1) for Y in range(Y0, Y1) if fr_(X, Y))
+    chk("...on a cell: while dragged, none of its %d drawn pixels covers one in front of its cell (%d)"
+        % (drawn, hit), drawn > 0 and hit == 0)
 app._release(Ev(sx + 12 * k[0], sy + 5 * k[1]))
 settle(r, 1.0)
 st = app.doc.statement(ln)
@@ -151,17 +178,19 @@ shown = app._art_paint(app.pic["cga"], False).load()
 ink = app._art_inks(f)
 pal_ = [tuple(v) for v in meta["pal"]]
 rp = app._rail_px() if BEHIND else ()
+fr1 = app._art_front(ln) or (lambda X, Y: False)
 chk("...and the art shows at its new place", all(shown[ax + 12 + x, ay + 5 + y] == pal_[v] for (x, y), v in ink.items()
                                                  if (ax + 12 + x, ay + 5 + y) not in rp and (ax + 12 + x, ay + 5 + y)
-                                                 not in later))
+                                                 not in later and not fr1(ax + 12 + x, ay + 5 + y)))
 if BEHIND:
     n_, kept_ = rails_kept(app, ln, ax + 12, ay + 5, pix)
     chk("...behind rails: after the drag the %d rail pixels under it are the rail's (%d)" % (n_, kept_),
         n_ > 0 and kept_ == n_)
+if BEHIND or ON:
     c2 = B.compile_course(app.doc.text(), app.doc.path, occluders=False, strict=B.KIT_LAX)
     ok_c, ok_h, _w = composite_ok(app, c2)
-    chk("...behind rails: and the composite is the game's picture of the moved course (CGA %s, Hercules %s)"
-        % (ok_c, ok_h), ok_c and ok_h)
+    chk("...%s: and the composite is the game's picture of the moved course (CGA %s, Hercules %s)"
+        % ("on a cell" if ON else "behind rails", ok_c, ok_h), ok_c and ok_h)
 
 # 3. a click (no move) on the picked art picks what is under it; a real edit draws a new picture
 app.select(ln)
