@@ -8694,6 +8694,9 @@ _STILL_KINDS = frozenset((PK_BUMPER, PK_CLOCK, PK_SIGN, PK_CHECKPOINT, PK_PAD, P
 # and never a wall, a rail or the centre (its rails are bz_wedge's, after the CELL hook) - so a rail on a spiked
 # cell's edge is a rail.  (False: the A/B, and --selfcheck's red arm `spikefree`)
 REACH_SPIKESTILL = True
+# SPEC.md 137.29.16: a boost adds to the bounce of a flight that TOOK THE TOKEN, never to a bounce's or a boost's
+# (False: the pumped fixed point of 137.17.17's round 3b, the A/B, and --selfcheck's red arm `pumped`)
+REACH_ONEBOOST = True
 _STILL_SPIKES = frozenset(SP_KINDS)
 _FREE_KEYS = ("at", "out", "inn", "in", "pts", "body", "track", "house", "D", "cells")
 
@@ -9227,6 +9230,14 @@ def build_reach(tiles, cells, fname="<course>", props=(), _no_spring=False, _hop
             upr[k] = max(upr.get(k, 0), RADIUS(ub))
     last = srcs
     best = spread(srcs)
+    # SPEC.md 137.29.16: ONE BOOST A TAKE-OFF.  The boost ADDS to a bounce (137.17.17) only at the FIRST contact of a
+    # flight that took the token - a take-off from the ground (a Hop, a fall off an edge, a spring under a grounded
+    # ball, the lift's slab, a post's top) or a launch out of the air with no boost spent (a spring under a contact,
+    # a tube's exit) - and every contact clears it (137.16.4.1).  So the energy a boost adds to is what such a
+    # flight has over the cell: the first round's sources less the boosts', never the fixed point's bounces and
+    # boosts, which would pump a boost on a boost's landing to BZ_VZMAX (KEEP's cog hall: 127 px over its 80 px
+    # floors).  (REACH_ONEBOOST False: the pumped fixed point, the A/B and the red arm `pumped`)
+    tbest = spread([s_ for s_ in srcs if s_[3] != "boost"]) if REACH_ONEBOOST and badd_ else best
     rounds = 0
     while True:
         rounds += 1
@@ -9244,8 +9255,11 @@ def build_reach(tiles, cells, fname="<course>", props=(), _no_spring=False, _hop
             rl = min(emax * IMP(E - lo[k]) >> 8, emax * VZMAX >> 8)
             extra.append((k, hi[k] + UP(rh), RADIUS(rl), "bounce", ("b", hi[k], rl, hi[k] + UP(rh), 0)))
             if k in bcells and badd_:           # round 3b (SPEC.md 137.17.17): the boost ADDS to that bounce
-                ub = min(VZMAX, max(boost, rh + badd_))
-                ul = min(VZMAX, max(boost, rl + badd_)) - G
+                Et = max(tbest.get(k, (hi[k],))[0], hi[k]) if REACH_ONEBOOST else E     # (137.29.16: a flight
+                rh_ = min(emax * IMP(Et - hi[k]) >> 8, emax * VZMAX >> 8) if Et > hi[k] else 0  # with the token)
+                rl_ = min(emax * IMP(Et - lo[k]) >> 8, emax * VZMAX >> 8) if Et > hi[k] else 0
+                ub = min(VZMAX, max(boost, rh_ + badd_))
+                ul = min(VZMAX, max(boost, rl_ + badd_)) - G
                 extra.append((k, hi[k] + UP(ub - G), RADIUS(ul), "boost", ("b", hi[k], ul, hi[k] + UP(ub - G), 0)))
         last = srcs + extra
         nb = spread(last)
@@ -44979,6 +44993,66 @@ def _sc_reachpath(X, res):
                 % (len(rs), len(ws), nv_s, unr_s, nv_s - unr_f),
                 not ws and nv_s and unr_s == nv_s and not [x for x in rs if x[2]] and unr_f < nv_s))
 
+_PUMPSCENE = ('course N "n"\nwidth 64\norigin 256\nball rubber\nfloor rect 6 6 12 10 flat 20\nfloor rect 12 7 14 9 flat 26\n'
+              'goal rect 6 6 7 10 flat 20\nstart 9 8\nway 9 8\nway 7 8\n')
+
+
+def _pump_runs(c):
+    """SPEC.md 137.29.16's flights on _PUMPSCENE: from the low floor's centre and from the ledge 3 units over it, each
+    arrow, a Hop on step AT and Space's second edge on S2 over a sweep, Space mashed every 2 and every 3 steps, and
+    Grip held with a Hop every 26 (137.16.4.1's hopper) -> (the steps outside the reach, the highest whole px a ball
+    reached over the low floor, the boosts)"""
+    low = {(x, y) for x in range(6, 12) for y in range(6, 10)}
+    miss, top, nb = [], 0, 0
+
+    def one(start, run):
+        nonlocal top, nb
+        p = Physics(c, mat=MAT_RUBBER).poke(*start)
+
+        def stop(p):
+            nonlocal top
+            if (p.gx >> 12, p.gy >> 12) in low and not p.tube:
+                top = max(top, p.gz >> 8)
+            return bool(p.nfall)
+        miss.extend(reach_misses(c, p, run, stop=stop))
+        nb += p.nboost
+    for d in (K_L | K_U, K_R | K_D, K_L | K_D, K_R | K_U, K_L, K_R, K_U, K_D, 0):
+        for at in range(0, 30, 3):
+            for s2 in (None, at + 6, at + 10, at + 14):
+                run = [d | (K_HOP if i == at or i == s2 else 0) for i in range(220)]
+                one((9, 8), run)
+                one((13, 8), run)
+        one((9, 8), [d | (K_HOP if i % 2 == 0 else 0) for i in range(400)])
+        one((13, 8), [d | (K_HOP if i % 2 == 0 else 0) for i in range(400)])
+        one((13, 8), [d | (K_HOP if i % 3 else 0) for i in range(400)])
+        one((9, 8), [d | K_GRIP | (K_HOP if i % 26 == 0 else 0) for i in range(400)])
+    return miss, top, nb
+
+
+def _sc_reachpump(X, res):
+    """--selfcheck's section `reachpump` (SPEC.md 137.29.16): ONE BOOST A TAKE-OFF in the reach - the boost adds to
+    the bounce of a flight that took the token, never to a bounce's or a boost's.  A low floor with a ledge 3 units
+    over it: every flight of the physics (Hops, boosts armed, Space mashed, the Grip hopper, falls off the ledge
+    boosted) stays inside the reach, and the reach over the low floor is within 8 px of the highest the physics got
+    there; red arm `pumped` (REACH_ONEBOOST False: 137.17.17's fixed point, a boost on a boost's landing) is not"""
+    global REACH_ONEBOOST
+    c = compile_course(_PUMPSCENE, fname="<pump>", occluders=False)
+    miss, top, nb = _pump_runs(c)
+    zf = max(r.zhi for r in c.reach if 6 <= r.wx < 12 and 6 <= r.wy < 10)
+    held = REACH_ONEBOOST
+    try:
+        REACH_ONEBOOST = False
+        cp = compile_course(_PUMPSCENE, fname="<pump, pumped>", occluders=False)
+    finally:
+        REACH_ONEBOOST = held
+    zp = max(r.zhi for r in cp.reach if 6 <= r.wx < 12 and 6 <= r.wy < 10)
+    res.append(("19b one boost a take-off (SPEC.md 137.29.16): a floor at 160 px with a ledge 3 units over it, %d boosts "
+                "flown (each arrow, Hops and armed Space swept, Space mashed, the Grip hopper, the ledge's fall boosted) "
+                "- %d steps outside the reach; the reach over the floor %d px, the physics' highest %d px (within 8); "
+                "red arm `pumped` (REACH_ONEBOOST False) puts it at %d px"
+                % (nb, len(miss), zf, top, zp), nb > 0 and not miss and top <= zf <= top + 8 and zp > top + 8))
+
+
 def _sc_av(X, res):
     """--selfcheck's section `av`: item 15 (SPEC.md 137.29.7) - AV on every course, the pathway and the title,
     and its negative controls"""
@@ -46427,7 +46501,7 @@ _SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind"
              "_sc_twoseg", "_sc_title", "_sc_clockrule", "_sc_path", "_sc_av", "_sc_guard", "_sc_kit", "_sc_cache",
              "_sc_magnet", "_sc_water", "_sc_boost", "_sc_spike", "_sc_arch", "_sc_hump", "_sc_gate", "_sc_tilt", "_sc_tiltbase", "_sc_tlocc", "_sc_turn",
              "_sc_clockocc", "_sc_clockdig", "_sc_lift2", "_sc_width", "_sc_sheets", "_sc_blocks", "_sc_pipeunder",
-             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_teleport", "_sc_art")
+             "_sc_pipeover", "_sc_rampplane", "_sc_camstop", "_sc_reachpath", "_sc_reachpump", "_sc_teleport", "_sc_art")
 
 
 def _selfcheck(paths, res, skipped, S):
