@@ -8710,6 +8710,16 @@ REACH_SPIKESTILL = True
 # (False: the pumped fixed point of 137.17.17's round 3b, the A/B, and --selfcheck's red arm `pumped`)
 REACH_ONEBOOST = True
 _STILL_SPIKES = frozenset(SP_KINDS)
+# SPEC.md 137.29.17: a GATE, its art's lane, a PLATE and a KEY are still too (137.41.1 D3, D6: a gate is a WALL at
+# every height while shut and its floor once open, and never closes in an attempt; a plate and a key are flat floors
+# that change a channel's bit) - so a rail on a gate's edge is a rail.  (False: the A/B, the red arm `gatefree`)
+REACH_GATESTILL = True
+_STILL_GATES = frozenset((GT_KP, GT_KK, GT_KG, GT_KA))
+# SPEC.md 137.29.17: a GOAL ends the play - the reach enters a goal cell and never leaves it, and a cell is a source
+# only where a ball can come to from where play puts one (_REACH_ENTRIES, compile_course's) without passing a goal.
+# (False: every floor a source and a goal a floor like any other, the A/B and --selfcheck's red arm `goalpass`)
+REACH_GOALEND = True
+_REACH_ENTRIES = None         # compile_course's, round its reach: the cells play puts a ball in (None: no such pass)
 _FREE_KEYS = ("at", "out", "inn", "in", "pts", "body", "track", "house", "D", "cells")
 
 
@@ -8730,7 +8740,8 @@ def reach_free(props, cells):
                 if isinstance(w, tuple) and len(w) == 2 and all(type(x) is int for x in w):
                     to.add(w)
     for p in props:
-        if p["kind"] in _STILL_KINDS or (REACH_SPIKESTILL and p["kind"] in _STILL_SPIKES):
+        if p["kind"] in _STILL_KINDS or (REACH_SPIKESTILL and p["kind"] in _STILL_SPIKES) \
+                or (REACH_GATESTILL and p["kind"] in _STILL_GATES):
             continue
         for k in _FREE_KEYS:
             if k in p:
@@ -8754,6 +8765,28 @@ def reach_free(props, cells):
     return out
 
 
+def reach_entries(src, props):
+    """SPEC.md 137.29.17: the cells play can put a ball in, loosely - the start and every cell any prop names (any
+    (int, int) anywhere in its record: its cell, a flag's, a tube's and a teleport's mouths and exits, a lift's
+    track, a see-saw's and a turntable's cells)"""
+    out = set()
+    if src.start:
+        out.add(tuple(src.start[0]))
+
+    def walk(v, d=0):
+        if isinstance(v, tuple) and len(v) == 2 and all(type(x) is int for x in v):
+            out.add(v)
+        elif d < 4 and isinstance(v, dict):
+            for w in v.values():
+                walk(w, d + 1)
+        elif d < 4 and isinstance(v, (list, set, frozenset, tuple)):
+            for w in v:
+                walk(w, d + 1)
+    for p in props:
+        walk(p)
+    return frozenset(out)
+
+
 class ReachPaths:
     """SPEC.md 137.11.4.7: the grid as a flight's path sees it, and each source's flood over it.
 
@@ -8770,8 +8803,9 @@ class ReachPaths:
     lowest a live ball is there (thr: a VOID cell's kill, a floor's lowest point less a climb; an OPEN cell's
     -512 px)."""
 
-    def __init__(self, cells, props, zlo):
+    def __init__(self, cells, props, zlo, stop=frozenset()):
         self.cells = cells
+        self.stop = stop                    # SPEC.md 137.29.17: the GOAL cells - entered, never left
         self.free = free = reach_free(props, cells)
         self.kind = {c: v[2] & 15 for c, v in cells.items()}
         self.hard = {c for c, k in self.kind.items() if k == KIND_WALL and c not in free}
@@ -8875,7 +8909,7 @@ class ReachPaths:
         over (cell, the side its line on AX was last crossed by, the push allowance since) -> ({cell: cost}, the
         least cost into the FAR open void)"""
         import heapq
-        vm, thr, far = VMAXG, self.thr, {}
+        vm, thr, far, stop = VMAXG, self.thr, {}, self.stop
         full = 4096 - vm + _REACH_TIGHT * 256
         best, seen = {}, set()
         heap = [(0, k0, 0, 0)]
@@ -8890,6 +8924,8 @@ class ReachPaths:
             seen.add(st)
             if c not in best:
                 best[c] = cost
+            if c in stop and c != k0:               # (SPEC.md 137.29.17: a centre on a GOAL ends the play)
+                continue
             for d, a2, fwd, din, dother in nbrs(c):
                 if abs(d[0] - k0[0]) > R or abs(d[1] - k0[1]) > R:
                     continue                        # (137.11.4.4's square: what a source reaches is inside it)
@@ -8915,6 +8951,30 @@ class ReachPaths:
                     continue
                 push(heap, (nc, d, ne, nd))
         return best, far
+
+    def live(self, entries):
+        """SPEC.md 137.29.17: every cell a ball's centre can come to from ENTRIES (where play puts a ball) along
+        edges `blocked` leaves open, at any height - a GOAL cell entered and never left, a WALL never entered;
+        the open void round the grid one ring past OPEN_BAND, all of it joined round the outside"""
+        ks = list(self.thr) + list(self.cells)
+        m = OPEN_BAND + 2
+        x0, x1 = min(c[0] for c in ks) - m, max(c[0] for c in ks) + m
+        y0, y1 = min(c[1] for c in ks) - m, max(c[1] for c in ks) + m
+        seen = set()
+        todo = [c for c in entries if c not in self.hard]
+        while todo:
+            c = todo.pop()
+            if c in seen:
+                continue
+            seen.add(c)
+            if c in self.stop:
+                continue
+            x, y = c
+            for d in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if x0 <= d[0] <= x1 and y0 <= d[1] <= y1 and d not in seen and d not in self.hard \
+                        and not self.blocked(c, d):
+                    todo.append(d)
+        return seen
 
     def _olow(self, k0, ax):
         """-> f(i): the least cost along axis AX into column (AX 0) or row (AX 1) i from k0's, whatever the path -
@@ -9202,8 +9262,15 @@ def build_reach(tiles, cells, fname="<course>", props=(), _no_spring=False, _hop
             zlo_of[(wx, wy)] = min(zs)
         else:
             zlo_of[(wx, wy)] = 4 * z0 if kind == KIND_VOID else 4 * min(tiles[(wx, wy)].corners())
+    live = None
     if REACH_PATHS:                         # SPEC.md 137.11.4.7: each source along its flight's paths
-        paths = ReachPaths(cells, props, zlo_of)
+        goals = frozenset(c for c, v in cells.items() if v[2] & 15 == KIND_GOAL) if REACH_GOALEND else frozenset()
+        paths = ReachPaths(cells, props, zlo_of, goals)
+        if REACH_GOALEND and _REACH_ENTRIES is not None:  # SPEC.md 137.29.17: the cells a ball comes to without
+            live = paths.live(_REACH_ENTRIES)           # passing a goal (a goal entered, never left); a source is one
+            srcs = [s_ for s_ in srcs if s_[0] in live and s_[0] not in goals]  # of them and no goal
+        elif goals:
+            srcs = [s_ for s_ in srcs if s_[0] not in goals]
 
         def spread(srclist):
             # one flood a cell: the ENVELOPE of its sources' cones (the highest each can be at, step by step) -
@@ -9260,6 +9327,8 @@ def build_reach(tiles, cells, fname="<course>", props=(), _no_spring=False, _hop
                               % (fname, REACH_ROUNDS, worst[0], worst[1]))
         extra = []
         for k in sorted(set(sol) | set(bfl)):
+            if REACH_PATHS and (k in paths.stop or live is not None and k not in live):
+                continue                        # (SPEC.md 137.29.17: no bounce on a goal, nor where no ball comes)
             E = max(best.get(k, (hi[k],))[0], hi[k])
             if E <= hi[k]:
                 continue
@@ -9285,7 +9354,8 @@ def build_reach(tiles, cells, fname="<course>", props=(), _no_spring=False, _hop
         zhi, src = zlo, None
         if (wx, wy) in best and best[(wx, wy)][0] > zhi:
             zhi, src = best[(wx, wy)][0], best[(wx, wy)][1:]
-        out.append(Reach(wx, wy, zlo, zhi, kind, src, not REACH_PATHS or kind != KIND_VOID or (wx, wy) in best))
+        out.append(Reach(wx, wy, zlo, zhi, kind, src, not REACH_PATHS or (kind != KIND_VOID or (wx, wy) in best)
+                         and (live is None or (wx, wy) in live)))     # (SPEC.md 137.29.17: no ball comes there)
     return out, rounds, emax
 
 
@@ -15611,8 +15681,14 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                 slabcells[t] = (p["hP"], p["hT"])
     rail_flags(cells, tiles, src.rails, pcell)      # SPEC.md 137.35.1: the GUARD RAILS' edge bits
     def _reach():
-        global REACH_PATHS
-        rp_ = REACH_PATHS
+        global REACH_PATHS, _REACH_ENTRIES, REACH_GOALEND
+        rp_, rg_ = REACH_PATHS, REACH_GOALEND
+        if hack.get("goalpass") or pth is not None or src.title_ln is not None:     # (--selfcheck's red arm: a
+            REACH_GOALEND = False                   # goal a floor like any other; the pathway's follower and the
+                                                    # title's demo are no play a goal ends)
+        # SPEC.md 137.29.17: where play puts a ball - the start, and (loosely) every cell a prop names: a flag, a
+        # tube's and a teleport's exits, a lift's track, a post (a pathway's follower has no physics: no such pass)
+        _REACH_ENTRIES = reach_entries(src, props) if REACH_GOALEND else None
         if hack.get("squares"):                     # (SPEC.md 137.11.4.7's paths off for this compile: a case
             REACH_PATHS = False                     # written on the squares' reach, --selfcheck's)
         try:
@@ -15622,11 +15698,12 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
             if not hack.get("nopickreach"):         # (a red arm's switch: the pickups' reach not taken)
                 r_ = pickup_reach(tiles, cells, fname, props, r_, hack)
         finally:
-            REACH_PATHS = rp_
+            REACH_PATHS, REACH_GOALEND = rp_, rg_
+            _REACH_ENTRIES = None
         return r_, n_, e_
     reach, rounds, emax = _reach_once((hashlib.sha256(text.encode()).digest(), fname, repr(sorted(
         (k_, v_) for k_, v_ in hack.items() if k_ not in ("y0add", "y0probe"))), tuple(sorted(_CHECKS_OFF)),
-        _FAST_EXTRA, _DOWN_S0, repr(crsinfo), REACH_PATHS, _REACH_TIGHT, _REACH_TIGHTZ), _reach)
+        _FAST_EXTRA, _DOWN_S0, repr(crsinfo), REACH_PATHS, _REACH_TIGHT, _REACH_TIGHTZ, REACH_GOALEND, REACH_GATESTILL), _reach)
     width = src.width * 8
     x0 = src.origin[0] if src.origin else src.width * 4
     # the start (SPEC.md 137.10.4.5): a FLAT FLOOR and no prop's cell - whatever its neighbours (2026-11-20:
@@ -44735,6 +44812,8 @@ def reach_misses(c, p, run, reach=None, stop=None):
             out.append((i, cl, z, rc.zlo if rc else None, rc.zhi if rc else None, rc.reached if rc else None))
         if stop is not None and stop(p):
             break
+        if p.goal or c.cells[cl][2] & 15 == KIND_GOAL:     # SPEC.md 137.29.17: a centre on a goal ends the play
+            break                                           # (a play, a replay; the step that entered it counted)
     return out
 
 
@@ -45052,7 +45131,8 @@ def _sc_reachpath(X, res):
                 "cells entered, every step inside the reach%s" % (len(ro), len(went), " -- OUTSIDE: %r" % (mo[0],)
                                                                   if mo else ""),
                 bool(went) and boosted and not mo))
-    unr = sorted((r.wx, r.wy) for r in cr.reach if not r.reached)
+    unr = sorted((r.wx, r.wy) for r in cr.reach if not r.reached and r.kind == KIND_VOID)  # (137.29.17: a
+    # floor beyond the goal column is unreached too, and not this check's)
     nvoid = sum(1 for r in cr.reach if r.kind == KIND_VOID)
     wr = set().union(*[x[3] for x in rr])
     res.append(("19 the railed edge: the same flights at a floor railed all round enter no void cell (%d entered), "
@@ -45090,6 +45170,73 @@ def _sc_reachpath(X, res):
                 "arm `spikefree` (a spike's cell FREE, REACH_SPIKESTILL False) reaches %d of them"
                 % (len(rs), len(ws), nv_s, unr_s, nv_s - unr_f),
                 not ws and nv_s and unr_s == nv_s and not [x for x in rs if x[2]] and unr_f < nv_s))
+    _goalreach_checks(res)
+
+
+# SPEC.md 137.29.17's scenes: a floor railed but on its +x edge, a GOAL column across it, the start west of it - the
+# east half and the void past its open edge reached only THROUGH the goal; and the railed floor with two GATES (their
+# key on it) on railed edge cells
+_GOALREACH = ('course N "n"\nwidth 64\norigin 256\nball rubber\nfloor rect 6 6 13 10 flat 20\n'
+              'goal rect 9 6 10 10 flat 20\nguard rect 6 6 13 10 side -x -y +y\nstart 7 8\nway 7 8\nway 9 8\n')
+_GATEREACH = ('course N "n"\nwidth 64\norigin 256\nball rubber\nuses gate\nfloor rect 6 6 12 10 flat 20\n'
+              'goal rect 6 6 7 10 flat 20\nguard rect 6 6 12 10\nprop key 9 7 channel ring\n'
+              'prop gate 11 8 channel ring\nprop gate 9 9 channel ring along y\nstart 9 8\nway 9 8\nway 6 8\n')
+
+
+def _goal_runs(c, start, play):
+    """flights from START along each arrow (at the cap toward +x), a Hop on step AT and Space's second edge on S2
+    over a sweep -> ([misses], {cells entered}, the runs that set the goal, the runs)"""
+    miss, went, ng, n = [], set(), 0, 0
+    for d in (K_R, K_R | K_D, K_R | K_U, K_U, K_D, K_L):
+        for at in range(0, 36, 4):
+            for s2 in (None, at + 6, at + 10, at + 14):
+                p = Physics(c, play=play, mat=MAT_RUBBER).poke(start[0], start[1], VMAXG if d & K_R else 0, 0)
+                run = [d | (K_HOP if i == at or i == s2 else 0) for i in range(220)]
+
+                def stop(p):
+                    if not p.tube:
+                        went.add((p.gx >> 12, p.gy >> 12))
+                    return bool(p.nfall)
+                miss.extend(reach_misses(c, p, run, stop=stop))
+                ng += bool(p.goal)
+                n += 1
+    return miss, went, ng, n
+
+
+def _goalreach_checks(res):
+    """--selfcheck's item 19c (section `reachpath`, SPEC.md 137.29.17): a GOAL ends the reach as it ends the play,
+    and a GATE's rails are rails; red arms `goalpass` and `gatefree`"""
+    global REACH_GATESTILL
+    c = compile_course(_GOALREACH, fname="<goal>", occluders=False)
+    npast = sum(1 for r in c.reach if r.wx >= 10)
+    past = [(r.wx, r.wy) for r in c.reach if r.wx >= 10 and r.reached]
+    miss, went, ng, n = _goal_runs(c, (7, 8), True)
+    beyond = sorted(k for k in went if k[0] >= 10)
+    cg = compile_course(_GOALREACH, fname="<goal, passed>", occluders=False, _hack={"goalpass": True})
+    past_g = [(r.wx, r.wy) for r in cg.reach if r.wx >= 10 and r.reached]
+    res.append(("19c a GOAL ends the reach (SPEC.md 137.29.17): a floor whose east half and the void past its open "
+                "edge lie beyond a goal column - %d flights from the west half (%d set the goal) step outside the "
+                "reach %d times and enter %d cells past the goal; the reach holds none of the %d cells past it (%d "
+                "reached); red arm `goalpass` (a goal a floor like any other, every floor a source) reaches %d"
+                % (n, ng, len(miss), len(beyond), npast, len(past), len(past_g)),
+                ng > 0 and not miss and not beyond and npast > 0 and not past and len(past_g) > 0))
+    c2 = compile_course(_GATEREACH, fname="<gate>", occluders=False)
+    nv = sum(1 for r in c2.reach if r.kind == KIND_VOID)
+    un = sum(1 for r in c2.reach if r.kind == KIND_VOID and not r.reached)
+    miss2, went2, _ng, n2 = _goal_runs(c2, (9, 8), False)
+    wv = sorted(k for k in went2 if k in c2.cells and c2.cells[k][2] & 15 == KIND_VOID)
+    held = REACH_GATESTILL
+    try:
+        REACH_GATESTILL = False
+        cf = compile_course(_GATEREACH, fname="<gate, free>", occluders=False)
+    finally:
+        REACH_GATESTILL = held
+    unf = sum(1 for r in cf.reach if r.kind == KIND_VOID and not r.reached)
+    res.append(("19c a GATE's rails are rails (SPEC.md 137.29.17): a railed floor with two gates on railed edge "
+                "cells (their key on it) - %d flights step outside the reach %d times and enter %d void cells; the "
+                "reach leaves all %d void cells unreached (%d); red arm `gatefree` (REACH_GATESTILL False) reaches %d"
+                % (n2, len(miss2), len(wv), nv, un, nv - unf),
+                not miss2 and not wv and nv and un == nv and unf < nv))
 
 _PUMPSCENE = ('course N "n"\nwidth 64\norigin 256\nball rubber\nfloor rect 6 6 12 10 flat 20\nfloor rect 12 7 14 9 flat 26\n'
               'goal rect 6 6 7 10 flat 20\nstart 9 8\nway 9 8\nway 7 8\n')

@@ -265207,7 +265207,8 @@ reach (its `OCC` gate flags and the merge's queries, as `noocclude`'s cells,
   prop names (a windmill's door, an arch, a gate, a see-saw's or a
   turntable's area, a tube's mouths, a lift's shaft: every prop but
   `_STILL_KINDS`' posts, clocks, marks, pads, springs, pickups, blowers and
-  magnets, and since 137.29.15.2 spikes and pop-up spikes) and every SPLIT cell are FREE: their walls are not trusted, a rail
+  magnets, since 137.29.15.2 spikes and pop-up spikes, and since 137.29.17 gates, plates and keys) and every
+  SPLIT cell are FREE: their walls are not trusted, a rail
   on their edge is open, and a crossing out of one costs nothing.
 - *Motion is at most `BZ_VMAXG` an axis a step* (`gvx`, `gvy` clamped in both
   air states, 137.11.8.2; a speed pickup's raised cap is `pickup_reach`'s
@@ -293593,6 +293594,120 @@ The reach still holds the void behind the cog hall's rear rails ((35 - 39, 16 - 
 **Checks**: `--selfcheck` section `reachpump` (item 19b above, red arm `pumped`); section `reachpath` (item 19:
 every shipped demo's model replay inside the new reach); the five recordings' model replays inside the owner's
 KEEP's reach, with `REACH_ONEBOOST` on and off.
+
+#### 137.29.17 The finish is the reach's end; a GATE's rails are rails (the owner, 2026-12-02)
+
+The owner, on the reach behind the VAULT (the TREASURY on the owner's KEEP: floors `(40 - 42, 18)`, `(40, 19 - 20)`,
+`(42, 19 - 20)`, the finish `goal rect 41 19 42 21 ... exit 1 hidden`, entered through the cross gate `(41, 21)`):
+*"nothing near the Vault is open except the cog hall's turntables"*, and *"When you hit the finish line, we turn off
+occlusion, stop the player from controlling the ball, and start dissolving it. So you can't be behind the point
+where it shows it - the only way it got there was by spawning it on an unreachable tile."*
+
+##### 137.29.17.1 What put the Vault's surroundings in the reach (MEASURED, the owner's working copy)
+
+Per reach cell, the source and the flight that gave it its height (`Reach.src`, the flood's winner), with
+137.29.16 in:
+
+- **North of the Vault (`y` 13 - 15) and east of it (`x` 44 - 45, `y` 15 - 24)**: NOT reached. They are in the
+  reach as UNREACHED cells (137.11.4.7: `reached` False - kept for the gate flags and the merge's queries, no record
+  cut for them, no proof trying them). A map of "the cells in `c.reach`" shows them; a map of `reached` does not.
+  The TUBE's body (`W`, a WALL a ball never enters; its transit is no flight's, the ball hidden) is reached by
+  nothing and is the source of nothing.
+- **The Vault itself** - its floors and the goal: in the reach because EVERY floor was a source (137.11.4.4) and
+  the goal a floor like any other, though the only way onto them is through the goal cell `(41, 20)`.
+- **`(42, 21)` and `(40, 21)`**, beside the gate: the GATE `(41, 21)` was a FREE cell (137.11.4.7: every prop not in
+  `_STILL_KINDS`), so the rails on its `-x` and `+x` edges were open to a flight - a bounce or a boost off the
+  dais `(40 - 42, 22 - 27)` went out sideways through the gate.
+- **West of the Vault, `(36 - 39, 16 - 23)`**, behind its `-x` rails and the cog hall's rear rails: the COG HALL.
+  Its turntables' north edges (`(35 - 39, 24)` onto `(35 - 39, 23)`) are genuinely OPEN, and the turntables'
+  rings are free besides (137.29.16.3); a bounce off the hall's near floor `(32 - 34, 22)` (107 px) or a boost off
+  the dais `(40, 27)` (120 px), priced at `BZ_VMAXG` from its first step, flies on north to `y` 16 in the reach.
+
+##### 137.29.17.2 The rule (BUILT)
+
+**A GOAL ends the reach as it ends the play.** The step that leaves the centre on a whole GOAL cell sets `bz_goal`
+(137.11.8.2 step 8, airborne or grounded, shattering aside); a replay's run ends on that step's frame (137.11.12.2),
+and a play's FINISH SEQUENCE runs on with the keys zeroed and the occluder pass's gate 0 (137.22.6.2). A step moves
+the centre less than a cell (`BZ_VMAXG` and a push of at most `BZ_RAD`), so no flight crosses a goal cell without
+ending a step in it. So (`REACH_GOALEND`, `ReachPaths.stop`, `ReachPaths.live`):
+
+- a flight's path ENTERS a goal cell - the step that entered it is drawn in a replay with the occluder pass on, so a
+  goal cell keeps its height and its records - and never LEAVES it;
+- a goal cell is no source (no launch, boost or bounce);
+- a cell is a source only where a ball's centre can COME, at any height, from where play puts one (`reach_entries`:
+  the start and, loosely, every cell any prop names - a flag, a tube's and a teleport's exits, a lift's track, a
+  post) along the edges the paths leave open, never through a goal (a WALL never entered, the open void joined round
+  the grid). A cell it cannot come to is UNREACHED (`reached` False), a floor as a void cell: no record is cut for
+  it. On the owner's KEEP that is the Vault's six floor cells, its second goal cell `(41, 19)`, and the far corner of
+  the throne's finish, `(42, 27)`.
+
+The pathway (its follower moves the ball, 137.22.4.2) and the title (its demo is no play a goal ends) are passed
+over; a BZDEV build's benchmark rolls over goals (`.goalr`'s skip), and its frames are not the owner's.
+
+**A GATE, its art's lane, a PLATE and a KEY are still** (`REACH_GATESTILL`, `_STILL_GATES`; amends 137.11.4.7 as
+137.29.15.2 did for spikes): a gate is a WALL at every height while shut, its grid's floor once open, and never
+closes in an attempt (137.41.1 D3, D6), so it pushes nothing; a plate and a key are flat floors whose contact sets a
+channel's bit. A rail on a gate's edge is a rail to a flight.
+
+**Why it is sound**: every position the model's ball is in before the step that ends the play is on a path of open
+edges from an entry that enters no goal cell before its last step; the entries are a superset of where play puts a
+ball; and a gate's rails are `bz_wedge`'s after the CELL hook, at every height, shut or open. The checker
+(`reach_misses`) ends a run where the play ends - on the step that sets the goal, or whose centre is on a goal cell
+(a scene's model, `play` off).
+
+##### 137.29.17.3 What is still loose: the cog hall's north (MEASURED, NOT built)
+
+The void west of the Vault, `(36 - 39, 16 - 21)` and `(40, 21)`, stays in the reach - the cog hall's open north
+side, 137.29.16.3's first and third bounds. **The physics never gets there** (MEASURED): three hill-climbing searches
+of the model, 20 minutes each from flags 2 `(31, 24)` and 0 `(25, 24)` with the course's rules and the clock on -
+key runs of every arrow and diagonal, Hops and Space mashed at five rates, mutated toward the furthest north a
+living ball reached over `x` 35 - 40 - got no further than `(38 + 0.6, 21 + 0.16)`, at 56 px, the kill there: one
+cell past the hall's rear rail line, and dead. The ball crosses `y` 22 - 23 falling, its run-up across the hall
+being nowhere near `BZ_VMAXG`. The recording `cog-hall-furthest.bbrun` (flag 2, 501 steps, ending at the respawn)
+is that leap. Tightening the bound needs a speed in the search's state (137.29.16.3); `noocclude` stays the
+author's answer there, and the owner's lines already cover it.
+
+##### 137.29.17.4 MEASURED
+
+Each course compiled with `REACH_GOALEND` and `REACH_GATESTILL` both False (the tree before) and both True; the
+parts packed LZB:
+
+| course | records | masks | LZB | RAM | VOID unreached | other cells unreached | identity |
+|---|---|---|---|---|---|---|---|
+| ROLL | 987 -> 955 | 133 | 7,271 -> 7,265 | 41,275 -> 41,147 | 48 | 0 -> 6 | E4F9h -> C117h |
+| HOP | 692 -> 644 | 103 -> 98 | 8,579 -> 8,492 | 35,778 -> 35,496 | 21 -> 27 | 0 -> 11 | 08B5h -> FB62h |
+| KEEP (the tree's) | 1,882 -> 1,868 | 234 -> **236** | 12,939 -> 12,959 (**+20**) | 47,355 -> 47,335 | 91 -> 106 | 0 -> 1 | F5DEh -> 5D80h |
+| KITE, CASTL | the same | | | | | 0 -> 1 (a goal's far cell) | the same |
+| FIRST, DOWN, MILL, MOON, PEAK, PLAY, LODE | the same | | | | | | the same |
+| the owner's KEEP (working copy, its 53 lines) | 2,109 -> 2,088 | 234 | 17,039 -> 17,041 | 64,068 -> 63,984 | 95 -> 96 | 0 -> 9 | EE58h -> 606Fh |
+| the same WITHOUT the 53 lines | 3,414 -> 3,383 | 298 -> 301 | 20,083 -> 20,067 | 70,898 -> 70,828 | 95 -> 96 | 0 -> 9 | C07Ah -> 3C8Ch |
+
+The owner's KEEP's nine: the Vault's six floor cells and its goal `(41, 19)` (behind the goal `(41, 20)`), the
+throne's finish's far corner `(42, 27)`, and the beside-the-gate void `(42, 21)` counted among the VOID. The Vault's
+own records were already the owner's lines' (`noocclude tile 42 18`, `rect 40 20 41 22`, `tile 42 21`): with the
+lines the change is small, and those lines now draw a `noocclude-stale` NOTE (137.53.1, "no ball can be there").
+On the tree's KEEP fewer records cost 2 masks and 20 LZB bytes (the merge re-cut); on HOP and ROLL the goal cells a ball
+comes to only through another goal cell go - HOP's finish is a 3 x 6 block, `(26 - 28, 29 - 34)`, entered
+from `x` 25, so 11 of its cells (and 6 VOID cells past it) are unreached; ROLL's is 6 x 2, its back row
+`(49 - 54, 57)` unreached.
+
+`make bonanzadisk`, the same commit with the two switches off and on, each into a tree of its own: exactly ROLL's,
+HOP's and KEEP's parts move (`BZ6.BIN` 42,490 -> 42,362, `BZ7.BIN` 37,101 -> 36,813, `BZ10.BIN` 48,969 -> 48,953)
+with their route demos (`BZDROLL`, `BZDHOP`, `BZDKEEP.BIN`, the identity alone); `bonanza.bin` 53,830 bytes on both
+(its course tables move); `BONANZA.O88` 224,005 -> 223,909 (**-96**); `bonanza360.img` 222 clusters on both.
+`tests/bonanza_av.py` (the guest's pass under unicorn against the host) holds on ROLL, HOP and KEEP.
+
+**Checks**: `--selfcheck` section `reachpath`: item 19 (every shipped demo's model replay, now ended where the
+play ends, inside the new reach; its red arm), and **item 19c**: a floor whose east half and the void past its open
+edge lie beyond a goal column - 216 flights from the west half (144 set the goal) step outside the reach 0 times and
+enter no cell past the goal, the reach holds none of the 40 cells past it; red arm `goalpass` (`_hack`; a goal a
+floor like any other, every floor a source) reaches all 40. A railed floor with two gates on railed edge cells and
+their key - 216 flights enter no void cell, the reach leaves all 56 unreached; red arm `gatefree`
+(`REACH_GATESTILL` False) reaches all 56.
+137.29.16.1's recordings on the owner's KEEP replayed against the new reach: `(22, 19)`, `(23, 29)`, `(41, 28)` and
+`(42, 30)` inside it whole; the `(40, 20)` one starts POKED onto `(40, 19)`, a Vault floor no play comes to (the cross
+gate shut behind a poke), and is outside it from its first step - the position the owner's finish never shows. The
+search's `cog-hall-furthest.bbrun` inside it.
 
 ### 137.30 Two-segment courses (the owner's brief, 2026-11-17)
 
