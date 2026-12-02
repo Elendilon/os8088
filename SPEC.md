@@ -307181,6 +307181,78 @@ too. The drawer is now finer than a cell:
   wall's 23 among them, the owner's complaint; `nohide rect 22 18 23 20` removes only the spikes' 5. Not measured:
   how many of the owner's 53 lines become `nohide` (each needs the owner's own reading of what it meant).
 
+#### 141.53.3 `unocclude`: THESE pixels are no occluder, whatever drew them (the owner, 2026-12-02)
+
+The owner, after 141.53.2's parts, on KEEP's Dungeon: *"obviously the iso view knows 'this occluder is here' because
+I can select it. But now, I can't hide some of them. I'd like, if I can select an occluder in the iso view, to be
+able to not include it - and JUST the ones I have selected. Regardless of if they are props, or if they are rails
+that are partially selected."* `noocclude` names ball POSITIONS (141.53) and `nohide` names DRAWERS (141.53.2): both
+take more than the selection whenever one position or one drawer has several records. The selection is of RECORDS,
+which are pixels; so this statement names pixels.
+
+    unocclude X Y MASK [by WX WY ...]
+
+- **The window**: `X Y` is the top-left pixel of an 8 x 8 window, counted from the course's ORIGIN - the picture
+  pixel of world (0, 0) at height 0 AS WRITTEN (`unocc_origin`: the compile's `x0`, and its `y0` plus 8 px a unit of
+  a rebased course's `zbase`, 141.48.1) - so it is the same pixel of the WORLD in the picture and in the play
+  compile (whose `y0` is the kit's alignment, 141.37.6), and when an edit elsewhere grows the picture or rebases
+  the heights. (`y0` alone is not: a tall wall far back that rebases KEEP-like heights moved `y0` by 32 px and the
+  drawing by 280.)
+  `MASK` is 16 hex digits, 8 rows of a byte, the top row first, the leftmost pixel the high bit; an empty mask is
+  refused.
+- **`by WX WY ...`**: the cells whose drawing those pixels must be - a pixel is taken only where its OWNER
+  (`render(owners=True)`, 141.53.2: the cell whose drawing op put it there last) is one of them. So an edit that
+  puts something else in front there (a new wall, a prop moved onto the place) is not taken out with it. With no
+  `by`, every owner. The builder always writes `by`.
+- **The rule**: those pixels are no occluder at any ball position, exactly as a `nohide` part's pixels are
+  (141.53.2): they join `nohide_px`'s set (`unocc_px`, then `c.nohide_px`, which every proof passes over), so the
+  rule's cut, AV's residual and the far lists, every see-saw pose's cut (each pose's own owners) and item 5's and
+  item 15's proofs all treat them alike. A record is a block's pixels of one row and top band (141.15.5); pixels are
+  dropped before the records are grouped, so a record ALL of whose pixels are named is not cut, and every other
+  record is cut exactly as before - a merged shipped record (several rule records, 141.58.44) loses only the named
+  pixels, the rest of it ships.
+- **Never refused for what it matches** (the owner's principle: *stop refusing things that don't actually break*).
+  A statement that takes no pixel now - its window off the picture, or nothing its `by` cells draw there any more -
+  is a NOTE (`kind unocclude`, `note`, its `stmt` line; `vis_settle`), shown by the builder with *Remove this
+  unocclude (it does nothing)*, and never refused, under `--strict` or a course's `strict` too. Only the grammar
+  is refused: no mask, a mask not 16 hex digits or all zero, a number that is not one, `by` with no cells or an odd
+  count, a word where `by` goes.
+- **The route never reads it** (`ROUTE_FREE`, 141.58.92): the model is the guest's and is not touched, so a route
+  seed is reused across an `unocclude` edit. A whole-course shift (141.58.57, `world_slots`) moves `X Y` by the
+  projection's 16 (dx - dy) and 8 (dx + dy) and the `by` cells with the cells, as a world art's pixels.
+- **No guest change**: the game reads only the shipped records; a course that says `unocclude` ships fewer.
+  No shipped course says it, so no shipped byte moves.
+- **The identity, and why it is not a record id**: record ids renumber with any edit that cuts one more or one
+  fewer record before them. Pixels from the origin, filtered by their drawers, stay put under every edit that does
+  not change what is drawn at those pixels - which is the one edit after which the statement SHOULD stop applying.
+- **The check**: `--selfcheck --only unocclude` (`_NOHIDE_P`: wall B draws faces, a top and the guard rail keyed at
+  it). Every other one of the rail's rule records and one of B's face records, written as the builder's button writes
+  them (`_uo_lines`), leave the rule's cut exactly the plain one's less their pixels, and every other rule record cut
+  as before, none shipped with a pixel left out; a pillar far back (`wall tile 3 3 flat 60`, tall enough to rebase
+  the course) moves the whole drawing 280 lines and the statements take the same pixels moved with it; a statement off the picture compiles under
+  `strict`, a note; `route_geo` is the same with the statements; item 5's composite and item 15's completeness
+  hold. Red arms: `_hack nounocc` (the statement ignored: every pixel cut again) and the proofs blind to it
+  (`c.nohide_px` emptied: composites differ); the grammar's refusals.
+
+**AND THE BUG BEHIND THE GREYED BUTTON (2026-12-02).** The owner selected KEEP's floor faces and back rails, pressed
+141.58.90's button, and the back rails were NOT hidden; selected again, the button was greyed - *"Never hide the ball
+behind these (nohide 13 cells: prop)"*. The builder had written `nohide rect 32 29 37 30 prop` and `nohide rect 31 30
+32 38 prop` for the rails `guard rect 32 30 37 31` and `guard rect 32 30 33 38`. The cause: **the compile cache
+(141.58.86) dropped a function's ATTRIBUTES.** A rail's op carries its part on its mark function (`mk.nhpart`, and
+`mk.redge`, each pixel's edge); `_dump` pickled a nested function as its code and its cells, not its `__dict__`, so a
+course out of the cache (the occluder job shares the check's compile, 141.58.91) rendered its parts canvas with no
+`nhpart`: `_nh_part` defaulted a `post` op to `NHP_PROP`, every rail pixel read as a PROP's, occ.json's `own` said
+`prop`, and the button wrote `prop`. The compiler's own picture is rendered fresh in the compile, so its
+`nohide_px` read the rails right - as rails - and took nothing for `prop`; the next cached occ.json again said
+`prop`, which the cells now named, so the button greyed. MEASURED on the owner's file (`keep-noocc-3.bbc`): fresh,
+the shipped records there are drawn by (32 - 36, 29) `rail +y` and (31, 30 - 37) `rail +x`; the same compile loaded
+back out of the cache (an entry the old `_dump` wrote), every one of the 1,187 shipped occluder pixels those cells
+drew reads `prop`. **The fix**: `_dump` carries a nested function's attributes and `_mkfn` restores them (`--selfcheck --only
+nohide`: a course pickled and loaded as the cache does reads the same part for every pixel; red arm `_dump(...,
+_nodict=True)`, the old pickling: every rail pixel of `_NOHIDE_P`'s, 232, a prop's). The owner's two `prop` lines
+say what they always said to the compiler - nothing about those rails - and now the button offers `rails +y` /
+`rails +x` for them.
+
 ### 141.54 TEST COURSES: courses the rows play, in the test build alone (the owner, 2026-11-19)
 
 The owner, on the soak rows: *"bundle tests together more ... one in
@@ -311627,6 +311699,46 @@ the identity and the parts of the full compiles of MILL, DOWN, LODE, KEEP, CASTL
 the pathway, the kit, `bzcourse.inc` and the lists) byte-identical before and after; `tests/unit/t_bbedit.py`
 and `t_bbplay.py`. Not run on Windows: this container runs the SPAWN path, the start method Windows has, and
 the bundle's entry points (`bbedjob.py`, `bbplay.py`) were not started there.
+
+#### 141.58.95 Leave out exactly these records: the occluder overlay's `unocclude` button (the owner, 2026-12-02)
+
+The owner, on the Iso view's Occluders overlay: *"if I can select an occluder in the iso view, to be able to not
+include it - and JUST the ones I have selected."* 141.58.90's button writes `nohide` over the selection's DRAWERS
+(141.53.2), which takes every record those drawers' parts draw; 141.58.67's writes `noocclude` over ball positions.
+This one writes 141.53.3's `unocclude` over the selection's PIXELS.
+
+- **The button**, in the inspector of one record (*Leave out exactly THIS record*) and of several (*Leave out exactly
+  these N records*), as shipped or as cut, whatever drew them - a prop, a rail only partly in the selection, a wall:
+  `OccView.uo_windows` takes every pixel of the selected records, counts it from the course's origin
+  (`unocc_origin` of meta's `x0`, `y0` and the course's `zbase`), groups the pixels into 8 x 8 windows of a grid on that origin, and names each window's drawing cells (the
+  picture's `owners.bin`) as its `by`; the button says how many pixels and lines (*(unocclude 412 px in 9 lines)*).
+- **`Document.set_unocclude(add, remove)`**: ADD `{(X, Y): (mask, cells)}`; a window a statement already names has
+  its mask and cells merged into that line in place (its comment kept), a new window is a new line after the last
+  `unocclude` (else at the end). REMOVE: lines or statement keys (`bbcourse.unocc_key`, the canonical words). ONE
+  checked edit through the window's `_edit`, one undo step; nothing is refused.
+- **Shown at once** (141.58.85): an `unocclude` line lays no pixel, so `bbedocc.is_noocc` names it with `noocclude`
+  and `nohide` - the picture stands, no picture job, the lines carried. A real cut is kept as a base by its
+  noocclude cells, nohide drawers AND unocclude keys (occ.json's `unocc_own`); `derive` takes the pixels of the
+  statements added (`OccView.uo_pixels`: as the compiler takes them, from the picture's origin, in the picture, by
+  the picture's owners) out of every record of both lists, a record left with none taken out - marked provisional,
+  the real cut by `bbedjob occ` in the background; a statement taken out has its records come with that cut. A
+  stale statement's note is dropped from the carried picture with the noocclude ones.
+- **The left-out pixels** are hatched VIOLET (every third diagonal; nohide's orange and noocclude's blue are
+  unchanged); hovered they say *left out of the occluders: unocclude on line N*, and a click selects that
+  statement: **Put these occluders back (remove this unocclude: N px)** and **Put every left-out occluder back (N
+  unocclude lines)**.
+- **`noocclude` and `nohide` are unchanged**: their buttons, their panels and their statements, byte for byte.
+- **MEASURED on the owner's KEEP** (`keep-noocc-3.bbc`, host, compile cache off, the builder's windows by
+  `_uo_lines`): the 224 shipped records with a pixel drawn by a cell in x 30 - 36, y 28 - 37 (the railed floor with
+  props of the owner's screenshot: 2,984 px - rails on all four edges 2,469, faces 403, tops 93, props 19) write 177
+  `unocclude` lines; the rule's cut is exactly the plain one's less those pixels (65,935 -> 62,951 px), no shipped
+  record keeps one, 2,296 shipped records become 2,072, and no other shipped pixel is lost. Each compile took about
+  8 minutes on this container.
+
+**Checked by** `tests/unit/t_bbedit.py` item 21's `unocclude_check` (no Tk: a document over `_NOHIDE_P`, `set_unocclude` with the
+windows of some shipped records, one undo step; the derived view at once has no record with a left-out pixel and
+every other record as it was; undo puts the text back; the real cut of the edited text leaves out exactly those
+pixels; put back by key removes the line) and `xvfb-run -a python3 tools/bbedidle.py` (the window's own session).
 
 ### 141.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
