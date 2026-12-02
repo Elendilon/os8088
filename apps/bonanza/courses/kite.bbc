@@ -83,12 +83,12 @@ prop blower 27 35 face +y region 22 36 31 38 strength 12 gust 24 104 seed 48
 prop blower 14 32 face up region 11 29 16 34 strength 40 top 7
 prop turntable 7 25 size 2 fill oo/..
 # ART (docs/plans/bonanza-courses/kite/art.py draws the files and places them: ART.md)
-art kite_great.bba -462 230 world
-art kite_calm.bba -122 559 world
-art kite_shelter.bba -236 374 world
-art kite_launch.bba -297 297 world
-art kite_small0.bba -52 32 world
-art kite_small1.bba -106 332 world
+art kite_great.bba -462 214 world
+art kite_calm.bba -122 543 world
+art kite_shelter.bba -236 358 world
+art kite_launch.bba -297 281 world
+art kite_small0.bba -52 16 world
+art kite_small1.bba -106 316 world
 
 floor rect 50 55 51 58 ramp x 50 51 7 5
 floor rect 52 55 53 58 ramp x 52 53 5 7
