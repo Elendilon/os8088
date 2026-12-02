@@ -265207,7 +265207,7 @@ reach (its `OCC` gate flags and the merge's queries, as `noocclude`'s cells,
   prop names (a windmill's door, an arch, a gate, a see-saw's or a
   turntable's area, a tube's mouths, a lift's shaft: every prop but
   `_STILL_KINDS`' posts, clocks, marks, pads, springs, pickups, blowers and
-  magnets, since 137.29.15.2 spikes and pop-up spikes, and since 137.29.17 gates, plates and keys) and every
+  magnets, since 137.29.15.2 spikes and pop-up spikes, since 137.29.17 gates, plates and keys, and since 137.29.19 a see-saw's plate, the ring round a turntable's table and a tube's mouth and exit) and every
   SPLIT cell are FREE: their walls are not trusted, a rail
   on their edge is open, and a crossing out of one costs nothing.
 - *Motion is at most `BZ_VMAXG` an axis a step* (`gvx`, `gvy` clamped in both
@@ -293867,6 +293867,166 @@ it was asked for. `noocclude` stays the author's answer there; the owner's lines
 - **A FIELD's launch at its own steepest** rather than `FSLOPE_MAX` (F's ceiling: 4 DEEP cells).
 - **The height chains into the hall** - the see-saw's free area and ring and the tube's mouth - the lever that
   matters (I: with every bound at its most optimistic, 0 DEEP cells), and the one this section did not argue.
+
+#### 137.29.19 The reach where it was FREE, the course's balls, and A BOUNCE'S ENERGY (the owner, 2026-12-02)
+
+The owner: *"Yes, fix up as much occlusion as possible. I'm trying to rework my current KEEP noocclude into the 'this
+occluder' instead of 'this square' form, but then I have 8 more courses to build out - anything we can fix carries
+over into me needing to do less of that work on them."* The bar is 137.11.4.7's: a position the physics can reach is
+never dropped. Four rules make the reach TIGHTER, each a switch, a `--selfcheck` scene and a red arm; one is a
+SOUNDNESS fix that makes it LOOSER, where the reach was under what the physics does (137.29.19.2); AV's residual
+lays a line less (137.29.19.3); and a bigger hole was found and is NOT fixed - the owner's call (137.29.19.6).
+Amends 137.11.4.7's free cells.
+
+##### 137.29.19.1 The four tighter rules (BUILT)
+
+- **A see-saw is still; a turntable frees its table alone** (`REACH_RINGSTILL`, red arm `ringfree`). `reach_free`
+  freed a see-saw's and a turntable's area AND a ring round it - taken as the square of `max(nx, ny)` on both axes,
+  one past it besides - so KEEP's 4 x 1 plate `(25 - 28, 20)` freed the 7 x 7 square `(24 - 30, 19 - 25)`: the
+  battlements' wall `(29, 20)` (100 px), the door's jamb `(30, 23)` and its gate `(30, 24)` were free, their walls
+  and rails open to a flight. The see-saw's CELL hook writes its plate cells' z0 and slopes and nothing else
+  (`TiltFamily.cell`; its carry moves the ball's z, never its centre), the turntable's its table cells' floor or gap
+  (`TurnFamily.cell`; a closing hole never lifts a ball). So no cell round either moves; a rail there is `bz_wedge`'s
+  after the hook at every height (as 137.29.15.2's spikes' and 137.29.17.2's gates'); and a plate or table cell
+  rising beside a ball is a floor newly blocking it - `disc`'s `REACH_TELE`, a floor or a free cell being a pusher.
+  The PLATE itself is still too: its reach is taken in each pose (137.42.6), a plate cell a floor there. A
+  turntable's table stays free: its "void" form makes every table cell a gap at once, so a ball in a hole beside a
+  cell closing is a free cell's push.
+- **A tube's mouth and exit are still** (`REACH_TUBESTILL`, red arm `tubefree`; a teleport's pad and exit the same,
+  being `PK_TUBE` records). A ball the mouth takes is captured - hidden, its transit no flight's (137.12.6.1) - and one
+  it does not take meets the cell as any other; the exit puts the ball at OUT's centre, the exit's own source
+  ("launch tube", "drop tube"). Neither moves a wall. A windmill's doorway, which names the tube's IN as its own
+  cell, stays free (a windmill is no still prop). KEEP: the launch tube's mouth `(31, 18)` freed the battlements'
+  east rail.
+- **A FIELD launches at its own steepest** (`REACH_FIELDSLOPE`, `fslope_max`, red arm `fieldsteep`). A grounded ball's
+  floor rate is `(sx gvx + sy gvy) >> 2` with `prec`'s slopes AT ITS POINT (137.28.5.1), and a take-off's rate is its
+  step's own cell's, so a field cell's launch is its own `max |sx| + |sy|` over its 16 x 16 points, times `BZ_VMAXG /
+  4`, plus the Hop - not `FSLOPE_MAX` (7), the refusal's bound for every field. KEEP's pit: 7 at its rim, 5 - 6 in
+  it, 3 round its hole.
+- **The course's balls** (`REACH_BALLS`, `reach_balls`, `_REACH_MATS`, red arm `allballs`). The Hop, the boost, the
+  boost's add and a bounce's `e` are the most of the balls a play of the course can be - `course_balls`' set: its
+  start's, every pad's, every flag's named ball (an AS TOUCHED flag gives back one of those; 137.34.5's
+  `updraft_carries` takes the same set) - not of every material. A play is the course's own ball (`bz_cballs`; free
+  play's `M` went with the tour, 137.14.3.1); a replay is its log's, a play's. A jump pickup's Hop is `PU_JHOP` for
+  any ball, as before (`pickup_reach`). LODE's steel ball: a Hop of 160 (rubber's 252), no boost, `e` 38 (205).
+
+##### 137.29.19.2 A BOUNCE'S ENERGY (BUILT: a soundness fix, `REACH_ENERGY`, red arm `lowenergy`)
+
+`build_reach` priced a bounce, and round 3b's boost on it, from `E`: the HEIGHT the flood gives the cell - the
+highest a ball can be over it at the least steps a path needs to it, or later. The physics does two things over
+that:
+
+- **It lands from under the floor's top.** A neighbour's floor blocks a ball only above the step's START z +
+  `BZ_CLIMB` (137.11.8.2 step 5), so a ball that has fallen past a floor's top over a lower open neighbour - the gap
+  beside a raised floor - comes into the cell up to 4 px under its top and lands there (`_land` sets z to the
+  floor), its impact the fall to under the top. MEASURED: a plateau 2 units over a floor across a one-cell gap; a
+  Hop off it at 200, the boost armed, lands on the floor at `lvz` 564 where the reach priced the fall at 528 (IMP of
+  22 px), boosts at 600 against the reach's 571, and is 1 - 2 px over the reach's `zhi` for 10 steps (the old reach is left at 30 steps of
+  item 19d's 80 flights).
+- **Its apex can be behind it.** A flight whose path to a cell needs more steps than its climb is past its apex
+  when it gets there: its height over the cell is under the apex its impact falls from.
+
+**The rule.** The energy a bounce at cell `k` falls from is the most of `E` and the highest APEX of any source whose
+flood reaches `k` (its cone's top: a flight landing in `k` is in `k` alive, so its source's flood holds `k`); and the
+fall runs on past the top by `climb_fx(k)` - `BZ_CLIMB`, or the less, `top - that`, where an open neighbour (an edge
+one the paths leave open, a corner one that is no WALL) has a lowest live height under `k`'s top; 0 for a floor
+walled or railed round or level with every neighbour. The boost's token energy the same. Sound: every contact's
+impact is at most the fall from its flight's apex to its top less `climb_fx`. Its price is in 137.29.19.5: it raises
+bounces over every floor beside a lower open neighbour by up to 5 px, and DOWN's, MOON's and PEAK's parts grow.
+
+##### 137.29.19.3 AV's apex line (BUILT, `AV_APEXLINE`)
+
+AV's residual (137.29.3) was cut over `_av_lines`: a VOID position's lit rows at whole height `z` from `yt0 - z + Y0 -
+1` - a line higher for a fraction - at EVERY height of its range, the apex `zhi` too. The rule (`_occluders`) lays
+the apex from `yt0 - zhi + Y0`: `zhi` is the reach's whole px rounded UP, so a ball with a fraction is under it
+and lights that line at most. So the residual laid a line the rule never does - over-laying only (a ball's pixel is
+never there), and records the rule had no record for: the 5 px A BOUNCE'S ENERGY put on `t_bbedit`'s HFLAG floor
+shipped one on such a line (items 21 and 23: a shipped record cut as no rule record). `_av_lines` starts at the
+rule's line now; `av_proof` and the residual read the same lines. (False: the line a fraction higher, the A/B.)
+
+##### 137.29.19.4 Checks
+
+`--selfcheck` section `reachpath`, **item 19d** (`_reachtight_checks`): a railed floor with a turntable whose old
+ring crossed its rail, the same with a see-saw plate whose old square reached past it, and with a KEEP tube's mouth
+and exit on its railed edge - each 288 flights (eight arrows, Hops and armed boosts swept) step outside the reach 0
+times and enter no void cell, the reach leaves all 56 void cells unreached, and the red arm reaches them (`ringfree`
+56 and 56; `tubefree` 42); a floor with a gentle hump (its steepest 4) - 112 flights over it (70 boosts) step
+outside the reach 0 times, the reach over the hump 63 px against the physics' highest 30, `fieldsteep` 96; the
+plateau and the gap - 80 flights (59 boosts) inside, the closest 3 px under the low floor's `zhi`, `lowenergy` left
+30 times by up to 2 px; the same with a steel ball - inside, the reach 163 px against the physics' 160, `allballs`
+175. **Item 19's red arm is 6 px low now** (`_REACH_TIGHTZ` 6, was 4): A BOUNCE'S ENERGY lifted the bounces past
+what the demos fly, so 4 px under left every demo inside; 6 px under, HOP's demo leaves it (42 steps), as it left the
+4 px arm before. Items 19, 19b and 19c unchanged. `t_bbedit` items 21 and 23 hold again with 137.29.19.3.
+
+The owner's recordings (137.29.16.1's five, 137.29.17.3's `cog-hall-furthest.bbrun`) replayed in the new reach:
+inside, but `(40, 20)`'s, POKED onto a Vault floor no play comes to, outside from its first step as before
+(137.29.17.4). Random play - 3,000 flights a course (4,000 on the owner's KEEP) from the start and every flag,
+held arrows changing at random, Hops, Space mashed, 900 steps each - and 600 flights off every spring: no step
+outside the new reach on any shipped course or the owner's KEEP. The physics' highest where the brief asked
+(137.29.18.2): off the battlements' ramp `(18 - 19, 20)` at the cap a Hop at its crest reaches 125 px and a boost on
+landing 130 px, against the reach's 129 and 133 - those heights are REAL, and the cog hall's 104 - 124 px over its
+80 px floors come from them carried there by the path's price (137.29.19.6), not by a bounce or a boost priced high.
+
+##### 137.29.19.5 MEASURED
+
+Each course compiled with every switch of this section False (the tree before: the same parts, byte for byte) and
+then with them turned on one at a time, cumulatively, in the order above; a column is a switch whose own step moved
+the part. The parts packed LZB; "VOID" the VOID cells reached; `build_reach`'s main call on the owner's KEEP 1.86 s ->
+1.70 s (the least of five each, a loaded machine): fewer free cells, smaller searches, one round more.
+
+| course | records | masks | LZB | VOID | Y0 | identity | what moved the part |
+|---|---|---|---|---|---|---|---|
+| the owner's KEEP (its 45 `noocclude` lines) | 2,083 | 225 | 17,467 | 542 -> 543 | -108 | DE0B | nothing (its lines cover what moved) |
+| the same WITHOUT its 45 lines | 3,383 -> 3,346 (ring) -> 3,340 (tube) -> **3,421** (energy) | 301 -> 300 -> 304 -> 305 | 20,572 -> 20,523 -> 20,546 -> 20,637 | 542 -> 538 -> 536 -> 543 | -108 | 05BF -> 6C66 | ring, tube, ENERGY |
+| KEEP (the tree's) | 1,868 -> **1,746** (ring) -> 1,777 (energy) | 236 -> 231 -> 234 | 12,959 -> 12,797 -> 12,822 | 235 -> 205 -> 226 | -108 | 5D80 -> 5B11 | ring, ENERGY |
+| LODE (steel) | 1,124 | 233 | 13,480 -> 13,516 (field) -> **13,459** (balls) | 465 -> 460 -> 431 | 68 -> 28 -> 20 | 3CC1 -> 1C20 | field, balls |
+| FIRST | 58 | 26 | 1,265 -> 1,266 | 77 | 44 -> 52 | AA8B -> A13C | ENERGY |
+| DOWN | 1,877 | 187 | 11,706 -> 11,721 | 785 | 108 -> 116 | 4B1A -> 991E | ENERGY (field moved its reach, not its part) |
+| MILL | 1,606 -> 1,610 | 207 -> 209 | 16,060 -> 16,077 | 649 | 60 | 1C32 -> 0CD5 | ENERGY (ring and tube its reach only) |
+| MOON | 825 -> 827 | 55 | 5,707 -> 5,709 | 299 | 172 | 2994 -> 4DD8 | ENERGY |
+| PEAK | 1,086 | 58 | 6,674 -> 6,719 | 349 -> 351 | 4 -> 12 | ADAB -> 056E | ENERGY |
+| ROLL | 955 | 133 | 7,265 -> 7,269 | 439 -> 437 | 148 -> 156 | C117 -> A5C5 | ENERGY (field its reach only) |
+| HOP | 644 | 98 | 8,492 | 313 -> 314 | 44 -> 52 | FB62 -> 2DD8 | ENERGY |
+| PLAY, KITE, CASTL | the same | | | 735, 542, 583 -> 593 | | 155D, 9576, BF7E | none (their reach moves; AV's part does not) |
+
+`AV_APEXLINE` moved no shipped part (HFLAG's 182 shipped records -> 172 in `t_bbedit`). Of the owner's question: the
+four tighter rules take **43** records and 26 LZB bytes off the owner's KEEP compiled without its lines, and 122
+records and 162 LZB off the tree's KEEP; THE COURSE'S BALLS takes 34 VOID cells and 21 LZB off LODE and is the one
+that will pay on a steel or glass course to come. A BOUNCE'S ENERGY gives back **81** of the owner's (a ball that
+lands from under a floor's top bounces up to 5 px higher, over every floor beside a lower open one) - the price of a
+reach the physics stays inside. On the owner's KEEP the cog hall's DEEP void (137.29.18.2) is 12 -> 8 cells reached:
+the ring rule alone (the turntables' rings), as 137.29.18's E measured.
+
+`make bonanzadisk`, the tree before and after in trees of their own: the parts BZ0, BZ1, BZ2, BZ3, BZ4, BZ6, BZ7, BZ9 and
+BZ10.BIN move (RAM sizes FIRST 9,647 -> 9,775, DOWN 129,388 -> 130,028, MILL 72,186 -> 72,234, MOON 35,908 (its
+bytes), PEAK 40,230 -> 40,358, ROLL 42,362 -> 42,490, HOP 36,813 -> 37,085, LODE 59,708 -> 58,380, KEEP 48,953 ->
+48,553: a taller or shorter picture), the route demos BZD* of those courses (their identity alone); MOON's and
+PEAK's authored demos (`moon.bzd`, `summit.bzd`) re-identified (their `ident` lines alone, 137.29.16.2's precedent);
+`bonanza.bin` 53,830 bytes on both; `BONANZA.O88` 223,909 -> 223,861 (**-48**); `bonanza360.img` 222 clusters on both.
+
+##### 137.29.19.6 FOUND, NOT FIXED: a fall carries a ball out of its source's square (the owner's call)
+
+`build_reach` gives each source the Chebyshev square of `RADIUS(U)` (137.11.4.4): the cells its flight crosses at
+`BZ_VMAXG` until it is back at its LAUNCH height. A flight that falls below that height - off a high floor onto a
+low one - flies on, and outside the square nothing of that source holds it. MEASURED, the tree before and after this
+section alike: a plateau 8 units over a floor across a one-cell gap - a Hop off it at the cap with the boost armed
+flies 5 cells out and boosts on the low floor from a token flight the reach never priced there, 1 px over its `zhi`;
+a spring of 768 on a plateau 16 units over a floor - balls 8 cells out at 94 px where the reach says 79 (45 px under
+the ball); a spring of 600 on a plateau 20 units over one - 67 px under. A square of the cone's own length until it
+is under every grid cell's lowest live height (built and measured, not kept) puts every one of those flights inside
+and costs **15 times** the reach's time (`build_reach`'s main call over the twelve courses and the owner's KEEP 8.8 s
+-> 128 s) for a far larger reach (VOID cells reached: the owner's KEEP 547 -> 587, MOON 300 -> 397, LODE 460 -> 512,
+ROLL 437 -> 487, KEEP 223 -> 268). No shipped course was found to hit it: random play from every flag and 600
+flights off every spring of every shipped course and the owner's KEEP stay inside - their springs and drops sit by
+floors whose own sources cover them. A cheaper sound bound (the cells past `RADIUS` priced as 137.11.4.4's squares
+were, by Chebyshev distance alone) is the next step; the owner decides whether the bigger reach is to be paid for.
+
+**MEASURED, NOT built**: THE PUSH'S CAP - a crossing priced with 137.11.4.7's push allowance is a ball a floor newly
+blocked, under that floor's top and falling, so a path that takes one is capped at its pushers' top (the label
+carries the cap, each crossing tried with and without the push, the two axes' fronts paired): sound, and the
+reach's heights 0.5% lower over the twelve courses and the owner's KEEP (VOID cells reached the same but two) for 3 times its time. What
+still carries the cog hall's height is the path's price itself: a crossing's push allowance (6 of 14.5 gu) wherever
+a floor could block, and an axis turned round for nothing (137.29.18).
 
 ### 137.30 Two-segment courses (the owner's brief, 2026-11-17)
 

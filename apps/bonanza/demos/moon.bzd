@@ -3,7 +3,7 @@
 # 3 pad swaps, 0 spring launches, to the cup.  The build checks it against the course
 # as built; replaced by the owner's recording the day one is committed.
 demo    MOON
-ident   2994
+ident   4DD8
 physics 0E
 ball    rubber
 flags   complete
