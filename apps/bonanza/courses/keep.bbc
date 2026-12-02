@@ -101,15 +101,15 @@ prop bridge 15 28 18 29 period 256 on 96 seed 96 style portcullis
 prop key 13 28 channel cross
 prop gate 41 21 channel cross along y art keep_vault
 # ART (docs/plans/bonanza-courses/keep/art.py draws the files and places them: ART.md)
-art keep_wait.bba -239 405 world
-art keep_plate.bba -103 404 world
-art keep_up0.bba 103 348 world
-art keep_up1.bba 55 324 world
-art keep_hay.bba -90 299 world
-art keep_carpet.bba 115 402 world
-art keep_throne.bba 198 478 world
-art keep_tower0.bba 230 281 world
-art keep_tower1.bba -218 328 world
+art keep_wait.bba -239 373 world
+art keep_plate.bba -103 372 world
+art keep_up0.bba 103 316 world
+art keep_up1.bba 55 292 world
+art keep_hay.bba -90 267 world
+art keep_carpet.bba 115 370 world
+art keep_throne.bba 198 446 world
+art keep_tower0.bba 230 249 world
+art keep_tower1.bba -218 296 world
 
 goal  rect 41 26 43 28  flat 10
 goal  rect 41 18 42 20  flat 10 exit 1 hidden
