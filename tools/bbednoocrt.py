@@ -12,7 +12,11 @@
 3b. SPEC.md 137.58.90: a record's DRAWERS `nohide`d (its inspector's first button): within a second every record
    they alone drew is gone, provisional, no picture job; the background cut lands with no pixel any of them drew
    in either list, the provisional view's rule pixels a superset of it, and the other drawers' records of the same
-   cells still cut; undo brings it back at once with no job.
+   cells still cut; undo brings it back at once with no job.  (A drawer is a cell AND the PART of its drawing,
+   137.53.2: its faces, its top, a rail keyed at it by its edge, a prop.)
+3c. SPEC.md 137.53.2 (2026-12-02, the owner's Dungeon): a record ONE part of a cell drew, selected and the
+   inspector's button pressed: the button names that part, the line written says it (`nohide ... <part>`), and when
+   the cut lands the cell's OTHER parts keep every occluder pixel they had - only that part's are gone.
 4. The red arm: the instant path off (App.NOOCC_LIVE False) - the edit waits for a whole new picture, and how long
    it waits is the "before" figure."""
 import os
@@ -163,25 +167,27 @@ chk("two undos: the first cut shown again, no job", app.doc.text() == text0 and 
 # 3b. SPEC.md 137.58.90: nohide on a record's drawers - shown at once, the other drawers' records of its cells kept
 W_ = app.pic["meta"]["width"]
 OW = app.pic["owners"]
+PT = app.pic.get("parts")
+DRW = __import__("bbedocc")._drw
+chk("the picture says which PART of its cell drew each pixel (parts.bin)", PT is not None)
 
 
-def drawn_by(recs, cells):
-    """the pixels of RECS drawn by CELLS (the picture's owners)"""
-    own = {256 * x + y for x, y in cells}
-    return {(y, x) for (y, x) in pix(recs) if OW[y * W_ + x] in own}
+def drawn_by(recs, drawers):
+    """the pixels of RECS drawn by DRAWERS (wx, wy, part: the picture's owners and parts)"""
+    return {(y, x) for (y, x) in pix(recs) if (OW[y * W_ + x] >> 8, OW[y * W_ + x] & 255, PT[y * W_ + x]) in drawers}
 
 
-def others(recs, needs, cells):
-    """the records of RECS that hide the ball in one of NEEDS and were drawn by a cell outside CELLS"""
-    return [q for q in recs if {tuple(c) for c in q["needs"]} & needs and any((o[0], o[1]) not in cells
+def others(recs, needs, drawers):
+    """the records of RECS that hide the ball in one of NEEDS and were drawn by a drawer outside DRAWERS"""
+    return [q for q in recs if {tuple(c) for c in q["needs"]} & needs and any(DRW(o) not in drawers
                                                                              for o in q["own"])]
 
 
 play = app.doc.in_play()
 recn = next((q for q in app.occ.recs() if 1 <= len(q["own"]) <= 2 and q["needs"]
              and not {(o[0], o[1]) for o in q["own"]} & play
-             and others(app.occ.recs(), {tuple(c) for c in q["needs"]}, {(o[0], o[1]) for o in q["own"]})), None)
-dcells = {(o[0], o[1]) for o in recn["own"]} if recn else set()
+             and others(app.occ.recs(), {tuple(c) for c in q["needs"]}, {DRW(o) for o in q["own"]})), None)
+dcells = {DRW(o) for o in recn["own"]} if recn else set()
 needn = {tuple(c) for c in recn["needs"]} if recn else set()
 chk("a shipped record drawn by %s hides the ball in %s, where other drawers' records hide it too"
     % (sorted(dcells), sorted(needn)), bool(recn))
@@ -196,7 +202,7 @@ chk("nohide: the edit is in the course (%s)" % [ln for ln in app.doc.text().spli
 chk("...the record is gone in %.2f s, provisional: %s" % (secs, (app.occ.prov or {}).get("said")),
     secs < 1.0 and not has(recn) and app.occ.prov is not None)
 chk("...no record shown that those cells alone drew",
-    not [q for q in app.occ.recs() if q["own"] and all((o[0], o[1]) in dcells for o in q["own"])])
+    not [q for q in app.occ.recs() if q["own"] and all(DRW(o) in dcells for o in q["own"])])
 chk("...the other drawers' %d records of its cells still shown (%d)" % (oth0, len(others(app.occ.recs(), needn,
                                                                                          dcells))),
     len(others(app.occ.recs(), needn, dcells)) == oth0)
@@ -219,6 +225,51 @@ chk("undo: the text and the record back at once, no job", app.doc.text() == text
     and app.occ.prov is None and len(app.occ.recs()) == n0)
 settle(1.5)
 chk("...with no job of any kind", app.occ_runs == runs3 and not app.occ_after and not app.occ_job)
+
+# 3c. SPEC.md 137.53.2: ONE part of a cell nohided through the inspector's button - the cell's other parts keep theirs
+import bbcourse as B  # noqa: E402
+
+
+def part_px(recs, drawer):
+    return sum(o[2] for q in recs for o in q["own"] if DRW(o) == drawer)
+
+
+recs0 = app.occ.data["records"]
+mine = {}
+for q in recs0:
+    for o in q["own"]:
+        mine.setdefault((o[0], o[1]), set()).add(DRW(o)[2])
+recp = next((q for q in app.occ.recs() if len({DRW(o) for o in q["own"]}) == 1 and q["own"][0][3] >= B.NHP_RAIL
+             and len(mine.get((q["own"][0][0], q["own"][0][1]), ())) > 1), None) or \
+    next((q for q in app.occ.recs() if len({DRW(o) for o in q["own"]}) == 1
+          and len(mine.get((q["own"][0][0], q["own"][0][1]), ())) > 1), None)
+chk("a shipped record drawn by ONE part of a cell whose other parts draw occluders too: %s" % (
+    str(DRW(recp["own"][0]) if recp else None)), bool(recp))
+if recp:
+    dp = DRW(recp["own"][0])
+    rest = {(dp[0], dp[1], k) for k in mine[dp[:2]] if k != dp[2]}
+    rest0 = {d: part_px(recs0, d) for d in rest}
+    app.occ._set_sel("recs", {recp["id"]})
+    app.occ._selected()
+    settle(0.2)
+    btn = [w for w in app.ins_body.winfo_children() if str(w.cget("text") if "text" in w.keys() else "").startswith(
+        "Never hide")]
+    word = B.nh_words(1 << dp[2])
+    chk("...the inspector's button names the part: %r" % (btn[0].cget("text") if btn else None),
+        bool(btn) and word in btn[0].cget("text"))
+    btn and btn[0].invoke()
+    settle(0.05)
+    nl = [ln for ln in app.doc.text().split("\n") if ln.startswith("nohide")]
+    chk("...the line written names it: %s" % nl, app.occ.nh_cells() == {dp} and len(nl) == 1 and nl[0].endswith(word))
+    w = wait_cut()
+    gone = part_px(app.occ.data["records"], dp)
+    kept = {d: part_px(app.occ.data["records"], d) for d in rest}
+    chk("...the cut landed (%.0f s): %s's pixels %d -> %d; the cell's other parts %s -> %s" % (
+        w, B.nh_part_name(dp[2]), part_px(recs0, dp), gone, {B.nh_part_name(d[2]): n for d, n in rest0.items()},
+        {B.nh_part_name(d[2]): n for d, n in kept.items()}), gone == 0 and kept == rest0 and any(rest0.values()))
+    app.undo()
+    settle(0.5)
+    wait_cut()
 
 # 4. the red arm: the instant path off - the change waits for a whole new picture with its occluders
 W.App.NOOCC_LIVE = False
