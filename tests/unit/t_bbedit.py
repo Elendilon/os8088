@@ -1611,16 +1611,17 @@ def occ_ship_check(c, od, text):
                        "the same" if set(map(tuple, dv["noocc"])) == set(map(tuple, d2["noocc"])) else "differ"))
     # SPEC.md 137.58.90: the record's DRAWERS `nohide`d - one edit; the real cut has no pixel they drew in either
     # list, the overlay derived at once drops every record they alone drew, and keeps the real cut's pixels
+    # (2026-12-02, 137.53.2: the DRAWERS - each cell with the PART of its drawing - not the whole cells)
     dn = E.Document(text)
-    dcells = {(o[0], o[1]) for o in r0["own"]}
+    dcells = {O._drw(o) for o in r0["own"]}
     dn.set_nohide(add=dcells)
     nh_lines = [ln for ln in dn.text().split("\n") if ln.startswith("nohide")]
-    if not nh_lines or frozenset(k_ for cs, _l in dn.analysis()["src"].nohide for k_ in cs) != dcells:
+    if not nh_lines or B.nh_src_drawers(dn.analysis()["src"]) != dcells:
         bad.append("item 21 (137.58.90): set_nohide wrote %r for %r" % (nh_lines, sorted(dcells)))
     d3 = J.occ_data(B.compile_course(dn.text(), "occ.bbc", occluders=True))
-    drew = [r["id"] for r in d3["records"] + d3["shipped"] if {(o[0], o[1]) for o in r["own"]} & dcells]
+    drew = [r["id"] for r in d3["records"] + d3["shipped"] if {O._drw(o) for o in r["own"]} & dcells]
     dv3, pv3 = O.derive(od, own0, own0, O.line_map(text, dn.text()), frozenset(), dcells)
-    alone = [r["id"] for r in dv3["shipped"] if r["own"] and all((o[0], o[1]) in dcells for o in r["own"])]
+    alone = [r["id"] for r in dv3["shipped"] if r["own"] and all(O._drw(o) in dcells for o in r["own"])]
     if drew or pv3 is None or alone or ppx(d3["records"]) - ppx(dv3["records"]) or \
             set(map(tuple, dv3["nohide"])) != dcells or len(d3["shipped"]) >= len(sh):
         bad.append("item 21 (137.58.90): nohide on %r - the real cut keeps %d record(s) they drew, the derived "
@@ -1628,6 +1629,50 @@ def occ_ship_check(c, od, text):
                        sorted(dcells), len(drew), "is the real cut" if pv3 is None else
                        "keeps %d record(s) they alone drew" % len(alone),
                        len(ppx(d3["records"]) - ppx(dv3["records"])), len(d3["shipped"]), len(sh)))
+    bad += nohide_parts_check()
+    return bad
+
+
+def nohide_parts_check():
+    """item 21 (SPEC.md 137.53.2, 137.58.90, 2026-12-02): set_nohide writes the PARTS it is handed - a face's drawers
+    `nohide ... faces`, a rail's added to the same cells merged onto that line (`faces rails -x`), a bare cell every
+    part (no word), one cell's parts taken out leaving its others; and the owner's report - two parts of one cell's
+    drawing, the faces nohided, keep the rail's records in the real cut and in the derived view (no compile here
+    but the bbcourse --selfcheck course's own)"""
+    import bbedocc as O
+    bad = []
+    d = E.Document(B._NOHIDE_P)
+    f_ = {(8, 6, B.NHP_FACES), (8, 7, B.NHP_FACES)}
+    r_ = {(8, 6, B.NHP_RAIL), (8, 7, B.NHP_RAIL)}
+    steps = ((dict(add=f_), ["nohide rect 8 6 9 8 faces"]),
+             (dict(add=r_), ["nohide rect 8 6 9 8 faces rails -x"]),
+             (dict(add={(3, 3)}), ["nohide tile 3 3", "nohide rect 8 6 9 8 faces rails -x"]),
+             (dict(remove={(8, 7, B.NHP_RAIL)}), ["nohide tile 3 3", "nohide tile 8 7 faces",
+                                                 "nohide tile 8 6 faces rails -x"]),
+             (dict(remove={(3, 3), (8, 6), (8, 7)}), []))
+    for kw, want in steps:
+        d.set_nohide(**kw)
+        got = [ln for ln in d.text().split("\n") if ln.startswith("nohide")]
+        if got != want:
+            bad.append("item 21 (137.53.2): set_nohide(%r) wrote %r, not %r" % (kw, got, want))
+            break
+    c0 = B.compile_course(B._NOHIDE_P, "nh.bbc", occluders=True)
+    od = J.occ_data(c0)
+    rail = sum(o[2] for r in od["records"] for o in r["own"] if O._drw(o) in r_)     # (pixels: the records'
+    # grouping by band can move when the faces' pixels go, the rail's pixels may not)
+    face = [r["id"] for r in od["records"] if r["own"] and all(O._drw(o) in f_ for o in r["own"])]
+    d = E.Document(B._NOHIDE_P)
+    d.set_nohide(add=f_)
+    od1 = J.occ_data(B.compile_course(d.text(), "nh.bbc", occluders=True))
+    dv, _pv = O.derive(od, frozenset(), frozenset(), O.line_map(B._NOHIDE_P, d.text()), frozenset(), f_)
+    for name, dd in (("the real cut", od1), ("the derived view", dv)):
+        rl = sum(o[2] for r in dd["records"] for o in r["own"] if O._drw(o) in r_)
+        fc = [r for r in dd["records"] if any(O._drw(o) in f_ for o in r["own"])] if dd is od1 else \
+            [r for r in dd["records"] if r["own"] and all(O._drw(o) in f_ for o in r["own"])]
+        if not rail or not face or rl != rail or fc:
+            bad.append("item 21 (137.53.2): `nohide ... faces` on (8, 6) - (8, 7): %s keeps %d of the rail's %d "
+                       "pixels and %d records of the faces' (the faces' alone: %d)" % (name, rl, rail, len(fc),
+                                                                               len(face)))
     return bad
 
 

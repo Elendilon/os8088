@@ -10,8 +10,9 @@ the picture job's occ.json (tools/bbedjob.py `picture ... --occ`).  (Its second 
   the cells whose ball it hides and the cells it flags; a click selects it and the inspector offers *Don't hide the
   ball here (noocclude)* for the cells it hides, written through the window's checked edit; a click on a
   noocclude cell offers to take it out again.  SPEC.md 137.58.90: first, *Never hide the ball behind this*, a
-  `nohide` over the cells that DREW the record (137.53.2) - the rail, the spike, the flag - whose other occluders of
-  the same cells stay; a nohide cell's pixels are hatched orange and a click on one offers to take it out.
+  `nohide` over the PARTS of the cells that DREW the record (137.53.2) - their faces, their top, the guard rail keyed
+  at them, a prop on them - whose other parts' occluders stay; the pixels a nohide part drew are hatched orange and a
+  click on one offers to take the cell's nohide out.
 
 Made by tools/bbedit.py with the window (`OccView(app, row)`); the window hands it its picture, its canvas and
 its `_edit`. Nothing here runs a compile: the picture job does, and only while an overlay is on.
@@ -34,7 +35,7 @@ class OccView(object):
     """the overlay and its row of the Iso view's options"""
     prov = None             # (SPEC.md 137.58.85: set by __init__ too; here for a view made without Tk, as the row's)
     bases = ()
-    nohide = frozenset()    # (SPEC.md 137.58.90: occ.json's `nohide` cells, set by _index)
+    nohide = frozenset()    # (SPEC.md 137.58.90: occ.json's `nohide` DRAWERS - wx, wy, part - set by _index)
 
     def __init__(self, app, row):
         self.app = app
@@ -154,8 +155,8 @@ class OccView(object):
                         at.setdefault(y * W + x, []).append(r["id"])
         self.flags = {(x, y): f for x, y, f in self.data["cells"]}
         self.noocc = {tuple(c) for c in self.data.get("noocc", ())}
-        self.nohide = {tuple(c) for c in self.data.get("nohide", ())}      # (SPEC.md 137.58.90)
-        if self.sel and self.sel[0] == "nohid" and self.sel[1] not in self.nohide:
+        self.nohide = {tuple(c) for c in self.data.get("nohide", ())}      # (SPEC.md 137.58.90: drawers)
+        if self.sel and self.sel[0] == "nohid" and self.sel[1] not in self.nh_shown():
             self.sel = None
         if self.sel and self.sel[0] == "rec" and self.sel[1] >= len(self.recs()):
             self.sel = None
@@ -176,15 +177,21 @@ class OccView(object):
             {"data": data, "text": text, "own": own, "nh": nh}]
         return True
 
+    def nh_shown(self):
+        """SPEC.md 137.58.90: the cells with a `nohide` part in the cut shown (self.nohide's drawers' cells)"""
+        return {(d[0], d[1]) for d in self.nohide}
+
     def own_cells(self):
         """the author's noocclude cells in the course as it stands (None: it does not lay out)"""
         src = self.app.doc.analysis()["src"]
         return None if src is None else frozenset(k for cs, _l in src.noocc for k in cs)
 
     def nh_cells(self):
-        """the author's `nohide` cells in the course as it stands (SPEC.md 137.58.90; None: it does not lay out)"""
+        """the author's `nohide` DRAWERS (wx, wy, part) in the course as it stands (SPEC.md 137.58.90, 137.53.2; None:
+        it does not lay out)"""
         src = self.app.doc.analysis()["src"]
-        return None if src is None else frozenset(k for cs, _l in getattr(src, "nohide", ()) for k in cs)
+        import bbcourse as B
+        return None if src is None else B.nh_src_drawers(src)
 
     def retext(self):
         """the course's text changed in its `noocclude` statements alone (the picture stands): the overlay shown
@@ -260,6 +267,8 @@ class OccView(object):
         meta = self.app.pic["meta"]
         W, H = meta["width"], meta["lines"]
         ow = self.app.pic["owners"]
+        pt = self.app.pic.get("parts")         # (SPEC.md 137.53.2: the part each pixel is, parts.bin; None: an older job)
+        nhc = self.nh_shown()
         over = Image.new("RGB", (W, H))
         mask = bytearray(W * H)
         px = over.load()
@@ -273,7 +282,8 @@ class OccView(object):
                 if cl in self.noocc and (x + y) % 4 == 0:
                     px[x, y] = (60, 140, 255)
                     mask[i] = 200
-                elif cl in self.nohide and (x - y) % 4 == 0:    # (SPEC.md 137.58.90: what it draws hides nothing)
+                elif cl in nhc and (x - y) % 4 == 0 and (pt is None or (cl[0], cl[1], pt[i]) in self.nohide):
+                    # (SPEC.md 137.58.90: what it draws hides nothing - the parts it names, 137.53.2)
                     px[x, y] = (255, 150, 40)
                     mask[i] = 200
                 elif cl in self.flags and (x + 2 * y) % 6 == 0:
@@ -394,9 +404,9 @@ class OccView(object):
                 self.app.readout.config(text="x %d, y %d: noocclude - no occluder is cut for a ball here "
                                              "(click to change)" % cell)
                 return True
-            if cell and cell in self.nohide and self.show.get():
-                self.app.readout.config(text="x %d, y %d: nohide - what this cell draws never hides the ball "
-                                             "(click to change)" % cell)
+            if cell and cell in self.nh_shown() and self.show.get():
+                self.app.readout.config(text="x %d, y %d: nohide (%s) - what this draws never hides the ball "
+                                             "(click to change)" % (cell + (self.nh_parts(cell),)))
                 return True
             if cell and cell in self.flags and self.show.get():
                 f = self.flags[cell]
@@ -494,28 +504,44 @@ class OccView(object):
         return cells, {c for c in cells if c not in play}, set(cells) & self.noocc
 
     def sel_drawers(self):
-        """SPEC.md 137.58.90: the cells that DREW the selected records (each record's `own`) -> sorted"""
-        return sorted({(o[0], o[1]) for k in self._sel_set("recs") for o in self.recs()[k]["own"]})
+        """SPEC.md 137.58.90: the DRAWERS of the selected records (each record's `own`: the cell and the PART of its
+        drawing, 137.53.2) -> sorted (wx, wy, part)"""
+        return sorted({_drw(o) for k in self._sel_set("recs") for o in self.recs()[k]["own"]})
+
+    def nh_parts(self, cell):
+        """the parts of CELL's drawing the cut shown has `nohide`, in the course's words"""
+        return _parts_said({d for d in self.nohide if (d[0], d[1]) == tuple(cell)})
 
     def drawer_name(self, r):
-        """SPEC.md 137.58.90: what drew record R, in the builder's words - "the guard rail at 18, 17", "the pop-up
-        spikes at 22, 18" (the course's statement at its first drawing cell), "the cell at x, y" """
+        """SPEC.md 137.58.90: what drew record R, in the builder's words, by the PART its first drawer drew
+        (137.53.2) - "the guard rail at 18, 17 (its -x edge)", "the wall faces of 32, 30", "the floor top of 3, 4",
+        "the pop-up spikes at 22, 18" (a prop: the course's statement at the cell), with "and N more" """
         if not r["own"]:
             return "nothing"
-        cell = (r["own"][0][0], r["own"][0][1])
-        what = "guard rail" if r["rails"] else None
-        if what is None:
+        o = r["own"][0]
+        cell, k = (o[0], o[1]), _drw(o)[2]
+        import bbcourse as B
+        if k >= B.NHP_RAIL or (not k and r["rails"]):
+            name = "the guard rail at %d, %d%s" % (cell + ((" (its %s edge)" % B.NH_EDGES[k - B.NHP_RAIL]) if k else "",))
+        else:
+            what = None
             try:
                 import bbedproj as E
-                ln = next((l_ for l_ in E.at_cell(self.app.doc.analysis(), cell)
-                           if self.app.doc.statement(l_).kind not in ("guard", "noocclude", "nohide", "gap",
-                                                                      "accept", "surface")), None)
-                what = _kind_word(self.app.doc.statement(ln)) if ln else None
+                kinds = [(l_, self.app.doc.statement(l_).kind) for l_ in E.at_cell(self.app.doc.analysis(), cell)]
+                kinds = [(l_, kd) for l_, kd in kinds if kd not in ("guard", "noocclude", "nohide", "gap", "accept",
+                                                                    "surface")]
+                pick = [l_ for l_, kd in kinds if (kd in _SHAPE_KINDS) == (k != B.NHP_PROP)] or [l_ for l_, _kd in kinds]
+                what = _kind_word(self.app.doc.statement(pick[-1 if k != B.NHP_PROP else 0])) if pick else None
             except Exception:
                 what = None
-        more = len(r["own"]) - 1
-        return "the %s at %d, %d%s" % (what or "cell", cell[0], cell[1],
-                                       " and %d more cell%s" % (more, "" if more == 1 else "s") if more else "")
+            if k == B.NHP_FACES:
+                name = "the %sfaces of %d, %d" % ((what + " ") if what else "", cell[0], cell[1])
+            elif k == B.NHP_TOP:
+                name = "the %stop of %d, %d" % ((what + " ") if what else "", cell[0], cell[1])
+            else:
+                name = "the %s at %d, %d" % (what or "cell", cell[0], cell[1])
+        more = len({_drw(q) for q in r["own"]}) - 1
+        return name + (" and %d more" % more if more else "")
 
     def toggle(self, kind, item):
         """Ctrl-click: ITEM (a record id, kind "recs", or a noocclude cell, "noocs") in or out of the selection"""
@@ -547,7 +573,7 @@ class OccView(object):
                     self._set_sel("noocs", {cell})
                     self._selected()
                 return True
-            if cell and cell in self.nohide and not ctrl:     # (SPEC.md 137.58.90)
+            if cell and cell in self.nh_shown() and not ctrl:     # (SPEC.md 137.58.90)
                 self.sel = ("nohid", cell)
                 self._selected()
                 return True
@@ -588,15 +614,16 @@ class OccView(object):
         if self.sel[0] == "nohid":                       # a nohide cell (SPEC.md 137.58.90)
             cell = self.sel[1]
             a.ins_title.config(text="Never hides the ball: %d, %d" % cell)
-            a.ins_line.config(text="nohide (SPEC.md 137.53.2)")
+            a.ins_line.config(text="nohide %s (SPEC.md 137.53.2)" % self.nh_parts(cell))
             ttk.Button(body, text="Hide the ball behind it again (remove nohide)",
                        command=lambda: self.set_nohide(remove={cell})).grid(row=0, column=0, sticky="w")
-            ttk.Button(body, text="Remove every nohide (%d cells)" % len(self.nohide),
+            ttk.Button(body, text="Remove every nohide (%d cells)" % len(self.nh_shown()),
                        command=lambda: self.set_nohide(remove=set(self.nohide))).grid(row=1, column=0, sticky="w",
                                                                                       pady=4)
-            a.ins_help.config(text="No occluder record is cut from what this cell draws (its faces, a rail keyed "
-                              "at it, a prop on it), so a ball behind it is drawn over it; every other occluder of "
-                              "the same places is still cut. Take it out and its occluders are cut again.")
+            a.ins_help.config(text="No occluder record is cut from these parts of what this cell draws (its faces, "
+                              "its top, a guard rail keyed at it, a prop on it), so a ball behind them is drawn over "
+                              "them; every other occluder of the same places - its other parts' too - is still cut. "
+                              "Take it out and their occluders are cut again.")
             return True
         if self.sel[0] == "recs":                        # several records (137.58.47)
             ks = sorted(self.sel[1])
@@ -606,7 +633,7 @@ class OccView(object):
                                                                           else ""))
             a.ins_line.config(text="records %s" % _ids(ks))
             ttk.Label(body, text="Drawn by").grid(row=0, column=0, sticky="nw")
-            ttk.Label(body, text="%d cells: %s" % (len(drw), _cells(drw) or "-"),
+            ttk.Label(body, text="%d cells: %s" % (len({d[:2] for d in drw}), _drawers_said(drw) or "-"),
                       wraplength=220).grid(row=0, column=1, sticky="w")
             self._nohide_row(body, 1, drw, "these")
             ttk.Label(body, text="Hide the ball in").grid(row=2, column=0, sticky="nw")
@@ -640,9 +667,10 @@ class OccView(object):
                               "for it again.")
             return True
         r = self.recs()[self.sel[1]]
-        drw = [(o[0], o[1]) for o in r["own"]]
+        drw = sorted({_drw(o) for o in r["own"]})
         a.ins_title.config(text="%s %d" % ("Shipped occluder" if self.shipped() else "Occluder", r["id"]))
-        a.ins_line.config(text="drawn by %s" % (", ".join("%d, %d (%d px)" % tuple(o) for o in r["own"][:3])
+        a.ins_line.config(text="drawn by %s" % (", ".join("%d, %d %s (%d px)" % (o[0], o[1], _part_word(_drw(o)[2]),
+                                                                                 o[2]) for o in r["own"][:3])
                                                 or "nothing"))
         rows = [("Rail", ", ".join("line %d" % l_ for l_ in r["rails"]) if r["rails"] else "-"),
                 ("Row / top", "%d / %d px" % (r["s"], r["top"])),
@@ -658,21 +686,23 @@ class OccView(object):
         self._nohide_row(body, len(rows), drw, "this", self.drawer_name(r))
         self._pick_rows(body, len(rows) + 1, ok)
         a.ins_help.config(text="These pixels are laid back over a ball in the cells it hides, so the ball shows "
-                          "behind what drew them. The first button says what drew them never hides the ball "
-                          "(nohide: a rail or a spike nothing can roll behind) - every other occluder of the same "
-                          "cells is still cut. The second takes the ticked cells out of occluding altogether "
+                          "behind what drew them. The first button says the parts that drew them never hide the "
+                          "ball (nohide: a rail or a spike nothing can roll behind) - every other occluder of the "
+                          "same cells, their other parts' too, is still cut. The second takes the ticked cells out of occluding altogether "
                           "(noocclude: every occluder there, whatever drew it - a wall's, a flag's).%s" % (
                               " The start and route points cannot take noocclude: %s." % _cells(
                                   [c for c in cells if c in play]) if len(ok) < len(cells) else ""))
         return True
 
     def _nohide_row(self, body, row, drw, this, name=None):
-        """SPEC.md 137.58.90: the inspector's first button - a `nohide` over the cells DRW that drew the selected
-        record(s), one edit; greyed when they all say it already"""
-        new = [c for c in drw if c not in self.nohide]
-        b = self.app.ttk.Button(body, text="Never hide the ball behind %s\n%s(nohide %d cell%s)" % (
-            this.upper() if this == "this" else this, (name + " ") if name else "", len(drw),
-            "" if len(drw) == 1 else "s"), command=lambda: self.set_nohide(add=set(drw)))   # (two lines: 0 clipped)
+        """SPEC.md 137.58.90: the inspector's first button - a `nohide` over exactly the DRAWERS DRW (wx, wy, part:
+        137.53.2) that drew the selected record(s), one edit - the other parts of the same cells keep their
+        occluders; greyed when they all say it already"""
+        new = [d for d in drw if d not in self.nohide]
+        nc = len({d[:2] for d in drw})
+        b = self.app.ttk.Button(body, text="Never hide the ball behind %s\n%s(nohide %d cell%s: %s)" % (
+            this.upper() if this == "this" else this, (name + "\n") if name else "", nc, "" if nc == 1 else "s",
+            _parts_said(drw)), command=lambda: self.set_nohide(add=set(drw)))   # (three lines: 0 clipped)
         b.grid(row=row, column=0, columnspan=2, sticky="w", pady=(6, 2))
         if not new:
             b.state(["disabled"])
@@ -740,7 +770,44 @@ class OccView(object):
 
 
 def _said(verb, cells):
+    if cells and len(next(iter(cells))) == 3:   # (drawers: their cells and parts, SPEC.md 137.53.2)
+        return "%s %s" % (verb, _drawers_said(cells))
     return ("%s %s" % (verb, _cells(sorted(cells)))) if cells else ""
+
+
+# (the statements that lay a cell's OWN drawing - its faces and top - as against a prop on it: drawer_name)
+_SHAPE_KINDS = ("floor", "wall", "goal", "hole", "float", "water", "field", "ramp", "split")
+
+
+def _drw(o):
+    """an occ.json `own` entry [wx, wy, pixels, part] -> its DRAWER (wx, wy, part) (SPEC.md 137.53.2; 0: a cut made
+    before parts, which no `nohide` part names)"""
+    return (o[0], o[1], o[3] if len(o) > 3 else 0)
+
+
+def _part_word(k):
+    import bbcourse as B
+    return B.nh_part_name(k)
+
+
+def _parts_said(drw):
+    """the parts of DRW's drawers in the course's words, as a `nohide` statement writes them - "faces", "rails -x",
+    "faces top" - or "everything" for every part"""
+    import bbcourse as B
+    m = 0
+    for d in drw:
+        m |= 1 << d[2]
+    return B.nh_words(m & B.NHP_ALL) or "everything"
+
+
+def _drawers_said(drw):
+    """drawers (wx, wy, part) as "32, 30 (faces); 33, 30 (rails -x)" - by cell, eight at most"""
+    by = {}
+    for d in drw:
+        by.setdefault((d[0], d[1]), set()).add(tuple(d))
+    cs = sorted(by, key=lambda c: (c[1], c[0]))
+    s = "; ".join("%d, %d (%s)" % (c + (_parts_said(by[c]),)) for c in cs[:8])
+    return s + (" and %d more" % (len(cs) - 8) if len(cs) > 8 else "")
 
 
 def is_noocc(ln):
@@ -775,9 +842,9 @@ def derive(data, own0, own1, lmap=None, nh0=frozenset(), nh1=frozenset()):
     lists keeps it.  The cells hatched are the VOID no flight reaches (DATA's noocc beyond OWN0, 137.11.4.7) and
     OWN1.  A cell taken OUT of noocclude has no record in DATA (none was cut for it): its records come with the
     real cut.  LMAP (line_map) moves the rails' line numbers.  SPEC.md 137.58.90: NH0, NH1 the author's `nohide`
-    cells the same way - a record every cell that DREW it (its `own`) names is taken out at once (the compiler drops
-    a nohide cell's PIXELS, 137.53.2: a record it drew in part loses those with the real cut), and a cell taken out
-    of nohide has its records come with the real cut.  -> (the data, None when OWN1 is OWN0 - the real cut -
+    DRAWERS (wx, wy, part) the same way - a record every drawer of which (its `own`: a cell and the PART of its
+    drawing, 137.53.2) is named is taken out at once (the compiler drops a nohide part's PIXELS: a record it drew in
+    part loses those with the real cut), and a drawer taken out of nohide has its records come with the real cut.  -> (the data, None when OWN1 is OWN0 - the real cut -
     else what it took out: {"n": records left in the list shown by default, "drop": (rule, shipped) taken out,
     "back": cells taken out of noocclude whose records are still to come, "said": the status's words})"""
     lmap = {k: v for k, v in (lmap or {}).items() if k != v}
@@ -797,7 +864,7 @@ def derive(data, own0, own1, lmap=None, nh0=frozenset(), nh1=frozenset()):
 
     def gone(r):
         return bool(r["needs"]) and all(tuple(c) in nooc for c in r["needs"]) or \
-            bool(nh1) and bool(r["own"]) and all((o[0], o[1]) in nh1 for o in r["own"])
+            bool(nh1) and bool(r["own"]) and all(_drw(o) in nh1 for o in r["own"])
     out = dict(data)
     rid, recs = {}, []
     for r in data["records"]:
@@ -819,7 +886,7 @@ def derive(data, own0, own1, lmap=None, nh0=frozenset(), nh1=frozenset()):
     out["noocc_own"] = sorted(own1)
     out["nohide"] = out["nohide_own"] = sorted(nh1)
     add, back = set(own1) - set(own0), sorted(set(own0) - set(own1))
-    nadd, nback = nh1 - nh0, sorted(nh0 - nh1)
+    nadd, nback = {d[:2] for d in nh1 - nh0}, sorted({d[:2] for d in nh0 - nh1})   # (the drawers' cells, 137.53.2)
     dr = len(data["records"]) - len(recs)
     ds = len(data["shipped"]) - len(out["shipped"]) if "shipped" in data else dr
     said = "%s record%s taken out for %s" % (format(ds, ","), "" if ds == 1 else "s", " and ".join(

@@ -5355,6 +5355,10 @@ class App(object):
             ow = array("i")
             with open(os.path.join(out, "owners.bin"), "rb") as f:
                 ow.frombytes(f.read())
+            pt = None                               # SPEC.md 137.53.2: which PART of its owner drew each pixel
+            if os.path.exists(os.path.join(out, "parts.bin")):
+                with open(os.path.join(out, "parts.bin"), "rb") as f:
+                    pt = f.read()
             dp = None
             if meta.get("depth"):                   # SPEC.md 137.58.88: the painter's order a pixel, for art ON a cell
                 dp = array(meta["depth"]["type"])
@@ -5372,7 +5376,8 @@ class App(object):
         if self.show_gaps.get() and meta.get("gaps") is None and not self.pic_after:
             self.root.after(10, self.run_picture)   # (drawn before the overlay was turned on: again, with them)
         first = self.pic is None
-        self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text, "depth": dp}
+        self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text, "depth": dp,
+                    "parts": pt if pt is not None and len(pt) == len(ow) else None}
         self.occ.loaded(out, meta)
         if text != self.doc.text() and self._pic_key(text) == self._pic_key(self.doc.text()):
             noocc = self._noocc_lines(text) != self._noocc_lines(self.doc.text())

@@ -353,7 +353,8 @@ def run_builder(rn, args):
         app.occ.sel = ("noocc", (3, 3))
         app._fill_inspector()
         rn.page("ins-noocclude", r)
-        app.occ.nohide = {(3, 3)}                   # (SPEC.md 137.58.90: a nohide cell's panel)
+        app.occ.nohide = {(3, 3, 1), (3, 3, 4), (3, 3, 7)}  # (SPEC.md 137.58.90: a nohide cell's panel - its
+        #                                                       faces and two rails, 137.53.2's parts)
         app.occ.sel = ("nohid", (3, 3))
         app._fill_inspector()
         rn.page("ins-nohide", r)
