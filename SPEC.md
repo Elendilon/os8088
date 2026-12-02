@@ -265644,7 +265644,8 @@ owner whether `kbd_track` should drop `2Ah`, `AAh`, `36h` and `B6h` after an
   ignores it (no carving while dazed); the contact rule does not - Grip
   held at a contact lands the ball whatever its state, a stunned ball
   included, as 137.11.8.5 item 2b, `Physics._land` and `bz_land` all have
-  it.
+  it. Pressed up to `GGRACE` (3) steps AFTER a bouncing contact,
+  it still catches (137.11.7.2.3, 2026-12-02).
 
 ###### 137.11.7.2.1 Grip catches, and does not push along (the owner, 2026-12-01; PHYS_REV 18)
 
@@ -265798,6 +265799,85 @@ arrows, while the ball rolled off the edge. Left Ctrl never failed.
   Z* (the title window).
 - **Test Roll** (137.58.16) takes `Control_L`, `Control_R` and `z` as Grip as well (a letter's keysym is read
   lower-case, so Shift+Z is the same key), and its rewind moved from Z to **W**.
+
+###### 137.11.7.2.3 Grip's late grace (the owner, 2026-12-02; `GGRACE` 3, PHYS_REV 19)
+
+*"Let's add it in a way that is easy to revert or turn off if it causes unwanted changes."* The owner's two Test
+Roll recordings of one short hop off the plate on his KEEP (the `keep-noocc` copy, 137.58.79): in NoGrip, Grip
+(Ctrl) went down AFTER the landing contact - the contact at step 493, Grip from 495; the second jump's contact at
+673, Grip from 676 - so the ball BOUNCED (impact 252, rebound 201) instead of being caught (rule 1 of
+137.11.7.2.1 reads Grip AT the contact), carried about a tile further and rolled off the edge, twice. In GoodGrip
+Grip was down before the contact and the ball was caught. A press aimed at the visible landing falls a step or two
+late, exactly as Space's does at the boost (137.17.4.5's *Why 3*), so Grip gets the boost's kind of grace.
+
+**The rule** (binding; `bbcourse.Physics` and `bz_step` do exactly this):
+
+- **Opening.** A contact that BOUNCES (137.11.8.5 item 4: the rebound at least `BMIN`, Grip up, no boost, no
+  contact Hop; stunned or not) sets `bz_ggr = GGRACE + 1`. A landing, a boost, a contact Hop, a stun's or a
+  shatter's contact opens nothing.
+- **The count.** At the head of every step (step 1, after the arrows' levels, before the Hop's edge):
+  `bz_ggr` not 0 is decremented. If it is STILL not 0 the grace is open on this step - the `k`-th after the
+  contact, `k` = 1 .. `GGRACE` - and with Grip held the boost's late grace (`bz_bgr`) closes, so a Space edge on
+  the same step does not convert the rebound into the boost first (Grip at a contact is ahead of the boost).
+- **The catch.** Step 6's floor test for an airborne ball over a solid floor is `z <= h` OR (`bz_ggr` not 0 AND
+  Grip held): the rebound's flight ends on the floor under the ball, the contact Grip would have caught. It is
+  `bz_land` itself, so 137.11.8.5's arithmetic and rule 1 do the rest: `z = h` (the ball set down, `gvz` rising or
+  barely falling, so `lvz` is about 0 - no stun, no shatter, no squash), `nland += 1`, `lfall`, the token spent,
+  both graces closed, `gvz = 0`, grounded, `hopw = 0`, the landing's sound. Over no solid floor nothing is caught
+  that step (the count goes on; Grip still held at a later contact catches by rule 1 anyway).
+- **Closing.** `bz_ggr = 0` at every floor contact (`bz_land`'s entry), the boost's conversion (`.conv`), a
+  tube's capture (`bztube.inc`), a spring's launch (`fam/spring.asm`, which runs after the bouncing contact in the
+  same step), a respawn and RETURN. NOT at a wall, a corner, a post's kick or the undo: those close the boost's
+  grace because its conversion is EXACT (137.17.4.5); this one is not, and a ball that nicked a wall in its
+  rebound is still in it. The count bounds the rest.
+
+**What it looks like.** The ball is set down from where its rebound has carried it: on a level Hop's rebound
+(201) 0.69 px at `k` 1, 1.29 px at 2 and 1.79 px at 3 above the floor, and it lands there and then, a step to three
+after the bounce's own sound, with Grip's brake from the next step. No pop: nothing ever lifts the ball (unlike
+the boost's conversion, which adds height). Not exact, and it does not claim to be: the ball flew `k - 1` steps
+with the air's arrows and no brake, so it rests a little further on than a catch at the contact would have left
+it (the owner's first jump, MEASURED: at rest at y = 50.31, 50.40 and 50.48 for `k` 1, 2 and 3).
+
+**Why 3** (MEASURED on the owner's recordings, `bbcourse.py --selfcheck --only physics` item 7): his first late
+press is `k` = 2 and his second `k` = 3, so 2 catches one of the two and 3 both; 3 is also the boost's figure for a
+press aimed at a visible contact before round 3 widened it to 4 (137.17.4.5). Grip held deliberately through a
+bounce chain - the brake on landing a bouncing ball - is what the grace changes, and on purpose: a press up to 3
+steps after a bounce now stops it there.
+
+**The owner's runs re-simulated** (his keys, his course; the second jump from the state the old physics left
+after his first respawn):
+- NoGrip, first jump: caught at step 495 (`k` 2) on the checkpoint's tile at y = 49.25, at rest at y = 50.39 on
+  the plate's run-out, no fall (was: a bounce, landed at 509 on y = 50.26, over the edge at 523 and a respawn).
+- NoGrip, second jump: caught at step 676 (`k` 3) at y = 47.71, at rest on the walkway at y = 46.60, no fall
+  (was: a bounce, landed at 689 on the walkway at 46.79, over at 705).
+- GoodGrip: unchanged, step for step (its contact had Grip held: rule 1).
+
+**Turning it off.** `GGRACE` in `tools/bbcourse.py` is the switch: `GGRACE = 0` and the rule is gone, whole -
+the model's counter never opens, the guest's code is assembled out (`%if BZ_GGRACE` round every byte of it,
+`bz_ggr` included, so `bonanza.bin` is the image it was), `PHYS_REV` is 18 and `PHYS_CONSTS` and `BZ_PHYSV` are
+18's again (D1, dropped from `PHYSV_SHIPPED` with it: D1's logs and bests ARE that physics). Then
+`python3 tools/bbcourse.py author` on `moon.bbc`, `summit.bbc` and `playground.bbc` re-stamps the three authored
+demos' `physics` line (the build refuses a stale one, 137.16.9), and rebuild. `--selfcheck`'s late-grace items
+then report the switch off (and that the identity is D1's), and `tests/bonanza_phys.py --grip` skips its late
+scenes. A retune is the same one edit (item 7 holds it to at least 3: the owner's second press is `k` 3).
+
+- **The identity.** A rule with no table, and its length joins `PHYS_CONSTS` before `PHYS_REV`: `PHYS_REV` 19,
+  `BZ_PHYSV` **D1h -> 0Eh**; D1 appended to `PHYSV_SHIPPED`. The three authored demos' `physics` lines are 0E;
+  their runs are unchanged (re-authored, only the `physics` line moved), and every shipped demo and route replays
+  to the same end (no Grip within 3 steps after a bounce in any of them; the planner presses Grip only on the
+  ground). A `BONANZA.DAT` written under D1 loses its bests once (137.16.9).
+- **Bytes** (MEASURED, against the same generated tables): `build/bonanza.bin` 53,830 -> 53,882, **+52**
+  (`bz_step`'s head +22: the count and the boost grace's closing; `.airsolid`'s test +14; `bz_land` +10, the
+  closing and the opening; `.conv` and the respawn +3 each) and `bz_ggr`'s word of bss; the spring's part 256 ->
+  261 (+5) and the tube's 722 -> 725 (+3); `bonanza.o88` 223,972. A step pays one byte compare (about 20
+  clocks, PREDICTED) while no grace is open, which is nearly every step; an airborne step over a floor pays a
+  compare more. With `GGRACE = 0` `bonanza.bin` and both parts assemble BYTE-IDENTICAL to the tree before this
+  section (`cmp`, the same tables).
+- **Checks.** `--selfcheck` section `physics` (item 7, the Grip): the owner's NoGrip scene on `GRIPL_SRC` (an
+  excerpt of his course) caught at `k` 2 and 3 and at rest on the run-out; a press at `GGRACE + 1` still bounces;
+  GoodGrip's shape (Grip before the contact) unchanged; the red arm `ggrace0` (the grace ignored, `_ggrace=0`)
+  bounces and goes over. `tests/bonanza_phys.py --grip`: the late scenes on the guest under unicorn equal to the
+  model at every step, and the red arm `ggrace0` (the guest's `.airsolid` test patched out) red there.
 
 ##### 137.11.7.3 Air control
 
@@ -265955,6 +266035,8 @@ then, by the surface's and the material's rules (137.11.5.1, 137.11.6.2):
    z`, `hopw = 0`, `nhop += 1`;
 4. `r >= BMIN` and Left Shift (bit 5) clear: the ball BOUNCES - still
    airborne, `gvz = r + min(fr, 0)`, `ztop = z` (whole px), `nbnc += 1`;
+   and (137.11.7.2.3, 2026-12-02) it opens GRIP'S LATE GRACE: Grip held in
+   the next `GGRACE` steps makes step 6's floor test this LAND, late;
 5. else it lands as wave 1 (`gvz = 0`, grounded).
 
 `sqf = 6` on any of them with `lvz >= 384` but a shatter.
