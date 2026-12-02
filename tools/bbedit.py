@@ -33,6 +33,7 @@ import bbedmap  # noqa: E402
 import bbedocc  # noqa: E402
 import bbedkit  # noqa: E402
 import bbedopts as OPT  # noqa: E402
+import bbedjob as J  # noqa: E402
 
 TITLE = "Bounce Bonanza course builder"
 CONFIG = os.path.join(os.path.expanduser("~"), ".config", "os8088", "bbedit.json")
@@ -327,6 +328,41 @@ class Job(object):
 # ----------------------------------------------------------------------------
 # the window
 # ----------------------------------------------------------------------------
+
+# SPEC.md 141.58.96: the Course tab's Background - `palette`'s ground, one of the CGA's sixteen
+GROUND_CHOICES = ("(default) black",) + tuple("%d %s" % (i, nm) for i, (nm, _rgb) in enumerate(J.CGA16))
+
+
+def ground_number(choice):
+    """the Background field's colour number, or None for the default (black, no `ground` word)"""
+    w = choice.split()[:1]
+    return int(w[0]) if w and w[0].isdigit() and 0 <= int(w[0]) <= 15 else None
+
+
+def palette_fields(st):
+    """a `palette` statement as the Course tab's two fields (the CGA palette, the Background): every word but
+    `ground <n>` stays in the first, so an option the fields do not name is kept as written"""
+    if st is None:
+        return "(default)", GROUND_CHOICES[0]
+    w = list(st.toks[1:])
+    gr = GROUND_CHOICES[0]
+    if "ground" in w:
+        i = w.index("ground")
+        n = ground_number(w[i + 1]) if i + 1 < len(w) else None
+        if n is not None:
+            gr = GROUND_CHOICES[1 + n]
+            del w[i:i + 2]
+    return (" ".join(w) or "(default)"), gr
+
+
+def palette_code(pal, ground):
+    """the Course tab's two fields as the one `palette` line, or None for none (palette 1 bright, black): a
+    Background with the default palette is written on palette 1, the default's own"""
+    n = ground_number(ground)
+    if pal in ("", "(default)"):
+        return None if n is None else "palette 1 ground %d" % n
+    return "palette %s" % pal + ("" if n is None else " ground %d" % n)
+
 
 class App(object):
     wrap_to = staticmethod(wrap_to)     # (for the views in tools/bbed*.py, which do not import this module)
@@ -810,6 +846,7 @@ class App(object):
         self.cv_ball = tk.StringVar()
         self.cv_music = tk.StringVar()
         self.cv_pal = tk.StringVar()
+        self.cv_ground = tk.StringVar()             # SPEC.md 141.58.96: `palette ... ground <n>`
         self.cv_target = tk.StringVar()
         self.cv_limit = tk.StringVar()
         self.cv_gold = tk.StringVar()
@@ -842,6 +879,7 @@ class App(object):
                                                                              "1 dim", "2 dim"), width=8,
                                          state="readonly"),
              "0: green, red, brown; 1: cyan, magenta, white; 2: cyan, red, white"),
+            ("Background", self._ground_row(g), "colour 0: the ground and the border, one of the CGA's sixteen"),
             ("Gate style", ttk.Combobox(g, textvariable=self.cv_gstyle, values=("(default)",) + tuple(B.GT_STYLES),
                                         width=10, state="readonly"), ""),
             ("Designed to take", ttk.Combobox(g, textvariable=self.cv_target, values=("(none)", "30", "60", "90"),
@@ -1633,10 +1671,25 @@ class App(object):
             self.move_sel(dx, dy)
         return "break"
 
+    def _ground_row(self, g):
+        """SPEC.md 141.58.96: the Background dropdown (the sixteen by number and name) and its swatch"""
+        tk, ttk = self.tk, self.ttk
+        fr = ttk.Frame(g)
+        ttk.Combobox(fr, textvariable=self.cv_ground, values=GROUND_CHOICES, width=16, state="readonly"
+                     ).pack(side="left")
+        sw = tk.Label(fr, width=3, relief="solid", borderwidth=1, background="#000000")
+        sw.pack(side="left", padx=(6, 0))
+
+        def show(*a):
+            n = ground_number(self.cv_ground.get())
+            sw.config(background="#%02x%02x%02x" % J.CGA16[n or 0][1])
+        self.cv_ground.trace_add("write", show)
+        return fr
+
     def _cv_vars(self):
         """every variable the Course tab's fields hold"""
         return [getattr(self, k) for k in ("cv_title", "cv_name", "cv_width", "cv_ball", "cv_music", "cv_pal",
-                                           "cv_gstyle", "cv_target", "cv_limit", "cv_gold", "cv_silver",
+                                           "cv_ground", "cv_gstyle", "cv_target", "cv_limit", "cv_gold", "cv_silver",
                                            "cv_cstrict", "cv_mbanded", "cv_lock", "cv_over", "cv_overc")] + \
             [self.cv_stops[e] for e in B.STOP_EDGES]
 
@@ -1672,7 +1725,7 @@ class App(object):
         d = self.doc
         sts = {s.kind: s for s in d.statements()}
         cv = {k: getattr(self, k).get() for k in ("cv_title", "cv_name", "cv_width", "cv_ball", "cv_music", "cv_pal",
-                                                  "cv_gstyle", "cv_target", "cv_limit", "cv_gold", "cv_silver",
+                                                  "cv_ground", "cv_gstyle", "cv_target", "cv_limit", "cv_gold", "cv_silver",
                                                   "cv_cstrict", "cv_mbanded", "cv_lock")}
         stops = [e for e in B.STOP_EDGES if self.cv_stops[e].get()]
         if stops and self.cv_over.get():            # SPEC.md 141.45.6: the span, after the edges
@@ -1692,6 +1745,7 @@ class App(object):
                 anchor = [s.line for s in d.statements() if s.kind in ("course", "width", "ball", "uses")]
                 d.insert(code, after=anchor[-1] if anchor else 0, label="course settings")
             sts.update({s.kind: s for s in d.statements()})
+        n0 = len(d.undo_stack)                      # (SPEC.md 141.58.96: every field written is ONE undo step)
         try:
             title = cv["cv_title"].strip().replace('"', "")
             put("course", '%s "%s"' % ("course " + (cv["cv_name"].strip().upper() or "NEW"), title or "Course"))
@@ -1699,8 +1753,7 @@ class App(object):
             put("ball", "ball %s" % cv["cv_ball"] if cv["cv_ball"] else None)
             m = cv["cv_music"]
             put("music", None if m in ("", "(default)") else "music %s" % m)
-            p = cv["cv_pal"]
-            put("palette", None if p in ("", "(default)") else "palette %s" % p)
+            put("palette", palette_code(cv["cv_pal"], cv["cv_ground"]))     # SPEC.md 141.58.96
             g = cv["cv_gstyle"]
             put("gatestyle", None if g in ("", "(default)") else "gatestyle %s" % g)
             t = cv["cv_target"]
@@ -1715,6 +1768,7 @@ class App(object):
             put("stop", "stop " + " ".join(stops) if stops else None)      # SPEC.md 141.45.4 - 141.45.6
         except E.EditError as e:
             self._error(str(e))
+        d.merge_since(n0, "course settings")
         return True
 
     # -- the palette --------------------------------------------------------
@@ -4571,8 +4625,9 @@ class App(object):
         self.cv_width.set(tok("width", 1, "64"))
         self.cv_ball.set(tok("ball", 1, "rubber"))
         self.cv_music.set(tok("music", 1, "(default)"))
-        p = sts.get("palette")
-        self.cv_pal.set(" ".join(p.toks[1:]) if p else "(default)")
+        pal, gr = palette_fields(sts.get("palette"))  # SPEC.md 141.58.96
+        self.cv_pal.set(pal)
+        self.cv_ground.set(gr)
         self.cv_gstyle.set(tok("gatestyle", 1, "(default)"))
         self.cv_target.set(tok("target", 1, "(none)"))
         self.cv_limit.set(tok("limit", 1))
