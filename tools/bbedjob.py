@@ -6,6 +6,7 @@ the next edit:
     python3 tools/bbedjob.py picture COURSE.bbc OUTDIR [--name PATH] [--gaps] [--occ] [--kit]   # the Iso view's picture
     python3 tools/bbedjob.py kit     OUTDIR [COURSE.bbc] [--name PATH] [--masks]   # the Kit tab: the kit, who uses it
     python3 tools/bbedjob.py check   COURSE.bbc [--strict] [--trap] [--name PATH]   # the full check
+    python3 tools/bbedjob.py route   COURSE.bbc [--strict] [--trap] [--name PATH]   # the check with its route (137.58.92)
     python3 tools/bbedjob.py ride    COURSE.bbc LINE [--name PATH]     # how each ball rides a shape
     python3 tools/bbedjob.py occ     COURSE.bbc OUTDIR Y0 [--name PATH]   # the occluders alone (SPEC.md 137.58.85)
 
@@ -48,6 +49,13 @@ the floppy, and every option the course uses to go past a usual bound.
 OCC (SPEC.md 137.58.85) is PICTURE's --occ half alone, for an edit that changed only `noocclude` statements:
 the picture stands (a noocclude lays no pixel), so only OUTDIR/occ.json is written, in the lines of the picture
 whose Y0 is given; its `done` line carries what meta's `occ` would.
+
+ROUTE (SPEC.md 137.58.92) is CHECK with the hopping autopilot's route: the check's compile defers the route
+search (bbcourse.PIC_NOPLAN) when the arrows alone do not finish - the occluders, the masks, the stats and every
+warning but the route's own come without it - and says `"route": "pending"`; ROUTE takes the same compile out
+of the compile cache, finishes it (bbcourse.finish_route: the search, or its ROUTE SEED when the same course as
+the model sees it has been searched, whatever its noocclude, nohide and art) and reports what the old check
+reported, the limit, the medals and the route's warnings with it.  It runs at a LOWER PRIORITY than the window.
 
 RIDE (SPEC.md 137.58.19) rolls each ball over the shape on line LINE - a
 chute, a pit or a hump - on the play-only compile, and answers in words.
@@ -461,6 +469,7 @@ def occluders(path, out, name=None, pic_y0=None):
 
 _CHECK_STATE = {k: getattr(B, k) for k in ("BLK_MAX", "RAIL_PX", "ART_DEPTH", "GAP_DETECT", "PIC_NOPLAN")}
 # (SPEC.md 137.58.91: the module as the CHECK job runs it - taken at import, before a job sets any of them)
+_CHECK_STATE["PIC_NOPLAN"] = True   # (SPEC.md 137.58.92: the check's compile DEFERS the route search - ROUTE)
 
 
 def _blk_refusal(e):
@@ -495,7 +504,7 @@ def check_compile(text, name):
                 for k, v in held.items():
                     setattr(B, k, v)
         B.BLK_MAX = 1 << 30
-        B.PIC_NOPLAN = False                    # (the occluders' compile as before: the route searched)
+        B.PIC_NOPLAN = True                     # (SPEC.md 137.58.92: no occluder waits on the route)
         return B.compile_course(text, name, occluders=True, strict=B.KIT_LAX)
     finally:
         B.TRAP_CHECK = trap
@@ -762,7 +771,25 @@ def partial_course(e):
     return c
 
 
-def check(path, strict, name=None, trap=False):
+def lower_priority():
+    """SPEC.md 137.58.92: the ROUTE job yields to the window and to the other jobs - nice 10 (POSIX), below normal
+    (Windows: its children, the route search's workers, inherit it)"""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)     # BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            os.nice(10)
+    except Exception:                           # (not allowed: it runs as it is)
+        pass
+
+
+def check(path, strict, name=None, trap=False, route=False):
+    """CHECK (SPEC.md 137.58.8), the route search DEFERRED (137.58.92): the `done` line's "route" is "pending" when
+    the course's route is still to be searched (its limit, medals, route warnings and the noocclude lint's route
+    cells come with the ROUTE job), "done" when it is in (searched, or the arrows alone finish).  ROUTE: the ROUTE
+    job - the search made here, at a lower priority"""
     t0 = time.time()
     with open(path, "r", encoding="ascii", newline="") as f:
         text = f.read()
@@ -777,15 +804,29 @@ def check(path, strict, name=None, trap=False):
         emit(stage="done", ok=True, warnings=[], proofs=str(pr)[:400], secs=round(time.time() - t0, 1))
         return 0
     B.TRAP_CHECK = trap                         # SPEC.md 137.58.24: NO TRAP only when asked
+    held, B.PIC_NOPLAN = B.PIC_NOPLAN, True     # SPEC.md 137.58.92: the route search deferred (ROUTE finishes it)
+    try:
+        return _check(text, path, strict, trap, t0, route)
+    finally:
+        B.PIC_NOPLAN = held
+
+
+def _check(text, path, strict, trap, t0, route):
     emit(stage="compile", what="the full check (occluders, reach%s)" % (", softlocks" if trap else ""))
     B.BUSY_SAY = lambda: emit(stage="compile", what="the full check: waiting for the occluders' cut of this text, "
                               "which is making the same compile (SPEC.md 137.58.91)")
     B.CUT_SAY = lambda w: emit(stage="compile", what="the full check: " + w)
     try:
         c = B.compile_course(text, path, strict=strict)
+        if B.route_pending(c) and (route or B.route_seeded(c)):     # (seeded: the route is known, no search)
+            emit(stage="route", what="the autopilot's route (for the limit, the medals and the route's warnings)")
+            t1 = time.time()
+            B.finish_route(c, strict)
+            emit(stage="log", what="the route in %.1f s" % (time.time() - t1))
     except B.CourseError as e:
-        emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1), **refusal(e))
+        emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1), route="done", **refusal(e))
         return 1
+    pending = B.route_pending(c)
     if not c.test and c.src.title_ln is None:   # SPEC.md 137.58.23: what the GAME BUILD asks of every course (its
         emit(stage="compile", what="the game's rules: the finish clock, music, target")   # finishes' clocks, its
         try:                                    # song, its target), checked here too, so "Put in the game" never
@@ -794,16 +835,18 @@ def check(path, strict, name=None, trap=False):
             B.finish_reach_rule(c)
             B.finish_clock_rule(c)
         except B.CourseError as e:
-            emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1), **refusal(e))
+            emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1),
+                 route="pending" if pending else "done", **refusal(e))
             return 1
     warns = [warning(w) for w in c.warnings]
-    if c.src.ways:                              # SPEC.md 137.58.49: the route's warnings, the builder's own (never
+    if c.src.ways and not pending:              # SPEC.md 137.58.49: the route's warnings, the builder's own (never
         emit(stage="compile", what="the route's ways")    # the compiler's: no refusal, under --strict either)
         warns += [warning(w) for w in B.route_lint(c)]
     emit(stage="compile", what="the course's stats (its song, packed as the game packs it)")
     st = course_stats(c)                        # SPEC.md 137.58.51: last - it re-encodes c with its song
     emit(stage="done", ok=True, warnings=warns, stats=st, secs=round(time.time() - t0, 1),
-         cached=B._CACHE.get("hits", 0) > 0)     # (SPEC.md 137.58.91: its compile came from the cache)
+         cached=B._CACHE.get("hits", 0) > 0,     # (SPEC.md 137.58.91: its compile came from the cache)
+         route="pending" if pending else "done")     # (SPEC.md 137.58.92)
     return 0
 
 
@@ -923,7 +966,14 @@ def course_stats(c):
     rows.append(_row("shared", "Shared lanes", B.shared_line(sh)[len("shared lanes: "):] if sh else
                      "none (no two props' lanes share a block)", sh["extra"] if sh else 0))
     # TIME
-    if c.limit:
+    if B.route_pending(c):                      # SPEC.md 137.58.92: the route's figures come with the ROUTE job
+        t = "route: computing..."
+        if c.limit:
+            t += ", limit %d s (the course's)" % c.limit
+        if c.medals and c.medals != (0, 0):
+            t += ", gold %d s, silver %d s" % c.medals
+        rows.append(_row("time", "Time", "target %d s, %s" % (c.target, t) if c.target else t))
+    elif c.limit:
         t = "limit %d s" % c.limit
         if c.lroute:
             t = "route %.1f s, %s" % (c.lroute / float(B.SEC_STEPS), t)
@@ -1121,8 +1171,10 @@ def main(argv):
         return kit_job(argv[1], rest[0] if rest else None, name, "--masks" in argv[2:])
     if len(argv) >= 3 and argv[0] == "ride":
         return ride(argv[1], int(argv[2]), name)
-    if len(argv) >= 2 and argv[0] == "check":
-        return check(argv[1], "--strict" in argv[2:], name, "--trap" in argv[2:])
+    if len(argv) >= 2 and argv[0] in ("check", "route"):
+        if argv[0] == "route":
+            lower_priority()
+        return check(argv[1], "--strict" in argv[2:], name, "--trap" in argv[2:], argv[0] == "route")
     sys.stderr.write(__doc__)
     return 2
 

@@ -15516,6 +15516,7 @@ def _course_limit(c, src, fname):
         route_steps = n if p.goal else None
         if route_steps is None and PIC_NOPLAN:      # SPEC.md 137.58.91: the builder's PICTURE - no hopping search
             want = False                            # (no limit, medal or noocclude lint from it: the check's own)
+            c.__dict__["_routedefer"] = True        # (SPEC.md 137.58.92: the search DEFERRED - finish_route)
         elif route_steps is None:                   # SPEC.md 137.14.7.4.1: the arrows alone do not finish -
             plan = route_plan(c)                    # the hopping autopilot's route, when it finds one
             route_steps = len(plan) if plan is not None else None
@@ -15540,6 +15541,99 @@ def _course_limit(c, src, fname):
     return min(LIMIT_MAX, limit_rule(route_steps)), route_steps
 
 
+# ---- SPEC.md 137.58.92: the ROUTE off the builder's critical path - a check compile with the search DEFERRED ----
+ROUTE_FREE = ("noocclude", "nohide", "art")     # (statements the model never reads: they move occluder records
+                                                # and picture pixels, never a cell, a prop or a way)
+_SEED = [None]          # (the outermost deferred compile's ROUTE SEED key: _seed_key; not module DATA for the key)
+
+
+def route_geo(text):
+    """TEXT as the ROUTE sees it (SPEC.md 137.58.92): every ROUTE_FREE statement, every comment line and every blank
+    line taken out - two texts with one route_geo have one route (the model reads none of them, nor a line's NUMBER:
+    a noocclude rewritten as more or fewer statements moves every line after it)"""
+    return "\n".join(ln for ln in text.split("\n")
+                      if ln.split()[:1] and ln.split()[0] not in ROUTE_FREE and not ln.lstrip().startswith("#"))
+
+
+def _seed_key(source, fname, occluders, _hack, crsinfo):
+    """the compile cache's key of a ROUTE SEED (SPEC.md 137.58.92): the compile's own inputs and options with the
+    text as route_geo has it, PIC_NOPLAN as a full compile has it, and a `routeseed` hack no compile is given"""
+    global PIC_NOPLAN
+    if not _cache_on():
+        return None
+    if fname is None:
+        try:
+            with open(source, "r", encoding="ascii", newline="") as f:
+                text = f.read()
+        except OSError:
+            return None
+        ab = os.path.abspath(source)
+        fname = os.path.relpath(ab, ROOT) if ab.startswith(ROOT + os.sep) else source
+    else:
+        text = source
+    h = dict(_hack or {}, routeseed=1)
+    if OCC_MODE != "void" and not h.get("occ"):
+        h["occ"] = OCC_MODE
+    held, PIC_NOPLAN = PIC_NOPLAN, False
+    try:
+        return cache_key(route_geo(text), fname, occluders, h, crsinfo)
+    finally:
+        PIC_NOPLAN = held
+
+
+def route_pending(c):
+    """SPEC.md 137.58.92: C's route search was deferred (a PIC_NOPLAN compile whose arrows alone do not finish) and
+    finish_route has not run on it"""
+    return "defer" in getattr(c, "__dict__", {})
+
+
+def route_seeded(c):
+    """SPEC.md 137.58.92: a deferred C's route is in the compile cache already (its ROUTE SEED: the same course
+    as the model sees it, whatever its noocclude, nohide and art) - finish_route needs no search"""
+    d = c.__dict__.get("defer")
+    return d is not None and bool(d["seed"]) and isinstance(cache_get(d["seed"], False), dict)
+
+
+def finish_route(c, strict=None, skip=None):
+    """SPEC.md 137.58.92: a compile whose route search was DEFERRED (PIC_NOPLAN) finished as the compile would have
+    gone on: what the route tail wrote taken back (its keys, its values, its warnings), the tail run again with the
+    search - its plan taken from the ROUTE SEED when the compile cache has one, else searched and written there -
+    and the warnings settled again (vis_settle, as compile_course).  -> C, the same course a compile without
+    PIC_NOPLAN makes; a refusal the route makes (a `limit` under its floor, a guide's rule) is raised.  A C with
+    nothing deferred is returned as it is"""
+    global _VWARN, PIC_NOPLAN
+    d = c.__dict__.pop("defer", None)
+    if d is None:
+        return c
+    for k in d["added"]:
+        c.__dict__.pop(k, None)
+    c.__dict__.update(d["pre"])
+    seed = cache_get(d["seed"], False) if d["seed"] and not _SEED_RED else None
+    if isinstance(seed, dict) and seed.get("routeseed") == 1:
+        memo = c.__dict__.setdefault("_hplan", {})
+        for k, v in seed["plans"]:
+            memo[(c.ident,) + tuple(k)] = v         # (route_plan's memo: the course's identity first, as _lint_proven
+    else:                                           # reads it)
+        seed = None
+    hv, hp, _VWARN, PIC_NOPLAN = _VWARN, PIC_NOPLAN, ([] if d["n0"] is not None else None), False
+    try:
+        _route_tail(c, c.src, d["fname"], d["plain"], d["tiles"], d["hack"])
+        new = _VWARN
+    finally:
+        _VWARN, PIC_NOPLAN = hv, hp
+    if seed is None and d["seed"]:                  # (searched here: the seed written, for every text alike)
+        cache_put(d["seed"], {"routeseed": 1, "plans": [(list(k[1:]), v) for k, v in
+                                                        c.__dict__.get("_hplan", {}).items() if k[0] == c.ident]})
+    if d["n0"] is not None and getattr(c, "vwarn", None) is not None:
+        c.vwarn = c.vwarn[:d["n0"]] + new + c.vwarn[d["n1"]:]
+    vis_settle(c, STRICT if strict is None else strict,
+               (STRICT_SKIP if strict is None else ()) if skip is None else skip)
+    return c
+
+
+_SEED_RED = os.environ.get("BB_RED_SEED") == "1"    # (a red arm: no seed read - every finish searches again)
+
+
 REALSUBS = (8, 16)             # SPEC.md 137.49.5: the squares a course over the 256 masks is cut again at, in turn
 
 
@@ -15553,6 +15647,7 @@ def compile_course(source, fname=None, occluders=True, _hack=None, crsinfo=None,
         _hack = dict(_hack or {}, no_trap=1)        # through the hack so the compile cache keys it apart
     if not _CC_DEPTH[0]:                            # SPEC.md 137.58.91: an outermost compile starts with the memos
         _memos_clear()                              # a fresh process has, so its key is the same in every process
+        _SEED[0] = _seed_key(source, fname, occluders, _hack, crsinfo) if PIC_NOPLAN else None  # (137.58.92)
     _CC_DEPTH[0] += 1
     try:
         c = _compile_course_cut(source, fname, occluders, _hack, crsinfo)
@@ -17646,8 +17741,25 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                        len(cells), "" if len(cells) == 1 else "s", len(edge)),
                     kind="notrap", extra={"what": what, "src": tuple(at), "ball": MAT_NAMES[m],
                                           "cells": sorted(cells), "edge": edge, "strand": strand})
+    if PIC_NOPLAN:                                  # SPEC.md 137.58.92: what the ROUTE TAIL changes, kept so a
+        pre = dict(c.__dict__)                      # compile whose route search was deferred can be FINISHED
+        n0 = len(_VWARN) if _VWARN is not None else None    # later exactly as this compile would have gone on
+    _route_tail(c, src, fname, pth is None, tiles, hack)
+    if PIC_NOPLAN and c.__dict__.get("_routedefer"):
+        c.defer = {"added": sorted(k for k in c.__dict__ if k not in pre),
+                   "pre": {k: v for k, v in pre.items() if c.__dict__.get(k, pre) is not v},
+                   "n0": n0, "n1": len(_VWARN) if n0 is not None else None, "fname": fname,
+                   "plain": pth is None, "tiles": tiles, "hack": dict(hack),
+                   "seed": _SEED[0] if _CC_DEPTH[0] == 1 else None}     # (a nested compile: no seed of its own)
+    return c
+
+
+def _route_tail(c, src, fname, plain, tiles, hack):
+    """the end of _compile_course from the route on (SPEC.md 137.58.92: a deferred compile runs it again with the
+    route, finish_route): the limit and the route (137.18.3), the noocclude lint (137.53.1), the medals (137.19.8.3),
+    the camera's locks and stops (137.45) and the course guide's static rules"""
     c.limit, c.lroute = _course_limit(c, src, fname)   # wave 7 (SPEC.md 137.18.3): needs the part
-    if src.noocc and pth is None and not hack.get("nonoocc"):
+    if src.noocc and plain and not hack.get("nonoocc"):
         noocc_lint(c, src, fname, tiles)            # SPEC.md 137.53.1: warnings, never a refusal (after the route)
     c.medals = _course_medals(c, src, fname)        # wave 8c (SPEC.md 137.19.8.3)
     c.lockx = lock_across(c, src.lockx) if src.lockx else None   # SPEC.md 137.45: (CGA c0, Hercules c0) or None
@@ -17660,7 +17772,6 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         raise CourseError("%s:%d: a test course is held to no course guide: `test` and `guide` both (SPEC.md "
                           "137.54)" % (fname, src.test))
     c.guide_static = guide_static_rule(c, hack) if c.guide else None
-    return c
 
 
 # =============================================================================
@@ -27832,7 +27943,7 @@ CACHE_DIR = os.path.join(ROOT, "build", "bbcache")
 _CACHE = {"mode": None}         # None: os.environ's BB_CACHE (0 off, else read and write); "w": write only;
                                 # "hits": how many lookups this process found (Test Roll's job says so, 137.58.86)
 _FP_SKIP = frozenset(("_LABEL_GLYPHS", "_LAD_C", "_FEEL_C", "_PACKED", "_REACH_MEMO", "_CACHE", "JOBS", "_TRAPPAR", "_NESTED",
-                      "_SPANS_MEMO", "_CONES", "_MEMLOG", "_CC_DEPTH", "BUSY_SAY", "CUT_SAY", "_CUT_N",
+                      "_SPANS_MEMO", "_CONES", "_MEMLOG", "_CC_DEPTH", "BUSY_SAY", "CUT_SAY", "_CUT_N", "_SEED",
                       "_SHADOW_DYN", "_SHADOW_IN", "_GAP",   # (137.47.5: per-compile scratch; SHADOW and _SHADOW_OK key it)
                       "GROUND_AUTO"))   # (a sentinel object(): its repr is an ADDRESS, so every process keyed apart)
 # (memo tables whose contents are a function of their keys, and this machinery's own state)
@@ -45691,7 +45802,7 @@ def _sc_teleport(X, res):
     except CourseError as e:
         ok, msg = False, str(e)
     res.append(("teleport 1 `at 3` re-lays a FLOOR pad at 3 units (%s)" % msg, ok))
-    # SPEC.md 137.58.92: a pad with no `at` laid at a QUARTER unit (an area pit's depth 14) is a Q and builds; the
+    # SPEC.md 137.58.93: a pad with no `at` laid at a QUARTER unit (an area pit's depth 14) is a Q and builds; the
     # red arm lays it a plain float, as before the fix, and the build fails
     qt = T.replace("pit   rect 14 22 19 27 2 depth 14", "pit   rect 14 22 19 27 2 depth 13").replace(
         "16 24 to 19 11 out +x at -2 contact", "16 24 to 19 11 out +x contact")

@@ -303308,7 +303308,10 @@ newer one replaces an older - but an edit of `art` alone (137.58.78) or of
 overlay shown at once) draws no new picture. The status bar shows each job's stage and
 Cancel. Results are the compiler's cache's (`cache_put`) where it has them. Since 137.58.91 the picture is shown
 before its occluders are cut, the occluders' compile is the check's own (one compile between the jobs, and a
-restarted builder finds it), and the bar names every running job's stage.
+restarted builder finds it), and the bar names every running job's stage. Since 137.58.92 the jobs start when the
+author has stopped WORKING (0.8 s after the last edit, key, click, drag, menu or pointer motion over the course,
+not a fixed delay after the edit), an edit kills only the jobs whose result it changes (a noocclude, nohide or art
+edit kills none), and the check's route search is a ROUTE job of its own after it.
 
 #### 137.58.9 Add to the game (the last wave)
 
@@ -306518,7 +306521,130 @@ restart, all three hits; the text one line changed: compiled again (a hit only b
 (`make bonanza-art`, all `build/bonanza-art/*`), the owner's KEEP's check compile equal before and after (records,
 masks, warnings, part bytes); `--selfcheck`'s section `cache`.
 
-#### 137.58.92 Moving a teleport moves its PADS; its exit stays (the owner, 2026-12-02)
+#### 137.58.92 The jobs start when the author stops working, and the route comes after the check (the owner, 2026-12-02)
+
+*"We have a bunch of 'let me edit several things, then do the build' delays - but they are all short enough that
+they don't actually really ever take effect. 1 second between occluder edits for example. I will spend usually 30
+seconds to a minute selecting occluders and then commit the changes. Do we stop current jobs when new changes come
+in? Is there a better method of deciding when to run in the background vs when to wait for more changes? I don't
+want to just say 'wait 30 seconds'..."*, and *"If the autopilot search is what takes the most time, do we always need
+to run that? Are we actually waiting on that to show iso picture updates / shipped mask updates?"* Until now the
+picture job started 0.4 s after an edit, the check 2 s after it and the occluder re-cut (137.58.85) 1 s after the
+last noocclude edit, and EVERY edit killed the running check and the running occluder cut - so an author picking
+occluders a click every few seconds started and killed a job at each click and never had one finish.
+
+**What depends on the route** (`route_plan`, 137.14.7.4.1 - three quarters of KEEP's compile, 137.58.91). It runs
+inside the compile's `_course_limit` only when 137.6's arrows alone do not finish the course, and what it gives is:
+
+- the ROUTE's length, `c.lroute`, and from it the LIMIT of a course that writes none (`limit_rule`, 137.18.3); a
+  course's own `limit` is checked against the route's floor - a REFUSAL when under it;
+- the MEDALS of a course that writes none (137.19.8.3), and a written `medals` checked against the limit;
+- the noocclude lint's *the route* cells (`c.route_cells`, 137.53.1): warnings only;
+- the guide's static rule G9 (only a course with a limit is held to it) and, in the check job, the finish's clock
+  rule (137.22.6, likewise) and the route's warnings (`route_lint`, 137.58.49: a leg the planned route crossed is
+  proven by its memo, `_hplan`);
+- the stats' Time row; and outside the compile the route DEMO (`route_demo`, the game build's) and Test Roll's
+  AUTOPILOT (its own `--job plan`, 137.58.50).
+
+**Nothing that SHIPS in the part depends on it**: the limit and the medals are written into the game's course
+TABLE when the game is built (`BZ_CRS_LIMS` and `BZ_CRS_MEDALS`, 137.18.3, 137.19.8.3), never into the part; the
+part's bytes, its identity, the occluder records, the masks, the picture and every warning but those above are made
+before the route is searched. MEASURED on KEEP and MILL: the compile with the search deferred has the full compile's
+part bytes (`cga`, `wcga`, `stored`, `bstored`), records, masks and identity.
+
+So **the route is off the critical path**:
+
+- **The check's compile DEFERS the search** (`bbcourse.PIC_NOPLAN`, the picture's switch since 137.58.91, now set by
+  the check, the occluders' compile `bbedjob.check_compile` and Test Roll's full compile): where the arrows alone do
+  not finish, the compile goes on without the route - no route limit or medals, no route cells - and keeps on the
+  course what its ROUTE TAIL wrote (`c.defer`: the keys it added, the values it replaced, the warnings it made and
+  the compile's own arguments). `_course_limit` marks it (`_routedefer`). The check's `done` line says
+  `"route": "pending"`; its stats' Time row reads *route: computing...* (with a course's own limit and medals), the
+  problems list has a note row *route: computing... - the time limit, the medals and the route's warnings come
+  when the autopilot's route is found*, and the check's box *Builds - ...; route: computing...*. The route's
+  warnings are left out until then; every other warning, the stats and the occluders are the check's at once.
+- **The ROUTE job** (`bbedjob.py route`, the check with `route=True`) runs when a check lands with its route pending,
+  at a LOWER PRIORITY (nice 10; below normal on Windows, which the route search's own workers inherit): the same
+  compile out of the compile cache (or waited for, 137.58.91), `bbcourse.finish_route` on it, and the check's
+  reporting as it was - its `done` line REPLACES the check's (`"route": "done"`). The status bar names it
+  (*Route: ...*). One at a time; when it lands for an older text the window asks again for the text as it stands.
+- **`finish_route(c)`** takes back what the deferred tail wrote (its keys, its values, its warnings at their place in
+  `c.vwarn`), runs the tail again with the search and settles the warnings again (`vis_settle`): the course a compile
+  without `PIC_NOPLAN` makes. MEASURED identical on KEEP and MILL - part bytes, records, masks, warnings (and their
+  order), the limit, the route, the medals, the route cells, the route's warnings and every stats row; the course's
+  attributes compared one by one by `_fp` agree but for `ops`, `reach`, `tiles` (and on MILL `av_rcs`), which differ
+  just the same between two full compiles of one text (their fingerprints are not stable).
+- **The ROUTE SEED**: the plan a finish searched is written to the compile cache under a key of the course AS THE
+  MODEL SEES IT (`route_geo`: the text with every `noocclude`, `nohide` and `art` statement, comment line and blank
+  line taken out - no line NUMBER either, for a noocclude rewritten as more or fewer statements moves every line
+  after it - the compile's options, `routeseed`), as route_plan's memo entries without the identity (which a
+  noocclude edit moves). A finish whose seed is there takes the plan from it: no search. The model reads none of
+  those statements (they move occluder records and picture pixels); MEASURED: MILL with its 34 noocclude statements
+  taken out (every line after them moved up), finished off MILL's seed, equals that text's own full compile in
+  everything above. A check whose compile finds the seed finishes in its own process (`route_seeded`) and lands
+  `"route": "done"`: after a noocclude edit the route is not searched again. `BB_RED_SEED=1` reads no seed (a red
+  arm).
+- **Test Roll's full compile** (`bbplay.compile_full`, 137.58.86) is the check's (deferred, its key) finished by
+  `finish_route` - the seed when the route job has run, else the search in Test Roll's own job. Its play-only compile
+  and its autopilot's plan job are unchanged (their own compiles, their own search).
+- **The game build** (`make bonanzadisk`, `bbgame.py`, `compile_all`) never sets `PIC_NOPLAN`: it compiles as before,
+  route and all, and every `build/bonanza-art/*` is byte-identical.
+
+**When the jobs start: the author has STOPPED WORKING** (`App._activity`, `App._later`). ACTIVITY is an edit, a key
+pressed anywhere, a click anywhere, a drag on the course, a menu opened or browsed - and the pointer MOVING over the
+plan or the Iso view (hunting for the next occluder) within `HOVER_SPAN` (10 s) of one of those, so a pointer that
+only wanders while the author reads holds nothing back for longer. The picture, the check and the occluders' cut
+start `QUIET` (0.8 s) after the last activity: an edit asks for them, and each activity pushes them on. Measured:
+once the pointer stops, they start in 0.6 - 0.7 s. Nothing waits a fixed half minute - the author who stops gets them
+at once, the author still clicking gets none.
+
+**What an edit kills** (`App._schedule_jobs`):
+
+| the edit | the picture | the occluders' cut (OCC) | the check | the route |
+|---|---|---|---|---|
+| geometry or content (anything `route_geo` sees) | runs on; the next replaces it | runs on; a new picture kills it (it cuts its own) | **killed** | **killed** |
+| `noocclude`, `nohide` (137.58.85, 137.58.90) | stands (carried; one being drawn of the same picture runs on and is carried) | runs on - a base of the overlay when it lands; the course as it stands is cut after it | **runs on**; the course as it stands is checked when it lands | **runs on**: its seed serves every such variant |
+| `art` alone (137.58.78) | stands (the window paints the art) | - | runs on | runs on |
+
+"Newest text wins" stands for whatever is started again: a check or an occluder cut started for the course as it
+stands replaces nothing that is still running for a noocclude/nohide/art variant - it starts when that one lands -
+and a geometry edit's new picture replaces an older one. The red arm, `App.IDLE_LIVE = False`, is the rules before
+this section: fixed delays after the edit (0.4 s, 2 s, `OCC_DELAY`) whatever the author is doing, and every edit
+kills the check and the occluder cut.
+
+MEASURED (this 4-core container under other work - a load of 13 to 16 throughout, so every figure is slow by the
+same factor and only the comparison counts; *before* is `bounce-bonanza` at `4cc452830`). The window's job order,
+headless, each run from an emptied compile cache: before, the picture job (`--occ`) 0.4 s after the edit and the check
+2 s after it; after, both when the author stops and the route job when the check lands - times from the first job:
+
+| | MILL before | MILL after | KEEP before | KEEP after |
+|---|---|---|---|---|
+| the picture shown | 17.3 s | 17.5 s | 21.1 s | 21.3 s |
+| the occluders (the masks) in the overlay | 62.8 s | **46.5 s** | 134.9 s | **35.9 s** |
+| the check: problems, stats, every warning but the route's | 70.8 s | **54.6 s** | 145.6 s | **46.4 s** |
+| the route's figures: limit, medals, route warnings | 70.8 s | 72.5 s | 145.6 s | 144.2 s |
+
+The compile alone (one process, KEEP, the owner's `keep-world.bbc`): the full compile 65.6 s; with the search
+deferred 12.5 s; its finish 53.4 s searching, **0.1 s** off the seed. MILL: 21.1 s, 17.4 s, 3.6 s. The route job's
+`done` line equals the old check's on both courses - all 6 (MILL) and 17 (KEEP) warnings and every stats row.
+
+Picking occluders (`tools/bbedidle.py --session 45`, MILL in Iso with the overlay shown: a noocclude or nohide edit
+every 4 s, ten in all, the pointer moving over the course between them): with the rules before (the red arm) **10
+checks and 10 occluder cuts started, 9 of each killed** while the author worked, and the last ones done 30 s after
+the author stopped (the last check had started 2 s after the last edit, under the hover); now **none started and
+none killed** while the author worked, then one check and one occluder cut, done 40 s after the author stopped - the
+check's route came off the seed, so no route job ran.
+
+**Checked by** `xvfb-run -a python3 tools/bbedidle.py [COURSE]` (MILL by default) in the real window: the check comes
+first with its route pending and says so, then the route job's result replaces it; three seconds of pointer motion
+after a click start no job, and the picture and the check start within QUIET + 0.5 s of the motion stopping; a
+noocclude edit while the check runs leaves it (and the picture being drawn) running past the quiet, and while the
+route runs leaves that running; a noocclude variant's check then finishes off the seed in its own process (no route
+job); a content edit (the limit) kills the running check at once. `--red` (`IDLE_LIVE` False) fails items 2 and 3.
+`--session [SECS]` is the occluder-picking session above. `tests/unit/t_bbedit.py`, `tools/bbednoocrt.py`,
+`tools/bbedlayout.py`, `tools/bbedrestart.py` and `tests/unit/t_bbplay.py` pass as before.
+
+#### 137.58.93 Moving a teleport moves its PADS; its exit stays (the owner, 2026-12-02)
 
 A teleport's pads and its exit are usually far apart: the exit is a floor somewhere else on the course, picked by
 a click (137.58.77). Moving a teleport moved both, so moving a pit with its pad one cell over also moved the exit
