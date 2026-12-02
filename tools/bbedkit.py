@@ -126,14 +126,14 @@ class KitView(object):
     def loaded(self, out, meta):
         """the picture job's OUTDIR read: kit.json when it wrote one, and occ.json's mask rows for K"""
         self.data, self.kmask, self.cache = None, None, None
-        if meta.get("kit"):
+        if meta.get("kit") and not meta["kit"].get("pending"):     # (SPEC.md 137.58.91: still being found)
             try:
                 with open(os.path.join(out, "kit.json")) as f:
                     self.data = json.load(f)
             except (OSError, ValueError) as e:
                 self._say("kit.json could not be read: %s" % e)
         om = meta.get("occ")
-        if self.wants_occ() and om and (not om.get("error") or om.get("partial")):
+        if self.wants_occ() and om and not om.get("pending") and (not om.get("error") or om.get("partial")):
             try:
                 with open(os.path.join(out, "occ.json")) as f:
                     od = json.load(f)

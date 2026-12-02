@@ -5156,7 +5156,7 @@ class App(object):
                 elif not e.get("ok"):
                     self._msg("The occluders could not be cut: %s" % e.get("error"))
             elif e["stage"] not in ("exit", "log"):
-                self._job_say("Occluders: %s" % e.get("what", e["stage"]))
+                self._job_say("Occluders: %s" % e.get("what", e["stage"]), "occ")
         self.occ_runs += 1
         self.occ_job = Job(["occ", p, out, str(self.pic["meta"]["y0"]), "--name", self._name()], ev).start()
 
@@ -5184,7 +5184,11 @@ class App(object):
         p = self._write_tmp("pic")
 
         def ev(job, e):
-            if e["stage"] == "done":
+            if e["stage"] == "picture":             # SPEC.md 137.58.91: the picture shown while its occluders and
+                self._load_picture(out, text)       # kit are still being cut (meta's "pending"); `done` again
+                self._job_say("Picture: shown; cutting its occluders" if self.occ.wanted() else
+                              "Picture: shown; finding what comes from the kit", "pic")
+            elif e["stage"] == "done":
                 if e.get("ok"):
                     self.shapes.picture_ok()
                     self._load_picture(out, text)
@@ -5201,7 +5205,7 @@ class App(object):
                     if self.view.get() == "iso":
                         self._redraw()
             elif e["stage"] not in ("exit", "log"):
-                self._job_say("Picture: %s" % e.get("what", e["stage"]))
+                self._job_say("Picture: %s" % e.get("what", e["stage"]), "pic")
         self.pic_job = Job(["picture", p, out, "--name", self._name()] + (["--gaps"] if self.show_gaps.get() else []) +
                            (["--occ"] if self.occ.wanted() or self.kitv.wants_occ() else []) +
                            (["--kit"] if self.kitv.wanted() else []), ev).start()
@@ -5230,7 +5234,7 @@ class App(object):
             elif e["stage"] == "exit":            # (the process ends after its "done": the box's "Checking..."
                 self._fill_checks(self._problems())     # was filled while it still ran)
             elif e["stage"] != "log":
-                self._job_say("Check: %s" % e.get("what", e["stage"]))
+                self._job_say("Check: %s" % e.get("what", e["stage"]), "check")
         self.check_job = Job(["check", p, "--name", self._name()] + (["--strict"] if strict else []) +
                              (["--trap"] if trap else []), ev).start()
         self._fill_checks(self._problems())
@@ -5326,6 +5330,7 @@ class App(object):
             if j:
                 j.poll()
                 busy = busy or bool(j.running)
+        self._job_gone()
         self.shapes.poll()
         busy = self.kittab.poll() or busy
         if busy:
@@ -6200,9 +6205,29 @@ class App(object):
         self._status_full = note + text
         self._fit_bar()
 
-    def _job_say(self, text):
-        self._job_full = text
+    JOB_ORDER = ("pic", "occ", "check")
+
+    def _job_say(self, text, who=None):
+        """SPEC.md 137.58.91: the status bar's job message - each RUNNING job's own last stage (WHO: "pic", "occ",
+        "check"), never one job's last word left standing while another works; "" with no WHO clears them all"""
+        msgs = self.__dict__.setdefault("_job_msgs", {})
+        if who is None:
+            msgs.clear()
+        else:
+            msgs[who] = text
+        self._job_full = "  |  ".join(msgs[k] for k in self.JOB_ORDER if msgs.get(k))
         self._fit_bar()
+
+    def _job_gone(self):
+        """the messages of the jobs that are no longer running taken off the bar (SPEC.md 137.58.91)"""
+        msgs = self.__dict__.get("_job_msgs") or {}
+        gone = [k for k, j in (("pic", self.pic_job), ("check", self.check_job), ("occ", self.occ_job))
+                if msgs.get(k) and not (j and j.running)]
+        if gone:
+            for k in gone:
+                msgs.pop(k)
+            self._job_full = "  |  ".join(msgs[k] for k in self.JOB_ORDER if msgs.get(k))
+            self._fit_bar()
 
     def _fit_bar(self):
         """SPEC.md 137.58.54: the status bar's two messages, each cut with an ellipsis to the room the bar has

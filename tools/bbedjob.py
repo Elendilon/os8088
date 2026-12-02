@@ -21,7 +21,9 @@ pixel, 256 wx + wy or -1, int32 rows), on a course with art OUTDIR/depth.bin
 `depth`'s type: SPEC.md 137.58.88) and OUTDIR/meta.json (the size, the
 origin, every mark the visibility audit weighs with its seen and hidden
 pixels; with --gaps, the gap band's candidate faces, SPEC.md 137.57.4). With
---occ it also compiles WITH the occluders and writes OUTDIR/occ.json: every
+--occ it also compiles WITH the occluders - the full check's own compile, shared
+with it through the compile cache (SPEC.md 137.58.91), after a `picture` line
+that lets the window show the picture first - and writes OUTDIR/occ.json: every
 record the rule cuts, the cells it hides and the OCC/OCCG cells (SPEC.md
 137.58.32), every record's pixels in the
 PICTURE's lines (the occluder compile is at the kit's alignment, the picture's at
@@ -123,6 +125,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     B.RAIL_PX = True                            # SPEC.md 137.58.87: the rails' pixels, for art behind them
     B.ART_DEPTH = True                          # SPEC.md 137.58.88: the painter's order a pixel, for art ON a cell
     B.GAP_DETECT = gaps                         # the gap band's candidates, only while the overlay shows (137.58.21)
+    B.PIC_NOPLAN = True                         # SPEC.md 137.58.91: no hopping autopilot's search for a picture
     emit(stage="compile", what="laying the course")
     dropped = []                                # SPEC.md 137.58.21: a `gap` an edit left banding nothing is
     while True:                                 # dropped (the window removes it from the course) - never a
@@ -143,6 +146,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                 continue
             emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 2), **refusal(e))
             return 1
+    pic_hit = B._CACHE.get("hits", 0) > 0       # (SPEC.md 137.58.91: the picture compile came from the cache)
     emit(stage="render", what="drawing the picture")
     os.makedirs(out, exist_ok=True)
     pal = palette(c.src)
@@ -200,17 +204,30 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                           "hidden": [[x, y] for (x, y) in pts if ob[y][x] != own]})
     except Exception as e:                      # (the audit wants more than a picture compile holds)
         emit(stage="log", what="no visibility marks: %s" % e)
+
+    def meta_of(occm, kitm):
+        return {"width": c.width, "lines": c.lines, "x0": c.x0, "y0": c.y0, "name": c.name, "marks": marks,
+                "warnings": [warning(w) for w in c.warnings] + (occm.get("warnings") or [] if occm else []),
+                "occ": occm, "kit": kitm,
+                "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
+                "rail_px": rail_runs(c) if art_live else None, "depth": depth,
+                "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
+    if occ or kit:                              # SPEC.md 137.58.91: the picture SHOWN before the occluders and the
+        _put_json(os.path.join(out, "meta.json"), meta_of(   # kit are cut - meta's `occ` and `kit` "pending" until the
+            {"pending": True} if occ else None, {"pending": True} if kit else None))     # `done` line's full meta
+        emit(stage="picture", ok=True, out=out, secs=round(time.time() - t0, 2))
     occm = None
     if occ:                                     # SPEC.md 137.58.32: the occluders, only while the overlay shows
         emit(stage="occluders", what="cutting the occluders (the full rules: a while on a big course)")
         tmp = os.path.join(out, "occ.bbc")
         with open(tmp, "w", encoding="ascii", newline="") as f:
             f.write(text)                       # (the text the picture drew: dropped gap marks commented out)
-        t1 = time.time()
+        t1, h1 = time.time(), B._CACHE.get("hits", 0)
         ws, err = occluders(tmp, out, path, pic_y0=c.y0)
         os.remove(tmp)
         occm = {"error": err, "secs": round(time.time() - t1, 2),
                 "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")),   # (137.58.46)
+                "cached": B._CACHE.get("hits", 0) > h1,     # (SPEC.md 137.58.91)
                 "warnings": []}       # (the `shade` warnings' place: none is made since SPEC.md 137.12.19)
     kitm = None
     if kit:                                     # SPEC.md 137.58.52: what comes from the kit, only while it shows
@@ -224,16 +241,18 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         with open(os.path.join(out, "kit.json"), "w") as f:
             json.dump(kd, f, separators=(",", ":"))
         kitm = {"secs": kd["secs"], "play": kd["play"]}
-    meta = {"width": c.width, "lines": c.lines, "x0": c.x0, "y0": c.y0, "name": c.name, "marks": marks,
-            "warnings": [warning(w) for w in c.warnings] + (occm["warnings"] if occm else []), "occ": occm,
-            "kit": kitm,
-            "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
-            "rail_px": rail_runs(c) if art_live else None, "depth": depth,
-            "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
-    with open(os.path.join(out, "meta.json"), "w") as f:
-        json.dump(meta, f)
-    emit(stage="done", ok=True, out=out, secs=meta["secs"])
+    meta = meta_of(occm, kitm)
+    _put_json(os.path.join(out, "meta.json"), meta)
+    emit(stage="done", ok=True, out=out, secs=meta["secs"], cached=pic_hit,
+         occ_cached=occm.get("cached") if occm else None)
     return 0
+
+
+def _put_json(path, d):
+    """D written to PATH whole or not at all (a reader sees the old file or the new, SPEC.md 137.58.91)"""
+    with open(path + ".tmp", "w") as f:
+        json.dump(d, f)
+    os.replace(path + ".tmp", path)
 
 
 def rail_runs(c):
@@ -413,7 +432,7 @@ def occluders(path, out, name=None, pic_y0=None):
         text = f.read()
     refused = None
     try:
-        c = B.compile_course(text, name or path, occluders=True, strict=B.KIT_LAX)
+        c = check_compile(text, name or path)
     except B.CourseError as e:
         c = partial_course(e)                   # SPEC.md 137.58.46: a refusal AFTER the cut still shows the cut
         if c is None:
@@ -434,6 +453,51 @@ def occluders(path, out, name=None, pic_y0=None):
     return [warning(w) for w in getattr(c, "warnings", None) or []], refused
 
 
+_CHECK_STATE = {k: getattr(B, k) for k in ("BLK_MAX", "RAIL_PX", "ART_DEPTH", "GAP_DETECT", "PIC_NOPLAN")}
+# (SPEC.md 137.58.91: the module as the CHECK job runs it - taken at import, before a job sets any of them)
+
+
+def _blk_refusal(e):
+    """a refusal the block limit made - which a lifted limit (the picture's) gets past"""
+    return "a map word's 12-bit index" in str(e) or "ROWNIBS map word's 12-bit" in str(e)
+
+
+def check_compile(text, name):
+    """SPEC.md 137.58.91: the occluders' compile IS the full check's - the same compile, keyed alike in the compile
+    cache, so the picture's --occ, the OCC job, the check and Test Roll's full compile (137.58.86) make it once
+    between them and a restarted builder finds it.  The check's module state (the block limit as the part has it,
+    no rail or depth buffers, no gap candidates, NO TRAP off) for the call: the block limit is only a REFUSAL
+    (ROWNIBS's index, 137.56) and no shadow retry runs without --shadow, so where the check's compile gets past it
+    the lifted one is the same compile; the rail and depth buffers only keep what the picture shows, and NO TRAP is
+    a verdict on the part laid (137.58.64) whose warnings the overlay never showed.  A refusal at the block limit,
+    or a --shadow run, cuts with the limit lifted as before (picture's state, NO TRAP off)"""
+    held = {k: getattr(B, k) for k in _CHECK_STATE}
+    trap, B.TRAP_CHECK = B.TRAP_CHECK, False
+    B.BUSY_SAY = lambda: emit(stage="occluders", what="waiting for the full check's compile of this text, which "
+                              "is making the same cut")
+    B.CUT_SAY = lambda w: emit(stage="occluders", what="cutting the occluders: " + w)
+    try:
+        if not B.SHADOW:
+            for k, v in _CHECK_STATE.items():
+                setattr(B, k, v)
+            try:
+                return B.compile_course(text, name, occluders=True, strict=B.KIT_LAX)
+            except B.CourseError as e:
+                if not _blk_refusal(e):
+                    raise
+            finally:
+                for k, v in held.items():
+                    setattr(B, k, v)
+        B.BLK_MAX = 1 << 30
+        B.PIC_NOPLAN = False                    # (the occluders' compile as before: the route searched)
+        return B.compile_course(text, name, occluders=True, strict=B.KIT_LAX)
+    finally:
+        B.TRAP_CHECK = trap
+        B.BUSY_SAY = B.CUT_SAY = None
+        for k, v in held.items():
+            setattr(B, k, v)
+
+
 def occ_job(path, out, name=None, pic_y0=None):
     """OCC (SPEC.md 137.58.85): the --occ half of PICTURE alone - OUTDIR/occ.json for the picture of Y0 PIC_Y0, with
     the picture's block limit lifted as there; its `done` line carries meta's `occ` (`occ`)"""
@@ -443,7 +507,8 @@ def occ_job(path, out, name=None, pic_y0=None):
     t1 = time.time()
     _ws, err = occluders(path, out, name, pic_y0=pic_y0)
     occm = {"error": err, "secs": round(time.time() - t1, 2),
-            "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")), "warnings": []}
+            "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")), "warnings": [],
+            "cached": B._CACHE.get("hits", 0) > 0}      # (SPEC.md 137.58.91)
     emit(stage="done", ok=True, out=out, occ=occm, secs=occm["secs"])
     return 0
 
@@ -706,6 +771,9 @@ def check(path, strict, name=None, trap=False):
         return 0
     B.TRAP_CHECK = trap                         # SPEC.md 137.58.24: NO TRAP only when asked
     emit(stage="compile", what="the full check (occluders, reach%s)" % (", softlocks" if trap else ""))
+    B.BUSY_SAY = lambda: emit(stage="compile", what="the full check: waiting for the occluders' cut of this text, "
+                              "which is making the same compile (SPEC.md 137.58.91)")
+    B.CUT_SAY = lambda w: emit(stage="compile", what="the full check: " + w)
     try:
         c = B.compile_course(text, path, strict=strict)
     except B.CourseError as e:
@@ -727,7 +795,8 @@ def check(path, strict, name=None, trap=False):
         warns += [warning(w) for w in B.route_lint(c)]
     emit(stage="compile", what="the course's stats (its song, packed as the game packs it)")
     st = course_stats(c)                        # SPEC.md 137.58.51: last - it re-encodes c with its song
-    emit(stage="done", ok=True, warnings=warns, stats=st, secs=round(time.time() - t0, 1))
+    emit(stage="done", ok=True, warnings=warns, stats=st, secs=round(time.time() - t0, 1),
+         cached=B._CACHE.get("hits", 0) > 0)     # (SPEC.md 137.58.91: its compile came from the cache)
     return 0
 
 
