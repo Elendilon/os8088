@@ -306358,6 +306358,22 @@ restart, all three hits; the text one line changed: compiled again (a hit only b
 (`make bonanza-art`, all `build/bonanza-art/*`), the owner's KEEP's check compile equal before and after (records,
 masks, warnings, part bytes); `--selfcheck`'s section `cache`.
 
+#### 137.58.92 Moving a teleport moves its PADS; its exit stays (the owner, 2026-12-02)
+
+A teleport's pads and its exit are usually far apart: the exit is a floor somewhere else on the course, picked by
+a click (137.58.77). Moving a teleport moved both, so moving a pit with its pad one cell over also moved the exit
+one cell, onto a cell that was not a floor or did not leave room to land, and the course stopped building. That
+looked like the pad's floor being left behind.
+
+Now a drag, a nudge or a move of several parts (`moved_code`, `move`, `move_block`) moves the pads alone
+(`part_slots`: `coord_slots` less `tele_exit_slots`). The exit moves too only when the moved block holds the floor,
+wall or goal statement under the exit (`block_codes`), so a whole area moved together stays whole. A paste and a
+shift of the whole course (137.58.57, `shifted_lines`) still move every position.
+
+The same report found a crash: a pad laid with no `at` (137.59.4) at a quarter-unit height was a plain float, and
+the build failed with *unsupported operand type(s) for <<*. `lay_teleport_pads` now lays it as a `Q` (137.48), the
+same type every other quarter-unit height uses.
+
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
