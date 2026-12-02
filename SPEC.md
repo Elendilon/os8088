@@ -286611,7 +286611,18 @@ On a course with **`title`** (once, no clauses; refused beside `pathway`,
   the art shows through them. The rail is not baked into the `.bba`: art
   moved (137.58.78's drag) keeps the rail in front wherever it goes. Without
   the option an art is exactly as before, the topmost layer. Details and
-  checks: 137.58.87.
+  checks: 137.58.87. It is kept as it is; `on` below is the finer form.
+- **`art FILE X Y on WX WY`** (the owner, 2026-12-01: *"it needs the
+  ability to be behind some guard rails (or perhaps, tiles in general?) and
+  in front of others."*). The art STANDS ON cell `(WX, WY)`: it takes that
+  cell's place in the renderer's own painter's order, drawn right after the
+  last thing drawn for the cell. A pixel the order drew LATER - a cell, a
+  face, a rail, a prop in front - stays the picture's; anything drawn
+  before is covered. A rail is keyed at the cell across its edge from its
+  floor (137.35.4), so standing on the front cell of the floor the art lies
+  on puts that floor's back rails behind it and its front rails in front.
+  `on` and `behind rails` are not taken together. Details and checks:
+  137.58.88.
 - **`label N COL ROW glyphs "TEXT" [ink C]`**: a lane of ONE block at cell
   `(COL, ROW)` of the CGA window (0 - 39, 0 - 24), posed by `bz_nst[N]` (0 -
   15): pose 0 the bare picture, pose `1 + i` the `i`-th character of TEXT
@@ -305537,6 +305548,77 @@ paints over the treasury's back rails, because art is the topmost layer (137.23.
   rails`): the art pixels go from 3,511 to 3,111 - the 400 rail pixels under the hoard and the drift - of which
   267 differ from the art-on-top picture (the rest were the rail's ink already); the picture compile is the same
   time (65 s and 64 s here) with the mask kept.
+- **Too blunt, and kept** (the owner, 2026-12-01: *"now the rails in the back (that it should sit in front of) it is
+  behind"*): every rail stands in front, the back rails a hoard leans on included. 137.58.88's `on WX WY` is the
+  depth the owner asked for and KEEP's lines use it; `behind rails` stays, unchanged in meaning and in bytes, for
+  an art that lies flat on a floor with rails all round it (a carpet, a decal), where every rail IS in front.
+
+#### 137.58.88 Art standing on a cell: a place in the painter's order (the owner, 2026-12-01)
+
+*"For the art behind rails: the idea is right, but now the rails in the back (that it should sit in front of) it is
+behind. With layering - it needs the ability to be behind some guard rails (or perhaps, tiles in general?) and in
+front of others."* KEEP's hoard stands in the treasury's back corner: the rails on its far edges must be behind the
+coins and the rails on its near edges in front. So art gets a DEPTH, and the depth is the one the renderer already
+has.
+
+- **The grammar: `art FILE X Y on WX WY`.** *on*, not *at*: the art stands ON the cell, and `at` is a height or a
+  place elsewhere in the grammar (a teleport's `at <units>`). WX WY are a cell of the course; a cell the picture
+  draws nothing for is refused at the line, as is `on` with `behind rails`, `on` with one number and any other
+  word.
+- **The rule: the painter's order, not a second one.** The renderer draws its op list in order (`draw_ops`, with
+  `prop_ops`, `rail_ops`, the platters, lintels, arches and fulcrums merged in) and a later op covers an earlier
+  one. The art is drawn as if it were an op placed right after the LAST op drawn for its cell (`art_ranks`: the
+  cell's faces, top and marks, the rails keyed at it, a prop drawn at it). So an art pixel is painted unless the
+  pixel there was drawn last by an op AFTER that place - in front of the cell; something before it is covered.
+  The render keeps, only when an art says `on` (or the builder asks), a word a pixel: the index + 1 of the op that
+  drew it last (`render(depth=True)`, `Canvas.dbuf`, `c.depth_px`; 0 nothing, which the art covers: a backdrop),
+  and `c.cell_rank` the cell's place. *Proved* rather than argued: selfcheck item art 5 renders the course again
+  with the art inserted INTO the op list at that place and wants the compile's picture equal to it, pixel for
+  pixel.
+- **No height.** The order is the renderer's depth, so a height would be a second order the picture does not
+  have. Its limit is the painter's own: the art is ONE sprite at one place, so a cell on a later diagonal is in
+  front of all of it - an art reaching across many diagonals (a long frieze along a wall) is split into arts that
+  each stand where they are.
+- **Rails.** A rail is drawn keyed at the cell across its edge from its floor (137.35.4): a floor's BACK rails
+  (its -x and -y edges) at the cells behind it, its FRONT rails (+x, +y) at the cells in front. An art standing
+  on the front-most cell it covers therefore has the back rails of every cell under it behind it and the front
+  rails in front; with no rail logic of its own.
+- **Occlusion is unchanged**: an art pixel still keeps the depth of the surface it was painted on (137.23.2), and
+  the pixels in front of it are not art at all.
+- **`behind rails` (137.58.87) is kept as it was**, the same bytes for the same text, and the two are not taken
+  together. Art with neither is the topmost layer, byte for byte: a course with no `on` keeps no depth, and
+  keeping it changes no byte of the part (art 6).
+- **A pathway's secret routes** (137.22.2) paint an anchored art on their own renders in THEIR order (the route's
+  ops, ranked again).
+- **The builder.** The picture job compiles with `B.ART_DEPTH` on, so a course with any art keeps the depth, and
+  writes `depth.bin` (the index + 1 a pixel, rows, of meta `depth`'s `type`: `H` while the ops are under 65,536)
+  and meta `depth.rank` (`[wx, wy, place]` a cell). `_art_paint` and `_draw_art_drag` skip a pixel whose depth is
+  past the rank of the art's cell (`_art_front`), so a dragged anchored art keeps what stands in front of it in
+  front as it moves, with no job, and a new cell typed in is shown at once (only the `art` line changes, 137.58.78).
+  The dragged art keeps its cell: the drag moves X and Y alone. The art inspector has *Stands on cell* (two
+  numbers, bbedopts' `on` row, an option of the `art` statement in its GRAMMAR table and in
+  `tests/unit/t_bbedit.py`'s option samples) - shown while there is no `behind rails`, which is shown while there
+  is no `on` - and a button *Stand on the cell under it (wx, wy)*: the cell the picture drew under the art's
+  bottom-centre pixel (owners.bin, the first drawn pixel up from its foot that is not a rail's), written as `on`
+  with any `behind rails` taken out. Picking the cell on the Plan is not built.
+- **The checks.** `BB_CACHE=0 bbcourse.py --selfcheck --only art`, section `art`, on item 16's course (137.35.6):
+  (art 5) a solid magenta block over the walkway's back rail standing on (8, 8) equals the renderer's own render
+  with the block inserted as a paint op after (8, 8)'s last op, every pixel of its box; more than 50 back-rail
+  pixels painted and more than 100 pixels drawn in front kept; `c.art_under` exactly the box's pixels at or behind
+  the place; (art 6) without `on` the block is on top and no depth is kept, `ART_DEPTH` keeps it and changes no byte
+  of the part or the picture, and the rank is the oracle's; (art 7) `on 8`, `on 8 8 behind rails`, `at 8 8` and a
+  cell the picture draws nothing for are refused; the red arm `artdepth` (the depth ignored, the art over
+  everything) fails art 5. `xvfb-run -a python3 tools/bbedartdrag.py COURSE` on a course with an `on` art drags
+  THAT art: the job's `depth` is there, the composite equals the game's picture on both cards before the drag,
+  no drawn piece of it covers a pixel in front of its cell while it moves, and after a drag of (12, 5) - with no
+  picture job - the composite equals a fresh compile of the moved course on both cards.
+- **MEASURED on the owner's KEEP** (`keep_hoard.bba 815 300 on 42 18`, `keep_coins.bba 841 351 on 42 20`): the art
+  pixels go from 3,511 (on top) to 3,284. Under the hoard, 181 pixels of the treasury's back rails (its -x and -y
+  edges, keyed at the cells behind) are painted over and 145 pixels of the rails drawn after (42, 18) kept in
+  front of it; under the drift, the 91 pixels of the east rails of (42, 19) and (42, 20) are kept in front and no
+  back rail lies under it. Against `behind rails` the chest and the back heaps are whole again, the east and front
+  rails still in front (looked at, CGA and Hercules, cropped and zoomed). The picture job writes a 1,392,640-byte
+  `depth.bin` for KEEP (1024 x 680, 550 cells ranked) beside its 2,785,280-byte `owners.bin`.
 
 ### 137.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 

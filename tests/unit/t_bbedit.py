@@ -222,7 +222,7 @@ OPT_FULL = {
     ("archway", None): "archway rect 4 4 6 5 along y under 3 top",
     ("cup", None): "cup 4 4 capture 200 exit 1 hidden", ("checkpoint", None): "checkpoint 4 4 ball steel",
     ("clock", None): "clock 4 4 frame pin digits 1 2 ink white", ("spring", None): "spring 4 4 500",
-    ("art", None): "art down_sign.bba 8 16 behind rails",
+    ("art", None): ("art down_sign.bba 8 16 behind rails", "art down_sign.bba 8 16 on 5 6"),
     ("pad", None): "pad steel 4 4", ("label", None): 'label 1 2 3 glyphs "HI" ink 2',
     ("way", None): "way 4 4 branch AB from 1",
     ("teleport", None): ("teleport launch 4 4 6 6 to 9 4 out +y speed 128 0 200 height 2 at 1.5 contact",
