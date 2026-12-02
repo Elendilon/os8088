@@ -311740,6 +311740,28 @@ windows of some shipped records, one undo step; the derived view at once has no 
 every other record as it was; undo puts the text back; the real cut of the edited text leaves out exactly those
 pixels; put back by key removes the line) and `xvfb-run -a python3 tools/bbedidle.py` (the window's own session).
 
+#### 141.58.96 A course's background colour on the Course tab (the owner, 2026-12-02)
+
+*"I need a way in the builder to set the BG color for a course."* The engine had it since wave 6:
+`palette 0|1|2 [dim] [ground <0-15>]` (141.16.6), the ground being bits 0 - 3 of the 3D9h byte. The builder
+wrote only the first two words.
+
+- **The control**: the Course tab's **Background**, beside its CGA palette, a read-only dropdown of the CGA's
+  sixteen by number and name (`0 black` ... `15 white`, `bbedjob.CGA16`) with a swatch of the chosen colour, and
+  `(default) black` for no `ground` word. Apply writes the ONE `palette` line (`bbedit.palette_code`):
+  `palette <the palette field> ground <n>`, or `palette 1 ground <n>` when the palette is left at its default
+  (palette 1 bright is the default's own), or no line at all when both are default.
+- **Read back** (`bbedit.palette_fields`): `ground <n>` goes to the Background and every other word of the
+  statement stays in the palette field as written, so nothing the fields do not name is lost.
+- **One undo step**: the Course tab's Apply runs through the window's checked edit (`_edit`) and its statements are
+  folded into one step (`merge_since`), the background with them.
+- **The picture shows it**: `bbedjob.palette` (the picture, the Kit tab, the art drag) gives colour 0 the byte's
+  ground instead of black. The Hercules picture is untouched (141.16.6).
+
+**Checked by** `tests/unit/t_bbedit.py` item 26's `_ground_case` (palette 0 dim and Background 9 write
+`palette 0 dim ground 9`, byte 09h, colour 0 light blue, read back, one undo restores the text; a red arm with the
+ground dropped from the write must fail the same read).
+
 ### 141.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
