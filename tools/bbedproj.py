@@ -200,6 +200,13 @@ def world_slots(toks):
             k = toks.index("on", 4)                 # with the cells in both forms (141.58.88)
             if k + 2 < len(toks) and _isnum(toks[k + 1]) and _isnum(toks[k + 2]):
                 out += [(k + 1, "x"), (k + 2, "y")]
+    elif toks[0] == "unocclude" and len(toks) >= 4 and _isnum(toks[1]) and _isnum(toks[2]):    # SPEC.md 141.53.3:
+        out += [(1, "px"), (2, "py")]               # its window's pixels are the projection's, from the origin (the
+        if "by" in toks[4:]:                        # cells' move, as a world art's), and its `by` cells move with
+            k = toks.index("by", 4) + 1             # the cells
+            while k + 1 < len(toks) and _isnum(toks[k]) and _isnum(toks[k + 1]):
+                out += [(k, "x"), (k + 1, "y")]
+                k += 2
     return out
 
 
@@ -1145,6 +1152,51 @@ class Document(object):
                       for x0, y0, x1, y1 in _rects({c for c, v in masks.items() if v == m})]
         self._write_cells("nohide", sorted(ln for _cs, ln, _m in src.nohide), codes, add)
         return add, remove, set()
+
+    def set_unocclude(self, add=(), remove=()):
+        """SPEC.md 141.53.3, 141.58.95: the `unocclude` windows changed as ONE undo step.  ADD: {(X, Y): (mask, cells)}
+        - pixels, by their 8 x 8 window from the course's origin, and the cells that drew them; a window a statement
+        already names has its mask and cells merged into that line (in place, its comment kept), a new one is a new
+        line after the last `unocclude` (else at the end).  REMOVE: statement KEYS (bbcourse.unocc_key) or line
+        numbers, those lines taken out.  Nothing is refused.  -> (keys added or grown, keys taken out, set())"""
+        src = self.analysis()["src"]
+        if src is None:
+            raise EditError("the course does not lay out, so no unocclude can be changed")
+        have = list(src.unocc)
+        rm = {r for r in remove}
+        gone = [st for st in have if st[4] in rm or B.unocc_key(*st[:4]) in rm]
+        by_win = {}
+        for st in have:
+            if st not in gone:
+                by_win.setdefault((st[0], st[1]), st)
+        edits, new, added = [], [], set()
+        for (x, y), (m, cells) in sorted((add or {}).items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            if not m:
+                continue
+            cells = frozenset(tuple(c) for c in cells) if cells is not None else None
+            st = by_win.get((x, y))
+            if st is not None:
+                m2 = st[2] | m
+                by2 = None if st[3] is None or cells is None else st[3] | cells
+                if (m2, by2) != (st[2], st[3]):
+                    edits.append((st[4], B.unocc_key(x, y, m2, by2)))
+                    added.add(B.unocc_key(x, y, m2, by2))
+            else:
+                new.append(B.unocc_key(x, y, m, cells))
+                added.add(new[-1])
+        if not edits and not new and not gone:
+            return set(), set(), set()
+        with self.group("unocclude: %s" % ("leave these occluders out" if added else "put the occluders back")):
+            for ln, key in edits:
+                self.set_statement(ln, "unocclude " + key)
+            for st in sorted(gone, key=lambda q: -q[4]):
+                self.remove(st[4])
+            if new:
+                left = [s_.line for s_ in self.statements() if s_.kind == "unocclude"]
+                after = left[-1] if left else None
+                for k, key in enumerate(new):
+                    self.insert("unocclude " + key, after=None if after is None else after + k)
+        return added, {B.unocc_key(*st[:4]) for st in gone}, set()
 
     def _set_cells(self, kw, add, remove, play):
         """set_noocclude's one edit: KW's statements (src.noocc) rewritten over the cells they name, ADD put in (PLAY

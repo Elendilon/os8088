@@ -1667,6 +1667,75 @@ def occ_ship_check(c, od, text):
                        "keeps %d record(s) they alone drew" % len(alone),
                        len(ppx(d3["records"]) - ppx(dv3["records"])), len(d3["shipped"]), len(sh)))
     bad += nohide_parts_check()
+    bad += unocclude_check()
+    return bad
+
+
+def unocclude_check():
+    """item 21 (SPEC.md 141.53.3, 141.58.95): *Leave out exactly these records* - OccView.uo_windows over some shipped
+    records of bbcourse._NOHIDE_P (every other one a guard rail drew, so the rail is only partly selected, and one a
+    face drew), Document.set_unocclude writes them as ONE undo step; the view derived at once (141.58.85) has no
+    record with a left-out pixel and every other pixel as it was; the real cut of the edited text the same; the hatch
+    (uo_pixels) is exactly those pixels; the same windows again change nothing; Undo puts the text back; put back by
+    key takes the lines out"""
+    import bbedocc as O
+    from array import array
+    bad = []
+    text = B._NOHIDE_P
+    c0 = B.compile_course(text, "uo.bbc", occluders=True)
+    od = J.occ_data(c0)
+    ow = array("i")
+    for row in B.owners_canvas(c0):
+        ow.extend(row)
+    W = c0.width
+    app = _OccApp(text)
+    app.pic = {"meta": {"occ": {"secs": 1}, "width": W, "lines": c0.lines, "x0": c0.x0, "y0": c0.y0}, "owners": ow,
+               "text": text}
+    v = O.OccView.__new__(O.OccView)
+    v.app, v.data, v.show, v.which = app, od, _Var(True), _Var("shipped")
+    sh = od["shipped"]
+    rail = [r["id"] for r in sh if any(O._drw(o)[:2] in ((8, 6), (8, 7)) and O._drw(o)[2] >= B.NHP_RAIL
+                                       for o in r["own"])]
+    face = [r["id"] for r in sh if r["own"] and all(O._drw(o)[2] == B.NHP_FACES for o in r["own"])]
+    if len(rail) < 2 or not face:
+        return ["item 21 (141.58.95): _NOHIDE_P ships %d rail and %d face records" % (len(rail), len(face))]
+    ks = rail[::2] + face[:1]
+    ppx = lambda rs: {(x, y_) for r in rs for y_, x0_, x1_ in r["runs"] for x in range(x0_, x1_ + 1)}  # noqa: E731
+    spx = ppx([sh[k] for k in ks])
+    win = v.uo_windows(ks)
+    d = app.doc
+    n0 = len(d.undo_stack)
+    added, removed, _r = d.set_unocclude(add=win)
+    lines = [ln for ln in d.text().split("\n") if ln.startswith("unocclude ")]
+    if len(d.undo_stack) != n0 + 1 or len(lines) != len(win) or len(added) != len(win) or removed:
+        bad.append("item 21 (141.58.95): set_unocclude over %d windows wrote %d lines in %d undo steps" % (
+            len(win), len(lines), len(d.undo_stack) - n0))
+    hatch = {(i % W, i // W) for i in v.uo_pixels()}
+    if hatch != spx:
+        bad.append("item 21 (141.58.95): the left-out hatch is %d px, the selection's %d (%d differ)" % (
+            len(hatch), len(spx), len(hatch ^ spx)))
+    uo1 = v.uo_keys()
+    dv, pv = O.derive(od, frozenset(), frozenset(), O.line_map(text, d.text()), frozenset(), frozenset(),
+                      frozenset(), uo1, lambda ks_: {(i % W, i // W) for i in v.uo_pixels(ks_)})
+    c1 = B.compile_course(d.text(), "uo.bbc", occluders=True)
+    od1 = J.occ_data(c1)
+    for name, dd in (("the derived view", dv), ("the real cut", od1)):
+        lo = [r["id"] for r in dd["shipped"] + dd["records"] if ppx([r]) & spx]
+        if lo or ppx(dd["records"]) != ppx(od["records"]) - spx:
+            bad.append("item 21 (141.58.95): %s keeps %d record(s) with a left-out pixel, %d rule pixels of %d" % (
+                name, len(lo), len(ppx(dd["records"])), len(ppx(od["records"]) - spx)))
+    if pv is None or "unocclude" not in pv["said"]:
+        bad.append("item 21 (141.58.95): the derived view is not provisional, or says %r" % (pv or {}).get("said"))
+    t1 = d.text()
+    if d.set_unocclude(add=win)[0] or d.text() != t1:
+        bad.append("item 21 (141.58.95): the same windows again changed the text")
+    d.undo()
+    if d.text() != text:
+        bad.append("item 21 (141.58.95): Undo does not put the text back")
+    d.set_unocclude(add=win)
+    _a, rm, _r = d.set_unocclude(remove=set(uo1))
+    if d.text() != text or rm != set(uo1):
+        bad.append("item 21 (141.58.95): put back every unocclude leaves %r" % d.text()[-160:])
     return bad
 
 
