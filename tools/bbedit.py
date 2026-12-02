@@ -3809,6 +3809,32 @@ class App(object):
                                                       for x in range(a, b + 1)))
         return got[1]
 
+    def _art_front(self, line):
+        """SPEC.md 137.58.88: for the `art ... on WX WY` on LINE, a test (X, Y) -> whether the picture's pixel there
+        was drawn IN FRONT of the cell it stands on (meta `depth`'s rank against depth.bin) - left the picture's;
+        None for an art with no `on`, or a picture with no depth (a refused cell: the check says why)"""
+        st = self.doc.statement(line)
+        dp = self.pic.get("depth") if self.pic else None
+        if st is None or dp is None or "on" not in st.toks[4:5]:
+            return None
+        meta = self.pic["meta"]
+        got = getattr(self, "_rank_cache", None)
+        if got is None or got[0] is not meta:
+            got = self._rank_cache = (meta, {(wx, wy): r for wx, wy, r in meta["depth"]["rank"]})
+        try:
+            r = got[1].get((int(st.toks[5]), int(st.toks[6])))
+        except (ValueError, IndexError):
+            return None
+        if r is None:
+            return None
+        W, H = meta["width"], meta["lines"]
+        return lambda X, Y: 0 <= X < W and 0 <= Y < H and dp[Y * W + X] > r
+
+    def _art_layered(self, line):
+        """whether the art on LINE is drawn round what stands in front of it (behind rails, 137.58.87; on a cell,
+        137.58.88), so a drag draws it again where it is rather than moving one drawing"""
+        return (line in self._art_behind() and bool(self._rail_px())) or self._art_front(line) is not None
+
     @staticmethod
     def _art_key(text):
         """TEXT with every `art` statement's line blanked to one token: two texts with one key draw one picture
@@ -3832,9 +3858,10 @@ class App(object):
         behind, rails = self._art_behind(), self._rail_px()
         for ln, f, x, y, _pix, _w, _h in arts:
             skip_ = rails if ln in behind else ()   # (137.58.87: a rail's pixel stays the rail's)
+            front = self._art_front(ln)             # (137.58.88: what is in front of its cell stays the picture's)
             for (ax, ay), v in (self._art_inks(f) or {}).items():
                 X, Y = x + ax, y + ay
-                if (X, Y) in skip_:
+                if (X, Y) in skip_ or (front is not None and front(X, Y)):
                     continue
                 if 0 <= X < W and 0 <= Y < H:
                     if herc:
@@ -3868,8 +3895,9 @@ class App(object):
             rows = {}
             x, y = x + ad["d"][0], y + ad["d"][1]
             rails = self._rail_px() if ln in self._art_behind() else ()   # (137.58.87: the rail in front, live)
+            front = self._art_front(ln)             # (137.58.88: what stands in front of its cell, live)
             for (ax, ay), v in (self._art_inks(f) or {}).items():
-                if (x + ax, y + ay) not in rails:
+                if (x + ax, y + ay) not in rails and not (front is not None and front(x + ax, y + ay)):
                     rows.setdefault(ay, []).append((ax, v))
             for ay, run in rows.items():
                 run.sort()
@@ -3900,9 +3928,9 @@ class App(object):
             return
         if (dx, dy) != ad["d"]:
             self.cv.move("artsel", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
-            if ad["line"] in self._art_behind() and self._rail_px():
-                ad["d"] = (dx, dy)                  # (SPEC.md 137.58.87: behind the rails - drawn again where it
-                self.cv.delete("artdrag")           # is now, so the rails it crosses stay in front)
+            if self._art_layered(ad["line"]):
+                ad["d"] = (dx, dy)                  # (SPEC.md 137.58.87/88: behind the rails, or on a cell - drawn
+                self.cv.delete("artdrag")           # again where it is now, so what stands in front stays in front)
                 self._draw_art_drag(self.cv)
                 if self.cv.find_withtag("artsel"):  # (under the dashed box and the overlays, as drawn first)
                     self.cv.tag_lower("artdrag", "artsel")
@@ -3930,7 +3958,42 @@ class App(object):
                   "picked) in the Iso view, not the Plan. Drag it there to move it - it moves at once, with "
                   "no new picture.", foreground="#666", wraplength=300,
                   justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
-        return row + 2
+        cell = self._art_cell_under(st.line)        # SPEC.md 137.58.88: anchored on the cell under its foot
+        b = ttk.Button(body, text="Stand on the cell under it" + (" (%d, %d)" % cell if cell else ""),
+                       command=lambda ln=st.line: self.art_stand(ln))
+        b.grid(row=row + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        if cell is None:
+            b.state(["disabled"])
+        return row + 3
+
+    def _art_cell_under(self, line):
+        """SPEC.md 137.58.88: the cell the picture drew under the art's bottom-centre pixel (owners.bin, the first
+        drawn pixel up from its foot that is not a guard rail's), or None with no picture or nothing drawn there"""
+        if not self._art_live():
+            return None
+        meta, ow = self.pic["meta"], self.pic["owners"]
+        W, H = meta["width"], meta["lines"]
+        rails = self._rail_px()
+        for ln, _f, x, y, _pix, w, h in self._arts():
+            if ln != line:
+                continue
+            X = x + w // 2
+            for Y in range(y + h - 1, y - 1, -1):
+                if 0 <= X < W and 0 <= Y < H and ow[Y * W + X] >= 0 and (X, Y) not in rails:
+                    return ow[Y * W + X] >> 8, ow[Y * W + X] & 255
+        return None
+
+    def art_stand(self, line):
+        """SPEC.md 137.58.88: the art on LINE stood on the cell under its foot (`on WX WY`; a `behind rails` taken
+        out - the anchor puts the back rails behind it and the front ones in front)"""
+        cell = self._art_cell_under(line)
+        st = self.doc.statement(line)
+        if cell is None or st is None:
+            return
+        t = list(st.toks[:4]) + ["on", str(cell[0]), str(cell[1])]
+        if t != list(st.toks) and self._edit(self.doc.set_statement, line, " ".join(t),
+                                             label="stand the art on a cell") is not None:
+            self.select(line)
 
     def nudge_art(self, line, dx, dy):
         st = self.doc.statement(line)
@@ -5203,6 +5266,11 @@ class App(object):
             ow = array("i")
             with open(os.path.join(out, "owners.bin"), "rb") as f:
                 ow.frombytes(f.read())
+            dp = None
+            if meta.get("depth"):                   # SPEC.md 137.58.88: the painter's order a pixel, for art ON a cell
+                dp = array(meta["depth"]["type"])
+                with open(os.path.join(out, "depth.bin"), "rb") as f:
+                    dp.frombytes(f.read())
         except (OSError, ValueError) as e:
             self._msg("The picture could not be read: %s" % e)
             return
@@ -5215,7 +5283,7 @@ class App(object):
         if self.show_gaps.get() and meta.get("gaps") is None and not self.pic_after:
             self.root.after(10, self.run_picture)   # (drawn before the overlay was turned on: again, with them)
         first = self.pic is None
-        self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text}
+        self.pic = {"meta": meta, "cga": cga, "herc": herc, "owners": ow, "text": text, "depth": dp}
         self.occ.loaded(out, meta)
         if text != self.doc.text() and self._pic_key(text) == self._pic_key(self.doc.text()):
             noocc = self._noocc_lines(text) != self._noocc_lines(self.doc.text())

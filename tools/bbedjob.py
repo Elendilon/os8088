@@ -16,7 +16,9 @@ PICTURE compiles WITHOUT the occluder pass (fast) and with the part's block
 limit lifted, because the picture is all it keeps: a course over the limit
 still gets a picture to look at, and the CHECK says what is over. It writes
 OUTDIR/cga.png, OUTDIR/herc.png, OUTDIR/owners.bin (the cell that drew each
-pixel, 256 wx + wy or -1, int32 rows) and OUTDIR/meta.json (the size, the
+pixel, 256 wx + wy or -1, int32 rows), on a course with art OUTDIR/depth.bin
+(which op of the painter's order drew each pixel last, + 1, rows of meta
+`depth`'s type: SPEC.md 137.58.88) and OUTDIR/meta.json (the size, the
 origin, every mark the visibility audit weighs with its seen and hidden
 pixels; with --gaps, the gap band's candidate faces, SPEC.md 137.57.4). With
 --occ it also compiles WITH the occluders and writes OUTDIR/occ.json: every
@@ -119,6 +121,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     path = name or path
     B.BLK_MAX = 1 << 30                         # the picture's alone: never a part that ships (137.58.8)
     B.RAIL_PX = True                            # SPEC.md 137.58.87: the rails' pixels, for art behind them
+    B.ART_DEPTH = True                          # SPEC.md 137.58.88: the painter's order a pixel, for art ON a cell
     B.GAP_DETECT = gaps                         # the gap band's candidates, only while the overlay shows (137.58.21)
     emit(stage="compile", what="laying the course")
     dropped = []                                # SPEC.md 137.58.21: a `gap` an edit left banding nothing is
@@ -174,6 +177,15 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         a.extend(row)
     with open(os.path.join(out, "owners.bin"), "wb") as f:
         a.tofile(f)
+    depth = None
+    if art_live and getattr(c, "depth_px", None) is not None:   # SPEC.md 137.58.88: which op drew each pixel last
+        top = max(c.cell_rank.values()) if c.cell_rank else 0     # (+ 1, 0 none) and each cell's last op, for an art
+        d = array("H" if top < 65536 else "i")                    # standing ON a cell, painted live by the window
+        for row in c.depth_px:
+            d.fromlist(row.tolist())
+        with open(os.path.join(out, "depth.bin"), "wb") as f:
+            d.tofile(f)
+        depth = {"type": d.typecode, "rank": [[wx, wy, r] for (wx, wy), r in sorted(c.cell_rank.items())]}
     marks = []
     try:
         for m in B.vis_marks(c):
@@ -216,7 +228,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
             "warnings": [warning(w) for w in c.warnings] + (occm["warnings"] if occm else []), "occ": occm,
             "kit": kitm,
             "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
-            "rail_px": rail_runs(c) if art_live else None,
+            "rail_px": rail_runs(c) if art_live else None, "depth": depth,
             "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
     with open(os.path.join(out, "meta.json"), "w") as f:
         json.dump(meta, f)
