@@ -591,7 +591,7 @@ def refusals_check():
 
 
 def telemove_check():
-    """SPEC.md 137.58.92: moving a teleport moves its pads and leaves its exit, unless the moved block holds the
+    """SPEC.md 137.58.93: moving a teleport moves its pads and leaves its exit, unless the moved block holds the
     floor under the exit; a whole-course shift still moves both -> [problems]"""
     bad = []
     text = ("course t\nfloor rect 4 4 12 8 flat 4\nfloor rect 20 4 26 8 flat 4\n"
@@ -1344,9 +1344,18 @@ def route_lint_check():
         with contextlib.redirect_stdout(out):
             rc = J.check(p_, True)
         res = json.loads(out.getvalue().strip().splitlines()[-1])
+        if res.get("route") == "pending":          # (SPEC.md 137.58.92: the route's warnings come with the ROUTE
+            if [w for w in res.get("warnings", []) if w["kind"] == "route"]:    # job, never before its route)
+                bad.append("item 25: the check job gave route warnings with its route still pending")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = J.check(p_, True, route=True)
+            res = json.loads(out.getvalue().strip().splitlines()[-1])
         rw = [w for w in res.get("warnings", []) if w["kind"] == "route"]
-        if rc or not res.get("ok") or [(w["line"], tuple(w["cell"])) for w in rw] != [(8, (5, 5))]:
-            bad.append("item 25: the check job (strict) gave rc %d, ok %r, route warnings %r" % (rc, res.get("ok"), rw))
+        if rc or not res.get("ok") or [(w["line"], tuple(w["cell"])) for w in rw] != [(8, (5, 5))] or \
+                res.get("route") != "done":
+            bad.append("item 25: the check job (strict) gave rc %d, ok %r, route %r, route warnings %r" % (
+                rc, res.get("ok"), res.get("route"), rw))
     # the window's words and buttons
     msgs = {
         "seesaw": "rl.bbc:9: route: way (7, 7) is next to the see-saw of line 5: the autopilot counts ...",
@@ -2442,7 +2451,7 @@ def main():
     bad += kit_view_check()
     bad += diag_check()                             # 29. diagonals and corners (137.58.53)
     bad += copymove_check()                         # 30. the course moved over, several moved, copy and paste
-    bad += telemove_check()                         # 137.58.92: a teleport's pads move, its exit stays
+    bad += telemove_check()                         # 137.58.93: a teleport's pads move, its exit stays
     bad += refusals_check()                         # 31. nothing undone behind the author's back (137.58.62)
     for b_ in bad:
         print("FAIL " + b_)

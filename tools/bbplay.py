@@ -120,10 +120,11 @@ def compile_full(text, name, trap=False):
     as `bbedjob.py check` runs it unless given --trap (137.58.24) - so the compile cache's key is the check's and a
     text the builder has checked is a hit.  TRAP_CHECK is set for this call alone"""
     held, B.TRAP_CHECK = B.TRAP_CHECK, bool(trap)
-    try:
-        return B.compile_course(text, name)
+    hp, B.PIC_NOPLAN = B.PIC_NOPLAN, True       # SPEC.md 137.58.92: the check's compile defers the route search, so
+    try:                                        # this one does too (its key) and finishes it: the route job's seed
+        return B.finish_route(B.compile_course(text, name))     # when it has run, else the search here
     finally:
-        B.TRAP_CHECK = held
+        B.TRAP_CHECK, B.PIC_NOPLAN = held, hp
 
 
 def save_course(c, out):
