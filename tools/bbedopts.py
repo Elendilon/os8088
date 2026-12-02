@@ -1,4 +1,4 @@
-"""bbedopts.py - every clause a course statement may take, as data, for the builder's inspector (SPEC.md 137.58.37)
+"""bbedopts.py - every clause a course statement may take, as data, for the builder's inspector (SPEC.md 141.58.37)
 
 The Bounce Bonanza course builder (tools/bbedit.py) shows a control for EVERY option a statement has, written or
 not: an optional clause the author has not typed is still a spinbox, a choice or a tick box, and setting it writes
@@ -30,8 +30,8 @@ DEDICATED = {
 
 
 def _art_names():
-    """SPEC.md 137.58.65: the art an `art` statement may name - every .bba in the courses folder (its top level:
-    a gate's designer art is in gates/, 137.41.12)"""
+    """SPEC.md 141.58.65: the art an `art` statement may name - every .bba in the courses folder (its top level:
+    a gate's designer art is in gates/, 141.41.12)"""
     try:
         return tuple(sorted(f for f in os.listdir(B.COURSE_DIR) if f.endswith(".bba")))
     except OSError:
@@ -39,7 +39,7 @@ def _art_names():
 
 
 def _ga_names(kind):
-    """the art a gate (KIND B.GT_KG) or a bridge (B.GT_KB) may name (`art <name>`: SPEC.md 137.41.12): the .bba
+    """the art a gate (KIND B.GT_KG) or a bridge (B.GT_KB) may name (`art <name>`: SPEC.md 141.41.12): the .bba
     files there drawn for it"""
     out = []
     try:
@@ -70,14 +70,14 @@ def O(w, t, label, hint="", **kw):
     """one option: W the clause word (None for a positional value at `pos`), T its type -
     num   a number (lo, hi, inc; d the default it is written with)
     choice one of `vals` (shown as radio buttons when there are few; `blank` names the state with no clause)
-    flag  the bare word, on or off (`tail` words written after it: art's `behind rails`, SPEC.md 137.58.87)
+    flag  the bare word, on or off (`tail` words written after it: art's `behind rails`, SPEC.md 141.58.87)
     pair  two numbers (d "a b")
     triple three numbers (d "a b c": a LAUNCH's speed)
     name  a word matching `pattern`
     sides guard's `side` edges: any of +x -x +y -y (none ticked: the clause out, the floor's open edges)
     bare  one of `vals` written alone (gap's sw | se)
     mode  one of `modes`: (value, label, clauses [(word, default)], words it takes out)
-    piece which piece of each cell the statement lays (SPEC.md 137.24.4, 137.58.53): "half <side>", "quarter
+    piece which piece of each cell the statement lays (SPEC.md 141.24.4, 141.58.53): "half <side>", "quarter
           <edge>" (PIECES), or blank: the whole cell - written right after the statement word
     `at` where a new clause goes: None the end (before a trailing `hidden`), an index, or (word, k) k past that
     word; `need` a test of the statement's tokens for when the row applies; `req` no way to clear it; `skip`
@@ -91,9 +91,9 @@ def O(w, t, label, hint="", **kw):
 
 
 CHANNELS = tuple(B.GT_CHANNELS)
-BASE_DEPTHS = tuple("%g" % (q / 4.0) for q in range(1, 13))     # a see-saw's `base <units>`: 0.25 - 3 (137.42.12)
+BASE_DEPTHS = tuple("%g" % (q / 4.0) for q in range(1, 13))     # a see-saw's `base <units>`: 0.25 - 3 (141.42.12)
 DIRS4 = ("+x", "-x", "+y", "-y")
-# the pieces a statement may lay of each cell (SPEC.md 137.24.3 - 137.24.4): halves named by the side of the SCREEN
+# the pieces a statement may lay of each cell (SPEC.md 141.24.3 - 141.24.4): halves named by the side of the SCREEN
 # they are on, quarters by the one cell edge they own
 HALVES = ("up", "down", "left", "right")
 QUARTERS = ("n", "e", "s", "w")
@@ -105,7 +105,7 @@ def _no_box(t):
 
 
 def _piece_rows():
-    """the Piece row and the box's chamfer: what floor, wall, goal and hole share (SPEC.md 137.58.53)"""
+    """the Piece row and the box's chamfer: what floor, wall, goal and hole share (SPEC.md 141.58.53)"""
     return [
         O("half", "piece", "Piece", "the whole cell, or one half or quarter of each cell of its shape (the other "
           "part left as it was: empty, or what an earlier statement laid)", d="half left", need=_no_box),
@@ -151,13 +151,13 @@ OPTIONS = {
         O("rest", "choice", "At rest", "the end down while nothing tips it (- the -x / -y end)",
           vals=("-", "+"), blank="-", at=("pivot", 2)),
         O("base", "choice", "Column under it", "a solid column under the plate, to the ground or that many "
-          "units deep; its top clear of the plate in every pose (SPEC.md 137.42.12)",
+          "units deep; its top clear of the plate in every pose (SPEC.md 141.42.12)",
           vals=("ground",) + BASE_DEPTHS, blank="none"),
     ],
     ("archway", None): [
         O("along", "choice", "Runs along", req=True, vals=("x", "y")),
         O("under", "num", "Clearance", "units over the floor, 2 - 4 (blank 2)", lo=2, hi=4, inc=0.5, d="2.5"),
-        O("top", "flag", "Walkable top: the ball lands and rolls on the lintel and the legs (137.12.3.7)"),
+        O("top", "flag", "Walkable top: the ball lands and rolls on the lintel and the legs (141.12.3.7)"),
     ],
     # -- game --------------------------------------------------------------------------------------------------
     ("cup", None): [
@@ -182,16 +182,16 @@ OPTIONS = {
     ("pad", None): [
         O(None, "choice", "Ball", pos=1, vals=tuple(B.MAT_NAMES), req=True),
     ],
-    ("art", None): [                                # SPEC.md 137.58.65: ART, a text pixmap over the picture
+    ("art", None): [                                # SPEC.md 141.58.65: ART, a text pixmap over the picture
         O(None, "choice", "Picture file", "a .bba in the courses folder", pos=1, vals=_art_names(), req=True),
-        O(None, "num", "Across (X)", "its left edge: a world position (`world`, SPEC.md 137.58.89), else the "
+        O(None, "num", "Across (X)", "its left edge: a world position (`world`, SPEC.md 141.58.89), else the "
           "picture's pixels (legacy)", pos=2, lo=-4095, hi=4095, inc=1, req=True),
         O(None, "num", "Down (Y)", "its top: a world position (`world`), else the picture's pixels (legacy)", pos=3,
           lo=-4095, hi=4095, inc=1, req=True),
-        O("on", "pair", "Stands on cell", "SPEC.md 137.58.88: wx wy - the art takes that cell's place in the "
+        O("on", "pair", "Stands on cell", "SPEC.md 141.58.88: wx wy - the art takes that cell's place in the "
           "painter's order: what is drawn before it (the back rails) is behind the art, what is drawn after it in "
           "front (blank: over everything)", lo=0, hi=255, d="4 4", need=lambda t: "behind" not in t[4:]),
-        O("behind", "flag", "Behind guard rails", "SPEC.md 137.58.87: painted everywhere but a guard rail's "
+        O("behind", "flag", "Behind guard rails", "SPEC.md 141.58.87: painted everywhere but a guard rail's "
           "posts and bars, so every rail stands in front (Stands on cell is the finer one)", tail=("rails",),
           need=lambda t: "on" not in t[4:]),
     ],
@@ -202,9 +202,9 @@ OPTIONS = {
         O("branch", "name", "Branch", "1 - 5 of A-Z 0-9; blank: the main route", pattern=r"^[A-Z0-9]{1,5}$",
           d="B"),
         O("from", "num", "Forks from main point", "a branch's FIRST point: the main route point it leaves from "
-          "(the plan's 'fork N'; SPEC.md 137.58.82)", lo=1, hi=999, inc=1),
+          "(the plan's 'fork N'; SPEC.md 141.58.82)", lo=1, hi=999, inc=1),
     ],
-    ("teleport", None): [                           # SPEC.md 137.58.77, 137.59: a tube with no path
+    ("teleport", None): [                           # SPEC.md 141.58.77, 141.59: a tube with no path
         O(None, "choice", "Comes out", "keep: rolling on along the exit; launch: fired at its speed; drop: out of a "
           "mouth on the wall behind the exit", pos=1, vals=tuple(B.TK_NAMES), req=True),
         O("out", "choice", "Leaves along", "the exit's direction (blank: from the pads toward the exit)",
@@ -216,11 +216,11 @@ OPTIONS = {
           inc=0.5, d="3", need=lambda t: t[1:2] in (["drop"], ["launch"]), req=False),
         O("at", "num", "Pad height", "units: the pads laid a flat floor there (blank: a floor pad keeps its own, "
           "an empty or pit cell takes the bowl's bottom)", lo=-8, hi=60, inc=0.25, d="0"),
-        O("contact", "flag", "Must land on the pad (not just pass over it)", "SPEC.md 137.59.12: the pads take the "
+        O("contact", "flag", "Must land on the pad (not just pass over it)", "SPEC.md 141.59.12: the pads take the "
           "ball only in contact with their floor - into a pit's hole and down onto the pad, never as it rolls or "
           "flies over the hole's mouth"),
     ],
-    # -- movers (SPEC.md 137.12.3.3, 137.43) -----------------------------------------------------------------
+    # -- movers (SPEC.md 141.12.3.3, 141.43) -----------------------------------------------------------------
     ("prop", "windmill"): [
         O("period", "choice", "Turns every", "steps, a blade's turn", vals=tuple(map(str, B.WM_PERIODS)),
           blank="64"),
@@ -579,7 +579,7 @@ def _fix(t, o):
 
 
 def statement_error(code):
-    """the compiler's refusal of one statement on its own (SPEC.md 137's grammar), or None: what the tests hold a
+    """the compiler's refusal of one statement on its own (SPEC.md 141's grammar), or None: what the tests hold a
     row's default to"""
     try:
         B._parse_text(code)

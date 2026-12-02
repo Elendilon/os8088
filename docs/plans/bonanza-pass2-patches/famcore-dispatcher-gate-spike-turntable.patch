@@ -40,7 +40,7 @@ index e023a88..385a299 100644
 --- a/SPEC.md
 +++ b/SPEC.md
 @@ -288934,6 +288934,40 @@ walk's slice `[bz_lr0, bz_lr1)` or whose cell is in the window counts: a turn
- anywhere else marks nothing (137.19.10 item 11) and refills nothing. The
+ anywhere else marks nothing (141.19.10 item 11) and refills nothing. The
  STEP's wake is n plus the nearest (`bz_fwkk`, a distance, 4000h none).
  
 +**No wake depends on the slice or the window (2026-11-29, the speed pass).**
@@ -95,9 +95,9 @@ index b79b482..9675ef6 100644
 +                                ; play's start; its segment every dispatch's)
  VAR bz_frec,BZ_FAMMAX * BZF_REC ; the slot records
  VAR bz_fls,BZ_FAMMAX * 2        ; per slot, ITS RECORDS (bz_flist, a play's start;
- VAR bz_flst,BZ_PROPALL          ; SPEC.md 137.25.6.10): +0 its list's start in
+ VAR bz_flst,BZ_PROPALL          ; SPEC.md 141.25.6.10): +0 its list's start in
 @@ -74,11 +75,12 @@ VAR bz_fwk,BZ_FAMMAX * 2        ; per slot, its STEP's WAKE (bz_fstp, SPEC.md
-                                 ; 137.25.6.11): the bz_nstep its STEP next runs
+                                 ; 141.25.6.11): the bz_nstep its STEP next runs
                                  ; at, 0 every step (a family that never writes it)
  VAR bz_fwkk,2                   ; a waking family's scratch: its nearest wake so far
 -VAR bz_ftnp,4                   ; bz_ftnext's far pointer (bz_fstp writes it)
@@ -110,7 +110,7 @@ index b79b482..9675ef6 100644
 +VAR bz_fwm,1                    ; the material bz_fstp last saw; 0FFh (no ball's)
 +                                ; after a respawn: every STEP runs at the next bz_fstp
 +VAR bz_fwall,1                  ; (written by bz_pinit and bz_props, read by nothing:
-+                                ; no wake depends on the slice now, 137.25.6.11)
++                                ; no wake depends on the slice now, 141.25.6.11)
  %endmacro
  
  ; -----------------------------------------------------------------------------
@@ -118,8 +118,8 @@ index b79b482..9675ef6 100644
  ; the element, both passed through.  -> AX as the last hook called left it
  ; (POSE's AL the pose), 0 when none was called.  Preserves all but AX.  Each
  ; walks the hook's LIST (bz_ffetch's): only the families that have the hook,
--; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).
-+; each entry's far pointer called where it lies (SPEC.md 137.25.6.3).  One
+-; each entry's far pointer called where it lies (SPEC.md 141.25.6.3).
++; each entry's far pointer called where it lies (SPEC.md 141.25.6.3).  One
 +; head, two loops: bz_fone - the wheel's POSE of every lane it walks - tests a
 +; kind an entry and calls its one hook with nothing kept round the call;
 +; bz_fall keeps its place round each.
@@ -229,14 +229,14 @@ index b79b482..9675ef6 100644
      ret
  
  ; -----------------------------------------------------------------------------
--; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's: as bz_fall's
+-; bz_fstp - every family's STEP (SPEC.md 141.25.6.11), bz_step's: as bz_fall's
 -; walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step still AHEAD
 -; is not called - a family that schedules itself (its timers' next flip, its
 -; ball-local work) costs a step nothing until then.  Every slot is called,
 -; whatever its wake, when bz_fwall is set or the material moved since the
 -; last call (a family's STEP compares it); bz_fwall cleared after.  DS = ours.
 -; Preserves all but AX.
-+; bz_fstp - every family's STEP (SPEC.md 137.25.6.11), bz_step's last call: as
++; bz_fstp - every family's STEP (SPEC.md 141.25.6.11), bz_step's last call: as
 +; bz_fall's walk of the STEP list, but a slot whose WAKE (bz_fwk) is a step
 +; still AHEAD is not called - a family that schedules itself (its timers' next
 +; turn, its ball-local work) costs a step nothing until then.  Every slot is
@@ -342,7 +342,7 @@ index b79b482..9675ef6 100644
      ret
 -
 -; -----------------------------------------------------------------------------
--; bz_ftnext - a TIMER's next turn (SPEC.md 137.25.6.11), a family STEP's by
+-; bz_ftnext - a TIMER's next turn (SPEC.md 141.25.6.11), a family STEP's by
 -; `call far [bz_ftnp]` (fam/bzfwalk.inc's BZ_FTNEXT): ES:SI = its record, DL
 -; its element, AL = the offset of its ON, AH = 1 a turntable's (its MASK turn
 -; always, ON its warning while 0 < ON <= MASK) or 0 a popspike's (ON 0 never
@@ -424,13 +424,13 @@ index b79b482..9675ef6 100644
 +%endif
  
  ; -----------------------------------------------------------------------------
- ; bz_frst - a RESPAWN's families (SPEC.md 137.25.6.3, 137.25.7.2), from bz_step's
+ ; bz_frst - a RESPAWN's families (SPEC.md 141.25.6.3, 141.25.7.2), from bz_step's
 @@ -461,7 +379,7 @@ bz_frst:
  .r:
      pop es
      pop ds
--    mov byte [bz_fwall], 1      ; (every STEP runs next: 137.25.6.11)
-+    mov byte [bz_fwm], 0ffh     ; (every STEP runs next: 137.25.6.11)
+-    mov byte [bz_fwall], 1      ; (every STEP runs next: 141.25.6.11)
++    mov byte [bz_fwm], 0ffh     ; (every STEP runs next: 141.25.6.11)
      mov ax, 0100h | BZ_HK_RESET ; AH = 1: the RESPAWN class (a family with no
      call bz_fall                ; RESET entry is not called)
      pop di
@@ -475,7 +475,7 @@ index ca2eada..5e57f29 100644
 @@ -68,13 +86,14 @@
  
  ; -----------------------------------------------------------------------------
- ; THE WAKE (SPEC.md 137.25.6.11): a family that schedules its STEP writes the
+ ; THE WAKE (SPEC.md 141.25.6.11): a family that schedules its STEP writes the
 -; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step).  Between, the
 -; engine does not call it (bz_fstp) - unless a play starts, a respawn, the
 -; walk's slice moves or the material changes, when every STEP runs.  A STEP
@@ -563,12 +563,12 @@ index 129f991..2ea75ae 100644
  ; STEP: each timed bridge the count about to be made flips MARKED, and the
 -; window refilled when it is in it
 +; window refilled when it is in it.  The bridges are walked only on a step one
-+; of them turns at (bz_ftw, the family's next: SPEC.md 137.25.6.11), wherever
++; of them turns at (bz_ftw, the family's next: SPEC.md 141.25.6.11), wherever
 +; it is, and each then says its next turn; a channel's art counting its frames
 +; costs none of that.
  gt_step:
      call gt_slot
-     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
+     mov word [bz_fwkk], 4000h   ; (141.25.6.11: the nearest wake, a distance)
 @@ -153,18 +154,16 @@ gt_step:
      call gt_walk                ; every art lane of channel c MARKED
      jcxz .t
@@ -677,13 +677,13 @@ index 129f991..2ea75ae 100644
 +    jae .x
 +    mov [bz_fwkk], ax
  .x:
-     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
+     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)
      add ax, [bz_nstep]
 @@ -255,10 +273,7 @@ gt_pose:
  ; CELL: a shut gate's cell a WALL; a bridge's written from its record
  gt_cell:
      call gt_slot                ; DI = the slot
--    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
+-    xor ax, ax                  ; (a new window: the STEP runs next, 141.25.6.11)
 -    call gt_setwk
      call gt_walk                ; ES = the course, BP its list, CX its count
 -    mov bp, bx
@@ -714,7 +714,7 @@ index ebd7c64..324d01d 100644
  ; CELL: the window's cells of the family for this ball, then the centre's rule
  sp_cell:
      call sp_slot                ; DI = the slot
--    xor ax, ax                  ; (a new window: the STEP runs next, 137.25.6.11)
+-    xor ax, ax                  ; (a new window: the STEP runs next, 141.25.6.11)
 -    call sp_setwk
      call sp_walk                ; ES = the course, BP its list, CX its count
      mov bp, bx
@@ -750,7 +750,7 @@ index ebd7c64..324d01d 100644
      jmp short .n
  .mem:
 +    cmp bl, BZN_C               ; the window's centre a membrane: the STEP every
-+    jne .mg                     ; step from this one (TORN, 137.25.6.11)
++    jne .mg                     ; step from this one (TORN, 141.25.6.11)
 +    xor ax, ax
 +    call sp_setwk
 +.mg:
@@ -808,7 +808,7 @@ index ebd7c64..324d01d 100644
 -    mov dl, [bx]                ; its NEXT turn, when it can matter
 -    call sp_next
 +.d:
-+    dec dx                      ; its NEXT turn (137.25.6.11), wherever it is:
++    dec dx                      ; its NEXT turn (141.25.6.11), wherever it is:
 +    and dl, al                  ; the nearer of ((ON - q - 2) AND mask) + 1
 +    not ah                      ; and ((mask - q - 1) AND mask) + 1 (mask is
 +    dec ah                      ; -1 and NOT q is -q - 1, mod mask + 1)
@@ -873,16 +873,16 @@ index c37a62b..d0a7c6a 100644
  ;         can change only where t of n + 1 is 0 (a turn) or WAT (the warning),
 -;         so every other element costs the one test.
 +;         so every other element costs the one test.  It runs at its WAKE
-+;         (SPEC.md 137.25.6.11): the nearest step any element can turn at,
++;         (SPEC.md 141.25.6.11): the nearest step any element can turn at,
 +;         wherever it is (`.tn`).
  ;   POSE  the element's pose.
  ;
- ; A FAMILY PART (SPEC.md 137.25.6.2), linked against the package's bss as the
+ ; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss as the
 @@ -67,11 +69,6 @@ TT_KFLOOR   equ 1               ; a floor's kind byte: KIND_FLOOR, SURF_NORMAL (
  
  ; CELL: the window's gaps (and a fallen ball's centre) a NEAR VOID
  tt_cell:
--    call tt_slot                ; (a new window: the STEP runs next, 137.25.6.11)
+-    call tt_slot                ; (a new window: the STEP runs next, 141.25.6.11)
 -    push ax
 -    xor ax, ax
 -    call tt_setwk
@@ -921,7 +921,7 @@ index c37a62b..d0a7c6a 100644
  
  ; STEP: each pose the count about to be made changes MARKED, and the window
 -; refilled when it is in it
-+; refilled when it is in it; then THE WAKE (137.25.6.11), the nearest step an
++; refilled when it is in it; then THE WAKE (141.25.6.11), the nearest step an
 +; element can turn at.  With t' the step of the quarter n + 1 is in and s0, s1
 +; its SEQ bits for that quarter and the next: a floor whose next is a gap (s0
 +; alone) and t' < WAT turns at its WARNING, WAT - t' steps on; s0 <> s1 at the
@@ -931,7 +931,7 @@ index c37a62b..d0a7c6a 100644
  tt_step:
 -    call tt_slot
 +    push ax                     ; (the slot: the wake's index)
-     mov word [bz_fwkk], 4000h   ; (137.25.6.11: the nearest wake, a distance)
+     mov word [bz_fwkk], 4000h   ; (141.25.6.11: the nearest wake, a distance)
      call tt_walk
 -.l:
      jcxz .x
@@ -1001,7 +1001,7 @@ index c37a62b..d0a7c6a 100644
 +    pop bx                      ; BX = 2 slot: its wake
 +    xor bh, bh
 +    shl bx, 1
-     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)
+     mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)
      add ax, [bz_nstep]
 -    call tt_setwk
 +    mov [bz_fwk + bx], ax
@@ -1120,18 +1120,18 @@ index 5d64ae2..1ec9a63 100644
              ("spmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "pop-rise", "never drawn"),
 -            ("spfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "pop-rise", None),
 +            ("spfref", ("    jc .d\n    mov byte [bz_fref], 1\n", "    jc .d\n"), "pop-rise", None),
-             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
-             ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
-                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+             # SPEC.md 141.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+             ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n",
+                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n"
 @@ -3707,7 +3707,7 @@ def tt_reds():
              ("ttkept", (("    jne .w                      ; its top, a gap all the same\n", "    jne .n\n"),
                          ("    jge .w\n", "    jge .n\n")), "tt-fallen", "the window"),
              ("ttmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "tt-rest", "never drawn"),
 -            ("ttfref", ("    ja .tn\n    mov byte [bz_fref], 1\n", "    ja .tn\n"), "tt-rest", None),
 +            ("ttfref", ("    jc .tn\n    mov byte [bz_fref], 1\n", "    jc .tn\n"), "tt-rest", None),
-             # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
-             ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
-                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+             # SPEC.md 141.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+             ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n",
+                     "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n"
 -- 
 2.43.0
 

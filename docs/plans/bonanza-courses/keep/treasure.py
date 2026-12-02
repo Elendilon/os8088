@@ -187,5 +187,5 @@ if __name__ == "__main__":
     if "--y0" in sys.argv:
         Y0 = int(sys.argv[sys.argv.index("--y0") + 1])
     for ln, cell in zip(lines(), ("42 18", "42 20")):
-        print(ln + " on " + cell)               # (SPEC.md 137.58.88: each stands on the front-most cell it lies on -
+        print(ln + " on " + cell)               # (SPEC.md 141.58.88: each stands on the front-most cell it lies on -
         #                                         the back rails behind the coins, the east and front ones in front)

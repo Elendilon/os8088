@@ -1,6 +1,6 @@
 ; =============================================================================
 ; apps/bonanza/fam/bzfwalk.inc - a family part's WALK over its OWN records
-; (SPEC.md 137.25.6.10): bz_flist built, at the play's start, each slot's list
+; (SPEC.md 141.25.6.10): bz_flist built, at the play's start, each slot's list
 ; of the course's records whose kind is the family's, so a hook walks those
 ; and never the whole prop table (PLAYGROUND's 66, of which a family has a
 ; handful).  A list holds record INDEXES (a byte each), in record order:
@@ -85,7 +85,7 @@
 %endmacro
 
 ; -----------------------------------------------------------------------------
-; THE WAKE (SPEC.md 137.25.6.11): a family that schedules its STEP writes the
+; THE WAKE (SPEC.md 141.25.6.11): a family that schedules its STEP writes the
 ; bz_nstep it next needs into bz_fwk (BZ_FSETWK; 0 every step; at most 4000h
 ; ahead, which is "nothing due").  Between, the engine does not call it
 ; (bz_fstp) - unless a respawn or a changed material forces every STEP.  A
@@ -105,7 +105,7 @@
     shr bx, 1
     shr bx, 1
     mov [bz_fwk + bx], ax
-    mov byte [bz_fwd], 1        ; (137.25.6.11.1: the earliest wake stale - a
+    mov byte [bz_fwd], 1        ; (141.25.6.11.1: the earliest wake stale - a
     pop bx                      ; CELL's or a CONTACT's; a STEP's is read back)
     ret
 %endmacro

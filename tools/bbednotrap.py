@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.66: NO TRAP's WARNING in the builder (137.14.4.1.6) - a course with a pit the ball cannot
+"""SPEC.md 141.58.66: NO TRAP's WARNING in the builder (141.14.4.1.6) - a course with a pit the ball cannot
 climb out of BUILDS, Course > Check for softlocks lists its `notrap` warning in the problems list, and picking
 that row lights where: every cell the search reached tinted, the edge it does not get past outlined red, the
 start ringed - in the Plan view and on the Iso picture - with the warning's whole text in the bar under the list.
