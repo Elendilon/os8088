@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.91: THE BUILDER RESTARTED FINDS ITS WORK - the course builder's jobs after an edit (the picture
+"""SPEC.md 141.58.91: THE BUILDER RESTARTED FINDS ITS WORK - the course builder's jobs after an edit (the picture
 with its occluders at once, the full check two seconds later: bbedit.App.run_picture's and run_check's command
 lines, each a fresh process with a fresh temp folder as a new builder session makes), then the same text again in
 NEW processes - a restart - which must come out of the compile cache: the picture, its occluders and the check.
@@ -11,7 +11,7 @@ Headless (no Tk).
    closed before its check ran: compiled, the picture SHOWN (its `picture` line) before its occluders land;
 2. the restart: the picture job again, a new process and temp folder: the picture and its occluders each a cache
    HIT (`cached`, `occ_cached` on its `done` line) - the old miss, the occluders' key moved by the memos the
-   picture's own compile left (137.58.91);
+   picture's own compile left (141.58.91);
 3. the window's sequence on a second fresh text: the picture job and the check 2 s after it; the occluders'
    compile and the check's are ONE compile - whichever job comes second waits for the other's (or finds it);
 4. the restart of 3: the picture, its occluders and the check each a cache HIT;
@@ -20,7 +20,7 @@ Headless (no Tk).
 6. the entries the run wrote are deleted.
 
 --red runs the jobs with BB_RED_MEMOS=1 (the memos a compile leaves kept between compiles, the keying before
-137.58.91) and must FAIL at item 2: the restarted picture is a hit and its occluders are not.  Default course:
+141.58.91) and must FAIL at item 2: the restarted picture is a hit and its occluders are not.  Default course:
 MILL (half a minute cold here); the owner's KEEP for the measurement."""
 import json
 import os

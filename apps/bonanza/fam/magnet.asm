@@ -1,5 +1,5 @@
 ; =============================================================================
-; apps/bonanza/fam/magnet.asm - BONANZA's MAGNETS FAMILY (SPEC.md 137.33): one
+; apps/bonanza/fam/magnet.asm - BONANZA's MAGNETS FAMILY (SPEC.md 141.33): one
 ; kind, `magnet`, a magnet on a post.  Its FIELD is the N cells out from the
 ; post along its way (record +18: bit 1 the y axis, bit 0 the negative way;
 ; +20 N).  A SIDE magnet pulls the ball's velocity toward its post, +21 S
@@ -24,7 +24,7 @@
 ; ball's cell, which the same step's STEP sees.
 ; bbcourse.MagnetFamily is the model, step for step.
 ;
-; A FAMILY PART (SPEC.md 137.25.6.2), linked against the package's bss
+; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss
 ; (bzlink.inc: no code label).  Entered by `call far` with DS = ES = the
 ; package, AL = the slot, AH = the argument, BX = the element; `retf`.
 ; =============================================================================
@@ -44,7 +44,7 @@ org 0
     db 0
     dw 0, 0, 0, mg_step, mg_pose, 0
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 137.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
 %endif
 
 ; STEP: steel, out of a tube and not holed - the cache refreshed when the ball's
@@ -60,7 +60,7 @@ mg_step:
     add di, bz_fsl
     cmp byte [bz_mat], BZ_MAT_STEEL
     jne .stopf
-    mov word [bz_fwk + bx], 0   ; (steel: every step, 137.25.6.11 - in a tube or
+    mov word [bz_fwk + bx], 0   ; (steel: every step, 141.25.6.11 - in a tube or
     mov al, [bz_tube]           ; holed too: nothing wakes it when it comes out)
     or al, [bz_hid]
     jnz .stop
@@ -107,7 +107,7 @@ mg_step:
     call mg_stop
     retf
 .stopf:                         ; (not steel: idle until the material moves,
-    mov ax, [bz_nstep]          ; which wakes every STEP, 137.25.6.11)
+    mov ax, [bz_nstep]          ; which wakes every STEP, 141.25.6.11)
     add ah, 40h
     mov [bz_fwk + bx], ax
     call mg_stop
@@ -140,11 +140,11 @@ mg_pose:
 ; DH (one at most: the tool's rule) -> its element + 1 in [DI + 6] (0 none) and
 ; its force in +2 - +6 (zeroed by the caller).  Clobbers AX, BX, CX, SI, ES.
 mg_scan:
-    call mg_walk                ; (the family's own records: 137.25.6.10)
+    call mg_walk                ; (the family's own records: 141.25.6.10)
     jcxz .out
 .l:
     mov ah, [bx]                ; SI = its record (the list holds magnets alone:
-    xor al, al                  ; the family's one kind, 137.25.6.10)
+    xor al, al                  ; the family's one kind, 141.25.6.10)
     shr ax, 1
     shr ax, 1
     shr ax, 1

@@ -1,5 +1,5 @@
 ; =============================================================================
-; apps/bonanza/bztest.inc - the TEST PART's ABI (SPEC.md 137.26.6.2), included
+; apps/bonanza/bztest.inc - the TEST PART's ABI (SPEC.md 141.26.6.2), included
 ; by the package (bonanza.asm) and by the part (bztest.asm), so the two cannot
 ; hold different opinions about where a vector is.  The BZDEV=1 build's alone.
 ;
@@ -22,8 +22,8 @@ BZT_BSSW    equ 6
 BZT_VEC     equ 8               ; vector 0's offset
 BZT_VECB    equ 3               ; a vector's size
 ; the vectors.  Each keeps DS, SS and SP and names what else it clobbers
-BZT_AUTO    equ 0               ; bz_auto's (the autopilot, SPEC.md 137.6): BL out; all else kept
-BZT_SCRIPT  equ 1               ; bz_camera's scripted step (137.17.6.7): CL = bz_lsh and
+BZT_AUTO    equ 0               ; bz_auto's (the autopilot, SPEC.md 141.6): BL out; all else kept
+BZT_SCRIPT  equ 1               ; bz_camera's scripted step (141.17.6.7): CL = bz_lsh and
                                 ; DI = bz_scyc in; bz_R0n, bz_c0n out; clobbers AX - DX, SI
 BZT_NVEC    equ 2
 

@@ -7,7 +7,7 @@ the owner's edit), the BZDEV=1 build, on MartyPC's `os8088_5150_cga_gla`, `os808
 `--baseline`'s R table. ONE run each. The script was a by-hand scratch run, not a row.
 
 ON TIME is a frame shown at the card's target: one refresh on the CGA (59.9 Hz) and the Hercules (50.8 Hz), two on
-the VGA (35 Hz latched, SPEC.md 137.46.10); LATE is a frame held past 1.5 targets; LONGEST the longest run of late
+the VGA (35 Hz latched, SPEC.md 141.46.10); LATE is a frame held past 1.5 targets; LONGEST the longest run of late
 frames. BUSY is a frame's clocks less the retrace wait; the BUDGET one target period (CGA 79.6k, Hercules 93.9k,
 VGA 136k clocks). STEPS/S is the physics rate, 54.6 real time. MartyPC models no real card's wait states.
 LODE and KEEP are not finished courses; they are measured for the record.

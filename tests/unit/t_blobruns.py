@@ -314,19 +314,27 @@ def stage2_calls(start, spt, heads, nsec_blob, k, tail=0):
 # The dictionary's sector is 360KB's and 720KB's slack now: the tail ends at
 # LBA 178, one short of the cylinder (`--tail 2` is their eleventh call);
 # 1.2MB has 16 spare, 1.44MB 18, the small disks 9.
+#
+# **THE 2026-12-02 RE-CUT OF BOUNCE-BONANZA ONTO ELENDILON SPENT IT** - the
+# merged kern_big (elendilon's kernel plus bounce-bonanza's KHP_FSXSOLO,
+# SPEC.md 53.2.4, and lz_decomp_x's preset dictionary, 20.13.3) packs to
+# 85,008 bytes, past LBA 179, so the 360KB and 720KB system disks (and the
+# debug disks' 720KB twins) read the tail in 11 calls again. Recorded as the
+# merge's cost for the owner to take or golf back; PREDICTED one call, ~170-400
+# ms of an 8088 boot, until os88boot measures it.
 STAGE2 = {
-    "os8088-360.img": 10,   # head 5 at LBA 21..25, the tail 26..178: 1 free
-    "os8088-720.img": 10,   # (the 360KB disk's shape)
+    "os8088-360.img": 11,   # head 5 at LBA 21..25, the tail 26..178: 1 free
+    "os8088-720.img": 11,   # (the 360KB disk's shape)
     "os8088-120.img": 7,    # 9 at blob 13 / head 9 (BR-1's track-bound head)
     "os8088.img": 6,        # 8 at blob 13 / head 9; 7 until the bounce
     "small360.img": 7,      # kern_small, 98 sectors packed, after its OWN
     "small720.img": 7,      # 7-sector blob; 8 at blob 11
     "debug-sound-360.img": 10,  # each its system disk's
-    "debug-sound-720.img": 10,
+    "debug-sound-720.img": 11,
     "debug-sound-120.img": 7,
     "debug-sound.img": 6,
     "debug-input-360.img": 10,
-    "debug-input-720.img": 10,
+    "debug-input-720.img": 11,
     "debug-input-120.img": 7,
     "debug-input.img": 6,
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.67: an occluder record's cells, a tick each - the record's "Don't hide the ball here" takes only
+"""SPEC.md 141.58.67: an occluder record's cells, a tick each - the record's "Don't hide the ball here" takes only
 the cells left ticked, not every cell the record hides the ball in.  Driven through the REAL window under Xvfb:
 
     xvfb-run -a python3 tools/bbednoocpick.py      (exit 1 on a failure)

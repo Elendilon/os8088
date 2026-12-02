@@ -40,6 +40,16 @@
 M kernel/mod.inc MEM_K_MOD               # an on-demand module's image: its base
                                          # IS its CS, claimed top-down; dropped
                                          # when the feature is done (t_moddrop)
+M kernel/cpw_wal.inc MEM_K_MOD           # CPWIDE.DRV's Wallpaper page gallery
+                                         # (SPEC.md 136.7.5): claimed top-down
+                                         # beside the module's own image on the
+                                         # page's first paint, freed by cpl_free
+                                         # when the page is left or the panel
+                                         # closes - it never outlives MOD_CPW. A
+                                         # relocation proc must be resident
+                                         # (mem_compact calls it through the
+                                         # kernel's segment) and 136 spends no
+                                         # resident byte on the page
 C kernel/ascw.inc MEM_K_ASC              # FORMAT.DRV's ASSOC.DAT flush work
                                          # buffer, claimed and freed inside one
                                          # ascw_flush_x call; every offset into
@@ -259,7 +269,7 @@ C apps/recorder/recorder.asm @rc_do_play # the speaker play buffer, held for one
 C apps/stiknote/stiknote.asm @sn_flip    # the note read whole for a checkbox flip
                                          # and written back, inside one callback
 C apps/inputchk/inputchk.asm mc_rseg   # Save Report's and Copy's text (SPEC.md
-                                         # 136.3), composed, written or put on
+                                         # 139.3), composed, written or put on
                                          # the clipboard and freed in one callback
 C apps/syscheck/out.inc sc_rseg          # Save Report's text, composed and written
                                          # inside one command
@@ -327,28 +337,28 @@ C apps/wirefleet/wfsound.inc op:WF_P_SFX # the samples part, fetched and dropped
 C apps/bonanza/bonanza.asm bz_cseg       # the course part (one a course, its grid inside it;
                                          # a TWO-PART course's world part here and its picture
                                          # part in bz_mseg too, both fetched by bz_cload,
-                                         # SPEC.md 137.30.5):
+                                         # SPEC.md 141.30.5):
                                          # fetched on the desktop, held in DS or
                                          # ES by every frame of the fsx bracket
                                          # and dropped as it returns, all inside
-                                         # bz_launch's one call (SPEC.md 137.7,
-                                         # 137.10.6.3)
+                                         # bz_launch's one call (SPEC.md 141.7,
+                                         # 141.10.6.3)
 C apps/bonanza/bonanza.asm bz_lseg       # a demo file's STAGING claim (L's dialog
                                          # or a double-clicked .BZR): claimed at
                                          # exactly the file's size, read into as
                                          # OSAPI_FILE_READ's ES:BX, checked and
                                          # copied into the log (bz_rin), and freed - all
                                          # inside bz_lfile's one call (SPEC.md
-                                         # 137.14.7.2, 137.14.7.5)
+                                         # 141.14.7.2, 141.14.7.5)
 C apps/bonanza/bonanza.asm @bz_tlog      # a shipped demo's part (BZD<K>), fetched, its log
                                          # copied whole into the log (bz_rin) and dropped
                                          # inside bz_tlog's one call; ES holds the
-                                         # segment throughout (SPEC.md 137.14.7.4)
+                                         # segment throughout (SPEC.md 141.14.7.4)
 C apps/bonanza/bonanza.asm op:BZ_P_TDEMO # BZTDEMO.BIN, the title's demos: fetched,
                                          # one demo's start block and log copied
                                          # out through ES and dropped inside
-                                         # bz_tdemo's one call (SPEC.md 137.23.3)
-X apps/bonanza/bonanza.asm op:BZ_P_VGA # the VGA part's CODE (SPEC.md 137.46.6), far-called
+                                         # bz_tdemo's one call (SPEC.md 141.23.3)
+X apps/bonanza/bonanza.asm op:BZ_P_VGA # the VGA part's CODE (SPEC.md 141.46.6), far-called
                                          # through bz_vfp, fetched on the first course of a
                                          # VGA launch and held through its bracket, dropped
                                          # after it (bz_vdrop). As the shell part's: declaring
@@ -357,11 +367,11 @@ X apps/bonanza/bonanza.asm op:BZ_P_VGA # the VGA part's CODE (SPEC.md 137.46.6),
                                          # is a wrong return; bz_vprep takes its code alias
                                          # again after every fetch of the bracket's own rounds
 C apps/bonanza/bonanza.asm bz_vbseg     # the three balls' converted copies on the VGA
-                                         # (SPEC.md 137.46.5): claimed by bz_vprep on the
+                                         # (SPEC.md 141.46.5): claimed by bz_vprep on the
                                          # desktop before the bracket, read by every frame's
                                          # blits through DS, and freed by bz_vdrop as the
                                          # bracket returns - inside the launch's one call
-X apps/bonanza/bonanza.asm op:BZ_P_TEST # the BZDEV build's TEST part's CODE (SPEC.md 137.26.6.2),
+X apps/bonanza/bonanza.asm op:BZ_P_TEST # the BZDEV build's TEST part's CODE (SPEC.md 141.26.6.2),
                                          # far-called through bz_tfp: bz_tget fetches it once at
                                          # bz_entry and takes its code alias into bz_tfp + 2, held
                                          # for the instance. A measuring build only (never shipped);
@@ -371,7 +381,7 @@ X apps/bonanza/bonanza.asm op:BZ_P_TEST # the BZDEV build's TEST part's CODE (SP
 X apps/bonanza/bonanza.asm op:BZ_P_SHELL # the shell part's CODE, far-called through
                                          # bz_shfp (its op_cseg word cached) and held
                                          # while the face is up, dropped before any
-                                         # course fetch (bz_shdrop, SPEC.md 137.19.2).
+                                         # course fetch (bz_shdrop, SPEC.md 141.19.2).
                                          # Declaring it needs an OP_ONMOVE hook BONANZA
                                          # does not assemble, and a CS on the stack
                                          # across a call that can claim is a wrong
@@ -383,11 +393,11 @@ C apps/bonanza/bzfam.inc @bz_ffetch      # a family part (the resident ones insi
                                          # course's play: BZF_RDSEG/BZF_RCSEG and the
                                          # far pointers bz_ftab/bz_fmkp name its segment
                                          # for the frame loop and the bracket, dropped
-                                         # by bz_cdrop (SPEC.md 137.25.6)
+                                         # by bz_cdrop (SPEC.md 141.25.6)
 N apps/bonanza/bonanza.asm op:BZ_P_FBUN # the RESIDENT BUNDLE (bz_bget: bz_entry's fetch,
                                          # again by a launch if the open's was refused):
                                          # an OP_ARENA row, the arena's floor - and since
-                                         # SPEC.md 137.25.5.2 THE THREE BALLS at its head,
+                                         # SPEC.md 141.25.5.2 THE THREE BALLS at its head,
                                          # 31,168 bytes, generated once and held with the
                                          # families for the instance's life, the window
                                          # included (the owner, 2026-11-17: RAM to be
@@ -399,7 +409,7 @@ N apps/bonanza/bonanza.asm op:BZ_P_FBUN # the RESIDENT BUNDLE (bz_bget: bz_entry
                                          # bz_bsegs, bz_cseg, the songs, the family
                                          # records and far pointers, plus an op_pin round
                                          # the bracket
-N apps/bonanza/bonanza.asm bz_kseg      # THE KIT (BZKIT.BIN, SPEC.md 137.37.5: bz_kget,
+N apps/bonanza/bonanza.asm bz_kseg      # THE KIT (BZKIT.BIN, SPEC.md 141.37.5: bz_kget,
                                          # bz_entry's quiet fetch before the bundle, again
                                          # by a play course's load if the open's was
                                          # refused): 15,446 bytes - 11,350 of pieces the
@@ -413,7 +423,7 @@ N apps/bonanza/bonanza.asm bz_kseg      # THE KIT (BZKIT.BIN, SPEC.md 137.37.5: 
                                          # bz_kseg itself is read only inside bz_cexp
                                          # and by the replay log's routines, whose RUNS
                                          # live in the kit's zero tail (SPEC.md
-                                         # 137.11.12.1), never across a move
+                                         # 141.11.12.1), never across a move
 C apps/wirearena/wirearena.asm @wa_loadarena # an arena part, fetched, read
                                          # into both halves and dropped inside
                                          # wa_loadarena's one call (the Game
@@ -517,6 +527,30 @@ D apps/midirack/mrout.inc mrb_seg        # the external ring, page-safe: claimed
 D apps/midirack/mrout.inc mrk_seg        # the speaker/Covox ring, filled by the
                                          # ISR for one session and freed at its end
                                          # (SPEC.md 105.8.3)
+X apps/cc/gkmus.inc gkm_pin              # GKM_V2's MIDI claim (SPEC.md 133.8.6),
+                                         # 512 bytes: SOUND.DRV keys MPU-401
+                                         # ownership on the CALLER'S SEGMENT
+                                         # (mpu_own, 34.13) and a C package's
+                                         # region moves, so every MIDOPEN, MIDW and
+                                         # MIDCLOSE goes through DRV_CALL_AT with
+                                         # ES = this claim, which is also the
+                                         # batch MIDW reads. It must not move while
+                                         # the route is open; claimed at acquire,
+                                         # freed at every release (stop, pause,
+                                         # re-route, song end, refusal, close)
+C apps/wallimp/wallimp.asm @wi_claimd   # WALLIMP's import claims (SPEC.md
+                                         # 136.12.6): the head (steps 2-4), the
+                                         # file's, the scratch and the work claim
+                                         # (steps 5-9), each for ONE import and
+                                         # given back by wi_free at its end - for
+                                         # the length of the decode, where the
+                                         # worker stands in the file's NEXT
+                                         # windows, the part's scratch and the
+                                         # row buffer, parking at OSAPI_TASK_ALIVE
+C apps/wallimp/wallimp.asm @wi_s_part   # the decoder part, op_fetch'd for ONE
+                                         # import (step 3) and op_drop'd by
+                                         # wi_free: its code runs on the worker
+                                         # across DECODE, which parks inside it
 C apps/pixel/pixel.asm px_flatraw        # a CZ-packed file read whole for ONE open:
                                          # claimed in px_open's head read, given
                                          # back by px_finish (or px_relclaims on a
@@ -797,3 +831,31 @@ N apps/pagedesk/pduslot.inc @pd_claimhi# PageDesk's one claim door (20.22.2):
 N apps/pagedesk/pdusel.c pdu_cpseg0    # Copy's text buffer (up to 32KB), held
                                          # across the copy job's slices and
                                          # freed when the clipboard has it
+C apps/xmastree/xt_pack.c xt_hook_meta:sc  # a record's head (1.5KB) for the
+                                         # scene's meta read, claimed and freed
+                                         # inside the one call
+C apps/xmastree/xt_pack.c xp_nb      # the NEW room base while xp_load reads
+                                         # its record into the claim's tail by
+                                         # int 13h and decodes it; swapped into
+                                         # xt_base and declared movable before
+                                         # the call returns, freed on refusal
+C apps/xmastree/xt_pack.c xp_nt      # the NEW tree claim, the same: its record
+                                         # is read into its tail by int 13h, so
+                                         # it is pinned only inside the load
+C apps/xmascga/xc_load.c xp_nb       # XMASCGA's NEW room picture while
+                                         # xc_room_load reads its record into
+                                         # the claim's tail by int 13h and
+                                         # decodes it head-ward; shrunk and
+                                         # swapped in, or freed, before the
+                                         # call returns (as xt_pack.c's)
+C apps/xmascga/xc_load.c xp_nt       # XMASCGA's NEW tree, the same, inside
+                                         # xc_tree_load only
+C apps/xmastree/xt_cgaswap.c xt_sw_seg   # the scene handed over by XMASCGA
+                                         # (about 1.1KB, one 512-byte step
+                                         # over): read once at launch while
+                                         # the program disk is in, FREED by
+                                         # the take before the art load claims
+                                         # anything; it outlives that only
+                                         # when the art prompt is cancelled,
+                                         # until Continue or another scene.
+                                         # A relocation proc would retire it

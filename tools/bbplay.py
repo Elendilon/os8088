@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bbplay - TEST ROLL, the course builder's player (SPEC.md 137.58.7, 137.58.16).
+"""bbplay - TEST ROLL, the course builder's player (SPEC.md 141.58.7, 141.58.16).
 
     python3 tools/bbplay.py COURSE.bbc [--start X Y] [--ball rubber|steel|glass] [--herc] [--name PATH]
                                        [--autopilot [--branch NAME]] [--load FILE] [--trap]
@@ -10,7 +10,7 @@ step the guest runs), Glide and Heavy (its camera and its props' drawn poses)
 and sprite() / shadow() (the ball's frame and its shadow). No disk, no
 emulator, no boot. The props are drawn in the pose the PHYSICS has (what the
 ball meets); a checkbox draws them in Heavy's drawn poses instead, the XT's
-(SPEC.md 137.58.48).
+(SPEC.md 141.58.48).
 
 Two compiles run as processes as soon as the window opens:
 
@@ -25,14 +25,14 @@ Two compiles run as processes as soon as the window opens:
              identity.  It is the course builder's FULL CHECK's compile (NO
              TRAP off unless --trap, as the builder's check runs it), so a
              text the builder has checked comes out of the compile cache
-             (build/bbcache/) in a second or two (SPEC.md 137.58.86).
+             (build/bbcache/) in a second or two (SPEC.md 141.58.86).
 
 Keys: arrows roll, Space hops, Left Shift, Ctrl or Z grip, Backspace goes back to the
 last flag (the game's RETURN), P pauses, N steps one step while paused,
 1 / 2 / 4 set the speed (1, 1/2, 1/4), W rewinds 5 s, R restarts, A runs the autopilot,
 S saves the run, O opens a run or demo, Esc closes.
 
-RECORDINGS AND REPLAYS (SPEC.md 137.58.79). "Save run..." (S) writes the run as
+RECORDINGS AND REPLAYS (SPEC.md 141.58.79). "Save run..." (S) writes the run as
 it stands - from the course's start or the selected cell, the whole of it or
 mid-course - as a TEST ROLL RECORDING (.bbrun, JSON: the course text and its
 SHA-1, the start cell, the ball, every step's keys, a CRC of every step's state
@@ -45,9 +45,9 @@ says at the end whether it ended as recorded. --replay FILE does the same
 headless, printing each step's key changes and Physics events (--trace: every
 step's state); exit 0 when it ends as recorded, 1 when not.
 
-AUTOPILOT (--autopilot [--branch NAME], the A key or its button; SPEC.md 137.58.50)
+AUTOPILOT (--autopilot [--branch NAME], the A key or its button; SPEC.md 141.58.50)
 replays what the planner plays: route_plan's keys (branch_plan's for a branch),
-or - when it finds no route - its furthest partial route and 137.6's arrows on
+or - when it finds no route - its furthest partial route and 141.6's arrows on
 from there, ending where the ball gets stuck, with a note naming the way it
 was heading for, the step and why (it fell, stalled or timed out). The planning
 runs as a job of its own (--job plan), its progress on the note line; the
@@ -73,15 +73,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bbcourse as B  # noqa: E402
 import bonanza_assets as BA  # noqa: E402
-import bbrec as R  # noqa: E402  (SPEC.md 137.58.79: recordings, and the replays of them and of game demos)
+import bbrec as R  # noqa: E402  (SPEC.md 141.58.79: recordings, and the replays of them and of game demos)
 
-SNAP_STEPS = 27                 # a rewind point every 27 steps (0.49 s); a snapshot is ~0.5 ms (137.58.16)
+SNAP_STEPS = 27                 # a rewind point every 27 steps (0.49 s); a snapshot is ~0.5 ms (141.58.16)
 REWIND_S = 5.0
 SPEEDS = (1.0, 0.5, 0.25)
 
 
 def palette(src):
-    """the course's CGA colours (SPEC.md 137.16.6): its `palette` byte, else palette 1 bright - the same
+    """the course's CGA colours (SPEC.md 141.16.6): its `palette` byte, else palette 1 bright - the same
     reading as bbedjob's picture job"""
     b = src.palette[0] if src.palette else B.PAL_DEFAULT
     bright = bool(b & 0x10)
@@ -98,15 +98,15 @@ def palette(src):
 
 
 # ----------------------------------------------------------------------------
-# the compiles (SPEC.md 137.58.16.1)
+# the compiles (SPEC.md 141.58.16.1)
 # ----------------------------------------------------------------------------
 
 def compile_play(text, name):
     """the PLAY-ONLY compile: no occluders, the block limit lifted for this call alone. What Physics reads
-    is the full compile's (137.58.16.1: every cell's kind, heights, slopes, surface and the SAFE, OBS and
+    is the full compile's (141.58.16.1: every cell's kind, heights, slopes, surface and the SAFE, OBS and
     exit flags, the start, the route, the props' world fields); what it is not is a part that ships - the
     occluder flags and records, the prop records' order and its identity differ.  Its picture's Y0 is the full
-    compile's since SPEC.md 137.58.68 (the kit's one alignment), so its pictures, lanes and refusals are too"""
+    compile's since SPEC.md 141.58.68 (the kit's one alignment), so its pictures, lanes and refusals are too"""
     held = B.BLK_MAX
     B.BLK_MAX = 1 << 30
     try:
@@ -116,11 +116,11 @@ def compile_play(text, name):
 
 
 def compile_full(text, name, trap=False):
-    """the FULL compile: the course builder's full check's (SPEC.md 137.58.86) - NO TRAP's search off unless TRAP,
-    as `bbedjob.py check` runs it unless given --trap (137.58.24) - so the compile cache's key is the check's and a
+    """the FULL compile: the course builder's full check's (SPEC.md 141.58.86) - NO TRAP's search off unless TRAP,
+    as `bbedjob.py check` runs it unless given --trap (141.58.24) - so the compile cache's key is the check's and a
     text the builder has checked is a hit.  TRAP_CHECK is set for this call alone"""
     held, B.TRAP_CHECK = B.TRAP_CHECK, bool(trap)
-    hp, B.PIC_NOPLAN = B.PIC_NOPLAN, True       # SPEC.md 137.58.92: the check's compile defers the route search, so
+    hp, B.PIC_NOPLAN = B.PIC_NOPLAN, True       # SPEC.md 141.58.92: the check's compile defers the route search, so
     try:                                        # this one does too (its key) and finishes it: the route job's seed
         return B.finish_route(B.compile_course(text, name))     # when it has run, else the search here
     finally:
@@ -144,7 +144,7 @@ def load_course(path):
 
 def job(mode, path, out, name, trap=False):
     """the child process: compile, pickle the Course to OUT, report a JSON line - "cached": the compile came out of
-    the compile cache (SPEC.md 137.58.86).  TRAP: the full compile with NO TRAP's search (137.58.24)"""
+    the compile cache (SPEC.md 141.58.86).  TRAP: the full compile with NO TRAP's search (141.58.24)"""
     t0 = time.time()
     hits = B._CACHE.get("hits", 0)
     with open(path, "r", encoding="ascii", newline="") as f:
@@ -155,11 +155,11 @@ def job(mode, path, out, name, trap=False):
     except B.CourseError as e:
         c = None
         if mode != "play" and ": NO TRAP: " in str(e):
-            # SPEC.md 137.58.64: NO TRAP refuses a VERDICT on a part already laid - its identity is fixed before
+            # SPEC.md 141.58.64: NO TRAP refuses a VERDICT on a part already laid - its identity is fixed before
             # the check runs - so the full compile again without it is the shipped part all the same: walls hide
-            # the ball and a demo can be saved, the refusal still reported.  (Since 137.14.4.1.6 NO TRAP is a
+            # the ball and a demo can be saved, the refusal still reported.  (Since 141.14.4.1.6 NO TRAP is a
             # WARNING, so this is only a course held to `strict` - or --strict - refusing that warning)
-            try:                                # (NO TRAP off as the builder's check: its key, 137.58.86)
+            try:                                # (NO TRAP off as the builder's check: its key, 141.58.86)
                 c = compile_full(text, name or path, False)
                 refused = str(e)
             except B.CourseError:
@@ -170,14 +170,14 @@ def job(mode, path, out, name, trap=False):
     save_course(c, out)
     notrap = [w["msg"] for w in getattr(c, "warnings", ()) if w["kind"] == "notrap" and not w["accepted"]]
     print(json.dumps({"stage": "done", "ok": True, "out": out, "refused": refused,
-                      "notrap": notrap[0] if notrap else None,  # (SPEC.md 137.14.4.1.6: NO TRAP's warning)
-                      "cached": B._CACHE.get("hits", 0) > hits,  # (SPEC.md 137.58.86: out of the compile cache)
+                      "notrap": notrap[0] if notrap else None,  # (SPEC.md 141.14.4.1.6: NO TRAP's warning)
+                      "cached": B._CACHE.get("hits", 0) > hits,  # (SPEC.md 141.58.86: out of the compile cache)
                       "secs": round(time.time() - t0, 2)}))
     return 0
 
 
 def plan_job(path, out, name, branch=None, every=0.5):
-    """the AUTOPILOT's job (SPEC.md 137.58.50): the play-only compile and bbcourse.autopilot_run on it - the
+    """the AUTOPILOT's job (SPEC.md 141.58.50): the play-only compile and bbcourse.autopilot_run on it - the
     search watched (PLAN_WATCH) from the compile on, since the compile's own limit may run the main route's
     search, so it is searched once - a progress line every EVERY seconds, the run's JSON to OUT"""
     t0 = time.time()
@@ -230,7 +230,7 @@ def plan_job(path, out, name, branch=None, every=0.5):
 
 
 def stuck_note(r, step_hz=None):
-    """SPEC.md 137.58.50: the autopilot run's end in words - where it finished, or which way it was heading for
+    """SPEC.md 141.58.50: the autopilot run's end in words - where it finished, or which way it was heading for
     (its number, cell and line), the step and why it stopped"""
     step_hz = step_hz or B.STEP_HZ
     route = r["route"]
@@ -246,14 +246,14 @@ def stuck_note(r, step_hz=None):
            % B.PLAN_STALL, "timed out": "it times out - %d steps on this leg without reaching the way" % B.PLAN_SEG,
            "shattered": "the glass ball shatters", None: "the keys run out",
            "elsewhere": "it reaches the course's other finish (exit %s), not the branch's (SPEC.md "
-           "137.14.7.4.13)" % r.get("exit")}.get(r["reason"], r["reason"])
+           "141.14.7.4.13)" % r.get("exit")}.get(r["reason"], r["reason"])
     return ("AUTOPILOT STUCK, %s: %s.  Step %d (%.1f s): heading for way %d of %d at (%d, %d), line %d; the ball "
             "at cell (%d, %d); %s" % (where, how, r["step"], r["step"] / step_hz, r["wp"], n - 1, wx, wy, ln,
                                      r["cell"][0], r["cell"][1], why))
 
 
 def route_marks(im, roll, origin, sx, sy):
-    """SPEC.md 137.58.50: the route the autopilot steers drawn over the frame - its legs (taken ones dim), a ring
+    """SPEC.md 141.58.50: the route the autopilot steers drawn over the frame - its legs (taken ones dim), a ring
     at each way and the way it heads for now ringed in red and numbered.  IM: RGB, SX x SY per game pixel"""
     from PIL import ImageDraw
     pts, wp = roll.p.route, roll.p.wp
@@ -297,7 +297,7 @@ def route_marks(im, roll, origin, sx, sy):
 # the run (no Tk)
 # ----------------------------------------------------------------------------
 
-wstate = R.wstate      # the world state a replay must reproduce (137.58.16.1); bbrec's, which a recording holds
+wstate = R.wstate      # the world state a replay must reproduce (141.58.16.1); bbrec's, which a recording holds
 
 
 class Roll:
@@ -310,11 +310,11 @@ class Roll:
         self.mat = course.ball if mat is None else mat
         self.herc = herc
         self.start = tuple(start) if start else None
-        self.script = script            # SPEC.md 137.58.50: the AUTOPILOT's keys, step by step from the start
+        self.script = script            # SPEC.md 141.58.50: the AUTOPILOT's keys, step by step from the start
         self.route = route              # ...and the way points it steers (a branch's), for its next way
-        self.steer = steer              # ...auto() before each scripted step (False: a REPLAY's keys, 137.58.79)
+        self.steer = steer              # ...auto() before each scripted step (False: a REPLAY's keys, 141.58.79)
         self.clock = (script is None) if clock is None else clock   # the course's time limit runs (not the planner's)
-        self.tilts = tilts              # a replayed TILT log's tilt byte a step (137.14.8.3), else the keyboard's
+        self.tilts = tilts              # a replayed TILT log's tilt byte a step (141.14.8.3), else the keyboard's
         self.spf = (B.PIT_HZ / B.CARD_HZ[herc]) / B.STEP_PIT
         self.reset()
 
@@ -332,7 +332,7 @@ class Roll:
         self.acc = 0.0
         self.nframe = 0
         self.keys = []                  # every step's key byte: the run's log
-        self.trail = []                 # every step's bbrec.crc(): a recording's TRAIL (137.58.79)
+        self.trail = []                 # every step's bbrec.crc(): a recording's TRAIL (141.58.79)
         self.fsteps = []                # every frame's steps' key bytes (a replay's frames)
         self.snaps = []
         self.ret = False                # a RETURN pulse for the next step (Backspace)
@@ -344,7 +344,7 @@ class Roll:
     def frame(self, K, steps=None, limit=None):
         """one frame: its steps, each with K (plus a pending RETURN on the first), then the camera.
         steps: a replay's own key bytes for the frame.  limit: at most this many steps, the rest carried in the
-        accumulator to the next frame (a single STEP, 137.58.79)"""
+        accumulator to the next frame (a single STEP, 141.58.79)"""
         self.acc += self.spf
         n = int(self.acc)
         self.acc -= n
@@ -387,7 +387,7 @@ class Roll:
         return len(ks)
 
     def script_over(self):
-        """SPEC.md 137.58.50: the autopilot's keys all stepped (or a replay's, 137.58.79)"""
+        """SPEC.md 141.58.50: the autopilot's keys all stepped (or a replay's, 141.58.79)"""
         return self.script is not None and len(self.keys) >= len(self.script)
 
     def _snap(self):
@@ -428,13 +428,13 @@ class Roll:
     def seconds(self):
         return self.p.nstep / B.STEP_HZ
 
-    # the demo (SPEC.md 137.11.12, 137.14.7)
+    # the demo (SPEC.md 141.11.12, 141.14.7)
     def log(self, K, ident):
         """the run as the game's log: BZR1, course K, the run's ball, complete when the goal was reached"""
         return B.encode_log(self.keys, K, self.mat, bool(self.p.goal), ident)
 
     def recording(self, text, path, compile_kind="play-only", ident=None, how="played"):
-        """the run as a TEST ROLL RECORDING (SPEC.md 137.58.79): from wherever it started, as far as it got"""
+        """the run as a TEST ROLL RECORDING (SPEC.md 141.58.79): from wherever it started, as far as it got"""
         return R.make(text, path, self.keys, self.p, start=self.start, mat=self.mat, clock=self.clock,
                       trail=self.trail, tilts=self.tilts[:len(self.keys)] if self.tilts is not None else None,
                       compile_kind=compile_kind, ident=ident, how=how)
@@ -460,11 +460,11 @@ def check_saved(log, course, end):
 
 
 # ----------------------------------------------------------------------------
-# the frame (no Tk): the compositor, SPEC.md 137.58.16.2
+# the frame (no Tk): the compositor, SPEC.md 141.58.16.2
 # ----------------------------------------------------------------------------
 
 def pose(roll, r, lagged=False):
-    """the pose the Test Roll draws prop record R's lane in (SPEC.md 137.58.48): by default the one the
+    """the pose the Test Roll draws prop record R's lane in (SPEC.md 141.58.48): by default the one the
     PHYSICS has after the frame's steps (Heavy.pose_now), so a turntable's port is open on the glass exactly
     when the ball would drop through it; LAGGED, Heavy's DRAWN pose - the guest's lane wheel, which may draw a
     lane a few frames late to spread a frame's drawing (the look on the XT). A group lane is its members' pose
@@ -528,7 +528,7 @@ class Art:
 
     def lane(self, r):
         """the lane of Physics' prop record R. A record's index is the PART's (raster) order, a lane's "prop"
-        the course's SOURCE order, and c.order maps the one to the other (SPEC.md 137.58.48)"""
+        the course's SOURCE order, and c.order maps the one to the other (SPEC.md 141.58.48)"""
         if not r.get("lane"):
             return None
         o = self.c.order
@@ -543,7 +543,7 @@ class Art:
         ox, oy = 8 * g.c0, g.R0 * g.rl
         win = self.base.crop((ox, oy, ox + W, oy + B.WIN_LINES))
         hv = g.heavy
-        tlp = {}                                # SPEC.md 137.42.15: each see-saw lane's DRAWN pose, for laid_at
+        tlp = {}                                # SPEC.md 141.42.15: each see-saw lane's DRAWN pose, for laid_at
         for r in p.props:
             L = self.lane(r)
             if L is None:
@@ -644,7 +644,7 @@ class _Proc(object):
         else:
             kw["start_new_session"] = True
         self.p = subprocess.Popen(argv, **kw)
-        self.progress = None            # the job's latest line short of its result (SPEC.md 137.58.50: the planning)
+        self.progress = None            # the job's latest line short of its result (SPEC.md 141.58.50: the planning)
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
@@ -680,22 +680,22 @@ class _Proc(object):
 
 class Player(object):
     KEYS = {"Left": B.K_L, "Right": B.K_R, "Up": B.K_U, "Down": B.K_D, "space": B.K_HOP, "Shift_L": B.K_GRIP,
-            "Control_L": B.K_GRIP, "Control_R": B.K_GRIP, "z": B.K_GRIP}   # (Ctrl and Z: Grip too, 137.11.7.2.2)
+            "Control_L": B.K_GRIP, "Control_R": B.K_GRIP, "z": B.K_GRIP}   # (Ctrl and Z: Grip too, 141.11.7.2.2)
 
     def __init__(self, path, name, start, mat, herc, autopilot=False, branch=None, load=None, trap=False):
         import tkinter as tk
         self.tk = tk
         self.name = name or path
         self.start, self.mat, self.herc = start, mat, herc
-        self.start0 = start             # (where a live run starts: "Play live" goes back to it, 137.58.79)
-        self.rec = None                 # SPEC.md 137.58.79: the recording or game demo being replayed (bbrec.load's)
+        self.start0 = start             # (where a live run starts: "Play live" goes back to it, 141.58.79)
+        self.rec = None                 # SPEC.md 141.58.79: the recording or game demo being replayed (bbrec.load's)
         self.rec_notes = []             # ...what differs between its course and this one (warnings: it still plays)
         self.rec_err = None             # ...a file that would not open
         self.rec_diff = None            # ...the first step whose state is not the recorded one (a recording's trail)
         self.rec_verdict = None         # ...(ok, words) once its keys are all stepped
         self.rec_changes, self.rec_steps = [], []
         self._chk = 0
-        self.branch = branch            # SPEC.md 137.58.50: the AUTOPILOT's route (a branch's, else the main one)
+        self.branch = branch            # SPEC.md 141.58.50: the AUTOPILOT's route (a branch's, else the main one)
         self.jplan = None               # ...its planning job, the run it gave (autopilot_run's), its end in words
         self.plan = self.plan_err = None
         self.stuck = None
@@ -703,7 +703,7 @@ class Player(object):
             start = self.start = None   # (the planner's run is from the course's start)
         with open(path, "r", encoding="ascii", newline="") as f:
             text = f.read()
-        self.text = text                # (the course as played: a recording names it, 137.58.79)
+        self.text = text                # (the course as played: a recording names it, 141.58.79)
         self.tmp = tempfile.mkdtemp(prefix="bbplay")
         self.src = os.path.join(self.tmp, "course.bbc")
         with open(self.src, "w", encoding="ascii", newline="") as f:
@@ -711,13 +711,13 @@ class Player(object):
         self.t0 = time.time()
         self.roll = self.art = None
         self.full = None                # the full compile, once it lands (or its refusal)
-        self.full_refused = None        # ...NO TRAP's refusal when it landed without that check (137.58.64)
-        self.full_notrap = None         # ...or NO TRAP's warning (137.14.4.1.6)
+        self.full_refused = None        # ...NO TRAP's refusal when it landed without that check (141.58.64)
+        self.full_notrap = None         # ...or NO TRAP's warning (141.14.4.1.6)
         self.full_note = "the full compile is running: walls do not hide the ball yet, and Save waits for it"
         self.mismatch = None
         self.held = {}
         self.pressed = {}
-        self.keylog = []                # SPEC.md 137.58.80: every key event the window was GIVEN, saved with a run
+        self.keylog = []                # SPEC.md 141.58.80: every key event the window was GIVEN, saved with a run
         self.keylog_t0 = time.time()
         self.paused = False
         self.ended = False              # the goal or the time-out paused the run once
@@ -750,7 +750,7 @@ class Player(object):
                           ("Restart (R)", self.restart), ("Autopilot (A)", self.start_autopilot),
                           ("Save demo...", self.save_demo), ("Close", self.close)):
             tk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
-        # SPEC.md 137.58.79: a TEST ROLL RECORDING saved from wherever the run started, and replays of one or of a
+        # SPEC.md 141.58.79: a TEST ROLL RECORDING saved from wherever the run started, and replays of one or of a
         # game demo - paused at step 0, N one step at a time, the keys held at each step on the line below
         bar2 = tk.Frame(r, background="#202020")
         bar2.pack(side="top", fill="x", padx=8, pady=(0, 6))
@@ -762,13 +762,13 @@ class Player(object):
         self.keysl = tk.Label(r, text="", anchor="w", justify="left", background="#202020", foreground="#80e0ff",
                               font=("TkFixedFont", 11), wraplength=940)
         self.keysl.pack(side="top", fill="x", padx=8, after=self.read)
-        # SPEC.md 137.58.50: the autopilot's route and the way it heads for, over the frame
+        # SPEC.md 141.58.50: the autopilot's route and the way it heads for, over the frame
         self.marks = tk.BooleanVar(r, value=bool(autopilot))
         tk.Checkbutton(r, text="Show the route the autopilot steers (and the way it heads for)", variable=self.marks,
                        command=self._redraw, anchor="w", background="#202020", foreground="#e0e0e0",
                        selectcolor="#404040", activebackground="#202020",
                        activeforeground="#ffffff").pack(side="top", fill="x", padx=8)
-        # SPEC.md 137.58.48: the props in the physics' pose (what the ball meets) unless this is ticked
+        # SPEC.md 141.58.48: the props in the physics' pose (what the ball meets) unless this is ticked
         self.lagged = tk.BooleanVar(r, value=False)
         tk.Checkbutton(r, text="Draw the props as the XT would (lagged: the guest's lane wheel may draw a lane "
                        "a few frames late)", variable=self.lagged, command=self._redraw, anchor="w",
@@ -782,18 +782,18 @@ class Player(object):
         me = [sys.executable, "-u", os.path.abspath(__file__), "--job"]
         self.jplay = _Proc(me + ["play", self.src, os.path.join(self.tmp, "play.pkl"), "--name", self.name])
         self.jfull = _Proc(me + ["full", self.src, os.path.join(self.tmp, "full.pkl"), "--name", self.name] +
-                           (["--trap"] if trap else []))       # (SPEC.md 137.58.86: the builder's check's compile)
+                           (["--trap"] if trap else []))       # (SPEC.md 141.58.86: the builder's check's compile)
         if autopilot:
             self.start_autopilot()
         if load:
             self.load_replay(load)
         self.r.after(20, self.tick)
 
-    # -- the autopilot (SPEC.md 137.58.50)
+    # -- the autopilot (SPEC.md 141.58.50)
     def start_autopilot(self):
         """plan the autopilot's run in a job of its own (it can take tens of seconds) - or, planned already,
         replay it again from the start"""
-        self.rec = None                         # (a replay gives way to the autopilot, 137.58.79)
+        self.rec = None                         # (a replay gives way to the autopilot, 141.58.79)
         if self.plan is not None:
             self._autoroll()
             return
@@ -849,7 +849,7 @@ class Player(object):
 
     # -- input
     def _klog(self, what, e, ks=None):
-        """SPEC.md 137.58.80: one event as the window was given it - the step it fell on, what (down, up, up-settled,
+        """SPEC.md 141.58.80: one event as the window was given it - the step it fell on, what (down, up, up-settled,
         up-ignored, focus-in, focus-out), the keysym, the keycode, the modifier state and the ms since the run began"""
         if len(self.keylog) < 20000:
             step = len(self.roll.keys) if getattr(self, "roll", None) is not None else -1
@@ -871,7 +871,7 @@ class Player(object):
             self.step_once()
         elif ks in ("r", "R"):
             self.restart()
-        elif ks == "w":                     # (Z is Grip's second key now: rewind moved to W, 137.11.7.2.2)
+        elif ks == "w":                     # (Z is Grip's second key now: rewind moved to W, 141.11.7.2.2)
             self.rewind()
         elif ks in ("a", "A"):
             self.start_autopilot()
@@ -915,7 +915,7 @@ class Player(object):
         self.gacc = 0.0
 
     def step_once(self):
-        """one STEP (SPEC.md 137.58.79): frames until one holds a step, that frame cut to the one step and the rest
+        """one STEP (SPEC.md 141.58.79): frames until one holds a step, that frame cut to the one step and the rest
         carried to the next (so a Hercules frame of two steps is two presses of N)"""
         if self.roll and self.paused:
             while not self.roll.script_over() and not self.roll.frame(self.keybyte(), limit=1):
@@ -938,7 +938,7 @@ class Player(object):
             self.roll.back_to_flag()
 
     def restart(self):
-        self.keylog, self.keylog_t0 = [], time.time()   # (a new run, a new log: 137.58.80)
+        self.keylog, self.keylog_t0 = [], time.time()   # (a new run, a new log: 141.58.80)
         if self.roll:
             self.roll.reset()
             self.ended = False
@@ -948,7 +948,7 @@ class Player(object):
                 self.paused = True
             self.draw()
 
-    # -- recordings and replays (SPEC.md 137.58.79)
+    # -- recordings and replays (SPEC.md 141.58.79)
     def write_run(self, out):
         """the run as it stands saved as a TEST ROLL RECORDING to OUT, then read back and replayed headless from
         its own start -> (the recording, (ok, words): whether that replay ends where this run did)"""
@@ -958,7 +958,7 @@ class Player(object):
                "the autopilot's run" if roll.script is not None else "played")
         rec = roll.recording(self.text, os.path.abspath(self.name), "full" if full else "play-only",
                              self.full.ident if full else None, how)
-        rec["keylog"] = [list(k) for k in self.keylog]  # SPEC.md 137.58.80: what the window was given, raw
+        rec["keylog"] = [list(k) for k in self.keylog]  # SPEC.md 141.58.80: what the window was given, raw
         rec["keylog_about"] = ("[step, event, keysym, keycode, modifier state, ms]; Test Roll holds the keys "
                                + ", ".join(sorted(self.KEYS)))
         R.save(rec, out)
@@ -980,7 +980,7 @@ class Player(object):
         rec, (ok, words) = self.write_run(out)
         messagebox.showinfo("Save run", "Saved %s: %d steps %s.\n\n%s%s\n\nA TEST ROLL RECORDING is for the host "
                             "tools only (Open run or demo..., or bbplay.py --replay FILE --trace); the game plays a "
-                            "demo, which Save demo... writes from the course's start (SPEC.md 137.58.79)." % (
+                            "demo, which Save demo... writes from the course's start (SPEC.md 141.58.79)." % (
                                 out, rec["steps"], "from cell %d, %d" % tuple(rec["start"]) if rec["start"] else
                                 "from the course's start", "Read back and replayed: " if ok else
                                 "WARNING, read back and replayed: ", words))
@@ -1083,7 +1083,7 @@ class Player(object):
         return out, red
 
     def keys_line(self):
-        """the step counter and the keys held (SPEC.md 137.58.79): in a replay, the keys pressed and let go
+        """the step counter and the keys held (SPEC.md 141.58.79): in a replay, the keys pressed and let go
         around this step"""
         import bisect
         roll = self.roll
@@ -1117,7 +1117,7 @@ class Player(object):
             messagebox.showinfo("Save demo", "A demo replays from the course's start: this run began at cell "
                                 "%d, %d (--start). Restart the course from its start to record one - or keep this "
                                 "run with \"Save run...\", a Test Roll recording from any start that Test Roll "
-                                "replays (SPEC.md 137.58.79)." % self.roll.start)
+                                "replays (SPEC.md 141.58.79)." % self.roll.start)
             return
         if not isinstance(self.full, B.Course):
             messagebox.showinfo("Save demo", "A demo names the shipped part's identity, which the full compile "
@@ -1133,7 +1133,7 @@ class Player(object):
             f.write(log)
         bzd = os.path.splitext(out)[0] + ".bzd"
         with open(bzd, "w", newline="\n") as f:
-            f.write(B.demo_text(log, self.roll.c.name, "%s, a Test Roll run (tools/bbplay.py, SPEC.md 137.58.16)"
+            f.write(B.demo_text(log, self.roll.c.name, "%s, a Test Roll run (tools/bbplay.py, SPEC.md 141.58.16)"
                                 % self.roll.c.name))
         bad = check_saved(log, self.full, wstate(self.roll.p))
         msg = "Saved %s (%d steps) and %s.\n\n%s" % (
@@ -1142,14 +1142,14 @@ class Player(object):
             "WARNING: " + bad)
         if K is None:
             msg += ("\n\nThis course is not in the game's course list (BZ_COURSES), so the log's course number is "
-                    "0 and the game will not take it until the course is added (SPEC.md 137.58.9).")
+                    "0 and the game will not take it until the course is added (SPEC.md 141.58.9).")
         if getattr(self, "full_refused", None):
             msg += ("\n\nThe course is still REFUSED by NO TRAP under `strict` (%s). The demo names the part's "
                     "identity all the same: it is the part the course ships once the check passes or the "
                     "warning is accepted." % self.full_refused)
         elif getattr(self, "full_notrap", None):
             msg += ("\n\nNO TRAP warns that a ball may get stuck (%s). It is a warning, not a refusal (SPEC.md "
-                    "137.14.4.1.6): the demo and the course are the shipped part." % self.full_notrap)
+                    "141.14.4.1.6): the demo and the course are the shipped part." % self.full_notrap)
         messagebox.showinfo("Save demo", msg)
 
     # -- the loop
@@ -1171,10 +1171,10 @@ class Player(object):
                                       "do not hide the ball and no demo can be saved" % self.full)
                 else:
                     self.full = load_course(res["out"])
-                    self.full_refused = res.get("refused")     # (SPEC.md 137.58.64: NO TRAP's verdict, set aside)
-                    self.full_notrap = res.get("notrap")        # (137.14.4.1.6: or its warning, which blocks nothing)
+                    self.full_refused = res.get("refused")     # (SPEC.md 141.58.64: NO TRAP's verdict, set aside)
+                    self.full_notrap = res.get("notrap")        # (141.14.4.1.6: or its warning, which blocks nothing)
                     secs = time.time() - self.t0
-                    if res.get("cached"):                       # (SPEC.md 137.58.86: the builder's check's compile)
+                    if res.get("cached"):                       # (SPEC.md 141.58.86: the builder's check's compile)
                         secs_how = "full compile in %.1f s, from the compile cache" % secs
                     else:
                         secs_how = "full compile in %.1f s" % secs
@@ -1182,12 +1182,12 @@ class Player(object):
                         self._begin(self.full, secs_how)
                         self.full_note = ""
                     else:
-                        if self.rec is not None:        # (a demo names the part it was recorded on: 137.58.79)
+                        if self.rec is not None:        # (a demo names the part it was recorded on: 141.58.79)
                             self.rec_notes = R.course_notes(self.rec, self.text, self.full.ident)
                         r = self.roll.replay_on(self.full)
                         if wstate(r.p) != wstate(self.roll.p):
                             self.mismatch = "MISMATCH: the run replayed on the full compile ends in another state " \
-                                "(%r against %r) - a fault in the play-only compile (SPEC.md 137.58.16.1)" % (
+                                "(%r against %r) - a fault in the play-only compile (SPEC.md 141.58.16.1)" % (
                                     wstate(r.p)[:8], wstate(self.roll.p)[:8])
                         self.roll, self.art = r, Art(self.full)
                         self.full_note = "on the full compile since %.1f s%s (%d steps replayed: %s)" % (
@@ -1208,7 +1208,7 @@ class Player(object):
         self.first = how
         self.view.config(text="")
         self.last = time.time()
-        if self.rec is not None:                # (a replay opened before the course landed, 137.58.79)
+        if self.rec is not None:                # (a replay opened before the course landed, 141.58.79)
             self._replay_roll()
         elif self.plan is not None:             # (the autopilot's run planned before the course landed)
             self._autoroll()
@@ -1236,7 +1236,7 @@ class Player(object):
                     for _ in range(n):
                         self.roll.frame(self.keybyte())
                         adv += 1
-                        left = self._check_replay()             # SPEC.md 137.58.79: the run leaves its recording,
+                        left = self._check_replay()             # SPEC.md 141.58.79: the run leaves its recording,
                         if (self.roll.p.goal or self.roll.p.tout) and not self.ended:   # or its keys run out
                             self.ended = self.paused = True     # the course is over: R restarts, P rolls on
                             break
@@ -1244,7 +1244,7 @@ class Player(object):
                             self.paused = True
                             self.ended = self.ended or self.roll.script_over()
                             break
-                        if self.roll.script_over():             # SPEC.md 137.58.50: where the autopilot stops
+                        if self.roll.script_over():             # SPEC.md 141.58.50: where the autopilot stops
                             self.ended = self.paused = True
                             break
                 if adv or self.photo is None:
@@ -1285,13 +1285,13 @@ class Player(object):
         notes.append(self.first)
         if self.full_note:
             notes.append(self.full_note)
-        notes.append("camera: Glide (the game's), props: %s; the compositor's approximations: SPEC.md 137.58.16.2"
+        notes.append("camera: Glide (the game's), props: %s; the compositor's approximations: SPEC.md 141.58.16.2"
                      % ("Heavy's drawn poses (the XT's, lagged)" if lagged else "the physics' poses (what the ball meets)"))
         self.note.config(text="\n".join(notes), foreground="#ff6060" if red else "#f0c040")
 
     def frame_image(self, roll, win, org):
         """the frame as the window shows it, zoomed (CGA 3 x 3, Hercules 1 x 2 of its doubled width), with the
-        autopilot's route over it when that is ticked (SPEC.md 137.58.50)"""
+        autopilot's route over it when that is ticked (SPEC.md 141.58.50)"""
         from PIL import Image
         if self.herc:
             im, z = to_herc(win, org).convert("RGB"), (1, 2)
@@ -1339,17 +1339,17 @@ def main(argv):
     ap.add_argument("course")
     ap.add_argument("--load", metavar="FILE",
                     help="open a Test Roll recording (.bbrun) or a game demo (.bzd, .BZR) and replay it, paused at "
-                         "step 0 (SPEC.md 137.58.79)")
+                         "step 0 (SPEC.md 141.58.79)")
     ap.add_argument("--start", nargs=2, type=int, metavar=("X", "Y"), help="start on this cell (Physics.poke)")
     ap.add_argument("--ball", choices=B.MAT_NAMES, help="the ball (default the course's)")
     ap.add_argument("--herc", action="store_true", help="the Hercules picture and camera")
     ap.add_argument("--name", help="the course's own path, when COURSE is a copy (the builder's)")
     ap.add_argument("--autopilot", action="store_true",
-                    help="replay the autopilot's planned route, or where it gets stuck (SPEC.md 137.58.50)")
+                    help="replay the autopilot's planned route, or where it gets stuck (SPEC.md 141.58.50)")
     ap.add_argument("--branch", help="with --autopilot: a branch's whole route instead of the main route")
     ap.add_argument("--trap", action="store_true",
                     help="the full compile with NO TRAP's softlock search, as the builder's Check for softlocks runs "
-                         "it (SPEC.md 137.58.24, 137.58.86; off: the builder's full check's compile, the cache's)")
+                         "it (SPEC.md 141.58.24, 141.58.86; off: the builder's full check's compile, the cache's)")
     a = ap.parse_args(argv)
     mat = B.MAT_NAMES.index(a.ball) if a.ball else None
     Player(a.course, a.name, a.start, mat, a.herc, a.autopilot or bool(a.branch), a.branch, a.load, a.trap).run()
@@ -1357,13 +1357,13 @@ def main(argv):
 
 
 def replay_main(argv):
-    """SPEC.md 137.58.79: `bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]` - a
+    """SPEC.md 141.58.79: `bbplay.py --replay FILE [--course PATH] [--trace] [--from N] [--to N] [--full]` - a
     recording or a game demo replayed headless, its key changes and Physics events printed a line a step (every
     step's state with --trace), then its end against the recorded one.  Exit 0 when it ends as recorded, 1 when
     not, 2 when it cannot run"""
     import argparse
     ap = argparse.ArgumentParser(prog="bbplay.py --replay", description="replay a Test Roll recording or a game "
-                                 "demo headless (SPEC.md 137.58.79)")
+                                 "demo headless (SPEC.md 141.58.79)")
     ap.add_argument("--replay", required=True, metavar="FILE", help="a Test Roll recording (.bbrun) or a game demo "
                     "(.bzd, .BZR)")
     ap.add_argument("--course", metavar="PATH", help="replay on this course file (default: a recording's own copy "

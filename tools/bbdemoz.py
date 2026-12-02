@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounce Bonanza's shipped demos as BIT STREAMS (SPEC.md 137.14.7.7).
+"""Bounce Bonanza's shipped demos as BIT STREAMS (SPEC.md 141.14.7.7).
 
 A course's shipped demo part is eight zero bytes, then a BZR1 log's 16-byte
 header exactly as it is, then its runs as a bit stream, MSB first: for each run the key byte's RANK in a
@@ -38,10 +38,10 @@ import sys
 
 RLOG_HDR = 16                   # BZR_RUNS
 RLOG_SIZE = 4096                # BZR_SIZE
-MTF_N = 128                     # the key bytes: bit 7 is never set (SPEC.md 137.11.8.2)
+MTF_N = 128                     # the key bytes: bit 7 is never set (SPEC.md 141.11.8.2)
 MTF_AT = RLOG_SIZE - MTF_N      # BZR_MTF: the list, the kit tail's last 128 bytes
 RUNMAX = (MTF_AT - RLOG_HDR) // 2   # the runs a stream may expand to below the list
-TILT = 4                        # +6 bit 2: runs of three bytes (SPEC.md 137.14.8.3)
+TILT = 4                        # +6 bit 2: runs of three bytes (SPEC.md 141.14.8.3)
 SENT = 0x7F                     # the list's first entry, which no shipped key is
 ZPAD = 8                        # BZR_ZPAD: a course demo part's zeros
 

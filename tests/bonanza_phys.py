@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""BONANZA: the guest's physics equals bbcourse.Physics, step for step (SPEC.md 137.10.7, 137.11.8, 137.11.17.2).
+"""BONANZA: the guest's physics equals bbcourse.Physics, step for step (SPEC.md 141.10.7, 141.11.8, 141.11.17.2).
 
     make bonanzadisk && python3 tests/bonanza_phys.py [--adapter cga|herc|both] [--leg bench|scen|replay|all]
                                                       [--only NAME ...]
     python3 tests/bonanza_phys.py --red NAME        (a red arm, below)
-    python3 tests/bonanza_phys.py --grip            (SPEC.md 137.11.7.2.1 - .3: Grip's scenes and red arms, unicorn)
-    python3 tests/bonanza_phys.py --rollon          (SPEC.md 137.38.4.2: spikes' roll-on scenes and red arm, unicorn)
+    python3 tests/bonanza_phys.py --grip            (SPEC.md 141.11.7.2.1 - .3: Grip's scenes and red arms, unicorn)
+    python3 tests/bonanza_phys.py --rollon          (SPEC.md 141.38.4.2: spikes' roll-on scenes and red arm, unicorn)
     python3 tests/bonanza_phys.py --check           (the host half: every scenario built and proved on the
                                                      model, every red arm's broken copy assembled; and the
                                                      SPLIT leg, tests/bonanza_dsplit.py, under unicorn)
 
 THE REFERENCE is tools/bbcourse.py's Physics class - the model SPEC.md
-137.11.8 binds the guest to ("the guest and bbcourse.Physics do exactly
+141.11.8 binds the guest to ("the guest and bbcourse.Physics do exactly
 this") - run on the HOST on the same course part the build compiled.  The
 guest is read at chosen marks through its own bss (bzphys.inc's head lists
-the words): 137.10.11.3's eight values (nstep, gx, gy, gz, gvx, gvy, gvz,
-air) and 137.11.8.1's (the arrows' levels, the Hop's window, the last key
+the words): 141.10.11.3's eight values (nstep, gx, gy, gz, gvx, gvy, gvz,
+air) and 141.11.8.1's (the arrows' levels, the Hop's window, the last key
 byte, the ball's state and its steps, the squash, the last landing's lvz).
 Physics is a function of the step count and the key bytes alone, so the
 model is stepped to the guest's nstep and every value compared EXACTLY - no
@@ -24,7 +24,7 @@ the guest and the model part.
 
 THE COURSES (BOUNCE-BONANZA-SOAK phase 3, docs/plans/BOUNCE-BONANZA-SOAK.md's
 TPLAY table): every scenario below now runs on a TEST course of the BZDEV=1
-build (SPEC.md 137.54) - TPLY (its apron and rungs the PLAYGROUND's, its H, F,
+build (SPEC.md 141.54) - TPLY (its apron and rungs the PLAYGROUND's, its H, F,
 gap and G TRIAL's turned a quarter, a yard with FIRST's plateau, the pads, two
 springs, two flags and a hole), TMIL (MILL's top cell for cell, a lift, a
 cannon, a drop, three posts), TCUP (the cup), TQUIK (the timeout) and BENCH
@@ -48,7 +48,7 @@ and `--red` name any.  One boot a card, every leg in it.
      numbers of steps - to bench_stop()'s step (BENCH_PAST past where the
      slope red's model parts, at least BENCH_MIN), then Esc: not BZ_BENCH's
      1,200 frames.  A benchmark that falls is a route that is wrong
-     (137.11.17.1 item 8): the model's whole route is proved not to (--check).
+     (141.11.17.1 item 8): the model's whole route is proved not to (--check).
   2  WAVE 1'S FOUR (SCEN_T: pit on BENCH, lip / rail / goal on TPLY), POKED in play mode with no key held (the ball's
      position and velocities written at bz_t0 with bz_pokd = 1; the model
      poked the same way at the guest's nstep and its SAFE cell), every
@@ -56,18 +56,18 @@ and `--red` name any.  One boot a card, every leg in it.
        pit    from (5, 5) at gvx 364: off B's lip, over C, into the void:
               killed at the model's step and put back on the model's SAFE
               cell (6, 5), with a CUT (the frame's full write) exactly when
-              137.10.8 item 3 says
+              141.10.8 item 3 says
        lip    from (9, 4) at gvx 100: off B's lip with the floor's gvz; on
               C it is a RUBBER BOUNCE now (wave 2), its lfall and lvz the
               model's at the contact
        rail   from (5, 4) at (-150, -250): into the rail at wy = 3, where gvy
-              REBOUNDS now (137.11.8.4) and gvx is kept
+              REBOUNDS now (141.11.8.4) and gvx is kept
        goal   from (12, 6) at gvx 250: the play's comparison ENDS the frame
               after the model's goal step (a finish line, grounded or in the
-              air; the finish sequence, 137.22.6, runs on to the play's end),
+              air; the finish sequence, 141.22.6, runs on to the play's end),
               and the face's held-log line (6) reads `<NAME> <time> s goal`
               for the model's goal step
-  3  REPLAYS (SPEC.md 137.11.17.2): each scenario is a LOG the row builds on
+  3  REPLAYS (SPEC.md 141.11.17.2): each scenario is a LOG the row builds on
      the host (bbcourse.encode_log), writes into bz_rlog and plays with R; at
      the replay's first frame's bz_t0 the ball is poked (or left at the
      course's start), and from there every frame's bz_presented is compared
@@ -76,7 +76,7 @@ and `--red` name any.  One boot a card, every leg in it.
        hop       a Hop from the ground (Space's key-down edge)
        hopagain  Space again at the Hop's own landing: a Hop at the contact
        stepup    a Hop up FIRST's B ramp, where the airborne margin decides
-                 (137.11.8.2 step 5: no shipped course has a half-unit step;
+                 (141.11.8.2 step 5: no shipped course has a half-unit step;
                  the scenario is the one the model says the margin changes)
        grip      Grip held from 300: the brake, never past 0
        catch     a rubber ball dropped 6 units with Grip held: caught at the
@@ -89,7 +89,7 @@ and `--red` name any.  One boot a card, every leg in it.
        bounce    rubber off H's lip at the cap, over the gap onto G
        stun      steel off H's lip: stunned on F, still for 55 steps
        shatter   glass off H's lip: shattered on F, respawned on H 24 steps
-                 later, with the CUT 137.10.8 item 3 says
+                 later, with the CUT 141.10.8 item 3 says
        ramphop   steel and glass Hop down TRIAL's steep ramp: unhurt
      Each scenario is PROVED on the model before it is run (its events
      there - the hop, the contact, the stun, ...), and each red arm's
@@ -97,7 +97,7 @@ and `--red` name any.  One boot a card, every leg in it.
      event the red arm changes), so a green scenario cannot be one that
      does not exercise what it names.
 
-  4  WAVE 3 (SPEC.md 137.12.6, 137.12.13.2): at every frame also 137.12.6.6's
+  4  WAVE 3 (SPEC.md 141.12.6, 141.12.13.2): at every frame also 141.12.6.6's
      state - bz_ps, bz_wol, the tube in transit, its segment and steps, the
      entry speed, bz_onp, every prop's last kick and the kick, knock and
      capture counts (Physics.state3), not the display state - from the first
@@ -138,7 +138,7 @@ and PASSES only if the row FAILS - at its own check:
   exit       a windmill's KEEP exit along its entry (the doorway's direction),
              not its mouth's: keep parts
 
-  5  WAVE 4 (SPEC.md 137.14.4, 137.14.14): every frame also compares 137.14.4.7's
+  5  WAVE 4 (SPEC.md 141.14.4, 141.14.14): every frame also compares 141.14.4.7's
      state - the material, bz_ckpt, bz_ckmat, bz_cksn, bz_inmo, bz_hid and the
      counters bz_nckpt, bz_npad, bz_nlip, bz_nspr, bz_nret (Physics.state4) - and
      on MOON and PEAK (SUMMIT) these replays, FOUND by a search on the model and
@@ -161,11 +161,11 @@ and PASSES only if the row FAILS - at its own check:
        spring-tier    rubber up PEAK's spring 1 onto the upper tier
        spring-max     a rubber bounce on spring 2 (its launch POKED to 360 in
                       the part and the model, where max and sum differ: the
-                      shipped springs are BZ_VZMAX, 137.14.19 item 6) leaves at
+                      shipped springs are BZ_VZMAX, 141.14.19 item 6) leaves at
                       the max, not the sum
        spring-shatter glass shattering on a spring is not launched
        spring-steel   steel bouncing on a spring is never stunned there and
-                      steers off it (SPEC.md 137.14.4.6.1; red sprstun)
+                      steers off it (SPEC.md 141.14.4.6.1; red sprstun)
        return         RETURN mid-roll from MOON's flag 1: back on it, bz_nret 1
        tilt           a TILT log on FIRST: caps 0 - 8 on both axes, then Right
                       held at cap 8 and dropped to 2 - levels 8, 6, 4, 2
@@ -177,17 +177,17 @@ and PASSES only if the row FAILS - at its own check:
              touching one - the rule until 2026-11-23: flagmat-touch parts
   padftg     ftg not rebuilt at a swap: padswap's tables (and its steps)
   cupv       the capture without the speed test: cup-lip holes out
-  sprstun    a landing on a spring STUNS (137.14.4.6.1): spring-steel's
+  sprstun    a landing on a spring STUNS (141.14.4.6.1): spring-steel's
              steel is relaunched stunned and never leaves the spring
   springsum  the spring ADDS to the rebound: spring-max's apex
   tiltcap    the min before the decay: tilt's 8, 6, 4, 2 become 8, 2
 
-  6  WAVE 6 (SPEC.md 137.16.3.1, 137.16.4, 137.16.14): every frame also compares
-     137.16.4.3's five - bz_btok, bz_stf, bz_nboost, bz_drx, bz_dry
+  6  WAVE 6 (SPEC.md 141.16.3.1, 141.16.4, 141.16.14): every frame also compares
+     141.16.4.3's five - bz_btok, bz_stf, bz_nboost, bz_drx, bz_dry
      (Physics.state6) - and these replays, FOUND and PROVED on the model (the
      take-off steps and the contacts searched, so a re-laid course or a retuned
      constant re-finds them; every expected value the model's or MATERIALS',
-     never a literal, SPEC.md 137.16.11):
+     never a literal, SPEC.md 141.16.11):
        boost         rubber on the PLAYGROUND's apron: a Hop, Space 2 steps before
                      its first contact: nboost 1, gvz = BOOST, stf = BZ_STRS
        boostclimb    onto the 1.5-unit ledge from the apron at the cap, a Hop and
@@ -215,7 +215,7 @@ and PASSES only if the row FAILS - at its own check:
                      second replay of it breaks at bz_gax's entry and at its
                      return (off the stack), every DRAGGED call's span in
                      MartyPC's cycles, the worst at most DRAG_PRICE (the as-built
-                     routine's 428, SPEC.md 137.16.3.1) plus 25%
+                     routine's 428, SPEC.md 141.16.3.1) plus 25%
        drag-cap      one arrow from the cap: |gvx| falls back to the top
        gripglass     glass at the cap, Grip held: stopped in axis_feel's steps
      and their red arms:
@@ -233,7 +233,7 @@ and PASSES only if the row FAILS - at its own check:
   (`hopagain` is glass's since wave 6: rubber's Space at the Hop's own landing
   is the `boost` replay's)
 
-  7  WAVE 6B (SPEC.md 137.17.4, 137.17.10): the boost ARMED by a second Space
+  7  WAVE 6B (SPEC.md 141.17.4, 141.17.10): the boost ARMED by a second Space
      edge anywhere in the Hop's flight (bz_btok 2), and the LATE GRACE: an
      unarmed bouncing first contact that passes rules 3 - 5 opens BGRACE steps
      in which a Space edge converts the rebound into the boost exactly.  Every
@@ -252,7 +252,7 @@ and PASSES only if the row FAILS - at its own check:
                   (armlate4 until round 3's BGRACE 4)
        hoponly    one tap and nothing else: no boost
        armheld    Space held from the Hop through the contact: round 3
-                  (SPEC.md 137.17.16) BOOSTS (round 2: no boost)
+                  (SPEC.md 141.17.16) BOOSTS (round 2: no boost)
        ledgehold  a Hop at the half-unit lip, its first contact on the ledge
                   1 - 4 steps later, Space held through it: no boost there
                   (round 3's take-off gate)
@@ -285,7 +285,7 @@ and PASSES only if the row FAILS - at its own check:
   bz_land's boost block, which 6b rewrote) are re-anchored and re-proved on
   6b's model by --check.
 
-  9  WAVE 9's FAMILIES (SPEC.md 137.25.6, 137.25.7, 137.25.15): at every frame
+  9  WAVE 9's FAMILIES (SPEC.md 141.25.6, 141.25.7, 141.25.15): at every frame
      also bz_fst and every family slot (Physics.statef: the per-play state
      bits and the slots' bytes), on a course that names families; and the
      replay `probe`, PLAYGROUND's demo through its PROBE element (ENTER,
@@ -327,7 +327,7 @@ SCEN = {
     # name: (tile, gvx, gvy, frames at most) - poked in play, no key held.  FIRST's: no longer this row's
     # (SCEN_T, below), kept for bonanzaexit's goal until it moves to TQUIK
     "pit": ((5, 5), 364, 0, 260),
-    "lip": ((9, 6), 100, 0, 120),       # 8R: row 6 - row 4 meets the clock at (11, 4) (SPEC.md 137.22.6)
+    "lip": ((9, 6), 100, 0, 120),       # 8R: row 6 - row 4 meets the clock at (11, 4) (SPEC.md 141.22.6)
     "rail": ((5, 4), -150, -250, 90),
     "goal": ((12, 6), 250, 0, 60),
 }
@@ -335,7 +335,7 @@ SCEN_T = {
     # wave 1's four on the TEST courses (docs/plans/BOUNCE-BONANZA-SOAK.md's TPLAY table):
     # name: (course, tile, gvx, gvy, frames at most) - poked in play, no key held
     "pit": ("bench", (16, 18), 364, 0, 260),    # off the 27.5 flat's east edge: respawned on the SAFE (20, 18),
-                                                # the edge cell it rolled off ((19, 18) until 137.10.4.3.1 let
+                                                # the edge cell it rolled off ((19, 18) until 141.10.4.3.1 let
                                                 # SAFE off its neighbours; the row asserts only "not the start")
                                                 # (BENCH: no flag, no cup - a respawn is bz_safe's)
     "lip": ("tply", (33, 32), 100, 0, 120),     # the plateau ramp's 2-unit lip: a take-off, a rubber bounce
@@ -354,7 +354,7 @@ def ftime(n):
 
 
 def ftext(n):
-    """the face's time (SPEC.md 137.14.17 item 2, bonanza.asm bz_ltimew):
+    """the face's time (SPEC.md 141.14.17 item 2, bonanza.asm bz_ltimew):
     `s.hh` under 100 s, `s.h` from there, `20:00+` at the 65,535 clamp"""
     if n >= 0xFFFF:
         return "20:00+"
@@ -383,7 +383,7 @@ class Reader:
             "bz_gx", "bz_gy", "bz_gz", "bz_gvx", "bz_gvy", "bz_gvz", "bz_nstep", "bz_air", "bz_lfall", "bz_lvz",
             "bz_nland", "bz_nfall", "bz_resp", "bz_goal", "bz_lvl", "bz_hopw", "bz_kprev", "bz_mst", "bz_mct",
             "bz_sqf", "bz_nbnc", "bz_nstun", "bz_nshat", "bz_nhop")}
-        for n in ("bz_tout", "bz_tsec", "bz_t55", "bz_exit"):  # wave 7 (SPEC.md 137.18.4), 8b (137.19.4)
+        for n in ("bz_tout", "bz_tsec", "bz_t55", "bz_exit"):  # wave 7 (SPEC.md 141.18.4), 8b (141.19.4)
             if n in s:
                 self.off[n] = s[n] - self.lo
 
@@ -403,15 +403,15 @@ class Reader:
         ext["s3"] = self.state3(raw) if "bz_ps" in self.g.sym else None
         ext["s4"] = self.state4(raw) if "bz_ckpt" in self.g.sym else None
         ext["s6"] = self.state6(raw) if "bz_btok" in self.g.sym else None
-        # wave 7 (SPEC.md 137.18.4): the timeout, the seconds left and the steps to the next
+        # wave 7 (SPEC.md 141.18.4): the timeout, the seconds left and the steps to the next
         ext["s7"] = ((raw[o["bz_tout"]], struct.unpack_from("<H", raw, o["bz_tsec"])[0], raw[o["bz_t55"]])
                      if "bz_tout" in o else None)
-        ext["s8"] = raw[o["bz_exit"]] if "bz_exit" in o else None   # wave 8b (137.19.4): the finish's exit
+        ext["s8"] = raw[o["bz_exit"]] if "bz_exit" in o else None   # wave 8b (141.19.4): the finish's exit
         ext["sf"] = self.statef(raw) if "bz_fst" in self.g.sym else None
         return st, s2, ext
 
     def statef(self, raw):
-        """wave 9's state (SPEC.md 137.25.6.6, 137.25.7.2): bz_fst's BZ_FSTB
+        """wave 9's state (SPEC.md 141.25.6.6, 141.25.7.2): bz_fst's BZ_FSTB
         bytes and every slot's bytes (bz_fsl, BZ_FAMMAX of them), as the guest holds them"""
         s, lo = self.g.sym, self.lo
         fst = raw[s["bz_fst"] - lo:s["bz_fsl"] - lo]
@@ -419,20 +419,20 @@ class Reader:
         return (bytes(fst), bytes(fsl))
 
     def state6(self, raw):
-        """wave 6's state (SPEC.md 137.16.4.3) in Physics.state6()'s shape: the
+        """wave 6's state (SPEC.md 141.16.4.3) in Physics.state6()'s shape: the
         boost's token, the stretch's steps, the boosts, the drag's remainders;
-        and wave 6b's (137.17.4.3): the late grace's steps left and its lift"""
+        and wave 6b's (141.17.4.3): the late grace's steps left and its lift"""
         s, lo = self.g.sym, self.lo
         out = (raw[s["bz_btok"] - lo], raw[s["bz_stf"] - lo], struct.unpack_from("<H", raw, s["bz_nboost"] - lo)[0],
                raw[s["bz_drx"] - lo], raw[s["bz_dry"] - lo])
         if "bz_bgr" in s:
             out += (raw[s["bz_bgr"] - lo], struct.unpack_from("<h", raw, s["bz_bgd"] - lo)[0])
-        if "bz_bsp" in s:                       # round 3b (SPEC.md 137.17.17): the boost spent
+        if "bz_bsp" in s:                       # round 3b (SPEC.md 141.17.17): the boost spent
             out += (raw[s["bz_bsp"] - lo],)
         return out
 
     def state4(self, raw):
-        """wave 4's state (SPEC.md 137.14.4.7) in Physics.state4()'s shape: the
+        """wave 4's state (SPEC.md 141.14.4.7) in Physics.state4()'s shape: the
         material, bz_ckpt, bz_ckmat, bz_cksn, bz_inmo, bz_hid and the five new
         counters"""
         s, lo = self.g.sym, self.lo
@@ -448,13 +448,13 @@ class Reader:
     def tables(self):
         """(bz_mrec, bz_fta, bz_ftg, bz_surf): the material's record and the
         arrows' force tables as the guest holds them (a pad's swap rebuilds
-        them, 137.14.4.4)"""
+        them, 141.14.4.4)"""
         g = self.g
         return (bytes(g.m.read(g.a("bz_mrec"), BB.MATREC)), tuple(g.m.read(g.a("bz_fta"), BB.LVL_MAX + 1)),
                 tuple(g.m.read(g.a("bz_ftg"), BB.LVL_MAX + 1)), g.b("bz_surf"))
 
     def state3(self, raw):
-        """wave 3's state (SPEC.md 137.12.6.6) in Physics.state3()'s shape: bz_ps,
+        """wave 3's state (SPEC.md 141.12.6.6) in Physics.state3()'s shape: bz_ps,
         bz_wol's pairs, the tube in transit, its segment and steps left, the entry
         speed, bz_onp, every prop's last kick, the kicks, knock-backs and captures
         - all of it but the display state (bz_ldrw, bz_lage, bz_pline)"""
@@ -468,7 +468,7 @@ class Reader:
         nw = b("bz_wol")
         wol = tuple((b("bz_wol", 1 + 2 * k), b("bz_wol", 2 + 2 * k)) for k in range(min(nw, 9)))
         return (b("bz_ps"), wol, b("bz_tube"), b("bz_tseg"), w("bz_tcnt"), w("bz_tsin"), b("bz_onp"),
-                tuple([w("bz_pkick", k) for k in range(R.guest_propmax())]      # (137.19.10: the guest's
+                tuple([w("bz_pkick", k) for k in range(R.guest_propmax())]      # (141.19.10: the guest's
                       + [0xFFFA] * (BB.PROP_MAX - R.guest_propmax())),         # tables, the model's pad)
                 w("bz_nkick"), w("bz_nknock"), w("bz_ntube"))
 
@@ -480,7 +480,7 @@ def counts(p):
 def advance(p, n, keys=None, tilts=None):
     """the model to step N (Physics.step_auto for the benchmark; KEYS a list of
     key bytes indexed by the step, or one byte for every step; TILTS a tilt
-    byte a step, a TILT log's, 137.14.8.3); -> the events"""
+    byte a step, a TILT log's, 141.14.8.3); -> the events"""
     e0 = len(p.events)
     while p.nstep < n:
         if keys is None:
@@ -497,7 +497,7 @@ def advance(p, n, keys=None, tilts=None):
 
 def compare(name, frames, st, s2, ext, p):
     """-> a failure line, or None: the guest's state against the model's - and
-    wave 3's (137.12.6.6, Physics.state3) once a step has run since a poke (a
+    wave 3's (141.12.6.6, Physics.state3) once a step has run since a poke (a
     poke's window refill is the guest's next step's, the model's at once)"""
     if st != p.state() or s2 != p.state2():
         return ("%s frame %d: the guest differs from the model after %d steps:\n      guest %s\n            %s\n"
@@ -520,7 +520,7 @@ def compare(name, frames, st, s2, ext, p):
                                            zip(("tout", "tsec", "t55"), ext["s7"], p.state7()) if a != b))
     if ext.get("s8") is not None and ext["s8"] != p.exit:
         return "%s frame %d: the finish's EXIT differs from the model's after %d steps: guest %d model %d " \
-            "(SPEC.md 137.19.4)" % (name, frames, st[0], ext["s8"], p.exit)
+            "(SPEC.md 141.19.4)" % (name, frames, st[0], ext["s8"], p.exit)
     if ext.get("s6") is not None and ext["s6"] != p.state6():
         names = ("btok", "stf", "nboost", "drx", "dry", "bgr", "bgd")
         return "%s frame %d: wave 6's state differs from the model's after %d steps: %s" % (
@@ -539,7 +539,7 @@ def compare(name, frames, st, s2, ext, p):
 
 
 def guest_fsl_bytes(art=None):
-    """bz_fsl's bytes as the guest has them: BZ_FAMMAX slots (SPEC.md 137.25.6.5: one for every family of
+    """bz_fsl's bytes as the guest has them: BZ_FAMMAX slots (SPEC.md 141.25.6.5: one for every family of
     the build, bbcourse.fam_slots), not bbcourse.FAM_MAX's three (the FETCHED families' cap)"""
     import re
     t = open(os.path.join(art or R.at("build/bonanza-art"), "bzcourse.inc")).read()
@@ -557,7 +557,7 @@ def statef_diff(gf, p):
 
 
 def compare_tables(name, frames, tb, p):
-    """a pad's swap (137.14.4.4): the guest's record and force tables the
+    """a pad's swap (141.14.4.4): the guest's record and force tables the
     model's material's - BZ_MATTAB's record, fta from its ACC, ftg from its
     surface entry on the surface the guest holds (bz_surf)"""
     mrec, fta, ftg, surf = tb
@@ -626,13 +626,13 @@ def bench(g, crs):
                                    ", ".join("%s %d" % kv for kv in sorted(kinds.items())) or "none"),
           flush=True)
     if not fails and p.nfall:
-        fails.append("the benchmark FELL %d times under the model: its route is wrong (SPEC.md 137.11.17.1 8)"
+        fails.append("the benchmark FELL %d times under the model: its route is wrong (SPEC.md 141.11.17.1 8)"
                      % p.nfall)
     return fails, p.nstep
 
 
 def outwin(px, py, R0, c0, Wc, rl):
-    """bz_outwin: the footprint (137.4's 20 x 16 from px & ~3) not wholly inside the window"""
+    """bz_outwin: the footprint (141.4's 20 x 16 from px & ~3) not wholly inside the window"""
     first = px >> 3
     last = ((px >> 2) + 4) >> 1
     top = R0 * rl
@@ -641,9 +641,9 @@ def outwin(px, py, R0, c0, Wc, rl):
 
 def cut_check(g, name, frames, ev, win, Wc, rl, cuts, fails):
     """a respawn in this frame's steps takes a CUT (the frame's full write) exactly
-    when 137.10.8 item 3 says: the respawned footprint not wholly inside the
+    when 141.10.8 item 3 says: the respawned footprint not wholly inside the
     window the frame began with"""
-    # A step run in the retrace WAIT (SPEC.md 137.4: bz_estp counts them) is drawn by the NEXT frame, and its
+    # A step run in the retrace WAIT (SPEC.md 141.4: bz_estp counts them) is drawn by the NEXT frame, and its
     # respawn is that frame's cut (bz_ersp): such an event is held here until the frame that draws it.  (A frame
     # with a respawn in it runs no wait step, so bz_px and bz_py below are as its camera read them.)
     held = getattr(g, "_cut_held", None)
@@ -660,7 +660,7 @@ def cut_check(g, name, frames, ev, win, Wc, rl, cuts, fails):
     got = bool(g.b("bz_full"))
     cuts.append((frames, resp[0][1], resp[0][2], want, got))
     if want != got:
-        fails.append("%s frame %d: a respawn on %s %s a CUT ([bz_full] %d), but 137.10.8 item 3 says %s "
+        fails.append("%s frame %d: a respawn on %s %s a CUT ([bz_full] %d), but 141.10.8 item 3 says %s "
                      "(footprint %d,%d against the window R0 %d c0 %d)" % (
                          name, frames, resp[0][2], "took" if got else "took no", got,
                          "cut" if want else "no cut", px, py, win[0], win[1]))
@@ -692,7 +692,7 @@ def scenario(g, name):
     p.nstep, p.safe = st0[0], safe             # the model picks the play up where the guest is
     if ext0.get("s7") is not None:              # (wave 7: its clock too)
         p.tout, p.tsec, p.t55 = ext0["s7"]
-    if ext0.get("s8") is not None:              # (wave 8b: and the exit, 137.19.4)
+    if ext0.get("s8") is not None:              # (wave 8b: and the exit, 141.19.4)
         p.exit = ext0["s8"]
     p._poked_at = st0[0]
     p.lvl, p.hopw, p.kprev = list(s20[0]), s20[1], s20[2]
@@ -719,7 +719,7 @@ def scenario(g, name):
         if name == "goal" and ext["goal"] and last is not None and last[0] < st[0] and \
                 [e for e in p.events if e[0] == "goal"]:
             # (a frame presented on a FINISH-SEQUENCE step, past the goal's: bz_fstep holds the clock
-            # (bz_t55 BZ_SECSTEPS, 137.22.6), which the model does not run - the play has ended as far as
+            # (bz_t55 BZ_SECSTEPS, 141.22.6), which the model does not run - the play has ended as far as
             # this scenario is concerned, as bz_t0 seeing bz_goal says.  A loaded machine can present one
             # such frame before bz_t0 runs; the soak of 2026-11-17 did, at step 62 of a goal at 61)
             ended = True
@@ -755,9 +755,9 @@ def scenario(g, name):
                 fails.append("goal: the play ended after step %s but the model's goal step is %s" % (
                     last[0] if last else None, gs))
             n = gs[0] if gs else 0              # the FINISHING step's time: a play's finish
-            face = goal_face(g, n)              # sequence (137.22.6) runs steps on in that frame
+            face = goal_face(g, n)              # sequence (141.22.6) runs steps on in that frame
                                                 # and bz_fend takes them back off bz_nstep
-            want = " %s s goal " % ftext(n)    # line 6, the held log (SPEC.md 137.14.3.2)
+            want = " %s s goal " % ftext(n)    # line 6, the held log (SPEC.md 141.14.3.2)
             if face is None or want not in face:
                 fails.append("goal: the face reads %r, the model's time is %r" % (face, want))
             if not g.b("bz_fin"):
@@ -799,7 +799,7 @@ def goal_face(g, n):
     """The face's lines as bz_line draws them after the play: -> the held
     log's (line 6: `<NAME> <time> s goal falls <n>`), or None."""
     m = g.m
-    fl = R.FaceLines(g)                         # (bz_line is in the shell part, SPEC.md 137.19.2)
+    fl = R.FaceLines(g)                         # (bz_line is in the shell part, SPEC.md 141.19.2)
     fl.arm()
     found = None
     for _ in range(40):
@@ -862,7 +862,7 @@ class MarkPhysics(BB.Physics):
         self.step = step
 
 
-# ---- the replays (SPEC.md 137.11.17.2) -----------------------------------------
+# ---- the replays (SPEC.md 141.11.17.2) -----------------------------------------
 POKE = ("gx", "gy", "gz", "gvx", "gvy", "gvz", "air", "ztop")
 
 
@@ -878,7 +878,7 @@ def model(crs, mat, poke, src=None, **kw):
     the window refilled round the poked cell (the guest's bz_pokd refill) and,
     on a slab, carried (bz_onp); wave 4: the ball's state (EXTRA: mst, mct) and
     a prop record's field (RECPOKE: (record, field, value) - the spring's
-    launch lowered to where max and sum differ, 137.14.19 item 6) as poked"""
+    launch lowered to where max and sum differ, 141.14.19 item 6) as poked"""
     p = BB.Physics(R.course(crs, src=src), play=True, mat=mat, **kw)
     if poke and poke.get("recpoke"):
         import copy
@@ -939,7 +939,7 @@ def tile(crs, mat, wx, wy, gvx=0, gvy=0, lvl=(0, 0, 0, 0), lift=0):
     return poke_of(p)
 
 
-# ---- THE TEST COURSES (SPEC.md 137.54; docs/plans/BOUNCE-BONANZA-SOAK.md's TPLAY table) ---------------
+# ---- THE TEST COURSES (SPEC.md 141.54; docs/plans/BOUNCE-BONANZA-SOAK.md's TPLAY table) ---------------
 # Every replay below runs on a TEST course of the BZDEV=1 build - TPLY (physics and replays), TMIL (the
 # wheel and the ring, MILL's top cell for cell), TCUP (the cup), TQUIK (the timeout), BENCH (the SAFE
 # respawn and the benchmark) - never on a prototype (FIRST, TRIAL, MILL, MOON, PEAK, PLAYGROUND), so the
@@ -1039,7 +1039,7 @@ def replays_():
     p, ev = ev_of(TP, 0, None, keys)
     add("hop", TP, 0, None, keys, "a Hop from the ground", "hop" in ev)
     base = [0] * 5 + [K.K_HOP] * 2 + [0] * 60       # (glass: rubber's is a BOOST since wave 6, the
-    p, ev = ev_of(TP, BB.MAT_GLASS, None, base)     # `boost` replay's; SPEC.md 137.11.7.2 as amended)
+    p, ev = ev_of(TP, BB.MAT_GLASS, None, base)     # `boost` replay's; SPEC.md 141.11.7.2 as amended)
     c1 = [e[1] for e in p.events if e[0] in ("bounce", "land")]
     t = c1[0] if c1 else 30
     keys = [0] * 5 + [K.K_HOP] * 2 + [0] * (t - 9) + [K.K_HOP] * 2 + [0] * 40
@@ -1120,7 +1120,7 @@ def replays_():
     return S + mill_replays("tmil") + w4_replays() + w6_replays()
 
 
-# ---- wave 9 (SPEC.md 137.25.6, 137.25.7, 137.25.15): the families -----------------
+# ---- wave 9 (SPEC.md 141.25.6, 141.25.7, 141.25.15): the families -----------------
 def play_demo_keys():
     """PLAYGROUND's shipped demo's key bytes (a keyboard log)"""
     d = BB.parse_bzd(open(os.path.join(ROOT, "apps", "bonanza", "demos", "playground.bzd")).read())
@@ -1128,7 +1128,7 @@ def play_demo_keys():
 
 
 def probe_bit(p):
-    """the PROBE element's TOUCHED bit (its FSB: GLASS's crack bytes are laid first, SPEC.md 137.25.18)"""
+    """the PROBE element's TOUCHED bit (its FSB: GLASS's crack bytes are laid first, SPEC.md 141.25.18)"""
     b = next(pr["fsb"] for pr in p.props if pr["kind"] == BB.FAM_K0)
     return p.fst[b >> 3] >> (b & 7) & 1
 
@@ -1172,7 +1172,7 @@ def probe_keys():
     return mat, out + [0] * 30, i
 
 
-# GLASS (SPEC.md 137.25.8, 137.25.18): a DRIVER that writes a key log by steering the model, so the
+# GLASS (SPEC.md 141.25.8, 141.25.18): a DRIVER that writes a key log by steering the model, so the
 # scenario is the model's own and the guest is held to it.  Cells are PLAYGROUND's glass section's.
 KX = {(1, 0): K.K_R | K.K_D, (0, 1): K.K_L | K.K_D, (1, 1): K.K_D, (-1, -1): K.K_U, (1, -1): K.K_R,
       (-1, 1): K.K_L, (-1, 0): K.K_L | K.K_U, (0, -1): K.K_R | K.K_U, (0, 0): 0}
@@ -1302,7 +1302,7 @@ def glass_keys(leg):
         d.go(22.5, 24.5)
         across(384)
         mark("fast")
-    elif leg == "crack-lab":                    # SPEC.md 137.25.18.1: the CRACK LAB
+    elif leg == "crack-lab":                    # SPEC.md 141.25.18.1: the CRACK LAB
         d.go(31.5, 18.5)                        # (steel from the lab's pad; the floating bridge wy 16, its
         d.k(0, 2)                               # cracks 35, 37, 39 VANISH; the band holes at 43, 44 wy 19)
         d.go(33.5, 18.5)
@@ -1320,7 +1320,7 @@ def glass_keys(leg):
         nf = d.p.nfall                          # (line() aims at x 40, so it would brake for the platform)
         d.go(90, 16.5, 384, until=lambda: d.p.nfall > nf or d.pos()[0] >= 40.8)
         mark("vfast")
-    elif leg == "crack-bridge":                 # EXPLORATORY (SPEC.md 137.27.2.1): the THIN BRIDGE, wy 14,
+    elif leg == "crack-bridge":                 # EXPLORATORY (SPEC.md 141.27.2.1): the THIN BRIDGE, wy 14,
         d.go(33.5, 14.5)                        # its five cracks 35 - 39 edge to edge (rubber): slowly onto
         d.line(1, 70, 99)                       # the first (a fall, restored), then at speed across all five
         mark("bslow")
@@ -1355,7 +1355,7 @@ def glass_keys(leg):
 
 
 def glass_verdict(leg, ms, rev, p):
-    """-> (ok, a line): the leg's milestones as SPEC.md 137.25.8's table says"""
+    """-> (ok, a line): the leg's milestones as SPEC.md 141.25.8's table says"""
     k = sorted(pr["fsb"] >> 3 for pr in p.props if pr["kind"] == BB.FK_CRACK and pr["at"][1] == 24)
     lab = sorted({pr["fsb"] >> 3 for pr in p.props if pr["kind"] == BB.FK_CRACK and pr["at"][1] == 16})
     lab = lambda w, lab=lab: bytes(ms[w]["fst"][j] for j in lab)
@@ -1410,12 +1410,12 @@ def glass_verdict(leg, ms, rev, p):
     return not bad, ("; ".join(w for w, _ok in checks) if not bad else "NOT: " + "; ".join(bad))
 
 
-GROUP_CRACKS = ((3, 23), (4, 23), (5, 23))      # SPEC.md 137.32.8: PLAYGROUND's GROUP LAB
+GROUP_CRACKS = ((3, 23), (4, 23), (5, 23))      # SPEC.md 141.32.8: PLAYGROUND's GROUP LAB
 GROUP_GLASS = ((4, 27), (5, 27), (4, 26))
 
 
 def group_keys():
-    """the GROUP LAB scenario (SPEC.md 137.32.8, PLAYGROUND's far platform): across the crack path at
+    """the GROUP LAB scenario (SPEC.md 141.32.8, PLAYGROUND's far platform): across the crack path at
     speed, then the glass TURN tile by tile ((4, 27), (5, 27), (4, 26): one more revealed each time,
     the group's lanes through every combination on the way), then slowly onto the lab's last crack and
     along its row at speed (each crack counted and broken on its own, behind the ball), off it before the
@@ -1469,7 +1469,7 @@ def group_seen(p, mat, keys):
 
 def w9_replays():
     S = []
-    for leg in GLASS_LEGS:                      # GLASS (SPEC.md 137.25.8): its section, each rule
+    for leg in GLASS_LEGS:                      # GLASS (SPEC.md 141.25.8): its section, each rule
         mat, keys, ms, rev = glass_keys(leg)
         p = run_keys("play", mat, None, keys)
         ok, what = glass_verdict(leg, ms, rev, p)
@@ -1488,12 +1488,12 @@ def w9_replays():
     keys, marks = pickup_keys()
     p = run_keys("play", BB.MAT_RUBBER, None, keys)
     S.append({"name": "pickups", "crs": "play", "mat": BB.MAT_RUBBER, "poke": None, "keys": keys, "red": None,
-              "what": "PLAYGROUND's PICKUPS (SPEC.md 137.25.19): %s" % ", ".join("%s at %d" % (n, i) for n, i in marks),
+              "what": "PLAYGROUND's PICKUPS (SPEC.md 141.25.19): %s" % ", ".join("%s at %d" % (n, i) for n, i in marks),
               "ok": pickup_ok(p, marks, life=False)})      # (a replay: no game's course, the life hidden)
     return S
 
 
-# ---- wave 9: PICKUPS (SPEC.md 137.25.9, 137.25.19) - the scripted scenario ---------------
+# ---- wave 9: PICKUPS (SPEC.md 141.25.9, 141.25.19) - the scripted scenario ---------------
 def _pu_dirs():
     out = []
     for k in (K.K_R, K.K_L, K.K_D, K.K_U, K.K_R | K.K_D, K.K_R | K.K_U, K.K_L | K.K_D, K.K_L | K.K_U):
@@ -1542,12 +1542,12 @@ def _pu_t(p):
 
 
 def pickup_keys():
-    """THE PICKUPS SCENARIO on PLAYGROUND's yard (SPEC.md 137.25.19), steered on the model from the start:
+    """THE PICKUPS SCENARIO on PLAYGROUND's yard (SPEC.md 141.25.19), steered on the model from the start:
     the SPEED taken, a sprint past BZ_VMAXG under it (the raised cap), the JUMP, a Hop with rubber's boost
     STACKED on its contact onto the 2-unit RIDGE, off it and both worn off, the HOURGLASS (+10 s), a RETURN
     (the ATTEMPT hourglass stays taken, the RESPAWN two come back), back into the hourglass's cell (not taken
     again: once an attempt), the speed again and the jump while it
-    runs (both at once), a RETURN while both run, the jump a third time, worn off; then (SPEC.md 137.55) the
+    runs (both at once), a RETURN while both run, the jump a third time, worn off; then (SPEC.md 141.55) the
     LIFE `once` taken (a game's course: PU_LIFE's bz_lfx and lives), its RISE cue, a RETURN, and back into its
     cell, held - not taken again.  The speed is `respawn`: back each time it wears off.
     -> (keys, [(mark, step)])"""
@@ -1555,7 +1555,7 @@ def pickup_keys():
     p = BB.Physics(c, play=True, mat=BB.MAT_RUBBER)
     p.lfx, p.lives = PU_LIFE
     keys, marks = [], []
-    # (the yard left of the mat, SPEC.md 137.25.19: in by the row above the mat, wy 14; the sprint east
+    # (the yard left of the mat, SPEC.md 141.25.19: in by the row above the mat, wy 14; the sprint east
     # along it over the apron; back by the yard's column 6, clear of the mat)
     for wp in ((21, 14), (8, 14)):
         _pu_goto(p, keys, *wp)
@@ -1641,7 +1641,7 @@ RIDGE = (4, 16, 48)                             # PLAYGROUND's yard cell, the RI
 
 
 def ridge_apex(hop=None):
-    """the RIDGE reachable ONLY with the jump (SPEC.md 137.25.19): on the model, every ball held on the yard
+    """the RIDGE reachable ONLY with the jump (SPEC.md 141.25.19): on the model, every ball held on the yard
     pumping Hop and boost (the key held, or tapped every 1 - 9 steps in the air) -> the highest apex in
     px over (material, pattern); HOP: the Hop forced (the jump's PU_JHOP: the control, which must clear it)"""
     c = R.course("play")
@@ -1663,7 +1663,7 @@ def pickup_ok(p, marks, life=True):
     """what the scenario is for, at its end: every pickup taken (the hourglass kept through three RETURNs,
     the timed two cleared by each - the jump, taken a third time, by the life's), no effect left, three
     RETURNs, no fall;
-    LIFE (SPEC.md 137.55): the life taken ONCE (6 lives, bz_lfx 3, its bit kept through the RETURN) - else
+    LIFE (SPEC.md 141.55): the life taken ONCE (6 lives, bz_lfx 3, its bit kept through the RETURN) - else
     (a replay: bz_lfx 0) never shown and never taken"""
     hg = next(pr for pr in p.props if pr["kind"] == BB.K_HOURGLASS)
     jp = next(pr for pr in p.props if pr["kind"] == BB.K_JUMP)
@@ -1679,7 +1679,7 @@ def pickup_ok(p, marks, life=True):
             and lv and p.nboost >= 1 and not p.cue)
 
 
-# WIND (SPEC.md 137.34): the knob build's test course, compiled here from its source WITHOUT its cracks (the
+# WIND (SPEC.md 141.34): the knob build's test course, compiled here from its source WITHOUT its cracks (the
 # default build ships no course that names the family, so the scenes ride the WIND course under the default
 # build's image and parts, whose bz_fst is the shipped courses' largest: five cracks and four blower bytes
 # would not fit it; the cracks are GLASS's, which its own scenes prove)
@@ -1731,7 +1731,7 @@ def _wd_cross(p, keys, wy, stop, lean=False, n=260):
 
 
 def wind_keys(leg, mat):
-    """THE WIND SCENES (SPEC.md 137.34.8, 137.34.11), steered on the model from WIND's start with ball MAT:
+    """THE WIND SCENES (SPEC.md 141.34.8, 141.34.11), steered on the model from WIND's start with ball MAT:
       path     onto the THIN PATH from (9, 12) and across under its steady +y wind (strength 10), leaning
                into it (R alone, from the wind's first cell): steel crosses, rubber and glass are blown off
                (a fall, the respawn) - rubber's best counter-push on one axis (8) is under its 10; the path's
@@ -1842,7 +1842,7 @@ def wind_ok(leg, mat, marks):
 
 # the unicorn half (--check): bz_step itself, on the host, against the model -------
 UCS, UPS, UFS, USS, USTUB = 0x1000, 0x3000, 0x6000, 0x8000, 0xFFF0
-UMS = 0x9000                    # a TWO-PART course's PICTURE part (SPEC.md 137.30.5: [bz_mseg]; UPS its world part)
+UMS = 0x9000                    # a TWO-PART course's PICTURE part (SPEC.md 141.30.5: [bz_mseg]; UPS its world part)
 
 
 _LST_SYMS = {}
@@ -1887,7 +1887,7 @@ USEGS = 0xC000                  # op_seg's table, a segment of its own: it sat i
 def fam_parts(over=None, nocell=()):
     """story 9.8: every family part ROW of the build, {its part row: its bytes}
     (BZ_P_FAM + bbcourse.fam_row: a `fetch` family's own part, and the RESIDENT
-    BUNDLE, SPEC.md 137.25.6.9, made by bbcourse.fam_bundle as the build makes
+    BUNDLE, SPEC.md 141.25.6.9, made by bbcourse.fam_bundle as the build makes
     it), OVER replacing a family's part by name; NOCELL: the families whose
     CELL entry is zeroed (GLASS's and the probe's red arms)"""
     link = open(R.at("build/bonanza-art/bzlink.inc")).read()
@@ -1902,7 +1902,7 @@ def fam_parts(over=None, nocell=()):
         parts[f["name"]] = bytes(b)
     out = dict((pf + BB.fam_row(f), parts[f["name"]]) for f in BB.FAM_FETCH)
     out[pf + len(BB.FAM_FETCH)] = BB.fam_bundle(parts, BB.fam_balls(R.at("build/bonanza-art")))  # (the balls
-    return out                                  # at its head since SPEC.md 137.25.5.2)
+    return out                                  # at its head since SPEC.md 141.25.5.2)
 
 
 class UGuest:
@@ -1927,7 +1927,7 @@ class UGuest:
         segt = bytearray(512)
         at_ = UFS                               # (each part at the next 100h paragraphs or more: the bundle
         for row, b in sorted(fam.items(), key=lambda rb: -1 if rb[0] is None else rb[0]):  # holds the balls,
-            n_ = max(0x100, (len(b) + 15) >> 4)                                          # 137.25.5.2)
+            n_ = max(0x100, (len(b) + 15) >> 4)                                          # 141.25.5.2)
             assert at_ + n_ <= USS
             mu.mem_write(at_ * 16, bytes(b))
             if row is None:
@@ -1947,7 +1947,7 @@ class UGuest:
                              + b"\x8e\xdb\x88\xc3\x30\xff\xd1\xe3\x8b\x07\x5b\x1f\xc3")
         if "op_fetch" in op:
             mu.mem_write(UCS * 16 + op["op_fetch"], b"\xf8\xc3")
-        # OSAPI_SEG (bz_fbfind's SEG_SUBC into the RESIDENT BUNDLE, SPEC.md 137.25.6.9): a real-mode
+        # OSAPI_SEG (bz_fbfind's SEG_SUBC into the RESIDENT BUNDLE, SPEC.md 141.25.6.9): a real-mode
         # kernel's answer, DX + AX - add dx, ax; clc; retf - at the slot's own far address
         api = open(os.path.join(ROOT, "apps", "os88api.inc")).read()
         import re
@@ -2021,21 +2021,21 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
     every step: the ball (Physics.state), and on a course with families
     bz_fst, the slots, bz_fref, the window bz_nbr against the model's
     snapshot and each element's POSE through bz_ltrue.  SRC: a course file
-    the build does not ship (a knob build's: MAGNETS', SPEC.md 137.33.10;
-    WIND's, 137.34.8), compiled here and played as course K (default
+    the build does not ship (a knob build's: MAGNETS', SPEC.md 141.33.10;
+    WIND's, 141.34.8), compiled here and played as course K (default
     PLAYGROUND's K), its time limit the model's.  SLICE: the wheel walk's
     lanes [lo, hi) (bz_lr0, bz_lr1), default every lane - bz_fmark marks
-    and wakes nothing outside it (SPEC.md 137.19.10 item 11), so a pose
+    and wakes nothing outside it (SPEC.md 141.19.10 item 11), so a pose
     change there must leave its lane UNmarked, and one inside it marked.
     OUT: lanes poked OUT of the column band (bz_lout 1, as a walk leaves a
-    lane of the slice outside it): unmarked too (137.19.10 item 12).
+    lane of the slice outside it): unmarked too (141.19.10 item 12).
     FULL: after every step also everything compare() holds a MartyPC frame to
     (Physics.state2, 3, 4, 6, 7, the exit, the counters; TABLES: a pad's
     record and force tables too) - bonanzaphys's replays proved STEP FOR STEP
     here, so the glass row replays only a representative few (BOUNCE-BONANZA-
     SOAK principle 3); TILTS: a TILT log's tilt byte a step.  A replay's goal
     or timeout ends the run there, as the guest's replay ends.  LIFE: (bz_lfx, bz_lives) written before
-    bz_pinit, as a game's course has them (SPEC.md 137.55), the model's too.
+    bz_pinit, as a game's course has them (SPEC.md 141.55), the model's too.
     -> (model, failures)"""
     c = R.course(crs, src=src)
     g = UGuest(binp, lst, sym, c.wcga if c.split else c.cga, fam, patch)
@@ -2043,7 +2043,7 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
         g.w("bz_lfx", life[0], 1)
         g.w("bz_lives", life[1], 1)
     g.w("bz_cseg", UPS, 2)
-    if c.split:                                 # (a TWO-PART course, SPEC.md 137.30.5: the world part in
+    if c.split:                                 # (a TWO-PART course, SPEC.md 141.30.5: the world part in
         g.mu.mem_write(UMS * 16, bytes(c.cga))  # [bz_cseg], the picture part in [bz_mseg]; one part is in
     if "bz_mseg" in sym:                        # both words, as bz_cload leaves them)
         g.w("bz_mseg", UMS if c.split else UPS, 2)
@@ -2083,15 +2083,15 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                                                                      p.fhk, len(p.fam)))
     elem = [pr for pr in p.props if BB.is_fam(pr["kind"])]
     lanes = [pr for pr in elem if pr.get("lane")]
-    lanes += [pr for pr in p.props if pr["kind"] == BB.PK_GROUP]     # SPEC.md 137.32: the GROUP lanes too
+    lanes += [pr for pr in p.props if pr["kind"] == BB.PK_GROUP]     # SPEC.md 141.32: the GROUP lanes too
     if lanes:                                   # (bz_pread's count, which a RESET's marks walk: the lane
         g.w("bz_nlane", sum(1 for pr in p.props if pr.get("lane")), 1)  # records are the first)
-    lo, hi = slice if slice is not None else (0, 255)   # (137.19.10 item 11: the walk's slice, which no walk
+    lo, hi = slice if slice is not None else (0, 255)   # (141.19.10 item 11: the walk's slice, which no walk
     g.w("bz_lr0", lo, 1)                                # moves here)
     g.w("bz_lr1", hi, 1)
-    for j in out:                                       # (137.19.10 item 12: held OUT of the column band)
+    for j in out:                                       # (141.19.10 item 12: held OUT of the column band)
         g.w("bz_lout", 1, 1, j)
-    alll = [pr["i"] for pr in p.props if pr.get("lane")]    # SPEC.md 137.19.10 item 10: EVERY lane's KICK and
+    alll = [pr["i"] for pr in p.props if pr.get("lane")]    # SPEC.md 141.19.10 item 10: EVERY lane's KICK and
     rd = Reader(_UView(g)) if full else None                # HOLD too (bz_pkick, bz_lhold: a post's)
     for i, k in enumerate(keys):
         t_ = tilts[i] if tilts and i < len(tilts) else BB.TILT_KEYS
@@ -2116,10 +2116,10 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                 break
             if p.goal or p.tout:                # (the replay's end: the guest's bz_t0 leaves the bracket here)
                 break
-        if lanes:                               # SPEC.md 137.25.6.3: a step that moves an element's
+        if lanes:                               # SPEC.md 141.25.6.3: a step that moves an element's
             for pr, q0 in zip(lanes, pose0):    # pose MARKS its lane and makes the next walk (bz_lqt 0,
                 q1 = p.fpose(pr)                # bz_nset's rule: the quiet walk reads no mark)
-                if not lo <= pr["i"] < hi:      # (off the slice: never marked, 137.19.10 item 11)
+                if not lo <= pr["i"] < hi:      # (off the slice: never marked, 141.19.10 item 11)
                     if g.r("bz_latt", 1, False, pr["i"]):
                         bad.append("step %d: element %d off the slice [%d, %d) MARKED (pose %d -> %d)" % (
                             i, pr["i"], lo, hi, q0, q1))
@@ -2132,7 +2132,7 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                 if q1 != q0 and (not g.r("bz_latt", 1, False, pr["i"]) or g.r("bz_lqt", 1, False)):
                     bad.append("step %d: element %d's pose %d -> %d, but bz_latt %d, bz_lqt %d (never drawn)" % (
                         i, pr["i"], q0, q1, g.r("bz_latt", 1, False, pr["i"]), g.r("bz_lqt", 1, False)))
-        if alll:                                # 137.19.10 item 10: the quiet walk compares no lane's
+        if alll:                                # 141.19.10 item 10: the quiet walk compares no lane's
             for j, (kk0, hh0) in zip(alll, kh0):    # state, so a step that writes a lane's KICK or HOLD
                 kk1, hh1 = g.r("bz_pkick", 2, False, 2 * j), g.r("bz_lhold", 1, False, j)   # marks it AND makes
                 if (kk1, hh1) != (kk0, hh0) and (not g.r("bz_latt", 1, False, j) or g.r("bz_lqt", 1, False)):
@@ -2154,12 +2154,12 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                 gw = bytearray(g.rb("bz_nbr", 36))
                 mw = bytearray(b"".join(_cellb(p.cell(nw[0] + dx, nw[1] + dy)) for dy in (-1, 0, 1)
                                         for dx in (-1, 0, 1)))
-                for q in range(9):              # (a SPLIT cell, 137.24: the window holds the grid's
+                for q in range(9):              # (a SPLIT cell, 141.24: the window holds the grid's
                     if mw[4 * q + 2] & 15 >= BB.KIND_TB:    # pair bytes, the model's cell() reads
                         gw[4 * q:4 * q + 2] = mw[4 * q:4 * q + 2]   # (0, 0) - its records are bz_nbh's)
                 if gw != mw:
                     bad.append("step %d: the window %s, the model's %s" % (i, gw.hex(), mw.hex()))
-            if any(fm.row["name"] == "water" for fm, _v in p.fam):       # SPEC.md 137.36: WATER's working values
+            if any(fm.row["name"] == "water" for fm, _v in p.fam):       # SPEC.md 141.36: WATER's working values
                 gv = (g.r("bz_mrec", 2, False, 10), g.r("bz_surf", 1, False),
                       g.r("bz_se", 1, False, 3) if p.surf != 0xFF else None)
                 mv = (p.hthr, p.surf, (p.wef if p.wef is not None else BB.surf_entry(p.mat, p.surf)[3])
@@ -2167,7 +2167,7 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                 if gv != mv:
                     bad.append("step %d: water's working values (HTHR, bz_surf, the floor's e) %s, the model's %s"
                                % (i, gv, mv))
-            if any(fm.row["name"] == "spike" for fm, _v in p.fam):       # SPIKES (SPEC.md 137.38): bz_mrec's
+            if any(fm.row["name"] == "spike" for fm, _v in p.fam):       # SPIKES (SPEC.md 141.38): bz_mrec's
                 gv = (g.r("bz_mrec", 1, False, 8), g.r("bz_mrec", 1, False, 9), g.r("bz_mrec", 2, False, 10),
                       g.r("bz_mst", 1, False), g.r("bz_mct", 1, False))      # HARD, HSTEPS, HTHR; the state
                 mv = (p.hard, p.hsteps, p.hthr, p.mst, p.mct)
@@ -2195,7 +2195,7 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
 
 
 def fam_host():
-    """--check's unicorn half (SPEC.md 137.25.13 bonanzaphys) -> failure lines"""
+    """--check's unicorn half (SPEC.md 141.25.13 bonanzaphys) -> failure lines"""
     sym = R.symbols()
     binp, lst = R.at("build/bonanza.bin"), R.at("build/bonanza.lst")
     fam = fam_parts()
@@ -2217,7 +2217,7 @@ def fam_host():
         out.append("%s's route, %d steps, families %s (%d tube rides, %d knocks, %d springs): %s" % (
             crs.upper(), len(kk), "+".join(names) or "none", p.ntube, p.nknock, p.nspr, "; ".join(bad) or "equal"))
         fails += bad
-    # GLASS (SPEC.md 137.25.8, 137.25.18): its scenarios, every step
+    # GLASS (SPEC.md 141.25.8, 141.25.18): its scenarios, every step
     gl = {}
     for leg in GLASS_LEGS:
         gm, gk, gms, grev = gl[leg] = glass_keys(leg)
@@ -2227,7 +2227,7 @@ def fam_host():
             leg, len(gk), p.nfall, "; ".join(bad) or "the guest is the model at every step", gwhat))
         fails += bad + ([] if gok else ["the %s scenario: %s" % (leg, gwhat)])
     gm, gk = gl["crack-rubber"][0], gl["crack-rubber"][1]
-    # GROUP LANES (SPEC.md 137.32): the lab's cracks and glass turn, every step, every group lane's pose; and
+    # GROUP LANES (SPEC.md 141.32): the lab's cracks and glass turn, every step, every group lane's pose; and
     # red grpcomb, bz_ltrue's GROUP case summing the classes without their MULT
     grm, grk = group_keys()
     _m, seen = group_seen(None, grm, grk)
@@ -2244,7 +2244,7 @@ def fam_host():
     out.append("red grpcomb: %s" % ("red at %s" % bad[0] if ok else "STAYED GREEN"))
     if not ok:
         fails.append("red grpcomb stayed green on the unicorn: %s" % bad[:1])
-    # story 9.8 (SPEC.md 137.25.20), and BOUNCE-BONANZA-SOAK phase 3: EVERY scenario of the replays - all on
+    # story 9.8 (SPEC.md 141.25.20), and BOUNCE-BONANZA-SOAK phase 3: EVERY scenario of the replays - all on
     # the TEST courses (TPLY, TMIL, TCUP, TQUIK: the windmills' knocks and doorways, the tubes' KEEP, DROP and
     # LAUNCH - the cannon - the bumpers, the lift, the springs, the flags, the pads, the cup, the boost and its
     # grace, the drag, the timeout, the exits) - the guest's bz_step under unicorn with the families' parts
@@ -2261,7 +2261,7 @@ def fam_host():
     out.append("%d replay scenarios on the test courses, %d steps, the whole state compared every step, with the "
                "ROTOR, SPRING and TUBE parts: %s" % (
                    nsc, nst, "equal at every step" if not [f for f in fails if f.startswith("scenario")] else "FAILED"))
-    # red kickquiet (SPEC.md 137.19.10 item 10): the KICK's write of bz_pkick without its bz_lqt clear - the
+    # red kickquiet (SPEC.md 141.19.10 item 10): the KICK's write of bz_pkick without its bz_lqt clear - the
     # post marked but the walk left quiet, so a lit post is never drawn (MILL's `kick` scenario must go red
     # with "never drawn"; the 39 above are its control)
     lq = sym["bz_lqt"]
@@ -2318,7 +2318,7 @@ def fam_host():
             fails.append("red %s stayed green on the unicorn: %s" % (name, bad[:1]))
     # GLASS's DRAW arms (the owner, 2026-11-16: steel fell through a crack and the hole was never drawn -
     # the hooks marked the lane but left a QUIET walk quiet, so with the camera still nothing walked it;
-    # SPEC.md 137.25.6.3: a hook marks through bz_fmark, which wakes the walk too).  crack-steel (the
+    # SPEC.md 141.25.6.3: a hook marks through bz_fmark, which wakes the walk too).  crack-steel (the
     # count's break, a landing's, the respawn) must go red with: glsquiet, the part's marks as they were
     # (bz_latt written, the walk left quiet); glsmark, the count's break leaving its lane unmarked;
     # fmkquiet, the engine's bz_fmark marking without waking the walk
@@ -2347,7 +2347,7 @@ def fam_host():
         out.append("red %s: %s" % (arm, "red at %s" % bad[0] if ok else "STAYED GREEN"))
         if not ok:
             fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
-    # EXPLORATORY (SPEC.md 137.25.18.1): red glspart - gl_mark marks the crack's lane and not its
+    # EXPLORATORY (SPEC.md 141.25.18.1): red glspart - gl_mark marks the crack's lane and not its
     # COMPANION's, so a vanishing crack's lower lane is never drawn (crack-lab must go red: "never drawn")
     txt = gsrc.replace("    xor bh, bh\n    call far [bz_fmkp]\n.o:", "    xor bh, bh\n.o:")
     assert txt != gsrc, "red glspart: its patch did not apply"
@@ -2365,7 +2365,7 @@ def fam_host():
     out.append("red glspart: %s" % ("red at %s" % bad[0] if ok else "STAYED GREEN"))
     if not ok:
         fails.append("red glspart stayed green on the unicorn: %s" % bad[:1])
-    # the RESIDENT BUNDLE (SPEC.md 137.25.6.9): the demos above found rotor, spring and tube by walking its
+    # the RESIDENT BUNDLE (SPEC.md 141.25.6.9): the demos above found rotor, spring and tube by walking its
     # headers (bz_fbfind); red `bunwalk` - the first header's +11 one paragraph long - and TMIL, which names
     # two (rotor and tube: a test course; PEAK, which named all three, is a prototype), is refused by
     # bz_ffetch (the next header is not where the step lands)
@@ -2374,13 +2374,13 @@ def fam_host():
         row = max(ff)
         b = bytearray(ff[row])
         b[sum(BB.BA.B2_SIZE) + len(BB.sound_block()[0]) + BB.FAM_HDR_PARAS] += 1   # (the first FAMILY header: past
-                                                # the balls, 137.25.5.2, and the sound, 137.50.2)
+                                                # the balls, 141.25.5.2, and the sound, 141.50.2)
         ff[row] = bytes(b)
         cf = []
         for parts in (fam, ff):                 # (the control first: the same leg, the build's bundle)
             g = UGuest(binp, lst, sym, R.course("tmil").cga, parts)
             g.w("bz_cseg", UPS, 2)
-            if "bz_mseg" in sym:                # (one part: in both words, SPEC.md 137.30.5)
+            if "bz_mseg" in sym:                # (one part: in both words, SPEC.md 141.30.5)
                 g.w("bz_mseg", UPS, 2)
             g.w("bz_crs", R.CRS_K["tmil"], 1)
             g.w("bz_fs", 1, 1)                  # (OP_SAYGATE: the refusal quiet, as inside a bracket)
@@ -2391,7 +2391,7 @@ def fam_host():
                                         else "STAYED GREEN (CF %s)" % cf))
         if not red:
             fails.append("red bunwalk stayed green: a bundle header's step one paragraph off went unnoticed")
-    # SPEC.md 137.25.6.5: NO FAMILY LIMIT - the slots (BZ_FAMMAX) and the hook lists' pool (BZ_FHENT) are the
+    # SPEC.md 141.25.6.5: NO FAMILY LIMIT - the slots (BZ_FAMMAX) and the hook lists' pool (BZ_FHENT) are the
     # whole family table's, so a course naming EVERY family fetches them all and every hook's list holds each
     # one that has the hook, in slot order; red `fam4` (the list build stopped at four slots: the limit the
     # shift made, before) goes red at the fifth
@@ -2406,7 +2406,7 @@ def fam_host():
     out.append("red fam4: %s" % ("red: " + what if not ok_ else "STAYED GREEN"))
     if ok_:
         fails.append("red fam4 stayed green: a list build that stops at four families went unnoticed")
-    # wave 9 (SPEC.md 137.25.19): THE PICKUPS SCENARIO, and its red arms - the STEP entry 0 (no timer
+    # wave 9 (SPEC.md 141.25.19): THE PICKUPS SCENARIO, and its red arms - the STEP entry 0 (no timer
     # runs down: the slot parts at the first step after the speed's take), the RESET entry 0 (the RETURN
     # while the speed runs leaves it running: the slot), and the cap without bz_vup (bz_gax.clamp's
     # `add dx, [bz_vup]` made NOPs: the ball parts in the sprint past BZ_VMAXG)
@@ -2444,28 +2444,28 @@ def fam_host():
         out.append("red %s: %s" % (name, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
         if not ok:
             fails.append("red %s stayed green on the unicorn: %s" % (name, bad[:1]))
-    # MAGNETS (SPEC.md 137.33.10): the test course's scenes and their red arms
+    # MAGNETS (SPEC.md 141.33.10): the test course's scenes and their red arms
     o_, f_ = mg_host(binp, lst, sym)
     o2, f2 = wind_host(binp, lst, sym, fam)
-    wo, wf = water_host(binp, lst, sym, fam)       # WATER (SPEC.md 137.36)
-    ao, af = arch_host(binp, lst, sym, fam)         # THE ARCHWAY (SPEC.md 137.39)
-    so, sf = spike_host(binp, lst, sym)            # SPIKES (SPEC.md 137.38)
-    bo, bf = bp_host(binp, lst, sym)               # BOOST PADS (SPEC.md 137.40)
-    go, gf = gt_host(binp, lst, sym)               # SWITCHES, KEYS, GATES, DRAWBRIDGE (SPEC.md 137.41)
-    to, tf = tilt_host(binp, lst, sym)             # THE SEE-SAW (SPEC.md 137.42)
-    sho, shf = share_host(binp, lst, sym)          # SHARED LANES: a see-saw and a popspike grouped (137.32.12)
+    wo, wf = water_host(binp, lst, sym, fam)       # WATER (SPEC.md 141.36)
+    ao, af = arch_host(binp, lst, sym, fam)         # THE ARCHWAY (SPEC.md 141.39)
+    so, sf = spike_host(binp, lst, sym)            # SPIKES (SPEC.md 141.38)
+    bo, bf = bp_host(binp, lst, sym)               # BOOST PADS (SPEC.md 141.40)
+    go, gf = gt_host(binp, lst, sym)               # SWITCHES, KEYS, GATES, DRAWBRIDGE (SPEC.md 141.41)
+    to, tf = tilt_host(binp, lst, sym)             # THE SEE-SAW (SPEC.md 141.42)
+    sho, shf = share_host(binp, lst, sym)          # SHARED LANES: a see-saw and a popspike grouped (141.32.12)
     to, tf = to + sho, tf + shf
-    tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 137.43)
-    tpo, tpf = tp_host(binp, lst, sym)             # TELEPORTS (SPEC.md 137.59)
+    tto, ttf = tt_host(binp, lst, sym)             # THE TURNTABLE (SPEC.md 141.43)
+    tpo, tpf = tp_host(binp, lst, sym)             # TELEPORTS (SPEC.md 141.59)
     tto, ttf = tto + tpo, ttf + tpf
-    po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (137.25.6.11)
-    zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (137.14.7.7)
-    lo, lf = lchk_host(binp, lst, sym)             # a user's log of another build PLAYS (137.14.7.8)
+    po, pf = poison_host(binp, lst, sym, fam)      # A PLAY'S START resets every family's per-play state (141.25.6.11)
+    zo, zf = demoz_host(binp, lst, sym)            # the shipped demos' STREAMS (141.14.7.7)
+    lo, lf = lchk_host(binp, lst, sym)             # a user's log of another build PLAYS (141.14.7.8)
     return out + o_ + o2 + wo + ao + so + bo + go + to + tto + po + zo + lo, \
         fails + f_ + f2 + wf + af + sf + bf + gf + tf + ttf + pf + zf + lf
 
 
-# ---- MAGNETS (SPEC.md 137.33): the test course's scenes, poked - each POKE a tile, a ground velocity, the steps,
+# ---- MAGNETS (SPEC.md 141.33): the test course's scenes, poked - each POKE a tile, a ground velocity, the steps,
 # a RETURN at a step (None none), and what it is for, judged on the model's own trace -----------------------
 MG_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "magnets.bbc")
 MG_SCENES = (
@@ -2484,7 +2484,7 @@ MG_SCENES = (
 
 
 def every_family(binp, lst, sym, fam, patch=()):
-    """SPEC.md 137.25.6.5: TPLY's part (a test course; PEAK's was, a prototype) with its family list replaced
+    """SPEC.md 141.25.6.5: TPLY's part (a test course; PEAK's was, a prototype) with its family list replaced
     by EVERY family of the build (ID order, each its FAMV), through bz_crshdr and bz_ffetch under unicorn -> (ok, what): bz_fnf and bz_fhk, each
     slot record's ID and FAMV, and each hook's list (bz_fhs, bz_fhl) against what the parts' heads say -
     hook by hook, every slot in order whose mask has it and whose entry is not 0, packed"""
@@ -2590,7 +2590,7 @@ def mg_parts(over=None, src=None):
 
 
 def mg_host(binp, lst, sym):
-    """MAGNETS' unicorn half (SPEC.md 137.33.10): every scene equal at every step, what each is for, and the red
+    """MAGNETS' unicorn half (SPEC.md 141.33.10): every scene equal at every step, what each is for, and the red
     arms -> (lines, failures)"""
     out, fails = [], []
     fam = fam_parts()
@@ -2634,7 +2634,7 @@ def mg_host(binp, lst, sym):
     return out, fails
 
 
-# ---- BOOST PADS (SPEC.md 137.40.8): the BZBOOST=1 knob's test course BOOS, compiled from its source and played on
+# ---- BOOST PADS (SPEC.md 141.40.8): the BZBOOST=1 knob's test course BOOS, compiled from its source and played on
 # the default build's image and parts (the family's part is in every build's resident bundle) -------------------
 BP_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "boost.bbc")
 
@@ -2719,7 +2719,7 @@ def bp_verdict(name, mat):
         else ", met the low plate at step %d" % p1.landed, lit, cell(p0), "" if f0 is None else " (fell at %d)" % f0)
 
 
-# ---- SWITCHES, KEYS, GATES and the DRAWBRIDGE (SPEC.md 137.41.8): the BZGATE=1 knob's test course GATE, compiled
+# ---- SWITCHES, KEYS, GATES and the DRAWBRIDGE (SPEC.md 141.41.8): the BZGATE=1 knob's test course GATE, compiled
 # from its source and played on the default build's image and parts (the family's part is in every build's
 # resident bundle); its scenes are bbcourse.GT_SC's, judged on the model by bbcourse.gt_verdict -------------
 GT_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "gate.bbc")
@@ -2741,14 +2741,14 @@ def gt_parts(src):
 
 
 def gt_host(binp, lst, sym, scenes=None):
-    """SWITCHES, KEYS, GATES and the DRAWBRIDGE's unicorn half (SPEC.md 137.41.8): every scene of bbcourse.GT_SC
+    """SWITCHES, KEYS, GATES and the DRAWBRIDGE's unicorn half (SPEC.md 141.41.8): every scene of bbcourse.GT_SC
     for every ball equal at every step (the ball, the slot, the window bz_nbr, every element's POSE and its marks),
     what each is for asserted on the model (gt_verdict); and the red arms, each assembled from a broken copy of
     the part's source and each of which must part from the model: `gtwall` (a shut gate's WALL never written: the
     ball passes it), `gtmark` (an opened channel's marks gone: a gate that opens never drawn), `gtstep` (STEP's
     entry 0: a timed bridge's turn never marked), `gtlift` (the centre's under-the-deck test gone: a bridge coming
     down over a falling ball lifts it), `gtup` (an UP bridge's kind byte never written: the ball rolls on air);
-    SPEC.md 137.41.12: `gtframe` (an art frame never stepped), `gtearly` (an art gate opened at frame 0)
+    SPEC.md 141.41.12: `gtframe` (an art frame never stepped), `gtearly` (an art gate opened at frame 0)
     -> (lines, failures)"""
     out, fails = [], []
     fam = fam_parts()
@@ -2779,7 +2779,7 @@ def gt_host(binp, lst, sym, scenes=None):
              "    dw gt_reset, 0, gt_contact, 0, gt_pose, gt_cell\n", None, ("timed", BB.MAT_GLASS)),
             ("gtlift", "    cmp [bz_gz + 1], ax\n    jl .up\n", "", "the ball", ("under", BB.MAT_RUBBER)),
             ("gtup", "    mov byte [bz_nbr + bx + 2], 0\n", "", None, ("boxup", BB.MAT_GLASS)),
-            # SPEC.md 137.41.12: an art's frame never stepped (its lanes never move, its wall never opens)
+            # SPEC.md 141.41.12: an art's frame never stepped (its lanes never move, its wall never opens)
             ("gtframe", "    inc byte [di + 2 + bx]\n", "", None, ("art", BB.MAT_RUBBER)),
             # ...and an art gate walled by its channel's bit, not its frame (it opens at frame 0)
             ("gtearly", "    cmp byte [es:si + GT_ART], 0\n    jne .a\n", "", None, ("art", BB.MAT_STEEL)))
@@ -2811,7 +2811,7 @@ def bp_parts(src):
 
 
 def bp_host(binp, lst, sym):
-    """BOOST PADS' unicorn half (SPEC.md 137.40.8): every scene for every ball equal at every step (the ball, the
+    """BOOST PADS' unicorn half (SPEC.md 141.40.8): every scene for every ball equal at every step (the ball, the
     slot, every pad's POSE and its marks), what each is for asserted on the model, and the red arms, each
     assembled from a broken copy of the part's source and each of which must part from the model:
     `bpstep` (STEP's entry 0: a flash never goes out), `bpsign` (the minus sign's `neg` gone: a -x pad pushes
@@ -2844,7 +2844,7 @@ def bp_host(binp, lst, sym):
              ("gap", BB.MAT_GLASS)),
             ("bpout", mk, "    pop bx\n", "never drawn", ("chain", BB.MAT_STEEL)),
             ("bpair", "    cmp byte [bz_air], 0\n    jne .out\n", "", "the ball", ("hop", BB.MAT_RUBBER)),
-            # round 2 (SPEC.md 137.40.4): glass's x1.25 gone (glass pushed as rubber); `flat` ignored (the gap's
+            # round 2 (SPEC.md 141.40.4): glass's x1.25 gone (glass pushed as rubber); `flat` ignored (the gap's
             # flat pads weight steel)
             ("bpweight", "    add al, ah\n", "", "the ball", ("ramp", BB.MAT_GLASS)),
             ("bpflat", "    test bl, BZ_BP_FFLAT\n    jnz .w\n", "", "the ball", ("gap", BB.MAT_STEEL)))
@@ -2860,7 +2860,7 @@ def bp_host(binp, lst, sym):
 
 
 def wind_host(binp, lst, sym, fam):
-    """WIND (SPEC.md 137.34.8, 137.34.11): the scenes on the knob build's WIND course (less its cracks),
+    """WIND (SPEC.md 141.34.8, 141.34.11): the scenes on the knob build's WIND course (less its cracks),
     compiled from its source, with the build's image and parts - each ball's push by its weight on the thin
     path and its fan spinning and stopping, the gust on and off on the bridge with its wisp, the hop
     updraft only glass rises on, the PIT WIND's grating launching glass alone - the guest's bz_step equal to
@@ -2869,7 +2869,7 @@ def wind_host(binp, lst, sym, fam):
     `wdstep` (STEP's entry 0), `wdglass` (glass's shift NOPed: glass pushed as rubber), `wdfan` (the fan's
     mark NOPed: a fan that turns never drawn), `wdgust` (the gust's marks NOPed: the wisp never drawn),
     `wdspin` (the spin byte never set: bz_fst), `wdlift` (the updraft's gvz test NOPed), `wdpit` (the
-    launch NOPed: glass stays on the grating); and THE WAKE's (SPEC.md 137.34.16): `wdcell` (CELL's entry 0:
+    launch NOPed: glass stays on the grating); and THE WAKE's (SPEC.md 141.34.16): `wdcell` (CELL's entry 0:
     a moved window's regions never tested again), `wdbusy` (a blower with the cell in its region not busy:
     its push stops after a step), `wdspinb` (a spinning fan not busy: its byte stops counting), `wdnear`
     (the nearer turn step not kept: a gust's turn slept through, never drawn)"""
@@ -2932,7 +2932,7 @@ def wind_host(binp, lst, sym, fam):
     return out, fails
 
 
-# WATER (SPEC.md 137.36): its scenarios on the WATER test course (apps/bonanza/courses/water.bbc, the BZWATER=1
+# WATER (SPEC.md 141.36): its scenarios on the WATER test course (apps/bonanza/courses/water.bbc, the BZWATER=1
 # knob's course), compiled here from the tree whatever the build: the family's part is in every build's
 # resident bundle, and the course part is handed to the guest as any course's is (bz_crs borrowed from
 # PLAYGROUND's: bz_crshdr reads the part alone)
@@ -2987,7 +2987,7 @@ def water_verdict(name, p, ctl=None, zt=()):
             "to (%d, %d) z %d" % (t0, land and land[1], land and land[2], p.gx >> 12, p.gy >> 12, p.gz >> 8)
     lands = [e for e in ev if e[0] in ("land", "bounce")]
     loud = [e for e in lands if (e[2][1] if e[0] == "land" else e[2]) >= 48]     # (bzsound's BZS_LMIN)
-    if name == "water-float":                   # SPEC.md 137.36.10: the SURFACE BOB of a ball at rest on the water -
+    if name == "water-float":                   # SPEC.md 141.36.10: the SURFACE BOB of a ball at rest on the water -
         zs = sorted(set(zt))                    # no landing, no takeoff (no sound, no squash), its heights
         ok = not lands and "takeoff" not in kinds and zs == [20, 24]
         return ok, "rubber at rest on the water, %d steps: heights %s px, %d landing(s), %d takeoff(s)" % (
@@ -3022,7 +3022,7 @@ def water_reds():
     refill on a changed material (the pad's swap leaves rubber's window: the window); wafloat: rubber's
     window at the top, not the float line; waact: the ACTIVE ripple's flip unmarked; waalw: an ALWAYS
     ripple's flip unmarked (each a pose that changed with its lane never drawn); wacull: CELL's cull
-    (SPEC.md 137.36.12) taking a window that holds water for one that holds none (the slot's IN never set, its cells never written)"""
+    (SPEC.md 141.36.12) taking a window that holds water for one that holds none (the slot's IN never set, its cells never written)"""
     return (("wacell", ("    dw wa_reset, 0, 0, wa_step, wa_pose, wa_cell\n", "    dw wa_reset, 0, 0, wa_step, wa_pose, 0\n"), "water-steel",
              "the window"),
             ("wahthr", ("    mov [bz_mrec + BZM_HTHR], ax\n    mov byte [bz_surf], 0FFh\n",
@@ -3085,7 +3085,7 @@ def water_host(binp, lst, sym, fam):
     return out, fails
 
 
-# THE ARCHWAY (SPEC.md 137.39.7): its scenarios on the ARCH test course (apps/bonanza/courses/arches.bbc, the
+# THE ARCHWAY (SPEC.md 141.39.7): its scenarios on the ARCH test course (apps/bonanza/courses/arches.bbc, the
 # BZARCH=1 knob's course), compiled here from the tree whatever the build, as WATER's are: the family's part is
 # in every build's resident bundle
 def _arch_course():
@@ -3096,7 +3096,7 @@ def _arch_course():
 
 
 def _pipe_course():
-    """THE PASSABLE PIPE (SPEC.md 137.12.3.6): its test course, PIPE (apps/bonanza/courses/pipeunder.bbc, on no
+    """THE PASSABLE PIPE (SPEC.md 141.12.3.6): its test course, PIPE (apps/bonanza/courses/pipeunder.bbc, on no
     disk) - its passable cells the ARCHWAY family's elements, so the archway's part is the guest's code for it"""
     R.crs_fill()
     if "pipe" not in dict.keys(R.COURSES):
@@ -3135,7 +3135,7 @@ def pipe_verdict(name, p, trace):
 
 
 def _over_course():
-    """THE WALKABLE PIPE (SPEC.md 137.12.3.7): its test course, OVER (apps/bonanza/courses/pipeover.bbc, on no
+    """THE WALKABLE PIPE (SPEC.md 141.12.3.7): its test course, OVER (apps/bonanza/courses/pipeover.bbc, on no
     disk) - a tube with `top`: its passable cells the archway family's elements with a TOP, its walls walkable ones"""
     R.crs_fill()
     if "over" not in dict.keys(R.COURSES):
@@ -3153,7 +3153,7 @@ def over_scenarios():
     north tier onto the pipe's top, along it over column 13 and off its end over the east leg's walkable top
     (bbcourse.po_key's keys); a Hop and a second press ON the top; the LOWER path - rubber rolled down column 13
     UNDER the pipe; a Hop at the pipe's face from the floor (its late step into the cell put back by the
-    fallback: the top's floor test, 137.12.3.7)"""
+    fallback: the top's floor test, 141.12.3.7)"""
     H, Y = BB.K_HOP, BB.K_D | BB.K_L
     up = [BB.po_key(k, 40) for k in range(220)]
     return [("over-top", BB.MAT_RUBBER, over_poke(10, 9, BB.MAT_RUBBER), up),
@@ -3225,7 +3225,7 @@ def arch_reds():
     """the ARCHWAY's red arms on the unicorn, each the part assembled from a patched archway.asm: arwall (the CELL
     hook's WALL write gone: the window), arcap (STEP's ceiling gone: the ball), arref (no refill when z leaves the
     band: bz_fref), arcell (the CELL entry 0: the slot never written, so STEP caps the ball at a clearance of 0)"""
-    return (("arwall", ("    mov dh, BZ_AR_WALL          ; no TOP: a WALL (137.39.4), CC = C\n", ""), "arch-boost",
+    return (("arwall", ("    mov dh, BZ_AR_WALL          ; no TOP: a WALL (141.39.4), CC = C\n", ""), "arch-boost",
              "the window"),
             ("arcap", ("    cmp ax, [di + 4]\n    jle .b\n", "    cmp ax, [di + 4]\n    jmp .b\n"), "arch-under",
              "the ball"),
@@ -3235,12 +3235,12 @@ def arch_reds():
 
 
 def over_reds():
-    """THE WALKABLE PIPE's red arms on the unicorn (SPEC.md 137.12.3.7), each the part assembled from a patched
-    archway.asm: artop (the TOP never written - 137.39's wall instead: the window), arkind (the top's height written
+    """THE WALKABLE PIPE's red arms on the unicorn (SPEC.md 141.12.3.7), each the part assembled from a patched
+    archway.asm: artop (the TOP never written - 141.39's wall instead: the window), arkind (the top's height written
     but its kind left a WALL, as a walkable wall's is in the grid: the window, on its legs).  RETIRED (2026-11-29):
     arback (under the clearance a top's cell keeps the z0 the window already holds rather than the grid's - T where
     bz_win9i kept a cell topped for the last window's z, the defect T11 closed).  Since 3c193ca every refill is a
-    WHOLE one (SPEC.md 137.13.8: the grid's nine cells, then the CELL hooks): the window a CELL hook reads holds the
+    WHOLE one (SPEC.md 141.13.8: the grid's nine cells, then the CELL hooks): the window a CELL hook reads holds the
     grid's z0 there, so the broken copy reads the same byte and no scenario can part - the kept cell it caught no
     longer exists, and the write-back it removed is insurance, not a rule"""
     return (("artop", ("    jnz .k                      ; centre's CC left open\n", ""), "over-top", "the window"),
@@ -3283,7 +3283,7 @@ def arch_host(binp, lst, sym, fam):
         out.append("red %s (%s): %s" % (arm, scn, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
         if not ok:
             fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
-        if arm == "arcap":                          # THE PASSABLE PIPE (SPEC.md 137.12.3.6): the same arm on its
+        if arm == "arcap":                          # THE PASSABLE PIPE (SPEC.md 141.12.3.6): the same arm on its
             ps = dict((n, (m, pk, k)) for n, m, pk, k in pipe_scenarios())    # face's boost
             mat, pk, keys = ps["pipe-hit"]
             _p, bad = urun(binp, lst, sym, "pipe", mat, keys, ff, poke=pk)
@@ -3291,7 +3291,7 @@ def arch_host(binp, lst, sym, fam):
             out.append("red arcap (pipe-hit): %s" % ("red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
             if not ok:
                 fails.append("red arcap stayed green on the unicorn on PIPE: %s" % (bad[:1],))
-    for name, mat, pk, keys in over_scenarios():    # THE WALKABLE PIPE (SPEC.md 137.12.3.7): the archway's part
+    for name, mat, pk, keys in over_scenarios():    # THE WALKABLE PIPE (SPEC.md 141.12.3.7): the archway's part
         p, bad = urun(binp, lst, sym, "over", mat, keys, fam, poke=pk)     # on OVER's records with their TOPS
         q = model("over", mat, pk)
         trace = []
@@ -3320,7 +3320,7 @@ def arch_host(binp, lst, sym, fam):
         out.append("red %s (%s): %s" % (arm, scn, "red at %s" % bad[0][:160] if ok else "STAYED GREEN"))
         if not ok:
             fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
-    for name, mat, pk, keys in pipe_scenarios():    # THE PASSABLE PIPE (SPEC.md 137.12.3.6): the archway's part
+    for name, mat, pk, keys in pipe_scenarios():    # THE PASSABLE PIPE (SPEC.md 141.12.3.6): the archway's part
         p, bad = urun(binp, lst, sym, "pipe", mat, keys, fam, poke=pk)     # on PIPE's records
         q = model("pipe", mat, pk)
         trace = []
@@ -3334,7 +3334,7 @@ def arch_host(binp, lst, sym, fam):
     return out, fails
 
 
-# ---- SPIKES (SPEC.md 137.38): the BZSPIKE=1 test course's scenes, poked - each a tile, a ground velocity, the
+# ---- SPIKES (SPEC.md 141.38): the BZSPIKE=1 test course's scenes, poked - each a tile, a ground velocity, the
 # keys, and what it is for, judged on the model's own trace; the part assembled from a patched spike.asm for
 # each red arm -----------------------------------------------------------------------------------------------
 SP_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "spike.bbc")
@@ -3383,7 +3383,7 @@ def sp_verdict(name, p, zs):
     if name == "pop-down":
         ok = "shatter" not in kinds and p.nfall == 0 and (p.gy >> 12) >= 18
         return ok, "rubber crossed the far row down, to %s" % ((p.gx >> 12, p.gy >> 12),)
-    torn = [z[3] for z in zs]                   # (137.38.5: the membranes' lanes TORN, every step)
+    torn = [z[3] for z in zs]                   # (141.38.5: the membranes' lanes TORN, every step)
     if name == "mem-glass":
         ok = p.nfall == 0 and any(z[0] in MEM_CELLS for z in zs) and not any(torn)
         return ok, "glass on the membrane, no fall, never torn, at %s" % ((p.gx >> 12, p.gy >> 12),)
@@ -3405,9 +3405,9 @@ def sp_reds():
              "working values"),
             ("spmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "pop-rise", "never drawn"),
             ("spfref", ("    jc .d\n    mov byte [bz_fref], 1\n", "    jc .d\n"), "pop-rise", None),
-            # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
-            ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
-                    "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+            # SPEC.md 141.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+            ("spwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n",
+                    "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n"
                     "    inc ax\n"), "pop-rise", None),
             ("spmem", ("    cmp byte [bz_mat], BZ_MAT_GLASS\n    je .n\n", "    jmp .n\n"), "mem-rubber", "the window"),
             ("sptear", ("    lea bp, [bx + 1]\n", ""), "mem-rubber", "POSE"),
@@ -3415,7 +3415,7 @@ def sp_reds():
 
 
 def spike_host(binp, lst, sym):
-    """SPIKES' unicorn half (SPEC.md 137.38): every scene on SPIKE equal at every step, what each is for, and the
+    """SPIKES' unicorn half (SPEC.md 141.38): every scene on SPIKE equal at every step, what each is for, and the
     red arms -> (lines, failures)"""
     import shutil
     import subprocess
@@ -3460,7 +3460,7 @@ def spike_host(binp, lst, sym):
     return out, fails
 
 
-# ---- THE SEE-SAW (SPEC.md 137.42): the BZTILT=1 test course's scenes, poked - each a tile, a ground velocity, the
+# ---- THE SEE-SAW (SPEC.md 141.42): the BZTILT=1 test course's scenes, poked - each a tile, a ground velocity, the
 # keys, and what it is for, judged on the model's own trace; the part assembled from a patched seesaw.asm for each
 # red arm -------------------------------------------------------------------------------------------------------
 TL_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "tilt.bbc")
@@ -3482,7 +3482,7 @@ def tl_scenes():
              "under the ball each way, and a respawn puts it back at rest"),
             ("rest-respawn", BB.MAT_STEEL, (8, 10, 0, 0), [Y] * 150 + [Y | BB.K_RET] + [0] * 20, "a RETURN while the "
              "gate is tipped: the respawn puts it back at rest (RESET marks its lanes)"),
-            # SPEC.md 137.42.11: the TIMED plates, on their timer whatever the ball weighs
+            # SPEC.md 141.42.11: the TIMED plates, on their timer whatever the ball weighs
             ("lift-steel", BB.MAT_STEEL, (28, 25, 0, 0), [Y] * 340, "steel waits at THE LIFT's low end and is "
              "carried up to the ledge's height, onto the ledge and its goal (exit 0)"),
             ("lift-rubber", BB.MAT_RUBBER, (28, 25, 0, 0), [Y] * 110, "rubber rides the lift up as it swings: the "
@@ -3516,7 +3516,7 @@ def tl_verdict(name, p, zs):
         ok = timer and p.nret >= 1 and poses[70][tm[0][0]] != 0
         return ok, "after the RETURN the lift at %d, not at rest (every step the timer's: %s)" % (
             poses[70][tm[0][0]], timer)
-    if name.startswith("mill-"):                    # SPEC.md 137.42.14: the shipped see-saw tips under each ball
+    if name.startswith("mill-"):                    # SPEC.md 141.42.14: the shipped see-saw tips under each ball
         jumps = [abs(b[1] - a[1]) for a, b in zip(zs, zs[1:]) if not a[2] and not b[2]]
         ok = (0, 1) in tipped and (0, 2) in tipped and p.nfall == 0 and \
             "land" not in [e[0] for e in p.events]
@@ -3551,11 +3551,11 @@ def tl_reds():
             ("tlweight", ("    mov cl, BZ_TL_DWG\n", "    mov cl, BZ_TL_DWS\n"), "ledge-glass", None),
             ("tlrst", ("    dw tl_reset, 0, 0, tl_step, tl_pose, tl_cell\n",
                        "    dw 0, 0, 0, tl_step, tl_pose, tl_cell\n"), "rest-respawn", None),
-            # SPEC.md 137.42.14: MILL's see-saw - no lane marked (the plate tips and is never drawn), the
+            # SPEC.md 141.42.14: MILL's see-saw - no lane marked (the plate tips and is never drawn), the
             # carry left out (steel rides the tip by its z)
             ("tlmillmark", ("    call far [bz_fmkp]\n", ""), "mill-rubber", "never drawn"),
             ("tlmillcarry", ("    mov [bz_gz + 1], ax\n", ""), "mill-steel", "the ball"),
-            # SPEC.md 137.42.11: the TIMED plates' - the timer a step late, no carry, RESET leaving them at rest,
+            # SPEC.md 141.42.11: the TIMED plates' - the timer a step late, no carry, RESET leaving them at rest,
             # no lane marked
             ("tltpose", ("    mov al, [bz_nstep]          ; AL = its pose on n + 1\n    inc ax\n",
                          "    mov al, [bz_nstep]          ; AL = its pose on n + 1\n"), "swing-glass", None),
@@ -3564,13 +3564,13 @@ def tl_reds():
              None),
             ("tltmark", ("    call tl_mark                ; ...its lanes drawn\n    pop ax\n    cmp byte [bz_air], 0",
                          "    pop ax\n    cmp byte [bz_air], 0"), "swing-glass", "never drawn"),
-            # SPEC.md 137.42.17 (the owner, 2026-11-29): a timed change refills only with a plate cell in the
+            # SPEC.md 141.42.17 (the owner, 2026-11-29): a timed change refills only with a plate cell in the
             # window - the old rule (every change refilled) back: bz_fref parts on a ledge scene's timed plate
             ("tloffref", ("    jnc .nf\n", ""), "ledge-glass", "bz_fref"))
 
 
 def _poison_spans():
-    """the per-play family state bz_pinit must reset, each POISONED before it (SPEC.md 137.25.6.11): (name, bytes,
+    """the per-play family state bz_pinit must reset, each POISONED before it (SPEC.md 141.25.6.11): (name, bytes,
     value) - the wakes, the slots, the state bits, the wake scratch, the material the wakes were last forced for"""
     fam_max, fstb = R.inc_equ("BZ_FAMMAX"), R.inc_equ("BZ_FSTB")
     return (("bz_fwk", 2 * fam_max, 0x40), ("bz_fsl", 8 * fam_max, 0x5A), ("bz_fst", fstb, 0xA5),
@@ -3596,10 +3596,10 @@ def _poisoned_urun(*a, **kw):
 
 
 def poison_host(binp, lst, sym, fam):
-    """SPEC.md 137.25.6.11 (the owner's MILL see-saw, 2026-11-23): every shipped course's demo with a family
+    """SPEC.md 141.25.6.11 (the owner's MILL see-saw, 2026-11-23): every shipped course's demo with a family
     (its BZD part, as built) played with the per-play family state POISONED before bz_pinit, equal to the
     model at every step - so state a play's start forgets to reset is seen by the first play, not only by a play
-    after the title's demo.  Red: bz_pinit's wake reset NOPped, on MILL's see-saw scene (137.42.14's
+    after the title's demo.  Red: bz_pinit's wake reset NOPped, on MILL's see-saw scene (141.42.14's
     mill-rubber: held up the plate, it tips at step 87) -> (lines, failures)"""
     out, fails = [], []
     R.crs_fill()                                    # (CRS_K fills itself lazily: every shipped course, in K order)
@@ -3627,7 +3627,7 @@ def poison_host(binp, lst, sym, fam):
                                                                          else "STAYED GREEN"))
     if not ok:
         fails.append("red pinitwk stayed green on the unicorn")
-    if "bz_fwd" in sym:                             # 137.25.6.11.1: the earliest wake marked stale at a play's
+    if "bz_fwd" in sym:                             # 141.25.6.11.1: the earliest wake marked stale at a play's
         wd = sym["bz_fwd"]                          # start - red pinitwd, that write NOPped: the poisoned 4040h
         wat = raw.find(bytes((0xC6, 0x06, wd & 255, wd >> 8, 1)), sym["bz_pinit"])   # sleeps every slot
         assert 0 < wat - sym["bz_pinit"] < 400, "red pinitwd: bz_pinit's write of bz_fwd not found"
@@ -3655,7 +3655,7 @@ def poison_host(binp, lst, sym, fam):
 
 
 def demoz_host(binp, lst, sym, art=None):
-    """SPEC.md 137.14.7.7: every shipped demo's STREAM through the guest's own bz_tlog, and every title demo's
+    """SPEC.md 141.14.7.7: every shipped demo's STREAM through the guest's own bz_tlog, and every title demo's
     through bz_tdemo, under unicorn - the part answered by op_seg, the kit's tail at UMS - each log the guest
     builds (bz_rlog's header, the kit's runs; bz_tblk's start block) equal to bbcourse's BZR1 log byte for
     byte, so every replay is the replay it was.  Red arms (bytes patched in the guest's decode arm): the
@@ -3738,7 +3738,7 @@ ULS = 0xB000                    # lchk_host's log (bz_lfile's transient claim, E
 
 
 def lchk_host(binp, lst, sym, art=None):
-    """SPEC.md 137.14.7.8: the guest's own bz_lchk under unicorn, on a shipped demo's BZR1 log (this build's
+    """SPEC.md 141.14.7.8: the guest's own bz_lchk under unicorn, on a shipped demo's BZR1 log (this build's
     identity and physics) and on that log changed - its +14 identity, its +7 physics, both, and three malformed
     (the magic, K past the list, the step sum one off) - each answered as bbcourse.check_user_log decides it:
     REFUSED (CF = 1, SI bz_t_dmg) only for what would break; ACCEPTED (CF = 0) for the rest, SI = bz_t_other
@@ -3799,7 +3799,7 @@ def lchk_host(binp, lst, sym, art=None):
     out.append("bz_lchk on %s and six changes of it: %s" % (name, "; ".join(t for _w, _ok, t in got)))
     fails += ["lchk: %s" % t for _w, ok, t in got if not ok]
     if BB.check_user_log(cases[1][1], ncrs, idents)[0] is not None:
-        fails.append("lchk: the model refuses another build's log (SPEC.md 137.14.7.8: it plays)")
+        fails.append("lchk: the model refuses another build's log (SPEC.md 141.14.7.8: it plays)")
     red = run(((ti, b"\xf9\xc3"),))              # the notice's `mov si` -> stc / ret: check 4 and 5 refuse again
     bad = [t for _w, ok, t in red if not ok]
     out.append("red lchkident: %s" % ("red at %s" % bad[0] if bad else "STAYED GREEN"))
@@ -3809,7 +3809,7 @@ def lchk_host(binp, lst, sym, art=None):
 
 
 def tl_mill_scenes():
-    """SPEC.md 137.42.14: the SHIPPED course's see-saw - MILL's F teeter (`seesaw 22 17 24 21 along y pivot 17`),
+    """SPEC.md 141.42.14: the SHIPPED course's see-saw - MILL's F teeter (`seesaw 22 17 24 21 along y pivot 17`),
     each ball rolled from rest on F, held along +y (Down and Left) onto the plate's low end, up it and past the
     pivot: [(name, material, (wx, wy, gvx, gvy), keys, what)] on MILL as the build compiled it"""
     Y = BB.K_D | BB.K_L
@@ -3827,8 +3827,8 @@ def tl_run(binp, lst, sym, crs, fam, mat, poke, keys):
 
 
 def tilt_host(binp, lst, sym):
-    """THE SEE-SAW's unicorn half (SPEC.md 137.42): every scene on TILT - and MILL's, the shipped see-saw
-    (137.42.14) - equal at every step, what each is for, and the red arms -> (lines, failures)"""
+    """THE SEE-SAW's unicorn half (SPEC.md 141.42): every scene on TILT - and MILL's, the shipped see-saw
+    (141.42.14) - equal at every step, what each is for, and the red arms -> (lines, failures)"""
     import shutil
     import subprocess
     out, fails = [], []
@@ -3872,7 +3872,7 @@ def tilt_host(binp, lst, sym):
     return out, fails
 
 
-# ---- SHARED LANES (SPEC.md 137.32.12): SHARE, a timed see-saw with a popspike against its end, their lanes in a
+# ---- SHARED LANES (SPEC.md 141.32.12): SHARE, a timed see-saw with a popspike against its end, their lanes in a
 # GROUP (the see-saw's lane record a member) - the ball at rest while both run on their clocks, every step the
 # guest's bz_step, its group lanes' bz_ltrue and their marks against the model; red `tlmarklr`, tl_mark ending
 # its walk at bz_lr1 as it did before members (a member's lane record is past every lane, so its group lanes are
@@ -3888,7 +3888,7 @@ def sh_run(binp, lst, sym, fam, keys):
 
 
 def share_host(binp, lst, sym):
-    """SHARED LANES' unicorn half (SPEC.md 137.32.12) -> (lines, failures)"""
+    """SHARED LANES' unicorn half (SPEC.md 141.32.12) -> (lines, failures)"""
     import shutil
     import subprocess
     out, fails = [], []
@@ -3933,7 +3933,7 @@ def share_host(binp, lst, sym):
     return out, fails
 
 
-# ---- THE TURNTABLE (SPEC.md 137.43): the BZTURN=1 test course's scenes - each the ball poked at rest on a cell,
+# ---- THE TURNTABLE (SPEC.md 141.43): the BZTURN=1 test course's scenes - each the ball poked at rest on a cell,
 # WAIT steps still, then rolled - judged on the model's own trace; the part assembled from a patched turntable.asm
 # for each red arm ----------------------------------------------------------------------------------------------
 TT_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "turntable.bbc")
@@ -3980,20 +3980,20 @@ def tt_reds():
             ("ttfallen", ("    jne .w                      ; its top, a gap all the same\n",
                           "    jmp short .w\n"), "tt-fallen", None),
             # (ttkept - no floor written back - RETIRED 2026-11-29: every refill is a WHOLE one since 3c193ca,
-            # SPEC.md 137.13.8, so a floor element's window cell already holds the grid's floor and the broken copy
+            # SPEC.md 141.13.8, so a floor element's window cell already holds the grid's floor and the broken copy
             # cannot part on any scene; the write-back stays as insurance)
             ("ttmark", ("    call far [bz_fmkp]          ; its lane MARKED\n", ""), "tt-rest", "never drawn"),
             ("ttfref", ("    jc .tn\n    mov byte [bz_fref], 1\n", "    jc .tn\n"), "tt-rest", None),
-            # SPEC.md 137.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
-            ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n",
-                    "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (137.25.6.11)\n    add ax, [bz_nstep]\n"
+            # SPEC.md 141.25.6.11: the WAKE one step late - the STEP sleeps through a turn (its mark, its refill)
+            ("ttwake", ("    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n",
+                    "    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)\n    add ax, [bz_nstep]\n"
                     "    inc ax\n"), "tt-rest", None),
             ("ttwarn", ("    jae .x                      ; the warning\n", "    jmp short .f\n"), "tt-rest",
              "pose"),
             ("ttfast", ("    jz .c\n", "    jz .nx\n"), "tt-rest", None))
 
 
-# ---- TELEPORTS (SPEC.md 137.59): the test course TELE, compiled from its source and played on the build's image and
+# ---- TELEPORTS (SPEC.md 141.59): the test course TELE, compiled from its source and played on the build's image and
 # parts (a teleport is the TUBE family's, in every build's resident bundle) - each scene a POKE rolling into a pad ---
 TP_SRC = os.path.join(ROOT, "apps", "bonanza", "courses", "teleport.bbc")
 TP_SCENES = (
@@ -4002,7 +4002,7 @@ TP_SCENES = (
     ("tp-pit0",   BB.MAT_STEEL,  (7, 20, 160, 0),   260, (19, 8)),     # B: down a holeless pit's side onto its pad
     ("tp-hole",   BB.MAT_GLASS,  (19, 21, 180, 0),  200, (20, 10)),    # C: into a pit's HOLE, a LAUNCH out
     ("tp-well",   BB.MAT_STEEL,  (12, 24, 200, 0),  200, (19, 11)))    # D: over a CONTACT pad's well, down onto it
-                                                                       # (SPEC.md 137.59.12)
+                                                                       # (SPEC.md 141.59.12)
 
 
 def tp_k():
@@ -4034,7 +4034,7 @@ def tp_reds():
     """the TELEPORT's red arms on the unicorn, each the tube part assembled from a patched source: tpend (fam/
     bztube.inc: a segment's END gx never written - the ghost comes out where its rounded increments left it, which a
     straight teleport's one long segment leaves a cell short); tpcontact (fam/tube.asm: the DRAIN blind to a pad's
-    CONTACT bit, SPEC.md 137.59.12 - D's pad takes the ball at its well's mouth, 18 px over the floor the model
+    CONTACT bit, SPEC.md 141.59.12 - D's pad takes the ball at its well's mouth, 18 px over the floor the model
     waits for)"""
     return (("tpend", "bztube.inc", ("    mov ax, [es:di + 8]\n    mov [bz_gx + 1], ax\n", ""), "tp-pit0",
              "the ball"),
@@ -4042,7 +4042,7 @@ def tp_reds():
 
 
 def tp_host(binp, lst, sym):
-    """TELEPORTS' unicorn half (SPEC.md 137.59.9): every scene equal at every step, what each is for, and the red
+    """TELEPORTS' unicorn half (SPEC.md 141.59.9): every scene equal at every step, what each is for, and the red
     arm -> (lines, failures)"""
     import shutil
     import subprocess
@@ -4080,17 +4080,17 @@ def tp_host(binp, lst, sym):
     return out, fails
 
 
-# SPEC.md 137.38.4.2 (2026-12-01): SPIKES' ROLL-ON - bbcourse.SP_ROLL_SRC's scenes (rubber and glass rolled onto
+# SPEC.md 141.38.4.2 (2026-12-01): SPIKES' ROLL-ON - bbcourse.SP_ROLL_SRC's scenes (rubber and glass rolled onto
 # spikes from a floor a half unit and a whole unit below their base, steel against them, a level entry, a Hop over),
 # the guest's bz_step against the model at every step; the red arm is the part with the roll-on left out, which must
 # part from the model where the ball crosses the spikes whole
-SPR_RED = ("    cmp byte [bz_air], 0        ; THE ROLL-ON (137.38.4.2): a ball step 6\n",
+SPR_RED = ("    cmp byte [bz_air], 0        ; THE ROLL-ON (141.38.4.2): a ball step 6\n",
            "    jmp .x                      ; RED sproll: the roll-on left out\n"
-           "    cmp byte [bz_air], 0        ; THE ROLL-ON (137.38.4.2): a ball step 6\n")
+           "    cmp byte [bz_air], 0        ; THE ROLL-ON (141.38.4.2): a ball step 6\n")
 
 
 def spr_host(binp, lst, sym):
-    """THE ROLL-ON's unicorn half (SPEC.md 137.38.4.2): every scene of bbcourse.SP_ROLL_SC equal at every step and
+    """THE ROLL-ON's unicorn half (SPEC.md 141.38.4.2): every scene of bbcourse.SP_ROLL_SC equal at every step and
     what it is for (bbcourse.sp_roll_verdict), and the red arm -> (lines, failures)"""
     import shutil
     import subprocess
@@ -4135,18 +4135,18 @@ def spr_host(binp, lst, sym):
     return out, fails
 
 
-# SPEC.md 137.11.7.2.1 (2026-12-01): GRIP's unicorn half - the owner's scene on bbcourse.GRIP_SRC (an excerpt of his
+# SPEC.md 141.11.7.2.1 (2026-12-01): GRIP's unicorn half - the owner's scene on bbcourse.GRIP_SRC (an excerpt of his
 # KEEP: a Hop off the plate over the gap onto ice, one normal tile, the edge), the guest's bz_step against the model
 # at every step: Space tapped and HELD through the contact with Grip + the back arrows (rule 1: both land and rest on
 # the walkway), Grip + a forward arrow and Grip alone (rule 2).  Each red arm is the guest patched back to the old
 # rule, which the model no longer has: it must part from the model in its scene
 GRIP_REDS = {
-    "gripold": ("held", [("bzphys.inc", "    test byte [bz_kstep], BZ_K_GRIP ; 137.11.7.2.1 rule 1: Grip held CATCHES\n"
+    "gripold": ("held", [("bzphys.inc", "    test byte [bz_kstep], BZ_K_GRIP ; 141.11.7.2.1 rule 1: Grip held CATCHES\n"
                           "    jnz .catch                  ; the ball, ahead of the boost and the Hop\n",
                           "                                ; RED gripold: no catch ahead of the boost\n")]),
-    "gripush": ("fwd", [("bzphys.inc", "    jne .nogrip\n    push cx                     ; 137.11.7.2.1 rule 2",
+    "gripush": ("fwd", [("bzphys.inc", "    jne .nogrip\n    push cx                     ; 141.11.7.2.1 rule 2",
                          "    jne .nogrip\n    jmp short .grip             ; RED gripush: the push kept\n"
-                         "    push cx                     ; 137.11.7.2.1 rule 2")]),
+                         "    push cx                     ; 141.11.7.2.1 rule 2")]),
 }
 
 
@@ -4176,7 +4176,7 @@ def grip_bin(td, patches=()):
 
 
 def grip_host():
-    """GRIP's unicorn half (SPEC.md 137.11.7.2.1): every scene equal at every step, what each is for, and the red
+    """GRIP's unicorn half (SPEC.md 141.11.7.2.1): every scene equal at every step, what each is for, and the red
     arms -> (lines, failures)"""
     out, fails = [], []
     with tempfile.TemporaryDirectory() as td:
@@ -4220,7 +4220,7 @@ def grip_host():
     return out, fails
 
 
-# SPEC.md 137.11.7.2.3 (2026-12-02): GRIP'S LATE GRACE's unicorn half - the owner's NoGrip and GoodGrip scenes on
+# SPEC.md 141.11.7.2.3 (2026-12-02): GRIP'S LATE GRACE's unicorn half - the owner's NoGrip and GoodGrip scenes on
 # bbcourse.GRIPL_SRC (his own keys from his recorded state), Grip moved to k = 1, GGRACE and GGRACE + 1 steps after
 # the bouncing contact; the red arm `ggrace0` is the guest's .airsolid catch patched out (the rule before it)
 GRIPL_REDS = {
@@ -4267,7 +4267,7 @@ def gripl_host(td, binp, lst, sym, fam, k):
 
 
 def tt_host(binp, lst, sym):
-    """THE TURNTABLE's unicorn half (SPEC.md 137.43): every scene on TURN equal at every step, what each is for,
+    """THE TURNTABLE's unicorn half (SPEC.md 141.43): every scene on TURN equal at every step, what each is for,
     and the red arms -> (lines, failures)"""
     import shutil
     import subprocess
@@ -4309,7 +4309,7 @@ def tt_host(binp, lst, sym):
         out.append("red %s (%s): %s" % (arm, scn, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
         if not hit:
             fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
-    # SPEC.md 137.19.10 item 11: tt-rest's flips with the walk's slice EMPTY - nothing marked, the walk not
+    # SPEC.md 141.19.10 item 11: tt-rest's flips with the walk's slice EMPTY - nothing marked, the walk not
     # woken (every lane off it); red ttslice, bz_fmark's slice test gone (its lane marked though off it)
     name, mat, poke, keys = next(s_ for s_ in sc if s_[0] == "tt-rest")
     for arm, pp in (("ttslice-green", ()), ("ttslice", (("bz_fm1", b"\x90" * 12),))):
@@ -4322,7 +4322,7 @@ def tt_host(binp, lst, sym):
             out.append("red %s (tt-rest): %s" % (arm, "red at %s" % hit[:160] if hit else "STAYED GREEN"))
             if not hit:
                 fails.append("red %s stayed green on the unicorn: %s" % (arm, bad[:1]))
-    # SPEC.md 137.19.10 item 12: tt-rest's flips with every lane held OUT of the column band (bz_lout) - nothing
+    # SPEC.md 141.19.10 item 12: tt-rest's flips with every lane held OUT of the column band (bz_lout) - nothing
     # marked; red ttband, bz_fm1's band test gone (its 7 bytes after the slice's 12)
     alln = list(range(len(R.course("turn", src=TT_SRC).props)))     # (every record's lane byte: OUT)
     for arm, pp in (("ttband-green", ()), ("ttband", (("bz_fm1", b"\x90" * 19),))):
@@ -4346,7 +4346,7 @@ def _noentry(part, h):
     return bytes(b)
 
 
-# ---- MILL (SPEC.md 137.12.6, 137.12.13.2): every obstacle, as replays ------------
+# ---- MILL (SPEC.md 141.12.6, 141.12.13.2): every obstacle, as replays ------------
 def mill_rec(kind, at=None, crs="tmil"):
     return next(r for r in R.course(crs).part["props"] if r["kind"] == kind and (at is None or r["at"] == at))
 
@@ -4401,7 +4401,7 @@ MILL_FALLN = {"tmil": 80}
 
 @_once_list
 def mill_replays(crs="tmil"):
-    """SPEC.md 137.12.13.2's thirteen MILL scenarios (fifteen replays: drop
+    """SPEC.md 141.12.13.2's thirteen MILL scenarios (fifteen replays: drop
     with each ball), each found and PROVED on the model - the idle steps that
     put the windmill's gate where the scenario needs it are SEARCHED, so a
     re-seeded course re-finds them - and each red arm's broken model shown to
@@ -4468,8 +4468,8 @@ def mill_replays(crs="tmil"):
     add("kick", 0, pk, keys, "diagonally at the cap into the post at %s: kicked (%s)" % (
         B2["at"], [(e[1], e[2], e[4]) for e in evs(p, "kick")]), evs(p, "kick") and not p.nfall,
         red={"_kick_k": True})
-    CK = mill_rec(BB.PK_CLOCK, MILL_CLOCK[crs])  # wave 7 (SPEC.md 137.18.5.3): a clock is a post with no kick
-    # (from the RIGHT, rolling -x: since SPEC.md 137.18.5.4 MILL's clock stands at the floor's front-left corner,
+    CK = mill_rec(BB.PK_CLOCK, MILL_CLOCK[crs])  # wave 7 (SPEC.md 141.18.5.3): a clock is a post with no kick
+    # (from the RIGHT, rolling -x: since SPEC.md 141.18.5.4 MILL's clock stands at the floor's front-left corner,
     # (6, 13), with no floor to its left)
     pk = mill_poke(CK["at"][0] + 2, CK["at"][1], -BB.VMAXG, 0)
     keys = [0] * 60
@@ -4505,7 +4505,7 @@ def mill_replays(crs="tmil"):
     p = run_keys(crs, 0, pk, keys)
     q = model(crs, 0, pk)
     turn = lambda r: BB.sprite(r, 0)    # (the roll's phases, the CGA's: the Hercules' vertical one follows the
-                                        # LINE's parity too, SPEC.md 137.11.9.2, which a rising lift moves)
+                                        # LINE's parity too, SPEC.md 141.11.9.2, which a rising lift moves)
     f0, spin = turn(q), 0
     for k in keys[:n_arr + 8]:
         q.step(k)
@@ -4583,7 +4583,7 @@ def mill_replays(crs="tmil"):
             evs(p, "capture") and evs(p, "exit") and evs(p, out))
     return S
 
-# ---- WAVE 4 (SPEC.md 137.14.4, 137.14.14 bonanzaphys): flags, pads, springs, the cup ----
+# ---- WAVE 4 (SPEC.md 141.14.4, 141.14.14 bonanzaphys): flags, pads, springs, the cup ----
 DIR8 = (K.K_R, K.K_L, K.K_U, K.K_D, K.K_R | K.K_D, K.K_R | K.K_U, K.K_L | K.K_D, K.K_L | K.K_U)
 
 
@@ -4642,7 +4642,7 @@ def w4_replays():
         found, red={"_ckpt_safe": True})
     # flagmat: a glass ball touching a flag in the air and shattering below it respawns there as the FLAG's ball
     # when the flag NAMES one: flag 1's glass (the same ball) and flag 0's rubber (another: the `ckmat` red's
-    # case) - and AS TOUCHED (SPEC.md 137.14.4.5, 2026-11-23: the owner's "go back to the state you were in
+    # case) - and AS TOUCHED (SPEC.md 141.14.4.5, 2026-11-23: the owner's "go back to the state you were in
     # when you crossed the flag") when it names none: flag 0's record +17 POKED to BB.CK_TOUCH in the part and
     # the model, touched as glass on a RUBBER course, respawns as GLASS (the `cktouch` red's case: the course's
     # ball, the rule until then)
@@ -4751,7 +4751,7 @@ def w4_replays():
         "max(360, the rebound) = %s, not the sum" % (s2["at"], sp[0][2] if sp else None),
         sp and evs(p, "bounce") and sp[0][2] == max(360, evs(p, "bounce")[0][3]),
         red={"_spring_sum": True})
-    # SPEC.md 137.14.4.6.1: STEEL bouncing straight on spring 2 (its launch poked to 600, a hard landing every
+    # SPEC.md 141.14.4.6.1: STEEL bouncing straight on spring 2 (its launch poked to 600, a hard landing every
     # bounce) and then steered: a landing on a spring never stuns, so it leaves the spring's cell - the old rule
     # (red sprstun) relaunched it stunned every time, keys ignored, for good
     pk = w4_poke(TP, *s2["at"], mat=BB.MAT_STEEL, lift=30, recpoke=(s2["i"], "gvz", 600))
@@ -4803,11 +4803,11 @@ def w4_replays():
     return S
 
 
-# ---- WAVE 6 (SPEC.md 137.16.4, 137.16.14 bonanzaphys): the boost, its token, the drag ----
+# ---- WAVE 6 (SPEC.md 141.16.4, 141.16.14 bonanzaphys): the boost, its token, the drag ----
 CONTACT = ("land", "bounce", "hopc", "boost", "stun", "shatter")
 DRAG_PRICE = 428            # bz_gax's as-built price at worst, clocks (k 8, d 0, Grip to 0, the clamp's two
-                            # tests; the fetch floor, x 1.05: SPEC.md 137.16.3.1) - a COST, not a retunable
-DRAG_SLACK = 1.25           # ...and the span assertion's 25% (SPEC.md 137.16.14)
+                            # tests; the fetch floor, x 1.05: SPEC.md 141.16.3.1) - a COST, not a retunable
+DRAG_SLACK = 1.25           # ...and the span assertion's 25% (SPEC.md 141.16.14)
 
 
 def pl_poke(crs, at, mat, d=(0, 0), v=None, gv=None):
@@ -4870,11 +4870,11 @@ def hop_off(crs, mat, start, d, want_off, space, n=90):
 
 
 def w6_replays():
-    """wave 6's replays (SPEC.md 137.16.14 bonanzaphys), each FOUND and PROVED on
+    """wave 6's replays (SPEC.md 141.16.14 bonanzaphys), each FOUND and PROVED on
     the model - on the PLAYGROUND (its apron, rungs, mat and sand lane), TRIAL's
     and FIRST's ramps and MILL's lift - with each red arm's broken model shown to
     part.  Every expected value is the model's or MATERIALS': a retune turns
-    nothing red by itself (SPEC.md 137.16.11)"""
+    nothing red by itself (SPEC.md 141.16.11)"""
     S = []
     R_, ST, GL = BB.MAT_RUBBER, BB.MAT_STEEL, BB.MAT_GLASS
     BOOST = BB.MATERIALS[R_]["BOOST"]
@@ -4939,7 +4939,7 @@ def w6_replays():
             hd and hd[2], "boost" if hd and bev else "NO boost", bev[0][2] if hd and bev else None,
             q.sqf if hd else None, q.stf if hd else None),
         hd and bev and bev[0][2] >= BB.SQTHR and q.sqf == 0 and q.stf == BB.BZ_STRS and q.nboost == 1)
-    # boostfall: a Hop off the 2-unit top, Space at its contact: round 3b (SPEC.md 137.17.17) a BOOST at the
+    # boostfall: a Hop off the 2-unit top, Space at its contact: round 3b (SPEC.md 141.17.17) a BOOST at the
     # bounce plus BADD (round 3: a contact Hop, rule 5); `noadd` gives the contact Hop
     t2, r2 = tp_rect(2)
     apron2 = {(x, y) for x in range(r2[0] - 2, r2[2] + 2) for y in range(r2[3], TP_FRONT + 1)}
@@ -5036,7 +5036,7 @@ def w6_replays():
     add("liftnot", "tmil", R_, pk, keys, "a Hop on TMIL's lift slab, Space before its contact (step %s) on it: %s, "
         "onp %d" % (c, [k_ for _i, k_ in cs][:1], p.onp), c and [k_ for _i, k_ in cs][:1] == ["hopc"]
         and not p.nboost and p.onp, red={"_slab_boost": True})
-    # flagboost (SPEC.md 137.16.4.1.1): a Hop from rest on a checkpoint FLAG's cell, Space before its contact
+    # flagboost (SPEC.md 141.16.4.1.1): a Hop from rest on a checkpoint FLAG's cell, Space before its contact
     # there: a boost - the flag's OBS no longer refuses rule 4 (the `noflat` arm: as before, a contact Hop)
     res = None
     for crs in (TP,):                           # (flag 1 on G, flag 0 on the turn)
@@ -5062,7 +5062,7 @@ def w6_replays():
     crs, at, pk, keys, c = res if res else (TP, None, rest, [0], None)
     add("flagboost", crs, R_, pk, keys, "a Hop from rest on %s's checkpoint flag %s, Space before its contact "
         "(step %s) on it: a boost" % (crs.upper(), at, c), res, red={"_noflat": True}, nboost=1)
-    # springarm (round 3b, SPEC.md 137.17.17; wave 6's springnot): a Hop taken on TPLY's spring rides the
+    # springarm (round 3b, SPEC.md 141.17.17; wave 6's springnot): a Hop taken on TPLY's spring rides the
     # spring's launch, which now TAKES the token, so Space before that flight's first contact boosts there
     # (`springoff`, round 3's spring that spent it: a contact Hop)
     found = None
@@ -5146,7 +5146,7 @@ def w6_replays():
                     cl2 = q.cell(q.gx >> 12, q.gy >> 12)
                     if q.nfall or q.air or q.goal or q.events[n0:] or cl2[1] or cl2[2] \
                             or cl2[5] != BB.SURF_NORMAL or cl2[3] != BB.KIND_FLOOR:   # (a FIELD cell,
-                        break                   # SPEC.md 137.28: its +1 is a shape, not slopes - not level)
+                        break                   # SPEC.md 141.28: its +1 is a shape, not slopes - not level)
                     n = i + 1
                     seq.append(abs(q.gvx))
                 if best is None or n > best[0]:
@@ -5210,12 +5210,12 @@ def grip_stop(mat, ys=range(12, 18), xs=range(7, 22)):
 
 
 def w6b_replays():
-    """wave 6b's replays (SPEC.md 137.17.4, 137.17.10 bonanzaphys): the boost ARMED
+    """wave 6b's replays (SPEC.md 141.17.4, 141.17.10 bonanzaphys): the boost ARMED
     by a second Space edge anywhere in the Hop's flight, and the LATE GRACE that
     converts an unarmed bouncing first contact; the accidental cases; Grip 6/3/1.
     Each FOUND and PROVED on the model (every contact searched, so a retuned
     constant re-finds it; every expected value the model's, never a literal,
-    SPEC.md 137.16.11), each red arm's broken model shown to part.  Each carries
+    SPEC.md 141.16.11), each red arm's broken model shown to part.  Each carries
     `nboost`, the boosts the guest must end the replay with"""
     S = []
     R_, ST = BB.MAT_RUBBER, BB.MAT_STEEL
@@ -5242,7 +5242,7 @@ def w6b_replays():
         "contact (step %s): %s, nboost %d" % (c, [k_ for _i, k_ in cs2][:1], p.nboost),
         c and c - 14 > HOP + 1 and [k_ for _i, k_ in cs2][:1] == ["boost"] and p.nboost == 1,
         red={"_armwin": True}, nboost=1)
-    # armroll: rubber at the cap with a chord, a Hop, a second press MID-FLIGHT: a boost (137.17.4.1: rolling
+    # armroll: rubber at the cap with a chord, a Hop, a second press MID-FLIGHT: a boost (141.17.4.1: rolling
     # does not change the physics on the apron; the searched take-off's first contact passes rules 3 - 5)
     found = None
     for d in ((1, 0), (-1, 0), (0, -1), (0, 1)):
@@ -5279,7 +5279,7 @@ def w6b_replays():
         "%s" % (c, bg[:1]), c and [k_ for _i, k_ in cs2][:1] == ["bounce"] and len(bg) == 1 and bg[0][2] == 2
         and p.nboost == 1, red=[{"_nograce": True}, {"_graceoff": True}], nboost=1)
     # armlate5: the press BGRACE + 1 steps after it: past the grace, nothing (a grace one longer, `grace5`,
-    # converts).  (armlate4 until round 3's BGRACE 4, SPEC.md 137.17.16)
+    # converts).  (armlate4 until round 3's BGRACE 4, SPEC.md 141.17.16)
     late = BB.BGRACE + 1
     keys = with_space(base, c + late if c else None)[:(c or 0) + 40]
     p, cs2 = run_ix(TP, R_, rest, keys)
@@ -5291,7 +5291,7 @@ def w6b_replays():
     add("hoponly", TP, R_, rest, keys, "a single tap, no second press: %s, nboost %d" % (
         [k_ for _i, k_ in cs2][:1], p.nboost), c and p.nboost == 0 and [k_ for _i, k_ in cs2][:1] == ["bounce"],
         red={"_hopedge": True}, nboost=0)
-    # armheld: Space HELD from the Hop through the contact and 3 steps past it: round 3 (SPEC.md 137.17.16)
+    # armheld: Space HELD from the Hop through the contact and 3 steps past it: round 3 (SPEC.md 141.17.16)
     # BOOSTS at the contact, the floor level with the take-off (`noheld`: none).  Round 2's was nboost 0
     keys = [k_ | (K.K_HOP if HOP <= i <= (c or 0) + 3 else 0) for i, k_ in enumerate(base)][:(c or 0) + 40]
     p, cs2 = run_ix(TP, R_, rest, keys)
@@ -5299,7 +5299,7 @@ def w6b_replays():
         "steps past: %s, nboost %d" % (HOP, c, [k_ for _i, k_ in cs2][:1], p.nboost),
         c and p.nboost == 1 and [k_ for _i, k_ in cs2][:1] == ["boost"], red={"_noheld": True}, nboost=1)
     # ledgehold: a Hop at the LIP of the PLAYGROUND's half-unit rung at the cap, Space held 4 steps, its first
-    # contact on the ledge 1 - 4 steps later: no boost there (`heldarm` boosts on the ledge, 137.17.4.4)
+    # contact on the ledge 1 - 4 steps later: no boost there (`heldarm` boosts on the ledge, 141.17.4.4)
     top, rr = tp_rect(0.5)
     st_ = ((rr[0] + rr[2] - 1) // 2, TP_FRONT)
     dk = BB._PLAY_DIRK[(0, -1)]
@@ -5327,7 +5327,7 @@ def w6b_replays():
         "Space held through its first contact on the ledge at %s: no boost (the ledge is above the "
         "take-off, round 3's gate)" % (rr, a, land), found,
         red=[{"_heldarm": True}, {"_nogate": True}], nboost=0)
-    # fallarm / fallnone (round 3, SPEC.md 137.17.16): rubber ROLLED off a rung's top onto the apron, no Hop;
+    # fallarm / fallnone (round 3, SPEC.md 141.17.16): rubber ROLLED off a rung's top onto the apron, no Hop;
     # a tap 2 steps after the take-off arms the FALL's token, and the first contact boosts (`nofall`: none).
     # With no Space the contact opens the grace and nothing else
     found3 = None
@@ -5391,7 +5391,7 @@ def w6b_replays():
     add("mashchain", TP, R_, pk, keys, "rubber at the cap from %s along %s, Space tapped every 2 steps from "
         "the Hop (step %s) through three contacts %s: one boost" % (at, d, a, kinds), found2,
         red={"_pump": True}, nboost=1)
-    # gripchain (re-keyed for 6b, SPEC.md 137.17.4.4): a Hop and a MID-FLIGHT tap - the boost; Grip held through
+    # gripchain (re-keyed for 6b, SPEC.md 141.17.4.4): a Hop and a MID-FLIGHT tap - the boost; Grip held through
     # the boost's landing; a Hop off it and a mid-flight tap - the second boost, about 52 steps on
     base2 = [0] * HOP + [K.K_HOP] + [0] * 220
     keys = with_space(base2, (HOP + c) // 2 if c else None)
@@ -5417,7 +5417,7 @@ def w6b_replays():
     sf = BB.axis_feel(ST)
     add("gripsteel", TP, ST, pk, [K.K_GRIP] * (sf[6] + 20), "steel at the cap at %s, Grip held: stopped in %s "
         "steps (%.1f tiles), the axis model's %d" % (at, n, sf[7], sf[6]), gs)
-    # wave 7 (SPEC.md 137.18.4): TIMEOUT - rubber left at rest on TQUIK's start past its limit (8 s, the test
+    # wave 7 (SPEC.md 141.18.4): TIMEOUT - rubber left at rest on TQUIK's start past its limit (8 s, the test
     # courses' shortest): the clock counts down 55 steps a second, and the limit's last step times the replay
     # out (the guest's run ends there; `toutoff` runs on, and its state differs at that frame)
     fc = R.course("tquik")
@@ -5430,7 +5430,7 @@ def w6b_replays():
     add("timeout", "tquik", R_, None, keys, "rubber at rest on TQUIK, limit %d s (%d steps): the timeout at step %s, "
         "the clock %s then" % (fc.limit, lim, p.nstep if p.tout else None, p.tsec), fc.limit and p.tout
         and p.nstep == lim and p.tsec == 0 and not q.tout and q.tsec == 1, red={"_toutoff": True}, nboost=0)
-    # wave 8b (SPEC.md 137.19.4): SEVERAL FINISHES - TPLY's split goal, (25, 17) exit 0 and (26, 17) exit 1
+    # wave 8b (SPEC.md 141.19.4): SEVERAL FINISHES - TPLY's split goal, (25, 17) exit 0 and (26, 17) exit 1
     # (TRIAL's turned): rolled into each from the sand along -wy, the guest's bz_exit the model's every frame
     # and at the end
     for nm, at, want in (("exit1", (26, 19), 1), ("exit0", (25, 19), 0)):
@@ -5444,7 +5444,7 @@ def w6b_replays():
 
 
 def drag_span(g, s):
-    """SPEC.md 137.16.14: bz_gax's every DRAGGED call (CL, the drag shift, not 0)
+    """SPEC.md 141.16.14: bz_gax's every DRAGGED call (CL, the drag shift, not 0)
     on the replay S, entry to return, in MartyPC's cycles: the worst at most
     DRAG_PRICE x DRAG_SLACK.  -> (failures, (calls, worst, mean))"""
     m = g.m
@@ -5506,7 +5506,7 @@ def drag_span(g, s):
                      % (s["name"], ntick))
     elif max(spans) > bound:
         fails.append("%s: the drag's span: the worst dragged bz_gax call took %d cycles, over its price %d + 25%% "
-                     "(%d; SPEC.md 137.16.3.1)" % (s["name"], max(spans), DRAG_PRICE, bound))
+                     "(%d; SPEC.md 141.16.3.1)" % (s["name"], max(spans), DRAG_PRICE, bound))
     out = (len(spans), max(spans) if spans else None, sum(spans) / len(spans) if spans else None)
     print("%s the drag's span on %s: %d clean dragged bz_gax calls (%d more with a tick inside, left out), worst "
           "%s cycles, mean %s (bound %d): %s" % (
@@ -5610,11 +5610,11 @@ def prove_wave1_():
     _ONCE["slope_at"] = at
     q = BB.Physics(bench)                       # the benchmark's WHOLE route on the model (the guest leg stops
     for _ in range(BENCH_STEPS):                # early): a benchmark that falls is a route that is wrong
-        q.step_auto()                           # (SPEC.md 137.11.17.1 item 8)
+        q.step_auto()                           # (SPEC.md 141.11.17.1 item 8)
     say.append("the benchmark's whole route on the model, %d steps: %d fall(s)" % (BENCH_STEPS, q.nfall))
     if q.nfall:
         bad.append("the benchmark FELL %d times under the model in %d steps: its route is wrong (SPEC.md "
-                   "137.11.17.1 8)" % (q.nfall, BENCH_STEPS))
+                   "141.11.17.1 8)" % (q.nfall, BENCH_STEPS))
     return bad, say
 
 
@@ -5698,7 +5698,7 @@ def replay(g, s):
         if bad:
             fails.append(bad)
         if s.get("nboost") is not None and ext.get("s6") is not None and ext["s6"][2] != s["nboost"]:
-            fails.append("%s: the replay ended with nboost %d, the scenario's %d (SPEC.md 137.17.4)" % (
+            fails.append("%s: the replay ended with nboost %d, the scenario's %d (SPEC.md 141.17.4)" % (
                 name, ext["s6"][2], s["nboost"]))
         m.run()
     kinds = [e[0] for e in p.events if e[0] != "corner"]
@@ -5776,7 +5776,7 @@ REDS = {
                  "    mov al, [es:di + BZG_WX]\n    mov ah, [es:di + BZG_WY]\n    mov [bz_safe], ax\n"
                  "    pop di\n    call bz_place\n")],
     # (steps 4 - 6 are written once and run by wave 2's path and the prop path
-    # alike, SPEC.md 137.13.8: the patch breaks both)
+    # alike, SPEC.md 141.13.8: the patch breaks both)
     "takeoff": [("bzphys.inc", ".takeoff:                       ; over no floor: no bz_gh (bz_ghv cleared)\n"
                  "    call bz_toff                ; (round 3: a FALL's token too, bz_toff's)\n",
                  ".takeoff:                       ; over no floor: no bz_gh (bz_ghv cleared)\n"
@@ -5801,7 +5801,7 @@ REDS = {
     "airwall": [("bzphys.inc", "    add ax, BZ_CLIMB * 4        ; (+ 1,024 / 64)\n",
                  "    cmp byte [bz_air], 0        ; RED airwall: no airborne margin\n    jne .redam\n"
                  "    add ax, BZ_CLIMB * 4\n.redam:\n")],
-    # wave 3 (SPEC.md 137.12.13.2).  The gate judged one step late (n - 1)
+    # wave 3 (SPEC.md 141.12.13.2).  The gate judged one step late (n - 1)
     "gate": [("fam/rotor.asm", "    mov ax, [bz_nstep]\n    add ax, [es:si + BZP_SEED]\n    and al, [es:si + BZP_MASK]\n"
               "    cmp al, [es:si + BZP_TC0]\n",
               "    mov ax, [bz_nstep]\n    dec ax                      ; RED gate: a step late\n"
@@ -5827,14 +5827,14 @@ REDS = {
               "    cmp byte [es:si + BZP_KIND], BZ_PK_WINDMILL ; RED exit: along the entry\n    jne .redx\n"
               "    mov cl, [es:si + BZP_TGVX]  ; (the doorway: 0 -x, 1 -y -> codes 1, 3)\n    shl cl, 1\n"
               "    inc cl\n.redx:\n")],
-    # wave 4 (SPEC.md 137.14.14): the respawn at bz_safe on a CKPT course
+    # wave 4 (SPEC.md 141.14.14): the respawn at bz_safe on a CKPT course
     "ckpt": [("bzphys.inc", "    test byte [bz_gfl], BZ_GF_CKPT\n    jnz .rflag\n",
               "    nop                         ; RED ckpt: bz_safe on every course\n")],
     # a flag that NAMES its ball gives the ball that touched it instead
     "ckmat": [("bzphys.inc", "    mov al, [es:si + BZP_CBALL] ; the ball the FLAG names; BZ_CK_TOUCH (no\n",
                "    mov al, [bz_mat]            ; RED ckmat: the touching ball, named or not\n"
                "    jmp short .fb\n")],
-    # an AS TOUCHED flag (SPEC.md 137.14.4.5, 2026-11-23) gives the course's ball - TPLY's rubber, the rule
+    # an AS TOUCHED flag (SPEC.md 141.14.4.5, 2026-11-23) gives the course's ball - TPLY's rubber, the rule
     # until then - not the one that touched it
     "cktouch": [("bzphys.inc", "    mov al, [bz_mat]\n.fb:\n    mov [bz_ckmat], al\n",
                  "    mov al, 0                   ; RED cktouch: the course's ball (TPLY's rubber)\n.fb:\n"
@@ -5853,11 +5853,11 @@ REDS = {
     "tiltcap": [("bzphys.inc", "    sub al, 2                   ; above the cap: max(c, lvl - 2)\n",
                  "    mov al, ah                  ; RED tiltcap: to the cap at once\n    jmp short .tst\n")],
 }
-# wave 9 (SPEC.md 137.25.7.1): the RESPAWN class ignored - the respawn never calls bz_frst, so a RETURN
+# wave 9 (SPEC.md 141.25.7.1): the RESPAWN class ignored - the respawn never calls bz_frst, so a RETURN
 # leaves the probe's TOUCHED bit set (the `probe` replay's bz_fst parts from the model's)
 REDS["famrsp"] = [("bzphys.inc", "    call bz_frst                ; the place, whose refill runs the CELL hook\n",
                    "    nop                         ; RED famrsp: the RESPAWN class ignored\n    nop\n    nop\n")]
-# SPEC.md 137.14.4.6.1: a landing on a SPRING stuns as on any floor (steel relaunched stunned, for good)
+# SPEC.md 141.14.4.6.1: a landing on a SPRING stuns as on any floor (steel relaunched stunned, for good)
 REDS["sprstun"] = [("bzphys.inc", "    cmp byte [bz_wckd], BZ_PK_SPRING\n    jne .hard\n    xor al, al\n.hard:\n",
                     "    cmp byte [bz_wckd], BZ_PK_SPRING\n    jmp short .hard              ; RED sprstun: it stuns\n"
                     "    xor al, al\n.hard:\n")]
@@ -5878,7 +5878,7 @@ RED_WANT = {"slope": "the benchmark frame", "respawn": "pit", "takeoff": "lip", 
             "cupv": "cup-lip frame", "springsum": "spring-max frame", "tiltcap": "tilt frame",
             "famrsp": "probe frame", "sprstun": "spring-steel frame"}
 
-# wave 6 (SPEC.md 137.16.14): the token set again by a contact Hop (a boost every other contact)
+# wave 6 (SPEC.md 141.16.14): the token set again by a contact Hop (a boost every other contact)
 REDS["pump"] = [("bzphys.inc", ".hp:\n    mov byte [bz_hopw], 0\n    inc word [bz_nhop]\n    jmp short .leave\n",
                  ".hp:\n    mov byte [bz_hopw], 0\n    inc word [bz_nhop]\n    add ax, di                  ; RED pump: "
                  "the token set again by a contact Hop\n    mov [bz_gvz], ax\n    mov ax, [bz_gz + 1]\n"
@@ -5894,8 +5894,8 @@ REDS["rampboost"] = [("bzphys.inc", "    cmp byte [si + 1], 1        ; CF = 1 wh
 REDS["tokbst"] = [("bzphys.inc", "    mov byte [bz_btok], 0       ; every contact spends the token (a boost's\n",
                    "    nop                         ; RED tokbst: kept past a contact\n")]
 # rule 4 on the cell after the slab's substitution: the slab (level, FLOOR, flags 0) boosts
-REDS["slabcell"] = [("bzphys.inc", "    jz .no                      ; rule 3 (round 3b: rule 5 went, 137.17.17)\n",
-                     "    jz .no                      ; rule 3 (round 3b: rule 5 went, 137.17.17)\n"
+REDS["slabcell"] = [("bzphys.inc", "    jz .no                      ; rule 3 (round 3b: rule 5 went, 141.17.17)\n",
+                     "    jz .no                      ; rule 3 (round 3b: rule 5 went, 141.17.17)\n"
                      "    cmp byte [bz_fslab], 0      ; RED slabcell: the slab's substituted cell\n"
                      "    je .redslab\n    stc\n    ret\n.redslab:\n")]
 # wave 2's round-up drag kept in the guest (no remainder)
@@ -5919,17 +5919,17 @@ REDS["slowdrag"] = [("bzphys.inc", "    adc bh, 0                   ; BX = t = |
                      "    push dx\n    push cx\n    mov ax, 1\n    shl ax, cl\n    mov cx, ax\n"
                      "    mov ax, bx\n    xor dx, dx\n    div cx\n    mov ax, bx\n    xor dx, dx\n    div cx\n"
                      "    pop cx\n    pop dx\n    pop ax\n")]
-# springoff (round 3b, SPEC.md 137.17.17; wave 6's springtok inverted): round 3's spring, its launch spends
+# springoff (round 3b, SPEC.md 141.17.17; wave 6's springtok inverted): round 3's spring, its launch spends
 # the token - from the ground after bz_toff, and out of the air with no bz_atok
-REDS["springoff"] = [("fam/spring.asm", "    call bz_toff                ; (round 3b, 137.17.17: the launch TAKES the\n",
-                      "    call bz_toff                ; (round 3b, 137.17.17: the launch TAKES the\n"
+REDS["springoff"] = [("fam/spring.asm", "    call bz_toff                ; (round 3b, 141.17.17: the launch TAKES the\n",
+                      "    call bz_toff                ; (round 3b, 141.17.17: the launch TAKES the\n"
                       "    mov byte [bz_btok], 0       ; RED springoff: the spring spends the token\n"),
                      ("fam/spring.asm", "    call bz_atok                ; round 3b: a launch out of the air\n",
                       "                                ; RED springoff: no token out of the air\n")]
 RED_ONLY.update({"springoff": ("springarm",)})
 RED_WANT.update({"springoff": "springarm frame"})
 # noadd (round 3b): round 3's boost - BOOST alone, refused by rule 5 when the rebound reaches it
-REDS["noadd"] = [("bzphys.inc", "    or ax, ax\n    jz .no                      ; rule 3 (round 3b: rule 5 went, 137.17.17)\n",
+REDS["noadd"] = [("bzphys.inc", "    or ax, ax\n    jz .no                      ; rule 3 (round 3b: rule 5 went, 141.17.17)\n",
                   "    cmp bp, ax                  ; RED noadd: round 3's rules 3 and 5\n    jae .no\n"),
                  ("bzphys.inc", "    mov dx, [bz_mrec + BZM_BADD] ; round 3b: AX = min(VZMAX, max(BOOST, rr\n"
                   "    add dx, bp                  ; + BADD)), the boost ADDED to the bounce\n"
@@ -5940,13 +5940,13 @@ REDS["nospent"] = [("bzphys.inc", "    mov byte [bz_bsp], 1        ; round 3b: s
                     "                                ; RED nospent\n    ret\n"),
                    ("bzphys.inc", "    mov byte [bz_bsp], 1        ; round 3b: spent until the ball is grounded\n    jmp .st\n",
                     "                                ; RED nospent\n    jmp .st\n")]
-# toutoff (wave 7, SPEC.md 137.18.4): the limit's last step never times out
+# toutoff (wave 7, SPEC.md 141.18.4): the limit's last step never times out
 REDS["toutoff"] = [("bzphys.inc", "    mov byte [bz_tout], 1\n    call bz_fstart              ; (the same sequence, the clock at 0)\n.tdone:\n",
                     "                                ; RED toutoff: no timeout\n.tdone:\n")]
-# clkpass (wave 7, SPEC.md 137.18.5.3): a clock's cell is not taken for a post's, so the ball rolls through it
+# clkpass (wave 7, SPEC.md 141.18.5.3): a clock's cell is not taken for a post's, so the ball rolls through it
 REDS["clkpass"] = [("bzphys.inc", "    mov ah, BZ_PK_BUMPER        ; (no kick, no light), and every post rule reads\n",
                     "                                ; RED clkpass: the clock's kind left as it is\n")]
-# noexit (wave 8b, SPEC.md 137.19.4): the goal's test writes no exit - red at exit1 (bz_exit 0, the model's 1)
+# noexit (wave 8b, SPEC.md 141.19.4): the goal's test writes no exit - red at exit1 (bz_exit 0, the model's 1)
 REDS["noexit"] = [("bzphys.inc", "    mov [bz_exit], al\n    mov byte [bz_goal], 1\n    call bz_fstart              ; (a play's",
                    "                                ; RED noexit\n    mov byte [bz_goal], 1\n    call bz_fstart              ; (a play's")]
 RED_ONLY.update({"noexit": ("exit1",)})
@@ -5957,18 +5957,18 @@ RED_WANT.update({"toutoff": "timeout frame"})
 # judging the arm - red_aims found it, 2026-11-20)
 RED_WANT.update({"clkpass": "clock frame", "noexit": "exit1 frame"})
 RED_WANT.update({"noadd": "boostfall", "nospent": "spentspring"})
-# wave 6b (SPEC.md 137.17.10): the trigger and the late grace broken six ways, each red at its own replay.
+# wave 6b (SPEC.md 141.17.10): the trigger and the late grace broken six ways, each red at its own replay.
 # heldarm: Space HELD arms the token too (the edge path arms as shipped; the no-edge path as well)
 REDS["heldarm"] = [("bzphys.inc", ".hw:\n    mov ax, [bz_bgr]            ; no edge: the window and (6b) the grace count\n",
                     ".hw:\n    test bl, BZ_K_HOP           ; RED heldarm: Space HELD arms the token too\n"
                     "    jz .hwr\n    cmp byte [bz_btok], 1\n    jne .hwr\n    inc byte [bz_btok]\n.hwr:\n"
                     "    mov ax, [bz_bgr]            ; no edge: the window and (6b) the grace count\n")]
 # hopedge: the Hop's own edge arms its flight (the ground Hop sets the token to 2)
-REDS["hopedge"] = [("bzphys.inc", "    jmp short .launch           ; (wave 6's TOKEN: bz_toff sets it, 137.16.4.1)\n",
+REDS["hopedge"] = [("bzphys.inc", "    jmp short .launch           ; (wave 6's TOKEN: bz_toff sets it, 141.16.4.1)\n",
                     "    call bz_toff\n    mov byte [bz_btok], 2       ; RED hopedge: the Hop's own edge arms its flight\n"
                     "    jmp .gh\n")]
 # armwin: wave 6's test kept, the token AND the window open at the contact
-REDS["armwin"] = [("bzphys.inc", "    cmp byte [bz_btok], 2       ; 2a. the BOOST (wave 6b, 137.17.4.2): the\n"
+REDS["armwin"] = [("bzphys.inc", "    cmp byte [bz_btok], 2       ; 2a. the BOOST (wave 6b, 141.17.4.2): the\n"
                    "    jne .hopc                   ; flight ARMED, and rules 3 - 5 (bz_bok, AX =\n",
                    "    cmp byte [bz_btok], 0       ; RED armwin: wave 6's token-and-window test\n"
                    "    je .hopc\n    cmp byte [bz_hopw], 0\n    je .hopc\n")]
@@ -5981,9 +5981,9 @@ REDS["grace5"] = [("bzphys.inc", "    mov byte [bz_bgr], BZ_BGRACE\n",
                    "    mov byte [bz_bgr], BZ_BGRACE + 1 ; RED grace5: a grace one step longer\n"),
                   ("bzphys.inc", "    mov cx, BZ_BGRACE           ; on the k-th step after its contact (AL =\n",
                    "    mov cx, BZ_BGRACE + 1       ; RED grace5: k - 1 = BGRACE + 1 - bz_bgr\n")]
-# round 3 (SPEC.md 137.17.16): the held arming and the fall's token, each broken
+# round 3 (SPEC.md 141.17.16): the held arming and the fall's token, each broken
 # noheld: Space held at the contact arms nothing (round 2's rule)
-REDS["noheld"] = [("bzphys.inc", "    cmp byte [bz_btok], 1       ; round 3 (137.17.16): Space HELD at the\n"
+REDS["noheld"] = [("bzphys.inc", "    cmp byte [bz_btok], 1       ; round 3 (141.17.16): Space HELD at the\n"
                    "    jne .armd                   ; contact ARMS the token 1, onto a floor no\n",
                    "    jmp short .armd             ; RED noheld: no held arming\n")]
 # nogate: held arms without the take-off gate (onto a ledge above the take-off too)
@@ -6032,7 +6032,7 @@ def red_aims(S):
         pool = fam if arm in RED_FAM else names
         for o in RED_ONLY.get(arm, ()):
             if not [n for n in pool if n == o or n.split("-")[0] == o]:
-                bad.append("red %s: aimed at %r, which is no scenario of the row's (SPEC.md 137.11.17.2)" % (arm, o))
+                bad.append("red %s: aimed at %r, which is no scenario of the row's (SPEC.md 141.11.17.2)" % (arm, o))
     for b in bad:
         print("FAIL %s" % b)
     print("bonanza_phys: %d red arms, each aimed at a scenario that exists: %s" % (
@@ -6053,26 +6053,26 @@ def main():
                          "a family yet) on the glass, by hand")
     ap.add_argument("--red", choices=sorted(REDS))
     ap.add_argument("--demoz", action="store_true",
-                    help="the shipped demos' streams alone (SPEC.md 137.14.7.7), under unicorn on the SHIPPED build "
+                    help="the shipped demos' streams alone (SPEC.md 141.14.7.7), under unicorn on the SHIPPED build "
                          "(build/bonanza.bin), with their red arms - no BZDEV tree, no course compiled")
     ap.add_argument("--share", action="store_true",
-                    help="SPEC.md 137.32.12's shared-lanes scene and its red arm alone (unicorn)")
+                    help="SPEC.md 141.32.12's shared-lanes scene and its red arm alone (unicorn)")
     ap.add_argument("--grip", action="store_true",
-                    help="SPEC.md 137.11.7.2.1's Grip scenes (the owner's, on bbcourse.GRIP_SRC), 137.11.7.2.3's late "
+                    help="SPEC.md 141.11.7.2.1's Grip scenes (the owner's, on bbcourse.GRIP_SRC), 141.11.7.2.3's late "
                          "grace (bbcourse.GRIPL_SRC) and their red arms alone (unicorn, this tree assembled against "
                          "build/bonanza-art)")
     ap.add_argument("--teleport", action="store_true",
-                    help="SPEC.md 137.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
+                    help="SPEC.md 141.59.9's teleport scenes and their red arm alone (unicorn, the build in build/)")
     ap.add_argument("--rollon", action="store_true",
-                    help="SPEC.md 137.38.4.2's roll-on scenes (spikes entered from a lower floor) and their red arm "
+                    help="SPEC.md 141.38.4.2's roll-on scenes (spikes entered from a lower floor) and their red arm "
                          "alone (unicorn, the build in build/)")
     ap.add_argument("--lchk", action="store_true",
-                    help="the guest's bz_lchk alone (SPEC.md 137.14.7.8), under unicorn on the SHIPPED build: "
+                    help="the guest's bz_lchk alone (SPEC.md 141.14.7.8), under unicorn on the SHIPPED build: "
                          "another build's log accepted with its notice, a malformed one refused; its red arm")
     ap.add_argument("--check", action="store_true",
                     help="the host half only: the replays proved on the model, every red arm assembled")
     a = ap.parse_args()
-    if a.share:                         # (SPEC.md 137.32.12's scene alone, on the BZDEV=1 build)
+    if a.share:                         # (SPEC.md 141.32.12's scene alone, on the BZDEV=1 build)
         R.dev()
         out, bad = share_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
         for line in out:
@@ -6080,21 +6080,21 @@ def main():
         assert not bad, "; ".join(bad)
         print("bonanza_phys --share: PASS")
         return
-    if a.grip:                          # (SPEC.md 137.11.7.2.1's scenes alone)
+    if a.grip:                          # (SPEC.md 141.11.7.2.1's scenes alone)
         out, bad = grip_host()
         for line in out:
             print("bonanza_phys grip (unicorn): %s" % line)
         assert not bad, "; ".join(bad)
         print("bonanza_phys --grip: PASS")
         return
-    if a.teleport:                      # (SPEC.md 137.59.9's scenes alone, on the build in build/)
+    if a.teleport:                      # (SPEC.md 141.59.9's scenes alone, on the build in build/)
         out, bad = tp_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
         for line in out:
             print("bonanza_phys teleport (unicorn): %s" % line)
         assert not bad, "; ".join(bad)
         print("bonanza_phys --teleport: PASS")
         return
-    if a.rollon:                        # (SPEC.md 137.38.4.2's scenes alone, on the build in build/)
+    if a.rollon:                        # (SPEC.md 141.38.4.2's scenes alone, on the build in build/)
         out, bad = spr_host(R.at("build/bonanza.bin"), R.at("build/bonanza.lst"), R.symbols())
         for line in out:
             print("bonanza_phys rollon (unicorn): %s" % line)
@@ -6115,7 +6115,7 @@ def main():
         assert not bad, "; ".join(bad)
         print("bonanza_phys --demoz: PASS")
         return
-    R.dev()                             # the BZDEV=1 build (SPEC.md 137.26.6.1)
+    R.dev()                             # the BZDEV=1 build (SPEC.md 141.26.6.1)
     if a.check:
         # (the unicorn halves - fam_host's and the SPLIT leg's - are independent of the replays' proofs and
         # of each other: each a forked child of this process (BB.jobs_default() > 1), started first, its
@@ -6162,18 +6162,18 @@ def main():
             for line in R.check_reds(REDS, "bonanza_phys"):
                 print(line)
             bad += red_aims(S)
-            # SPEC.md 137.24 (wave D3): the SPLIT leg's host half - the guest's split cells under unicorn
+            # SPEC.md 141.24 (wave D3): the SPLIT leg's host half - the guest's split cells under unicorn
             # against the model, every step (tests/bonanza_dsplit.py; its red arms by hand, `--reds`), until
             # D5's PLAYGROUND gives this row a split course to replay on the glass
             bad += got(kd)
             for line in R.check_reds(bonanza_dsplit.REDS, "bonanza_dsplit"):
                 print(line)
-            # SPEC.md 137.28 (wave C3): the FIELD leg's host half, the same method (tests/bonanza_dfield.py;
+            # SPEC.md 141.28 (wave C3): the FIELD leg's host half, the same method (tests/bonanza_dfield.py;
             # its red arms by hand, `--reds`)
             bad += got(kf)
             for line in R.check_reds(bonanza_dfield.REDS, "bonanza_dfield"):
                 print(line)
-            # SPEC.md 137.29.7: AV's model in the guest - bz_occ under unicorn against bbcourse's model and the
+            # SPEC.md 141.29.7: AV's model in the guest - bz_occ under unicorn against bbcourse's model and the
             # part's records, every course (tests/bonanza_av.py; its red arms by hand, `--red amodel|acache|aneigh`)
             bad += got(ka)
             for line in R.check_reds(bonanza_av.REDS, "bonanza_av"):

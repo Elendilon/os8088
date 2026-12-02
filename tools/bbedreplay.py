@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 137.58.79: Test Roll's RECORDINGS and REPLAYS, driven through the REAL windows - the builder's selection
+"""SPEC.md 141.58.79: Test Roll's RECORDINGS and REPLAYS, driven through the REAL windows - the builder's selection
 and its Course menu, Test Roll's own keys and buttons - so it needs a Python with Tk and a display:
 
     xvfb-run -a python3 tools/bbedreplay.py [--shots DIR]      (exit 1 on a failure)
@@ -173,7 +173,7 @@ chk("the file is a Test Roll recording naming the start cell, the course's text 
     d["format"] == R.FORMAT and d["start"] == list(CELL) and d["steps"] == len(keys)
     and d["course"]["sha1"] == R.sha1(pl.text) and R.runs_keys(d["keys"]) == keys and d["end"]["state"] == end)
 kl = d.get("keylog") or []
-chk("...and the raw KEY LOG (137.58.80): each key's down and its settled up, on the step it fell (%d events)" % len(kl),
+chk("...and the raw KEY LOG (141.58.80): each key's down and its settled up, on the step it fell (%d events)" % len(kl),
     all(any(e[1] == "down" and e[2] == s_ for e in kl) and any(e[1] == "up-settled" and e[2] == s_ for e in kl)
         for s_ in ("Right", "space", "Down", "Shift_L"))
     and all(0 <= e[0] <= len(keys) for e in kl if e[1] in ("down", "up-settled")))
