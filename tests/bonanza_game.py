@@ -175,11 +175,13 @@ PAD_MAX = 23                    # BZ_PAD_MAX (SPEC.md 141.22.5.1): a slot's word
 SLOTB = 22 + 4 * PAD_MAX        # BZS5 (SPEC.md 141.22.5.1): 23 best entries, three 114-byte slots
 SLOT_OFF = 8 + 6 * NENT         # BZD_SLOT: the first slot, +146 (no reserved bytes since BZS5)
 DAT_FILE0 = SLOT_OFF + 3 * SLOTB  # BZD_FILE0: BZS5 before THE LIVES GIVEN (SPEC.md 141.55), still read
-LIFE_OFF = DAT_FILE0            # BZD_LIFE: a dword a slot, a bit a pad whose `once` life the game took
-DAT_FILE = LIFE_OFF + 4 * 3
+LIFE_OFF = DAT_FILE0            # BZD_LIFE: 6 bytes a slot, a bit a `once` life the game took (141.55.7)
+LIFEB = 6                       # BZD_LIFEB, BZ_LF_ONCE / 8
+DAT_FILE1 = LIFE_OFF + 4 * 3    # THE LIVES GIVEN's first form, a dword a slot (a bit a PAD): read, the table zero
+DAT_FILE = LIFE_OFF + LIFEB * 3
 BB_LIVES = 5                    # bonanza.asm BZ_LIVES, a new game's lives
 BB_LVMAX = 9                    # bzcourse.inc BZ_LVMAX, a slot's most lives (a LIFE pickup's, 141.55)
-assert DAT_FILE == 500, "BZS5 is 500 bytes: under one sector, never a whole one (od_write's in-place arm)"
+assert DAT_FILE == 506, "BZS5 is 506 bytes: under one sector, never a whole one (od_write's in-place arm)"
 
 
 def crs_max():
@@ -222,11 +224,11 @@ def dat_image(best=None, count=None, pv=None, slots=None, old=0, magic=b"BZS5", 
     entries in NO ORDER (BEST, entries()'s forms: each +0 the course's SAVE KEY, +2 the steps, +4 the falls),
     +5 PV (this build's BZ_PHYSV by default) and three 114-byte SLOTS (bytes, or empty).  OLD = 64 / 304 /
     494: an older layout's LENGTH (`BZT1` / `BZS3` / `BZS4`, no longer read: the bytes only have to be of
-    that length); 488 BZS5 before THE LIVES GIVEN (SPEC.md 141.55: still read, the table zero).  GIVEN: the
-    three slots' lives-given dwords"""
+    that length); 488 BZS5 before THE LIVES GIVEN and 500 its bit-a-pad form (SPEC.md 141.55.7: still read,
+    the table zero).  GIVEN: the three slots' lives given, each a 48-bit int"""
     kt = keys()
     if old:
-        magic = {64: b"BZT1", 304: b"BZS3", 494: b"BZS4", DAT_FILE0: b"BZS5"}[old]
+        magic = {64: b"BZT1", 304: b"BZS3", 494: b"BZS4", DAT_FILE0: b"BZS5", DAT_FILE1: b"BZS5"}[old]
     b = bytearray(magic + bytes([ncrs() if count is None else count, physv() if pv is None else pv, 0, 0]))
     for e in entries(best or {}):
         if e is None:
@@ -235,7 +237,7 @@ def dat_image(best=None, count=None, pv=None, slots=None, old=0, magic=b"BZS5", 
             k, t, f = e
             b += struct.pack("<HHH", kt[k], t, f)
     b += slots if slots is not None else bytes(3 * SLOTB)
-    b += struct.pack("<3I", *(given or (0, 0, 0)))
+    b += b"".join(g_.to_bytes(LIFEB, "little") for g_ in (given or (0, 0, 0)))
     assert len(b) == DAT_FILE
     if old:
         b = (b + bytes(max(0, old - len(b))))[:old]
@@ -261,9 +263,10 @@ def model_load(raw):
     kt = keys()
     ks = set(kt.values())
     np_, vx = npad(), pad_exits()
-    ok = len(raw) in (DAT_FILE, DAT_FILE0) and raw[:4] == b"BZS5" and 1 <= raw[4] <= NENT \
+    ok = DAT_FILE0 <= len(raw) <= DAT_FILE and raw[:4] == b"BZS5" and 1 <= raw[4] <= NENT \
         and raw[6:8] == b"\0\0"
-    b = bytearray(raw) + bytes(DAT_FILE - len(raw)) if ok else bytearray(DAT_FILE)
+    b = bytearray(raw if len(raw) == DAT_FILE else raw[:DAT_FILE0] + bytes(DAT_FILE - DAT_FILE0)) if ok else \
+        bytearray(DAT_FILE)
     if ok:
         for i in range(NENT):
             key, t, f = struct.unpack_from("<HHH", b, 8 + 6 * i)
@@ -279,7 +282,7 @@ def model_load(raw):
             or ver != path_ver() or (lv and (not op & 1 or pd >= np_ or (not md & 1 and not op >> pd & 1)))
         if bad:
             b[o:o + SLOTB] = bytes(SLOTB)
-            b[LIFE_OFF + 4 * s_:LIFE_OFF + 4 * s_ + 4] = bytes(4)
+            b[LIFE_OFF + LIFEB * s_:LIFE_OFF + LIFEB * s_ + LIFEB] = bytes(LIFEB)
         for p_ in range(np_):
             w = struct.unpack_from("<H", b, o + 22 + 2 * p_)[0]
             struct.pack_into("<H", b, o + 22 + 2 * p_, w & vx[p_])
@@ -347,6 +350,12 @@ def hostile_set():
     # lives kept with its dword, one at 10 emptied with its dword
     out.append(("bzs5old", dat_image({F: (t1 + 99, 2), T: (499, 0)}, slots=slot(3) + bytes(2 * SLOTB),
                                      given=(5, 6, 7), old=DAT_FILE0),
+                dat_image({F: (t1 + 99, 2), T: (499, 0)}, slots=slot(3) + bytes(2 * SLOTB)),
+                posted({F: (t1 + 99, 2), T: (499, 0)}, F, t1)))
+    # SPEC.md 141.55.7: the 500-byte form (a bit a PAD, a dword a slot) IS read, its table zero (its bits name
+    # pads, not hearts)
+    out.append(("bzs5pad", dat_image({F: (t1 + 99, 2), T: (499, 0)}, slots=slot(3) + bytes(2 * SLOTB),
+                                     given=(1 << 6, 0, 0), old=DAT_FILE1),
                 dat_image({F: (t1 + 99, 2), T: (499, 0)}, slots=slot(3) + bytes(2 * SLOTB)),
                 posted({F: (t1 + 99, 2), T: (499, 0)}, F, t1)))
     out.append(("lvmax", dat_image({T: (499, 0)}, slots=slot(BB_LVMAX) + slot(BB_LVMAX + 1) + bytes(SLOTB),
@@ -693,7 +702,8 @@ def leg_hostile(g, cases=None):
         free_play(g, first(), "hostile %s: TQUIK" % name)
         d = read_dat(g, "SYSTEM/APPDATA/" + fn)
         exp = dat_image(nxt, slots=want[SLOT_OFF:LIFE_OFF],        # (the slots as the reader kept them,
-                        given=struct.unpack_from("<3I", want, LIFE_OFF))  # and their lives given, 141.55)
+                        given=[int.from_bytes(want[LIFE_OFF + LIFEB * s_:LIFE_OFF + LIFEB * (s_ + 1)], "little")
+                               for s_ in range(3)])  # and their lives given, 141.55)
         if d != exp:
             fails.append("hostile %s: the next best did not rewrite the file whole: %s, want %s" % (
                 name, d.hex() if d else "ABSENT", exp.hex()))

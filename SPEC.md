@@ -308018,13 +308018,16 @@ PLAYGROUND (pad 6) names `life`; its pickups yard has `prop speed 5 14 for 3
 respawn` and `prop life 3 15 once`. `bonanzaphys`'s PICKUPS scenario
 (`tests/bonanza_phys.py`, the unicorn half) plays it with `bz_lfx` 1 and 5
 lives written before `bz_pinit`: after the old marks, the life taken (6 lives,
-`bz_lfx` 3, the rise's cue bit 2), a RETURN, and the ball back in its cell and
-held 30 steps - not taken again; the speed wears off and comes back each time.
-`bz_lfx` and `bz_lives` join the working values compared every step. Its
-MartyPC replay plays the same keys as a REPLAY, where the heart is hidden
-(`pickup_ok(life=False)`). `bonanzagame`'s second reading of the save
-(`tests/bonanza_game.py`) has the 500-byte file, the 488-byte one read with
-its table zero, an emptied slot's dword and the cap of 9.
+its bit 0 in `bz_nlife` since 141.55.7, the rise's cue bit 2), a RETURN, and
+the ball back in its cell and held 30 steps - not taken again; the speed wears
+off and comes back each time. `bz_lfx`, `bz_lives` and `bz_nlife` join the
+working values compared every step. Its MartyPC replay plays the same keys as
+a REPLAY, where the heart is hidden (`pickup_ok(life=False)`).
+`bonanzagame`'s second reading of the save (`tests/bonanza_game.py`) has the
+506-byte file, the 488- and 500-byte ones read with their table zero, an
+emptied slot's 6 bytes and the cap of 9. `--selfcheck`'s `w9` section item
+3 is 141.55.7's: two `once` hearts and a farmable one on the model, the map's
+bound, and the red arm `_ONCE_SHARE` (every heart index 0, the old bit a pad).
 
 #### 141.55.7 Many `once` hearts a course (the owner, 2026-12-03)
 
