@@ -6291,7 +6291,8 @@ SOAK = [
         "2026-11-21: 21 s wall, the tree already built (x 1.25).",
         needs=("unicorn", "nasm"),
         wants=("build/bonanza360.img",)),
-    Row("bonanzasheet", "soak", py("tests/bonanza_sheet.py"), 34.0,
+    Row("bonanzasheet", "soak", py("tests/bonanza_sheet.py"), 1725.0,
+        "secs re-measured COLD 2026-12-03: ~23 min (1,380 s) wall when the BZDEV=1 art is not yet built, as in a soak's frozen tree (x 1.25); 17 s warm. Soak 2026-12-03 TIMED OUT at 34 (901 CPU s). "
         "TWO-PART ONE PART (SPEC.md 141.30.13, 2026-11-21): item 4, each two-part course of the build (PLAYGROUND) - its ONE part at one segment, bz_cexp and the package's bz_cload2: the picture part at the base, the world part at BZ_CRS_WPARA's paragraphs, both RAM forms; red arm `world` re-aimed (the last sheet's entry, not BZ_CRS_WPARA) and `wpara` added (a paragraph late), each red on items 0 and 4. "
         "BONANZA's SHEETS in the guest (SPEC.md 141.30.12), host only: the BZDEV=1 build's package (its sheets' "
         "code assembles only beside a sheeted course: TTALL, a TEST course) under unicorn - THE ONE PART (141.30.12.5: "
