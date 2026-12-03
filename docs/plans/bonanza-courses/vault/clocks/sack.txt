@@ -1,0 +1,5 @@
+sack: sack
+blocks 228; occluder masks 51 (of 256), records 274
+one part, 16113 bytes in RAM (48911 under 65,024)
+on disk: LZ4 3992, LZB 3264
+the longest wholly-hidden run behind each clock (bound 16 gu): 16
