@@ -32927,8 +32927,10 @@ def _grammar_cases():
         # lays out as two and is refused for its height alone, by the read-back of its parts; the refusal of a
         # picture over one part is now that its sheets do not lay out: TTALL under --occ off, 94,592 bytes - on
         # the squares' reach, `squares`: SPEC.md 141.11.4.7's tighter one lowers its Y0 and it lays out)
+        # (2026-12-03: 308 rows, no longer 311 - SPEC.md 141.29.16's ONE BOOST A TAKE-OFF lowered BIG's reach top
+        # and so its picture by 3 block rows; REACH_ONEBOOST False gives 312.  Still over 256: the same refusal)
         ("a course over %d block rows (BIG's picture, once a part over 65,024 bytes, is SHEETS)" % BROWS_MAX,
-         BIG, "part field BROWS: 311"),
+         BIG, "part field BROWS: 308"),
         ("a picture over 65,024 bytes whose %d SHEETS do not lay out (TTALL under --occ off)" % SHEET_MAX,
          open(os.path.join(COURSE_DIR, "ttall.bbc")).read(), "one part may be, and up to %d SHEETS of it do "
          "not lay out" % SHEET_MAX, {"occ": "off", "squares": True}),
@@ -32983,30 +32985,42 @@ def _sa(s_, a):
 
 def _corner_case():
     """a start window with no free calibration corner on the CGA: posts
-    placed (by the window's own arithmetic) in all four corners"""
+    placed (by the window's own arithmetic) in all four corners.  The arithmetic is run on the course WITH its
+    posts, to a fixed point: a post moves Y0 (the reach over it - 3 px for these four), and with it the ball's
+    start line and so the window's bottom corners, by a block row.  (Until 2026-12-03 it ran on the bare floor:
+    SPEC.md 141.29.19's tighter reach then put the bottom posts a block row above their corner, the case
+    compiled, and its refusal was lost behind the missing finish)"""
     base = _W3F % (60, 20, 20)
-    c = compile_course(base, "<corners>", _hack={"no_finish": True, "hopmax": W5_HOPMAX, "boost": W5_BOOST,
-                                                 "y0add": 0})
-    p = Physics(c)
-    W, H, rl, lsh = CARDS[0]
-    rmax, cmax = c.brows * 8 // rl - H, c.cols - W
-    R0 = max(0, min(max(0, p.py + 8 - WIN_LINES // 2) >> lsh, rmax))
-    C0 = max(0, min(max(0, p.px + 8 - 4 * W) >> 3, cmax))
-    ya, yb = R0 * rl, R0 * rl + WIN_LINES
-    top, bot = (ya + 7) >> 3, (yb >> 3) - 3
-    cells = []
-    for bc, br in ((C0, top), (C0 + W - 4, top), (C0, bot), (C0 + W - 4, bot)):
-        rx = (8 * bc, 8 * br, 8 * (bc + 4), 8 * (br + 3))
-        for (wx, wy), t in sorted(c.tiles.items()):
-            if (wx, wy) in cells or (wx, wy) == c.start:
-                continue
-            cx = 16 * (wx - wy) + c.x0
-            cy = 8 * (wx + wy) + 8 - 4 * t.z0 + c.y0
-            if _meet((cx - 8, cy - 13, cx + 8, cy + 5), *rx) and all(abs((wx - a) - (wy - b)) > 1 or
-                                                                    abs((wx + a) - (wy + b)) > 3
-                                                                    for a, b in cells):
-                cells.append((wx, wy))
-                break
+    hk = {"no_finish": True, "hopmax": W5_HOPMAX, "boost": W5_BOOST, "y0add": 0}
+
+    def pick(c):
+        p = Physics(c)
+        W, H, rl, lsh = CARDS[0]
+        rmax, cmax = c.brows * 8 // rl - H, c.cols - W
+        R0 = max(0, min(max(0, p.py + 8 - WIN_LINES // 2) >> lsh, rmax))
+        C0 = max(0, min(max(0, p.px + 8 - 4 * W) >> 3, cmax))
+        ya, yb = R0 * rl, R0 * rl + WIN_LINES
+        top, bot = (ya + 7) >> 3, (yb >> 3) - 3
+        cells = []
+        for bc, br in ((C0, top), (C0 + W - 4, top), (C0, bot), (C0 + W - 4, bot)):
+            rx = (8 * bc, 8 * br, 8 * (bc + 4), 8 * (br + 3))
+            for (wx, wy), t in sorted(c.tiles.items()):
+                if (wx, wy) in cells or (wx, wy) == c.start:
+                    continue
+                cx = 16 * (wx - wy) + c.x0
+                cy = 8 * (wx + wy) + 8 - 4 * t.z0 + c.y0
+                if _meet((cx - 8, cy - 13, cx + 8, cy + 5), *rx) and all(abs((wx - a) - (wy - b)) > 1 or
+                                                                        abs((wx + a) - (wy + b)) > 3
+                                                                        for a, b in cells):
+                    cells.append((wx, wy))
+                    break
+        return cells
+    cells = pick(compile_course(base, "<corners>", _hack=hk))
+    for _ in range(4):
+        again = pick(compile_course(base + _posts(cells), "<corners, posted>", _hack=dict(hk, no_bounds=True)))
+        if again == cells:
+            break
+        cells = again
     return base + _posts(cells)
 
 
@@ -35657,12 +35671,12 @@ def _mouth_checks(c, res, tag):
     def column(ops, cell, void_sw):
         sw, se = _op_spans(ops, cell, "sw"), _op_spans(ops, cell, "se")
         if sw is None or se is None:
-            return True
+            return None                                 # (no wall drawn there: nothing to bite)
         bx = 16 * (cell[0] - cell[1]) + c.x0             # the shared corner B's column
         low = lambda sp, x: max((y for y, runs in sp.items() if _inside(runs, x)), default=None)
         a, b = low(sw, bx - 1), low(se, bx)
         if a is None or b is None:
-            return True
+            return None
         return (a >= b - 1) if void_sw else (b >= a - 1)     # the void face no shallower: no bite
     # (SPEC.md 141.27: the course's own look, grounded or floating, must not bite; the deep rule itself is
     # held on the FLOATING look, every face over the void 3 units - ground None - where it is what keeps the
@@ -35675,12 +35689,19 @@ def _mouth_checks(c, res, tag):
         sw_n, se_n = c.tiles.get((cell[0], cell[1] + 1)), c.tiles.get((cell[0] + 1, cell[1]))
         if (sw_n is None) == (se_n is None):
             continue                                    # both faces over the void, or neither
+        # (2026-12-03: a body cell whose two front faces are not both drawn is no WALL and no column - KEEP's
+        # pipe `body 1 column 0.25`, 26 cells along x 31 - 47, draws none - so it is not counted: it was, as 26
+        # columns of which none could bite, and the item failed its own negative control on a course with nothing
+        # for the rule to keep whole)
+        vd, vf, vn = (column(o_, cell, sw_n is None) for o_ in (ops_deep, ops_fdeep, ops_flat))
+        if vd is None and vf is None:
+            continue
         ncol += 1
-        if not column(ops_deep, cell, sw_n is None):
+        if vd is False:
             cbad.append(cell)
-        if not column(ops_fdeep, cell, sw_n is None):
+        if vf is False:
             cbad.append("%s floating" % (cell,))
-        if not column(ops_flat, cell, sw_n is None):
+        if vn is False:
             nctl += 1
     res.append(("3 %s: the exit MOUTHS (the owner's preview) - %d tube%s leaving by a face the viewer sees, each "
                 "mouth wholly on the glass and the ball at the exit standing in it (worst %d lines off), the "
@@ -36867,7 +36888,14 @@ def _w9_checks(res):
     dd = {c_.floats.get((x, y)) for x in range(12, 17) for y in range(4, 8)}
     res.append(("2 `float ... thick 6.5` (141.27.2.5) hangs its cells 52 px: %s" % sorted(dd), dd == {52}))
     # SPEC.md 141.58.75: two clocks in one CGA window (GUIDE G10) are a WARNING on the clock's line, not a refusal
-    kt_ = open(os.path.join(COURSE_DIR, "keep.bbc")).read().rstrip("\n") + "\nclock 27 41 frame hourp\n"
+    # (2026-12-03: the owner's refined KEEP carries four clocks of its own, pairs of which already share a CGA
+    # window - four G10 warnings before this one's.  So KEEP's clocks past its first, the start's at (22, 37), are
+    # commented out, line for line: the one added beside it is then the only pair, and the warning is its alone)
+    kl_ = open(os.path.join(COURSE_DIR, "keep.bbc")).read().rstrip("\n").split("\n")
+    ck_ = [i for i, ln in enumerate(kl_) if ln.split()[:1] == ["clock"]]
+    for i in ck_[1:]:
+        kl_[i] = "# " + kl_[i]
+    kt_ = "\n".join(kl_) + "\nclock 27 41 frame hourp\n"
     try:
         c_ = compile_course(kt_, fname="<two clocks in a window>", occluders=False, strict=False)
         gw = [w_ for w_ in c_.warnings if w_["kind"] == "clocks"]
@@ -37364,11 +37392,15 @@ def _w4_route(c, res, _nobranch=False):
     if got != nums and not _nobranch:
         # a SPLIT course (DOWN, SPEC.md 141.54.9): the main route is one leg, and the flags of the other leg
         # are a `branch`'s - each branch's route (branch_route) planned and replayed, and counted only when it
-        # reaches a finish with no fall
+        # reaches a finish with no fall.  (2026-12-03: replayed to the course's LIMIT, not DEMO_STEPS - a branch
+        # ships no demo, so a route demo's length binds it nowhere, and the limit is what binds a player there:
+        # KEEP's VAULT, SPEC.md 141.14.7.4.13, is 5,424 steps against the 5,445 of its `limit 99`, and was cut
+        # off at 3,600 short of the treasury, its flag 6 then "on no route")
+        bcap = max(DEMO_STEPS, (c.limit or 0) * SEC_STEPS)
         for name in sorted(c.branches):
             bk = branch_plan(c, name, nums - got)
             q = Physics(c, play=True)
-            for k_ in (bk or ())[:DEMO_STEPS]:
+            for k_ in (bk or ())[:bcap]:
                 if q.goal:
                     break
                 q.step(k_)
@@ -40791,6 +40823,10 @@ def _sc_crosscommit(X, res):
             _CHECKS_OFF.add("famuses")
             rp_ = globals()["REACH_PATHS"]
             globals()["REACH_PATHS"] = False        # (SPEC.md 141.11.4.7's paths off: that tool's squares)
+            re_ = globals()["REACH_ENERGY"]
+            globals()["REACH_ENERGY"] = False       # (2026-12-03: SPEC.md 141.29.19's bounce ENERGY off - the apex
+            # of the flight that lands, a soundness fix that tool lacked: it raises the reach, Y0 and every part's
+            # bytes with it.  With it off all five are that tool's byte for byte; no other 141.29.19 rule moves one)
             try:
                 # (that tool had no Y0 search; and SPEC.md 141.27's ground plane is a picture rule that tool lacks:
                 # with it off - every face over the void 3 units, as `float` everywhere - the parts are that tool's)
@@ -40807,6 +40843,7 @@ def _sc_crosscommit(X, res):
             finally:
                 _CHECKS_OFF.discard("famuses")
                 globals()["REACH_PATHS"] = rp_
+                globals()["REACH_ENERGY"] = re_
             if c5.stored != old[c.name]:
                 diff.append(c.name)
         res.append(("1 every course compiled with the reach's wave 5b inputs (HOPMAX %d, no BOOST launch) is %s's "
@@ -47299,9 +47336,12 @@ def _sc_av(X, res):
     keep = byname.get("KEEP")
     if keep is not None:                        # SPEC.md 141.29.15.3: THE FLOATS PROVED WHOLE (built, OFF: the
         kpath = os.path.join(ROOT, keep.fname) if not os.path.isabs(keep.fname) else keep.fname     # owner's call)
-        kwf = compile_course(kpath, _hack={"wholefloat": True})
+        # (2026-12-03: both compiled `no_trap` - NO TRAP's search (141.14.4.1) is a warning these items never
+        # read, and it was most of KEEP's compile, each time; the AV records, the floats proved whole and the
+        # comparison are the picture's, made before it)
+        kwf = compile_course(kpath, _hack={"wholefloat": True, "no_trap": True})
         _av_checks(kwf, res, "KEEP (wholefloat, 141.29.15.3)")
-        kw_ = compile_course(kpath, _hack={"wholefloat": True, "wholenoproof": True})
+        kw_ = compile_course(kpath, _hack={"wholefloat": True, "wholenoproof": True, "no_trap": True})
         nw1, nw0 = av_wrong(kw_, AGrid(world_of(kw_)))[1], av_wrong(kw_, av_unwhole(kw_))[1]
         res.append(("15 KEEP negative control: every float counted whole UNPROVED (`wholenoproof`, %d cells against "
                     "%d proved) is caught by the comparison (WRONG-HIDE %d pixels with them, %d passed over)"
