@@ -81,20 +81,10 @@ SPEEDS = (1.0, 0.5, 0.25)
 
 
 def palette(src):
-    """the course's CGA colours (SPEC.md 141.16.6): its `palette` byte, else palette 1 bright - the same
-    reading as bbedjob's picture job"""
-    b = src.palette[0] if src.palette else B.PAL_DEFAULT
-    bright = bool(b & 0x10)
-    if b & 0x40:                                # palette 2: mode 5's (the B/W bit), cyan, red, white
-        cols = [(85, 255, 255), (255, 85, 85), (255, 255, 255)] if bright else \
-               [(0, 170, 170), (170, 0, 0), (170, 170, 170)]
-    elif b & 0x20:
-        cols = [(85, 255, 255), (255, 85, 255), (255, 255, 255)] if bright else \
-               [(0, 170, 170), (170, 0, 170), (170, 170, 170)]
-    else:
-        cols = [(85, 255, 85), (255, 85, 85), (255, 255, 85)] if bright else \
-               [(0, 170, 0), (170, 0, 0), (170, 85, 0)]
-    return [(0, 0, 0)] + cols
+    """the course's CGA colours (SPEC.md 141.16.6): the picture job's reading (bbedjob.palette), so Test Roll
+    shows the course's `palette ... ground <n>` background as the Iso view does (SPEC.md 141.58.96)"""
+    import bbedjob
+    return bbedjob.palette(src)
 
 
 # ----------------------------------------------------------------------------
