@@ -60,7 +60,10 @@ noocclude tile 30 30      # off the course
 WANT = {(5, 5), (6, 5), (6, 6), (7, 6), (8, 7), (9, 7), (10, 6), (10, 7), (11, 7), (12, 7), (13, 6), (13, 7)}
 WHY = {(5, 5): {"the start", "a way", "the route"}, (10, 6): {"a flag"}, (13, 7): {"a way", "the goal", "the route"}}
 IDLE = {(13, 5)}
-SHIPPED_WARN = {"mill.bbc": [(22, 49)]}     # SPEC.md 141.53.1: the shipped courses' noocclude WARNINGS - MILL's
+SHIPPED_WARN = {"mill.bbc": [(22, 49)],     # SPEC.md 141.53.1: the shipped courses' noocclude WARNINGS
+                "lode.bbc": [(18, 15), (19, 15), (22, 9), (22, 10), (22, 11), (22, 12), (22, 13), (30, 35),
+                             (30, 36), (30, 38), (35, 32), (38, 29), (41, 40), (42, 40), (44, 22), (45, 24),
+                             (45, 25), (45, 37), (45, 38)]}   # (LODE's since the owner's re-cut, 2026-12-03) - MILL's
 #   line 269 (`noocclude rect 22 49 23 53`): the autopilot's ball crosses (22, 49), behind what stands there
 
 
