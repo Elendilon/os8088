@@ -293299,6 +293299,23 @@ future (downhill is unlikely to remain the largest course)."*
    of theirs is on the stack. The ARENA's rows (`BZ_P_FBUN` and the fetch
    families') read as pinned to `tests/unit/t_pins.py`, which cannot see the
    standard's `op_ardecl`; their lines say so (X).
+7. **On EVERY way out the rule holds**: on the desktop AT REST no claim of
+   BONANZA's is pinned - after a play left by Esc, F, Alt+Enter, the goal,
+   the cup or Esc with the ball in a tube; after a replay run out or left;
+   after B, a two-part course, the pathway and the title's rounds, a demo,
+   W, L and the double-click of a `.BZR`. Every pin is a BRACKET whose
+   closing half is on the same path as its opening one (`bz_playp` falls
+   into `bz_munpin`; `bz_shcall` calls it after the far call returns; the
+   writes call `bz_kmov`) and nothing between them unwinds the stack, so
+   no way out can leave one closed. **A pin is visible on the desktop for
+   as long as a bracket runs**: the face's repaint after a launch
+   (`bz_launch`'s `bz_shpend` paint, 141.19.2) is a far call into the
+   shell part, with the kit, the shell and the arena pinned until it
+   returns. So "at rest" means after that call: `tests/bonanza_exit.py`
+   waits on the guest (`desk()`, bounded by its clock) until no claim is
+   pinned, then asserts none is and that the claims are the desktop's
+   before the launch - a LEAK is a pin that never clears. Its red arm
+   `pinleak` (`bz_mpin` at `bz_launch`'s end) goes red at TQUIK's Esc.
 
 
 ##### 141.25.4.5 As built (2026-12-03)
@@ -293335,6 +293352,17 @@ future (downhill is unlikely to remain the largest course)."*
   `BG_INPART`), an 11-byte stub resident: **388 bytes spare**. The shipped
   build assembles the routine resident as before, byte for byte;
   `tools/bzballchk.py` generates all three balls exactly from both forms.
+- **"Three claims left pinned" was the row reading INSIDE a bracket**
+  (`bonanzaexit`, the CGA's Esc, the Hercules's F, the VGA's Esc in a
+  tube - a different way on each run). The row read the heap once the
+  shell part was fetched back and `bz_shpend` was 0 - which is true from
+  the moment `bz_shcall` has fetched the part, so the read landed inside
+  the face's repaint: the kit (768 paragraphs), the shell (2304) and the
+  arena (2592) pinned by `bz_mpin`, CS in the kernel's drawing code under
+  the far call. The same machine 2 guest seconds later held all four data
+  claims MOVABLE. No way out leaves a pin (item 7); the row now waits for
+  the desktop at rest and asserts the invariant at the open and after every
+  launch. The game is unchanged: 0 bytes.
 
 #### 141.25.5 The balls generated at fetch (story 9.4)
 

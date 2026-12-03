@@ -41,7 +41,13 @@ and asserts, against what was read on the desktop BEFORE that launch:
      op_drop writes back, SPEC.md 20.12.7.4.1);
   2  the instance's heap claims, read by tools/heapmap.py, exactly those
      before the launch: the same count, sizes and pinning (compared by what
-     each is, not where: the region is movable);
+     each is, not where: the region is movable) - and NONE of them pinned,
+     before the launch or after it (SPEC.md 141.25.4.4: every claim that can
+     move is movable outside a pinned bracket).  Both read with the desktop
+     AT REST (desk()): the face's repaint after a launch is a far call into
+     the shell part, with the kit, the shell and the arena pinned for as long
+     as it paints, so a read taken inside it sees three pins that are not a
+     leak - a leak is a pin that never clears;
   3  as a POSITIVE CONTROL, inside every bracket: the course's row(s) and
      the bundle's FETCHED with a segment, the three held balls' segments
      (bz_bsegs) set and the sprite's (bz_bseg) the material's, [bz_mat] the
@@ -117,6 +123,7 @@ proves the course carries what the arm needs):
   kitlate      the kit not fetched at the open: the desktop's kit check
   kitdrop      the kit dropped with each course: the held row not fetched after the first launch
   vgakeep      bz_vdrop a RET: the VGA's part kept after a launch (the VGA card)
+  pinleak      bz_mpin at bz_launch's end: the launch leaves every claim pinned (TQUIK's Esc, not the open)
 """
 import argparse
 import os
@@ -304,6 +311,37 @@ def claims(g):
     out = [("region", reg[0].para, reg[0].pinned, owner_kind(reg[0].own))]
     out += [("data", c.para, c.pinned, "seg") for c in mp.claims if c.own == seg]
     return sorted(out)
+
+
+def pinned(c):
+    """the claims of CLAIMS (claims()'s list) that are PINNED"""
+    return [x for x in c if x[2]]
+
+
+def desk(g, what):
+    """THE DESKTOP AT REST (SPEC.md 141.25.4.4): run until no claim of the instance is pinned, then PAUSE.
+    Every pin BONANZA takes is a bracket - bz_playp round the frame loop, bz_shcall round a far call into
+    the shell part, a write round the kit's tail - so on the desktop a pin is either one of those still
+    running (the face's repaint after a launch is a far call into the shell: kit, shell and arena pinned
+    for as long as it paints) or a LEAK, which never clears.  The wait tells the two apart; the caller's
+    compare (or no_pin) reports a leak.  Bounded by the guest's clock; a running machine on entry."""
+    def free(_):
+        try:
+            return not pinned(claims(g))
+        except AssertionError:                  # (the heap read mid-update: ask again)
+            return False
+    try:
+        M.until(g.m, free, "%s: no claim of BONANZA pinned on the desktop" % what, guest=10)
+    except M.MartyError:
+        pass                                    # (a leak: the caller's compare names it)
+    g.m.pause()
+
+
+def no_pin(c, what):
+    """-> failures: THE INVARIANT, a claim left pinned on the desktop at rest (desk() first)"""
+    return ["%s: on the desktop at rest the instance's claims %s are PINNED - every claim that can move is "
+            "movable outside a pinned bracket, on every way out (SPEC.md 141.25.4.4)" % (what, pinned(c))] \
+        if pinned(c) else []
 
 
 def owner_kind(own):
@@ -672,8 +710,9 @@ def one(g, way, base_rows, base_claims, mat=None, crs="tquik"):
                 "the title to be back (%s)" % way, guest=30)
     M.until(m, lambda _: rows(g)[shell_row()][0] & OP_FETCHED and g.b("bz_shpend") == 0,
             "the shell part to be fetched back and the face repainted (%s, SPEC.md 141.19.2)" % way, guest=30)
-    m.pause()
+    desk(g, way)                                # (the repaint's far call into the shell part pins while it runs)
     r_out, c_out = rows(g), claims(g)
+    fails += no_pin(c_out, way)
     title = title_rows() | {shell_row()}
     for i, (before, after) in enumerate(zip(base_rows, r_out)):
         if i in title:                      # the title's music, held on the desktop
@@ -711,9 +750,10 @@ def after(g, what, base_rows, base_claims):
         M.until(m, lambda _: g.b("bzs_desk") == 1 or g.b("bzs_mode") == 3, "%s: the title back" % what, guest=30)
     M.until(m, lambda _: rows(g)[shell_row()][0] & OP_FETCHED and g.b("bz_shpend") == 0,
             "%s: the shell part fetched back (SPEC.md 141.19.2)" % what, guest=30)
-    m.pause()
+    desk(g, what)
     r_out, c_out = rows(g), claims(g)
     m.run()
+    fails += no_pin(c_out, what)
     title = title_rows() | {shell_row()}
     for i, (before, aft) in enumerate(zip(base_rows, r_out)):
         if i in title:
@@ -1010,8 +1050,9 @@ def run(tag, ways=WAYS, apps=None, src=None, tube=True, cup=True, bench=True, wo
         g = R.Bz(ui, tag, sym, live=True)     # the region is movable and launches claim and drop
         ui.settle()
         m = g.m
-        m.pause()
+        desk(g, "the open")
         base_rows, base_claims = rows(g), claims(g)
+        fails += no_pin(base_claims, "the open")
         g.ar0 = 1 if g.w("op_arena") else 0     # the title's arena (141.25.4): one claim on the desktop
         m.run()
         nlazy = sum(1 for f, _ in base_rows if f & OP_LAZY)
@@ -1132,6 +1173,12 @@ REDS["kitdrop"] = [("bonanza.asm", "                                ; (NO BALL: 
 # the VGA's part and the balls' converted copies never dropped after a launch (bz_vdrop a RET): the rows and the
 # claims after the bracket are not the desktop's (SPEC.md 141.46.6)
 REDS["vgakeep"] = [("bonanza.asm", "bz_vdrop:\n", "bz_vdrop:\n    ret                         ; RED vgakeep\n")]
+# a launch that leaves its claims PINNED (bz_mpin at bz_launch's very end, after the face's repaint, which is
+# where a door's bz_munpin would have put them right): the desktop at rest holds pins that never clear
+# (SPEC.md 141.25.4.4) - at the first way out, never at the open
+REDS["pinleak"] = [("bonanza.asm", ".nopend:\n    ret\n",
+                    ".nopend:\n    call bz_mpin                ; RED pinleak: the launch leaves every claim pinned\n"
+                    "    ret\n")]
 
 
 # Each red arm runs only the legs it needs (the rest OFF), aimed at a leg on a test course; --check proves the
@@ -1156,13 +1203,15 @@ RED_RUN = {
     "nopal": _only(pal=True), "hercpal": _only(pal=True),
     "kitlate": _only(), "kitdrop": _only(("esc",)),
     "vgakeep": _only(("esc",)),
+    "pinleak": _only(("esc",)),                 # TQUIK's Esc: the first launch
 }
 RED_WANT = {"padleak": lambda: "part row %d is still FETCHED" % crs_row("tcup"),  # TCUP's course part
             "leak": "goal:", "crepeat": "held 1.5 s advanced", "overswallow": "pressed twice",
             "expoff1": "claim leg, TQUIK", "rowtab1": "claim leg, TQUIK", "cellsafe": "claim leg, TQUIK",
             "nopal": "palette TQUIK: the ball's body", "hercpal": "bz_vinit.vpal breakpoint was HIT",
             "kitlate": "the kit (row", "kitdrop": lambda: "held part row %d is not fetched" % kit_row(),
-            "vgakeep": "is still FETCHED after the launch"}
+            "vgakeep": "is still FETCHED after the launch",
+            "pinleak": "esc: on the desktop at rest the instance's claims"}
 RED_TAGS = {"nopal": ("cga",), "hercpal": ("herc",), "vgakeep": ("vga",)}   # each goes red on its own card
 assert set(RED_RUN) == set(RED_WANT) == set(REDS), "every red arm has its run and its check"
 
