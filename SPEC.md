@@ -288333,6 +288333,21 @@ in most blocks it crosses; as paint it cuts none (MEASURED below).
   MEASURED on CASTLE against the default frame (no song, no art): blocks 943
   -> 959, masks 178 -> **179**, RAM +338, LZ4 +660; the runs 0, 25, 0, 0
   (the 25 is the course's own warning: 26 under the default frame).
+- **TREASURE VAULT's `chest`** (`_clock_chest`, 2026-12-03; the study and
+  its two other concepts are `docs/plans/bonanza-courses/vault/CLOCKS.md`;
+  in palette 0's inks by index under `ground 15`, so the tool's black is
+  that course's BRIGHT WHITE on the CGA, its magenta red and its white the
+  gold): a treasure chest with its lid thrown back, the digits on the lid's
+  red VELVET lining (no window) inside a gold rim, gold studs quilting the
+  rest; the mouth heaped with gold coins, an emerald and a ruby among them;
+  the box red lacquer with gold straps, a band and a lock plate, its right
+  side receding. The lid, the box and the heap are the face; the shadow,
+  four spilled coins and two glints are paint. One variant: the course has
+  one clock, at (10, 14). The digits keep the default ink, which is white on
+  the red velvet on the CGA and black on the grey on the Hercules. MEASURED
+  on VAULT against the default frame (its song, no art): blocks 231 ->
+  **227**, masks 57 -> **54**, RAM **-102**, LZ4 +288; the run 2 -> 14
+  (under the bound of 16).
 
 No shipped course names one: the eight default-build courses, the pathway
 and the title compile to the same bytes under the tool before and after
