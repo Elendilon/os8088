@@ -279165,6 +279165,51 @@ into the MAIN goal (`goal rect 41 26 43 28`, exit 0) - "it finishes", 5,038 step
 - **Not handled**: a branch to a CUP has no goal cell at its last way, so only the leg rule binds there; the
   planner never adds a way the course leaves out (a key the branch skips is the course's to route).
 
+###### 141.14.7.4.14 The JUMP HOP: a powerup's long flight carried along the way (the owner, 2026-12-03)
+
+*"The ball gets stuck and does not jump the gap ... with the jump powerup just collected, the ball can easily
+make it."* The owner's draft of TREASURE VAULT's route (hearts first, then the exit) runs `way 13 7` (`prop
+jump 13 7 for 3` on it), then `way 6 7`: from the floor at 8 (12 - 14, 7) across a 2-cell gap (10, 11) onto a
+ONE-WIDE strip at 9.5 (7 - 9, 7), and off its end down to the way at 8. The suspicion was that the planner
+models the ball without the powerup. It does not: the search's Physics takes the pickup as the guest does
+(`p.hop` is `PU_JHOP`, 400, from the leg's step 30), and a Hop pressed on leg step 42 or 43 CLEARS the gap.
+
+**Why it stuck, MEASURED on the model.** Two faults, neither the jump's height:
+
+- **The flight's steering.** 141.6's arrows steer the next way's SCREEN point, and that way (6, 7) is 1.5
+  units below the strip: the higher the ball, the lower on the screen the point is, so through the jump's long
+  flight (about 36 steps, step 42 to 78) the arrows push +y as well as -x. The ball lands on (9, 7) at y 7.99
+  - the strip's far side - rolls off onto (7, 8) at 6.5 and stalls against the step up to (6, 7). Every
+  Hop from step 0 to 81 falls or stalls (141.14.7.4.11 met the same steering on KEEP's spring).
+- **The roll-out.** With 141.14.7.4.9's cardinal push (-x) held from the press to the way instead, the ball
+  lands square on the strip but is driven along it at full speed (384), flies off its end over (6, 7) and
+  into the void at (5, 7); the next way, (6, 8), is "taken" in the air (furthest way 7, a fall at (4, 7)).
+
+**The JUMP HOP** (`_plan_jumphops`), one of a leg's tries, right after its Hops (141.14.7.4.1), in every
+pass that tries Hops: on a leg where the ball HOLDS the jump pickup's effect - its timer running on that
+step of the leg's arrows' run (`_plan_jumping`), held from the leg's start or taken on the way - a Hop on each
+such step up to the step the arrows failed or took the way on (+1), given `PLAN_FLIGHT` steps. From the press
+the keys are `_plan_lean`'s CARDINAL push toward the leg's way (141.14.7.4.9) while the ball is in the air;
+once it is down (the first grounded step after the press's third), NO arrow - it rolls out to the way on its
+momentum, as a player lets a landing roll out (`_plan_leg`'s `jump`). At most `PLAN_ALT`. The keys are arrows
+and Space, as every route demo's.
+
+- **Only a leg holding the jump**, so no other course is searched differently: a course with no jump pickup
+  never asks (`_plan_jumping` answers nothing), and the tries come after the Hops it had. MEASURED: the route
+  plans (and limits) of PLAYGROUND, RAILS and the shipped VAULT - every shipped course with a jump pickup - are
+  the same keys with the tool before and after (PLAYGROUND 235 steps, RAILS none, VAULT 35).
+- **Red arm** `_NOJUMPHOP`, in both memos' keys.
+- **MEASURED on the owner's draft** (2026-12-03): before, the search's furthest progress was way 5 (6, 7), the
+  ball in the gap at (10, 7), and the route demo INPUTS ONLY (1,925 steps). Now the route demo is COMPLETE:
+  1,285 steps (23.53 s), 0 falls, 0 returns, 2 Hops (the jump's over the gap one of them), its model replay
+  at the goal on its last step.
+- **`--selfcheck`'s `hopplan`, item 15** (`_sc_jumphop`): `_JUMPSTRIP`, VAULT's gap in small - a glass ball
+  takes the jump on its way (13, 7), a 2-cell gap, the one-wide strip at 9.5 and the goal past it at 8. 141.6's
+  arrows fall into the gap; the search finds a route (188 steps) with one Hop, no fall, no return; RED ARM
+  `_NOJUMPHOP`: none.
+- **Not handled**: the speed pickup is not given a move of its own (it changes no key a route presses); the
+  roll-out does not brake, so a landing too fast for the way past it is still the route's to place.
+
 ##### 141.14.7.5 The association, and the double-click's path
 
 The header gains `OS88_ASSOC16` with `OS88_ASSOC_EXT 'BZR'` and a document
