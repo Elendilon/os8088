@@ -7052,6 +7052,26 @@ def path_prepare(src, fname, crsinfo):
         q["hidden"] = q["num"] not in seen
         if q["hidden"] and not any(rt["secret"] and rt["b"] == q["num"] for rt in routes):
             raise CourseError("%s:%d: pad %d is on no route" % (f, q["line"], q["num"]))
+    # SPEC.md 141.22.12: a hidden pad's WAY IN (the one secret route to it) and at most one WAY ON (a secret route
+    # leaving it, to a VISIBLE pad, drawn over its way in)
+    for rt in routes:
+        rt["via"] = None
+    for q in pads:
+        q["wayon"] = None
+        if not q["hidden"]:
+            continue
+        ins = [rt for rt in routes if rt["b"] == q["num"]]
+        ons = [rt for rt in routes if rt["a"] == q["num"]]
+        if len(ins) != 1 or len(ons) > 1:
+            raise CourseError("%s:%d: hidden pad %d is the B of %d routes and the A of %d: a hidden pad has one way "
+                              "in, the secret route to it, and at most one WAY ON (SPEC.md 141.22.12)" % (
+                                  f, (ons[1] if len(ons) > 1 else q)["line"], q["num"], len(ins), len(ons)))
+        for rt in ons:
+            if pads[rt["b"]]["hidden"]:
+                raise CourseError("%s:%d: the way on from hidden pad %d leads to pad %d, which is hidden too: a way on "
+                                  "ends at a VISIBLE pad (SPEC.md 141.22.12)" % (f, rt["line"], q["num"], rt["b"]))
+            rt["via"] = ins[0]["i"]
+            q["wayon"] = rt["i"]
     # a route's cells never cross another route's except at a pad (141.22.2's proofs)
     owner = {}
     for rt in routes:
@@ -7294,6 +7314,9 @@ def _pad_pose_pix(q, pose, x0, y0, cv):
             if 0 <= cy + v < cv.h and 0 <= cx + u < cv.w and cv.sbuf[cy + v][cx + u] == s}
 
 
+_PATH_PICS = None       # {fname: (cv, rcv, x0, y0)} when --selfcheck asks (SPEC.md 141.22.12's poses composed)
+
+
 def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
     """SPEC.md 141.22.2 and 141.22.4.1: every SIGN lane of the pathway, cut
     and posed.  cv is the picture (the static icons and titles painted into
@@ -7363,7 +7386,8 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
     icon_frames = {}
     for q in pads:
         ic = pth["icons"].get(q["num"])
-        targets = [canv[q["num"]]] if q["hidden"] else allcv
+        targets = ([canv[q["num"]]] + ([rcv[q["wayon"]]] if q.get("wayon") is not None else [])) if q["hidden"] \
+            else allcv                              # (141.22.12: a WAY ON's picture is drawn over its way in's)
         cx, cy = _pad_centre(q, x0, y0)
         title = ((ic or {}).get("title") or q["title"]).upper()
         if ic:
@@ -7422,6 +7446,38 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
                 poses[k + 1] = dict(reg)
                 poses[k + 1].update(_pad_pose_pix(q, k, x0, y0, base))
         q["sroute"] = None
+        extra = []
+        if base is not None and q.get("wayon") is not None:     # SPEC.md 141.22.12: a hidden pad's WAY ON - poses
+            rc2 = rcv[q["wayon"]]                               # 5 - 8 its pad pose with the way in AND the way on
+            q["sroute"] = q["wayon"]                            # drawn; and the blocks where the way on meets the
+            rb_ = _rect_blocks(rect)                            # way in's difference outside the pad's rect are
+            reg = {}                                            # lanes of this sign too, so no reveal lane holds them
+            for (bx, by) in rb_:
+                for y in range(8 * by, 8 * by + 8):
+                    for x in range(8 * bx, 8 * bx + 8):
+                        if rc2.rows[y][x] != cv.rows[y][x]:
+                            reg[(x, y)] = rc2.rows[y][x]
+            for k in range(PAD_POSES):
+                poses[1 + PAD_POSES + k] = dict(reg)
+                poses[1 + PAD_POSES + k].update(_pad_pose_pix(q, k, x0, y0, rc2))
+            d1 = {(x >> 3, y >> 3) for y in range(cv.h) if cv.rows[y] != base.rows[y]
+                  for x in range(cv.w) if cv.rows[y][x] != base.rows[y][x]}
+            d2 = {(x >> 3, y >> 3) for y in range(cv.h) if base.rows[y] != rc2.rows[y]
+                  for x in range(cv.w) if base.rows[y][x] != rc2.rows[y][x]}
+            ianim = icon_frames[q["num"]][1] if q["num"] in icon_frames else set()
+            met = (d1 & d2) - rb_ - ianim - busy
+            if met:
+                for mr in cover_blocks(met, lambda b: (b[1], b[0]), busy | rb_ | ianim,
+                                       "%s:%d: the way on's meeting with its way in" % (f, q["line"])):
+                    mb = [(x, y) for (bx, by) in _rect_blocks(mr) for y in range(8 * by, 8 * by + 8)
+                          for x in range(8 * bx, 8 * bx + 8)]
+                    p1 = {(x, y): base.rows[y][x] for (x, y) in mb if base.rows[y][x] != cv.rows[y][x]}
+                    p2 = {(x, y): rc2.rows[y][x] for (x, y) in mb if rc2.rows[y][x] != cv.rows[y][x]}
+                    mp_ = {0: {}}
+                    for k in range(PAD_POSES):
+                        mp_[1 + k], mp_[1 + PAD_POSES + k] = dict(p1), dict(p2)
+                    extra.append({"num": q["num"], "kind": "pad", "rect": mr, "poses": mp_, "line": q["line"],
+                                  "what": "pad %d's way on, where it meets its way in" % q["num"]})
         sr = [rt for rt in routes if rt["secret"] and q["num"] in (rt["a"], rt["b"])] if base is None else []
         if len(sr) > 1:
             raise CourseError("%s:%d: pad %d is the visible end of %d secret routes: one a pad (its sign's poses "
@@ -7440,6 +7496,8 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
                 poses[PAD_POSES + k].update(_pad_pose_pix(q, k, x0, y0, rc_))
         add({"num": q["num"], "kind": "pad", "rect": rect, "poses": poses, "line": q["line"],
              "what": "pad %d" % q["num"]})
+        for sp_ in extra:
+            add(sp_)
     # the icons: the blocks a frame changes, cut into lanes of one sign
     for q in pads:
         if q["num"] not in icon_frames:
@@ -7513,14 +7571,18 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
         if not rt["secret"]:
             continue
         rc_ = rcv[rt["i"]]
+        bcv = rcv[rt["via"]] if rt.get("via") is not None else cv     # (141.22.12: a WAY ON against its way in's)
         mine = set()
         for q in pads:
-            if (q["hidden"] and canv.get(q["num"]) is rc_) or q.get("sroute") == rt["i"]:
-                mine |= own.get("pad %d" % q["num"], set()) if q["hidden"] else \
-                    next(_rect_blocks(s_["rect"]) for s_ in specs if s_["kind"] == "pad" and s_["num"] == q["num"])
+            if q["hidden"] and canv.get(q["num"]) is rc_:
+                mine |= own.get("pad %d" % q["num"], set())
+            elif q.get("sroute") == rt["i"]:        # (a visible end's lane; a hidden pad's PAD lanes, never its icon's)
+                for s_ in specs:
+                    if s_["kind"] == "pad" and s_["num"] == q["num"]:
+                        mine |= _rect_blocks(s_["rect"])
         diff = {}
         for y in range(cv.h):
-            r0, r1 = cv.rows[y], rc_.rows[y]
+            r0, r1 = bcv.rows[y], rc_.rows[y]
             if r0 != r1:
                 for x in range(cv.w):
                     if r0[x] != r1[x] and ((x >> 3, y >> 3) not in mine):
@@ -7651,10 +7713,17 @@ def path_graph_proofs(pth, fname):
     for rt in routes:
         if not rt["secret"]:
             continue
+        if rt.get("via") is not None:               # SPEC.md 141.22.12: a hidden pad's WAY ON
+            verdict[rt["i"]] = "ON (from hidden pad %d)" % rt["a"]
+            rt["verdict"] = verdict[rt["i"]]
+            continue
         via = dist(rt["b"], routes)
         plain = dist(rt["a"], [r for r in routes if not r["secret"]])
         if via is None:
             verdict[rt["i"]] = "SIDE"
+        elif pads[rt["b"]].get("wayon") is not None and not (plain is not None and 1 + via < plain):
+            verdict[rt["i"]] = "THROUGH (hidden pad %d and on: %d pads to the end where the open way takes %s)" % (
+                rt["b"], 1 + via, "none" if plain is None else plain)
         elif plain is not None and 1 + via < plain:
             verdict[rt["i"]] = "SHORTCUT (%d pads to the end where the open way takes %d)" % (1 + via, plain)
         else:
@@ -7694,7 +7763,7 @@ def path_proofs(pc, courses):
             raise CourseError("%s:%d: the route %d -> %d is opened by %s's exit %d, which it has not (its exits: %s)"
                               % (pc.fname, rt["line"], rt["a"], rt["b"], c.name, rt["exit"],
                                  ", ".join(str(e) for e in sorted(ex)) or "none"))
-        if rt["secret"] and not ex[rt["exit"]]:
+        if rt["secret"] and not ex[rt["exit"]] and rt.get("via") is None:   # (141.22.12: a WAY ON's any exit)
             raise CourseError("%s:%d: the secret route %d -> %d is opened by %s's exit %d, which is not HIDDEN"
                               % (pc.fname, rt["line"], rt["a"], rt["b"], c.name, rt["exit"]))
         out.append("%d -> %d by %s's exit %d%s" % (rt["a"], rt["b"], c.name, rt["exit"],
@@ -7753,7 +7822,7 @@ def read_path_tables(p, off, end, nsign, fname="<part>"):
     for i in range(npad):
         K, sg, isg, pg, gx, gy, ip, ivl = struct.unpack_from("<BBBBHHBB", p, o)
         if sg >= ns or (isg != 0xFF and isg >= ns) or (pg & 0x3F) >= PATH_PAGES or bool(ip) != (isg != 0xFF) \
-                or bool(ivl) != bool(ip) or (pg & 0xC0) == 0xC0:
+                or bool(ivl) != bool(ip):
             bad("pad %d" % i)
         pads.append({"K": K, "sign": sg, "isign": None if isg == 0xFF else isg, "page": pg & 0x3F,
                      "hidden": bool(pg & 0x80), "secret_end": bool(pg & 0x40), "gx": gx, "gy": gy, "iposes": ip,
@@ -16465,7 +16534,9 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     if pth is not None:                             # each secret route's tiles, drawn by its reveal: inside too
         for ri in sorted(pth["secret_rooms"]):
             rtiles[ri] = dict(tiles)
-            rtiles[ri].update({k: v for k, v in _secret_tiles(pth, ri).items() if k not in tiles})
+            for rj in ((pth["routes"][ri]["via"], ri) if pth["routes"][ri].get("via") is not None else (ri,)):
+                rtiles[ri].update({k: v for k, v in _secret_tiles(pth, rj).items() if k not in tiles})   # (141.22.12:
+                                                    # a WAY ON's over its way in's - the hidden pad and its way in drawn)
             rops[ri] = draw_ops({k: v for k, v in rtiles[ri].items() if k not in rails}, x0, set(), ground, floats, behind)
             if props:
                 rops[ri] = prop_ops(rtiles[ri], rops[ri], props, x0)
@@ -16562,6 +16633,8 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
                     if rrank is not None and rc_.dbuf[py_][px_] > rrank:
                         continue                    # (141.58.88: in front of its cell in the route's own order)
                     rc_.rows[py_][px_] = ink
+        if _PATH_PICS is not None:                  # (--selfcheck's: the signs' poses composed against them)
+            _PATH_PICS[fname] = (cv, rcv, x0, y0)
         for sp_ in path_signs(pth, src, props, cv, rcv, x0, y0, vinfo, fname):
             props.append({"kind": PK_SIGN, "line": sp_["line"], "at": SIGN_AT, "mask": 0, "shift": 0, "seed": 0,
                           "num": sp_["num"], "spec": sp_})
@@ -17153,6 +17226,32 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
         mp = [inv[j] for j in mp]
         for L in lanes:
             L["words"] = {q: [inv[j] for j in w] for q, w in L["words"].items()}
+    # SPEC.md 141.22.12: a HIDDEN pad's cell is a FLOOR in the GRID though not in the picture (its reveal draws
+    # it): bz_pwinit grounds a marble resting on the slot's pad on the grid's floor (bz_placeat) - on the NEAR
+    # void's kill height, 3 units down, until 2026-12-03.  _hack nohidfloor: left out (--selfcheck's red arm)
+    if pth is not None:
+        for q in pth["pads"]:
+            if q["hidden"] and not hack.get("nohidfloor"):
+                ri = next(rt["i"] for rt in pth["routes"] if rt["secret"] and rt["b"] == q["num"])
+                t_ = _secret_tiles(pth, ri)[q["at"]]
+                tt_ = dict(tiles)
+                tt_[q["at"]] = t_
+                for dy_ in range(-2, 3):            # (its NEAR void round it, inside the grid as any floor's)
+                    for dx_ in range(-2, 3):
+                        n_ = (q["at"][0] + dx_, q["at"][1] + dy_)
+                        if n_ not in cells:
+                            cells[n_] = [_near_low(tt_, *n_) - 6, 0, KIND_VOID, 0]
+                cells[q["at"]] = build_cells({q["at"]: t_})[q["at"]]
+        for q in pth["pads"]:                       # ...and THE PROOF: every pad's cell a flat FLOOR at its routes'
+            gz = {rt["gpts"][0][2] for rt in pth["routes"] if rt["a"] == q["num"]} | \
+                {rt["gpts"][-1][2] for rt in pth["routes"] if rt["b"] == q["num"]}    # height
+            c_ = cells.get(q["at"])
+            if c_ is None or c_[2] & 15 != KIND_FLOOR or c_[1] or any(4 * c_[0] != z for z in gz):
+                raise CourseError("%s:%d: pad %d's cell (%d, %d) is %s in the grid, not a flat FLOOR at its routes' "
+                                  "height (half units %s): a marble placed there rests off the pad (SPEC.md "
+                                  "141.22.12)" % (fname, q["line"], q["num"], q["at"][0], q["at"][1],
+                                                  "OPEN" if c_ is None else "kind %d, z0 %d, slopes %d" % (
+                                                      c_[2] & 15, c_[0], c_[1]), sorted(z // 4 for z in gz)))
     # the grid's shape
     live = sorted(cells)
     ss = [wx + wy for wx, wy in live]
@@ -38501,6 +38600,55 @@ lives 4 10
 # checked on an edited copy; its block corner (96, 288) is pad 6's cell's as icon 4's is pad 4's)
 PATH_DEV_ICON = "icon 4 icons/playground32x24.bba  -112 168"
 PATH_DEV_HIDICON = "icon 6 icons/mill32x24.bba         96 288"
+# SPEC.md 141.22.12: a WAY ON from the test map's hidden pad 6 (BENCH's exit 0, not hidden: the pad is the secret)
+# right, then down the map's east side and back left into pad 1 (HOP), which becomes the way on's visible end
+PATH_DEV_SECRET = "route 2 6 exit 1 secret  path 19,20 23,16"
+PATH_DEV_WAYON = "route 6 1 exit 0 secret  path 23,16 27,16 27,25 24,25"
+
+
+def _path_wayon_compose(pc, fname):
+    """SPEC.md 141.22.12: the test map with a way on, its signs posed as the guest poses them after each of the two
+    secret routes is taken in turn (bz_ppad1's counted poses, every reveal group 1) and composed over the bare
+    picture -> [(state, pixels that differ from the route's own picture, outside the pads' overlays)]"""
+    cv, rcv, x0, y0 = _PATH_PICS[fname]
+    pth = pc.pth
+    win = next(r for r in pth["routes"] if r["secret"] and r.get("via") is None and pth["pads"][r["b"]]["hidden"])
+    won = next(r for r in pth["routes"] if r.get("via") == win["i"])
+    specs = [p["spec"] for p in pc.props if p["kind"] == PK_SIGN]
+    over = set()
+    for q in pth["pads"]:
+        for k in range(PAD_POSES):
+            for c_ in [cv] + list(rcv.values()):    # (a hidden pad's overlay is drawn only where its cell is)
+                over |= set(_pad_pose_pix(q, k, x0, y0, c_))
+    sl = set()                                      # (the blocks the two routes' signs hold: the reveals, both ends')
+    for sp in specs:
+        if sp["kind"] == "reveal" or (sp["kind"] == "pad" and sp["num"] in (win["a"], win["b"], won["b"])):
+            sl |= _rect_blocks(sp["rect"])
+    out = []
+    for name, taken in (("the way in taken", {win["i"]}), ("both taken", {win["i"], won["i"]})):
+        rows = [bytearray(r) for r in cv.rows]
+        for sp in specs:
+            n = sp["num"]
+            if sp["kind"] == "pad":
+                q = pth["pads"][n]
+                cnt = sum(1 for r in pth["routes"] if r["secret"] and r["i"] in taken and n in (r["a"], r["b"]))
+                pose = 0 if not cnt else (1 + (PAD_POSES if cnt > 1 else 0)) if q["hidden"] else PAD_POSES
+            elif sp["kind"] == "reveal":
+                rr = next(r for r in pth["routes"] if r["rsign"] is not None and
+                          r["rsign"] <= n < r["rsign"] + len(r["rdist"]))
+                pose = 1 if rr["i"] in taken else 0
+            elif sp["kind"] == "icon":
+                q = next(q_ for q_ in pth["pads"] if q_["isign"] == n)
+                pose = 1 if q["hidden"] and any(r["i"] in taken and r["b"] == q["num"] for r in pth["routes"]) else 0
+            else:
+                continue                                    # (a gate: no secret route's pixel, 141.22.2)
+            for (x, y), ink in sp["poses"][pose].items():
+                rows[y][x] = ink
+        want = rcv[won["i"] if len(taken) > 1 else win["i"]]
+        bad = sum(1 for (bx, by) in sl for y in range(8 * by, 8 * by + 8) for x in range(8 * bx, 8 * bx + 8)
+                  if rows[y][x] != want.rows[y][x] and (x, y) not in over)
+        out.append((name, bad))
+    return out
 
 
 def _path_compile(text, courses, what, extra=()):
@@ -38756,6 +38904,72 @@ def _path_checks(courses, res):
                                             else hp["iposes"] + 1) for L in hl)
                 and all(not L["poses"][0] for L in rv + hl)
                 and tp.part["path"]["routes"][srt["i"]]["rsign"] == srt["rsign"]))
+    # SPEC.md 141.22.12: EVERY PAD's cell a flat FLOOR in the grid at its routes' height - a HIDDEN pad's too, which
+    # the picture leaves to its reveal (until 2026-12-03 the grid's NEAR void, the marble resting 3 units under
+    # the Vault's pad on a return); the red arm leaves it out and is refused
+    hid = [(nm, c_) for nm, c_ in (("the shipped map", pc), ("the test map", tp))
+           for q in c_.pth["pads"] if q["hidden"]]
+    hfl = [(nm, q["num"], c_.cells.get(q["at"])) for nm, c_ in (("the shipped map", pc), ("the test map", tp))
+           for q in c_.pth["pads"] if q["hidden"]]
+    try:
+        compile_course(shipped, crsinfo=[(c.name, c.title) for c in courses], _hack={"nohidfloor": 1})
+        red_g = "compiled"
+    except CourseError as e:
+        red_g = str(e)
+    res.append(("8R 141.22.12 every pad's cell a flat FLOOR in the grid at its routes' height, a HIDDEN pad's too "
+                "(%s); negative control, the hidden pad's cell left out of the grid: %s" % (
+                    "; ".join("%s pad %d %s" % h for h in hfl), red_g[:160]),
+                bool(hid) and all(v is not None and v[2] & 15 == KIND_FLOOR and not v[1] for _n, _k, v in hfl)
+                and "not a flat FLOOR" in red_g and "141.22.12" in red_g))
+    # SPEC.md 141.22.12: a WAY ON from a hidden pad - the test map's pad 6 on to pad 1
+    global _PATH_PICS
+    wtext = _path_sub(dtext, (PATH_DEV_SECRET, PATH_DEV_SECRET + "\n" + PATH_DEV_WAYON))
+    held, _PATH_PICS = _PATH_PICS, {}
+    try:
+        wo = compile_course(wtext, fname="<the test map, a way on>", crsinfo=[(c.name, c.title, c.test)
+                                                                              for c in courses],
+                            _hack={"pics": 1})
+        wproofs = path_proofs(wo, list(courses))
+        comp = _path_wayon_compose(wo, "<the test map, a way on>")
+        why = None
+    except CourseError as e:
+        wo, wproofs, comp, why = None, [], [], str(e)
+    finally:
+        _PATH_PICS = held
+    if wo is None:
+        res.append(("8R 141.22.12 the test map with a WAY ON from its hidden pad compiles -- got: %s" % why[:200],
+                    False))
+    else:
+        wp = wo.pth
+        won = next(r for r in wp["routes"] if r.get("via") is not None)
+        win = wp["routes"][won["via"]]
+        hq, cq = wp["pads"][won["a"]], wp["pads"][won["b"]]
+        hl = [L for L in wo.lanes if wo.props[L["prop"]]["kind"] == PK_SIGN and wo.props[L["prop"]]["num"] == hq["sign"]]
+        tb = wo.part["path"]["pads"]
+        print("      the way on %d -> %d (%s): the way in %s; the hidden pad's sign %d lanes, poses %s; its reveal "
+              "groups %d; composed: %s" % (won["a"], won["b"], won["verdict"], win["verdict"], len(hl),
+                                          sorted({len(L["poses"]) for L in hl}), len(won["rdist"]), comp))
+        for line in wproofs:
+            print("        route %s" % line)
+        res.append(("8R 141.22.12 a WAY ON from the test map's hidden pad %d to pad %d (%s's exit %d, not hidden): "
+                    "its verdict ON, its way in's %s; the hidden pad's sign 9 poses, its PAD bits 7 and 6 both, the "
+                    "visible end's bit 6; the signs posed as the guest poses them compose each route's own picture "
+                    "(pixels off: %s)" % (hq["num"], cq["num"], hq["crs"], won["exit"], win["verdict"],
+                                           ", ".join("%s %d" % c_ for c_ in comp)),
+                    won["verdict"].startswith("ON") and win["verdict"].startswith(("THROUGH", "SHORTCUT"))
+                    and hl and all(len(L["poses"]) == 1 + 2 * PAD_POSES for L in hl)
+                    and tb[hq["num"]]["hidden"] and tb[hq["num"]]["secret_end"] and tb[cq["num"]]["secret_end"]
+                    and not tb[cq["num"]]["hidden"] and len(comp) == 2 and all(b == 0 for _s, b in comp)))
+    for what, text, want in (
+            ("a way on to a hidden pad", _path_sub(wtext, (PATH_DEV_WAYON, "route 6 7 exit 0 secret  path 23,16 27,16"),
+                                                   ("pad 6 BENCH", "pad 7 TQUIK 27 16\npad 6 BENCH")),
+             "which is hidden too"),
+            ("a second way on", _path_sub(wtext, (PATH_DEV_WAYON, PATH_DEV_WAYON + "\n"
+                                                  "route 6 0 exit 1 secret  path 23,16 23,12 21,12 21,28")),
+             "at most one WAY ON"),
+    ):
+        fired, got = _path_refused(text, courses, want, what)
+        res.append(("8R 141.22.12 refused: %s%s" % (what, "" if fired else " -- got: " + got[:200]), fired))
     short = PATH_SHORT
     try:
         ts = _path_compile(short, courses, "shortcut map", ex)

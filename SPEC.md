@@ -291550,10 +291550,20 @@ contract:
   `--selfcheck`'s `path` section compiles the test map with a way on added
   from its hidden pad 6 and holds the poses, bits and verdicts; it refuses a
   way on to a hidden pad and a second way on.
-- **What it costs** (MEASURED, `make bonanza` and the `BZDEV=1` build, the
-  package's image and bss): see the table below; the tool's figure for a map
-  with a way on is its reveal lanes and H's four more poses, a map without
-  one pays nothing.
+- **What it costs** (MEASURED 2026-12-03): **4 guest bytes** - `bz_ppad1`
+  +4 (it now keeps CX: +2; the `dec ch` / `jz` where a `jmp short` was: +2),
+  `bz_psecr` +-0 (the count where the early exit was) - the same code in
+  both builds: APP_MAX_SIZE's spare **420 -> 416** in the shipped build, and
+  395 -> 391 in the `BZDEV=1` build. The grid fix: **no guest byte and no
+  part byte** - the shipped pathway's part is 35,146 bytes in RAM before
+  and after (the Vault's cell and the near void the fix adds round it are
+  inside the grid's shape already). A map with a way on pays for its reveal
+  lanes as any secret route and for the hidden pad's four more poses and
+  met lane: the test map's way on (`--selfcheck`'s, 16 reveal groups along
+  a long road) 20,586 -> 21,904 bytes in RAM, 22 -> 38 signs. A map without
+  one pays nothing. *Seen* (one boot, MartyPC `os8088_xt_vga`): a game
+  saved resting on the Vault's pad loads with the marble ON the pad
+  (`bz_gz` 0, where the near void's height put it 3 units under).
 
 ### 141.23 The title screen
 
