@@ -10,7 +10,7 @@ must be the bundle's data/; bbedproj must read and write a shipped course
 byte for byte and `check` it; bbedjob must draw MILL's picture and run its
 full check; the pathway (which reads the course list out of data/Makefile)
 must lay out; Test Roll's player must play MILL on its play-only compile; the window's module must import; bbgame.py must compose
-BONANZA.O88 from the zip's bbgame-bin/ with the shipped courses, byte for
+(in an interpreter of its own, as the builder runs it: GAME_APART) BONANZA.O88 from the zip's bbgame-bin/ with the shipped courses, byte for
 byte build/bonanza.o88 (SPEC.md 141.58.17); and two zips from the same
 tree must be the same bytes. Red: take the data/ ROOT out of bbcourse.py and
 the hook catches the tree's files being read.
@@ -39,6 +39,13 @@ def hook(ev, a):
             seen.add(p)
 sys.addaudithook(hook)
 sys.path.insert(0, B)
+if sys.argv[2:] == ["game"]:                # (its own interpreter, as the builder runs bbgame.py: see GAME_APART)
+    import bbgame
+    o = os.path.join(B, "game.o88")
+    print("GAME", bbgame.main([o]))
+    print("GAMEBIN", bbgame.BIN)
+    print("TREE_OPENED", sorted(seen))
+    sys.exit(0)
 import bbcourse, bbedproj, bbedjob, bbedit, bbplay
 print("ROOT", bbcourse.ROOT)
 p = os.path.join(B, "data", "apps", "bonanza", "courses", "mill.bbc")
@@ -54,12 +61,16 @@ r = bbplay.Roll(c)
 for _ in range(120):
     r.frame(bbcourse.K_D)
 print("ROLL", r.p.nstep, bbplay.Art(c).window(r)[0].size)
-import bbgame
-o = os.path.join(B, "game.o88")
-print("GAME", bbgame.main([o]))
-print("GAMEBIN", bbgame.BIN)
 print("TREE_OPENED", sorted(seen))
 '''
+
+# GAME_APART (soak 20261203-000616): the probe used to call bbgame.main() in the SAME interpreter that had just
+# run bbedjob.picture() - and a builder job sets bbcourse's module state for its whole process (picture() leaves
+# PIC_NOPLAN, BLK_MAX, RAIL_PX, ART_DEPTH and GAP_DETECT as the picture wants them, never restored: each job IS a
+# process, bbedjob.py's main).  bbgame's compile then deferred DOWN's and HOP's route searches (141.58.92), their
+# medals came out 0 and BZ_CRS_MEDALS was rewritten: a BONANZA.O88 that was not build/bonanza.o88, from a zip
+# that composes it byte for byte when bbgame.py runs as its own process, as the builder's ADD TO THE GAME runs
+# it (bbedit.py).  So the composition is a second interpreter here too, under the same audit hook.
 
 
 def ok(cond, what):
@@ -82,19 +93,26 @@ with tempfile.TemporaryDirectory() as t:
         f.write(PROBE)
     r = subprocess.run([sys.executable, "-I", os.path.join(b, "probe.py"), TREE], cwd=t, capture_output=True,
                        text=True, timeout=3600)
-    out = r.stdout
+    rg = subprocess.run([sys.executable, "-I", os.path.join(b, "probe.py"), TREE, "game"], cwd=t,
+                        capture_output=True, text=True, timeout=3600)
     vals = {}
-    for ln in out.splitlines():
-        k, _, v = ln.partition(" ")
-        if k.isupper():
-            vals[k] = v
+    opened = []
+    for out in (r.stdout, rg.stdout):
+        for ln in out.splitlines():
+            k, _, v = ln.partition(" ")
+            if k == "TREE_OPENED":
+                opened.append(v)
+            elif k.isupper():
+                vals[k] = v
+    vals["TREE_OPENED"] = "[]" if opened == ["[]", "[]"] else " ".join(opened) or None
     # (the exit status FIRST, then the last stderr line that is not the course compiler's WARNING: a probe
     # the OOM killer took - soak 20261203-000616, the selfcheck's forks beside it - says "signal 9" rather
     # than ending on a stale-noocclude note that reads like the cause)
-    why = [ln for ln in r.stderr.strip().splitlines() if ln and not ln.startswith("bbcourse: WARNING")][-1:]
-    ok(r.returncode == 0, "the probe ran (%s%s)" % (
-        "exit 0" if r.returncode == 0 else "killed by signal %d - the OOM killer, if it is 9" % -r.returncode
-        if r.returncode < 0 else "exit %d" % r.returncode, ": %s" % why[0] if why else ""))
+    for what, q in (("the probe", r), ("the composition's probe", rg)):
+        why = [ln for ln in q.stderr.strip().splitlines() if ln and not ln.startswith("bbcourse: WARNING")][-1:]
+        ok(q.returncode == 0, "%s ran (%s%s)" % (what,
+           "exit 0" if q.returncode == 0 else "killed by signal %d - the OOM killer, if it is 9" % -q.returncode
+           if q.returncode < 0 else "exit %d" % q.returncode, ": %s" % why[0] if why else ""))
     ok(vals.get("ROOT") == os.path.join(b, "data"), "the compiler's ROOT is the bundle's data/ (%s)" % vals.get("ROOT"))
     ok(vals.get("ROUNDTRIP") == "True", "MILL read and written byte for byte")
     ok(vals.get("CELLS", "0").isdigit() and int(vals.get("CELLS", "0")) > 100, "MILL lays out (%s cells)"
