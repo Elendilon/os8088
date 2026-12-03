@@ -67,7 +67,7 @@ limit 35
 music fairway
 
 start 16 18
-clock 10 14
+clock 10 14 frame chest
 target 30
 way 16 18
 way 18 20
