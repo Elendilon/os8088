@@ -290045,7 +290045,9 @@ refused on any other course (`view` is also the title's, 141.23.2):
   four with that route drawn (its picture's pixels in the pad's lane), the
   guest adding 4 once the route is TAKEN; a pad may be the visible end of
   one secret route. A pad only a secret route reaches is HIDDEN: its sign
-  has **5 poses**, 0 the bare picture and `1 + p` pose p.
+  has **5 poses**, 0 the bare picture and `1 + p` pose p (**9** with a WAY
+  ON, a secret route leaving it, 141.22.12: `5 + p` both drawn); its cell
+  is in the GRID though not in the picture (141.22.12).
 - **`icon N FILE SX SY [fps F]`**: pad N's ICON: FILE (under
   `apps/bonanza/courses/`, e.g. `icons/trial.bba`) is a `.bba` text pixmap
   (141.23.2's reader) holding FRAMES stacked top to bottom (a `# frames K`
@@ -290173,7 +290175,7 @@ in the tables is from the tables' start.
 | | |
 |---|---|
 | +0 | `npad`, `nroute`, `nsign` (bytes), 0 |
-| +4 | PADS, **10 bytes** each: +0 the course K, +1 the pad's sign (= its number), +2 the icon's sign (FFh none), +3 the page (bits 0 - 5), bit 7 HIDDEN (its sign's and icon's poses one more, 0 the bare picture), bit 6 the VISIBLE END of a secret route (its sign's poses 4 - 7 that route's), +4 `gx`, +6 `gy` (ground px, the cell's centre), +8 the icon's frames (0 none), +9 its interval in steps (`round(54.62 / fps)`, 0 none) |
+| +4 | PADS, **10 bytes** each: +0 the course K, +1 the pad's sign (= its number), +2 the icon's sign (FFh none), +3 the page (bits 0 - 5), bit 7 HIDDEN (its sign's and icon's poses one more, 0 the bare picture), bit 6 the VISIBLE END of a secret route (its sign's poses 4 - 7 that route's; both bits on a hidden pad with a WAY ON, its poses 5 - 8, 141.22.12), +4 `gx`, +6 `gy` (ground px, the cell's centre), +8 the icon's frames (0 none), +9 its interval in steps (`round(54.62 / fps)`, 0 none) |
 | then | ROUTES, 8 bytes each: +0 A, +1 B, +2 E, +3 flags (bit 0 secret), +4 the gate's sign (FFh: a secret route), +5 the first reveal group's sign (FFh none; the groups' signs are consecutive), +6 the offset of its POINTS (word) |
 | then | KEYS, 4 bytes a pad (Up, Down, Left, Right): the route taken, bit 7 set when the route is travelled B to A, FFh none |
 | then | POINTS, a route's: +0 the points' count, +1 the reveal groups' count (bytes), then (gx, gy, gz) words a point - ground px, and **whole px of height** (signed; the ball's `bz_gz` is that x 256) - A's cell first, B's last, then the reveal groups' distances (a word each, ground px along the route, strictly increasing: the guest reveals at most the next group a step) |
@@ -291435,10 +291437,10 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   **SIDE** (it reaches no end): the marble rolls back to KEEP and goes on by
   exit 0, so VAULT's own exit 0 opens nothing yet. The skip the owner's
   order asked for ("the treasury allowing a course skip") is the vault's
-  next step and needs a GUEST change first: a route LEAVING a hidden pad
-  (`route 12 6 exit 0 secret ...`) is refused today, since the hidden pad's
-  lane carries only its own reveal's poses and that route's difference at
-  the pad meets the first route's reveal lanes. `--selfcheck`'s item now
+  next step: a route LEAVING a hidden pad (`route 12 6 exit 0 secret ...`)
+  was refused, since the hidden pad's lane carried only its own reveal's
+  poses and that route's difference at the pad met the first route's
+  reveal lanes - **a WAY ON since 141.22.12**, which the map need not use. `--selfcheck`'s item now
   holds KEEP's exit 1 to the route to VAULT. `bbgame`'s pad count is 13 and
   `bbedit`'s pads with an exit free are 4, 7 and 12.
 - **The art**, all written by `docs/plans/bonanza-courses/pathway/gen.py
@@ -291502,6 +291504,112 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   (141.54.6), which did not change. `bbedit` and `bbgame` (host) had the
   shipped map's pad count and cells written in them and were edited: 12
   pads, the author's pad placed at (7, 6) from pad 7.
+
+#### 141.22.12 A hidden pad: its floor in the grid, and a WAY ON from it (2026-12-03)
+
+Two things TREASURE VAULT (141.22.11's amendment: pad 12, the shipped map's
+first HIDDEN pad) found about a hidden pad.
+
+**Its floor is in the GRID (a fix; the owner's report, on VGA: "when the
+player exits the Vault, the ball is drawn below the pad").** A pathway's
+play that BEGINS with the marble at rest - coming back from a pad's course
+(a finish its route does not roll on from, a timeout, an abandoned course),
+and a game loaded or begun resting there - puts it on the slot's pad with
+`bz_pwinit`'s `bz_placeat` (141.22.4.2's *As built*): the pad's cell centre,
+GROUNDED on the GRID's floor there (`bz_h4`, `bz_setz`). A hidden pad's cell
+is drawn by its route's reveal, so `path_prepare` kept it out of the
+picture's tiles - and with them out of the grid, which `build_cells` makes
+from the same tiles. The grid there read the NEAR void (141.10.4.3), whose
+height is its KILL height, 3 units under the lowest floor within two cells:
+the marble rested 24 px (3 units) below the pad's top. Rolling ONTO the pad
+was right, which is why only a return showed it: the follower's height is
+the route POINTS' (141.22.4.2), not the grid's. **No card is spared**:
+`bz_placeat` and `bz_derive` are the physics', the screen position `bz_by`
+they give is every card's, and VGA's own ball copies (`bz_vb*`, bzvga) and
+the CGA's and Hercules' sprites are all drawn at it. The pathway's visible
+pads were never touched by it, and the shipped map had no hidden pad before
+the Vault; the TEST map's (141.54.6, pad 6) had it all along.
+
+*The cure* is the tool's: **`path_prepare` lays a hidden pad's cell into the
+GRID** (`cells`, after the reach and before the grid's shape is taken) as
+the flat floor of the route material its way in lays there - **and not into
+the picture**, so no pixel, block or lane changes. **The tool proves it**
+(refusing the build): every pad's cell is a flat FLOOR in the grid at the
+height of its routes' points, `z0` the pad's height - the proof that would
+have caught this; `--selfcheck`'s `path` section holds it on the shipped
+map and the test map, its red arm (`_hack nohidfloor`, the cell left out)
+refused. Nothing reads the pathway's grid but `bz_placeat`: no physics runs
+there (141.22.4.2) and the part carries no occluders (141.31). **No guest
+byte**; the part grows by at most a few grid bytes (the grid's shape may
+take in the cell's row).
+
+**A WAY ON from a hidden pad (a capability; the Vault need not use it).**
+141.22.11's amendment found the skip the owner's order asks for refused: a
+route leaving a hidden pad met its way in's reveal lanes at the pad. The
+contract:
+
+- **The statement** is a secret route as ever, its A the hidden pad H:
+  `route H C exit E secret path ...` - H's **WAY ON**; the secret route
+  whose B is H is its **WAY IN**. A hidden pad is the B of exactly one route
+  (its way in) and the A of at most one more (its way on); refused
+  otherwise, naming this section. The way on is `secret` (a route leaving H
+  that is not would make H a visible pad, 141.22.2's rule, unchanged), its
+  B a **VISIBLE** pad (refused: a hidden B), and **its E any exit H's course
+  has, hidden or not** - the pad is itself the secret (141.22.2's "a secret
+  route's E a HIDDEN exit" holds for every other secret route). C is then
+  the visible end of the way on (poses 4 - 7, 141.22.2: one secret route a
+  visible end, unchanged).
+- **Drawn**: the way on's picture is rendered OVER its way in's (H, its
+  icon, its title and the way in all drawn, as the way on can only be taken
+  after it), and its difference is taken against that picture. The blocks
+  of it inside **H's pad lane**, and the blocks where it MEETS the way in's
+  own difference (the two routes' floors share blocks at H's cell), are
+  **H's sign's**: H's sign gains poses **5 - 8**, pad pose p with the way in
+  AND the way on drawn (0 the bare picture, 1 - 4 the way in drawn, as
+  before); a met block outside the pad lane is a further lane of H's sign
+  (cut by `cover_blocks`, `LANE_WMAX` x `LANE_HMAX`), so the way in's reveal
+  lanes never hold it. Its other blocks are the way on's REVEAL groups
+  (141.22.2, unchanged). Refused: the way on's difference in H's ICON lanes
+  or in any other lane (a gate, an icon, a lives digit), as for any secret
+  route.
+- **The tables** (141.22.3): H's PAD +3 has bit 7 (HIDDEN) **and** bit 6
+  (the end of a secret route drawn by its sign's poses + 4); until now the
+  two together were refused by `read_path_tables`.
+- **The guest**: `bz_ppad1` takes a hidden pad shown (a secret route at it
+  TAKEN) to pose 1 + p, and **+ 4 more when two are taken** - its way in
+  and its way on; a visible end + 4 when one is (unchanged). `bz_psecr`
+  COUNTS the taken secret routes at the pad (CH) where it answered only
+  whether there was one. A way on rolls, reveals and is posed at both its
+  ends exactly as any secret route (141.22.4.4): opened by H's course's
+  exit E (no gate, so it rolls at once), its reveal groups as `s` passes
+  each, `bz_pnset` of both ends on arriving. The save is unchanged (a route
+  of the map's). EXPLORE travels it once its exit has opened it, as any
+  secret route.
+- **The proofs** (141.22.2): the way on's verdict is **ON** (from a hidden
+  pad: a SHORTCUT or SIDE question is its way in's). The way in's, when H
+  has a way on: a **SHORTCUT** when it reaches the end in fewer pads than
+  the open way, as before, else **THROUGH** (the hidden course played in
+  the open way's place, with both counts printed) - 141.22.11's "the
+  treasury allowing a course skip" is KEEP -> VAULT -> PLAY, three pads to
+  the end where the open way, KEEP -> MOON -> PLAY, also takes three.
+  `--selfcheck`'s `path` section compiles the test map with a way on added
+  from its hidden pad 6 and holds the poses, bits and verdicts; it refuses a
+  way on to a hidden pad and a second way on.
+- **What it costs** (MEASURED 2026-12-03): **4 guest bytes** - `bz_ppad1`
+  +4 (it now keeps CX: +2; the `dec ch` / `jz` where a `jmp short` was: +2),
+  `bz_psecr` +-0 (the count where the early exit was) - the same code in
+  both builds: APP_MAX_SIZE's spare **420 -> 416** in the shipped build, and
+  **375 -> 371** in the `BZDEV=1` build (its own `--dev` art; it was 395
+  before the Vault's merge). The grid fix: **no guest byte and no
+  part byte** - the shipped pathway's part is 35,146 bytes in RAM before
+  and after (the Vault's cell and the near void the fix adds round it are
+  inside the grid's shape already). A map with a way on pays for its reveal
+  lanes as any secret route and for the hidden pad's four more poses and
+  met lane: the test map's way on (`--selfcheck`'s, 16 reveal groups along
+  a long road) 20,586 -> 21,904 bytes in RAM, 22 -> 38 signs. A map without
+  one pays nothing. *Seen* (one boot, MartyPC `os8088_xt_vga`): a game
+  saved resting on the Vault's pad loads with the marble ON the pad
+  (`bz_gz` 0, where the near void's height put it 3 units under).
 
 ### 141.23 The title screen
 
