@@ -311895,6 +311895,8 @@ wrote only the first two words.
   folded into one step (`merge_since`), the background with them.
 - **The picture shows it**: `bbedjob.palette` (the picture, the Kit tab, the art drag) gives colour 0 the byte's
   ground instead of black. The Hercules picture is untouched (141.16.6).
+  **Test Roll too** (the owner, 2026-12-03: it showed black): `bbplay.palette` is the picture job's
+  `bbedjob.palette`, not a copy of it, so its frames take the course's ground as the Iso view does.
 
 **Checked by** `tests/unit/t_bbedit.py` item 26's `_ground_case` (palette 0 dim and Background 9 write
 `palette 0 dim ground 9`, byte 09h, colour 0 light blue, read back, one undo restores the text; a red arm with the
