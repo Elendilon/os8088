@@ -6,7 +6,8 @@ shipped build's own pieces (`make bbgamebin`: the pieces and their map, no varia
     (the course compile through the cache, the pieces the build's, os88pkg as the Makefile runs it), and its
     --disk --size 360 is build/bonanza360.img byte for byte when `make bonanzadisk` has made that;
  2. TWO ADDED COURSES: XTRA and XTRB (FIRST's and HOP's text under other NAMEs and titles) composed after the
-    shipped ones - os88pkg validated it, its course table names them in rows 12 and 13, its counts byte says 14,
+    shipped ones - os88pkg validated it, its course table names them in the two rows after the shipped courses,
+    its counts byte two more,
     and it is byte for byte the package `make BUILD=... BZ_COURSES="<shipped> XTRA XTRB"` assembles with nasm
     (the tables and counts written at the map's places are all that nasm would have changed);
  3. --pad0 XTRA: XTRA takes pad 0's course's K (ROLL's, 6), ROLL goes last, the pathway's pad 0 names
@@ -14,12 +15,12 @@ shipped build's own pieces (`make bbgamebin`: the pieces and their map, no varia
  4. REFUSALS: an inc that needs a larger BZ_PROPMAX is refused naming the lanes, a pathway past BZ_PAD_MAX pads
     is refused naming it, a course part row of a form the shipped rows lack is refused, a course NAME that is
     the game's own symbol (TITLE) is refused, a TEST course is refused, more than BZ_CRS_MAX courses are refused;
- 5. A BIGGER MAP: the shipped pathway with XTRA on a THIRTEENTH pad (`# builder-course:`, the pad, route and icon
-    bbedmap.place_course writes) composed with --path - 13 pads where the shipped map has 12 -
+ 5. A BIGGER MAP: the shipped pathway with XTRA on ONE PAD MORE (`# builder-course:`, the pad, route and icon
+    bbedmap.place_course writes, numbered after the shipped map's pads as it numbers them) composed with --path -
     os88pkg validated it, its course table names XTRA, and it is byte for byte the package
     `make BZ_COURSES=... BZ_PATH=...` assembles with nasm; RED: the same game with BZ_CRS_COUNTS left as the
-    shipped one's (the save's pad guard at 12 where the map has 13) is not nasm's build;
- 6. A BIGGER MAP, NO ADDED COURSE: FIRST on a thirteenth pad as well (no `# builder-course:`) composes, byte for byte
+    shipped one's (the save's pad guard one pad short) is not nasm's build;
+ 6. A BIGGER MAP, NO ADDED COURSE: FIRST on one pad more as well (no `# builder-course:`) composes, byte for byte
     nasm's build of the shipped list and that pathway.
 
 The nasm builds (2, 3, 5, 6) seed their art from the composition's compile (make -o .bz-crs), so they assemble
@@ -145,47 +146,55 @@ with tempfile.TemporaryDirectory() as t:
                            capture_output=True, text=True)
         ok(r.returncode == 0 and os.path.getsize(img) == 368640, "the 360 KB floppy verifies")
 
-        # 5. a bigger map: XTRA on a thirteenth pad of the author's pathway (pad 12, off pad 7: the shipped map has 12)
+        # 5. a bigger map: XTRA on one pad more of the author's pathway (pad NP, off pad 7), NP the shipped map's
+        # pads, counted off path.bbc (13 since TREASURE VAULT's hidden pad 12, SPEC.md 141.22.11 - a literal 12
+        # here collided with it: "the pads are numbered [0, ..., 12, 12]")
+        ptext = open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
+        np_ = len(G.re.findall(r"^pad\s+\d+\s", ptext, G.re.M))
         pd = os.path.join(t, "map")
         os.makedirs(pd)
         shutil.copyfile(xt, os.path.join(pd, "xtra.bbc"))
         pth = os.path.join(pd, "path.bbc")
         with open(pth, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "# builder-course: xtra.bbc\npad 12 XTRA 7 6\nroute 7 12 exit 0  path 3,10 7,6\n"
-                    "icon 12 icons/first32x24.bba 0 64\n")
+                    + "# builder-course: xtra.bbc\npad %d XTRA 7 6\nroute 7 %d exit 0  path 3,10 7,6\n"
+                    "icon %d icons/first32x24.bba 0 64\n" % (np_, np_, np_))
         o5, w5 = os.path.join(t, "map.o88"), os.path.join(t, "w5")
         G.compose(o5, [], pathway=pth, work=w5, log=log)
         inc5 = open(os.path.join(w5, "art", "bzcourse.inc")).read()
-        ok("BZ_PATH_NPAD    equ 13" in inc5 and counts(o5) == (n + 1, n + 1, 13)
+        ok("BZ_PATH_NPAD    equ %d" % (np_ + 1) in inc5 and counts(o5) == (n + 1, n + 1, np_ + 1)
            and names_row(o5, len(ship)) == b"XTRA\0\0",
-           "a thirteenth pad: composed with --path, its counts say 13 pads, its course table names XTRA")
+           "one pad more (pad %d): composed with --path, its counts say %d pads, its course table names XTRA"
+           % (np_, np_ + 1))
         n5 = nasm_build(tree, [os.path.relpath(p, ROOT) for p in ship] + [os.path.join(pd, "xtra.bbc")],
                         os.path.join(w5, "art"), path=pth)
         ok(n5 is not None and rb(n5) == rb(o5), "the bigger map composed is the nasm build of that list and pathway "
            "byte for byte (%d bytes)" % os.path.getsize(o5))
         o6 = os.path.join(t, "red.o88")
         G.compose(o6, [], pathway=pth, work=os.path.join(t, "w6"), log=log, _skip=("BZ_CRS_COUNTS",))
-        ok(n5 is not None and rb(o6) != rb(n5) and counts(o6) == (n, n, 12),
-           "RED: the shipped counts left in (the save's pad guard at 12) are not nasm's build")
+        ok(n5 is not None and rb(o6) != rb(n5) and counts(o6) == (n, n, np_),
+           "RED: the shipped counts left in (the save's pad guard at %d) are not nasm's build" % np_)
 
-        # 6. a bigger map and no added course: FIRST on a thirteenth pad as well
+        # 6. a bigger map and no added course: FIRST on one pad more as well
         p0 = os.path.join(pd, "path0.bbc")
         with open(p0, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "pad 12 FIRST 7 6\nroute 7 12 exit 0  path 3,10 7,6\nicon 12 icons/first32x24.bba 0 64\n")
+                    + "pad %d FIRST 7 6\nroute 7 %d exit 0  path 3,10 7,6\nicon %d icons/first32x24.bba 0 64\n"
+                    % (np_, np_, np_))
         o7, w7 = os.path.join(t, "map0.o88"), os.path.join(t, "w7")
         G.compose(o7, [], pathway=p0, work=w7, log=log)
         n7 = nasm_build(tree, [os.path.relpath(p, ROOT) for p in ship], os.path.join(w7, "art"), path=p0)
-        ok(n7 is not None and rb(n7) == rb(o7) and counts(o7) == (n, n, 13),
-           "no added course, FIRST on a thirteenth pad too: the nasm build of the shipped list and that pathway byte "
+        ok(n7 is not None and rb(n7) == rb(o7) and counts(o7) == (n, n, np_ + 1),
+           "no added course, FIRST on one pad more too: the nasm build of the shipped list and that pathway byte "
            "for byte (%d bytes)" % os.path.getsize(o7))
     finally:
         shutil.rmtree(tree, ignore_errors=True)
 
     # 4. refusals
     inc = open(os.path.join(G.BIN, "bzcourse.inc")).read()
-    big = inc.replace("BZ_PROPMAX      equ 50", "BZ_PROPMAX      equ 52", 1)
+    big = G.re.sub(r"^(BZ_PROPMAX\s+equ\s+)(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 2), inc, count=1,
+                   flags=G.re.M)        # (the build's BZ_PROPMAX + 2, never a literal: 50 until TREASURE VAULT's 58)
+    assert big != inc, "bzcourse.inc has no BZ_PROPMAX line"
     many = G.re.sub(r"^(BZ_PATH_NPAD\s+equ\s+)\d+", lambda m: m.group(1) + "24", inc, count=1, flags=G.re.M)
     arena = G.re.sub(r"(OS88_PART OP_ASSET, OP_LAZY \| OP_COMP)(   ; RESERVED)", r"\1 | OP_ARENA\2", inc, count=1)
     for what, txt, want in (("a pathway of 24 pads", many, "BZ_PAD_MAX"), ("a larger BZ_PROPMAX", big, "LANES"),
