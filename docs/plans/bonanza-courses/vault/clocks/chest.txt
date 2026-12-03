@@ -1,0 +1,5 @@
+chest: chest
+blocks 227; occluder masks 54 (of 256), records 272
+one part, 16139 bytes in RAM (48885 under 65,024)
+on disk: LZ4 4108, LZB 3353
+the longest wholly-hidden run behind each clock (bound 16 gu): 14

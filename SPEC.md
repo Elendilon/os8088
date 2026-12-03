@@ -288333,6 +288333,21 @@ in most blocks it crosses; as paint it cuts none (MEASURED below).
   MEASURED on CASTLE against the default frame (no song, no art): blocks 943
   -> 959, masks 178 -> **179**, RAM +338, LZ4 +660; the runs 0, 25, 0, 0
   (the 25 is the course's own warning: 26 under the default frame).
+- **TREASURE VAULT's `chest`** (`_clock_chest`, 2026-12-03; the study and
+  its two other concepts are `docs/plans/bonanza-courses/vault/CLOCKS.md`;
+  in palette 0's inks by index under `ground 15`, so the tool's black is
+  that course's BRIGHT WHITE on the CGA, its magenta red and its white the
+  gold): a treasure chest with its lid thrown back, the digits on the lid's
+  red VELVET lining (no window) inside a gold rim, gold studs quilting the
+  rest; the mouth heaped with gold coins, an emerald and a ruby among them;
+  the box red lacquer with gold straps, a band and a lock plate, its right
+  side receding. The lid, the box and the heap are the face; the shadow,
+  four spilled coins and two glints are paint. One variant: the course has
+  one clock, at (10, 14). The digits keep the default ink, which is white on
+  the red velvet on the CGA and black on the grey on the Hercules. MEASURED
+  on VAULT against the default frame (its song, no art): blocks 231 ->
+  **227**, masks 57 -> **54**, RAM **-102**, LZ4 +288; the run 2 -> 14
+  (under the bound of 16).
 
 No shipped course names one: the eight default-build courses, the pathway
 and the title compile to the same bytes under the tool before and after
@@ -289689,6 +289704,7 @@ BZ_NCRS`), so a course added by the other waves moves them and nothing else:
 | `BZM11.BIN` | *Lodestone Gorge* (G dorian, 109, `groove 10 5`, a bar a pattern; 2026-11-25): LODESTONE GORGE's own, by its `music lodestone`. A work song: every bar starts on one low G (the hammer, in the lead, so the speaker plays it) and its last short 16th drops back onto the next; a lift into G major for the last eight bars, whose final G is held 90 sub-ticks, the hover's 1.6 s. The loop 24 bars, 52.7 s, after a 3-bar intro | 1,092 | |
 | `BZM12.BIN` | *Clockwork Keep* (D major, a gavotte at 102.4, `groove 4`, `unit 32`, two bars a pattern; the SECOND song for the course, 2026-11-25, the first having been heard as "almost out of tune"): CLOCKWORK KEEP's own, by its `music clockwork`. Its motif is two knocks at a door, each answered by the same note lower down (on the speaker the bass in the lead's rest); glockenspiel runs with the bass's answer behind them for the machines, a music box over a pedal for the treasury, an organ fanfare for the throne. One scale in every part (no accidental; the minor section is B minor with A natural) and only the bank's patches MEASURED true on the tool's OPL2 - harp, glockenspiel, music box, organ, pedal - `pluckbass`, `bass`, `lute` and `stab` reading 4 - 34 cents flat as they decay; every bass note the speaker can reach is D3 or above, where its whole-Hz tones are under 3 cents out (up to 11 in the octave below). MEASURED on the renders: worst sustained note +2.3 cents on the speaker, +2.1 on the AdLib (KEEP.md section 16). The loop 24 bars, 3,072 sub-ticks, 56.3 s, after a 2-bar intro; not yet heard | 1,601 | |
 | `BZM13.BIN` | *Castle Climb* (D aeolian, 136.5, `groove 6`, a bar a pattern; 2026-11-25): CASTLE CLIMB's own (CASTL, the owner's course), by its `music castleclimb`; in `bbmusic.NON_COURSE`. A climb with a slip in it: two notes up to the wall (A C into D, the song's door and the loop's), four steps up in a herald's dotted rhythm, a step back, and the sixth leaning on the fifth. A the assault on the organ over a stamping pedal; B the terraces in F on the glockenspiel, even 8ths zig-zagging up by thirds over a walking bass; C the see-saw on the harp, no beat and no chord - three notes up, and the bass answers with them coming down (on the speaker the bass in the lead's rest), tipping twice a bar, then a snare roll under one held note for the tube; D the keep, the motif an octave up over the full organ, then squeezed into one bar, and the top D held three beats. One scale in every part (no accidental; the cadence is C to Dm) and only patches MEASURED true on the tool's OPL2 - organ, pedal, harp, glockenspiel; every bass note the speaker can reach is D3 or above. MEASURED on the renders: worst sustained note +2.4 cents on the speaker, +2.1 on the AdLib. The loop 32 bars, 3,072 sub-ticks, 56.2 s, after a 1-bar intro; not yet heard | 1,333 | |
+| `BZM14.BIN` | *Treasure Vault* (C lydian - G major's seven notes with C for the tonic - in 4/4 at 91, `groove 9`, a bar a pattern; 2026-12-03): TREASURE VAULT's own (VAULT, the owner's hidden course behind Clockwork Keep's treasury), by its `music vault`; in `bbmusic.NON_COURSE`. A secret room that glitters: the harmony is the lydian's one move, C to D over a held C and back, and the motif climbs the C chord and leans on the raised fourth (`e8 g8 >c4 e4. d8 | d4 f+4 a4. f+8`). The intro a harp glissando up the C chord, the lid lifting; A the hoard on the music box, hushed, over the harp's bass rolling each chord in 8ths, hanging on D the first time and coming home to an open G the second; B the glitter on the glockenspiel over the organ, the same chords rolled up in 16ths, then falling like coins (Am, G), the lydian turn squeezed into one bar, and three notes up to C7. One scale in every part (no accidental; no two parts sound B - C or F+ - G for longer than a passing 8th) and only patches MEASURED true on the tool's OPL2 - music box, glockenspiel, harp, organ; every bass note the speaker can reach is C3 or above (in this scale C3 +2.5 cents, the rest under 2.3; it plays G3 - A4); the kick's blip D2 to B1 is in the key and the hat the chip's alone. MEASURED on the renders (the first pass and the loop again): worst sustained note +2.5 cents on the speaker (C4; 114 tones, the WAV agreeing with the divisor's arithmetic), +2.1 on the AdLib (E6; 504 notes, each on its own voice's render). The loop 16 bars, 2,304 sub-ticks, 42.2 s, after a 1-bar intro (one pass 44.8 s, so the course's 35 s never hears it come round); not yet heard | 912 | |
 
 **A part a song**, so only the song playing is in memory: at most the sound
 part and one song, **2,071 bytes**, in two claims - on the desktop the title's,
@@ -290623,7 +290639,8 @@ is good."*, replays *"keep it as is"*). **`BZS5`**, still one sector:
 
   A slot is +0 - +19 as `BZS4`'s, +20 the pathway's version, +22 the
   exits found (a word a pad, +22 - +67) and +68 the game's best a pad (+68
-  - +113).
+  - +113). (141.55 adds THE LIVES GIVEN after the three slots, 6 bytes a
+  slot since 141.55.7: 506 bytes.)
 - **The hostile rules are `BZS4`'s**, with a pad in place of a course K
   (a pad's words past the pathway's pads must be zero) and a slot of
   another pathway version emptied.
@@ -291334,12 +291351,13 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   | 3 | MILL | (25, 18) | 1 | route 4: KITE's exit 0 |
   | 4 | PEAK | (15, 10), 2 units | 2 | route 10: MILL's exit 0 |
   | 5 | MOON | (11, 13) | 2 | route 7: KEEP's exit 0 |
-  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0; route 11: **KEEP's exit 1, `secret`** |
+  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0 (and until 2026-12-03 route 11, KEEP's exit 1, `secret`: it leads to VAULT now) |
   | 7 | FIRST | (3, 10) | 2 | route 9: PLAY's exit 0 |
   | 8 | KITE | (33, 26) | 0 | route 2: DOWN's exit 0 |
   | 9 | LODE | (28, 30) | 0 | route 3: DOWN's exit 1 |
   | 10 | KEEP | (17, 19) | 1 | route 6: CASTL's exit 0 |
   | 11 | CASTL | (22, 24) | 1 | route 5: LODE's exit 0 |
+  | 12 | VAULT | (13, 19) | 1, **hidden** | route 11: **KEEP's exit 1, `secret`** (2026-12-03; until then route 11 was KEEP's exit 1 to PLAY) |
 
   Pads 0 - 7 play the courses they played and the new courses are pads 8 -
   11; KITE stands on the cell MILL's pad had and LODE on MOON's. **Every
@@ -291363,6 +291381,21 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   `--selfcheck`'s `path` item that said "the shipped map has no secret
   route" now says what its secret routes are: each opened by a hidden
   exit, each with a verdict, KEEP's exit 1 a SHORTCUT.
+  *Amended 2026-12-03 (TREASURE VAULT, `vault.bbc`, `VAULT`, the owner's
+  own, course K 12; a PROTOTYPE place, as everything past page 0 is):* the
+  treasury no longer skips to PLAY. KEEP's exit 1 opens `route 10 12 exit 1
+  secret path 17,19 13,19` to **pad 12, VAULT, at (13, 19), page 1, HIDDEN**
+  (141.22.2: a pad only a secret route reaches; its sign 5 poses, its icon
+  and title in that route's reveal). By the tool's verdict the route is a
+  **SIDE** (it reaches no end): the marble rolls back to KEEP and goes on by
+  exit 0, so VAULT's own exit 0 opens nothing yet. The skip the owner's
+  order asked for ("the treasury allowing a course skip") is the vault's
+  next step and needs a GUEST change first: a route LEAVING a hidden pad
+  (`route 12 6 exit 0 secret ...`) is refused today, since the hidden pad's
+  lane carries only its own reveal's poses and that route's difference at
+  the pad meets the first route's reveal lanes. `--selfcheck`'s item now
+  holds KEEP's exit 1 to the route to VAULT. `bbgame`'s pad count is 13 and
+  `bbedit`'s pads with an exit free are 4, 7 and 12.
 - **The art**, all written by `docs/plans/bonanza-courses/pathway/gen.py
   --ship` (`--check`: the committed files are what it writes): four icons
   of 32 x 24 and 6 frames (`icons/kite32x24.bba`, `lode32x24.bba`,
@@ -307914,7 +307947,7 @@ so a pickup can be part of a course's main design and not only a shortcut.
 |---|---|---|
 | where the life lives | **a family of its own, LIFE** (ID 16, kind 27 = `FAM_K0 + 11`, home `resident`, `apps/bonanza/fam/life.asm`, `bbcourse.LifeFamily`) - not PICKUPS' fourth kind | a family part's kinds are ONE RUN (141.25.6.2's +9, +10). PICKUPS' run is 19 - 21 and 22 is the windmill's, so a fourth kind means moving the run - and the run's kinds are in `BZ_BOKT` (141.16.4.1.1, the boost's flat props), which `BZ_PHYSV` hashes: every demo re-recorded and **every player's bests and saved replays thrown away** for a renumbering. Measured: moving the run to 27 - 30 moved `BZ_PHYSV` from EDh to FAh |
 | a boost floor? | **no** - a ball landing on a heart's cell does not boost | adding `life` to `BOOST_FLOOR_NAMES` moves `BZ_PHYSV` the same way. The heart is taken on that contact anyway, so the cell is a floor the ball is leaving |
-| "once, ever" | **once a GAME** (`once`): taken, the heart is never shown again on that pad's course for the rest of that slot's game; a NEW game (5 lives, pad 0) has it again | the save is a game per slot (141.22.5); "ever" across new games would leave a second player with no heart at all. One bit a PAD, kept in the slot's game |
+| "once, ever" | **once a GAME** (`once`): taken, the heart is never shown again on that pad's course for the rest of that slot's game; a NEW game (5 lives, pad 0) has it again | the save is a game per slot (141.22.5); "ever" across new games would leave a second player with no heart at all. One bit a `once` HEART, kept in the slot's game (141.55.7: until 2026-12-03 one bit a pad, so a course held one) |
 | farmable | **the default**: no `once`, the heart is ATTEMPT class - back at every ENTRY to the course (and at a RETRY), as the hourglass is | the owner's "a later course may purposely add a farmable life" |
 | where it shows | **only in a game's course** (`bz_lfx` bit 0): hidden (pose 0, no take) in EXPLORE, a free play, a replay, a demo, the benchmark | EXPLORE costs no life, so it gives none; a replay or a demo must never change a game's lives. Hidden is the hourglass's rule with no limit (141.25.19) |
 | the cap | **`BZ_LVMAX` = 9** lives (the face's one digit, `bz_l1`); a heart at 9 is still taken (its cue plays) and gives nothing | the slot's check (`bz_dslots`) now refuses lives over 9, not over `BZ_LIVES` |
@@ -307931,34 +307964,45 @@ so a pickup can be part of a course's main design and not only a shortcut.
 The life's record: +18 zero, +19 `PU_ONCE` (4) or zero, the class ATTEMPT;
 the timed two's +19 may now carry `PU_RESPAWN` (2) beside `PU_OVERWRITE` (1).
 Refused (`--selfcheck` item 2): `respawn` on an hourglass, `for` on a life,
-`once` on a speed, and **a second `once` life on one course** (the game keeps
-one bit a pad). The heart's icon is pose 1 of an `icon` lane like the other
+`once` on a speed. A course may hold **any number of `once` lives up to the
+game's pool** (141.55.7): its +18 is the heart's INDEX among the course's
+`once` lives, 0 - n-1 in source order (a non-`once` life's +18 stays zero);
+past the pool the course is refused, and so is a MAP whose pads' courses
+hold more than the pool between them. The heart's icon is pose 1 of an `icon` lane like the other
 pickups', a 7 x 8 magenta heart with a white glint, black outlined
 (`PU_ICONS`). A course naming `life` and placing none is refused, as for
 every family.
 
 #### 141.55.3 The engine and the save
 
-- **`bz_lfx`** (a byte): bit 0 a game's course is playing, bit 1 its pad's
-  `once` heart has been given this game. `bz_grounds` sets it at `.crs`
-  before every game course's play (`bz_lfset`: 0 in EXPLORE; else 1, and 3
-  when the pad's bit is in `bz_nlife`) - a resumed course (`bz_rsm`) keeps
-  its own - and at the play's end (`.ntw`) folds bit 1 into `bz_nlife` for
-  `bz_ppad` and clears it, so no other play ever sees it set; giving up a
+- **`bz_lfx`** (a byte): 0 no life may be taken; else a game's course is
+  playing and `bz_lfx` - 1 is its pad's BASE in the game's pool (141.55.7).
+  `bz_grounds` sets it at `.crs` before every game course's play
+  (`bz_lfset`: 0 in EXPLORE; else `BZ_PAD_LIFE`'s byte for `bz_ppad`, plus
+  1) - a resumed course (`bz_rsm`) keeps its own - and clears it at the
+  play's end (`.ntl`), so no other play ever sees it set; giving up a
   suspended course (`bz_unsusp`) clears it too.
-- **`bz_nlife`** (a dword, a bit a pad) travels with the slot's game like
-  `bz_nopen` - `bz_gload` and `bz_gstorl` copy it, `bz_gnew` zeroes it.
-- **BONANZA.DAT** (141.22.5.1) grows by **THE LIVES GIVEN**, a dword a slot
-  after the three slots: `BZD_FILE` 500 bytes (still under one sector, so
-  `od_write`'s in-place arm still holds). A file of the old 488 bytes
-  (`BZD_FILE0`) is read with the table zero, so nobody's saves or bests are
-  lost; an emptied slot (`bz_dslots`' `.bad`, `bz_dslz`) empties its dword,
-  and `bz_dsave`'s merge carries the slot played's dword with its slot.
-  The lives check is `BZ_LVMAX`.
+- **`bz_nlife`** (`BZ_LF_ONCE` / 8 = 6 bytes, a bit a `once` heart of the
+  game, 141.55.7) travels with the slot's game like `bz_nopen` - `bz_gload`
+  and `bz_gstorl` copy it, `bz_gnew` zeroes it. The PART sets a heart's bit
+  when it is taken, so a RETRY's entry write (`bz_gstorl`) and the bracket's
+  end both file it, and a suspended course given up is the disk's game again
+  (`bz_gslot` reads the slot back).
+- **BONANZA.DAT** (141.22.5.1) grows by **THE LIVES GIVEN**, 6 bytes a slot
+  after the three slots: `BZD_FILE` 506 bytes (still under one sector, so
+  `od_write`'s in-place arm still holds). A file of 488 to 505 bytes - the
+  layout before the table (`BZD_FILE0`) and the 500-byte one of 141.55's
+  first form, a bit a PAD - is read with the table zero, so nobody's saves
+  or bests are lost (an old game in progress shows its taken `once` hearts
+  again: the old bits name pads, not hearts); an emptied slot (`bz_dslots`'
+  `.bad`, `bz_dslz`) empties its 6 bytes, and `bz_dsave`'s merge carries the
+  slot played's with its slot. The lives check is `BZ_LVMAX`.
 - **The life's taking** is the part's: COLLECTED set, lane marked, `bz_nfev`
   counted (the PICKUP sound - no new sound event: the 16-bit counter mask is
   full, 141.25.19), `bz_lives` raised to `BZ_LVMAX` at most, a `once` one's
-  `bz_lfx` bit 1, and the rise (its slot's byte +0) begun. A life gained in a
+  bit in `bz_nlife` set (bit `bz_lfx` - 1 + its +18), and the rise (its
+  slot's byte +0) begun. HIDDEN is `bz_lfx` 0, or a `once` heart whose bit
+  is set. A life gained in a
   course that then times out is still the game's: the timeout's life is taken
   from the raised count. The disk's copy is the entry's (141.19.6), so a
   machine switched off mid-course loses the life it gained, as it loses the
@@ -308006,13 +308050,56 @@ PLAYGROUND (pad 6) names `life`; its pickups yard has `prop speed 5 14 for 3
 respawn` and `prop life 3 15 once`. `bonanzaphys`'s PICKUPS scenario
 (`tests/bonanza_phys.py`, the unicorn half) plays it with `bz_lfx` 1 and 5
 lives written before `bz_pinit`: after the old marks, the life taken (6 lives,
-`bz_lfx` 3, the rise's cue bit 2), a RETURN, and the ball back in its cell and
-held 30 steps - not taken again; the speed wears off and comes back each time.
-`bz_lfx` and `bz_lives` join the working values compared every step. Its
-MartyPC replay plays the same keys as a REPLAY, where the heart is hidden
-(`pickup_ok(life=False)`). `bonanzagame`'s second reading of the save
-(`tests/bonanza_game.py`) has the 500-byte file, the 488-byte one read with
-its table zero, an emptied slot's dword and the cap of 9.
+its bit 0 in `bz_nlife` since 141.55.7, the rise's cue bit 2), a RETURN, and
+the ball back in its cell and held 30 steps - not taken again; the speed wears
+off and comes back each time. `bz_lfx`, `bz_lives` and `bz_nlife` join the
+working values compared every step. Its MartyPC replay plays the same keys as
+a REPLAY, where the heart is hidden (`pickup_ok(life=False)`).
+`bonanzagame`'s second reading of the save (`tests/bonanza_game.py`) has the
+506-byte file, the 488- and 500-byte ones read with their table zero, an
+emptied slot's 6 bytes and the cap of 9. `--selfcheck`'s `w9` section item
+3 is 141.55.7's: two `once` hearts and a farmable one on the model, the map's
+bound, and the red arm `_ONCE_SHARE` (every heart index 0, the old bit a pad).
+
+#### 141.55.7 Many `once` hearts a course (the owner, 2026-12-03)
+
+The owner: *"A life powerup, which can only be taken once per course, is
+limited to one (needs to not have this limit)."* The limit was the save's:
+one bit a PAD. Now each `once` heart is taken once a game **independently**:
+taking one leaves the course's others showing, and each, once taken, never
+shows again that game.
+
+- **The pool**: `BZ_LF_ONCE` = **48** bits a game (`bz_nlife`, 6 bytes; THE
+  LIVES GIVEN, 6 bytes a slot). 48 is what one sector leaves: 488 bytes
+  before the table and a file under 512, so 7 bytes a slot at most and 6 to
+  keep the file a whole number of words (`bz_dsave`'s `movsw`s). A bit a
+  heart a pad (23 pads x 7 bits) would not fit.
+- **The bit**: a pad's BASE plus the heart's INDEX. The compile numbers a
+  course's `once` lives 0 - n-1 (record +18); the map's emit writes
+  **`BZ_PAD_LIFE`**, a byte a pad (`BZ_PAD_MAX` of them, a capacity like
+  `BZ_PAD_EXITS`; `tools/bbgame.py` patches it), each pad's base = the
+  `once` lives of the pads before it. So the bound is the MAP's: the pads'
+  courses together hold at most 48, and a course alone at most 48; past
+  either the tool refuses with a sentence naming the count and the pool.
+  A course with one `once` life has the record it had (+18 0).
+- **Moving a course** to another pad, or changing a course's count, moves
+  later pads' bases: a game in progress may then show a taken heart again
+  or hide one not taken - the slot's other progress is kept, as an exit
+  found is masked rather than cleared (141.22.5.1). Raising the pathway's
+  `version` empties the slots as before.
+- **The part** (`fam/life.asm`): `lf_bit` reads +18 and +19 together;
+  `lf_nlb` the heart's byte and mask in `bz_nlife`; CONTACT sets it, HIDDEN
+  tests it. The rounds lost their fold (`.ntw`'s 16 bytes): the bit is
+  set at the take. `bbcourse.LifeFamily` is the model (`Physics.nlife`),
+  and `tools/bbplay.py`'s Test Roll (`bz_lfx` 1: base 0) shows every
+  heart.
+- **Cost** (MEASURED, against `93d34f0c6`): image + bss **+13 bytes** in
+  both the shipped and the BZDEV=1 build (433 -> 420 spare under
+  `APP_MAX_SIZE`; BZDEV=1 408 -> 395): the image +5 (`BZ_PAD_LIFE` 23,
+  `bz_lfset` -5, the fold -16, a third `movsw`/`stosw` in five places +5,
+  `bz_dlife`'s multiply -2, `.bad`'s 0), the bss +8 (`bz_nlife` +2,
+  `bz_dat` +6). The LIFE part 285 -> 320 bytes, its ceiling 18 -> 20
+  paragraphs; the resident bundle +32.
 
 ### 141.56 Past 1,024 blocks: the map's form 9 ROWNIBS, by need (the owner, 2026-11-21)
 

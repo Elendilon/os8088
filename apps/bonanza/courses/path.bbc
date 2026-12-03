@@ -12,8 +12,8 @@
 #   page 2 (top):     BOUNCE TRIAL'                         SUMMIT RUSH' (up a ramp)
 #                       ^ up                                   ^
 #                     PLAYGROUND' <-up-left- MOONLIT GREEN'    |
-#                       ^ SECRET (the treasury)   ^ up         | up the right-hand climb
-#   page 1 (middle):    +---<-up-left---- CLOCKWORK KEEP     WINDMILL LANE
+#                                                 ^ up         | up the right-hand climb
+#   page 1 (middle):  TREASURE VAULT <-SECRET- CLOCKWORK KEEP  WINDMILL LANE
 #                                           ^ up               ^
 #                                         CASTLE CLIMB         | up the right-hand climb
 #                                           ^ up               |
@@ -30,11 +30,13 @@
 # BZ_TESTCRS, SPEC.md 141.54, have none: the owner, 2026-11-19): SUMMIT RUSH (PEAK) ends the right-hand branch
 # after WINDMILL LANE as it did; MOONLIT GREEN (MOON), PLAYGROUND (PLAY) and the OLD First Roll (FIRST, labelled
 # "Bounce Trial" so no two pads read FIRST ROLL) follow CLOCKWORK KEEP's exit 0 (the throne) in the order they
-# had.  CLOCKWORK KEEP's HIDDEN exit 1 (the treasury) is the map's one SECRET route, a SHORTCUT: straight to
-# PLAYGROUND, SKIPPING MOONLIT GREEN.
+# had.  CLOCKWORK KEEP's HIDDEN exit 1 (the treasury) is the map's one SECRET route: since 2026-12-03 to TREASURE
+# VAULT (VAULT, pad 12), a HIDDEN pad just up-left of KEEP, a SIDE (the marble rolls back to KEEP to go on).  Until
+# then it was a SHORTCUT straight to PLAYGROUND, skipping MOONLIT GREEN; the vault's own way on (the skip) waits on a
+# route LEAVING a hidden pad, which the tool refuses today (SPEC.md 141.22.11).
 #
 # PAD NUMBERS: pads 0 - 7 play the courses they played (MILL is still pad 3, PEAK 4, MOON 5, PLAY 6, FIRST 7),
-# on other cells past pad 2; the new courses are pads 8 (KITE), 9 (LODE), 10 (KEEP) and 11 (CASTL).  A route's
+# on other cells past pad 2; the new courses are pads 8 (KITE), 9 (LODE), 10 (KEEP), 11 (CASTL) and 12 (VAULT).  A route's
 # number is its line's place below (the save's opened and taken bits, SPEC.md 141.22.5).  Every cell is 13
 # further along both axes than before 2026-11-25 (208 lines down the picture: room for page 2 above), which
 # moves nothing on page 0.
@@ -75,6 +77,8 @@ pad 8 KITE  33 26                           # Kite Hill, where Windmill Lane was
 pad 9 LODE  28 30                           # Lodestone Gorge, where Moonlit Green was
 pad 10 KEEP 17 19
 pad 11 CASTL 22 24                          # Castle Climb (page 1), where Playground was: before its castle
+pad 12 VAULT 13 19                          # Treasure Vault (2026-12-03, PROTOTYPE place): HIDDEN - a SIDE pad only
+                                            # the secret route from Clockwork Keep's treasury reaches
 
 # route A B exit E [secret] [gate WX WY] path WX,WY[,H] ...
 route 0 1 exit 0  path 34,41 37,38                  # First Roll -> Little Hop, right along the bottom road
@@ -90,8 +94,8 @@ route 5 6 exit 0  path 11,13 6,13
 route 6 7 exit 0  path 6,13 3,10
 route 3 4 exit 0  path 25,18 17,10 15,10,2          # Windmill Lane -> Summit Rush: up into page 2, then up-left UP A
                                                     # RAMP to the summit (2 units in one cell)
-route 10 6 exit 1 secret  path 17,19 12,19 6,13
-                                                    # Moonlit Green: a SHORTCUT, drawn only once it is taken
+route 10 12 exit 1 secret  path 17,19 13,19   # Clockwork Keep's treasury (exit 1) -> TREASURE VAULT: drawn only once
+                                                    # taken, and a SIDE (it reaches no end): back to KEEP to go on
 
 # icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX]: frame 0 the rest pose, the rest while the marble rests
 # here; a title on the map in place of the course's ("|" breaks a line), DX px off the icon's centre
@@ -107,6 +111,7 @@ icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
 icon 10 icons/keep32x24.bba          8 272  title "Clockwork|Keep"  tdx 8
 icon 11 icons/castl32x24.bba      -104 352
+icon 12 icons/vault32x24.bba     -152 288  title "Treasure|Vault"
 
 # the SCENERY: art FILE SX SY (SPEC.md 141.23.2), px from page 0's CGA window's top-left corner, painted over
 # the finished picture - so each piece stands in open sky, clear of every route, icon and title.  gen.py --ship

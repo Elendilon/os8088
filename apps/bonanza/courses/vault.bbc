@@ -1,0 +1,92 @@
+# Course 12 (VAULT): TREASURE VAULT, the HIDDEN course - the owner's own layout, drawn in the course builder
+# (2026-12-03).  Reached only by CLOCKWORK KEEP's treasury (its exit 1, `hidden`), the pathway's secret route;
+# a glass ball in a vault of tall pillars, four hearts in its middle.  Its pathway place is a PROTOTYPE, as
+# everything past page 0 is (path.bbc).
+floor rect 8 9 14 12 flat 4
+floor rect 14 10 16 13 flat 4
+floor rect 9 13 19 18 flat 4
+floor rect 13 18 19 19 flat 4
+floor rect 9 19 17 20 flat 4
+floor rect 10 20 17 21 flat 4
+goal rect 17 19 19 21 flat 4
+floor half right tile 8 19 flat 4
+floor half left tile 17 10 flat 8
+floor half right tile 9 20 flat 4
+floor half left tile 18 11 flat 8
+floor rect 9 12 13 13 ramp x 9 13 6 8
+floor rect 8 12 9 19 flat 6
+floor rect 9 18 13 19 ramp x 9 13 6 4
+wall tile 13 12 flat 4
+wall tile 16 12 flat 4
+floor rect 17 12 19 13 flat 8
+floor half right tile 17 11 flat 8
+floor half right tile 16 10 flat 8
+floor half left tile 16 9 flat 8
+floor half right tile 15 9 flat 8
+floor half left tile 15 8 flat 8
+floor half right tile 14 8 flat 8
+floor half left tile 14 7 flat 8
+floor rect 7 7 10 8 flat 9.5
+floor half left tile 14 9 flat 4
+floor rect 12 7 14 8 flat 8
+floor tile 6 7 flat 8
+floor tile 6 8 flat 6
+floor tile 7 8 flat 6.5
+wall tile 3 4 flat 15
+wall tile 3 6 flat 15
+wall tile 3 8 flat 15
+wall tile 3 10 flat 15
+wall tile 3 12 flat 15
+wall tile 3 14 flat 15
+wall tile 3 13 flat 16
+wall tile 3 11 flat 16
+wall tile 3 9 flat 16
+wall tile 3 7 flat 16
+wall tile 3 5 flat 16
+wall tile 5 4 flat 15
+wall tile 4 4 flat 16
+wall tile 7 4 flat 15
+wall tile 6 4 flat 16
+wall tile 9 4 flat 15
+wall tile 8 4 flat 16
+wall tile 11 4 flat 15
+wall tile 10 4 flat 16
+floor tile 7 12 flat 6
+floor tile 7 16 flat 4
+floor rect 7 14 8 16 flat 2
+course VAULT "Treasure Vault"
+width 64
+origin 288
+ball glass
+uses life archway pickups spring
+stop down
+palette 0 ground 15
+lock across
+medals 5 10
+limit 35
+music vault
+
+start 16 18
+clock 10 14 frame chest
+target 30
+way 16 18
+way 18 20
+prop life 12 16
+prop life 12 14
+prop life 14 14
+prop life 14 16 once
+prop life 9 11 hidden
+prop jump 13 7 for 3
+prop life 8 7
+prop life 7 15 hidden
+archway rect 14 12 16 13 along y under 3 top
+spring 7 14 650 hidden
+gap tile 3 9 se
+
+# ART (docs/plans/bonanza-courses/vault/ART.md; vault/art.py writes the files): four pieces, a line each -
+# delete a line to strike its piece.  The strongroom door on the back wall, gold in alcoves in the left wall,
+# an open chest of coins in the arena's east corner, a crown on the corner pillar
+art vault_door.bba 27 -11 world
+art vault_alcoves.bba -143 -14 world
+art vault_hoard.bba 57 189 world on 18 13
+art vault_crown.bba -14 -78 world
