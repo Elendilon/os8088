@@ -291334,12 +291334,13 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   | 3 | MILL | (25, 18) | 1 | route 4: KITE's exit 0 |
   | 4 | PEAK | (15, 10), 2 units | 2 | route 10: MILL's exit 0 |
   | 5 | MOON | (11, 13) | 2 | route 7: KEEP's exit 0 |
-  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0; route 11: **KEEP's exit 1, `secret`** |
+  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0 (and until 2026-12-03 route 11, KEEP's exit 1, `secret`: it leads to VAULT now) |
   | 7 | FIRST | (3, 10) | 2 | route 9: PLAY's exit 0 |
   | 8 | KITE | (33, 26) | 0 | route 2: DOWN's exit 0 |
   | 9 | LODE | (28, 30) | 0 | route 3: DOWN's exit 1 |
   | 10 | KEEP | (17, 19) | 1 | route 6: CASTL's exit 0 |
   | 11 | CASTL | (22, 24) | 1 | route 5: LODE's exit 0 |
+  | 12 | VAULT | (13, 19) | 1, **hidden** | route 11: **KEEP's exit 1, `secret`** (2026-12-03; until then route 11 was KEEP's exit 1 to PLAY) |
 
   Pads 0 - 7 play the courses they played and the new courses are pads 8 -
   11; KITE stands on the cell MILL's pad had and LODE on MOON's. **Every
@@ -291363,6 +291364,21 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   `--selfcheck`'s `path` item that said "the shipped map has no secret
   route" now says what its secret routes are: each opened by a hidden
   exit, each with a verdict, KEEP's exit 1 a SHORTCUT.
+  *Amended 2026-12-03 (TREASURE VAULT, `vault.bbc`, `VAULT`, the owner's
+  own, course K 12; a PROTOTYPE place, as everything past page 0 is):* the
+  treasury no longer skips to PLAY. KEEP's exit 1 opens `route 10 12 exit 1
+  secret path 17,19 13,19` to **pad 12, VAULT, at (13, 19), page 1, HIDDEN**
+  (141.22.2: a pad only a secret route reaches; its sign 5 poses, its icon
+  and title in that route's reveal). By the tool's verdict the route is a
+  **SIDE** (it reaches no end): the marble rolls back to KEEP and goes on by
+  exit 0, so VAULT's own exit 0 opens nothing yet. The skip the owner's
+  order asked for ("the treasury allowing a course skip") is the vault's
+  next step and needs a GUEST change first: a route LEAVING a hidden pad
+  (`route 12 6 exit 0 secret ...`) is refused today, since the hidden pad's
+  lane carries only its own reveal's poses and that route's difference at
+  the pad meets the first route's reveal lanes. `--selfcheck`'s item now
+  holds KEEP's exit 1 to the route to VAULT. `bbgame`'s pad count is 13 and
+  `bbedit`'s pads with an exit free are 4, 7 and 12.
 - **The art**, all written by `docs/plans/bonanza-courses/pathway/gen.py
   --ship` (`--check`: the committed files are what it writes): four icons
   of 32 x 24 and 6 frames (`icons/kite32x24.bba`, `lode32x24.bba`,
