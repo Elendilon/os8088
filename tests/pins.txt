@@ -334,15 +334,6 @@ X apps/os88pself.inc @op_self           # op_self hands its claim to the CALLER
                                          # the page is up
 C apps/wirefleet/wfsound.inc op:WF_P_SFX # the samples part, fetched and dropped
                                          # inside wf_pcm_open's one call
-C apps/bonanza/bonanza.asm bz_cseg       # the course part (one a course, its grid inside it;
-                                         # a TWO-PART course's world part here and its picture
-                                         # part in bz_mseg too, both fetched by bz_cload,
-                                         # SPEC.md 141.30.5):
-                                         # fetched on the desktop, held in DS or
-                                         # ES by every frame of the fsx bracket
-                                         # and dropped as it returns, all inside
-                                         # bz_launch's one call (SPEC.md 141.7,
-                                         # 141.10.6.3)
 C apps/bonanza/bonanza.asm bz_lseg       # a demo file's STAGING claim (L's dialog
                                          # or a double-clicked .BZR): claimed at
                                          # exactly the file's size, read into as
@@ -358,72 +349,23 @@ C apps/bonanza/bonanza.asm op:BZ_P_TDEMO # BZTDEMO.BIN, the title's demos: fetch
                                          # one demo's start block and log copied
                                          # out through ES and dropped inside
                                          # bz_tdemo's one call (SPEC.md 141.23.3)
-X apps/bonanza/bonanza.asm op:BZ_P_VGA # the VGA part's CODE (SPEC.md 141.46.6), far-called
-                                         # through bz_vfp, fetched on the first course of a
-                                         # VGA launch and held through its bracket, dropped
-                                         # after it (bz_vdrop). As the shell part's: declaring
-                                         # it needs an OP_ONMOVE hook BONANZA does not assemble,
-                                         # and a CS on the stack across a call that can claim
-                                         # is a wrong return; bz_vprep takes its code alias
-                                         # again after every fetch of the bracket's own rounds
-C apps/bonanza/bonanza.asm bz_vbseg     # the three balls' converted copies on the VGA
-                                         # (SPEC.md 141.46.5): claimed by bz_vprep on the
-                                         # desktop before the bracket, read by every frame's
-                                         # blits through DS, and freed by bz_vdrop as the
-                                         # bracket returns - inside the launch's one call
-X apps/bonanza/bonanza.asm op:BZ_P_TEST # the BZDEV build's TEST part's CODE (SPEC.md 141.26.6.2),
-                                         # far-called through bz_tfp: bz_tget fetches it once at
-                                         # bz_entry and takes its code alias into bz_tfp + 2, held
-                                         # for the instance. A measuring build only (never shipped);
-                                         # as the VGA and shell parts, declaring it needs an
-                                         # OP_ONMOVE hook BONANZA does not assemble, and a CS on
-                                         # the stack across a call that can claim is a wrong return
-X apps/bonanza/bonanza.asm op:BZ_P_SHELL # the shell part's CODE, far-called through
-                                         # bz_shfp (its op_cseg word cached) and held
-                                         # while the face is up, dropped before any
-                                         # course fetch (bz_shdrop, SPEC.md 141.19.2).
-                                         # Declaring it needs an OP_ONMOVE hook BONANZA
-                                         # does not assemble, and a CS on the stack
-                                         # across a call that can claim is a wrong
-                                         # return, so it stays pinned: bounded by the face
-C apps/bonanza/bzfam.inc @bz_ffetch      # a family part (the resident ones inside the
-                                         # bundle, below; a fetch one - the probe - fetched
-                                         # into the arena, an
-                                         # OP_ARENA row: the arena is the claim) for a
-                                         # course's play: BZF_RDSEG/BZF_RCSEG and the
-                                         # far pointers bz_ftab/bz_fmkp name its segment
-                                         # for the frame loop and the bracket, dropped
-                                         # by bz_cdrop (SPEC.md 141.25.6)
-N apps/bonanza/bonanza.asm op:BZ_P_FBUN # the RESIDENT BUNDLE (bz_bget: bz_entry's fetch,
+X apps/bonanza/bzfam.inc @bz_ffetch      # a family part (the resident ones inside the
+                                         # bundle, above; a fetch one - the probe - an
+                                         # OP_ARENA row): NOT a claim of its own, the ARENA is,
+                                         # and it is MOVABLE (SPEC.md 141.25.4.4) through the
+                                         # standard's own op_ardecl (OP_ONMOVE), which this scan
+                                         # cannot see; bz_partsmv moves BZF_RDSEG/BZF_RCSEG and
+                                         # every hook entry's segment with it
+X apps/bonanza/bonanza.asm op:BZ_P_FBUN # the RESIDENT BUNDLE (bz_bget: bz_entry's fetch,
                                          # again by a launch if the open's was refused):
-                                         # an OP_ARENA row, the arena's floor - and since
-                                         # SPEC.md 141.25.5.2 THE THREE BALLS at its head,
-                                         # 31,168 bytes, generated once and held with the
-                                         # families for the instance's life, the window
-                                         # included (the owner, 2026-11-17: RAM to be
-                                         # reviewed at the game's end). The arena stays
-                                         # claimed and PINNED from the window's open to
-                                         # its close, also between plays, because BONANZA
-                                         # defines no OP_ONMOVE so op_ardecl is not
-                                         # assembled; a move would need a hook re-deriving
-                                         # bz_bsegs, bz_cseg, the songs, the family
-                                         # records and far pointers, plus an op_pin round
-                                         # the bracket
-N apps/bonanza/bonanza.asm bz_kseg      # THE KIT (BZKIT.BIN, SPEC.md 141.37.5: bz_kget,
-                                         # bz_entry's quiet fetch before the bundle, again
-                                         # by a play course's load if the open's was
-                                         # refused): 15,446 bytes - 11,350 of pieces the
-                                         # courses' expansion copies from, then the
-                                         # replay log's 4,096-byte zero tail - HELD for the instance's life
-                                         # by the owner's rule (2026-11-17) and fetched FIRST
-                                         # so it sits under the arena on the first-fit heap
-                                         # and walls none of a launch's claims. PINNED as the
-                                         # bundle is: BONANZA defines no OP_ONMOVE, so the
-                                         # row's banked segment could not follow a move;
-                                         # bz_kseg itself is read only inside bz_cexp
-                                         # and by the replay log's routines, whose RUNS
-                                         # live in the kit's zero tail (SPEC.md
-                                         # 141.11.12.1), never across a move
+                                         # an OP_ARENA row, the arena's floor - the three balls,
+                                         # the sound and the resident families. NOT a claim of
+                                         # its own: the ARENA is the claim, and it is MOVABLE
+                                         # (SPEC.md 141.25.4.4) - BONANZA defines OP_ONMOVE, so
+                                         # the standard declares it itself (op_arset/op_arback's
+                                         # op_ardecl, proc op_armv), which this scan cannot see;
+                                         # bz_partsmv moves every word inside it, and bz_mpin
+                                         # pins it only round the frame loop and a shell call
 C apps/wirearena/wirearena.asm @wa_loadarena # an arena part, fetched, read
                                          # into both halves and dropped inside
                                          # wa_loadarena's one call (the Game

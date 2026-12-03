@@ -25,7 +25,10 @@ BZT_VECB    equ 3               ; a vector's size
 BZT_AUTO    equ 0               ; bz_auto's (the autopilot, SPEC.md 141.6): BL out; all else kept
 BZT_SCRIPT  equ 1               ; bz_camera's scripted step (141.17.6.7): CL = bz_lsh and
                                 ; DI = bz_scyc in; bz_R0n, bz_c0n out; clobbers AX - DX, SI
-BZT_NVEC    equ 2
+BZT_BALLGEN equ 2               ; bz_ballgen (bzballgen.inc, SPEC.md 141.25.5): AX = a ball part
+                                ; in; AX and ES kept, all else clobbered - the BZDEV build's copy,
+                                ; out of its resident image (141.25.4.4: that build's 64KB)
+BZT_NVEC    equ 3
 
 ; BZ_TCALL n - vector n of the held test part (bz_tget set its segment)
 %macro BZ_TCALL 1
