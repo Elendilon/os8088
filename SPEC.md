@@ -290623,7 +290623,8 @@ is good."*, replays *"keep it as is"*). **`BZS5`**, still one sector:
 
   A slot is +0 - +19 as `BZS4`'s, +20 the pathway's version, +22 the
   exits found (a word a pad, +22 - +67) and +68 the game's best a pad (+68
-  - +113).
+  - +113). (141.55 adds THE LIVES GIVEN after the three slots, 6 bytes a
+  slot since 141.55.7: 506 bytes.)
 - **The hostile rules are `BZS4`'s**, with a pad in place of a course K
   (a pad's words past the pathway's pads must be zero) and a slot of
   another pathway version emptied.
@@ -308057,9 +308058,13 @@ shows again that game.
   set at the take. `bbcourse.LifeFamily` is the model (`Physics.nlife`),
   and `tools/bbplay.py`'s Test Roll (`bz_lfx` 1: base 0) shows every
   heart.
-- **Cost** (MEASURED, against `93d34f0c6`): see the commit; the shipped
-  image and bss together and the BZDEV=1 build are named there and in the
-  branch's report.
+- **Cost** (MEASURED, against `93d34f0c6`): image + bss **+13 bytes** in
+  both the shipped and the BZDEV=1 build (433 -> 420 spare under
+  `APP_MAX_SIZE`; BZDEV=1 408 -> 395): the image +5 (`BZ_PAD_LIFE` 23,
+  `bz_lfset` -5, the fold -16, a third `movsw`/`stosw` in five places +5,
+  `bz_dlife`'s multiply -2, `.bad`'s 0), the bss +8 (`bz_nlife` +2,
+  `bz_dat` +6). The LIFE part 285 -> 320 bytes, its ceiling 18 -> 20
+  paragraphs; the resident bundle +32.
 
 ### 141.56 Past 1,024 blocks: the map's form 9 ROWNIBS, by need (the owner, 2026-11-21)
 
