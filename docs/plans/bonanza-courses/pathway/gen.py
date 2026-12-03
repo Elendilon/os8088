@@ -17,7 +17,7 @@ and DIR/overview.png, every option side by side.  DIR defaults to build/bonanza-
 
 THE SHIPPED MAP'S ART (2026-11-25, README.md "The journey") is this file's too, and separate from the options:
 
-    gen.py --ship                      write apps/bonanza/courses/icons/{kite,lode,keep,castl}32x24.bba and
+    gen.py --ship                      write apps/bonanza/courses/icons/{kite,lode,keep,castl,vault}32x24.bba and
                                        apps/bonanza/courses/path_{kites,cragw,crage}.bba (the scenery `art`)
     gen.py --check                     the committed files are what --ship writes
     gen.py --map BBC --stem S [--revealed] --out DIR     DIR/S-cga.png and S-herc.png of pathway BBC, compiled
@@ -718,6 +718,71 @@ def _castl(t, n):
 
 
 SHIP_DRAW["castl"] = (_castl, 6)
+
+
+def _vault(t, n):
+    """TREASURE VAULT: a treasure chest whose lid lifts on a glow of gold, opens back on a heap of coins with
+    glints over it, and settles again (the hidden pad behind CLOCKWORK KEEP's treasury; its neighbour on the map
+    is KEEP's clock tower).  Ink 3 is the gold and the iron, so the chest reads on the Hercules as white bands
+    and coins on one grey wood"""
+    cv = BaseCanvas(32, 24)
+    lift = (0, 2, 4, 9, 9, 4)[t % 6]                         # the lid: shut, ajar, open wide, and down again
+    x0, x1, top = 6, 26, 14                                   # the box: its rim at y 14
+
+    def wood(x, y):
+        return 2 if x >= 21 or (x + y) % 2 and x >= 19 else 1  # cyan planks, the right end in magenta shade
+    for y in range(top, 24):
+        for x in range(x0, x1):
+            cv.put(x, y, wood(x, y))
+    for y in (top, top + 1, 22, 23):                         # iron bands round it, two straps down it
+        for x in range(x0, x1):
+            cv.put(x, y, 3 if y in (top, 22) else 0 if y == top + 1 else cv.p[y][x])
+    for xs in (8, 23):
+        cv.rect(xs, top, xs + 2, 24, 3)
+    for x in range(x0, x1):
+        cv.put(x, 23, 0)
+    cv.rect(14, 16, 18, 21, 3)                                # the lock plate, a black keyhole
+    cv.put(15, 17, 0), cv.put(16, 17, 0), cv.put(15, 18, 0), cv.put(16, 18, 0), cv.put(16, 19, 0)
+    cv.line(x0 - .5, top, x0 - .5, 24, 3, 1.0)                # its sides, white against the sky
+    cv.line(x1 + .5, top, x1 + .5, 24, 3, 1.0)
+
+    def lid(dy):
+        """the domed lid, shut on the rim or lifted DY px off it: a black gap under it, gold glowing in the gap"""
+        for y in range(top - 6, top):
+            half = (x1 - x0) / 2.0 * math.sqrt(max(0.0, 1.0 - ((top - y - .5) / 6.4) ** 2))
+            for x in range(x0, x1):
+                if abs(x + .5 - (x0 + x1) / 2.0) <= half + .6:
+                    cv.put(x, y - dy, 3 if y == top - 1 or abs(x + .5 - (x0 + x1) / 2.0) > half - .6
+                           else (2 if x >= 21 else 1))
+        for xs in (8, 23):
+            cv.rect(xs, top - 5 - dy, xs + 2, top - dy, 3)
+        for y in range(top - dy, top):                       # the gap: black, gold heaped in its foot
+            for x in range(x0, x1):
+                cv.put(x, y, 3 if y == top - 1 or (y == top - 2 and (x + t) % 3) else 0)
+        if dy >= 4:                                           # light out of it
+            for gx in (3, 29):
+                cv.put(gx, top - 3, 3), cv.put(gx - 1 if gx < 16 else gx + 1, top - 4, 3)
+    if lift < 6:
+        lid(lift)
+    else:
+        cv.rect(x0 + 1, 1, x1 - 1, top - 4, 2)                # the lid thrown back: its inside, an iron rim
+        cv.line(x0 + 1.5, 1, x0 + 1.5, top - 4, 3, 1.0)
+        cv.line(x1 - 1.5, 1, x1 - 1.5, top - 4, 3, 1.0)
+        cv.line(x0 + 1, 1.5, x1 - 1, 1.5, 3, 1.0)
+        for y in range(top - 7, top):                         # the coins heaped over the rim
+            half = 9.5 * math.sqrt(max(0.0, 1.0 - ((top - y - .5) / 7.0) ** 2))
+            for x in range(x0, x1):
+                if abs(x + .5 - 16) <= half:
+                    cv.put(x, y, 0 if (y % 3 == 1 and (x + y // 3 * 2) % 4 == 0) else 3)
+        for (gx, gy, big) in (((5, 4, True), (27, 7, False)) if t % 6 == 3 else ((27, 3, True), (9, 2, False))):
+            cv.put(gx, gy, 3)                                 # the glints: a cross of light
+            for k in ((1, 2) if big else (1,)):
+                for dx, dy in ((k, 0), (-k, 0), (0, k), (0, -k)):
+                    cv.put(gx + dx, gy + dy, 3)
+    return cv
+
+
+SHIP_DRAW["vault"] = (_vault, 6)
 
 
 def scenery():
