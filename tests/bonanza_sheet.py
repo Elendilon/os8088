@@ -10,9 +10,10 @@ BZDEV=1 art (TTALL is a TEST course, SPEC.md 141.54) and loaded at one segment o
 two sheets and its world part at three others, as bz_cload leaves them; its routines CALLED:
 
   0  THE ONE PART (141.30.12.5): BZ<K>.BIN - every sheet's stored form and the world part's, each from a
-     paragraph - laid at one segment as op_fetch leaves it; bz_cexp on its base (bz_cload's) and then bz_cload2,
-     OSAPI_SEG's SEG_SUB answered as every real-mode kernel answers it (DX + AX): each sheet past 0 and the
-     world part at the table's paragraphs (bz_shseg, bz_cseg), each expanded in place to its RAM form.
+     paragraph - laid at one segment as op_fetch leaves it (its part row OP_FETCHED, the claim's segment in
+     its zkb, so op_seg answers the base; bz_cdk 0, 141.37.16); bz_cexp on its base (bz_cload's) and then
+     bz_cload2, OSAPI_SEG's SEG_SUB answered as every real-mode kernel answers it (DX + AX): each sheet past 0
+     and the world part at the table's paragraphs (bz_shseg, bz_cseg), each expanded in place to its RAM form.
   1  THE EXPANSION: bz_cexp on each sheet's STORED form (BZ<K>.BIN, BZ<K>S1.BIN) and the world part's -> the
      tool's RAM forms, byte for byte (a sheet's map is n block rows, not BROWS: bz_cxmap counts its length).
   2  THE LAUNCH: bz_crshdr shows sheet 0 - bz_mrow its rows clamped to [m0, hic], its bounds EMPTY (the first
@@ -91,6 +92,25 @@ def guest(binp, sym, c):
 
 BASE = D.PS                     # item 0: the one part's claim, as op_fetch leaves it
 KSEG, KSEGOFF = 0x0060, 0x022C  # OSAPI_SEG (os88api.inc): answered here as a real-mode kernel does
+OP_ROW, OP_T_ROWS, OP_R_FLAG, OP_R_ZKB = 8, 10, 1, 6        # apps/os88parts.inc
+OP_LAZY, OP_FETCHED = 8, 32
+
+
+def fetched(g, k):
+    """course K's part row (BZ_P_CRS + K) as op_fetch leaves it, its claim at BASE: OP_FETCHED set on the
+    OP_LAZY row and the claim's segment in its zkb word (SPEC.md 20.12.7.4) - so op_seg answers BASE, the
+    claim bz_cload2 takes the sheets' and the world part's segments of (SPEC.md 141.37.16) - with bz_pc
+    naming the row and bz_cdk 0 (the dictionary's room not kept: the course at the claim's base)"""
+    row = BB.BZ_P_CRS + k
+    a = D.CS * 16 + g.sym["op_table"] + OP_T_ROWS + row * OP_ROW
+    flag = g.mu.mem_read(a + OP_R_FLAG, 1)[0]
+    if not flag & OP_LAZY:
+        raise SystemExit("bonanza_sheet: course %d's part row %d is not OP_LAZY - op_seg would not read zkb" % (
+            k, row))
+    g.mu.mem_write(a + OP_R_FLAG, bytes([flag | OP_FETCHED]))
+    g.mu.mem_write(a + OP_R_ZKB, struct.pack("<H", BASE))
+    g.w("bz_pc", row)
+    g.w("bz_cdk", 0, 2)
 
 
 def load_check(binp, sym, c):
@@ -103,6 +123,7 @@ def load_check(binp, sym, c):
     g.mu.mem_write(BASE * 16, blob)
     g.mu.mem_write(KSEG * 16 + KSEGOFF, b"\x01\xc2\xf8\xcb")     # add dx, ax; clc; retf: SEG_SUB's real-mode sum
     g.w("bz_crs", R.CRS_K["ttall"])
+    fetched(g, R.CRS_K["ttall"])
     g.w("bz_cseg", BASE, 2)
     g.w("bz_mseg", BASE, 2)                     # (bz_cload's: the one part's base in all three)
     g.w("bz_shseg", BASE, 2)
@@ -145,6 +166,7 @@ def two_check(binp, sym, k):
     g.mu.mem_write(BASE * 16, blob)
     g.mu.mem_write(KSEG * 16 + KSEGOFF, b"\x01\xc2\xf8\xcb")     # add dx, ax; clc; retf: SEG_SUB's real-mode sum
     g.w("bz_crs", k)
+    fetched(g, k)
     g.w("bz_cseg", BASE, 2)
     g.w("bz_mseg", BASE, 2)
     g.call("bz_cexp")
