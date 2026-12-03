@@ -243,12 +243,17 @@ BZD_SRTAK   equ 16              ; +113): 114 bytes a slot.
 BZD_SVER    equ 20
 BZD_SEXIT   equ 22
 BZD_SBEST   equ BZD_SEXIT + 2 * BZ_PAD_MAX
-; SPEC.md 141.55: THE LIVES GIVEN after the three slots, a dword a slot - a bit
-; a PAD whose course's `once` LIFE was taken in that slot's game (bz_nlife).  A
-; file written before it (BZD_FILE0 bytes) reads with the table zero
+; SPEC.md 141.55: THE LIVES GIVEN after the three slots, BZD_LIFEB bytes a slot -
+; a bit a `once` LIFE taken in that slot's game (bz_nlife; 141.55.7: a pad's
+; BZ_PAD_LIFE base + the heart's +18).  A shorter file (BZD_FILE0 up: the layout
+; before it, and its bit-a-pad form) reads with the table zero
 BZD_FILE0   equ BZD_SLOT + BZD_NSLOT * BZD_SLOTB
 BZD_LIFE    equ BZD_FILE0
-BZD_FILE    equ BZD_LIFE + 4 * BZD_NSLOT
+BZD_LIFEB   equ BZ_LF_ONCE / 8
+BZD_FILE    equ BZD_LIFE + BZD_LIFEB * BZD_NSLOT
+%if BZD_LIFEB != 6
+ %error "THE LIVES GIVEN's three movsw/stosw are 6 bytes a slot (SPEC.md 141.55.7)"
+%endif
 ; UNDER one sector, never a WHOLE one: od_write takes its in-place arm (one
 ; sector, no FAT, no entry) only for a count that is not a multiple of 512
 ; (os88data.inc), and the slot is written at a course's ENTRY inside the
@@ -1005,19 +1010,19 @@ bz_gstorl:
     mov si, bz_nlife
     movsw
     movsw
+    movsw
     pop es
     pop di
     pop cx
     ret
 
-; bz_dlife - DI = the slot played's dword in THE LIVES GIVEN (BZD_LIFE, SPEC.md
+; bz_dlife - DI = the slot played's 6 bytes in THE LIVES GIVEN (BZD_LIFE, SPEC.md
 ; 141.55).  Preserves all else.
 bz_dlife:
     push ax
     mov al, [bz_slot]
-    xor ah, ah
-    shl ax, 1
-    shl ax, 1
+    mov ah, BZD_LIFEB
+    mul ah
     add ax, bz_dat + BZD_LIFE
     xchg ax, di
     pop ax
@@ -1044,6 +1049,7 @@ bz_gload:
     mov di, bz_nlife
     movsw
     movsw
+    movsw
     pop es
     pop di
     pop si
@@ -1068,6 +1074,7 @@ bz_gnew:
     rep stosw
     mov byte [si + BZD_SOPEN], 1
     call bz_dlife               ; (no life given: 141.55)
+    stosw
     stosw
     stosw
     pop es
@@ -2221,13 +2228,8 @@ bz_grounds:
     mov byte [bz_susp], BZ_SU_CRS ; its log (SPEC.md 141.26.4)
     ret
 .ntw:
-    test byte [bz_lfx], 2       ; a `once` LIFE given (141.55): its pad's bit,
-    jz .ntl                     ; kept with the game (a finish or not)
-    mov al, [bz_ppad]
-    mov si, bz_nlife
-    call bz_dwset
-.ntl:
-    mov byte [bz_lfx], 0        ; (no other play takes a life)
+    mov byte [bz_lfx], 0        ; (no other play takes a life; a `once` one's
+                                ; bit is in bz_nlife already, 141.55.7)
     cmp byte [bz_goal], 0       ; A COURSE: a finish ... (no RESULT card, 141.22.6)
     je .life
     call bz_dslot               ; the exit FOUND (141.19.6), a word a PAD
@@ -2294,18 +2296,16 @@ bz_grounds:
     ret
 
 ; bz_lfset - bz_lfx for a game's course about to play (SPEC.md 141.55): 0 in
-; EXPLORE (it costs no life, so it gives none); else bit 0, and bit 1 when the
-; pad's course has given its `once` life this game (bz_nlife).  Clobbers AX, SI.
+; EXPLORE (it costs no life, so it gives none); else 1 + the pad's BASE in the
+; game's `once` pool (BZ_PAD_LIFE, 141.55.7).  Clobbers AX, SI.
 bz_lfset:
     xor ah, ah
     cmp byte [bz_xmode], 0
     jne .w
     mov al, [bz_ppad]
-    mov si, bz_nlife
-    call bz_dwtst               ; (ZF = 0: given)
-    mov ah, 1
-    jz .w
-    mov ah, 3
+    xchg ax, si
+    mov ah, [bz_plife + si]
+    inc ah
 .w:
     mov [bz_lfx], ah
     ret
@@ -2660,6 +2660,7 @@ bz_cmedals:     BZ_CRS_MEDALS   ; each course's G and S, steps (8c.3)
 bz_cnex:        BZ_CRS_NEXITS
 bz_dcrs:        BZ_DEMO_CRS     ; each shipped demo row's course K (141.14.7.4)
 bz_pexits:      BZ_PAD_EXITS    ; each pad's course's exits, a bit each (141.22.5.1)
+bz_plife:       BZ_PAD_LIFE     ; each pad's base in the game's `once` LIFE pool (141.55.7)
  %if BZ_PAD_MAX > 32
   %error "the save keeps a bit a pad in a dword (SPEC.md 141.22.5)"
  %endif
@@ -4651,8 +4652,8 @@ bz_dload:
     jnz bz_dnorm
     cmp ax, BZD_FILE            ; BZS5 (141.22.5.1): exactly BZD_FILE bytes; any
     je .len                     ; other length (an older layout too) is unrecognised
-    cmp ax, BZD_FILE0           ; - but BZD_FILE0, the file before THE LIVES
-    jne bz_dnorm                ; GIVEN (141.55): its table zero
+    cmp ax, BZD_FILE0           ; - but BZD_FILE0 up, the files before THE LIVES
+    jb bz_dnorm                 ; GIVEN's 6 bytes a slot (141.55.7): the table zero
     push es
     push ds
     pop es
@@ -4820,6 +4821,7 @@ bz_dsave:
     lea si, [di + bz_dmine - bz_dat]
     movsw
     movsw
+    movsw
     mov bx, bz_dmine + BZD_ENT  ; per course: each of our entries (bz_dnorm
     mov cx, BZD_NENT            ; made both images: this build's keys, each
 .m:                             ; once, a best 1 - 65,534) against the disk's
@@ -4977,12 +4979,13 @@ bz_dslots:
     xor ax, ax
     rep stosw
     mov al, BZD_NSLOT           ; ...and its LIVES GIVEN (141.55): slot
-    sub al, bl                  ; NSLOT - BL's dword
-    shl ax, 1
-    shl ax, 1
+    sub al, bl                  ; NSLOT - BL's 6 bytes
+    mov ah, BZD_LIFEB
+    mul ah
     add ax, bz_dat + BZD_LIFE
     xchg ax, di
     xor ax, ax
+    stosw
     stosw
     stosw
     pop es
@@ -5921,9 +5924,9 @@ VAR bz_phre,1                   ; ...1 while the pathway is re-entered from the 
 VAR bz_phforce,1                ; HARNESS: nonzero never holds it (141.22.7); never set by the package
 %endif
 VAR bz_lives,1                  ; lives left (5 at a new game, a LIFE pickup's up to BZ_LVMAX; 0 the game is over)
-VAR bz_lfx,1                    ; SPEC.md 141.55: the LIFE pickup's - bit 0 a game's course plays (a life may be
-                                ; taken), bit 1 its pad's `once` life given this game (the part sets it)
-VAR bz_nlife,4                  ; ...a bit a PAD whose `once` life the game has given (the slot's, BZD_LIFE)
+VAR bz_lfx,1                    ; SPEC.md 141.55: the LIFE pickup's - 0 none may be taken; else a game's course
+                                ; plays, its pad's base in the `once` pool + 1 (141.55.7)
+VAR bz_nlife,BZ_LF_ONCE / 8     ; ...a bit a `once` LIFE the game has given (the slot's, BZD_LIFE; the part sets it)
 VAR bz_pwck,1                   ; wave 8R (141.22.4.4): the course Enter at a pad plays
 VAR bz_nst,(BZ_NSIGN + 1) & ~1  ; each SIGN's pose (bz_ltrue's SIGN case, bz_nset; 141.22.4.1), even
 VAR bz_ingame,1                 ; 1: inside the game's bracket (bz_fullscreen's rounds)

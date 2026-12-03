@@ -1619,8 +1619,9 @@ def pickup_keys():
     marks.append(("worn off", len(keys)))
     lf = next(pr for pr in p.props if pr["kind"] == BB.K_LIFE)
     _pu_goto(p, keys, *lf["at"], until=lambda q: q.lives != PU_LIFE[1])
-    if not p.cue & 4 or p.lfx != 3:
-        raise AssertionError("the life taken without its RISE or its `once` bit (cue %d, lfx %d)" % (p.cue, p.lfx))
+    if not p.cue & 4 or p.lfx != 1 or p.nlife[0] != 1:
+        raise AssertionError("the life taken without its RISE or its `once` bit (cue %d, lfx %d, nlife %s)"
+                             % (p.cue, p.lfx, p.nlife.hex()))
     marks.append(("life (lives %d)" % p.lives, len(keys)))
     keys.append(BB.K_RET)
     p.step(BB.K_RET)
@@ -1663,7 +1664,7 @@ def pickup_ok(p, marks, life=True):
     """what the scenario is for, at its end: every pickup taken (the hourglass kept through three RETURNs,
     the timed two cleared by each - the jump, taken a third time, by the life's), no effect left, three
     RETURNs, no fall;
-    LIFE (SPEC.md 141.55): the life taken ONCE (6 lives, bz_lfx 3, its bit kept through the RETURN) - else
+    LIFE (SPEC.md 141.55): the life taken ONCE (6 lives, its bit 0 in bz_nlife, 141.55.7) - else
     (a replay: bz_lfx 0) never shown and never taken"""
     hg = next(pr for pr in p.props if pr["kind"] == BB.K_HOURGLASS)
     jp = next(pr for pr in p.props if pr["kind"] == BB.K_JUMP)
@@ -1672,8 +1673,8 @@ def pickup_ok(p, marks, life=True):
     def bit(pr):
         return p.fst[pr["fsb"] >> 3] >> (pr["fsb"] & 7) & 1
     lf = next(pr for pr in p.props if pr["kind"] == BB.K_LIFE)
-    lv = (bit(lf) and p.lives == PU_LIFE[1] + 1 and p.lfx == 3 and p.nfev == 7) if life else \
-        (not bit(lf) and p.lives == 0 and p.nfev == 6)
+    lv = (bit(lf) and p.lives == PU_LIFE[1] + 1 and p.lfx == 1 and p.nlife[0] == 1 and p.nfev == 7) if life \
+        else (not bit(lf) and p.lives == 0 and not any(p.nlife) and p.nfev == 6)
     return (len(marks) == 16 and p.nret == 3 and not p.nfall and bit(hg) and not bit(jp) and not bit(sp)
             and _pu_t(p) == (0, 0) and p.hop == BB.MATERIALS[BB.MAT_RUBBER]["HOP"] and not p.wacc and not p.vup
             and lv and p.nboost >= 1 and not p.cue)
@@ -2176,10 +2177,11 @@ def urun(binp, lst, sym, crs, mat, keys, fam=None, patch=(), poke=None, src=None
                                % (i, gv, mv))
             if any(fm.row["name"] == "pickups" for fm, _v in p.fam):     # wave 9: the WORKING values
                 gv = (g.r("bz_wacc", 1, False), g.r("bz_vup", 2), g.r("bz_mrec", 2, False, 6), g.r("bz_cue", 1, False), g.r("bz_nfev", 2, False), g.rb("bz_fta", 9),
-                      g.r("bz_tsec", 2, False), g.r("bz_lfx", 1, False), g.r("bz_lives", 1, False))
-                mv = (p.wacc, p.vup, p.hop, p.cue, p.nfev, bytes(p.fta), p.tsec, p.lfx, p.lives)
+                      g.r("bz_tsec", 2, False), g.r("bz_lfx", 1, False), g.r("bz_lives", 1, False),
+                      g.rb("bz_nlife", BB.LF_ONCE // 8))
+                mv = (p.wacc, p.vup, p.hop, p.cue, p.nfev, bytes(p.fta), p.tsec, p.lfx, p.lives, bytes(p.nlife))
                 if gv != mv:
-                    bad.append("step %d: the working values (wacc, vup, Hop, cue, nfev, fta, tsec, lfx, lives) %s, "
+                    bad.append("step %d: the working values (wacc, vup, Hop, cue, nfev, fta, tsec, lfx, lives, nlife) %s, "
                                "the model's %s" % (i, gv, mv))
             for pr in elem + [pr for pr in lanes if pr["kind"] == BB.PK_GROUP]:
                 if not pr.get("lane"):          # (a group MEMBER has no lane: its group lanes are checked)

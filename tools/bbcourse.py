@@ -759,7 +759,7 @@ FAMILIES = (
     {"name": "life", "id": 16, "rev": 1, "hooks": H_RESET | H_CONTACT | H_STEP | H_POSE, "slot": 1,
      "consts": "LF", "group": True,
      "kinds": ({"name": "life", "kind": FAM_K0 + 11, "bits": 1, "cls": CL_ATTEMPT, "art": "icon",
-                "forms": ("own",), "states": (0, 1), "pickup": True},), "paras": 18,
+                "forms": ("own",), "states": (0, 1), "pickup": True},), "paras": 20,
      "home": HOME_RESIDENT},
 )
 CRACK_TS, CRACK_TR, CRACK_LATE = 14, 28, 6     # GLASS's constants (its row's CONSTS, the part's equates):
@@ -777,6 +777,9 @@ K_HOURGLASS, K_SPEED, K_JUMP = FAM_K0 + 3, FAM_K0 + 4, FAM_K0 + 5
 PU_OVERWRITE = 1              # record +19 bit 0: taking it ENDS the other timed effect (SPEC.md 141.25.9)
 PU_RESPAWN = 2                # ...bit 1, a timed kind's: back (COLLECTED clear) when its effect ENDS (SPEC.md 141.55)
 PU_ONCE = 4                   # ...bit 2, a LIFE's: ONCE A GAME - taken, the pad's course never shows it again
+LF_ONCE = 48                  # SPEC.md 141.55.7: the game's POOL of `once` lives, a bit each (bz_nlife, BONANZA.DAT's
+#                               6 bytes a slot - what one sector leaves): a course's, and a map's pads' together
+_ONCE_SHARE = False           # --selfcheck's red arm alone: every `once` life of a course index 0 (one bit a pad)
 # THE LIFE's (SPEC.md 141.55): its own family
 K_LIFE = FAM_K0 + 11
 LF_MAX = 9                    # the game's lives are never raised past this (the face's one digit)
@@ -8455,9 +8458,11 @@ def build_props(src, tiles, fname):
                                                           "teleport" if p_.get("tele") else PK_NAMES[p_["kind"]],
                                                           fm["name"], fm["name"]))
     once = [p_ for p_ in props if p_["kind"] == K_LIFE and p_.get("ow", 0) & PU_ONCE]
-    if len(once) > 1:                               # SPEC.md 141.55: the game keeps ONE bit a pad for it
-        raise CourseError("%s:%d: a second `once` life: a course holds one (the game keeps a bit a pad, SPEC.md "
-                          "141.55)" % (f, once[1]["line"]))
+    if len(once) > LF_ONCE:                         # SPEC.md 141.55.7: a bit a `once` life, LF_ONCE a game
+        raise CourseError("%s:%d: %d `once` lives: a game keeps %d between all its courses (a bit each in "
+                          "BONANZA.DAT, SPEC.md 141.55.7)" % (f, once[LF_ONCE]["line"], len(once), LF_ONCE))
+    for j_, p_ in enumerate(once):                  # (+18: its INDEX among the course's `once` lives)
+        p_["dur"] = 0 if _ONCE_SHARE else j_
     for fm, ln in src.uses:                         # (a windmill is the TUBE family's element too)
         if not any(prop_fam(p_) is fm or (p_["kind"] == PK_WINDMILL and fm is OWN_FAM[PK_TUBE]) for p_ in props):
             raise CourseError("%s:%d: uses %s, and no element of it is placed: a family a course names costs "
@@ -21934,7 +21939,8 @@ def read_props(p, propoff, nprop, blkoff, occidx, bad, end=None, pmaps=None):
                     or (not pu and not mg and (dur_ or ow_) and not (kr["kind"] == FK_CRACK and 1 <= dur_ <= nprop
                                                                      and ow_ in (0, 1))) \
                     or (pu and kr["kind"] == K_HOURGLASS and (dur_ or ow_)) \
-                    or (pu and kr["kind"] == K_LIFE and (dur_ or ow_ & ~PU_ONCE)) \
+                    or (pu and kr["kind"] == K_LIFE and ((dur_ and not ow_ & PU_ONCE) or dur_ >= LF_ONCE
+                                                          or ow_ & ~PU_ONCE)) \
                     or (pu and kr["kind"] in (K_SPEED, K_JUMP)
                         and (not dur_ or ow_ & ~(PU_OVERWRITE | PU_RESPAWN))) \
                     or (pu and cls != kr["cls"]):
@@ -22701,15 +22707,25 @@ class PickupFamily(Family):
 
 class LifeFamily(Family):
     """THE LIFE (SPEC.md 141.55).  Slot: +0 the RISE, its cue's steps left.  An element's one bit is COLLECTED.
-    CONTACT takes one whose bit is clear and that is not HIDDEN - outside a game's course (bz_lfx bit 0
-    clear), or a `once` one its pad's course has given this game (bit 1) - raising bz_lives to LF_MAX at most,
-    setting bz_lfx bit 1 for a `once` one and starting the rise; STEP counts the rise down and writes the cue
-    byte's bit 2; RESET ends it"""
+    CONTACT takes one whose bit is clear and that is not HIDDEN - outside a game's course (bz_lfx 0), or a
+    `once` one whose bit in the game's pool is set (bz_nlife, bit bz_lfx - 1 + its +18: SPEC.md 141.55.7) -
+    raising bz_lives to LF_MAX at most, setting a `once` one's bit and starting the rise; STEP counts the rise
+    down and writes the cue byte's bit 2; RESET ends it"""
     row = FAM_BY_NAME["life"]
 
     @staticmethod
-    def hidden(p, pr):
-        return not p.lfx & 1 or bool(pr["ow"] & PU_ONCE and p.lfx & 2)
+    def once_bit(p, pr):
+        b = p.lfx - 1 + pr["dur"]
+        return b >> 3, 1 << (b & 7)
+
+    @classmethod
+    def hidden(cls, p, pr):
+        if not p.lfx:
+            return True
+        if not pr["ow"] & PU_ONCE:
+            return False
+        i, m = cls.once_bit(p, pr)
+        return bool(p.nlife[i] & m)
 
     def reset(self, p, slot, cls):
         p.fsl[slot][0] = 0
@@ -22723,7 +22739,8 @@ class LifeFamily(Family):
         p.fst[b >> 3] |= 1 << (b & 7)
         p.nfev = p.nfev + 1 & 0xFFFF
         if pr["ow"] & PU_ONCE:
-            p.lfx |= 2
+            i, m = self.once_bit(p, pr)
+            p.nlife[i] |= m
         if p.lives < LF_MAX:
             p.lives += 1
         p.fsl[slot][0] = LF_RISE
@@ -23613,9 +23630,11 @@ class Physics:
         # material's copy the step reads) - and PICKUPS' sound counter and cue byte (bz_nfev, bz_cue)
         self.wacc = self.vup = self.nfev = self.cue = 0
         self.hop = self.m["HOP"]
-        # SPEC.md 141.55: THE LIFE's - bz_lfx (bit 0 a game's course: a life may be taken; bit 1 its pad's `once`
-        # life given this game) and the game's lives, bz_lives (the package's, which the part raises)
+        # SPEC.md 141.55: THE LIFE's - bz_lfx (0 none may be taken; else a game's course, its pad's base in the
+        # `once` pool + 1), the pool's bits (bz_nlife, 141.55.7) and the game's lives, bz_lives (the package's,
+        # which the part raises)
         self.lfx = self.lives = 0
+        self.nlife = bytearray(LF_ONCE // 8)
         # WATER (SPEC.md 141.36): bz_mrec's HTHR as the step reads it (the family raises it while the centre is
         # a water cell), and the floor restitution its CELL hook wrote into bz_se (None: the surface's own)
         self.hthr, self.wef = self.m["HTHR"], None
@@ -27406,6 +27425,7 @@ def emit_inc(courses, path=None, title=None):
               "; THE LIFE's constants (SPEC.md 141.55; bbcourse LF_*)",
               "BZ_K_LIFE       equ %d" % K_LIFE,
               "BZ_PU_ONCE      equ %d        ; +19: a life once a GAME" % PU_ONCE,
+              "BZ_LF_ONCE      equ %d       ; the game's pool of `once` lives, a bit each (141.55.7)" % LF_ONCE,
               "BZ_LF_RISE      equ %d       ; its RISING sparkles, steps" % LF_RISE,
               "BZ_LVMAX        equ %d        ; the game's most lives (a life raises them to it)" % LF_MAX,
               "; MAGNETS' constants (SPEC.md 141.33; bbcourse MG_*): the wiggle's steps a pose",
@@ -27602,6 +27622,24 @@ def _allc(courses, path, title):
     return courses + ([path] if path is not None else []) + ([title] if title is not None else [])
 
 
+def course_once(c):
+    """SPEC.md 141.55.7: a compiled course's `once` lives"""
+    return sum(1 for r in c.part["props"] if r["kind"] == K_LIFE and r.get("ow", 0) & PU_ONCE)
+
+
+def pad_life_bases(pcs, pad_max=None):
+    """SPEC.md 141.55.7: each pad's base in the game's pool of `once` lives (PCS: each pad's course, or its
+    count), PATH_PAD_MAX bytes - the pads past the map's 0; the map refused past LF_ONCE between them"""
+    out, n = [], 0
+    for c in pcs:
+        out.append(n)
+        n += c if isinstance(c, int) else course_once(c)
+    if n > LF_ONCE:
+        raise CourseError("the map's pads' courses hold %d `once` lives: a game keeps %d between all its courses "
+                          "(a bit each in BONANZA.DAT, SPEC.md 141.55.7)" % (n, LF_ONCE))
+    return out + [0] * ((PATH_PAD_MAX if pad_max is None else pad_max) - len(out))
+
+
 def emit_path(path, courses, title=None):
     _ar = [str(crs_arena(c, k, len(courses))) for k, c in enumerate(_allc(courses, path, title))]
     """wave 8R (SPEC.md 141.22.3): the pathway's resident constants -
@@ -27658,6 +27696,11 @@ def emit_path(path, courses, title=None):
         "    dw " + ", ".join(["%05Xh" % sum(1 << e for e in course_exits(courses[q["K"]])) for q in pth["pads"]]
                           + ["00000h"] * (PATH_PAD_MAX - len(pth["pads"]))),   # (BZ_PAD_MAX words, always:
         #                                                        a capacity, SPEC.md 141.58.36)
+        "%endmacro",
+        "; SPEC.md 141.55.7: each pad's BASE in the game's pool of `once` lives (the pads before it hold that",
+        "; many): a heart's bit is its pad's base + its index (+18)",
+        "%macro BZ_PAD_LIFE 0",
+        "    db " + ", ".join(str(b) for b in pad_life_bases([courses[q["K"]] for q in pth["pads"]])),
         "%endmacro",
         "BZ_PATH_NPAD    equ %d        ; pads, 1 - %d - THE MAP'S, read by no source but `%%if BZ_PATH_NPAD` (a "
         "pathway): the guest reads BZ_CRS_COUNTS' third byte (SPEC.md 141.58.36)" % (len(pth["pads"]), PATH_PAD_MAX),
@@ -31534,6 +31577,7 @@ def _clone(p):
     q.lvl, q.events, q.pkick, q.wol = list(p.lvl), list(p.events), list(p.pkick), list(p.wol)
     if p.fam:                                       # wave 9: the families' state
         q.fst, q.fsl = bytearray(p.fst), [bytearray(x) for x in p.fsl]
+        q.nlife = bytearray(p.nlife)                # (THE LIFE's pool, SPEC.md 141.55.7)
     return q
 
 
@@ -36695,7 +36739,10 @@ def _w9_cases():
         ("an hourglass that respawns", C + "uses pickups\nprop hourglass 6 6 respawn\n", "not 'respawn'"),
         ("a life with a duration", C + "uses life\nprop life 6 6 for 3\n", "not 'for'"),
         ("a speed `once`", C + "uses pickups\nprop speed 6 6 once\n", "not 'once'"),
-        ("two `once` lives", C + "uses life\nprop life 6 6 once\nprop life 8 6 once\n", "a second `once` life"),
+        ("past the pool of `once` lives (141.55.7)", C + "floor rect 4 9 14 13 flat 4\nuses life\n"
+         + "".join("prop life %d %d once\n" % xy for xy in
+                   [(x, y) for y in range(4, 13) for x in range(4, 14) if (x, y) not in ((5, 6), (12, 6))][:LF_ONCE + 1]),
+         "%d `once` lives: a game keeps %d" % (LF_ONCE + 1, LF_ONCE)),
         # SPEC.md 141.25.18.1: a crack's hole size; vanishing (floating) cracks edge to edge (their two lanes never
         # group); a vanishing crack whose grounded neighbours' faces would show past its two lanes
         ("a crack's hole of no size", _W9B + "uses glass\nprop crack 10 5 hole huge\n", "hole takes small|band|wide"),
@@ -37005,6 +37052,57 @@ def _w9_checks(res):
                                          len(g0.records)),
                 [lo[c] for c in cr] == want and all(lo0[c] > lo[c] for c in cr)))
     _pickup_checks(res)
+    _once_checks(res)
+
+
+def _once_checks(res):
+    """SPEC.md 141.55.7: MANY `once` lives a course - each its own bit in the game's pool.  Two `once` hearts
+    and a farmable one on the model: the records' +18 (0, 1); taking one leaves the other showing; the game's
+    next attempt (the pool kept, the bits the rounds file) shows neither taken one and the farmable one; another
+    pad's base (bz_lfx 3) shows both again; the MAP's bound (pad_life_bases).  Red arm _ONCE_SHARE: every
+    heart index 0 (the old bit a pad) - taking one hides the other"""
+    t = _W4C + "uses life\nprop life 6 6 once\nprop life 8 6 once\nprop life 10 6\n"
+    fid = FAM_BY_NAME["life"]["id"]
+
+    def run():
+        c = compile_course(t, fname="<two once lives>", occluders=False)
+        p = Physics(c, play=True)
+        j = next(k for k, (fm, _v) in enumerate(p.fam) if fm.row["id"] == fid)
+        fm = p.fam[j][0]
+        lv = [pr for pr in p.props if pr["kind"] == K_LIFE]
+        on = [pr for pr in lv if pr["ow"] & PU_ONCE]
+        fa = next(pr for pr in lv if not pr["ow"] & PU_ONCE)
+        p.lfx = 1
+        fm.contact(p, j, on[0]["i"])
+        left = (fm.pose(p, j, on[0]["i"]), fm.pose(p, j, on[1]["i"]))
+        fm.contact(p, j, on[1]["i"])
+        q = Physics(c, play=True)                   # the game's next attempt at the course: the pool kept
+        q.lfx, q.nlife = 1, bytearray(p.nlife)
+        again = tuple(fm.pose(q, j, pr["i"]) for pr in on + [fa])
+        o = Physics(c, play=True)                   # ...another pad's base: other bits
+        o.lfx, o.nlife = 3, bytearray(p.nlife)
+        other = tuple(fm.pose(o, j, pr["i"]) for pr in on)
+        return [pr["dur"] for pr in on], left, again, other, bytes(p.nlife)
+    got = run()
+    globals()["_ONCE_SHARE"] = True
+    try:
+        red = run()
+    finally:
+        globals()["_ONCE_SHARE"] = False
+    ok = got[:4] == ([0, 1], (0, 1), (0, 0, 1), (1, 1)) and got[4][0] == 3
+    redok = red[1] == (0, 1) and red[2] == (0, 0, 1)
+    try:
+        pad_life_bases([LF_ONCE, 1])
+        mb = None
+    except CourseError as e:
+        mb = str(e)
+    bb = pad_life_bases([2, 0, 46], pad_max=4)
+    res.append(("3 MANY `once` lives (141.55.7): +18 %s; one taken, poses (%d, %d); the next attempt %s (the "
+                "farmable one last), base 2 %s, the pool %s; the map's bases %s, %d + 1 refused (%s); red arm "
+                "_ONCE_SHARE (a bit a pad): one taken, poses %s, the next attempt %s" %
+                (got[0], got[1][0], got[1][1], got[2], got[3], got[4].hex(), bb, LF_ONCE, mb and mb[:40], red[1],
+                 red[2]),
+                ok and not redok and bb == [0, 2, 2, 0] and mb is not None and "48 between" in mb))
 
 
 def _pickup_checks(res):
