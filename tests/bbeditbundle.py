@@ -88,7 +88,13 @@ with tempfile.TemporaryDirectory() as t:
         k, _, v = ln.partition(" ")
         if k.isupper():
             vals[k] = v
-    ok(r.returncode == 0, "the probe ran (%s)" % (r.stderr.strip().splitlines()[-1:] or ["exit 0"])[0])
+    # (the exit status FIRST, then the last stderr line that is not the course compiler's WARNING: a probe
+    # the OOM killer took - soak 20261203-000616, the selfcheck's forks beside it - says "signal 9" rather
+    # than ending on a stale-noocclude note that reads like the cause)
+    why = [ln for ln in r.stderr.strip().splitlines() if ln and not ln.startswith("bbcourse: WARNING")][-1:]
+    ok(r.returncode == 0, "the probe ran (%s%s)" % (
+        "exit 0" if r.returncode == 0 else "killed by signal %d - the OOM killer, if it is 9" % -r.returncode
+        if r.returncode < 0 else "exit %d" % r.returncode, ": %s" % why[0] if why else ""))
     ok(vals.get("ROOT") == os.path.join(b, "data"), "the compiler's ROOT is the bundle's data/ (%s)" % vals.get("ROOT"))
     ok(vals.get("ROUNDTRIP") == "True", "MILL read and written byte for byte")
     ok(vals.get("CELLS", "0").isdigit() and int(vals.get("CELLS", "0")) > 100, "MILL lays out (%s cells)"
