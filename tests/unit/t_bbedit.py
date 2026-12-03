@@ -2107,8 +2107,47 @@ def teleport_check():
     return bad
 
 
+def _heart_seen(c, roll, pic):
+    """-> (the heart's icon pixels in PIC, of how many; its Test Roll pose; the lives after a frame on it)"""
+    pr = next(p for p in c.props if p["kind"] == B.K_LIFE)
+    ink = B.PU_INK[B.K_LIFE]
+    pts = [(x, y + c.y0) for (x, y), v in pr["fly"].items() if v == ink]
+    r = next(r for r in roll.p.props if r["kind"] == B.K_LIFE)
+    q = P.pose(roll, r)
+    for _ in range(4):
+        roll.frame(0)
+    return sum(1 for x, y in pts if pic[y][x] == ink), len(pts), q, roll.p.lives
+
+
+def heart_check():
+    """SPEC.md 141.58.98: THE LIFE's heart is in the builder's Iso picture (bbedjob.pickup_icons over the compiled
+    picture, which holds a pickup's lane at pose 0, the bare ground) and Test Roll draws and takes it (bbplay.Roll
+    plays a GAME's course: bz_lfx bit 0). Red arm, run here: the bare picture and a Roll with bit 0 cleared (the
+    old builder) must both miss it"""
+    import bbplay as P_
+    globals()["P"] = P_
+    bad = []
+    c = B.compile_course(B._W4C + "uses pickups life\nprop speed 7 6\nprop life 10 6\n", "heart.bbc",
+                         occluders=False)
+    pic = [bytearray(r) for r in c.pic]
+    for (x, y), v in J.pickup_icons(c).items():
+        pic[y][x] = v
+    got, n, q, lives = _heart_seen(c, P_.Roll(c, start=(10, 6)), pic)
+    if not n or got < n or q != 1 or lives != 1:
+        bad.append("heart: the Iso picture shows %d of its %d icon pixels, Test Roll's pose %d, lives %d after a "
+                   "roll from its cell (want all, 1, 1)" % (got, n, q, lives))
+    red = P_.Roll(c, start=(10, 6))
+    red.p.lfx = 0                               # (the red arm: the builder before 141.58.98)
+    got0, _n, q0, lives0 = _heart_seen(c, red, c.pic)
+    if got0 >= n or q0 or lives0:
+        bad.append("heart: the red arm (the bare picture, bit 0 clear) still shows it: %d px, pose %d, lives %d"
+                   % (got0, q0, lives0))
+    return bad
+
+
 def main():
     bad = []
+    bad += heart_check()
     bad += options_check()
     bad += teleport_check()
     bad += cutout_check()
