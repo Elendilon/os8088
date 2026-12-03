@@ -82,3 +82,11 @@ prop life 7 15 hidden
 archway rect 14 12 16 13 along y under 3 top
 spring 7 14 650 hidden
 gap tile 3 9 se
+
+# ART (docs/plans/bonanza-courses/vault/ART.md; vault/art.py writes the files): four pieces, a line each -
+# delete a line to strike its piece.  The strongroom door on the back wall, gold in alcoves in the left wall,
+# an open chest of coins in the arena's east corner, a crown on the corner pillar
+art vault_door.bba 27 -11 world
+art vault_alcoves.bba -143 -14 world
+art vault_hoard.bba 57 189 world on 18 13
+art vault_crown.bba -14 -78 world
