@@ -16,16 +16,19 @@
 ;
 ; Intro (1 bar): the lid lifts - a harp glissando up the C chord from C4 to
 ;    G6, a held note, and the bass's G in its rest (`spkbass`: the speaker).
-; A  (8 bars), the HOARD, the music box, hushed: the motif twice, over the
+; A  (4 bars), the HOARD, the music box, hushed: the motif once, over the
 ;    harp's bass rolling a chord in 8ths and the harp striking it softly a
-;    half bar at a time; the first time it hangs on D (F+ held), the second it
-;    climbs to A minor and comes home to an open G over C. Only a hat, tapped.
+;    half bar at a time; it climbs to A minor and comes home to an open G over
+;    C. Only a hat, tapped. (2026-12-03, the owner's trial: A was 8 bars, the
+;    motif twice, the first time hanging on D; cut to its second phrase so B,
+;    the half the owner likes best, plays whole inside the course's 35 s.)
 ; B  (8 bars), the GLITTER, glockenspiel over the organ: the same chords
 ;    rolled up in 16ths with a sparkle on top (C, D/C, Em, D), then falling
 ;    like coins (Am, G), then C and D/C in one bar - the lydian turn squeezed
 ;    - and three notes up to the top C, C7, the chest's gleam.
-; Intro, A B for ever: the loop is 16 bars, 2,304 sub-ticks, 42.2 s; one pass
-; with the intro 44.8 s, so the course's 35 s never hears it come round.
+; Intro, A B for ever: the loop is 12 bars, 1,728 sub-ticks, 31.6 s; one pass
+; with the intro 34.3 s, so B starts at 13.2 s and ends inside the course's
+; 35 s.
 ;
 ; IN TUNE (measured on the tool's renders, not heard; SPEC.md 141.20.3's row):
 ; - ONE scale in every part, as above. The scale's two semitones are B - C and
@@ -58,9 +61,6 @@ chord CI = v6 o4 [c e g]1 |
 
 ; --- A: the hoard, on the music box -----------------------------------------------------
 lead LA1 = v13 o4 e8 g8 >c4 e4. d8 |
-lead LA2 = v13 o5 d4 f+4 a4. f+8 |
-lead LA3 = v13 o5 g8 f+8 e8 d8 e4 g4 |
-lead LA4 = v13 o5 f+2. r4 |
 lead LA6 = v13 o5 d4 f+4 a4 >d4 |
 lead LA7 = v13 o6 c4. <b8 a4 e4 |
 lead LA8 = v13 o5 g2. r4 |
@@ -76,8 +76,6 @@ bass RCD = v10 o3 c8 g8 >c8 e8 <c8 a8 >d8 f+8 |
 
 chord HC  = v6 o4 [c e g]2 [c e g]2 |
 chord HDC = v6 o4 [d f+ a]2 [d f+ a]2 |
-chord HEM = v6 o4 [e g b]2 [e g b]2 |
-chord HD  = v6 o4 [d f+ a]2 [d f+ a]2 |
 chord HAM = v6 o4 [a >c e]2 [a >c e]2 |
 
 drum DA = v7 r4 h4 r4 h4 |
@@ -104,14 +102,10 @@ drum DB = v9 k8 h8 h8 h8 h8 h8 h8 h8 |
 
 order LI  BI  CI  -            ; 0: the lid lifts
 order LA1 RC  HC  DA           ; 1: A, the hoard - the loop comes back here.  C
-order LA2 RDC HDC DA           ;    D/C
-order LA3 REM HEM DA           ;    Em
-order LA4 RD  HD  DA           ;    D: the F+ hangs
-order LA1 RC  HC  DA           ;    C
-order LA6 RDC HDC DA           ;    D/C
+order LA6 RDC HDC DA           ;    D/C: up to the top D
 order LA7 RAM HAM DA           ;    Am
 order LA8 RC  HC  DA           ;    C: an open G
-order LB1 RC  OC  DB           ; 9: B, the glitter.  C
+order LB1 RC  OC  DB           ; 5: B, the glitter.  C
 order LB2 RDC ODC DB           ;    D/C
 order LB3 REM OEM DB           ;    Em
 order LB4 RD  OD  DB           ;    D
