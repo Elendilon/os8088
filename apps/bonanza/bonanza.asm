@@ -1266,12 +1266,14 @@ bz_ppadr:
 ; bz_ppad1 - pad AL's poses from the slot (ES = the pathway) -> SI its record,
 ; DL its sign's: 0 OPEN, 1 + the medal once DONE (bz_medal); a HIDDEN pad's
 ; 0 (the bare picture) until a secret route at it is TAKEN (bz_psecr), then
-; 1 + that; the VISIBLE END of a secret route's + 4 once it is taken (the
-; route drawn in its lane) - and DH its icon's rest pose: 0, or 1 on a hidden
-; pad shown (its icon's poses one more, 141.22.3).  Preserves all else.
+; 1 + that, and + 4 more once TWO are (its WAY ON drawn too, 141.22.12); the
+; VISIBLE END of a secret route's + 4 once it is taken (the route drawn in its
+; lane) - and DH its icon's rest pose: 0, or 1 on a hidden pad shown (its
+; icon's poses one more, 141.22.3).  Preserves all else.
 bz_ppad1:
     push ax
     push bx
+    push cx
     call bz_ppadr
     xor dx, dx
     push si
@@ -1285,13 +1287,14 @@ bz_ppad1:
     mov ah, [es:si + 3]
     test ah, 0c0h               ; hidden, or the visible end of a secret route
     jz .o
-    call bz_psecr               ; ZF = 0: a secret route at pad AL TAKEN
+    call bz_psecr               ; CH = the secret routes at pad AL TAKEN
     jz .nt
     test ah, 80h
     jz .ve
     inc dx                      ; HIDDEN, shown: 1 + p, its icon 1 + its frame
     inc dh
-    jmp short .o
+    dec ch                      ; (its way in and its WAY ON both taken: + 4)
+    jz .o
 .ve:
     add dl, 4                   ; the VISIBLE END: 4 + p
     jmp short .o
@@ -1300,22 +1303,22 @@ bz_ppad1:
     jz .o
     xor dl, dl
 .o:
+    pop cx
     pop bx
     pop ax
     ret
 
-; bz_psecr - ZF = 0 when a SECRET route with pad AL at either end is TAKEN
-; (bz_nrtk).  ES = the pathway.  Preserves all.
+; bz_psecr - CH = how many SECRET routes with pad AL at either end are TAKEN
+; (bz_nrtk), ZF = 1 none.  ES = the pathway.  Clobbers CL; preserves all else.
 bz_psecr:
     push bx
-    push cx
     push si
     mov bx, [bz_ptho]
     mov si, [bz_ptro]
     xor cx, cx
 .r:
     cmp cl, [es:bx + 1]
-    jae .no
+    jae .out
     test byte [es:si + 3], 1
     jz .n
     cmp [es:si], al
@@ -1330,17 +1333,16 @@ bz_psecr:
     call bz_dwtst
     pop si
     pop ax
-    jnz .out
+    jz .n
+    inc ch
 .n:
     add si, BZ_PTH_ROUTEREC
     inc cx
     jmp short .r
-.no:
-    cmp al, al                  ; ZF = 1
 .out:
     pop si
-    pop cx
     pop bx
+    or ch, ch
     ret
 
 ; bz_proute - route AL's record (ES = the pathway) -> SI, and ZF = 0 when it
