@@ -24310,7 +24310,7 @@ $(BUILD)/bzvga.bin: apps/bonanza/bzvga.asm apps/bonanza/bzvga.inc apps/os88api.i
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
 # THE TEST PART (SPEC.md 141.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
 # shell part is; that build's last row, after the VGA's (BZ_P_TEST), and in no other build
-$(BUILD)/bztest.bin: apps/bonanza/bztest.asm apps/bonanza/bztest.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
+$(BUILD)/bztest.bin: apps/bonanza/bztest.asm apps/bonanza/bztest.inc apps/bonanza/bzballgen.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                      $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
 BZ_TESTPART := $(if $(BZDEV),$(BUILD)/bztest.bin)

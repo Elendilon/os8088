@@ -293152,8 +293152,9 @@ the arena line of `tests/pins.txt` (its N debt) now holds the balls too.
 - **`op_arquery` is opt-in** (`OP_WANT_ARQUERY`): BONANZA does not call it,
   and a harness reads `op_arena`, `op_arsz`, `op_artop` and `op_arres` by name
   (`tests/bonanza_ring.py`'s `EXTRA_EQUS`).
-- **The arena is PINNED** in BONANZA (no `OP_ONMOVE`): its parts' segments sit
-  in DS and ES under the frame, bucket C as before (tests/pins.txt).
+- **The arena was PINNED** in BONANZA (no `OP_ONMOVE`): its parts' segments
+  sit in DS and ES under the frame. **Since 141.25.4.4 it is MOVABLE** outside
+  the frame loop and pinned across it (`bz_mpin`).
 - **`bz_arforce` is gone** (story 9.8's consequence; dropped 2026-11-19 to
   free the package's window, 2 bytes of bss): it was the harness's `OP_ARFORCE` byte - non-zero,
   `op_areserve` reserved nothing and the arena was claimed from the ceiling,
@@ -293174,6 +293175,133 @@ the arena line of `tests/pins.txt` (its N debt) now holds the balls too.
 - **The rows** updated for the count: `bonanzaexit` (inside a play: the
   desktop's claims less the shell, plus the course, the desktop title's arena
   become the play's) and `bonanzamega`'s case 10 the same way.
+
+##### 141.25.4.4 Every claim MOVABLE where it can be (the owner, 2026-12-03)
+
+**The defect.** On a VGA machine DOWN (course K 1, the largest: its fetch,
+with the kit's dictionary kept under it, wants ~150KB in one run) refused
+"Not enough memory" from the pathway, and the game fell back to the title;
+the CGA loaded it. The heap at the refusal (MartyPC `os8088_xt_vga`, the
+owner's `BONANZA.DAT` resting on pad 2) held 267KB free in five runs, the
+largest 136.5KB - cut up by FOUR of BONANZA's own claims, every one PINNED
+(40.5KB, 5.5KB, 61.5KB and 36KB; 141.25.4.5 names each). `bz_phrel` had rightly dropped the held pathway. A compaction
+cannot move a pinned claim (66.2), so the claim failed with the room there.
+
+**The owner's decision (verbatim):** *"We should have all the claims be
+movable, if they can be moved; that prevents more issues like this in the
+future (downhill is unlikely to remain the largest course)."*
+
+**The contract.**
+
+1. **BONANZA defines `OP_ONMOVE bz_partsmv`** (20.12.12), so the standard's
+   `op_movable`/`op_pin` and the arena's own declaration (`op_ardecl`,
+   `op_armv`, 20.12.16) are assembled. The arena is then declared by the
+   standard at its claim and again after every fetch into it; BONANZA
+   declares the rest:
+   | claim | declared | its proc |
+   |---|---|---|
+   | the KIT (`BZ_P_KIT`) | `bz_kget`, after the fetch and `bz_kxf` | `op_lazymv` |
+   | the COURSE part (a course K, the pathway, the title) | the end of `bz_cload` (`bz_cdecl`, `[bz_cbase]` its base) | `op_lazymv` |
+   | the VGA part (`BZ_P_VGA`, far-called code) | `bz_vprep`, once the stamp passed, before the copies' claim | `op_lazymv` |
+   | the VGA balls' copies (`bz_vbseg`) | `bz_vprep`, after the claim | `bz_vbmv` |
+   | the SHELL part (`BZ_P_SHELL`, far-called code) | `bz_shcall`, after every call into it | `op_lazymv` |
+   | the TEST part (`BZ_P_TEST`, BZDEV=1 only, far-called code) | `bz_tget`, once its alias is in `bz_tfp` | `op_lazymv` |
+   | the ARENA (the bundle, the balls, the sound, the families) | the standard (`op_arset`, `op_arback`) | `op_armv` |
+2. **`bz_partsmv` puts right every word that points into the moved claim**,
+   called with `BX` = was and `DX` = now after the standard's own half (the
+   row's banked word, `[op_arena]` and every arena row's word):
+   - a word that IS a claim's base takes `DX` when it held `BX`: `bz_kseg`,
+     `op_dict + 2` (the kit as the course fetch's dictionary - the fetch
+     reads it after its claim), `bz_cbase`, `bz_shfp + 2`, `bz_tfp + 2`
+     (BZDEV) and every `bz_vfp + 2` (a real-mode kernel's code alias IS the
+     segment);
+   - **the course** (`[bz_cbase]` was `BX`): `bz_cseg`, `bz_mseg`, every
+     `bz_shseg` and `bzs_mseg` when it is the course's song (not
+     `bzs_vseg`/`bzs_tseg`, a finish tune in the bundle) - each non-zero word
+     moved by `DX - BX`;
+   - **the arena** (`[op_arena]` is `DX`): every word inside `[BX, BX +
+     op_arsz)` moved by `DX - BX`: `bz_bsegs`, `bz_bseg`, `bzs_pseg`,
+     `bzs_vseg`, `bzs_tseg`, `bzs_mseg`, each family record's data and code
+     segments (`bz_frec`) and each hook list entry's code segment (`bz_fhl`).
+   The VGA copies' cache key (the three ball segments written at their
+   head, bzvga.asm) is left stale on purpose: a key that no longer matches
+   makes the next `BZV_CONV` convert again, which is correct, once.
+3. **When a move can happen.** Only the UI task compacts, and only inside a
+   claim (66.3.1) - so only at a claim BONANZA makes itself (a fetch, the
+   copies' claim, the staging claim of a demo file) or one the kernel makes
+   on the UI task beneath one of BONANZA's calls (a file call's sector cache,
+   a window's raise cache, `OSAPI_FSX_RUN`'s way in and out). **Never under
+   the frame loop**: `bz_play` is `bz_mpin`, the loop (`bz_play0`), then
+   `bz_munpin` - every claim above PINNED for the play (`op_pin`,
+   `OSAPI_MEM_MOVABLE AX = 0`) and declared again after it, so an in-play
+   claim (L's staging claim, a refused kit's fetch) moves nothing while the
+   loop's registers and stack hold segments of the course, the balls, the
+   copies or the VGA part. The same pair brackets **every far call into the
+   SHELL part** (`bz_shcall`): the face is painted with the course, the
+   arena and the shell's own CS on the stack. **The kit is pinned across
+   `bz_rout`'s two writes** (W's `bz_wdone`, the window's F5 `bzmenu.inc`):
+   the write's `ES:BX` is the kit's tail and the file layer claims between
+   transfers (66.5.7.1). Everywhere else no segment of a movable claim is
+   held in a register or on the stack across a call that can claim:
+   `bz_cload`'s steps each read the words afresh (`bz_ffetch` reloads `ES`
+   from `bz_cseg` after every fetch, `bz_vprep` takes the code alias after
+   its fetch and before its claim, and the copies' claim can move the VGA
+   part only before `BZV_CONV` reads `bz_vfp`).
+4. **A held pathway stays movable while a course plays**: `bz_cdrop` keeps
+   it (141.22.7) and zeroes `bz_cbase`, so nothing of BONANZA's points into
+   it but its row, which the standard keeps; `bz_cload` takes it again
+   through `op_seg` and `bz_cbase` before any later claim of the load.
+5. **kern_mega**: the procs are never called there (its compactor rebases
+   every selector, the claim's and each `SEG_SUB`/`SEG_SUBC` made of it,
+   and tells nobody - 20.12.16, memory.inc's `mem_mpmove`), so every word
+   above holds a selector that is still right after a move, a CS on the stack
+   included. The declarations are made there too and nothing is gated: the
+   same claims move on kern_mega.
+6. **What stays pinned, and why** (`tests/pins.txt`): the transients, each
+   claimed and freed (or fetched and dropped) inside one call - a demo
+   file's staging claim (`bz_lseg`), a shipped demo's part (`bz_tlog`), the
+   title's demos (`BZ_P_TDEMO`) - bucket C. The TEST part and the VGA part
+   are far-called code, and move anyway: neither ever claims nor calls out
+   (bztest.asm's and bzvga.asm's rule 3), so no claim can happen while a CS
+   of theirs is on the stack. The ARENA's rows (`BZ_P_FBUN` and the fetch
+   families') read as pinned to `tests/unit/t_pins.py`, which cannot see the
+   standard's `op_ardecl`; their lines say so (X).
+
+
+##### 141.25.4.5 As built (2026-12-03)
+
+- **The four walls, named** (the repro's heap at the moment DOWN came up, the
+  same disk, MartyPC `os8088_xt_vga`): the KIT's claim 40.5KB (`[bz_kseg]`),
+  the VGA part 5.5KB, the copies 61.5KB
+  (`[bz_vbseg]`), the ARENA 36KB (`[op_arena]`) - and the held pathway
+  34.5KB. In the refusal's map they sat at 22400, 2C600, 4D200 and 65200.
+- **The fix, SEEN** (MartyPC, the owner's disk with this build's
+  `BONANZA.O88`, `BONANZA.DAT` resting on pad 2, Enter): `MEMP_AVAIL`
+  answered 299.5KB where it had answered 136.5KB (it plans the compaction
+  of every movable claim), so `bz_phrel` KEPT the pathway, and DOWN's
+  150KB claim compacted the rest down: the kit, the VGA part, the copies,
+  the held pathway and the arena packed at 21000 - 4D800, DOWN at 4D800 -
+  73000, 113KB free above it. Four seconds into the play `bz_mode` 0, the
+  arena had MOVED again (4480 -> 7300, the batch's regrow) and every word
+  followed it: `bz_bsegs` 7300/7554/7708, `bzs_pseg`/`vseg`/`tseg` inside
+  it, the family record 7AFE; `bz_vfp`'s segment the VGA part's 2B20. On the
+  CGA (`os8088_5150_cga_gla`) the same: DOWN up, the arena moved 3D80 ->
+  6C00 with every word, the play running.
+- **What it costs** (MEASURED, image + bss against `APP_MAX_SIZE` 0xFE00):
+  the shipped BONANZA **+498 bytes** (the standard's `op_movable`, `op_pin`,
+  `op_lazymv`, `op_ardecl` and `op_armv`, and BONANZA's `bz_partsmv`,
+  `bz_mpin`/`bz_munpin`, `bz_cdecl`, `bz_vbmv`, `bz_kmov` and their calls;
+  `bz_cbase`, 2 of bss): 931 spare -> **433**. Each pin or declaration is
+  one `OSAPI_MEM_MOVABLE` far call: six each way round a play and a shell
+  call, nothing in a frame.
+- **The BZDEV=1 build fits again.** It was already 300 bytes OVER at the
+  base (`732a13a11`: every soak row that drives the game failed at the
+  build), and this work made it 813 over. Its copy of the ball generator
+  (`bzballgen.inc`, 1,212 bytes, run ONCE at the open) moved into its TEST
+  part as vector `BZT_BALLGEN` (bztest.asm; the one table read through CS,
+  `BG_INPART`), an 11-byte stub resident: **388 bytes spare**. The shipped
+  build assembles the routine resident as before, byte for byte;
+  `tools/bzballchk.py` generates all three balls exactly from both forms.
 
 #### 141.25.5 The balls generated at fetch (story 9.4)
 
@@ -311767,6 +311895,8 @@ wrote only the first two words.
   folded into one step (`merge_since`), the background with them.
 - **The picture shows it**: `bbedjob.palette` (the picture, the Kit tab, the art drag) gives colour 0 the byte's
   ground instead of black. The Hercules picture is untouched (141.16.6).
+  **Test Roll too** (the owner, 2026-12-03: it showed black): `bbplay.palette` is the picture job's
+  `bbedjob.palette`, not a copy of it, so its frames take the course's ground as the Iso view does.
 
 **Checked by** `tests/unit/t_bbedit.py` item 26's `_ground_case` (palette 0 dim and Background 9 write
 `palette 0 dim ground 9`, byte 09h, colour 0 light blue, read back, one undo restores the text; a red arm with the
