@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as t:
     G.compose(o0, [], disk=d0, size=360, log=log)
     ok(rb(o0) == rb(os.path.join(ROOT, "build", "bonanza.o88")),
        "the shipped list composed is build/bonanza.o88 byte for byte (%d bytes)" % os.path.getsize(o0))
-    ok(counts(o0) == (len(ship), len(ship), 12), "its counts are %d courses, %d demos, 12 pads" % (len(ship), len(ship)))
+    ok(counts(o0) == (len(ship), len(ship), 13), "its counts are %d courses, %d demos, 13 pads" % (len(ship), len(ship)))
     ref360 = os.path.join(ROOT, "build", "bonanza360.img")
     if os.path.isfile(ref360):   # bonanzadisk is on demand, not in `all`
         ok(rb(d0) == rb(ref360), "its --disk --size 360 is build/bonanza360.img byte for byte")

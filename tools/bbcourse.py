@@ -38525,13 +38525,13 @@ def _path_checks(courses, res):
     sec = [r for r in pth["routes"] if r["secret"]]
     exs = [course_exits(courses[pth["pads"][r["a"]]["K"]]) for r in sec]
     res.append(("8R the shipped map's secret route%s: %s - each opened by a HIDDEN exit and a SIDE or a SHORTCUT, "
-                "and KEEP's exit 1 (the treasury) opens a SHORTCUT (SPEC.md 141.22.11)" % (
+                "and KEEP's exit 1 (the treasury) opens the one to TREASURE VAULT (SPEC.md 141.22.11)" % (
                     "" if len(sec) == 1 else "s", "; ".join("%d -> %d by %s's exit %d, %s" % (
                         r["a"], r["b"], pth["pads"][r["a"]]["crs"], r["exit"], r.get("verdict")) for r in sec)
                     or "none"),
                 all(ex.get(r["exit"]) is True and r.get("verdict") for r, ex in zip(sec, exs))
                 and any(pth["pads"][r["a"]]["crs"] == "KEEP" and r["exit"] == 1
-                        and str(r.get("verdict")).startswith("SHORTCUT") for r in sec)))
+                        and pth["pads"][r["b"]]["crs"] == "VAULT" for r in sec)))
     # the map's layout (option A, the owner's, 2026-11-19): pad 0 plays ROLL, pad 1 HOP, ROLL's exit 0 the
     # route to HOP and HOP's exit 0 on to pad 2 (DOWNHILL DECISION's place), whose exits 0 and 1 branch; at
     # least one route crossing between pages

@@ -28,7 +28,7 @@
  10. THE MAP (141.58.20): every pad, route, icon and lives statement of the shipped pathway reads and writes
     back to the same meaning (bbedmap.parse_map / *_code); a route step bridged is legal; pad 1 dragged a cell
     takes its routes with it and the map compiles; a pad dropped on another's cell is refused; a course of
-    the author's (`# builder-course:`) put on the map from pad 7, one of the two pads whose course has an exit free,
+    the author's (`# builder-course:`) put on the map from pad 7, one of the three pads whose course has an exit free,
     at (7, 6) - pad, route, icon - compiles.
  11. EDITS KEEP THE ROUTE (141.58.22): a floor cut back from under two route points leaves them moved to the
     nearest floor (relocate_ways), folded into the edit's one undo step (merge_since), and the course lays out;
@@ -2398,8 +2398,9 @@ def main():
         d = E.Document(open(pp, encoding="ascii").read() + "# builder-course: xtra.bbc\n", tp)
         m = M.parse_map(d.statements())
         ends = [n for n in m["pads"] if M.free_exit(m, n, M.pad_exits(m, n, d.text(), tp)) is not None]
-        if ends != [4, 7]:                      # (the map's two ends: every other pad's exits open a route)
-            bad.append("map: the pads with an exit free are %r, not the two ends [4, 7]" % ends)
+        if ends != [4, 7, 12]:                  # (the map's two ends and TREASURE VAULT, a SIDE pad whose exit opens
+            bad.append("map: the pads with an exit free are %r, not [4, 7, 12]" % ends)    # nothing yet: every
+                                                # other pad's exits open a route)
         for code in M.place_course(m, "XTRA", (7, 6), 7, ("icons/first32x24.bba", os.path.join(
                 B.COURSE_DIR, "icons", "first32x24.bba")), exits=M.pad_exits(m, 7, d.text(), tp)):
             d.insert(code)
