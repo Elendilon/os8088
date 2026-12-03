@@ -314,7 +314,7 @@ OPTIONS = {
         O("overwrite", "flag", "Ends the other timed effect"),
         O("respawn", "flag", "Comes back when its effect ends"),
     ],
-    ("prop", "life"): [O("once", "flag", "Once: taken for good (one a course)")],
+    ("prop", "life"): [O("once", "flag", "Once: taken for good, once a game")],
 }
 OPTIONS[("prop", "jump")] = OPTIONS[("prop", "speed")]
 
