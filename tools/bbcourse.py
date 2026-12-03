@@ -29167,7 +29167,7 @@ def _plan_hold(p, k, ax):
     return PLAN_W2K[tuple(s)] | (k & ~(K_L | K_R | K_U | K_D))
 
 
-def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean=None, grip=None):
+def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean=None, grip=None, jump=None):
     """step p in place: 141.6's autopilot, Space added on the steps in HOPS (counted from 0), for at most n
     steps -> (ok, keys, the step it failed on): ok when the next way is taken (p.wp moves) or the goal reached
     with no fall, no RETURN and no timeout; a fall, a shatter or PLAN_STALL steps stuck fail it.  HOLD: (axis,
@@ -29181,8 +29181,10 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean
     the back-up), _plan_lean's keys in place of the arrows (SPEC.md 141.14.7.4.9).  GRIP: (t, length), Grip
     alone on steps t .. t + length - 1, never stuck while held (a BRAKE, SPEC.md 141.14.7.4.10).  P.pfall (the
     fourth pass): ONE fall in the leg accepted when the ball respawns on a flag, the leg going on from there
-    (SPEC.md 141.14.7.4.12)"""
+    (SPEC.md 141.14.7.4.12).  JUMP: a JUMP HOP's press step (SPEC.md 141.14.7.4.14) - from it _plan_lean's keys
+    through the flight, then, once the ball is down, no arrow: it rolls out to the way on its momentum"""
     w, nf = p.wp, p.nfall
+    jland = False
     pf = getattr(p, "pfall", False)                 # (SPEC.md 141.14.7.4.12: the last resort's fall on a flag)
     sw = (getattr(p, "pswitch", None) or {}).get(w)    # (SPEC.md 141.14.7.4.7: the leg's way a SWITCH's cell)
     i0, keys, last, still = st if st is not None else (0, [], None, 0)
@@ -29205,6 +29207,9 @@ def _plan_leg(p, hops, n, hold=None, aim=None, trail=None, st=None, back=0, lean
             k = _plan_rev(k)
         elif lean is not None and i >= lean:
             k = _plan_lean(p, k)
+        if jump is not None and i >= jump:          # (a JUMP HOP: SPEC.md 141.14.7.4.14)
+            jland = jland or (i > jump + 3 and not p.air)
+            k = k & ~(K_L | K_R | K_U | K_D) if jland else _plan_lean(p, k)
         if grip is not None and grip[0] <= i < grip[0] + grip[1]:
             k = K_GRIP | (k & K_HOP)          # (a BRAKE: Grip alone, SPEC.md 141.14.7.4.10)
         k |= K_HOP if i in hops else 0
@@ -29539,7 +29544,8 @@ def _plan_tries(p, spent, nohop=False, hold=False, flags=None, tt=None):
         yield from _plan_stands(p, spent, tt, trail)    # not jump it - 141.14.7.4.5)
     if not nohop:                                   # (nohop: the selfcheck's red arm, the arrows alone)
         yield from _plan_hops(p, spent, fail)
-    sw = (getattr(p, "pswitch", None) or {}).get(p.wp)
+        yield from _plan_jumphops(p, spent, fail)   # (a Hop under the JUMP pickup: SPEC.md 141.14.7.4.14)
+    sw =(getattr(p, "pswitch", None) or {}).get(p.wp)
     if sw is not None and sw[2] is not None and not nohop and not p.fsl[sw[0]][0] >> sw[1] & 1:
         yield from _plan_runups(p, spent, sw[2])    # (a SWITCH way's leg: SPEC.md 141.14.7.4.7)
     if hold:
@@ -29928,6 +29934,54 @@ def _plan_hops(p, spent, fail):
                 return
 
 
+_NOJUMPHOP = False            # the JUMP HOPS' red arm (SPEC.md 141.14.7.4.14)
+
+
+def _plan_jumping(p, n, spent):
+    """the steps of the leg's arrows' run from P, its first N, on which the ball HOLDS the JUMP pickup's effect
+    (its timer running: SPEC.md 141.25.9) - held from the leg's start, or taken on the way, the pickup most
+    often on the leg's own way cell -> a list of step numbers (none on a course with no jump)"""
+    j = p._fk.get(K_JUMP) if getattr(p, "fam", None) else None
+    if j is None:
+        return []
+    q, st, out = _clone(p), [0, [], None, 0], []
+    for i in range(n):
+        if q.fsl[j][2] | q.fsl[j][3]:
+            out.append(i)                           # (held as step I's keys are pressed)
+        _plan_leg(q, (), i + 1, st=st)
+        if st[0] != i + 1:                          # (the leg ended on this step: way, goal, fall, stall)
+            break
+    spent[0] += len(st[1])
+    return out
+
+
+def _plan_jumphops(p, spent, fail):
+    """_plan_tries' JUMP HOPS (SPEC.md 141.14.7.4.14): on a leg whose ball holds the JUMP pickup's effect, a Hop
+    pressed on each step it is held (up to the step the arrows failed or took the way on, +1) with the CARDINAL
+    push toward the leg's way (_plan_lean's, 141.14.7.4.9) through the flight - the long flight carried along
+    the way's world axis, where 141.6's arrows, steering the way's SCREEN point, pull it across a one-wide
+    landing at another level (the owner's TREASURE VAULT) - and no arrow once the ball is down, so it rolls out
+    to the way rather than being driven off the landing's far end.  After the Hops; at most PLAN_ALT"""
+    if _NOJUMPHOP or not getattr(p, "rcells", None) or p.wp >= len(p.rcells):
+        return
+    found = 0
+    specs = [("c", (t,), t + PLAN_FLIGHT, {"jump": t})
+             for t in _plan_jumping(p, min(fail + 2, PLAN_SEG), spent)]
+    if not specs:
+        return
+    tries = _tryseq(p, specs, spent)
+    for _s in specs:
+        if spent[0] > PLAN_BUDGET:
+            return
+        ok, keys, _f, q = next(tries)
+        spent[0] += len(keys)
+        if ok:
+            yield keys, q
+            found += 1
+            if found >= PLAN_ALT:
+                return
+
+
 def _plan_holds(p, spent, fail):
     """_plan_tries' HOLDS (SPEC.md 141.14.7.4.2): the leg again, the arrows _plan_hold's for PLAN_HOLD's
     lengths (shortest first) from every PLAN_HOLD_EVERY'th step up to the step the arrows failed on (+1), the
@@ -29967,7 +30021,7 @@ def route_plan(c, nohop=False, nohold=False):
     the stands', _NOBRAKE, _NOSPRHOP and _NOFALL the last resorts')"""
     memo = c.__dict__.setdefault("_hplan", {})     # (kept with the course, the compile cache's copy too;
     key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH,
-           _NOLEAN, _NOBRAKE, _NOSPRHOP, _NOFALL)   # by its identity and ball: a course edited is
+           _NOLEAN, _NOBRAKE, _NOSPRHOP, _NOFALL, _NOJUMPHOP)   # by its identity and ball: a course edited is
     if key in memo:                                 # another)
         return memo[key]
     one = not nohold and any(q["kind"] == TT_K for q in c.props)    # (a TURNTABLE's course: ONE pass, every
@@ -30041,7 +30095,7 @@ def branch_plan(c, name, want=()):
     route_plan's"""
     memo = c.__dict__.setdefault("_bplan", {})
     key = (c.ident, c.ball, name, tuple(sorted(want)), _NOFLAG, _NOSWITCH, _NORUNUP, _NOBRAKE, _NOSPRHOP, _NOFALL,
-           _NOBRLAST, _NOBRGOAL)
+           _NOBRLAST, _NOBRGOAL, _NOJUMPHOP)
     if key in memo:
         return memo[key]
     tiles = branch_route(c, name)
@@ -44528,6 +44582,47 @@ _BRFINISH = ('course N "n"\nwidth 64\norigin 256\nball rubber\nlimit 90\n'
              'way 3 9 branch B\nway 12 9 branch B\nway 12 4 branch B\n')
 
 
+# SPEC.md 141.14.7.4.14's case (the owner's TREASURE VAULT in small): a glass ball takes the JUMP pickup on its way
+# (13, 7), a 2-cell gap, a ONE-WIDE strip 1.5 units UP beyond it, and the next way (the goal, 6 7) at the start's
+# level past the strip.  141.6's arrows roll into the gap; a glass Hop falls short; the jump's Hop clears it, but
+# the arrows, steering the lower way's SCREEN point, carry its long flight across the strip's side
+_JUMPSTRIP = ('course N "n"\nwidth 64\norigin 256\nball glass\nuses pickups\nlimit 60\n'
+              'floor rect 12 7 17 8 flat 8\nfloor rect 7 7 10 8 flat 9.5\ngoal rect 5 7 7 8 flat 8\n'
+              'start 16 7\nway 16 7\nway 13 7\nway 6 7\nprop jump 13 7 for 3\n')
+
+
+def _sc_jumphop(res):
+    """--selfcheck section `hopplan`, item 15 (SPEC.md 141.14.7.4.14): the JUMP HOP - _JUMPSTRIP's route found with
+    the jump's Hop, no fall, no return; RED ARM _NOJUMPHOP (the Hops and every later pass as they were): none"""
+    global _NOJUMPHOP
+    c = compile_course(_JUMPSTRIP, "<a jump over a gap onto a one-wide strip>", occluders=False, strict=False)
+    plain = Physics(c, play=True)
+    plain.tsec = 0
+    while plain.nstep < PLAN_STEPS and not plain.goal and not plain.nfall:
+        plain.step(plain.auto())
+    runs = []
+    for arm in (False, True):
+        _NOJUMPHOP = arm
+        try:
+            c.__dict__.pop("_hplan", None)
+            plan = route_plan(c)
+        finally:
+            _NOJUMPHOP = False
+            c.__dict__.pop("_hplan", None)
+        q = Physics(c, play=True)
+        q.tsec = 0
+        for k in plan or ():
+            q.step(k)
+        runs.append((plan, q))
+    (plan, q), (red, _r) = runs
+    ok = plain.nfall and plan is not None and q.goal and not q.nfall and not q.nret and q.nhop and red is None
+    res.append(("15 the JUMP HOP (141.14.7.4.14): the jump pickup on a way, a 2-cell gap and a one-wide strip 1.5 up "
+                "- 141.6's arrows %s; the search finds a route (%s steps), its replay at the goal with %d falls, %d "
+                "returns and %d Hops; RED ARM: the jump hops off (_NOJUMPHOP) finds %s" % (
+                    "FALL" if plain.nfall else "do not fall (the case is gone)", len(plan) if plan else "NO",
+                    q.nfall, q.nret, q.nhop, "none" if red is None else "one in %d" % len(red)), bool(ok)))
+
+
 def _sc_branchplan(res):
     """--selfcheck section `hopplan`, items 13 and 14 (SPEC.md 141.14.7.4.13): a BRANCH's search - item 13, its
     LAST RESORTS: _ICEPLATE's route as a branch, branch_plan finds it with the BRAKE (Grip, no fall); RED ARM
@@ -44809,6 +44904,7 @@ def _sc_hopplan(X, res):
                     "none" if red2 is None else "one in %d" % len(red2)), bool(ok)))
     _sc_lastresort(res)                             # SPEC.md 141.14.7.4.10 - .12 and 141.14.4.1.7
     _sc_branchplan(res)                             # SPEC.md 141.14.7.4.13
+    _sc_jumphop(res)                                # SPEC.md 141.14.7.4.14
     # every compiled course the arrows alone finish touching every flag: its route demo is the plain
     # autopilot's, key for key
     same, n = True, 0
