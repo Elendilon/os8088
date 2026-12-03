@@ -1,0 +1,122 @@
+; BOUNCE BONANZA - song 14, "Treasure Vault": TREASURE VAULT's own (SPEC.md 141.20)
+;
+; C LYDIAN at 91 BPM: a 16th is one row of NINE sub-ticks, a bar of 4/4 a
+; pattern (rows 16, 144 sub-ticks, 2.64 s). ONE SCALE in every part - C D E
+; F+ G A B, G major's seven notes with C for the tonic - so the raised fourth
+; IS the scale and not an accidental: no note is ever raised in one part while
+; another has it plain.
+;
+; The course is a secret: a hidden room behind Clockwork Keep's treasury, a
+; glass ball among tall pillars and four hearts on the floor. So the tune is a
+; door opening onto something that GLITTERS, hushed and then wondering. Its
+; harmony is the lydian's one move, C to D over a held C and back (I - II/I -
+; I), the film score's "look at that"; its motif climbs the C chord and leans
+; on that raised fourth:
+;   e8 g8 >c4 e4. d8 | d4 f+4 a4. f+8 |        (over C | D/C)
+;
+; Intro (1 bar): the lid lifts - a harp glissando up the C chord from C4 to
+;    G6, a held note, and the bass's G in its rest (`spkbass`: the speaker).
+; A  (8 bars), the HOARD, the music box, hushed: the motif twice, over the
+;    harp's bass rolling a chord in 8ths and the harp striking it softly a
+;    half bar at a time; the first time it hangs on D (F+ held), the second it
+;    climbs to A minor and comes home to an open G over C. Only a hat, tapped.
+; B  (8 bars), the GLITTER, glockenspiel over the organ: the same chords
+;    rolled up in 16ths with a sparkle on top (C, D/C, Em, D), then falling
+;    like coins (Am, G), then C and D/C in one bar - the lydian turn squeezed
+;    - and three notes up to the top C, C7, the chest's gleam.
+; Intro, A B for ever: the loop is 16 bars, 2,304 sub-ticks, 42.2 s; one pass
+; with the intro 44.8 s, so the course's 35 s never hears it come round.
+;
+; IN TUNE (measured on the tool's renders, not heard; SPEC.md 141.20.3's row):
+; - ONE scale in every part, as above. The scale's two semitones are B - C and
+;   F+ - G; no two parts sound either pair for longer than a passing 8th.
+; - only the bank's patches MEASURED true on the tool's OPL2 (KEEP.md section
+;   16): music box, glockenspiel, harp, organ. No pluckbass, bass, lute or
+;   stab (they read flat as they decay), nothing with the chip's vibrato, no
+;   scoop and no arpeggio macro.
+; - THE SPEAKER: the lead is the tune; `spkbass` gives it the bass only where
+;   the lead rests, and every bass note it can reach there is C3 or above - in
+;   this scale C3 +2.5 cents, D3 +2.2, E3 +2.1, the rest under 1 (B2 is -6.5,
+;   so the bass never sits there in a lead rest). The lead's worst is B6, +2.8.
+; - the drums the speaker blips are in the key: the kick falls D2 to B1. The
+;   hat is the chip's alone; no snare, tom or clap is written.
+
+song vault "Treasure Vault"
+groove 9
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead musicbox
+voice bass harp
+voice chord harp
+
+; --- the intro: the lid lifts ---------------------------------------------------------
+lead LI  = @harp v12 o4 l16 c e g >c e g >c e g4 r4 |
+bass BI  = v10 o3 c2. g4 |
+chord CI = v6 o4 [c e g]1 |
+
+; --- A: the hoard, on the music box -----------------------------------------------------
+lead LA1 = v13 o4 e8 g8 >c4 e4. d8 |
+lead LA2 = v13 o5 d4 f+4 a4. f+8 |
+lead LA3 = v13 o5 g8 f+8 e8 d8 e4 g4 |
+lead LA4 = v13 o5 f+2. r4 |
+lead LA6 = v13 o5 d4 f+4 a4 >d4 |
+lead LA7 = v13 o6 c4. <b8 a4 e4 |
+lead LA8 = v13 o5 g2. r4 |
+
+; the bass rolls the bar's chord in 8ths, on the harp
+bass RC  = v10 o3 c8 g8 >c8 e8 g8 e8 c8 <g8 |
+bass RDC = v10 o3 c8 a8 >d8 f+8 a8 f+8 d8 <a8 |
+bass REM = v10 o3 e8 b8 >e8 g8 b8 g8 e8 <b8 |
+bass RD  = v10 o3 d8 a8 >d8 f+8 a8 f+8 d8 <a8 |
+bass RAM = v10 o2 a8 >e8 a8 >c8 e8 c8 <a8 e8 |
+bass RG  = v10 o2 g8 >d8 g8 b8 >d8 <b8 g8 d8 |
+bass RCD = v10 o3 c8 g8 >c8 e8 <c8 a8 >d8 f+8 |
+
+chord HC  = v6 o4 [c e g]2 [c e g]2 |
+chord HDC = v6 o4 [d f+ a]2 [d f+ a]2 |
+chord HEM = v6 o4 [e g b]2 [e g b]2 |
+chord HD  = v6 o4 [d f+ a]2 [d f+ a]2 |
+chord HAM = v6 o4 [a >c e]2 [a >c e]2 |
+
+drum DA = v7 r4 h4 r4 h4 |
+
+; --- B: the glitter, on the glockenspiel over the organ ---------------------------------
+lead LB1 = @glock v11 o5 l16 c e g >c e c <g e c e g >c e4 |
+lead LB2 = @glock v11 o5 l16 d f+ a >d f+ d <a f+ d f+ a >d f+4 |
+lead LB3 = @glock v11 o5 l16 e g b >e g e <b g e g b >e g4 |
+lead LB4 = @glock v11 o5 l16 f+ a >d f+ a f+ d <a r2 |
+lead LB5 = @glock v11 o6 l16 a e c <a >e c <a e a8 >c8 e4 |
+lead LB6 = @glock v11 o6 l16 g d <b g >d <b g d g8 b8 >d4 |
+lead LB7 = @glock v11 o5 l16 c e g >c e8 c8 <d f+ a >d f+8 d8 |
+lead LB8 = @glock v11 o6 e4 g4 >c4 r4 |
+
+chord OC  = @organ v8 o4 [c e g]1 |
+chord ODC = @organ v8 o4 [d f+ a]1 |
+chord OEM = @organ v8 o4 [e g b]1 |
+chord OD  = @organ v8 o4 [d f+ a]1 |
+chord OAM = @organ v8 o4 [a >c e]1 |
+chord OG  = @organ v8 o3 [g b >d]1 |
+chord OCD = @organ v8 o4 [c e g]2 [d f+ a]2 |
+
+drum DB = v9 k8 h8 h8 h8 h8 h8 h8 h8 |
+
+order LI  BI  CI  -            ; 0: the lid lifts
+order LA1 RC  HC  DA           ; 1: A, the hoard - the loop comes back here.  C
+order LA2 RDC HDC DA           ;    D/C
+order LA3 REM HEM DA           ;    Em
+order LA4 RD  HD  DA           ;    D: the F+ hangs
+order LA1 RC  HC  DA           ;    C
+order LA6 RDC HDC DA           ;    D/C
+order LA7 RAM HAM DA           ;    Am
+order LA8 RC  HC  DA           ;    C: an open G
+order LB1 RC  OC  DB           ; 9: B, the glitter.  C
+order LB2 RDC ODC DB           ;    D/C
+order LB3 REM OEM DB           ;    Em
+order LB4 RD  OD  DB           ;    D
+order LB5 RAM OAM DB           ;    Am: falling like coins
+order LB6 RG  OG  DB           ;    G
+order LB7 RCD OCD DB           ;    C, D/C: the lydian turn in one bar
+order LB8 RC  OC  DB           ;    C: up to the top C
+loop 1

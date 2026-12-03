@@ -288333,6 +288333,21 @@ in most blocks it crosses; as paint it cuts none (MEASURED below).
   MEASURED on CASTLE against the default frame (no song, no art): blocks 943
   -> 959, masks 178 -> **179**, RAM +338, LZ4 +660; the runs 0, 25, 0, 0
   (the 25 is the course's own warning: 26 under the default frame).
+- **TREASURE VAULT's `chest`** (`_clock_chest`, 2026-12-03; the study and
+  its two other concepts are `docs/plans/bonanza-courses/vault/CLOCKS.md`;
+  in palette 0's inks by index under `ground 15`, so the tool's black is
+  that course's BRIGHT WHITE on the CGA, its magenta red and its white the
+  gold): a treasure chest with its lid thrown back, the digits on the lid's
+  red VELVET lining (no window) inside a gold rim, gold studs quilting the
+  rest; the mouth heaped with gold coins, an emerald and a ruby among them;
+  the box red lacquer with gold straps, a band and a lock plate, its right
+  side receding. The lid, the box and the heap are the face; the shadow,
+  four spilled coins and two glints are paint. One variant: the course has
+  one clock, at (10, 14). The digits keep the default ink, which is white on
+  the red velvet on the CGA and black on the grey on the Hercules. MEASURED
+  on VAULT against the default frame (its song, no art): blocks 231 ->
+  **227**, masks 57 -> **54**, RAM **-102**, LZ4 +288; the run 2 -> 14
+  (under the bound of 16).
 
 No shipped course names one: the eight default-build courses, the pathway
 and the title compile to the same bytes under the tool before and after
@@ -289689,6 +289704,7 @@ BZ_NCRS`), so a course added by the other waves moves them and nothing else:
 | `BZM11.BIN` | *Lodestone Gorge* (G dorian, 109, `groove 10 5`, a bar a pattern; 2026-11-25): LODESTONE GORGE's own, by its `music lodestone`. A work song: every bar starts on one low G (the hammer, in the lead, so the speaker plays it) and its last short 16th drops back onto the next; a lift into G major for the last eight bars, whose final G is held 90 sub-ticks, the hover's 1.6 s. The loop 24 bars, 52.7 s, after a 3-bar intro | 1,092 | |
 | `BZM12.BIN` | *Clockwork Keep* (D major, a gavotte at 102.4, `groove 4`, `unit 32`, two bars a pattern; the SECOND song for the course, 2026-11-25, the first having been heard as "almost out of tune"): CLOCKWORK KEEP's own, by its `music clockwork`. Its motif is two knocks at a door, each answered by the same note lower down (on the speaker the bass in the lead's rest); glockenspiel runs with the bass's answer behind them for the machines, a music box over a pedal for the treasury, an organ fanfare for the throne. One scale in every part (no accidental; the minor section is B minor with A natural) and only the bank's patches MEASURED true on the tool's OPL2 - harp, glockenspiel, music box, organ, pedal - `pluckbass`, `bass`, `lute` and `stab` reading 4 - 34 cents flat as they decay; every bass note the speaker can reach is D3 or above, where its whole-Hz tones are under 3 cents out (up to 11 in the octave below). MEASURED on the renders: worst sustained note +2.3 cents on the speaker, +2.1 on the AdLib (KEEP.md section 16). The loop 24 bars, 3,072 sub-ticks, 56.3 s, after a 2-bar intro; not yet heard | 1,601 | |
 | `BZM13.BIN` | *Castle Climb* (D aeolian, 136.5, `groove 6`, a bar a pattern; 2026-11-25): CASTLE CLIMB's own (CASTL, the owner's course), by its `music castleclimb`; in `bbmusic.NON_COURSE`. A climb with a slip in it: two notes up to the wall (A C into D, the song's door and the loop's), four steps up in a herald's dotted rhythm, a step back, and the sixth leaning on the fifth. A the assault on the organ over a stamping pedal; B the terraces in F on the glockenspiel, even 8ths zig-zagging up by thirds over a walking bass; C the see-saw on the harp, no beat and no chord - three notes up, and the bass answers with them coming down (on the speaker the bass in the lead's rest), tipping twice a bar, then a snare roll under one held note for the tube; D the keep, the motif an octave up over the full organ, then squeezed into one bar, and the top D held three beats. One scale in every part (no accidental; the cadence is C to Dm) and only patches MEASURED true on the tool's OPL2 - organ, pedal, harp, glockenspiel; every bass note the speaker can reach is D3 or above. MEASURED on the renders: worst sustained note +2.4 cents on the speaker, +2.1 on the AdLib. The loop 32 bars, 3,072 sub-ticks, 56.2 s, after a 1-bar intro; not yet heard | 1,333 | |
+| `BZM14.BIN` | *Treasure Vault* (C lydian - G major's seven notes with C for the tonic - in 4/4 at 91, `groove 9`, a bar a pattern; 2026-12-03): TREASURE VAULT's own (VAULT, the owner's hidden course behind Clockwork Keep's treasury), by its `music vault`; in `bbmusic.NON_COURSE`. A secret room that glitters: the harmony is the lydian's one move, C to D over a held C and back, and the motif climbs the C chord and leans on the raised fourth (`e8 g8 >c4 e4. d8 | d4 f+4 a4. f+8`). The intro a harp glissando up the C chord, the lid lifting; A the hoard on the music box, hushed, over the harp's bass rolling each chord in 8ths, hanging on D the first time and coming home to an open G the second; B the glitter on the glockenspiel over the organ, the same chords rolled up in 16ths, then falling like coins (Am, G), the lydian turn squeezed into one bar, and three notes up to C7. One scale in every part (no accidental; no two parts sound B - C or F+ - G for longer than a passing 8th) and only patches MEASURED true on the tool's OPL2 - music box, glockenspiel, harp, organ; every bass note the speaker can reach is C3 or above (in this scale C3 +2.5 cents, the rest under 2.3; it plays G3 - A4); the kick's blip D2 to B1 is in the key and the hat the chip's alone. MEASURED on the renders (the first pass and the loop again): worst sustained note +2.5 cents on the speaker (C4; 114 tones, the WAV agreeing with the divisor's arithmetic), +2.1 on the AdLib (E6; 504 notes, each on its own voice's render). The loop 16 bars, 2,304 sub-ticks, 42.2 s, after a 1-bar intro (one pass 44.8 s, so the course's 35 s never hears it come round); not yet heard | 912 | |
 
 **A part a song**, so only the song playing is in memory: at most the sound
 part and one song, **2,071 bytes**, in two claims - on the desktop the title's,
@@ -291335,12 +291351,13 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   | 3 | MILL | (25, 18) | 1 | route 4: KITE's exit 0 |
   | 4 | PEAK | (15, 10), 2 units | 2 | route 10: MILL's exit 0 |
   | 5 | MOON | (11, 13) | 2 | route 7: KEEP's exit 0 |
-  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0; route 11: **KEEP's exit 1, `secret`** |
+  | 6 | PLAY | (6, 13) | 2 | route 8: MOON's exit 0 (and until 2026-12-03 route 11, KEEP's exit 1, `secret`: it leads to VAULT now) |
   | 7 | FIRST | (3, 10) | 2 | route 9: PLAY's exit 0 |
   | 8 | KITE | (33, 26) | 0 | route 2: DOWN's exit 0 |
   | 9 | LODE | (28, 30) | 0 | route 3: DOWN's exit 1 |
   | 10 | KEEP | (17, 19) | 1 | route 6: CASTL's exit 0 |
   | 11 | CASTL | (22, 24) | 1 | route 5: LODE's exit 0 |
+  | 12 | VAULT | (13, 19) | 1, **hidden** | route 11: **KEEP's exit 1, `secret`** (2026-12-03; until then route 11 was KEEP's exit 1 to PLAY) |
 
   Pads 0 - 7 play the courses they played and the new courses are pads 8 -
   11; KITE stands on the cell MILL's pad had and LODE on MOON's. **Every
@@ -291364,6 +291381,21 @@ host's (`make bonanzadisk`, the tool's own proofs), MEASURED.
   `--selfcheck`'s `path` item that said "the shipped map has no secret
   route" now says what its secret routes are: each opened by a hidden
   exit, each with a verdict, KEEP's exit 1 a SHORTCUT.
+  *Amended 2026-12-03 (TREASURE VAULT, `vault.bbc`, `VAULT`, the owner's
+  own, course K 12; a PROTOTYPE place, as everything past page 0 is):* the
+  treasury no longer skips to PLAY. KEEP's exit 1 opens `route 10 12 exit 1
+  secret path 17,19 13,19` to **pad 12, VAULT, at (13, 19), page 1, HIDDEN**
+  (141.22.2: a pad only a secret route reaches; its sign 5 poses, its icon
+  and title in that route's reveal). By the tool's verdict the route is a
+  **SIDE** (it reaches no end): the marble rolls back to KEEP and goes on by
+  exit 0, so VAULT's own exit 0 opens nothing yet. The skip the owner's
+  order asked for ("the treasury allowing a course skip") is the vault's
+  next step and needs a GUEST change first: a route LEAVING a hidden pad
+  (`route 12 6 exit 0 secret ...`) is refused today, since the hidden pad's
+  lane carries only its own reveal's poses and that route's difference at
+  the pad meets the first route's reveal lanes. `--selfcheck`'s item now
+  holds KEEP's exit 1 to the route to VAULT. `bbgame`'s pad count is 13 and
+  `bbedit`'s pads with an exit free are 4, 7 and 12.
 - **The art**, all written by `docs/plans/bonanza-courses/pathway/gen.py
   --ship` (`--check`: the committed files are what it writes): four icons
   of 32 x 24 and 6 frames (`icons/kite32x24.bba`, `lode32x24.bba`,
