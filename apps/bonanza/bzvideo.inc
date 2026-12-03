@@ -116,7 +116,7 @@ bz_fullscreen:
 %endif
     call bz_vinit
     call bzs_open               ; the sound's arm and the course's song (141.20)
-    call bz_play                ; the frame loop, until a key or the benchmark ends
+    call bz_playp               ; the frame loop, until a key or the benchmark ends
     call bz_post                ; the bests, the held log's line, the face's page: memory
     call bzs_close              ; only, before the kernel's restore paints it
 .leave:

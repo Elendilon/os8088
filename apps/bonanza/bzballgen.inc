@@ -90,7 +90,11 @@ bz_ballgen:
     mov dx, 16                  ; HH[b] = N[b >> 4]: sixteen runs of N[h]
     mov si, bg_nib
 .hh:
+%ifdef BG_INPART
+    cs lodsb                    ; (the TEST part's copy: bg_nib is ITS table)
+%else
     lodsb
+%endif
     mov cx, 16
     rep stosb
     dec dx
@@ -99,7 +103,15 @@ bz_ballgen:
 .hl:
     mov si, bg_nib
     mov cx, 8
+%ifdef BG_INPART
+    push ds
+    push cs                     ; (no segment override under REP: the 8086
+    pop ds                      ; drops it when an interrupt resumes the
+    rep movsw                   ; string)
+    pop ds
+%else
     rep movsw
+%endif
     dec dx
     jnz .hl
     mov es, [BG_SEG]

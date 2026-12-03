@@ -57,6 +57,9 @@ OS88_DOCGLYPH8_END
                                 ; the songs - share ONE claim (SPEC.md 141.25.4)
 %define OP_WANT_DICT            ; a play course's part is packed against THE KIT's
                                 ; blocks and masks, op_fetch's DICTIONARY (141.37.16)
+%define OP_ONMOVE bz_partsmv    ; EVERY claim MOVABLE where it can be (SPEC.md
+                                ; 141.25.4.4, 20.12.12): the kit, the course, the
+                                ; VGA and shell parts and the arena follow a move
 %include "os88parts.inc"
 %include "bzconst.inc"          ; the ball part's layout (tools/bonanza_assets.py)
 %include "bzcourse.inc"         ; the courses and their part rows (tools/bbcourse.py)
@@ -709,7 +712,8 @@ bz_cload:
     jc .dz                      ; (a held row: nothing to do, CF = 0)
     mov al, [bz_pc]             ; (each fetch's segment stored before the next
     call op_seg                 ; fetch, so tests/pins.txt keys each claim by
-    xchg ax, dx                 ; its own word: bz_cseg, bz_bsegs)
+    mov [bz_cbase], ax          ; its own word: bz_cbase, the claim's BASE, which
+    xchg ax, dx                 ; bz_partsmv follows - 141.25.4.4)
     mov ax, [op_dpara]          ; THE DICTIONARY'S ROOM KEPT (141.37.16): the
 %if BZ_NCRS2 + BZ_NSHC          ; course D paragraphs up its claim, a SEG_SUB
     mov [bz_cdk], ax            ; of it (a selector on kern_mega; bz_cload2's
@@ -795,7 +799,8 @@ bz_cload:
     pop es
     jc .drop
 .ok:
-    clc
+    call bz_cdecl               ; THE COURSE MOVABLE, its words followed (SPEC.md
+    clc                         ; 141.25.4.4)
 .out:
     ret
 .drop:
@@ -2139,7 +2144,7 @@ bz_gcrs:
 bz_grounds:
     call bz_vinit
     call bzs_open
-    call bz_play
+    call bz_playp
     call bzs_close
     cmp byte [bz_towin], 0      ; F, Alt+Enter: the WINDOW, the game kept
     jne .twp                    ; (SPEC.md 141.26.4)
@@ -2174,7 +2179,7 @@ bz_grounds:
     jc .rback
     call bz_vinit
     call bzs_open
-    call bz_play
+    call bz_playp
     call bzs_close
 .rback:
     mov byte [bz_retry], 0      ; (a replay's pause card offers no retry to keep)
@@ -2209,7 +2214,7 @@ bz_grounds:
     mov al, BZS_EV_LIFE
     call bzs_ev
 .ncl:
-    call bz_play
+    call bz_playp
     call bzs_close
     cmp byte [bz_towin], 0      ; F, Alt+Enter in a course: the WINDOW, the
     je .ntw                     ; play SUSPENDED whole - its parts, its clock,
@@ -2345,10 +2350,14 @@ bz_kget:
     mov al, BZ_P_KIT
     call op_fetch
     jc .r
-    mov al, BZ_P_KIT            ; (its segment: the claim is pinned and held, so
-    call op_seg                 ; the word stays good while the instance runs)
+    mov al, BZ_P_KIT            ; (its segment: held for the instance, and the
+    call op_seg                 ; word follows a move, bz_partsmv)
     mov [bz_kseg], ax
-    jmp short bz_kxf            ; its FIELD tables summed back (CF = 0 out)
+    call bz_kxf                 ; its FIELD tables summed back
+    mov al, BZ_P_KIT            ; ...and then MOVABLE (SPEC.md 141.25.4.4)
+    call op_movable
+    clc
+    ret
 .have:
     mov [bz_kseg], ax           ; (CF = 0, OR's)
 .r:
@@ -2564,7 +2573,7 @@ bz_tround:
     mov byte [bz_twhy], 0
     call bz_vinit
     call bzs_open
-    call bz_play
+    call bz_playp
     call bzs_close
     call bz_blank               ; (the owner: BLACK while the next is fetched -
 .swap:                          ; the next play's first frame lights it)                          ; this round's parts and song given back
@@ -2664,6 +2673,8 @@ bz_cdrop:
     xor ax, ax                  ; SPEC.md 141.50.3: the song is the course
     mov [bzs_live], al          ; part's - the sequencer lets go of it before
     mov [bzs_mseg], ax          ; the part is given back
+    mov [bz_cbase], ax          ; (no course: a held pathway is its row alone,
+                                ; 141.25.4.4, and stays movable)
     push ds                     ; ES = ours, not whatever the bracket left:
     pop es                      ; op_drop restores its caller's ES after the
                                 ; free, and on kern_mega a part's own selector
@@ -4138,8 +4149,9 @@ bz_shcall:
     jne .bad
     pop es
 .held:
-    mov al, BZ_P_SHELL
-    call op_cseg
+    call bz_mpin                ; EVERY claim pinned under the far call (SPEC.md
+    mov al, BZ_P_SHELL          ; 141.25.4.4: the face's CS, the course's and the
+    call op_cseg                ; balls' segments stand on its stack)
     mov [bz_shfp + 2], ax
     pop ax
     push bx
@@ -4154,6 +4166,7 @@ bz_shcall:
     pop bx
 .fc:                            ; (a row's breakpoint: the part is held here)
     call far [bz_shfp]
+    call bz_munpin              ; ...and movable again, the shell's part too
     clc
     ret
 .bad:
@@ -4191,7 +4204,9 @@ bz_tget:
     mov al, BZ_P_TEST
     call op_cseg
     mov [bz_tfp + 2], ax
-    clc
+    mov al, BZ_P_TEST           ; MOVABLE (SPEC.md 141.25.4.4): it never claims
+    call op_movable             ; (bztest.asm rule 3), and bz_partsmv takes
+    clc                         ; bz_tfp with it
 .r:
     ret
 .bad:
@@ -4249,7 +4264,9 @@ bz_vprep:
     jne .bad
     pop es
 .held:
-    mov al, BZ_P_VGA
+    mov al, BZ_P_VGA            ; MOVABLE (SPEC.md 141.25.4.4): nothing under a
+    call op_movable             ; far call into it claims (bzvga.asm rule 3), and
+    mov al, BZ_P_VGA            ; bz_partsmv takes bz_vfp with it
     call op_cseg
     mov di, bz_vfp              ; each vector's far pointer (BZ_VCALL's): its
     mov bx, BZV_VEC             ; offset, the code alias
@@ -4269,9 +4286,11 @@ bz_vprep:
     jb .toast
     mov ax, (BZV_PSIZE + 15) / 16
     mov bl, MEMP_CLAIM
-    call OSAPI_MEM_P            ; DX = the claim (pinned: MC_RLOC 0)
+    call OSAPI_MEM_P            ; DX = the claim
     jc .toast
     mov [bz_vbseg], dx
+    mov ax, bz_vbmv             ; ...MOVABLE (SPEC.md 141.25.4.4)
+    call OSAPI_MEM_MOVABLE
 .conv:
     mov word [bz_vcpal], bz_cpals ; (two of our image's tables the part reads:
     mov word [bz_vspr0], bz_spr0  ;  a label crosses the link only through bss)
@@ -4309,6 +4328,212 @@ bz_vdrop:
     pop dx
     pop ax
     ret
+
+; -----------------------------------------------------------------------------
+; EVERY CLAIM MOVABLE WHERE IT CAN BE (SPEC.md 141.25.4.4, the owner 2026-12-03)
+; -----------------------------------------------------------------------------
+; bz_cdecl - the COURSE part ([bz_cbase], bz_cload's) declared movable with the
+; standard's own proc (op_lazymv: the row's banked word, then bz_partsmv).
+; bz_cload's end.  Clobbers AX, DX.
+bz_cdecl:
+    mov dx, [bz_cbase]
+    mov ax, op_lazymv
+    call OSAPI_MEM_MOVABLE
+    ret
+
+; bz_vbmv - the VGA balls' copies' relocation proc (SPEC.md 66.3): BX = was,
+; DX = now.  BZV_CONV's cache key at their head is left as it was: a key that
+; no longer matches converts them again at the next load, once.
+bz_vbmv:
+    mov [bz_vbseg], dx
+    ret
+
+; bz_kmov - THE KIT movable again after a write pinned it (bz_wdone, the
+; window's F5).  Preserves every register and the flags.
+bz_kmov:
+    pushf
+    push ax
+    push dx
+    mov al, BZ_P_KIT
+    call op_movable
+    pop dx
+    pop ax
+    popf
+    ret
+
+; bz_playp - THE FRAME LOOP (bz_play) with every claim PINNED round it: the
+; loop holds the course's, the balls', the copies' and the VGA part's segments
+; in registers and on the stack, and an in-play claim (L's staging claim, a
+; kit fetched again) must move none of them.
+bz_playp:
+    call bz_mpin
+    call bz_play
+    ; (on into bz_munpin)
+; bz_munpin - every claim declared movable again: the kit, the VGA and shell
+; parts (op_movable: one not here answers CF = 1), the course, the copies and
+; the arena.  bz_mpin - every one of them PINNED (OSAPI_MEM_MOVABLE AX = 0,
+; SPEC.md 66.2's HLock), round the frame loop and a far call into the shell.
+; Both preserve every register; the flags are clobbered.
+bz_munpin:
+    push ax
+    push dx
+    mov al, BZ_P_KIT
+    call op_movable
+    mov al, BZ_P_VGA
+    call op_movable
+    mov al, BZ_P_SHELL
+    call op_movable
+    mov ax, 1
+    jmp short bz_mset
+bz_mpin:
+    push ax
+    push dx
+    mov al, BZ_P_KIT
+    call op_pin
+    mov al, BZ_P_VGA
+    call op_pin
+    mov al, BZ_P_SHELL
+    call op_pin
+    xor ax, ax
+bz_mset:                        ; AX = 0: pin, else declare
+    push cx
+    xchg ax, cx
+    mov dx, [bz_cbase]
+    mov ax, op_lazymv
+    call .d
+    mov dx, [bz_vbseg]
+    mov ax, bz_vbmv
+    call .d
+    mov dx, [op_arena]
+    mov ax, op_armv
+    call .d
+    pop cx
+    pop dx
+    pop ax
+    ret
+.d:                             ; DX = a claim (0: none), AX = its proc
+    or dx, dx
+    jz .r
+    jcxz .p
+    jmp short .m
+.p:
+    xor ax, ax
+.m:
+    call OSAPI_MEM_MOVABLE
+.r:
+    ret
+
+; -----------------------------------------------------------------------------
+; bz_partsmv - A CLAIM OF OURS MOVED (SPEC.md 141.25.4.4): the parts standard's
+; OP_ONMOVE hook (20.12.12) - after op_lazymv put the row's banked word right,
+; or op_armv the arena's and every arena row's - with BX = where it was and DX
+; = where it is.  A relocation proc (SPEC.md 66.3): DS = ours, no claim, no
+; file, no draw; it may clobber AX - DI and ES.  Called on a real-mode kernel
+; alone: kern_mega's compactor rebases every selector and tells nobody.
+;   - a word that IS a claim's base and held BX takes DX (bz_mvtab);
+;   - the COURSE ([bz_cbase] was BX): every non-zero course word moved by DX -
+;     BX, and the song when it is the course's (not a finish tune's);
+;   - the ARENA ([op_arena] is DX): every word inside [BX, BX + op_arsz)
+;     moved by DX - BX - the balls, the sound, the family records and the
+;     hook lists' code segments.
+; -----------------------------------------------------------------------------
+bz_partsmv:
+    mov cx, dx
+    sub cx, bx                  ; CX = how far it moved, in paragraphs
+    cmp [bz_cbase], bx
+    jne .base
+    mov di, bz_cseg             ; THE COURSE
+    call .add
+%if BZ_NCRS2 + BZ_NSHC
+    mov di, bz_mseg
+    call .add
+%endif
+%if BZ_NSHC
+    mov di, bz_shseg
+.sh:
+    call .add
+    inc di
+    inc di
+    cmp di, bz_shseg + 2 * BZ_SHMAX
+    jb .sh
+%endif
+    mov ax, [bzs_mseg]          ; ...and the song, when it is the course's (a
+    cmp ax, [bzs_vseg]          ; finish tune is the bundle's: the arena's)
+    je .base
+    cmp ax, [bzs_tseg]
+    je .base
+    mov di, bzs_mseg
+    call .add
+.base:
+    mov si, bz_mvtab            ; THE BASES: each word that held BX
+.b:
+    lodsw
+    xchg ax, di
+    cmp [di], bx
+    jne .bn
+    mov [di], dx
+.bn:
+    cmp si, bz_mvtab + 2 * BZ_MVN
+    jb .b
+    cmp [bz_vfp + 2], bx        ; THE VGA PART: every vector's code alias (on
+    jne .nv                     ; a real-mode kernel, its segment)
+    mov di, bz_vfp + 2
+.v:
+    mov [di], dx
+    add di, 4
+    cmp di, bz_vfp + 2 + 4 * BZV_NVEC
+    jb .v
+.nv:
+    cmp [op_arena], dx
+    jne .r
+    mov si, bz_martab           ; THE ARENA: each word inside it
+.a:
+    lodsw
+    xchg ax, di
+    call .in
+    cmp si, bz_martab + 2 * BZ_MARN
+    jb .a
+    mov di, bz_frec             ; ...each family record's two segments
+.f:
+    call .in
+    inc di
+    inc di
+    call .in
+    add di, BZF_REC - 2
+    cmp di, bz_frec + BZ_FAMMAX * BZF_REC
+    jb .f
+    mov di, bz_fhl + 2          ; ...and each hook entry's code segment
+.h:
+    call .in
+    add di, BZF_HE
+    cmp di, bz_fhl + 2 + BZ_FHENT * BZF_HE
+    jb .h
+.r:
+    ret
+.in:                            ; [DI] moved by CX when inside [BX, BX + op_arsz)
+    mov ax, [di]
+    sub ax, bx
+    cmp ax, [op_arsz]
+    jae .r
+.add:                           ; [DI] moved by CX unless it is 0
+    cmp word [di], 0
+    je .r
+    add [di], cx
+    ret
+
+bz_mvtab:                       ; the words that ARE a claim's base
+    dw bz_kseg, op_dict + 2, bz_cbase, bz_shfp + 2
+%ifdef BZDEV
+    dw bz_tfp + 2
+%endif
+BZ_MVN      equ ($ - bz_mvtab) / 2
+bz_martab:                      ; the words that may point INTO the arena
+    dw bz_bsegs, bz_bsegs + 2, bz_bsegs + 4, bz_bseg
+    dw bzs_pseg, bzs_vseg, bzs_tseg, bzs_mseg
+BZ_MARN     equ ($ - bz_martab) / 2
+%if BZ_NMAT != 3
+ %error "bz_martab names the three balls (SPEC.md 141.25.4.4)"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; THE GAME'S BOOKS (SPEC.md 141.14.3.1, 141.14.3.3)
@@ -4982,10 +5207,13 @@ bz_lkey:
 ; the file IS the log, `16 + 2 N` or `16 + 3 N` bytes - and a toast either way
 bz_wdone:
     call bz_gname
+    mov al, BZ_P_KIT            ; THE KIT PINNED across the write: ES:BX is its
+    call op_pin                 ; tail (SPEC.md 141.25.4.4, 66.5.7.1)
     call bz_rout                ; ES:BX, CX = the held log, one piece
     mov si, bz_dname
     xor dx, dx
     call OSAPI_FILE_WRITE
+    call bz_kmov
     mov si, bz_t_saved
     jnc bz_toast
     jmp short bz_ftoast
@@ -5580,7 +5808,13 @@ bz_s_dat:   db 'BONANZA.DAT', 0
 %include "bzsslog.inc"          ; the see-saw log, a diagnostic knob (BZSSLOG=1)
 %include "bzsound.inc"
 %include "bzmenu.inc"           ; SPEC.md 141.26: the window's button, menus and replays
+%ifdef BZDEV
+bz_ballgen:                     ; the balls generated at fetch (wave 9, 141.25.5):
+    BZ_TCALL BZT_BALLGEN        ; the BZDEV build's copy is the TEST part's
+    ret                         ; (bztest.asm; SPEC.md 141.25.4.4: its 64KB)
+%else
 %include "bzballgen.inc"        ; the balls generated at fetch (wave 9, 141.25.5)
+%endif
 %if BZ_KIT_BMB > 4 * BZ_BOXB
  %error "bz_cxkit copies a kit class's bitmap to bz_boxbuf (SPEC.md 141.37.4)"
 %endif

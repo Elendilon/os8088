@@ -509,6 +509,7 @@ VAR bz_nway,2                   ; the route: NWAY waypoints at bz_wayoff in the
 VAR bz_wayoff,2                 ; course part (the autopilot's, 141.10.11.1)
 ; the parts' segments and the card
 VAR bz_cseg,2
+VAR bz_cbase,2                  ; the course part's CLAIM base (0 none): bz_partsmv's key (SPEC.md 141.25.4.4)
 %if BZ_NCRS2 + BZ_NSHC          ; SPEC.md 141.30.5: a two-part course's PICTURE part (bz_cseg the WORLD part's;
 VAR bz_mseg,2                  ; a one-part course's both the same segment)
 VAR bz_cdk,2                    ; SPEC.md 141.37.16: the dictionary's room kept under the one part (0 or D)
