@@ -111,6 +111,7 @@ icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
 icon 10 icons/keep32x24.bba          8 272  title "Clockwork|Keep"  tdx 8
 icon 11 icons/castl32x24.bba      -104 352
+icon 12 icons/vault32x24.bba     -152 288  title "Treasure|Vault"
 
 # the SCENERY: art FILE SX SY (SPEC.md 141.23.2), px from page 0's CGA window's top-left corner, painted over
 # the finished picture - so each piece stands in open sky, clear of every route, icon and title.  gen.py --ship
