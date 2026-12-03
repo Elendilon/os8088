@@ -129,7 +129,7 @@ PALETTE = [
         ("Speed", "cell", "prop speed {x} {y} for 3", "Faster for a few seconds"),
         ("Jump", "cell", "prop jump {x} {y} for 3", "A higher hop for a few seconds"),
         ("Life", "cell", "prop life {x} {y}", "A heart: one more life for the game. `Once` keeps it taken for good "
-         "(one a course)"),
+         "(each one, for the game)"),
     ]),
     ("Game", [
         ("Start", "cell", "start {x} {y}", "Where the ball appears (one a course)"),
