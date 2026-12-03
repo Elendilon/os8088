@@ -307085,7 +307085,13 @@ find on the ISO occlusion screen."* Their edits moved the route through
   `noocclude rect 22 49 23 53` names (22, 49), which the autopilot's ball
   crosses on its route with an occluder in front: REPORTED to the owner, not
   accepted - and 5 notes over 20 cells; CASTL 6 notes over 8 cells; LODE 36
-  notes over 347 cells; ROLL 2 notes over 16 cells. None refuses but MILL's
+  notes over 347 cells; ROLL 2 notes over 16 cells. **Since the owner's LODE
+  re-cut** (its rails and nooccludes re-done, measured 2026-12-03 by the
+  row): **LODE nineteen warnings** - its lines 122, 130, 144, 148, 155, 158,
+  163, 168, 169 and 172 name cells the autopilot's route crosses, (18, 15),
+  (19, 15), (22, 9) - (22, 13), (30, 35), (30, 36), (30, 38), (35, 32),
+  (38, 29), (41, 40), (42, 40), (44, 22), (45, 24), (45, 25), (45, 37) and
+  (45, 38): REPORTED to the owner, not accepted - and 4 notes over 9 cells. None refuses but MILL's
   warning under `--strict`; `--selfcheck` REPORTS a `noocclude` warning and
   does not refuse it (`STRICT_SKIP`, as 141.58.18's blend).
 - **The row** `bbnoocc` (soak, `tests/unit/t_bbnoocc.py`).
