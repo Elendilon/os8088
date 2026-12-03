@@ -291554,7 +291554,8 @@ contract:
   +4 (it now keeps CX: +2; the `dec ch` / `jz` where a `jmp short` was: +2),
   `bz_psecr` +-0 (the count where the early exit was) - the same code in
   both builds: APP_MAX_SIZE's spare **420 -> 416** in the shipped build, and
-  395 -> 391 in the `BZDEV=1` build. The grid fix: **no guest byte and no
+  **375 -> 371** in the `BZDEV=1` build (its own `--dev` art; it was 395
+  before the Vault's merge). The grid fix: **no guest byte and no
   part byte** - the shipped pathway's part is 35,146 bytes in RAM before
   and after (the Vault's cell and the near void the fix adds round it are
   inside the grid's shape already). A map with a way on pays for its reveal
