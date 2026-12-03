@@ -320,6 +320,8 @@ class Roll:
 
     def reset(self):
         p = B.Physics(self.c, play=True, mat=self.mat)
+        p.lfx |= 1                      # SPEC.md 141.58.98: played as a GAME's course, so THE LIFE's heart shows
+                                        # and is taken (141.55: hidden outside one; it moves no world state)
         if not self.clock:              # (the planner's run: no course limit, as route_plan steps it)
             p.tsec = 0
         if self.script is not None and self.route is not None:
