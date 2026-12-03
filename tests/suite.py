@@ -20569,7 +20569,12 @@ SOAK = [
         "ROOT taken out of bbcourse.py (four failures: the course list, the ROOT, the pathway, the tree read). "
         "secs measured (8 s). ADD TO THE GAME (SPEC.md 141.58.17): bbgame.py composes BONANZA.O88 in the zip "
         "from its bbgame-bin/ and it is build/bonanza.o88 byte for byte - the fresh zip's first composition "
-        "compiles every shipped course, so secs re-measured (270 s on a loaded 4-core host) x 1.25",
+        "compiles every shipped course, so secs re-measured (270 s on a loaded 4-core host) x 1.25. GAME_APART "
+        "(2026-12-03, soak 20261203-000616): the composition runs in an interpreter of its own, as the builder runs "
+        "bbgame.py - in the probe's, after bbedjob.picture() had left PIC_NOPLAN set, DOWN's and HOP's medals came "
+        "out 0 and the zip's BONANZA.O88 was not build/bonanza.o88 (the soak's red: an OOM kill of the probe beside "
+        "bonanzacourse's forks, under it this). Red by hand: bbgame.main() back in the first probe after picture() "
+        "(the byte-for-byte item, BZ_CRS_MEDALS written). secs kept: 278 s cold with nothing beside it (2026-12-03)",
         needs=("pil",), wants=("build/os8088-course-builder.zip", "build/bonanza.o88")),
     Row("vbtgui", "soak", py("tests/vbtguitest.py"), 38.0,
         "VBATTLE-BUILDER-PLAN wave 2: the builder's WINDOW without a window "
