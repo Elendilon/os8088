@@ -51,9 +51,10 @@ wall tile 9 4 flat 15
 wall tile 8 4 flat 16
 wall tile 11 4 flat 15
 wall tile 10 4 flat 16
-floor tile 7 12 flat 6
 floor tile 7 16 flat 4
 floor rect 7 14 8 16 flat 2
+floor rect 7 11 8 13 flat 6
+surface sand rect 7 11 8 13
 course VAULT "Treasure Vault"
 width 64
 origin 288
@@ -70,17 +71,30 @@ start 16 18
 clock 10 14 frame chest
 target 30
 way 16 18
-way 18 20
-prop life 12 16
-prop life 12 14
-prop life 14 14
+way 8 18
+way 8 12
+way 18 12
+way 13 7
+way 6 7
+way 6 8
+way 7 8
+way 8 9
+way 15 11
+way 14 14
+way 12 14
+way 12 16
+way 14 16
+way 17 19
+prop life 12 16 once
+prop life 12 14 once
+prop life 14 14 once
 prop life 14 16 once
-prop life 9 11 hidden
+prop life 9 11 once hidden
 prop jump 13 7 for 3
-prop life 8 7
-prop life 7 15 hidden
+prop life 8 7 once
+prop life 7 15 once hidden
 archway rect 14 12 16 13 along y under 3 top
-spring 7 14 650 hidden
+spring 7 14 675 hidden
 gap tile 3 9 se
 
 # ART (docs/plans/bonanza-courses/vault/ART.md; vault/art.py writes the files): four pieces, a line each -
