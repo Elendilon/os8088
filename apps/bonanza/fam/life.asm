@@ -3,11 +3,11 @@
 ; the HEART (27), taken when the ball's centre is in its cell (CONTACT) and
 ; its one state bit, COLLECTED, clear -
 ;   +1 on the game's lives (bz_lives, never past BZ_LVMAX), once an attempt
-;   (ATTEMPT) - or, record +19 BZ_PU_ONCE, once a GAME: taking it sets bz_lfx
-;   bit 1, which the rounds keep as a bit a pad in the slot (bz_nlife) and
-;   hand back at the next play of that pad's course - and HIDDEN (pose 0, no
-;   take) outside a game's course (bz_lfx bit 0 clear: EXPLORE, a free play,
-;   a replay, a demo, the benchmark), or once its pad's course has given it.
+;   (ATTEMPT) - or, record +19 BZ_PU_ONCE, once a GAME: taking it sets its
+;   bit in bz_nlife (bit bz_lfx - 1 + its +18: the pad's base in the game's
+;   pool and the heart's index, 141.55.7), which the rounds keep in the slot -
+;   and HIDDEN (pose 0, no take) outside a game's course (bz_lfx 0: EXPLORE,
+;   a free play, a replay, a demo, the benchmark), or once its bit is set.
 ; Its cue is the sparkles RISING (bz_cue bit 2, bz_cuef) for BZ_LF_RISE steps:
 ; the slot's byte +0, which STEP counts down - no flash, since this is a thing
 ; gained, not a thing that runs out.  Bits 0 and 1 of bz_cue are PICKUPS', and
@@ -63,10 +63,10 @@ lf_reset:
 
 ; CONTACT: a life not yet COLLECTED and not HIDDEN is taken - its bit set,
 ; its lane marked, bz_nfev counted (the PICKUP sound), a life given (to
-; BZ_LVMAX at most), a ONCE one's bz_lfx bit 1 set, and the rise begun
+; BZ_LVMAX at most), a ONCE one's bit in bz_nlife set, and the rise begun
 lf_contact:
     call lf_slot
-    call lf_bit                 ; SI its byte in bz_fst, AL its bit, DL +19
+    call lf_bit                 ; SI its byte in bz_fst, AL its bit, DX +18
     test [si], al
     jnz .out
     call lf_hid
@@ -74,9 +74,12 @@ lf_contact:
     or [si], al
     call far [bz_fmkp]          ; its lane MARKED, the next walk made (bz_fmark; BX the element)
     inc word [bz_nfev]
-    test dl, BZ_PU_ONCE         ; ONCE a game: the rounds keep it for the pad
-    jz .l1                      ; (bz_nlife)
-    or byte [bz_lfx], 2
+    test dh, BZ_PU_ONCE         ; ONCE a game: its bit in the game's pool
+    jz .l1                      ; (bz_nlife, the rounds keep it)
+    push bx
+    call lf_nlb
+    or [bz_nlife + bx], ch
+    pop bx
 .l1:
     cmp byte [bz_lives], BZ_LVMAX
     jae .l2
@@ -123,20 +126,40 @@ lf_pose:
     mov al, 0
     retf
 
-; DL = the element's +19 -> CF = 1 HIDDEN: outside a game's course (bz_lfx
-; bit 0 clear), or a ONCE life its pad's course has given this game (bit 1).
-; Preserves all but the flags.
+; DX = the element's +18 -> CF = 1 HIDDEN: outside a game's course (bz_lfx
+; 0), or a ONCE life (DH, +19) whose bit in bz_nlife is set.  Preserves all
+; but the flags.
 lf_hid:
-    test byte [bz_lfx], 1
-    jz .yes
-    test byte [bz_lfx], 2
+    cmp byte [bz_lfx], 0
+    je .yes
+    test dh, BZ_PU_ONCE
     jz .no
-    test dl, BZ_PU_ONCE
+    push bx
+    push cx
+    call lf_nlb
+    test [bz_nlife + bx], ch
+    pop cx
+    pop bx
     jz .no
 .yes:
     stc
     ret
 .no:                            ; (CF clear: `test` cleared it)
+    ret
+
+; DL = a ONCE life's index (+18), bz_lfx not 0 -> BX its byte in bz_nlife, CH
+; its bit: bit bz_lfx - 1 + DL (141.55.7).  Clobbers CL.
+lf_nlb:
+    mov cl, [bz_lfx]
+    add cl, dl
+    dec cx
+    mov bl, cl
+    mov ch, 1
+    and cl, 7
+    shl ch, cl
+    mov cl, 3
+    shr bl, cl
+    xor bh, bh
     ret
 
 ; AL = the slot -> DI = its bytes, bz_fsl + BZF_SLOT AL.  Preserves all else.
@@ -155,7 +178,8 @@ lf_slot:
     ret
 
 ; BX = an element -> SI = its COLLECTED bit's byte in bz_fst, AL the bit
-; (record +16, FSB), DL its flags (+19).  Clobbers CL.
+; (record +16, FSB), DL its +18 (a ONCE life's index), DH its flags (+19).
+; Clobbers CL.
 lf_bit:
     push bx
     push es
@@ -163,7 +187,7 @@ lf_bit:
     mov cl, 5
     shl bx, cl
     add bx, [bz_poff]
-    mov dl, [es:bx + 19]
+    mov dx, [es:bx + 18]
     mov bl, [es:bx + BZP_FSB]
     pop es
     xor bh, bh
