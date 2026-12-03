@@ -134,6 +134,24 @@ def warning(w):
     return out
 
 
+def pickup_icons(c):
+    """SPEC.md 141.58.98: the PICKUPS' icons (hourglass, speed, jump, and THE LIFE's heart) as the Iso picture
+    shows them, {(x, y): ink}. The compiled picture holds every lane at pose 0, and a pickup's pose 0 is the
+    bare ground (taken, or hidden: an hourglass with no limit, a heart outside a game's course), so the builder
+    paints each one's pose 1 - its icon, clipped by what is in front of its cell exactly as its lane is"""
+    out = {}
+    if getattr(c, "sbuf", None) is None:
+        return out
+    for p in getattr(c, "props", None) or ():
+        if p.get("art") != "icon" or p["kind"] not in B.PU_INK or not p.get("fly"):
+            continue
+        sF = p["at"][0] + p["at"][1]
+        for (x, y), ink in p["fly"].items():
+            if 0 <= x < c.width and 0 <= y + c.y0 < c.lines and c.sbuf[y + c.y0][x] <= sF:
+                out[(x, y + c.y0)] = ink
+    return out
+
+
 def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     from PIL import Image
     t0 = time.time()
@@ -182,6 +200,11 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                 pic[y][x] = under
             else:
                 art_over.append([x, y, pic[y][x]])
+    icons = pickup_icons(c)                     # SPEC.md 141.58.98: every pickup where it stands
+    if icons:
+        pic = [bytearray(r) for r in pic]
+        for (x, y), ink in icons.items():
+            pic[y][x] = ink
     img = Image.new("RGB", (c.width, c.lines))
     img.putdata([pal[v] for r in pic for v in r])
     img.save(os.path.join(out, "cga.png"))

@@ -311810,6 +311810,28 @@ and one Undo restores the text (red: no pieces round the hole); the raised piece
 swallowed and the case goes red; its red arm in the row is the same cut at 4 dragged the same way, which rejoins
 the floor round it.
 
+#### 141.58.98 The builder shows every pickup, and plays a heart (the owner, 2026-12-03)
+
+The owner: *"I can't see heart powerups in Iso/Test Roll to test their positioning."*
+
+- **The cause, Test Roll**: THE LIFE's POSE and CONTACT (141.55) hide a heart outside a GAME's course - bz_lfx
+  bit 0, which the package sets on a pathway game's course and nowhere else (exploration, a free play, a replay,
+  a demo). The builder's `Physics` is no game, so its heart was pose 0, the bare ground, and could not be taken.
+  The game is right; the builder is not one of the places a heart should hide. `bbplay.Roll` now sets bit 0, so
+  Test Roll draws the heart and the ball takes it (+1 life, its rise) as in a game; bit 1 (a `once` heart given)
+  is per attempt there. Nothing in the world state a recording or a replay compares (`bbrec.wstate`) moves.
+- **The cause, Iso**: the compiled picture holds every lane at pose 0, and every PICKUP's pose 0 is the ground
+  (taken, or hidden: an hourglass with no limit, a heart outside a game), so the Iso picture showed none of the
+  four. `bbedjob.pickup_icons` paints each pickup's pose 1 - its icon, clipped by what stands in front of its
+  cell exactly as its lane is - over the picture the picture job writes; the course's own picture and parts are
+  unchanged.
+
+**Checked by** `tests/unit/t_bbedit.py`'s `heart_check` (no Tk): a course with a heart and a speed pickup, the
+heart's every icon pixel in the Iso picture, its Test Roll pose 1, and a roll started on its cell ends with one
+life. Its red arm, in the row: the bare compiled picture and a Roll with bit 0 cleared miss all three; by hand,
+the `p.lfx |= 1` line removed (pose 0, no life) and `pickup_icons` returning nothing (0 of 17 pixels) each turn
+it red.
+
 ### 141.59 TELEPORTS: a tube with no path between (the owner, 2026-12-01; on `bb-teleport`)
 
 The owner: *"a 'teleport tube'. One or more blocks that, when touched, output at a tube exit without there
