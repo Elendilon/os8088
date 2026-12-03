@@ -481,12 +481,15 @@ bz_rsave:
     inc di
     or al, al
     jnz .n
+    mov al, BZ_P_KIT            ; THE KIT PINNED across the write: ES:BX is its
+    call op_pin                 ; tail (SPEC.md 141.25.4.4, 66.5.7.1)
     push es
     call bz_rout                ; ES:BX, CX = the log, one piece (141.11.12.1)
     mov si, bz_dname
     xor dx, dx
     call OSAPI_FILE_WRITE
     pop es
+    call bz_kmov                ; (movable again; flags and AX kept)
     mov si, bz_t_rfail
 .back:
     call od_back                ; (flags kept)
