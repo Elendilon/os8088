@@ -1103,7 +1103,7 @@ CLOCK_PH = 255                # a clock's POST's height (141.18.5.3): its circle
 CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "ball", "shroom", "frogl", "frogr",
                 "frogb", "orbr", "orbh", "orbs", "orbg", "vases", "vasem", "vaset", "vasef",
                 "kite1", "kite2", "kite3", "kite4", "sock1", "sock2", "sock3", "sock4", "cart0", "cart1", "cart2", "cart3",
-                "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3")
+                "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3", "chest")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -12951,6 +12951,88 @@ def _clock_beacon(p, x0, y0, tops, fire):
 
 for _k in (0, 1, 2, 3):
     _CLOCK_DRAW["bcn%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_beacon(p, x0, y0, tops, q))(_k)
+
+
+# TREASURE VAULT's `chest` (2026-12-03, docs/plans/bonanza-courses/vault/CLOCKS.md; SPEC.md 141.18.5.2): a
+# TREASURE CHEST, its lid thrown back, the digits on the lid's red VELVET lining in a gold rim (no window: the
+# lining is the field), the mouth heaped with gold coins, emeralds and rubies, a few spilled on the floor; the box
+# red lacquer, gold-strapped, a gold lock plate.  Palette 0 with `ground 15`, by index: the tool's BLK is the
+# course's ground, BRIGHT WHITE on the CGA (so the edges and the default digits are white there), CYN green, MAG
+# red, WHT the GOLD (yellow); on the Hercules black edges and digits, the velvet and the lacquer grey, the gold
+# white.  The course's one clock, so one variant
+def _clock_chest(p, x0, y0, tops):
+    """`chest` (above): the lid and its lining round the digits, the box under it, the heap in its mouth"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, n = a.cx, a.cy, a.fx, a.n
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5
+    L, R = int(kx - 4 * n - 4), int(kx + 4 * n + 2)     # the box's front face, columns
+    T, Bt = cy - 17, cy - 2                             # ...and lines
+    D = 4                                               # its right side recedes D px, rising D / 2
+    _clock_top_shadow(a, 5, 13.0, 3.8)
+    lx, lhw, ltop, lbot = kx + 1, 4 * n + 6.5, wy0 - 8, T - 2   # the LID: an arch, its inner face toward us
+
+    def lhalf(y):
+        t = (ltop + 5 - y + 0.5) / 5.0
+        return lhw if t <= 0 else lhw * math.sqrt(max(0.0, 1.0 - t * t))
+    lid = {(x, y) for y in range(ltop, lbot + 1)
+           for x in range(int(math.floor(lx - lhalf(y) + 0.5)), int(math.floor(lx + lhalf(y) + 0.5)))}
+
+    def link(x, y):
+        if not all((x + dx, y + dy) in lid for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
+            return WHT                                  # the gold rim
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return MAG                                  # the digits' velvet, plain
+        return WHT if (x + y) % 6 == 0 and (x - y) % 6 == 0 else MAG   # quilted, gold studs
+    a.blob(lid, link)
+    rx_ = int(math.floor(lx + lhw + 0.5))
+    for y in range(ltop + 6, lbot + 1):                 # the lid's thickness down its right edge
+        a.put(rx_, y, BLK if y == lbot else (MAG if (rx_ + y) & 1 else BLK))
+        a.put(rx_ + 1, y, BLK)
+    box = {(x, y) for x in range(L, R + 1) for y in range(T, Bt + 1)}   # the BOX's front, red lacquer
+
+    def bink(x, y):
+        if y in (T + 1, T + 2) or x in (L + 3, L + 4, R - 4, R - 3):
+            return WHT                                  # the gold band and straps
+        if y in (T + 3, T + 8, T + 12) or x in (L + 2, L + 5, R - 5, R - 2):
+            return BLK                                  # their edges, the planks
+        return (WHT if (x + y) & 1 else MAG) if x <= L + 1 else MAG     # lit at its left
+    a.blob(box, bink)
+    side = {(x, y) for x in range(R, R + D + 1) for y in range(T - (x - R + 1) // 2, Bt - (x - R + 1) // 2 + 1)}
+
+    def sink(x, y):                                     # its right side, receding: the band, then shade
+        if x == R:
+            return BLK
+        return WHT if y - (T - (x - R + 1) // 2) in (1, 2) else (MAG if (x + y) & 1 else BLK)
+    a.blob(side, sink)
+    a.pattern(("KKKKKKK", "KWWWWWK", "KWWKWWK", "KWKKKWK", "KWWKWWK", "KWWWWWK", ".KKKKK."), int(kx) - 3, T + 2)
+    for x in (L + 1, L + 2, R - 2, R - 1, R + D - 1):    # the lock plate, above; its feet
+        a.put(x, Bt + 1, BLK)
+
+    def mound(x):                                       # the HEAP in its mouth, over the lid's foot
+        u = (x + 0.5 - (kx + 1)) / (4 * n + 7.0)
+        return T - 1 - int(7.0 * max(0.0, 1.0 - u * u) ** 0.7) - max(0, x - R) // 2
+    heap = {(x, y) for x in range(L, R + D + 1) for y in range(mound(x), T + 1 - max(0, x - R + 1) // 2)}
+
+    def hink(x, y):
+        if (x * 3 + y * 5) % 11 == 0:
+            return BLK                                  # a coin's rim
+        if (x + 2 * y) % 13 == 4:
+            return CYN if (x // 4) & 1 else MAG         # an emerald or a ruby among them
+        return WHT
+    a.blob(heap, hink)
+    for (gx, gy, pat) in ((cx - 16, cy, 0), (cx - 13, cy + 3, 0), (cx + 14, cy + 2, 0), (cx + 18, cy - 1, 0),
+                          (L - 4, T - 5, 1), (R + D + 3, ltop + 2, 1)):   # spilled coins, two glints (paint)
+        rows = ((".KKK.", "KWWWK", ".KKK."), ("..K..", ".KWK.", "KWWWK", ".KWK.", "..K.."))[pat]
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                xy = (gx - 2 + i, gy - len(rows) // 2 + j)
+                if ch != "." and xy not in a.out:
+                    a.put(xy[0], xy[1], WHT if ch == "W" else BLK, "shadow")
+    return a.done(tops)
+
+
+_CLOCK_DRAW["chest"] = _clock_chest
 
 
 def clock_pose(tsec, place):
