@@ -35684,19 +35684,21 @@ def _mouth_checks(c, res, tag):
     ops_deep = draw_ops(c.tiles, c.x0, deep, c.ground, c.floats, getattr(c, "behind", ()))
     ops_fdeep = draw_ops(c.tiles, c.x0, deep, None)
     ops_flat = draw_ops(c.tiles, c.x0, (), None)
-    nctl = 0
+    nctl = nfl = 0
     for cell in sorted(deep):
         sw_n, se_n = c.tiles.get((cell[0], cell[1] + 1)), c.tiles.get((cell[0] + 1, cell[1]))
         if (sw_n is None) == (se_n is None):
             continue                                    # both faces over the void, or neither
-        # (2026-12-03: a body cell whose two front faces are not both drawn is no WALL and no column - KEEP's
-        # pipe `body 1 column 0.25`, 26 cells along x 31 - 47, draws none - so it is not counted: it was, as 26
-        # columns of which none could bite, and the item failed its own negative control on a course with nothing
-        # for the rule to keep whole)
+        # (2026-12-03: a look that draws no two front faces at the cell has no column there to bite.  The
+        # negative control is owed only where the FLOATING look - the one the rule is held on - draws the column:
+        # KEEP's pipe `body 1 column 0.25`, 26 cells along x 31 - 47, is a column in the course's own look and
+        # none in the floating one, so the control had nothing to bite and the item failed on a course the rule
+        # has no work on)
         vd, vf, vn = (column(o_, cell, sw_n is None) for o_ in (ops_deep, ops_fdeep, ops_flat))
         if vd is None and vf is None:
             continue
         ncol += 1
+        nfl += vf is not None
         if vd is False:
             cbad.append(cell)
         if vf is False:
@@ -35706,10 +35708,12 @@ def _mouth_checks(c, res, tag):
     res.append(("3 %s: the exit MOUTHS (the owner's preview) - %d tube%s leaving by a face the viewer sees, each "
                 "mouth wholly on the glass and the ball at the exit standing in it (worst %d lines off), the "
                 "windmill's through its house included; %d body wall%s on a lower tier drawn as one column%s; "
-                "the preview's mouth-on-the-floor and bitten column fail it (%d bitten without the rule)" % (
+                "the preview's mouth-on-the-floor and bitten column fail it (%d bitten without the rule, of %d "
+                "the floating look draws)" % (
                     tag, nm, "s" if nm != 1 else "", worst, ncol, "s" if ncol != 1 else "",
-                    (": " + "; ".join(bad + ["%s bitten" % (cb,) for cb in cbad])) if bad or cbad else "", nctl),
-                not bad and not cbad and (ncol == 0 or nctl > 0)))
+                    (": " + "; ".join(bad + ["%s bitten" % (cb,) for cb in cbad])) if bad or cbad else "", nctl,
+                    nfl),
+                not bad and not cbad and (nfl == 0 or nctl > 0)))
 
 
 def arch_verdict(hole, last, xc, rows, half, sill):
