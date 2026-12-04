@@ -338,7 +338,7 @@ def m_rim(L):
                 r, i = run(p, key, 500, stop=lambda p: cell(p)[0] <= 19 and not p.air)
                 if r == "stop":
                     got.append(d)
-            print("   %-6s from rest on flag 4 (%d, %d), %-22s: along the front to x 19 from %d of 16 phases (%s)" % (
+            print("   %-6s from rest on flag 3 (%d, %d), %-22s: along the front to x 19 from %d of 16 phases (%s)" % (
                 MN[mat], fx, fy, kn, len(got), spans(got)))
     # waiting it out: hands off at rest on the windy front, beside the lava (x 22, 23) and on the causeway's
     # column (x 21: the gust blows the ball down the causeway into the throat)
