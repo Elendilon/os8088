@@ -288399,6 +288399,33 @@ and the title compile to the same bytes under the tool before and after
 (MEASURED: every file `bbcourse.py -o` writes, and `make BUILD=<dir>
 bonanzadisk`'s package and four images).
 
+**The prototype courses' frames** (2026-12-04, the clock integration pass).
+Eight of the fourteen prototype courses (`docs/plans/bonanza-courses/protos/`;
+none shipped, the `BZPROTO` knob's test pathway plays them) each drew a clock
+study in their art step (`<tag>/CLOCKS.md`, the frames in
+`<tag>/clocks/frames.py`), and the pick was lifted into the tool as the
+study's "Tool support" says: the same drawing (MEASURED: every pixel and
+geometry top equal to the study's, 2 and 3 digits at several heights), each
+object one function registered by `_clock_frames(prefix, draw, poses)`, and
+`_clock_label` the white digits' label with a dark edge that `rose` and
+`gumb` share. Each is drawn in its course's inks by index, round the same
+digits' blocks; none declares an anchor; thin parts are paint. The figures
+are MEASURED on the course with its song and art, `BB_CACHE=0`, against the
+course's stock frame: the BINDING form (141.30.4.1: the 8-byte identity form
+plus the song's stored bytes, of 65,024), masks and LZ4.
+- **GLACIER REGATTA's `sail` and `light`** (`_clock_sail`, `_clock_light`;
+  `regat/CLOCKS.md`; palette 1 under `ground 1`): an ICE YACHT on its runner
+  plank, its white mainsail carrying the digits (no window), the wind filling
+  it down the course - **`sail0`** (the jetty) slack and moored, its pennant
+  limp; **`sail1`** (the lake) drawing; **`sail2`** (the beach) full, wind
+  marks past the leech - and at the finish **`light3`**, the LIGHTHOUSE'S
+  LAMP on the tower's top, a gallery round its foot, its lit glass the
+  digits' field, long beams. The hull, mast, boom, pennant, gallery and
+  beams are paint. (The code draws the study's other variants too, a
+  weather vane and a harbour lantern coming on; they are not registered.)
+  REGAT: binding 64,076 -> **64,372** (652 under), masks 127 -> 129, LZ4
+  15,908 -> 16,251; visibility unchanged (0 hidden stretches).
+
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
 re-authored).
