@@ -111,7 +111,8 @@ def spikes(cells):
                 a = run[k + 1] if k + 1 < len(run) else None
 
 
-Z1, Z2, Z3, Z4, ZL = 2, 5, 8, 11, 9          # the four terraces and the lava lake in the crater
+Z1, Z2, Z3, Z4, ZL = 3, 5, 8, 11, 9          # the four terraces and the lava lake in the crater (terrace 1 is 2
+                                            # under terrace 2, so its stair can be half a unit a tile: CINDR.md 11)
 terrace("A", 13, 8, 6, 7, 10, Z1, "TERRACE 1, the geyser field")
 terrace("B", 10, 6, 4, 5, 7, Z2, "TERRACE 2, the lava flow")
 terrace("C", 7, 3, 1, 2, 4, Z3, "TERRACE 3, the cracked ledge")
@@ -120,31 +121,36 @@ lake = terrace("L", 4, 2, 2, 2, 2, ZL, "the crater's lava lake")
 
 # 1. THE BEACH, and the stair cut up the mountain's first cliff -----------------------------------------------
 BX0, BY0, BX1, BY1 = 22, 37, 29, 42         # the BEACH: black sand under the cliff (CINDR.md section 1)
-p.floor("S", BX0, BY0, BX1, BY1, 0, "the BEACH")
-SX = 23                                     # the stair: 3 wide (x SX .. SX + 2), 2 long, up -y onto terrace 1
-p.ramp("P", "y", SX, 35, SX + 3, BY0, Z1, 0, "the stair cut into the cliff, 3 wide")
+ZB = 1                                      # the beach, a unit over the sea
+p.floor("S", BX0, BY0, BX1, BY1, ZB, "the BEACH")
+SX = 23                                     # the stair: 3 wide (x SX .. SX + 2), 4 long at half a unit a tile
+p.ramp("P", "y", SX, 33, SX + 3, BY0, Z1, ZB, "the stair cut into the cliff, 3 wide")
 p.start = (24, 38)
 for x, y in ((22, 38), (26, 38)):           # two boulders at the stair's foot
     p.bumper(x, y)
-p.flag(SX + 1, 34, name="flag 0")
+p.flag(SX + 1, 32, name="flag 0")
 
 # 2. THE GEYSER FIELD (terrace 1): steam vents across the band, a wave rolling against you -------------------
 GEYSER_P, GEYSER_ON = 128, 64               # up 64 steps of every 128 (1.2 s of 2.3)
-GEYSER_ROWS = (25, 23, 21)                  # three rows across the right band (x 32 .. 34), nearest first: every cell
+GEYSER_ROWS = (25, 23)                      # two rows across the right band (x 32 .. 34), nearest first, and two
+                                            # plain rows above them: a ball that waited needs that run-up to climb the
+                                            # stair (a 1-a-tile ramp holds a ball slower than 256, CINDR.md 11). Every cell
                                             # round them is whole (a half tile beside a timed cell crashes the route
                                             # search's STANDS, CINDR.md section 11), so the front band is a run
-GEYSER_S0, GEYSER_LAG = 82, 28              # the first row's seed; each row up the band opens LAG steps after the
+GEYSER_S0, GEYSER_LAG = 42, 28              # the first row's seed; each row up the band opens LAG steps after the
                                             # one below it - the gap climbs the mountain at 2 tiles in 0.5 s: ride it
 for k, y in enumerate(GEYSER_ROWS):
     p.popspikes([(x, y) for x in (32, 33, 34)], GEYSER_P, GEYSER_ON, seed=(GEYSER_S0 - GEYSER_LAG * k) % 128, step=0)
-p.ramp("R", "y", 32, 18, 34, 21, Z2, Z1, "the stair to terrace 2, 2 wide")
+p.ramp("R", "y", 32, 18, 34, 22, Z2, Z1, "the stair to terrace 2, 2 wide, half a unit a tile")
+# (a slow rubber ball climbs it; at one unit a tile, the pair held stopped it at y 18.5: CINDR.md section 11)
 p.floor("B", 32, 17, 34, 18, Z2, "its landing")
 p.flag(32, 17, name="flag 1")
 
 # 3. THE LAVA FLOW (terrace 2): six rows of it from cliff to edge, two stepping stones -----------------------
 LAVA = (29, 19, 32, 25)                     # x 29 .. 31 (terrace 3's cliff to terrace 2's edge), y 19 .. 24
 STONES = {(30, 20), (30, 21), (30, 23), (30, 24)}   # x 30: two stones two tiles long, two one-row Hops
-p.pad("steel", 31, 18)                      # at the flow's head, off rubber's run-up down x 30 (the stones)
+p.pad("steel", 31, 18)                      # at the flow's head, beside the stair's landing (the route turns
+                                            # through the landing; rubber, for the stones, passes it on row 17)
 spikes({(x - CX, y - CY) for x in range(LAVA[0], LAVA[2]) for y in range(LAVA[1], LAVA[3])} -
        {(x - CX, y - CY) for x, y in STONES})
 for (x, y) in sorted(STONES):                # the stones stand as high as the lava's crust rides (steel on the
@@ -169,7 +175,8 @@ p.flag(X(-6), Y(7), name="flag 3")
 for i in (-5, -4, -3, -2):
     for j in (5, 6):
         p.crack(X(i), Y(j))
-p.blower(X(5), Y(2), "up", (27, 23, 28, 25), THERMAL, top=TTOP, lift=True, flag=True)
+p.blower(X(5), Y(3), "up", (27, 24, 28, 25), THERMAL, top=TTOP, lift=True, flag=True)   # 2 x 2: glass rises
+                                            # straight up the screen (G3), then steps -y onto the balcony
 p.ramp("R", "y", X(5), Y(-2), X(6), Y(1), Z4, Z3, "the switchback's last stair")
 p.floor("D", X(5), Y(-3), X(6), Y(-2), Z4, "its landing")
 
@@ -178,10 +185,10 @@ p.floor("D", X(3), Y(1), X(5), Y(3), Z4, "the balcony: where the second thermal 
 p.guard(25, 23, 26, 25, sides=["-x", "-y"])      # the balcony's lava side: glass that drifts too far stops
 p.pad("rubber", X(3), Y(3))
 p.flag(X(2), Y(4), name="flag 4")
-p.floor("D", X(2), Y(5), X(3), Y(6), Z4, "the wind's rock")
+p.floor("D", 21, 27, 22, 28, Z4, "the wind's rock (west of the glass landing: it stood in the way at (24, 27))")
 RIMWIND, RIMGUST = 5, (64, 64)              # rubber 5 a step toward the lava in a gust; the pair held INTO it is 5.6:
                                             # lean into the gust and coast, roll in the lull (CINDR.md section 3)
-p.blower(X(2), Y(5), "-y", (20, 26, 23, 26), RIMWIND, gust=RIMGUST, flag=True)
+p.blower(21, 27, "-y", (20, 26, 23, 26), RIMWIND, gust=RIMGUST, flag=True)
 CRAGS = {(-7, 2): 10, (-6, 2): 12.5, (-6, 1): 14, (-6, 0): 13, (-6, -1): 15.5, (-6, -2): 14, (-6, -3): 16.5,
          (-6, -4): 15, (-5, -5): 17.5, (-4, -6): 16, (-3, -6): 18.5, (-2, -6): 15.5, (-1, -6): 17, (0, -6): 14.5,
          (1, -6): 16, (2, -6): 13.5, (3, -6): 15, (4, -5): 13, (5, -4): 14, (6, -3): 11}
@@ -214,7 +221,7 @@ for _y in sorted({y for _x, y in LAKE_NOOCC}):
 # 7. THE ERUPTION: the throat is a teleport to the vent in the mountain's side, and the vent a cannon -------
 VX, VY = 11, 4
 LAUNCH = (256, 96, 768)                     # the vent's throw: 4.5 tiles out, 1.6 across, 1.35 s in the air
-p.wall(X(VX - 1), Y(VY), X(VX), Y(VY + 1), Z2 + 0.5, note="the side vent")
+p.wall(X(VX - 1), Y(VY), X(VX), Y(VY + 1), Z1 + 3.5, note="the side vent")
 p.teleport((X(-1), Y(-1), X(1), Y(1)), (X(VX), Y(VY)), kind="launch", out="+x", extra="speed %d %d %d height 2" % LAUNCH)
 
 # 8. THE ISLET ----------------------------------------------------------------------------------------------
@@ -227,17 +234,17 @@ for (x0, y0, x1, y1) in ((ISL[0], ISL[1], ISL[2], 30), (ISL[0], 30, 41, 31), (42
 CUP = (41, 30)                              # where the throw comes to rest
 p.cup(*CUP)
 
-p.clock(22, 41, 0, "beach")               # the beach's far corner: in the start's window, 20 columns from the next
-p.clock(28, 27, Z2, "bank")                # terrace 2's bank below the flow's foot: in view from the geysers to the rim
+p.clock(22, 41, ZB, "beach")               # the beach's far corner: in the start's window, 20 columns from the next
+p.clock(28, 23, Z3, "ledge")               # terrace 3, behind the second thermal: in view from the flow to the rim
 p.clock(42, 33, 0, "islet")               # low on the islet: 200 lines under the bank clock (G10)
 
-p.route = [(24.5, 38.5), (24.5, 33.5), (33.5, 26.5), (33.0, 21.5), (32.8, 17.5), (31.5, 18.5),
-           (30.5, 26.3), (29.5, 27.5), (28.5, 28.5), (27.5, 29.5), (23.5, 29.5), (22.3, 29.5), (22.5, 27.6),
-           (25.5, 27.6), (27.4, 25.8), (27.5, 24.5), (26.0, 23.8), (25.5, 25.5), (24.5, 26.5), (21.5, 26.5),
+p.route = [(24.5, 38.5), (24.5, 32.4), (27.5, 32.2), (33.5, 26.5), (32.8, 17.5), (31.5, 18.5),
+           (30.5, 26.3), (29.3, 26.5), (29.4, 27.5), (28.5, 28.5), (27.5, 29.5), (23.5, 29.5), (22.3, 29.5), (22.5, 27.6), (22.4, 28.6),
+           (25.5, 28.5), (26.5, 27.0), (27.0, 25.5), (26.3, 23.8), (25.5, 25.5), (24.5, 26.5), (21.5, 26.5),
            (21.5, 24.0), (21.5, 22.5), (39.5, 28.5), (CUP[0] + 0.5, CUP[1] + 0.5)]
-p.branches["STONE"] = [(30.5, 17.5), (30.5, 20.8), (30.5, 23.8), (30.5, 25.5)]
+p.branches["STONE"] = [(32.5, 17.5), (30.5, 17.5), (30.5, 20.8), (30.5, 23.8), (30.5, 25.5)]
 p.branches["SLOW"] = [(22.5, 30.5), (20.5, 29.6), (19.8, 29.5), (16.5, 29.5), (16.5, 28.4), (17.5, 27.8),
-                      (20.8, 28.1)]
+                      (20.8, 28.5)]
 p.branches["STAIR"] = [(28.4, 23.5), (27.5, 22.8), (27.5, 19.5), (26.5, 19.5), (26.5, 22.8)]
 
 if __name__ == "__main__":
