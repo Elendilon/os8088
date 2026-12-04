@@ -34,7 +34,7 @@ Rubber is the only ball, because flow is something only rubber does: a bounce fl
 | target time | `target 90`, `limit 99`, medals 55 / 70 (the prototype's). MEASURED: the route demo takes **37.06 s** (2,024 steps). It is COMPLETE, with 0 falls and 0 returns, inside the 30 - 40 s aim |
 | clocks | 3: the machine, the forest, the cake |
 | song | `music sugarrush` (section 16) |
-| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **58,859 bytes** (RECB 4). Its RECB 8 form is **63,967** (58,859 + 4 x 1,277 records), under 65,024. LZ4 is **15,576** against the 90 s class's 18,825 |
+| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **57,499 bytes** (RECB 4, the song's 1,792 in it). **THE BINDING SIZE** (SPEC.md 141.30.4.1) is the 8-byte identity form plus the song: **59,187 + 1,792 = 60,979** of 65,024, **4,045 to spare** (the lead's floor is 2,500). LZ4 is **15,137** against the 90 s class's 18,825 |
 | the one new idea | a course you ride rather than steer: each sweet hands the ball to the next, and the only brakes are the sugar |
 
 ![the course as built: the engine's own picture, the route demo and the lace's run](candy/map.png)
@@ -213,11 +213,13 @@ Done before this step: `sugarrush.bmu`, section 16.
 
 ### The art (for the art agent)
 
-**The room**: LZ4 **15,576** now (the song's 1,230 included) against the 90 s class's budget of
-18,825, so **3,249 bytes of LZ4 for art**, or about **4,900** against the batch's 20 KB (20,480)
-on disk. The binding limit is RAM, not LZ4: the RECB 8 form is **63,967 of 65,024, 1,057 bytes
-to spare**, and every occluder mask costs 18 bytes there and every record 8 (a block 16). Masks
-**131 of 256**. So: paint and decals (free of masks) first; a standing sign only where the void
+**The room**: LZ4 **15,137** now (the song included) against the 90 s class's budget of
+18,825, so **3,688 bytes of LZ4 for art**, or about **5,300** against the batch's 20 KB (20,480)
+on disk. The binding limit is RAM, not LZ4: the 8-byte identity form plus the song
+(SPEC.md 141.30.4.1; `bbcourse.one_part_len(c.model, 8)` + the song's 1,792) is **60,979 of
+65,024, 4,045 bytes to spare**, of which the lead asks that 2,500 stay free for the owner: so
+**about 1,500 bytes for art**. Every occluder mask costs 18 bytes there and every record 8 (a
+block 16). Masks **126 of 256**. So: paint and decals (free of masks) first; a standing sign only where the void
 is behind it; and check `--sizes` after each piece.
 
 - **The clocks** (3: the machine, the forest, the cake): a CANDY clock. Concepts that belong
@@ -242,11 +244,11 @@ is behind it; and check `--sizes` after each piece.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR candy.bbc`, alone: about 30 s) | passes, **and under `--strict`**; **no warning**, nothing `accept`ed |
-| the part | ONE part, **58,859 bytes** (RECB 4): map 23,056, 798 blocks, **1,277 occluder records**, **131 masks** of 256, grid 10,804, props 4,305, song 1,778. **RECB 8 form 63,967**, under 65,024 |
-| the course budget | LZ4 **15,576** against the 90 s class's 18,825: under, with 3,249 to spare |
-| the occluder pass | at most 4 records in a block, 28,730 clocks (bound 50,050), 62 in a block row (bound 128); 46 `noocclude` rects, none idle |
+| the part | ONE part, **57,499 bytes** (RECB 4): map 23,056, 801 blocks, **946 occluder records**, **126 masks** of 256, grid 10,804, props 4,311, the song 1,792. **The binding size, the 8-byte identity form + the song: 60,979**, 4,045 under 65,024 |
+| the course budget | LZ4 **15,137** against the 90 s class's 18,825: under, with 3,688 to spare |
+| the occluder pass | at most 4 records in a block, 28,730 clocks (bound 50,050), 50 in a block row (bound 128); 61 `noocclude` rects, none idle, none on a cell the ball is at in play |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the compile refuses otherwise) |
-| visibility | **0 of 20 marks below** their share (the springs 75%, the tube's mouths 50%); **0 hidden stretches over 0.5 s** on the route and on the lace's run |
+| visibility | **0 of 20 marks below** their share (the springs 75%, the tube's mouths 50%); **0 hidden stretches over 0.5 s** on the route audit AND on the two RECORDED runs (`bbcourse.visibility(c, demo=...)` over `BZDCANDY.BIN` and `BZDCANDY-LACE.BIN`) |
 | the route demo | **2,024 steps (37.06 s)**, rubber, COMPLETE, 0 falls, 0 returns, all 3 flags |
 | `--guide --log BZDCANDY.BIN --log BZDCANDY-LACE.BIN` | **passes** on the CGA and the Hercules: G1 (36.8 s; the lace 38.8 s), **G3 (5 flights on the route, 6 on the lace, 0 panned)**, G9, G10 (3 clocks, no two in one window), G11 (no clock touched), G12 (12.6 s CGA, 11.0 s Hercules; the lace 13.5 / 11.2) |
 | `--selfcheck` with the course alone | see the report at the bottom of this table (filled in when it ran) |
@@ -282,12 +284,27 @@ in: `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzari
   autopilot's arrows fell too; the committed bed (2 x 2 springs, jellies 2, 1 and 0 units over
   it) is the one where steering onto the springs and holding DOWN works (section 3).
 
+- **The binding size** (the lead's NOTE-1526): the part's 8-byte identity form PLUS the song is what
+  must fit one part (SPEC.md 141.30.4.1), not the 4-byte part the compile prints. It was **63,701**
+  (1,323 spare). Priced per section with its fall zone at 0: the jellies 60,597, the icing 63,621,
+  the canes and the cake 63,701 (no change, MEASURED). The jellies' fall zone went to 0
+  (`ZONES`), which leaves **60,979** (4,045 spare) and 946 records; the three void cells the route's
+  and the lace's bounces pass over keep their occluders (`NOOC_PLAY`, the compiler's own verdict). What
+  it costs: a ball that FALLS off a jelly is drawn in front of the jelly columns it drops past rather
+  than behind them, until the owner's occluder pass. Visibility on the recorded runs is unchanged (0).
+
+- **The chute's exit mouth** (selfcheck's item 3 V, the MOUTHS) was drawn four units UNDER the tray,
+  behind the tray's own column: the mouth's sill is measured from the foot of the body's face, and
+  the body's float ran down to the tower's foot (9). It stops at the tray's floor now (`thick`
+  ZG + 0.5 - ZT = 3.5), so the arch stands on the glass with the ball at the exit 1 line off it.
+  The route, the guide and the part moved by 48 bytes (3 blocks), nothing else.
+
 ### The first pass: one part, and play
 
 - **One part.** The prototype compiled as TWO parts (about 63K, LZ4 24.6K). Integer heights
   everywhere (whole units sit on the 8 px block grid and share blocks), a shorter spiral, an L
   for the whip, a smaller icing, `MARGIN` 5, and a fall zone kept only where the course throws the
-  ball (the jellies, the canes, the icing, the cake: `ZONES`, 2 cells; elsewhere `noocclude`).
+  ball (the jellies, the canes, the icing, the cake: `ZONES`, 2 cells; elsewhere `noocclude`; the jellies' went to 0 in the last pass, below).
   With fall zones everywhere the records were 1,795 (zone 1) and 831 (zone 0). The counter's
   and the forest's rail went (about 1.26K of LZ4 and 53 masks for all rails); the spiral's stayed
   (MEASURED: without them the arrows fall off the spiral).
@@ -298,7 +315,7 @@ in: `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzari
 - **The river**: the autopilot floats it down a water column; a way point through the
   marshmallow column stopped it.
 - `noocclude`: lode's rule, cut to the compiler's reach and to cells with something in front, and
-  less the cells the compiler names idle (`NOOC_IDLE`, 37 cells, the compiler's own verdict at
+  less the cells the compiler names idle (`NOOC_IDLE`, 42 cells, the compiler's own verdict at
   this layout: the sketch's "something in front" test is coarser than the compiler's).
 
 ## 12. The prototype's risks, each one's outcome
@@ -307,7 +324,7 @@ in: `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzari
 |---|---|
 | bounce floors add no energy, so a spring starts the jelly chain | **kept and MEASURED**: springs of 640 throw the ball onto the first jelly; the jellies are descending so the chain carries on; it is the course's skill moment (section 3) |
 | first flag 35 tiles in | flag 0 is on the landing, about 9 s in on the route; the machine and the spiral have rails; the bed is the first risk |
-| picture 896 x 904, the tallest | **704 x 1048**: narrower and taller still, because everything that bounces now runs down the screen. One part, RECB 8 63,967 |
+| picture 896 x 904, the tallest | **704 x 1048**: narrower and taller still, because everything that bounces now runs down the screen. One part; the binding size (8-byte form + song) 60,979 |
 | LACE 20 (the walk under the jellies) | a 3-wide band of 45 tiles beside the jellies; its branch run passes `--guide` (38.8 s) |
 | "float it or hop the marshmallows" | float it: the marshmallows are islands (section 3); hands off the ball floats still |
 | 52 s autopilot PREDICTED | **37.06 s MEASURED** (the route demo), the lace 38.8 s |
@@ -343,6 +360,7 @@ python3 docs/plans/bonanza-courses/candy/measure.py [--only SECTION,...]   # sec
 
 ## 17. The art
 
-(Not yet done: the art agent's, from section 9's brief. **Bytes left for it**: 3,249 of LZ4
-against the 18,825 budget (about 4,900 against 20 KB on disk), 1,057 bytes of the RECB 8 form,
-125 masks.)
+(Not yet done: the art agent's, from section 9's brief. **Bytes left for it**: 3,688 of LZ4
+against the 18,825 budget (about 5,300 against 20 KB on disk); of the binding size's 4,045
+spare bytes (the 8-byte identity form plus the song, SPEC.md 141.30.4.1) about 1,500, keeping
+2,500 for the owner; 130 masks.)
