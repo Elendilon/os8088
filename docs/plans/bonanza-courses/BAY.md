@@ -331,6 +331,19 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `keg0` - `keg3`; bay/CLOCKS.md).
+MEASURED with it, `BB_CACHE=0`: ONE part, 56,798 bytes in RAM (RECB 4, the song in); the **8-byte form 63,451
++ the song's 1,518 stored = 64,969, 55 under 65,024** (THE BINDING FIGURE, SPEC.md 141.30.4.1: the row below
+says 63,555 is "the binding one" with 1,469 to spare, but that leaves the song out - with the stock crystal the
+binding figure was 65,073, 49 OVER, two parts; the keg brings it under); 889 blocks, 225 masks, 2,191 records;
+LZ4 **18,020** (805 under 18,825); `--strict` rc 0, no warning; the route demo 2,107 steps (38.58 s), COMPLETE;
+the chest's run (`measure.py --chest`) 1,790 steps (32.5 s), exit 1; `--guide` with both logs: G1 38.3 s and
+32.5 s, G3 5 flights 0 panned, G9, G10, G11, G12 (7.5 / 11.8 s CGA, 5.2 / 8.3 s Hercules). Visibility: 0 of 5
+marks below; the route and the route demo 0 hidden stretches; **the chest's recorded run hides the ball for
+4.19 s (steps 1,200 - 1,428, cells (21, 34) - (21, 36), behind (22, 36) and its neighbours) and 0.68 s (the
+wreck's floor, (24, 46) - (23, 47))** - the same with the stock clock (4.19 s and 0.66 s), so the course's, not
+the keg's: REFINE's to fix (COMMON.md's lesson on recorded runs), not done here. Little room is left: 55 bytes.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR bay.bbc`, alone: about a minute) | passes, and under `--strict`; no warning, nothing `accept`ed (with the art, `BB_CACHE=0`) |
