@@ -78,7 +78,7 @@ p.guard(37, 22, 38, 23, sides=["+y"])
 p.guard(34, 17, 35, 18, sides=["-x"])
 p.guard(34, 19, 35, 23, sides=["-x"])
 p.floor("P", 32, 18, 34, 19, ZN, "the net's apron: one lane, the flag on it, the first trampoline at its end")
-p.guard(32, 18, 34, 19, sides=["-y", "+y"])
+p.guard(33, 18, 34, 19, sides=["-y", "+y"])          # (none on the last tile: they would hide the first mat's springs)
 p.flag(33, 18, name="flag 0: the apron")
 # 3. THE TRAMPOLINES: four 2 x 2 spring mats edge to edge, each 3/4 unit above the last, straight up the screen -----
 # no gap to fall in, but every cell is a spring: the ball is in the air the whole climb and steers between bounces;
@@ -132,6 +132,7 @@ if BREEZE:
     p.blower(11, 11, "-x", (11, 11, 11, 20), BREEZE, flag=True)
 p.float(11, 9, 12, 21, thick=0.5)
 p.pickup("hourglass", 11, 16)
+p.glyphs[-1][1]["kind"] = "hourglass"     # (the pen's iso() reads the word protokit's pickup() files as "what")
 # the NET: a membrane, a floor for glass alone
 p.ramp("Y", "y", 15, 9, 16, 10, ZT, ZL, "down to the net: one tile, the glass pad's")
 p.floor("Y", 15, 10, 16, 21, ZL, "the NET: a membrane, 1 wide - the third tightrope")
