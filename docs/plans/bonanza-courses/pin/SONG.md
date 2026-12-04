@@ -28,7 +28,7 @@ order the route demo plays them.
 | tempo | **136.5 BPM**, straight and driving: `groove 6`, `unit 16`, a 16th one row of six sub-ticks (110 ms), a bar 96 sub-ticks (1.76 s), a pattern two bars |
 | form | intro 2 bars, then A 8, B 4, C 4, D 2, E 6, F 4 for ever: **the loop is 28 bars, 2,688 sub-ticks, 49.2 s**; one pass with the intro 2,880 sub-ticks, 52.7 s |
 | instruments | lead **glockenspiel** (the chime), **organ** for the flippers and the lock, **music box** for the drain; bass and chords **harp**; drums kick, snare, hat |
-| size | **2,299 bytes** packed (15 patterns), against the placeholder's 152 |
+| size | **2,299 bytes** packed (15 patterns), against the placeholder's 152. In the course's world part (section S) it is 2,309 bytes stored, **1,100 LZ4** |
 
 ## Section by section
 
@@ -125,6 +125,22 @@ them: the only drum patch is at a section's start (intro and B, C, E hats; A, D,
   where a bar ends on a rest.
 - **On the AdLib**, the chord stabs against the bumpers' own sounds in a real run: the bumper
   effect is TITHE's bell, which sits near the glock's register.
+
+## What it costs the course (MEASURED, `bbcourse.py --sizes`, the course as the refine stage left it)
+
+Pinball Palace's part with this song is **54,979 bytes** of the 65,024 one part may be. The
+compile of `pin.bbc` alone accepts it. Its whole stored form is **LZ4 18,674** (18,688
+padded), and its section S, the song, accounts for 1,100 of them. Against the 18,825 that
+PIN.md section 9 gives as the course's LZ4 budget, that leaves **151 bytes**, where the
+placeholder left 1,166. That is the same order as KEEP's song (LZ4 about 1,050, KEEP 253 under
+its budget with it), but it leaves the art stage little room. If the art needs bytes back, the
+cheapest cuts in the song, in order, are:
+(1) the second ball's own drum pattern `DE` (use the flippers' `DB`);
+(2) the second ball's off-beat chord stabs `CE1` - `CE3` (play `-` there);
+(3) the intro's volume ramp.
+Each one is a line in `pinball.bmu`. None of them changes the tune. The `--sizes` run was
+stopped by the machine's load (load average 18 on four cores) after it had printed the course's
+table. The package line after the table was not reached.
 
 ## Still owed
 
