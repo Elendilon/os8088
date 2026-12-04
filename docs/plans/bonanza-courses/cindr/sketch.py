@@ -235,9 +235,31 @@ for (x0, y0, x1, y1) in ((ISL[0], ISL[1], ISL[2], 30), (ISL[0], 30, 41, 31), (42
 CUP = (41, 30)                              # where the throw comes to rest
 p.cup(*CUP)
 
-p.clock(22, 41, ZB, "beach")               # the beach's far corner: in the start's window, 20 columns from the next
-p.clock(28, 23, Z3, "ledge")               # terrace 3, behind the second thermal: in view from the flow to the rim
-p.clock(42, 33, 0, "islet")               # low on the islet: 200 lines under the bank clock (G10)
+# the clocks: the clock study's pick (cindr/CLOCKS.md) is a little VOLCANO whose plume grows down the course -
+# frames the tool has not got yet (clocks/frames.py, the study's scratch).  They are named here the moment
+# tools/bbcourse.py knows them (CLOCKS.md, "Tool support"); until then the tool's default crystal, the cheapest
+CLOCK_FRAMES = ("cone0", "cone1", "cone2")
+INTERIM = (None,) * 3
+
+
+def _frames():
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else INTERIM
+    except Exception:
+        return INTERIM
+
+
+_FR = _frames()
+p.clock(22, 41, ZB, "beach", frame=_FR[0])   # the beach's far corner: in the start's window, 20 columns from the next
+p.clock(28, 23, Z3, "ledge", frame=_FR[1])   # terrace 3, behind the second thermal: in view from the flow to the rim
+p.clock(42, 33, 0, "islet", frame=_FR[2])    # low on the islet: 200 lines under the bank clock (G10)
+
+import art as ART                            # noqa: E402  (the course's art: cindr/art.py, ART.md)
+p.comment("ART (docs/plans/bonanza-courses/cindr/art.py draws the files and places them: cindr/ART.md)")
+for _ln in ART.lines():
+    p.raw(_ln)
 
 p.route = [(25.5, 38.5), (24.5, 32.4), (27.5, 32.2), (33.5, 26.5), (32.8, 17.5), (31.5, 18.5),
            (30.5, 26.3), (29.3, 26.5), (29.4, 27.5), (28.5, 28.5), (27.5, 29.5), (23.5, 29.5), (22.3, 29.5), (22.5, 27.6), (22.4, 28.6),
