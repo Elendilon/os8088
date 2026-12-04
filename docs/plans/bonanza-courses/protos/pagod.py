@@ -19,7 +19,7 @@ from protokit import Proto
 
 p = Proto("PAGOD", "Porcelain Pagoda", "HARD",
           "Climb the five roofs as rubber; carry the vase down the other side as glass - no fall of 3 units, ever.",
-          ["rubber", "glass"], palette=os.environ.get("PAGOD_PAL", "2 ground 1"), medals=(60, 78))
+          ["rubber", "glass"], palette=os.environ.get("PAGOD_PAL", "2"), medals=(60, 78))
 for s in "GSTEPCK":
     p.col(s, (200, 200, 200))
 
