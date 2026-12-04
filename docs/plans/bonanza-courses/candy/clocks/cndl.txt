@@ -1,0 +1,6 @@
+cndl: cndl0, cndl1, cndl2
+blocks 810; occluder masks 119 (of 256), records 958
+one part, 55757 bytes in RAM (9267 under 65,024)
+on disk: LZ4 14112, LZB 11421
+its 8-byte identity form 59283 (5741 under 65,024; the song's 1,792 to add)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 6
