@@ -1,34 +1,197 @@
-; PLACEHOLDER: Broadside Bay's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 15, "Broadside Bay": BROADSIDE BAY's own (SPEC.md 141.20)
+;
+; G MIXOLYDIAN, a sailor's HORNPIPE in 4/4 at 102.4 BPM: a 16th is one row of
+; EIGHT sub-ticks (`groove 8`, `unit 16`), a beat 32, a bar 128 and a pattern
+; one bar, 2.34 s. ONE SCALE in every part - G A B C D E F, C major's seven
+; notes with G for the tonic - so the flat seventh (F natural) is the colour
+; and the cadence is the shanty's, F to G. No accidental is written anywhere.
+;
+; The course is a harbour at night: a deck cannon that fires the ball ship to
+; ship, a plank in a gusting crosswind, a spring ashore, a rope bridge and an
+; X on the sand; and, for a cannonball, the pool's bed, the arches and a wreck
+; with a chest on it. So the tune is a hornpipe on the FIDDLE - no other song
+; in the game uses it - in the dance's dotted long-short, and its motif CLIMBS
+; THE RIGGING: up the G chord to the top of the mast and down the far side
+; through the flat seventh,
+;   g8. b16 >d8. g16  f8. e16 d8. c16 |        (G | Dm)
+; Under it the bass ROCKS like a hull at anchor - root, fifth, root, fifth, a
+; quarter each, never still - and the harp answers on every off-beat: the
+; hornpipe's oom-chk.
+;
+; Intro (2 bars): the hull at anchor. The bass alone rocks on G3 and D3 (the
+;    speaker plays it: `spkbass`), the ship's bell strikes two bells on the
+;    glockenspiel, and the fiddle runs up D E F into the tune.
+; A  (8 bars), the fiddle: the hornpipe. The climb, a turn down onto A; the
+;    climb again, higher, ending open on F over the G chord (the bell's
+;    seventh); then the climb, and a run up from A, and the cadence F to G.
+; B  (8 bars), the glockenspiel: the SET PIECES. Two CANNON shots - a boom on
+;    the bar's first beat (kick, bass and a bare fifth, then nothing), a run of
+;    sixteenths up over an octave and over the top, and a landing that STOPS
+;    dead, as the ball does on the cargo net's sand; the second shot a tone
+;    lower. Then the PLANK: two bars of gust (a 16th shake for three beats,
+;    hats rattling under it) and calm (a held note, then a pickup) - the
+;    plank's own period, 256 steps (section 3 of BAY.md: the blower is on for
+;    96 of every 256) - twice, the second on A minor; then the SPRING, an
+;    octave leap held still on the sand, and three notes down.
+; C  (4 bars), the harp an octave DOWN: the SEABED. The A tune muffled, low,
+;    over the organ's soft pedal, no drums and no chords; the music box drops a
+;    bubble every half bar. A cannonball sinks here; the chest's run ends here.
+; A' (4 bars), the fiddle an octave UP: the crow's nest. The climb from G5,
+;    the run up to E6, and the A tune's cadence, F to G, into the loop.
+; Intro, A B C A' for ever: the loop is 24 bars, 3,072 sub-ticks, 56.2 s.
+;
+; IN TUNE (measured on the tool's renders, not heard; docs/plans/bonanza-
+; courses/bay/SONG.md):
+; - ONE scale in every part of every bar; under a lead's passing note the
+;   off-beat chord is the bar's, never its semitone neighbour (the open G7 of
+;   bar A4 is B D F, rootless, under the fiddle's held F).
+; - bass, chord and the other leads are the bank's PHASE-TRUE patches only -
+;   harp, glockenspiel, music box, pedal (KEEP.md section 16). The FIDDLE
+;   carries the chip's vibrato (a few cents, centred on the note): it is the
+;   one lead that does, chosen for the hornpipe; nothing plucked drifts.
+; - the drums the speaker blips are in the key: the kick falls from D, the
+;   snare snaps on A. The hat has no speaker blip, so the gust's rattle is the
+;   AdLib's alone. No tom (its fall is chromatic), no clap.
+; - THE SPEAKER plays the bass only where the lead rests (`spkbass`), and
+;   every bass note it can reach is D3 or above: the intro's rocking, the
+;   cannon's boom, the plank's calm. The bottom octave sounds only under a
+;   lead note.
+; - THE ADLIB: the guest writes at most 8 registers a frame (141.20.4). The
+;   off-beat chords fall on rows no lead note, bass note or kick starts on;
+;   the gust's chords are two notes, not three; the cannon's boom is a bare
+;   fifth; the gust rattles on the hat alone and the rest on the snare, so the
+;   drum channel is not re-patched a hit. Only a patch (a section's first note
+;   on a new instrument, 11 registers) runs over, once a section.
+;
+; The plank's blower runs on 256 game steps and a step is a sub-tick: two bars
+; of this song are one gust and one calm, so the song keeps the plank's RATE.
+; Its PHASE is not tied (no song's can be: KEEP.md section 16), so nothing in
+; the tune is written to land on the gust.
 
 song broadside "Broadside Bay"
-groove 5
+groove 8
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead fiddle
+voice bass harp
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the hull at anchor, two bells, and the run up into the tune --------
+lead LI2 = r2. o4 d16 e16 f8 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- A: the hornpipe, on the fiddle ---------------------------------------------------
+lead LA1 = o4 g8. b16 >d8. g16 f8. e16 d8. c16 |
+lead LA2 = o4 b8. g16 a8. b16 >c4 <a4 |
+lead LA3 = o4 g8. b16 >d8. g16 a8. g16 f8. d16 |
+lead LA4 = o5 e8. f16 g8. e16 f4 d8 <b8 |
+lead LA7 = o4 a8. b16 >c8. d16 e8. d16 c8. <a16 |
+lead LA8 = o5 f8. d16 c8. <a16 b4 g4 |
+
+; --- B: the set pieces, on the glockenspiel -------------------------------------------
+; the cannon: a beat of nothing under the boom, the flight, and a dead landing
+lead LB1 = @glock v13 r4 o5 g16 a16 b16 >c16 d16 e16 f16 g16 a8 g16 e16 |
+lead LB2 = @glock v13 o6 d8 r8 r4 c8 <b8 a8 f8 |
+lead LB3 = @glock v13 r4 o5 f16 g16 a16 b16 >c16 d16 e16 f16 g8 f16 d16 |
+lead LB4 = @glock v13 o6 c8 r8 r4 <b8 a8 g8 d8 |
+; the plank: a gust of three beats, then the calm
+lead LB5 = @glock v13 o5 e16 d16 e16 d16 e16 d16 e16 d16 e16 d16 e16 d16 c4 |
+lead LB6 = @glock v13 o5 d2 r8 <g8 a8 b8 |
+lead LB7 = @glock v13 o5 c16 <b16 >c16 <b16 >c16 <b16 >c16 <b16 >c16 <b16 >c16 <b16 a4 |
+; the spring: an octave up, dead on the sand, and down into the bay
+lead LB8 = @glock v13 o4 g8 >g4. r8 d8 c8 <a8 |
+
+; --- C: the seabed, the tune an octave down on the harp ------------------------------
+lead LC1 = @harp o3 g8. b16 >d8. g16 f8. e16 d8. c16 |
+lead LC2 = @harp o3 b8. g16 a8. b16 >c4 <a4 |
+lead LC3 = @harp o3 a8. b16 >c8. d16 e8. d16 c8. <a16 |
+lead LC4 = @harp o4 f8. d16 c8. <a16 b4 g4 |
+
+; --- A': the crow's nest, an octave up ------------------------------------------------
+lead LH1 = o5 g8. b16 >d8. g16 f8. e16 d8. c16 |
+lead LH2 = o5 b8. g16 a8. b16 >c4 <a4 |
+lead LH3 = o5 a8. b16 >c8. d16 e8. d16 c8. <a16 |
+
+; --- the bass: the hull rocking, root and fifth a quarter each ------------------------
+bass BI  = o3 g4 d4 g4 d4 |
+bass BGD = o2 g4 >d4 d4 a4 |
+bass BGF = o2 g4 >d4 <f4 >c4 |
+bass BCG = o3 c4 g4 <g4 >d4 |
+bass BAC = o2 a4 >e4 c4 g4 |
+bass BFG = o2 f4 >c4 <g4 >d4 |
+; B: the boom alone under a cannon (G3, F3: the speaker plays it), the landings
+bass BBG = o3 g8 r8 r4 r2 |
+bass BBF = o3 f8 r8 r4 r2 |
+bass BLG = o3 d8 r8 r4 d4 <a4 |
+bass BLC = o3 c8 r8 r4 <g4 >d4 |
+; the plank: rocking again, D3 or above wherever the glockenspiel rests
+bass BC  = o3 c4 g4 c4 g4 |
+bass BG  = o3 g4 d4 g4 d4 |
+bass BA  = o2 a4 >e4 <a4 >e4 |
+bass BSP = o3 g4 d4 d4 a4 |
+; C: the organ's pedal, held
+bass PGD = @pedal o2 g2 >d2 |
+bass PGF = @pedal o2 g2 f2 |
+bass PAC = @pedal o2 a2 >c2 |
+bass PFG = @pedal o2 f2 g2 |
+
+; --- the chords. A: the harp on every off-beat, a chord a half bar -------------------
+chord KGD = v9 q4 o3 r8 [g b >d]8 r8 [g b >d]8 r8 [a >d f]8 r8 [a >d f]8 |
+chord KGF = v9 q4 o3 r8 [g b >d]8 r8 [g b >d]8 r8 [a >c f]8 r8 [a >c f]8 |
+chord KCG = v9 q4 o3 r8 [g >c e]8 r8 [g >c e]8 r8 [b >d f]8 r8 [b >d f]8 |
+chord KAC = v9 q4 o3 r8 [a >c e]8 r8 [a >c e]8 r8 [g >c e]8 r8 [g >c e]8 |
+chord KFG = v9 q4 o3 r8 [a >c f]8 r8 [a >c f]8 r8 [g b >d]8 r8 [g b >d]8 |
+; the intro: the ship's bell, two bells
+chord KI  = @glock v10 o5 r2 g8 g8 r4 |
+; B: a bare fifth under each boom; two-note chords on the off-beats elsewhere
+chord KBG = v9 q4 o3 [g >d]8 r8 r4 r2 |
+chord KBF = v9 q4 o3 [f >c]8 r8 r4 r2 |
+chord KLG = v9 q4 o3 r8 [b >d]8 r8 [b >d]8 r8 [a >f]8 r8 [a >f]8 |
+chord KLC = v9 q4 o3 r8 [g >e]8 r8 [g >e]8 r8 [b >d]8 r8 [b >d]8 |
+chord KC  = v9 q4 o3 r8 [g >e]8 r8 [g >e]8 r8 [g >e]8 r8 [g >e]8 |
+chord KG  = v9 q4 o3 r8 [b >d]8 r8 [b >d]8 r8 [b >d]8 r8 [b >d]8 |
+chord KA  = v9 q4 o4 r8 [c e]8 r8 [c e]8 r8 [c e]8 r8 [c e]8 |
+; C: the music box's bubbles, one a half bar
+chord MGD = @musicbox v9 o6 r4 d8 r8 r4 <a8 r8 |
+chord MGF = @musicbox v9 o6 r4 d8 r8 r4 c8 r8 |
+chord MAC = @musicbox v9 o6 r4 e8 r8 r4 <g8 r8 |
+chord MFG = @musicbox v9 o6 r4 c8 r8 r4 d8 r8 |
+
+; --- the drums -----------------------------------------------------------------------
+drum DI = k4 r4 k4 r4 |
+drum DA = k4 r4 k4 s4 |
+drum DC = k4 s4 k4 s8 s8 |
+drum DB = k4 r4 r2 |
+drum DL = k4 r4 r4 s4 |
+drum DM = k4 r4 k4 r4 |
+drum DG = k16 h16 h16 h16 h16 h16 h16 h16 h16 h16 h16 h16 r4 |
+drum DS = k4 r4 k4 k8 k8 |
+
+order -   BI  KI  DI          ; 0: the intro, the hull at anchor.  G
+order LI2 BI  KI  DI          ;    two bells, and the run up
+order LA1 BGD KGD DA          ; 2: A - the loop comes back here.  G | Dm
+order LA2 BGF KGF DA          ;    G | F
+order LA3 BGF KGF DA          ;    G | F
+order LA4 BCG KCG DA          ;    C | G7 (rootless: B D F), open on F
+order LA1 BGD KGD DA          ;    G | Dm
+order LA2 BGF KGF DA          ;    G | F
+order LA7 BAC KAC DA          ;    Am | C
+order LA8 BFG KFG DC          ;    F | G
+order LB1 BBG KBG DB          ; 10: B, the cannon.  G
+order LB2 BLG KLG DL          ;    G | Dm: the landing
+order LB3 BBF KBF DB          ;    F
+order LB4 BLC KLC DL          ;    C | G
+order LB5 BC  KC  DG          ;    C: the gust
+order LB6 BG  KG  DM          ;    G: the calm
+order LB7 BA  KA  DG          ;    Am: the gust
+order LB8 BSP KLG DS          ;    G | Dm: the spring
+order LC1 PGD MGD -           ; 18: C, the seabed.  G | Dm
+order LC2 PGF MGF -           ;    G | F
+order LC3 PAC MAC -           ;    Am | C
+order LC4 PFG MFG -           ;    F | G
+order LH1 BGD KGD DA          ; 22: A', the crow's nest.  G | Dm
+order LH2 BGF KGF DA          ;    G | F
+order LH3 BAC KAC DA          ;    Am | C
+order LA8 BFG KFG DC          ;    F | G, into the loop
 loop 2

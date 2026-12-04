@@ -1,0 +1,217 @@
+# BROADSIDE BAY (BAY; docs/plans/bonanza-courses/BAY.md): two ships, a harbour pool and a treasure island.  The
+# pool is a FLOOR for rubber and a TRAPDOOR for steel.  Rubber is fired ship to ship by the deck CANNON (or swims
+# the pool), takes the captain's KEY, walks the PLANK in a gusting crosswind and SPRINGS ashore: up the hill,
+# across the ROPE BRIDGE of cracked planks, X marks the spot (exit 0).  The secret: a steel pad by the key - a
+# cannonball sinks through the pool, out by the arches at its bed, over the urchins to the sunken chest (exit 1,
+# hidden).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/bay/sketch.py --bbc --force; in no
+# build (no BZ_COURSES entry, no pathway pad).
+course BAY "Broadside Bay"
+guide                     # a REAL course: held to the course guide's checkable rules
+width 104
+origin 560
+ball rubber
+uses gate glass spike spring tube water wind
+palette 2 ground 1
+music broadside           # its own song (BAY.md section 16)
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  29  33  42  37  flat 4   # the MINNOW's deck
+floor half left tile 42 33 flat 4
+floor rect  42  34  43  36  flat 4   # A
+floor half up tile 42 36 flat 4
+floor half left tile 43 34 flat 4
+floor half up tile 43 35 flat 4
+floor rect  25  33  29  37  flat 5   # her stern CASTLE, a unit up: the cannon's deck
+floor rect  29  34  31  36  ramp x 29 31 5 4   # the ladder up to it, 2 wide (the pen-in's 3/4 step wanted a Hop to 0.2 s)
+guard rect  25  33  42  34 side -y height 1.5
+guard rect  25  33  26  34 side -x height 1.5
+guard rect  25  36  26  37 side -x height 1.5
+wall  rect  35  33  36  34  flat 10   # her mast, on the far rail
+wall  rect  32  32  38  33  flat 9   # her sail, hung outboard of the far rail
+hole  rect  33  34  36  35          # the HATCH: her hold is open, three tiles along her middle
+floor rect  21  32  25  33  flat 2   # the pool's north rim: where a ball that swam climbs out
+floor rect  23  31  25  32  flat 2   # Q
+floor rect  21  31  23  32  ramp x 21 23 4 2   # ...and its steps up to the galleon
+guard rect  21  31  25  32 side -y height 1.5
+guard rect  24  31  25  33 side +x height 1.5
+floor rect  21  37  22  38  flat 0   # the ledge that seals the pool's front (and shows its glass)
+floor rect  24  37  25  38  flat 0   # Q
+guard rect  21  36  22  37 side +y height 1.5
+guard rect  24  36  25  37 side +y height 1.5
+floor rect  13  31  21  37  flat 4   # the GALLEON's deck
+floor rect  10  31  13  37  flat 5.5   # her quarterdeck
+floor rect   8  31  10  37  flat 6   # her poop: a half step more (rolled up: the pen-in's 3/4 wanted a Hop to the step)
+floor rect  13  34  16  36  ramp x 13 16 5.5 4   # the companionway, inboard of the port rail
+floor rect  13  31  14  33  flat 4.75   # the starboard steps: 3/4 and 3/4 down (or a hopper's way up)
+wall  rect  16  31  17  32  flat 11   # her MAINMAST, on the starboard rail (the pen-in's crow's nest and its lift are gone: BAY.md 11)
+wall  rect  11  31  12  32  flat 10.5   # her mizzen
+guard rect   8  31  11  32 side -y height 1.5
+guard rect  12  31  16  32 side -y height 1.5
+guard rect  17  31  18  32 side -y height 1.5
+guard rect  20  31  21  32 side -y height 1.5
+guard rect   8  31   9  37 side -x height 1.5
+guard rect   8  36  10  37 side +y height 1.5
+floor rect  19  24  20  31  flat 4   # the PLANK, 1 wide
+floor rect  18  26  19  27  flat 4   # the blower's perch, behind the plank
+floor rect  16  17  23  23  flat 6   # the landing BEACH
+hole  half up tile 16 17          # a diagonal corner
+hole  half right tile 22 17          # a diagonal corner
+hole  half left tile 16 22          # a diagonal corner
+hole  half down tile 22 22          # a diagonal corner
+floor rect  23  19  24  21  flat 6   # I
+floor rect  15  19  16  21  flat 6   # I
+floor rect  19  13  21  17  ramp y 13 17 8 6   # up the palm hill
+floor rect  15  10  21  13  flat 8   # the HILL, 3 deep: the bridge leaves from its back row
+guard rect  15  10  21  11 side -y height 1.5
+hole  half left tile 15 12          # a diagonal corner
+hole  half down tile 20 12          # a diagonal corner
+wall  rect  23  20  24  21  flat 8   # a palm stump on the beach's east point (the pen-in's palms: BAY.md 11)
+floor rect  11  10  15  11  flat 8   # the ROPE BRIDGE: 4 planks, 3 of them rotten
+floor rect   5   8  11  13  flat 8   # the LOOKOUT HILL
+hole  half right tile 10 8          # a diagonal corner
+hole  half left tile 5 12          # a diagonal corner
+floor rect   9  13  11  17  ramp y 13 17 8 6   # down to the cove
+floor rect   7  17  13  24  flat 6   # the COVE
+hole  half up tile 7 17          # a diagonal corner
+hole  half right tile 12 17          # a diagonal corner
+hole  half left tile 7 23          # a diagonal corner
+hole  half down tile 12 23          # a diagonal corner
+floor rect  22  37  24  39  flat -1   # out of the arches
+floor rect  20  39  26  44  flat -1   # the SEABED
+hole  half up tile 20 39          # a diagonal corner
+hole  half right tile 25 39          # a diagonal corner
+hole  half left tile 20 43          # a diagonal corner
+hole  half down tile 25 43          # a diagonal corner
+floor rect  21  44  25  47  ramp y 44 47 -1 0.5   # the WRECK's listing deck
+floor rect  21  47  25  50  flat 0.5   # her poop
+guard rect  24  44  25  50 side +x height 1.5
+float rect   0   0  64  64
+float rect  25  33  44  37 thick 2
+float rect  35  33  36  34 thick ground
+float rect  32  32  38  33 thick 3
+float rect  21  31  25  33 thick 1
+float rect  21  37  25  38 thick 1
+float rect  13  31  21  37 thick 2
+float rect   8  31  13  37 thick 3
+float rect  16  31  17  32 thick ground
+float rect  11  31  12  32 thick ground
+float rect  18  24  20  31 thick 0.5
+float rect  23  20  24  21 thick 2
+float rect  11  10  15  11 thick 0.5
+float rect  20  37  26  44 thick 1
+float rect  21  44  25  50 thick 1
+
+prop bumper 36 36
+prop bumper 32 36
+prop bumper 31 33
+tube launch 27 34 25 34  speed -384 0 704
+water rect 21 33 25 37 top 2 bed -1 ripple 22 35
+arch 22 36 +y guard
+arch 23 36 +y guard
+prop bumper 17 36
+surface sand rect 17 33 21 36
+prop key 8 32 channel ring
+pad steel 11 36
+prop gate 19 31 channel ring along y style picket
+pad rubber 19 29
+prop blower 18 26 face +x region 19 25 19 28 strength 10 gust 96 160 seed 128 flag
+spring 19 24 480
+surface sand rect 18 20 21 23
+prop crack 11 10
+prop crack 12 10
+prop crack 13 10
+goal tile 9 20 flat 6
+goal tile 11 20 flat 6
+goal tile 10 19 flat 6
+goal tile 10 21 flat 6
+prop spikes 20 40 26 42
+# the cells no ball is in (BAY.md section 10): the void no fall reaches
+noocclude rect 17 8 21 9
+noocclude rect 16 9 21 10
+noocclude rect 7 29 15 31
+noocclude rect 24 29 27 31
+noocclude rect 36 29 40 30
+noocclude rect 33 30 40 31
+noocclude rect 6 31 8 37
+noocclude rect 25 31 31 32
+noocclude rect 38 31 40 32
+noocclude rect 28 32 31 33
+noocclude rect 38 32 41 33
+noocclude rect 7 37 9 38
+noocclude rect 25 48 26 49
+
+goal  rect 10 20 11 21  flat 6
+goal  rect 22 47 24 49  flat 0.5 exit 1 hidden
+start 40 35
+checkpoint 19 30 ball rubber   # flag 0: the plank's first board
+checkpoint 14 10 ball rubber   # flag 1: the bridge's sound board
+checkpoint 22 39 ball steel   # flag 2 (steel): the seabed
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+floor tile 38 31  flat 4   # the minnow clock's tile
+clock 38 31   # minnow
+clock 8 36   # galleon
+floor tile 13 20  flat 6   # the cove clock's tile
+clock 13 20   # cove
+floor tile 25 48  flat 0.5   # the wreck clock's tile
+clock 25 48   # wreck
+
+# the autopilot's route
+way 40 35
+way 37 35
+way 33 35
+way 31 34
+way 29 34
+way 28 34
+way 27 34
+way 25 34
+way 19 34
+way 18 34
+way 16 34
+way 14 34
+way 12 34
+way 10 34
+way 9 34
+way 8 33
+way 8 31
+way 10 31
+way 12 31
+way 14 33
+way 17 33
+way 19 32
+way 19 31
+way 19 24
+way 19 20
+way 19 17
+way 19 11
+way 15 10
+way 10 10
+way 10 13
+way 10 17
+way 10 19
+way 10 20
+# the SWIM way: a branch (the tool's alone)
+way 25 35 branch SWIM
+way 24 35 branch SWIM
+way 23 33 branch SWIM
+way 23 32 branch SWIM
+way 23 31 branch SWIM
+way 21 31 branch SWIM
+way 20 31 branch SWIM
+# the CHEST way: a branch (the tool's alone)
+way 8 31 branch CHEST
+way 10 33 branch CHEST
+way 11 36 branch CHEST
+way 13 35 branch CHEST
+way 16 35 branch CHEST
+way 19 35 branch CHEST
+way 20 35 branch CHEST
+way 21 35 branch CHEST
+way 23 35 branch CHEST
+way 23 38 branch CHEST
+way 22 40 branch CHEST
+way 23 42 branch CHEST
+way 23 48 branch CHEST
