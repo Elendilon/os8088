@@ -250,8 +250,8 @@ The islet clock could be a buoy or a lantern. The crystal stands in until then.
 | visibility, on the route audit AND the recorded runs (demo, STONE, SLOW) | 0 hidden stretches over 0.5 s on every run. 2 of 17 marks BELOW: the rubber pads (29, 26) and (30, 26) show 74% against 75%, the rest under the terrace front (30, 27) |
 | camera dither map (`cam_dither`), each recorded run alone, both cards, taps 8 / 15 / 25 | **0 reversing samples** on every run (demo 0 of 44 - 49, STONE 0 of 46 - 50, SLOW 0 of 54 - 59) |
 | the branches | STONE and SLOW both reach the cup (autopilot, 0 falls) |
-| every flag on a route (selfcheck item 8) | the route demo touches flags 0 - 3 (MEASURED by replay; the selfcheck rerun is below) |
-| `--selfcheck` with the course alone | see the report at the end of this stage (section 15 names the batches) |
+| every flag on a route (selfcheck item 8) | ok: the autopilot reaches the cup at step 1,906 touching 4 of 4 flags |
+| `--selfcheck` with the course alone (`--only`, 4 batches, `--jobs 2`; path, pool, clockocc, clockdig left out; camcheck alone under the flock, `--jobs 1`) | **972 ok, 18 FAIL lines. Every red but one names the list, not CINDR**: crosscommit (the old commit's tool needs a Makefile in its temp tree), RISERS and their controls (MILL), item 8's red arms (no course needs a branch), AUTHOR's .bzd, item 4 (no route demo is the plain arrows), item 11 (the lift slab: no part with a lift), TWO PARTS and SHEETS controls (a two-part / sheeted pathway), 8R TRIAL / MOON, the pathway (path.bbc's ROLL), lift2 (TLFT), camstop (MILL). **The one that names CINDR is item 3, the exit MOUTHS**: the throat is a 2 x 2 teleport, and its first cell carries the vent's mouth (79 px, all on the glass), while the other three cells carry none and are counted as mouths not on the glass. The negative-control clause is the KEEP / MANOR case. CINDR's own items pass, item 8 among them (4 of 4 flags) |
 
 **SLOW's CGA pan.** It is the same ride the route demo makes with 0 columns. The autopilot arrives at the
 thermal from the cracked ledge with the camera in a different state. In the demo the ball passes 240 px
