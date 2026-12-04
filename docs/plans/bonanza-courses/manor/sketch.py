@@ -106,10 +106,12 @@ p.floor("S", 14, FY, 15, FY + 1, ZH, "the stair's foot")
 p.floor("H", 15, 15, 21, FY + 1, ZH, "the HALL, 6 x 11")
 p.float(14, 15, 21, FY + 1, thick=0.5)
 HATCH, RUG = (19, 24), [(18, 23), (18, 24), (18, 25), (19, 23), (19, 25)]
-BUMP = [(18, 21), (16, 23)]                 # the CANDLESTICKS
+BUMP = [(18, 21), (17, 24)]                 # the CANDLESTICKS, one each side of the walk
+WALK = [(20, 20), (20, 21), (20, 22), (19, 22), (18, 22), (17, 22), (16, 22), (15, 22), (15, 23), (15, 24),
+        (15, 25)]                           # the BOARDS THAT HOLD: a walk with no trapdoor in it (MANOR.md 3)
 for x in range(15, 21):
     for y in range(20, FY + 1):
-        if (x + y) % 2 == 0 and (x, y) not in RUG + BUMP + [HATCH, (20, 24)]:
+        if (x + y) % 2 == 0 and (x, y) not in RUG + BUMP + WALK + [HATCH, (20, 24)]:
             p.crack(x, y)
 for b in BUMP:
     p.bumper(*b)
@@ -242,19 +244,19 @@ p.flag(14, 15, name="flag 1: the stair's head, before the gallery")
 p.flag(10, SY, ball="glass", name="flag 2: the study, before the cobweb")
 p.flag(8, RY1 - 1, ball="glass", name="flag 3: the ridge's foot, where the ghost lands")
 
-p.clock(29, 28, ZG, "graveyard: the start and the crypt", own_tile=True)
-p.clock(11, SY + 2, ZU, "study")
-p.clock(9, 11, ZR, "bell")
+p.clock(28, 27, ZG, "graveyard: the start, the hall and the crypt", own_tile=True)
+p.clock(9, SY + 3, ZU, "the study, on a tile of its own in front of the bookcase", own_tile=True)
+p.clock(13, 14, ZU, "the stair's head, the gallery and the belfry")
 
 p.route = [(31.5, 24.5), (28.5, 23.5), (25.5, 22.5), (25.5, DY + 1.5),
            (24.5, DY + 1.5), (24.5, DY + 0.5), (20.5, DY + 0.5),
-           (17.5, 22.5), (15.5, FY - 0.5), (14.5, FY + 0.5), (14.5, 20.5), (14.5, 15.5), (12.5, 15.5), (12, 18),
+           (20.5, 22.5), (17.5, 22.5), (15.5, 22.5), (15.5, FY - 0.5), (14.5, FY + 0.5), (14.5, 20.5), (14.5, 15.5), (12.5, 15.5), (12, 18),
            (12, LY), (11.5, LY + 2.5), (9.5, LY + 2.5), (8.5, SY + 1.5), (9.5, SY + 1.5),
-           (10.5, SY + 1.5), (10.5, SY + 0.5), (10.5, HY + 2.5), (8.5, HY + 1.5), (8.5, HY - 0.5), (8.5, 14.5),
+           (10.5, SY + 1.5), (10.5, SY + 0.5), (10.5, HY + 2.5), (11.5, HY + 1.5), (9.5, HY + 0.5), (8.5, HY - 0.5), (8.5, 14.5),
            (8.5, 13.5), (7.5, 13.5), (7.5, 12)]
 p.arcs |= {("main", p.route.index((8.5, HY - 0.5)))}     # the leg up the draught is a flight
 p.branches["CRYPT"] = [(15.5, FY - 0.5), (14.5, FY + 0.5), (14.5, 20.5), (14.5, 15.5), (13.5, 15.5), (14.5, 15.5), (15.5, 15.5), (17.5, 19.5),
-                       (18.5, 22.5), (19.5, 24.5),
+                       (20.5, 19.5), (20.5, 22.5), (19.5, 22.5), (19.5, 24.5),
                        (21.5, 24.5), (22.5, 26.5), (23.5, CY1 - 0.5), (26.5, CY1 - 0.5), (27.5, CY1 - 0.5), (27.5, CY1 + 1.5),
                        (27, CY1 + 3)]
 
