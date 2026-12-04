@@ -14,8 +14,11 @@ koi pond the vase floats over to the shrine.
 """
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from protokit import Proto
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "protos"))
+from protokit import Proto                 # noqa: E402
 
 p = Proto("PAGOD", "Porcelain Pagoda", "HARD",
           "Climb the five roofs as rubber; carry the vase down the other side as glass - no fall of 3 units, ever.",
@@ -82,7 +85,8 @@ p.floor("T", X(0), Y(S4), X(S3), Y(S3), Z3L, "roof 3's LEFT terrace, a unit lowe
 roof(S4, Z4, "roof 4, 9 x 9")
 roof(S5, Z5, "roof 5, the finial terrace, 7 x 7")
 for size, z in ((S1, Z1), (S2, Z2), (S3, Z3), (S4, Z4), (S5, Z5)):
-    horn(0, size - 1, Z3L if size == S3 else z)
+    if size != S3:                  # (roof 3's left corner is the TOP STEP)
+        horn(0, size - 1, z)
     horn(size - 1, size - 1, Z3L if size == S3 else z)
     if size != S5:
         horn(size - 1, 0, z)
@@ -91,28 +95,31 @@ p.wall(X(0), Y(0), X(2), Y(2), Z5 + 4.5, note="...its neck")
 p.wall(X(0), Y(0), X(1), Y(1), Z5 + 8.5, note="...and its spire")
 
 # the plinth's balustrade (nothing crosses a guard rail: no rubber ball leaves the pagoda for the garden)
-GXN = 13                            # the stepping stones' column: the one gap in the balustrade
+GXN = 6                             # the stepping stones' columns (6, 7): the one gap in the balustrade
 p.guard(X(1), Y(S1 - 1), X(GXN), Y(S1), sides=["+y"])
+p.guard(X(GXN + 2), Y(S1 - 1), X(S1 - 1), Y(S1), sides=["+y"])
 p.guard(X(S1 - 1), Y(1), X(S1), Y(S1 - 1), sides=["+x"])
 # each roof's front corner is fenced off its right eave: the left terrace is the climb's, the eave the descent's
 for a, b in ((S1, S2), (S2, S3), (S3, S4), (S4, S5)):
     p.guard(X(b), Y(b - 1), X(a), Y(b), sides=["+y"])
 
 # =========================================== 1. THE GARDEN GATE ==============================================
-GX = X(GXN)
-p.floor("G", GX - 1, Y(26), GX + 2, Y(30), ZG, "the GATE's yard, 3 x 4")
-p.start = (GX, Y(29))
-p.wall(GX - 1, Y(26), GX, Y(27), ZG + 3, note="the gate's posts")
-p.wall(GX + 1, Y(26), GX + 2, Y(27), ZG + 3)
-for yy in (24, 22):
-    p.floor("G", GX, Y(yy), GX + 1, Y(yy + 1), ZG, "a stepping stone, level")
-for i, yy in enumerate((20, 18, 16)):
-    p.floor("G", GX, Y(yy), GX + 1, Y(yy + 1), ZG + 0.75 * (i + 1), "a stepping stone, 3/4 up")
+# 2 x 2 stones laid EDGE TO EDGE in a ZIGZAG up the screen (-x, -y, -x, ...), the void on both sides: every Hop up
+# runs up the screen and the stones keep to one screen column (LESSONS G3).  (The prototype's one-tile GAPS went:
+# from a 2 - 3 tile run-up rubber clears a level one-tile gap on 2 Hop steps of 60, MEASURED, and the route
+# search fell in every time - PAGOD.md section 11)
+STONES = ((10, 19, ZG), (10, 17, ZG), (8, 17, ZG + 0.75), (8, 15, ZG + 1.5), (6, 15, ZG + 2.25))
+for i, (a, b, z) in enumerate(STONES):
+    p.floor("G", X(a), Y(b), X(a + 2), Y(b + 2), z, "stepping stone %d%s" % (i + 1, ", 3/4 up" if z > ZG else ""))
+YA, YB = 12, 19                     # the GATE's yard: pagoda (12 - 14, 19 - 21)
+p.floor("G", X(YA), Y(YB), X(YA + 3), Y(YB + 3), ZG, "the GATE's yard, 3 x 3")
+p.start = (X(YA + 2), Y(YB + 1))
+p.wall(X(YA + 2), Y(YB - 1), X(YA + 3), Y(YB), ZG + 3, note="the gate's post")
 
 # =========================================== 2. THE CLIMB (rubber) ===========================================
 # roof 1's left terrace (y 13 - 14 of the pagoda): two stone lanterns to weave, the SPRING at its far end
-p.bumper(X(8), Y(13))
-p.bumper(X(5), Y(14))
+p.bumper(X(4), Y(14))
+p.bumper(X(2), Y(13))
 p.spring(X(1), Y(13), 640)
 p.surface("sand", X(1), Y(11), X(3), Y(13), (235, 215, 140))      # roof 2's landing
 p.flag(X(4), Y(12), name="flag 0")
@@ -122,14 +129,17 @@ LX = 9
 p.rooms.append("hole  tile %d %d          # the lift's shaft" % (X(LX), Y(11)))
 p.cells.pop((X(LX), Y(11)))
 p.lift(X(LX), Y(11), 3, zlow=Z2)
-# roof 3's left terrace (y 9 - 10): the BRACKET STEPS along roof 4's wall
-p.floor("S", X(6), Y(9), X(8), Y(10), Z3L + 1, "bracket 1: a 1-unit hop")
-p.floor("S", X(4), Y(9), X(6), Y(10), Z3L + 2, "bracket 2: a 1-unit hop; roof 4 is 1.5 over it")
+# roof 3's left terrace (y 9 - 10): the BRACKET STEPS along roof 4's wall, each 3 long (the run-up the 1.5-unit
+# Hop wants: two tiles is not enough, MEASURED), and the TOP STEP, roof 4's height, joined to its terrace
+B1, B2 = Z3L + 1.25, Z3L + 2.5        # the brackets: 1.25 a Hop (rubber's BOOST; glass makes 0 of 720 tries, MEASURED)
+p.floor("S", X(5), Y(9), X(8), Y(11), B1, "bracket 1: 1.25 up, three tiles of run-up off the lift")
+p.floor("S", X(2), Y(9), X(5), Y(11), B2, "bracket 2: 1.25 up again; the top step is 1 over it")
+p.floor("T", X(0), Y(9), X(2), Y(11), Z4, "the TOP STEP: roof 4's height, joined to its terrace")
 # roof 4's left terrace (y 7 - 8): the roof CANNON
-p.flag(X(3), Y(8), name="flag 1")
+p.flag(X(1), Y(10), name="flag 1")
 p.bumper(X(3), Y(7))
-p.tube("launch", (X(2), Y(8)), (X(1), Y(8)), extra="speed 0 -256 680")
-p.surface("sand", X(1), Y(4), X(3), Y(7), (235, 215, 140))        # the cannon's landing on roof 5
+p.tube("launch", (X(1), Y(8)), (X(2), Y(8)), extra="speed 0 -256 680")
+p.surface("sand", X(1), Y(4), X(4), Y(7), (235, 215, 140))        # the cannon's landing on roof 5
 
 # =========================================== 3. THE TOP ======================================================
 PY = 4                              # the pad's row: the one gap in the terrace's east rail
@@ -170,56 +180,55 @@ assert FALL >= 6 and impact(FALL) >= SHATTER, "the fall must be one only the smo
 assert impact(FALL, push=2 * WIND, free=1.0) < SHATTER, "the smoke must carry the vase down"
 assert 2 * WIND < G, "the vase must come DOWN the column, not hover in it"
 # e. WIND CHIMES: the porch under roof 1's right eave, gusts across it, no rail
-p.floor("C", X(S1), Y(-2), X(S1 + 2), Y(S1), ZC, "the PORCH under the wind chimes, 2 wide")
-p.blower(X(S1 - 1), Y(3), "+x", (X(S1), Y(2), X(S1 + 1), Y(4)), 8, gust=(64, 64), flag=True)
-p.blower(X(S1 - 1), Y(8), "+x", (X(S1), Y(7), X(S1 + 1), Y(9)), 8, gust=(64, 64), seed=64, flag=True)
-p.blower(X(S1 - 1), Y(12), "+x", (X(S1), Y(11), X(S1 + 1), Y(13)), 8, gust=(64, 64), flag=True)
+PE = 6                              # the porch's end: the garden's first row
+p.floor("C", X(S1), Y(-2), X(S1 + 2), Y(PE), ZC, "the PORCH under the wind chimes, 2 wide")
+p.blower(X(S1 - 1), Y(1), "+x", (X(S1), Y(0), X(S1 + 1), Y(2)), 8, gust=(64, 64), flag=True)
+p.blower(X(S1 - 1), Y(4), "+x", (X(S1), Y(3), X(S1 + 1), Y(5)), 8, gust=(64, 64), seed=64, flag=True)
 
 # =========================================== 5. THE GARDEN ===================================================
 drop("the porch's step down to the garden", ZC, ZG)
-KX = S1 + 2                         # the pond's first column
-p.floor("K", X(S1), Y(S1), X(KX), Y(S1 + 3), ZG, "the pond's near bank")
+KX, KY = S1 + 2, PE                 # the pond's first column and row
+p.floor("K", X(S1), Y(KY), X(KX), Y(KY + 3), ZG, "the pond's near bank")
 # the pond is laid round its lantern's cell (a water rect over a wall drowns the wall)
-p.water(X(KX), Y(S1), X(KX + 3), Y(S1 + 3), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 1), Y(S1 + 1)))
-p.water(X(KX + 3), Y(S1), X(KX + 4), Y(S1 + 1), ZG, ZG - 2)
-p.water(X(KX + 3), Y(S1 + 2), X(KX + 4), Y(S1 + 3), ZG, ZG - 2)
-p.water(X(KX + 4), Y(S1), X(KX + 6), Y(S1 + 3), ZG, ZG - 2)
-p.wall(X(KX), Y(S1 - 1), X(KX + 6), Y(S1), ZG + 0.5, note="the pond's rocks")
-p.wall(X(KX), Y(S1 + 3), X(KX + 6), Y(S1 + 4), ZG + 0.5, note="the pond's rocks")
-p.wall(X(KX + 3), Y(S1 + 1), X(KX + 4), Y(S1 + 2), ZG + 1, note="the lantern in the pond")
+p.water(X(KX), Y(KY), X(KX + 3), Y(KY + 3), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 1), Y(KY + 1)))
+p.water(X(KX + 3), Y(KY), X(KX + 4), Y(KY + 1), ZG, ZG - 2)
+p.water(X(KX + 3), Y(KY + 2), X(KX + 4), Y(KY + 3), ZG, ZG - 2)
+p.water(X(KX + 4), Y(KY), X(KX + 6), Y(KY + 3), ZG, ZG - 2)
+p.wall(X(KX), Y(KY - 1), X(KX + 6), Y(KY), ZG + 0.5, note="the pond's rocks")
+p.wall(X(KX), Y(KY + 3), X(KX + 6), Y(KY + 4), ZG + 0.5, note="the pond's rocks")
+p.wall(X(KX + 3), Y(KY + 1), X(KX + 4), Y(KY + 2), ZG + 1, note="the lantern in the pond")
 SX = KX + 6
-p.floor("K", X(SX), Y(S1 - 2), X(SX + 6), Y(S1 + 5), ZG, "the SHRINE's garden, an octagon 6 x 7")
-p.octa(X(SX), Y(S1 - 2), X(SX + 6), Y(S1 + 5))
-p.wall(X(SX + 2), Y(S1 - 2), X(SX + 5), Y(S1 - 1), ZG + 3, note="the shrine")
-p.cup(X(SX + 4), Y(S1))
+p.floor("K", X(SX), Y(KY - 2), X(SX + 6), Y(KY + 5), ZG, "the SHRINE's garden, an octagon 6 x 7")
+p.octa(X(SX), Y(KY - 2), X(SX + 6), Y(KY + 5))
+p.wall(X(SX + 2), Y(KY - 2), X(SX + 5), Y(KY - 1), ZG + 3, note="the shrine")
+p.cup(X(SX + 4), Y(KY))
 p.exit("EXIT: the garden shrine")
-p.clock(X(SX + 1), Y(S1 - 2), ZG, "shrine")
-p.clock(GX - 1, Y(29), ZG, "gate")
+p.clock(X(SX + 3), Y(KY + 4), ZG, "shrine")
+p.clock(X(YA + 3), Y(YB + 2), ZG, "gate", own_tile=True)
 
 # =========================================== the sheet ========================================================
-gx = GX + 0.5
 bx, px = X(BX + 0.5), X(S1 + 0.9)
 p.route = [
-    (gx, Y(29.5)), (gx, Y(26.5)), (gx, Y(24.5)), (gx, Y(22.5)),                                        # 0-3 the level stones
-    (gx, Y(20.5)), (gx, Y(18.5)), (gx, Y(16.5)), (gx, Y(14.5)),                                        # 4-7 the rising stones
-    (X(9.5), Y(14.5)), (X(7), Y(14.5)), (X(5.5), Y(13.5)), (X(1.5), Y(13.5)),                            # 8-11 roof 1
+    (X(YA + 2.5), Y(YB + 1.5)), (X(YA + 0.5), Y(YB + 1.5)), (X(11), Y(20)), (X(11), Y(18)),            # 0-3 the gate, the level stones
+    (X(9), Y(18)), (X(9), Y(16)), (X(7), Y(16)), (X(7), Y(14.5)),                                    # 4-7 the rising stones
+    (X(5), Y(14.5)), (X(4), Y(13.5)), (X(2.5), Y(14.5)), (X(1.5), Y(14.5)), (X(1.5), Y(13.5)),         # 8-11 roof 1
     (X(1.5), Y(12)),                                                                                   # 11 the spring's flight
     (X(4.5), Y(12.5)), (X(LX + 0.5), Y(12.5)), (X(LX + 0.5), Y(11.5), Z2), (X(LX + 0.5), Y(11.5), Z3L),    # 12-15 the lift
-    (X(LX + 0.5), Y(10.5)), (X(8.5), Y(9.5)), (X(7), Y(9.5)), (X(5), Y(9.5)),                          # 16-19 the brackets
-    (X(5), Y(8.5)), (X(3.5), Y(8.5)), (X(2.5), Y(8.5)), (X(1.5), Y(8.5)),                              # 20-23 roof 4, the cannon
-    (X(1.5), Y(5.5)),                                                                                  # 24 its throw
+    (X(LX + 0.5), Y(9.3)), (X(6.5), Y(10)), (X(3.5), Y(10)), (X(1), Y(10)),                           # 16-19 the brackets
+    (X(1.5), Y(9.5)), (X(1.5), Y(8.5)),                                                                # 20-21 the top step, the cannon
+    (X(2.5), Y(5.5)),                                                                                  # 24 its throw
     (X(5.5), Y(5.5)), (X(6.5), Y(PY + 0.5)),                                                           # 25-26 the pad
     (X(7.7), Y(PY + 0.5)), (X(8.5), Y(PY + 0.5)), (X(9.7), Y(PY + 0.5)), (bx, Y(3.5)),                 # 27-30 the eaves
     (bx, Y(0.5)), (bx, Y(-2)), (bx, Y(-4.05)), (bx, Y(-4.6)),                                          # 31-34 the beam
     (X(MX - 0.5), Y(-5.5)), (X(TX + 0.5), Y(-5.5)), (X(TX + 1.5), Y(-5)), (X(TX + 1.5), Y(-4.05)),     # 35-38 the screen
     (X(TX + 1.5), Y(-1.5)),                                                                            # 39 the great fall
-    (X(TX + 0.5), Y(-0.5)), (px, Y(-0.5)), (px, Y(3)), (px, Y(8)), (px, Y(14.6)),                        # 40-44 the porch
-    (px, Y(S1 + 1.5)), (X(KX), Y(S1 + 1.5)), (X(KX + 2), Y(S1 + 2.5)), (X(KX + 5), Y(S1 + 2.4)),      # 45-48 the pond
-    (X(SX), Y(S1 + 1.5)), (X(SX + 2.5), Y(S1 + 2.5)), (X(SX + 4.5), Y(S1 + 0.5)),                       # 49-51 the cup
+    (X(TX + 0.5), Y(-0.5)), (px, Y(-0.5)), (px, Y(3)), (px, Y(5.6)),                        # 40-44 the porch
+    (px, Y(KY + 1.5)), (X(KX), Y(KY + 1.5)), (X(KX + 2), Y(KY + 2.5)), (X(KX + 5), Y(KY + 2.4)),      # 45-48 the pond
+    (X(SX), Y(KY + 1.5)), (X(SX + 2.5), Y(KY + 2.5)), (X(SX + 4.5), Y(KY + 0.5)),                       # 49-51 the cup
 ]
 p.arcs |= {("main", i) for i in (2, 3, 4, 5, 6, 7, 12, 19, 20, 21, 25, 29, 31, 35, 40)}
 
-p.beat(gx, Y(18.5), "The garden gate", "Stepping stones to the pagoda's foot: two level ones to find the range, "
+p.beat(X(9), Y(17), "The garden gate", "Stepping stones to the pagoda's foot: two level ones to find the range, "
        "then three that each climb 3/4 of a unit over a one-tile gap, with only the void between them.")
 p.beat(X(1.5), Y(12), "Spring to roof 2", "Along the plinth, round the stone lanterns, to the spring at its far "
        "end: it throws the ball 3 units up the wall, and the player steers it onto roof 2's sand.", z=Z2 + 2.5)
@@ -247,7 +256,23 @@ p.beat(px, Y(8), "Wind chimes, koi pond, shrine", "The porch under the eave: two
        "lull). Then down a unit into the garden, where the vase floats: sail the pond round its lantern and turn "
        "to the shrine's cup.")
 
+HEADX = ["guide", "music pagoda"]
+
+
+def head():
+    h = p.make_head().split("\n")
+    h = [l for l in h if not l.startswith("#")]
+    i = h.index("ball rubber")
+    return "\n".join(["# Course PAGOD (docs/plans/bonanza-courses/PAGOD.md): written by pagod/sketch.py --bbc --force"]
+                     + h[:i + 1] + HEADX + h[i + 1:]) + "\n"
+
+
 if __name__ == "__main__":
+    p.head = head()
+    if "--bbc" in sys.argv:
+        p.route = [(q[0], q[1]) for q in p.route]
+        p.main(HERE, os.path.join(ROOT, "apps", "bonanza", "courses", "pagod.bbc"))
+        sys.exit(0)
     for what, units in DROPS:
         print("  glass drop: %-44s %g units, lands at %d of %d" % (what, units, impact(units), SHATTER))
     print("  the great fall: %g units; in still air %d, down the smoke %d (a tile of still air first)"
