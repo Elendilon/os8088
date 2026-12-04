@@ -206,10 +206,10 @@ def price():
                                                               d["lz4"] - d0["lz4"]))
 
 
-def camera(B, c):
+def camera(B, c, logs):
     """what the CAMERA shows of each piece on the route demo (kite/camera.py's method: bbcourse.guide_runs, the run
     --guide reads, the window once a frame): seconds WHOLLY in the window and partly (a quarter or more)"""
-    runs = B.guide_runs(c)
+    runs = B.guide_runs(c, logs[:1])                  # the route demo's recorded run (the first --log)
     for name, s, _c in pieces():
         pix = [(x + c.x0, y + c.y0) for (x, y) in s.pix]
         out = []
@@ -241,8 +241,6 @@ if __name__ == "__main__":
         B, c, d = check(arts)
         print("art.py: part %d with the song, its 8-byte identity form with the song %d (%d under 65,024), blocks %d, masks %d, records %d, LZ4 %d" % (
             d["part"], d["one8"], 65024 - d["one8"], d["blocks"], d["masks"], d["records"], d["lz4"]))
-        if "--camera" in sys.argv:
-            camera(B, c)
         if "--log" in sys.argv:                        # the guide's run checks and the visibility audit, in THIS
             for i, a_ in enumerate(sys.argv):          # process (regat/art.py's way), one log at a time
                 if a_ == "--log":
@@ -258,6 +256,9 @@ if __name__ == "__main__":
                             print("    dither, %s: %s" % ("Hercules" if herc else "CGA", "; ".join(
                                 "tap %d: %d samples, %d reverse" % (t, len(v), sum(1 for q in v if q[2] > q[3]))
                                 for t, v in sorted(out.items()))))
+        if "--camera" in sys.argv:
+            camera(B, c, [(os.path.basename(a_), open(a_, "rb").read()) for i, a_ in enumerate(sys.argv)
+                          if i and sys.argv[i - 1] == "--log"])
         if "--png" in sys.argv:
             out = sys.argv[sys.argv.index("--png") + 1]
             boxes = [(int(cx - w // 2 + c.x0), int(cy - h // 2 + c.y0), w, h) for (_n, cx, cy, w, h) in BOXES]
