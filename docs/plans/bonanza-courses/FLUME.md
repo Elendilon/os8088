@@ -221,6 +221,7 @@ on a surface already laid is the cheapest decoration; a new raised sprite costs 
 | `--guide --log` (G1, G3, G9, G10, G11, G12) | PASS, rc 0: CGA 34.3 s, 4 flights, 0 panned, no clock touched, longest without a clock 13.4 s; Hercules 34.3 s, 0 panned, 14.4 s; G9 the start sees clock 0; G10 3 clocks, no two in a window |
 | the route demo | COMPLETE: 1,884 steps, **34.49 s**, 0 falls, 1 Hop; the autopilot reaches the one exit |
 | visibility on the recorded run (`B.visibility`) | PASS: 0 of 10 marks BELOW, 0 hidden stretches over 0.5 s (strict compile and `measure.py --vis`) |
+| camera checks on FLUME's own demo and autopilot (`cam_runs`, `cam_guarantees`, `cam_two_rows`, `cam_exits`, `cam_dither`; no whole-list camcheck) | PASS: CGA demo 2,068 frames, Hercules 1,754, guarantees 1 - 3 and the two-row check 0 failures, the tube exit smooth; the autopilot runs (CGA 1,800 / Hercules 1,500 frames) the same; the dither map 0 reversals at taps 8 / 15 / 25 on both cards (40 / 37 / 33 and 40 / 37 / 31 samples) |
 | `measure.py` held / soft (lode's) | no tile no arrow leaves; no soft lock: every one of the 240 standing tiles reaches the cup, 201 without a fall and 39 only through one |
 | `--selfcheck`, the course alone, `--only` batches, `--jobs 2` (path, pool, clockocc, clockdig left out) | three batches: A 373 ok / 10 red, B 423 ok / 5 red, C 174 ok / 4 red (**970 ok, 19 red**). 18 reds are the whole list's, absent from a one-course run (below); **one is about FLUME, and is a tool false positive** (the MOUTHS item) |
 
