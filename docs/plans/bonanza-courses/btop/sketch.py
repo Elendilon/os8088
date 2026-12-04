@@ -63,6 +63,7 @@ ZD = 8                 # the centre ring: a drum
 SPRING = int(os.environ.get('BTOP_SPRING', 576))
 WIND = 10              # the high wire's crosswind (BTOP.md section 3)
 
+LW = int(os.environ.get("BTOP_LW", 11))   # the low wire's column
 CX = int(os.environ.get("BTOP_CX", 30))   # the trampoline chain's -x column
 # 1 - 2. THE HUMAN CANNONBALL: the start at the back of the cannon's lane, the flight over the void, the safety net
 p.floor("L", 36, 25, 37, 31, ZM, "the cannon's lane: the start at its back")
@@ -114,11 +115,11 @@ p.floor("H", 8, 7, 17, 9, ZT, "the HIGH PLATFORM, 9 x 2: the three wires' mouths
 p.guard(8, 7, 17, 8, sides=["-y"])
 p.guard(8, 7, 9, 9, sides=["-x"])
 p.guard(16, 8, 17, 9, sides=["+x"])
-for x0, x1 in ((9, 11), (12, 15), (16, 17)):
+for x0, x1 in ((9, LW), (LW + 1, 15)):         # (none on (16, 8): a rail there hides the glass pad)
     p.guard(x0, 8, x1, 9, sides=["+y"])
 p.flag(16, 7, name="flag 1: the high platform")
 p.pad("steel", 8, 7)
-p.pad("glass", 15, 7)
+p.pad("glass", 15, 8)            # (row 8, the net's mouth: the rubber way along row 7 passes it by)
 # the HIGH WIRE: one tile, level, a crosswind blowing -x the length of it
 p.floor("E", 8, 9, 9, 19, ZT, "the HIGH WIRE, 1 wide, 10 long")
 p.float(8, 9, 9, 19, thick=0.5)
@@ -130,13 +131,12 @@ p.float(8, 19, 9, 21, thick=0.5)
 # not survive
 BREEZE = int(os.environ.get("BTOP_BREEZE", 0))
 RISE = float(os.environ.get("BTOP_RISE", 0.75))
-p.floor("O", 11, 9, 12, 13, ZT, "the LOW WIRE, span 1: level with the platform")
-p.floor("O", 11, 14, 12, 17, ZT + RISE, "span 2")
-p.floor("O", 11, 18, 12, 21, ZT + 2 * RISE, "span 3: then the drop to the far platform")
+p.floor("O", LW, 10, LW + 1, 17, ZT + RISE, "the LOW WIRE, span 1: a break off the platform's edge first")
+p.floor("O", LW, 18, LW + 1, 21, ZT + 2 * RISE, "span 2: then the drop to the far platform")
 if BREEZE:
-    p.blower(11, 11, "-x", (11, 11, 11, 20), BREEZE, flag=True)
-p.float(11, 9, 12, 21, thick=0.5)
-p.pickup("hourglass", 11, 16)
+    p.blower(LW, 11, "-x", (LW, 11, LW, 20), BREEZE, flag=True)
+p.float(LW, 10, LW + 1, 21, thick=0.5)
+p.pickup("hourglass", LW, 16)
 p.glyphs[-1][1]["kind"] = "hourglass"     # (the pen's iso() reads the word protokit's pickup() files as "what")
 # the NET: a membrane, a floor for glass alone
 p.ramp("Y", "y", 15, 9, 16, 10, ZT, ZL, "down to the net: one tile, the glass pad's")
@@ -149,17 +149,18 @@ p.pad("rubber", 15, 21)                         # where the net comes down: ever
 p.guard(8, 21, 9, 23, sides=["-x"])
 p.guard(8, 22, 16, 23, sides=["+y"])
 p.guard(16, 21, 17, 23, sides=["+x"])
-for x0, x1 in ((9, 11), (12, 15), (16, 17)):
+for x0, x1 in ((9, LW), (LW + 1, 15), (16, 17)):
     p.guard(x0, 21, x1, 22, sides=["-y"])
 # 6. THE RING OF FIRE: three low hoops in a row, a pop-up spike after each -------------------------------------
 p.floor("R", 16, 23, 17, 35, ZF, "the ring of fire: one lane, 12 long")
 p.float(16, 23, 17, 35, thick=1)
 p.flag(16, 24, name="flag 2: the ring of fire")
-HOOPS = (27, 30, 33)
+HOOPS = (26, 30, 33)     # (no spike in rows 28 - 30: the camera turns there on every run, and a fast ball
+                         # skims the back half of a spike's cell - an air the turn would pan, G3)
 for y in HOOPS:
     p.archway(16, y, "y")
 p.popspikes([(16, y + 1) for y in HOOPS], 128, 64, seed=0, step=96)   # a GREEN WAVE: each row drops 32 steps after the last, the pair's pace
-for y0, y1 in ((23, 27), (28, 30), (31, 33), (34, 35)):
+for y0, y1 in zip((23,) + tuple(h + 1 for h in HOOPS), HOOPS + (35,)):
     p.guard(16, y0, 17, y1, sides=["-x", "+x"])
 p.floor("F", 15, 35, 18, 38, ZF, "the hoops' landing")
 p.guard(15, 35, 18, 38, sides=["-x", "+y"])
@@ -173,24 +174,18 @@ p.guard(18, 36, 21, 37, sides=["-y", "+y"])
 p.floor("C", 21, 36, 23, 38, ZB, "the CAROUSEL, 2 x 2")
 p.turntable(21, 36, 2, "oo/..")
 p.floor("C", 23, 36, 32, 37, ZB, "the ringside: one lane")
-p.floor("C", 26, 35, 27, 36, ZB, "the springboard's run-up")
 p.floor("C", 31, 35, 32, 36, ZB, "the helter-skelter's foot")
-p.guard(23, 36, 26, 37, sides=["-y"])
-p.guard(27, 36, 31, 37, sides=["-y"])
-p.guard(26, 35, 27, 36, sides=["-x", "+x"])
+p.guard(23, 36, 31, 37, sides=["-y"])
 p.guard(31, 35, 32, 36, sides=["-x"])
 p.guard(23, 36, 32, 37, sides=["+y"])
 p.guard(31, 35, 32, 37, sides=["+x"])
 p.flag(25, 36, name="flag 4: the ringside")
-# 8. THE FINALE: the centre ring, a drum; the springboard for the bold, the helter-skelter for the rest ----------
+# 8. THE FINALE: the centre ring, a drum, up the helter-skelter (the prototype's springboard is gone: BTOP.md 11) -
 p.floor("D", 24, 25, 29, 30, ZD, "the CENTRE RING, 5 x 5: a drum")
 p.cup(26, 27)
 p.exit("EXIT 0: the centre ring")
 for x, y in ((25, 26), (27, 26), (25, 28), (27, 28)):
     p.bumper(x, y)
-p.floor("D", 26, 33, 27, 35, ZB, "the springboard")
-p.guard(26, 33, 27, 35, sides=["-x"])
-p.spring(26, 33, int(os.environ.get("BTOP_LEAP", 704)))
 HY = 35 - 2 * (ZD - ZB)                 # the helter-skelter rises half a unit a tile
 p.ramp("K", "y", 31, HY, 32, 35, ZD, ZB, "the helter-skelter, up beside the drum")
 p.floor("K", 31, 27, 32, HY, ZD, "the balcony at its top")
@@ -204,8 +199,7 @@ p.guard(29, 27, 31, 28, sides=["-y", "+y"])
 p.guard(24, 25, 29, 30, sides=["-x", "-y"])
 p.guard(28, 25, 29, 27, sides=["+x"])
 p.guard(28, 28, 29, 30, sides=["+x"])
-p.guard(24, 29, 26, 30, sides=["+y"])
-p.guard(27, 29, 29, 30, sides=["+y"])
+p.guard(24, 29, 29, 30, sides=["+y"])
 
 # THE CELLS NO BALL IS IN (SPEC.md 141.53; LODE.md section 11 is the method): `noocclude` on the void within 3
 # cells of the course less the FALL ZONE of every open edge (ZONE_OUT cells out, widening to 2 each side) and
@@ -213,7 +207,7 @@ p.guard(27, 29, 29, 30, sides=["+y"])
 # no ball is in the void behind one: those masks and records were bytes for a ball that cannot be there
 from penkit import DIRV                     # noqa: E402
 ZONE_OUT = 4
-FLIGHTS = {(x, y) for x in range(34, 39) for y in range(21, 26)} | {(x, y) for x in range(25, 28) for y in range(29, 34)}
+FLIGHTS = {(x, y) for x in range(34, 39) for y in range(21, 26)}
 
 
 def noocclude(p, keep):
@@ -277,7 +271,11 @@ IDLE = set([(5, 4), (5, 5), (5, 6), (5, 23), (5, 24), (5, 25), (6, 23), (6, 24),
     (39, 16), (39, 17), (39, 18), (39, 19), (39, 20), (39, 21), (39, 22), (39, 23), (39, 24), (39, 25), (39, 26),
     (39, 27), (39, 28), (39, 29), (39, 30), (39, 31), (39, 32), (39, 33), (40, 13), (40, 14), (40, 15), (40, 16),
     (40, 17), (40, 18), (40, 19), (40, 20), (40, 21), (40, 22), (40, 23), (40, 24), (40, 25)])
-IDLE |= {(34, 9), (34, 10), (27, 21), (27, 22)}     # (the staircase: cells no ball reaches since)
+# (cells no ball reaches since the staircase, the low wire's break and the springboard went)
+IDLE |= {(13, 37), (14, 36), (14, 37), (14, 38), (15, 38), (23, 30), (24, 30), (24, 31), (25, 30), (25, 31), (25,
+    32), (25, 33), (26, 24), (26, 30), (26, 31), (26, 32), (26, 33), (27, 21), (27, 22), (27, 24), (27, 30), (27,
+    31), (27, 32), (27, 33), (28, 30), (28, 32), (28, 33), (29, 28), (29, 29), (29, 30), (29, 31), (29, 32), (29,
+    33), (30, 28), (30, 29), (30, 30), (30, 37), (34, 9), (34, 10)}
 C4 = tuple(int(v) for v in os.environ.get("BTOP_C4", "31,6").split(","))
 CLOCKS = ((35, 30), C4, (8, 6), (22, 26))
 noocclude(p, FLIGHTS | set(CLOCKS))
@@ -297,9 +295,8 @@ p.route = [(36.5, 30.5), (36.5, 29.5), (36.5, 28.5), (35.5, 18.5), (33.5, 18.5),
 p.arcs |= {("main", 3), ("main", 6), ("main", 7)}
 p.branches["STEEL"] = [(16.5, 7.5), (9.5, 7.5), (8.5, 7.5), (8.5, 8.5), (8.5, 14), (8.5, 21.5), (12.5, 21.5), (15.5, 21.5),
                        (16.5, 22.5)]
-p.branches["LOW"] = [(16.5, 7.5), (11.5, 7.5), (11.5, 8.5), (11.75, 11.5), (11.75, 16.5), (11.75, 20.5), (11.5, 21.5), (15.5, 21.5),
-                     (16.5, 22.5)]           # (upwind of the middle: the breeze blows -x)
-p.branches["LEAP"] = [(25.5, 36.5), (26.5, 35.5), (26.5, 33.5), (26.5, 29.5), (26.5, 27.5)]
+p.branches["LOW"] = [(16.5, 7.5), (LW + 0.5, 7.5), (LW + 0.5, 8.5), (LW + 0.75, 11.5), (LW + 0.75, 16.5),
+                     (LW + 0.75, 20.5), (LW + 0.5, 21.5), (15.5, 21.5), (16.5, 22.5)]
 
 if __name__ == "__main__":
     p.main(HERE, os.path.join(ROOT, "apps", "bonanza", "courses", "btop.bbc"))

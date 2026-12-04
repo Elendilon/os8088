@@ -122,9 +122,9 @@ def fmt_hops(ok):
 
 # ---- the places (btop/sketch.py's) --------------------------------------------------------------------------------
 HIGH = 8                    # the high wire's column: level y 9 - 18 (z 7), its ramp 19 - 20 to z 6; the steel pad (8, 7)
-LOW = 11                    # the low wire: spans y 9 - 12 (z 7), 14 - 16 (7.75), 18 - 20 (8.5); the far platform z 5
-LIPS = (12, 16)             # the last tile of the low wire before each break (the breaks are y 13 and y 17)
-NET = 15                    # the net: one column, y 10 - 20 (z 6), its ramp (15, 9) and the glass pad (15, 7)
+LOW = 11                    # the low wire: spans y 9 - 10 (z 7), 12 - 15 (7.75), 17 - 20 (8.5); the far platform z 5
+LIPS = (10, 15)             # the last tile of the low wire before each break (the breaks are y 11 and y 16)
+NET = 15                    # the net: one column, y 10 - 20 (z 6), its ramp (15, 9) and the glass pad (15, 8)
 FAR = 21                    # the far platform's first row
 
 
@@ -301,7 +301,7 @@ def m_tramp(L):
 
 # ---- the rest of the acts ---------------------------------------------------------------------------------------------
 def m_acts(L):
-    """the see-saw, the carousel, the helter-skelter and the springboard: the plain pair, each ball"""
+    """the see-saw and the helter-skelter: the plain pair, each ball"""
     c = course(L)
     print("THE ACTS: the plain pair, from rest, each ball (a turntable's and a spike's timing are the route search's)")
     for mat in (RUB, STL, GLS):
@@ -309,9 +309,7 @@ def m_acts(L):
         for name, at, key, done in (
                 ("the teeterboard (24, 7) -x to the neck", (24, 7), MX, lambda p: cell(p)[0] <= 17 and not p.air),
                 ("the helter-skelter (31, 36) -y to the balcony", (31, 36), MY,
-                 lambda p: cell(p)[1] <= 27 and not p.air),
-                ("the springboard (26, 35) -y onto the drum", (26, 35), MY,
-                 lambda p: cell(p)[1] <= 30 and not p.air and (p.gz >> 8) >= 60)):
+                 lambda p: cell(p)[1] <= 27 and not p.air)):
             p = ball(c, *at, mat=mat)
             r, i = run(p, key, 800, stop=done)
             rows.append("%s: %s" % (name, "%.1f s" % (i / SEC) if r == "stop" else r if r != "end" else "stops"))
@@ -474,7 +472,7 @@ def m_exits(L):
 def runs(path, out):
     """each branch's run as a demo log for `--guide --log`: BZD<name>-<BRANCH>.BIN.  Refused unless it reaches the cup"""
     c = B.compile_course(open(path).read(), os.path.basename(path))
-    for br in ("STEEL", "LOW", "LEAP"):
+    for br in os.environ.get("BTOP_RUNS", "STEEL,LOW").split(","):
         r = B.autopilot_run(c, br)
         p = B.Physics(c, play=True)
         p.tsec = 0
