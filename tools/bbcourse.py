@@ -1111,7 +1111,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "sail0", "sail1", "sail2", "light3",
                 "keg0", "keg1", "keg2", "keg3",
                 "drum0", "drum1", "drum2", "drum3",
-                "rose0", "rose1", "rose2", "rose3")
+                "rose0", "rose1", "rose2", "rose3",
+                "gumb0", "gumb1", "gumb2")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13533,6 +13534,88 @@ def _clock_rose(p, x0, y0, tops, pos):
 
 
 _clock_frames("rose", _clock_rose, (0, 1, 2, 3))
+
+
+# SUGAR RUSH's `gumb` (candy/CLOCKS.md; palette 1 under `ground 1`: the tool's BLK is the course's dark blue on the
+# CGA).  A GUMBALL MACHINE: a cyan glass globe of gumballs over a pink body, the digits on the body's white price
+# plate (`_clock_label`), a chute under it, a pink leg and a foot on the tile.  The gumballs RUN OUT down the
+# course:
+#   gumb0 (the machine)  the globe full
+#   gumb1 (the forest)   half full, one gumball out on the tile
+#   gumb2 (the cake)     a last few, three out
+# The globe, the body, the leg and the foot are the face; the gumballs on the tile are paint
+_GUMB_FILL = {0: -99, 1: 0, 2: 6}                   # the gumballs' top row, px off the globe's centre (0 full .. 2 few)
+_GUMB_OUT = {0: (), 1: ((10, 2),), 2: ((10, 2), (-8, 4), (13, 5))}   # gumballs out on the tile (paint), off its centre
+_GUMB_BALL = (".X.", "XXX", ".X.")
+
+
+def _clock_gumb(p, x0, y0, tops, pos):
+    """`gumb0` .. `gumb2` (above): the gumballs out, the foot, the body round the price plate, the leg, the globe"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy = a.cx, a.cy, a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5
+    _clock_top_shadow(a, 4, 10.0, 3.4)
+    for k, (dx, dy) in enumerate(_GUMB_OUT[pos]):     # the gumballs it has let out, on the tile (paint)
+        ink = (MAG, CYN, WHT)[k % 3]
+        for j, row in enumerate(_GUMB_BALL):
+            for i, ch in enumerate(row):
+                if ch == "X":
+                    a.put(cx + dx + i - 1, cy + dy + j - 2, BLK if (i, j) == (2, 2) else ink, "shadow")
+    foot = {(x, y) for y in range(cy - 5, cy + 1) for x in range(cx - 7, cx + 7)}    # the foot on the tile
+    a.blob(foot, lambda x, y: WHT if x < cx - 3 else (BLK if x > cx + 2 and (x + y) & 1 else MAG))
+    by1 = wy1 + 7                                   # the BODY round the plate: pink, lit left, a chute under it
+    body = {(x, y) for y in range(wy0 - 4, by1 + 1) for x in range(wx0 - 4, wx1 + 5)
+            if not (y == by1 and x in (wx0 - 4, wx1 + 4))}
+
+    def bodyink(x, y):
+        lab = _clock_label(a, x, y)
+        if lab is not None:
+            return lab
+        if y <= wy0 - 3:
+            return WHT if x < kx - 2 else MAG       # its lid
+        if wy1 + 3 <= y <= wy1 + 5 and kx - 2 <= x <= kx + 2:
+            return BLK if y > wy1 + 3 else MAG      # the chute's mouth
+        if x <= wx0 - 2:
+            return WHT
+        if x >= wx1 + 3 and (x + y) & 1:
+            return BLK
+        return MAG
+    a.blob(body, bodyink)
+    for y in range(by1 + 1, cy - 5):                # the LEG: a pink post
+        for x, ink in ((int(kx) - 2, BLK), (int(kx) - 1, WHT), (int(kx), MAG), (int(kx) + 1, MAG), (int(kx) + 2, BLK)):
+            a.put(x, y, ink)
+    gx0, gy0, rx, ry = kx, wy0 - 13, 12.0, 10.0     # the GLOBE over the body
+    globe = {(x, y) for y in range(int(gy0 - ry) - 1, int(gy0 + ry) + 2)
+             for x in range(int(kx - rx) - 1, int(kx + rx) + 2)
+             if ((x + 0.5 - gx0) / rx) ** 2 + ((y + 0.5 - gy0) / ry) ** 2 <= 1.0}
+    top = gy0 + _GUMB_FILL[pos]
+    balls = {}                                      # the gumballs: a staggered lattice, coloured by hash
+    for j, gy in enumerate(range(int(gy0 - ry) + 3, int(gy0 + ry), 3)):
+        for gx in range(int(kx - rx) + 3 + (j & 1) * 2, int(kx + rx) - 1, 4):
+            if gy < top or ((gx + 0.5 - gx0) / (rx - 2.5)) ** 2 + ((gy + 0.5 - gy0) / (ry - 2.5)) ** 2 > 1.0:
+                continue
+            ink = (MAG, WHT, BLK, MAG, WHT)[(gx * 7 + gy * 3) % 5]
+            for i, row in enumerate(_GUMB_BALL):
+                for k, ch in enumerate(row):
+                    if ch == "X":
+                        balls[(gx + k - 1, gy + i - 1)] = ink
+
+    def glass(x, y):
+        if (x, y) in balls:
+            return balls[(x, y)]
+        u, v = (x + 0.5 - gx0) / rx, (y + 0.5 - gy0) / ry
+        if -0.72 < u < -0.4 and -0.75 < v < -0.2:
+            return WHT                              # the glass's glint
+        if u + v > 0.75 and (x + y) & 1:
+            return BLK                              # its shade
+        return CYN
+    a.blob(globe, glass)
+    a.pattern((".KKKK.", "KWMMMK", "KMMMMK"), int(kx) - 2, int(gy0 - ry) - 3)     # the lid's knob
+    return a.done(tops)
+
+
+_clock_frames("gumb", _clock_gumb, (0, 1, 2))
 
 
 def clock_pose(tsec, place):

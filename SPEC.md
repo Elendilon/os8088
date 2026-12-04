@@ -288456,6 +288456,14 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   label; **`rose1`** (the knot) four; **`rose2`** (the pond) two; **`rose3`**
   (the lawn) none. The fallen petals are paint on the tile. HEDGE: binding
   64,520 -> **64,472** (552 under), masks 168 -> 167, LZ4 +119.
+- **SUGAR RUSH's `gumb`** (`_clock_gumb`; `candy/CLOCKS.md`; palette 1 under
+  `ground 1`): a GUMBALL MACHINE - a cyan glass globe of gumballs over a
+  pink body, the digits on the body's white price plate (no window), a
+  chute under it, a pink leg and a foot on the tile. The gumballs run out:
+  **`gumb0`** (the machine) the globe full; **`gumb1`** (the forest) half
+  full, one out on the tile; **`gumb2`** (the cake) a last few, three out.
+  The gumballs on the tile are paint. CANDY: binding 61,918 -> **62,262**
+  (2,762 under), masks 126 -> 128, LZ4 +475.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
