@@ -306,7 +306,8 @@ for (a, s), f in (((-10, S4 - 5), "-x"), ((-10, 28), "-y"), ((-10, 26), "-x")):
 QO = C(14, SLB - 9)                        # the trough's top cell: the lock's exit; it rolls the ball +y,
 p.teleport(C(-8, 16), QO, out="+y")        # over the pad and down a unit into the lane under the plunger
 p.pad("rubber", QO[0], QO[1] + 1)
-p.flag(*QO, ball="rubber", name="flag 1")
+p.flag(*C(12, SLB - 7), ball="rubber", name="flag 1")   # past the pad, off the lock's OUT (a flag there is ink
+#                                          where the OUT must not be a hole: --selfcheck courses item 3)
 # the DROP TARGETS: pop-up spikes on the band before the gallery's gap (steel rolls over them, rubber waits)
 p.popspikes([C(-1, 15), C(0, 16), C(1, 15)], 64, 32, seed=0, step=0)
 p.cup(*C(0, 10))                           # the JACKPOT
