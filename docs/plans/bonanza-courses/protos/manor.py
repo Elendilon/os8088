@@ -10,9 +10,65 @@ house has taught the player not to do: go down a trapdoor.
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from protokit import Proto
+from protokit import Proto, font
+from PIL import ImageDraw
 
-p = Proto("MANOR", "Hollow Manor", "HARD",
+
+class Manor(Proto):
+    """the sheet's own marks for what the picture job leaves to the game's lanes: KEYS and plain GATES"""
+
+    def sheet(self, pic, meta, out, K=2, SS=2):
+        page = Proto.sheet(self, pic, meta, out, K, SS)
+        bg, px = pic.getpixel((0, 0)), pic.load()               # (the kit's own crop, worked out again)
+        W, H = pic.size
+        xs = [x for y in range(0, H, 2) for x in range(0, W, 2) if px[x, y] != bg]
+        ys = [y for y in range(0, H, 2) for x in range(0, W, 2) if px[x, y] != bg]
+        cx0, cy0 = max(0, min(xs) - 28), max(0, min(ys) - 40)
+        d = ImageDraw.Draw(page)
+
+        def Q(wx, wy, z):
+            return (24 + (meta["x0"] + 16 * (wx - wy) - cx0) * K, 118 + (8 * (wx + wy) - 8 * z + meta["y0"] - cy0) * K)
+        f = font(13, True)
+        for kind, k in self.glyphs:
+            if kind not in ("key", "gate"):
+                continue
+            x, y = k["at"]
+            z = self.zat(x + 0.5, y + 0.5) or 0
+            name = k["ch"].upper()
+            if kind == "key":
+                cx, cy = Q(x + 0.5, y + 0.5, z + 1.4)
+                d.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], fill=(255, 225, 60), outline=(0, 0, 0), width=2)
+                d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(0, 0, 0))
+                d.line([cx, cy + 9, cx, cy + 26], fill=(0, 0, 0), width=7)
+                d.line([cx, cy + 9, cx, cy + 25], fill=(255, 225, 60), width=3)
+                d.line([cx, cy + 18, cx + 7, cy + 18], fill=(255, 225, 60), width=3)
+                d.line([cx, cy + 24, cx + 7, cy + 24], fill=(255, 225, 60), width=3)
+                t = "%s KEY" % name
+                w = d.textlength(t, font=f)
+                d.rectangle([cx + 12, cy - 9, cx + 18 + w, cy + 9], fill=(10, 10, 25))
+                d.text((cx + 15, cy - 8), t, font=f, fill=(255, 225, 60))
+            elif not k.get("art"):
+                a, b = (0, 1) if k["along"] == "x" else (1, 0)      # the bars stand ACROSS the path
+                p0, p1 = Q(x + 0.5 - a * 0.5, y + 0.5 - b * 0.5, z), Q(x + 0.5 + a * 0.5, y + 0.5 + b * 0.5, z)
+                hh = 30
+                for i in range(6):
+                    gx, gy = p0[0] + (p1[0] - p0[0]) * i / 5, p0[1] + (p1[1] - p0[1]) * i / 5
+                    d.line([gx, gy, gx, gy - hh], fill=(0, 0, 0), width=5)
+                    d.line([gx, gy, gx, gy - hh], fill=(255, 150, 60), width=2)
+                for o in (hh, hh * 0.45):
+                    d.line([p0[0], p0[1] - o, p1[0], p1[1] - o], fill=(255, 150, 60), width=2)
+            if kind == "gate":
+                cx, cy = Q(x + 0.5, y + 0.5, z + 4.6)
+                t = "%s GATE" % name
+                w = d.textlength(t, font=f)
+                d.rectangle([cx - w / 2 - 3, cy - 9, cx + w / 2 + 3, cy + 9], fill=(10, 10, 25))
+                d.text((cx - w / 2, cy - 8), t, font=f, fill=(255, 150, 60))
+        d.text((page.size[0] - 590, page.size[1] - 30), "key and gate marks are the sheet's (the game draws them as lanes)",
+               font=font(14), fill=(150, 150, 170))
+        page.save(out)
+        return page
+
+p = Manor("MANOR", "Hollow Manor", "HARD",
           "Trapdoors, a stair that will not keep still, a bookcase that is a door - then cross the cobweb and "
           "rise up the chimney as the ghost.",
           ["rubber", "glass"], palette="1 dim", medals=(60, 78))
@@ -35,7 +91,7 @@ p.wall(6, 11, 7, 14, ZR + 6)
 p.wall(6, 10, 7, 11, ZR + 9, note="the spire")
 p.goal(7, 11, 8, 13, ZR)
 p.exit("EXIT 0: under the bell")
-p.gate(8, 14, "ring", "y")
+p.gate(8, 14, "ring", "y", art="door")
 
 # the GALLERY and the LIBRARY: the upper floor, open to the hall
 p.floor("U", 12, 14, 14, 26, ZU, "the GALLERY, 2 wide, no rail on the hall side")
@@ -44,7 +100,7 @@ for i, y in enumerate((17, 22)):          # the ghosts: gusts across the walk, e
 p.floor("U", 10, 26, 14, 30, ZU, "the LIBRARY")
 p.floor("U", 9, 28, 10, 29, ZU, "the bookcase's alcove")
 p.wall(9, 26, 10, 28, ZU + 3, note="bookshelves")
-p.wall(9, 29, 10, 30, ZU + 1, note="a low cabinet: the alcove stays in view")
+p.wall(9, 29, 10, 30, ZU + 0.75, note="a low cabinet: the alcove stays in view")
 p.guard(10, 29, 14, 30, sides=["+y"])
 p.teleport((9, 28), (8, 38), out="+x")
 
@@ -108,7 +164,7 @@ p.tube("keep", (24, 30), (26, 30))
 # ---- THE CRYPT (exit 1, secret) -----------------------------------------------------------------------------
 p.floor("K", 27, 32, 28, 33, ZG, "the crypt's door")
 p.floor("K", 26, 33, 29, 36, ZG, "the CRYPT")
-p.gate(27, 32, "cross", "y", style="picket")
+p.gate(27, 32, "cross", "y", art="crumble")
 p.goal(26, 34, 28, 36, ZG, exit=1, hidden=True)
 p.exit("EXIT 1: the crypt", hidden=True)
 
@@ -123,7 +179,7 @@ p.membrane(10, 33, 11, 36)
 p.floor("U", 9, 36, 12, 40, ZU, "the STUDY: a room with no door")
 p.floor("U", 8, 38, 9, 39, ZU, "the bookcase, from behind")
 p.wall(8, 36, 9, 38, ZU + 3, note="the same bookshelves")
-p.wall(8, 39, 9, 40, ZU + 1)
+p.wall(8, 39, 9, 40, ZU + 0.75)
 p.key(11, 39, "ring")
 p.pad("glass", 10, 37)
 p.flag(21, 17, name="flag 0")
@@ -132,7 +188,7 @@ p.flag(10, 36, ball="glass", name="flag 2")
 
 p.clock(31, 31, ZG, "graveyard")
 p.clock(20, 15, ZH, "hall")
-p.clock(11, 31, ZU, "chimney")
+p.clock(8, 32, ZU, "chimney")
 p.clock(9, 11, ZR, "bell")
 
 p.route = [(34.5, 29), (31.5, 29), (30.5, 28.5), (28.5, 28.5), (26.5, 28.5), (25.5, 27.5), (25.5, 26.3), (26.5, 25.3),
@@ -146,7 +202,32 @@ p.arcs |= {("main", 29)}
 p.branches["CRYPT"] = [(18.5, 24.5), (19.5, 26.5), (21.5, 26.5), (22.5, 23.5), (24.5, 30.5), (26.5, 30.5),
                        (27.5, 31.5), (27.5, 32.5), (27, 35)]
 
-p.beat(20.5, 17.5, "The door", "The plate on the step is the knocker.")
+p.beat(29.5, 29.5, "The graveyard", "In at the lych gate. Three rows of graves between iron railings, and the gap in "
+       "each railing is at the other end, so the path snakes. Headstones to steer round; nothing here kills.")
+p.beat(24.5, 16.5, "The knocker", "The plate at the end of the front step is the door knocker: roll over it and the "
+       "front door (a gate) opens. A flag on the mat.")
+p.beat(17.5, 24.5, "The hall of trapdoors", "A thin floor in a chequer. Every cyan tile is cracked: it falls half a "
+       "second after the ball first touches it, and at once under a ball that lands on it. Grey tiles are sound. Keep "
+       "rolling, corner to corner, between the candlesticks (bumpers). The way you came is gone: a second crossing "
+       "needs a new line.")
+p.beat(14.5, 23, "The haunted stair", "Three see-saws end to end, each on its own clock, a third of a swing apart. A "
+       "flight is a stair for under two seconds in five: roll on while its foot is down and ride the wave from flight "
+       "to flight, or wait on a landing for the next to come down to you. One tile wide, the trapdoors below.")
+p.beat(13.5, 19.5, "The gallery", "Two tiles wide: the roof's wall on one side, nothing on the other. Two ghosts "
+       "(gusting blowers; a wisp shows while one blows) push across it toward the drop. Go between gusts.")
+p.beat(10.5, 28.5, "The bookcase", "The library's shelves have one gap, and a pad in it: a teleport. It puts the ball "
+       "out between the same shelves in the STUDY, the turret with no door at the far left. Both ends are in view.")
+p.beat(10.5, 37.5, "Become the ghost", "In the study: the belfry's key, and a glass pad. The cobweb to the chimney "
+       "breast is a membrane: a floor for glass alone. A flag at its mouth.")
+p.beat(8.5, 30.5, "Up the chimney", "The hearth's draught launches a glass ball - only glass - six units up the "
+       "open-fronted flue. Steer it onto the end of the ridge.", z=ZU + 3.5)
+p.beat(8.5, 19.5, "The ridge", "One tile wide. Toward the camera the roof slopes to a gutter rail, so a slip that way "
+       "costs only the climb back; behind is the drop, and the weathercock gusts toward it (glass feels wind twice "
+       "over). The key opens the belfry door; the finish is round the corner, under the bell.")
+p.beat(19.5, 26.5, "The secret: down the hatch", "One trapdoor is already open, with a rug round it (sand: no dashing "
+       "past). Do what the hall taught you not to and go down it: the ball drops out of the wall onto the coal heap "
+       "in the cellar. The crypt's key is at the cellar's far end; the coal chute (a tube) carries the ball out by "
+       "the crypt, locked since the start. Exit 1.")
 
 if __name__ == "__main__":
     p.build()

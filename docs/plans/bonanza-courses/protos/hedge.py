@@ -159,10 +159,8 @@ p.guard(14, 29, 20, 30, sides=["+y"])
 p.guard(11, 29, 13, 30, sides=["+y"])
 p.guard(7, 42, 20, 43, sides=["+y"])
 p.life(8, 41)
-for x, y in ((10, 32), (10, 38), (12, 39), (18, 39)):
+for x, y in ((10, 32), (10, 35), (10, 38), (13, 39), (16, 39)):
     p.bumper(x, y)                  # urns along the pond's far rim
-p.hump(16, 40, Z, along="y", n=4, height=8)    # the ROLLING LAWN: two swells across the promenade
-p.hump(8, 35, Z, along="x", n=4, height=8)
 p.wall(6, 30, 7, 43, Z + YEW, note="the yew wall behind the pond")
 for y in (32, 36, 40):
     p.wall(6, y, 7, y + 1, Z + 4.5)

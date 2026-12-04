@@ -104,7 +104,7 @@ class Rail(Proto):
 
 p = Rail("RAIL", "Roundhouse Junction", "MEDIUM",
           "A train set: round the oval to the roundhouse, whose turning bridge deals the ball onto the Mountain line or the Coast line.",
-          ["rubber", "steel"], palette=([a[6:] for a in sys.argv if a.startswith("--pal=")] or ["2 ground 1"])[0], medals=(60, 75))
+          ["rubber", "steel"], palette="2 ground 1", medals=(60, 75))
 BED, DECK, ROCK, BRICK, SEA = (150, 200, 150), (205, 150, 95), (160, 160, 175), (200, 120, 100), (120, 170, 220)
 for s, c in (("T", BED), ("P", DECK), ("M", ROCK), ("R", BRICK), ("C", SEA)):
     p.col(s, c)
@@ -280,21 +280,23 @@ p.beat(15, 31.5, "The station", "Away from the platform, under the station clock
 p.beat(11, 25.5, "The level crossing", "Two drawbridges, a lane each, out of step: one is always coming down as "
        "the other goes up. Pick the lane that is down, and change lanes if it starts to lift.")
 p.beat(19.5, 11.5, "The tunnel", "Into the hole at the hill's foot and out of the other side: the pipe on the "
-       "hill shows the way through. Remember the notch in the hill: the Mountain line crosses it.", z=10)
+       "hill shows the way through, to the arch in its far face. Remember the girder bridge that lands on "
+       "the hill's flat roof: that is the Mountain line, crossing over.", z=10)
 p.beat(27, 8.5, "The signal box", "The line ahead is open: a drawbridge is up. Take the points onto the siding "
-       "and roll over the lever (the ring plate): the bridge comes down. A bold ball can hop the gap instead.")
+       "and roll over the lever (the ring plate): the bridge comes down, and stays down.")
 p.beat(33.5, 18, "The express", "A steel pad: the ball is the locomotive. Boost pads run it down the east side "
        "and throw it round the curve; the rail on the outside of the bend catches it.")
 p.beat(26, 26.8, "The incline", "One unit a tile, too steep to climb from a standstill: the boost pads' speed "
        "carries the heavy ball up it. Rubber again at the top, and the buffers stop it.")
-p.beat(19.5, 25.5, "The roundhouse", "A turning bridge: every second it swings a quarter turn round its pivot. "
+p.beat(21.5, 25.5, "The roundhouse", "A turning bridge: every second it swings a quarter turn round its pivot. "
        "Roll on when it lines up, wait on the pivot, and leave when it points at the line you want: Mountain "
        "(up the screen), Coast (down it), or the engine shed and its heart.")
-p.beat(18, 4, "The Mountain line", "Out along the girder bridge, over the tunnel's roof, up the rack and hop "
-       "the ledges: a 3/4 step, a one-tile gap, a last step to the summit halt.")
+p.beat(18, 4, "The Mountain line", "Out along the girder bridge, over the tunnel's roof, and up the spur: a "
+       "pitch of rack, a 3/4 step, a one-tile cleft to hop, a second pitch, a last step to the summit halt.")
 p.beat(25, 32, "The Coast line", "Down to the sea wall. The waves (pop-up spikes) come over it in rows that "
        "ripple along: follow a wave, never lead one.")
-p.beat(34.5, 32.5, "The viaduct and the pier", "One tile wide and no rail, then a turn on the pier to the finish.")
+p.beat(34.5, 32.5, "The viaduct and the pier", "One tile wide and no rail, out over the sea, then a turn on the stone pier "
+       "under the lighthouse to the finish.")
 
 p.shift_marks()
 
