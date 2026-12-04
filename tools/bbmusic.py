@@ -53,13 +53,31 @@ SONGS = ["fairway.bmu", "trial.bmu", "windmill.bmu",
          "lodestone.bmu",            # Lodestone Gorge's
          "clockwork.bmu",            # and Clockwork Keep's (NON_COURSE; APPEND, never insert)
          "castleclimb.bmu",          # Castle Climb's own, by its `music castleclimb` (NON_COURSE)
-         "vault.bmu"]                # Treasure Vault's own, by its `music vault` (NON_COURSE)
+         "vault.bmu",                # Treasure Vault's own, by its `music vault` (NON_COURSE)
+         # 15 - 28: the fourteen course prototypes' own (2026-12-04, docs/plans/bonanza-courses/protos), each by
+         # its course's `music`; in no default build, so none ships (141.50.3).  APPEND, never insert
+         "broadside.bmu",            # Broadside Bay's
+         "bigtop.bmu",               # The Big Top's
+         "pinball.bmu",              # Pinball Palace's
+         "regatta.bmu",              # Glacier Regatta's
+         "hedgehop.bmu",             # Hedgehop Gardens's
+         "sugarrush.bmu",            # Sugar Rush's
+         "roundhouse.bmu",           # Roundhouse Junction's
+         "cinder.bmu",               # Mount Cinder's
+         "hollowmanor.bmu",          # Hollow Manor's
+         "sunkentemple.bmu",         # The Sunken Temple's
+         "dragonspine.bmu",          # Dragon's Spine's
+         "pagoda.bmu",               # Porcelain Pagoda's
+         "alchemist.bmu",            # The Alchemist's Scales's
+         "thunderflume.bmu"]         # Thunder Flume's
 
 # songs no course may be built around by default: the finish's tunes (which no course
 # may NAME), the title screen's and the courses' own (SPEC.md 141.50.3: every course
 # names its song, so this list is now only what bbcourse's `music` refuses and reports)
 NON_COURSE = ("victory", "attract", "firstroll", "timeup", "littlehop", "kitehill", "lodestone", "clockwork",
-              "castleclimb", "vault")
+              "castleclimb", "vault",
+              "broadside", "bigtop", "pinball", "regatta", "hedgehop", "sugarrush", "roundhouse",
+              "cinder", "hollowmanor", "sunkentemple", "dragonspine", "pagoda", "alchemist", "thunderflume")
 
 # SPEC.md 141.23.1: the TITLE SCREEN's song is a ONE-SHOT as long as a title
 # demo (bbcourse.TITLE_STEPS, BZ_TSTEPS): its order rows before `loop` play
