@@ -162,7 +162,8 @@ p.bumper(37, 38)
 # 1. THE PARTERRE: three box beds edged at 3/4 (any Hop); walks between them and round them
 for y0 in (31, 35, 39):
     hedge(31, y0, 36, y0 + 3, H1, "a parterre bed's box hedge, 3/4")
-    p.floor("L", 32, y0 + 1, 35, y0 + 2, Z, "...and its bed")
+    p.floor("L", 32, y0 + 1, 35, y0 + 2, Z + H1, "...and its bed, RAISED to the box's top")   # a sunk bed was a
+    # SOFTLOCK: a ball hopped into its one-tile trough had no run-up to hop out (MEASURED, HEDGE.md section 3)
     mitre(31, y0, 36, y0 + 3, H1)
 p.bounce(32, 32, 35, 33)            # the side beds are FLOWER beds: springy
 p.bounce(32, 40, 35, 41)
@@ -334,11 +335,11 @@ p.hops += [((PUX + .4, 28.4), (PUX - 1.4, 26.6)), ((15.5, 19.3), (15.5, 15.6))]
 p.beat(38.5, 37.6, "Reading the garden", "Chequers are paths and lawns. GREEN is a clipped hedge, one tile thick, "
        "and its face says how high: 3/4 of a unit, 1 unit or 1.5. Yew and topiary (dithered tops) are walls: nobody's.")
 p.beat(36.5, 40, "The parterre", "Three box beds edged at 3/4. The long way goes round, by the walk between two beds. Any Hop "
-       "goes straight through the middle bed. The side beds are flowers: springy.")
+       "goes straight over the middle bed. The side beds are flowers: springy.")
 p.beat(24.5, 39, "The knot garden", "Two rings round a turning sundial. In at the east gate, ride the sundial's "
        "hub, out at the west. Or hop the outer ring (1 unit) on the axis. Each dead end holds an hourglass.")
 p.beat(16.5, 34.8, "The lily pond", "Seven stepping stones, flush with the water: roll them (both lines do); or "
-       "swim (rubber floats, slowly); or keep dry on the promenade round the far side.")
+       "swim (rubber floats, slowly); or keep dry on the promenade round the far side (a life at its far corner).")
 p.beat(8.5, 27.5, "The tall hedge", "1.5 units: the Hop and its boost at the one moment, or the JUMP pickup in "
        "front of it (it comes back).", z=Z + 1.6)
 p.beat(20.6, 25.6, "The rose walk", "The way round the tall hedge: two rows of thorns, in step, timed and not "

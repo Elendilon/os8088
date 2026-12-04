@@ -22,7 +22,7 @@ target 90
 floor rect  37  34  40  39  flat 3   # the GARDEN GATE's terrace, 3 x 5
 floor rect  20  30  37  43  flat 3   # the lower garden, 17 x 13
 floor rect  31  31  36  34  flat 3.75   # a parterre bed's box hedge, 3/4
-floor rect  32  32  35  33  flat 3   # ...and its bed
+floor rect  32  32  35  33  flat 3.75   # ...and its bed, RAISED to the box's top
 floor rect  31  31  32  32  flat 3   # a mitred corner: lawn...
 floor half down tile 31 31 flat 3.75
 floor rect  35  31  36  32  flat 3   # a mitred corner: lawn...
@@ -32,7 +32,7 @@ floor half right tile 31 33 flat 3.75
 floor rect  35  33  36  34  flat 3   # a mitred corner: lawn...
 floor half up tile 35 33 flat 3.75
 floor rect  31  35  36  38  flat 3.75   # a parterre bed's box hedge, 3/4
-floor rect  32  36  35  37  flat 3   # ...and its bed
+floor rect  32  36  35  37  flat 3.75   # ...and its bed, RAISED to the box's top
 floor rect  31  35  32  36  flat 3   # a mitred corner: lawn...
 floor half down tile 31 35 flat 3.75
 floor rect  35  35  36  36  flat 3   # a mitred corner: lawn...
@@ -42,7 +42,7 @@ floor half right tile 31 37 flat 3.75
 floor rect  35  37  36  38  flat 3   # a mitred corner: lawn...
 floor half up tile 35 37 flat 3.75
 floor rect  31  39  36  42  flat 3.75   # a parterre bed's box hedge, 3/4
-floor rect  32  40  35  41  flat 3   # ...and its bed
+floor rect  32  40  35  41  flat 3.75   # ...and its bed, RAISED to the box's top
 floor rect  31  39  32  40  flat 3   # a mitred corner: lawn...
 floor half down tile 31 39 flat 3.75
 floor rect  35  39  36  40  flat 3   # a mitred corner: lawn...
