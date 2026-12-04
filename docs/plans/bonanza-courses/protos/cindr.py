@@ -166,9 +166,9 @@ p.route = [(X(6.5), Y(18.5)), (X(3.5), Y(16)), (X(-4.5), Y(16)), (X(-4.5), Y(14)
 p.arcs |= {("main", 23), ("main", 29), ("main", 40), ("main", 41), ("main", 42)}
 p.branches["STONE"] = [(X(8.2), Y(-2.2)), (X(8.5), Y(1.5)), (X(8.3), Y(4.3))]
 p.arcs |= {("STONE", 1), ("STONE", 2)}
-p.branches["SWITCHBACK"] = [(X(0.5), Y(8.5)), (X(-1.5), Y(7.6)), (X(-2.2), Y(7.5)), (X(-5.5), Y(7.5)), (X(-5.5), Y(6.4)),
+p.branches["SLOW"] = [(X(0.5), Y(8.5)), (X(-1.5), Y(7.6)), (X(-2.2), Y(7.5)), (X(-5.5), Y(7.5)), (X(-5.5), Y(6.4)),
                             (X(-4.5), Y(5.8)), (X(-1.2), Y(5.9))]
-p.branches["LAST STAIR"] = [(X(6.4), Y(1.5)), (X(5.5), Y(0.8)), (X(5.5), Y(-2.5)), (X(4.5), Y(-2.5)), (X(4.5), Y(0.8))]
+p.branches["STAIR"] = [(X(6.4), Y(1.5)), (X(5.5), Y(0.8)), (X(5.5), Y(-2.5)), (X(4.5), Y(-2.5)), (X(4.5), Y(0.8))]
 
 p.beat(X(0), Y(16), "The jungle path", "Rubber, from the beach. Boulders (bumpers) on the path along the mountain's "
        "foot, then a one-tile stair up the first cliff.")

@@ -287,17 +287,17 @@ way 40 31
 way 30 19 branch STONE
 way 30 23 branch STONE
 way 30 26 branch STONE
-# the SWITCHBACK way: a branch (the tool's alone)
-way 22 30 branch SWITCHBACK
-way 20 29 branch SWITCHBACK
-way 19 29 branch SWITCHBACK
-way 16 29 branch SWITCHBACK
-way 16 28 branch SWITCHBACK
-way 17 27 branch SWITCHBACK
-way 20 27 branch SWITCHBACK
-# the LAST STAIR way: a branch (the tool's alone)
-way 28 23 branch LAST STAIR
-way 27 22 branch LAST STAIR
-way 27 19 branch LAST STAIR
-way 26 19 branch LAST STAIR
-way 26 22 branch LAST STAIR
+# the SLOW way: a branch (the tool's alone)
+way 22 30 branch SLOW
+way 20 29 branch SLOW
+way 19 29 branch SLOW
+way 16 29 branch SLOW
+way 16 28 branch SLOW
+way 17 27 branch SLOW
+way 20 27 branch SLOW
+# the STAIR way: a branch (the tool's alone)
+way 28 23 branch STAIR
+way 27 22 branch STAIR
+way 27 19 branch STAIR
+way 26 19 branch STAIR
+way 26 22 branch STAIR

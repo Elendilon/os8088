@@ -5,6 +5,15 @@ The idea: every haunting is a prop used as a house would use it.  The GLASS ball
 cobweb (a membrane) nothing solid can, and rises up the chimney on the draught.  The SECRET is the one thing the
 house has taught the player not to do: go down a trapdoor.
 
+What the engine made of the concept (a course is a HEIGHTMAP, one floor a cell, and a broken crack is a VOID
+that kills at its floor less 3 units, so no ball falls through a tile onto a floor beneath it):
+  - the house is a run of terraces, each behind and above the last, so nothing stands over anything;
+  - the secret trapdoor is a HATCH: a `tube drop` whose mouth is in the hall's front wall, and the cellar
+    lies in front of the hall, 2.5 units down, rather than under it;
+  - the cobweb spans open air beside the house (chimney breast to study), not the hall;
+  - 20 cracks, not the whole floor: cracks, see-saws and fans share one table of byte elements;
+  - keys and plain gates are not in the picture job's drawing, so the sheet marks them itself (class Manor).
+
     python3 manor.py [--size]        # manor.bbc, manor.png
 """
 import os
@@ -92,6 +101,9 @@ p.wall(6, 10, 7, 11, ZR + 9, note="the spire")
 p.goal(7, 11, 8, 13, ZR)
 p.exit("EXIT 0: under the bell")
 p.gate(8, 14, "ring", "y", art="door")
+p.bumper(8, 12)                                  # the BELL: it rings when the ball strikes it
+p.guard(9, 11, 10, 14, sides=["+x"])
+p.guard(7, 13, 8, 14, sides=["+y"])
 
 # the GALLERY and the LIBRARY: the upper floor, open to the hall
 p.floor("U", 12, 14, 14, 26, ZU, "the GALLERY, 2 wide, no rail on the hall side")
@@ -159,6 +171,8 @@ p.surface("sand", 21, 25, 23, 28, (235, 215, 140))
 for x, y in RUG:
     p.surface("sand", x, y, x + 1, y + 1, (235, 215, 140))
 p.key(22, 23, "cross")
+p.guard(21, 23, 25, 24, sides=["-y"])
+p.guard(21, 30, 25, 31, sides=["+y"])
 p.tube("keep", (24, 30), (26, 30))
 
 # ---- THE CRYPT (exit 1, secret) -----------------------------------------------------------------------------
@@ -185,6 +199,7 @@ p.pad("glass", 10, 37)
 p.flag(21, 17, name="flag 0")
 p.flag(14, 15, name="flag 1")
 p.flag(10, 36, ball="glass", name="flag 2")
+p.flag(8, 29, ball="glass", name="flag 3")
 
 p.clock(31, 31, ZG, "graveyard")
 p.clock(20, 15, ZH, "hall")
@@ -196,15 +211,15 @@ p.route = [(34.5, 29), (31.5, 29), (30.5, 28.5), (28.5, 28.5), (26.5, 28.5), (25
            (25.5, 16.5), (24.5, 16.5), (24.5, 17.5), (20.5, 17.5),
            (19.5, 20.5), (16.5, 23.5), (15.5, 26.5), (15.5, 29.5), (14.5, 30.5), (14.5, 15.5), (13.5, 15.5), (13, 26),
            (11.5, 28.5), (9.5, 28.5), (8.5, 38.5), (9.5, 38.5), (11.5, 39.5), (10.5, 37.5), (10.5, 36.5),
-           (10.5, 32.5), (9.5, 31.5), (8.5, 31.5), (8.5, 30.5), (8.5, 30.4, ZR + 1), (8.5, 29.5), (8.5, 14.5), (8.5, 12.5),
-           (7.5, 12)]
+           (10.5, 32.5), (9.5, 31.5), (8.5, 31.5), (8.5, 30.5), (8.5, 30.4, ZR + 1), (8.5, 29.5), (8.5, 14.5), (8.5, 13.5),
+           (7.5, 13.5), (7.5, 12)]
 p.arcs |= {("main", 29)}
 p.branches["CRYPT"] = [(18.5, 24.5), (19.5, 26.5), (21.5, 26.5), (22.5, 23.5), (24.5, 30.5), (26.5, 30.5),
                        (27.5, 31.5), (27.5, 32.5), (27, 35)]
 
 p.beat(28.5, 28.5, "The graveyard", "In at the lych gate. Three rows of graves between iron railings, and the gap in "
        "each railing is at the other end, so the path snakes. Headstones to steer round; nothing here kills.")
-p.beat(24.5, 16.5, "The knocker", "The plate at the end of the front step is the door knocker: roll over it and the "
+p.beat(25.5, 17.5, "The knocker", "The plate at the end of the front step is the door knocker: roll over it and the "
        "front door (a gate) opens. A flag on the mat.")
 p.beat(17.5, 24.5, "The hall of trapdoors", "A thin floor in a chequer. Every cyan tile is cracked: it falls half a "
        "second after the ball first touches it, and at once under a ball that lands on it. Grey tiles are sound. Keep "
@@ -224,8 +239,9 @@ p.beat(8.5, 30.5, "Up the chimney", "The hearth's draught launches a glass ball 
        "open-fronted flue. Steer it onto the end of the ridge.", z=ZU + 3.5)
 p.beat(8.5, 19.5, "The ridge", "One tile wide. Toward the camera the roof slopes to a gutter rail, so a slip that way "
        "costs only the climb back; behind is the drop, and the weathercock gusts toward it (glass feels wind twice "
-       "over). The key opens the belfry door; the finish is round the corner, under the bell.")
-p.beat(19.5, 26.5, "The secret: down the hatch", "One trapdoor is already open, with a rug round it (sand: no dashing "
+       "over). A flag where the ghost lands. The key opens the belfry door; ring the bell (a bumper) and the "
+       "finish is behind it.")
+p.beat(18.5, 26.5, "The secret: down the hatch", "One trapdoor is already open, with a rug round it (sand: no dashing "
        "past). Do what the hall taught you not to and go down it: the ball drops out of the wall onto the coal heap "
        "in the cellar. The crypt's key is at the cellar's far end; the coal chute (a tube) carries the ball out by "
        "the crypt, locked since the start. Exit 1.")

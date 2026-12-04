@@ -20,6 +20,8 @@ floor rect   7  11  10  14  flat 17   # the BELFRY, 3 x 3
 wall  rect   6  10  10  11  flat 23   # the tower's back walls
 wall  rect   6  11   7  14  flat 23
 wall  rect   6  10   7  11  flat 26   # the spire
+guard rect   9  11  10  14 side +x
+guard rect   7  13   8  14 side +y
 floor rect  12  14  14  26  flat 11   # the GALLERY, 2 wide, no rail on the hall side
 floor rect  10  26  14  30  flat 11   # the LIBRARY
 floor rect   9  28  10  29  flat 11   # the bookcase's alcove
@@ -59,6 +61,8 @@ wall  rect  30  20  31  21  flat 5.25   # a headstone
 wall  rect  26  18  27  19  flat 5.25   # a headstone
 wall  rect  28  17  29  18  flat 5.25   # a headstone
 floor rect  21  23  25  31  flat 2.5   # the CELLAR
+guard rect  21  23  25  24 side -y
+guard rect  21  30  25  31 side +y
 floor rect  27  32  28  33  flat 4   # the crypt's door
 floor rect  26  33  29  36  flat 4   # the CRYPT
 floor rect   8  30   9  31  flat 11   # the HEARTH
@@ -74,6 +78,7 @@ float rect  14  15  21  31 thick 0.5
 
 prop blower 9 21 face -x region 8 20 8 22 strength 6 gust 48 80 flag
 prop gate 8 14 channel ring along y art door
+prop bumper 8 12
 prop blower 12 17 face +x region 12 16 13 18 strength 10 gust 48 80
 prop blower 12 22 face +x region 12 21 13 23 strength 10 gust 48 80 seed 64
 teleport keep 9 28 to 8 38 out +x
@@ -126,6 +131,7 @@ start 34 29
 checkpoint 21 17 ball rubber   # flag 0
 checkpoint 14 15 ball rubber   # flag 1
 checkpoint 10 36 ball glass   # flag 2
+checkpoint 8 29 ball glass   # flag 3
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 31 31   # graveyard
@@ -174,7 +180,8 @@ way 8 31
 way 8 30
 way 8 29
 way 8 14
-way 8 12
+way 8 13
+way 7 13
 way 7 12
 # the CRYPT way: a branch (the tool's alone)
 way 18 24 branch CRYPT
