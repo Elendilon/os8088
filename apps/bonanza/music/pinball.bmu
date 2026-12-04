@@ -1,34 +1,138 @@
-; PLACEHOLDER: Pinball Palace's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - Pinball Palace's own song (SPEC.md 141.20), by the course's
+; `music pinball` (docs/plans/bonanza-courses/pin/SONG.md is its write-up).
+;
+; E MIXOLYDIAN at 136.5 BPM, straight and driving: a 16th is one row of SIX
+; sub-ticks (110 ms), a bar of 4/4 96 sub-ticks (1.76 s), a pattern two bars.
+; The place is a 1970s electro-mechanical table in an arcade: bright, busy, a
+; little brash - and a little lonely when the ball drains. Mixolydian is the
+; arcade's rock-and-roll colour (the D chord under the E, bVII - I), and it is
+; also the key the speaker's drums are in: the kick falls from D, the snare
+; snaps A to A, and both are notes of E mixolydian AND of A mixolydian, the
+; second ball's key.
+;
+; THE MOTIF is the score reel's chime: three 8ths up a chord and a DING on the
+; octave, on the glockenspiel -  e g+ b >E  - and each bar answers it a step
+; higher, the score climbing: the DINGs go E5 F+5 G+5 A5, then from the top
+; back down E6 D6 C+6 B5, the ball rolling back to the flippers.
+;
+; Intro (1 pattern, played once): the PLUNGER - the bass pulled back, eight
+;    E3s growing louder, and the launch: a glockenspiel run up the E chord.
+; A  (8 bars), BUMPERS: the motif, climbing and falling; a boogie bass in
+;    octaves, the harp's chord stabs on the off-beats, kick and snare busy.
+; B  (4 bars), FLIPPERS: the organ holds a note over a throbbing B pedal and
+;    flicks it - a two-bar figure, then the same a step up. Tense: A over B,
+;    then B minor 7. Kick and hats, no snare.
+; C  (4 bars), the RAMP: rising 16th runs, each bar a step higher (E F+m A D),
+;    the bass climbing with them, four on the floor under 16th hats.
+; D  (2 bars), the LOCK: an organ fanfare on D, then E7 - the pivot, the
+;    dominant of the new key - and a snare roll.
+; E  (6 bars), the SECOND BALL: the motif again in A MIXOLYDIAN, a fourth up,
+;    climbing A5 B5 C+6 D6 to a C+6 and back home through E to its E6.
+; F  (4 bars), the JACKPOT: the chime ringing in 16ths over big chords
+;    struck twice a bar (E D A), and then THE DRAIN: one bar of the motif slowed to
+;    quarters on the music box, alone over the bass, before the plunger fires
+;    again (the loop goes back to A, whose first 8th is a rest).
+; The loop is A B C D E F: 28 bars, 2,688 sub-ticks, 49.2 s; the intro adds 3.5 s.
+;
+; IN TUNE, by construction (SONG.md says what was measured):
+; - only the bank's patches KEEP.md section 16 measured as true: glockenspiel,
+;   harp, organ, music box (and the drums). No plucked bass, lute, stab, and
+;   nothing with the chip's vibrato.
+; - ONE scale at a time in every part: E mixolydian (E F+ G+ A B C+ D) and,
+;   for the second ball, A mixolydian (A B C+ D E F+ G); the pivot bar on E
+;   is E mixolydian's. No accidental against another part's plain note.
+; - the speaker plays the bass only where the lead rests (`spkbass`): every
+;   bass note there is C3 or above (the bottom octave's whole Hz are up to 11
+;   cents out); E2, D2 and A2 sound only under a sounding lead note.
+; - the hats and the snare share the AdLib's second drum channel, so no
+;   pattern mixes them: each switch is one patch, at a section's start.
 
 song pinball "Pinball Palace"
-groove 5
+groove 6
 unit 16
-rows 11
+rows 32
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead glock
+voice bass harp
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the plunger pulled back, and the launch -----------------------
+lead LI  = r1 | v13 o3 l16 e g+ b >e g+ b >e g+ b4 r4 |
+bass BI  = o3 l8 v8 e v9 e v10 e v11 e v12 e v13 e v14 e v15 e | v12 o2 e4 r4 r2 |
+drum DI  = l16 k8 h8 k8 h8 k8 h8 k h h h | k8 h8 h8 h8 k8 h8 k8 k8 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the bumpers - the chime climbing a step a bar, and back down ----------
+lead LA1 = v13 r8 o4 e8 g+8 b8 >e4 d8 <b8 | r8 f+8 a8 >d8 f+4 e8 d8 |
+lead LA2 = v13 r8 o4 g+8 b8 >e8 g+4 f+8 e8 | r8 o4 a8 >c+8 e8 a4 e8 c+8 |
+lead LA3 = v13 r8 o5 e8 g+8 b8 >e4 d8 <b8 | r8 o5 d8 f+8 a8 >d4 <a8 f+8 |
+lead LA4 = v13 r8 o5 c+8 e8 a8 >c+4 <a8 e8 | r8 o4 b8 >e8 g+8 b4 r4 |
+bass BA1 = o3 l8 e <e >e <e b >e d <b | o3 d <d >d <d a >d <b a |
+bass BA2 = o3 l8 e <e >e <e b >e d <b | o3 a <a >a <a >e <a f+ e |
+bass BA4 = o3 l8 a <a >a <a >e <a f+ e | o3 e <e >e <e >e f+ g+ a |
+chord CA1 = o4 v7 r4 r8 [e g+ b]8 r4 r8 [e g+ b]8 | r4 r8 [d f+ a]8 r4 r8 [d f+ a]8 |
+chord CA2 = o4 v7 r4 r8 [e g+ b]8 r4 r8 [e g+ b]8 | r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 |
+chord CA4 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [e g+ b]8 r2 |
+drum DA  = l16 k8 r8 s8 r k k8 k8 s8 r8 | k8 r8 s8 r k k8 k8 s8 s8 |
+
+; --- B: the flippers - a held note, a flick; then the same a step up ----------
+lead LB1 = @organ v13 o5 e2. f+16 e16 c+8 | e4. f+8 e2 |
+lead LB2 = @organ v13 o5 f+2. a16 f+16 d8 | f+4. e8 f+2 |
+bass BB  = o2 l8 v11 b >b <b >b <b >b <b >b | <b >b <b >b <b >b <b >b |
+chord CB1 = o4 v7 [e a >c+]2 [e a >c+]2 | [e a >c+]2 [e a >c+]2 |
+chord CB2 = o4 v7 [d f+ a]2 [d f+ a]2 | [d f+ a]2 [d f+ a]2 |
+drum DB  = l16 k8 h h h8 h h k8 h h h8 h h | k8 h h h8 h h k8 h h h8 h h |
+
+; --- C: the ramp - a run up, each bar a step higher ---------------------------
+lead LC1 = v13 o4 l16 e f+ g+ a b >c+ d e g+4 e4 | o4 l16 f+ g+ a b >c+ d e f+ a4 f+4 |
+lead LC2 = v13 o4 l16 a b >c+ d e f+ g+ a >c+4 <a4 | o5 l16 d e f+ g+ a b >c+ d r2 |
+bass BC1 = o2 l8 e >e <e >e <e >e <e >e | o2 f+ >f+ <f+ >f+ <f+ >f+ <f+ >f+ |
+bass BC2 = o2 l8 a >a <a >a <a >a <a >a | o3 d <d >d <d >d4 d4 |
+chord CC1 = o4 v7 [e g+ b]2 [e g+ b]2 | [f+ a >c+]2 [f+ a >c+]2 |
+chord CC2 = o4 v7 [e a >c+]2 [e a >c+]2 | [d f+ a]2 [d f+ a]2 |
+drum DC  = l16 k h h h k h h h k h h h k h h h | k h h h k h h h k h h h k h h h |
+
+; --- D: the lock - a fanfare on D, and E7 to turn the key ---------------------
+lead LD  = @organ v14 o5 d8. d16 d8 f+8 a4 >d4 | <b8. b16 b8 >d8 e2 |
+bass BD  = o3 d8. d16 d8 d8 <a4 >d4 | e8. e16 e8 e8 <b4 >e4 |
+chord CD = o4 v8 [d f+ a]1 | [d g+ b]2 [d e g+]2 |
+drum DD  = l16 s8. s s8 s8 k4 s4 | s8. s s8 s8 k8 s s s8 s8 |
+
+; --- E: the second ball - the motif a fourth up, in A mixolydian --------------
+lead LE1 = v13 r8 o4 a8 >c+8 e8 a4 g8 e8 | r8 o4 b8 >d8 g8 b4 a8 g8 |
+lead LE2 = v13 r8 o5 c+8 e8 a8 >c+4 <b8 a8 | r8 o5 d8 f+8 a8 >d4 <a8 f+8 |
+lead LE3 = v13 r8 o5 c+8 e8 a8 >c+4 e8 <b8 | r8 o5 e8 g+8 b8 >e2 |
+bass BE1 = o3 l8 a <a >a <a >e <a g e | o3 g <g >g <g >d <g b g |
+bass BE2 = o3 l8 a <a >a <a >e <a g e | o3 d <d >d <d a >d <b a |
+bass BE3 = o3 l8 a <a >a <a >e <a g e | o3 e <e >e <e b >e d <b |
+chord CE1 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [d g b]8 r4 r8 [d g b]8 |
+chord CE2 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [d f+ a]8 r4 r8 [d f+ a]8 |
+chord CE3 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [e g+ b]8 r4 r8 [e g+ b]8 |
+drum DE  = l16 k8 h8 h8 h h k8 h8 h8 h h | k8 h8 h8 h h k8 h8 k h h8 |
+
+; --- F: the jackpot - the chime rung over the chords, struck twice a bar; then the drain
+lead LF1 = v13 o5 l16 e g+ b >e <e g+ b >e <e g+ b >e e4 | o5 l16 d f+ a >d <d f+ a >d <d f+ a >d d4 |
+lead LF2 = v13 o5 l16 c+ e a >c+ <c+ e a >c+ <c+ e a >c+ c+4 | @musicbox v10 o4 e4 g+4 b4 >e4 |
+bass BF1 = o3 l8 e <e >e <e b >e d <b | o3 d <d >d <d a >d <b a |
+bass BF2 = o3 l8 a <a >a <a >e <a f+ e | v10 o3 e2 <b2 |
+chord CF1 = o4 v8 [e g+ b]2 [e g+ b]2 | [d f+ a]2 [d f+ a]2 |
+chord CF2 = o4 v8 [c+ e a]2 [c+ e a]2 | r1 |
+drum DF1 = l16 k8 s8 k8 s8 k8 s8 k s s s | k8 s8 k8 s8 k8 s8 k s s s |
+drum DF2 = l16 k8 s8 k8 s8 k8 s8 k s s s | k4 r4 r2 |
+
+order LI  BI  -   DI            ; 0: the intro - the plunger
+order LA1 BA1 CA1 DA            ; 1: A, the bumpers - the loop comes back here
+order LA2 BA2 CA2 DA
+order LA3 BA1 CA1 DA
+order LA4 BA4 CA4 DA
+order LB1 BB  CB1 DB            ; B, the flippers
+order LB2 BB  CB2 DB
+order LC1 BC1 CC1 DC            ; C, the ramp
+order LC2 BC2 CC2 DC
+order LD  BD  CD  DD            ; D, the lock
+order LE1 BE1 CE1 DE            ; E, the second ball
+order LE2 BE2 CE2 DE
+order LE3 BE3 CE3 DE
+order LF1 BF1 CF1 DF1           ; F, the jackpot, and the drain
+order LF2 BF2 CF2 DF2
+loop 1
