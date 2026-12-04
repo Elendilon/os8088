@@ -120,6 +120,15 @@ prop popspikes 22 34 period 128 on 48 seed 64
 prop popspikes 22 35 period 128 on 48 seed 64
 prop popspikes 22 36 period 128 on 48 seed 64
 cup 24 35
+# ART (docs/plans/bonanza-courses/flume/art.py draws the files and places them: flume/ART.md)
+art flume_runup.bba 53 251 world
+art flume_whirl.bba -397 187 world
+art flume_falls.bba -334 300 world
+art flume_sand.bba -279 228 world
+art flume_deckr.bba -40 187 world
+art flume_deckt.bba -40 -69 world
+art flume_deckd.bba -216 427 world
+art flume_jam.bba -285 393 world
 # the cells no ball is in (FLUME.md section 11): the void no fall reaches
 noocclude rect 6 6 12 7
 noocclude rect 14 6 15 7
