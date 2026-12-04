@@ -52,7 +52,6 @@ floor rect  14  21  15  23  flat 12.5   # ...its last tile a 2 px climb higher, 
 floor rect  10  21  14  23  ramp x 10 14 14.5 12.5   # the STAIR: a ramp up to roof 4's height
 floor rect   9  21  10  23  flat 14.5   # the TOP STEP: roof 4's height, a balcony a tile proud of the face
 guard rect  16  12  17  16 side +x
-guard rect  16  17  17  18 side +x
 guard rect  19  12  20  14 side +x
 floor rect  18   5  22   8  flat 10   # the FIRST TOWER's roof, 4 x 3
 floor rect  22   6  28   7  flat 10   # the PAPER SCREEN (a membrane over the void)

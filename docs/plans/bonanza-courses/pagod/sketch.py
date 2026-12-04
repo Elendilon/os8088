@@ -152,7 +152,7 @@ PY = 4                              # the pad's row: the one gap in the terrace'
 p.clock(X(5), Y(0), Z5, "finial")
 p.pad("glass", X(S5 - 1), Y(PY))
 p.guard(X(S5 - 1), Y(0), X(S5), Y(PY), sides=["+x"])
-p.guard(X(S5 - 1), Y(PY + 1), X(S5), Y(S5 - 1), sides=["+x"])
+# (no rail on row PY + 1: it hid 26% of the pad's mark; row PY + 2 is the horn)
 
 # =========================================== 4. THE DESCENT (glass) ==========================================
 # a. GLAZED EAVES: roof 5 -> roof 4's right eave -> roof 3's right eave, 2.5 units each, onto ice
