@@ -335,12 +335,16 @@ def m_rim(L):
                     got.append(d)
             print("   %-6s from rest on flag 4 (%d, %d), %-22s: along the front to x 19 from %d of 16 phases (%s)" % (
                 MN[mat], fx, fy, kn, len(got), spans(got)))
-    # waiting it out: hands off at rest on the front in a gust
-    for d in (0, 32, 64, 96):
-        p = ball(L.c, 21, 26, n=d)
-        r, i = run(p, 0, 128)
-        print("   rubber at rest on (21, 26), hands off from phase %d for 2.3 s: %s" % (
-            d, "FELL in %.2f s" % (i / SEC) if r == "FELL" else "still on the rim at %s" % (cell(p),)))
+    # waiting it out: hands off at rest on the windy front, beside the lava (x 22, 23) and on the causeway's
+    # column (x 21: the gust blows the ball down the causeway into the throat)
+    for x in (21, 22, 23):
+        out = []
+        for d in (0, 32, 64, 96):
+            p = ball(L.c, x, 26, n=d)
+            r, i = run(p, 0, 128, stop=lambda p: p.tube)
+            out.append("FELL in %.2f s" % (i / SEC) if r == "FELL" else "into the throat in %.2f s" % (i / SEC)
+                       if r == "stop" else "at %s" % (cell(p),))
+        print("   rubber at rest on (%d, 26), hands off for 2.3 s, from phases 0/32/64/96: %s" % (x, "; ".join(out)))
 
 
 def m_causeway(L):
