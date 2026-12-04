@@ -16,7 +16,8 @@
 ; back down E6 D6 C+6 B5, the ball rolling back to the flippers.
 ;
 ; Intro (1 pattern, played once): the PLUNGER - the bass pulled back, eight
-;    E3s growing louder, and the launch: a glockenspiel run up the E chord.
+;    E3s, and the launch: a glockenspiel run up the E chord (the flippers' hats
+;    under it).
 ; A  (8 bars), BUMPERS: the motif, climbing and falling; a boogie bass in
 ;    octaves, the harp's chord stabs on the off-beats, kick and snare busy.
 ; B  (4 bars), FLIPPERS: the organ holds a note over a throbbing B pedal and
@@ -27,7 +28,8 @@
 ; D  (2 bars), the LOCK: an organ fanfare on D, then E7 - the pivot, the
 ;    dominant of the new key - and a snare roll.
 ; E  (6 bars), the SECOND BALL: the motif again in A MIXOLYDIAN, a fourth up,
-;    climbing A5 B5 C+6 D6 to a C+6 and back home through E to its E6.
+;    climbing A5 B5 C+6 D6 to a C+6 and back home through E to its E6, over
+;    the bass and the flippers' hats alone (no chord stabs: the lighter ball).
 ; F  (4 bars), the JACKPOT: the chime ringing in 16ths over big chords
 ;    struck twice a bar (E D A), and then THE DRAIN: one bar of the motif slowed to
 ;    quarters on the music box, alone over the bass, before the plunger fires
@@ -59,8 +61,7 @@ voice chord harp
 
 ; --- the intro: the plunger pulled back, and the launch -----------------------
 lead LI  = r1 | v13 o3 l16 e g+ b >e g+ b >e g+ b4 r4 |
-bass BI  = o3 l8 v8 e v9 e v10 e v11 e v12 e v13 e v14 e v15 e | v12 o2 e4 r4 r2 |
-drum DI  = l16 k8 h8 k8 h8 k8 h8 k h h h | k8 h8 h8 h8 k8 h8 k8 k8 |
+bass BI  = o3 l8 v12 e e e e e e e e | v12 o2 e4 r4 r2 |
 
 ; --- A: the bumpers - the chime climbing a step a bar, and back down ----------
 lead LA1 = v13 r8 o4 e8 g+8 b8 >e4 d8 <b8 | r8 f+8 a8 >d8 f+4 e8 d8 |
@@ -105,22 +106,18 @@ lead LE3 = v13 r8 o5 c+8 e8 a8 >c+4 e8 <b8 | r8 o5 e8 g+8 b8 >e2 |
 bass BE1 = o3 l8 a <a >a <a >e <a g e | o3 g <g >g <g >d <g b g |
 bass BE2 = o3 l8 a <a >a <a >e <a g e | o3 d <d >d <d a >d <b a |
 bass BE3 = o3 l8 a <a >a <a >e <a g e | o3 e <e >e <e b >e d <b |
-chord CE1 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [d g b]8 r4 r8 [d g b]8 |
-chord CE2 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [d f+ a]8 r4 r8 [d f+ a]8 |
-chord CE3 = o4 v7 r4 r8 [c+ e a]8 r4 r8 [c+ e a]8 | r4 r8 [e g+ b]8 r4 r8 [e g+ b]8 |
-drum DE  = l16 k8 h8 h8 h h k8 h8 h8 h h | k8 h8 h8 h h k8 h8 k h h8 |
 
+; (the jackpot's first bar plays BA1, the bumpers' bass: one pattern fewer, the art stage's size pass)
 ; --- F: the jackpot - the chime rung over the chords, struck twice a bar; then the drain
 lead LF1 = v13 o5 l16 e g+ b >e <e g+ b >e <e g+ b >e e4 | o5 l16 d f+ a >d <d f+ a >d <d f+ a >d d4 |
 lead LF2 = v13 o5 l16 c+ e a >c+ <c+ e a >c+ <c+ e a >c+ c+4 | @musicbox v10 o4 e4 g+4 b4 >e4 |
-bass BF1 = o3 l8 e <e >e <e b >e d <b | o3 d <d >d <d a >d <b a |
 bass BF2 = o3 l8 a <a >a <a >e <a f+ e | v10 o3 e2 <b2 |
 chord CF1 = o4 v8 [e g+ b]2 [e g+ b]2 | [d f+ a]2 [d f+ a]2 |
 chord CF2 = o4 v8 [c+ e a]2 [c+ e a]2 | r1 |
 drum DF1 = l16 k8 s8 k8 s8 k8 s8 k s s s | k8 s8 k8 s8 k8 s8 k s s s |
 drum DF2 = l16 k8 s8 k8 s8 k8 s8 k s s s | k4 r4 r2 |
 
-order LI  BI  -   DI            ; 0: the intro - the plunger
+order LI  BI  -   DB            ; 0: the intro - the plunger
 order LA1 BA1 CA1 DA            ; 1: A, the bumpers - the loop comes back here
 order LA2 BA2 CA2 DA
 order LA3 BA1 CA1 DA
@@ -130,9 +127,9 @@ order LB2 BB  CB2 DB
 order LC1 BC1 CC1 DC            ; C, the ramp
 order LC2 BC2 CC2 DC
 order LD  BD  CD  DD            ; D, the lock
-order LE1 BE1 CE1 DE            ; E, the second ball
-order LE2 BE2 CE2 DE
-order LE3 BE3 CE3 DE
-order LF1 BF1 CF1 DF1           ; F, the jackpot, and the drain
+order LE1 BE1 -   DB            ; E, the second ball
+order LE2 BE2 -   DB
+order LE3 BE3 -   DB
+order LF1 BA1 CF1 DF1           ; F, the jackpot, and the drain
 order LF2 BF2 CF2 DF2
 loop 1
