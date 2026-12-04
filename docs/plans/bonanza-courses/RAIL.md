@@ -15,7 +15,13 @@ and what became of it, section 13 the owner's playtest list. Sections 16 and 17 
 the art's.*
 
 *The SONG is in (section 16: [rail/SONG.md](rail/SONG.md)); it was written before this refine and
-every number below includes it. The ART is the next step (section 9 is its brief).*
+every number below includes it. The ART is in (2026-12-04, section 17: [rail/ART.md](rail/ART.md),
+[rail/CLOCKS.md](rail/CLOCKS.md)): SUMMIT and COAST nameboards on the turntable's two lines (the
+prototype's "which stub is which"), the level crossing's red and white box, a hazard band before the
+spiked track - all paint, no mask - and a WATER TOWER clock whose gauge drains down the course, drawn,
+priced and checked but shipping as the tool's crystal until the lead adds the frame to the tool. Every
+number in sections 10 and the field table is the course WITH its art; the art moved no floor, prop,
+clock or way.*
 
 **The idea.** **The ball is the train, and the roundhouse turntable is the junction.** Round a
 model railway's oval from the station - the level crossing, the tunnel, the signal box's points, the
@@ -35,7 +41,7 @@ summit halt (exit 0) or the COAST line to the pier (exit 1).
 | palette | `2 ground 1` |
 | clocks | 4: the station's (the start's), the signal box's, the summit's (exit 0's) and the pier's (exit 1's) |
 | song | `music roundhouse`, its own: a railway galop in A major (section 16) |
-| picture | 896 x 592 px (`origin` and `width` automatic: X0 448, COLS 112, BROWS 74). ONE part, **54,421 bytes** of 65,024 with the song; its 8-byte identity form WITH the song, the one that binds, **61,077** (**3,947 to spare**); **187 masks** of 256; LZ4 **17,412** with the song |
+| picture | 896 x 592 px (`origin` and `width` automatic: X0 448, COLS 112, BROWS 74). ONE part, **54,981 bytes** of 65,024 with the song and the art; its 8-byte identity form WITH the song, the one that binds, **61,637** (**3,387 to spare**; about 61,837 and 3,187 once the tank clock is in); **187 masks** of 256 (179 with the tank); LZ4 **17,851** with the song (about 18,190 with the tank) |
 
 ![the course as built: the engine's own picture, the route demo in red, the branches in cyan](rail/map.png)
 
@@ -212,16 +218,17 @@ about 38 s. If the song is redone, its galop already fits.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR rail.bbc`, alone) | passes, and under `--strict` (identical part and demos); no warning, nothing `accept`ed |
-| the part | ONE part, **54,421 bytes** (RECB 4) of 65,024 with the song: map 16,576, 909 blocks, 1,766 occluder records in the part (1,785 before the dithered-out ones), **187 masks** of 256 (211 before the ghost dither; one table), grid 6,773, props 5,852. **THE BINDING FIGURE, the 8-byte identity form WITH the song (2,221 bytes): 61,077, 3,947 to spare.** (Before the size cut it was 65,383 - over by 359 - and the sheet's first figure, 63,143 without the song, had hidden it) |
-| the course budget | LZ4 **17,412** with the song against the 90 s class's 18,825 (1,413 under) |
+| the part | WITH THE ART (`--strict`, `BB_CACHE=0`): ONE part, **54,981 bytes** (RECB 4) of 65,024 with the song: map 16,576, **944 blocks**, the same records and masks; **the binding figure 61,637, 3,387 to spare** (the 8-byte form 59,399 plus the song's measured 2,238); with the tank clock (CLOCKS.md, not yet in the tool) 961 blocks, 179 masks, about 61,837. BEFORE THE ART: 54,421 bytes, 909 blocks, 1,766 occluder records in the part (1,785 before the dithered-out ones), **187 masks** of 256 (211 before the ghost dither; one table), grid 6,773, props 5,852. **THE BINDING FIGURE, the 8-byte identity form WITH the song (2,221 bytes): 61,077, 3,947 to spare.** (Before the size cut it was 65,383 - over by 359 - and the sheet's first figure, 63,143 without the song, had hidden it) |
+| the course budget | WITH THE ART, `--sizes`: LZ4 **17,851** with the song against the 90 s class's 18,825 (974 under; about 18,190 with the tank). Before the art 17,412 |
 | `noocclude` | written by the sketch over the void no fall reaches, less the cells the compile reports it does nothing at (`NOOC_IDLE`, 172): no statement is stale |
 | the occluder pass | at most 5 records in a block, 30,880 clocks (bound 50,050) |
-| visibility | 0 of 6 marks below; 0 hidden stretches over 0.5 s, on the route audit AND on both RECORDED runs (`bbcourse.visibility(c, demo=log)`: the route demo 17 steps over half hidden, none wholly, 39 in the tube; the coast run 0 and 0, 39 in the tube) |
+| visibility | **re-run with the art, and with the tank clock in-process: unchanged** - 0 of 6 marks below; 0 hidden stretches over 0.5 s, on the route audit AND on both RECORDED runs (`bbcourse.visibility(c, demo=log)`: the route demo 17 steps over half hidden, none wholly, 39 in the tube; the coast run 0 and 0, 39 in the tube) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule`, G9, G10 | pass (the compile) |
-| `--guide`, the route demo and the coast run, both cards | G1 39.1 s and 39.6 s; G3 3 and 2 flights, 0 panned; G9; G10 4 clocks; G11 none touched; G12 CGA 11.3 / 14.7 s, Hercules 10.5 / 13.9 s |
-| the route demo | 2,150 steps (39.36 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
-| the coast run (`measure.py --coast DIR`) | 2,177 steps (39.6 s), exit 1, 0 falls, 1 Hop, 5 flags |
+| `--guide`, the route demo and the coast run, both cards | **re-run with the art (`BB_CACHE=0`; the coast log re-made by `measure.py --coast`) and with the tank: identical** - G1 39.1 s and 39.6 s; G3 3 and 2 flights, 0 panned; G9; G10 4 clocks; G11 none touched; G12 CGA 11.3 / 14.7 s, Hercules 10.5 / 13.9 s |
+| the route demo | (with the art, `--strict`) 2,150 steps (39.36 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
+| the coast run (`measure.py --coast DIR`) | (with the art) 2,177 steps (39.6 s), exit 1, 0 falls, 1 Hop, 5 flags |
 | `--selfcheck` on this course alone, with `--only`, 2 jobs, two batches (KEEP's 24 sections less `camcheck`, with `determinism`, `props`, `boost`, `arch`, `nohide`, `unocclude`, `pipeunder`, `pipeover`, `rampplane`; `path`, `pool`, `clockocc`, `clockdig` left out) | batch 1 (13 sections, 7 min): 86 ok; batch 2 (20 sections, 20 min): 339 ok. Every report about RAIL prints clean. The reds are the list's, not the course's, the same as KEEP's and BAY's: an AUTHOR course, moving air, a lift's slab, the clock rule's pre-clock re-stamp, TRIAL's and MOON's clock controls, MILL's two `stop`s, the pathway's ROLL, and the reach's red arm (no demo of a one-course list strays when the reach is tightened). Batch 1 also failed RAIL's exit-MOUTH item: the tunnel's last leg at 7 drew a column whose negative control had nothing to bite; the leg at 8 passes it (batch 2, ok). **Re-run after the size cut and the boost change** (18 sections: `determinism courses routes clockvis flags budget clockrule guard blocks nohide unocclude reachpath boost spike turn gate compact dither`): 244 ok, 6 FAIL, every one the list's (moving air, a lift's slab, the re-stamp, TRIAL's clock controls twice, the reach's red arm) |
+| `--selfcheck` after the art (`--only art,courses,clockvis,clockrule`, RAIL alone, 2 jobs, `BB_CACHE=0`) | 43 ok, 3 FAIL, all three the one-course list's (the retired re-stamp's demos; TRIAL's clock controls twice) - the same three HEDGE's and BAY's art steps name. The art moved no floor, prop, clock or way, so the wider selfcheck and the camera were not re-run |
 | the camera on RAIL's own runs (the lead's rule: no whole-list `--camcheck`) | `--camcheck` on RAIL with TMIL and BENCH (the scenes it names): RAIL's LATTICE lines, demo CGA 38.9 s 16 two-row frames 0 reversals, Hercules 8 and 0 - then the run raised on a scene a three-course list lacks (no report). **`cam_dither` (taps 8, 15, 25) on the route demo, the coast run and the autopilot, both cards: taps 8 and 15 clean everywhere; at tap 25, 3 of 64 CGA samples on the route demo (the incline's top (24, 26), the landing (23, 26), the ledge road (16, 8)), 1 of 64 Hercules ((17, 8), the ledge road), 2 of 55 CGA on the coast run (the incline's top and landing); the autopilot 0.** Not fixed: see section 12a. A Hercules reversal at every tap at the steel pads (33, 16) WAS fixed (section 11) |
 
 ## 11. What refinement changed, and why
@@ -303,6 +310,9 @@ python3 tools/bbcourse.py --guide apps/bonanza/courses/rail.bbc --log DIR/BZDRAI
 python3 tools/bbmap.py apps/bonanza/courses/rail.bbc -o docs/plans/bonanza-courses/rail/map.png --log DIR/BZDRAIL.BIN
 python3 tools/bbmap.py apps/bonanza/courses/rail.bbc -o docs/plans/bonanza-courses/rail/map-coast.png --log DIR/BZDRAIL-COAST.BIN
 python3 docs/plans/bonanza-courses/rail/measure.py                # section 3's numbers (--only <sections>)
+python3 docs/plans/bonanza-courses/rail/art.py                    # the art's .bba files (sketch.py takes its lines)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/rail/art.py --png docs/plans/bonanza-courses/rail --log DIR/BZDRAIL.BIN --log DIR/BZDRAIL-COAST.BIN
+BB_CACHE=0 JOBS=2 python3 docs/plans/bonanza-courses/rail/clocks/sheet.py crystal tank sema   # the clock study
 ```
 
 `rail/sketch.py` writes the `noocclude` statements itself, less `NOOC_IDLE`; after a layout change,
@@ -317,4 +327,15 @@ write-up is [rail/SONG.md](rail/SONG.md).
 
 ## 17. The art
 
-*(The next step.)*
+*(Done 2026-12-04.)* Three pieces of PAINT, none standing, none a mask, in `rail.bbc` through
+[rail/art.py](rail/art.py) (`rail_*.bba`): **SUMMIT** and **COAST** railway nameboards on the near side
+faces of the turntable's two lines, right beside the pivot (the prototype's weak point, section 12);
+the **level crossing's** red and white box before both drawbridges; a **hazard band** before the spiked
+track. They cost +35 blocks, +560 bytes of the binding 8-byte form and +438 LZ4. The clock is a railway
+**WATER TOWER** whose gauge glass drains from the station (full) to the finishes (a quarter): +200
+binding, +339 LZ4, -8 masks against the crystal, every guide and visibility check unchanged - drawn,
+priced and checked in [rail/clocks/frames.py](rail/clocks/frames.py), named by `sketch.py` the moment
+the tool has the frames ([rail/CLOCKS.md](rail/CLOCKS.md), "Tool support"). With the tank the binding
+figure is about **61,837** (3,187 under 65,024, past the 2,500 left for the owner) and LZ4 about
+**18,190**. The write-up, each piece's price and what was wanted and not drawn is
+[rail/ART.md](rail/ART.md).

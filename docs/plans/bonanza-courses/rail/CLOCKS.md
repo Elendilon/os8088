@@ -84,9 +84,9 @@ placement: crystal 942 blocks and 59,367, tank 959 and 59,567. The `tank` row ab
 the final placement, in-process.
 
 The song's 2,238 is a measured difference: the refine's 61,077 with the song, against 58,839 for the
-same file without it. With the song, the course's LZ4 goes to about **18,156 with the tank**: the
-song adds 1,103 in the course's own LZ4, measured as 17,817 with the song against 16,714 without.
-That is under the 18,400 this step was given, and 669 under the 90 s class's 18,825.
+same file without it. With the song, the course's LZ4 goes to about **18,190 with the tank** (17,851 measured by `--sizes` with the crystal, plus 339): the
+song adds 1,103 in the course's own LZ4, measured as 17,817 with the song against 16,682 without at the first placement.
+That is under the 18,400 this step was given, and 635 under the 90 s class's 18,825.
 
 The tank costs 200 bytes of the binding form and 339 of LZ4. It saves 8 masks: its tank is one
 solid form, where the crystal's ball is round.
