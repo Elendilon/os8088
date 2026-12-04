@@ -6,8 +6,8 @@
 # docs/plans/bonanza-courses/spine/sketch.py --bbc --force; NOT in the build (no BZ_COURSES entry, no pad).
 course SPINE "Dragons Spine"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 104
-origin 336
+width 96
+origin 272
 ball rubber
 uses life magnet seesaw spike wind
 palette 0 dim
@@ -17,30 +17,29 @@ limit 99
 target 90
 
 # rooms (the sketch's sections), walls and guard rails
-floor rect  44  35  47  40  flat 5   # the tail's last leg, 3 x 5: the lesson
-hole  half left tile 44 39          # a diagonal corner
-floor rect  44  34  47  35  flat 5   # the waist, the flag (REFINED: three wide - a ball the flag respawned rolled off a one-tile waist)
-wall  rect  46  37  47  38  flat 6.5   # a tail plate: the right lane is shut
-floor rect  43  28  47  34  flat 5   # the HIP, 4 x 6
-hole  half right tile 46 28          # a diagonal corner
-hole  half down tile 46 33          # a diagonal corner
-hole  half up tile 43 28          # a diagonal corner
-floor rect  40  29  43  31  flat 5   # vertebra 1
-floor rect  36  29  39  31  flat 5.25   # vertebra 2
-floor rect  32  29  35  31  flat 5.5   # vertebra 3
-floor rect  28  29  31  31  flat 6   # vertebra 4
-floor rect  26  29  27  31  flat 6.5   # the last step, FLAT (steel crossed onto a ramp's slope)
-floor rect  23  29  26  31  ramp x 23 26 5 6.5   # ...and a ramp down onto the withers
-floor rect  39  32  43  33  ramp x 39 43 3 5   # down from the hip, 1 wide
-floor rect  27  31  39  33  flat 3   # the FLANK, 2 wide: the scales
-floor rect  30  34  31  35  flat 4   # a claw (a magnet's post) off the edge
-floor rect  34  34  35  35  flat 4   # a claw (a magnet's post) off the edge
-floor rect  23  32  27  33  ramp x 23 27 5 3   # up to the withers, 1 wide
-floor rect  19  24  23  33  flat 5   # the withers and the torso, 4 x 9
-hole  half left tile 19 32          # a diagonal corner
-floor rect  19  21  23  24  flat 8   # the upper shoulder: the neck's foot, 3 units up
-wall  rect  23  22  29  23  flat 8.5   # the wing's leading bone: a ball rides up against it
-floor rect  29  23  31  25  flat 5   # the right wing's tip perch
+floor rect  39  43  44  46  flat 5   # the tail's last leg, 5 x 3: the lesson
+hole  half right tile 43 43          # a diagonal corner
+floor rect  38  43  39  46  flat 5   # the waist, the flag (REFINED: three wide - a ball the flag respawned rolled off a one-tile waist)
+wall  rect  41  45  42  46  flat 6.5   # a tail plate: the near lane is shut
+floor rect  34  40  38  46  flat 5   # the HIP, 4 x 6
+hole  half left tile 34 45          # a diagonal corner
+floor rect  32  38  35  40  flat 5   # vertebra 1
+floor rect  32  40  34  41  flat 5   # B
+floor rect  28  34  31  37  flat 5.5   # vertebra 2
+floor rect  24  30  27  33  flat 6   # vertebra 3
+floor rect  36  36  38  40  ramp y 36 40 3 5   # down from the hip, 2 wide
+floor rect  36  27  38  36  flat 3   # the FLANK, 2 wide: the scales, up the screen...
+floor rect  29  27  36  29  flat 3   # ...and along to the withers
+wall  rect  36  26  38  27  flat 4   # the flank's corner: steel up the screen is too heavy to turn on one tile
+floor rect  30  30  31  31  flat 4   # a claw (a magnet's post) off the edge
+floor rect  34  30  35  31  flat 4   # a claw (a magnet's post) off the edge
+floor rect  23  27  29  29  ramp x 23 29 6 3   # up to the withers, 2 wide
+floor rect  19  24  23  29  flat 6   # the withers, 4 x 5: the last step of the back is its corner (22, 28)
+hole  half left tile 19 28          # a diagonal corner
+wall  rect  18  24  19  29  flat 7   # the withers' far ridge: the run off the back lands deep and rolls
+floor rect  19  21  23  24  flat 8   # the upper shoulder: the neck's foot, 2 units up
+wall  rect  23  22  27  23  flat 8.5   # the wing's leading bone: a ball rides up against it
+floor rect  27  23  29  25  flat 6   # the right wing's tip perch
 guard rect  19  23  22  24 side +y
 floor rect  20  19  22  21  ramp y 19 21 9 8   # neck ramp 1
 floor rect  20  17  22  19  flat 9   # landing A: out of the breath (REFINED: its alcove is gone)
@@ -62,77 +61,68 @@ wall  rect  18   3  19   4  flat 13   # a horn (REFINED: 2 units, not 5)
 wall  rect  23   3  24   4  flat 13   # a horn
 float rect   3   3  60  60
 
-prop popspikes 45 39 period 256 on 96 seed 0
-prop popspikes 45 38 period 256 on 96 seed 224
-prop popspikes 45 37 period 256 on 96 seed 192
-prop popspikes 45 36 period 256 on 96 seed 160
-prop popspikes 40 29 period 128 on 44 seed 34
-prop popspikes 41 29 period 128 on 44 seed 44
-prop popspikes 42 29 period 128 on 44 seed 54
-prop popspikes 41 30 period 128 on 44 seed 44
-prop popspikes 36 29 period 128 on 44 seed 122
-prop popspikes 37 29 period 128 on 44 seed 4
-prop popspikes 38 29 period 128 on 44 seed 14
-prop popspikes 37 30 period 128 on 44 seed 4
-prop popspikes 32 29 period 128 on 44 seed 82
-prop popspikes 33 29 period 128 on 44 seed 92
-prop popspikes 34 29 period 128 on 44 seed 102
-prop popspikes 33 30 period 128 on 44 seed 92
-prop popspikes 28 29 period 128 on 44 seed 42
-prop popspikes 29 29 period 128 on 44 seed 52
-prop popspikes 30 29 period 128 on 44 seed 62
-prop popspikes 29 30 period 128 on 44 seed 52
-pad steel 43 32
-prop spikes 27 31 30 33
-prop spikes 31 31 34 33
-prop spikes 35 31 39 33
-prop magnet 30 34 face -y range 3 strength 6
-prop magnet 34 34 face -y range 3 strength 6
-pad rubber 22 32
-seesaw 23 23 29 25 along x pivot 6.5 rest - period 128 flat 16
-prop life 30 24 once
+prop popspikes 43 44 period 256 on 96 seed 0
+prop popspikes 42 44 period 256 on 96 seed 224
+prop popspikes 41 44 period 256 on 96 seed 192
+prop popspikes 40 44 period 256 on 96 seed 160
+prop popspikes 34 38 period 128 on 44 seed 50
+prop popspikes 33 39 period 128 on 44 seed 50
+prop popspikes 32 40 period 128 on 44 seed 50
+prop popspikes 30 34 period 128 on 44 seed 122
+prop popspikes 29 35 period 128 on 44 seed 122
+prop popspikes 28 36 period 128 on 44 seed 122
+prop popspikes 26 30 period 128 on 44 seed 66
+prop popspikes 25 31 period 128 on 44 seed 66
+prop popspikes 24 32 period 128 on 44 seed 66
+pad steel 37 41
+prop spikes 36 29 38 36
+prop spikes 35 27 38 29
+prop spikes 31 27 34 29
+prop spikes 29 27 30 29
+prop magnet 30 30 face -y range 3 strength 6
+prop magnet 34 30 face -y range 3 strength 6
+pad rubber 22 27
+seesaw 23 23 27 25 along x pivot 7 rest - period 128 flat 16
+prop life 28 24 once
 prop blower 20 10 face +y region 20 11 20 16 strength 9 gust 64 64 flag
 prop blower 21 10 face +y region 21 11 21 16 strength 9 gust 64 64 flag
-prop popspikes 19 8 period 128 on 80 seed 0
-prop popspikes 20 8 period 128 on 80 seed 0
-prop popspikes 21 8 period 128 on 80 seed 0
-prop popspikes 22 8 period 128 on 80 seed 0
-prop popspikes 19 7 period 128 on 80 seed 0
-prop popspikes 20 7 period 128 on 80 seed 0
-prop popspikes 21 7 period 128 on 80 seed 0
-prop popspikes 22 7 period 128 on 80 seed 0
+prop popspikes 19 8 period 128 on 80 seed 64
+prop popspikes 20 8 period 128 on 80 seed 64
+prop popspikes 21 8 period 128 on 80 seed 64
+prop popspikes 22 8 period 128 on 80 seed 64
+prop popspikes 19 7 period 128 on 80 seed 64
+prop popspikes 20 7 period 128 on 80 seed 64
+prop popspikes 21 7 period 128 on 80 seed 64
+prop popspikes 22 7 period 128 on 80 seed 64
 cup 24 5
 # the cells no ball is in (SPINE.md section 9): the void no fall reaches
+noocclude rect 16 26 18 29
 
-start 46 39
-checkpoint 45 34 ball rubber   # flag 0: before the back
+start 43 45
+checkpoint 38 44 ball rubber   # flag 0: before the back
 checkpoint 21 21 ball rubber   # flag 1: before the neck
 checkpoint 21 9 ball rubber   # flag 2: before the jaws
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 43 37  flat 5   # the tail clock's tile
-clock 43 37   # tail
-clock 19 30   # withers
+floor tile 41 42  flat 5   # the tail clock's tile
+clock 41 42   # tail
+clock 19 26   # withers
 clock 17 5   # head
 
 # the autopilot's route
-way 46 39
-way 46 38
-way 44 38
-way 44 35
-way 45 35
-way 45 34
-way 45 31
-way 43 30
-way 40 30
-way 38 30
-way 36 30
-way 34 30
-way 32 30
-way 30 30
-way 28 30
-way 26 30
-way 21 30
+way 43 45
+way 42 45
+way 42 43
+way 39 43
+way 38 44
+way 32 38
+way 30 36
+way 29 35
+way 28 34
+way 26 32
+way 25 31
+way 24 30
+way 22 28
 way 21 25
 way 22 24
 way 22 23
@@ -148,14 +138,13 @@ way 20 7
 way 21 6
 way 24 5
 # the SCALE way: a branch (the tool's alone)
-way 45 31 branch SCALE
-way 43 32 branch SCALE
-way 39 32 branch SCALE
-way 36 32 branch SCALE
-way 34 31 branch SCALE
-way 32 32 branch SCALE
-way 30 31 branch SCALE
-way 27 32 branch SCALE
-way 24 32 branch SCALE
-way 22 32 branch SCALE
-way 21 30 branch SCALE
+way 36 43 branch SCALE
+way 37 41 branch SCALE
+way 37 38 branch SCALE
+way 37 31 branch SCALE
+way 36 28 branch SCALE
+way 34 27 branch SCALE
+way 32 28 branch SCALE
+way 30 27 branch SCALE
+way 22 27 branch SCALE
+way 21 25 branch SCALE

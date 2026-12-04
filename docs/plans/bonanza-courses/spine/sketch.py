@@ -27,7 +27,7 @@ import protokit
 from protokit import Proto
 from penkit import DIRV                       # noqa: E402
 
-ORIGIN = None
+ORIGIN = 272                         # REFINED: the one lattice of five (272 - 336) on which no Hop pans (GUIDE G3, SPINE.md section 11)
 WIDTH = None
 HEAD = """
 # SPINE (docs/plans/bonanza-courses/SPINE.md): DRAGON'S SPINE, a sleeping dragon run from the tip of its tail to
@@ -99,72 +99,75 @@ def plate(x0, y0, x1, y1, pivot, rest, period=None, flat=None):
 # 1. THE TAIL: its last leg, the lesson -------------------------------------------------------------------------
 # REFINED: the prototype's tail (the spade, the curl, legs G - A: 135 tiles) is down to its last leg, 3 x 5 - the one-
 # part limit and the run's length (SPINE.md section 9).  The run starts at its tip: the lesson (the wave passing
-# up the spine column, x 45, at a quarter of the back's pace) and one tail plate that shuts the right lane, so the
+# up the spine column at a quarter of the back's pace) and one tail plate that shuts the right lane, so the
 # column has to be crossed once behind the wave before the hip
 ZT = 3
-ZB = ZT + 2                          # the hip, the spine's ends, the withers
-p.floor("T", 44, 35, 47, 40, ZB, "the tail's last leg, 3 x 5: the lesson")
-p.start = (46, 39)
-p.cut(44, 39, "left")
-p.floor("T", 44, 34, 47, 35, ZB, "the waist, the flag (REFINED: three wide - a ball the flag respawned rolled off a one-tile waist)")
-p.flag(45, 34, name="flag 0: before the back")
-# the tail's spines: the middle column, a slow wave (a tile every 32 steps: 1.7 tiles a second)
-wave([(45, y, 39 - y) for y in range(39, 35, -1)], 256, 96, 32)
-p.wall(46, 37, 47, 38, ZB + 1.5, col=BONE, note="a tail plate: the right lane is shut")
+ZB = ZT + 2                          # the hip, the tail, the back's first vertebra
+p.floor("T", 39, 43, 44, 46, ZB, "the tail's last leg, 5 x 3: the lesson")
+p.start = (43, 45)
+p.cut(43, 43, "right")
+p.floor("T", 38, 43, 39, 46, ZB, "the waist, the flag (REFINED: three wide - a ball the flag respawned rolled off a one-tile waist)")
+p.flag(38, 44, name="flag 0: before the back")
+# the tail's spines: the middle row, a slow wave (a tile every 32 steps: 1.7 tiles a second)
+wave([(x, 44, 43 - x) for x in range(43, 39, -1)], 256, 96, 32)
+p.wall(41, 45, 42, 46, ZB + 1.5, col=BONE, note="a tail plate: the near lane is shut")
 
-# 2. THE HIP and THE BACK: four vertebrae, a gap between each, a faster wave ---------------------------------
-p.floor("B", 43, 28, 47, 34, ZB, "the HIP, 4 x 6")
-p.cut(46, 28, "right")
-p.cut(46, 33, "down")
-p.cut(43, 28, "up")
-VZ = [ZB, ZB + 0.25, ZB + 0.5, ZB + 1]
-# REFINED: every gap steps UP, head-ward, a quarter unit (the last a half): MEASURED (SPINE.md section 3), steel
-# crossed a LEVEL one-tile gap on 2 of 90 presses and a DOWNWARD half unit on 6 - 90, and an UPWARD quarter or half on
-# none; rubber's tap, running from the bare tile before the spine, lands from a window of 163 ms.  (A gap DOWN onto
-# a ramp let steel across too: the last step is FLAT.)  Four vertebrae, not the prototype's six: SPINE.md section 9
-VX = [40, 36, 32, 28]
-GAPS = [vx - 1 for vx in VX]         # the gap head-ward of each vertebra
+# 2. THE HIP and THE BACK: three vertebrae up the screen, a gap between each, a faster wave ------------------
+# REFINED: the back runs on the DIAGONAL (-x and -y at once), straight up the screen.  Laid along x, as the
+# prototype had it, every Hop over a gap flew sideways across the screen and the camera panned under it (GUIDE G3,
+# refused on all four of the camera's framings: SPINE.md section 11); a flight up the screen pans no column
+p.floor("B", 34, 40, 38, 46, ZB, "the HIP, 4 x 6")
+p.cut(34, 45, "left")
+VZ = [ZB, ZB + 0.5, ZB + 1]
+# every gap steps UP, head-ward, half a unit (the withers level with the last): steel never crosses an upward gap,
+# and rubber crosses them only off the hip's run-up (SPINE.md section 3)
+VC = [(33 - 4 * i, 39 - 4 * i) for i in range(3)]   # each vertebra's centre: a 3 x 3 square on the diagonal x - y = -6
+BACK_D0 = 74                         # x + y of the hip's corner (34, 40): a cell's distance along the back is (74 - x - y) / 2
 back = []
-for i, (vx, vz) in enumerate(zip(VX, VZ)):
-    p.floor("B", vx, 29, vx + 3, 31, vz, "vertebra %d" % (i + 1))
-    for k in range(3):
-        back.append((vx + k, 29, 43 - (vx + k)))
-    back.append((vx + 1, 30, 43 - (vx + 1)))
-BACK_PER, BACK_ON, BACK_STEP, BACK_SEED = 128, int(os.environ.get("SPINE_ON", 44)), int(os.environ.get("SPINE_STEP", 10)), 64
+for i, ((cx, cy), vz) in enumerate(zip(VC, VZ)):
+    if i == 0:                       # (its hip-end corner is the hip's own corner cell)
+        p.floor("B", cx - 1, cy - 1, cx + 2, cy + 1, vz, "vertebra 1")
+        p.floor("B", cx - 1, cy + 1, cx + 1, cy + 2, vz)
+    else:
+        p.floor("B", cx - 1, cy - 1, cx + 2, cy + 2, vz, "vertebra %d" % (i + 1))
+    for q in ((cx + 1, cy - 1), (cx, cy), (cx - 1, cy + 1)):   # the spines: a ridge across the way, its anti-diagonal
+        back.append((q[0], q[1], (BACK_D0 - q[0] - q[1]) // 2))
+BACK_PER, BACK_ON, BACK_STEP, BACK_SEED = 128, int(os.environ.get("SPINE_ON", 44)), int(os.environ.get("SPINE_STEP", 14)), 64
 wave(back, BACK_PER, BACK_ON, BACK_STEP, seed=BACK_SEED)
-# REFINED: a tile every 10 steps (5.5 tiles a second: a rolling rubber ball's own pace with its Hops), so a ball that
-# sets off just behind the wave SURFS it the length of the back (SPINE.md section 3); at the prototype's 20 the wave
-# was half the ball's pace, it caught the band ahead and no phase got through unstopped
-DX = 7                               # everything head-ward of the back: the prototype's x + 7 (two vertebrae fewer)
-ZL = ZB + 1.5                        # the last step: half a unit over vertebra 4 (as 4 over 3), then down
-p.floor("N", 26, 29, 27, 31, ZL, "the last step, FLAT (steel crossed onto a ramp's slope)")
-p.ramp("N", "x", 23, 29, 26, 31, ZB, ZL, "...and a ramp down onto the withers")
+GAPS = [(cx - 2, cy - 2) for cx, cy in VC]   # the void cell on the way head-ward of each vertebra
 
 # 3. THE LOW ROAD: the flank's scales, steel's --------------------------------------------------------------
+# REFINED: an L round the back's right - up the screen from the hip, then along to the withers.  Steel never
+# leaves the ground, so its road may lie along the axes
 ZF = ZB - 2
-p.pad("steel", 43, 32)
-p.ramp("F", "x", 39, 32, 43, 33, ZF, ZB, "down from the hip, 1 wide")
-p.floor("F", 27, 31, 39, 33, ZF, "the FLANK, 2 wide: the scales")
+ZW = ZB + 1                          # the withers: level with vertebra 3
+p.pad("steel", 37, 41)
+p.ramp("F", "y", 36, 36, 38, 40, ZF, ZB, "down from the hip, 2 wide")
+p.floor("F", 36, 27, 38, 36, ZF, "the FLANK, 2 wide: the scales, up the screen...")
+p.floor("F", 29, 27, 36, 29, ZF, "...and along to the withers")
+p.wall(36, 26, 38, 27, ZF + 1, col=BONE, note="the flank's corner: steel up the screen is too heavy to turn on one tile")
 CLAWS = (30, 34)                     # the bare stripes, and a claw off the edge beside each
-p.spikes(27, 31, 30, 33)
-p.spikes(31, 31, 34, 33)
-p.spikes(35, 31, 39, 33)
+p.spikes(36, 29, 38, 36)
+p.spikes(35, 27, 38, 29)
+p.spikes(31, 27, 34, 29)
+p.spikes(29, 27, 30, 29)
 for x in CLAWS:
-    p.floor("K", x, 34, x + 1, 35, ZF + 1, "a claw (a magnet's post) off the edge")
-    p.magnet(x, 34, "-y", rng=3, strength=6)   # REFINED from 10: steel held -x crosses, steel at rest on the near row is dragged off
-p.ramp("F", "x", 23, 32, 27, 33, ZB, ZF, "up to the withers, 1 wide")
-p.pad("rubber", 22, 32)
+    p.floor("K", x, 30, x + 1, 31, ZF + 1, "a claw (a magnet's post) off the edge")
+    p.magnet(x, 30, "-y", rng=3, strength=6)   # REFINED from 10: steel held on its way crosses, steel at rest on the near row is dragged off
+p.ramp("F", "x", 23, 27, 29, 29, ZW, ZF, "up to the withers, 2 wide")
+p.pad("rubber", 22, 27)
 
-# 4. THE WITHERS, THE TORSO and THE RIGHT WING -------------------------------------------------------------
-p.floor("N", 19, 24, 23, 33, ZB, "the withers and the torso, 4 x 9")
-p.cut(19, 32, "left")
+# 4. THE WITHERS and THE RIGHT WING ------------------------------------------------------------------------
+p.floor("N", 19, 24, 23, 29, ZW, "the withers, 4 x 5: the last step of the back is its corner (22, 28)")
+p.cut(19, 28, "left")
+p.wall(18, 24, 19, 29, ZW + 1, col=BONE, note="the withers' far ridge: the run off the back lands deep and rolls")
 ZU = ZB + 3
-p.floor("N", 19, 21, 23, 24, ZU, "the upper shoulder: the neck's foot, 3 units up")
-# the right wing BEATS (timed): its root is the lift from the torso to the neck's foot
-plate(23, 23, 29, 25, ZB + 1.5, "-", period=128, flat=16)
-p.wall(23, 22, 29, 23, ZU + 0.5, col=BONE, note="the wing's leading bone: a ball rides up against it")   # REFINED (a rail on a see-saw is not kept)
-p.floor("W", 29, 23, 31, 25, ZB, "the right wing's tip perch")
-p.life(30, 24)
+p.floor("N", 19, 21, 23, 24, ZU, "the upper shoulder: the neck's foot, 2 units up")
+# the right wing BEATS (timed): its root is the lift from the withers to the neck's foot
+plate(23, 23, 27, 25, ZW + 1, "-", period=128, flat=16)
+p.wall(23, 22, 27, 23, ZU + 0.5, col=BONE, note="the wing's leading bone: a ball rides up against it")   # REFINED (a rail on a see-saw is not kept)
+p.floor("W", 27, 23, 29, 25, ZW, "the right wing's tip perch")
+p.life(28, 24)
 # REFINED: the membranes (fixed slopes under the right wing) and the whole LEFT wing (a weight see-saw out to an
 # hourglass) are gone: the one-part limit (SPINE.md section 9).  The left wing was optional, the membranes art
 p.flag(21, 21, name="flag 1: before the neck")
@@ -192,7 +195,7 @@ p.blower(21, 10, "+y", (21, 11, 21, 16), BREATH, gust=GUST, flag=True)
 p.flag(21, 9, name="flag 2: before the jaws")
 for y in (8, 7):                     # the teeth: two rows, in unison
     for x in (19, 20, 21, 22):
-        pop(x, y, 128, 80, 0)
+        pop(x, y, 128, 80, 64)          # REFINED: seed 64 (0: the route met them shut and Hopped them)
 p.wall(18, 7, 19, 8, ZH + 1.5, col=BONE, note="a fang")
 p.wall(23, 7, 24, 8, ZH + 1.5, col=BONE, note="a fang")
 p.floor("H", 17, 3, 25, 7, ZH, "the crown, 8 x 4")
@@ -208,33 +211,31 @@ p.exit("EXIT: the dragon's eye")
 if FLOAT:
     p.float_all(3, 3, 60, 60)
 
-p.clock(43, 37, ZB, "tail", own_tile=True)
-p.clock(19, 30, ZB, "withers")
+p.clock(41, 42, ZB, "tail", own_tile=True)
+p.clock(19, 26, ZW, "withers")
 p.clock(17, 5, ZH, "head")
 
-p.route = [(46.5, 39.5), (46.5, 38.6), (44.5, 38.4), (44.5, 35.5), (45.5, 35.4), (45.5, 34.5), (45.5, 31), (43.5, 30.5),
-           (40.5, 30.5), (38.5, 30.5), (36.5, 30.5), (34.5, 30.5), (32.5, 30.5), (30.5, 30.5), (28.5, 30.5),
-           (26.5, 30.5), (21.5, 30.5), (21.5, 25.5), (22.5, 24.5), (23.6, 24.5), (23.6, 23.5), (22.5, 23.5),
-           (21, 22), (21, 20.5),
-           (21, 18), (20.5, 13.5), (19.5, 13.5), (20.5, 13.5),
+p.route = [(43.5, 45.5), (42.6, 45.5), (42.4, 43.5), (39.5, 43.5), (38.5, 44.5),
+           (32.5, 38.5), (30.5, 36.5), (29.5, 35.5), (28.5, 34.5), (26.5, 32.5), (25.5, 31.5),
+           (24.5, 30.5), (22.5, 28.5), (21.5, 25.5), (22.5, 24.5), (23.6, 24.5), (23.6, 23.5), (22.5, 23.5),
+           (21, 22), (21, 20.5), (21, 18), (20.5, 13.5), (19.5, 13.5), (20.5, 13.5),
            (20.5, 12), (21, 9.5), (20.5, 7.5), (21.5, 6),
            (24.5, 5.5)]   # REFINED: the route shelters in the alcove (landing B holds no ball through a gust)
-p.arcs |= {("main", i) for i in range(1, len(p.route))
-           if p.route[i - 1][1] == p.route[i][1] == 30.5 and
-           any(min(p.route[i - 1][0], p.route[i][0]) < g + 0.5 < max(p.route[i - 1][0], p.route[i][0]) for g in GAPS)}
-p.branches["SCALE"] = [(45.5, 31), (43.5, 32.5), (39, 32.5), (36.5, 32.3), (34.5, 31.6), (32.5, 32.3), (30.5, 31.6),
-                        (27, 32.4), (24, 32.5), (22.5, 32.5), (21.5, 30.5)]
+p.arcs |= {("main", i) for i in range(1, len(p.route))                      # the Hops: each gap, on the diagonal
+           if p.route[i - 1][0] - p.route[i][0] == 2 and p.route[i - 1][1] - p.route[i][1] == 2}
+p.branches["SCALE"] = [(36.5, 43.5), (37.5, 41.5), (37, 38), (37, 31), (36.5, 28), (34.5, 27.6), (32.5, 28.3), (30.5, 27.6),
+                        (22.5, 27.5), (21.5, 25.5)]   # (no way on the ramp up: steel slowed there cannot climb it)
 
-p.beat(45.5, 38.5, "The lesson", "Start on the tip of the tail. The spines up its middle rise and sink in a "
+p.beat(41.5, 44.5, "The lesson", "Start on the tip of the tail. The spines up its middle rise and sink in a "
        "slow wave from tail to head: watch it pass, then cross behind it.")
-p.beat(41.5, 29.5, "The back", "Four vertebrae, a gap between each, and a faster wave. Hop along behind it, or "
+p.beat(31.5, 37.5, "The back", "Three vertebrae up the screen, a gap between each, and a faster wave. Hop along behind it, or "
        "wait on a bare tile and let it pass. A fall is the void, or the scales.", z=ZB + 1)
-p.beat(43.5, 32.5, "The fork at the hip", "A steel pad heads the low road. Steel cannot hop the gaps, but it "
+p.beat(36.5, 42.5, "The fork at the hip", "A steel pad heads the low road. Steel cannot hop the gaps, but it "
        "walks the SCALES of the flank: fixed spikes that pop any other ball. Slow and sure.", z=ZB)
-p.beat(32.5, 32.5, "The claws", "Two bare stripes in the scales, and off the edge beside each a claw: a magnet "
+p.beat(32.5, 28, "The claws", "Two bare stripes in the scales, and off the edge beside each a claw: a magnet "
        "that drags steel toward the drop. Cross them at speed.", z=ZF)
 p.beat(25.5, 24, "The wingbeat", "The right wing beats on a timer. Roll onto its root while it is down and it "
-       "lifts the ball three units to the neck's foot. Ride it out to the tip for a heart, if you dare.", z=ZB + 2)
+       "lifts the ball two units to the neck's foot. Ride it out to the tip for a heart, if you dare.", z=ZB + 2)
 p.beat(21, 16, "The breath", "The nostrils blow a hard gusting headwind down the neck. Climb in the lulls and "
        "sit out each gust in an alcove behind a neck plate.", z=ZU + 1.5)
 p.beat(20.5, 7.5, "The jaws", "Two rows of teeth snap shut together across the mouth. Time the bite.", z=ZH)
@@ -243,15 +244,14 @@ p.beat(24.5, 5.5, "The hoard", "The cup is the dragon's eye, off to one side und
 
 
 # ---- the places measure.py reads ------------------------------------------------------------------------------
-LESSON_Y = 39                        # the lesson's three lanes, across (44 - 46, LESSON_Y)
-LESSON_X = 45                        # its spine column
-BACK_Y = 30                          # the vertebrae's bare lane: (vx, 30) and (vx + 2, 30) bare, (vx + 1, 30) a spine
-HIP_X = 44
-LAST_STEP_X1 = 27                    # the last step onto the withers is x 23 - 26
-WITHERS_X = 22
-LOW_Y = 32
-FLANK_X1 = 39
-CLAW_Y = 34
+LESSON_X = 43                        # the lesson's three lanes, across (LESSON_X, 43 - 45)
+LESSON_Y = 44                        # its spine row
+HIP = (34, 40)                       # the hip's corner: the back's way starts here, up the diagonal (-x and -y at once)
+LANDING = (22, 28)                   # the back's last landing: the withers' corner
+STEEL_PAD = (37, 41)
+FLANK_Y = (29, 35)                   # the flank's run up the screen (x 36 - 37), then along y 27 - 28 to the withers
+LOW_Y = 28                           # the near row of the run along
+CLAW_Y = 30
 WING_ROOT = (23, 24)
 NECK_Y1 = 24
 FLAG1, FLAG2 = (21, 21), (21, 9)
@@ -336,7 +336,7 @@ def noocclude(p):
         ["noocclude rect %d %d %d %d" % r for r in sorted(rects, key=lambda r: (r[1], r[0]))]
 
 
-def back_seed(x, y=BACK_Y):
+def back_seed(x, y):
     """the seed of the back's spine at (x, y)"""
     for (px, py, per, on, seed) in POPS:
         if (px, py) == (x, y):
