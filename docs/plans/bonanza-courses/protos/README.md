@@ -29,7 +29,7 @@ song or custom art. What a sheet's numbers are:
 | on the sheet | what it is |
 |---|---|
 | ROUTE, "about N s" | the drawn route's length in tiles / 2.5. CASTLE's shipped demo is 138 tiles of `way` in 3,027 steps (55 s); KEEP's `way` list is 115 tiles, MILL's 154. PREDICTED, not run |
-| DISK, "about N KB" | the play-only compile packed as a part is (LZB) + 4.6 KB. KEEP so compiled packs to 13.3 KB against 18.4 KB shipped: the difference is its occluder records and masks after the owner's cleanup, and its song. PREDICTED. Custom art (clock frames, signs, decals: KEEP's is about 2 KB of blocks) is not in it |
+| DISK, "about N KB" | the play-only compile packed as a part is (LZB) + 4.5 KB. KEEP so compiled packs to 13.3 KB against 18.4 KB shipped: the difference is its occluder records and masks after the owner's cleanup, and its song. PREDICTED. Custom art (clock frames, signs, decals: KEEP's is about 2 KB of blocks) is not in it |
 | the picture | MEASURED: it is what the compiler drew |
 
 To rebuild a sheet: `python3 <tag>.py --size` (about ten seconds; up to a minute for the size). The index:
@@ -59,4 +59,58 @@ ball.
 
 ## Reading the fourteen against the brief
 
-*(filled in from the built sheets: see "As built" below)*
+| the brief | as built |
+|---|---|
+| 7 medium, 7 difficult | 7 MEDIUM (1 - 7), 7 HARD (8 - 14) |
+| about 2 of each with multiple exits | BAY and RAIL (MEDIUM), MANOR and ALCH (HARD). Three of the four second exits are secrets; RAIL's two are equals, chosen on the turntable |
+| about 3/4 using more than one ball | 11 of 14. HEDGE, CANDY and FLUME are rubber's alone, and each is about something only rubber does (the Hop ladder, flow, speed) |
+| 50 - 60 s for the autopilot | drawn routes of 117 - 142 tiles, which is 47 - 57 s at CASTLE's pace. KEEP is 115 tiles and MILL 154, so all fourteen are inside the shipped three. PREDICTED, and it counts no waiting: a turntable, a lift, a timed bridge or a swim each add seconds the figure does not have |
+| about 20 KB each, with art, sound and occluder cleanup | 12 - 16 KB predicted, song and cleaned occluders included; custom art is not, and KEEP's is about 2 KB. So 14 - 18 KB, every one UNDER the 20, with 2 - 6 KB each to spend. None needs cutting to fit; the four at 12 KB (HEDGE, CINDR, TEMPL, PAGOD) have the most room to grow |
+| props used in interesting ways | the table below names each course's one idea. Eight of them turn on what a prop does to ONE ball: water (BAY, TEMPL), wind (REGAT, BTOP), spikes (CINDR, SPINE), the see-saw's weight (ALCH, PAGOD) |
+
+## As built
+
+Every figure but the picture is PREDICTED (see the table at the top). Nothing here has been played: every
+spring speed, timer, wind strength and jump is arithmetic from SPEC.md 141's constants.
+
+| # | tag | route | autopilot | disk | palette | branches drawn | what the sheet does not settle |
+|---|---|---|---|---|---|---|---|
+| 1 | BAY | 122 tiles | 49 s | 15 KB | 2 ground 1 | SWIM 8, CHEST 21 (the secret), NEST 2 | the quay and the Minnow have no hazard but barrels; steel can walk the plank too, which the sheet keeps as a second answer |
+| 2 | BTOP | 120 | 48 s | 14 KB | 2 ground 1 | STEEL 27, GLASS 16, LEAP 8 | the three wires are not a strict lock: glass can probably hop the low wire. Few rails for a MEDIUM |
+| 3 | PIN | 142 | 57 s | 14 KB | 1 | BONUS 14 | laid square to the SCREEN with `floor box` (141.24.4), so most cells are split and a `way` list is refused: its guide needs real work. No outlanes: the drain is the gap round the flippers |
+| 4 | REGAT | 118 | 47 s | 15 KB | 1 ground 1 | - | wind is capped at ground speed, so the tailwind is acceleration on ice, not extra speed, and the crevasse is not a strict glass gate. Picture 960 x 832, over the 900 x 700 guide (so is SPINE) |
+| 5 | HEDGE | 141 | 56 s | 12 KB | 0 ground 1 | GOLD 54, SWIM 10 | a wall has no top, so a hoppable hedge is a raised floor one tile thick, topped with ice for the look (a ball that makes the height slides off). The long way is gentle: only the thorns kill |
+| 6 | CANDY | 129 | 52 s | 16 KB | 1 ground 1 | LACE 20 (the walk under the jellies) | bounce floors add no energy, so a spring starts the jelly chain. First flag 35 tiles in. Picture 896 x 904, the tallest |
+| 7 | RAIL | 119 | 47 s | 14 KB | 2 ground 1 | COAST 26 (exit 1) | the roundhouse is small beside the mountain; which stub is which rests on the legend. The turntable wait is not in the 47 s |
+| 8 | CINDR | 127 | 51 s | 12 KB | 0 dim | STONE 8, SLOW 12, STAIR 9 | about 22 of the 127 tiles are the throat's teleport and the flight, so it ROLLS about 105. The throat is a `teleport launch` to a vent in the flank: a launch does not clear the cone. A bold rubber ball can leap the rim to the throat |
+| 9 | MANOR | 126 | 50 s | 16 KB | 1 dim | CRYPT 22 (the secret) | one floor a cell, so the cellar is in front of the hall, not under it, and the secret trapdoor is a drop tube. The hall may be harsher than HARD: sound tiles touch only at corners |
+| 10 | TEMPL | 119 | 48 s | 12 KB | 2 ground 1 | - | about 30 tiles are ground crossed twice (the swim, the two flights): the errand by design. No required jump; no flag before the swim |
+| 11 | SPINE | 123 | 49 s | 13 KB | 0 dim, floating | SCALES 33 (steel's low road) | reads as a serpent first and a dragon second: the head is the weakest shape. The sheet freezes one frame of the spine wave |
+| 12 | PAGOD | 117 | 47 s | 12 KB | 2 | - | reads as a stepped pyramid: cut corners are split cells nothing may stand on, so no upturned eaves. The descent leaves the building at roof 3. The script ASSERTS every glass drop is under 3 units |
+| 13 | ALCH | 137 | 55 s | 15 KB | 1 dim, floating | GOLD 8 (the secret) | the Scales are four cells long, not six: glass cannot clear a longer beam before it tips. A tipped beam stays tipped, hence the brass steps. The magnet's strength decides whether the secret is findable or unavoidable |
+| 14 | FLUME | 136 | 54 s | 16 KB | 0 dim ground 1 | - | a lift rises 8 at most, so the station is half way up. "Braking is the mistake" is only enforced at the trestle jump. The whirlpool is a `teleport drop`: a pit's hole is void |
+
+### What the engine refused, across the set
+
+Worth knowing before any of these goes further; each cost a design something.
+
+- **A wall blocks at every height** (141.12.3.7), so nothing hops a wall. HEDGE's hedges are floors.
+- **One floor a cell.** No room under a room: MANOR's cellar and ALCH's first secret both moved.
+- **Pop-up spikes and bumpers refuse a ramp**; a flag refuses ice; a cup refuses sand and a pit; a clock's or a
+  flag's lane may not share picture blocks with a see-saw's or a membrane's.
+- **A lift rises 8 units at most, two a course.** Cracks, see-saws and fans share one table of about 32
+  (MANOR's hall is only part cracked); seven wind elements a course, a gusting blower with a wisp counting two.
+- **A weight see-saw slopes half a unit a tile whatever its length, and stays tipped** until a respawn.
+- **A title takes no apostrophe**: the SPINE and ALCH drafts say "Dragons Spine" and "The Alchemists Scales".
+- **The still picture does not draw** keys, gates, a lift's slab or a pop-up spike that is up. TEMPL, MANOR,
+  HEDGE and SPINE mark them on the sheet and say the marks are the sheet's.
+
+One kit fault found on the way: `Pen.pickup` in [../penkit.py](../penkit.py) raises (it hands its glyph helper
+`kind` twice). protokit's `pickup` does not go through it; penkit itself is untouched.
+
+### If a pick is wanted
+
+Mine, on the idea rather than the drawing: **ALCH** (one machine, three outcomes), **TEMPL** (one pool, two
+floors), **PAGOD** (the same building as two courses) and **HEDGE** (the jump ladder as a place) are the four
+that are about something no shipped course is. **PIN** and **MANOR** are the two with the most character on
+the sheet. **REGAT** and **SPINE** have the furthest to go between the idea and what the engine gave them.
