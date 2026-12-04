@@ -240,7 +240,7 @@ def m_cannon(L):
                                                            land[0] / SEC if land else 0, cell(p), 900 / SEC))
 
 
-MATS = ((30, 17), (30, 15), (30, 13), (30, 11))      # the sketch's: 2 x 2 springs, z 4 + 0.75 i
+MATS = ((30, 17), (29, 15), (28, 13), (27, 11))      # the sketch's: 3 x 2 springs, z 4 + 0.75 i, a staircase
 STAGE = (22, 6, 10, 5)
 
 
@@ -254,7 +254,7 @@ def _toward(p, tx, ty, lead, dead=0.15):
 def tramp_chain(c, mat, lead, first=0):
     """a player's climb: on each mat, steer for its middle (a velocity lead of `lead` steps) until a bounce has
     happened and the ball is nearly still, then steer for the next one's middle -> ('STAGE', step) or a fall"""
-    boxes = [(x, y, 2, 2) for x, y in MATS] + [STAGE]
+    boxes = [(x, y, 3, 2) for x, y in MATS] + [STAGE]
     cur = first
     p = ball(c, MATS[cur][0] + 1, MATS[cur][1] + 1, mat=mat)
     phase, contact = "settle", False
@@ -334,11 +334,14 @@ def m_fire(L):
               len(ok), spans(ok, 128), "%.1f - %.1f" % (min(t) / SEC, max(t) / SEC) if t else "-"))
     for mat in (RUB, STL):
         rows = []
-        for gx in (29.1, 29.5, 30.0, 30.5, 31.0, 31.5, 31.9):
-            p = ball(c, 30, 18, mat=mat, gx=gx, gy=18.5)
-            r, i = run(p, MY, 800, stop=lambda p: cell(p)[1] <= 10 and not p.air)
-            rows.append("%.1f %s" % (gx, "%.1f s" % (i / SEC) if r == "stop" else r))
-        print("   the trampolines, %-6s the pair -y from rest on mat 1 at x: %s" % (MATN[mat], "; ".join(rows)))
+        for kname, key in (("-y", MY), ("-x -y", K_U)):
+            rows = []
+            for gx in (30.1, 30.5, 31.0, 31.5, 32.0, 32.5, 32.9):
+                p = ball(c, 30, 18, mat=mat, gx=gx, gy=18.5)
+                r, i = run(p, key, 800, stop=lambda p: cell(p)[1] <= 10 and not p.air)
+                rows.append("%.1f %s" % (gx, "%.1f s" % (i / SEC) if r == "stop" else r))
+            print("   the trampolines, %-6s the pair %s from rest on mat 1 at x: %s" % (
+                MATN[mat], kname, "; ".join(rows)))
 
 
 def _stand(c):

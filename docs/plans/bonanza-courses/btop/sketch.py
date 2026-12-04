@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                 # noqa: E402  (Pen, with the props the pen-kit lacks)
 
-ORIGIN = 480
+ORIGIN = int(os.environ.get("BTOP_ORIGIN", 464))
 HEAD = """
 # Course BTOP (docs/plans/bonanza-courses/BTOP.md): THE BIG TOP, a circus of acts round the centre ring.  The
 # CANNON fires the ball into the safety net, the TRAMPOLINES climb, the TEETERBOARD tips onto the high platform -
@@ -63,6 +63,7 @@ ZD = 8                 # the centre ring: a drum
 SPRING = int(os.environ.get('BTOP_SPRING', 576))
 WIND = 10              # the high wire's crosswind (BTOP.md section 3)
 
+CX = int(os.environ.get("BTOP_CX", 30))   # the trampoline chain's -x column
 # 1 - 2. THE HUMAN CANNONBALL: the start at the back of the cannon's lane, the flight over the void, the safety net
 p.floor("L", 36, 25, 37, 31, ZM, "the cannon's lane: the start at its back")
 p.guard(36, 25, 37, 31, sides=["-x", "+x", "+y"])
@@ -77,28 +78,32 @@ p.guard(34, 22, 36, 23, sides=["+y"])           # (the cannon's ball flies in ov
 p.guard(37, 22, 38, 23, sides=["+y"])
 p.guard(34, 17, 35, 18, sides=["-x"])
 p.guard(34, 19, 35, 23, sides=["-x"])
-p.floor("P", 32, 18, 34, 19, ZN, "the net's apron: one lane, the flag on it, the first trampoline at its end")
-p.guard(33, 18, 34, 19, sides=["-y", "+y"])          # (none on the last tile: they would hide the first mat's springs)
+p.floor("P", CX + 3, 18, 34, 19, ZN, "the net's apron: one lane, the flag on it, the first trampoline at its end")
+# (no rails on the apron: one tile now, and rails there hide the first mat's springs)
 p.flag(33, 18, name="flag 0: the apron")
-# 3. THE TRAMPOLINES: four 2 x 2 spring mats edge to edge, each 3/4 unit above the last, straight up the screen -----
-# no gap to fall in, but every cell is a spring: the ball is in the air the whole climb and steers between bounces;
-# straight, so a ball that keeps its speed takes two mats a bounce
-MATS = ((29, 17), (29, 15), (29, 13), (29, 11))
+# 3. THE TRAMPOLINES: four 3 x 2 spring mats edge to edge, each 3/4 unit above the last, a staircase up the screen --
+# no gap to fall in, but every cell is a spring: the ball is in the air the whole climb and steers between bounces.
+# Each mat sits a cell -x of the last (DG), so the climb runs up the screen rather than to its right: straight
+# -y, the whole climb is one flight that drifts 7 cells right on the screen and the camera pans inside it (G3)
+DG = int(os.environ.get("BTOP_DIAG", 1))     # each mat this many cells -x of the last
+MATS = tuple((CX - DG * i, 17 - 2 * i) for i in range(4))
+LX = CX - 3 * DG                                  # the last mat's, and the landing's, -x column
 for i, (x, y) in enumerate(MATS):
     p.floor("J", x, y, x + 3, y + 2, ZN + 0.75 * i, "trampoline %d" % (i + 1))
     p.float(x, y, x + 3, y + 2, thick=0.5)
     for cx in (x, x + 1, x + 2):
         for cy in (y, y + 1):
             p.spring(cx, cy, SPRING)
-p.guard(29, 11, 30, 19, sides=["-x"])            # the chain's rail, on the far side: a bounce that drifts is turned back
+p.guard(CX, 17, CX + 1, 19, sides=["-x"])     # the first mat's rail, on the far side; the others have none (a
+                                                # rail a mat on the staircase cost 20 masks)
 p.floor("T", 22, 7, 32, 9, ZT, "the trampolines' top stage: a walk 2 wide to the teeterboard")
-p.floor("T", 29, 9, 32, 11, ZT, "...and its landing over the last mat")
+p.floor("T", LX, 9, 32, 11, ZT, "...and its landing over the last mat")
 p.float(22, 7, 32, 9, thick=2)
-p.float(29, 9, 32, 11, thick=2)
+p.float(LX, 9, 32, 11, thick=2)
 p.guard(22, 7, 32, 8, sides=["-y"])
 p.guard(31, 7, 32, 11, sides=["+x"])
-p.guard(22, 8, 29, 9, sides=["+y"])
-p.guard(29, 9, 30, 11, sides=["-x"])
+p.guard(22, 8, LX, 9, sides=["+y"])
+p.guard(LX, 9, LX + 1, 11, sides=["-x"])
 p.guard(22, 8, 23, 9, sides=["-x"])
 # 4. THE TEETERBOARD: a weight see-saw between two stages ------------------------------------------------------
 p.seesaw(20, 7, 22, 8, "x", ZT + 0.5, rest="+")
@@ -272,16 +277,20 @@ IDLE = set([(5, 4), (5, 5), (5, 6), (5, 23), (5, 24), (5, 25), (6, 23), (6, 24),
     (39, 16), (39, 17), (39, 18), (39, 19), (39, 20), (39, 21), (39, 22), (39, 23), (39, 24), (39, 25), (39, 26),
     (39, 27), (39, 28), (39, 29), (39, 30), (39, 31), (39, 32), (39, 33), (40, 13), (40, 14), (40, 15), (40, 16),
     (40, 17), (40, 18), (40, 19), (40, 20), (40, 21), (40, 22), (40, 23), (40, 24), (40, 25)])
-CLOCKS = ((35, 30), (8, 6), (22, 26))
+IDLE |= {(34, 9), (34, 10), (27, 21), (27, 22)}     # (the staircase: cells no ball reaches since)
+C4 = tuple(int(v) for v in os.environ.get("BTOP_C4", "31,6").split(","))
+CLOCKS = ((35, 30), C4, (8, 6), (22, 26))
 noocclude(p, FLIGHTS | set(CLOCKS))
 
 p.clock(35, 30, ZM, "the cannon", own_tile=True)
+p.clock(C4[0], C4[1], int(os.environ.get("BTOP_C4Z", ZT)), "the top stage", own_tile=True)
 p.clock(8, 6, ZT, "high platform", own_tile=True)
 # (no clock at the hoops: one there shares a screen with the ring's, G10)
 p.clock(22, 26, ZD + 2, "ring", own_tile=True)
 
+MX = float(os.environ.get("BTOP_MX", 31))   # the chain's line across the mats
 p.route = [(36.5, 30.5), (36.5, 29.5), (36.5, 28.5), (35.5, 18.5), (33.5, 18.5),
-           (30.5, 18.5), (30.5, 14), (30.5, 9.5), (28, 8), (24.5, 7.5), (22.5, 7.5),
+           (MX, 18.5), (MX - 1.5 * DG, 14), (MX - 3 * DG, 9.5), (28 - 2 * DG, 8), (24.5, 7.5), (22.5, 7.5),
            (16.5, 7.5), (15.5, 7.5), (15.5, 8.5), (15.5, 9.5), (15.5, 15), (15.5, 21.5), (16.5, 22.5),
            (16.5, 23.5), (16.5, 24.5), (16.5, 34.5), (16.5, 35.5), (17.5, 36.5), (19, 36.5), (20.5, 36.5), (22, 36.5),
            (24.5, 36.5), (25.5, 36.5), (31.5, 36.5), (31.5, 34), (31.5, 29.5), (31.5, 27.5), (30.5, 27.5), (29.5, 27.5), (26.5, 27.5)]
