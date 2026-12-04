@@ -1,34 +1,140 @@
-; PLACEHOLDER: Glacier Regatta's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 18, "Glacier Regatta": GLACIER REGATTA's own (SPEC.md 141.20)
+;
+; B FLAT MAJOR, a sailor's HORNPIPE in 4/4 at 102.4 BPM. A 16th is a row and
+; the rows of a beat are 10, 9, 7 and 6 sub-ticks (`groove 10 9 7 6`), so a
+; beat is always 32 sub-ticks and its two 8ths are 19 and 13: the hornpipe's
+; long-short lilt, written into the clock rather than into every note. A bar
+; is 128 sub-ticks, 2.34 s - exactly the period of the course's gusting fans
+; (64 steps on, 64 off) - and a pattern is two bars. No other song is in B
+; flat, and none swings its 8ths in four steps.
+;
+; The course is a regatta on a frozen fjord, where the WIND is the engine and
+; the ball is the sail. So the tune LEANS: its motif climbs the B flat chord,
+; and its top note arrives an 8th EARLY - on the short half of beat 2 - and
+; is held across beat 3, a sail filling in a gust; then the gust drops and the
+; tune lets go, down the scale to home:
+;   b-8 >d8 f8 b-8^4 a8 g8 | f8 e-8 d8 c8 d4 <b-4 |          (over Bb | F7 Bb)
+; Every section ends with the hornpipe's three stamps (B flat, F, B flat).
+;
+; Intro (2 bars): the START. Four bells - a ship's bell is struck in pairs -
+;    on the glockenspiel, each pair answered by the pedal below (B flat 3,
+;    F4; on the speaker the bells and the pedal take turns); the pickup, F A.
+; A  (8 bars), the DOWNWIND REACH, the organ (a sailor's squeezebox): the
+;    lean on B flat, again on E flat a fourth up, a half close held on F;
+;    the lean pushed higher (to F6), a fall of 8ths from C6, and the stamps.
+;    Harp bass on beats 1 and 3, the glockenspiel's chords on 2 and 4.
+; B  (8 bars), the BUOY SLALOM, the glockenspiel, in G minor (the same seven
+;    notes): a bar pushed by the gust - a dotted note swaying down - and a bar
+;    of the lull, even 8ths steering back up; a walking bass, harp chords a
+;    half bar each; a half close on F with a breath.
+; C  (4 bars), THIN ICE and THE STRAIT. The music box tiptoes, an 8th and a
+;    rest, no chord and no beat, over a pedal held on G (G minor, then E flat
+;    over G; the speaker plays the G in every rest: tip, creak, tip). Then
+;    the headwind: the organ leans up the scale in dotted steps, F4 to F5,
+;    against a pedal falling from F to C, a kick on every half bar.
+; D  (4 bars), THE LIGHTHOUSE, the organ over the pedal: the lean again, in
+;    quarters, to a held B flat - the lamp - a broad fall, a climb up C minor,
+;    the stamps, and the pickup into A.
+; Intro, A B C D for ever: the loop is 24 bars, 3,072 sub-ticks, 56.2 s; one
+; pass with the intro 60.9 s.
+;
+; IN TUNE, by construction (the clockwork and castle lessons; regat/SONG.md):
+; - ONE scale, B flat major's seven notes, in every part of every bar: no
+;   accidental is written anywhere (B's G minor is the aeolian, with F
+;   natural). No tom (its fall is chromatic) and no clap (it snaps on E).
+; - only the bank's phase-true patches: organ, pedal, harp, glockenspiel,
+;   music box. No horn (its scoop and vibrato), no strings, no plucked bass.
+; - where the tune sits a semitone over a chord tone the chord leaves that
+;   tone out (a bare fifth under Gm, D F under A, G B flat under E flat - D);
+;   no clash lasts longer than a passing 8th.
+; - THE SPEAKER: the lead is the tune and plays nearly unbroken (a 1 sub-tick
+;   gap is no rest); `spkbass` gives it the bass only in the bells' gaps, on
+;   thin ice, and in the one-beat breaths that end A and B, and every bass
+;   note under such a rest is D3 or above and none of the speaker's three
+;   worst there (E flat 3 +5.0 cents, F3 +3.9, C sharp 3 +5.1). Its blips
+;   are the kick (D falling) on bar lines and under the stamps, and the snare
+;   (A, A, D) on the middle stamp; none falls inside a held note.
+; The fans' gusts run on 128 steps, and so does a bar; their PHASE cannot be
+; held by any song (KEEP.md section 16), so nothing is written to land on one.
 
 song regatta "Glacier Regatta"
-groove 5
+groove 10 9 7 6
 unit 16
-rows 11
+rows 32
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead organ
+voice bass harp
+voice chord glock
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: four bells, each pair answered from below; the pickup --------------
+lead LI  = @glock v13 o5 f8 f8 r4 f8 f8 r4 | f8 f8 r4 r4 @organ v15 o4 f8 a8 |
+bass BI  = @pedal v11 o3 r4 b-4 r4 >f4 | r4 <b-4 >f4 r4 |
+drum DI  = r1 | r2. v9 h8 h8 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the downwind reach. The lean, the lean a fourth up, the half close; the lean
+; --- pushed higher, the fall, the stamps ----------------------------------------------
+lead LA1 = @organ v15 o4 b-8 >d8 f8 b-8^4 a8 g8 | o5 f8 e-8 d8 c8 d4 <b-4 |
+lead LA2 = @organ v15 o5 e-8 g8 b-8 >e-8^4 d8 c8 | o5 b-8 a8 g8 a8 f2 |
+lead LA3 = @organ v15 o5 f8 b-8 >d8 f8^4 e-8 d8 | o6 c8 <b-8 a8 g8 f8 e-8 d8 c8 |
+lead LA4 = @organ v15 o5 d8 g8 b-8 >d8 c8 <a8 f8 a8 | o5 b-4 f4 b-4 r4 |
+bass BA1 = @harp v12 o2 b-4 r4 >f4 r4 | o2 f4 r4 b-4 r4 |
+bass BA2 = @harp v12 o3 e-4 r4 <b-4 r4 | o3 c4 r4 <f4 r4 |
+bass BA3 = @harp v12 o2 b-4 r4 >d4 r4 | o3 c4 r4 <a4 r4 |
+bass BA4 = @harp v12 o2 g4 r4 f4 r4 | o2 b-4 >f4 <b-4 >d4 |
+chord CA1 = @glock v8 o4 r4 [d f b-]4 r4 [d f]4 | r4 [f a >c]4 r4 [d f b-]4 |
+chord CA2 = @glock v8 o4 r4 [e- g b-]4 r4 [f a >c]4 | r4 [e- g >c]4 r4 [f a >c]4 |
+chord CA3 = @glock v8 o4 r4 [d f b-]4 r4 [g b-]4 | r4 [e- g >c]4 r4 [f a >c]4 |
+chord CA4 = @glock v8 o4 r4 [d g b-]4 r4 [f a >c]4 | r4 [d f b-]4 r4 [d f b-]4 |
+drum DA1 = v10 l8 k h h h h h h h | k h h h h h h h |
+drum DA4 = v10 l8 k h h h h h h h | k4 s4 k4 h8 h8 |
+
+; --- B: the buoy slalom, G minor. A bar in the gust (a dotted note, swaying down) and
+; --- a bar in the lull (even 8ths, steering back up) -----------------------------------
+lead LB1 = @glock v12 o5 b-4. a8 g4 d4 | o5 e-8 d8 c8 d8 e-8 f8 g8 a8 |
+lead LB2 = @glock v12 o5 b-4. >c8 d4 <b-4 | o5 g8 b-8 >e-8 d8 c4 <a4 |
+lead LB3 = @glock v12 o6 d4. c8 <b-4 g4 | o5 a8 g8 f8 e-8 d8 c8 <b-8 a8 |
+lead LB4 = @glock v12 o4 g8 b-8 >e-8 g8 f8 e-8 d8 c8 | o5 d4 c4 <a4 r4 |
+bass BB1 = @harp v12 o2 g4 >d4 <g4 >d4 | o3 c4 <g4 f4 >c4 |
+bass BB2 = @harp v12 o2 b-4 >f4 <g4 >d4 | o3 e-4 <b-4 f4 >c4 |
+bass BB3 = @harp v12 o2 g4 >d4 <g4 b-4 | o2 f4 >c4 <b-4 >d4 |
+bass BB4 = @harp v12 o3 e-4 <b-4 f4 >c4 | o2 f4 >c4 <f4 >a4 |
+chord CB1 = @harp v8 o3 [g >d]2 [g b- >d]2 | [c g >c]2 [f a >c]2 |
+chord CB2 = @harp v8 o3 [f b- >d]2 [g b- >d]2 | [g b-]2 [f a >c]2 |
+chord CB3 = @harp v8 o3 [g b- >d]2 [g b- >d]2 | [f a >c]2 [d f]2 |
+chord CB4 = @harp v8 o3 [e- g b-]2 [f a >c]2 | [f a >c]2. r4 |
+drum DB  = v10 l8 k h h h h h h h | h h h h h h h h |
+drum DB4 = v10 l8 k h h h h h h h | k h h h k4 r4 |
+
+; --- C: thin ice (the music box, an 8th and a rest, over a held pedal), then the
+; --- strait (the organ leaning up into the headwind, the pedal falling) -----------
+lead LC1 = @musicbox v10 o5 d8 r8 g8 r8 b-8 r8 a8 r8 | o5 g8 r8 b-8 r8 >e-8 r8 c8 r8 |
+lead LC2 = @organ v15 o4 f4. g8 a4. b-8 | o5 c4. d8 e-4 f4 |
+bass BC1 = @pedal v11 o3 g1 | g1 |
+bass BC2 = @pedal v12 o3 f2 e-2 | d2 c2 |
+drum DC2 = v10 l8 k h h h k h h h | k h h h k h h h |
+
+; --- D: the lighthouse. The lean in quarters to the lamp, a broad fall, a climb, the
+; --- stamps and the pickup into A -----------------------------------------------------
+lead LD1 = @organ v15 o4 b-4 >d4 f8 b-8^4 | o5 g4. f8 e-8 d8 c4 |
+lead LD2 = @organ v15 o5 e-8 g8 >c8 e-8 d8 c8 <a8 f8 | o5 b-4 f4 b-4 o4 f8 a8 |
+bass BD1 = @pedal v12 o2 b-1 | e-2 f2 |
+bass BD2 = @pedal v12 o3 c2 <f2 | b-4 >f4 <b-4 f4 |
+chord CD1 = @glock v8 o4 r4 [d f b-]4 r4 [d f b-]4 | r4 [e- g b-]4 r4 [f a >c]4 |
+chord CD2 = @glock v8 o4 r4 [e- g >c]4 r4 [f a >c]4 | r4 [d f b-]4 r4 o3 [f a >c]4 |
+drum DD1 = v10 l8 k h h h h h h h | k h h h h h h h |
+
+order LI  BI  -   DI           ; 0: the intro, the bells
+order LA1 BA1 CA1 DA1          ; 1: A, the reach - the loop comes back here
+order LA2 BA2 CA2 DA1
+order LA3 BA3 CA3 DA1
+order LA4 BA4 CA4 DA4
+order LB1 BB1 CB1 DB           ; 5: B, the slalom
+order LB2 BB2 CB2 DB
+order LB3 BB3 CB3 DB
+order LB4 BB4 CB4 DB4
+order LC1 BC1 -   -            ; 9: C, thin ice
+order LC2 BC2 -   DC2          ;    the strait
+order LD1 BD1 CD1 DD1          ; 11: D, the lighthouse
+order LD2 BD2 CD2 DA4
+loop 1
