@@ -1,5 +1,14 @@
 # BROADSIDE BAY: clock options (2026-12-04, for the owner to pick)
 
+**INSTALLED (2026-12-04, the clock integration pass).** `keg0` - `keg3` are in `tools/bbcourse.py`
+(`_clock_keg`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+and top compared), and `bay.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as written
+(`BB_CACHE=0`): ONE part; the 8-byte form **63,451** (as predicted below) **+ the song's 1,518 stored = 64,969,
+55 under 65,024** - and the stock crystal's was 63,555 + 1,518 = **65,073, 49 OVER**: with the default clock
+this course was TWO parts by SPEC.md 141.30.4.1's measure, and the keg is what brings it back to one. 889
+blocks, 225 masks, LZ4 18,020 with the song; `--strict` clean; `--guide` with the route demo and the chest's run
+passes on both cards. The paragraphs below were written before the install.
+
 **PICKED: A, `keg`, a POWDER KEG whose fuse burns down the course. NOT YET INSTALLED.** Every
 earlier course's pick went into `tools/bbcourse.py` (KEEP's `hour`, CASTLE's `bcn`, VAULT's
 `chest`); this round's brief forbids an art step to change `tools/`, and a `clock ... frame`

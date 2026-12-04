@@ -288425,6 +288425,17 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   weather vane and a harbour lantern coming on; they are not registered.)
   REGAT: binding 64,076 -> **64,372** (652 under), masks 127 -> 129, LZ4
   15,908 -> 16,251; visibility unchanged (0 hidden stretches).
+- **BROADSIDE BAY's `keg`** (`_clock_keg`; `bay/CLOCKS.md`; palette 2 under
+  `ground 1`, so the tool's magenta is that course's red): a POWDER KEG on
+  its tile, the digits on its white top hoop (no window), iron hoops, dotted
+  stave seams, a lit lid and a bung; a FUSE from the bung burns down the
+  course - **`keg0`** (the minnow) a long fuse curling up, a first spark;
+  **`keg1`** (the galleon) half of it, a bigger spark; **`keg2`** (the cove)
+  a stub, the spark flaring; **`keg3`** (the wreck) sunk, no fuse, weed on
+  its staves, bubbles rising. The barrel is the face; the fuse, the spark
+  and the bubbles are paint. BAY: binding 65,073 (49 OVER: two parts with
+  the stock frame) -> **64,969** (55 under), masks 228 -> 225, LZ4 17,758
+  -> 18,020.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo

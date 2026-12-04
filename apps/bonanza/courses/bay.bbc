@@ -160,13 +160,13 @@ checkpoint 14 10 ball rubber   # flag 1: the bridge's sound board
 checkpoint 22 39 ball steel   # flag 2 (steel): the seabed
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 38 31  flat 4   # the minnow clock's tile
-clock 38 31   # minnow
-clock 8 36   # galleon
-floor tile 13 20  flat 6   # the cove clock's tile
-clock 13 20   # cove
-floor tile 25 48  flat 0.5   # the wreck clock's tile
-clock 25 48   # wreck
+floor tile 38 31  flat 4   # the minnow: a long fuse clock's tile
+clock 38 31 frame keg0   # minnow: a long fuse
+clock 8 36 frame keg1   # galleon: half the fuse
+floor tile 13 20  flat 6   # the cove: a stub, flaring clock's tile
+clock 13 20 frame keg2   # cove: a stub, flaring
+floor tile 25 48  flat 0.5   # the wreck: sunk, bubbling clock's tile
+clock 25 48 frame keg3   # wreck: sunk, bubbling
 
 # the autopilot's route
 way 40 35

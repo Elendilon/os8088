@@ -1108,7 +1108,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "kite1", "kite2", "kite3", "kite4", "sock1", "sock2", "sock3", "sock4", "cart0", "cart1", "cart2", "cart3",
                 "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3", "chest",
                 # the prototype courses' (not shipped; SPEC.md 141.18.5.2's last list)
-                "sail0", "sail1", "sail2", "light3")
+                "sail0", "sail1", "sail2", "light3",
+                "keg0", "keg1", "keg2", "keg3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13284,6 +13285,96 @@ def _clock_light(p, x0, y0, tops, pos):
 
 _clock_frames("sail", _clock_sail, (0, 1, 2))
 _clock_frames("light", _clock_light, (3,))
+
+
+# BROADSIDE BAY's `keg` (bay/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the night sea's dark blue on
+# the CGA, MAG light red).  A POWDER KEG on its tile, the digits on its white top hoop (no window); a FUSE from its
+# bung BURNS DOWN the course - the broadside the course is named for:
+#   keg0 (the minnow)    a LONG fuse curling up, a first spark at its tip
+#   keg1 (the galleon)   half the fuse left, the spark bigger
+#   keg2 (the cove)      a STUB, the spark flaring: the X is the last chance
+#   keg3 (the wreck)     the keg went down with the ship: no fuse, weed on its staves, BUBBLES rising
+# The barrel is the face; the fuse, its spark and the bubbles are paint
+_KEG_FUSE = [(0, 0), (0, -2), (1, -4), (3, -5), (5, -5), (6, -7), (6, -9), (5, -11), (3, -12), (1, -12), (0, -14),
+             (0, -16), (1, -18), (3, -19)]
+_KEG_FUSE_LEN = {0: 14, 1: 8, 2: 3, 3: 0}
+_KEG_SPARK = {0: ("..W..", ".WMW.", "..W.."),
+              1: ("W...W", ".WMW.", "WMWMW", ".WMW.", "W...W"),
+              2: ("..W...W..", "W..WMW..W", ".WMWWWMW.", "..WWKWW..", ".WMWWWMW.", "W..WMW..W", "..W...W..")}
+
+
+def _clock_keg(p, x0, y0, tops, pos):
+    """`keg0` .. `keg3` (above): the keg round the digits' hoop, its lid and bung, the fuse and spark or the bubbles"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5                                   # the keg's axis
+    top, bot = wy0 - 6, cy - 2                      # its lid's rim row and its foot, on the tile
+    hw0 = 4 * a.n + 4.0                             # its half width at the ends; it bulges 2.5 px at the middle
+    _clock_top_shadow(a, 5, 13.0, 4.0)
+
+    def half(y):
+        t = (y + 0.5 - top) / float(bot - top)
+        return hw0 + 2.5 * math.sin(math.pi * min(1.0, max(0.0, t)))
+    body = {(x, y) for y in range(top, bot + 1) for x in range(int(math.floor(kx - half(y) + 0.5)),
+                                                             int(math.floor(kx + half(y) + 0.5)))}
+    band = set(range(wy0 - 1, wy1 + 2))            # the top hoop's band, painted white: the digits' field
+    hoops = {bot - 5, bot - 4}                      # an iron hoop near the foot, and one under the band
+    mid = (wy1 + 2 + bot - 6) // 2
+    hoops |= {mid, mid + 1}
+    weed = {int(kx - 6), int(kx - 1), int(kx + 5)}
+
+    def ink(x, y):
+        u = (x + 0.5 - kx) / half(y)                # -1 .. 1 across the staves
+        if y in band:
+            return WHT
+        if y in hoops:
+            return BLK if (y - min(hoops)) % 2 else (WHT if u < -0.2 else CYN)
+        if pos == 3 and x in weed and (y + x) % 5 != 0 and y < bot - 3:
+            return CYN                              # weed hanging off the wreck's keg
+        if (abs(u + 0.3) < 0.08 or abs(u - 0.3) < 0.08) and (y & 1):
+            return BLK                              # two staves' seams, a dotted line each
+        if u < -0.78:
+            return WHT                              # the lit side
+        if u > 0.5 and (x + y) & 1:
+            return BLK                              # the shade
+        return MAG
+    a.blob(body, ink)
+    lid = _ellipse(kx, top + 0.5, hw0 - 0.5, 2.6, int(kx - hw0) - 1, int(kx + hw0) + 1, top - 3, top + 2)
+    for (x, y) in lid:                              # the lid: a lit ellipse over the body's top row
+        edge = any((x + dx, y + dy) not in lid for dx, dy in ((1, 0), (-1, 0), (0, -1)))
+        a.put(x, y, BLK if edge else (WHT if x < kx - 3 else CYN))
+    bx, by = int(kx) + 3, top - 2                   # the BUNG, right of the lid's middle
+    a.pattern(("KWK", "KMK"), bx - 1, by - 1)
+    n = _KEG_FUSE_LEN[pos]
+    if n:                                           # the FUSE (paint): a white cord with a dark side
+        pts = [(bx + dx, by - 1 + dy) for dx, dy in _KEG_FUSE[:n]]
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+            m = max(abs(xb - xa), abs(yb - ya), 1)
+            for k in range(m + 1):
+                x, y = int(round(xa + (xb - xa) * k / float(m))), int(round(ya + (yb - ya) * k / float(m)))
+                a.put(x, y, WHT, "shadow")
+                if (x + 1, y) not in a.out:
+                    a.put(x + 1, y, BLK, "shadow")
+        sx, sy = pts[-1]
+        rows = _KEG_SPARK[min(pos, 2)]
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch != ".":
+                    a.put(sx - len(r) // 2 + i, sy - len(rows) // 2 + j - 1,
+                          {"W": WHT, "M": MAG, "K": BLK}[ch], "shadow")
+    else:                                           # the wreck: bubbles rising off it (paint)
+        for (dx, dy, r) in ((-2, -5, 1), (2, -11, 1), (-1, -18, 2), (3, -25, 1)):
+            ox, oy = bx + dx, by + dy
+            for y in range(oy - r - 1, oy + r + 2):
+                for x in range(ox - r - 1, ox + r + 2):
+                    d = math.hypot(x - ox, y - oy)
+                    if d <= r + 0.5:
+                        a.put(x, y, BLK if d < r - 0.4 else WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("keg", _clock_keg, (0, 1, 2, 3))
 
 
 def clock_pose(tsec, place):
