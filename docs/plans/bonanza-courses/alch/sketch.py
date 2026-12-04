@@ -33,14 +33,7 @@ except ImportError:
 MARGIN = int(os.environ.get("ALCH_MARGIN", "5"))  # tiles of void each side: the reach is 3 cells, a cell's footprint
 ORIGIN, WIDTH = None, None                      # 1.5 more (candy's 5); the kit's 7 is a draft's allowance (ALCH.md 2)
 ORG_DX, WID_DX = 0, 0                           # the origin's and width's shift off the least (ALCH.md 2: G3)
-VK = int(os.environ.get("ALCH_VK", "0"))   # the vault laid VK tiles further down the hall's line (a longer landing:
-                                            # the vault's flights against the camera's lattice, ALCH.md 2: G3)
-HL = int(os.environ.get("ALCH_HL", "0"))   # the hall made HL tiles longer past the retorts (G3: the gap's Hop clear
-                                            # of the camera's pan down the hall, ALCH.md 2)
-VA = VK + HL                                # (all past the hall's end)
-SANDV = int(os.environ.get("ALCH_SANDV", "0"))
-PSEED = int(os.environ.get("ALCH_PSEED", "0"))    # the retorts' phase: the first row's seed, and each next row's step
-PWAVE = int(os.environ.get("ALCH_PWAVE", "32"))
+PSEED, PWAVE = 0, 32                       # the retorts' phase: the first row's seed, and each next row's step
 TOWERS = int(os.environ.get("ALCH_TOWERS", "0"))   # the three STONE towers (chimney, vault, dome): set dressing,
                                                   # off for the binding size (ALCH.md 10); the art step prices them
 HEAD = """
@@ -96,16 +89,16 @@ ZT = ZH + 0.5                       # the hearth: level with the coals' tops (of
 ZF = ZT - 1                         # the furnace walk
 ZC = ZF - 2                         # the cellar
 ZV = ZH                             # the vault's hall: level with the landing (a step down set rubber bouncing: G3)
-ZL = ZV + float(os.environ.get("ALCH_ZL", "0.75"))                     # across the one-tile gap, a LEDGE 0.75 up: rubber's Hop from the run down the hall
+ZL = ZV + 0.75                      # across the one-tile gap, a LEDGE 0.75 up: rubber's Hop from the run down the hall
 ZA = ZL + 0.25                        # the wheel, the gate and the Stone's dais: a quarter unit up off the ledge
                                     # (ALCH.md 3; a unit up wanted a late "and again" the autopilot never presses)
 
 # 1. THE TRANSMUTATION CIRCLE: the hub, an octagon; the three pads on the run-ups; the start ---------------------
 p.floor("H", 27, 28, 35, 36, ZH, "the TRANSMUTATION CIRCLE, 8 x 8")
 p.octa(27, 28, 35, 36)
-p.start = (30, 35)                  # at the foot of the GLASS lane: the longest run-up on the course
+p.start = (34, 29)                  # the circle's east side: the glass lane's run-up starts with a -x leg (ALCH.md 2: G3)
 p.floor("H", 30, 26, 32, 28, ZH, "the causeway out to the Scales, 2 x 2")
-GLASS_PAD, STEEL_PAD, RUBBER_PAD = (30, 32), (31, 31), (29, 34)
+GLASS_PAD, STEEL_PAD, RUBBER_PAD = (30, 29), (31, 31), (29, 34)
 p.pad("glass", *GLASS_PAD)          # the LEFT lane's run-up: the HIGH ledge's
 p.pad("steel", *STEEL_PAD)          # the RIGHT lane's: the LOW ledge's
 p.pad("rubber", *RUBBER_PAD)        # between the west door (home from the observatory) and the drawbridge
@@ -119,7 +112,7 @@ p.guard(28, 28, 30, 29, sides=["-y"])
 p.guard(28, 35, 29, 36, sides=["+y"])
 p.guard(30, 27, 31, 28, sides=["-x"])     # the causeway's sides (its -x at y 26 is the brass steps')
 p.guard(31, 26, 32, 28, sides=["+x"])
-flag(30, 29, "flag 0: the glass lane, before the beam")
+flag(31, 28, "flag 0: the glass lane, before the beam")
 flag(29, 35, "flag 3: the drawbridge's foot")
 
 # 2. THE GREAT SCALES: a 2 x 4 weight see-saw; its near (plus) end rests DOWN on the hub -----------------------
@@ -165,72 +158,83 @@ p.tube("keep", (41, 33), (34, 34), vias=[(34, 33)], extra="out -x")   # the FLUE
 # a standstill at the hall's end, and steel's never.  Steel rides the retorts' spikes; the ledge stops it)
 p.floor("V", 29, 36, 30, 39, ZH, "the DRAWBRIDGE's cells, 1 x 3")
 p.bridge(29, 36, 30, 39, ch="plus")
-p.floor("V", 28, 39, 31, 41 + VK, ZH, "the vault's landing")
-p.floor("V", 28, 41 + VK, 30, 49 + VK + HL, ZV, "the hall of RETORTS, 2 x 8, on from the landing")
-for i, y in enumerate((44 + VK, 45 + VK, 46 + VK)):
-    p.popspikes([(28, y), (29, y)], 128, 64, seed=(PSEED + PWAVE * i) % 128, step=1)
-for y in (44 + VK, 46 + VK):                 # the retorts themselves: two brass vessels beside the hall (void up-screen)
-    p.wall(27, y, 28, y + 1, ZH + 1.5, col=BRASS, note="a retort", thick=4)
-# the GAP: one tile of void straight on down the hall, onto the ledge
-p.floor("V", 28, 50 + VA, 30, 52 + VA, ZL, "across the gap: the LEDGE")
-if SANDV:                          # the Hops' landings on SAND: a rubber ball lands dead, no chain of bounces (G3)
-    p.surface("sand", 28, 50 + VA, 30, 52 + VA, (235, 215, 140))
-    if SANDV > 1:
-        p.surface("sand", 28, 47 + VK, 30, 49 + VA, (235, 215, 140))
-p.floor("V", 30, 50 + VA, 32, 52 + VA, ZA, "the WHEEL's cells")
-p.turntable(30, 50 + VA, 2, "oo/..", seed=int(os.environ.get("ALCH_TT", "0")) or None)
-p.floor("V", 32, 51 + VA, 34, 52 + VA, ZA, "the gate's neck")
-p.gate(33, 51 + VA, "ring", "x")
-p.floor("V", 34, 49 + VA, 37, 53 + VA, ZA, "the STONE's dais")
-p.guard(34, 49 + VA, 37, 53 + VA, sides=["-y", "+x", "+y"])
-p.guard(28, 51 + VA, 30, 52 + VA, sides=["+y"])
-if TOWERS:
-    p.wall(37, 47 + VA, 39, 49 + VA, ZA + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
-p.goal(35, 50 + VA, 37, 52 + VA, ZA)
+# the hall laid +x off the landing (the old one transposed about the landing): the run in comes LEFT (the flue,
+# the drawbridge), so a flight down the hall goes RIGHT, back across the camera's band (G3)
+p.floor("V", 28, 39, 31, 42, ZH, "the vault's landing")
+HX = 37                             # the hall's end (the gap is the tile at HX): 6 x 2 (G3: the gap's Hop
+#                                     inside the camera's band, ALCH.md 2)
+p.floor("V", 31, 40, HX, 42, ZV, "the hall of RETORTS, %d x 2, on from the landing" % (HX - 31))
+RX = HX - 5                     # the first retort's column
+for i, x in enumerate((RX, RX + 1, RX + 2)):
+    p.popspikes([(x, 40), (x, 41)], 128, 64, seed=(PSEED + PWAVE * i) % 128, step=1)
+for x in (RX, RX + 2):          # the retorts: brass vessels on the hall's -y side (void up-screen)
+    p.wall(x, 39, x + 1, 40, ZH + 1.5, col=BRASS, note="a retort", thick=4)
+LX = HX + 1                     # the ledge, across the one-tile gap
+p.floor("V", LX, 40, LX + 2, 42, ZL, "across the gap: the LEDGE")
+p.floor("V", LX, 42, LX + 2, 44, ZA, "the WHEEL's cells")
+p.turntable(LX, 42, 2, "../oo")
+p.floor("V", LX + 1, 44, LX + 2, 46, ZA, "the gate's neck")
+p.gate(LX + 1, 45, "ring", "y")
+p.floor("V", LX - 1, 46, LX + 3, 49, ZA, "the STONE's dais")
+p.guard(LX - 1, 46, LX + 3, 49, sides=["-x", "+y", "+x"])
+p.guard(LX + 1, 40, LX + 2, 42, sides=["+x"])
+p.goal(LX, 47, LX + 2, 49, ZA)
+STONE_CLOCK = (LX + 2, 48)
+GAP = (HX + 1.5, 41)
+VROUTE = [(29.5, 39), (29.5, 40.8), (32, 41), (HX - 0.5, 41), GAP, (LX + 0.6, 41.5), (LX + 0.6, 43),
+          (LX + 1.5, 43.5), (LX + 1.5, 45.5), (LX + 1, 48)]
+NOOC_V = {(HX, 40), (HX, 41), (LX, 44)}
 p.exit("EXIT 0: the Philosopher's Stone")
 
 # 5. THE CELLAR ("lead into gold"): 2 units under the gap in the rail, on sand; exit 1 -------------------------
 p.floor("C", 43, 28, 45, 34, ZC, "the CELLAR, 2 x 6, sand")
 p.floor("C", 45, 29, 46, 31, ZC + 0.75, "the lodestones' posts")
-p.surface("sand", 43, 28, 45, 32, (235, 215, 140))
+p.surface("sand", 43, 31, 45, 32, (235, 215, 140))   # sand past the magnets' rows only: on sand in their
+#                                     field a steel ball is held at the posts for good (ALCH.md 3)
 p.goal(43, 32, 45, 34, ZC, exit=1, hidden=True)
 p.exit("EXIT 1: lead into gold", hidden=True)
 
 # 6. THE OBSERVATORY (the HIGH ledge: glass): the lens floor, the updraft, the gallery and the RING key --------
 p.floor("O", 29, 21, 31, 22, ZHI, "the HIGH ledge: the observatory's sill")
 p.guard(30, 21, 31, 22, sides=["+x"])
-p.floor("O", 26, 17, 31, 21, ZHI, "the observatory's floor, 5 x 4")
-p.guard(26, 17, 31, 18, sides=["-y"])
+K = 2                               # the lens, the updraft and the gallery 2 tiles nearer the sill (G3)
+p.floor("O", 26 + K, 17, 31, 21, ZHI, "the observatory's floor, %d x 4" % (5 - K))
+p.guard(26 + K, 17, 31, 18, sides=["-y"])
 p.guard(30, 17, 31, 21, sides=["+x"])
-flag(27, 19, "flag 2: the lens's mouth")
-p.floor("O", 23, 18, 26, 20, ZHI, "the LENS: 3 x 2 of membrane")
-p.membrane(23, 18, 26, 20)
-p.floor("O", 21, 18, 23, 21, ZHI, "the updraft's grate")
-p.blower(22, 20, "up", (21, 18, 22, 19), 16, top=5, lift=True, flag=True)
-p.floor("O", 17, 16, 21, 21, ZG, "the dome's GALLERY, 4 x 5")
-p.cut(17, 16, "up")
-p.guard(17, 16, 21, 17, sides=["-y"])
-p.guard(17, 17, 18, 21, sides=["-x"])
-p.key(18, 18, "ring")
+flag(27 + K, 19, "flag 2: the lens's mouth")
+p.floor("O", 23 + K, 18, 26 + K, 20, ZHI, "the LENS: 3 x 2 of membrane")
+p.membrane(23 + K, 18, 26 + K, 20)
+p.floor("O", 21 + K, 18, 23 + K, 21, ZHI, "the updraft's grate")
+p.blower(22 + K, 20, "up", (21 + K, 18, 22 + K, 19), 16, top=5, lift=True, flag=True)
+# the gallery on the grate's -y side: the ball comes in LEFT along the lens and the updraft carries it RIGHT (-y)
+# onto the gallery, back across the camera's band (G3)
+p.floor("O", 17 + K, 12, 23 + K, 18, ZG, "the dome's GALLERY, 6 x 6")
+p.cut(17 + K, 12, "up")
+p.guard(17 + K, 12, 23 + K, 13, sides=["-y"])
+p.guard(17 + K, 13, 18 + K, 18, sides=["-x"])
+p.guard(22 + K, 13, 23 + K, 18, sides=["+x"])
+p.key(19 + K, 14, "ring")
 if TOWERS:
-    p.wall(15, 15, 17, 17, ZG + 4, col=STONE, note="the dome's tower", thick=8)
-# the SPYGLASS: a half-pipe from the gallery down to the circle's west door, 4 units in 10 tiles, then level
-p.chute(2, "round", 8, [(19, 21, ZG), (19, 31, ZH), (27, 31, ZH)])
+    p.wall(15 + K, 11, 17 + K, 13, ZG + 4, col=STONE, note="the dome's tower", thick=8)
+p.floor("O", 17 + K, 18, 19 + K, 21, ZG, "the gallery's arm down to the spyglass")
+p.guard(17 + K, 18, 18 + K, 21, sides=["-x"])
+p.guard(18 + K, 18, 19 + K, 21, sides=["+x"])
+# the SPYGLASS: a half-pipe from the gallery's arm down to the circle's west door, 4 units in 10 tiles, then level
+p.chute(2, "round", 8, [(18 + K, 21, ZG), (18 + K, 31, ZH), (27, 31, ZH)])
+GALLERY_CLOCK = (17 + K, 16)
+OBS_ROUTE = [(22 + K, 16.5, ZG), (19.5 + K, 14.5), (18 + K, 17), (18 + K, 20), (18.5 + K, 30), (19 + K, 31.5)]
 
-p.clock(26, 34, ZH, "circle", own_tile=True)       # west of the circle: in the start's window, out of the cellar's (G9, G10)
-p.clock(17, 20, ZG, "gallery")
-p.clock(45, 33, ZC, "cellar", own_tile=True)        # the secret finish's own (SPEC.md 141.22.6)
-p.clock(36, 52 + VA, ZA, "stone")
+p.clock(29, 32, ZH, "circle")                       # on the circle, west of the lanes: in the start's window,
+#                                     out of the cellar's and the Stone's (G9, G10)
+p.clock(GALLERY_CLOCK[0], GALLERY_CLOCK[1], ZG, "gallery")
+p.clock(46, 27, ZC, "cellar", own_tile=True)        # the secret finish's own, in its window (SPEC.md 141.22.6)
+p.clock(STONE_CLOCK[0], STONE_CLOCK[1], ZA, "stone")
 
 # THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
-UP = (22, 19)                       # the updraft's flight
-GAP = (29, 50.5 + VA)               # the hop over the vault's gap
-p.route = [(30.5, 35.5), (30.5, 32.5), (30.5, 27), (30.5, 22), (30.5, 21.5), (29, 19.5), (26, 19), (23, 19), UP,
-           (20, 19, ZG), (18.5, 18.5), (19.5, 21), (19.5, 30), (20, 31.5), (27, 31.5), (29.5, 31.5), (31.5, 31.5),
+UP = (22 + K, 19)                       # the updraft's flight
+p.route = [(34.5, 29.5), (30.5, 29.5), (30.5, 27), (30.5, 22), (30.5, 21.5), (29, 19.5), (26 + K, 19), (23 + K, 19), UP] + OBS_ROUTE + [(27, 31.5), (29.5, 31.5), (31.5, 31.5),
            (31.5, 27), (31.5, 22), (31.8, 20.6), (35, 21), (39, 21), (41.5, 21.5), (41.6, 23), (41.5, 29), (41.5, 31),
-           (42.5, 32.5), (41.5, 33.5), (34.5, 34.5), (31, 34.5), (29.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 40.5 + VK),
-           (29, 42 + VK), (29, 48.5 + VA), GAP, (29.5, 50.6 + VA), (31, 50.6 + VA), (31.5, 51.5 + VA), (33.5, 51.5 + VA),
-           (36, 51 + VA)]
+           (42.5, 32.5), (41.5, 33.5), (34.5, 34.5), (31, 34.5), (29.5, 34.5), (29.5, 35.6)] + VROUTE
 p.arcs |= {("main", p.route.index(UP)), ("main", p.route.index(GAP))}
 p.branches["GOLD"] = [(41.6, 26.5), (42.5, 29.5), (43.6, 29.6), (43.8, 31.5), (44, 33)]
 p.arcs |= {("GOLD", 2)}
@@ -245,8 +249,8 @@ ZONES = {s: ZONE_OUT for s in "HWFVCO!"}
 ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("ALCH_ZONES", "").split(",") if t)})
 NOOC_IDLE = {(14, 17), (15, 22), (17, 13), (18, 13), (21, 15), (22, 15), (24, 35), (25, 35), (25, 36), (25, 47),
              (25, 48), (26, 25), (31, 52), (33, 25), (34, 26), (36, 22), (38, 16), (38, 34), (38, 45), (38, 46),
-             (39, 16), (44, 25), (45, 26)}   # the cells the compiler names idle for a statement (c.nooc_idle)
-NOOC_PLAY = {(28, 49 + VA), (29, 49 + VA), (32, 50 + VA)}   # void cells the compiler finds the ball IN during play (the gap, the wheel): keep
+             (39, 16), (44, 25), (45, 26), (26, 14), (34, 36), (40, 43)}   # the cells the compiler names idle for a statement (c.nooc_idle)
+NOOC_PLAY = NOOC_V   # void cells the compiler finds the ball IN during play (the gap, the wheel): keep
                                     # their masks
 
 
