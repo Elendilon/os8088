@@ -86,7 +86,8 @@ for s, c in (("T", STONE), ("S", (225, 215, 185)), ("G", (215, 205, 175)), ("K",
              ("B", (200, 150, 90)), ("A", GOLD), ("M", MOSS)):
     p.col(s, c)
 
-ZB, ZW, ZT, ZM, ZH = 0, 5, 7, 9, 11      # the bed and the undercroft; the water; the terrace; the temple's tiers
+ZB, ZW, ZT, ZM, ZH = 2, 5, 7, 9, 11      # the bed and the undercroft (3 under the water: a deeper front hides a
+#                                          sinking ball for over 0.5 s, TEMPL.md 11); the water; the terrace; the temple's tiers
 PX0, PY0, PX1, PY1 = 22, 24, 28, 31      # THE POOL: 6 x 7
 
 # 1. THE TEMPLE: two flights down to the terrace, a colonnade behind ----------------------------------------
@@ -152,8 +153,6 @@ p.floor("M", 21, PY0, 22, SY, ZW, "the WEIR: the pool's open lip, from the ghat'
 p.floor("K", 20, SY, 22, PY1, ZW, "the island SHRINE: its landing")
 p.floor("K", 17, SY, 20, PY1, ZW + 0.5, "...and its dais: a half step up (rolled)")
 p.guard(17, PY1 - 1, 22, PY1, sides=["+y"])
-p.guard(21, PY1 - 1, 22, PY1, sides=["+x"])   # the landing's front corner: the dive goes in a row back from the
-#                                              arches, where the arch's wall does not hide the sinking ball
 p.wall(16, SY, 17, SY + 1, ZW + 6, col=GOLD, note="the shrine's obelisks")
 p.wall(16, SY + 2, 17, SY + 3, ZW + 6, col=GOLD)
 p.wall(16, SY + 1, 17, SY + 2, ZW + 2, col=STONE, note="the shrine's altar stone, between them: its back is shut")
@@ -164,8 +163,8 @@ for x in range(PX0, PX1 + 1):       # under water holding a diagonal jams in a 1
     if x not in (ARCH[0], ARCH[0] + 1):
         p.wall(x, PY1, x + 1, PY1 + 1, ZB + 0.5, col=STONE)
 p.wall(PX1, PY0, PX1 + 1, PY1, ZB + 0.5, col=STONE, note="the kerb under the glass")
-p.arch(ARCH[0], ARCH[1], "+y", guard=True)
-p.arch(ARCH[0] + 1, ARCH[1], "+y", guard=True)
+for x in (ARCH[0], ARCH[0] + 1):     # rails 1.5 high, the least (SPEC.md 141.35.2): the 2-unit rail over the
+    p.raw("arch %d %d +y guard height 1.5" % (x, ARCH[1]))   # arch's wall hid the sinking steel for over 0.5 s
 p.guard(PX1 - 1, PY0, PX1, PY1, sides=["+x"])
 p.guard(ARCH[0] + 2, PY1 - 1, PX1, PY1, sides=["+y"])   # (not over the arches: a rail there shuts them)
 
@@ -187,8 +186,9 @@ p.cut(31, UY + 2, "down")
 p.cut(21, UY + 2, "left")
 p.floor("U", 29, 24, 32, UY, ZB, "the east arm, up to the lift")
 p.spikes(29, 25, 32, 30)
-p.raw("prop platform 30 23 %d period 256 dwell 16 seed 224" % (ZT - ZB))   # MEASURED: seed 224 meets the
-#                                                                route demo at the foot with the slab coming down (TEMPL.md 3)
+p.raw("prop platform 30 23 %d period 256 dwell 16 seed 16" % (ZT - ZB))    # MEASURED: seed 16 meets the route
+#                     demo at the foot with the slab coming down (38.5 s); 24 - 48 make the autopilot wait out a whole
+#                     period and give up, 0 - 8 and 208 - 240 cost 2 s (TEMPL.md 3)
 p.g("lift", at=(30, 23), rise=ZT - ZB, z=ZB)
 p.pad("rubber", 28, 22)          # (back from the terrace's rail, which hid a quarter of it at (29, 23))
 p.wall(30, 22, 31, 23, ZT + 3, col=STONE, note="the lift's tower: a ball that rolls on across the slab stops on it")
@@ -206,7 +206,8 @@ p.bridge(14, 19, 17, 21, period=256, on=160)   # MEASURED: TEMPL.md 3
 p.floor("A", 12, 19, 14, 22, ZT, "the sanctum's apron")
 p.guard(12, 19, 14, 20, sides=["-y"])
 p.floor("A", 9, 19, 12, 22, ZT, "the SUN DISC")
-p.turntable(9, 19, 3, "oo./.o./.oo", seed=96)   # MEASURED: the route demo meets it turned (TEMPL.md 3)
+p.turntable(9, 19, 3, "oo./.o./.oo", seed=64)   # MEASURED: 64 and 192 give a demo no flight of which pans
+#                                                     (G3); 96 and 224 panned the Hercules 2 columns, 32 and 160 the CGA 1 (TEMPL.md 3)
 p.floor("A", 10, 17, 11, 19, ZT, "the ray: level with the disc")
 p.guard(10, 17, 11, 19, sides=["-x", "+x"])
 p.floor("A", 8, 12, 13, 17, ZA, "the ALTAR: a 1-unit Hop up off the ray")
@@ -220,9 +221,10 @@ p.wall(9, 11, 10, 12, ZA + 4, col=GOLD, note="the altar's obelisks", thick=6)
 p.wall(11, 11, 12, 12, ZA + 4, col=GOLD, thick=6)
 
 p.clock(28, 12, ZH, "temple", own_tile=True)
-p.clock(20, UY + 3, ZB, "pool", own_tile=True)   # (off the court's corner: far enough west that it and the lift clock never share a CGA window, G10)
-p.clock(32, 27, ZB, "lift", own_tile=True)     # MEASURED: without it the demo went 19.1 s on the CGA with no
-#                                                clock in view, from the causeway to the altar (G12, TEMPL.md 2)
+p.clock(28, UY, ZB, "undercroft", own_tile=True)  # between the glass's kerb and the plate: in view from the ghat,
+#                                                  the shrine, the undercroft, the spikes and the lift's head (G12), and
+#                                                  in front of no lane a ball rolls along (a clock on the east arm's
+#                                                  side hid the steel ball on the spikes, TEMPL.md 11)
 p.clock(8, 13, ZA, "altar")
 
 p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (21.5, 22.5), (21.5, 23.5),
