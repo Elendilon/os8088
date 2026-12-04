@@ -8,7 +8,7 @@
 course REGAT "Glacier Regatta"
 guide                     # a REAL course: held to the course guide's checkable rules
 width 120
-origin 304
+origin 208
 ball rubber
 uses glass spring wind
 palette 1 ground 1        # the void is the lake's open water
@@ -46,11 +46,6 @@ wall  rect  17   6  19   8  flat 6.5
 wall  rect  22   6  24   8  flat 7
 wall  rect  24   6  25   8  flat 5.5
 wall  rect  25   6  27   8  flat 8
-wall  rect  15   4  17   6  flat 9
-wall  rect  17   4  20   6  flat 8
-wall  rect  20   4  22   6  flat 10
-wall  rect  22   4  25   6  flat 8.5
-wall  rect  25   4  26   6  flat 9.5
 floor rect  31   7  38  13  flat 6   # the MORAINE, across the crevasse
 guard rect  31   7  38   8 side -y
 guard rect  37   7  38  13 side +x
@@ -58,92 +53,90 @@ guard rect  31  12  34  13 side +y
 floor rect  34  13  37  16  ramp y 13 16 6 3   # the moraine's ramp down to the lake, 3 wide
 guard rect  34  13  35  16 side -x
 guard rect  36  13  37  16 side +x
-floor rect  26  16  37  33  flat 3   # the LAKE
-wall  rect  25  18  26  33  flat 4   # the lee BANK: a bumper
-surface bounce rect 25 18 26 33
+floor rect  26  16  37  25  flat 3   # the LAKE
+wall  rect  25  18  26  25  flat 4   # the lee BANK: a bumper
+surface bounce rect 25 18 26 25
 floor rect  25  16  26  17  flat 3   # the lake clock's tile
 floor rect  25  17  26  18  flat 3   # the bank's end
 guard rect  25  16  34  17 side -y
 guard rect  25  16  26  18 side -x
-guard rect  36  16  37  24 side +x
-guard rect  36  25  37  33 side +x
-guard rect  26  32  35  33 side +y
-guard rect  36  32  37  33 side +y
-floor rect  37  24  38  25  flat 3   # the slalom's fan
-guard rect  37  24  38  25 side +x -y +y
-floor rect  35  33  36  36  flat 3   # the slalom's exit: one lane of plain snow for the pad and the flag
-guard rect  35  33  36  36 side -x +x
-floor rect  35  36  36  37  flat 3   # T
-floor rect  36  36  37  37  flat 3   # T
-floor rect  37  36  38  37  flat 3   # T
-floor rect  34  37  35  38  flat 3   # T
-floor rect  35  37  36  38  flat 3   # T
-floor rect  36  37  37  38  flat 3   # T
-floor rect  37  37  38  38  flat 3   # T
-floor rect  33  38  34  39  flat 3   # T
-floor rect  34  38  35  39  flat 3   # T
-floor rect  35  38  36  39  flat 3   # T
-floor rect  37  38  38  39  flat 3   # T
-floor rect  38  38  39  39  flat 3   # T
-floor rect  33  39  34  40  flat 3   # T
-floor rect  34  39  35  40  flat 3   # T
-floor rect  36  39  37  40  flat 3   # T
-floor rect  37  39  38  40  flat 3   # T
-floor rect  38  39  39  40  flat 3   # T
-floor rect  34  40  35  41  flat 3   # T
-floor rect  35  40  36  41  flat 3   # T
-floor rect  36  40  37  41  flat 3   # T
-floor rect  33  41  38  45  flat 3   # the ANCHOR ROCK
-guard rect  33  41  34  45 side -x
-guard rect  33  44  38  45 side +y
-guard rect  33  41  34  42 side -y
-guard rect  37  41  38  42 side -y +x
-guard rect  37  44  38  45 side +x
-floor rect  38  42  47  44  flat 3   # THE STRAIT: ice, 2 wide, 9 long
-guard rect  38  43  47  44 side +y
-wall  rect  38  41  40  42  flat 5
-wall  rect  40  41  41  42  flat 6
-wall  rect  41  41  43  42  flat 4.5
-wall  rect  43  41  44  42  flat 6.5
-wall  rect  44  41  46  42  flat 5
-wall  rect  46  41  47  42  flat 4
-floor rect  47  40  52  45  flat 3   # the BEACH
-guard rect  51  40  52  45 side +x
-guard rect  47  44  52  45 side +y
-guard rect  47  40  48  42 side -x
-guard rect  47  44  48  45 side -x
-floor rect  47  35  51  39  flat 3   # F
-hole  half down tile 50 38          # a diagonal corner
-floor rect  42  32  46  36  flat 3   # F
-hole  half up tile 42 32          # a diagonal corner
-hole  half left tile 42 35          # a diagonal corner
-floor rect  47  29  51  33  flat 3   # F
-hole  half right tile 50 29          # a diagonal corner
-hole  half down tile 50 32          # a diagonal corner
-floor rect  42  27  46  30  flat 3   # F
-hole  half up tile 42 27          # a diagonal corner
-floor rect  41  31  42  32  flat 3   # the west fan's rock
-floor rect  51  34  52  35  flat 3   # the east fan's rock
-floor rect  42  23  49  26  flat 5   # the APRON: the spring's landing
-guard rect  48  23  49  26 side +x
-guard rect  46  25  49  26 side +y
-guard rect  42  23  43  26 side -x
-floor rect  46  21  49  23  ramp y 21 23 6 5   # the rock's ramp, 3 wide
-guard rect  48  21  49  23 side +x
-floor rect  42  16  49  21  flat 6   # the TERRACE
-guard rect  42  16  43  21 side -x
-guard rect  48  16  49  21 side +x
-guard rect  42  16  45  17 side -y
-floor rect  45  14  48  17  flat 7.5   # the LIGHTHOUSE's plinth
-floor rect  46  15  47  16  flat 13   # the TOWER; its top is a floor for the lamp (the last clock)
-wall  rect  43  13  45  15  flat 8.5   # the keeper's cottage
+guard rect  36  16  37  21 side +x
+guard rect  36  22  37  25 side +x
+guard rect  26  24  35  25 side +y
+guard rect  36  24  37  25 side +y
+floor rect  37  21  38  22  flat 3   # the slalom's fan
+guard rect  37  21  38  22 side +x -y +y
+floor rect  35  25  36  28  flat 3   # the slalom's exit: one lane of plain snow for the pad and the flag
+guard rect  35  25  36  28 side -x +x
+floor rect  35  28  36  29  flat 3   # T
+floor rect  36  28  37  29  flat 3   # T
+floor rect  37  28  38  29  flat 3   # T
+floor rect  34  29  35  30  flat 3   # T
+floor rect  35  29  36  30  flat 3   # T
+floor rect  36  29  37  30  flat 3   # T
+floor rect  37  29  38  30  flat 3   # T
+floor rect  33  30  34  31  flat 3   # T
+floor rect  34  30  35  31  flat 3   # T
+floor rect  35  30  36  31  flat 3   # T
+floor rect  37  30  38  31  flat 3   # T
+floor rect  38  30  39  31  flat 3   # T
+floor rect  33  31  34  32  flat 3   # T
+floor rect  34  31  35  32  flat 3   # T
+floor rect  35  31  36  32  flat 3   # T
+floor rect  37  31  38  32  flat 3   # T
+floor rect  38  31  39  32  flat 3   # T
+floor rect  34  32  35  33  flat 3   # T
+floor rect  35  32  36  33  flat 3   # T
+floor rect  36  32  37  33  flat 3   # T
+floor rect  33  33  38  37  flat 3   # the ANCHOR ROCK
+guard rect  33  33  34  37 side -x
+guard rect  33  36  38  37 side +y
+guard rect  33  33  34  34 side -y
+guard rect  37  33  38  34 side -y +x
+guard rect  37  36  38  37 side +x
+floor rect  38  34  47  36  flat 3   # THE STRAIT: ice, 2 wide, 9 long
+guard rect  38  35  47  36 side +y
+wall  rect  38  33  40  34  flat 5
+wall  rect  40  33  41  34  flat 6
+wall  rect  41  33  43  34  flat 4.5
+wall  rect  43  33  44  34  flat 6.5
+wall  rect  44  33  46  34  flat 5
+wall  rect  46  33  47  34  flat 4
+floor rect  47  32  52  37  flat 3   # the BEACH
+guard rect  51  32  52  37 side +x
+guard rect  47  36  52  37 side +y
+guard rect  47  32  48  34 side -x
+guard rect  47  36  48  37 side -x
+floor rect  47  27  51  31  flat 3   # F
+hole  half down tile 50 30          # a diagonal corner
+floor rect  42  24  46  28  flat 3   # F
+hole  half up tile 42 24          # a diagonal corner
+hole  half left tile 42 27          # a diagonal corner
+floor rect  47  21  51  25  flat 3   # F
+hole  half right tile 50 21          # a diagonal corner
+hole  half down tile 50 24          # a diagonal corner
+floor rect  42  19  46  22  flat 3   # F
+hole  half up tile 42 19          # a diagonal corner
+floor rect  41  23  42  24  flat 3   # the west fan's rock
+floor rect  51  26  52  27  flat 3   # the east fan's rock
+floor rect  42  15  49  18  flat 5   # the APRON: the spring's landing
+guard rect  48  15  49  18 side +x
+guard rect  46  17  49  18 side +y
+guard rect  42  15  43  18 side -x
+floor rect  46  13  49  15  ramp y 13 15 6 5   # the rock's ramp, 3 wide
+guard rect  48  13  49  15 side +x
+floor rect  42   8  49  13  flat 6   # the TERRACE
+guard rect  42   8  43  13 side -x
+guard rect  48   8  49  13 side +x
+guard rect  42   8  45   9 side -y
+floor rect  45   6  48   9  flat 7.5   # the LIGHTHOUSE's plinth
+guard rect  45   6  48   9 side -y +x -x
+floor rect  46   7  47   8  flat 13   # the TOWER; its top is a floor for the lamp (the last clock)
+wall  rect  43   5  45   7  flat 8.5   # the keeper's cottage
 wall  rect  20  18  22  20  flat 4
 wall  rect  18  23  19  25  flat 3.5
-wall  rect  26  36  28  38  flat 4.25
-wall  rect  29  38  30  39  flat 3.25
-wall  rect  31   4  33   5  flat 4
-wall  rect  33   3  34   4  flat 3.25
-wall  rect  53  27  55  29  flat 4
+wall  rect  27  28  29  30  flat 4.25
+wall  rect  29  31  30  32  flat 3.25
 float rect   4   8   9  12 thick 1
 float rect   4   5   8   8 thick 3.5
 float rect   4   6   8   7 thick 4.5
@@ -157,47 +150,39 @@ float rect  17   6  19   8 thick 5
 float rect  22   6  24   8 thick 5.5
 float rect  24   6  25   8 thick 4
 float rect  25   6  27   8 thick 6.5
-float rect  15   4  17   6 thick 7.5
-float rect  17   4  20   6 thick 6.5
-float rect  20   4  22   6 thick 8.5
-float rect  22   4  25   6 thick 7
-float rect  25   4  26   6 thick 8
 float rect  31   7  38  13 thick 2.5
 float rect  34  13  37  16 thick 1
-float rect  26  16  37  33 thick 0.5
-float rect  25  18  26  33 thick 1.5
+float rect  26  16  37  25 thick 0.5
+float rect  25  18  26  25 thick 1.5
 float rect  25  16  26  18 thick 0.5
-float rect  37  24  38  25 thick 0.5
-float rect  35  33  36  36 thick 0.5
-float rect  33  36  39  41 thick 0.25
-float rect  33  41  38  45 thick 1
-float rect  38  42  47  44 thick 0.5
-float rect  38  41  40  42 thick 3
-float rect  40  41  41  42 thick 4
-float rect  41  41  43  42 thick 2.5
-float rect  43  41  44  42 thick 4.5
-float rect  44  41  46  42 thick 3
-float rect  46  41  47  42 thick 2
-float rect  47  40  52  45 thick 1
-float rect  47  35  51  39 thick 0.75
-float rect  42  32  46  36 thick 0.75
-float rect  47  29  51  33 thick 0.75
-float rect  42  27  46  30 thick 0.75
-float rect  41  31  42  32 thick 0.75
-float rect  51  34  52  35 thick 0.75
-float rect  42  23  49  26 thick 2
-float rect  46  21  49  23 thick 3
-float rect  42  16  49  21 thick 3
-float rect  45  14  48  17 thick 4.5
-float rect  46  15  47  16 thick 10
-float rect  43  13  45  15 thick 4
+float rect  37  21  38  22 thick 0.5
+float rect  35  25  36  28 thick 0.5
+float rect  33  28  39  33 thick 0.25
+float rect  33  33  38  37 thick 1
+float rect  38  34  47  36 thick 0.5
+float rect  38  33  40  34 thick 3
+float rect  40  33  41  34 thick 4
+float rect  41  33  43  34 thick 2.5
+float rect  43  33  44  34 thick 4.5
+float rect  44  33  46  34 thick 3
+float rect  46  33  47  34 thick 2
+float rect  47  32  52  37 thick 1
+float rect  47  27  51  31 thick 0.75
+float rect  42  24  46  28 thick 0.75
+float rect  47  21  51  25 thick 0.75
+float rect  42  19  46  22 thick 0.75
+float rect  41  23  42  24 thick 0.75
+float rect  51  26  52  27 thick 0.75
+float rect  42  15  49  18 thick 2
+float rect  46  13  49  15 thick 3
+float rect  42   8  49  13 thick 3
+float rect  45   6  48   9 thick 4.5
+float rect  46   7  47   8 thick 10
+float rect  43   5  45   7 thick 4
 float rect  20  18  22  20 thick 1.75
 float rect  18  23  19  25 thick 1.25
-float rect  26  36  28  38 thick 2
-float rect  29  38  30  39 thick 1
-float rect  31   4  33   5 thick 1.75
-float rect  33   3  34   4 thick 1
-float rect  53  27  55  29 thick 1.75
+float rect  27  28  29  30 thick 2
+float rect  29  31  30  32 thick 1
 
 pad glass 11 10
 surface ice rect 14 8 27 9
@@ -213,9 +198,9 @@ prop blower 20 7 face +x region 20 8 30 13 strength 6 flag
 prop blower 26 13 face up region 27 8 30 13 strength 15 top 3
 surface sand rect 31 8 35 13
 surface sand rect 26 16 37 18
-surface ice rect 26 18 37 33
-surface ice rect 37 24 38 25
-prop blower 37 24 face -x region 26 19 36 30 strength 2 gust 64 64 flag
+surface ice rect 26 18 37 25
+surface ice rect 37 21 38 22
+prop blower 37 21 face -x region 26 18 36 24 strength 2 gust 64 64 flag
 prop bumper 32 19
 prop bumper 33 19
 prop bumper 34 19
@@ -226,58 +211,103 @@ prop bumper 27 22
 prop bumper 28 22
 prop bumper 29 22
 prop bumper 30 22
-prop bumper 32 26
-prop bumper 33 26
-prop bumper 34 26
-prop bumper 35 26
-prop bumper 36 26
-prop bumper 27 29
-prop bumper 28 29
-prop bumper 29 29
-prop bumper 30 29
-prop bumper 31 29
-pad rubber 35 33
-prop crack 35 36
-prop crack 36 36
-prop crack 37 36
-prop crack 34 37
-prop crack 35 37
-prop crack 36 37
-prop crack 37 37
-prop crack 33 38
-prop crack 34 38
-prop crack 35 38
-prop crack 37 38
-prop crack 38 38
-prop crack 33 39
-prop crack 34 39
-prop crack 36 39
-prop crack 37 39
-prop crack 38 39
-prop crack 34 40
-prop crack 35 40
-prop crack 36 40
-pad steel 36 43
-surface ice rect 38 42 47 44
-surface sand rect 48 41 51 45
-prop blower 47 42 face -x region 38 42 46 43 strength 6 flag
-pad rubber 48 40
-prop blower 41 31 face +x region 42 28 50 38 strength 6 gust 64 64 flag
-prop blower 51 34 face -x region 42 28 50 38 strength 6 gust 64 64 seed 64 flag
-spring 44 27 512
-surface sand rect 42 23 46 26
-cup 43 18
+pad rubber 35 25
+prop crack 35 28
+prop crack 36 28
+prop crack 37 28
+prop crack 34 29
+prop crack 35 29
+prop crack 36 29
+prop crack 37 29
+prop crack 33 30
+prop crack 34 30
+prop crack 35 30
+prop crack 37 30
+prop crack 38 30
+prop crack 33 31
+prop crack 34 31
+prop crack 35 31
+prop crack 37 31
+prop crack 38 31
+prop crack 34 32
+prop crack 35 32
+prop crack 36 32
+pad steel 36 35
+surface ice rect 38 34 47 36
+surface sand rect 48 33 51 37
+prop blower 47 34 face -x region 38 34 46 35 strength 6 flag
+pad rubber 48 32
+prop blower 41 23 face +x region 42 20 50 30 strength 6 gust 64 64 flag
+prop blower 51 26 face -x region 42 20 50 30 strength 6 gust 64 64 seed 64 flag
+spring 44 19 512
+surface sand rect 42 15 46 18
+cup 43 10
+# the cells no ball is in (REGAT.md section 11): the void no fall reaches
+noocclude rect 1 2 11 3
+noocclude rect 40 2 45 3
+noocclude rect 1 3 18 4
+noocclude rect 23 3 30 4
+noocclude rect 40 3 46 4
+noocclude rect 1 4 11 5
+noocclude rect 16 4 17 5
+noocclude rect 24 4 46 5
+noocclude rect 1 5 4 11
+noocclude rect 8 5 11 6
+noocclude rect 25 5 27 6
+noocclude rect 30 5 43 6
+noocclude rect 45 5 46 6
+noocclude rect 8 6 9 8
+noocclude rect 31 6 43 7
+noocclude rect 38 7 45 8
+noocclude rect 38 8 42 11
+noocclude rect 49 8 51 9
+noocclude rect 49 9 52 17
+noocclude rect 2 11 4 12
+noocclude rect 9 11 11 12
+noocclude rect 38 11 40 13
+noocclude rect 3 12 11 13
+noocclude rect 4 13 11 14
+noocclude rect 31 13 34 16
+noocclude rect 39 13 40 14
+noocclude rect 5 14 11 15
+noocclude rect 15 14 27 15
+noocclude rect 10 15 11 16
+noocclude rect 14 15 28 16
+noocclude rect 12 16 25 17
+noocclude rect 17 17 25 18
+noocclude rect 37 17 38 21
+noocclude rect 17 18 20 20
+noocclude rect 22 18 25 20
+noocclude rect 53 18 54 19
+noocclude rect 15 20 25 23
+noocclude rect 15 23 18 25
+noocclude rect 19 23 25 25
+noocclude rect 16 25 32 26
+noocclude rect 17 26 31 27
+noocclude rect 18 27 30 28
+noocclude rect 24 28 27 30
+noocclude rect 24 30 29 33
+noocclude rect 26 33 29 34
+noocclude rect 53 33 55 35
+noocclude rect 26 34 30 35
+noocclude rect 30 35 31 36
+noocclude rect 52 35 55 37
+noocclude rect 30 36 33 37
+noocclude rect 38 36 47 37
+noocclude rect 30 37 55 39
+noocclude rect 30 39 41 40
+noocclude rect 44 39 55 40
 
 start 5 10
 checkpoint 12 10 ball glass   # flag 0
-checkpoint 35 34 ball rubber   # flag 1
-checkpoint 48 38 ball rubber   # flag 2
+checkpoint 35 26 ball rubber   # flag 1
+checkpoint 48 30 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 4 11   # jetty
 clock 25 16   # lake
-clock 51 44   # beach
-clock 46 15   # the lighthouse's lamp
+clock 51 36   # beach
+clock 46 7   # the lighthouse's lamp
 
 # the autopilot's route
 way 5 10
@@ -295,34 +325,28 @@ way 30 18
 way 30 19
 way 33 21
 way 33 22
-way 30 24
-way 30 26
-way 33 28
-way 34 29
+way 35 24
+way 35 25
+way 35 27
+way 35 29
 way 35 31
-way 35 33
-way 35 35
-way 35 36
-way 36 37
-way 37 38
-way 36 39
-way 35 40
-way 35 42
-way 36 43
-way 38 43
-way 46 43
-way 49 43
-way 48 40
-way 48 37
+way 35 32
+way 35 34
+way 36 35
+way 38 35
+way 46 35
 way 49 35
-way 43 35
-way 43 32
-way 49 32
-way 49 29
-way 44 29
-way 44 27
-way 44 24
-way 47 24
-way 47 22
-way 47 19
-way 43 18
+way 48 32
+way 48 29
+way 49 27
+way 43 27
+way 43 24
+way 49 24
+way 49 21
+way 44 21
+way 44 19
+way 44 16
+way 47 16
+way 47 14
+way 47 11
+way 43 10
