@@ -184,7 +184,7 @@ noocclude rect 40 28 41 31
 noocclude rect 18 30 19 33
 noocclude rect 38 32 39 33
 # ART (docs/plans/bonanza-courses/rail/art.py draws the files and places them: rail/ART.md)
-art rail_stubs.bba -129 259 world
+art rail_stubs.bba -130 251 world
 art rail_xing.bba -262 273 world
 art rail_hazard.bba 242 373 world
 

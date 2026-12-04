@@ -1,0 +1,6 @@
+sema: sema0, sema1, sema2, sema3
+blocks 942; occluder masks 178 (of 256), records 1777
+one part, 52519 bytes in RAM (12505 under 65,024)
+on disk: LZ4 16787, LZB 13846
+its 8-byte identity form 59159 (no song; with the song's 2,238 about 61397, 3627 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 0

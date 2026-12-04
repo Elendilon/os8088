@@ -59,8 +59,8 @@ def sheet():
 
 # ---- 1. the STUB SIGNS: which of the turntable's lines is which (the prototype's weak point, RAIL.md 12) ----------
 # A NAMEBOARD on each line's first girder, painted on the deck's NEAR (+x) side face, which only the void is in
-# front of and the deck's own top is behind: the Mountain line's says SUMMIT (on the girder bridge, cells (19, 20 -
-# 22)), the Coast line's COAST (on the coast road and the ramp's head, (19, 26 - 27)).  A railway nameboard: white,
+# front of and the deck's own top is behind: the Mountain line's says SUMMIT (on the girder bridge, cells (19, 19 -
+# 21)), the Coast line's COAST (on the coast road and the ramp's head, (19, 26 - 27)).  A railway nameboard: white,
 # dark capitals, a dark frame, sheared along the face as the face is (its columns stay upright, its rows climb a
 # pixel every two columns), so it reads from the table's pivot whichever way the table points.  The face is a
 # slab's side: a ball is never behind it (the deck it hangs from is above it on the screen, the void below), and
@@ -91,8 +91,8 @@ def nameboard(s, text, xc, z_at):
 
 def stubs():
     s = sheet()
-    nameboard(s, "SUMMIT", 16 * (20 - 21.6), lambda y: ZP)                       # cells (19, 20 - 22)
-    nameboard(s, "COAST", 16 * (20 - 27.0), lambda y: ZP - 0.5 * max(0.0, y - 27))   # (19, 26) flat, 27 the ramp
+    nameboard(s, "SUMMIT", 16 * (20 - 20.6), lambda y: ZP)       # cells (19, 19 - 21): (19, 22)'s face is over the table
+    nameboard(s, "COAST", 16 * (20 - 27.1), lambda y: ZP - 0.5 * max(0.0, y - 27))   # (19, 26) flat, 27 the ramp
     return s
 
 
@@ -214,7 +214,7 @@ def _price1(a):
     return tag, sizes(B, B.compile_course(path))
 
 
-BOXES = (((19, 24, 8), 112, 80, 0), ((10.5, 25, 2), 96, 64, 0), ((33.5, 17.5, 4), 88, 56, 0))
+BOXES = (((19, 23, 8), 168, 96, 0), ((10.5, 25, 2), 96, 64, 0), ((33.5, 17.5, 4), 88, 56, 0))
 
 
 if __name__ == "__main__":
