@@ -12,10 +12,10 @@ limit 99
 target 90
 
 # rooms (the sketch's sections), walls and guard rails
-wall  box -13 13 19 23  flat 17.5   # the BACKGLASS
-wall  box -7 7 19 23  flat 19.5   # ...and its marquee
-floor box -11 9 23 35  flat 10.5   # the JACKPOT gallery
-wall  box 9 13 23 35  flat 11.5   # the arch's housing
+wall  box -13 13 23 27  flat 17.5   # the BACKGLASS
+wall  box -7 7 23 27  flat 19.5   # ...and its marquee
+floor box -11 9 27 35  flat 10.5   # the JACKPOT gallery
+wall  box 9 13 27 35  flat 11.5   # the arch's housing
 floor box -3 11 35 41  flat 6.5   # the ARCH band, across the head
 floor box -5 -3 39 41  flat 6.5
 floor box -7 -3 35 39  flat 7.5   # the kick-out LEDGE: a unit up, so steel cannot reach its pad
@@ -51,7 +51,7 @@ wall  box -13 -11 35 41  flat 10.5
 wall  box -13 -11 41 45  ramp s 41 45 10.5 8.5
 wall  box -13 -11 45 51  flat 8.5
 wall  box -13 -11 51 55  ramp s 51 55 8.5 6.5
-wall  box -13 -11 23 35  flat 11.5
+wall  box -13 -11 27 35  flat 11.5
 wall  box -9 -7 55 69  flat 6.5   # the left rail
 wall  box -13 -11 55 61  flat 6.5
 wall  tile 24 13  flat 7.5
@@ -110,6 +110,7 @@ prop bumper 24 27
 prop bumper 27 24
 pit rect 26 26 29 29 5.5 depth 5
 teleport launch 27 27 to 29 25 speed 160 0 400
+surface sand rect 30 25 32 27
 prop magnet 27 21 face +y range 2
 prop magnet 23 29 face +x range 2
 prop magnet 37 30 face +y range 4
@@ -126,10 +127,9 @@ tube keep 28 34 24 34
 prop windmill 28 34
 teleport keep 14 22 to 15 21 out +x
 pad rubber 16 21
-pit rect 13 13 16 16 10.5 depth 4 hole none
-cup 14 14
-prop bumper 11 16
-prop bumper 16 11
+cup 16 16
+prop bumper 12 16
+prop bumper 16 12
 
 start 39 29
 checkpoint 34 28 ball steel   # flag 0
@@ -140,7 +140,7 @@ floor tile 40 28  flat 6.5   # the start clock's tile
 clock 40 28   # start
 floor tile 22 34  flat 6   # the ramp clock's tile
 clock 22 34   # ramp
-clock 17 9   # gallery
+clock 18 10   # gallery
 
 # the autopilot's route
 # the BONUS way: a branch (the tool's alone)
