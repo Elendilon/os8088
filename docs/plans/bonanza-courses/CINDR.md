@@ -28,10 +28,10 @@ over the night sea, onto an islet of black sand where the cup is.
 | balls | RUBBER at the start; STEEL (the pad at the flow's head); RUBBER (the two pads on the flow's foot); GLASS (the pad under the first thermal); RUBBER (the pad on the balcony, for the rim). The slow way: RUBBER (its pad), then GLASS (the pad at the cracked ledge's end) |
 | finishes | ONE: the cup on the islet (exit 0) |
 | families | `uses glass life spike tube wind`: spikes and pop-up spikes (lava, geysers), the glass family's cracks, one life, one teleport-launch (the throat), three blowers (two thermals, one gust) |
-| target time | `target 90`, `limit 99`, medals 60 / 80. MEASURED: the route demo takes **34.14 s** (1,865 steps). It is COMPLETE, with 0 falls, inside the 30 - 40 s aim |
+| target time | `target 90`, `limit 99`, medals 60 / 80. MEASURED: the route demo takes **34.90 s** (1,906 steps). It is COMPLETE, with 0 falls, 1 Hop and all 4 flags, inside the 30 - 40 s aim |
 | clocks | 3: the beach, the cracked ledge (terrace 3), the islet. The tool's `crystal` today; the art step picks the concept (section 9) |
 | song | `music cinder` (section 16): seven 8ths a bar, 1,355 bytes |
-| picture | 896 x 624 px (`width 112`, `origin 464`). ONE part, 54,083 bytes in RAM (RECB 4, the song in). **The binding form (RECB 8 plus the song) is 59,594 + 1,355 = 60,949 bytes, 4,075 under 65,024.** LZ4 17,475 against the 90 s class's 18,825 |
+| picture | 896 x 624 px (`width 112`, `origin 464`). ONE part, 54,035 bytes in RAM (RECB 4, the song in). **The binding form (RECB 8 plus the song) is 59,538 + 1,355 = 60,893 bytes, 4,131 under 65,024.** LZ4 17,355 against the 90 s class's 18,825 |
 | the one new idea | the mountain sorts the balls: the same hazard is a floor to one ball and death to the other two |
 
 ![the course as built: the engine's own picture, the route demo in red and both branches in cyan](cindr/map.png)
@@ -51,12 +51,12 @@ terrace 2, climbs to the rim at its front, and goes down into the crater.
    stands between two boulders (bumpers at (22, 38) and (26, 38)). The beach clock is at the far corner
    (22, 41).
 2. **The beach stair** (23..25, 33..36): 3 wide, 4 long, half a unit a tile, from the beach up to terrace 1.
-   Flag 0 is at its head (24, 32).
+   Flag 0 is on terrace 1 at (27, 32), where the route turns east.
 3. **The geyser field** (terrace 1, the right band x 32..34): two rows of pop-up spikes (y 25 and 23), up
    64 steps of every 128. The row above opens 28 steps after the row below, so the gap climbs the mountain
    at about 2 tiles in 0.5 s. Ride the gap, or wait on the plain row between them.
-4. **The stair to terrace 2** (32..33, 18..21): 2 wide, 4 long, half a unit a tile, to a landing (32..33,
-   17) and flag 1 (32, 17).
+4. **The stair to terrace 2** (32..33, 19..22): 2 wide, 4 long, half a unit a tile, to a landing two rows
+   deep (32..33, 17..18) and flag 1 (32, 18).
 5. **The lava flow** (terrace 2, x 29..31, y 19..24): six rows of spikes from terrace 3's cliff to terrace
    2's edge. The STEEL pad is at its head (31, 18). Steel rides the tips half a unit up and walks straight
    down the flow. Rubber's way is the STONES: two stones two tiles long at x 30 (y 20..21 and 23..24), as
@@ -67,13 +67,13 @@ terrace 2, climbs to the rim at its front, and goes down into the crater.
 6. **The first thermal** (terrace 2 to terrace 3): flag 2 (27, 29) on the bank, the GLASS pad (23, 29), and
    the updraft over (21..22, 29) lifting glass 4 units over its floor to terrace 3.
 7. **The slow way round** (rubber, instead of the first thermal): the RUBBER pad (20, 29), the switchback's
-   stair (17..19, 29) up to terrace 3 and flag 3 (16, 29), then back east along the CRACKED LEDGE (eight
+   stair (17..19, 29) up to terrace 3 and its landing (16, 29), then back east along the CRACKED LEDGE (eight
    cracks at x 17..20, y 27..28). Rubber or steel at rest on a crack goes through. Rolled, rubber crosses.
    At the ledge's east end the GLASS pad (24, 28) turns the ball to glass for the second thermal.
 8. **The second thermal** (terrace 3 to the rim): a 2 x 2 updraft over (27..28, 24..25) lifting glass
    straight up the screen onto the balcony (25..26, 23..24, 11 units). A rail on the balcony's lake sides
    stops glass that drifts too far. The ledge clock stands behind it on terrace 3 (28, 23).
-9. **The rim's front, in the wind**: the RUBBER pad on the balcony (25, 25) and flag 4 (24, 26). West along
+9. **The rim's front, in the wind**: the RUBBER pad on the balcony (25, 25) and flag 3 (24, 26). West along
    the front (x 21..24, y 26) a gust blows toward the lava (strength 5, -y, 64 steps of every 128), off a
    rock at (21, 27). Lean into the gust and coast; roll in the lull.
 10. **The causeway** (21, 23..25): one wide, off the rim's front, down 2 units over the lava lake to the
@@ -87,15 +87,17 @@ terrace 2, climbs to the rim at its front, and goes down into the crater.
 
 | flag | cell | where | the ball it gives |
 |---|---|---|---|
-| 0 | (24, 32) | the beach stair's head, terrace 1 | rubber |
-| 1 | (32, 17) | the landing over the geyser stair, terrace 2 | rubber |
+| 0 | (27, 32) | terrace 1, where the route turns east from the beach stair | rubber |
+| 1 | (32, 18) | the landing over the geyser stair, terrace 2 | rubber |
 | 2 | (27, 29) | the bank below the lava flow, terrace 2 | rubber (the glass pad is four tiles on) |
-| 3 | (16, 29) | the switchback's landing, terrace 3 (the slow way) | rubber |
-| 4 | (24, 26) | the rim's front, east end | rubber |
+| 3 | (24, 26) | the rim's front, east end | rubber |
+
+The route demo touches all four. The slow way has no flag of its own: a ball lost on the cracks
+returns to flag 2 (section 11).
 
 Clocks: the beach (22, 41, 1 unit), the cracked ledge (28, 23, 8 units) and the islet (42, 33, 0 units).
 MEASURED with the course guide: the start's window sees the beach clock (G9). No CGA window holds two
-clocks (G10). The longest stretch with no clock in view is 6.0 s on CGA and 6.2 s on Hercules on the route
+clocks (G10). The longest stretch with no clock in view is 6.4 s on CGA and 6.6 s on Hercules on the route
 demo (G12, limit 15 s), and the cup's window holds the islet clock (the finish clock rule). No run's ball
 footprint touches a clock (G11).
 
@@ -113,9 +115,9 @@ flight and so exempt (G3).
 
 All by `cindr/measure.py` on `bbcourse.Physics`, the course as committed.
 
-- **The route demo**: 1,865 steps (33.9 s on the model's replay, 34.14 s as the compile counts it),
-  complete, 0 falls. Steel at 10.8 s (31, 18), rubber at 13.8 s (30, 26), glass at 18.7 s (23, 29), rubber
-  at 26.7 s (25, 25).
+- **The route demo**: 1,906 steps (34.65 s on the model's replay, 34.90 s as the compile counts it),
+  complete, 0 falls, flags 4 of 4. Steel at 10.8 s (31, 18), rubber at 14.6 s (30, 26), glass at 19.5 s
+  (23, 29), rubber at 27.4 s (25, 25).
 - **The geysers** (two rows, up 64 of 128, 28 steps apart): rubber from rest at (33, 26), the pair -y held,
   goes through from 16 of 32 phases (116 - 48); from (33, 27), 17 of 32. A player who waits on the plain
   row between the geyser rows and goes when the next row is down gets through from 29 of 32 phases, in
@@ -137,9 +139,9 @@ All by `cindr/measure.py` on `bbcourse.Physics`, the course as committed.
 - **The cracks**: rubber and steel at rest on each of the 8 cracks, nothing pressed: 8 of 8 fall. Glass:
   0 of 8. Rubber from rest at (16, 28), the pair +x held: past the cracks in 1.6 s. From (16, 27), the row
   the rock (21, 27) ends, it stops on a crack and falls.
-- **The slow way** (the SLOW branch's recorded run): the rubber pad at step 1,109, glass at the ledge's end
-  6.5 s later, in the cup at 39.5 s with 0 falls.
-- **The rim's gust** (strength 5, -y, 64 of 128; rubber 5 a step, glass 10, steel 1): from rest on flag 4,
+- **The slow way** (the SLOW branch's recorded run): the rubber pad at step 1,150, glass at the ledge's end
+  7.1 s later, in the cup at 40.5 s with 0 falls.
+- **The rim's gust** (strength 5, -y, 64 of 128; rubber 5 a step, glass 10, steel 1): from rest on flag 3 (24, 26),
   the pair -x held, every ball reaches x 19 along the front from 16 of 16 phases. L held (the pair -x and
   +y) gets rubber and glass there from 0 of 16 (steel 16 of 16). Hands off, 0 of 16. A rubber ball left at
   rest on (22, 26) or (23, 26) for 2.3 s falls from 3 of 4 phases. On (21, 26) the gust blows it into the
@@ -188,9 +190,9 @@ the first course where the same hazard is a floor for one ball and death for the
 
 ONE exit: the cup on the islet (exit 0). Two branches are alternatives, each recorded and each in the cup:
 
-- **STONE** (rubber over the stones instead of steel down the flow): 1,928 steps (35.1 s), 0 falls.
-- **SLOW** (rubber by the switchback and the cracked ledge instead of the first thermal): 2,172 steps
-  (39.5 s), 0 falls.
+- **STONE** (rubber over the stones instead of steel down the flow): 2,045 steps (37.2 s), 0 falls.
+- **SLOW** (rubber by the switchback and the cracked ledge instead of the first thermal): 2,228 steps
+  (40.5 s), 0 falls.
 
 The prototype's third branch, STAIR (the switchback's last stair to the rim), is gone with the stair
 (section 11). A pathway needs nothing of this course but its one finish.
@@ -213,12 +215,12 @@ to the song. The geysers' cycle is 128 steps (2.33 s) and the gust's 128 steps.
 ### The art (for the art agent)
 
 **The room left (MEASURED, the course as committed):**
-- **The binding size**: one part in the 8-byte identity form plus the song is 59,594 + 1,355 = **60,949
-  bytes, 4,075 under 65,024**. The lead's floor is 2,500 kept back for the art and the owner. An
+- **The binding size**: one part in the 8-byte identity form plus the song is 59,538 + 1,355 = **60,893
+  bytes, 4,131 under 65,024**. The lead's floor is 2,500 kept back for the art and the owner. An
   occluder record costs 8 bytes there.
-- **LZ4**: 17,475 (the song in) against the 90 s class's 18,825: **1,350 left** under the budget. 1.5x is
+- **LZ4**: 17,355 (the song in) against the 90 s class's 18,825: **1,470 left** under the budget. 1.5x is
   28,237, so the budget is reported, not refused.
-- **Masks**: 139 of 256, so 117 left.
+- **Masks**: 142 of 256, so 114 left.
 - **On disk**: about 17.5 KB packed now, so about 2.5 KB to the brief's 20 KB.
 
 **What would help a player read it:**
@@ -237,17 +239,18 @@ The islet clock could be a buoy or a lantern. The crystal stands in until then.
 
 | check | result |
 |---|---|
-| `bbcourse.py --strict -o build/cz cindr.bbc` | compiles, **0 warnings**, ONE part: 54,083 bytes in RAM (RECB 4, the song in); 1,801 records, 139 masks, 909 blocks |
-| the binding size (NOTE-1526) | `one_part_len(model, 8)` 59,594 + the song 1,355 = **60,949**, 4,075 under 65,024 |
-| LZ4 | 17,475 against 18,825 (the 90 s class) |
+| `bbcourse.py --strict -o build/cz cindr.bbc` | compiles, **0 warnings**, ONE part: 54,035 bytes in RAM (RECB 4, the song in); 1,801 records, 142 masks, 905 blocks |
+| the binding size (NOTE-1526) | `one_part_len(model, 8)` 59,538 + the song 1,355 = **60,893**, 4,131 under 65,024 |
+| LZ4 | 17,355 against 18,825 (the 90 s class) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (in the strict compile) |
 | G9 / G10 | the start sees clock 0; 3 clocks, no two in one window |
-| the route demo | COMPLETE, 1,865 steps (**34.14 s**), rubber, 0 falls, 0 returns |
-| `--guide --log` on the demo and STONE, both cards | **pass**: G1 (33.9 / 35.1 s), G3 (0 columns panned in any flight), G11 (no clock touched), G12 (longest with no clock in view 6.0 s CGA, 6.2 s Hercules; STONE 5.8 / 5.3 s) |
-| `--guide` on SLOW | G1, G11, G12 pass on both cards (14.5 s CGA, 9.1 s Hercules with no clock in view). **G3 does NOT pass on CGA**: the autopilot's run pans 8 columns during the second thermal's ride. Hercules: 0. See below |
+| the route demo | COMPLETE, 1,906 steps (**34.90 s**), rubber, 0 falls, 0 returns, 1 Hop (a short one off the stair's landing onto the steel pad, 0 columns panned), flags 4 of 4 |
+| `--guide --log` on the demo and STONE, both cards | **pass**: G1 (34.7 / 37.2 s), G3 (0 columns panned in any flight), G11 (no clock touched), G12 (longest with no clock in view 6.4 s CGA, 6.6 s Hercules; STONE 7.9 / 7.4 s) |
+| `--guide` on SLOW | G1 and G11 pass on both cards; Hercules passes everything (9.5 s with no clock in view, 0 columns panned). **On CGA two do NOT pass**: G3, the autopilot's run pans 8 columns during the second thermal's ride; G12, 15.3 s with no clock in view (the limit is 15), from the flow's foot round the slow way to the second thermal. See below |
 | visibility, on the route audit AND the recorded runs (demo, STONE, SLOW) | 0 hidden stretches over 0.5 s on every run. 2 of 17 marks BELOW: the rubber pads (29, 26) and (30, 26) show 74% against 75%, the rest under the terrace front (30, 27) |
-| camera dither map (`cam_dither`), each recorded run alone, both cards, taps 8 / 15 / 25 | **0 reversing samples** on every run (demo 0 of 42 - 48, STONE 0 of 46 - 52, SLOW 0 of 47 - 57) |
+| camera dither map (`cam_dither`), each recorded run alone, both cards, taps 8 / 15 / 25 | **0 reversing samples** on every run (demo 0 of 44 - 49, STONE 0 of 46 - 50, SLOW 0 of 54 - 59) |
 | the branches | STONE and SLOW both reach the cup (autopilot, 0 falls) |
+| every flag on a route (selfcheck item 8) | the route demo touches flags 0 - 3 (MEASURED by replay; the selfcheck rerun is below) |
 | `--selfcheck` with the course alone | see the report at the end of this stage (section 15 names the batches) |
 
 **SLOW's CGA pan.** It is the same ride the route demo makes with 0 columns. The autopilot arrives at the
@@ -256,6 +259,12 @@ without a pan, and in SLOW the camera pans at 237. I could not steer it away wit
 from the east is impossible because the thermal takes the ball as soon as it enters row 25. CINDR has one
 exit, and COMMON's guide rule covers the route demo and runs to other exits, which both pass. It is
 recorded here so nobody takes the SLOW log for a clean one.
+
+**SLOW's CGA G12 (15.3 s).** The slow way runs west and back again, out of sight of the beach and
+ledge clocks. A fourth clock on the switchback would share a CGA window with the beach clock (about 184
+lines apart vertically, under 200: G10), and the ledge clock is placed for the main route. Moving the
+ledge clock west, or a clock concept smaller than the crystal, are the art step's or the owner's to try;
+the slow way is 0.3 s over.
 
 ## 11. What refinement changed, and why
 
@@ -291,12 +300,18 @@ recorded here so nobody takes the SLOW log for a clean one.
   beach stair (frame 82, (24, 34)). At (24, 39) the Hercules camera panned 16 columns in the second thermal.
   At (25, 38) both are clean.
 - **The branches** fork at a main way and end on one, so each run rejoins the route and finishes in the cup.
+- **Every flag on a route** (the selfcheck's item 8 found flags 0, 1 and 3 on no route). The autopilot
+  counts a way as reached when the ball's footprint touches its tile, so it cuts the corner a flag stood
+  on. Flag 0 moved to (27, 32), where the route turns east. The geyser stair moved down a row (y 19..22),
+  so its landing is two rows deep and flag 1 stands on its front row (32, 18), which the route crosses. The
+  slow way's flag on the switchback landing (16, 29) is gone: every other flat cell on that way is a crack,
+  or past the cracks (a shortcut). A ball lost on the cracks returns to flag 2.
 
 ## 12. The prototype's risks, each one's outcome
 
 | risk (protos/README.md row 8) | outcome |
 |---|---|
-| about 22 of the 127 tiles are the throat's teleport and flight | MEASURED: the route demo enters the throat at step about 1,688, rides the teleport to the vent by about 1,742, and is in the air until 1,845 (of 1,865): about 3 s of the 34, the throw itself 1.9 s |
+| about 22 of the 127 tiles are the throat's teleport and flight | MEASURED: the last 3 s or so of the route demo are the teleport and the throw, the throw itself 1.9 s in the air (steps 1,783 - 1,886 of 1,906) |
 | a `teleport launch` does not clear the cone | the throw leaves the side vent (33, 26) on the flank, not the crater, so it does not have to |
 | a bold rubber ball can leap the rim to the throat | NOT MEASURED. The causeway is faster (under a second from its head), so a leap buys little |
 | 12 KB predicted | MEASURED 17.5 KB LZ4 with the song, inside the 18,825 budget |
@@ -314,6 +329,9 @@ recorded here so nobody takes the SLOW log for a clean one.
 5. **The geysers**: about half the phases from rest; waiting on the plain row is the answer.
 6. **The two foot pads show 74%** (the visibility mark is 75%): an occluder pass in the builder would clear it.
 7. **The eruption's -x key falls** for rubber and glass: holding back throws you short into the sea.
+8. **The slow way has no flag**: a rubber ball lost on the cracks goes back to flag 2 (27, 29), 11 tiles
+   and a pad swap behind. A flag could go back on the switchback's landing once the autopilot (or a
+   recorded demo) is made to touch it.
 
 ## 14. Proposed to the owner (the course plays without them)
 
