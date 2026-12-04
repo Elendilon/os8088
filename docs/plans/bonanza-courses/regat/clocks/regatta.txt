@@ -1,0 +1,5 @@
+regatta: sail0, sail1, sail2, light3
+blocks 963; occluder masks 129 (of 256), records 1722
+one part, 56359 bytes in RAM (8665 under 65,024)
+on disk: LZ4 15378, LZB 12639
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 5

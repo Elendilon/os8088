@@ -11,6 +11,14 @@ places it. Distances are in tiles and heights in units. A number marked MEASURED
 the tool's model (`bbcourse.Physics`, its autopilot and its camera). None was run on an
 emulator or by a player. PREDICTED means arithmetic.*
 
+*The ART step is DONE (2026-12-04, section 17): five pieces of paint (the lighthouse's stripes, the keeper's
+cottage, three floor arrows; [regat/ART.md](regat/ART.md)) and a clock study ([regat/CLOCKS.md](regat/CLOCKS.md))
+whose pick - ICE YACHTS whose sails fill down the course and the LIGHTHOUSE'S LAMP at the finish - is drawn and
+priced but NOT yet named in the course file: a clock's frame is tool code, and this step could not change the
+tool. `sketch.py` names the frames by itself once `tools/bbcourse.py` has them. The course as committed still
+passes everything section 10 lists (the numbers there are re-taken with the art in); no floor, prop, clock or
+way moved.*
+
 **The idea.** ICE + WIND = SAILING. On ice a ball can hardly steer or brake: an arrow adds 1 a
 step, a pair 2, and nothing slows you. So the WIND is the engine, and the ball you are decides
 what the wind does to you: glass feels it twice, rubber once, steel a quarter. The course is a
@@ -33,9 +41,9 @@ diagonal the camera does not pan on.
 | finishes | ONE: the cup on the lighthouse terrace (exit 0) |
 | families | `uses glass spring wind`: the glass pad family's cracks, one spring, seven blowers (the limit is 7) |
 | target time | `target 90`, `limit 99`, medals 60 / 78. MEASURED: the route demo takes **35.3 s** (1,929 steps). It is COMPLETE, with 0 falls and 3 Hops, inside the 30 - 40 s aim |
-| clocks | 4: the jetty, the lake's shore, the beach, the lighthouse's lamp |
+| clocks | 4: the jetty, the lake's shore, the beach, the lighthouse's lamp. The tool's `crystal` today; the pick is three ice yachts and the lighthouse's lamp ([regat/CLOCKS.md](regat/CLOCKS.md)), waiting on the tool |
 | song | `music regatta` (section 16) |
-| picture | 832 x 760 px (`width 104`, `origin 304`). ONE part, 57,107 bytes (RECB 4). Its RECB 8 form is about 63.7 KB, under 65,024. LZ4 is 15,503 against the 90 s class's 18,825 |
+| picture | 832 x 760 px (`width 104`, `origin 304`). ONE part, 57,475 bytes (RECB 4), the art in. Its RECB 8 form is about 64,091, under 65,024 (about 64,387 with the clock pick). LZ4 is 15,908 against the 90 s class's 18,825 |
 | the one new idea | the wind is the engine and the ball is the sail: the same air is a gift to glass, a push to rubber and nothing to steel |
 
 ![the course as built: the engine's own picture, the route demo in red](regat/map.png)
@@ -268,6 +276,8 @@ Done: section 16.
 
 ### The art (for the art agent)
 
+Done: section 17. The brief as it was left:
+
 **Room.** The part is 57,107 bytes (RECB 4). Its RECB 8 form, which is what binds, is about
 63,700: 62,241 MEASURED without the song's 1,482 bytes, plus that section. That leaves about
 1,300 bytes under 65,024, and every record counts twice there. The LZ4 room is 3,322 bytes
@@ -287,13 +297,14 @@ Every wall is blocks and records: price it against the room.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR regat.bbc`, alone: 1 - 2 minutes on a quiet box) | passes, **and under `--strict` (all eight output files identical, byte for byte)**; no warning, nothing `accept`ed |
-| the part | ONE part, **57,107 bytes** (RECB 4): map 19,760, 916 blocks, 1,726 occluder records, **127 masks** of 256, grid 8,704, props 4,433. RECB 8 form about 63.7 KB (62,241 MEASURED without the song section), under 65,024 |
-| the course budget | LZ4 **15,503** against the 90 s class's 18,825: under, with 3,322 to spare |
+| the part | ONE part, **57,475 bytes** (RECB 4), the art in: map 19,760, **939 blocks**, 1,726 occluder records, **127 masks** of 256, grid 8,704, props 4,429. RECB 8 form **about 64,091** (62,609 MEASURED without the song section, plus its 1,482), **933 under 65,024**; with the clock pick installed about 64,387, 637 under (regat/ART.md). Before the art: 57,107, 916 blocks, about 63,723 |
+| the course budget | LZ4 **15,908** against the 90 s class's 18,825: under, with 2,917 to spare (about 2,570 with the clock pick). Before the art: 15,503 |
 | the occluder pass | at most 3 records in a block, 31,110 clocks (bound 50,050), 64 in a block row (bound 128) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the compile refuses otherwise): the cup sees the lamp's clock |
 | visibility | 0 of 7 marks below 75%, **0 hidden stretches over 0.5 s** on the route |
 | the route demo | **1,929 steps (35.32 s)**, rubber, COMPLETE, 0 falls, 0 returns, 3 Hops |
-| `--guide --log BZDREGAT.BIN` | **passes** on the CGA and the Hercules: G1 (35.1 s, at least 25), **G3 (4 flights, 0 panned)**, G9, G10, G11 (no clock touched), G12 (8.9 s and 8.4 s with no clock in view) |
+| `--guide --log BZDREGAT.BIN` | **passes** on the CGA and the Hercules: G1 (35.1 s, at least 25), **G3 (4 flights, 0 panned)**, G9, G10, G11 (no clock touched), G12 (8.9 s and 8.4 s with no clock in view). Re-taken with the art in (the same), and with the clock pick installed in-process (`art.py --check --log`: the same, and visibility 0 of 7 marks below, 0 hidden stretches) |
+| the art (section 17) | `--strict` compile byte-identical to the plain one (all eight files); the route demo unchanged (1,929 steps, 35.32 s, COMPLETE); visibility 0 of 7 marks below, 0 hidden stretches; `--selfcheck --only art,courses,clockrule,clockvis,palette,budget,blocks,dither` with the course alone: **78 items green, 4 red, every one the list's** (the lift's slab sprite, TRIAL's and MOON's clock controls, the retired re-stamp's shipped demos: no lift, TRIAL, MOON or shipped demo is in a one-course list). The whole selfcheck and camcheck were NOT re-run: the art moved no floor, prop, clock or way |
 | `--selfcheck` with the course alone | **972 items green; 17 red, every one the list's, not the course's** (as KEEP.md section 10 says). It ran in three runs with `BB_TIMES=1`, `--jobs 2`: KEEP's 24 sections plus `wind` (328 ok, 8 red: TRIAL's clock, MILL's stops, the pathway's ROLL, an AUTHOR course, the lift's slab), `pipeover` (20 ok), and the other 39 (624 ok, 9 red: MILL's tube risers, a branch course, TLFT, a commit missing from this shallow clone, the two-part and sheet controls). Four sections (`path`, `pool`, `clockocc`, `clockdig`) CRASH on a one-course list: each looks up FIRST, HOP or ROLL and raises StopIteration, which ends the run with no report at all. That, and a box at load 14 - 16 on four cores, is why the single 69-section run printed nothing in 45 minutes (and the first pass's in 28). The sections' own times on a quieter box add up to about 14 minutes: `hopplan` 278 s, `determinism` 132, `kit` 112, `airsafe` 93, `art` 70, `splitphys` 52; `pipeover` alone is 7 s, not its SC_COST of 200 |
 | `--camcheck` (the shipped and test courses with this one) | **12 items green, 1 red, and the red is not this course's**: the DITHER MAP's 1 of 1,901 samples reversing at a tap of 25. Run on REGAT alone (`cam_dither` on its demo, both cards), 0 of 58 / 57 / 56 CGA and 0 of 57 / 56 / 53 Hercules samples reverse at taps of 8, 15 and 25; so the one is another course's in the list (the camcheck names no course for it). The list was the shipped and test courses as this branch's Makefile names them (with CASTLE, VAULT and BENCH) plus REGAT: 74 runs, 133,123 frames, every control red. REGAT's runs: demo 35.3 s, autopilot 30.0 s (CGA), 0 reversals under the shipped camera. 25 minutes |
 | `measure.py` | section 3, every section run on this file |
@@ -367,7 +378,7 @@ in: `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzari
 | glass blown back onto thin ice | MEASURED never: one pad on the only lane off the lake, and the fan off that lane's row. Glass rolling on a crack does nothing (0 of 11) |
 | glass respawning far back | flag 0 is the respawn for the reach, the crevasse and the lake (section 2). A lake fall costs the reach again: a real cost, left for the playtest |
 | flags on ice | none: boards, plain lane, plain beach |
-| the lighthouse's shape | a 6 x 4 terrace, a plinth, a 4-unit tower and a cottage: still the weakest, and the art brief asks for it |
+| the lighthouse's shape | a 6 x 4 terrace, a plinth, a 4-unit tower and a cottage: still the weakest after the refine. The art step painted the tower's red-and-white bands and the cottage's roof, windows and door, and the clock pick puts a lamp room and beams on the tower's top (section 17) |
 | the 960 x 832 picture | 832 x 760, and the camera passes G3 on both cards since the re-lay down the screen |
 | every wind and crevasse number was arithmetic | all MEASURED now (section 3) |
 
@@ -390,6 +401,9 @@ python3 tools/bbcourse.py --strict -o DIR apps/bonanza/courses/regat.bbc
 python3 tools/bbcourse.py --guide apps/bonanza/courses/regat.bbc --log DIR/BZDREGAT.BIN
 python3 tools/bbmap.py apps/bonanza/courses/regat.bbc -o docs/plans/bonanza-courses/regat/map.png --log DIR/BZDREGAT.BIN
 python3 docs/plans/bonanza-courses/regat/measure.py [--only SECTION,...]   # section 3
+python3 docs/plans/bonanza-courses/regat/art.py --check --log DIR/BZDREGAT.BIN [--png DIR]   # section 17: the art's
+                                                     # files, both clock arms' sizes, guide and visibility
+BB_CACHE=0 python3 docs/plans/bonanza-courses/regat/clocks/sheet.py [CONCEPT ...]   # the clock study (CLOCKS.md)
 ```
 
 ## 16. The song (written 2026-12-04; NOT YET HEARD)
@@ -410,6 +424,21 @@ problems, no semitone clash between the tune and its bass or chords, the speaker
 tone +2.3 cents and the AdLib's +1.9, no drum blip inside a held note, 0 of 12 two-bar
 phrases with the rhythm of the one before.
 
-## 17. The art
+## 17. The art (2026-12-04; seen only in the tool's picture)
 
-(Not yet done: the art agent's, from section 9's brief.)
+**The clocks** ([regat/CLOCKS.md](regat/CLOCKS.md)): three concepts studied in the course's real picture on both
+cards - `sail` (an ICE YACHT, the digits on its mainsail, the sail filling down the course), `light` (a harbour
+LANTERN that lights as the lighthouse nears) and the pick, `regatta`: yachts at the jetty (slack), the lake
+(drawing) and the beach (full), and the LIGHTHOUSE'S LAMP on the tower (a lamp room, a gallery, beams). It
+costs +360 bytes of RAM (about +296 in the RECB 8 form: 16 fewer records), +24 blocks, +2 masks and +344 LZ4
+against `crystal`, and keeps G3, G9 - G12 and visibility as they were. **It is not yet named in the course**:
+a frame is tool code (`_CLOCK_DRAW`), the tool was not this step's to change, and CLOCKS.md's last section is
+the lift; `sketch.py` writes the four `frame` clauses itself once the tool has them.
+
+**The art** ([regat/ART.md](regat/ART.md), [regat/art.py](regat/art.py)): five pieces of paint, no mask - the
+lighthouse tower's red-and-white bands, the keeper's cottage (a roof, lit windows, a door), chevrons on the exit
+lane pointing over the thin ice (straight and fast), and an up-the-screen arrow on each floe's run-up (the hop's
+own diagonal, the second at the spring). **+23 blocks, +368 bytes of RAM, +405 LZ4.** The buoys, the cracks and
+the fans are props that draw themselves, and the fans' air is already drawn, so none is painted. **Room left
+with the clock pick installed: about 637 bytes in the RECB 8 form and 2,570 of LZ4**, kept for the owner's
+occluder work. Nothing has been seen on a real screen or an emulator.
