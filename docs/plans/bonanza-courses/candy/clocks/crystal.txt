@@ -1,0 +1,6 @@
+crystal: crystal, crystal, crystal
+blocks 801; occluder masks 126 (of 256), records 950
+one part, 55707 bytes in RAM (9317 under 65,024)
+on disk: LZ4 13889, LZB 11289
+its 8-byte identity form 59187 (5837 under 65,024; the song's 1,792 to add)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 8

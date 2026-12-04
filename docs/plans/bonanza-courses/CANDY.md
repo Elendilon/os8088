@@ -1,6 +1,9 @@
 # COURSE "Sugar Rush" (CANDY): design sheet
 
-*Status: **REFINED** (2026-12-04), the second step of the guide's pipeline
+*Status: **REFINED, with its ART** (2026-12-04). The art step added five pieces of floor and face paint and
+a clock study (section 17; [candy/ART.md](candy/ART.md), [candy/CLOCKS.md](candy/CLOCKS.md)): +960 bytes of
+the binding size, 0 masks; the course still passes everything in section 10, whose numbers are the art's.
+The clock pick (a gumball machine) waits on the tool and the course ships the crystal until then. The refine was the second step of the guide's pipeline
 ([README.md](README.md) section 3). It started from the prototype (`protos/candy.py`, moved to
 [candy/sketch.py](candy/sketch.py) by this step; [protos/README.md](protos/README.md) row 6). It was
 re-laid twice: first for one part and for play, then **down the screen** so that nothing bounces
@@ -34,7 +37,7 @@ Rubber is the only ball, because flow is something only rubber does: a bounce fl
 | target time | `target 90`, `limit 99`, medals 55 / 70 (the prototype's). MEASURED: the route demo takes **37.06 s** (2,024 steps). It is COMPLETE, with 0 falls and 0 returns, inside the 30 - 40 s aim |
 | clocks | 3: the machine, the forest, the cake |
 | song | `music sugarrush` (section 16) |
-| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **57,499 bytes** (RECB 4, the song's 1,792 in it). **THE BINDING SIZE** (SPEC.md 141.30.4.1) is the 8-byte identity form plus the song: **59,187 + 1,792 = 60,979** of 65,024, **4,045 to spare** (the lead's floor is 2,500). LZ4 is **15,137** against the 90 s class's 18,825 |
+| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **58,459 bytes** with the art (RECB 4, the song's 1,792 in it; 57,499 before it). **THE BINDING SIZE** (SPEC.md 141.30.4.1) is the 8-byte identity form plus the song: **60,147 + 1,792 = 61,939** of 65,024, **3,085 to spare** (60,979 before the art; about 62,267 with the gumball clock; the lead's floor is 2,500). LZ4 is **15,920** against the 90 s class's 18,825 |
 | the one new idea | a course you ride rather than steer: each sweet hands the ball to the next, and the only brakes are the sugar |
 
 ![the course as built: the engine's own picture, the route demo and the lace's run](candy/map.png)
@@ -244,13 +247,14 @@ is behind it; and check `--sizes` after each piece.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR candy.bbc`, alone: about 30 s) | passes, **and under `--strict`**; **no warning**, nothing `accept`ed |
-| the part | ONE part, **57,499 bytes** (RECB 4): map 23,056, 801 blocks, **946 occluder records**, **126 masks** of 256, grid 10,804, props 4,311, the song 1,792. **The binding size, the 8-byte identity form + the song: 60,979**, 4,045 under 65,024 |
-| the course budget | LZ4 **15,137** against the 90 s class's 18,825: under, with 3,688 to spare |
+| the part | ONE part, **58,459 bytes** with the art (RECB 4): map 23,056, **861 blocks** (801 before the art), **946 occluder records**, **126 masks** of 256, grid 10,804, props 4,311, the song 1,792. **The binding size, the 8-byte identity form + the song: 61,939**, 3,085 under 65,024 (60,979 before the art) |
+| the course budget | LZ4 **15,920** with the art (15,137 before it) against the 90 s class's 18,825: under, with 2,905 to spare |
 | the occluder pass | at most 4 records in a block, 28,730 clocks (bound 50,050), 50 in a block row (bound 128); 61 `noocclude` rects, none idle, none on a cell the ball is at in play |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the compile refuses otherwise) |
-| visibility | **0 of 20 marks below** their share (the springs 75%, the tube's mouths 50%); **0 hidden stretches over 0.5 s** on the route audit AND on the two RECORDED runs (`bbcourse.visibility(c, demo=...)` over `BZDCANDY.BIN` and `BZDCANDY-LACE.BIN`) |
+| visibility | **0 of 20 marks below** their share (the springs 75%, the tube's mouths 50%); **0 hidden stretches over 0.5 s** on the route audit AND on the two RECORDED runs (`bbcourse.visibility(c, demo=...)` over `BZDCANDY.BIN` and `BZDCANDY-LACE.BIN`); re-run with the art: the same |
 | the route demo | **2,024 steps (37.06 s)**, rubber, COMPLETE, 0 falls, 0 returns, all 3 flags |
-| `--guide --log BZDCANDY.BIN --log BZDCANDY-LACE.BIN` | **passes** on the CGA and the Hercules: G1 (36.8 s; the lace 38.8 s), **G3 (5 flights on the route, 6 on the lace, 0 panned)**, G9, G10 (3 clocks, no two in one window), G11 (no clock touched), G12 (12.6 s CGA, 11.0 s Hercules; the lace 13.5 / 11.2) |
+| `--guide --log BZDCANDY.BIN --log BZDCANDY-LACE.BIN` | **passes** on the CGA and the Hercules: G1 (36.8 s; the lace 38.8 s), **G3 (5 flights on the route, 6 on the lace, 0 panned)**, G9, G10 (3 clocks, no two in one window), G11 (no clock touched), G12 (12.6 s CGA, 11.0 s Hercules; the lace 13.5 / 11.2); re-run with the art: every figure the same |
+| the ART step's selfcheck (`--selfcheck --jobs 2 --only art,courses,clockvis,clockrule,blocks,budget`, CANDY alone) | **64 ok**, 3 FAIL, all the one-course list's (the retired re-stamp's demos, TRIAL's clock controls twice; the three BAY and HEDGE name). The whole selfcheck and the camera checks were NOT re-run for the art: it moved no floor, prop, clock or way (the re-emitted course differs only in its `art` lines and their comment) |
 | `--selfcheck` with the course alone, `--jobs 2`, in `--only` batches (`path`, `pool`, `clockocc`, `clockdig` left out, COMMON.md) | **A** (KEEP's 24 + `water boost spike hump pipeover pipeunder reachpath`, 29 sections): **401 green**, 9 red; **B** (`riser nohide unocclude play physics determinism split splitphys palette props tables seeds grammar hopplan w4 w9 cache gap3 launch arch airsafe`, 21): **425 green**, 3 red; **C** (the picture's 13 sections again on the final occluders): **187 green**, 3 red. Every red names a course a one-course list has not got: an AUTHOR course, moving air, a lift, a pre-clock demo, TRIAL's and MOON's finish controls, the pathway's ROLL, MILL's two stops and its riser, a course needing a branch for the flag pass's red arm, and a course whose demo is the arrows' keys exactly. Item **3 V, the exit MOUTHS, was red on this course** (section 11) and is green now. A and B ran on the file before the jellies' fall zone went to 0, C after it |
 | `--camcheck --jobs 1` under the shared lock, on CANDY with the two courses its scenarios name (TMIL, BENCH): the lead said not to run the whole list | CANDY's rows, MEASURED: demo 37.06 s, autopilot 30.0 / 29.5 s; under the LATTICE **0 reversals** on either card (rows a second 14.7 CGA, 7.1 Hercules; two-row frames 8 / 4); one rate rise each run, `rT` at step 70 CGA / 59 Hercules (the drop tube); the footprint's worst margin 28 px across and 28 lines down on the CGA, 36 / 28 on the Hercules. The dither map at the 60-step tap names CANDY CGA at steps 240, 269, 828 and 1031 (4 of its taps; reported, not judged here). **The run then STOPPED** (a `min()` of nothing): its half-rate pass needs TRIAL, MILL, MOON, PEAK and PLAY, so the items after it were NOT run |
 | `measure.py` | section 3, every section run on this file |
@@ -349,6 +353,9 @@ python3 docs/plans/bonanza-courses/candy/sketch.py --bbc --force   # apps/bonanz
 python3 tools/bbcourse.py --strict -o DIR apps/bonanza/courses/candy.bbc    # alone: about 30 s; DIR/BZDCANDY.BIN is the route demo
 python3 docs/plans/bonanza-courses/candy/measure.py --lace DIR     # DIR/BZDCANDY-LACE.BIN, the lace's run
 python3 tools/bbcourse.py --guide apps/bonanza/courses/candy.bbc --log DIR/BZDCANDY.BIN --log DIR/BZDCANDY-LACE.BIN
+BB_CACHE=0 python3 docs/plans/bonanza-courses/candy/art.py --check --log DIR/BZDCANDY.BIN --log DIR/BZDCANDY-LACE.BIN   # the art: placed, guided, visibility
+BB_CACHE=0 python3 docs/plans/bonanza-courses/candy/art.py --price DIR2   # what each piece costs
+BB_CACHE=0 JOBS=2 CLOCKKIT_CACHE=SCRATCH python3 docs/plans/bonanza-courses/candy/clocks/sheet.py crystal gumb cndl   # the clock study
 python3 tools/bbmap.py apps/bonanza/courses/candy.bbc -o docs/plans/bonanza-courses/candy/map.png --log DIR/BZDCANDY.BIN --log DIR/BZDCANDY-LACE.BIN
 python3 docs/plans/bonanza-courses/candy/measure.py [--only SECTION,...]   # section 3
 ```
@@ -360,7 +367,14 @@ python3 docs/plans/bonanza-courses/candy/measure.py [--only SECTION,...]   # sec
 
 ## 17. The art
 
-(Not yet done: the art agent's, from section 9's brief. **Bytes left for it**: 3,688 of LZ4
-against the 18,825 budget (about 5,300 against 20 KB on disk); of the binding size's 4,045
-spare bytes (the 8-byte identity form plus the song, SPEC.md 141.30.4.1) about 1,500, keeping
-2,500 for the owner; 130 masks.)
+Five pieces of PAINT, all in through [candy/art.py](candy/art.py), which [candy/sketch.py](candy/sketch.py)
+imports for the `art` lines: two arrows on the spring bed pointing down the screen into the springs (hold
+DOWN), a red liquorice twist down the lace's middle lane, hundreds and thousands on the landing and the
+counter, icing drips under the cake tiers' front edges, and a glint on every jelly tile. Each is drawn to
+REPEAT with the floor's checker, so it costs the blocks it makes unique: **+60 blocks, +960 bytes of the
+binding size, 0 masks, +782 LZ4** for all five (the sprinkles 512 of it, the first to strike). The clock
+study (three concepts, [candy/CLOCKS.md](candy/CLOCKS.md)) picked a **GUMBALL MACHINE** whose globe empties
+down the course (+328 bytes, +2 masks); it ships when the lead lifts it into the tool, and the sketch names
+it by itself then. With both the binding size is about 62,267, 2,757 under 65,024; masks 126 (128 with the
+clock) of 256. The account, the pictures and what was left undone and why are
+[candy/ART.md](candy/ART.md).
