@@ -205,7 +205,7 @@ p.cut(17, 6, "left")
 p.cut(24, 6, "down")
 p.wall(18, 3, 19, 4, ZH + 2, col=HORN, note="a horn (REFINED: 2 units, not 5)")
 p.wall(23, 3, 24, 4, ZH + 2, col=HORN, note="a horn")
-p.cup(24, 5)
+p.cup(23, 5)   # REFINED: one in from the crown's edge (the selfcheck's w4 report reads the cup's four neighbours)
 p.exit("EXIT: the dragon's eye")
 
 if FLOAT:
@@ -220,7 +220,7 @@ p.route = [(43.5, 45.5), (42.6, 45.5), (42.4, 43.5), (39.5, 43.5), (38.5, 44.5),
            (24.5, 30.5), (22.5, 28.5), (21.5, 25.5), (22.5, 24.5), (23.6, 24.5), (23.6, 23.5), (22.5, 23.5),
            (21, 22), (21, 20.5), (21, 18), (20.5, 13.5), (19.5, 13.5), (20.5, 13.5),
            (20.5, 12), (21, 9.5), (20.5, 7.5), (21.5, 6),
-           (24.5, 5.5)]   # REFINED: the route shelters in the alcove (landing B holds no ball through a gust)
+           (23.5, 5.5)]   # REFINED: the route shelters in the alcove (landing B holds no ball through a gust)
 p.arcs |= {("main", i) for i in range(1, len(p.route))                      # the Hops: each gap, on the diagonal
            if p.route[i - 1][0] - p.route[i][0] == 2 and p.route[i - 1][1] - p.route[i][1] == 2}
 p.branches["SCALE"] = [(36.5, 43.5), (37.5, 41.5), (37, 38), (37, 31), (36.5, 28), (34.5, 27.6), (32.5, 28.3), (30.5, 27.6),
@@ -239,7 +239,7 @@ p.beat(25.5, 24, "The wingbeat", "The right wing beats on a timer. Roll onto its
 p.beat(21, 16, "The breath", "The nostrils blow a hard gusting headwind down the neck. Climb in the lulls and "
        "sit out each gust in an alcove behind a neck plate.", z=ZU + 1.5)
 p.beat(20.5, 7.5, "The jaws", "Two rows of teeth snap shut together across the mouth. Time the bite.", z=ZH)
-p.beat(24.5, 5.5, "The hoard", "The cup is the dragon's eye, off to one side under the horns: turn to it. The "
+p.beat(23.5, 5.5, "The hoard", "The cup is the dragon's eye, off to one side under the horns: turn to it. The "
        "other eye is the clock.", z=ZH)
 
 
