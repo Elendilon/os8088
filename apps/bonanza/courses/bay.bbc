@@ -1,10 +1,10 @@
 # BROADSIDE BAY (BAY; docs/plans/bonanza-courses/BAY.md): two ships, a harbour pool and a treasure island.  The
 # pool is a FLOOR for rubber and a TRAPDOOR for steel.  Rubber is fired ship to ship by the deck CANNON (or swims
-# the pool), takes the captain's KEY, walks the PLANK in a gusting crosswind and SPRINGS ashore: over the dune,
-# across the ROPE BRIDGE of cracked planks, X marks the spot (exit 0).  The secret: a steel pad in the galleon's
-# bow - a cannonball sinks through the pool, out by the arch at its bed, over the urchins to the sunken chest
-# (exit 1, hidden).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/bay/sketch.py --bbc
-# --force; in no build (no BZ_COURSES entry, no pathway pad).
+# the pool), takes the captain's KEY, walks the PLANK in a gusting crosswind and SPRINGS ashore: up the hill,
+# across the ROPE BRIDGE of cracked planks, X marks the spot (exit 0).  The secret: a steel pad by the key - a
+# cannonball sinks through the pool, out by the arches at its bed, over the urchins to the sunken chest (exit 1,
+# hidden).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/bay/sketch.py --bbc --force; in no
+# build (no BZ_COURSES entry, no pathway pad).
 course BAY "Broadside Bay"
 guide                     # a REAL course: held to the course guide's checkable rules
 width 104
@@ -36,6 +36,7 @@ floor rect  21  32  25  33  flat 2   # the pool's north rim: where a ball that s
 floor rect  23  31  25  32  flat 2   # Q
 floor rect  21  31  23  32  ramp x 21 23 4 2   # ...and its steps up to the galleon
 guard rect  21  31  25  32 side -y height 1.5
+guard rect  24  31  25  33 side +x height 1.5
 floor rect  21  37  22  38  flat 0   # the ledge that seals the pool's front (and shows its glass)
 floor rect  24  37  25  38  flat 0   # Q
 guard rect  21  36  22  37 side +y height 1.5
@@ -64,8 +65,7 @@ floor rect  23  19  24  21  flat 6   # I
 floor rect  15  19  16  21  flat 6   # I
 floor rect  19  13  21  17  ramp y 13 17 8 6   # up the palm hill
 floor rect  15  10  21  13  flat 8   # the HILL, 3 deep: the bridge leaves from its back row
-hole  half right tile 20 10          # a diagonal corner
-guard rect  15  10  20  11 side -y height 1.5
+guard rect  15  10  21  11 side -y height 1.5
 hole  half left tile 15 12          # a diagonal corner
 hole  half down tile 20 12          # a diagonal corner
 wall  rect  23  20  24  21  flat 8   # a palm stump on the beach's east point (the pen-in's palms: BAY.md 11)
@@ -129,16 +129,16 @@ goal tile 10 19 flat 6
 goal tile 10 21 flat 6
 prop spikes 20 40 26 42
 # the cells no ball is in (BAY.md section 10): the void no fall reaches
-noocclude rect 17 8 18 9
-noocclude rect 16 9 19 10
+noocclude rect 17 8 21 9
+noocclude rect 16 9 21 10
 noocclude rect 7 29 15 31
-noocclude rect 24 29 26 30
+noocclude rect 24 29 27 31
 noocclude rect 36 29 40 30
-noocclude rect 24 30 25 31
-noocclude rect 30 30 40 31
+noocclude rect 33 30 40 31
 noocclude rect 6 31 8 37
-noocclude rect 29 31 31 33
+noocclude rect 25 31 31 32
 noocclude rect 38 31 40 32
+noocclude rect 28 32 31 33
 noocclude rect 38 32 41 33
 noocclude rect 7 37 9 38
 noocclude rect 25 48 26 49
@@ -146,9 +146,9 @@ noocclude rect 25 48 26 49
 goal  rect 10 20 11 21  flat 6
 goal  rect 22 47 24 49  flat 0.5 exit 1 hidden
 start 40 35
-checkpoint 19 30 ball rubber   # flag 1: the plank's first board
-checkpoint 14 10 ball rubber   # flag 2: the bridge's sound board
-checkpoint 22 39 ball steel   # flag 3 (steel): the seabed
+checkpoint 19 30 ball rubber   # flag 0: the plank's first board
+checkpoint 14 10 ball rubber   # flag 1: the bridge's sound board
+checkpoint 22 39 ball steel   # flag 2 (steel): the seabed
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 38 31  flat 4   # the minnow clock's tile
