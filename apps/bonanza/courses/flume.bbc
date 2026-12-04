@@ -170,9 +170,9 @@ checkpoint 16 34 ball rubber   # flag 3: the log jam
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 12 8  flat 21   # the tower clock's tile
-clock 12 8   # tower
-clock 4 26   # terrace
-clock 25 36   # dock
+clock 12 8 frame sawlog0   # tower
+clock 4 26 frame sawlog1   # terrace
+clock 25 36 frame sawlog2   # dock
 
 # the autopilot's route
 way 9 9

@@ -110,9 +110,9 @@ checkpoint 21 9 ball rubber   # flag 2: before the jaws
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 41 42  flat 5   # the tail clock's tile
-clock 41 42   # tail
-clock 19 26   # withers
-clock 17 5   # head
+clock 41 42 frame wake0   # tail
+clock 19 26 frame wake1   # withers
+clock 17 5 frame wake2   # head
 
 # the autopilot's route
 way 43 45
