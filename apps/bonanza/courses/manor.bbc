@@ -77,21 +77,15 @@ prop key 13 15 channel cross
 seesaw 14 16 15 20 along y pivot 8 rest + period 256 flat 32 seed 208
 seesaw 14 21 15 25 along y pivot 6 rest + period 256 flat 32
 prop crack 15 21
-prop crack 15 23
-prop crack 15 25
 prop crack 16 20
-prop crack 16 22
 prop crack 16 24
 prop crack 17 21
 prop crack 17 23
 prop crack 17 25
 prop crack 18 20
-prop crack 18 22
 prop crack 19 21
-prop crack 20 20
-prop crack 20 22
 prop bumper 18 21
-prop bumper 16 23
+prop bumper 17 24
 prop gate 23 20 channel plus along x art door
 prop plate 24 21 channel plus
 tube drop 19 24 21 24  out +x height 1
@@ -122,10 +116,11 @@ checkpoint 10 30 ball glass   # flag 2: the study, before the cobweb
 checkpoint 8 23 ball glass   # flag 3: the ridge's foot, where the ghost lands
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 29 28  flat 4   # the graveyard: the start and the crypt clock's tile
-clock 29 28   # graveyard: the start and the crypt
-clock 11 32   # study
-clock 9 11   # bell
+floor tile 28 27  flat 4   # the graveyard: the start, the hall and the crypt clock's tile
+clock 28 27   # graveyard: the start, the hall and the crypt
+floor tile 9 33  flat 9   # the the study, on a tile of its own in front of the bookcase clock's tile
+clock 9 33   # the study, on a tile of its own in front of the bookcase
+clock 13 14   # the stair's head, the gallery and the belfry
 
 # the autopilot's route
 way 31 24
@@ -135,7 +130,9 @@ way 25 21
 way 24 21
 way 24 20
 way 20 20
+way 20 22
 way 17 22
+way 15 22
 way 15 24
 way 14 25
 way 14 20
@@ -150,7 +147,7 @@ way 9 31
 way 10 31
 way 10 30
 way 10 26
-way 8 25
+way 11 25
 way 8 23
 way 8 14
 way 8 13
@@ -165,7 +162,9 @@ way 13 15 branch CRYPT
 way 14 15 branch CRYPT
 way 15 15 branch CRYPT
 way 17 19 branch CRYPT
-way 18 22 branch CRYPT
+way 20 19 branch CRYPT
+way 20 22 branch CRYPT
+way 19 22 branch CRYPT
 way 19 24 branch CRYPT
 way 21 24 branch CRYPT
 way 22 26 branch CRYPT
