@@ -60,7 +60,7 @@ backglass.
 |---|---|---|---|
 | P | **the plunger** | the start at the lane's foot, a clock beside it. A `teleport launch` one tile up fires the ball up the lane; four boosts in the lane carry it on, and the lane's top corner turns it left onto the arch band | the first thing a pinball does. The launch alone carries steel to (10, 30) in 1.16 s, and rubber, which bounces, comes down on the band itself after 4.6 s (MEASURED) |
 | A | **the arch band** | a floor across the head of the table at 6.5 units, under the gallery's lip | the way round the top, and on the rubber pass the place to wait for the drop targets |
-| T | **the top lanes** | three lanes, 1 diamond wide, half a unit below the band, between dividers. Left: the RING plate (the first LOCK light). Middle: an EXTRA BALL (`life once`). Right: an HOURGLASS | the top lanes of a real table. The ring plate is on the route; the other two are the branch's and the player's |
+| T | **the top lanes** | three lanes, 1 diamond wide, half a unit below the band, between dividers. Each lane's mouth is a half-unit SLOPE, one screen line deep, so a ball turns in off the band without leaving the ground. Left: the RING plate (the first LOCK light). Middle: an EXTRA BALL (`life once`). Right: an HOURGLASS | the top lanes of a real table. The ring plate is on the route; the other two are the branch's and the player's |
 | B | **the bumpers** | three bumpers in a triangle on the bumpers' tier (5.5), magnets on the two posts beside them | the bumpers' chaos. The magnets tug steel and leave rubber alone |
 | S | **the saucer** | a pit in the middle of the tier with a `teleport launch` in it: it kicks the ball out to the right onto a 2 x 2 diamond of SAND, beside the PLUS plate (the second LOCK light) | a saucer that kicks out. Every ball dropped in from above lands on the sand and comes to rest one tile from the plate, at every phase (MEASURED) |
 | R | **the right inlane** | down from the plate past FLAG 0 (steel) to the right flipper's head | the flag stands before the drain |
@@ -70,7 +70,7 @@ backglass.
 | M | **the ramp** | two 1-unit flights up the table's left side (4.5 to 5.5 to 6.5), three boosts on it, a clock at its foot | the ramp. The boosts are what carry steel up it |
 | L | **the LOCK** | at the ramp's top: a `teleport keep` into the TROUGH beside the plunger lane, a step 1 unit up that steel can never roll into. The trough holds the `pad rubber` and FLAG 1 (rubber) | multiball: the lock swallows the steel ball and serves a rubber one. The flag is on the trough, where steel never goes, because a flag respawns with ITS ball and not with the ball that touched it |
 | 2 | **the second ball** | rubber drops from the trough into the plunger lane and is fired again | the second pass is short: plunger, arch band, jackpot |
-| J | **the JACKPOT** | the gallery, 1 unit above the band, behind a kerb with ONE gap in front of the CUP. Three POP-UP SPIKES (the drop targets, period 64, up 32) on the band below the gap. Two bumpers as the gallery's lamps | the finale. Rubber reaches it with a Hop and its "and again" (1.16 units), and only when the targets are down. Steel's Hop reaches 0.30 units, so it never gets in |
+| J | **the JACKPOT** | the gallery, 1 unit above the band, behind a kerb with ONE gap in front of the CUP. The gap is a NOTCH: one whole cell at the band's height, cut into the kerb. Three POP-UP SPIKES (the drop targets, period 64, up 32) on the band below it. Two bumpers as the gallery's lamps | the finale. Rubber Hops over the targets with its "and again" and bounces off the notch's floor up into the gallery. A Hop alone never gets there, and steel never does: its Hop reaches 0.30 units (MEASURED, section 3) |
 
 ### The table, in order
 
@@ -83,7 +83,7 @@ backglass.
 | 5 | crosses the two flippers on the level | is in the left inlane; both gates are open |
 | 6 | rides the spinner and the ramp to the lock | is a rubber ball in the trough |
 | 7 | fires the plunger again | is on the band under the gallery |
-| 8 | waits for the drop targets and Hops twice | is in the cup |
+| 8 | waits by the drop targets, then Hops with "and again" as it reaches them | bounces off the notch into the cup |
 | (b) | at 7, goes down the MIDDLE top lane first | has an extra ball, and goes back up to the gap |
 
 ## 2. Flags, clocks and the camera
@@ -129,14 +129,15 @@ these runs do not.
 | `magnets` | the magna-save: a ball at rest on the right flipper's head, at (5, 49) and (4, 50), one arrow towards the drain held 1.5 s, from 8 phases with 3 arrows: **steel is held 32 times of 48** and falls 16; **rubber is held 9 times of 48** and falls 39 |
 | `ramp` | from the ring gate's tile with both lights lit, the arrows up the spinner, the ramp and the lock: steel is a RUBBER ball in the trough at (13, 43) after **11.1 s**. With the ring light alone, steel stays at the shut plus gate at (-6, 46) |
 | `lock` | from rest two tiles before it: in the tube **2.15 s** (steel and rubber alike); out at (14, 42), the trough; 2 s later at rest at (13, 43) as RUBBER, flag 1 touched. The tube is drawn (section 10, visibility) |
-| `gap` | from rest on the band, the arrows up through the gap and a Hop pressed as the ball's centre crosses a line, from 16 phases of the targets' 64: **steel never reaches the cup** (never popped either: it rolls to the kerb and stays). **Rubber with a single Hop never reaches it.** Rubber with the Hop and its "and again", setting off from (0, 22) and Hopping at line 16.5, reaches it from 5 phases of 16 (60 - 12 of 64: the targets down). Each other line or start is popped or falls back short. This is the finale's demand: the targets down, the Hop late, and "and again" |
-| `held` | every arrow held 8 s from rest on every one of the **223** whole floor tiles, as steel and as rubber with both lights lit, from phases 0 and 64 (**7,136** runs): **1,294 falls**, and every one of them was last on the ground in the drain's rows (the slingshot tier's lower edge at s 45 - 47, the flippers and the post at s 47 - 54) or on the drop targets (rubber at (0, 16) and (+-1, 15), popped). **Not one fall anywhere else on the table**: no arrow held in the plunger lane, on the arch, the lanes, the bumpers' tier, the ramp or in the gallery drops a ball. That is a pinball table: everything drains to the flippers |
+| `gap` | **the drop targets**: from rest on the band at (0, 18), the arrows up into the notch, from 32 phases of the targets' 64: steel gets into the notch from all 32 and is never popped (steel rolls over spikes), and then cannot climb on; rubber gets in from 7 (phases 48 - 60) and is popped from 25. From rest in the middle top lane at (0, 22): rubber gets in from 7 (34 - 46), popped 25. Steel cannot climb out of the lane up its mouth's slope from rest, and needs a run-up (NO TRAP passes). **The cup**: from rest at (0, 18), the arrows up and a Hop pressed as the ball's centre crosses a screen line, from 32 phases: **steel never reaches the cup**. **Rubber with a Hop alone never does.** Rubber with the Hop and its "and again" (pressed 2, 6 or 12 steps later, all three alike) does, from **11 of 32 phases** (58 - 14 of 64) Hopping at line 16.5 and 10 at line 16.0, and from none at 17.0 or 17.5. It Hops over the targets, comes down on the notch, and rubber's bounce off the notch carries it up into the gallery (in the route demo: 1.75 units up, to 8.25) |
+| `held` | every arrow held 8 s from rest on every one of the **224** whole floor tiles, as steel and as rubber with both lights lit, from phases 0 and 64 (**7,168** runs): **1,322 falls**. Every one fell from the drain's rows (s 45 - 55: the slingshot tier's lower edge, the flippers, the post) or from the drop targets (rubber, at (0, 16) and (+-1, 15)). **Not one fall anywhere else on the table**: no arrow held in the plunger lane, on the arch, the lanes, the bumpers' tier, the ramp or in the gallery drops a ball. That is a pinball table: everything drains to the flippers |
 | `exits` | see section 10: the route demo and the branch BONUS's run |
 
 **What the measurements changed.** Nothing in the course moved because of this table: each
 section confirmed what the refined course was built to do (section 11 is what the route runs
 changed while it was being built). The measurements turned three of the prototype's guesses
-into answers. The finale needs the "and again", not a plain Hop. Steel needs timing on the
+into answers. The finale needs the "and again", not a plain Hop, and it is rubber's BOUNCE off
+the notch that lifts it into the gallery. Steel needs timing on the
 flippers and rubber hardly does. The magnets save steel two times in three and rubber one time
 in five. Section 13 puts each of these to the owner as a question, with the one number that
 would change it.
@@ -155,14 +156,14 @@ would change it.
 
 | element | what the player sees | the answers (MEASURED, section 3) |
 |---|---|---|
-| the flippers | two plates tilting towards a post over the drain, half a period apart; a magnet at each head | (1) cross when the plate you are on is level (52 of each 64 steps); (2) if steel slips, hold away from the drain: the magnet holds steel 2 times in 3; (3) a fall is back on flag 0, one tile above |
-| the drop targets | three spikes across the band under the gallery's one gap, up half the time | wait while they are up; Hop late with "and again" as they drop. Rubber only (steel cannot climb the step at all) |
+| the flippers | two plates tilting towards a post over the drain, half a period apart; a magnet at each head | (1) cross when the plate you are on is level (52 of each 64 steps); (2) if steel slips, hold away from the drain: the magnet holds steel 2 times in 3; (3) a fall puts the ball back on flag 0, three tiles up the inlane |
+| the drop targets | three spikes across the band under the gallery's one gap, up half the time | wait on the band below them; set off and Hop with "and again" as the ball reaches them. Rubber bounces off the notch into the gallery. Rubber only: steel cannot climb the step at all |
 | the gates | the ring and plus gates across the left inlane, the same glyphs on the two plates up the table | roll over both plates. The route passes both on its way, and the saucer drops you beside the second |
 
 ## 6. The place on the curve (CD2)
 
 MEDIUM, as protos/ORDER has it. No one element is hard: the flippers are wide and slow, the
-magnets save steel, and the gap's window is half the targets' period. What it asks for first
+magnets save steel, and the jackpot's window is about a third of the targets' period. What it asks for first
 is a long plan, played through a ball swap: one pass of the table to light the lock, and a
 second ball that can do what the first could not.
 
@@ -260,6 +261,8 @@ notice:*
 | **the flippers** | period 256, level 16 steps of each half, both resting `+`, pivot 4; no way on them | period 128, level 52, the left resting `-` with seed 32 (half a period apart), pivot 5, level with the post; ways on the right flipper's head, on the post and on the left flipper's head | the planner stalled at the flippers while the ways skipped the see-saw cells. A level window of 16 in 128 left almost nothing to cross on |
 | **the drop targets** | four popspikes in a row, period 128, seeds 0 - 48 (a wave) | three popspikes, period 64, up 32, all in phase, on the band under the ONE gap in the gallery's kerb (in front of the cup) | the gallery got a kerb with one gap; the targets guard only that gap, and they are down half the time |
 | **the ramp's clock** | in the ramp's LEFT rail, at (-12, 36) | in its RIGHT rail, at (-8, 36) | `--guide` refused G11: the boost at the ramp's foot (face -x) pushes the ball towards the left rail, and the route demo's footprint met the clock's cell on 5 steps. On the right rail no run touches it (MEASURED) |
+| **the top lanes' mouths** | a half-unit step down from the band into each lane | a half-unit SLOPE one screen line deep (`ramp s` over the lower half of the band's last row of cells) | `--guide` refused G3 on the Hercules: the route demo's ball was in the air for 8 frames dropping into the left lane while the camera panned 4 columns. Levelling the lanes with the band cured G3, but then steel left at flag 0 with no light lit could not climb back to the ring (the tier to the lanes became a whole unit), and `--strict`'s NO TRAP refused it. The slope keeps every step between the flippers and the band at half a unit, and the ball never leaves the ground at the mouth |
+| **the gap in the lip** | a split cell (half band, half gallery) | a whole NOTCH cell at the band's height | the route search crashed in `_plan_stands` on the BONUS branch: it chose the split cell before the drop targets as a place to stand (`bbcourse.py` line 29897 accepts any cell in `c.tiles`, and a `Split` has no `z0` for `_way_point`). A tool bug, worked round in the sketch; reported in the refine report |
 | **the route demo** | not measured here on the prototype | **COMPLETE in 56.4 s** | the above |
 | **heights** | (not checked here on the prototype) | the cabinet's right side, the lock housing and the left rail one unit proud of the floors beside them; the start clock's own tile half a unit down | `--strict` refuses "wall not above any floor beside it", and these four were what it named as the refined layout went in |
 

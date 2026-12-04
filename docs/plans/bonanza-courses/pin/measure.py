@@ -3,7 +3,7 @@
 and its camera; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: hop launch arch saucer flippers magnets spinner ramp lock gap held soft exits
+        sections: hop launch saucer flippers magnets ramp lock gap held exits
     python3 measure.py [COURSE.bbc] --bonus DIR
         DIR/BZDPIN-BONUS.BIN: the branch BONUS's run (rubber takes the extra ball) as a demo log, for
         `bbcourse.py --guide --log`
@@ -275,9 +275,10 @@ def m_ramp(L):
 
 
 def m_gap(L):
-    """the JACKPOT: (1) the drop targets: from rest on the band below the gap, at each phase of the targets, the
-    arrows up into the NOTCH (the gap in the lip, a whole cell at the band's height); (2) the step: from rest in
-    the notch, the arrows up and a Hop (with and without its "and again") pressed after a delay"""
+    """the JACKPOT: (1) the drop targets: from rest on the band (and in the middle top lane) below the gap, at
+    each phase of the targets, the arrows up into the NOTCH (the gap in the lip, a whole cell at the band's
+    height); (2) the cup: from rest on the band, the arrows up through the gap and a Hop pressed as the ball's
+    centre crosses a screen line, alone or with its "and again" N steps later"""
     c = L.c
     per = L.spikes[0]["smask"] + 1
     notch = C(0, 14)
@@ -293,19 +294,26 @@ def m_gap(L):
             print("THE DROP TARGETS, %s from rest at (0, %d), the arrows up into the notch, %d phases of %d: in it "
                   "from %d (%s), popped %d" % (MATN[mat], start, per // 2, per, len(ok), spans(ok, per), pop))
     for mat in (STEEL, RUBBER):
-        for again in (0, 1):
+        for again in (None, 2, 6, 12):
             line = []
-            for wait in (0, 4, 8, 16):
-                ok = 0
-                for d in range(0, per, 8):
-                    p = ball(c, *notch, mat=mat, n=d)
-                    r, i = follow(L, p, [C(0, 12), C(0, 10)], 300,
-                                  hop=lambda p, i: wait <= i < wait + 2 or (again and wait + 10 <= i < wait + 30
-                                                                            and p.air))
-                    ok += r == "GOAL"
-                line.append("Hop at step %d: %d of %d" % (wait, ok, per // 8))
-            print("THE STEP, %s from rest in the notch, the arrows up and a Hop%s: %s" % (
-                MATN[mat], " and again" if again else "", "; ".join(line)))
+            for trig in (17.5, 17.0, 16.5, 16.0):
+                ok = []
+                for d in range(0, per, 2):
+                    p = ball(c, *C(0, 18), mat=mat, n=d)
+                    st = {"t": None}
+
+                    def hop(p, i, st=st, trig=trig, again=again):
+                        if st["t"] is None and (p.gx + p.gy) / 4096.0 - SO <= trig + 1:
+                            st["t"] = i
+                        t = st["t"]
+                        return t is not None and (i - t < 1 or (again is not None and i - t == again))
+                    r, i = follow(L, p, [C(0, 16), notch, C(0, 12), C(0, 10)], 400, hop=hop)
+                    if r == "GOAL":
+                        ok.append(d)
+                line.append("line %.1f: %d (%s)" % (trig, len(ok), spans(ok, per)))
+            print("THE JACKPOT, %s from rest at (0, 18), the arrows up, a Hop as it crosses a line%s, %d phases of "
+                  "%d: in the cup from %s" % (MATN[mat], "" if again is None else " and again %d steps later" % again,
+                                             per // 2, per, "; ".join(line)))
 
 def m_lock(L):
     """the LOCK: each ball onto the lock's pad; how long it is in the tube, where it comes out, as what"""
@@ -352,8 +360,7 @@ def _held(a):
             last = [k]
 
             def keys(p, i, key=key):
-                if not p.air:
-                    last[0] = cell(p)
+                last[0] = cell(p)                   # (where it was the step before the fall)
                 return key
             r, _i = run(p, keys, 440)
             out.append((key, r, last[0], cell(p)))
@@ -364,7 +371,7 @@ def m_held(L):
     """every arrow from rest on every whole tile, as steel and as rubber (the lights lit), from 4 phases"""
     phases = (0, 64)
     jobs = [(L.path, k, mat, CH["ring"] | CH["plus"], phases) for k in L.stand for mat in (STEEL, RUBBER)]
-    with multiprocessing.Pool(2) as pool:
+    with multiprocessing.Pool(int(os.environ.get("PIN_JOBS", "2"))) as pool:
         res = pool.map(_held, jobs, chunksize=4)
     off, n = collections.Counter(), 0
     for k, mat, out in res:
@@ -373,7 +380,7 @@ def m_held(L):
             if r == "FELL":
                 off[(MATN[mat], scr(last))] += 1
     print("EVERY ARROW FROM REST ON EVERY WHOLE TILE: %d tiles, 8 keys held 8 s from 2 phases (0, 64), steel and rubber "
-          "(%d runs); falls by the last tile on the ground (sketch a, s): %d" % (len(L.stand), n, sum(off.values())))
+          "(%d runs); falls by the tile it fell from (sketch a, s): %d" % (len(L.stand), n, sum(off.values())))
     for (m, t), v in sorted(off.items(), key=lambda kv: -kv[1]):
         print("   %-6s %-10s %d" % (m, t, v))
 
