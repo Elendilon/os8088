@@ -105,17 +105,20 @@ p.guard(22, 7, 32, 8, sides=["-y"])
 p.guard(31, 7, 32, 11, sides=["+x"])
 p.guard(22, 8, LX, 9, sides=["+y"])
 p.guard(LX, 9, LX + 1, 11, sides=["-x"])
+# (no rail on the landing's open edge (30, 10) - (31, 10): one there moved the demo's search and its trampoline
+#  climb then panned the Hercules camera in the air, G3; a ball that rolls off there falls back to flag 0)
 p.guard(22, 8, 23, 9, sides=["-x"])
 # 4. THE TEETERBOARD: a weight see-saw between two stages ------------------------------------------------------
 p.seesaw(20, 7, 22, 8, "x", ZT + 0.5, rest="+")
 p.floor("H", 17, 7, 20, 8, ZT, "its neck: the teeterboard lands here")
 p.guard(17, 7, 20, 8, sides=["-y", "+y"])
 # 5. THE TIGHTROPE: the high platform, two pads, three ways over one gap -----------------------------------------
-p.floor("H", 8, 7, 17, 9, ZT, "the HIGH PLATFORM, 9 x 2: the three wires' mouths in a row")
+p.floor("H", 8, 7, 17, 8, ZT, "the HIGH PLATFORM, 9 x 2: the three wires' mouths in a row")
+p.floor("H", 8, 8, 16, 9, ZT, "...its front row")
+p.wall(16, 8, 17, 9, ZT + 0.5, note="a merlon on the front corner: a rail there hid the glass pad beside it")
 p.guard(8, 7, 17, 8, sides=["-y"])
 p.guard(8, 7, 9, 9, sides=["-x"])
-p.guard(16, 8, 17, 9, sides=["+x"])
-for x0, x1 in ((9, LW), (LW + 1, 15)):         # (none on (16, 8): a rail there hides the glass pad)
+for x0, x1 in ((9, LW), (LW + 1, 15)):
     p.guard(x0, 8, x1, 9, sides=["+y"])
 p.flag(16, 7, name="flag 1: the high platform")
 p.pad("steel", 8, 7)

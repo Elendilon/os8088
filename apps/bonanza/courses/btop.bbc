@@ -47,10 +47,11 @@ guard rect  27   9  28  11 side -x
 guard rect  22   8  23   9 side -x
 floor rect  17   7  20   8  flat 7   # its neck: the teeterboard lands here
 guard rect  17   7  20   8 side -y +y
-floor rect   8   7  17   9  flat 7   # the HIGH PLATFORM, 9 x 2: the three wires' mouths in a row
+floor rect   8   7  17   8  flat 7   # the HIGH PLATFORM, 9 x 2: the three wires' mouths in a row
+floor rect   8   8  16   9  flat 7   # ...its front row
+wall  rect  16   8  17   9  flat 7.5   # a merlon on the front corner: a rail there hid the glass pad beside it
 guard rect   8   7  17   8 side -y
 guard rect   8   7   9   9 side -x
-guard rect  16   8  17   9 side +x
 guard rect   9   8  11   9 side +y
 guard rect  12   8  15   9 side +y
 floor rect   8   9   9  19  flat 7   # the HIGH WIRE, 1 wide, 10 long
