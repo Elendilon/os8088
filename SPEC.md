@@ -288447,6 +288447,15 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   marks, the cymbal and the stars are paint. BTOP (it carried LITTLE HOP's
   `ball` until now): binding 63,972 with the crystal -> **63,964** (1,060
   under), masks 230 (`ball`) -> 224, LZ4 18,232 (`ball`) -> 18,358.
+- **HEDGEHOP GARDENS' `rose`** (`_clock_rose`; `hedge/CLOCKS.md`; palette 0
+  under `ground 1`, so the tool's black is that course's dark blue on the
+  CGA, its cyan green, its magenta red and its white yellow): a STANDARD
+  ROSE in the crystal's own silhouette - a clipped round head on a stem in a
+  terracotta pot - the digits on a yellow label across the head (no window).
+  The roses fall down the course: **`rose0`** (the gate) six round the
+  label; **`rose1`** (the knot) four; **`rose2`** (the pond) two; **`rose3`**
+  (the lawn) none. The fallen petals are paint on the tile. HEDGE: binding
+  64,520 -> **64,472** (552 under), masks 168 -> 167, LZ4 +119.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
