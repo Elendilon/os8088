@@ -1,34 +1,208 @@
-; PLACEHOLDER: Hollow Manor's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 23, "Hollow Manor": HOLLOW MANOR's own (SPEC.md 141.20)
+;
+; C HARMONIC MINOR at 117 BPM, straight: a 16th is one row of SEVEN sub-ticks,
+; a bar of 4/4 a pattern (rows 16, 112 sub-ticks, 2.05 s). ONE SCALE in every
+; part - C D Eb F G Ab B, the minor with its raised seventh - so the B natural
+; IS the scale, and so is the chord the whole song leans on: B D F Ab, the
+; DIMINISHED SEVENTH, which harmonic minor holds without an accidental. No
+; other course song is in harmonic minor (Moonlit Green is A minor with
+; passing G sharps; Castle Climb is D aeolian).
+;
+; The course is a haunted house you creep through: a graveyard, a hall whose
+; floor falls away, a stair that will not keep still, a bookcase that is a
+; door, then the ghost - the glass ball - over the cobweb, up the chimney and
+; along the ridge to ring the bell. So the tune TIPTOES and then floats. Its
+; motif is four steps up the C minor chord and a SIGH, the sixth leaning on
+; the fifth; and its answer creeps down onto the leading tone and stops there,
+; unresolved, like a foot held over a floorboard:
+;   g8 >c8 e-8 g8 a-4. g8 | f8 e-8 d8 c8 <b4 r4 |         (over Cm | G7)
+;
+; Intro (2 bars), the LYCH GATE: the harp bass alone (the speaker plays it:
+;    `spkbass`) - the creak, C G Ab G, and C G and up the diminished seventh
+;    into A.
+; A  (8 bars), the TIPTOE, music box: the motif, the creeping answer; the
+;    motif on F minor and a half close; again, and the answer runs up the
+;    diminished seventh instead of stopping, then home to C minor. Under it
+;    the harp walks in quarters and strikes the chord softly on every off-beat
+;    (the hush of feet); a kick on the bar and the hat.
+; B  (8 bars), the HAUNTED STAIR, glockenspiel: THREE-note figures running
+;    in 16ths across a four-beat bar, so the accent slips a step every beat -
+;    three see-saws a third of a swing apart - up Ab, F minor, the diminished
+;    seventh and G; then down Ab and the augmented Eb (Eb G B) and a run up
+;    and back over F minor and the diminished seventh. The pedal rocks a
+;    half bar each way; the hat only (the kick would eat a run's first 16th).
+; C  (8 bars), the GHOST, the organ: the motif again at HALF speed, held and
+;    floating, over the harp rolling the chords in 8ths; no beat. The second
+;    half climbs - the chimney - to a held D6 over G. A glockenspiel wisp on
+;    the last beat of every other bar (the chord channel).
+; D  (4 bars), the BELL: a peal on the glockenspiel, four strokes a bar
+;    falling (C6 G5 Eb5 C5; C6 Ab5 Eb5 C5; B5 Ab5 F5 D5; B5 G5 F5), over the
+;    organ's chords and the pedal, and a rest for the bass's G3 into A.
+; Intro, A B C D for ever: the loop is 28 bars, 3,136 sub-ticks, 57.4 s; one
+; pass with the intro 61.5 s.
+;
+; IN TUNE (checked on the tool's arithmetic, not heard; KEEP.md section 16's
+; rules):
+; - ONE scale in every part, as above. Its semitones are B - C, D - Eb and
+;   G - Ab; the Ab over a C minor chord (the sigh) is the motif's only held
+;   one, and it is a minor NINTH there (Ab5 over the harp's G4), never a second.
+; - only the bank's patches measured true: music box, glockenspiel, organ,
+;   harp, pedal. No pluckbass, bass, lute, stab, nothing with the chip's
+;   vibrato, no scoop and no arpeggio macro.
+; - THE SPEAKER: the lead is the tune; `spkbass` gives it the bass only where
+;   the lead rests (the intro, the last beat of A's second bar and of D), and
+;   every bass note it can reach there is C3 or above. The lead's range is
+;   G4 to F6.
+; - the drums the speaker blips are in the key: the KICK alone, D2 falling to
+;   B1, both notes of this scale; the hat is the chip's alone. No snare (its
+;   A), clap (E) or tom is written. The kick sits only on a bar's first beat,
+;   and never under B's runs.
 
 song hollowmanor "Hollow Manor"
-groove 5
+groove 7
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead musicbox
+voice bass harp
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the lych gate creaks, and up the diminished seventh ----------------------
+bass BI1 = v11 o3 c8 r8 g8 r8 a-8 r8 g8 r8 |
+bass BI2 = v11 o3 c8 r8 g8 r8 b8 >d8 f8 a-8 |
+drum DI  = v7 r4 h4 r4 h4 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- A: the tiptoe, on the music box --------------------------------------------------
+lead LA1 = v13 o4 g8 >c8 e-8 g8 a-4. g8 |
+lead LA2 = v13 o5 f8 e-8 d8 c8 <b4 r4 |
+lead LA3 = v13 o4 a-8 >c8 f8 a-8 g4. f8 |
+lead LA4 = v13 o5 e-8 d8 c8 <b8 g2 |
+lead LA6 = v13 o5 f8 e-8 d8 c8 <b8 >d8 f8 a-8 |
+lead LA7 = v13 o5 a-4. g8 f8 a-8 >c8 <a-8 |
+lead LA8 = v13 o5 e-8 d8 <b8 >d8 c2 |
+
+; the harp walks in quarters
+bass BA1 = v11 o3 c4 <g4 >e-4 <g4 |
+bass BA2 = v11 o2 g4 >d4 <b4 >g4 |
+bass BA3 = v11 o2 f4 >c4 <a-4 >c4 |
+bass BA4 = v11 o2 g4 >d4 <b4 >d4 |
+bass BA7 = v11 o2 a-4 >e-4 <f4 >c4 |
+bass BA8 = v11 o2 g4 b4 >c4 <g4 |
+
+; ...and strikes the chord on every off-beat, softly. Where the tune passes a
+; semitone from a chord note the chord leaves that note out: G7 is struck as
+; a bare G and F (the tune's Eb and C pass over it), F minor's second half a
+; bare C F and Ab's first a bare C Eb (the sighing G sits on both)
+chord KCM = v6 o4 r8 [c e- g]8 r8 [c e- g]8 r8 [c e- g]8 r8 [c e- g]8 |
+chord KG7 = v6 o3 r8 [g >f]8 r8 [g >f]8 r8 [g >f]8 r8 [g >f]8 |
+chord KGD = v6 o3 r8 [g >f]8 r8 [g >f]8 r8 [b >d f]8 r8 [b >d f]8 |
+chord KFM = v6 o4 r8 [c f a-]8 r8 [c f a-]8 r8 [c f]8 r8 [c f]8 |
+chord KG  = v6 o3 r8 [g b >d]8 r8 [g b >d]8 r8 [g b >d]8 r8 [g b >d]8 |
+chord KAF = v6 o4 r8 [c e-]8 r8 [c e-]8 r8 [c f a-]8 r8 [c f a-]8 |
+chord KGC = v6 o3 r8 [g b >d]8 r8 [g b >d]8 o4 r8 [c e- g]8 r8 [c e- g]8 |
+
+drum DA = v8 k8 h8 r8 h8 r8 h8 r8 h8 |
+
+; --- B: the haunted stair, on the glockenspiel: threes across four ---------------------
+lead LB1 = @glock v11 o5 l16 e- a- >c <e- a- >c <e- a- >c <e- a- >c e-8 c8 |
+lead LB2 = @glock v11 o5 l16 f a- >c <f a- >c <f a- >c <f a- >c f8 c8 |
+lead LB3 = @glock v11 o5 l16 d f a- d f a- d f a- d f a- b8 a-8 |
+lead LB4 = @glock v11 o5 l16 g >d <b g >d <b g >d <b g >d <b g4 |
+lead LB5 = @glock v11 o6 l16 c <a- e- >c <a- e- >c <a- e- >c <a- e- c8 e-8 |
+lead LB6 = @glock v11 o6 l16 e- <b g >e- <b g >e- <b g >e- <b g e-8 g8 |
+lead LB7 = @glock v11 o5 l16 f a- >c f c <a- f c d f a- b >d <b a- f |
+lead LB8 = @glock v11 o5 g8 b8 >d8 f8 e-8 d8 c8 <b8 |
+
+; the pedal rocks a half bar each way
+bass PAB = @pedal v11 o2 a-2 >e-2 |
+bass PFM = @pedal v11 o2 f2 >c2 |
+bass PBD = @pedal v11 o2 b2 >d2 |
+bass PG  = @pedal v11 o2 g2 >d2 |
+bass PAC = @pedal v11 o2 a-2 >c2 |
+bass PEA = @pedal v11 o2 e-2 g2 |
+bass PFD = @pedal v11 o2 f2 d2 |
+bass PG1 = @pedal v11 o2 g1 |
+
+chord CAB = v6 o4 [c e- a-]1 |
+chord CFM = v6 o4 [c f a-]1 |
+chord CBD = v6 o4 [d f a-]1 |
+chord CG  = v6 o3 [g b >d]1 |
+chord CEA = v6 o3 [e- g b]1 |
+chord CFD = v6 o4 [c f a-]2 [d f a-]2 |
+chord CG7 = v6 o3 [g >f]1 |
+
+drum DB = v7 r8 h8 r8 h8 r8 h8 r8 h8 |
+
+; --- C: the ghost, on the organ: the motif at half speed, and up the chimney -----------
+lead LC1 = @organ v12 o4 g4 >c4 e-2 |
+lead LC2 = @organ v12 o5 a-2. g4 |
+lead LC3 = @organ v12 o5 f4 e-4 d4 c4 |
+lead LC4 = @organ v12 o4 b1 |
+lead LC5 = @organ v12 o5 c4 e-4 g2 |
+lead LC6 = @organ v12 o5 b2. g4 |
+lead LC7 = @organ v12 o5 a-4 >c4 f4 e-8 d8 |
+lead LC8 = @organ v12 o6 d2 <b2 |
+
+; the harp rolls the bar's chord in 8ths
+bass RCM = v10 o2 c8 g8 >c8 e-8 g8 e-8 c8 <g8 |
+bass RAB = v10 o2 a-8 >e-8 a-8 >c8 e-8 c8 <a-8 e-8 |
+bass RFM = v10 o2 f8 >c8 f8 a-8 >c8 <a-8 f8 c8 |
+bass RG  = v10 o2 g8 >d8 g8 b8 >d8 <b8 g8 d8 |
+bass REA = v10 o2 e-8 b8 >e-8 g8 b8 g8 e-8 <b8 |
+bass RFD = v10 o2 f8 >c8 f8 a-8 <d8 a-8 >d8 f8 |
+
+; a wisp: one glockenspiel note on the bar's last beat
+chord WAB = @glock v6 o6 r2. [e-]4 |
+chord WG  = @glock v6 o6 r2. [d]4 |
+chord WEA = @glock v6 o5 r2. [b]4 |
+
+; --- D: the bell, a peal on the glockenspiel over the organ -----------------------------
+lead LD1 = @glock v12 o6 c4 <g4 e-4 c4 |
+lead LD2 = @glock v12 o6 c4 <a-4 e-4 c4 |
+lead LD3 = @glock v12 o5 b4 a-4 f4 d4 |
+lead LD4 = @glock v12 o5 b4 g4 f4 r4 |
+
+bass PC1 = @pedal v11 o2 c1 |
+bass PA1 = @pedal v11 o2 a-1 |
+bass PB1 = @pedal v11 o2 b1 |
+bass PGX = @pedal v11 o2 g2. >g4 |
+
+chord OCM = @organ v8 o4 [c e- g]1 |
+chord OAB = @organ v8 o4 [c e- a-]1 |
+chord OBD = @organ v8 o4 [d f a-]1 |
+chord OG7 = @organ v8 o3 [g b >f]1 |
+
+drum DD = v9 k4 r4 h4 r4 |
+
+order -   BI1 -   DI           ; 0: the lych gate creaks
+order -   BI2 -   DI           ;    and up the diminished seventh
+order LA1 BA1 KCM DA           ; 2: A, the tiptoe - the loop comes back here.  Cm
+order LA2 BA2 KG7 DA           ;    G7: down onto B, and stop
+order LA3 BA3 KFM DA           ;    Fm
+order LA4 BA4 KG  DA           ;    G: the half close
+order LA1 BA1 KCM DA           ;    Cm
+order LA6 BA4 KGD DA           ;    G7, up the diminished seventh
+order LA7 BA7 KAF DA           ;    Ab, Fm
+order LA8 BA8 KGC DA           ;    G, Cm
+order LB1 PAB CAB DB           ; 10: B, the haunted stair.  Ab
+order LB2 PFM CFM DB           ;    Fm
+order LB3 PBD CBD DB           ;    the diminished seventh
+order LB4 PG  CG  DB           ;    G
+order LB5 PAC CAB DB           ;    Ab, coming down
+order LB6 PEA CEA DB           ;    Eb augmented
+order LB7 PFD CFD DB           ;    Fm, the diminished seventh
+order LB8 PG1 CG7 DB           ;    G7
+order LC1 RCM -   -            ; 18: C, the ghost.  Cm
+order LC2 RAB WAB -            ;    Ab (the G is its major seventh)
+order LC3 RFM -   -            ;    Fm
+order LC4 RG  WG  -            ;    G: the leading tone held
+order LC5 RCM -   -            ;    Cm
+order LC6 REA WEA -            ;    Eb augmented
+order LC7 RFD -   -            ;    Fm, the diminished seventh
+order LC8 RG  WG  -            ;    G: up the chimney
+order LD1 PC1 OCM DD           ; 26: D, the bell.  Cm
+order LD2 PA1 OAB DD           ;    Ab
+order LD3 PB1 OBD DD           ;    the diminished seventh
+order LD4 PGX OG7 DD           ;    G7, and the bass's G into A
 loop 2
