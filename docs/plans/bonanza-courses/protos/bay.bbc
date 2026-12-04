@@ -1,5 +1,5 @@
 # PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): BAY, "Broadside Bay" - MEDIUM.
-# Fired ship to ship, round the galleon for her key, down the plank and onto the island - or go down with the cannonball to the sunken chest.
+# The harbour pool is a floor for rubber and a trapdoor for the cannonball: fire ship to ship, walk the plank, find the X - or sink to the sunken chest.
 # A DRAFT written by protos/bay.py: in no build, not `guide`, never run by the autopilot.
 course BAY "Broadside Bay"
 width 120
@@ -202,7 +202,8 @@ checkpoint 14 10 ball rubber   # flag 2
 checkpoint 22 38 ball steel   # flag 3 (steel)
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 33 43   # quay
+floor tile 34 40  flat 2   # the quay clock's tile
+clock 34 40   # quay
 clock 3 36   # galleon
 floor tile 12 17  flat 6   # the lagoon clock's tile
 clock 12 17   # lagoon

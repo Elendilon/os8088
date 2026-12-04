@@ -17,8 +17,8 @@ from protokit import Proto
 
 PALETTE = "2 ground 1"
 p = Proto("BAY", "Broadside Bay", "MEDIUM",
-          "Fired ship to ship, round the galleon for her key, down the plank and onto the island - "
-          "or go down with the cannonball to the sunken chest.",
+          "The harbour pool is a floor for rubber and a trapdoor for the cannonball: fire ship to ship, walk the "
+          "plank, find the X - or sink to the sunken chest.",
           ["rubber", "steel"], palette=PALETTE, medals=(60, 78))
 WOOD, SAND, STONE, SAIL, SEAB, PALM = ((205, 150, 95), (235, 215, 140), (160, 160, 175), (240, 240, 250),
                                        (90, 110, 160), (120, 200, 120))
@@ -203,7 +203,7 @@ for ry, rz in ((47, 1.5), (49, 2.25), (51, 3)):
 p.goal(22, 50, 24, 52, ZS + 1.5, exit=1, hidden=True)
 p.exit("EXIT 1: the sunken chest", hidden=True)
 
-p.clock(33, 43, ZQ, "quay")
+p.clock(34, 40, ZQ, "quay", own_tile=True)
 p.clock(3, 36, ZPP, "galleon")
 p.clock(12, 17, ZB, "lagoon", own_tile=True)
 p.clock(20, 53, ZS + 1.5, "wreck", own_tile=True)
@@ -230,9 +230,9 @@ p.beat(4.5, 33.5, "The captain's key", "Up the companionway and the last 3/4 ste
        "key, then back down the starboard steps. The key opens the gate in the rail.", z=ZPP + 1)
 p.beat(13.5, 31.5, "The crow's nest", "Off the route: a lift up the mainmast to a heart, where no jump "
        "reaches.", z=ZD + 7.5)
-p.beat(19.5, 28, "The plank", "One tile wide over open sea, in a crosswind that gusts: the blower's flag "
+p.beat(20.7, 27.6, "The plank", "One tile wide over open sea, in a crosswind that gusts: the blower's flag "
        "shows it. Wait for the lull and go. (The cannonball from the bow barely feels the wind: a second answer, "
-       "paid for at the rope bridge.)", z=ZD + 1.5)
+       "paid for at the rope bridge.)", z=ZD)
 p.beat(19.5, 22.6, "Spring ashore", "The spring at the plank's end throws the ball up the beach: sand, so it "
        "lands dead. Over the dune with some speed and up the palm hill.", z=ZB + 2.5)
 p.beat(11.5, 10.5, "The rope bridge", "Five rotten planks over the lagoon's mouth: each breaks half a second "
@@ -241,7 +241,7 @@ p.beat(8.5, 20, "X marks the spot", "Turn down the lookout hill's path into the 
        "is exit 0.", z=ZB + 1.5)
 p.beat(20.5, 36.5, "The cannonball (secret)", "A steel pad in the bow's corner, beside the gap in the rail the "
        "gun fired through. Roll off: steel SINKS through the pool the rubber ball floated on.", z=ZD + 1.2)
-p.beat(23, 44.5, "The seabed", "Out of the arch at the pool's bed and over the sea urchins: steel rides the "
+p.beat(24.6, 44.6, "The seabed", "Out of the arch at the pool's bed and over the sea urchins: steel rides the "
        "spikes, any other ball pops. Past the anchor, up the wreck's listing deck: the chest is exit 1.", z=ZS + 1)
 
 if __name__ == "__main__":
