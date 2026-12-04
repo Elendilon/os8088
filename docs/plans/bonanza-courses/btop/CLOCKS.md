@@ -1,5 +1,14 @@
 # THE BIG TOP: clock options (2026-12-04, for the owner to pick)
 
+**INSTALLED (2026-12-04, the clock integration pass).** `drum0` - `drum3` are in `tools/bbcourse.py`
+(`_clock_drum`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
+pixel and top compared), and `btop.bbc` names them in place of the interim `ball` (`sketch.py --bbc --force`).
+MEASURED on the course as written (`BB_CACHE=0`): ONE part, 56,799 bytes in RAM with the song (ART.md's
+"about 56,807"); the 8-byte form 62,733 + the song's 1,231 stored = **63,964, 1,060 under 65,024**; 940 blocks,
+**224** masks, 1,928 records, LZ4 **18,358** with the song (467 under 18,825); `--strict` clean; `--guide` with
+the route demo and both branch runs passes on both cards; visibility unchanged (below). The paragraphs below
+were written before the install.
+
 **THE PICK: `drum`, a circus BASS DRUM whose drumroll builds down the programme (`drum0` - `drum3`). NOT YET
 INSTALLED**, for the reason every course of this round gives: a clock's frame is code in `tools/bbcourse.py`
 (`_CLOCK_DRAW`, `CLOCK_STYLES`) and an art step may not change the tool. The frames are

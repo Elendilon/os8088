@@ -218,6 +218,18 @@ that pass then).
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `drum0` - `drum3` in place of the
+interim `ball`; btop/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **56,799** bytes in RAM (RECB 4, the
+song in); the **8-byte form 62,733 + the song's 1,231 stored = 63,964, 1,060 under 65,024** (the binding
+figure, SPEC.md 141.30.4.1; with the stock crystal 63,972); 940 blocks, **224** masks, 1,928 records; LZ4
+**18,358** (467 under 18,825); `--strict` rc 0, no warning; the route demo 2,416 steps (44.23 s), COMPLETE; the
+branch runs regenerated (`measure.py --runs`): STEEL 3,139 steps (57.1 s), LOW 2,441 (44.4 s), each the cup, 0
+falls; `--guide` over the three logs: G1 43.9 / 57.1 / 44.4 s, G3 4 / 7 / 7 flights 0 panned, G9, G10, G11 no
+clock touched, G12 10.4 / 14.1 / 10.5 s CGA and 5.7 / 6.1 / 5.1 s Hercules. Visibility: 0 of 31 marks below,
+the route 0 hidden stretches; the recorded runs' stretches in the ring of fire's lane are exactly those below
+(route demo 0.59 and 0.79 s, STEEL 3.13, 0.79 and 0.79 s, LOW 0.59 and 0.75 s) and the same with the stock
+crystal: the refine's, still open.
+
 | check | result |
 |---|---|
 | the compile, `--strict` (`bbcourse.py -o DIR --strict`) | no refusal and no warning |
