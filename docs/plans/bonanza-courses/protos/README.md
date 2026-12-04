@@ -114,3 +114,17 @@ Mine, on the idea rather than the drawing: **ALCH** (one machine, three outcomes
 floors), **PAGOD** (the same building as two courses) and **HEDGE** (the jump ladder as a place) are the four
 that are about something no shipped course is. **PIN** and **MANOR** are the two with the most character on
 the sheet. **REGAT** and **SPINE** have the furthest to go between the idea and what the engine gave them.
+
+## Playing the built courses: the test pathway (`BZPROTO`)
+
+The fourteen do not ship: the course list has room for ten more, not fourteen, and the chosen ones get the
+course builder's pass first. A knob build plays them instead, seven at a time (what a 360KB disk holds):
+
+    make BUILD=build/protomed  BZPROTO=med  bonanzadisk     # BAY BTOP PIN REGAT HEDGE CANDY RAIL
+    make BUILD=build/protohard BZPROTO=hard bonanzadisk     # CINDR MANOR TEMPL SPINE PAGOD ALCH FLUME
+
+The list is FIRST and DOWN (the baseline, and DOWN is the big part a list needs) and then the set's courses
+that exist so far, on a map `tools/bbprotomap.py` writes: a chain on the shipped map's own cells, one pad a
+course, every route its course's exit 0. EXPLORE rests on any pad, so a course in the middle is reached
+without finishing the ones before it. A second exit leads nowhere on this map. Every prototype pad wears
+the Bounce Trial icon until a course has one of its own. The default build is unchanged.
