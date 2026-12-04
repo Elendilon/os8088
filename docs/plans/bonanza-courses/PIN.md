@@ -103,7 +103,7 @@ backglass.
   | | cell | sheet (a, s) | where |
   |---|---|---|---|
   | start | (43, 29) | (14, 52) | its own tile at the plunger's foot |
-  | ramp | (22, 34) | (-12, 36) | its own tile at the ramp's foot |
+  | ramp | (24, 32) | (-8, 36) | its own tile in the ramp's RIGHT rail, at the ramp's foot |
   | gallery | (18, 10) | (8, 8) | in the gallery, beside the cup |
 
   `finish_clock_rule` and `finish_reach_rule` pass (section 10).
@@ -127,7 +127,7 @@ these runs do not.
 | `saucer` | from rest two tiles above it, the arrows into it, at 8 phases: in the tube **0.42 s**, for both balls. Steel comes down at (5, 35) and is at rest on the sand at (6, 36) five seconds later, 8 of 8. Rubber comes down at (6, 36) and is at rest at (7, 37), 8 of 8. Both are one tile from the plus plate |
 | `flippers` | from rest on flag 0, the arrows across the five way cells of the crossing, from each of 32 phases of 128 with no wait: **steel crosses from 6** (phases 80 and 88 - 104) in 8.1 - 9.2 s and falls from 20; **rubber crosses from 28** in 6.3 - 8.0 s (median 6.7) and falls from 4. Steel is heavy on a tilting plate: it has to set off at the right moment, which the planner does (the route demo crosses) |
 | `magnets` | the magna-save: a ball at rest on the right flipper's head, at (5, 49) and (4, 50), one arrow towards the drain held 1.5 s, from 8 phases with 3 arrows: **steel is held 32 times of 48** and falls 16; **rubber is held 9 times of 48** and falls 39 |
-| `ramp` | from the ring gate's tile with both lights lit, the arrows up the spinner, the ramp and the lock: steel is a RUBBER ball in the trough at (13, 43) after **11.2 s**. With the ring light alone, steel stays at the shut plus gate at (-6, 46) |
+| `ramp` | from the ring gate's tile with both lights lit, the arrows up the spinner, the ramp and the lock: steel is a RUBBER ball in the trough at (13, 43) after **11.1 s**. With the ring light alone, steel stays at the shut plus gate at (-6, 46) |
 | `lock` | from rest two tiles before it: in the tube **2.15 s** (steel and rubber alike); out at (14, 42), the trough; 2 s later at rest at (13, 43) as RUBBER, flag 1 touched. The tube is drawn (section 10, visibility) |
 | `gap` | from rest on the band, the arrows up through the gap and a Hop pressed as the ball's centre crosses a line, from 16 phases of the targets' 64: **steel never reaches the cup** (never popped either: it rolls to the kerb and stays). **Rubber with a single Hop never reaches it.** Rubber with the Hop and its "and again", setting off from (0, 22) and Hopping at line 16.5, reaches it from 5 phases of 16 (60 - 12 of 64: the targets down). Each other line or start is popped or falls back short. This is the finale's demand: the targets down, the Hop late, and "and again" |
 | `held` | every arrow held 8 s from rest on every one of the **223** whole floor tiles, as steel and as rubber with both lights lit, from phases 0 and 64 (**7,136** runs): **1,294 falls**, and every one of them was last on the ground in the drain's rows (the slingshot tier's lower edge at s 45 - 47, the flippers and the post at s 47 - 54) or on the drop targets (rubber at (0, 16) and (+-1, 15), popped). **Not one fall anywhere else on the table**: no arrow held in the plunger lane, on the arch, the lanes, the bumpers' tier, the ramp or in the gallery drops a ball. That is a pinball table: everything drains to the flippers |
@@ -259,6 +259,7 @@ notice:*
 | **the ramp** | two 2-unit flights (9.5 to 7.5 to 5.5), each over 4 s-lines | two 1-unit flights (4.5 to 5.5 to 6.5) over 2 s-lines each, flat between, the landing at the band's height (6.5); three boosts | steel stalled on the climb in the first route runs. A whole tier lower means the ramp no longer has to lift the ball above the band |
 | **the flippers** | period 256, level 16 steps of each half, both resting `+`, pivot 4; no way on them | period 128, level 52, the left resting `-` with seed 32 (half a period apart), pivot 5, level with the post; ways on the right flipper's head, on the post and on the left flipper's head | the planner stalled at the flippers while the ways skipped the see-saw cells. A level window of 16 in 128 left almost nothing to cross on |
 | **the drop targets** | four popspikes in a row, period 128, seeds 0 - 48 (a wave) | three popspikes, period 64, up 32, all in phase, on the band under the ONE gap in the gallery's kerb (in front of the cup) | the gallery got a kerb with one gap; the targets guard only that gap, and they are down half the time |
+| **the ramp's clock** | in the ramp's LEFT rail, at (-12, 36) | in its RIGHT rail, at (-8, 36) | `--guide` refused G11: the boost at the ramp's foot (face -x) pushes the ball towards the left rail, and the route demo's footprint met the clock's cell on 5 steps. On the right rail no run touches it (MEASURED) |
 | **the route demo** | not measured here on the prototype | **COMPLETE in 56.4 s** | the above |
 | **heights** | (not checked here on the prototype) | the cabinet's right side, the lock housing and the left rail one unit proud of the floors beside them; the start clock's own tile half a unit down | `--strict` refuses "wall not above any floor beside it", and these four were what it named as the refined layout went in |
 
@@ -268,7 +269,7 @@ notice:*
 |---|---|---|
 | R1 | split cells under the route on a screen-square layout | **closed**: every way on a whole cell, refused by the sketch otherwise; the compiler refuses a prop on a split cell |
 | R2 | the plunger and the saucer launches unmeasured | **measured** (section 3): the plunger lands steel in its lane and rubber on the band; the saucer lands every ball on its sand, 8 of 8 phases |
-| R3 | the boost chain | **measured** as part of `launch` and `ramp`: steel reaches the band in 6.7 s and the trough in 11.2 s |
+| R3 | the boost chain | **measured** as part of `launch` and `ramp`: steel reaches the band in 6.7 s and the trough in 11.1 s |
 | R4 | flipper timing | **measured**: steel needs timing (6 of 32 phases blind), rubber barely does (28 of 32) |
 | R5 | magnet strengths | **measured**: the right flipper's magnet holds steel 32 of 48, rubber 9 of 48 |
 | R6 | the drop targets and the gates do not show in a still picture | the route demo shows both moving; the gates are drawn shut and open by their art. Left to the owner's playtest (section 13) |
