@@ -242,6 +242,18 @@ The islet clock could be a buoy or a lantern. The crystal stands in until then.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass, second round: `cone0` - `cone2`;
+cindr/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **54,451** bytes in RAM (RECB 4, the song in); the
+**8-byte form 60,042 + the song's 1,355 stored = 61,397, 3,627 under 65,024** (the binding figure; 61,069 with
+the stock crystal); 930 blocks, **139** masks, 1,820 records; LZ4 **17,854** with the song (971 under 18,825);
+`--strict` rc 0, no warning; the route demo 1,906 steps (34.90 s), COMPLETE; STONE 2,045 steps (37.2 s) and SLOW
+2,228 steps (40.5 s), both reach the cup (`autopilot_run(c, branch)`, 0 falls). `--guide`, each log alone: the
+route demo G1 34.7 s, G3 4 flights 0 panned, G12 6.4 s CGA / 6.6 s Hercules; STONE G1 37.2 s, G3 5 flights 0
+panned, G12 7.9 s CGA / 7.4 s Hercules; G9, G10, G11 no clock touched; **SLOW is refused on the CGA's G3**
+(8 columns panned in the flight from frame 1,857), the known red below, unchanged by the clock. Visibility: 2 of
+17 marks below (the foot pads, below), 0 hidden stretches over 0.5 s on the route and all three recorded runs.
+The table below is the stock-clock record.
+
 | check | result |
 |---|---|
 | `bbcourse.py --strict -o build/cz cindr.bbc` | compiles, **0 warnings**, ONE part: 54,211 bytes in RAM (RECB 4, the song in, the art in; 54,035 before the art); 1,801 records, 142 masks, 916 blocks. With the cone clocks installed in-process: 1,820 records, 139 masks, 930 blocks |
