@@ -142,9 +142,9 @@ floor half right tile 18 24 flat 9
 floor half up tile 25 24 flat 9
 floor half right tile 19 25 flat 9
 floor half up tile 24 25 flat 9
-floor rect  25  37  30  42  flat 0   # the BEACH
-floor rect  17  37  25  39  flat 0   # the jungle path
-floor rect  17  35  18  37  ramp y 35 37 2 0   # the jungle stair, 1 wide
+floor rect  25  35  30  40  flat 0   # the BEACH
+floor rect  15  35  25  37  flat 0   # the path under the cliff
+floor rect  16  33  17  35  ramp y 33 35 2 0   # the stair cut into the cliff, 1 wide
 floor rect  32  18  33  21  ramp y 18 21 5 2   # the stair to terrace 2
 floor rect  32  17  33  18  flat 5   # its landing
 floor rect  17  29  20  30  ramp x 17 20 8 5   # the switchback's first stair
@@ -154,16 +154,38 @@ floor rect  27  19  28  20  flat 11   # its landing
 floor rect  25  23  27  25  flat 11   # the balcony: where the second thermal sets glass down
 guard rect  25  23  26  24 side -x -y
 floor rect  24  27  25  28  flat 11   # the wind's rock
-wall  rect  25  18  26  19  flat 13   # a crag
-wall  rect  24  17  25  18  flat 14.5   # a crag
-wall  rect  23  17  24  18  flat 13   # a crag
-wall  rect  22  17  23  18  flat 16   # a crag
-wall  rect  21  17  22  18  flat 14   # a crag
-wall  rect  20  17  21  18  flat 15.5   # a crag
-wall  rect  19  17  20  18  flat 13.5   # a crag
-wall  rect  18  18  19  19  flat 16.5   # a crag
-wall  rect  17  19  18  20  flat 14   # a crag
-floor rect  18  20  20  21  ramp x 18 20 11 9   # the causeway down
+wall  rect  15  24  16  25  flat 10   # a crag
+wall  rect  16  24  17  25  flat 12.5   # a crag
+wall  rect  16  23  17  24  flat 14   # a crag
+wall  rect  16  22  17  23  flat 13   # a crag
+wall  rect  16  21  17  22  flat 15.5   # a crag
+wall  rect  16  20  17  21  flat 14   # a crag
+wall  rect  16  19  17  20  flat 16.5   # a crag
+wall  rect  16  18  17  19  flat 15   # a crag
+wall  rect  17  17  18  18  flat 17.5   # a crag
+wall  rect  18  16  19  17  flat 16   # a crag
+wall  rect  19  16  20  17  flat 18.5   # a crag
+wall  rect  20  16  21  17  flat 15.5   # a crag
+wall  rect  21  16  22  17  flat 17   # a crag
+wall  rect  22  16  23  17  flat 14.5   # a crag
+wall  rect  23  16  24  17  flat 16   # a crag
+wall  rect  24  16  25  17  flat 13.5   # a crag
+wall  rect  25  16  26  17  flat 15   # a crag
+wall  rect  26  17  27  18  flat 13   # a crag
+wall  rect  27  18  28  19  flat 14   # a crag
+wall  rect  28  19  29  20  flat 11   # a crag
+wall  rect   9  27  10  28  flat 4.5   # a ridge
+wall  rect  10  27  11  28  flat 5.5   # a ridge
+wall  rect  11  27  12  28  flat 4   # a ridge
+wall  rect  32  16  33  17  flat 4.5   # a ridge
+wall  rect  33  16  34  17  flat 5.5   # a ridge
+wall  rect  34  16  35  17  flat 4   # a ridge
+wall  rect  12  26  13  27  flat 7.5   # a ridge
+wall  rect  13  26  14  27  flat 8.5   # a ridge
+wall  rect  14  26  15  27  flat 7   # a ridge
+wall  rect  29  16  30  17  flat 7.5   # a ridge
+wall  rect  30  16  31  17  flat 8.5   # a ridge
+floor rect  22  18  23  20  ramp y 18 20 11 9   # the causeway down
 wall  rect  32  26  33  27  flat 5.5   # the side vent
 floor rect  39  27  43  32  flat 0   # the ISLET
 hole  half up tile 39 27          # a diagonal corner
@@ -171,9 +193,9 @@ hole  half right tile 42 27          # a diagonal corner
 hole  half left tile 39 31          # a diagonal corner
 hole  half down tile 42 31          # a diagonal corner
 
-prop bumper 23 37
-prop bumper 21 38
-prop bumper 19 37
+prop bumper 23 35
+prop bumper 21 36
+prop bumper 19 35
 prop popspikes 20 32 period 128 on 72 seed 0
 prop popspikes 20 33 period 128 on 72 seed 0
 prop popspikes 20 34 period 128 on 72 seed 0
@@ -189,14 +211,17 @@ prop popspikes 34 24 period 128 on 72 seed 16
 prop popspikes 32 22 period 128 on 72 seed 64
 prop popspikes 33 22 period 128 on 72 seed 64
 prop popspikes 34 22 period 128 on 72 seed 64
-pad steel 30 20
-prop spikes 29 21 32 22
+pad steel 30 18
+prop spikes 29 19 32 20
+prop spikes 29 20 32 21
+prop spikes 29 21 30 22
+prop spikes 31 21 32 22
 prop spikes 29 22 32 23
-prop spikes 29 23 30 24
-prop spikes 31 23 32 24
-prop spikes 29 24 32 25
+prop spikes 29 23 32 24
+prop spikes 29 24 30 25
+prop spikes 31 24 32 25
 prop spikes 29 25 32 26
-prop life 30 23 once
+prop life 30 24 once
 pad rubber 29 27
 pad glass 23 29
 prop blower 22 29 face up region 21 29 22 30 strength 16 top 5 lift flag
@@ -212,10 +237,13 @@ prop crack 20 28
 prop blower 27 24 face up region 27 23 28 24 strength 16 top 5 lift flag
 pad rubber 25 25
 prop blower 24 27 face -y region 20 26 24 26 strength 10 gust 64 64 flag
-prop spikes 20 18 24 19
-prop spikes 19 19 25 20
-prop spikes 21 20 26 21
-prop spikes 18 21 20 22
+prop spikes 20 18 22 19
+prop spikes 23 18 24 19
+prop spikes 19 19 22 20
+prop spikes 23 19 25 20
+prop spikes 18 20 22 21
+prop spikes 23 20 26 21
+prop spikes 18 21 21 22
 prop spikes 23 21 26 22
 prop spikes 18 22 21 23
 prop spikes 23 22 26 23
@@ -226,26 +254,26 @@ teleport launch 21 21 23 23 to 33 26 out +x speed 384 128 768 height 2
 surface sand rect 39 28 42 30
 cup 40 31
 
-start 28 40
-checkpoint 17 34 ball rubber   # flag 0
+start 28 38
+checkpoint 16 32 ball rubber   # flag 0
 checkpoint 32 17 ball rubber   # flag 1
 checkpoint 27 29 ball rubber   # flag 2
 checkpoint 16 29 ball rubber   # flag 3
 checkpoint 24 26 ball rubber   # flag 4
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 29 37   # beach
-clock 29 16   # flank
-clock 17 23   # summit
+clock 29 35   # beach
+clock 32 14   # flank
+clock 15 25   # ledge
 clock 42 28   # islet
 
 # the autopilot's route
-way 28 40
-way 25 38
-way 17 38
-way 17 36
-way 17 34
-way 18 33
+way 28 38
+way 26 36
+way 16 36
+way 16 35
+way 16 32
+way 17 33
 way 26 33
 way 28 31
 way 30 30
@@ -255,8 +283,8 @@ way 33 23
 way 32 21
 way 32 17
 way 31 17
-way 30 19
-way 30 25
+way 30 18
+way 30 26
 way 29 27
 way 28 28
 way 27 29
@@ -276,16 +304,19 @@ way 24 26
 way 19 26
 way 18 25
 way 17 24
-way 17 20
-way 20 20
-way 20 21
+way 17 19
+way 18 18
+way 19 17
+way 22 17
+way 22 20
 way 21 21
 way 33 26
 way 40 28
 way 40 31
 # the STONE way: a branch (the tool's alone)
-way 30 19 branch STONE
-way 30 23 branch STONE
+way 30 18 branch STONE
+way 30 21 branch STONE
+way 30 24 branch STONE
 way 30 26 branch STONE
 # the SLOW way: a branch (the tool's alone)
 way 22 30 branch SLOW
