@@ -3,7 +3,9 @@
 and its camera; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: start graveyard hall stair gallery study cobweb chimney ridge cellar drops held soft exits
+        sections: start graveyard hall stair gallery study cobweb chimney ridge cellar drops held soft exits audit
+    python3 measure.py [COURSE.bbc] --only audit --log DIR/BZDMANOR.BIN --log DIR/BZDMANOR-CRYPT.BIN
+        the size that binds, the visibility audit on each recorded run and the camera's dither map on it alone
     python3 measure.py [COURSE.bbc] --crypt DIR
         DIR/BZDMANOR-CRYPT.BIN: the run to the CRYPT (exit 1) as a demo log, for `bbcourse.py --guide --log`
 
@@ -536,11 +538,45 @@ def SECTION_OF(t):
     return "chimney"
 
 
+LOGS = []                                   # --log FILE (repeatable): the recorded runs `audit` reads
+
+
+def m_audit(L):
+    """THE BINDING SIZE, THE VISIBILITY AUDIT ON THE RECORDED RUNS AND THE CAMERA (NOTE-1526, templ/measure.py's
+    form): the ONE part's 8-byte identity form without the song plus the song's stored bytes, under 65,024
+    (SPEC.md 141.30.4.1, 141.50.3); B.visibility on each --log; cam_dither on each --log alone, both cards"""
+    c = B.compile_course(open(L.path).read(), fname=L.path)
+    song = B._music()[1][B.course_song(c)]
+    f4, f8 = B.one_part_len(B._nosong(c.model), 4), B.one_part_len(B._nosong(c.model), 8)
+    print("SIZE: the part %d bytes (4-byte form, no song); the 8-byte identity form %d; the song %d stored; the form "
+          "that binds %d of %d, %d to spare; %d masks of 256; LZ4 %d" % (
+              f4, f8, len(song), f8 + len(song), B.PARTMAX, B.PARTMAX - f8 - len(song), len(c.masks),
+              sum(B.packed_len(x, "lz4") for x in (c.sstored or [c.stored]))))
+    if not LOGS:
+        print("AUDIT: the recorded runs need --log FILE (BZDMANOR.BIN from `bbcourse.py -o DIR`, and --crypt's)")
+        return
+    for lg in LOGS:
+        log = open(lg, "rb").read()
+        lines, _summary = B.visibility(c, demo=log)
+        print("VISIBILITY on %s:" % os.path.basename(lg))
+        for ln in lines:
+            if "route:" in ln or "demo:" in ln or "steps " in ln or "visibility" in ln:
+                print(ln)
+        for herc in (False, True):
+            res = B.cam_dither(c, herc, log=log, taps=(8, 15, 25))
+            rev = {t: [s for s in v if s[2] > s[3]] for t, v in res.items()}
+            print("  THE DITHER MAP on %s alone, %s: %s" % (os.path.basename(lg), "Hercules" if herc else "CGA",
+                  "; ".join("tap %d: %d of %d reverse%s" % (t, len(rev[t]), len(res[t]),
+                                                             (" %s" % rev[t][:3]) if rev[t] else "")
+                            for t in sorted(res))))
+        sys.stdout.flush()
+
+
 SECTIONS = collections.OrderedDict((("start", m_start), ("graveyard", m_graveyard), ("hall", m_hall),
                                     ("stair", m_stair), ("gallery", m_gallery), ("study", m_study),
                                     ("cobweb", m_cobweb), ("chimney", m_chimney), ("ridge", m_ridge),
                                     ("cellar", m_cellar), ("drops", m_drops), ("held", m_held), ("soft", m_soft),
-                                    ("exits", m_exits)))
+                                    ("exits", m_exits), ("audit", m_audit)))
 
 
 def crypt(path, out):
@@ -568,6 +604,9 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == "--only":
             only = sys.argv[i + 1].split(",")
+            args = [x for x in args if x != sys.argv[i + 1]]
+        elif a == "--log":
+            LOGS.append(sys.argv[i + 1])
             args = [x for x in args if x != sys.argv[i + 1]]
         elif a == "--crypt":
             args = [x for x in args if x != sys.argv[i + 1]]
