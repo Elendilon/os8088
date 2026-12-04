@@ -136,25 +136,35 @@ class Course:
 # ---- the tail ------------------------------------------------------------------------------------------------
 def m_lesson(L):
     c = L.c
-    X = S.LESSON_X
-    print("THE LESSON (the tail's last leg: the spine column x %d up the middle, a lane either side; period 256, up 96, "
-          "a tile every 32 steps)" % X)
-    for lane in (X - 1, X, X + 1):
+    X, Y = S.LESSON_X, S.LESSON_Y
+    print("THE LESSON (the tail runs -x: the spine row y %d up its middle, a lane either side; period 256, up 96, "
+          "a tile every 32 steps, rippling -x with the ball)" % Y)
+    for lane in (Y - 1, Y, Y + 1):
         def f(c, d, lane=lane):
-            p = ball(c, lane, S.LESSON_Y, n=d)
-            r, _i = run(p, MY, 400, stop=lambda p: cell(p)[1] <= S.LESSON_Y - 1 and not p.air)
+            p = ball(c, X, lane, n=d)
+            r, _i = run(p, MX, 400, stop=lambda p: cell(p)[0] <= X - 1 and not p.air)
             return r == "stop"
         _ok, txt = phases(c, 256, f, 4)
-        print("   from rest on (%d, %d), the pair -y to y %d: %s" % (lane, S.LESSON_Y, S.LESSON_Y - 1, txt))
+        print("   from rest on (%d, %d), the pair -x to x %d: %s" % (X, lane, X - 1, txt))
+        def g(c, d, lane=lane):
+            p = ball(c, X, lane, n=d)
+            r, _i = run(p, MX, 600, stop=lambda p: cell(p)[0] <= 39 and not p.air)
+            return r == "stop"
+        _ok, txt = phases(c, 256, g, 4)
+        print("   from rest on (%d, %d), the pair -x down the whole row to x 39: %s" % (X, lane, txt))
 
 
 def m_slalom(L):
     c = L.c
-    X, Y = S.LESSON_X, S.LESSON_Y - 1
-    print("THE CROSSING (the tail plate at (%d, %d) shuts the right lane: the column x %d is crossed once)" % (X + 1, Y - 1, X))
-    for start, key, stop, what in (((X + 1, Y), MY, lambda p: cell(p)[1] <= Y - 2 and not p.air, "(%d, %d) -y: the right lane, into the plate" % (X + 1, Y)),
-                                   ((X + 1, Y), MX, lambda p: cell(p)[0] <= X - 1 and not p.air, "(%d, %d) -x across the spine column" % (X + 1, Y)),
-                                   ((X - 1, Y), MY, lambda p: cell(p)[1] <= Y - 3 and not p.air, "(%d, %d) -y up the left lane" % (X - 1, Y))):
+    X, Y = S.LESSON_X, S.LESSON_Y
+    print("THE CROSSING (the tail plate at (41 - 42, 45 - 46) shuts the near lane y 45: the spine row y %d is crossed "
+          "once)" % Y)
+    for start, key, stop, what in (((X, Y + 1), MX, lambda p: cell(p)[0] <= 40 and not p.air,
+                                    "(%d, %d) -x: the near lane, into the plate" % (X, Y + 1)),
+                                   ((X, Y + 1), MY, lambda p: cell(p)[1] <= Y - 1 and not p.air,
+                                    "(%d, %d) -y across the spine row" % (X, Y + 1)),
+                                   ((X, Y - 1), MX, lambda p: cell(p)[0] <= 39 and not p.air,
+                                    "(%d, %d) -x down the far lane" % (X, Y - 1))):
         def f(c, d, start=start, key=key, stop=stop):
             p = ball(c, *start, n=d)
             r, _i = run(p, key, 400, stop=stop)
@@ -164,123 +174,175 @@ def m_slalom(L):
 
 
 # ---- the back ------------------------------------------------------------------------------------------------
+# The back runs on the DIAGONAL: U alone moves the ball -x and -y at once, straight up the screen.  Along it, a
+# cell's place is x + y; vertebra i is the 3 x 3 square round S.VC[i], its hip-end corner (cx + 1, cy + 1), its
+# spines the anti-diagonal through (cx, cy), its head-end corner (cx - 1, cy - 1), and the next landing (cx - 3, cy - 3)
+D = K_U
+NAMES[D] = "U"
+
+
+def ssum(p):
+    return (p.gx + p.gy) / 4096.0
+
+
+def landing(i):
+    cx, cy = S.VC[i]
+    return (cx - 3, cy - 3)
+
+
 def m_spines(L):
     c = L.c
-    print("THE BACK'S SPINES, one at a time (rubber at rest on a vertebra's HIP-end bare tile "
-          "(vx + 2, %d), the pair -x until it is on the far bare tile (vx, %d); period %d, up %d)" % (
-              S.BACK_Y, S.BACK_Y, S.BACK_PER, S.BACK_ON))
-    for i, vx in enumerate(S.VX):
-        def f(c, d, vx=vx):
-            p = ball(c, vx + 2, S.BACK_Y, n=d)
-            r, _i = run(p, MX, 200, stop=lambda p: fx(p) < vx + 0.6)
+    print("THE BACK'S SPINES, one vertebra at a time (rubber at rest on its HIP-end corner (cx + 1, cy + 1), U held "
+          "until it is on the head-end corner (cx - 1, cy - 1); period %d, up %d, a diagonal cell every %d steps)" % (
+              S.BACK_PER, S.BACK_ON, S.BACK_STEP))
+    for i, (cx, cy) in enumerate(S.VC):
+        def f(c, d, cx=cx, cy=cy):
+            p = ball(c, cx + 1, cy + 1, n=d)
+            r, _i = run(p, D, 200, stop=lambda p: ssum(p) < cx + cy - 0.8 and not p.air)
             return r == "stop"
         _ok, txt = phases(c, S.BACK_PER, f, 2)
-        print("   vertebra %d (x %d - %d): %s" % (i + 1, vx, vx + 2, txt))
+        print("   vertebra %d (centre %s): %s" % (i + 1, (cx, cy), txt))
 
 
 def m_gaps(L):
     c = L.c
-    print("THE GAPS between the vertebrae (one tile of void): from rest on (vx, %d), the pair -x held, a Hop "
-          "TAPPED on step k (or HELD from it, or none): onto the next vertebra's bare tile (vx - 2) on the ground" % S.BACK_Y)
+    print("THE GAPS between the vertebrae (the void cell on the diagonal, and the two beside it): from rest on the "
+          "head-end corner (cx - 1, cy - 1), U held, a Hop TAPPED on step k (or HELD from it, or none): onto the "
+          "next landing (cx - 3, cy - 3) on the ground")
     for mat in (RUBBER, STEEL):
-        for i, vx in enumerate(S.VX):
-            land = vx - 2
+        for i, (cx, cy) in enumerate(S.VC):
+            lx, ly = landing(i)
+            done = lambda p, lx=lx, ly=ly: ssum(p) < lx + ly + 1.6 and not p.air
             res = {}
-            for name, mk in (("tap", lambda k: lambda p, s: MX | (H if s == k else 0)),
-                             ("held", lambda k: lambda p, s: MX | (H if s >= k else 0))):
+            for name, mk in (("tap", lambda k: lambda p, s: D | (H if s == k else 0)),
+                             ("held", lambda k: lambda p, s: D | (H if s >= k else 0))):
                 ok = []
                 for k in range(0, 60):
-                    p = ball(c, vx, S.BACK_Y, n=S.BACK_PER // 2, mat=mat)   # (a phase whose spines are down)
-                    r, _i = run(p, mk(k), 160, stop=lambda p: fx(p) < land + 1 and not p.air)
+                    p = ball(c, cx - 1, cy - 1, n=S.BACK_PER // 2, mat=mat)
+                    r, _i = run(p, mk(k), 160, stop=done)
                     if r == "stop":
                         ok.append(k)
                 res[name] = "%d of 60 (%s)" % (len(ok), spans(ok, 999)) if ok else "none"
-            p = ball(c, vx, S.BACK_Y, n=S.BACK_PER // 2, mat=mat)
-            r, _i = run(p, MX, 160, stop=lambda p: fx(p) < land + 1 and not p.air)
-            # a running start: from rest on the hip-end bare tile (vx + 2) as its spine sinks, the pair -x held, a
-            # Hop tapped as the ball passes vx + t: the window is the press steps that land
+            p = ball(c, cx - 1, cy - 1, n=S.BACK_PER // 2, mat=mat)
+            r, _i = run(p, D, 160, stop=done)
+            # a running start: from rest on the hip-end corner as the spine sinks, U held, a Hop tapped as the ball
+            # passes t of the way across the head-end corner cell (1 its near edge, 0 its far edge)
             presses = []
+            base = (cx - 1) + (cy - 1)
             for t100 in range(100, -10, -2):
-                p = ball(c, vx + 2, S.BACK_Y, n=(S.BACK_ON - S.back_seed(vx + 1)) % S.BACK_PER, mat=mat)
+                p = ball(c, cx + 1, cy + 1, n=(S.BACK_ON - S.back_seed(cx, cy)) % S.BACK_PER, mat=mat)
                 st = {"at": None}
 
-                def k(p, s, t=t100 / 100.0, st=st):
-                    if st["at"] is None and fx(p) < vx + t:
+                def k(p, s, t=t100 / 50.0, st=st):
+                    if st["at"] is None and ssum(p) < base + t:
                         st["at"] = s
-                        return MX | H
-                    return MX
-                r2, _i = run(p, k, 200, stop=lambda p: fx(p) < land + 1 and not p.air)
+                        return D | H
+                    return D
+                r2, _i = run(p, k, 200, stop=done)
                 if r2 == "stop" and st["at"] is not None:
                     presses.append((st["at"], t100))
             run_ok = sorted({a for a, _t in presses})
-            print("   %s, the gap at x %d: rolled %s; tap %s; held %s; running from (vx + 2), a tap: %s" % (
-                MATN[mat], vx - 1, "ACROSS" if r == "stop" else r, res["tap"], res["held"],
-                "pressed on steps %s (%d ms), as the ball passed vx + %.2f .. %.2f" % (spans(run_ok, 999), (run_ok[-1] - run_ok[0] + 1) * MS, max(t for _a, t in presses) / 100.0, min(t for _a, t in presses) / 100.0) if run_ok else "none"))
+            print("   %s, the gap after vertebra %d: rolled %s; tap %s; held %s; running from the hip-end corner, a "
+                  "tap: %s" % (MATN[mat], i + 1, "ACROSS" if r == "stop" else r, res["tap"], res["held"],
+                               "pressed on steps %s (%d ms), as the ball was %.2f .. %.2f of the way across the "
+                               "head-end cell" % (spans(run_ok, 999), (run_ok[-1] - run_ok[0] + 1) * MS,
+                                                  1 - max(t for _a, t in presses) / 100.0,
+                                                  1 - min(t for _a, t in presses) / 100.0) if run_ok else "none"))
 
 
-def surf_policy(lo=0.2, hi=0.7, hold=10):
-    """a player on the back who never stops: the pair -x held; a Hop pressed (and held `hold` steps) when the
-    ball is on the ground on a vertebra's head-end bare tile, between vx + lo and vx + hi"""
-    st = {"t": -99}
+RUNUP = (38, 44)                                        # the waist's corner: the hip is the back's run-up
+
+
+def surf_policy(t=0.8, hold=1):
+    """a player on the back who never stops: U held; ONE Hop at each vertebra, pressed on the ground as the ball is
+    t of the way across its head-end corner cell (sum (cx - 1) + (cy - 1) + 2 (1 - t))"""
+    st = {"t": -99, "done": set()}
 
     def keys(p, s):
-        x = fx(p)
-        if not p.air and cell(p)[1] == S.BACK_Y:
-            for vx in S.VX:
-                if vx + lo <= x <= vx + hi and s - st["t"] > 20:
+        sm = ssum(p)
+        if not p.air:
+            for j, (cx, cy) in enumerate(S.VC):
+                base = (cx - 1) + (cy - 1)
+                if j not in st["done"] and base - 0.5 < sm <= base + 2 * (1 - t):
+                    st["done"].add(j)
                     st["t"] = s
-                # a ball that has dropped into a sunk spine's pit and stopped: Hop out of it
-                if int(x) == vx + 1 and abs(x - st.get("x", 0)) < 0.01 and s - st["t"] > 20:
-                    st["t"] = s
-        st["x"] = x
-        return MX | (H if s - st["t"] < hold else 0)
+        return D | (H if s - st["t"] < hold else 0)
     return keys
 
 
 def m_surf(L):
     c = L.c
-    print("THE WAVE over the whole back, NOT STOPPING: rubber from rest on the hip (%d, %d) at phase d, the pair -x "
-          "held and a Hop at each head-end bare tile, to the last step (x < %d) without a death" % (
-              S.HIP_X, S.BACK_Y, S.LAST_STEP_X1))
-    for lo, hi in ((0.2, 0.7), (0.3, 0.5)):
-        def f(c, d, lo=lo, hi=hi):
-            p = ball(c, S.HIP_X, S.BACK_Y, n=d)
-            pol = surf_policy(lo, hi)
-            r, i = run(p, pol, 900, stop=lambda p: fx(p) < S.LAST_STEP_X1 and not p.air)
-            return r == "stop"
+    lx, ly = S.LANDING
+    print("THE RUN over the whole back, NOT STOPPING: rubber from rest on the waist's corner %s at phase d, U held "
+          "(the hip is the run-up), ONE Hop at each vertebra's head-end corner, to the withers' corner %s" % (
+              RUNUP, S.LANDING))
+    for t in (0.6, 0.7, 0.8, 0.9):
+        def f(c, d, t=t):
+            p = ball(c, RUNUP[0], RUNUP[1], n=d)
+            r, i = run(p, surf_policy(t), 900, stop=lambda p: ssum(p) < lx + ly + 1.6 and not p.air)
+            if r != "stop":
+                return False
+            r2, _i = run(p, 0, 200)              # and, let go, it stays on the withers
+            return r2 == "end"
         _ok, txt = phases(c, S.BACK_PER, f, 2)
-        print("   the Hop pressed between vx + %.1f and vx + %.1f: %s" % (lo, hi, txt))
+        print("   the Hop pressed %.1f of the way across: %s" % (t, txt))
+    # the window for the Hop itself, at a phase the run is on: the earliest and latest press that still lands
+    for d in (0, 32, 112):
+        ok = []
+        for t100 in range(30, 101, 5):
+            p = ball(c, RUNUP[0], RUNUP[1], n=d)
+            r, i = run(p, surf_policy(t100 / 100.0), 900, stop=lambda p: ssum(p) < lx + ly + 1.6 and not p.air)
+            if r == "stop":
+                ok.append(t100)
+        print("   phase %d: the Hop lands every gap when pressed %s of the way across (in hundredths)" % (
+            d, spans(ok, 999, 5)))
 
 
 # ---- the low road ---------------------------------------------------------------------------------------------
+def flank_keys(p, s):
+    """steel's road: -y up the flank's first run (x 36 - 37) to y 28, then -x along to the withers"""
+    if fx(p) > 35:
+        if p.gy / 4096.0 > S.LOW_Y + 1.5:
+            return MY
+        if p.gvy < 0:
+            return K_L                   # the corner: -x, and +y against the run up the screen
+    if p.gy / 4096.0 > S.LOW_Y + 0.6:
+        return K_U                       # the claws pull +y: steer back up (-x and -y)
+    return MX
+
+
+def on_withers(p):
+    return cell(p)[0] <= S.LANDING[0] and cell(p)[1] <= S.LANDING[1] and not p.air
+
+
 def m_scales(L):
     c = L.c
-    print("THE SCALES (fixed spikes the length of the flank, bare stripes at the claws)")
+    print("THE SCALES (fixed spikes the length of the flank, bare stripes at the claws): the flank's way held (-y up "
+          "its first run, then -x along)")
     for mat in (STEEL, RUBBER):
-        for start in ((S.HIP_X - 1, S.LOW_Y), (S.FLANK_X1 - 1, S.LOW_Y)):
+        for start in ((S.STEEL_PAD, (37, S.FLANK_Y[1]), (36, S.LOW_Y)) if mat == STEEL else
+                      ((37, S.FLANK_Y[1]), (36, S.LOW_Y))):
             p = ball(c, *start, mat=mat)
-            r, i = run(p, MX, 1500, stop=lambda p: cell(p)[0] <= S.WITHERS_X and not p.air)
-            print("   %s from rest on %s, the pair -x held: %s at %s after %.1f s" % (
+            r, i = run(p, flank_keys, 1500, stop=on_withers)
+            print("   %s from rest on %s: %s at %s after %.1f s" % (
                 MATN[mat], start, "on the withers" if r == "stop" else r, cell(p), i / SEC))
-    # rubber: any Hop that gets it over the scales?
     best = None
     for k in range(0, 120, 2):
         for hold in (1, 30):
-            p = ball(c, S.FLANK_X1, S.LOW_Y)
-            r, i = run(p, lambda p, s, k=k, hold=hold: MX | (H if k <= s < k + hold else 0), 900,
-                       stop=lambda p: cell(p)[0] <= S.WITHERS_X and not p.air)
-            far = cell(p)[0]
+            p = ball(c, 37, S.FLANK_Y[1] + 1)
+            r, i = run(p, lambda p, s, k=k, hold=hold: flank_keys(p, s) | (H if k <= s < k + hold else 0), 900,
+                       stop=on_withers)
+            far = cell(p)[1] + (cell(p)[0] - 37)
             if best is None or far < best[0]:
-                best = (far, k, hold, r)
+                best = (far, k, hold, r, cell(p))
             if r == "stop":
                 print("   RUBBER CROSSED with a Hop at %d held %d" % (k, hold))
-    print("   rubber from the flank's hip end, the pair -x, a Hop tapped or held at every k of 60: no crossing "
-          "unless printed above; the furthest it died at x %d" % best[0])
-    # steel from the back: a steel ball on the hip and the vertebrae
-    for start in ((S.HIP_X, S.BACK_Y), (S.VX[0], S.BACK_Y)):
+    print("   rubber from the flank's foot %s, its way held and a Hop tapped or held at every k of 60: no crossing "
+          "unless printed above; the furthest it died at %s" % ((37, S.FLANK_Y[1] + 1), best[4]))
+    for start in (S.HIP, S.VC[0], landing(0)):
         p = ball(c, *start, mat=STEEL)
-        r, i = run(p, MX, 900, stop=lambda p: cell(p)[0] <= S.WITHERS_X and not p.air)
-        print("   steel from rest on %s on the back, the pair -x held: %s at %s" % (start, r, cell(p)))
+        r, i = run(p, D, 900, stop=on_withers)
+        print("   steel from rest on %s on the back, U held: %s at %s" % (start, r, cell(p)))
 
 
 def m_claws(L):
@@ -316,7 +378,7 @@ def wing_rider(p, s, st):
 def m_wing(L):
     c = L.c
     print("THE WINGBEAT (a timed see-saw, period 128, its root at x %d: the lift from the torso, z %g, to the neck's "
-          "foot, z %g)" % (S.WING_ROOT[0], S.ZB, S.ZU))
+          "foot, z %g)" % (S.WING_ROOT[0], S.ZW, S.ZU))
     on = lambda p: cell(p)[0] <= S.WING_ROOT[0] - 1 and cell(p)[1] <= S.NECK_Y1 - 1 and p.gz / 2048.0 >= S.ZU - 0.1 and not p.air
     for go in (0, 1):
         def f(c, d, go=go):
@@ -429,7 +491,8 @@ def _init(path):
 def mats_for(k):
     """the balls that can be on a tile: steel from the hip's pad to the withers' pad (and back up onto the back)"""
     x, y = k
-    if S.WITHERS_X <= x <= S.HIP_X + 2 and S.BACK_Y - 1 <= y <= S.CLAW_Y:
+    if (x >= 23 and 27 <= y <= S.CLAW_Y) or (36 <= x <= 37 and 27 <= y <= 39) or \
+            (S.HIP[0] <= x <= S.HIP[0] + 3 and S.HIP[1] <= y <= S.HIP[1] + 5) or (x + y <= 74 and abs(x - y + 6) <= 2):
         return (RUBBER, STEEL)
     return (RUBBER,)
 
