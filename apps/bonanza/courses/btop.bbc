@@ -214,13 +214,13 @@ checkpoint 25 36 ball rubber   # flag 4: the ringside
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 35 30  flat 2   # the the cannon clock's tile
-clock 35 30 frame ball   # the cannon
+clock 35 30 frame drum0   # the cannon
 floor tile 31 6  flat 7   # the the top stage clock's tile
-clock 31 6 frame ball   # the top stage
+clock 31 6 frame drum1   # the top stage
 floor tile 8 6  flat 7   # the high platform clock's tile
-clock 8 6 frame ball   # high platform
+clock 8 6 frame drum2   # high platform
 floor tile 22 26  flat 10   # the ring clock's tile
-clock 22 26 frame ball   # ring
+clock 22 26 frame drum3   # ring
 
 # the autopilot's route
 way 36 30

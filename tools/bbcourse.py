@@ -1109,7 +1109,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3", "chest",
                 # the prototype courses' (not shipped; SPEC.md 141.18.5.2's last list)
                 "sail0", "sail1", "sail2", "light3",
-                "keg0", "keg1", "keg2", "keg3")
+                "keg0", "keg1", "keg2", "keg3",
+                "drum0", "drum1", "drum2", "drum3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13375,6 +13376,93 @@ def _clock_keg(p, x0, y0, tops, pos):
 
 
 _clock_frames("keg", _clock_keg, (0, 1, 2, 3))
+
+
+# THE BIG TOP's `drum` (btop/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the tent's dark blue on the
+# CGA, MAG light red).  A circus BASS DRUM lying across on a splayed stand, its red shell laced with the white
+# zig-zag of its cords, the digits on the white band between them (no window).  The DRUMROLL builds down the
+# programme, as a ringmaster's band does before the big trick:
+#   drum0 (the cannon)     the mallet RESTING across the drum's top
+#   drum1 (the top stage)  the mallet RAISED past the far end
+#   drum2 (the platform)   STRIKING the near head, beat marks: the tightrope's roll
+#   drum3 (the ring)       TA-DA: a cymbal on top and a burst of stars
+# The shell and its heads are the face; the stand, the mallet, the beat marks, the cymbal and the stars are paint
+def _clock_drum(p, x0, y0, tops, pos):
+    """`drum0` .. `drum3` (above): the drum round the digits, its stand, the mallet, the beat or the finale"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy = a.cx, a.cy, a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    a.shadow(4, 10, 2.4)
+    X0, X1 = wx0 - 4, wx1 + 4                       # the SHELL, seen from the side: a drum lying across
+    Y0, Y1 = wy0 - 8, wy1 + 8
+    ery = (Y1 - Y0) / 2.0
+    ecy = (Y0 + Y1 + 1) / 2.0
+    body = {(x, y) for x in range(X0, X1 + 1) for y in range(Y0, Y1 + 1)}
+    head = _ellipse(X0 + 0.5, ecy, 4.0, ery + 0.5, X0 - 5, X0 + 5, Y0 - 1, Y1 + 2)   # the near HEAD, lit
+    body |= head
+    body |= _ellipse(X1 + 0.5, ecy, 4.0, ery + 0.5, X1 - 5, X1 + 5, Y0 - 1, Y1 + 2)   # the far end's curve
+
+    def ink(x, y):
+        if (x, y) in head and ((x + 0.5 - X0 - 0.5) / 4.0) ** 2 + ((y + 0.5 - ecy) / (ery + 0.5)) ** 2 <= 1.0:
+            if ((x + 0.5 - X0 - 0.5) / 2.6) ** 2 + ((y + 0.5 - ecy) / (ery - 1.5)) ** 2 <= 1.0:
+                return WHT                          # the skin
+            return MAG                              # its hoop
+        if X1 - 2 <= x:
+            return WHT if y in (Y0 + 1, Y1 - 1) else (MAG if (x + y) & 1 else BLK)   # the far HOOP, in shade
+        if wy0 - 1 <= y <= wy1 + 1 and wx0 - 1 <= x <= wx1 + 1:
+            return WHT                              # the field
+        if y in (Y0 + 1, Y1 - 1, wy0 - 2, wy1 + 2):
+            return WHT                              # the hoops' edges, top and bottom
+        if Y0 + 1 < y < wy0 - 2 or wy1 + 2 < y < Y1 - 1:
+            k = (x - X0) % 8                        # the CORDS: a white zig-zag over the red shell
+            yy = y - (Y0 + 2 if y < wy0 else wy1 + 3)
+            if k == yy or k == 7 - yy:
+                return WHT
+            return MAG if x < X1 - 5 or (x + y) & 1 else BLK
+        return WHT if wy0 - 1 <= y <= wy1 + 1 else MAG
+    a.blob(body, ink)
+    for side in (-1, 1):                            # the STAND: two splayed legs crossed under it (paint)
+        for i in range(cy - 2 - Y1):
+            x = int(fx) + side * (2 + i // 2)
+            y = Y1 + 1 + i
+            a.put(x, y, BLK, "shadow")
+            a.put(x + 1, y, WHT if side < 0 else MAG, "shadow")
+    if pos == 0:                                    # the MALLET at rest, lying across the drum's top
+        stick = [(int(fx) - 8 + i, Y0 - 2) for i in range(14)]
+        knob = (int(fx) + 8, Y0 - 3)
+    elif pos == 1:                                  # RAISED: up past the drum's far end
+        stick = [(X1 + 3 + i // 3, int(ecy) - i) for i in range(13)]
+        knob = (X1 + 3 + 4, int(ecy) - 14)
+    else:                                           # STRIKING the near head
+        stick = [(X0 - 12 + i, Y0 - 8 + i // 2) for i in range(10)]
+        knob = (X0 - 4, Y0 - 3)
+    for (x, y) in stick:
+        a.put(x, y, BLK, "shadow")
+        a.put(x, y + 1, WHT, "shadow")
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            if dx * dx + dy * dy <= 5:
+                a.put(knob[0] + dx, knob[1] + dy, BLK if dx * dx + dy * dy > 2 else WHT, "shadow")
+    if pos == 2:                                    # BEAT marks off the struck head
+        for (dx, dy) in ((-8, 2), (-8, 6), (-7, 10)):
+            for i in range(3):
+                a.put(X0 + dx + i, int(ecy) + dy - 4, WHT, "shadow")
+    if pos == 3:                                    # TA-DA: a cymbal over it, and stars
+        for x in range(int(fx) - 9, int(fx) + 10):
+            for y in range(Y0 - 5, Y0 - 2):
+                if y == Y0 - 5 and abs(x - fx) > 4:
+                    continue
+                a.put(x, y, BLK if y == Y0 - 3 or abs(x - fx) > 8 else (WHT if x < fx else CYN), "shadow")
+        for x in (int(fx),):
+            for y in range(Y0 - 2, Y0):
+                a.put(x, y, BLK, "shadow")
+        for (sx, sy) in ((-17, -6), (16, -10), (19, 0), (-19, 3), (2, -14)):
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                a.put(int(fx) + sx + dx, int(fy) + sy + dy, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("drum", _clock_drum, (0, 1, 2, 3))
 
 
 def clock_pose(tsec, place):
