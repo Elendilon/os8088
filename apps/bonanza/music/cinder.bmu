@@ -1,34 +1,212 @@
-; PLACEHOLDER: Mount Cinder's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 22, "Mount Cinder": MOUNT CINDER's own (SPEC.md 141.20)
+;
+; A minor in SEVEN-EIGHT: a 16th is one row of SIX sub-ticks (110 ms), an 8th
+; 12, and a bar is seven 8ths grouped 2 + 2 + 3 (rows 4 + 4 + 6, 84 sub-ticks,
+; 1.54 s, 39 bars a minute). A pattern is ONE bar (rows 14, measure 14). The
+; only song in the game in seven (the rest are in two, three or four): the
+; ground under a volcano does not keep an even step, and the long third group
+; is the hitch in every bar - the lava's bubble - that a player's foot learns.
+;
+; The course climbs a volcano with three balls - geysers, a lava flow only
+; steel can walk, thermals only glass can ride, a naked rim in a gusting
+; wind - and is thrown out of the mountain's flank over the sea to an islet.
+; So the motif CLIMBS AND SLIPS BACK, in the 2 + 2 + 3:
+;   e4 a4 b8 >c8 <b8 | a4 g4 e4.            (over Am)
+; up a fourth, a turn at the top, and down again to where it started; the
+; second time it gets further (to D, then E5) before it falls.
+;
+; Intro (2 bars), the RUMBLE: the bass alone - an A, an A, an octave DROP,
+;    and G E G - over toms on the three groups. (The speaker plays it.)
+; A (8 bars), the CLIMB (the beach, the cliff, the geysers), on the music
+;    box: Am Am F C | F Dm Em Am, the bass the rumble's figure on each root.
+;    The E over F (a major seventh, never a minor ninth) is the heat shimmer;
+;    the harp strikes the chord on the 2nd and 3rd groups, never on the
+;    first, which is the kick's.
+; B (8 bars), the LAVA and the THERMALS, on the glockenspiel. Four bars of
+;    three heavy HOPS a bar (steel's walk, rubber's stepping stones) over a
+;    pedal bass in 3 + 2 + 2 against the tune's 2 + 2 + 3 - the ground and
+;    the ball disagree; then four bars of 16th arpeggios rising two octaves
+;    to a held note - glass carried up the wall by the vent - Am F C, and Em
+;    ending on a held E6: the ledge.
+; C (8 bars), the RIM, on the harp: the wind. No beat but a hat; a string
+;    pad that swells under each bar (the gust), and a tune of three notes a
+;    bar whose last is cut short: in the gap the bass sounds one high note,
+;    the lull you go in. Its last bar is the only major chord of the song,
+;    E major under the tune's E B E: the throat.
+; D (8 bars), the ERUPTION, on the trumpet: the motif an octave up over the
+;    organ and the toms; a scale of 16ths up from E4 to A5 (the launch), the
+;    A5 held over the sea, and two soft notes of the bass under its release
+;    (the sand, where it lands dead) - which runs into the rumble again: the
+;    loop is the WHOLE song, intro included.
+; Intro, A B C D for ever: 34 bars, 2,856 sub-ticks, 52.3 s.
+;
+; IN TUNE (KEEP.md section 16's measure of the bank): the tune and the bass
+; are on the patches that hold their pitch - music box, glockenspiel, harp,
+; organ, pedal - and never on the lute, the pluck bass or the held bass,
+; which read flat in their attack (the pluck bass 22 - 34 cents in its low
+; octave). Two patches carry the chip's own 7-cent vibrato, a wobble about
+; the true pitch and not a detune: the trumpet of D (as Summit Rush's) and
+; the strings pad of C, which is the wind. THE SPEAKER's Hz is a whole
+; number, so its low notes are the out of tune ones (E2 is 82 Hz for 82.4,
+; -8.6 cents; D2 -10, C2 -11): every bass note the speaker can reach (the
+; intro, the gaps in C's bars, the end of D's last) is A2 (exactly 110), E3,
+; G3, A3 or above. One accidental in the whole song, the G sharp of C's last
+; chord, the chord channel's alone (the speaker never plays a chord). The
+; toms are tuned A2 and E3 and the kick D2: all in A minor.
+;
+; THE SPEAKER: the lead is the tune all the way. A drum's blip eats the
+; first two or three sub-ticks of a lead note it starts with: the kick
+; and snare fall on the groups (as Lodestone's do on its beats), the hat is
+; the chip's alone, C has no blip at all, and the launch's 16th run in D has
+; no drum until it lands.
 
 song cinder "Mount Cinder"
-groove 5
+groove 6
 unit 16
-rows 11
+rows 14
+measure 14
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead musicbox
+voice bass harp
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the rumble ------------------------------------------------------------
+bass BI  = o3 a4 a8 <a8 >g8 e8 g8 |
+drum DI  = t4 t4 T4 t8 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the climb, on the music box ---------------------------------------------------------
+lead LA1 = v14 o4 e4 a4 b8 >c8 <b8 |
+lead LA2 = v14 o4 a4 g4 e4. |
+lead LA3 = v14 o4 e4 a4 b8 >c8 d8 |
+lead LA4 = v14 o5 e4 d4 c4. |
+lead LA5 = v14 o5 c8 d8 e4 g8 f8 e8 |
+lead LA6 = v14 o5 d8 c8 <b4 a4. |
+lead LA7 = v14 o4 b8 >c8 <b4 g8 a8 b8 |
+lead LA8 = v14 o4 a4 e4 a4. |
+
+; the bass: the rumble's figure on the bar's root - root, root, its octave, and down
+bass BAm = o2 a4 a8 >a8 <g8 e8 g8 |
+bass BF  = o2 f4 f8 >f8 c8 <a8 >c8 |
+bass BC  = o2 c4 c8 >c8 <g8 e8 g8 |
+bass BDm = o2 d4 d8 >d8 <a8 f8 a8 |
+bass BEm = o2 e4 e8 >e8 <b8 g8 b8 |
+
+; the harp on the 2nd and 3rd groups, never on the first
+chord HAm = v8 o3 r4 [a >c e]4 [a >c e]4. |
+chord HF  = v8 o3 r4 [f a >c]4 [f a >c]4. |
+chord HC  = v8 o3 r4 [g >c e]4 [g >c e]4. |
+chord HDm = v8 o3 r4 [f a >d]4 [f a >d]4. |
+chord HEm = v8 o3 r4 [g b >e]4 [g b >e]4. |
+
+drum DA  = k4 h4 s4 h8 |
+
+; --- B: the lava (hops) and the thermals (rising), on the glockenspiel -------------------
+lead LB1 = @glock v15 o5 e4 a4 >c4. |
+lead LB2 = @glock v15 o5 b4 g4 e4. |
+lead LB3 = @glock v15 o5 f4 a4 >d4. |
+lead LB4 = @glock v15 o6 c4 <a4 e4. |
+lead LB5 = @glock v15 o4 a16 >c16 e16 a16 >c16 e16 a4 e4 |
+lead LB6 = @glock v15 o4 f16 a16 >c16 f16 a16 >c16 f4 c4 |
+lead LB7 = @glock v15 o4 g16 >c16 e16 g16 >c16 e16 g4 e4 |
+lead LB8 = @glock v15 o4 e16 g16 b16 >e16 g16 b16 q2 >e:8 |
+
+; the lava's bass walks 3 + 2 + 2 against the tune's 2 + 2 + 3
+bass LVA = @pedal v10 o2 a4. a4 e4 |
+bass LVE = @pedal v10 o2 e4. e4 b4 |
+bass LVD = @pedal v10 o2 d4. d4 a4 |
+; the thermals': up the chord
+bass THA = o2 a4 >e4 a4. |
+bass THF = o2 f4 >c4 f4. |
+bass THC = o3 c4 g4 >c4. |
+bass THE = o2 e4 b4 >e4. |
+
+chord OAm = @organ v6 o3 [a >c e]:14 |
+chord OEm = @organ v6 o3 [g b >e]:14 |
+chord ODm = @organ v6 o3 [f a >d]:14 |
+chord OF  = @organ v6 o3 [f a >c]:14 |
+chord OC  = @organ v6 o3 [g >c e]:14 |
+chord OG  = @organ v6 o3 [g b >d]:14 |
+
+drum DL  = k4. k4 k4 |
+drum DT  = k4 h4 h4 h8 |
+
+; --- C: the rim, on the harp: three notes, the last cut short, and the lull --------------
+lead LC1 = @harp v14 o4 a4 >c4 q18 e4. |
+lead LC2 = @harp v14 o5 d4 <b4 q18 g4. |
+lead LC3 = @harp v14 o4 a4 >c4 q18 f4. |
+lead LC4 = @harp v14 o5 q30 e:14 |
+lead LC5 = @harp v14 o4 g4 b4 q18 >d4. |
+lead LC6 = @harp v14 o5 c4 <a4 q18 e4. |
+lead LC7 = @harp v14 o5 f4 d4 c8 <b8 a8 |
+lead LC8 = @harp v14 o4 e4 b4 q18 >e4. |
+
+; the bass under the gust: a long low note, then one note of the chord high
+; up, in the tune's gap (the speaker's: C3 and up)
+bass GA  = @pedal v10 o2 a:10 >>e4 |
+bass GG  = @pedal v10 o2 g:10 >>d4 |
+bass GF  = @pedal v10 o2 f:10 >>c4 |
+bass GC  = @pedal v10 o3 c:10 >e4 |
+bass GE  = @pedal v10 o2 e:10 >>e4 |
+bass GDm = @pedal v10 o2 d:10 >>a4 |
+
+chord SAm = @strings v11 o3 [a >c e]:14 |
+chord SG  = @strings v11 o3 [g b >d]:14 |
+chord SF  = @strings v11 o3 [f a >c]:14 |
+chord SC  = @strings v11 o3 [g >c e]:14 |
+chord SDm = @strings v11 o3 [f a >d]:14 |
+chord SE  = @strings v11 o3 [g+ b >e]:14 |
+
+drum DW  = h8 h8 h8 h8 h8 h8 h8 |
+
+; --- D: the eruption, on the trumpet: the motif an octave up -------------------------
+lead LD1 = @trumpet v14 o5 e4 a4 b8 >c8 <b8 |
+lead LD2 = @trumpet v14 o5 a4 g4 e4. |
+lead LD3 = @trumpet v14 o5 e4 a4 b8 >c8 d8 |
+lead LD4 = @trumpet v14 o6 e4 d4 c4. |
+lead LD5 = @trumpet v14 o6 c8 d8 e4 f8 e8 d8 |
+lead LD6 = @trumpet v14 o6 c8 <b8 a4 g8 a8 b8 |
+lead LD7 = @trumpet v14 o4 e16 f16 g16 a16 b16 >c16 d16 e16 q1 a4. |
+lead LD8 = @trumpet v14 o5 q24 a:14 |
+
+bass BG  = o2 g4 g8 >g8 d8 <b8 >d8 |
+bass BL  = o3 a:10 e8 a8 |
+
+drum DE  = k4 t4 s4 T8 |
+drum DR  = r:8 s:6 |
+drum DS  = k:14 |
+
+order -   BI  -   DI          ; 0: the rumble - the loop comes back here
+order -   BI  -   DI
+order LA1 BAm HAm DA          ; 2: A, the climb.  Am
+order LA2 BAm HAm DA          ;    Am
+order LA3 BF  HF  DA          ;    F
+order LA4 BC  HC  DA          ;    C
+order LA5 BF  HF  DA          ;    F
+order LA6 BDm HDm DA          ;    Dm
+order LA7 BEm HEm DA          ;    Em
+order LA8 BAm HAm DA          ;    Am
+order LB1 LVA OAm DL          ; 10: B, the lava.  Am
+order LB2 LVE OEm DL          ;    Em
+order LB3 LVD ODm DL          ;    Dm
+order LB4 LVA OAm DL          ;    Am
+order LB5 THA OAm DT          ; 14: the thermals.  Am
+order LB6 THF OF  DT          ;    F
+order LB7 THC OC  DT          ;    C
+order LB8 THE OEm DT          ;    Em: the ledge
+order LC1 GA  SAm DW          ; 18: C, the rim.  Am
+order LC2 GG  SG  DW          ;    G
+order LC3 GF  SF  DW          ;    F
+order LC4 GC  SC  DW          ;    C: the lull
+order LC5 GG  SG  DW          ;    G
+order LC6 GA  SAm DW          ;    Am
+order LC7 GDm SDm DW          ;    Dm
+order LC8 GE  SE  DW          ;    E major: the throat
+order LD1 BAm OAm DE          ; 26: D, the eruption.  Am
+order LD2 BAm OAm DE          ;    Am
+order LD3 BF  OF  DE          ;    F
+order LD4 BC  OC  DE          ;    C
+order LD5 BF  OF  DE          ;    F
+order LD6 BG  OG  DE          ;    G
+order LD7 BAm OAm DR          ;    Am: the launch
+order LD8 BL  OAm DS          ;    Am: over the sea, and the sand
+loop 0
