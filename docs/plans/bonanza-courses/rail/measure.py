@@ -140,6 +140,11 @@ PIVOT = (19, 24)                                 # the turntable (18 - 20, 23 - 
 WALL_X, WAVES = (20, 31), (21, 23, 25, 27, 29)   # the sea wall (x 19 - 31, rows 30 - 31); its five rows of waves
 
 
+def where(r, p):
+    """a run's verdict and the tile it ended on (a fall's is the respawn's, so none is printed)"""
+    return r if r == "FELL" else "%s at %s" % (r, cell(p))
+
+
 def m_part(L):
     c = B.compile_course(open(L.path).read(), fname=os.path.basename(L.path))
     forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 141.30.4.1: both forms must fit one part
@@ -157,7 +162,7 @@ def m_start(L):
     for k in ALL8:
         p = ball(c, *L.start)
         r, i = run(p, k, 660)
-        print("   %-4s %s" % (NAMES[k], "FELL at %.1f s, last on %s" % (i / SEC, cell(p)) if r == "FELL" else
+        print("   %-4s %s" % (NAMES[k], "FELL at %.1f s" % (i / SEC) if r == "FELL" else
                               "at %s, z %.2f" % (cell(p), zu(p))))
 
 
@@ -186,7 +191,7 @@ def m_tunnel(L):
     for k in (PX, K_R, K_D):
         p = ball(c, 13, 14)
         r, i = run(p, k, 400, stop=lambda p: cell(p)[0] >= 23 and not p.air)
-        print("THE TUNNEL: from rest on (13, 14), %-4s held: %s at %s in %.1f s" % (NAMES[k], r, cell(p), i / SEC))
+        print("THE TUNNEL: from rest on (13, 14), %-4s held: %s in %.1f s" % (NAMES[k], where(r, p), i / SEC))
 
 
 def m_loop(L):
@@ -194,17 +199,17 @@ def m_loop(L):
     print("THE POINTS: the drawbridge (29 - 30, 13 - 14) the lever on the loop lowers")
     p = ball(c, 26, 13)
     r, i = run(p, PX, 300, stop=lambda p: cell(p)[0] >= 31 and not p.air)
-    print("   the main road, no lever: from rest on (26, 13), the pair +x: %s at %s" % (r, cell(p)))
+    print("   the main road, no lever: from rest on (26, 13), the pair +x: %s" % where(r, p))
     p = ball(c, 26, 13, ch=CH["ring"])
     r, i = run(p, PX, 300, stop=lambda p: cell(p)[0] >= 31 and not p.air)
-    print("   the main road, the lever thrown: %s at %s in %.1f s" % (r, cell(p), i / SEC))
+    print("   the main road, the lever thrown: %s in %.1f s" % (where(r, p), i / SEC))
     p = ball(c, 25, 11)
     r, i = run(p, PX, 300, stop=lambda p: p.fsl[p._fk[B.GT_KP]][0] & CH["ring"])
     print("   the loop: from rest on (25, 11), the pair +x over the lever: %s in %.1f s" % (
         "thrown" if r == "stop" else r, i / SEC))
     p = ball(c, 29, 11, ch=CH["ring"])
     r, i = run(p, lambda p, i: PY if cell(p)[1] < 12 else PX, 400, stop=lambda p: cell(p)[0] >= 31 and not p.air)
-    print("   down off the loop onto the points (+y, then +x): %s at %s in %.1f s" % (r, cell(p), i / SEC))
+    print("   down off the loop onto the points (+y, then +x): %s in %.1f s" % (where(r, p), i / SEC))
 
 
 def m_spikes(L):
@@ -448,7 +453,12 @@ def m_soft(L):
           "from 4 phases and let go: %d states (tile, channels, ball)" % len(succ))
     print("   a finish with NO fall from %d (the summit, exit 0, from %d; the pier, exit 1, from %d); a finish or a fall "
           "from %d" % (len(anyg), len(g0), len(g1), len(anyhow)))
-    print("   no finish without a fall from: %s" % (sorted(set(succ) - anyg)[:40] or "none"))
+    def void(st):                               # a state a restart at its tile's CENTRE cannot hold: a cut or half
+        p = ball(L.c, *st[0], ch=st[1], mat=st[2])  # cell whose centre is void (the ball stopped off-centre on it)
+        return run(p, 0, 2)[0] == "FELL"
+    nofin = sorted(set(succ) - anyg)
+    print("   no finish without a fall from: %s; of them, a cut cell's void centre (the restart's, not a place a ball "
+          "is stuck): %s" % (nofin[:40] or "none", [st for st in nofin if void(st)] or "none"))
     print("   none at all from: %s" % (sorted(set(succ) - anyhow) or "none"))
 
 
