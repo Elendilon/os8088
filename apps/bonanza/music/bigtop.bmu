@@ -1,34 +1,215 @@
-; PLACEHOLDER: The Big Top's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 16, "The Big Top": THE BIG TOP's own (SPEC.md 141.20)
+;
+; A circus WALTZ in G major at 204.8 beats a minute, one in a bar: a 16th is
+; one row of FOUR sub-ticks, a beat 16, a bar of 3/4 a pattern (rows 12, 48
+; sub-ticks, 0.879 s). ONE SCALE in every part - G A B C D E F+, no
+; accidental anywhere - so no note is raised in one part while another has it
+; plain. (The course's ring of fire drops a row of spikes every 96 sub-ticks:
+; two bars of this waltz. Its rate, not its phase.)
+;
+; The course is a circus: a programme of acts round the centre ring - the
+; cannon, the trampolines, the teeterboard, the tightrope, the ring of fire,
+; the carousel, and the finale in the ring. So the tune is the BAND ORGAN's
+; waltz, and its motif climbs the ladder to the platform, takes a bow at the
+; top and steps down the other side:
+;   d4 g4 b4 | >d2 c8 <b8 | a8 b8 a4 f+4 | a2.
+; (three steps up the G chord, the high D held, and a half close on A: the
+; act is up there and has not finished).
+;
+; Intro (4 bars): the band strikes up. The oom-pah-pah alone (the pedal on
+;    one, the harp on two and three, a kick and two claps), G and D; in the
+;    fourth bar the ringmaster's run up to the D the motif starts on.
+; A  (16 bars), the PARADE, organ: the motif and its answer (up the D chord
+;    to C, down to G), then the motif's leap an octave higher - G5 - and a
+;    close through A minor and D. Oom-pah-pah all through.
+; B  (16 bars), the TRAMPOLINES, glockenspiel: E minor - every bar a bounce,
+;    two 8ths up and a landing, each a step higher (Em, Am, D, G); then the
+;    TEETERBOARD tips - 8ths falling from E6 - and a pause on the top (D, a
+;    rest); the climb again, and a fall from G6 to a close on G. The bass
+;    walks root and fifth; the harp strikes once a bar and holds.
+; C  (8 bars), the TIGHTROPE, music box, hushed: no chords, no beat. Over a
+;    held pedal D the tune SWAYS - a dotted step out and back, on D, on E, on
+;    F+, higher each time - and wobbles in 8ths in the seventh and eighth
+;    bars, where a snare roll (the drum roll before the big trick) takes it
+;    into
+; D  (8 bars), the FINALE, organ again: the motif an octave up over the
+;    oom-pah-pah with the snare for the claps, and a "ta-da" - G5, G6 and a
+;    rest - into the parade again.
+; Intro, A B C D for ever: the loop is 48 bars, 2,304 sub-ticks, 42.2 s; one
+; pass with the intro 45.7 s.
+;
+; IN TUNE (measured on the tool's renders, not heard; KEEP.md section 16):
+; only the bank's patches that hold their pitch - organ, glockenspiel, music
+; box, harp, pedal - and none with the chip's vibrato, a scoop or a macro.
+; THE SPEAKER: the lead is the tune; `spkbass` gives it the bass only where
+; the lead rests, and every bass note is D3 or above (whole-Hz tones under
+; 3 cents out). Its drum blips are pitched: the kick's D and B, the clap's E
+; and the snare's A are all in G major; no tom is written.
+; THE ADLIB'S WRITE RATE (8 registers a frame, 141.20.4): the chords are
+; struck with a gate short of the beat (`q3`), so their key-offs fall a few
+; sub-ticks before the next strike rather than on it; the clap and the snare
+; share a channel, so each section keeps to one of them (one re-patch at a
+; section's edge, never one a bar). SONG.md has the frame-by-frame count.
 
 song bigtop "The Big Top"
-groove 5
+groove 4
 unit 16
-rows 11
+rows 12
+measure 12
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead organ
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the ringmaster's run up to the motif's D --------------------------
+lead LI  = o4 r4 g8 a8 b8 >c8 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the parade, on the band organ ---------------------------------------------------
+lead LA1  = o4 d4 g4 b4 |
+lead LA2  = o5 d2 c8 <b8 |
+lead LA3  = o4 a8 b8 a4 f+4 |
+lead LA4  = o4 q3 a2. |
+lead LA5  = o4 d4 f+4 a4 |
+lead LA6  = o5 c2 <b8 a8 |
+lead LA7  = o4 b4 a4 f+4 |
+lead LA8  = o4 q3 g2. |
+lead LA9  = o4 b4 >d4 g4 |
+lead LA10 = o5 f+4 e4 d4 |
+lead LA11 = o5 c4 e4 a4 |
+lead LA12 = o5 q3 g2. |
+lead LA13 = o4 a4 >c4 e4 |
+lead LA14 = o5 d4 <b4 g4 |
+lead LA15 = o4 a4 >d4 <f+4 |
+lead LA16 = o4 q3 g2. |
+
+; --- B: the trampolines and the teeterboard, on the glockenspiel -------------------------
+lead LB1  = @glock o4 b8 >e8 g4 e4 |
+lead LB2  = @glock o5 c8 e8 a4 e4 |
+lead LB3  = @glock o5 d8 f+8 a4 f+4 |
+lead LB4  = @glock o5 g4 b4 >d4 |
+lead LB5  = @glock o6 e8 d8 c8 <b8 a4 |
+lead LB6  = @glock o5 b8 a8 g8 f+8 g4 |
+lead LB7  = @glock o5 a8 >c8 e4 <a4 |
+lead LB8  = @glock o5 f+2 r4 |
+lead LB9  = @glock o4 b8 >e8 g4 b4 |
+lead LB10 = @glock o5 c8 e8 g4 >c4 |
+lead LB11 = @glock o5 a8 >d8 f+4 a4 |
+lead LB12 = @glock o6 g4 d4 <b4 |
+lead LB13 = @glock o6 e4 c4 <g4 |
+lead LB14 = @glock o5 b4 g4 d4 |
+lead LB15 = @glock o5 c4 <a4 f+4 |
+lead LB16 = @glock o4 g2 r4 |
+
+; --- C: the tightrope, on the music box. A sway out and back, higher each time ------------
+lead LC1 = @musicbox v9 o5 d4. e8 d4 |
+lead LC2 = @musicbox v9 o5 d4. c8 d4 |
+lead LC3 = @musicbox v9 o5 e4. f+8 e4 |
+lead LC4 = @musicbox v9 o5 q3 d2. |
+lead LC5 = @musicbox v9 o5 f+4. g8 f+4 |
+lead LC6 = @musicbox v9 o5 e4. f+8 e4 |
+lead LC7 = @musicbox v9 o5 a8 b8 a8 g8 a4 |
+lead LC8 = @musicbox v9 o5 a8 b8 >c8 <b8 a8 f+8 |
+
+; --- D: the finale, the motif an octave up ----------------------------------------------
+lead LD1 = o5 d4 g4 b4 |
+lead LD2 = o6 d2 c8 <b8 |
+lead LD3 = o5 a4 >c4 e4 |
+lead LD4 = o6 q3 d2 <a4 |
+lead LD5 = o5 b4 >d4 g4 |
+lead LD6 = o6 e4 c4 <g4 |
+lead LD7 = o5 a4 >d4 <f+4 |
+lead LD8 = o5 g4 >g4 r4 |
+
+; --- the bass. A, D and the intro: the oom, a root on one -------------------------------
+bass OG = o3 g4 r2 |
+bass OD = o3 d4 r2 |
+bass OA = o3 a4 r2 |
+bass OE = o3 e4 r2 |
+bass OC = o4 c4 r2 |
+; B: it walks, the root on one and the fifth on three
+bass WE = o3 e4 r4 b4 |
+bass WA = o3 a4 r4 e4 |
+bass WD = o3 d4 r4 a4 |
+bass WG = o3 g4 r4 d4 |
+bass WC = o4 c4 r4 <g4 |
+; C: the pedal under the wire
+bass PP = o3 q2 d2. |
+
+; --- the chords: the harp. The pah-pah on two and three, a gate short of the beat ---------
+chord PG = o3 v9 q3 r4 [b >d g]4 [b >d g]4 |
+chord PD = o3 v9 q3 r4 [a >d f+]4 [a >d f+]4 |
+chord PE = o3 v9 q3 r4 [b >e g]4 [b >e g]4 |
+chord PA = o3 v9 q3 r4 [a >c e]4 [a >c e]4 |
+; B: struck once on two and held
+chord QE = o3 v9 q3 r4 [b >e g]2 |
+chord QA = o3 v9 q3 r4 [a >c e]2 |
+chord QD = o3 v9 q3 r4 [a >d f+]2 |
+chord QG = o3 v9 q3 r4 [b >d g]2 |
+chord QC = o3 v9 q3 r4 [g >c e]2 |
+chord Q7 = o3 v9 q3 r4 [f+ a >c]2 |
+; D: the pah-pah louder
+chord XG = o3 v11 q3 r4 [b >d g]4 [b >d g]4 |
+chord XD = o3 v11 q3 r4 [a >d f+]4 [a >d f+]4 |
+chord XA = o3 v11 q3 r4 [a >c e]4 [a >c e]4 |
+chord XC = o3 v11 q3 r4 [g >c e]4 [g >c e]4 |
+
+; --- the drums --------------------------------------------------------------------------
+drum DV = q4 k4 r4 c4 |
+drum DB = q4 k4 r8 k8 c4 |
+drum DR = r4 s16 s16 s16 s16 s16 s16 s16 s16 |
+drum DD = q4 k4 r8 s8 s4 |
+drum DE = q4 k4 r8 s8 r4 |
+
+order -    OG PG DV        ; 0: the band strikes up.  G
+order -    OD PD DV        ;    D
+order -    OG PG DV        ;    G
+order LI   OD PD DV        ;    D: the ringmaster's run
+order LA1  OG PG DV        ; 4: A, the parade - the loop comes back here.  G
+order LA2  OG PG DV        ;    G
+order LA3  OD PD DV        ;    D
+order LA4  OD PD DV        ;    D: the half close
+order LA5  OD PD DV        ;    D
+order LA6  OD PD DV        ;    D
+order LA7  OD PD DV        ;    D
+order LA8  OG PG DV        ;    G
+order LA9  OG PG DV        ; 12: G - the leap an octave up
+order LA10 OD PD DV        ;    D
+order LA11 OA PA DV        ;    Am
+order LA12 OE PE DV        ;    Em
+order LA13 OA PA DV        ;    Am
+order LA14 OG PG DV        ;    G
+order LA15 OD PD DV        ;    D
+order LA16 OG PG DV        ;    G
+order LB1  WE QE DB        ; 20: B, the trampolines.  Em
+order LB2  WA QA DB        ;    Am
+order LB3  WD QD DB        ;    D
+order LB4  WG QG DB        ;    G
+order LB5  WC QC DB        ;    C: the teeterboard tips
+order LB6  WG QG DB        ;    G
+order LB7  WA QA DB        ;    Am
+order LB8  WD QD DB        ;    D: on the top, and a rest
+order LB9  WE QE DB        ; 28: Em
+order LB10 WC QC DB        ;    C
+order LB11 WD QD DB        ;    D
+order LB12 WG QG DB        ;    G
+order LB13 WC QC DB        ;    C
+order LB14 WG QG DB        ;    G
+order LB15 WD Q7 DB        ;    D7
+order LB16 WG QG DB        ;    G
+order LC1  PP -  -         ; 36: C, the tightrope, over the pedal D
+order LC2  PP -  -
+order LC3  PP -  -
+order LC4  PP -  -
+order LC5  PP -  -
+order LC6  PP -  -
+order LC7  PP -  -         ;    the wobble
+order LC8  PP -  DR        ;    ...and the drum roll
+order LD1  OG XG DD        ; 44: D, the finale.  G
+order LD2  OG XG DD        ;    G
+order LD3  OA XA DD        ;    Am
+order LD4  OD XD DD        ;    D
+order LD5  OG XG DD        ;    G
+order LD6  OC XC DD        ;    C
+order LD7  OD XD DD        ;    D
+order LD8  OG XG DE        ;    G: ta-da
+loop 4
