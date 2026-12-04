@@ -146,8 +146,9 @@ held in the flight):
 | +y | (19, 36), by the open near side | FELL (off the near side) | 1.75 s |
 
 **The galleon**: the pair -x alone rolls up the companionway onto the quarterdeck and up
-the poop's half step from rest anywhere on the deck (FILLED BY THE RUN, section 15). The
-key: the pair -y up the poop's column 8 takes it.
+the poop's half step from rest anywhere on the deck: from (16, 35) in 2.4 s, from (12, 35)
+in 1.1 s, from (10, 34) in 0.5 s. The key: the pair -y from (8, 35), up the poop's
+column 8, takes it in 1.1 s; from column 9 it misses.
 
 **The swim** (rubber in the pool): off the castle's west edge, the pair -x: on the water at
 (21, 35), z 1.5, in 1.6 s. From the water (23, 35) the pair -y: on the rim (23, 31) in
@@ -184,9 +185,22 @@ the seabed (22, 39) in 1.7 s. From flag 2 the pair +y: in the CHEST (exit 1) in 
 over the urchins. Every other key but -y drops off the seabed's sides; -y goes back into
 the pool. Rubber on an urchin pops.
 
-**Every arrow from rest on every tile** (`held`): FILLED BY THE RUN.
+**Every arrow from rest on every tile** (`held`: 381 tiles, 8 keys held 8 s from 4
+phases; rubber with and without the key, steel with the key on the chest's 142 tiles;
+28,928 runs): **no tile that no key leaves**. Rubber falls 15,849 times, off 199 tiles,
+every one an open edge the sheet chooses: the Minnow's open near side and bow (most:
+(42, 33) 320, (43, 35) 224), the island's shores and the two hills' open sides, the
+bridge's cracks and the galleon's near side. Steel falls 1,873 times off 52 tiles, the
+seabed's and the wreck's open sides and the galleon's near side (most (25, 43) 116).
+No fall is off the pool's rim at (24, 31), which the run before the rim's east rail
+showed 184 times.
 
-**No softlock** (`soft`): FILLED BY THE RUN.
+**No softlock** (`soft`: from the start, one arrow or pair held 0.5 - 5.5 s from 4
+phases and let go, the key and the ball remembered): 692 states; from 690 a finish with
+no fall (the X from 548, the chest from 690); from every one a finish or a fall; **none
+stuck**. The two that need a fall first are the Minnow's castle top by the cannon,
+(29, 33) and (30, 33), rubber with no key, where every key held leaves by an open edge; the fall respawns the
+ball, so it is a lost life and not a lock.
 
 **The two runs** (the compile's autopilot; `--guide`):
 
@@ -405,8 +419,9 @@ about 6 s).
 ## 14. Proposed to the owner (the course plays without them)
 
 - **The start's rail** (section 13, item 1).
-- **A wider picture**: `width 112` would open all four camera framings, but needs about
-  130 bytes cut from the 8-byte form first.
+- **A wider picture**: `width 112` would open all four camera framings. It crossed the
+  one-part line when the 8-byte form was about 62,900; at 61,995 it was not measured
+  again.
 - **The chest locked by the key**: the pad back in the bow (G14: a cannonball beside the
   gap it rolls through) and a ring-keyed gate on the wreck - "the captain's key opens
   the sunken chest" - instead of the pad by the key. A gate one tile wide needs the
@@ -420,7 +435,7 @@ python3 docs/plans/bonanza-courses/bay/sketch.py --bbc --force   # apps/bonanza/
 python3 tools/bbcourse.py -o DIR apps/bonanza/courses/bay.bbc    # alone: about 40 s; DIR/BZDBAY.BIN is the route demo
 python3 docs/plans/bonanza-courses/bay/measure.py --chest DIR    # DIR/BZDBAY-CHEST.BIN: the chest's run, exit 1
 python3 tools/bbcourse.py --guide apps/bonanza/courses/bay.bbc --log DIR/BZDBAY.BIN --log DIR/BZDBAY-CHEST.BIN   # G1, G3, G11, G12, both exits
-python3 tools/bbmap.py apps/bonanza/courses/bay.bbc -o docs/plans/bonanza-courses/bay/map.png --log DIR/BZDBAY.BIN --log DIR/BZDBAY-CHEST.BIN
+python3 tools/bbmap.py apps/bonanza/courses/bay.bbc -o docs/plans/bonanza-courses/bay/map.png --log DIR/BZDBAY.BIN   # one log; the branches are drawn from the course
 python3 docs/plans/bonanza-courses/bay/measure.py                # section 3's numbers, on the model
 ```
 
