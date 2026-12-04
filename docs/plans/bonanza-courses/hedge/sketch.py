@@ -30,6 +30,11 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 import protokit                                                    # noqa: E402
 from protokit import Proto                                         # noqa: E402
+sys.path.insert(0, HERE)
+try:                                       # the art step's file (hedge/art.py): its decals and gate art, when there
+    import art as ART                      # noqa: E402
+except ImportError:
+    ART = None
 
 protokit.BRANCH_RGBS = [(245, 245, 255), (0, 225, 255), (150, 255, 120), (255, 160, 60)]
 
@@ -288,7 +293,8 @@ ZG = ZL + 3 * STEP
 GZ0 = GY1 - 2 * SD - 5              # the gazebo's back row
 p.floor("Z", 11, GZ0, 16, GZ0 + 5, ZG, "the GAZEBO, 5 x 5, an octagon")
 p.octa(11, GZ0, 16, GZ0 + 5)
-p.gate(13, GY1 - 1, "ring", "y")
+_GATE_ART = getattr(ART, "GATES", {}).get("gate")
+p.gate(13, GY1 - 1, "ring", "y", art=_GATE_ART)      # its art a wrought-iron garden gate (hedge/art.py, ART.md)
 p.guard(12, GZ0, 15, GZ0 + 1, sides=["-y"])
 p.guard(11, GZ0 + 1, 12, GZ0 + 4, sides=["-x"])
 p.guard(15, GZ0 + 1, 16, GZ0 + 4, sides=["+x"])
@@ -302,10 +308,38 @@ p.guard(19, 14, 20, 17, sides=["+x"])
 p.guard(7, 14, 13, 15, sides=["-y"])
 p.guard(14, 14, 20, 15, sides=["-y"])
 
-p.clock(39, 34, Z, "gate")
-p.clock(24, 43, Z, "knot", own_tile=True)
-p.clock(11, 30, Z, "pond")                  # by the stones' end and the walk to the roses (G12)
-p.clock(18, 15, ZL, "lawn")
+# the clocks: the PICK is a STANDARD ROSE in a garden urn that sheds its petals down the course (hedge/CLOCKS.md;
+# its frames are drawn, priced and checked in hedge/clocks/frames.py).  A clock frame is code in tools/bbcourse.py,
+# which an art step may not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool
+# support"); until then the course ships the tool's crystal.  `--rose` forces the names (a file that compiles only
+# once they are in).  No clock moved for the art.
+CLOCK_FRAMES = ("rose0", "rose1", "rose2", "rose3")
+
+
+def _frames():
+    if "--rose" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+ROSE = _FR[0] is not None
+CLOCK_NOTE = ("gate: six roses", "knot: four roses", "pond: two roses", "lawn: bare, the petals down") \
+    if ROSE else ("gate", "knot", "pond", "lawn")
+p.clock(39, 34, Z, CLOCK_NOTE[0], frame=_FR[0])
+p.clock(24, 43, Z, CLOCK_NOTE[1], own_tile=True, frame=_FR[1])
+p.clock(11, 30, Z, CLOCK_NOTE[2], frame=_FR[2])     # by the stones' end and the walk to the roses (G12)
+p.clock(18, 15, ZL, CLOCK_NOTE[3], frame=_FR[3])
+
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/hedge/art.py draws the files and places them: ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 
 # ---- the long way round (the main route: no hedge hopped; the gazebo's two half-unit steps are rolled) -------
