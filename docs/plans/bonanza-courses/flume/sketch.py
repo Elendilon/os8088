@@ -115,6 +115,7 @@ for x, y in BUMPERS:
 SPEEDPU = (RX0 + 2, RY0 + 4)        # the speed pickup for a player who braked
 p.uses.add("pickups")
 p.pickup("speed", SPEEDPU[0], SPEEDPU[1], "for 3 respawn")
+p.glyphs[-1][1]["kind"] = "speed"                 # (the iso glyph reads `kind`, protokit stores `what`)
 
 # 4. THE BROKEN TRESTLE: the deck's SE corner gone; GAP tiles of nothing on each axis, the far side DROP lower,
 # an L of deck reaching back round the break (a ball off the rapids' east or south edge still lands) -----------
@@ -159,10 +160,11 @@ ZV = ZL + int(os.environ.get("FLUME_ZUP", "1"))   # the terrace: a step UP off t
 p.floor("V", TX0, TY0, TX1 - 1, TY0 + TN, ZV, "the whirlpool's TERRACE, 10 x 8")
 p.ramp("V", "x", TX1 - 1, TY0, TX1, TY0 + TN, ZV, ZL, "the terrace's lip, up from the sluices")
 p.pit(PX, PY, ZV, PR, PD)
+TPAD = tuple(int(v) for v in os.environ.get("FLUME_TPAD", "%d,%d,%d,%d" % (PX - 1, PY - 1, PX + 1, PY + 1)).split(","))
 WOUT = (PX + TY0 + TN + 1 - PY, TY0 + TN + 1)       # the waterfall's mouth: the cell the teleport puts the ball out on - straight
                                     # DOWN the screen from the hole (x - y the bowl's), so the camera's jump is a
                                     # vertical one (G3)
-p.teleport((PX - 1, PY - 1, PX + 1, PY + 1), WOUT, kind="launch", out="+y", extra="speed 0 0 0 height 6")
+p.teleport(TPAD, WOUT, kind="launch", out="+y", extra="speed 0 0 0 height 6")
 # (a LAUNCH at rest, not a DROP: the ball falls STRAIGHT down the cliff - a drop throws it out along +y, which is
 # a flight across the screen, G3; FLUME.md 11)
 p.surface("sand", PX + PR, TY0, TX1, TY0 + TN, (200, 180, 120))   # the terrace's entry: the sluices' pace taken
@@ -335,8 +337,8 @@ p.beat(PX - 2, PY - 2, "The whirlpool", "The bowl takes the ball round and down,
        "swallows it. Its other end is the mouth in the cliff, straight below.")
 p.beat(WOUT[0] + 2, WOUT[1] + .2, "The waterfall", "It comes out of a mouth high in the cliff and drops "
        "straight down to the plunge basin, six units. Out along the cliff's foot: the gap in the rocks.", z=ZW + 5)
-p.beat(JX + 3, QY + 2.5, "The log jam", "Three short falls, and under each a row of logs (pop-up spikes) that "
-       "surface in a wave. Go with the wave, not into it.")
+p.beat(JX + 3, QY + 2.5, "The log jam", "Six flat tiles and three rows of logs (pop-up spikes) that "
+       "surface in a wave that follows the run: go with it at pace, or wait for it to pass.")
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--bbc"]:
@@ -348,4 +350,5 @@ if __name__ == "__main__":
         p.write_bbc(os.path.join(ROOT, "apps", "bonanza", "courses", "flume.bbc"))   # (way points: no heights)
     else:
         p.head = p.make_head()
+        p.route = [q[:2] for q in p.route]              # (the sheet's drawing reads (x, y) way points)
         p.main(HERE, os.path.join(ROOT, "apps", "bonanza", "courses", "flume.bbc"))
