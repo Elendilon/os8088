@@ -1,34 +1,154 @@
-; PLACEHOLDER: Roundhouse Junction's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 21, "Roundhouse Junction": ROUNDHOUSE JUNCTION's own (SPEC.md 141.20)
+;
+; A RAILWAY GALOP in A major, 2/4 at 204.8 to the quarter (102.4 bars a
+; minute): `groove 4`, a 16th is one row of FOUR sub-ticks (73 ms), a bar of
+; 2/4 is eight rows (32 sub-ticks, 0.59 s) and a pattern is four bars (rows
+; 32, 128 sub-ticks, 2.34 s). ONE SCALE in every part - A B C+ D E F+ G+, no
+; accidental anywhere; the tunnel is F sharp minor, the same seven notes.
+;
+; The course is a train set and the ball is the train: a station, a level
+; crossing, a tunnel, a signal box and its points, an express up an incline,
+; and a roundhouse whose turntable deals the ball onto the Mountain line or the
+; Coast line. The galop is the nineteenth century's railway dance (Lumbye's
+; Copenhagen Steam Railway Galop, 1847): a toy train's own music. Its motif is
+; the TURNTABLE - a melodic TURN (upper note, note, lower note, note: the
+; ornament is called a turn) - after a climb up the chord, the train pulling
+; out:
+;   e8 a8 >c+8 e8 | f+16 e16 d16 e16 a8 e8 |        (over A | A)
+; and the same shape on the dominant, as a galop's strain answers.
+;
+; Intro (8 bars), the STATION: the guard's whistle - organ, an A major chord,
+;    "toot, toooot" - then the engine pulls away: the bass chuffs in quarters,
+;    8ths, 16ths, and runs up the scale into the train's first note.
+; A  (16 bars), the MAIN LINE, organ: the motif on A and on E, a fall down E7
+;    and a climb, an open E; the motif again and a close on A. Oom-pah: the
+;    pedal on the beat, the harp on the off-beats, hats chuffing in 8ths.
+; B  (24 bars), the TURNTABLE, glockenspiel in 16ths that go round and round
+;    the chord (D, A, Bm, E, A) over the organ held; then it DEALS: once onto
+;    the MOUNTAIN line (four bars of arpeggios climbing D, E, F+m to a held E6,
+;    the summit halt), the turning again, and once onto the COAST line (four
+;    bars of arpeggios falling from D6 like waves, a close on A).
+; A  again.
+; C  (24 bars), the TRIO: the TUNNEL in F+ minor, the harp low with only hats
+;    in the dark (8 bars); the SIGNAL BOX - the glockenspiel rings the bell code
+;    for an express, four beats, and the bass answers four beats between them -
+;    and the points thrown (8 bars); the EXPRESS, organ 16ths up A and D and E,
+;    and the whistle at the top of the incline, E6 over a G+ B third; then the
+;    bass chuffs up E7 into the main line.
+; Intro, A B A C for ever: the loop is 20 patterns, 80 bars, 2,560 sub-ticks,
+; 46.9 s; one pass with the intro 51.6 s. Two bars are the sea wall's spikes'
+; period (128 sub-ticks, a pattern) and two patterns the level crossing's
+; (256): the song keeps the railway's TIMETABLE, its rate; no song can hold
+; the phase.
+;
+; IN TUNE (measured on the tool's model, not heard; KEEP.md section 16):
+; - ONE scale in every part, as above. Its semitones are C+ - D and G+ - A; no
+;   two parts hold either pair longer than a passing 8th.
+; - only the bank's patches MEASURED true on the tool's OPL2: organ, glock,
+;   harp, pedal. No bass, pluckbass, lute or stab (flat as they decay), nothing
+;   with the chip's vibrato, no scoop, no arpeggio macro.
+; - THE SPEAKER: the lead is the tune; `spkbass` gives it the bass where the
+;   lead rests, and every bass note in such a rest is D3 or above and a note of
+;   its chord. Its drum blips are pitched: the snare's A and the kick's D and B
+;   are all in A major. No tom and no clap (the clap is E's, but the tom falls
+;   through G natural). The kick and snare are kept to a bar's first beat and
+;   the even bars' second; the chuff is the HAT, which the speaker does not
+;   play, so it eats no note there.
 
 song roundhouse "Roundhouse Junction"
-groove 5
+groove 4
 unit 16
-rows 11
+rows 32
+measure 8
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead organ
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the station. The whistle, then the engine pulls away ---------------------------
+lead LI1 = o5 e8 r8 e4 | e2 | r2 | r2 |
+chord KI1 = @organ v9 o4 [a >c+]8 r8 [a >c+]4 | [a >c+]2 | r2 | r2 |
+bass BI1 = r2 | r2 | o3 a4 e4 | a4 e4 |
+drum DI1 = r2 | r2 | k4 s4 | k4 s4 |
+bass BI2 = o3 a8 e8 a8 e8 | a8 e8 a8 e8 | a16 e16 a16 e16 a16 e16 a16 e16 | e16 f+16 g+16 a16 b16 >c+16 d16 r16 |
+chord KI2 = v10 o4 r8 [c+ e a]8 r8 [c+ e a]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [e g+ b]8 r8 [e g+ b]8 |
+drum DI2 = k8 h8 s8 h8 | k8 h8 s8 h8 | k16 h16 h16 h16 s16 h16 h16 h16 | h16 h16 h16 h16 h16 h16 h16 h16 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- A: the main line. The motif: up the chord, and the turn ------------------------------------
+lead LA1 = o4 e8 a8 >c+8 e8 | o5 f+16 e16 d16 e16 a8 e8 | o4 g+8 b8 >e8 g+8 | o5 a16 g+16 f+16 g+16 b8 g+8 |
+lead LA2 = o5 d8 <b8 g+8 e8 | o4 a16 b16 >c+16 d16 e8 c+8 | o5 d8 f+8 a8 f+8 | o5 e4. r8 |
+lead LA3 = o5 f+8 a8 >d8 <a8 | o5 e16 f+16 e16 d16 c+8 <a8 | o5 d8 <b8 g+8 b8 | o4 a4 r4 |
+; the pedal on the beat; in a lead rest only a note of D3 or above
+bass BA1 = o2 a8 r8 >e8 r8 | o2 a8 r8 >e8 r8 | o2 e8 r8 b8 r8 | o2 e8 r8 b8 r8 |
+bass BA2 = o2 e8 r8 b8 r8 | o2 a8 r8 >e8 r8 | o2 d8 r8 a8 r8 | o2 e8 r8 o3 g+8 b8 |
+bass BA3 = o2 d8 r8 a8 r8 | o2 a8 r8 >e8 r8 | o2 e8 r8 b8 r8 | o2 a8 r8 o3 e16 f+16 g+16 a16 |
+; the harp on the off-beats
+chord KA1 = v10 o4 r8 [c+ e a]8 r8 [c+ e a]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [e g+ b]8 r8 [e g+ b]8 | r8 [e g+ b]8 r8 [e g+ b]8 |
+chord KA2 = v10 o4 r8 [d e g+]8 r8 [d e g+]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [d f+ a]8 r8 [d f+ a]8 | r8 [e g+ b]8 r8 [e g+ b]8 |
+chord KA3 = v10 o4 r8 [d f+ a]8 r8 [d f+ a]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [d e g+]8 r8 [d e g+]8 | r8 [c+ e a]8 r8 r8 |
+drum DA = k8 h8 h8 h8 | h8 h8 s8 h8 | k8 h8 h8 h8 | h8 h8 s8 h8 |
+
+; --- B: the turntable. Round and round the chord, then it deals ---------------------------------
+lead LB1 = @glock o5 a16 f+16 d16 f+16 a16 f+16 d16 f+16 | o5 b16 a16 f+16 a16 >d8 <a8 | o5 a16 e16 c+16 e16 a16 e16 c+16 e16 | o5 b16 a16 e16 a16 >c+8 <a8 |
+lead LB2 = @glock o5 b16 f+16 d16 f+16 b16 f+16 d16 f+16 | o5 b16 g+16 e16 g+16 b16 g+16 e16 g+16 | o6 c+16 <a16 e16 a16 >c+16 <a16 e16 a16 | o5 b4 r8 e8 |
+; the Mountain line: climbing, ledge by ledge, to the summit halt
+lead LB3 = @glock o5 d8 f+8 a8 >d8 | o5 e8 g+8 b8 >e8 | o5 f+8 a8 >c+8 f+8 | o6 e4. r8 |
+; the Coast line: down to the sea in waves, and home
+lead LB4 = @glock o6 d8 <a8 f+8 d8 | o5 c+8 <a8 e8 c+8 | o4 b8 >d8 e16 f+16 e16 d16 | o5 c+4 <a4 |
+bass BB1 = o2 d4 a4 | o2 f+4 a4 | o2 a4 >e4 | o2 a4 >c+4 |
+bass BB2 = o2 b4 >f+4 | o2 e4 b4 | o2 a4 >e4 | o2 e4 o3 b4 |
+bass BB3 = o2 d4 a4 | o2 e4 b4 | o2 f+4 >c+4 | o3 e4 g+8 b8 |
+bass BB4 = o2 d4 a4 | o2 a4 >e4 | o2 e4 b4 | o2 a4 >e4 |
+chord KB1 = @organ v9 o4 [d f+ a]2 | [d f+ a]2 | [c+ e a]2 | [c+ e a]2 |
+chord KB2 = @organ v9 o3 [b >d f+]2 | o3 [b >e g+]2 | o4 [c+ e a]2 | o3 [b >e g+]2 |
+chord KB3 = @organ v9 o4 [d f+ a]2 | o3 [b >e g+]2 | o4 [c+ f+ a]2 | o3 [b >e g+]2 |
+chord KB4 = @organ v9 o4 [d f+ a]2 | o4 [c+ e a]2 | o3 [b >e g+]2 | o4 [c+ e a]2 |
+
+; --- C: the trio. The tunnel, in F+ minor, the harp in the dark ---------------------------------
+lead LC1 = @harp o4 f+4 a4 | o4 g+8 f+8 e8 c+8 | o4 d4 f+4 | o4 e8 d8 c+8 <b8 |
+lead LC2 = @harp o4 a4 >c+4 | o4 b8 a8 g+8 e8 | o4 f+4 e8 d8 | o4 c+4. r8 |
+bass BC1 = o2 f+8 >c+8 <f+8 >c+8 | o2 f+8 >c+8 <e8 >c+8 | o2 d8 a8 d8 a8 | o2 c+8 g+8 c+8 g+8 |
+bass BC2 = o2 f+8 >c+8 <f+8 >c+8 | o2 e8 b8 e8 b8 | o2 d8 a8 d8 a8 | o3 c+8 <g+8 >e8 g+8 |
+drum DT = h8 h8 h8 h8 | h8 h8 h8 h8 | h8 h8 h8 h8 | h8 h8 h8 h8 |
+; the signal box: the bell code for an express (four beats), and the bass's answer
+lead LC3 = @glock o6 e16 r16 e16 r16 e16 r16 e16 r16 | r2 | o6 e16 r16 e16 r16 e16 r16 e16 r16 | r2 |
+bass BC3 = o3 e2 | o3 b16 r16 b16 r16 b16 r16 b16 r16 | o3 e2 | o3 g+16 r16 g+16 r16 g+16 r16 g+16 r16 |
+chord KC3 = @organ v9 o3 [b >e g+]2 | [b >e g+]2 | [b >e g+]2 | [b >e g+]2 |
+drum DS = h4 h4 | h4 h4 | h4 h4 | h4 h4 |
+; ...and the points thrown
+lead LC4 = @glock o5 b8 >e8 <b8 g+8 | o5 a8 >d8 <a8 f+8 | o5 g+8 b8 >e8 g+8 | o6 b4 r4 |
+bass BC4 = o2 e4 b4 | o2 d4 a4 | o2 e4 b4 | o2 e8 r8 o3 e16 g+16 b16 >d16 |
+chord KC4 = @organ v9 o3 [b >e g+]2 | o4 [d f+ a]2 | o3 [b >e g+]2 | o3 [b >e g+]4 r4 |
+; the express, and up the incline to the whistle
+lead LC5 = o4 a16 b16 >c+16 d16 e16 f+16 g+16 a16 | o5 a8 e8 c+8 e8 | o5 d16 e16 f+16 g+16 a16 b16 >c+16 d16 | o6 d8 <a8 f+8 a8 |
+lead LC6 = o5 e16 f+16 g+16 a16 b16 >c+16 d16 e16 | o6 e8 d8 c+8 <b8 | o6 e2 | r2 |
+bass BC5 = o2 a8 r8 >e8 r8 | o2 a8 r8 >e8 r8 | o2 d8 r8 a8 r8 | o2 d8 r8 a8 r8 |
+bass BC6 = o2 e8 r8 b8 r8 | o2 e8 r8 b8 r8 | o2 e2 | o3 e8 g+8 b8 >d8 |
+chord KC5 = v10 o4 r8 [c+ e a]8 r8 [c+ e a]8 | r8 [c+ e a]8 r8 [c+ e a]8 | r8 [d f+ a]8 r8 [d f+ a]8 | r8 [d f+ a]8 r8 [d f+ a]8 |
+chord KC6 = v10 o4 r8 [e g+ b]8 r8 [e g+ b]8 | r8 [e g+ b]8 r8 [e g+ b]8 | @organ v9 o5 [g+ b]2 | r2 |
+drum DX = k8 h8 s8 h8 | k8 h8 s8 h8 | k8 h8 s8 h8 | k8 h8 s8 h8 |
+drum DW = k8 h8 h8 h8 | s8 s8 s8 s8 | k4 r4 | r2 |
+
+order -   BI1 KI1 DI1        ; 0: the station: the whistle, and the first chuffs
+order -   BI2 KI2 DI2        ;    the engine pulls away, and runs up to the first note
+order LA1 BA1 KA1 DA         ; 2: A, the main line - the loop comes back here.  A A E E
+order LA2 BA2 KA2 DA         ;    E7 A D E: open
+order LA1 BA1 KA1 DA         ;    A A E E
+order LA3 BA3 KA3 DA         ;    D A E7 A: close
+order LB1 BB1 KB1 DA         ; 6: B, the turntable.  D D A A
+order LB2 BB2 KB2 DA         ;    Bm E A E
+order LB3 BB3 KB3 DA         ;    the Mountain line: D E F+m E
+order LB1 BB1 KB1 DA         ;    the turntable again
+order LB2 BB2 KB2 DA         ;    Bm E A E
+order LB4 BB4 KB4 DA         ;    the Coast line: D A E A
+order LA1 BA1 KA1 DA         ; 12: A again
+order LA2 BA2 KA2 DA         ;    E7 A D E: open
+order LA1 BA1 KA1 DA         ;    A A E E
+order LA3 BA3 KA3 DA         ;    D A E7 A: close, into the trio
+order LC1 BC1 -   DT         ; 16: C, the trio - the tunnel.  F+m F+m D C+m
+order LC2 BC2 -   DT         ;    F+m E D C+m
+order LC3 BC3 KC3 DS         ;    the signal box's bell code.  E
+order LC4 BC4 KC4 DS         ;    the points.  E D E E
+order LC5 BC5 KC5 DX         ;    the express.  A A D D
+order LC6 BC6 KC6 DW         ;    the incline and the whistle.  E, and the chuffs up E7
 loop 2
