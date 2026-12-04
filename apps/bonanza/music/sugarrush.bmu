@@ -1,34 +1,192 @@
-; PLACEHOLDER: Sugar Rush's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 20, "Sugar Rush": SUGAR RUSH's own (SPEC.md 141.20)
+;
+; F MAJOR at 164 BPM, straight: a 16th is one row of FIVE sub-ticks, a bar of
+; 4/4 a pattern (rows 16, 80 sub-ticks, 1.46 s). ONE SCALE in every part -
+; F G A Bb C D E, no accidental anywhere - so no note is raised in one part
+; while another has it plain.
+;
+; The course is a sweet shop and the ball is a GUMBALL: out of the machine,
+; down the spiral, over the gumdrops, along the jelly trampolines, through the
+; lollipop bumpers, round the liquorice whip, across the chocolate river, up
+; the candy canes and the three tiers of the cake to the cherry. It is a FLOW
+; course - every sweet hands the ball on with its speed - so the tune never
+; stops moving, and its motif is the gumball BOUNCING: a note, a quick drop
+; and back up, a catch of breath, and up again, then a roll down the chord:
+;   c8 <a16 >c16 r16 <a16 >c8 | d8 c8 <a8 f8 |          (over F)
+; (the 16th rest is the ball in the air, and the speaker's bass fills it).
+;
+; Intro (1 bar): the handle turns - four clicks - and the gumball drops out of
+;    the chute: six glockenspiel notes falling down the F chord onto the tray.
+; A  (8 bars), the SPIRAL and the GUMDROPS, glockenspiel: the bounce on F, on
+;    C, on Gm, on C (a pickup each time), then on Dm and Bb, a run over C
+;    and a close on F with an octave pop. The harp bounces in octaves under it
+;    in 8ths; the music box pops a chord on two and four.
+; B  (8 bars), the JELLIES and the LOLLIPOPS, music box then glockenspiel:
+;    three trampolines rising - a low note, a leap of a tenth, a hang, a slip
+;    back (Bb, C, Dm, each a step higher) - a fall down the scale onto the
+;    sugared landing; then the lollipop forest, pinball without flippers:
+;    16ths with rests between them that ricochet across the chord, a fall to
+;    the drain and a half close on C.
+; C  (8 bars), the LIQUORICE WHIP and the CHOCOLATE RIVER, organ: the course's
+;    one slow breath. Long notes swinging up and down the S (Dm, Bb, Gm, C)
+;    over the pedal and a held organ chord, half-time drums; then the river,
+;    floating; two marshmallow hops; and four 8ths climbing into -
+; D  (8 bars), the CANDY CANES and the CAKE, glockenspiel: stripes - two
+;    notes alternating in 16ths, a chord higher every half bar - and the lip's
+;    jump to a held C7; then the bounce three times, a tier higher each time
+;    (Bb, C, Dm), and the cherry on top: the bounce on F with the top F held.
+; Intro, A B C D for ever: the loop is 32 bars, 2,560 sub-ticks, 46.9 s; one
+; pass with the intro 48.3 s.
+;
+; IN TUNE (measured on the tool's renders, not heard; KEEP.md section 16's
+; method): only the bank's patches measured true there - glockenspiel, music
+; box, harp, organ, pedal. No pluckbass, bass, lute or stab (they read flat
+; as they decay), nothing with the chip's vibrato, no scoop, no arpeggio.
+; THE SPEAKER: the lead is the tune; `spkbass` gives it the bass only where
+; the lead rests (the motif's 16th rest, the ends of phrases), and every bass
+; note written is C3 or above, so every note the speaker can reach is too.
+; Its drum blips are the kick's D, the snare's A and the clap's E, all in F
+; major; no tom is written. Where a chord sounds under a passing note a
+; semitone from one of its own (E over Dm, A over Bb), the passing note was
+; moved: a chord's neighbour is never written against it.
 
 song sugarrush "Sugar Rush"
 groove 5
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead glock
+voice bass harp
+voice chord musicbox
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the handle turns and the gumball drops ---------------------------------
+lead LI  = v13 o6 r4 r8 l16 c <a f c <a f c4 |
+bass BI  = v10 o3 f4 c4 r2 |
+drum DI  = v8 h8 h8 h8 h8 r2 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the spiral and the gumdrops: the BOUNCE ------------------------------------------
+lead LA1 = v13 o5 c8 <a16 >c16 r16 <a16 >c8 d8 c8 <a8 f8 |
+lead LA2 = v13 o4 g8 a16 b-16 r16 a16 g8 e4 r8 c8 |
+lead LA3 = v13 o5 d8 <b-16 >d16 r16 <b-16 >d8 e8 d8 <b-8 g8 |
+lead LA4 = v13 o4 a8 b-16 >c16 r16 <b-16 a8 g4 r8 c8 |
+lead LA5 = v13 o5 d8 <a16 >d16 r16 <a16 >d8 c8 d8 <a8 f8 |
+lead LA6 = v13 o4 b-8 >d16 f16 r16 d16 <b-8 >c8 d8 f8 d8 |
+lead LA7 = v13 o4 g8 b-16 >d16 r16 c16 <b-8 a8 g8 a8 b-8 |
+lead LA8 = v13 o5 c8 <a8 f4 >f4 r4 |
+
+; the harp bounces in octaves: root, its octave, the fifth, the octave - 8ths
+bass BF  = v10 o3 f8 >f8 c8 f8 <f8 >f8 c8 f8 |
+bass BC  = v10 o3 c8 >c8 <g8 >c8 <c8 >c8 <g8 >c8 |
+bass BG  = v10 o3 g8 >g8 d8 g8 <g8 >g8 d8 g8 |
+bass BD  = v10 o3 d8 >d8 <a8 >d8 <d8 >d8 <a8 >d8 |
+bass BB  = v10 o3 b-8 >b-8 f8 b-8 <b-8 >b-8 f8 b-8 |
+bass BDF = v10 o3 d8 >d8 <a8 >d8 <f8 >f8 c8 f8 |
+
+; the music box pops the chord on two and four
+chord PF  = v7 o4 r4 [f a >c]4 r4 [f a >c]4 |
+chord PC  = v7 o4 r4 [e g >c]4 r4 [e g >c]4 |
+chord PG  = v7 o4 r4 [g b- >d]4 r4 [g b- >d]4 |
+chord PD  = v7 o4 r4 [d f a]4 r4 [d f a]4 |
+chord PB  = v7 o4 r4 [d f b-]4 r4 [d f b-]4 |
+
+drum DA  = v8 k8 h8 c8 h8 k8 k8 c8 h8 |
+
+; --- B: the jellies (music box) and the lollipop forest (glockenspiel) -------------------
+lead LB1 = @musicbox v14 o4 b-8 >f8 >d4. c8 <b-8 r8 |
+lead LB2 = @musicbox v14 o4 c8 >g8 >e4. d8 c8 r8 |
+lead LB3 = @musicbox v14 o4 d8 >a8 >f4. e8 d8 r8 |
+lead LB4 = @musicbox v14 o6 e8 d8 c8 <b-8 a8 g8 c4 |
+lead LB5 = v13 o5 f16 r16 d16 r16 b-16 r16 >d16 r16 <f16 r16 >f8 <b-8 r8 |
+lead LB6 = v13 o5 g16 r16 e16 r16 c16 r16 e16 r16 g16 r16 >e8 c8 r8 |
+lead LB7 = v13 o6 d16 c16 <a16 f16 a16 f16 d16 <a16 >c8 <a8 f8 c8 |
+lead LB8 = v13 o4 b-8 >c8 d8 e8 g4 r4 |
+
+; a jelly: the root held, a bounce to its octave, the fifth held, the octave
+bass JB  = v10 o3 b-4. >b-8 f4. b-8 |
+bass JC  = v10 o3 c4. >c8 <g4. >c8 |
+bass JD  = v10 o3 d4. >d8 <a4. >d8 |
+
+chord HB  = v7 o4 [d f b-]2 [d f b-]2 |
+chord HC  = v7 o4 [e g >c]2 [e g >c]2 |
+chord HD5 = v7 o4 [d a >d]2 [d a >d]2 |
+chord HDF = v7 o4 [d f a]2 [f a >c]2 |
+
+drum DJ  = v8 k8 r8 h8 r8 c8 r8 h8 h8 |
+drum DP  = v8 k16 h16 h16 h16 c16 h16 h16 h16 k16 h16 h16 h16 c16 h16 h8 |
+
+; --- C: the liquorice whip and the chocolate river, on the organ ------------------------
+lead LC1 = @organ v13 o5 a2 f4. d8 |
+lead LC2 = @organ v13 o5 d4. f8 b-2 |
+lead LC3 = @organ v13 o5 b-4. >d8 <b-4 g4 |
+lead LC4 = @organ v13 o5 e4. g8 >c2 |
+lead LC5 = @organ v13 o5 f4 d8 f8 a2 |
+lead LC6 = @organ v13 o5 g4 f8 d8 f2 |
+lead LC7 = @organ v13 o5 g8 >d4 r8 <a8 >e4 r8 |
+lead LC8 = @organ v13 o5 g4 r4 c8 d8 e8 g8 |
+
+bass WD  = @pedal v12 o2 d2 a2 |
+bass WB  = @pedal v12 o2 b-2 >f2 |
+bass WG  = @pedal v12 o2 g2 >d2 |
+bass WC  = @pedal v12 o3 c2 <g2 |
+bass WB2 = @pedal v12 o2 b-2 >d2 |
+bass WGC = @pedal v12 o3 g4 d4 c4 g4 |
+bass WCC = @pedal v12 o3 c4 g4 e4 c4 |
+
+chord OD  = @organ v7 o4 [d f a]1 |
+chord OB  = @organ v7 o4 [d f b-]1 |
+chord OG  = @organ v7 o4 [g b- >d]1 |
+chord OC  = @organ v7 o4 [e g >c]1 |
+chord OGC = @organ v7 o4 [g b- >d]2 [e g >c]2 |
+
+drum DC  = v8 k4 r8 h8 c4 r8 h8 |
+
+; --- D: the candy canes and the cake, on the glockenspiel -------------------------------
+lead LD1 = v13 o5 l16 f c f c a f a f >c <a >c <a >f8 r8 |
+lead LD2 = v13 o5 l16 e c e c g e g e b- g b- g >e8 r8 |
+lead LD3 = v13 o5 l16 d <a >d <a >f d f d a f a f >d8 r8 |
+lead LD4 = v13 o5 g8 >c8 e8 g8 >c2 |
+lead LD5 = v13 o5 d8 <b-16 >d16 r16 <b-16 >d8 f4 r4 |
+lead LD6 = v13 o5 e8 c16 e16 r16 c16 e8 g4 r4 |
+lead LD7 = v13 o5 f8 d16 f16 r16 d16 f8 a4 r4 |
+lead LD8 = v13 o6 c8 <a16 >c16 r16 <a16 >c8 f4 r4 |
+
+chord QF  = @organ v7 o4 [f a >c]1 |
+
+drum DD  = v8 k8 h8 s8 h8 k8 k8 s8 h8 |
+drum DF  = v8 s16 s16 s16 s16 s8 s8 k4 r4 |
+
+order LI  BI  -   DI          ; 0: the handle turns, the gumball drops
+order LA1 BF  PF  DA          ; 1: A, the bounce - the loop comes back here.  F
+order LA2 BC  PC  DA          ;    C
+order LA3 BG  PG  DA          ;    Gm
+order LA4 BC  PC  DA          ;    C
+order LA5 BD  PD  DA          ;    Dm
+order LA6 BB  PB  DA          ;    Bb
+order LA7 BC  PC  DA          ;    C (the lead's B flat a passing 7th)
+order LA8 BF  PF  DA          ;    F: the octave pop
+order LB1 JB  HB  DJ          ; 9: B, the jellies.  Bb
+order LB2 JC  HC  DJ          ;    C
+order LB3 JD  HD5 DJ          ;    Dm (a bare fifth: the slip is an E)
+order LB4 JC  HC  DJ          ;    C: the sugared landing
+order LB5 BB  PB  DP          ; 13: the lollipop forest.  Bb
+order LB6 BC  PC  DP          ;    C
+order LB7 BDF HDF DP          ;    Dm F: the drain
+order LB8 BC  PC  DP          ;    C: a half close
+order LC1 WD  OD  DC          ; 17: C, the liquorice whip.  Dm
+order LC2 WB  OB  DC          ;    Bb
+order LC3 WG  OG  DC          ;    Gm
+order LC4 WC  OC  DC          ;    C
+order LC5 WD  OD  DC          ; 21: the chocolate river.  Dm
+order LC6 WB2 OB  DC          ;    Bb
+order LC7 WGC OGC DC          ;    Gm C: two marshmallows
+order LC8 WCC OC  DC          ;    C: four 8ths up into the canes
+order LD1 BF  QF  DD          ; 25: D, the candy canes.  F
+order LD2 BC  OC  DD          ;    C
+order LD3 BD  OD  DD          ;    Dm
+order LD4 BC  OC  DF          ;    C: the lip, the jump
+order LD5 BB  OB  DD          ; 29: the cake, tier by tier.  Bb
+order LD6 BC  OC  DD          ;    C
+order LD7 BD  OD  DD          ;    Dm
+order LD8 BF  QF  DF          ;    F: the cherry
+loop 1
