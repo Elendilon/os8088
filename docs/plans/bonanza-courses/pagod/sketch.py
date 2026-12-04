@@ -211,7 +211,11 @@ p.octa(X(SX), Y(SY), X(SX + 6), Y(SY + 6))
 p.wall(X(SX), Y(SY + 2), X(SX + 1), Y(SY + 4), ZG + 3, note="the shrine")
 p.cup(X(SX + 2), Y(SY + 2))
 p.exit("EXIT: the garden shrine")
-p.clock(X(YA + 4), Y(YB + 1), ZG, "gate and shrine", own_tile=True)
+# the clocks (G9 - G12, finish rule): one on roof 2's right eave in view of the whole climb, one in the garden in
+# front of the shrine for the start and the cup - each over 200 lines from the next up the screen, so no CGA
+# window holds two (G10)
+p.clock(X(S2 - 1), Y(S3 - 2), Z2, "roof 2's eave", own_tile=True)
+p.clock(X(YA + 7), Y(YB + 2), ZG, "gate and shrine", own_tile=True)
 
 # =========================================== the sheet ========================================================
 bx, px = X(BX + 0.5), X(S1 + 0.9)
