@@ -77,7 +77,7 @@ floor rect  44  18  47  20  ramp y 18 20 6 5   # the rock's ramp, 3 wide
 floor rect  41  14  47  18  flat 6   # the TERRACE
 floor rect  43  12  46  15  flat 7.5   # the LIGHTHOUSE's plinth
 guard rect  43  12  46  15 side -y +x
-floor rect  44  13  45  14  flat 13   # the TOWER; its top is a floor for the lamp (the last clock)
+floor rect  44  13  45  14  flat 10   # the TOWER; its top is a floor for the lamp (the last clock)
 wall  rect  41  12  43  13  flat 8.5   # the keeper's cottage
 float rect   6   7   9  11 thick 1
 float rect   9  10  11  11 thick 1
@@ -103,7 +103,7 @@ float rect  41  20  47  23 thick 2
 float rect  44  18  47  20 thick 3
 float rect  41  14  47  18 thick 3
 float rect  43  12  46  15 thick 4.5
-float rect  44  13  45  14 thick 10
+float rect  44  13  45  14 thick 7
 float rect  41  12  43  13 thick 4
 
 pad glass 11 10
