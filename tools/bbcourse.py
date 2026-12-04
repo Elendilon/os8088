@@ -1112,7 +1112,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "keg0", "keg1", "keg2", "keg3",
                 "drum0", "drum1", "drum2", "drum3",
                 "rose0", "rose1", "rose2", "rose3",
-                "gumb0", "gumb1", "gumb2")
+                "gumb0", "gumb1", "gumb2",
+                "tank0", "tank1", "tank2", "tank3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13616,6 +13617,83 @@ def _clock_gumb(p, x0, y0, tops, pos):
 
 
 _clock_frames("gumb", _clock_gumb, (0, 1, 2))
+
+
+# ROUNDHOUSE JUNCTION's `tank` (rail/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the course's dark
+# blue on the CGA, MAG red).  A railway WATER TOWER: a riveted tank on a brick pier, a conical roof and a ball
+# finial, the digits on a white band (no window), and over them a GAUGE GLASS whose water falls down the course:
+#   tank0 (the station)     full (a fresh drip under the crane's nozzle: still filling)
+#   tank1 (the signal box)  three fifths
+#   tank2 (the pier)        a quarter
+#   tank3 (the summit)      a quarter
+# The tank, the pier and the roof are the face; the water crane's hose and the pier's stays are paint
+_TANK_LEVEL = {0: 1.0, 1: 0.6, 2: 0.25, 3: 0.25}         # the gauge's water, a fraction of its rows
+
+
+def _clock_tank(p, x0, y0, tops, pos):
+    """`tank0` .. `tank3` (above): the pier, its stays, the tank round the digits, the gauge, the roof, the hose"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, n = a.cx, a.cy, a.fx, a.n
+    wx0, wx1, wy0, wy1 = a.win
+    hw = 4 * n + 5                                  # the tank's half width
+    tl, tr = int(fx - hw), int(fx + hw)
+    gy0, gy1 = wy0 - 9, wy0 - 3                     # the GAUGE glass's rows, over the digits' band
+    rim, bot = gy0 - 2, wy1 + 3                     # the tank's top and its bottom
+    _clock_top_shadow(a, 3, 12.0, 3.6)
+    # the PIER: a brick column from the tank to the tile (4 px, geometry: it is the clock's post)
+    a.column(int(fx) - 2, bot + 1, cy - 2, lit=WHT, shade=MAG)
+    for y in range(bot + 3, cy - 2, 4):             # its courses (paint over the post's face)
+        a.put(int(fx) - 1, y, BLK, "shadow")
+    for (sx, d) in ((tl + 3, -1), (tr - 3, 1)):     # two STAYS from the tank's ends to the pier's foot (paint)
+        for k in range(0, cy - 3 - bot):
+            x = sx + int(round(-d * k * (hw - 4) / float(max(1, cy - 3 - bot))))
+            a.put(x, bot + 1 + k, BLK, "shadow")
+    # the TANK: riveted iron, the white band the digits are on, the gauge glass above it
+    lvl = _TANK_LEVEL[pos]
+    water_top = gy1 - int(round((gy1 - gy0 + 1) * lvl))       # (full: the surface row over the glass's top)
+    tank = {(x, y) for y in range(rim, bot + 1) for x in range(tl, tr + 1)}
+
+    def tink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return WHT                              # the digits' band
+        if wx0 - 1 <= x <= wx1 + 1 and gy0 <= y <= gy1:
+            if y > water_top:
+                return CYN                          # the WATER in the gauge glass
+            if y == water_top:
+                return WHT                          # its surface, catching the light
+            return WHT if (x == wx0 and y < gy0 + 3) else BLK                # the empty glass, dark; a glint
+        if y in (rim, rim + 1) or y in (bot, bot - 1) or y == wy0 - 2 or y == wy1 + 2:
+            return MAG                              # the iron hoops
+        if x <= tl + 2:
+            return WHT                              # the lit end
+        if x >= tr - 2:
+            return MAG if (x + y) & 1 else BLK      # the shaded end
+        return MAG if (x * 3 + y) % 7 else WHT      # the plates and their rivets
+    a.blob(tank, tink)
+    for y in range(gy0 - 1, gy1 + 2):               # the gauge's frame
+        a.put(wx0 - 2, y, BLK)
+        a.put(wx1 + 2, y, BLK)
+    # the ROOF: a low red cone over the rim, a ball finial
+    roof = set()
+    for k in range(5):
+        h = hw + 2 - 3 * k
+        roof |= {(x, rim - 1 - k) for x in range(int(fx - h), int(fx + h) + 1)}
+    a.blob(roof, _lit3(int(fx - hw - 2), int(fx + hw + 2)))
+    a.pattern((".KK.", "KWMK", "KMMK", ".KK."), int(fx) - 2, rim - 9)
+    # the water crane's HOSE off the tank's lit end (paint): an arm, a hanging leather bag, its nozzle
+    for x in range(tl - 6, tl):
+        a.put(x, wy0, BLK, "shadow")
+        a.put(x, wy0 + 1, MAG, "shadow")
+    for y in range(wy0 + 2, wy1 + 7):
+        a.put(tl - 6, y, BLK, "shadow")
+        a.put(tl - 5, y, MAG if y % 3 else BLK, "shadow")
+    if pos == 0:                                    # a fresh drip under the nozzle: it is still filling
+        a.put(tl - 6, wy1 + 9, CYN, "shadow")
+        a.put(tl - 6, wy1 + 10, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("tank", _clock_tank, (0, 1, 2, 3))
 
 
 def clock_pose(tsec, place):

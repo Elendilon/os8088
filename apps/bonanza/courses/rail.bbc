@@ -199,13 +199,13 @@ checkpoint 19 26 ball rubber   # flag 4: the coast
 checkpoint 32 31 ball rubber   # flag 5: the viaduct
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 9 31  flat 2   # the station clock's tile
-clock 9 31   # station
-floor tile 29 10  flat 4   # the signal box clock's tile
-clock 29 10   # signal box
-clock 38 29   # pier
-floor tile 13 6  flat 11   # the summit clock's tile
-clock 13 6   # summit
+floor tile 9 31  flat 2   # the station: full clock's tile
+clock 9 31 frame tank0   # station: full
+floor tile 29 10  flat 4   # the signal box: two thirds clock's tile
+clock 29 10 frame tank1   # signal box: two thirds
+clock 38 29 frame tank2   # pier: a third
+floor tile 13 6  flat 11   # the summit: a third clock's tile
+clock 13 6 frame tank3   # summit: a third
 
 # the autopilot's route
 way 14 30
