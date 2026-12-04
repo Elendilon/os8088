@@ -173,9 +173,7 @@ def m_hall(L):
         r, i, last = run2(ball(c, *f, ch=PLUS), k, 440)
         print("   %-4s %s" % (NAMES[k], "FELL at %.1f s, last on %s" % (i / SEC, last) if r == "FELL" else
                               "%s at %s" % (r, cell(p_at(c, f, k, PLUS)))))
-    p = ball(c, 20, S.DY, ch=PLUS)
-    r, i, last = run2(p, PX | 0, 1)
-    for x, y in ((17, 24), (16, 25), (19, 23)):
+    for x, y in ((17, 22), (16, 22), (19, 21), (15, 24)):
         p = ball(c, x, y, ch=PLUS)
         r, i = run(p, 0, 200)
         print("   at rest on %s (%s): %s after %.2f s" % ((x, y), "a crack" if (x, y) in L.cracks else "sound",
@@ -184,11 +182,10 @@ def m_hall(L):
 
 def m_stair(L):
     c = L.c
-    print("THE HAUNTED STAIR: three timed see-saws (period 256, flat 32; seeds 88, 176, 0).  From rest on each "
-          "landing, the pair -y held from phase d (a step of 4): which phases carry the ball up the flight above")
-    legs = (((14, 30), "the foot", lambda p: cell(p) == (14, 25)),
-            ((14, 25), "landing 1", lambda p: cell(p) == (14, 20)),
-            ((14, 20), "landing 2", lambda p: cell(p)[1] <= 15 or cell(p)[0] <= 13))
+    print("THE HAUNTED STAIR: two timed see-saws (period 256, flat 32; seeds 0 below, 208 above).  From rest on the "
+          "foot and the landing, the pair -y held from phase d (a step of 4): which phases carry the ball up the flight above")
+    legs = (((14, S.FY), "the foot", lambda p: cell(p) == (14, 20)),
+            ((14, 20), "the landing", lambda p: cell(p) == (14, 15)))
     for (x, y), name, done in legs:
         ok, res = [], collections.Counter()
         for d in range(0, 256, 4):
@@ -202,20 +199,28 @@ def m_stair(L):
               "%.1f - %.1f" % (min(i for _, i in ok) / SEC, max(i for _, i in ok) / SEC) if ok else "-"))
         for k, v in sorted(res.items(), key=lambda kv: -kv[1]):
             print("      %-5s last on %s: %d" % (k[0], k[1], 4 * v))
-    for d in range(0, 256, 32):
-        p = ball(c, 14, 20, n=d, ch=PLUS)
-        r, i, last = run2(p, MY, 330, stop=lambda p: cell(p)[0] <= 13 and not p.air)
-        print("   from landing 2 at phase %3d, where the top flight puts the ball: %s at %s z %.1f" % (d, r, cell(p), zu(p)))
+    ok = []
+    for d in range(0, 256, 4):
+        p = ball(c, 14, S.FY, n=d, ch=PLUS)
+        r, i, last = run2(p, MY, 900, stop=lambda p: cell(p) == (14, 15) and not p.air)
+        if r == "stop":
+            ok.append(i / SEC)
+    print("   the whole stair, the pair -y held from the foot (waiting at the foot of each flight as it must): to the "
+          "head from %d of 64 phases, in %.1f - %.1f s" % (len(ok), min(ok), max(ok)) if ok else "   the whole stair: never")
+    for d in range(0, 256, 64):
+        p = ball(c, 14, 15, n=d, ch=PLUS)
+        r, i, last = run2(p, MY, 200)
+        print("   holding -y on at the head (phase %3d): %s, last on %s" % (d, r, last))
 
 
 def m_gallery(L):
     c = L.c
-    print("THE GALLERY: two ghosts gust across it (+x, toward the stair well); from rest on the stair's head (14, 15), "
-          "-x one tile then the pair +y held from phase d")
+    print("THE GALLERY: two ghosts gust across it (+x, toward the stair well); from rest on the gallery's head (12, 15), "
+          "the pair +y held from phase d")
     ok = []
     falls = collections.Counter()
     for d in range(0, 256, 4):
-        p = ball(c, 13, 15, n=d, ch=PLUS)
+        p = ball(c, 12, 15, n=d, ch=PLUS)
         r, i, last = run2(p, PY, 500, stop=lambda p: cell(p)[1] >= S.LY + 1 and not p.air)
         if r == "stop":
             ok.append(d)
@@ -225,11 +230,11 @@ def m_gallery(L):
         spans(ok), 4 * len(ok), 4 * len(ok) / SEC, dict(falls)))
     ok = []
     for d in range(0, 256, 4):
-        p = ball(c, 12, 15, n=d, ch=PLUS)
+        p = ball(c, 11, 15, n=d, ch=PLUS)
         r, i, last = run2(p, PY, 500, stop=lambda p: cell(p)[1] >= S.LY + 1 and not p.air)
         if r == "stop":
             ok.append(d)
-    print("   the same along the wall-side lane (x 12): d in %s (%d of 256)" % (spans(ok), 4 * len(ok)))
+    print("   the same along the wall-side lane (x 11): d in %s (%d of 256)" % (spans(ok), 4 * len(ok)))
 
 
 def m_study(L):
@@ -300,30 +305,35 @@ def m_ridge(L):
 
 def m_cellar(L):
     c = L.c
-    print("THE SECRET: the hatch %s, the cellar, the crypt's key, the coal chute and the crypt's gate" % (S.HATCH,))
+    print("THE SECRET: the hatch %s, the cellar, the coal chute and the crypt's gate (the crypt's key lies by the "
+          "stair's head)" % (S.HATCH,))
     for k in (PY, K_D, K_R, PX):
-        p = ball(c, 19, 24, ch=PLUS)
+        p = ball(c, 19, 23, ch=PLUS)
         t0 = p.ntube
         r, i, last = run2(p, k, 300, stop=lambda p: p.ntube > t0 and not p.air and zu(p) < 3)
-        print("   from (19, 24) %-4s: %s at %s z %.1f in %.1f s" % (NAMES[k], "in the cellar" if r == "stop" else r, cell(p),
+        print("   from (19, 23) %-4s: %s at %s z %.1f in %.1f s" % (NAMES[k], "in the cellar" if r == "stop" else r, cell(p),
                                                                 zu(p), i / SEC))
     for k in ALL8:
-        p = ball(c, 21, 26, ch=PLUS)
+        p = ball(c, 21, 24, ch=PLUS | CROSS)
         r, i, last = run2(p, k, 440)
-        print("   in the cellar (21, 26), %-4s held 8 s: %s at %s, cross %s" % (
-            NAMES[k], r, cell(p) if r != "FELL" else last, "yes" if p.fsl[p._fk[B.GT_KP]][0] & CROSS else "no"))
+        print("   on the coal heap (21, 24), %-4s held 8 s: %s at %s" % (NAMES[k], r if r != "GOAL" else "GOAL exit %d" % p.exit,
+                                                                     cell(p) if r != "FELL" else last))
+    p = ball(c, 23, S.CY1 - 3, ch=PLUS)
+    t0 = p.ntube
+    r, i = run(p, PY, 300, stop=lambda p: p.ntube > t0 and not p.air and cell(p) == (26, S.CY1 - 1))
+    print("   from (23, %d) the pair +y into the coal chute: %s at %s in %.1f s" % (S.CY1 - 3, "out" if r == "stop" else r,
+                                                                            cell(p), i / SEC))
     for ch in (PLUS, PLUS | CROSS):
-        p = ball(c, 23, 28, ch=ch)
-        r, i = run(p, PY, 300, stop=lambda p: zu(p) > 3.5 and not p.air)
-        q = p
-        r2, i2 = run(q, lambda p, i: PX if cell(p)[0] < 27 else PY, 500)
-        print("   %s: from (23, 28) +y into the chute: %s at %s; on to the crypt: %s at %s%s" % (
-            "with the cross key" if ch & CROSS else "no cross key", r, cell(p), r2, cell(q),
-            " exit %d" % q.exit if r2 == "GOAL" else ""))
+        p = ball(c, 27, S.CY1 - 1, ch=ch)
+        r, i = run(p, PY, 300)
+        print("   %s: from (27, %d) the pair +y at the crypt's gate: %s%s at %s" % (
+            "with the crypt's key" if ch & CROSS else "no crypt's key", S.CY1 - 1, r, " exit %d" % p.exit if r == "GOAL"
+            else "", cell(p)))
     for k in ALL8:
-        p = ball(c, 26, 30, ch=PLUS)
+        p = ball(c, 26, S.CY1 - 1, ch=PLUS)
         r, i, last = run2(p, k, 440)
-        print("   by the chute's mouth (26, 30), no key, %-4s held 8 s: %s at %s" % (NAMES[k], r, cell(p) if r != "FELL" else last))
+        print("   by the chute's mouth (26, %d), no key, %-4s held 8 s: %s at %s" % (
+            S.CY1 - 1, NAMES[k], r, cell(p) if r != "FELL" else last))
 
 
 def m_drops(L):

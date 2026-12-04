@@ -58,14 +58,14 @@ p = Manor("MANOR", "Hollow Manor", "HARD", "", ["rubber", "glass"])
 for s in "GHCURSTK":
     p.col(s, (150, 150, 170))
 
-ZG, ZH, ZC, ZU, ZR = 4, 5, 2.5, 11, 17      # the graveyard, the hall, the cellar, the upper floor, the ridge
+ZG, ZH, ZC, ZU, ZR = 4, 5, 2.5, 9, 15       # the graveyard, the hall, the cellar, the upper floor, the ridge
 
 # ---- THE HOUSE (laid back to front: the ridge and tower furthest up the screen) -----------------------------
 # 1. the ROOF: a ridge one tile wide and the slope in front of it, down to a gutter over the gallery
 RY1 = 24                                    # the ridge's foot: the chimney's hearth is the next tile
 p.floor("R", 8, 14, 9, RY1, ZR, "the RIDGE, 1 wide, 10 long")
-p.ramp("R", "x", 9, 14, 12, 20, ZR, ZR - 3, "the roof's front slope")
-p.guard(11, 14, 12, 20, sides=["+x"])
+p.ramp("R", "x", 9, 14, 11, 20, ZR, ZR - 2, "the roof's front slope, down to the gutter")
+p.guard(10, 14, 11, 20, sides=["+x"])       # the GUTTER: a slip off the ridge's front costs the climb back
 p.floor("R", 9, 18, 10, 19, ZR, "the weathercock's dormer")
 p.blower(9, 18, "-x", (8, 17, 8, 19), 6, gust=(48, 80), flag=True)
 # the BELL TOWER at the ridge's far end
@@ -79,35 +79,41 @@ p.bumper(8, 12)                             # the BELL: it rings when the ball s
 
 # 2. the GALLERY and the LIBRARY: the upper floor, open to the hall
 LY = 20                                     # the library's first row
-p.floor("U", 12, 14, 14, LY, ZU, "the GALLERY, 2 wide, no rail on the hall side")
+p.floor("U", 11, 14, 14, 16, ZU, "the GALLERY's head, off the stair's head")
+p.floor("U", 11, 16, 13, LY, ZU, "the GALLERY, 2 wide, no rail on the stair well's side")
+# (a tile of void, x 13, between the gallery and the stair's top flight: the STAIR WELL, so the flight leaves at its
+# head and nowhere else - MANOR.md 11)
 for i, y in enumerate((16, 18)):            # the ghosts: gusts across the walk, each out of step with the last
-    p.blower(12, y, "+x", (12, y, 13, y), 10, gust=(48, 80), seed=96 * i)
+    p.blower(11, y, "+x", (11, y, 12, y), 10, gust=(48, 80), seed=96 * i)
 p.floor("U", 10, LY, 14, LY + 4, ZU, "the LIBRARY")
 p.floor("U", 9, LY + 2, 10, LY + 3, ZU, "the bookcase's alcove")
 p.wall(9, LY, 10, LY + 2, ZU + 3, note="bookshelves")
 p.wall(9, LY + 3, 10, LY + 4, ZU + 0.75, note="a low cabinet: the alcove stays in view")
 
-# 3. the HAUNTED STAIR: three timed see-saws end to end, along the hall's back
-p.floor("S", 14, 15, 15, 16, ZU, "the stair's head")
-p.seesaw(14, 16, 15, 20, "y", ZU - 1, rest="+", period=256, flat=32, seed=88, sec="W")
-p.floor("S", 14, 20, 15, 21, ZU - 2, "a landing")
-p.seesaw(14, 21, 15, 25, "y", ZU - 3, rest="+", period=256, flat=32, seed=176, sec="W")
-p.floor("S", 14, 25, 15, 26, ZU - 4, "a landing")
-p.seesaw(14, 26, 15, 30, "y", ZU - 5, rest="+", period=256, flat=32, sec="W")
-p.floor("S", 14, 30, 15, 31, ZH, "the stair's foot")
+# 3. the HAUNTED STAIR: two timed see-saws end to end, along the hall's back (the prototype's three: MANOR.md 11)
+FY = 25                                     # the stair's foot
+p.floor("S", 14, 15, 15, 16, ZU, "the stair's head: the CRYPT's key lies by it")
+p.wall(14, 14, 15, 15, ZU + 3, note="the stair's back wall: a climb held on does not ride off the head's back")
+p.key(13, 15, "cross")                      # beside it, the stair carries the crypt's key (MANOR.md 11): every climber takes it
+# THE WAVE (MANOR.md 3): the upper flight's seed is 48 steps behind the lower's, so a ball that rolls on as the lower
+# flight comes down to it meets the upper one coming down too
+p.seesaw(14, 16, 15, 20, "y", ZU - 1, rest="+", period=256, flat=32, seed=208, sec="W")
+p.floor("S", 14, 20, 15, 21, ZU - 2, "the landing")
+p.seesaw(14, 21, 15, FY, "y", ZU - 3, rest="+", period=256, flat=32, sec="W")
+p.floor("S", 14, FY, 15, FY + 1, ZH, "the stair's foot")
 
 # 4. the HALL: a thin floor of trapdoors
-p.floor("H", 15, 15, 21, 31, ZH, "the HALL, 6 x 16")
-p.float(14, 15, 21, 31, thick=0.5)
-HATCH, RUG = (19, 26), [(18, 25), (18, 26), (18, 27), (19, 25), (19, 27)]
-BUMP = [(17, 22), (18, 23), (16, 27)]
+p.floor("H", 15, 15, 21, FY + 1, ZH, "the HALL, 6 x 11")
+p.float(14, 15, 21, FY + 1, thick=0.5)
+HATCH, RUG = (19, 24), [(18, 23), (18, 24), (18, 25), (19, 23), (19, 25)]
+BUMP = [(18, 21), (16, 23)]                 # the CANDLESTICKS
 for x in range(15, 21):
-    for y in range(21, 29):
-        if (x + y) % 2 == 0 and (x, y) not in RUG + BUMP + [HATCH, (20, 26)]:
+    for y in range(20, FY + 1):
+        if (x + y) % 2 == 0 and (x, y) not in RUG + BUMP + [HATCH, (20, 24)]:
             p.crack(x, y)
 for b in BUMP:
     p.bumper(*b)
-p.guard(20, 23, 21, 31, sides=["+x"])       # the cellar side: the hatch is the only way down
+p.guard(20, 23, 21, FY + 1, sides=["+x"])   # the cellar side: the hatch is the only way down
 
 # the front door, its mat and its step
 DY = 20                                     # the front door's row
@@ -125,28 +131,29 @@ p.wall(32, 22, 33, 23, ZG + 2.5, note="the lych gate's posts: the start is insid
 p.wall(32, 26, 33, 27, ZG + 1.5)
 p.wall(32, 23, 33, 26, ZG + 0.75, note="the lych gate, shut behind the player: a low sill, not a rail (MANOR.md 11: rails cost)")
 p.guard(25, DY + 3, 26, 28, sides=["-x"])   # the cellar side
-STONES = [(29, 26), (28, 24), (26, 26), (27, 20)]
+STONES = [(29, 26), (27, 26), (30, 22), (27, 20)]
 for x, y in STONES:
     p.wall(x, y, x + 1, y + 1, ZG + 1.25, note="a headstone")
 p.start = (31, 24)
 
 # ---- 6. THE CELLAR, in front of the hall and below its floor ------------------------------------------------
-p.floor("C", 21, 23, 25, 31, ZC, "the CELLAR")
-p.tube("drop", HATCH, (21, 26), extra="out +x height 1")
-p.surface("sand", 21, 25, 23, 28, (235, 215, 140))
+CY1 = 29                                    # the cellar's front row (exclusive)
+p.floor("C", 21, 23, 25, CY1, ZC, "the CELLAR")
+p.tube("drop", HATCH, (21, 24), extra="out +x height 1")
+p.surface("sand", 21, 23, 23, 26, (235, 215, 140))     # the COAL HEAP the hatch drops the ball on: it lands dead
 for x, y in RUG:
     p.surface("sand", x, y, x + 1, y + 1, (235, 215, 140))
-p.key(22, 23, "cross")                      # the crypt's key, at the cellar's far end
-p.float(21, 29, 25, 31, thick=1)          # the cellar's front: a slab, so its faces leave the chute's mouth in view
-p.tube("keep", (23, 30), (26, 30))     # the COAL CHUTE: up and out by the crypt
+p.float(21, CY1 - 2, 25, CY1, thick=1)      # the cellar's front: a slab, so its faces leave the chute's mouth in view
+p.guard(21, CY1 - 1, 23, CY1, sides=["+y"])
+p.wall(21, 22, 24, 23, ZH, note="the cellar's back wall, under the porch")
+p.tube("keep", (23, CY1 - 1), (26, CY1 - 1))    # the COAL CHUTE: up and out by the crypt
 
 # ---- 7. THE CRYPT (exit 1, secret) -----------------------------------------------------------------------------
-p.floor("K", 25, 28, 28, 31, ZG, "the churchyard's corner by the coal chute")
-p.guard(25, 28, 26, 31, sides=["-x"])       # ...and the chute's corner: the cellar is reached by the hatch alone
-p.floor("K", 27, 31, 28, 32, ZG, "the crypt's door")
-p.floor("K", 26, 32, 29, 35, ZG, "the CRYPT")
-p.gate(27, 31, "cross", "y", art="crumble")
-p.goal(26, 33, 28, 35, ZG, exit=1, hidden=True)
+p.floor("K", 25, CY1 - 1, 28, CY1, ZG, "the churchyard's corner by the coal chute")
+p.floor("K", 27, CY1, 28, CY1 + 1, ZG, "the crypt's door")
+p.floor("K", 26, CY1 + 1, 29, CY1 + 4, ZG, "the CRYPT")
+p.gate(27, CY1, "cross", "y", art="crumble")
+p.goal(26, CY1 + 2, 28, CY1 + 4, ZG, exit=1, hidden=True)
 p.exit("EXIT 1: the crypt", hidden=True)
 
 # ---- 8. THE CHIMNEY, THE COBWEB, THE STUDY ---------------------------------------------------------------------
@@ -231,19 +238,20 @@ p.flag(10, SY, ball="glass", name="flag 2: the study, before the cobweb")
 p.flag(8, RY1 - 1, ball="glass", name="flag 3: the ridge's foot, where the ghost lands")
 
 p.clock(29, 28, ZG, "graveyard: the start and the crypt", own_tile=True)
-p.clock(13, 32, ZH, "stair foot", own_tile=True)
+p.clock(11, SY + 2, ZU, "study")
 p.clock(9, 11, ZR, "bell")
 
-UP = (8.5, HY + 0.4, ZR + 1)                # the draught's top: the leg into it is a flight
-p.route = [(31.5, 24.5), (29.5, 24.5), (27.5, 24.5), (25.5, 23.5), (25.5, DY + 1.5),
+p.route = [(31.5, 24.5), (28.5, 23.5), (25.5, 22.5), (25.5, DY + 1.5),
            (24.5, DY + 1.5), (24.5, DY + 0.5), (20.5, DY + 0.5),
-           (16.5, 25.5), (15.5, 29.5), (14.5, 30.5), (14.5, 15.5), (13.5, 15.5),
-           (13, LY), (11.5, LY + 2.5), (9.5, LY + 2.5), (8.5, SY + 1.5), (9.5, SY + 1.5),
-           (10.5, SY + 1.5), (10.5, SY + 0.5), (10.5, HY + 2.5), (8.5, HY + 1.5), (8.5, HY + 0.5),
-           UP, (8.5, HY - 0.5), (8.5, 14.5), (8.5, 13.5), (7.5, 13.5), (7.5, 12)]
-p.arcs |= {("main", p.route.index(UP))}
-p.branches["CRYPT"] = [(20.5, DY + 0.5), (19.5, 24.5), (19.5, 26.5), (21.5, 26.5), (22.5, 23.5), (23.5, 25.5),
-                       (23.5, 30.5), (26.5, 30.5), (27.5, 30.5), (27.5, 32.5), (27, 34)]
+           (17.5, 22.5), (15.5, FY - 0.5), (14.5, FY + 0.5), (14.5, 20.5), (14.5, 15.5), (12.5, 15.5), (12, 18),
+           (12, LY), (11.5, LY + 2.5), (9.5, LY + 2.5), (8.5, SY + 1.5), (9.5, SY + 1.5),
+           (10.5, SY + 1.5), (10.5, SY + 0.5), (10.5, HY + 2.5), (8.5, HY + 1.5), (8.5, HY - 0.5), (8.5, 14.5),
+           (8.5, 13.5), (7.5, 13.5), (7.5, 12)]
+p.arcs |= {("main", p.route.index((8.5, HY - 0.5)))}     # the leg up the draught is a flight
+p.branches["CRYPT"] = [(15.5, FY - 0.5), (14.5, FY + 0.5), (14.5, 20.5), (14.5, 15.5), (13.5, 15.5), (14.5, 15.5), (15.5, 15.5), (17.5, 19.5),
+                       (18.5, 22.5), (19.5, 24.5),
+                       (21.5, 24.5), (22.5, 26.5), (23.5, CY1 - 0.5), (26.5, CY1 - 0.5), (27.5, CY1 - 0.5), (27.5, CY1 + 1.5),
+                       (27, CY1 + 3)]
 
 
 
