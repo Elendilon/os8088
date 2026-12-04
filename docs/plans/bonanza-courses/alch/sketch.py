@@ -82,7 +82,8 @@ ZHI = ZP + 0.5                      # the HIGH ledge: half a unit under the beam
 ZG = ZH + 4.0                       # the observatory's gallery
 ZF = ZH - 2                         # the furnace walk
 ZC = ZF - 2                         # the cellar
-ZV = ZH - 1                         # the vault
+ZV = ZH - 1                         # the vault's hall
+ZA = ZV + 1                         # across the one-tile gap, a LEDGE a unit up (rubber's "and again"; ALCH.md 3)
 
 # 1. THE TRANSMUTATION CIRCLE: the hub, an octagon; the three pads on the run-ups; the start ---------------------
 p.floor("H", 27, 28, 35, 36, ZH, "the TRANSMUTATION CIRCLE, 8 x 8")
@@ -107,9 +108,13 @@ flag(29, 35, "flag 3: the drawbridge's foot")
 
 # 2. THE GREAT SCALES: a 2 x 4 weight see-saw; its near (plus) end rests DOWN on the hub -----------------------
 p.seesaw(30, 22, 32, 26, "y", ZP, rest="+")
-# the BRASS STEPS: two 3/4 hops up to the beam's raised near arm (a ball on it levels the Scales again)
-p.floor("W", 29, 26, 30, 27, ZH + 0.75, "the brass steps")
-p.floor("W", 29, 25, 30, 26, ZH + 1.5)
+# the BRASS STEPS: two half-unit steps (a staircase: half a unit is a climb) up to a landing beside the beam's
+# raised near arm; a ball rolled +x onto it lays the Scales back to rest (ALCH.md 3: the pen-in's 3/4 steps wanted
+# a Hop on the move, and no ball's Hop from rest climbs 3/4)
+p.floor("W", 29, 26, 30, 27, ZH + 0.5, "the brass steps")
+p.floor("W", 29, 24, 30, 26, ZH + 1.0)
+p.guard(29, 24, 30, 25, sides=["-y"])
+p.guard(29, 25, 30, 27, sides=["-x"])     # (the standard stands beside the landing: its -x is a wall)
 # the STANDARD: the brass column the beam hangs from, behind the pivot (it hides nothing: all void up-screen)
 p.wall(28, 23, 29, 25, ZP + 5, col=BRASS, note="the Scales' standard", thick=6)
 
@@ -135,25 +140,30 @@ p.magnet(45, 30, "-x", rng=4, strength=MAG)
 p.plate(42, 32, "plus")
 p.tube("keep", (41, 33), (34, 33), extra="out -x")          # the FLUE, back to the hub
 
-# 4. THE VAULT (rubber): the drawbridge, the retorts, the gap, the ring gate, the STONE: exit 0 ---------------
+# 4. THE VAULT (rubber): the drawbridge, the retorts, the GAP onto a ledge, the wheel, the ring gate, the Stone: exit 0
+# (ALCH.md 3: the pen-in's two-tile gap across the hall was nobody's from a standing start.  Now the gap is one tile
+# straight on down the hall onto a LEDGE one unit up: rubber's Hop with its boost, "and again"; glass's lower Hop and
+# steel's never.  Steel rides the retorts' spikes; the ledge stops it)
 p.floor("V", 29, 36, 30, 39, ZH, "the DRAWBRIDGE's cells, 1 x 3")
 p.bridge(29, 36, 30, 39, ch="plus")
 p.floor("V", 28, 39, 31, 41, ZH, "the vault's landing")
 p.ramp("V", "y", 28, 41, 30, 43, ZH, ZV)
-p.floor("V", 28, 43, 30, 50, ZV, "the hall of RETORTS, 2 x 7")
+p.floor("V", 28, 43, 30, 49, ZV, "the hall of RETORTS, 2 x 6")
 for i, y in enumerate((44, 45, 46)):
     p.popspikes([(28, y), (29, y)], 128, 64, seed=32 * i, step=1)
-for y in (44, 46):                 # the retorts themselves: two brass vessels behind the hall (void up-screen)
+for y in (44, 46):                 # the retorts themselves: two brass vessels beside the hall (void up-screen)
     p.wall(27, y, 28, y + 1, ZV + 2.5, col=BRASS, note="a retort", thick=4)
-p.floor("V", 32, 48, 34, 50, ZV, "across the gap")
-p.floor("V", 34, 48, 36, 50, ZV, "the WHEEL's cells")
-p.turntable(34, 48, 2, "oo/..")
-p.floor("V", 36, 49, 38, 50, ZV, "the gate's neck")
-p.gate(37, 49, "ring", "x")
-p.floor("V", 38, 47, 41, 51, ZV, "the STONE's dais")
-p.guard(38, 47, 41, 51, sides=["-y", "+x", "+y"])
-p.wall(41, 45, 43, 47, ZV + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
-p.goal(39, 48, 41, 50, ZV)
+# the GAP: one tile of void straight on down the hall, onto the ledge
+p.floor("V", 28, 50, 30, 52, ZA, "across the gap")
+p.floor("V", 30, 50, 32, 52, ZA, "the WHEEL's cells")
+p.turntable(30, 50, 2, "oo/..")
+p.floor("V", 32, 51, 34, 52, ZA, "the gate's neck")
+p.gate(33, 51, "ring", "x")
+p.floor("V", 34, 49, 37, 53, ZA, "the STONE's dais")
+p.guard(34, 49, 37, 53, sides=["-y", "+x", "+y"])
+p.guard(28, 51, 30, 52, sides=["+y"])
+p.wall(37, 47, 39, 49, ZA + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
+p.goal(35, 50, 37, 52, ZA)
 p.exit("EXIT 0: the Philosopher's Stone")
 
 # 5. THE CELLAR ("lead into gold"): 2 units under the gap in the rail, on sand; exit 1 -------------------------
@@ -186,16 +196,16 @@ p.chute(2, "round", 8, [(19, 21, ZG), (19, 31, ZH), (27, 31, ZH)])
 p.clock(35, 31, ZH, "circle", own_tile=True)
 p.clock(17, 20, ZG, "gallery")
 p.clock(45, 33, ZC, "cellar", own_tile=True)
-p.clock(40, 47, ZV, "stone")
+p.clock(36, 49, ZA, "stone")
 
 # THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
 UP = (22, 19)                       # the updraft's flight
-GAP = (32.5, 49)                    # the hop over the vault's gap
+GAP = (29, 50.5)                    # the hop over the vault's gap
 p.route = [(30.5, 35.5), (30.5, 32.5), (30.5, 27), (30.5, 22), (30.5, 21.5), (29, 19.5), (26, 19), (23, 19), UP,
            (20, 19, ZG), (18.5, 18.5), (19.5, 21), (19.5, 30), (20, 31.5), (27, 31.5), (29.5, 31.5), (31.5, 31.5),
            (31.5, 27), (31.5, 22), (31.8, 20.6), (35, 21), (39, 21), (41.5, 21.5), (41.6, 23), (41.5, 29), (41.5, 31),
-           (42.5, 32.5), (41.5, 33.5), (34.5, 33.5), (31, 34), (28.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 41),
-           (29, 43), (29, 48.6), (30, 49), GAP, (34, 48.6), (35.5, 48.6), (35.5, 49.5), (37.5, 49.5), (40, 49)]
+           (42.5, 32.5), (41.5, 33.5), (34.5, 33.5), (31, 34), (28.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 40.5),
+           (29, 42), (29, 48.5), GAP, (29.5, 50.6), (31, 50.6), (31.5, 51.5), (33.5, 51.5), (36, 51)]
 p.arcs |= {("main", p.route.index(UP)), ("main", p.route.index(GAP))}
 p.branches["GOLD"] = [(41.6, 26.5), (42.5, 29.5), (43.6, 29.6), (43.8, 31.5), (44, 33)]
 p.arcs |= {("GOLD", 2)}
