@@ -211,7 +211,8 @@ ZONE_OUT = int(os.environ.get("CANDY_ZONE", "2"))
 # canes' jump, the cake's springs - a fall off an edge is part of play and is drawn behind what is in front of it;
 # elsewhere a fall is a player rolling off a floor on purpose, and its void carries no masks (the owner cleans
 # occluders by hand in the course builder)
-ZONES = {"J": ZONE_OUT, "K": ZONE_OUT, "I": ZONE_OUT, "C": ZONE_OUT}
+ZONES = {"J": 0, "K": ZONE_OUT, "I": ZONE_OUT, "C": ZONE_OUT}
+ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("CANDY_ZONES", "").split(",") if t)})
 
 
 def reach_cells(p):
@@ -234,9 +235,13 @@ def reach_cells(p):
 # in front of one there) at this layout: this sketch's `front` test is coarser than the compiler's, so they go
 NOOC_IDLE = {(6, 2), (7, 2), (7, 9), (7, 10), (8, 2), (8, 8), (9, 2), (10, 2), (11, 2), (11, 17), (12, 11),
              (12, 19), (13, 10), (13, 11), (13, 20), (14, 21), (15, 22), (16, 23), (17, 24), (18, 25), (19, 26),
-             (20, 27), (21, 28), (22, 29), (23, 30), (24, 31), (25, 32), (27, 33), (27, 34), (29, 41), (34, 46),
-             (34, 47), (35, 45), (35, 46), (37, 40), (38, 40), (56, 49)}
+             (20, 27), (21, 28), (22, 29), (23, 30), (24, 31), (25, 32), (26, 19), (27, 19), (27, 33), (27, 34),
+             (29, 22), (29, 41), (30, 22), (32, 25), (34, 46), (34, 47), (35, 45), (35, 46), (37, 40), (38, 40),
+             (56, 49)}
 
+# the void cells the compiler finds the ball IN during play (the route's and the lace's flights between the
+# jellies, whose fall zone is 0): they keep their occluders
+NOOC_PLAY = {(20, 18), (21, 18), (21, 19)}
 
 def noocclude(p):
     """SPEC.md 141.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
@@ -266,6 +271,7 @@ def noocclude(p):
     front = {(x, y) for (x, y) in band if any((x + i, y + j) in solid for i in range(4) for j in range(4) if i or j)}
     cells = (band - zone) & reach_cells(p) & front       # (something must stand in front of a ball there)
     cells -= NOOC_IDLE                                 # (the compiler's own idle verdict, SPEC.md 141.53.1)
+    cells -= NOOC_PLAY                                 # (the compiler's: the ball is there in play)
     rows = {}
     for (x, y) in sorted(cells):
         rows.setdefault(y, []).append(x)
