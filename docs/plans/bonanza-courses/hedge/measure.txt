@@ -1,0 +1,94 @@
+THE HOP LADDER (a lab: 3 tiles wide, the hedge one tile thick, its top ice; rubber from rest seven tiles before it, the pair held; the press on step i of the run)
+   0.50 units: rolled OVER; a TAP clears from 0 - 129 (2363 ms); the Hop HELD from 0 - 129 (2363 ms); two taps 1235 of 1235
+   0.50 units (the JUMP pickup taken): rolled OVER; a TAP clears from 0 - 129 (2363 ms); the Hop HELD from 0 - 129 (2363 ms); two taps 1235 of 1235
+   0.75 units: rolled BACK; a TAP clears from 73 - 77, 88 - 100, 129 (345 ms); the Hop HELD from 21 - 26, 36 - 48, 58 - 79, 88 - 100, 106 - 107, 114 - 118, 129 (1127 ms); two taps 462 of 1235
+   0.75 units (the JUMP pickup taken): rolled BACK; a TAP clears from 48 - 65, 74 - 101, 104, 109 - 113, 120 - 129 (1127 ms); the Hop HELD from 21 - 26, 36 - 65, 74 - 101, 106 - 115, 120 - 129 (1527 ms); two taps 771 of 1235
+   1.00 unit: rolled BACK; a TAP clears from 91 - 97 (127 ms); the Hop HELD from 38 - 46, 60 - 77, 91 - 97, 107, 114 - 117 (709 ms); two taps 252 of 1235
+   1.00 unit (the JUMP pickup taken): rolled BACK; a TAP clears from 48 - 63, 76 - 100, 110 - 112, 122 - 129 (945 ms); the Hop HELD from 38 - 46, 48 - 64, 76 - 100, 106 - 112, 115 - 116, 122 - 129 (1236 ms); two taps 676 of 1235
+   1.25 units: rolled BACK; a TAP clears from none; the Hop HELD from 62 - 75, 115 - 116 (290 ms); two taps 96 of 1235
+   1.25 units (the JUMP pickup taken): rolled BACK; a TAP clears from 51 - 60, 77 - 98, 111, 122 - 129 (745 ms); the Hop HELD from 48 - 63, 77 - 98, 106 - 112, 115 - 116, 122 - 129 (1000 ms); two taps 547 of 1235
+   1.50 units: rolled BACK; a TAP clears from none; the Hop HELD from 65 - 72 (145 ms); two taps 48 of 1235
+   1.50 units (the JUMP pickup taken): rolled BACK; a TAP clears from 55 - 56, 79 - 96, 123 - 129 (490 ms); the Hop HELD from 48 - 62, 79 - 96, 107 - 111, 115 - 118, 123 - 129 (890 ms); two taps 462 of 1235
+   1.75 units: rolled BACK; a TAP clears from none; the Hop HELD from none; two taps 0 of 1235
+   1.75 units (the JUMP pickup taken): rolled BACK; a TAP clears from 81 - 94, 125 - 127 (309 ms); the Hop HELD from 48 - 60, 81 - 94, 107 - 111, 116 - 119, 125 - 127 (709 ms); two taps 364 of 1235
+   2.00 units: rolled BACK; a TAP clears from none; the Hop HELD from none; two taps 0 of 1235
+   2.00 units (the JUMP pickup taken): rolled BACK; a TAP clears from 84 - 92 (163 ms); the Hop HELD from 48 - 58, 84 - 92, 108 - 110, 116, 121 - 122 (472 ms); two taps 285 of 1235
+   2.25 units: rolled BACK; a TAP clears from none; the Hop HELD from none; two taps 0 of 1235
+   2.25 units (the JUMP pickup taken): rolled BACK; a TAP clears from none; the Hop HELD from 48 - 56, 109 - 110 (200 ms); two taps 114 of 1235
+A BALL THAT LANDS ON A HEDGE (the lab, 3/4 and 1 unit; the Hop held from step i, the arrows let go 5 - 30 steps after the press; where it is 9 s later)
+   0.75, top ice: {'back': 185, 'over': 71, 'GOAL': 44}
+   0.75, top lawn: {'back': 185, 'over': 84, 'GOAL': 30, 'on top': 1}
+   1.00, top ice: {'back': 234, 'over': 36, 'GOAL': 30}
+   1.00, top lawn: {'back': 234, 'over': 36, 'GOAL': 30}
+THE TALL HEDGE (1.5 units, y 27): from rest on the walk at (x, 29), the pair -y held, the press on step i
+   (12, 29), tap: over from none
+   (12, 29), held: over from 11 - 13 (54 ms)
+   (15, 29) (over the JUMP pickup), tap: over from 28 - 33, 51 - 53 (163 ms)
+   (15, 29) (over the JUMP pickup), held: over from 33, 35 - 39, 43 - 46, 51, 54 - 59 (309 ms)
+   (18, 29), tap: over from none
+   (18, 29), held: over from none
+   the pair alone from (15, 29): end on (15, 28)
+   from (8, 29) along the walk to the pickup, then -y, the Hop held from step i: over from 10 - 12, 26 - 28, 92, 102 - 118 (509 ms)
+   from (18, 29) along the walk to the pickup, then -y, the Hop held from step i: over from none
+THE STEPPING STONES [(19, 36), (18, 36), (17, 36), (16, 36), (15, 36), (14, 36), (13, 36), (13, 35), (13, 34), (13, 33), (13, 32), (13, 31), (13, 30)] (flush with the water, a tile of water between): from rest on each, the pair to the next held, the press on step i
+   (19, 36) -> (18, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (18, 36) -> (17, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (17, 36) -> (16, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (16, 36) -> (15, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (15, 36) -> (14, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (14, 36) -> (13, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 36) -> (13, 35): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 35) -> (13, 34): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 34) -> (13, 33): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 33) -> (13, 32): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 32) -> (13, 31): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   (13, 31) -> (13, 30): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
+   from rest on the jetty (20, 36), the pair -x and the Hop held from step i: onto the first stone from 28 - 79 (945 ms)
+   SWIM: from rest on the jetty (20, 36), the pair -x held: stop after 2.3 s at (11, 36)
+   SWIM: from rest in the water (18, 33), the pair -y held: end after 21.8 s at (18, 30)
+THE HA-HA (a 2-tile ditch, the far lawn 1/2 unit lower): from rest on the lawn at (x, y0), the pair -y held, the press on step i
+   (9, 20) tap: across from 46 (18 ms); 79 of 80 fell
+   (9, 20) held: across from 22 - 26, 46 (109 ms); 74 of 80 fell
+   (9, 22) tap: across from 50 - 52, 68 - 73 (163 ms); 71 of 80 fell
+   (9, 22) held: across from 8, 20 - 25, 40 - 52, 68 - 73 (472 ms); 54 of 80 fell
+   (13, 20) tap: across from 46 (18 ms); 79 of 80 fell
+   (13, 20) held: across from 22 - 26, 46 (109 ms); 74 of 80 fell
+   (16, 20) tap: across from 46 (18 ms); 79 of 80 fell
+   (16, 20) held: across from 22 - 26, 46 (109 ms); 74 of 80 fell
+   (16, 22) tap: across from 50 - 52, 68 - 73 (163 ms); 71 of 80 fell
+   (16, 22) held: across from 8, 20 - 25, 40 - 52, 68 - 73 (472 ms); 54 of 80 fell
+   the bridge: from rest on (7, 20) the pair -y held: across in 1.9 s
+THE GAZEBO'S STEPS (half a unit each, the gate on the first): from rest on (13, 15), the pair -y held until the ball is on the gazebo's floor, then let go
+   without it: end at (13, 14) after 7.27 s
+   with the key: up at (13, 11) after 1.35 s
+      let go there: end at (13, 7)
+THE SUNDIAL (a 3 x 3 quarter-turn table at (24, 35), its hub (25, 36); a quarter every 64 steps): the pair held from phase d
+   east gate -> the hub: across from 59 of 128 phases (32 - 148 (2145 ms)); fell 69
+   the hub -> the west gate: across from 60 of 128 phases (0 - 26, 164 - 254 (2181 ms)); fell 68
+   (28, 36) straight across: across from 10 of 128 phases (118 - 136 (363 ms)); fell 118
+   a ball at rest on the hub, 5.5 s from each of 64 phases: still there on 64
+THE ROSE WALK: from rest on flag 1 (19, 27), the pair -y held from phase d: through both rows of thorns from 48 of 128 phases (0 - 40, 122 - 168, 250 - 254 (1745 ms))
+   from rest on (19, 25) (the cell before a row), the pair -y from phase d: past it from 32 of 64 phases (28 - 90 (1163 ms))
+   from rest on (19, 23) (the cell before a row), the pair -y from phase d: past it from 32 of 64 phases (28 - 90 (1163 ms))
+THE START (38, 36): each arrow and pair held 12 s
+   L : at rest on (35, 39)
+   R : at rest on (39, 35)
+   U : at rest on (20, 30)
+   D : at rest on (39, 38)
+   +x: at rest on (39, 36)
+   -x: at rest on (36, 36)
+   +y: at rest on (38, 38)
+   -y: at rest on (38, 34)
+EVERY ARROW FROM REST ON EVERY TILE (604 tiles, 12 s each): tiles no arrow leaves: [(13, 13)]
+   8 of the 8 end in a fall from: (11,7) (15,7) (15,11) (19,22) (19,24) (24,37) (25,37) (26,36) (26,37)
+   7 of the 8 end in a fall from: (19,20)
+   6 of the 8 end in a fall from: (11,8) (11,10) (11,11) (12,7) (12,11) (13,7) (14,7) (14,11) (15,8) (15,10) (19,21) (19,23) (24,36) (25,35) (25,36) (37,38)
+   5 of the 8 end in a fall from: (11,9) (15,9) (19,26) (24,35) (26,35)
+   4 of the 8 end in a fall from: (12,9) (13,8) (13,10) (13,11) (14,9) (16,27) (18,19) (19,25)
+   3 of the 8 end in a fall from: (8,16) (8,27) (9,15) (9,16) (9,19) (9,27) (10,14) (10,15) (10,16) (10,19) (10,20) (10,27) (11,14) (11,15) (11,16) (11,19) (11,20) (11,21) (11,27) (12,8) (12,14) (12,15) (12,16) (12,19) (12,20) (12,21) (12,22) (12,27) (13,14) (13,15) (13,16) (13,19) (13,20) (13,21) (14,8) (14,14) (14,15) (14,16) (14,19) (14,20) (14,21) (14,27) (15,14) (15,15) (15,16) (15,19) (15,20) (15,22) (15,23) (15,27) (16,14) (16,15) (16,16) (16,19) (16,21) (16,22) (16,23) (16,24) (17,15) (17,16) (17,20) (17,21) (17,22) (17,23) (17,24) (17,25) (17,27) (18,16) (19,14) (19,15) (19,16) (19,19) (19,27) (24,38) (25,38) (27,35) (27,36)
+   2 of the 8 end in a fall from: (7,27) (8,14) (8,15) (8,19) (8,20) (8,21) (8,22) (8,23) (8,24) (8,25) (8,26) (9,14) (9,20) (9,21) (9,22) (9,23) (9,24) (9,25) (10,21) (10,22) (10,23) (10,24) (10,26) (11,22) (11,23) (11,25) (11,26) (12,10) (12,24) (12,25) (12,26) (13,12) (13,27) (14,10) (14,22) (14,23) (14,24) (14,25) (14,26) (15,21) (15,24) (15,25) (15,26) (16,20) (16,25) (16,26) (17,14) (17,19) (17,26) (18,14) (18,28) (18,29) (19,28) (21,35) (21,37) (23,35) (23,37) (24,39) (25,34) (25,39) (25,40) (26,38) (26,39) (26,40) (27,37) (28,36) (28,37) (29,36) (29,37)
+   1 of the 8 end in a fall from: (7,14) (7,15) (7,19) (7,20) (7,21) (7,22) (7,23) (7,24) (7,25) (7,26) (7,28) (7,29) (7,30) (7,31) (7,32) (7,34) (7,36) (7,40) (8,28) (8,29) (8,30) (8,31) (8,33) (8,35) (8,39) (9,26) (9,28) (9,29) (9,30) (9,32) (9,34) (9,38) (10,25) (10,28) (10,29) (10,30) (10,31) (11,24) (11,28) (11,29) (12,23) (12,28) (12,29) (12,30) (13,23) (13,24) (13,25) (13,26) (13,28) (13,29) (14,28) (14,29) (15,28) (15,29) (16,28) (16,29) (17,28) (17,29) (19,29) (21,36) (22,36) (23,34) (23,36) (23,38) (23,39) (24,32) (24,34) (24,40) (25,32) (26,34) (27,38) (27,39) (27,40) (28,35) (28,38) (28,39) (28,40) (29,35) (29,38) (29,39) (29,40) (37,34)
+NO SOFTLOCK AT REST (the key held): 604 tiles, moves of one arrow or pair (or with a Hop) held 0.5 - 5.5 s and let go: the goal with NO fall from 597, a goal or a fall from 604
+   not without a fall: [(19, 22), (19, 23), (19, 24), (24, 37), (25, 37), (26, 36), (26, 37)]; not at all: []
+THE RUN (the route): at the goal, 2688 steps (48.9 s), exit 0, 0 falls, 1 Hops, 3 of 3 flags
+THE RUN (the branch GOLD): at the goal, 2139 steps (38.9 s), exit 0, 0 falls, 3 Hops, 1 of 3 flags
