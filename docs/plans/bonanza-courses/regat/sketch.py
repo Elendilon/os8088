@@ -65,7 +65,7 @@ ZA, ZT = ZL + 2, ZL + 3               # the lighthouse's apron and terrace
 TAILWIND = 6                          # the reach's two fans: glass 12 a step, rubber 6, steel 1 (REGAT.md 3)
 DRAUGHT, DTOP = 15, 3                 # the crevasse's updraft: glass 30 a step against gravity's 24 (it rises),
                                       # rubber 15 and steel 3 (they fall); its top 3 units over the shelf
-CROSS, CROSSG = 2, (32, 96)           # the slalom's crosswind: glass 4 a step against the arrows' 2, in gusts
+CROSS, CROSSG = 1, (64, 64)           # the slalom's crosswind: glass 4 a step against the arrows' 2, in gusts
 HEADWIND = 6                          # the strait's: rubber 6 and glass 12 against 2; steel 1 (it leans through)
 FLOEW, FLOEG = 6, (64, 64)            # the floes' two fans, gusting in turn
 SPRING = 512
