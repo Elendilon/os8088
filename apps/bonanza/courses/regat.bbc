@@ -112,21 +112,18 @@ guard rect  51  40  52  45 side +x
 guard rect  47  44  52  45 side +y
 guard rect  47  40  48  42 side -x
 guard rect  47  44  48  45 side -x
-floor rect  47  36  50  39  flat 3   # F
-hole  half right tile 49 36          # a diagonal corner
-hole  half left tile 47 38          # a diagonal corner
-hole  half down tile 49 38          # a diagonal corner
-floor rect  43  33  46  36  flat 3   # F
-hole  half up tile 43 33          # a diagonal corner
-hole  half left tile 43 35          # a diagonal corner
-floor rect  47  30  50  33  flat 3   # F
-hole  half right tile 49 30          # a diagonal corner
-hole  half down tile 49 32          # a diagonal corner
-floor rect  43  27  46  30  flat 3   # F
-hole  half up tile 43 27          # a diagonal corner
-hole  half left tile 43 29          # a diagonal corner
-floor rect  42  31  43  32  flat 3   # the west fan's rock
-floor rect  50  34  51  35  flat 3   # the east fan's rock
+floor rect  47  35  51  39  flat 3   # F
+hole  half down tile 50 38          # a diagonal corner
+floor rect  42  32  46  36  flat 3   # F
+hole  half up tile 42 32          # a diagonal corner
+hole  half left tile 42 35          # a diagonal corner
+floor rect  47  29  51  33  flat 3   # F
+hole  half right tile 50 29          # a diagonal corner
+hole  half down tile 50 32          # a diagonal corner
+floor rect  42  27  46  30  flat 3   # F
+hole  half up tile 42 27          # a diagonal corner
+floor rect  41  31  42  32  flat 3   # the west fan's rock
+floor rect  51  34  52  35  flat 3   # the east fan's rock
 floor rect  42  23  49  26  flat 5   # the APRON: the spring's landing
 guard rect  48  23  49  26 side +x
 guard rect  46  25  49  26 side +y
@@ -182,12 +179,12 @@ float rect  43  41  44  42 thick 4.5
 float rect  44  41  46  42 thick 3
 float rect  46  41  47  42 thick 2
 float rect  47  40  52  45 thick 1
-float rect  47  36  50  39 thick 0.75
-float rect  43  33  46  36 thick 0.75
-float rect  47  30  50  33 thick 0.75
-float rect  43  27  46  30 thick 0.75
-float rect  42  31  43  32 thick 0.75
-float rect  50  34  51  35 thick 0.75
+float rect  47  35  51  39 thick 0.75
+float rect  42  32  46  36 thick 0.75
+float rect  47  29  51  33 thick 0.75
+float rect  42  27  46  30 thick 0.75
+float rect  41  31  42  32 thick 0.75
+float rect  51  34  52  35 thick 0.75
 float rect  42  23  49  26 thick 2
 float rect  46  21  49  23 thick 3
 float rect  42  16  49  21 thick 3
@@ -265,8 +262,8 @@ surface ice rect 38 42 47 44
 surface sand rect 48 41 51 45
 prop blower 47 42 face -x region 38 42 46 43 strength 6 flag
 pad rubber 48 40
-prop blower 42 31 face +x region 43 28 49 38 strength 6 gust 64 64 flag
-prop blower 50 34 face -x region 43 28 49 38 strength 6 gust 64 64 seed 64 flag
+prop blower 41 31 face +x region 42 28 50 38 strength 6 gust 64 64 flag
+prop blower 51 34 face -x region 42 28 50 38 strength 6 gust 64 64 seed 64 flag
 spring 44 27 512
 surface sand rect 42 23 46 26
 cup 43 18
@@ -317,9 +314,12 @@ way 46 43
 way 49 43
 way 48 40
 way 48 37
-way 44 34
-way 48 31
-way 44 28
+way 49 35
+way 43 35
+way 43 32
+way 49 32
+way 49 29
+way 44 29
 way 44 27
 way 44 24
 way 47 24
