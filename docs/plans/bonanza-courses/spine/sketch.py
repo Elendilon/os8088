@@ -20,8 +20,41 @@ Three things this file does that the kit does not (nothing outside this file is 
 """
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from protokit import Proto, ROOT
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "protos"))
+import protokit
+from protokit import Proto
+
+ORIGIN = None
+WIDTH = None
+HEAD = """
+# SPINE (docs/plans/bonanza-courses/SPINE.md): DRAGON'S SPINE, a sleeping dragon run from the tip of its tail to
+# its head while its spines - pop-up spikes on stepped timers - ripple from tail to head in a WAVE.  At the hip
+# the road forks by BALL: rubber hops the gaps between the vertebrae behind the wave (the route demo); steel
+# cannot hop a gap but rides any spike, so it walks the scales of the flank (the SCALE branch).  HARD, rubber
+# and steel, one exit.  REFINED to the course guide (SPINE.md sections 10 - 13).  Written by
+# docs/plans/bonanza-courses/spine/sketch.py --bbc --force; NOT in the build (no BZ_COURSES entry, no pad).
+course SPINE "Dragons Spine"
+guide                     # a REAL course: held to the course guide's checkable rules
+"""
+TAIL = """music dragonspine       # its own song (SPINE.md section 16)
+limit 99
+target 90
+"""
+
+
+class Dragon(Proto):
+    def make_head(self):
+        """the kit's head (width and origin from the course's extent) as a REAL course's"""
+        h = Proto.make_head(self).split("\n")
+        keep = [ln for ln in h if ln.split()[:1] and ln.split()[0] in ("width", "origin", "ball", "uses", "palette", "medals")]
+        if ORIGIN is not None:
+            keep = [("origin %d" % ORIGIN) if ln.startswith("origin") else ln for ln in keep]
+        if WIDTH is not None:
+            keep = [("width %d" % WIDTH) if ln.startswith("width") else ln for ln in keep]
+        return HEAD.lstrip("\n") + "\n".join(keep) + "\n" + TAIL
+
 
 PAL = "0 dim"                        # green and brown scales over a dark red belly (tried: "0", "2", ground 1)
 for a in sys.argv:                   # (experiments: --pal="0", --pal="0 dim ground 1", --ground)
@@ -29,7 +62,7 @@ for a in sys.argv:                   # (experiments: --pal="0", --pal="0 dim gro
         PAL = a[6:]
 FLOAT = "--ground" not in sys.argv   # the dragon floats (a slab's short faces); --ground: faces to the ground
 SNAP = 40                            # the step the sheet's frame of the wave is taken on
-p = Proto("SPINE", "Dragon's Spine", "HARD",
+p = Dragon("SPINE", "Dragon's Spine", "HARD",
           "Run the sleeping dragon's back from tail to head while its spines ripple past in a wave.",
           ["rubber", "steel"], palette=PAL, medals=(60, 78))
 GREEN, BELLY, BONE, WING, HORN = (110, 200, 110), (230, 120, 110), (240, 240, 220), (250, 220, 90), (250, 240, 200)
@@ -110,7 +143,9 @@ p.floor("B", 43, 28, 47, 34, ZB, "the HIP, 4 x 6")
 p.cut(46, 28, "right")
 p.cut(46, 33, "down")
 p.cut(43, 28, "up")
-VZ = [ZB, ZB + 0.5, ZB + 1, ZB + 1, ZB + 0.5, ZB]
+VZ = [ZB + 0.25 * i for i in range(6)]   # REFINED: every gap steps UP a quarter unit, head-ward (SPINE.md section 3:
+                                     # steel crossed a LEVEL 1-tile gap on 2 of 90 presses and a DOWNWARD half unit on
+                                     # 6 - 90; a quarter UP, on none; rubber's held Hop on 24 - 54 of 90)
 VX = [40, 36, 32, 28, 24, 20]
 back = []
 for i, (vx, vz) in enumerate(zip(VX, VZ)):
@@ -118,8 +153,13 @@ for i, (vx, vz) in enumerate(zip(VX, VZ)):
     for k in range(3):
         back.append((vx + k, 29, 43 - (vx + k)))
     back.append((vx + 1, 30, 43 - (vx + 1)))
-wave(back, 128, 44, 20, seed=64)     # (a tile every 20 steps: 2.75 tiles a second, 2 tiles up in every 6)
-p.floor("N", 16, 29, 19, 31, ZB, "the last step onto the withers")
+BACK_PER, BACK_ON, BACK_STEP, BACK_SEED = 128, int(os.environ.get("SPINE_ON", 44)), int(os.environ.get("SPINE_STEP", 10)), 64
+wave(back, BACK_PER, BACK_ON, BACK_STEP, seed=BACK_SEED)
+# REFINED: a tile every 10 steps (5.5 tiles a second: a rolling rubber ball's own pace with its Hops), so a ball that
+# sets off just behind the wave SURFS it the length of the back (SPINE.md section 3: 36 of 64 phases); at the
+# prototype's 20 the wave was half the ball's pace, it caught the band ahead and no phase got through unstopped
+ZL = ZB + 1.5                        # the last step: a quarter over vertebra 6, then down to the withers
+p.ramp("N", "x", 16, 29, 19, 31, ZB, ZL, "the last step: a ramp down onto the withers")
 
 # 3. THE LOW ROAD: the flank's scales, steel's --------------------------------------------------------------
 ZF = ZB - 2
@@ -131,8 +171,8 @@ p.spikes(28, 31, 33, 33)
 p.spikes(34, 31, 39, 33)
 p.floor("K", 27, 34, 28, 35, ZF + 1, "a claw (a magnet's post) off the edge")
 p.floor("K", 33, 34, 34, 35, ZF + 1, "a claw")
-p.magnet(27, 34, "-y", rng=3, strength=10)
-p.magnet(33, 34, "-y", rng=3, strength=10)
+p.magnet(27, 34, "-y", rng=3, strength=6)   # REFINED from 10: steel held -x crosses, steel at rest on the near row is dragged off
+p.magnet(33, 34, "-y", rng=3, strength=6)   # REFINED from 10: steel held -x crosses, steel at rest on the near row is dragged off
 p.ramp("F", "x", 16, 32, 20, 33, ZB, ZF, "up to the withers, 1 wide")
 p.pad("rubber", 15, 32)
 
@@ -143,6 +183,7 @@ ZU = ZB + 3
 p.floor("N", 12, 21, 16, 24, ZU, "the upper shoulder: the neck's foot, 3 units up")
 # the right wing BEATS (timed): its root is the lift from the torso to the neck's foot
 plate(16, 23, 22, 25, ZB + 1.5, "-", period=128, flat=16)
+p.wall(16, 22, 22, 23, ZU + 0.5, col=BONE, note="the wing's leading bone: a ball rides up against it")   # REFINED (a rail on a see-saw is not kept)
 p.ramp("W", "x", 16, 25, 21, 26, ZB, ZB + 2.5, "its membrane: fixed slopes (two plates may not share a block)")
 p.ramp("W", "x", 16, 26, 20, 27, ZB, ZB + 2)
 p.ramp("W", "x", 16, 27, 18, 28, ZB, ZB + 1)
@@ -157,7 +198,8 @@ p.floor("W", 4, 23, 6, 25, ZB, "the left wing's tip perch")
 p._use("pickups")                    # (the kit's pickup() trips on its own glyph: the statement, raw)
 p.raw("prop hourglass 4 23")
 p.flag(14, 21, name="flag 1: before the neck")
-p.guard(12, 23, 16, 24, sides=["+y"])           # a gust rolls the ball back to here, not off the shoulder
+p.guard(12, 23, 15, 24, sides=["+y"])   # REFINED: x 12 - 14 (its end post at x 16 stopped a ball the wing had lifted)
+#           # a gust rolls the ball back to here, not off the shoulder
 
 # 5. THE NECK: three ramps and two landings up into the breath -----------------------------------------------
 p.ramp("N", "y", 13, 19, 15, 21, ZU + 1, ZU, "neck ramp 1")
@@ -170,11 +212,12 @@ p.floor("N", 12, 13, 13, 15, ZU + 2, "its alcove")
 p.wall(12, 12, 13, 13, ZU + 3.5, col=BONE, note="a neck plate")
 p.ramp("N", "y", 13, 11, 15, 13, ZU + 3, ZU + 2, "neck ramp 3")
 ZH = ZU + 3
+GUST = (64, 64)                      # the breath: blowing 1.2 s, a lull of 1.2 s
 
 # 6. THE HEAD, laid back along the neck: the snout and its nostrils, the jaws, the crown, the horns ----------
 p.floor("H", 12, 7, 16, 11, ZH, "the snout, 4 wide")
-p.blower(13, 10, "+y", (13, 11, 13, 20), 14, gust=(80, 48), flag=True)       # the nostrils: the BREATH
-p.blower(14, 10, "+y", (14, 11, 14, 20), 14, gust=(80, 48), flag=True)
+p.blower(13, 10, "+y", (13, 11, 13, 20), 10, gust=GUST, flag=True)       # the nostrils: the BREATH
+p.blower(14, 10, "+y", (14, 11, 14, 20), 10, gust=GUST, flag=True)   # REFINED from 14, gust 80 48: no lull took a ball up a ramp (SPINE.md section 3)
 p.flag(14, 9, name="flag 2: before the jaws")
 for y in (8, 7):                     # the teeth: two rows, in unison
     for x in (12, 13, 14, 15):
@@ -206,7 +249,7 @@ p.route = [(22, 46.5), (22, 39), (28, 39), (28, 50.5), (31, 50.5), (36.5, 50.6),
            (14.5, 30.5), (14.5, 25.5), (15.5, 24.5), (16.6, 24.5), (16.6, 23.5), (15.5, 23.5), (14, 22), (14, 20.5),
            (14, 18), (14, 14), (14, 11.5), (14, 9.5), (13.5, 7.5), (14.5, 6), (17.5, 5.5)]
 p.arcs |= {("main", i) for i in (16, 18, 20, 22, 24, 26)}
-p.branches["SCALES"] = [(45.5, 31), (43.5, 32.5), (39, 32.5), (36, 32.3), (33.5, 31.6), (30.5, 32.3), (27.5, 31.6),
+p.branches["SCALE"] = [(45.5, 31), (43.5, 32.5), (39, 32.5), (36, 32.3), (33.5, 31.6), (30.5, 32.3), (27.5, 31.6),
                         (23, 32.4), (20.2, 32.5), (16, 32.5), (15.5, 32.5), (14.5, 30.5)]
 
 p.beat(22, 42, "The tail", "Start on the spade at its tip and run the curl. The body rolls up and down under "
@@ -231,44 +274,66 @@ p.beat(13.5, 7.5, "The jaws", "Two rows of teeth snap shut together across the m
 p.beat(17.5, 5.5, "The hoard", "The cup is the dragon's eye, off to one side under the horns: turn to it. The "
        "other eye is the clock.", z=ZH)
 
-# ---- this file's own (see the docstring) --------------------------------------------------------------------
-_head = p.make_head
-p.make_head = lambda: _head().replace("Dragon's Spine", "Dragons Spine")
-_bbc = p.bbc
+
+# ---- the places measure.py reads ------------------------------------------------------------------------------
+LESSON_Y = 51
+BACK_Y = 30                          # the vertebrae's bare lane: (vx, 30) and (vx + 2, 30) bare, (vx + 1, 30) a spine
+HIP_X = 44
+LAST_STEP_X1 = 19                    # the last step onto the withers is x 16 - 18
+WITHERS_X = 15
+LOW_Y = 32
+FLANK_X1 = 39
+CLAWS = (27, 33)
+CLAW_Y = 34
+WING_ROOT = (16, 24)
+NECK_Y1 = 24
+FLAG1, FLAG2 = (14, 21), (14, 9)
+SNOUT_Y1 = 11
+TEETH_Y = (8, 7)
+JAW_ON = 80
+ALCOVES = ((15, 17), (12, 13))
 
 
-def bbc(out, force=False):
-    _bbc(out, force=force)
-    text = open(out).read().replace("branch SCALES", "branch SCALE").replace("the SCALES way", "the SCALE way")
-    open(out, "w").write(text)
+def back_seed(x, y=BACK_Y):
+    """the seed of the back's spine at (x, y)"""
+    for (px, py, per, on, seed) in POPS:
+        if (px, py) == (x, y):
+            return seed
+    raise KeyError((x, y))
 
 
-p.bbc = bbc
-_picture = p.picture
+def sheet():
+    """the prototype kit's sheet of the course as it stands (the engine's own picture), into build/"""
+    work = os.path.join(ROOT, "build", "bzproto", "spine-refined")
+    os.makedirs(work, exist_ok=True)
+    bbc = os.path.join(work, "spine.bbc")
+    emit(bbc)
+    pic, meta = p.picture(bbc, work)
+    p.sheet(pic, meta, os.path.join(work, "sheet.png"))
+    print("sheet: %s" % os.path.join(work, "sheet.png"))
 
 
-def picture(bbcname, outdir):
-    """the compiler's picture, and the spines that are UP on step SNAP in the compiler's own blades"""
-    pic, meta = _picture(bbcname, outdir)
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import bbcourse as B
-    pal = [tuple(v) for v in meta["pal"]]
-    px = pic.load()
-    up = 0
-    for x, y, period, on, seed in sorted(POPS, key=lambda q: q[0] + q[1]):
-        if ((SNAP + seed) & (period - 1)) >= on:
-            continue
-        up += 1
-        cx = 16 * (x - y) + meta["x0"]
-        cy = int(8 * (x + y) + 8 - 8 * p.zat(x + 0.5, y + 0.5) + meta["y0"])
-        for (qx, qy), ink in B.spike_pix(cx, cy, B.SPIKE_POPFEET).items():
-            if 0 <= qx < pic.size[0] and 0 <= qy < pic.size[1]:
-                px[qx, qy] = pal[ink]
-    print("  the frame of the wave: step %d, %d of %d pop-up spikes up" % (SNAP, up, len(POPS)))
-    return pic, meta
+def emit(out):
+    p.head = p.make_head()
+    held = p.route, p.branches
+    p.route = [(q[0], q[1]) for q in p.route]
+    p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+    try:
+        p.bbc(out, force=True)
+    finally:
+        p.route, p.branches = held
 
-
-p.picture = picture
 
 if __name__ == "__main__":
-    p.build()
+    if sys.argv[1:2] == ["--bbc"]:
+        out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else \
+            os.path.join(ROOT, "apps", "bonanza", "courses", "spine.bbc")
+        if os.path.exists(out) and "--force" not in sys.argv:
+            sys.exit("sketch.py: %s exists; --force to re-emit it" % out)
+        emit(out)
+        print("wrote %s; the route %.0f tiles%s" % (out, p.route_tiles(p.route), "".join(
+            "; %s %.0f" % (n, p.route_tiles(r)) for n, r in p.branches.items())))
+    elif "--sheet" in sys.argv:
+        sheet()
+    else:
+        print(__doc__)
