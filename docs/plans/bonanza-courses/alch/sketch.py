@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""THE ALCHEMIST'S SCALES (ALCH): the sketch (../ALCH.md is the design sheet).  Host-only; nothing in `make` runs it
+and it ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto the props the pen lacks.
+
+    python3 sketch.py [outdir]                  plan.png and iso.png
+    python3 sketch.py --bbc [OUT] [--force]     the engine course (apps/bonanza/courses/alch.bbc)
+
+One weight see-saw, THE GREAT SCALES, stands between the hub (the Transmutation Circle) and two ledges.  Its far
+end rests UP, beside the HIGH ledge (its left lane); tipped, it lies DOWN on the LOW ledge (its right lane).  STEEL
+tips it at once and is laid down to the FURNACE; GLASS is so light it is across before the beam moves and reaches
+the OBSERVATORY; RUBBER is in between and is tipped out.  The observatory holds the RING key; the furnace's PLUS
+plate lowers the drawbridge; both open the VAULT, which only rubber crosses (a hop over a gap).  The beam
+REMEMBERS: tipped, it stays tipped until a respawn, so the BRASS STEPS climb to its raised arm to level it again.
+The secret, "lead into gold": the lodestone drags steel off the furnace walk at the one gap in its rail, down to the
+cellar's sand and the gold (exit 1, hidden).  REFINED from the prototype (protos/alch.py, protos/alch.png): every
+number here is the course as it passes the course guide (ALCH.md 10 - 13).
+"""
+import os
+import sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "protos"))
+from penkit import DIRV                    # noqa: E402
+from protokit import Proto                 # noqa: E402
+
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+try:                                       # the art step's file (alch/art.py), when there
+    sys.path.insert(0, HERE)
+    import art as ART                      # noqa: E402
+except ImportError:
+    ART = None
+
+MARGIN, ORIGIN, WIDTH = 7, None, None   # tiles of void each side (protokit's); the camera's lattice (ALCH.md 2)
+HEAD = """
+# THE ALCHEMIST'S SCALES (ALCH; docs/plans/bonanza-courses/ALCH.md): one see-saw weighs the ball.  STEEL tips the
+# Great Scales at once and is laid down to the furnace (coals, the lodestone walk, the PLUS plate); GLASS is across
+# before the beam moves and reaches the observatory (the lens, the updraft, the RING key); RUBBER, tipped out of
+# both, is the one ball that hops the vault's gap to the Philosopher's Stone (exit 0).  The secret, lead into gold:
+# let the lodestone drag the steel ball off the walk to the cellar (exit 1, hidden).  REFINED to the course guide.
+# Written by docs/plans/bonanza-courses/alch/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pad).
+course ALCH "The Alchemists Scales"
+guide                     # a REAL course: held to the course guide's checkable rules
+width %d
+origin %d
+ball rubber
+uses %s
+palette 1 dim
+music alchemist           # its own song (ALCH.md section 16)
+medals %d %d
+limit 99
+target 90
+"""
+MEDALS = (66, 86)
+
+
+class Alch(Proto):
+    def make_head(self):
+        lo, hi = self.extent()
+        width = WIDTH or max(64, (((hi - lo + 2 * MARGIN) * 16 + 7) // 8 + 7) // 8 * 8)
+        origin = ORIGIN if ORIGIN is not None else (MARGIN - lo) * 16
+        return HEAD % ((width, origin, " ".join(sorted(self.uses))) + MEDALS)
+
+
+p = Alch("ALCH", "The Alchemist's Scales", "HARD", "", ["rubber", "steel", "glass"])
+for s, c in (("H", (200, 190, 230)), ("F", (230, 140, 110)), ("O", (150, 220, 240)), ("V", (220, 200, 120)),
+             ("C", (235, 215, 140)), ("W", (240, 240, 250))):
+    p.col(s, c)
+BRASS, STONE = (230, 200, 90), (170, 170, 190)
+p.scale = 1.0
+
+
+def flag(x, y, name):
+    """a flag AS TOUCHED (no `ball`): a respawn there is the ball that touched it"""
+    p.raw("checkpoint %d %d   # %s" % (x, y, name))
+
+
+p.float_all(10, 8, 54, 58)
+ZH = 6                              # the hub, the beam's near end at rest, and the LOW ledge
+ZP = ZH + 1                         # the beam's pivot
+ZHI = ZP + 0.5                      # the HIGH ledge: half a unit under the beam's far end at rest (ALCH.md 3: at
+#                                     8 or 8.5 glass holding the pair is tipped short of it; at 7.5 it rolls on)
+ZG = ZH + 4.0                       # the observatory's gallery
+ZF = ZH - 2                         # the furnace walk
+ZC = ZF - 2                         # the cellar
+ZV = ZH - 1                         # the vault
+
+# 1. THE TRANSMUTATION CIRCLE: the hub, an octagon; the three pads on the run-ups; the start ---------------------
+p.floor("H", 27, 28, 35, 36, ZH, "the TRANSMUTATION CIRCLE, 8 x 8")
+p.octa(27, 28, 35, 36)
+p.start = (30, 35)                  # at the foot of the GLASS lane: the longest run-up on the course
+p.floor("H", 30, 26, 32, 28, ZH, "the causeway out to the Scales, 2 x 2")
+GLASS_PAD, STEEL_PAD, RUBBER_PAD = (30, 32), (31, 31), (28, 34)
+p.pad("glass", *GLASS_PAD)          # the LEFT lane's run-up: the HIGH ledge's
+p.pad("steel", *STEEL_PAD)          # the RIGHT lane's: the LOW ledge's
+p.pad("rubber", *RUBBER_PAD)        # between the west door (home from the observatory) and the drawbridge
+p.guard(27, 29, 28, 30, sides=["-x"])
+p.guard(27, 32, 28, 35, sides=["-x"])
+p.guard(30, 35, 34, 36, sides=["+y"])
+p.guard(34, 29, 35, 35, sides=["+x"])
+p.guard(32, 28, 34, 29, sides=["-y"])
+p.guard(28, 28, 30, 29, sides=["-y"])
+p.guard(28, 35, 29, 36, sides=["+y"])
+p.guard(30, 27, 31, 28, sides=["-x"])     # the causeway's sides (its -x at y 26 is the brass steps')
+p.guard(31, 26, 32, 28, sides=["+x"])
+flag(30, 29, "flag 0: the glass lane, before the beam")
+flag(29, 35, "flag 3: the drawbridge's foot")
+
+# 2. THE GREAT SCALES: a 2 x 4 weight see-saw; its near (plus) end rests DOWN on the hub -----------------------
+p.seesaw(30, 22, 32, 26, "y", ZP, rest="+")
+# the BRASS STEPS: two 3/4 hops up to the beam's raised near arm (a ball on it levels the Scales again)
+p.floor("W", 29, 26, 30, 27, ZH + 0.75, "the brass steps")
+p.floor("W", 29, 25, 30, 26, ZH + 1.5)
+# the STANDARD: the brass column the beam hangs from, behind the pivot (it hides nothing: all void up-screen)
+p.wall(28, 23, 29, 25, ZP + 5, col=BRASS, note="the Scales' standard", thick=6)
+
+# 3. THE FURNACE (the LOW ledge: steel): coals, the lodestone, the PLUS plate, the flue ------------------------
+p.floor("F", 31, 19, 35, 22, ZH, "the LOW ledge, 4 x 3: where the tipped beam lies down")
+p.floor("F", 35, 20, 39, 22, ZH, "the COALS: 4 x 2 of spikes")
+p.spikes(35, 20, 39, 22)
+p.floor("F", 39, 19, 43, 23, ZH, "the hearth, 4 x 4")
+p.guard(39, 19, 43, 23, sides=["-y", "+x"])
+p.guard(31, 19, 35, 20, sides=["-y"])
+p.wall(36, 17, 38, 19, ZH + 6, col=STONE, note="the chimney, behind the coals", thick=9)
+flag(40, 21, "flag 1: the hearth, before the lodestone")
+p.ramp("F", "y", 41, 23, 43, 25, ZH, ZF, "down to the walk: 2 units in 2 tiles")
+p.floor("F", 41, 25, 43, 35, ZF, "the LODESTONE WALK, 2 x 10")
+p.guard(41, 23, 43, 29, sides=["+x", "-x"])
+p.guard(41, 31, 43, 35, sides=["+x", "+y"])
+p.guard(41, 29, 42, 33, sides=["-x"])
+p.boost(41, 25, "+y")               # the bellows
+p.boost(42, 25, "+y")
+MAG = 24
+p.magnet(45, 29, "-x", rng=4, strength=MAG)
+p.magnet(45, 30, "-x", rng=4, strength=MAG)
+p.plate(42, 32, "plus")
+p.tube("keep", (41, 33), (34, 33), extra="out -x")          # the FLUE, back to the hub
+
+# 4. THE VAULT (rubber): the drawbridge, the retorts, the gap, the ring gate, the STONE: exit 0 ---------------
+p.floor("V", 29, 36, 30, 39, ZH, "the DRAWBRIDGE's cells, 1 x 3")
+p.bridge(29, 36, 30, 39, ch="plus")
+p.floor("V", 28, 39, 31, 41, ZH, "the vault's landing")
+p.ramp("V", "y", 28, 41, 30, 43, ZH, ZV)
+p.floor("V", 28, 43, 30, 50, ZV, "the hall of RETORTS, 2 x 7")
+for i, y in enumerate((44, 45, 46)):
+    p.popspikes([(28, y), (29, y)], 128, 64, seed=32 * i, step=1)
+for y in (44, 46):                 # the retorts themselves: two brass vessels behind the hall (void up-screen)
+    p.wall(27, y, 28, y + 1, ZV + 2.5, col=BRASS, note="a retort", thick=4)
+p.floor("V", 32, 48, 34, 50, ZV, "across the gap")
+p.floor("V", 34, 48, 36, 50, ZV, "the WHEEL's cells")
+p.turntable(34, 48, 2, "oo/..")
+p.floor("V", 36, 49, 38, 50, ZV, "the gate's neck")
+p.gate(37, 49, "ring", "x")
+p.floor("V", 38, 47, 41, 51, ZV, "the STONE's dais")
+p.guard(38, 47, 41, 51, sides=["-y", "+x", "+y"])
+p.wall(41, 45, 43, 47, ZV + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
+p.goal(39, 48, 41, 50, ZV)
+p.exit("EXIT 0: the Philosopher's Stone")
+
+# 5. THE CELLAR ("lead into gold"): 2 units under the gap in the rail, on sand; exit 1 -------------------------
+p.floor("C", 43, 28, 45, 34, ZC, "the CELLAR, 2 x 6, sand")
+p.floor("C", 45, 29, 46, 31, ZC + 0.75, "the lodestones' posts")
+p.surface("sand", 43, 28, 45, 32, (235, 215, 140))
+p.goal(43, 32, 45, 34, ZC, exit=1, hidden=True)
+p.exit("EXIT 1: lead into gold", hidden=True)
+
+# 6. THE OBSERVATORY (the HIGH ledge: glass): the lens floor, the updraft, the gallery and the RING key --------
+p.floor("O", 29, 21, 31, 22, ZHI, "the HIGH ledge: the observatory's sill")
+p.guard(30, 21, 31, 22, sides=["+x"])
+p.floor("O", 26, 17, 31, 21, ZHI, "the observatory's floor, 5 x 4")
+p.guard(26, 17, 31, 18, sides=["-y"])
+p.guard(30, 17, 31, 21, sides=["+x"])
+flag(27, 19, "flag 2: the lens's mouth")
+p.floor("O", 23, 18, 26, 20, ZHI, "the LENS: 3 x 2 of membrane")
+p.membrane(23, 18, 26, 20)
+p.floor("O", 21, 18, 23, 21, ZHI, "the updraft's grate")
+p.blower(22, 20, "up", (21, 18, 22, 19), 16, top=5, lift=True, flag=True)
+p.floor("O", 17, 16, 21, 21, ZG, "the dome's GALLERY, 4 x 5")
+p.cut(17, 16, "up")
+p.guard(17, 16, 21, 17, sides=["-y"])
+p.guard(17, 17, 18, 21, sides=["-x"])
+p.key(18, 18, "ring")
+p.wall(15, 15, 17, 17, ZG + 4, col=STONE, note="the dome's tower", thick=8)
+# the SPYGLASS: a half-pipe from the gallery down to the circle's west door, 4 units in 10 tiles, then level
+p.chute(2, "round", 8, [(19, 21, ZG), (19, 31, ZH), (27, 31, ZH)])
+
+p.clock(35, 31, ZH, "circle", own_tile=True)
+p.clock(17, 20, ZG, "gallery")
+p.clock(45, 33, ZC, "cellar", own_tile=True)
+p.clock(40, 47, ZV, "stone")
+
+# THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
+UP = (22, 19)                       # the updraft's flight
+GAP = (32.5, 49)                    # the hop over the vault's gap
+p.route = [(30.5, 35.5), (30.5, 32.5), (30.5, 27), (30.5, 22), (30.5, 21.5), (29, 19.5), (26, 19), (23, 19), UP,
+           (20, 19, ZG), (18.5, 18.5), (19.5, 21), (19.5, 30), (20, 31.5), (27, 31.5), (29.5, 31.5), (31.5, 31.5),
+           (31.5, 27), (31.5, 22), (31.8, 20.6), (35, 21), (39, 21), (41.5, 21.5), (41.6, 23), (41.5, 29), (41.5, 31),
+           (42.5, 32.5), (41.5, 33.5), (34.5, 33.5), (31, 34), (28.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 41),
+           (29, 43), (29, 48.6), (30, 49), GAP, (34, 48.6), (35.5, 48.6), (35.5, 49.5), (37.5, 49.5), (40, 49)]
+p.arcs |= {("main", p.route.index(UP)), ("main", p.route.index(GAP))}
+p.branches["GOLD"] = [(41.6, 26.5), (42.5, 29.5), (43.6, 29.6), (43.8, 31.5), (44, 33)]
+p.arcs |= {("GOLD", 2)}
+
+
+def noocclude(p, keep=()):
+    """SPEC.md 141.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
+    tool cuts occluders for) less the FALL ZONE of every open edge (bay/sketch.py's, LODE's rule).  `keep`: cells a
+    ball is in the air over, whatever the edges say"""
+    floors = set(p.cells)
+    goals = {(x, y) for x0, y0, x1, y1, _z, _e, _h in p.goals for x in range(x0, x1) for y in range(y0, y1)}
+    stand = floors - goals
+    railed = p.rail_edges()
+    zone = set(keep)
+    for (x, y) in stand:
+        for side, (a, b) in DIRV.items():
+            n = (x + a, y + b)
+            if n in floors or n in p.walls or ((x, y), side) in railed:
+                continue
+            for i in range(0, ZONE_OUT):
+                w = min(i + 1, 2)
+                for j in range(-w, w + 1):
+                    zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
+    band = {(x + i, y + j) for (x, y) in floors | set(p.walls) for i in range(-3, 4) for j in range(-3, 4)}
+    band -= floors | set(p.walls)
+    cells = band - zone - NOOC_IDLE
+    rows = {}
+    for (x, y) in sorted(cells):
+        rows.setdefault(y, []).append(x)
+    runs = []
+    for y in sorted(rows):
+        xs = rows[y]
+        s0 = prev = xs[0]
+        for x in xs[1:] + [None]:
+            if x is None or x != prev + 1:
+                runs.append((s0, prev + 1, y))
+                s0 = x
+            prev = x
+    rects, open_ = [], {}
+    for x0, x1, y in runs:
+        k = (x0, x1)
+        if k in open_ and open_[k][1] == y:
+            open_[k][1] = y + 1
+        else:
+            if k in open_:
+                rects.append((x0, open_[k][0], x1, open_[k][1]))
+            open_[k] = [y, y + 1]
+    rects += [(k[0], v[0], k[1], v[1]) for k, v in open_.items()]
+    p.comment("the cells no ball is in (ALCH.md section 10): the void no fall reaches")
+    for x0, y0, x1, y1 in sorted(rects, key=lambda r: (r[1], r[0])):
+        p.raw("noocclude rect %d %d %d %d" % (x0, y0, x1, y1))
+    return len(cells), len(rects)
+
+
+ZONE_OUT = 4
+NOOC_IDLE = set()                   # the cells the compile reports a `noocclude` does nothing at (c.nooc_idle)
+KEEP_AIR = set()                    # the cells a ball flies over (the updraft, the gap)
+noocclude(p, keep=KEEP_AIR)
+
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/alch/art.py draws the files and places them: ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
+
+
+def main():
+    if sys.argv[1:2] == ["--bbc"]:
+        out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else \
+            os.path.join(ROOT, "apps", "bonanza", "courses", "alch.bbc")
+        if os.path.exists(out) and "--force" not in sys.argv:
+            sys.exit("sketch.py: %s exists; --force to re-emit it" % out)
+        p.head = p.make_head()
+        held = p.route, p.branches
+        p.route = [(q[0], q[1]) for q in p.route]
+        p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+        try:
+            p.bbc(out, force=True)
+        finally:
+            p.route, p.branches = held
+        lo, hi = p.extent()
+        print("%s: wx - wy %d .. %d (%d tiles across)" % (out, lo, hi, hi - lo))
+        return
+    o = sys.argv[1] if len(sys.argv) > 1 else HERE
+    p.head = p.make_head()
+    p.route = [(q[0], q[1]) for q in p.route]
+    p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+    p.iso(os.path.join(o, "iso.png"))
+    p.plan(os.path.join(o, "plan.png"))
+
+
+if __name__ == "__main__":
+    main()
