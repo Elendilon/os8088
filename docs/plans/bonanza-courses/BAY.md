@@ -333,7 +333,7 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
 | the route demo | 2,107 steps (38.6 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
 | the chest's run | 1,790 steps (32.5 s), exit 1, 0 falls, 0 Hops |
 | `--selfcheck` on this course alone (22 m, 2 jobs) | every report about BAY prints clean: the part, the reach, both cards' lanes (FAST 0 of 6), the props, the clocks in the window on 96% / 97% of the route's frames, the spring's contacts, both branches, the limit, visibility, the clock rule. It ends **rc 1 on four sections that need the shipped list, not this course**: `path` (path.bbc's pads play ROLL, which a list of BAY alone has not got), `pool` (HOP), `clockocc` and `clockdig` (FIRST) |
-| `--camcheck` with the shipped and test courses and BAY | FILLED BY THE RUN |
+| `--camcheck` with the 13 shipped, the 9 test courses and BAY (29 m, 2 jobs) | every item ok but one, the DITHER MAP: **1 of 1,908 samples reverses at a tap of 25 steps, and it is not BAY's** - `cam_dither` on BAY alone (both cards, taps 8, 15, 25) finds none. The run before section 11's sand change had 3 there, 2 of them BAY's at (19, 15) (B12). BAY's lines: LATTICE demo CGA 38.58 s, 14 two-row frames, 0 reversals; Hercules 0 and 0; autopilots 0 reversals |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or
 soak rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit` (both exits),
