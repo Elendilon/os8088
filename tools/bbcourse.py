@@ -1115,7 +1115,12 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "gumb0", "gumb1", "gumb2",
                 "tank0", "tank1", "tank2", "tank3",
                 "tallow0", "tallow1", "tallow2",
-                "reel0", "reel1", "reel2")
+                "reel0", "reel1", "reel2",
+                "flood0", "flood1", "flood2",
+                "joss0", "joss1", "joss2", "joss3",
+                "sawlog0", "sawlog1", "sawlog2",
+                "wake0", "wake1", "wake2",
+                "cone0", "cone1", "cone2")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13815,6 +13820,471 @@ def _clock_reel(p, x0, y0, tops, pos):
 
 
 _clock_frames("reel", _clock_reel, (0, 1, 2))
+
+
+# THE SUNKEN TEMPLE's `flood` (templ/CLOCKS.md; palette 2's inks under `ground 1`: the tool's BLK is the dark ground's
+# blue on the CGA, CYN the water, MAG the sandstone's red).  A STELE IN RISING WATER: a round-topped stele, lit white
+# on its left, the digits on its white face with a cut line under them, standing in a pool of cyan water with a white
+# far rim and white swell lines.  The water RISES down the course, the temple sinking:
+#   flood0 (the temple)      the surface 3 px over the tile's floor line
+#   flood1 (the undercroft)  13 px, half way up the shaft
+#   flood2 (the altar)       22 px, at the digits' sill
+# The stele and the water are the face; the ripples are paint
+_FLOOD_UP = {0: 3, 1: 13, 2: 22}                   # the water's surface, px over the tile's floor line
+
+
+def _clock_flood(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    xl, xr = wx0 - 3, wx1 + 3                      # the stele: as wide as the window and a 2 px margin
+    top = wy0 - 6
+    stele = {(x, y) for y in range(top, cy - 1) for x in range(xl, xr + 1)}
+    for k in range(1, 5):                          # its top, rounded in
+        stele |= {(x, top - k) for x in range(xl + 2 * k, xr - 2 * k + 1)}
+
+    def stone(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT                             # the digits' face
+        if y == wy1 + 2 and xl + 2 <= x <= xr - 2:
+            return BLK                             # a cut line under the face
+        if x <= xl + 2:
+            return WHT                             # the lit edge
+        if x >= xr - 2:
+            return BLK if (x + y) & 1 else MAG     # the shade
+        return MAG
+    a.blob(stele, stone)
+    sy = cy - _FLOOD_UP[pos]                        # the water's surface line
+    rx = 15.0
+    water = set()
+    for (x, y) in _ellipse(cx, cy - 1, rx, 5.0, cx - 16, cx + 16, cy - 7, cy + 5):   # the pool's floor
+        water.add((x, y))
+    for y in range(sy, cy - 1):                    # the body of water from the floor up to the surface
+        for x in range(int(cx - rx), int(cx + rx) + 1):
+            water.add((x, y))
+    surf = _ellipse(cx, sy, rx, 4.0, cx - 16, cx + 16, sy - 5, sy + 4)
+    water |= surf
+    for (x, y) in water:
+        e = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - sy) / 4.0) ** 2
+        if (x, y) in surf and e > 0.72 and y < sy:
+            ink = WHT                              # the surface's far rim, catching the light
+        elif (x, y) in surf and (x, y) in stele and y < sy:
+            ink = stone(x, y)                      # the stele stands up out of the surface
+        elif (x, y) in stele and x in (xl, xr):
+            ink = BLK if y & 1 else CYN            # the stele's edges, seen through the water
+        elif (y - sy) % 4 == 2 and (x // 2 + y) % 3:
+            ink = WHT                              # the water's swell: white lines across it (the Hercules' cue)
+        elif (x, y) in stele and (x + y) & 1:
+            ink = MAG                              # the stele's foot, seen through the water
+        else:
+            ink = CYN
+        a.put(x, y, ink)
+    edge = {(x, y) for (x, y) in water if any((x + dx, y + dy) not in water and (x + dx, y + dy) not in stele
+                                              for dx, dy in ((1, 0), (-1, 0), (0, 1)))}
+    for (x, y) in edge:
+        a.put(x, y, BLK)
+    for k, dx in enumerate((-11, -6, 7, 12)):      # ripples on the surface (paint)
+        if pos or k % 2:
+            a.put(cx + dx, sy + (1 if k % 2 else -1), WHT, "shadow")
+            a.put(cx + dx + 1, sy + (1 if k % 2 else -1), WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("flood", _clock_flood, (0, 1, 2))
+
+
+# PORCELAIN PAGODA's `joss` (pagod/CLOCKS.md; palette 2's inks: black, light cyan the cobalt, light red the lacquer,
+# white the porcelain).  An INCENSE CLOCK: a round white porcelain censer on a lacquer-red post, the digits on its
+# belly between two cyan bands, a key-fret under its rim, cyan petals round its foot and two cyan ring ears; a stick
+# of incense in its ash, an ember on its tip, a curl of smoke over it.  It BURNS DOWN the course (the file's order is
+# not the route's: the course names them 2, 3, 1, 0):
+#   joss0 (the gate)          22 px of stick, the smoke 5 px
+#   joss1 (roof 2's eave)     16 px, 7
+#   joss2 (the finial)        10 px, 9
+#   joss3 (the burner tower)  a 3 px stub, 12, ash fallen on the rim
+# The censer and its stand are the face; the stick, its ember, the smoke, the ash and the shadow are paint
+def _clock_porcelain(wx0, wx1, wy0, wy1, xl, xr):
+    """a lit porcelain form's ink across XL .. XR: white, its shade at the right in white and black; the digits'
+    field plain white"""
+
+    def ink(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT
+        if x >= xr - 1 and (x + y) & 1:
+            return BLK
+        return WHT
+    return ink
+
+
+_JOSS_STICK = {0: 22, 1: 16, 2: 10, 3: 3}          # the stick's length over the ash, px
+_JOSS_SMOKE = {0: 5, 1: 7, 2: 9, 3: 12}            # its smoke's rise over the ember, px
+_JOSS_CURL = ((0, -1), (1, -2), (1, -3), (0, -4), (-1, -5), (-1, -6), (0, -7), (1, -8), (1, -9), (0, -10), (-1, -11),
+          (-1, -12))
+
+
+def _clock_joss(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    _clock_top_shadow(a, 4, 10.0, 3.2)
+    kx = int(fx) - 1                               # the stand's and the stick's axis
+    # the STAND: a lacquered (red) post on a foot, a white rim of light on its left
+    bot = wy1 + 4                                  # the bowl's bottom row
+    stand = {(x, y) for y in range(bot, cy - 1) for x in range(kx - 2, kx + 3)}
+    stand |= {(x, y) for y in range(cy - 4, cy) for x in range(kx - 6 + (cy - 1 - y), kx + 7 - (cy - 1 - y))}
+    stand |= {(x, y) for y in range(bot, bot + 2) for x in range(kx - 5, kx + 6)}
+
+    def lacquer(x, y):
+        lo = min(xx for (xx, yy) in stand if yy == y)
+        hi = max(xx for (xx, yy) in stand if yy == y)
+        if x <= lo + 1:
+            return WHT
+        if x >= hi - 1 and (x + y) & 1:
+            return BLK
+        return MAG
+    a.blob(stand, lacquer)
+    # the CENSER: a round bowl, the digits on its belly between two cobalt bands, its rim and two ring ears
+    top = wy0 - 4                                  # the rim's row
+    bowl = set()
+    for y in range(top, bot + 1):
+        t = (y - top) / float(bot - top)
+        hw = 13.5 - 6.0 * t * t                    # wide at the rim, round to the foot
+        for x in range(int(kx - hw), int(kx + hw) + 2):
+            bowl.add((x, y))
+    xl = min(x for (x, _y) in bowl)
+    xr = max(x for (x, _y) in bowl)
+    base = _clock_porcelain(wx0, wx1, wy0, wy1, xl, xr)
+
+    def glaze(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT
+        if y in (wy0 - 2, wy1 + 2):
+            return CYN                             # the two cobalt bands
+        if y == top + 1:
+            return CYN if (x & 1) else WHT         # a key-fret under the rim
+        if y > wy1 + 2:
+            return CYN if (x + y) % 3 == 0 else base(x, y)   # petals round the foot
+        return base(x, y)
+    a.blob(bowl, glaze)
+    for s in (-1, 1):                              # the ring EARS (cobalt), either side of the rim
+        ex = kx + s * 15 + (1 if s > 0 else 0)
+        a.pattern((".K.", "KCK", ".K."), ex - 1, top + 1)
+    # the ASH in its mouth (paint), the stick standing in it
+    for x in range(kx - 9, kx + 11):
+        a.put(x, top - 1, BLK)
+    for x in range(kx - 7, kx + 9, 3):
+        a.put(x, top - 1, WHT, "shadow")
+    L = _JOSS_STICK[pos]
+    for y in range(top - 1 - L, top - 1):
+        a.put(kx, y, WHT, "shadow")                # the stick, lit on its left (white on the Hercules too)...
+        a.put(kx + 1, y, MAG, "shadow")            # ...and lacquer red
+    ey = top - 2 - L
+    a.put(kx, ey, WHT, "shadow")                   # the EMBER
+    a.put(kx, ey + 1, MAG, "shadow")
+    for k, (dx, dy) in enumerate(_JOSS_CURL[:_JOSS_SMOKE[pos]]):     # the SMOKE, rising and curling (paint)
+        a.put(kx + dx, ey + dy, WHT if k % 3 else CYN, "shadow")
+    if pos == 3:                                   # the stub's ash fallen on the rim
+        for x in (kx - 4, kx - 2, kx + 3):
+            a.put(x, top - 1, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("joss", _clock_joss, (0, 1, 2, 3))
+
+
+# THUNDER FLUME's `sawlog` (flume/CLOCKS.md; palette 0's dim inks under `ground 1`: the tool's BLK is the canyon's dark
+# blue on the CGA, WHT the brown of its timber).  A LOG ON A SAWBUCK: a log lying back up the screen on two X
+# sawbucks, the digits on its sawn END GRAIN inside two growth rings and the bark's rim, a two-man crosscut saw
+# standing in a cut half way along it.  The SAW SINKS down the course and the sawdust under the cut grows:
+#   sawlog0 (the tower)    the teeth 2 px into the log, a pinch of sawdust (half width 2.5 px)
+#   sawlog1 (the terrace)  9 px, a heap (5 px)
+#   sawlog2 (the dock)     16 px, a pile (7.5 px), the kerf dark down the log's far side
+# Only the end-grain disc is the face; the log's length, the blade, the handles, the kerf, the sawbucks and the
+# sawdust are paint
+_SAWLOG_CUT = {0: 2, 1: 9, 2: 16}                  # the saw's teeth, px below the log's top at the cut
+_SAWLOG_DUST = {0: 2.5, 1: 5.0, 2: 7.5}            # the sawdust heap's half width under the cut
+_SAWLOG_RX, _SAWLOG_RY = 12.5, 11.0                 # the end grain's half axes, round the digits
+_SAWLOG_DX, _SAWLOG_DY = 16.0, -8.0                 # the log's length, back up the screen to the right (along -y)
+_SAWLOG_AT = 0.5                                   # the cut, along the log
+
+
+def _clock_sawlog(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy = a.cx, a.cy, a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    ex, ey = fx - 0.5, fy - 0.5                    # the end grain's centre
+    rx, ry = _SAWLOG_RX, _SAWLOG_RY
+    slope = _SAWLOG_DY / _SAWLOG_DX
+
+    def disc(t):
+        """the log's cross-section a fraction T along it"""
+        ox, oy = ex + _SAWLOG_DX * t, ey + _SAWLOG_DY * t
+        return {(x, y) for y in range(int(oy - ry) - 1, int(oy + ry) + 2)
+                for x in range(int(ox - rx) - 1, int(ox + rx) + 2)
+                if ((x + 0.5 - ox) / rx) ** 2 + ((y + 0.5 - oy) / ry) ** 2 <= 1.0}
+
+    def paint_blob(cells, ink):
+        """a blob as PAINT: the log's length behind its end (CLOCKS.md: keyed, it hid the dock's ball for 17 gu)"""
+        for (x, y) in cells:
+            edge = any((x + dx, y + dy) not in cells for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            a.put(x, y, BLK if edge else ink(x, y), "shadow")
+
+    def body(t0, t1):
+        s = set()
+        for k in range(0, 23):
+            s |= disc(t0 + (t1 - t0) * k / 22.0)
+        return s
+    bot = int(ey + ry)                             # the end's bottom row
+    # the SAWBUCK (paint): an X of two poles under each end of the log, standing on the tile
+    for (bx, by) in ((ex - 2, bot - 3), (ex + _SAWLOG_DX * 0.62 - 2, bot + _SAWLOG_DY * 0.62 - 3)):
+        h = int(cy + 1 - by)
+        for k in range(h + 1):
+            for sg in (-1, 1):
+                x, y = int(round(bx + sg * (k * 0.4 - 2.0))), int(by + k)
+                a.put(x, y, BLK, "shadow")
+                a.put(x + 1, y, MAG, "shadow")
+    # the SAWDUST under the cut (paint): a heap on the tile, a pinch at the tower and a pile at the dock
+    dx0, dy0 = ex + _SAWLOG_DX * _SAWLOG_AT - 4, cy - 1
+    dr = _SAWLOG_DUST[pos]
+    for (x, y) in _ellipse(dx0, dy0, dr, dr * 0.5, int(dx0 - dr) - 1, int(dx0 + dr) + 1, int(dy0 - 5), int(dy0 + 5)):
+        e = ((x + 0.5 - dx0) / dr) ** 2 + ((y + 0.5 - dy0) / (dr * 0.5)) ** 2
+        a.put(x, y, BLK if e > 0.75 else (MAG if (x + 2 * y) % 4 == 0 else WHT), "shadow")
+
+    def bark(x, y):
+        t = min(1.0, max(0.0, (x + 0.5 - ex) / _SAWLOG_DX))
+        v = (y + 0.5 - ey - _SAWLOG_DY * t) / ry   # -1 the log's top line, +1 its underside
+        if v < -0.62:
+            return WHT                             # the lit top
+        if v > 0.35:
+            return MAG if (x + y) & 1 else BLK     # the shade under it
+        if int(round(y - slope * x)) % 4 == 0:
+            return BLK                             # the bark's furrows, along the log
+        return MAG
+    paint_blob(body(_SAWLOG_AT, 1.0), bark)             # the log behind the cut
+    # the SAW: a crosscut blade standing in the cut, a handle up at each end; it sinks as the time goes
+    kx = ex + _SAWLOG_DX * _SAWLOG_AT
+    ky = ey + _SAWLOG_DY * _SAWLOG_AT
+    ktop = int(ky - ry)                            # the log's top at the cut
+    teeth = ktop + _SAWLOG_CUT[pos]
+    blade = {(x, y) for x in range(int(kx - 20), int(kx + 21)) for y in range(teeth - 7, teeth + 1)
+             if y >= teeth - 7 + abs(x - kx) // 8}
+
+    def steel(x, y):
+        if y == teeth:
+            return BLK if x & 1 else WHT           # the teeth
+        if y <= teeth - 7 + abs(x - kx) // 8 + 1:
+            return WHT                             # its back, catching the light
+        return CYN if (x + y) & 1 else WHT         # the blade (green-grey steel; a checker on the Hercules)
+    for (x, y) in blade:
+        edge = any((x + dx, y + dy) not in blade for dx, dy in ((1, 0), (-1, 0), (0, -1)))
+        a.put(x, y, BLK if edge and y != teeth else steel(x, y), "shadow")   # (paint: thin, and it keeps the
+        #                                                 dock's ball in sight behind the clock - CLOCKS.md)
+    for hx in (int(kx - 22), int(kx + 21)):        # the handles (paint: thin), upright at the blade's ends
+        for y in range(teeth - 14, teeth - 3):
+            for k, ink in enumerate((BLK, WHT, MAG, BLK)):
+                a.put(hx + k - 1, y, ink, "shadow")
+    # the log in front of the cut, over the blade's foot; the KERF round it, as deep as the saw
+    front = body(0.0, _SAWLOG_AT)
+    paint_blob(front, bark)
+    for (x, y) in disc(_SAWLOG_AT):
+        if y <= teeth and x >= kx - 1 and (x, y) in front:
+            e = ((x + 0.5 - kx) / rx) ** 2 + ((y + 0.5 - ky) / ry) ** 2
+            if e > 0.8:
+                a.put(x, y, BLK, "shadow")         # the kerf: a dark line down the log's far side
+
+    def grain(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT                             # the digits' field: plain fresh wood
+        e = ((x + 0.5 - ex) / rx) ** 2 + ((y + 0.5 - ey) / ry) ** 2
+        if e > 0.8:
+            return MAG if (x + y) & 1 else BLK     # the bark's rim
+        for ring in (0.38, 0.6):                   # the growth rings
+            if abs(e - ring) < 0.05:
+                return MAG
+        return WHT
+    a.blob(disc(0.0), grain)
+    return a.done(tops)
+
+
+_clock_frames("sawlog", _clock_sawlog, (0, 1, 2))
+
+
+# DRAGON'S SPINE's `wake` (spine/CLOCKS.md; palette 0's dim inks: black, green the scales, red, BROWN the brightest
+# and the digits' ground).  The dragon's EYE: a scale on a bone stake carries the digits on a plain window, and an
+# almond eye under a horn brow sits on its top.  The dragon WAKES down the course:
+#   wake0 (the tail)     SHUT: a green lid, a black crease, lashes
+#   wake1 (the withers)  HALF open: the lid's edge across its middle, a sliver of iris and slit
+#   wake2 (the head)     WIDE: red, a brown iris, a black slit pupil, the brow lowered
+# The scale, its stake, the eye and the brow are the face; the stake's shadow is paint
+def _clock_wake_stake(a):
+    """a 4-px bone stake from the tile to under the plate, and its shadow (paint)"""
+    wx0, wx1, wy0, wy1 = a.win
+    a.shadow(4, 8, 2.4)
+    a.column(int(a.fx) - 2, wy1 + 5, a.cy - 1, lit=WHT, shade=MAG)
+
+
+def _clock_wake_scale(a, body):
+    """the SCALE round the digits: a shield, round-topped and pointed below, black-edged, its left rim lit,
+    BODY its ink; the window plain brown in a black frame"""
+    wx0, wx1, wy0, wy1 = a.win
+    xl, xr, yt, yb = wx0 - 4, wx1 + 4, wy0 - 4, wy1 + 4
+    mid = (xl + xr) / 2.0
+    half = (xr - xl) / 2.0
+    cells = set()
+    for y in range(yt, yb + 7):
+        for x in range(xl, xr + 1):
+            if y <= yt + 1 and abs(x + 0.5 - mid) > half - 2 + (y - yt):
+                continue                                   # the rounded top corners
+            if y > yb and abs(x + 0.5 - mid) > half * (1.0 - (y - yb) / 7.0):
+                continue                                   # the point
+            cells.add((x, y))
+
+    def ink(x, y):
+        if x <= xl + 1 or (y <= yt + 1 and x < mid):
+            return WHT                                     # the lit rim
+        if x >= xr - 1 and (x + y) & 1:
+            return BLK                                     # the shade
+        return body(x, y)
+    a.blob(cells, ink)
+    a.window(WHT, BLK)
+    return yt
+
+
+_WAKE_LID = {0: 9.0, 1: 0.0, 2: -9.0}               # the upper lid's edge, px below the eye's centre: shut, half, wide
+
+
+def _clock_wake(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    _clock_wake_stake(a)
+    yt = _clock_wake_scale(a, lambda x, y: BLK if (x + 2 * y) % 9 == 0 else CYN)
+    ex, rx, ry = a.fx - 0.5, 11.0, 5.5                 # the eye: an almond sitting on the plate's top
+    ey = yt - ry + 1.5
+    lid = _WAKE_LID[pos]
+    cells = set()
+    for y in range(int(ey - ry) - 1, int(ey + ry) + 2):
+        for x in range(int(ex - rx) - 1, int(ex + rx) + 2):
+            u = (x + 0.5 - ex) / rx
+            if abs(u) <= 1.0 and abs(y + 0.5 - ey) <= ry * (1.0 - u * u) + 0.5:
+                cells.add((x, y))
+
+    def ball(x, y):
+        u, d = (x + 0.5 - ex) / rx, y + 0.5 - ey
+        skin = WHT if (u < -0.45 and d < -1.5) else (BLK if (u > 0.55 and (x + y) & 1) else CYN)   # the lid:
+        #                                         green scale, lit at its upper left, shaded to its right
+        if pos == 0:                                       # SHUT: the crease a curve down, lashes under it
+            if abs(d - 0.6 - 1.8 * (1.0 - u * u)) < 0.75 and abs(u) < 0.92:
+                return BLK
+            return skin
+        if d < lid:
+            return skin                                    # the lid, heavy at HALF
+        if d < lid + 1:
+            return BLK                                     # the lid's edge
+        if abs(x + 0.5 - ex) < (1.0 if pos == 2 else 0.6):
+            return BLK                                     # the slit pupil
+        r = ((x + 0.5 - ex) / 5.0) ** 2 + (d / 5.0) ** 2
+        if r <= 1.0:
+            return WHT if (r < 0.55 or (x + y) & 1) else MAG   # the iris, brown fading to its red rim
+        return MAG if (x + y) & 1 or pos == 2 else BLK     # the red of the eye (darker half open)
+    a.blob(cells, ball)
+    if pos == 0:
+        for k in (-6, -2, 2, 6):                           # lashes under the shut lid
+            a.put(int(ex) + k, int(ey + 3.6 - 0.02 * k * k), BLK)
+    bx0, bx1 = int(ex - rx) - 2, int(ex + rx) + 3      # the BROW: a ridge of horn over the eye, three spikes on
+    brow = set()                                       # it; it comes DOWN at the middle as the dragon wakes
+    for x in range(bx0, bx1):
+        u = (x + 0.5 - ex) / (rx + 2)
+        yy = int(round(ey - ry - 1 + 2.2 * u * u - (0 if pos < 2 else 1.2 * (1 - abs(u)))))
+        for k in range(4):
+            brow.add((x, yy - k))
+        if (x - int(ex)) % 7 in (2, 3) and abs(u) < 0.8:
+            brow.add((x, yy - 4))
+            if (x - int(ex)) % 7 == 3:
+                brow.add((x, yy - 5))
+    brow -= cells
+    a.blob(brow, lambda x, y: WHT if x < ex - 3 else (MAG if (x + y) & 1 else WHT))
+    return a.done(tops)
+
+
+_clock_frames("wake", _clock_wake, (0, 1, 2))
+
+
+# MOUNT CINDER's `cone` (cindr/CLOCKS.md; palette 0's dim inks: black, green, RED the rock, BROWN the lava's glow).
+# A little VOLCANO: a cinder cone of red rock with a black shaded flank, the digits on a breach of glowing lava
+# across its upper flank under a rounded crater cap.  Its plume grows down the course:
+#   cone0 (the beach)  a curl of ash out of the crater
+#   cone1 (the ledge)  a column of ash, the crater glowing, the lava further down the flank
+#   cone2 (the islet)  ERUPTING: a fountain of lava, two streams to the foot, flying bombs
+# The cone is the face; the ash, the fountain and the bombs are paint
+def _clock_cone(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy, n = a.cx, a.cy, a.fx, a.fy, a.n
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5
+    top, bot = wy0 - 7, cy - 1                      # the crater's lip and the foot
+    mid = wy0 - 1                                   # where the crater's cap meets the flank
+    ht, hm, hb = 4 * n - 0.5, 4 * n + 2.5, 4 * n + 10.5   # the half width at the lip, there and at the foot
+
+    def half(y):
+        if y <= mid:
+            return ht + (hm - ht) * ((y - top) / float(mid - top)) ** 0.6     # the cap, rounding out
+        t = (y - mid) / float(bot - mid)
+        return hm + (hb - hm) * t ** 2.6           # concave flanks, flaring at the foot, as a cinder cone's
+    cone = {(x, y) for y in range(top, bot + 1)
+            for x in range(int(math.floor(kx - half(y) + 0.5)), int(math.floor(kx + half(y) + 0.5)))
+            if not (y == top and (x * 5) % 3 == 0)}        # a ragged lip
+    reach = (wy1 + 4, wy1 + 11, bot - 1)[pos]       # how far the lava runs down the flank
+    flows = set()
+    for k, s in enumerate((-0.45, 0.4)):
+        for y in range(wy1 + 3, reach + 1):
+            x = int(math.floor(kx + s * half(y) + 0.5))
+            flows |= {(x, y), (x - 1 if s < 0 else x + 1, y)} if pos == 2 else {(x, y)}
+    seam = {(x, y) for y in range(wy0 - 1, wy1 + 3) for x in range(wx0 - 2, wx1 + 3)
+            if (wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1)
+            and not (x in (wx0 - 1, wx1 + 1) and y in (wy0 - 1, wy1 + 1))
+            or (wx0 + 2 <= x <= wx1 - 2 and y == wy1 + 2)}   # a breach in the cone's front: the digits' field
+
+    mouth = _ellipse(kx, top + 1.5, ht - 2.0, 1.8, int(kx - ht), int(kx + ht) + 1, top, top + 3)
+
+    def ink(x, y):
+        if (x, y) in mouth:
+            return WHT if pos and (x + y) & 1 else MAG    # the crater's mouth, glowing once it smokes
+        if (x, y) in seam:
+            return WHT                              # the lava lake in the crater: the digits' field
+        if (x, y) in flows:
+            return WHT
+        u = (x + 0.5 - kx) / half(y)
+        if u > 0.4:
+            return BLK                              # the shaded flank: black, so the cone stands off a grey
+        if u < -0.7 and (x + y) & 1:                # ground on the Hercules
+            return WHT                              # the lit flank
+        return MAG                                  # the rock
+    a.blob(cone, ink)
+    if pos == 0:                                    # a CURL of ash (paint)
+        for k in range(12):
+            sx = int(kx + 1 + 2.5 * math.sin(k * 0.6))
+            if k % 3 != 2:
+                a.put(sx, top - 2 - k, WHT, "shadow")
+    elif pos == 1:                                  # a COLUMN of ash, dithered, widening as it rises
+        for k in range(22):
+            w = 1.5 + k * 0.28
+            xc = kx + 2.0 * math.sin(k * 0.35)
+            for x in range(int(xc - w), int(xc + w) + 1):
+                y = top - 2 - k
+                a.put(x, y, WHT if (x + y) & 1 else BLK, "shadow")   # ash: bright and black, on any ground
+    else:                                           # ERUPTING: a fountain and flying bombs (paint)
+        for k in range(14):
+            w = 1.0 + 0.35 * k if k < 9 else 4.0 - 0.6 * (k - 9)
+            for x in range(int(kx - w), int(kx + w) + 1):
+                y = top - 1 - k
+                edge = abs(x + 0.5 - kx) > w - 1.0
+                a.put(x, y, BLK if edge else WHT, "shadow")
+        for (gx, gy) in ((-12, -18), (11, -21), (-7, -24), (15, -12), (-15, -9)):
+            a.put(int(kx) + gx, top + gy, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("cone", _clock_cone, (0, 1, 2))
+
 
 
 def clock_pose(tsec, place):
@@ -38151,8 +38621,8 @@ def _w4_course_report(c, res):
     cup = next((p for p in c.props if p["kind"] == PK_CUP), None)
     if cup is not None:
         surf = c.tiles[cup["at"]].surf
-        green = sorted({surf} | {c.tiles[(cup["at"][0] + dx, cup["at"][1] + dy)].surf
-                                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))})
+        nb = (c.tiles.get((cup["at"][0] + dx, cup["at"][1] + dy)) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        green = sorted({surf} | {t.surf for t in nb if t is not None})      # a cup on the edge: no neighbour there
         print("    %s's cup at %s, capture %d: the one-arrow tops on its green (%s): %s" % (
             c.name, cup["at"], cup["capture"], "/".join(SURFACES[g] for g in green), ", ".join(
                 "%s %d (%s)" % (MAT_NAMES[m], _ones(c, m, g), "holes out" if _ones(c, m, g) <= cup["capture"]
