@@ -82,5 +82,7 @@ bytes under 16,500 (2,670 under 18,825).
 (53.42 s) COMPLETE, the cup, 0 falls, 5 Hops - unchanged by the art; `--guide --log DIR/BZDPAGOD.BIN`, both
 cards, exactly as before the art (G1 53.1 s; 11 flights, 0 panned; no clock touched; G12 9.3 s CGA, 7.1 s
 Hercules; G9, G10 pass); `art.py --check --log DIR/BZDPAGOD.BIN`: no piece on a place the play needs, and the
-visibility on the RECORDED route demo 0 of 6 marks below, 0 hidden stretches over 0.5 s. PAGOD.md section 10 has
-the table.
+visibility on the RECORDED route demo 0 of 6 marks below, 0 hidden stretches over 0.5 s; `measure.py --only audit
+--log`: the binding form 53,266, the dither map on the demo alone 0 reversals at taps 8, 15 and 25 on both cards;
+`--selfcheck --only courses,art,budget,compact,clockvis,clockrule,nohide` with PAGOD alone: 80 green, 3 red that
+are the one-course list's. PAGOD.md section 10 has the table.
