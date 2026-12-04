@@ -120,6 +120,12 @@ prop bridge 19 19 22 21 channel plus
 prop bridge 14 19 17 21 period 256 on 160
 prop turntable 9 19 size 3 fill oo./.o./.oo seed 64
 cup 10 14
+# ART (docs/plans/bonanza-courses/templ/art.py draws the files and places them: templ/ART.md)
+art templ_link.bba -107 234 world
+art templ_shrine.bba -222 276 world
+art templ_iron.bba -191 482 world
+art templ_sun.bba -113 111 world
+art templ_cols.bba 177 156 world
 
 start 25 12
 checkpoint 24 21 ball rubber   # flag 1: the terrace, before the swim
