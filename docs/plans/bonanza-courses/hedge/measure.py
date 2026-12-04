@@ -163,7 +163,7 @@ class Course:
 
 def m_tall(L):
     c = L.c
-    x = S.AX
+    x = S.PUX
     print("THE TALL HEDGE (1.5 units, y 27): from rest on the walk at (x, 29), the pair -y held, the press on step i")
     for xx in (x - 3, x, x + 3):
         for name, keys in (("tap", lambda i: lambda p, s: MY | (H if s == i else 0)),
