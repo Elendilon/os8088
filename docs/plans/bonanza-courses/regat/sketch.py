@@ -223,7 +223,7 @@ for (x0, y0, x1, y1) in (F1, F2):
 FLAG2 = (BX0 + 3, BY0 + 1)                 # on the beach, east of the gust: a floe fall restarts both hops
 for (x0, y0, x1, y1) in (F1, F2):
     p.surface("sand", x1 - 2, y1 - 2, x1, y1, SNOW)  # snow on the SE 2 x 2, where a hop lands; the rest is run-up
-FREG = (F2[0], F2[1], BX0 + 3, BY0 + 2)       # the gust reaches the beach's pad
+FREG = (F2[0], F2[1], BX0 + 2, BY0 + 1)       # INCLUSIVE: the gust reaches the beach's pad, not the strait
 p.floor("R", BX0, F1[1] + 1, BX0 + 1, F1[1] + 2, ZL, "the east fan's rock")
 p.float(BX0, F1[1] + 1, BX0 + 1, F1[1] + 2, 0.75)
 p.floor("R", F1[0] + 1, BY0, F1[0] + 2, BY0 + 1, ZL, "the south fan's rock")
