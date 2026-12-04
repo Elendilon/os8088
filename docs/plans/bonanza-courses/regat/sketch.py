@@ -23,8 +23,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper, the crack)
 from penkit import DIRV                       # noqa: E402
 
-ORIGIN = 320                                  # REGAT.md section 2: the camera's lattice (64 px of the picture)
-WIDTH = 112
+ORIGIN = 304                                  # REGAT.md section 2: the camera's lattice (64 px of the picture)
+WIDTH = 104
 HEAD = """
 # GLACIER REGATTA (REGAT; docs/plans/bonanza-courses/REGAT.md): a frozen lake raced like a regatta.  ICE +
 # WIND = SAILING: on ice the arrows hardly bite and nothing brakes, so the WIND is the engine, and the ball you
@@ -158,7 +158,7 @@ p.float(RX, MY0 + MN_, RX + 3, MY0 + MN_ + 3, 1)
 
 # 4. THE BUOY SLALOM: a lake, a string of buoys from the fan's shore, a crosswind; a racing line of SNOW round
 # the string's west end (the ball holds a line on snow; the ice beside it is where the gust puts you) -----------
-LX0, LX1 = MX0 - 2, MX0 + 7               # the lake's columns
+LX0, LX1 = MX0 - 1, MX0 + 7               # the lake's columns
 LY0, LY1 = MY0 + MN_ + 3, MY0 + MN_ + 10  # and rows: the ramp's foot is its first row
 p.floor("L", LX0, LY0, LX1, LY1, ZL, "the LAKE")
 p.surface("ice", LX0, LY0, LX1, LY1, ICE)
@@ -209,7 +209,7 @@ p.float(STX0, EY, STX1, EY + 2, 0.5)
 BX0, BY0 = STX1, EY - 2                   # the BEACH: 4 x 5
 p.floor("N", BX0, BY0, BX0 + 4, BY0 + 5, ZL, "the BEACH")
 p.float(BX0, BY0, BX0 + 4, BY0 + 5, 1)
-p.surface("sand", BX0 + 1, BY0 + 2, BX0 + 4, BY0 + 5, SNOW)
+p.surface("sand", BX0 + 2, BY0 + 2, BX0 + 4, BY0 + 5, SNOW)
 p.blower(BX0, EY, "-x", (STX0, EY, STX1, EY + 2), HEADWIND, flag=True)
 p.pad("rubber", BX0 + 1, BY0 + 1)
 
@@ -249,9 +249,8 @@ p.floor("R", AX0 - 1, TY0, AX1, AY0 - 2, ZT, "the TERRACE")
 p.float(AX0 - 1, TY0, AX1, AY0 - 2, 3)
 ZTOP = ZT + 4
 LH = AX0 - 1
-p.floor("H", LH + 2, TY0 - 2, LH + 5, TY0 + 1, ZT + 1.5, "the LIGHTHOUSE's plinth")
-p.float(LH + 2, TY0 - 2, LH + 5, TY0 + 1, 4.5)
-guard(LH + 2, TY0 - 2, LH + 5, TY0 + 1, sides=["-y", "+x"], keep=True)
+p.floor("H", LH + 2, TY0 - 1, LH + 5, TY0 + 1, ZT + 1.5, "the LIGHTHOUSE's plinth")
+p.float(LH + 2, TY0 - 1, LH + 5, TY0 + 1, 4.5)
 p.floor("H", LH + 3, TY0 - 1, LH + 4, TY0, ZTOP, "the TOWER; its top is a floor for the lamp (the last clock)")
 p.float(LH + 3, TY0 - 1, LH + 4, TY0, ZTOP - ZL)
 p.wall(LH, TY0 - 2, LH + 2, TY0 - 1, ZT + 2.5, col=RED, note="the keeper's cottage", thick=4)
@@ -260,7 +259,7 @@ p.cup(*CUP)
 
 p.clock(6, 10, ZJ, "jetty")
 p.clock(LX0 - 1, LY0, ZL, "lake")
-p.clock(BX0 + 3, BY0 + 4, ZL, "beach")
+p.clock(BX0 + 3, BY0, ZL, "beach")      # the NE corner: a clock post hides what is up-screen of it
 p.clock(LH + 3, TY0 - 1, ZTOP, "the lighthouse's lamp")
 
 
@@ -343,7 +342,7 @@ noocclude(p)
 p.route = [(7.5, 9.5), (8.5, 10.5), (9, 10.5), (11.5, 10.5), (12.5, 10.5), (13.5, 10.5),
            (SX0 + SN - .5, SY0 + SN - 3.5 + 3), (MX0 + 1, MY0 + 1), (RX + 1.5, MY0 + MN_ - .5),
            (RX + 1.5, LY0 + .5), (LX0 + 1, LY0 + 1), (LX0 + 1, LY1 - .5), (LX1 - 1, LY1 - .5), (LX1 + .5, EY + .5),
-           (LX1 + 2.5, EY + .5), (TX + 2.5, EY + .5), (RX0 + 1.5, EY + .5), (STX0 + .5, EY + 1), (BX0 + .5, EY + 1),
+           (LX1 + 2.5, EY + .5), (TX + 2.5, EY + .5), (RX0 + 1.5, EY + .5), (STX0 + .5, EY + 1), (BX0 + .5, EY + 1), (BX0 + .5, BY0 + 1.5),
            (BX0 + 1.5, BY0 + 1.5), (BX0 + .5, BY0 + .5), (F1[2] - .5, F1[3] - .5), (F1[0] + .5, F1[1] + .5),
            (F2[2] - .5, F2[3] - .5), (SPX + .5, SPY + .5), (AX1 - 1.5, AY1 - 1.5), (AX0 + 2.5, AY0 + .5),
            (CUP[0] + .5, CUP[1] + .5)]
