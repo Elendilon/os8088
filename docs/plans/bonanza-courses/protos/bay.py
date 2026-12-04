@@ -177,9 +177,9 @@ for sx, sy in ((7, 21), (9, 21), (7, 23), (9, 23)):
     p.surface("sand", sx, sy, sx + 1, sy + 1, SAND)
 
 # a dinghy adrift in the lagoon: it carries the island's clock (in view from the beach to the X)
-p.half("A", "down", 12, 16, ZQ + 0.5)
-p.half("A", "left", 13, 16, ZQ + 0.5)
-p.floor("A", 12, 17, 14, 19, ZQ + 0.5, "the dinghy")
+p.half("A", "down", 12, 16, ZB - 1)
+p.half("A", "left", 13, 16, ZB - 1)
+p.floor("A", 12, 17, 14, 19, ZB - 1, "the dinghy")
 thick(12, 16, 14, 19, 1)
 
 # 7. THE SEABED: under the pool, out its arch, over the urchins to the wreck --------------------------------
@@ -211,7 +211,7 @@ p.exit("EXIT 1: the sunken chest", hidden=True)
 
 p.clock(32, 40, ZQ, "quay", own_tile=True)
 p.clock(3, 36, ZPP, "galleon")
-p.clock(12, 17, ZQ + 0.5, "lagoon")
+p.clock(12, 17, ZB - 1, "lagoon")
 p.clock(20, 53, ZS + 1.5, "wreck", own_tile=True)
 
 LAND, SHORE = (19.4, 34.5), (19.5, 20.6)
