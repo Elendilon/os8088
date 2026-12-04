@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""PROTOTYPE 12, PORCELAIN PAGODA (PAGOD): climb as rubber, come down as glass.  HARD, one exit.
+"""COURSE PAGOD, PORCELAIN PAGODA (../PAGOD.md): climb as rubber, come down as glass.  HARD, one exit.
 
 The idea: ONE BUILDING IS TWO COURSES.  A five-roofed pagoda is climbed up its left faces with rubber's whole
 repertoire (stepping stones, a spring, a lift, bracket steps and a boost hop, a roof cannon).  On the finial
 terrace the ball becomes GLASS - a porcelain vase to be carried down to the garden shrine - and the way down
 the other side is a different game: glass shatters on any fall of 3 units, slides on glazed tiles, is blown
-about by wind.  Every set piece of the descent is a prop that happens to suit glass: two 2.5-unit drops onto
+about by wind.  (The prototype was protos/pagod.py; this is it refined - PAGOD.md section 11.)  Every set piece of the descent is a prop that happens to suit glass: two 2.5-unit drops onto
 glazed eaves, a balance beam the vase is too light to tip, a paper screen only glass can cross, one great
 6-unit fall that only the incense burner's rising air makes survivable, a porch under the wind chimes, and the
 koi pond the vase floats over to the shrine.
 
-    python3 pagod.py [--size]     # pagod.bbc, pagod.png
+    python3 sketch.py                 # plan.png, iso.png, the drops and the clocks' spacing
+    python3 sketch.py --bbc --force   # apps/bonanza/courses/pagod.bbc
 """
 import os
 import sys
@@ -238,13 +239,13 @@ p.route = [
 ]
 p.arcs |= {("main", i) for i in (2, 3, 4, 5, 6, 7, 12, 19, 20, 21, 25, 29, 31, 35, 40)}
 
-p.beat(X(9), Y(17), "The garden gate", "Stepping stones to the pagoda's foot: two level ones to find the range, "
-       "then three that each climb 3/4 of a unit over a one-tile gap, with only the void between them.")
+p.beat(X(9), Y(17), "The garden gate", "Stepping stones to the pagoda's foot, 2 x 2 and edge to edge in a zigzag up the "
+       "screen: two level ones to find the range, then three that each climb 3/4 of a unit - a Hop each.")
 p.beat(X(1.5), Y(12), "Spring to roof 2", "Along the plinth, round the stone lanterns, to the spring at its far "
        "end: it throws the ball 3 units up the wall, and the player steers it onto roof 2's sand.", z=Z2 + 2.5)
 p.beat(X(7), Y(9.5), "Lift and bracket steps", "A lift in a shaft carries the ball 3 units up roof 3's wall, "
-       "where no jump goes. Then two brackets, a 1-unit Hop each - and roof 4 is 1.5 units over the last: Hop, "
-       "and press again at the bounce for the BOOST.", z=Z3L + 2.2)
+       "where no jump goes. Then the BRACKET, 1.25 units up off three tiles of run-up: Hop, and press again "
+       "at the bounce for the BOOST (glass never makes it). A stair rolls on up to the top step.", z=Z3L + 2.2)
 p.beat(X(1.5), Y(8.5), "The roof cannon", "Roll into the muzzle on roof 4: it fires the ball over the last wall "
        "onto the finial terrace's sand. The climb is done.", z=Z4 + 1)
 p.beat(X(6.5), Y(PY + 0.5), "The vase", "The only gap in the terrace's rail is the GLASS pad. From here down the "
@@ -252,19 +253,16 @@ p.beat(X(6.5), Y(PY + 0.5), "The vase", "The only gap in the terrace's rail is t
 p.beat(X(8.5), Y(PY + 0.5), "Glazed eaves", "Two drops of 2.5 units each, onto eaves two tiles wide and glazed "
        "(ice). Each is survivable. Land moving and the vase slides off the far edge: off the second eave that "
        "is 4 units.", z=Z4)
-p.beat(bx, Y(-2), "The balance beam", "A see-saw out over nothing to the first tower. Rubber or steel "
-       "would tip it at once; glass is so light it is past the pivot before the beam moves - if it comes off the "
-       "ice at speed. Dawdle and the beam tips back: its far end lifts to 3 units over the tower's roof, one too "
-       "many.", z=Z3 + 0.8)
+p.beat(bx, Y(-2), "The balance beam", "A see-saw out over nothing to the first tower, its low end level "
+       "with the tower's roof: the vase rolls on. Tipped back it still lands softly (MEASURED).", z=Z3 + 0.8)
 p.beat(X(MX + 3), Y(-5.5), "The paper screen", "A membrane one tile wide and six long: a floor for glass alone. "
        "Rubber and steel would fall through it.", z=ZP)
 p.beat(X(TX + 1.5), Y(-1.5), "The incense burner", "The one great fall: 6 units, twice what breaks the vase. The "
        "burner's rising air starts a tile out from the tower: LEAP into the smoke and it sets the vase down softly. "
        "Creep off the edge and it falls outside the column.", z=ZC + 3.5)
-p.beat(px, Y(8), "Wind chimes, koi pond, shrine", "The porch under the eave: two tiles wide, no rail, and three "
-       "sets of chimes that gust across it in turn (glass is blown twice as hard as rubber: cross each in its "
-       "lull). Then down a unit into the garden, where the vase floats: sail the pond round its lantern and turn "
-       "to the shrine's cup.")
+p.beat(px, Y(8), "Wind chimes, koi pond, shrine", "The chime walk: two tiles wide, no rail, and two sets of "
+       "chimes that gust across it in turn (glass is blown twice as hard as rubber: cross each in its lull). "
+       "Then down 2 units into the koi pond, where the vase floats: sail past its lantern to the shrine's cup.")
 
 HEADX = ["guide", "music pagoda"]
 ORIGIN = int(os.environ.get("PAGOD_ORIGIN", 432))   # the camera's lattice: G3 on both cards (PAGOD.md section 2)
@@ -290,4 +288,5 @@ if __name__ == "__main__":
         print("  glass drop: %-44s %g units, lands at %d of %d" % (what, units, impact(units), SHATTER))
     print("  the great fall: %g units; in still air %d, down the smoke %d (a tile of still air first)"
           % (FALL, impact(FALL), impact(FALL, push=2 * WIND, free=1.0)))
-    p.build()
+    p.route = [(q[0], q[1]) for q in p.route]
+    p.main(HERE, os.path.join(ROOT, "apps", "bonanza", "courses", "pagod.bbc"))      # iso.png, plan.png

@@ -87,20 +87,29 @@ HOPS = (   # (what, from (x, y), the pair, done(p))
     ("stone 4 -> stone 5 (3/4 up, -x)", (19, 28), MX, lambda p: cell(p)[0] <= 17),
     ("stone 5 -> roof 1 (3/4 up, -y)", (17, 28), MY, lambda p: cell(p)[1] <= 26),
     ("roof 3L (the lift's top) -> the bracket (1.25 up, -x)", (20, 22), MX, lambda p: cell(p)[0] <= 17),
-    ("the bracket -> the stair -> the top step (rolls, -x)", (16, 22), MX, lambda p: cell(p)[0] <= 9),
+)
+ROLLS = (  # (what, from, the pair, done(p)): climbs with no Hop
+    ("the bracket -> the stair -> the top step (-x)", (16, 22), MX, lambda p: cell(p)[0] <= 9),
 )
 
 
-def hopscan(c, at, key, done, mat, ts=range(0, 90), again=(None, 3, 4, 5, 6, 8, 10, 12)):
+def hopscan(c, at, key, done, mat, ts=range(0, 90), again=(None, 3, 4, 5, 6, 8, 10, 12), release=False):
     """from rest on `at`, `key` held, a Hop on step t (and its "and again" t2 later), let go once grounded past
-    the edge: -> how many of the tries end at rest past it with no fall"""
+    the edge (RELEASE: let go of the pair once the last Hop is in the air, as a player does onto a small stone):
+    -> how many of the tries end at rest past it with no fall"""
     ok = n = 0
     for t in ts:
         for t2 in again:
             n += 1
             p = ball(c, *at, mat=mat)
             hops = {t} | ({t + t2} if t2 else set())
-            r, _i = run(p, lambda p, i: key | (K_HOP if i in hops else 0), 300, stop=lambda p: done(p) and not p.air)
+            last = max(hops)
+
+            def keys(p, i, hops=hops, last=last):
+                if release and i > last and p.air:
+                    return 0
+                return key | (K_HOP if i in hops else 0)
+            r, _i = run(p, keys, 300, stop=lambda p: done(p) and not p.air)
             if r == "stop" and run(p, 0, 80)[0] == "end" and done(p):
                 ok += 1
     return ok, n
@@ -110,14 +119,22 @@ def m_climb(L):
     c = course(L)
     print("THE CLIMB: each Hop from rest, the pair held, a Hop on each of 90 steps x 8 \"and again\"s (720 tries)")
     for what, at, key, done in HOPS:
-        print("   %-40s %s" % (what, "; ".join("%s %d" % (MATN[m], hopscan(c, at, key, done, m)[0])
-                                                for m in (RUB, GLS))))
+        print("   %-54s %s" % (what, "; ".join("%s %d held, %d let go in flight" % (
+            MATN[m], hopscan(c, at, key, done, m)[0], hopscan(c, at, key, done, m, release=True)[0])
+            for m in (RUB, GLS))))
+    for what, at, key, done in ROLLS:
+        rows = []
+        for m in (RUB, GLS):
+            r, i = run(ball(c, *at, mat=m), key, 600, stop=lambda p: done(p) and not p.air)
+            rows.append("%s %s" % (MATN[m], "%.1f s" % (i / SEC) if r == "stop" else r))
+        print("   %-54s the pair held, no Hop: %s" % (what, "; ".join(rows)))
 
 
 # ---- the drops ------------------------------------------------------------------------------------------------
-def landing(c, at, key, mat=GLS, vx=0, vy=0, n=600, z_below=None):
-    """roll from `at` with `key` held until the first landing after a fall: -> (lvz at the first contact, the
-    cell, the outcome).  lvz is the falling speed at the contact (1/256 px a step), glass shatters at HTHR"""
+def landing(c, at, key, mat=GLS, vx=0, vy=0, n=600, done=None):
+    """roll from `at` with `key` held until the first landing after a fall, or until grounded where DONE says
+    the drop's target is: -> (lvz at the first contact, the cell, the outcome).  lvz is the falling speed at the
+    contact (1/256 px a step), glass shatters at HTHR"""
     p = ball(c, *at, mat=mat, vx=vx, vy=vy)
     was_air, vmax = False, 0
     for i in range(n):
@@ -133,16 +150,20 @@ def landing(c, at, key, mat=GLS, vx=0, vy=0, n=600, z_below=None):
             return vmax, cell(p), "falls off"
         if was_air and not p.air:
             return max(vmax, -vz), cell(p), "lands"
+        if done and done(p) and not p.air:
+            return 0, cell(p), "rolls on, no flight"
     return vmax, cell(p), "never falls"
 
 
-DROPS = (   # (what, from, keys, speeds to try)
-    ("roof 5 -> roof 4's eave (2.5)", (16, 16), PX),
-    ("roof 4's eave -> roof 3's eave (2.5)", (18, 16), PX),
-    ("roof 3's eave -> the beam's raised end", (19, 13), MY),
-    ("the beam's low end -> the first tower (0: level)", (19, 9), MY),
-    ("the burner tower -> the court, IN the smoke (6)", (29, 7), PY),
-    ("the chime walk -> the koi pond (2, into water)", (28, 19), PY),
+DOWN = K_D                  # +x and +y together: straight down the screen, the eaves' way
+DIRS = {PX: (1, 0), MX: (-1, 0), PY: (0, 1), MY: (0, -1), DOWN: (0.7, 0.7)}
+DROPS = (   # (what, from, the key, done(p): grounded on the drop's target)
+    ("roof 5 (the pad) -> roof 4's eave (2.5, down the screen)", (16, 16), DOWN, lambda p: cell(p)[0] >= 17),
+    ("roof 4's eave -> roof 3's eave (2.5, down the screen)", (18, 18), DOWN, lambda p: cell(p)[0] >= 19),
+    ("roof 3's eave -> the beam's raised end", (19, 13), MY, lambda p: cell(p)[1] <= 11),
+    ("the beam's low end -> the first tower", (19, 9), MY, lambda p: cell(p)[1] <= 7),
+    ("the burner tower -> the court, IN the smoke (6)", (29, 7), PY, lambda p: cell(p)[1] >= 9),
+    ("the chime walk -> the koi pond (2, into water)", (28, 19), PY, lambda p: cell(p)[1] >= 20),
 )
 
 
@@ -150,15 +171,15 @@ def m_drops(L):
     c = course(L)
     print("THE VASE'S DROPS: each drop rolled off from rest and at speed, the pair held; the landing speed against "
           "glass's %d (margin = %d - lvz)" % (HTHR, HTHR))
-    for what, at, key in DROPS:
+    for what, at, key, done in DROPS:
         rows = []
         for v in (0, 128, 256, 384):
-            vx = v if key == PX else (-v if key == MX else 0)
-            vy = v if key == PY else (-v if key == MY else 0)
-            lvz, at1, out = landing(c, at, key, vx=vx, vy=vy)
-            rows.append("at %d: %s %d (margin %d)%s" % (v, out, lvz, HTHR - lvz,
-                                                       "" if out == "lands" else " %s" % (at1,)))
-        print("   %-48s %s" % (what, "; ".join(rows)))
+            vx, vy = int(v * DIRS[key][0]), int(v * DIRS[key][1])
+            lvz, at1, out = landing(c, at, key, vx=vx, vy=vy, done=done)
+            rows.append("at %d: %s" % (v, out) if out.startswith("rolls") else
+                        "at %d: %s %d (margin %d)%s" % (v, out, lvz, HTHR - lvz,
+                                                        "" if out == "lands" else " %s" % (at1,)))
+        print("   %-58s %s" % (what, "; ".join(rows)))
     # the same falls without what saves them
     p = ball(c, 19, 9, mat=GLS)
     lv = landing(c, (19, 11), MY)
@@ -249,11 +270,12 @@ def _soft(a):
     path, (k, mat) = a
     c = course(path)
     out = set()
-    for key in ALL8:
-        for T in (30, 70, 140, 300):
+    for key, hop in [(k8, None) for k8 in ALL8] + [(k8, 12) for k8 in ALL8]:
+        for T in ((30, 70, 140, 300) if hop is None else (30, 70)):
             for d in (0, 64):
                 p = ball(c, *k, mat=mat, n=d)
-                r, _i = run(p, key, T)
+                r, _i = run(p, lambda p, i, key=key, hop=hop: key | (K_HOP if hop is not None and i in (hop, hop + 5)
+                                                                     else 0), T)
                 if r == "end":
                     last, still = None, 0
                     for _ in range(400):
@@ -276,7 +298,7 @@ def _soft(a):
 
 def m_soft(L):
     """NO SOFTLOCK with the ball REMEMBERED: a state is (tile, ball); from the start, every arrow and pair held
-    0.5 - 5.5 s and let go.  Also: does RUBBER reach the cup at all (the paper screen is the descent's lock)"""
+    0.5 - 5.5 s and let go, and every one held with a Hop and its "and again" 0.2 s in, 0.5 or 1.3 s.  Also: does RUBBER reach the cup at all (the paper screen is the descent's lock)"""
     c = course(L)
     stand = set(_stand(c))
     start = (tuple(c.src.start[0]), RUB)
