@@ -119,7 +119,7 @@ prop gate 19 31 channel ring along y style picket
 pad rubber 19 29
 prop blower 18 26 face +x region 19 25 19 28 strength 10 gust 96 160 seed 128 flag
 spring 19 24 480
-surface sand rect 18 19 21 23
+surface sand rect 18 20 21 23
 prop crack 11 10
 prop crack 12 10
 prop crack 13 10

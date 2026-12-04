@@ -26,11 +26,11 @@ urchins, to the second exit: the sunken chest in the wreck.
 | finishes | TWO: X MARKS THE SPOT on the island (exit 0), and the SUNKEN CHEST in the wreck (exit 1, `hidden`: a secret finish) |
 | families | `gate spike spring tube water wind` (and `glass`, the pool's front) |
 | signature pieces | the deck CANNON ship to ship; the PLANK in a gusting crosswind; the SPRING ashore; the ROPE BRIDGE of cracked planks; X marks the spot |
-| target time | 50 - 60 s on a first clear (`target 90`'s class, `limit 99`): PREDICTED. MEASURED on the model: the route demo **38.7 s** (2,113 steps), no fall, 1 Hop; the run to the chest **32.5 s** (1,790 steps), no fall, no Hop |
+| target time | 50 - 60 s on a first clear (`target 90`'s class, `limit 99`): PREDICTED. MEASURED on the model: the route demo **38.6 s** (2,107 steps), no fall, 1 Hop; the run to the chest **32.5 s** (1,790 steps), no fall, no Hop |
 | palette | `2 ground 1`: the night sea is the ground colour |
 | clocks | 4: the Minnow (the start's), the galleon's poop, the cove (the X's), the wreck (the chest's) |
 | song | `music broadside`, its own (section 16, the next step's) |
-| picture | 832 x 696 px (`width 104`, `origin 560`). ONE part, **53,992 bytes** of 65,024 (its 8-byte form 61,995); 215 occluder masks in one table; LZ4 15,711 |
+| picture | 832 x 696 px (`width 104`, `origin 560`). ONE part, **55,134 bytes** of 65,024 with the song (its 8-byte identity form, taken without the song, 61,771); 215 occluder masks in one table; LZ4 16,484 |
 
 ![the course as built: the engine's own picture, the route demo in red, the chest's run in cyan](bay/map.png)
 
@@ -167,8 +167,8 @@ rubber. With no key the gate stops the ball at (19, 32).
 | boards back | the landing (a key held in the flight: -y, none, +x, -x, +y) |
 |---|---|
 | 1 | short: into the gap, every key |
-| 2 | the beach's front row (19, 22), sand, 0.51 - 0.56 s in the air; at rest on the beach with -y, none, +x and -x; +y held back into the gap |
-| 4 | (19, 22), 0.51 s in the air, every key: at rest on the beach |
+| 2 | the beach's front row (19, 22), sand, 0.51 - 0.56 s in the air; at rest on the beach's sand (rows 20 - 21) with -y, none, +x and -x; +y held back into the gap |
+| 4 | (19, 22), 0.51 s in the air, every key: at rest on the beach (rows 19 - 21) |
 
 A run-up of two boards is the whole requirement, and the landing is dead whatever is
 held. (At the pen-in's 640 the landing was (20, 20) and the flight panned: section 11.)
@@ -187,7 +187,7 @@ the pool. Rubber on an urchin pops.
 
 **Every arrow from rest on every tile** (`held`: 381 tiles, 8 keys held 8 s from 4
 phases; rubber with and without the key, steel with the key on the chest's 142 tiles;
-28,928 runs): **no tile that no key leaves**. Rubber falls 15,849 times, off 199 tiles,
+28,928 runs): **no tile that no key leaves**. Rubber falls 15,848 times, off 199 tiles,
 every one an open edge the sheet chooses: the Minnow's open near side and bow (most:
 (42, 33) 320, (43, 35) 224), the island's shores and the two hills' open sides, the
 bridge's cracks and the galleon's near side. Steel falls 1,873 times off 52 tiles, the
@@ -196,8 +196,8 @@ No fall is off the pool's rim at (24, 31), which the run before the rim's east r
 showed 184 times.
 
 **No softlock** (`soft`: from the start, one arrow or pair held 0.5 - 5.5 s from 4
-phases and let go, the key and the ball remembered): 692 states; from 690 a finish with
-no fall (the X from 548, the chest from 690); from every one a finish or a fall; **none
+phases and let go, the key and the ball remembered): 690 states; from 688 a finish with
+no fall (the X from 546, the chest from 688); from every one a finish or a fall; **none
 stuck**. The two that need a fall first are the Minnow's castle top by the cannon,
 (29, 33) and (30, 33), rubber with no key, where every key held leaves by an open edge; the fall respawns the
 ball, so it is a lost life and not a lock.
@@ -206,12 +206,12 @@ ball, so it is a lost life and not a lock.
 
 | run | steps | s | falls | Hops | flags | exit |
 |---|---|---|---|---|---|---|
-| the route demo (the `way` points) | 2,113 | 38.7 | 0 | 1 (onto the spring) | 1 of 3 | 0 |
+| the route demo (the `way` points) | 2,107 | 38.6 | 0 | 1 (onto the spring) | 1 of 3 | 0 |
 | the chest (`branch CHEST`, `measure.py --chest`) | 1,790 | 32.5 | 0 | 0 | 1 of 3 | 1 |
 
 On the route demo the ball is in the cannon at 6.5 s and on the galleon at 8.0, on the
 key at 14, through the gate at 23.5, at the spring at 25.6, on the beach at 26.5, on the
-hill at 32, over the bridge at 35 and in the X at 38.7.
+hill at 32, over the bridge at 35 and in the X at 38.6.
 
 ## 4. Balls, surfaces, lifts
 
@@ -223,7 +223,7 @@ hill at 32, over the bridge at 35 and in the X at 38.7.
   a quarter as hard).
 - **Surfaces**: SAND in two places, each a dead landing: the CARGO NET where the cannon's
   throw comes down (17 - 20 x 33 - 35), and the BEACH where the spring lands (18 - 20 x
-  19 - 22). G16: each is where the ball should stop, and only there.
+  20 - 22: the landing rows only, so the ball leaves it rolling for the ramp). G16: each is where the ball should stop, and only there.
 - **Lifts**: none. The pen-in's lift up the mainmast to the crow's nest is gone
   (section 11).
 
@@ -278,7 +278,7 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
   its fifth, a bar each, never still); a tune that climbs the rigging.
 - **Moments**: the cannon fires at 6.5 s of the demo; the plank's gust is 96 on, 160 off
   of every 256 steps (4.69 s: two bars at 102.4 beats a minute, as KEEP's song counts
-  them, section 16 of KEEP.md); the spring at 25.6 s; the X at 38.7. The chest's run is
+  them, section 16 of KEEP.md); the spring at 25.6 s; the X at 38.6. The chest's run is
   32.5 s and ends under the sea: a muffled cadence (low register, the melody an octave
   down) suits it if the song can tell.
 - **On the PC speaker**: the rocking bass IS the arrangement.
@@ -307,32 +307,32 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
 - **The pathway icon** (32 x 24): a ship's hull with a cannon, or the X on a scrap of map.
 - **Limits the art has to keep** (re-run the compile and `--guide` with both logs after
   any frame, decal or gate file: section 15):
-  - **ONE PART, and it is the 8-byte form that binds**: the part is 53,992 bytes of
-    65,024, but its identity form (8-byte records) is 61,995 - **3,029 bytes
-    of room**. Every occluder record the art adds costs 12 bytes across the two forms.
+  - **ONE PART, and it is the 8-byte form that binds**: the part is 55,134 bytes of
+    65,024 with the song, but its identity form (8-byte records, taken without the song:
+    SPEC.md 141.50.3) is 61,771 - **3,253 bytes of room**. Every occluder record the art adds costs 12 bytes across the two forms.
     Past it the course becomes TWO PARTS (SPEC.md 141.30), which the brief refused. The
     way to make room: decals on floors rather than solid things; or remove a mast.
   - **the origin**: `origin 560` is the one lattice that frames every flight (section 2);
     the width is at 104 and cannot grow without crossing the one-part line.
   - **G10**: four clocks, no two in a window.
   - **the masks**: 215 of one table's 256 (41 to spare); past 256 `masks banded`.
-  - **the budget**: LZ4 15,711 against the 90 s class's 18,825 (3,114 to spare).
+  - **the budget**: LZ4 16,484 with the song against the 90 s class's 18,825 (2,341 to spare).
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR bay.bbc`, alone: about 40 s) | passes, and under `--strict`; no warning, nothing `accept`ed |
-| the part | ONE part, **53,992 bytes** of 65,024: map 18,096, 817 blocks, 2,161 occluder records, **215 masks** of 256 (one table, no `masks banded`), grid 7,576, props 2,374. Its 8-byte identity form 61,995 (the binding one: 3,029 to spare) |
-| the course budget | LZ4 **15,711** against the 90 s class's 18,825: under its class |
+| the part | ONE part, **55,134 bytes** of 65,024 with the song: map 18,096, 803 blocks, 2,161 occluder records, **215 masks** of 256 (one table, no `masks banded`), grid 7,576, props and song 3,740. Its 8-byte identity form 61,771, taken without the song (the binding one: 3,253 to spare) |
+| the course budget | LZ4 **16,484** (with the song) against the 90 s class's 18,825: under its class |
 | `noocclude` | written by the sketch over the void no fall reaches (LODE's rule), less the cells the compile reports it does nothing at: no statement is stale |
 | the occluder pass | at most 5 records in a block, 31,930 clocks (bound 50,050) |
 | visibility | 0 of 5 marks below; 0 hidden stretches over 0.5 s; the steel pad 100% seen |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule`, G9, G10 | pass (the compile) |
-| `--guide`, the route demo and the chest's run, both cards | G1 38.4 s and 32.5 s (it divides by 55); G3 5 flights each, 0 panned; G9; G10 4 clocks; G11 none touched; G12 5.9 / 5.2 s and 11.8 / 8.3 s |
-| the route demo | 2,113 steps (38.7 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
+| `--guide`, the route demo and the chest's run, both cards | G1 38.3 s and 32.5 s (it divides by 55); G3 5 flights each, 0 panned; G9; G10 4 clocks; G11 none touched; G12 7.5 / 5.2 s and 11.8 / 8.3 s |
+| the route demo | 2,107 steps (38.6 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
 | the chest's run | 1,790 steps (32.5 s), exit 1, 0 falls, 0 Hops |
-| `--selfcheck` on this course alone | FILLED BY THE RUN |
+| `--selfcheck` on this course alone (22 m, 2 jobs) | every report about BAY prints clean: the part, the reach, both cards' lanes (FAST 0 of 6), the props, the clocks in the window on 96% / 97% of the route's frames, the spring's contacts, both branches, the limit, visibility, the clock rule. It ends **rc 1 on four sections that need the shipped list, not this course**: `path` (path.bbc's pads play ROLL, which a list of BAY alone has not got), `pool` (HOP), `clockocc` and `clockdig` (FIRST) |
 | `--camcheck` with the shipped and test courses and BAY | FILLED BY THE RUN |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or
@@ -361,17 +361,18 @@ this step.
 | **the spring** | 640, landing (20, 20) on plain beach | 480, landing the front row (19, 22), on sand | G3: the spring's flight panned 8 columns on the CGA and 16 on the Hercules at 640; 512 and 544 still panned the Hercules; 480 with a dead landing pans neither |
 | **the rope bridge** | 6 planks, 5 rotten | 4 planks, 3 rotten | the west arm of the island moved 2 tiles east to make the picture narrower; the bridge is the same lesson |
 | **the steel pad** | in the galleon's bow, beside the gap to the pool | on the quarterdeck's front by the key (a cannonball rack) | the chest's run from the bow was 23 s, under G1's 25: the secret now takes the key's detour first (32.5 s), and the cannonball rolls the length of the deck to the gap |
+| **the beach's sand** | (none: the pen-in's beach was plain) | the landing rows only (20 - 22), a row of plain beach before the ramp | first refined as five rows of sand to the ramp's foot: from rest on it the climb was so slow that a tap against it rolled the ball back down the ramp and turned the camera (`--camcheck`'s DITHER MAP, at (19, 15) on both cards). Off the sand the ball reaches the ramp rolling; the DITHER MAP on BAY is clean, and the part is 224 bytes smaller |
 | **the arch** | one, 1 wide | two side by side, 2 wide | a cannonball under water holding a diagonal jammed in a 1-wide arch (the autopilot stalled there, and so would a player) |
 | **steel on the plank** | the second answer: steel crosses the gust | CLOSED: a rubber pad on the plank's second board | the plank is rubber's, and the crosswind is its lesson; a cannonball that comes this way is a rubber ball again |
 | **flags** | 4 (the gangway's head, the plank, the bridge, the seabed) | 3 | the start is where the gangway's flag was |
-| **the picture** | 960 x 800, TWO parts | 832 x 696, ONE part, 53,992 bytes; 215 masks | the brief's |
-| **the route demo** | about 49 s | 38.7 s, 1 Hop | the quay and the dune are gone |
+| **the picture** | 960 x 800, TWO parts | 832 x 696, ONE part, 55,134 bytes with the song; 215 masks | the brief's |
+| **the route demo** | about 49 s | 38.6 s, 1 Hop | the quay and the dune are gone |
 
 **Not changed**: the idea (one pool, two balls); the cannon ship to ship; the plank in
 a gusting crosswind; the spring ashore; the rope bridge of cracked planks; X marks the
 spot; the secret's shape (sink, the arches, the urchins, the wreck).
 
-**The length.** The route demo is 38.7 s, inside the 30 - 40 s the brief aims at, with a
+**The length.** The route demo is 38.6 s, inside the 30 - 40 s the brief aims at, with a
 first clear PREDICTED at 50 - 60 s (the gust's wait alone is 0 - 2.9 s; a swim adds
 about 6 s).
 
@@ -395,6 +396,7 @@ about 6 s).
 | **B9** | G3: the spring and a Hop on the rope bridge panned | **RESOLVED**: the bridge's way points no longer stop the ball on a crack (the route rolled it); the spring at 480 with a dead landing |
 | **B10** | a 1-wide arch under water jams a diagonal | **RESOLVED**: two arches |
 | **B11** | G1 refused the chest's 23 s run | **RESOLVED**: the pad by the key |
+| **B12** | `--camcheck`'s DITHER MAP: on the climb from the beach (19, 15) a 25-step tap against the ball turned the camera back, on both cards (2 of the whole list's 3 reversing samples) | **RESOLVED**: the sand on the landing rows only (section 11) |
 
 ## 13. For the owner's playtest
 
@@ -420,7 +422,7 @@ about 6 s).
 
 - **The start's rail** (section 13, item 1).
 - **A wider picture**: `width 112` would open all four camera framings. It crossed the
-  one-part line when the 8-byte form was about 62,900; at 61,995 it was not measured
+  one-part line when the 8-byte form was about 62,900; at 61,771 it was not measured
   again.
 - **The chest locked by the key**: the pad back in the bow (G14: a cannonball beside the
   gap it rolls through) and a ring-keyed gate on the wreck - "the captain's key opens
