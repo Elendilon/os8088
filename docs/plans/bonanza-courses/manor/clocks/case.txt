@@ -1,0 +1,6 @@
+case: case0, case2, case1
+blocks 754; occluder masks 128 (of 256), records 978
+one part, 44357 bytes in RAM (20667 under 65,024)
+on disk: LZ4 14283, LZB 11935
+its 8-byte identity form plus the song's 1661: 49614 (15410 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 7, 1, 0
