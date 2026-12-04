@@ -1,34 +1,182 @@
-; PLACEHOLDER: Thunder Flume's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 28, "Thunder Flume": THUNDER FLUME's own (SPEC.md 141.20)
+;
+; E MIXOLYDIAN at 204.8 BPM, a REEL: a 16th is one row of FOUR sub-ticks
+; (73 ms), a bar of 4/4 a pattern (rows 16, 64 sub-ticks, 1.17 s), felt in
+; two. ONE SCALE in every part - E F# G# A B C# D, the major scale with its
+; seventh flattened, no accidental beyond the key's - so the cadence is the
+; hoedown's D to E (the flat seventh's chord to the tonic), and no D sharp
+; ever sounds.
+;
+; The course is a log flume taken at speed: a lift up a timber tower, then
+; one long descent - the flume, the rapids, a broken trestle to jump, two
+; sluices, the whirlpool, the waterfall, the log jam, the sawmill. BRAKING IS
+; THE MISTAKE. So the tune never stops running, and its motif is the PLUNGE:
+; the top note held a beat, then six 8ths falling an octave and a step,
+; through the flat seventh at the bottom -
+;   e4 d8 <b8 a8 f+8 e8 d8 | e8 f+8 g+8 b8 >e4 c+8 <b8
+; - and the rebound up the E chord to where it fell from.
+;
+; Intro (2 bars): the LIFT HILL. The bass alone climbs the scale in quarters,
+;    E3 to E4 - eight steps for the lift's eight units - over the chain's
+;    hats; the speaker plays it (`spkbass`: the lead rests).
+; A  (8 bars), the FLUME, fiddle: the plunge from E5, the rebound, a climb up
+;    the A chord, a fall and rise over D; the plunge again from E6, and a
+;    close down onto E4. Bass boom on one and three, the harp's chop on two
+;    and four, kick and hat.
+; B  (8 bars), the RAPIDS and the BROKEN TRESTLE: a shuffle on one note a
+;    bar (B, A, G#: the boulders), a scale up A to A (the boost pads), then
+;    STOP-TIME - one hit on E6 and three beats of nothing (the gap), one
+;    hit on D and a run up to the far side; the landing in an arpeggio.
+;    Snare on two and four, the chop on their off-beats.
+; A  again: the flume after the jump.
+; C  (8 bars), the SLUICES, the WHIRLPOOL, the WATERFALL, glockenspiel: four
+;    phrases that climb a chord and step back; two bars of 16ths that
+;    circle (the whirlpool); one bar of sixteen 16ths falling two octaves
+;    from E6 with no drum and no chord (the waterfall); a low E and silence
+;    (the plunge pool), and two notes up.
+; D  (4 bars), the LOG JAM and the SAWMILL, fiddle: three short falls, each
+;    starting a step lower, each with a rest after it; then the saw - E in
+;    8th-and-two-16ths chops with the snare's 16ths in their gaps - and B, D
+;    up into the loop, with no drum on them.
+; Intro, A B A C D for ever: the loop is 36 bars, 2,304 sub-ticks, 42.2 s.
+;
+; THE ADLIB'S WRITES (at most 8 registers a frame): one patch change a
+; section at most (fiddle -> glock -> fiddle). Beats one and three carry the
+; lead, the bass and the kick; two and four the lead and the three-note
+; chop; the off-beats the lead and the hat. The stop-time hits are the lead,
+; the bass and the kick alone - no chord - so no hit spreads over many frames.
+; Kick (channel 5) and the noise drum (6) never share a channel, and no
+; pattern mixes the hat with the snare; channel 6 re-patches only where a
+; section turns from hats to the snare or back, four times a loop.
+;
+; THE SPEAKER: the lead is the tune; the bass shows only in the intro (the
+; climb, E3 to E4) and in the log jam's rests, where it answers each fall
+; with the note the log lands on (E3, A2, G#2: none over 3 cents out). Under
+; the lead the bass goes down to E2, which the AdLib alone plays. The kick
+; blips D (the flat seventh), the snare A: both in this key; no tom, no clap.
 
 song thunderflume "Thunder Flume"
-groove 5
+groove 4
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead fiddle
+voice bass harp
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- A: the flume -------------------------------------------------------------------
+lead A1 = o5 e4 d8 <b8 a8 f+8 e8 d8 |
+lead A2 = o4 e8 f+8 g+8 b8 >e4 c+8 <b8 |
+lead A3 = o4 a8 >c+8 e8 a8 g+8 e8 f+8 d8 |
+lead A4 = o5 f+8 e8 d8 <a8 >d8 f+8 a8 >d8 |
+lead A5 = o6 e4 d8 <b8 a8 f+8 e8 d8 |
+lead A6 = o5 e8 g+8 b8 >e8 d8 <b8 a8 b8 |
+lead A7 = o5 d8 e8 f+8 d8 c+8 <b8 a8 >c+8 |
+lead A8 = o5 e8 <b8 g+8 b8 e4 r4 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- B: the rapids, and the broken trestle ------------------------------------------
+lead B1 = o5 b8 b16 b16 a8 b8 >d8 <b8 a8 g+8 |
+lead B2 = o5 a8 a16 a16 f+8 a8 >d8 <a8 f+8 d8 |
+lead B3 = o5 g+8 g+16 g+16 e8 g+8 b8 g+8 e8 d8 |
+lead B4 = o4 a8 b8 >c+8 d8 e8 f+8 g+8 a8 |
+lead B5 = o6 e4 r4 r2 |
+lead B6 = o5 d4 r4 r8 e16 f+16 g+16 a16 b8 |
+lead B7 = o6 e8 <b8 g+8 e8 f+8 g+8 a8 b8 |
+lead B8 = o6 d8 <a8 f+8 d8 e8 g+8 b8 g+8 |
+
+; --- C: the sluices, the whirlpool, the waterfall, on the glockenspiel ----------------
+lead C1 = @glock o5 c+8 e8 a8 e8 >c+4 <a4 |
+lead C2 = @glock o4 b8 >e8 g+8 e8 b4 g+4 |
+lead C3 = @glock o5 c+8 f+8 a8 f+8 >c+4 <a4 |
+lead C4 = @glock o5 d8 f+8 a8 >d8 c+4 <b4 |
+lead C5 = @glock o5 e16 g+16 b16 g+16 e16 g+16 b16 g+16 d16 f+16 a16 f+16 d16 f+16 a16 f+16 |
+lead C6 = @glock o5 c+16 e16 a16 e16 c+16 e16 a16 e16 <b16 >e16 g+16 e16 <b16 >e16 g+16 e16 |
+lead C7 = @glock o6 e16 d16 c+16 <b16 a16 g+16 f+16 e16 d16 c+16 <b16 a16 g+16 f+16 e16 d16 |
+lead C8 = @glock o4 e4 r2 >g+8 a8 |
+
+; --- D: the log jam's three falls, and the sawmill ------------------------------------
+lead D1 = o5 b8 g+8 e8 d8 r4 f+8 g+8 |
+lead D2 = o5 a8 f+8 d8 <a8 r4 >e8 f+8 |
+lead D3 = o5 g+8 e8 c+8 <g+8 r4 a8 b8 |
+lead D4 = o5 e8 e16 e16 r8 e8 e16 e16 r8 <b8 >d8 |
+
+; --- the bass: the intro's climb, then a boom on one and three ----------------------
+bass I1  = o3 e4 f+4 g+4 a4 |
+bass I2  = o3 b4 >c+4 d4 e4 |
+bass BE  = o2 e4 r4 b4 r4 |
+bass BA  = o2 a4 r4 >e4 r4 |
+bass BD  = o3 d4 r4 <a4 r4 |
+bass BDE = o3 d4 r4 e4 r4 |
+bass BED = o2 e4 r4 >d4 r4 |
+bass BAE = o2 a4 r4 e4 r4 |
+bass BF  = o2 f+4 r4 >c+4 r4 |
+bass BC  = o3 c+4 r4 <g+4 r4 |
+bass HE  = o2 e4 r4 r2 |
+bass HD  = o3 d4 r4 r2 |
+bass BW  = o2 e2 b2 |
+bass BJ  = o2 e4 r4 >e4 r4 |
+
+; --- the chords: the harp's chop on two and four; in B on their off-beats --------------
+chord KE  = r4 o3 [g+ b >e]4 r4 o3 [g+ b >e]4 |
+chord KA  = r4 o3 [a >c+ e]4 r4 o3 [a >c+ e]4 |
+chord KD  = r4 o3 [a >d f+]4 r4 o3 [a >d f+]4 |
+chord KDA = r4 o3 [a >d f+]4 r4 o3 [a >c+ e]4 |
+chord KDE = r4 o3 [a >d f+]4 r4 o3 [g+ b >e]4 |
+chord KED = r4 o3 [g+ b >e]4 r4 o3 [a >d f+]4 |
+chord KAE = r4 o3 [a >c+ e]4 r4 o3 [g+ b >e]4 |
+chord KF  = r4 o3 [a >c+ f+]4 r4 o3 [a >c+ f+]4 |
+chord KC  = r4 o3 [g+ >c+ e]4 r4 o3 [g+ >c+ e]4 |
+chord JE  = r4. o3 [g+ b >e]8 r4. o3 [g+ b >e]8 |
+chord JD  = r4. o3 [a >d f+]8 r4. o3 [a >d f+]8 |
+chord JA  = r4. o3 [a >c+ e]8 r4. o3 [a >c+ e]8 |
+chord JDE = r4. o3 [a >d f+]8 r4. o3 [g+ b >e]8 |
+
+; --- the drums --------------------------------------------------------------------------
+drum DI = k8 h8 h8 h8 h8 h8 h8 h8 |
+drum DA = k8 h8 r8 h8 k8 h8 r8 h8 |
+drum DB = k4 s4 k4 s4 |
+drum DS = k4 r4 r2 |
+drum DC = k4 h8 h8 r4 h8 h8 |
+drum DL = k8 h8 h8 h8 k4 h8 h8 |
+drum DD = k8 r8 s16 s16 k8 r8 s16 s16 r4 |
+
+order -   I1  -   DI          ; 0: the lift hill
+order -   I2  -   DI          ;    ...eight steps up
+order A1  BE  KE  DA          ; 2: A, the flume - the loop comes back here.  E
+order A2  BE  KE  DA          ;    E
+order A3  BA  KA  DA          ;    A
+order A4  BD  KD  DA          ;    D
+order A5  BE  KE  DA          ;    E: the plunge from the top
+order A6  BE  KE  DA          ;    E
+order A7  BD  KDA DA          ;    D A
+order A8  BE  KE  DA          ;    E
+order B1  BE  JE  DB          ; 10: B, the rapids.  E
+order B2  BD  JD  DB          ;    D
+order B3  BE  JE  DB          ;    E
+order B4  BA  JA  DB          ;    A: the boost pads
+order B5  HE  -   DS          ;    the broken trestle: a hit and the gap
+order B6  HD  -   DS          ;    ...a hit, and the run to the far side
+order B7  BE  JE  DB          ;    E: landed
+order B8  BDE JDE DB          ;    D E
+order A1  BE  KE  DA          ; 18: A again
+order A2  BE  KE  DA
+order A3  BA  KA  DA
+order A4  BD  KD  DA
+order A5  BE  KE  DA
+order A6  BE  KE  DA
+order A7  BD  KDA DA
+order A8  BE  KE  DA
+order C1  BA  KA  DC          ; 26: C, the sluices.  A
+order C2  BE  KE  DC          ;    E
+order C3  BF  KF  DC          ;    F#m
+order C4  BDE KDE DC          ;    D E
+order C5  BED KED DC          ;    the whirlpool.  E D
+order C6  BAE KAE DC          ;    A E
+order C7  BW  -   -           ;    the waterfall
+order C8  HE  -   DS          ;    the plunge pool
+order D1  BJ  KE  DL          ; 34: D, the log jam.  E
+order D2  BD  KD  DL          ;    D
+order D3  BC  KC  DL          ;    C#m
+order D4  BJ  KE  DD          ;    E: the sawmill, and up into the flume
 loop 2
