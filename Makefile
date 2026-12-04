@@ -24123,6 +24123,35 @@ BZSHADOWSTAMP := $(BUILD)/.bzshadow-$(or $(BZSHADOW),0)
 $(BZSHADOWSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzshadow-*
 	@touch $@
+#> [Knobs] BZPROTO=med|hard :: Bounce Bonanza with seven of the fourteen PROTOTYPE courses (docs/plans/bonanza-courses/protos/) in place of the shipped list, on a map of their own - the test pathway, never shipped - a knob build, into a private tree (make BUILD=build/protomed BZPROTO=med bonanzadisk)
+# BZPROTO=med|hard (the owner, 2026-12-04: "we don't have room to ship all these at once plus the current
+# courses ... make a new test pathway for them for now").  The list becomes FIRST and DOWN (a list needs one
+# big part, and the two are the baseline to compare against) and then the seven MEDIUM or the seven HARD
+# prototypes - those whose .bbc exists yet, so the knob builds while they are still being made - and the
+# pathway is tools/bbprotomap.py's chain, one pad a course.  EXPLORE rests on any pad, so no course has to
+# be finished to reach the next.  Seven at a time because that is what a 360KB disk holds.  Not with a
+# pad-0 knob (each brings a map of its own).  STAMPED; without it the build is byte for byte the knob-less one.
+BZPROTO ?=
+BZ_PROTOMED := bay btop pin regat hedge candy rail
+BZ_PROTOHARD := cindr manor templ spine pagod alch flume
+ifneq ($(BZPROTO),)
+ifeq ($(filter $(BZPROTO),med hard),)
+$(error BZPROTO=$(BZPROTO) is med, hard or empty)
+endif
+ifneq ($(filter 1,$(BZSHAPES) $(BZMAGNET) $(BZWIND) $(BZRAIL) $(BZWATER) $(BZARCH) $(BZSPIKE) $(BZBOOST) $(BZHUMP) $(BZQSTEP) $(BZGATE) $(BZTILT) $(BZTURN)),)
+$(error BZPROTO=$(BZPROTO) with a pad-0 knob: each brings a pathway of its own - build one at a time)
+endif
+BZ_PROTOCRS := $(wildcard $(patsubst %,apps/bonanza/courses/%.bbc,$(if $(filter med,$(BZPROTO)),$(BZ_PROTOMED),$(BZ_PROTOHARD))))
+BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc $(BZ_PROTOCRS)
+BZ_PATH := $(BUILD)/bonanza-art/pathproto.bbc
+$(BZ_PATH): tools/bbprotomap.py $(BZ_PROTOCRS) | $(BUILD)
+	@mkdir -p $(dir $@)
+	python3 tools/bbprotomap.py -o $@ --version $(if $(filter med,$(BZPROTO)),91,92) $(BZ_PROTOCRS)
+endif
+BZPROTOSTAMP := $(BUILD)/.bzproto-$(or $(BZPROTO),0)
+$(BZPROTOSTAMP): | $(BUILD)
+	@rm -f $(BUILD)/.bzproto-*
+	@touch $@
 #> [Knobs] BZDEV=1 :: Bounce Bonanza's TEST BUILD (SPEC.md 141.26.6.1): the harness bytes, the instruments' keys and face, the benchmark, the autopilot, the measured marks and the scripted camera the bonanza rows drive - none of it shipped; a knob build, into a private tree (make BUILD=build/bzdev BZDEV=1 bonanzadisk)
 #> [Knobs] BZSSLOG=1 :: Bounce Bonanza's SEE-SAW LOG, a diagnostic: every step near MILL's plate recorded and SYSTEM\APPDATA\SSLOG.BIN written at the play's end (apps/bonanza/bzsslog.inc) - into a private tree (make BUILD=build/bzss BZSSLOG=1 bonanzadisk)
 # BZDEV=1 (the owner, 2026-11-19: "anything that is a test only needs to be on a knob. We don't ship tests")
@@ -24218,7 +24247,7 @@ $(BZ_GEN): $(BZ_ART)/.bz-art
 $(BZ_ART)/.bz-crs: tools/bbcourse.py tools/bbpool.py tools/bonanza_assets.py tools/bbmusic.py tools/os88lz.py tools/os88font.py \
                    fonts/tallx.f8 $(BZ_COURSES) apps/bonanza/courses/kit.bzk $(BZ_PATH) $(BZSHAPESTAMP) \
                    $(BZMAGNETSTAMP) $(BZWINDSTAMP) $(BZRAILSTAMP) $(BZWATERSTAMP) $(BZARCHSTAMP) $(BZSPIKESTAMP) \
-                   $(BZBOOSTSTAMP) $(BZHUMPSTAMP) $(BZQSTEPSTAMP) $(BZGATESTAMP) $(BZTILTSTAMP) $(BZTURNSTAMP) $(BZFSHOWSTAMP) $(BZSHADOWSTAMP) \
+                   $(BZBOOSTSTAMP) $(BZHUMPSTAMP) $(BZQSTEPSTAMP) $(BZGATESTAMP) $(BZTILTSTAMP) $(BZTURNSTAMP) $(BZFSHOWSTAMP) $(BZSHADOWSTAMP) $(BZPROTOSTAMP) \
                    $(BZDEVSTAMP) $(wildcard apps/bonanza/courses/icons/*.bba) $(wildcard apps/bonanza/courses/path_*.bba) $(BZ_TITLESRC) $(BZ_DEMOSRC) | $(BUILD)
 	python3 tools/bbcourse.py -o $(BZ_ART) $(if $(BZDEV),--dev) $(if $(BZFSHOW),--fshow) $(if $(BZSHADOW),--shadow) --path $(BZ_PATH) --title $(BZ_TITLE) $(BZ_COURSES)
 $(BZ_CGEN): $(BZ_ART)/.bz-crs
