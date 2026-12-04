@@ -6,8 +6,8 @@
 # Written by docs/plans/bonanza-courses/alch/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pad).
 course ALCH "The Alchemists Scales"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 128
-origin 496
+width 120
+origin 464
 ball rubber
 uses boost gate magnet seesaw spike tube turntable wind
 palette 1 dim
@@ -26,7 +26,8 @@ floor rect  30  26  32  28  flat 6   # the causeway out to the Scales, 2 x 2
 guard rect  27  29  28  30 side -x
 guard rect  27  32  28  35 side -x
 guard rect  30  35  34  36 side +y
-guard rect  34  29  35  35 side +x
+guard rect  34  29  35  33 side +x
+guard rect  34  34  35  35 side +x
 guard rect  32  28  34  29 side -y
 guard rect  28  28  30  29 side -y
 guard rect  28  35  29  36 side +y
@@ -42,7 +43,6 @@ floor rect  35  20  39  22  flat 6   # the COALS: 4 x 2 of spikes
 floor rect  39  19  43  23  flat 6   # the hearth, 4 x 4
 guard rect  39  19  43  23 side -y +x
 guard rect  31  19  35  20 side -y
-wall  rect  36  17  38  19  flat 12   # the chimney, behind the coals
 floor rect  41  23  43  25  ramp y 23 25 6 4   # down to the walk: 2 units in 2 tiles
 floor rect  41  25  43  35  flat 4   # the LODESTONE WALK, 2 x 10
 guard rect  41  23  43  29 side +x -x
@@ -50,8 +50,7 @@ guard rect  41  31  43  35 side +x +y
 guard rect  41  29  42  33 side -x
 floor rect  29  36  30  39  flat 6   # the DRAWBRIDGE's cells, 1 x 3
 floor rect  28  39  31  41  flat 6   # the vault's landing
-floor rect  28  41  30  43  ramp y 41 43 6 5   # V
-floor rect  28  43  30  49  flat 5   # the hall of RETORTS, 2 x 6
+floor rect  28  41  30  49  flat 5.25   # the hall of RETORTS, 2 x 8, a step down off the landing
 wall  rect  27  44  28  45  flat 7.5   # a retort
 wall  rect  27  46  28  47  flat 7.5   # a retort
 floor rect  28  50  30  52  flat 6   # across the gap
@@ -60,7 +59,6 @@ floor rect  32  51  34  52  flat 6   # the gate's neck
 floor rect  34  49  37  53  flat 6   # the STONE's dais
 guard rect  34  49  37  53 side -y +x +y
 guard rect  28  51  30  52 side +y
-wall  rect  37  47  39  49  flat 11   # the vault's tower, behind the dais
 floor rect  43  28  45  34  flat 2   # the CELLAR, 2 x 6, sand
 floor rect  45  29  46  31  flat 2.75   # the lodestones' posts
 floor rect  29  21  31  22  flat 7.5   # the HIGH ledge: the observatory's sill
@@ -74,15 +72,11 @@ floor rect  17  16  21  21  flat 10   # the dome's GALLERY, 4 x 5
 hole  half up tile 17 16          # a diagonal corner
 guard rect  17  16  21  17 side -y
 guard rect  17  17  18  21 side -x
-wall  rect  15  15  17  17  flat 14   # the dome's tower
 float rect  10   8  54  58
 float rect  28  23  29  25 thick 6
-float rect  36  17  38  19 thick 9
 float rect  29  36  30  39 thick 0.5
 float rect  27  44  28  45 thick 4
 float rect  27  46  28  47 thick 4
-float rect  37  47  39  49 thick 7
-float rect  15  15  17  17 thick 8
 
 pad glass 30 32
 pad steel 31 31
@@ -97,7 +91,7 @@ prop boost 42 25 face +y
 prop magnet 45 29 face -x range 4 strength 24
 prop magnet 45 30 face -x range 4 strength 24
 prop plate 42 32 channel plus
-tube keep 41 33 34 33  out -x
+tube keep 41 33 34 34 via 34 33 out -x
 prop bridge 29 36 30 39 channel plus
 prop popspikes 28 44 period 128 on 64 seed 0
 prop popspikes 29 44 period 128 on 64 seed 1
@@ -114,50 +108,66 @@ prop blower 22 20 face up region 21 18 22 19 strength 16 top 5 lift flag
 prop key 18 18 channel ring
 chute 2 round depth 8 way 19 21 10 way 19 31 6 way 27 31 6
 # the cells no ball is in (ALCH.md section 10): the void no fall reaches
-noocclude rect 12 12 20 13
-noocclude rect 12 13 24 14
-noocclude rect 12 14 19 15
-noocclude rect 28 14 41 16
-noocclude rect 12 15 15 17
-noocclude rect 17 15 19 16
-noocclude rect 28 16 33 17
-noocclude rect 41 16 46 19
-noocclude rect 12 17 17 19
-noocclude rect 31 17 33 19
-noocclude rect 12 19 14 20
-noocclude rect 43 19 46 24
-noocclude rect 24 25 25 26
-noocclude rect 32 27 33 28
-noocclude rect 39 27 41 31
-noocclude rect 35 30 36 31
-noocclude rect 35 31 37 33
-noocclude rect 40 31 41 32
-noocclude rect 35 33 36 34
-noocclude rect 15 34 16 35
-noocclude rect 41 35 48 36
-noocclude rect 40 36 48 37
-noocclude rect 39 37 46 38
-noocclude rect 37 38 38 39
-noocclude rect 34 44 42 47
-noocclude rect 36 47 37 49
-noocclude rect 39 47 42 49
-noocclude rect 37 49 42 52
-noocclude rect 37 52 40 53
-noocclude rect 27 53 28 54
-noocclude rect 36 53 40 56
-noocclude rect 25 54 28 55
+noocclude rect 15 14 21 16
+noocclude rect 24 15 31 16
+noocclude rect 15 16 17 21
+noocclude rect 21 16 33 17
+noocclude rect 21 17 26 18
+noocclude rect 31 17 43 19
+noocclude rect 35 19 39 20
+noocclude rect 23 20 26 21
+noocclude rect 15 21 18 22
+noocclude rect 25 21 29 22
+noocclude rect 16 22 18 32
+noocclude rect 25 22 30 23
+noocclude rect 37 22 39 23
+noocclude rect 26 23 28 25
+noocclude rect 29 23 30 24
+noocclude rect 38 23 41 25
+noocclude rect 27 25 29 26
+noocclude rect 32 25 33 26
+noocclude rect 39 25 41 31
+noocclude rect 43 25 44 26
+noocclude rect 25 26 29 27
+noocclude rect 32 26 34 27
+noocclude rect 43 26 45 27
+noocclude rect 20 27 22 28
+noocclude rect 25 27 30 28
+noocclude rect 32 27 35 28
+noocclude rect 43 27 46 28
+noocclude rect 20 28 27 30
+noocclude rect 45 28 46 29
+noocclude rect 38 31 41 33
+noocclude rect 24 32 27 35
+noocclude rect 39 34 41 35
+noocclude rect 26 35 27 36
+noocclude rect 26 36 29 37
+noocclude rect 30 36 31 39
+noocclude rect 25 37 29 38
+noocclude rect 26 38 29 39
+noocclude rect 26 39 28 42
+noocclude rect 25 42 28 44
+noocclude rect 25 44 27 45
+noocclude rect 25 45 28 46
+noocclude rect 25 46 27 47
+noocclude rect 31 46 32 47
+noocclude rect 26 47 28 52
+noocclude rect 30 47 37 49
+noocclude rect 30 49 34 50
+noocclude rect 33 50 34 51
+noocclude rect 32 52 34 53
 
 goal  rect 35 50 37 52  flat 6
 goal  rect 43 32 45 34  flat 2 exit 1 hidden
 start 30 35
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 35 31  flat 6   # the circle clock's tile
-clock 35 31   # circle
+floor tile 26 34  flat 6   # the circle clock's tile
+clock 26 34   # circle
 clock 17 20   # gallery
 floor tile 45 33  flat 2   # the cellar clock's tile
 clock 45 33   # cellar
-clock 36 49   # stone
+clock 36 52   # stone
 
 # the autopilot's route
 way 30 35
@@ -186,7 +196,7 @@ way 41 29
 way 41 31
 way 42 32
 way 41 33
-way 34 33
+way 34 34
 way 31 34
 way 28 34
 way 29 35
