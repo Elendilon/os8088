@@ -321,7 +321,25 @@ Wanted, in order:
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
-@@PASSES@@
+| check | result |
+|---|---|
+| the compile (`bbcourse.py --strict --jobs 2 -o DIR templ.bbc`) | rc 0; no warning, nothing `accept`ed |
+| the part | ONE part, **44,343 bytes** with the song (stored 44,343, 11,250 of them zero holes): map 13,248, 688 blocks, 1,620 occluder records (1,731 -> 1,620 merged), **158 masks** of 256, grid 4,642, props 5,821 |
+| the size that binds (SPEC.md 141.30.4.1) | the 8-byte identity form **48,867** + the song **1,567** = **50,434** of 65,024: 14,590 to spare (section 9) |
+| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **13,989** against the 90 s class's 18,825 |
+| the occluder pass | at most 6 records in a block, 31,640 clocks (bound 50,050), 67 in a block row (128) |
+| NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the start, the 3 flags and both pads; the plate's channel remembered) |
+| G9, G10 | the start sees the temple clock; 3 clocks, no two in one window |
+| visibility (the marks, the route, and the RECORDED demo: `measure.py --only audit`) | 0 of 4 marks BELOW (both pads 100% seen, the cup 100%); **0 hidden stretches over 0.5 s** on the route and on the demo's log; the ball over half hidden on 27 of the demo's 2,165 steps, wholly on 2 (the dive: 27 steps at the worst, the bound) |
+| `--guide`, the route demo's log, both cards | G1 39.4 s; G3 5 flights, **0 panned**; G11 no clock touched; G12 **10.9 s** CGA, **8.4 s** Hercules |
+| the route demo | 2,165 steps (39.64 s on the compile's replay), rubber, COMPLETE, exit 0, 0 falls, 0 returns, 3 Hops, 3 of 3 flags, 1,138 bytes |
+| the camera's DITHER MAP on this demo alone (`cam_dither`, taps 8, 15, 25) | CGA 0 of 61 / 57 / 52 reverse; Hercules 0 of 61 / 56 / 51 |
+| the two crossings, strict (`measure.py`) | rubber never under; steel never over (section 3) |
+| `held`, `soft` (`measure.py`) | no tile no key leaves; no softlock (section 3) |
+| `--selfcheck --only`, this course alone, `--jobs 2`, two batches | @@SC@@ |
+
+The whole-list `--camcheck` was not run (the lead's instruction): the camera was checked
+on this course's own demo (`cam_dither` above, and G3).
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak
 rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzaring`,
