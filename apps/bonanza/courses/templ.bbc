@@ -44,6 +44,7 @@ floor rect  21  22  22  28  flat 5   # the WEIR: the pool's open lip, from the g
 floor rect  20  28  22  31  flat 5   # the island SHRINE: its landing
 floor rect  17  28  20  31  flat 5.5   # ...and its dais: a half step up (rolled)
 guard rect  17  30  22  31 side +y
+guard rect  21  30  22  31 side +x
 wall  rect  16  28  17  29  flat 11   # the shrine's obelisks
 wall  rect  16  30  17  31  flat 11
 wall  rect  16  29  17  30  flat 7   # the shrine's altar stone, between them: its back is shut
@@ -112,8 +113,8 @@ prop magnet 27 36 face -y range 3 strength 8
 prop plate 28 33 channel plus
 prop hourglass 26 34
 prop spikes 29 25 32 30
-prop platform 30 23 7 period 256 dwell 16 seed 196
-pad rubber 29 23
+prop platform 30 23 7 period 256 dwell 16 seed 224
+pad rubber 28 22
 prop bridge 19 19 22 21 channel plus
 prop bridge 14 19 17 21 period 256 on 160
 prop turntable 9 19 size 3 fill oo./.o./.oo seed 96
@@ -152,7 +153,7 @@ way 30 33
 way 30 29
 way 30 25
 way 30 24
-way 29 23
+way 28 22
 way 28 21
 way 25 20
 way 22 20

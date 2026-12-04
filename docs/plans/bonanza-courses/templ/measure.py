@@ -503,6 +503,13 @@ def m_audit(L):
         return
     log = open(LOG[0], "rb").read()
     c = B.compile_course(open(L.path).read(), fname=L.path)
+    # THE SIZE THAT BINDS (SPEC.md 141.30.4.1, 141.50.3): the ONE part's 8-byte identity form, taken without the
+    # song, PLUS the song's stored bytes, under 65,024 - or the course is two parts
+    song = B._music()[1][B.course_song(c)]
+    f4, f8 = B.one_part_len(B._nosong(c.model), 4), B.one_part_len(B._nosong(c.model), 8)
+    print("SIZE: the part %d bytes (4-byte form, no song); the 8-byte identity form %d; the song %d stored; the form "
+          "that binds %d of %d, %d to spare; %d masks of 256" % (f4, f8, len(song), f8 + len(song), B.PARTMAX,
+                                                                  B.PARTMAX - f8 - len(song), len(c.masks)))
     lines, _summary = B.visibility(c, demo=log)
     print("VISIBILITY (the marks, the autopilot's route and the recorded demo):")
     for ln in lines:
