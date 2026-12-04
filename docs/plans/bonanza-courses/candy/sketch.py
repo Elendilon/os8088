@@ -80,7 +80,9 @@ for x0, y0, x1, y1, z in ((GX - 1, GY - 1, GX, GY, ZG + 4), (GX - 1, GY, GX, GY 
 p.start = (GX, GY + 1)
 TIN = (GX + 2, GY + 2)              # the coin slot: the globe's front corner
 p.tube("drop", TIN, (TIN[0], TIN[1] + 2), extra="out +y height 2 body %g" % (ZG + 0.5))
-p.float(TIN[0], TIN[1] + 1, TIN[0] + 1, TIN[1] + 2, thick=ZG + 0.5 - FOOT)
+# the chute's body stops at the TRAY's floor: the exit mouth's sill is measured from the face's foot, so a
+# body face run down to FOOT put the arch 4 units under the tray, hidden (selfcheck 3 V, the MOUTHS)
+p.float(TIN[0], TIN[1] + 1, TIN[0] + 1, TIN[1] + 2, thick=ZG + 0.5 - ZT)
 # the TRAY and the SPIRAL: down the screen (+y), then across (+x) to the spring bed
 TX0 = GX + 1                        # the spiral's two lanes: x TX0, TX0 + 1
 TY = GY + 4                         # the tray's row (the tube's mouth)
