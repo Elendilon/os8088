@@ -206,7 +206,7 @@ p.wall(17, 10, 19, 11, 9.5, col=ROCK)
 p.wall(20, 10, 21, 11, 9.5, col=ROCK)
 p.wall(21, 10, 22, 11, 7, col=ROCK)
 p.floor("T", 22, 10, 29, 12, Z1, "out of the tunnel: the east straight")
-p.tube("keep", (15, 11), (22, 11), vias=[(16, 11), (20, 11)], extra="out +x body 7 %g 7 top" % ZP)   # a KEEP: the train rolls out of the far portal (the prototype's DROP put it out 1 unit up, a flight that panned the Hercules 10 columns: G3)
+p.tube("keep", (15, 11), (22, 11), vias=[(16, 11), (20, 11)], extra="out +x body 7 %g %g top" % (ZP, ZP))   # a KEEP: the train rolls out of the far portal (the prototype's DROP put it out 1 unit up, a flight that panned the Hercules 10 columns: G3); its last leg at ZP, not 7: at 7 the floating look draws a column the deep rule has no work on, and --selfcheck's exit-mouth item fails on its control
 p.flag(23, 11, name="flag 1: the points")
 
 # 4. THE SIGNAL BOX and the POINTS: a passing loop off the line, the lever (a plate) on it, the bridge it lowers.

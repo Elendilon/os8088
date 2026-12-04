@@ -133,7 +133,7 @@ float rect  32  31  37  32 thick 1
 
 prop bridge 10 23 11 26 period 256 on 144 style picket
 prop bridge 11 23 12 26 period 256 on 144 seed 128 style picket
-tube keep 15 14 22 14 via 16 14 via 20 14 out +x body 7 8 7 top
+tube keep 15 14 22 14 via 16 14 via 20 14 out +x body 7 8 8 top
 prop plate 28 11 channel ring
 prop bridge 29 13 31 15 channel ring
 pad steel 33 16
