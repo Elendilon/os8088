@@ -21,6 +21,7 @@ floor rect  13  29  18  30  flat 2   # its platform
 wall  rect  15  28  18  29  flat 5.5   # the station house
 guard rect  12  31  18  32 side +y
 guard rect  17  29  18  32 side +x
+guard rect  13  29  15  30 side -y
 floor rect  10  29  12  31  flat 2   # the west curve: a 45-degree corner, as every curve of the oval
 floor rect  11  31  12  32  flat 2   # T
 hole  half left tile 10 30          # a diagonal corner
@@ -197,7 +198,8 @@ noocclude rect 39 27 40 28
 noocclude rect 40 28 41 31
 noocclude rect 18 30 19 32
 noocclude rect 13 32 17 33
-noocclude rect 18 32 31 33
+noocclude rect 18 32 20 33
+noocclude rect 24 32 31 33
 noocclude rect 38 32 39 33
 
 goal  rect 11 7 13 9  flat 11
