@@ -95,5 +95,8 @@ bar; rolled 8ths and nothing else; held organ).
 
 Not heard by anyone; not built into any package (the song ships only in a course part that names it, and no
 default build names it); no emulator run. The course's REFINE stage had not run, so there was no section 9
-brief and no section 16 of `MANOR.md` to point here: the refine agent adds the pointer. The rows that cover
+brief and no section 16 of `MANOR.md` to point here: the refine agent added the pointer since. *(The art
+step, 2026-12-04: the song's 1,661 stored bytes are unchanged; MANOR.md section 10 carries the course's sizes
+with the song and the art in - the binding form, the 8-byte identity form plus these bytes, and LZ4 - and they
+are not repeated here, so they cannot go stale.)* The rows that cover
 the song once the course is in a build are `bonanzasound` (and the course's own demo rows); the lead runs them.

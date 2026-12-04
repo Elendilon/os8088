@@ -11,7 +11,15 @@ number marked MEASURED was run on the tool's model (`bbcourse.Physics` and its c
 never on an emulator and never by a player; one marked PREDICTED is arithmetic. Section
 11 is what refinement changed and why, section 12 each of the prototype's known weak
 points and what became of it, section 13 the owner's playtest list. Section 16 is the
-song's (already written), section 17 the art's (the next step).*
+song's (already written), section 17 the art's.*
+
+*ART (2026-12-04, the step after the refine): seven pieces of paint (the walk's sound boards, the bookcase's
+books, the ridge's slates, the graves, the cellar's coal, footprints on the gallery, a skull in the crypt) and a
+clock study whose pick, a TALLOW CANDLE that burns down the house, is drawn and priced but waits on the tool
+(section 17). The two refine leftovers: B11 is CLOSED (the coal chute has no body now), B10 is still OPEN after
+eight measured tries (section 12). With the art the course is ONE part of **48,029** bytes with the song, the
+binding form **51,638** (**13,386 to spare**), **132 masks**, LZ4 **16,746** against 18,825 (**2,079 under**;
+about 1,970 once the candle is in); every check of section 10 still passes.*
 
 **The idea.** **The house teaches one rule and the secret is breaking it.** Every
 haunting is a prop used the way a house would use it - TRAPDOORS in the hall (cracks), a
@@ -29,11 +37,11 @@ HATCH in it, which drops the ball into the cellar and out by the coal chute to t
 | finishes | TWO: the BELFRY (exit 0, behind the ring-keyed tower door), and the CRYPT (exit 1, `hidden`: the secret, behind the cross-keyed crumbling door) |
 | families | `gate glass seesaw spike tube wind` |
 | signature pieces | the hall of TRAPDOORS; the HAUNTED STAIR (two timed see-saws in a wave); the GHOSTS on the gallery; the BOOKCASE door; the COBWEB only a ghost crosses; the CHIMNEY's draught; the ridge in the weathercock's gust; the bell |
-| target time | 55 - 70 s on a first clear (`target 90`'s class, `limit 99`): PREDICTED. MEASURED on the model: the route demo **38.98 s** (2,129 steps), no fall, no Hop; the run to the crypt **42.9 s** (2,362 steps), no fall, 1 Hop |
+| target time | 55 - 70 s on a first clear (`target 90`'s class, `limit 99`): PREDICTED. MEASURED on the model: the route demo **38.98 s** (2,129 steps), no fall, no Hop; the run to the crypt **43.7 s** (2,401 steps), no fall, 1 Hop |
 | palette | `1 dim` |
-| clocks | 3 (the stock crystal): the graveyard's (the start, the hall and the crypt), the study's, the stair's head (the gallery and the belfry) |
+| clocks | 3: the graveyard's (the start, the hall and the crypt), the study's, the stair's head (the gallery and the belfry). The stock crystal until the tool has the art step's TALLOW CANDLE ([manor/CLOCKS.md](manor/CLOCKS.md)) |
 | song | `music hollowmanor`, its own (section 16) |
-| picture | 832 x 616 px (`width 104`, `origin 512`). ONE part, **46,525 bytes** of 65,024 with the song (4-byte form); the form that binds, its 8-byte identity form taken without the song PLUS the song's stored bytes, is **50,126** (**14,898 to spare**); 134 occluder masks in one table; LZ4 **15,457** against the 90 s class's 18,825 |
+| picture | 832 x 616 px (`width 104`, `origin 512`). ONE part, **48,029 bytes** of 65,024 with the song (4-byte form); the form that binds, its 8-byte identity form taken without the song PLUS the song's stored bytes, is **51,638** (**13,386 to spare**); 132 occluder masks in one table; LZ4 **16,746** against the 90 s class's 18,825 (the art in: section 17) |
 
 ![the course as built: the engine's own picture, the route demo in red, the crypt's run in cyan](manor/map.png)
 
@@ -181,41 +189,41 @@ the goal is -x); 136 are blown off, most at (8, 18) by the dormer (80). U held f
 
 **The secret**: from (19, 23) on the rug the pair +y drops through the hatch to the coal
 heap (21, 24), z 2.5, in 1.2 s. On the coal heap every key but L stays in the cellar (L
-falls off its open side at (21, 26)). From (23, 26) the pair +y into the coal chute: out
-at (26, 28) in 1.1 s. At the crypt's door (27, 28) with no cross key the pair +y stops at
+falls off its open side at (21, 26)). From (24, 26) the pair +y into the coal chute (a hole
+in the cellar's corner since the art step: B11): out at (25, 28) in 0.9 s. At the crypt's door (27, 28) with no cross key the pair +y stops at
 the door; with it, **into the crypt, exit 1**. Beside the chute's mouth with no key, five
 of eight keys fall off the corner's open sides.
 
 **Glass's drops**: glass at rest on each of its 48 tiles, each key held: **292 falls, every
 one off an edge** - none breaks the ball on a drop that is part of the way.
 
-**Every arrow from rest on every tile** (`held`: 241 tiles, 8 keys held 8 s from 4
+**Every arrow from rest on every tile** (`held`: 243 tiles, 8 keys held 8 s from 4
 phases; rubber with the door open, with and without the crypt's key; glass with the ring
-key on the 38 tiles of its way; 16,640 runs): **no tile that no key leaves**. Rubber
-falls 10,118 times, off 118 tiles, every one an open edge the sheet chooses: most off the
+key on the 38 tiles of its way; 16,768 runs; the art step's file): **no tile that no key leaves**. Rubber
+falls 10,747 times, off 119 tiles, every one an open edge the sheet chooses: most off the
 roof's slope by the gutter's ends ((10, 19) 372, (10, 14) 368), the hall's back and
 front corners ((15, 15) 366, (15, 25) 358), the graveyard's far corner ((31, 27) 344) and
 the step ((24, 19) 324). Glass falls 950 times off 37 tiles, the study's front ((11, 30)
 56, (11, 32) 52), the ridge and the chimney breast.
 
 **No softlock** (`soft`: from the start, one arrow or pair held 0.5 - 5.5 s from 4
-phases and let go, the channels and the ball remembered): 643 states; from **every one** a
-finish with no fall, the belfry from all 643 and the crypt from all 643; **none stuck**.
+phases and let go, the channels and the ball remembered): 651 states (the art step's file); from **every one** a
+finish with no fall, the belfry from all 651 and the crypt from all 651; **none stuck**.
 
 **The two runs** (the compile's autopilot; `--guide`):
 
 | run | steps | s | falls | Hops | flags | exit |
 |---|---|---|---|---|---|---|
 | the route demo (the `way` points) | 2,129 | 38.98 | 0 | 0 | 4 of 4 | 0 |
-| the crypt (`branch CRYPT`, `measure.py --crypt`) | 2,362 | 42.9 | 0 | 1 | 2 of 4 | 1 |
+| the crypt (`branch CRYPT`, `measure.py --crypt`) | 2,401 | 43.7 | 0 | 1 | 2 of 4 | 1 |
 
 On the route demo the ball is at the knocker at 3.3 s, through the door at 4.5, on flag 0
 at 5.2, at the stair's foot at 12.8, at the head at 21.0, in the library at 25.1, out of
 the bookcase at 27.5, glass at 28.7, over the cobweb by 30.9, up the draught at 32.9 - 34.9,
 at the belfry's door at 37.3 and in the goal at 38.7. On the crypt's run the ball is at
 the head at 24.9 (it waits a period for the stair), takes the cross key at 26.7, drops
-into the hall at 27.1 - 30.7, is in the hatch at 37.9, the cellar at 38.0, out of the chute
-at 41.2 and in the crypt at 42.9.
+into the hall at 27.1 - 30.7, is in the hatch at 37.9, the cellar at 38.0, in the crypt at 41.4
+and in its goal at 43.7 (the art step's file: the chute is a hole now, B11).
 
 `measure.py --only exits` prints each run's Hops and the time each section is first
 reached. The route demo has no Hop and takes all four flags; the crypt's one Hop is at
@@ -338,19 +346,20 @@ the ridge 35 - 37, the bell at 38.7. The crypt's run is 42.9 s and ends below gr
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR manor.bbc`, alone: about two minutes on this box) | passes under `--strict`; **no warning**, nothing `accept`ed |
-| the part | ONE part, **46,525 bytes** of 65,024 with the song (4-byte form): map 16,016, 775 blocks, 988 occluder records, **134 masks** of 256 (one table), grid 4,931, props and song 6,502 |
-| THE FORM THAT BINDS | the 8-byte identity form without the song, **48,465**, plus the song's **1,661** stored: **50,126** of 65,024, **14,898 to spare** (`measure.py --only audit`) |
-| the course budget | LZ4 **15,457** (with the song) against the 90 s class's 18,825: **3,368 under** |
+| the part | ONE part, **48,029 bytes** of 65,024 with the song (4-byte form): map 16,016, 871 blocks, 983 occluder records, **132 masks** of 256 (one table), grid 4,931, props and song 6,502 (the refine's: 46,525, 775 blocks, 134 masks) |
+| THE FORM THAT BINDS | the 8-byte identity form without the song, **49,977**, plus the song's **1,661** stored: **51,638** of 65,024, **13,386 to spare** (`measure.py --only audit`; the refine's 50,126) |
+| the course budget | LZ4 **16,746** (with the song; `--sizes`) against the 90 s class's 18,825: **2,079 under** (the refine's 15,457; the art spent about 1,410 and the chute gave 132 back) |
 | `noocclude` | written by the sketch over the void no fall reaches (LODE's rule), less `NOOC_IDLE`, the cells the compile reports it does nothing at: no statement is stale, no warning |
 | the occluder pass | at most 6 records in a block, 33,330 clocks (bound 50,050) |
 | visibility, the route audit | 0 of 7 marks below; 0 hidden stretches over 0.5 s |
-| visibility, the RECORDED runs (NOTE-1526) | `measure.py --only audit` on BZDMANOR.BIN and BZDMANOR-CRYPT.BIN: 0 of 7 marks below and **0 hidden stretches over 0.5 s on either**; the ball over half hidden on 19 steps of the demo's 2,129 and 13 of the crypt's 2,362, never wholly |
+| visibility, the RECORDED runs (NOTE-1526) | `measure.py --only audit` on BZDMANOR.BIN and BZDMANOR-CRYPT.BIN: 0 of 7 marks below and **0 hidden stretches over 0.5 s on either**; the ball over half hidden on 19 steps of the demo's 2,129 and 14 of the crypt's 2,401, never wholly. The same with the candle clocks installed in-process (section 17) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule`, G9, G10 | pass (the compile) |
-| `--guide`, the route demo and the crypt's run, both cards | G1 38.7 s and 42.9 s; G3 2 and 4 flights, **0 panned** on both cards; G9; G10 3 clocks; G11 none touched; G12 6.5 / 3.4 s and 8.8 / 8.9 s |
+| `--guide`, the route demo and the crypt's run, both cards | G1 38.7 s and 43.7 s; G3 2 and 4 flights, **0 panned** on both cards; G9; G10 3 clocks; G11 none touched; G12 6.5 / 3.4 s and 8.8 / 8.9 s (the same with the candle clocks) |
 | the camera on its own demos (`cam_dither`, both cards, taps 8, 15, 25) | on the route demo and the crypt's run, each alone: the Hercules **0 reversing samples** at every tap; the CGA 0 at taps 8 and 15 and **1 of 55 (and 1 of 65) at tap 25**, the same sample on both runs: frame 1223 (20.4 s), on the stair's upper flight (14, 18). A 25-step tap against a ball on a rocking plate rolls it back down the plate and the camera turns with it; the control does not. **OPEN** (section 12, B10): the lead's whole-list `--camcheck` will show it |
 | the route demo | 2,129 steps (38.98 s), rubber, COMPLETE, exit 0, 0 falls, 0 Hops |
-| the crypt's run | 2,362 steps (42.9 s), exit 1, 0 falls, 1 Hop |
+| the crypt's run | 2,401 steps (43.7 s), exit 1, 0 falls, 1 Hop (the chute's change, B11: it was 2,362) |
 | `--selfcheck --only ...` on this course alone (2 jobs, in batches) | three batches, 29 sections (`courses gaps routes clockvis flags hud demos4 inc`; `compact dither budget clockrule av guard kit width`; `blocks camcheck camstop reachpath gate spike tilt turn wind teleport tlocc unocclude nohide`), `path`, `pool`, `clockocc` and `clockdig` left out: **382 items ok, 10 FAIL**. Nine name what a one-course list has not got, the reds BAY's and KEEP's sheets record: an AUTHOR course, a lift's slab, the retired re-stamp's shipped demos, TRIAL's clocks (twice), path.bbc's ROLL, MILL's `stop` (twice), the reach's red arm. **One is MANOR's own and OPEN** (section 12, B11): section `courses` item 3, *the exit MOUTHS*, whose own checks pass (1 tube mouth on the glass, the ball standing in it, 1 body wall a whole column, nothing bitten) but whose NEGATIVE CONTROL finds nothing to bite: "0 bitten without the rule, of 1 the floating look draws" - the case the tool's comment of 2026-12-03 describes for KEEP's pipe, on one tube body cell here |
+| `--selfcheck --only ...` again, the ART step's file (2 jobs) | `courses` on the committed file: **28 ok, 0 FAIL** - item 3, the exit MOUTHS, green ("0 bitten without the rule, of 0 the floating look draws": B11 closed). On the file one rail cell shorter: `courses clockvis clockrule gate blocks unocclude nohide` 100 ok, 3 FAIL, all three the one-course list's (the retired re-stamp's demos, TRIAL's and MOON's finish controls); `art budget compact` 41 ok, 0 FAIL |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or
 soak rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit` (both exits),
@@ -377,6 +386,7 @@ this step, and the whole-list `--camcheck` was not run (the lead runs it once).
 | **the clocks** | 4 | 3: the graveyard's moved up a row; the bell's moved to the stair's head; the study's out of the study onto its own tile | G12 on the recorded runs (a 21 - 22 s stretch with no clock from the hall to the study); and the study's clock stood in FRONT of the glass pad, hiding the ball for 0.95 s on the recorded demo |
 | **the flags** | | 4: the mat, the stair's head, the study, the ridge's foot | a flag's lane may not touch a see-saw's: the stair keeps none |
 | **the route demo** | not complete | 38.98 s, COMPLETE | |
+| **the coal chute** (the art step) | a pipe 3 cells long, its body over the void | a hole in the cellar's corner that comes up on the churchyard's (`tube keep 24 28 25 28`, no body); the cellar's front rail one cell longer, to the hole | B11 (section 12): the exit mouths' negative control had nothing to bite at the body's cell; the rail, because the old chute's mouth had been the cellar's front edge there |
 
 **Not changed**: the idea (the one trapdoor that is open); trapdoors, the haunted stair,
 the ghosts, the bookcase, the cobweb, the draught, the ridge, the bell; the secret's shape.
@@ -399,8 +409,8 @@ the ghosts, the bookcase, the cobweb, the draught, the ridge, the bell; the secr
 | **B7** | the plate was hidden: the cellar's floor overwrote the step | **RESOLVED**: the cellar starts at row 23 |
 | **B8** | the hatch's mouth not wholly on its face once the cellar floated | **RESOLVED**: only the cellar's front rows float |
 | **B9** | G3 and G12 on the RECORDED runs (NOTE-1526), and a 0.95 s hidden stretch at the glass pad | **RESOLVED**: section 11's last four rows |
-| **B10** | the DITHER MAP: one sample at tap 25 on the CGA reverses the camera, on the stair's upper flight (14, 18), both runs | **OPEN**: a rocking plate rolls a tapped ball back; the control does not. Not changed here (a see-saw's seed or the flight's length moves it; neither was tried). The lead's whole-list camcheck will show it red |
-| **B11** | `--selfcheck` `courses` item 3: the exit mouths' negative control has nothing to bite on one tube body cell | **OPEN**: the course's own look passes every part of the item; the red is the control's. Which cell, and whether the tool or the tube should change, was not settled here |
+| **B10** | the DITHER MAP: one sample at tap 25 on the CGA reverses the camera, on the stair's upper flight (14, 18), both runs | **OPEN, tried (the art step)**: a rocking plate rolls a tapped ball back; the control does not. MEASURED on scratch files, the CGA's tap 25 on both runs: the upper flight's seed 200, 204, 206, 212 or 216 (the lower's 0) clears it, but 200, 212 and 216 cost the route demo a whole stair cycle (38.7 -> 44 s), and 204 and 206 keep the route at 38.7 s but cost a HELD climb from the foot a cycle (the whole stair 5.7 - 10.3 s -> 9.5 - 14.2 s: the wave broken); 207 keeps the wave and the sample. Both seeds shifted together, which keeps the wave by construction: 4/212 and 254/206 keep the sample (frames 1219, 1225), 252/204 costs the route a cycle, 8/216 fails G3 (a pan in the hearth's flight). The sample comes with the wave, so the stair keeps 0/208: the wave is the set piece. A lip or a sand tile on a flight changes the stair's physics everywhere and was not tried. The lead's whole-list camcheck will show it red |
+| **B11** | `--selfcheck` `courses` item 3: the exit mouths' negative control has nothing to bite on one tube body cell | **RESOLVED (the art step)**: the cell was (25, 28), the coal chute's body over the void beside the churchyard's corner. Not CANDY's case (CANDY's mouth was off the glass; here the item's own checks passed): the look WITHOUT the rule did not bite either, because the corner beside the cell stands higher, so the control had nothing to bite, and the tool exempts only a cell where the floating look draws no column. A chute one cell shorter moved the same thing to (24, 28); the chute with NO body (`tube keep 24 28 25 28`: a hole in the cellar's corner that comes up on the churchyard's) has no body cell, and the item is green (`--selfcheck --only courses`: "0 bitten without the rule, of 0 the floating look draws"). The cellar's front rail is one cell longer, to the hole: the old chute's mouth had been that edge, and `measure.py` found it open. The crypt's run 43.7 s, exit 1. (The tool's exemption could also cover a cell whose look without the rule is already whole: for the lead) |
 
 ## 13. For the owner's playtest
 
@@ -442,7 +452,12 @@ python3 tools/bbcourse.py --guide apps/bonanza/courses/manor.bbc --log DIR/BZDMA
 python3 docs/plans/bonanza-courses/manor/measure.py --only audit --log DIR/BZDMANOR.BIN --log DIR/BZDMANOR-CRYPT.BIN  # the binding size, visibility and the camera on the recorded runs
 python3 tools/bbmap.py apps/bonanza/courses/manor.bbc -o docs/plans/bonanza-courses/manor/map.png --log DIR/BZDMANOR.BIN
 python3 docs/plans/bonanza-courses/manor/measure.py                # section 3's numbers, on the model
+python3 docs/plans/bonanza-courses/manor/art.py --check --png docs/plans/bonanza-courses/manor   # the art (section 17): the .bba files, the pictures
+BB_CACHE=0 python3 docs/plans/bonanza-courses/manor/art.py --price DIR                          # what each piece costs
+BB_CACHE=0 JOBS=2 CLOCKKIT_CACHE=DIR python3 docs/plans/bonanza-courses/manor/clocks/sheet.py   # the clock study
 ```
+
+Take every art number with `BB_CACHE=0`: the compile cache does not notice a changed `.bba` file.
 
 `manor/sketch.py` writes the `noocclude` statements itself (LODE's and BAY's rule: the
 void no fall reaches), less `NOOC_IDLE`, the cells the compile reports a statement does
@@ -457,3 +472,14 @@ minor, a tune that tiptoes and then floats, the diminished seventh its haunting 
 The write-up is [manor/SONG.md](manor/SONG.md).
 
 ## 17. The art
+
+*(The art step, 2026-12-04.)* Seven pieces of PAINT, no mask among them: the WALK's sound boards through the hall
+of trapdoors (the hall's answer, drawn), BOOKS on the bookcase that is a door and on the study's shelves behind
+it, SLATES on the ridge, a GRAVE and a cross at each headstone, COAL on the cellar's heap, FOOTPRINTS in the dust
+along the gallery's safer lane, a SKULL in the crypt; together about 1,410 LZ4 and 1,680 bytes of the binding
+form. The gates keep the tool's `door` and `crumble`. The clock study picked a TALLOW CANDLE that burns down the
+house (tall at the graveyard, half at the stair's head, a guttering stub in the study): +87 LZ4 against the
+crystal, and it hides the ball less than the crystal does. It is drawn and checked in `manor/clocks/frames.py`
+and waits on the tool's serial pass. About 1,970 LZ4 bytes stay for the owner. The write-ups are
+[manor/ART.md](manor/ART.md) (each piece, its price, what was struck and why) and
+[manor/CLOCKS.md](manor/CLOCKS.md) (the three concepts and what installing the candle takes).

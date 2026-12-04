@@ -22,6 +22,11 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from penkit import DIRV                    # noqa: E402
 from protokit import Proto                 # noqa: E402
+sys.path.insert(0, HERE)
+try:                                        # the art step's file (manor/art.py): its decals, when there
+    import art as ART                       # noqa: E402
+except ImportError:
+    ART = None
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 MARGIN, ORIGIN, WIDTH = 7, None, None   # tiles of void each side (protokit's); the camera's lattice (MANOR.md 2)
@@ -146,9 +151,9 @@ p.surface("sand", 21, 23, 23, 26, (235, 215, 140))     # the COAL HEAP the hatch
 for x, y in RUG:
     p.surface("sand", x, y, x + 1, y + 1, (235, 215, 140))
 p.float(21, CY1 - 2, 25, CY1, thick=1)      # the cellar's front: a slab, so its faces leave the chute's mouth in view
-p.guard(21, CY1 - 1, 23, CY1, sides=["+y"])
+p.guard(21, CY1 - 1, 24, CY1, sides=["+y"])   # the cellar's front, up to the chute's hole (MANOR.md B11)
 p.wall(21, 22, 24, 23, ZH, note="the cellar's back wall, under the porch")
-p.tube("keep", (23, CY1 - 1), (26, CY1 - 1))    # the COAL CHUTE: up and out by the crypt
+p.tube("keep", (24, CY1 - 1), (25, CY1 - 1))    # the COAL CHUTE: a hole in the cellar's corner up to the churchyard (no body: MANOR.md B11)
 
 # ---- 7. THE CRYPT (exit 1, secret) -----------------------------------------------------------------------------
 p.floor("K", 25, CY1 - 1, 28, CY1, ZG, "the churchyard's corner by the coal chute")
@@ -235,7 +240,8 @@ NOOC_IDLE = {(3, 7), (3, 8), (3, 9), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14)
              (10, 9), (11, 7), (11, 8), (12, 7), (12, 8), (14, 35), (18, 31), (19, 31), (20, 30), (20, 31), (23, 12),
              (23, 33), (23, 34), (23, 35), (24, 33), (24, 34), (24, 35), (25, 33), (25, 34), (25, 35), (26, 33),
              (31, 16), (31, 35), (33, 21), (33, 22), (33, 23), (33, 24), (34, 19), (34, 20), (34, 21), (34, 22),
-             (34, 23), (34, 24), (34, 30), (35, 19), (35, 20), (35, 21), (35, 22), (35, 23), (35, 24)}
+             (34, 23), (34, 24), (34, 30), (35, 19), (35, 20), (35, 21), (35, 22), (35, 23), (35, 24),
+             (21, 30), (21, 31)}    # (the cellar rail's, MANOR.md B11)
 KEEP_AIR = {(8, y) for y in range(20, HY + 2)} | {(9, HY), (9, HY + 1)}
 noocclude(p, keep=KEEP_AIR)
 
@@ -244,9 +250,34 @@ p.flag(14, 15, name="flag 1: the stair's head, before the gallery")
 p.flag(10, SY, ball="glass", name="flag 2: the study, before the cobweb")
 p.flag(8, RY1 - 1, ball="glass", name="flag 3: the ridge's foot, where the ghost lands")
 
-p.clock(28, 27, ZG, "graveyard: the start, the hall and the crypt", own_tile=True)
-p.clock(9, SY + 3, ZU, "the study, on a tile of its own in front of the bookcase", own_tile=True)
-p.clock(13, 14, ZU, "the stair's head, the gallery and the belfry")
+# the clocks: the PICK is a TALLOW CANDLE that burns down the house (manor/CLOCKS.md; its frames are drawn, priced
+# and checked in manor/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art step may not
+# change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support"); until then the
+# course ships the tool's crystal.  `--tallow` forces the names (a file that compiles only once they are in).  The
+# route meets the clocks graveyard, stair's head, study: the candle is tall, half, a stub in that order.  No clock
+# moved for the art.
+CLOCK_FRAMES = ("tallow0", "tallow2", "tallow1")
+
+
+def _frames():
+    if "--tallow" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 3
+    except Exception:
+        return (None,) * 3
+
+
+_FR = _frames()
+p.clock(28, 27, ZG, "graveyard: the start, the hall and the crypt", own_tile=True, frame=_FR[0])
+p.clock(9, SY + 3, ZU, "the study, on a tile of its own in front of the bookcase", own_tile=True, frame=_FR[1])
+p.clock(13, 14, ZU, "the stair's head, the gallery and the belfry", frame=_FR[2])
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/manor/art.py draws the files and places them: manor/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 p.route = [(31.5, 24.5), (28.5, 23.5), (25.5, 22.5), (25.5, DY + 1.5),
            (24.5, DY + 1.5), (24.5, DY + 0.5), (20.5, DY + 0.5),
