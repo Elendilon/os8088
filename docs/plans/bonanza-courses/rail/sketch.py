@@ -1,25 +1,65 @@
 #!/usr/bin/env python3
-"""PROTOTYPE 7, ROUNDHOUSE JUNCTION (RAIL): a model railway.  MEDIUM, rubber and steel, two exits.
+"""ROUNDHOUSE JUNCTION (RAIL): the sketch (../RAIL.md is the design sheet).  Host-only; nothing in `make` runs it
+and it ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto the props the pen lacks.
 
-The idea: the track is an oval of two-tile embankment laid like a train set, and the ball is the train.  It
-leaves the STATION, crosses the LEVEL CROSSING (two drawbridges out of step), dives through the TUNNEL, throws
-the lever at the SIGNAL BOX to close the POINTS, becomes the locomotive (steel) for the EXPRESS and is flung
-up the INCLINE into the middle of the oval - where the ROUNDHOUSE's turning bridge deals it onto one of two
-lines: the MOUNTAIN line (out over the tunnel's own roof and up a rocky spur, hop by hop) or the COAST line
-(down to a sea wall the waves come over, a one-tile viaduct and the pier).
+    python3 sketch.py [outdir]                  plan.png and iso.png
+    python3 sketch.py --bbc [OUT] [--force]     the engine course (apps/bonanza/courses/rail.bbc)
 
-    python3 rail.py --size        # rail.bbc, rail.png
+A model railway, MEDIUM, rubber and steel, two equal exits.  The track is an oval of embankment laid like a train
+set, and the ball is the train.  It leaves the STATION, crosses the LEVEL CROSSING (two drawbridges out of step),
+dives through the TUNNEL, takes the points onto the SIDING to throw the lever at the SIGNAL BOX, becomes the
+locomotive (steel) for the EXPRESS and is flung up the INCLINE into the middle of the oval - where the ROUNDHOUSE's
+turntable deals it onto one of two lines: the MOUNTAIN line (exit 0, over the tunnel's roof and up a rocky spur)
+or the COAST line (exit 1, the sea wall the waves come over, a viaduct and the pier).  REFINED from the prototype
+(protos/rail.png): every number here is the course as it passes the course guide (RAIL.md 10 - 13).
 """
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from protokit import Proto
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "protos"))
+from penkit import DIRV                    # noqa: E402
+from protokit import Proto                 # noqa: E402
+
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+try:                                       # the art step's file (rail/art.py), when there
+    sys.path.insert(0, HERE)
+    import art as ART                      # noqa: E402
+except ImportError:
+    ART = None
+
+MARGIN, ORIGIN, WIDTH = 7, None, None      # tiles of void each side (protokit's); the camera's lattice (RAIL.md 2)
+MEDALS = (60, 75)
+HEAD = """
+# ROUNDHOUSE JUNCTION (RAIL; docs/plans/bonanza-courses/RAIL.md): a model railway.  Round the oval from the
+# station - the level crossing, the tunnel, the signal box's points, the steel express up the incline - to the
+# ROUNDHOUSE, whose turntable deals the ball onto the MOUNTAIN line (exit 0, the summit halt) or the COAST line
+# (exit 1, the pier).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/rail/sketch.py --bbc
+# --force; in no build (no BZ_COURSES entry, no pathway pad).
+course RAIL "Roundhouse Junction"
+guide                     # a REAL course: held to the course guide's checkable rules
+width %d
+origin %d
+ball rubber
+uses %s
+palette 2 ground 1
+music roundhouse          # its own song (RAIL.md section 16, rail/SONG.md)
+medals %d %d
+limit 99
+target 90
+"""
 
 OX, OY = 0, 3                        # the design's cells are laid from here (the engine wants tiles 3 .. 252)
 
 
 class Rail(Proto):
     """the design below is written in its own cells; every method shifts them by (OX, OY)"""
+
+    def make_head(self):
+        lo, hi = self.extent()
+        width = WIDTH or max(64, (((hi - lo + 2 * MARGIN) * 16 + 7) // 8 + 7) // 8 * 8)
+        origin = ORIGIN if ORIGIN is not None else (MARGIN - lo) * 16
+        return HEAD % ((width, origin, " ".join(sorted(self.uses))) + MEDALS)
 
     def floor(self, sec, x0, y0, x1, y1, z, note=""):
         Proto.floor(self, sec, x0 + OX, y0 + OY, x1 + OX, y1 + OY, z, note)
@@ -104,7 +144,7 @@ class Rail(Proto):
 
 p = Rail("RAIL", "Roundhouse Junction", "MEDIUM",
           "A train set: round the oval to the roundhouse, whose turning bridge deals the ball onto the Mountain line or the Coast line.",
-          ["rubber", "steel"], palette="2 ground 1", medals=(60, 75))
+          ["rubber", "steel"], palette="2 ground 1", medals=MEDALS)
 BED, DECK, ROCK, BRICK, SEA = (150, 200, 150), (205, 150, 95), (160, 160, 175), (200, 120, 100), (120, 170, 220)
 for s, c in (("T", BED), ("P", DECK), ("M", ROCK), ("R", BRICK), ("C", SEA)):
     p.col(s, c)
@@ -300,5 +340,32 @@ p.beat(34.5, 32.5, "The viaduct and the pier", "One tile wide and no rail, out o
 
 p.shift_marks()
 
+
+
+def main():
+    if sys.argv[1:2] == ["--bbc"]:
+        out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else \
+            os.path.join(ROOT, "apps", "bonanza", "courses", "rail.bbc")
+        if os.path.exists(out) and "--force" not in sys.argv:
+            sys.exit("sketch.py: %s exists; --force to re-emit it" % out)
+        p.head = p.make_head()
+        held = p.route, p.branches
+        p.route = [(q[0], q[1]) for q in p.route]
+        p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+        try:
+            p.bbc(out, force=True)
+        finally:
+            p.route, p.branches = held
+        lo, hi = p.extent()
+        print("%s: wx - wy %d .. %d (%d tiles across)" % (out, lo, hi, hi - lo))
+        return
+    o = sys.argv[1] if len(sys.argv) > 1 else HERE
+    p.head = p.make_head()
+    p.route = [(q[0], q[1]) for q in p.route]
+    p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+    p.iso(os.path.join(o, "iso.png"))
+    p.plan(os.path.join(o, "plan.png"))
+
+
 if __name__ == "__main__":
-    p.build()
+    main()
