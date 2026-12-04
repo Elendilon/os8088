@@ -109,7 +109,9 @@ p.floor("G", 24, 20, 27, 24, ZT)
 p.guard(28, 23, 30, 24, sides=["+y"])
 p.guard(29, 19, 30, 23, sides=["+x"])
 # the GHAT: steps down into the water
-p.ramp("S", "y", 22, 22, 24, 24, ZT, ZW, "the ghat: down into the pool")
+p.ramp("S", "y", 21, 22, 24, 24, ZT, ZW, "the ghat: down into the pool, and down onto the weir")
+p.guard(21, 22, 22, 24, sides=["-x"])
+p.guard(21, 22, 22, 23, sides=["-y"])
 
 # 2. THE POOL -------------------------------------------------------------------------------------------------
 URNS = [(24, 25), (25, 28)]                              # the lily urns' piers
@@ -145,7 +147,7 @@ for ux, uy in URNS:
 # the SPOUT: a blower on a pier in the glass wall, and the weir it blows toward
 p.floor("K", SPOUT[0], SPOUT[1], SPOUT[0] + 1, SPOUT[1] + 1, ZW)
 p.blower(SPOUT[0], SPOUT[1], "-x", (21, SY - 3, 26, SY - 1), 3, flag=True)   # MEASURED: TEMPL.md 3
-p.floor("M", 21, 22, 22, SY, ZW, "the WEIR: the pool's open lip, from the ghat's side to the shrine")
+p.floor("M", 21, PY0, 22, SY, ZW, "the WEIR: the pool's open lip, from the ghat's foot to the shrine")
 # the SHRINE: an island the pool alone reaches
 p.floor("K", 20, SY, 22, PY1, ZW, "the island SHRINE: its landing")
 p.floor("K", 17, SY, 20, PY1, ZW + 0.5, "...and its dais: a half step up (rolled)")
@@ -218,10 +220,12 @@ p.wall(9, 11, 10, 12, ZA + 4, col=GOLD, note="the altar's obelisks", thick=6)
 p.wall(11, 11, 12, 12, ZA + 4, col=GOLD, thick=6)
 
 p.clock(28, 12, ZH, "temple", own_tile=True)
-p.clock(20, UY, ZB, "pool", own_tile=True)
+p.clock(20, UY + 3, ZB, "pool", own_tile=True)   # (off the court's corner: far enough west that it and the lift clock never share a CGA window, G10)
+p.clock(32, 27, ZB, "lift", own_tile=True)     # MEASURED: without it the demo went 19.1 s on the CGA with no
+#                                                clock in view, from the causeway to the altar (G12, TEMPL.md 2)
 p.clock(8, 13, ZA, "altar")
 
-p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (22.5, 22.5), (21.5, 23.5),
+p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (21.5, 22.5), (21.5, 23.5),
            (21.5, 25.5), (21.5, SY - 0.5), (20.5, SY + 1.5), (18.5, SY + 1.5),        # the weir's lip, the shrine
            (20.5, SY + 1.5),         # the dive: no way in the water (a way is a PICTURE point on the water's top,
            #                           which a steel ball on the bed never is: the search finds the sink and the arch)

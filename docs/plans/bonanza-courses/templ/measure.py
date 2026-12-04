@@ -133,8 +133,9 @@ class Course:
 ZW, ZB = 5, 0                                           # the sketch's: the water's top, the bed and the undercroft
 PLUS = CH["plus"]
 UNDER = {(x, y) for x in range(21, 32) for y in range(31, 38)}                  # the drained undercroft
-TEMPLE = {(x, y) for x in range(0, 40) for y in range(0, 24)} - {(21, 22), (21, 23)}   # the pool's north side: the temple, the
-#                                                                 sanctum (not the weir's head, which is the pool's lip)
+TEMPLE = {(x, y) for x in range(0, 40) for y in range(0, 22)}   # the pool's north side: the terrace, the temple and the
+#                                                                 sanctum (the ghat below the terrace is GHAT's)
+GHAT = {(x, y) for x in range(21, 24) for y in range(22, 24)}
 EASTARM = {(x, y) for x in range(29, 32) for y in range(24, 32)}                # the spikes' arm, the lift's foot
 
 
@@ -174,13 +175,13 @@ def m_start(L):
 
 def m_weir(L):
     c = L.c
-    print("THE WEIR (x 21, y 22 - 27: the pool's open lip from the ghat's side, the spout's current across its south end), rubber")
-    for x0, y0, k, goal, what in ((22, 23, MX, lambda p: cell(p) == (21, 23) and not p.air, "the ghat's foot (22, 23), -x onto the weir"),
+    print("THE WEIR (x 21, y 24 - 27: the pool's open lip at the ghat's west lane's foot, the spout's current across its south end), rubber")
+    for x0, y0, k, goal, what in ((21, 22, PY, lambda p: cell(p) == (21, 24) and not p.air, "the ghat's west lane (21, 22), +y onto the weir"),
                                   (22, 24, MX, lambda p: cell(p) == (21, 24) and not p.air, "the water (22, 24), -x onto the weir"),
-                                  (21, 22, PY, lambda p: cell(p)[1] >= 28, "the weir's head (21, 22), +y down it"),
-                                  (21, 24, PY, lambda p: cell(p)[1] >= 28, "(21, 24), +y"),
+                                  (21, 24, PY, lambda p: cell(p)[1] >= 28, "the weir's head (21, 24), +y down it"),
+                                  (22, 22, PY, lambda p: cell(p)[1] >= 28 and cell(p)[0] <= 21, "the ghat's middle lane (22, 22), +y"),
                                   (21, 25, PY, lambda p: cell(p)[1] >= 28, "(21, 25), in the current, +y"),
-                                  (21, 27, MY, lambda p: cell(p)[1] <= 22, "(21, 27), -y up it"),
+                                  (21, 27, MY, lambda p: cell(p)[1] <= 21, "(21, 27), -y up it and the ghat"),
                                   (21, 26, 0, None, "(21, 26), at rest in the current")):
         p = ball(c, x0, y0)
         r, i, last = run2(p, k, 440, stop=goal)
@@ -353,6 +354,7 @@ def m_strict(L):
           "start on):" % len(succ))
     print("   RUBBER in the undercroft (under the pool): %s" % (rub_under or "never"))
     print("   STEEL on the temple's side (over the pool): %s" % (steel_up or "never"))
+    print("   STEEL on the ghat (the ramp up out of the pool): %s" % (sorted({st[0] for st in succ if st[2] == STEEL and st[0] in GHAT}) or "never"))
     print("   RUBBER in the spikes' arm (the lift ridden down): %s" % (rub_arm or "never"))
 
 
