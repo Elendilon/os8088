@@ -271,7 +271,7 @@ surface sand rect 42 30 44 31
 surface sand rect 35 31 44 35
 cup 41 30
 
-start 24 38
+start 25 38
 checkpoint 24 32 ball rubber   # flag 0
 checkpoint 32 17 ball rubber   # flag 1
 checkpoint 27 29 ball rubber   # flag 2
@@ -284,7 +284,7 @@ clock 28 23   # ledge
 clock 42 33   # islet
 
 # the autopilot's route
-way 24 38
+way 25 38
 way 24 32
 way 27 32
 way 33 26
