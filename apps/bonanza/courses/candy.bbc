@@ -230,12 +230,12 @@ checkpoint 35 44 ball rubber   # flag 1
 checkpoint 42 55 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 8 8  flat 16   # the machine clock's tile
-clock 8 8   # machine
-floor tile 29 41  flat 7   # the forest clock's tile
-clock 29 41   # forest
-floor tile 54 48  flat 4   # the cake clock's tile
-clock 54 48   # cake
+floor tile 8 8  flat 16   # the machine: the globe full clock's tile
+clock 8 8 frame gumb0   # machine: the globe full
+floor tile 29 41  flat 7   # the forest: half empty clock's tile
+clock 29 41 frame gumb1   # forest: half empty
+floor tile 54 48  flat 4   # the cake: a last few clock's tile
+clock 54 48 frame gumb2   # cake: a last few
 
 # the autopilot's route
 way 9 6

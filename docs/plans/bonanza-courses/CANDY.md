@@ -244,6 +244,15 @@ is behind it; and check `--sizes` after each piece.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `gumb0` - `gumb2`; candy/CLOCKS.md).
+MEASURED with it, `BB_CACHE=0`: ONE part, **58,763** bytes in RAM (RECB 4, the song in); the **8-byte form
+60,491 + the song's 1,771 stored = 62,262, 2,762 under 65,024** (the binding figure; 61,918 with the stock
+crystal); 876 blocks, **128** masks, 959 records; LZ4 **16,395** with the song (2,430 under 18,825); `--strict`
+rc 0, no warning; the route demo 2,024 steps (37.06 s), COMPLETE; the lace's run (`measure.py --lace`) 2,134
+steps (38.8 s); `--guide` over both logs: G1 36.8 / 38.8 s, G3 5 / 6 flights 0 panned, G9, G10, G11 no clock
+touched, G12 12.6 / 13.5 s CGA and 11.0 / 11.2 s Hercules. Visibility: 0 of 20 marks below, 0 hidden stretches
+over 0.5 s on the route, the route demo and the lace's run.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR candy.bbc`, alone: about 30 s) | passes, **and under `--strict`**; **no warning**, nothing `accept`ed |
