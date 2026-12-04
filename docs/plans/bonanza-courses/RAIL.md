@@ -216,7 +216,7 @@ about 38 s. If the song is redone, its galop already fits.
 | `--guide`, the route demo and the coast run, both cards | G1 38.6 s and 37.5 s; G3 2 flights each, 0 panned; G9; G10 4 clocks; G11 none touched; G12 CGA 11.1 / 12.9 s, Hercules 10.1 / 12.1 s |
 | the route demo | 2,122 steps (38.85 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
 | the coast run (`measure.py --coast DIR`) | 2,063 steps (37.5 s), exit 1, 0 falls, 1 Hop, 5 flags |
-| `--selfcheck` on this course alone, with `--only`, 2 jobs | SEE the refine report for the batches' results (filled in below at the end of the stage) |
+| `--selfcheck` on this course alone, with `--only`, 2 jobs, two batches (KEEP's 24 sections less `camcheck`, with `determinism`, `props`, `boost`, `arch`, `nohide`, `unocclude`, `pipeunder`, `pipeover`, `rampplane`; `path`, `pool`, `clockocc`, `clockdig` left out) | batch 1 (13 sections, 7 min): 86 ok; batch 2 (20 sections, 20 min): 339 ok. Every report about RAIL prints clean. The reds are the list's, not the course's, the same as KEEP's and BAY's: an AUTHOR course, moving air, a lift's slab, the clock rule's pre-clock re-stamp, TRIAL's and MOON's clock controls, MILL's two `stop`s, the pathway's ROLL, and the reach's red arm (no demo of a one-course list strays when the reach is tightened). Batch 1 also failed RAIL's exit-MOUTH item: the tunnel's last leg at 7 drew a column whose negative control had nothing to bite; the leg at 8 passes it (batch 2, ok) |
 | `--camcheck` | SEE below |
 
 ## 11. What refinement changed, and why
