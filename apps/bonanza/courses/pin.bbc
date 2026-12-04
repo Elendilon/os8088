@@ -7,7 +7,7 @@
 # docs/plans/bonanza-courses/pin/sketch.py --bbc --force; NOT in the build (no BZ_COURSES entry, no pad).
 course PIN "Pinball Palace"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 88
+width 96
 origin 336
 ball steel
 uses boost gate life magnet pickups rotor seesaw spike tube
