@@ -288473,6 +288473,15 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   and **`tank3`** (the summit) a quarter. The water crane's hose and the
   pier's stays are paint. RAIL: binding 61,620 -> **61,820** (3,204 under),
   masks 187 -> 179, LZ4 +339.
+- **HOLLOW MANOR's `tallow`** (`_clock_tallow`; `manor/CLOCKS.md`; palette
+  1's inks, the course `palette 1 dim`): a TALLOW CANDLE, a pillar of grey
+  wax in an iron chamberstick, the digits on the wax (no window), a cyan
+  pool of melt on its top, drips down from its rim, a flame on a black wick.
+  It burns down: **`tallow0`** (the graveyard) 13 px of wax over the
+  digits; **`tallow1`** (the stair's head) 7 px; **`tallow2`** (the study) a
+  2 px stub, its flame guttering, a wisp of smoke, more wax spilt. The dish,
+  its ring handle, the spilt wax and the smoke are paint. MANOR: binding
+  51,638 -> **51,598** (13,426 under), masks 132 -> 135, LZ4 +110.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo

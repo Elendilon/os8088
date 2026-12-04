@@ -1113,7 +1113,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "drum0", "drum1", "drum2", "drum3",
                 "rose0", "rose1", "rose2", "rose3",
                 "gumb0", "gumb1", "gumb2",
-                "tank0", "tank1", "tank2", "tank3")
+                "tank0", "tank1", "tank2", "tank3",
+                "tallow0", "tallow1", "tallow2")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13694,6 +13695,73 @@ def _clock_tank(p, x0, y0, tops, pos):
 
 
 _clock_frames("tank", _clock_tank, (0, 1, 2, 3))
+
+
+# HOLLOW MANOR's `tallow` (manor/CLOCKS.md; palette 1's inks, the course `palette 1 dim`).  A TALLOW CANDLE: a
+# pillar of grey wax in an iron chamberstick, the digits on the wax (no window), a cyan pool of melt on its top,
+# drips down from its rim, a flame on a black wick.  It BURNS DOWN the course:
+#   tallow0 (the graveyard)  13 px of wax over the digits
+#   tallow1 (the stair's head) 7 px
+#   tallow2 (the study)      a 2 px stub, its flame guttering, a wisp of smoke, more wax spilt on the dish
+# The candle and its flame are the face; the dish, its ring handle, the spilt wax and the smoke are paint
+_TALLOW_TOP = {0: 13, 1: 7, 2: 2}                 # the wax's top, px over the digits' window's top row
+_TALLOW_POOL = {0: 0, 1: 1, 2: 2}                  # how much wax lies spilt on the dish
+_TALLOW_FLAME = (("..W..", ".WCW.", ".WCW.", "WCMCW", "WCMCW", ".WWW."),
+                 ("..W..", ".WCW.", "WCMCW", "WCMCW", ".WWW."),
+                 (".W...", ".WW..", "WCW..", "WCMW.", ".WW.."))     # (the stub's: guttering, leaning)
+_TALLOW_DRIPS = {0: ((-7, 3), (-2, 5), (4, 2), (7, 6)), 1: ((-6, 5), (1, 3), (6, 7)), 2: ((-5, 2), (3, 3))}
+
+
+def _clock_tallow(p, x0, y0, tops, pos):
+    """`tallow0` .. `tallow2` (above): the dish, its handle and the spilt wax, the candle round the digits, the flame"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    for (x, y) in _ellipse(cx, cy - 1, 13.0, 4.6, cx - 14, cx + 14, cy - 7, cy + 5):     # the DISH (paint)
+        e = ((x + 0.5 - cx) / 13.0) ** 2 + ((y + 0.5 - cy + 1) / 4.6) ** 2
+        a.put(x, y, BLK if e > 0.74 else (WHT if e > 0.5 and x < cx else MAG), "shadow")
+    for (x, y) in _ellipse(cx + 15, cy - 1, 3.2, 2.6, cx + 11, cx + 19, cy - 4, cy + 2):  # its RING handle
+        e = ((x + 0.5 - cx - 15) / 3.2) ** 2 + ((y + 0.5 - cy + 1) / 2.6) ** 2
+        if e > 0.35:
+            a.put(x, y, BLK if e > 0.75 else WHT, "shadow")
+    for k in range(_TALLOW_POOL[pos]):              # spilt wax on the dish, more the lower the candle
+        for (x, y) in _ellipse(cx - 7 + 12 * k, cy, 3.5, 1.6, cx - 12, cx + 12, cy - 3, cy + 3):
+            a.put(x, y, WHT, "shadow")
+    hb = wx1 - wx0 + 3                             # the candle as wide as the window and its edge
+    xl = fx - hb // 2 - 1
+    t = wy0 - _TALLOW_TOP[pos]
+    drips = _TALLOW_DRIPS[pos]
+    body = {(x, y) for y in range(t, cy - 2) for x in range(xl, xl + hb + 1)}
+
+    def wax(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT                             # the digits' field: plain wax
+        if y <= t + 1:
+            return CYN                             # the molten pool on top, catching the flame
+        for (dx, ln) in drips:                     # the drips down from the rim, edged on their right
+            xd = fx + dx
+            if y <= t + 1 + ln and x in (xd, xd + 1):
+                return WHT
+            if y <= t + 1 + ln and x == xd + 2:
+                return BLK
+        if x <= xl + 2:
+            return WHT                             # the lit side
+        if x >= xl + hb - 3 and (x + y) & 1:
+            return BLK                             # the shade
+        return MAG if x >= xl + hb - 5 and (x + y) & 1 else WHT
+    a.blob(body, wax)
+    wk = fx - 1
+    for y in range(t - 3, t):                      # the wick
+        a.put(wk, y, BLK)
+    fl = _TALLOW_FLAME[pos]
+    a.pattern(fl, wk - 2 + (1 if pos == 2 else 0), t - 3 - len(fl))
+    if pos == 2:                                   # the stub's smoke (paint): a wisp curling up off the flame
+        for k, (dx, dy) in enumerate(((1, -9), (2, -10), (2, -11), (1, -12), (0, -13), (0, -14), (1, -15), (2, -16))):
+            a.put(wk + dx, t + dy, WHT if k & 1 else CYN, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("tallow", _clock_tallow, (0, 1, 2))
 
 
 def clock_pose(tsec, place):
