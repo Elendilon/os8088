@@ -271,7 +271,7 @@ p.float(LH, TY0, LH + 6, AY - 2, 3)
 guard(LH, TY0, LH + 1, AY - 2, sides=["-x"])
 guard(LH + 5, TY0, LH + 6, AY - 2, sides=["+x"])
 guard(LH, TY0, LH + 2, TY0 + 1, sides=["-y"])
-ZTOP = ZT + 7
+ZTOP = ZT + 4
 p.floor("H", LH + 2, TY0 - 2, LH + 5, TY0 + 1, ZT + 1.5, "the LIGHTHOUSE's plinth")
 p.float(LH + 2, TY0 - 2, LH + 5, TY0 + 1, 4.5)
 guard(LH + 2, TY0 - 2, LH + 5, TY0 + 1, sides=["-y", "+x"], keep=True)
