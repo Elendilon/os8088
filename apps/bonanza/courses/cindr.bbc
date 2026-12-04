@@ -270,6 +270,10 @@ surface sand rect 35 30 41 31
 surface sand rect 42 30 44 31
 surface sand rect 35 31 44 35
 cup 41 30
+# ART (docs/plans/bonanza-courses/cindr/art.py draws the files and places them: cindr/ART.md)
+art cindr_steel.bba 167 340 world
+art cindr_glass1.bba -86 385 world
+art cindr_glass2.bba 10 361 world
 
 start 25 38
 checkpoint 27 32 ball rubber   # flag 0

@@ -10,7 +10,12 @@ by hand. `cindr/measure.py` produces the numbers in section 3. The course is in 
 marked MEASURED was run on the tool's model (`bbcourse.Physics`, its autopilot and its camera). None was
 run on an emulator or by a player. PREDICTED means arithmetic.*
 
-*The SONG step is DONE ([cindr/SONG.md](cindr/SONG.md), section 16). The ART step has not run (section 17).*
+*The SONG step is DONE ([cindr/SONG.md](cindr/SONG.md), section 16). The ART step is DONE (section 17,
+[cindr/ART.md](cindr/ART.md), [cindr/CLOCKS.md](cindr/CLOCKS.md)): three floor marks saying which ball each hazard
+is for, 138 bytes of LZ4 and no mask, are IN the course; the clock study's pick, a little VOLCANO (`cone0` -
+`cone2`), waits for the lead's tool pass, and until then the course keeps the tool's `crystal`. With the art in:
+ONE part of 54,211 bytes, the binding form 61,069 (3,955 spare; 3,627 with the cone), LZ4 17,492 (17,853 with the
+cone) against 18,825, 142 masks (139 with the cone).*
 
 **The idea.** THE MOUNTAIN SORTS THE BALLS. A volcano is climbed in three balls, and each of its hazards is
 a floor for exactly one of them:
@@ -29,9 +34,9 @@ over the night sea, onto an islet of black sand where the cup is.
 | finishes | ONE: the cup on the islet (exit 0) |
 | families | `uses glass life spike tube wind`: spikes and pop-up spikes (lava, geysers), the glass family's cracks, one life, one teleport-launch (the throat), three blowers (two thermals, one gust) |
 | target time | `target 90`, `limit 99`, medals 60 / 80. MEASURED: the route demo takes **34.90 s** (1,906 steps). It is COMPLETE, with 0 falls, 1 Hop and all 4 flags, inside the 30 - 40 s aim |
-| clocks | 3: the beach, the cracked ledge (terrace 3), the islet. The tool's `crystal` today; the art step picks the concept (section 9) |
+| clocks | 3: the beach, the cracked ledge (terrace 3), the islet. The tool's `crystal` today; the art step's pick, the `cone` volcano, once the tool has it (cindr/CLOCKS.md) |
 | song | `music cinder` (section 16): seven 8ths a bar, 1,355 bytes |
-| picture | 896 x 624 px (`width 112`, `origin 464`). ONE part, 54,035 bytes in RAM (RECB 4, the song in). **The binding form (RECB 8 plus the song) is 59,538 + 1,355 = 60,893 bytes, 4,131 under 65,024.** LZ4 17,355 against the 90 s class's 18,825 |
+| picture | 896 x 624 px (`width 112`, `origin 464`). ONE part, 54,211 bytes in RAM (RECB 4, the song in, the art in). **The binding form (RECB 8 plus the song) is 59,714 + 1,355 = 61,069 bytes, 3,955 under 65,024** (60,042 + 1,355 = 61,397, 3,627 under, with the cone clocks). LZ4 17,492 against the 90 s class's 18,825 (about 17,853 with the cone) |
 | the one new idea | the mountain sorts the balls: the same hazard is a floor to one ball and death to the other two |
 
 ![the course as built: the engine's own picture, the route demo in red and both branches in cyan](cindr/map.png)
@@ -239,16 +244,17 @@ The islet clock could be a buoy or a lantern. The crystal stands in until then.
 
 | check | result |
 |---|---|
-| `bbcourse.py --strict -o build/cz cindr.bbc` | compiles, **0 warnings**, ONE part: 54,035 bytes in RAM (RECB 4, the song in); 1,801 records, 142 masks, 905 blocks |
-| the binding size (NOTE-1526) | `one_part_len(model, 8)` 59,538 + the song 1,355 = **60,893**, 4,131 under 65,024 |
-| LZ4 | 17,355 against 18,825 (the 90 s class) |
+| `bbcourse.py --strict -o build/cz cindr.bbc` | compiles, **0 warnings**, ONE part: 54,211 bytes in RAM (RECB 4, the song in, the art in; 54,035 before the art); 1,801 records, 142 masks, 916 blocks. With the cone clocks installed in-process: 1,820 records, 139 masks, 930 blocks |
+| the binding size (NOTE-1526) | `one_part_len(model, 8)` 59,714 + the song 1,355 = **61,069**, 3,955 under 65,024 (before the art 60,893; with the cone clocks 61,397, 3,627 under) |
+| LZ4 | 17,492 against 18,825 (the 90 s class), 1,333 under (17,355 before the art; about 17,853, 972 under, with the cone clocks) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (in the strict compile) |
 | G9 / G10 | the start sees clock 0; 3 clocks, no two in one window |
 | the route demo | COMPLETE, 1,906 steps (**34.90 s**), rubber, 0 falls, 0 returns, 1 Hop (a short one off the stair's landing onto the steel pad, 0 columns panned), flags 4 of 4 |
-| `--guide --log` on the demo and STONE, both cards | **pass**: G1 (34.7 / 37.2 s), G3 (0 columns panned in any flight), G11 (no clock touched), G12 (longest with no clock in view 6.4 s CGA, 6.6 s Hercules; STONE 7.9 / 7.4 s) |
+| `--guide --log` on the demo and STONE, both cards (re-run after the art, and in-process with the cone clocks: identical) | **pass**: G1 (34.7 / 37.2 s), G3 (0 columns panned in any flight), G11 (no clock touched), G12 (longest with no clock in view 6.4 s CGA, 6.6 s Hercules; STONE 7.9 / 7.4 s) |
 | `--guide` on SLOW | G1 and G11 pass on both cards; Hercules passes everything (9.5 s with no clock in view, 0 columns panned). **On CGA two do NOT pass**: G3, the autopilot's run pans 8 columns during the second thermal's ride; G12, 15.3 s with no clock in view (the limit is 15), from the flow's foot round the slow way to the second thermal. See below |
-| visibility, on the route audit AND the recorded runs (demo, STONE, SLOW) | 0 hidden stretches over 0.5 s on every run. 2 of 17 marks BELOW: the rubber pads (29, 26) and (30, 26) show 74% against 75%, the rest under the terrace front (30, 27) |
+| visibility, on the route audit AND the recorded runs (demo, STONE, SLOW) | 0 hidden stretches over 0.5 s on every run. 2 of 17 marks BELOW: the rubber pads (29, 26) and (30, 26) show 74% against 75%, the rest under (30, 27): the art step found that is the guard rail on (30, 26)'s +y edge (section 13). Re-run after the art, with crystal and with cone clocks: unchanged |
 | camera dither map (`cam_dither`), each recorded run alone, both cards, taps 8 / 15 / 25 | **0 reversing samples** on every run (demo 0 of 44 - 49, STONE 0 of 46 - 50, SLOW 0 of 54 - 59) |
+| `--selfcheck --only art,courses,clockrule,clockvis,palette,budget,blocks,dither`, after the art, CINDR alone, `-j 2` | **75 ok, 5 FAIL lines, none new**: item 3's exit MOUTHS on the 2 x 2 throat (the refine's, above), and four the list's (item 11's lift slab sprite, 8R's retired re-stamp's shipped demos, 8R's TRIAL / MOON red controls, 8R TRIAL's finish clock) |
 | the branches | STONE and SLOW both reach the cup (autopilot, 0 falls) |
 | every flag on a route (selfcheck item 8) | ok: the autopilot reaches the cup at step 1,906 touching 4 of 4 flags |
 | `--selfcheck` with the course alone (`--only`, 4 batches, `--jobs 2`; path, pool, clockocc, clockdig left out; camcheck alone under the flock, `--jobs 1`) | **972 ok, 18 FAIL lines. Every red but one names the list, not CINDR**: crosscommit (the old commit's tool needs a Makefile in its temp tree), RISERS and their controls (MILL), item 8's red arms (no course needs a branch), AUTHOR's .bzd, item 4 (no route demo is the plain arrows), item 11 (the lift slab: no part with a lift), TWO PARTS and SHEETS controls (a two-part / sheeted pathway), 8R TRIAL / MOON, the pathway (path.bbc's ROLL), lift2 (TLFT), camstop (MILL). **The one that names CINDR is item 3, the exit MOUTHS**: the throat is a 2 x 2 teleport, and its first cell carries the vent's mouth (79 px, all on the glass), while the other three cells carry none and are counted as mouths not on the glass. The negative-control clause is the KEEP / MANOR case. CINDR's own items pass, item 8 among them (4 of 4 flags) |
@@ -327,7 +333,10 @@ the slow way is 0.3 s over.
    ball pushed along row 27 stops there and falls. Should the rock move, or the cracks stop at x 19?
 4. **The stones need a run-up**: from the landing's front row they fail at every timing.
 5. **The geysers**: about half the phases from rest; waiting on the plain row is the answer.
-6. **The two foot pads show 74%** (the visibility mark is 75%): an occluder pass in the builder would clear it.
+6. **The two foot pads show 74%** (the visibility mark is 75%, one pixel short): MEASURED by the art step, the
+   35 px each are under the guard rail on (30, 26)'s +y edge, not the half tile at (30, 27). Striking the rail
+   clears both to 100%; its lowest legal height makes them worse (71 / 73%). Move the rail, or `accept mark`
+   with that reason (cindr/ART.md).
 7. **The eruption's -x key falls** for rubber and glass: holding back throws you short into the sea.
 8. **The slow way has no flag**: a rubber ball lost on the cracks goes back to flag 2 (27, 29), 11 tiles
    and a pad swap behind. A flag could go back on the switchback's landing once the autopilot (or a
@@ -336,7 +345,8 @@ the slow way is 0.3 s over.
 ## 14. Proposed to the owner (the course plays without them)
 
 - A low rail on the rim's front, if section 13's question 1 says so.
-- A sign set for the three balls (section 9).
+- A sign set for the three balls (section 9): DONE as floor marks at the lava's head and both thermals
+  (cindr/ART.md); the glow paint, vent smoke and windsock were left out for the LZ4 room.
 
 ## 15. How the pictures and the course are made
 
@@ -355,6 +365,15 @@ python3 tools/bbmap.py apps/bonanza/courses/cindr.bbc -o docs/plans/bonanza-cour
 #   (they name shipped courses); its camcheck section alone under the shared flock, --jobs 1
 ```
 
+After the art (cindr/ART.md, the commands):
+
+```
+python3 docs/plans/bonanza-courses/cindr/art.py --check --png docs/plans/bonanza-courses/cindr \
+    --log build/cz/BZDCINDR.BIN --log build/cz/br_STONE.BIN --log build/cz/br_SLOW.BIN   # both clock forms
+python3 docs/plans/bonanza-courses/cindr/art.py --price          # each piece alone
+cd docs/plans/bonanza-courses/cindr/clocks && BB_CACHE=0 JOBS=2 python3 sheet.py crystal bcn hour cone
+```
+
 ## 16. The song
 
 The song stage's account is [cindr/SONG.md](cindr/SONG.md): "Mount Cinder", `apps/bonanza/music/cinder.bmu`,
@@ -362,4 +381,11 @@ seven 8ths a bar grouped 2 + 2 + 3, 1,355 bytes packed. Nobody has heard it yet.
 
 ## 17. The art
 
-*(The art stage's.)*
+The art stage's account is [cindr/ART.md](cindr/ART.md) and its clock study [cindr/CLOCKS.md](cindr/CLOCKS.md).
+Three pieces of floor PAINT say which ball each hazard is for: a STEEL ball at the lava flow's head (29, 18) and a
+GLASS ball with an arrow rising out of it before each thermal (24, 29) and (27, 26); 11 blocks, 176 bytes of the
+part, 138 of LZ4, no mask. The clock is a little VOLCANO whose plume grows down the course (`cone0` a curl of ash at
+the beach, `cone1` a column at the ledge, `cone2` erupting at the islet): +361 LZ4 and -3 masks against the crystal,
+drawn and priced in-process (`cindr/clocks/frames.py`), named by `sketch.py` by itself once the lead's tool pass
+adds it (CLOCKS.md "Tool support"). `cindr/art.py` writes `apps/bonanza/courses/cindr_*.bba` and the `art` lines.
+Nothing was seen on a screen.
