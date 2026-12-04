@@ -12,6 +12,15 @@ MEASURED was run on the tool's model (`bbcourse.Physics` and its camera), never 
 and never by a player; one marked PREDICTED is arithmetic. Section 11 is what refinement
 changed and why, section 12 each risk's outcome, section 13 the owner's playtest list.*
 
+*The ART step (2026-12-04, section 17): five pieces of paint - the incense SMOKE up the burner's tower with an
+arrow on each leap tile, a CAUTION rim and SLOW bars on the two glazed eaves' lips, a cobalt wave glaze under the
+roofs, the shrine's front and roof, two koi - and the clock study's pick, an INCENSE CLOCK whose stick burns
+down the course ([pagod/CLOCKS.md](pagod/CLOCKS.md), "Tool support": the course names it once the tool has the
+frames; until then it ships the crystal). The art is paint: 0 masks. MEASURED with the art in: ONE part 49,804
+with the song, the binding form 53,266 (11,758 spare; 53,346 with the incense clock), masks 129 (126), LZ4 15,848
+with the song (about 16,152 with the clock). The route demo, `--guide` and the visibility on the recorded run are
+exactly the refine's (section 10).*
+
 **The idea.** ONE BUILDING IS TWO COURSES. A five-roofed porcelain pagoda is climbed up its
 left faces as RUBBER - stepping stones, a spring, a lift, a bracket Hop with the boost, a stair
 and a roof cannon - and on the finial terrace the ball becomes GLASS: a vase to carry down
@@ -30,10 +39,10 @@ chimes, and the koi pond the vase floats over to the shrine.
 | families | `seesaw spike spring tube water wind`: six `uses` (the paper screen is a `membrane`, which the tool files under `spike`) |
 | the one new idea | **the same building twice, under two balls**: the climb is locked to rubber (glass makes the bracket on 0 of 720 tries) and the descent's every drop is under glass's shatter speed (MEASURED, section 3) |
 | target time | `target 90`'s class, `limit 99`, `medals 60 78`. MEASURED on the model: the route demo **53.4 s** (2,918 steps), over the 30 - 40 s aim (section 12, P8) |
-| clocks | 4, the tool's crystal: the finial, the burner's tower, roof 2's right eave, the garden in front of the shrine |
+| clocks | 4: the finial, the burner's tower, roof 2's right eave, the garden in front of the shrine. The tool's crystal until the INCENSE CLOCK (`joss0` - `joss3`, a censer whose stick burns down) is in the tool ([pagod/CLOCKS.md](pagod/CLOCKS.md)) |
 | song | **Porcelain Pagoda** (`music pagoda`, section 16): E major pentatonic, a waltz on harp and music box, 1,460 bytes stored |
-| art | none yet: section 9 is the brief and names the room |
-| picture | 1024 x 608 px (`width 128`, `origin 432`). ONE part, **48,412** bytes, **129** masks, LZ4 **14,460** with its song (section 10) |
+| art | five pieces of paint, 0 masks ([pagod/ART.md](pagod/ART.md), section 17): the smoke column and its leap arrows, the eaves' SLOW marks, the roofs' glaze, the shrine, the koi |
+| picture | 1024 x 608 px (`width 128`, `origin 432`). ONE part, **49,804** bytes with the song, **129** masks, LZ4 **15,848** with its song (section 10) |
 
 ![the course as built: the engine's own picture, the route demo in red](pagod/map.png)
 
@@ -204,6 +213,8 @@ that pass then).
 
 ### The art (for the art agent)
 
+*DONE (2026-12-04): section 17, [pagod/ART.md](pagod/ART.md), [pagod/CLOCKS.md](pagod/CLOCKS.md).*
+
 - **Theme**: a white-and-blue porcelain pagoda in a dark garden. Glaze on the roofs, the
   eaves turned up (the horns are already walls a unit proud), lanterns of stone.
 - **Clocks**: four, each where section 2 puts it; a porcelain bell or a lantern face.
@@ -222,17 +233,17 @@ that pass then).
 | check | result |
 |---|---|
 | the compile, `--strict` (`bbcourse.py -o DIR --strict`) | no refusal and no warning |
-| the part | ONE part, **48,412** bytes of 65,024; 810 blocks, 947 records, **129 masks** of 256 (142 before the ghost dither) |
-| **the binding form** (NOTE-1526; `measure.py --only audit`) | the 8-byte identity form **50,414** + the song **1,460** stored = **51,874** of 65,024: **13,150 spare** (the 4-byte form without the song 46,944) |
-| the size (`--sizes`, the course with its song) | **LZ4 14,460** against the 90 s class's 18,825: **4,365 under**; LZB 11,982. The song is 1,460 bytes stored, 1,039 of the LZ4. RAM 48,412 against 65,024: 16,612 of headroom. Its decode PREDICTED at 648 ms (LZ4) |
+| the part | ONE part, **49,804** bytes of 65,024 (with the song; 48,412 before the art); 897 blocks, 947 records, **129 masks** of 256 (the art is paint: no mask) |
+| **the binding form** (NOTE-1526; `art.py --check`, `measure.py --only audit`) | the 8-byte identity form **51,806** + the song **1,460** stored = **53,266** of 65,024: **11,758 spare** (51,874 before the art). With the incense clock installed in-process: 53,346, 11,678 spare |
+| the size (`--sizes`, the course with its song) | **LZ4 15,848** against the 90 s class's 18,825: **2,977 under** (14,460 before the art); LZB 13,214. The song is 1,460 bytes stored, 1,039 of the LZ4. RAM 49,804 against 65,024: 15,220 of headroom. Its decode PREDICTED at 666 ms (LZ4). With the incense clock: about 16,152 |
 | the families | `seesaw spike spring tube water wind`: six `uses` |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the strict compile refuses otherwise) |
 | G9, G10 | the start sees clock 3; 4 clocks, no two in one CGA window |
-| visibility (the compile's) | **0 of 6 marks BELOW** (the glass pad 100% seen, the spring 97%, the tube's ends 100%); the autopilot's route: 0 hidden stretches over 0.5 s |
-| **visibility on the RECORDED run** (`visibility(c, demo=log)`, the route demo) | **0 hidden stretches over 0.5 s**; the ball over half hidden on 32 steps, wholly on 1, in a tube 6 |
+| visibility (the compile's, with the art) | **0 of 6 marks BELOW** (the glass pad 100% seen, the spring 97%, the tube's ends 100%); the autopilot's route: 0 hidden stretches over 0.5 s |
+| **visibility on the RECORDED run** (`visibility(c, demo=log)`, the route demo; `art.py --check --log` with the art in, and with the incense clock installed) | **0 hidden stretches over 0.5 s** both ways; the ball over half hidden on 32 steps, wholly on 1, in a tube 6 (the refine's count) |
 | **the camera's dither** (`cam_dither` on the route demo alone, taps 8, 15, 25) | **CGA 0 of 76, 73, 65 samples reverse; Hercules 0 of 75, 73, 65** |
 | the route demo | 2,918 steps (**53.42 s**), rubber, COMPLETE, the cup, 0 falls, 0 returns, 5 Hops, 1 boost, 1,284 bytes; the balls rubber > glass |
-| `--guide`, CGA | G1 53.1 s; **G3** 11 flights, **0 panned**; G11 no clock touched; G12 9.3 s |
+| `--guide`, CGA (with the art; the same with the incense clock installed) | G1 53.1 s; **G3** 11 flights, **0 panned**; G11 no clock touched; G12 9.3 s |
 | `--guide`, Hercules | G3 11 flights, 0 panned; G11 none touched; G12 7.1 s |
 | `--selfcheck`, this course alone, three `--only` batches, `--jobs 2`, 31 sections (`courses gaps routes clockvis flags hud demos4 inc`; `compact dither budget clockrule av guard kit width blocks`; `camstop reachpath gate spike tilt turn wind water lift2 launch art nohide airsafe props`; `path`, `pool`, `clockocc` and `clockdig` left out: they raise on a one-course list; `camcheck` left out by the brief) | **386 items green** (54 + 98 + 234; the three batches took 3, 10 and about 95 minutes on the loaded box). The 8 red are the list's, not the course's: each names a course a one-course list has not got - an AUTHOR course; the retired re-stamp's pre-clock demos; TRIAL's and MOON's finish-clock controls (two items); the pathway's ROLL; TLFT, the two-lift test course; MILL's two `stop down` items |
 | `--camcheck` | NOT RUN (the brief: the lead runs the whole-list camcheck once); the course's own camera evidence is the dither map and `--guide` above |
@@ -296,6 +307,9 @@ drop is under 3 units". The commits are `81a41c56` to this one.*
    moves?
 6. **The length**: 53 s on the model; `medals 60 78` assumes a first clear near 80 s.
 7. **The song against the climb and the descent** (section 16): not heard by anybody yet.
+8. **The art's two reads** (section 17): does the smoke painted up the tower's face, and the two arrows on its
+   edge, say "leap HERE" before the first vase breaks? Do the checked rims and black bars on the eaves' lips say
+   "slowly", or only "careful"? Neither has been seen on a screen.
 
 ## 15. How the pictures and the course are made
 
@@ -309,6 +323,9 @@ python3 tools/bbmap.py apps/bonanza/courses/pagod.bbc -o docs/plans/bonanza-cour
 python3 docs/plans/bonanza-courses/pagod/measure.py --only climb,drops,pieces,held,soft,exits   # section 3 (about 15 minutes)
 python3 docs/plans/bonanza-courses/pagod/measure.py --only audit --log DIR/BZDPAGOD.BIN   # the binding form, the demo-log visibility, the dither map
 python3 tools/bbcourse.py --selfcheck --jobs 2 --only <a batch of section 10's sections> apps/bonanza/courses/pagod.bbc   # three batches
+BB_CACHE=0 python3 docs/plans/bonanza-courses/pagod/art.py --check --png DIR --log DIR/BZDPAGOD.BIN   # the art: sizes, guide, visibility, pictures
+BB_CACHE=0 python3 docs/plans/bonanza-courses/pagod/art.py --price DIR      # each piece's cost (seven compiles, two at a time)
+BB_CACHE=0 JOBS=2 python3 docs/plans/bonanza-courses/pagod/clocks/sheet.py  # the clock study; --preview, --installed joss LOG
 ```
 
 `../penkit.py` and `../protos/protokit.py` are the pen. The route demo is the tool's own
@@ -321,3 +338,15 @@ timing. `PAGOD_ORIGIN` overrides the origin for a camera sweep.
 [pagod/SONG.md](pagod/SONG.md): **Porcelain Pagoda** (`pagoda.bmu`, song 26), NOT YET HEARD.
 
 ## 17. The art
+
+[pagod/ART.md](pagod/ART.md) and [pagod/CLOCKS.md](pagod/CLOCKS.md) (2026-12-04). Five pieces of PAINT, 0 masks,
+1,388 LZ4 bytes: the incense **smoke** rising up the burner's tower exactly as wide as the column, with an arrow
+on each of its two leap tiles and a haze round the burner (the course's key read: fall outside it and the vase
+shatters); a checked black-and-white **caution rim** on the faces of the two 2.5-unit eave drops and three black
+**SLOW bars** across each lip (leave the pad slowly); a cobalt **wave glaze** under the roofs' outer edges; the
+**shrine**'s lacquer pillars, paper doors and tiled roof; two **koi** in the pond. The clocks: an **INCENSE
+CLOCK** (`joss`), a blue-and-white censer whose stick burns down from the gate to the burner's tower, picked over
+a cracking vase (`crack`); +310 LZ4, 3 masks fewer than the crystal, drawn and checked in-process, and named by
+`sketch.py` the moment the lead's pass adds it to the tool ("Tool support"). Room left for the owner: the binding
+form 11,678 under 65,024, 130 masks, LZ4 about 2,670 under the class budget (about 350 under the 16,500 the
+coordinator aims at).

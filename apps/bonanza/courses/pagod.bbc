@@ -96,6 +96,12 @@ water rect 28 20 31 21 top 2 bed 0 ripple 30 20
 water rect 28 21 30 22 top 2 bed 0
 water rect 28 22 31 23 top 2 bed 0
 cup 29 25
+# ART (docs/plans/bonanza-courses/pagod/art.py draws the files and places them: pagod/ART.md)
+art pagod_smoke.bba 261 204 world
+art pagod_eaves.bba -23 130 world
+art pagod_shrine.bba 3 377 world
+art pagod_glaze.bba -255 106 world
+art pagod_koi.bba 88 388 world
 
 start 24 32
 checkpoint 17 24 ball rubber   # flag 0
