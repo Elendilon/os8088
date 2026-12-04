@@ -162,13 +162,15 @@ for s, c in (("T", BED), ("P", DECK), ("M", ROCK), ("R", BRICK), ("C", SEA)):
     p.col(s, c)
 p.uses.add("archway")                # the tunnel's pipe is rolled OVER (`top`, SPEC.md 141.12.3.7)
 
+CURB = (235, 235, 245)               # a half-unit kerb wall: the rail on a NEAR side (+x, +y), which a guard rail
+                                     # would stand in front of the ball on (occluder records: RAIL.md 11, the size)
 Z0, Z1, ZP, ZS = 2, 4, 8, 6.5        # the station's level; the back of the oval; the roundhouse; the sea wall
 
 # 1. THE STATION: two tracks along the front, a platform and the station house behind them ------------------
 p.floor("T", 12, 31, 18, 33, Z0, "the STATION's two tracks")
 p.floor("P", 13, 30, 18, 31, Z0, "its platform")
 p.wall(15, 29, 18, 30, Z0 + 3.5, col=BRICK, note="the station house")
-p.guard(12, 32, 18, 33, sides=["+y"])
+p.wall(12, 33, 18, 34, Z0 + 0.5, col=CURB, note="the station's front KERB (a guard rail hid the tracks: RAIL.md 11)")
 p.guard(17, 30, 18, 33, sides=["+x"])            # the buffer stop
 p.guard(13, 30, 15, 31, sides=["-y"])            # the platform's back, beside the station house
 p.start = (14, 31)                    # the platform's west end: the train leaves westward (the prototype's (16, 31) was 2 s more)
@@ -236,7 +238,6 @@ p.guard(31, 10, 33, 11, sides=["-y"])
 # rubber does from rest: MEASURED, RAIL.md 3.  Railway spikes are steel's: SPEC.md 141.38, steel never dies on a
 # spike's tip)
 p.floor("T", 33, 12, 35, 28, Z1, "the EXPRESS straight")
-CURB = (235, 235, 245)
 p.wall(35, 12, 36, 28, Z1 + 0.5, col=CURB, note="the express's outer KERB, half a unit: a guard rail here stood in "
        "front of the outer lane's pads and hid a third of each (RAIL.md 11)")
 p.guard(33, 13, 34, 25, sides=["-x"])
@@ -260,7 +261,7 @@ for x in (31, 30, 29, 28):
 p.guard(28, 26, 32, 27, sides=["-y"])
 p.wall(28, 28, 36, 29, Z1 + 0.5, col=CURB, note="the run-up's outer kerb, round the corner (as the express's)")
 p.ramp("R", "x", 24, 26, 28, 28, ZP, Z1, "THE INCLINE: 1 a tile, four tiles")
-p.guard(24, 26, 28, 28, sides=["-y", "+y"])
+p.guard(24, 26, 28, 28, sides=["-y"])          # the near (+y) side open: its rail cost 38 records
 
 # 6. THE ROUNDHOUSE: a landing, the flag, the 3 x 3 turning bridge and its three stubs ----------------------
 p.floor("R", 22, 25, 24, 28, ZP, "the landing")
@@ -281,7 +282,7 @@ p.life(15, 25)
 # 7. THE MOUNTAIN LINE (exit 0): a girder bridge to the tunnel's roof, then the rack climb ------------------
 p.floor("P", 19, 12, 20, 24, ZP, "the Mountain line's girder bridge")
 p.float(19, 12, 20, 24, thick=1)
-p.guard(19, 12, 20, 24, sides=["-x", "+x"])
+p.guard(19, 12, 20, 24, sides=["-x"])          # one rail, on the far side: the near one cost 68 records
 p.floor("M", 19, 10, 20, 11, ZP, "over the tunnel: the notch")
 p.flag(19, 10, name="flag 3: the mountain's foot")
 p.floor("M", 19, 9, 21, 10, ZP, "the foot")
@@ -301,10 +302,8 @@ p.guard(11, 4, 12, 6, sides=["-x"])
 p.guard(11, 4, 16, 5, sides=["-y"])
 p.goal(11, 4, 13, 6, ZP + 3, exit=0)
 p.exit("EXIT 0: the summit halt")
-for x, z in ((10, 13), (11, 14.5), (12, 13.5), (13, 15), (14, 16.5), (15, 18), (16, 17), (17, 15)):
-    p.wall(x, 0, x + 1, 1, z, col=ROCK, note="the peaks" if x == 10 else "")
-for x, z in ((14, 14), (15, 16), (16, 15), (17, 13)):
-    p.wall(x, 1, x + 1, 3, z, col=ROCK)
+# (the PEAKS that stood behind the summit, twelve rock walls up to Z 18, were taken out at refine: they set the
+# picture's top 3 block rows higher and cost 1,478 bytes of the binding 8-byte form - RAIL.md 11; the art can paint them back)
 p.wall(19, 1, 21, 3, ZP + 4, col=ROCK, note="the east crag")
 p.wall(20, 0, 21, 1, ZP + 5.5, col=ROCK)
 
@@ -312,9 +311,9 @@ p.wall(20, 0, 21, 1, ZP + 5.5, col=ROCK)
 p.floor("C", 19, 27, 20, 28, ZP, "the Coast line's road")
 p.flag(19, 27, name="flag 4: the coast")
 p.ramp("C", "y", 19, 28, 20, 31, ZP, ZS, "down to the sea wall")
-p.guard(19, 27, 20, 31, sides=["-x", "+x"])
+p.guard(19, 27, 20, 31, sides=["-x"])          # the near (+x) side open: its rail cost 35 occluder records
 p.floor("C", 19, 31, 32, 33, ZS, "the SEA WALL")
-p.guard(19, 32, 32, 33, sides=["+y"])
+p.wall(19, 33, 32, 34, ZS + 0.5, col=CURB, note="the sea wall's front KERB")
 p.guard(19, 31, 20, 33, sides=["-x"])
 WAVE = 27                            # steps between one row rising and the next: the wave runs ALONG the wall at about a
 for i, x in enumerate((21, 23, 25, 27, 29)):       # rolling ball's pace (2 tiles in 27 steps), so a ball that follows
@@ -389,23 +388,22 @@ def noocclude(p, keep=()):
 ZONE_OUT = 4
 # the cells the compile reports a `noocclude` does nothing at (SPEC.md 141.53.1's note), read off the compile
 # (c.nooc_idle) and left out so no statement is stale
-NOOC_IDLE = {(7, 0), (7, 1), (7, 2), (7, 3), (7, 4), (7, 5), (7, 6), (7, 17), (7, 18), (7, 19), (7, 20), (8, 0), (8,
-             1), (8, 2), (8, 3), (8, 4), (8, 5), (8, 6), (8, 7), (8, 8), (8, 9), (9, 0), (9, 1), (10, 0), (10, 1),
-             (11, 0), (11, 1), (12, 0), (12, 1), (12, 2), (13, 0), (13, 1), (13, 2), (14, 0), (14, 1), (14, 2), (14,
-             33), (14, 34), (15, 0), (15, 1), (15, 2), (15, 19), (15, 33), (15, 34), (16, 0), (16, 1), (16, 2), (16,
-             19), (16, 33), (16, 34), (17, 0), (17, 1), (17, 32), (17, 33), (17, 34), (18, 0), (18, 1), (18, 2), (18,
-             3), (18, 4), (18, 5), (18, 33), (18, 34), (19, 0), (19, 1), (19, 2), (19, 3), (19, 33), (19, 34), (20,
-             0), (20, 1), (20, 2), (20, 32), (20, 33), (20, 34), (21, 0), (21, 1), (21, 2), (21, 3), (21, 4), (21, 5),
-             (21, 32), (21, 33), (21, 34), (22, 0), (22, 1), (22, 2), (22, 3), (22, 4), (22, 5), (22, 6), (22, 7),
-             (22, 32), (22, 33), (22, 34), (23, 0), (23, 1), (23, 2), (23, 3), (23, 4), (23, 5), (23, 6), (23, 7),
-             (23, 32), (23, 33), (23, 34), (24, 7), (24, 33), (24, 34), (25, 7), (25, 21), (25, 33), (25, 34), (26,
-             7), (26, 21), (26, 22), (26, 33), (26, 34), (27, 7), (27, 22), (27, 33), (27, 34), (28, 7), (28, 33),
-             (28, 34), (29, 7), (29, 21), (29, 33), (29, 34), (30, 7), (30, 8), (31, 8), (32, 8), (33, 8), (36, 17),
-             (36, 18), (36, 19), (36, 20), (36, 21), (36, 22), (37, 17), (37, 18), (37, 19), (37, 20), (37, 21), (37,
-             22), (37, 23), (38, 17), (38, 18), (38, 19), (38, 20), (38, 21), (38, 22), (38, 23), (38, 24), (38, 25),
-             (39, 25), (39, 32), (39, 33), (39, 34), (40, 25), (40, 26), (40, 27), (40, 31), (40, 32), (40, 33), (40,
-             34), (41, 25), (41, 26), (41, 27), (41, 28), (41, 29), (41, 30), (41, 31), (41, 32), (41, 33), (41, 34),
-             (42, 25), (42, 26), (42, 27), (42, 28), (42, 29), (42, 30), (42, 31), (42, 32), (42, 33), (42, 34)}
+NOOC_IDLE = {(7, 17), (7, 18), (7, 19), (7, 20), (8, 4), (8, 5), (8, 6), (8, 7), (8, 8), (8, 9), (9, 4), (10, 4), (14,
+             33), (14, 34), (14, 35), (15, 19), (15, 33), (15, 34), (15, 35), (16, 1), (16, 2), (16, 3), (16, 4), (16,
+             19), (16, 33), (16, 34), (16, 35), (17, 0), (17, 1), (17, 33), (17, 34), (17, 35), (18, 0), (18, 1), (18,
+             2), (18, 3), (18, 4), (18, 5), (18, 33), (18, 34), (18, 35), (19, 0), (19, 1), (19, 2), (19, 3), (19,
+             33), (19, 34), (19, 35), (20, 0), (20, 1), (20, 2), (20, 33), (20, 34), (20, 35), (21, 0), (21, 1), (21,
+             2), (21, 3), (21, 4), (21, 5), (21, 33), (21, 34), (21, 35), (22, 0), (22, 1), (22, 2), (22, 3), (22, 4),
+             (22, 5), (22, 6), (22, 7), (22, 33), (22, 34), (22, 35), (23, 0), (23, 1), (23, 2), (23, 3), (23, 4),
+             (23, 5), (23, 6), (23, 7), (23, 33), (23, 34), (23, 35), (24, 7), (24, 33), (24, 34), (24, 35), (25, 7),
+             (25, 21), (25, 33), (25, 34), (25, 35), (26, 7), (26, 21), (26, 22), (26, 33), (26, 34), (26, 35), (27,
+             7), (27, 22), (27, 33), (27, 34), (27, 35), (28, 7), (28, 33), (28, 34), (28, 35), (29, 7), (29, 21),
+             (29, 33), (29, 34), (29, 35), (30, 7), (30, 8), (31, 8), (32, 8), (33, 8), (36, 17), (36, 18), (36, 19),
+             (36, 20), (36, 21), (36, 22), (37, 17), (37, 18), (37, 19), (37, 20), (37, 21), (37, 22), (37, 23), (38,
+             17), (38, 18), (38, 19), (38, 20), (38, 21), (38, 22), (38, 23), (38, 24), (38, 25), (39, 25), (39, 32),
+             (39, 33), (39, 34), (40, 25), (40, 26), (40, 27), (40, 31), (40, 32), (40, 33), (40, 34), (41, 25), (41,
+             26), (41, 27), (41, 28), (41, 29), (41, 30), (41, 31), (41, 32), (41, 33), (41, 34), (42, 25), (42, 26),
+             (42, 27), (42, 28), (42, 29), (42, 30), (42, 31), (42, 32), (42, 33), (42, 34)}
 if os.environ.get("RAIL_NOIDLE"):          # (re-reading the idle cells: every statement written)
     NOOC_IDLE = set()
 KEEP_AIR = set()
