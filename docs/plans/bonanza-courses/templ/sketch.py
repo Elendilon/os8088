@@ -6,7 +6,8 @@ it ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto the pr
     python3 sketch.py --bbc [OUT] [--force]     the engine course (apps/bonanza/courses/templ.bbc)
 
 ONE POOL, crossed OVER as rubber and UNDER as steel.  The altar is a drawbridge away from the start, and the bridge
-is up: its plate is in the drained undercroft that only the pool's bed leads to.  REFINED from the prototype
+is up: its plate is in the drained undercroft that only the pool's bed leads to, and the steel that sinks to the
+bed is the island shrine's relic, which only the water reaches.  REFINED from the prototype
 (protos/templ.png, the script that drew it is this one's history): every number here is the course as it passes
 the course guide (TEMPL.md 10 - 13).
 """
@@ -21,11 +22,13 @@ from protokit import Proto                 # noqa: E402
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 MARGIN, ORIGIN, WIDTH = 7, None, None
 HEAD = """
-# THE SUNKEN TEMPLE (TEMPL; docs/plans/bonanza-courses/TEMPL.md): one pool, crossed twice.  Rubber SWIMS it for the
-# ring key on the island shrine; steel SINKS through it, rolls its bed out of the arch to the undercroft and presses
-# the plate that lowers the drawbridge; rubber again, up the lift and the temple's flights, over the bridge to the
-# altar.  REFINED to the course guide.  Written by docs/plans/bonanza-courses/templ/sketch.py --bbc --force; in no
-# build (no BZ_COURSES entry, no pathway pad).
+# THE SUNKEN TEMPLE (TEMPL; docs/plans/bonanza-courses/TEMPL.md): one pool, crossed twice.  The altar is a
+# drawbridge away from the start and the bridge is up.  Rubber goes down the temple's flights and OVER the pool -
+# down the weir's lip in the spout's current, or a swim - to the island shrine, whose relic is a STEEL pad; steel
+# goes back UNDER the same water, out of the arches at its bed, along the lodestone causeway to the PLATE that
+# lowers the drawbridge, over the spikes and up the lift, rubber again; up the flights, over the bridge it lowered,
+# the timed bridge, the sun disc, and a Hop up to the altar's bowl.  REFINED to the course guide.  Written by
+# docs/plans/bonanza-courses/templ/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pathway pad).
 course TEMPL "The Sunken Temple"
 guide                     # a REAL course: held to the course guide's checkable rules
 width %d
@@ -84,19 +87,19 @@ for s, c in (("T", STONE), ("S", (225, 215, 185)), ("G", (215, 205, 175)), ("K",
     p.col(s, c)
 
 ZB, ZW, ZT, ZM, ZH = 0, 5, 7, 9, 11      # the bed and the undercroft; the water; the terrace; the temple's tiers
-PX0, PY0, PX1, PY1 = 22, 24, 28, 33      # THE POOL: 6 x 9
+PX0, PY0, PX1, PY1 = 22, 24, 28, 31      # THE POOL: 6 x 7
 
 # 1. THE TEMPLE: two flights down to the terrace, a colonnade behind ----------------------------------------
-p.floor("T", 23, 10, 28, 13, ZH, "the temple's top tier: the start, and the drawbridge's head")
-p.start = (25, 10)
+p.floor("T", 23, 12, 28, 15, ZH, "the temple's top tier: the start, the altar in sight across the drawbridge")
+p.start = (25, 12)
 for x, h in ((23, 5), (25, 7), (27, 5)):
-    p.wall(x, 9, x + 1, 10, ZH + h, col=STONE, note="the colonnade")
-p.floor("T", 23, 13, 24, 14, ZH - 1)
-p.floor("T", 27, 13, 28, 14, ZH - 1)
-p.ramp("S", "y", 24, 13, 27, 15, ZH, ZM, "the upper flight, 3 wide")
-p.floor("T", 22, 14, 24, 18, ZM, "the middle tier")
-p.floor("T", 27, 14, 29, 18, ZM)
-p.floor("T", 24, 15, 27, 18, ZM)
+    p.wall(x, 11, x + 1, 12, ZH + h, col=STONE, note="the colonnade")
+p.floor("T", 23, 15, 24, 16, ZH - 1)
+p.floor("T", 27, 15, 28, 16, ZH - 1)
+p.ramp("S", "y", 24, 15, 27, 17, ZH, ZM, "the upper flight, 3 wide")
+p.floor("T", 22, 16, 24, 18, ZM, "the middle tier: a landing one row deep between the flights")
+p.floor("T", 27, 16, 29, 18, ZM)
+p.floor("T", 24, 17, 27, 18, ZM)
 p.floor("T", 22, 18, 24, 19, ZM - 1)
 p.floor("T", 27, 18, 29, 19, ZM - 1)
 p.ramp("S", "y", 24, 18, 27, 20, ZM, ZT, "the lower flight")
@@ -109,9 +112,10 @@ p.guard(29, 19, 30, 23, sides=["+x"])
 p.ramp("S", "y", 22, 22, 24, 24, ZT, ZW, "the ghat: down into the pool")
 
 # 2. THE POOL -------------------------------------------------------------------------------------------------
-URNS = [(23, 26), (25, 29), (23, 30)]                    # the lily urns' piers
-SPOUT = (27, 28)                                         # the spout's pier, in the glass wall
-RIPPLE = {(23, 25), (24, 31)}
+URNS = [(24, 25), (25, 28)]                              # the lily urns' piers
+SPOUT = (27, 26)                                         # the spout's pier, in the glass wall
+RIPPLE = {(23, 25), (24, 29)}
+SY = PY1 - 3                                             # the shrine's back row (it is 3 rows, to the pool's front)
 
 
 def pool(dry):
@@ -140,17 +144,18 @@ for ux, uy in URNS:
     p.bumper(ux, uy)
 # the SPOUT: a blower on a pier in the glass wall, and the weir it blows toward
 p.floor("K", SPOUT[0], SPOUT[1], SPOUT[0] + 1, SPOUT[1] + 1, ZW)
-p.blower(SPOUT[0], SPOUT[1], "-x", (21, 27, 26, 29), 3, flag=True)   # MEASURED: TEMPL.md 3
-p.floor("M", 21, 24, 22, 30, ZW, "the WEIR: the pool's open lip")
+p.blower(SPOUT[0], SPOUT[1], "-x", (21, SY - 3, 26, SY - 1), 3, flag=True)   # MEASURED: TEMPL.md 3
+p.floor("M", 21, 22, 22, SY, ZW, "the WEIR: the pool's open lip, from the ghat's side to the shrine")
 # the SHRINE: an island the pool alone reaches
-p.floor("K", 20, 30, 22, 33, ZW, "the island SHRINE: its landing")
-p.floor("K", 17, 30, 20, 33, ZW + 0.5, "...and its dais: a half step up (rolled)")
-p.guard(17, 32, 22, 33, sides=["+y"])
-p.wall(16, 30, 17, 31, ZW + 6, col=GOLD, note="the shrine's obelisks")
-p.wall(16, 32, 17, 33, ZW + 6, col=GOLD)
-p.pad("steel", 18, 31)             # the shrine's relic: a steel ball on its dais
+p.floor("K", 20, SY, 22, PY1, ZW, "the island SHRINE: its landing")
+p.floor("K", 17, SY, 20, PY1, ZW + 0.5, "...and its dais: a half step up (rolled)")
+p.guard(17, PY1 - 1, 22, PY1, sides=["+y"])
+p.wall(16, SY, 17, SY + 1, ZW + 6, col=GOLD, note="the shrine's obelisks")
+p.wall(16, SY + 2, 17, SY + 3, ZW + 6, col=GOLD)
+p.wall(16, SY + 1, 17, SY + 2, ZW + 2, col=STONE, note="the shrine's altar stone, between them: its back is shut")
+p.pad("steel", 19, SY + 1)         # the shrine's relic: a steel ball at the head of its dais
 # the pool's glass front on its kerb; the ARCH
-ARCH = (22, 32)                     # two arches side by side: the way out is 2 wide (BAY's lesson: a steel ball
+ARCH = (22, PY1 - 1)                # two arches side by side: the way out is 2 wide (BAY's lesson: a steel ball
 for x in range(PX0, PX1 + 1):       # under water holding a diagonal jams in a 1-wide arch)
     if x not in (ARCH[0], ARCH[0] + 1):
         p.wall(x, PY1, x + 1, PY1 + 1, ZB + 0.5, col=STONE)
@@ -161,64 +166,67 @@ p.guard(PX1 - 1, PY0, PX1, PY1, sides=["+x"])
 p.guard(ARCH[0] + 2, PY1 - 1, PX1, PY1, sides=["+y"])   # (not over the arches: a rail there shuts them)
 
 # 3. THE UNDERCROFT: the drained court under the glass, all of it in view ---------------------------------------
+UY = PY1 + 1                        # the court's back row; the causeway is its middle row
 p.floor("U", ARCH[0], PY1, ARCH[0] + 2, PY1 + 1, ZB, "out of the arches")
-p.floor("U", 21, 34, 24, 37, ZB, "the UNDERCROFT: the arch's court")
-p.flag(22, 35, ball="steel", name="flag 2 (steel): the undercroft")
-p.floor("U", 24, 35, 29, 36, ZB, "the LODESTONE CAUSEWAY, 1 wide, 5 long")
-p.floor("U", 26, 36, 27, 37, ZB, "the spur: the hourglass, under the lodestones")
-p.floor("U", 25, 38, 28, 39, ZB, "the lodestones' pier")
+p.floor("U", 21, UY, 24, UY + 3, ZB, "the UNDERCROFT: the arch's court")
+p.flag(22, UY + 1, ball="steel", name="flag 2 (steel): the undercroft")
+p.floor("U", 24, UY + 1, 29, UY + 2, ZB, "the LODESTONE CAUSEWAY, 1 wide, 5 long")
+p.floor("U", 26, UY + 2, 27, UY + 3, ZB, "the spur: the hourglass, under the lodestones")
+p.floor("U", 25, UY + 4, 28, UY + 5, ZB, "the lodestones' pier")
 for x in (25, 26, 27):
-    p.magnet(x, 38, "-y", rng=3, strength=8)    # MEASURED: TEMPL.md 3
-p.plate(28, 35, "plus")
+    p.magnet(x, UY + 4, "-y", rng=3, strength=8)    # MEASURED: TEMPL.md 3
+p.plate(28, UY + 1, "plus")
 p._use("pickups")
-p.raw("prop hourglass 26 36")       # (the kit's pickup() trips on its own glyph: laid raw)
-p.floor("U", 29, 34, 32, 37, ZB, "the corner court")
-p.cut(31, 36, "down")
-p.cut(21, 36, "left")
-p.floor("U", 29, 24, 32, 34, ZB, "the east arm, up to the lift")
-p.spikes(29, 26, 32, 31)
-p.raw("prop platform 30 23 %d period 256 dwell 16" % (ZT - ZB))
+p.raw("prop hourglass 26 %d" % (UY + 2))   # (the kit's pickup() trips on its own glyph: laid raw)
+p.floor("U", 29, UY, 32, UY + 3, ZB, "the corner court")
+p.cut(31, UY + 2, "down")
+p.cut(21, UY + 2, "left")
+p.floor("U", 29, 24, 32, UY, ZB, "the east arm, up to the lift")
+p.spikes(29, 25, 32, 30)
+p.raw("prop platform 30 23 %d period 256 dwell 16 seed 196" % (ZT - ZB))   # MEASURED: seeds 192 - 198 meet the
+#                                                                route demo at the foot with the slab coming down (TEMPL.md 3)
 p.g("lift", at=(30, 23), rise=ZT - ZB, z=ZB)
 p.pad("rubber", 29, 23)
 p.wall(30, 22, 31, 23, ZT + 3, col=STONE, note="the lift's tower: a ball that rolls on across the slab stops on it")
 
-# 4. THE BRIDGES and the SANCTUM: afloat, off the top tier's west end ------------------------------------------
-ZA = ZH + 1
-p.floor("B", 19, 11, 23, 13, ZH)
-p.bridge(19, 11, 23, 13, ch="plus")
-p.floor("G", 17, 11, 19, 13, ZH, "the pier")
-p.float(17, 11, 19, 13, thick=2)
-p.wall(18, 11, 19, 12, ZH + 3, col=GOLD, note="the pier's lantern", thick=5)
-p.flag(18, 12, name="flag 3: the pier")
-p.floor("B", 13, 11, 17, 13, ZH)
-p.bridge(13, 11, 17, 13, period=256, on=160)   # MEASURED: TEMPL.md 3
-p.floor("A", 11, 11, 13, 14, ZH, "the sanctum's apron")
-p.guard(11, 11, 13, 12, sides=["-y"])
-p.floor("A", 8, 11, 11, 14, ZH, "the SUN DISC")
-p.turntable(8, 11, 3, "oo./.o./.oo")
-p.floor("A", 9, 9, 10, 11, ZH, "the ray: level with the disc")
-p.guard(9, 9, 10, 11, sides=["-x", "+x"])
-p.floor("A", 7, 4, 12, 9, ZA, "the ALTAR: a 1-unit Hop up off the ray")
-p.octa(7, 4, 12, 9)
-p.cup(9, 6)
+# 4. THE BRIDGES and the SANCTUM: afloat at the terrace's level, off its west end ----------------------------------
+ZA = ZT + 1
+p.floor("B", 19, 19, 22, 21, ZT)
+p.bridge(19, 19, 22, 21, ch="plus")
+p.floor("G", 17, 19, 19, 21, ZT, "the pier")
+p.float(17, 19, 19, 21, thick=2)
+p.wall(18, 19, 19, 20, ZT + 3, col=GOLD, note="the pier's lantern", thick=5)
+p.flag(18, 20, name="flag 3: the pier")
+p.floor("B", 14, 19, 17, 21, ZT)
+p.bridge(14, 19, 17, 21, period=256, on=160)   # MEASURED: TEMPL.md 3
+p.floor("A", 12, 19, 14, 22, ZT, "the sanctum's apron")
+p.guard(12, 19, 14, 20, sides=["-y"])
+p.floor("A", 9, 19, 12, 22, ZT, "the SUN DISC")
+p.turntable(9, 19, 3, "oo./.o./.oo", seed=96)   # MEASURED: the route demo meets it turned (TEMPL.md 3)
+p.floor("A", 10, 17, 11, 19, ZT, "the ray: level with the disc")
+p.guard(10, 17, 11, 19, sides=["-x", "+x"])
+p.floor("A", 8, 12, 13, 17, ZA, "the ALTAR: a 1-unit Hop up off the ray")
+p.octa(8, 12, 13, 17)
+p.cup(10, 14)
 p.exit("EXIT: the altar's bowl")
-p.float(7, 4, 12, 9, thick=2)
-p.float(9, 9, 10, 11, thick=1)
-p.float(8, 11, 13, 14, thick=2)
-p.wall(8, 3, 9, 4, ZA + 4, col=GOLD, note="the altar's obelisks", thick=6)
-p.wall(10, 3, 11, 4, ZA + 4, col=GOLD, thick=6)
+p.float(8, 12, 13, 17, thick=2)
+p.float(10, 17, 11, 19, thick=1)
+p.float(9, 19, 14, 22, thick=2)
+p.wall(9, 11, 10, 12, ZA + 4, col=GOLD, note="the altar's obelisks", thick=6)
+p.wall(11, 11, 12, 12, ZA + 4, col=GOLD, thick=6)
 
-p.clock(28, 10, ZH, "temple", own_tile=True)
-p.clock(20, 34, ZB, "pool", own_tile=True)
-p.clock(7, 5, ZA, "altar")
+p.clock(28, 12, ZH, "temple", own_tile=True)
+p.clock(20, UY, ZB, "pool", own_tile=True)
+p.clock(8, 13, ZA, "altar")
 
-p.route = [(25.5, 10.5), (25.5, 13), (25.5, 15), (25.5, 18), (25.5, 20), (23, 21.5), (22.5, 23.2), (22.5, 24.5),
-           (21.5, 24.5), (21.5, 27), (21.5, 29.5), (20.5, 31.5), (18.5, 31.5),               # the weir's lip, the shrine
-           (20.5, 31.5), (21.5, 31.5), (22.5, 31.5), (22.5, 32.5),                          # the dive
-           (22.5, 33.5), (22.8, 35.5), (28.5, 35.5), (30.2, 35.2), (30.5, 31.5), (30.5, 26), (30.5, 24.5),
-           (30.5, 23.5), (29.5, 23.5), (28, 21.5), (25.5, 20), (25.5, 18), (25.5, 15),
-           (25.5, 13), (23, 12), (19, 12), (18.5, 12.5), (17, 12), (13, 12), (11.5, 12.5), (9.5, 12.5), (9.5, 11),
-           (9.5, 9), (9.5, 6.5)]
+p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (22.5, 22.5), (21.5, 23.5),
+           (21.5, 25.5), (21.5, SY - 0.5), (20.5, SY + 1.5), (18.5, SY + 1.5),        # the weir's lip, the shrine
+           (20.5, SY + 1.5),         # the dive: no way in the water (a way is a PICTURE point on the water's top,
+           #                           which a steel ball on the bed never is: the search finds the sink and the arch)
+           (22.5, PY1 + 0.5), (22.5, UY + 1.5), (23.5, UY + 1.5), (28.5, UY + 1.5), (30.2, UY + 1.2),
+           (30.5, 29.5), (30.5, 25), (30.5, 24.5),
+           (30.5, 23.5), (29.5, 23.5), (28, 21.5), (25, 20.5), (22.5, 20), (20, 20), (18, 20.5), (15, 20),
+           (13, 20.5), (10.5, 20.5), (10.5, 19), (10.5, 17), (10.5, 14.5)]
 
 p.label(30.5, 23.5, ZB + 3, "LIFT", (255, 120, 255))
 p.label(28.3, 37.6, ZB, "PLATE +", (255, 255, 255))
