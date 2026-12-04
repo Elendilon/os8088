@@ -275,32 +275,37 @@ def m_ramp(L):
 
 
 def m_gap(L):
-    """the JACKPOT: from rest on the band below the gap, at each phase of the drop targets: the arrows up and a
-    Hop (with and without its "and again") pressed when the ball's centre crosses screen line T, for each T"""
+    """the JACKPOT: (1) the drop targets: from rest on the band below the gap, at each phase of the targets, the
+    arrows up into the NOTCH (the gap in the lip, a whole cell at the band's height); (2) the step: from rest in
+    the notch, the arrows up and a Hop (with and without its "and again") pressed after a delay"""
     c = L.c
     per = L.spikes[0]["smask"] + 1
+    notch = C(0, 14)
     for mat in (STEEL, RUBBER):
         for start in (18, 22):
-            for again in (0, 1):
-                line = []
-                for trig in (19.5, 19.0, 18.5, 18.0, 17.5, 17.0, 16.5):
-                    ok, pop = [], 0
-                    for d in range(0, per, 4):
-                        p = ball(c, *C(0, start), mat=mat, n=d)
-                        st = {"t": None}
-
-                        def hop(p, i, st=st, trig=trig):
-                            if st["t"] is None and (p.gx + p.gy) / 4096.0 - SO <= trig + 1:
-                                st["t"] = i
-                            t = st["t"]
-                            return t is not None and (i - t < 2 or (again and 10 <= i - t < 30 and p.air))
-                        r, i = follow(L, p, [C(0, 16), C(0, 12), C(0, 10)], 400, hop=hop)
-                        if r == "GOAL":
-                            ok.append(d)
-                        pop += r == "FELL"
-                    line.append("T %.1f: %d (%s) popped %d" % (trig, len(ok), spans(ok, per), pop))
-                print("THE GAP, %s from rest at (0, %d), a Hop%s, %d phases of %d: %s" % (
-                    MATN[mat], start, " and again" if again else "", per // 4, per, "; ".join(line)))
+            ok, pop = [], 0
+            for d in range(0, per, 2):
+                p = ball(c, *C(0, start), mat=mat, n=d)
+                r, i = follow(L, p, [C(0, 16), notch], 400, stop=lambda p: cell(p) == notch and not p.air)
+                if r == "stop":
+                    ok.append(d)
+                pop += r == "FELL"
+            print("THE DROP TARGETS, %s from rest at (0, %d), the arrows up into the notch, %d phases of %d: in it "
+                  "from %d (%s), popped %d" % (MATN[mat], start, per // 2, per, len(ok), spans(ok, per), pop))
+    for mat in (STEEL, RUBBER):
+        for again in (0, 1):
+            line = []
+            for wait in (0, 4, 8, 16):
+                ok = 0
+                for d in range(0, per, 8):
+                    p = ball(c, *notch, mat=mat, n=d)
+                    r, i = follow(L, p, [C(0, 12), C(0, 10)], 300,
+                                  hop=lambda p, i: wait <= i < wait + 2 or (again and wait + 10 <= i < wait + 30
+                                                                            and p.air))
+                    ok += r == "GOAL"
+                line.append("Hop at step %d: %d of %d" % (wait, ok, per // 8))
+            print("THE STEP, %s from rest in the notch, the arrows up and a Hop%s: %s" % (
+                MATN[mat], " and again" if again else "", "; ".join(line)))
 
 def m_lock(L):
     """the LOCK: each ball onto the lock's pad; how long it is in the tube, where it comes out, as what"""

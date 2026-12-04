@@ -203,11 +203,15 @@ p.box("wall", "G", 1, 9, 13, 15, ZG + 0.5)
 # 2. THE PLAYFIELD, in tiers -------------------------------------------------------------------------------
 p.box("floor", "F", -3, 11, 15, 21, ZB, note="the ARCH band, across the head")
 p.box("floor", "F", -5, -3, 19, 21, ZB)
+p.tile("floor", "F", 0, 14, ZB)          # the GAP in the lip, a whole notch at the band's height (the planner
+#                                          stands the ball on the cell before the drop targets: never a split one)
 p.box("wall", "F", -7, -3, 15, 19, ZL + 1, note="the lock's wall")
 p.box("wall", "F", -7, -5, 19, 23, ZL + 1)
 p.box("floor", "R", -11, -7, 15, 21, ZL, note="the LOCK's landing, the ramp's top")
 for a0 in (-5, -1, 3):
-    p.box("floor", "F", a0, a0 + 2, 21, S2, ZT, note="a top lane")
+    p.box("floor", "F", a0, a0 + 2, 22, S2, ZT, note="a top lane")
+    p.box("floor", "F", a0, a0 + 2, 21, 22, ramp=(21, 22, ZB, ZT))    # its mouth: a slope, not a drop (the ball
+    #                                       stays on the ground as it turns in off the band: G3, a pan mid-flight)
 for a0 in (-3, 1, 5):
     p.box("wall", "F", a0, a0 + 2, 21, S2, ZT + 1, note="a lane divider")
 p.box("wall", "F", -7, -5, 23, S2, ZL + 1)

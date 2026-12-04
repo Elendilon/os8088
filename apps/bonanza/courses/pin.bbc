@@ -28,12 +28,16 @@ wall  box -5 -1 33 35  flat 8   # the gallery's lip (a kerb): open only before t
 wall  box 1 9 33 35  flat 8
 floor box -3 11 35 41  flat 6.5   # the ARCH band, across the head
 floor box -5 -3 39 41  flat 6.5
+floor tile 17 17  flat 6.5
 wall  box -7 -3 35 39  flat 7.5   # the lock's wall
 wall  box -7 -5 39 43  flat 7.5
 floor box -11 -7 35 41  flat 6.5   # the LOCK's landing, the ramp's top
-floor box -5 -3 41 47  flat 6   # a top lane
-floor box -1 1 41 47  flat 6   # a top lane
-floor box 3 5 41 47  flat 6   # a top lane
+floor box -5 -3 42 47  flat 6   # a top lane
+floor box -5 -3 41 42  ramp s 41 42 6.5 6
+floor box -1 1 42 47  flat 6   # a top lane
+floor box -1 1 41 42  ramp s 41 42 6.5 6
+floor box 3 5 42 47  flat 6   # a top lane
+floor box 3 5 41 42  ramp s 41 42 6.5 6
 wall  box -3 -1 41 47  flat 7   # a lane divider
 wall  box 1 3 41 47  flat 7   # a lane divider
 wall  box 5 7 41 47  flat 7   # a lane divider
