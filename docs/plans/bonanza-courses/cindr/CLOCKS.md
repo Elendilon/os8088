@@ -1,5 +1,17 @@
 # MOUNT CINDER: clock options (2026-12-04, for the owner to pick)
 
+**INSTALLED (2026-12-04, the clock integration pass, second round).** `cone0` - `cone2` are in `tools/bbcourse.py`
+(`_clock_cone`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+and top compared, 2 and 3 digits at three heights), and `cindr.bbc` names them (`sketch.py --bbc --force`; only the
+three `clock` lines moved). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 54,451 bytes in RAM with the
+song; the 8-byte form 60,042 + the song's 1,355 stored = **61,397, 3,627 under 65,024** (the stock crystal's
+61,069); 930 blocks, 139 masks, 1,820 records; LZ4 17,854 with the song (+361 on the crystal's; 971 under the
+90 s class's 18,825), exactly ART.md's "pick installed" row; `--strict` clean. `--guide` with the regenerated route
+demo and the STONE run passes on both cards; the SLOW run is still refused on the CGA's G3 (8 columns panned on
+the second thermal's ride: the refine's known red, CINDR.md section 10, which also has its CGA G12 at 15.3 s).
+Visibility: 0 hidden stretches over 0.5 s on the route, the route demo, STONE and SLOW; 2 of 17 marks below (the
+two foot pads, known). The paragraphs below were written before the install.
+
 **THE PICK: `cone`, a little VOLCANO whose plume grows down the course (`cone0` - `cone2`). NOT YET
 INSTALLED**, for the reason every course of this round gives: a clock's frame is code in `tools/bbcourse.py`
 (`_CLOCK_DRAW`, `CLOCK_STYLES`) and an art step may not change the tool. The frames are

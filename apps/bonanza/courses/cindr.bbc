@@ -282,9 +282,9 @@ checkpoint 27 29 ball rubber   # flag 2
 checkpoint 24 26 ball rubber   # flag 3
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 22 41   # beach
-clock 28 23   # ledge
-clock 42 33   # islet
+clock 22 41 frame cone0   # beach
+clock 28 23 frame cone1   # ledge
+clock 42 33 frame cone2   # islet
 
 # the autopilot's route
 way 25 38
