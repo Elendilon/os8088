@@ -146,14 +146,18 @@ def where(r, p):
 
 
 def m_part(L):
+    """THE BINDING NUMBER (SPEC.md 141.30.4.1, the lead's NOTE-1526): the ONE part's 8-byte identity form WITH the
+    song must stay under 65,024, or the course becomes two parts; the 4-byte part the compile prints is not it"""
     c = B.compile_course(open(L.path).read(), fname=os.path.basename(L.path))
-    forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 141.30.4.1: both forms must fit one part
+    song = bytes(B._music()[1][B.course_song(c)])
+    m = dict(c.model, song=song)
+    bind = B.one_part_len(m, 8)
     sh = c.sstored or [c.stored]
-    print("THE PART: %s, %d bytes in RAM (of 65,024); its 8-byte identity form %d (%d to spare); %d blocks; %d masks "
-          "of 256, %d records; LZ4 %d (the 90 s class 18,825: %d to spare)" % (
-              "ONE part" if not c.sstored else "%d parts" % len(sh), len(c.cga), forms[8], 65024 - forms[8],
-              len(c.blocks), len(c.masks), len(c.records), sum(B.packed_len(x, "lz4") for x in sh),
-              18825 - sum(B.packed_len(x, "lz4") for x in sh)))
+    print("THE PART: %s; with the song (%d bytes): %d in RAM as RECB 4 (the compile's figure), and its 8-byte "
+          "identity form %d - THE BINDING ONE, %d to spare of 65,024; %d blocks; %d masks of 256, %d records (8 "
+          "bytes each there); LZ4 without the song %d" % (
+              "ONE part" if not c.sstored else "%d parts" % len(sh), len(song), B.one_part_len(m, 4), bind,
+              65024 - bind, len(c.blocks), len(c.masks), len(c.records), sum(B.packed_len(x, "lz4") for x in sh)))
 
 
 def m_start(L):
