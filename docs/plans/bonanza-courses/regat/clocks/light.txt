@@ -1,0 +1,5 @@
+light: light0, light1, light2, light3
+blocks 971; occluder masks 127 (of 256), records 1730
+one part, 56483 bytes in RAM (8541 under 65,024)
+on disk: LZ4 15372, LZB 12637
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 5

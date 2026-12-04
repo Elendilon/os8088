@@ -223,7 +223,7 @@ def check(arts, frames=False):
         text = re.sub(r"^clock (\d+) (\d+)", lambda m: "clock %s %s frame %s" % (m.group(1), m.group(2), next(names)),
                       text, flags=re.M)
     c = B.compile_course(text, fname=path)
-    return c, sizes(B, c)
+    return B, c, sizes(B, c)
 
 
 BOXES = (("the lighthouse", 35, 10, 8, 128, 128), ("the floes", 43, 26, 3, 200, 128),
@@ -236,11 +236,18 @@ if __name__ == "__main__":
         print(ln)
     if "--check" in sys.argv or "--png" in sys.argv:
         for fr in (False, True):
-            c, d = check(arts, fr)
+            B, c, d = check(arts, fr)
             print("art.py: %s: part %d (with the song), RECB 8 %d (%d under 65,024), blocks %d, masks %d, records %d,"
                   " LZ4 %d (without the song)" % ("the clock study's pick installed" if fr else "the course as named",
                                                  d["part"], d["one8"], 65024 - d["one8"], d["blocks"], d["masks"],
                                                  d["records"], d["lz4"]))
+            if "--log" in sys.argv:                    # the guide's run checks and the visibility audit, in THIS
+                lg = sys.argv[sys.argv.index("--log") + 1]  # process: the only way to run them on the scratch frames
+                demo = open(lg, "rb").read()
+                print("    " + c.guide_static)
+                for ln in B.guide_run_checks(c, [(os.path.basename(lg), demo)]):
+                    print("    " + ln)
+                print(B.visibility(c, demo=demo)[0][0])
             if "--png" in sys.argv and fr:
                 out = sys.argv[sys.argv.index("--png") + 1]
                 boxes = []
