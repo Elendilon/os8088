@@ -1,0 +1,6 @@
+sawlog: sawlog0, sawlog1, sawlog2
+blocks 702; occluder masks 186 (of 256), records 1080
+one part, 47999 bytes in RAM (17025 under 65,024)
+on disk: LZ4 14059, LZB 11352
+its 8-byte identity form plus the song's 1483: 53362 (11662 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 7

@@ -12,6 +12,14 @@ Distances are in tiles and heights in units (8 px). A number marked MEASURED was
 model (`bbcourse.Physics`, its autopilot and its camera). None was run on an emulator or by a
 player. PREDICTED means arithmetic.*
 
+*The ART step (2026-12-04, section 17): eight pieces of PAINT ([flume/ART.md](flume/ART.md), 0 masks) and a
+clock, a LOG ON A SAWBUCK with the saw sinking through it ([flume/CLOCKS.md](flume/CLOCKS.md)), drawn, priced
+and checked in-process. The course still ships the stock crystal until the lead adds `sawlog0`..`sawlog2` to
+the tool; `flume/sketch.py` then names them by itself. With the art, MEASURED: ONE part 50,851 bytes with the
+song, the binding form 54,722 (10,302 spare), 191 masks, LZ4 16,010 with the song; with the log clocks
+installed in-process 54,930, 186 masks, LZ4 about 16,457. `--guide` and the visibility on the recorded run are
+unchanged, and the route demo is still 34.49 s COMPLETE.*
+
 **The idea.** SPEED. A log flume taken flat out: **braking is the mistake**. The ball starts at the
 top of a timber tower and the whole course is one descent, 25 units down to 4:
 - the first drop and a banked FLUME that slaloms down the screen in four legs;
@@ -36,7 +44,7 @@ at full pace and carries off a lip.
 | target time | `target 90`, `limit 99`, medals 55 / 70 (the prototype's). MEASURED: the route demo takes **34.49 s (1,884 steps, COMPLETE, 0 falls, 1 Hop)** |
 | clocks | 3: the tower, the terrace, the dock |
 | song | `music thunderflume` (section 16) |
-| picture | 832 x 680 px (width 104, origin 560), ONE part of 49,251 bytes in RAM with the song; LZ4 14,543; 191 masks of 256; the binding size 53,122 of 65,024 (11,902 spare) |
+| picture | 832 x 680 px (width 104, origin 560), ONE part of 50,851 bytes in RAM with the song and the art; LZ4 16,010; 191 masks of 256; the binding size 54,722 of 65,024 (10,302 spare). The refine's figures were 49,251, 14,543 and 53,122 |
 | the one new idea | a course where the brake is the enemy: the flume, the trestle and the sluices all ask for pace, and the speed pickup is there for the player who braked |
 
 ![the course as built: the engine's own picture and the route demo](flume/map.png)
@@ -215,15 +223,16 @@ on a surface already laid is the cheapest decoration; a new raised sprite costs 
 
 | check | result |
 |---|---|
-| `bbcourse.py --strict`, the course alone | PASS: ONE part, 49,251 bytes, no warnings; 191 masks of 256; LZ4 14,543 (budget 18,825) |
-| the binding size, `one_part_len(model, 8)` + the song | 51,639 + 1,483 = **53,122** of 65,024: **11,902 spare** (2,500 asked) |
+| `bbcourse.py --strict`, the course alone | PASS: ONE part, **50,851** bytes with the art (49,251 before it), no warnings; 191 masks of 256; LZ4 **16,010** (14,543 before; budget 18,825). With the log clocks installed in-process: 186 masks, LZ4 about 16,457 |
+| the binding size, `one_part_len(model, 8)` + the song | with the art 53,239 + 1,483 = **54,722** of 65,024: **10,302 spare** (2,500 asked; the refine's 53,122). With the log clocks 54,930 (10,094 spare) |
 | NO TRAP and the finish rules | PASS (in the strict compile) |
-| `--guide --log` (G1, G3, G9, G10, G11, G12) | PASS, rc 0: CGA 34.3 s, 4 flights, 0 panned, no clock touched, longest without a clock 13.4 s; Hercules 34.3 s, 0 panned, 14.4 s; G9 the start sees clock 0; G10 3 clocks, no two in a window |
+| `--guide --log` (G1, G3, G9, G10, G11, G12) | PASS, rc 0, before and after the art (and with the log clocks in-process): CGA 34.3 s, 4 flights, 0 panned, no clock touched, longest without a clock 13.4 s; Hercules 34.3 s, 0 panned, 14.4 s; G9 the start sees clock 0; G10 3 clocks, no two in a window |
 | the route demo | COMPLETE: 1,884 steps, **34.49 s**, 0 falls, 1 Hop; the autopilot reaches the one exit |
-| visibility on the recorded run (`B.visibility`) | PASS: 0 of 10 marks BELOW, 0 hidden stretches over 0.5 s (strict compile and `measure.py --vis`) |
+| visibility on the recorded run (`B.visibility`) | PASS: 0 of 10 marks BELOW, 0 hidden stretches over 0.5 s (strict compile and `measure.py --vis`; after the art `art.py --check --log`, the same with the log clocks) |
 | camera checks on FLUME's own demo and autopilot (`cam_runs`, `cam_guarantees`, `cam_two_rows`, `cam_exits`, `cam_dither`; no whole-list camcheck) | PASS: CGA demo 2,068 frames, Hercules 1,754, guarantees 1 - 3 and the two-row check 0 failures, the tube exit smooth; the autopilot runs (CGA 1,800 / Hercules 1,500 frames) the same; the dither map 0 reversals at taps 8 / 15 / 25 on both cards (40 / 37 / 33 and 40 / 37 / 31 samples) |
 | `measure.py` held / soft (lode's) | no tile no arrow leaves; no soft lock: every one of the 240 standing tiles reaches the cup, 201 without a fall and 39 only through one |
-| `--selfcheck`, the course alone, `--only` batches, `--jobs 2` (path, pool, clockocc, clockdig left out) | three batches: A 373 ok / 10 red, B 423 ok / 5 red, C 174 ok / 4 red (**970 ok, 19 red**). 18 reds are the whole list's, absent from a one-course run (below); **one is about FLUME, and is a tool false positive** (the MOUTHS item) |
+| after the art: `--selfcheck --only courses,art,budget,compact`, FLUME alone | 65 ok, 2 red: the MOUTHS false positive (below) and the moving-air negative control (the one-course list's) |
+| `--selfcheck`, the course alone, `--only` batches, `--jobs 2` (path, pool, clockocc, clockdig left out; the refine's) | three batches: A 373 ok / 10 red, B 423 ok / 5 red, C 174 ok / 4 red (**970 ok, 19 red**). 18 reds are the whole list's, absent from a one-course run (below); **one is about FLUME, and is a tool false positive** (the MOUTHS item) |
 
 The reds that are not this course's: the selfcheck's sections assume the whole shipped list (MILL, TRIAL,
 TLFT, the pathway's ROLL, a course with moving air, a lift, a branch, a sheeted or two-part pathway), and
@@ -323,6 +332,9 @@ python3 tools/bbcourse.py --guide apps/bonanza/courses/flume.bbc --log DIR/BZDFL
 python3 docs/plans/bonanza-courses/flume/measure.py --vis DIR/BZDFLUME.BIN   # the visibility audit on the recorded run
 python3 tools/bbmap.py apps/bonanza/courses/flume.bbc -o docs/plans/bonanza-courses/flume/map.png --log DIR/BZDFLUME.BIN
 python3 docs/plans/bonanza-courses/flume/measure.py [--only SECTION,...]   # section 3 (flume, trestle, whirl, sluices, jam, held, soft, size)
+python3 docs/plans/bonanza-courses/flume/art.py [--check] [--png DIR] [--log DIR/BZDFLUME.BIN]   # the art (BB_CACHE=0)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/flume/art.py --price DIR      # each piece's cost
+BB_CACHE=0 JOBS=2 CLOCKKIT_CACHE=DIR python3 docs/plans/bonanza-courses/flume/clocks/sheet.py [--preview|--overview]   # the clock study
 ```
 
 The sketch's knobs (environment): `FLUME_FL`, `FLUME_FD` (the flume's legs), `FLUME_PADS` (the boosts),
@@ -336,3 +348,12 @@ The sketch's knobs (environment): `FLUME_FL`, `FLUME_FD` (the flume's legs), `FL
 loop 42.2 s. Written 2026-12-04 from the prototype; NOT YET HEARD.
 
 ## 17. The art
+
+[flume/ART.md](flume/ART.md) and [flume/CLOCKS.md](flume/CLOCKS.md); [flume/art.py](flume/art.py) is the source.
+The paint is put down first where a player must READ the course: chevrons down the rapids' diagonal to the
+broken corner, saying keep going; foam spiralling into the whirlpool's hole and arrows over the sand into it,
+saying this is the way on; the waterfall down the cliff under the mouth. Then it says sawmill country: planks on
+the rapids, the tower and the dock, and logs on the jam's floor. The far side's planks were drawn and struck
+(+465 LZ4). The clock is a LOG ON A SAWBUCK whose saw sinks through it, tower to dock, waiting on the tool
+(CLOCKS.md, "Tool support"). The art and the clock spend about 1,914 LZ4 and no mask, and leave about 2,368 LZ4,
+70 masks and 10,094 bytes of the binding form for the owner.

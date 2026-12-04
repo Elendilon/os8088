@@ -23,6 +23,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper, the teleport)
+sys.path.insert(0, HERE)
+try:                                          # the art step's file (flume/art.py): its paint, when there
+    import art as ART                         # noqa: E402
+except ImportError:
+    ART = None
 
 MARGIN = 5                                    # tiles of void each side of the extent (the reach is 3 cells, a
                                               # cell's footprint 1.5 more): the kit's 7 is a draft's allowance
@@ -199,9 +204,34 @@ CUP = (DX0 + 1, QY + 1)
 p.cup(*CUP)
 p.exit("EXIT: the dock")
 
-p.clock(12, 8, ZC, "tower", own_tile=True)   # (off the run: at (11, 11) the demo brushed it, G11)
-p.clock(TX0 - 1, TY0 + 1, ZV + 2, "terrace")
-p.clock(DX0 + 2, QY + 2, ZD, "dock")
+# the clocks: the PICK is a LOG ON A SAWBUCK with the saw sinking through it (flume/CLOCKS.md; its frames are drawn,
+# priced and checked in flume/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art step may
+# not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support"); until then
+# the course ships the tool's crystal.  `--sawlog` forces the names (a file that compiles only once they are in).
+# The route meets the clocks in the file's order: the saw just biting at the tower, half through at the terrace,
+# all but through at the dock.  No clock moved for the art.
+CLOCK_FRAMES = ("sawlog0", "sawlog1", "sawlog2")
+
+
+def _frames():
+    if "--sawlog" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 3
+    except Exception:
+        return (None,) * 3
+
+
+_FR = _frames()
+p.clock(12, 8, ZC, "tower", own_tile=True, frame=_FR[0])   # (off the run: at (11, 11) the demo brushed it, G11)
+p.clock(TX0 - 1, TY0 + 1, ZV + 2, "terrace", frame=_FR[1])
+p.clock(DX0 + 2, QY + 2, ZD, "dock", frame=_FR[2])
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/flume/art.py draws the files and places them: flume/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 # the timber: thin decks on piers ------------------------------------------------------------------------------
 PIERS = os.environ.get("FLUME_PIERS", "few")     # (FLUME.md 11: a pier is a column to the ground plane, and
