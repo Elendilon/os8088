@@ -1,0 +1,160 @@
+# Course PAGOD (docs/plans/bonanza-courses/PAGOD.md): written by pagod/sketch.py --bbc --force
+course PAGOD "Porcelain Pagoda"
+width 120
+origin 384
+ball rubber
+guide
+music pagoda
+uses seesaw spike spring tube water wind
+palette 2
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  10  12  25  27  flat 5   # roof 1 (the plinth), 15 x 15
+floor rect  10  12  23  25  flat 8   # roof 2, 13 x 13
+floor rect  10  12  21  23  flat 12   # roof 3, 11 x 11: its right eave
+floor rect  10  21  21  23  flat 11   # roof 3's LEFT terrace, a unit lower (the lift's top)
+floor rect  10  12  19  21  flat 14.5   # roof 4, 9 x 9
+floor rect  10  12  17  19  flat 17   # roof 5, the finial terrace, 7 x 7
+wall  rect  10  26  11  27  flat 6
+wall  rect  24  26  25  27  flat 6
+wall  rect  24  12  25  13  flat 6
+wall  rect  10  24  11  25  flat 9
+wall  rect  22  24  23  25  flat 9
+wall  rect  22  12  23  13  flat 9
+wall  rect  20  22  21  23  flat 12
+wall  rect  20  12  21  13  flat 13
+wall  rect  10  20  11  21  flat 15.5
+wall  rect  18  20  19  21  flat 15.5
+wall  rect  18  12  19  13  flat 15.5
+wall  rect  10  18  11  19  flat 18
+wall  rect  16  18  17  19  flat 18
+wall  rect  10  12  14  16  flat 19.5   # the finial's body
+wall  rect  10  12  12  14  flat 21.5   # ...its neck
+wall  rect  10  12  11  13  flat 25.5   # ...and its spire
+guard rect  11  26  16  27 side +y
+guard rect  18  26  24  27 side +y
+guard rect  24  13  25  26 side +x
+guard rect  23  24  25  25 side +y
+guard rect  21  22  23  23 side +y
+guard rect  19  20  21  21 side +y
+guard rect  17  18  19  19 side +y
+floor rect  20  31  22  33  flat 2   # stepping stone 1
+floor rect  20  29  22  31  flat 2   # stepping stone 2
+floor rect  18  29  20  31  flat 2.75   # stepping stone 3, 3/4 up
+floor rect  18  27  20  29  flat 3.5   # stepping stone 4, 3/4 up
+floor rect  16  27  18  29  flat 4.25   # stepping stone 5, 3/4 up
+floor rect  22  31  25  34  flat 2   # the GATE's yard, 3 x 3
+wall  rect  24  30  25  31  flat 5   # the gate's post
+hole  tile 19 23          # the lift's shaft
+floor rect  15  21  18  23  flat 12.25   # bracket 1: 1.25 up, three tiles of run-up off the lift
+floor rect  12  21  15  23  flat 13.5   # bracket 2: 1.25 up again; the top step is 1 over it
+floor rect  10  21  12  23  flat 14.5   # the TOP STEP: roof 4's height, joined to its terrace
+guard rect  16  12  17  16 side +x
+guard rect  16  17  17  18 side +x
+guard rect  19  12  20  14 side +x
+floor rect  18   5  22   8  flat 9   # the FIRST TOWER's roof, 4 x 3
+floor rect  22   6  28   7  flat 9   # the PAPER SCREEN (a membrane over the void)
+floor rect  28   5  31   8  flat 9   # the BURNER's TOWER, 3 x 3
+floor rect  27   9  32  14  flat 3   # the BURNER's court, an octagon 5 across
+hole  half up tile 27 9          # a diagonal corner
+hole  half right tile 31 9          # a diagonal corner
+hole  half left tile 27 13          # a diagonal corner
+hole  half down tile 31 13          # a diagonal corner
+floor rect  25  10  27  18  flat 3   # the PORCH under the wind chimes, 2 wide
+floor rect  25  18  27  21  flat 2   # the pond's near bank
+wall  rect  27  17  33  18  flat 2.5   # the pond's rocks
+wall  rect  27  21  33  22  flat 2.5   # the pond's rocks
+wall  rect  30  19  31  20  flat 3   # the lantern in the pond
+floor rect  33  16  39  23  flat 2   # the SHRINE's garden, an octagon 6 x 7
+hole  half up tile 33 16          # a diagonal corner
+hole  half right tile 38 16          # a diagonal corner
+hole  half left tile 33 22          # a diagonal corner
+hole  half down tile 38 22          # a diagonal corner
+wall  rect  35  16  38  17  flat 5   # the shrine
+
+prop bumper 14 26
+prop bumper 12 25
+spring 11 25 640
+surface sand rect 11 23 13 25
+prop bumper 14 23
+prop platform 19 23 3
+prop bumper 13 19
+tube launch 11 20 12 20  speed 0 -256 680
+surface sand rect 11 16 14 19
+pad glass 16 16
+surface ice rect 17 15 19 18
+surface ice rect 19 15 21 18
+seesaw 19 8 20 12 along y pivot 11
+prop membrane 22 6 28 7
+prop blower 29 10 face up region 28 9 30 12 strength 10 top 7 flag
+prop blower 24 13 face +x region 25 12 26 14 strength 8 gust 64 64 flag
+prop blower 24 16 face +x region 25 15 26 17 strength 8 gust 64 64 seed 64 flag
+water rect 27 18 30 21 top 2 bed 0 ripple 28 19
+water rect 30 18 31 19 top 2 bed 0
+water rect 30 20 31 21 top 2 bed 0
+water rect 31 18 33 21 top 2 bed 0
+cup 37 18
+
+start 24 32
+checkpoint 14 24 ball rubber   # flag 0
+checkpoint 11 22 ball rubber   # flag 1
+checkpoint 19 13 ball glass   # flag 2 (glass)
+checkpoint 28 6 ball glass   # flag 3 (glass)
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 15 12   # finial
+clock 30 5   # tower
+clock 36 22   # shrine
+floor tile 25 33  flat 2   # the gate clock's tile
+clock 25 33   # gate
+
+# the autopilot's route
+way 24 32
+way 22 32
+way 21 32
+way 21 30
+way 19 30
+way 19 28
+way 17 28
+way 17 26
+way 15 26
+way 14 25
+way 12 26
+way 11 26
+way 11 25
+way 11 24
+way 14 24
+way 19 24
+way 19 21
+way 16 22
+way 13 22
+way 11 22
+way 11 21
+way 11 20
+way 12 17
+way 15 17
+way 16 16
+way 17 16
+way 18 16
+way 19 16
+way 19 15
+way 19 12
+way 19 7
+way 21 6
+way 28 6
+way 29 7
+way 29 10
+way 28 11
+way 25 11
+way 25 15
+way 25 17
+way 25 19
+way 27 19
+way 29 20
+way 32 20
+way 33 19
+way 35 20
+way 37 18
