@@ -96,13 +96,16 @@ instrument.
 
 ## Fit in the course part
 
-A course's song is a section of its part (SPEC.md 141.50.3). BAY.md section 9 left the part
-53,992 bytes of 65,024 (the identity form, which binds at 61,995, is taken without the song),
-and an LZ4 figure of 15,711 against the 90 s class's 18,825. MEASURED with this song (`python3 tools/bbcourse.py --sizes -o DIR
-apps/bonanza/courses/bay.bbc`): section `S`, the course's song, is **1,529 bytes stored, an
-LZ4 share of 1,002** (LZB 843); the part is **55,358 bytes of 65,024** (9,666 of headroom),
-and the whole stored form **LZ4 16,592 against the 90 s class's 18,825** (2,233 under; it was
-15,711 on the placeholder), LZB 13,539. The art stage's room is that, less what its art costs.
+A course's song is a section of its part (SPEC.md 141.50.3). MEASURED with this song
+(`python3 tools/bbcourse.py --sizes apps/bonanza/courses/bay.bbc`): section `S`, the course's
+song, is **1,529 bytes stored, an LZ4 share of 1,002** (LZB 843). *(Corrected 2026-12-04 by the
+art step: the figures this section first quoted - a part of 53,992, an identity form of 61,995,
+LZ4 15,711 before the song and 55,358 / 16,592 with it - were measured on a draft before the
+refine's last change, the beach's sand on its landing rows.)* The course as the refine left it,
+with this song: the part **55,134 bytes of 65,024**, its 8-byte identity form (taken without
+the song, and the size that binds) **61,771**, and **LZ4 16,484** against the 90 s class's
+18,825. With the art step's pieces ([ART.md](ART.md)): the part **56,894**, the identity form
+**63,555** and **LZ4 17,758** (BAY.md section 10).
 
 ## What to listen for
 
