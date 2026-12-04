@@ -176,6 +176,12 @@ p.exit("EXIT 0: X marks the spot")
 for sx, sy in ((7, 21), (9, 21), (7, 23), (9, 23)):
     p.surface("sand", sx, sy, sx + 1, sy + 1, SAND)
 
+# a dinghy adrift in the lagoon: it carries the island's clock (in view from the beach to the X)
+p.half("A", "down", 12, 16, ZQ + 0.5)
+p.half("A", "left", 13, 16, ZQ + 0.5)
+p.floor("A", 12, 17, 14, 19, ZQ + 0.5, "the dinghy")
+thick(12, 16, 14, 19, 1)
+
 # 7. THE SEABED: under the pool, out its arch, over the urchins to the wreck --------------------------------
 p.floor("S", 22, 37, 23, 39, ZS, "out of the arch")
 p.floor("S", 20, 39, 26, 47, ZS, "the SEABED")
@@ -205,7 +211,7 @@ p.exit("EXIT 1: the sunken chest", hidden=True)
 
 p.clock(32, 40, ZQ, "quay", own_tile=True)
 p.clock(3, 36, ZPP, "galleon")
-p.clock(12, 17, ZB, "lagoon", own_tile=True)
+p.clock(12, 17, ZQ + 0.5, "lagoon")
 p.clock(20, 53, ZS + 1.5, "wreck", own_tile=True)
 
 LAND, SHORE = (19.4, 34.5), (19.5, 20.6)
@@ -240,7 +246,7 @@ p.beat(11.5, 10.5, "The rope bridge", "Five rotten planks over the lagoon's mout
 p.beat(8.5, 20, "X marks the spot", "Turn down the lookout hill's path into the cove. The cross in the sand "
        "is exit 0.", z=ZB + 1.5)
 p.beat(20.5, 36.5, "The cannonball (secret)", "A steel pad in the bow's corner, beside the gap in the rail the "
-       "gun fired through. Roll off: steel SINKS through the pool the rubber ball floated on.", z=ZD + 1.2)
+       "gun fired through. Roll off: steel SINKS through the pool the rubber ball floated on.", z=ZD + 4.6)
 p.beat(24.6, 44.6, "The seabed", "Out of the arch at the pool's bed and over the sea urchins: steel rides the "
        "spikes, any other ball pops. Past the anchor, up the wreck's listing deck: the chest is exit 1.", z=ZS + 1)
 

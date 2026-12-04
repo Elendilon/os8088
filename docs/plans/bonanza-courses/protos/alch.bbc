@@ -26,6 +26,7 @@ guard rect  32  28  34  29 side -y
 guard rect  28  28  29  29 side -y
 floor rect  29  26  30  27  flat 6.75   # the brass steps
 floor rect  29  25  30  26  flat 7.5   # W
+wall  rect  28  23  29  25  flat 12   # the Scales' standard
 floor rect  31  19  35  22  flat 6   # the LOW ledge, 4 x 3: where the tipped beam lies down
 floor rect  35  20  39  22  flat 6   # the COALS: 4 x 2 of spikes
 floor rect  39  19  43  23  flat 6   # the hearth, 4 x 4
@@ -40,11 +41,14 @@ floor rect  29  36  30  39  flat 6   # the DRAWBRIDGE's cells, 1 x 3
 floor rect  28  39  31  41  flat 6   # the vault's landing
 floor rect  28  41  30  43  ramp y 41 43 6 5   # V
 floor rect  28  43  30  50  flat 5   # the hall of RETORTS, 2 x 7
+wall  rect  27  44  28  45  flat 7.5   # a retort
+wall  rect  27  46  28  47  flat 7.5   # a retort
 floor rect  32  48  34  50  flat 5   # across the gap
 floor rect  34  48  36  50  flat 5   # the WHEEL's cells
 floor rect  36  49  38  50  flat 5   # the gate's neck
 floor rect  38  47  41  51  flat 5   # the STONE's dais
 guard rect  38  47  41  51 side -y +x +y
+wall  rect  41  45  43  47  flat 10   # the vault's tower, behind the dais
 floor rect  43  28  45  34  flat 2   # the CELLAR, 2 x 6, sand
 floor rect  45  29  46  31  flat 2.75   # the lodestones' posts
 floor rect  29  21  31  22  flat 7.5   # the HIGH ledge: the observatory's sill
@@ -60,8 +64,12 @@ guard rect  17  16  21  17 side -y
 guard rect  17  17  18  21 side -x
 wall  rect  15  15  17  17  flat 14   # the dome's tower
 float rect  10   8  54  58
+float rect  28  23  29  25 thick 6
 float rect  36  17  38  19 thick 9
 float rect  29  36  30  39 thick 0.5
+float rect  27  44  28  45 thick 4
+float rect  27  46  28  47 thick 4
+float rect  41  45  43  47 thick 7
 float rect  15  15  17  17 thick 8
 
 pit 31 33 6 radius 2 depth 4 hole 0
@@ -111,8 +119,8 @@ clock 40 47   # stone
 
 # the autopilot's route
 way 33 30
-way 33 32
-way 31 32
+way 32 31
+way 31 31
 way 31 27
 way 31 26
 way 31 20

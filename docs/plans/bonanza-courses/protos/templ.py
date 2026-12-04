@@ -1,6 +1,21 @@
 #!/usr/bin/env python3
 """PROTOTYPE 10, THE SUNKEN TEMPLE (TEMPL): one pool, crossed twice.  HARD, one exit, rubber and steel.
 
+The idea: ONE POOL, crossed OVER as rubber and UNDER as steel.  The altar is a drawbridge away from the start,
+and the bridge is up: its plate is in the drained undercroft that only the pool's bed leads to.  So the course
+is an errand and a loop.  Down the temple's flights to the terrace; down the ghat and SWIM the pool (rubber
+floats, slowly) against the spout's current, which pushes at the weir's open lip, round the lily urns
+(bumpers), to the island shrine for the ring key; swim back; the key's gate opens the DIVING STONE and its
+steel pad; steel SINKS through the same water, in view behind the pool's glass front, rolls the bed round the
+piers the urns stand on and leaves by the arch; the LODESTONE CAUSEWAY (three magnets drag at its open edge)
+to the plate; a carpet of spikes only steel rides; the LIFT back up to the terrace, a rubber pad at its head;
+up both flights to where the course began, over the bridge the plate lowered, a second bridge on a timer, the
+SUN DISC (a 3 x 3 quarter-turn table) and a Hop up to the altar's bowl.
+
+Why each lock holds: the stone is 2 units over the water (no floating ball hops onto it: the gate is the only
+way), the pool's front is railed and the shrine's (no rubber ball drops into the undercroft), and the spikes
+lie between the lift and the plate (a rubber ball that rides the lift down cannot press it).
+
     python3 templ.py --size      # templ.bbc, templ.png
 """
 import os
@@ -10,7 +25,6 @@ from protokit import Proto
 from PIL import ImageDraw, ImageFont
 
 PALETTE = "2 ground 1"
-FLOAT_SANCTUM = "--nofloat" not in sys.argv
 
 
 class Temple(Proto):
@@ -200,21 +214,21 @@ p.beat(21.5, 12.5, "The altar, a bridge away", "The altar is in sight of the sta
 p.beat(23.2, 27.4, "The swim", "Down the ghat into the pool: rubber FLOATS, slowly. The spout's current pushes west "
        "over the weir's open lip (a kill) and the lily urns are bumpers that kick you toward it. Swim wide and slow, "
        "or run the lip itself in the wind.")
-p.beat(19.5, 31.5, "The island shrine", "Only the water reaches it. Up its steps for the ring key, then the swim "
+p.beat(19.5, 31.5, "The island shrine", "Only the water reaches it. A Hop up its dais for the ring key, then the swim "
        "again, back to the ghat (a key is kept through a respawn: drown now and you need not swim twice).")
 p.beat(26.5, 25, "The diving stone", "The key opens the gate: a flag, a steel pad, and past the stone's tip "
        "nothing but water, two units down.", z=ZT + 0.8)
 p.beat(26.2, 30, "The dive", "Steel SINKS through the water rubber floated on. Seen through the glass front, it rolls "
        "the bed round the piers the urns stand on, to the arch.", z=ZB + 1)
-p.beat(25.4, 34.1, "The lodestone causeway", "The drained undercroft. One tile wide, and two lodestones drag steel "
+p.beat(25.4, 34.1, "The lodestone causeway", "The drained undercroft. One tile wide, and three lodestones drag steel "
        "at the open front edge: lean back. The plate at its end lowers the drawbridge. The hourglass is on the spur, "
        "under the magnets.", z=ZB)
 p.beat(30.5, 28.5, "The spikes and the lift", "A carpet only steel rides: it is also why a rubber ball that takes "
-       "the lift down cannot press the plate. The lift climbs 6 to the terrace; its head is a rubber pad.")
+       "the lift down cannot press the plate. The lift climbs 7 to the terrace; its head is a rubber pad.")
 p.beat(25.5, 16.5, "Back where you began", "Up both flights to the start: your bridge is down. A flag on the pier, "
        "then a second bridge on a timer, down half the time: wait for it.")
 p.beat(9.5, 12.5, "The sun disc", "A quarter-turn table. Its spokes line up with the bridge, then with the altar's "
-       "ray: roll to the hub, wait out a turn, leave by the side. The bowl is up the ray.", z=ZH + 0.6)
+       "ray: roll to the hub, wait out a turn, leave by the side, along the ray, and Hop up onto the altar: the bowl.", z=ZH + 0.6)
 
 if __name__ == "__main__":
     p.build()
