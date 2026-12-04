@@ -1,0 +1,6 @@
+egg: egg0, egg1, egg2
+blocks 670; occluder masks 149 (of 256), records 1969
+one part, 49760 bytes in RAM (15264 under 65,024)
+on disk: LZ4 14000, LZB 11574
+its 8-byte identity form plus the song's 1208: 58470 (6554 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0
