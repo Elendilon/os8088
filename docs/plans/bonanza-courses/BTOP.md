@@ -12,6 +12,13 @@ the tool's model (`bbcourse.Physics` and its camera), never on an emulator and n
 player; one marked PREDICTED is arithmetic. Section 11 is what refinement changed and why,
 section 12 each risk's outcome, section 13 the owner's playtest list.*
 
+*ART (2026-12-04, section 17): three pieces of paint (a steel and a rubber ball at their wires' mouths,
+bunting round the centre ring) and a clock study whose pick, a circus BASS DRUM whose drumroll builds down the
+programme, waits on the tool (`btop/CLOCKS.md`, "Tool support"). Until then the course's clocks are the tool's
+own `ball` - on this palette a red-and-white circus ball - in place of the crystal. With the art: ONE part
+**56,687** bytes, **230** masks, LZ4 **18,232** with the song (593 under 18,825); with the drum installed about
+56,807, **224** masks, LZ4 about 18,358. The route demo, both branch runs and `--guide` are unchanged.*
+
 **The idea.** A circus, its programme of acts laid round the centre ring. Fired from a
 cannon into the safety net, up the trampolines, over the teeterboard - and then the
 signature act, **the TIGHTROPE: three ways over one gap, side by side, one for each ball.**
@@ -29,9 +36,10 @@ carousel, and up the helter-skelter into the centre ring.
 | families | `archway pickups seesaw spike spring tube turntable wind`: eight `uses` |
 | the one new idea | **three wires over one gap, each true for one ball and false for the other two** (MEASURED, section 3) |
 | target time | `target 90`'s class, `limit 99`, `medals 60 75`. MEASURED on the model: the route demo **44.2 s** (2,416 steps); the STEEL branch's run 57.1 s, the LOW branch's 44.4 s (section 3) |
-| clocks | 4: the cannon, the top stage, the high platform, the centre ring |
+| clocks | 4: the cannon, the top stage, the high platform, the centre ring. Frame `ball` now; the pick `drum0` - `drum3` once the tool has them ([btop/CLOCKS.md](btop/CLOCKS.md)) |
 | song | **The Big Top** (`music bigtop`, section 16): a band-organ waltz in G major, 1,231 bytes |
-| picture | 960 x 600 px (`width 120`, `origin 464`). ONE part, **56,223** bytes, **233** masks, LZ4 **17,753** with its song (section 10) |
+| art | the wires' balls, the ring's bunting: paint, 446 bytes of LZ4, no mask ([btop/ART.md](btop/ART.md)) |
+| picture | 960 x 600 px (`width 120`, `origin 464`). ONE part, **56,687** bytes, **230** masks, LZ4 **18,232** with its song and art (section 10) |
 
 ![the course as built: the engine's own picture, the route demo in red, the branches in cyan](btop/map.png)
 
@@ -205,25 +213,28 @@ that pass then).
 - **Limits the art has to keep**: `origin 464` (section 2); the masks: **233 of 256**, 23
   to spare - a clock frame or a gate art is a solid thing; the budget: LZ4 17,753 against
   18,825, **1,072 bytes**; G10 for the clocks.
+- *DONE (2026-12-04), section 17: the drum clock (pending the tool), the wires' balls, the bunting.
+  Not done for the room: sawdust, the pads (props), the hoops (archways), a tent, the pathway icon.*
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
 | check | result |
 |---|---|
 | the compile, `--strict` (`bbcourse.py -o DIR --strict`) | no refusal and no warning |
-| the part | ONE part, **56,223** bytes of 65,024 (8,801 of headroom); 894 blocks, 1,917 records, **233 masks** of 256 (275 before merging and the ghost dither) |
-| the size (`--sizes`, the course with its song) | **LZ4 17,753** against the 90 s class's 18,825: **1,072 under**. LZB 14,529. The song is 1,232 bytes stored, LZ4 943 of the total. The first compile was 65,070 bytes and LZ4 22,576 (section 11) |
+| the part | ONE part, **56,687** bytes of 65,024 (8,337 of headroom); 923 blocks, 1,927 records, **230 masks** of 256 (261 before the ghost dither). Refine, before the art and with crystal clocks: 56,223, 894 blocks, 233 masks. With the clock pick installed in-process (section 17): about 56,807, 940 blocks, **224 masks** |
+| the size (`--sizes`, the course with its song) | **LZ4 18,232** against the 90 s class's 18,825: **593 under** (about 467 with the drum installed). LZB 14,956. Before the art 17,753; the art is 446 of the difference and the `ball` clocks 33. The song is 1,232 bytes stored. The first compile was 65,070 bytes and LZ4 22,576 (section 11) |
 | the families | `archway pickups seesaw spike spring tube turntable wind`: eight `uses` |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the strict compile refuses otherwise) |
 | G9, G10 | the start sees clock 0; 4 clocks, no two in one CGA window |
-| visibility | 0 of 31 marks BELOW (the glass pad 87% seen, the tube's ends 70% and 72% against 50%); 0 hidden stretches over 0.5 s; the autopilot's route over half hidden on 0 steps, wholly on 0 |
+| visibility | 0 of 31 marks BELOW (the glass pad 87% seen, the tube's ends 70% and 72% against 50%); the autopilot's route: 0 hidden stretches over 0.5 s, over half hidden on 0 steps, wholly on 0. **The demo-LOG audit** (`visibility(c, demo=log)`, run at the art step) finds stretches in the ring of fire's lane, the ball behind its +x side at (17, 26) and (17, 33): route demo 0.59 and 0.79 s, STEEL 3.13 s (waiting at flag 2), 0.79 and 0.79 s, LOW 0.59 and 0.75 s - the SAME with crystal clocks and no art, so the refine's, not the art's; occluder work for the owner (section 13) |
 | the route demo | 2,416 steps (**44.23 s**), rubber, COMPLETE, the cup, 0 falls, 0 returns, 1 Hop, 1,252 bytes; the balls rubber > glass > rubber |
 | the STEEL branch's run (`measure.py --runs`) | 3,139 steps (57.1 s), the cup, 0 falls, 2 Hops, 5 of 5 flags; rubber > steel > rubber |
 | the LOW branch's run | 2,441 steps (44.4 s), the cup, 0 falls, 4 Hops, 5 of 5 flags; rubber throughout |
-| `--guide` over the three logs, CGA | G1 43.9 s / 57.1 s / 44.4 s; **G3** 4, 7 and 7 flights, **0 panned**; G11 no clock touched; G12 10.4 / 14.1 / 10.5 s |
+| `--guide` over the three logs, CGA (re-run after the art, logs regenerated, and again with the drum installed: identical) | G1 43.9 s / 57.1 s / 44.4 s; **G3** 4, 7 and 7 flights, **0 panned**; G11 no clock touched; G12 10.4 / 14.1 / 10.5 s |
 | `--guide`, Hercules | G3 0 panned on all three; G11 none touched; G12 5.7 / 6.1 / 5.1 s |
 | `--selfcheck`, this course alone, in three `--only` batches, `--jobs 2`, 30 sections (`courses gaps routes clockvis flags hud demos4 inc compact dither budget clockrule`; `av guard kit width blocks camstop reachpath spike tilt turn wind arch`; `hopplan grammar airsafe launch props nohide`; `path`, `pool`, `clockocc` and `clockdig` left out: they raise on a one-course list) | **464 items green**. The 9 red are the list's, not the course's: each names a course a one-course list has not got (an AUTHOR course, a lift, a pre-clock demo, TRIAL's and MOON's clock controls (two items), the pathway's ROLL, MILL's two stops, and `hopplan` item 4, which skips the list's course 0 and so counts none) |
-| `--camcheck`, the shipped and test courses with BTOP | **12 items green, 1 red, and the red is not BTOP's**: guarantees 1 - 3 over 74 runs (134,110 frames), the two-row check, every tube exit (36), the side check, MILL's ramp bottom, all seven controls red. The DITHER MAP is red on ONE sample of 1,905 at the 25-step tap (0 of 2,065 at 8, 0 of 2,018 at 15); the check does not name it, so it was run on BTOP's route demo alone (`cam_dither`, both cards, taps 8, 15 and 25): **0 of 63, 61 and 57 samples on the CGA and 0 of 63, 61 and 56 on the Hercules reverse**. The red sample is another course's (346 s, `--jobs 1`) | |
+| `--selfcheck --only art,courses,clockrule,clockvis,palette,budget,blocks,dither`, after the art, BTOP alone, `-j 2` | **78 green, 4 red, all the list's**: the lift's slab sprite, the retired re-stamp's shipped demos, TRIAL's and MOON's clock controls (two) |
+| `--camcheck`, the shipped and test courses with BTOP (the refine's; not re-run: the art moves no geometry, clock position or way) | **12 items green, 1 red, and the red is not BTOP's**: guarantees 1 - 3 over 74 runs (134,110 frames), the two-row check, every tube exit (36), the side check, MILL's ramp bottom, all seven controls red. The DITHER MAP is red on ONE sample of 1,905 at the 25-step tap (0 of 2,065 at 8, 0 of 2,018 at 15); the check does not name it, so it was run on BTOP's route demo alone (`cam_dither`, both cards, taps 8, 15 and 25): **0 of 63, 61 and 57 samples on the CGA and 0 of 63, 61 and 56 on the Hercules reverse**. The red sample is another course's (346 s, `--jobs 1`) | |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak
 rows): `bonanzacourse` (the whole selfcheck with BTOP in `BZ_COURSES`), `bonanzaphyshost`
@@ -278,13 +289,17 @@ are `f635d8cb` to this one.*
 3. **The high wire's wind**: steel crosses on 496 of 1,728 leans (MEASURED). Is that too
    hard for a MEDIUM, or about right for the slow way?
 4. **The low wire's breaks**: is "Hop and again" at each lip readable without a sign, and is it too fiddly? MEASURED: only 8 of 960 crude lean-and-hop controllers cross (the tool's search does it cleanly); a player's timing is the question.
-5. **The open landing edge** at (30 - 31, 10): a fall back to flag 0 - does anybody roll
+5. **The ring of fire's lane hides the ball** (the demo-log audit, section 10): up to 3.13 s behind the
+   lane's +x side while the STEEL run waits at flag 2. Worth an occluder look in the builder.
+6. **The open landing edge** at (30 - 31, 10): a fall back to flag 0 - does anybody roll
    off it?
-6. **The ring of fire**: wait on flag 2 for the first row to drop - is the green wave
+7. **The ring of fire**: wait on flag 2 for the first row to drop - is the green wave
    obvious?
-7. **The length**: the demo is 44 s; a first clear in about 60 - 75 s is what `medals 60 75`
+8. **The length**: the demo is 44 s; a first clear in about 60 - 75 s is what `medals 60 75`
    assumes. Too long for its place?
-8. **The song against the acts** (section 16): not heard by anybody yet.
+9. **The wires' balls and the drum** (section 17): does the steel disc read as steel? Is the drum
+   better than the circus ball the course shows until the tool lift?
+10. **The song against the acts** (section 16): not heard by anybody yet.
 
 ## 15. How the pictures and the course are made
 
@@ -299,6 +314,9 @@ python3 tools/bbmap.py apps/bonanza/courses/btop.bbc -o docs/plans/bonanza-cours
 python3 docs/plans/bonanza-courses/btop/measure.py                # section 3's numbers: about 25 minutes on two cores
 python3 tools/bbcourse.py --selfcheck -j 2 --only <a batch of section 10's sections> apps/bonanza/courses/btop.bbc   # three batches
 python3 tools/bbcourse.py --camcheck --jobs 1 <the shipped and test courses> apps/bonanza/courses/btop.bbc   # about 25 minutes and 2.5 - 4 GB: one at a time
+BB_CACHE=0 python3 docs/plans/bonanza-courses/btop/art.py --check --log DIR/BZDBTOP.BIN --log ...   # the art: sizes as named and with the drum installed, --guide and visibility both ways
+BB_CACHE=0 python3 docs/plans/bonanza-courses/btop/art.py --price DIR     # each piece's cost
+BB_CACHE=0 JOBS=2 python3 docs/plans/bonanza-courses/btop/clocks/sheet.py # the clock study (CLOCKS.md)
 ```
 
 `../penkit.py` and `../protos/protokit.py` are the pen. The route demo is the tool's own
@@ -313,4 +331,14 @@ identity, and a moved rail changes the search's timing.
 
 ## 17. The art
 
-*Not yet: the art step's.*
+[btop/ART.md](btop/ART.md) and [btop/CLOCKS.md](btop/CLOCKS.md), 2026-12-04. The CLOCK is a circus **BASS
+DRUM** on a splayed stand, its red shell laced with white zig-zag cords and the digits on its white band. Its
+DRUMROLL builds down the programme: at rest at the cannon, the mallet raised at the top stage, striking at the
+tightrope's mouth, a cymbal and stars in the centre ring. It is level with the crystal in RAM, has **9 fewer
+masks** and costs +165 LZ4. It waits on the lead's tool lift, and until then the course ships the tool's `ball`
+(a red-and-white circus ball here). The ART is three pieces of paint:
+- a STEEL ball and a RUBBER ball on the floor at their wires' mouths, which is the tightrope's language;
+- BUNTING round the centre ring's drum.
+
+Together they are 36 blocks, 576 bytes of RAM, 446 of LZ4 and no mask. Room left for the owner's occluder
+work, with the drum in: 32 masks and about 467 bytes of LZ4.
