@@ -33,10 +33,12 @@ from protokit import Proto                                         # noqa: E402
 
 protokit.BRANCH_RGBS = [(245, 245, 255), (0, 225, 255), (150, 255, 120), (255, 160, 60)]
 
-ORIGIN = 672                      # None: the kit's (the reach's 7 tiles of void left of the course); else px.  656 and
-WIDTH = 120                       # 112 columns (896 px) are the least the reach allows (MEASURED: origin 640 cuts cell
-                                  # (4, 43)'s footprint at px -8, a width of 864 cell (16, 3)'s), and 16 columns of map
-                                  # less are 2,592 bytes of the one part (HEDGE.md section 10)
+ORIGIN = 688                      # px.  NOT free (HEDGE.md section 10, MEASURED): the reach needs 672 at least (at 656
+WIDTH = 120                       # cell (4, 44)'s footprint starts at px -8) and the 960 px width allows 720 at most;
+                                  # within that the origin sets where the camera's LATTICE falls on the garden (SPEC.md
+                                  # 141.17.6), and 688 is the one of 672, 688 and 704 at which no Hop of the gold line
+                                  # meets a pan on either card (G3).  120 columns, not the kit's 128: 1,296 bytes of map
+                                  # less, part of what keeps the course ONE part
 HEAD = """
 # HEDGE (docs/plans/bonanza-courses/HEDGE.md): HEDGEHOP GARDENS, a formal garden whose hedges are a LADDER OF
 # HEIGHTS over the path - 3/4 of a unit (any Hop), 1 (the Hop held for its boost), 1.5 (the Hop and its boost at
@@ -196,7 +198,7 @@ p.guard(20, 30, 22, 31, sides=["-y"])
 
 # ============ THE LILY POND, in the corner (x 7 - 19, y 30 - 42) ===============================================
 p.floor("P", 7, 30, 20, 43, Z, "the pond's lawns: the promenade round its far sides")
-STONES = [(19, 36), (17, 36), (15, 36), (13, 36), (13, 34), (13, 32), (13, 30)]
+STONES = [(x, AY) for x in range(19, 12, -1)] + [(13, y) for y in range(35, 29, -1)]   # laid edge to edge: section 10
 # the pond is an L along the stones' line, a tile of water either side of it: MEASURED (HEDGE.md section 10), the
 # 9 x 9 pond of the pen-in cost ~870 occluder records (a swimmer is drawn half under the surface) and 2.6 KB of
 # water props, and put the course in TWO PARTS.  The lawn round it is the promenade
@@ -226,26 +228,28 @@ p.floor("U", 18, 19, 19, 20, Z)
 # 3. THE TALL HEDGE, 1.5 units: the Hop and its boost at the one moment - or the JUMP pickup before it - or the
 # rose walk round it
 hedge(7, 27, 18, 28, H3, "the TALL HEDGE, 1.5 units")
-p.pickup("jump", AX, 28, extra="for 3 respawn")
+PUX = 15                            # the JUMP pickup, two tiles east of the axis: the gold line takes it on the DIAGONAL
+p.pickup("jump", PUX, 28, extra="for 3 respawn")   # (-x and -y at once: straight up the screen), so its flight over the
+                                    # hedge pans no column (G3; HEDGE.md section 10)
 KEYY = 24                           # the gardener's key: two tiles behind the tall hedge, clear of its shadow
 p.key(AX, KEYY, "ring")
-p.bumper(AX - 1, KEYY)
-p.bumper(AX + 1, KEYY)
-p.surface("sand", AX - 1, KEYY + 2, AX + 2, 27, (200, 170, 110))   # a ball that came over the top lands dead (the flag is on the row after it: a flag stands on NORMAL ground)
-# 4. THE ROSE WALK round its end: an arch (no Hop under it) and two rows of timed thorns
+p.surface("sand", AX - 1, KEYY + 1, AX + 2, 27, (200, 170, 110))   # a ball that came over the top lands dead: a
+# rubber ball's bounce on the lawn after the JUMP's flight was 1.7 s in the air, and the camera panned under it (G3)
+# 4. THE ROSE WALK round its end: two rows of timed thorns, rose pillars along its far side
 p.floor("R", 19, 19, 20, 28, Z, "the ROSE WALK, 1 wide over the void")
-THORNS = (24, 21)                   # the two rows of thorns, IN PHASE: up 1.2 s, down 1.2 s; one down-time carries a
-                                    # rolling ball through both, so a ball waits once, on the cell before the first
-ARCHES = (23,)                      # ONE arch, between the rows.  An arch's near post hides its own cell and the one
-                                    # behind it (SPEC.md 141.39), so an arch may not stand over or in front of a cell a
-                                    # ball waits on, starts from rest on (a flag) or turns on: MEASURED (HEDGE.md
-                                    # section 10), each of 26, 25, 22, 27 and 20 hid a ball 0.53 - 1.68 s
-for y in ARCHES:
-    p.archway(19, y, "y")
+THORNS = (24, 22)                   # the two rows of thorns, IN PHASE: up 1.2 s, down 1.2 s; one down-time carries a
+                                    # rolling ball through both, so a ball waits once, on the cell before the first.
+                                    # A spike cell that is down is a PIT a ball dips into and bounces out of - a short
+                                    # flight - so the rows sit where no pan of either card's camera falls on the route
+                                    # (G3; 24/21 and 22/21 met one on the Hercules, 21/20 and 22/20 made the autopilot
+                                    # Hop up the walk: MEASURED, HEDGE.md section 10)
+# NO ARCH over the walk (the pen-in had three): an archway's near post hides its own cell and the one behind it
+# (SPEC.md 141.39), and on a walk where a ball waits, starts from a flag and dies on thorns every placement tried -
+# y 27, 26, 25, 23, 22 and 20 - hid it 0.53 - 1.68 s (MEASURED, HEDGE.md section 10).  The roses climb PILLARS on
+# the walk's FAR side, which hide nothing
 p.float(19, 19, 20, 28, thick=1)
-for y in ARCHES:                               # the arches' legs stand beside the bridge, not on the ground: on its
-    p.float(18, y, 19, y + 1, thick=4)          # far side only - legs on the near side, and the last arch's at the turn,
-                                                # hid the ball 0.53 s and 1.68 s (MEASURED, HEDGE.md section 10)
+for y in (26, 23):                  # (not at 20: a pillar there stood in front of the turn and hid the ball 1.59 s)
+    p.wall(18, y, 19, y + 1, Z + 2, note="a rose pillar")
 p.popspikes([(19, THORNS[0])], 128, 64, seed=0)
 p.popspikes([(19, THORNS[1])], 128, 64, seed=0)
 p.flag(19, 27, name="flag 1")
@@ -257,12 +261,14 @@ p.guard(18, 19, 19, 20, sides=["-y"])
 # the fountain on the axis: its jet a thin tower on a paved round (a basin of water here was 8 cells of the
 # swimmer's occluders and four water props the one part could not afford: HEDGE.md section 10)
 p.wall(13, 22, 14, 23, Z + 4, note="the fountain's jet")
-p.flag(AX, KEYY + 1, name="flag 2")                     # on the sand before the key: both lines cross it, before the ha-ha
+p.flag(16, 21, name="flag 2")                           # on the lawn's east side: both lines cross it, before the ha-ha
 # 5. THE HA-HA: a ditch two tiles wide across the lawn, onto a lower lawn; a bridge at its far end
 ZL = Z - 0.5
 p.floor("V", 7, 14, 20, 17, ZL, "the LOWER LAWN, half a unit down")
 p.float(7, 16, 20, 17, thick=1)
 p.floor("V", 7, 17, 8, 19, Z, "the ha-ha's bridge")
+p.surface("sand", 14, 14, 17, 17, (200, 170, 110))      # where the gold line's Hop over the ha-ha lands: dead (a rubber
+                                                        # ball bounced 2.7 s on the lawn, the camera panning: G3)
 p.guard(7, 17, 8, 19, sides=["+x"])
 p.wall(6, 14, 7, 30, Z + YEW, note="the yew wall along the upper garden's far side")
 for y in (15, 19, 23, 27):
@@ -297,7 +303,7 @@ p.guard(14, 14, 20, 15, sides=["-y"])
 
 p.clock(39, 34, Z, "gate")
 p.clock(24, 43, Z, "knot", own_tile=True)
-p.clock(8, 31, Z, "pond")
+p.clock(11, 30, Z, "pond")                  # by the stones' end and the walk to the roses (G12)
 p.clock(18, 15, ZL, "lawn")
 
 
@@ -307,8 +313,8 @@ p.route = [(38.5, 36.5), (36.5, 36.5), (36.5, 38.5), (30.5, 38.5), (30.5, EG[1] 
            (EG[0] - .5, EG[1] + .5), (EG[0] - .5, AY + .5), (TT[0] + 2.5, AY + .5), (TT[0] + 1.5, AY + .5),
            (TT[0] + .5, AY + .5), (KX0 + 1.5, AY + .5), (KX0 + 1.5, WG[1] + .5), (WG[0] + .5, WG[1] + .5),
            (20.5, WG[1] + .5), (20.5, AY + .5), (17.5, AY + .5), (15.5, AY + .5), (13.5, AY + .5), (13.5, 33.5),
-           (13.5, 31.5), (13.5, 29.5), (19.5, 29.4), (19.5, 19.5), (18.5, 19.5), (15.6, 20.4), (15.6, KEYY + 1.5),
-           (AX + .5, KEYY + 1.5), (AX + .5, KEYY - .5), (11.4, KEYY - .4), (11.4, 20.5), (7.5, 19.5), (7.5, 16.5),
+           (13.5, 31.5), (13.5, 29.5), (19.5, 29.4), (19.5, 20.5), (18.5, 19.5), (16.5, 21.5), (15.5, KEYY + .5),
+           (AX + .5, KEYY + .5), (11.4, KEYY + .5), (11.4, 20.5), (7.5, 19.5), (7.5, 16.5),
            (10.5, 15.5), (13.5, 15.5), (13.5, GY1 - .5), (13.5, GY1 - 1.5), (13.5, GZ0 + 4.5), (13.5, GZ0 + 2.5)]
 
 
@@ -318,13 +324,12 @@ def line(name, pts):
     p.arcs |= {(name, i) for i, q in enumerate(pts) if len(q) > 2}
 
 
-line("GOLD", [(38.5, 36.5), (36.5, 36.5), (33.5, 36.5), (32.5, 36.5), (30.5, 36.5), (28.5, 36.5),
-              (TT[0] + 2.5, AY + .5), (TT[0] + .5, AY + .5), (22.5, 36.5), (20.5, 36.5), (13.5, 36.5),
-              (13.5, 31.5), (13.5, 29.5), (13.5, KEYY + .5), (13.5, KEYY - .5), (15.5, KEYY - .5), (15.5, 19.5), (15.5, 15.5),
-              (13.5, 15.5), (13.5, GZ0 + 4.5), (13.5, GZ0 + 2.5)])
-p.hops = [((36.4, 36.5), (34.6, 36.5)), ((32.4, 36.5), (30.4, 36.5)), ((30.3, 36.5), (28.6, 36.5)),
-          ((22.4, 36.5), (20.6, 36.5))]
-p.hops += [((13.5, 28.6), (13.5, 26.5)), ((15.5, 19.3), (15.5, 15.6))]
+line("GOLD", [(38.5, 36.5), (36.5, 36.5), (36.5, 38.5), (30.5, 38.5), (30.5, EG[1] + .5), (EG[0] - .5, EG[1] + .5),
+              (EG[0] - .5, AY + .5), (TT[0] + 2.5, AY + .5), (TT[0] + .5, AY + .5), (22.5, 36.5), (22.5, 38.5), (20.5, 38.5),
+              (20.5, 36.5), (13.5, 36.5), (13.5, 31.5), (13.5, 29.5), (PUX + 1.5, 29.5), (PUX + .5, 28.5), (PUX - 1.5, 26.5), (13.5, KEYY + .5),
+              (15.5, KEYY + .5), (15.5, 20.5), (15.5, 15.5), (13.5, 15.5), (13.5, GZ0 + 4.5), (13.5, GZ0 + 2.5)])
+p.hops = [((22.4, 38.5), (20.6, 38.5))]
+p.hops += [((PUX + .4, 28.4), (PUX - 1.4, 26.6)), ((15.5, 19.3), (15.5, 15.6))]
 
 p.beat(38.5, 37.6, "Reading the garden", "Chequers are paths and lawns. GREEN is a clipped hedge, one tile thick, "
        "and its face says how high: 3/4 of a unit, 1 unit or 1.5. Yew and topiary (dithered tops) are walls: nobody's.")
@@ -346,7 +351,7 @@ p.beat(13.5, 13.5, "The gate and the gazebo", "The key opens the gate on the ste
 
 p.label(13.5, KEYY + .5, "KEY", (255, 230, 60))
 p.label(13.5, 13.5, "GATE", (255, 150, 90), z=ZG - 1)
-p.label(13.5, 28.5, "JUMP", (255, 255, 255))
+p.label(PUX + .5, 28.5, "JUMP", (255, 255, 255))
 p.label(19.5, THORNS[0] + .5, "thorns", (255, 255, 255))
 p.label(19.5, THORNS[1] + .5, "thorns", (255, 255, 255))
 p.label(TT[0] + 1.5, TT[1] + 1.5, "sundial", (255, 255, 255))
