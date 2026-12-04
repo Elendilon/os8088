@@ -310,7 +310,7 @@ p.bumper(*C(-4, 8))                        # the jackpot's lamps
 p.bumper(*C(4, 8))
 p.exit("JACKPOT")
 p.clock(*C(14, SLB + 1), z=ZP - 0.5, name="start", own_tile=True)
-p.clock(*C(-12, 36), z=RF, name="ramp", own_tile=True)
+p.clock(*C(-8, 36), z=RF, name="ramp", own_tile=True)
 p.clock(*C(8, 8), z=ZG, name="gallery")
 
 
