@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""PROTOTYPE 6, SUGAR RUSH (CANDY): a FLOW course through a sweet shop.  MEDIUM, rubber only, one exit.
+
+The idea: the ball is a GUMBALL and every sweet passes it on to the next with its speed intact - out of the
+gumball machine's chute, down the spiral, over the gumdrops, along the jelly trampolines, through the lollipop
+bumpers, round the liquorice whip (a banked half-pipe), across the chocolate river (float it or hop the
+marshmallows), up the candy-cane boost run and its jump, and up the three tiers of the cake to the cherry.
+
+    python3 candy.py [--size]      # candy.bbc, candy.png
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(HERE, "..", "protos"))
+from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper)
+from penkit import DIRV                       # noqa: E402
+
+MARGIN = 5                                    # tiles of void each side of the extent (the reach is 3 cells, a
+                                              # cell's footprint 1.5 more): the kit's 7 is a draft's allowance
+
+
+class Candy(Proto):
+    def make_head(self):
+        h = Proto.make_head(self).split("\n")
+        out = ["# SUGAR RUSH (CANDY; docs/plans/bonanza-courses/CANDY.md): a FLOW course through a sweet shop.",
+               "# You are the gumball: out of the machine, over gumdrops and jellies, round the liquorice whip,",
+               "# across the chocolate river, up the cake to the cherry.  REFINED to the course guide (CANDY.md",
+               "# sections 10 - 13).  Written by docs/plans/bonanza-courses/candy/sketch.py --bbc --force; NOT in",
+               "# the build (a test pathway's course)."]
+        for l in h:
+            if l.startswith("#"):
+                continue
+            lo, hi = self.extent()
+            if l.startswith("width"):
+                l = "width %d" % (((hi - lo + 2 * MARGIN) * 16 + 63) // 64 * 8)
+            if l.startswith("origin"):
+                l = "origin %d" % ((MARGIN - lo) * 16)
+            out.append(l)
+            if l.startswith("course "):
+                out.append("guide                     # a REAL course: held to the course guide's checkable rules")
+            if l.startswith("palette"):
+                out.append("music sugarrush           # its own song (CANDY.md section 16)")
+        return "\n".join(out)
+
+
+p = Candy("CANDY", "Sugar Rush", "MEDIUM",
+          "You are the gumball: out of the machine, over gumdrops and jellies, round the liquorice whip, up the cake to the cherry.",
+          ["rubber"], palette=os.environ.get("CANDY_PAL", "1 ground 1"), medals=(55, 70))
+p.float_all(0, 0, 70, 70)
+p.scale = 1
+p.plan_s = 14
+
+
+def dome(cx, cy, z, h=12):
+    """a GUMDROP: a 2 x 2 dome (SPEC.md 141.44), its crest on the corner (cx, cy)"""
+    p.raw("hump %d %d %g height %d" % (cx, cy, z, h))
+    p.g("hump", at=(cx, cy), z=z, along=None, n=0, h=h)
+
+
+def tier(sec, x0, y0, x1, y1, z):
+    """a cake TIER: the square's four corners diagonal halves at its own height, over whatever is below"""
+    p.floor(sec, x0 + 1, y0, x1 - 1, y1, z)
+    p.floor(sec, x0, y0 + 1, x1, y1 - 1, z)
+    p.half(sec, "down", x0, y0, z)
+    p.half(sec, "left", x1 - 1, y0, z)
+    p.half(sec, "right", x0, y1 - 1, z)
+    p.half(sec, "up", x1 - 1, y1 - 1, z)
+
+
+# 1. THE GUMBALL MACHINE: the start in its globe, the chute in its face ------------------------------------
+ZG, ZT = 16, 13                     # the globe's floor; the tray under the chute's mouth
+FOOT = 9                            # where the tower's faces stop
+GX, GY = 9, 5                       # the globe: 3 x 3
+p.floor("M", GX, GY, GX + 3, GY + 3, ZG, "the GLOBE: the start, inside the machine")
+p.float(GX, GY, GX + 3, GY + 3, thick=ZG - FOOT)
+p.guard(GX, GY, GX + 3, GY + 3, sides=["+x"])
+for x0, y0, x1, y1, z in ((GX - 1, GY - 1, GX, GY, ZG + 4), (GX - 1, GY, GX, GY + 2, ZG + 3),
+                          (GX - 1, GY + 2, GX, GY + 3, ZG + 2), (GX, GY - 1, GX + 2, GY, ZG + 3),
+                          (GX + 2, GY - 1, GX + 3, GY, ZG + 2)):
+    p.wall(x0, y0, x1, y1, z, thick=z - FOOT, note="the machine's domed back")
+p.start = (GX, GY + 1)
+TIN = (GX + 2, GY + 2)              # the coin slot: the globe's front corner
+p.tube("drop", TIN, (TIN[0], TIN[1] + 2), extra="out +y height 2 body %g" % (ZG + 0.5))
+p.float(TIN[0], TIN[1] + 1, TIN[0] + 1, TIN[1] + 2, thick=ZG + 0.5 - FOOT)
+# the TRAY and the SPIRAL: down the screen (+y), then across (+x) to the spring bed
+TX0 = GX + 1                        # the spiral's two lanes: x TX0, TX0 + 1
+TY = GY + 4                         # the tray's row (the tube's mouth)
+p.floor("S", TX0, TY, TX0 + 2, TY + 1, ZT, "the tray under the mouth")
+p.surface("sand", TX0, TY, TX0 + 2, TY + 1, (240, 240, 250))
+SL = 4                              # leg 1's rows
+p.ramp("S", "y", TX0, TY + 1, TX0 + 2, TY + 1 + SL, ZT, ZT - 2, "the spiral, leg 1")
+p.floor("S", TX0, TY + 1 + SL, TX0 + 2, TY + 3 + SL, ZT - 2)
+p.ramp("S", "x", TX0 + 2, TY + 1 + SL, TX0 + 6, TY + 3 + SL, ZT - 2, ZT - 4, "leg 2")
+p.guard(TX0, TY, TX0 + 1, TY + 3 + SL, sides=["-x"])
+p.guard(TX0, TY + 2 + SL, TX0 + 6, TY + 3 + SL, sides=["+y"])
+ZB = ZT - 4                         # 9: the spring bed
+
+# 2. THE JELLIES: a spring bed, three trampolines over nothing, a sugared landing ---------------------------
+BX = TX0 + 6                        # the bed's column
+JY0, JY1 = TY + SL, TY + SL + 3     # the jellies' rows
+p.floor("G", BX, JY0, BX + 2, JY1, ZB, "the spring bed")
+for y in range(JY0, JY1):
+    p.spring(BX + 1, y, 640)
+JZ = (ZB + 2, ZB + 1, ZB)         # whole units: every floor on the 8 px block grid
+for i, z in enumerate(JZ):
+    x0 = BX + 2 + 4 * i
+    p.floor("J", x0, JY0, x0 + 4, JY1, z, "a JELLY: a trampoline")
+    p.bounce(x0, JY0, x0 + 4, JY1)
+    p.float(x0, JY0, x0 + 4, JY1, thick=1)
+LX0 = BX + 14                       # the landing
+ZL = ZB - 1
+# the LIQUORICE LACE: one tile wide, in front of the jellies - the slow way round, and their net
+p.floor("G", BX, JY1, BX + 2, JY1 + 1, ZB, "the lace")
+p.floor("G", BX + 2, JY1, LX0, JY1 + 1, ZB)
+p.float(BX, JY1, LX0, JY1 + 1, thick=1)
+p.floor("L", LX0, JY0 - 1, LX0 + 5, JY1 + 1, ZL, "the landing")
+p.surface("sand", LX0, JY0 - 1, LX0 + 3, JY1 + 1, (240, 240, 250))
+p.flag(LX0 + 3, JY0, name="flag 0")
+
+# 3. THE GUMDROPS AND THE LOLLIPOP FOREST: down the counter, round the domes, through the bumpers ------------
+CY0 = JY1 + 1                       # the counter's first row: on from the landing, level
+ZC = ZL
+p.floor("D", LX0 - 1, CY0, LX0 + 6, CY0 + 6, ZC, "the COUNTER: three gumdrops")
+dome(LX0 + 1, CY0 + 2, ZC, 11)
+dome(LX0 + 4, CY0 + 3, ZC, 11)
+dome(LX0 + 1, CY0 + 5, ZC, 11)
+ZF = ZC - 1
+p.ramp("F", "y", LX0 - 1, CY0 + 6, LX0 + 6, CY0 + 7, ZC, ZF)
+FY0 = CY0 + 7
+p.floor("F", LX0 - 1, FY0, LX0 + 6, FY0 + 5, ZF, "the LOLLIPOP FOREST: bumpers")
+for x, y in ((LX0, FY0 + 1), (LX0 + 2, FY0 + 3), (LX0 + 4, FY0 + 1), (LX0, FY0 + 4)):
+    p.bumper(x, y)
+p.wall(LX0 - 1, FY0 + 5, LX0 + 4, FY0 + 6, ZF + 1, bounce=True, note="a bumper wall")
+for y in (FY0 + 3, FY0 + 4):
+    p.boost(LX0 + 5, y, "+x")
+p.flag(LX0 + 4, FY0 + 4, name="flag 1")
+
+# 4. THE LIQUORICE WHIP: one banked chute, an S, down over nothing --------------------------------------------
+WX = LX0 + 6
+ZR = ZF - 3                         # the river
+p.chute(2, "bank", 8, [(WX, FY0 + 4, ZF), (WX + 3, FY0 + 4, ZF - 1), (WX + 3, FY0 + 8, ZR)])
+
+# 5. THE CHOCOLATE RIVER: float it, or hop the marshmallows --------------------------------------------------
+RX0, RY0 = WX + 1, FY0 + 8
+p.floor("R", RX0, RY0, RX0 + 4, RY0 + 1, ZR, "the near bank")
+for i in range(5):
+    y = RY0 + 1 + i
+    if i in (1, 3):
+        p.water(RX0, y, RX0 + 2, y + 1, ZR, ZR - 2)
+        p.water(RX0 + 3, y, RX0 + 4, y + 1, ZR, ZR - 2)
+        p.floor("W", RX0 + 2, y, RX0 + 3, y + 1, ZR + 1, "a MARSHMALLOW")
+    else:
+        p.water(RX0, y, RX0 + 4, y + 1, ZR, ZR - 2, extra="ripple %d %d" % (RX0 + 1, y) if i == 2 else "")
+p.wall(RX0 - 1, RY0 + 1, RX0, RY0 + 6, ZR + 1, note="the river's banks")
+p.wall(RX0 + 4, RY0 + 1, RX0 + 5, RY0 + 6, ZR + 1)
+FB = RY0 + 6
+p.floor("R", RX0 - 1, FB, RX0 + 5, FB + 2, ZR, "the far bank")
+p.flag(RX0 + 4, FB + 1, name="flag 2")         # in line with the cane run
+
+# 6. CANDY CANES: a boost run, a lip, a jump onto icing sugar ----------------------------------------------
+KX = RX0 + 5
+p.floor("K", KX, FB, KX + 3, FB + 2, ZR, "the candy-cane run")
+for x in (KX, KX + 1, KX + 2):
+    for y in (FB, FB + 1):
+        p.boost(x, y, "+x")
+LIP, LIPH, GAP, ZDROP = 2, 1, 2, 3  # the lip's length and rise; the gap to the icing (CANDY.md 3)
+p.ramp("K", "x", KX + 3, FB, KX + 3 + LIP, FB + 2, ZR, ZR + LIPH, "the lip")
+ZI = ZR - ZDROP
+IX0 = KX + 3 + LIP + GAP
+p.floor("I", IX0, FB - 2, IX0 + 7, FB + 2, ZI, "the icing: where the jump comes down")
+p.surface("sand", IX0, FB - 2, IX0 + 7, FB + 2, (240, 240, 250))
+p.wall(IX0 + 7, FB - 2, IX0 + 8, FB + 2, ZI + 1, bounce=True, note="a gumdrop wall at the icing's end")
+
+# 7. THE CAKE: three tiers stepped back up the screen, a spring up each, candles round the cherry ------------
+cx, cy = IX0, FB - 12           # the bottom tier's NW corner: the cake stands up-screen of the icing
+ZK = (ZI + 2, ZI + 4, ZI + 6)
+p.floor("C", cx, cy, cx + 9, cy + 10, ZK[0], "the CAKE's bottom tier, 9 x 10")
+p.octa(cx, cy, cx + 9, cy + 10)
+tier("C", cx + 1, cy, cx + 8, cy + 8, ZK[1])
+tier("C", cx + 2, cy, cx + 7, cy + 6, ZK[2])
+CUP = (cx + 4, cy + 2)
+S1, S2, S3 = (cx + 4, cy + 10), (cx + 4, cy + 8), (cx + 4, cy + 6)   # one column: a spring up each tier
+for s_ in (S1, S2, S3):              # each a row of three: whatever line the ball takes, it is thrown
+    for dx in (-2, -1, 0, 1, 2):
+        p.spring(s_[0] + dx, s_[1], 640)
+ring = [(CUP[0] + a, CUP[1] + b) for a, b in ((-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0))]
+p.popspikes(ring, 128, 48, seed=0, step=16)
+p.cup(*CUP)
+p.exit("EXIT 0: the cherry")
+
+p.clock(GX - 1, GY + 3, ZG, "machine", own_tile=True)
+p.clock(RX0 - 1, RY0, ZR, "river", own_tile=True)
+p.clock(cx + 9, cy + 1, ZI + 3, "cake", own_tile=True)
+
+ZONE_OUT = int(os.environ.get("CANDY_ZONE", "4"))
+# the fall zone kept, section by section (CANDY.md section 11): where the course THROWS the ball - the jellies, the
+# canes' jump, the cake's springs - a fall off an edge is part of play and is drawn behind what is in front of it;
+# elsewhere a fall is a player rolling off a floor on purpose, and its void carries no masks (the owner cleans
+# occluders by hand in the course builder)
+ZONES = {"J": ZONE_OUT, "K": ZONE_OUT, "I": ZONE_OUT, "C": ZONE_OUT}
+
+
+def reach_cells(p):
+    """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell
+    outside it does nothing, and the tool says so (SPEC.md 141.53.1)"""
+    import tempfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import bbcourse as B
+    B.PIC_NOPLAN = True
+    held, p.head = p.head, p.make_head()
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "candy.bbc")
+        p.bbc(f, force=True)
+        c = B.compile_course(open(f).read(), fname=f, occluders=False)
+    p.head = held
+    return {(rc.wx, rc.wy) for rc in c.reach}
+
+
+def noocclude(p):
+    """SPEC.md 141.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
+    the course that NO FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open
+    edge (ZONE_OUT cells out, as many to each side as it is out, at most 2).  A rail is a wall at every
+    height, so the void behind one holds no ball; the jellies' gaps, the canes' jump and the cake's springs all lie in an open
+    edge's zone, so the cells a ball flies over keep their masks (CANDY.md section 11)"""
+    floors = set(p.cells)
+    goals = {(x, y) for x0, y0, x1, y1, _z, _e, _h in p.goals for x in range(x0, x1) for y in range(y0, y1)}
+    stand = floors - goals
+    railed = p.rail_edges()
+    zone = set()
+    for (x, y) in stand:
+        for side, (a, b) in DIRV.items():
+            n = (x + a, y + b)
+            if n in floors or n in p.walls or ((x, y), side) in railed:
+                continue
+            for i in range(0, ZONES.get(p.sec.get((x, y)), 0)):
+                w = min(i + 1, 2)
+                for j in range(-w, w + 1):
+                    zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
+    band = {(x + i, y + j) for (x, y) in floors | set(p.walls) for i in range(-3, 4) for j in range(-3, 4)}
+    band -= floors | set(p.walls)
+    d = [x - y for (x, y) in floors | set(p.walls)]
+    band = {(x, y) for (x, y) in band if min(d) - 2 <= x - y <= max(d) + 1}   # inside the picture's width
+    solid = floors | set(p.walls)
+    front = {(x, y) for (x, y) in band if any((x + i, y + j) in solid for i in range(4) for j in range(4) if i or j)}
+    cells = (band - zone) & reach_cells(p) & front       # (something must stand in front of a ball there)
+    rows = {}
+    for (x, y) in sorted(cells):
+        rows.setdefault(y, []).append(x)
+    runs = []
+    for y in sorted(rows):
+        xs = rows[y]
+        s0 = prev = xs[0]
+        for x in xs[1:] + [None]:
+            if x is None or x != prev + 1:
+                runs.append((s0, prev + 1, y))
+                s0 = x
+            prev = x
+    rects, open_ = [], {}
+    for x0, x1, y in runs:
+        k = (x0, x1)
+        if k in open_ and open_[k][1] == y:
+            open_[k][1] = y + 1
+        else:
+            if k in open_:
+                rects.append((x0, open_[k][0], x1, open_[k][1]))
+            open_[k] = [y, y + 1]
+    rects += [(k[0], v[0], k[1], v[1]) for k, v in open_.items()]
+    p.comment("the cells no ball is in (CANDY.md section 11): the void no fall reaches")
+    for x0, y0, x1, y1 in sorted(rects, key=lambda r: (r[1], r[0])):
+        p.raw("noocclude rect %d %d %d %d" % (x0, y0, x1, y1))
+    return len(cells), len(rects)
+
+
+noocclude(p)
+
+p.route = [(GX + .5, GY + 1.5), (TIN[0] + .5, TIN[1] + .5), (TX0 + 1, TY + .5), (TX0 + 1, TY + 2 + SL), (BX - 1, TY + 2 + SL),
+           (BX + 1.5, JY0 + 1.5), (BX + 4, JY0 + 1.5), (BX + 8, JY0 + 1.5), (BX + 12, JY0 + 1.5),
+           (LX0 + 2.5, JY0 + 1.5), (LX0 + 2.5, CY0 + 2), (LX0 + 2.5, CY0 + 5.5),
+           (LX0 + 3, FY0 + 2), (LX0 + 4.5, FY0 + 4.5), (WX + .5, FY0 + 4.5), (WX + 3, FY0 + 4.5),
+           (WX + 3, FY0 + 8), (RX0 + 1.5, RY0 + 1),
+           (RX0 + 1.5, RY0 + 4), (RX0 + 1.5, FB + .8), (RX0 + 4.5, FB + 1.5), (KX + 1, FB + 1.5), (KX + 4, FB + 1.5),
+           (IX0 + 1.5, FB + 1.5), (S1[0] + .5, S1[1] + 1.5), (S1[0] + .5, S1[1] + .5),
+           (CUP[0] + .5, CUP[1] + .5)]
+p.branches["LACE"] = [(BX + .5, JY1 - .5), (BX + 1, JY1 + .5), (LX0 - 1, JY1 + .5), (LX0 + 1, JY0 + 1)]
+
+if __name__ == "__main__":
+    p.head = p.make_head()
+    p.main(HERE, os.path.join(ROOT, "apps", "bonanza", "courses", "candy.bbc"))
