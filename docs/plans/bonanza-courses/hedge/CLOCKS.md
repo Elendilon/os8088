@@ -1,5 +1,14 @@
 # HEDGEHOP GARDENS: clock options (2026-12-04, for the owner to pick)
 
+**INSTALLED (2026-12-04, the clock integration pass).** `rose0` - `rose3` are in `tools/bbcourse.py`
+(`_clock_rose`, its label through the shared `_clock_label`; SPEC.md 141.18.5.2), drawing exactly what
+[clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `hedge.bbc` names them
+(`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 55,985 bytes in RAM with
+the song; the 8-byte form 63,343 + the song's 1,129 stored = **64,472, 552 under 65,024** (the stock crystal's
+64,520); 771 blocks, 167 masks, 2,226 records, LZ4 15,858 with the song (+119 on the crystal's); `--strict`
+clean; `--guide` with the route demo and the GOLD run passes on both cards; visibility 0 hidden stretches on
+every run. The paragraphs below were written before the install.
+
 **PICKED: A, `rose`, a STANDARD ROSE in a terracotta pot whose roses fall down the course. NOT YET
 INSTALLED.** A clock frame is code in `tools/bbcourse.py` (`_CLOCK_DRAW`, `CLOCK_STYLES`), which this
 round's art step may not change, and a `clock ... frame` names only a frame the tool draws (SPEC.md

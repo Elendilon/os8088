@@ -1110,7 +1110,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 # the prototype courses' (not shipped; SPEC.md 141.18.5.2's last list)
                 "sail0", "sail1", "sail2", "light3",
                 "keg0", "keg1", "keg2", "keg3",
-                "drum0", "drum1", "drum2", "drum3")
+                "drum0", "drum1", "drum2", "drum3",
+                "rose0", "rose1", "rose2", "rose3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13463,6 +13464,75 @@ def _clock_drum(p, x0, y0, tops, pos):
 
 
 _clock_frames("drum", _clock_drum, (0, 1, 2, 3))
+
+
+# HEDGEHOP GARDENS' `rose` (hedge/CLOCKS.md; palette 0 under `ground 1`: the tool's BLK is the void's dark blue on
+# the CGA, CYN light green, MAG light red, WHT yellow).  A STANDARD ROSE in the crystal's own silhouette - a
+# clipped round head on a stem in a terracotta pot - the digits on a yellow label across the head (no window).
+# The roses FALL down the course, the garden's own way of saying time is running out:
+#   rose0 (the gate)     in full bloom: six roses round the label
+#   rose1 (the knot)     four roses, two petals on the tile
+#   rose2 (the pond)     two roses, a scatter of petals round the pot
+#   rose3 (the lawn)     bare, the petals in a ring round the pot
+# The pot, the stem, the head and its roses are the face; the fallen petals are paint
+_ROSE_BLOOMS = [(0, -8), (-11, -4), (11, -4), (-11, 4), (11, 4), (0, 8)]      # (dx, dy) off the face, in pruning order
+_ROSE_N = {0: 6, 1: 4, 2: 2, 3: 0}
+_ROSE_FALLEN = {0: (), 1: ((-8, 3), (9, 1)), 2: ((-9, 3), (-4, 5), (6, 4), (11, 1)),
+                3: ((-10, 2), (-6, 5), (-1, 6), (4, 5), (9, 3), (12, 0))}
+
+
+def _clock_rose(p, x0, y0, tops, pos):
+    """`rose0` .. `rose3` (above): the fallen petals, the pot, the stem, the head round the digits' label, its roses"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy, n = a.cx, a.cy, a.fx, a.fy, a.n
+    rx, ry = 4 * n + 7, 10
+    _clock_top_shadow(a, 4, 10.0, 3.4)
+    for (dx, dy) in _ROSE_FALLEN[pos]:                   # fallen petals on the tile (paint)
+        x, y = cx + dx, cy + dy - 1
+        for (ddx, ddy, ink) in ((0, 0, MAG), (1, 0, MAG), (0, 1, BLK), (1, 1, MAG)):
+            a.put(x + ddx, y + ddy, ink, "shadow")
+    pot = set()                                     # the POT on the tile, where the crystal's plinth is
+    for y in range(cy - 10, cy + 1):
+        hw = 7.5 - 0.25 * (y - (cy - 10)) if y > cy - 9 else 8.5
+        pot |= {(x, y) for x in range(int(cx - hw), int(cx + hw) + 1)}
+
+    def potink(x, y):
+        if y <= cy - 9:
+            return WHT if x < cx - 2 else MAG       # its rim, lit
+        if x < cx - 4:
+            return WHT
+        if x > cx + 3 and (x + y) & 1:
+            return BLK
+        return MAG
+    a.blob(pot, potink)
+    dish_y = fy + ry - 1
+    for y in range(dish_y, cy - 10):                # the STEM, green, a blue edge each side
+        a.put(cx - 2, y, BLK)
+        a.put(cx - 1, y, CYN)
+        a.put(cx, y, CYN if y & 1 else BLK)
+        a.put(cx + 1, y, BLK)
+    head = {(x, y) for y in range(fy - ry, fy + ry + 1) for x in range(fx - rx, fx + rx + 1)
+            if ((x - fx + 0.5) / float(rx)) ** 2 + ((y - fy + 0.5) / float(ry)) ** 2 <= 1.0}
+
+    def leaf(x, y):
+        lab = _clock_label(a, x, y)                 # the label: the digits' field, and its edge
+        if lab is not None:
+            return lab
+        u, v = (x - fx + 0.5) / float(rx), (y - fy + 0.5) / float(ry)
+        if u + v < -0.9 and (x * 3 + y) % 3 == 0:
+            return WHT                              # sun on the leaves
+        if u + v > 0.45 and (x + y) & 1:
+            return BLK                              # the shade
+        if (x * 5 + y * 3) % 11 == 0:
+            return BLK                              # the leaves' texture
+        return CYN
+    a.blob(head, leaf)
+    for dx, dy in _ROSE_BLOOMS[:_ROSE_N[pos]]:            # the roses: red, a yellow heart, a blue ring
+        a.pattern((".KKK.", "KMWMK", "KMMMK", ".KKK."), fx + dx - 2, fy + dy - 2)
+    return a.done(tops)
+
+
+_clock_frames("rose", _clock_rose, (0, 1, 2, 3))
 
 
 def clock_pose(tsec, place):
