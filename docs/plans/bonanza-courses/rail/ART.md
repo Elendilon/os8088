@@ -83,16 +83,16 @@ last row is the compile of the file as committed.
 |---|---|---|
 | the 8-byte identity form, no song | 59,399 | 59,599 |
 | ...WITH the song (+2,238, a measured difference), the figure that binds | **61,637**: 3,387 under 65,024 | **61,837**: 3,187 under |
-| LZ4 with the song | 17,849 (`--strict`, section 10 of RAIL.md) | about 18,156 (the tank's +339 on the same compile, less the song's in-context share) |
+| LZ4 with the song | **17,851** (`--strict` and `--sizes`) | about **18,190** (17,851 + the tank's +339) |
 | masks | 187 of 256 | 179 of 256 |
 
 The art and the clock spend 760 bytes of the binding form between them, out of about 1,450 allowed.
 That leaves **3,187** for the owner (the floor was 2,500). In LZ4 the course stays under the 18,400 it
-was given, and 669 under the 90 s class's 18,825.
+was given, and 635 under the 90 s class's 18,825.
 
 ## Wanted, not drawn (for the bytes, or for the owner's hand)
 
-These are in RAIL.md section 9's wishlist. LZ4 binds hardest: about 250 bytes are left to the 18,400
+These are in RAIL.md section 9's wishlist. LZ4 binds hardest: about 210 bytes are left to the 18,400
 mark, and each piece below is that much or more.
 
 - **A station nameboard** on the station house's front face: "JUNCTION" just fits its 48 px.
