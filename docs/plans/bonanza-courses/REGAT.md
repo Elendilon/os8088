@@ -294,6 +294,14 @@ Every wall is blocks and records: price it against the room.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `sail0` - `sail2`, `light3`;
+regat/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, 57,843 bytes in RAM (RECB 4, the song in), the
+**8-byte form 62,905 + the song's 1,467 stored = 64,372, 652 under 65,024**; 963 blocks, 129 masks, 1,722
+records; LZ4 **16,251** (2,574 under the class's 18,825); `--strict` rc 0, no warning; the route demo 1,929
+steps (35.32 s), COMPLETE; `--guide --log BZDREGAT.BIN`: G1 35.1 s, G3 4 flights 0 panned, G9, G10, G11, G12
+(8.9 s / 8.4 s) on the CGA and the Hercules; visibility 0 of 7 marks below, 0 hidden stretches on the route
+and the recorded demo. The rows below are the stock-clock figures they replace.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR regat.bbc`, alone: 1 - 2 minutes on a quiet box) | passes, **and under `--strict` (all eight output files identical, byte for byte)**; no warning, nothing `accept`ed |
