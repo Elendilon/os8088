@@ -288491,6 +288491,11 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   the window. The leg and its foot plate are paint. PIN: binding 61,964 ->
   **61,604** (3,420 under), masks 226 -> 213, LZ4 -3.
 
+None of these eight courses is in `BZ_COURSES`, so the shipped game does
+not move: every file `bbcourse.py -o` writes for the default list, the
+pathway and the title (35 files) is byte-identical under the tool before
+and after (MEASURED, `cmp`; the `.bz-crs` stamp, a hash of the tool, apart).
+
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
 re-authored).
