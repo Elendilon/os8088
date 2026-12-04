@@ -129,6 +129,12 @@ prop blower 45 32 face -y region 39 22 51 33 strength 6 gust 64 64 flag
 spring 39 22 512
 surface sand rect 35 18 38 21
 cup 35 13
+# ART (docs/plans/bonanza-courses/regat/art.py draws the files and places them: regat/ART.md)
+art regat_tower.bba 400 283 world
+art regat_cottage.bba 369 252 world
+art regat_lane.bba -59 498 world
+art regat_floe1.bba 263 563 world
+art regat_floe2.bba 263 483 world
 # the cells no ball is in (REGAT.md section 11): the void no fall reaches
 noocclude rect 20 31 21 32
 noocclude rect 19 32 21 35
@@ -139,10 +145,10 @@ checkpoint 32 34 ball rubber   # flag 1
 checkpoint 52 33 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 6 10   # jetty
-clock 21 28   # lake
-clock 52 32   # beach
-clock 35 9   # the lighthouse's lamp
+clock 6 10   # jetty: a yacht moored, its sail slack
+clock 21 28   # lake: the sail drawing
+clock 52 32   # beach: the sail full
+clock 35 9   # the lighthouse's lamp, lit
 
 # the autopilot's route
 way 7 9

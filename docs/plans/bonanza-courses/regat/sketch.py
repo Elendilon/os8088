@@ -22,6 +22,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper, the crack)
 from penkit import DIRV                       # noqa: E402
+import art as ART                             # noqa: E402  (the course's art: regat/art.py, ART.md)
 
 ORIGIN = 304                                  # REGAT.md section 2: the camera's lattice (64 px of the picture)
 WIDTH = 104
@@ -257,10 +258,30 @@ p.wall(LH, TY0 - 2, LH + 2, TY0 - 1, ZT + 2.5, col=RED, note="the keeper's cotta
 CUP = (AX0 + 2, AY0 - 3)                  # at the ramp's head
 p.cup(*CUP)
 
-p.clock(6, 10, ZJ, "jetty")
-p.clock(LX0 - 1, LY0, ZL, "lake")
-p.clock(BX0 + 3, BY0, ZL, "beach")      # the NE corner: a clock post hides what is up-screen of it
-p.clock(LH + 3, TY0 - 1, ZTOP, "the lighthouse's lamp")
+# the clocks: the clock study's pick (regat/CLOCKS.md) is ICE YACHTS whose sails fill down the course and the
+# LIGHTHOUSE'S LAMP at the finish - frames the tool has not got yet (clocks/frames.py, the study's scratch).  They
+# are named here the moment tools/bbcourse.py knows them (CLOCKS.md, "Tool support"); until then the tool's crystal
+CLOCK_FRAMES = ("sail0", "sail1", "sail2", "light3")
+
+
+def _frames():
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+p.clock(6, 10, ZJ, "jetty: a yacht moored, its sail slack", frame=_FR[0])
+p.clock(LX0 - 1, LY0, ZL, "lake: the sail drawing", frame=_FR[1])
+p.clock(BX0 + 3, BY0, ZL, "beach: the sail full", frame=_FR[2])   # the NE corner: a post hides what is up-screen of it
+p.clock(LH + 3, TY0 - 1, ZTOP, "the lighthouse's lamp, lit", frame=_FR[3])
+
+p.comment("ART (docs/plans/bonanza-courses/regat/art.py draws the files and places them: regat/ART.md)")
+for _ln in ART.lines():
+    p.raw(_ln)
 
 
 ZONE_OUT = 4
