@@ -6,7 +6,7 @@ width 120
 origin 544
 ball rubber
 uses life magnet pickups seesaw spike wind
-palette 0
+palette 0 dim
 medals 60 78
 limit 99
 target 90

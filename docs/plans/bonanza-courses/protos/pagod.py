@@ -189,7 +189,7 @@ p.octa(X(SX), Y(S1 - 2), X(SX + 6), Y(S1 + 5))
 p.wall(X(SX + 2), Y(S1 - 2), X(SX + 5), Y(S1 - 1), ZG + 3, note="the shrine")
 p.cup(X(SX + 4), Y(S1))
 p.exit("EXIT: the garden shrine")
-p.clock(X(SX + 1), Y(S1 + 4), ZG, "shrine")
+p.clock(X(SX + 1), Y(S1 - 2), ZG, "shrine")
 p.clock(GX - 1, Y(29), ZG, "gate")
 
 # =========================================== the sheet ========================================================

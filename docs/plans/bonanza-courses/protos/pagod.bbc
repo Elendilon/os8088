@@ -105,7 +105,7 @@ checkpoint 28 6 ball glass   # flag 3 (glass)
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 15 12   # finial
 clock 30 5   # tower
-clock 34 31   # shrine
+clock 34 25   # shrine
 clock 22 41   # gate
 
 # the autopilot's route

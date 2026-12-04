@@ -71,7 +71,7 @@ class Manor(Proto):
 p = Manor("MANOR", "Hollow Manor", "HARD",
           "Trapdoors, a stair that will not keep still, a bookcase that is a door - then cross the cobweb and "
           "rise up the chimney as the ghost.",
-          ["rubber", "glass"], palette="1 dim", medals=(60, 78))
+          ["rubber", "glass"], palette=os.environ.get("MANOR_PAL", "1 dim"), medals=(60, 78))
 for s in "GHCURSTK":
     p.col(s, (150, 150, 170))
 
@@ -196,13 +196,13 @@ p.route = [(34.5, 29), (31.5, 29), (30.5, 28.5), (28.5, 28.5), (26.5, 28.5), (25
            (25.5, 16.5), (24.5, 16.5), (24.5, 17.5), (20.5, 17.5),
            (19.5, 20.5), (16.5, 23.5), (15.5, 26.5), (15.5, 29.5), (14.5, 30.5), (14.5, 15.5), (13.5, 15.5), (13, 26),
            (11.5, 28.5), (9.5, 28.5), (8.5, 38.5), (9.5, 38.5), (11.5, 39.5), (10.5, 37.5), (10.5, 36.5),
-           (10.5, 32.5), (8.5, 31.5), (8.5, 30.5), (8.5, 30.4, ZR + 1), (8.5, 29.5), (8.5, 14.5), (8.5, 12.5),
+           (10.5, 32.5), (9.5, 31.5), (8.5, 31.5), (8.5, 30.5), (8.5, 30.4, ZR + 1), (8.5, 29.5), (8.5, 14.5), (8.5, 12.5),
            (7.5, 12)]
 p.arcs |= {("main", 29)}
 p.branches["CRYPT"] = [(18.5, 24.5), (19.5, 26.5), (21.5, 26.5), (22.5, 23.5), (24.5, 30.5), (26.5, 30.5),
                        (27.5, 31.5), (27.5, 32.5), (27, 35)]
 
-p.beat(29.5, 29.5, "The graveyard", "In at the lych gate. Three rows of graves between iron railings, and the gap in "
+p.beat(28.5, 28.5, "The graveyard", "In at the lych gate. Three rows of graves between iron railings, and the gap in "
        "each railing is at the other end, so the path snakes. Headstones to steer round; nothing here kills.")
 p.beat(24.5, 16.5, "The knocker", "The plate at the end of the front step is the door knocker: roll over it and the "
        "front door (a gate) opens. A flag on the mat.")
@@ -213,11 +213,12 @@ p.beat(17.5, 24.5, "The hall of trapdoors", "A thin floor in a chequer. Every cy
 p.beat(14.5, 23, "The haunted stair", "Three see-saws end to end, each on its own clock, a third of a swing apart. A "
        "flight is a stair for under two seconds in five: roll on while its foot is down and ride the wave from flight "
        "to flight, or wait on a landing for the next to come down to you. One tile wide, the trapdoors below.")
-p.beat(13.5, 19.5, "The gallery", "Two tiles wide: the roof's wall on one side, nothing on the other. Two ghosts "
-       "(gusting blowers; a wisp shows while one blows) push across it toward the drop. Go between gusts.")
-p.beat(10.5, 28.5, "The bookcase", "The library's shelves have one gap, and a pad in it: a teleport. It puts the ball "
+p.beat(13.5, 19.5, "The gallery", "Two tiles wide: the roof's wall on one side, no rail on the other, and the stair well and the "
+       "hall below it. Two ghosts (gusting blowers; a wisp shows while one blows) push across it toward the drop. "
+       "Go between gusts.")
+p.beat(11.5, 27.5, "The bookcase", "The library's shelves have one gap, and a pad in it: a teleport. It puts the ball "
        "out between the same shelves in the STUDY, the turret with no door at the far left. Both ends are in view.")
-p.beat(10.5, 37.5, "Become the ghost", "In the study: the belfry's key, and a glass pad. The cobweb to the chimney "
+p.beat(11.5, 36.5, "Become the ghost", "In the study: the belfry's key, and a glass pad. The cobweb to the chimney "
        "breast is a membrane: a floor for glass alone. A flag at its mouth.")
 p.beat(8.5, 30.5, "Up the chimney", "The hearth's draught launches a glass ball - only glass - six units up the "
        "open-fronted flue. Steer it onto the end of the ridge.", z=ZU + 3.5)

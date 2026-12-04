@@ -6,7 +6,7 @@ width 120
 origin 624
 ball rubber
 uses gate glass seesaw spike tube wind
-palette 1 dim
+palette 2 dim
 medals 60 78
 limit 99
 target 90
@@ -169,6 +169,7 @@ way 11 39
 way 10 37
 way 10 36
 way 10 32
+way 9 31
 way 8 31
 way 8 30
 way 8 29

@@ -23,8 +23,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from protokit import Proto, ROOT
 
-PAL = "0"
-for a in sys.argv:                   # (experiments: --pal="0 dim ground 1", --ground)
+PAL = "0 dim"                        # green and brown scales over a dark red belly (tried: "0", "2", ground 1)
+for a in sys.argv:                   # (experiments: --pal="0", --pal="0 dim ground 1", --ground)
     if a.startswith("--pal="):
         PAL = a[6:]
 FLOAT = "--ground" not in sys.argv   # the dragon floats (a slab's short faces); --ground: faces to the ground
