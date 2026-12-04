@@ -155,7 +155,7 @@ prop bumper 16 12
 
 start 39 29
 checkpoint 34 28 ball steel   # flag 0
-checkpoint 38 24 ball rubber   # flag 1
+checkpoint 38 26 ball rubber   # flag 1
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 43 29  flat 1.5   # the start clock's tile

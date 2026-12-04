@@ -93,7 +93,7 @@ backglass.
   | | cell | sheet (a, s) | ball | where | before |
   |---|---|---|---|---|---|
   | 0 | (34, 28) | (6, 42) | steel | the right inlane, before the flipper | the flippers and the drain |
-  | 1 | (38, 24) | (14, 42) | rubber | the TROUGH, the lock's way out | the second launch and the drop targets |
+  | 1 | (38, 26) | (12, 44) | rubber | the TROUGH's lower end, past the pad, where the served ball rolls out | the second launch and the drop targets |
 
   Flag 1 is the reason the trough exists. A checkpoint respawns the ball it names, so a rubber
   flag anywhere steel can reach would make a steel ball that touches it respawn as rubber. Steel
@@ -267,6 +267,7 @@ notice:*
 | **the ramp's clock** | in the ramp's LEFT rail, at (-12, 36) | in its RIGHT rail, at (-8, 36) | `--guide` refused G11: the boost at the ramp's foot (face -x) pushes the ball towards the left rail, and the route demo's footprint met the clock's cell on 5 steps. On the right rail no run touches it (MEASURED) |
 | **the top lanes' mouths** | a half-unit step down from the band into each lane | a half-unit SLOPE one screen line deep (`ramp s` over the lower half of the band's last row of cells) | `--guide` refused G3 on the Hercules: the route demo's ball was in the air for 8 frames dropping into the left lane while the camera panned 4 columns. Levelling the lanes with the band cured G3, but then steel left at flag 0 with no light lit could not climb back to the ring (the tier to the lanes became a whole unit), and `--strict`'s NO TRAP refused it. The slope keeps every step between the flippers and the band at half a unit, and the ball never leaves the ground at the mouth |
 | **the gap in the lip** | a split cell (half band, half gallery) | a whole NOTCH cell at the band's height | the route search crashed in `_plan_stands` on the BONUS branch: it chose the split cell before the drop targets as a place to stand (`bbcourse.py` line 29897 accepts any cell in `c.tiles`, and a `Split` has no `z0` for `_way_point`). A tool bug, worked round in the sketch; reported in the refine report |
+| **flag 1** | (the prototype's flag 1 stood beside the lock's landing) | on the trough's lower end, one tile past the pad, not on the lock's OUT cell | `--selfcheck` (`courses`, item 3) refused a flag on a tube's OUT: its ink made the OUT read as a hole |
 | **the route demo** | not measured here on the prototype | **COMPLETE in 55.4 s**; the BONUS run 58.5 s | the above |
 | **heights** | (not checked here on the prototype) | the cabinet's right side, the lock housing and the left rail one unit proud of the floors beside them; the start clock's own tile half a unit down | `--strict` refuses "wall not above any floor beside it", and these four were what it named as the refined layout went in |
 
