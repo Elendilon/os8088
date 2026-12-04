@@ -3,9 +3,11 @@
 Physics and its camera; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: start scales steps furnace walk lens vault exits held soft
+        sections: start scales steps furnace walk lens updraft vault exits held
     python3 measure.py [COURSE.bbc] --gold DIR
         DIR/BZDALCH-GOLD.BIN: the run to the CELLAR's gold (exit 1) as a demo log, for `bbcourse.py --guide --log`
+    python3 measure.py [COURSE.bbc] --dither LOG.BIN ...     the camera's dither map on these runs, both cards
+    python3 measure.py [COURSE.bbc] --vis LOG.BIN ...        visibility on these RECORDED runs
     python3 measure.py [COURSE.bbc] --size
         the binding size (SPEC.md 141.30.4.1): the ONE part's 8-byte identity form plus the song's stored bytes
 
@@ -35,16 +37,17 @@ CH = {n: 1 << i for i, n in enumerate(B.GT_CHANNELS)}
 DEFAULT = os.path.join(ROOT, "apps", "bonanza", "courses", "alch.bbc")
 
 # the places (the sketch's constants)
-HIGH = {(x, y) for x in range(26, 31) for y in range(17, 22)} | {(29, 21), (30, 21)}     # the observatory and its sill
+HIGH = {(x, y) for x in range(28, 31) for y in range(17, 21)} | {(29, 21), (30, 21)}     # the observatory and its sill
 LOW = {(x, y) for x in range(31, 35) for y in range(19, 22)}                              # the furnace's ledge
 COALS = {(x, y) for x in range(35, 39) for y in range(20, 22)}
 HEARTH = {(x, y) for x in range(39, 43) for y in range(19, 23)}
 BEAM = {(x, y) for x in (30, 31) for y in range(22, 26)}
 HUB = {(x, y) for x in range(27, 35) for y in range(26, 36)}
-VAULT_HALL = {(x, y) for x in (28, 29) for y in range(43, 49)}
-ACROSS = {(x, y) for x in range(28, 38) for y in range(49, 53)}
+VAULT_HALL = {(x, y) for x in range(31, 37) for y in (40, 41)}           # laid +x off the landing
+ACROSS = {(x, y) for x in range(38, 42) for y in range(40, 49)} | {(37, y) for y in range(46, 49)}
 CELLAR = {(x, y) for x in range(43, 46) for y in range(28, 34)}
 WALK = {(x, y) for x in (41, 42) for y in range(23, 35)}
+GALLERY = {(x, y) for x in range(19, 25) for y in range(12, 18)} | {(x, y) for x in (19, 20) for y in range(18, 21)}
 
 
 def play_compile(path):
@@ -400,24 +403,60 @@ def m_furnace(L):
 
 def m_lens(L):
     """the LENS and the UPDRAFT: from the observatory's floor, only glass reaches the gallery"""
-    obs = sorted(k for k in HIGH if k[0] >= 26)
-    gal = {(x, y) for x in range(17, 21) for y in range(16, 21)}
-    gate(L, "THE LENS AND THE UPDRAFT (the observatory -> the gallery)", obs, gal, keys=[MX, K_L, K_U, MX],
+    obs = sorted(k for k in HIGH if k[1] <= 20)
+    gal = GALLERY
+    gate(L, "THE LENS AND THE UPDRAFT (the observatory -> the gallery)", obs, gal, keys=[MX, K_L, K_U, MY],
          zmin=9.5)
+
+
+def _turn(a):
+    """a ball from rest: key k1 held for t steps, then k2 held (the updraft's line: in -x along the lens, then -y)"""
+    path, mat, start, target, k1, t, k2, n, zmin = a
+    L = _gate.L if getattr(_gate, "L", None) is not None and _gate.L.path == path else Course(path)
+    _gate.L = L
+    p = ball(L.c, *start, mat=mat)
+    nf = p.nfall
+    for i in range(n):
+        p.step(k1 if i < t else k2)
+        if p.nfall != nf or p.mst == B.ST_SHATTER:
+            return "FELL"
+        if not p.air and cell(p) in target and zu(p) >= zmin and p.mat == mat:
+            return "THROUGH"
+    return "short"
+
+
+def m_updraft(L):
+    """the UPDRAFT as it is played: in along the lens (-x, or up the screen), then over to the gallery (-y): only glass
+    rises.  Each ball from rest on the lens's mouth, the first key held 0 - 3.9 s, then the second"""
+    starts = [(28, 18), (28, 19), (29, 18), (29, 19)]
+    jobs = [(L.path, mat, s, GALLERY, k1, t, k2, 600, 9.5) for mat in MATS for s in starts for k1 in (MX, K_U, K_L)
+            for k2 in (MY, K_U, K_R, 0) for t in range(0, 216, 6)]
+    with multiprocessing.Pool(2) as pool:
+        res = pool.map(_turn, jobs, chunksize=16)
+    tab = collections.defaultdict(collections.Counter)
+    eg = {}
+    for j, r in zip(jobs, res):
+        tab[B.MAT_NAMES[j[1]]][r] += 1
+        if r == "THROUGH":
+            eg.setdefault(B.MAT_NAMES[j[1]], (j[2], NAMES[j[4]], j[5], NAMES[j[6]]))
+    print("THE UPDRAFT AS PLAYED (the lens's mouth -> the gallery, %d runs: each ball from rest on 4 tiles, -x, U or L "
+          "held 0 - 3.9 s, then -y, U, R or nothing)" % len(jobs))
+    for m in sorted(tab):
+        print("   %-6s %s%s" % (m, dict(tab[m]), "   e.g. %s" % (eg[m],) if m in eg else ""))
 
 
 def m_vault(L):
     """the VAULT, one answer to a ball: the DROP into the hall (glass shatters), the retorts' pop-up spikes, the GAP
     (rubber's Hop)"""
     ch = CH["ring"] | CH["plus"]
-    landing = [(x, y) for x in (28, 29, 30) for y in (39, 40)]
-    gate(L, "THE RETORTS (the hall's top -> past the pop-up spikes, every 8th phase)", [(28, 41), (29, 41), (28, 43)],
-         {(x, y) for x in (28, 29) for y in (47, 48)}, keys=[PY, K_L, K_D], ts=range(0, 60, 6), ch=ch,
+    # (the hall runs +x off the landing: x 31 - 36, the retorts x 32 - 34, the gap x 37, the ledge x 38 - 39)
+    gate(L, "THE RETORTS (the hall's top -> past the pop-up spikes, every 8th phase)", [(31, 40), (31, 41)],
+         {(x, y) for x in (35, 36) for y in (40, 41)}, keys=[PX, K_R, K_D], ts=range(0, 60, 6), ch=ch,
          phases=tuple(range(0, 128, 8)), n=300)
-    gate(L, "THE GAP (the hall's last rows -> across)", [(x, y) for x in (28, 29) for y in (47, 48)], ACROSS,
-         keys=[PY, K_L, K_D], ts=range(0, 120, 2), ch=ch)
-    gate(L, "THE GAP from the hall's top, the pair +y through the retorts at every 4th phase",
-         [(28, 41), (29, 41)], ACROSS, keys=[PY], ts=range(20, 160, 3), ch=ch, phases=tuple(range(0, 128, 4)),
+    gate(L, "THE GAP (the hall's last rows -> across)", [(x, y) for x in (35, 36) for y in (40, 41)], ACROSS,
+         keys=[PX, K_R, K_D], ts=range(0, 120, 2), ch=ch)
+    gate(L, "THE GAP from the hall's top, the pair +x through the retorts at every 4th phase",
+         [(31, 40), (31, 41)], ACROSS, keys=[PX], ts=range(20, 160, 3), ch=ch, phases=tuple(range(0, 128, 4)),
          n=320)
 
 
@@ -483,7 +522,7 @@ def _held(a):
 
 
 STEEL_TILES = LOW | COALS | HEARTH | WALK | CELLAR | {(41, 23), (42, 23), (41, 24), (42, 24)}
-GLASS_TILES = HIGH | {(x, y) for x in range(17, 26) for y in range(16, 21)}
+GLASS_TILES = HIGH | GALLERY | {(x, y) for x in range(23, 28) for y in range(18, 21)}
 
 
 def m_held(L):
@@ -514,7 +553,30 @@ def m_held(L):
                                                  " ".join("%s%s:%d" % (k[0], k[1], v) for k, v in sorted(off[mat].items()))))
 
 
-SECTIONS = collections.OrderedDict((("start", m_start), ("scales", m_scales), ("steps", m_steps), ("furnace", m_furnace), ("lens", m_lens), ("vault", m_vault), ("walk", m_walk), ("held", m_held),
+def camdither(path, logs):
+    """THE DITHER MAP on this course's own runs (the whole-list --camcheck is the lead's): each log, both cards,
+    the guide's taps -> the samples and how many reverse (spine/measure.py's)"""
+    c = B.compile_course(open(path).read(), fname=path)
+    for fn in logs:
+        log = open(fn, "rb").read()
+        for herc in (False, True):
+            out = B.cam_dither(c, herc, log=log)
+            print("%s, %s: %s" % (os.path.basename(fn), "Hercules" if herc else "CGA", "; ".join(
+                "tap %d: %d samples, %d reverse" % (t, len(v), sum(1 for q in v if q[2] > q[3]))
+                for t, v in sorted(out.items()))))
+
+
+def vis(path, logs):
+    """VISIBILITY on the RECORDED runs (btop/art.py's call): the ball hidden, and each mark, on each log"""
+    c = B.compile_course(open(path).read(), fname=path)
+    for fn in logs:
+        lines, _summary = B.visibility(c, demo=open(fn, "rb").read())
+        print("%s:" % os.path.basename(fn))
+        for ln in lines:
+            print("    %s" % ln.strip())
+
+
+SECTIONS = collections.OrderedDict((("start", m_start), ("scales", m_scales), ("steps", m_steps), ("furnace", m_furnace), ("lens", m_lens), ("updraft", m_updraft), ("vault", m_vault), ("walk", m_walk), ("held", m_held),
                                     ("exits", m_exits)))
 
 
@@ -528,6 +590,10 @@ def main():
         elif a == "--gold":
             args = [x for x in args if x != sys.argv[i + 1]]
             return gold(args[0] if args else DEFAULT, sys.argv[i + 1])
+    if "--dither" in sys.argv or "--vis" in sys.argv:
+        logs = [x for x in args if x.upper().endswith(".BIN")]
+        path = ([x for x in args if x not in logs] or [DEFAULT])[0]
+        return (camdither if "--dither" in sys.argv else vis)(path, logs)
     path = args[0] if args else DEFAULT
     if "--size" in sys.argv:
         global SONG
