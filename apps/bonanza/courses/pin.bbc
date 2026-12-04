@@ -156,8 +156,8 @@ checkpoint 38 24 ball rubber   # flag 1
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 43 29  flat 1.5   # the start clock's tile
 clock 43 29   # start
-floor tile 22 34  flat 4.5   # the ramp clock's tile
-clock 22 34   # ramp
+floor tile 24 32  flat 4.5   # the ramp clock's tile
+clock 24 32   # ramp
 clock 18 10   # gallery
 
 # the autopilot's route
