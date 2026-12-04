@@ -33,7 +33,7 @@ backglass.
 | clocks | 3: at the plunger's foot (the start), at the foot of the ramp, in the gallery beside the cup |
 | song | `music pinball` (`apps/bonanza/music/pinball.bmu`, the SONG stage's; section 9 is its brief) |
 | the one new idea | **the second ball is the reward for the first**: steel cannot reach the jackpot, and the lock that ends its pass hands over the ball that can |
-| picture | 768 x 664 px (`width 96`, `origin 336`). ONE part, 54,977 bytes |
+| picture | 768 x 664 px (`width 96`, `origin 336`). ONE part, 55,091 bytes |
 
 ![the course as built: the engine's own picture, the route demo in red](pin/map.png)
 
@@ -221,8 +221,9 @@ palette 1. What would make it read as a pinball machine at a glance, in order of
    under each LOCK light (the plates).
 7. **Clocks**: a score-reel digit art (white on black) for the three clocks.
 
-The part has **32 masks** and **10,047 bytes** to spare (224 of 256, 54,977 of 65,024).
-**The LZ4 budget is nearly spent: 149 bytes to spare** (18,676 of the 90 s class's 18,825).
+The part has **30 masks** and **9,933 bytes** to spare (226 of 256, 55,091 of 65,024).
+**The LZ4 budget is nearly spent: 130 bytes to spare** (18,695 of the 90 s class's 18,825, with the song).
+The SONG stage's `pin/SONG.md` lists three cuts in the song that would give bytes back.
 The budget is reported and never refused (SPEC.md 141.27.5), but art will take the course
 over its class. The art step should weigh each piece against that, and `target` is the
 owner's lever if the class should move.
@@ -232,8 +233,8 @@ owner's lever if the class should move.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 6 - 17 min on this loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
-| the part | ONE part, **54,977 bytes** of 65,024 (10,047 to spare): map 15,936, 762 blocks, 1,938 occluder records, **224 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,696, props 6,009 |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,676** against the 90 s class's 18,825: under its class by **149** (with the SONG stage's `pinball.bmu`, its `--sizes`: part 54,979 bytes, LZ4 18,674, 151 under; pin/SONG.md) |
+| the part | ONE part, **55,091 bytes** of 65,024 (9,933 to spare), with the song: map 15,936, 767 blocks, 1,938 occluder records, **226 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,696, props 6,007 |
+| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,695** against the 90 s class's 18,825: under its class by **130**, with the song (the song alone is about 1,100 of it: pin/SONG.md) |
 | the occluder pass | at most 6 records in a block, 33,620 clocks (bound 50,050), 65 in a block row (128); the windmill's must-draw frame 23,510 clocks |
 | NO TRAP | passes, from the start and from both flags with the channels remembered (the compile's own check under `--strict`) |
 | `finish_reach_rule`, `finish_clock_rule` | pass (the compile under `--strict`) |
@@ -242,7 +243,7 @@ owner's lever if the class should move.
 | the route demo | **3,025 steps (55.38 s)**, steel then rubber, COMPLETE, exit 0, 0 falls, 0 returns, **2 Hops**, 1 boost, 742 bytes, 363 runs |
 | the branch BONUS's run (the tool's search over its way points; `pin/measure.py --bonus DIR` writes `BZDPIN-BONUS.BIN`) | **3,216 steps (58.5 s)**, exit 0 (the cup, the only exit), 0 falls, 2 Hops, 2 flags; its way points cross the extra ball's cell |
 | `--guide --log BZDPIN.BIN --log BZDPIN-BONUS.BIN`, both cards | **passes**. G1: 55.0 s and 58.5 s. G3: 8 and 9 flights, **0 panned**, on both cards. G11: **no clock touched**. G12: longest with no clock in view 10.4 s / 10.3 s on the CGA and 9.8 s / 9.6 s on the Hercules |
-| `--selfcheck` with this course alone | SELFCHECK_RESULT |
+| `--selfcheck` with this course alone, `--only`, two batches, `--jobs 2` (the whole run does not finish on this machine) | **batch A**, 22 sections (`courses gaps routes clockvis flags hud demos4 inc compact dither budget clockrule av guard kit width blocks camstop reachpath gate spike tilt`), on the file before flag 1 moved: **268 ok**, 9 FAIL. Eight are the one-course list's, as KEEP.md section 10 says: an AUTHOR course, the lift's slab, TRIAL's and MOON's clock controls (three 8R items), the pathway's ROLL, MILL's two `stop`s. The ninth was PIN's: `courses` item 3, the lock's OUT cell read as a hole because flag 1 stood on it; flag 1 moved (section 11). **Batch B**, 11 sections (`grammar courses split splitphys launch flags magnet boost tiltbase tlocc teleport`), on the file as it stands: **389 ok, 0 FAIL**. Not run: `path`, `pool`, `clockocc`, `clockdig` (they need FIRST, HOP and ROLL in the list and end the run), and the other heavy sections (`determinism hopplan airsafe art` and the rest of the 69) |
 | `--camcheck`, the shipped and test courses with PIN in the list | CAMCHECK_RESULT |
 | the hold-every-arrow sweep (`measure.py --only held`) | 7,168 runs, every fall in the drain or on the drop targets (section 3) |
 
