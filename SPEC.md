@@ -288436,6 +288436,17 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   and the bubbles are paint. BAY: binding 65,073 (49 OVER: two parts with
   the stock frame) -> **64,969** (55 under), masks 228 -> 225, LZ4 17,758
   -> 18,020.
+- **THE BIG TOP's `drum`** (`_clock_drum`; `btop/CLOCKS.md`; palette 2
+  under `ground 1`): a circus BASS DRUM lying across on a splayed stand, its
+  red shell laced with the white zig-zag of its cords, the digits on the
+  white band between them (no window), its near head lit. The drumroll
+  builds down the programme: **`drum0`** (the cannon) the mallet resting
+  across its top; **`drum1`** (the top stage) raised; **`drum2`** (the high
+  platform) striking, beat marks; **`drum3`** (the ring) a cymbal on top and
+  a burst of stars. The shell is the face; the stand, the mallet, the beat
+  marks, the cymbal and the stars are paint. BTOP (it carried LITTLE HOP's
+  `ball` until now): binding 63,972 with the crystal -> **63,964** (1,060
+  under), masks 230 (`ball`) -> 224, LZ4 18,232 (`ball`) -> 18,358.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
