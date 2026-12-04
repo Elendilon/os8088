@@ -1,0 +1,6 @@
+wake: wake0, wake1, wake2
+blocks 663; occluder masks 159 (of 256), records 1981
+one part, 49868 bytes in RAM (15156 under 65,024)
+on disk: LZ4 14088, LZB 11618
+its 8-byte identity form plus the song's 1208: 58598 (6426 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0
