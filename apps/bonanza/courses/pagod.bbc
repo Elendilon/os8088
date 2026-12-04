@@ -24,9 +24,7 @@ wall  rect  24  12  25  13  flat 6
 wall  rect  10  24  11  25  flat 9
 wall  rect  22  24  23  25  flat 9
 wall  rect  22  12  23  13  flat 9
-wall  rect  20  22  21  23  flat 12
 wall  rect  20  12  21  13  flat 13
-wall  rect  10  20  11  21  flat 15.5
 wall  rect  18  20  19  21  flat 15.5
 wall  rect  18  12  19  13  flat 15.5
 wall  rect  10  18  11  19  flat 18
@@ -48,10 +46,11 @@ floor rect  18  27  20  29  flat 3.5   # stepping stone 4, 3/4 up
 floor rect  16  27  18  29  flat 4.25   # stepping stone 5, 3/4 up
 floor rect  22  31  25  34  flat 2   # the GATE's yard, 3 x 3
 wall  rect  24  30  25  31  flat 5   # the gate's post
-hole  tile 19 23          # the lift's shaft
-floor rect  15  21  18  23  flat 12.25   # bracket 1: 1.25 up, three tiles of run-up off the lift
-floor rect  12  21  15  23  flat 13.5   # bracket 2: 1.25 up again; the top step rolls up from it
-floor rect   9  21  12  23  flat 14   # the TOP STEP: half a unit over bracket 2 and half under roof 4's terrace, each a 4 px climb (a roll, no Hop); a balcony a tile proud of the pagoda's face
+hole  tile 20 23          # the lift's shaft
+floor rect  15  21  18  23  flat 12.25   # the BRACKET: 1.25 up, three tiles of run-up off the lift
+floor rect  14  21  15  23  flat 12.5   # ...its last tile a 2 px climb higher, the stair's foot
+floor rect  10  21  14  23  ramp x 10 14 14.5 12.5   # the STAIR: a ramp up to roof 4's height
+floor rect   9  21  10  23  flat 14.5   # the TOP STEP: roof 4's height, a balcony a tile proud of the face
 guard rect  16  12  17  16 side +x
 guard rect  16  17  17  18 side +x
 guard rect  19  12  20  14 side +x
@@ -82,9 +81,9 @@ prop bumper 12 26
 spring 14 25 640
 surface sand rect 13 23 16 25
 prop bumper 17 23
-prop platform 19 23 3 period 128
+prop platform 20 23 3 period 128
 prop bumper 13 19
-tube launch 11 20 12 20  speed 0 -256 680
+tube launch 10 20 11 20  speed 0 -256 680
 surface sand rect 11 16 14 19
 pad glass 16 16
 surface ice rect 17 16 19 19
@@ -101,7 +100,7 @@ cup 29 25
 
 start 24 32
 checkpoint 17 24 ball rubber   # flag 0
-checkpoint 11 22 ball rubber   # flag 1
+checkpoint 9 22 ball rubber   # flag 1
 checkpoint 19 13 ball glass   # flag 2 (glass)
 checkpoint 28 6 ball glass   # flag 3 (glass)
 
@@ -123,13 +122,13 @@ way 17 26
 way 16 25
 way 14 25
 way 14 24
-way 19 24
-way 19 21
+way 20 24
+way 20 21
 way 16 22
-way 13 22
-way 11 22
-way 11 21
-way 11 20
+way 12 22
+way 9 22
+way 10 21
+way 10 20
 way 12 17
 way 15 17
 way 16 16

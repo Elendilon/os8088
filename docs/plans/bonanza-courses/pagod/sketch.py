@@ -85,9 +85,10 @@ p.floor("T", X(0), Y(S4), X(S3), Y(S3), Z3L, "roof 3's LEFT terrace, a unit lowe
 roof(S4, Z4, "roof 4, 9 x 9")
 roof(S5, Z5, "roof 5, the finial terrace, 7 x 7")
 for size, z in ((S1, Z1), (S2, Z2), (S3, Z3), (S4, Z4), (S5, Z5)):
-    if size != S3:                  # (roof 3's left corner is the TOP STEP)
+    if size not in (S3, S4):        # (roof 3's left corner is the TOP STEP, roof 4's the cannon's muzzle)
         horn(0, size - 1, z)
-    horn(size - 1, size - 1, Z3L if size == S3 else z)
+    if size != S3:                  # (roof 3's front corner is where the lift comes up)
+        horn(size - 1, size - 1, z)
     if size != S5:
         horn(size - 1, 0, z)
 p.wall(X(0), Y(0), X(SF), Y(SF), Z5 + 2.5, note="the finial's body")
@@ -126,21 +127,24 @@ p.surface("sand", X(SPX - 1), Y(11), X(SPX + 2), Y(13), (235, 215, 140))      # 
 p.flag(X(SPX + 3), Y(12), name="flag 0")
 p.bumper(X(SPX + 3), Y(11))         # a lantern beside the flag: every ball passes it
 # roof 2's left terrace (y 11 - 12): the LIFT, in a shaft against roof 3's wall
-LX = 9
+LX = 10                             # (at the terrace's end: three tiles of ground to the bracket, where the
+                                    # camera catches up with the ride before the Hop, G3)
 p.rooms.append("hole  tile %d %d          # the lift's shaft" % (X(LX), Y(11)))
 p.cells.pop((X(LX), Y(11)))
 p.lift(X(LX), Y(11), 3, period=128, zlow=Z2)
-# roof 3's left terrace (y 9 - 10): the BRACKET STEPS along roof 4's wall, each 3 long (the run-up the 1.5-unit
-# Hop wants: two tiles is not enough, MEASURED), and the TOP STEP, roof 4's height, joined to its terrace
-B1, B2 = Z3L + 1.25, Z3L + 2.5        # the brackets: 1.25 a Hop (rubber's BOOST; glass makes 0 of 720 tries, MEASURED)
-p.floor("S", X(5), Y(9), X(8), Y(11), B1, "bracket 1: 1.25 up, three tiles of run-up off the lift")
-p.floor("S", X(2), Y(9), X(5), Y(11), B2, "bracket 2: 1.25 up again; the top step rolls up from it")
-p.floor("T", X(-1), Y(9), X(2), Y(11), B2 + 0.5, "the TOP STEP: half a unit over bracket 2 and half under roof 4's terrace, each a 4 px climb (a "
-        "roll, no Hop); a balcony a tile proud of the pagoda's face")
+# roof 3's left terrace (y 9 - 10): the BRACKET - ONE Hop of 1.25 units off three tiles of run-up (rubber's BOOST;
+# glass makes 0 of 720 tries, MEASURED: the climb's strict lock) - and then the STAIR, a ramp up to roof 4's height
+# and the TOP STEP, a balcony a tile proud of the pagoda's face.  (Two brackets in a row panned the camera in the
+# second Hop's flight on both cards: every Hop along x is a flight ACROSS the screen, G3.  PAGOD.md section 11)
+B1 = Z3L + 1.25
+p.floor("S", X(5), Y(9), X(8), Y(11), B1, "the BRACKET: 1.25 up, three tiles of run-up off the lift")
+p.floor("S", X(4), Y(9), X(5), Y(11), B1 + 0.25, "...its last tile a 2 px climb higher, the stair's foot")
+p.ramp("S", "x", X(0), Y(9), X(4), Y(11), Z4, B1 + 0.25, "the STAIR: a ramp up to roof 4's height")
+p.floor("T", X(-1), Y(9), X(0), Y(11), Z4, "the TOP STEP: roof 4's height, a balcony a tile proud of the face")
 # roof 4's left terrace (y 7 - 8): the roof CANNON
-p.flag(X(1), Y(10), name="flag 1")
+p.flag(X(-1), Y(10), name="flag 1")
 p.bumper(X(3), Y(7))
-p.tube("launch", (X(1), Y(8)), (X(2), Y(8)), extra="speed 0 -256 680")
+p.tube("launch", (X(0), Y(8)), (X(1), Y(8)), extra="speed 0 -256 680")
 p.surface("sand", X(1), Y(4), X(4), Y(7), (235, 215, 140))        # the cannon's landing on roof 5
 
 # =========================================== 3. THE TOP ======================================================
@@ -217,8 +221,8 @@ p.route = [
     (X(6.5), Y(13.5)), (X(SPX + 0.5), Y(13.5)),                                                        # 8-9 roof 1
     (X(SPX + 0.5), Y(12)),                                                                             # 11 the spring's flight
     (X(4.5), Y(12.5)), (X(LX + 0.5), Y(12.5)), (X(LX + 0.5), Y(11.5), Z2), (X(LX + 0.5), Y(11.5), Z3L),    # 12-15 the lift
-    (X(LX + 0.5), Y(9.3)), (X(6.5), Y(10)), (X(3.5), Y(10)), (X(1), Y(10)),                          # 16-19 the brackets
-    (X(1.5), Y(9.5)), (X(1.5), Y(8.5)),                                                                # 20-21 the top step, the cannon
+    (X(LX + 0.5), Y(9.3)), (X(6.5), Y(10)), (X(2), Y(10)), (X(-0.5), Y(10)),                          # 16-19 the brackets
+    (X(0.5), Y(9.5)), (X(0.5), Y(8.5)),                                                                # 20-21 the top step, the cannon
     (X(2.5), Y(5.5)),                                                                                  # 24 its throw
     (X(5.5), Y(5.5)), (X(6.5), Y(PY + 0.5)),                                                           # 25-26 the pad
     (X(7.5), Y(PY + 1.5)), (X(8.5), Y(PY + 2.5)), (X(9.5), Y(PY + 3.5)), (bx, Y(3.5)),                # 27-30 the eaves
