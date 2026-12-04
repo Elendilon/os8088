@@ -1,0 +1,87 @@
+THE LESSON (the tail runs -x: the spine row y 44 up its middle, a lane either side; period 256, up 96, a tile every 32 steps, rippling -x with the ball)
+   from rest on (43, 43), the pair -x to x 42: through on 64 of 64 phases (0 - 252); the longest window every phase
+   from rest on (43, 43), the pair -x down the whole row to x 39: through on 64 of 64 phases (0 - 252); the longest window every phase
+   from rest on (43, 44), the pair -x to x 42: through on 36 of 64 phases (96 - 236); the longest window 144 steps (2618 ms)
+   from rest on (43, 44), the pair -x down the whole row to x 39: through on 30 of 64 phases (104, 124 - 236); the longest window 116 steps (2109 ms)
+   from rest on (43, 45), the pair -x to x 42: through on 64 of 64 phases (0 - 252); the longest window every phase
+   from rest on (43, 45), the pair -x down the whole row to x 39: through on 0 of 64 phases (none); the longest window 0 steps (0 ms)
+THE CROSSING (the tail plate at (41 - 42, 45 - 46) shuts the near lane y 45: the spine row y 44 is crossed once)
+   (43, 45) -x: the near lane, into the plate: through on 0 of 64 phases (none); the longest window 0 steps (0 ms)
+   (43, 45) -y across the spine row: through on 38 of 64 phases (64 - 212); the longest window 152 steps (2763 ms)
+   (43, 43) -x down the far lane: through on 64 of 64 phases (0 - 252); the longest window every phase
+THE BACK'S SPINES, one vertebra at a time (rubber at rest on its HIP-end corner (cx + 1, cy + 1), U held until it is on the head-end corner (cx - 1, cy - 1); period 128, up 44, a diagonal cell every 14 steps)
+   vertebra 1 (centre (33, 39)): through on 36 of 64 phases (74 - 16); the longest window 72 steps (1309 ms)
+   vertebra 2 (centre (29, 35)): through on 36 of 64 phases (2 - 72); the longest window 72 steps (1309 ms)
+   vertebra 3 (centre (25, 31)): through on 36 of 64 phases (58 - 0); the longest window 72 steps (1309 ms)
+THE GAPS between the vertebrae (the void cell on the diagonal, and the two beside it): from rest on the head-end corner (cx - 1, cy - 1), U held, a Hop TAPPED on step k (or HELD from it, or none): onto the next landing (cx - 3, cy - 3) on the ground
+   rubber, the gap after vertebra 1: rolled FELL; tap none; held none; running from the hip-end corner, a tap: pressed on steps 91, 93 (54 ms), as the ball was 0.82 .. 0.94 of the way across the head-end cell
+   rubber, the gap after vertebra 2: rolled FELL; tap none; held none; running from the hip-end corner, a tap: pressed on steps 91, 93 (54 ms), as the ball was 0.82 .. 0.94 of the way across the head-end cell
+   rubber, the gap after vertebra 3: rolled FELL; tap none; held none; running from the hip-end corner, a tap: pressed on steps 71, 88 - 93 (418 ms), as the ball was 0.00 .. 0.94 of the way across the head-end cell
+   steel, the gap after vertebra 1: rolled FELL; tap none; held none; running from the hip-end corner, a tap: none
+   steel, the gap after vertebra 2: rolled FELL; tap none; held none; running from the hip-end corner, a tap: none
+   steel, the gap after vertebra 3: rolled FELL; tap none; held none; running from the hip-end corner, a tap: none
+THE RUN over the whole back, NOT STOPPING: rubber from rest on the waist's corner (38, 44) at phase d, U held (the hip is the run-up), ONE Hop at each vertebra's head-end corner, to the withers' corner (22, 28)
+   the Hop pressed 0.6 of the way across: through on 40 of 64 phases (110 - 60); the longest window 80 steps (1454 ms)
+   the Hop pressed 0.7 of the way across: through on 41 of 64 phases (108 - 60); the longest window 82 steps (1490 ms)
+   the Hop pressed 0.8 of the way across: through on 38 of 64 phases (108 - 54); the longest window 76 steps (1381 ms)
+   the Hop pressed 0.9 of the way across: through on 29 of 64 phases (116 - 40, 46, 112); the longest window 54 steps (981 ms)
+   phase 0: the Hop lands every gap when pressed 55 - 90 of the way across (in hundredths)
+   phase 32: the Hop lands every gap when pressed 55 - 90 of the way across (in hundredths)
+   phase 112: the Hop lands every gap when pressed 55 - 90 of the way across (in hundredths)
+THE SCALES (fixed spikes the length of the flank, bare stripes at the claws): the flank's way held (-y up its first run, then -x along)
+   steel from rest on (37, 41): on the withers at (22, 27) after 7.9 s
+   steel from rest on (37, 35): on the withers at (22, 27) after 6.9 s
+   steel from rest on (36, 28): on the withers at (22, 28) after 4.3 s
+   rubber from rest on (37, 35): FELL after 0.6 s
+   rubber from rest on (36, 28): FELL after 0.6 s
+   rubber from the flank's foot (37, 36), its way held and a Hop tapped or held at every k of 60: no crossing unless printed above
+   steel from rest on (34, 40) on the back, U held: FELL
+   steel from rest on (33, 39) on the back, U held: FELL
+   steel from rest on (30, 36) on the back, U held: FELL
+THE CLAWS (magnets off the flank's near edge at x (30, 34), pulling +y): steel
+   at rest on (30, 27), let go 7 s: still at (30, 27)
+   at rest on (30, 28), let go 7 s: FELL (dragged off)
+   from rest on (32, 27), the pair -x past it: past at (28, 27)
+   from rest on (32, 28), the pair -x past it: past at (28, 28)
+   at rest on (34, 27), let go 7 s: still at (34, 27)
+   at rest on (34, 28), let go 7 s: FELL (dragged off)
+   from rest on (36, 27), the pair -x past it: past at (32, 27)
+   from rest on (36, 28), the pair -x past it: past at (32, 28)
+THE WINGBEAT (a timed see-saw, period 128, its root at x 23: the lift from the torso, z 6, to the neck's foot, z 8)
+   from rest on the torso (22, 24) at phase d: +x onto the root, -y to its back row, -x against the shoulder until lifted (9 s at most): through on 64 of 64 phases (0 - 126); the longest window every phase
+   from phase 0: on the shoulder after 4.1 s
+THE BREATH (two gusting blowers down the neck, x 20 - 21: blowing 64 steps in 128, a lull of 64): rubber, the pair -y held from rest at phase d
+   flag 1 -> landing A (ramp 1): through on 64 of 64 phases (0 - 126); the longest window every phase
+   landing A -> landing B (ramp 2): through on 40 of 64 phases (6 - 70, 74 - 76, 80, 102 - 104, 116, 122); the longest window 66 steps (1200 ms)
+   landing B -> the snout (ramp 3): through on 46 of 64 phases (108 - 70); the longest window 92 steps (1672 ms)
+   flag 1 -> the snout, no stop: through on 54 of 64 phases (56 - 34); the longest window 108 steps (1963 ms)
+   the alcove -> the snout (out to the lane x 20, then -y): through on 41 of 64 phases (78 - 28, 74); the longest window 80 steps (1454 ms)
+   at rest in the alcove (19, 13), 5.5 s from 16 phases: still there on 16
+   at rest on the landing (21, 17), 5.5 s from 16 phases: not blown off it on 16
+   at rest on the landing (20, 13), 5.5 s from 16 phases: not blown off it on 0
+THE JAWS (two rows of teeth y (8, 7), in unison, period 128 up 80): from rest on flag 2 (21, 9) at phase d
+   the pair -y: through on 17 of 64 phases (108 - 12); the longest window 34 steps (618 ms)
+   U (the diagonal, toward the cup): through on 7 of 64 phases (96 - 108); the longest window 14 steps (254 ms)
+THE START (43, 45): each arrow and pair held 12 s
+   L : FELL at 1.1 s
+   R : FELL at 1.1 s
+   U : FELL at 1.3 s
+   D : FELL at 1.1 s
+   +x: FELL at 0.9 s
+   -x: at rest on (42, 45)
+   +y: FELL at 0.9 s
+   -y: FELL at 1.1 s
+EVERY ARROW FROM REST ON EVERY TILE (351 tile-balls, 12 s each): none moves []
+   8 of the 8 end in a death from: (19,6) (19,7) (19,8) (19,9) (19,10) (20,7) (20,8) (21,4) (21,7) (21,8) (22,4) (22,7) (22,8) (22,9) (22,10) (22,23) (23,28) (24,6) (24,28) (24,30) (24,30)s (24,31) (24,31)s (24,32) (24,32)s (25,28) (25,30) (25,30)s (25,31) (25,31)s (25,32) (25,32)s (26,28) (26,30) (26,30)s (26,31) (26,31)s (26,32) (26,32)s (27,23) (27,28) (28,23) (28,28) (28,34) (28,34)s (28,35) (28,35)s (28,36) (28,36)s (29,27) (29,28) (29,34) (29,34)s (29,35) (29,35)s (29,36) (29,36)s (30,27) (30,28) (30,30) (30,30)s (30,34) (30,34)s (30,35) (30,35)s (30,36) (30,36)s (31,27) (31,28) (31,28)s (32,27) (32,28) (32,28)s (32,38) (32,38)s (32,39) (32,39)s (32,40) (32,40)s (33,27) (33,28) (33,28)s (33,38) (33,38)s (33,39) (33,39)s (33,40) (33,40)s (34,27) (34,28) (34,30) (34,30)s (34,38) (34,38)s (34,39) (34,39)s (34,40) (34,40)s (34,41) (34,41)s (34,42) (34,42)s (34,43) (34,43)s (34,44) (34,44)s (35,27) (35,28) (35,28)s (35,40) (35,40)s (35,41) (35,41)s (35,42) (35,42)s (35,43) (35,43)s (35,44) (35,44)s (36,27) (36,28) (36,29) (36,30) (36,31) (36,32) (36,33) (36,34) (36,35) (36,36) (36,37) (36,38) (36,39) (36,40) (36,41) (36,42) (36,43) (36,44) (37,27) (37,28) (37,29) (37,30) (37,31) (37,32) (37,33) (37,34) (37,35) (37,36) (37,37) (37,38) (37,39) (37,40) (38,43) (38,44) (39,43) (39,44) (40,43) (40,44) (42,44) (43,43) (43,44)
+   7 of the 8 end in a death from: (17,4) (19,4) (19,5) (19,13) (19,14) (19,21) (19,23) (19,23)s (20,4) (20,6) (20,9) (20,10) (20,13) (20,14) (20,16) (20,19) (20,20) (20,21) (20,23) (21,9) (21,10) (21,13) (21,14) (21,16) (21,19) (21,20) (21,21) (21,23) (22,5) (22,6) (22,21) (22,22) (23,27) (23,27)s (23,28)s (24,3) (24,4) (24,27) (24,27)s (24,28)s (25,27) (25,27)s (25,28)s (26,23) (26,27) (26,27)s (26,28)s (27,24) (27,27) (27,27)s (27,28)s (28,24) (28,27) (28,27)s (28,28)s (29,27)s (29,28)s (30,27)s (30,28)s (31,27)s (32,27)s (33,27)s (34,27)s (34,28)s (34,45) (34,45)s (35,27)s (35,45) (35,45)s (36,28)s (36,29)s (36,30)s (36,31)s (36,32)s (36,33)s (36,34)s (36,40)s (36,41)s (36,42)s (36,43)s (36,44)s (36,45) (37,28)s (37,29)s (37,30)s (37,31)s (37,32)s (37,33)s (37,34)s (37,40)s (37,41) (37,41)s (37,42) (37,42)s (37,43) (37,43)s (37,44) (37,44)s (38,45) (39,45) (40,45) (41,43) (41,44) (42,43) (42,45) (43,45)
+   6 of the 8 end in a death from: (17,3) (17,6) (18,4) (19,22) (19,28) (20,3) (20,5) (20,11) (20,12) (20,15) (20,17) (20,18) (20,22) (20,28) (20,28)s (21,3) (21,5) (21,6) (21,11) (21,12) (21,15) (21,17) (21,18) (21,22) (21,28) (21,28)s (22,3) (22,28) (22,28)s (23,23) (24,23) (25,23) (26,24) (36,27)s (36,35)s (36,36)s (36,37)s (36,38)s (36,39)s (36,45)s (37,27)s (37,35)s (37,36)s (37,37)s (37,38)s (37,39)s (37,45) (37,45)s
+   5 of the 8 end in a death from: (18,5) (18,6) (19,3) (19,27) (19,27)s (20,26) (20,26)s (20,27) (20,27)s (21,25) (21,26) (21,26)s (21,27) (21,27)s (22,24) (22,25) (22,26) (22,26)s (22,27) (22,27)s (23,4) (23,5) (23,6) (23,24) (24,24) (25,24)
+   4 of the 8 end in a death from: (20,24) (20,24)s (20,25) (20,25)s (21,24) (21,25)s
+   3 of the 8 end in a death from: (19,24) (19,24)s (19,25) (19,25)s
+NO SOFTLOCK AT REST: 351 tile-balls, moves of one arrow or pair (or with a Hop) held 0.5 - 5.5 s from phases 0, 40 and 80 and let go: the goal with NO death from 271, a goal or a death (a respawn) from 351
+   not without a death: (19,23)s (23,27)s (23,28)s (24,27)s (24,28)s (24,30) (24,30)s (24,31) (24,31)s (24,32) (24,32)s (25,27)s (25,28)s (25,30) (25,30)s (25,31) (25,31)s (25,32) (25,32)s (26,30) (26,30)s (26,31) (26,31)s (26,32) (26,32)s (28,34) (28,34)s (28,35) (28,35)s (28,36) (28,36)s (29,27) (29,28) (29,34) (29,34)s (29,35) (29,35)s (29,36) (29,36)s (30,27) (30,28) (30,30) (30,30)s (30,34) (30,34)s (30,35) (30,35)s (30,36) (30,36)s (31,27) (31,28) (32,27) (32,28) (33,27) (33,28) (34,27) (34,28) (34,30) (34,30)s (35,27) (35,28) (36,27) (36,28) (36,29) (36,30) (36,31) (36,32) (36,33) (36,34) (36,35) (37,27) (37,28) (37,29) (37,30) (37,31) (37,32) (37,33) (37,34) (37,35) (43,44)
+   not at all: 
+THE RUN (the route): at the goal, 1997 steps (36.3 s), exit 0, 0 deaths, 6 Hops, 3 of 3 flags, ball rubber
+THE RUN (the branch SCALE): at the goal, 2244 steps (40.8 s), exit 0, 0 deaths, 5 Hops, 2 of 3 flags, ball rubber
+rc 0
+
