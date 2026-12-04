@@ -11,10 +11,16 @@ model (`bbcourse.Physics` and its camera), never on an emulator and never by a p
 PREDICTED is arithmetic. Section 11 is what refinement changed and why, section 12 each risk's outcome,
 section 13 the owner's playtest list.*
 
+*ART (2026-12-04, section 17): four pieces of paint (the eye round the cup and its brow, scales down the
+body's sides, the teeth, the horns' rings; [spine/ART.md](spine/ART.md)) and a clock that is the dragon's EYE
+OPENING as the time goes ([spine/CLOCKS.md](spine/CLOCKS.md)), shipped as the crystal until the tool has its
+frames. Paint only: no geometry, clock or way point moved, and every run check below was re-taken on the file
+with the art.*
+
 **What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
-**56,376 bytes** of 65,024 (55,150 before the song; its 1,208 bytes and their directory entry add
-1,226), so **6,148 bytes are left for the art** above the 2,500 the owner keeps, 8,648 under the limit
-in all (section 9). The prototype was 89,210 before its song: it would have been TWO parts, and section 11 is how a third of it came off.
+**58,104 bytes** of 65,024 with the art (56,878 before the song; its 1,208 bytes and their directory entry
+add 1,226), **6,920 under the limit**; with the eye clocks once the tool has them, 58,504 (6,520 under). The
+refine left 56,376; the art and the clock spend 2,128 of it (section 17). The prototype was 89,210 before its song: it would have been TWO parts, and section 11 is how a third of it came off.
 
 **The idea.** A sleeping dragon, run from the tip of its tail to its eye. Its SPINES are pop-up
 spikes whose timers are stepped cell by cell, so they rise and sink in a WAVE that travels from tail to
@@ -201,7 +207,7 @@ back's wave.
   The head is where art helps most: the eye (the cup), the brow over it, the teeth.
 - **Decals**: scales on the flank and the hip; a membrane on the wing's plate; the eye's ring round
   the cup.
-- **Limits (MEASURED, the file as it stands)**: the binding form (the 8-byte identity form WITH the
+- **Limits (MEASURED before the art; section 10 has the figures with it)**: the binding form (the 8-byte identity form WITH the
   song, SPEC.md 141.30.4.1) is **56,376 of 65,024**: **6,148 bytes for art above the 2,500 the owner
   keeps**, at 8 bytes an occluder record in that form (about 768 records), plus whatever the blocks
   and masks a decal adds. Masks 148 of 256 (108 to spare). LZ4 12,911 against the class's budget of
@@ -215,19 +221,19 @@ back's wave.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR spine.bbc`, about 2 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal) |
-| the part | **ONE part**: 48,888 bytes in RAM (RECB 4) - map 17,664, 542 blocks, 1,954 occluder records, **148 masks** of 256, grid 6,818, props 4,884 |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1) | the 8-byte identity form **55,150** without the song (`one_part_len(model, 8)`), **56,376 with it** (the song's 1,208 bytes and its entry): **8,648 under 65,024, 6,148 over the 2,500 line** |
-| the course budget (reported, never refused) | LZ4 **12,911** against the 90 s class's 18,825 (5,914 to spare) |
+| the part | **ONE part**: 50,616 bytes in RAM (RECB 4) - map 17,664, 650 blocks (542 before the art), 1,954 occluder records, **148 masks** of 256 (the art is paint: 0), grid 6,818, props 4,884 |
+| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1) | the 8-byte identity form **56,878** without the song (`one_part_len(model, 8)`), **58,104 with it** (the song's 1,208 bytes and its entry): **6,920 under 65,024, 4,420 over the 2,500 line** (the refine's 56,376 before the art; with the eye clocks, MEASURED in-process, 58,504) |
+| the course budget (reported, never refused) | LZ4 **14,467** against the 90 s class's 18,825 (4,358 to spare; 12,911 before the art; about 14,938 with the eye clocks) |
 | the occluder pass | at most 9 records in a block, 42,170 clocks (bound 50,050), 67 in a block row (128) |
 | `finish_reach_rule`, `finish_clock_rule` | pass: the one finish cell reachable past 3 clock posts; the cup's clock is the head's (2) |
 | G9, G10 | the start sees clock 0; 3 clocks, no two in one window |
-| visibility | the route audit: 0 hidden stretches over 0.5 s (the ball over half hidden on 55 of 3,600 steps, wholly on 14). **On the RECORDED runs** (`visibility(c, demo=log)`, the route demo and the SCALE log): **0 hidden stretches over 0.5 s** on each; the 4 marks (2 pads, the cup, its pin) 100% seen |
-| `--guide`, the route demo and the SCALE run (`--log BZDSPINE.BIN --log BZDSPINE-SCALE.BIN`), both cards | G1 36.0 s and 40.5 s; **G3 7 flights and 10, 0 panned**; G11 no clock touched; G12 12.1 s at most with no clock in view |
-| the camera's dither map (`measure.py --dither`, these two runs only; the whole-list `--camcheck` is the lead's) | **0 reversals** on every tap (8, 15, 25), both runs, both cards |
-| the route demo | 1,981 steps (36.3 s to its last step, the goal at 36.0 s), rubber, COMPLETE, 0 falls, 0 returns, 6 Hops, 3 boosts, 3 of 3 flags, 1,090 bytes |
-| the SCALE run (`measure.py --scale DIR`) | 2,227 steps (40.5 s), the goal, 0 deaths, 5 Hops, 2 of 3 flags |
+| visibility | the route audit: 0 hidden stretches over 0.5 s (the ball over half hidden on 55 of 3,600 steps, wholly on 14). **On the RECORDED runs** (`visibility(c, demo=log)`, the route demo and the SCALE log): **0 hidden stretches over 0.5 s** on each; the 4 marks (2 pads, the cup, its pin) 100% seen. Re-taken with the art (`art.py --check --log` both logs): the same, 0 of 4 marks below |
+| `--guide`, the route demo and the SCALE run (`--log BZDSPINE.BIN --log BZDSPINE-SCALE.BIN`), both cards | G1 36.0 s and 40.5 s; **G3 7 flights and 10, 0 panned**; G11 no clock touched; G12 12.1 s at most with no clock in view (re-taken with the art: the same; with the eye clocks installed in-process: the same) |
+| the camera's dither map (`measure.py --dither`, these two runs only; the whole-list `--camcheck` is the lead's) | **0 reversals** on every tap (8, 15, 25), both runs, both cards (re-taken with the art) |
+| the route demo | 1,981 steps (36.3 s to its last step, the goal at 36.0 s), rubber, COMPLETE, 0 falls, 0 returns, 6 Hops, 3 boosts, 3 of 3 flags, 1,090 bytes (the same with the art) |
+| the SCALE run (`measure.py --scale DIR`) | 2,227 steps (40.5 s), the goal, 0 deaths, 5 Hops, 2 of 3 flags (the same with the art) |
 | no softlock (hedge's check, `measure.py --only soft`) | the goal or a respawn from every one of 351 tile-balls |
-| `--selfcheck --jobs 2` on this course alone, in four `--only` batches: every section but `path`, `pool`, `clockocc` and `clockdig` (they raise on a one-course list) and `camcheck` (the whole list's, the lead's) | **971 items green, 18 red; every red the list's, none the course's** (all four batches re-run on the file as it stands, the cup at (23, 5)). **A** (`seeds crosscommit grammar w9 wind airsafe palette tables courses split splitphys gaps physics props riser routes millroute`): 411 green, 4 red - `crosscommit`'s old-tree build (503031d4's tool finds no Makefile in its temporary tree) and the tube riser item with its two controls (no tube on a SPINE-only list: 0 of 0 steps). **B** (`play launch clockvis gap3 w4 flags y0moon hud demos4 hopplan inc compact dither budget twoseg title clockrule`): 99 green, 8 red - an AUTHOR course, a lift's slab, a course needing a branch for the flag pass's red arm, a demo that is the arrows' keys exactly, the two-part pathway control, TRIAL's and MOON's 8R controls. **C** (`av guard kit cache magnet water boost spike arch hump gate tilt tiltbase tlocc turn lift2 width`): 323 green, 2 red - the pathway's ROLL pad, TLFT not in the build. **D** (`sheets blocks pipeunder pipeover rampplane nohide unocclude camstop reachpath reachpump teleport art`): 138 green, 4 red - the sheeted-pathway control, MILL's two camera stops, and `reachpath`'s red arm (the tightened reach must be left by SOME demo; HOP's is the one that leaves it, and SPINE's stays inside, as a course's should). **The first B, with the cup on the crown's edge at (24, 5), raised `KeyError (25, 5)` in `w4`** (section 11): that was the course's, and moving the cup fixed it |
+| `--selfcheck --jobs 2` on this course alone, in four `--only` batches: every section but `path`, `pool`, `clockocc` and `clockdig` (they raise on a one-course list) and `camcheck` (the whole list's, the lead's) | **971 items green, 18 red; every red the list's, none the course's** (all four batches re-run on the file as it stands, the cup at (23, 5)). **A** (`seeds crosscommit grammar w9 wind airsafe palette tables courses split splitphys gaps physics props riser routes millroute`): 411 green, 4 red - `crosscommit`'s old-tree build (503031d4's tool finds no Makefile in its temporary tree) and the tube riser item with its two controls (no tube on a SPINE-only list: 0 of 0 steps). **B** (`play launch clockvis gap3 w4 flags y0moon hud demos4 hopplan inc compact dither budget twoseg title clockrule`): 99 green, 8 red - an AUTHOR course, a lift's slab, a course needing a branch for the flag pass's red arm, a demo that is the arrows' keys exactly, the two-part pathway control, TRIAL's and MOON's 8R controls. **C** (`av guard kit cache magnet water boost spike arch hump gate tilt tiltbase tlocc turn lift2 width`): 323 green, 2 red - the pathway's ROLL pad, TLFT not in the build. **D** (`sheets blocks pipeunder pipeover rampplane nohide unocclude camstop reachpath reachpump teleport art`): 138 green, 4 red - the sheeted-pathway control, MILL's two camera stops, and `reachpath`'s red arm (the tightened reach must be left by SOME demo; HOP's is the one that leaves it, and SPINE's stays inside, as a course's should). **The first B, with the cup on the crown's edge at (24, 5), raised `KeyError (25, 5)` in `w4`** (section 11): that was the course's, and moving the cup fixed it . **With the art** (it moved no geometry, clock or way, so the four batches were not re-run): `--only art,budget,compact,clockvis,clockrule,courses,blocks,nohide`, 86 green, 3 red, all three the one-course list's (the retired re-stamp, TRIAL's and MOON's 8R controls) |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak rows):
 `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzaring`, `bonanzaperf`,
@@ -374,6 +380,10 @@ python3 tools/bbmap.py apps/bonanza/courses/spine.bbc -o docs/plans/bonanza-cour
 python3 tools/bbmap.py apps/bonanza/courses/spine.bbc -o docs/plans/bonanza-courses/spine/map-scale.png --log DIR/BZDSPINE-SCALE.BIN
 python3 docs/plans/bonanza-courses/spine/measure.py > docs/plans/bonanza-courses/spine/measure.txt   # section 3
 python3 tools/bbcourse.py --selfcheck --jobs 2 --only <sections> apps/bonanza/courses/spine.bbc      # section 10's batches
+python3 docs/plans/bonanza-courses/spine/art.py                   # the art's .bba files and `art` lines (sketch.py takes them; then --bbc --force)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/spine/art.py --check --png docs/plans/bonanza-courses/spine --log DIR/BZDSPINE.BIN --log DIR/BZDSPINE-SCALE.BIN   # sizes, G-checks and visibility on both runs, the pictures
+BB_CACHE=0 python3 docs/plans/bonanza-courses/spine/art.py --price DIR2                  # what each piece costs
+BB_CACHE=0 JOBS=2 CLOCKKIT_CACHE=DIR3 python3 docs/plans/bonanza-courses/spine/clocks/sheet.py   # the clock study (--preview: frames.png)
 ```
 
 The binding size (section 10) is `bbcourse.one_part_len(model, 8)` on the compiled course, with the
@@ -390,3 +400,14 @@ curl and left wing it names are gone (section 11): its intro and the "wingbeat" 
 tail's last leg and the right wing.
 
 ## 17. The art
+
+The art stage's: [spine/ART.md](spine/ART.md) and [spine/CLOCKS.md](spine/CLOCKS.md), drawn by
+`spine/art.py` and `spine/clocks/frames.py`. Four pieces of PAINT make the body read as a dragon: the cup is
+the dragon's EYE (a red almond, black lids, a horn brow); scales run down the red sides of the tail, the hip,
+the vertebrae and the withers (not on the tops, where marks read as spike slits); teeth hang from the snout's
+edges and a fang is painted on each fang; the horns have growth rings. Together they cost 108 blocks, 1,728
+bytes of the binding form, 1,557 LZ4 and no mask. The tail's spade was drawn and STRUCK: past the leg it
+floats as an arrow pointing into the void. The clock is `wake`, the dragon's eye OPENING as the time goes (shut
+at the tail, half at the withers, wide at the crown beside the eye in the floor). It costs +400 binding, +476
+LZ4 and +11 masks, and hides the ball nowhere. It is named the moment the tool has its frames (CLOCKS.md,
+"Tool support"); until then the course ships the crystal.
