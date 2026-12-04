@@ -211,9 +211,39 @@ p.exit("EXIT: the dragon's eye")
 if FLOAT:
     p.float_all(3, 3, 60, 60)
 
-p.clock(41, 42, ZB, "tail", own_tile=True)
-p.clock(19, 26, ZW, "withers")
-p.clock(17, 5, ZH, "head")
+# the clocks: the PICK is `wake`, the dragon's EYE that OPENS as the time goes - shut at the tail, half open at the withers,
+# wide at the head, where it is the "other eye" beside the cup (spine/CLOCKS.md; its frames are drawn, priced and
+# checked in spine/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art step may not change,
+# so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support"); until then the course
+# ships the tool's crystal.  `--wake` forces the names (a file that compiles only once they are in).  The file's
+# order is the route's.  No clock moved for the art.
+CLOCK_FRAMES = ("wake0", "wake1", "wake2")
+
+
+def _frames():
+    if "--wake" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 3
+    except Exception:
+        return (None,) * 3
+
+
+_FR = _frames()
+p.clock(41, 42, ZB, "tail", own_tile=True, frame=_FR[0])
+p.clock(19, 26, ZW, "withers", frame=_FR[1])
+p.clock(17, 5, ZH, "head", frame=_FR[2])
+sys.path.insert(0, HERE)
+try:                                 # the art step's file (spine/art.py): its decals, when there
+    import art as ART                # noqa: E402
+except ImportError:
+    ART = None
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/spine/art.py draws the files and places them: spine/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 p.route = [(43.5, 45.5), (42.6, 45.5), (42.4, 43.5), (39.5, 43.5), (38.5, 44.5),
            (32.5, 38.5), (30.5, 36.5), (29.5, 35.5), (28.5, 34.5), (26.5, 32.5), (25.5, 31.5),

@@ -1,0 +1,6 @@
+plate: plate0, plate1, plate2
+blocks 650; occluder masks 145 (of 256), records 1958
+one part, 49324 bytes in RAM (15700 under 65,024)
+on disk: LZ4 13741, LZB 11304
+its 8-byte identity form plus the song's 1208: 57998 (7026 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0

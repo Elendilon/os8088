@@ -95,6 +95,11 @@ prop popspikes 20 7 period 128 on 80 seed 64
 prop popspikes 21 7 period 128 on 80 seed 64
 prop popspikes 22 7 period 128 on 80 seed 64
 cup 23 5
+# ART (docs/plans/bonanza-courses/spine/art.py draws the files and places them: spine/ART.md)
+art spine_eye.bba 262 128 world
+art spine_scales.bba -175 331 world
+art spine_teeth.bba 129 112 world
+art spine_horns.bba 225 77 world
 # the cells no ball is in (SPINE.md section 9): the void no fall reaches
 noocclude rect 16 26 18 29
 
