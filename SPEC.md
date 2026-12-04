@@ -288464,6 +288464,15 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   full, one out on the tile; **`gumb2`** (the cake) a last few, three out.
   The gumballs on the tile are paint. CANDY: binding 61,918 -> **62,262**
   (2,762 under), masks 126 -> 128, LZ4 +475.
+- **ROUNDHOUSE JUNCTION's `tank`** (`_clock_tank`; `rail/CLOCKS.md`;
+  palette 2 under `ground 1`): a railway WATER TOWER - a riveted tank on a
+  brick pier, a conical roof and a ball finial - the digits on a white band
+  (no window), and over them a gauge glass whose water falls down the
+  course: **`tank0`** (the station) full, a fresh drip under the crane's
+  nozzle; **`tank1`** (the signal box) three fifths; **`tank2`** (the pier)
+  and **`tank3`** (the summit) a quarter. The water crane's hose and the
+  pier's stays are paint. RAIL: binding 61,620 -> **61,820** (3,204 under),
+  masks 187 -> 179, LZ4 +339.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
