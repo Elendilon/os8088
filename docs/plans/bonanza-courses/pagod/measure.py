@@ -2,10 +2,10 @@
 """COURSE PAGOD, PORCELAIN PAGODA: the MEASURED numbers of ../PAGOD.md section 3, on the tool's model
 (tools/bbcourse.py's Physics; never an emulator).  Host-only; nothing in `make` runs it.
 
-    python3 measure.py [COURSE.bbc] [--only SECTION,...]
+    python3 measure.py [COURSE.bbc] [--only SECTION,...] [--log DEMO ...]
 
 The climb is rubber's and the descent glass's.  `climb` holds each Hop of the climb (the stones' 3/4 steps, the
-brackets' 1.25 and the top step's 1) for each ball from rest with every Hop step and "and again"; `drops` takes
+bracket's 1.25 and the stair's rolls) for each ball from rest with every Hop step and "and again"; `drops` takes
 every fall the vase meets on the way down and its landing speed against glass's shatter threshold (HTHR 552,
 SPEC.md 141.17), with the margin; `pieces` is the beam, the paper screen, the burner, the chimes and the pond for
 each ball; `held` and `soft` are lode/measure.py's (every arrow from rest on every tile; no softlock with the
@@ -86,9 +86,8 @@ HOPS = (   # (what, from (x, y), the pair, done(p))
     ("stone 3 -> stone 4 (3/4 up, -y)", (19, 30), MY, lambda p: cell(p)[1] <= 28),
     ("stone 4 -> stone 5 (3/4 up, -x)", (19, 28), MX, lambda p: cell(p)[0] <= 17),
     ("stone 5 -> roof 1 (3/4 up, -y)", (17, 28), MY, lambda p: cell(p)[1] <= 26),
-    ("roof 3L -> bracket 1 (1.25 up, -x)", (20, 21), MX, lambda p: cell(p)[0] <= 17),
-    ("bracket 1 -> bracket 2 (1.25 up, -x)", (17, 21), MX, lambda p: cell(p)[0] <= 14),
-    ("bracket 2 -> the top step (1/2 up, a roll, -x)", (14, 21), MX, lambda p: cell(p)[0] <= 11),
+    ("roof 3L (the lift's top) -> the bracket (1.25 up, -x)", (20, 22), MX, lambda p: cell(p)[0] <= 17),
+    ("the bracket -> the stair -> the top step (rolls, -x)", (16, 22), MX, lambda p: cell(p)[0] <= 9),
 )
 
 
@@ -140,9 +139,10 @@ def landing(c, at, key, mat=GLS, vx=0, vy=0, n=600, z_below=None):
 DROPS = (   # (what, from, keys, speeds to try)
     ("roof 5 -> roof 4's eave (2.5)", (16, 16), PX),
     ("roof 4's eave -> roof 3's eave (2.5)", (18, 16), PX),
-    ("the beam's low end -> the first tower (1)", (19, 9), MY),
+    ("roof 3's eave -> the beam's raised end", (19, 13), MY),
+    ("the beam's low end -> the first tower (0: level)", (19, 9), MY),
     ("the burner tower -> the court, IN the smoke (6)", (29, 7), PY),
-    ("the chime walk -> the koi pond (1)", (28, 19), PY),
+    ("the chime walk -> the koi pond (2, into water)", (28, 19), PY),
 )
 
 
@@ -163,7 +163,7 @@ def m_drops(L):
     p = ball(c, 19, 9, mat=GLS)
     lv = landing(c, (19, 11), MY)
     print("   (the beam's RAISED end, tipped back, to the tower: %s %d)" % (lv[2], lv[0]))
-    for x in (27, 30):
+    for x in (30,):
         lv = landing(c, (x, 7), PY, vy=256)
         print("   (the burner fall OUTSIDE the smoke, from (%d, 7) at 256: %s %d)" % (x, lv[2], lv[0]))
 
@@ -328,8 +328,42 @@ def m_exits(L):
                             p.nfall, p.nhop, p.nckpt, " > ".join(MATN[m] for m in mats)))
 
 
+LOGS = []                                   # --log FILE (repeatable): the recorded runs `audit` reads
+
+
+def m_audit(L):
+    """THE BINDING SIZE, THE VISIBILITY AUDIT ON THE RECORDED RUNS AND THE CAMERA (NOTE-1526, manor/measure.py's
+    form): the ONE part's 8-byte identity form without the song plus the song's stored bytes, under 65,024
+    (SPEC.md 141.30.4.1, 141.50.3); B.visibility on each --log; cam_dither on each --log alone, both cards"""
+    c = B.compile_course(open(L).read(), fname=L)
+    song = B._music()[1][B.course_song(c)]
+    f4, f8 = B.one_part_len(B._nosong(c.model), 4), B.one_part_len(B._nosong(c.model), 8)
+    print("SIZE: the part %d bytes (4-byte form, no song); the 8-byte identity form %d; the song %d stored; the form "
+          "that binds %d of %d, %d to spare; %d masks of 256; LZ4 %d" % (
+              f4, f8, len(song), f8 + len(song), B.PARTMAX, B.PARTMAX - f8 - len(song), len(c.masks),
+              sum(B.packed_len(x, "lz4") for x in (c.sstored or [c.stored]))))
+    if not LOGS:
+        print("AUDIT: the recorded runs need --log FILE (BZDPAGOD.BIN from `bbcourse.py -o DIR`)")
+        return
+    for lg in LOGS:
+        log = open(lg, "rb").read()
+        lines, _summary = B.visibility(c, demo=log)
+        print("VISIBILITY on %s:" % os.path.basename(lg))
+        for ln in lines:
+            if "route:" in ln or "demo:" in ln or "steps " in ln or "visibility" in ln:
+                print(ln)
+        for herc in (False, True):
+            res = B.cam_dither(c, herc, log=log, taps=(8, 15, 25))
+            rev = {t: [s for s in v if s[2] > s[3]] for t, v in res.items()}
+            print("  THE DITHER MAP on %s alone, %s: %s" % (os.path.basename(lg), "Hercules" if herc else "CGA",
+                  "; ".join("tap %d: %d of %d reverse%s" % (t, len(rev[t]), len(res[t]),
+                                                             (" %s" % rev[t][:3]) if rev[t] else "")
+                            for t in sorted(res))))
+        sys.stdout.flush()
+
+
 SECTIONS = collections.OrderedDict((("climb", m_climb), ("drops", m_drops), ("pieces", m_pieces),
-                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
+                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits), ("audit", m_audit)))
 
 
 def main():
@@ -338,6 +372,9 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == "--only":
             only = sys.argv[i + 1].split(",")
+            args = [x for x in args if x != sys.argv[i + 1]]
+        if a == "--log":
+            LOGS.append(sys.argv[i + 1])
             args = [x for x in args if x != sys.argv[i + 1]]
     path = args[0] if args else DEFAULT
     for name, fn in SECTIONS.items():
