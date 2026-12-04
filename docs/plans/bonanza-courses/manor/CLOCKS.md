@@ -1,5 +1,14 @@
 # HOLLOW MANOR: the clocks
 
+**INSTALLED (2026-12-04, the clock integration pass).** `tallow0` - `tallow2` are in `tools/bbcourse.py`
+(`_clock_tallow`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
+pixel and top compared), and `manor.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as
+written (`BB_CACHE=0`): ONE part, 47,965 bytes in RAM with the song; the 8-byte form 49,937 + the song's 1,661
+stored = **51,598, 13,426 under 65,024** (the stock crystal's 51,638); 862 blocks, 135 masks, 997 records, LZ4
+16,856 with the song (+110 on the crystal's); `--strict` clean; `--guide` with the route demo and the crypt's
+run passes on both cards; visibility 0 hidden stretches on every run. The paragraphs below were written before
+the install.
+
 *The art step, 2026-12-04. The method is [../clockkit.py](../clockkit.py)'s and the brief the course guide's G23:
 a clock that belongs to the place and shows time running out by what it does. The concepts are drawn, priced
 and checked in [clocks/frames.py](clocks/frames.py); [clocks/sheet.py](clocks/sheet.py) compiles the course with

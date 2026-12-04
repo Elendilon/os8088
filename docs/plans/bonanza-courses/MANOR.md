@@ -343,6 +343,15 @@ the ridge 35 - 37, the bell at 38.7. The crypt's run is 42.9 s and ends below gr
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `tallow0` - `tallow2`;
+manor/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **47,965** bytes in RAM (RECB 4, the song in); the
+**8-byte form 49,937 + the song's 1,661 stored = 51,598, 13,426 under 65,024** (the binding figure; 51,638 with
+the stock crystal); 862 blocks, **135** masks, 997 records; LZ4 **16,856** with the song (1,969 under 18,825);
+`--strict` rc 0, no warning; the route demo 2,129 steps (38.98 s), COMPLETE; the crypt's run (`measure.py
+--crypt`) 2,401 steps (43.7 s), exit 1; `--guide` over both logs: G1 38.7 / 43.7 s, G3 2 / 4 flights 0 panned,
+G9, G10, G11 no clock touched, G12 6.5 / 8.8 s CGA and 3.4 / 8.9 s Hercules. Visibility: 0 of 7 marks below, 0
+hidden stretches over 0.5 s on the route, the route demo and the crypt's run.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR manor.bbc`, alone: about two minutes on this box) | passes under `--strict`; **no warning**, nothing `accept`ed |
