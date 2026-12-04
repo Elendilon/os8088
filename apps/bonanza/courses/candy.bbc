@@ -217,6 +217,12 @@ noocclude rect 35 47 39 48
 noocclude rect 35 48 38 49
 noocclude rect 42 48 43 49
 noocclude rect 35 49 37 56
+# ART (docs/plans/bonanza-courses/candy/art.py draws the files and places them: candy/ART.md)
+art candy_bed.bba 39 179 world
+art candy_lace.bba -51 198 world
+art candy_sprinkles.bba -90 434 world
+art candy_drips.bba -128 681 world
+art candy_jelly.bba -8 244 world
 
 start 9 6
 checkpoint 34 31 ball rubber   # flag 0
