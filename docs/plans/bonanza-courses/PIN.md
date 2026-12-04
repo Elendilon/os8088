@@ -6,7 +6,10 @@ the engine. `apps/bonanza/courses/pin.bbc` says `guide` and passes, alone and un
 `--strict`, every check a shipped course is held to (section 10). It is **NOT in the build**:
 there is no `BZ_COURSES` entry and no pathway pad, which are a later step's work. `pin/sketch.py`
 draws the sheet and writes the course (`--bbc --force`). `pin/measure.py` produces section 3's
-numbers. Distances are in tiles and heights in units. A tile here is a SCREEN diamond: the
+numbers. **ART (2026-12-04)**: the song cut, the marquee gone, a JACKPOT sign on the backglass and a
+LOCK insert, score-reel clocks studied and drawn but not yet in the tool (sections 16, 17; pin/ART.md,
+pin/CLOCKS.md): still one part, LZ4 18,763 (62 under its class), the 8-byte identity form with the song 61,974
+(3,050 under 65,024). Distances are in tiles and heights in units. A tile here is a SCREEN diamond: the
 sheet's `(a, s)` is the cell whose top is `a` diamonds across and `s` half-diamonds down
 (a = wx - wy, s = wx + wy - 20). A number marked MEASURED was run on the tool's model
 (`bbcourse.Physics` and its camera). None was taken on an emulator or by a player. A number
@@ -33,7 +36,7 @@ backglass.
 | clocks | 3: at the plunger's foot (the start), at the foot of the ramp, in the gallery beside the cup |
 | song | `music pinball` (`apps/bonanza/music/pinball.bmu`, the SONG stage's; section 9 is its brief) |
 | the one new idea | **the second ball is the reward for the first**: steel cannot reach the jackpot, and the lock that ends its pass hands over the ball that can |
-| picture | 768 x 664 px (`width 96`, `origin 336`). ONE part, 55,091 bytes |
+| picture | 768 x 648 px (`width 96`, `origin 336`). ONE part, 54,722 bytes with the song (the art stage's); its 8-byte identity form with the song 61,974 |
 
 ![the course as built: the engine's own picture, the route demo in red](pin/map.png)
 
@@ -221,7 +224,8 @@ palette 1. What would make it read as a pinball machine at a glance, in order of
    under each LOCK light (the plates).
 7. **Clocks**: a score-reel digit art (white on black) for the three clocks.
 
-The part has **30 masks** and **9,933 bytes** to spare (226 of 256, 55,091 of 65,024).
+The part has **30 masks** and **9,933 bytes** to spare (226 of 256, 55,091 of 65,024). *(The art stage: the
+binding figure is the 8-byte identity form with the song, SPEC.md 141.30.4.1: 62,299 here, 2,725 to spare.)*
 **The LZ4 budget is nearly spent: 130 bytes to spare** (18,695 of the 90 s class's 18,825, with the song).
 The SONG stage's `pin/SONG.md` lists three cuts in the song that would give bytes back.
 The budget is reported and never refused (SPEC.md 141.27.5), but art will take the course
@@ -233,17 +237,17 @@ owner's lever if the class should move.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 6 - 17 min on this loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
-| the part | ONE part, **55,091 bytes** of 65,024 (9,933 to spare), with the song: map 15,936, 767 blocks, 1,938 occluder records, **226 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,696, props 6,007 |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,695** against the 90 s class's 18,825: under its class by **130**, with the song (the song alone is about 1,100 of it: pin/SONG.md) |
+| the part (the ART stage's numbers) | ONE part, **54,722 bytes** with the song: map 15,552, 789 blocks, 1,938 occluder records, **226 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,664, props 5,706. Its 8-byte identity form with the song (the one that binds, SPEC.md 141.30.4.1) **61,974, 3,050 under 65,024** (the refine's: 55,091 and 62,299) |
+| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,763** against the 90 s class's 18,825: under its class by **62**, with the song and the art (the refine's: 18,695) |
 | the occluder pass | at most 6 records in a block, 33,620 clocks (bound 50,050), 65 in a block row (128); the windmill's must-draw frame 23,510 clocks |
 | NO TRAP | passes, from the start and from both flags with the channels remembered (the compile's own check under `--strict`) |
 | `finish_reach_rule`, `finish_clock_rule` | pass (the compile under `--strict`) |
 | G9, G10 | the start sees clock 0; 3 clocks, no two in one window |
-| visibility | 0 of 9 marks below; **0 hidden stretches over 0.5 s**. The three tubes' mouths, the pad, the cup and its pin are all 100% seen. Over the route's 3,600-step window the ball is over half hidden on 163 steps, wholly hidden on 44, and in a tube on 24 |
+| visibility | 0 of 9 marks below; **0 hidden stretches over 0.5 s** on the route AND on both RECORDED runs (the route demo's and the BONUS log: `pin/art.py --check --log`, the art stage); the DITHER MAP on both logs, both cards, taps 8, 15, 25: 0 reverse. The three tubes' mouths, the pad, the cup and its pin are all 100% seen. Over the route's 3,600-step window the ball is over half hidden on 163 steps, wholly hidden on 44, and in a tube on 24 |
 | the route demo | **3,025 steps (55.38 s)**, steel then rubber, COMPLETE, exit 0, 0 falls, 0 returns, **2 Hops**, 1 boost, 742 bytes, 363 runs |
 | the branch BONUS's run (the tool's search over its way points; `pin/measure.py --bonus DIR` writes `BZDPIN-BONUS.BIN`) | **3,216 steps (58.5 s)**, exit 0 (the cup, the only exit), 0 falls, 2 Hops, 2 flags; its way points cross the extra ball's cell |
-| `--guide --log BZDPIN.BIN --log BZDPIN-BONUS.BIN`, both cards | **passes**. G1: 55.0 s and 58.5 s. G3: 8 and 9 flights, **0 panned**, on both cards. G11: **no clock touched**. G12: longest with no clock in view 10.4 s / 10.3 s on the CGA and 9.8 s / 9.6 s on the Hercules |
-| `--selfcheck` with this course alone, `--only`, two batches, `--jobs 2` (the whole run does not finish on this machine) | **batch A**, 22 sections (`courses gaps routes clockvis flags hud demos4 inc compact dither budget clockrule av guard kit width blocks camstop reachpath gate spike tilt`), on the file before flag 1 moved: **268 ok**, 9 FAIL. Eight are the one-course list's, as KEEP.md section 10 says: an AUTHOR course, the lift's slab, TRIAL's and MOON's clock controls (three 8R items), the pathway's ROLL, MILL's two `stop`s. The ninth was PIN's: `courses` item 3, the lock's OUT cell read as a hole because flag 1 stood on it; flag 1 moved (section 11). **Batch B**, 11 sections (`grammar courses split splitphys launch flags magnet boost tiltbase tlocc teleport`), on the file as it stands: **389 ok, 0 FAIL**. Not run: `path`, `pool`, `clockocc`, `clockdig` (they need FIRST, HOP and ROLL in the list and end the run), and the other heavy sections (`determinism hopplan airsafe art` and the rest of the 69) |
+| `--guide --log BZDPIN.BIN --log BZDPIN-BONUS.BIN`, both cards | **passes** (re-run with the art). G1: 55.0 s and 58.5 s. G3: 8 and 9 flights, **0 panned**, on both cards. G11: **no clock touched**. G12: longest with no clock in view 10.1 s / 12.6 s on the CGA and 10.1 s / 12.5 s on the Hercules (the refine's: 10.4 / 10.3 and 9.8 / 9.6: the marquee's removal moved the picture's top) |
+| `--selfcheck` with this course alone, `--only`, two batches, `--jobs 2` (the whole run does not finish on this machine) | **batch A**, 22 sections (`courses gaps routes clockvis flags hud demos4 inc compact dither budget clockrule av guard kit width blocks camstop reachpath gate spike tilt`), on the file before flag 1 moved: **268 ok**, 9 FAIL. Eight are the one-course list's, as KEEP.md section 10 says: an AUTHOR course, the lift's slab, TRIAL's and MOON's clock controls (three 8R items), the pathway's ROLL, MILL's two `stop`s. The ninth was PIN's: `courses` item 3, the lock's OUT cell read as a hole because flag 1 stood on it; flag 1 moved (section 11). **Batch B**, 11 sections (`grammar courses split splitphys launch flags magnet boost tiltbase tlocc teleport`), on the file as it stands: **389 ok, 0 FAIL**. Not run: `path`, `pool`, `clockocc`, `clockdig` (they need FIRST, HOP and ROLL in the list and end the run), and the other heavy sections (`determinism hopplan airsafe art` and the rest of the 69). **With the art** (the art stage, `--jobs 1`): `courses clockvis clockrule art`, **43 ok, 3 FAIL**, all three the one-course list's 8R items naming TRIAL and MOON (the retired re-stamp's shipped demos, TRIAL's and MOON's clock controls), as bay's and KEEP's art steps recorded |
 | `--camcheck`, the 13 shipped and 9 test courses with PIN in the list (`flock`ed, `--jobs 1`) | **NOT COMPLETED**: the run was killed (exit 137, SIGKILL: the box's memory, by the lead's account of earlier runs) after about 25 minutes of work, with nothing printed. To be run by the lead's pass |
 | the hold-every-arrow sweep (`measure.py --only held`) | 7,168 runs, every fall in the drain or on the drop targets (section 3) |
 
@@ -315,6 +319,10 @@ python3 tools/bbcourse.py --guide apps/bonanza/courses/pin.bbc --log DIR/BZDPIN.
 python3 tools/bbmap.py apps/bonanza/courses/pin.bbc -o docs/plans/bonanza-courses/pin/map.png --log DIR/BZDPIN.BIN
 python3 docs/plans/bonanza-courses/pin/measure.py                 # section 3's numbers, on the model
 python3 docs/plans/bonanza-courses/pin/grid_trial.py              # the world-grid trial (pin/grid-trial.png), kept as evidence
+python3 docs/plans/bonanza-courses/pin/art.py --check --camera --dither --log DIR/BZDPIN.BIN --log DIR/BZDPIN-BONUS.BIN --png docs/plans/bonanza-courses/pin
+                                                                   # the art: sizes, guide run checks, visibility on the recorded runs, pictures
+python3 docs/plans/bonanza-courses/pin/clocks/sheet.py reel pop     # the clock study (pin/CLOCKS.md)
+python3 tools/bbcourse.py --selfcheck --jobs 1 --only courses,clockrule,clockvis,art apps/bonanza/courses/pin.bbc
 ```
 
 `../protos/protokit.py` (on `../penkit.py`) is the pen. The route demo is the tool's own (the
@@ -323,4 +331,20 @@ autopilot on the course's `way` points). The BONUS run is the tool's search over
 
 ## 16. The song
 
+[pin/SONG.md](pin/SONG.md): `pinball.bmu`, E mixolydian at 136.5 BPM, a 28-bar loop of 49.2 s; the score
+reel's chime climbing a step a bar, a section for each set piece in the route's order, a lonely drain bar on the
+music box. The ART stage cut it from 2,299 to 1,994 bytes (the second ball's chord stabs and drums, the intro's
+volume ramp, two repeated patterns) without changing a lead or bass note. Nobody has heard it.
+
 ## 17. The art
+
+[pin/ART.md](pin/ART.md) and [pin/CLOCKS.md](pin/CLOCKS.md). The room was 130 LZ4, so the step was a size pass
+first: the song's cuts (about 95 LZ4), the MARQUEE (decoration) gone; `noocclude` bought nothing here (no ball
+position is outside the walled cabinet) and a narrower picture failed G3 on the Hercules, so neither is in. The
+art is paint, no mask: a **JACKPOT** sign on the backglass's face over the cup and a **LOCK** lamp insert beside
+the lock. The clocks are SCORE-REEL backboxes (white digits on a black reel window, the ball-in-play lamps going
+out three, two, one), drawn and priced in `pin/clocks/frames.py` and cheaper than the crystal (-13 masks, -366
+RAM, -12 LZ4); the course names the stock crystal until the lead's pass adds `reel0` - `reel2` to the tool,
+and `sketch.py` then names them by itself. With the art: LZ4 18,763 (62 under the class), the 8-byte identity
+form with the song 61,974 (3,050 under). The lead's target of 18,300 does not fit without cutting a set
+piece; ART.md section 4 ranks what was left out.
