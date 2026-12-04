@@ -7,8 +7,8 @@
 # by docs/plans/bonanza-courses/regat/sketch.py --bbc --force; NOT in the build (a test pathway's course).
 course REGAT "Glacier Regatta"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 112
-origin 320
+width 104
+origin 304
 ball rubber
 uses glass spring wind
 palette 1 ground 1        # the void is the lake's open water
@@ -26,11 +26,11 @@ floor rect  16   9  17  10  flat 3.5   # the +y fan's perch
 floor rect  23  17  28  25  flat 6   # the MORAINE and its north arm, across the crevasse
 floor rect  20  20  23  25  flat 6   # its west arm
 floor rect  24  25  27  28  ramp y 25 28 6 3   # the moraine's ramp down to the lake, 3 wide
-floor rect  21  28  30  35  flat 3   # the LAKE
-wall  rect  20  30  21  35  flat 4   # the lee BANK: a bumper
-surface bounce rect 20 30 21 35
-floor rect  20  28  21  30  flat 3   # the bank's end: the lake clock's tile
-guard rect  21  34  30  35 side +y
+floor rect  22  28  30  35  flat 3   # the LAKE
+wall  rect  21  30  22  35  flat 4   # the lee BANK: a bumper
+surface bounce rect 21 30 22 35
+floor rect  21  28  22  30  flat 3   # the bank's end: the lake clock's tile
+guard rect  22  34  30  35 side +y
 floor rect  30  29  31  30  flat 3   # the slalom's fan
 floor rect  30  34  33  35  flat 3   # the slalom's exit: a lane of plain snow, the pad and flag 1
 floor rect  34  33  35  34  flat 3   # T
@@ -56,8 +56,7 @@ guard rect  37  16  38  18 side +x
 guard rect  33  20  35  21 side +y
 floor rect  34  14  37  16  ramp y 14 16 6 5   # the rock's ramp, 3 wide
 floor rect  32  10  38  14  flat 6   # the TERRACE
-floor rect  34   8  37  11  flat 7.5   # the LIGHTHOUSE's plinth
-guard rect  34   8  37  11 side -y +x
+floor rect  34   9  37  11  flat 7.5   # the LIGHTHOUSE's plinth
 floor rect  35   9  36  10  flat 10   # the TOWER; its top is a floor for the lamp (the last clock)
 wall  rect  32   8  34   9  flat 8.5   # the keeper's cottage
 float rect   6   7   9  11 thick 1
@@ -67,9 +66,9 @@ float rect  13  10  19  16 thick 2
 float rect  16   9  17  10 thick 2
 float rect  20  17  28  25 thick 2.5
 float rect  24  25  27  28 thick 1
-float rect  21  28  30  35 thick 0.5
-float rect  20  30  21  35 thick 1.5
-float rect  20  28  21  30 thick 0.5
+float rect  22  28  30  35 thick 0.5
+float rect  21  30  22  35 thick 1.5
+float rect  21  28  22  30 thick 0.5
 float rect  30  29  31  30 thick 0.5
 float rect  30  34  33  35 thick 0.5
 float rect  33  33  38  36 thick 0.25
@@ -83,7 +82,7 @@ float rect  45  32  46  33 thick 0.75
 float rect  33  16  38  21 thick 2
 float rect  34  14  37  16 thick 3
 float rect  32  10  38  14 thick 3
-float rect  34   8  37  11 thick 4.5
+float rect  34   9  37  11 thick 4.5
 float rect  35   9  36  10 thick 7
 float rect  32   8  34   9 thick 4
 
@@ -95,13 +94,12 @@ prop blower 16 9 face +y region 13 10 23 20 strength 6 flag
 prop blower 16 15 face up region 15 12 23 20 strength 15 top 3
 surface sand rect 23 17 28 25
 surface sand rect 20 20 23 25
-surface ice rect 21 28 30 35
-surface sand rect 21 28 30 30
-surface normal rect 21 30 23 35
-surface normal rect 21 34 30 35
+surface ice rect 22 28 30 35
+surface sand rect 22 28 30 30
+surface normal rect 22 30 24 35
+surface normal rect 22 34 30 35
 surface ice rect 30 29 31 30
-prop blower 30 29 face -x region 21 29 30 34 strength 1 gust 64 64 flag
-prop bumper 24 31
+prop blower 30 29 face -x region 22 29 30 34 strength 1 gust 64 64 flag
 prop bumper 25 31
 prop bumper 26 31
 prop bumper 27 31
@@ -121,7 +119,7 @@ prop crack 35 35
 prop crack 36 35
 pad steel 39 34
 surface ice rect 41 34 49 36
-surface sand rect 50 34 53 37
+surface sand rect 51 34 53 37
 prop blower 49 34 face -x region 41 34 49 36 strength 6 flag
 pad rubber 50 33
 surface sand rect 46 29 48 31
@@ -132,8 +130,8 @@ spring 39 22 512
 surface sand rect 35 18 38 21
 cup 35 13
 # the cells no ball is in (REGAT.md section 11): the void no fall reaches
-noocclude rect 19 31 20 32
-noocclude rect 18 32 20 35
+noocclude rect 20 31 21 32
+noocclude rect 19 32 21 35
 
 start 7 9
 checkpoint 12 10 ball glass   # flag 0
@@ -142,8 +140,8 @@ checkpoint 52 33 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 6 10   # jetty
-clock 20 28   # lake
-clock 52 36   # beach
+clock 21 28   # lake
+clock 52 32   # beach
 clock 35 9   # the lighthouse's lamp
 
 # the autopilot's route
@@ -157,8 +155,8 @@ way 18 15
 way 24 21
 way 25 24
 way 25 28
-way 22 29
-way 22 34
+way 23 29
+way 23 34
 way 29 34
 way 30 34
 way 32 34
@@ -166,6 +164,7 @@ way 35 34
 way 39 34
 way 41 35
 way 49 35
+way 49 33
 way 50 33
 way 49 32
 way 47 30
