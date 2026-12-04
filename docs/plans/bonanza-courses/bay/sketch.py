@@ -28,7 +28,7 @@ try:                                       # the art step's file (bay/art.py): i
 except ImportError:
     ART = None
 
-MARGIN, ORIGIN = 7, None      # tiles of void each side (protokit's); the camera's lattice (BAY.md section 2)
+MARGIN, ORIGIN, WIDTH = 7, 560, 104     # tiles of void each side (protokit's); the camera's lattice (BAY.md section 2)
 HEAD = """
 # BROADSIDE BAY (BAY; docs/plans/bonanza-courses/BAY.md): two ships, a harbour pool and a treasure island.  The
 # pool is a FLOOR for rubber and a TRAPDOOR for steel.  Rubber is fired ship to ship by the deck CANNON (or swims
@@ -54,7 +54,7 @@ target 90
 class Bay(Proto):
     def make_head(self):
         lo, hi = self.extent()
-        width = max(64, (((hi - lo + 2 * MARGIN) * 16 + 7) // 8 + 7) // 8 * 8)
+        width = WIDTH or max(64, (((hi - lo + 2 * MARGIN) * 16 + 7) // 8 + 7) // 8 * 8)
         origin = ORIGIN if ORIGIN is not None else (MARGIN - lo) * 16
         return HEAD % ((width, origin, " ".join(sorted(self.uses))) + MEDALS)
 
@@ -84,18 +84,13 @@ ZC, ZQD, ZPP = ZD + 0.75, ZD + 1.5, ZD + 2      # the galleon's starboard steps;
 ZK = ZD + 1                         # the Minnow's stern castle: a ramp up from her deck
 ZS, ZL = ZQ - 3, ZQ - 2             # the seabed (the pool's bed); the ledge that seals the pool's front
 ZB, ZH = ZD + 2, ZD + 4             # the island's beaches; its two hills
-p.float_all(0, 0, 64, 64)           # everything is a slab over the night sea (the ground colour IS the sea)
+p.float_all(0, 0, 64, 64)
+                                    # everything is a slab over the night sea (the ground colour IS the sea)
 
-# 1. THE PIER: stone, straight at the Minnow's side - the start at its foot, the GANGPLANK (1 wide) dead ahead ---
-GPX = 39                            # the gangplank's column, and the start's
-p.floor("Q", GPX - 1, 41, GPX + 2, 44, ZQ, "the PIER, 3 x 3")
-thick(GPX - 1, 41, GPX + 2, 44, 1)
-p.guard(GPX - 1, 41, GPX + 2, 44, sides=["-x", "+x", "+y"])
-p.guard(GPX - 1, 41, GPX, 42, sides=["-y"])         # railed either side of the gangplank's mouth: a ball off the
-p.guard(GPX + 1, 41, GPX + 2, 42, sides=["-y"])     # line stops at the rail, the gangplank is the gap
-p.start = (GPX, 42)
-p.ramp("P", "y", GPX, 37, GPX + 1, 41, ZD, ZQ, "the GANGPLANK: 1 wide, no rail")
-thick(GPX, 37, GPX + 1, 41, 0.5)
+# 1. (the pen-in's QUAY and the refine's pier and 1-wide gangplank are gone: the picture did not fit one part with
+# them, BAY.md 11.)  THE START is on the Minnow's foredeck, the bow's open point behind it
+GPX = 39                            # (the column the gangplank came up: flag 0's)
+p.start = (40, 35)
 
 # 2. THE MINNOW: a sloop, her bow up the screen to the right, her stern castle (and the CANNON) to the left -----
 MX1 = 42                            # her deck's east end; the bow's two halves beyond it
@@ -108,11 +103,10 @@ p.half("A", "up", MX1 + 1, 35, ZD)
 p.floor("A", 25, 33, 29, 37, ZK, "her stern CASTLE, a unit up: the cannon's deck")
 p.ramp("A", "x", 29, 34, 31, 36, ZK, ZD, "the ladder up to it, 2 wide (the pen-in's 3/4 step wanted a Hop to 0.2 s)")
 thick(25, 33, MX1 + 2, 37, 2)
-p.guard(25, 33, MX1, 34, sides=["-y"])
-p.guard(25, 36, GPX, 37, sides=["+y"])
-p.guard(GPX + 1, 36, MX1, 37, sides=["+y"])
-p.guard(25, 33, 26, 34, sides=["-x"])
-p.guard(25, 36, 26, 37, sides=["-x"])
+p.guard(25, 33, MX1, 34, height=1.5, sides=["-y"])
+# (no rail on her near side: the deck's front edge is OPEN - her hazard, with the hatch: BAY.md 11)
+p.guard(25, 33, 26, 34, height=1.5, sides=["-x"])
+p.guard(25, 36, 26, 37, height=1.5, sides=["-x"])
 pole(35, 33, ZD + 6, "her mast, on the far rail")
 p.wall(32, 32, 38, 33, ZD + 5, col=SAIL, note="her sail, hung outboard of the far rail", thick=3)
 p.rooms.append("hole  rect  33  34  36  35          # the HATCH: her hold is open, three tiles along her middle")
@@ -120,7 +114,6 @@ for _c in ((33, 34), (34, 34), (35, 34)):
     p.cells.pop(_c, None)
 for bx, by in ((36, 36), (32, 36), (31, 33)):
     p.bumper(bx, by)                # barrels on the deck, either side of the hatch
-p.flag(GPX, 36, name="flag 0: the gangplank's head, before the hatch")
 # the deck CANNON: from the stern castle over the pool to the galleon's foredeck (MEASURED: BAY.md section 3)
 p.tube("launch", (27, 34), (25, 34), extra="speed -384 0 704")
 
@@ -130,14 +123,14 @@ p.floor("Q", 21, 32, 25, 33, ZQ, "the pool's north rim: where a ball that swam c
 p.floor("Q", 23, 31, 25, 32, ZQ)
 p.ramp("P", "x", 21, 31, 23, 32, ZD, ZQ, "...and its steps up to the galleon")
 thick(21, 31, 25, 33, 1)
-p.guard(21, 31, 25, 32, sides=["-y"])
-p.guard(24, 31, 25, 33, sides=["+x"])
+p.guard(21, 31, 25, 32, height=1.5, sides=["-y"])
 p.floor("Q", 21, 37, 22, 38, ZL, "the ledge that seals the pool's front (and shows its glass)")
-p.floor("Q", 23, 37, 25, 38, ZL)
+p.floor("Q", 24, 37, 25, 38, ZL)
 thick(21, 37, 25, 38, 1)
-p.arch(22, 36, "+y", guard=True)
-p.guard(21, 36, 22, 37, sides=["+y"])
-p.guard(23, 36, 25, 37, sides=["+y"])
+p.arch(22, 36, "+y", guard=True)   # two arches side by side: the way out is 2 wide (a 1-wide arch under water jammed a
+p.arch(23, 36, "+y", guard=True)   # diagonal, BAY.md 11)
+p.guard(21, 36, 22, 37, height=1.5, sides=["+y"])
+p.guard(24, 36, 25, 37, height=1.5, sides=["+y"])
 
 # 4. THE GALLEON: a stepped stern, three masts, the key on her poop, the gate in her starboard rail ----------------
 p.floor("B", 13, 31, 21, 37, ZD, "the GALLEON's deck")
@@ -149,20 +142,19 @@ thick(13, 31, 21, 37, 2)
 thick(8, 31, 13, 37, 3)
 pole(16, 31, ZD + 7, "her MAINMAST, on the starboard rail (the pen-in's crow's nest and its lift are gone: BAY.md 11)")
 pole(11, 31, ZQD + 5, "her mizzen")
-p.wall(9, 30, 14, 31, ZQD + 4, col=SAIL, note="the mizzen's sail", thick=3)
-pole(18, 31, ZD + 6, "her foremast")
-p.guard(8, 31, 11, 32, sides=["-y"])
-p.guard(12, 31, 16, 32, sides=["-y"])
-p.guard(17, 31, 18, 32, sides=["-y"])
-p.guard(20, 31, 21, 32, sides=["-y"])
-p.guard(8, 36, 21, 37, sides=["+y"])
-p.guard(8, 31, 9, 37, sides=["-x"])
-p.guard(20, 32, 21, 34, sides=["+x"])
-p.guard(20, 36, 21, 37, sides=["+x"])
+p.guard(8, 31, 11, 32, height=1.5, sides=["-y"])
+p.guard(12, 31, 16, 32, height=1.5, sides=["-y"])
+p.guard(17, 31, 18, 32, height=1.5, sides=["-y"])
+p.guard(20, 31, 21, 32, height=1.5, sides=["-y"])
+# (no rail on her near side: an open edge 6 tiles from the line - BAY.md 11)
+p.guard(8, 31, 9, 37, height=1.5, sides=["-x"])
+p.guard(8, 36, 10, 37, height=1.5, sides=["+y"])   # the poop's front rail only: the falls off her stern corner set the picture's left edge (BAY.md 2)
+# (her starboard bow is open to the pool rim and the pool: no rail - a 2 unit drop onto the rim, or a swim)
 p.bumper(17, 36)
 p.surface("sand", 17, 33, 21, 36, (200, 190, 160))     # the CARGO NET the cannon fires into: the ball lands dead
 p.key(8, 32, "ring")                # the captain's key, on the poop
-p.pad("steel", 19, 36)              # THE SECRET: a cannonball, beside the gap in the bow rail
+p.pad("steel", 11, 36)              # THE SECRET: a cannonball in the rack on the quarterdeck's open front, by the key
+                                    # (the pen-in's, in the bow: its run was 23 s, under G1's 25, BAY.md 11)
 p.gate(19, 31, "ring", "y", style="picket")         # the plank's gate in the starboard rail
 
 # 5. THE PLANK: one tile wide, a gusting crosswind, a spring at its end ------------------------------------------
@@ -173,54 +165,45 @@ thick(18, PY0, 20, 31, 0.5)
 p.flag(19, 30, name="flag 1: the plank's first board")
 p.pad("rubber", 19, 29)             # the plank is RUBBER's: a cannonball that comes this way is a rubber ball again
 p.blower(18, PY0 + 2, "+x", (19, PY0 + 1, 19, PY0 + 4), 10, gust=(96, 160), seed=128, flag=True)
-p.spring(19, PY0, 640)
+p.spring(19, PY0, 480)
 
 # 6. TREASURE ISLAND: a horseshoe round a lagoon.  The east arm: the beach, the dune, the palm hill ---------------
 p.floor("I", 16, 17, 23, 23, ZB, "the landing BEACH")
 p.octa(16, 17, 23, 23)
 p.floor("I", 23, 19, 24, 21, ZB)
 p.floor("I", 15, 19, 16, 21, ZB)
-p.surface("sand", 18, 19, 21, 22, SAND)
-p.hump(19, 18, ZB, along="x", n=3, height=8)
+p.surface("sand", 18, 19, 21, 23, SAND)
+# (the pen-in's DUNE, a hump across the beach, is gone: from the dead landing on the sand no arrow got over it, BAY.md 11)
 p.ramp("I", "y", 19, 13, 21, 17, ZH, ZB, "up the palm hill")
-p.floor("I", 15, 9, 21, 13, ZH, "the PALM HILL")
-p.floor("I", 21, 10, 22, 12, ZH)
-p.cut(20, 9, "right")
+p.floor("I", 15, 10, 21, 13, ZH, "the HILL, 3 deep: the bridge leaves from its back row")
+# (the pen-in's hill was a row deeper with a bump east, (21, 10 - 12): the falls off them set the picture's right edge
+# past the one camera lattice that frames every flight, BAY.md 2)
+p.cut(20, 10, "right")
+p.guard(15, 10, 20, 11, height=1.5, sides=["-y"])     # its back rail: the climb from the beach runs on into it
 p.cut(15, 12, "left")
 p.cut(20, 12, "down")
-pole(15, 9, ZH + 3, "a palm, on the hill's far corner", PALM)
-p.wall(14, 8, 17, 9, ZH + 3.5, col=PALM, note="its fronds", thick=0.75)
-p.wall(18, 9, 19, 10, ZH + 1.5, col=PALM, note="a rock", thick=1.5)
+p.wall(23, 20, 24, 21, ZB + 2, col=PALM, note="a palm stump on the beach's east point (the pen-in's palms: BAY.md 11)")
+thick(23, 20, 24, 21, 2)
 # the ROPE BRIDGE: thin, rotten, over the lagoon's mouth
-p.floor("P", 9, 10, 15, 11, ZH, "the ROPE BRIDGE: 6 planks, 5 of them rotten")
-thick(9, 10, 15, 11, 0.5)
-for bx in range(9, 14):
+p.floor("P", 11, 10, 15, 11, ZH, "the ROPE BRIDGE: 4 planks, 3 of them rotten")
+thick(11, 10, 15, 11, 0.5)
+for bx in range(11, 14):
     p.crack(bx, 10)
 p.flag(14, 10, name="flag 2: the bridge's sound board")
 # the west arm: the lookout hill, the path down, the cove
-p.floor("I", 3, 8, 9, 13, ZH, "the LOOKOUT HILL")
-p.cut(8, 8, "right")
-p.cut(3, 12, "left")
-pole(3, 8, ZH + 3, "a palm, on the hill's far corner", PALM)
-p.wall(4, 7, 6, 8, ZH + 3.5, col=PALM, note="its fronds", thick=0.75)
-p.ramp("I", "y", 7, 13, 9, 17, ZH, ZB, "down to the cove")
-p.floor("I", 5, 17, 11, 24, ZB, "the COVE")
-p.octa(5, 17, 11, 24)
-for gx, gy in ((7, 20), (9, 20), (8, 19), (8, 21)):       # X marks the spot: a cross of five goal tiles
+p.floor("I", 5, 8, 11, 13, ZH, "the LOOKOUT HILL")
+p.cut(10, 8, "right")
+p.cut(5, 12, "left")
+p.ramp("I", "y", 9, 13, 11, 17, ZH, ZB, "down to the cove")
+p.floor("I", 7, 17, 13, 24, ZB, "the COVE")
+p.octa(7, 17, 13, 24)
+for gx, gy in ((9, 20), (11, 20), (10, 19), (10, 21)):       # X marks the spot: a cross of five goal tiles
     p.raw("goal tile %d %d flat %g" % (gx, gy, ZB))
     p.cells[(gx, gy)] = (ZB,) * 4
     p.sec[(gx, gy)] = "!"
-p.goal(8, 20, 9, 21, ZB)
-for sx, sy in ((7, 19), (9, 19), (7, 21), (9, 21)):
-    p.surface("sand", sx, sy, sx + 1, sy + 1, SAND)
-# a dinghy adrift in the lagoon
-p.half("A", "down", 12, 16, ZB - 1)
-p.half("A", "left", 13, 16, ZB - 1)
-p.floor("A", 12, 17, 14, 19, ZB - 1, "the dinghy")
-thick(12, 16, 14, 19, 1)
-
+p.goal(10, 20, 11, 21, ZB)
 # 7. THE SEABED: under the pool, out its arch, over the urchins to the wreck --------------------------------------
-p.floor("S", 22, 37, 23, 39, ZS, "out of the arch")
+p.floor("S", 22, 37, 24, 39, ZS, "out of the arches")
 p.floor("S", 20, 39, 26, 44, ZS, "the SEABED")
 p.octa(20, 39, 26, 44)
 p.spikes(20, 40, 26, 42)
@@ -229,13 +212,8 @@ thick(20, 37, 26, 44, 1)
 WY = 44                             # the wreck's foot
 p.ramp("W", "y", 21, WY, 25, WY + 3, ZS, ZS + 1.5, "the WRECK's listing deck")
 p.floor("W", 21, WY + 3, 25, WY + 6, ZS + 1.5, "her poop")
-p.half("W", "right", 21, WY + 6, ZS + 1.5)
-p.floor("W", 22, WY + 6, 24, WY + 7, ZS + 1.5)
-p.half("W", "up", 24, WY + 6, ZS + 1.5)
-thick(21, WY, 25, WY + 7, 1)
-p.guard(24, WY, 25, WY + 6, sides=["+x"])
-for ry, rz in ((WY, 1.5), (WY + 2, 2.25), (WY + 4, 3)):
-    p.wall(20, ry, 21, ry + 1, ZS + rz, col=SAIL, note="a rib", thick=rz)
+thick(21, WY, 25, WY + 6, 1)
+p.guard(24, WY, 25, WY + 6, height=1.5, sides=["+x"])
 p.goal(22, WY + 3, 24, WY + 5, ZS + 1.5, exit=1, hidden=True)
 
 
@@ -263,7 +241,7 @@ def noocclude(p, keep=()):
                     zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
     band = {(x + i, y + j) for (x, y) in floors | set(p.walls) for i in range(-3, 4) for j in range(-3, 4)}
     band -= floors | set(p.walls)
-    cells = band - zone
+    cells = band - zone - NOOC_IDLE
     rows = {}
     for (x, y) in sorted(cells):
         rows.setdefault(y, []).append(x)
@@ -293,13 +271,16 @@ def noocclude(p, keep=()):
 
 
 ZONE_OUT = 4
+# the cells the compile reports a `noocclude` does nothing at (SPEC.md 141.53.1's note: no ball can be there, or
+# nothing stands in front of one), read off the compile (c.nooc_idle) and left out so no statement is stale
+NOOC_IDLE = {(2, 5), (2, 15), (4, 26), (5, 28), (5, 29), (5, 30), (5, 31), (5, 32), (5, 33), (5, 34), (5, 35), (5, 36), (5, 37), (5, 38), (5, 39), (6, 28), (6, 37), (7, 28), (8, 28), (9, 28), (10, 28), (11, 28), (12, 28), (13, 28), (18, 52), (24, 28), (25, 14), (25, 25), (25, 28), (25, 49), (26, 28), (26, 48), (26, 49), (26, 50), (27, 28), (27, 48), (27, 49), (27, 50), (27, 51), (27, 52), (28, 46), (29, 29), (29, 30), (30, 29), (31, 29), (32, 29), (33, 29), (34, 29), (35, 29)}
 KEEP_AIR = {(x, y) for x in range(20, 28) for y in range(32, 37)} | {(19, y) for y in range(21, 25)} | \
            {(x, 23) for x in range(16, 24)}
 noocclude(p, keep=KEEP_AIR)
 
-p.clock(GPX + 2, 42, ZQ, "pier", own_tile=True)
+p.clock(38, 31, ZD, "minnow", own_tile=True)
 p.clock(8, 36, ZPP, "galleon")
-p.clock(12, 17, ZB - 1, "lagoon")
+p.clock(13, 20, ZB, "cove", own_tile=True)
 p.clock(25, WY + 4, ZS + 1.5, "wreck", own_tile=True)
 
 if ART:
@@ -308,16 +289,16 @@ if ART:
         p.raw(_ln)
 
 LAND, SHORE = (19.4, 34.5), (19.5, 20.6)
-p.route = [(GPX + .5, 42.5), (GPX + .5, 38.5), (GPX + .5, 36.5), (GPX - .5, 35.5),
-           (37.5, 35.5), (33.5, 35.5), (31.5, 34.5), (29.5, 34.5), (28.5, 34.5), (27.5, 34.5), (25.5, 34.5), LAND,
-           (18.5, 34.5), (16.5, 34.6), (14.5, 34.6), (12, 35), (10.5, 35), (9.5, 34.5), (8.5, 33.5), (8.5, 31.5), (10.5, 31.5),
+p.route = [(40.5, 35.5), (37.5, 35.5), (33.5, 35.5), (31.5, 34.5), (29.5, 34.5), (28.5, 34.5), (27.5, 34.5), (25.5, 34.5), LAND,
+           (18.5, 34.5), (16.5, 34.6), (14.5, 34.6), (12, 34.5), (10.5, 34.5), (9.5, 34.5), (8.5, 33.5), (8.5, 31.5), (10.5, 31.5),
            (12.5, 31.8), (14.5, 33.6), (17.5, 33.5), (19.5, 32.3), (19.5, 31.5),
-           (19.5, PY0 + .5), SHORE, (19.5, 18), (19.8, 17), (20, 13), (19.5, 10.5), (15.5, 10.5), (9.5, 10.5),
-           (8.3, 10.6), (8, 13), (8, 17), (8.5, 19.5), (8.5, 20.5)]
+           (19.5, PY0 + .5), SHORE, (19.5, 17), (19.5, 11), (15.5, 10.5), (10.3, 10.5),
+           (10, 13), (10, 17), (10.5, 19.5), (10.5, 20.5)]
 p.arcs |= {("main", p.route.index(LAND)), ("main", p.route.index(SHORE))}
 p.branches["SWIM"] = [(25.5, 35.5), (24.5, 35.5), (23.5, 33.5), (23.5, 32.5), (23.5, 31.5), (21, 31.5), (20.5, 31.6)]
-p.branches["CHEST"] = [(18.5, 34.5), (19.5, 36.4), (20.5, 35.5), (21.5, 35.5), (21.5, 35.5, ZS), (22.5, 36.5, ZS),
-                       (22.5, 38.5), (22.5, 40.5), (23, 42.5), (23, WY + .5), (23, WY + 4)]
+p.branches["CHEST"] = [(8.5, 31.5), (10.5, 33.5), (11.5, 36.4), (13.5, 35.5), (16.5, 35.5), (19.5, 35.5), (20.5, 35.5),
+                       (21.5, 35.5), (21.5, 35.5, ZS), (23, 35.5, ZS),
+                       (23, 38.5), (22.5, 40.5), (23, 42.5), (23, WY + .5), (23, WY + 4)]
 
 
 def main():
