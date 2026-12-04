@@ -3,7 +3,8 @@
 Physics; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: start weir swim shrine dive causeway spikes lift bridges strict held soft exits
+        sections: start weir swim shrine dive causeway spikes lift bridges strict held soft exits audit
+    python3 measure.py --only audit --log DIR/BZDTEMPL.BIN     the recorded demo's visibility and dither map
 
 "The pair" is two arrows held together, which move the ball along a tile axis; "a phase" is the step of the
 256-step cycle the lift and the timed bridge read (a play starts at 0).  The places are read off the compiled
@@ -131,9 +132,10 @@ class Course:
 # ---- the sections --------------------------------------------------------------------------------------------
 ZW, ZB = 5, 0                                           # the sketch's: the water's top, the bed and the undercroft
 PLUS = CH["plus"]
-UNDER = {(x, y) for x in range(21, 32) for y in range(33, 40)}                  # the drained undercroft
-TEMPLE = {(x, y) for x in range(22, 30) for y in range(9, 24)}                  # the tiers, the flights, the terrace
-EASTARM = {(x, y) for x in range(29, 32) for y in range(24, 34)}                # the spikes' arm, the lift's foot
+UNDER = {(x, y) for x in range(21, 32) for y in range(31, 38)}                  # the drained undercroft
+TEMPLE = {(x, y) for x in range(0, 40) for y in range(0, 24)} - {(21, 22), (21, 23)}   # the pool's north side: the temple, the
+#                                                                 sanctum (not the weir's head, which is the pool's lip)
+EASTARM = {(x, y) for x in range(29, 32) for y in range(24, 32)}                # the spikes' arm, the lift's foot
 
 
 def mat_of(p):
@@ -172,22 +174,22 @@ def m_start(L):
 
 def m_weir(L):
     c = L.c
-    print("THE WEIR (x 21, y 24 - 29: the pool's open lip, the spout's current across its south half), rubber")
-    for x0, y0, k, goal, what in ((22, 23, PY, lambda p: cell(p)[1] >= 24, "the ghat's foot, the pair +y into the pool"),
+    print("THE WEIR (x 21, y 22 - 27: the pool's open lip from the ghat's side, the spout's current across its south end), rubber")
+    for x0, y0, k, goal, what in ((22, 23, MX, lambda p: cell(p) == (21, 23) and not p.air, "the ghat's foot (22, 23), -x onto the weir"),
                                   (22, 24, MX, lambda p: cell(p) == (21, 24) and not p.air, "the water (22, 24), -x onto the weir"),
-                                  (21, 24, PY, lambda p: cell(p)[1] >= 30, "the weir's head (21, 24), +y down it"),
-                                  (21, 26, PY, lambda p: cell(p)[1] >= 30, "(21, 26), +y"),
-                                  (21, 27, PY, lambda p: cell(p)[1] >= 30, "(21, 27), in the current, +y"),
-                                  (21, 29, MY, lambda p: cell(p)[1] <= 24, "(21, 29), -y up it against nothing"),
-                                  (21, 27, 0, None, "(21, 27), at rest in the current")):
+                                  (21, 22, PY, lambda p: cell(p)[1] >= 28, "the weir's head (21, 22), +y down it"),
+                                  (21, 24, PY, lambda p: cell(p)[1] >= 28, "(21, 24), +y"),
+                                  (21, 25, PY, lambda p: cell(p)[1] >= 28, "(21, 25), in the current, +y"),
+                                  (21, 27, MY, lambda p: cell(p)[1] <= 22, "(21, 27), -y up it"),
+                                  (21, 26, 0, None, "(21, 26), at rest in the current")):
         p = ball(c, x0, y0)
         r, i, last = run2(p, k, 440, stop=goal)
         print("   from %-48s %s in %.2f s, at %s z %.2f" % (what + ":", {"stop": "THERE", "FELL": "FELL", "end": "still"}.get(r, r),
                                                           i / SEC, cell(p) if r != "FELL" else last, zu(p)))
     for k in (K_L, K_D, PY, PX):
-        p = ball(c, 21, 25)
-        r, i, last = run2(p, k, 440, stop=lambda p: cell(p)[1] >= 30)
-        print("   from (21, 25) %-4s held: %s in %.2f s, last %s" % (NAMES[k], r, i / SEC, last))
+        p = ball(c, 21, 23)
+        r, i, last = run2(p, k, 440, stop=lambda p: cell(p)[1] >= 28)
+        print("   from (21, 23) %-4s held: %s in %.2f s, last %s" % (NAMES[k], r, i / SEC, last))
 
 
 def m_swim(L):
@@ -198,14 +200,14 @@ def m_swim(L):
             if (x, y) not in L.stand:
                 continue
             p = ball(c, x, y)
-            r, i, last = run2(p, PY, 660, stop=lambda p: cell(p)[0] <= 21 and cell(p)[1] >= 30 and not p.air)
+            r, i, last = run2(p, PY, 660, stop=lambda p: cell(p)[0] <= 21 and cell(p)[1] >= 28 and not p.air)
             print("   (%d, %d): %s in %.1f s, at %s" % (x, y, {"stop": "to the shrine", "FELL": "FELL (last %s)" % (last,),
                                                           "end": "not there"}.get(r, r), i / SEC, cell(p)))
-    for x0, y0 in ((24, 28), (23, 28), (22, 27)):
+    for x0, y0 in ((24, 26), (23, 26), (22, 25)):
         p = ball(c, x0, y0)
         r, i, last = run2(p, 0, 440)
         print("   at rest in the current on (%d, %d): %s in %.1f s, last %s" % (x0, y0, r, i / SEC, last))
-    for y0 in range(24, 33):
+    for y0 in range(24, 31):
         p = ball(c, 24, y0)
         r, i, last = run2(p, 0, 440)
         if r == "FELL":
@@ -215,10 +217,10 @@ def m_swim(L):
 def m_shrine(L):
     c = L.c
     pad = [tuple(q["at"]) for q in c.props if q["kind"] == B.PK_PAD and B.MAT_NAMES[q.get("mat", 0)] == "steel"] \
-        if False else (18, 31)
-    print("THE SHRINE: its landing (20 - 21, 30 - 32, flush with the water) and its dais (17 - 19, a unit up), the "
+        if False else (19, 29)
+    print("THE SHRINE: its landing (20 - 21, 28 - 30, flush with the water) and its dais (17 - 19, a unit up), the "
           "steel pad %s on it" % (pad,))
-    for y in (30, 31, 32):
+    for y in (28, 29, 30):
         for t in range(0, 40, 4):
             p = ball(c, 21, y)
             r, i = run(p, lambda p, i: MX | (K_HOP if i == t else 0), 300, stop=lambda p: p.mat == STEEL)
@@ -227,15 +229,15 @@ def m_shrine(L):
                 break
         else:
             print("   from rest on (21, %d): no Hop from 0 - 0.7 s puts the ball on the dais" % y)
-    p = ball(c, 20, 31)
+    p = ball(c, 20, 29)
     r, i, last = run2(p, MX, 300, stop=lambda p: p.mat == STEEL)
-    print("   no Hop, the pair -x from (20, 31): %s (%s, at %s)" % ("STEEL" if r == "stop" else "rubber still", r, cell(p)))
+    print("   no Hop, the pair -x from (20, 29): %s (%s, at %s)" % ("STEEL" if r == "stop" else "rubber still", r, cell(p)))
 
 
 def m_dive(L):
     c = L.c
-    print("THE DIVE: steel off the shrine into the water at (22, 31), down to the bed, out of the arches (22 - 23, 32)")
-    for y0 in (30, 31, 32):
+    print("THE DIVE: steel off the shrine into the water at (22, 29), down to the bed, out of the arches (22 - 23, 30)")
+    for y0 in (28, 29, 30):
         for k in (PX, K_D, K_R):
             p = ball(c, 18, y0, mat=STEEL)
             t_in = t_bed = t_out = None
@@ -252,14 +254,14 @@ def m_dive(L):
                     t_in = i
                 if t_bed is None and zu(p) < 0.1 and not p.air:
                     t_bed = i
-                if cell(p)[1] >= 33:
+                if cell(p)[1] >= 31:
                     t_out = i
                     break
             print("   from rest on the dais (18, %d), %-3s held then +y to the arch: %s" % (
                 y0, NAMES[k], "FELL" if p.nfall != nf else "in the water %.1f s, on the bed %s, out %s" % (
                     (t_in or 0) / SEC, "%.1f s" % (t_bed / SEC) if t_bed else "never", "%.1f s (%s)" % (t_out / SEC, cell(p))
                     if t_out else "never (%s)" % (cell(p),))))
-    for x, y in ((24, 26), (25, 30), (26, 28)):
+    for x, y in ((24, 26), (25, 29), (26, 27)):
         p = ball(c, x, y, mat=STEEL)
         r, i, last = run2(p, 0, 200, stop=lambda p: zu(p) < 0.1 and not p.air)
         print("   steel dropped on the water at (%d, %d): on the bed in %.2f s" % (x, y, i / SEC))
@@ -268,40 +270,40 @@ def m_dive(L):
 def m_causeway(L):
     c = L.c
     px, py = L.plate
-    print("THE LODESTONE CAUSEWAY (y 35, x 24 - 28, one wide; magnets at y 38 face -y) to the plate %s" % ((px, py),))
+    print("THE LODESTONE CAUSEWAY (y 33, x 24 - 28, one wide; magnets at y 36 face -y) to the plate %s" % ((px, py),))
     for k in (PX, K_D, K_R):
         for x0 in (23, 24):
-            p = ball(c, x0, 35, mat=STEEL)
+            p = ball(c, x0, 33, mat=STEEL)
             r, i, last = run2(p, k, 400, stop=lambda p: ch_of(p) & PLUS)
-            print("   steel from rest on (%d, 35), %-3s held: %s in %.2f s, last %s" % (x0, NAMES[k], "PLATE pressed" if r == "stop"
+            print("   steel from rest on (%d, 33), %-3s held: %s in %.2f s, last %s" % (x0, NAMES[k], "PLATE pressed" if r == "stop"
                                                                                  else r, i / SEC, last))
     for x0 in (24, 25, 26, 27):
-        p = ball(c, x0, 35, mat=STEEL)
+        p = ball(c, x0, 33, mat=STEEL)
         r, i, last = run2(p, 0, 400)
-        print("   steel at rest on (%d, 35): %s in %.2f s, at %s" % (x0, r, i / SEC, last))
-    p = ball(c, 24, 35, mat=RUBBER)
+        print("   steel at rest on (%d, 33): %s in %.2f s, at %s" % (x0, r, i / SEC, last))
+    p = ball(c, 24, 33, mat=RUBBER)
     r, i, last = run2(p, 0, 300)
-    print("   rubber at rest on (24, 35) (no rubber comes here): %s" % r)
+    print("   rubber at rest on (24, 33) (no rubber comes here): %s" % r)
 
 
 def m_spikes(L):
     c = L.c
-    print("THE SPIKES (x 29 - 31, y 26 - 30) between the lift's foot and the plate")
+    print("THE SPIKES (x 29 - 31, y 25 - 29) between the lift's foot and the plate")
     for k in (PY, K_L, K_D):
         p = ball(c, 30, 24, mat=RUBBER)
-        r, i, last = run2(p, k, 400, stop=lambda p: cell(p)[1] >= 31 and not p.air)
+        r, i, last = run2(p, k, 400, stop=lambda p: cell(p)[1] >= 30 and not p.air)
         print("   RUBBER from the lift's foot (30, 24), %-3s held: %s at %.2f s, last %s" % (NAMES[k], r, i / SEC, last))
     for t in range(0, 60, 3):
         p = ball(c, 30, 24, mat=RUBBER)
-        r, i, last = run2(p, lambda p, i: PY | (K_HOP if i == t else 0), 400, stop=lambda p: cell(p)[1] >= 31 and not p.air)
+        r, i, last = run2(p, lambda p, i: PY | (K_HOP if i == t else 0), 400, stop=lambda p: cell(p)[1] >= 30 and not p.air)
         if r != "FELL":
             print("   RUBBER, +y and a Hop at %.2f s: %s" % (t / SEC, r))
             break
     else:
         print("   RUBBER, +y and a Hop at any of 0 - 1.0 s: FELL every time (the carpet is 5 rows: a Hop clears one)")
-    p = ball(c, 30, 34, mat=STEEL, ch=PLUS)
+    p = ball(c, 30, 32, mat=STEEL, ch=PLUS)
     r, i, last = run2(p, MY, 400, stop=lambda p: cell(p)[1] <= 24 and not p.air)
-    print("   STEEL from the corner (30, 34), the pair -y: %s at %.2f s" % ("at the lift's foot" if r == "stop" else r, i / SEC))
+    print("   STEEL from the corner (30, 32), the pair -y: %s at %.2f s" % ("at the lift's foot" if r == "stop" else r, i / SEC))
 
 
 def m_lift(L):
@@ -324,19 +326,21 @@ def m_lift(L):
 
 def m_bridges(L):
     c = L.c
-    print("THE BRIDGES: the drawbridge (x 19 - 22, y 11 - 12) on the plate's channel; the timed one (x 13 - 16) down "
+    print("THE BRIDGES: the drawbridge (x 19 - 21, y 19 - 20) on the plate's channel; the timed one (x 14 - 16) down "
           "160 of every 256 steps")
     for ch in (0, PLUS):
-        p = ball(c, 23, 12, ch=ch)
+        p = ball(c, 22, 20, ch=ch)
         r, i, last = run2(p, MX, 300, stop=lambda p: cell(p)[0] <= 18 and not p.air)
-        print("   from the top tier (23, 12), the pair -x, %s: %s" % ("the plate pressed" if ch else "no plate", r))
+        print("   from the terrace (22, 20), the pair -x, %s: %s" % ("the plate pressed" if ch else "no plate",
+                                                                    "on the pier" if r == "stop" else r))
     ok = []
     for d in range(0, 256, 4):
-        p = ball(c, 17, 12, n=d, ch=PLUS)
-        r, i = run(p, MX, 400, stop=lambda p: cell(p)[0] <= 12 and not p.air)
+        p = ball(c, 17, 20, n=d, ch=PLUS)
+        r, i = run(p, MX, 400, stop=lambda p: cell(p)[0] <= 13 and not p.air)
         if r == "stop":
             ok.append(d)
-    print("   from rest on the pier (17, 12) at phase d, the pair -x: across for d in %s (%d of 256)" % (spans(ok), 4 * len(ok)))
+    print("   from rest on the pier (17, 20) at phase d, the pair -x: across for d in %s (%d of 256, %.1f s)" % (
+        spans(ok), 4 * len(ok), 4 * len(ok) / SEC))
 
 
 def m_strict(L):
@@ -488,12 +492,37 @@ def m_exits(L):
     print("   its balls: %s; the plate pressed at %s" % ("; ".join(mats) or "rubber throughout", plate or "never"))
 
 
+LOG = [None]                                            # --log BZD: the route demo's log (`bbcourse.py -o DIR`)
+
+
+def m_audit(L):
+    """the recorded run's audits on the FULL compile (minutes): the visibility audit over the route and the demo's
+    log (SPEC.md 141.15.10.4), and the camera's DITHER MAP on that log alone, both cards, taps 8, 15 and 25"""
+    if LOG[0] is None:
+        print("AUDIT: needs --log DIR/BZDTEMPL.BIN (the route demo, from `bbcourse.py -o DIR templ.bbc`)")
+        return
+    log = open(LOG[0], "rb").read()
+    c = B.compile_course(open(L.path).read(), fname=L.path)
+    lines, _summary = B.visibility(c, demo=log)
+    print("VISIBILITY (the marks, the autopilot's route and the recorded demo):")
+    for ln in lines:
+        print(ln)
+    for herc in (False, True):
+        res = B.cam_dither(c, herc, log=log, taps=(8, 15, 25))
+        n = sum(len(v) for v in res.values())
+        rev = {t: [s for s in v if s[2] > s[3]] for t, v in res.items()}
+        print("THE DITHER MAP on the demo alone, %s: %s" % ("Hercules" if herc else "CGA", "; ".join(
+            "tap %d: %d of %d reverse%s" % (t, len(rev[t]), len(res[t]), (" %s" % rev[t][:3]) if rev[t] else "")
+            for t in sorted(res))))
+
+
 SECTIONS = collections.OrderedDict((("start", m_start), ("weir", m_weir), ("swim", m_swim), ("shrine", m_shrine),
                                     ("dive", m_dive), ("causeway", m_causeway), ("spikes", m_spikes),
                                     ("lift", m_lift), ("bridges", m_bridges), ("strict", m_strict),
-                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
+                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits),
+                                    ("audit", m_audit)))
 # the tiles a steel ball is on in play: the shrine and its weir, the pool and its bed, the undercroft, the spikes' arm
-STEEL_TILES = {(x, y) for x in range(17, 28) for y in range(24, 33)} | UNDER | EASTARM
+STEEL_TILES = {(x, y) for x in range(17, 28) for y in range(22, 31)} | UNDER | EASTARM
 
 
 def main():
@@ -503,10 +532,13 @@ def main():
         if a == "--only":
             only = sys.argv[i + 1].split(",")
             args = [x for x in args if x != sys.argv[i + 1]]
+        elif a == "--log":
+            LOG[0] = sys.argv[i + 1]
+            args = [x for x in args if x != sys.argv[i + 1]]
     path = args[0] if args else DEFAULT
     L = Course(path)
     for name, fn in SECTIONS.items():
-        if only is None or name in only:
+        if (only is None and name != "audit") or (only is not None and name in only):
             fn(L)
             sys.stdout.flush()
 
