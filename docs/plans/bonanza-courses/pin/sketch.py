@@ -27,7 +27,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto  # noqa: E402
 
-MARGIN = int(os.environ.get("PIN_MARGIN", 4))   # tiles of void right of the table (make_head)
+MARGIN = int(os.environ.get("PIN_MARGIN", 9))   # tiles of void right of the table (make_head): 9 is protokit's width 96; 4 (width 88) fails G3 on the Hercules (MEASURED: the window then pans 3 columns in the rubber launch's flight)
 SO = 20      # the sheet's s = 0 is the engine's s = SO (every cell stays inside the grid)
 BBC = os.path.join(ROOT, "apps", "bonanza", "courses", "pin.bbc")
 
