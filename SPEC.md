@@ -288482,6 +288482,14 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   2 px stub, its flame guttering, a wisp of smoke, more wax spilt. The dish,
   its ring handle, the spilt wax and the smoke are paint. MANOR: binding
   51,638 -> **51,598** (13,426 under), masks 132 -> 135, LZ4 +110.
+- **PINBALL PALACE's `reel`** (`_clock_reel`; `pin/CLOCKS.md`; palette 1's
+  inks): a SCORE-REEL BACKBOX on a leg - a magenta cabinet with a chrome
+  (white) bezel round a BLACK reel window, so the course asks `ink white`
+  (141.18.5.6) - and over the window the BALL-IN-PLAY lamps. What runs out
+  is the balls: **`reel0`** (the start) three lamps lit; **`reel1`** (the
+  ramp) two; **`reel2`** (the gallery) one, last ball, and a lit bar under
+  the window. The leg and its foot plate are paint. PIN: binding 61,964 ->
+  **61,604** (3,420 under), masks 226 -> 213, LZ4 -3.
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
