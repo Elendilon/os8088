@@ -224,28 +224,17 @@ def m_cannon(L):
 def m_galleon(L):
     c = L.c
     kx, ky = L.key
-    print("THE GALLEON: the poop (a 3/4 step) and the key %s" % ((kx, ky),))
-    for y in (32, 33, 34, 35):
-        ok = []
-        for d in range(0, 60):
-            p = ball(c, kx + 2, y)
-            r, i = run(p, lambda p, i: MX | (K_HOP if i == d else 0), 200, stop=lambda p: cell(p)[0] <= kx + 1 and not p.air)
-            if r == "stop":
-                ok.append(d)
-        print("   from rest at the step's foot (%d, %d), the pair -x and ONE Hop on step d: up for d in %s (%.2f s)"
-              % (kx + 2, y, spans(ok, 999), len(ok) / SEC))
-    for x0 in (13, 12):
-        ok = []
-        for d in range(0, 120):
-            p = ball(c, x0, 35)
-            r, i = run(p, lambda p, i: MX | (K_HOP if i == d else 0), 300, stop=lambda p: cell(p)[0] <= kx + 1 and not p.air)
-            if r == "stop":
-                ok.append(d)
-        print("   rolling from rest on (%d, 35), the pair -x and ONE Hop on step d: up for d in %s (%.2f s)"
-              % (x0, spans(ok, 999), len(ok) / SEC))
-    p = ball(c, kx + 1, ky + 2)
-    r, i = run(p, MY, 300, stop=lambda p: p.fsl[p._fk[B.GT_KP]][0] & CH["ring"])
-    print("   the key: from (%d, %d) the pair -y takes it: %s" % (kx + 1, ky + 2, r == "stop"))
+    print("THE GALLEON: the quarterdeck (1.5 up, by the companionway), the poop (a half step more) and the key %s"
+          % ((kx, ky),))
+    for x0, y in ((16, 35), (16, 34), (14, 35), (12, 35), (12, 33), (10, 34)):
+        r, i, last = run2(ball(c, x0, y), MX, 400, stop=lambda p: cell(p)[0] <= kx + 1 and not p.air)
+        print("   from rest on (%d, %d), the pair -x alone: %s" % (x0, y, "on the poop in %.1f s" % (i / SEC)
+                                                                if r == "stop" else "%s, last %s" % (r, last)))
+    for x0 in (kx, kx + 1):
+        p = ball(c, x0, ky + 3)
+        r, i = run(p, MY, 300, stop=lambda p: p.fsl[p._fk[B.GT_KP]][0] & CH["ring"])
+        print("   the key: from (%d, %d) the pair -y takes it: %s" % (x0, ky + 3, "yes, in %.1f s" % (i / SEC)
+                                                                     if r == "stop" else "no (%s)" % r))
     for y in (31, 32):
         r, i, last = run2(ball(c, kx + 1, y, ch=CH["ring"]), PX, 400, stop=lambda p: cell(p)[0] >= 15)
         print("   from the poop (%d, %d), the pair +x down the starboard steps: %s in %.1f s, last %s" % (
@@ -378,6 +367,11 @@ def m_steel(L):
 
 
 ZSB = -1
+# the tiles a cannonball is on in play: the galleon from the rack on (her deck, x 10 - 20), the pool's bed and its
+# rim, the arches' floor, the seabed and the wreck (a steel ball anywhere else has left the chest's way: the plank's
+# rubber pad turns it back)
+STEEL_TILES = {(x, y) for x in range(10, 21) for y in range(31, 37)} | \
+              {(x, y) for x in range(21, 26) for y in range(31, 51)}
 
 
 def _held(a):
@@ -389,15 +383,19 @@ def _held(a):
         for d in phases:
             for ch in chs:
                 p = ball(L.c, *k, n=d, ch=ch, mat=mat)
-                last = k
+                last, edge, was_air = k, k, False
                 nf = p.nfall
                 r = "end"
                 for i in range(440):
                     p.step(key)
+                    if p.air and not was_air:
+                        edge = last         # the tile a flight (or the fall that respawns) left from
+                    was_air = p.air
                     if not p.air:
                         last = cell(p)
-                    if p.nfall != nf:
-                        r = "FELL"
+                    if p.nfall != nf:       # (counted at the respawn, after the ball is put back: the tile
+                        r = "FELL"          # it fell from is the one its last flight left)
+                        last = edge
                         break
                     if p.goal:
                         r = "GOAL"
@@ -410,7 +408,7 @@ def m_held(L):
     phases, chs = (0, 64, 128, 192), (0, CH["ring"])
     cells = [k for k in L.stand if k not in L.goals and k != L.gate]
     jobs = [(L.path, k, phases, chs, RUBBER) for k in cells]
-    jobs += [(L.path, k, phases, (0,), STEEL) for k in cells]
+    jobs += [(L.path, k, phases, (CH["ring"],), STEEL) for k in cells if k in STEEL_TILES]
     with multiprocessing.Pool(2) as pool:
         res = pool.map(_held, jobs, chunksize=4)
     off = {RUBBER: collections.Counter(), STEEL: collections.Counter()}
@@ -423,7 +421,8 @@ def m_held(L):
             if r == "FELL":
                 off[mat][last] += 1
     print("EVERY ARROW FROM REST ON EVERY TILE: %d tiles, each of 8 keys held 8 s from 4 phases (rubber with no key and "
-          "with the key; steel with none): %d runs; tiles no key leaves: %s" % (len(cells), n, stuck or "none"))
+          "with the key; steel, with the key, on the %d tiles of the chest's way): %d runs; tiles no key leaves: %s"
+          % (len(cells), sum(1 for k in cells if k in STEEL_TILES), n, stuck or "none"))
     for mat in (RUBBER, STEEL):
         print("   %s: %d falls, by the last tile on the ground:" % (B.MAT_NAMES[mat], sum(off[mat].values())))
         for k, v in sorted(off[mat].items()):
