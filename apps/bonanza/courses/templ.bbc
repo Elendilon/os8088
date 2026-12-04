@@ -46,27 +46,26 @@ floor rect  21  24  22  28  flat 5   # the WEIR: the pool's open lip, from the g
 floor rect  20  28  22  31  flat 5   # the island SHRINE: its landing
 floor rect  17  28  20  31  flat 5.5   # ...and its dais: a half step up (rolled)
 guard rect  17  30  22  31 side +y
-guard rect  21  30  22  31 side +x
 wall  rect  16  28  17  29  flat 11   # the shrine's obelisks
 wall  rect  16  30  17  31  flat 11
 wall  rect  16  29  17  30  flat 7   # the shrine's altar stone, between them: its back is shut
-wall  rect  24  31  25  32  flat 0.5
-wall  rect  25  31  26  32  flat 0.5
-wall  rect  26  31  27  32  flat 0.5
-wall  rect  27  31  28  32  flat 0.5
-wall  rect  28  31  29  32  flat 0.5
-wall  rect  28  24  29  31  flat 0.5   # the kerb under the glass
+wall  rect  24  31  25  32  flat 2.5
+wall  rect  25  31  26  32  flat 2.5
+wall  rect  26  31  27  32  flat 2.5
+wall  rect  27  31  28  32  flat 2.5
+wall  rect  28  31  29  32  flat 2.5
+wall  rect  28  24  29  31  flat 2.5   # the kerb under the glass
 guard rect  27  24  28  31 side +x
 guard rect  24  30  28  31 side +y
-floor rect  22  31  24  32  flat 0   # out of the arches
-floor rect  21  32  24  35  flat 0   # the UNDERCROFT: the arch's court
-floor rect  24  33  29  34  flat 0   # the LODESTONE CAUSEWAY, 1 wide, 5 long
-floor rect  26  34  27  35  flat 0   # the spur: the hourglass, under the lodestones
-floor rect  25  36  28  37  flat 0   # the lodestones' pier
-floor rect  29  32  32  35  flat 0   # the corner court
+floor rect  22  31  24  32  flat 2   # out of the arches
+floor rect  21  32  24  35  flat 2   # the UNDERCROFT: the arch's court
+floor rect  24  33  29  34  flat 2   # the LODESTONE CAUSEWAY, 1 wide, 5 long
+floor rect  26  34  27  35  flat 2   # the spur: the hourglass, under the lodestones
+floor rect  25  36  28  37  flat 2   # the lodestones' pier
+floor rect  29  32  32  35  flat 2   # the corner court
 hole  half down tile 31 34          # a diagonal corner
 hole  half left tile 21 34          # a diagonal corner
-floor rect  29  24  32  32  flat 0   # the east arm, up to the lift
+floor rect  29  24  32  32  flat 2   # the east arm, up to the lift
 wall  rect  30  22  31  23  flat 10   # the lift's tower: a ball that rolls on across the slab stops on it
 floor rect  19  19  22  21  flat 7   # B
 floor rect  17  19  19  21  flat 7   # the pier
@@ -94,32 +93,32 @@ float rect   9  19  14  22 thick 2
 float rect   9  11  10  12 thick 6
 float rect  11  11  12  12 thick 6
 
-water rect 22 24 28 25 top 5 bed 0
-water rect 22 25 24 26 top 5 bed 0 ripple 23 25
-water rect 25 25 28 26 top 5 bed 0
-water rect 22 26 27 27 top 5 bed 0
-water rect 22 27 28 28 top 5 bed 0
-water rect 22 28 25 29 top 5 bed 0
-water rect 26 28 28 29 top 5 bed 0
-water rect 22 29 28 30 top 5 bed 0 ripple 24 29
-water rect 22 30 28 31 top 5 bed 0
+water rect 22 24 28 25 top 5 bed 2
+water rect 22 25 24 26 top 5 bed 2 ripple 23 25
+water rect 25 25 28 26 top 5 bed 2
+water rect 22 26 27 27 top 5 bed 2
+water rect 22 27 28 28 top 5 bed 2
+water rect 22 28 25 29 top 5 bed 2
+water rect 26 28 28 29 top 5 bed 2
+water rect 22 29 28 30 top 5 bed 2 ripple 24 29
+water rect 22 30 28 31 top 5 bed 2
 prop bumper 24 25
 prop bumper 25 28
 prop blower 27 26 face -x region 21 25 26 27 strength 3 flag
 pad steel 19 29
-arch 22 30 +y guard
-arch 23 30 +y guard
+arch 22 30 +y guard height 1.5
+arch 23 30 +y guard height 1.5
 prop magnet 25 36 face -y range 3 strength 8
 prop magnet 26 36 face -y range 3 strength 8
 prop magnet 27 36 face -y range 3 strength 8
 prop plate 28 33 channel plus
 prop hourglass 26 34
 prop spikes 29 25 32 30
-prop platform 30 23 7 period 256 dwell 16 seed 224
+prop platform 30 23 5 period 256 dwell 16 seed 16
 pad rubber 28 22
 prop bridge 19 19 22 21 channel plus
 prop bridge 14 19 17 21 period 256 on 160
-prop turntable 9 19 size 3 fill oo./.o./.oo seed 96
+prop turntable 9 19 size 3 fill oo./.o./.oo seed 64
 cup 10 14
 
 start 25 12
@@ -130,10 +129,8 @@ checkpoint 18 20 ball rubber   # flag 3: the pier
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 28 12  flat 11   # the temple clock's tile
 clock 28 12   # temple
-floor tile 20 35  flat 0   # the pool clock's tile
-clock 20 35   # pool
-floor tile 32 27  flat 0   # the lift clock's tile
-clock 32 27   # lift
+floor tile 28 32  flat 2   # the undercroft clock's tile
+clock 28 32   # undercroft
 clock 8 13   # altar
 
 # the autopilot's route

@@ -130,7 +130,7 @@ class Course:
 
 
 # ---- the sections --------------------------------------------------------------------------------------------
-ZW, ZB = 5, 0                                           # the sketch's: the water's top, the bed and the undercroft
+ZW, ZB = 5, 2                                           # the sketch's: the water's top, the bed and the undercroft
 PLUS = CH["plus"]
 UNDER = {(x, y) for x in range(21, 32) for y in range(31, 38)}                  # the drained undercroft
 TEMPLE = {(x, y) for x in range(0, 40) for y in range(0, 22)}   # the pool's north side: the terrace, the temple and the
@@ -253,7 +253,7 @@ def m_dive(L):
                     break
                 if t_in is None and cell(p)[0] >= 22:
                     t_in = i
-                if t_bed is None and zu(p) < 0.1 and not p.air:
+                if t_bed is None and zu(p) < ZB + 0.1 and not p.air:
                     t_bed = i
                 if cell(p)[1] >= 31:
                     t_out = i
@@ -264,7 +264,7 @@ def m_dive(L):
                     if t_out else "never (%s)" % (cell(p),))))
     for x, y in ((24, 26), (25, 29), (26, 27)):
         p = ball(c, x, y, mat=STEEL)
-        r, i, last = run2(p, 0, 200, stop=lambda p: zu(p) < 0.1 and not p.air)
+        r, i, last = run2(p, 0, 200, stop=lambda p: zu(p) < ZB + 0.1 and not p.air)
         print("   steel dropped on the water at (%d, %d): on the bed in %.2f s" % (x, y, i / SEC))
 
 
@@ -310,12 +310,12 @@ def m_spikes(L):
 def m_lift(L):
     c = L.c
     print("THE LIFT (30, 23): from rest at its foot (30, 24) at phase d, steel: the least wait (in steps of 8) after "
-          "which the pair -y, then -x at the top, reaches the rubber pad")
+          "which the pair -y, then -x and -y at the top, reaches the rubber pad (28, 22)")
     out = []
     for d in range(0, 256, 32):
         for w in range(0, 264, 8):
             p = ball(c, 30, 24, n=d, mat=STEEL, ch=PLUS)
-            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (MY if zu(p) < 6.9 else MX), 700,
+            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (MY if zu(p) < 6.9 else (MX if cell(p)[0] > 28 else MY)), 700,
                        stop=lambda p: p.mat == RUBBER)
             if r == "stop":
                 out.append("%d: wait %.1f s, there %.1f s" % (d, w / SEC, i / SEC))
