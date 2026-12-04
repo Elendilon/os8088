@@ -31,8 +31,8 @@ ZG = 2                              # the garden, the gate, the pond's top
 Z1, Z2 = 5, 8                       # roofs 1 and 2 (the spring climbs 3)
 Z3L, Z3 = 11, 12                    # roof 3: its LEFT terrace (the lift climbs 3) and its right eave, a unit higher
 Z4, Z5 = 14.5, 17                   # roofs 4 and 5: 2.5 apart, the most a vase can fall
-ZP = 9                              # the two side towers' roofs: a unit under the beam's low end
-ZC = 3                              # the burner's court and the porch under the chimes (the great fall: 6)
+ZP = 10                             # the two side towers' roofs: level with the beam's low end (no drop: G3)
+ZC = 4                              # the burner's court and the chime walk (the great fall: 6)
 OX, OY = 10, 12                     # the pagoda's back corner: every roof is a square from it
 S1, S2, S3, S4, S5, SF = 15, 13, 11, 9, 7, 4      # the five roofs and the finial's body: each a ring 2 wide
 
@@ -118,23 +118,25 @@ p.wall(X(YA + 2), Y(YB - 1), X(YA + 3), Y(YB), ZG + 3, note="the gate's post")
 
 # =========================================== 2. THE CLIMB (rubber) ===========================================
 # roof 1's left terrace (y 13 - 14 of the pagoda): two stone lanterns to weave, the SPRING at its far end
-p.bumper(X(4), Y(14))
-p.bumper(X(2), Y(13))
-p.spring(X(1), Y(13), 640)
-p.surface("sand", X(1), Y(11), X(3), Y(13), (235, 215, 140))      # roof 2's landing
-p.flag(X(4), Y(12), name="flag 0")
-p.bumper(X(4), Y(11))               # a lantern beside the flag: every ball passes it
+SPX = 4                             # the spring's column: a short walk to it, so the camera is not catching up
+p.bumper(X(SPX + 1), Y(14))         # (a pan still owed from a long walk is spent in the flight: G3)
+p.bumper(X(SPX - 2), Y(14))
+p.spring(X(SPX), Y(13), 640)
+p.surface("sand", X(SPX - 1), Y(11), X(SPX + 2), Y(13), (235, 215, 140))      # roof 2's landing
+p.flag(X(SPX + 3), Y(12), name="flag 0")
+p.bumper(X(SPX + 3), Y(11))         # a lantern beside the flag: every ball passes it
 # roof 2's left terrace (y 11 - 12): the LIFT, in a shaft against roof 3's wall
 LX = 9
 p.rooms.append("hole  tile %d %d          # the lift's shaft" % (X(LX), Y(11)))
 p.cells.pop((X(LX), Y(11)))
-p.lift(X(LX), Y(11), 3, zlow=Z2)
+p.lift(X(LX), Y(11), 3, period=128, zlow=Z2)
 # roof 3's left terrace (y 9 - 10): the BRACKET STEPS along roof 4's wall, each 3 long (the run-up the 1.5-unit
 # Hop wants: two tiles is not enough, MEASURED), and the TOP STEP, roof 4's height, joined to its terrace
 B1, B2 = Z3L + 1.25, Z3L + 2.5        # the brackets: 1.25 a Hop (rubber's BOOST; glass makes 0 of 720 tries, MEASURED)
 p.floor("S", X(5), Y(9), X(8), Y(11), B1, "bracket 1: 1.25 up, three tiles of run-up off the lift")
-p.floor("S", X(2), Y(9), X(5), Y(11), B2, "bracket 2: 1.25 up again; the top step is 1 over it")
-p.floor("T", X(0), Y(9), X(2), Y(11), Z4, "the TOP STEP: roof 4's height, joined to its terrace")
+p.floor("S", X(2), Y(9), X(5), Y(11), B2, "bracket 2: 1.25 up again; the top step rolls up from it")
+p.floor("T", X(-1), Y(9), X(2), Y(11), B2 + 0.5, "the TOP STEP: half a unit over bracket 2 and half under roof 4's terrace, each a 4 px climb (a "
+        "roll, no Hop); a balcony a tile proud of the pagoda's face")
 # roof 4's left terrace (y 7 - 8): the roof CANNON
 p.flag(X(1), Y(10), name="flag 1")
 p.bumper(X(3), Y(7))
@@ -152,15 +154,15 @@ p.guard(X(S5 - 1), Y(PY + 1), X(S5), Y(S5 - 1), sides=["+x"])
 # a. GLAZED EAVES: roof 5 -> roof 4's right eave -> roof 3's right eave, 2.5 units each, onto ice
 drop("roof 5 to roof 4's glazed eave", Z5, Z4)
 drop("roof 4's eave to roof 3's glazed eave", Z4, Z3)
-p.surface("ice", X(S5), Y(3), X(S4), Y(6), (200, 240, 255))
-p.surface("ice", X(S4), Y(3), X(S3), Y(6), (200, 240, 255))
+# (laid DOWN THE SCREEN: the vase leaves the pad on the diagonal, +x and +y together, so neither drop pans)
+p.surface("ice", X(S5), Y(4), X(S4), Y(7), (200, 240, 255))
+p.surface("ice", X(S4), Y(6), X(S3), Y(9), (200, 240, 255))
 BX = S4                             # the beam's column: roof 3's eave's inner lane
 p.flag(X(BX), Y(1), ball="glass", name="flag 2 (glass)")
 p.guard(X(BX), Y(0), X(BX + 1), Y(2), sides=["+x"])       # the beam's lane: every vase passes the flag
 # b. THE BALANCE BEAM: 4 long, 1 wide, its near end up at roof 3's eave, its far end down over the first tower
 p.seesaw(X(BX), Y(-4), X(BX + 1), Y(0), "y", Z3 - 1)
-drop("the beam's low end to the first tower's roof", Z3 - 2, ZP)
-assert impact(Z3 - ZP) >= SHATTER   # ...and off its RAISED end, the beam tipped back, the vase breaks
+assert Z3 - 2 == ZP                 # the beam's low end is level with the first tower: the vase rolls on
 p.floor("P", X(BX - 1), Y(-7), X(BX + 3), Y(-4), ZP, "the FIRST TOWER's roof, 4 x 3")
 # c. THE PAPER SCREEN: a membrane, 1 wide and 6 long, to the far tower
 MX = BX + 3
@@ -173,58 +175,58 @@ p.clock(X(TX + 2), Y(-7), ZP, "tower")
 # d. THE INCENSE BURNER: the great fall, 6 units, down a column of rising air
 p.floor("C", X(TX - 1), Y(-3), X(TX + 4), Y(2), ZC, "the BURNER's court, an octagon 5 across")
 p.octa(X(TX - 1), Y(-3), X(TX + 4), Y(2))
+CHIME_SEEDS = (0, 64)
 WIND = 10                           # the burner's strength: glass feels 2 x 10 against gravity's 24
 p.blower(X(TX + 1), Y(-2), "up", (X(TX), Y(-3), X(TX + 2), Y(0)), WIND, top=ZP - ZC + 1, flag=True)
 FALL = ZP - ZC
 assert FALL >= 6 and impact(FALL) >= SHATTER, "the fall must be one only the smoke saves"
 assert impact(FALL, push=2 * WIND, free=1.0) < SHATTER, "the smoke must carry the vase down"
 assert 2 * WIND < G, "the vase must come DOWN the column, not hover in it"
-# e. WIND CHIMES: the porch under roof 1's right eave, gusts across it, no rail
-PE = 6                              # the porch's end: the garden's first row
-p.floor("C", X(S1), Y(-2), X(S1 + 2), Y(PE), ZC, "the PORCH under the wind chimes, 2 wide")
-p.blower(X(S1 - 1), Y(1), "+x", (X(S1), Y(0), X(S1 + 1), Y(2)), 8, gust=(64, 64), flag=True)
-p.blower(X(S1 - 1), Y(4), "+x", (X(S1), Y(3), X(S1 + 1), Y(5)), 8, gust=(64, 64), seed=64, flag=True)
+# e. WIND CHIMES: the CHIME WALK straight on from the court, 2 wide and 6 long, no rail on its +x side; two sets of
+# chimes on posts beside it gust across it (glass is blown twice as hard as rubber: cross each in its lull)
+WA, WB0, WB1 = TX, 2, 8               # the walk: pagoda (18 - 19, 2 - 7)
+p.floor("C", X(WA), Y(WB0), X(WA + 2), Y(WB1), ZC, "the CHIME WALK, 2 x 6")
+for i, bb in enumerate((3, 6)):
+    p.floor("C", X(WA - 1), Y(bb), X(WA), Y(bb + 1), ZC, "a chime post")
+    p.blower(X(WA - 1), Y(bb), "+x", (X(WA), Y(bb - 1), X(WA + 1), Y(bb + 1)), 8, gust=(64, 64),
+             seed=CHIME_SEEDS[i] or None, flag=True)
 
 # =========================================== 5. THE GARDEN ===================================================
-drop("the porch's step down to the garden", ZC, ZG)
-KX, KY = S1 + 2, PE                 # the pond's first column and row
-p.floor("K", X(S1), Y(KY), X(KX), Y(KY + 3), ZG, "the pond's near bank")
-# the pond is laid round its lantern's cell (a water rect over a wall drowns the wall)
-p.water(X(KX), Y(KY), X(KX + 3), Y(KY + 3), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 1), Y(KY + 1)))
-p.water(X(KX + 3), Y(KY), X(KX + 4), Y(KY + 1), ZG, ZG - 2)
-p.water(X(KX + 3), Y(KY + 2), X(KX + 4), Y(KY + 3), ZG, ZG - 2)
-p.water(X(KX + 4), Y(KY), X(KX + 6), Y(KY + 3), ZG, ZG - 2)
-p.wall(X(KX), Y(KY - 1), X(KX + 6), Y(KY), ZG + 0.5, note="the pond's rocks")
-p.wall(X(KX), Y(KY + 3), X(KX + 6), Y(KY + 4), ZG + 0.5, note="the pond's rocks")
-p.wall(X(KX + 3), Y(KY + 1), X(KX + 4), Y(KY + 2), ZG + 1, note="the lantern in the pond")
-SX = KX + 6
-p.floor("K", X(SX), Y(KY - 2), X(SX + 6), Y(KY + 5), ZG, "the SHRINE's garden, an octagon 6 x 7")
-p.octa(X(SX), Y(KY - 2), X(SX + 6), Y(KY + 5))
-p.wall(X(SX + 2), Y(KY - 2), X(SX + 5), Y(KY - 1), ZG + 3, note="the shrine")
-p.cup(X(SX + 4), Y(KY))
+drop("the walk's step down into the koi pond", ZC, ZG)
+KX, KY = WA, WB1                      # the pond: pagoda (18 - 20, 8 - 10), the walk's end drops into it
+p.water(X(KX), Y(KY), X(KX + 3), Y(KY + 1), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 2), Y(KY)))
+p.water(X(KX), Y(KY + 1), X(KX + 2), Y(KY + 2), ZG, ZG - 2)
+p.water(X(KX), Y(KY + 2), X(KX + 3), Y(KY + 3), ZG, ZG - 2)
+p.wall(X(KX - 1), Y(KY), X(KX), Y(KY + 3), ZG + 0.5, note="the pond's rocks")
+p.wall(X(KX + 3), Y(KY), X(KX + 4), Y(KY + 3), ZG + 0.5, note="the pond's rocks")
+p.wall(X(KX + 2), Y(KY + 1), X(KX + 3), Y(KY + 2), ZG + 1, note="the lantern in the pond")
+p.wall(X(KX + 2), Y(KY - 1), X(KX + 3), Y(KY), ZG + 0.5, note="(beside the walk's end: a water cell is sealed at its bed)")
+SX, SY = KX - 1, KY + 3                   # the shrine's garden: pagoda (17 - 22, 11 - 16)
+p.floor("K", X(SX), Y(SY), X(SX + 6), Y(SY + 6), ZG, "the SHRINE's garden, an octagon 6 x 6")
+p.octa(X(SX), Y(SY), X(SX + 6), Y(SY + 6))
+p.wall(X(SX), Y(SY + 2), X(SX + 1), Y(SY + 4), ZG + 3, note="the shrine")
+p.cup(X(SX + 2), Y(SY + 2))
 p.exit("EXIT: the garden shrine")
-p.clock(X(SX + 3), Y(KY + 4), ZG, "shrine")
-p.clock(X(YA + 3), Y(YB + 2), ZG, "gate", own_tile=True)
+p.clock(X(YA + 4), Y(YB + 1), ZG, "gate and shrine", own_tile=True)
 
 # =========================================== the sheet ========================================================
 bx, px = X(BX + 0.5), X(S1 + 0.9)
 p.route = [
     (X(YA + 2.5), Y(YB + 1.5)), (X(YA + 0.5), Y(YB + 1.5)), (X(11), Y(20)), (X(11), Y(18)),            # 0-3 the gate, the level stones
     (X(9), Y(18)), (X(9), Y(16)), (X(7), Y(16)), (X(7), Y(14.5)),                                    # 4-7 the rising stones
-    (X(5), Y(14.5)), (X(4), Y(13.5)), (X(2.5), Y(14.5)), (X(1.5), Y(14.5)), (X(1.5), Y(13.5)),         # 8-11 roof 1
-    (X(1.5), Y(12)),                                                                                   # 11 the spring's flight
+    (X(6.5), Y(13.5)), (X(SPX + 0.5), Y(13.5)),                                                        # 8-9 roof 1
+    (X(SPX + 0.5), Y(12)),                                                                             # 11 the spring's flight
     (X(4.5), Y(12.5)), (X(LX + 0.5), Y(12.5)), (X(LX + 0.5), Y(11.5), Z2), (X(LX + 0.5), Y(11.5), Z3L),    # 12-15 the lift
-    (X(LX + 0.5), Y(9.3)), (X(6.5), Y(10)), (X(3.5), Y(10)), (X(1), Y(10)),                           # 16-19 the brackets
+    (X(LX + 0.5), Y(9.3)), (X(6.5), Y(10)), (X(3.5), Y(10)), (X(1), Y(10)),                          # 16-19 the brackets
     (X(1.5), Y(9.5)), (X(1.5), Y(8.5)),                                                                # 20-21 the top step, the cannon
     (X(2.5), Y(5.5)),                                                                                  # 24 its throw
     (X(5.5), Y(5.5)), (X(6.5), Y(PY + 0.5)),                                                           # 25-26 the pad
-    (X(7.7), Y(PY + 0.5)), (X(8.5), Y(PY + 0.5)), (X(9.7), Y(PY + 0.5)), (bx, Y(3.5)),                 # 27-30 the eaves
+    (X(7.5), Y(PY + 1.5)), (X(8.5), Y(PY + 2.5)), (X(9.5), Y(PY + 3.5)), (bx, Y(3.5)),                # 27-30 the eaves
     (bx, Y(0.5)), (bx, Y(-2)), (bx, Y(-4.05)), (bx, Y(-4.6)),                                          # 31-34 the beam
     (X(MX - 0.5), Y(-5.5)), (X(TX + 0.5), Y(-5.5)), (X(TX + 1.5), Y(-5)), (X(TX + 1.5), Y(-4.05)),     # 35-38 the screen
     (X(TX + 1.5), Y(-1.5)),                                                                            # 39 the great fall
-    (X(TX + 0.5), Y(-0.5)), (px, Y(-0.5)), (px, Y(3)), (px, Y(5.6)),                        # 40-44 the porch
-    (px, Y(KY + 1.5)), (X(KX), Y(KY + 1.5)), (X(KX + 2), Y(KY + 2.5)), (X(KX + 5), Y(KY + 2.4)),      # 45-48 the pond
-    (X(SX), Y(KY + 1.5)), (X(SX + 2.5), Y(KY + 2.5)), (X(SX + 4.5), Y(KY + 0.5)),                       # 49-51 the cup
+    (X(TX + 0.5), Y(1.5)), (X(WA + 0.5), Y(2.5)), (X(WA + 0.5), Y(7.5)),                               # 40-42 the chime walk
+    (X(WA + 0.5), Y(KY + 1.5)), (X(SX + 2.5), Y(SY + 1)), (X(SX + 2.5), Y(SY + 2.5)),                   # 43-45 the pond, the cup
 ]
 p.arcs |= {("main", i) for i in (2, 3, 4, 5, 6, 7, 12, 19, 20, 21, 25, 29, 31, 35, 40)}
 
@@ -257,11 +259,14 @@ p.beat(px, Y(8), "Wind chimes, koi pond, shrine", "The porch under the eave: two
        "to the shrine's cup.")
 
 HEADX = ["guide", "music pagoda"]
+ORIGIN = int(os.environ.get("PAGOD_ORIGIN", 432))   # the camera's lattice: G3 on both cards (PAGOD.md section 2)
 
 
 def head():
     h = p.make_head().split("\n")
     h = [l for l in h if not l.startswith("#")]
+    h = [("origin %d" % ORIGIN if l.startswith("origin ") else "width 128" if l.startswith("width ") else l)
+         for l in h]
     i = h.index("ball rubber")
     return "\n".join(["# Course PAGOD (docs/plans/bonanza-courses/PAGOD.md): written by pagod/sketch.py --bbc --force"]
                      + h[:i + 1] + HEADX + h[i + 1:]) + "\n"
