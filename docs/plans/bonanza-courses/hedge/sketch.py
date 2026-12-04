@@ -10,8 +10,8 @@ runs it and it ships nothing.  ../penkit.py is the pen, ../protos/protokit.py th
 A formal garden whose hedges are a LADDER OF HEIGHTS over the path, MEASURED on the tool's model (../HEDGE.md
 section 3): 3/4 of a unit (any Hop), 1 unit (a good Hop: the Hop held for its boost), 1.5 (the Hop and its boost
 at one exact moment - or the JUMP pickup's Hop, easily) and the yew and the topiary (walls: nobody's).  So the
-garden has a long way round that hops nothing but the gazebo's three 3/4 steps (the route demo), and, for every
-hedge the player dares, a straighter line (the GOLD branch).  Rubber only, one exit.
+garden has a long way round that needs no Hop at all (the route demo), and, for every hedge the player dares,
+a straighter line (the GOLD branch).  Rubber only, one exit.
 
 What a HEDGE is here: a raised FLOOR one tile thick, its top ICE.  The engine's `wall` blocks a ball at EVERY
 height (SPEC.md 141.12.3.7: "a wall has no top"), so a hedge that can be hopped must be a floor.  Ice is its look
@@ -338,13 +338,13 @@ p.beat(36.5, 40, "The parterre", "Three box beds edged at 3/4. The long way goes
 p.beat(24.5, 39, "The knot garden", "Two rings round a turning sundial. In at the east gate, ride the sundial's "
        "hub, out at the west. Or hop the outer ring (1 unit) on the axis. Each dead end holds an hourglass.")
 p.beat(16.5, 34.8, "The lily pond", "Seven stepping stones, flush with the water: roll them (both lines do); or "
-       "swim (rubber floats, slowly); or keep dry on the promenade round the far side (a life at its corner).")
+       "swim (rubber floats, slowly); or keep dry on the promenade round the far side.")
 p.beat(8.5, 27.5, "The tall hedge", "1.5 units: the Hop and its boost at the one moment, or the JUMP pickup in "
        "front of it (it comes back).", z=Z + 1.6)
-p.beat(20.6, 25.6, "The rose walk", "The way round the tall hedge: three rose arches; the thorns between them "
-       "are timed, not jumped. A flag before the first.")
-p.beat(15, 25.3, "The gardener's key", "Two tiles behind the tall hedge, between two urns, sand before it.")
-p.beat(13.5, 18, "The ha-ha", "A ditch two tiles wide, the far lawn half a unit lower: a running Hop. Or the "
+p.beat(20.6, 25.6, "The rose walk", "The way round the tall hedge: two rows of thorns, in step, timed and not "
+       "jumped; roses on pillars along its far side. A flag at its foot.")
+p.beat(15, 25.3, "The gardener's key", "Two tiles behind the tall hedge, on the axis, sand before it.")
+p.beat(13.5, 18, "The ha-ha", "A ditch two tiles wide, the far lawn half a unit lower: a running Hop onto sand. Or the "
        "bridge at its far end, by the yew. A flag before it.", z=Z)
 p.beat(13.5, 13.5, "The gate and the gazebo", "The key opens the gate on the steps: two half-unit steps any "
        "ball rolls up, into the octagon. The cup holes a slow ball only: too fast and it lips out.", z=ZG)
