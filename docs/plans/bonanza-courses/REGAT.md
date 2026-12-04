@@ -279,9 +279,23 @@ python3 tools/bbmap.py apps/bonanza/courses/regat.bbc -o docs/plans/bonanza-cour
 python3 docs/plans/bonanza-courses/regat/measure.py [--only SECTION,...]   # section 3
 ```
 
-## 16. The song
+## 16. The song (written 2026-12-04; NOT YET HEARD)
 
-(Not yet written: the music agent's, from section 9's brief.)
+`apps/bonanza/music/regatta.bmu`, song 18, named by the course's `music regatta`; the full
+account is [regat/SONG.md](regat/SONG.md). A sailor's HORNPIPE in B flat major (only its seven
+notes, no accidental in any part) at 102.4 to the quarter, its 8ths swung 19 : 13 by the
+clock (`groove 10 9 7 6`), so a bar is 128 sub-ticks - the fans' gust period. The motif LEANS:
+up the B flat chord with the top note an 8th early and held, a sail filling, then let go down
+the scale; every section ends in the hornpipe's three stamps. Intro (four ship's bells), A the
+downwind reach (organ), B the buoy slalom (glockenspiel, G minor: a bar in the gust, a bar in
+the lull), C thin ice (music box over a held G) and the strait (organ leaning up into a falling
+pedal), D the lighthouse; **the loop 24 bars, 56.2 s**. Phase-true patches only (organ,
+glockenspiel, music box, harp, pedal): no horn, whose scoop and vibrato are what the owner
+heard as out of tune in KEEP's first song. **1,467 bytes**; in the part, section `S`, 1,482
+bytes of RAM and 857 LZ4. MEASURED on the host (bbmusic's sequencer and renders): selfcheck 0
+problems, no semitone clash between the tune and its bass or chords, the speaker's worst
+tone +2.3 cents and the AdLib's +1.9, no drum blip inside a held note, 0 of 12 two-bar
+phrases with the rhythm of the one before.
 
 ## 17. The art
 
