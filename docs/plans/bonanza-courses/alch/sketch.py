@@ -172,7 +172,7 @@ for x in (RX, RX + 2):          # the retorts: brass vessels on the hall's -y si
 LX = HX + 1                     # the ledge, across the one-tile gap
 p.floor("V", LX, 40, LX + 2, 42, ZL, "across the gap: the LEDGE")
 p.floor("V", LX, 42, LX + 2, 44, ZA, "the WHEEL's cells")
-p.turntable(LX, 42, 2, "../oo")
+p.turntable(LX, 42, 2, "../oo turn ccw")      # counter-clockwise: the pen-in's wheel, mirrored with the hall (ALCH.md 11)
 p.floor("V", LX + 1, 44, LX + 2, 46, ZA, "the gate's neck")
 p.gate(LX + 1, 45, "ring", "y")
 p.floor("V", LX - 1, 46, LX + 3, 49, ZA, "the STONE's dais")
@@ -223,12 +223,14 @@ p.floor("O", 17 + K, 18, 21 + K, 21, ZG, "the gallery's arm down to the spyglass
 p.guard(17 + K, 18, 18 + K, 21, sides=["-x"])
 p.guard(19 + K, 20, 21 + K, 21, sides=["+y"])   # (the spyglass takes x 19 - 20)
 # the SPYGLASS: a half-pipe from the gallery's arm down to the circle's west door, 4 units in 10 tiles, then level
-p.chute(2, "round", 8, [(18 + K, 21, ZG), (18 + K, 31, ZH), (27, 31, ZH)])
+p.chute(2, "round", 8, [(18 + K, 21, ZG), (18 + K, 31, ZH), (26, 31, ZH)])   # (it ends at the door: run into
+#                                     the circle it hid the ball 0.66 s behind its own lip, ALCH.md 10)
 GALLERY_CLOCK = (17 + K, 16)
 OBS_ROUTE = [(22 + K, 16.5, ZG), (19.5 + K, 14.5), (18 + K, 17), (18 + K, 20), (18.5 + K, 30), (19 + K, 31.5)]
 
-p.clock(29, 32, ZH, "circle")                       # on the circle, west of the lanes: in the start's window,
-#                                     out of the cellar's and the Stone's (G9, G10)
+p.clock(28, 29, ZH, "circle")                       # on the circle's north-west corner: in the start's window,
+#                                     out of the cellar's and the Stone's (G9, G10); at (29, 32) its post hid the ball
+#                                     coming in from the spyglass for 0.6 s (ALCH.md 10)
 p.clock(GALLERY_CLOCK[0], GALLERY_CLOCK[1], ZG, "gallery")
 p.clock(46, 27, ZC, "cellar", own_tile=True)        # the secret finish's own, in its window (SPEC.md 141.22.6)
 p.clock(STONE_CLOCK[0], STONE_CLOCK[1], ZA, "stone")
