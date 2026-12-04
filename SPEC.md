@@ -288400,7 +288400,7 @@ and the title compile to the same bytes under the tool before and after
 bonanzadisk`'s package and four images).
 
 **The prototype courses' frames** (2026-12-04, the clock integration pass).
-Eight of the fourteen prototype courses (`docs/plans/bonanza-courses/protos/`;
+Thirteen of the fourteen prototype courses (`docs/plans/bonanza-courses/protos/`;
 none shipped, the `BZPROTO` knob's test pathway plays them) each drew a clock
 study in their art step (`<tag>/CLOCKS.md`, the frames in
 `<tag>/clocks/frames.py`), and the pick was lifted into the tool as the
@@ -288490,11 +288490,59 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   ramp) two; **`reel2`** (the gallery) one, last ball, and a lit bar under
   the window. The leg and its foot plate are paint. PIN: binding 61,964 ->
   **61,604** (3,420 under), masks 226 -> 213, LZ4 -3.
+- **THE SUNKEN TEMPLE's `flood`** (`_clock_flood`; `templ/CLOCKS.md`;
+  palette 2 under `ground 1`): a STELE IN RISING WATER - a round-topped
+  stele of the course's red stone, lit white on its left, the digits on its
+  white face with a cut line under them, standing in a pool of cyan water
+  with a white far rim and white swell lines. The water rises, the temple
+  sinking: **`flood0`** (the temple) its surface 3 px over the tile's floor
+  line; **`flood1`** (the undercroft) 13 px; **`flood2`** (the altar) 22 px,
+  at the digits' sill. The ripples are paint. TEMPL: binding 52,322 ->
+  **52,434** (12,590 under), masks 158 -> 167, LZ4 +220.
+- **PORCELAIN PAGODA's `joss`** (`_clock_joss`, `_clock_porcelain`;
+  `pagod/CLOCKS.md`; palette 2): an INCENSE CLOCK - a round white porcelain
+  censer on a lacquer-red post, the digits on its belly between two cyan
+  bands, a key-fret under its rim, cyan petals round its foot, two cyan ring
+  ears - and a stick of incense in its ash that burns down: **`joss0`** (the
+  gate) 22 px of stick; **`joss1`** (roof 2's eave) 16; **`joss2`** (the
+  finial) 10; **`joss3`** (the burner's tower) a 3 px stub, ash fallen on
+  the rim; the smoke rises 5, 7, 9 and 12 px. The stick, its ember, the
+  smoke, the ash and the shadow are paint. PAGOD: binding 53,266 ->
+  **53,346** (11,678 under), masks 129 -> 126, LZ4 +306.
+- **THUNDER FLUME's `sawlog`** (`_clock_sawlog`; `flume/CLOCKS.md`; palette
+  0 dim under `ground 1`, so the tool's white is that course's brown): a LOG
+  ON A SAWBUCK - a log lying back up the screen on two X sawbucks, the
+  digits on its sawn end grain inside two growth rings and the bark's rim -
+  and a two-man crosscut saw in a cut half way along it, which sinks:
+  **`sawlog0`** (the tower) its teeth 2 px into the log; **`sawlog1`** (the
+  terrace) 9; **`sawlog2`** (the dock) 16, the kerf dark down the log's far
+  side; the sawdust under the cut grows. Only the end-grain disc is the
+  face; the log's length, the blade, the handles, the kerf, the sawbucks and
+  the sawdust are paint. FLUME: binding 54,722 -> **54,930** (10,094
+  under), masks 191 -> 186, LZ4 +447.
+- **DRAGON'S SPINE's `wake`** (`_clock_wake`, `_clock_wake_stake`,
+  `_clock_wake_scale`; `spine/CLOCKS.md`; palette 0 dim): the dragon's EYE -
+  a scale on a bone stake carries the digits on a plain window, an almond
+  eye under a horn brow on its top - which opens as the dragon wakes:
+  **`wake0`** (the tail) shut, a green lid, a black crease, lashes;
+  **`wake1`** (the withers) half open; **`wake2`** (the head) wide, red, a
+  brown iris, a black slit pupil, the brow lowered. The stake's shadow is
+  paint. SPINE: binding 58,086 -> **58,486** (6,538 under), masks 148 ->
+  159, LZ4 +471.
+- **MOUNT CINDER's `cone`** (`_clock_cone`; `cindr/CLOCKS.md`; palette 0
+  dim): a little VOLCANO - a cinder cone of red rock with a black shaded
+  flank, the digits on a breach of glowing lava across its upper flank under
+  a rounded crater cap - whose plume grows: **`cone0`** (the beach) a curl
+  of ash; **`cone1`** (the ledge) a column of ash, the crater glowing;
+  **`cone2`** (the islet) erupting, a fountain, two streams to the foot,
+  bombs. The ash, the fountain and the bombs are paint. CINDR: binding
+  61,069 -> **61,397** (3,627 under), masks 142 -> 139, LZ4 +361.
 
-None of these eight courses is in `BZ_COURSES`, so the shipped game does
+None of these thirteen courses is in `BZ_COURSES`, so the shipped game does
 not move: every file `bbcourse.py -o` writes for the default list, the
 pathway and the title (35 files) is byte-identical under the tool before
-and after (MEASURED, `cmp`; the `.bz-crs` stamp, a hash of the tool, apart).
+and after each of the two rounds that installed them (MEASURED, `cmp`; the
+`.bz-crs` stamp, a hash of the tool, apart).
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
