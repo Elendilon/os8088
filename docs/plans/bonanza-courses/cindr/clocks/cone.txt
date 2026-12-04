@@ -1,0 +1,5 @@
+cone: cone0, cone1, cone2
+blocks 930; occluder masks 139 (of 256), records 1820
+one part, 53088 bytes in RAM (11936 under 65,024)
+on disk: LZ4 16773, LZB 13642
+the longest wholly-hidden run behind each clock (bound 16 gu): 1, 9, 9

@@ -1,0 +1,5 @@
+bcn: bcn0, bcn1, bcn2
+blocks 922; occluder masks 147 (of 256), records 1812
+one part, 53064 bytes in RAM (11960 under 65,024)
+on disk: LZ4 16760, LZB 13679
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 3, 12
