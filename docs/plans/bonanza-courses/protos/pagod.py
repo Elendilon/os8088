@@ -129,6 +129,7 @@ p.floor("S", X(4), Y(9), X(6), Y(10), Z3L + 2, "bracket 2: a 1-unit hop; roof 4 
 p.flag(X(3), Y(8), name="flag 1")
 p.bumper(X(3), Y(7))
 p.tube("launch", (X(2), Y(8)), (X(1), Y(8)), extra="speed 0 -256 680")
+p.surface("sand", X(1), Y(4), X(3), Y(7), (235, 215, 140))        # the cannon's landing on roof 5
 
 # =========================================== 3. THE TOP ======================================================
 PY = 4                              # the pad's row: the one gap in the terrace's east rail
@@ -160,7 +161,8 @@ p.floor("P", X(TX), Y(-7), X(TX + 3), Y(-4), ZP, "the BURNER's TOWER, 3 x 3")
 p.flag(X(TX), Y(-6), ball="glass", name="flag 3 (glass)")
 p.clock(X(TX + 2), Y(-7), ZP, "tower")
 # d. THE INCENSE BURNER: the great fall, 6 units, down a column of rising air
-p.floor("C", X(TX), Y(-3), X(TX + 4), Y(2), ZC, "the BURNER's court, 4 x 5")
+p.floor("C", X(TX - 1), Y(-3), X(TX + 4), Y(2), ZC, "the BURNER's court, an octagon 5 across")
+p.octa(X(TX - 1), Y(-3), X(TX + 4), Y(2))
 WIND = 10                           # the burner's strength: glass feels 2 x 10 against gravity's 24
 p.blower(X(TX + 1), Y(-2), "up", (X(TX), Y(-3), X(TX + 2), Y(0)), WIND, top=ZP - ZC + 1, flag=True)
 FALL = ZP - ZC
@@ -187,7 +189,7 @@ p.octa(X(SX), Y(S1 - 2), X(SX + 6), Y(S1 + 5))
 p.wall(X(SX + 2), Y(S1 - 2), X(SX + 5), Y(S1 - 1), ZG + 3, note="the shrine")
 p.cup(X(SX + 4), Y(S1))
 p.exit("EXIT: the garden shrine")
-p.clock(X(SX + 5), Y(S1 - 1), ZG, "shrine")
+p.clock(X(SX + 1), Y(S1 + 4), ZG, "shrine")
 p.clock(GX - 1, Y(29), ZG, "gate")
 
 # =========================================== the sheet ========================================================
@@ -207,7 +209,7 @@ p.route = [
     (bx, Y(0.5)), (bx, Y(-2)), (bx, Y(-4.05)), (bx, Y(-4.6)),                                          # 31-34 the beam
     (X(MX - 0.5), Y(-5.5)), (X(TX + 0.5), Y(-5.5)), (X(TX + 1.5), Y(-5)), (X(TX + 1.5), Y(-4.05)),     # 35-38 the screen
     (X(TX + 1.5), Y(-1.5)),                                                                            # 39 the great fall
-    (X(TX + 0.5), Y(0.5)), (px, Y(0.5)), (px, Y(3)), (px, Y(8)), (px, Y(14.6)),                        # 40-44 the porch
+    (X(TX + 0.5), Y(-0.5)), (px, Y(-0.5)), (px, Y(3)), (px, Y(8)), (px, Y(14.6)),                        # 40-44 the porch
     (px, Y(S1 + 1.5)), (X(KX), Y(S1 + 1.5)), (X(KX + 2), Y(S1 + 2.5)), (X(KX + 5), Y(S1 + 2.4)),      # 45-48 the pond
     (X(SX), Y(S1 + 1.5)), (X(SX + 2.5), Y(S1 + 2.5)), (X(SX + 4.5), Y(S1 + 0.5)),                       # 49-51 the cup
 ]
@@ -216,30 +218,30 @@ p.arcs |= {("main", i) for i in (2, 3, 4, 5, 6, 7, 12, 19, 20, 21, 25, 29, 31, 3
 p.beat(gx, Y(18.5), "The garden gate", "Stepping stones to the pagoda's foot: two level ones to find the range, "
        "then three that each climb 3/4 of a unit over a one-tile gap, with only the void between them.")
 p.beat(X(1.5), Y(12), "Spring to roof 2", "Along the plinth, round the stone lanterns, to the spring at its far "
-       "end: it throws the ball 3 units up, and the player steers it onto roof 2's sand.", z=Z2 + 2.5)
-p.beat(X(LX + 0.5), Y(11.5), "The lift", "A platform in a shaft against roof 3's wall carries the ball up 3 "
-       "units, where no jump goes.", z=Z2 + 1.5)
-p.beat(X(6), Y(9.5), "Bracket steps", "Two brackets on roof 4's wall, a 1-unit Hop each - then roof 4 is 1.5 "
-       "units over the last: Hop, and press again at the bounce for the BOOST.", z=Z3L + 2)
-p.beat(X(1.5), Y(8.5), "The roof cannon", "Roll into the muzzle on roof 4: it fires the ball up over the last "
-       "wall onto the finial terrace.", z=Z4 + 1)
-p.beat(X(6.5), Y(PY + 0.5), "The vase", "The only gap in the terrace's rail is the GLASS pad. From here the "
-       "ball is porcelain: any fall of 3 units breaks it.", z=Z5 + 1.5)
+       "end: it throws the ball 3 units up the wall, and the player steers it onto roof 2's sand.", z=Z2 + 2.5)
+p.beat(X(7), Y(9.5), "Lift and bracket steps", "A lift in a shaft carries the ball 3 units up roof 3's wall, "
+       "where no jump goes. Then two brackets, a 1-unit Hop each - and roof 4 is 1.5 units over the last: Hop, "
+       "and press again at the bounce for the BOOST.", z=Z3L + 2.2)
+p.beat(X(1.5), Y(8.5), "The roof cannon", "Roll into the muzzle on roof 4: it fires the ball over the last wall "
+       "onto the finial terrace's sand. The climb is done.", z=Z4 + 1)
+p.beat(X(6.5), Y(PY + 0.5), "The vase", "The only gap in the terrace's rail is the GLASS pad. From here down the "
+       "ball is porcelain and the same building is another course: any fall of 3 units breaks it.", z=Z5 + 1.5)
 p.beat(X(8.5), Y(PY + 0.5), "Glazed eaves", "Two drops of 2.5 units each, onto eaves two tiles wide and glazed "
        "(ice). Each is survivable. Land moving and the vase slides off the far edge: off the second eave that "
        "is 4 units.", z=Z4)
-p.beat(X(BX - 0.6), Y(-2.2), "The balance beam", "A see-saw out over nothing to the first tower. Rubber or steel "
+p.beat(bx, Y(-2), "The balance beam", "A see-saw out over nothing to the first tower. Rubber or steel "
        "would tip it at once; glass is so light it is past the pivot before the beam moves - if it comes off the "
-       "ice at speed. Dawdle and the beam tips back: its far end lifts to 3 units over the tower's roof, one too many.", z=Z3 + 2)
-p.beat(X(MX + 2.5), Y(-5.5), "The paper screen", "A membrane one tile wide: a floor for glass alone. Rubber and "
-       "steel would fall through it.", z=ZP)
+       "ice at speed. Dawdle and the beam tips back: its far end lifts to 3 units over the tower's roof, one too "
+       "many.", z=Z3 + 0.8)
+p.beat(X(MX + 3), Y(-5.5), "The paper screen", "A membrane one tile wide and six long: a floor for glass alone. "
+       "Rubber and steel would fall through it.", z=ZP)
 p.beat(X(TX + 1.5), Y(-1.5), "The incense burner", "The one great fall: 6 units, twice what breaks the vase. The "
        "burner's rising air starts a tile out from the tower: LEAP into the smoke and it sets the vase down softly. "
        "Creep off the edge and it falls outside the column.", z=ZC + 3.5)
-p.beat(px, Y(8), "Wind chimes", "The porch under the eave: two tiles wide, no rail, and three sets of "
-       "chimes that gust across it in turn. Glass is blown twice as hard as rubber: cross each in its lull.")
-p.beat(X(KX + 2), Y(S1 + 1.5), "The koi pond", "Down one unit into the garden. The vase floats: sail the "
-       "pond round its lantern, and turn to the shrine's cup.")
+p.beat(px, Y(8), "Wind chimes, koi pond, shrine", "The porch under the eave: two tiles wide, no rail, and three "
+       "sets of chimes that gust across it in turn (glass is blown twice as hard as rubber: cross each in its "
+       "lull). Then down a unit into the garden, where the vase floats: sail the pond round its lantern and turn "
+       "to the shrine's cup.")
 
 if __name__ == "__main__":
     for what, units in DROPS:

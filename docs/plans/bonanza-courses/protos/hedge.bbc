@@ -154,11 +154,10 @@ water rect 16 36 17 37 top 3 bed 1
 water rect 18 36 19 37 top 3 bed 1
 prop life 8 41 once
 prop bumper 10 32
+prop bumper 10 35
 prop bumper 10 38
-prop bumper 12 39
-prop bumper 18 39
-hump 16 40 3 along y 4 height 8
-hump 8 35 3 along x 4 height 8
+prop bumper 13 39
+prop bumper 16 39
 surface ice rect 7 27 18 28
 prop jump 13 28 for 3 respawn
 prop key 13 26 channel ring

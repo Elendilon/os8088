@@ -58,7 +58,11 @@ guard rect  19  12  20  14 side +x
 floor rect  18   5  22   8  flat 9   # the FIRST TOWER's roof, 4 x 3
 floor rect  22   6  28   7  flat 9   # the PAPER SCREEN (a membrane over the void)
 floor rect  28   5  31   8  flat 9   # the BURNER's TOWER, 3 x 3
-floor rect  28   9  32  14  flat 3   # the BURNER's court, 4 x 5
+floor rect  27   9  32  14  flat 3   # the BURNER's court, an octagon 5 across
+hole  half up tile 27 9          # a diagonal corner
+hole  half right tile 31 9          # a diagonal corner
+hole  half left tile 27 13          # a diagonal corner
+hole  half down tile 31 13          # a diagonal corner
 floor rect  25  10  27  27  flat 3   # the PORCH under the wind chimes, 2 wide
 floor rect  25  27  27  30  flat 2   # the pond's near bank
 wall  rect  27  26  33  27  flat 2.5   # the pond's rocks
@@ -79,6 +83,7 @@ prop bumper 14 23
 prop platform 19 23 3
 prop bumper 13 19
 tube launch 12 20 11 20  speed 0 -256 680
+surface sand rect 11 16 13 19
 pad glass 16 16
 surface ice rect 17 15 19 18
 surface ice rect 19 15 21 18
@@ -100,7 +105,7 @@ checkpoint 28 6 ball glass   # flag 3 (glass)
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 15 12   # finial
 clock 30 5   # tower
-clock 38 26   # shrine
+clock 34 31   # shrine
 clock 22 41   # gate
 
 # the autopilot's route
@@ -140,8 +145,8 @@ way 21 6
 way 28 6
 way 29 7
 way 29 10
-way 28 12
-way 25 12
+way 28 11
+way 25 11
 way 25 15
 way 25 20
 way 25 26
