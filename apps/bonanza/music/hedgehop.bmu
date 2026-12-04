@@ -1,34 +1,151 @@
-; PLACEHOLDER: Hedgehop Gardens's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 19, "Hedgehop Gardens": HEDGEHOP GARDENS's own (SPEC.md 141.20)
+;
+; C MAJOR, a MINUET in 3/4 at 126 to the quarter: a 16th is a row, and the
+; rows are seven and six sub-ticks (`groove 7 6`), so an 8th is 13 and a beat
+; 26 and the dotted 8th's skip leans a little long - a hop, not a march. A bar
+; is 12 rows (78 sub-ticks, 1.43 s), a pattern TWO bars. ONE SCALE in every
+; part - C D E F G A B, no accidental anywhere - so no note is ever raised in
+; one part while another has it plain. The only 3/4 song in the game.
+;
+; The course is a formal garden whose hedges are a LADDER OF HEIGHTS - 3/4 of
+; a unit, 1, 1.5, and the yew nobody clears - and the better the Hop, the
+; straighter the line. So the motif is a hop that grows: from the same C, up a
+; THIRD and back, up a SIXTH (by a fourth), up an OCTAVE (by a fifth), each in
+; the dotted skip, and then a reach for the top that falls back to the
+; dominant - the yew:
+;   c4 e8. c16 e4 | c4 f8. c16 a4 | c4 g8. c16 >c4 | <b4. a8 g4 |
+; the answer clears it: g4 >c8. <g16 >e4 | d8 c8 <b4 >c4 (up a SIXTH to E6,
+; the tallest hop, and home).
+;
+; Intro (2 bars): the garden gate. The harp rolls up the C chord in 8ths to a
+;    held C6; the pedal's G answers in its rest (the speaker plays it).
+; A  (8 bars), the PARTERRE, harp: the motif, the yew, the motif again and the
+;    tall hop home. Oom-pah-pah: the pedal holds the bar's root, the harp
+;    strikes a two-note chord on beats 2 and 3, a kick on 1 and a hat after.
+;    C F | C G | C F | C G-C.
+; B  (8 bars), the KNOT GARDEN and its turning sundial, glockenspiel: running
+;    8ths that go ROUND - three steps down, back up, and a hop out of the
+;    ring - one ring a bar, a step lower each bar and then up the C chord.
+;    Am G | F Em | Dm G | C G; the harp strikes the chord on beat 2.
+; C  (8 bars), the LILY POND, music box: stepping stones - two notes and a
+;    rest of water, and in every rest the bass (on the harp) answers with
+;    one note, which on the speaker is the same voice: stone, stone, plop.
+;    No chord, the hat alone. C F | Dm G | F C | Dm G.
+; A' (8 bars), the GAZEBO, organ: the ladder climbed in one go - the dotted
+;    skip up the C, F, G and C chords to G6 - a fall from F6 over G7, and
+;    the tall hop home over a walking pedal and the full oom-pah-pah.
+;    C F | G C | G F | C G-C.
+; Intro, A B C A' for ever: the loop is 32 bars, 2,496 sub-ticks, 45.7 s; one
+; pass with the intro 48.6 s.
+;
+; IN TUNE (measured on the tool's renders, not heard; KEEP.md section 16):
+; - ONE scale in every part, as above; where a passing 8th meets a chord tone
+;   a semitone away (B over the C chord, E over F) it is a weak 8th, never a
+;   held note against the chord.
+; - only the bank's patches MEASURED true on the tool's OPL2: harp, glock,
+;   musicbox, organ, pedal. No pluckbass, bass, lute or stab, nothing with
+;   the chip's vibrato, no scoop, no arpeggio macro.
+; - THE SPEAKER: the lead is the tune; `spkbass` gives it the bass only where
+;   the lead rests, and every bass note it can reach there is C3 or above
+;   (C3 +2.5 cents, D3 +2.2, E3 +2.1, the rest under 1; B2 is -6.5, so no
+;   bass note sits there in a lead rest). Its drum blip is the kick's, D2 to
+;   B1, in the key; the hat is the chip's alone. No snare, tom or clap.
+; - THE ADLIB'S WRITE RATE (BZS_FMCAP, 8 registers a frame): the chord is two
+;   notes where the pah falls with the lead and a hat, three only on a beat
+;   where nothing else starts, so a beat asks at most 8 of the music.
 
 song hedgehop "Hedgehop Gardens"
-groove 5
+groove 7 6
 unit 16
-rows 11
+rows 24
+measure 12
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead harp
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the garden gate ---------------------------------------------------------
+lead LI  = o4 l8 c e g >c e g | >c2 r4 |
+bass BI  = o3 c2. | c2 g4 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- A: the parterre, on the harp. The hop grows: a third, a sixth, an octave ----------
+lead LA1 = o5 c4 e8. c16 e4 | c4 f8. c16 a4 |
+lead LA2 = o5 c4 g8. c16 >c4 | <b4. a8 g4 |
+lead LA4 = o5 g4 >c8. <g16 >e4 | d8 c8 <b4 >c4 |
+
+bass BA1 = o3 c2. | f2. |
+bass BA2 = o3 e2. | g2. |
+bass BA4 = o3 e2. | g4 r4 c4 |
+
+chord CA1 = v7 o4 r4 [e g]4 [e g]4 | r4 [f a]4 [f a]4 |
+chord CA2 = v7 o4 r4 [e g]4 [e g]4 | r4 [d g]4 [d g]4 |
+chord CA4 = v7 o4 r4 [e g]4 [e g]4 | r4 [d g]4 [e g]4 |
+
+drum DA = v8 k8 r8 r8 h8 h4 | k8 r8 r8 h8 h4 |
+drum DA4 = v8 k8 r8 r8 h8 h4 | k8 r8 r8 h8 r4 |
+
+; --- B: the knot garden and its sundial, on the glockenspiel: rings ----------------------
+lead LB1 = @glock v11 o5 l8 e d c d e a | d c <b >c d g |
+lead LB2 = @glock v11 o5 l8 c <b a b >c f | <b a g a b >e |
+lead LB3 = @glock v11 o5 l8 a g f g a >d | <g f e f g b |
+lead LB4 = @glock v11 o5 l8 g e c e g >c | d4 <b4 g4 |
+
+bass BB1 = o2 a2. | g2. |
+bass BB2 = o2 f2. | e2. |
+bass BB3 = o2 d2. | g2. |
+bass BB4 = o2 c2. | g2. |
+
+chord CB1 = v7 o3 r4 [a >c e]2 | r4 [g b >d]2 |
+chord CB2 = v7 o3 r4 [a >c f]2 | r4 [g b >e]2 |
+chord CB3 = v7 o3 r4 [a >d f]2 | r4 [g b >d]2 |
+chord CB4 = v7 o3 r4 [g >c e]2 | r4 [g b >d]2 |
+
+drum DB = v8 k8 r8 r4 h4 | k8 r8 r4 h4 |
+
+; --- C: the lily pond, on the music box: stone, stone, and the bass's plop ---------------
+lead LC1 = @musicbox v13 o5 e4 g4 r4 | a4 >c4 r4 |
+lead LC2 = @musicbox v13 o5 d4 f4 r4 | g4 b4 r4 |
+lead LC3 = @musicbox v13 o5 f4 a4 r4 | e4 g4 r4 |
+lead LC4 = @musicbox v13 o5 d4 f4 a4 | g2 r4 |
+
+bass BC1 = @harp v11 o3 c4 r4 g4 | f4 r4 >c4 |
+bass BC2 = @harp v11 o3 d4 r4 a4 | <g4 r4 >d4 |
+bass BC3 = @harp v11 o3 f4 r4 >c4 | <c4 r4 g4 |
+bass BC4 = @harp v11 o3 d4 r4 a4 | <g4 r4 >d4 |
+
+drum DC = v7 r4 h4 r4 | r4 h4 r4 |
+
+; --- A': the gazebo, on the organ: the ladder climbed in one go --------------------------
+lead LD1 = @organ o5 c8. e16 g4 e4 | f8. a16 >c4 <a4 |
+lead LD2 = @organ o5 g8. b16 >d4 <b4 | >c8. e16 g4 e4 |
+lead LD3 = @organ o6 f4 e8 d8 c8 <b8 | a4 >c4 <a4 |
+lead LD4 = @organ o5 g4 >c8. <g16 >e4 | d4. <b8 >c4 |
+
+bass BD1 = o3 c4 e4 g4 | f4 a4 >c4 |
+bass BD2 = o2 g4 b4 >d4 | c4 e4 g4 |
+bass BD3 = o2 g4 b4 >d4 | o2 f4 a4 >c4 |
+bass BD4 = o3 e4 c4 <g4 | g4 g4 >c4 |
+
+chord CD2 = v7 o4 r4 [d g]4 [d g]4 | r4 [e g]4 [e g]4 |
+chord CD3 = v7 o4 r4 [d g]4 [d g]4 | r4 [f a]4 [f a]4 |
+
+drum DD = v8 k8 r8 r4 r8 h8 | k8 r8 r4 r8 h8 |
+
+order LI  BI  -   -             ; 0: the garden gate
+order LA1 BA1 CA1 DA            ; 1: A, the parterre - the loop comes back here.  C F
+order LA2 BA2 CA2 DA            ;    C G: up an octave, and the yew
+order LA1 BA1 CA1 DA            ;    C F
+order LA4 BA4 CA4 DA4           ;    C G-C: the tall hop home
+order LB1 BB1 CB1 DB            ; 5: B, the knot garden.  Am G
+order LB2 BB2 CB2 DB            ;    F Em
+order LB3 BB3 CB3 DB            ;    Dm G
+order LB4 BB4 CB4 DB            ;    C G
+order LC1 BC1 -   DC            ; 9: C, the lily pond.  C F
+order LC2 BC2 -   DC            ;    Dm G
+order LC3 BC3 -   DC            ;    F C
+order LC4 BC4 -   DC            ;    Dm G
+order LD1 BD1 CA1 DD            ; 13: A', the gazebo.  C F
+order LD2 BD2 CD2 DD            ;    G C
+order LD3 BD3 CD3 DD            ;    G7 F
+order LD4 BD4 CA4 DD            ;    C G-C
+loop 1
