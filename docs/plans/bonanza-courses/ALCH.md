@@ -11,9 +11,9 @@ camera), never on an emulator and never by a player; one marked PREDICTED is ari
 refinement changed and why, section 12 each risk's outcome, section 13 the owner's playtest list.*
 
 **What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
-**58,548 bytes** of 65,024 (57,483 without the song, whose stored bytes are 1,065): **6,476 under the
-limit, 3,976 over the 2,500 line** the refine leaves for the art and the owner. LZ4 with the song is
-**17,779** against the 90 s class's 18,825 (section 10).
+**58,652 bytes** of 65,024 (57,587 without the song, whose stored bytes are 1,065): **6,372 under the
+limit, 3,872 over the 2,500 line** the refine leaves for the art and the owner. LZ4 with the song is
+**17,726** against the 90 s class's 18,825 (section 10), over the ~16,500 aim (section 11).
 
 **The idea.** ONE MACHINE THAT WEIGHS THE BALL. The Great Scales, a weight see-saw four cells long, stand
 between the hub (the Transmutation Circle) and two ledges. **Steel tips the beam at once** and is laid down
@@ -35,12 +35,12 @@ the steel ball off through the one gap in its rail, down to the cellar's gold (e
 | finishes | TWO: the Philosopher's Stone (exit 0) and the gold in the cellar (exit 1, hidden, `branch GOLD`) |
 | families | `boost gate magnet seesaw spike tube turntable wind` |
 | new to the pathway | a see-saw that SORTS the three balls by weight, and a beam that remembers its pose |
-| target time | `target 90`, `limit 99`. The route demo is COMPLETE in **48.6 s** (glass, steel, then rubber, no fall); the GOLD run in **41.8 s** (glass, steel, the cellar, no fall) |
+| target time | `target 90`, `limit 99`. The route demo is COMPLETE in **45.3 s** (glass, steel, then rubber, no fall); the GOLD run in **40.7 s** (glass, steel, the cellar, no fall) |
 | palette | `1 dim`, floating |
 | clocks | 4: the circle, the gallery, the cellar (the secret finish's own), the Stone (section 2) |
 | song | `music alchemist` (section 16) |
 | the one new idea | **the Scales weigh the ball**: one beam, three outcomes |
-| picture | 768 px wide (`width 96`, `origin 304`); 1,381 occluder records, 232 masks, 957 blocks; one part |
+| picture | 768 x 648 px (`width 96`, `origin 304`); 1,416 occluder records, 230 masks, 948 blocks; one part |
 
 ![the course as built: the engine's own picture, the route demo in red](alch/map.png)
 
@@ -68,12 +68,12 @@ the steel ball off through the one gap in its rail, down to the cellar's gold (e
 
 | | section | what it does | why |
 |---|---|---|---|
-| H | **the Transmutation Circle** | an 8 x 8 octagon at z 6; the start on its east side (34, 29); the GLASS pad (30, 29) and the STEEL pad (31, 31) on the two lanes' run-ups, the RUBBER pad (29, 34) between the west door and the drawbridge; the circle's clock (29, 32); flag 0 (31, 28) at the causeway's foot, flag 3 (29, 35) at the drawbridge's | the hub every errand comes back to. The start's first move is a -x leg along the circle's top row to the glass pad, then up the lane (section 2: G3) |
+| H | **the Transmutation Circle** | an 8 x 8 octagon at z 6; the start on its east side (34, 29); the GLASS pad (30, 29) and the STEEL pad (31, 31) on the two lanes' run-ups, the RUBBER pad (29, 34) between the west door and the drawbridge; the circle's clock on its north-west corner (28, 29); flag 0 (31, 28) at the causeway's foot, flag 3 (29, 35) at the drawbridge's | the hub every errand comes back to. The start's first move is a -x leg along the circle's top row to the glass pad, then up the lane (section 2: G3) |
 | S | **the Great Scales** | a 2 x 4 weight see-saw (30 - 31, 22 - 25), pivot z 7, its near end resting DOWN on the causeway; the brass STANDARD behind the pivot; the BRASS STEPS, two half-unit steps up to a landing beside the raised near arm | the course's one idea: the left lane's far end rests up beside the HIGH ledge (glass rolls on), the right lane lies down on the LOW ledge when tipped (steel). A ball rolled onto the near arm from the steps lays the beam level |
 | F | **the furnace** | the LOW ledge 4 x 3 at z 6; the COALS, 4 x 2 of spikes; the hearth 4 x 3 at z 6.5 (flag 1); a ramp a unit down to the LODESTONE WALK, 2 x 10 at z 5.5, the bellows (two boosts) at its head; two magnets (strength 24, range 4) at its one gap in the rail; the PLUS plate (42, 32); the FLUE, a tube back to the circle's east side | steel's errand: only steel crosses the coals; the plate lowers the drawbridge; the magnets are the secret |
 | C | **the cellar** | 2 x 6 at z 3.5 under the walk's gap, the lodestones' posts beside it; sand on its last row before the gold; the gold (exit 1, hidden); its clock on a tile of its own (46, 27) | lead into gold: let the lodestone take the steel ball |
-| O | **the observatory** | the sill (the HIGH ledge, z 7.5) and a 3 x 4 floor (flag 2 at (29, 19)); the LENS, 3 x 2 of membrane; the updraft's grate (23 - 24, 18 - 20) with a lifting blower (strength 16, top 5); the dome's GALLERY, 6 x 6 at z 10, on the grate's -y side, the RING key (21, 14) and the gallery's clock; the gallery's arm down its -x side to the SPYGLASS, a round chute 4 units down in 10 tiles and level to the circle's west door | glass's errand: the lens breaks under anything heavier (spikes for rubber and steel), the updraft lifts only glass. The ball comes in LEFT along the lens and the updraft carries it RIGHT, up the screen, onto the gallery (section 2: G3) |
-| V | **the vault** | the DRAWBRIDGE (29, 36 - 38), opened by the PLUS plate; the landing 3 x 3; the HALL OF RETORTS, 6 x 2 laid +x (31 - 36, 40 - 41), three rows of pop-up spikes (x 32 - 34, period 128, up 64, a row 32 steps after the last) between two brass retorts; the GAP, one tile of void (x 37); the LEDGE across it, 0.75 up; the WHEEL, a 2 x 2 turntable half full (`../oo`); the RING gate on the neck; the STONE's dais and the Stone (exit 0); the Stone's clock | rubber's errand: only rubber's Hop from the run along the hall makes the ledge (glass's lower Hop only from a standstill at the hall's end, steel's never; steel rides the spikes and the ledge stops it). The hall runs RIGHT after the run in from the flue and the drawbridge ran LEFT (section 2: G3) |
+| O | **the observatory** | the sill (the HIGH ledge, z 7.5) and a 3 x 4 floor (flag 2 at (29, 19)); the LENS, 3 x 2 of membrane; the updraft's grate (23 - 24, 18 - 20) with a lifting blower (strength 16, top 5); the dome's GALLERY, 6 x 6 at z 10, on the grate's -y side, the RING key (21, 14) and the gallery's clock; the gallery's ARM down its -x side, out to the grate's edge (its face stops a ball that runs on over the grate), to the SPYGLASS, a round chute 4 units down in 10 tiles and level to the circle's west door | glass's errand: the lens breaks under anything heavier (spikes for rubber and steel), the updraft lifts only glass. The ball comes in LEFT along the lens and the updraft carries it RIGHT, up the screen, onto the gallery (section 2: G3) |
+| V | **the vault** | the DRAWBRIDGE (29, 36 - 38), opened by the PLUS plate; the landing 3 x 3; the HALL OF RETORTS, 6 x 2 laid +x (31 - 36, 40 - 41), three rows of pop-up spikes (x 32 - 34, period 128, up 64, a row 32 steps after the last) between two brass retorts; the GAP, one tile of void (x 37); the LEDGE across it, 0.75 up; the WHEEL, a 2 x 2 turntable half full (`../oo`, turning counter-clockwise); the RING gate on the neck; the STONE's dais and the Stone (exit 0); the Stone's clock | rubber's errand: only rubber's Hop from the run along the hall makes the ledge (glass's lower Hop only from a standstill at the hall's end, steel's never; steel rides the spikes and the ledge stops it). The hall runs RIGHT after the run in from the flue and the drawbridge ran LEFT (section 2: G3) |
 
 ### The three errands and the two exits
 
@@ -88,10 +88,11 @@ the steel ball off through the one gap in its rail, down to the cellar's gold (e
 - **Flags** (4, all AS TOUCHED: a respawn is the ball that touched it): flag 0 (31, 28) at the causeway's
   foot, before the beam; flag 1 (40, 21) on the hearth, before the walk; flag 2 (29, 19) at the lens's
   mouth; flag 3 (29, 35) at the drawbridge's foot. The route demo touches all four, the GOLD run three.
-- **Clocks** (4, G9 and G10): the circle's ON the circle (29, 32), west of the lanes, in the start's window
-  and out of the cellar's and the Stone's; the gallery's (19, 16); the cellar's on a tile of its own (46, 27),
+- **Clocks** (4, G9 and G10): the circle's ON the circle's north-west corner (28, 29), in the start's window
+  and out of the cellar's and the Stone's (at (29, 32) its post hid the ball coming in from the spyglass for
+  0.6 s on the recorded runs); the gallery's (19, 16); the cellar's on a tile of its own (46, 27),
   in the secret finish's window (SPEC.md 141.22.6); the Stone's on the dais (40, 48). No two share a window;
-  no run touches one (G11); the longest stretch with no clock in view is 8.2 s on the CGA, 6.6 s on the
+  no run touches one (G11); the longest stretch with no clock in view is 6.2 s on the CGA, 6.4 s on the
   Hercules (G12).
 - **The camera** (G3, MEASURED, section 11). A flight that goes ACROSS the screen pans the camera when it
   starts near its band's edge, and on this course every run in to a flight had pushed the ball to that
@@ -99,14 +100,14 @@ the steel ball off through the one gap in its rail, down to the cellar's gold (e
   flight goes the other**, so the flight starts with the band's width in front of it:
   - **the Scales**: the start is on the circle's east side, so the glass lane's run-up begins with a -x leg
     (left) and only six tiles of -y (right) come before the beam's two little flights at the pivot and the
-    far end. Their least margin to the band's edge is 24 px (CGA), 30 (Hercules);
+    far end. Their least margin to the band's edge as they start is 24 px (CGA), 30 (Hercules);
   - **the updraft**: the lens and grate are two tiles nearer the sill (a shorter run left), and the gallery
     is on the grate's -y side: the ball comes in LEFT and the updraft carries it RIGHT (+26 px). Margin
-    90 px (CGA), 104 (Hercules);
+    70 px (CGA), 76 (Hercules);
   - **the vault**: the flue and the drawbridge bring the ball in LEFT, and the hall of retorts now runs +x,
-    RIGHT, two tiles shorter than the pen-in's. The retorts' Hop and the gap's Hop start 74 and 134 px
-    inside the band's right edge on the CGA.
-  Both runs, both cards: 7 and 6 flights, **0 panned**. The camera's dither map on both runs: section 10.
+    RIGHT, two tiles shorter than the pen-in's. The retorts' Hop (59 px of travel) and the gap's start 87
+    and 52 px from the band's nearer edge on the CGA, 77 and 87 on the Hercules.
+  Both runs, both cards: 7 flights each, **0 panned**. The camera's dither map on both runs: section 10.
 
 ## 3. What was MEASURED on the model
 
@@ -125,7 +126,7 @@ start tile, each key held, with a Hop, a Hop and a boost, or let go at every 3rd
 | **the gap** (6,516 runs from the hall's last two columns) | **rubber 26, glass 8, steel 0** reach the ledge; glass's are all a Hop from a standstill at the hall's end. From the hall's top through the retorts at every 4th phase, the pair +x: **rubber 20, glass 0, steel 0** (27,264 runs) |
 | **the lodestone walk** (steel from rest on the walk's head, each lane, the pair +y and the arrows D and L held) | the plate on 4 of 18, the cellar's gold (exit 1) on 5, a fall back to a flag on 9: the secret is found by holding on down the walk, and missed by keeping to the near lane |
 | **the start** (each arrow and pair held 12 s) | L, R and -y fall off the circle's north-east corner in 1.1 - 3.7 s (a respawn at the start); the rest stop on the circle or roll up the lane; held -x, the ball crosses the glass pad and stops at the west rail as glass |
-| **the exits** | the route demo: the Stone at 48.6 s, 0 falls, 5 Hops, 4 of 4 flags (glass at 1.8 s, steel at 21.5 s, rubber at 38.7 s). `branch GOLD`: the gold at 41.8 s, 0 falls, 3 Hops, 3 of 4 flags |
+| **the exits** | the route demo: the Stone at 45.3 s, 0 falls, 4 Hops, 4 of 4 flags. `branch GOLD`: the gold at 40.7 s, 0 falls, 3 Hops, 3 of 4 flags |
 | **held arrows on every tile** (lode's `held`) | `alch/measure.txt` (HELD) |
 
 ## 4. Balls, surfaces, lifts
@@ -164,6 +165,12 @@ Two exits: exit 0, the Philosopher's Stone, the route's; exit 1, the gold in the
 GOLD`. A pathway would hang the Stone on the main road and the gold on a secret branch (as BAY's chest).
 `branch GOLD` ends at exit 1 (MEASURED: `measure.py --gold DIR` refuses a run that does not).
 
+## 8. Patterns for the props it uses first
+
+None: every prop ALCH uses (the see-saw, pads, pop-up spikes, membrane, a lifting blower, magnets, a
+turntable, keys and gates, a tube and a chute) is one an earlier course on the pathway uses first. What is
+new is the combination: one prop answering differently to each ball (section 6).
+
 ## 9. The song and the art: the briefs
 
 ### The song
@@ -187,24 +194,25 @@ of the song is 1.54 s, so nothing is in step with it, and nothing needs to be.
     is a secret).
 - **Clocks**: an hourglass is KEEP's; this place suits an ALEMBIC that distils as time runs out, or a
   balance whose pans tip. Four clocks.
-- **Room**: the binding form has **3,976 bytes over the 2,500 line** (6,476 under 65,024); 24 masks of 256
-  left; LZ4 17,779 with the song against 18,825 (1,046 under the class budget).
+- **Room**: the binding form has **3,872 bytes over the 2,500 line** (6,372 under 65,024); 26 masks of 256
+  left; LZ4 17,726 with the song against 18,825 (1,099 under the class budget). The towers
+  (`ALCH_TOWERS=1`) are the art step's to price out of that room.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR alch.bbc`, about 1 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal); `finish_reach_rule` and `finish_clock_rule` pass |
-| the part | **ONE part**: 53,537 bytes in RAM (RECB 4) - map 15,552, 957 blocks, 1,381 occluder records, **232 masks** of 256, grid 8,170, props 4,447 |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1, `measure.py --size`) | the 8-byte identity form **57,483** without the song, **58,548 with it** (the song's 1,065 stored bytes): **6,476 under 65,024, 3,976 over the 2,500 line** |
-| the course budget (reported, never refused) | LZ4 **17,779** with the song against the 90 s class's 18,825 (1,046 to spare); 16,980 without it |
+| the part | **ONE part**: 53,505 bytes in RAM (RECB 4) - map 15,552, 948 blocks, 1,416 occluder records, **230 masks** of 256, grid 8,170, props 4,455 |
+| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1, `measure.py --size`) | the 8-byte identity form **57,587** without the song, **58,652 with it** (the song's 1,065 stored bytes): **6,372 under 65,024, 3,872 over the 2,500 line** |
+| the course budget (reported, never refused) | LZ4 **17,726** with the song against the 90 s class's 18,825 (1,099 to spare); over the refine's ~16,500 aim (section 11) |
 | the occluder pass | at most 9 records in a block, 36,010 clocks (bound 50,050), 56 in a block row (128) |
 | G9, G10 | the start sees clock 0; 4 clocks, no two in one window |
-| visibility | the route audit: 0 of 5 marks BELOW, 0 hidden stretches over 0.5 s (the flue's mouth 71% seen against 50%). **On the RECORDED runs**: see VIS below |
-| `--guide`, the route demo and the GOLD run (`--log BZDALCH.BIN --log BZDALCH-GOLD.BIN`), both cards | G1 48.6 s and 41.8 s; **G3 7 flights and 6, 0 panned**; G11 no clock touched; G12 8.2 s (CGA) and 6.6 s (Hercules) at most with no clock in view |
-| the camera's dither map (`measure.py --dither`, these two runs only) | DITHER below |
-| the route demo | 2,675 steps (48.97 s to its last step, the goal at 48.6 s), rubber at the end, COMPLETE, 0 falls, 0 returns, 5 Hops, 1 boost, 4 of 4 flags, 1,050 bytes |
-| the GOLD run (`measure.py --gold DIR`) | 2,299 steps (41.8 s), exit 1, 0 falls, 3 Hops, 3 of 4 flags |
+| visibility | the route audit: 0 of 5 marks BELOW, 0 hidden stretches over 0.5 s (the flue's mouth 71% seen against 50%). **On the RECORDED runs** (`measure.py --vis`): 0 of 5 marks below, 0 hidden stretches over 0.5 s on either run |
+| `--guide`, the route demo and the GOLD run (`--log BZDALCH.BIN --log BZDALCH-GOLD.BIN`), both cards | G1 45.3 s and 40.7 s; **G3 7 flights each, 0 panned**; G11 no clock touched; G12 6.2 s (CGA) and 6.4 s (Hercules) at most with no clock in view |
+| the camera's dither map (`measure.py --dither`, these two runs only) | **0 reversals** at taps 8, 15 and 25, both runs, both cards |
+| the route demo | 2,493 steps (45.64 s to its last step, the goal at 45.3 s), rubber at the end, COMPLETE, 0 falls, 4 Hops, 4 of 4 flags, 948 bytes |
+| the GOLD run (`measure.py --gold DIR`) | 2,237 steps (40.7 s), exit 1, 0 falls, 3 Hops, 3 of 4 flags |
 | `--selfcheck --jobs 2` on this course alone | SELFCHECK below |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak rows):
@@ -216,18 +224,21 @@ of the song is 1.54 s, so nothing is in step with it, and nothing needs to be.
 | element | the pen-in | refined | why |
 |---|---|---|---|
 | **the start** | (33, 30), on the circle | **(34, 29)**, the circle's east side; the glass pad moved from the causeway to (30, 29) on the circle's top row, the steel pad to (31, 31), flag 0 to (31, 28) | G3: the glass lane is a run up the screen to the RIGHT, and the beam's two short flights started at the camera band's right edge (10 columns panned on the CGA). A -x leg first puts the band's width in front of them (24 px margin) |
-| **the circle's dish and the pans** | a dish half a unit deep in the circle, a pan beyond each lane | flat | the dishes trapped a stopped ball at rest and wanted rails; the ledges are flat floors |
+| **the circle's dish and the pans** | a dish half a unit deep in the circle, a pan beyond each lane | flat | the earlier refine session's change; its reason was not recorded, and this session did not re-measure the dish |
 | **the brass steps** | two 3/4 steps | **two half-unit steps** (a staircase) | no ball's Hop from rest climbs 3/4, and on the move it wanted a Hop; half a unit is a climb (MEASURED: every ball levels the beam) |
 | **the hearth** | level with the ledge (z 6) | **half a unit up** (z 6.5), level with the coals' tops | off the coals it was a drop: a flight that panned (G3) |
-| **the walk** | 2 units down | 1 unit down (z 5.5), the cellar 2 under it | the ramp's speed threw steel past the bellows; the secret's drop stays 2 units |
+| **the walk** | 2 units down | 1 unit down (z 5.5), the cellar 2 under it | the earlier refine session's change; its reason was not recorded. The secret's drop stays 2 units (MEASURED: 5 of 18 held lines reach the gold) |
 | **the flue** | straight in along -x to (34, 33) | its last leg runs +y down the circle's east wall to (34, 34) | the pipe's body hid the ball coming out (40% seen against 50%) |
-| **the observatory** | floor 5 x 4, the lens and the updraft west of it, the gallery 4 x 5 further west | the floor 3 x 4, the lens and grate **two tiles nearer** the sill, the **gallery 6 x 6 on the grate's -y side** with an arm down its -x side to the spyglass | G3: the updraft carried the ball 52 px LEFT after a long run left (16 - 19 columns panned). Now it carries it 26 px RIGHT after a short run left |
+| **the observatory** | floor 5 x 4, the lens and the updraft west of it, the gallery 4 x 5 further west | the floor 3 x 4, the lens and grate **two tiles nearer** the sill, the **gallery 6 x 6 on the grate's -y side** with an arm down its -x side, out to the grate's edge, to the spyglass (a chute ending at (26, 31), the circle's west door) | G3: the updraft carried the ball 52 px LEFT after a long run left (16 - 19 columns panned). Now it carries it 26 px RIGHT after a short run left. The arm reaches the grate's edge because with it a tile short the let-go window over the gallery was 0.1 s; with it, glass makes the crossing (MEASURED, section 3) |
 | **the vault's hall** | down a ramp a unit into a hall 2 x 7 running +y, the gap two tiles across the hall | **laid +x off the landing**, level with it, **6 x 2**; the gap ONE tile straight on, onto a LEDGE 0.75 up; the wheel, the gate and the dais follow (the old layout transposed about the landing) | the two-tile gap across the hall was nobody's from a standing start (MEASURED); a step down set rubber bouncing (a flight); and G3: the hall ran LEFT like the flue and the drawbridge before it, so the retorts' Hop and its bounces panned 16 columns on both cards. Laid +x the hall runs back across the band; two tiles shorter, the gap's Hop has 21 px to spare |
-| **the wheel** | `oo/..` | `../oo` | the transposed hall meets the turntable on its other side: the autopilot fell through `o./o.` (MEASURED), and `../oo` is the fill whose half comes round as rubber lands |
+| **the wheel** | `oo/..`, clockwise | `../oo`, **counter-clockwise** | the transposed hall meets the turntable on its other side, and transposing mirrors the sense of turn: the autopilot fell with several fills turning clockwise (MEASURED); `../oo` turning counter-clockwise brings the full half round as rubber lands |
 | **the cellar's sand** | the whole cellar | **the last row before the gold** | on sand inside the magnets' field a steel ball is held against the posts for good (the GOLD run stalled there, MEASURED) |
-| **the clocks** | the pen's | the circle's on the circle (29, 32); the cellar's on its own tile (46, 27); the Stone's on the dais (40, 48); the gallery's (19, 16) | G9 (the start moved) and G10 (no two in one window): the circle's own tile beside the start shared a window first with the cellar's clock, then with the Stone's |
+| **the clocks** | the pen's | the circle's on the circle's north-west corner (28, 29); the cellar's on its own tile (46, 27); the Stone's on the dais (40, 48); the gallery's (19, 16) | G9 (the start moved) and G10 (no two in one window): the circle's own tile beside the start shared a window first with the cellar's clock, then with the Stone's; at (29, 32) on the circle its post hid the ball coming home from the spyglass for 0.6 s |
 | **the towers** | three stone towers (the chimney, the vault's, the dome's) | **off** (`ALCH_TOWERS=1` draws them) | set dressing; off for the binding size. The art step prices them |
 | **the fall zones** | the kit's | 0 everywhere (`noocclude` on all void no fall needs) | the binding size: the occluders a fall into the void needs are the owner's to clean by hand |
+
+**Not reached**: the ~16,500 LZ4 aim (17,726). The gallery at 5 x 5 or the arm shorter would buy a few
+hundred bytes; both are what G3 and the updraft's crossing were re-laid for, so they stayed.
 
 **Cut**: nothing the idea needs. The towers are off (above) and the dishes are gone; every set piece the
 prototype drew is in the course: the Scales and their steps, the coals, the lodestone walk and its secret,
@@ -252,10 +263,17 @@ the lens and the updraft, the gallery and its spyglass, the retorts, the gap, th
 3. The updraft: is "in along the lens, then over to the gallery" found without being shown?
 4. The retorts and the gap: is the ledge's Hop fair for a player (the autopilot makes it 1.2 s after the
    retorts)?
-5. The wheel: `../oo`; does a player read when to step on?
+5. The wheel: `../oo` turning counter-clockwise; does a player read when to step on? It is FRAGILE on the
+   model: the other fills and the other sense of turn dropped the autopilot (section 11).
 6. The secret: is the magnets' pull at strength 24 a discovery or an accident?
-7. The route demo is 48.6 s, over the guide's 30 - 40 aim and inside the owner's 50 - 60 for the course:
+7. The route demo is 45.3 s, over the guide's 30 - 40 aim and inside the owner's 50 - 60 for the course:
    three errands, two of them out and back, are the course.
+
+## 14. Proposed to the owner (the course plays without them)
+
+- A rail on the circle's north-east diagonal, if the falls from the start (section 13, 2) annoy.
+- The towers back on (`ALCH_TOWERS=1`), priced by the art step against the room in section 9.
+- The fall zones' occluders, cleaned by hand (section 11).
 
 ## 15. How the pictures and the course are made
 
