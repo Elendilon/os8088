@@ -1,5 +1,13 @@
 # ROUNDHOUSE JUNCTION: the clocks (2026-12-04, the art step)
 
+**INSTALLED (2026-12-04, the clock integration pass).** `tank0` - `tank3` are in `tools/bbcourse.py`
+(`_clock_tank`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+and top compared), and `rail.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as written
+(`BB_CACHE=0`): ONE part, 55,141 bytes in RAM with the song; the 8-byte form 59,599 + the song's 2,221 stored =
+**61,820, 3,204 under 65,024** (the stock crystal's 61,620); 961 blocks, 179 masks, 1,793 records, LZ4 18,191
+with the song (+339 on the crystal's); `--strict` clean; `--guide` with the route demo and the coast run passes
+on both cards; visibility 0 hidden stretches on every run. The paragraphs below were written before the install.
+
 *RAIL's four clocks, studied as the course guide's G23 asks and as KITE's, LODE's and KEEP's were
 ([../keep/CLOCKS.md](../keep/CLOCKS.md)), with [../clockkit.py](../clockkit.py) over
 [clocks/frames.py](clocks/frames.py). The pick is a **WATER TOWER whose gauge glass drains down the
