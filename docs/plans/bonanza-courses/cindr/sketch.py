@@ -125,7 +125,8 @@ ZB = 1                                      # the beach, a unit over the sea
 p.floor("S", BX0, BY0, BX1, BY1, ZB, "the BEACH")
 SX = 23                                     # the stair: 3 wide (x SX .. SX + 2), 4 long at half a unit a tile
 p.ramp("P", "y", SX, 33, SX + 3, BY0, Z1, ZB, "the stair cut into the cliff, 3 wide")
-p.start = (24, 38)
+p.start = (25, 38)                          # (at (24, 38) a Hercules dither sample on the stair reversed;
+                                            # at (24, 39) the Hercules panned in the second thermal: CINDR.md 11)
 for x, y in ((22, 38), (26, 38)):           # two boulders at the stair's foot
     p.bumper(x, y)
 p.flag(SX + 1, 32, name="flag 0")
@@ -239,7 +240,7 @@ p.clock(22, 41, ZB, "beach")               # the beach's far corner: in the star
 p.clock(28, 23, Z3, "ledge")               # terrace 3, behind the second thermal: in view from the flow to the rim
 p.clock(42, 33, 0, "islet")               # low on the islet: 200 lines under the bank clock (G10)
 
-p.route = [(24.5, 38.5), (24.5, 32.4), (27.5, 32.2), (33.5, 26.5), (32.8, 17.5), (31.5, 18.5),
+p.route = [(25.5, 38.5), (24.5, 32.4), (27.5, 32.2), (33.5, 26.5), (32.8, 17.5), (31.5, 18.5),
            (30.5, 26.3), (29.3, 26.5), (29.4, 27.5), (28.5, 28.5), (27.5, 29.5), (23.5, 29.5), (22.3, 29.5), (22.5, 27.6), (22.4, 28.6),
            (25.5, 28.5), (26.5, 27.0), (27.0, 25.5), (26.3, 23.8), (25.5, 25.5), (24.5, 26.5), (21.5, 26.5),
            (21.5, 24.0), (21.5, 22.5), (39.5, 28.5), (CUP[0] + 0.5, CUP[1] + 0.5)]
