@@ -27,7 +27,7 @@ F with the top F held.
 | key | F major, and ONLY its seven notes in every part: no accidental is written anywhere |
 | tempo | 164 BPM straight: `groove 5`, `unit 16`, a 16th one row of 5 sub-ticks (92 ms), a bar of 4/4 a pattern (80 sub-ticks, 1.46 s) |
 | form | intro 1 bar, then A 8, B 8, C 8, D 8 for ever: **the loop is 32 bars, 2,560 sub-ticks, 46.9 s**; one pass with the intro **48.3 s** (`bbmusic sizes`) |
-| size | **1,771 bytes**, 33 patterns. The largest song so far: Clockwork Keep 1,601, Castle Climb 1,333, Treasure Vault 827. It is all unique lead material (32 different bars); the course part carries it as section S |
+| size | **1,771 bytes**, 33 patterns. The largest song so far: Clockwork Keep 1,601, Castle Climb 1,333, Treasure Vault 827. It is all unique lead material (32 different bars); the course part carries it as section S (in the part it costs **1,792** bytes, the figure CANDY.md's binding size adds: 60,979 at the refine, 61,939 with the art) |
 | voices | lead glockenspiel (A, the lollipops, D), music box (the jellies), organ (C); bass harp (bouncing octaves), pedal (C); chord music box (pops on two and four), organ (held, C and D); drums kick, hat, clap, snare |
 
 Every patch is one of the five KEEP.md section 16 measured TRUE on the tool's OPL2 (glockenspiel, music box,

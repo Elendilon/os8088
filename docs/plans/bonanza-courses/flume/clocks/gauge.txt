@@ -1,0 +1,6 @@
+gauge: gauge0, gauge1, gauge2
+blocks 670; occluder masks 190 (of 256), records 1094
+one part, 47615 bytes in RAM (17409 under 65,024)
+on disk: LZ4 13584, LZB 10906
+its 8-byte identity form plus the song's 1483: 53026 (11998 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 12

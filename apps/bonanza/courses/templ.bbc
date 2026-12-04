@@ -1,0 +1,174 @@
+# THE SUNKEN TEMPLE (TEMPL; docs/plans/bonanza-courses/TEMPL.md): one pool, crossed twice.  The altar is a
+# drawbridge away from the start and the bridge is up.  Rubber goes down the temple's flights and OVER the pool -
+# down the weir's lip in the spout's current, or a swim - to the island shrine, whose relic is a STEEL pad; steel
+# goes back UNDER the same water, out of the arches at its bed, along the lodestone causeway to the PLATE that
+# lowers the drawbridge, over the spikes and up the lift, rubber again; up the flights, over the bridge it lowered,
+# the timed bridge, the sun disc, and a Hop up to the altar's bowl.  REFINED to the course guide.  Written by
+# docs/plans/bonanza-courses/templ/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pathway pad).
+course TEMPL "The Sunken Temple"
+guide                     # a REAL course: held to the course guide's checkable rules
+width 96
+origin 352
+ball rubber
+uses gate magnet pickups spike turntable water wind
+palette 2 ground 1
+music sunkentemple        # its own song (TEMPL.md section 16)
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  23  12  28  15  flat 11   # the temple's top tier: the start, the altar in sight across the drawbridge
+wall  rect  23  11  24  12  flat 16   # the colonnade
+wall  rect  25  11  26  12  flat 18   # the colonnade
+wall  rect  27  11  28  12  flat 16   # the colonnade
+floor rect  23  15  24  16  flat 10   # T
+floor rect  27  15  28  16  flat 10   # T
+floor rect  24  15  27  17  ramp y 15 17 11 9   # the upper flight, 3 wide
+floor rect  22  16  24  18  flat 9   # the middle tier: a landing one row deep between the flights
+floor rect  27  16  29  18  flat 9   # T
+floor rect  24  17  27  18  flat 9   # T
+floor rect  22  18  24  19  flat 8   # T
+floor rect  27  18  29  19  flat 8   # T
+floor rect  24  18  27  20  ramp y 18 20 9 7   # the lower flight
+floor rect  22  19  24  22  flat 7   # the TERRACE: the hub
+floor rect  27  19  30  24  flat 7   # G
+floor rect  24  20  27  24  flat 7   # G
+guard rect  28  23  30  24 side +y
+guard rect  29  19  30  23 side +x
+floor rect  21  22  24  24  ramp y 22 24 7 5   # the ghat: down into the pool, and down onto the weir
+guard rect  21  22  22  24 side -x
+guard rect  21  22  22  23 side -y
+floor rect  24  25  25  26  flat 5   # K
+floor rect  25  28  26  29  flat 5   # K
+floor rect  27  26  28  27  flat 5   # K
+floor rect  21  24  22  28  flat 5   # the WEIR: the pool's open lip, from the ghat's foot to the shrine
+floor rect  20  28  22  31  flat 5   # the island SHRINE: its landing
+floor rect  17  28  20  31  flat 5.5   # ...and its dais: a half step up (rolled)
+guard rect  17  30  22  31 side +y
+wall  rect  16  28  17  29  flat 11   # the shrine's obelisks
+wall  rect  16  30  17  31  flat 11
+wall  rect  16  29  17  30  flat 7   # the shrine's altar stone, between them: its back is shut
+wall  rect  24  31  25  32  flat 2.5
+wall  rect  25  31  26  32  flat 2.5
+wall  rect  26  31  27  32  flat 2.5
+wall  rect  27  31  28  32  flat 2.5
+wall  rect  28  31  29  32  flat 2.5
+wall  rect  28  24  29  31  flat 2.5   # the kerb under the glass
+guard rect  27  24  28  31 side +x
+guard rect  24  30  28  31 side +y
+floor rect  22  31  24  32  flat 2   # out of the arches
+floor rect  21  32  24  35  flat 2   # the UNDERCROFT: the arch's court
+floor rect  24  33  29  34  flat 2   # the LODESTONE CAUSEWAY, 1 wide, 5 long
+floor rect  26  34  27  35  flat 2   # the spur: the hourglass, under the lodestones
+floor rect  25  36  28  37  flat 2   # the lodestones' pier
+floor rect  29  32  32  35  flat 2   # the corner court
+hole  half down tile 31 34          # a diagonal corner
+hole  half left tile 21 34          # a diagonal corner
+floor rect  29  24  32  32  flat 2   # the east arm, up to the lift
+wall  rect  30  22  31  23  flat 10   # the lift's tower: a ball that rolls on across the slab stops on it
+floor rect  19  19  22  21  flat 7   # B
+floor rect  17  19  19  21  flat 7   # the pier
+wall  rect  18  19  19  20  flat 10   # the pier's lantern
+floor rect  14  19  17  21  flat 7   # B
+floor rect  12  19  14  22  flat 7   # the sanctum's apron
+guard rect  12  19  14  20 side -y
+floor rect   9  19  12  22  flat 7   # the SUN DISC
+floor rect  10  17  11  19  flat 7   # the ray: level with the disc
+guard rect  10  17  11  19 side -x +x
+floor rect   8  12  13  17  flat 8   # the ALTAR: a 1-unit Hop up off the ray
+hole  half up tile 8 12          # a diagonal corner
+hole  half right tile 12 12          # a diagonal corner
+hole  half left tile 8 16          # a diagonal corner
+hole  half down tile 12 16          # a diagonal corner
+wall  rect   9  11  10  12  flat 12   # the altar's obelisks
+wall  rect  11  11  12  12  flat 12
+float rect  19  19  22  21 thick 0.5
+float rect  17  19  19  21 thick 2
+float rect  18  19  19  20 thick 5
+float rect  14  19  17  21 thick 0.5
+float rect   8  12  13  17 thick 2
+float rect  10  17  11  19 thick 1
+float rect   9  19  14  22 thick 2
+float rect   9  11  10  12 thick 6
+float rect  11  11  12  12 thick 6
+
+water rect 22 24 28 25 top 5 bed 2
+water rect 22 25 24 26 top 5 bed 2 ripple 23 25
+water rect 25 25 28 26 top 5 bed 2
+water rect 22 26 27 27 top 5 bed 2
+water rect 22 27 28 28 top 5 bed 2
+water rect 22 28 25 29 top 5 bed 2
+water rect 26 28 28 29 top 5 bed 2
+water rect 22 29 28 30 top 5 bed 2 ripple 24 29
+water rect 22 30 28 31 top 5 bed 2
+prop bumper 24 25
+prop bumper 25 28
+prop blower 27 26 face -x region 21 25 26 27 strength 3 flag
+pad steel 19 29
+arch 22 30 +y guard height 1.5
+arch 23 30 +y guard height 1.5
+prop magnet 25 36 face -y range 3 strength 8
+prop magnet 26 36 face -y range 3 strength 8
+prop magnet 27 36 face -y range 3 strength 8
+prop plate 28 33 channel plus
+prop hourglass 26 34
+prop spikes 29 25 32 30
+prop platform 30 23 5 period 256 dwell 16 seed 16
+pad rubber 28 22
+prop bridge 19 19 22 21 channel plus
+prop bridge 14 19 17 21 period 256 on 160
+prop turntable 9 19 size 3 fill oo./.o./.oo seed 64
+cup 10 14
+# ART (docs/plans/bonanza-courses/templ/art.py draws the files and places them: templ/ART.md)
+art templ_link.bba -107 234 world
+art templ_shrine.bba -222 276 world
+art templ_iron.bba -191 482 world
+art templ_sun.bba -113 111 world
+art templ_cols.bba 177 156 world
+
+start 25 12
+checkpoint 24 21 ball rubber   # flag 1: the terrace, before the swim
+checkpoint 22 33 ball steel   # flag 2 (steel): the undercroft
+checkpoint 18 20 ball rubber   # flag 3: the pier
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+floor tile 28 12  flat 11   # the temple clock's tile
+clock 28 12   # temple
+floor tile 28 32  flat 2   # the undercroft clock's tile
+clock 28 32   # undercroft
+clock 8 13   # altar
+
+# the autopilot's route
+way 25 12
+way 25 15
+way 25 17
+way 25 20
+way 23 21
+way 21 22
+way 21 23
+way 21 25
+way 21 27
+way 20 29
+way 18 29
+way 20 29
+way 22 31
+way 22 33
+way 23 33
+way 28 33
+way 30 33
+way 30 29
+way 30 25
+way 30 24
+way 28 22
+way 28 21
+way 25 20
+way 22 20
+way 20 20
+way 18 20
+way 15 20
+way 13 20
+way 10 20
+way 10 19
+way 10 17
+way 10 14

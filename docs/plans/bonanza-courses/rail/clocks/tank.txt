@@ -1,0 +1,6 @@
+tank: tank0, tank1, tank2, tank3
+blocks 959; occluder masks 179 (of 256), records 1793
+one part, 52869 bytes in RAM (12155 under 65,024)
+on disk: LZ4 17038, LZB 14048
+its 8-byte identity form 59567 (no song; with the song's 2,238 about 61805, 3219 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 0

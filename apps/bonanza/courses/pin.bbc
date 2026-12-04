@@ -20,7 +20,6 @@ music pinball             # its own song (pin/SONG.md, the song stage's)
 
 # rooms (the sketch's sections), walls and guard rails
 wall  box -13 13 23 27  flat 14.5   # the BACKGLASS
-wall  box -7 7 23 27  flat 16.5   # ...and its marquee
 floor box -5 9 27 35  flat 7.5   # the JACKPOT gallery
 wall  box 9 13 27 35  flat 8.5   # the arch's housing
 wall  box -13 -5 27 35  flat 8.5   # the lock's housing
@@ -152,6 +151,9 @@ prop popspikes 18 17 period 64 on 32 seed 0
 cup 15 15
 prop bumper 12 16
 prop bumper 16 12
+# ART (docs/plans/bonanza-courses/pin/art.py draws the files and places them: pin/ART.md)
+art pin_jackpot.bba -24 140 world
+art pin_lock.bba -175 238 world
 
 start 39 29
 checkpoint 34 28 ball steel   # flag 0

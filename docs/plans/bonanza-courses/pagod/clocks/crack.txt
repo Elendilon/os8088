@@ -1,0 +1,6 @@
+crack: crack2, crack3, crack1, crack0
+blocks 812; occluder masks 133 (of 256), records 949
+one part, 47056 bytes in RAM (17968 under 65,024)
+on disk: LZ4 13775, LZB 11357
+its 8-byte identity form plus the song's 1460: 51986 (13038 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 11, 0

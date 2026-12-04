@@ -1,0 +1,326 @@
+# MOUNT CINDER (CINDR; docs/plans/bonanza-courses/CINDR.md): climb a volcano in three balls, go down its crater
+# and be thrown out of its side.  The MOUNTAIN SORTS THE BALLS: its lava (spikes) is a floor only STEEL can
+# walk, its thermals (updrafts) lift only GLASS up its cliffs, and RUBBER jumps the rest.  The beach and the
+# boulders, the geyser field, the lava flow as steel, the thermals as glass (or the switchback and the cracked
+# ledge as rubber), the naked rim in a gusting wind, the crown, and the throat that fires the ball out of the
+# flank, over the sea, onto the islet.  REFINED to the course guide (CINDR.md sections 10 - 13).  Written by
+# docs/plans/bonanza-courses/cindr/sketch.py --bbc --force; NOT in the build (a test pathway's course).
+course CINDR "Mount Cinder"
+guide                     # a REAL course: held to the course guide's checkable rules
+width 112
+origin 464
+ball rubber
+uses glass life spike tube wind
+palette 0 dim             # the void is the night sea
+music cinder              # its own song (CINDR.md section 16)
+medals 60 80
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  19   9  28  10  flat 3   # TERRACE 1, the geyser field
+floor rect  18  10  29  11  flat 3   # A
+floor rect  17  11  30  12  flat 3   # A
+floor rect  16  12  31  13  flat 3   # A
+floor rect  15  13  32  14  flat 3   # A
+floor rect  14  14  33  15  flat 3   # A
+floor rect  13  15  34  16  flat 3   # A
+floor rect  12  16  35  17  flat 3   # A
+floor rect  11  17  35  18  flat 3   # A
+floor rect  10  18  35  19  flat 3   # A
+floor rect   9  19  35  27  flat 3   # A
+floor rect   9  27  34  28  flat 3   # A
+floor rect   9  28  33  29  flat 3   # A
+floor rect  10  29  32  30  flat 3   # A
+floor rect  11  30  31  31  flat 3   # A
+floor rect  12  31  30  32  flat 3   # A
+floor rect  13  32  29  33  flat 3   # A
+floor rect  14  33  28  34  flat 3   # A
+floor rect  15  34  27  35  flat 3   # A
+floor half down tile 18 9 flat 3
+floor half left tile 28 9 flat 3
+floor half down tile 17 10 flat 3
+floor half left tile 29 10 flat 3
+floor half down tile 16 11 flat 3
+floor half left tile 30 11 flat 3
+floor half down tile 15 12 flat 3
+floor half left tile 31 12 flat 3
+floor half down tile 14 13 flat 3
+floor half left tile 32 13 flat 3
+floor half down tile 13 14 flat 3
+floor half left tile 33 14 flat 3
+floor half down tile 12 15 flat 3
+floor half left tile 34 15 flat 3
+floor half down tile 11 16 flat 3
+floor half down tile 10 17 flat 3
+floor half down tile 9 18 flat 3
+floor half up tile 34 27 flat 3
+floor half up tile 33 28 flat 3
+floor half right tile 9 29 flat 3
+floor half up tile 32 29 flat 3
+floor half right tile 10 30 flat 3
+floor half up tile 31 30 flat 3
+floor half right tile 11 31 flat 3
+floor half up tile 30 31 flat 3
+floor half right tile 12 32 flat 3
+floor half up tile 29 32 flat 3
+floor half right tile 13 33 flat 3
+floor half up tile 28 33 flat 3
+floor half right tile 14 34 flat 3
+floor half up tile 27 34 flat 3
+floor rect  19  12  27  13  flat 5   # TERRACE 2, the lava flow
+floor rect  18  13  28  14  flat 5   # B
+floor rect  17  14  29  15  flat 5   # B
+floor rect  16  15  30  16  flat 5   # B
+floor rect  15  16  31  17  flat 5   # B
+floor rect  14  17  32  18  flat 5   # B
+floor rect  13  18  32  19  flat 5   # B
+floor rect  12  19  32  26  flat 5   # B
+floor rect  12  26  31  27  flat 5   # B
+floor rect  12  27  30  28  flat 5   # B
+floor rect  13  28  29  29  flat 5   # B
+floor rect  14  29  28  30  flat 5   # B
+floor rect  15  30  27  31  flat 5   # B
+floor rect  16  31  26  32  flat 5   # B
+floor half down tile 18 12 flat 5
+floor half left tile 27 12 flat 5
+floor half down tile 17 13 flat 5
+floor half left tile 28 13 flat 5
+floor half down tile 16 14 flat 5
+floor half left tile 29 14 flat 5
+floor half down tile 15 15 flat 5
+floor half left tile 30 15 flat 5
+floor half down tile 14 16 flat 5
+floor half left tile 31 16 flat 5
+floor half down tile 13 17 flat 5
+floor half down tile 12 18 flat 5
+floor half up tile 31 26 flat 5
+floor half up tile 30 27 flat 5
+floor half right tile 12 28 flat 5
+floor half up tile 29 28 flat 5
+floor half right tile 13 29 flat 5
+floor half up tile 28 29 flat 5
+floor half right tile 14 30 flat 5
+floor half up tile 27 30 flat 5
+floor half right tile 15 31 flat 5
+floor half up tile 26 31 flat 5
+floor rect  19  15  27  16  flat 8   # TERRACE 3, the cracked ledge
+floor rect  18  16  28  17  flat 8   # C
+floor rect  17  17  29  18  flat 8   # C
+floor rect  16  18  29  19  flat 8   # C
+floor rect  15  19  29  26  flat 8   # C
+floor rect  15  26  28  27  flat 8   # C
+floor rect  15  27  27  28  flat 8   # C
+floor rect  16  28  26  29  flat 8   # C
+floor half down tile 18 15 flat 8
+floor half left tile 27 15 flat 8
+floor half down tile 17 16 flat 8
+floor half left tile 28 16 flat 8
+floor half down tile 16 17 flat 8
+floor half down tile 15 18 flat 8
+floor half up tile 28 26 flat 8
+floor half up tile 27 27 flat 8
+floor half right tile 15 28 flat 8
+floor half up tile 26 28 flat 8
+floor rect  19  17  25  18  flat 11   # THE RIM
+floor rect  18  18  26  19  flat 11   # D
+floor rect  17  19  27  25  flat 11   # D
+floor rect  18  25  26  26  flat 11   # D
+floor rect  19  26  25  27  flat 11   # D
+floor half down tile 18 17 flat 11
+floor half left tile 25 17 flat 11
+floor half down tile 17 18 flat 11
+floor half left tile 26 18 flat 11
+floor half right tile 17 25 flat 11
+floor half up tile 26 25 flat 11
+floor half right tile 18 26 flat 11
+floor half up tile 25 26 flat 11
+floor rect  20  18  24  19  flat 9   # the crater's lava lake
+floor rect  19  19  25  20  flat 9   # L
+floor rect  18  20  26  24  flat 9   # L
+floor rect  19  24  25  25  flat 9   # L
+floor rect  20  25  24  26  flat 9   # L
+floor half down tile 19 18 flat 9
+floor half left tile 24 18 flat 9
+floor half down tile 18 19 flat 9
+floor half left tile 25 19 flat 9
+floor half right tile 18 24 flat 9
+floor half up tile 25 24 flat 9
+floor half right tile 19 25 flat 9
+floor half up tile 24 25 flat 9
+floor rect  22  37  29  42  flat 1   # the BEACH
+floor rect  23  33  26  37  ramp y 33 37 3 1   # the stair cut into the cliff, 3 wide
+floor rect  32  19  34  23  ramp y 19 23 5 3   # the stair to terrace 2, 2 wide, half a unit a tile
+floor rect  32  17  34  19  flat 5   # its landing, two rows deep
+floor rect  30  20  31  21  flat 5.5   # a stone
+floor rect  30  21  31  22  flat 5.5   # a stone
+floor rect  30  23  31  24  flat 5.5   # a stone
+floor rect  30  24  31  25  flat 5.5   # a stone
+floor rect  29  25  32  26  ramp y 25 26 5.5 5   # the flow's foot: ash, down half a unit to the bank (a drop here was a flight, and the camera panned: G3)
+guard rect  30  26  31  27 side +y
+floor rect  17  29  20  30  ramp x 17 20 8 5   # the switchback's first stair
+floor rect  16  29  17  30  flat 8   # its landing
+floor rect  25  23  27  25  flat 11   # the balcony: where the second thermal sets glass down
+guard rect  25  23  26  25 side -x -y
+floor rect  21  27  22  28  flat 11   # the wind's rock (west of the glass landing: it stood in the way at (24, 27))
+wall  rect  15  24  16  25  flat 10   # a crag
+wall  rect  16  24  17  25  flat 12.5   # a crag
+wall  rect  16  23  17  24  flat 14   # a crag
+wall  rect  16  22  17  23  flat 13   # a crag
+wall  rect  16  21  17  22  flat 15.5   # a crag
+wall  rect  16  20  17  21  flat 14   # a crag
+wall  rect  16  19  17  20  flat 16.5   # a crag
+wall  rect  16  18  17  19  flat 15   # a crag
+wall  rect  17  17  18  18  flat 17.5   # a crag
+wall  rect  18  16  19  17  flat 16   # a crag
+wall  rect  19  16  20  17  flat 18.5   # a crag
+wall  rect  20  16  21  17  flat 15.5   # a crag
+wall  rect  21  16  22  17  flat 17   # a crag
+wall  rect  22  16  23  17  flat 14.5   # a crag
+wall  rect  23  16  24  17  flat 16   # a crag
+wall  rect  24  16  25  17  flat 13.5   # a crag
+wall  rect  25  16  26  17  flat 15   # a crag
+wall  rect  26  17  27  18  flat 13   # a crag
+wall  rect  27  18  28  19  flat 14   # a crag
+wall  rect  28  19  29  20  flat 11   # a crag
+wall  rect   9  27  10  28  flat 5.5   # a ridge
+wall  rect  10  27  11  28  flat 6.5   # a ridge
+wall  rect  11  27  12  28  flat 5   # a ridge
+wall  rect  32  16  33  17  flat 5.5   # a ridge
+wall  rect  33  16  34  17  flat 6.5   # a ridge
+wall  rect  34  16  35  17  flat 5   # a ridge
+wall  rect  12  26  13  27  flat 7.5   # a ridge
+wall  rect  13  26  14  27  flat 8.5   # a ridge
+wall  rect  14  26  15  27  flat 7   # a ridge
+wall  rect  29  16  30  17  flat 7.5   # a ridge
+wall  rect  30  16  31  17  flat 8.5   # a ridge
+floor rect  21  25  22  26  flat 11   # the causeway's head, off the windy rim
+floor rect  21  23  22  25  ramp y 23 25 9 11   # the causeway down, 1 wide over the lava
+wall  rect  32  26  33  27  flat 6.5   # the side vent
+floor rect  35  22  44  35  flat 0   # the ISLET
+guard rect  35  22  44  35 side +x -y +y
+
+prop bumper 22 38
+prop bumper 26 38
+prop popspikes 32 25 period 128 on 64 seed 42
+prop popspikes 33 25 period 128 on 64 seed 42
+prop popspikes 34 25 period 128 on 64 seed 42
+prop popspikes 32 23 period 128 on 64 seed 14
+prop popspikes 33 23 period 128 on 64 seed 14
+prop popspikes 34 23 period 128 on 64 seed 14
+pad steel 31 18
+prop spikes 29 19 32 20
+prop spikes 29 20 30 21
+prop spikes 31 20 32 21
+prop spikes 29 21 30 22
+prop spikes 31 21 32 22
+prop spikes 29 22 32 23
+prop spikes 29 23 30 24
+prop spikes 31 23 32 24
+prop spikes 29 24 30 25
+prop spikes 31 24 32 25
+prop life 30 21 once
+surface sand rect 29 25 32 26
+pad rubber 29 26
+pad rubber 30 26
+pad glass 23 29
+prop blower 22 29 face up region 21 29 23 30 strength 16 top 4 lift flag
+pad rubber 20 29
+prop crack 17 27
+prop crack 17 28
+prop crack 18 27
+prop crack 18 28
+prop crack 19 27
+prop crack 19 28
+prop crack 20 27
+prop crack 20 28
+pad glass 24 28
+prop blower 27 25 face up region 27 24 28 25 strength 16 top 4 lift flag
+pad rubber 25 25
+prop blower 21 27 face -y region 20 26 23 26 strength 5 gust 64 64 flag
+prop spikes 20 18 24 19
+prop spikes 19 19 25 20
+prop spikes 18 20 26 21
+prop spikes 18 21 21 22
+prop spikes 23 21 26 22
+prop spikes 18 22 21 23
+prop spikes 23 22 26 23
+prop spikes 18 23 21 24
+prop spikes 22 23 25 24
+prop spikes 19 24 21 25
+prop spikes 22 24 25 25
+prop spikes 20 25 21 26
+prop spikes 22 25 24 26
+noocclude rect 20 18 24 19
+noocclude rect 19 19 25 20
+noocclude rect 18 20 26 21
+noocclude rect 18 21 21 22
+noocclude rect 23 21 26 22
+noocclude rect 18 22 21 23
+noocclude rect 23 22 26 23
+noocclude rect 18 23 21 24
+noocclude rect 22 23 23 24
+noocclude rect 19 24 21 25
+noocclude rect 22 24 23 25
+noocclude rect 20 25 21 26
+noocclude rect 22 25 24 26
+teleport launch 21 21 23 23 to 33 26 out +x speed 256 96 768 height 2
+surface sand rect 35 22 44 30
+surface sand rect 35 30 41 31
+surface sand rect 42 30 44 31
+surface sand rect 35 31 44 35
+cup 41 30
+
+start 25 38
+checkpoint 27 32 ball rubber   # flag 0
+checkpoint 32 18 ball rubber   # flag 1
+checkpoint 27 29 ball rubber   # flag 2
+checkpoint 24 26 ball rubber   # flag 3
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 22 41   # beach
+clock 28 23   # ledge
+clock 42 33   # islet
+
+# the autopilot's route
+way 25 38
+way 24 32
+way 27 32
+way 33 26
+way 32 17
+way 31 18
+way 30 26
+way 29 26
+way 29 27
+way 28 28
+way 27 29
+way 23 29
+way 22 29
+way 22 27
+way 22 28
+way 25 28
+way 26 27
+way 27 25
+way 26 23
+way 25 25
+way 24 26
+way 21 26
+way 21 24
+way 21 22
+way 39 28
+way 41 30
+# the STONE way: a branch (the tool's alone)
+way 32 17 branch STONE
+way 30 17 branch STONE
+way 30 20 branch STONE
+way 30 23 branch STONE
+way 30 26 branch STONE
+# the SLOW way: a branch (the tool's alone)
+way 27 29 branch SLOW
+way 22 30 branch SLOW
+way 20 29 branch SLOW
+way 19 29 branch SLOW
+way 16 29 branch SLOW
+way 16 28 branch SLOW
+way 21 28 branch SLOW
+way 22 28 branch SLOW

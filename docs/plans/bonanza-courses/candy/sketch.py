@@ -16,6 +16,11 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper)
 from penkit import DIRV                       # noqa: E402
+sys.path.insert(0, HERE)
+try:                                          # the art step's file (candy/art.py): its decals, when there
+    import art as ART                         # noqa: E402
+except ImportError:
+    ART = None
 
 ORG_DX, WID_DX = 32, 0                                # the origin's and width's shift off the least (CANDY.md 2: G3)
 MARGIN = 5                                    # tiles of void each side of the extent (the reach is 3 cells, a
@@ -202,9 +207,31 @@ p.wall(X0 - 1, Y0, X0, Y0 + 10, ZK[2] + 2)
 p.cup(*CUP)
 p.exit("EXIT 0: the cherry")
 
-p.clock(GX - 1, GY + 3, ZG, "machine", own_tile=True)
-p.clock(LX0 - 2, FY0 + 1, ZF, "forest", own_tile=True)
-p.clock(X0 + 10, Y0 + 6, ZK[0] + 1, "cake", own_tile=True)
+# the clocks: the PICK is a GUMBALL MACHINE whose globe empties down the course (candy/CLOCKS.md; its frames are
+# drawn, priced and checked in candy/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art
+# step may not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support");
+# until then the course ships the tool's crystal.  `--gumb` forces the names (a file that compiles only once they
+# are in).  No clock moved for the art.
+CLOCK_FRAMES = ("gumb0", "gumb1", "gumb2")
+
+
+def _frames():
+    if "--gumb" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 3
+    except Exception:
+        return (None,) * 3
+
+
+_FR = _frames()
+CLOCK_NOTE = ("machine: the globe full", "forest: half empty", "cake: a last few") if _FR[0] else \
+    ("machine", "forest", "cake")
+p.clock(GX - 1, GY + 3, ZG, CLOCK_NOTE[0], own_tile=True, frame=_FR[0])
+p.clock(LX0 - 2, FY0 + 1, ZF, CLOCK_NOTE[1], own_tile=True, frame=_FR[1])
+p.clock(X0 + 10, Y0 + 6, ZK[0] + 1, CLOCK_NOTE[2], own_tile=True, frame=_FR[2])
 
 ZONE_OUT = int(os.environ.get("CANDY_ZONE", "2"))
 # the fall zone kept, section by section (CANDY.md section 11): where the course THROWS the ball - the jellies, the
@@ -301,6 +328,10 @@ def noocclude(p):
 
 
 noocclude(p)
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/candy/art.py draws the files and places them: candy/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 p.route = [(GX + .5, GY + 1.5), (TIN[0] + .5, TIN[1] + .5), (TX0 + 1, TY + .5), (TX0 + 1, TY + 2 + SL),
            (BX + 5, BY0 + 5), (BX + 8, BY0 + 8), (BX + 8 + JD, BY0 + 8 + JD), (BX + 8 + 2 * JD, BY0 + 8 + 2 * JD),
