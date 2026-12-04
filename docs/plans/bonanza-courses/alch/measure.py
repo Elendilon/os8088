@@ -41,8 +41,8 @@ COALS = {(x, y) for x in range(35, 39) for y in range(20, 22)}
 HEARTH = {(x, y) for x in range(39, 43) for y in range(19, 23)}
 BEAM = {(x, y) for x in (30, 31) for y in range(22, 26)}
 HUB = {(x, y) for x in range(27, 35) for y in range(26, 36)}
-VAULT_HALL = {(x, y) for x in (28, 29) for y in range(43, 50)}
-ACROSS = {(x, y) for x in range(32, 41) for y in range(47, 51)}
+VAULT_HALL = {(x, y) for x in (28, 29) for y in range(43, 49)}
+ACROSS = {(x, y) for x in range(28, 38) for y in range(49, 53)}
 CELLAR = {(x, y) for x in range(43, 46) for y in range(28, 34)}
 WALK = {(x, y) for x in (41, 42) for y in range(23, 35)}
 
@@ -243,9 +243,9 @@ def _steps(a):
         if p.nfall != nf or p.mst == B.ST_SHATTER:
             return "FELL in phase %d" % ph
         g = not p.air
-        if ph == 0 and g and cell(p) == (29, 26) and zu(p) > 6.7:
+        if ph == 0 and g and cell(p) == (29, 26) and zu(p) > 6.4:
             ph, i0 = 1, i
-        elif ph == 1 and g and cell(p) == (29, 25) and zu(p) > 7.4:
+        elif ph == 1 and g and cell(p) == (29, 24) and zu(p) > 6.9:
             ph, i0 = 2, i
         elif ph == 2 and g and cell(p) in BEAM:
             ph, i0 = 3, i
@@ -262,7 +262,8 @@ def m_steps(L):
     r, i = run(p, MY, 200, stop=lambda p: cell(p) in LOW and not p.air)
     print("THE BRASS STEPS: steel up the right lane from (31, 28): %s at %s in %.1f s; the beam's pose %d (2: tipped)"
           % (r, cell(p), i / SEC, p.fst[1]))
-    jobs = [(L.path, bytes(p.fst), mat, 30, t1, t2) for mat in MATS for t1 in range(0, 40, 2) for t2 in range(0, 40, 2)]
+    ts = [999] + list(range(0, 40, 3))
+    jobs = [(L.path, bytes(p.fst), mat, 30, t1, t2) for mat in MATS for t1 in ts for t2 in ts]
     with multiprocessing.Pool(2) as pool:
         res = pool.map(_steps, jobs, chunksize=16)
     tab = collections.defaultdict(collections.Counter)
@@ -272,7 +273,7 @@ def m_steps(L):
         if r == "LEVELLED":
             ok[B.MAT_NAMES[j[2]]].append((j[4], j[5]))
     for m in sorted(tab):
-        print("   %-6s from (30, 26), Hops at t1, t2 in 0 - 0.7 s: %s; e.g. %s" % (m, dict(tab[m]), ok[m][:4]))
+        print("   %-6s from (30, 26), no Hop or a Hop at t1, t2 in 0 - 0.7 s: %s; e.g. %s (999: no Hop)" % (m, dict(tab[m]), ok[m][:4]))
 
 
 ZH = 6
@@ -395,14 +396,18 @@ def m_lens(L):
 
 
 def m_vault(L):
-    """the VAULT: from the hall of retorts' far end, only rubber crosses the gap; and the retorts' pop-up spikes"""
-    hall_end = [(28, 48), (29, 48), (28, 49), (29, 49), (28, 47), (29, 47)]
-    gate(L, "THE VAULT'S GAP (the hall's far end -> across)", hall_end, ACROSS, keys=[PX, K_R, K_D],
-         ch=CH["ring"] | CH["plus"])
-    landing = [(28, 40), (29, 40), (30, 40), (28, 42), (29, 42)]
-    gate(L, "THE RETORTS (the landing -> past the pop-up spikes, every 16th phase)", landing,
-         {(x, y) for x in (28, 29) for y in (47, 48, 49)}, keys=[PY, K_L, K_D], mats=MATS, ts=range(0, 60, 6),
-         ch=CH["ring"] | CH["plus"], phases=tuple(range(0, 128, 16)))
+    """the VAULT, one answer to a ball: the DROP into the hall (glass shatters), the retorts' pop-up spikes, the GAP
+    (rubber's Hop)"""
+    ch = CH["ring"] | CH["plus"]
+    landing = [(x, y) for x in (28, 29, 30) for y in (39, 40)]
+    gate(L, "THE RETORTS (the hall's top -> past the pop-up spikes, every 8th phase)", [(28, 41), (29, 41), (28, 43)],
+         {(x, y) for x in (28, 29) for y in (47, 48)}, keys=[PY, K_L, K_D], ts=range(0, 60, 6), ch=ch,
+         phases=tuple(range(0, 128, 8)), n=300)
+    gate(L, "THE GAP (the hall's last rows -> across)", [(x, y) for x in (28, 29) for y in (47, 48)], ACROSS,
+         keys=[PY, K_L, K_D], ts=range(0, 120, 2), ch=ch)
+    gate(L, "THE GAP from the hall's top, the pair +y through the retorts at every 4th phase",
+         [(28, 41), (29, 41)], ACROSS, keys=[PY], ts=range(20, 160, 3), ch=ch, phases=tuple(range(0, 128, 4)),
+         n=320)
 
 
 def m_walk(L):
