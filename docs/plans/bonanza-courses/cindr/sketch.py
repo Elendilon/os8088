@@ -175,10 +175,11 @@ p.flag(X(-6), Y(7), name="flag 3")
 for i in (-5, -4, -3, -2):
     for j in (5, 6):
         p.crack(X(i), Y(j))
+p.pad("glass", 24, 28)                      # the cracked ledge's end: rubber that took the slow way round becomes
+                                            # glass for the second thermal (the prototype's last stair, rubber's way
+                                            # to the rim, is gone: the planner hopped its foot, CINDR.md section 11)
 p.blower(X(5), Y(3), "up", (27, 24, 28, 25), THERMAL, top=TTOP, lift=True, flag=True)   # 2 x 2: glass rises
                                             # straight up the screen (G3), then steps -y onto the balcony
-p.ramp("R", "y", X(5), Y(-2), X(6), Y(1), Z4, Z3, "the switchback's last stair")
-p.floor("D", X(5), Y(-3), X(6), Y(-2), Z4, "its landing")
 
 # 5. THE RIM: the front, in a gusting wind, and the left side ---------------------------------------------
 p.floor("D", X(3), Y(1), X(5), Y(3), Z4, "the balcony: where the second thermal sets glass down")
@@ -242,10 +243,11 @@ p.route = [(24.5, 38.5), (24.5, 32.4), (27.5, 32.2), (33.5, 26.5), (32.8, 17.5),
            (30.5, 26.3), (29.3, 26.5), (29.4, 27.5), (28.5, 28.5), (27.5, 29.5), (23.5, 29.5), (22.3, 29.5), (22.5, 27.6), (22.4, 28.6),
            (25.5, 28.5), (26.5, 27.0), (27.0, 25.5), (26.3, 23.8), (25.5, 25.5), (24.5, 26.5), (21.5, 26.5),
            (21.5, 24.0), (21.5, 22.5), (39.5, 28.5), (CUP[0] + 0.5, CUP[1] + 0.5)]
-p.branches["STONE"] = [(32.5, 17.5), (30.5, 17.5), (30.5, 20.8), (30.5, 23.8), (30.5, 25.5)]
-p.branches["SLOW"] = [(22.5, 30.5), (20.5, 29.6), (19.8, 29.5), (16.5, 29.5), (16.5, 28.4), (17.5, 27.8),
-                      (20.8, 28.5)]
-p.branches["STAIR"] = [(28.4, 23.5), (27.5, 22.8), (27.5, 19.5), (26.5, 19.5), (26.5, 22.8)]
+# each branch forks at a main way and ends on one, so its run rejoins the route and finishes in the cup
+p.branches["STONE"] = [(32.5, 17.5), (30.5, 17.5), (30.5, 20.8), (30.5, 23.8), (30.3, 26.3)]   # rubber over the stones
+p.branches["SLOW"] = [(27.5, 29.5), (22.5, 30.5), (20.5, 29.6), (19.8, 29.5), (16.5, 29.5), (16.5, 28.5),
+                      (21.6, 28.5), (22.4, 28.6)]   # rubber: the switchback, rolling over the cracks, glass at
+                                                    # the ledge's end, and back on the route for the second thermal
 
 if __name__ == "__main__":
     p.head = HEAD
