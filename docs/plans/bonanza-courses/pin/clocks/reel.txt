@@ -1,0 +1,5 @@
+reel: reel0, reel1, reel2
+blocks 785; occluder masks 213 (of 256), records 1942
+one part, 51096 bytes in RAM (13928 under 65,024)
+on disk: LZ4 17748, LZB 14401
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0

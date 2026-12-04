@@ -27,6 +27,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto  # noqa: E402
 
+MARGIN = int(os.environ.get("PIN_MARGIN", 9))   # tiles of void right of the table (make_head): 9 is protokit's width 96; 4 (width 88) fails G3 on the Hercules (MEASURED: the window then pans 3 columns in the rubber launch's flight)
 SO = 20      # the sheet's s = 0 is the engine's s = SO (every cell stays inside the grid)
 BBC = os.path.join(ROOT, "apps", "bonanza", "courses", "pin.bbc")
 
@@ -126,6 +127,10 @@ class Pin(Proto):
     def make_head(self):
         """protokit's head (width and origin from the extent) with the course's own lines"""
         L = [ln for ln in Proto.make_head(self).split("\n") if not ln.startswith("#")]
+        lo, hi = self.extent()                     # the picture's RIGHT margin: MARGIN tiles of void past the
+        width = (((7 - lo + hi + MARGIN) * 16 + 63) // 64) * 8      # table, where protokit takes 7 (the reach is
+        L = [("width %d" % width) if ln.startswith("width ") else ln for ln in L]   # 3 cells and a half; the
+        #     left margin, and so the origin and the camera's 64 px lattice, stay protokit's: the art stage)
         L.insert(1, "guide                     # a REAL course: held to the course guide's checkable rules")
         L.append("music pinball             # its own song (pin/SONG.md, the song stage's)")
         return HEAD + "\n".join(L)
@@ -194,7 +199,8 @@ SE = SV + 12                             # the cabinet's foot
 
 # 1. THE HEAD: the backglass, the jackpot gallery, the housings -------------------------------------------
 p.box("wall", "G", -13, 13, 3, 7, ZG + 7, note="the BACKGLASS", col=GLASS)
-p.box("wall", "G", -7, 7, 3, 7, ZG + 9, note="...and its marquee", col=GLASS)
+if os.environ.get("PIN_MARQUEE", "0") == "1":     # (cut in the art stage's size pass: the JACKPOT sign is the head now)
+    p.box("wall", "G", -7, 7, 3, 7, ZG + 9, note="...and its marquee", col=GLASS)
 p.box("floor", "G", -5, 9, 7, 15, ZG, note="the JACKPOT gallery")
 p.box("wall", "G", 9, 13, 7, 15, ZG + 1, note="the arch's housing")
 p.box("wall", "G", -13, -5, 7, 15, ZG + 1, note="the lock's housing")
@@ -314,9 +320,93 @@ p.cup(*C(0, 10))                           # the JACKPOT
 p.bumper(*C(-4, 8))                        # the jackpot's lamps
 p.bumper(*C(4, 8))
 p.exit("JACKPOT")
-p.clock(*C(14, SLB + 1), z=ZP - 0.5, name="start", own_tile=True)
-p.clock(*C(-8, 36), z=RF, name="ramp", own_tile=True)
-p.clock(*C(8, 8), z=ZG, name="gallery")
+# the clocks are SCORE-REEL BACKBOXES (pin/CLOCKS.md): white digits on a black reel window, the ball-in-play lamps
+# going out down the table (three, two, one).  Frames the tool has not got yet (clocks/frames.py, the study's
+# scratch): until tools/bbcourse.py has `reel0` - `reel2` the course names the stock crystal, and a re-emit
+# picks the frames up by itself the moment the tool has the names
+CLOCK_FRAMES = ("reel0", "reel1", "reel2")
+
+
+def _frames():
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES):
+            return tuple("%s ink white" % f for f in CLOCK_FRAMES)
+    except Exception:
+        pass
+    return (None,) * 3
+
+
+_FR = _frames()
+p.clock(*C(14, SLB + 1), z=ZP - 0.5, name="start", own_tile=True, frame=_FR[0])
+p.clock(*C(-8, 36), z=RF, name="ramp", own_tile=True, frame=_FR[1])
+p.clock(*C(8, 8), z=ZG, name="gallery", frame=_FR[2])
+
+
+# THE CELLS NO BALL IS IN (SPEC.md 141.53; LODE.md section 11 is the method, btop/sketch.py's the same function):
+# `noocclude` on the void within 3 cells of the table less the FALL ZONE of every open edge (ZONE_OUT cells out,
+# widening to 2 each side).  The cabinet is walled all round, so the only open edges are the drain's (the
+# flippers and the slingshots' feet) and nothing else: the masks and records cut for a ball outside the cabinet,
+# which no ball can be, were bytes (the ART stage's size pass, pin/ART.md)
+from penkit import DIRV                     # noqa: E402
+ZONE_OUT = 4
+
+
+def noocclude(p, keep=()):
+    floors = set(p.cells)
+    zone = set(keep)
+    for (x, y) in floors:
+        for side, (a, b) in DIRV.items():
+            n = (x + a, y + b)
+            if n in floors or n in p.walls:
+                continue
+            for i in range(0, ZONE_OUT):
+                w = min(i + 1, 2)
+                for j in range(-w, w + 1):
+                    zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
+    band = {(x + i, y + j) for (x, y) in floors | set(p.walls) for i in range(-3, 4) for j in range(-3, 4)}
+    cells = band - floors - set(p.walls) - zone - set(CLOCK_TILES) - IDLE
+    rows = {}
+    for (x, y) in sorted(cells):
+        rows.setdefault(y, []).append(x)
+    runs = []
+    for y in sorted(rows):
+        xs = rows[y]
+        s0 = prev = xs[0]
+        for x in xs[1:] + [None]:
+            if x is None or x != prev + 1:
+                runs.append((s0, prev + 1, y))
+                s0 = x
+            prev = x
+    rects, open_ = [], {}
+    for x0, x1, y in runs:
+        k = (x0, x1)
+        if k in open_ and open_[k][1] == y:
+            open_[k][1] = y + 1
+        else:
+            if k in open_:
+                rects.append((x0, open_[k][0], x1, open_[k][1]))
+            open_[k] = [y, y + 1]
+    rects += [(k[0], v[0], k[1], v[1]) for k, v in open_.items()]
+    p.comment("the cells no ball is in (PIN.md section 11, the art stage): the void outside the cabinet")
+    for x0, y0, x1, y1 in sorted(rects, key=lambda r: (r[1], r[0])):
+        p.raw("noocclude rect %d %d %d %d" % (x0, y0, x1, y1))
+    return len(cells), len(rects)
+
+
+IDLE = set()                  # cells the full compile reports a `noocclude` does nothing at (left out: no stale line)
+CLOCK_TILES = (C(14, SLB + 1), C(-8, 36))
+if os.environ.get("PIN_NOOCC", "0") == "1":     # (MEASURED: it saves nothing here - no ball position is outside the cabinet)
+    noocclude(p)
+
+# THE ART (pin/art.py draws the files and places them; pin/ART.md): paint only, no mask
+sys.path.insert(0, HERE)
+import art as ART                           # noqa: E402
+if os.environ.get("PIN_ART", "1") == "1":
+    p.comment("ART (docs/plans/bonanza-courses/pin/art.py draws the files and places them: pin/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 
 def route(*pts):
