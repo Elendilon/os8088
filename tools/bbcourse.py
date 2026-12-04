@@ -36492,6 +36492,8 @@ def _mouth_checks(c, res, tag):
     for p in c.props:
         if p["kind"] not in (PK_TUBE, PK_WINDMILL):
             continue
+        if not p.get("tele_first", True):               # (a teleport's later pads: its mouth is its first pad's,
+            continue                                    # which alone carries mouth_pix, as prop_ops draws it)
         mo = mouth_of(p, c.x0)
         visible = p["dir"] in (0, 2) and p["body"] and p["body"][-1] == (p["out"][0] - DIR_VEC[p["dir"]][0],
                                                                          p["out"][1] - DIR_VEC[p["dir"]][1])
