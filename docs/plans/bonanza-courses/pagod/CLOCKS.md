@@ -1,5 +1,15 @@
 # PORCELAIN PAGODA: the clocks
 
+**INSTALLED (2026-12-04, the clock integration pass, second round).** `joss0` - `joss3` are in `tools/bbcourse.py`
+(`_clock_joss`, `_clock_porcelain`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
+draws (every pixel and top compared, 2 and 3 digits at three heights), and `pagod.bbc` names them (`sketch.py
+--bbc --force`; only the four `clock` lines moved: `joss2`, `joss3`, `joss1`, `joss0` down the file). MEASURED on
+the course as written (`BB_CACHE=0`): ONE part, 49,900 bytes in RAM with the song; the 8-byte form 51,886 + the
+song's 1,460 stored = **53,346, 11,678 under 65,024** (the stock crystal's 53,266); 907 blocks, 126 masks, 947
+records; LZ4 16,156 with the song (+306 on the crystal's); `--strict` clean; `--guide` with the regenerated route
+demo passes on both cards; visibility 0 hidden stretches over 0.5 s on the route and the route demo. The
+paragraphs below were written before the install.
+
 *The art step, 2026-12-04. The method is [../clockkit.py](../clockkit.py)'s and the brief the course guide's G23:
 a clock that belongs to the place and shows time running out by what it does. The concepts are drawn, priced
 and checked in [clocks/frames.py](clocks/frames.py); [clocks/sheet.py](clocks/sheet.py) compiles the course with

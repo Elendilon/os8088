@@ -1,5 +1,14 @@
 # THE SUNKEN TEMPLE: the clocks
 
+**INSTALLED (2026-12-04, the clock integration pass, second round).** `flood0` - `flood2` are in
+`tools/bbcourse.py` (`_clock_flood`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
+draws (every pixel and top compared, 2 and 3 digits at three heights), and `templ.bbc` names them (`sketch.py
+--bbc --force`; only the three `clock` lines moved). MEASURED on the course as written (`BB_CACHE=0`): ONE part,
+46,359 bytes in RAM with the song; the 8-byte form 50,867 + the song's 1,567 stored = **52,434, 12,590 under
+65,024** (the stock crystal's 52,322); 803 blocks, 167 masks, 1,623 records; LZ4 15,901 with the song (+220 on the
+crystal's); `--strict` clean; `--guide` with the regenerated route demo passes on both cards; visibility 0 hidden
+stretches over 0.5 s on the route and the route demo. The paragraphs below were written before the install.
+
 *The art step, 2026-12-04. The method is [../clockkit.py](../clockkit.py)'s and the brief the course guide's G23:
 a clock that belongs to the place and shows time running out by what it does. The concepts are drawn, priced
 and checked in [clocks/frames.py](clocks/frames.py); [clocks/sheet.py](clocks/sheet.py) compiles the course with
