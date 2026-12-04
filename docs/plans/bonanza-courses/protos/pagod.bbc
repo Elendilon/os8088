@@ -93,7 +93,10 @@ prop blower 29 10 face up region 28 9 30 12 strength 10 top 7 flag
 prop blower 24 15 face +x region 25 14 26 16 strength 8 gust 64 64 flag
 prop blower 24 20 face +x region 25 19 26 21 strength 8 gust 64 64 seed 64 flag
 prop blower 24 24 face +x region 25 23 26 25 strength 8 gust 64 64 flag
-water rect 27 27 33 30 top 2 bed 0 ripple 28 28
+water rect 27 27 30 30 top 2 bed 0 ripple 28 28
+water rect 30 27 31 28 top 2 bed 0
+water rect 30 29 31 30 top 2 bed 0
+water rect 31 27 33 30 top 2 bed 0
 cup 37 27
 
 start 23 41

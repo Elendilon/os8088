@@ -179,7 +179,11 @@ p.blower(X(S1 - 1), Y(12), "+x", (X(S1), Y(11), X(S1 + 1), Y(13)), 8, gust=(64, 
 drop("the porch's step down to the garden", ZC, ZG)
 KX = S1 + 2                         # the pond's first column
 p.floor("K", X(S1), Y(S1), X(KX), Y(S1 + 3), ZG, "the pond's near bank")
-p.water(X(KX), Y(S1), X(KX + 6), Y(S1 + 3), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 1), Y(S1 + 1)))
+# the pond is laid round its lantern's cell (a water rect over a wall drowns the wall)
+p.water(X(KX), Y(S1), X(KX + 3), Y(S1 + 3), ZG, ZG - 2, extra="ripple %d %d" % (X(KX + 1), Y(S1 + 1)))
+p.water(X(KX + 3), Y(S1), X(KX + 4), Y(S1 + 1), ZG, ZG - 2)
+p.water(X(KX + 3), Y(S1 + 2), X(KX + 4), Y(S1 + 3), ZG, ZG - 2)
+p.water(X(KX + 4), Y(S1), X(KX + 6), Y(S1 + 3), ZG, ZG - 2)
 p.wall(X(KX), Y(S1 - 1), X(KX + 6), Y(S1), ZG + 0.5, note="the pond's rocks")
 p.wall(X(KX), Y(S1 + 3), X(KX + 6), Y(S1 + 4), ZG + 0.5, note="the pond's rocks")
 p.wall(X(KX + 3), Y(S1 + 1), X(KX + 4), Y(S1 + 2), ZG + 1, note="the lantern in the pond")
