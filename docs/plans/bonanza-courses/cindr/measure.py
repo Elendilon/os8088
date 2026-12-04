@@ -3,7 +3,7 @@
 never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: demo geysers lava stones thermal slow stair rim leap causeway eruption drops held soft
+        sections: demo geysers lava stones thermal slow rim causeway eruption drops held soft
 
 Every place it names is read off the sketch (the sketch is the source) or the compiled course.  "The pair" is
 two arrows held together, which move the ball along a tile axis; "a phase" is the step of the 128-step cycle
@@ -295,22 +295,27 @@ def m_thermal(L):
 
 
 def m_slow(L):
-    """the slow way as rubber: the switchback's first stair and the cracked ledge, from the rubber pad"""
-    pad = (S.X(-2), S.Y(7))
-    for v in (0,):
-        p = ball(L.c, *pad)
-        pts = [(18.5, 29.5), (16.5, 29.5), (16.5, 28.0), (21.5, 27.5)]
-        st = {"w": 0}
-
-        def keys(p, i):
-            x, y = at(p)
-            while st["w"] < len(pts) - 1 and abs(pts[st["w"]][0] - x) < 0.4 and abs(pts[st["w"]][1] - y) < 0.6:
-                st["w"] += 1
-            tx, ty = pts[st["w"]]
-            return steer(tx - x, ty - y)
-        r, i = run(p, keys, 1500, stop=lambda p: cell(p)[0] >= 21 and abs(zu(p) - S.Z3) < 0.3 and not p.air)
-        print("THE SLOW WAY, rubber from the pad %s up the stair and back along the cracked ledge: %s" % (
-            pad, "on terrace 3 at x 21 in %.1f s" % (i / SEC) if r == "stop" else "%s at %s" % (r, cell(p))))
+    """the slow way as rubber: the switchback's first stair, the cracked ledge rolled, the glass pad at its end"""
+    log = os.path.join(ROOT, "build", "cz", "br_SLOW.BIN")
+    if os.path.exists(log):                     # the SLOW branch's recorded run (ap: autopilot_run(branch="SLOW"))
+        _k, mat, kt, _f = B.decode_log_t(open(log, "rb").read())
+        p = B.Physics(L.c, play=True, mat=mat)
+        t_pad = t_gla = None
+        for i, (k, t) in enumerate(kt):
+            p.step(k, t)
+            if t_pad is None and cell(p) == (S.X(-2), S.Y(7)):
+                t_pad = i
+            if t_pad is not None and t_gla is None and p.mat == GLA and cell(p)[1] == 28:
+                t_gla = i
+        print("THE SLOW WAY (the SLOW branch's run): the rubber pad at step %s, glass at the ledge's end %s s later; "
+              "%s, %d falls" % (t_pad, "%.1f" % ((t_gla - t_pad) / SEC) if t_gla and t_pad else "never",
+                                "in the cup at %.1f s" % (p.nstep / SEC) if p.goal else "NOT in the cup", p.nfall))
+    for mat in (RUB, STE):                       # the ledge rolled: from rest at its west end, the pair +x held
+        for y in (27, 28):
+            p = ball(L.c, 16, y, mat=mat)
+            r, i = run(p, PX, 400, stop=lambda p: cell(p)[0] >= 21 and not p.air)
+            print("   %-6s from rest at (16, %d), the pair +x held over the cracks: %s" % (
+                MN[mat], y, "past them in %.1f s" % (i / SEC) if r == "stop" else "%s at %s" % (r, cell(p))))
     for mat in (RUB, STE, GLA):
         fell = 0
         cr = [(x, y) for x in range(17, 21) for y in (27, 28)]
