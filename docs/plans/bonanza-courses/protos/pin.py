@@ -157,10 +157,10 @@ SLB = SV + 4                             # the plunger lane's foot
 SE = SV + 12                             # the cabinet's foot
 
 # 1. THE HEAD: the backglass, the jackpot gallery, the arch's housing ---------------------------------------
-p.box("wall", "G", -13, 13, -1, 3, ZG + 7, note="the BACKGLASS", col=GLASS)
-p.box("wall", "G", -7, 7, -1, 3, ZG + 9, note="...and its marquee", col=GLASS)
-p.box("floor", "G", -11, 9, 3, 15, ZG, note="the JACKPOT gallery")
-p.box("wall", "G", 9, 13, 3, 15, ZG + 1, note="the arch's housing")
+p.box("wall", "G", -13, 13, 3, 7, ZG + 7, note="the BACKGLASS", col=GLASS)
+p.box("wall", "G", -7, 7, 3, 7, ZG + 9, note="...and its marquee", col=GLASS)
+p.box("floor", "G", -11, 9, 7, 15, ZG, note="the JACKPOT gallery")
+p.box("wall", "G", 9, 13, 7, 15, ZG + 1, note="the arch's housing")
 # 2. THE PLAYFIELD, in tiers -------------------------------------------------------------------------------
 p.box("floor", "F", -3, 11, 15, 21, ZB, note="the ARCH band, across the head")
 p.box("floor", "F", -5, -3, 19, 21, ZB)
@@ -196,7 +196,7 @@ for a0 in (-9, -13):
     p.box("wall", "F", a0, a0 + 2, 21, 25, ramp=(21, 25, ZL + 1, ZL - 1))
     p.box("wall", "F", a0, a0 + 2, 25, 31, ZL - 1)
     p.box("wall", "F", a0, a0 + 2, 31, 35, ramp=(31, 35, ZL - 1, ZL - 3))
-p.box("wall", "F", -13, -11, 3, 15, ZG + 1)
+p.box("wall", "F", -13, -11, 7, 15, ZG + 1)
 p.box("wall", "F", -9, -7, 35, SV + 2, ZL - 3, note="the left rail")
 p.box("wall", "F", -13, -11, 35, S4, ZL - 3)
 # the arch: a diagonal kicker across the lane's top corner
@@ -240,6 +240,8 @@ x, y = C(0, SP)
 p.raw("pit rect %d %d %d %d %g depth 5" % (x - 1, y - 1, x + 2, y + 2, Z2))
 p.g("pit", at=(x + 0.5, y + 0.5), z=Z2, r=1.5, hole=1)
 p.teleport(C(0, SP), C(4, SP), kind="launch", extra="speed 160 0 400")
+x, y = C(5, SP + 1)                        # ...onto a diamond of sand: the kicked ball lands dead by the light
+p.surface("sand", x, y, x + 2, y + 2, (235, 215, 140))
 for (a, s), f, n, z in MAG:
     p.magnet(*C(a, s), face=f, rng=n)
 # the DROP TARGETS: a bank of pop-up spikes across the left side (steel rolls over them, rubber waits)
@@ -255,16 +257,13 @@ p.windmill(*C(-6, S4 + 1), out=C(-10, S4 - 3))
 p.teleport(C(-8, 16), C(-6, 16), out="+x")
 p.pad("rubber", *C(-5, 17))
 p.flag(*C(-6, 20), ball="rubber", name="flag 1")
-x, y = C(0, 8)                              # the JACKPOT: a bowl round the cup
-p.raw("pit rect %d %d %d %d %g depth 4 hole none" % (x - 1, y - 1, x + 2, y + 2, ZG))
-p.g("pit", at=(x + 0.5, y + 0.5), z=ZG, r=1.5, hole=0)
-p.cup(x, y)
-p.bumper(*C(-5, 7))                        # the jackpot's lamps
-p.bumper(*C(5, 7))
+p.cup(*C(0, 12))                           # the JACKPOT (a cup may not stand in a bowl: it is on the flat)
+p.bumper(*C(-4, 8))                        # the jackpot's lamps
+p.bumper(*C(4, 8))
 p.exit("JACKPOT")
 p.clock(*C(12, SLB - 3), z=ZB, name="start", own_tile=True)
 p.clock(*C(-12, 36), z=ZL - 3.5, name="ramp", own_tile=True)
-p.clock(*C(8, 6), z=ZG, name="gallery")
+p.clock(*C(8, 8), z=ZG, name="gallery")
 
 
 def route(*pts):
@@ -290,7 +289,7 @@ p.route, arcs = route(
     (-6, S4 + 2), *RAMP_UP, (-8, 17), (-6, 17), (-5, 18),
     # the second pass: rubber
     (-6, 21), (-4.6, 22), (-4, 24), (-4, 27), (-5, 30), (-5, 34), (-5, 36), (-5, S4 - 1), "fly", (-6, S4), (-5.6, S4 + 1.4),
-    (-6, S4 + 2), *RAMP_UP, (-8.5, 17), "fly", (-7.5, 14), (0, 9))
+    (-6, S4 + 2), *RAMP_UP, (-8.5, 17), "fly", (-7.5, 14), (0, 13))
 p.arcs |= {("main", i) for i in arcs}
 
 p.branches["BONUS"] = route((-6, 20.5), (-3.6, 20), (0, 22), (0, 27), (-1.6, 30.4), (-4, 31), (-5, 33))[0]
@@ -307,8 +306,8 @@ beat(-4, 25, "The top lanes", "Three lanes under the arch. The left one holds th
      "can come back for one of them (the blue line).")
 beat(0, S2 + 3.5, "The bumpers", "Three bumpers in a triangle. The magnets on the two posts tug the steel "
      "ball off its line as it passes; they do nothing to rubber.")
-beat(0, SP + 1, "The saucer", "Drop into the hole. It kicks the ball out to the right, at the second LOCK "
-     "light: the plate by the right inlane.", z=Z2)
+beat(0, SP + 1, "The saucer", "Drop into the hole. It kicks the ball out to the right (the ringed mark), "
+     "onto a diamond of sand where it lands dead, beside the second LOCK light: the plate below it.", z=Z2)
 beat(0, SV + 6.5, "The flippers", "A flag first. The two flippers are see-saws on a timer: they droop to a "
      "post over the drain, then come level. Cross on the level. A magnet at the head of each one pulls a "
      "steel ball back up from the drain.", z=PV)
@@ -321,7 +320,7 @@ beat(-5.2, S4 - 0.6, "The second ball", "Rubber plays the table again, and no ma
      "drop targets across the left side (spikes that pop up and drop) stop it where steel rolled over "
      "them: wait, or skirt the saucer's rim. Then hop the kerb here, straight into the lock lane, and "
      "leave the flippers out.")
-beat(0, 9, "The jackpot", "At the ramp's top, rubber hops the one step steel could not climb, onto the "
+beat(0, 13, "The jackpot", "At the ramp's top, rubber hops the one step steel could not climb, onto the "
      "gallery under the backglass. The cup is the jackpot.", z=ZG)
 
 if __name__ == "__main__":
