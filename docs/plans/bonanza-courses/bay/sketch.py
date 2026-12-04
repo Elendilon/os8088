@@ -6,11 +6,12 @@ ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto the props
     python3 sketch.py --bbc [OUT] [--force]     the engine course (apps/bonanza/courses/bay.bbc)
 
 Two ships, a harbour pool and a treasure island.  The pool between the ships is a FLOOR for rubber and a TRAPDOOR
-for steel.  Rubber is fired ship to ship by the deck CANNON (or swims the pool, slowly), takes the captain's key on
-the galleon's poop, walks the PLANK in a gusting crosswind and SPRINGS ashore: over the dune, up the palm hill,
-across the ROPE BRIDGE of cracked planks, and X marks the spot (exit 0).  The secret: a steel pad in the galleon's
-bow.  A cannonball SINKS through the same pool the rubber ball floated on, leaves by the arch at its bed, rolls the
-seabed over the urchins and finds the sunken chest in the wreck (exit 1, hidden).  REFINED from the prototype
+for steel.  The start is on the Minnow's foredeck (an open front edge and a hatch); rubber is fired ship to ship by
+the deck CANNON (or swims the pool), takes the captain's key on the galleon's poop, walks the PLANK in a gusting
+crosswind and SPRINGS ashore: up the hill, across the ROPE BRIDGE of cracked planks, and X marks the spot (exit 0).
+The secret: a steel pad, the cannonball rack on the quarterdeck by the key.  A cannonball rolls out through the
+galleon's open bow, SINKS through the same pool the rubber ball floated on, leaves by the arches at its bed, rolls
+the seabed over the urchins and finds the sunken chest in the wreck (exit 1, hidden).  REFINED from the prototype
 (protos/bay.py, protos/bay.png): every number here is the course as it passes the course guide (BAY.md 10 - 13).
 """
 import os
@@ -32,11 +33,11 @@ MARGIN, ORIGIN, WIDTH = 7, 560, 104     # tiles of void each side (protokit's); 
 HEAD = """
 # BROADSIDE BAY (BAY; docs/plans/bonanza-courses/BAY.md): two ships, a harbour pool and a treasure island.  The
 # pool is a FLOOR for rubber and a TRAPDOOR for steel.  Rubber is fired ship to ship by the deck CANNON (or swims
-# the pool), takes the captain's KEY, walks the PLANK in a gusting crosswind and SPRINGS ashore: over the dune,
-# across the ROPE BRIDGE of cracked planks, X marks the spot (exit 0).  The secret: a steel pad in the galleon's
-# bow - a cannonball sinks through the pool, out by the arch at its bed, over the urchins to the sunken chest
-# (exit 1, hidden).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/bay/sketch.py --bbc
-# --force; in no build (no BZ_COURSES entry, no pathway pad).
+# the pool), takes the captain's KEY, walks the PLANK in a gusting crosswind and SPRINGS ashore: up the hill,
+# across the ROPE BRIDGE of cracked planks, X marks the spot (exit 0).  The secret: a steel pad by the key - a
+# cannonball sinks through the pool, out by the arches at its bed, over the urchins to the sunken chest (exit 1,
+# hidden).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/bay/sketch.py --bbc --force; in no
+# build (no BZ_COURSES entry, no pathway pad).
 course BAY "Broadside Bay"
 guide                     # a REAL course: held to the course guide's checkable rules
 width %d
@@ -84,12 +85,10 @@ ZC, ZQD, ZPP = ZD + 0.75, ZD + 1.5, ZD + 2      # the galleon's starboard steps;
 ZK = ZD + 1                         # the Minnow's stern castle: a ramp up from her deck
 ZS, ZL = ZQ - 3, ZQ - 2             # the seabed (the pool's bed); the ledge that seals the pool's front
 ZB, ZH = ZD + 2, ZD + 4             # the island's beaches; its two hills
-p.float_all(0, 0, 64, 64)
-                                    # everything is a slab over the night sea (the ground colour IS the sea)
+p.float_all(0, 0, 64, 64)           # everything is a slab over the night sea (the ground colour IS the sea)
 
 # 1. (the pen-in's QUAY and the refine's pier and 1-wide gangplank are gone: the picture did not fit one part with
 # them, BAY.md 11.)  THE START is on the Minnow's foredeck, the bow's open point behind it
-GPX = 39                            # (the column the gangplank came up: flag 0's)
 p.start = (40, 35)
 
 # 2. THE MINNOW: a sloop, her bow up the screen to the right, her stern castle (and the CANNON) to the left -----
@@ -124,6 +123,7 @@ p.floor("Q", 23, 31, 25, 32, ZQ)
 p.ramp("P", "x", 21, 31, 23, 32, ZD, ZQ, "...and its steps up to the galleon")
 thick(21, 31, 25, 33, 1)
 p.guard(21, 31, 25, 32, height=1.5, sides=["-y"])
+p.guard(24, 31, 25, 33, height=1.5, sides=["+x"])   # the rim's east end is open void (the castle starts at y 33)
 p.floor("Q", 21, 37, 22, 38, ZL, "the ledge that seals the pool's front (and shows its glass)")
 p.floor("Q", 24, 37, 25, 38, ZL)
 thick(21, 37, 25, 38, 1)
@@ -162,7 +162,7 @@ PY0 = 24                            # the plank's far end (the spring)
 p.floor("P", 19, PY0, 20, 31, ZD, "the PLANK, 1 wide")
 p.floor("P", 18, PY0 + 2, 19, PY0 + 3, ZD, "the blower's perch, behind the plank")
 thick(18, PY0, 20, 31, 0.5)
-p.flag(19, 30, name="flag 1: the plank's first board")
+p.flag(19, 30, name="flag 0: the plank's first board")
 p.pad("rubber", 19, 29)             # the plank is RUBBER's: a cannonball that comes this way is a rubber ball again
 p.blower(18, PY0 + 2, "+x", (19, PY0 + 1, 19, PY0 + 4), 10, gust=(96, 160), seed=128, flag=True)
 p.spring(19, PY0, 480)
@@ -178,8 +178,8 @@ p.ramp("I", "y", 19, 13, 21, 17, ZH, ZB, "up the palm hill")
 p.floor("I", 15, 10, 21, 13, ZH, "the HILL, 3 deep: the bridge leaves from its back row")
 # (the pen-in's hill was a row deeper with a bump east, (21, 10 - 12): the falls off them set the picture's right edge
 # past the one camera lattice that frames every flight, BAY.md 2)
-p.cut(20, 10, "right")
-p.guard(15, 10, 20, 11, height=1.5, sides=["-y"])     # its back rail: the climb from the beach runs on into it
+p.guard(15, 10, 21, 11, height=1.5, sides=["-y"])     # its back rail: the climb from the beach runs on into it
+# (its north-east corner is square: cut, a ball climbing the ramp's east lane ran off the diagonal, BAY.md 3)
 p.cut(15, 12, "left")
 p.cut(20, 12, "down")
 p.wall(23, 20, 24, 21, ZB + 2, col=PALM, note="a palm stump on the beach's east point (the pen-in's palms: BAY.md 11)")
@@ -189,7 +189,7 @@ p.floor("P", 11, 10, 15, 11, ZH, "the ROPE BRIDGE: 4 planks, 3 of them rotten")
 thick(11, 10, 15, 11, 0.5)
 for bx in range(11, 14):
     p.crack(bx, 10)
-p.flag(14, 10, name="flag 2: the bridge's sound board")
+p.flag(14, 10, name="flag 1: the bridge's sound board")
 # the west arm: the lookout hill, the path down, the cove
 p.floor("I", 5, 8, 11, 13, ZH, "the LOOKOUT HILL")
 p.cut(10, 8, "right")
@@ -207,7 +207,7 @@ p.floor("S", 22, 37, 24, 39, ZS, "out of the arches")
 p.floor("S", 20, 39, 26, 44, ZS, "the SEABED")
 p.octa(20, 39, 26, 44)
 p.spikes(20, 40, 26, 42)
-p.flag(22, 39, ball="steel", name="flag 3 (steel): the seabed")
+p.flag(22, 39, ball="steel", name="flag 2 (steel): the seabed")
 thick(20, 37, 26, 44, 1)
 WY = 44                             # the wreck's foot
 p.ramp("W", "y", 21, WY, 25, WY + 3, ZS, ZS + 1.5, "the WRECK's listing deck")
@@ -275,10 +275,11 @@ ZONE_OUT = 4
 # nothing stands in front of one), read off the compile (c.nooc_idle) and left out so no statement is stale
 NOOC_IDLE = {(2, 5), (2, 15), (4, 26), (5, 28), (5, 29), (5, 30), (5, 31), (5, 32), (5, 33), (5, 34), (5, 35),
              (5, 36), (5, 37), (5, 38), (5, 39), (6, 28), (6, 29), (6, 30), (6, 37), (6, 38), (6, 39), (7, 28),
-             (7, 38), (7, 39), (8, 28), (9, 28), (10, 28), (11, 28), (12, 28), (13, 5), (13, 28), (17, 7), (18, 52),
-             (23, 7), (24, 28), (25, 14), (25, 25), (25, 28), (25, 49), (26, 28), (26, 48), (26, 49), (26, 50),
-             (27, 28), (27, 48), (27, 49), (27, 50), (27, 51), (27, 52), (28, 46), (29, 29), (29, 30), (30, 29),
-             (31, 29), (32, 29), (33, 29), (34, 29), (35, 29)}
+             (7, 38), (7, 39), (8, 28), (9, 28), (10, 28), (11, 28), (12, 28), (13, 5), (13, 28), (17, 7), (18, 7),
+             (18, 52), (19, 7), (20, 7), (21, 7), (21, 8), (22, 7), (23, 7), (24, 28), (25, 14), (25, 25), (25, 28),
+             (25, 49), (26, 28), (26, 48), (26, 49), (26, 50), (27, 28), (27, 29), (27, 30), (27, 48), (27, 49),
+             (27, 50), (27, 51), (27, 52), (28, 30), (28, 46), (29, 29), (29, 30), (30, 29), (30, 30), (31, 29),
+             (31, 30), (32, 29), (32, 30), (33, 29), (34, 29), (35, 29)}
 KEEP_AIR = {(x, y) for x in range(20, 28) for y in range(32, 37)} | {(19, y) for y in range(21, 25)} | \
            {(x, 23) for x in range(16, 24)}
 noocclude(p, keep=KEEP_AIR)
@@ -326,6 +327,8 @@ def main():
         return
     o = sys.argv[1] if len(sys.argv) > 1 else HERE
     p.head = p.make_head()
+    p.route = [(q[0], q[1]) for q in p.route]       # (the pen draws a way as a point: a branch's z is the tool's)
+    p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
     p.iso(os.path.join(o, "iso.png"))
     p.plan(os.path.join(o, "plan.png"))
 
