@@ -197,7 +197,7 @@ CUP = (DX0 + 1, QY + 1)
 p.cup(*CUP)
 p.exit("EXIT: the dock")
 
-p.clock(11, 11, ZC, "tower", own_tile=True)
+p.clock(12, 8, ZC, "tower", own_tile=True)   # (off the run: at (11, 11) the demo brushed it, G11)
 p.clock(TX0 - 1, TY0 + 1, ZV + 2, "terrace")
 p.clock(DX0 + 2, QY + 2, ZD, "dock")
 
