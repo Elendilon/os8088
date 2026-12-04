@@ -12,118 +12,109 @@ limit 99
 target 90
 
 # rooms (the sketch's sections), walls and guard rails
-floor rect  19   9  27  10  flat 2   # TERRACE 1, the geyser field
-floor rect  18  10  28  11  flat 2   # A
-floor rect  17  11  29  12  flat 2   # A
-floor rect  16  12  30  13  flat 2   # A
-floor rect  15  13  31  14  flat 2   # A
-floor rect  14  14  32  15  flat 2   # A
-floor rect  13  15  33  16  flat 2   # A
-floor rect  12  16  34  17  flat 2   # A
+floor rect  19   9  28  10  flat 2   # TERRACE 1, the geyser field
+floor rect  18  10  29  11  flat 2   # A
+floor rect  17  11  30  12  flat 2   # A
+floor rect  16  12  31  13  flat 2   # A
+floor rect  15  13  32  14  flat 2   # A
+floor rect  14  14  33  15  flat 2   # A
+floor rect  13  15  34  16  flat 2   # A
+floor rect  12  16  35  17  flat 2   # A
 floor rect  11  17  35  18  flat 2   # A
 floor rect  10  18  35  19  flat 2   # A
 floor rect   9  19  35  27  flat 2   # A
-floor rect  10  27  34  28  flat 2   # A
-floor rect  11  28  33  29  flat 2   # A
-floor rect  12  29  32  30  flat 2   # A
-floor rect  13  30  31  31  flat 2   # A
-floor rect  14  31  30  32  flat 2   # A
-floor rect  15  32  29  33  flat 2   # A
-floor rect  16  33  28  34  flat 2   # A
-floor rect  17  34  27  35  flat 2   # A
+floor rect   9  27  34  28  flat 2   # A
+floor rect   9  28  33  29  flat 2   # A
+floor rect  10  29  32  30  flat 2   # A
+floor rect  11  30  31  31  flat 2   # A
+floor rect  12  31  30  32  flat 2   # A
+floor rect  13  32  29  33  flat 2   # A
+floor rect  14  33  28  34  flat 2   # A
+floor rect  15  34  27  35  flat 2   # A
 floor half down tile 18 9 flat 2
-floor half left tile 27 9 flat 2
+floor half left tile 28 9 flat 2
 floor half down tile 17 10 flat 2
-floor half left tile 28 10 flat 2
+floor half left tile 29 10 flat 2
 floor half down tile 16 11 flat 2
-floor half left tile 29 11 flat 2
+floor half left tile 30 11 flat 2
 floor half down tile 15 12 flat 2
-floor half left tile 30 12 flat 2
+floor half left tile 31 12 flat 2
 floor half down tile 14 13 flat 2
-floor half left tile 31 13 flat 2
+floor half left tile 32 13 flat 2
 floor half down tile 13 14 flat 2
-floor half left tile 32 14 flat 2
+floor half left tile 33 14 flat 2
 floor half down tile 12 15 flat 2
-floor half left tile 33 15 flat 2
+floor half left tile 34 15 flat 2
 floor half down tile 11 16 flat 2
-floor half left tile 34 16 flat 2
 floor half down tile 10 17 flat 2
 floor half down tile 9 18 flat 2
-floor half right tile 9 27 flat 2
 floor half up tile 34 27 flat 2
-floor half right tile 10 28 flat 2
 floor half up tile 33 28 flat 2
-floor half right tile 11 29 flat 2
+floor half right tile 9 29 flat 2
 floor half up tile 32 29 flat 2
-floor half right tile 12 30 flat 2
+floor half right tile 10 30 flat 2
 floor half up tile 31 30 flat 2
-floor half right tile 13 31 flat 2
+floor half right tile 11 31 flat 2
 floor half up tile 30 31 flat 2
-floor half right tile 14 32 flat 2
+floor half right tile 12 32 flat 2
 floor half up tile 29 32 flat 2
-floor half right tile 15 33 flat 2
+floor half right tile 13 33 flat 2
 floor half up tile 28 33 flat 2
-floor half right tile 16 34 flat 2
+floor half right tile 14 34 flat 2
 floor half up tile 27 34 flat 2
-floor rect  19  12  26  13  flat 5   # TERRACE 2, the lava flow
-floor rect  18  13  27  14  flat 5   # B
-floor rect  17  14  28  15  flat 5   # B
-floor rect  16  15  29  16  flat 5   # B
-floor rect  15  16  30  17  flat 5   # B
-floor rect  14  17  31  18  flat 5   # B
+floor rect  19  12  27  13  flat 5   # TERRACE 2, the lava flow
+floor rect  18  13  28  14  flat 5   # B
+floor rect  17  14  29  15  flat 5   # B
+floor rect  16  15  30  16  flat 5   # B
+floor rect  15  16  31  17  flat 5   # B
+floor rect  14  17  32  18  flat 5   # B
 floor rect  13  18  32  19  flat 5   # B
 floor rect  12  19  32  26  flat 5   # B
-floor rect  13  26  31  27  flat 5   # B
-floor rect  14  27  30  28  flat 5   # B
-floor rect  15  28  29  29  flat 5   # B
-floor rect  16  29  28  30  flat 5   # B
-floor rect  17  30  27  31  flat 5   # B
-floor rect  18  31  26  32  flat 5   # B
+floor rect  12  26  31  27  flat 5   # B
+floor rect  12  27  30  28  flat 5   # B
+floor rect  13  28  29  29  flat 5   # B
+floor rect  14  29  28  30  flat 5   # B
+floor rect  15  30  27  31  flat 5   # B
+floor rect  16  31  26  32  flat 5   # B
 floor half down tile 18 12 flat 5
-floor half left tile 26 12 flat 5
+floor half left tile 27 12 flat 5
 floor half down tile 17 13 flat 5
-floor half left tile 27 13 flat 5
+floor half left tile 28 13 flat 5
 floor half down tile 16 14 flat 5
-floor half left tile 28 14 flat 5
+floor half left tile 29 14 flat 5
 floor half down tile 15 15 flat 5
-floor half left tile 29 15 flat 5
+floor half left tile 30 15 flat 5
 floor half down tile 14 16 flat 5
-floor half left tile 30 16 flat 5
+floor half left tile 31 16 flat 5
 floor half down tile 13 17 flat 5
-floor half left tile 31 17 flat 5
 floor half down tile 12 18 flat 5
-floor half right tile 12 26 flat 5
 floor half up tile 31 26 flat 5
-floor half right tile 13 27 flat 5
 floor half up tile 30 27 flat 5
-floor half right tile 14 28 flat 5
+floor half right tile 12 28 flat 5
 floor half up tile 29 28 flat 5
-floor half right tile 15 29 flat 5
+floor half right tile 13 29 flat 5
 floor half up tile 28 29 flat 5
-floor half right tile 16 30 flat 5
+floor half right tile 14 30 flat 5
 floor half up tile 27 30 flat 5
-floor half right tile 17 31 flat 5
+floor half right tile 15 31 flat 5
 floor half up tile 26 31 flat 5
-floor rect  19  15  26  16  flat 8   # TERRACE 3, the cracked ledge
-floor rect  18  16  27  17  flat 8   # C
-floor rect  17  17  28  18  flat 8   # C
+floor rect  19  15  27  16  flat 8   # TERRACE 3, the cracked ledge
+floor rect  18  16  28  17  flat 8   # C
+floor rect  17  17  29  18  flat 8   # C
 floor rect  16  18  29  19  flat 8   # C
 floor rect  15  19  29  26  flat 8   # C
-floor rect  16  26  28  27  flat 8   # C
-floor rect  17  27  27  28  flat 8   # C
-floor rect  18  28  26  29  flat 8   # C
+floor rect  15  26  28  27  flat 8   # C
+floor rect  15  27  27  28  flat 8   # C
+floor rect  16  28  26  29  flat 8   # C
 floor half down tile 18 15 flat 8
-floor half left tile 26 15 flat 8
+floor half left tile 27 15 flat 8
 floor half down tile 17 16 flat 8
-floor half left tile 27 16 flat 8
+floor half left tile 28 16 flat 8
 floor half down tile 16 17 flat 8
-floor half left tile 28 17 flat 8
 floor half down tile 15 18 flat 8
-floor half right tile 15 26 flat 8
 floor half up tile 28 26 flat 8
-floor half right tile 16 27 flat 8
 floor half up tile 27 27 flat 8
-floor half right tile 17 28 flat 8
+floor half right tile 15 28 flat 8
 floor half up tile 26 28 flat 8
 floor rect  19  17  25  18  flat 11   # THE RIM
 floor rect  18  18  26  19  flat 11   # D
@@ -151,33 +142,38 @@ floor half right tile 18 24 flat 9
 floor half up tile 25 24 flat 9
 floor half right tile 19 25 flat 9
 floor half up tile 24 25 flat 9
-floor rect  22  38  27  42  flat 0   # the BEACH
-floor rect  17  37  24  39  flat 0   # the jungle path
-floor rect  18  35  19  37  ramp y 35 37 2 0   # the jungle stair, 1 wide
-floor rect  32  19  33  22  ramp y 19 22 5 2   # the stair to terrace 2
-floor rect  32  18  33  19  flat 5   # its landing
-floor rect  19  29  22  30  ramp x 19 22 8 5   # the switchback's first ramp
-floor rect  18  29  19  30  flat 8   # its landing
-floor rect  27  20  28  23  ramp y 20 23 11 8   # the switchback's second ramp
+floor rect  25  37  30  42  flat 0   # the BEACH
+floor rect  17  37  25  39  flat 0   # the jungle path
+floor rect  17  35  18  37  ramp y 35 37 2 0   # the jungle stair, 1 wide
+floor rect  32  18  33  21  ramp y 18 21 5 2   # the stair to terrace 2
+floor rect  32  17  33  18  flat 5   # its landing
+floor rect  17  29  20  30  ramp x 17 20 8 5   # the switchback's first stair
+floor rect  16  29  17  30  flat 8   # its landing
+floor rect  27  20  28  23  ramp y 20 23 11 8   # the switchback's last stair
 floor rect  27  19  28  20  flat 11   # its landing
 floor rect  25  23  27  25  flat 11   # the balcony: where the second thermal sets glass down
-guard rect  25  23  26  25 side -x
-floor rect  22  16  23  17  flat 11   # the wind's rock
-wall  rect  20  17  21  18  flat 13   # a crag
-wall  rect  19  17  20  18  flat 15   # a crag
-wall  rect  18  18  19  19  flat 14   # a crag
-wall  rect  17  19  18  20  flat 16   # a crag
-wall  rect  17  20  18  21  flat 13.5   # a crag
-floor rect  21  18  22  20  ramp y 18 20 11 9   # the causeway down
+guard rect  25  23  26  24 side -x -y
+floor rect  24  27  25  28  flat 11   # the wind's rock
+wall  rect  25  18  26  19  flat 13   # a crag
+wall  rect  24  17  25  18  flat 14.5   # a crag
+wall  rect  23  17  24  18  flat 13   # a crag
+wall  rect  22  17  23  18  flat 16   # a crag
+wall  rect  21  17  22  18  flat 14   # a crag
+wall  rect  20  17  21  18  flat 15.5   # a crag
+wall  rect  19  17  20  18  flat 13.5   # a crag
+wall  rect  18  18  19  19  flat 16.5   # a crag
+wall  rect  17  19  18  20  flat 14   # a crag
+floor rect  18  20  20  21  ramp x 18 20 11 9   # the causeway down
 wall  rect  32  26  33  27  flat 5.5   # the side vent
-floor rect  38  26  44  32  flat 0   # the ISLET
-hole  half up tile 38 26          # a diagonal corner
-hole  half right tile 43 26          # a diagonal corner
-hole  half left tile 38 31          # a diagonal corner
-hole  half down tile 43 31          # a diagonal corner
+floor rect  39  27  43  32  flat 0   # the ISLET
+hole  half up tile 39 27          # a diagonal corner
+hole  half right tile 42 27          # a diagonal corner
+hole  half left tile 39 31          # a diagonal corner
+hole  half down tile 42 31          # a diagonal corner
 
-prop bumper 22 37
-prop bumper 20 38
+prop bumper 23 37
+prop bumper 21 38
+prop bumper 19 37
 prop popspikes 20 32 period 128 on 72 seed 0
 prop popspikes 20 33 period 128 on 72 seed 0
 prop popspikes 20 34 period 128 on 72 seed 0
@@ -202,27 +198,24 @@ prop spikes 29 24 32 25
 prop spikes 29 25 32 26
 prop life 30 23 once
 pad rubber 29 27
-pad glass 25 29
-prop blower 24 29 face up region 23 29 24 30 strength 16 top 5 lift flag
-pad rubber 22 29
+pad glass 23 29
+prop blower 22 29 face up region 21 29 22 30 strength 16 top 5 lift flag
+pad rubber 20 29
+prop crack 17 27
+prop crack 17 28
+prop crack 18 27
+prop crack 18 28
 prop crack 19 27
 prop crack 19 28
 prop crack 20 27
 prop crack 20 28
-prop crack 21 27
-prop crack 21 28
-prop crack 22 27
-prop crack 22 28
 prop blower 27 24 face up region 27 23 28 24 strength 16 top 5 lift flag
-pad rubber 26 22
-prop blower 22 16 face +y region 21 17 23 17 strength 10 gust 64 64 flag
-prop spikes 20 18 21 19
-prop spikes 22 18 24 19
-prop spikes 19 19 21 20
-prop spikes 22 19 25 20
-prop spikes 18 20 21 21
-prop spikes 22 20 26 21
-prop spikes 18 21 21 22
+pad rubber 25 25
+prop blower 24 27 face -y region 20 26 24 26 strength 10 gust 64 64 flag
+prop spikes 20 18 24 19
+prop spikes 19 19 25 20
+prop spikes 21 20 26 21
+prop spikes 18 21 20 22
 prop spikes 23 21 26 22
 prop spikes 18 22 21 23
 prop spikes 23 22 26 23
@@ -230,59 +223,81 @@ prop spikes 18 23 25 24
 prop spikes 19 24 25 25
 prop spikes 20 25 24 26
 teleport launch 21 21 23 23 to 33 26 out +x speed 384 128 768 height 2
-surface sand rect 39 27 42 30
-cup 40 30
+surface sand rect 39 28 42 30
+cup 40 31
 
-start 25 40
-checkpoint 18 34 ball rubber   # flag 0
-checkpoint 32 18 ball rubber   # flag 1
+start 28 40
+checkpoint 17 34 ball rubber   # flag 0
+checkpoint 32 17 ball rubber   # flag 1
 checkpoint 27 29 ball rubber   # flag 2
-checkpoint 18 29 ball rubber   # flag 3
-checkpoint 26 19 ball rubber   # flag 4
+checkpoint 16 29 ball rubber   # flag 3
+checkpoint 24 26 ball rubber   # flag 4
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 26 38   # beach
+clock 29 37   # beach
 clock 29 16   # flank
-clock 20 26   # summit
-clock 42 30   # islet
+clock 17 23   # summit
+clock 42 28   # islet
 
 # the autopilot's route
-way 25 40
-way 23 38
-way 18 38
-way 18 36
-way 18 34
-way 19 33
+way 28 40
+way 25 38
+way 17 38
+way 17 36
+way 17 34
+way 18 33
 way 26 33
 way 28 31
 way 30 30
 way 31 28
 way 33 26
 way 33 23
-way 32 22
-way 32 18
-way 31 18
+way 32 21
+way 32 17
+way 31 17
 way 30 19
 way 30 25
 way 29 27
 way 28 28
 way 27 29
 way 26 29
-way 25 29
 way 23 29
-way 23 28
+way 22 29
+way 21 28
+way 24 27
 way 25 27
 way 26 26
 way 27 25
 way 27 24
 way 26 23
-way 26 22
-way 26 19
-way 25 18
-way 24 17
-way 21 17
-way 21 20
+way 25 24
+way 25 25
+way 24 26
+way 19 26
+way 18 25
+way 17 24
+way 17 20
+way 20 20
+way 20 21
 way 21 21
 way 33 26
 way 40 28
-way 40 30
+way 40 31
+# the STONE way: a branch (the tool's alone)
+way 30 19 branch STONE
+way 30 23 branch STONE
+way 30 26 branch STONE
+# the SWITCHBACK way: a branch (the tool's alone)
+way 22 30 branch SWITCHBACK
+way 20 29 branch SWITCHBACK
+way 19 29 branch SWITCHBACK
+way 16 29 branch SWITCHBACK
+way 16 28 branch SWITCHBACK
+way 17 27 branch SWITCHBACK
+way 20 27 branch SWITCHBACK
+# the LAST STAIR way: a branch (the tool's alone)
+way 28 23 branch LAST STAIR
+way 27 22 branch LAST STAIR
+way 27 19 branch LAST STAIR
+way 26 19 branch LAST STAIR
+way 26 22 branch LAST STAIR

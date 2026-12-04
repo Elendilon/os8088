@@ -96,9 +96,9 @@ hole  half up tile 5 17          # a diagonal corner
 hole  half right tile 10 17          # a diagonal corner
 hole  half left tile 5 24          # a diagonal corner
 hole  half down tile 10 24          # a diagonal corner
-floor half down tile 12 16 flat 2.5
-floor half left tile 13 16 flat 2.5
-floor rect  12  17  14  19  flat 2.5   # the dinghy
+floor half down tile 12 16 flat 5
+floor half left tile 13 16 flat 5
+floor rect  12  17  14  19  flat 5   # the dinghy
 floor rect  22  37  23  39  flat -1   # out of the arch
 floor rect  20  39  26  47  flat -1   # the SEABED
 hole  half up tile 20 39          # a diagonal corner
