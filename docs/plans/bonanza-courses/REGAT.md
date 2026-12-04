@@ -24,10 +24,10 @@ steel, floes hopped with the gusts, and the lighthouse.
 | balls | RUBBER at the start; GLASS (pad on the hard), RUBBER (two pads at the slalom's exit), STEEL (the anchor rock), RUBBER (the beach) |
 | finishes | ONE: the cup on the lighthouse terrace (exit 0) |
 | families | `uses glass spring wind`: the glass pad family's cracks, one spring, six blowers (the limit is 7) |
-| target time | `target 90`, `limit 99`, medals 60 / 78. MEASURED: the route demo {{DEMO}} |
+| target time | `target 90`, `limit 99`, medals 60 / 78. MEASURED: the route demo **55.5 s** (3,029 steps), COMPLETE, 0 falls, 5 Hops - OVER the 30 - 40 s aim (section 10) |
 | clocks | 4: the jetty, the lake's shore, the beach, the lighthouse's lamp |
 | song | `music regatta` (section 9's brief; `apps/bonanza/music/regatta.bmu` is the next agent's) |
-| picture | {{PIC}} (`width 104`, `origin 176`). ONE part, {{PART}} |
+| picture | 832 x 744 px (it was 960 x 824 at the first full compile) (`width 104`, `origin 176`). ONE part, 57,224 bytes (RECB 8 form under 65,024), LZ4 15,242 against the 90 s class's 18,825 |
 | the one new idea | the wind is the engine and the ball is the sail: the same air is a gift to glass, a push to rubber and nothing to steel |
 
 ![the course as built: the engine's own picture, the route demo in red](regat/map.png)
@@ -48,10 +48,10 @@ steel, floes hopped with the gusts, and the lighthouse.
 3. **The moraine** (31..37, 7..12, 6 units; snow, deep snow 31..34 to land in). Its ramp
    (34..36, 13..15) runs down to the lake.
 4. **The buoy slalom** (26..36, 16..24, 3; a deep-snow shore, then ice; glass). One
-   string of buoys (bumpers, 31..36 on row 20) from the east shore; a crosswind of 2
-   blows WEST in gusts (32 steps of every 128) toward the lee bank, a bumper wall the
-   length of the west shore. Glass feels 4 against the pair's 2: in a gust it drifts; in
-   the lull it steers.
+   string of buoys (bumpers, 31..36 on row 20) from the east shore; a crosswind of 1
+   blows WEST in gusts (64 steps of every 128) toward the lee bank, a bumper wall the
+   length of the west shore. Glass feels 2 against the pair's 2: in a gust it can only
+   hold; hands off it drifts a tile; in the lull it steers.
 5. **The pads** (35..36, 25): two RUBBER pads across the exit lane, so no glass ball
    leaves the lake; flag 1 (35, 26).
 6. **Thin ice** (33..38, 28..32, 3): twenty cracked tiles over the water, a straight lane
@@ -81,7 +81,7 @@ steel, floes hopped with the gusts, and the lighthouse.
 - **Clocks** (4): the jetty (6, 10), the lake's shore (25, 16), the beach (51, 36), the
   lighthouse's lamp (44, 13, the tower's top). `finish_clock_rule`: the cup sees the lamp
   (the tower was lowered for it, section 11).
-- **The camera**: {{CAM}}
+- **The camera**: G9 (the start sees the jetty clock) and G10 (4 clocks, no two in one window) pass. **G3 FAILS**: on the CGA the route demo pans 8 columns in the crevasse flight (frame 366), 3 in a flight at frame 1029 and 1 at frame 1703. Every origin the width allows (160, 176, 192, 208) was tried: 160 gives 1 / 10 / 16, 192 gives 16, 208 gives 16 / 8. The crevasse is a +x flight across the screen after a +x run (KITE's lesson: a flight across the screen leaves the 200 px band; KITE re-laid its glide UP the screen), and the floe hop is 5 tiles -x. Fixing it is a re-lay, not a tune: section 12. `origin 176` (the least panning) is kept.
 
 ## 3. What was MEASURED on the model
 
@@ -115,7 +115,7 @@ in 1.3 - 1.6 s, and the two rows of deep snow stop it before the buoys.
 | rubber, hands off | -1.0 | x 30.5 |
 | rubber, the pair into the wind | -0.1 | x 34.4 |
 
-(Measured with the 64-step gust; the course now gusts 32, half as long.) From rest on every
+(Measured with the course's crosswind before the last change, 2; it is now 1 gusting 64 of 128: glass hands off -1.0 tile in a gust, glass with the pair -0.1 - it HOLDS; rubber with the pair +0.4.) From rest on every
 lake tile, each of 8 keys from two phases: glass reaches the thin ice still GLASS **never**
 (the two pads close the lane).
 
@@ -191,7 +191,7 @@ tune as a fault). The run is 40 - 60 s; loop cleanly.
 
 ### The art (for the art agent)
 
-Room: the part has {{ROOM}}. What would carry the idea, in order: a WIND decal on the
+Room: the part has 7,800 bytes under 65,024 in RAM (its RECB 8 form is what binds; every record counts twice there) and 3,583 LZ4 bytes under the class. What would carry the idea, in order: a WIND decal on the
 fans (a sail or a pennant streaming the way the air blows); the buoys as red and white
 marks; cracks drawn on the thin ice; the lighthouse - the weakest shape: a striped tower,
 a lamp at its top that is the last clock, the cottage's roof; a boathouse on the jetty
@@ -200,7 +200,19 @@ wall is blocks and records: price it against the room.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
-{{PASSES}}
+| check | result |
+|---|---|
+| the compile (`bbcourse.py -o DIR regat.bbc`, alone: about 7 minutes) | passes, **and under `--strict` (the same part, byte for byte)**; no warning, nothing `accept`ed |
+| the part | ONE part, **57,224 bytes** (RECB 4): map 19,344, 865 blocks, 2,014 occluder records, **138 masks** of 256 (33 `noocclude` rects, no `masks banded`), grid 8,014, props 5,114. Its RECB 8 form is under 65,024 (64.9K MEASURED on the step before the last; the part is unchanged since) |
+| the course budget | LZ4 **15,242** against the 90 s class's 18,825: under (3,583 to spare) |
+| the occluder pass | at most 4 records in a block, 31,110 clocks (bound 50,050), 57 in a block row (128) |
+| NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the compile refuses otherwise): the cup sees the lamp's clock |
+| visibility | 0 of 8 marks below 75%, 0 hidden stretches over 0.5 s on the route |
+| the route demo | **3,029 steps (55.46 s)**, rubber, COMPLETE, 0 falls, 0 returns, 5 Hops, 1 boost. OVER the 30 - 40 s aim: the autopilot spends about 15 s in the slalom (on ice it cannot brake to its way points) and about 11 s from thin ice to the beach |
+| `--guide --log BZDREGAT.BIN` | **FAILS at G3** (section 2): the crevasse flight pans 8 columns on the CGA. G9 and G10 pass; G1, G11 and G12 were not reached (the check stops at the first refusal) |
+| `--selfcheck` with the course alone | **NOT finished**: killed at its 28-minute limit while still compiling on a box shared by five agents |
+| `--camcheck` (the shipped and test courses with this one) | **NOT run** (a G3 failure is already known; the run is the list's, 7+ minutes on four cores) |
+| `measure.py` | section 3, every section run on this file |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak
 rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzaring`,
@@ -214,7 +226,7 @@ rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanz
   phases made it. Four wide, each sharing one row with the next: 9 - 13 of 16. Four floes
   became two (time and bytes).
 - **The slalom** had four strings of buoys and a 12 x 18 lake: the autopilot spent 18 s
-  there and the route was 65.7 s. One string, a 9-row lake, gusts 32 of 128 instead of 64.
+  there and the route was 65.7 s. One string and a 9-row lake; the crosswind 2 -> 1 (glass can hold against it). Still 15 s for the autopilot.
 - **Glass blown onto thin ice**: the exit lane was one wide with one pad; widened to two
   for visibility, it needed two pads - measured: no glass ball leaves the lake.
 - **Thin ice** had no straight line (holes on x 35): rubber went 0 of 6. Now a straight
@@ -243,7 +255,7 @@ rows): `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanz
 | glass respawning far back | flag 0 is the respawn for the reach, the crevasse and the lake (section 2): the lake's falls go back to the reach - a real cost, left for the playtest |
 | flags on ice | none: boards, snow, snow |
 | the lighthouse's shape | a 6 x 4 terrace, a plinth, a 4-unit tower and a cottage: still the weakest; the art brief asks for it |
-| the 960 x 832 picture | {{PIC}} |
+| the 960 x 832 picture | 832 x 744 now. The camera's G3 FAILS on the crevasse flight (section 2): the open risk. The fix is a re-lay - the reach and the crevasse running UP the screen (-x -y), as KITE's glide was re-laid - and the floe hop likewise |
 | every wind and crevasse number was arithmetic | all MEASURED now (section 3) |
 
 ## 13. For the owner's playtest
