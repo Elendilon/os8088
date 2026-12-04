@@ -1,34 +1,223 @@
-; PLACEHOLDER: The Sunken Temple's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 24, "The Sunken Temple": THE SUNKEN TEMPLE's own (SPEC.md 141.20)
+;
+; E AEOLIAN at 117 BPM: a 16th is one row of SEVEN sub-ticks, a bar of 4/4 a
+; pattern (rows 16, 112 sub-ticks, 2.05 s). ONE SCALE in every part - E F+ G
+; A B C D, no accidental anywhere: no D sharp, so no "snake charmer" augmented
+; second (the cheap way to say TEMPLE), and the cadence is the modal one, D to
+; Em. Every drum the speaker blips is in this scale too: the kick's D, the
+; toms' E and A.
+;
+; The course is ONE POOL CROSSED TWICE: swum OVER as rubber for the key, then
+; sunk UNDER as steel to the plate that lowers rubber's bridge, and back up
+; the lift and the flights to the altar. So the tune has a SURFACE. Its motif
+; rises from E4 (the water line) and comes back to it - up a fifth, a ripple,
+; down the steps:
+;   e4 b4. a8 g8 a8 | b8 >c8 <b8 a8 g4 e4 |
+; and in the dive the same motif is played as its REFLECTION, mirrored about
+; that E4 step for step (B4, four steps above, becomes A3, four below), so
+; the tune hangs under the surface, upside down, in A minor's colour on E
+; minor's notes, on the organ, low:
+;   e4 <a4. b8 >c8 <b8 | a8 g8 a8 b8 >c4 e4 |
+; Over and under: the course's one idea, heard.
+;
+; Intro (2 bars): the temple at rest. The HARP alone plays the motif an
+;    octave down, the reflection before the thing - the speaker plays it
+;    (`spkbass`) - over two temple toms.
+; A  (8 bars), the FLIGHTS, the recorder (the temple flute): the motif on E,
+;    again a step lower on D to a half close on F+, a run up to D5 and down
+;    the steps to a held E. The harp struck on two and four, the pedal in
+;    halves, the kick on one and a tom on four where a note starts there.
+; B  (8 bars), the SWIM: long notes that float in G major's light (the same
+;    seven notes) over the harp's drips - one 16th on each off 8th - the
+;    pedal held, and no drum the speaker can hear, so the float is unbroken.
+;    It ends on a held G and the bass steps down into the water.
+; C  (4 bars), the DIVE, the organ, low (E3 - E4): the reflection, sinking
+;    to the bed (E3) and rising out by the arch, while the glockenspiel's
+;    bubbles go UP. No chord, a tom like a heartbeat.
+; D  (8 bars), the RETURN: the motif an octave up, then new answers that
+;    climb (the lift, the flights, the bridges, the sun disc) to F+6 and a
+;    D major bar, and a cascade down the E minor chord, E6 to F+4, that IS
+;    the way back down the flights: it lands on the motif's E4 at the loop.
+; Intro, A B C D for ever: the loop is 28 bars, 3,136 sub-ticks, 57.4 s; one
+; pass with the intro 61.5 s.
+;
+; IN TUNE (measured on the tool's renders, not heard; SPEC.md 141.20.3's row):
+; - ONE scale in every part. Its two semitones are F+ - G and B - C; no two
+;   parts hold either pair longer than a passing 8th (A7's G sits over E
+;   minor, not over D, for that reason).
+; - only the patches KEEP.md section 16 measured true - harp, organ, pedal,
+;   glockenspiel - and the RECORDER, which carries the chip's vibrato (7
+;   cents either way, centred) but no scoop and no settling: the flute. No
+;   pluckbass, bass, lute, stab or horn; no arpeggio macro.
+; - THE SPEAKER: the lead is the tune, E3 to F+6; `spkbass` gives it the
+;   bass only where the lead rests (the intro, A's last beat, B's last half
+;   bar), and every bass note it can reach there is D3 or above (E3, G3, A3,
+;   B3: under 3 cents out; this key's bottom octave is 6 - 10 cents out on
+;   the speaker, so it sounds only under a lead note, on the AdLib).
+; - no kick or tom on the swim, none on the cascade's run; elsewhere a blip
+;   falls on a note's start or in a rest, never inside a long held note.
+;
+; Every phrase names its instrument and volume first, so each reads alone
+; (every pattern starts from the voice's own instrument and v12; the packer
+; writes an instrument only where it differs from that).
+;
+; MEASURED on the tool's model and renders (2026-12-04; nobody has HEARD it):
+; 1,567 bytes; the scale's seven notes and no other in every tuned part; no
+; two parts a semitone class apart longer than 13 sub-ticks; the speaker's
+; worst tone +2.5 cents (C4), none below E3, 96% sounding, every lead key
+; heard at its sub-tick or after a blip, no blip inside a held note; nothing
+; held over the loop, the speaker's second loop equal to its third; AdLib
+; -18.4 dB rms, peak 0.45 (the dive -23.4, hushed by design), 30 writes a
+; second. The write-up: docs/plans/bonanza-courses/templ/SONG.md.
 
 song sunkentemple "The Sunken Temple"
-groove 5
+groove 7
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead recorder
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the reflection first, on the harp, an octave down ---------------------
+bass BI1 = @harp v12 o3 e4 b4. a8 g8 a8 |
+bass BI2 = @harp v12 o3 b8 >c8 <b8 a8 g2 |
+drum DI1 = v11 T4 r4 r4 r4 |
+drum DI2 = v11 T4 r4 t4 r4 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- A: the flights, on the recorder -----------------------------------------------------
+lead LA1 = @recorder v13 o4 e4 b4. a8 g8 a8 |
+lead LA2 = @recorder v13 o4 b8 >c8 <b8 a8 g4 e4 |
+lead LA3 = @recorder v13 o4 d4 a4. g8 f+8 g8 |
+lead LA4 = @recorder v13 o4 a4 b8 a8 f+2 |
+lead LA5 = @recorder v13 o4 g8 a8 b8 >c8 d4. <b8 |
+lead LA6 = @recorder v13 o5 e4 d8 c8 <b4 a4 |
+lead LA7 = @recorder v13 o4 b4 a4 g4. f+8 |
+lead LA8 = @recorder v13 o4 e2. r4 |
+
+; the pedal in halves; the last beat of A8 is B3, for the speaker's rest
+bass PEE = @pedal v12 o2 e2 >e2 |
+bass PCE = @pedal v12 o3 c2 o2 e2 |
+bass PDD = @pedal v12 o2 d2 >d2 |
+bass PDA = @pedal v12 o2 d2 a2 |
+bass PCG = @pedal v12 o3 c2 o2 g2 |
+bass PAD = @pedal v12 o2 a2 d2 |
+bass PEB = @pedal v12 o2 e2 b2 |
+bass PE8 = @pedal v12 o2 e2. o3 b4 |
+
+; the harp struck on two and four, under the tune
+chord KEE = @harp v9 o3 r4 [e g b]4 r4 [e g b]4 |
+chord KCE = @harp v9 o3 r4 [e g >c]4 r4 [e g b]4 |
+chord KDD = @harp v9 o3 r4 [d f+ a]4 r4 [d f+ a]4 |
+chord KCG = @harp v9 o3 r4 [e g >c]4 r4 [d g b]4 |
+chord KAD = @harp v9 o3 r4 [e a >c]4 r4 [d f+ a]4 |
+chord KCC = @harp v9 o3 r4 [e g >c]4 r4 [e g >c]4 |
+chord KEA = @harp v9 o3 r4 [e g b]4 r4 [e a >c]4 |
+chord KCA = @harp v9 o3 r4 [e g >c]4 r4 [e a >c]4 |
+chord KGD = @harp v9 o3 r4 [d g b]4 r4 [d f+ a]4 |
+
+drum DA  = v10 k4 h8 h8 h4 T4 |
+drum DA0 = v10 k4 h8 h8 h4 h4 |
+drum DA8 = v10 k4 h4 h4 t4 |
+
+; --- B: the swim. Long notes over the harp's drips; no drum the speaker hears ------------
+lead LB1 = @recorder v13 o5 d2. c8 <b8 |
+lead LB2 = @recorder v13 o5 c2 <a4 g4 |
+lead LB3 = @recorder v13 o4 b2. a8 g8 |
+lead LB4 = @recorder v13 o4 a1 |
+lead LB5 = @recorder v13 o5 d4 g4. f+8 e8 d8 |
+lead LB6 = @recorder v13 o5 e2 c4 <a4 |
+lead LB7 = @recorder v13 o5 d4 c4 <b4 a4 |
+lead LB8 = @recorder v13 o4 g2 r2 |
+
+bass HG  = @pedal v12 o2 g1 |
+bass HCA = @pedal v12 o3 c2 o2 a2 |
+bass HE  = @pedal v12 o2 e1 |
+bass HD  = @pedal v12 o2 d1 |
+bass HGD = @pedal v12 o2 g2 d2 |
+bass HG8 = @pedal v12 o2 g2 o3 b8 a8 g8 e8 |
+
+; a drip on every off 8th, up and down the chord
+chord RG  = @harp v8 o4 r8 g16 r16 r8 b16 r16 r8 >d16 r16 r8 <b16 r16 |
+chord RCA = @harp v8 o4 r8 g16 r16 r8 >c16 r16 r8 <a16 r16 r8 >c16 r16 |
+chord REM = @harp v8 o4 r8 e16 r16 r8 g16 r16 r8 b16 r16 r8 g16 r16 |
+chord RD  = @harp v8 o4 r8 f+16 r16 r8 a16 r16 r8 >d16 r16 r8 <a16 r16 |
+chord RGD = @harp v8 o4 r8 g16 r16 r8 b16 r16 r8 f+16 r16 r8 a16 r16 |
+chord RG8 = @harp v8 o4 r8 g16 r16 r8 b16 r16 r2 |
+
+drum DB = v6 r8 h8 r8 h8 r8 h8 r8 h8 |
+
+; --- C: the dive. The reflection, on the organ, low; the bubbles go up ---------------------
+lead LC1 = @organ v13 o4 e4 <a4. b8 >c8 <b8 |
+lead LC2 = @organ v13 o3 a8 g8 a8 b8 >c4 e4 |
+lead LC3 = @organ v13 o4 c8 <b8 a8 g8 f+4. a8 |
+lead LC4 = @organ v13 o3 e4 f+8 g8 a4 b4 |
+
+bass DAM = @pedal v12 o2 a1 |
+bass DAC = @pedal v12 o2 a2 >c2 |
+bass DAD = @pedal v12 o2 a2 d2 |
+bass DEM = @pedal v12 o2 e1 |
+
+chord BU1 = @glock v6 o5 r8 a16 r16 r8 >c16 r16 r4 e16 r16 r8 |
+chord BU2 = @glock v6 o5 r4 e16 r16 r8 r8 a16 r16 r8 >c16 r16 |
+chord BU3 = @glock v6 o5 r8 a16 r16 r8 >c16 r16 r4 d16 r16 r8 |
+chord BU4 = @glock v6 o5 r4 b16 r16 r8 >e16 r16 r8 g16 r16 r8 |
+
+drum DC  = v10 t4 r4 r4 r4 |
+drum DC4 = v10 t4 r4 T4 T4 |
+
+; --- D: the return. The motif an octave up, then the climb to the altar ------------------
+lead LD1 = @recorder v13 o5 e4 b4. a8 g8 a8 |
+lead LD2 = @recorder v13 o5 b8 >c8 <b8 a8 g4 e4 |
+lead LD3 = @recorder v13 o5 g4 a8 b8 >c4. <b8 |
+lead LD4 = @recorder v13 o5 a8 g8 f+8 g8 a2 |
+lead LD5 = @recorder v13 o5 b4 >e4. d8 c8 d8 |
+lead LD6 = @recorder v13 o6 e2 d4 c4 |
+lead LD7 = @recorder v13 o5 b8 >c8 d8 e8 f+4 d4 |
+lead LD8 = @recorder v13 o6 e4 <b8 g8 e8 <b8 g8 f+8 |
+
+; the pedal in quarters, an octave pump
+bass QEE = @pedal v12 o2 e4 >e4 <e4 >e4 |
+bass QCE = @pedal v12 o3 c4 >c4 o2 e4 >e4 |
+bass QCC = @pedal v12 o3 c4 >c4 <c4 >c4 |
+bass QDD = @pedal v12 o2 d4 >d4 <d4 >d4 |
+bass QEA = @pedal v12 o2 e4 >e4 <a4 >a4 |
+bass QCA = @pedal v12 o3 c4 >c4 o2 a4 >a4 |
+bass QGD = @pedal v12 o2 g4 >g4 <d4 >d4 |
+bass QE8 = @pedal v12 o2 e1 |
+
+drum DD  = v11 k4 h8 h8 T4 h8 h8 |
+drum DD8 = v11 k4 r4 r4 r4 |
+
+order -   BI1 -   DI1           ; 0: the temple at rest - the reflection first
+order -   BI2 -   DI2           ;    the turn, and two toms
+order LA1 PEE KEE DA            ; 2: A, the flights - the loop comes back here.  Em
+order LA2 PCE KCE DA            ;    C Em
+order LA3 PDD KDD DA            ;    D: the motif a step lower
+order LA4 PDA KDD DA0           ;    D: a half close on F+
+order LA5 PCG KCG DA0           ;    C G: a run up to D5
+order LA6 PAD KAD DA            ;    Am D: down the steps
+order LA7 PEB KEE DA0           ;    Em
+order LA8 PE8 KEE DA8           ;    Em: held, and a beat of the bass
+order LB1 HG  RG  DB            ; 10: B, the swim.  G
+order LB2 HCA RCA DB            ;    C Am
+order LB3 HE  REM DB            ;    Em
+order LB4 HD  RD  DB            ;    D: the float, a whole bar
+order LB5 HGD RGD DB            ;    G D
+order LB6 HCA RCA DB            ;    C Am
+order LB7 HGD RGD DB            ;    G D
+order LB8 HG8 RG8 DB            ;    G, and the bass steps down into the water
+order LC1 DAM BU1 DC            ; 18: C, the dive - the reflection.  Am
+order LC2 DAC BU2 DC            ;    Am C
+order LC3 DAD BU3 DC            ;    Am D: down to the bed
+order LC4 DEM BU4 DC4           ;    Em: out by the arch
+order LD1 QEE KEE DA            ; 22: D, the return.  Em
+order LD2 QCE KCE DD            ;    C Em
+order LD3 QCC KCC DD            ;    C: the lift
+order LD4 QDD KDD DD            ;    D
+order LD5 QEA KEA DA            ;    Em Am: the flights
+order LD6 QCA KCA DD            ;    C Am
+order LD7 QGD KGD DD            ;    G D: up to F+6
+order LD8 QE8 KEE DD8           ;    Em: the cascade down, into the loop
 loop 2
