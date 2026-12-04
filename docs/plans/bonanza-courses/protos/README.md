@@ -128,3 +128,8 @@ that exist so far, on a map `tools/bbprotomap.py` writes: a chain on the shipped
 course, every route its course's exit 0. EXPLORE rests on any pad, so a course in the middle is reached
 without finishing the ones before it. A second exit leads nowhere on this map. Every prototype pad wears
 the Bounce Trial icon until a course has one of its own. The default build is unchanged.
+
+To reach any course: pick **Game -> Explore** in the window's menu before Play Game (there is no key for
+it), then P on the title for the map. Looked at on MartyPC's CGA machine (2026-12-04, the medium build):
+the map draws with every title and its gates open in EXPLORE, and the title's demo plays the prototype
+courses in turn. No course has been played by hand from the map yet.
