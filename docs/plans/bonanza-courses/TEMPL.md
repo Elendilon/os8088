@@ -12,6 +12,15 @@ never on an emulator and never by a player; one marked PREDICTED is arithmetic. 
 11 is what refinement changed and why, section 12 each risk's outcome, section 13 the
 owner's playtest list.*
 
+*ART (2026-12-04): five pieces of PAINT and a clock concept ([templ/ART.md](templ/ART.md),
+[templ/CLOCKS.md](templ/CLOCKS.md), section 17). The plate's link to the drawbridge is SIGNED: the
+channel's + is set in the floor at the bridge's foot (in sight from the start) and before the plate,
+and hung on the pier's lantern. The clocks' pick is a STELE IN RISING WATER (`flood`), named by the
+sketch the moment the tool has its frames; until then the course ships the crystal. With the art the
+course still passes section 10's checks (MEASURED, `BB_CACHE=0`): ONE part 46,231 bytes with the song,
+the binding form **52,322** of 65,024 (12,702 spare), 158 masks, LZ4 **15,681**; the route demo
+unchanged, 39.6 s COMPLETE; `--guide` on both cards and the visibility on the recorded demo as before.*
+
 **The idea.** ONE POOL, CROSSED TWICE. The altar is in sight from the start, across a
 drawbridge, and the bridge is up. Its plate is in a drained undercroft under the pool's
 glass front, and the only way down to it is the pool's bed. Rubber FLOATS, so it crosses
@@ -28,10 +37,10 @@ and over the bridge the plate lowered. Neither ball can do the other's crossing.
 | finishes | ONE: the altar's bowl (exit 0) |
 | families | `gate magnet pickups spike turntable water wind` (the hourglass is the one pickup) |
 | target time | `target 90`, `limit 99`, `medals 60 78`. MEASURED on the model: the route demo **39.6 s** (2,165 steps), complete, 0 falls, 3 Hops. A first clear: 70 - 85 s, PREDICTED (section 6) |
-| clocks | 3: the temple's top tier, the undercroft (beside the plate), the altar (section 2) |
+| clocks | 3: the temple's top tier, the undercroft (beside the plate), the altar (section 2). The stock crystal until the tool has `flood0`..`flood2`, a stele in rising water ([templ/CLOCKS.md](templ/CLOCKS.md)) |
 | song | **The Sunken Temple** (`music sunkentemple`, [templ/SONG.md](templ/SONG.md)): E aeolian at 117, the motif rising from the water line and, in the dive, played as its reflection on the organ |
 | the one new idea | **the same water, two crossings**: the obstacle that carries one ball is the one that hides the other's way |
-| picture | 768 x 552 px (`width 96`, `origin 352`). ONE part, **44,343** bytes with the song; the binding 8-byte form with the song **50,434** of 65,024 (section 10) |
+| picture | 768 x 552 px (`width 96`, `origin 352`). ONE part, **46,231** bytes with the song and the art; the binding 8-byte form with the song **52,322** of 65,024 (section 10). Art: five paint pieces, 0 masks ([templ/ART.md](templ/ART.md)) |
 
 ![the course as built: the engine's own picture, the route demo in red](templ/map.png)
 
@@ -325,20 +334,21 @@ Wanted, in order:
 
 | check | result |
 |---|---|
-| the compile (`bbcourse.py --strict --jobs 2 -o DIR templ.bbc`) | rc 0; no warning, nothing `accept`ed |
-| the part | ONE part, **44,343 bytes** with the song (stored 44,343, 11,250 of them zero holes): map 13,248, 688 blocks, 1,620 occluder records (1,731 -> 1,620 merged), **158 masks** of 256, grid 4,642, props 5,821 |
-| the size that binds (SPEC.md 141.30.4.1) | the 8-byte identity form **48,867** + the song **1,567** = **50,434** of 65,024: 14,590 to spare (section 9) |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **13,989** against the 90 s class's 18,825 |
+| the compile (`bbcourse.py --strict --sizes --jobs 2 -o DIR templ.bbc`, `BB_CACHE=0`, with the art) | rc 0; no warning, nothing `accept`ed |
+| the part | ONE part, **46,231 bytes** with the song and the art (stored 46,231, 10,882 of them zero holes): map 13,248, 806 blocks (688 before the art), 1,620 occluder records (1,731 -> 1,620 merged; 1,613 in the part), **158 masks** of 256 (the art is paint: none), grid 4,642, props 5,821 |
+| the size that binds (SPEC.md 141.30.4.1) | the 8-byte identity form **50,755** + the song **1,567** = **52,322** of 65,024: **12,702** to spare (the refine's 50,434; the art +1,888) |
+| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **15,681** against the 90 s class's 18,825 (the refine's 13,989; the art +1,692) |
 | the occluder pass | at most 6 records in a block, 31,640 clocks (bound 50,050), 67 in a block row (128) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the start, the 3 flags and both pads; the plate's channel remembered) |
 | G9, G10 | the start sees the temple clock; 3 clocks, no two in one window |
-| visibility (the marks, the route, and the RECORDED demo: `measure.py --only audit`) | 0 of 4 marks BELOW (both pads 100% seen, the cup 100%); **0 hidden stretches over 0.5 s** on the route and on the demo's log; the ball over half hidden on 27 of the demo's 2,165 steps, wholly on 2 (the dive: 27 steps at the worst, the bound) |
-| `--guide`, the route demo's log, both cards | G1 39.4 s; G3 5 flights, **0 panned**; G11 no clock touched; G12 **10.9 s** CGA, **8.4 s** Hercules |
+| visibility (the marks, the route, and the RECORDED demo: `measure.py --only audit`; with the art, the compile and `art.py --check --log`) | 0 of 4 marks BELOW (both pads 100% seen, the cup 100%); **0 hidden stretches over 0.5 s** on the route and on the demo's log; the ball over half hidden on 27 of the demo's 2,165 steps, wholly on 2 (the dive: 27 steps at the worst, the bound) |
+| `--guide`, the route demo's log, both cards | G1 39.4 s; G3 5 flights, **0 panned**; G11 no clock touched; G12 **10.9 s** CGA, **8.4 s** Hercules (the same with the art, and with the `flood` clocks installed in-process) |
 | the route demo | 2,165 steps (39.64 s on the compile's replay), rubber, COMPLETE, exit 0, 0 falls, 0 returns, 3 Hops, 3 of 3 flags, 1,138 bytes |
-| the camera's DITHER MAP on this demo alone (`cam_dither`, taps 8, 15, 25) | CGA 0 of 61 / 57 / 52 reverse; Hercules 0 of 61 / 56 / 51 |
+| the camera's DITHER MAP on this demo alone (`cam_dither`, taps 8, 15, 25) | CGA 0 of 61 / 57 / 52 reverse; Hercules 0 of 61 / 56 / 51 (the refine's; the art is paint and moved no floor, prop, clock or way, so it was not re-run) |
 | the two crossings, strict (`measure.py`) | rubber never under; steel never over (section 3) |
 | `held`, `soft` (`measure.py`) | no tile no key leaves; no softlock (section 3) |
 | `--selfcheck --only`, this course alone, `--jobs 2`, two batches | **829 items green, 13 red, every red one the one-course list's and not the course's**. Batch A (28 sections, 402 green): AUTHOR's course, a pre-clock demo, TRIAL's clocks (two), `path.bbc`'s pad 0 plays ROLL, MILL's two `stop` items, a red arm that needs the shipped courses' demos. Batch B, run in three parts after the first died at `airsafe` (SIGKILL, the host's memory, 680 MB): `riser` 3 (MILL's tubes, and its controls with no tube on the list), `hopplan` 2 (no course needs a branch; no course's demo is the arrows' keys), and 423 green with `airsafe` alone (4 green). Left out: `path`, `pool`, `clockocc`, `clockdig` (they need the shipped list) and `camcheck` (the whole-list check, not run by instruction) |
+| `--selfcheck --only courses,art,clockvis,clockrule,budget,compact,blocks,unocclude,nohide`, this course alone, `--jobs 2`, THE ART STEP's file | **93 ok, 3 FAIL, all three the one-course list's** (the ones KEEP's and BAY's sheets record): the retired re-stamp's shipped demos, TRIAL's finish clock, and the finish-reach red controls that need TRIAL and MOON |
 
 The whole-list `--camcheck` was not run (the lead's instruction): the camera was checked
 on this course's own demo (`cam_dither` above, and G3).
@@ -420,6 +430,10 @@ python3 tools/bbcourse.py --guide apps/bonanza/courses/templ.bbc --log DIR/BZDTE
 python3 tools/bbmap.py apps/bonanza/courses/templ.bbc -o docs/plans/bonanza-courses/templ/map.png --log DIR/BZDTEMPL.BIN
 python3 docs/plans/bonanza-courses/templ/measure.py [--only SECTION,...]
 python3 docs/plans/bonanza-courses/templ/measure.py --only audit --log DIR/BZDTEMPL.BIN
+python3 docs/plans/bonanza-courses/templ/art.py                  # the art's .bba files (then sketch.py --bbc --force)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/templ/art.py --check --png docs/plans/bonanza-courses/templ --log DIR/BZDTEMPL.BIN
+BB_CACHE=0 python3 docs/plans/bonanza-courses/templ/art.py --price DIR
+BB_CACHE=0 JOBS=2 CLOCKKIT_CACHE=SCRATCH python3 docs/plans/bonanza-courses/templ/clocks/sheet.py   # the clock study
 ```
 
 `measure.py`'s sections: start, weir, swim, shrine, dive, causeway, spikes, lift,
@@ -432,3 +446,13 @@ See [templ/SONG.md](templ/SONG.md): written 2026-12-04, not yet heard. Section 9
 reads it against the course as refined.
 
 ## 17. The art
+
+See [templ/ART.md](templ/ART.md) and [templ/CLOCKS.md](templ/CLOCKS.md) (2026-12-04, the tool's
+picture only, nothing seen on a screen). Five pieces of PAINT, 0 masks: **the link's sign** - the
+plate's own + on a cyan seal set in the floor at the drawbridge's foot (in sight from the start) and
+before the plate, and on a white plaque on the pier's lantern - so the plate and the bridge carry the
+same mark; the shrine's inlaid dais and glyphs on its obelisks; the lodestones' iron faces; a sun's
+rays round the altar's bowl; flutes on the colonnade. They cost +1,692 LZ4 and +1,888 of the binding
+form. The clocks' pick is `flood`, a stele in water that rises from the temple to the altar (+219 LZ4,
++9 masks): the course ships the crystal until the lead lifts its frames into the tool (CLOCKS.md's
+last section), and `sketch.py` then names them by itself.
