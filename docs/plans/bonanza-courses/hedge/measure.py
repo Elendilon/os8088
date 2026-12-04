@@ -194,7 +194,7 @@ def m_tall(L):
 def m_stones(L):
     c = L.c
     st = S.STONES
-    print("THE STEPPING STONES %s (flush with the water, a tile of water between): from rest on each, the pair "
+    print("THE STEPPING STONES %s (flush with the water, laid edge to edge): from rest on each, the pair "
           "to the next held, the press on step i" % (st,))
     for a, b in zip(st, st[1:]):
         dx, dy = b[0] - a[0], b[1] - a[1]

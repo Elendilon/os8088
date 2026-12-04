@@ -308,7 +308,7 @@ p.clock(11, 30, Z, "pond")                  # by the stones' end and the walk to
 p.clock(18, 15, ZL, "lawn")
 
 
-# ---- the long way round (the main route: no hedge hopped; the gazebo's three 3/4 steps are every ball's) ------
+# ---- the long way round (the main route: no hedge hopped; the gazebo's two half-unit steps are rolled) -------
 EG, WG = (KX1 - 1, KY1 - 2), (KX0, KY0 + 1)             # the knot's east and west gates
 p.route = [(38.5, 36.5), (36.5, 36.5), (36.5, 38.5), (30.5, 38.5), (30.5, EG[1] + .5), (EG[0] + .5, EG[1] + .5),
            (EG[0] - .5, EG[1] + .5), (EG[0] - .5, AY + .5), (TT[0] + 2.5, AY + .5), (TT[0] + 1.5, AY + .5),
