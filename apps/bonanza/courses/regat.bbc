@@ -122,7 +122,7 @@ surface sand rect 31 8 35 13
 surface sand rect 26 16 37 18
 surface ice rect 26 18 37 25
 surface ice rect 37 22 38 23
-prop blower 37 22 face -x region 26 18 36 24 strength 2 gust 32 96 flag
+prop blower 37 22 face -x region 26 18 36 24 strength 1 gust 64 64 flag
 prop bumper 31 20
 prop bumper 32 20
 prop bumper 33 20
