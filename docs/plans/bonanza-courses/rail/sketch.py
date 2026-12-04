@@ -417,6 +417,11 @@ p.clock(29, 7, Z1, "signal box", own_tile=True)   # behind the loop, by the box 
 p.clock(38, 30, ZS, "pier")
 p.clock(13, 3, ZP + 3, "summit", own_tile=True)
 
+if ART:                                    # the art step's pieces (rail/art.py draws the files and places them: ART.md)
+    p.comment("ART (docs/plans/bonanza-courses/rail/art.py draws the files and places them: rail/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
+
 p.route = [(14.5, 31.5), (11.6, 31.6), (11.5, 28.5), (11.5, 26), (10.5, 25), (10.5, 23.5),
            (11, 12.5), (11.6, 11.2), (13, 10.9), (15.5, 11.5), (23.5, 11.5),
            (24.3, 10.4), (25.1, 9.4), (25.6, 8.5), (29.5, 8.5), (30, 9.5), (30, 10.8),
