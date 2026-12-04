@@ -18,17 +18,18 @@ import argparse
 import re
 import sys
 
-# the chain: (pad cell, the route INTO this pad from the one before, the icon's place), path.bbc's
+# the chain: (pad cell, the route INTO this pad from the one before, the icon's place, its title's tdx),
+# all path.bbc's: the tdx is what keeps a title clear of the route there
 CHAIN = [
-    ((34, 41), None,                  (-128, 576)),
-    ((37, 38), "34,41 37,38",         (-32, 576)),
-    ((37, 30), "37,38 41,34 37,30",   (56, 560)),
-    ((28, 30), "37,30 28,30",         (-80, 464)),
-    ((22, 24), "28,30 22,24",         (-104, 352)),
-    ((17, 19), "22,24 17,19",         (8, 272)),
-    ((11, 13), "17,19 11,13",         (8, 176)),
-    ((6, 13),  "11,13 6,13",          (-72, 136)),
-    ((3, 10),  "6,13 3,10",           (-72, 88)),
+    ((34, 41), None,                  (-128, 576), 0),
+    ((37, 38), "34,41 37,38",         (-32, 576), 0),
+    ((37, 30), "37,38 41,34 37,30",   (56, 560), -25),
+    ((28, 30), "37,30 28,30",         (-80, 464), -26),
+    ((22, 24), "28,30 22,24",         (-104, 352), 0),
+    ((17, 19), "22,24 17,19",         (8, 272), 8),
+    ((11, 13), "17,19 11,13",         (8, 176), -8),
+    ((6, 13),  "11,13 6,13",          (-72, 136), 8),
+    ((3, 10),  "6,13 3,10",           (-72, 88), 14),
 ]
 FIXED = [("FIRST", "icons/first32x24.bba"), ("DOWN", "icons/fork32x24.bba")]
 ICON = "icons/trial32x24.bba"           # every prototype's, until its art stage draws one
@@ -65,6 +66,8 @@ def main():
         out.append("route %d %d exit 0  path %s" % (i - 1, i, CHAIN[i][1]))
     for i, (tag, title, icon) in enumerate(pads):
         extra = "" if i < len(FIXED) else '  title "%s"' % title.replace(" ", "|", 1)
+        if CHAIN[i][3] and i >= len(FIXED):
+            extra += "  tdx %d" % CHAIN[i][3]
         out.append("icon %d %s %d %d%s" % ((i, icon) + CHAIN[i][2] + (extra,)))
     out += ["lives 29 36", "lives 21 17", "lives  7  5"]
     with open(a.o, "w", encoding="ascii") as f:
