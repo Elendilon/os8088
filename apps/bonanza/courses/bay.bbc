@@ -129,11 +129,9 @@ goal tile 10 19 flat 6
 goal tile 10 21 flat 6
 prop spikes 20 40 26 42
 # the cells no ball is in (BAY.md section 10): the void no fall reaches
-noocclude rect 13 5 14 6
-noocclude rect 17 7 18 9
-noocclude rect 23 7 24 8
+noocclude rect 17 8 18 9
 noocclude rect 16 9 19 10
-noocclude rect 6 29 15 31
+noocclude rect 7 29 15 31
 noocclude rect 24 29 26 30
 noocclude rect 36 29 40 30
 noocclude rect 24 30 25 31
@@ -143,7 +141,6 @@ noocclude rect 29 31 31 33
 noocclude rect 38 31 40 32
 noocclude rect 38 32 41 33
 noocclude rect 7 37 9 38
-noocclude rect 6 38 8 40
 noocclude rect 25 48 26 49
 
 goal  rect 10 20 11 21  flat 6
