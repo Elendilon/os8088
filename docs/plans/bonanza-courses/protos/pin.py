@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 """PROTOTYPE 3, PINBALL PALACE (PIN): the course IS a pinball table.  MEDIUM, steel then rubber, one exit.
 
+The idea: one table, played TWICE.  The steel ball is fired up the plunger lane, round the arch, down the top
+lanes, the bumpers, the saucer and the flippers; the two LOCK lights it rolled over open the left inlane, where
+the spinner throws it into the ramp up the table's side.  The lock at the ramp's top swaps it for rubber
+("multiball"), which plays the table again - the magnets that saved steel do nothing for it, but it can hop the
+kerb past the flippers and, at the ramp's top, the step onto the JACKPOT gallery under the backglass.
+
+The table is laid in SCREEN coordinates (SPEC.md 141.24.4's `box`), so it is seen head-on like a real machine:
+its rails run straight up the picture and hide nothing.  The playfield is four flat tiers, half a unit a step.
+
     python3 pin.py [--size]      # pin.bbc, pin.png
 """
 import os
@@ -274,6 +283,33 @@ p.route, arcs = route(
     (-6, 21), (-4.6, 22), (-4, 24), (-4, 28), (-1.4, 31), (-2.2, 33), (-4, 35.5), (-5, S4 - 2), "fly", (-6, S4), (-5.6, S4 + 1.4),
     (-6, S4 + 2), *RAMP_UP, (-8.5, 17), "fly", (-7.5, 14), (0, 13))
 p.arcs |= {("main", i) for i in arcs}
+
+
+
+def beat(a, s, title, text, z=None):
+    p.beat(*W(a, s), title, text, z=z)
+
+
+beat(10, SLB - 6, "The plunger", "Roll into the plunger at the lane's foot. It fires the steel ball up the "
+     "lane, the booster arrows carry it on, and the kicker across the top corner turns it onto the table.")
+beat(-4, 25, "The top lanes", "Three lanes under the arch. The left one holds the first LOCK light: a plate "
+     "to roll over. Miss it and the ball still plays, but the lock stays shut.")
+beat(0, S2 + 3.5, "The bumpers", "Three bumpers in a triangle. The magnets on the two posts tug the steel "
+     "ball off its line as it passes; they do nothing to rubber.")
+beat(0, SP + 1, "The saucer", "Drop into the hole. It kicks the ball out to the right, at the second LOCK "
+     "light: the plate by the right inlane.", z=Z2)
+beat(0, SV + 6.5, "The flippers", "A flag first. The two flippers are see-saws on a timer: they droop to a "
+     "post over the drain, then come level. Cross on the level. A magnet at the head of each one pulls a "
+     "steel ball back up from the drain.", z=PV)
+beat(-6, S4 + 3, "The lock lane and the spinner", "With both lights lit, the two gates in the left inlane "
+     "are open (the two grooves across it). Behind them the spinner takes the ball through the rail and "
+     "throws it into the ramp.")
+beat(-10, 28, "The ramp and the lock", "Two flights up the table's side. The lock at the top swallows the "
+     "steel ball and sets it on the ledge beside a rubber pad: multiball.")
+beat(-5.2, S4 - 0.6, "The second ball", "Rubber plays the table again from the top lanes. No magnet will save "
+     "it, but it can hop the kerb here straight into the lock lane and leave the flippers out.")
+beat(0, 13, "The jackpot", "At the ramp's top, rubber hops the one step steel could not climb, onto the "
+     "gallery under the backglass. The cup is the jackpot.", z=ZG)
 
 if __name__ == "__main__":
     p.build()
