@@ -173,8 +173,10 @@ class Proto(Pen):
         return Pen.tube(self, *a, **k)
 
     def pickup(self, kind, x, y, extra=""):
+        # not Pen.pickup: it hands g() the word `kind` twice and raises
         self._use("pickups")
-        return Pen.pickup(self, kind, x, y, extra)
+        self.lines.append("prop %s %d %d%s" % (kind, x, y, " " + extra if extra else ""))
+        self.glyphs.append(("pickup", {"at": (x, y), "what": kind}))
 
     def archway(self, *a, **k):
         self._use("archway")

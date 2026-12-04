@@ -202,8 +202,8 @@ checkpoint 14 10 ball rubber   # flag 2
 checkpoint 22 38 ball steel   # flag 3 (steel)
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 34 40  flat 2   # the quay clock's tile
-clock 34 40   # quay
+floor tile 32 40  flat 2   # the quay clock's tile
+clock 32 40   # quay
 clock 3 36   # galleon
 floor tile 12 17  flat 6   # the lagoon clock's tile
 clock 12 17   # lagoon

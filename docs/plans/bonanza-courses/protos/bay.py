@@ -203,7 +203,7 @@ for ry, rz in ((47, 1.5), (49, 2.25), (51, 3)):
 p.goal(22, 50, 24, 52, ZS + 1.5, exit=1, hidden=True)
 p.exit("EXIT 1: the sunken chest", hidden=True)
 
-p.clock(34, 40, ZQ, "quay", own_tile=True)
+p.clock(32, 40, ZQ, "quay", own_tile=True)
 p.clock(3, 36, ZPP, "galleon")
 p.clock(12, 17, ZB, "lagoon", own_tile=True)
 p.clock(20, 53, ZS + 1.5, "wreck", own_tile=True)
