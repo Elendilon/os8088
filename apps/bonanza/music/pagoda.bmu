@@ -1,34 +1,208 @@
-; PLACEHOLDER: Porcelain Pagoda's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 26, "Porcelain Pagoda": PORCELAIN PAGODA's own (SPEC.md 141.20)
+;
+; E MAJOR PENTATONIC in 3/4 at 117 BPM: a 16th is one row of SEVEN sub-ticks,
+; a bar of twelve 16ths a pattern (rows 12, 84 sub-ticks, 1.54 s). FIVE notes
+; in every part - E F+ G+ B C+, and nothing else, ever - one for each of the
+; pagoda's five roofs. The scale has no semitone in it, so no two parts can
+; ever rub: the song is as clean as the glaze. The chords are made of the same
+; five notes (E, C+m, a bare B fifth, F+ B C+), so the harmony is open and
+; bell-like rather than a cadence.
+;
+; The course is ONE BUILDING TWICE: climbed as rubber up the left faces
+; (stepping stones, a spring, a lift, the bracket steps, the roof cannon) and
+; carried DOWN the other side as glass, which shatters on any fall of three
+; units. So the song has the same rule. Its motif is the climb, five notes up
+; the scale to the top roof and a look back down:
+;   e8 f+8 g+8 b8 >c+4 | <b4 g+8 f+8 e4               (over E | C+m)
+; and from the vase to the shrine (B, C and D) the tune never FALLS by more
+; than one step of the scale - it may leap up, but every way down is a step,
+; as every way down the pagoda is a drop the vase survives. The one long
+; fall, the incense burner's six units, is a run of 16ths down two octaves,
+; every one of them a single step: the great fall, taken softly.
+;
+; Intro (2 bars): the garden gate. The wind chimes ring down the scale from E6
+;    (the burner's fall, heard first here), then the stepping stones on the
+;    harp - two level, three rising - and the bass's B into the climb.
+; A  (8 bars), the CLIMB, harp, bouncing: the motif, its answer, the motif a
+;    step higher, a turn on F+ B C+; the SPRING (an octave leap with rests
+;    round it), the LIFT (three slow quarters up), the BOOST HOP, and the
+;    CANNON (E5 B5 E6, and a clap roll in its rest). A clap on beat 3.
+; B  (8 bars), the VASE, music box, hushed, the drums down to a tapped hat:
+;    each phrase walks down a step at a time and waits; the BALANCE BEAM in
+;    tiptoeing 8ths, the PAPER SCREEN, then the INCENSE BURNER (the intro's
+;    two-octave fall) and the vase set down on a held E.
+; C  (8 bars), the WIND CHIMES, glockenspiel: a bar of a gust (eight 16ths
+;    and the hat rattling with it) and a bar to cross in its lull, three
+;    times, the last gust the highest; the music box clinks an echo in each gust's
+;    rest. Then up past the chimes, and down a step into the garden.
+; D  (8 bars), the KOI POND and the SHRINE, music box over the harp rippling
+;    in 8ths: the motif BACKWARDS (the five roofs from the top down, every
+;    one a step), a float on a held F+, the motif itself looking back up at
+;    the pagoda, the turn to the cup, a clap as the vase drops in, and B3 up
+;    to E4 - the first stepping stone again. That seam is the song's one
+;    fall of more than a step: the loop is a new ball at the gate.
+; Intro, A B C D for ever: the loop is 32 bars, 2,688 sub-ticks, 49.2 s; one
+; pass with the intro 52.3 s.
+;
+; IN TUNE (measured on the tool's model, not heard): only the bank's patches
+; KEEP.md section 16 measured true - harp, music box, glockenspiel, pedal; no
+; organ (Treasure Vault has the glock over the organ), no vibrato, no scoop.
+; THE SPEAKER: the lead is the tune; `spkbass` gives it the bass in every
+; rest of the lead, and every bass note written under a lead rest is E3 or
+; above. The only drum with a speaker blip is the CLAP (E5 then E4: the key's
+; own tonic) - no kick (D), snare (A) or tom - so even the blips are of the
+; five notes; the hat is the chip's alone.
 
 song pagoda "Porcelain Pagoda"
-groove 5
+groove 7
 unit 16
-rows 11
+rows 12
+measure 12
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead harp
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- the intro: the wind chimes, and the stepping stones -------------------------------
+lead LI1 = @glock v10 o6 l16 e c+ <b g+ f+ e c+ <b g+ f+ e8 |
+lead LI2 = v15 o4 e8 e8 f+8 g+8 b8 r8 |
+bass BI1 = o3 e2. |
+bass BI2 = o3 e2 b4 |
+chord CI = v6 o4 [e g+ b]2. |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- A: the climb, on the harp. Five notes up ---------------------------------------------
+lead LA1 = v15 o4 e8 f+8 g+8 b8 >c+4 |
+lead LA2 = v15 o4 b4 g+8 f+8 e4 |
+lead LA3 = v15 o4 f+8 g+8 b8 >c+8 e4 |
+lead LA4 = v15 o5 f+4 e8 c+8 <b8 r8 |
+lead LA5 = v15 o4 e8 r8 >e4. r8 |
+lead LA6 = v15 o4 g+4 b4 >c+4 |
+lead LA7 = v15 o5 e8 c+8 e8 f+8 g+8 r8 |
+lead LA8 = v15 o5 e8 b8 >e4 r4 |
+
+bass BE  = o2 e4 b4 >e4 |
+bass BCM = o2 c+4 g+4 >c+4 |
+bass BB  = o2 b4 >f+4 b4 |
+bass BF  = o2 f+4 >c+4 f+8 e8 |
+bass BSP = o3 e4 b4 g+8 b8 |
+bass BBH = o2 b4 >f+4 f+8 b8 |
+bass BCN = o3 e4 b4 e8 g+8 |
+
+chord HE  = v6 o4 [e g+ b]2. |
+chord HCM = v6 o4 [c+ e g+]2. |
+chord HB  = v6 o3 [b >f+ b]2. |
+chord HF  = v6 o4 [f+ b >c+]2. |
+
+drum DA  = h8 h8 h8 h8 c8 h8 |
+drum DSP = h8 c8 h8 h8 h8 h8 |
+drum DCN = h8 h8 h8 h8 c16 c16 c8 |
+
+; --- B: the vase, on the music box. Every way down is one step -----------------------------
+lead LB1 = @musicbox v13 o6 c+4. <b8 g+4 |
+lead LB2 = @musicbox v13 o5 f+4 r4 g+8 f+8 |
+lead LB3 = @musicbox v13 o5 e4. c+8 <b4 |
+lead LB4 = @musicbox v13 o4 g+2 r4 |
+lead LB5 = @musicbox v13 o4 b8 >c+8 <b8 g+8 b8 >c+8 |
+lead LB6 = @musicbox v13 o5 e4 r8 e8 f+4 |
+lead LB7 = @musicbox v13 o6 l16 e c+ <b g+ f+ e c+ <b g+ f+ e8 |
+lead LB8 = @musicbox v13 o4 e2 r4 |
+
+bass VCM = o2 c+2 g+4 |
+bass VF  = o3 f+2 c+4 |
+bass VE  = o2 e2 b4 |
+bass VC4 = o3 c+2 g+4 |
+bass VC6 = o3 c+4 g+2 |
+bass VB  = o2 b2 >e4 |
+bass VE8 = o3 e2 b4 |
+
+chord SE  = v5 o4 [e g+ b]2. |
+chord SCM = v5 o4 [c+ e g+]2. |
+chord SB  = v5 o3 [b >f+ b]2. |
+chord SF  = v5 o4 [f+ b >c+]2. |
+
+drum DB  = v6 r4 h4 h4 |
+
+; --- C: the wind chimes, on the glockenspiel. A gust, and its lull --------------------------
+lead LC1 = @glock v13 o5 l16 b >c+ e c+ <b g+ f+ e r4 |
+lead LC2 = @glock v13 o5 c+4 <b8 g+8 b4 |
+lead LC3 = @glock v13 o5 l16 f+ g+ b >c+ <b g+ f+ e r4 |
+lead LC4 = @glock v13 o5 c+4 <b8 >c+8 e4 |
+lead LC5 = @glock v13 o6 l16 c+ e f+ g+ f+ e c+ <b r4 |
+lead LC6 = @glock v13 o6 c+4 <b8 g+8 f+4 |
+lead LC7 = @glock v13 o5 e8 f+8 g+8 b8 >c+8 e8 |
+lead LC8 = @glock v13 o6 e4 c+4 r4 |
+
+bass WE  = o2 e4 b4 >e4 |
+bass WE8 = o3 e4 b4 e4 |
+
+chord EE  = @musicbox v7 o6 r2 l16 e c+ <b g+ |
+chord EB  = @musicbox v7 o6 r2 l16 c+ <b f+ e |
+chord EE5 = @musicbox v7 o6 r2 l16 g+ e c+ <b |
+chord MCM = @musicbox v6 o4 [c+ e g+]2. |
+chord MF  = @musicbox v6 o4 [f+ b >c+]2. |
+chord MB  = @musicbox v6 o3 [b >f+ b]2. |
+chord ME  = @musicbox v6 o4 [e g+ b]2. |
+
+drum DG  = l16 h h h h h h h h r4 |
+drum DL  = h4 h4 h4 |
+
+; --- D: the koi pond and the shrine. The motif backwards, then itself -----------------------
+lead LD1 = @musicbox v13 o6 c+4 <b8 g+8 f+8 e8 |
+lead LD2 = @musicbox v13 o5 f+4. e8 c+4 |
+lead LD3 = @musicbox v13 o5 g+4 f+8 e8 f+8 g+8 |
+lead LD4 = @musicbox v13 o5 f+2 r4 |
+lead LD5 = @musicbox v13 o5 e8 f+8 g+8 b8 >c+4 |
+lead LD6 = @musicbox v13 o6 e4 c+8 <b8 g+4 |
+lead LD7 = @musicbox v13 o5 f+4 g+8 b8 >c+8 <b8 |
+lead LD8 = @musicbox v13 o6 e4. r4 <<<b8 |
+
+bass PE  = o2 e2. |
+bass PCM = o2 c+2. |
+bass PF  = o2 f+2. |
+bass PB  = o3 b2. |
+bass PB2 = o2 b2. |
+bass PE8 = o3 e2. |
+
+chord RE  = v6 o4 e8 b8 g+8 >e8 <b8 g+8 |
+chord RCM = v6 o4 c+8 g+8 e8 >c+8 <g+8 e8 |
+chord RF  = v6 o4 f+8 >c+8 <b8 >f+8 c+8 <b8 |
+chord RB  = v6 o3 b8 >f+8 b8 >f+8 <b8 f+8 |
+
+drum DD  = v6 r4 h4 h4 |
+drum DCP = r4 r8 c8 r4 |
+
+order LI1 BI1 CI  -           ; 0: the garden gate - the chimes
+order LI2 BI2 -   -           ;    the stepping stones
+order LA1 BE  HE  DA          ; 2: A, the climb - the loop comes back here.  E
+order LA2 BCM HCM DA          ;    C+m
+order LA3 BB  HB  DA          ;    B (a bare fifth)
+order LA4 BF  HF  DA          ;    F+ B C+
+order LA5 BSP HE  DSP         ;    E: the spring
+order LA6 BCM HCM DA          ;    C+m: the lift
+order LA7 BBH HB  DA          ;    B: the boost hop
+order LA8 BCN HE  DCN         ;    E: the cannon
+order LB1 VCM SCM DB          ; 10: B, the vase.  C+m
+order LB2 VF  SF  DB          ;    F+ B C+
+order LB3 VE  SE  DB          ;    E
+order LB4 VC4 SCM DB          ;    C+m
+order LB5 VE  SE  DB          ;    E: the balance beam
+order LB6 VC6 SCM DB          ;    C+m: the paper screen
+order LB7 VB  SB  DB          ;    B: the incense burner
+order LB8 VE8 SE  -           ;    E: set down
+order LC1 WE  EE  DG          ; 18: C, the wind chimes.  E: a gust
+order LC2 BCM MCM DL          ;    C+m: its lull
+order LC3 BB  EB  DG          ;    B: a gust
+order LC4 BF  MF  DL          ;    F+ B C+
+order LC5 WE  EE5 DG          ;    E: the highest gust
+order LC6 BCM MCM DL          ;    C+m
+order LC7 BB  MB  DL          ;    B: up past the chimes
+order LC8 WE8 ME  DL          ;    E: down into the garden
+order LD1 PE  RE  DD          ; 26: D, the pond.  E
+order LD2 PCM RCM DD          ;    C+m
+order LD3 PF  RF  DD          ;    F+ B C+
+order LD4 PB  RB  DD          ;    B: the float
+order LD5 PE  RE  DD          ;    E: the motif, looking back
+order LD6 PCM RCM DD          ;    C+m
+order LD7 PB2 RB  DD          ;    B: the turn to the cup
+order LD8 PE8 RE  DCP         ;    E: the cup, and the first stone again
 loop 2
