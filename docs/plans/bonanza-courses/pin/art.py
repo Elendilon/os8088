@@ -53,8 +53,10 @@ def down(fn):
 # rectangle x -208 .. 208, y 8 * 27 - 8 * 14.5 = 100 down to the gallery's floor (7.5) at y 156 (the marquee that
 # stood on it went in the size pass: this sign is the head now).  The sign is a lit panel - "JACKPOT" in white
 # on a black plate in a white frame - centred over the cup (a = 0), high enough that the gallery's bumpers
-# (12, 16) and (16, 12) never stand in front of it.
-SIGN_Y = 104                                           # the plate's top line
+# (12, 16) and (16, 12) never stand in front of it and the cup's pin stays under it.
+SIGN_Y = 140    # the plate's top line: LOW on the face, so the window has it while the ball waits on the band for
+#                 the drop targets (at 104 the route demo had it whole for 0.6 s: MEASURED, `--camera`), and on
+#                 the picture's block rows (Y0 -36), so the plate is 14 blocks and not 21
 
 def jackpot(s):
     text = "JACKPOT"
@@ -227,8 +229,7 @@ def camera(B, c, logs):
         print("camera: %-12s %s" % (name, "; ".join(out)))
 
 
-BOXES = (("the backglass", 0, 120, 224, 96), ("the lock", 16 * (13 - 23), 8 * 36 - 52, 96, 64),
-         ("the lane", 16 * 10, 8 * 56 - 52, 64, 64), ("the ramp", -16 * 10, 8 * 52 - 44, 64, 64))
+BOXES = (("the backglass", 0, 150, 224, 96), ("the lock", 16 * (13 - 23), 8 * 36 - 52, 96, 64))
 
 
 if __name__ == "__main__":

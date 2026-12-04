@@ -152,7 +152,7 @@ cup 15 15
 prop bumper 12 16
 prop bumper 16 12
 # ART (docs/plans/bonanza-courses/pin/art.py draws the files and places them: pin/ART.md)
-art pin_jackpot.bba -24 104 world
+art pin_jackpot.bba -24 140 world
 art pin_lock.bba -175 238 world
 
 start 39 29
