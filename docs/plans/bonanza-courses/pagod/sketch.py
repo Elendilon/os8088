@@ -20,6 +20,11 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                 # noqa: E402
+try:                                       # the art step's file (pagod/art.py): its decals, when there
+    sys.path.insert(0, HERE)
+    import art as ART                      # noqa: E402
+except ImportError:
+    ART = None
 
 p = Proto("PAGOD", "Porcelain Pagoda", "HARD",
           "Climb the five roofs as rubber; carry the vase down the other side as glass - no fall of 3 units, ever.",
@@ -150,7 +155,28 @@ p.surface("sand", X(1), Y(4), X(4), Y(7), (235, 215, 140))        # the cannon's
 
 # =========================================== 3. THE TOP ======================================================
 PY = 4                              # the pad's row: the one gap in the terrace's east rail
-p.clock(X(5), Y(0), Z5, "finial")
+# the clocks: the PICK is the INCENSE CLOCK, a porcelain censer whose stick burns down the course (pagod/CLOCKS.md;
+# its frames are drawn, priced and checked in pagod/clocks/frames.py).  A clock frame is code in tools/bbcourse.py,
+# which an art step may not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool
+# support"); until then the course ships the tool's crystal.  `--joss` forces the names (a file that compiles only
+# once they are in).  No clock moved for the art.  File order: finial, tower, roof 2's eave, gate - the route meets
+# them gate (0), eave (1), finial (2), tower (3).
+CLOCK_FRAMES = ("joss2", "joss3", "joss1", "joss0")
+
+
+def _frames():
+    if "--joss" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+p.clock(X(5), Y(0), Z5, "finial", frame=_FR[0])
 p.pad("glass", X(S5 - 1), Y(PY))
 p.guard(X(S5 - 1), Y(0), X(S5), Y(PY), sides=["+x"])
 # (no rail on row PY + 1: it hid 26% of the pad's mark; row PY + 2 is the horn)
@@ -176,7 +202,7 @@ p.membrane(X(MX), Y(-6), X(MX + 6), Y(-5))
 TX = MX + 6
 p.floor("P", X(TX), Y(-7), X(TX + 3), Y(-4), ZP, "the BURNER's TOWER, 3 x 3")
 p.flag(X(TX), Y(-6), ball="glass", name="flag 3 (glass)")
-p.clock(X(TX + 2), Y(-7), ZP, "tower")
+p.clock(X(TX + 2), Y(-7), ZP, "tower", frame=_FR[1])
 # d. THE INCENSE BURNER: the great fall, 6 units, down a column of rising air
 p.floor("C", X(TX - 1), Y(-3), X(TX + 4), Y(2), ZC, "the BURNER's court, an octagon 5 across")
 p.octa(X(TX - 1), Y(-3), X(TX + 4), Y(2))
@@ -215,8 +241,12 @@ p.exit("EXIT: the garden shrine")
 # the clocks (G9 - G12, finish rule): one on roof 2's right eave in view of the whole climb, one in the garden in
 # front of the shrine for the start and the cup - each over 200 lines from the next up the screen, so no CGA
 # window holds two (G10)
-p.clock(X(S2 - 1), Y(S3 - 2), Z2, "roof 2's eave", own_tile=True)
-p.clock(X(YA + 7), Y(YB + 2), ZG, "gate and shrine", own_tile=True)
+p.clock(X(S2 - 1), Y(S3 - 2), Z2, "roof 2's eave", own_tile=True, frame=_FR[2])
+p.clock(X(YA + 7), Y(YB + 2), ZG, "gate and shrine", own_tile=True, frame=_FR[3])
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/pagod/art.py draws the files and places them: pagod/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 # =========================================== the sheet ========================================================
 bx, px = X(BX + 0.5), X(S1 + 0.9)
