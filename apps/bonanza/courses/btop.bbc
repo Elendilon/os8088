@@ -42,6 +42,7 @@ floor rect  30  17  32  19  flat 4   # trampoline 1
 floor rect  30  15  32  17  flat 4.75   # trampoline 2
 floor rect  30  13  32  15  flat 5.5   # trampoline 3
 floor rect  30  11  32  13  flat 6.25   # trampoline 4
+guard rect  30  11  32  19 side -x +x
 floor rect  22   6  32  11  flat 7   # the trampolines' top stage, 10 x 5
 guard rect  22   6  32   7 side -y
 guard rect  31   6  32  11 side +x
@@ -67,34 +68,33 @@ guard rect   9   8  11   9 side +y
 guard rect  12   8  15   9 side +y
 guard rect  16   8  17   9 side +y
 floor rect   8   9   9  19  flat 7   # the HIGH WIRE, 1 wide, 10 long
-floor rect   8  19   9  21  ramp y 19 21 7 6   # the high wire's way down
-floor rect  11   9  12  11  ramp y 9 11 7 6   # down onto the low wire, half a unit a tile
-floor rect  11  11  12  13  flat 6   # the LOW WIRE, span 1
-floor rect  11  14  12  17  flat 6.75   # span 2
-floor rect  11  18  12  21  flat 7.5   # span 3: then a drop to the far platform
+floor rect   8  19   9  21  ramp y 19 21 7 6   # the high wire's way down: then a unit's step
+floor rect  11   9  12  13  flat 7   # the LOW WIRE, span 1: level with the platform
+floor rect  11  14  12  17  flat 7.75   # span 2
+floor rect  11  18  12  21  flat 8.5   # span 3: then the drop to the far platform
 floor rect  15   9  16  10  ramp y 9 10 7 6   # down to the net: one tile, the glass pad's
 floor rect  14  10  17  21  flat 6   # the NET: a membrane, 3 x 11
-floor rect   8  21  17  23  flat 6   # the FAR PLATFORM
+floor rect   8  21  17  23  flat 5   # the FAR PLATFORM
 guard rect   8  21   9  23 side -x
 guard rect   8  22  16  23 side +y
 guard rect  16  21  17  23 side +x
 guard rect   9  21  11  22 side -y
 guard rect  12  21  14  22 side -y
-floor rect  16  23  17  35  flat 6   # the ring of fire: one lane, 12 long
+floor rect  16  23  17  35  flat 5   # the ring of fire: one lane, 12 long
 guard rect  16  23  17  26 side -x +x
 guard rect  16  27  17  29 side -x +x
 guard rect  16  30  17  32 side -x +x
 guard rect  16  33  17  35 side -x +x
-floor rect  15  35  18  38  flat 6   # the hoops' landing
+floor rect  15  35  18  38  flat 5   # the hoops' landing
 guard rect  15  35  18  38 side -x +y
 guard rect  15  35  16  36 side -y
 guard rect  17  35  18  36 side -y +x
 guard rect  17  37  18  38 side +x
-floor rect  18  36  20  37  flat 6   # the way to the carousel
+floor rect  18  36  20  37  flat 5   # the way to the carousel
 guard rect  18  36  20  37 side -y +y
-floor rect  20  35  21  38  flat 6   # C
-floor rect  21  35  24  38  flat 6   # the CAROUSEL, 3 x 3
-floor rect  24  35  32  38  flat 6   # the ringside
+floor rect  20  35  21  38  flat 5   # C
+floor rect  21  35  24  38  flat 5   # the CAROUSEL, 3 x 3
+floor rect  24  35  32  38  flat 5   # the ringside
 guard rect  20  35  21  36 side -x
 guard rect  20  37  21  38 side -x
 guard rect  24  37  32  38 side +y
@@ -103,10 +103,10 @@ floor rect  23  24  30  31  flat 8   # the CENTRE RING, 7 x 7: a drum
 hole  half up tile 23 24          # a diagonal corner
 hole  half left tile 23 30          # a diagonal corner
 hole  half down tile 29 30          # a diagonal corner
-floor rect  26  33  27  35  flat 6   # the springboard
+floor rect  26  33  27  35  flat 5   # the springboard
 guard rect  26  33  27  35 side -x +x
-floor rect  31  31  32  35  ramp y 31 35 8 6   # the helter-skelter, up beside the drum
-floor rect  31  27  32  31  flat 8   # the balcony at its top
+floor rect  31  29  32  35  ramp y 29 35 8 5   # the helter-skelter, up beside the drum
+floor rect  31  27  32  29  flat 8   # the balcony at its top
 floor rect  30  27  31  28  flat 8   # the plank into the ring, between the bumpers to the cup
 guard rect  31  27  32  35 side +x
 guard rect  31  28  32  35 side -x
@@ -153,7 +153,6 @@ seesaw 18 7 22 8 along x pivot 8 rest +
 pad steel 8 8
 pad glass 15 8
 prop blower 8 9 face -x region 8 9 8 18 strength 10 flag
-prop blower 11 11 face -x region 11 11 11 20 strength 4 flag
 prop hourglass 11 16
 prop membrane 14 10 17 21
 pad rubber 16 23
@@ -183,11 +182,10 @@ checkpoint 17 36 ball rubber   # flag 3: the carousel
 checkpoint 25 36 ball rubber   # flag 4: the ringside
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 34 32   # marquee
+clock 38 32   # marquee
 clock 16 4   # high platform
-clock 15 37   # hoops
-floor tile 32 26  flat 10   # the ring clock's tile
-clock 32 26   # ring
+floor tile 22 27  flat 10   # the ring clock's tile
+clock 22 27   # ring
 
 # the autopilot's route
 way 36 31

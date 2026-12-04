@@ -38,6 +38,7 @@ origin %d
 ball rubber
 uses archway pickups seesaw spike spring tube turntable wind
 palette 2 ground 1
+masks banded              # over 256 occluder masks in one table: a table a band (SPEC.md 141.58.62, BTOP.md section 10)
 music bigtop              # its own song (BTOP.md section 16)
 medals 60 75
 limit 99
@@ -57,7 +58,8 @@ for s, c in (("M", (225, 90, 90)), ("L", (205, 150, 95)), ("P", (250, 130, 200))
 ZM, ZN = 2, 4          # the marquee and the cannon's lane; the safety net
 ZT = 7                 # the trampolines' top stage, the teeterboard, the HIGH PLATFORM and the HIGH WIRE
 ZL = 6                 # the low wire, the net, the far platform and the ring of fire
-ZB = 6                 # the carousel and the ringside: level with the ring of fire's landing
+ZF = int(os.environ.get("BTOP_ZF", 5))   # the far platform, the ring of fire, the carousel and the ringside
+ZB = ZF
 ZD = 8                 # the centre ring: a drum
 SPRING = int(os.environ.get('BTOP_SPRING', 576))
 WIND = 10              # the high wire's crosswind (BTOP.md section 3)
@@ -97,6 +99,7 @@ for i, (x, y) in enumerate(MATS):
     for cx in (x, x + 1):
         for cy in (y, y + 1):
             p.spring(cx, cy, SPRING)
+p.guard(30, 11, 32, 19, sides=["-x", "+x"])      # the chain's rails: a bounce that drifts is turned back
 p.floor("T", 22, 6, 32, 11, ZT, "the trampolines' top stage, 10 x 5")
 p.float(22, 6, 32, 11, thick=2)
 p.guard(22, 6, 32, 7, sides=["-y"])
@@ -124,17 +127,18 @@ p.pad("glass", 15, 8)
 p.floor("E", 8, 9, 9, 19, ZT, "the HIGH WIRE, 1 wide, 10 long")
 p.float(8, 9, 9, 19, thick=0.5)
 p.blower(8, 9, "-x", (8, 9, 8, 18), WIND, flag=True)
-p.ramp("E", "y", 8, 19, 9, 21, ZT, ZL, "the high wire's way down")
+p.ramp("E", "y", 8, 19, 9, 21, ZT, ZL, "the high wire's way down: then a unit's step")
 p.float(8, 19, 9, 21, thick=0.5)
-# the LOW WIRE: a BREEZE across it (glass, twice as light as rubber, is blown off by a wind rubber leans into), and
-# broken twice - one-tile breaks, each span a unit up: rubber's Hop climbs it, steel's and glass's do not
-BREEZE = int(os.environ.get("BTOP_BREEZE", 4))
+# the LOW WIRE: straight off the platform, broken twice - one-tile breaks, each span 3/4 unit up: rubber's Hop and
+# "and again" climb it, steel's Hop does not - and then a DROP of 3.5 units to the far platform, which glass does
+# not survive
+BREEZE = int(os.environ.get("BTOP_BREEZE", 0))
 RISE = float(os.environ.get("BTOP_RISE", 0.75))
-p.ramp("O", "y", 11, 9, 12, 11, ZT, ZL, "down onto the low wire, half a unit a tile")
-p.floor("O", 11, 11, 12, 13, ZL, "the LOW WIRE, span 1")
-p.floor("O", 11, 14, 12, 17, ZL + RISE, "span 2")
-p.floor("O", 11, 18, 12, 21, ZL + 2 * RISE, "span 3: then a drop to the far platform")
-p.blower(11, 11, "-x", (11, 11, 11, 20), BREEZE, flag=True)
+p.floor("O", 11, 9, 12, 13, ZT, "the LOW WIRE, span 1: level with the platform")
+p.floor("O", 11, 14, 12, 17, ZT + RISE, "span 2")
+p.floor("O", 11, 18, 12, 21, ZT + 2 * RISE, "span 3: then the drop to the far platform")
+if BREEZE:
+    p.blower(11, 11, "-x", (11, 11, 11, 20), BREEZE, flag=True)
 p.float(11, 9, 12, 21, thick=0.5)
 p.pickup("hourglass", 11, 16)
 # the NET: a membrane, a floor for glass alone
@@ -143,14 +147,14 @@ p.floor("Y", 14, 10, 17, 21, ZL, "the NET: a membrane, 3 x 11")
 p.membrane(14, 10, 17, 21)
 p.float(14, 9, 17, 21, thick=0.5)
 # the far platform, and the one lane off it
-p.floor("F", 8, 21, 17, 23, ZL, "the FAR PLATFORM")
+p.floor("F", 8, 21, 17, 23, ZF, "the FAR PLATFORM")
 p.guard(8, 21, 9, 23, sides=["-x"])
 p.guard(8, 22, 16, 23, sides=["+y"])
 p.guard(16, 21, 17, 23, sides=["+x"])
 for x0, x1 in ((9, 11), (12, 14)):
     p.guard(x0, 21, x1, 22, sides=["-y"])
 # 6. THE RING OF FIRE: three low hoops in a row, a pop-up spike after each -------------------------------------
-p.floor("R", 16, 23, 17, 35, ZL, "the ring of fire: one lane, 12 long")
+p.floor("R", 16, 23, 17, 35, ZF, "the ring of fire: one lane, 12 long")
 p.float(16, 23, 17, 35, thick=1)
 p.pad("rubber", 16, 23)
 p.flag(16, 24, name="flag 2: the ring of fire")
@@ -160,7 +164,7 @@ for y in HOOPS:
 p.popspikes([(16, y + 1) for y in HOOPS], 128, 64, seed=0, step=96)   # a GREEN WAVE: each row drops 32 steps after the last, the pair's pace
 for y0, y1 in ((23, 26), (27, 29), (30, 32), (33, 35)):
     p.guard(16, y0, 17, y1, sides=["-x", "+x"])
-p.floor("F", 15, 35, 18, 38, ZL, "the hoops' landing")
+p.floor("F", 15, 35, 18, 38, ZF, "the hoops' landing")
 p.guard(15, 35, 18, 38, sides=["-x", "+y"])
 p.guard(15, 35, 16, 36, sides=["-y"])
 p.guard(17, 35, 18, 36, sides=["-y", "+x"])
@@ -192,8 +196,9 @@ for x, y in ((25, 26), (27, 26), (25, 28), (27, 28)):
 p.floor("D", 26, 33, 27, 35, ZB, "the springboard")
 p.guard(26, 33, 27, 35, sides=["-x", "+x"])
 p.spring(26, 33, 640)
-p.ramp("K", "y", 31, 31, 32, 35, ZD, ZB, "the helter-skelter, up beside the drum")
-p.floor("K", 31, 27, 32, 31, ZD, "the balcony at its top")
+HY = 35 - 2 * (ZD - ZB)                 # the helter-skelter rises half a unit a tile
+p.ramp("K", "y", 31, HY, 32, 35, ZD, ZB, "the helter-skelter, up beside the drum")
+p.floor("K", 31, 27, 32, HY, ZD, "the balcony at its top")
 p.floor("K", 30, 27, 31, 28, ZD, "the plank into the ring, between the bumpers to the cup")
 p.float(31, 27, 32, 35, thick=1)
 p.float(30, 27, 31, 28, thick=1)
@@ -207,10 +212,10 @@ p.guard(29, 28, 30, 31, sides=["+x"])
 p.guard(23, 30, 26, 31, sides=["+y"])
 p.guard(27, 30, 30, 31, sides=["+y"])
 
-p.clock(34, 32, ZM, "marquee")
+p.clock(38, 32, ZM, "marquee")
 p.clock(16, 4, ZT, "high platform")
-p.clock(15, 37, ZL, "hoops")
-p.clock(32, 26, ZD + 2, "ring", own_tile=True)
+# (no clock at the hoops: one there shares a screen with the ring's, G10)
+p.clock(22, 27, ZD + 2, "ring", own_tile=True)
 
 p.route = [(36.5, 31.5), (36.5, 29.5), (36.5, 28.5), (35.5, 18.5), (33.5, 18.5),
            (31.5, 18.5), (31.5, 14), (31.5, 9.5), (28, 8.5), (24.5, 7.5), (22.5, 7.5),
@@ -219,8 +224,8 @@ p.route = [(36.5, 31.5), (36.5, 29.5), (36.5, 28.5), (35.5, 18.5), (33.5, 18.5),
            (24.5, 36.5), (25.5, 36.5), (31.5, 36.5), (31.5, 34), (31.5, 29.5), (31.5, 27.5), (30.5, 27.5), (29.5, 27.5), (26.5, 27.5)]
 p.arcs |= {("main", 3), ("main", 6), ("main", 7)}
 p.branches["STEEL"] = [(16.5, 7.5), (9.5, 7.5), (8.5, 8.5), (8.5, 14), (8.5, 21.5), (12.5, 22.5), (16.5, 22.5)]
-p.branches["LOW"] = [(16.5, 7.5), (11.5, 7.5), (11.5, 8.5), (11.5, 11.5), (11.5, 16.5), (11.5, 20.5), (11.5, 21.5),
-                     (16.5, 22.5)]
+p.branches["LOW"] = [(16.5, 7.5), (11.5, 7.5), (11.5, 8.5), (11.75, 11.5), (11.75, 16.5), (11.75, 20.5), (11.5, 21.5),
+                     (16.5, 22.5)]           # (upwind of the middle: the breeze blows -x)
 p.branches["LEAP"] = [(25.5, 36.5), (26.5, 35.5), (26.5, 33.5), (26.5, 29.5), (26.5, 27.5)]
 
 if __name__ == "__main__":
