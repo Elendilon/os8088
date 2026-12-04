@@ -3,7 +3,9 @@
 Physics; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: lesson slalom spines gaps surf scales claws wing leftwing breath jaws start held soft exits
+        sections: lesson slalom spines gaps surf scales claws wing breath jaws start held soft exits
+    python3 measure.py [COURSE.bbc] --dither LOG ...
+        the dither map (SPEC.md 141.17.6.5 item 4) on these runs alone, both cards
     python3 measure.py [COURSE.bbc] --scale DIR
         DIR/BZDSPINE-SCALE.BIN: the SCALE branch's run (steel's low road) as a demo log, for
         `bbcourse.py --guide --log`
@@ -134,30 +136,25 @@ class Course:
 # ---- the tail ------------------------------------------------------------------------------------------------
 def m_lesson(L):
     c = L.c
-    print("THE LESSON (leg D: the spine row y %d down the middle, a lane either side; period 256, up 96)" % S.LESSON_Y)
-    for lane in (S.LESSON_Y - 1, S.LESSON_Y, S.LESSON_Y + 1):
+    X = S.LESSON_X
+    print("THE LESSON (the tail's last leg: the spine column x %d up the middle, a lane either side; period 256, up 96, "
+          "a tile every 32 steps)" % X)
+    for lane in (X - 1, X, X + 1):
         def f(c, d, lane=lane):
-            p = ball(c, 28, lane, n=d)
-            r, _i = run(p, PX, 400, stop=lambda p: cell(p)[0] >= 35 and not p.air)
+            p = ball(c, lane, S.LESSON_Y, n=d)
+            r, _i = run(p, MY, 400, stop=lambda p: cell(p)[1] <= S.LESSON_Y - 1 and not p.air)
             return r == "stop"
         _ok, txt = phases(c, 256, f, 4)
-        print("   from rest on (28, %d), the pair +x to x 35: %s" % (lane, txt))
+        print("   from rest on (%d, %d), the pair -y to y %d: %s" % (lane, S.LESSON_Y, S.LESSON_Y - 1, txt))
 
 
 def m_slalom(L):
     c = L.c
-    print("THE SLALOM (leg C, x 36 - 38: the spine column x 37, a tail plate shutting each lane in turn)")
-    for x0, y0, x1 in ((38, 49, 36), (38, 49, 38)):
-        def f(c, d, x0=x0, y0=y0, x1=x1):
-            p = ball(c, x0, y0, n=d)
-            r, _i = run(p, lambda p, s: MY | (K_L if cell(p)[1] < 47 and fx(p) > x1 + .5 else
-                                              K_R if cell(p)[1] < 47 and fx(p) < x1 + .5 else 0), 600,
-                        stop=lambda p: cell(p)[1] <= 42 and not p.air)
-            return r == "stop"
-    # the route's line, as the autopilot takes it: the tool's own leg search is the honest test (exits)
-    for start, key, stop, what in (((38, 46), MY, lambda p: cell(p)[1] <= 42 and not p.air, "(38, 46) -y to y 42: the right lane, after the plate"),
-                                   ((36, 46), MY, lambda p: cell(p)[1] <= 42 and not p.air, "(36, 46) -y to y 42: the left lane (the plate at y 44)"),
-                                   ((38, 45), MX, lambda p: cell(p)[0] <= 36 and not p.air, "(38, 45) -x across the spine row")):
+    X, Y = S.LESSON_X, S.LESSON_Y - 1
+    print("THE CROSSING (the tail plate at (%d, %d) shuts the right lane: the column x %d is crossed once)" % (X + 1, Y - 1, X))
+    for start, key, stop, what in (((X + 1, Y), MY, lambda p: cell(p)[1] <= Y - 2 and not p.air, "(%d, %d) -y: the right lane, into the plate" % (X + 1, Y)),
+                                   ((X + 1, Y), MX, lambda p: cell(p)[0] <= X - 1 and not p.air, "(%d, %d) -x across the spine column" % (X + 1, Y)),
+                                   ((X - 1, Y), MY, lambda p: cell(p)[1] <= Y - 3 and not p.air, "(%d, %d) -y up the left lane" % (X - 1, Y))):
         def f(c, d, start=start, key=key, stop=stop):
             p = ball(c, *start, n=d)
             r, _i = run(p, key, 400, stop=stop)
@@ -169,7 +166,7 @@ def m_slalom(L):
 # ---- the back ------------------------------------------------------------------------------------------------
 def m_spines(L):
     c = L.c
-    print("THE BACK'S SPINES, one at a time (rubber at rest on a vertebra's head-end... no: its HIP-end bare tile "
+    print("THE BACK'S SPINES, one at a time (rubber at rest on a vertebra's HIP-end bare tile "
           "(vx + 2, %d), the pair -x until it is on the far bare tile (vx, %d); period %d, up %d)" % (
               S.BACK_Y, S.BACK_Y, S.BACK_PER, S.BACK_ON))
     for i, vx in enumerate(S.VX):
@@ -200,15 +197,25 @@ def m_gaps(L):
                 res[name] = "%d of 60 (%s)" % (len(ok), spans(ok, 999)) if ok else "none"
             p = ball(c, vx, S.BACK_Y, n=S.BACK_PER // 2, mat=mat)
             r, _i = run(p, MX, 160, stop=lambda p: fx(p) < land + 1 and not p.air)
-            # a running start: from two tiles back
-            run_ok = []
-            for k in range(0, 80):
-                p = ball(c, vx + 2, S.BACK_Y, n=S.BACK_PER // 2 + 32, mat=mat)
-                r2, _i = run(p, lambda p, s, k=k: MX | (H if s >= k else 0), 200, stop=lambda p: fx(p) < land + 1 and not p.air)
-                run_ok += [k] if r2 == "stop" else []
-            print("   %s, the gap at x %d: rolled %s; tap %s; held %s; from (vx + 2) running, held from k: %s" % (
+            # a running start: from rest on the hip-end bare tile (vx + 2) as its spine sinks, the pair -x held, a
+            # Hop tapped as the ball passes vx + t: the window is the press steps that land
+            presses = []
+            for t100 in range(100, -10, -2):
+                p = ball(c, vx + 2, S.BACK_Y, n=(S.BACK_ON - S.back_seed(vx + 1)) % S.BACK_PER, mat=mat)
+                st = {"at": None}
+
+                def k(p, s, t=t100 / 100.0, st=st):
+                    if st["at"] is None and fx(p) < vx + t:
+                        st["at"] = s
+                        return MX | H
+                    return MX
+                r2, _i = run(p, k, 200, stop=lambda p: fx(p) < land + 1 and not p.air)
+                if r2 == "stop" and st["at"] is not None:
+                    presses.append((st["at"], t100))
+            run_ok = sorted({a for a, _t in presses})
+            print("   %s, the gap at x %d: rolled %s; tap %s; held %s; running from (vx + 2), a tap: %s" % (
                 MATN[mat], vx - 1, "ACROSS" if r == "stop" else r, res["tap"], res["held"],
-                "%d of 80" % len(run_ok) if run_ok else "none"))
+                "pressed on steps %s (%d ms), as the ball passed vx + %.2f .. %.2f" % (spans(run_ok, 999), (run_ok[-1] - run_ok[0] + 1) * MS, max(t for _a, t in presses) / 100.0, min(t for _a, t in presses) / 100.0) if run_ok else "none"))
 
 
 def surf_policy(lo=0.2, hi=0.7, hold=10):
@@ -292,7 +299,7 @@ def m_claws(L):
 
 # ---- the wings and the neck -----------------------------------------------------------------------------------
 def wing_rider(p, s, st):
-    """onto the root at (16, 24) from the torso, up to its back row (16, 23), then -x against the shoulder's
+    """onto the root (WING_ROOT) from the torso, up to its back row, then -x against the shoulder's
     face until the plate lifts the ball to it"""
     x, y = fx(p), p.gy / 4096.0
     if st.get("ph", 0) == 0:
@@ -330,24 +337,13 @@ def m_wing(L):
         print("   from phase %d: on the shoulder after %.1f s" % (ok[0], i / SEC))
 
 
-def m_leftwing(L):
-    c = L.c
-    print("THE LEFT WING (a weight see-saw to the hourglass perch and back)")
-    p = ball(c, 12, 24)
-    r, i = run(p, MX, 600, stop=lambda p: cell(p)[0] <= 5 and not p.air)
-    print("   from rest on (12, 24), the pair -x: %s at %s after %.1f s" % ("on the perch" if r == "stop" else r, cell(p), i / SEC))
-    if r == "stop":
-        r, i = run(p, PX, 600, stop=lambda p: cell(p)[0] >= 12 and not p.air)
-        print("   and back, the pair +x: %s at %s after %.1f s" % ("home" if r == "stop" else r, cell(p), i / SEC))
-
-
 def m_breath(L):
     c = L.c
-    print("THE BREATH (two gusting blowers down the neck, x 13 - 14: blowing %d steps in 128, a lull of %d): "
-          "rubber, the pair -y held from rest at phase d" % (S.GUST[0], S.GUST[1]))
+    print("THE BREATH (two gusting blowers down the neck, x %d - %d: blowing %d steps in 128, a lull of %d): "
+          "rubber, the pair -y held from rest at phase d" % (S.FLAG1[0] - 1, S.FLAG1[0], S.GUST[0], S.GUST[1]))
     for start, ystop, what in ((S.FLAG1, S.FLAG1[1] - 3, "flag 1 -> landing A (ramp 1)"),
-                               ((14, 17), 14, "landing A -> landing B (ramp 2)"),
-                               ((13, 13), S.SNOUT_Y1 - 1, "landing B -> the snout (ramp 3)"),
+                               (S.LANDINGS[0], S.LANDINGS[1][1] + 1, "landing A -> landing B (ramp 2)"),
+                               (S.LANDINGS[1], S.SNOUT_Y1 - 1, "landing B -> the snout (ramp 3)"),
                                (S.FLAG1, S.SNOUT_Y1 - 1, "flag 1 -> the snout, no stop")):
         def f(c, d, start=start, ystop=ystop):
             p = ball(c, *start, n=d)
@@ -355,6 +351,22 @@ def m_breath(L):
             return r == "stop"
         _ok, txt = phases(c, 128, f, 2)
         print("   %s: %s" % (what, txt))
+    lane = S.LANDINGS[1][0]
+    for a, ystop, what in ((S.ALCOVES[0], S.SNOUT_Y1 - 1, "the alcove -> the snout"),):
+        def f(c, d, a=a, ystop=ystop):
+            p = ball(c, *a, n=d)
+            st = {"ph": 0}
+
+            def pol(p, s):
+                if st["ph"] == 0:
+                    if abs(fx(p) - (lane + 0.5)) > 0.3:
+                        return MX if fx(p) > lane + 0.5 else PX
+                    st["ph"] = 1
+                return MY
+            r, _i = run(p, pol, 600, stop=lambda p: cell(p)[1] <= ystop and not p.air)
+            return r == "stop"
+        _ok, txt = phases(c, 128, f, 2)
+        print("   %s (out to the lane x %d, then -y): %s" % (what, lane, txt))
     for a in S.ALCOVES:
         held = 0
         for d in range(0, 128, 8):
@@ -362,7 +374,7 @@ def m_breath(L):
             r, _i = run(p, 0, 300)
             held += r == "end" and cell(p) == a
         print("   at rest in the alcove %s, 5.5 s from 16 phases: still there on %d" % (a, held))
-    for a in ((14, 17), (13, 13)):
+    for a in S.LANDINGS:
         held = 0
         for d in range(0, 128, 8):
             p = ball(c, *a, n=d)
@@ -519,9 +531,22 @@ def branch_log(path, out, br="SCALE"):
                                                                          p.exit, p.nfall, p.nhop, p.nckpt))
 
 
+def camdither(path, logs):
+    """THE DITHER MAP on this course's own runs (the whole-list --camcheck is the lead's): each log, both cards,
+    the guide's taps -> the samples and how many reverse"""
+    c = B.compile_course(path)
+    for fn in logs:
+        log = open(fn, "rb").read()
+        for herc in (False, True):
+            out = B.cam_dither(c, herc, log=log)
+            print("%s, %s: %s" % (os.path.basename(fn), "Hercules" if herc else "CGA", "; ".join(
+                "tap %d: %d samples, %d reverse" % (t, len(v), sum(1 for q in v if q[2] > q[3]))
+                for t, v in sorted(out.items()))))
+
+
 SECTIONS = collections.OrderedDict((
     ("lesson", m_lesson), ("slalom", m_slalom), ("spines", m_spines), ("gaps", m_gaps), ("surf", m_surf),
-    ("scales", m_scales), ("claws", m_claws), ("wing", m_wing), ("leftwing", m_leftwing), ("breath", m_breath),
+    ("scales", m_scales), ("claws", m_claws), ("wing", m_wing), ("breath", m_breath),
     ("jaws", m_jaws), ("start", m_start), ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
 
 
@@ -532,6 +557,9 @@ def main():
         if a == "--only":
             only = sys.argv[i + 1].split(",")
             args = [x for x in args if x != sys.argv[i + 1]]
+        elif a == "--dither":
+            return camdither(args[0] if args and args[0].endswith(".bbc") else COURSE,
+                             [x for x in args if not x.endswith(".bbc")])
         elif a == "--scale":
             args = [x for x in args if x != sys.argv[i + 1]]
             return branch_log(args[0] if args else COURSE, sys.argv[i + 1])
