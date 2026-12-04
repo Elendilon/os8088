@@ -19,7 +19,7 @@ target 90
 floor rect  12  30  18  32  flat 2   # the STATION's two tracks
 floor rect  13  29  18  30  flat 2   # its platform
 wall  rect  15  28  18  29  flat 5.5   # the station house
-guard rect  12  31  18  32 side +y
+wall  rect  12  32  18  33  flat 2.5   # the station's front KERB (a guard rail hid the tracks: RAIL.md 11)
 guard rect  17  29  18  32 side +x
 guard rect  13  29  15  30 side -y
 floor rect  10  29  12  31  flat 2   # the west curve: a 45-degree corner, as every curve of the oval
@@ -72,7 +72,7 @@ floor rect  28  25  33  27  flat 4   # the run-up
 guard rect  28  25  32  26 side -y
 wall  rect  28  27  36  28  flat 4.5   # the run-up's outer kerb, round the corner (as the express's)
 floor rect  24  25  28  27  ramp x 24 28 8 4   # THE INCLINE: 1 a tile, four tiles
-guard rect  24  25  28  27 side -y +y
+guard rect  24  25  28  27 side -y
 floor rect  22  24  24  27  flat 8   # the landing
 guard rect  22  25  23  27 side -x
 guard rect  22  26  24  27 side +y
@@ -84,7 +84,7 @@ floor rect  15  24  18  25  flat 8   # the engine shed's road
 wall  rect  17  22  19  23  flat 11   # the ROUNDHOUSE: brick sheds behind the table's far corner
 wall  rect  16  23  18  24  flat 11
 floor rect  19  15  20  23  flat 8   # the Mountain line's girder bridge
-guard rect  19  15  20  23 side -x +x
+guard rect  19  15  20  23 side -x
 floor rect  19  13  20  14  flat 8   # over the tunnel: the notch
 floor rect  19  12  21  13  flat 8   # the foot
 floor rect  19   9  21  12  ramp y 9 12 9.5 8   # the rack, first pitch: 1/2 a tile
@@ -98,25 +98,13 @@ floor rect  11   7  16   9  flat 11   # the SUMMIT HALT
 guard rect  11   8  16   9 side +y
 guard rect  11   7  12   9 side -x
 guard rect  11   7  16   8 side -y
-wall  rect  10   3  11   4  flat 13   # the peaks
-wall  rect  11   3  12   4  flat 14.5
-wall  rect  12   3  13   4  flat 13.5
-wall  rect  13   3  14   4  flat 15
-wall  rect  14   3  15   4  flat 16.5
-wall  rect  15   3  16   4  flat 18
-wall  rect  16   3  17   4  flat 17
-wall  rect  17   3  18   4  flat 15
-wall  rect  14   4  15   6  flat 14
-wall  rect  15   4  16   6  flat 16
-wall  rect  16   4  17   6  flat 15
-wall  rect  17   4  18   6  flat 13
 wall  rect  19   4  21   6  flat 12   # the east crag
 wall  rect  20   3  21   4  flat 13.5
 floor rect  19  26  20  27  flat 8   # the Coast line's road
 floor rect  19  27  20  30  ramp y 27 30 8 6.5   # down to the sea wall
-guard rect  19  26  20  30 side -x +x
+guard rect  19  26  20  30 side -x
 floor rect  19  30  32  32  flat 6.5   # the SEA WALL
-guard rect  19  31  32  32 side +y
+wall  rect  19  32  32  33  flat 7   # the sea wall's front KERB
 guard rect  19  30  20  32 side -x
 floor rect  32  31  37  32  flat 6.5   # the VIADUCT, one tile wide
 floor rect  37  29  40  32  flat 6.5   # the PIER
@@ -173,10 +161,9 @@ prop popspikes 27 31 period 128 on 48 seed 47
 prop popspikes 29 30 period 128 on 48 seed 20
 prop popspikes 29 31 period 128 on 48 seed 20
 # the cells no ball is in (RAIL.md section 10): the void no fall reaches
-noocclude rect 9 2 12 3
-noocclude rect 17 2 18 3
-noocclude rect 9 3 10 4
-noocclude rect 9 4 14 6
+noocclude rect 17 2 18 5
+noocclude rect 11 4 16 5
+noocclude rect 9 5 18 6
 noocclude rect 9 6 22 7
 noocclude rect 9 7 11 9
 noocclude rect 21 7 22 9
@@ -196,10 +183,7 @@ noocclude rect 36 24 38 26
 noocclude rect 36 26 40 27
 noocclude rect 39 27 40 28
 noocclude rect 40 28 41 31
-noocclude rect 18 30 19 32
-noocclude rect 13 32 17 33
-noocclude rect 18 32 20 33
-noocclude rect 24 32 31 33
+noocclude rect 18 30 19 33
 noocclude rect 38 32 39 33
 
 goal  rect 11 7 13 9  flat 11
