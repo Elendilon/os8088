@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""COURSE PAGOD, PORCELAIN PAGODA: the MEASURED numbers of ../PAGOD.md section 3, on the tool's model
+(tools/bbcourse.py's Physics; never an emulator).  Host-only; nothing in `make` runs it.
+
+    python3 measure.py [COURSE.bbc] [--only SECTION,...]
+
+The climb is rubber's and the descent glass's.  `climb` holds each Hop of the climb (the stones' 3/4 steps, the
+brackets' 1.25 and the top step's 1) for each ball from rest with every Hop step and "and again"; `drops` takes
+every fall the vase meets on the way down and its landing speed against glass's shatter threshold (HTHR 552,
+SPEC.md 141.17), with the margin; `pieces` is the beam, the paper screen, the burner, the chimes and the pond for
+each ball; `held` and `soft` are lode/measure.py's (every arrow from rest on every tile; no softlock with the
+ball remembered).  "The pair" is two arrows held together, which move the ball along a tile axis.  Every place
+named is the sketch's (pagod/sketch.py), so a moved piece wants its line here moved too.
+"""
+import collections
+import multiprocessing
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import bbcourse as B                                    # noqa: E402
+
+K_L, K_R, K_U, K_D, K_HOP = B.K_L, B.K_R, B.K_U, B.K_D, B.K_HOP
+PX, MX, PY, MY = K_R | K_D, K_L | K_U, K_L | K_D, K_R | K_U        # the pairs: +x, -x, +y, -y
+ALL8 = [K_L, K_R, K_U, K_D, PX, MX, PY, MY]
+SEC = float(B.SEC_STEPS)
+RUB, STL, GLS = B.MAT_RUBBER, B.MAT_STEEL, B.MAT_GLASS
+MATN = ("rubber", "steel", "glass")
+HTHR = B.MATERIALS[GLS]["HTHR"]
+DEFAULT = os.path.join(ROOT, "apps", "bonanza", "courses", "pagod.bbc")
+
+
+def compile_fast(path):
+    """the play-only compile (no occluders, no route search, no NO TRAP): what Physics reads is the full one's"""
+    h = (B.PIC_NOPLAN, B.TRAP_CHECK, B.BLK_MAX)
+    B.PIC_NOPLAN, B.TRAP_CHECK, B.BLK_MAX = True, False, 1 << 30
+    try:
+        return B.compile_course(open(path).read(), os.path.basename(path), occluders=False)
+    finally:
+        B.PIC_NOPLAN, B.TRAP_CHECK, B.BLK_MAX = h
+
+
+_C = {}
+
+
+def course(path):
+    if path not in _C:
+        _C[path] = compile_fast(path)
+    return _C[path]
+
+
+def ball(c, wx, wy, mat=RUB, vx=0, vy=0, n=0):
+    p = B.Physics(c, play=True, mat=mat)
+    p.tsec = 0
+    p.nstep = n
+    p._fhook(B.H_RESET, 1)
+    p.poke(wx, wy, vx, vy)
+    return p
+
+
+def cell(p):
+    return (p.gx >> 12, p.gy >> 12)
+
+
+def run(p, keys, n, stop=None):
+    """n steps of `keys` (a key byte, or f(p, i)) -> ('FELL' | 'SHAT' | 'GOAL' | 'stop' | 'end', the step)"""
+    nf, ns = p.nfall, p.nshat
+    for i in range(n):
+        p.step(keys(p, i) if callable(keys) else keys)
+        if p.nfall != nf:
+            return "FELL", i
+        if p.nshat != ns:
+            return "SHAT", i
+        if p.goal:
+            return "GOAL", i
+        if stop and stop(p):
+            return "stop", i
+    return "end", n
+
+
+# ---- the places (pagod/sketch.py's, absolute cells) -----------------------------------------------------------
+HOPS = (   # (what, from (x, y), the pair, done(p))
+    ("stone 2 -> stone 3 (3/4 up, -x)", (21, 29), MX, lambda p: cell(p)[0] <= 19),
+    ("stone 3 -> stone 4 (3/4 up, -y)", (19, 30), MY, lambda p: cell(p)[1] <= 28),
+    ("stone 4 -> stone 5 (3/4 up, -x)", (19, 28), MX, lambda p: cell(p)[0] <= 17),
+    ("stone 5 -> roof 1 (3/4 up, -y)", (17, 28), MY, lambda p: cell(p)[1] <= 26),
+    ("roof 3L -> bracket 1 (1.25 up, -x)", (20, 21), MX, lambda p: cell(p)[0] <= 17),
+    ("bracket 1 -> bracket 2 (1.25 up, -x)", (17, 21), MX, lambda p: cell(p)[0] <= 14),
+    ("bracket 2 -> the top step (1/2 up, a roll, -x)", (14, 21), MX, lambda p: cell(p)[0] <= 11),
+)
+
+
+def hopscan(c, at, key, done, mat, ts=range(0, 90), again=(None, 3, 4, 5, 6, 8, 10, 12)):
+    """from rest on `at`, `key` held, a Hop on step t (and its "and again" t2 later), let go once grounded past
+    the edge: -> how many of the tries end at rest past it with no fall"""
+    ok = n = 0
+    for t in ts:
+        for t2 in again:
+            n += 1
+            p = ball(c, *at, mat=mat)
+            hops = {t} | ({t + t2} if t2 else set())
+            r, _i = run(p, lambda p, i: key | (K_HOP if i in hops else 0), 300, stop=lambda p: done(p) and not p.air)
+            if r == "stop" and run(p, 0, 80)[0] == "end" and done(p):
+                ok += 1
+    return ok, n
+
+
+def m_climb(L):
+    c = course(L)
+    print("THE CLIMB: each Hop from rest, the pair held, a Hop on each of 90 steps x 8 \"and again\"s (720 tries)")
+    for what, at, key, done in HOPS:
+        print("   %-40s %s" % (what, "; ".join("%s %d" % (MATN[m], hopscan(c, at, key, done, m)[0])
+                                                for m in (RUB, GLS))))
+
+
+# ---- the drops ------------------------------------------------------------------------------------------------
+def landing(c, at, key, mat=GLS, vx=0, vy=0, n=600, z_below=None):
+    """roll from `at` with `key` held until the first landing after a fall: -> (lvz at the first contact, the
+    cell, the outcome).  lvz is the falling speed at the contact (1/256 px a step), glass shatters at HTHR"""
+    p = ball(c, *at, mat=mat, vx=vx, vy=vy)
+    was_air, vmax = False, 0
+    for i in range(n):
+        vz = p.gvz
+        nf, ns = p.nfall, p.nshat
+        p.step(key(p, i) if callable(key) else key)
+        if p.air:
+            was_air = True
+            vmax = max(vmax, -p.gvz)
+        if p.nshat != ns:
+            return vmax, cell(p), "SHATTERS"
+        if p.nfall != nf:
+            return vmax, cell(p), "falls off"
+        if was_air and not p.air:
+            return max(vmax, -vz), cell(p), "lands"
+    return vmax, cell(p), "never falls"
+
+
+DROPS = (   # (what, from, keys, speeds to try)
+    ("roof 5 -> roof 4's eave (2.5)", (16, 16), PX),
+    ("roof 4's eave -> roof 3's eave (2.5)", (18, 16), PX),
+    ("the beam's low end -> the first tower (1)", (19, 9), MY),
+    ("the burner tower -> the court, IN the smoke (6)", (29, 7), PY),
+    ("the chime walk -> the koi pond (1)", (28, 19), PY),
+)
+
+
+def m_drops(L):
+    c = course(L)
+    print("THE VASE'S DROPS: each drop rolled off from rest and at speed, the pair held; the landing speed against "
+          "glass's %d (margin = %d - lvz)" % (HTHR, HTHR))
+    for what, at, key in DROPS:
+        rows = []
+        for v in (0, 128, 256, 384):
+            vx = v if key == PX else (-v if key == MX else 0)
+            vy = v if key == PY else (-v if key == MY else 0)
+            lvz, at1, out = landing(c, at, key, vx=vx, vy=vy)
+            rows.append("at %d: %s %d (margin %d)%s" % (v, out, lvz, HTHR - lvz,
+                                                       "" if out == "lands" else " %s" % (at1,)))
+        print("   %-48s %s" % (what, "; ".join(rows)))
+    # the same falls without what saves them
+    p = ball(c, 19, 9, mat=GLS)
+    lv = landing(c, (19, 11), MY)
+    print("   (the beam's RAISED end, tipped back, to the tower: %s %d)" % (lv[2], lv[0]))
+    for x in (27, 30):
+        lv = landing(c, (x, 7), PY, vy=256)
+        print("   (the burner fall OUTSIDE the smoke, from (%d, 7) at 256: %s %d)" % (x, lv[2], lv[0]))
+
+
+# ---- the pieces ----------------------------------------------------------------------------------------------
+def m_pieces(L):
+    c = course(L)
+    print("THE PIECES: each ball, the pair held from rest")
+    for mat in (GLS, RUB):
+        rows = []
+        for what, at, key, done in (
+                ("the beam (19, 13) -y to the tower", (19, 13), MY, lambda p: cell(p)[1] <= 7 and not p.air),
+                ("the paper screen (21, 6) +x to the burner tower", (21, 6), PX,
+                 lambda p: cell(p)[0] >= 28 and not p.air),
+                ("the pond (28, 19) +y to the shrine", (28, 19), PY, lambda p: cell(p)[1] >= 23 and not p.air)):
+            p = ball(c, *at, mat=mat)
+            r, i = run(p, key, 900, stop=done)
+            rows.append("%s: %s" % (what, "%.1f s" % (i / SEC) if r == "stop" else r))
+        print("   %-6s %s" % (MATN[mat], "; ".join(rows)))
+    # the chimes: the pair +y down the walk from the court's front row, a play begun on each phase
+    ok, t = [], []
+    for d in range(0, 128, 8):
+        p = ball(c, 28, 13, mat=GLS, n=d)
+        r, i = run(p, PY, 600, stop=lambda p: cell(p)[1] >= 20)
+        if r == "stop":
+            ok.append(d)
+            t.append(i)
+    print("   the CHIMES, glass, the pair +y from (28, 13), 16 phases: down the walk from %d (%s), in %s s" % (
+        len(ok), ok, "%.1f - %.1f" % (min(t) / SEC, max(t) / SEC) if t else "-"))
+    ok = []
+    for d in range(0, 128, 8):
+        p = ball(c, 29, 13, mat=GLS, n=d)
+        r, i = run(p, PY, 600, stop=lambda p: cell(p)[1] >= 20)
+        ok.append(d) if r == "stop" else None
+    print("   ...from (29, 13), the walk's windward lane: from %d" % len(ok))
+
+
+def _stand(c):
+    rm = B.rec_map(c.tiles)
+    clocks = {tuple(q["at"]) for q in c.props if q["kind"] == B.PK_CLOCK}
+    return sorted({k[:2] for k, t in rm.items() if t.kind in (B.KIND_FLOOR, B.KIND_GOAL)} - clocks)
+
+
+def _held(a):
+    path, k = a
+    c = course(path)
+    out = []
+    for mat in (RUB, GLS):
+        for key in ALL8:
+            for d in (0, 64):
+                p = ball(c, *k, mat=mat, n=d)
+                last = [k]
+
+                def keys(p, i, key=key):
+                    if not p.air:
+                        last[0] = cell(p)
+                    return key
+                r, _i = run(p, keys, 440)
+                out.append((mat, key, r, last[0], cell(p)))
+    return k, out
+
+
+def m_held(L):
+    c = course(L)
+    cells = _stand(c)
+    with multiprocessing.Pool(2) as pool:
+        res = pool.map(_held, [(L, k) for k in cells], chunksize=8)
+    off, stuck, n = collections.Counter(), [], 0
+    for k, out in res:
+        n += len(out)
+        if all(r == "end" and at == k for _m, _key, r, _last, at in out):
+            stuck.append(k)
+        for _m, _key, r, last, _at in out:
+            if r in ("FELL", "SHAT"):
+                off[last] += 1
+    print("EVERY ARROW FROM REST ON EVERY TILE: %d tiles, each ball, each of 8 keys held 8 s from 2 phases (%d runs): "
+          "tiles no key leaves %s" % (len(cells), n, stuck or "none"))
+    print("   falls and shatters by the last tile on the ground (top 20): %s" % (
+        ", ".join("%s %d" % kv for kv in off.most_common(20))))
+
+
+def _soft(a):
+    path, (k, mat) = a
+    c = course(path)
+    out = set()
+    for key in ALL8:
+        for T in (30, 70, 140, 300):
+            for d in (0, 64):
+                p = ball(c, *k, mat=mat, n=d)
+                r, _i = run(p, key, T)
+                if r == "end":
+                    last, still = None, 0
+                    for _ in range(400):
+                        nf, ns = p.nfall, p.nshat
+                        p.step(0)
+                        if p.goal:
+                            r = "GOAL"
+                            break
+                        if p.nfall != nf or p.nshat != ns:
+                            r = "FELL"
+                            break
+                        s = (p.gx >> 8, p.gy >> 8, p.air)
+                        still = still + 1 if s == last else 0
+                        last = s
+                        if still > 12 and not p.air:
+                            break
+                out.add("GOAL" if r == "GOAL" else "FALL" if r in ("FELL", "SHAT") else (cell(p), p.mat))
+    return (k, mat), out
+
+
+def m_soft(L):
+    """NO SOFTLOCK with the ball REMEMBERED: a state is (tile, ball); from the start, every arrow and pair held
+    0.5 - 5.5 s and let go.  Also: does RUBBER reach the cup at all (the paper screen is the descent's lock)"""
+    c = course(L)
+    stand = set(_stand(c))
+    start = (tuple(c.src.start[0]), RUB)
+    succ, todo = {}, [start]
+    with multiprocessing.Pool(2) as pool:
+        while todo:
+            new = []
+            for st, out in pool.map(_soft, [(L, st) for st in todo], chunksize=2):
+                succ[st] = out
+                new.extend(o for o in out if isinstance(o, tuple) and o not in succ and o not in new)
+            todo = [s for s in new if s not in succ and s[0] in stand]
+    ok, more = set(), True
+    while more:
+        more = False
+        for st, out in succ.items():
+            if st not in ok and any(o == "GOAL" or o in ok for o in out):
+                ok.add(st)
+                more = True
+    anyhow = set(ok)
+    more = True
+    while more:
+        more = False
+        for st, out in succ.items():
+            if st not in anyhow and any(o in ("GOAL", "FALL") or o in anyhow for o in out):
+                anyhow.add(st)
+                more = True
+    goal_by = collections.Counter(MATN[m] for (k, m), out in succ.items() if "GOAL" in out)
+    print("NO SOFTLOCK, THE BALL REMEMBERED: %d states (tile, ball) reached from the start; by ball %s" % (
+        len(succ), dict(collections.Counter(MATN[m] for _k, m in succ))))
+    print("   the cup with NO fall from %d of them; the cup or a fall from %d; states that hole out, by ball: %s" % (
+        len(ok), len(anyhow), dict(goal_by)))
+    print("   no cup without a fall from: %s; none at all from: %s" % (
+        sorted(set(succ) - ok) or "none", sorted(set(succ) - anyhow) or "none"))
+
+
+def m_exits(L):
+    """the tool's own search (bbcourse.autopilot_run) over the route, on the FULL compile"""
+    c = B.compile_course(open(L).read(), os.path.basename(L))
+    r = B.autopilot_run(c, None)
+    p = B.Physics(c, play=True)
+    p.tsec = 0
+    mats = []
+    for k in r["keys"]:
+        p.step(k)
+        if not mats or mats[-1] != p.mat:
+            mats.append(p.mat)
+    print("THE ROUTE (the tool's own search, the full compile): %d steps (%.1f s), %s, %d falls, %d Hops, %d flags, "
+          "the balls %s" % (len(r["keys"]), len(r["keys"]) / SEC, "the cup" if p.goal else "NO GOAL (%s)" % r["reason"],
+                            p.nfall, p.nhop, p.nckpt, " > ".join(MATN[m] for m in mats)))
+
+
+SECTIONS = collections.OrderedDict((("climb", m_climb), ("drops", m_drops), ("pieces", m_pieces),
+                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == "--only":
+            only = sys.argv[i + 1].split(",")
+            args = [x for x in args if x != sys.argv[i + 1]]
+    path = args[0] if args else DEFAULT
+    for name, fn in SECTIONS.items():
+        if only is None or name in only:
+            fn(path)
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
