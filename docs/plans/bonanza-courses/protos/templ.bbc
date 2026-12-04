@@ -1,0 +1,184 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): TEMPL, "The Sunken Temple" - HARD.
+# One pool, crossed twice: swim it as rubber for the key, then sink through it as steel to lower your own bridge.
+# A DRAFT written by protos/templ.py: in no build, not `guide`, never run by the autopilot.
+course TEMPL "The Sunken Temple"
+width 104
+origin 384
+ball rubber
+uses gate magnet pickups spike turntable water wind
+palette 2 ground 1
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  23  10  28  13  flat 11   # the temple's top tier: the start, and the drawbridge's head
+wall  rect  23   9  24  10  flat 16   # the colonnade
+wall  rect  25   9  26  10  flat 18   # the colonnade
+wall  rect  27   9  28  10  flat 16   # the colonnade
+floor rect  23  13  24  14  flat 10   # T
+floor rect  27  13  28  14  flat 10   # T
+floor rect  24  13  27  15  ramp y 13 15 11 9   # the upper flight, 3 wide
+floor rect  22  14  24  18  flat 9   # the middle tier
+floor rect  27  14  29  18  flat 9   # T
+floor rect  24  15  27  18  flat 9   # T
+floor rect  22  18  24  19  flat 8   # T
+floor rect  27  18  29  19  flat 8   # T
+floor rect  24  18  27  20  ramp y 18 20 9 7   # the lower flight
+floor rect  22  19  24  22  flat 7   # the TERRACE: the hub
+floor rect  27  19  30  24  flat 7   # G
+floor rect  24  20  27  24  flat 7   # G
+guard rect  28  23  30  24 side +y
+guard rect  29  19  30  23 side +x
+floor rect  22  22  24  24  ramp y 22 24 7 5   # the ghat: down into the pool
+floor rect  26  24  27  27  flat 7   # the diving stone
+guard rect  26  24  27  27 side -x +x
+floor rect  23  26  24  27  flat 5   # K
+floor rect  25  29  26  30  flat 5   # K
+floor rect  23  30  24  31  flat 5   # K
+floor rect  27  28  28  29  flat 5   # K
+floor rect  21  24  22  30  flat 5   # the WEIR: the pool's open lip
+floor rect  20  30  22  33  flat 5   # the island SHRINE: its landing
+floor rect  17  30  20  33  flat 6   # ...and its dais: a 1-unit Hop up
+guard rect  17  32  22  33 side +y
+wall  rect  16  30  17  31  flat 11   # the shrine's obelisks
+wall  rect  16  32  17  33  flat 11
+wall  rect  23  33  24  34  flat 0.5
+wall  rect  24  33  25  34  flat 0.5
+wall  rect  25  33  26  34  flat 0.5
+wall  rect  26  33  27  34  flat 0.5
+wall  rect  27  33  28  34  flat 0.5
+wall  rect  28  33  29  34  flat 0.5
+wall  rect  28  24  29  33  flat 0.5   # the kerb under the glass
+guard rect  22  24  28  33 side +x +y
+floor rect  22  33  23  34  flat 0   # out of the arch
+floor rect  21  34  24  37  flat 0   # the UNDERCROFT: the arch's court
+floor rect  24  35  29  36  flat 0   # the LODESTONE CAUSEWAY, 1 wide, 5 long
+floor rect  26  36  27  37  flat 0   # the spur: the hourglass, under the lodestones
+floor rect  25  38  28  39  flat 0   # the lodestones' pier
+floor rect  29  34  32  37  flat 0   # the corner court
+hole  half down tile 31 36          # a diagonal corner
+hole  half left tile 21 36          # a diagonal corner
+floor rect  29  24  32  34  flat 0   # the east arm, up to the lift
+floor rect  19  11  23  13  flat 11   # B
+floor rect  17  11  19  13  flat 11   # the pier
+wall  rect  18  11  19  12  flat 14   # the pier's lantern
+floor rect  13  11  17  13  flat 11   # B
+floor rect  11  11  13  14  flat 11   # the sanctum's apron
+guard rect  11  11  13  12 side -y
+floor rect   8  11  11  14  flat 11   # the SUN DISC
+floor rect   9   9  10  11  flat 11   # the ray: level with the disc
+guard rect   9   9  10  11 side -x +x
+floor rect   7   4  12   9  flat 12   # the ALTAR: a 1-unit Hop up off the ray
+hole  half up tile 7 4          # a diagonal corner
+hole  half right tile 11 4          # a diagonal corner
+hole  half left tile 7 8          # a diagonal corner
+hole  half down tile 11 8          # a diagonal corner
+wall  rect   8   3   9   4  flat 16   # the altar's obelisks
+wall  rect  10   3  11   4  flat 16
+float rect  19  11  23  13 thick 0.5
+float rect  17  11  19  13 thick 2
+float rect  18  11  19  12 thick 5
+float rect  13  11  17  13 thick 0.5
+float rect   7   4  12   9 thick 2
+float rect   9   9  10  11 thick 1
+float rect   8  11  13  14 thick 2
+float rect   8   3   9   4 thick 6
+float rect  10   3  11   4 thick 6
+
+water rect 22 24 26 25 top 5 bed 0
+water rect 27 24 28 25 top 5 bed 0
+water rect 22 25 26 26 top 5 bed 0 ripple 23 25
+water rect 27 25 28 26 top 5 bed 0
+water rect 22 26 23 27 top 5 bed 0
+water rect 24 26 26 27 top 5 bed 0
+water rect 27 26 28 27 top 5 bed 0
+water rect 22 27 28 28 top 5 bed 0
+water rect 22 28 27 29 top 5 bed 0
+water rect 22 29 25 30 top 5 bed 0
+water rect 26 29 28 30 top 5 bed 0
+water rect 22 30 23 31 top 5 bed 0
+water rect 24 30 28 31 top 5 bed 0
+water rect 22 31 28 32 top 5 bed 0 ripple 24 31
+water rect 22 32 28 33 top 5 bed 0
+prop gate 26 23 channel ring along y
+pad steel 26 26
+prop bumper 23 26
+prop bumper 25 29
+prop bumper 23 30
+prop blower 27 28 face -x region 21 27 26 29 strength 8 flag
+prop key 17 31 channel ring
+arch 22 32 +y guard
+prop magnet 25 38 face -y range 3 strength 32
+prop magnet 26 38 face -y range 3 strength 32
+prop magnet 27 38 face -y range 3 strength 32
+prop plate 28 35 channel plus
+prop hourglass 26 36
+prop spikes 29 26 32 31
+prop platform 30 23 7 period 256 dwell 16
+pad rubber 29 23
+prop bridge 19 11 23 13 channel plus
+prop bridge 13 11 17 13 period 128 on 64
+prop turntable 8 11 size 3 fill oo./.o./.oo
+cup 9 6
+
+start 25 10
+checkpoint 26 24 ball rubber   # flag 1: the stone
+checkpoint 18 12 ball rubber   # flag 2: the pier
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+floor tile 28 10  flat 11   # the temple clock's tile
+clock 28 10   # temple
+floor tile 20 34  flat 0   # the pool clock's tile
+clock 20 34   # pool
+clock 7 5   # altar
+
+# the autopilot's route
+way 25 10
+way 25 13
+way 25 15
+way 25 18
+way 25 20
+way 23 21
+way 23 24
+way 24 26
+way 23 28
+way 24 30
+way 22 31
+way 20 31
+way 17 31
+way 20 31
+way 22 31
+way 24 30
+way 23 28
+way 24 26
+way 23 24
+way 23 22
+way 26 22
+way 26 26
+way 26 27
+way 25 31
+way 22 32
+way 22 33
+way 22 35
+way 28 35
+way 30 35
+way 30 31
+way 30 26
+way 30 24
+way 29 23
+way 28 21
+way 25 20
+way 25 18
+way 25 15
+way 25 13
+way 23 12
+way 19 12
+way 18 12
+way 17 12
+way 13 12
+way 11 12
+way 9 12
+way 9 11
+way 9 9
+way 9 6

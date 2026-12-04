@@ -1,0 +1,239 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): HEDGE, "Hedgehop Gardens" - MEDIUM.
+# Every hedge can be seen over, and each is one of four heights: the better the Hop, the straighter the line.
+# A DRAFT written by protos/hedge.py: in no build, not `guide`, never run by the autopilot.
+course HEDGE "Hedgehop Gardens"
+width 128
+origin 704
+ball rubber
+uses archway gate life pickups spike water
+palette 0 ground 1
+medals 32 58
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  37  34  40  39  flat 3   # the GARDEN GATE's terrace, 3 x 5
+floor rect  20  30  37  43  flat 3   # the lower garden, 17 x 13
+floor rect  31  31  36  34  flat 3.75   # a parterre bed's box hedge, 3/4
+floor rect  32  32  35  33  flat 3   # ...and its bed
+floor rect  31  31  32  32  flat 3   # a mitred corner: lawn...
+floor half down tile 31 31 flat 3.75
+floor rect  35  31  36  32  flat 3   # a mitred corner: lawn...
+floor half left tile 35 31 flat 3.75
+floor rect  31  33  32  34  flat 3   # a mitred corner: lawn...
+floor half right tile 31 33 flat 3.75
+floor rect  35  33  36  34  flat 3   # a mitred corner: lawn...
+floor half up tile 35 33 flat 3.75
+floor rect  31  35  36  38  flat 3.75   # a parterre bed's box hedge, 3/4
+floor rect  32  36  35  37  flat 3   # ...and its bed
+floor rect  31  35  32  36  flat 3   # a mitred corner: lawn...
+floor half down tile 31 35 flat 3.75
+floor rect  35  35  36  36  flat 3   # a mitred corner: lawn...
+floor half left tile 35 35 flat 3.75
+floor rect  31  37  32  38  flat 3   # a mitred corner: lawn...
+floor half right tile 31 37 flat 3.75
+floor rect  35  37  36  38  flat 3   # a mitred corner: lawn...
+floor half up tile 35 37 flat 3.75
+floor rect  31  39  36  42  flat 3.75   # a parterre bed's box hedge, 3/4
+floor rect  32  40  35  41  flat 3   # ...and its bed
+floor rect  31  39  32  40  flat 3   # a mitred corner: lawn...
+floor half down tile 31 39 flat 3.75
+floor rect  35  39  36  40  flat 3   # a mitred corner: lawn...
+floor half left tile 35 39 flat 3.75
+floor rect  31  41  32  42  flat 3   # a mitred corner: lawn...
+floor half right tile 31 41 flat 3.75
+floor rect  35  41  36  42  flat 3   # a mitred corner: lawn...
+floor half up tile 35 41 flat 3.75
+floor rect  29  31  30  42  flat 3.75   # the parterre's back hedge, 3/4: the outer walks pass its two ends
+floor rect  27  30  28  36  flat 4   # the knot: its front hedge, 1 unit, a gap on the axis
+floor rect  27  37  28  43  flat 4   # a hedge, 1 over the path
+floor rect  25  30  26  42  flat 4   # the knot: a gap at the left end
+floor rect  23  31  24  43  flat 4   # the knot: a gap at the right end
+floor rect  21  30  22  36  flat 4   # the knot: its back hedge, a gap on the axis
+floor rect  21  37  22  43  flat 4   # a hedge, 1 over the path
+wall  rect  22  29  40  30  flat 5.25   # the yew wall along the lower garden's far side
+wall  rect  25  29  26  30  flat 7.5   # a topiary tower
+wall  rect  29  29  30  30  flat 7.5   # a topiary tower
+wall  rect  33  29  34  30  flat 7.5   # a topiary tower
+wall  rect  37  29  38  30  flat 7.5   # a topiary tower
+guard rect  20  42  37  43 side +y
+guard rect  36  39  37  43 side +x
+guard rect  36  30  37  34 side +x
+guard rect  37  34  40  39 side +x +y -y
+guard rect  20  30  22  31 side -y
+floor rect   7  30  20  43  flat 3   # the pond's lawns: the promenade round its far sides
+floor rect  19  36  20  37  flat 3.25   # a stepping stone
+floor rect  17  36  18  37  flat 3.25   # a stepping stone
+floor rect  15  36  16  37  flat 3.25   # a stepping stone
+floor rect  13  36  14  37  flat 3.25   # a stepping stone
+floor rect  13  34  14  35  flat 3.25   # a stepping stone
+floor rect  13  32  14  33  flat 3.25   # a stepping stone
+floor rect  13  30  14  31  flat 3.25   # a stepping stone
+guard rect  20  30  21  36 side -x
+guard rect  20  37  21  39 side -x
+guard rect  14  29  20  30 side +y
+guard rect  11  29  13  30 side +y
+guard rect   7  42  20  43 side +y
+wall  rect   6  30   7  43  flat 5.25   # the yew wall behind the pond
+wall  rect   6  32   7  33  flat 7.5
+wall  rect   6  36   7  37  flat 7.5
+wall  rect   6  40   7  41  flat 7.5
+floor rect   7  28  20  30  flat 3   # the walk between the pond and the tall hedge
+floor rect   7  19  18  27  flat 3   # the FOUNTAIN LAWN, behind the tall hedge
+floor rect  18  19  19  20  flat 3   # U
+floor rect   7  27  18  28  flat 4.5   # the TALL HEDGE, 1.5 units
+floor rect  19  19  20  28  flat 3   # the ROSE WALK, 1 wide over the void
+guard rect  19  24  20  26 side -x +x
+guard rect  19  21  20  23 side -x +x
+guard rect  19  19  20  20 side +x -y
+guard rect  17  20  18  27 side +x
+guard rect  18  19  19  20 side -y
+wall  rect  13  22  14  23  flat 7   # the fountain's jet
+floor rect   7  14  20  17  flat 2.5   # the LOWER LAWN, half a unit down
+floor rect   7  17   8  19  flat 3   # the ha-ha's bridge
+guard rect   7  17   8  19 side +x
+wall  rect   6  14   7  30  flat 5.25   # the yew wall along the upper garden's far side
+wall  rect   6  15   7  16  flat 7.5
+wall  rect   6  19   7  20  flat 7.5
+wall  rect   6  23   7  24  flat 7.5
+wall  rect   6  27   7  28  flat 7.5
+floor rect  13  13  14  14  flat 3.25   # the gazebo's steps: 3/4 each
+floor rect  13  12  14  13  flat 4   # V
+floor rect  11   7  16  12  flat 4.75   # the GAZEBO, 5 x 5, an octagon
+hole  half up tile 11 7          # a diagonal corner
+hole  half right tile 15 7          # a diagonal corner
+hole  half left tile 11 11          # a diagonal corner
+hole  half down tile 15 11          # a diagonal corner
+guard rect  12   7  15   8 side -y
+guard rect  11   8  12  11 side -x
+guard rect  15   8  16  11 side +x
+guard rect  12  11  13  12 side +y
+guard rect  14  11  15  12 side +y
+wall  rect  11   5  12   6  flat 8.25   # topiary behind the gazebo
+wall  rect  13   5  14   6  flat 10.25   # topiary behind the gazebo
+wall  rect  15   5  16   6  flat 8.25   # topiary behind the gazebo
+guard rect  19  14  20  17 side +x
+guard rect   7  14  13  15 side -y
+guard rect  14  14  20  15 side -y
+float rect  19  19  20  28 thick 1
+float rect  18  26  19  27 thick 4
+float rect  20  26  21  27 thick 4
+float rect  18  23  19  24 thick 4
+float rect  20  23  21  24 thick 4
+float rect  18  20  19  21 thick 4
+float rect  20  20  21  21 thick 4
+float rect   7  16  20  17 thick 1
+
+prop bumper 37 34
+prop bumper 37 38
+surface ice rect 31 31 36 34
+surface ice rect 31 35 36 38
+surface ice rect 31 39 36 42
+surface bounce rect 32 32 35 33
+surface bounce rect 32 40 35 41
+surface ice rect 29 31 30 42
+surface ice rect 27 30 28 36
+surface ice rect 27 37 28 43
+surface ice rect 25 30 26 42
+surface ice rect 23 31 24 43
+surface ice rect 21 30 22 36
+surface ice rect 21 37 22 43
+prop hourglass 26 30
+prop hourglass 22 42
+water rect 11 30 13 38 top 3 bed 1
+water rect 12 38 20 39 top 3 bed 1
+water rect 13 31 20 32 top 3 bed 1
+water rect 13 33 20 34 top 3 bed 1
+water rect 13 35 20 36 top 3 bed 1
+water rect 13 37 20 38 top 3 bed 1
+water rect 14 30 20 31 top 3 bed 1
+water rect 14 32 20 33 top 3 bed 1
+water rect 14 34 20 35 top 3 bed 1
+water rect 14 36 15 37 top 3 bed 1
+water rect 16 36 17 37 top 3 bed 1
+water rect 18 36 19 37 top 3 bed 1
+prop life 8 41 once
+prop bumper 10 32
+prop bumper 10 38
+prop bumper 12 39
+prop bumper 18 39
+hump 16 40 3 along y 4 height 8
+hump 8 35 3 along x 4 height 8
+surface ice rect 7 27 18 28
+prop jump 13 28 for 3 respawn
+prop key 13 26 channel ring
+prop bumper 12 26
+prop bumper 14 26
+surface sand rect 13 26 14 27
+archway tile 19 26 along y
+archway tile 19 23 along y
+archway tile 19 20 along y
+prop popspikes 19 24 period 128 on 64 seed 0
+prop popspikes 19 21 period 128 on 64 seed 64
+water rect 12 21 13 24 top 3 bed 1
+water rect 13 21 15 22 top 3 bed 1
+water rect 13 23 15 24 top 3 bed 1
+water rect 14 22 15 23 top 3 bed 1
+prop gate 13 13 channel ring along y
+cup 13 9
+
+start 38 36
+checkpoint 13 25 ball rubber   # flag 1
+checkpoint 19 27 ball rubber   # flag 0
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 39 34   # gate
+floor tile 24 43  flat 3   # the knot clock's tile
+clock 24 43   # knot
+clock 8 31   # pond
+clock 18 15   # lawn
+
+# the autopilot's route
+way 38 36
+way 36 36
+way 36 42
+way 28 42
+way 28 36
+way 26 36
+way 26 42
+way 24 42
+way 24 30
+way 22 30
+way 22 36
+way 20 36
+way 20 40
+way 8 40
+way 8 29
+way 19 29
+way 19 27
+way 19 19
+way 18 19
+way 15 20
+way 15 25
+way 13 25
+way 13 26
+way 13 25
+way 11 24
+way 11 20
+way 7 19
+way 7 16
+way 10 15
+way 13 15
+way 13 11
+way 13 9
+# the SWIM way: a branch (the tool's alone)
+way 20 36 branch SWIM
+way 19 36 branch SWIM
+way 14 31 branch SWIM
+way 13 29 branch SWIM
+# the GOLD way: a branch (the tool's alone)
+way 38 36 branch GOLD
+way 20 36 branch GOLD
+way 13 36 branch GOLD
+way 13 25 branch GOLD
+way 15 24 branch GOLD
+way 15 20 branch GOLD
+way 13 19 branch GOLD
+way 13 16 branch GOLD
+way 13 11 branch GOLD
+way 13 9 branch GOLD

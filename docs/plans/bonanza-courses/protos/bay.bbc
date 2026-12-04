@@ -1,0 +1,276 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): BAY, "Broadside Bay" - MEDIUM.
+# Fired ship to ship, round the galleon for her key, down the plank and onto the island - or go down with the cannonball to the sunken chest.
+# A DRAFT written by protos/bay.py: in no build, not `guide`, never run by the autopilot.
+course BAY "Broadside Bay"
+width 120
+origin 656
+ball rubber
+uses gate glass life spike spring tube water wind
+palette 2 ground 1
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  29  41  43  44  flat 2   # the QUAY's long leg, 14 x 3
+floor rect  29  44  32  48  flat 2   # its short leg: the start
+guard rect  32  41  43  44 side +x +y
+guard rect  29  44  32  48 side +x +y -x
+guard rect  29  41  30  44 side -x
+floor rect  41  37  43  41  ramp y 37 41 4 2   # the gangplank, 2 wide
+guard rect  41  37  43  41 side -x +x
+floor rect  29  33  44  37  flat 4   # the MINNOW's deck, 15 x 4
+floor half left tile 44 33 flat 4
+floor rect  44  34  45  36  flat 4   # A
+floor half up tile 44 36 flat 4
+floor half left tile 45 34 flat 4
+floor half up tile 45 35 flat 4
+floor rect  25  33  29  37  flat 4.75   # her stern castle: a 3/4 step, every ball's Hop
+guard rect  25  33  44  34 side -y
+guard rect  25  36  41  37 side +y
+guard rect  43  36  44  37 side +y
+guard rect  25  33  26  34 side -x
+guard rect  25  36  26  37 side -x
+wall  rect  36  33  37  34  flat 13   # her mast, on the far rail
+wall  rect  33  32  39  33  flat 12   # her sail, hung outboard of the far rail
+floor rect  21  32  25  33  flat 2   # the pool's north rim: where a ball that swam climbs out
+floor rect  23  31  25  32  flat 2   # Q
+floor rect  21  31  23  32  ramp x 21 23 4 2   # ...and its steps up to the galleon
+guard rect  21  31  25  32 side -y
+guard rect  24  31  25  33 side +x
+floor rect  21  37  22  38  flat 0   # the ledge that seals the pool's front (and shows its glass)
+floor rect  23  37  25  38  flat 0   # Q
+guard rect  21  36  22  37 side +y
+guard rect  23  36  25  37 side +y
+floor rect  14  31  21  37  flat 4   # the GALLEON's deck
+floor rect  10  31  13  37  flat 4   # B
+floor rect  13  33  14  37  flat 4   # B
+floor rect   6  31  10  37  flat 5.5   # her quarterdeck
+floor rect   3  31   6  37  flat 6.25   # her poop: a 3/4 step more
+floor rect  10  34  13  36  ramp x 10 13 5.5 4   # the companionway, inboard of the port rail
+floor rect  10  31  11  33  flat 4.75   # the starboard steps: 3/4 and 3/4 down (or a hopper's way up)
+floor rect  13  31  14  32  flat 10   # the MAINMAST: its top is the crow's nest
+guard rect  13  31  14  32 side -x -y +x
+wall  rect   8  31   9  32  flat 11.5   # her mizzen
+wall  rect   5  30  11  31  flat 10.5   # the mizzen's sail
+wall  rect  17  31  18  32  flat 11   # her foremast
+wall  rect   3  31   4  32  flat 8.25   # the stern lantern
+guard rect   4  31   8  32 side -y
+guard rect   9  31  13  32 side -y
+guard rect  14  31  17  32 side -y
+guard rect  18  31  19  32 side -y
+guard rect  20  31  21  32 side -y
+guard rect   3  36  21  37 side +y
+guard rect   3  32   4  37 side -x
+guard rect  20  32  21  34 side +x
+guard rect  20  36  21  37 side +x
+floor rect  19  25  20  31  flat 4   # the PLANK, 1 wide, 6 long
+floor rect  18  27  19  28  flat 4   # the blower's perch, behind the plank
+floor rect  16  17  23  23  flat 6   # the landing BEACH
+hole  half up tile 16 17          # a diagonal corner
+hole  half right tile 22 17          # a diagonal corner
+hole  half left tile 16 22          # a diagonal corner
+hole  half down tile 22 22          # a diagonal corner
+floor rect  23  19  24  21  flat 6   # I
+floor rect  15  19  16  21  flat 6   # I
+floor rect  19  13  21  17  ramp y 13 17 8 6   # up the palm hill
+floor rect  15   9  21  13  flat 8   # the PALM HILL
+floor rect  21  10  22  12  flat 8   # I
+hole  half right tile 20 9          # a diagonal corner
+hole  half left tile 15 12          # a diagonal corner
+hole  half down tile 20 12          # a diagonal corner
+wall  rect  15   9  16  10  flat 13   # a palm, on the hill's far corner
+wall  rect  14   8  18   9  flat 13.5   # its fronds
+wall  rect  14   9  15  10  flat 13.5
+wall  rect  18   9  19  10  flat 10   # a rock
+floor rect   9  10  15  11  flat 8   # the ROPE BRIDGE: 6 planks, 5 of them rotten
+floor rect   3   8   9  13  flat 8   # the LOOKOUT HILL
+hole  half right tile 8 8          # a diagonal corner
+hole  half left tile 3 12          # a diagonal corner
+wall  rect   3   8   4   9  flat 13   # a palm, on the hill's far corner
+wall  rect   3   7   6   8  flat 13.5   # its fronds
+wall  rect   4   8   5   9  flat 13.5
+floor rect   7  13   9  17  ramp y 13 17 8 6   # down to the cove
+floor rect   5  17  11  25  flat 6   # the COVE
+hole  half up tile 5 17          # a diagonal corner
+hole  half right tile 10 17          # a diagonal corner
+hole  half left tile 5 24          # a diagonal corner
+hole  half down tile 10 24          # a diagonal corner
+floor rect  22  37  23  39  flat -1   # out of the arch
+floor rect  20  39  26  47  flat -1   # the SEABED
+hole  half up tile 20 39          # a diagonal corner
+hole  half right tile 25 39          # a diagonal corner
+hole  half left tile 20 46          # a diagonal corner
+hole  half down tile 25 46          # a diagonal corner
+floor rect  16  40  17  41  flat -1   # the anchor
+floor rect  15  41  16  42  flat -1   # the anchor
+floor rect  16  41  17  42  flat -1   # the anchor
+floor rect  17  41  18  42  flat -1   # the anchor
+floor rect  16  42  17  43  flat -1   # the anchor
+floor rect  16  43  17  44  flat -1   # the anchor
+floor rect  16  44  17  45  flat -1   # the anchor
+floor rect  14  43  15  44  flat -1   # the anchor
+floor rect  14  44  15  45  flat -1   # the anchor
+floor rect  15  45  16  46  flat -1   # the anchor
+floor rect  16  45  17  46  flat -1   # the anchor
+floor rect  17  45  18  46  flat -1   # the anchor
+floor rect  18  44  19  45  flat -1   # the anchor
+floor rect  18  43  19  44  flat -1   # the anchor
+floor rect  21  47  25  50  ramp y 47 50 -1 0.5   # the WRECK's listing deck
+floor rect  21  50  25  53  flat 0.5   # her poop
+floor half right tile 21 53 flat 0.5
+floor rect  22  53  24  54  flat 0.5   # W
+floor half up tile 24 53 flat 0.5
+floor half right tile 22 54 flat 0.5
+floor half up tile 23 54 flat 0.5
+guard rect  24  47  25  53 side +x
+wall  rect  20  47  21  48  flat 0.5   # a rib
+wall  rect  20  49  21  50  flat 1.25   # a rib
+wall  rect  20  51  21  52  flat 2   # a rib
+float rect   0   0  64  64
+float rect  29  41  43  48 thick 1
+float rect  41  37  43  41 thick 0.5
+float rect  25  33  46  37 thick 2
+float rect  36  33  37  34 thick ground
+float rect  33  32  39  33 thick 3
+float rect  21  31  25  33 thick 1
+float rect  21  37  25  38 thick 1
+float rect  10  31  21  37 thick 2
+float rect   3  31  10  37 thick 3
+float rect  13  31  14  32 thick ground
+float rect   8  31   9  32 thick ground
+float rect   5  30  11  31 thick 3
+float rect  17  31  18  32 thick ground
+float rect   3  31   4  32 thick 2
+float rect  18  25  20  31 thick 0.5
+float rect  15   9  16  10 thick ground
+float rect  14   8  18   9 thick 0.75
+float rect  14   9  15  10 thick 0.75
+float rect  18   9  19  10 thick 2
+float rect   9  10  15  11 thick 0.5
+float rect   3   8   4   9 thick ground
+float rect   3   7   6   8 thick 0.75
+float rect   4   8   5   9 thick 0.75
+float rect  20  37  26  47 thick 1
+float rect  14  40  19  46 thick 0.5
+float rect  21  47  25  55 thick 1
+float rect  20  47  21  48 thick 1.5
+float rect  20  49  21  50 thick 2.25
+float rect  20  51  21  52 thick 3
+
+prop bumper 39 34
+prop bumper 38 36
+prop bumper 35 35
+prop bumper 33 34
+prop bumper 31 36
+prop bumper 30 33
+tube launch 27 34 25 34  speed -384 0 768
+water rect 21 33 25 37 top 2 bed -1 ripple 22 35
+arch 22 36 +y guard
+prop platform 13 32 6 period 256
+prop life 13 31 once
+prop bumper 16 35
+prop bumper 15 32
+prop key 4 32 channel ring
+pad steel 20 36
+prop gate 19 31 channel ring along y style picket
+prop blower 18 27 face +x region 19 26 19 29 strength 10 gust 96 160 flag
+spring 19 25 640
+surface sand rect 18 19 21 22
+hump 19 18 6 along x 3 height 8
+prop crack 9 10
+prop crack 10 10
+prop crack 11 10
+prop crack 12 10
+prop crack 13 10
+goal tile 7 22 flat 6
+goal tile 9 22 flat 6
+goal tile 8 21 flat 6
+goal tile 8 23 flat 6
+surface sand rect 7 21 8 22
+surface sand rect 9 21 10 22
+surface sand rect 7 23 8 24
+surface sand rect 9 23 10 24
+prop spikes 20 41 26 43
+
+goal  rect 8 22 9 23  flat 6
+goal  rect 22 50 24 52  flat 0.5 exit 1 hidden
+start 30 46
+checkpoint 18 34 ball rubber   # flag 0
+checkpoint 19 30 ball rubber   # flag 1
+checkpoint 14 10 ball rubber   # flag 2
+checkpoint 22 38 ball steel   # flag 3 (steel)
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 33 43   # quay
+clock 3 36   # galleon
+floor tile 12 17  flat 6   # the lagoon clock's tile
+clock 12 17   # lagoon
+floor tile 20 53  flat 0.5   # the wreck clock's tile
+clock 20 53   # wreck
+
+# the autopilot's route
+way 30 46
+way 30 42
+way 41 42
+way 42 41
+way 42 37
+way 41 35
+way 39 35
+way 37 34
+way 35 34
+way 33 35
+way 31 34
+way 28 34
+way 27 34
+way 25 34
+way 19 34
+way 18 34
+way 16 34
+way 14 34
+way 13 35
+way 10 35
+way 6 35
+way 5 34
+way 4 32
+way 6 32
+way 9 32
+way 11 32
+way 13 33
+way 15 33
+way 17 32
+way 19 32
+way 19 31
+way 19 25
+way 19 20
+way 19 18
+way 19 17
+way 20 13
+way 19 10
+way 15 10
+way 9 10
+way 8 10
+way 8 13
+way 8 17
+way 8 21
+way 8 22
+# the SWIM way: a branch (the tool's alone)
+way 25 35 branch SWIM
+way 24 35 branch SWIM
+way 23 33 branch SWIM
+way 23 32 branch SWIM
+way 23 31 branch SWIM
+way 21 31 branch SWIM
+way 20 31 branch SWIM
+# the CHEST way: a branch (the tool's alone)
+way 18 34 branch CHEST
+way 20 36 branch CHEST
+way 20 35 branch CHEST
+way 21 35 branch CHEST
+way 22 36 branch CHEST
+way 22 38 branch CHEST
+way 22 40 branch CHEST
+way 23 43 branch CHEST
+way 23 51 branch CHEST
+# the NEST way: a branch (the tool's alone)
+way 14 33 branch NEST
