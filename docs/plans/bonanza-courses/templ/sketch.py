@@ -18,6 +18,11 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from penkit import DIRV                    # noqa: E402,F401
 from protokit import Proto                 # noqa: E402
+sys.path.insert(0, HERE)
+try:                                        # the art step's file (templ/art.py): its decals, when there
+    import art as ART                       # noqa: E402
+except ImportError:
+    ART = None
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 MARGIN, ORIGIN, WIDTH = 7, None, None
@@ -220,12 +225,37 @@ p.float(9, 19, 14, 22, thick=2)
 p.wall(9, 11, 10, 12, ZA + 4, col=GOLD, note="the altar's obelisks", thick=6)
 p.wall(11, 11, 12, 12, ZA + 4, col=GOLD, thick=6)
 
-p.clock(28, 12, ZH, "temple", own_tile=True)
-p.clock(28, UY, ZB, "undercroft", own_tile=True)  # between the glass's kerb and the plate: in view from the ghat,
+# the clocks: the PICK is a STELE IN RISING WATER - the temple sinking as the time goes (templ/CLOCKS.md; its
+# frames are drawn, priced and checked in templ/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which
+# an art step may not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool
+# support"); until then the course ships the tool's crystal.  `--flood` forces the names (a file that compiles only
+# once they are in).  The file's order is the route's: the water at the stele's foot at the temple, half way up it
+# in the undercroft, at the digits' sill at the altar.  No clock moved for the art.
+CLOCK_FRAMES = ("flood0", "flood1", "flood2")
+
+
+def _frames():
+    if "--flood" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 3
+    except Exception:
+        return (None,) * 3
+
+
+_FR = _frames()
+p.clock(28, 12, ZH, "temple", own_tile=True, frame=_FR[0])
+p.clock(28, UY, ZB, "undercroft", own_tile=True, frame=_FR[1])  # between the glass's kerb and the plate: in view from the ghat,
 #                                                  the shrine, the undercroft, the spikes and the lift's head (G12), and
 #                                                  in front of no lane a ball rolls along (a clock on the east arm's
 #                                                  side hid the steel ball on the spikes, TEMPL.md 11)
-p.clock(8, 13, ZA, "altar")
+p.clock(8, 13, ZA, "altar", frame=_FR[2])
+if ART:
+    p.comment("ART (docs/plans/bonanza-courses/templ/art.py draws the files and places them: templ/ART.md)")
+    for _ln in ART.lines():
+        p.raw(_ln)
 
 p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (21.5, 22.5), (21.5, 23.5),
            (21.5, 25.5), (21.5, SY - 0.5), (20.5, SY + 1.5), (18.5, SY + 1.5),        # the weir's lip, the shrine
