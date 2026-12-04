@@ -122,8 +122,8 @@ def fmt_hops(ok):
 
 # ---- the places (btop/sketch.py's) --------------------------------------------------------------------------------
 HIGH = 8                    # the high wire's column: level y 9 - 18 (z 7), its ramp 19 - 20 to z 6; the steel pad (8, 7)
-LOW = 11                    # the low wire: spans y 9 - 10 (z 7), 12 - 15 (7.75), 17 - 20 (8.5); the far platform z 5
-LIPS = (10, 15)             # the last tile of the low wire before each break (the breaks are y 11 and y 16)
+LOW = 11                    # the low wire: breaks at y 9 and y 17; spans y 10 - 16 (z 7.75), 18 - 20 (8.5); far platform z 5
+LIPS = (8, 16)              # the tile before each break: the platform's front row, and span 1's last
 NET = 15                    # the net: one column, y 10 - 20 (z 6), its ramp (15, 9) and the glass pad (15, 8)
 FAR = 21                    # the far platform's first row
 
@@ -186,7 +186,7 @@ def _hopper(t1, a, b, hy, again):
 
     def f(p, i):
         fx, fy = (p.gx & 4095) / 4096.0, (p.gy & 4095) / 4096.0
-        k = (a if fx < t1 else b) if p.gy >> 12 >= 11 else PY
+        k = (a if fx < t1 else b) if p.gy >> 12 >= 10 else PY
         cy = p.gy >> 12
         if cy in LIPS and p.gx >> 12 == LOW and fy >= hy and cy not in st["armed"] and not p.air:
             st["armed"].add(cy)
@@ -203,7 +203,7 @@ HOPPERS = [(t1, a, b, hy, ag) for t1 in (0.4, 0.5, 0.6) for a in (PX, K_D) for b
 
 
 def wire_low(c, mat):
-    """every HOPPER from rest at (11, 7) and (11, 8) on the high platform: -> (tried, across, fastest steps); across
+    """every HOPPER from rest at (11, 7) and (11, 8) on the high platform (the first break is the tile past (11, 8)): -> (tried, across, fastest steps); across
     is grounded on the far platform within a tile of the wire's column, unbroken (glass that climbs the wire
     shatters on the drop at its end: run() counts that SHAT, not across)"""
     n = ok = 0
