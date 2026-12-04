@@ -315,8 +315,10 @@ def m_lift(L):
     for d in range(0, 256, 32):
         for w in range(0, 264, 8):
             p = ball(c, 30, 24, n=d, mat=STEEL, ch=PLUS)
-            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (MY if zu(p) < 6.9 else (MX if cell(p)[0] > 29 or cell(p)[1] <= 22 else MY)), 700,
-                       stop=lambda p: p.mat == RUBBER)
+            # wait; -y onto the slab; idle while it rises; at the top -x off it, -y past the tower, -x onto the pad
+            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (
+                MY if zu(p) < 6.9 else (MX if cell(p)[0] > 29 or cell(p)[1] <= 22 else MY)), 700,
+                stop=lambda p: p.mat == RUBBER)
             if r == "stop":
                 out.append("%d: wait %.1f s, there %.1f s" % (d, w / SEC, i / SEC))
                 break
