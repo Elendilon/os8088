@@ -545,7 +545,7 @@ def index(here=HERE):
         d.text((x + 10, y + 8), "%d  %s" % (i + 1, titles[tag]), font=font(22, True), fill=(255, 255, 255))
         d.text((x + 10 + d.textlength("%d  %s" % (i + 1, titles[tag]), font=font(22, True)) + 12, y + 13), levels[tag],
                font=font(15, True), fill=chip)
-    page.save(os.path.join(here, "index.png"))
+    page.quantize(96, dither=Image.Dither.NONE).save(os.path.join(here, "index.png"), optimize=True)
 
 
 if __name__ == "__main__":

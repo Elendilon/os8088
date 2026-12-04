@@ -193,9 +193,10 @@ hole  half right tile 42 27          # a diagonal corner
 hole  half left tile 39 31          # a diagonal corner
 hole  half down tile 42 31          # a diagonal corner
 
-prop bumper 23 35
-prop bumper 21 36
-prop bumper 19 35
+prop bumper 24 35
+prop bumper 22 36
+prop bumper 20 35
+prop bumper 18 36
 prop popspikes 20 32 period 128 on 72 seed 0
 prop popspikes 20 33 period 128 on 72 seed 0
 prop popspikes 20 34 period 128 on 72 seed 0
@@ -270,7 +271,10 @@ clock 42 28   # islet
 # the autopilot's route
 way 28 38
 way 26 36
-way 16 36
+way 24 36
+way 22 35
+way 20 36
+way 18 35
 way 16 35
 way 16 32
 way 17 33
@@ -292,9 +296,9 @@ way 26 29
 way 23 29
 way 22 29
 way 21 28
-way 24 27
-way 25 27
-way 26 26
+way 24 28
+way 25 28
+way 26 27
 way 27 25
 way 27 24
 way 26 23
@@ -325,7 +329,7 @@ way 19 29 branch SLOW
 way 16 29 branch SLOW
 way 16 28 branch SLOW
 way 17 27 branch SLOW
-way 20 27 branch SLOW
+way 20 28 branch SLOW
 # the STAIR way: a branch (the tool's alone)
 way 28 23 branch STAIR
 way 27 22 branch STAIR
