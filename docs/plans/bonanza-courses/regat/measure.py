@@ -422,8 +422,44 @@ def m_soft(L):
     print("   not at all: %s" % sorted(set(succ) - anyhow))
 
 
+def m_drops(L):
+    """every edge a GLASS or STEEL ball can leave (the tiles where a player has that ball), at 128 and 384 toward
+    it: where it comes down on a LOWER floor, the height it fell and whether it broke (glass) or was stunned"""
+    c = L.c
+    out = collections.defaultdict(list)
+    for k in L.stand:
+        for mat in L.mat_at(k):
+            if mat not in (GLA, STE):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (k[0] + dx, k[1] + dy)
+                if n in L.zof:
+                    continue
+                for v in (128, 384):
+                    p = ball(c, *k, vx=dx * v, vy=dy * v, mat=mat)
+                    z0 = L.zof[k]
+                    was, landed = False, None
+                    for i in range(200):
+                        nf = p.nfall
+                        p.step(0)
+                        if p.nfall != nf:
+                            break
+                        if p.air:
+                            was = True
+                        elif was:
+                            landed = cell(p)
+                            break
+                    if landed and landed in L.zof and L.zof[landed] < z0:
+                        out[MN[mat]].append((k, landed, (z0 - L.zof[landed]) / 2.0, v, p.mat == mat))
+    for mn in ("glass", "steel"):
+        rows = out.get(mn, [])
+        print("DROPS as %s: %d launches come down on a lower floor%s" % (mn, len(rows), "" if rows else ""))
+        for k, l, dz, v, same in rows:
+            print("   %s -> %s, %.1f units down at %d: %s" % (k, l, dz, v, "intact" if same else "BROKE/changed"))
+
+
 SECTIONS = [("reach", m_reach), ("crevasse", m_crevasse), ("moraine", m_moraine), ("slalom", m_slalom),
-            ("thin", m_thin), ("strait", m_strait), ("floes", m_floes), ("spring", m_spring), ("held", m_held),
+            ("thin", m_thin), ("strait", m_strait), ("floes", m_floes), ("spring", m_spring), ("drops", m_drops), ("held", m_held),
             ("soft", m_soft)]
 
 
