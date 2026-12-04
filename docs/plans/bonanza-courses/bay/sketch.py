@@ -172,7 +172,9 @@ p.floor("I", 16, 17, 23, 23, ZB, "the landing BEACH")
 p.octa(16, 17, 23, 23)
 p.floor("I", 23, 19, 24, 21, ZB)
 p.floor("I", 15, 19, 16, 21, ZB)
-p.surface("sand", 18, 19, 21, 23, SAND)
+p.surface("sand", 18, 20, 21, 23, SAND)                # the landing rows only: a row of plain beach before the
+# ramp lets the ball leave the sand rolling (from rest on the sand the climb was so slow that a tap against it
+# rolled the ball back down and turned the camera: --camcheck's DITHER MAP, BAY.md 11)
 # (the pen-in's DUNE, a hump across the beach, is gone: from the dead landing on the sand no arrow got over it, BAY.md 11)
 p.ramp("I", "y", 19, 13, 21, 17, ZH, ZB, "up the palm hill")
 p.floor("I", 15, 10, 21, 13, ZH, "the HILL, 3 deep: the bridge leaves from its back row")
