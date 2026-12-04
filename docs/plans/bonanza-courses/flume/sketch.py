@@ -124,8 +124,6 @@ LX0, LY0 = RX1 + GAP, RY1 + GAP     # the landing's main square
 LW, ARMN = 5, 1                      # the far side's square (it lands at 34.9 - 36.2, FLUME.md 3), its north arm
 p.floor("L", LX0, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, ZL, "the far side and its north arm")
 p.floor("L", LX0 - GAP - ARM, LY0, LX0, LY0 + LW, ZL, "its west arm")
-p.surface("sand", LX0, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, (235, 215, 140))    # where the jump comes down
-p.surface("sand", LX0 - GAP - ARM, LY0, LX0, LY0 + LW, (235, 215, 140))
 SY = LY0 + 1                        # the sluices' row (2 wide), out of the far side's WEST arm
 p.guard(LX0 - GAP - ARM, LY0 + LW - 1, LX0 + LW, LY0 + LW, sides=["+y"])        # the far side's rails: a landing that
 p.guard(LX0 + LW - 1, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, sides=["+x"])         # skids on does not go over
@@ -137,63 +135,71 @@ AX1 = LX0 - GAP - ARM               # the west arm's west edge: the approach run
 p.floor("L", AX1 - 3, SY, AX1, SY + 2, ZL, "the sluices' approach")
 p.flag(AX1 - 2, SY, name="flag 2: the sluices")
 BSTYLE = "picket"
+BON = int(os.environ.get("FLUME_BON", "80"))        # each sluice down 80 of 128 steps (1.45 s)
+BSEED2 = int(os.environ.get("FLUME_BS2", "36"))     # sluice 2 opens 60 steps after sluice 1: the run's pace
 S1 = AX1 - 3                        # sluice 1's EAST edge
 p.floor("B", S1 - 3, SY, S1, SY + 2, ZL, "sluice 1 (a drawbridge's own floor)")
-p.bridge(S1 - 3, SY, S1, SY + 2, period=128, on=64, seed=96, style=BSTYLE)
+p.bridge(S1 - 3, SY, S1, SY + 2, period=128, on=BON, seed=96, style=BSTYLE)
 p.floor("L", S1 - 5, SY, S1 - 3, SY + 2, ZL, "the pier between the sluices")
 p.wall(S1 - 5, SY - 1, S1 - 4, SY, ZL + 4, note="the sluice gantry, behind the pier: two posts and a beam")
 p.wall(S1 - 4, SY - 1, S1 - 3, SY, ZL + 4)
 p.floor("B", S1 - 8, SY, S1 - 5, SY + 2, ZL, "sluice 2")
-p.bridge(S1 - 8, SY, S1 - 5, SY + 2, period=128, on=64, seed=96, style=BSTYLE)
+p.bridge(S1 - 8, SY, S1 - 5, SY + 2, period=128, on=BON, seed=BSEED2, style=BSTYLE)
 
-ZW, ZB = 4, 1                       # the plunge pool's top and bed
+ZW = 4                              # the plunge basin
 
 # 6. THE WHIRLPOOL, in its rock terrace ------------------------------------------------------------------------
 TX1 = S1 - 8                        # the terrace's east edge (the sluices come in here)
-TN = 8
-TX0, TY0 = TX1 - TN, SY - 3
-PX, PY, PR, PD = TX0 + 4, TY0 + 4, 3, 16     # the bowl: its centre corner, radius (tiles) and depth (px): the
+TN, TW = 8, 10                      # the terrace: 8 rows, 10 columns (3 of sand before the bowl)
+TX0, TY0 = TX1 - TW, SY - 3
+PX, PY, PR, PD = TX0 + 4, TY0 + 5, 3, int(os.environ.get("FLUME_PD", "8"))    # the bowl: its centre corner, radius (tiles) and depth (px): the
                                              # STANDARD pit (SPEC.md 141.28.4), the masks' price (FLUME.md 11)
-p.floor("V", TX0, TY0, TX1, TY0 + TN, ZL, "the whirlpool's TERRACE, 8 x 8")
-p.pit(PX, PY, ZL, PR, PD)
-WOUT = (PX, TY0 + TN + 1)           # the waterfall's mouth: the cell the teleport puts the ball out on
-p.teleport((PX - 1, PY - 1, PX + 1, PY + 1), WOUT, kind="drop", out="+y", extra="height 6")
-for x, h in zip(range(TX0, TX1), (3, 5, 6, 4, 7, 5, 4, 3)):               # the canyon wall behind the bowl
-    p.wall(x, TY0 - 1, x + 1, TY0, ZL + h)
+ZV = ZL + int(os.environ.get("FLUME_ZUP", "1"))   # the terrace: a step UP off the sluices (a ramp), so the ball
+                                                # comes to the bowl slow - at pace it flies the rim (G3)
+p.floor("V", TX0, TY0, TX1 - 1, TY0 + TN, ZV, "the whirlpool's TERRACE, 10 x 8")
+p.ramp("V", "x", TX1 - 1, TY0, TX1, TY0 + TN, ZV, ZL, "the terrace's lip, up from the sluices")
+p.pit(PX, PY, ZV, PR, PD)
+WOUT = (PX + TY0 + TN + 1 - PY, TY0 + TN + 1)       # the waterfall's mouth: the cell the teleport puts the ball out on - straight
+                                    # DOWN the screen from the hole (x - y the bowl's), so the camera's jump is a
+                                    # vertical one (G3)
+p.teleport((PX - 1, PY - 1, PX + 1, PY + 1), WOUT, kind="launch", out="+y", extra="speed 0 0 0 height 6")
+# (a LAUNCH at rest, not a DROP: the ball falls STRAIGHT down the cliff - a drop throws it out along +y, which is
+# a flight across the screen, G3; FLUME.md 11)
+p.surface("sand", PX + PR, TY0, TX1, TY0 + TN, (200, 180, 120))   # the terrace's entry: the sluices' pace taken
+                                                                   # off before the bowl (it jumped the bowl, G3)
+for x, h in zip(range(TX0, TX1), (3, 5, 6, 4, 7, 5, 4, 3, 4, 3)):               # the canyon wall behind the bowl
+    p.wall(x, TY0 - 1, x + 1, TY0, ZV + h)
 for y, h in zip(range(TY0, TY0 + TN), (6, 0, 4, 3, 5, 2, 3, 2)):          # ...and the crags on its west
     if h:
-        p.wall(TX0 - 1, y, TX0, y + 1, ZL + h)
-p.floor("V", TX0 - 1, TY0 + 1, TX0, TY0 + 2, ZL + 2, "a ledge in the crags: the terrace clock's")
-p.wall(TX0 - 1, TY0 + TN, TX1, TY0 + TN + 1, max(ZL + 2, ZW + 8), note="the CLIFF: the waterfall's mouth is in its face")
+        p.wall(TX0 - 1, y, TX0, y + 1, ZV + h)
+p.floor("V", TX0 - 1, TY0 + 1, TX0, TY0 + 2, ZV + 2, "a ledge in the crags: the terrace clock's")
+p.wall(TX0 - 1, TY0 + TN, WOUT[0] + 4, TY0 + TN + 1, max(ZV + 2, ZW + 8), note="the CLIFF: the waterfall's mouth is in its face")
 
-# 7. THE PLUNGE POOL -------------------------------------------------------------------------------------------
-QX, QY = PX - 1, TY0 + TN + 1       # the pool's NW corner
-p.water(QX + 1, QY, QX + 5, QY + 3, ZW, ZB, extra="ripple %d %d" % (QX + 3, QY + 1))   # (4 x 3: FLUME.md 11)
-p.floor("P", QX + 1, QY + 3, QX + 6, QY + 4, ZW, "the south bank")
-p.wall(QX, QY, QX + 1, QY + 4, ZW + 2, note="rocks: the pool's west side")
-p.floor("P", QX + 5, QY, QX + 6, QY + 3, ZW, "the lip")
-p.floor("P", QX + 6, QY, QX + 8, QY + 4, ZW, "the east bank")
-p.wall(QX + 7, QY, QX + 8, QY + 2, ZW + 1.5, note="rocks: one lane out")
-p.wall(QX + 7, QY + 3, QX + 8, QY + 4, ZW + 1.5)
-p.flag(QX + 7, QY + 2, name="flag 3: the log jam")
+# 7. THE PLUNGE BASIN under the mouth -------------------------------------------------------------------------
+QX, QY = WOUT[0] - 1, TY0 + TN + 1   # the basin's NW corner: the rocks' column
+p.floor("P", QX + 1, QY, QX + 5, QY + 3, ZW, "the PLUNGE BASIN: wet rock under the falls (FLUME.md 11: water's swim was "
+        "a flight, G3, and seconds)")
+p.wall(QX, QY, QX + 1, QY + 3, ZW + 2, note="rocks: the basin's west side")
+p.wall(QX + 4, QY + 1, QX + 5, QY + 3, ZW + 1.5, note="rocks: the lane out is the cliff's foot")
+p.flag(QX + 4, QY, name="flag 3: the log jam")
 
 # 8. THE LOG JAM, and the dock at its foot (FLUME.md 11: the sawmill went for the part's size) ----------------
-JX = QX + 8                         # the jam's first fall
-for i in range(3):                  # three falls, a row of pop-up logs on the flat under each
-    p.ramp("J", "x", JX + 2 * i, QY + 1, JX + 2 * i + 1, QY + 4, ZW - i, ZW - i - 1, "the log jam: fall %d" % (i + 1))
-    p.floor("J", JX + 2 * i + 1, QY + 1, JX + 2 * i + 2, QY + 4, ZW - i - 1)
-    p.popspikes([(JX + 2 * i + 1, y) for y in (QY + 1, QY + 2, QY + 3)], 128, 48, seed=32 * i, step=0)
-ZD = ZW - 3                         # the dock
+JX = QX + 5                         # the jam: a flat run of six tiles, a row of pop-up logs on every other
+p.floor("J", JX, QY, JX + 6, QY + 3, ZW, "the LOG JAM (flat: its falls were hops across the screen, G3)")
+for i in range(3):
+    p.popspikes([(JX + 2 * i + 1, y) for y in (QY, QY + 1, QY + 2)], 128, 48, seed=(128 - 32 * i) % 128, step=0)
+    # (the logs rise in a wave that FOLLOWS the run: each row 32 steps after the last)
+ZD = ZW                             # the dock
 DX0 = JX + 6
-p.floor("D", DX0, QY, DX0 + 3, QY + 4, ZD, "the DOCK, at the jam's foot")
-p.guard(DX0, QY, DX0 + 3, QY + 4, sides=["-y", "+x", "+y"])
-CUP = (DX0 + 1, QY + 2)
+p.floor("D", DX0, QY, DX0 + 3, QY + 3, ZD, "the DOCK, at the jam's foot")
+p.guard(DX0, QY, DX0 + 3, QY + 3, sides=["-y", "+x", "+y"])
+CUP = (DX0 + 1, QY + 1)
 p.cup(*CUP)
 p.exit("EXIT: the dock")
 
 p.clock(11, 11, ZC, "tower", own_tile=True)
-p.clock(TX0 - 1, TY0 + 1, ZL + 2, "terrace")
-p.clock(DX0 + 2, QY + 3, ZD, "dock")
+p.clock(TX0 - 1, TY0 + 1, ZV + 2, "terrace")
+p.clock(DX0 + 2, QY + 2, ZD, "dock")
 
 # the timber: thin decks on piers ------------------------------------------------------------------------------
 PIERS = os.environ.get("FLUME_PIERS", "few")     # (FLUME.md 11: a pier is a column to the ground plane, and
@@ -220,7 +226,7 @@ ZONE_OUT = int(os.environ.get("FLUME_ZONE", "2"))
 ZONES = {"R": ZONE_OUT, "L": 0}
 ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("FLUME_ZONES", "").split(",") if t)})
 NOOC_IDLE = {(12, 6), (13, 6), (20, 25), (15, 31), (16, 31), (17, 31), (21, 31), (22, 31), (23, 31), (18, 32), (19, 32),
-             (7, 34), (7, 35)}   # the cells the compiler names IDLE for a `noocclude` (SPEC.md 141.53.1)
+             (7, 34), (7, 35), (16, 30), (18, 31), (19, 31), (20, 31), (9, 34), (9, 35)}   # the cells the compiler names IDLE for a `noocclude` (SPEC.md 141.53.1)
 NOOC_PLAY = set()                   # the void cells the compiler finds the ball IN during play: they keep theirs
 
 
@@ -293,7 +299,7 @@ def bowl(x, y):
     """a point in the whirlpool, with the bowl's height there"""
     r = ((x - PX) ** 2 + (y - PY) ** 2) ** 0.5
     t = min(1.0, max(0.0, (r - 1) / (PR - 1.0)))
-    return (x, y, ZL - PD / 8.0 * (1 - t * t))
+    return (x, y, ZV - PD / 8.0 * (1 - t * t))
 
 
 R = [(9.5, 9.5), (10.5, 10), (12, 10), (16, 10)]
@@ -301,11 +307,11 @@ R += [(x, y) for x, y, _z in FW[1:]]
 R += [(RX0 + 3, RY0 + 2.5), (RX1 - 1, RY1 - 1), "arc", (LX0 + 1.5, LY0 + 1.5), (LX0 - .5, SY + 1),
       (AX1 - 1.5, SY + 1), (S1 - .5, SY + 1), (S1 - 3.5, SY + 1), (S1 - 5.5, SY + 1), (S1 - 8.5, SY + 1),
       (PX + 3.5, SY + 1)]
-BOWL = ((3.5, 1), (2, 2.8), (-.5, 3), (-2.6, 1.6), (-2.8, -.8), (-1, -2.6), (1.5, -2.4), (2.2, -.3), (1.3, 1.3),
-        (-.4, 1.5), (-1.3, .2), (-.5, -.6), (0, 0))  # the sheet's line round the bowl, in from the east
-R += [bowl(PX + dx * PR / 4.0, PY + dy * PR / 4.0) for dx, dy in BOWL]
-R += ["arc", (WOUT[0] + .5, QY + 2.5, ZW),         # (the waterfall: the mouth, and down in the pool)
-      (QX + 7.5, QY + 2.5), (JX + 2, QY + 2.5), (JX + 6, QY + 2.5), (CUP[0] + .5, CUP[1] + .5)]
+BOWL = ((2.6, -1), (.2, -1.8), (-1.7, -.6), (-1.2, 1.3), (.6, 1.4), (1.2, .1), (.3, -.5), (0, 0))
+# (the line round the bowl in tiles from its centre: in along the row north of the hole, round once, down it)
+R += [bowl(PX + dx, PY + dy) for dx, dy in BOWL]
+R += ["arc", (WOUT[0] + .5, QY + .5, ZW),         # (the waterfall: the mouth, and down in the basin)
+      (QX + 4.5, QY + .5), (JX + 2, QY + 1.5), (JX + 6, QY + 1.5), (CUP[0] + .5, CUP[1] + .5)]
 for q in R:
     if q == "arc":
         p.arcs.add(("main", len(p.route)))
@@ -327,8 +333,8 @@ p.beat(S1 - 4, SY + 1, "The sluices", "Two drawbridges on one timer, back west u
        "stopping on the pier costs a whole cycle.")
 p.beat(PX - 2, PY - 2, "The whirlpool", "The bowl takes the ball round and down, and the hole at its centre "
        "swallows it. Its other end is the mouth in the cliff, straight below.")
-p.beat(WOUT[0] + 2, WOUT[1] + .2, "The waterfall", "It comes out of a mouth high in the cliff and falls into "
-       "the plunge pool. Rubber floats; water kills the bounce. Swim for the gap in the rocks.", z=ZW + 5)
+p.beat(WOUT[0] + 2, WOUT[1] + .2, "The waterfall", "It comes out of a mouth high in the cliff and drops "
+       "straight down to the plunge basin, six units. Out along the cliff's foot: the gap in the rocks.", z=ZW + 5)
 p.beat(JX + 3, QY + 2.5, "The log jam", "Three short falls, and under each a row of logs (pop-up spikes) that "
        "surface in a wave. Go with the wave, not into it.")
 
