@@ -150,6 +150,8 @@ p.floor("M", 21, 22, 22, SY, ZW, "the WEIR: the pool's open lip, from the ghat's
 p.floor("K", 20, SY, 22, PY1, ZW, "the island SHRINE: its landing")
 p.floor("K", 17, SY, 20, PY1, ZW + 0.5, "...and its dais: a half step up (rolled)")
 p.guard(17, PY1 - 1, 22, PY1, sides=["+y"])
+p.guard(21, PY1 - 1, 22, PY1, sides=["+x"])   # the landing's front corner: the dive goes in a row back from the
+#                                              arches, where the arch's wall does not hide the sinking ball
 p.wall(16, SY, 17, SY + 1, ZW + 6, col=GOLD, note="the shrine's obelisks")
 p.wall(16, SY + 2, 17, SY + 3, ZW + 6, col=GOLD)
 p.wall(16, SY + 1, 17, SY + 2, ZW + 2, col=STONE, note="the shrine's altar stone, between them: its back is shut")
@@ -183,10 +185,10 @@ p.cut(31, UY + 2, "down")
 p.cut(21, UY + 2, "left")
 p.floor("U", 29, 24, 32, UY, ZB, "the east arm, up to the lift")
 p.spikes(29, 25, 32, 30)
-p.raw("prop platform 30 23 %d period 256 dwell 16 seed 196" % (ZT - ZB))   # MEASURED: seeds 192 - 198 meet the
+p.raw("prop platform 30 23 %d period 256 dwell 16 seed 224" % (ZT - ZB))   # MEASURED: seed 224 meets the
 #                                                                route demo at the foot with the slab coming down (TEMPL.md 3)
 p.g("lift", at=(30, 23), rise=ZT - ZB, z=ZB)
-p.pad("rubber", 29, 23)
+p.pad("rubber", 28, 22)          # (back from the terrace's rail, which hid a quarter of it at (29, 23))
 p.wall(30, 22, 31, 23, ZT + 3, col=STONE, note="the lift's tower: a ball that rolls on across the slab stops on it")
 
 # 4. THE BRIDGES and the SANCTUM: afloat at the terrace's level, off its west end ----------------------------------
@@ -225,7 +227,7 @@ p.route = [(25.5, 12.5), (25.5, 15), (25.5, 17.5), (25.5, 20), (23, 21.5), (22.5
            #                           which a steel ball on the bed never is: the search finds the sink and the arch)
            (22.5, PY1 + 0.5), (22.5, UY + 1.5), (23.5, UY + 1.5), (28.5, UY + 1.5), (30.2, UY + 1.2),
            (30.5, 29.5), (30.5, 25), (30.5, 24.5),
-           (30.5, 23.5), (29.5, 23.5), (28, 21.5), (25, 20.5), (22.5, 20), (20, 20), (18, 20.5), (15, 20),
+           (30.5, 23.5), (28.5, 22.5), (28, 21.5), (25, 20.5), (22.5, 20), (20, 20), (18, 20.5), (15, 20),
            (13, 20.5), (10.5, 20.5), (10.5, 19), (10.5, 17), (10.5, 14.5)]
 
 p.label(30.5, 23.5, ZB + 3, "LIFT", (255, 120, 255))
