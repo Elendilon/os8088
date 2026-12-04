@@ -244,8 +244,8 @@ p.guard(33, 13, 34, 25, sides=["-x"])
 p.half("W", "down", 32, 25, Z1)      # the curve's inside
 p.pad("steel", 33, 13)
 p.pad("steel", 34, 13)
-p.boost(33, 14, "+y")
-p.boost(34, 14, "+y")
+# (no boost pad right after the steel pads: a ball braked there and let go was thrown back down the express by it,
+# and the camera reversed - the dither map, cam_dither on the Hercules at every tap: RAIL.md 11)
 p.spikes(33, 19, 35, 23)             # the SPIKED TRACK: 4 rows, the whole width (the course's rows 15 - 18)
 for y in (23, 24):
     p.boost(33, y, "+y")

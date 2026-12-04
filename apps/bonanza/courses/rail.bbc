@@ -126,8 +126,6 @@ prop plate 28 11 channel ring
 prop bridge 29 13 31 15 channel ring
 pad steel 33 16
 pad steel 34 16
-prop boost 33 17 face +y
-prop boost 34 17 face +y
 prop spikes 33 18 35 22
 prop boost 33 22 face +y
 prop boost 34 22 face +y
