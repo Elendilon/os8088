@@ -51,7 +51,7 @@ wall  rect  27  26  28  27  flat 5.25   # a headstone
 wall  rect  30  22  31  23  flat 5.25   # a headstone
 wall  rect  27  20  28  21  flat 5.25   # a headstone
 floor rect  21  23  25  29  flat 2.5   # the CELLAR
-guard rect  21  28  23  29 side +y
+guard rect  21  28  24  29 side +y
 wall  rect  21  22  24  23  flat 5   # the cellar's back wall, under the porch
 floor rect  25  28  28  29  flat 4   # the churchyard's corner by the coal chute
 floor rect  27  29  28  30  flat 4   # the crypt's door
@@ -95,7 +95,7 @@ surface sand rect 18 24 19 25
 surface sand rect 18 25 19 26
 surface sand rect 19 23 20 24
 surface sand rect 19 25 20 26
-tube keep 23 28 26 28 
+tube keep 24 28 25 28 
 prop gate 27 29 channel cross along y art crumble
 prop blower 8 24 face up region 8 24 8 24 strength 96 top 7 lift
 prop membrane 10 27 11 30
@@ -106,6 +106,14 @@ pad glass 10 31
 noocclude rect 5 8 10 9
 noocclude rect 4 9 10 10
 noocclude rect 4 10 6 12
+# ART (docs/plans/bonanza-courses/manor/art.py draws the files and places them: manor/ART.md)
+art manor_walk.bba -173 257 world
+art manor_graves.bba -8 348 world
+art manor_dust.bba -134 147 world
+art manor_books.bba -351 146 world
+art manor_slates.bba -236 67 world
+art manor_coal.bba -75 335 world
+art manor_skull.bba -52 439 world
 
 goal  rect 7 11 8 13  flat 15
 goal  rect 26 31 28 33  flat 4 exit 1 hidden

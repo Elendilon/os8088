@@ -320,10 +320,10 @@ def m_cellar(L):
         r, i, last = run2(p, k, 440)
         print("   on the coal heap (21, 24), %-4s held 8 s: %s at %s" % (NAMES[k], r if r != "GOAL" else "GOAL exit %d" % p.exit,
                                                                      cell(p) if r != "FELL" else last))
-    p = ball(c, 23, S.CY1 - 3, ch=PLUS)
+    p = ball(c, 24, S.CY1 - 3, ch=PLUS)
     t0 = p.ntube
-    r, i = run(p, PY, 300, stop=lambda p: p.ntube > t0 and not p.air and cell(p) == (26, S.CY1 - 1))
-    print("   from (23, %d) the pair +y into the coal chute: %s at %s in %.1f s" % (S.CY1 - 3, "out" if r == "stop" else r,
+    r, i = run(p, PY, 300, stop=lambda p: p.ntube > t0 and not p.air and cell(p) == (25, S.CY1 - 1))
+    print("   from (24, %d) the pair +y into the coal chute: %s at %s in %.1f s" % (S.CY1 - 3, "out" if r == "stop" else r,
                                                                             cell(p), i / SEC))
     for ch in (PLUS, PLUS | CROSS):
         p = ball(c, 27, S.CY1 - 1, ch=ch)
@@ -332,9 +332,9 @@ def m_cellar(L):
             "with the crypt's key" if ch & CROSS else "no crypt's key", S.CY1 - 1, r, " exit %d" % p.exit if r == "GOAL"
             else "", cell(p)))
     for k in ALL8:
-        p = ball(c, 26, S.CY1 - 1, ch=PLUS)
+        p = ball(c, 25, S.CY1 - 1, ch=PLUS)
         r, i, last = run2(p, k, 440)
-        print("   by the chute's mouth (26, %d), no key, %-4s held 8 s: %s at %s" % (
+        print("   by the chute's mouth (25, %d), no key, %-4s held 8 s: %s at %s" % (
             S.CY1 - 1, NAMES[k], r, cell(p) if r != "FELL" else last))
 
 
