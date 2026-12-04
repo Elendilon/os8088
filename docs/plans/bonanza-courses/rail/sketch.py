@@ -7,8 +7,8 @@ and it ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto th
 
 A model railway, MEDIUM, rubber and steel, two equal exits.  The track is an oval of embankment laid like a train
 set, and the ball is the train.  It leaves the STATION, crosses the LEVEL CROSSING (two drawbridges out of step),
-dives through the TUNNEL, takes the points onto the SIDING to throw the lever at the SIGNAL BOX, becomes the
-locomotive (steel) for the EXPRESS and is flung up the INCLINE into the middle of the oval - where the ROUNDHOUSE's
+dives through the TUNNEL, takes the LOOP past the SIGNAL BOX to throw the lever that lowers the points, becomes
+the locomotive (steel) for the EXPRESS and its SPIKED TRACK, and, rubber again, is flung up the INCLINE into the middle of the oval - where the ROUNDHOUSE's
 turntable deals it onto one of two lines: the MOUNTAIN line (exit 0, over the tunnel's roof and up a rocky spur)
 or the COAST line (exit 1, the sea wall the waves come over, a viaduct and the pier).  REFINED from the prototype
 (protos/rail.png): every number here is the course as it passes the course guide (RAIL.md 10 - 13).
@@ -435,21 +435,21 @@ p.beat(11, 25.5, "The level crossing", "Two drawbridges, a lane each, out of ste
 p.beat(19.5, 11.5, "The tunnel", "Into the hole at the hill's foot and out of the other side: the pipe on the "
        "hill shows the way through, to the arch in its far face. Remember the girder bridge that lands on "
        "the hill's flat roof: that is the Mountain line, crossing over.", z=10)
-p.beat(27, 8.5, "The signal box", "The line ahead is open: a drawbridge is up. Take the points onto the siding "
-       "and roll over the lever (the ring plate): the bridge comes down, and stays down.")
-p.beat(33.5, 18, "The express", "A steel pad: the ball is the locomotive. Boost pads run it down the east side "
-       "and throw it round the curve; the rail on the outside of the bend catches it.")
-p.beat(26, 26.8, "The incline", "One unit a tile, too steep to climb from a standstill: the boost pads' speed "
-       "carries the heavy ball up it. Rubber again at the top, and the buffers stop it.")
+p.beat(27, 8.5, "The signal box", "The line ahead is open: the points are up. Take the loop past the signal box, "
+       "roll over the lever (the ring plate) and come back down onto the points: they are down, and stay down.")
+p.beat(33.5, 13, "The express", "Steel pads: the ball is the locomotive. Boost pads run it down the east side and "
+       "over the SPIKED TRACK, which only the heavy ball walks; rubber pops on it.")
+p.beat(26, 26.8, "The incline", "Rubber pads at the corner make it the light ball again, and the boost pads behind "
+       "them fling it up the incline: one unit a tile, too steep to climb from a standstill.")
 p.beat(21.5, 25.5, "The roundhouse", "A turning bridge: every second it swings a quarter turn round its pivot. "
        "Roll on when it lines up, wait on the pivot, and leave when it points at the line you want: Mountain "
        "(up the screen), Coast (down it), or the engine shed and its heart.")
-p.beat(18, 4, "The Mountain line", "Out along the girder bridge, over the tunnel's roof, and up the spur: a "
-       "pitch of rack, a 3/4 step, a one-tile cleft to hop, a second pitch, a last step to the summit halt.")
+p.beat(18, 4, "The Mountain line", "Out along the girder bridge, over the tunnel's roof, up the rack to the first "
+       "ledge, then along the ledge road - one tile wide, the drop on its open side - to the summit halt.")
 p.beat(25, 32, "The Coast line", "Down to the sea wall. The waves (pop-up spikes) come over it in rows that "
-       "ripple along: follow a wave, never lead one.")
-p.beat(34.5, 32.5, "The viaduct and the pier", "One tile wide and no rail, out over the sea, then a turn on the stone pier "
-       "under the lighthouse to the finish.")
+       "ripple along with the ball: follow a wave, never lead one.")
+p.beat(34.5, 32.5, "The viaduct and the pier", "One tile wide and no rail, out over the sea, and straight on to "
+       "the pier's end under the lighthouse.")
 
 p.shift_marks()
 
