@@ -249,7 +249,8 @@ course. The GOLD line is the same exit.
 | `--guide`, the route demo and the GOLD run (`--log BZDHEDGE.BIN --log BZDHEDGE-GOLD.BIN`), both cards | G1 48.9 s and 38.9 s; G3 5 flights and 5, **0 panned**; G9; G10 4 clocks; G11 none touched; G12 14.2 s / 10.3 s and 11.1 s / 10.3 s |
 | the route demo | 2,688 steps (49.2 s), rubber, COMPLETE, 0 falls, 0 returns, 1 Hop, 3 of 3 flags, 1,808 bytes |
 | the GOLD run (`measure.py --gold DIR`) | 2,139 steps (38.9 s), exit 0, 0 falls, 3 Hops, 1 of 3 flags |
-| `--selfcheck` with this course alone | see the line below this table (the report gives the count) |
+| `--selfcheck` on this course alone, KEEP's 24 sections and `water` (`courses`, `gaps`, `routes`, `camcheck`, `clockvis`, `flags`, `hud`, `demos4`, `inc`, `compact`, `dither`, `budget`, `clockrule`, `av`, `guard`, `kit`, `width`, `blocks`, `camstop`, `reachpath`, `gate`, `spike`, `tilt`, `turn`, `water`; 3 min) | **314 items green**. The 10 red are the list's, not the course's, the same ten KEEP's sheet names: an AUTHOR course, moving air, a lift's slab, a pre-clock demo, TRIAL's and MOON's clock controls (three items), the pathway's ROLL (`path.bbc`'s pad 0), MILL's two stops, and the reach's red arm. None names HEDGE |
+| `--selfcheck` on this course alone, ALL 69 sections (50 min on a shared machine) | ends rc 1 without a tally: four sections RAISE on a one-course list (`path`: pad 0 plays ROLL; `pool`: no HOP; `clockocc` and `clockdig`: no FIRST). The list's, not the course's; every section that printed about HEDGE printed it clean (no hidden stretch, the clock rule, the cup's lip-outs, the split cells) |
 | `--camcheck` with the shipped and test courses and HEDGE | see the line below this table |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak rows):
