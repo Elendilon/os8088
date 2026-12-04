@@ -145,10 +145,10 @@ checkpoint 32 34 ball rubber   # flag 1
 checkpoint 52 33 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 6 10   # jetty: a yacht moored, its sail slack
-clock 21 28   # lake: the sail drawing
-clock 52 32   # beach: the sail full
-clock 35 9   # the lighthouse's lamp, lit
+clock 6 10 frame sail0   # jetty: a yacht moored, its sail slack
+clock 21 28 frame sail1   # lake: the sail drawing
+clock 52 32 frame sail2   # beach: the sail full
+clock 35 9 frame light3   # the lighthouse's lamp, lit
 
 # the autopilot's route
 way 7 9

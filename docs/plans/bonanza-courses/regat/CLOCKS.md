@@ -1,13 +1,14 @@
 # GLACIER REGATTA: clock options (2026-12-04, for the owner to pick)
 
 **THE PICK: `regatta`** - three ICE YACHTS whose sails fill down the course (`sail0`, `sail1`, `sail2`) and the
-LIGHTHOUSE'S LAMP at the finish (`light3`). **It is NOT yet in the course file**, and that is a tool matter, not
-a design one: a clock's frame is code in `tools/bbcourse.py` (`_CLOCK_DRAW`, `CLOCK_STYLES`), and this step
-was not allowed to change the tool. The frames live in [clocks/frames.py](clocks/frames.py) as the study's
-scratch (as KITE's windsock and KEEP's hourglass did before they were lifted into the tool), and
-[sketch.py](sketch.py) names them on the four `clock` lines **the moment the tool knows them** (its
-`CLOCK_FRAMES`); until then `regat.bbc` keeps the tool's `crystal`. Every number below is MEASURED with the
-frames installed in the compiling process (`clockkit.install`), on the course as committed, its art included.
+LIGHTHOUSE'S LAMP at the finish (`light3`). **INSTALLED (2026-12-04, the clock integration pass)**: the four
+frames are in `tools/bbcourse.py` (`_clock_sail`, `_clock_light`; SPEC.md 141.18.5.2), drawing exactly what
+[clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `regat.bbc` names them
+(`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): **ONE part, the 8-byte form
+62,905 + the song's 1,467 stored = 64,372, 652 under 65,024**; 963 blocks, 129 masks, 1,722 records, LZ4
+16,251 with the song; `--strict` clean; `--guide` with the route demo passes on both cards; visibility 0 of 7
+marks below, 0 hidden stretches on the route and the recorded demo. Every number below was taken BEFORE the
+install with the frames installed in the compiling process (`clockkit.install`), and the install met them.
 
 *The brief is the course guide's G23 ([README.md](../README.md) 1.5) and the method KEEP's
 ([keep/CLOCKS.md](../keep/CLOCKS.md)) through [../clockkit.py](../clockkit.py). REGAT's four clocks are the
