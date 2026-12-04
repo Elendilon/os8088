@@ -379,5 +379,10 @@ if __name__ == "__main__":
             "; %s %.0f" % (n, p.route_tiles(r)) for n, r in p.branches.items())))
     elif "--sheet" in sys.argv:
         sheet()
+    elif "--pics" in sys.argv:
+        o = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else HERE
+        p.iso(os.path.join(o, "iso.png"))
+        p.plan(os.path.join(o, "plan.png"))
+        print("wrote %s and %s" % (os.path.join(o, "iso.png"), os.path.join(o, "plan.png")))
     else:
         print(__doc__)

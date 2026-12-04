@@ -324,8 +324,8 @@ def m_scales(L):
                       ((37, S.FLANK_Y[1]), (36, S.LOW_Y))):
             p = ball(c, *start, mat=mat)
             r, i = run(p, flank_keys, 1500, stop=on_withers)
-            print("   %s from rest on %s: %s at %s after %.1f s" % (
-                MATN[mat], start, "on the withers" if r == "stop" else r, cell(p), i / SEC))
+            print("   %s from rest on %s: %s after %.1f s" % (
+                MATN[mat], start, "on the withers at %s" % (cell(p),) if r == "stop" else r, i / SEC))
     best = None
     for k in range(0, 120, 2):
         for hold in (1, 30):
@@ -338,11 +338,11 @@ def m_scales(L):
             if r == "stop":
                 print("   RUBBER CROSSED with a Hop at %d held %d" % (k, hold))
     print("   rubber from the flank's foot %s, its way held and a Hop tapped or held at every k of 60: no crossing "
-          "unless printed above; the furthest it died at %s" % ((37, S.FLANK_Y[1] + 1), best[4]))
+          "unless printed above" % ((37, S.FLANK_Y[1] + 1),))
     for start in (S.HIP, S.VC[0], landing(0)):
         p = ball(c, *start, mat=STEEL)
         r, i = run(p, D, 900, stop=on_withers)
-        print("   steel from rest on %s on the back, U held: %s at %s" % (start, r, cell(p)))
+        print("   steel from rest on %s on the back, U held: %s" % (start, r if r != "stop" else "on the withers"))
 
 
 def m_claws(L):
@@ -352,7 +352,7 @@ def m_claws(L):
         for y in (S.LOW_Y - 1, S.LOW_Y):
             p = ball(c, x, y, mat=STEEL)
             r, i = run(p, 0, 400)
-            print("   at rest on (%d, %d), let go 7 s: %s at %s" % (x, y, r, cell(p)))
+            print("   at rest on (%d, %d), let go 7 s: %s" % (x, y, "FELL (dragged off)" if r == "FELL" else "still at %s" % (cell(p),)))
         for y in (S.LOW_Y - 1, S.LOW_Y):
             p = ball(c, x + 2, y, mat=STEEL)
             r, i = run(p, MX, 300, stop=lambda p, x=x: cell(p)[0] <= x - 2)
@@ -565,7 +565,7 @@ def m_soft(L):
 
 
 def m_exits(L):
-    c = B.compile_course(L.path)
+    c = B.compile_course(open(L.path).read(), fname=L.path)
     for br in [None] + sorted(c.src.branches):
         r = B.autopilot_run(c, br)
         p = B.Physics(c, play=True)
@@ -579,7 +579,7 @@ def m_exits(L):
 
 
 def branch_log(path, out, br="SCALE"):
-    c = B.compile_course(path)
+    c = B.compile_course(open(path).read(), fname=path)
     r = B.autopilot_run(c, br)
     p = B.Physics(c, play=True)
     p.tsec = 0
@@ -597,7 +597,7 @@ def branch_log(path, out, br="SCALE"):
 def camdither(path, logs):
     """THE DITHER MAP on this course's own runs (the whole-list --camcheck is the lead's): each log, both cards,
     the guide's taps -> the samples and how many reverse"""
-    c = B.compile_course(path)
+    c = B.compile_course(open(path).read(), fname=path)
     for fn in logs:
         log = open(fn, "rb").read()
         for herc in (False, True):
