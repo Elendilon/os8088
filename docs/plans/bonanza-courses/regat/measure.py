@@ -329,7 +329,7 @@ def m_floes(L):
     fl = L.floew
     print("THE FLOES: two fans of %d gusting %d of %d steps, half a period apart (rubber %d a step on snow against "
           "the pair's 8)" % (fl[0]["wstr"], fl[0]["won"], fl[0]["wmask"] + 1, fl[0]["wstr"]))
-    hops = [((48, 42), (48, 38)), ((49, 37), (45, 35)), ((43, 34), (47, 32)), ((49, 31), (45, 29))]
+    hops = [((48, 41), (48, 38)), ((49, 35), (44, 35)), ((43, 32), (48, 32)), ((49, 29), (44, 29))]
     for a, b in hops:
         for lead in (4, 8, 12):
             good, plain = [], []

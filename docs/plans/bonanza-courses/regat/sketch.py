@@ -224,21 +224,21 @@ p.guard(47, 44, 48, 45, sides=["-x"])
 p.blower(47, 42, "-x", (38, 42, 46, 43), HEADWIND, flag=True)
 p.pad("rubber", 48, 40)
 
-# 7. BEATING UPWIND: floes a tile apart, gusts from each side in turn -----------------------------------------
-FLOES = [(47, 36, 50, 39), (43, 33, 46, 36), (47, 30, 50, 33), (43, 27, 46, 30)]
-CUTS = ["right left down", "up left", "right down", "up left"]
+# 7. BEATING UPWIND: floes a tile apart, each sharing one row with the next, gusts from each side in turn -----------------------------------------
+FLOES = [(47, 35, 51, 39), (42, 32, 46, 36), (47, 29, 51, 33), (42, 27, 46, 30)]   # each shares a row with the next
+CUTS = ["down", "up left", "right down", "up"]
 for (x0, y0, x1, y1), cuts in zip(FLOES, CUTS):
     p.floor("F", x0, y0, x1, y1, ZL)
     for side in cuts.split():
         cx, cy = {"up": (x0, y0), "right": (x1 - 1, y0), "left": (x0, y1 - 1), "down": (x1 - 1, y1 - 1)}[side]
         p.cut(cx, cy, side)
     p.float(x0, y0, x1, y1, 0.75)
-p.floor("R", 42, 31, 43, 32, ZL, "the west fan's rock")
-p.floor("R", 50, 34, 51, 35, ZL, "the east fan's rock")
-p.float(42, 31, 43, 32, 0.75)
-p.float(50, 34, 51, 35, 0.75)
-p.blower(42, 31, "+x", (43, 28, 49, 38), FLOEW, gust=FLOEG, flag=True)
-p.blower(50, 34, "-x", (43, 28, 49, 38), FLOEW, gust=FLOEG, seed=64, flag=True)
+p.floor("R", 41, 31, 42, 32, ZL, "the west fan's rock")
+p.floor("R", 51, 34, 52, 35, ZL, "the east fan's rock")
+p.float(41, 31, 42, 32, 0.75)
+p.float(51, 34, 52, 35, 0.75)
+p.blower(41, 31, "+x", (42, 28, 50, 38), FLOEW, gust=FLOEG, flag=True)
+p.blower(51, 34, "-x", (42, 28, 50, 38), FLOEW, gust=FLOEG, seed=64, flag=True)
 p.flag(48, 38, name="flag 2")
 p.spring(44, 27, SPRING)
 
@@ -279,8 +279,8 @@ p.route = [(5.5, 10.5), (9, 10.5), (11.5, 10.5), (12.5, 10.5), (14.5, 10.5), (20
            (MX0 + 1.5, 10.5), (35.5, 11.5), (35.5, 14), (35.5, 17.5), (30.5, 18.5), (30.5, 19.5), (33.5, 21),
            (33.5, 22.5), (30.5, 24.5), (30.5, 26.5), (33.5, 28), (34.5, 29.5), (35.5, 31.5), (35.5, LY1 + .5),
            (35.5, LY1 + 2.5), (35.5, 36.5), (36.5, 37.5), (37.5, 38.5), (36.5, 39.5), (35.5, 40.5), (35.5, 42.5),
-           (36.5, 43.5), (38.5, 43), (46.5, 43), (49.5, 43), (48.5, 40.5), (48.5, 37.5), (44.5, 34.5),
-           (48.5, 31.5), (44.5, 28.5), (44.5, 27.5), (44.5, 24.5), (47.5, 24), (47.5, 22), (47.5, 19.5),
+           (36.5, 43.5), (38.5, 43), (46.5, 43), (49.5, 43), (48.5, 40.5), (48.5, 37.5), (49.5, 35.5),
+           (43.5, 35.5), (43.5, 32.5), (49.5, 32.5), (49.5, 29.5), (44.5, 29.5), (44.5, 27.5), (44.5, 24.5), (47.5, 24), (47.5, 22), (47.5, 19.5),
            (43.5, 18.5)]
 
 if __name__ == "__main__":
