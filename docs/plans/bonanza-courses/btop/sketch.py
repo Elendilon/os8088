@@ -283,11 +283,35 @@ C4 = tuple(int(v) for v in os.environ.get("BTOP_C4", "31,6").split(","))
 CLOCKS = ((35, 30), C4, (8, 6), (22, 26))
 noocclude(p, FLIGHTS | set(CLOCKS))
 
-p.clock(35, 30, ZM, "the cannon", own_tile=True)
-p.clock(C4[0], C4[1], int(os.environ.get("BTOP_C4Z", ZT)), "the top stage", own_tile=True)
-p.clock(8, 6, ZT, "high platform", own_tile=True)
+# the clocks: the clock study's pick (btop/CLOCKS.md) is a circus BASS DRUM whose drumroll builds down the
+# programme - frames the tool has not got yet (clocks/frames.py, the study's scratch).  They are named here the
+# moment tools/bbcourse.py knows them (CLOCKS.md, "Tool support"); until then the tool's own `ball`, which on this
+# palette is a red-and-white circus ball and costs less than the default crystal (CLOCKS.md's table)
+CLOCK_FRAMES = ("drum0", "drum1", "drum2", "drum3")
+INTERIM = ("ball",) * 4
+
+
+def _frames():
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else INTERIM
+    except Exception:
+        return INTERIM
+
+
+_FR = _frames()
+p.clock(35, 30, ZM, "the cannon", own_tile=True, frame=_FR[0])
+p.clock(C4[0], C4[1], int(os.environ.get("BTOP_C4Z", ZT)), "the top stage", own_tile=True,
+        frame=_FR[1])
+p.clock(8, 6, ZT, "high platform", own_tile=True, frame=_FR[2])
 # (no clock at the hoops: one there shares a screen with the ring's, G10)
-p.clock(22, 26, ZD + 2, "ring", own_tile=True)
+p.clock(22, 26, ZD + 2, "ring", own_tile=True, frame=_FR[3])
+
+import art as ART                         # noqa: E402  (the course's art: btop/art.py, ART.md)
+p.comment("ART (docs/plans/bonanza-courses/btop/art.py draws the files and places them: btop/ART.md)")
+for _ln in ART.lines():
+    p.raw(_ln)
 
 MX = float(os.environ.get("BTOP_MX", 31))   # the chain's line across the mats
 p.route = [(36.5, 30.5), (36.5, 29.5), (36.5, 28.5), (35.5, 18.5), (33.5, 18.5),
