@@ -190,8 +190,8 @@ def m_sluices(L):
     """the sluices: from the flag's lane at each phase, the -x pair held: through both, or into the canyon
     (KEEP's `phases`); the sluices run WEST, back under the rapids"""
     q = [x for x in L.c.props if x["kind"] == B.PK_BRIDGE] if hasattr(B, "PK_BRIDGE") else []
-    print("THE SLUICES: %d timed bridges, period 128 steps (%.2f s), down 64 (%.2f s); both seeded 96, in step" % (
-        len(q) or 2, 128 / SEC, 64 / SEC))
+    print("THE SLUICES: %d timed bridges, period 128 steps (%.2f s), down %d (%.2f s); seeded 96 and %d" % (
+        len(q) or 2, 128 / SEC, S.BON, S.BON / SEC, S.BSEED2))
     ok = []
     for ph in range(0, 128, 8):
         p = ball(L.c, S.AX1 - 1, S.SY, 0, 0)
@@ -202,7 +202,7 @@ def m_sluices(L):
 
 
 def m_jam(L):
-    """the log jam: the pop-up logs' up steps, and the +x pair from the pool's east bank at each phase"""
+    """the log jam: the pop-up logs' up steps, and the +x pair from the basin's lane (flag 3) at each phase"""
     q = [x for x in L.c.props if x["kind"] == B.SP_KP]
     seen = set()
     for x in q:
@@ -214,11 +214,11 @@ def m_jam(L):
         print("THE LOG JAM: the logs on column %d up %s of %d" % (x["at"][0], spans(up, per), per))
     ok = []
     for ph in range(0, 128, 8):
-        p = ball(L.c, S.QX + 7, S.QY + 2, 0, 0)
+        p = ball(L.c, S.QX + 4, S.QY, 0, 0)
         p.nstep = ph
-        r, i = run(p, PX, 600, stop=lambda p: cell(p)[0] >= S.MX0 + 1)
+        r, i = run(p, PX, 600, stop=lambda p: p.goal or cell(p)[0] >= S.DX0)
         ok.append("%d:%s" % (ph, "%.1fs" % (i / SEC) if r == "stop" else r))
-    print("   from the flag at phase N, the +x pair held, into the mill yard: %s" % " ".join(ok))
+    print("   from the flag at phase N, the +x pair held, onto the dock: %s" % " ".join(ok))
 
 
 def m_held(L):
