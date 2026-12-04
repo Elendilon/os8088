@@ -1,0 +1,5 @@
+drum: drum0, drum1, drum2, drum3
+blocks 904; occluder masks 224 (of 256), records 1928
+one part, 54977 bytes in RAM (10047 under 65,024)
+on disk: LZ4 16957, LZB 13870
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 0
