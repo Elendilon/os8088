@@ -83,7 +83,9 @@ CPG_THMCUST equ 18              ; Customize... (THMPAL.DRV, SPEC.md 76.14.14)
 CPG_SAVER   equ 19              ; the screen saver's settings (SPEC.md 79.7)
 CPG_WDSET   equ 20              ; SYSTEM.CFG owed at the close (SPEC.md 31.8)
 CPG_REPOST  equ 21              ; ...and every window repainted (cp_repost)
-                                ; 22-24 were reserved for S7 (SPEC.md 135.8),
+CPG_LINE    equ 22              ; -> AX:SI = the selected driver page's own
+                                ; header line, CF = 1 none (SPEC.md 31.9.4)
+                                ; 23-24 were reserved for S7 (SPEC.md 135.8),
                                 ; which needed none: refused (cpg_none)
 CPG_VIDARR  equ 25              ; AL = 0 Single / 1 Right / 2 Below: the
                                 ; desktop arrangement, now (SPEC.md 135.9.5)
@@ -92,4 +94,6 @@ CPG_GLYPH   equ 26              ; os88ui_glyph: CX/DX screen, AL = OS88UI_G*,
                                 ; 27, 28 reserved for S8, unused: refused
 CPG_THMPRE  equ 29              ; a preset row was installed: apply Color
                                 ; (SPEC.md 135.11)
-CPG_N       equ 30
+CPG_WALL    equ 30              ; AL = 0 query / 1 choose (SI = a path) / 2
+                                ; none: the wallpaper (SPEC.md 136.4.1)
+CPG_N       equ 31

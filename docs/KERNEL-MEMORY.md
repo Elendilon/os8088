@@ -17,6 +17,43 @@ below were read off the tool at the last bless.
 
 ## The rules — THREE sentences, THREE quantities (and kern_mega's own)
 
+The CGA window and standard button side strokes (§11.95.3 and §13.8)
+share a resident four-strip painter. The displayed window owns an extra
+column outside the snapped client, so drag damage and clipping need the
+same geometry while the system disk is out. The button painter keeps one
+word of scratch under the graphics lock. Against `79f0ab835`, the measured
+allocation holds at 95,232 bytes on big and emu, 56,832 on small and
+61,952 resident after the protected-mode switch on mega.
+
+The optional CGA light pen (§9.17) occupies one 512-byte driver claim when
+enabled and uses the existing driver task stack. Merged with main
+`7b1a6345d` and its review fixes, `tools/os88rdiff.py kernel` measured
++63 `.text` and +54 `.cold` on kern_big and kern_emu, which crossed both
+rungs (main had 81 and 96 bytes left). Kernel size pass 23
+(`docs/plans/completed/ksp23/`) took 70 back on kern_big and 50 on kern_emu,
+so both stay at `KERN_SIZE` 94,720, with 34 and 29 bytes left. kern_mega
+carries no pen row (§9.17) and stays at 61,440 resident after the switch.
+The pen is absent from kern_small.
+
+The mode-6 desktop ink (§39.6) adds 54 bytes to resident text on each
+kernel. The hardware setter must be available after fullscreen programs
+return. Its chooser and colour names live in the on-demand Control Panel.
+Against `7b1a6345d`, `tools/kernsize.py --json` measured one additional
+settings byte in big and mega BSS. Their temporary `.boot3` grew by 48
+and 32 bytes respectively. Big holds at 94,720 resident bytes and small
+at 56,832. Mega's image had one byte left in its rung, so its resident
+footprint steps from 61,440 to 61,952 bytes against its 68,096-byte budget.
+
+PC1 refresh selection (SPEC.md 31.10.5) adds one staged byte to `drv_cfg`
+on the big/emu/mega builds. Its executable code is shared source expanded in
+the temporary boot overlay and on-demand `CTRL.DRV`; no resident driver,
+interrupt hook or heap claim is introduced. Against main 34a011f7, measured
+with `tools/kernsize.py --json -DKERN_BIG`, `.bss` grows from 4,950 to 4,951
+bytes, `.boot3` from 7,968 to 8,096, and `.text`/`.cold` are unchanged. The
+rounded resident footprint remains 94,720 bytes. `.boot3` then has 50 bytes
+left before the blob's lift grows a step (178 before). The exact four-kernel
+budgets pass; the 128 KB small kernel has no new settings byte.
+
 | | rule | guard |
 |---|---|---|
 | 1 | **`kern_big` fully RESIDES in 100KB** once it is at the desktop | guard 1, `KERN_BUDGET` = 100,864, plus `tests/kernresident.py` |
@@ -341,76 +378,76 @@ had added.
   "big": {
     "b2res": 3584,
     "b3m": 448,
-    "b3ram": 5966,
-    "b3res": 528,
-    "blift": 544,
-    "blobseg": 6560,
-    "boot2": 3216,
-    "boot3": 7952,
-    "bootmax": 114688,
-    "bss": 4913,
+    "b3ram": 5995,
+    "b3res": 672,
+    "blift": 576,
+    "blobseg": 6592,
+    "boot2": 3243,
+    "boot3": 8368,
+    "bootmax": 114176,
+    "bss": 4959,
     "budget": 100864,
     "codemax": 65536,
-    "cold": 37188,
-    "coldpara": 2325,
-    "colds": 3641,
+    "cold": 37381,
+    "coldpara": 2337,
+    "colds": 3658,
     "fatpara": 288,
-    "fats": 2848,
+    "fats": 2865,
     "grace": 2048,
-    "imgpara": 2752,
+    "imgpara": 2769,
     "kend": 6016,
     "kseg": 96,
     "ksize": 94720,
     "lowbss": 5358,
     "lowpara": 367,
-    "lows": 3136,
+    "lows": 3153,
     "minramkb": 128,
-    "ovl": 2050,
+    "ovl": 2078,
     "stk0": 512,
-    "text": 39106,
-    "toppara": 2880,
+    "text": 39335,
+    "toppara": 2863,
     "vga": 2197,
     "vgabuf": 336,
     "vgabufpara": 21,
-    "vgars": 3503,
-    "vgas": 5966
+    "vgars": 3520,
+    "vgas": 5995
   },
   "emu": {
     "b2res": 3584,
     "b3m": 448,
-    "b3ram": 5981,
-    "b3res": 688,
+    "b3ram": 5986,
+    "b3res": 608,
     "blift": 544,
     "blobseg": 6560,
-    "boot2": 3231,
+    "boot2": 3225,
     "boot3": 8064,
     "bootmax": 114688,
-    "bss": 4913,
+    "bss": 4921,
     "budget": 100864,
     "codemax": 65536,
-    "cold": 37188,
+    "cold": 37194,
     "coldpara": 2325,
-    "colds": 3656,
+    "colds": 3661,
     "fatpara": 288,
-    "fats": 2863,
+    "fats": 2868,
     "grace": 2048,
-    "imgpara": 2767,
+    "imgpara": 2772,
     "kend": 6016,
     "kseg": 96,
     "ksize": 94720,
     "lowbss": 5358,
     "lowpara": 367,
-    "lows": 3151,
+    "lows": 3156,
     "minramkb": 128,
     "ovl": 2050,
     "stk0": 512,
-    "text": 39346,
-    "toppara": 2865,
+    "text": 39420,
+    "toppara": 2860,
     "vga": 2197,
     "vgabuf": 336,
     "vgabufpara": 21,
-    "vgars": 3518,
-    "vgas": 5981
+    "vgars": 3523,
+    "vgas": 5986
   },
   "mega": {
     "b2res": 3584,
@@ -419,13 +456,13 @@ had added.
     "b3res": 815,
     "blift": 480,
     "blobseg": 9376,
-    "boot2": 3133,
+    "boot2": 3127,
     "boot3": 6353,
     "bootmax": 640000,
-    "bss": 5140,
+    "bss": 5148,
     "budget": 68096,
     "codemax": 65536,
-    "cold": 52399,
+    "cold": 52405,
     "coldpara": 3296,
     "colds": 3904,
     "fatpara": 288,
@@ -438,7 +475,7 @@ had added.
     "lowbss": 5600,
     "lowpara": 384,
     "lows": 3520,
-    "mega": 24800,
+    "mega": 24848,
     "megapara": 1664,
     "megas": 7200,
     "minramkb": 640,
@@ -446,7 +483,7 @@ had added.
     "mscr": 1510,
     "ovl": 3219,
     "stk0": 512,
-    "text": 44863,
+    "text": 44945,
     "toppara": 0,
     "vga": 0,
     "vgabuf": 336,
@@ -457,18 +494,18 @@ had added.
   "small": {
     "b2res": 3584,
     "b3m": 448,
-    "b3ram": 3621,
+    "b3ram": 3620,
     "b3res": 0,
     "blift": 192,
     "blobseg": 3840,
-    "boot2": 3010,
+    "boot2": 3004,
     "boot3": 2400,
     "bootmax": 120320,
     "bss": 2783,
     "budget": 64000,
     "codemax": 65536,
-    "cold": 20473,
-    "coldpara": 1280,
+    "cold": 20462,
+    "coldpara": 1279,
     "colds": 2341,
     "fatpara": 64,
     "fats": 2065,
@@ -483,13 +520,13 @@ had added.
     "minramkb": 128,
     "ovl": 1472,
     "stk0": 512,
-    "text": 28713,
+    "text": 28719,
     "toppara": 1519,
     "vga": 0,
     "vgabuf": 0,
     "vgabufpara": 0,
     "vgars": 0,
-    "vgas": 3621
+    "vgas": 3620
   }
 }
 ```
@@ -925,51 +962,51 @@ there and nowhere else.
 <!-- kernsize:themes -->
 | theme | bytes | share |
 |---|---:|---:|
-| the file system, end to end | 29,249 | 38.3% |
-| the window system and its furniture | 22,079 | 28.9% |
-| drawing: adapters, primitives, glyphs, icons | 10,444 | 13.7% |
-| hardware: drivers, clock, mouse, sound, CPU, XMS | 7,599 | 10.0% |
-| the kernel proper: API table, heap, scheduler, events | 6,266 | 8.2% |
-| the About box, the one built-in kind left in apps.inc | 345 | 0.5% |
-| the Control Panel | 312 | 0.4% |
+| the file system, end to end | 29,379 | 38.3% |
+| the window system and its furniture | 22,197 | 28.9% |
+| drawing: adapters, primitives, glyphs, icons | 10,466 | 13.6% |
+| hardware: drivers, clock, mouse, sound, CPU, XMS | 7,764 | 10.1% |
+| the kernel proper: API table, heap, scheduler, events | 6,283 | 8.2% |
+| the About box, the one built-in kind left in apps.inc | 345 | 0.4% |
+| the Control Panel | 282 | 0.4% |
 | kern_mega: protected mode, the pool, the DOS park | 0 | 0.0% |
-| **total** | **76,294** | |
+| **total** | **76,716** | |
 <!-- /kernsize:themes -->
 
 <!-- BEGIN generated table -->
 | module | `.text` | `.cold` | code | `.bss` | `.lowbss` | `.boot2` |
 |---|---:|---:|---:|---:|---:|---:|
-| `files.inc` — the Disk window (§22) | 1,170 | 7,601 | **8,771** | 507 | — | — |
-| `wm.inc` — the window manager (§11) | 8,372 | 152 | **8,524** | 856 | — | — |
-| `disk.inc` — volumes, mount, the FAT read path (§18–19) | 408 | 7,014 | **7,422** | 423 | — | — |
-| `diskw.inc` — the FAT write path (§18.4–18.6) | 24 | 4,832 | **4,856** | 168 | — | — |
-| `vga12.inc` — the VGA planar primitives (§5) | 3,426 | 1,406 | **4,832** | 38 | 526 | — |
-| `mouse.inc` — serial mouse and the cursor (§9) | 3,438 | 6 | **3,444** | 115 | 824 | — |
+| `files.inc` — the Disk window (§22) | 1,170 | 7,586 | **8,756** | 507 | — | — |
+| `wm.inc` — the window manager (§11) | 8,430 | 152 | **8,582** | 856 | — | — |
+| `disk.inc` — volumes, mount, the FAT read path (§18–19) | 408 | 7,114 | **7,522** | 426 | — | — |
+| `diskw.inc` — the FAT write path (§18.4–18.6) | 24 | 4,877 | **4,901** | 168 | — | — |
+| `vga12.inc` — the VGA planar primitives (§5) | 3,450 | 1,412 | **4,862** | 38 | 526 | — |
+| `mouse.inc` — serial mouse and the cursor (§9) | 3,472 | 6 | **3,478** | 115 | 824 | — |
 | `memory.inc` — the claim heap (§50) | 283 | 2,586 | **2,869** | 28 | 324 | — |
-| `ui.inc` — the UI task and the event ladder (§13) | 2,828 | 9 | **2,837** | 54 | — | — |
+| `ui.inc` — the UI task and the event ladder (§13) | 2,837 | 9 | **2,846** | 54 | — | — |
 | `assoc.inc` — file type associations (§54) | 504 | 1,931 | **2,435** | 31 | — | — |
 | `menu.inc` — the menu bar and pull-downs (§12) | 2,233 | 149 | **2,382** | 205 | 84 | — |
+| `driver.inc` — loadable drivers + `SYSTEM.CFG` (§51) | 599 | 1,528 | **2,127** | 221 | — | 141 |
 | `fdlg.inc` — the Standard File dialog (§38) | 55 | 2,039 | **2,094** | 64 | — | — |
-| `driver.inc` — loadable drivers + `SYSTEM.CFG` (§51) | 503 | 1,493 | **1,996** | 190 | — | 108 |
 | `font.inc` — the 8×8 glyph renderer (§6) | 1,971 | — | **1,971** | 19 | 16 | — |
-| `desk.inc` — the desktop and volume zones (§14/§26.1) | 23 | 1,726 | **1,749** | 163 | — | — |
+| `desk.inc` — the desktop and volume zones (§14/§26.1) | 23 | 1,748 | **1,771** | 163 | — | — |
 | `instance.inc` — instances and the built-in kinds (§29) | 1,578 | 121 | **1,699** | 703 | — | — |
-| `fsx.inc` — fullscreen exclusive (§53) | 1,511 | 141 | **1,652** | 9 | — | 413 |
+| `fsx.inc` — fullscreen exclusive (§53) | 1,508 | 141 | **1,649** | 9 | — | 413 |
 | `filecp.inc` — Cut/Copy/Paste (§22.3–22.5) | — | 1,643 | **1,643** | 153 | — | — |
 | `sched.inc` — pre-emptive scheduling (§7–8) | 1,303 | — | **1,303** | 207 | 2,944 | — |
 | `loader.inc` — the package loader (§21) | 4 | 1,278 | **1,282** | 47 | — | — |
 | `softgfx.inc` — the software renderer, §39.5's 1bpp driver (§32) | 1,251 | — | **1,251** | 20 | — | — |
-| `boot3.inc` — **(undescribed)** | 1,118 | 118 | **1,236** | — | — | — |
+| `boot3.inc` — **(undescribed)** | 1,122 | 118 | **1,240** | — | — | — |
 | `fprog.inc` — the file-operation progress widget (§12.8) | 959 | — | **959** | — | — | — |
 | `icons.inc` — the icon renderer (§10) | 901 | — | **901** | 288 | — | — |
 | `dock.inc` — the dock strip (§30) | 860 | — | **860** | 59 | — | — |
 | `snd.inc` — the sound layer (§34) | 783 | — | **783** | 35 | — | — |
-| `mod.inc` — on-demand kernel modules (§2.8) | 199 | 492 | **691** | — | — | — |
+| `mod.inc` — on-demand kernel modules (§2.8) | 212 | 492 | **704** | — | — | — |
 | `lz.inc` — the LZ decoder for packages, drivers, files and the kernel itself (§20.13) | — | 657 | **657** | — | — | — |
 | `desksc.inc` — desktop shortcuts: the record table, the open by name, the keys and the popup (§26.8), `kern_big` only | 85 | 560 | **645** | 3 | — | — |
-| `viddet.inc` — adapter detection and geometry (§39) | 553 | — | **553** | — | — | 488 |
+| `viddet.inc` — adapter detection and geometry (§39) | 551 | — | **551** | — | — | 482 |
 | `clock.inc` — the clock ladder (§37) | 447 | 30 | **477** | 59 | — | — |
-| `vidsel.inc` — which adapters the machine HAS, and switching between them (§39.11) | 473 | — | **473** | 74 | — | 415 |
+| `vidsel.inc` — which adapters the machine HAS, and switching between them (§39.11) | 467 | — | **467** | 74 | — | 415 |
 | `toast.inc` — the menu bar's transient message (§59) | 466 | — | **466** | 56 | — | — |
 | `blank.inc` — the idle screen blanker (§64) | 197 | 229 | **426** | — | — | — |
 | `apps.inc` — the three built-in kinds (§14) | 239 | 106 | **345** | — | — | — |
@@ -986,7 +1023,7 @@ there and nowhere else.
 | `diskops.inc` — DISKOPS.DRV, the disk operations (§18.99) | 15 | 27 | **42** | — | — | — |
 | `vidext.inc` — **(undescribed)** | 37 | — | **37** | — | — | — |
 | `stikmenu.inc` — the Sticky Apps menu (§110.12): Locator's bar cell and its two cold thunks are resident, everything that reads a disk, draws or decides is `STIKMENU.DRV`, an on-demand module on `kern_big` | — | 37 | **37** | — | — | — |
-| `cpwide.inc` — **(undescribed)** | 30 | — | **30** | 236 | — | — |
+| `wallmod.inc` — `WALL.DRV`, the desktop wallpaper (§136), an on-demand module on `kern_big`; its resident half is `thm_desk`'s arm and `gfx_wall` in vga12.inc, and what this row measures is kernel.asm's `mod_fpt` words and MODFP slot blocks, which follow its %include | 32 | — | **32** | 248 | — | — |
 | `cpudet.inc` — CPU tiers and the A20 gate (§41.1–41.3) | 2 | — | **2** | — | — | — |
 | `splash.inc` — the boot splash (§15) | — | — | **0** | — | — | 1,789 |
 | `dskwin.inc` — the mount-owned window at the bottom of `.lowbss` (§2.1.2) | — | — | **0** | — | 512 | — |
@@ -1002,8 +1039,9 @@ there and nowhere else.
 | `compress.inc` — the LZB compressor (§20.15), an on-demand module and 0 resident | — | — | **0** | — | — | — |
 | `dockmod.inc` — `DOCK.DRV`, the Advanced Dock runtime (§30.5), an on-demand module on `kern_big` | — | — | **0** | — | — | — |
 | `extmod.inc` — `EXTD.DRV`, the extended desktop's placement policy (§39.19.6), an on-demand module on `kern_big` | — | — | **0** | — | — | — |
+| `cpwide.inc` — `CPWIDE.DRV`, the wide Control Panel's face (§135, §136.7), an on-demand module on `kern_big` and 0 resident: its resident half is ctrl.inc's | — | — | **0** | — | — | — |
 | `kernel.asm` — API table, entry points, `kmain`, the shims | — | — | **0** | — | — | 3 |
-| **total** | **39,106** | **37,188** | **76,294** | **4,913** | **5,358** | **3,216** |
+| **total** | **39,335** | **37,381** | **76,716** | **4,959** | **5,358** | **3,243** |
 <!-- END generated table -->
 
 ### Reading it
@@ -1108,6 +1146,12 @@ was set with `push ds / pop es`. Both assemble and both write the wrong
 segment. Every migration has to be checked for three shapes — field accesses,
 bare dereferences of an advanced pointer, and string operations whose segment
 came from DS.
+
+§39.4’s five monochrome tones use the existing two 256-byte packed-blit
+tables in `.lowbss`. The even-x and odd-x results occupy opposite ends of
+each table entry. Against `7b1a6345d`, `.text` grows by 56 bytes on big
+and 36 on small. The rounded footprints stay at 94,720 and 56,832 bytes
+respectively. Small’s heap still starts at `0x0E40`.
 
 **A diagnostic buffer belongs in `.lowbss` on the first day.** The disk trace
 ring (`dsk_dbg_trc`, §18.94.4) is 1,600 bytes of zeros written at two sites
@@ -1515,6 +1559,7 @@ answer for anything a single driver consumes.
 | **the owner decided "cut first, else accept" for that image step (2026-10-15), and the cut reached it: the step was NOT taken.** SPEC.md 76.14.14.1 moves #249's theme set path - `thm_set` (158 B), `api_thm_set_x` (33) and `thmv_reap_x` (32) - into `.cold`, leaving the 6-byte `api_thm_set` thunk the 8-byte SLOT cell needs, two new 4-byte shims (`cw_dock_force`, `cw_wm_su_drop_all`) and deleting `cw_thm_set`; `menu_force`'s one store is written inline. Against the merge: big/emu `.text` **-209** `.cold` **+229**, kern_small byte for byte unchanged (no theme). Against main `70df8a99`: big/emu `.text` **-22** `.cold` **+433** `.bss` **+16**, small `.text` +18 `.cold` +32. kern_big image **15** left (main 9) - no image step; cold **79** left in the accepted 76th step on big and emu - no second cold step; kern_emu image 268; kern_small image 373 / cold 54. Footprint big 98,816 -> **99,328** (3 steps spare), emu 99,328 -> **99,840** (2 spare): the accepted cold step and nothing else. `KERN_BUDGET`/`KERN_CODE_MAX` untouched. Blessed on all three | unchanged | +512 (big, emu), accepted |
 | Locator's Sticky Apps menu (SPEC.md 110.12), NOT blessed: `STIKMENU.DRV` (`MOD_STIKM` 8, 2 slots, 3,222 bytes on the disk, a 7,473-byte image and an 8 KB claim from the press to the act) - resident, the `Sticky Apps` title and its two set entries, `menu_track`'s three-instruction test, `CMD_STIK` and its handler, the module's row and name, the two cold thunks; and the Sticky App CARD's step in both clear-prefix ladders (flags bit 7, all three kernels). Against main `a123653b` built alongside: big and emu `.text` **+72** `.bss` **+8** `.cold` **+47**, small `.cold` **+8**. No rung crossed: kern_big image 352 -> **272**, cold 125 -> **78**; kern_emu image 93 -> **13**, cold 125 -> 78; kern_small image 429, cold 54 -> 46. The 360 KB system disk 345 -> 349 of 354 clusters, then 346 with Mines off it (SPEC.md 24.3.1.3) | unchanged | unchanged |
 | VESA, the packed display (SPEC.md 120), NOT blessed: `VID_VESA` and the `VIDEXT` hooks at every planar body, `vx_boot_x` in `.cold`, the mouse ISR's private stack doubled to 256 for the driver's `int 10h` (120.3.3), the four-row Display page, `OSAPI_GFX_BLITD` at `0x0224` - kern_big `.text` **+562** `.cold` **+247** `.lowbss` **+128** `.bss` +5 `.boot2` 0 against main, the image rung crossed ONCE (`KERN_SIZE` 98,304 of 100,864, 2,560 spare), the cold rung at 98 bytes left; `NOVIDEXT=1` assembles the kernel without the hook at `.text` +16 `.cold` +101 against main (the class byte, Force Color's test in `vgcf_boot`, the fsx caps row), so the hook itself is `.text` 546 / `.cold` 146; kern_small assembles none of it and is byte for byte unchanged. The renderer is `VESA.DRV`, 3,712 bytes on the disk, an 8 KB claim, loaded only when `SYSTEM.CFG` asks (51.3) | unchanged | big +512 |
+| Desktop wallpaper (SPEC.md 136), NOT blessed: `WALL.DRV` (`MOD_WALL` 12, one slot, 7,152 bytes, claimed while a wallpaper is shown) - resident, `thm_desk`'s eight-byte door and `OSAPI_GFX_DESK`'s carry (136.5, 136.5.1), `desk_bpat`'s slot test, the module's row, name and slot, `'WP'`. kern_big and kern_mega **+41** (big image 262 -> 221 left; mega image 210 -> 177, cold 54 -> 46), kern_small 0. kern_emu crossed its rung (16 left) and the owner chose a size pass (D6, SPEC.md 136.10.1): -46 of its own VMware pointer code, KERN_SIZE 95,232 with the ladder ending exactly on the rung. And **`MOD_MAX_KB` 17 -> 18** (the owner, D7, 2026-11-24, SPEC.md 136.10.2): a bound on a module's image + bss, so 0 resident bytes and no claim grows - it lets kern_mega's `CTRL.DRV` carry the compact Wallpaper page. **Merged with main `7befd0c6d` (2026-11-30)**: main's kernel size pass 21 left room, so D6's pass was dropped (main's `vmmouse.inc`/`sched.inc` byte for byte); against main the wallpaper is kern_big +40 (251 left, KERN_SIZE 94,720), kern_emu +64 (110 left, 94,720), kern_mega image **8 left** (50,176; cold 245, low 32 left; resident 61,440), kern_small 0 (451 left, 56,832); `MOD_MAX_KB` is main's 30 on the `KERN_BIG` builds and the owner's 18 on kern_small. **Merged with main `492027cb4` (#410 Joystick, 2026-11-30)**: kern_mega's image rung was crossed by 11 (50,187 of 50,176; main alone 22 left) and the owner chose a size pass (D10, SPEC.md 136.10.1): -16 in `mega.inc` (`mega_dsimg`/`mega_csdata` share their tails, `mega_capon` stores `DS`, `mega_capoff`'s tail), image 50,171 with **5 left**; kern_big 190 left, kern_emu 110, kern_small 451; and `MOD_MAX_KB` **30 -> 31** on the `KERN_BIG` builds (the owner, D11, SPEC.md 136.10.2) for `CPWIDE.DRV`'s 31,116 / 31,112 / 31,146 (the joystick's driver pages and icons with the wide Wallpaper page): a bound, 0 resident bytes. **Merged with main `aa8551d8b` (#413 PC1 refresh, 2026-11-30)**: main's one `CFG_PC1` byte, no rung crossed - kern_big 189 left, kern_emu 109, kern_mega image **4 left** (50,172), kern_small 451; kern_big's `.boot3` lift steps 8,704 -> 9,216 (0 resident; SPEC.md 136.10.1) | unchanged | unchanged |
 
 **The 35-move ledger of the old `KERN_BUDGET` figures is
 docs/history/KERN-BUDGET-LEDGER.md** - per move, what was asked for, what was

@@ -112,7 +112,12 @@ DSK_B_HEADS  equ 26              ; BPB_NumHeads (word)
 %ifndef KERN_SMALL
   %define OS88_BIGVOL
   %define LBARES resd           ; an LBA variable: 32 bits...
-%else
+  %ifndef KD_BUILD
+   %ifndef KERN_EMU
+    %define DSK_FCC             ; ...and one FAT16 volume's free count KEPT
+   %endif                       ; (SPEC.md 18.4.10.1). kern_dos's writes are
+  %endif                        ; its own layer's, so it carries none; and
+%else                           ; kern_emu's rung had 96 bytes, this is 95
   %define LBARES resw           ; ...or the 16 it always was
 %endif
 %include "clu.inc"              ; OS88_FAT32 and the CLU_* macros
@@ -1036,7 +1041,15 @@ dsk_bpb_flopzap:
 dsk_bpb_bank_zap:
     pushf                       ; AX included: this is called at the TOP of
     push ax                     ; dsk_vol_add/del, where AL is an argument
+%ifdef DSK_FCC
+    xor ax, ax                  ; ...and THE KEPT FREE COUNT goes with the
+    mov [dsk_fcvol], al         ; bank that vouches for it (SPEC.md
+    inc ax                      ; 18.4.10.1): +4, EVEN, so dsk_xfer and the
+%else                           ; hot runs behind keep their parity (t_hotpar;
+                                ; kernel size pass 23, -2: AX and the flags
+                                ; are banked above, and AH is nobody's)
     mov al, 1                   ; ...and a bank of either kind is >= 1
+%endif
 dsk_bpb_zap:
     push bx
     push cx
@@ -1493,7 +1506,6 @@ dsk_xfer:
                                 ; the warm test below may spend CX, and DX is
                                 ; dead until .sector's CHS arithmetic (kentc_bp
                                 ; banked both for the exit)
-%ifndef KD_BUILD                ; (kern_dos's fpg_busy is a stub: nothing to arm)
     mov dl, [disk_drive]        ; **A STOPPED FLOPPY MOTOR IS WARM ALREADY**
     call dsk_media_ok           ; (SPEC.md 12.8.3.1). The first transfer of a
     jnc .warm                   ; mount is the one-sector boot read, and it is
@@ -1502,9 +1514,13 @@ dsk_xfer:
                                 ; SPEC.md 18.9.1.3: this transfer may spin
                                 ; the motor up on a disk nobody has signed.
                                 ; CH is 0 here - below - so the store is 4
-                                ; bytes, and dsk_runcap keeps its parity)
+                                ; bytes, and dsk_runcap keeps its parity.
+                                ; kern_dos asks for this store alone: its
+                                ; DOS writes through dskw_wck as well)
 %endif
+%ifndef KD_BUILD                ; (kern_dos's fpg_busy is a stub: nothing to arm)
     mov cl, FPG_WARM            ; the one that carries the SPIN-UP - an AT
+%endif
 .warm:                          ; BIOS waits DPT byte 10 for it, one second on
                                 ; a 286 - so FPG_WARM's sector count put the
                                 ; widget and the busy pointer up only AFTER the
@@ -1515,7 +1531,6 @@ dsk_xfer:
                                 ; asked for the media question. CL and not CX:
                                 ; a transfer is at most 128 sectors (ES:BX is
                                 ; one segment), so CH is already 0
-%endif
     call KERNEL_SEG:fpg_busy    ; **EVERY SECTOR IN THE MACHINE PASSES HERE,
                                 ; SO THIS IS WHERE THE PROGRESS WIDGET IS PUT
                                 ; UP** (SPEC.md 12.8.3). CX is what this call
@@ -1645,7 +1660,13 @@ dsk_xfer:
     mov [dsk_cylmax], ax
 %if %isdef(KERN_MEGA) && %isdef(FPG_OPS)
     jmp .sector                 ; (the driver arm's bar, below, pushed it past
-%else                           ; a short jump on kern_mega alone)
+%elifdef OS88_ZIP               ; a short jump on kern_mega alone)
+    jmp .sector                 ; ...and kern_big's too, once the arm's 0C6h
+    nop                         ; tag (SPEC.md 18.9.2.1) took it past 127:
+                                ; the never-executed pad keeps .sector's loop
+                                ; and dsk_runcap at their measured parity
+                                ; (t_hotpar) - near +1, the tag +4, this +1
+%else
     jmp short .sector
 %endif
 .jbadvol:
@@ -1743,7 +1764,28 @@ dsk_xfer:
 %else
     jnc .success
 %endif
-    mov [dsk_ioerr], al         ; the driver reports int 13h's status byte,
+%ifdef OS88_ZIP
+    cmp al, 0x06                ; MEDIA CHANGED shuts the mount gate exactly
+    jne .drvst                  ; as BR-16 does on the BIOS arm (SPEC.md
+    shr byte [dsk_mntok], 1     ; 18.9.1, 138.1): ZIP.DRV answers it for a
+    jc .drvst                   ; SCSI UNIT ATTENTION - a Zip disk was swapped
+    or al, 0xC0                 ; - and without it the next operation wrote
+.drvst:                         ; the new disk with the old one's FAT.
+                                ; Unretried, like every driver failure: the
+                                ; next operation remounts. ...AND A 06h THAT
+                                ; FINDS THE GATE ALREADY SHUT is inside a
+                                ; mount, and is stored as 0C6h, which no int
+                                ; 13h status is and the BIOS arm never writes
+                                ; (it retries ITS 06h and leaves 06h): the
+                                ; mount's .cwd_ok reads it and starts the
+                                ; mount again, because a banked head took no
+                                ; LBA 0 and dsk_fat_window's FAT2 read had
+                                ; swallowed the swap (SPEC.md 18.9.2.1).
+                                ; Twelve bytes where it was eight, EVEN, so
+                                ; the routines behind keep their measured
+                                ; parity (t_hotpar)
+%endif
+    mov [dsk_ioerr], al         ; the driver reports int 13h's status byte
 %endif                          ; (.jbadvol falls into .jfail on kern_small)
 .jfail:                         ; ...AND the two range refusals in .sector, at
     jmp .fail                   ; two bytes each rather than the five NASM
@@ -3382,7 +3424,21 @@ dsk_vol_fixed_x:
                                 ; BUILD instead of the published ABI
     mov al, 1                   ; a driver volume is fixed by construction
 %ifdef OS88_IMG
-    call dsk_vol_rmv            ; ...BUT A MOUNTED IMAGE IS ITS HOST'S MEDIUM
+%ifdef OS88_ZIP
+    cmp byte [bx+DV_CLASS], DRVC_ZIP    ; ...BUT A ZIP DISK COMES OUT (SPEC.md
+    stc                         ; 138.1): CF = 1 is dsk_vol_rmv's "removable",
+    je .rmv                     ; asked of the row's CLASS and not of
+                                ; dsk_vol_rmv, whose other two callers would
+                                ; then re-validate the medium at every
+                                ; mount and every quiet hop. The drive says
+                                ; when its disk changed - UNIT ATTENTION, 06h
+                                ; on dsk_xfer's driver arm - and that is the
+                                ; whole of the Zip's media test. A live row
+                                ; carries DRVC_ZIP only if dsk_vol_add stamped
+                                ; it, and a row given back to the BIOS has 0
+%endif
+    call dsk_vol_rmv            ; ...AND A MOUNTED IMAGE IS ITS HOST'S MEDIUM
+.rmv:
     sbb al, 0                   ; (SPEC.md 18.101.7), so one on a floppy is
                                 ; removable and a WSEQF_KEEP hold on it ends
                                 ; with its callback. The %else arm's test,
@@ -3419,6 +3475,11 @@ dsk_vol_fixed_x:
     stc
     pop bx
     ret
+%ifdef OS88_ZIP
+    nop                         ; PARITY, never executed: the Zip test above is
+%endif                          ; 7 bytes, and dsk_vol_rmv, dsk_next_clus_x
+                                ; and the rest behind keep their measured
+                                ; parity (t_hotpar, SPEC.md 138.1)
 
 %ifdef OS88_IMG
 ; -----------------------------------------------------------------------------
@@ -3655,7 +3716,9 @@ dsk_vol_add:
     ja .kindpub                 ; mounted image has SECTORS, and an open
                                 ; `jae` made every one a sectorless DVK_FILE
                                 ; row whose proof-mount said 'Not a disk
-                                ; image' - SPEC.md 18.101)
+                                ; image' - SPEC.md 18.101. So is DRVC_ZIP,
+                                ; 12, the second BLOCK class: its volume is
+                                ; DVK_DRV like DRVC_DISK's, SPEC.md 138.1)
     cmp al, DRVC_FILE2          ; (every file class - SPEC.md 62.9.19, and
     jae .kindfile               ; DRVC_CD and DRVC_HTTP past it, 119.1, 122.1)
     cmp al, DRVC_FILE           ; DRVC_FILE driver answers questions about
@@ -3745,6 +3808,38 @@ dsk_vol_del:
     mov [bx+DV_LBL], ah
     call desk_reflow              ; ...and its cell goes back: the zones after
                                   ; it pack up into it (SPEC.md 26.9)
+%ifndef KERN_EMU                ; (held byte-identical, SPEC.md 22.29)
+    ; ...AND SO DOES EVERY DISK WINDOW ON IT, on the next UI pass (SPEC.md
+    ; 22.29). Left up, it went on painting the dropped disk's cache, and a
+    ; volume added back at this index (ZIP.DRV's Eject) was fronted by
+    ; fm_choose as "already showing" the letter - the FIRST disk's files.
+    ; Only a POST: wm_close_req (.text, through the rare door on the index
+    ; it already has as OSAPI_WM_CLOSE) sets the window's bit in [wm_clreq]
+    ; and ui_task's .chk_close spends it on its own stack - so a page
+    ; click's held lock, or a drv_release inside app_close_win, is no
+    ; matter. The chooser is a KIND_FILES instance too, and fdlg_reap ends
+    ; it as a Cancel (SPEC.md 38.1.1); Unmount Image's own window was
+    ; parked at FS_DRV = 0xFF by clo_unmntw, which no volume is. The
+    ; give-back arm above keeps its volume and its windows. WRITTEN HERE,
+    ; its one caller's, and not called: 26 bytes is an EVEN shift for
+    ; dsk_next_clus_x below (tests/unit/t_hotpar.py), where a routine in
+    ; files.inc and a 3-byte call to it moved it by an odd one. BX is
+    ; banked above and nothing below reads it before its own store
+    push si
+    call fmv_ifirst
+    jc .wdone
+.wscan:
+    mov bx, [si+I_SPTR]
+    cmp al, [bx+FS_DRV]
+    jne .wnext
+    mov bx, [si+I_WIN]
+    KDOOR wm_close_req          ; keeps every register
+.wnext:
+    call fmv_inext
+    jnc .wscan
+.wdone:
+    pop si
+%endif
     call dsk_fatw_drop          ; AL is still the index; it also puts the
                                 ; live window back if this volume owned it
 %ifdef OS88_IMG
@@ -3827,11 +3922,19 @@ dsk_vol_drop_drv_x:
     call dsk_vol_slot_x           ; BX = the row; AX is untouched by it - and
                                 ; AL is 2..DVOL_MAX-1, so it never refuses
                                 ; (its `jc` went: kernel size pass 21, -2)
+%ifndef OS88_ZIP
     mov ah, [bx+DV_KIND]        ; either kind of driver row (dsk_vol_del's
     dec ah                      ; reasoning, and the same range test): a
     cmp ah, DVK_FILE - DVK_DRV  ; DRVC_FILE driver detaching has to take its
     ja .skip                    ; REDIRECTED volume with it, or the desktop
                                 ; keeps a zone whose transport has been freed
+%endif                          ; ...a test dsk_vol_del makes ITSELF, which
+                                ; is why OS88_ZIP leaves it there (SPEC.md
+                                ; 18.9.2.1 spent the bytes). A BIOS row's class
+                                ; is 0 and drv_release passes a real one; a
+                                ; FREE row that still carries this class goes
+                                ; to dsk_vol_del's own refusal (one bank zap
+                                ; more, and dws_commit asking [dws_hold])
     cmp [bx+DV_CLASS], cl       ; ...and is it THIS driver's?
     jne .skip
     call dsk_vol_del            ; takes AL, which is still the index
@@ -4339,8 +4442,14 @@ disk_mount_x:
     ; reasons. The stores are ordered by what AX has to hold; each keeps the
     ; comment that says why it is set. No FAT window state survives a mount:
     ; its three words are dskw_refat's, called below rather than spelled again.
+%ifdef OS88_ZIP
+.zremount:                      ; ...and where a driver's 06h inside this
+%endif                          ; mount starts it again (SPEC.md 18.9.2.1)
     xor ax, ax
     mov [disk_nfiles], ax       ; stays 0 unless the mount fully succeeds
+%ifdef OS88_ZIP
+    mov [dsk_ioerr], al         ; ...and no tag from an EARLIER transfer may
+%endif                          ; restart it: only this mount's 0C6h (18.9.2.1)
 %ifdef OS88_FAT32
     mov [dsk_fattype], al       ; no FAT32 arm runs for a volume whose BPB
                                 ; was never read (a redirected one, a torn
@@ -4370,9 +4479,12 @@ disk_mount_x:
     inc ax                      ; sized it (SPEC.md 18.8)
     mov [dsk_rover], ax         ; ...and 2 is the allocator hint's first
                                 ; cluster
-    call dskw_refat             ; the FAT dirty range and the window's base,
+    call dskw_refat0            ; the FAT dirty range and the window's base,
                                 ; both of which mean "nothing" - diskw.inc's
-                                ; rollback stores exactly these three words
+                                ; rollback stores exactly these three words.
+                                ; Past the rollback's forget of the kept free
+                                ; count: the park has flushed, so nothing the
+                                ; count moved for is dropped (SPEC.md 18.4.10.1)
 
 %ifdef OS88_REDIR                   ; ...and kern_small CANNOT HAVE ONE EITHER
                                     ; (SPEC.md 62.9.2.3), for a reason one
@@ -4587,6 +4699,22 @@ disk_mount_x:
     mov [dsk_cwd+2], ax
 %endif
 .cwd_ok:
+%ifdef OS88_ZIP
+    ; --- 2c. ...and the VOLUME was the disk the head describes (18.9.2.1) ---
+    ; A banked head reads no LBA 0, so step 2's FAT load is the first transfer
+    ; a swapped Zip disk answers, with 06h - and dsk_fat_window's FAT2 read,
+    ; or a window fault under .cwd_lost, took that as a bad sector and read
+    ; on: the driver had learned the new disk by then, the read worked, and
+    ; the mount finished on the OLD disk's head (QA-6: 0 files, the wrong
+    ; free space). dsk_xfer tagged that 06h 0C6h; start again, now reading
+    ; LBA 0, because its .fail forgot every bank. (Ten bytes, EVEN with the
+    ; arm's six and the store's three less dsk_vol_drop_drv_x's eleven, so
+    ; dsk_next_clus_x keeps its measured parity - t_hotpar)
+    cmp byte [dsk_ioerr], 0xC6
+    jne .cwd_same
+    jmp .zremount
+.cwd_same:
+%endif
 
     ; --- 2b. a QUIET mount stops here (SPEC.md 18.9) -------------------------
     ; Everything above is the VOLUME - the BPB, the geometry, the FAT window
@@ -6904,6 +7032,19 @@ dsk_free_clus_x:
 .w16:
     mov word [dsk_ch], 0        ; a FAT12/16 count is a word
 %endif
+%ifdef DSK_FCC
+    mov al, [disk_drive]        ; THE KEPT COUNT (SPEC.md 18.4.10.1), asked
+    inc ax                      ; (kept as the volume + 1)
+    cmp al, [dsk_fcvol]         ; before any window loads: on a FAT16 volume
+    mov ax, [dsk_fcnt]          ; the walk below is the WHOLE FAT read again.
+    je .fsok                    ; Only .f16's end keeps one, so the volume
+                                ; is FAT16, and dskw_setfat has moved it with
+                                ; every entry written since. (`mov` writes no
+                                ; flag, and the walk writes AX before it reads
+                                ; it; .fsok's `mov di, ax` is the redirected
+                                ; arm's way to .counted - kernel size pass 23,
+                                ; -4, even, so dsk_next_clus_x keeps its parity)
+%endif
     mov cx, [dsk_maxclus]       ; CX = the last cluster, held through the FAT12
     cmp si, cx                  ; walk and .slow (dsk_next_clus_x keeps it);
                                 ; .f16 spends CX and reads the word - pass 15
@@ -7013,6 +7154,18 @@ dsk_free_clus_x:
 %endif                          ; number nobody reads
     cmp si, [dsk_maxclus]
     jbe .f16
+%ifdef DSK_FCC
+    mov al, [disk_drive]        ; A WHOLE COUNT, AND IT IS KEPT (SPEC.md
+    cmp al, DVOL_MAX            ; 18.4.10.1) - for a volume whose head is
+    jae .counted                ; banked for good, [dsk_bpbok] = 1: a fixed
+    cbw                         ; disk or a driver's, which no hand swaps
+    xchg bx, ax                 ; unseen (a Zip's 06h zaps the bank, and
+    cmp byte [bx+dsk_bpbok], 1  ; this with it). The goal's early stop and a
+    jne .counted                ; window that would not load both jump past
+    inc bx                      ; here: neither is a count. (The volume + 1:
+    mov [dsk_fcvol], bl         ; 0 is "none". AL < DVOL_MAX, so `cbw` is
+    mov [dsk_fcnt], di          ; BH = 0, and .counted reloads AX - kernel
+%endif                          ; size pass 23, -2)
 .counted:
     mov ax, di
     SKIPF1                      ; test al, imm8 over .bad's stc: CF = 0, and
@@ -12914,6 +13067,13 @@ dsk_fatsz     equ dsk_bpb + DSK_B_FATSZ ; = FATSz16 (SPEC.md 18.2 rule 10
 dsk_nfats     equ dsk_bpb + DSK_B_NFATS ; 1 or 2
 dsk_fattype:  resb 1            ; 0 = FAT12, 1 = FAT16 (SPEC.md 19), 2 =
                                 ; FAT32 (kern_mega, SPEC.md 19.12)
+%ifdef DSK_FCC
+dsk_fcnt:     resw 1            ; [dsk_fcvol]'s free clusters (SPEC.md
+dsk_fcvol:    resb 1            ; 18.4.10.1), and the volume they are kept
+%endif                          ; for, PLUS ONE: .bss's zero is "none". (In
+                                ; .bss rather than an 0FFh in .text: a byte
+                                ; less of kern_mega's image rung, for an
+                                ; `inc` at each reader)
 %ifdef OS88_FAT32
 dsk_ch:       resw 1            ; A CLUSTER'S HIGH WORD, beside AX (19.12.3)
 dsk_vh:       resw 1            ; ...and dskw_setfat's VALUE's (19.12.7)

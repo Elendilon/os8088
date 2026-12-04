@@ -19,6 +19,22 @@
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
  },
+ "2BASIC_O88": {
+  "sources": [
+   "apps/2basic"
+  ],
+  "stamped": "492027cb4",
+  "strings": "2079aa734d94a001",
+  "why": "carried from the web guide, where they were first written; LIST/RUN/HELP, 288 lines, 32,767, OPEN/ADD/REMOVE/SAVE AS and RESGUIDE.TXT checked against apps/2basic"
+ },
+ "2BRES_O88": {
+  "sources": [
+   "apps/2basic"
+  ],
+  "stamped": "492027cb4",
+  "strings": "2079aa734d94a001",
+  "why": "carried from the web guide, where they were first written; LIST/RUN/HELP, 288 lines, 32,767, OPEN/ADD/REMOVE/SAVE AS and RESGUIDE.TXT checked against apps/2basic"
+ },
  "APPDATA": {
   "sources": [],
   "stamped": "e4576a70",
@@ -156,9 +172,9 @@
   "sources": [
    "apps/breadxt"
   ],
-  "stamped": "f7a9719fc",
+  "stamped": "492027cb4",
   "strings": "b6ae43b5917b6bff",
-  "why": "first page: menus, keys, layouts, examples and limits read from apps/breadxt (ui.c, face.c, model.c, HELP.TXT, art/help.txt) and SPEC.md 130"
+  "why": "the web guide's screenshot added; text unchanged"
  },
  "BROWSER_HTM": {
   "sources": [],
@@ -170,17 +186,17 @@
   "sources": [
    "apps/browser"
   ],
-  "stamped": "60b0d6f0c",
-  "strings": "511e2c056170a587",
-  "why": "restamp at #389's squash; the branch stamp 80235ef47 is not in main's history. Strings unchanged."
+  "stamped": "eb98bddb5",
+  "strings": "7932a94cf472f150",
+  "why": "Verified monochrome still, animation, and window and full-screen dither choices against the displays."
  },
  "BYTEOPLY_O88": {
   "sources": [
    "apps/byteopoly"
   ],
-  "stamped": "f7a9719fc",
+  "stamped": "492027cb4",
   "strings": "ad32fa0d2ff4185c",
-  "why": "first page: menus, keys, panels, cable play and saves read from apps/byteopoly (bp_app.c, bp_panels.c, art/tx-*.txt, art/help.txt) and SPEC.md 131"
+  "why": "the web guide's screenshot added; text unchanged"
  },
  "C64": {
   "sources": [],
@@ -248,9 +264,9 @@
   "sources": [
    "apps/chart"
   ],
-  "stamped": "6d53446d",
+  "stamped": "79f0ab835",
   "strings": "865c1b184df0f478",
-  "why": "checked against apps/chart/chart.asm: Data menu offers a file's named ranges (SYLK and BIFF), first sheet of a workbook, .XLS not read, Sheet's save formats named; no capture run"
+  "why": "CGA pie presentation and the square-pixel 240 by 160 BMP export."
  },
  "CITY_PCX": {
   "sources": [],
@@ -299,17 +315,17 @@
    "kernel/cpw_vid.inc",
    "kernel/cpw_thm.inc"
   ],
-  "stamped": "58530cfd1",
-  "strings": "895d0c9c3edfb9e6",
-  "why": "driver size pass 2: the Drivers, Theme and Display pages draw the same pixels with fewer calls, and the Display page's redraws are narrower - below this page's detail; the memory figure follows the merged module (26,624 bytes in one claim)"
+  "stamped": "52a344c85",
+  "strings": "0c56c48b990e126e",
+  "why": "added the Wallpaper page (gallery, preview, file information, Apply, toasts); no Browse"
  },
  "CTRL_DRV": {
   "sources": [
    "kernel/ctrl.inc"
   ],
-  "stamped": "51ded3c12",
-  "strings": "9ad9501242322293",
-  "why": "Checked keyboard page, CP850 text and module disk/lifetime behavior against the implemented UI; VESA behavior is unchanged by the appended category"
+  "stamped": "d5425f212",
+  "strings": "841ecd84ecac7f67",
+  "why": "Documented the Display page on a lone CGA, its Ink button and the session lifetime on a small kernel."
  },
  "CWORD": {
   "sources": [],
@@ -431,11 +447,12 @@
  },
  "ETHER_DRV": {
   "sources": [
-   "drivers/ether"
+   "drivers/ether",
+   "drivers/pciether"
   ],
-  "stamped": "8daadd34",
-  "strings": "417c6be5594b43d5",
-  "why": "Checked: SLEEP/WAKE across hibernate, unknown-verb refusals, the MAC check and INIT-REBOOT lease reuse are below the page's level; the page's 'switched off/on around hibernate' and 'asks the network for an address' still hold; size still about 34K"
+  "stamped": "f054327",
+  "strings": "bfb3f96ccc9e992b",
+  "why": "PCI Ethernet row retired (one tick box), 3c509B Buf cap 4K from its re-partitioned FIFO"
  },
  "EXTD_DRV": {
   "sources": [
@@ -596,17 +613,17 @@
   "sources": [
    "drivers/hdd"
   ],
-  "stamped": "6f9f8a73d",
-  "strings": "12ae53aede3434e9",
-  "why": "Mount takes the logical drives in an extended partition (SPEC 52.4.1) - said in the Mount bullet; Format's unmount-first and the installer's Past BIOS Reach are below the page's detail (the reasons are examples, INSTALL says each greyed line says why)"
+  "stamped": "7e93d2e45",
+  "strings": "225ff631d90fee7a",
+  "why": "typed digits, Backspace and the arrow keys on the page (SPEC 52.13.5, 52.13.5.1), the geometry-source line and the Detect button (52.13.5.2): said in Reaching it and its button list"
  },
  "HDD_DRV": {
   "sources": [
    "drivers/hdd"
   ],
-  "stamped": "6f9f8a73d",
-  "strings": "12ae53aede3434e9",
-  "why": "logical drives in an extended partition now mount, after the primaries, up to six: said in the opening paragraph (SPEC 52.4.1); LBA/packet-call reach is below the page's detail"
+  "stamped": "7e93d2e45",
+  "strings": "225ff631d90fee7a",
+  "why": "C/H/S boxes take typed digits (SPEC 52.13.5.1) and the Set by hand/As detected line with its Detect button (52.13.5.2): said in the page's C/H/S paragraph; IDENTIFY's cylinders past 1,024 (52.1.7) are below the page's detail"
  },
  "HELLO_O88": {
   "sources": [
@@ -662,17 +679,17 @@
   "sources": [
    "apps/inputchk"
   ],
-  "stamped": "d697605cb",
-  "strings": "4b26d26ae7a729d8",
-  "why": "written from INPDEBUG.TXT and SPEC.md 136.12: the automatic run, the A and B reports, the keys after it"
+  "stamped": "c9d9cad59",
+  "strings": "941c30ba198a3e7a",
+  "why": "step 3 gains the automatic run's hands-off countdown before the controller check (auto.inc AU_TH); kb_rd's aux-byte filter and the SPEC 139 renumber change nothing a reader sees"
  },
  "INSTALL_O88": {
   "sources": [
    "apps/install"
   ],
-  "stamped": "8d647b342",
-  "strings": "9e2cf182bfc64738",
-  "why": "apps/install changed only in OS88VER.TXT (release 20261123's date and what-is-new lines); the page quotes neither, so it stands unchanged"
+  "stamped": "1254b27bc",
+  "strings": "76b1f3d796e80a3f",
+  "why": "apps/install changed only in OS88VER.TXT (release 20261202's date and what-is-new lines); the page quotes neither, so it stands unchanged"
  },
  "INTRO_MID": {
   "sources": [],
@@ -693,6 +710,14 @@
   "stamped": "e4576a70",
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
+ },
+ "JOYSTICK_DRV": {
+  "sources": [
+   "drivers/joy"
+  ],
+  "stamped": "e05031191",
+  "strings": "66c1ea9985056ab4",
+  "why": "new page: written against SPEC 137 and the built Joystick page (labels from drivers/joy/joyui.inc), checked on MartyPC and QEMU looks"
  },
  "KERNEL_SYS": {
   "sources": [],
@@ -739,6 +764,14 @@
   "stamped": "e4576a70",
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
+ },
+ "LIGHTPEN_DRV": {
+  "sources": [
+   "drivers/lightpen"
+  ],
+  "stamped": "d54f9d558",
+  "strings": "4a723b72bbaa470a",
+  "why": "Document the CGA pen switch, tracking resolution and driver selection."
  },
  "LOOM": {
   "sources": [],
@@ -900,9 +933,9 @@
   "sources": [
    "apps/paint"
   ],
-  "stamped": "24c3d243",
-  "strings": "786fe899f9ba6932",
-  "why": "only a rare kern_mega refusal string was added (No LDT entry); below the page's level of detail"
+  "stamped": "79f0ab835",
+  "strings": "7cfd240aa47f9824",
+  "why": "Rectangle and Oval accept Shift when the drag starts."
  },
  "PAPER_TEX": {
   "sources": [],
@@ -917,14 +950,6 @@
   "stamped": "29e9848e7",
   "strings": "075d3ddf5a3a826e",
   "why": "row title PC1 Mouse, every system disk carries it, the session-long button codes"
- },
- "PCIETHER_DRV": {
-  "sources": [
-   "drivers/pciether"
-  ],
-  "stamped": "1f75e2ed6",
-  "strings": "0ef54d5f4cc8dcd6",
-  "why": "new page, written from drivers/pciether/ and SPEC 125: the RTL8139 card line, the Buf clamp (sk_cardcap), DRVE_CLASS, the boot order verify-kmega confirmed, 39K, MEMP_CONV"
  },
  "PIANO_O88": {
   "sources": [
@@ -944,9 +969,9 @@
   "sources": [
    "apps/pixel"
   ],
-  "stamped": "fc7bc763",
-  "strings": "ff4c286ecfd7d004",
-  "why": "pl_plan1, px_t1for and px_bayer moved to includes the Browser shares; PiXEL byte-identical"
+  "stamped": "eb98bddb5",
+  "strings": "fc73db1056d57970",
+  "why": "Verified monochrome still, animation, and window and full-screen dither choices against the displays."
  },
  "PONG_WAB": {
   "sources": [],
@@ -1383,9 +1408,9 @@
    "kernel/vidext.inc",
    "kernel/ctrl.inc"
   ],
-  "stamped": "51ded3c12",
-  "strings": "f9650272015e5b0e",
-  "why": "Checked keyboard page, CP850 text and module disk/lifetime behavior against the implemented UI; VESA behavior is unchanged by the appended category"
+  "stamped": "d5425f212",
+  "strings": "a425ab9eab9331fd",
+  "why": "Reviewed the VESA mode and activation instructions. The ink selector appears only for an active CGA desktop."
  },
  "VIDEO_O88": {
   "sources": [
@@ -1402,6 +1427,20 @@
   "stamped": "6151b2e8",
   "strings": "4095e5c86a5e295a",
   "why": "the driver passes wheel notches to the kernel (SPEC.md 9.12.8), so the wheel scrolls the front window"
+ },
+ "WALLIMP_O88": {
+  "sources": [
+   "apps/wallimp"
+  ],
+  "stamped": "c7df422a4",
+  "strings": "e4352a12eaf7252e",
+  "why": "the page re-read against wallimp.asm after the toast wait (OK button, closes when the message goes)"
+ },
+ "WALL_DRV": {
+  "sources": [],
+  "stamped": "db464634b",
+  "strings": null,
+  "why": "D12 two wallpapers on 360KB"
  },
  "WAVERACK_O88": {
   "sources": [
@@ -1461,9 +1500,9 @@
   "sources": [
    "apps/win16"
   ],
-  "stamped": "5b15d6e7f",
+  "stamped": "492027cb4",
   "strings": "60b62591a5fcb95f",
-  "why": "WIN16-NEXT round 2: libraries are also found in the shared SYSTEM\\APPDATA\\WIN16 folder and in a folder the program names (SPEC 124.23.1.1, 124.25.22); the rest (odd selectors, DDEML with no server, window properties, the locked-move rule, a background task's message as a toast) is below the page's level of detail or kern_mega-only"
+  "why": "carried back the web guide's corrections: the system volume's drive letter in Needs Sys Disk / Not Saved (ctrl.inc appends it), and WIN16 runs Windows 3.1 programs too"
  },
  "WIN16_TXT": {
   "sources": [
@@ -1534,6 +1573,22 @@
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
  },
+ "XMASCGA_O88": {
+  "sources": [
+   "apps/xmascga"
+  ],
+  "stamped": "15939d536",
+  "strings": "470e559ca0c55978",
+  "why": "Read against the frozen program: started from Decorate > Colour CGA Screen or from the program disk, XMCGA.XPK asked for by name, CGA/EGA/VGA, saves on the program disk, 640KB: all still as written. Changes since the stamp are fixes and rare-case messages below the page's level of detail (a scene opened in two steps, the program-disk prompt, a refused start's wording)."
+ },
+ "XMASTREE_O88": {
+  "sources": [
+   "apps/xmastree"
+  ],
+  "stamped": "15939d536",
+  "strings": "a591e5df2fdf32ed",
+  "why": "Read against the frozen program: selectors (two pages of eight, Use This Space/Tree, Page, Back), toolbox tabs, radio routes, File menu, saves in SYSTEM\\APPDATA on the program disk, the insert-disk prompt, the hard-disk copy all still as written. Changes since the stamp are fixes and rare-case messages below the page's level of detail (program-disk prompts, a hidden-item refusal, key handling, repaint order)."
+ },
  "XMEM_DRV": {
   "sources": [
    "drivers/xmem"
@@ -1549,5 +1604,13 @@
   "stamped": "38069791",
   "strings": "952a5583ac539493",
   "why": "toast messages written as TOASTSTR and over-length ones cut to TOAST_MAX (SPEC.md 59.10.1); no words the page quotes or describes change"
+ },
+ "ZIP_DRV": {
+  "sources": [
+   "drivers/zip"
+  ],
+  "stamped": "90c7a8bec",
+  "strings": "7be26c3fa60742f5",
+  "why": "written from the QA run on MartyPC (SPEC 138, ZIP-PLAN QA): tick, page, copies, eject, protect, no drive"
  }
 }

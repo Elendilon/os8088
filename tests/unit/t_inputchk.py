@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """INPUTCHK reads the kernel's 'MO' block by offset - hold those offsets to it.
 
-SPEC.md 136.4, owner decision O1 (2026-11-05): SPEC.md 57.3 forbids a shipped
+SPEC.md 139.4, owner decision O1 (2026-11-05): SPEC.md 57.3 forbids a shipped
 package to read the debug registry, and INPUTCHK is its one NAMED exception.
 The price is this row. `apps/inputchk/moblk.inc` is a copy of the layout that
 kernel/mouse.inc publishes (SPEC.md 9.4.2-9.4.4), and nothing in NASM notices
 when the two drift: a kernel change that moves `mou_hpst` would republish it in
 INPUTCHK as some other quantity, on a disk in the field, on a machine with no
 debugger. So this reads the kernel's own map and the kernel image the build
-just made and fails `make` until INPUTCHK is changed in the same commit.
+just made and fails until INPUTCHK is changed in the same commit. It is a SOAK
+row (tests/suite.py), so `make` does not run it: `os88test.py soak -k
+inputchk`, or this script, after any change to the block. Promoting it to the
+fast tier is the owner's line in tests/tierlock.txt (WRITING-TESTS 2.0).
 
 What it holds, all against build/kernel.map (and, when `make mega` has built
 it, build/megak/kernel.map - the same mouse.inc, a different kernel):
@@ -129,7 +132,7 @@ def check_layout(tag, syms, equs, image, mb):
             want(tag, const, mb[const], v[sym] - v["mou_p2"])
         want(tag, "MOP_SIZE", mb.get("MOP_SIZE"), mb["MOP_CMD0"] + 1)
         # PAST the published span, read only under the fingerprint
-        # (SPEC.md 136.11.1): the BIOS's raw command byte one past it, and on
+        # (SPEC.md 139.11.1): the BIOS's raw command byte one past it, and on
         # kern_big the master mask mou_p2_init found (kbd.inc's KBO_P2M1)
         if need("mou_p2cmdr"):
             want(tag, "mou_p2cmdr - mou_p2", v["mou_p2cmdr"] - v["mou_p2"],
@@ -228,10 +231,10 @@ def main():
     if FAILS:
         print("t_inputchk: kernel/mouse.inc and apps/inputchk/moblk.inc "
               "disagree. INPUTCHK reads the 'MO' block by offset on a disk "
-              "in the field (SPEC.md 57.3's named exception, 136.4), so a "
+              "in the field (SPEC.md 57.3's named exception, 139.4), so a "
               "kernel change to the block is a INPUTCHK change in the SAME "
               "commit: update moblk.inc, the sections that decode it, and "
-              "SPEC.md 136.")
+              "SPEC.md 139.")
         return 1
     return 0
 

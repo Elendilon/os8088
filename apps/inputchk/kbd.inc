@@ -1,5 +1,5 @@
 ; =============================================================================
-; os8088 - apps/inputchk/kbd.inc - the KEYBOARD section (SPEC.md 136.11)
+; os8088 - apps/inputchk/kbd.inc - the KEYBOARD section (SPEC.md 139.11)
 ;
 ; The other half of the 8042. A PS/2 keyboard and a PS/2 mouse share one
 ; controller, and the field case this section exists for - an STPC board whose
@@ -15,7 +15,7 @@
 ; refreshes is the signature of an IRQ1 nobody is servicing; it is counted
 ; rather than read, because reading 60h would take it.
 ;
-; ACTIVE, only on K or in the automatic run (kb_check, SPEC.md 136.11.2): with
+; ACTIVE, only on K or in the automatic run (kb_check, SPEC.md 139.11.2): with
 ; IRQ1 and IRQ12 masked, the keyboard interface off (0xAD) - mou_p2_init's own
 ; discipline - read the command byte NOW (0x20), the output port (0xD0), run
 ; the keyboard interface test (0xAB), turn the interface back on (0xAE) and
@@ -174,7 +174,7 @@ kb_onkey:
     ret
 
 ; =============================================================================
-; kb_check - the controller check (SPEC.md 136.11.2). UI task, synchronous,
+; kb_check - the controller check (SPEC.md 139.11.2). UI task, synchronous,
 ; about a quarter of a second on a controller that answers. Keeps nothing.
 ; =============================================================================
 kb_check:
@@ -334,7 +334,10 @@ kb_wr:
     pop ax
     ret
 
-; kb_rd - the next byte, KB_TMO ticks. out AL, CF = 1 none. Keeps the rest
+; kb_rd - the next KEYBOARD-side byte, KB_TMO ticks. out AL, CF = 1 none.
+;         An AUX byte (64h bit 5) is read away, never the answer: 0xAD stops
+;         the keyboard alone, so a moving mouse's packet byte can land first,
+;         and 0x20's would go back as the command byte. Keeps the rest
 kb_rd:
     push dx
     call OSAPI_GET_TICKS
@@ -343,6 +346,7 @@ kb_rd:
     in  al, 0x64
     test al, 0x01
     jnz .g
+.n:
     call OSAPI_GET_TICKS
     sub ax, dx
     cmp ax, KB_TMO
@@ -350,7 +354,9 @@ kb_rd:
     stc
     jmp short .o
 .g:
+    test al, 0x20                   ; whose: AUXB (in leaves the flags)
     in  al, 0x60
+    jnz .n                          ; the mouse's - wait on for the reply
     clc
 .o:
     pop dx

@@ -51,10 +51,10 @@ description = [
 ["ETHER.DRV"]
 category = "NET"
 icon = "C_NET"
-name = "Ethernet (NE2000)"
+name = "Ethernet"
 description = [
-  "NE1000 and NE2000 network cards with a",
-  "TCP/IP stack. Needs an ISA network card.",
+  "NE1000/2000, 3Com 3c503 and 3c509, or a",
+  "PCI RTL8139, with a TCP/IP stack.",
 ]
 
 ["RAMDISK.DRV"]
@@ -93,6 +93,15 @@ description = [
   "the Book8088 laptop or a compatible card.",
 ]
 
+["LIGHTPEN.DRV"]
+category = "INPUT"
+icon = "C_INP"
+name = "CGA Light Pen"
+description = [
+  "Point, click and drag with a switched light",
+  "pen on a CGA monitor.",
+]
+
 ["PC1MOUSE.DRV"]
 category = "INPUT"
 icon = "C_INP"
@@ -100,6 +109,15 @@ name = "Olivetti PC1 Mouse"
 description = [
   "The built-in mouse of the Olivetti Prodest",
   "PC1. Needs that machine.",
+]
+
+["JOYSTICK.DRV"]
+category = "INPUT"
+icon = "JOY"
+name = "Joystick"
+description = [
+  "Game port joysticks and paddles, set up once",
+  "here and shared by every game.",
 ]
 
 ["EMS.DRV"]
@@ -138,11 +156,11 @@ description = [
   "colours. Needs a VBE graphics card.",
 ]
 
-["PCIETHER.DRV"]
-category = "NET"
-icon = "C_NET"
-name = "PCI Ethernet (RTL8139)"
+["ZIP.DRV"]
+category = "STOR"
+icon = "C_STOR"
+name = "Iomega Zip Drive"
 description = [
-  "Realtek RTL8139 PCI network cards with a",
-  "TCP/IP stack. Needs a PCI bus and a 386.",
+  "Read and write Zip disks as a drive.",
+  "Needs a parallel Zip 100, Zip Plus or 250.",
 ]

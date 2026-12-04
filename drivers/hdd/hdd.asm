@@ -945,6 +945,11 @@ hd_ide_setparams:
 
 hd_vols:     times HD_MAXVOL * HDV_SIZE db 0
 
+hd_pgeom:    times HD_MAXDEV * 4 db 0   ; what the PROBE said, per device:
+                                ; dw cylinders, db heads, db sectors - all 0
+                                ; when it could not say. hd_twins' snapshot,
+                                ; HSV_DETECT's answer (SPEC.md 52.13.5.2)
+
 hd_bseg:     dw 0               ; ...and its buffer, count and direction
 hd_bofs:     dw 0
 hd_bcnt:     dw 0
@@ -1117,6 +1122,12 @@ hd_at_dup:
     jnz .other
     mov si, di
     or [hd_dupd], dh            ; spent
+    push bx                     ; AX = IDENTIFY's cylinders still: banked
+    mov bl, dl                  ; per ROW for hd_twins, which runs long
+    xor bh, bh                  ; after hd_idbuf has moved on (SPEC.md
+    shl bx, 1                   ; 52.1.7)
+    mov [hd_idcyl+bx], ax
+    pop bx
     jmp short .next
 .other:
     inc ch                      ; a second candidate: unpaired, whoever had it
@@ -1211,7 +1222,17 @@ hd_twins:
     repe cmpsw
     pop di
     pop ds
-    je .free                    ; THE SAME DISK: rung 1 keeps it
+    jne .fail
+    pop ax                      ; THE SAME DISK: rung 1 keeps it - and with
+    push ax                     ; the DRIVE's cylinder count where int 13h's
+    xchg ax, bx                 ; ten bits could not say it (SPEC.md
+    shl bx, 1                   ; 52.1.7): AH=08h reports 3,148 cylinders
+    mov ax, [hd_idcyl+bx]       ; as 75, and the row would be 36MB of a
+    cmp ax, 1024                ; 1.6GB disk. Below 1,024 the BIOS's count
+    jbe .free                   ; stands - its reserved cylinder is its own
+    mov [di+HDD_CYL], ax
+    or byte [di+HDD_FLAGS], HDF_XCYL    ; paired and proved: no other BIOS
+    jmp short .free             ; row can be this disk translated (52.1.5)
 .fail:
     mov byte [di+HDD_KIND], HDK_BIOS
 .free:
@@ -1228,6 +1249,33 @@ hd_twins:
     inc ax
     jmp .row
 .out:
+    ; --- THE PROBE'S ANSWER, banked (SPEC.md 52.13.5.2) ----------------------
+    ; Here because this is the last word the probe has - a taken twin's
+    ; cylinders included (52.1.7) - and hd_ready calls hd_cfg_apply next,
+    ; which puts a saved or typed geometry over it. A row the probe could
+    ; not describe (bit 0 clear) banks zeroes: "not detected" is an answer
+    xor ax, ax
+.snap:
+    cmp al, [hd_ndev]
+    jae .done
+    call hd_dev_row             ; DI = the row
+    mov bl, al
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1
+    xor cx, cx
+    xor dx, dx
+    test byte [di+HDD_FLAGS], 1
+    jz .unk
+    mov cx, [di+HDD_CYL]
+    mov dl, [di+HDD_HEADS]
+    mov dh, [di+HDD_SPT]
+.unk:
+    mov [hd_pgeom+bx], cx
+    mov [hd_pgeom+bx+2], dx
+    inc ax
+    jmp short .snap
+.done:
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1728,6 +1776,8 @@ hd_dupd:     db 0               ; bit n = rung 0's row n is the same drive as
                                 ; an IDE unit rung 1 has already seen, so it
                                 ; can pair with no other (hd_at_dup)
 hd_idbuf:    times 8 dw 0       ; IDENTIFY's words 0..6, then 49 (hd_at_ident)
+hd_idcyl:    times HD_MAXDEV dw 0   ; IDENTIFY's cylinders for each BIOS
+                                ; row hd_at_dup paired, for hd_twins
 hd_mbr_end:
 %if hd_attach != hd_mbr || hd_ready - hd_mbr < HDC_FBUF
   %error "hd_cfgbuf is hd_mbr's first bytes: only hd_attach may be under them"

@@ -270,8 +270,11 @@ vid_probe_avail:
     ; ...and one adapter is not a CHOICE, so the Control Panel does not offer
     ; a page about it (SPEC.md 31.10.1). Here because this is the only routine
     ; that can answer the question and it answers it once - [vid_avail] is
-    ; fixed for the life of the machine, so both bytes below are written once.
+    ; fixed for the life of the machine, so both bytes below are written once
+    ; (kern_big's drv_boot_x un-hides the page on a PC1: SPEC.md 31.10.5).
     mov al, [vid_avail]
+    cmp al, VID_A_CGA           ; even one CGA has a choice of desktop ink
+    je .done
     dec al
     and al, [vid_avail]         ; x & (x-1) == 0: exactly one bit set
     jnz .done
@@ -1584,15 +1587,19 @@ vid_ctx_act:
     push cx
     push si
     push di
-    push ds
     push es
-    KSEGR cx                    ; DS = ES = KERNEL_SEG: both ends are ours
-    mov ds, cx                  ; and the caller's ES is not (vid_ctx_pre,
-    mov es, cx                  ; written in: kernel size pass 15). KSEGR: CS
-                                ; IS that segment in `.text`, so `mov cx, cs`
-                                ; - a byte and two clocks under the immediate
-                                ; (kernel size pass 21; kern_mega's is the
-                                ; same data-alias load either way)
+    push ds                     ; ES = DS = KERNEL_SEG: both ends are ours
+    pop es                      ; and the caller's ES is not (vid_ctx_pre,
+                                ; written in: kernel size pass 15). DS IS
+                                ; ALREADY THE KERNEL'S - the `cmp al,
+                                ; [vid_cur]` above read through it, and every
+                                ; caller reads or writes kernel data through
+                                ; DS just before the call (the .pops note) -
+                                ; so DS is neither reloaded nor banked, and ES
+                                ; is DS's copy: KSEGR cx / mov ds, cx / mov
+                                ; es, cx and the push/pop ds were 9 bytes on
+                                ; kern_mega, 6 elsewhere (kernel size pass 22:
+                                ; -9 / -6)
     call vid_ctx_ptr            ; DI = the record (it reads no memory)
     mov cx, VID_CTX_W           ; (no `cld`: DF = 0 is SPEC.md 1's, and every
                                 ; ISR that draws clears it at its gate -
@@ -1650,11 +1657,11 @@ vid_ctx_act:
     mov [vid_rowmax], di
 .pops:
     pop es                      ; the pops are HERE, not above the origin
-    pop ds                      ; block: DS is KERNEL_SEG either way (every
-    pop di                      ; caller of this routine already has it, or
-    pop si                      ; the [vid_ox]/[vid_oy]/[vid_rowmax] stores
-    pop cx                      ; would never have worked), and vid_depth_set
-    pop ax                      ; uses no segment register and no SI
+    pop di                      ; block: DS is KERNEL_SEG either way (every
+    pop si                      ; caller of this routine already has it, or
+    pop cx                      ; the [vid_ox]/[vid_oy]/[vid_rowmax] stores
+    pop ax                      ; would never have worked), and vid_depth_set
+                                ; uses no segment register and no SI
 .out:
     ret
 %ifdef KERN_SMALL

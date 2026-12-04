@@ -933,7 +933,9 @@ ksg_%1_%2:
 ; (SPEC.md 76.13), so the ~40 sites that call them need no %ifdef at all.
 %ifdef KERN_BIG
   %define OS88_THEME 1
-%endif
+  %define OS88_WALL 1           ; ...and the desktop WALLPAPER on its terms
+%endif                          ; (SPEC.md 136): it is a third ground for
+                                ; thm_desk, so it has no meaning without one
 
 ; SPEC.md 54's file ASSOCIATIONS are kern_big's, on OS88_THEME's terms one
 ; block up. This takes assoc.inc
@@ -1058,6 +1060,30 @@ ksg_%1_%2:
 ; the bodies are +468 bytes of `.cold` there against 136 left in the rung.
 %ifdef KERN_SMALL
   %define DSKW_DIRMOD 1
+%endif
+
+; ...and SPEC.md 138's ZIP DRIVE - the class DRVC_ZIP, its drv_tab row, its
+; port pin and the two disk-layer arms (06h shuts the mount gate on the driver
+; arm; a Zip volume is removable). kern_big and kern_mega. NOT kern_emu, by
+; the owner's decision (SPEC.md 138.1): no emulator it targets has a
+; parallel-port Zip, and its rung had 16 bytes left - so kern_emu assembles
+; byte for byte as it did before. kern_small has no driver layer at all.
+%ifdef KERN_BIG
+  %ifndef KERN_EMU
+    %define OS88_ZIP 1
+  %endif
+%endif
+
+; ...and SPEC.md 9.17's CGA LIGHT PEN - LIGHTPEN.DRV's drv_tab row and its
+; arms in osapi_mouse and osapi_mouse_feed. kern_big and kern_emu. NOT
+; kern_mega, by the owner's decision: drv_boot_x runs before mega_enter, and a
+; pen ticked in SYSTEM.CFG would leave its worker alive across the switch,
+; which mega_enterf refuses - a 286 with a CGA card would boot in real mode.
+; Bit 15 stays the pen's there, unused
+%ifdef KERN_BIG
+  %ifndef KERN_MEGA
+    %define DRV_PEN 1
+  %endif
 %endif
 
 ; ...and SPEC.md 37.90's RTC LADDER, for a reason that is about the HARDWARE
@@ -2457,6 +2483,8 @@ section .modqb   nobits vstart=MODQ_IMG
 section .modv    start=MODV_START vstart=0   ; CPWIDE.DRV (SPEC.md 135.2)
 section .modvb   nobits vstart=MODV_IMG ; ...its scratch: the data view's
                                 ; name and the working area (cpwide.inc)
+section .modg    start=MODG_START vstart=0   ; WALL.DRV (SPEC.md 136)
+section .modgb   nobits vstart=MODG_IMG ; ...its tile, planes and file buffer
 %endif
 %ifdef OS88_FSCKIMG
 section .modfs   start=MODFS_START vstart=0 ; FSCHECK.DRV (SPEC.md 118.14)
@@ -5183,6 +5211,22 @@ kmain_o:
                                 ; from a VGA machine to this one, [vid_kind]
                                 ; being long since probed
 %endif
+%ifdef OS88_WALL
+    cmp byte [drv_cfg+CFG_WP], 0 ; ...and the WALLPAPER over that ground
+    je .nowall                  ; (SPEC.md 136.4): 'WP' asks for WALL.DRV,
+    mov al, MOD_WALL            ; whose boot verb reads the active copy,
+    call b3_cgo                 ; DESKWALL.WAL. ANY refusal - no module, no
+    dw mod_need                 ; heap, no file, a bad one - drops it again
+    jc .nowall                  ; and boots on the theme's ground without a
+    mov al, WLV_BOOT            ; word; 'WP' stays as it was (a floppy
+    clc                         ; swapped is not a choice the user made)
+    call far [WLFP]
+    jnc .nowall
+    mov al, MOD_WALL
+    call b3_cgo
+    dw mod_drop
+.nowall:
+%endif
     MARKW 31
 
     B2CALL   spl_finish         ; the bar to 100% and the screen handed back:
@@ -6374,6 +6418,7 @@ EXT_PHASE   equ 10              ; ui_drag_phase's arm, UNGATED: registers kept
 EXT_YLOW    equ 11              ; ui_ylow's arm, behind its caller's gate
                                 ; (12 and 13 are the seam cuts, font.inc and
                                 ; vga12.inc: the last two entries)
+EXT_FRAME   equ 16              ; CGA window fringe or a clipped save-under
 %macro EXTCALL 1
     call far [EXFP + %1*4]
 %endmacro
@@ -6570,6 +6615,8 @@ EXT_YLOW    equ 11              ; ui_ylow's arm, behind its caller's gate
 %include "cpwide.inc"           ; CPWIDE.DRV, the wide Control Panel's face
                                 ; (SPEC.md 135) - after ctrl.inc, whose
                                 ; numbers it reads; kern_big only
+%include "wallmod.inc"          ; WALL.DRV, the desktop wallpaper (SPEC.md
+                                ; 136) - kern_big only
 
 ; --- the modules' far-pointer slots (SPEC.md 2.8.1): ONE BLOCK PER MODULE,
 ; --- EXACTLY AS LONG AS THAT MODULE'S OWN X_NENT. Here, below every module's
@@ -6620,7 +6667,8 @@ mod_fpt:
     MODFP KLFP, MOD_KEYBOARD, KL_NENT
 %ifdef KERN_BIG
     MODFP CPWFP, MOD_CPW, CPW_NENT ; the wide panel's one entry (SPEC.md 135.4)
-%endif
+    MODFP WLFP, MOD_WALL, WL_NENT ; the wallpaper's one: thm_desk's door
+%endif                          ; (SPEC.md 136.5)
 %ifdef OS88_SHORTCUTS
     MODFP SETFP, MOD_SETS, 1    ; the settings core's ONE slot, CPE_SC (2.8.7)
 %endif
@@ -7050,16 +7098,26 @@ MARK_FNVEC  equ $ - mark_fvec
 ; (task_sleep, task_yield, wm_clip_set, wm_content: the Bounce task's). No
 ; kind has a task now.
 ; =============================================================================
+%ifdef KERN_SMALL
+cw_kretf:           retf                ; (kern_small's is still a byte of its own,
+%endif                                  ; below: the door's parity there)
+cw_clk_snapshot:        call clk_snapshot
+%ifdef KERN_SMALL
+                    retf
+%else
 cw_kretf:           retf                ; THE .text `retf` an image's hand-built
+%endif
                                         ; far hop lands a near `ret` on: DOCK.DRV's
                                         ; dkk_* stubs, EXTD.DRV's exk_go and
                                         ; CTRL.DRV's cp_kgo. It was the tail of
                                         ; cw_app_close_win until that shim went
                                         ; behind the rare door (kernel size pass
-                                        ; 19, P4 - SPEC.md 20.3.4), and is a
-                                        ; byte of its own again
-cw_clk_snapshot:        call clk_snapshot
-                    retf
+                                        ; 19, P4 - SPEC.md 20.3.4), a byte of its
+                                        ; own after that, and is the tail of
+                                        ; cw_clk_snapshot now on the big kernels
+                                        ; (kernel size pass 23, -1: their .text
+                                        ; change is even with it, and the door
+                                        ; keeps its parity)
 
 ; (...and the six the Date/Time page's editor reached here - cw_clk_mlen,
 ; _put_mon, _put2, _put4, _h12h, _ampm - went in kernel size pass 13: CTRL.DRV
@@ -9193,7 +9251,8 @@ MODSER_START equ MODN_START + MODN_SIZE   ; serial follows the big desktop modul
 MODQ_START   equ MODSER_START + SER_IMAGE_SIZE
 %ifdef KERN_BIG
 MODV_START   equ MODQ_START + MODQ_SIZE ; CPWIDE.DRV (SPEC.md 135.2), MOD_CPW
-MODQ_NEXT    equ MODV_START + MODV_SIZE ; ...and what follows it
+MODG_START   equ MODV_START + MODV_SIZE ; WALL.DRV (SPEC.md 136), MOD_WALL
+MODQ_NEXT    equ MODG_START + MODG_SIZE ; ...and what follows them
 %else
 MODQ_NEXT    equ MODQ_START + MODQ_SIZE
 %endif
@@ -9386,6 +9445,17 @@ MODV_SIZE equ modv_end - $$
 %if CPD_ROWS + DRV_MAX > CPW_W_PAGE + CPW_W_PAGEN
   %error "cpwide: the Drivers page's rows outgrew the page's working bytes"
 %endif
+section .modgb
+modgb_end:
+MODG_BSS equ modgb_end - $$
+section .modg
+    align 16, db 0              ; the bss on a PARAGRAPH: a packed file (every
+    MODB_TAIL MODG_IMG, MODG_BSS ; built-in .WAL) expands only to one (lz
+modg_end:                       ; wants DI = 0, diskw.inc; cpwide.inc's rule)
+MODG_SIZE equ modg_end - $$
+%if MODG_SIZE > 8192
+%error "WALL.DRV is over its 8KB budget, image and bss (SPEC.md 136.10)"
+%endif
 %endif
 
 ; ...and each of them has to fit the claim mod_need makes for it. MOD_MAX_KB
@@ -9475,6 +9545,8 @@ mod_map:
 %ifdef KERN_BIG
     dd MODV_START, MODV_SIZE    ; the wide Control Panel (SPEC.md 135.2)
     dw CPW_NENT
+    dd MODG_START, MODG_SIZE    ; the desktop wallpaper (SPEC.md 136)
+    dw WL_NENT
 %endif
 %ifdef OS88_FSCKIMG
     dd MODFS_START, MODFS_SIZE  ; FSCHECK.DRV, LAST: the package loads it, so

@@ -258,6 +258,14 @@ INCLUDES = [
      "OS88SOCK_STATE` makes it ask NETV_STATE as well (ZF=1 = no NSTF_SOCK), "
      "for a package whose every `net_find` wants that. The verbs "
      "themselves are `drivers/net/netpkg.inc`'s."),
+    ("os88joy.inc", "137.4",
+     "The joystick: `joy_find` answers CF=1 when no JOYSTICK.DRV is attached "
+     "(every kern_small, an unticked row) and INFO's axes and type otherwise; "
+     "`joy_read` is one calibrated sample of stick A or B (position, "
+     "buttons, presses since the last read, a JOYD_* direction), "
+     "`joy_state` the whole port into a JOYS_SIZE record, and `joy_dirkeys` "
+     "ORs the arrow keys into a JOYD_* byte. The verbs and the record are in "
+     "os88api.inc beside DRVC_JOY; keep your keys - a stick adds a control."),
     ("os88flat.inc", "20.5.3",
      "The FLAT vocabulary for a colour face on a 4bpp display: a card with a "
      "title (`flat_card`), a status lamp (`flat_lamp`), a check box in one "
@@ -279,7 +287,8 @@ INCLUDES = [
      "band at any x - normal or inverse, x1/x2/x3, bold - plus a rectangle "
      "fill, and `%define GFXE_BITS` a 16-wide bit record (a tick, a bell): "
      "a whole card composed and put down in one BLIT1, nothing drawn twice "
-     "(§5.12.8)."),
+     "(§5.12.8). `GFXE_ASPECT`, `GFXE_ROWS` and `GFXE_COLS` convert physical "
+     "shape extents using the window display's pixel aspect (§5.12.10)."),
     ("os88dec.inc", "20.5.2",
      "Number -> decimal text, 0 resident: `dec_u16`/`dec_s16`/`dec_u32` at "
      "DS:DI, NUL-ended with DI left on the NUL so the next piece appends, "
@@ -591,10 +600,12 @@ def packages():
     # ...OR the system disk's own SYSTEM/ and STIKAPPS/ (SPEC.md 92, 110):
     # The Wire and the Desk Calendar ride every system floppy and no apps
     # disk, so the everything-set alone called both "built by its own target
-    # only", which is the one thing neither is
+    # only", which is the one thing neither is. WALLIMP ($(SYSWIMP), SPEC.md
+    # 136.12.8) rides the roomy system disks the same way
     shipped = set(re.findall(r"\$\(BUILD\)/([a-z0-9]+)\.o88",
                              make_expand("$(ALLAPPSFILES) $(SYSAPPS) "
-                                         "$(STIKAPPS) $(SYSTOOLS)", mvars)))
+                                         "$(STIKAPPS) $(SYSTOOLS) "
+                                         "$(SYSWIMP)", mvars)))
     retired = set()
     rp = os.path.join(ROOT, "apps", "RETIRED.txt")
     if os.path.exists(rp):

@@ -973,6 +973,13 @@ Four traps, the first of which you can spring by hand in one command:
   dump. Crop and zoom (`shot.py --crop --zoom`) before concluding a click was
   lost.
 
+**Sweep for orphans at the end of every build-out.** Before reporting a
+build, wave, fan-out or test pass finished, list leftover processes
+(`ps -axo pid,ppid,etime,%cpu,command | grep -E 'martypc_headless|qemu-system|86Box|os88test|os88soak'`).
+A parent PID of 1 marks an orphan, but also check its disk path and start
+time: another session may own a live one. Stop the orphans your work
+started, and report any others to the owner instead of killing them.
+
 Mouse pacing, double-click timing, the writable scratch images and when to
 reset them, 86Box's config rewriting, and what each emulator can show are all
 in docs/TESTING.md, per capability.
@@ -993,7 +1000,9 @@ in docs/TESTING.md, per capability.
   build rules, and `ccsmoke` as the worked example.
 - `drivers/` — loadable drivers (§51): same format, but `.DRV`, header version
   4, no instance record, bss shipped inside the image. `drivers/ether/` is the NIC
-  and the TCP/IP stack (§72) — the largest of them, and QEMU-only to test.
+  and the TCP/IP stack (§72) — the largest of them, every card a backend in
+  one file (§72.25). QEMU tests the NE2000 and the RTL8139; the 3Com cards
+  are 86Box's alone (`box-ethernet-3c503`, `-3c509`).
 - `dostools/` — MS-DOS programs that ship for the machine at the OTHER end
   of a disk walk: `os88cz.asm` is `OS88CZ.COM`, the split set's DOS end
   (§20.17.4), and `%include`s `kernel/lz.inc` as it is.

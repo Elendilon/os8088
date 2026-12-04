@@ -72,11 +72,8 @@ CPW_W_DFLT  equ CPW_W_KEEP + 0  ; db  the Drivers page's filter (0 All, CWC_*)
 CPW_W_DSEL  equ CPW_W_KEEP + 1  ; db  ...its selected drv_tab row, 0FFh none
 CPW_W_DON   equ CPW_W_KEEP + 2  ; db  1 = the page block is the Drivers page's
                                 ;     (cpw_page clears it for any other page)
-CPW_W_LIT   equ CPW_W_KEEP + 3  ; db  1 = the armed wide control is DRAWN
-                                ;     pressed: set at its press, followed by
-                                ;     every drag (SPEC.md 13.8.2), 0 at the
-                                ;     release - one gesture, any page
-CPW_W_KEEPN equ 16              ; (12 spare)
+CPW_W_KEEPN equ 16              ; (13 spare)
+CPW_LINEMAX equ 48              ; a driver's header line, with its NUL (SPEC.md 31.9.4)
 CPW_W_ICON  equ CPW_W_KEEP + CPW_W_KEEPN    ; +336: the icon staging buffer,
 CPW_WAN     equ 32 + CPW_LMAX * 4 + 96 + CPW_W_PAGEN + CPW_W_KEEPN + CWD_I32_PIX
                                 ; ...one 32x32: 848 bytes in all, the bss tail
@@ -84,7 +81,7 @@ CPW_W_END   equ cpw_wa + CPW_WAN    ; (an equ: %if takes the forward label
 %if CPW_W_ICON + CWD_I32_PIX != CPW_W_END ; through one, never bare)
   %error "cpwide: CPW_WAN is not the working area's length"
 %endif
-%if CPW_W_LIT >= CPW_W_ICON || CPW_W_DFLT < CPW_W_PAGE + CPW_W_PAGEN
+%if CPW_W_DON >= CPW_W_ICON || CPW_W_DFLT < CPW_W_PAGE + CPW_W_PAGEN
   %error "cpwide: the kept bytes must lie between the page block and the icons"
 %endif
 CPW_WSZ     equ cpw_dat         ; CPWIDE.DAT's first byte, ES-relative: every
@@ -159,7 +156,15 @@ cpw_ev:
     je .go
     cmp word [cs:cpw_dseg], 0
     je .out                     ; no face: nothing to do (CF = 0 from the cmp)
-    mov es, [cs:cpw_dseg]
+    PUSH_CSDATA                 ; ES = this image as DATA, MADE AT EVERY EVENT
+    pop es                      ; and not the open's stored view, which on
+                                ; kern_mega was found holding 9500h, a
+                                ; PARAGRAPH, at the first event after an open:
+                                ; loaded as a selector, #GP 9500 at 1024:0026
+                                ; and the machine rebooted (mega-netcoexist,
+                                ; 2026-11-28). CS is always current, so a view
+                                ; made from it cannot be stale whatever moved;
+                                ; cpw_dseg is the open's flag
     push word [ss:di+12]
     pop word [es:CPW_W_ES0]
     cmp bp, CWV_WIN
@@ -254,6 +259,9 @@ cpw_open:
 ; event can reach this image between the two (its slots are disarmed)
 ; -----------------------------------------------------------------------------
 cpw_close:
+%ifdef WAL_PAGE
+    call cpl_free               ; the Wallpaper page's claim (136.7.5)
+%endif
     call cpv_quit               ; a Test... running reverts first (135.9.3)
     mov word [cp_tpl], CP_TX    ; the compact face's template back, so a
     mov word [cp_tpl + 2], CP_TY ; panel opened next on CGA (or after a
@@ -491,7 +499,11 @@ cpw_lbuild:
 cpw_lay:
     db 0x80, 0, CP_ITIME, CP_IKEY, CP_IFDD
     db 0x81, CP_IDRV, CP_IVID, CP_ISND, 0xFE
+%ifdef WAL_PAGE
+    db 0x82, CP_ITHM, CP_IWAL, CP_IDOCK, 0xFF   ; (SPEC.md 136.7.1)
+%else
     db 0x82, CP_ITHM, CP_IDOCK, 0xFF
+%endif
 cpw_heads:  dw cpw_s_h0, cpw_s_h1, cpw_s_h2
 
 ; -----------------------------------------------------------------------------
@@ -687,13 +699,25 @@ cpw_recicon:
     mov si, cpw_s_ddrv
     mov bx, (CWI32_GEAR << 8) | CWI16_GEAR
     jc .have
+%ifdef OS88_ZIP
+    cmp al, DRVC_DISK
+    je .hdd
+    cmp al, DRVC_ZIP            ; the Zip drive's page (SPEC.md 138.6) is a
+    jne .nd                     ; disk's too: the same art, none new
+.hdd:
+%else
     cmp al, DRVC_DISK
     jne .nd
+%endif
     mov bx, (CWI32_HDD << 8) | CWI16_HDD
 .nd:
     cmp al, DRVC_NET
-    jne .have
+    jne .nn
     mov bx, (CWI32_NET << 8) | CWI16_NET
+.nn:
+    cmp al, 11                  ; DRVC_JOY (SPEC.md 137; the literal until os88api.inc has it)
+    jne .have
+    mov bx, (CWI32_JOY << 8) | CWI16_JOY
 .have:
     xchg ax, bx
     pop bx
@@ -714,6 +738,9 @@ cpw_rtab:
     CPWREC CP_IVID,   CWI16_DISP,   CWI32_DISP,   cpw_s_dvid
     CPWREC CP_ISND,   CWI16_SOUND,  CWI32_SOUND,  cpw_s_dsnd
     CPWREC CP_ITHM,   CWI16_THEME,  CWI32_THEME,  cpw_s_dthm
+%ifdef WAL_PAGE                 ; the record sits after Theme, as cp_items has it
+    CPWREC CP_IWAL,   CWI16_WALL,   CWI32_WALL,   cpw_s_dwal
+%endif
     CPWREC CP_IDOCK,  CWI16_DOCK,   CWI32_DOCK,   cpw_s_ddck
     CPWREC CP_IFDD,   CWI16_FLOPPY, CWI32_FLOPPY, cpw_s_dfdd
     CPWREC CP_IKEY,   CWI16_KEYB,   CWI32_KEYB,   cpw_s_dkey
@@ -761,6 +788,7 @@ cpw_hdr:
     call cpw_icon
     mov di, si                  ; the line, for after the title
     pop ax
+    push ax                     ; the record, for the line below
     mov ah, CPG_NAME
     call cpw_gate               ; SI = the title, staged
     mov cx, CPW_PX + CPW_HTX
@@ -768,10 +796,36 @@ cpw_hdr:
     mov ax, (CWHITE << 8) | CBLACK
     mov bl, 1
     call cpw_runp
+    pop ax
+    cmp al, CP_ITEMS
+    jb .ln                      ; a static page: its own row's line
+    mov ah, CPG_LINE            ; a driver page may bring its own (SPEC.md
+    call cpw_gate               ; 31.9.4): AX:SI in its segment, CF = 1 none
+    jc .ln
+    push ds                     ; ...copied into the icon buffer (free now
+    push cx                     ; the icon is down) because the font reads
+    mov ds, ax                  ; through DS and cp_sbuf holds 27 characters
+    mov di, CPW_W_ICON          ; (DI: the generic line is not wanted)
+    mov cx, CPW_LINEMAX
+.cl:
+    mov al, [si]
+    inc si
+    stosb
+    or al, al
+    loopnz .cl
+    mov byte [es:di-1], 0       ; bound hit: terminate (a no-op on the NUL)
+    pop cx
+    pop ds
+    mov si, CPW_W_ICON
+    mov bl, 2                   ; BL = 2: the line is the window's (ES)
+    jmp short .lr
+.ln:
+    xor bl, bl                  ; BL = 0: the line is the image's (CS)
     mov si, di
+.lr:
     mov cx, CPW_PX + CPW_HTX
     mov dx, CPW_HDY
-    xor bl, bl                  ; (AX: cpw_runp keeps it)
+    mov ax, (CWHITE << 8) | CBLACK
     jmp cpw_runp
 
 ; -----------------------------------------------------------------------------
@@ -785,6 +839,11 @@ cpw_hdr:
 ; (SPEC.md 135.9, 135.11).
 ; -----------------------------------------------------------------------------
 cpw_page:
+%ifdef WAL_PAGE
+    cmp byte [cp_sel], CP_IWAL  ; the Wallpaper page (136.7); any other page
+    je cpw_wal_paint            ; gives its claim back
+    call cpl_free
+%endif
     cmp byte [cp_sel], CP_IVID  ; the Display page draws itself (135.9)...
     je .vid
     mov byte [es:CPV_LIVE], 0   ; ...and builds itself afresh after another
@@ -793,6 +852,10 @@ cpw_page:
     mov byte [es:CPW_D_ON], 0   ; entry (135.5.1): any other page clears it
     cmp byte [cp_sel], CP_ITHM
     je cpw_thm_paint            ; the Theme page is drawn natively (135.11)
+    mov bx, [es:CPW_W_WIN]
+    mov ah, CPG_HPAINT          ; the page FIRST: CF = 1 says it was a WIDE
+    call cpw_gate               ; driver page, which lays its own ground over
+    jc .r                       ; the whole page area (SPEC.md 135.3.1)
     mov byte [gfx_color], CWHITE
     mov ax, CPW_PX + CPW_HW     ; right of the hosted rect
     mov bx, CPW_BY
@@ -801,13 +864,12 @@ cpw_page:
     mov dx, CPW_HB - 1
     call cpw_fill
     mov bx, CPW_HB              ; ...and the ground under it: the pages'
-    call cpd_groundb            ; ground from the hosted rect's foot
-    mov bx, [es:CPW_W_WIN]
-    mov ah, CPG_HPAINT
-    jmp cpw_gate
+    jmp cpd_groundb             ; ground from the hosted rect's foot
 .vid:
     mov byte [es:CPW_D_ON], 0
     jmp cpv_page
+.r:
+    ret
 
 ; -----------------------------------------------------------------------------
 ; cpw_dsync - after a hosted page acted: the Drivers page comes back when its
@@ -957,13 +1019,6 @@ cpw_strcat:
 ; -----------------------------------------------------------------------------
 cpw_click:
     call cpw_org
-%ifdef OS88UI_SBDRAG
-    mov byte [os88ui_sbd_on], 0 ; A PRESS CANNOT ARRIVE DURING A LIVE THUMB
-                                ; DRAG (SPEC.md 13.10.5.7): one that is set
-                                ; here lost its release, and must not route
-                                ; this gesture's edges to a table (cpw_edge)
-%endif
-    mov byte [es:CPW_W_LIT], 0  ; ...nor may a lost release's pressed look
     mov ax, cx
     sub ax, [es:CPW_W_OX]
     mov bx, dx
@@ -982,6 +1037,12 @@ cpw_click:
     cmp bx, ax
     pop ax
     jge .none                   ; the status line
+%ifdef WAL_PAGE
+    cmp byte [cp_sel], CP_IWAL
+    jne .nwal
+    jmp cpw_wal_click           ; the Wallpaper page's own press (136.7.3)
+.nwal:
+%endif
     cmp byte [cp_sel], CP_ITHM
     jne .nthm
     jmp cpw_thm_click           ; the Theme page's own press (135.11)
@@ -1069,16 +1130,9 @@ cpw_lfind:
 
 ; -----------------------------------------------------------------------------
 ; cpw_up / cpw_drag - the release and the drag (SPEC.md 13.8.3) belong to
-; whatever took the press: a live thumb drag is a table's (cpwkit.inc,
-; SPEC.md 13.10.5), a wide control's arm is CPW_ID0 and up (the kit's,
+; whatever took the press: a wide control's arm is CPW_ID0 and up (the kit's,
 ; cpwkit.inc), and anything else is the hosted page's own, so its body runs
-; through the gate with the edge's registers.
-;
-; A wide control TRACKS the pointer as every control in the system does
-; (SPEC.md 13.8.2): a drag off it draws it up, a drag back on draws it down
-; again, and [CPW_W_LIT] is what the glass shows, so a pointer moving inside
-; or outside it costs a compare and no pixels. The page answers "is this
-; content point over control AX" and draws the change.
+; through the gate with the edge's registers
 ; -----------------------------------------------------------------------------
 cpw_up:
     mov ah, CPG_HUP
@@ -1092,57 +1146,33 @@ cpw_edge:
     call cpw_big                ; the small state: no edge acts or draws
     jb .r
 .ok:
-%ifdef OS88UI_SBDRAG
-    CPWC os88ui_sbdragging      ; a thumb drag owns the gesture whole
-    jnc .thumb
-%endif
     push ax
     CPWC os88ui_armed           ; AX = the armed control, 0 = none
     cmp ax, CPW_ID0
-    jae .wide
     pop ax
+    jae .wide
+%ifdef WAL_PAGE
+    cmp byte [cp_sel], CP_IWAL  ; (the Wallpaper page arms only wide controls)
+    je .r
+%endif
     call cpw_gate
     jmp cpw_dsync
 .wide:
-    pop bx                      ; BH = the edge, AX = the armed control
-    cmp bh, CPG_HUP
-    je .up
-    sub cx, [es:CPW_W_OX]       ; --- the drag: the point, content-relative
-    sub dx, [es:CPW_W_OY]
-    cmp byte [cp_sel], CP_IVID
-    je cpv_drag
-    cmp byte [cp_sel], CP_ITHM
-    je cpw_thm_drag
-    jmp cpd_drag
-.up:
-    mov byte [es:CPW_W_LIT], 0  ; the release puts it up, whatever it does
+    cmp ah, CPG_HUP
+    jne .r
     cmp byte [cp_sel], CP_IVID  ; the Display page's controls (135.9.5)
     je cpv_up
+%ifdef WAL_PAGE
+    cmp byte [cp_sel], CP_IWAL
+    jne .nw
+    CPWC os88ui_fire
+    jmp cpw_wal_up              ; the Wallpaper page's buttons (136.7.3)
+.nw:
+%endif
     CPWC os88ui_fire            ; a wide control's release: disarmed, and the
     cmp byte [cp_sel], CP_ITHM  ; page's to act on - the Theme page's buttons
     je cpw_thm_up               ; (135.11), else the Drivers page's (135.8)
     jmp cpd_rel
-%ifdef OS88UI_SBDRAG
-.thumb:                         ; --- the table whose thumb the press took
-    mov bx, CPD_TB
-    cmp byte [cp_sel], CP_IVID
-    jne .tb
-    mov bx, CPV_TB
-.tb:
-    cmp ah, CPG_HUP
-    je cpk_tbdrop
-    jmp cpk_tbdrag
-%endif
-.r:
-    ret
-
-; cpw_lit - the tracking test every page's drag makes: AL = 1 the pointer is
-; over the armed control, 0 not. ZF = 1 when that is what the glass already
-; shows (nothing to draw); else [CPW_W_LIT] = AL and ZF = 0. Keeps all
-cpw_lit:
-    cmp al, [es:CPW_W_LIT]
-    je .r
-    mov [es:CPW_W_LIT], al
 .r:
     ret
 
@@ -1154,18 +1184,27 @@ cpw_key:
     call cpw_org
     call cpw_big                ; the small state: no key acts or draws
     jb cpw_tick.r
+%ifdef WAL_PAGE
+    cmp byte [cp_sel], CP_IWAL  ; the Wallpaper page takes no key
+    je cpw_tick.r
+%endif
     cmp byte [es:CPW_D_ON], 0
     jne cpd_key                 ; the Drivers page: Up and Down
     mov bx, ax
     mov ah, CPG_HKEY
     jmp cpw_gate
 
-; cpw_tick - CWV_TICK: the hosted Date/Time page's clock, when it is showing
+; cpw_tick - CWV_TICK: the hosted Date/Time page's clock, when it is showing,
+; or a driver page's DSV_CPTICK (SPEC.md 31.9.4) - CTRL.DRV's cp_tick_x asks
+; that page again, hosted or wide alike
 cpw_tick:
     cmp byte [cp_sel], CP_IVID  ; a Test... counting down (SPEC.md 135.9.4)
     je cpv_tick
     cmp byte [cp_sel], CP_ITIME
-    jne .r
+    je .host
+    cmp byte [cp_sel], CP_ITEMS ; a driver's page (31.9.4)
+    jb .r
+.host:
     call cpw_org                ; (the last window event's window)
     call cpw_big                ; the small state: no clock drawn over it
     jb .r
@@ -1285,6 +1324,7 @@ cpw_s_dvid: db 'Choose the display adapter and its mode.', 0
 cpw_s_dsnd: db 'Where tones go, and a test of the card.', 0
 cpw_s_dthm: db 'Choose colours and desktop effects.', 0
 cpw_s_ddck: db 'Where the dock sits, and whether it hides.', 0
+cpw_s_dwal: db 'Cover the desktop with a repeating picture.', 0
 cpw_s_dfdd: db 'The floppy drives this machine has.', 0
 cpw_s_dkey: db 'The keyboard layout, and a place to try it.', 0
 cpw_s_ddrv: db 'Settings this driver publishes.', 0
@@ -1294,6 +1334,7 @@ cpw_s_st2:  db ' of ', 0
 cpw_s_st3:  db ' drivers loaded - settings saved when the panel closes', 0
 
 %include "cpw_thm.inc"          ; the Theme page (SPEC.md 135.11), same image
+%include "cpw_wal.inc"          ; the Wallpaper page (SPEC.md 136.7), same image
 
 ; KGO_PAIR's hop for this image (kernel.asm): cpw_kgo / cpw_cgo
 KGO_PAIR cpw

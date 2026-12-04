@@ -162,11 +162,10 @@ def ether_defines(*names):
 
 def ether_syms(asm="drivers/ether/ether.asm", built="build/ether.bin",
                incs=(), defs=None):
-    """The driver's labels. PCIETHER.DRV (SPEC.md 125, tests/pciether.py) is
-    the same stack over another card, so it is the same reader with its own
-    source, its own built image and its backend's include directory in front
-    - one copy of the byte-identity rule, not two. `defs` None is ETHER.DRV's
-    knob set (ether_defines)."""
+    """The driver's labels, at their RUN-TIME offsets: a backend stored in the
+    file (SPEC.md 72.25) is assembled at the slot's address, which is the
+    map's VIRTUAL column, and is where its code runs once eth_find copies it
+    in. `defs` None is ETHER.DRV's knob set (ether_defines)."""
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "e.asm")
         mp = os.path.join(d, "e.map")
@@ -177,7 +176,8 @@ def ether_syms(asm="drivers/ether/ether.asm", built="build/ether.bin",
         subprocess.run(["nasm", "-f", "bin", "-w+error"]
                        + ["-D" + n for n in (_ETHDEF if defs is None else defs)]
                        + [a for i in incs for a in ("-I", i)]
-                       + ["-I", "drivers/ether/", "-I", "drivers/net/",
+                       + ["-I", "drivers/ether/", "-I", "drivers/pciether/",
+                          "-I", "drivers/net/",
                           "-I", "drivers/", "-I", "apps/", "-o", out, src],
                        check=True)
         if open(out, "rb").read() != open(os88build.at(built), "rb").read():
@@ -188,7 +188,7 @@ def ether_syms(asm="drivers/ether/ether.asm", built="build/ether.bin",
             m = re.match(r"^\s+([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+(\S+)\s*$",
                          line)
             if m:
-                syms[m.group(3)] = int(m.group(1), 16)
+                syms[m.group(3)] = int(m.group(2), 16)
         return syms
 
 
@@ -679,7 +679,7 @@ def claims(m, S):
 
 def map_offset(name):
     """A Browser symbol's offset in its segment, out of NASM's map."""
-    with open("build/browser.map", encoding="ascii") as f:
+    with open(os88build.at("build/browser.map"), encoding="ascii") as f:
         for line in f:
             fields = line.split()
             if len(fields) >= 3 and fields[-1] == name:
@@ -695,7 +695,7 @@ def browser_state(m, pseg, img):
     # it from NASM's map instead of pinning a second copy of its moving offset
     # in this test.
     offsets = {}
-    with open("build/browser.map", encoding="ascii") as f:
+    with open(os88build.at("build/browser.map"), encoding="ascii") as f:
         for line in f:
             fields = line.split()
             if len(fields) >= 3 and fields[-1] in (
@@ -721,7 +721,7 @@ def browser_state(m, pseg, img):
     link_count = word(offsets["br_lnkn"])
     link_segment = word(offsets["br_lnkseg"])
     root_base_offset = None
-    with open("build/browser.map", encoding="ascii") as f:
+    with open(os88build.at("build/browser.map"), encoding="ascii") as f:
         for line in f:
             fields = line.split()
             if len(fields) >= 3 and fields[-1] == "br_rootbaseoff":
@@ -906,7 +906,8 @@ def main():
     # row beside it. os88qemu.make_test boots a private COPY instead, so the
     # built image is never dirtied by anybody and the row declares it in
     # `wants=` (docs/plans/SOAK-PARALLEL.md 17).
-    os88fixture.need("build/ether360.img", "build/brtest360.img")
+    if not a.video:                     # the private adapter tree built both above
+        os88fixture.need("build/ether360.img", "build/brtest360.img")
     img, src = (os88build.at("build/brtest360.img"),
                 os88build.at("build/browser.o88"))
     if not os.path.exists(img):
@@ -1209,7 +1210,8 @@ def main():
             gifs.append(("LINK", brgifs.cases()["PLAIN"][0], "border=2",
                          True))
             mono = m.readseg(pseg, map_offset("br_bpp"), 1)[0] == 1
-            fails += brgifref.check(m, pseg, map_offset, mono, gifs, say)
+            fails += brgifref.check(m, pseg, map_offset, mono, gifs, say,
+                                    cga=a.video == "cga")
         nstate = m.readseg(pseg, browser_image_size + BR_NSTATE, 1)[0]
         nlines = u16(m.readseg(pseg, browser_image_size + BR_NLINES, 2))
         # This is deliberately the byte count the guest actually retained,
@@ -1241,7 +1243,7 @@ def main():
                 fails.append("target metadata fixture loaded %d documents, expected frameset+child"
                              % len(srv.requests))
             target_syms = {}
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 for line in f:
                     fields = line.split()
                     if len(fields) >= 3 and fields[-1] in ("br_tfocus", "br_tlinkidx"):
@@ -1346,7 +1348,7 @@ def main():
                 fails.append("multi-frame fixture did not load both children: %r"
                              % request_lines)
             target_syms = {}
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 for line in f:
                     fields = line.split()
                     if len(fields) >= 3 and fields[-1] in ("br_tfocus", "br_tlinkidx"):
@@ -1382,7 +1384,7 @@ def main():
                         msgptr = u16(m.readseg(pseg, browser_image_size + BR_NMSG, 2))
                         msg = m.readseg(pseg, msgptr, 48).split(b"\0", 1)[0]
                         debug_syms = {}
-                        with open("build/browser.map", encoding="ascii") as f:
+                        with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                             for line in f:
                                 fields = line.split()
                                 if len(fields) >= 3 and fields[-1] in (
@@ -1510,7 +1512,7 @@ def main():
             # Locate its actual document line and cell from the Browser's line
             # arena, then click through the normal GUI path.
             browser_offsets = {}
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 for line in f:
                     fields = line.split()
                     if len(fields) >= 3 and fields[-1] in (
@@ -1574,7 +1576,7 @@ def main():
             names = ("br_subs", "br_flds", "br_fn", "br_subn", "br_fcur",
                      "br_lseg", "br_cx", "br_cy", "br_top")
             offsets = {}
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 for line in f:
                     fields = line.split()
                     if len(fields) >= 3 and fields[-1] in names:
@@ -1686,7 +1688,7 @@ def main():
             names = ("br_flds", "br_fn", "br_subs", "br_subn", "br_lseg",
                      "br_lbuf", "br_cx", "br_cy", "br_top")
             offsets = {}
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 for line in f:
                     fields = line.split()
                     if len(fields) >= 3 and fields[-1] in names:
@@ -1763,7 +1765,7 @@ def main():
                     else:
                         fails.append("password field is outside the visible line records")
         if a.password_get_fixture:
-            with open("build/browser.map", encoding="ascii") as f:
+            with open(os88build.at("build/browser.map"), encoding="ascii") as f:
                 fn_offset = next((int(line.split()[0], 16) - browser_image_size
                                   for line in f if line.split()[-1:] == ["br_fn"]), None)
             if fn_offset is None:
@@ -1864,15 +1866,27 @@ def main():
         if not users():
             fails.append("eth_users is 0 with the browser open: its verbs "
                          "were not counted, so the pool rests on a ring alone")
-        if rxcap != SK_RXMAX:
+        # ...CAPPED BY THE CARD: sk_cardcap answers the backend's [eth_rcap]
+        # (SPEC.md 72.25), what its own receive ring can absorb - an NE2000's
+        # 16KB holds the top rung, an NE1000's or a 3c503's 8KB the middle
+        # one, a 3c509's FIFO the floor. The top rung that fits is right
+        rcap = dw("eth_rcap")
+        want = max([r for r in (SK_RXMAX, 4096, 1024)   # tcp.inc's three
+                    if r <= rcap] or [1024])                # rungs, top down
+        if rxcap != want:
             fails.append("the receive ring is %d and not %d on a machine with "
-                         "the heap empty at attach: the ladder stepped down "
-                         "for a reason that is not memory (SPEC.md 72.13.2)"
-                         % (rxcap, SK_RXMAX))
-        if txcap != SK_TXMAX:
+                         "the heap empty at attach (the card holds %d): the "
+                         "ladder stepped down for a reason that is not memory "
+                         "(SPEC.md 72.13.2)" % (rxcap, want, rcap))
+        pin = os.environ.get("OS88_ETH_RXRUNG")     # a port line's: the rung
+        if pin and rxcap != int(pin):               # THIS card must reach,
+            fails.append("the receive ring is %d and not %d, the rung this "  # so
+                         "card is registered for (box86port.txt): its "      # a
+                         "[eth_rcap] %d fell" % (rxcap, int(pin), rcap))      # cap
+        if txcap != want // 2:
             fails.append("the send ring is %d and not %d: the TX size follows "
                          "the RX rung and these two have come apart"
-                         % (txcap, SK_TXMAX))
+                         % (txcap, want // 2))
 
         # --- 1c. ...AND THE POOL DECLARED ITSELF MOVABLE (SPEC.md 66.4.1) --
         # docs/plans/HEAP-UNPIN-PLAN.md 5.1. This is the largest single block

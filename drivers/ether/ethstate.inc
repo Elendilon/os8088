@@ -51,12 +51,14 @@ eth_cslot:  db 0xFF             ; the slot inside the current verb, which
 %endif
     NIC_STATE                   ; the backend's own words, LAST of the
                                 ; non-zero ones because the 8390's are and
-                                ; the RTL8139's are not (nicne2k.inc,
-                                ; pciether.asm)
+                                ; the RTL8139's are not (nicslot.inc)
 
 eth_base:   dw 0                ; the card's I/O base, 0 = none
 eth_up:     db 0                ; ne_init has run
-eth_word:   db 0                ; 1 = a 16-bit card (NE2000), read 8-bit anyway
+eth_word:   db 0                ; 1 = a 16-bit card (NE2000): the 16KB map
+eth_dbl:    db 0                ; 1 = its PROM read doubled - a 16-bit BUS card
+eth_wide:   db 0                ; 1 = ...on a 286 or better: WORD transfers
+                                ; (ne8_init decides, ne2000.inc's movers obey)
 eth_mac:    times 6 db 0
 
 ; --- the addresses, four bytes each and always in WIRE order -----------------
@@ -121,6 +123,11 @@ eth_nrawtx: dw 0
 eth_nrx:    dw 0
 eth_ntx:    dw 0
 eth_ndrop:  dw 0
+%ifdef ETHDIAG
+eth_del3:   db 0                ; a 3c509 is in the slot (ETHDIAG=1, Makefile)
+eth_dtx:    db 0                ; ...and its last transmit status byte
+eth_dovr:   dw 0                ; ...and the receive overruns it counted
+%endif
 eth_novw:   dw 0
 eth_nping:  dw 0
 eth_nseg:   dw 0
@@ -206,9 +213,14 @@ eth_users:  dw 0                ; a bit per instance slot using the network:
                                 ; all odd; this holds them even whatever
                                 ; moves next (driver size pass 2)
 sk_tab:     times NET_SOCKS * SK_SZ db 0
+%ifndef NIC_STORE                ; ETHER.DRV keeps these three at the END,
+                                ; where the file carries the stored card
+                                ; backends instead of their zeros (SPEC.md
+                                ; 72.25, nicslot.inc's NIC_STORE_OPEN)
 eth_rxh:    times 4 db 0        ; the card's own four-byte receive header
 eth_rxb:    times NIC_FRAME + 4 db 0
 eth_txb:    times NIC_FRAME + 4 db 0
+%endif
 %ifndef ETH_NORAW
 ; --- a package's UDP port and its queue (SPEC.md 72.24, ethsock.inc) ---------
 ; ALL ZERO AT LOAD, so they are the tail of the trailing zeros and not a run
