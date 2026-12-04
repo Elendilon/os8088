@@ -28,18 +28,18 @@ order the route demo plays them.
 | tempo | **136.5 BPM**, straight and driving: `groove 6`, `unit 16`, a 16th one row of six sub-ticks (110 ms), a bar 96 sub-ticks (1.76 s), a pattern two bars |
 | form | intro 2 bars, then A 8, B 4, C 4, D 2, E 6, F 4 for ever: **the loop is 28 bars, 2,688 sub-ticks, 49.2 s**; one pass with the intro 2,880 sub-ticks, 52.7 s |
 | instruments | lead **glockenspiel** (the chime), **organ** for the flippers and the lock, **music box** for the drain; bass and chords **harp**; drums kick, snare, hat |
-| size | **2,299 bytes** packed (15 patterns), against the placeholder's 152. In the course's world part (section S) it is 2,309 bytes stored, **1,100 LZ4** |
+| size | **1,994 bytes** packed since the ART stage's cuts (2,299 as written; the placeholder was 152). Its LZ4 alone is **1,024** (1,119 as written; in the part, as section S, it was 1,100 before the cuts) |
 
 ## Section by section
 
 | bars | section | lead | what happens |
 |---|---|---|---|
-| intro 1 - 2 | the PLUNGER | glock | the bass pulled back: eight E3s, each a step louder (v8 to v15), over kick and hats; then the launch, a 16th run up the E chord from E3 to B5. Played once: no slow intro, the tune is in by the second bar |
+| intro 1 - 2 | the PLUNGER | glock | the bass pulled back: eight E3s (a volume ramp v8 to v15 until the ART stage's cuts), over kick and the flippers' hats (`DB`); then the launch, a 16th run up the E chord from E3 to B5. Played once: no slow intro, the tune is in by the second bar |
 | 1 - 8 | A, the BUMPERS | glock | the motif climbing a step a bar (E D E A), then from the top back down (E D A E). A boogie bass in octaves (E3 E2 E3 E2 B2 E3 D3 B2), the harp's chord stabs on the off-beats, kick and snare busy |
 | 9 - 12 | B, the FLIPPERS | organ | a held note and a flick: `e2.` and two 16ths and an 8th, then `e4. f+8 e2`; the same figure a step up. A throbbing B pedal in octave 8ths, A over B then B minor 7: the two-bar "tense, held" figure the brief asked for. Kick and hats, no snare |
 | 13 - 16 | C, the RAMP | glock | rising 16th runs, each bar a step higher (E, F+m, A, D), the bass pumping octaves under them, four on the floor under 16th hats. It stops on D6 with half a bar of bass alone |
 | 17 - 18 | D, the LOCK | organ | a fanfare: `d8. d16 d8 f+8 a4 >d4` on D, then the same rhythm on E7 (B B B D E), the dominant of the new key. A snare roll |
-| 19 - 24 | E, the SECOND BALL | glock | the motif again a fourth up, in A mixolydian: DINGs A5, B5, C+6, D6, C+6, then home through E (the pivot bar, E mixolydian's) to a held E6. Kick and hats, lighter than A |
+| 19 - 24 | E, the SECOND BALL | glock | the motif again a fourth up, in A mixolydian: DINGs A5, B5, C+6, D6, C+6, then home through E (the pivot bar, E mixolydian's) to a held E6. The flippers' kick and hats (`DB`) and NO chord stabs since the ART stage's cuts: lighter than A |
 | 25 - 27 | F, the JACKPOT | glock | the chime rung in 16ths, `e g+ b >e` three times and a DING, over big chords struck twice a bar (E, D, A), kick and snare on every 8th |
 | 28 | F, the DRAIN | music box | the motif slowed to quarters, alone over a soft bass, the drums out: the "little lonely" moment. Then the loop goes back to A, whose first 8th is a rest, and the plunger fires again |
 
@@ -73,7 +73,7 @@ The rules are KEEP.md section 16's.
 | check | result |
 |---|---|
 | `python3 tools/bbmusic.py --selfcheck` | 29 songs, 35 effects, 0 problems |
-| `python3 tools/bbmusic.py -o <dir>` (the pack) | no error, no warning; `BZM17.BIN` 2,299 bytes |
+| `python3 tools/bbmusic.py -o <dir>` (the pack) | no error, no warning; `BZM17.BIN` 2,299 bytes as written, **1,994 after the ART stage's cuts** (selfcheck 0 problems after them too) |
 | size against the existing songs | the largest: Clockwork Keep 1,601, Castle Climb 1,333, Little Hop 1,309, Kite Hill 1,253. It plays 28 bars of loop with few repeated phrases (the A riff's three bass phrases and the drum patterns are shared) |
 | the loop, speaker | the second pass equals the third, tone for tone; envelope correlation 1.0000 over 49.2 s |
 | the loop, AdLib | envelope correlation 0.9999 over 49.2 s (the harp's and the glock's rings carrying across the seam) |
@@ -126,21 +126,32 @@ them: the only drum patch is at a section's start (intro and B, C, E hats; A, D,
 - **On the AdLib**, the chord stabs against the bumpers' own sounds in a real run: the bumper
   effect is TITHE's bell, which sits near the glock's register.
 
-## What it costs the course (MEASURED, `bbcourse.py --sizes`, the course as the refine stage left it)
+## What it costs the course (MEASURED, `bbcourse.py --strict -o`, the course as the ART stage leaves it)
 
-Pinball Palace's part with this song is **54,979 bytes** of the 65,024 one part may be. The
-compile of `pin.bbc` alone accepts it. Its whole stored form is **LZ4 18,674** (18,688
-padded), and its section S, the song, accounts for 1,100 of them. Against the 18,825 that
-PIN.md section 9 gives as the course's LZ4 budget, that leaves **151 bytes**, where the
-placeholder left 1,166. That is the same order as KEEP's song (LZ4 about 1,050, KEEP 253 under
-its budget with it), but it leaves the art stage little room. If the art needs bytes back, the
-cheapest cuts in the song, in order, are:
-(1) the second ball's own drum pattern `DE` (use the flippers' `DB`);
-(2) the second ball's off-beat chord stabs `CE1` - `CE3` (play `-` there);
-(3) the intro's volume ramp.
-Each one is a line in `pinball.bmu`. None of them changes the tune. The `--sizes` run was
-stopped by the machine's load (load average 18 on four cores) after it had printed the course's
-table. The package line after the table was not reached.
+As written, the song left the course **151 bytes** of LZ4 under the 90 s class (the refine's
+course: part 54,979, LZ4 18,674, section S 1,100). The ART stage needed bytes, so it took the
+cuts this section listed, and two more of the same kind (MEASURED on the song alone,
+`bbmusic.py emit` and `packed_len`):
+
+| cut | bytes | LZ4 alone |
+|---|---|---|
+| as written | 2,299 | 1,119 |
+| (1) the second ball's drums `DE` -> the flippers' `DB` | 2,226 | 1,102 |
+| (2) the second ball's chord stabs `CE1` - `CE3` -> none | 2,124 | 1,078 |
+| (3) the intro's volume ramp -> a steady v12 | 2,115 | 1,049 |
+| (4) the jackpot's first bass `BF1` was `BA1` note for note: it plays `BA1` | 2,064 | 1,043 |
+| (5) the intro's drums `DI` -> the flippers' `DB` | **1,994** | **1,024** |
+
+None of them changes a lead note, a bass note or the form; the hats/snare rule (one patch at a
+section's start) still holds. The AdLib renders, the level table and the cap simulation above
+were taken on the song AS WRITTEN and were not re-run after the cuts (the cuts only take voices
+away). The whole song is only about 1,020 of the course's LZ4, so no cut that keeps the tune
+gives back more than about 100: the rest of the ART stage's room came from the course
+(pin/ART.md section 1).
+
+With the art in, the course is part **54,722 bytes** in RAM with the song, its 8-byte
+identity form with the song **61,974** (3,050 under 65,024: the figure that binds, pin/ART.md),
+and **LZ4 18,763**: 62 under the 18,825 class.
 
 ## Still owed
 
