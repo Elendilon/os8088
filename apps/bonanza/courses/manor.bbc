@@ -1,0 +1,189 @@
+# HOLLOW MANOR (MANOR; docs/plans/bonanza-courses/MANOR.md): a haunted house in doll's-house cutaway.  Trapdoors,
+# a stair that will not keep still, ghosts on the gallery, a bookcase that is a door - then cross the cobweb and
+# rise up the chimney as the GHOST (glass) to the belfry (exit 0).  The secret: down the open hatch, through the
+# cellar to the crypt (exit 1, hidden).  REFINED to the course guide.  Written by
+# docs/plans/bonanza-courses/manor/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pathway pad).
+course MANOR "Hollow Manor"
+guide                     # a REAL course: held to the course guide's checkable rules
+width 104
+origin 512
+ball rubber
+uses gate glass seesaw spike tube wind
+palette 1 dim
+music hollowmanor         # its own song (MANOR.md section 16)
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect   8  14   9  24  flat 17   # the RIDGE, 1 wide, 10 long
+floor rect   9  14  12  20  ramp x 9 12 17 14   # the roof's front slope
+guard rect  11  14  12  20 side +x
+floor rect   9  18  10  19  flat 17   # the weathercock's dormer
+floor rect   7  11  10  14  flat 17   # the BELFRY, 3 x 3
+wall  rect   6  10  10  11  flat 23   # the tower's back walls
+wall  rect   6  11   7  14  flat 23
+wall  rect   6  10   7  11  flat 26   # the spire
+floor rect  12  14  14  20  flat 11   # the GALLERY, 2 wide, no rail on the hall side
+floor rect  10  20  14  24  flat 11   # the LIBRARY
+floor rect   9  22  10  23  flat 11   # the bookcase's alcove
+wall  rect   9  20  10  22  flat 14   # bookshelves
+wall  rect   9  23  10  24  flat 11.75   # a low cabinet: the alcove stays in view
+floor rect  14  15  15  16  flat 11   # the stair's head
+floor rect  14  20  15  21  flat 9   # a landing
+floor rect  14  25  15  26  flat 7   # a landing
+floor rect  14  30  15  31  flat 5   # the stair's foot
+floor rect  15  15  21  31  flat 5   # the HALL, 6 x 16
+guard rect  20  23  21  31 side +x
+floor rect  21  20  24  21  flat 5   # the door and its mat
+wall  rect  23  19  24  20  flat 7   # the door's jambs
+wall  rect  23  21  24  22  flat 7
+floor rect  24  19  25  23  flat 4.5   # the step
+floor rect  25  19  29  22  flat 4   # the GRAVEYARD's upper row
+floor rect  25  22  32  28  flat 4   # the GRAVEYARD's lower row
+wall  rect  32  22  33  23  flat 6.5   # the lych gate's posts: the start is inside it
+wall  rect  32  26  33  27  flat 5.5
+wall  rect  32  23  33  26  flat 4.75   # the lych gate, shut behind the player: a low sill, not a rail (MANOR.md 11: rails cost)
+guard rect  25  23  26  28 side -x
+wall  rect  29  26  30  27  flat 5.25   # a headstone
+wall  rect  28  24  29  25  flat 5.25   # a headstone
+wall  rect  26  26  27  27  flat 5.25   # a headstone
+wall  rect  27  20  28  21  flat 5.25   # a headstone
+floor rect  21  23  25  31  flat 2.5   # the CELLAR
+floor rect  25  28  28  31  flat 4   # the churchyard's corner by the coal chute
+guard rect  25  28  26  31 side -x
+floor rect  27  31  28  32  flat 4   # the crypt's door
+floor rect  26  32  29  35  flat 4   # the CRYPT
+floor rect   8  24   9  25  flat 11   # the HEARTH
+floor rect   8  25  12  27  flat 11   # the chimney breast
+wall  rect   7  23   8  26  flat 20   # the chimney's shoulders
+wall  rect   7  24   8  25  flat 23   # the chimney stack
+floor rect  10  27  11  30  flat 11   # the COBWEB (a membrane: glass only)
+floor rect   9  30  12  33  flat 11   # the STUDY: a room with no door
+floor rect   8  31   9  32  flat 11   # the bookcase, from behind
+wall  rect   8  30   9  31  flat 14   # the same bookshelves
+wall  rect   8  32   9  33  flat 11.75
+float rect  14  15  21  31 thick 0.5
+float rect  21  29  25  31 thick 1
+
+prop blower 9 18 face -x region 8 17 8 19 strength 6 gust 48 80 flag
+prop gate 8 14 channel ring along y art door
+prop bumper 8 12
+prop blower 12 16 face +x region 12 16 13 16 strength 10 gust 48 80
+prop blower 12 18 face +x region 12 18 13 18 strength 10 gust 48 80 seed 96
+seesaw 14 16 15 20 along y pivot 10 rest + period 256 flat 32 seed 88
+seesaw 14 21 15 25 along y pivot 8 rest + period 256 flat 32 seed 176
+seesaw 14 26 15 30 along y pivot 6 rest + period 256 flat 32
+prop crack 15 21
+prop crack 15 23
+prop crack 15 25
+prop crack 15 27
+prop crack 16 22
+prop crack 16 24
+prop crack 16 26
+prop crack 16 28
+prop crack 17 21
+prop crack 17 23
+prop crack 17 25
+prop crack 17 27
+prop crack 18 22
+prop crack 18 24
+prop crack 18 28
+prop crack 19 21
+prop crack 19 23
+prop crack 20 22
+prop crack 20 24
+prop crack 20 28
+prop bumper 17 22
+prop bumper 18 23
+prop bumper 16 27
+prop gate 23 20 channel plus along x art door
+prop plate 24 21 channel plus
+tube drop 19 26 21 26  out +x height 1
+surface sand rect 21 25 23 28
+surface sand rect 18 25 19 26
+surface sand rect 18 26 19 27
+surface sand rect 18 27 19 28
+surface sand rect 19 25 20 26
+surface sand rect 19 27 20 28
+prop key 22 23 channel cross
+tube keep 23 30 26 30 
+prop gate 27 31 channel cross along y art crumble
+prop blower 8 24 face up region 8 24 8 24 strength 96 top 7 lift
+prop membrane 10 27 11 30
+teleport keep 9 22 to 8 31 out +x
+prop key 9 31 channel ring
+pad glass 10 31
+# the cells no ball is in (MANOR.md section 10): the void no fall reaches
+noocclude rect 3 7 13 9
+noocclude rect 3 9 11 10
+noocclude rect 3 10 6 12
+noocclude rect 3 12 4 17
+noocclude rect 23 12 24 13
+noocclude rect 31 16 32 17
+noocclude rect 34 19 36 21
+noocclude rect 33 21 36 25
+noocclude rect 34 30 35 31
+noocclude rect 7 33 8 34
+noocclude rect 5 34 7 36
+noocclude rect 14 35 15 36
+noocclude rect 23 35 27 36
+noocclude rect 23 36 26 38
+noocclude rect 31 37 32 38
+
+goal  rect 7 11 8 13  flat 17
+goal  rect 26 33 28 35  flat 4 exit 1 hidden
+start 31 24
+checkpoint 21 20 ball rubber   # flag 0: the door mat, before the hall
+checkpoint 14 15 ball rubber   # flag 1: the stair's head, before the gallery
+checkpoint 10 30 ball glass   # flag 2: the study, before the cobweb
+checkpoint 8 23 ball glass   # flag 3: the ridge's foot, where the ghost lands
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+floor tile 29 28  flat 4   # the graveyard: the start and the crypt clock's tile
+clock 29 28   # graveyard: the start and the crypt
+floor tile 13 32  flat 5   # the stair foot clock's tile
+clock 13 32   # stair foot
+clock 9 11   # bell
+
+# the autopilot's route
+way 31 24
+way 29 24
+way 27 24
+way 25 23
+way 25 21
+way 24 21
+way 24 20
+way 20 20
+way 16 25
+way 15 29
+way 14 30
+way 14 15
+way 13 15
+way 13 20
+way 11 22
+way 9 22
+way 8 31
+way 9 31
+way 10 31
+way 10 30
+way 10 26
+way 8 25
+way 8 24
+way 8 23
+way 8 14
+way 8 13
+way 7 13
+way 7 12
+# the CRYPT way: a branch (the tool's alone)
+way 20 20 branch CRYPT
+way 19 24 branch CRYPT
+way 19 26 branch CRYPT
+way 21 26 branch CRYPT
+way 22 23 branch CRYPT
+way 23 25 branch CRYPT
+way 23 30 branch CRYPT
+way 26 30 branch CRYPT
+way 27 30 branch CRYPT
+way 27 32 branch CRYPT
+way 27 34 branch CRYPT
