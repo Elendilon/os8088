@@ -4,6 +4,8 @@ ships nothing.  ../penkit.py is the pen, ../protos/protokit.py's Proto the props
 
     python3 sketch.py [outdir]                  plan.png and iso.png
     python3 sketch.py --bbc [OUT] [--force]     the engine course (apps/bonanza/courses/bay.bbc)
+    python3 sketch.py --bbc ... --keg           ...with the KEG clocks named even before the tool has them (it
+                                                names them by itself once it does: CLOCKS.md)
 
 Two ships, a harbour pool and a treasure island.  The pool between the ships is a FLOOR for rubber and a TRAPDOOR
 for steel.  The start is on the Minnow's foredeck (an open front edge and a hatch); rubber is fired ship to ship by
@@ -155,7 +157,9 @@ p.surface("sand", 17, 33, 21, 36, (200, 190, 160))     # the CARGO NET the canno
 p.key(8, 32, "ring")                # the captain's key, on the poop
 p.pad("steel", 11, 36)              # THE SECRET: a cannonball in the rack on the quarterdeck's open front, by the key
                                     # (the pen-in's, in the bow: its run was 23 s, under G1's 25, BAY.md 11)
-p.gate(19, 31, "ring", "y", style="picket")         # the plank's gate in the starboard rail
+_GATE_ART = getattr(ART, "GATES", {}).get("gate")
+p.gate(19, 31, "ring", "y", **({"art": _GATE_ART} if _GATE_ART else {"style": "picket"}))   # the plank's gate in
+#                                   the starboard rail: its art the rail's own gate (bay/art.py, ART.md)
 
 # 5. THE PLANK: one tile wide, a gusting crosswind, a spring at its end ------------------------------------------
 PY0 = 24                            # the plank's far end (the spring)
@@ -286,10 +290,33 @@ KEEP_AIR = {(x, y) for x in range(20, 28) for y in range(32, 37)} | {(19, y) for
            {(x, 23) for x in range(16, 24)}
 noocclude(p, keep=KEEP_AIR)
 
-p.clock(38, 31, ZD, "minnow", own_tile=True)
-p.clock(8, 36, ZPP, "galleon")
-p.clock(13, 20, ZB, "cove", own_tile=True)
-p.clock(25, WY + 4, ZS + 1.5, "wreck", own_tile=True)
+# the clocks: the PICK is the POWDER KEG whose fuse burns down the course (bay/CLOCKS.md; its frames are drawn,
+# priced and checked in bay/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art step may
+# not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support"); until then
+# the course ships the tool's crystal.  `--keg` forces the names (a file that compiles only once they are in).
+# No clock moved for the art.
+CLOCK_FRAMES = ("keg0", "keg1", "keg2", "keg3")
+
+
+def _frames():
+    if "--keg" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+KEG = _FR[0] is not None
+CLOCK_NOTE = ("minnow: a long fuse", "galleon: half the fuse", "cove: a stub, flaring", "wreck: sunk, bubbling") \
+    if KEG else ("minnow", "galleon", "cove", "wreck")
+p.clock(38, 31, ZD, CLOCK_NOTE[0], own_tile=True, frame=_FR[0])
+p.clock(8, 36, ZPP, CLOCK_NOTE[1], frame=_FR[1])
+p.clock(13, 20, ZB, CLOCK_NOTE[2], own_tile=True, frame=_FR[2])
+p.clock(25, WY + 4, ZS + 1.5, CLOCK_NOTE[3], own_tile=True, frame=_FR[3])
 
 if ART:
     p.comment("ART (docs/plans/bonanza-courses/bay/art.py draws the files and places them: ART.md)")

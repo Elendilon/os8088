@@ -483,12 +483,17 @@ def m_exits(L):
         r = B.autopilot_run(c, br)
         p = B.Physics(c, play=True)
         p.tsec = 0
-        for k in r["keys"]:
+        hops = []
+        for i, k in enumerate(r["keys"]):
+            n = p.nhop
             p.step(k)
+            if p.nhop > n:                          # where each Hop is taken (the art step's question: still
+                hops.append("%.1f s at %s" % (i / SEC, cell(p)))    # the one onto the spring?)
         print("THE RUN TO %s (%s): %s, %d steps (%.1f s), exit %s, %d falls, %d Hops, %d of %d flags, ball %s" % (
             name.upper(), "the route" if br is None else "the branch " + br,
             "at the goal" if p.goal else "NOT at a goal (%s)" % r["reason"], len(r["keys"]), len(r["keys"]) / SEC,
             p.exit if p.goal else "-", p.nfall, p.nhop, p.nckpt, len(L.flags), B.MAT_NAMES[p.mat]))
+        print("   its Hops: %s" % ("; ".join(hops) or "none"))
 
 
 SECTIONS = collections.OrderedDict((("start", m_start), ("minnow", m_minnow),

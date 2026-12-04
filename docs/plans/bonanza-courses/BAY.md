@@ -11,7 +11,17 @@ number marked MEASURED was run on the tool's model (`bbcourse.Physics` and its c
 never on an emulator and never by a player; one marked PREDICTED is arithmetic. Section
 11 is what refinement changed and why, section 12 each of the prototype's known weak
 points and what became of it, section 13 the owner's playtest list. Sections 16 and 17
-are the song's and the art's, the next two steps.*
+are the song's and the art's.*
+
+*The SONG is in (2026-12-04, section 16: [bay/SONG.md](bay/SONG.md)). The ART is in (2026-12-04,
+section 17): a red jack, a palm, the trail to the X, chevrons, the cannonballs by the rack, the
+wreck's ribs and chest, and the gate's own art - and the clocks' pick, a POWDER KEG whose fuse burns
+down the course, drawn, priced and checked but NOT yet named in the course: a clock frame is code in
+`tools/bbcourse.py`, which this round's steps may not change, so `bay.bbc` ships the tool's crystal
+until the keg is added ([bay/CLOCKS.md](bay/CLOCKS.md), "Tool support"; `sketch.py` names it by
+itself once the tool has it). No floor, prop, clock or way moved for the art. With it the part is
+**56,894** bytes with the song, its 8-byte identity form **63,555** (1,469 to spare), **228 masks**
+of 256 and **LZ4 17,758** (section 10).*
 
 **The idea.** **The harbour pool is a floor for rubber and a trapdoor for steel.** The
 same water the rubber ball floats across when it misses the cannon's landing is the
@@ -28,9 +38,9 @@ urchins, to the second exit: the sunken chest in the wreck.
 | signature pieces | the deck CANNON ship to ship; the PLANK in a gusting crosswind; the SPRING ashore; the ROPE BRIDGE of cracked planks; X marks the spot |
 | target time | 50 - 60 s on a first clear (`target 90`'s class, `limit 99`): PREDICTED. MEASURED on the model: the route demo **38.6 s** (2,107 steps), no fall, 1 Hop; the run to the chest **32.5 s** (1,790 steps), no fall, no Hop |
 | palette | `2 ground 1`: the night sea is the ground colour |
-| clocks | 4: the Minnow (the start's), the galleon's poop, the cove (the X's), the wreck (the chest's) |
+| clocks | 4: the Minnow (the start's), the galleon's poop, the cove (the X's), the wreck (the chest's). The pick: a POWDER KEG whose fuse burns down the course ([bay/CLOCKS.md](bay/CLOCKS.md)); the course ships the crystal until the tool has the keg |
 | song | `music broadside`, its own (section 16, the next step's) |
-| picture | 832 x 696 px (`width 104`, `origin 560`). ONE part, **55,134 bytes** of 65,024 with the song (its 8-byte identity form, taken without the song, 61,771); 215 occluder masks in one table; LZ4 16,484 |
+| picture | 832 x 696 px (`width 104`, `origin 560`). ONE part, **56,894 bytes** of 65,024 with the song and the art (its 8-byte identity form, taken without the song, 63,555); 228 occluder masks in one table; LZ4 17,758 (before the art: 55,134, 61,771, 215, 16,484) |
 
 ![the course as built: the engine's own picture, the route demo in red, the chest's run in cyan](bay/map.png)
 
@@ -305,7 +315,8 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
   goal; the cargo net's mesh on its sand.
 - **The cannon**: the tube's mouth on the castle's edge wants a cannon's muzzle.
 - **The pathway icon** (32 x 24): a ship's hull with a cannon, or the X on a scrap of map.
-- **Limits the art has to keep** (re-run the compile and `--guide` with both logs after
+- **Limits the art has to keep** (the figures below are the refine's, before the art: section 17 has what
+  the art left; re-run the compile and `--guide` with both logs after
   any frame, decal or gate file: section 15):
   - **ONE PART, and it is the 8-byte form that binds**: the part is 55,134 bytes of
     65,024 with the song, but its identity form (8-byte records, taken without the song:
@@ -322,17 +333,19 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
 
 | check | result |
 |---|---|
-| the compile (`bbcourse.py -o DIR bay.bbc`, alone: about 40 s) | passes, and under `--strict`; no warning, nothing `accept`ed |
-| the part | ONE part, **55,134 bytes** of 65,024 with the song: map 18,096, 803 blocks, 2,161 occluder records, **215 masks** of 256 (one table, no `masks banded`), grid 7,576, props and song 3,740. Its 8-byte identity form 61,771, taken without the song (the binding one: 3,253 to spare) |
-| the course budget | LZ4 **16,484** (with the song) against the 90 s class's 18,825: under its class |
+| the compile (`bbcourse.py -o DIR bay.bbc`, alone: about a minute) | passes, and under `--strict`; no warning, nothing `accept`ed (with the art, `BB_CACHE=0`) |
+| the part | ONE part, **56,894 bytes** of 65,024 with the song and the art: map 18,096, 891 blocks, 2,171 occluder records, **228 masks** of 256 (one table, no `masks banded`), grid 7,576, props and song 3,818. Its 8-byte identity form **63,555**, taken without the song (the binding one: **1,469 to spare**). Before the art: 55,134, 803 blocks, 215 masks, identity 61,771 |
+| the course budget | LZ4 **17,758** (with the song and the art; `--sizes`) against the 90 s class's 18,825: 1,067 under its class (LZB 14,584). Before the art 16,484 |
+| with the KEG clocks (CLOCKS.md; in process, not shipped) | 225 masks, identity 63,451 (1,573 to spare), LZ4 about 18,020; `--strict` clean; the longest wholly-hidden run behind a clock 14 of 16 (the cove's and the wreck's) |
 | `noocclude` | written by the sketch over the void no fall reaches (LODE's rule), less the cells the compile reports it does nothing at: no statement is stale |
 | the occluder pass | at most 5 records in a block, 31,930 clocks (bound 50,050) |
 | visibility | 0 of 5 marks below; 0 hidden stretches over 0.5 s; the steel pad 100% seen |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule`, G9, G10 | pass (the compile) |
 | `--guide`, the route demo and the chest's run, both cards | G1 38.3 s and 32.5 s (it divides by 55); G3 5 flights each, 0 panned; G9; G10 4 clocks; G11 none touched; G12 7.5 / 5.2 s and 11.8 / 8.3 s |
-| the route demo | 2,107 steps (38.6 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop |
+| the route demo | 2,107 steps (38.6 s), rubber, COMPLETE, exit 0, 0 falls, 1 Hop - at 25.6 s from (19, 25), the board before the spring: the Hop onto the spring (`measure.py --only exits` prints where each Hop is; re-checked with the art in) |
 | the chest's run | 1,790 steps (32.5 s), exit 1, 0 falls, 0 Hops |
-| `--selfcheck` on this course alone (22 m, 2 jobs) | every report about BAY prints clean: the part, the reach, both cards' lanes (FAST 0 of 6), the props, the clocks in the window on 96% / 97% of the route's frames, the spring's contacts, both branches, the limit, visibility, the clock rule. It ends **rc 1 on four sections that need the shipped list, not this course**: `path` (path.bbc's pads play ROLL, which a list of BAY alone has not got), `pool` (HOP), `clockocc` and `clockdig` (FIRST) |
+| `--selfcheck --only courses,clockvis,clockrule,gate` on this course alone, with the art (2 jobs) | 77 ok, 3 FAIL, every one naming a course a one-course list has not got (TRIAL's clock controls twice, the retired re-stamp's shipped demos) - the same three KEEP.md section 17 records. The whole selfcheck and the camcheck were not re-run: the art moved no floor, prop, clock or way |
+| `--selfcheck` on this course alone, at the refine (22 m, 2 jobs) | every report about BAY prints clean: the part, the reach, both cards' lanes (FAST 0 of 6), the props, the clocks in the window on 96% / 97% of the route's frames, the spring's contacts, both branches, the limit, visibility, the clock rule. It ends **rc 1 on four sections that need the shipped list, not this course**: `path` (path.bbc's pads play ROLL, which a list of BAY alone has not got), `pool` (HOP), `clockocc` and `clockdig` (FIRST) |
 | `--camcheck` with the 13 shipped, the 9 test courses and BAY (29 m, 2 jobs) | every item ok but one, the DITHER MAP: **1 of 1,908 samples reverses at a tap of 25 steps, and it is not BAY's** - `cam_dither` on BAY alone (both cards, taps 8, 15, 25) finds none. The run before section 11's sand change had 3 there, 2 of them BAY's at (19, 15) (B12). BAY's lines: LATTICE demo CGA 38.58 s, 14 two-row frames, 0 reversals; Hercules 0 and 0; autopilots 0 reversals |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or
@@ -439,7 +452,13 @@ python3 docs/plans/bonanza-courses/bay/measure.py --chest DIR    # DIR/BZDBAY-CH
 python3 tools/bbcourse.py --guide apps/bonanza/courses/bay.bbc --log DIR/BZDBAY.BIN --log DIR/BZDBAY-CHEST.BIN   # G1, G3, G11, G12, both exits
 python3 tools/bbmap.py apps/bonanza/courses/bay.bbc -o docs/plans/bonanza-courses/bay/map.png --log DIR/BZDBAY.BIN   # one log; the branches are drawn from the course
 python3 docs/plans/bonanza-courses/bay/measure.py                # section 3's numbers, on the model
+python3 docs/plans/bonanza-courses/bay/art.py                    # the art's .bba files (sketch.py imports its lines)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/bay/art.py --check # the art's places and the sizes (ART.md)
+BB_CACHE=0 python3 docs/plans/bonanza-courses/bay/clocks/sheet.py   # the clock study (CLOCKS.md)
 ```
+
+Take the art's numbers with `BB_CACHE=0`: the compile cache does not notice a changed `.bba` file or a
+scratch clock frame.
 
 `bay/sketch.py` writes the `noocclude` statements itself (LODE's rule: the void no fall
 reaches), less `NOOC_IDLE`, the cells the compile reports a statement does nothing at;
@@ -449,8 +468,30 @@ the chest's run is the tool's search over `branch CHEST` and nothing ships it.
 
 ## 16. The song
 
-*(The next step's.)*
+*(Done 2026-12-04.)* **A sailor's HORNPIPE in G mixolydian at 102.4 BPM, led by a FIDDLE** (the
+only one in the game), `music broadside`: an intro of the bass rocking at anchor and two ship's
+bells, then A (the hornpipe, its motif climbing the rigging and coming down through the flat
+seventh), B (the set pieces: the cannon's boom and run, the plank's gust and calm - two bars are the
+blower's 256-step period - and the spring), C (the motif an octave down on a muffled harp: the
+seabed) and A' (an octave up: the crow's nest); a 24-bar loop, 56.2 s. 1,518 bytes packed, 1,529
+stored in the part (LZ4 share 1,002). The write-up, what was checked on the host and what to listen
+for (nobody has heard it) is [bay/SONG.md](bay/SONG.md).
 
 ## 17. The art
 
-*(The step after.)*
+*(Done 2026-12-04.)* **Clocks**: of three concepts studied - a POWDER KEG, a ship's BELL, a ship's
+WHEEL - the pick is the **keg**, its digits on its white top hoop and its FUSE burning down the
+course: long at the Minnow, half at the galleon, a flaring stub at the X, and at the wreck no fuse,
+weed and bubbles. It is cheaper than the crystal in masks (-3) and in the identity form (-104), +262
+LZ4. It is NOT in `bay.bbc` yet (a frame is tool code, `tools/` is closed to this step): the course
+ships the crystal, and [bay/CLOCKS.md](bay/CLOCKS.md) ends with the lift. **Art** (nine pieces, a
+line each, [bay/ART.md](bay/ART.md)): the RED JACK on the mainmast, a pennant on the Minnow, a palm's
+crown on the beach's stump, a red treasure-map trail to the X, chevrons before the spring and the
+rope bridge, a pyramid of cannonballs by the steel pad (the secret's invitation), the wreck's ribs and
+a chest beside the hidden goal - all paint, 73 blocks, no mask - and the gate's own art, the RING on a
+plaque over two red leaves (+13 masks, the one piece that costs any). **Room left**: 1,469 bytes of
+the identity form (1,573 with the keg), 28 masks (31 with the keg), 1,067 LZ4 bytes to the class
+(about 805 with the keg). The owner's occluder work and section 13's start rail (about 560 bytes of
+the identity form) fit in that.
+
+![the course with its art](bay/picture-cga.png)
