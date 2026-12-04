@@ -1,0 +1,6 @@
+bell: bell0, bell1, bell2, bell3
+blocks 921; occluder masks 217 (of 256), records 2174
+one part, 55573 bytes in RAM (9451 under 65,024)
+on disk: LZ4 17251, LZB 14147
+its 8-byte identity form 63707 (1317 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 2

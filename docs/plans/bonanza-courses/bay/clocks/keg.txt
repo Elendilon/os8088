@@ -1,0 +1,6 @@
+keg: keg0, keg1, keg2, keg3
+blocks 889; occluder masks 225 (of 256), records 2191
+one part, 55269 bytes in RAM (9755 under 65,024)
+on disk: LZ4 17001, LZB 13902
+its 8-byte identity form 63451 (1573 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 2, 14, 14
