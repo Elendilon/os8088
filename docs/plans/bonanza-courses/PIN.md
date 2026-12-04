@@ -28,12 +28,12 @@ backglass.
 | finishes | ONE: the JACKPOT cup (exit 0) in the gallery. A `branch BONUS` takes the extra ball in the middle top lane on the rubber pass |
 | families | `boost gate life magnet pickups rotor seesaw spike tube`, all resident |
 | new to the pathway | a course laid SQUARE to the screen (`box`, SPEC.md 141.24.4) as its whole layout; the TELEPORT as a plunger, a saucer and a lock (141.59); a ball swap in the middle of a run that the run is about |
-| target time | `target 90`, `limit 99`. MEASURED on the model: the route demo **56.4 s** (3,082 steps), steel and then rubber, no fall, 1 Hop |
+| target time | `target 90`, `limit 99`. MEASURED on the model: the route demo **55.4 s** (3,025 steps), steel and then rubber, no fall, 2 Hops; the BONUS run 58.5 s (3,216 steps) |
 | palette | 1 |
 | clocks | 3: at the plunger's foot (the start), at the foot of the ramp, in the gallery beside the cup |
 | song | `music pinball` (`apps/bonanza/music/pinball.bmu`, the SONG stage's; section 9 is its brief) |
 | the one new idea | **the second ball is the reward for the first**: steel cannot reach the jackpot, and the lock that ends its pass hands over the ball that can |
-| picture | 768 x 664 px (`width 96`, `origin 336`). ONE part, 52,768 bytes |
+| picture | 768 x 664 px (`width 96`, `origin 336`). ONE part, 54,977 bytes |
 
 ![the course as built: the engine's own picture, the route demo in red](pin/map.png)
 
@@ -197,7 +197,7 @@ the cup). The BONUS branch ends in the same cup and is an alternative way throug
   bumpers (busy, percussive); the flippers (a tense, held two-bar figure); the ramp (a rising
   run); the lock (a short fanfare); the second ball (the motif again, a key up); the jackpot
   (a big chord and the chime, repeated).
-- **Length**: the route demo is 56 s; a first clear PREDICTED at 70 - 90 s. A loop of 40 - 60 s.
+- **Length**: the route demo is 55 s; a first clear PREDICTED at 70 - 90 s. A loop of 40 - 60 s.
 - **Avoid**: anything that masks the bumpers' and the boosts' own sounds; a slow intro (the
   plunger fires in the first second).
 
@@ -221,26 +221,30 @@ palette 1. What would make it read as a pinball machine at a glance, in order of
    under each LOCK light (the plates).
 7. **Clocks**: a score-reel digit art (white on black) for the three clocks.
 
-The part has **32 masks** and **12,256 bytes** to spare (224 of 256, 52,768 of 65,024).
-The LZ4 budget has 1,166 bytes to spare (17,659 of 18,825). Art that adds masks has to stay
-inside those figures, or the course needs `masks banded`.
+The part has **32 masks** and **10,047 bytes** to spare (224 of 256, 54,977 of 65,024).
+**The LZ4 budget is nearly spent: 149 bytes to spare** (18,676 of the 90 s class's 18,825).
+The budget is reported and never refused (SPEC.md 141.27.5), but art will take the course
+over its class. The art step should weigh each piece against that, and `target` is the
+owner's lever if the class should move.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
 | check | result |
 |---|---|
-| the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 7 min 16 s on a loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
-| the part | ONE part, **52,768 bytes** of 65,024 (12,256 to spare): map 15,936, 758 blocks, 1,948 occluder records, **224 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,656, props 3,864 |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **17,659** against the 90 s class's 18,825: UNDER its class (1,166 to spare) |
-| the occluder pass | at most 6 records in a block, 33,620 clocks (bound 50,050), 65 in a block row (128); the windmill's must-draw frame 23,370 clocks |
-| NO TRAP | passes (from the start and from both flags, the compile's own check under `--strict`) |
-| `finish_reach_rule`, `finish_clock_rule`, G9, G10 | pass (the compile under `--strict`) |
-| visibility | 0 of 9 marks below; **0 hidden stretches over 0.5 s**. The tubes' mouths and the pad, the cup and its pin are all 100% seen. Of the route's 3,600-step window the ball is over half hidden on 163 steps, wholly hidden on 44, and in a tube on 24 |
-| the route demo | **3,082 steps (56.43 s)**, steel then rubber, COMPLETE, exit 0, 0 falls, 0 returns, **1 Hop**, 774 bytes, 379 runs |
-| the branch BONUS's run | GUIDE_BONUS |
-| `--guide`, the route demo and the BONUS run, both cards | GUIDE_RESULT |
+| the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 6 - 17 min on this loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
+| the part | ONE part, **54,977 bytes** of 65,024 (10,047 to spare): map 15,936, 762 blocks, 1,938 occluder records, **224 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,696, props 6,009 |
+| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,676** against the 90 s class's 18,825: under its class by **149** (with the SONG stage's `pinball.bmu`, its `--sizes`: part 54,979 bytes, LZ4 18,674, 151 under; pin/SONG.md) |
+| the occluder pass | at most 6 records in a block, 33,620 clocks (bound 50,050), 65 in a block row (128); the windmill's must-draw frame 23,510 clocks |
+| NO TRAP | passes, from the start and from both flags with the channels remembered (the compile's own check under `--strict`) |
+| `finish_reach_rule`, `finish_clock_rule` | pass (the compile under `--strict`) |
+| G9, G10 | the start sees clock 0; 3 clocks, no two in one window |
+| visibility | 0 of 9 marks below; **0 hidden stretches over 0.5 s**. The three tubes' mouths, the pad, the cup and its pin are all 100% seen. Over the route's 3,600-step window the ball is over half hidden on 163 steps, wholly hidden on 44, and in a tube on 24 |
+| the route demo | **3,025 steps (55.38 s)**, steel then rubber, COMPLETE, exit 0, 0 falls, 0 returns, **2 Hops**, 1 boost, 742 bytes, 363 runs |
+| the branch BONUS's run (the tool's search over its way points; `pin/measure.py --bonus DIR` writes `BZDPIN-BONUS.BIN`) | **3,216 steps (58.5 s)**, exit 0 (the cup, the only exit), 0 falls, 2 Hops, 2 flags; its way points cross the extra ball's cell |
+| `--guide --log BZDPIN.BIN --log BZDPIN-BONUS.BIN`, both cards | **passes**. G1: 55.0 s and 58.5 s. G3: 8 and 9 flights, **0 panned**, on both cards. G11: **no clock touched**. G12: longest with no clock in view 10.4 s / 10.3 s on the CGA and 9.8 s / 9.6 s on the Hercules |
 | `--selfcheck` with this course alone | SELFCHECK_RESULT |
 | `--camcheck`, the shipped and test courses with PIN in the list | CAMCHECK_RESULT |
+| the hold-every-arrow sweep (`measure.py --only held`) | 7,168 runs, every fall in the drain or on the drop targets (section 3) |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak rows):
 `bonanzacourse` (the whole selfcheck with PIN in `BZ_COURSES`), `bonanzaphyshost` (its poisoned
@@ -263,7 +267,7 @@ notice:*
 | **the ramp's clock** | in the ramp's LEFT rail, at (-12, 36) | in its RIGHT rail, at (-8, 36) | `--guide` refused G11: the boost at the ramp's foot (face -x) pushes the ball towards the left rail, and the route demo's footprint met the clock's cell on 5 steps. On the right rail no run touches it (MEASURED) |
 | **the top lanes' mouths** | a half-unit step down from the band into each lane | a half-unit SLOPE one screen line deep (`ramp s` over the lower half of the band's last row of cells) | `--guide` refused G3 on the Hercules: the route demo's ball was in the air for 8 frames dropping into the left lane while the camera panned 4 columns. Levelling the lanes with the band cured G3, but then steel left at flag 0 with no light lit could not climb back to the ring (the tier to the lanes became a whole unit), and `--strict`'s NO TRAP refused it. The slope keeps every step between the flippers and the band at half a unit, and the ball never leaves the ground at the mouth |
 | **the gap in the lip** | a split cell (half band, half gallery) | a whole NOTCH cell at the band's height | the route search crashed in `_plan_stands` on the BONUS branch: it chose the split cell before the drop targets as a place to stand (`bbcourse.py` line 29897 accepts any cell in `c.tiles`, and a `Split` has no `z0` for `_way_point`). A tool bug, worked round in the sketch; reported in the refine report |
-| **the route demo** | not measured here on the prototype | **COMPLETE in 56.4 s** | the above |
+| **the route demo** | not measured here on the prototype | **COMPLETE in 55.4 s**; the BONUS run 58.5 s | the above |
 | **heights** | (not checked here on the prototype) | the cabinet's right side, the lock housing and the left rail one unit proud of the floors beside them; the start clock's own tile half a unit down | `--strict` refuses "wall not above any floor beside it", and these four were what it named as the refined layout went in |
 
 ## 12. The prototype's risks, each one's outcome
@@ -283,7 +287,7 @@ notice:*
 
 *What only play can settle. Each is one number or one statement in `pin/sketch.py`.*
 
-1. **The length**: 56.4 s on the route demo. That is over the 30 - 40 s the guide aims at and
+1. **The length**: 55.4 s on the route demo. That is over the 30 - 40 s the guide aims at and
    inside the owner's "~50-60 s for the autopilot". The levers, if it should be shorter: the
    flippers' wait (about 6 - 7 s of the demo) and the drop targets' wait.
 2. **The flippers.** Steel crosses blind from 6 of 32 phases. Is "go when it is level" readable
