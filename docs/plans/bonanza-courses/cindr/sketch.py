@@ -133,11 +133,10 @@ p.flag(SX + 1, 32, name="flag 0")
 
 # 2. THE GEYSER FIELD (terrace 1): steam vents across the band, a wave rolling against you -------------------
 GEYSER_P, GEYSER_ON = 128, 64               # up 64 steps of every 128 (1.2 s of 2.3)
-GEYSER_ROWS = (25, 23)                      # two rows across the right band (x 32 .. 34), nearest first, and two
-                                            # plain rows above them: a ball that waited needs that run-up to climb the
-                                            # stair (a 1-a-tile ramp holds a ball slower than 256, CINDR.md 11). Every cell
-                                            # round them is whole (a half tile beside a timed cell crashes the route
-                                            # search's STANDS, CINDR.md section 11), so the front band is a run
+GEYSER_ROWS = (25, 23)                      # two rows across the right band (x 32 .. 34), nearest first, a plain
+                                            # row between them to wait on (24) and one above (22) before the stair.
+                                            # Every cell round them is whole (a half tile beside a timed cell
+                                            # crashed the route search's STANDS), so the front band is a run
 GEYSER_S0, GEYSER_LAG = 42, 28              # the first row's seed; each row up the band opens LAG steps after the
                                             # one below it - the gap climbs the mountain at 2 tiles in 0.5 s: ride it
 for k, y in enumerate(GEYSER_ROWS):
