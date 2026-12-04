@@ -129,7 +129,8 @@ p.start = (25, 38)                          # (at (24, 38) a Hercules dither sam
                                             # at (24, 39) the Hercules panned in the second thermal: CINDR.md 11)
 for x, y in ((22, 38), (26, 38)):           # two boulders at the stair's foot
     p.bumper(x, y)
-p.flag(SX + 1, 32, name="flag 0")
+p.flag(27, 32, name="flag 0")             # on terrace 1 where the route crosses it (the stair's head is a corner
+                                            # the autopilot cuts: a flag no route touches is refused, CINDR.md 11)
 
 # 2. THE GEYSER FIELD (terrace 1): steam vents across the band, a wave rolling against you -------------------
 GEYSER_P, GEYSER_ON = 128, 64               # up 64 steps of every 128 (1.2 s of 2.3)
@@ -141,10 +142,10 @@ GEYSER_S0, GEYSER_LAG = 42, 28              # the first row's seed; each row up 
                                             # one below it - the gap climbs the mountain at 2 tiles in 0.5 s: ride it
 for k, y in enumerate(GEYSER_ROWS):
     p.popspikes([(x, y) for x in (32, 33, 34)], GEYSER_P, GEYSER_ON, seed=(GEYSER_S0 - GEYSER_LAG * k) % 128, step=0)
-p.ramp("R", "y", 32, 18, 34, 22, Z2, Z1, "the stair to terrace 2, 2 wide, half a unit a tile")
+p.ramp("R", "y", 32, 19, 34, 23, Z2, Z1, "the stair to terrace 2, 2 wide, half a unit a tile")
 # (a slow rubber ball climbs it; at one unit a tile, the pair held stopped it at y 18.5: CINDR.md section 11)
-p.floor("B", 32, 17, 34, 18, Z2, "its landing")
-p.flag(32, 17, name="flag 1")
+p.floor("B", 32, 17, 34, 19, Z2, "its landing, two rows deep")
+p.flag(32, 18, name="flag 1")             # on the landing's front row, which the route crosses
 
 # 3. THE LAVA FLOW (terrace 2): six rows of it from cliff to edge, two stepping stones -----------------------
 LAVA = (29, 19, 32, 25)                     # x 29 .. 31 (terrace 3's cliff to terrace 2's edge), y 19 .. 24
@@ -171,7 +172,6 @@ p.blower(X(0), Y(7), "up", (21, 29, 23, 30), THERMAL, top=TTOP, lift=True, flag=
 p.pad("rubber", X(-2), Y(7))
 p.ramp("R", "x", X(-5), Y(7), X(-2), Y(8), Z3, Z2, "the switchback's first stair")
 p.floor("C", X(-6), Y(7), X(-5), Y(8), Z3, "its landing")
-p.flag(X(-6), Y(7), name="flag 3")
 for i in (-5, -4, -3, -2):
     for j in (5, 6):
         p.crack(X(i), Y(j))
@@ -185,7 +185,7 @@ p.blower(X(5), Y(3), "up", (27, 24, 28, 25), THERMAL, top=TTOP, lift=True, flag=
 p.floor("D", X(3), Y(1), X(5), Y(3), Z4, "the balcony: where the second thermal sets glass down")
 p.guard(25, 23, 26, 25, sides=["-x", "-y"])      # the balcony's lava side: glass that drifts too far stops
 p.pad("rubber", X(3), Y(3))
-p.flag(X(2), Y(4), name="flag 4")
+p.flag(X(2), Y(4), name="flag 3")
 p.floor("D", 21, 27, 22, 28, Z4, "the wind's rock (west of the glass landing: it stood in the way at (24, 27))")
 RIMWIND, RIMGUST = 5, (64, 64)              # rubber 5 a step toward the lava in a gust; the pair held INTO it is 5.6:
                                             # lean into the gust and coast, roll in the lull (CINDR.md section 3)

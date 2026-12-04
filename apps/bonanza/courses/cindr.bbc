@@ -150,8 +150,8 @@ floor half right tile 19 25 flat 9
 floor half up tile 24 25 flat 9
 floor rect  22  37  29  42  flat 1   # the BEACH
 floor rect  23  33  26  37  ramp y 33 37 3 1   # the stair cut into the cliff, 3 wide
-floor rect  32  18  34  22  ramp y 18 22 5 3   # the stair to terrace 2, 2 wide, half a unit a tile
-floor rect  32  17  34  18  flat 5   # its landing
+floor rect  32  19  34  23  ramp y 19 23 5 3   # the stair to terrace 2, 2 wide, half a unit a tile
+floor rect  32  17  34  19  flat 5   # its landing, two rows deep
 floor rect  30  20  31  21  flat 5.5   # a stone
 floor rect  30  21  31  22  flat 5.5   # a stone
 floor rect  30  23  31  24  flat 5.5   # a stone
@@ -272,11 +272,10 @@ surface sand rect 35 31 44 35
 cup 41 30
 
 start 25 38
-checkpoint 24 32 ball rubber   # flag 0
-checkpoint 32 17 ball rubber   # flag 1
+checkpoint 27 32 ball rubber   # flag 0
+checkpoint 32 18 ball rubber   # flag 1
 checkpoint 27 29 ball rubber   # flag 2
-checkpoint 16 29 ball rubber   # flag 3
-checkpoint 24 26 ball rubber   # flag 4
+checkpoint 24 26 ball rubber   # flag 3
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 22 41   # beach
