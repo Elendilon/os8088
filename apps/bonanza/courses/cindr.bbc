@@ -160,8 +160,6 @@ floor rect  29  25  32  26  ramp y 25 26 5.5 5   # the flow's foot: ash, down ha
 guard rect  30  26  31  27 side +y
 floor rect  17  29  20  30  ramp x 17 20 8 5   # the switchback's first stair
 floor rect  16  29  17  30  flat 8   # its landing
-floor rect  27  20  28  23  ramp y 20 23 11 8   # the switchback's last stair
-floor rect  27  19  28  20  flat 11   # its landing
 floor rect  25  23  27  25  flat 11   # the balcony: where the second thermal sets glass down
 guard rect  25  23  26  25 side -x -y
 floor rect  21  27  22  28  flat 11   # the wind's rock (west of the glass landing: it stood in the way at (24, 27))
@@ -236,6 +234,7 @@ prop crack 19 27
 prop crack 19 28
 prop crack 20 27
 prop crack 20 28
+pad glass 24 28
 prop blower 27 25 face up region 27 24 28 25 strength 16 top 4 lift flag
 pad rubber 25 25
 prop blower 21 27 face -y region 20 26 23 26 strength 5 gust 64 64 flag
@@ -316,18 +315,13 @@ way 32 17 branch STONE
 way 30 17 branch STONE
 way 30 20 branch STONE
 way 30 23 branch STONE
-way 30 25 branch STONE
+way 30 26 branch STONE
 # the SLOW way: a branch (the tool's alone)
+way 27 29 branch SLOW
 way 22 30 branch SLOW
 way 20 29 branch SLOW
 way 19 29 branch SLOW
 way 16 29 branch SLOW
 way 16 28 branch SLOW
-way 17 27 branch SLOW
-way 20 28 branch SLOW
-# the STAIR way: a branch (the tool's alone)
-way 28 23 branch STAIR
-way 27 22 branch STAIR
-way 27 19 branch STAIR
-way 26 19 branch STAIR
-way 26 22 branch STAIR
+way 21 28 branch SLOW
+way 22 28 branch SLOW
