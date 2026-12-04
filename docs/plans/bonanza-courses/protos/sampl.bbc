@@ -1,0 +1,125 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): SAMPL, "Broadside Bay (sample)" - MEDIUM.
+# Fired ship to ship, across the plank, onto the island - or go down with the cannonball to the sunken chest.
+# A DRAFT written by protos/sampl.py: in no build, not `guide`, never run by the autopilot.
+course SAMPL "Broadside Bay (sample)"
+width 112
+origin 640
+ball rubber
+uses gate spike spring tube water wind
+palette 2
+medals 55 70
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  30  41  37  45  flat 2   # the QUAY, 7 x 4
+guard rect  30  41  37  45 side +x +y -x
+floor rect  32  37  34  41  ramp y 37 41 4 2   # the gangplank, 2 wide
+guard rect  32  37  34  41 side -x +x
+floor rect  26  33  38  37  flat 4   # the MINNOW's deck, 12 x 4
+floor half left tile 38 33 flat 4
+floor rect  38  34  39  36  flat 4   # A
+floor half up tile 38 36 flat 4
+floor half left tile 39 34 flat 4
+floor half up tile 39 35 flat 4
+floor rect  23  33  26  37  flat 4.75   # her stern castle: a 3/4 step, every ball's Hop
+guard rect  23  33  38  34 side -y
+guard rect  34  36  38  37 side +y
+guard rect  23  36  32  37 side +y
+guard rect  23  33  24  35 side -x
+guard rect  23  36  24  37 side -x
+wall  rect  30  34  31  35  flat 9   # her mast
+floor rect  19  32  23  33  flat 2   # the pool's north rim: where a ball that swam climbs out
+floor rect  21  31  23  32  flat 2   # Q
+floor rect  19  31  21  32  ramp x 19 21 4 2   # ...and its steps up to the galleon
+wall  rect  19  37  20  38  flat 2.5   # the harbour wall, either side of the seabed's arch
+wall  rect  21  37  23  38  flat 2.5
+floor rect   8  31  19  37  flat 4   # the GALLEON's deck, 11 x 6
+floor rect   4  31   8  37  flat 5.5   # her quarterdeck (the cabin's roof)
+floor rect   8  34  11  36  ramp x 8 11 5.5 4   # the companionway
+guard rect   4  31  18  32 side -y
+guard rect  18  36  19  37 side +y
+guard rect   4  36  18  37 side +y
+guard rect   4  31   5  37 side -x
+wall  rect  12  33  13  34  flat 10   # her mainmast
+wall  rect  15  35  16  36  flat 8   # her foremast
+floor rect  11  25  12  31  flat 4   # the PLANK, 1 wide, 6 long
+floor rect  12  27  13  28  flat 4   # P
+floor rect   8  16  15  23  flat 6   # TREASURE ISLAND, 7 x 7
+hole  half up tile 8 16          # a diagonal corner
+hole  half right tile 14 16          # a diagonal corner
+hole  half left tile 8 22          # a diagonal corner
+hole  half down tile 14 22          # a diagonal corner
+wall  rect  13  17  14  18  flat 10   # the palm
+floor rect  20  37  21  39  flat -1   # out of the arch
+floor rect  19  39  22  46  flat -1   # the SEABED trail
+floor rect  16  44  19  48  flat -1   # the wreck
+
+prop bumper 28 35
+prop bumper 29 36
+prop bumper 27 34
+tube launch 25 35 23 35  speed -384 0 768
+water rect 19 33 23 37 top 2 bed -1 ripple 20 35
+prop key 5 32 channel ring
+pad steel 10 36
+prop gate 11 31 channel ring along y
+prop blower 12 27 face -x region 11 26 11 29 strength 10 gust 64 192 flag
+spring 11 25 640
+surface sand rect 10 20 13 23
+hump 11 19 6 along x 3 height 8
+arch 20 36 +y
+prop spikes 19 40 22 42
+pad rubber 20 44
+
+goal  rect 9 17 11 19  flat 6
+goal  rect 16 46 18 48  flat -1 exit 1 hidden
+start 35 43
+checkpoint 26 35 ball rubber   # flag 0
+checkpoint 16 34 ball rubber   # flag 1
+checkpoint 11 30 ball rubber   # flag 2
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 30 44   # quay
+clock 8 36   # galleon
+clock 14 20   # island
+
+# the autopilot's route
+way 35 43
+way 33 41
+way 33 37
+way 33 35
+way 29 35
+way 26 35
+way 25 35
+way 23 35
+way 17 35
+way 13 34
+way 11 35
+way 8 35
+way 5 32
+way 8 35
+way 11 35
+way 11 33
+way 11 31
+way 11 25
+way 11 21
+way 11 19
+way 10 17
+# the SWIM way: a branch (the tool's alone)
+way 23 35 branch SWIM
+way 21 35 branch SWIM
+way 21 32 branch SWIM
+way 20 31 branch SWIM
+way 18 31 branch SWIM
+way 16 33 branch SWIM
+# the CHEST way: a branch (the tool's alone)
+way 13 34 branch CHEST
+way 10 36 branch CHEST
+way 16 36 branch CHEST
+way 18 35 branch CHEST
+way 20 35 branch CHEST
+way 20 36 branch CHEST
+way 20 39 branch CHEST
+way 20 43 branch CHEST
+way 18 45 branch CHEST
+way 17 47 branch CHEST
