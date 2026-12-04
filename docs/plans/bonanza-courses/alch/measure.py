@@ -310,7 +310,18 @@ def size(path):
     print("the part %d (RAM, as written); the 4-byte form %d; the 8-byte identity form %d; the song in the model %d "
           "bytes; %d blocks, %d masks, %d records; LZ4 %d" % (len(c.cga), i4, i8, song, len(c.blocks), len(c.masks),
                                                             len(c.records), sum(B.packed_len(x, "lz4") for x in sh)))
+    print("the binding size (SPEC.md 141.30.4.1): the 8-byte identity form %d + the song's stored bytes %d = %d of 65,024 "
+          "(%d to spare)" % (i8, SONG, i8 + SONG, 65024 - i8 - SONG) if not song else
+          "the binding size: the 8-byte identity form %d, the song in it: %d to spare" % (i8, 65024 - i8))
+    print("nooc_idle %s" % sorted(getattr(c, "nooc_idle", ()) or ()))
     return c
+
+
+def song_stored():
+    """the song's stored bytes, as bbmusic packs it"""
+    import bbmusic as BM
+    _snd, parts, _bank, songs = BM.load_parts()
+    return [len(sp) for s, sp in zip(songs, parts) if os.path.basename(s.path) == "alchemist.bmu"][0]
 
 
 def gold(path, out):
@@ -438,9 +449,72 @@ def m_walk(L):
 
 
 MAG = "24"
+SONG = 1065
 
 
-SECTIONS = collections.OrderedDict((("start", m_start), ("scales", m_scales), ("steps", m_steps), ("furnace", m_furnace), ("lens", m_lens), ("vault", m_vault), ("walk", m_walk),
+def _held(a):
+    path, k, phases, chs, mat = a
+    L = _held.L if getattr(_held, "L", None) is not None and _held.L.path == path else Course(path)
+    _held.L = L
+    out = []
+    for key in ALL8:
+        for d in phases:
+            for ch in chs:
+                p = ball(L.c, *k, n=d, ch=ch, mat=mat)
+                last, edge, was_air = k, k, False
+                nf = p.nfall
+                r = "end"
+                for i in range(440):
+                    p.step(key)
+                    if p.air and not was_air:
+                        edge = last
+                    was_air = p.air
+                    if not p.air:
+                        last = cell(p)
+                    if p.nfall != nf:
+                        r = "FELL"
+                        last = edge
+                        break
+                    if p.goal:
+                        r = "GOAL"
+                        break
+                out.append((key, r, last, cell(p)))
+    return k, mat, out
+
+
+STEEL_TILES = LOW | COALS | HEARTH | WALK | CELLAR | {(41, 23), (42, 23), (41, 24), (42, 24)}
+GLASS_TILES = HIGH | {(x, y) for x in range(17, 26) for y in range(16, 21)}
+
+
+def m_held(L):
+    """every arrow from rest on every tile: rubber everywhere (no channel, and both); steel on the furnace's tiles,
+    glass on the observatory's"""
+    phases, chs = (0, 64), (0, CH["ring"] | CH["plus"])
+    cells = [k for k in L.stand if k not in L.goals]
+    jobs = [(L.path, k, phases, chs, RUBBER) for k in cells]
+    jobs += [(L.path, k, phases, (CH["plus"],), STEEL) for k in cells if k in STEEL_TILES]
+    jobs += [(L.path, k, phases, (0,), GLASS) for k in cells if k in GLASS_TILES]
+    with multiprocessing.Pool(2) as pool:
+        res = pool.map(_held, jobs, chunksize=4)
+    off = {m: collections.Counter() for m in MATS}
+    stuck, n = [], 0
+    for k, mat, out in res:
+        n += len(out)
+        if all(r == "end" and at == k for _key, r, _last, at in out):
+            stuck.append((k, B.MAT_NAMES[mat]))
+        for _key, r, last, _at in out:
+            if r == "FELL":
+                off[mat][last] += 1
+    print("EVERY ARROW FROM REST ON EVERY TILE: %d tiles, each of 8 keys held 8 s from 2 phases (rubber with no channel "
+          "and with both; steel on the furnace's %d tiles, glass on the observatory's %d): %d runs; tiles no key "
+          "leaves: %s" % (len(cells), sum(1 for k in cells if k in STEEL_TILES), sum(1 for k in cells if k in GLASS_TILES),
+                          n, stuck or "none"))
+    for mat in MATS:
+        print("   %s: %d falls off %d tiles: %s" % (B.MAT_NAMES[mat], sum(off[mat].values()), len(off[mat]),
+                                                 " ".join("%s%s:%d" % (k[0], k[1], v) for k, v in sorted(off[mat].items()))))
+
+
+SECTIONS = collections.OrderedDict((("start", m_start), ("scales", m_scales), ("steps", m_steps), ("furnace", m_furnace), ("lens", m_lens), ("vault", m_vault), ("walk", m_walk), ("held", m_held),
                                     ("exits", m_exits)))
 
 
@@ -456,6 +530,12 @@ def main():
             return gold(args[0] if args else DEFAULT, sys.argv[i + 1])
     path = args[0] if args else DEFAULT
     if "--size" in sys.argv:
+        global SONG
+        try:
+            SONG = song_stored()
+        except Exception as e:                          # (the song agent's report: 1,065 bytes)
+            print("measure.py: the song's size not read (%s); 1,065 from alch-song-report.md" % e)
+            SONG = 1065
         return size(path)
     L = Course(path)
     for name, fn in SECTIONS.items():

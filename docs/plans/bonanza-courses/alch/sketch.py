@@ -30,7 +30,10 @@ try:                                       # the art step's file (alch/art.py), 
 except ImportError:
     ART = None
 
-MARGIN, ORIGIN, WIDTH = 7, None, None   # tiles of void each side (protokit's); the camera's lattice (ALCH.md 2)
+MARGIN = int(os.environ.get("ALCH_MARGIN", "5"))  # tiles of void each side: the reach is 3 cells, a cell's footprint
+ORIGIN, WIDTH = None, None                      # 1.5 more (candy's 5); the kit's 7 is a draft's allowance (ALCH.md 2)
+TOWERS = int(os.environ.get("ALCH_TOWERS", "0"))   # the three STONE towers (chimney, vault, dome): set dressing,
+                                                  # off for the binding size (ALCH.md 10); the art step prices them
 HEAD = """
 # THE ALCHEMIST'S SCALES (ALCH; docs/plans/bonanza-courses/ALCH.md): one see-saw weighs the ball.  STEEL tips the
 # Great Scales at once and is laid down to the furnace (coals, the lodestone walk, the PLUS plate); GLASS is across
@@ -82,8 +85,9 @@ ZHI = ZP + 0.5                      # the HIGH ledge: half a unit under the beam
 ZG = ZH + 4.0                       # the observatory's gallery
 ZF = ZH - 2                         # the furnace walk
 ZC = ZF - 2                         # the cellar
-ZV = ZH - 1                         # the vault's hall
-ZA = ZV + 1                         # across the one-tile gap, a LEDGE a unit up (rubber's "and again"; ALCH.md 3)
+ZV = ZH - 0.75                      # the vault's hall: a step down off the landing
+ZA = ZV + 0.75                      # across the one-tile gap, a LEDGE 0.75 up: rubber's Hop from the run down the hall
+                                    # (ALCH.md 3; a unit up wanted a late "and again" the autopilot never presses)
 
 # 1. THE TRANSMUTATION CIRCLE: the hub, an octagon; the three pads on the run-ups; the start ---------------------
 p.floor("H", 27, 28, 35, 36, ZH, "the TRANSMUTATION CIRCLE, 8 x 8")
@@ -97,7 +101,8 @@ p.pad("rubber", *RUBBER_PAD)        # between the west door (home from the obser
 p.guard(27, 29, 28, 30, sides=["-x"])
 p.guard(27, 32, 28, 35, sides=["-x"])
 p.guard(30, 35, 34, 36, sides=["+y"])
-p.guard(34, 29, 35, 35, sides=["+x"])
+p.guard(34, 29, 35, 33, sides=["+x"])     # (none at (34, 33): the flue's last pipe stands there)
+p.guard(34, 34, 35, 35, sides=["+x"])
 p.guard(32, 28, 34, 29, sides=["-y"])
 p.guard(28, 28, 30, 29, sides=["-y"])
 p.guard(28, 35, 29, 36, sides=["+y"])
@@ -125,7 +130,8 @@ p.spikes(35, 20, 39, 22)
 p.floor("F", 39, 19, 43, 23, ZH, "the hearth, 4 x 4")
 p.guard(39, 19, 43, 23, sides=["-y", "+x"])
 p.guard(31, 19, 35, 20, sides=["-y"])
-p.wall(36, 17, 38, 19, ZH + 6, col=STONE, note="the chimney, behind the coals", thick=9)
+if TOWERS:
+    p.wall(36, 17, 38, 19, ZH + 6, col=STONE, note="the chimney, behind the coals", thick=9)
 flag(40, 21, "flag 1: the hearth, before the lodestone")
 p.ramp("F", "y", 41, 23, 43, 25, ZH, ZF, "down to the walk: 2 units in 2 tiles")
 p.floor("F", 41, 25, 43, 35, ZF, "the LODESTONE WALK, 2 x 10")
@@ -138,21 +144,22 @@ MAG = 24
 p.magnet(45, 29, "-x", rng=4, strength=MAG)
 p.magnet(45, 30, "-x", rng=4, strength=MAG)
 p.plate(42, 32, "plus")
-p.tube("keep", (41, 33), (34, 33), extra="out -x")          # the FLUE, back to the hub
+p.tube("keep", (41, 33), (34, 34), vias=[(34, 33)], extra="out -x")   # the FLUE, back to the hub: its last leg runs
+# +y down the hub's east wall, so its mouth at (34, 34) has the pipe BEHIND it (ALCH.md 10: straight in along -x the
+# body hid the ball coming out, 40% seen against 50%)
 
 # 4. THE VAULT (rubber): the drawbridge, the retorts, the GAP onto a ledge, the wheel, the ring gate, the Stone: exit 0
 # (ALCH.md 3: the pen-in's two-tile gap across the hall was nobody's from a standing start.  Now the gap is one tile
-# straight on down the hall onto a LEDGE one unit up: rubber's Hop with its boost, "and again"; glass's lower Hop and
-# steel's never.  Steel rides the retorts' spikes; the ledge stops it)
+# straight on down the hall onto a LEDGE 0.75 up: rubber's Hop off the run down the hall; glass's lower Hop only from
+# a standstill at the hall's end, and steel's never.  Steel rides the retorts' spikes; the ledge stops it)
 p.floor("V", 29, 36, 30, 39, ZH, "the DRAWBRIDGE's cells, 1 x 3")
 p.bridge(29, 36, 30, 39, ch="plus")
 p.floor("V", 28, 39, 31, 41, ZH, "the vault's landing")
-p.ramp("V", "y", 28, 41, 30, 43, ZH, ZV)
-p.floor("V", 28, 43, 30, 49, ZV, "the hall of RETORTS, 2 x 6")
+p.floor("V", 28, 41, 30, 49, ZV, "the hall of RETORTS, 2 x 8, a step down off the landing")
 for i, y in enumerate((44, 45, 46)):
     p.popspikes([(28, y), (29, y)], 128, 64, seed=32 * i, step=1)
 for y in (44, 46):                 # the retorts themselves: two brass vessels beside the hall (void up-screen)
-    p.wall(27, y, 28, y + 1, ZV + 2.5, col=BRASS, note="a retort", thick=4)
+    p.wall(27, y, 28, y + 1, ZH + 1.5, col=BRASS, note="a retort", thick=4)
 # the GAP: one tile of void straight on down the hall, onto the ledge
 p.floor("V", 28, 50, 30, 52, ZA, "across the gap")
 p.floor("V", 30, 50, 32, 52, ZA, "the WHEEL's cells")
@@ -162,7 +169,8 @@ p.gate(33, 51, "ring", "x")
 p.floor("V", 34, 49, 37, 53, ZA, "the STONE's dais")
 p.guard(34, 49, 37, 53, sides=["-y", "+x", "+y"])
 p.guard(28, 51, 30, 52, sides=["+y"])
-p.wall(37, 47, 39, 49, ZA + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
+if TOWERS:
+    p.wall(37, 47, 39, 49, ZA + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
 p.goal(35, 50, 37, 52, ZA)
 p.exit("EXIT 0: the Philosopher's Stone")
 
@@ -189,14 +197,15 @@ p.cut(17, 16, "up")
 p.guard(17, 16, 21, 17, sides=["-y"])
 p.guard(17, 17, 18, 21, sides=["-x"])
 p.key(18, 18, "ring")
-p.wall(15, 15, 17, 17, ZG + 4, col=STONE, note="the dome's tower", thick=8)
+if TOWERS:
+    p.wall(15, 15, 17, 17, ZG + 4, col=STONE, note="the dome's tower", thick=8)
 # the SPYGLASS: a half-pipe from the gallery down to the circle's west door, 4 units in 10 tiles, then level
 p.chute(2, "round", 8, [(19, 21, ZG), (19, 31, ZH), (27, 31, ZH)])
 
-p.clock(35, 31, ZH, "circle", own_tile=True)
+p.clock(26, 34, ZH, "circle", own_tile=True)       # west of the circle: in the start's window, out of the cellar's (G9, G10)
 p.clock(17, 20, ZG, "gallery")
-p.clock(45, 33, ZC, "cellar", own_tile=True)
-p.clock(36, 49, ZA, "stone")
+p.clock(45, 33, ZC, "cellar", own_tile=True)        # the secret finish's own (SPEC.md 141.22.6)
+p.clock(36, 52, ZA, "stone")
 
 # THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
 UP = (22, 19)                       # the updraft's flight
@@ -204,17 +213,50 @@ GAP = (29, 50.5)                    # the hop over the vault's gap
 p.route = [(30.5, 35.5), (30.5, 32.5), (30.5, 27), (30.5, 22), (30.5, 21.5), (29, 19.5), (26, 19), (23, 19), UP,
            (20, 19, ZG), (18.5, 18.5), (19.5, 21), (19.5, 30), (20, 31.5), (27, 31.5), (29.5, 31.5), (31.5, 31.5),
            (31.5, 27), (31.5, 22), (31.8, 20.6), (35, 21), (39, 21), (41.5, 21.5), (41.6, 23), (41.5, 29), (41.5, 31),
-           (42.5, 32.5), (41.5, 33.5), (34.5, 33.5), (31, 34), (28.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 40.5),
+           (42.5, 32.5), (41.5, 33.5), (34.5, 34.5), (31, 34), (28.5, 34.5), (29.5, 35.6), (29.5, 39), (29, 40.5),
            (29, 42), (29, 48.5), GAP, (29.5, 50.6), (31, 50.6), (31.5, 51.5), (33.5, 51.5), (36, 51)]
 p.arcs |= {("main", p.route.index(UP)), ("main", p.route.index(GAP))}
 p.branches["GOLD"] = [(41.6, 26.5), (42.5, 29.5), (43.6, 29.6), (43.8, 31.5), (44, 33)]
 p.arcs |= {("GOLD", 2)}
 
 
+ZONE_OUT = int(os.environ.get("ALCH_ZONE", "0"))
+# the fall zone kept, section by section (ALCH.md section 10): H the circle, W the brass steps, F the furnace and its
+# walk, V the vault, C the cellar, O the observatory.  Where a fall is part of play (the walk's gap the lodestone
+# drags steel through, the vault's gap) the void keeps its masks; elsewhere a fall is a player rolling off a floor
+# and its void carries none (the owner cleans occluders by hand in the course builder)
+ZONES = {s: ZONE_OUT for s in "HWFVCO!"}
+ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("ALCH_ZONES", "").split(",") if t)})
+NOOC_IDLE = {(14, 17), (15, 22), (17, 13), (18, 13), (21, 15), (22, 15), (24, 35), (25, 35), (25, 36), (25, 47),
+             (25, 48), (26, 25), (31, 52), (33, 25), (34, 26), (36, 22), (38, 16), (38, 34), (38, 45), (38, 46),
+             (39, 16), (44, 25), (45, 26)}   # the cells the compiler names idle for a statement (c.nooc_idle)
+NOOC_PLAY = {(28, 49), (29, 49), (32, 50)}   # void cells the compiler finds the ball IN during play (the gap, the wheel): keep
+                                    # their masks
+
+
+def reach_cells(p):
+    """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell outside
+    it does nothing, and the tool says so (SPEC.md 141.53.1).  candy/sketch.py's"""
+    import tempfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import bbcourse as B
+    B.PIC_NOPLAN = True
+    held, p.head = (p.head, p.route, p.branches), p.make_head()
+    p.route = [(q[0], q[1]) for q in p.route]
+    p.branches = {n: [(q[0], q[1]) for q in r] for n, r in p.branches.items()}
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "alch.bbc")
+        p.bbc(f, force=True)
+        c = B.compile_course(open(f).read(), fname=f, occluders=False)
+    p.head, p.route, p.branches = held
+    return {(rc.wx, rc.wy) for rc in c.reach}
+
+
 def noocclude(p, keep=()):
-    """SPEC.md 141.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
-    tool cuts occluders for) less the FALL ZONE of every open edge (bay/sketch.py's, LODE's rule).  `keep`: cells a
-    ball is in the air over, whatever the edges say"""
+    """SPEC.md 141.53, candy/sketch.py's (after LODE's): `noocclude` on the void within 3 cells of the course that NO
+    FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open edge (ZONES[section] cells
+    out, as many to each side as it is out, at most 2), and only where the reach holds the cell and something stands
+    in front of it.  `keep`: cells a ball is in the air over, whatever the edges say"""
     floors = set(p.cells)
     goals = {(x, y) for x0, y0, x1, y1, _z, _e, _h in p.goals for x in range(x0, x1) for y in range(y0, y1)}
     stand = floors - goals
@@ -225,13 +267,17 @@ def noocclude(p, keep=()):
             n = (x + a, y + b)
             if n in floors or n in p.walls or ((x, y), side) in railed:
                 continue
-            for i in range(0, ZONE_OUT):
+            for i in range(0, ZONES.get(p.sec.get((x, y)), ZONE_OUT)):
                 w = min(i + 1, 2)
                 for j in range(-w, w + 1):
                     zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
     band = {(x + i, y + j) for (x, y) in floors | set(p.walls) for i in range(-3, 4) for j in range(-3, 4)}
     band -= floors | set(p.walls)
-    cells = band - zone - NOOC_IDLE
+    solid = floors | set(p.walls)
+    front = {(x, y) for (x, y) in band if any((x + i, y + j) in solid for i in range(4) for j in range(4) if i or j)}
+    cells = (band - zone) & reach_cells(p) & front
+    cells -= NOOC_IDLE
+    cells -= NOOC_PLAY
     rows = {}
     for (x, y) in sorted(cells):
         rows.setdefault(y, []).append(x)
@@ -260,10 +306,9 @@ def noocclude(p, keep=()):
     return len(cells), len(rects)
 
 
-ZONE_OUT = 4
-NOOC_IDLE = set()                   # the cells the compile reports a `noocclude` does nothing at (c.nooc_idle)
-KEEP_AIR = set()                    # the cells a ball flies over (the updraft, the gap)
-noocclude(p, keep=KEEP_AIR)
+KEEP_AIR = set()                    # the cells a ball flies over (none: the updraft and the gap are over floors/edges)
+if "--bbc" in sys.argv:             # (the pictures need no statement: and the reach is a compile)
+    noocclude(p, keep=KEEP_AIR)
 
 if ART:
     p.comment("ART (docs/plans/bonanza-courses/alch/art.py draws the files and places them: ART.md)")
