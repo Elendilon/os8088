@@ -30,7 +30,7 @@ THE TALL HEDGE (1.5 units, y 27): from rest on the walk at (x, 29), the pair -y 
    the pair alone from (15, 29): end on (15, 28)
    from (8, 29) along the walk to the pickup, then -y, the Hop held from step i: over from 10 - 12, 26 - 28, 92, 102 - 118 (509 ms)
    from (18, 29) along the walk to the pickup, then -y, the Hop held from step i: over from none
-THE STEPPING STONES [(19, 36), (18, 36), (17, 36), (16, 36), (15, 36), (14, 36), (13, 36), (13, 35), (13, 34), (13, 33), (13, 32), (13, 31), (13, 30)] (flush with the water, a tile of water between): from rest on each, the pair to the next held, the press on step i
+THE STEPPING STONES [(19, 36), (18, 36), (17, 36), (16, 36), (15, 36), (14, 36), (13, 36), (13, 35), (13, 34), (13, 33), (13, 32), (13, 31), (13, 30)] (flush with the water, laid edge to edge): from rest on each, the pair to the next held, the press on step i
    (19, 36) -> (18, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
    (18, 36) -> (17, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
    (17, 36) -> (16, 36): tap 0 - 5, 28 - 39 (327 ms); held 28 - 39 (218 ms); no Hop: on it
