@@ -23,8 +23,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "protos"))
 from protokit import Proto                    # noqa: E402  (Pen, and the half tile, the bumper, the crack)
 from penkit import DIRV                       # noqa: E402
 
-ORIGIN = 176                                  # REGAT.md section 2: the camera's lattice (64 px of the picture)
-WIDTH = 104
+ORIGIN = 320                                  # REGAT.md section 2: the camera's lattice (64 px of the picture)
+WIDTH = 112
 HEAD = """
 # GLACIER REGATTA (REGAT; docs/plans/bonanza-courses/REGAT.md): a frozen lake raced like a regatta.  ICE +
 # WIND = SAILING: on ice the arrows hardly bite and nothing brakes, so the WIND is the engine, and the ball you
@@ -113,177 +113,154 @@ def guard(*a, keep=False, **k):
         p.guard(*a, **k)
 
 
-# 1. THE JETTY: the start, as rubber, on plain boards -----------------------------------------
+# 1. THE JETTY: the start, as rubber, on plain boards -----------------------------------------------------------
 p.floor("J", 6, 7, 9, 11, ZJ, "the JETTY, 3 x 4")
 p.float(6, 7, 9, 11, 1)
-guard(6, 7, 9, 11, sides=["-x", "+y", "-y"])
-guard(8, 7, 9, 10, sides=["+x"])
 p.start = (7, 9)
 p.ramp("J", "x", 9, 10, 11, 11, ZJ, ZG, "the SLIPWAY, 1 wide: down onto the ice")
 p.float(9, 10, 11, 11, 1)
-guard(9, 10, 11, 11, sides=["-y", "+y"])
-p.floor("J", 11, 10, 13, 12, ZG, "the HARD at the slipway's foot, 2 deep: plain boards for the pad and the flag")
+p.floor("J", 11, 10, 13, 12, ZG, "the HARD at the slipway's foot, 2 deep: the glass pad, the flag, a fan")
 p.float(11, 10, 13, 12, 1)
-guard(11, 10, 13, 11, sides=["-y"])
-guard(11, 11, 13, 12, sides=["+y"])
-guard(11, 11, 12, 12, sides=["-x"])     # (the second row: the pad's rail would stand in front of it, REGAT.md 11)
 p.pad("glass", 11, 10)
 p.flag(12, 10, ball="glass", name="flag 0")
 
-# 2. THE DOWNWIND REACH: the glacier's shelf, a tailwind the length of it, and THE CREVASSE ----------------------
-SHELF = {8: (14, 27), 9: (13, 27), 10: (13, 27), 11: (13, 27), 12: (13, 27), 13: (15, 27)}
-LIP = 27                              # the crevasse is x LIP .. LIP + 3, four tiles of open water
-MX0 = LIP + 4                         # the moraine's first column
-sheet("G", SHELF, ZG, thick=2)
-guard(15, 13, 27, 14, sides=["+y"])
-guard(13, 12, 15, 13, sides=["+y"])
-guard(13, 9, 14, 10, sides=["-x"])
-guard(13, 12, 14, 13, sides=["-x"])
-p.floor("G", 20, 7, 21, 8, ZG, "the second fan's perch")
-p.surface("ice", 20, 7, 21, 8, ICE)
-p.float(20, 7, 21, 8, 2)
-p.blower(13, 9, "+x", (14, 8, 21, 13), TAILWIND, flag=True)
-p.blower(20, 7, "+x", (20, 8, LIP + 3, 13), TAILWIND, flag=True)   # (over the crevasse too: it carries the yacht)
-p.blower(LIP - 1, 13, "up", (LIP, 8, LIP + 3, 13), DRAUGHT, top=DTOP)
-# (no seracs behind the reach: a wall the ball never meets is blocks and records, REGAT.md 11)
+# 2. THE DOWNWIND REACH, DOWN THE SCREEN: a square shelf crossed corner to corner by two fans (+x and +y) -------
+# (G3, REGAT.md section 11: a flight ACROSS the screen pans the camera; one along the diagonal +x +y does not
+# move the ball's px at all.  Both fans push a ball the same on each axis, so it sails the diagonal.)
+SX0, SY0, SN = 13, 10, 6                  # the shelf: SN x SN tiles from (SX0, SY0); its diagonal x - y = 3
+GAP = 4                                   # the crevasse: GAP tiles of water on EACH axis, corner to corner
+MX0, MY0, MN_ = SX0 + SN + GAP, SY0 + SN + GAP, 5   # the moraine's main square: MN_ x MN_ from its NW corner
+ARM = 3                                   # and its two ARMS, reaching back toward the shelf ARM tiles on each side:
+                                          # a ball off the shelf's diagonal (it sails the line it came in on)
+                                          # leaves by the shelf's east or south edge and still has GAP tiles of
+                                          # water to float over, and lands on an arm (REGAT.md section 3)
+p.floor("G", SX0, SY0, SX0 + SN, SY0 + SN, ZG, "the SHELF: ice, crossed corner to corner")
+p.surface("ice", SX0, SY0, SX0 + SN, SY0 + SN, ICE)
+p.float(SX0, SY0, SX0 + SN, SY0 + SN, 2)
+p.floor("G", 16, SY0 - 1, 17, SY0, ZG, "the +y fan's perch")
+p.surface("ice", 16, SY0 - 1, 17, SY0, ICE)
+p.float(16, SY0 - 1, 17, SY0, 2)
+REACH = (SX0, SY0, MX0, MY0)              # the fans' region: the shelf and the gap (they carry the yacht over it)
+p.blower(12, 11, "+x", REACH, TAILWIND, flag=True)
+p.blower(16, SY0 - 1, "+y", REACH, TAILWIND, flag=True)
+UPR = (SX0 + 2, SY0 + 2, MX0, MY0)        # the draught: the gap's square, its corridors and the shelf's SE part
+p.blower(SX0 + SN - 3, SY0 + SN - 1, "up", UPR, DRAUGHT, top=DTOP)
 
-# 3. THE MORAINE: two units over the shelf across the crevasse; deep snow to land on, a ramp down to the lake ----
-p.floor("M", MX0, 7, 38, 13, ZM, "the MORAINE, across the crevasse")
-p.float(MX0, 7, 38, 13, 2.5)
-p.surface("sand", MX0, 8, MX0 + 4, 13, SNOW)      # deep snow: the yacht sinks onto it and stops
-guard(MX0, 7, 38, 8, sides=["-y"])
-guard(37, 7, 38, 13, sides=["+x"])
-guard(MX0, 12, 34, 13, sides=["+y"])
-p.ramp("M", "y", 34, 13, 37, 16, ZM, ZL, "the moraine's ramp down to the lake, 3 wide")
-p.float(34, 13, 37, 16, 1)
-guard(34, 13, 35, 16, sides=["-x"])
-guard(36, 13, 37, 16, sides=["+x"])
+# 3. THE MORAINE: 2.5 units over the shelf across the crevasse; deep snow to land in, a ramp down to the lake -
+p.floor("M", MX0, MY0 - ARM, MX0 + MN_, MY0 + MN_, ZM, "the MORAINE and its north arm, across the crevasse")
+p.floor("M", MX0 - ARM, MY0, MX0, MY0 + MN_, ZM, "its west arm")
+p.float(MX0 - ARM, MY0 - ARM, MX0 + MN_, MY0 + MN_, 2.5)
+p.surface("sand", MX0, MY0 - ARM, MX0 + MN_, MY0 + MN_, SNOW)  # deep snow, all of it: the yacht sinks in and stops
+p.surface("sand", MX0 - ARM, MY0, MX0, MY0 + MN_, SNOW)
+RX = MX0 + 1                              # the ramp's west column
+p.ramp("M", "y", RX, MY0 + MN_, RX + 3, MY0 + MN_ + 3, ZM, ZL, "the moraine's ramp down to the lake, 3 wide")
+p.float(RX, MY0 + MN_, RX + 3, MY0 + MN_ + 3, 1)
 
-# 4. THE BUOY SLALOM: the open lake, a crosswind in gusts, two strings of buoys from each shore in turn ----------
-LX0, LX1, LY0, LY1 = 26, 37, 16, 25
+# 4. THE BUOY SLALOM: a lake, a string of buoys from the fan's shore, a crosswind; a racing line of SNOW round
+# the string's west end (the ball holds a line on snow; the ice beside it is where the gust puts you) -----------
+LX0, LX1 = MX0 - 2, MX0 + 7               # the lake's columns
+LY0, LY1 = MY0 + MN_ + 3, MY0 + MN_ + 10  # and rows: the ramp's foot is its first row
 p.floor("L", LX0, LY0, LX1, LY1, ZL, "the LAKE")
-p.surface("sand", LX0, LY0, LX1, LY0 + 2, SNOW)   # the SHORE: deep snow where the ramp comes down (glass arrives at the
-p.surface("ice", LX0, LY0 + 2, LX1, LY1, ICE)     # cap and would meet the first boom at it), then the open ice
+p.surface("ice", LX0, LY0, LX1, LY1, ICE)
+p.surface("sand", LX0, LY0, LX1, LY0 + 2, SNOW)     # the SHORE: deep snow where the ramp comes down (glass at the cap)
+p.surface("normal", LX0, LY0 + 2, LX0 + 2, LY1, SNOW)  # the racing line: down the west side...
+p.surface("normal", LX0, LY1 - 1, LX1, LY1, SNOW)      # ...and along the south shore to the exit
 p.float(LX0, LY0, LX1, LY1, 0.5)
 p.wall(LX0 - 1, LY0 + 2, LX0, LY1, ZL + 1, col=ICE, bounce=True, note="the lee BANK: a bumper", thick=1.5)
-p.floor("L", LX0 - 1, LY0, LX0, LY0 + 1, ZL, "the lake clock's tile")
-p.floor("L", LX0 - 1, LY0 + 1, LX0, LY0 + 2, ZL, "the bank's end")
+p.floor("L", LX0 - 1, LY0, LX0, LY0 + 2, ZL, "the bank's end: the lake clock's tile")
 p.float(LX0 - 1, LY0, LX0, LY0 + 2, 0.5)
-guard(LX0 - 1, LY0, 34, LY0 + 1, sides=["-y"])
-guard(LX0 - 1, LY0, LX0, LY0 + 2, sides=["-x"])
-guard(LX1 - 1, LY0, LX1, FANY, sides=["+x"])
-guard(LX1 - 1, FANY + 1, LX1, LY1, sides=["+x"])
-guard(LX0, LY1 - 1, 35, LY1, sides=["+y"], keep=True)
+guard(LX0, LY1 - 1, LX1, LY1, sides=["+y"], keep=True)
+FANY = LY0 + 1
 p.floor("L", LX1, FANY, LX1 + 1, FANY + 1, ZL, "the slalom's fan")
 p.surface("ice", LX1, FANY, LX1 + 1, FANY + 1, ICE)
 p.float(LX1, FANY, LX1 + 1, FANY + 1, 0.5)
-guard(LX1, FANY, LX1 + 1, FANY + 1, sides=["+x", "-y", "+y"])
-p.blower(LX1, FANY, "-x", (LX0, LY0 + 2, LX1 - 1, LY1 - 1), CROSS, gust=CROSSG, flag=True)
-BOOMS = [(20, range(31, 37))]           # one string, from the fan's shore: round its west end
-for by, xs in BOOMS:
-    for bx in xs:
-        p.bumper(bx, by)
-p.floor("N", 35, LY1, 37, LY1 + 3, ZL, "the slalom's exit: two lanes of plain snow for the pads and the flag")
-p.floor("N", 37, LY1, 38, LY1 + 1, ZL, "a stub east of the pads: no rail stands in front of them (REGAT.md 11)")
-p.float(35, LY1, 38, LY1 + 3, 0.5)
-guard(35, LY1, 36, LY1 + 3, sides=["-x"])
-guard(36, LY1 + 1, 37, LY1 + 3, sides=["+x"])
-guard(37, LY1, 38, LY1 + 1, sides=["+x", "+y", "-y"])
-p.pad("rubber", 35, LY1)
-p.pad("rubber", 36, LY1)                # both lanes: no glass ball leaves the lake (REGAT.md 3)
-p.flag(35, LY1 + 1, name="flag 1")
+p.blower(LX1, FANY, "-x", (LX0, LY0 + 1, LX1, LY1 - 1), CROSS, gust=CROSSG, flag=True)
+BOOMY = LY0 + 3
+for bx in range(LX0 + 3, LX1):
+    p.bumper(bx, BOOMY)
+EY = LY1 - 1                              # the exit lane's row: east out of the lake's SE corner
+p.floor("N", LX1, EY, LX1 + 3, EY + 1, ZL, "the slalom's exit: a lane of plain snow, the pad and flag 1")
+p.float(LX1, EY, LX1 + 3, EY + 1, 0.5)
+p.pad("rubber", LX1, EY)                  # the only way off the lake: no glass ball leaves it (REGAT.md 3)
+p.flag(LX1 + 2, EY, name="flag 1")
 
-# 5. THIN ICE: cracked tiles over open water; x 35 is a straight line of them -----------------------------------
-TY = LY1 + 3                          # its first row
-THIN = ["..###.",
-        ".####.",
-        "###.##",
-        "###.##",
-        ".###.."]
+# 5. THIN ICE: cracked tiles over the water; row EY is a straight line of them ------------------------------------
+TX = LX1 + 3                              # its first column
+THIN = [".##.#",
+        "#####",
+        "#.##."]
 for j, row in enumerate(THIN):
     for i, ch in enumerate(row):
         if ch == "#":
-            x, y = 33 + i, TY + j
+            x, y = TX + i, EY - 1 + j
             p.floor("T", x, y, x + 1, y + 1, ZL)
             p.crack(x, y)
-p.float(33, TY, 39, TY + 5, 0.25)
+p.float(TX, EY - 1, TX + 5, EY + 2, 0.25)
 
 # 6. DROP ANCHOR: the anchor rock, the steel pad, and THE STRAIT into a headwind -------------------------------
-RY = TY + 5                           # the rock's first row
-p.floor("R", 33, RY, 38, RY + 4, ZL, "the ANCHOR ROCK")
-p.float(33, RY, 38, RY + 4, 1)
-guard(33, RY, 34, RY + 4, sides=["-x"])
-guard(33, RY + 3, 38, RY + 4, sides=["+y"])
-guard(33, RY, 34, RY + 1, sides=["-y"])
-guard(37, RY, 38, RY + 1, sides=["-y", "+x"])
-guard(37, RY + 3, 38, RY + 4, sides=["+x"])
-p.pad("steel", 36, RY + 2)
-p.floor("L", 38, RY + 1, 47, RY + 3, ZL, "THE STRAIT: ice, 2 wide, 9 long")
-p.surface("ice", 38, RY + 1, 47, RY + 3, ICE)
-p.float(38, RY + 1, 47, RY + 3, 0.5)
-guard(38, RY + 2, 47, RY + 3, sides=["+y"])
-# (the strait's north shore is open water: its rock teeth were bytes, REGAT.md 11)
-p.floor("N", 47, RY - 1, 52, RY + 4, ZL, "the BEACH")
-p.float(47, RY - 1, 52, RY + 4, 1)
-p.surface("sand", 48, RY, 51, RY + 4, SNOW)
-guard(51, RY - 1, 52, RY + 4, sides=["+x"])
-guard(47, RY + 3, 52, RY + 4, sides=["+y"])
-guard(47, RY - 1, 48, RY + 1, sides=["-x"])
-guard(47, RY + 3, 48, RY + 4, sides=["-x"])
-p.blower(47, RY + 1, "-x", (38, RY + 1, 46, RY + 2), HEADWIND, flag=True)
-p.pad("rubber", 48, RY - 1)
+RX0 = TX + 5
+p.floor("R", RX0, EY - 1, RX0 + 3, EY + 2, ZL, "the ANCHOR ROCK")
+p.float(RX0, EY - 1, RX0 + 3, EY + 2, 1)
+p.pad("steel", RX0 + 1, EY)
+STX0, STX1 = RX0 + 3, RX0 + 11
+p.floor("L", STX0, EY, STX1, EY + 2, ZL, "THE STRAIT: ice, 2 wide, 8 long")
+p.surface("ice", STX0, EY, STX1, EY + 2, ICE)
+p.float(STX0, EY, STX1, EY + 2, 0.5)
+BX0, BY0 = STX1, EY - 2                   # the BEACH: 4 x 5
+p.floor("N", BX0, BY0, BX0 + 4, BY0 + 5, ZL, "the BEACH")
+p.float(BX0, BY0, BX0 + 4, BY0 + 5, 1)
+p.surface("sand", BX0 + 1, BY0 + 2, BX0 + 4, BY0 + 5, SNOW)
+p.blower(BX0, EY, "-x", (STX0, EY, STX1, EY + 2), HEADWIND, flag=True)
+p.pad("rubber", BX0 + 1, BY0 + 1)
 
-# 7. BEATING UPWIND: floes a tile apart, each sharing one row with the next, gusts from each side in turn --------
-FY = RY - 6                           # the first floe's first row
-FLOES = [(47, FY, 51, FY + 4), (42, FY - 3, 46, FY + 1)]
-CUTS = ["down", "up left"]
-for (x0, y0, x1, y1), cuts in zip(FLOES, CUTS):
+# 7. THE FLOES, UP THE SCREEN: each floe's corner a tile of water from the next on both axes; two fans gust
+# together behind you (-x and -y: the hop's own diagonal) ---------------------------------------------------------
+F1 = (BX0 - 5, BY0 - 5, BX0 - 1, BY0 - 1)          # 4 x 4, its SE corner (BX0 - 2, BY0 - 2)
+F2 = (F1[0] - 5, F1[1] - 5, F1[0] - 1, F1[1] - 1)
+for (x0, y0, x1, y1) in (F1, F2):
     p.floor("F", x0, y0, x1, y1, ZL)
-    for side in cuts.split():
-        cx, cy = {"up": (x0, y0), "right": (x1 - 1, y0), "left": (x0, y1 - 1), "down": (x1 - 1, y1 - 1)}[side]
-        p.cut(cx, cy, side)
     p.float(x0, y0, x1, y1, 0.75)
-p.floor("R", 41, FY - 2, 42, FY - 1, ZL, "the west fan's rock")
-p.floor("R", 51, FY + 1, 52, FY + 2, ZL, "the east fan's rock")
-p.float(41, FY - 2, 42, FY - 1, 0.75)
-p.float(51, FY + 1, 52, FY + 2, 0.75)
-p.blower(41, FY - 2, "+x", (42, FY - 3, 50, FY + 4), FLOEW, gust=FLOEG, flag=True)
-p.blower(51, FY + 1, "-x", (42, FY - 3, 50, FY + 4), FLOEW, gust=FLOEG, seed=64, flag=True)
-p.flag(48, FY + 3, name="flag 2")
-SPY = FY - 3
-p.spring(44, SPY, SPRING)
+FLAG2 = (BX0 + 3, BY0 + 1)                 # on the beach, east of the gust: a floe fall restarts both hops
+for (x0, y0, x1, y1) in (F1, F2):
+    p.surface("sand", x1 - 2, y1 - 2, x1, y1, SNOW)  # snow on the SE 2 x 2, where a hop lands; the rest is run-up
+FREG = (F2[0], F2[1], BX0 + 3, BY0 + 2)       # the gust reaches the beach's pad
+p.floor("R", BX0, F1[1] + 1, BX0 + 1, F1[1] + 2, ZL, "the east fan's rock")
+p.float(BX0, F1[1] + 1, BX0 + 1, F1[1] + 2, 0.75)
+p.floor("R", F1[0] + 1, BY0, F1[0] + 2, BY0 + 1, ZL, "the south fan's rock")
+p.float(F1[0] + 1, BY0, F1[0] + 2, BY0 + 1, 0.75)
+p.blower(BX0, F1[1] + 1, "-x", FREG, FLOEW, gust=FLOEG, flag=True)
+p.blower(F1[0] + 1, BY0, "-y", FREG, FLOEW, gust=FLOEG, flag=True)
+p.flag(*FLAG2, name="flag 2")
+SPX, SPY = F2[0], F2[1]                   # the spring: the second floe's NW corner
+p.spring(SPX, SPY, SPRING)
 
-# 8. THE LIGHTHOUSE: a rock in two steps, the tower at its back, the cup under it ------------------------------
-LH = 41                               # the rock's west column; it is 6 wide
-AY = SPY - 4                          # the apron's first row
-p.floor("R", LH, AY, LH + 6, AY + 3, ZA, "the APRON: the spring's landing")
-p.float(LH, AY, LH + 6, AY + 3, 2)
-p.surface("sand", LH, AY, LH + 3, AY + 3, SNOW)
-guard(LH + 5, AY, LH + 6, AY + 3, sides=["+x"], keep=True)
-guard(LH + 3, AY + 2, LH + 6, AY + 3, sides=["+y"], keep=True)
-guard(LH, AY, LH + 1, AY + 3, sides=["-x"])
-p.ramp("R", "y", LH + 3, AY - 2, LH + 6, AY, ZT, ZA, "the rock's ramp, 3 wide")
-p.float(LH + 3, AY - 2, LH + 6, AY, 3)
-guard(LH + 5, AY - 2, LH + 6, AY, sides=["+x"])
-TY0 = AY - 6                          # the terrace's first row
-p.floor("R", LH, TY0, LH + 6, AY - 2, ZT, "the TERRACE")
-p.float(LH, TY0, LH + 6, AY - 2, 3)
-guard(LH, TY0, LH + 1, AY - 2, sides=["-x"])
-guard(LH + 5, TY0, LH + 6, AY - 2, sides=["+x"])
-guard(LH, TY0, LH + 2, TY0 + 1, sides=["-y"])
+# 8. THE LIGHTHOUSE: the apron the spring throws you onto, a ramp, the terrace, the tower, the cup --------------
+AX1, AY1 = SPX - 1, SPY - 1               # the apron's SE corner (exclusive): one tile of water from the spring
+AX0, AY0 = AX1 - 5, AY1 - 5
+p.floor("R", AX0, AY0, AX1, AY1, ZA, "the APRON: the spring's landing")
+p.float(AX0, AY0, AX1, AY1, 2)
+p.surface("sand", AX1 - 3, AY1 - 3, AX1, AY1, SNOW)  # deep snow where the spring puts you down
+guard(AX1 - 1, AY0, AX1, AY1 - 3, sides=["+x"], keep=True)   # the SE 3 x 3 is open: the spring comes in over it
+guard(AX0, AY1 - 1, AX1 - 3, AY1, sides=["+y"], keep=True)
+p.ramp("R", "y", AX0 + 1, AY0 - 2, AX0 + 4, AY0, ZT, ZA, "the rock's ramp, 3 wide")
+p.float(AX0 + 1, AY0 - 2, AX0 + 4, AY0, 3)
+TY0 = AY0 - 6                             # the terrace's first row
+p.floor("R", AX0 - 1, TY0, AX1, AY0 - 2, ZT, "the TERRACE")
+p.float(AX0 - 1, TY0, AX1, AY0 - 2, 3)
 ZTOP = ZT + 4
+LH = AX0 - 1
 p.floor("H", LH + 2, TY0 - 2, LH + 5, TY0 + 1, ZT + 1.5, "the LIGHTHOUSE's plinth")
 p.float(LH + 2, TY0 - 2, LH + 5, TY0 + 1, 4.5)
 guard(LH + 2, TY0 - 2, LH + 5, TY0 + 1, sides=["-y", "+x"], keep=True)
 p.floor("H", LH + 3, TY0 - 1, LH + 4, TY0, ZTOP, "the TOWER; its top is a floor for the lamp (the last clock)")
 p.float(LH + 3, TY0 - 1, LH + 4, TY0, ZTOP - ZL)
 p.wall(LH, TY0 - 2, LH + 2, TY0 - 1, ZT + 2.5, col=RED, note="the keeper's cottage", thick=4)
-CUP = (LH + 4, TY0 + 2)                # at the ramp's head
+CUP = (AX0 + 2, AY0 - 3)                  # at the ramp's head
 p.cup(*CUP)
 
 p.clock(6, 10, ZJ, "jetty")
 p.clock(LX0 - 1, LY0, ZL, "lake")
-p.clock(51, RY + 3, ZL, "beach")
+p.clock(BX0 + 3, BY0 + 4, ZL, "beach")
 p.clock(LH + 3, TY0 - 1, ZTOP, "the lighthouse's lamp")
 
 
@@ -363,12 +340,13 @@ def noocclude(p):
 
 noocclude(p)
 
-p.route = [(7.5, 9.5), (8.5, 10.5), (9, 10.5), (11.5, 10.5), (12.5, 10.5), (14.5, 10.5), (20.5, 10.5), (26.5, 10.5),
-           (MX0 + 1.5, 10.5), (35.5, 11.5), (35.5, 14), (35.5, 17.5), (30.5, 18.5), (30.5, 20.5), (33.5, 22.5), (35.5, 24), (35.5, LY1 + .5), (35.5, LY1 + 2.5), (35.5, TY + 1.5), (35.5, TY + 3.5),
-           (35.5, RY - .5), (35.5, RY + 1.5), (36.5, RY + 2.5), (38.5, RY + 2), (46.5, RY + 2), (49.5, RY + 2),
-           (48.5, RY - .5), (48.5, FY + 2.5), (49.5, FY + .5), (43.5, FY + .5), (44.5, SPY + 1.5),
-           (44.5, SPY + .5), (44.5, AY + 1.5), (LH + 4.5, AY + 1), (LH + 4.5, AY - 1),
-           (LH + 4.5, TY0 + 3.5), (CUP[0] + .5, CUP[1] + .5)]
+p.route = [(7.5, 9.5), (8.5, 10.5), (9, 10.5), (11.5, 10.5), (12.5, 10.5), (13.5, 10.5),
+           (SX0 + SN - .5, SY0 + SN - 3.5 + 3), (MX0 + 1, MY0 + 1), (RX + 1.5, MY0 + MN_ - .5),
+           (RX + 1.5, LY0 + .5), (LX0 + 1, LY0 + 1), (LX0 + 1, LY1 - .5), (LX1 - 1, LY1 - .5), (LX1 + .5, EY + .5),
+           (LX1 + 2.5, EY + .5), (TX + 2.5, EY + .5), (RX0 + 1.5, EY + .5), (STX0 + .5, EY + 1), (BX0 + .5, EY + 1),
+           (BX0 + 1.5, BY0 + 1.5), (BX0 + .5, BY0 + .5), (F1[2] - .5, F1[3] - .5), (F1[0] + .5, F1[1] + .5),
+           (F2[2] - .5, F2[3] - .5), (SPX + .5, SPY + .5), (AX1 - 1.5, AY1 - 1.5), (AX0 + 2.5, AY0 + .5),
+           (CUP[0] + .5, CUP[1] + .5)]
 
 if __name__ == "__main__":
     p.head = HEAD
