@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "257e5a00337c44895745c977c4ff39f67694413aef2c64e497230c8edbcf8dd0",
+  "fingerprint": "f88cb048cb11cdb37876f74621d7e1516561f3daca5ea572c96f427c65a70084",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 8
  },
  "PKG_FMT": {
-  "fingerprint": "74b795cb3268de05767d20bab5e61cd12ed8d9ad68c8e69d5942228bfe34b7de",
+  "fingerprint": "f8fa91ad891c66c4504507405c7fce79506e16bdf2969af03bc3cc9763bfd0e3",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2728,6 +2728,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "DRVM_CEIL_NET/_NET_PCI 34/39 -> 40: ETHER.DRV carries the RTL8139 as a backend (SPEC.md 72.25); a constant re-derived, nothing built before stops running",
+   "to": 14
+  },
+  {
+   "fingerprint": "f8fa91ad891c66c4504507405c7fce79506e16bdf2969af03bc3cc9763bfd0e3",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "DRVM_CEIL_NET and DRVM_CEIL_NET_PCI 40 -> 41 KB: ETHER.DRV's image grew past a 512-byte step for NE2000 word mode (SPEC.md 72.2.2). A ceiling raised by one KB; a package built against 40 still runs, so no PKG_FMT bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "f88cb048cb11cdb37876f74621d7e1516561f3daca5ea572c96f427c65a70084",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "DRVM_CEIL_NET and DRVM_CEIL_NET_PCI 40 -> 41 KB: ETHER.DRV's image grew past a 512-byte step for NE2000 word mode (SPEC.md 72.2.2). A ceiling raised by one KB; a package built against 40 still runs, so no PKG_FMT bump",
    "to": 14
   }
  ]
