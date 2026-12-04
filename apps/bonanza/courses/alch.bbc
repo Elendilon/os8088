@@ -103,14 +103,14 @@ prop popspikes 33 40 period 128 on 64 seed 32
 prop popspikes 33 41 period 128 on 64 seed 33
 prop popspikes 34 40 period 128 on 64 seed 64
 prop popspikes 34 41 period 128 on 64 seed 65
-prop turntable 38 42 size 2 fill ../oo
+prop turntable 38 42 size 2 fill ../oo turn ccw
 prop gate 39 45 channel ring along y
 surface sand rect 43 31 45 32
 checkpoint 29 19   # flag 2: the lens's mouth
 prop membrane 25 18 28 20
 prop blower 24 20 face up region 23 18 24 19 strength 16 top 5 lift flag
 prop key 21 14 channel ring
-chute 2 round depth 8 way 20 21 10 way 20 31 6 way 27 31 6
+chute 2 round depth 8 way 20 21 10 way 20 31 6 way 26 31 6
 # the cells no ball is in (ALCH.md section 10): the void no fall reaches
 noocclude rect 17 10 25 12
 noocclude rect 17 12 19 13
@@ -168,7 +168,7 @@ goal  rect 43 32 45 34  flat 3.5 exit 1 hidden
 start 34 29
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 29 32   # circle
+clock 28 29   # circle
 clock 19 16   # gallery
 floor tile 46 27  flat 3.5   # the cellar clock's tile
 clock 46 27   # cellar
