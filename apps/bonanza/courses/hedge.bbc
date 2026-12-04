@@ -9,9 +9,9 @@
 course HEDGE "Hedgehop Gardens"
 guide                     # a REAL course: held to the course guide's checkable rules
 width 120
-origin 672
+origin 688
 ball rubber
-uses archway gate life pickups spike turntable water
+uses gate life pickups spike turntable water
 palette 0 ground 1
 medals 32 58
 music hedgehop           # its own song (HEDGE.md section 16)
@@ -72,11 +72,17 @@ guard rect  37  34  40  39 side +x +y -y
 guard rect  20  30  22  31 side -y
 floor rect   7  30  20  43  flat 3   # the pond's lawns: the promenade round its far sides
 floor rect  19  36  20  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  18  36  19  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  17  36  18  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  16  36  17  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  15  36  16  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  14  36  15  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  13  36  14  37  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  13  35  14  36  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  13  34  14  35  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  13  33  14  34  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  13  32  14  33  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
+floor rect  13  31  14  32  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 floor rect  13  30  14  31  flat 3   # a stepping stone, flush with the water: a swimmer climbs out onto it
 guard rect  20  30  21  36 side -x
 guard rect  20  37  21  39 side -x
@@ -93,8 +99,10 @@ floor rect   7  19  18  27  flat 3   # the FOUNTAIN LAWN, behind the tall hedge
 floor rect  18  19  19  20  flat 3   # U
 floor rect   7  27  18  28  flat 4.5   # the TALL HEDGE, 1.5 units
 floor rect  19  19  20  28  flat 3   # the ROSE WALK, 1 wide over the void
+wall  rect  18  26  19  27  flat 5   # a rose pillar
+wall  rect  18  23  19  24  flat 5   # a rose pillar
 guard rect  19  24  20  26 side -x +x
-guard rect  19  21  20  23 side -x +x
+guard rect  19  22  20  24 side -x +x
 guard rect  19  19  20  20 side +x -y
 guard rect  17  20  18  27 side +x
 guard rect  18  19  19  20 side -y
@@ -128,7 +136,6 @@ guard rect  19  14  20  17 side +x
 guard rect   7  14  13  15 side -y
 guard rect  14  14  20  15 side -y
 float rect  19  19  20  28 thick 1
-float rect  18  23  19  24 thick 4
 float rect   7  16  20  17 thick 1
 
 prop bumper 37 34
@@ -151,42 +158,33 @@ prop turntable 24 35 size 3 fill ooo/oo./...
 prop hourglass 26 33
 prop hourglass 22 39
 water rect 12 30 13 38 top 3 bed 1
-water rect 13 31 15 32 top 3 bed 1
-water rect 13 33 15 34 top 3 bed 1
-water rect 13 35 20 36 top 3 bed 1
 water rect 13 37 20 38 top 3 bed 1
-water rect 14 30 15 31 top 3 bed 1
-water rect 14 32 15 33 top 3 bed 1
-water rect 14 34 15 35 top 3 bed 1
-water rect 14 36 15 37 top 3 bed 1
-water rect 16 36 17 37 top 3 bed 1
-water rect 18 36 19 37 top 3 bed 1
+water rect 14 30 15 36 top 3 bed 1
+water rect 15 35 20 36 top 3 bed 1
 prop life 8 41 once
 prop bumper 10 33
 prop bumper 10 37
 prop bumper 16 39
 surface ice rect 7 27 18 28
-prop jump 13 28 for 3 respawn
+prop jump 15 28 for 3 respawn
 prop key 13 24 channel ring
-prop bumper 12 24
-prop bumper 14 24
-surface sand rect 12 26 15 27
-archway tile 19 23 along y
+surface sand rect 12 25 15 27
 prop popspikes 19 24 period 128 on 64 seed 0
-prop popspikes 19 21 period 128 on 64 seed 0
+prop popspikes 19 22 period 128 on 64 seed 0
+surface sand rect 14 14 17 17
 prop gate 13 13 channel ring along y
 cup 13 9
 
 start 38 36
 checkpoint 28 36 ball rubber   # flag 0
 checkpoint 19 27 ball rubber   # flag 1
-checkpoint 13 25 ball rubber   # flag 2
+checkpoint 16 21 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 39 34   # gate
 floor tile 24 43  flat 3   # the knot clock's tile
 clock 24 43   # knot
-clock 8 31   # pond
+clock 11 30   # pond
 clock 18 15   # lawn
 
 # the autopilot's route
@@ -213,13 +211,12 @@ way 13 33
 way 13 31
 way 13 29
 way 19 29
-way 19 19
+way 19 20
 way 18 19
-way 15 20
-way 15 25
-way 13 25
-way 13 23
-way 11 23
+way 16 21
+way 15 24
+way 13 24
+way 11 24
 way 11 20
 way 7 19
 way 7 16
@@ -232,21 +229,26 @@ way 13 9
 # the GOLD way: a branch (the tool's alone)
 way 38 36 branch GOLD
 way 36 36 branch GOLD
-way 33 36 branch GOLD
-way 32 36 branch GOLD
-way 30 36 branch GOLD
+way 36 38 branch GOLD
+way 30 38 branch GOLD
+way 30 39 branch GOLD
+way 28 39 branch GOLD
 way 28 36 branch GOLD
 way 26 36 branch GOLD
 way 24 36 branch GOLD
 way 22 36 branch GOLD
+way 22 38 branch GOLD
+way 20 38 branch GOLD
 way 20 36 branch GOLD
 way 13 36 branch GOLD
 way 13 31 branch GOLD
 way 13 29 branch GOLD
+way 16 29 branch GOLD
+way 15 28 branch GOLD
+way 13 26 branch GOLD
 way 13 24 branch GOLD
-way 13 23 branch GOLD
-way 15 23 branch GOLD
-way 15 19 branch GOLD
+way 15 24 branch GOLD
+way 15 20 branch GOLD
 way 15 15 branch GOLD
 way 13 15 branch GOLD
 way 13 11 branch GOLD
