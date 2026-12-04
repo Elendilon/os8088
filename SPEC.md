@@ -288399,6 +288399,103 @@ and the title compile to the same bytes under the tool before and after
 (MEASURED: every file `bbcourse.py -o` writes, and `make BUILD=<dir>
 bonanzadisk`'s package and four images).
 
+**The prototype courses' frames** (2026-12-04, the clock integration pass).
+Eight of the fourteen prototype courses (`docs/plans/bonanza-courses/protos/`;
+none shipped, the `BZPROTO` knob's test pathway plays them) each drew a clock
+study in their art step (`<tag>/CLOCKS.md`, the frames in
+`<tag>/clocks/frames.py`), and the pick was lifted into the tool as the
+study's "Tool support" says: the same drawing (MEASURED: every pixel and
+geometry top equal to the study's, 2 and 3 digits at several heights), each
+object one function registered by `_clock_frames(prefix, draw, poses)`, and
+`_clock_label` the white digits' label with a dark edge that `rose` and
+`gumb` share. Each is drawn in its course's inks by index, round the same
+digits' blocks; none declares an anchor; thin parts are paint. The figures
+are MEASURED on the course with its song and art, `BB_CACHE=0`, against the
+course's stock frame: the BINDING form (141.30.4.1: the 8-byte identity form
+plus the song's stored bytes, of 65,024), masks and LZ4.
+- **GLACIER REGATTA's `sail` and `light`** (`_clock_sail`, `_clock_light`;
+  `regat/CLOCKS.md`; palette 1 under `ground 1`): an ICE YACHT on its runner
+  plank, its white mainsail carrying the digits (no window), the wind filling
+  it down the course - **`sail0`** (the jetty) slack and moored, its pennant
+  limp; **`sail1`** (the lake) drawing; **`sail2`** (the beach) full, wind
+  marks past the leech - and at the finish **`light3`**, the LIGHTHOUSE'S
+  LAMP on the tower's top, a gallery round its foot, its lit glass the
+  digits' field, long beams. The hull, mast, boom, pennant, gallery and
+  beams are paint. (The code draws the study's other variants too, a
+  weather vane and a harbour lantern coming on; they are not registered.)
+  REGAT: binding 64,076 -> **64,372** (652 under), masks 127 -> 129, LZ4
+  15,908 -> 16,251; visibility unchanged (0 hidden stretches).
+- **BROADSIDE BAY's `keg`** (`_clock_keg`; `bay/CLOCKS.md`; palette 2 under
+  `ground 1`, so the tool's magenta is that course's red): a POWDER KEG on
+  its tile, the digits on its white top hoop (no window), iron hoops, dotted
+  stave seams, a lit lid and a bung; a FUSE from the bung burns down the
+  course - **`keg0`** (the minnow) a long fuse curling up, a first spark;
+  **`keg1`** (the galleon) half of it, a bigger spark; **`keg2`** (the cove)
+  a stub, the spark flaring; **`keg3`** (the wreck) sunk, no fuse, weed on
+  its staves, bubbles rising. The barrel is the face; the fuse, the spark
+  and the bubbles are paint. BAY: binding 65,073 (49 OVER: two parts with
+  the stock frame) -> **64,969** (55 under), masks 228 -> 225, LZ4 17,758
+  -> 18,020.
+- **THE BIG TOP's `drum`** (`_clock_drum`; `btop/CLOCKS.md`; palette 2
+  under `ground 1`): a circus BASS DRUM lying across on a splayed stand, its
+  red shell laced with the white zig-zag of its cords, the digits on the
+  white band between them (no window), its near head lit. The drumroll
+  builds down the programme: **`drum0`** (the cannon) the mallet resting
+  across its top; **`drum1`** (the top stage) raised; **`drum2`** (the high
+  platform) striking, beat marks; **`drum3`** (the ring) a cymbal on top and
+  a burst of stars. The shell is the face; the stand, the mallet, the beat
+  marks, the cymbal and the stars are paint. BTOP (it carried LITTLE HOP's
+  `ball` until now): binding 63,972 with the crystal -> **63,964** (1,060
+  under), masks 230 (`ball`) -> 224, LZ4 18,232 (`ball`) -> 18,358.
+- **HEDGEHOP GARDENS' `rose`** (`_clock_rose`; `hedge/CLOCKS.md`; palette 0
+  under `ground 1`, so the tool's black is that course's dark blue on the
+  CGA, its cyan green, its magenta red and its white yellow): a STANDARD
+  ROSE in the crystal's own silhouette - a clipped round head on a stem in a
+  terracotta pot - the digits on a yellow label across the head (no window).
+  The roses fall down the course: **`rose0`** (the gate) six round the
+  label; **`rose1`** (the knot) four; **`rose2`** (the pond) two; **`rose3`**
+  (the lawn) none. The fallen petals are paint on the tile. HEDGE: binding
+  64,520 -> **64,472** (552 under), masks 168 -> 167, LZ4 +119.
+- **SUGAR RUSH's `gumb`** (`_clock_gumb`; `candy/CLOCKS.md`; palette 1 under
+  `ground 1`): a GUMBALL MACHINE - a cyan glass globe of gumballs over a
+  pink body, the digits on the body's white price plate (no window), a
+  chute under it, a pink leg and a foot on the tile. The gumballs run out:
+  **`gumb0`** (the machine) the globe full; **`gumb1`** (the forest) half
+  full, one out on the tile; **`gumb2`** (the cake) a last few, three out.
+  The gumballs on the tile are paint. CANDY: binding 61,918 -> **62,262**
+  (2,762 under), masks 126 -> 128, LZ4 +475.
+- **ROUNDHOUSE JUNCTION's `tank`** (`_clock_tank`; `rail/CLOCKS.md`;
+  palette 2 under `ground 1`): a railway WATER TOWER - a riveted tank on a
+  brick pier, a conical roof and a ball finial - the digits on a white band
+  (no window), and over them a gauge glass whose water falls down the
+  course: **`tank0`** (the station) full, a fresh drip under the crane's
+  nozzle; **`tank1`** (the signal box) three fifths; **`tank2`** (the pier)
+  and **`tank3`** (the summit) a quarter. The water crane's hose and the
+  pier's stays are paint. RAIL: binding 61,620 -> **61,820** (3,204 under),
+  masks 187 -> 179, LZ4 +339.
+- **HOLLOW MANOR's `tallow`** (`_clock_tallow`; `manor/CLOCKS.md`; palette
+  1's inks, the course `palette 1 dim`): a TALLOW CANDLE, a pillar of grey
+  wax in an iron chamberstick, the digits on the wax (no window), a cyan
+  pool of melt on its top, drips down from its rim, a flame on a black wick.
+  It burns down: **`tallow0`** (the graveyard) 13 px of wax over the
+  digits; **`tallow1`** (the stair's head) 7 px; **`tallow2`** (the study) a
+  2 px stub, its flame guttering, a wisp of smoke, more wax spilt. The dish,
+  its ring handle, the spilt wax and the smoke are paint. MANOR: binding
+  51,638 -> **51,598** (13,426 under), masks 132 -> 135, LZ4 +110.
+- **PINBALL PALACE's `reel`** (`_clock_reel`; `pin/CLOCKS.md`; palette 1's
+  inks): a SCORE-REEL BACKBOX on a leg - a magenta cabinet with a chrome
+  (white) bezel round a BLACK reel window, so the course asks `ink white`
+  (141.18.5.6) - and over the window the BALL-IN-PLAY lamps. What runs out
+  is the balls: **`reel0`** (the start) three lamps lit; **`reel1`** (the
+  ramp) two; **`reel2`** (the gallery) one, last ball, and a lit bar under
+  the window. The leg and its foot plate are paint. PIN: binding 61,964 ->
+  **61,604** (3,420 under), masks 226 -> 213, LZ4 -3.
+
+None of these eight courses is in `BZ_COURSES`, so the shipped game does
+not move: every file `bbcourse.py -o` writes for the default list, the
+pathway and the title (35 files) is byte-identical under the tool before
+and after (MEASURED, `cmp`; the `.bz-crs` stamp, a hash of the tool, apart).
+
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo
 re-authored).

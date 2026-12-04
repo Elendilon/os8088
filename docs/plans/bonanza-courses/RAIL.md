@@ -215,6 +215,15 @@ about 38 s. If the song is redone, its galop already fits.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `tank0` - `tank3`; rail/CLOCKS.md).
+MEASURED with it, `BB_CACHE=0`: ONE part, **55,141** bytes in RAM (RECB 4, the song in); the **8-byte form
+59,599 + the song's 2,221 stored = 61,820, 3,204 under 65,024** (the binding figure; 61,620 with the stock
+crystal); 961 blocks, **179** masks, 1,793 records; LZ4 **18,191** with the song (634 under 18,825); `--strict`
+rc 0, no warning; the route demo 2,150 steps (39.36 s), COMPLETE; the coast run (`measure.py --coast`) 2,177
+steps (39.6 s), exit 1; `--guide` over both logs: G1 39.1 / 39.6 s, G3 3 / 2 flights 0 panned, G9, G10, G11 no
+clock touched, G12 11.3 / 14.7 s CGA and 10.5 / 13.9 s Hercules. Visibility: 0 of 6 marks below, 0 hidden
+stretches over 0.5 s on the route, the route demo and the coast run.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR rail.bbc`, alone) | passes, and under `--strict` (identical part and demos); no warning, nothing `accept`ed |

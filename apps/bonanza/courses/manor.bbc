@@ -125,10 +125,10 @@ checkpoint 8 23 ball glass   # flag 3: the ridge's foot, where the ghost lands
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 28 27  flat 4   # the graveyard: the start, the hall and the crypt clock's tile
-clock 28 27   # graveyard: the start, the hall and the crypt
+clock 28 27 frame tallow0   # graveyard: the start, the hall and the crypt
 floor tile 9 33  flat 9   # the the study, on a tile of its own in front of the bookcase clock's tile
-clock 9 33   # the study, on a tile of its own in front of the bookcase
-clock 13 14   # the stair's head, the gallery and the belfry
+clock 9 33 frame tallow2   # the study, on a tile of its own in front of the bookcase
+clock 13 14 frame tallow1   # the stair's head, the gallery and the belfry
 
 # the autopilot's route
 way 31 24

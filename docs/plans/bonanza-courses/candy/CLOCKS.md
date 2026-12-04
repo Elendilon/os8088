@@ -1,5 +1,14 @@
 # SUGAR RUSH's clocks (CANDY): the study and the pick
 
+**INSTALLED (2026-12-04, the clock integration pass).** `gumb0` - `gumb2` are in `tools/bbcourse.py`
+(`_clock_gumb`, its price plate through the shared `_clock_label`; SPEC.md 141.18.5.2), drawing exactly what
+[clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `candy.bbc` names them
+(`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 58,763 bytes in RAM with
+the song; the 8-byte form 60,491 + the song's 1,771 stored = **62,262, 2,762 under 65,024** (the stock crystal's
+61,918); 876 blocks, 128 masks, 959 records, LZ4 16,395 with the song (+475 on the crystal's); `--strict` clean;
+`--guide` with the route demo and the lace's run passes on both cards; visibility 0 hidden stretches on every
+run. The paragraphs below were written before the install.
+
 *2026-12-04, the art step. The method is [../clockkit.py](../clockkit.py)'s: [clocks/frames.py](clocks/frames.py)
 holds the concepts, drawn with the tool's own `_ClockArt` around `clock_face_geom`'s digit blocks.
 [clocks/sheet.py](clocks/sheet.py) compiles the course with each concept on its three clocks, prices it, and

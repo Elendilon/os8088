@@ -185,11 +185,11 @@ checkpoint 19 27 ball rubber   # flag 1
 checkpoint 16 21 ball rubber   # flag 2
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 39 34   # gate
-floor tile 24 43  flat 3   # the knot clock's tile
-clock 24 43   # knot
-clock 11 30   # pond
-clock 18 15   # lawn
+clock 39 34 frame rose0   # gate: six roses
+floor tile 24 43  flat 3   # the knot: four roses clock's tile
+clock 24 43 frame rose1   # knot: four roses
+clock 11 30 frame rose2   # pond: two roses
+clock 18 15 frame rose3   # lawn: bare, the petals down
 
 # the autopilot's route
 way 38 36

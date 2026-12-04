@@ -250,6 +250,15 @@ course. The GOLD line is the same exit.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `rose0` - `rose3`; hedge/CLOCKS.md).
+MEASURED with it, `BB_CACHE=0`: ONE part, **55,985** bytes in RAM (RECB 4, the song in); the **8-byte form
+63,343 + the song's 1,129 stored = 64,472, 552 under 65,024** (the binding figure; 64,520 with the stock
+crystal); 771 blocks, **167** masks, 2,226 records; LZ4 **15,858** with the song; `--strict` rc 0, no warning;
+the route demo 2,688 steps (49.21 s), COMPLETE; the GOLD run (`measure.py --gold`) 2,139 steps (38.9 s);
+`--guide` over both logs: G1 48.9 / 38.9 s, G3 5 flights 0 panned, G9, G10, G11 no clock touched, G12 14.2 /
+11.1 s CGA and 10.3 / 10.3 s Hercules. Visibility: 0 of 2 marks below, 0 hidden stretches over 0.5 s on the
+route, the route demo and the GOLD run.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict --jobs 2 -o DIR hedge.bbc`, about 2.5 min) | rc 0, no warning, nothing `accept`ed |

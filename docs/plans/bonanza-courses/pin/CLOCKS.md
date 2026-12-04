@@ -1,5 +1,14 @@
 # PINBALL PALACE: the clocks (2026-12-04; the study's pick is NOT in the tool yet)
 
+**INSTALLED (2026-12-04, the clock integration pass).** `reel0` - `reel2` are in `tools/bbcourse.py`
+(`_clock_reel`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+and top compared), and `pin.bbc` names them with `ink white` (`sketch.py --bbc --force`). MEASURED on the course
+as written (`BB_CACHE=0`): ONE part, 54,354 bytes in RAM with the song; the 8-byte form 59,610 + the song's 1,994
+stored = **61,604, 3,420 under 65,024** (the stock crystal's 61,964); 782 blocks, **213** masks (226 with the
+crystal), 1,942 records, LZ4 18,758 with the song (17,735 without; the crystal's 17,738); `--strict` clean;
+`--guide` with the route demo and the BONUS run passes on both cards; visibility 0 hidden stretches on every
+run. The paragraphs below were written before the install.
+
 *What [PIN.md](../PIN.md) section 9 asked for (item 7: "a score-reel digit art, white on black, for the three
 clocks"), studied the way KEEP's, KITE's and LODE's clocks were ([../clockkit.py](../clockkit.py) over
 [clocks/frames.py](clocks/frames.py); the brief is the course guide's G23). Every picture here is the tool's own

@@ -1106,7 +1106,16 @@ CLOCK_PH = 255                # a clock's POST's height (141.18.5.3): its circle
 CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "ball", "shroom", "frogl", "frogr",
                 "frogb", "orbr", "orbh", "orbs", "orbg", "vases", "vasem", "vaset", "vasef",
                 "kite1", "kite2", "kite3", "kite4", "sock1", "sock2", "sock3", "sock4", "cart0", "cart1", "cart2", "cart3",
-                "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3", "chest")
+                "hourp", "hourk", "hourc", "bcn0", "bcn1", "bcn2", "bcn3", "chest",
+                # the prototype courses' (not shipped; SPEC.md 141.18.5.2's last list)
+                "sail0", "sail1", "sail2", "light3",
+                "keg0", "keg1", "keg2", "keg3",
+                "drum0", "drum1", "drum2", "drum3",
+                "rose0", "rose1", "rose2", "rose3",
+                "gumb0", "gumb1", "gumb2",
+                "tank0", "tank1", "tank2", "tank3",
+                "tallow0", "tallow1", "tallow2",
+                "reel0", "reel1", "reel2")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13107,6 +13116,705 @@ def _clock_chest(p, x0, y0, tops):
 
 
 _CLOCK_DRAW["chest"] = _clock_chest
+
+
+# ---- THE PROTOTYPE COURSES' frames (2026-12-04; SPEC.md 141.18.5.2) ---------------------------------------------
+# Eight of the fourteen prototype courses (docs/plans/bonanza-courses/protos/; none shipped: the BZPROTO knob's
+# test pathway plays them).  Each course's art stage drew a clock study in docs/plans/bonanza-courses/<tag>/
+# clocks/frames.py, priced and checked there, and its CLOCKS.md's "Tool support" says how its pick is lifted here:
+# the `B.` prefix the scratch took for this module dropped, its constants given the frame's prefix for the flat
+# namespace.  Each draws in its course's inks BY INDEX (the tool's BLK is the course's ground on the CGA), round
+# clock_face_geom's digits' blocks; none declares an anchor (CLOCK_DIGITS).  Thin parts are paint ("shadow").
+
+
+def _clock_frames(prefix, draw, poses):
+    """register DRAW(p, x0, y0, tops, pos) as the frame PREFIX + pos for each of POSES (their names are in
+    CLOCK_STYLES)"""
+    for k in poses:
+        _CLOCK_DRAW["%s%d" % (prefix, k)] = (lambda q: lambda p, x0, y0, tops: draw(p, x0, y0, tops, q))(k)
+
+
+def _clock_label(a, x, y):
+    """the digits' WHITE label with a dark edge round its window (no window of the crystal's): its ink, or None
+    off it (HEDGE's `rose` and CANDY's `gumb`)"""
+    wx0, wx1, wy0, wy1 = a.win
+    if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+        return WHT
+    if (x in (wx0 - 1, wx1 + 1) and wy0 <= y <= wy1) or (y in (wy0 - 1, wy1 + 1) and wx0 <= x <= wx1):
+        return BLK
+    return None
+
+
+# GLACIER REGATTA's `sail` and `light` (regat/CLOCKS.md; palette 1 under `ground 1`: the tool's BLK is the lake's
+# dark blue on the CGA).  The yachts race to the lighthouse: an ICE YACHT on its runner plank, its white mainsail
+# carrying the digits (no window), the WIND filling it down the course; the finish is the LIGHTHOUSE'S LAMP.
+#   sail0 (the jetty)   SLACK: moored, the sail hanging straight, folds in it, the masthead pennant limp
+#   sail1 (the lake)    DRAWING: the leech bellies, the pennant half out
+#   sail2 (the beach)   FULL: a deep belly, the pennant streaming, wind marks past the leech
+#   light3 (the lamp)   the lamp room on the tower's top: a gallery, the lit glass carrying the digits, long beams
+# (`_clock_sail`'s pos 3, the yacht as a weather vane, and `_clock_light`'s 0 - 2, a harbour lantern coming on,
+# are the study's other variants: drawn by the code, not registered)
+_SAIL_FILL = {0: 0.0, 1: 2.5, 2: 4.5, 3: 4.5}          # the leech's belly, px past the straight line
+_SAIL_PENNANT = {0: "limp", 1: "half", 2: "out", 3: "out"}
+
+
+def _clock_sail(p, x0, y0, tops, pos):
+    """`sail0` .. `sail2` (above): the hull, the mast and boom, the sail round the digits, its pennant"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy = a.cx, a.cy
+    wx0, wx1, wy0, wy1 = a.win
+    mx = wx0 - 3                                    # the mast's left column (2 px: dark, white)
+    top = wy0 - 16                                  # the masthead
+    foot = wy1 + 3                                  # the boom's line
+    luff, clew = mx + 2, wx1 + 9
+    if pos != 3:                                    # the YACHT's HULL on the tile (paint), forward from the mast's
+        for x in range(mx - 4, mx + 13):            # foot toward the screen's lower right: a white deck, a magenta
+            y = cy - 2 + (x - mx) // 2              # side, a dark keel line; only on the tile's top
+            for dy, ink in ((0, WHT), (1, MAG if x < mx + 11 else BLK), (2, BLK)):
+                if _clock_ontop(a, x, y + dy):
+                    a.put(x, y + dy, ink, "shadow")
+    else:                                           # the VANE's spindle on the tower top
+        for (x, y) in _ellipse(mx + 1.0, cy - 2.0, 3.2, 2.2, mx - 3, mx + 5, cy - 5, cy + 1):
+            a.put(x, y, BLK if y >= cy - 1 or x in (mx - 2, mx + 4) else (WHT if x < mx + 1 else MAG))
+    for y in range(top - 1, cy - 2 if pos != 3 else cy - 4):         # the MAST (paint: 2 px)
+        a.put(mx, y, BLK, "shadow")
+        a.put(mx + 1, y, WHT, "shadow")
+    for x in range(mx, clew + 2):                   # the BOOM along the sail's foot (paint)
+        a.put(x, foot + 1, BLK, "shadow")
+        a.put(x, foot + 2, MAG, "shadow")
+    bel = _SAIL_FILL[pos]
+
+    def edge(y):                                    # the LEECH: from the head to the clew, bellied by the wind
+        t = (y - top) / float(foot - top)
+        return luff + (clew - luff) * t ** 0.8 + bel * math.sin(math.pi * t)
+    cells = {(x, y) for y in range(top, foot + 1) for x in range(luff, int(edge(y)) + 1)}
+    cells |= {(x, y) for x in range(wx0 - 1, wx1 + 2) for y in range(wy0 - 1, wy1 + 2)}
+
+    def ink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return WHT                              # the field
+        if bel > 0 and x >= edge(y) - 2 and (x + y) & 1:
+            return CYN                              # the shade in the belly
+        if pos == 0 and (y - top) % 5 == 4 and x > luff + 1:
+            return CYN                              # a slack sail's folds
+        if top + 5 <= y <= top + 6:
+            return MAG                              # the racing band under the head
+        return WHT
+    a.blob(cells, ink)
+    px, py = mx + 2, top - 1                        # the _SAIL_PENNANT at the masthead
+    if _SAIL_PENNANT[pos] == "limp":
+        for j in range(5):
+            a.put(px, py + 1 + j, MAG)
+            a.put(px + 1, py + 1 + j, BLK)
+    else:
+        L = 6 if _SAIL_PENNANT[pos] == "half" else 9
+        for i in range(L):
+            d = i // 3 if _SAIL_PENNANT[pos] == "half" else 0
+            h = 1 if i < L - 3 else 0
+            for j in range(-h - 1, h):
+                a.put(px + i, py + j + d, MAG)
+            a.put(px + i, py + h + d, BLK)
+    if pos >= 2:                                    # the wind past the leech (paint)
+        for k, (dx, dy) in enumerate(((0, -4), (3, 0), (0, 4))):
+            for i in range(5 - 2 * (k == 1)):
+                a.put(clew + 2 + dx + i, wy0 + dy, WHT, "shadow")
+    return a.done(tops)
+
+
+def _clock_light(p, x0, y0, tops, pos):
+    """`light3` (above): the lamp room's gallery, the glass round the digits, its cap, the long beams"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy = a.cx, a.cy
+    fx, fy = a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    gx0, gx1, gy0, gy1 = wx0 - 2, wx1 + 2, wy0 - 3, wy1 + 3          # the GLASS round the digits
+    lit = pos > 0
+    if pos != 3:
+        a.shadow(4, 8, 2.4)
+        a.column(fx - 2, gy1 + 4, cy - 2)           # the POST
+        foot = _ellipse(fx + 0.0, cy - 1.0, 5.0, 2.2, fx - 6, fx + 6, cy - 4, cy + 2)
+        a.blob(foot, lambda x, y: WHT if x < fx - 1 else MAG)
+    else:                                           # the LAMP ROOM on the tower's top: a gallery, its wall
+        # (PAINT, both: no ball is ever behind the tower's top, so they need no occluder mask)
+        for x in range(gx0 + 2, gx1 - 1):
+            for y in range(gy1 + 4, cy - 2):
+                edge = x in (gx0 + 2, gx1 - 2)
+                a.put(x, y, BLK if edge else (WHT if x < gx0 + 5 else (MAG if x < gx1 - 5 or (x + y) & 1 else BLK)),
+                      "shadow")
+        gal = _ellipse(fx + 0.0, cy - 3.0, 14.0, 3.6, fx - 15, fx + 15, cy - 8, cy + 1)
+        for (x, y) in gal:
+            edge = any((x + dx, y + dy) not in gal for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            a.put(x, y, BLK if edge else (WHT if (x - fx) % 3 == 0 else MAG), "shadow")
+    base = {(x, y) for x in range(gx0 + 1, gx1) for y in range(gy1 + 1, gy1 + 4)}   # the font under the glass
+    a.blob(base, _lit3(gx0 + 1, gx1 - 1))
+    glass = _ellipse((gx0 + gx1 + 1) / 2.0, (gy0 + gy1 + 1) / 2.0, (gx1 - gx0 + 2) / 2.0, (gy1 - gy0 + 2) / 2.0,
+                       gx0, gx1, gy0, gy1)
+    glass |= {(x, y) for x in range(wx0 - 1, wx1 + 2) for y in range(wy0 - 1, wy1 + 2)}
+
+    def gink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return WHT if lit else CYN
+        if not lit:
+            return CYN if (x < fx + 4) else (CYN if (x + y) & 1 else BLK)
+        return WHT if x < fx + 6 else CYN
+    a.blob(glass, gink)
+    for gxw in (gx0 + 3, gx1 - 3):                  # the GUARD wires down the glass (outside the field)
+        for y in range(gy0, gy1 + 1):
+            if not (wx0 - 1 <= gxw <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1):
+                a.put(gxw, y, BLK)
+    cap = set()                                     # the CHIMNEY CAP: a low cone and a stack
+    for k, y in enumerate(range(gy0 - 5, gy0)):
+        h = 4 + 2 * k
+        cap |= {(x, y) for x in range(fx - h, fx + h)}
+    cap |= {(x, y) for x in range(fx - 2, fx + 2) for y in range(gy0 - 8, gy0 - 5)}
+    a.blob(cap, _lit3(fx - 12, fx + 11))
+    if pos != 3:                                    # the BAIL: a wire hoop over the cap (paint)
+        for (x, y) in _ellipse(fx + 0.0, gy0 - 8.0, 7.0, 5.0, fx - 8, fx + 8, gy0 - 14, gy0 - 8):
+            if not ((x + 0.5 - fx) / 6.0) ** 2 + ((y + 0.5 - gy0 + 8) / 4.0) ** 2 <= 1.0:
+                a.put(x, y, BLK, "shadow")
+    if lit:                                         # the glint
+        a.put(gx0 + 2, gy0 + 2, WHT)
+    if pos >= 2:                                    # RAYS (paint): four short ones, or the lamp's long beams
+        L = 5 if pos == 2 else 14
+        for (dx, dy) in ((-1, -1), (1, -1), (-1, 1), (1, 1)) if pos == 2 else ((-1, 0), (1, 0)):
+            ox = gx1 + 3 if dx > 0 else gx0 - 3
+            oy = (gy0 + 1 if dy < 0 else gy1 - 1) if pos == 2 else fy
+            for i in range(L):
+                if pos == 2:
+                    a.put(ox + dx * i, oy + dy * (i // 2), WHT, "shadow")
+                else:
+                    for j in range(-1 - i // 5, 2 + i // 5):
+                        if (i + j) & 1 or abs(j) <= 0:
+                            a.put(ox + dx * i, oy + j, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("sail", _clock_sail, (0, 1, 2))
+_clock_frames("light", _clock_light, (3,))
+
+
+# BROADSIDE BAY's `keg` (bay/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the night sea's dark blue on
+# the CGA, MAG light red).  A POWDER KEG on its tile, the digits on its white top hoop (no window); a FUSE from its
+# bung BURNS DOWN the course - the broadside the course is named for:
+#   keg0 (the minnow)    a LONG fuse curling up, a first spark at its tip
+#   keg1 (the galleon)   half the fuse left, the spark bigger
+#   keg2 (the cove)      a STUB, the spark flaring: the X is the last chance
+#   keg3 (the wreck)     the keg went down with the ship: no fuse, weed on its staves, BUBBLES rising
+# The barrel is the face; the fuse, its spark and the bubbles are paint
+_KEG_FUSE = [(0, 0), (0, -2), (1, -4), (3, -5), (5, -5), (6, -7), (6, -9), (5, -11), (3, -12), (1, -12), (0, -14),
+             (0, -16), (1, -18), (3, -19)]
+_KEG_FUSE_LEN = {0: 14, 1: 8, 2: 3, 3: 0}
+_KEG_SPARK = {0: ("..W..", ".WMW.", "..W.."),
+              1: ("W...W", ".WMW.", "WMWMW", ".WMW.", "W...W"),
+              2: ("..W...W..", "W..WMW..W", ".WMWWWMW.", "..WWKWW..", ".WMWWWMW.", "W..WMW..W", "..W...W..")}
+
+
+def _clock_keg(p, x0, y0, tops, pos):
+    """`keg0` .. `keg3` (above): the keg round the digits' hoop, its lid and bung, the fuse and spark or the bubbles"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5                                   # the keg's axis
+    top, bot = wy0 - 6, cy - 2                      # its lid's rim row and its foot, on the tile
+    hw0 = 4 * a.n + 4.0                             # its half width at the ends; it bulges 2.5 px at the middle
+    _clock_top_shadow(a, 5, 13.0, 4.0)
+
+    def half(y):
+        t = (y + 0.5 - top) / float(bot - top)
+        return hw0 + 2.5 * math.sin(math.pi * min(1.0, max(0.0, t)))
+    body = {(x, y) for y in range(top, bot + 1) for x in range(int(math.floor(kx - half(y) + 0.5)),
+                                                             int(math.floor(kx + half(y) + 0.5)))}
+    band = set(range(wy0 - 1, wy1 + 2))            # the top hoop's band, painted white: the digits' field
+    hoops = {bot - 5, bot - 4}                      # an iron hoop near the foot, and one under the band
+    mid = (wy1 + 2 + bot - 6) // 2
+    hoops |= {mid, mid + 1}
+    weed = {int(kx - 6), int(kx - 1), int(kx + 5)}
+
+    def ink(x, y):
+        u = (x + 0.5 - kx) / half(y)                # -1 .. 1 across the staves
+        if y in band:
+            return WHT
+        if y in hoops:
+            return BLK if (y - min(hoops)) % 2 else (WHT if u < -0.2 else CYN)
+        if pos == 3 and x in weed and (y + x) % 5 != 0 and y < bot - 3:
+            return CYN                              # weed hanging off the wreck's keg
+        if (abs(u + 0.3) < 0.08 or abs(u - 0.3) < 0.08) and (y & 1):
+            return BLK                              # two staves' seams, a dotted line each
+        if u < -0.78:
+            return WHT                              # the lit side
+        if u > 0.5 and (x + y) & 1:
+            return BLK                              # the shade
+        return MAG
+    a.blob(body, ink)
+    lid = _ellipse(kx, top + 0.5, hw0 - 0.5, 2.6, int(kx - hw0) - 1, int(kx + hw0) + 1, top - 3, top + 2)
+    for (x, y) in lid:                              # the lid: a lit ellipse over the body's top row
+        edge = any((x + dx, y + dy) not in lid for dx, dy in ((1, 0), (-1, 0), (0, -1)))
+        a.put(x, y, BLK if edge else (WHT if x < kx - 3 else CYN))
+    bx, by = int(kx) + 3, top - 2                   # the BUNG, right of the lid's middle
+    a.pattern(("KWK", "KMK"), bx - 1, by - 1)
+    n = _KEG_FUSE_LEN[pos]
+    if n:                                           # the FUSE (paint): a white cord with a dark side
+        pts = [(bx + dx, by - 1 + dy) for dx, dy in _KEG_FUSE[:n]]
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+            m = max(abs(xb - xa), abs(yb - ya), 1)
+            for k in range(m + 1):
+                x, y = int(round(xa + (xb - xa) * k / float(m))), int(round(ya + (yb - ya) * k / float(m)))
+                a.put(x, y, WHT, "shadow")
+                if (x + 1, y) not in a.out:
+                    a.put(x + 1, y, BLK, "shadow")
+        sx, sy = pts[-1]
+        rows = _KEG_SPARK[min(pos, 2)]
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch != ".":
+                    a.put(sx - len(r) // 2 + i, sy - len(rows) // 2 + j - 1,
+                          {"W": WHT, "M": MAG, "K": BLK}[ch], "shadow")
+    else:                                           # the wreck: bubbles rising off it (paint)
+        for (dx, dy, r) in ((-2, -5, 1), (2, -11, 1), (-1, -18, 2), (3, -25, 1)):
+            ox, oy = bx + dx, by + dy
+            for y in range(oy - r - 1, oy + r + 2):
+                for x in range(ox - r - 1, ox + r + 2):
+                    d = math.hypot(x - ox, y - oy)
+                    if d <= r + 0.5:
+                        a.put(x, y, BLK if d < r - 0.4 else WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("keg", _clock_keg, (0, 1, 2, 3))
+
+
+# THE BIG TOP's `drum` (btop/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the tent's dark blue on the
+# CGA, MAG light red).  A circus BASS DRUM lying across on a splayed stand, its red shell laced with the white
+# zig-zag of its cords, the digits on the white band between them (no window).  The DRUMROLL builds down the
+# programme, as a ringmaster's band does before the big trick:
+#   drum0 (the cannon)     the mallet RESTING across the drum's top
+#   drum1 (the top stage)  the mallet RAISED past the far end
+#   drum2 (the platform)   STRIKING the near head, beat marks: the tightrope's roll
+#   drum3 (the ring)       TA-DA: a cymbal on top and a burst of stars
+# The shell and its heads are the face; the stand, the mallet, the beat marks, the cymbal and the stars are paint
+def _clock_drum(p, x0, y0, tops, pos):
+    """`drum0` .. `drum3` (above): the drum round the digits, its stand, the mallet, the beat or the finale"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy = a.cx, a.cy, a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    a.shadow(4, 10, 2.4)
+    X0, X1 = wx0 - 4, wx1 + 4                       # the SHELL, seen from the side: a drum lying across
+    Y0, Y1 = wy0 - 8, wy1 + 8
+    ery = (Y1 - Y0) / 2.0
+    ecy = (Y0 + Y1 + 1) / 2.0
+    body = {(x, y) for x in range(X0, X1 + 1) for y in range(Y0, Y1 + 1)}
+    head = _ellipse(X0 + 0.5, ecy, 4.0, ery + 0.5, X0 - 5, X0 + 5, Y0 - 1, Y1 + 2)   # the near HEAD, lit
+    body |= head
+    body |= _ellipse(X1 + 0.5, ecy, 4.0, ery + 0.5, X1 - 5, X1 + 5, Y0 - 1, Y1 + 2)   # the far end's curve
+
+    def ink(x, y):
+        if (x, y) in head and ((x + 0.5 - X0 - 0.5) / 4.0) ** 2 + ((y + 0.5 - ecy) / (ery + 0.5)) ** 2 <= 1.0:
+            if ((x + 0.5 - X0 - 0.5) / 2.6) ** 2 + ((y + 0.5 - ecy) / (ery - 1.5)) ** 2 <= 1.0:
+                return WHT                          # the skin
+            return MAG                              # its hoop
+        if X1 - 2 <= x:
+            return WHT if y in (Y0 + 1, Y1 - 1) else (MAG if (x + y) & 1 else BLK)   # the far HOOP, in shade
+        if wy0 - 1 <= y <= wy1 + 1 and wx0 - 1 <= x <= wx1 + 1:
+            return WHT                              # the field
+        if y in (Y0 + 1, Y1 - 1, wy0 - 2, wy1 + 2):
+            return WHT                              # the hoops' edges, top and bottom
+        if Y0 + 1 < y < wy0 - 2 or wy1 + 2 < y < Y1 - 1:
+            k = (x - X0) % 8                        # the CORDS: a white zig-zag over the red shell
+            yy = y - (Y0 + 2 if y < wy0 else wy1 + 3)
+            if k == yy or k == 7 - yy:
+                return WHT
+            return MAG if x < X1 - 5 or (x + y) & 1 else BLK
+        return WHT if wy0 - 1 <= y <= wy1 + 1 else MAG
+    a.blob(body, ink)
+    for side in (-1, 1):                            # the STAND: two splayed legs crossed under it (paint)
+        for i in range(cy - 2 - Y1):
+            x = int(fx) + side * (2 + i // 2)
+            y = Y1 + 1 + i
+            a.put(x, y, BLK, "shadow")
+            a.put(x + 1, y, WHT if side < 0 else MAG, "shadow")
+    if pos == 0:                                    # the MALLET at rest, lying across the drum's top
+        stick = [(int(fx) - 8 + i, Y0 - 2) for i in range(14)]
+        knob = (int(fx) + 8, Y0 - 3)
+    elif pos == 1:                                  # RAISED: up past the drum's far end
+        stick = [(X1 + 3 + i // 3, int(ecy) - i) for i in range(13)]
+        knob = (X1 + 3 + 4, int(ecy) - 14)
+    else:                                           # STRIKING the near head
+        stick = [(X0 - 12 + i, Y0 - 8 + i // 2) for i in range(10)]
+        knob = (X0 - 4, Y0 - 3)
+    for (x, y) in stick:
+        a.put(x, y, BLK, "shadow")
+        a.put(x, y + 1, WHT, "shadow")
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            if dx * dx + dy * dy <= 5:
+                a.put(knob[0] + dx, knob[1] + dy, BLK if dx * dx + dy * dy > 2 else WHT, "shadow")
+    if pos == 2:                                    # BEAT marks off the struck head
+        for (dx, dy) in ((-8, 2), (-8, 6), (-7, 10)):
+            for i in range(3):
+                a.put(X0 + dx + i, int(ecy) + dy - 4, WHT, "shadow")
+    if pos == 3:                                    # TA-DA: a cymbal over it, and stars
+        for x in range(int(fx) - 9, int(fx) + 10):
+            for y in range(Y0 - 5, Y0 - 2):
+                if y == Y0 - 5 and abs(x - fx) > 4:
+                    continue
+                a.put(x, y, BLK if y == Y0 - 3 or abs(x - fx) > 8 else (WHT if x < fx else CYN), "shadow")
+        for x in (int(fx),):
+            for y in range(Y0 - 2, Y0):
+                a.put(x, y, BLK, "shadow")
+        for (sx, sy) in ((-17, -6), (16, -10), (19, 0), (-19, 3), (2, -14)):
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                a.put(int(fx) + sx + dx, int(fy) + sy + dy, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("drum", _clock_drum, (0, 1, 2, 3))
+
+
+# HEDGEHOP GARDENS' `rose` (hedge/CLOCKS.md; palette 0 under `ground 1`: the tool's BLK is the void's dark blue on
+# the CGA, CYN light green, MAG light red, WHT yellow).  A STANDARD ROSE in the crystal's own silhouette - a
+# clipped round head on a stem in a terracotta pot - the digits on a yellow label across the head (no window).
+# The roses FALL down the course, the garden's own way of saying time is running out:
+#   rose0 (the gate)     in full bloom: six roses round the label
+#   rose1 (the knot)     four roses, two petals on the tile
+#   rose2 (the pond)     two roses, a scatter of petals round the pot
+#   rose3 (the lawn)     bare, the petals in a ring round the pot
+# The pot, the stem, the head and its roses are the face; the fallen petals are paint
+_ROSE_BLOOMS = [(0, -8), (-11, -4), (11, -4), (-11, 4), (11, 4), (0, 8)]      # (dx, dy) off the face, in pruning order
+_ROSE_N = {0: 6, 1: 4, 2: 2, 3: 0}
+_ROSE_FALLEN = {0: (), 1: ((-8, 3), (9, 1)), 2: ((-9, 3), (-4, 5), (6, 4), (11, 1)),
+                3: ((-10, 2), (-6, 5), (-1, 6), (4, 5), (9, 3), (12, 0))}
+
+
+def _clock_rose(p, x0, y0, tops, pos):
+    """`rose0` .. `rose3` (above): the fallen petals, the pot, the stem, the head round the digits' label, its roses"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy, n = a.cx, a.cy, a.fx, a.fy, a.n
+    rx, ry = 4 * n + 7, 10
+    _clock_top_shadow(a, 4, 10.0, 3.4)
+    for (dx, dy) in _ROSE_FALLEN[pos]:                   # fallen petals on the tile (paint)
+        x, y = cx + dx, cy + dy - 1
+        for (ddx, ddy, ink) in ((0, 0, MAG), (1, 0, MAG), (0, 1, BLK), (1, 1, MAG)):
+            a.put(x + ddx, y + ddy, ink, "shadow")
+    pot = set()                                     # the POT on the tile, where the crystal's plinth is
+    for y in range(cy - 10, cy + 1):
+        hw = 7.5 - 0.25 * (y - (cy - 10)) if y > cy - 9 else 8.5
+        pot |= {(x, y) for x in range(int(cx - hw), int(cx + hw) + 1)}
+
+    def potink(x, y):
+        if y <= cy - 9:
+            return WHT if x < cx - 2 else MAG       # its rim, lit
+        if x < cx - 4:
+            return WHT
+        if x > cx + 3 and (x + y) & 1:
+            return BLK
+        return MAG
+    a.blob(pot, potink)
+    dish_y = fy + ry - 1
+    for y in range(dish_y, cy - 10):                # the STEM, green, a blue edge each side
+        a.put(cx - 2, y, BLK)
+        a.put(cx - 1, y, CYN)
+        a.put(cx, y, CYN if y & 1 else BLK)
+        a.put(cx + 1, y, BLK)
+    head = {(x, y) for y in range(fy - ry, fy + ry + 1) for x in range(fx - rx, fx + rx + 1)
+            if ((x - fx + 0.5) / float(rx)) ** 2 + ((y - fy + 0.5) / float(ry)) ** 2 <= 1.0}
+
+    def leaf(x, y):
+        lab = _clock_label(a, x, y)                 # the label: the digits' field, and its edge
+        if lab is not None:
+            return lab
+        u, v = (x - fx + 0.5) / float(rx), (y - fy + 0.5) / float(ry)
+        if u + v < -0.9 and (x * 3 + y) % 3 == 0:
+            return WHT                              # sun on the leaves
+        if u + v > 0.45 and (x + y) & 1:
+            return BLK                              # the shade
+        if (x * 5 + y * 3) % 11 == 0:
+            return BLK                              # the leaves' texture
+        return CYN
+    a.blob(head, leaf)
+    for dx, dy in _ROSE_BLOOMS[:_ROSE_N[pos]]:            # the roses: red, a yellow heart, a blue ring
+        a.pattern((".KKK.", "KMWMK", "KMMMK", ".KKK."), fx + dx - 2, fy + dy - 2)
+    return a.done(tops)
+
+
+_clock_frames("rose", _clock_rose, (0, 1, 2, 3))
+
+
+# SUGAR RUSH's `gumb` (candy/CLOCKS.md; palette 1 under `ground 1`: the tool's BLK is the course's dark blue on the
+# CGA).  A GUMBALL MACHINE: a cyan glass globe of gumballs over a pink body, the digits on the body's white price
+# plate (`_clock_label`), a chute under it, a pink leg and a foot on the tile.  The gumballs RUN OUT down the
+# course:
+#   gumb0 (the machine)  the globe full
+#   gumb1 (the forest)   half full, one gumball out on the tile
+#   gumb2 (the cake)     a last few, three out
+# The globe, the body, the leg and the foot are the face; the gumballs on the tile are paint
+_GUMB_FILL = {0: -99, 1: 0, 2: 6}                   # the gumballs' top row, px off the globe's centre (0 full .. 2 few)
+_GUMB_OUT = {0: (), 1: ((10, 2),), 2: ((10, 2), (-8, 4), (13, 5))}   # gumballs out on the tile (paint), off its centre
+_GUMB_BALL = (".X.", "XXX", ".X.")
+
+
+def _clock_gumb(p, x0, y0, tops, pos):
+    """`gumb0` .. `gumb2` (above): the gumballs out, the foot, the body round the price plate, the leg, the globe"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, fy = a.cx, a.cy, a.fx, a.fy
+    wx0, wx1, wy0, wy1 = a.win
+    kx = fx - 0.5
+    _clock_top_shadow(a, 4, 10.0, 3.4)
+    for k, (dx, dy) in enumerate(_GUMB_OUT[pos]):     # the gumballs it has let out, on the tile (paint)
+        ink = (MAG, CYN, WHT)[k % 3]
+        for j, row in enumerate(_GUMB_BALL):
+            for i, ch in enumerate(row):
+                if ch == "X":
+                    a.put(cx + dx + i - 1, cy + dy + j - 2, BLK if (i, j) == (2, 2) else ink, "shadow")
+    foot = {(x, y) for y in range(cy - 5, cy + 1) for x in range(cx - 7, cx + 7)}    # the foot on the tile
+    a.blob(foot, lambda x, y: WHT if x < cx - 3 else (BLK if x > cx + 2 and (x + y) & 1 else MAG))
+    by1 = wy1 + 7                                   # the BODY round the plate: pink, lit left, a chute under it
+    body = {(x, y) for y in range(wy0 - 4, by1 + 1) for x in range(wx0 - 4, wx1 + 5)
+            if not (y == by1 and x in (wx0 - 4, wx1 + 4))}
+
+    def bodyink(x, y):
+        lab = _clock_label(a, x, y)
+        if lab is not None:
+            return lab
+        if y <= wy0 - 3:
+            return WHT if x < kx - 2 else MAG       # its lid
+        if wy1 + 3 <= y <= wy1 + 5 and kx - 2 <= x <= kx + 2:
+            return BLK if y > wy1 + 3 else MAG      # the chute's mouth
+        if x <= wx0 - 2:
+            return WHT
+        if x >= wx1 + 3 and (x + y) & 1:
+            return BLK
+        return MAG
+    a.blob(body, bodyink)
+    for y in range(by1 + 1, cy - 5):                # the LEG: a pink post
+        for x, ink in ((int(kx) - 2, BLK), (int(kx) - 1, WHT), (int(kx), MAG), (int(kx) + 1, MAG), (int(kx) + 2, BLK)):
+            a.put(x, y, ink)
+    gx0, gy0, rx, ry = kx, wy0 - 13, 12.0, 10.0     # the GLOBE over the body
+    globe = {(x, y) for y in range(int(gy0 - ry) - 1, int(gy0 + ry) + 2)
+             for x in range(int(kx - rx) - 1, int(kx + rx) + 2)
+             if ((x + 0.5 - gx0) / rx) ** 2 + ((y + 0.5 - gy0) / ry) ** 2 <= 1.0}
+    top = gy0 + _GUMB_FILL[pos]
+    balls = {}                                      # the gumballs: a staggered lattice, coloured by hash
+    for j, gy in enumerate(range(int(gy0 - ry) + 3, int(gy0 + ry), 3)):
+        for gx in range(int(kx - rx) + 3 + (j & 1) * 2, int(kx + rx) - 1, 4):
+            if gy < top or ((gx + 0.5 - gx0) / (rx - 2.5)) ** 2 + ((gy + 0.5 - gy0) / (ry - 2.5)) ** 2 > 1.0:
+                continue
+            ink = (MAG, WHT, BLK, MAG, WHT)[(gx * 7 + gy * 3) % 5]
+            for i, row in enumerate(_GUMB_BALL):
+                for k, ch in enumerate(row):
+                    if ch == "X":
+                        balls[(gx + k - 1, gy + i - 1)] = ink
+
+    def glass(x, y):
+        if (x, y) in balls:
+            return balls[(x, y)]
+        u, v = (x + 0.5 - gx0) / rx, (y + 0.5 - gy0) / ry
+        if -0.72 < u < -0.4 and -0.75 < v < -0.2:
+            return WHT                              # the glass's glint
+        if u + v > 0.75 and (x + y) & 1:
+            return BLK                              # its shade
+        return CYN
+    a.blob(globe, glass)
+    a.pattern((".KKKK.", "KWMMMK", "KMMMMK"), int(kx) - 2, int(gy0 - ry) - 3)     # the lid's knob
+    return a.done(tops)
+
+
+_clock_frames("gumb", _clock_gumb, (0, 1, 2))
+
+
+# ROUNDHOUSE JUNCTION's `tank` (rail/CLOCKS.md; palette 2 under `ground 1`: the tool's BLK is the course's dark
+# blue on the CGA, MAG red).  A railway WATER TOWER: a riveted tank on a brick pier, a conical roof and a ball
+# finial, the digits on a white band (no window), and over them a GAUGE GLASS whose water falls down the course:
+#   tank0 (the station)     full (a fresh drip under the crane's nozzle: still filling)
+#   tank1 (the signal box)  three fifths
+#   tank2 (the pier)        a quarter
+#   tank3 (the summit)      a quarter
+# The tank, the pier and the roof are the face; the water crane's hose and the pier's stays are paint
+_TANK_LEVEL = {0: 1.0, 1: 0.6, 2: 0.25, 3: 0.25}         # the gauge's water, a fraction of its rows
+
+
+def _clock_tank(p, x0, y0, tops, pos):
+    """`tank0` .. `tank3` (above): the pier, its stays, the tank round the digits, the gauge, the roof, the hose"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx, n = a.cx, a.cy, a.fx, a.n
+    wx0, wx1, wy0, wy1 = a.win
+    hw = 4 * n + 5                                  # the tank's half width
+    tl, tr = int(fx - hw), int(fx + hw)
+    gy0, gy1 = wy0 - 9, wy0 - 3                     # the GAUGE glass's rows, over the digits' band
+    rim, bot = gy0 - 2, wy1 + 3                     # the tank's top and its bottom
+    _clock_top_shadow(a, 3, 12.0, 3.6)
+    # the PIER: a brick column from the tank to the tile (4 px, geometry: it is the clock's post)
+    a.column(int(fx) - 2, bot + 1, cy - 2, lit=WHT, shade=MAG)
+    for y in range(bot + 3, cy - 2, 4):             # its courses (paint over the post's face)
+        a.put(int(fx) - 1, y, BLK, "shadow")
+    for (sx, d) in ((tl + 3, -1), (tr - 3, 1)):     # two STAYS from the tank's ends to the pier's foot (paint)
+        for k in range(0, cy - 3 - bot):
+            x = sx + int(round(-d * k * (hw - 4) / float(max(1, cy - 3 - bot))))
+            a.put(x, bot + 1 + k, BLK, "shadow")
+    # the TANK: riveted iron, the white band the digits are on, the gauge glass above it
+    lvl = _TANK_LEVEL[pos]
+    water_top = gy1 - int(round((gy1 - gy0 + 1) * lvl))       # (full: the surface row over the glass's top)
+    tank = {(x, y) for y in range(rim, bot + 1) for x in range(tl, tr + 1)}
+
+    def tink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return WHT                              # the digits' band
+        if wx0 - 1 <= x <= wx1 + 1 and gy0 <= y <= gy1:
+            if y > water_top:
+                return CYN                          # the WATER in the gauge glass
+            if y == water_top:
+                return WHT                          # its surface, catching the light
+            return WHT if (x == wx0 and y < gy0 + 3) else BLK                # the empty glass, dark; a glint
+        if y in (rim, rim + 1) or y in (bot, bot - 1) or y == wy0 - 2 or y == wy1 + 2:
+            return MAG                              # the iron hoops
+        if x <= tl + 2:
+            return WHT                              # the lit end
+        if x >= tr - 2:
+            return MAG if (x + y) & 1 else BLK      # the shaded end
+        return MAG if (x * 3 + y) % 7 else WHT      # the plates and their rivets
+    a.blob(tank, tink)
+    for y in range(gy0 - 1, gy1 + 2):               # the gauge's frame
+        a.put(wx0 - 2, y, BLK)
+        a.put(wx1 + 2, y, BLK)
+    # the ROOF: a low red cone over the rim, a ball finial
+    roof = set()
+    for k in range(5):
+        h = hw + 2 - 3 * k
+        roof |= {(x, rim - 1 - k) for x in range(int(fx - h), int(fx + h) + 1)}
+    a.blob(roof, _lit3(int(fx - hw - 2), int(fx + hw + 2)))
+    a.pattern((".KK.", "KWMK", "KMMK", ".KK."), int(fx) - 2, rim - 9)
+    # the water crane's HOSE off the tank's lit end (paint): an arm, a hanging leather bag, its nozzle
+    for x in range(tl - 6, tl):
+        a.put(x, wy0, BLK, "shadow")
+        a.put(x, wy0 + 1, MAG, "shadow")
+    for y in range(wy0 + 2, wy1 + 7):
+        a.put(tl - 6, y, BLK, "shadow")
+        a.put(tl - 5, y, MAG if y % 3 else BLK, "shadow")
+    if pos == 0:                                    # a fresh drip under the nozzle: it is still filling
+        a.put(tl - 6, wy1 + 9, CYN, "shadow")
+        a.put(tl - 6, wy1 + 10, WHT, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("tank", _clock_tank, (0, 1, 2, 3))
+
+
+# HOLLOW MANOR's `tallow` (manor/CLOCKS.md; palette 1's inks, the course `palette 1 dim`).  A TALLOW CANDLE: a
+# pillar of grey wax in an iron chamberstick, the digits on the wax (no window), a cyan pool of melt on its top,
+# drips down from its rim, a flame on a black wick.  It BURNS DOWN the course:
+#   tallow0 (the graveyard)  13 px of wax over the digits
+#   tallow1 (the stair's head) 7 px
+#   tallow2 (the study)      a 2 px stub, its flame guttering, a wisp of smoke, more wax spilt on the dish
+# The candle and its flame are the face; the dish, its ring handle, the spilt wax and the smoke are paint
+_TALLOW_TOP = {0: 13, 1: 7, 2: 2}                 # the wax's top, px over the digits' window's top row
+_TALLOW_POOL = {0: 0, 1: 1, 2: 2}                  # how much wax lies spilt on the dish
+_TALLOW_FLAME = (("..W..", ".WCW.", ".WCW.", "WCMCW", "WCMCW", ".WWW."),
+                 ("..W..", ".WCW.", "WCMCW", "WCMCW", ".WWW."),
+                 (".W...", ".WW..", "WCW..", "WCMW.", ".WW.."))     # (the stub's: guttering, leaning)
+_TALLOW_DRIPS = {0: ((-7, 3), (-2, 5), (4, 2), (7, 6)), 1: ((-6, 5), (1, 3), (6, 7)), 2: ((-5, 2), (3, 3))}
+
+
+def _clock_tallow(p, x0, y0, tops, pos):
+    """`tallow0` .. `tallow2` (above): the dish, its handle and the spilt wax, the candle round the digits, the flame"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    for (x, y) in _ellipse(cx, cy - 1, 13.0, 4.6, cx - 14, cx + 14, cy - 7, cy + 5):     # the DISH (paint)
+        e = ((x + 0.5 - cx) / 13.0) ** 2 + ((y + 0.5 - cy + 1) / 4.6) ** 2
+        a.put(x, y, BLK if e > 0.74 else (WHT if e > 0.5 and x < cx else MAG), "shadow")
+    for (x, y) in _ellipse(cx + 15, cy - 1, 3.2, 2.6, cx + 11, cx + 19, cy - 4, cy + 2):  # its RING handle
+        e = ((x + 0.5 - cx - 15) / 3.2) ** 2 + ((y + 0.5 - cy + 1) / 2.6) ** 2
+        if e > 0.35:
+            a.put(x, y, BLK if e > 0.75 else WHT, "shadow")
+    for k in range(_TALLOW_POOL[pos]):              # spilt wax on the dish, more the lower the candle
+        for (x, y) in _ellipse(cx - 7 + 12 * k, cy, 3.5, 1.6, cx - 12, cx + 12, cy - 3, cy + 3):
+            a.put(x, y, WHT, "shadow")
+    hb = wx1 - wx0 + 3                             # the candle as wide as the window and its edge
+    xl = fx - hb // 2 - 1
+    t = wy0 - _TALLOW_TOP[pos]
+    drips = _TALLOW_DRIPS[pos]
+    body = {(x, y) for y in range(t, cy - 2) for x in range(xl, xl + hb + 1)}
+
+    def wax(x, y):
+        if wx0 <= x <= wx1 and wy0 <= y <= wy1:
+            return WHT                             # the digits' field: plain wax
+        if y <= t + 1:
+            return CYN                             # the molten pool on top, catching the flame
+        for (dx, ln) in drips:                     # the drips down from the rim, edged on their right
+            xd = fx + dx
+            if y <= t + 1 + ln and x in (xd, xd + 1):
+                return WHT
+            if y <= t + 1 + ln and x == xd + 2:
+                return BLK
+        if x <= xl + 2:
+            return WHT                             # the lit side
+        if x >= xl + hb - 3 and (x + y) & 1:
+            return BLK                             # the shade
+        return MAG if x >= xl + hb - 5 and (x + y) & 1 else WHT
+    a.blob(body, wax)
+    wk = fx - 1
+    for y in range(t - 3, t):                      # the wick
+        a.put(wk, y, BLK)
+    fl = _TALLOW_FLAME[pos]
+    a.pattern(fl, wk - 2 + (1 if pos == 2 else 0), t - 3 - len(fl))
+    if pos == 2:                                   # the stub's smoke (paint): a wisp curling up off the flame
+        for k, (dx, dy) in enumerate(((1, -9), (2, -10), (2, -11), (1, -12), (0, -13), (0, -14), (1, -15), (2, -16))):
+            a.put(wk + dx, t + dy, WHT if k & 1 else CYN, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("tallow", _clock_tallow, (0, 1, 2))
+
+
+# PINBALL PALACE's `reel` (pin/CLOCKS.md; palette 1's inks).  A SCORE-REEL BACKBOX on a leg: a magenta cabinet
+# with a chrome (white) bezel round a BLACK reel window, so the course asks `ink white` (141.18.5.6) for the
+# digits; over the window the BALL-IN-PLAY lamps.  What runs out is the balls, as on a real table:
+#   reel0 (the start)    three lamps lit
+#   reel1 (the ramp)     two
+#   reel2 (the gallery)  ONE - last ball - and a lit bar under the window
+# The backbox is the face; the leg and its foot plate are paint
+_REEL_BALLS = {0: 3, 1: 2, 2: 1}                       # the ball-in-play lamps lit at each position
+
+
+def _clock_reel(p, x0, y0, tops, pos):
+    """`reel0` .. `reel2` (above): the leg and foot plate, the backbox round the reel window, the lamps"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy = a.cx, a.cy
+    wx0, wx1, wy0, wy1 = a.win
+    bx0, bx1, by0, by1 = wx0 - 4, wx1 + 4, wy0 - 9, wy1 + 4        # the backbox
+    a.shadow(4, 8, 2.4)
+    for y in range(by1 + 1, cy - 1):                   # the LEG (paint): dark, lit, shaded, dark
+        for k, ink in enumerate((BLK, WHT, MAG, BLK)):
+            a.put(cx - 2 + k, y, ink, "shadow")
+    for x in range(cx - 5, cx + 5):                    # its foot plate (paint)
+        a.put(x, cy - 2, BLK, "shadow")
+        a.put(x, cy - 1, WHT if x < cx else MAG, "shadow")
+    box = {(x, y) for x in range(bx0, bx1 + 1) for y in range(by0, by1 + 1)}
+
+    def ink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return BLK                                 # the reel window: the digits are white on it
+        if x in (wx0 - 2, wx1 + 2) and wy0 - 2 <= y <= wy1 + 2 or y in (wy0 - 2, wy1 + 2) and wx0 - 2 <= x <= wx1 + 2:
+            return WHT                                 # the chrome bezel
+        if x <= bx0 + 1:
+            return WHT                                 # the cabinet's lit edge
+        if x >= bx1 - 1:
+            return MAG if (x + y) & 1 else BLK         # ...and its shaded one
+        return MAG
+    a.blob(box, ink)
+    n = _REEL_BALLS[pos]                                     # the BALL-IN-PLAY lamps over the window
+    mid = (bx0 + bx1) // 2
+    for i, lx in enumerate((mid - 7, mid - 1, mid + 5)):
+        lit = i < n
+        for dx in range(3):
+            for dy in range(3):
+                a.put(lx + dx, by0 + 2 + dy, (WHT if (dx, dy) != (2, 2) else CYN) if lit else BLK)
+    if pos == 2:                                       # the last ball: a lit bar under the window
+        for x in range(wx0 + 1, wx1):
+            a.put(x, wy1 + 3, WHT)
+    return a.done(tops)
+
+
+_clock_frames("reel", _clock_reel, (0, 1, 2))
 
 
 def clock_pose(tsec, place):
@@ -29890,10 +30598,11 @@ def _plan_stands(p, spent, tt, trail):
     for at in trail:
         if at in cells:
             for s in (prev if prev is not None and prev not in cells else None, cells[at]):
-                if s is not None and s not in stands and s in c.tiles:   # (an approach over the VOID - the
-                    #                                   arrows' diagonal across a gap - is no place to stand)
+                if s is not None and s not in stands and type(c.tiles.get(s)) is Tile:   # (an approach over
+                    # the VOID - the arrows' diagonal across a gap - is no place to stand, nor a SPLIT cell: it has
+                    # no one floor for _way_point to aim at)
                     stands.append(s)
-        elif at in beside and at not in stands and at in c.tiles:
+        elif at in beside and at not in stands and type(c.tiles.get(at)) is Tile:
             stands.append(at)
         prev = at
     for s in stands:
@@ -35783,6 +36492,8 @@ def _mouth_checks(c, res, tag):
     for p in c.props:
         if p["kind"] not in (PK_TUBE, PK_WINDMILL):
             continue
+        if not p.get("tele_first", True):               # (a teleport's later pads: its mouth is its first pad's,
+            continue                                    # which alone carries mouth_pix, as prop_ops draws it)
         mo = mouth_of(p, c.x0)
         visible = p["dir"] in (0, 2) and p["body"] and p["body"][-1] == (p["out"][0] - DIR_VEC[p["dir"]][0],
                                                                          p["out"][1] - DIR_VEC[p["dir"]][1])
