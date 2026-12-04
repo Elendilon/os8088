@@ -81,7 +81,7 @@ p.floor("S", X(3), Y(13), X(8), Y(18), 0, "the BEACH")
 p.floor("S", X(-7), Y(13), X(3), Y(15), 0, "the path under the cliff")
 p.ramp("P", "y", X(-6), Y(11), X(-5), Y(13), Z1, 0, "the stair cut into the cliff, 1 wide")
 p.start = (X(6), Y(16))
-for i, j in ((1, 13), (-1, 14), (-3, 13)):
+for i, j in ((2, 13), (0, 14), (-2, 13), (-4, 14)):
     p.bumper(X(i), Y(j))
 p.flag(X(-6), Y(10), name="flag 0")
 
@@ -158,14 +158,15 @@ p.clock(X(10), Y(-8), Z1, "flank")
 p.clock(X(-7), Y(3), Z3, "ledge")
 p.clock(X(IX + 3), Y(IY + 1), 0, "islet")
 
-R = [(X(6.5), Y(16.5)), (X(4.5), Y(14)), (X(-5.5), Y(14)), (X(-5.5), Y(13)), (X(-5.5), Y(10.6)),
+R = [(X(6.5), Y(16.5)), (X(4.5), Y(14.2)), (X(2.5), Y(14.5)), (X(0.5), Y(13.5)), (X(-1.5), Y(14.5)),
+     (X(-3.5), Y(13.5)), (X(-5.5), Y(13.8)), (X(-5.5), Y(13)), (X(-5.5), Y(10.6)),
      (X(-4.5), Y(11.5)), (X(4.5), Y(11.5)), (X(6.5), Y(9.5)), (X(8), Y(8)), (X(9.5), Y(6.5)),
      (X(11.5), Y(4.5)), (X(11.5), Y(1.5)), (X(10.6), Y(-0.5)), (X(10.5), Y(-4.5)), (X(9.2), Y(-4.4)),
      (X(8.5), Y(-3.5)), (X(8.5), Y(4.3)), (X(7.5), Y(5.5)), (X(6.5), Y(6.5)), (X(5.5), Y(7.5)),
      (X(4.2), Y(7.6)), (X(1.5), Y(7.5)), (X(0.2), Y(7.5))]
 R += [(X(-0.3), Y(6.3))]                                                 # the first thermal
 p.arcs.add(("main", len(R) - 1))
-R += [(X(2.5), Y(5.8)), (X(3.6), Y(5.5)), (X(4.5), Y(4.6)), (X(5.4), Y(3.6)), (X(5.6), Y(2.4))]
+R += [(X(2.5), Y(6.5)), (X(3.5), Y(6.3)), (X(4.5), Y(5.2)), (X(5.4), Y(3.6)), (X(5.6), Y(2.4))]
 R += [(X(4.0), Y(1.8))]                                                  # the second thermal
 p.arcs.add(("main", len(R) - 1))
 R += [(X(3.5), Y(2.6)), (X(3.5), Y(3.5)), (X(2.5), Y(4.5)), (X(-2.5), Y(4.5)), (X(-3.5), Y(3.5)),
@@ -173,17 +174,19 @@ R += [(X(3.5), Y(2.6)), (X(3.5), Y(3.5)), (X(2.5), Y(4.5)), (X(-2.5), Y(4.5)), (
       (X(0.5), Y(-1.8)), (X(-0.2), Y(-0.4))]
 R += [(X(VX + 0.5), Y(VY + 0.5), Z1 + 2)]                                # inside the mountain
 p.arcs.add(("main", len(R) - 1))
-R += [(X(IX + 1.5), Y(IY + 1.8))]                                        # the eruption
+R += [(X(VX + 3.6), Y(VY + 1.5), Z1 + 8)]                                # the eruption: up to its top...
+p.arcs.add(("main", len(R) - 1))
+R += [(X(IX + 1.5), Y(IY + 1.8))]                                        # ...and down to the sand
 p.arcs.add(("main", len(R) - 1))
 R += [(X(IX + 1.5), Y(IY + 4.5))]
 p.route = R
 p.branches["STONE"] = [(X(8.3), Y(-3.4)), (X(8.5), Y(-0.5)), (X(8.5), Y(2.5)), (X(8.3), Y(4.4))]
 p.arcs |= {("STONE", 1), ("STONE", 2), ("STONE", 3)}
 p.branches["SLOW"] = [(X(0.5), Y(8.5)), (X(-1.5), Y(7.6)), (X(-2.2), Y(7.5)), (X(-5.5), Y(7.5)), (X(-5.5), Y(6.4)),
-                      (X(-4.5), Y(5.8)), (X(-1.2), Y(5.9))]
+                      (X(-4.5), Y(5.8)), (X(-1.2), Y(6.1))]
 p.branches["STAIR"] = [(X(6.4), Y(1.5)), (X(5.5), Y(0.8)), (X(5.5), Y(-2.5)), (X(4.5), Y(-2.5)), (X(4.5), Y(0.8))]
 
-p.beat(X(0), Y(14), "Under the cliff", "Rubber, from the beach. Boulders (bumpers) crowd the path under the "
+p.beat(X(0), Y(14), "Under the cliff", "Rubber, from the beach. Weave the boulders (bumpers) on the path under the "
        "mountain's first cliff; a one-tile stair is cut up through it.")
 p.beat(X(1), Y(11.5), "The geyser field", "Three rows of steam vents (pop-up spikes) cross the terrace, each a beat "
        "behind the last: a wave rolling against you. Read it and run the gaps. No rail anywhere; two more rows "
