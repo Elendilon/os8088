@@ -121,10 +121,10 @@ def fmt_hops(ok):
 
 
 # ---- the places (btop/sketch.py's) --------------------------------------------------------------------------------
-HIGH = 8                    # the high wire's column: level y 9 - 18, its ramp 19 - 20; the steel pad (8, 8)
+HIGH = 8                    # the high wire's column: level y 9 - 18 (z 7), its ramp 19 - 20 to z 6; the steel pad (8, 7)
 LOW = 11                    # the low wire: spans y 9 - 12 (z 7), 14 - 16 (7.75), 18 - 20 (8.5); the far platform z 5
 LIPS = (12, 16)             # the last tile of the low wire before each break (the breaks are y 13 and y 17)
-NET = (14, 17)              # the net's columns (14 - 16), y 10 - 20; its ramp (15, 9) and the glass pad (15, 8)
+NET = 15                    # the net: one column, y 10 - 20 (z 6), its ramp (15, 9) and the glass pad (15, 7)
 FAR = 21                    # the far platform's first row
 
 
@@ -203,13 +203,13 @@ HOPPERS = [(t1, a, b, hy, ag) for t1 in (0.4, 0.5, 0.6) for a in (PX, K_D) for b
 
 
 def wire_low(c, mat):
-    """every HOPPER from rest at (11, 5) and (11, 8) on the high platform: -> (tried, across, fastest steps); across
+    """every HOPPER from rest at (11, 7) and (11, 8) on the high platform: -> (tried, across, fastest steps); across
     is grounded on the far platform within a tile of the wire's column, unbroken (glass that climbs the wire
     shatters on the drop at its end: run() counts that SHAT, not across)"""
     n = ok = 0
     best = None
     for h in HOPPERS:
-        for sy in (5, 8):
+        for sy in (7, 8):
             p = ball(c, LOW, sy, mat=mat)
             r, i = run(p, _hopper(*h), 800,
                        stop=lambda p: cell(p)[1] >= FAR and not p.air and abs(cell(p)[0] - LOW) <= 1)
@@ -316,6 +316,29 @@ def m_acts(L):
             r, i = run(p, key, 800, stop=done)
             rows.append("%s: %s" % (name, "%.1f s" % (i / SEC) if r == "stop" else r if r != "end" else "stops"))
         print("   %-6s %s" % (MATN[mat], "; ".join(rows)))
+
+
+def m_fire(L):
+    """the ring of fire: the pair held from rest on flag 2 (16, 24), a play begun on each phase of the spikes' 128
+    steps; and the trampolines' plain pair -y from rest on mat 1, across its width"""
+    c = course(L)
+    ok, t = [], []
+    for d in range(0, 128, 8):
+        p = ball(c, 16, 24, n=d)
+        r, i = run(p, PY, 400, stop=lambda p: cell(p)[1] >= 35)
+        if r == "stop":
+            ok.append(d)
+            t.append(i)
+    print("THE RING OF FIRE: the pair from rest on flag 2, from 16 phases 8 steps apart: through all three rows from "
+          "%d (phases %s), in %s s; the rest meet the first row up" % (
+              len(ok), spans(ok, 128), "%.1f - %.1f" % (min(t) / SEC, max(t) / SEC) if t else "-"))
+    for mat in (RUB, STL):
+        rows = []
+        for gx in (29.1, 29.5, 30.0, 30.5, 31.0, 31.5, 31.9):
+            p = ball(c, 30, 18, mat=mat, gx=gx, gy=18.5)
+            r, i = run(p, MY, 800, stop=lambda p: cell(p)[1] <= 10 and not p.air)
+            rows.append("%.1f %s" % (gx, "%.1f s" % (i / SEC) if r == "stop" else r))
+        print("   the trampolines, %-6s the pair -y from rest on mat 1 at x: %s" % (MATN[mat], "; ".join(rows)))
 
 
 def _stand(c):
@@ -463,7 +486,7 @@ def runs(path, out):
                                                                      p.nfall, p.nhop, p.nckpt))
 
 
-SECTIONS = collections.OrderedDict((("cannon", m_cannon), ("tramp", m_tramp), ("wires", m_wires), ("acts", m_acts),
+SECTIONS = collections.OrderedDict((("cannon", m_cannon), ("tramp", m_tramp), ("wires", m_wires), ("acts", m_acts), ("fire", m_fire),
                                     ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
 
 
