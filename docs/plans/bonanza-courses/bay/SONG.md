@@ -98,10 +98,11 @@ instrument.
 
 A course's song is a section of its part (SPEC.md 141.50.3). BAY.md section 9 left the part
 53,992 bytes of 65,024 (the identity form, which binds at 61,995, is taken without the song),
-and an LZ4 figure of 15,711 against the 90 s class's 18,825. This song adds about 1,370
-bytes to the stored part over the placeholder. *(The `--sizes` figure with it is in the
-report, `/home/user/bz-logs/bay-song-report.md`, and section 16 of BAY.md when the lead
-writes the pointer.)*
+and an LZ4 figure of 15,711 against the 90 s class's 18,825. MEASURED with this song (`python3 tools/bbcourse.py --sizes -o DIR
+apps/bonanza/courses/bay.bbc`): section `S`, the course's song, is **1,529 bytes stored, an
+LZ4 share of 1,002** (LZB 843); the part is **55,358 bytes of 65,024** (9,666 of headroom),
+and the whole stored form **LZ4 16,592 against the 90 s class's 18,825** (2,233 under; it was
+15,711 on the placeholder), LZB 13,539. The art stage's room is that, less what its art costs.
 
 ## What to listen for
 
