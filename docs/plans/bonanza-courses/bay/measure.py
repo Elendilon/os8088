@@ -3,7 +3,7 @@
 and its camera; never an emulator).  Host-only; nothing in `make` runs it.
 
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
-        sections: start gangplank minnow cannon swim galleon plank spring bridge steel held soft exits
+        sections: start minnow cannon swim galleon plank spring bridge steel held soft exits
     python3 measure.py [COURSE.bbc] --chest DIR
         DIR/BZDBAY-CHEST.BIN: the run to the SUNKEN CHEST (exit 1) as a demo log, for `bbcourse.py --guide --log`
 
@@ -159,25 +159,6 @@ def run2(p, keys, n, stop=None):
     return "end", n, last
 
 
-def m_gangplank(L):
-    c = L.c
-    sx, sy = L.start
-    print("THE GANGPLANK (1 wide, no rail, 2 units up over 4 tiles, dead ahead of the start)")
-    on = lambda p: cell(p)[1] <= 36 and not p.air
-    for k in (MY, K_U, K_R):
-        r, i, last = run2(ball(c, sx, sy), k, 400, stop=on)
-        print("   from the start, %-4s held: %s" % (NAMES[k], "on the Minnow in %.1f s" % (i / SEC) if r == "stop" else
-                                                   "%s (last on %s)" % (r, last)))
-    for x in (sx - 1, sx + 1):
-        r, i, last = run2(ball(c, x, sy), MY, 400, stop=on)
-        print("   from rest beside the start (%d, %d), the pair -y: %s" % (x, sy, "on the Minnow in %.1f s" % (i / SEC)
-                                                                         if r == "stop" else "%s at %s" % (r, cell(p_last(c, x, sy)))))
-    for d in range(0, 40, 8):
-        r, i, last = run2(ball(c, sx, sy), lambda p, i: MY if i < d else (MY | (K_L if i < d + 10 else 0)), 400, stop=on)
-        print("   the pair -y, then L added for 0.2 s after %.2f s: %s" % (d / SEC, "on the Minnow" if r == "stop" else
-                                                                          "%s, last on %s" % (r, last)))
-
-
 def p_last(c, x, y):
     p = ball(c, x, y)
     run(p, MY, 400)
@@ -186,8 +167,8 @@ def p_last(c, x, y):
 
 def m_minnow(L):
     c = L.c
-    f = L.flags[0]
-    print("THE MINNOW: from the flag at the gangplank's head %s, each key held 8 s" % (f,))
+    f = L.start
+    print("THE MINNOW: from the start on her foredeck %s, each key held 8 s" % (f,))
     for k in ALL8:
         r, i, last = run2(ball(c, *f), k, 440)
         print("   %-4s %s" % (NAMES[k], "FELL at %.1f s, last on %s" % (i / SEC, last) if r == "FELL"
@@ -354,11 +335,11 @@ def m_bridge(L):
     print("THE ROPE BRIDGE (cracks %s): the pair -x from rest" % (L.cracks,))
     for x in (14, 15, 17, 19):
         p = ball(c, x, 10)
-        r, i = run(p, MX, 500, stop=lambda p: cell(p)[0] <= 7 and not p.air)
+        r, i = run(p, MX, 500, stop=lambda p: cell(p)[0] <= 10 and not p.air)
         print("   from (%d, 10): %s in %.1f s" % (x, "across" if r == "stop" else r, i / SEC))
     for k in (K_L, K_U):
         p = ball(c, 14, 10)
-        r, i = run(p, k, 500, stop=lambda p: cell(p)[0] <= 7 and not p.air)
+        r, i = run(p, k, 500, stop=lambda p: cell(p)[0] <= 10 and not p.air)
         print("   from (14, 10) the one arrow %s: %s" % (NAMES[k], "across" if r == "stop" else r))
     for t in (10, 20, 30, 40):
         p = ball(c, 14, 10)
@@ -366,7 +347,7 @@ def m_bridge(L):
         r2 = rest(p)
         print("   the pair -x for %.2f s then let go: %s at %s" % (t / SEC, r2, cell(p)))
     p = ball(c, 14, 10)
-    r, i = run(p, lambda p, i: MX | (K_HOP if i == 25 else 0), 500, stop=lambda p: cell(p)[0] <= 7 and not p.air)
+    r, i = run(p, lambda p, i: MX | (K_HOP if i == 25 else 0), 500, stop=lambda p: cell(p)[0] <= 10 and not p.air)
     print("   a Hop on the bridge: %s" % ("across" if r == "stop" else r))
 
 
@@ -511,7 +492,7 @@ def m_exits(L):
             p.exit if p.goal else "-", p.nfall, p.nhop, p.nckpt, len(L.flags), B.MAT_NAMES[p.mat]))
 
 
-SECTIONS = collections.OrderedDict((("start", m_start), ("gangplank", m_gangplank), ("minnow", m_minnow),
+SECTIONS = collections.OrderedDict((("start", m_start), ("minnow", m_minnow),
                                     ("cannon", m_cannon), ("galleon", m_galleon), ("swim", m_swim), ("plank", m_plank),
                                     ("spring", m_spring), ("bridge", m_bridge), ("steel", m_steel),
                                     ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
@@ -520,7 +501,7 @@ SECTIONS = collections.OrderedDict((("start", m_start), ("gangplank", m_gangplan
 def chest(path, out):
     """the branch CHEST's run (the tool's own search over its way points) as a demo log for `--guide`; refused
     unless it ends at exit 1"""
-    c = B.compile_course(path)
+    c = B.compile_course(open(path).read(), fname=os.path.basename(path))
     r = B.autopilot_run(c, "CHEST")
     p = B.Physics(c, play=True)
     p.tsec = 0
