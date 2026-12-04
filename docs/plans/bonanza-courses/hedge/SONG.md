@@ -100,3 +100,8 @@ as it stood at 2026-12-04 (the course was still being refined, so these are that
 course's final ones): compiled, no error; the part **56,145 bytes, LZ4 15,486** against the 90 s class's
 18,825, the song inside it as its section `S`. The route demo there was 49.2 s, so one pass of the song (48.6 s)
 covers the demo and the loop comes back to the parterre as the cup is reached.
+
+*(The art step, 2026-12-04: the course as it stands, its art in, compiles with the song to ONE part of
+**56,033** bytes (the refine's final course without art: 55,729), LZ4 **15,739** (15,459), the song's
+section `S` 1,138 bytes. The binding figure is the 8-byte identity form with the song, **64,537** of
+65,024: HEDGE.md section 10.)*

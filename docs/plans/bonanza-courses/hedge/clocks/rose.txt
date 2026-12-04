@@ -1,0 +1,6 @@
+rose: rose0, rose1, rose2, rose3
+blocks 771; occluder masks 167 (of 256), records 2226
+one part, 54837 bytes in RAM (10187 under 65,024)
+on disk: LZ4 15052, LZB 12325
+its 8-byte identity form 63343 (1681 under 65,024)
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 8, 8, 6

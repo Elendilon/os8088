@@ -11,6 +11,17 @@ model (`bbcourse.Physics` and its camera), never on an emulator and never by a p
 PREDICTED is arithmetic. Section 11 is what refinement changed and why, section 12 each risk's outcome,
 section 13 the owner's playtest list.*
 
+*ART (2026-12-04, the step after the song; section 17, [hedge/ART.md](hedge/ART.md),
+[hedge/CLOCKS.md](hedge/CLOCKS.md)): three pieces of paint - the JUMP's arrow, chevrons to the ha-ha,
+two lily pads - and a clock study whose pick, a STANDARD ROSE that loses its roses down the course, is
+drawn, priced and checked but waits for the tool's lift (the course ships `crystal` until then).
+**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
+**64,233** of 65,024 before the art, so the art had 791 bytes; it is **64,537** now (487 under), and
+64,489 with the rose. The first draw (topiary on the piers, roses on the pillars, a wrought-iron gate,
+six pads) put the course in TWO PARTS and was cut back; the struck pieces are kept in `hedge/art.py`.
+Every section 10 check was re-run with the art in and passes (section 10's numbers are the course with
+its art). The refine's "9,295 to spare" (section 9) was the 4-byte part: it never bound.*
+
 **The idea.** A formal garden whose hedges are a LADDER OF HEIGHTS over the path: 3/4 of a unit (any
 Hop clears it), 1 unit (a good Hop: the Hop held for its boost), 1.5 (the Hop and its boost at the one
 moment, or the JUMP pickup's Hop) and the yew (a wall: nobody's). A long way round for a beginner, and
@@ -26,10 +37,11 @@ a straighter line for every hedge the player dares. Rubber only.
 | new to the pathway | the HOP LADDER as a place: hedges of four heights, each one a measured rung; a respawning JUMP pickup in front of the one hedge only it makes easy |
 | target time | `target 90`, `limit 99`. MEASURED on the model: the route demo **49.2 s** (2,688 steps), no fall, 1 Hop; the GOLD line **38.9 s** (2,139 steps), no fall, 3 Hops. A first clear PREDICTED 65 - 80 s |
 | palette | `0 ground 1` (the prototype's) |
-| clocks | 4: the gate terrace, the knot's south corner, the pond's north corner, the lower lawn |
+| clocks | 4: the gate terrace, the knot's south corner, the pond's north corner, the lower lawn. The art step's pick a STANDARD ROSE in a pot (`rose0`..`rose3`, [hedge/CLOCKS.md](hedge/CLOCKS.md)), not yet in the tool: `crystal` until then |
 | song | `music hedgehop` (section 16: the song step's) |
 | the one new idea | **the better the Hop, the straighter the line.** Every hedge on the long way can be gone round; every one has a height that says which Hop clears it |
-| picture | **960 x 648 px** (`width 120`, `origin 688`). ONE part, **55,729 bytes**, 168 masks, LZ4 15,459 |
+| picture | **960 x 648 px** (`width 120`, `origin 688`). ONE part, **56,033 bytes** with its song and art, 168 masks, LZ4 15,739; the 8-byte identity form with the song **64,537** of 65,024 (it binds: section 10) |
+| art | the JUMP's arrow, chevrons to the ha-ha, two lily pads ([hedge/ART.md](hedge/ART.md)) |
 
 ![the course as built: the engine's own picture, the route demo in red, the GOLD branch in cyan](hedge/map.png)
 
@@ -231,7 +243,8 @@ course. The GOLD line is the same exit.
 - **Decals**: the parterre's flower beds (on the raised beds' tops), lily pads on the water, roses on
   the rose walk's pillars, a sundial face on the turntable's hub, the key's sand as gravel.
 - **Limits**: 168 masks of 256 (88 to spare); LZ4 15,459 against the class's 18,825 (3,366 to spare);
-  the part 55,729 of 65,024 (9,295). `origin 688` is the one lattice that passes G3: the picture
+  the part 55,729 of 65,024 (9,295). *(The art step found the 9,295 is the 4-byte part and does not
+  bind: the 8-byte identity form with the song was 64,233, 791 bytes of room. Section 17.)* `origin 688` is the one lattice that passes G3: the picture
   cannot widen (960 px is the reach's room at this origin). Re-run the compile and `--guide` with both
   logs after any art (section 15).
 
@@ -240,15 +253,17 @@ course. The GOLD line is the same exit.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict --jobs 2 -o DIR hedge.bbc`, about 2.5 min) | rc 0, no warning, nothing `accept`ed |
-| the part | ONE part, **55,729 bytes** of 65,024 (9,295 to spare): map 19,440, 754 blocks, 2,220 occluder records, **168 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,421, props 3,544 |
-| the course budget (reported, never refused) | LZ4 **15,459** against the 90 s class's 18,825: under (3,366 to spare); LZB 12,623 (`--sizes`) |
+| the part | ONE part, **56,033 bytes** of 65,024 with the song and the art: map 19,440, 773 blocks, 2,220 occluder records, **168 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,421, props 3,544, the song 1,138 (55,729 and 754 blocks before the art) |
+| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1) | the 8-byte identity form **63,391** without the song (`one_part_len(model, 8)`, the art's `--price`), **64,537 with it** (the song's 1,146 added): **487 under 65,024**. 64,233 before the art; 64,489 with the rose clock installed |
+| the course budget (reported, never refused) | LZ4 **15,739** against the 90 s class's 18,825: under (3,086 to spare); LZB 12,877 (`--sizes`; 15,459 and 12,623 before the art) |
 | the occluder pass | at most 5 records in a block, 30,160 clocks (bound 50,050), 62 in a block row (128) |
 | NO TRAP | no refusal: the start and the three flags |
 | `finish_reach_rule`, `finish_clock_rule` | pass |
-| visibility | 0 hidden stretches over 0.5 s; the ball over half hidden on 89 of the visibility run's steps, wholly on 23, never for long |
-| `--guide`, the route demo and the GOLD run (`--log BZDHEDGE.BIN --log BZDHEDGE-GOLD.BIN`), both cards | G1 48.9 s and 38.9 s; G3 5 flights and 5, **0 panned**; G9; G10 4 clocks; G11 none touched; G12 14.2 s / 10.3 s and 11.1 s / 10.3 s |
+| visibility | 0 hidden stretches over 0.5 s; the ball over half hidden on 89 of the visibility run's steps, wholly on 23, never for long. With the art, on the RECORDED runs too (`visibility(c, demo=log)` on the route demo and the GOLD log, `art.py --check --log`): 0 of 2 marks below, 0 hidden stretches over 0.5 s on each |
+| `--guide`, the route demo and the GOLD run (`--log BZDHEDGE.BIN --log BZDHEDGE-GOLD.BIN`), both cards, re-run with the art and both logs re-made | G1 48.9 s and 38.9 s; G3 5 flights and 5, **0 panned**; G9; G10 4 clocks; G11 none touched; G12 14.2 s / 10.3 s and 11.1 s / 10.3 s |
 | the route demo | 2,688 steps (49.2 s), rubber, COMPLETE, 0 falls, 0 returns, 1 Hop, 3 of 3 flags, 1,808 bytes |
-| the GOLD run (`measure.py --gold DIR`) | 2,139 steps (38.9 s), exit 0, 0 falls, 3 Hops, 1 of 3 flags |
+| the GOLD run (`measure.py --gold DIR`) | 2,139 steps (38.9 s), exit 0, 0 falls, 3 Hops, 1 of 3 flags (re-made with the art: the same) |
+| the ART step's selfcheck (`--selfcheck --jobs 1 --only art,courses,clockvis,clockrule`, HEDGE alone) | 43 ok, 3 FAIL, all the one-course list's: the retired re-stamp's shipped demos, TRIAL's clock controls (two). None names HEDGE. The whole selfcheck and the camcheck were NOT re-run for the art: it moved no floor, prop, clock or way (the re-emitted course differs from the refine's only in its three `art` lines and their comment), and the route demo replays the same 2,688 steps |
 | `--selfcheck` on this course alone, KEEP's 24 sections and `water` (`courses`, `gaps`, `routes`, `camcheck`, `clockvis`, `flags`, `hud`, `demos4`, `inc`, `compact`, `dither`, `budget`, `clockrule`, `av`, `guard`, `kit`, `width`, `blocks`, `camstop`, `reachpath`, `gate`, `spike`, `tilt`, `turn`, `water`; 3 min) | **314 items green**. The 10 red are the list's, not the course's, the same ten KEEP's sheet names: an AUTHOR course, moving air, a lift's slab, a pre-clock demo, TRIAL's and MOON's clock controls (three items), the pathway's ROLL (`path.bbc`'s pad 0), MILL's two stops, and the reach's red arm. None names HEDGE |
 | `--selfcheck` on this course alone, ALL 69 sections (50 min on a shared machine) | ends rc 1 without a tally: four sections RAISE on a one-course list (`path`: pad 0 plays ROLL; `pool`: no HOP; `clockocc` and `clockdig`: no FIRST). The list's, not the course's; every section that printed about HEDGE printed it clean (no hidden stretch, the clock rule, the cup's lip-outs, the split cells) |
 | the camera's guarantees (`--camcheck --jobs 1`, the 13 courses of `BZ_COURSES`, the 9 test courses and HEDGE; 501 s of checks) | **12 items green, 1 red, not HEDGE's**: guarantees 1 - 3 over 74 runs (134,662 frames), the two-row check, every tube exit, the side check, MILL's ramp bottom, all seven controls red. The red is the DITHER MAP: 0 of 2,122 and 0 of 2,069 samples reverse a pan at taps of 8 and 15 steps, **1 of 1,959 at 25**, the sample unnamed. `bbcourse.cam_dither` on HEDGE's route demo alone: **0 of 523** (93 / 88 / 85 on the CGA, 90 / 85 / 82 on the Hercules), so the sample is another course's (BAY's and REGAT's refines met the same one) |
@@ -342,11 +357,40 @@ python3 tools/bbmap.py apps/bonanza/courses/hedge.bbc -o docs/plans/bonanza-cour
 python3 docs/plans/bonanza-courses/hedge/measure.py > docs/plans/bonanza-courses/hedge/measure.txt   # section 3: about 5 min
 python3 tools/bbcourse.py --selfcheck --jobs 2 apps/bonanza/courses/hedge.bbc
 python3 tools/bbcourse.py --camcheck --jobs 2 <the shipped and test courses> apps/bonanza/courses/hedge.bbc
+python3 docs/plans/bonanza-courses/hedge/art.py --check --png docs/plans/bonanza-courses/hedge --log DIR/BZDHEDGE.BIN --log DIR/BZDHEDGE-GOLD.BIN   # the art: placed, sizes, the guide's run checks, visibility on each log, the pictures
+BB_CACHE=0 python3 docs/plans/bonanza-courses/hedge/art.py --price DIR [none,all]   # what the art costs
+BB_CACHE=0 JOBS=1 python3 docs/plans/bonanza-courses/hedge/clocks/sheet.py crystal rose   # the clock study (CLOCKS.md)
 ```
+
+Take every number after the art with `BB_CACHE=0`: the tool's compile cache does not notice a changed
+`.bba` file or a scratch clock frame.
 
 The route demo is the tool's own (the autopilot on the course's `way` points); the GOLD run is the
 tool's search over `branch GOLD`. Nothing ships the GOLD log; `--guide` reads it.
 
 ## 16. The song
 
+`music hedgehop` (song 19, [hedge/SONG.md](hedge/SONG.md)): a MINUET in C major, 3/4 at 126, 1,129
+bytes packed (1,138 as the course's section `S`), a 32-bar loop of 45.7 s (48.6 s with its two-bar
+intro), so one pass covers the 49 s route demo. Its motif is the course's ladder: a hop that grows from
+the same C (a third, a sixth, an octave) and a reach that falls back for the yew; four sections follow
+the garden (the gate, the parterre, the knot's turning glockenspiel, the pond's music box). Packed by
+`tools/bbmusic.py` with no error or warning, both arms; nobody has HEARD it. The song's write-up quotes
+a draft's sizes; with the art the course is the part 56,033 and LZ4 15,739 (section 10).
+
 ## 17. The art
+
+[hedge/ART.md](hedge/ART.md) and [hedge/CLOCKS.md](hedge/CLOCKS.md). **The art had 791 bytes**: this
+course's binding number is its one part's 8-byte identity form with the song (SPEC.md 141.30.4.1), 64,233
+of 65,024 before the art. In the course: the JUMP's arrow on (16, 29), pointing straight up the screen
+over the tall hedge (the gold line's diagonal); chevrons on the fountain lawn's run-up (15, 19 - 20) to
+the ha-ha; two lily pads by the jetty. +19 blocks, 0 masks, +304 bytes in the binding form, +280 LZ4:
+**64,537, 487 under**. Drawn, priced and STRUCK (in `hedge/art.py`, to put back when occluder cleanup
+frees bytes): yew topiary on the lower garden's piers and behind the gazebo (about 1,760 bytes
+PREDICTED), roses on the rose walk's pillars, four more pads, and a wrought-iron gate with the ring
+(MEASURED +752 bytes and +20 masks); the first draw of all of it put the course in TWO PARTS. The clock:
+the pick is a STANDARD ROSE in a terracotta pot, drawn in the crystal's own silhouette, the digits on a
+yellow label (black on white on the Hercules, where the crystal's are nearly lost), its roses falling
+down the course (six, four, two, none). It is 48 bytes CHEAPER than the crystal in the binding form, and
+waits for the lead's lift into `tools/bbcourse.py` (CLOCKS.md "Tool support"); `sketch.py` names it the
+moment the tool has it. Studied and not taken: a sundial, a dandelion clock.
