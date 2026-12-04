@@ -1,0 +1,185 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): BTOP, "The Big Top" - MEDIUM.
+# A circus of acts round the centre ring: cannon, trampolines, teeterboard - and a tightrope each ball walks its own way.
+# A DRAFT written by protos/btop.py: in no build, not `guide`, never run by the autopilot.
+course BTOP "The Big Top"
+width 120
+origin 480
+ball rubber
+uses archway pickups seesaw spike spring tube turntable wind
+palette 2 ground 1
+medals 60 75
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  34  33  39  38  flat 2   # the MARQUEE, 5 x 5
+hole  half up tile 34 33          # a diagonal corner
+hole  half right tile 38 33          # a diagonal corner
+hole  half left tile 34 37          # a diagonal corner
+hole  half down tile 38 37          # a diagonal corner
+floor rect  36  29  38  33  flat 2   # the way in, 2 wide
+floor rect  36  25  37  29  flat 2   # the cannon's lane
+floor rect  34  17  38  22  flat 4   # the SAFETY NET's stage, 4 x 5
+wall  rect  34  16  35  17  flat 8   # the net's backdrop: a bounce off the net stops here
+wall  rect  35  16  36  17  flat 9   # the net's backdrop: a bounce off the net stops here
+wall  rect  36  16  37  17  flat 9   # the net's backdrop: a bounce off the net stops here
+wall  rect  37  16  38  17  flat 8   # the net's backdrop: a bounce off the net stops here
+guard rect  34  17  38  22 side +x
+floor rect  33  17  34  20  flat 4   # the net's apron
+floor rect  30  17  32  19  flat 4.5   # trampoline 1
+floor rect  30  14  32  16  flat 5   # trampoline 2
+floor rect  27  14  29  16  flat 5.5   # trampoline 3
+floor rect  27  11  29  13  flat 6   # trampoline 4
+floor rect  24  11  26  13  flat 6.5   # trampoline 5
+floor rect  22   6  26  10  flat 7   # the trampolines' top stage, 4 x 4
+floor rect   8   4  17   9  flat 7   # the HIGH PLATFORM, 9 x 5
+floor rect  17   7  18   8  flat 7   # its neck: the teeterboard lands here
+wall  rect   8   3   9   4  flat 8   # the big top's gable
+wall  rect   9   3  10   4  flat 9   # the big top's gable
+wall  rect  10   3  11   4  flat 10   # the big top's gable
+wall  rect  11   3  12   4  flat 11   # the big top's gable
+wall  rect  12   3  13   4  flat 12   # the big top's gable
+wall  rect  13   3  14   4  flat 11   # the big top's gable
+wall  rect  14   3  15   4  flat 10   # the big top's gable
+wall  rect  15   3  16   4  flat 9   # the big top's gable
+wall  rect  16   3  17   4  flat 8   # the big top's gable
+floor rect   8   9   9  21  flat 7   # the HIGH WIRE, 1 wide, 12 long
+floor rect   8  21   9  23  ramp y 21 23 7 6   # the high wire's way down
+floor rect   8  23  10  24  flat 6   # ...and its landing
+floor rect  11   9  12  10  ramp y 9 10 7 6   # down onto the low wire
+floor rect  11  10  12  13  flat 6   # the LOW WIRE
+floor rect  11  14  12  17  flat 6   # W
+floor rect  11  18  12  21  flat 6   # W
+floor rect  14   9  17  11  ramp y 9 11 7 6   # down to the net
+floor rect  14  11  17  21  flat 6   # the NET: a membrane
+floor rect   9  21  17  23  flat 6   # the FAR PLATFORM
+floor rect  16  23  17  35  flat 6   # the ring of fire: one lane, 12 long
+floor rect  15  35  18  38  flat 6   # the hoops' landing
+floor rect  18  36  20  37  ramp x 18 20 6 5   # down to the carousel
+floor rect  20  35  21  38  flat 5   # F
+floor rect  21  35  24  38  flat 5   # the CAROUSEL, 3 x 3
+floor rect  24  35  31  38  flat 5   # the ringside
+floor rect  23  24  30  31  flat 8   # the CENTRE RING, 7 x 7: a drum
+hole  half up tile 23 24          # a diagonal corner
+hole  half left tile 23 30          # a diagonal corner
+hole  half down tile 29 30          # a diagonal corner
+floor rect  31  22  32  23  flat 15   # the KING POLE: a lone pillar at the balcony's back corner, the finish clock on its top
+floor rect  26  33  27  35  flat 5   # the springboard
+floor rect  30  29  31  35  ramp y 29 35 8 5   # the helter-skelter, up the drum's side
+floor rect  30  23  31  29  flat 8   # the balcony, level with the ring
+floor rect  25  23  30  24  flat 8   # ...and round the back
+guard rect  30  23  31  35 side +x
+guard rect  25  23  31  24 side -y
+float rect  30  17  32  19 thick 0.5
+float rect  30  14  32  16 thick 0.5
+float rect  27  14  29  16 thick 0.5
+float rect  27  11  29  13 thick 0.5
+float rect  24  11  26  13 thick 0.5
+float rect  22   6  26  10 thick 2
+float rect   8   9   9  21 thick 0.5
+float rect  11   9  12  21 thick 0.5
+float rect  14   9  17  21 thick 0.5
+float rect  16  23  17  35 thick 1
+float tile 15 25 thick 3
+float tile 17 25 thick 3
+float tile 15 29 thick 3
+float tile 17 29 thick 3
+float tile 15 33 thick 3
+float tile 17 33 thick 3
+float rect  30  23  31  35 thick 1
+float rect  25  23  30  24 thick 1
+
+archway rect 36 32 38 33 along y under 3
+tube launch 36 28 36 25  speed 0 -384 768 body 2
+surface bounce rect 34 17 38 22
+surface bounce rect 30 17 32 19
+surface bounce rect 30 14 32 16
+surface bounce rect 27 14 29 16
+surface bounce rect 27 11 29 13
+surface bounce rect 24 11 26 13
+seesaw 18 7 22 8 along x pivot 8 rest +
+pad steel 8 8
+pad glass 15 8
+prop blower 8 9 face -x region 8 9 8 20 strength 10 flag
+prop hourglass 11 15
+prop membrane 14 11 17 21
+pad rubber 16 23
+archway tile 16 25 along y
+archway tile 16 29 along y
+archway tile 16 33 along y
+prop popspikes 16 26 period 128 on 64 seed 0
+prop popspikes 16 30 period 128 on 64 seed 48
+prop popspikes 16 34 period 128 on 64 seed 96
+prop turntable 21 35 size 3 fill ooo/.oo/...
+surface sand rect 24 25 29 26
+surface sand rect 24 29 29 30
+surface sand rect 24 26 25 29
+surface sand rect 28 26 29 29
+cup 26 27
+prop bumper 25 26
+prop bumper 27 26
+prop bumper 25 28
+prop bumper 27 28
+spring 26 33 640
+
+start 36 36
+checkpoint 33 18 ball rubber   # flag 0: the net
+checkpoint 16 7 ball rubber   # flag 1: the high platform
+checkpoint 16 22 ball rubber   # flag 2: the ring of fire
+checkpoint 17 36 ball rubber   # flag 3: the carousel
+checkpoint 30 35 ball rubber   # flag 4: the helter-skelter
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 34 35   # marquee
+clock 16 4   # high platform
+clock 15 37   # hoops
+clock 31 22   # ring
+
+# the autopilot's route
+way 36 36
+way 37 33
+way 37 30
+way 36 28
+way 36 25
+way 36 20
+way 34 18
+way 33 18
+way 31 18
+way 31 15
+way 28 15
+way 28 12
+way 25 12
+way 25 9
+way 24 7
+way 22 7
+way 16 7
+way 11 7
+way 11 21
+way 16 22
+way 16 34
+way 16 36
+way 18 36
+way 20 36
+way 24 36
+way 30 36
+way 30 29
+way 30 23
+way 26 23
+way 26 27
+# the STEEL way: a branch (the tool's alone)
+way 11 7 branch STEEL
+way 8 8 branch STEEL
+way 8 23 branch STEEL
+way 9 23 branch STEEL
+way 10 22 branch STEEL
+way 16 22 branch STEEL
+# the GLASS way: a branch (the tool's alone)
+way 16 7 branch GLASS
+way 15 8 branch GLASS
+way 15 21 branch GLASS
+way 16 22 branch GLASS
+# the LEAP way: a branch (the tool's alone)
+way 26 36 branch LEAP
+way 26 33 branch LEAP
+way 26 29 branch LEAP
+way 26 27 branch LEAP

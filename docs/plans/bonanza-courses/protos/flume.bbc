@@ -1,0 +1,228 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): FLUME, "Thunder Flume" - HARD.
+# A log flume taken at speed: up the lift tower, then one long descent where braking is the mistake.
+# A DRAFT written by protos/flume.py: in no build, not `guide`, never run by the autopilot.
+course FLUME "Thunder Flume"
+width 120
+origin 528
+ball rubber
+uses boost gate pickups rotor spike tube water
+palette 0 dim ground 1
+medals 55 70
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect   7  12  12  16  flat 17   # the STATION, 5 x 4
+guard rect   7  12  12  16 side -x +x +y
+floor rect   8   8  12  11  flat 25   # the TOP of the lift hill, 4 x 3
+guard rect   8   8   9  11 side -x
+wall  rect   8   7   9   8  flat 30   # the headframe's posts and its beam
+wall  rect  11   7  12   8  flat 30
+wall  rect   9   7  11   8  flat 30
+floor rect  12   9  16  11  ramp x 12 16 25 21   # the FIRST DROP: 4 units in 4 tiles
+floor rect  16  18  27  21  flat 14   # the RAPIDS, 12 x 3
+floor rect  27  19  28  20  flat 14   # ...and where the deck broke: a splintered point
+floor half left tile 27 18 flat 14
+floor half up tile 27 20 flat 14
+guard rect  16  20  20  21 side +y
+guard rect  16  18  17  21 side -x
+floor rect  31  17  37  22  flat 12   # the far side, 6 x 5: two units down
+floor rect  35  22  37  27  flat 12   # the turn to the sluices
+wall  rect  36  24  37  25  flat 12.5   # a bollard: the flag's lane
+floor rect  32  25  35  27  flat 12   # L
+floor rect  29  25  32  27  flat 12   # sluice 1 (a drawbridge's own floor)
+floor rect  26  25  29  27  flat 12   # the pier between the sluices
+wall  rect  26  24  27  25  flat 16   # the sluice gantry, behind the pier: two posts and a beam
+wall  rect  28  24  29  25  flat 16
+wall  rect  27  24  28  25  flat 16
+floor rect  23  25  26  27  flat 12   # sluice 2
+floor rect  20  25  23  27  flat 12   # L
+guard rect  20  26  23  27 side +y
+guard rect  20  25  23  26 side -y
+floor rect  10  23  20  33  flat 12   # the whirlpool's TERRACE, 10 x 10
+wall  rect  10  23  11  24  flat 18
+wall  rect  10  24  11  25  flat 19
+wall  rect  10  25  11  26  flat 17
+wall  rect  10  26  11  27  flat 18
+wall  rect  10  27  11  28  flat 16
+wall  rect  10  29  11  30  flat 16
+wall  rect  10  30  11  31  flat 15
+wall  rect  10  31  11  32  flat 14
+wall  rect  10  32  11  33  flat 14
+wall  rect  11  23  12  24  flat 17
+wall  rect  12  23  13  24  flat 18
+wall  rect  13  23  14  24  flat 16
+wall  rect  14  23  15  24  flat 15
+wall  rect  15  23  16  24  flat 14
+floor rect  10  28  11  29  flat 14   # a ledge in the crags: the terrace clock's
+wall  rect   9  16  10  17  flat 15
+wall  rect  10  16  11  17  flat 12
+wall  rect   9  17  10  18  flat 18
+wall  rect  10  17  11  18  flat 15
+wall  rect   9  18  10  19  flat 17
+wall  rect  10  18  11  19  flat 14
+wall  rect   9  19  10  20  flat 20
+wall  rect  10  19  11  20  flat 17
+wall  rect   9  20  10  21  flat 18
+wall  rect  10  20  11  21  flat 15
+wall  rect   9  21  10  22  flat 20
+wall  rect  10  21  11  22  flat 17
+wall  rect   9  22  10  23  flat 19
+wall  rect  10  22  11  23  flat 16
+wall  rect  10  33  20  34  flat 14   # the CLIFF: the waterfall's mouth is in its face
+guard rect  19  27  20  33 side +x
+wall  rect  12  34  13  36  flat 8   # rocks
+wall  rect  12  36  13  38  flat 6
+floor rect  13  38  19  39  flat 4   # the south bank
+floor rect  19  34  21  39  flat 4   # the east bank
+wall  rect  20  34  21  36  flat 5.5   # rocks: one lane out
+wall  rect  20  37  21  39  flat 5.5
+floor rect  21  35  22  38  ramp x 21 22 4 3   # the log jam: fall 1
+floor rect  22  35  23  38  flat 3   # J
+floor rect  23  35  24  38  ramp x 23 24 3 2   # the log jam: fall 2
+floor rect  24  35  25  38  flat 2   # J
+floor rect  25  35  26  38  ramp x 25 26 2 1   # the log jam: fall 3
+floor rect  26  35  27  38  flat 1   # J
+floor rect  27  35  31  43  flat 1   # the mill yard
+guard rect  27  42  31  43 side +y
+guard rect  30  35  31  43 side +x
+wall  rect  24  40  27  44  flat 5   # the SAWMILL
+wall  rect  24  40  25  44  flat 7   # its roof ridge, at the back
+floor rect  22  44  27  47  flat 1   # the DOCK
+float rect   9   7  11   8 thick 1
+float rect  29  25  32  27 thick 0.5
+float rect  27  24  28  25 thick 1
+float rect  23  25  26  27 thick 0.5
+float rect   8  12  11  13 thick 1
+float rect   7  13  12  14 thick 1
+float rect   7  14  12  15 thick 1
+float rect   8  15  11  16 thick 1
+float rect   8   8  12   9 thick 1
+float rect   8   9  12  10 thick 1
+float rect   9  10  11  11 thick 1
+float rect  12   9  16  10 thick 1
+float rect  12  10  14  11 thick 1
+float rect  15  10  16  11 thick 1
+float rect  16   9  29  10 thick 1
+float rect  16  10  20  11 thick 1
+float rect  21  10  24  11 thick 1
+float rect  25  10  28  11 thick 1
+float rect  27  11  29  12 thick 1
+float rect  27  12  29  13 thick 1
+float rect  27  13  29  14 thick 1
+float rect  27  14  28  15 thick 1
+float rect  17  13  27  14 thick 1
+float rect  18  14  21  15 thick 1
+float rect  22  14  25  15 thick 1
+float rect  26  14  27  15 thick 1
+float rect  17  15  19  16 thick 1
+float rect  17  16  19  17 thick 1
+float rect  17  17  18  18 thick 1
+float rect  16  18  28  19 thick 1
+float rect  16  19  27  20 thick 1
+float rect  17  20  20  21 thick 1
+float rect  21  20  24  21 thick 1
+float rect  25  20  28  21 thick 1
+float rect  31  17  37  18 thick 1
+float rect  31  18  37  19 thick 1
+float rect  31  19  37  20 thick 1
+float rect  31  20  37  21 thick 1
+float rect  32  21  36  22 thick 1
+float rect  35  22  37  23 thick 1
+float rect  35  23  37  24 thick 1
+float rect  35  24  37  25 thick 1
+float rect  35  25  37  26 thick 1
+float rect  35  26  36  27 thick 1
+float rect  32  25  35  26 thick 1
+float rect  33  26  35  27 thick 1
+float rect  26  25  29  26 thick 1
+float rect  27  26  28  27 thick 1
+float rect  20  25  23  26 thick 1
+float rect  20  26  22  27 thick 1
+
+prop platform 9 11 8 period 256 dwell 16
+chute 2 bank depth 8 way 16 10 21 way 28 10 16 way 28 14 15 way 18 14 15 way 18 18 14
+prop bumper 20 18
+prop bumper 20 20
+prop boost 21 19 face +x strength 40
+prop boost 23 18 face +x strength 40
+prop boost 25 20 face +x strength 40
+prop boost 27 19 face +x strength 40
+prop bumper 22 20
+prop bumper 24 19
+prop bumper 25 18
+prop bumper 26 20
+prop speed 22 18 for 3 respawn
+surface sand rect 31 17 34 22
+prop bridge 29 25 32 27 period 128 on 64 style picket
+prop bridge 23 25 26 27 period 128 on 64 seed 96 style picket
+pit 15 28 12 radius 4 depth 24
+teleport drop 14 27 16 29 to 15 34 out +y height 6
+water rect 13 34 19 38 top 4 bed 1 ripple 15 35
+prop popspikes 22 35 period 128 on 48 seed 0
+prop popspikes 22 36 period 128 on 48 seed 0
+prop popspikes 22 37 period 128 on 48 seed 0
+prop popspikes 24 35 period 128 on 48 seed 32
+prop popspikes 24 36 period 128 on 48 seed 32
+prop popspikes 24 37 period 128 on 48 seed 32
+prop popspikes 26 35 period 128 on 48 seed 64
+prop popspikes 26 36 period 128 on 48 seed 64
+prop popspikes 26 37 period 128 on 48 seed 64
+tube keep 27 41 25 44 via 25 41
+prop windmill 27 41
+cup 23 45
+
+start 9 14
+checkpoint 9 10 ball rubber   # flag 0: the top
+checkpoint 20 19 ball rubber   # flag 1: the gate rocks
+checkpoint 35 24 ball rubber   # flag 2: the sluices
+checkpoint 20 36 ball rubber   # flag 3: the log jam
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+floor tile 11 11  flat 21   # the tower clock's tile
+clock 11 11   # tower
+floor tile 28 17  flat 14   # the stump clock's tile
+clock 28 17   # stump
+clock 10 28   # terrace
+clock 22 44   # dock
+
+# the autopilot's route
+way 9 14
+way 9 12
+way 9 10
+way 10 10
+way 12 10
+way 16 10
+way 27 10
+way 28 11
+way 28 13
+way 27 14
+way 19 14
+way 18 15
+way 18 18
+way 18 19
+way 20 19
+way 22 19
+way 23 18
+way 25 19
+way 27 19
+way 31 19
+way 34 19
+way 35 21
+way 35 24
+way 34 26
+way 32 26
+way 29 26
+way 26 26
+way 23 26
+way 15 34
+way 18 35
+way 20 36
+way 23 36
+way 27 36
+way 29 37
+way 29 40
+way 27 41
+way 25 44
+way 24 45
+way 23 45

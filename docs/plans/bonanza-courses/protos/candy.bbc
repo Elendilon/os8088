@@ -1,0 +1,216 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): CANDY, "Sugar Rush" - MEDIUM.
+# You are the gumball: out of the machine, over gumdrops and jellies, round the liquorice whip, up the cake to the cherry.
+# A DRAFT written by protos/candy.py: in no build, not `guide`, never run by the autopilot.
+course CANDY "Sugar Rush"
+width 112
+origin 416
+ball rubber
+uses boost spike spring tube water
+palette 1 ground 1
+medals 55 70
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect  10   4  13   7  flat 20   # the GLOBE: the start, inside the machine
+guard rect  10   4  13   7 side +y +x
+wall  rect   9   3  10   4  flat 25   # the machine's domed back
+wall  rect   9   4  10   6  flat 24   # the machine's domed back
+wall  rect   9   6  10   7  flat 22.5   # the machine's domed back
+wall  rect  10   3  12   4  flat 24   # the machine's domed back
+wall  rect  12   3  13   4  flat 22.5   # the machine's domed back
+floor rect  14   5  15   7  flat 16   # the tray under the mouth
+floor rect  15   5  19   7  ramp x 15 19 16 14   # the spiral, leg 1
+floor rect  19   5  21   7  flat 14   # S
+floor rect  19   7  21  11  ramp y 7 11 14 12   # leg 2
+floor rect  19  11  21  13  flat 12   # S
+floor rect  13  11  19  13  ramp x 13 19 9 12   # leg 3, back under the machine
+guard rect  15   5  21   6 side -y
+guard rect  20   5  21  13 side +x
+guard rect  13  12  21  13 side +y
+floor rect   3   8  13  16  flat 9   # the COUNTER, 10 x 8
+guard rect   3   8  13   9 side -y
+guard rect   3   8   4  16 side -x
+guard rect   3  15   5  16 side +y
+guard rect   6  15  13  16 side +y
+floor rect   5  16   6  19  flat 9   # the neck: one lane, the flag
+floor rect   4  19   6  22  flat 9   # the spring bed
+floor rect   7  19  10  22  flat 10.5   # a JELLY: a trampoline
+floor rect  11  19  14  22  flat 11.5   # a JELLY: a trampoline
+floor rect  15  19  18  22  flat 10   # a JELLY: a trampoline
+floor rect   5  22   6  24  flat 9   # the lace
+floor rect   6  23  19  24  flat 9   # G
+floor rect  19  18  25  24  flat 8.5   # the landing
+floor rect  25  18  26  24  ramp x 25 26 8.5 8   # L
+floor rect  26  18  29  24  flat 8   # L
+floor rect  29  18  30  24  ramp x 29 30 8 7.5   # L
+floor rect  30  18  33  24  flat 7.5   # L
+floor rect  33  18  34  24  ramp x 33 34 7.5 7   # L
+floor rect  34  18  37  24  flat 7   # the forest's foot: the whip's mouth in its front edge
+wall  rect  37  18  38  24  flat 8   # a bumper wall
+surface bounce rect 37 18 38 24
+guard rect  19  18  37  19 side -y
+guard rect  19  23  34  24 side +y
+floor rect  26  32  30  34  flat 4   # the near bank
+floor rect  28  35  29  36  flat 4.75   # a MARSHMALLOW
+floor rect  28  37  29  38  flat 4.75   # a MARSHMALLOW
+wall  rect  25  34  26  39  flat 4.5   # the river's banks
+wall  rect  30  34  31  39  flat 4.5
+floor rect  25  39  31  42  flat 4   # the far bank
+floor rect  31  40  34  42  flat 4   # the candy-cane run
+floor rect  34  40  36  42  ramp x 34 36 4 5   # the lip
+floor rect  39  39  46  45  flat 2   # the icing: where the jump comes down
+floor rect  38  30  47  39  flat 4   # the CAKE's bottom tier, 9 x 9
+hole  half up tile 38 30          # a diagonal corner
+hole  half right tile 46 30          # a diagonal corner
+hole  half left tile 38 38          # a diagonal corner
+hole  half down tile 46 38          # a diagonal corner
+floor rect  40  31  45  38  flat 6   # C
+floor rect  39  32  46  37  flat 6   # C
+floor half down tile 39 31 flat 6
+floor half left tile 45 31 flat 6
+floor half right tile 39 37 flat 6
+floor half up tile 45 37 flat 6
+floor rect  41  32  44  37  flat 8   # C
+floor rect  40  33  45  36  flat 8   # C
+floor half down tile 40 32 flat 8
+floor half left tile 44 32 flat 8
+floor half right tile 40 36 flat 8
+floor half up tile 44 36 flat 8
+float rect   0   0  60  60
+float rect  10   4  13   7 thick 13
+float rect   9   3  10   4 thick 18
+float rect   9   4  10   6 thick 17
+float rect   9   6  10   7 thick 15.5
+float rect  10   3  12   4 thick 17
+float rect  12   3  13   4 thick 15.5
+float rect  13   5  14   6 thick 13.5
+float rect  14   5  15   7 thick 9
+float rect   3   8  13  16 thick 2
+float rect   4  16   6  22 thick 2
+float rect   7  19  10  22 thick 1
+float rect  11  19  14  22 thick 1
+float rect  15  19  18  22 thick 1
+float rect   5  22  19  24 thick 1
+
+tube drop 12 5 14 5  out +x height 2 body 20.5
+surface sand rect 14 5 15 7
+hump rect 10 9 13 12 9 height 17
+hump rect 7 12 10 15 9 height 17
+hump rect 4 9 7 12 9 height 17
+spring 5 19 640
+spring 5 20 640
+spring 5 21 640
+surface bounce rect 7 19 10 22
+surface bounce rect 11 19 14 22
+surface bounce rect 15 19 18 22
+surface sand rect 19 19 22 22
+prop bumper 26 19
+prop bumper 27 22
+prop bumper 28 20
+prop bumper 30 18
+prop bumper 31 22
+prop bumper 32 20
+prop bumper 35 19
+prop boost 34 22 face +y
+prop boost 34 23 face +y
+prop boost 35 22 face +y
+prop boost 35 23 face +y
+chute 2 bank depth 8 way 35 24 7 way 35 28 6 way 28 28 6 way 28 32 4
+water rect 26 34 30 35 top 4 bed 1.5
+water rect 26 36 30 37 top 4 bed 1.5 ripple 27 36
+water rect 26 38 30 39 top 4 bed 1.5
+water rect 26 35 28 36 top 4 bed 1.5
+water rect 29 35 30 36 top 4 bed 1.5
+water rect 26 37 28 38 top 4 bed 1.5
+water rect 29 37 30 38 top 4 bed 1.5
+prop boost 31 40 face +x
+prop boost 31 41 face +x
+prop boost 32 40 face +x
+prop boost 32 41 face +x
+prop boost 33 40 face +x
+prop boost 33 41 face +x
+surface sand rect 39 39 42 43
+spring 42 39 512
+spring 46 34 512
+spring 43 37 512
+prop popspikes 41 33 period 128 on 48 seed 0
+prop popspikes 42 33 period 128 on 48 seed 16
+prop popspikes 43 33 period 128 on 48 seed 32
+prop popspikes 43 34 period 128 on 48 seed 48
+prop popspikes 43 35 period 128 on 48 seed 64
+prop popspikes 42 35 period 128 on 48 seed 80
+prop popspikes 41 35 period 128 on 48 seed 96
+prop popspikes 41 34 period 128 on 48 seed 112
+cup 42 34
+
+start 10 5
+checkpoint 5 17 ball rubber   # flag 0
+checkpoint 35 21 ball rubber   # flag 1
+checkpoint 29 40 ball rubber   # flag 2
+checkpoint 44 37 ball rubber   # flag 3
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 10 6   # machine
+clock 19 18   # landing
+clock 25 41   # river
+floor tile 49 32  flat 5   # the cake clock's tile
+clock 49 32   # cake
+
+# the autopilot's route
+way 10 5
+way 12 5
+way 14 5
+way 19 6
+way 20 6
+way 20 11
+way 20 12
+way 19 12
+way 13 12
+way 12 12
+way 10 13
+way 8 11
+way 6 12
+way 5 14
+way 5 16
+way 5 18
+way 5 20
+way 8 20
+way 12 20
+way 16 20
+way 20 20
+way 25 20
+way 27 21
+way 29 19
+way 31 21
+way 33 19
+way 35 21
+way 35 23
+way 35 24
+way 35 27
+way 34 28
+way 28 28
+way 28 31
+way 28 33
+way 28 39
+way 29 41
+way 31 41
+way 39 41
+way 42 41
+way 42 39
+way 42 38
+way 45 38
+way 46 37
+way 46 34
+way 45 34
+way 45 36
+way 44 37
+way 43 37
+way 43 36
+way 43 35
+way 42 34
+# the LACE way: a branch (the tool's alone)
+way 5 20 branch LACE
+way 5 23 branch LACE
+way 19 23 branch LACE
+way 21 21 branch LACE
