@@ -1,0 +1,187 @@
+# PROTOTYPE (docs/plans/bonanza-courses/protos/README.md): MANOR, "Hollow Manor" - HARD.
+# Trapdoors, a stair that will not keep still, a bookcase that is a door - then cross the cobweb and rise up the chimney as the ghost.
+# A DRAFT written by protos/manor.py: in no build, not `guide`, never run by the autopilot.
+course MANOR "Hollow Manor"
+width 120
+origin 624
+ball rubber
+uses gate glass seesaw spike tube wind
+palette 1 dim
+medals 60 78
+limit 99
+target 90
+
+# rooms (the sketch's sections), walls and guard rails
+floor rect   8  14   9  30  flat 17   # the RIDGE, 1 wide, 16 long
+floor rect   9  14  12  26  ramp x 9 12 17 14   # the roof's front slope
+guard rect  11  14  12  26 side +x
+floor rect   9  21  10  22  flat 17   # the weathercock's dormer
+floor rect   7  11  10  14  flat 17   # the BELFRY, 3 x 3
+wall  rect   6  10  10  11  flat 23   # the tower's back walls
+wall  rect   6  11   7  14  flat 23
+wall  rect   6  10   7  11  flat 26   # the spire
+floor rect  12  14  14  26  flat 11   # the GALLERY, 2 wide, no rail on the hall side
+floor rect  10  26  14  30  flat 11   # the LIBRARY
+floor rect   9  28  10  29  flat 11   # the bookcase's alcove
+wall  rect   9  26  10  28  flat 14   # bookshelves
+wall  rect   9  29  10  30  flat 12   # a low cabinet: the alcove stays in view
+guard rect  10  29  14  30 side +y
+floor rect  14  15  15  16  flat 11   # the stair's head
+floor rect  14  20  15  21  flat 9   # a landing
+floor rect  14  25  15  26  flat 7   # a landing
+floor rect  14  30  15  31  flat 5   # the stair's foot
+floor rect  15  15  21  31  flat 5   # the HALL, 6 x 16
+guard rect  20  23  21  31 side +x
+floor rect  21  17  24  18  flat 5   # the door and its mat
+guard rect  21  17  23  18 side -y +y
+wall  rect  23  16  24  17  flat 7   # the door's jambs
+wall  rect  23  18  24  19  flat 7
+floor rect  24  16  25  19  flat 4.5   # the step
+floor rect  25  20  32  32  flat 4   # the GRAVEYARD
+floor rect  25  16  30  20  flat 4   # G
+floor rect  32  28  35  30  flat 4   # the lane to the lych gate
+wall  rect  32  27  33  28  flat 6.5   # the lych gate's posts
+wall  rect  32  30  33  31  flat 5.5
+guard rect  33  28  35  30 side -y +y +x
+guard rect  25  23  26  31 side -x
+guard rect  26  27  32  28 side -y
+guard rect  25  23  31  24 side -y
+guard rect  31  20  32  28 side +x
+guard rect  31  30  32  32 side +x
+wall  rect  27  29  28  30  flat 5.25   # a headstone
+wall  rect  29  30  30  31  flat 5.25   # a headstone
+wall  rect  30  25  31  26  flat 5.25   # a headstone
+wall  rect  28  24  29  25  flat 5.25   # a headstone
+wall  rect  27  26  28  27  flat 5.25   # a headstone
+wall  rect  26  20  27  21  flat 5.25   # a headstone
+wall  rect  28  22  29  23  flat 5.25   # a headstone
+wall  rect  30  20  31  21  flat 5.25   # a headstone
+wall  rect  26  18  27  19  flat 5.25   # a headstone
+wall  rect  28  17  29  18  flat 5.25   # a headstone
+floor rect  21  23  25  31  flat 2.5   # the CELLAR
+floor rect  27  32  28  33  flat 4   # the crypt's door
+floor rect  26  33  29  36  flat 4   # the CRYPT
+floor rect   8  30   9  31  flat 11   # the HEARTH
+floor rect   8  31  12  33  flat 11   # the chimney breast
+wall  rect   7  29   8  32  flat 20   # the chimney's shoulders
+wall  rect   7  30   8  31  flat 23   # the chimney stack
+floor rect  10  33  11  36  flat 11   # the COBWEB (a membrane: glass only)
+floor rect   9  36  12  40  flat 11   # the STUDY: a room with no door
+floor rect   8  38   9  39  flat 11   # the bookcase, from behind
+wall  rect   8  36   9  38  flat 14   # the same bookshelves
+wall  rect   8  39   9  40  flat 12
+float rect  14  15  21  31 thick 0.5
+
+prop blower 9 21 face -x region 8 20 8 22 strength 6 gust 48 80 flag
+prop gate 8 14 channel ring along y
+prop blower 12 17 face +x region 12 16 13 18 strength 10 gust 48 80
+prop blower 12 22 face +x region 12 21 13 23 strength 10 gust 48 80 seed 64
+teleport keep 9 28 to 8 38 out +x
+seesaw 14 16 15 20 along y pivot 10 rest + period 256 flat 32 seed 88
+seesaw 14 21 15 25 along y pivot 8 rest + period 256 flat 32 seed 176
+seesaw 14 26 15 30 along y pivot 6 rest + period 256 flat 32
+prop crack 15 21
+prop crack 15 23
+prop crack 15 25
+prop crack 15 27
+prop crack 16 22
+prop crack 16 24
+prop crack 16 26
+prop crack 16 28
+prop crack 17 21
+prop crack 17 23
+prop crack 17 25
+prop crack 17 27
+prop crack 18 22
+prop crack 18 24
+prop crack 18 28
+prop crack 19 21
+prop crack 19 23
+prop crack 20 22
+prop crack 20 24
+prop crack 20 28
+prop bumper 17 22
+prop bumper 18 23
+prop bumper 16 27
+prop gate 23 17 channel plus along x art door
+prop plate 24 16 channel plus
+tube drop 19 26 21 26  out +x height 1
+surface sand rect 21 25 23 28
+surface sand rect 18 25 19 26
+surface sand rect 18 26 19 27
+surface sand rect 18 27 19 28
+surface sand rect 19 25 20 26
+surface sand rect 19 27 20 28
+prop key 22 23 channel cross
+tube keep 24 30 26 30 
+prop gate 27 32 channel cross along y style picket
+prop blower 8 30 face up region 8 30 8 30 strength 40 top 8 lift
+prop membrane 10 33 11 36
+prop key 11 39 channel ring
+pad glass 10 37
+
+goal  rect 7 11 8 13  flat 17
+goal  rect 26 34 28 36  flat 4 exit 1 hidden
+start 34 29
+checkpoint 21 17 ball rubber   # flag 0
+checkpoint 14 15 ball rubber   # flag 1
+checkpoint 10 36 ball glass   # flag 2
+
+# clocks: on a corner of a floor off the way, or on a tile one out from it
+clock 31 31   # graveyard
+clock 20 15   # hall
+clock 11 31   # chimney
+clock 9 11   # bell
+
+# the autopilot's route
+way 34 29
+way 31 29
+way 30 28
+way 28 28
+way 26 28
+way 25 27
+way 25 26
+way 26 25
+way 29 25
+way 31 24
+way 31 22
+way 29 21
+way 27 21
+way 25 20
+way 25 18
+way 25 16
+way 24 16
+way 24 17
+way 20 17
+way 19 20
+way 16 23
+way 15 26
+way 15 29
+way 14 30
+way 14 15
+way 13 15
+way 13 26
+way 11 28
+way 9 28
+way 8 38
+way 9 38
+way 11 39
+way 10 37
+way 10 36
+way 10 32
+way 8 31
+way 8 30
+way 8 29
+way 8 14
+way 8 12
+way 7 12
+# the CRYPT way: a branch (the tool's alone)
+way 18 24 branch CRYPT
+way 19 26 branch CRYPT
+way 21 26 branch CRYPT
+way 22 23 branch CRYPT
+way 24 30 branch CRYPT
+way 26 30 branch CRYPT
+way 27 31 branch CRYPT
+way 27 32 branch CRYPT
+way 27 35 branch CRYPT
