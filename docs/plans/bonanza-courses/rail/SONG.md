@@ -32,7 +32,7 @@ Mountain line) and once onto a falling one (the Coast line). The course's one ch
 | tempo | 2/4 at 204.8 to the quarter, 102.4 bars a minute (a galop's): `groove 4`, `unit 16`, a 16th one row of 4 sub-ticks (73 ms), a bar 8 rows (32 sub-ticks, 0.59 s), a pattern 4 bars (`rows 32`, 128 sub-ticks, 2.34 s) |
 | form | intro 8 bars, then A 16, B 24, A 16, C 24 for ever: **the loop is 80 bars, 20 patterns, 2,560 sub-ticks, 46.9 s**; one pass with the intro **51.6 s** |
 | instruments | organ (lead, the whistle), glockenspiel, harp, pedal: only the bank's patches MEASURED true (KEEP.md section 16). Drums kick, snare, hat; no tom, no clap |
-| size | **2,221 bytes** packed (22 order rows, 46 phrases), **1,139 bytes LZ4** (`os88lz.lz4_compress`). Beside the others: Clockwork Keep 1,601 / 1,054, Castle Climb 1,333 / 1,089, Kite Hill 1,253 / 740, Treasure Vault 827 / 584. The largest song before compression and about the same as Castle Climb after it: the 16th circles and the 8th hats are many events, and a galop repeats its strains, which LZ4 takes back |
+| size | **2,221 bytes** packed (22 order rows, 49 phrases), **1,139 bytes LZ4** (`os88lz.lz4_compress`). Beside the others: Clockwork Keep 1,601 / 1,054, Castle Climb 1,333 / 1,089, Kite Hill 1,253 / 740, Treasure Vault 827 / 584. The largest song before compression and about the same as Castle Climb after it: the 16th circles and the 8th hats are many events, and a galop repeats its strains, which LZ4 takes back |
 
 ## Section by section
 
