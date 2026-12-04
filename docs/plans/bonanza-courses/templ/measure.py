@@ -310,12 +310,12 @@ def m_spikes(L):
 def m_lift(L):
     c = L.c
     print("THE LIFT (30, 23): from rest at its foot (30, 24) at phase d, steel: the least wait (in steps of 8) after "
-          "which the pair -y, then -x and -y at the top, reaches the rubber pad (28, 22)")
+          "which the pair -y, then at the top -x, -y and -x, reaches the rubber pad (28, 22)")
     out = []
     for d in range(0, 256, 32):
         for w in range(0, 264, 8):
             p = ball(c, 30, 24, n=d, mat=STEEL, ch=PLUS)
-            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (MY if zu(p) < 6.9 else (MX if cell(p)[0] > 28 else MY)), 700,
+            r, i = run(p, lambda p, i: 0 if i < w or (p.onp and zu(p) < 6.9) else (MY if zu(p) < 6.9 else (MX if cell(p)[0] > 29 or cell(p)[1] <= 22 else MY)), 700,
                        stop=lambda p: p.mat == RUBBER)
             if r == "stop":
                 out.append("%d: wait %.1f s, there %.1f s" % (d, w / SEC, i / SEC))
