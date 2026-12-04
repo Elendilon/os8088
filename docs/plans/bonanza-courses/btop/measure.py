@@ -122,7 +122,7 @@ def fmt_hops(ok):
 
 # ---- the places (btop/sketch.py's) --------------------------------------------------------------------------------
 HIGH = 8                    # the high wire's column: level y 9 - 18, its ramp 19 - 20; the steel pad (8, 8)
-LOW = 11                    # the low wire: its ramp y 9 - 10, spans y 11 - 12, 14 - 16 (+RISE), 18 - 20 (+2 RISE)
+LOW = 11                    # the low wire: spans y 9 - 12 (z 7), 14 - 16 (7.75), 18 - 20 (8.5); the far platform z 5
 LIPS = (12, 16)             # the last tile of the low wire before each break (the breaks are y 13 and y 17)
 NET = (14, 17)              # the net's columns (14 - 16), y 10 - 20; its ramp (15, 9) and the glass pad (15, 8)
 FAR = 21                    # the far platform's first row
@@ -204,7 +204,8 @@ HOPPERS = [(t1, a, b, hy, ag) for t1 in (0.4, 0.5, 0.6) for a in (PX, K_D) for b
 
 def wire_low(c, mat):
     """every HOPPER from rest at (11, 5) and (11, 8) on the high platform: -> (tried, across, fastest steps); across
-    is grounded on the far platform within a tile of the wire's column (not glass blown onto the net and across it)"""
+    is grounded on the far platform within a tile of the wire's column, unbroken (glass that climbs the wire
+    shatters on the drop at its end: run() counts that SHAT, not across)"""
     n = ok = 0
     best = None
     for h in HOPPERS:
@@ -239,8 +240,8 @@ def m_cannon(L):
                                                            land[0] / SEC if land else 0, cell(p), 900 / SEC))
 
 
-MATS = ((30, 17), (30, 15), (28, 15), (28, 13), (26, 13), (26, 11))      # the sketch's: 2 x 2, z 4 + 0.5 i
-STAGE = (22, 6, 6, 5)
+MATS = ((30, 17), (30, 15), (30, 13), (30, 11))      # the sketch's: 2 x 2 springs, z 4 + 0.75 i
+STAGE = (22, 6, 10, 5)
 
 
 def _toward(p, tx, ty, lead, dead=0.15):
@@ -281,7 +282,7 @@ def tramp_chain(c, mat, lead, first=0):
 
 def m_tramp(L):
     c = course(L)
-    print("THE TRAMPOLINES: six spring mats of %s, a climb from mat 1 to the top stage" % "the sketch's strength")
+    print("THE TRAMPOLINES: four spring mats, a climb from mat 1 to the top stage by a steering player")
     for mat in (RUB, STL, GLS):
         rows = []
         for lead in (0, 8, 16, 24, 32):
@@ -424,3 +425,64 @@ def m_soft(L):
     print("   the cup with NO fall from %d of them; the cup or a fall from %d" % (len(ok), len(anyhow)))
     print("   no cup without a fall from: %s; none at all from: %s" % (
         sorted(set(succ) - ok) or "none", sorted(set(succ) - anyhow) or "none"))
+
+
+def m_exits(L):
+    """the tool's own search (bbcourse.autopilot_run) over the route and each branch, on the FULL compile"""
+    c = B.compile_course(open(L).read(), os.path.basename(L))
+    print("THE ROUTE AND THE BRANCHES (the tool's own search, the full compile)")
+    for br in [None] + sorted(c.src.branches if hasattr(c.src, "branches") else []):
+        r = B.autopilot_run(c, br)
+        p = B.Physics(c, play=True)
+        p.tsec = 0
+        mats = []
+        for k in r["keys"]:
+            p.step(k)
+            if not mats or mats[-1] != p.mat:
+                mats.append(p.mat)
+        print("   %-6s %d steps (%.1f s), %s, %d falls, %d Hops, %d flags, the balls %s" % (
+            br or "route", len(r["keys"]), len(r["keys"]) / SEC, "the cup" if p.goal else "NO GOAL (%s)" % r["reason"],
+            p.nfall, p.nhop, p.nckpt, " > ".join(MATN[m] for m in mats)))
+
+
+def runs(path, out):
+    """each branch's run as a demo log for `--guide --log`: BZD<name>-<BRANCH>.BIN.  Refused unless it reaches the cup"""
+    c = B.compile_course(open(path).read(), os.path.basename(path))
+    for br in ("STEEL", "LOW", "LEAP"):
+        r = B.autopilot_run(c, br)
+        p = B.Physics(c, play=True)
+        p.tsec = 0
+        for k in r["keys"]:
+            p.step(k)
+        if not p.goal:
+            sys.exit("measure.py: the branch %s does not reach the cup (%s)" % (br, r["reason"]))
+        fn = os.path.join(out, "BZD%s-%s.BIN" % (c.name, br))
+        with open(fn, "wb") as f:
+            f.write(bytes(B.encode_log(r["keys"], 0, c.ball, True, c.ident)))
+        print("%s: %d steps (%.1f s), %d falls, %d Hops, %d flags" % (fn, len(r["keys"]), len(r["keys"]) / SEC,
+                                                                     p.nfall, p.nhop, p.nckpt))
+
+
+SECTIONS = collections.OrderedDict((("cannon", m_cannon), ("tramp", m_tramp), ("wires", m_wires), ("acts", m_acts),
+                                    ("held", m_held), ("soft", m_soft), ("exits", m_exits)))
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == "--only":
+            only = sys.argv[i + 1].split(",")
+            args = [x for x in args if x != sys.argv[i + 1]]
+        elif a == "--runs":
+            args = [x for x in args if x != sys.argv[i + 1]]
+            return runs(args[0] if args else DEFAULT, sys.argv[i + 1])
+    path = args[0] if args else DEFAULT
+    for name, fn in SECTIONS.items():
+        if only is None or name in only:
+            fn(path)
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
