@@ -70,6 +70,8 @@ p.seesaw(30, 22, 32, 26, "y", ZP, rest="+")
 # the BRASS STEPS: two 3/4 hops up to the beam's raised near arm (a ball on it levels the Scales again)
 p.floor("W", 29, 26, 30, 27, ZH + 0.75, "the brass steps")
 p.floor("W", 29, 25, 30, 26, ZHI)
+# the STANDARD: the brass column the beam hangs from, behind the pivot (it hides nothing: all void up-screen)
+p.wall(28, 23, 29, 25, ZP + 5, col=BRASS, note="the Scales' standard", thick=6)
 
 # 3. THE FURNACE (the LOW ledge: steel): coals, the lodestone, the PLUS plate, the flue ------------------------
 p.floor("F", 31, 19, 35, 22, ZH, "the LOW ledge, 4 x 3: where the tipped beam lies down")
@@ -100,6 +102,8 @@ p.ramp("V", "y", 28, 41, 30, 43, ZH, ZV)
 p.floor("V", 28, 43, 30, 50, ZV, "the hall of RETORTS, 2 x 7")
 for i, y in enumerate((44, 45, 46)):
     p.popspikes([(28, y), (29, y)], 128, 64, seed=32 * i, step=1)
+for y in (44, 46):                 # the retorts themselves: two brass vessels behind the hall (void up-screen)
+    p.wall(27, y, 28, y + 1, ZV + 2.5, col=BRASS, note="a retort", thick=4)
 p.floor("V", 32, 48, 34, 50, ZV, "across the gap")
 p.floor("V", 34, 48, 36, 50, ZV, "the WHEEL's cells")
 p.turntable(34, 48, 2, "oo/..")
@@ -107,6 +111,7 @@ p.floor("V", 36, 49, 38, 50, ZV, "the gate's neck")
 p.gate(37, 49, "ring", "x")
 p.floor("V", 38, 47, 41, 51, ZV, "the STONE's dais")
 p.guard(38, 47, 41, 51, sides=["-y", "+x", "+y"])
+p.wall(41, 45, 43, 47, ZV + 5, col=STONE, note="the vault's tower, behind the dais", thick=7)
 p.goal(39, 48, 41, 50, ZV)
 p.exit("EXIT 0: the Philosopher's Stone")
 
@@ -143,7 +148,7 @@ p.clock(17, 20, ZG, "gallery")
 p.clock(45, 33, ZC, "cellar", own_tile=True)
 p.clock(40, 47, ZV, "stone")
 
-p.route = [(33.5, 30.5), (33, 32.6), (31.6, 32.8), (31.5, 27.5), (31.5, 26), (31.5, 22), (31.8, 20.6), (35, 21),
+p.route = [(33.5, 30.5), (32.6, 31.7), (31.6, 31), (31.5, 27.5), (31.5, 26), (31.5, 22), (31.8, 20.6), (35, 21),
            (39, 21), (41.5, 21.5), (41.6, 23), (41.5, 29), (41.5, 31), (42.5, 32.5), (41.5, 33.5), (34.5, 33.5),
            (32.6, 33.4), (30.5, 29.5), (30.4, 26.5), (29.5, 26.5), (29.5, 25.5), (30.3, 25.4), (30.3, 28.5),
            (30.4, 32.6), (30.7, 30.5), (30.7, 26), (30.5, 22), (30.4, 20.5), (29, 19.2), (26, 19), (23, 19),

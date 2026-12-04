@@ -96,6 +96,9 @@ hole  half up tile 5 17          # a diagonal corner
 hole  half right tile 10 17          # a diagonal corner
 hole  half left tile 5 24          # a diagonal corner
 hole  half down tile 10 24          # a diagonal corner
+floor half down tile 12 16 flat 2.5
+floor half left tile 13 16 flat 2.5
+floor rect  12  17  14  19  flat 2.5   # the dinghy
 floor rect  22  37  23  39  flat -1   # out of the arch
 floor rect  20  39  26  47  flat -1   # the SEABED
 hole  half up tile 20 39          # a diagonal corner
@@ -151,6 +154,7 @@ float rect   9  10  15  11 thick 0.5
 float rect   3   8   4   9 thick ground
 float rect   3   7   6   8 thick 0.75
 float rect   4   8   5   9 thick 0.75
+float rect  12  16  14  19 thick 1
 float rect  20  37  26  47 thick 1
 float rect  14  40  19  46 thick 0.5
 float rect  21  47  25  55 thick 1
@@ -205,7 +209,6 @@ checkpoint 22 38 ball steel   # flag 3 (steel)
 floor tile 32 40  flat 2   # the quay clock's tile
 clock 32 40   # quay
 clock 3 36   # galleon
-floor tile 12 17  flat 6   # the lagoon clock's tile
 clock 12 17   # lagoon
 floor tile 20 53  flat 0.5   # the wreck clock's tile
 clock 20 53   # wreck

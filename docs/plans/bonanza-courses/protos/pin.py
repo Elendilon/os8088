@@ -142,13 +142,14 @@ ZL = ZK + 2                              # the lock's landing, the ramp's top: t
 ZG = ZL + 1                              # the jackpot gallery: a unit over the landing (rubber's hop, not steel's)
 PV = Z4 - 1                              # the flippers' pivot: outer ends level with the inlanes, tips a unit under it
 ZP = 2                                   # the cabinet's plinth and apron
-S2, S4 = 27, 43                          # where the bumpers' tier and the slingshots' tier start
+S2, S4 = 27, 41                          # where the bumpers' tier and the slingshots' tier start
 SV = S4 + 6                              # the slingshots' feet: the drain's mouth
-SLB = SV + 6                             # the plunger lane's foot
+SLB = SV + 4                             # the plunger lane's foot
 SE = SV + 12                             # the cabinet's foot
 
 # 1. THE HEAD: the backglass, the jackpot gallery, the arch's housing ---------------------------------------
-p.box("wall", "G", -13, 13, 3, 7, ZG + 8, note="the BACKGLASS", col=GLASS)
+p.box("wall", "G", -13, 13, 3, 7, ZG + 7, note="the BACKGLASS", col=GLASS)
+p.box("wall", "G", -7, 7, 3, 7, ZG + 9, note="...and its marquee", col=GLASS)
 p.box("floor", "G", -11, 9, 7, 15, ZG, note="the JACKPOT gallery")
 p.box("wall", "G", 9, 13, 7, 15, ZG + 1, note="the arch's housing")
 # 2. THE PLAYFIELD, in tiers -------------------------------------------------------------------------------
@@ -161,7 +162,7 @@ for a0 in (-5, -1, 3):
     p.box("floor", "F", a0, a0 + 2, 21, S2, ZT, note="a top lane")
 for a0 in (-3, 1, 5):
     p.box("wall", "F", a0, a0 + 2, 21, S2, ZT + 1, note="a lane divider")
-p.box("wall", "F", -7, -5, 23, S2, ZT + 1)
+p.box("wall", "F", -7, -5, 23, S2, ZK + 1)
 p.box("floor", "F", -7, 7, S2, S4, Z2, note="the bumpers' and the saucer's tier")
 p.box("floor", "F", -5, 5, S4, SV, Z4, note="between the slingshots; its front edge is the DRAIN's mouth")
 p.box("floor", "F", 5, 7, S4, SV + 2, Z4, note="the right inlane")
@@ -174,6 +175,7 @@ p.box("floor", "R", -11, -9, 25, 31, ZL - 2)
 p.box("floor", "R", -11, -9, 21, 25, ramp=(21, 25, ZL, ZL - 2))
 # 4. THE CABINET: plinth, apron, rails ----------------------------------------------------------------------
 p.box("wall", "F", 7, 13, SLB, SE, ZP, note="the cabinet's plinth")
+p.box("wall", "F", 9, 11, SLB, SLB + 2, ZB + 1, note="the lane's foot")
 p.box("wall", "F", -13, -9, S4, SE, ZP)
 p.box("wall", "F", -9, -7, SV + 2, SE, ZP)
 p.box("wall", "F", -7, 7, SE - 2, SE, ZP, note="the apron")
@@ -209,9 +211,9 @@ for sg in (1, -1):
     p.tile("floor", "F", sg * 5, SV + 2, Z4)
 p.tile("floor", "F", 0, SV + 7, PV - 1)
 # magnet posts
-MAG = [((6, S2 + 1), "+y", 2, Z2), ((-6, S2 + 11), "+x", 2, Z2), ((7, SV), "+y", 4, Z4), ((-7, SV), "+x", 4, Z4)]
+MAG = [((6, S2 + 1), "+y", 2, Z2 + 1.5), ((-6, S2 + 5), "+x", 2, Z2 + 1.5), ((7, SV), "+y", 4, Z4 + 1), ((-7, SV), "+x", 4, Z4 + 1)]
 for (a, s), f, n, z in MAG:
-    p.tile("floor", "F", a, s, z + 1.5)
+    p.tile("floor", "F", a, s, z)
 
 # ---- props -------------------------------------------------------------------------------------------------
 p.start = C(10, SLB - 3)
@@ -222,7 +224,7 @@ p.plate(*C(-4, 24), ch="ring")
 p.plate(*C(6, S4 - 3), ch="plus")
 for a, s in ((0, S2 + 1), (-3, S2 + 4), (3, S2 + 4)):
     p.bumper(*C(a, s))
-SP = S2 + 9                                # the saucer's centre cell
+SP = S2 + 7                                # the saucer's centre cell
 x, y = C(0, SP)
 p.raw("pit rect %d %d %d %d %g depth 5" % (x - 1, y - 1, x + 2, y + 2, Z2))
 p.g("pit", at=(x + 0.5, y + 0.5), z=Z2, r=1.5, hole=1)
@@ -240,10 +242,10 @@ p.windmill(*C(-6, S4 + 1), out=C(-10, S4 - 3))
 p.teleport(C(-8, 16), C(-6, 16), out="+x")
 p.pad("rubber", *C(-5, 17))
 p.flag(*C(-6, 20), ball="rubber", name="flag 1")
-p.cup(*C(0, 10))
+p.cup(*C(0, 12))
 p.exit("JACKPOT")
 p.clock(*C(12, SLB - 3), z=ZB, name="start", own_tile=True)
-p.clock(*C(-12, 36), z=ZL - 3, name="ramp", own_tile=True)
+p.clock(*C(-12, 36), z=ZL - 3.5, name="ramp", own_tile=True)
 p.clock(*C(6, 8), z=ZG, name="gallery")
 
 
@@ -264,13 +266,13 @@ def route(*pts):
 RAMP_UP = [(-10, S4 - 2), (-11, S4 - 3), (-10, S4 - 5), (-10, 33), (-10, 23), (-10, 20)]
 p.route, arcs = route(
     # the first pass: steel
-    (10, SLB - 2), (10, SLB - 6), "fly", (10, SLB - 21), (10, 19), (8.5, 17.5), (4, 17), (-2, 18), (-3, 20), (-4, 22),
-    (-4, 25), (-4, 28), (-1.5, 30), (-2.5, 33.5), (0, SP + 1), "fly", (5.2, SP + 2.2), (6, S4 - 2), (6, S4 + 2),
+    (10, SLB - 2), (10, SLB - 6), "fly", (10, 33), (10, 19), (8.5, 17.5), (4, 17), (-2, 18), (-3, 20), (-4, 22),
+    (-4, 25), (-4, 28), (-1.5, 30.5), (-1.6, 32.6), (0, SP + 1), "fly", (5.2, SP + 2.2), (6, S4 - 2), (6, S4 + 2),
     (6, SV + 2), (5, SV + 3), (1, SV + 7), (0, SV + 8), (-1, SV + 7), (-5, SV + 3), (-6, SV + 2), (-6, S4 + 4),
     (-6, S4 + 2), *RAMP_UP, (-8, 17), (-6, 17), (-5, 18),
     # the second pass: rubber
-    (-6, 21), (-4.6, 22), (-4, 24), (-4, 28), (-5.6, 31), (-5, 36), (-5, S4 - 2), "fly", (-6, S4), (-5.6, S4 + 1.4),
-    (-6, S4 + 2), *RAMP_UP, (-10, 17), "fly", (-10, 14), (-6, 11.5), (0, 11))
+    (-6, 21), (-4.6, 22), (-4, 24), (-4, 28), (-1.4, 31), (-2.2, 33), (-4, 35.5), (-5, S4 - 2), "fly", (-6, S4), (-5.6, S4 + 1.4),
+    (-6, S4 + 2), *RAMP_UP, (-8.5, 17), "fly", (-7.5, 14), (0, 13))
 p.arcs |= {("main", i) for i in arcs}
 
 if __name__ == "__main__":
