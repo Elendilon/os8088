@@ -5,8 +5,8 @@
 # --force; in no build (no BZ_COURSES entry, no pathway pad).
 course RAIL "Roundhouse Junction"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 120
-origin 512
+width 112
+origin 448
 ball rubber
 uses archway boost gate life spike tube turntable
 palette 2 ground 1
@@ -16,31 +16,31 @@ limit 99
 target 90
 
 # rooms (the sketch's sections), walls and guard rails
-floor rect  12  34  18  36  flat 2   # the STATION's two tracks
-floor rect  13  33  18  34  flat 2   # its platform
-wall  rect  15  32  18  33  flat 5.5   # the station house
-guard rect  12  35  18  36 side +y
-guard rect  17  33  18  36 side +x
-floor rect  10  33  12  35  flat 2   # the west curve: a 45-degree corner, as every curve of the oval
-floor rect  11  35  12  36  flat 2   # T
-hole  half left tile 10 34          # a diagonal corner
-hole  half left tile 11 35          # a diagonal corner
-floor half left tile 12 33 flat 2
-guard rect  10  33  11  34 side -x
-floor rect  11  31  12  33  flat 2   # single track: the crossing's flag
-floor rect  10  30  12  31  flat 2   # T
-floor rect  10  27  12  30  flat 2   # the LEVEL CROSSING: two timed drawbridges, a lane each
-floor rect  10  25  12  27  flat 2   # T
-guard rect  10  25  12  27 side -x +x
-guard rect  10  30  12  31 side -x +x
-floor rect  10  21  12  25  ramp y 21 25 4 2   # the bank: up to the back of the oval
-guard rect  10  21  12  25 side -x +x
-floor rect  10  14  12  21  flat 4   # the back straight, west
+floor rect  12  30  18  32  flat 2   # the STATION's two tracks
+floor rect  13  29  18  30  flat 2   # its platform
+wall  rect  15  28  18  29  flat 5.5   # the station house
+guard rect  12  31  18  32 side +y
+guard rect  17  29  18  32 side +x
+floor rect  10  29  12  31  flat 2   # the west curve: a 45-degree corner, as every curve of the oval
+floor rect  11  31  12  32  flat 2   # T
+hole  half left tile 10 30          # a diagonal corner
+hole  half left tile 11 31          # a diagonal corner
+floor half left tile 12 29 flat 2
+guard rect  10  29  11  30 side -x
+floor rect  11  27  12  29  flat 2   # single track: the crossing's flag
+floor rect  10  26  12  27  flat 2   # T
+floor rect  10  23  12  26  flat 2   # the LEVEL CROSSING: two timed drawbridges, a lane each
+floor rect  10  21  12  23  flat 2   # T
+guard rect  10  21  12  23 side -x +x
+guard rect  10  26  12  27 side -x +x
+floor rect  10  17  12  21  ramp y 17 21 4 2   # the bank: up to the back of the oval
+guard rect  10  17  12  21 side -x +x
+floor rect  10  14  12  17  flat 4   # the back straight, west
 floor rect  11  13  12  14  flat 4   # T
 hole  half up tile 10 14          # a diagonal corner
 hole  half up tile 11 13          # a diagonal corner
 floor half up tile 12 15 flat 4
-guard rect  10  15  11  21 side -x
+guard rect  10  15  11  17 side -x
 floor rect  12  13  16  15  flat 4   # the back straight, to the tunnel's mouth
 guard rect  12  13  15  14 side -y
 wall  rect  16  13  17  14  flat 7   # the hill's back
@@ -50,9 +50,12 @@ wall  rect  21  13  22  14  flat 7
 floor rect  22  13  29  15  flat 4   # out of the tunnel: the east straight
 floor half down tile 24 12 flat 4
 floor half up tile 25 12 flat 4
-floor rect  25  11  30  12  flat 4   # the SIDING
+floor rect  25  11  31  12  flat 4   # the LOOP past the signal box
+floor rect  29  12  31  13  flat 4   # ...and back down onto the points
 wall  rect  26  10  28  11  flat 7   # the signal box
-guard rect  25  11  30  12 side +x
+guard rect  30  11  31  13 side +x
+guard rect  25  11  26  12 side -y
+guard rect  28  11  31  12 side -y
 floor rect  29  13  31  15  flat 4   # the POINTS: a drawbridge the ring plate lowers
 floor rect  31  13  34  15  flat 4   # the east curve
 floor rect  34  14  35  15  flat 4   # T
@@ -60,40 +63,40 @@ hole  half right tile 33 13          # a diagonal corner
 hole  half right tile 34 14          # a diagonal corner
 floor half right tile 32 15 flat 4
 guard rect  31  13  33  14 side -y
-floor rect  33  15  35  31  flat 4   # the EXPRESS straight
-guard rect  34  15  35  31 side +x
-guard rect  33  16  34  28 side -x
-floor half down tile 32 28 flat 4
-guard rect  33  30  35  31 side +y
-floor rect  28  29  33  31  flat 4   # the run-up
-guard rect  28  29  32  30 side -y
-guard rect  28  30  33  31 side +y
-floor rect  24  29  28  31  ramp x 24 28 8 4   # THE INCLINE: 1 a tile, four tiles
-guard rect  24  29  28  31 side -y +y
-floor rect  22  28  24  31  flat 8   # the landing
-guard rect  22  29  23  31 side -x
-guard rect  22  30  24  31 side +y
-guard rect  22  28  24  29 side -y
-guard rect  23  28  24  29 side +x
-floor rect  21  28  22  29  flat 8   # the roundhouse road
-floor rect  18  27  21  30  flat 8   # the TURNTABLE's nine cells
-floor rect  15  28  18  29  flat 8   # the engine shed's road
-wall  rect  17  26  19  27  flat 11   # the ROUNDHOUSE: brick sheds behind the table's far corner
-wall  rect  16  27  18  28  flat 11
-floor rect  19  15  20  27  flat 8   # the Mountain line's girder bridge
-guard rect  19  15  20  27 side -x +x
+floor rect  33  15  35  27  flat 4   # the EXPRESS straight
+wall  rect  35  15  36  27  flat 4.5   # the express's outer KERB, half a unit: a guard rail here stood in front of the outer lane's pads and hid a third of each (RAIL.md 11)
+guard rect  33  16  34  24 side -x
+floor half down tile 32 24 flat 4
+floor rect  28  25  33  27  flat 4   # the run-up
+guard rect  28  25  32  26 side -y
+wall  rect  28  27  36  28  flat 4.5   # the run-up's outer kerb, round the corner (as the express's)
+floor rect  24  25  28  27  ramp x 24 28 8 4   # THE INCLINE: 1 a tile, four tiles
+guard rect  24  25  28  27 side -y +y
+floor rect  22  24  24  27  flat 8   # the landing
+guard rect  22  25  23  27 side -x
+guard rect  22  26  24  27 side +y
+guard rect  22  24  24  25 side -y
+guard rect  23  24  24  25 side +x
+floor rect  21  24  22  25  flat 8   # the roundhouse road
+floor rect  18  23  21  26  flat 8   # the TURNTABLE's nine cells
+floor rect  15  24  18  25  flat 8   # the engine shed's road
+wall  rect  17  22  19  23  flat 11   # the ROUNDHOUSE: brick sheds behind the table's far corner
+wall  rect  16  23  18  24  flat 11
+floor rect  19  15  20  23  flat 8   # the Mountain line's girder bridge
+guard rect  19  15  20  23 side -x +x
 floor rect  19  13  20  14  flat 8   # over the tunnel: the notch
 floor rect  19  12  21  13  flat 8   # the foot
-floor rect  19  10  21  12  ramp y 10 12 9 8   # the rack, first pitch: 1/2 a tile
-guard rect  20  10  21  13 side +x
-floor rect  19   8  21  10  flat 9   # ledge A
-guard rect  20   8  21  10 side +x
-floor rect  19   6  21   8  flat 9.75   # ledge B: a 3/4 step
-guard rect  20   6  21   8 side +x
-floor rect  16   6  18   8  flat 9.75   # ledge C: across the cleft, a one-tile gap
-floor rect  14   6  16   8  ramp x 14 16 10.75 9.75   # the rack, second pitch
-floor rect  12   6  14   8  flat 10.75   # ledge D
-floor rect  12   4  14   6  flat 11.5   # the SUMMIT HALT: a last 3/4 step
+floor rect  19   9  21  12  ramp y 9 12 9.5 8   # the rack, first pitch: 1/2 a tile
+guard rect  20   9  21  13 side +x
+floor rect  19   7  21   9  flat 9.5   # ledge A: the switchback's turn
+guard rect  20   7  21   9 side +x
+guard rect  19   7  21   8 side -y
+floor rect  16   8  19   9  ramp x 16 19 11 9.5   # the LEDGE ROAD, second pitch: one wide, open on the drop
+wall  rect  16   7  19   8  flat 12.5   # the cliff behind the ledge road
+floor rect  11   7  16   9  flat 11   # the SUMMIT HALT
+guard rect  11   8  16   9 side +y
+guard rect  11   7  12   9 side -x
+guard rect  11   7  16   8 side -y
 wall  rect  10   3  11   4  flat 13   # the peaks
 wall  rect  11   3  12   4  flat 14.5
 wall  rect  12   3  13   4  flat 13.5
@@ -108,142 +111,156 @@ wall  rect  16   4  17   6  flat 15
 wall  rect  17   4  18   6  flat 13
 wall  rect  19   4  21   6  flat 12   # the east crag
 wall  rect  20   3  21   4  flat 13.5
-floor rect  19  30  20  31  flat 8   # the Coast line's road
-floor rect  19  31  20  34  ramp y 31 34 8 6.5   # down to the sea wall
-guard rect  19  30  20  34 side -x +x
-floor rect  19  34  32  36  flat 6.5   # the SEA WALL
-guard rect  19  35  32  36 side +y
-guard rect  19  34  20  36 side -x
-floor rect  32  35  37  36  flat 6.5   # the VIADUCT, one tile wide
-floor rect  37  33  40  36  flat 6.5   # the PIER
-guard rect  37  35  40  36 side +y
-guard rect  39  33  40  36 side +x
-wall  rect  39  32  40  33  flat 11   # the lighthouse
-float rect  10  27  11  30 thick 0.5
-float rect  11  27  12  30 thick 0.5
+floor rect  19  26  20  27  flat 8   # the Coast line's road
+floor rect  19  27  20  30  ramp y 27 30 8 6.5   # down to the sea wall
+guard rect  19  26  20  30 side -x +x
+floor rect  19  30  32  32  flat 6.5   # the SEA WALL
+guard rect  19  31  32  32 side +y
+guard rect  19  30  20  32 side -x
+floor rect  32  31  37  32  flat 6.5   # the VIADUCT, one tile wide
+floor rect  37  29  40  32  flat 6.5   # the PIER
+guard rect  37  31  40  32 side +y
+guard rect  39  29  40  32 side +x
+guard rect  37  29  38  31 side -x
+guard rect  37  29  39  30 side -y
+wall  rect  39  28  40  29  flat 11   # the lighthouse
+float rect  10  23  11  26 thick 0.5
+float rect  11  23  12  26 thick 0.5
 float rect  29  13  31  15 thick 0.5
-float rect  19  15  20  27 thick 1
-float rect  17   6  18   8 thick 1
-float rect  32  35  37  36 thick 1
+float rect  19  15  20  23 thick 1
+float rect  32  31  37  32 thick 1
 
-prop bridge 10 27 11 30 period 256 on 144 style picket
-prop bridge 11 27 12 30 period 256 on 144 seed 128 style picket
-tube drop 15 14 22 14 via 16 14 via 20 14 out +x height 1 body 7 8 7 top
+prop bridge 10 23 11 26 period 256 on 144 style picket
+prop bridge 11 23 12 26 period 256 on 144 seed 128 style picket
+tube keep 15 14 22 14 via 16 14 via 20 14 out +x body 7 8 7 top
 prop plate 28 11 channel ring
 prop bridge 29 13 31 15 channel ring
 pad steel 33 16
 pad steel 34 16
-prop boost 33 18 face +y
-prop boost 34 18 face +y
-prop boost 33 20 face +y
-prop boost 34 20 face +y
+prop boost 33 17 face +y
+prop boost 34 17 face +y
+prop spikes 33 18 35 22
 prop boost 33 22 face +y
 prop boost 34 22 face +y
-prop boost 33 24 face +y
-prop boost 34 24 face +y
-prop boost 33 26 face +y
-prop boost 34 26 face +y
-prop boost 33 29 face -x strength 40
-prop boost 34 29 face -x strength 40
-prop boost 33 30 face -x strength 40
-prop boost 34 30 face -x strength 40
-prop boost 32 29 face -x strength 32
-prop boost 32 30 face -x strength 32
-prop boost 31 29 face -x strength 32
-prop boost 31 30 face -x strength 32
-prop boost 30 29 face -x strength 32
-prop boost 30 30 face -x strength 32
-prop boost 29 29 face -x strength 32
-prop boost 29 30 face -x strength 32
-prop boost 28 29 face -x strength 32
-prop boost 28 30 face -x strength 32
-pad rubber 23 29
-pad rubber 23 30
-prop turntable 18 27 size 3 fill oo./.o./.oo
-archway tile 17 28 along x
-prop life 15 28 once
-prop popspikes 21 34 period 128 on 48 seed 0
-prop popspikes 21 35 period 128 on 48 seed 0
-prop popspikes 23 34 period 128 on 48 seed 40
-prop popspikes 23 35 period 128 on 48 seed 40
-prop popspikes 25 34 period 128 on 48 seed 80
-prop popspikes 25 35 period 128 on 48 seed 80
-prop popspikes 27 34 period 128 on 48 seed 120
-prop popspikes 27 35 period 128 on 48 seed 120
-prop popspikes 29 34 period 128 on 48 seed 32
-prop popspikes 29 35 period 128 on 48 seed 32
+prop boost 33 23 face +y
+prop boost 34 23 face +y
+prop boost 33 25 face -x strength 40
+prop boost 34 25 face -x strength 40
+prop boost 33 26 face -x strength 40
+prop boost 34 26 face -x strength 40
+pad rubber 32 25
+pad rubber 32 26
+prop boost 31 25 face -x strength 32
+prop boost 31 26 face -x strength 32
+prop boost 30 25 face -x strength 32
+prop boost 30 26 face -x strength 32
+prop boost 29 25 face -x strength 32
+prop boost 29 26 face -x strength 32
+prop boost 28 25 face -x strength 32
+prop boost 28 26 face -x strength 32
+prop turntable 18 23 size 3 fill oo./.o./.oo
+archway tile 17 24 along x
+prop life 15 24 once
+prop popspikes 21 30 period 128 on 48 seed 0
+prop popspikes 21 31 period 128 on 48 seed 0
+prop popspikes 23 30 period 128 on 48 seed 101
+prop popspikes 23 31 period 128 on 48 seed 101
+prop popspikes 25 30 period 128 on 48 seed 74
+prop popspikes 25 31 period 128 on 48 seed 74
+prop popspikes 27 30 period 128 on 48 seed 47
+prop popspikes 27 31 period 128 on 48 seed 47
+prop popspikes 29 30 period 128 on 48 seed 20
+prop popspikes 29 31 period 128 on 48 seed 20
+# the cells no ball is in (RAIL.md section 10): the void no fall reaches
+noocclude rect 9 2 12 3
+noocclude rect 17 2 18 3
+noocclude rect 9 3 10 4
+noocclude rect 9 4 14 6
+noocclude rect 9 6 22 7
+noocclude rect 9 7 11 9
+noocclude rect 21 7 22 9
+noocclude rect 27 8 30 9
+noocclude rect 13 12 14 13
+noocclude rect 31 12 32 13
+noocclude rect 9 16 10 17
+noocclude rect 8 17 10 21
+noocclude rect 18 18 19 19
+noocclude rect 17 19 18 20
+noocclude rect 12 20 13 22
+noocclude rect 9 21 10 22
+noocclude rect 25 22 26 23
+noocclude rect 25 23 28 25
+noocclude rect 36 23 37 24
+noocclude rect 36 24 38 26
+noocclude rect 36 26 40 27
+noocclude rect 39 27 40 28
+noocclude rect 40 28 41 31
+noocclude rect 18 30 19 32
+noocclude rect 13 32 17 33
+noocclude rect 18 32 31 33
+noocclude rect 38 32 39 33
 
-goal  rect 10 4 12 6  flat 11.5
-goal  rect 38 33 40 35  flat 6.5 exit 1
-start 16 34
-checkpoint 11 31 ball rubber   # flag 0: the crossing
+goal  rect 11 7 13 9  flat 11
+goal  rect 38 30 40 32  flat 6.5 exit 1
+start 14 30
+checkpoint 11 27 ball rubber   # flag 0: the crossing
 checkpoint 23 14 ball rubber   # flag 1: the points
-checkpoint 21 28 ball rubber   # flag 2: the roundhouse
+checkpoint 21 24 ball rubber   # flag 2: the roundhouse
 checkpoint 19 13 ball rubber   # flag 3: the mountain's foot
-checkpoint 19 30 ball rubber   # flag 4: the coast
-checkpoint 32 35 ball rubber   # flag 5: the viaduct
+checkpoint 19 26 ball rubber   # flag 4: the coast
+checkpoint 32 31 ball rubber   # flag 5: the viaduct
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 9 35  flat 2   # the station clock's tile
-clock 9 35   # station
-clock 29 11   # signal box
-clock 39 35   # pier
-clock 13 4   # summit
+floor tile 9 31  flat 2   # the station clock's tile
+clock 9 31   # station
+floor tile 29 10  flat 4   # the signal box clock's tile
+clock 29 10   # signal box
+clock 38 29   # pier
+floor tile 13 6  flat 11   # the summit clock's tile
+clock 13 6   # summit
 
 # the autopilot's route
-way 16 34
-way 11 34
-way 11 31
+way 14 30
 way 11 30
-way 11 29
-way 10 28
-way 10 26
+way 11 27
 way 11 25
-way 11 21
+way 10 24
+way 10 22
 way 11 15
 way 11 14
 way 13 13
 way 15 14
-way 22 14
 way 23 14
 way 24 13
 way 25 11
-way 28 11
-way 25 11
-way 26 13
+way 29 11
+way 30 12
+way 30 13
 way 32 13
 way 33 14
 way 33 16
-way 33 28
-way 33 29
-way 28 29
-way 24 29
-way 23 29
-way 22 28
-way 21 28
-way 20 28
-way 19 28
-way 19 27
-way 19 26
+way 33 24
+way 33 25
+way 22 25
+way 22 24
+way 21 24
+way 20 24
+way 19 24
+way 19 23
+way 19 22
 way 19 13
-way 19 12
+way 20 12
 way 20 8
-way 20 7
-way 19 6
-way 17 6
-way 16 6
-way 13 6
-way 12 6
-way 12 5
-way 11 5
+way 18 8
+way 15 8
+way 12 8
 # the COAST way: a branch (the tool's alone)
-way 19 28 branch COAST
-way 19 29 branch COAST
+way 19 24 branch COAST
+way 19 25 branch COAST
+way 19 26 branch COAST
 way 19 30 branch COAST
-way 19 34 branch COAST
-way 20 34 branch COAST
-way 31 35 branch COAST
-way 32 35 branch COAST
-way 37 35 branch COAST
-way 38 34 branch COAST
-way 39 34 branch COAST
+way 20 30 branch COAST
+way 31 31 branch COAST
+way 32 31 branch COAST
+way 37 31 branch COAST
+way 38 31 branch COAST
