@@ -1,34 +1,146 @@
-; PLACEHOLDER: The Alchemist's Scales's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 27, "The Alchemist's Scales": THE ALCHEMIST'S SCALES' own (SPEC.md 141.20)
+;
+; E PHRYGIAN in 3/4 at 117 BPM: a 16th is one row of SEVEN sub-ticks, straight
+; (`groove 7`), a beat 28 sub-ticks (0.51 s), a bar 84, a pattern TWO bars
+; (rows 24, 168 sub-ticks, 3.08 s). ONE SCALE in every part - E F G A B C D,
+; C major's notes with E for the tonic - so the flat second is the scale and
+; never an accidental. The one exception is written on purpose: the last bar
+; before the loop is E MAJOR in every part at once (G sharp in the lead and
+; the chord, no G anywhere), and then the loop falls back to the phrygian.
+;
+; The course is ONE MACHINE THAT WEIGHS THE BALL: a see-saw, the Great Scales,
+; tips under steel down to the furnace and lets light glass across to the
+; observatory before it moves; three balls, and the secret is lead into gold.
+; So the tune is a BALANCE. Its motif is a phrase and its MIRROR:
+;   the WEIGHT   e4 b4 a8 g8 | f4 e2      up a fifth, then steps DOWN and the
+;                                        phrygian's half step F - E lays it down
+;   the MIRROR   e4 <a4 b8 >c8 | d4 e2    the same steps, degree for degree,
+;                                        turned upside down: it RISES home
+; Both pans end on the same E: the beam level. 3/4 is the beam's rock - one
+; heavy beat, two light - and the bass rocks with it (the pendulum, E and B).
+;
+; Intro (2 bars): the Scales at rest. The bass alone rocks E3 - B3 (the
+;    speaker plays it: `spkbass`), the hat ticks two and three.
+; A  (8 bars), the SCALES, RUBBER's voice, music box, middle of the range:
+;    the weight, the mirror, the weight on G, and a fall through the scale
+;    to E. Pedal and harp underneath, a kick on the first beat of a pattern.
+; B  (8 bars), the FURNACE, STEEL's voice: the motif goes DOWN INTO THE BASS
+;    - the pedal plays it alone on E, D, C and F while the lead rests, so the
+;    speaker hears steel's motif - and the organ answers each one a bar later
+;    with the bellows (a quarter, two 8ths up, a quarter). Kick and snare.
+; C  (8 bars), the OBSERVATORY, GLASS's voice, glockenspiel, high: the mirror
+;    as a light rising run of 16ths, three times a step lower each time, then
+;    a run straight up two octaves to F6 and down to F5 - the phrygian door
+;    into D. Nothing on the speaker but the tune: only the hat, which it does
+;    not play.
+; D  (8 bars), LEAD INTO GOLD, organ an octave up: the weight and the mirror
+;    broad, then both squeezed into one bar each, and the transmutation: F
+;    major, then E MAJOR climbing E G# B - and back to the music box's E.
+; Intro, A B C D for ever: the loop is 32 bars, 2,688 sub-ticks, 49.2 s.
+;
+; IN TUNE (the tool's model, not heard): the bank's phase-true patches only -
+; music box, organ, glockenspiel, harp and pedal; nothing with the chip's
+; vibrato or a scoop (KEEP.md section 16). THE SPEAKER: every bass note it
+; can reach (in the intro and in B's call bars) is C3 or above; the bottom
+; octave sounds only under a lead note, where only the AdLib plays it. The
+; drums' blips are pitched: the kick's D and the snare's A are in the scale;
+; no tom or clap is written, and B's snare sits on a quarter, never on the
+; first of two 8ths. THE ADLIB: the chord is the harp from first to last and
+; the bass the pedal, so neither ever re-patches; the lead changes patch four
+; times a loop (one per section); the kick is on drum channel 5 and the hat
+; or the snare on 6, so a hit never re-patches either.
 
 song alchemist "The Alchemist's Scales"
-groove 5
+groove 7
 unit 16
-rows 11
+rows 24
+measure 12
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead musicbox
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- A: the Scales, rubber's music box ------------------------------------------------
+lead LA1 = o4 e4 b4 a8 g8 | f4 e2 |
+lead LA2 = o4 e4 <a4 b8 >c8 | d4 e2 |
+lead LA3 = o4 g4 >d4 c8 <b8 | a4 g2 |
+lead LA4 = o5 c4 <b8 a8 g8 f8 | e2. |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
-loop 2
+; --- B: the furnace. The lead rests while the bass carries the motif; organ answers ------
+lead LB1 = @organ r2. | o4 f4 g8 a8 >c4 |
+lead LB2 = @organ r2. | o4 c4 d8 e8 g4 |
+lead LB3 = @organ r2. | o4 d4 e8 f8 a4 |
+lead LB4 = @organ r2. | o4 b4 g8 f8 e4 |
+
+; --- C: the observatory, glass's glockenspiel ---------------------------------------------
+lead LC1 = @glock o5 e8 <a16 b16 >c16 d16 e8 a8 g8 | f8 e8 d8 c8 <b4 |
+lead LC2 = @glock o5 c8 <f16 g16 a16 b16 >c8 f8 e8 | d8 c8 <b8 a8 g4 |
+lead LC3 = @glock o5 d8 <g16 a16 b16 >c16 d8 g8 f8 | e8 d8 c8 <b8 a4 |
+lead LC4 = @glock o5 e16 f16 g16 a16 b16 >c16 d16 e16 f8 e8 | d8 c8 <b8 a8 f4 |
+
+; --- D: lead into gold, the organ an octave up --------------------------------------------
+lead LD1 = @organ o5 e4 b4 a8 g8 | f4 e2 |
+lead LD2 = @organ o5 e4 <a4 b8 >c8 | d4 e2 |
+lead LD3 = @organ o5 e8 b8 a8 g8 f8 e8 | e8 <a8 b8 >c8 d8 e8 |
+lead LD4 = @organ o5 f4 a8 g8 f4 | e4 g+4 b4 |
+
+; --- the bass, the pedal. The intro's pendulum; A's and D's rocking roots -------------------
+bass BI  = o3 e4 b4 e4 | b4 e4 b4 |
+bass BM  = o2 e4 b4 >e4 | <f4 e2 |
+bass BW  = o2 a4 >e4 a4 | d4 e2 |
+bass BG  = o2 g4 >d4 g4 | <a4 g2 |
+bass BC  = o2 a4 >e4 a4 | <e2. |
+bass BD3 = o2 e4 b4 >e4 | <a4 >e4 a4 |
+bass BD4 = o2 f4 >c4 f4 | <e4 b4 >e4 |
+; B: steel's motif in the bass on E, D, C, F (the speaker's call), then a low root
+bass BB1 = o3 e4 b4 a8 g8 | <f2. |
+bass BB2 = o3 d4 a4 g8 f8 | <c2. |
+bass BB3 = o3 c4 g4 f8 e8 | <d2. |
+bass BB4 = o3 f4 >c4 <b8 a8 | <e2. |
+; C: held roots under the glass
+bass BC1 = o2 a2. | g2. |
+bass BC2 = o2 f2. | >c2. |
+bass BC3 = o2 g2. | a2. |
+bass BC4 = o2 e2. | f2. |
+
+; --- the chords, the harp, struck on the bar (and on the cadence's second beat) -------------
+chord KM  = v10 o3 [e g b]2. | [f a >c]4 [e g b]2 |
+chord KW  = v10 o3 [a >c e]2. | [d f a]4 [e g b]2 |
+chord KG  = v10 o3 [g b >d]2. | [a >c e]4 [g b >d]2 |
+chord KC  = v10 o3 [a >c e]2. | [e g b]2. |
+chord KB1 = v10 o3 [e g b]2. | [f a >c]2. |
+chord KB2 = v10 o3 [d f a]2. | [c e g]2. |
+chord KB3 = v10 o3 [c e g]2. | [d f a]2. |
+chord KB4 = v10 o3 [f a >c]2. | [e g b]2. |
+chord KC1 = v10 o3 [a >c e]2. | [g b >d]2. |
+chord KC2 = v10 o3 [f a >c]2. | [c e g]2. |
+chord KC3 = v10 o3 [g b >d]2. | [a >c e]2. |
+chord KC4 = v10 o3 [e g b]2. | [f a >c]2. |
+chord KD3 = v10 o3 [e g b]2. | [a >c e]2. |
+chord KD4 = v10 o3 [f a >c]2. | [e g+ b]2. |
+
+; --- the drums: the hat ticks the light beats; the kick is the heavy one ---------------------
+drum DI  = r4 h4 h4 | r4 h4 h4 |
+drum DA  = k4 h4 h4 | r4 h4 h4 |
+drum DB  = k4 s4 r4 | k4 r4 s4 |
+drum DD  = k4 h4 h4 | k4 h4 h4 |
+drum DD4 = k4 h4 h4 | k4 r4 r4 |
+
+order -   BI  -   DI          ; 0: the Scales at rest
+order LA1 BM  KM  DA          ; 1: A, the Scales - the loop comes back here.  Em | F Em
+order LA2 BW  KW  DA          ;    Am | Dm Em
+order LA3 BG  KG  DA          ;    G | Am G
+order LA4 BC  KC  DA          ;    Am | Em
+order LB1 BB1 KB1 DB          ; 5: B, the furnace.  Em | F
+order LB2 BB2 KB2 DB          ;    Dm | C
+order LB3 BB3 KB3 DB          ;    C | Dm
+order LB4 BB4 KB4 DB          ;    F | Em
+order LC1 BC1 KC1 DI          ; 9: C, the observatory.  Am | G
+order LC2 BC2 KC2 DI          ;    F | C
+order LC3 BC3 KC3 DI          ;    G | Am
+order LC4 BC4 KC4 DI          ;    Em | F
+order LD1 BM  KM  DD          ; 13: D, lead into gold.  Em | F Em
+order LD2 BW  KW  DD          ;    Am | Dm Em
+order LD3 BD3 KD3 DD          ;    Em | Am
+order LD4 BD4 KD4 DD4         ;    F | E MAJOR
+loop 1
