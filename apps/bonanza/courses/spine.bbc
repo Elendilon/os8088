@@ -94,7 +94,7 @@ prop popspikes 19 7 period 128 on 80 seed 64
 prop popspikes 20 7 period 128 on 80 seed 64
 prop popspikes 21 7 period 128 on 80 seed 64
 prop popspikes 22 7 period 128 on 80 seed 64
-cup 24 5
+cup 23 5
 # the cells no ball is in (SPINE.md section 9): the void no fall reaches
 noocclude rect 16 26 18 29
 
@@ -136,7 +136,7 @@ way 20 12
 way 21 9
 way 20 7
 way 21 6
-way 24 5
+way 23 5
 # the SCALE way: a branch (the tool's alone)
 way 36 43 branch SCALE
 way 37 41 branch SCALE
