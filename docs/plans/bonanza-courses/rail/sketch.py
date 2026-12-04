@@ -409,13 +409,34 @@ if os.environ.get("RAIL_NOIDLE"):          # (re-reading the idle cells: every s
 KEEP_AIR = set()
 noocclude(p, keep=KEEP_AIR)
 
-# the clocks
-p.clock(9, 32, Z0, "station", own_tile=True)
-p.clock(29, 7, Z1, "signal box", own_tile=True)   # behind the loop, by the box (G12: three left 15.0 s with no
+# the clocks: the PICK is a railway WATER TOWER whose gauge glass drains down the course (rail/CLOCKS.md; its frames
+# are drawn, priced and checked in rail/clocks/frames.py).  A clock frame is code in tools/bbcourse.py, which an art
+# step may not change, so the frames are named here THE MOMENT the tool knows them (CLOCKS.md, "Tool support");
+# until then the course ships the tool's crystal.  `--tank` forces the names (a file that compiles only once they
+# are in).  No clock moved for the art.
+CLOCK_FRAMES = ("tank0", "tank1", "tank2", "tank3")    # station, signal box, pier, summit: in the file's order
+
+
+def _frames():
+    if "--tank" in sys.argv:
+        return CLOCK_FRAMES
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+_N = ("station: full", "signal box: two thirds", "pier: a third", "summit: a third") if _FR[0] else \
+    ("station", "signal box", "pier", "summit")
+p.clock(9, 32, Z0, _N[0], own_tile=True, frame=_FR[0])
+p.clock(29, 7, Z1, _N[1], own_tile=True, frame=_FR[1])   # behind the loop, by the box (G12: three left 15.0 s with no
 # clock in view; one inside the oval by the pads shared a CGA window with the pier's, one east of the express
 # widened the picture 16 columns, and the prototype's at (25, 7) shared one with the summit's: G10 - RAIL.md 2)
-p.clock(38, 30, ZS, "pier")
-p.clock(13, 3, ZP + 3, "summit", own_tile=True)
+p.clock(38, 30, ZS, _N[2], frame=_FR[2])
+p.clock(13, 3, ZP + 3, _N[3], own_tile=True, frame=_FR[3])
 
 if ART:                                    # the art step's pieces (rail/art.py draws the files and places them: ART.md)
     p.comment("ART (docs/plans/bonanza-courses/rail/art.py draws the files and places them: rail/ART.md)")
