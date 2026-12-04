@@ -30598,10 +30598,11 @@ def _plan_stands(p, spent, tt, trail):
     for at in trail:
         if at in cells:
             for s in (prev if prev is not None and prev not in cells else None, cells[at]):
-                if s is not None and s not in stands and s in c.tiles:   # (an approach over the VOID - the
-                    #                                   arrows' diagonal across a gap - is no place to stand)
+                if s is not None and s not in stands and type(c.tiles.get(s)) is Tile:   # (an approach over
+                    # the VOID - the arrows' diagonal across a gap - is no place to stand, nor a SPLIT cell: it has
+                    # no one floor for _way_point to aim at)
                     stands.append(s)
-        elif at in beside and at not in stands and at in c.tiles:
+        elif at in beside and at not in stands and type(c.tiles.get(at)) is Tile:
             stands.append(at)
         prev = at
     for s in stands:
