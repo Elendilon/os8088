@@ -24,7 +24,7 @@ floor rect  12  14  14  26  flat 11   # the GALLERY, 2 wide, no rail on the hall
 floor rect  10  26  14  30  flat 11   # the LIBRARY
 floor rect   9  28  10  29  flat 11   # the bookcase's alcove
 wall  rect   9  26  10  28  flat 14   # bookshelves
-wall  rect   9  29  10  30  flat 12   # a low cabinet: the alcove stays in view
+wall  rect   9  29  10  30  flat 11.75   # a low cabinet: the alcove stays in view
 guard rect  10  29  14  30 side +y
 floor rect  14  15  15  16  flat 11   # the stair's head
 floor rect  14  20  15  21  flat 9   # a landing
@@ -69,11 +69,11 @@ floor rect  10  33  11  36  flat 11   # the COBWEB (a membrane: glass only)
 floor rect   9  36  12  40  flat 11   # the STUDY: a room with no door
 floor rect   8  38   9  39  flat 11   # the bookcase, from behind
 wall  rect   8  36   9  38  flat 14   # the same bookshelves
-wall  rect   8  39   9  40  flat 12
+wall  rect   8  39   9  40  flat 11.75
 float rect  14  15  21  31 thick 0.5
 
 prop blower 9 21 face -x region 8 20 8 22 strength 6 gust 48 80 flag
-prop gate 8 14 channel ring along y
+prop gate 8 14 channel ring along y art door
 prop blower 12 17 face +x region 12 16 13 18 strength 10 gust 48 80
 prop blower 12 22 face +x region 12 21 13 23 strength 10 gust 48 80 seed 64
 teleport keep 9 28 to 8 38 out +x
@@ -114,7 +114,7 @@ surface sand rect 19 25 20 26
 surface sand rect 19 27 20 28
 prop key 22 23 channel cross
 tube keep 24 30 26 30 
-prop gate 27 32 channel cross along y style picket
+prop gate 27 32 channel cross along y art crumble
 prop blower 8 30 face up region 8 30 8 30 strength 40 top 8 lift
 prop membrane 10 33 11 36
 prop key 11 39 channel ring
@@ -130,7 +130,7 @@ checkpoint 10 36 ball glass   # flag 2
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 clock 31 31   # graveyard
 clock 20 15   # hall
-clock 11 31   # chimney
+clock 8 32   # chimney
 clock 9 11   # bell
 
 # the autopilot's route
