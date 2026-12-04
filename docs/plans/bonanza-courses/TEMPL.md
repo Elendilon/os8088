@@ -161,7 +161,9 @@ the lift's foot in **2.84 s**.
 
 **The lift** (steel from rest at its foot, the least wait before the pair -y, then -x and
 -y at the top, reaches the rubber pad):
-@@LIFT@@
+from every phase it gets there: the wait at the foot is 0 - 3.8 s and the
+whole, foot to pad, **4.1 - 8.1 s** (phases 0 - 224 in steps of 32). The ride itself,
+slab to the top, is about 1.7 s (rise 5).
 
 **The bridges**: from the terrace the pair -x falls into the drawbridge's gap with no
 plate, and crosses to the pier with the plate pressed. The timed bridge from rest on the
@@ -229,7 +231,7 @@ at most 4.7 s). The disc's `seed 64`: 64 and 192 give a demo none of whose fligh
 | element | what the player sees | the answers (MEASURED, section 3) |
 |---|---|---|
 | the weir | a 1-wide lip with the current across its south end | roll down it with the current behind you, and do not stop (1.35 s head to landing); or swim |
-| the dive | the arches at the bed, in view from the shrine | roll off the landing's middle row into the water and steer at the arches: out in 4.4 - 5.0 s |
+| the dive | the arches at the bed, in view from the shrine | roll off the landing's front row straight into the arch cell, then +y: out in 3.3 - 4.6 s from the dais |
 | the causeway | 1 wide, the lodestones' pier beside it | keep rolling east: the plate in about 2 s |
 | the spikes | five rows, nothing else across the lane | steel only; hold -y |
 | the lift | the slab, the tower behind it | wait at its foot for the slab, ride, roll west onto the pad |
@@ -336,7 +338,7 @@ Wanted, in order:
 | the camera's DITHER MAP on this demo alone (`cam_dither`, taps 8, 15, 25) | CGA 0 of 61 / 57 / 52 reverse; Hercules 0 of 61 / 56 / 51 |
 | the two crossings, strict (`measure.py`) | rubber never under; steel never over (section 3) |
 | `held`, `soft` (`measure.py`) | no tile no key leaves; no softlock (section 3) |
-| `--selfcheck --only`, this course alone, `--jobs 2`, two batches | @@SC@@ |
+| `--selfcheck --only`, this course alone, `--jobs 2`, two batches | **829 items green, 13 red, every red one the one-course list's and not the course's**. Batch A (28 sections, 402 green): AUTHOR's course, a pre-clock demo, TRIAL's clocks (two), `path.bbc`'s pad 0 plays ROLL, MILL's two `stop` items, a red arm that needs the shipped courses' demos. Batch B, run in three parts after the first died at `airsafe` (SIGKILL, the host's memory, 680 MB): `riser` 3 (MILL's tubes, and its controls with no tube on the list), `hopplan` 2 (no course needs a branch; no course's demo is the arrows' keys), and 423 green with `airsafe` alone (4 green). Left out: `path`, `pool`, `clockocc`, `clockdig` (they need the shipped list) and `camcheck` (the whole-list check, not run by instruction) |
 
 The whole-list `--camcheck` was not run (the lead's instruction): the camera was checked
 on this course's own demo (`cam_dither` above, and G3).
