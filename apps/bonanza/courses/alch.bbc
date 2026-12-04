@@ -6,8 +6,8 @@
 # Written by docs/plans/bonanza-courses/alch/sketch.py --bbc --force; in no build (no BZ_COURSES entry, no pad).
 course ALCH "The Alchemists Scales"
 guide                     # a REAL course: held to the course guide's checkable rules
-width 120
-origin 464
+width 128
+origin 496
 ball rubber
 uses boost gate magnet seesaw spike tube turntable wind
 palette 1 dim
@@ -32,8 +32,10 @@ guard rect  28  28  30  29 side -y
 guard rect  28  35  29  36 side +y
 guard rect  30  27  31  28 side -x
 guard rect  31  26  32  28 side +x
-floor rect  29  26  30  27  flat 6.75   # the brass steps
-floor rect  29  25  30  26  flat 7.5   # W
+floor rect  29  26  30  27  flat 6.5   # the brass steps
+floor rect  29  24  30  26  flat 7   # W
+guard rect  29  24  30  25 side -y
+guard rect  29  25  30  27 side -x
 wall  rect  28  23  29  25  flat 12   # the Scales' standard
 floor rect  31  19  35  22  flat 6   # the LOW ledge, 4 x 3: where the tipped beam lies down
 floor rect  35  20  39  22  flat 6   # the COALS: 4 x 2 of spikes
@@ -49,15 +51,16 @@ guard rect  41  29  42  33 side -x
 floor rect  29  36  30  39  flat 6   # the DRAWBRIDGE's cells, 1 x 3
 floor rect  28  39  31  41  flat 6   # the vault's landing
 floor rect  28  41  30  43  ramp y 41 43 6 5   # V
-floor rect  28  43  30  50  flat 5   # the hall of RETORTS, 2 x 7
+floor rect  28  43  30  49  flat 5   # the hall of RETORTS, 2 x 6
 wall  rect  27  44  28  45  flat 7.5   # a retort
 wall  rect  27  46  28  47  flat 7.5   # a retort
-floor rect  32  48  34  50  flat 5   # across the gap
-floor rect  34  48  36  50  flat 5   # the WHEEL's cells
-floor rect  36  49  38  50  flat 5   # the gate's neck
-floor rect  38  47  41  51  flat 5   # the STONE's dais
-guard rect  38  47  41  51 side -y +x +y
-wall  rect  41  45  43  47  flat 10   # the vault's tower, behind the dais
+floor rect  28  50  30  52  flat 6   # across the gap
+floor rect  30  50  32  52  flat 6   # the WHEEL's cells
+floor rect  32  51  34  52  flat 6   # the gate's neck
+floor rect  34  49  37  53  flat 6   # the STONE's dais
+guard rect  34  49  37  53 side -y +x +y
+guard rect  28  51  30  52 side +y
+wall  rect  37  47  39  49  flat 11   # the vault's tower, behind the dais
 floor rect  43  28  45  34  flat 2   # the CELLAR, 2 x 6, sand
 floor rect  45  29  46  31  flat 2.75   # the lodestones' posts
 floor rect  29  21  31  22  flat 7.5   # the HIGH ledge: the observatory's sill
@@ -78,7 +81,7 @@ float rect  36  17  38  19 thick 9
 float rect  29  36  30  39 thick 0.5
 float rect  27  44  28  45 thick 4
 float rect  27  46  28  47 thick 4
-float rect  41  45  43  47 thick 7
+float rect  37  47  39  49 thick 7
 float rect  15  15  17  17 thick 8
 
 pad glass 30 32
@@ -102,8 +105,8 @@ prop popspikes 28 45 period 128 on 64 seed 32
 prop popspikes 29 45 period 128 on 64 seed 33
 prop popspikes 28 46 period 128 on 64 seed 64
 prop popspikes 29 46 period 128 on 64 seed 65
-prop turntable 34 48 size 2 fill oo/..
-prop gate 37 49 channel ring along x
+prop turntable 30 50 size 2 fill oo/..
+prop gate 33 51 channel ring along x
 surface sand rect 43 28 45 32
 checkpoint 27 19   # flag 2: the lens's mouth
 prop membrane 23 18 26 20
@@ -135,15 +138,16 @@ noocclude rect 41 35 48 36
 noocclude rect 40 36 48 37
 noocclude rect 39 37 46 38
 noocclude rect 37 38 38 39
-noocclude rect 38 42 46 45
-noocclude rect 40 45 41 47
-noocclude rect 43 45 46 47
-noocclude rect 41 47 46 50
-noocclude rect 41 50 44 51
-noocclude rect 40 51 44 54
-noocclude rect 25 52 26 53
+noocclude rect 34 44 42 47
+noocclude rect 36 47 37 49
+noocclude rect 39 47 42 49
+noocclude rect 37 49 42 52
+noocclude rect 37 52 40 53
+noocclude rect 27 53 28 54
+noocclude rect 36 53 40 56
+noocclude rect 25 54 28 55
 
-goal  rect 39 48 41 50  flat 5
+goal  rect 35 50 37 52  flat 6
 goal  rect 43 32 45 34  flat 2 exit 1 hidden
 start 30 35
 
@@ -153,7 +157,7 @@ clock 35 31   # circle
 clock 17 20   # gallery
 floor tile 45 33  flat 2   # the cellar clock's tile
 clock 45 33   # cellar
-clock 40 47   # stone
+clock 36 49   # stone
 
 # the autopilot's route
 way 30 35
@@ -187,15 +191,14 @@ way 31 34
 way 28 34
 way 29 35
 way 29 39
-way 29 41
-way 29 43
+way 29 40
+way 29 42
 way 29 48
-way 32 49
-way 34 48
-way 35 48
-way 35 49
-way 37 49
-way 40 49
+way 29 50
+way 31 50
+way 31 51
+way 33 51
+way 36 51
 # the GOLD way: a branch (the tool's alone)
 way 41 26 branch GOLD
 way 42 29 branch GOLD
