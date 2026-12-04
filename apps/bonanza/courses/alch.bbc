@@ -73,9 +73,9 @@ hole  half up tile 19 12          # a diagonal corner
 guard rect  19  12  25  13 side -y
 guard rect  19  13  20  18 side -x
 guard rect  24  13  25  18 side +x
-floor rect  19  18  21  21  flat 10   # the gallery's arm down to the spyglass
+floor rect  19  18  23  21  flat 10   # the gallery's arm down to the spyglass
 guard rect  19  18  20  21 side -x
-guard rect  20  18  21  21 side +x
+guard rect  21  20  23  21 side +y
 float rect  10   8  54  58
 float rect  28  23  29  25 thick 6
 float rect  29  36  30  39 thick 0.5
@@ -120,7 +120,6 @@ noocclude rect 25 15 31 16
 noocclude rect 25 16 33 17
 noocclude rect 25 17 28 18
 noocclude rect 31 17 37 18
-noocclude rect 21 18 23 21
 noocclude rect 31 18 43 19
 noocclude rect 35 19 43 20
 noocclude rect 25 20 28 21
