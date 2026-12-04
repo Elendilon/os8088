@@ -1114,7 +1114,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "rose0", "rose1", "rose2", "rose3",
                 "gumb0", "gumb1", "gumb2",
                 "tank0", "tank1", "tank2", "tank3",
-                "tallow0", "tallow1", "tallow2")
+                "tallow0", "tallow1", "tallow2",
+                "reel0", "reel1", "reel2")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13762,6 +13763,58 @@ def _clock_tallow(p, x0, y0, tops, pos):
 
 
 _clock_frames("tallow", _clock_tallow, (0, 1, 2))
+
+
+# PINBALL PALACE's `reel` (pin/CLOCKS.md; palette 1's inks).  A SCORE-REEL BACKBOX on a leg: a magenta cabinet
+# with a chrome (white) bezel round a BLACK reel window, so the course asks `ink white` (141.18.5.6) for the
+# digits; over the window the BALL-IN-PLAY lamps.  What runs out is the balls, as on a real table:
+#   reel0 (the start)    three lamps lit
+#   reel1 (the ramp)     two
+#   reel2 (the gallery)  ONE - last ball - and a lit bar under the window
+# The backbox is the face; the leg and its foot plate are paint
+_REEL_BALLS = {0: 3, 1: 2, 2: 1}                       # the ball-in-play lamps lit at each position
+
+
+def _clock_reel(p, x0, y0, tops, pos):
+    """`reel0` .. `reel2` (above): the leg and foot plate, the backbox round the reel window, the lamps"""
+    a = _ClockArt(p, x0, y0)
+    cx, cy = a.cx, a.cy
+    wx0, wx1, wy0, wy1 = a.win
+    bx0, bx1, by0, by1 = wx0 - 4, wx1 + 4, wy0 - 9, wy1 + 4        # the backbox
+    a.shadow(4, 8, 2.4)
+    for y in range(by1 + 1, cy - 1):                   # the LEG (paint): dark, lit, shaded, dark
+        for k, ink in enumerate((BLK, WHT, MAG, BLK)):
+            a.put(cx - 2 + k, y, ink, "shadow")
+    for x in range(cx - 5, cx + 5):                    # its foot plate (paint)
+        a.put(x, cy - 2, BLK, "shadow")
+        a.put(x, cy - 1, WHT if x < cx else MAG, "shadow")
+    box = {(x, y) for x in range(bx0, bx1 + 1) for y in range(by0, by1 + 1)}
+
+    def ink(x, y):
+        if wx0 - 1 <= x <= wx1 + 1 and wy0 - 1 <= y <= wy1 + 1:
+            return BLK                                 # the reel window: the digits are white on it
+        if x in (wx0 - 2, wx1 + 2) and wy0 - 2 <= y <= wy1 + 2 or y in (wy0 - 2, wy1 + 2) and wx0 - 2 <= x <= wx1 + 2:
+            return WHT                                 # the chrome bezel
+        if x <= bx0 + 1:
+            return WHT                                 # the cabinet's lit edge
+        if x >= bx1 - 1:
+            return MAG if (x + y) & 1 else BLK         # ...and its shaded one
+        return MAG
+    a.blob(box, ink)
+    n = _REEL_BALLS[pos]                                     # the BALL-IN-PLAY lamps over the window
+    mid = (bx0 + bx1) // 2
+    for i, lx in enumerate((mid - 7, mid - 1, mid + 5)):
+        lit = i < n
+        for dx in range(3):
+            for dy in range(3):
+                a.put(lx + dx, by0 + 2 + dy, (WHT if (dx, dy) != (2, 2) else CYN) if lit else BLK)
+    if pos == 2:                                       # the last ball: a lit bar under the window
+        for x in range(wx0 + 1, wx1):
+            a.put(x, wy1 + 3, WHT)
+    return a.done(tops)
+
+
+_clock_frames("reel", _clock_reel, (0, 1, 2))
 
 
 def clock_pose(tsec, place):
