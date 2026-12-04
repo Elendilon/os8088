@@ -118,13 +118,13 @@ class Course:
         pads = {q["mat"]: a for a, q in self.pads for _ in [0]}
         if x <= 10:
             return [RUB]
-        if y <= 32 and x <= 38:
+        if y <= 24 and x <= 38:
             return [GLA]
-        if 38 <= x <= 46 and 42 <= y <= 43:
+        if 38 <= x <= 46 and 34 <= y <= 35:
             return [STE]
-        if 47 <= x <= 51 and y >= 40:
+        if 47 <= x <= 51 and y >= 32:
             return [STE, RUB]
-        if 33 <= x <= 37 and 41 <= y <= 44:
+        if 33 <= x <= 37 and 33 <= y <= 36:
             return [RUB, STE]
         return [RUB]
 
@@ -234,23 +234,23 @@ def m_slalom(L):
           "%d" % (q["wstr"], q["won"], q["wmask"] + 1, 2 * q["wstr"], q["wstr"]))
     for mat in (GLA, RUB):
         for key, kn in ((0, "hands off"), (PX, "the pair INTO the wind")):
-            p = ball(L.c, 33, 24, mat=mat)
+            p = ball(L.c, 33, 21, mat=mat)
             xs = []
             for i in range(128):
                 p.step(key)
                 xs.append(p.gx / 4096.0)
-            print("   %-6s %-22s at rest on (33, 24) as a gust starts: %.1f tiles in its 1.2 s; %s" % (
+            print("   %-6s %-22s at rest on (33, 21) as a gust starts: %.1f tiles in its 1.2 s; %s" % (
                 MN[mat], kn, xs[63] - 33.5, "back to %.1f at its end" % xs[-1]))
     # where glass may leave the lake: never onto the thin ice without the rubber pad
     bad = []
     for k in L.stand:
         x, y = k
-        if not (L.lake[0] <= x < L.lake[1] and 16 <= y <= 32):
+        if not (L.lake[0] <= x < L.lake[1] and 16 <= y <= 24):
             continue
         for key in ALL8:
             for n in (0, 64):
                 p = ball(L.c, x, y, mat=GLA, n=n)
-                r, i = run(p, key, 700, stop=lambda p: cell(p)[1] >= 36)
+                r, i = run(p, key, 700, stop=lambda p: cell(p)[1] >= 28)
                 if r == "stop" and p.mat == GLA:
                     bad.append((k, NAMES[key]))
     print("   glass from rest on every lake tile, each of 8 keys from two phases: onto the thin ice still GLASS: %s"
@@ -263,11 +263,11 @@ def m_thin(L):
           "steel %d; glass ROLLING on one does nothing" % (len(L.cracks), B.FAMV_CONST("glass")[1] if hasattr(
               B, "FAMV_CONST") else 28, 16 * 256 // 28, 14))
     fl = [a for a, q in L.flags][1]
-    for ln, path in (("the line", [(35, 36), (36, 37), (37, 38), (36, 39), (35, 40)]),):
+    for ln in ("x 35",):
         ok = 0
         for d in range(0, 6):
             p = ball(c, *fl)
-            r, i = run(p, lambda p, i: 0 if i < d * 10 else PY, 400, stop=lambda p: cell(p)[1] >= 41 and not p.air)
+            r, i = run(p, lambda p, i: 0 if i < d * 10 else PY, 400, stop=lambda p: cell(p)[1] >= 33 and not p.air)
             ok += r == "stop"
         print("   rubber, the pair +y from rest on flag 1 (straight down x %d): across %d of 6 starts" % (fl[0], ok))
     # every crack: a ball at rest on it falls within half a second
@@ -286,7 +286,7 @@ def m_strait(L):
     print("THE STRAIT's headwind: %d (glass %d a step, rubber %d, steel %d) against the pair's 2 on ice" % (
         q["wstr"], 2 * q["wstr"], q["wstr"], q["wstr"] >> 2))
     for mat in (STE, RUB, GLA):
-        for st, lab in (((36, 43), "from the steel pad"), ((34, 42), "from the rock's far side")):
+        for st, lab in (((36, 35), "from the steel pad"), ((34, 34), "from the rock's far side")):
             p = ball(c, *st, mat=mat)
             r, i = run(p, PX, 1500, stop=lambda p: cell(p)[0] >= 47)
             far = 0
@@ -329,7 +329,7 @@ def m_floes(L):
     fl = L.floew
     print("THE FLOES: two fans of %d gusting %d of %d steps, half a period apart (rubber %d a step on snow against "
           "the pair's 8)" % (fl[0]["wstr"], fl[0]["won"], fl[0]["wmask"] + 1, fl[0]["wstr"]))
-    hops = [((48, 41), (48, 38)), ((49, 35), (44, 35)), ((43, 32), (48, 32)), ((49, 29), (44, 29))]
+    hops = [((48, 33), (48, 30)), ((49, 27), (44, 27)), ((43, 24), (48, 24)), ((49, 21), (44, 21))]
     for a, b in hops:
         for lead in (4, 8, 12):
             good, plain = [], []
