@@ -230,6 +230,14 @@ that pass then).
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass, second round: `joss0` - `joss3`;
+pagod/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **49,900** bytes in RAM (RECB 4, the song in); the
+**8-byte form 51,886 + the song's 1,460 stored = 53,346, 11,678 under 65,024** (the binding figure; 53,266 with
+the stock crystal); 907 blocks, **126** masks, 947 records; LZ4 **16,156** with the song (2,669 under 18,825);
+`--strict` rc 0, no warning; the route demo 2,918 steps (53.42 s), COMPLETE; `--guide` over it: G1 53.1 s, G3 11
+flights 0 panned, G9, G10, G11 no clock touched, G12 9.3 s CGA and 7.1 s Hercules. Visibility: 0 of 6 marks
+below, 0 hidden stretches over 0.5 s on the route and the route demo. The table below is the stock-clock record.
+
 | check | result |
 |---|---|
 | the compile, `--strict` (`bbcourse.py -o DIR --strict`) | no refusal and no warning |

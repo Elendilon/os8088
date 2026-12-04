@@ -221,6 +221,14 @@ on a surface already laid is the cheapest decoration; a new raised sprite costs 
 
 ## 10. What it passes
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass, second round: `sawlog0` - `sawlog2`;
+flume/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **51,059** bytes in RAM (RECB 4, the song in); the
+**8-byte form 53,447 + the song's 1,483 stored = 54,930, 10,094 under 65,024** (the binding figure; 54,722 with
+the stock crystal); 800 blocks, **186** masks, 1,080 records; LZ4 **16,457** with the song (2,368 under 18,825);
+`--strict` rc 0, no warning; the route demo 1,884 steps (34.49 s), COMPLETE; `--guide` over it: G1 34.3 s, G3 4
+flights 0 panned, G9, G10, G11 no clock touched, G12 13.4 s CGA and 14.4 s Hercules. Visibility: 0 of 10 marks
+below, 0 hidden stretches over 0.5 s on the route and the route demo. The table below is the stock-clock record.
+
 | check | result |
 |---|---|
 | `bbcourse.py --strict`, the course alone | PASS: ONE part, **50,851** bytes with the art (49,251 before it), no warnings; 191 masks of 256; LZ4 **16,010** (14,543 before; budget 18,825). With the log clocks installed in-process: 186 masks, LZ4 about 16,457 |

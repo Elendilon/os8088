@@ -332,6 +332,14 @@ Wanted, in order:
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass, second round: `flood0` - `flood2`;
+templ/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **46,359** bytes in RAM (RECB 4, the song in); the
+**8-byte form 50,867 + the song's 1,567 stored = 52,434, 12,590 under 65,024** (the binding figure; 52,322 with
+the stock crystal); 803 blocks, **167** masks, 1,623 records; LZ4 **15,901** with the song (2,924 under 18,825);
+`--strict` rc 0, no warning; the route demo 2,165 steps (39.64 s), COMPLETE; `--guide` over it: G1 39.4 s, G3 5
+flights 0 panned, G9, G10, G11 no clock touched, G12 10.9 s CGA and 8.4 s Hercules. Visibility: 0 of 4 marks
+below, 0 hidden stretches over 0.5 s on the route and the route demo. The table below is the stock-clock record.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict --sizes --jobs 2 -o DIR templ.bbc`, `BB_CACHE=0`, with the art) | rc 0; no warning, nothing `accept`ed |

@@ -134,10 +134,10 @@ checkpoint 18 20 ball rubber   # flag 3: the pier
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
 floor tile 28 12  flat 11   # the temple clock's tile
-clock 28 12   # temple
+clock 28 12 frame flood0   # temple
 floor tile 28 32  flat 2   # the undercroft clock's tile
-clock 28 32   # undercroft
-clock 8 13   # altar
+clock 28 32 frame flood1   # undercroft
+clock 8 13 frame flood2   # altar
 
 # the autopilot's route
 way 25 12

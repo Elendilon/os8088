@@ -218,6 +218,15 @@ back's wave.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass, second round: `wake0` - `wake2`;
+spine/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **50,984** bytes in RAM (RECB 4, the song in); the
+**8-byte form 57,278 + the song's 1,208 stored = 58,486, 6,538 under 65,024** (the binding figure; 58,086 with
+the stock crystal); 656 blocks, **159** masks, 1,981 records; LZ4 **14,939** with the song (3,886 under 18,825);
+`--strict` rc 0, no warning; the route demo 1,981 steps (36.27 s), COMPLETE; the SCALE run 2,227 steps (40.5 s),
+goal; `--guide` over both: G1 36.0 / 40.5 s, G3 7 / 10 flights 0 panned, G9, G10, G11 no clock touched, G12 12.1
+/ 11.6 s CGA and 11.8 / 11.8 s Hercules. Visibility: 0 of 4 marks below, 0 hidden stretches over 0.5 s on the
+route, the route demo and the SCALE run. The table below is the stock-clock record.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR spine.bbc`, about 2 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal) |

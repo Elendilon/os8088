@@ -1,5 +1,15 @@
 # DRAGON'S SPINE: the clocks
 
+**INSTALLED (2026-12-04, the clock integration pass, second round).** `wake0` - `wake2` are in `tools/bbcourse.py`
+(`_clock_wake`, `_clock_wake_stake`, `_clock_wake_scale`; SPEC.md 141.18.5.2), drawing exactly what
+[clocks/frames.py](clocks/frames.py) draws (every pixel and top compared, 2 and 3 digits at three heights), and
+`spine.bbc` names them (`sketch.py --bbc --force`; only the three `clock` lines moved). MEASURED on the course as
+written (`BB_CACHE=0`): ONE part, 50,984 bytes in RAM with the song; the 8-byte form 57,278 + the song's 1,208
+stored = **58,486, 6,538 under 65,024** (the stock crystal's 58,086); 656 blocks, 159 masks, 1,981 records; LZ4
+14,939 with the song (+471 on the crystal's); `--strict` clean; `--guide` with the regenerated route demo and the
+SCALE run (`autopilot_run(c, "SCALE")`, as `measure.py --scale` writes it) passes on both cards; visibility 0
+hidden stretches over 0.5 s on the route and both runs. The paragraphs below were written before the install.
+
 *The art step, 2026-12-04. The method is [../clockkit.py](../clockkit.py)'s and the brief is the course guide's G23:
 a clock that belongs to the place and shows time running out by what it does. The concepts are drawn, priced
 and checked in [clocks/frames.py](clocks/frames.py). [clocks/sheet.py](clocks/sheet.py) compiles the course with
