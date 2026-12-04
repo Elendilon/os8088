@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """THUNDER FLUME (FLUME): a log flume taken at speed.  HARD, rubber only, one exit.
 
-The idea: BRAKING IS THE MISTAKE.  A lift raises the ball up a timber tower; from the top it is one long
+The idea: BRAKING IS THE MISTAKE.  The ball starts at the top of a timber tower; from there it is one long
 descent on trestles over a canyon, laid DOWN THE SCREEN - a banked flume that slaloms down in four legs, the
 RAPIDS (a deck crossed corner to corner, boost pads between the boulders), the BROKEN TRESTLE (its corner gone:
 a gap on both axes and the far side lower, cleared only at pace, and flown straight down the screen), two
-SLUICES (timed drawbridges, out of step) taken on the run - then the WHIRLPOOL swallows the ball (a teleport
+SLUICES (timed drawbridges, in step) taken on the run back west under the rapids - then the WHIRLPOOL swallows the ball (a teleport
 under the bowl's hole), and it falls out of the cliff as the WATERFALL into the plunge pool.  Down the log jam
-(three falls, pop-up logs in a wave under each) and through the SAWMILL's blades to the dock.
+(three falls, pop-up logs in a wave under each) to the dock.
 
 REFINED to the course guide (../FLUME.md sections 10 - 13): every number here is the course as it passes.
 The timber is FLOATED decks on grounded piers (deck()), so the trestles show their legs and the canyon shows
@@ -34,10 +34,10 @@ MEDALS = (55, 70)
 class Flume(Proto):
     def make_head(self):
         h = Proto.make_head(self).split("\n")
-        out = ["# THUNDER FLUME (FLUME; docs/plans/bonanza-courses/FLUME.md): a log flume taken at speed.  Up the",
-               "# lift tower, then one long descent laid down the screen where BRAKING IS THE MISTAKE: the banked",
-               "# flume, the rapids, the broken trestle, the sluices, the whirlpool and its waterfall, the log jam,",
-               "# the sawmill.  REFINED to the course guide (FLUME.md sections 10 - 13).  Written by",
+        out = ["# THUNDER FLUME (FLUME; docs/plans/bonanza-courses/FLUME.md): a log flume taken at speed.  From a",
+               "# timber tower, one long descent laid down the screen where BRAKING IS THE MISTAKE: the banked",
+               "# flume, the rapids, the broken trestle, the sluices, the whirlpool and its waterfall, the log",
+               "# jam.  REFINED to the course guide (FLUME.md sections 10 - 13).  Written by",
                "# docs/plans/bonanza-courses/flume/sketch.py --bbc --force; NOT in the build (a test pathway's",
                "# course)."]
         lo, hi = self.extent()
@@ -59,7 +59,7 @@ class Flume(Proto):
 
 
 p = Flume("FLUME", "Thunder Flume", "HARD",
-          "A log flume taken at speed: up the lift tower, then one long descent where braking is the mistake.",
+          "A log flume taken at speed: one long descent from a timber tower, where braking is the mistake.",
           ["rubber"], palette=os.environ.get("FLUME_PAL", "0 dim ground 1"), medals=MEDALS)
 
 TH = 1                              # a trestle deck's thickness
@@ -81,25 +81,16 @@ def deck(x0, y0, x1, y1, piers=(), cells=None):
             prev = x
 
 
-# 1. THE STATION and THE LIFT HILL ---------------------------------------------------------------------------
-ZS, ZT = 17, 25                     # the station, the top of the lift
+# 1. THE TOP OF THE TOWER (the start; FLUME.md 11: the station and its lift went for the part's size) ------------
+ZT = 25                             # the top of the tower
 ZC = 21                             # the first drop's foot: the flume's lip at its head
-p.floor("S", 7, 12, 12, 16, ZS, "the STATION, 5 x 4")
-p.guard(7, 12, 12, 16, sides=["-x", "+x", "+y"])
-p.start = (9, 14)
-p.lift(9, 11, 8, period=256)
-p.lines[-1] += " dwell 16"
-p.floor("T", 8, 8, 12, 11, ZT, "the TOP of the lift hill, 4 x 3")
-p.guard(8, 8, 9, 11, sides=["-x"])
-p.wall(8, 7, 9, 8, ZT + 5, note="the headframe's posts and its beam")
-p.wall(11, 7, 12, 8, ZT + 5)
-p.wall(9, 7, 11, 8, ZT + 5, thick=1)
-p.flag(9, 10, name="flag 0: the top")
+p.floor("T", 8, 8, 12, 11, ZT, "the TOP of the tower, 4 x 3: the start")
+p.start = (9, 9)
 
 # 2. THE FIRST DROP and THE FLUME: four banked legs, a slalom DOWN THE SCREEN ----------------------------------
 p.ramp("T", "x", 12, 9, 16, 11, ZT, ZC, "the FIRST DROP: 4 units in 4 tiles")
-FL = int(os.environ.get("FLUME_FL", "5"))     # each leg's length, crease point to crease point
-FDROP = float(os.environ.get("FLUME_FD", "1.5"))   # ...and its fall (half a unit a tile over its straight cells)
+FL = int(os.environ.get("FLUME_FL", "4"))     # each leg's length, crease point to crease point
+FDROP = float(os.environ.get("FLUME_FD", "1"))   # ...and its fall (half a unit a tile over its straight cells)
 FW = [(16, 10, ZC)]
 for i in range(4):
     x, y, z = FW[-1]
@@ -130,98 +121,172 @@ p.pickup("speed", SPEEDPU[0], SPEEDPU[1], "for 3 respawn")
 GAP, DROP, ARM = int(os.environ.get("FLUME_GAP", "2")), int(os.environ.get("FLUME_DROP", "6")), 3
 ZL = ZR - DROP
 LX0, LY0 = RX1 + GAP, RY1 + GAP     # the landing's main square
-p.floor("L", LX0, LY0 - GAP - ARM, LX0 + 6, LY0 + 6, ZL, "the far side and its north arm")
-p.floor("L", LX0 - GAP - ARM, LY0, LX0, LY0 + 6, ZL, "its west arm")
-p.surface("sand", LX0, LY0 - GAP - ARM, LX0 + 6, LY0 + 6, (235, 215, 140))    # where the jump comes down
-p.surface("sand", LX0 - GAP - ARM, LY0, LX0, LY0 + 6, (235, 215, 140))
-p.guard(LX0 - GAP - ARM, LY0 + 5, LX0 + 4, LY0 + 6, sides=["+y"])        # the far side's rails: a landing that
-p.guard(LX0 + 5, LY0 - GAP - ARM, LX0 + 6, LY0 + 8, sides=["+x"])         # skids on does not go over
+LW, ARMN = 5, 1                      # the far side's square (it lands at 34.9 - 36.2, FLUME.md 3), its north arm
+p.floor("L", LX0, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, ZL, "the far side and its north arm")
+p.floor("L", LX0 - GAP - ARM, LY0, LX0, LY0 + LW, ZL, "its west arm")
+p.surface("sand", LX0, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, (235, 215, 140))    # where the jump comes down
+p.surface("sand", LX0 - GAP - ARM, LY0, LX0, LY0 + LW, (235, 215, 140))
+SY = LY0 + 1                        # the sluices' row (2 wide), out of the far side's WEST arm
+p.guard(LX0 - GAP - ARM, LY0 + LW - 1, LX0 + LW, LY0 + LW, sides=["+y"])        # the far side's rails: a landing that
+p.guard(LX0 + LW - 1, LY0 - GAP - ARMN, LX0 + LW, LY0 + LW, sides=["+x"])         # skids on does not go over
 
-# 5. THE SLUICES: east along the canyon, out of step ------------------------------------------------------------
-SY = LY0 + 8                        # the sluices' row (2 wide)
-p.floor("L", LX0 + 4, LY0 + 6, LX0 + 6, SY, ZL, "the turn to the sluices")
-p.floor("L", LX0 + 4, SY, LX0 + 7, SY + 2, ZL)
-p.wall(LX0 + 3, SY - 1, LX0 + 4, SY, ZL + 0.5, note="a bollard: the flag's lane")
-p.flag(LX0 + 4, SY - 1, name="flag 2: the sluices")
-p.guard(LX0 + 4, SY + 1, LX0 + 7, SY + 2, sides=["+y"])
+# 5. THE SLUICES: back west under the rapids, in step ------------------------------------------------------------
+# (the course FOLDS here: the rest runs back under the trestles, so the picture is a square, not a tower -
+# FLUME.md 11, the part's size)
+AX1 = LX0 - GAP - ARM               # the west arm's west edge: the approach runs west from it
+p.floor("L", AX1 - 3, SY, AX1, SY + 2, ZL, "the sluices' approach")
+p.flag(AX1 - 2, SY, name="flag 2: the sluices")
 BSTYLE = "picket"
-S1 = LX0 + 7                        # sluice 1's west edge
-p.floor("B", S1, SY, S1 + 3, SY + 2, ZL, "sluice 1 (a drawbridge's own floor)")
-p.bridge(S1, SY, S1 + 3, SY + 2, period=128, on=64, style=BSTYLE)
-p.floor("L", S1 + 3, SY, S1 + 6, SY + 2, ZL, "the pier between the sluices")
-p.wall(S1 + 3, SY - 1, S1 + 4, SY, ZL + 4, note="the sluice gantry, behind the pier: two posts and a beam")
-p.wall(S1 + 5, SY - 1, S1 + 6, SY, ZL + 4)
-p.wall(S1 + 4, SY - 1, S1 + 5, SY, ZL + 4, thick=1)
-p.floor("B", S1 + 6, SY, S1 + 9, SY + 2, ZL, "sluice 2")
-p.bridge(S1 + 6, SY, S1 + 9, SY + 2, period=128, on=64, seed=96, style=BSTYLE)
-p.floor("L", S1 + 9, SY, S1 + 12, SY + 2, ZL)
-p.guard(S1 + 9, SY + 1, S1 + 12, SY + 2, sides=["+y"])
-p.guard(S1 + 9, SY, S1 + 12, SY + 1, sides=["-y"])
+S1 = AX1 - 3                        # sluice 1's EAST edge
+p.floor("B", S1 - 3, SY, S1, SY + 2, ZL, "sluice 1 (a drawbridge's own floor)")
+p.bridge(S1 - 3, SY, S1, SY + 2, period=128, on=64, seed=96, style=BSTYLE)
+p.floor("L", S1 - 5, SY, S1 - 3, SY + 2, ZL, "the pier between the sluices")
+p.wall(S1 - 5, SY - 1, S1 - 4, SY, ZL + 4, note="the sluice gantry, behind the pier: two posts and a beam")
+p.wall(S1 - 4, SY - 1, S1 - 3, SY, ZL + 4)
+p.floor("B", S1 - 8, SY, S1 - 5, SY + 2, ZL, "sluice 2")
+p.bridge(S1 - 8, SY, S1 - 5, SY + 2, period=128, on=64, seed=96, style=BSTYLE)
 
 ZW, ZB = 4, 1                       # the plunge pool's top and bed
 
 # 6. THE WHIRLPOOL, in its rock terrace ------------------------------------------------------------------------
-TX0 = S1 + 12                       # the terrace's west edge (the sluices come in here)
-TX1, TY0 = TX0 + 10, SY - 3
-PX, PY, PR, PD = TX0 + 5, TY0 + 5, 4, 24     # the bowl: its centre corner, radius (tiles) and depth (px)
-p.floor("V", TX0, TY0, TX1, TY0 + 10, ZL, "the whirlpool's TERRACE, 10 x 10")
+TX1 = S1 - 8                        # the terrace's east edge (the sluices come in here)
+TN = 8
+TX0, TY0 = TX1 - TN, SY - 3
+PX, PY, PR, PD = TX0 + 4, TY0 + 4, 3, 16     # the bowl: its centre corner, radius (tiles) and depth (px): the
+                                             # STANDARD pit (SPEC.md 141.28.4), the masks' price (FLUME.md 11)
+p.floor("V", TX0, TY0, TX1, TY0 + TN, ZL, "the whirlpool's TERRACE, 8 x 8")
 p.pit(PX, PY, ZL, PR, PD)
-WOUT = (PX, TY0 + 11)               # the waterfall's mouth: the cell the teleport puts the ball out on
+WOUT = (PX, TY0 + TN + 1)           # the waterfall's mouth: the cell the teleport puts the ball out on
 p.teleport((PX - 1, PY - 1, PX + 1, PY + 1), WOUT, kind="drop", out="+y", extra="height 6")
-for x, h in zip(range(TX0, TX1), (2, 3, 5, 6, 4, 7, 5, 6, 4, 3)):         # the canyon wall behind the bowl
-    p.wall(x, TY0, x + 1, TY0 + 1, ZL + h)
-for y, h in zip(range(TY0 + 1, TY0 + 10), (2, 2, 0, 0, 0, 3, 2, 2, 2)):    # ...the crags on its west, but the way in
+for x, h in zip(range(TX0, TX1), (3, 5, 6, 4, 7, 5, 4, 3)):               # the canyon wall behind the bowl
+    p.wall(x, TY0 - 1, x + 1, TY0, ZL + h)
+for y, h in zip(range(TY0, TY0 + TN), (6, 0, 4, 3, 5, 2, 3, 2)):          # ...and the crags on its west
     if h:
-        p.wall(TX0, y, TX0 + 1, y + 1, ZL + h)
-p.floor("V", TX1 - 1, TY0 + 1, TX1, TY0 + 2, ZL + 2, "a ledge in the crags: the terrace clock's")
-p.wall(TX0, TY0 + 10, TX1, TY0 + 11, max(ZL + 2, ZW + 8), note="the CLIFF: the waterfall's mouth is in its face")
-p.guard(TX1 - 1, TY0 + 2, TX1, TY0 + 10, sides=["+x"])
+        p.wall(TX0 - 1, y, TX0, y + 1, ZL + h)
+p.floor("V", TX0 - 1, TY0 + 1, TX0, TY0 + 2, ZL + 2, "a ledge in the crags: the terrace clock's")
+p.wall(TX0 - 1, TY0 + TN, TX1, TY0 + TN + 1, max(ZL + 2, ZW + 8), note="the CLIFF: the waterfall's mouth is in its face")
 
 # 7. THE PLUNGE POOL -------------------------------------------------------------------------------------------
-QX, QY = PX - 3, TY0 + 11           # the pool's NW corner
-p.water(QX, QY, QX + 6, QY + 4, ZW, ZB, extra="ripple %d %d" % (QX + 2, QY + 1))
-p.wall(QX - 1, QY, QX, QY + 2, ZW + 4, note="rocks")
-p.wall(QX - 1, QY + 2, QX, QY + 4, ZW + 2)
-p.floor("P", QX, QY + 4, QX + 6, QY + 5, ZW, "the south bank")
-p.floor("P", QX + 6, QY, QX + 8, QY + 5, ZW, "the east bank")
+QX, QY = PX - 1, TY0 + TN + 1       # the pool's NW corner
+p.water(QX + 1, QY, QX + 5, QY + 3, ZW, ZB, extra="ripple %d %d" % (QX + 3, QY + 1))   # (4 x 3: FLUME.md 11)
+p.floor("P", QX + 1, QY + 3, QX + 6, QY + 4, ZW, "the south bank")
+p.wall(QX, QY, QX + 1, QY + 4, ZW + 2, note="rocks: the pool's west side")
+p.floor("P", QX + 5, QY, QX + 6, QY + 3, ZW, "the lip")
+p.floor("P", QX + 6, QY, QX + 8, QY + 4, ZW, "the east bank")
 p.wall(QX + 7, QY, QX + 8, QY + 2, ZW + 1.5, note="rocks: one lane out")
-p.wall(QX + 7, QY + 3, QX + 8, QY + 5, ZW + 1.5)
+p.wall(QX + 7, QY + 3, QX + 8, QY + 4, ZW + 1.5)
 p.flag(QX + 7, QY + 2, name="flag 3: the log jam")
 
-# 8. THE LOG JAM and THE SAWMILL -------------------------------------------------------------------------------
+# 8. THE LOG JAM, and the dock at its foot (FLUME.md 11: the sawmill went for the part's size) ----------------
 JX = QX + 8                         # the jam's first fall
 for i in range(3):                  # three falls, a row of pop-up logs on the flat under each
     p.ramp("J", "x", JX + 2 * i, QY + 1, JX + 2 * i + 1, QY + 4, ZW - i, ZW - i - 1, "the log jam: fall %d" % (i + 1))
     p.floor("J", JX + 2 * i + 1, QY + 1, JX + 2 * i + 2, QY + 4, ZW - i - 1)
     p.popspikes([(JX + 2 * i + 1, y) for y in (QY + 1, QY + 2, QY + 3)], 128, 48, seed=32 * i, step=0)
-ZD = 1                              # the mill yard and the dock
-MX0 = JX + 6
-p.floor("D", MX0, QY + 1, MX0 + 4, QY + 9, ZD, "the mill yard")
-p.guard(MX0, QY + 8, MX0 + 4, QY + 9, sides=["+y"])
-p.guard(MX0 + 3, QY + 1, MX0 + 4, QY + 9, sides=["+x"])
-p.wall(MX0 - 3, QY + 6, MX0, QY + 10, ZD + 4, note="the SAWMILL")
-p.wall(MX0 - 3, QY + 6, MX0 - 2, QY + 10, ZD + 6, note="its roof ridge, at the back")
-p.windmill(MX0, QY + 7, (MX0 - 2, QY + 10), vias=[(MX0 - 2, QY + 7)])
-p.floor("D", MX0 - 5, QY + 10, MX0, QY + 13, ZD, "the DOCK")
-CUP = (MX0 - 4, QY + 11)
+ZD = ZW - 3                         # the dock
+DX0 = JX + 6
+p.floor("D", DX0, QY, DX0 + 3, QY + 4, ZD, "the DOCK, at the jam's foot")
+p.guard(DX0, QY, DX0 + 3, QY + 4, sides=["-y", "+x", "+y"])
+CUP = (DX0 + 1, QY + 2)
 p.cup(*CUP)
 p.exit("EXIT: the dock")
 
 p.clock(11, 11, ZC, "tower", own_tile=True)
-p.clock(RX0 - 2, RY0 + 3, ZR, "rapids", own_tile=True)
-p.clock(TX1 - 1, TY0 + 1, ZL + 2, "terrace")
-p.clock(MX0 - 5, QY + 10, ZD, "dock")
+p.clock(TX0 - 1, TY0 + 1, ZL + 2, "terrace")
+p.clock(DX0 + 2, QY + 3, ZD, "dock")
 
 # the timber: thin decks on piers ------------------------------------------------------------------------------
-deck(7, 12, 12, 16, piers=[(7, 15), (11, 15), (7, 12), (11, 12)])
+PIERS = os.environ.get("FLUME_PIERS", "few")     # (FLUME.md 11: a pier is a column to the ground plane, and
+                                                # every column is occluder masks; the sheet's set is "few")
+FEW = PIERS == "few"
 deck(8, 8, 12, 11, piers=[(8, 10), (11, 10)])
-deck(12, 9, 16, 11, piers=[(14, 10)])
+deck(12, 9, 16, 11, piers=[] if FEW else [(14, 10)])
 deck(0, 0, 0, 0, cells=[k for k, s in p.sec.items() if s == "U"],        # the flume, a pier under each corner
      piers=[(x, y) for x, y, _z in FW[1:-1]])
-deck(RX0, RY0, RX1, RY1, piers=[(RX0, RY1 - 1), (RX1 - 1, RY0), (RX0 + 3, RY0 + 3)])
+deck(RX0, RY0, RX1, RY1, piers=[(RX0, RY1 - 1), (RX1 - 1, RY0)] + ([] if FEW else [(RX0 + 3, RY0 + 3)]))
 deck(0, 0, 0, 0, cells=[k for k, s in p.sec.items() if s == "L"],
-     piers=[(LX0, LY0), (LX0 + 5, LY0 + 5), (LX0 + 5, LY0 - 4), (LX0 - 4, LY0 + 5), (LX0 + 5, SY + 1),
-            (S1 + 3, SY + 1), (S1 + 5, SY + 1), (S1 + 10, SY + 1)])
+     piers=[(LX0 + LW - 1, LY0 - 2), (LX0 - 4, LY0 + LW - 1), (S1 - 4, SY + 1)] + ([] if FEW else [
+         (LX0, LY0), (AX1 - 3, SY + 1)]))
+for x, y, z, _n, own, _f in p.clocks:                 # the clocks' own tiles over the canyon: floated
+    if own:
+        p.float(x, y, x + 1, y + 1, thick=TH)
+
+
+# ---- occluders: the void no fall reaches carries no masks (lode/sketch.py's noocclude(), as candy took it) -----
+ZONE_OUT = int(os.environ.get("FLUME_ZONE", "2"))
+# the fall zone kept, section by section (FLUME.md section 11): where the course THROWS the ball - the trestle's
+# gap, the waterfall - a fall is part of play and is drawn behind what stands in front of it; elsewhere a fall is
+# a player rolling off a deck, and its void carries no masks (the owner cleans occluders by hand in the builder)
+ZONES = {"R": ZONE_OUT, "L": 0}
+ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("FLUME_ZONES", "").split(",") if t)})
+NOOC_IDLE = {(12, 6), (13, 6), (20, 25), (15, 31), (16, 31), (17, 31), (21, 31), (22, 31), (23, 31), (18, 32), (19, 32),
+             (7, 34), (7, 35)}   # the cells the compiler names IDLE for a `noocclude` (SPEC.md 141.53.1)
+NOOC_PLAY = set()                   # the void cells the compiler finds the ball IN during play: they keep theirs
+
+
+def reach_cells():
+    """the cells the compiler's REACH holds (a quick compile: no occluders, no picture)"""
+    import tempfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import bbcourse as B
+    B.PIC_NOPLAN = True
+    held = p.lines[:]
+    with tempfile.TemporaryDirectory() as d:
+        fn = os.path.join(d, "flume.bbc")
+        p.write_bbc(fn)
+        c = B.compile_course(open(fn).read(), fname=fn, occluders=False)
+    p.lines[:] = held
+    return {(rc.wx, rc.wy) for rc in c.reach}
+
+
+def noocclude():
+    from penkit import DIRV
+    floors = set(p.cells)
+    stand = floors - {(x, y) for x0, y0, x1, y1, _z, _e, _h in p.goals for x in range(x0, x1) for y in range(y0, y1)}
+    railed = p.rail_edges()
+    zone = set()
+    for (x, y) in stand:
+        for side, (a, b) in DIRV.items():
+            n = (x + a, y + b)
+            if n in floors or n in p.walls or ((x, y), side) in railed:
+                continue
+            for i in range(0, ZONES.get(p.sec.get((x, y)), 0)):
+                w = min(i + 1, 2)
+                for j in range(-w, w + 1):
+                    zone.add((n[0] + a * i - b * j, n[1] + b * i + a * j))
+    solid = floors | set(p.walls)
+    band = {(x + i, y + j) for (x, y) in solid for i in range(-3, 4) for j in range(-3, 4)} - solid
+    d = [x - y for (x, y) in solid]
+    band = {(x, y) for (x, y) in band if min(d) - 2 <= x - y <= max(d) + 1}
+    front = {(x, y) for (x, y) in band if any((x + i, y + j) in solid for i in range(4) for j in range(4) if i or j)}
+    cells = (band - zone) & reach_cells() & front
+    cells -= NOOC_IDLE | NOOC_PLAY
+    rows = {}
+    for (x, y) in sorted(cells):
+        rows.setdefault(y, []).append(x)
+    runs = []
+    for y in sorted(rows):
+        xs = rows[y]
+        s0 = prev = xs[0]
+        for x in xs[1:] + [None]:
+            if x is None or x != prev + 1:
+                runs.append((s0, prev + 1, y))
+                s0 = x
+            prev = x
+    rects, open_ = [], {}
+    for x0, x1, y in runs:
+        k = (x0, x1)
+        if k in open_ and open_[k][1] == y:
+            open_[k][1] = y + 1
+        else:
+            if k in open_:
+                rects.append((x0, open_[k][0], x1, open_[k][1]))
+            open_[k] = [y, y + 1]
+    rects += [(k[0], v[0], k[1], v[1]) for k, v in open_.items()]
+    p.comment("the cells no ball is in (FLUME.md section 11): the void no fall reaches")
+    for x0, y0, x1, y1 in sorted(rects, key=lambda r: (r[1], r[0])):
+        p.raw("noocclude rect %d %d %d %d" % (x0, y0, x1, y1))
+    return len(cells), len(rects)
 
 
 def bowl(x, y):
@@ -231,27 +296,24 @@ def bowl(x, y):
     return (x, y, ZL - PD / 8.0 * (1 - t * t))
 
 
-R = [(9.5, 14.5), (9.5, 12.5), (9.5, 11.5, ZS), (9.5, 11.5, ZT), (9.5, 10.5), (10.5, 10), (12, 10), (16, 10)]
+R = [(9.5, 9.5), (10.5, 10), (12, 10), (16, 10)]
 R += [(x, y) for x, y, _z in FW[1:]]
-R += [(RX0 + 3, RY0 + 2.5), (RX1 - 1, RY1 - 1), "arc", (LX0 + 1, LY0 + 1), (LX0 + 4.5, LY0 + 4.5),
-      (LX0 + 4.6, SY + 1), (S1, SY + 1), (S1 + 3, SY + 1), (S1 + 6, SY + 1), (S1 + 9, SY + 1), (TX0 + .5, SY + 1)]
-R += [(PX - 3.5, PY - 2)]                   # (the bowl's points below are the sheet's: no `way` on its hole)
-R += [bowl(x, y) for x, y in ((PX - 3.5, PY - 2), (PX - 1.5, PY - 3), (PX + 1, PY - 2.8), (PX + 2.6, PY - 1),
-                              (PX + 2.4, PY + 1.5), (PX + .5, PY + 2.6), (PX - 1.6, PY + 2), (PX - 2.2, PY + .3),
-                              (PX - 1.3, PY - 1.4), (PX + .4, PY - 1.5), (PX + 1.3, PY - .2), (PX + .5, PY + .6),
-                              (PX, PY))]
-R += ["arc", (WOUT[0] + .5, WOUT[1] + .05, ZW + 6), (WOUT[0] + .5, WOUT[1] + .6, ZW), (QX + 5, QY + 1.5),
-      (QX + 7.5, QY + 2.5), (JX + 2, QY + 2.5), (JX + 6, QY + 2.5), (MX0 + 2, QY + 3.5), (MX0 + 2.3, QY + 6.5),
-      (MX0 + .5, QY + 7.5), (MX0 - 1.5, QY + 7.5, ZD + 4), (MX0 - 1.5, QY + 9.5, ZD + 4), (MX0 - 1.5, QY + 10.5),
-      (CUP[0] + 1.3, CUP[1] + .5), (CUP[0] + .5, CUP[1] + .5)]
+R += [(RX0 + 3, RY0 + 2.5), (RX1 - 1, RY1 - 1), "arc", (LX0 + 1.5, LY0 + 1.5), (LX0 - .5, SY + 1),
+      (AX1 - 1.5, SY + 1), (S1 - .5, SY + 1), (S1 - 3.5, SY + 1), (S1 - 5.5, SY + 1), (S1 - 8.5, SY + 1),
+      (PX + 3.5, SY + 1)]
+BOWL = ((3.5, 1), (2, 2.8), (-.5, 3), (-2.6, 1.6), (-2.8, -.8), (-1, -2.6), (1.5, -2.4), (2.2, -.3), (1.3, 1.3),
+        (-.4, 1.5), (-1.3, .2), (-.5, -.6), (0, 0))  # the sheet's line round the bowl, in from the east
+R += [bowl(PX + dx * PR / 4.0, PY + dy * PR / 4.0) for dx, dy in BOWL]
+R += ["arc", (WOUT[0] + .5, QY + 2.5, ZW),         # (the waterfall: the mouth, and down in the pool)
+      (QX + 7.5, QY + 2.5), (JX + 2, QY + 2.5), (JX + 6, QY + 2.5), (CUP[0] + .5, CUP[1] + .5)]
 for q in R:
     if q == "arc":
         p.arcs.add(("main", len(p.route)))
     else:
         p.route.append(q)
 
-p.beat(9.5, 12.5, "The lift hill", "Roll onto the lift: it carries the ball eight units up the timber tower. "
-       "The clock on the tower looks down the whole ride.")
+p.beat(9.5, 9.5, "The tower", "The ride starts at the top of a timber tower, 25 units up. The clock on the "
+       "tower looks down the whole ride.", z=ZT)
 p.beat(14, 10, "The first drop", "Four units in four tiles, straight into the flume. Nothing to steer yet: "
        "this is where the speed comes from.", z=ZT - 1)
 p.beat(21, 12.5, "The flume", "A banked chute on trestles, slaloming down in four legs. Its banks are the only "
@@ -261,19 +323,19 @@ p.beat(RX0 + 3.5, RY0 + 3.5, "The rapids", "A deck crossed corner to corner past
 p.beat(RX1 + 1, RY1 + 1, "The broken trestle", "The deck's corner is gone: two tiles of nothing each way and the "
        "far side %d units lower. Rubber clears it only flat out. A speed pickup waits for the player who braked."
        % DROP, z=ZR)
-p.beat(S1 + 4.5, SY + 1, "The sluices", "Two drawbridges on timers, out of step. Take both on one run: "
+p.beat(S1 - 4, SY + 1, "The sluices", "Two drawbridges on one timer, back west under the rapids. Take both on one run: "
        "stopping on the pier costs a whole cycle.")
-p.beat(PX + 2, PY - 2, "The whirlpool", "The bowl takes the ball round and down, and the hole at its centre "
+p.beat(PX - 2, PY - 2, "The whirlpool", "The bowl takes the ball round and down, and the hole at its centre "
        "swallows it. Its other end is the mouth in the cliff, straight below.")
 p.beat(WOUT[0] + 2, WOUT[1] + .2, "The waterfall", "It comes out of a mouth high in the cliff and falls into "
        "the plunge pool. Rubber floats; water kills the bounce. Swim for the gap in the rocks.", z=ZW + 5)
 p.beat(JX + 3, QY + 2.5, "The log jam", "Three short falls, and under each a row of logs (pop-up spikes) that "
        "surface in a wave. Go with the wave, not into it.")
-p.beat(MX0 + 1.5, QY + 6.5, "The sawmill", "The blades shut the mill's door part of each turn. Through it and "
-       "out onto the dock; the cup is to one side.")
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--bbc"]:
+        if os.environ.get("FLUME_NOOC", "1") == "1":
+            print("noocclude: %d cells in %d rects" % noocclude())
         for k in list(p.cells):                         # (no `way` inside the bowl: the kit skips section W)
             if (k[0] + .5 - PX) ** 2 + (k[1] + .5 - PY) ** 2 < (PR - 0.5) ** 2:
                 p.sec[k] = "W"
