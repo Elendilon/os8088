@@ -93,7 +93,7 @@ float rect  23  29  36  30 thick 1
 float rect  26  30  36  31 thick 1
 float rect  26  31  27  32 thick 1
 float rect  28  31  36  32 thick 1
-float rect  11  11  12  12 thick 1
+float rect  12   8  13   9 thick 1
 
 chute 2 round depth 10 way 16 10 21 way 20 10 20 way 20 14 19 way 24 14 18 way 24 18 17
 prop boost 25 20 face +x strength 24
@@ -122,6 +122,7 @@ prop popspikes 22 36 period 128 on 48 seed 64
 cup 24 35
 # the cells no ball is in (FLUME.md section 11): the void no fall reaches
 noocclude rect 6 6 12 7
+noocclude rect 14 6 15 7
 noocclude rect 6 7 20 8
 noocclude rect 6 8 8 11
 noocclude rect 12 8 21 9
@@ -159,8 +160,8 @@ checkpoint 24 28 ball rubber   # flag 2: the sluices
 checkpoint 16 34 ball rubber   # flag 3: the log jam
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-floor tile 11 11  flat 21   # the tower clock's tile
-clock 11 11   # tower
+floor tile 12 8  flat 21   # the tower clock's tile
+clock 12 8   # tower
 clock 4 26   # terrace
 clock 25 36   # dock
 
