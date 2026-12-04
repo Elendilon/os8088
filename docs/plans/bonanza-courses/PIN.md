@@ -234,6 +234,15 @@ owner's lever if the class should move.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+**The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `reel0` - `reel2` with `ink white`;
+pin/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **54,354** bytes in RAM (RECB 4, the song in); the
+**8-byte form 59,610 + the song's 1,994 stored = 61,604, 3,420 under 65,024** (the binding figure; 61,964 with
+the stock crystal); 782 blocks, **213** masks, 1,942 records; LZ4 **18,758** with the song (67 under 18,825);
+`--strict` rc 0, no warning; the route demo 3,025 steps (55.38 s), steel, COMPLETE; the BONUS run (`measure.py
+--bonus`) regenerated; `--guide` over both logs: G1 55.0 / 58.5 s, G3 8 / 9 flights 0 panned, G9, G10, G11 no
+clock touched, G12 10.1 / 12.6 s CGA and 10.1 / 12.5 s Hercules. Visibility: 0 of 9 marks below, 0 hidden
+stretches over 0.5 s on the route, the route demo and the BONUS run.
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 6 - 17 min on this loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
