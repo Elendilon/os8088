@@ -216,9 +216,12 @@ p.guard(22 + K, 13, 23 + K, 18, sides=["+x"])
 p.key(19 + K, 14, "ring")
 if TOWERS:
     p.wall(15 + K, 11, 17 + K, 13, ZG + 4, col=STONE, note="the dome's tower", thick=8)
-p.floor("O", 17 + K, 18, 19 + K, 21, ZG, "the gallery's arm down to the spyglass")
+# the gallery's ARM down its -x side to the spyglass, out to the grate's -x edge: its face stops a ball that runs
+# on -x over the grate, so the ball is still in the updraft when it lets go (ALCH.md 3: with void there, glass
+# had to let go of -x inside 0.1 s)
+p.floor("O", 17 + K, 18, 21 + K, 21, ZG, "the gallery's arm down to the spyglass")
 p.guard(17 + K, 18, 18 + K, 21, sides=["-x"])
-p.guard(18 + K, 18, 19 + K, 21, sides=["+x"])
+p.guard(19 + K, 20, 21 + K, 21, sides=["+y"])   # (the spyglass takes x 19 - 20)
 # the SPYGLASS: a half-pipe from the gallery's arm down to the circle's west door, 4 units in 10 tiles, then level
 p.chute(2, "round", 8, [(18 + K, 21, ZG), (18 + K, 31, ZH), (27, 31, ZH)])
 GALLERY_CLOCK = (17 + K, 16)
