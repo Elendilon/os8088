@@ -1,34 +1,166 @@
-; PLACEHOLDER: Dragon's Spine's own song is not written yet; these are TIME'S UP's notes under its name
-; BOUNCE BONANZA - TIME'S UP (SPEC.md 141.22.9.1): the timeout's tune, played
-; over the finish sequence's 2 s (BZ_FIN_STEPS = 110 sub-ticks) in the course
-; song's place, as the VICTORY fanfare is on a goal.  A minor at 164 BPM - a
-; 16th is a row of FIVE sub-ticks - two patterns of 11 rows, exactly 110
-; sub-ticks of sound:
-;   A  the horn falls by semitones: G, F#, F - the "wah, wah, wah"
-;   B  ...and lands on a long E over A minor's dominant, sagging to silence
-; and a third pattern of nothing, which `loop` points at: the song does NOT
-; repeat, it ends in silence (victory.bmu's shape).
-; On the speaker the lead is the whole tune (the bass only where it rests).
+; BOUNCE BONANZA - song 25, "Dragon's Spine": DRAGON'S SPINE's own (SPEC.md 141.20)
+;
+; B aeolian at 102.4 BPM, straight: a 16th is one row of EIGHT sub-ticks, a
+; bar of 4/4 a pattern (rows 16, 128 sub-ticks, 2.34 s). ONE SCALE in every
+; part - B C+ D E F+ G A, no accidental anywhere - so the cadence is the
+; old one, G and A climbing into B minor, and no A sharp is ever heard.
+;
+; THE BAR IS THE SPINES' PERIOD. The back's pop-up spines and the jaws run on
+; a period of 128 sub-ticks and the lesson's slow wave on 256 (protos/spine.py),
+; so a bar of this song is one wave of the back and two bars one of the
+; lesson: the song keeps the dragon's RATE (its PHASE no song can hold,
+; KEEP.md section 16).
+;
+; The course is a sleeping dragon run from the tail to the head while the
+; spines down its back rise and fall in a wave. So the song has a HEARTBEAT
+; (the kick, lub-dub, under the intro, the back and the scales) and a RIPPLE:
+; under the tune the harp rolls up one chord and down again every bar, one
+; wave a bar, like the spines. The motif is the same shape - a wave with a
+; crest:
+;   f+8 b8 >c+8 d4 c+8 <b8 a8 | b4. f+8 f+2
+; up from the fifth to the crest on D and back, landing on the tonic and
+; falling to rest on the fifth. Each time it comes back it starts higher
+; (F+, then A, then B): the wave travels up the body, tail to head.
+;
+; Intro (2 bars): the dragon asleep. The heartbeat alone, the bass breathing
+;    B and F+, D, E and C+ (the speaker plays it: `spkbass`); in the second
+;    bar the ripple starts.
+; A  (8 bars), THE BACK, music box over the harp's ripple: the wave on F+
+;    (Bm), on A (D), on B (Em, G) climbing to the crest B5; then it falls
+;    the whole octave in 8ths (A, F+m) and closes on B.
+; B  (8 bars), THE SCALES, organ, in D (the same scale): steel's low road,
+;    slow and sure. Quarters that walk, a pedal walking under them, the harp
+;    struck on two and four, the heartbeat twice a bar. Half close on A.
+; C  (4 bars), THE WINGBEAT AND THE BREATH: two bars of glockenspiel octave
+;    leaps - the wing beating - over held organ chords and claps; then the
+;    breath: long organ notes over a bass climbing B, A, G, A, with a snare
+;    gust in each bar.
+; A' (4 bars), THE JAWS AND THE HOARD, organ: the wave an octave up; the
+;    teeth - snaps of one note with the harp, claps clacking between them; a
+;    run up to the crest and a fall onto A, the open chord the loop resolves.
+; Intro, A B C A' for ever: the loop is 24 bars, 3,072 sub-ticks, 56.2 s.
+;
+; IN TUNE (measured on the tool's renders, not heard): only the bank's
+; patches that hold their pitch - music box, organ, glockenspiel, harp,
+; pedal - and none with the chip's vibrato or a scoop. THE SPEAKER: the
+; lead is the tune; `spkbass` gives it the bass where the lead rests, and
+; every bass note the speaker reaches is D3 or above. Its drum blips are
+; pitched: the kick's D and B, the snare's A, the clap's E are all in B
+; aeolian; no tom is written.
 
 song dragonspine "Dragon's Spine"
-groove 5
+groove 8
 unit 16
-rows 11
+rows 16
+measure 16
 spkbass
-voice lead horn
-voice bass bass
-voice chord strings
+voice lead musicbox
+voice bass pedal
+voice chord harp
 
-lead LA = o4 v14 g4 f+4 f8. |
-lead LB = o4 v14 e2 v10 e16 r8 |
-bass BA = o3 l16 c:4 c:4 b:3 |
-bass BB = o2 l16 a:8 r:3 |
-chord CA = o3 [e g >c]:4 [d+ f+ a]:4 [d f b]:3 |
-chord CB = o3 [e g+ b]:8 r:3 |
-drum DA = l16 t r r r t r r r t r r |
-drum DB = l16 k:8 r:3 |
+; --- A: the back. The wave, three times higher, and its fall ------------------------
+lead LA1 = v13 o4 f+8 b8 >c+8 d4 c+8 <b8 a8 |
+lead LA2 = v13 o4 b4. f+8 q2 f+2 |
+lead LA3 = v13 o4 a8 >d8 e8 f+4 e8 d8 c+8 |
+lead LA4 = v13 o5 d4. <a8 q2 a2 |
+lead LA5 = v13 o4 b8 >d8 f+8 g4 f+8 e8 d8 |
+lead LA6 = v13 o5 e8 f+8 g8 a8 q2 b2 |
+lead LA7 = v13 o5 a8 g8 f+8 e8 d8 c+8 <b8 a8 |
+lead LA8 = v13 o4 b4. >c+8 q2 <b2 |
 
-order LA BA CA DA
-order LB BB CB DB
-order - - - -
+; --- B: the scales, in D, on the organ ----------------------------------------------
+lead LB1 = @organ v12 o5 d4. c+8 <b4 a4 |
+lead LB2 = @organ v12 o4 b4 a8 g8 q2 a2 |
+lead LB3 = @organ v12 o4 f+4. e8 d4 f+4 |
+lead LB4 = @organ v12 o4 g4 b4 q2 >d2 |
+lead LB5 = @organ v12 o5 d4. e8 f+4 d4 |
+lead LB6 = @organ v12 o5 e4 c+4 q2 <a2 |
+lead LB7 = @organ v12 o4 b4 >d4 g4 f+8 e8 |
+lead LB8 = @organ v12 o5 q2 e2 c+2 |
+
+; --- C: the wingbeat (glockenspiel octaves), then the breath (organ) -----------------
+lead LC1 = @glock v13 o5 g8 >g8 <d8 >d8 <b8 >b8 <g8 >g8 |
+lead LC2 = @glock v13 o5 a8 >a8 <e8 >e8 <c+8 >c+8 <a8 >a8 |
+lead LC3 = @organ v12 o5 f+2 d2 |
+lead LC4 = @organ v12 o5 e2 c+4 d8 e8 |
+
+; --- A': the jaws and the hoard ----------------------------------------------------
+lead LD1 = @organ v12 o5 f+8 b8 >c+8 d4 c+8 <b8 a8 |
+lead LD2 = @organ v12 o5 q4 b8 r8 b8 r8 f+8 r8 f+8 r8 |
+lead LD3 = @organ v12 o5 e8 f+8 g8 a8 b4 a8 g8 |
+lead LD4 = @organ v12 o5 a4. g8 f+8 e8 d8 c+8 |
+
+; --- the bass: the pedal. A root and its fifth; walking quarters in B ----------------
+bass BI1 = v11 o3 b2 f+2 |
+bass BI2 = v11 o3 d2 e4 >c+4 |
+bass BBm = v11 o2 b2. >f+4 |
+bass BF  = v11 o2 f+2. >f+4 |
+bass BD  = v11 o3 d2. a4 |
+bass BDA = v11 o2 a2. >e4 |
+bass BEm = v11 o3 e2. b4 |
+bass BG  = v11 o2 g2. >d4 |
+bass BAF = v11 o2 a2 f+2 |
+bass WD  = v11 o3 d4 f+4 a4 f+4 |
+bass WA  = v11 o3 a4 e4 c+4 e4 |
+bass WBm = v11 o3 b4 f+4 d4 f+4 |
+bass WG  = v11 o3 g4 d4 b4 d4 |
+bass WA2 = v11 o3 a4 e4 a4 >c+4 |
+bass CG  = v11 o2 g1 |
+bass CA  = v11 o2 a1 |
+bass CB  = v11 o3 b2 a2 |
+bass CGA = v11 o3 g2 a2 |
+bass BJ  = v11 o3 b4 b4 f+4 f+4 |
+
+; --- the chords. The ripple: one wave of the harp a bar ------------------------------
+chord RBm = v7 o3 b8 >d8 f+8 b8 >d8 <b8 f+8 d8 |
+chord RD  = v7 o3 a8 >d8 f+8 a8 >d8 <a8 f+8 d8 |
+chord REm = v7 o3 b8 >e8 g8 b8 >e8 <b8 g8 e8 |
+chord RG  = v7 o3 b8 >d8 g8 b8 >d8 <b8 g8 d8 |
+chord RA  = v7 o3 a8 >c+8 e8 a8 >c+8 <a8 e8 c+8 |
+chord RAF = v7 o3 a8 >c+8 e8 a8 f+8 c+8 <a8 f+8 |
+; B: struck on two and four
+chord SD  = v9 o4 r4 [d f+ a]4 r4 [d f+ a]4 |
+chord SA  = v9 o4 r4 [c+ e a]4 r4 [c+ e a]4 |
+chord SBm = v9 o4 r4 [d f+ b]4 r4 [d f+ b]4 |
+chord SG  = v9 o4 r4 [d g b]4 r4 [d g b]4 |
+; C: the organ holds the wing's chord
+chord OG  = @organ v8 o4 [d g b]1 |
+chord OA  = @organ v8 o4 [c+ e a]1 |
+; A': the jaws shut with the tune
+chord JAW = v10 o4 [d f+ b]8 r8 [d f+ b]8 r8 [c+ f+ a]8 r8 [c+ f+ a]8 r8 |
+
+; --- the drums: the heartbeat, a snare on three, the wing's claps, the breath's gust --
+drum DI = k8 k8 r4 r2 |
+drum DA = k8 k8 r4 s4 r4 |
+drum DB = k8 k8 r4 k8 k8 r4 |
+drum DW = k4 c4 k4 c4 |
+drum DG = r2 s16 s16 s16 s16 r4 |
+drum DJ = r8 c8 r8 c8 r8 c8 r8 c8 |
+
+order -   BI1 -   DI          ; 0: the dragon asleep, its heart
+order -   BI2 RBm DI          ;    the ripple starts
+order LA1 BBm RBm DA          ; 2: A, the back - the loop comes back here.  Bm
+order LA2 BF  RBm DA          ;    Bm (over F+)
+order LA3 BD  RD  DA          ;    D
+order LA4 BDA RD  DA          ;    D (over A)
+order LA5 BEm REm DA          ;    Em
+order LA6 BG  RG  DA          ;    G: the crest
+order LA7 BAF RAF DA          ;    A, F+m: the fall
+order LA8 BBm RBm DA          ;    Bm
+order LB1 WD  SD  DB          ; 10: B, the scales.  D
+order LB2 WA  SA  DB          ;    A
+order LB3 WBm SBm DB          ;    Bm
+order LB4 WG  SG  DB          ;    G
+order LB5 WD  SD  DB          ;    D
+order LB6 WA  SA  DB          ;    A
+order LB7 WG  SG  DB          ;    G
+order LB8 WA2 SA  DB          ;    A: the half close
+order LC1 CG  OG  DW          ; 18: C, the wingbeat.  G
+order LC2 CA  OA  DW          ;    A
+order LC3 CB  -   DG          ;    the breath: Bm, Bm over A
+order LC4 CGA -   DG          ;    G, A
+order LD1 BBm RBm DA          ; 22: A', the jaws.  Bm
+order LD2 BJ  JAW DJ          ;    the teeth: Bm, F+m
+order LD3 BG  RG  DA          ;    G
+order LD4 BDA RA  DA          ;    A: open, into the loop's Bm
 loop 2
