@@ -1120,7 +1120,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "joss0", "joss1", "joss2", "joss3",
                 "sawlog0", "sawlog1", "sawlog2",
                 "wake0", "wake1", "wake2",
-                "cone0", "cone1", "cone2")
+                "cone0", "cone1", "cone2",
+                "bal0", "bal1", "bal2", "bal3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -13124,7 +13125,7 @@ _CLOCK_DRAW["chest"] = _clock_chest
 
 
 # ---- THE PROTOTYPE COURSES' frames (2026-12-04; SPEC.md 141.18.5.2) ---------------------------------------------
-# Eight of the fourteen prototype courses (docs/plans/bonanza-courses/protos/; none shipped: the BZPROTO knob's
+# All fourteen prototype courses (docs/plans/bonanza-courses/protos/; none shipped: the BZPROTO knob's
 # test pathway plays them).  Each course's art stage drew a clock study in docs/plans/bonanza-courses/<tag>/
 # clocks/frames.py, priced and checked there, and its CLOCKS.md's "Tool support" says how its pick is lifted here:
 # the `B.` prefix the scratch took for this module dropped, its constants given the frame's prefix for the flat
@@ -14284,6 +14285,91 @@ def _clock_cone(p, x0, y0, tops, pos):
 
 
 _clock_frames("cone", _clock_cone, (0, 1, 2))
+
+
+# THE ALCHEMIST'S SCALES' `bal` (alch/CLOCKS.md; palette 1's inks, the course `palette 1 dim`: grey the brass).
+# A little BALANCE, the course's Great Scales in small: a brass standard on a round foot, the digits on a white
+# window in its bevelled plate, a beam on a pivot boss over it, two pans on chains, a lead weight in the left pan.
+# The weight wins as time runs out:
+#   bal0 (the circle)   the beam level
+#   bal1 (the gallery)  tipping, the lead pan 3 px down
+#   bal2 (the Stone)    tipped, the lead pan 6 px down
+#   bal3 (the cellar)   the GOLD pan heaped and down: lead into gold outweighs the lead
+# The foot, the standard, the plate and the boss are the face; the beam, the chains, the pans and what is in
+# them are paint
+_BAL_TILT = (0, 3, 6, -6)                   # the beam's drop at its LEFT end, px (the right end rises as much)
+
+
+def _clock_bal_paint(a, rows, x, y):
+    """a hand-drawn pattern as PAINT, its top-left at (x, y): K black, W white, M magenta, C cyan"""
+    for j, r in enumerate(rows):
+        for i, ch in enumerate(r):
+            if ch != ".":
+                a.put(x + i, y + j, {"K": BLK, "W": WHT, "M": MAG, "C": CYN}[ch], "shadow")
+
+
+def _clock_bal(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cx, cy, fx = a.cx, a.cy, a.fx
+    wx0, wx1, wy0, wy1 = a.win
+    foot = {(x, y) for y in range(cy - 5, cy + 1) for x in range(cx - 9, cx + 9)
+            if ((x + 0.5 - cx) / 8.5) ** 2 + ((y + 0.5 - cy + 3) / 3.2) ** 2 <= 1.0}      # the round FOOT
+    a.blob(foot, lambda x, y: WHT if y < cy - 3 and x < cx + 2 else (MAG if (x + y) & 1 or x < cx else BLK))
+    py0, py1 = wy0 - 3, wy1 + 3                     # the PLATE round the window
+    a.column(fx - 2, py1 + 1, cy - 5, WHT, MAG)     # the STANDARD, the plate to the foot
+    pv = py0 - 6                                    # the PIVOT
+    a.column(fx - 2, pv + 1, py0 - 1, WHT, MAG)
+    for y in range(py0, py1 + 1):
+        for x in range(wx0 - 3, wx1 + 4):
+            if x in (wx0 - 3, wx1 + 3) or y in (py0, py1):
+                if not (x in (wx0 - 3, wx1 + 3) and y in (py0, py1)):
+                    a.put(x, y, BLK)
+            elif (x == wx0 - 2 or y == py0 + 1) and not (x == wx1 + 2 or y == py1 - 1):
+                a.put(x, y, WHT)
+            else:
+                a.put(x, y, MAG if (x + y) & 1 or x < wx1 + 2 else BLK)
+    a.window(WHT, BLK)
+    a.pattern((".KK.", "KWWK", "KWMK", ".KK."), fx - 2, pv - 2)      # the pivot's boss
+    t = _BAL_TILT[pos]
+    arm = 19                                        # the BEAM (paint), its arms ARM px each side of the pivot
+    ends = {}
+    for x in range(fx - arm, fx + arm + 1):
+        y = pv + int(round(t * (fx - x) / float(arm)))
+        if fx - 2 <= x <= fx + 1:
+            continue                                # (the boss is in front of it)
+        a.put(x, y - 1, BLK, "shadow")
+        a.put(x, y, WHT, "shadow")
+        a.put(x, y + 1, BLK, "shadow")
+        ends[x] = y
+    for ex in (fx - arm, fx + arm):                 # the CHAINS and the PANS (paint)
+        ey = ends[ex]
+        for k in range(2, 9):
+            a.put(ex - k // 2, ey + k, BLK if k & 1 else WHT, "shadow")
+            a.put(ex + k // 2, ey + k, BLK if k & 1 else WHT, "shadow")
+        pyc = ey + 10
+        for y in range(pyc - 1, pyc + 3):
+            for x in range(ex - 6, ex + 7):
+                e = ((x - ex) / 6.2) ** 2 + ((y - pyc + 1) / 3.0) ** 2
+                if e > 1.0 or y < pyc - 1:
+                    continue
+                if y == pyc - 1:
+                    ink = WHT if abs(x - ex) < 6 else BLK     # the pan's lit rim
+                elif e > 0.6:
+                    ink = BLK
+                else:
+                    ink = MAG
+                a.put(x, y, ink, "shadow")
+        if ex < fx:                                 # the LEAD WEIGHT in the left pan
+            _clock_bal_paint(a, (".KKK.", "KWMMK", "KMMMK"), ex - 2, pyc - 4)
+        elif pos == 3:                              # GOLD heaped in the right pan, sparkling
+            _clock_bal_paint(a, ("..KWK..", ".KWWWK.", "KWWKWWK"), ex - 3, pyc - 4)
+            for (gx, gy) in ((-5, -8), (4, -10)):
+                for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                    a.put(ex + gx + dx, pyc + gy + dy, WHT if (dx, dy) == (0, 0) or not dx else BLK, "shadow")
+    return a.done(tops)
+
+
+_clock_frames("bal", _clock_bal, (0, 1, 2, 3))
 
 
 
