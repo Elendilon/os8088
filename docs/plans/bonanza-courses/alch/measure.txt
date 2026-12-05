@@ -1,0 +1,77 @@
+THE START (34, 29): each arrow and pair held 12 s from a play's first step
+   L    FELL at 3.7 s, last on (34, 29)
+   R    FELL at 1.4 s, last on (34, 29)
+   U    end at (29, 24), z 7.00, rubber
+   D    end at (34, 32), z 6.00, rubber
+   +x   end at (34, 29), z 6.00, rubber
+   -x   end at (29, 29), z 6.00, glass
+   +y   end at (34, 32), z 6.00, rubber
+   -y   FELL at 1.1 s, last on (34, 29)
+THE GREAT SCALES: 5124 runs (each ball from rest on each lane's run-up tiles; the pair -y held, with a Hop at each step of 0 - 2 s, let go at each step of 0 - 2 s, and the one arrows U and R)
+   glass  lane x 30: {'beam': 121, 'hub': 299, 'FELL': 15, 'HIGH': 784, 'at (29, 24)': 1}
+   glass  lane x 31: {'LOW': 483, 'at (29, 24)': 2, 'FELL': 6, 'hub': 119}
+   rubber lane x 30: {'beam': 309, 'hub': 157, 'FELL': 8, 'HIGH': 258}
+   rubber lane x 31: {'LOW': 489, 'at (29, 24)': 2, 'FELL': 6, 'hub': 113}
+   steel  lane x 30: {'beam': 272, 'hub': 203, 'FELL': 7, 'HIGH': 250}
+   steel  lane x 31: {'beam': 27, 'hub': 352, 'LOW': 828, 'FELL': 13}
+   glass on lane 30 reaches HIGH 784 times, e.g. [(26, 'hop', 24, 'glass'), (26, 'hop', 26, 'glass'), (26, 'hop', 28, 'glass'), (26, 'hop', 30, 'glass'), (26, 'hop', 32, 'glass'), (26, 'hop', 34, 'glass')]
+   glass on lane 31 reaches LOW 483 times, e.g. [(26, 'hold', 0, 'glass'), (26, 'hop', 0, 'glass'), (26, 'hop', 2, 'glass'), (26, 'hop', 4, 'glass'), (26, 'hop', 6, 'glass'), (26, 'hop', 8, 'glass')]
+   rubber on lane 30 reaches HIGH 258 times, e.g. [(26, 'hop', 60, 'rubber'), (26, 'hop', 62, 'rubber'), (26, 'hop', 64, 'rubber'), (26, 'hop', 66, 'rubber'), (26, 'hop', 68, 'rubber'), (26, 'hop', 70, 'rubber')]
+   rubber on lane 31 reaches LOW 489 times, e.g. [(26, 'hold', 0, 'rubber'), (26, 'hop', 0, 'rubber'), (26, 'hop', 2, 'rubber'), (26, 'hop', 4, 'rubber'), (26, 'hop', 6, 'rubber'), (26, 'hop', 8, 'rubber')]
+   steel on lane 30 reaches HIGH 250 times, e.g. [(29, 'hold', 0, 'glass'), (29, 'hop', 0, 'glass'), (29, 'hop', 2, 'glass'), (29, 'hop', 4, 'glass'), (29, 'hop', 6, 'glass'), (29, 'hop', 8, 'glass')]
+   steel on lane 31 reaches LOW 828 times, e.g. [(26, 'hop', 36, 'steel'), (26, 'hop', 38, 'steel'), (26, 'hop', 40, 'steel'), (26, 'hop', 42, 'steel'), (26, 'hop', 44, 'steel'), (26, 'hop', 46, 'steel')]
+THE BRASS STEPS: steel up the right lane from (31, 28): stop at (31, 21) in 2.7 s; the beam's pose 2 (2: tipped)
+   glass  from (30, 26), no Hop or a Hop at t1, t2 in 0 - 0.7 s: {'LEVELLED': 225}; e.g. [(999, 999), (999, 0), (999, 3), (999, 6)] (999: no Hop)
+   rubber from (30, 26), no Hop or a Hop at t1, t2 in 0 - 0.7 s: {'LEVELLED': 224, 'stuck in phase 1': 1}; e.g. [(999, 999), (999, 0), (999, 3), (999, 6)] (999: no Hop)
+   steel  from (30, 26), no Hop or a Hop at t1, t2 in 0 - 0.7 s: {'LEVELLED': 225}; e.g. [(999, 999), (999, 0), (999, 3), (999, 6)] (999: no Hop)
+THE COALS (the low ledge -> the hearth): 17424 runs (each ball from rest on 12 tiles, each of 8 keys held, with a Hop, a Hop and a boost, or let go, at every 3rd step of the first 2.2 s; 1 phase(s))
+   glass  {'FELL': 5221, 'short': 587}
+   rubber {'FELL': 5262, 'short': 546}
+   steel  {'FELL': 3047, 'short': 1193, 'THROUGH': 1568}   e.g. ((31, 20), '+x', 'hold', 0, 0)
+THE LENS AND THE UPDRAFT (the observatory -> the gallery): 17424 runs (each ball from rest on 12 tiles, each of 8 keys held, with a Hop, a Hop and a boost, or let go, at every 3rd step of the first 2.2 s; 1 phase(s))
+   glass  {'FELL': 3301, 'short': 2021, 'THROUGH': 486}   e.g. ((28, 18), '-x', 'hold', 0, 0)
+   rubber {'FELL': 3969, 'short': 1839}
+   steel  {'FELL': 3595, 'short': 2213}
+THE UPDRAFT AS PLAYED (the lens's mouth -> the gallery, 5184 runs: each ball from rest on 4 tiles, -x, U or L held 0 - 3.9 s, then -y, U, R or nothing)
+   glass  {'short': 258, 'FELL': 1116, 'THROUGH': 354}   e.g. ((28, 18), '-x', 60, '-y')
+   rubber {'short': 194, 'FELL': 1534}
+   steel  {'short': 356, 'FELL': 1372}
+THE RETORTS (the hall's top -> past the pop-up spikes, every 8th phase): 8928 runs (each ball from rest on 2 tiles, each of 8 keys held, with a Hop, a Hop and a boost, or let go, at every 3rd step of the first 2.2 s; 16 phase(s))
+   glass  {'FELL': 2520, 'short': 416, 'THROUGH': 40}   e.g. ((31, 40), '+x', 'hop', 18, 0)
+   rubber {'FELL': 2537, 'short': 416, 'THROUGH': 23}   e.g. ((31, 40), '+x', 'hop', 6, 16)
+   steel  {'THROUGH': 1040, 'short': 1248, 'FELL': 688}   e.g. ((31, 40), '+x', 'hold', 0, 0)
+THE GAP (the hall's last rows -> across): 6516 runs (each ball from rest on 4 tiles, each of 8 keys held, with a Hop, a Hop and a boost, or let go, at every 3rd step of the first 2.2 s; 1 phase(s))
+   glass  {'FELL': 2028, 'short': 136, 'THROUGH': 8}   e.g. ((35, 40), '+x', 'hop', 38, 0)
+   rubber {'FELL': 2000, 'short': 146, 'THROUGH': 26}   e.g. ((35, 40), '+x', 'boost', 4, 0)
+   steel  {'FELL': 1872, 'short': 300}
+THE GAP from the hall's top, the pair +x through the retorts at every 4th phase: 27264 runs (each ball from rest on 2 tiles, each of 8 keys held, with a Hop, a Hop and a boost, or let go, at every 3rd step of the first 2.2 s; 32 phase(s))
+   glass  {'FELL': 9088}
+   rubber {'FELL': 9068, 'THROUGH': 20}   e.g. ((31, 40), '+x', 'boost', 62, 28)
+   steel  {'FELL': 8151, 'short': 937}
+THE LODESTONE WALK (steel, magnets strength 24): from rest, each key held
+   lane x 41 from y 25, +y  held: FELL from (29, 35)
+   lane x 41 from y 25, D   held: the PLATE
+   lane x 41 from y 25, L   held: FELL from (34, 29)
+   lane x 41 from y 26, +y  held: FELL from (29, 35)
+   lane x 41 from y 26, D   held: FELL from (34, 29)
+   lane x 41 from y 26, L   held: FELL from (29, 35)
+   lane x 41 from y 27, +y  held: the PLATE
+   lane x 41 from y 27, D   held: GOAL 1
+   lane x 41 from y 27, L   held: FELL from (29, 35)
+   lane x 42 from y 25, +y  held: FELL from (29, 35)
+   lane x 42 from y 25, D   held: FELL from (34, 29)
+   lane x 42 from y 25, L   held: the PLATE
+   lane x 42 from y 26, +y  held: GOAL 1
+   lane x 42 from y 26, D   held: FELL from (34, 29)
+   lane x 42 from y 26, L   held: FELL from (29, 35)
+   lane x 42 from y 27, +y  held: GOAL 1
+   lane x 42 from y 27, D   held: GOAL 1
+   lane x 42 from y 27, L   held: FELL from (29, 35)
+EVERY ARROW FROM REST ON EVERY TILE: 257 tiles, each of 8 keys held 8 s from 2 phases (rubber with no channel and with both; steel on the furnace's 66 tiles, glass on the observatory's 67): 10352 runs; tiles no key leaves: none
+   rubber: 4878 falls off 107 tiles: 1912:176 1921:4 1922:12 1930:12 1931:104 2031:64 2217:16 2218:32 2219:36 2220:40 2317:44 2320:36 2412:200 2417:108 2418:24 2419:24 2420:36 2518:32 2519:32 2618:32 2619:32 2718:32 2719:32 2728:164 2730:56 2731:64 2735:376 2817:40 2818:32 2819:36 2820:48 2839:46 2840:42 2841:74 2920:8 2921:36 2925:20 2926:12 2935:50 2936:40 2937:28 2938:33 2939:28 2941:54 3021:4 3022:28 3023:12 3039:41 3040:8 3041:32 3122:16 3123:32 3124:88 3125:44 3140:19 3141:34 3221:32 3240:38 3241:39 3321:36 3340:40 3341:40 3419:68 3420:32 3421:52 3428:264 3435:216 3440:20 3441:26 3520:32 3521:32 3540:20 3541:28 3620:32 3621:32 3640:36 3641:34 3720:32 3721:32 3746:32 3820:32 3821:32 3840:30 3841:32 3842:32 3843:32 3846:8 3920:56 3921:32 3922:48 3940:32 3941:24 3942:26 3943:30 3944:24 3945:26 3946:6 4022:24 4046:22 4134:20 4229:56 4230:20 4328:52 4428:60 4431:20 4529:32 4530:20
+   steel: 458 falls off 26 tiles: 2730:4 2735:48 2941:10 3221:16 3321:18 3419:26 3420:4 3421:16 3435:2 3520:8 3521:14 3620:28 3621:14 3720:16 3721:12 3820:10 3821:8 3921:4 3922:26 4022:12 4134:12 4328:6 4428:90 4431:30 4529:12 4530:12
+   glass: 616 falls off 33 tiles: 1912:100 1921:2 1923:2 1931:54 2031:26 2131:2 2217:8 2218:10 2219:6 2220:12 2317:22 2318:6 2319:8 2320:8 2412:94 2417:52 2418:6 2419:8 2420:14 2518:8 2519:6 2618:18 2619:14 2718:12 2719:10 2817:18 2818:6 2819:6 2820:20 2920:4 2921:18 3021:2 3124:34
+THE RUN TO THE PHILOSOPHER'S STONE (the route): at the goal, 2493 steps (45.3 s), exit 0, 0 falls, 4 Hops, 4 of 4 flags, ball rubber
+   its Hops: 3.5 s at (30, 24); 4.4 s at (30, 22); 41.5 s at (32, 40); 42.5 s at (36, 41); its balls: 1.8 s glass; 20.7 s steel; 37.9 s rubber
+THE RUN TO THE GOLD (the branch GOLD): at the goal, 2237 steps (40.7 s), exit 1, 0 falls, 3 Hops, 3 of 4 flags, ball steel
+   its Hops: 3.5 s at (30, 24); 4.4 s at (30, 22); 31.6 s at (41, 26); its balls: 1.8 s glass; 20.7 s steel
