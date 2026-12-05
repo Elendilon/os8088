@@ -385,7 +385,10 @@ class Box(object):
                 for text, key in prompts if t else ():
                     if text in t:
                         self.tap(key)
-            if not (self.word("desk_rows") and self.word("menu_nbar")
+            # (bounded: an AT's memory test leaves patterns in these cells that
+            # read as nonzero and "moving" - 9984 rows, 33280 menus - before
+            # the kernel is even loaded)
+            if not (0 < self.word("desk_rows") <= 64 and 0 < self.word("menu_nbar") <= 32
                     and not self.byte("spl_live")):
                 seen[0] = None
                 return False
