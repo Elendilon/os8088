@@ -288537,12 +288537,25 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   **`cone2`** (the islet) erupting, a fountain, two streams to the foot,
   bombs. The ash, the fountain and the bombs are paint. CINDR: binding
   61,069 -> **61,397** (3,627 under), masks 142 -> 139, LZ4 +361.
+- **THE ALCHEMIST'S SCALES' `bal`** (`_clock_bal`, `_clock_bal_paint`;
+  `alch/CLOCKS.md`; palette 1's inks, the course `palette 1 dim`): a little
+  BALANCE, the course's Great Scales in small - a brass standard on a round
+  foot, the digits on a white window in its bevelled plate, a pivot boss on
+  top, a beam with two pans on chains, a lead weight in the left pan. The
+  lead wins as time runs out: **`bal0`** (the circle) the beam level;
+  **`bal1`** (the gallery) the lead pan 3 px down; **`bal2`** (the Stone)
+  6 px down; **`bal3`** (the cellar, the secret finish) the other way, the
+  right pan heaped with gold and down, sparkles - lead into gold. The foot,
+  the standard, the plate and the boss are the face; the beam, the chains,
+  the pans and what is in them are paint. ALCH (its art stage lifted it
+  itself): binding 58,652 with the crystal -> **59,052** with the art
+  (5,972 under), masks 230 -> 222, LZ4 +282 (the art +218 more).
 
-None of these thirteen courses is in `BZ_COURSES`, so the shipped game does
+None of these fourteen courses is in `BZ_COURSES`, so the shipped game does
 not move: every file `bbcourse.py -o` writes for the default list, the
 pathway and the title (35 files) is byte-identical under the tool before
-and after each of the two rounds that installed them (MEASURED, `cmp`; the
-`.bz-crs` stamp, a hash of the tool, apart).
+and after each of the three rounds that installed them (MEASURED, `cmp`; the
+`.bz-crs` stamp, a hash of the tool, apart in the first two).
 
 It is all picture: no byte of code and no lane moves (the digits are
 141.18.5's lanes); the courses' parts and identities move (`PEAK`'s demo

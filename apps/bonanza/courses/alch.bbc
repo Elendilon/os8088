@@ -162,17 +162,22 @@ noocclude rect 34 43 38 44
 noocclude rect 35 44 38 46
 noocclude rect 40 44 41 46
 noocclude rect 35 46 37 49
+# ART (docs/plans/bonanza-courses/alch/art.py draws the files and places them: ART.md)
+art alch_feather.bba 37 409 world
+art alch_anvil.bba 53 419 world
+art alch_level.bba 72 372 world
+art alch_gold.bba 197 559 world
 
 goal  rect 38 47 40 49  flat 7
 goal  rect 43 32 45 34  flat 3.5 exit 1 hidden
 start 34 29
 
 # clocks: on a corner of a floor off the way, or on a tile one out from it
-clock 28 29   # circle
-clock 19 16   # gallery
+clock 28 29 frame bal0   # circle
+clock 19 16 frame bal1   # gallery
 floor tile 46 27  flat 3.5   # the cellar clock's tile
-clock 46 27   # cellar
-clock 40 48   # stone
+clock 46 27 frame bal3   # cellar
+clock 40 48 frame bal2   # stone
 
 # the autopilot's route
 way 34 29

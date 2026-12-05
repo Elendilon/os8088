@@ -10,10 +10,15 @@ cells are the engine's own. A number marked MEASURED was run on the tool's model
 camera), never on an emulator and never by a player; one marked PREDICTED is arithmetic. Section 11 is what
 refinement changed and why, section 12 each risk's outcome, section 13 the owner's playtest list.*
 
+*ART (2026-12-05, section 17): four pieces of floor paint and the course's own clock, `bal` (a little BALANCE whose
+lead pan sinks as time runs out; installed in `tools/bbcourse.py` by this stage). The course still passes
+everything section 10 lists, with the numbers updated there.*
+
 **What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
-**58,652 bytes** of 65,024 (57,587 without the song, whose stored bytes are 1,065): **6,372 under the
-limit, 3,872 over the 2,500 line** the refine leaves for the art and the owner. LZ4 with the song is
-**17,726** against the 90 s class's 18,825 (section 10), over the ~16,500 aim (section 11).
+**59,052 bytes** of 65,024 (57,987 without the song, whose stored bytes are 1,065): **5,972 under the
+limit, 3,472 over the 2,500 line** kept for the owner. LZ4 with the song is **18,226** against the 90 s
+class's 18,825, 599 under (section 10); 222 masks of 256. The refine's figures, before the art: 58,652, 17,726,
+230 masks.
 
 **The idea.** ONE MACHINE THAT WEIGHS THE BALL. The Great Scales, a weight see-saw four cells long, stand
 between the hub (the Transmutation Circle) and two ledges. **Steel tips the beam at once** and is laid down
@@ -200,12 +205,19 @@ of the song is 1.54 s, so nothing is in step with it, and nothing needs to be.
 
 ## 10. What the course passes (MEASURED, the file as it stands)
 
+*After the ART stage (2026-12-05): the rows below are the file with its art and the `bal` clocks. The refine's
+figures they replace: part 53,505, 948 blocks, 230 masks, binding 58,652 (6,372 under), LZ4 17,726. Everything
+else (the demo, the GOLD run, `--guide`, visibility, the dither map) was re-run after the art and is unchanged.
+The selfcheck row is the refine's, on the course alone; the art stage's own selfcheck is the clock lift's
+(`--only courses,clockocc,clockdig,clockrule,clockvis --jobs 2` on BZ_COURSES plus BZ_TESTCRS, 22 courses: **563
+ok, 0 red**), and the default list's 35 shipped outputs are `cmp`-identical before and after the lift.*
+
 | check | result |
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR alch.bbc`, about 1 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal); `finish_reach_rule` and `finish_clock_rule` pass |
-| the part | **ONE part**: 53,505 bytes in RAM (RECB 4) - map 15,552, 948 blocks, 1,416 occluder records, **230 masks** of 256, grid 8,170, props 4,455 |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1, `measure.py --size`) | the 8-byte identity form **57,587** without the song, **58,652 with it** (the song's 1,065 stored bytes): **6,372 under 65,024, 3,872 over the 2,500 line** |
-| the course budget (reported, never refused) | LZ4 **17,726** with the song against the 90 s class's 18,825 (1,099 to spare); over the refine's ~16,500 aim (section 11) |
+| the part | **ONE part**: 53,889 bytes in RAM (RECB 4) - map 15,552, 981 blocks, 1,416 occluder records, **222 masks** of 256, grid 8,170, props 4,455 |
+| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1, `measure.py --size`) | the 8-byte identity form **57,987** without the song, **59,052 with it** (the song's 1,065 stored bytes): **5,972 under 65,024, 3,472 over the 2,500 line** |
+| the course budget (reported, never refused) | LZ4 **18,226** with the song against the 90 s class's 18,825 (599 to spare); over the refine's ~16,500 aim (section 11) |
 | the occluder pass | at most 9 records in a block, 36,010 clocks (bound 50,050), 56 in a block row (128) |
 | G9, G10 | the start sees clock 0; 4 clocks, no two in one window |
 | visibility | the route audit: 0 of 5 marks BELOW, 0 hidden stretches over 0.5 s (the flue's mouth 71% seen against 50%). **On the RECORDED runs** (`measure.py --vis`): 0 of 5 marks below, 0 hidden stretches over 0.5 s on either run |
@@ -278,6 +290,7 @@ the lens and the updraft, the gallery and its spyglass, the retorts, the gap, th
 ## 15. How the pictures and the course are made
 
 ```
+python3 docs/plans/bonanza-courses/alch/art.py                    # the art's .bba files (alch/ART.md); --check, --price, --png DIR
 python3 docs/plans/bonanza-courses/alch/sketch.py --bbc --force   # apps/bonanza/courses/alch.bbc (a quick reach compile inside, for noocclude)
 python3 docs/plans/bonanza-courses/alch/sketch.py docs/plans/bonanza-courses/alch   # alch/plan.png and alch/iso.png
 python3 tools/bbcourse.py --strict -o DIR apps/bonanza/courses/alch.bbc   # about 1 min; DIR/BZDALCH.BIN is the route demo
@@ -303,4 +316,12 @@ beam tipping and the ball carried up; nothing the refine changed touches what it
 
 ## 17. The art
 
-(the art stage's)
+The art stage's: [alch/ART.md](alch/ART.md) (the pieces, the pictures, the room left) and
+[alch/CLOCKS.md](alch/CLOCKS.md) (the clock study). Four pieces of floor PAINT, no mask: a FEATHER and an ANVIL on
+the causeway's two lanes before the beam (light glass, heavy steel), a little BALANCE on the brass steps' landing
+(lay the beam level) and GOLD on the cellar floor (lead into gold): 15 blocks, +218 LZ4. The clock is `bal`, the
+course's Great Scales in small, whose lead pan sinks down the course (level at the circle, tipping at the gallery,
+down at the Stone) and whose gold pan wins in the cellar: +282 LZ4 and 8 masks freed against the crystal, installed
+in `tools/bbcourse.py` with the shipped game byte-identical. Together: +500 LZ4, +400 of the binding form; left
+for the owner 599 LZ4 under the class budget, 5,972 of the binding form and 34 masks. `alch/art.py` writes the
+`.bba` files and `sketch.py` places them; the pictures are `alch/picture-cga.png` and `alch/picture-herc.png`.
