@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "3cfcbf5046ec80f73d8e4ff927abb1da95db52c13fb20da8b209a7f535e070e4",
+  "fingerprint": "9edf916ec0993a306a7fbf49f951ffccd5abc8056b63bc07f9ad71ddfadab80a",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "ef2d15439a9f3619de4c53755c51c3562572a74a21c5cc89a0784695370f99e7",
+  "fingerprint": "74bec1fe8f4b7d9c06dec42180b9e3ae5fb055a96eac89bcabdf38f1b74f3a8f",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2819,6 +2819,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "OSAPI_FULLSCREEN AL=2 (FS_FPG): enter and lend the file widget the bar's cell (SPEC.md 12.8.11); older kernels read it as AL=1",
+   "to": 14
+  },
+  {
+   "fingerprint": "74bec1fe8f4b7d9c06dec42180b9e3ae5fb055a96eac89bcabdf38f1b74f3a8f",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "fsx: OSAPI_FSX_PAGE flips FSXM_VGA0D and the EGA is offered that mode (SPEC.md 53.4, 53.10). Contract comments only in the SDK; nothing built before stops running, so no PKG_FMT bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "9edf916ec0993a306a7fbf49f951ffccd5abc8056b63bc07f9ad71ddfadab80a",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "fsx: OSAPI_FSX_PAGE flips FSXM_VGA0D and the EGA is offered that mode (SPEC.md 53.4, 53.10). Contract comments only in the SDK; nothing built before stops running, so no PKG_FMT bump",
    "to": 14
   }
  ]
