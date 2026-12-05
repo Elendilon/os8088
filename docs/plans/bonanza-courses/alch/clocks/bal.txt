@@ -1,0 +1,5 @@
+bal: bal0, bal1, bal3, bal2
+blocks 966; occluder masks 222 (of 256), records 1447
+one part, 52567 bytes in RAM (12457 under 65,024)
+on disk: LZ4 17209, LZB 14262
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 2

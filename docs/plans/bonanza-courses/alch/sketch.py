@@ -228,12 +228,28 @@ p.chute(2, "round", 8, [(18 + K, 21, ZG), (18 + K, 31, ZH), (26, 31, ZH)])   # (
 GALLERY_CLOCK = (17 + K, 16)
 OBS_ROUTE = [(22 + K, 16.5, ZG), (19.5 + K, 14.5), (18 + K, 17), (18 + K, 20), (18.5 + K, 30), (19 + K, 31.5)]
 
-p.clock(28, 29, ZH, "circle")                       # on the circle's north-west corner: in the start's window,
+# the clocks: the clock study's pick (alch/CLOCKS.md) is a little BALANCE whose lead pan sinks as time runs out,
+# the gold pan heaped and down in the cellar - tools/bbcourse.py's `bal0` - `bal3`.  Named here when the tool knows
+# them; with a tool that has not got them, the tool's default crystal (CLOCKS.md, "Tool support")
+CLOCK_FRAMES = ("bal0", "bal1", "bal3", "bal2")     # the circle, the gallery, the cellar, the Stone
+
+
+def _frames():
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import bbcourse as B
+        return CLOCK_FRAMES if all(f in B.CLOCK_STYLES for f in CLOCK_FRAMES) else (None,) * 4
+    except Exception:
+        return (None,) * 4
+
+
+_FR = _frames()
+p.clock(28, 29, ZH, "circle", frame=_FR[0])         # on the circle's north-west corner: in the start's window,
 #                                     out of the cellar's and the Stone's (G9, G10); at (29, 32) its post hid the ball
 #                                     coming in from the spyglass for 0.6 s (ALCH.md 10)
-p.clock(GALLERY_CLOCK[0], GALLERY_CLOCK[1], ZG, "gallery")
-p.clock(46, 27, ZC, "cellar", own_tile=True)        # the secret finish's own, in its window (SPEC.md 141.22.6)
-p.clock(STONE_CLOCK[0], STONE_CLOCK[1], ZA, "stone")
+p.clock(GALLERY_CLOCK[0], GALLERY_CLOCK[1], ZG, "gallery", frame=_FR[1])
+p.clock(46, 27, ZC, "cellar", own_tile=True, frame=_FR[2])   # the secret finish's own, in its window (SPEC.md 141.22.6)
+p.clock(STONE_CLOCK[0], STONE_CLOCK[1], ZA, "stone", frame=_FR[3])
 
 # THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
 UP = (22 + K, 19)                       # the updraft's flight
