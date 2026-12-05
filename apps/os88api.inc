@@ -176,7 +176,7 @@ APP_MAX_SIZE equ 0xFE00     ; image + bss budget: 63.5KB (SPEC.md 20.1.1).
 SCREEN_W     equ 640
 SCREEN_H     equ 480
 MBAR_H       equ 20         ; menu bar height, px
-TITLE_H      equ 18         ; window title bar height, px
+TITLE_H      equ 18         ; standard framed inset; WC_LIVE_INSET uses WM_CONTENT
 
 ; --- colours (standard EGA/VGA 16-colour indices) ------------------------------
 CBLACK    equ 0
@@ -1268,7 +1268,7 @@ FDLG_SAVE  equ 1                 ; coming back
                                  ; BX = height, CX = the first row the dock
                                  ; owns (so the usable desktop is rows MBAR_H
                                  ; .. CX-1), DL = 0 VGA / 1 Hercules / 2 CGA /
-                                 ; 3 EGA / 4 VESA, DH = bits per pixel: 4 or 1,
+                                 ; 3 EGA / 4 VESA / 5 MCGA, DH = bits per pixel: 4 or 1,
                                  ; and 8 or 16 on a VESA display (SPEC.md 120),
                                  ; whose desktop is still the sixteen colours
                                  ; - OSAPI_GFX_BLITD is the one way past them.
@@ -1290,6 +1290,12 @@ VID_VESA  equ 4             ; a packed VESA display (SPEC.md 120): square
                             ; pixels, 8 or 16 bits each; the desktop is
                             ; still sixteen colours and OSAPI_GFX_BLITD is
                             ; the way to the rest
+VID_MCGA  equ 5             ; an IBM MCGA (PS/2 Model 25/30, SPEC.md 39.35):
+                            ; 640x480 at 1bpp (DH = 1). NOT a CGA - no 6845
+                            ; to retime or scroll - and NOT a VGA: of the
+                            ; FSX modes it has the CGA's four and VGA13,
+                            ; which OSAPI_FSX_CAPS says (DL = 5 there too,
+                            ; even when the desktop is in mode 6)
 ;
 ; On a 1bpp adapter every colour you pass is reduced to black, white or a
 ; 50% dither (SPEC.md 39.4): 0..6 go black, 12/14/15 go white, and 7..11
@@ -2103,6 +2109,7 @@ CPU_386             equ 2        ; tier 2: the above, plus unreal mode
 ; so they are spelled once here rather than three times. NONE OF THEM IS THE
 ; THING TO BRANCH ON: a package asks OSAPI_XMEM_CAPS for KB, always, because
 ; these say what the machine can do and that one says what is actually there.
+CPU_F_NEC           equ 0x20     ; NEC XT-family radix-10 AAD signature (V20/V30), tier 0
 CPU_F_A20           equ 0x01     ; the A20 line VERIFIED open - by a
                                  ; wraparound read, never by "we wrote to the
                                  ; gate" (SPEC.md 41.2)
@@ -3041,7 +3048,7 @@ KIND_PKG   equ 0x80             ; SSI_KIND bit 7: this instance is a package
                                  ; CPU_F_* below): bit 0 A20 verified open,
                                  ; bit 1 HMA claimed, bit 2 unreal mode armed,
                                  ; bit 3 an x87 is in the socket, bit 4
-                                 ; protected mode (kern_mega only). Preserves
+                                 ; protected mode (kern_mega only), bit 5 NEC XT-family signature. Preserves
                                  ; every register but AX. Any context - it
                                  ; reads two bytes.
 %define OSAPI_XMEM_CAPS     KERNEL_SEG:0x0106   ; no inputs; out AX = extended-
@@ -3637,12 +3644,11 @@ PKGV_IDENT   equ 0              ; **VERB 0 OF EVERY PACKAGE DOOR IS IDENTIFY**
 ; the ANSWER here and derives nothing, which is what makes it different from
 ; the per-driver copy 51.12.1 refuses.
 DRVM_CEIL_DISK equ 5           ; DRVC_DISK's ceiling, in KB
-DRVM_CEIL_NET  equ 34          ; ...and DRVC_NET's on kern_small, which has
-                                ; no PCIETHER.DRV row
-DRVM_CEIL_NET_PCI equ 39       ; ...and DRVC_NET's on kern_big, kern_emu and
-                                ; kern_mega, whose PCIETHER.DRV (SPEC.md
-                                ; 125.5) is the class's larger row: DOS.O88
-                                ; quotes this one
+DRVM_CEIL_NET  equ 41          ; ...and DRVC_NET's: ETHER.DRV at its largest
+                                ; backend, an RTL8139's (SPEC.md 72.25)
+DRVM_CEIL_NET_PCI equ 41       ; ...the same on kern_big, kern_emu and
+                                ; kern_mega, which once had a PCI row of
+                                ; their own: DOS.O88 quotes this one
 DRVC_SOUND   equ 1
 DRVC_DISK    equ 2              ; block volumes: hard disks (SPEC.md 51.8).
                                 ; Its package door reaches THREE verbs and no
@@ -4430,7 +4436,9 @@ WC_MAXLEN    equ 30
 ; ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE,
 ; ONTIMER, ONDRAG, ONWHEEL), in any order; the macro lays them out in WC_*
 ; order, fills the gaps with 0 and stops the length at the last one named.
-; Name a slot with 0 to reserve it for a run-time write.
+; Name a slot with 0 to reserve it for a run-time write. An optional
+; LAYOUT, WC_LIVE_INSET pair declares that this window uses the live client
+; metrics. It emits a data word after all thirteen callback slots (§11.95).
 ;
 ;     OS88_CLASS mn_cls, WF_SAVEU | WF_KEEPH, PAINT, mn_paint, \
 ;                ONKEY, mn_onkey, ONCLICK, mn_onclick, ABOUT, mn_about
@@ -4447,6 +4455,8 @@ WC_MAXLEN    equ 30
 %define OS88_WC_ONTIMER   10
 %define OS88_WC_ONDRAG    11
 %define OS88_WC_ONWHEEL   12
+%define OS88_WC_LAYOUT    13    ; optional data word after the callback slots
+WC_LIVE_INSET equ 1             ; client uses WM_CONTENT / WM_GEOM (§11.95)
 %macro OS88_CLASS 2-*
   %if (%0 % 2) != 0
     %error "OS88_CLASS: a label, a style, then SLOT, proc PAIRS"
@@ -4506,10 +4516,10 @@ WC_MAXLEN    equ 30
     %xdefine %$v_ONWHEEL 0
   %endif
     dw 4 + 2 * %$n, %$st
-  OS88_CLASS_EMIT PAINT, ONKEY, ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE, ONTIMER, ONDRAG, ONWHEEL
+  OS88_CLASS_EMIT PAINT, ONKEY, ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE, ONTIMER, ONDRAG, ONWHEEL, LAYOUT
   %pop
 %endmacro
-%macro OS88_CLASS_EMIT 13           ; (OS88_CLASS's: the slots in WC_* order)
+%macro OS88_CLASS_EMIT 14           ; (OS88_CLASS's: the slots in WC_* order)
   %rep %$n
     dw %$v_%1
     %rotate 1

@@ -28,6 +28,9 @@ VID_A_HERC  equ 1 << VID_HERC
 VID_A_CGA   equ 1 << VID_CGA
 VID_A_EGA   equ 1 << VID_EGA     ; bit 3. An EGA machine is EGA + CGA (mode 6),
                                  ; never part of an extended desktop (39.24)
+VID_A_MCGA  equ 1 << VID_MCGA    ; bit 5. An MCGA machine is MCGA + CGA (mode
+                                 ; 6), and never half of an extended desktop
+                                 ; (SPEC.md 39.35)
 VID_A_VESA  equ 1 << VID_VESA    ; bit 4. Lit by vx_boot_x when VESA.DRV
                                  ; attaches, and by nothing a probe can find:
                                  ; the probe IS the driver (SPEC.md 120.2)
@@ -219,8 +222,13 @@ vid_probe_avail:
     mov [vid_avail], al
 
     cmp byte [vid_mono], 0          ; ...and a VGA OR EGA does mode 6 too - it
-    jne .herc                      ; is a standard BIOS mode on every one of
-    or byte [vid_avail], VID_A_CGA  ; them, so the CGA bit is set unprobed
+%ifdef GFX_VGA                     ; is a standard BIOS mode on every one of
+    je .cgabit                     ; them, so the CGA bit is set unprobed.
+    cmp byte [vid_kind], VID_MCGA   ; SO DOES AN MCGA (SPEC.md 39.35), and B800
+%endif                             ; there is an alias into the 64KB under the
+    jne .herc                      ; mode 11h screen: vid_memchk would write
+.cgabit:                           ; the desktop. Unprobed, like the VGA's
+    or byte [vid_avail], VID_A_CGA
 .herc:
     cmp byte [vid_kind], VID_HERC
     je .cga                     ; already marked, and its RAM is the screen
@@ -959,11 +967,16 @@ section .text
 ; mono card", the mono kinds are a SET, and a set of one is the only thing a
 ; single bit can ever encode.
 ; -----------------------------------------------------------------------------
-%ifdef VID_EXT
- %define VID_KIND_OK (VID_KIND_MAX == VID_VESA)
+%ifdef GFX_VGA
+ %define VID_KIND_OK (VID_KIND_MAX == VID_MCGA)
 %else
  %define VID_KIND_OK (VID_KIND_MAX == VID_EGA)
 %endif
+; ...AND VID_MCGA (5) IS ADMITTED BECAUSE EVERY ONE OF THOSE NAMES IT (SPEC.md
+; 39.35): `dec` maps it to 4, PLANAR to the `>= 2` test, which it is not - it
+; is a CGA to vid_bk (the 3D8h arm), 1bpp to vid_depth_set, thm_set,
+; cp_thm_colgrey and vid_disp_planes, and never half of a pair to
+; vid_dual_ok. A SIXTH kind owes each of them the same arm.
 ; ...AND VID_VESA (4) IS ADMITTED ON THE STRENGTH OF EXACTLY THAT TEST
 ; (SPEC.md 120.5): `dec` maps it to 3, so it is PLANAR to vid_bk - which
 ; blanks through the Attribute Controller, the right thing for what is the
@@ -1037,18 +1050,13 @@ section .text
 
     %2 cur_unlazy               ; 1. the cursor's save-under is the old
     call %1 %+ _blank           ; geometry's - and so is the tube we are
-%ifdef KERN_SMALL               ; walking away from, and so is every raise
- %ifnidn %1, bvs                ; (the boot's bvs is kern_big's alone: said
-    KSWN wm_su_drop_all         ; so os88ovlchk's B4, which keeps both arms
- %endif                         ; of a %ifdef, sees no `.boot3` near call
-%else                           ; to `.text`) in this image on kern_small
-    %2 wm_su_drop_all           ; (resident on kern_big: OSAPI_THM_SET's too)
+%ifnidn %1, bvs                 ; walking away from. No window exists on boot.
+ %ifdef KERN_SMALL
+    KSWN wm_su_drop_all
+ %else
+    %2 wm_su_drop_all           ; the live windows have old-adapter save-unders
+ %endif
 %endif
-                                ; cache (SPEC.md 39.14.8.1): wm_su_ck compares
-                                ; RECTS, and a window small enough to fit both
-                                ; geometries does not move while the pixels
-                                ; behind it change card, stride and possibly
-                                ; plane count
 
     mov [vid_kind], al          ; 2. republish the geometry
     call %1 %+ _equip           ; (this image's own: VSW_EQUIP)
@@ -1073,7 +1081,9 @@ section .text
                                 ; (SPEC.md 30.5.1)
 %endif
     call %3 %+ _rowcalc         ; 4. the two things vid_apply does not own
-    call %3 %+ _refit           ; (desk.inc's DESK_ROWCALC: this image's own)
+%ifnidn %1, bvs
+    call %3 %+ _refit           ; the live Control Panel switch re-fits open windows
+%endif                          ; the boot switch precedes the first window
 %ifdef KERN_BIG
     push ax                     ; ...and the THEME, which can be a fact about
     mov al, [thm_kind]          ; the adapter: SPEC.md 76.12's Color theme is
@@ -1223,6 +1233,8 @@ vid_bk:
     cmp al, VID_HERC
     je .mono
 %ifdef GFX_VGA                  ; no planar adapter in the build: [vid_kind]
+    cmp al, VID_MCGA            ; THE MCGA IS THE CGA'S ARM (SPEC.md 39.35):
+    je .cga                     ; 3D8h's video enable, no AC to write
     dec al                      ; is never VID_VGA or VID_EGA and vid_disp_set
     cmp al, 2                   ; is inside %ifdef KERN_BIG, so no caller can
     jae .planar                 ; pass either. ONE compare for both planar
@@ -1232,6 +1244,7 @@ vid_bk:
                                 ; it is the next thing to write it. Neither
                                 ; planar kind decodes 3D8h: both blank through
                                 ; the Attribute Controller
+.cga:
     mov al, [vid_cgamode]       ; OUR OWN shadow of 3D8h and NOT the BIOS's at
                                 ; 40:65h (SPEC.md 39.18.1.1): a BIOS keeps one
                                 ; of those and a machine has two cards, so the
@@ -1844,6 +1857,10 @@ vid_disp_planes:
     call vid_disp_of            ; AL = the display holding it...
     call vid_kind_of            ; ...and AL = that display's adapter
     mov cx, 1
+%ifdef GFX_VGA
+    cmp al, VID_MCGA            ; one plane (SPEC.md 39.35): `dec` would take
+    je .out                     ; it to 4, which the compare calls planar
+%endif
     dec al                      ; vid_bk's mapping: VGA -> FF, HERC -> 0,
     cmp al, 2                   ; CGA -> 1, EGA -> 2, so planar is `al >= 2`
     jb .out                     ; unsigned. VID_EGA IS PLANAR (SPEC.md 39.24):
@@ -1962,6 +1979,10 @@ vid_dual_ok:
                                     ; still gets one desktop; switching the
                                     ; primary to CGA re-opens the HERC|CGA
                                     ; case, which this then allows as before
+%ifdef GFX_VGA
+    test byte [vid_avail], VID_A_MCGA ; an MCGA is never half of a pair, in
+    jnz .no                     ; mode 11h or 6 (SPEC.md 39.35)
+%endif
     test byte [vid_avail], VID_A_HERC
     jz .no                      ; nothing to extend ONTO...
     test byte [vid_avail], VID_A_VGA | VID_A_CGA

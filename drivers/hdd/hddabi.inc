@@ -30,7 +30,7 @@
 ; to a private interface, for the same reason and not by analogy.
 ; =============================================================================
 
-HD_ABI_VER   equ 7              ; bumped whenever a verb changes meaning -
+HD_ABI_VER   equ 9              ; bumped whenever a verb changes meaning -
                                 ; or a row field does: 5 is HDD_BIOS set on
                                 ; EVERY row the ROM reads, which a 4 tool's
                                 ; hd_kvol would not know a BIOS row by; 6 is
@@ -38,7 +38,11 @@ HD_ABI_VER   equ 7              ; bumped whenever a verb changes meaning -
                                 ; which a 5 tool took to be PKG_DISP and
                                 ; is not from the HMA (SPEC.md 2.10.8);
                                 ; 7 is HDT_PKG, the installer's package verb
-                                ; (SPEC.md 117.4), which a 6 tool refuses
+                                ; (SPEC.md 117.4), which a 6 tool refuses; 8 gives HDT_INIT
+                                ; separate code and data segments (117.11.4);
+                                ; 9 is HSV_DETECT, the page's Detect button
+                                ; (SPEC.md 52.13.5.2), which an 8 resident
+                                ; would refuse as a verb it does not know
 HD_TOOLFILE  equ 0              ; (the name itself is in the resident: a
                                 ; string is not an ABI number)
 
@@ -186,7 +190,8 @@ HP_MAXLO     equ 0xFED0         ; largest FAT16 there is: 65,524 clusters of
 ; image, runs through the header into its own `retf` byte, and returns having
 ; done nothing - no crash, no window, and nothing on screen to say so.
 ; =============================================================================
-HDT_INIT     equ 0              ; in: DX = the resident's segment, BX = hd_svc's
+HDT_INIT     equ 0              ; in: DX = resident code segment, SI = its data
+                                ; segment, BX = hd_svc's
                                 ; offset in it, CX = its DISPATCHER's offset
                                 ; in it (DRV_ORG + PKG_DISP: C00Ch from the
                                 ; HMA). DX and not AX, because AL is
@@ -284,6 +289,11 @@ HSV_VOLOF    equ 13             ; in: HRQ_DEV/HRQ_SLOT -> HRQ_RES = the kernel
                                 ; = none. What lets the installer's State
                                 ; column print a drive LETTER (SPEC.md
                                 ; 52.10.4.2) without a sight of hd_vols
+HSV_DETECT   equ 14             ; in: HRQ_DEV -> HRQ_CYL/HEADS/SPT = what
+                                ; the PROBE said about that device, before any
+                                ; saved or typed geometry replaced it (all 0 =
+                                ; it could not say). The page's Detect button
+                                ; puts it back with HSV_GEOM (SPEC.md 52.13.5.2)
 HSV_CTRS     equ 7              ; SPEC.md 52.10.9's DEVICE counters into
                                 ; HRQ_C0..C2. Implemented only in an INSTBENCH
                                 ; build - the number is allocated here
@@ -316,7 +326,8 @@ HDM_MBIG      equ 9             ; 'Partition is over 2GB'
 HDM_MFULL     equ 10            ; 'No free volume'
 HDM_UNMOUNTED equ 11            ; 'Unmounted'
 HDM_MOUNTED   equ 12            ; ...and 'Mounted N volume(s)', BUILT
-HDM_N         equ 13            ; the table's length, asserted where it is
+HDM_DETECTED  equ 13            ; 'Geometry as detected'
+HDM_N         equ 14            ; the table's length, asserted where it is
 
 ; --- the request block, in the TOOL's segment --------------------------------
 HRQ_DEV      equ 0              ; db: a device index (not a row pointer - the

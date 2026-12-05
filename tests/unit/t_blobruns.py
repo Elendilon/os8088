@@ -61,6 +61,8 @@ import os
 import struct
 import sys
 
+from t_image import SETUP_IMAGES, MEGA_SETUP_IMAGES
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 
@@ -131,7 +133,12 @@ IMAGES = {
 }
 # ...whose kernel is build/smallk's, so its stage-2 read is priced off that
 # kernel's own packed layout and not the big one's
-SMALL = {"small360.img", "small720.img"}
+KERNEL_TREE = {"small360.img": "smallk", "small720.img": "smallk",
+               **dict.fromkeys(MEGA_SETUP_IMAGES, "megak")}
+for image, system in SETUP_IMAGES.items():
+    IMAGES[image] = IMAGES[system]
+for image in MEGA_SETUP_IMAGES:
+    IMAGES[image] = (2, "matches its protected-mode system floppy")
 
 
 def boot2_secs(sub=""):
@@ -322,22 +329,35 @@ def stage2_calls(start, spt, heads, nsec_blob, k, tail=0):
 # debug disks' 720KB twins) read the tail in 11 calls again. Recorded as the
 # merge's cost for the owner to take or golf back; PREDICTED one call, ~170-400
 # ms of an 8088 boot, until os88boot measures it.
+#
+# **SPEC.md 39.35 (VID_MCGA, 2026-12-03) SPENT IT AGAIN ON 360KB AND 720KB.**
+# The MCGA's mode 11h desktop is +148 bytes of kern_big (the 1bpp arms of the
+# depth tests, the mode set and its clear, fsx_kcard, the About line), +96
+# packed: KERNEL.SYS 84,960 -> 85,056, one sector more, and that sector is the
+# next cylinder's on the two 9-sector disks - 10 -> 11 calls, ONE int 13h
+# after the bar, PREDICTED ~200-400 ms on an 8088. 1.2MB, 1.44MB and both
+# small disks unchanged. The owner's to take or to send back for a golf; 64
+# packed bytes is the distance.
 STAGE2 = {
-    "os8088-360.img": 11,   # head 5 at LBA 21..25, the tail 26..178: 1 free
+    "os8088-360.img": 11,   # head 5 at LBA 21..25, the tail 26..179: 0 free
     "os8088-720.img": 11,   # (the 360KB disk's shape)
     "os8088-120.img": 7,    # 9 at blob 13 / head 9 (BR-1's track-bound head)
     "os8088.img": 6,        # 8 at blob 13 / head 9; 7 until the bounce
     "small360.img": 7,      # kern_small, 98 sectors packed, after its OWN
     "small720.img": 7,      # 7-sector blob; 8 at blob 11
-    "debug-sound-360.img": 10,  # each its system disk's
+    "debug-sound-360.img": 11,  # each its system disk's
     "debug-sound-720.img": 11,
     "debug-sound-120.img": 7,
     "debug-sound.img": 6,
-    "debug-input-360.img": 10,
+    "debug-input-360.img": 11,
     "debug-input-720.img": 11,
     "debug-input-120.img": 7,
     "debug-input.img": 6,
 }
+
+for image, system in SETUP_IMAGES.items():
+    STAGE2[image] = STAGE2[system]
+STAGE2.update({"megasetup.img": 8, "megasetup120.img": 9})
 
 
 def main():
@@ -359,10 +379,11 @@ def main():
     fail = []
     seen = []
     for img, (cap, why) in IMAGES.items():
-        sub = "smallk" if img in SMALL else ""
-        nsec = asked if asked is not None else boot2_secs(sub)
+        sub = KERNEL_TREE.get(img, "")
         path = os.path.join(ROOT, "build", img)
         if not os.path.exists(path):
+            if img in MEGA_SETUP_IMAGES:
+                continue
             # a FAILURE, not a skip: this row used to print "not built" and
             # pass, so a geometry nobody had built was a geometry whose
             # blob ratchet was never read at all
@@ -370,6 +391,7 @@ def main():
                         "this geometry (%s) cannot be read off a disk that "
                         "is not there" % (img, why))
             continue
+        nsec = asked if asked is not None else boot2_secs(sub)
         spt, r, (start, heads) = runs(path, nsec, blobseg(sub))
         seen.append(len(r))
         print("  %-16s SPT=%-2d  %d call(s) of %d for %d sectors: %s"
@@ -404,7 +426,7 @@ def main():
     for f in fail:
         print("FAIL: %s" % f)
     print("blobruns: %s" % ("FAILED" if fail else
-                            "the blob is %s int 13h call(s), 360/720/1.2/1.44/small360/small720"
+                            "stage 1 calls per tested image: %s"
                             % "/".join(str(n) for n in seen)))
     return 1 if fail else 0
 

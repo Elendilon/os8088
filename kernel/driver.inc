@@ -41,11 +41,12 @@
 ; happens.
 ; =============================================================================
 
-%ifdef KERN_BIG                 ; PCIETHER.DRV's row (SPEC.md 125.1): on every
-%define DRV_PCIETH              ; big build - kern_big, kern_emu, kern_mega -
-%endif                          ; and not kern_small. Unticked by default, so a
-                                ; machine with no PCI bus pays the row's bytes
-                                ; and never runs a line of the driver
+; DRV_PCIETH, the PCI Ethernet row (SPEC.md 125.5), is NOT DEFINED on any
+; build: ETHER.DRV drives the RTL8139 as a backend (72.25) and row 2 finds it,
+; so a second row loading the same file was a second tick box for one choice.
+; Its SYSTEM.CFG bit 11 is read as row 2's (CFG_BOOT, below) and never written.
+DRV_CFG_PCIBIT equ 1 << 11      ; the retired row's bit...
+DRV_CFG_ETHBIT equ 1 << 4       ; ...and the Ethernet row's (drv_cfgbit)
 %ifdef VID_EXT
 DRV_VX      equ 1               ; ...plus VESA.DRV's row, LAST on both big
 %else                           ; builds (SPEC.md 120.1): a DRVC_OVL row like
@@ -54,18 +55,13 @@ DRV_VX      equ 0               ; the absolute mouse's, with a SYSTEM.CFG bit
                                 ; An `equ` and not a %define, so that
                                 ; tests/unit/t_drvmem.py's expression reader
                                 ; can evaluate DRV_MAX
-%ifdef DRV_PCIETH
-DRV_PX      equ 1               ; ...plus PCIETHER.DRV's row (SPEC.md 125.5),
-%else                           ; next-to-last on every big build (kern_mega's alone
-DRV_PX      equ 0               ; until 125.1 widened it); kern_small
-%endif                          ; assembles without it
 %ifdef DRV_PEN
 DRV_LP      equ 1               ; ...plus LIGHTPEN.DRV's row (SPEC.md 9.17),
 %else                           ; after PC1MOUSE.DRV's, on kern_big and
 DRV_LP      equ 0               ; kern_emu: not kern_mega's (kernel.asm)
 %endif
 %ifdef KERN_EMU
-DRV_MAX     equ 11 + DRV_VX + DRV_PX + DRV_LP ; rows in drv_tab. The FIFTH is SPEC.md 72's
+DRV_MAX     equ 11 + DRV_VX + DRV_LP ; rows in drv_tab. The FIFTH is SPEC.md 72's
                                 ; Ethernet card and the SIXTH is SPEC.md
                                 ; 9.11's absolute mouse - the one DRVC_OVL row
                                 ; in the table, which takes no publication
@@ -84,7 +80,7 @@ DRV_MAX     equ 11 + DRV_VX + DRV_PX + DRV_LP ; rows in drv_tab. The FIFTH is SP
                                 ; after the optional VESA/PCI rows. NO
                                 ; JOYSTICK.DRV here (SPEC.md 137.1, DRV_JOY)
 %elifdef KERN_BIG
-DRV_MAX     equ 12 + DRV_VX + DRV_PX + DRV_LP ; ...and kern_big stops at ZIP.DRV (SPEC.md
+DRV_MAX     equ 12 + DRV_VX + DRV_LP ; ...and kern_big stops at ZIP.DRV (SPEC.md
                                 ; 138.1; kern_emu has none), after
                                 ; JOYSTICK.DRV (SPEC.md 137.1; nor has
                                 ; kern_emu), after PC1MOUSE.DRV
@@ -367,18 +363,7 @@ DRVE_NOVOL  equ 8               ; DRVV_READY's answer, never attach's: the
                                 ; the user ticked stays loaded and reads it on
                                 ; the Drivers page; a row the MACHINE chose
                                 ; is taken down again by drv_boot (51.3.2)
-%ifdef DRV_PCIETH
-DRVE_CLASS  equ 9               ; the big builds' (SPEC.md 125.5): another
-                                ; driver of this row's CLASS owns the slot.
-                                ; ETHER.DRV and PCIETHER.DRV are alternatives
-                                ; in DRVC_NET, and 'Attached twice (bug)' is
-                                ; the wrong sentence for a choice the user
-                                ; made. Not in drivers/os88drv.inc: a driver
-                                ; never returns it, only drv_load_at does
-DRVE_NERR   equ 10              ; how many strings drv_errstr has
-%else
 DRVE_NERR   equ 9               ; how many strings drv_errstr has
-%endif
 
 ; OSAPI_DRV_USE's verbs in AH (SPEC.md 117.3), MIRRORED in apps/os88api.inc
 DRVU_UP     equ 0               ; bring a class's driver up: the tick's load
@@ -1237,14 +1222,12 @@ CFG_SC_MIN  equ CFG_FBUF - (CFR_HDR + 1) ; the smallest old trailer cleared the 
 %else
     db 0, 1, 3, 2               ; sound, hdd, ether, net
 %endif
-%ifdef DRV_PCIETH
-    db 11                       ; ...and PCIETHER.DRV, bit 11 on every big
-%endif                          ; build (SPEC.md 125.5): the next free one, 0-10
                                 ; being taken on every build (5 is the absolute
                                 ; mouse's even where this build has no such row)
-    db 12                       ; PC1MOUSE.DRV (SPEC.md 9.15), after the fixed
-                                 ; PCIETHER setting; bit 12 stays stable when
-                                 ; optional VESA/PCI rows are absent
+    db 12                       ; PC1MOUSE.DRV (SPEC.md 9.15): bit 12 stays
+                                 ; stable when the optional VESA row is absent.
+                                 ; Bit 11 was the PCI Ethernet row's and is
+                                 ; read as the Ethernet row's (CFG_BOOT)
 %ifdef DRV_PEN
     db 15                       ; LIGHTPEN.DRV, independent of optional rows
 %endif                          ; (SPEC.md 9.17; reserved on kern_mega)
@@ -1393,12 +1376,6 @@ drv_f_joy:   db 'JOYSTICK.DRV', 0 ; SPEC.md 137's game port (not kern_emu's)
 drv_f_zip:   db 'ZIP.DRV', 0     ; SPEC.md 138's parallel-port Zip drive
 %endif
 %endif
-%ifdef DRV_PCIETH
-drv_f_pcieth: db 'PCI'          ; SPEC.md 125's PCI NICs: the big builds'.
-%endif                          ; 'PCIETHER.DRV' - ITS TAIL IS THE NEXT NAME,
-                                ; DRV_TITLES' 'PCI Ethernet' shape: ten bytes
-                                ; (kernel size pass 18). Nothing may come
-                                ; between the two lines
 drv_f_eth:   db 'ETHER.DRV', 0   ; ...and the card's, on BOTH builds: the store
                                 ; a RAM disk is made of is what kern_small has
                                 ; none of, and a network card is not
@@ -1438,9 +1415,6 @@ drv_f_eth:   db 'ETHER.DRV', 0   ; ...and the card's, on BOTH builds: the store
 %ifdef OS88_ZIP
 %1_zip:     db 'Zip Drive', 0
 %endif
-%ifdef DRV_PCIETH
-%1_pcieth:  db 'PCI '           ; 'PCI Ethernet': its tail IS the next title,
-%endif                          ; nine bytes of both copies (SPEC.md 125.5)
 %1_eth:     db 'Ethernet', 0
 %endmacro
 DRVT_SOUND  equ drvt_sound - drvt_base  ; (CTRL.DRV's copy names them)
@@ -1468,9 +1442,6 @@ DRVT_JOY    equ drvt_joy - drvt_base
 DRVT_ZIP    equ drvt_zip - drvt_base
 %endif
 DRVT_ETH    equ drvt_eth - drvt_base
-%ifdef DRV_PCIETH
-DRVT_PCIETH equ drvt_pcieth - drvt_base
-%endif
 
 ; The published drivers' dispatchers, as FAR POINTERS - ONE PAIR PER CLASS.
 ; Adjacent and in this order because together they ARE the dword
@@ -1787,19 +1758,6 @@ vesa_row:                       ; ...a label for vx_boot_x (vidext.inc) and
     db DRVE_OK
     db 0
 %endif
-%ifdef DRV_PCIETH
-    dw PKG_DISP, 0              ; PCIETHER.DRV (SPEC.md 125.5), on every
-    dw drv_f_pcieth, DRVT_PCIETH ; big build. DRVC_NET - ETHER.DRV's class - so
-    dw 0, 0                     ; packages, net_find and the DOS packet layer
-    db DRVC_NET                 ; need no change; the two are ALTERNATIVES,
-                                ; since a class is one publication slot, and
-                                ; drv_load_at refuses whichever attaches
-                                ; second with DRVE_CLASS (below)
-    db 0                        ; NOT wanted by default (SPEC.md 51.3): the
-                                ; PCI BIOS scan and the card's registers
-    db DRVE_OK
-    db 0
-%endif
 pc1_row:                         ; PC1MOUSE.DRV is a pointing-device alternative
     dw PKG_DISP, 0              ; Olivetti PC1 mouse (SPEC.md 9.15): the last
                                 ; row on kern_emu, ZIP.DRV's after it elsewhere
@@ -1915,7 +1873,7 @@ DRVM_IMG_SND equ 22             ; ceil(build/sound.drv / 512) - t_drvmem
                                 ; the tail back, with a mixer or without -
                                 ; SPEC.md 34.15.1)
 DRVM_IMG_HDD equ 9              ; ceil(build/hdd.drv / 512)   checks
-DRVM_IMG_ETH equ 35             ; ceil(build/ether.drv / 512)   every one
+DRVM_IMG_ETH equ 37             ; ceil(build/ether.drv / 512)   every one
 DRVM_IMG_RAM equ 11              ; ceil(build/ramdisk.drv / 512)   of these
 DRVM_IMG_NET equ 9              ; ceil(build/net.drv / 512) - 4.5K
                                 ; since SPEC.md 62.11.3's size pass, the
@@ -1933,12 +1891,6 @@ DRVM_IMG_EMS equ 2              ; ceil(build/ems.drv / 512)
 DRVM_IMG_CD  equ 17              ; ceil(build/cdrom.drv / 512)
 DRVM_IMG_HTTP equ 11             ; ceil(build/httpfs.drv / 512)
 DRVM_IMG_VESA equ 15             ; ceil(build/vesa.drv / 512)
-DRVM_IMG_PCIETH equ 34           ; ceil(build/pciether.drv / 512): 17,233 (driver size pass 2; 17,432 with SPEC.md 72.24's UDP unsized)
-                                ; (ETHER.DRV's SLEEP/WAKE crossed ITS rung,
-                                ; 17,345 -> 17,510, and the size pass that
-                                ; paid it back took both to 17,389 / 17,058;
-                                ; the ring kept across a SLEEP is +16 here:
-                                ; SPEC.md 51.2.5)
 
 DRVM_SND     equ DRVM_IMG_SND + 16*2      ; SBL_PLAYKB: what it holds PLAYING -
                                 ; a 16KB ring the card reads in place, and no
@@ -1953,16 +1905,6 @@ DRVM_HDD     equ DRVM_IMG_HDD ; the hard disk claims NOTHING while doing its
                                 ; - and SPEC.md 22.6 retired the donation, so
                                 ; a mounted partition costs this driver a row
                                 ; of its own bss and not a byte of heap
-DRVM_ETH     equ DRVM_IMG_ETH + 33        ; THE RING POOL at its top rung, not
-                                ; one ring per socket (SPEC.md 72.21): the bulk
-                                ; pair plus three lean ones is 16,896 bytes
-                                ; where a pair per slot was 36,864 (13,824
-                                ; until the send ring held a window, 72.4.3).
-                                ; sk_claim is a ladder down to SK_RXCAP0 and
-                                ; this is its top - 33 HALVES, not 34, since
-                                ; sk_try claims it in paragraphs (SPEC.md
-                                ; 50.3.7): 16.5KB is a whole number of
-                                ; granules and the KB door's 17 was not it
 DRVM_RAM     equ (DRVM_IMG_RAM + 13 + 8*2) | DRVM_PLUS
                                 ; RD_TABMAXB (the directory AND the chain
                                 ; table, one claim since SPEC.md 62.9.13.1 -
@@ -1977,7 +1919,7 @@ DRVM_RAM     equ (DRVM_IMG_RAM + 13 + 8*2) | DRVM_PLUS
                                 ; paths are exclusive - conventional takes an
                                 ; arena instead of a bounce - so this is the
                                 ; larger, and the arena is what the '+' is
-DRVM_RT_PCIETH equ 23           ; PCIETHER.DRV's rt_claim, held from attach to
+DRVM_RT_PCIETH equ 23           ; the RTL8139 backend's rt_claim, attach to
                                 ; detach: the RTL8139's 8KB receive ring, its
                                 ; 16 of slack, the 1,536-byte overrun and one
                                 ; transmit buffer - RT_CLAIM, 11,280 bytes,
@@ -1987,10 +1929,15 @@ DRVM_SK_PCIETH equ 21           ; ...and ETHER.DRV's socket pool, but at the
                                 ; ring less SK_RINGSLK (8,192 - 1,536), so
                                 ; SK_RXMAX is never taken on this card -
                                 ; 4,096 + 2,048 + the lean rings' 4,608
-DRVM_PCIETH  equ DRVM_IMG_PCIETH + DRVM_RT_PCIETH + DRVM_SK_PCIETH
-                                ; (SPEC.md 125.5; t_drvmem re-derives all three
-                                ; terms from drivers/pciether/). The big
-                                ; builds' row, and an equ costs nothing elsewhere
+DRVM_ETH     equ DRVM_IMG_ETH + DRVM_RT_PCIETH + DRVM_SK_PCIETH
+                                ; ETHER.DRV at its LARGEST backend (SPEC.md
+                                ; 72.25): an RTL8139's ring and the middle
+                                ; rung (44 halves) weigh more than an
+                                ; NE2000's ring pool at the top rung (33 -
+                                ; the bulk pair plus three lean ones, 72.21)
+DRVM_PCIETH  equ DRVM_ETH       ; the retired PCI row's price, kept for the
+                                ; SDK's DRVM_CEIL_NET_PCI
+                                ; (t_drvmem re-derives the terms)
 DRVM_VMM     equ DRVM_IMG_VMM   ; the absolute mouse claims nothing either: it
                                 ; hooks no vector, owns no port and keeps no
                                 ; buffer. The image IS the whole footprint
@@ -2045,9 +1992,6 @@ drv_memk:                       ; one word per drv_tab row, in the same order
 %ifdef VID_EXT
     dw DRVM_VESA                ; ...until VESA.DRV (SPEC.md 120)
 %endif
-%ifdef DRV_PCIETH
-    dw DRVM_PCIETH              ; ...and PCIETHER.DRV (SPEC.md 125)
-%endif
     dw DRVM_PC1
 %ifdef DRV_PEN
     dw DRVM_PEN
@@ -2086,14 +2030,12 @@ section .text
 ; is not a number and the SDK cannot see DRVM_HDD. The %if is what makes the
 ; literal safe, and it is the half a package could never have had.
 DRVM_CEIL_DISK equ 5            ; MIRRORED in apps/os88api.inc - t_mirror
-DRVM_CEIL_NET  equ 34           ; ...ditto: ETHER.DRV's row alone (the %if)
-DRVM_CEIL_NET_PCI equ 39        ; ...and DRVC_NET's on every big build
-                                ; (SPEC.md 125.5): ETHER.DRV and PCIETHER.DRV
-                                ; are ALTERNATIVES in one publication slot, so
-                                ; it is the LARGER of the two rows, not their
-                                ; sum. Per kernel because the rows are: every
-                                ; kernel DOS.O88 runs on has the PCI row, so
-                                ; DOS quotes this one and kern_small has no DOS
+DRVM_CEIL_NET  equ 41           ; ...ditto: ETHER.DRV's row alone (the %if)
+DRVM_CEIL_NET_PCI equ 41        ; ...and the one DOS.O88 quotes, which was
+                                ; the larger of ETHER.DRV's row and the PCI
+                                ; row's (SPEC.md 125.5). The PCI row is gone
+                                ; (72.25), so it equals DRVM_CEIL_NET; the
+                                ; name stays because the SDK carries it
 %if DRVM_CEIL_DISK != (DRVM_HDD + 1) / 2 || DRVM_CEIL_NET != (DRVM_ETH + 1) / 2
                                 ; (the ceilings are KB, drv_memk half-KB:
                                 ; a ceiling is rounded UP)
@@ -2101,7 +2043,7 @@ DRVM_CEIL_NET_PCI equ 39        ; ...and DRVC_NET's on every big build
 %endif
 %if DRVM_PCIETH > DRVM_ETH
   %if DRVM_CEIL_NET_PCI != (DRVM_PCIETH + 1) / 2
-    %error "the big builds' DRVC_NET ceiling has drifted from PCIETHER.DRV's row - apps/os88api.inc too"
+    %error "the big builds' DRVC_NET ceiling has drifted from the PCI row - apps/os88api.inc too"
   %endif
 %elif DRVM_CEIL_NET_PCI != DRVM_CEIL_NET
   %error "the big builds' DRVC_NET ceiling has drifted from ETHER.DRV's row - apps/os88api.inc too"
@@ -2373,9 +2315,6 @@ drv_errstg:
 drv_errstr:                     ; DRVE_* -> what the user is told
     dw drv_e0, drv_e1, drv_e2, drv_e3, drv_e4, drv_e5, drv_e6, drv_e7
     dw drv_e8
-%ifdef DRV_PCIETH
-    dw drv_e9
-%endif
     dw drv_s_off                ; [DRVE_NERR]: what a row that never failed
                                 ; and is not up says instead (drv_status)
 TOASTSTR drv_e0, 'Loaded'
@@ -2391,9 +2330,6 @@ TOASTSTR drv_e5, 'No hardware found'
 TOASTSTR drv_e6, 'Port or IRQ in use'
 TOASTSTR drv_e7, 'Attached twice (bug)' ; 20 chars, drv_e1's width - the widest
 TOASTSTR drv_e8, 'Nothing to mount'     ; DRVE_NOVOL (SPEC.md 51.3.2)
-%ifdef DRV_PCIETH
-TOASTSTR drv_e9, 'Class already in use' ; DRVE_CLASS - 20 chars, the widest
-%endif                                  ; the column takes, like drv_e7
 DRV_E1LEN equ drv_e2 - drv_e1
 %if DRV_E1LEN != DRV_E1L + 3 || DRVE_DISK != 1
 %error "driver: DRV_E1L must index the DRVE_DISK string's drive letter"
@@ -3716,11 +3652,7 @@ drv_load_at:
     jz .clsfree                 ; while the first driver's volumes stay mounted
     cmp ax, bx                  ; and browsable. RAMDISK.DRV and NET.DRV are
     je .clsfree                 ; both DRVC_FILE, so the user can ask for it
-%ifdef DRV_PCIETH
-    mov al, DRVE_CLASS          ; (the big builds' own words, SPEC.md 125.5)
-%else
     mov al, DRVE_TWICE          ; from the Drivers page. REFUSE AND SAY SO
-%endif
     jmp .fail                   ; instead: 'Attached twice (bug)' beside the
                                 ; second row, and the image never claimed.
                                 ; Genuine coexistence is a [drv_fscls]
@@ -5266,19 +5198,14 @@ section .modc                   ; **THE MACROS BELOW ARE IMAGE CODE, AND THIS
     jne %%ansok                 ; NO 'DA' RECORD - every file written before
     mov [drv_cfg+CFG_ANS], ax   ; SPEC.md 51.5.4: the rows it turned ON are
 %%ansok:                        ; its answers, and every other row is the
-%endif                          ; machine's to decide (_load's sentinel)
+                                ; machine's to decide (_load's sentinel)
+    test ah, DRV_CFG_PCIBIT >> 8 ; BIT 11 WAS THE PCI ETHERNET ROW (SPEC.md
+    jz  %%nopci                 ; 125.5), retired when ETHER.DRV took the
+    or  al, DRV_CFG_ETHBIT      ; RTL8139 as a backend (72.25): a file that
+    or  byte [drv_cfg+CFG_ANS], DRV_CFG_ETHBIT ; ticked it wants the
+%%nopci:                        ; Ethernet row, answered. The next save
+%endif                          ; writes bit 4 alone, and 11 stays unused
     call %1 %+ _want_set
-%ifdef DOCK_OPT
-    B3CALL bdk_apply            ; (the boot's own dock_apply, FAR-bodied as
-                                ; the Dock page's is - KSW_SECT, kernel.asm;
-                                ; this reader `.boot3`'s since wave 2, the
-                                ; apply since wave 4)
-                                ; the map above stored [dock_cfg]; the band,
-                                ; the strip and the drive column are DERIVED
-                                ; from it (SPEC.md 30.5), which is not a store.
-                                ; No window exists yet, so the refit inside it
-                                ; walks an empty table
-%endif
     mov bp, ss_mins2idle        ; (wm_cbd: the boot's reader holds nothing
     call COLD_SEG:wm_cbd        ; in BP) the map above stored [ss_mins]; the
                                 ; TICKS blk_pass compares against are derived
@@ -6125,7 +6052,7 @@ section .cold                   ; ...and back to cold code: drv_boot and
 ; blob's CS - so the titles stay too, and drv_boot_x hands over a BLOB
 ; offset) and the loader's b2_cylok (ovl_fdd_cylok's door). Each is B2CALL
 ; from here. xm_boot_x and the adapter switch's instance (bvs_switch,
-; bvs_disp_init, bdk_apply) followed in wave 4, with kmain_o, and are
+; bvs_disp_init) followed in wave 4, with kmain_o, and are
 ; B3CALL or near calls now.
 ; =============================================================================
 B3SECT
@@ -6166,6 +6093,11 @@ drv_boot_x:
                                 ; needs the mount just made and nothing else;
                                 ; every register is kept
  %endif
+%endif
+%ifdef DOCK_OPT
+    ; _pack seeds absent records from the live defaults. Reserve an invalid
+    ; edge byte until the saved display selection has finished below.
+    mov byte [dock_cfg], 0FFh
 %endif
     call ovl_cfg_load       ; CF = 1: no file, so every default stands -
     jc .load                    ; and every default is now "not wanted", so
@@ -6267,6 +6199,30 @@ drv_boot_x:
     call bvs_disp_init          ; (the boot's own, KSW_SECT, kernel.asm:
 %endif                          ; `.boot3` with this since wave 4, so NEAR)
 .load:
+%ifdef DOCK_OPT
+    mov al, [dock_cfg]
+    cmp al, 0FFh
+    jne .dock_set
+    mov al, DOCK_P_BOTTOM
+    cmp byte [vid_kind], VID_CGA
+    jne .dock_set
+    mov al, DOCK_F_AUTO | DOCK_P_BOTTOM
+.dock_set:
+    mov [dock_cfg], al
+    test al, DOCK_P_MASK | DOCK_F_AUTO
+    jz .dock_done               ; vid_init already installed the basic strip
+    mov al, MOD_DOCK
+    call b3_cgo
+    dw mod_need
+    jnc .dock_hook
+    mov byte [dock_cfg], DOCK_P_BOTTOM
+    jmp short .dock_done
+.dock_hook:
+    call far [DKFP]             ; dkx_hook installs DOCK.DRV's entry points
+    call b3_kgo
+    dw dock_geom                ; kmain_o recalculates the desktop grid after drivers
+.dock_done:
+%endif
 %ifdef KERN_BIG
     call bpc1_probe
     jc .nopc1
@@ -6477,10 +6433,9 @@ EXF_SYNC bxf, B3SWC             ; EXTD.DRV's sync (extmod.inc), drv_boot_x's
 KGO_PAIR b3                     ; ovlchk: B3 hand-down - the far return's CS (`mov [bp+10], cs`), spent by the hop's own retf before the call it builds returns
 %ifdef KERN_BIG
 ; ...AND THE BOOT'S ADAPTER SWITCH, the same trade (KSW_SECT, kernel.asm): the
-; Display page's vid_switch, vid_disp_init and wm_refit and the Dock page's
-; dock_apply are CTRL.DRV's, and the boot is the one caller they have outside
-; the panel - drv_boot applies SYSTEM.CFG's adapter and Dock setting, kmain_o
-; arranges the displays. So the boot carries its own expansion of each, `bvs_`,
+; Display page's vid_switch and vid_disp_init also run at boot to apply
+; SYSTEM.CFG's adapter and display arrangement. Windows start later, so the
+; boot copy needs no refit, save-under purge or live dock reflow. So the boot carries its own expansion of each, `bvs_`,
 ; reaching the kernel through BSWK/BSWC, given back at mem_unblob with the rest
 ; of it. The text is the panel's, macro for macro. In `.boot3` beside its
 ; callers (drv_boot_x, kmain_o, vx_boot_x) since BOOT3-PLAN wave 4 - the blob's
@@ -6502,10 +6457,6 @@ VSW_EQUIP bvs
 VSW_SWITCH bvs, BSWK, bvw
 VSW_DISP bvs, BSWK
 VSW_UNION bvs, BSWK
-WM_REFIT bvw, BSWK
-%ifdef DOCK_OPT
-DOCK_APPLY bdk, BSWK, BSWC, bvw
-%endif
 bvw_rowcalc:                    ; ...and the desktop grid's (desk.inc): the
     B3CALL cfx_grid             ; geometry (cfx_grid, boot3.inc) and the
     BSWC desk_reflow            ; reflow - desk_rowcalc's two halves, in its

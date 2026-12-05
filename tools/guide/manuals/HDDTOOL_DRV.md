@@ -18,9 +18,15 @@ list.
 
 The page lists each disk with its size, and its cylinders, heads and sectors
 in the **C**, **H** and **S** boxes. A disk whose shape is unknown says
-`Geometry unknown: type it`; type the numbers or use `-` and `+`. Pick a
-disk, then a button:
+`Geometry unknown: type it`. Click a box, or move between them with the
+Left and Right arrows, and type the number (Backspace takes off a digit),
+or step it with `-` and `+`. The line under the boxes says where the
+geometry came from: `Set by hand`, `As detected` or `Not detected`. Pick a
+disk with the mouse or the Up and Down arrows, then a button:
 
+- **Detect** puts back the geometry the driver found for a disk you set by
+  hand, and says `Geometry as detected`. It is grey unless the geometry was
+  set by hand.
 - **Format** opens the Format window.
 - **Install** starts [[INSTALL.O88]], the installer, from the system disk.
 - **Mount** gives each usable partition a drive letter and a desktop icon
@@ -58,7 +64,9 @@ Each volume can be up to 32MB.
 **Install** starts [[INSTALL.O88]] from the disk the machine started from.
 It walks you through the install a page at a time: the disk, the partition,
 whether to keep the files already on it, then the copy. Its own page tells
-the whole story.
+the whole story. Dedicated Setup media let you choose startup drivers and application
+disks. After the system copy, insert each checked disk when Setup asks for it. When you start Setup from USB or CD, the
+source drive is marked unavailable in the destination list.
 
 To install from another drive, such as a network drive or a mounted disk
 image, open `INSTALL.O88` on that drive instead: it copies from wherever it

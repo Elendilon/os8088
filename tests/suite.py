@@ -1662,16 +1662,17 @@ FAST = [
         "exit, including its shared mem expansion; the host-side source check "
         "guards both paths without charging every build"),
     Row("inktab", "soak", py("tests/unit/t_inktab.py"), 0.2,
-        "SPEC.md 39.4 and 42.23.1: the even and odd row masks implement "
-        "the five monochrome screen tones. One-bit Paint documents reduce "
-        "the non-solid classes to their 50% brush. Check every colour and "
-        "all four phases of Paint's unrolled bit tables against those rules."),
-    Row("monotones", "soak", py("tests/unit/t_monotones.py"), 0.3,
-        "SPEC.md 39.4: execute sw_ink and the packed row decoder. Compare "
-        "all 16 colours, both y phases and every x alignment with the five "
-        "independent 2x2 densities, including both edge guard bytes. Removing "
-        "the final pair mask in the even-x loop writes spurious pixels.",
-        needs=("unicorn",), wants=("build/kernel-full.bin",)),
+        "SPEC.md 42.23.1: Paint's two ink-class masks ARE the kernel's "
+        "gfx_inktab. A one-bit canvas stores what a 1bpp SCREEN shows, so the "
+        "two have to agree about which of the sixteen are solid and which are "
+        "the 50% dither - and the first version of the masks was a GUESS that "
+        "put six dither colours in the white class. gfx_inktab is a `db` "
+        "table, so `mirror` cannot see it: that is why this is a row of its "
+        "own and not one of its names. "
+        "SOAK and not fast: the masks are PAINT's half of the mirror, so "
+        "it belongs beside a PAINT or gfx_inktab change and not on every "
+        "build",
+        ),
     Row("frinset", "soak", py("tests/unit/t_frinset.py"), 1.9,
         "fr_inset never claims a pixel frac_iter would have escaped, and its"
         "rejection boxes still match the closed forms (SPEC.md 40.5). "
@@ -1824,7 +1825,7 @@ FAST = [
         "(SPEC.md 51.2.2): entered at its header's entry with TIER/HWINFO "
         "outside the sound class and verbs 5..63, its dispatch must reach "
         "ret with CF = 1 and do no work. CF = 0 is 'I did it' - ETHER, "
-        "PCIETHER, NET, RAMDISK and USBMOUSE answered every unknown verb "
+        "the retired PCIETHER, NET, RAMDISK and USBMOUSE answered every unknown verb "
         "CF = 0, so OSAPI_DRV_SUSPEND took a garbage DRVC_NET record off "
         "HWINFO, and a future opt-in verb would have read yes off all of "
         "them. FAST as THE BOUNDARY, drvmem's reason: the contract is the "
@@ -2880,24 +2881,16 @@ FAST = [
         "SOAK and not fast: [dsk_dseg]'s reach is inside the kernel's "
         "disk layer"),
     Row("stknosave", "soak",
-        py("tools/stkdepth.py", "drivers/ether/ether.asm", "--check"), 0.4,
+        py("tools/stkdepth.py", "drivers/ether/ether.asm",
+           "-I", "drivers/pciether/", "-I", "drivers/ether/",
+           "-I", "drivers/net/", "-I", "drivers/", "-I", "apps/", "--check"),
+        0.4,
         "every `; STKDEPTH-NOSAVE:` in ETHER.DRV still holds: the routines "
         "that stopped saving a register to fit a 384-byte task slice (SPEC.md "
         "72.16.4) still get it back from every callee. Without this the trade "
         "is a landmine for whoever edits the TCP stack next. "
         "SOAK and not fast: every one of those markers is ETHER.DRV's "
         "own, so this is a per-driver row"),
-    Row("stknosave-pciether", "soak",
-        py("tools/stkdepth.py", "drivers/pciether/pciether.asm",
-           "-I", "drivers/pciether/", "-I", "drivers/ether/",
-           "-I", "drivers/net/", "-I", "drivers/", "-I", "apps/", "--check"),
-        0.4,
-        "...and the same markers as PCIETHER.DRV assembles them (SPEC.md "
-        "125.2): the stack is SHARED SOURCE, so a NOSAVE that holds in "
-        "ETHER.DRV's image can still break here, where the NIC seam calls "
-        "the RTL8139 backend and rt_es puts an OSAPI_SEG call on the "
-        "receive and transmit path. Measured 2026-11-04: 12 dropped saves "
-        "across 5 routines, all holding"),
     Row("sheetfmtlib", "soak",
         py("tools/os88sheetfmt.py", "--selfcheck"), 1.5,
         "SOAK (owner, 2026-11-11): SHEET's host-side reader; one package's "
@@ -4592,6 +4585,11 @@ SOAK = [
         "withdrawal taken out (the region moves under the prompt and the "
         "transcript gains a line). 163s measured, two boots",
         needs=("marty",), serial=True, wants=("build/zrestart360.img",)),
+    Row("zreadercga", "soak", py("tests/unit/t_zreadercga.py"), 0.8,
+        "Frotz fullscreen scrollback (61.5): execute each reachable CGA "
+        "bank offset in the package, check every framebuffer byte and the "
+        "6845 start-address port writes against independent mod-8192 rings",
+        needs=("nasm", "unicorn")),
     Row("zbig", "soak", py("tests/zbig.py", "-q"), 60.0,
         "KERN-MEGA-MEMORY-PLAN MC7: Frotz walks a story by 32KB PAGE "
         "through a table of OSAPI_SEG SEG_SUB answers (apps/frotz/zmem.inc), "
@@ -8103,7 +8101,7 @@ SOAK = [
         "its five private trees warm; building them cold is minutes more",
         needs=("marty",), serial=True, timeout=1200),
     Row("v20boot", "soak", py("tests/v20boot.py"), 40.0,
-        "A NEC V20 boots, runs and reads CPU_8086. MartyPC's V20 let POPF "
+        "A NEC V20 boots, runs and reads CPU_8086 with CPU_F_NEC. MartyPC's V20 let POPF "
         "and IRET write FLAGS bit 15 (MD, the mode flag), which a real V20 "
         "write-protects outside BRKEM - so cpu_detect's FLAGS probe called "
         "it a 386, the kernel ran AT probes on an XT and the machine stopped "
@@ -9018,6 +9016,13 @@ SOAK = [
         "[ch_seg] stale and the move count at 0. Needs `cc`",
         needs=("marty", "cc"), serial=True,
         wants=("build/cmemmove360.img",)),
+    Row("rcv20", "soak", py("tests/rcv20.py"), 55.0,
+        "RunCPM's two loaders on a V20 and a stock 8088: native parity, "
+        "self-modifying code, bounded loops, restored vectors, blocked BDOS, "
+        "PIP file copy and warm boot. Skipping BRKEM must refuse the native "
+        "loader even on the V20. Measured 50s on MartyPC.",
+        needs=("marty", "cc"), wants=("build/os8088-360.img",
+                                     "build/runcpm.o88", "build/runcpm-src.stamp")),
     Row("rcbig", "soak", py("tests/rcbig.py"), 40.0,
         "SPEC.md 74.3.3 (MEGA-HUGE-PLAN 3): RUNCPM's open files past 64KB, "
         "each ONE os88_mem_huge claim. MartyPC's 5150 (720KB): `pip "
@@ -15923,19 +15928,48 @@ SOAK = [
         needs=("marty",), serial=True, timeout=900),
     Row("install", "soak", py("tests/install.py"), 400.0,
         "SPEC.md 117: the INSTALL WIZARD, the install engine's only face "
-        "(52.10.4.4). On MartyPC's XT-IDE XT it launches A:\\INSTALL.O88, walks "
-        "every page by its own buttons (reading the page out of the "
-        "package's memory after each click), picks ERASE over DOS with the "
-        "Down key, installs both disks - with the progress widget required ON "
-        "THE GLASS while it copies, read off the CGA framebuffer (SPEC.md "
-        "12.8.6: the wizard's clip region used to hide it) - then DRAGS the "
-        "window and presses Next where it now is (SPEC.md 11.96.12.0: a drag "
-        "is not a repaint), and checks the partition on the host; "
-        "closes and checks HDDTOOL.DRV was given back (DRVU_DONE); plants a "
+        "(52.10.4.4). On MartyPC's XT-IDE XT it launches A:\\INSTALL.O88, asserts "
+        "WF_FULL at the first draw and walks every page by its own buttons "
+        "(reading the page out of package memory after each click), picks "
+        "ERASE over DOS with the "
+        "Down key, installs both disks and samples the changing Copying dot "
+        "and log off the CGA framebuffer during the unfinished transfer, "
+        "then presses its live Next button and checks the partition on the host. "
+        "A private INSTALL with the Copying renderer disabled fails even "
+        "while the log continues. The wizard closes and gives HDDTOOL.DRV back (DRVU_DONE); plants a "
         "user file; boots C: and runs C:\\INSTALL.O88 again - UPGRADE, os8088 "
         "found and picked, Erase greyed - and checks the file kept, the "
         "kernel the floppy's and the MBR committed; then boots C: once more.",
         needs=("marty", "mtools"), serial=True, timeout=2400),
+    Row("setupwizard", "soak", py("tests/setupwizard.py"), 35.0,
+        "SPEC.md 117.11: boot the shipped real-mode setup disk in QEMU, "
+        "choose local media, write startup driver choices and boot the "
+        "installed volume. With no NIC, install the system and two checked "
+        "library disks after rejecting a wrong disk. With an ISA NIC on "
+        "restricted SLIRP, copy the paired apps disk, skip a checked disk "
+        "and open The Wire from the "
+        "installed SYSTEM folder. Read the fixed disk back for driver "
+        "settings, source bytes, the apps marker and the absent setup link. "
+        "Both installs and reboots took 20s warm. Removing SOUND.DRV from a "
+        "private source disk fails at the driver availability check.",
+        needs=("qemu", "mtools", "nasm"),
+        wants=("build/setup.img", "build/apps.img", "build/install.bin",
+               "build/win16.img", "build/arcrel.img"),
+        timeout=300),
+    Row("setupfixed", "soak", py("tests/setupfixed.py"), 158.0,
+        "SPEC.md 117.11.4: SeaBIOS boots Setup from a USB storage device and "
+        "a read-only El Torito hard-disk emulation CD. Setup protects the "
+        "whole source device and writes a separate IDE target. Bypass the "
+        "greyed USB drive row at Confirm and require the engine's refusal "
+        "and unchanged source and target hashes. On both successful paths "
+        "compare installed files and folders and check driver settings. Confirm "
+        "the Setup link stayed on the source, then boot with the source removed. "
+        "Repeat with the protected-mode edition. Measured 158s. A private HDDTOOL "
+        "that stops reporting the boot disk as protected fails at the drive page.",
+        needs=("qemu", "nasm"),
+        wants=("build/setup-usb.img", "build/setup.iso", "build/install.bin",
+               "build/megasetup-usb.img", "build/megasetup.iso"),
+        timeout=600),
     Row("instkeep", "soak", py("tests/instkeep.py"), 160.0,
         "SPEC.md 52.10.15: an install that KEEPS the volume's files. The "
         "fixture is MartyPC's DOS 3.3 partition with two holes punched and a "
@@ -24720,7 +24754,8 @@ SOAK = [
         wants=("build/brtest360.img", "build/etherems360.img",
                "build/browser.o88")),
     Row("pciether", "soak", py("tests/pciether.py"), 20.0,
-        "SPEC.md 125 (docs/plans/PCIETHER-PLAN.md S8): PCIETHER.DRV on "
+        "SPEC.md 125 (docs/plans/PCIETHER-PLAN.md S8), 72.25: ETHER.DRV's "
+        "PCI backend, through the PCI row, on "
         "kern_mega with a PCI RTL8139 (`-device rtl8139` on slirp, "
         "os88qemu.make_test's PCIETHER=1) - the driver attached off a "
         "SYSTEM.CFG that already asks for it (`make pciethertest`), the "
@@ -24729,20 +24764,20 @@ SOAK = [
         "frame counters moving with no receive-overflow reset. QEMU by name: "
         "MartyPC has no NIC, Bochs has no RTL8139 and 86Box cannot be "
         "asserted against (vm/pentium-pciether is where a person LOOKS). "
-        "The machine carries no AdLib (NOCARD=1), so PCIETHER.DRV is the one "
+        "The machine carries no AdLib (NOCARD=1), so ETHER.DRV is the one "
         "driver up. kern_mega's selectors are decoded through the GDT/LDT "
         "in `info registers` (tests/pciether.py MQemu). Measured 14.7s on "
         "2026-11-04, its first run: row 10, the image at FC3000 (above 1MB), "
         "DHCP bound, the page fetched, rx 7 tx 9, no overflow reset.",
         needs=("qemu", "nasm"), serial=True,
         wants=("build/pciethertest.img", "build/brtest.img",
-               "build/megak/kernel.map", "build/pciether.bin",
-               "build/pciether.drv", "build/mega.img",
+               "build/megak/kernel.map", "build/ether.bin",
+               "build/ether.drv", "build/mega.img",
                "build/browser.o88", "build/browser.map"),
         locks=("port:8090",)),
     Row("pcibig", "soak", py("tests/pciether.py", "--big"), 20.0,
         "SPEC.md 125.1, 125.6: the pciether row on kern_big, which carries "
-        "PCIETHER.DRV's drv_tab row since the owner widened it from kern_mega "
+        "the PCI Ethernet drv_tab row since the owner widened it from kern_mega "
         "(2026-11-04) - the shipped real-mode kernel booting `make "
         "pcibigtest`'s disk on QEMU with a PCI RTL8139: the driver attached "
         "off SYSTEM.CFG bit 11, the PCI BIOS reached directly (no "
@@ -24751,8 +24786,8 @@ SOAK = [
         "receive-overflow reset. QEMU by name, for the pciether row's reasons.",
         needs=("qemu", "nasm"), serial=True,
         wants=("build/pcibigtest.img", "build/brtest.img",
-               "build/kernel.map", "build/pciether.bin",
-               "build/pciether.drv", "build/kernel.sys",
+               "build/kernel.map", "build/ether.bin",
+               "build/ether.drv", "build/kernel.sys",
                "build/browser.o88", "build/browser.map"),
         locks=("port:8090",)),
     Row("brdownload", "soak", py("tests/brdownload.py"), 25.0,

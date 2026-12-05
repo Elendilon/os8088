@@ -1206,7 +1206,10 @@ cpv_geo:
     pop bx
     ret
 cpv_ptab:   dw 640, 480,  720, 348,  640, 200,  640, 350    ; VGA HERC CGA EGA
-cpv_pdep:   db 4, 1, 1, 4
+cpv_pdep:   db 4, 1, 1, 4       ; (no MCGA: cpg_open's VGA-or-VESA test keeps
+                                ; this page off an MCGA desktop, and an MCGA
+                                ; shares its machine with no other card -
+                                ; vid_dual_ok, SPEC.md 39.35)
 %if VID_VGA != 0 || VID_HERC != 1 || VID_CGA != 2 || VID_EGA != 3
   %error "cpw_vid: cpv_ptab and cpv_pdep are in VID_* order"
 %endif
@@ -2115,10 +2118,10 @@ cpv_s_auto:     db 'Auto', 0
 cpv_s_best:     db '(best)', 0
 cpv_s_mcur:     db 'current', 0
 cpv_s_mrec:     db 'recommended', 0
-cpv_s_mstart:   db 'startup', 0
 cpv_s_tall:     db 'All', 0
 cpv_s_t8:       db '256', 0, '32,768', 0, '65,536', 0
-cpv_s_start:    db ' Use mode at startup', 0
+cpv_s_start:    db ' Use mode at '  ; ...running on into cpv_s_mstart's
+cpv_s_mstart:   db 'startup', 0     ; word, one copy of it in the image
 cpv_s_fc:       db ' Force Color', 0
 cpv_s_apply:    db 'Apply', 0
 cpv_s_test:     db 'Test...', 0

@@ -251,7 +251,7 @@ CP_I0Y, CP_IROWH = 6, 14           # ctrl.inc: the item list
 CP_RX = 96                         # ...the right pane's left edge
 CP_DBY1, CP_DROWH = 20, 26         # ...the Drivers page's hit bands
 CP_IDRV = 2                        # SPEC.md 31.3
-HDP_BY, HDP_BH = 82, 16            # page.inc: the Disks page's button row
+HDP_BY, HDP_BH = 98, 16            # cppage.inc: the Disks page's button row
 HDP_B2X, HDP_BW2 = 74, 64          # ...Install, the middle of the three
                                    #    buttons (SPEC.md 52.4)
 WIN_BORDER, WIN_TITLE = 1, 18      # a window's content origin, from its rect
@@ -331,6 +331,7 @@ def open_installer(m):
     wz = IW.Wizard(m, lambda x, y: mo.click(x, y, settle=0), iw[0], iw[1],
                    iw[2])
     wz.wait(IW.P["P_WELCOME"], "after the Control Panel's Install")
+    assert wz.fullscreen(), "Control Panel did not launch fullscreen Install"
     return wz
 
 
