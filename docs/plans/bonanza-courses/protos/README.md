@@ -115,6 +115,31 @@ floors), **PAGOD** (the same building as two courses) and **HEDGE** (the jump la
 that are about something no shipped course is. **PIN** and **MANOR** are the two with the most character on
 the sheet. **REGAT** and **SPINE** have the furthest to go between the idea and what the engine gave them.
 
+## Built in the engine (2026-12-05): MEASURED by the compiler, not played
+
+All fourteen are now real `.bbc` courses under `apps/bonanza/courses/`, each with a guide, a song, art and a
+clock of its own (SPEC.md 141.18.5.2), and each ONE part. None is in the default build. Each course's own
+sheet (`docs/plans/bonanza-courses/<TAG>.md`) is the authority; this is the summary. "binding" is the 8-byte
+identity form plus the song, which must stay under 65,024; LZ4 is the disk figure (class figure 18,825).
+The times are the autopilot's recorded runs. **Nobody has played one**, and no song has been heard.
+
+| tag | autopilot, main exit | second exit / branch run | binding (spare) | LZ4, about | clock | open for the owner |
+|---|---|---|---|---|---|---|
+| BAY | 38.6 s | chest 32.5 s | 64,969 (55) | 17.8 KB | keg | 55 bytes from two parts; the chest run hides the ball 4.2 s; harsh start |
+| BTOP | 44.2 s | STEEL 57.1, LOW 44.4 | 63,964 (1,060) | 18.2 KB | drum | ball hidden 0.6 - 3.1 s behind the ring of fire |
+| PIN | 55.4 s | BONUS 58.5 | 61,604 (3,420) | 18.8 KB | reel | LZ4 67 under the class figure; a fast pan at a tube exit on CGA (camcheck) |
+| REGAT | 35.3 s | - | 64,372 (652) | 15.9 KB | sail, light | little room |
+| HEDGE | 49.2 s | GOLD 38.9 | 64,472 (552) | 15.7 KB | rose | little room |
+| CANDY | 37.1 s | lace 38.8 | 62,262 (2,762) | 15.9 KB | gumball | - |
+| RAIL | 39.4 s | coast 39.6 | 61,820 (3,204) | 17.9 KB | water tank | camera reversals on the incline and ledge road (RAIL.md 12a) |
+| CINDR | 34.9 s | STONE 37.2, SLOW 40.5 | 61,397 (3,627) | 17.9 KB | volcano | SLOW fails G3 on CGA; two foot pads 74% seen (a rail's) |
+| MANOR | 39.0 s | crypt 43.7 | 51,598 (13,426) | 16.7 KB | candle | camera reversal on the stair (MANOR.md B10); harsh start |
+| TEMPL | 39.6 s | - | 52,434 (12,590) | 15.9 KB | flood | the dive sits at the visibility bound; the lift's seed is fragile |
+| SPINE | 36.0 s | SCALE 40.5 | 58,486 (6,538) | 14.9 KB | waking eye | a 54 ms hop window on the first two gaps |
+| PAGOD | 53.4 s | - | 53,346 (11,678) | 16.2 KB | joss stick | - |
+| ALCH | 45.3 s | GOLD 40.7 | 59,052 (5,972) | 18.2 KB | balance | the wheel is fragile; three held keys fall off the start |
+| FLUME | 34.5 s | - | 54,930 (10,094) | 16.5 KB | sawlog | - |
+
 ## Playing the built courses: the test pathway (`BZPROTO`)
 
 The fourteen do not ship: the course list has room for ten more, not fourteen, and the chosen ones get the
