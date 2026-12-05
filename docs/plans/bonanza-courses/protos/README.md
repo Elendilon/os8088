@@ -140,6 +140,31 @@ The times are the autopilot's recorded runs. **Nobody has played one**, and no s
 | ALCH | 45.3 s | GOLD 40.7 | 59,052 (5,972) | 18.2 KB | balance | the wheel is fragile; three held keys fall off the start |
 | FLUME | 34.5 s | - | 54,930 (10,094) | 16.5 KB | sawlog | - |
 
+### What the checks said after the merge with `elendilon` (2026-12-05)
+
+Run on the merged tree (`d445ed503`), every heavy job ALONE (three or four of the compiler's ~3.7GB
+children beside anything else are killed by the container's 16GB limit, which is what the first two
+soaks' `bonanzacourse` reds were).
+
+- **The scoped soak** (`-k 'bonanza*' -k bbeditbundle`, 21 rows): 18 pass. `bonanzadquarter` and
+  `bonanzatitle` passed on a rerun. `bonanzamega` was a harness race, not the kernel or the game:
+  `os88box.kernel_up` read an AT memory test's leftovers as a desktop; bounded (`82787b0ab`), the row
+  is green. `bonanzaring` stays RED on four camera checks on the TEST courses (the ramp bottom's
+  reversal on the CGA, `camhyst` and `campreaim` on the Hercules, MILL's `wrapcommit`). It failed the
+  same way before and after the merge, and nothing the prototype work changed is read by those checks
+  (no game source, no test course, no camera model) - but it has NOT been run at an older commit.
+- **`bbcourse.py --selfcheck`**: two failures, both IDENTICAL at `4930c8a88`, the commit before the
+  prototypes: KEEP's autopilot (6 of 7 flags, 61.3 s, flag 6 on no route) and one dither-map sample of
+  1,792 at taps of 25. The prototype work added none.
+- **`--camcheck`, the medium seven** (with the shipped thirteen): PIN - a pan born fast at a tube exit
+  on the CGA (2 of 56 exits); the dither map 5 of 2,324 at taps of 25 (one of them the old one).
+- **`--camcheck`, the hard seven**: CINDR - a pan born fast at one tube exit of 42 on the Hercules
+  (demo exit at frame 1661); the dither map 2 of 2,166 at taps of 25 (one the old one).
+
+A BZPROTO disk needs THIS branch's system disk: the course parts unpack through `OSAPI_DECOMP`'s
+preset dictionary (SPEC.md 20.13.3), which `elendilon`'s kernel refuses - every course then answers
+"A part will not unpack" and returns to the title.
+
 ## Playing the built courses: the test pathway (`BZPROTO`)
 
 The fourteen do not ship: the course list has room for ten more, not fourteen, and the chosen ones get the
