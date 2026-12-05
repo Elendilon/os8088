@@ -120,14 +120,14 @@ start tile, each key held, with a Hop, a Hop and a boost, or let go at every 3rd
 | **the Scales** (5,124 runs: each ball from rest on each lane's run-up, the pair -y held with a Hop at each step of 0 - 2 s, or let go, and the one arrows U and R) | the left lane: **glass reaches the HIGH ledge 784 times** (and rolls on by holding the pair alone); rubber 258, every one with a Hop late on the beam (the narrow window that helps it across); steel never (the 250 "steel" are runs from the glass pad's tile, which make it glass). The right lane: steel lies down on the LOW ledge 828 times; glass and rubber reach the LOW ledge too (483, 489: the right lane tips under any ball once it is past the pivot) |
 | **the brass steps** | steel up the right lane stops on the LOW ledge in 2.7 s with the beam tipped; from the steps' landing every ball, with no Hop or a Hop in the first 0.7 s, lays the beam LEVEL again (glass 225 of 225, rubber 224, steel 225) |
 | **the coals** (17,424 runs from the LOW ledge) | **steel only**: steel reaches the hearth 1,568 times; glass and rubber never (they die on the spikes or fall) |
-| **the lens and the updraft**, one key held (17,424 runs from the observatory's floor) | no ball reaches the gallery on ONE held key: the way up is in along the lens, then over (below) |
-| **the updraft as played** (each ball from rest on the lens's mouth, -x, U or L held 0 - 3.9 s, then -y, U, R or nothing) | see `alch/measure.txt` (UPDRAFT); the route demo's glass rises and crosses in 1.9 s |
+| **the lens and the updraft**, one key held (17,424 runs from the observatory's floor) | **glass only**: 486 runs reach the gallery (e.g. from (28, 18), -x held); rubber and steel never (the lens breaks or the updraft does not lift them). With the arm out to the grate's edge, one held key -x is enough: the face stops the ball and the updraft carries it over |
+| **the updraft as played** (each ball from rest on the lens's mouth, -x, U or L held 0 - 3.9 s, then -y, U, R or nothing) | **glass 354** of 1,728 reach the gallery (e.g. -x held 1.1 s, then -y); rubber and steel 0 |
 | **the retorts** (8,928 runs from the hall's top, 16 phases) | steel rides the spikes (1,040 through); glass and rubber get through only with a Hop timed to the rows (40, 23) |
 | **the gap** (6,516 runs from the hall's last two columns) | **rubber 26, glass 8, steel 0** reach the ledge; glass's are all a Hop from a standstill at the hall's end. From the hall's top through the retorts at every 4th phase, the pair +x: **rubber 20, glass 0, steel 0** (27,264 runs) |
 | **the lodestone walk** (steel from rest on the walk's head, each lane, the pair +y and the arrows D and L held) | the plate on 4 of 18, the cellar's gold (exit 1) on 5, a fall back to a flag on 9: the secret is found by holding on down the walk, and missed by keeping to the near lane |
 | **the start** (each arrow and pair held 12 s) | L, R and -y fall off the circle's north-east corner in 1.1 - 3.7 s (a respawn at the start); the rest stop on the circle or roll up the lane; held -x, the ball crosses the glass pad and stops at the west rail as glass |
 | **the exits** | the route demo: the Stone at 45.3 s, 0 falls, 4 Hops, 4 of 4 flags. `branch GOLD`: the gold at 40.7 s, 0 falls, 3 Hops, 3 of 4 flags |
-| **held arrows on every tile** (lode's `held`) | `alch/measure.txt` (HELD) |
+| **held arrows on every tile** (lode's `held`, 10,352 runs on 257 tiles) | **no tile that no key leaves**; the falls are off the edges, listed in `alch/measure.txt` |
 
 ## 4. Balls, surfaces, lifts
 
@@ -146,7 +146,7 @@ start tile, each key held, with a Hop, a Hop and a boost, or let go at every 3rd
 | the Scales, glass | roll on across before the beam tips | hold the pair up the left lane from the glass pad: the run-up is the circle's top row and the causeway |
 | the Scales, rubber | it is tipped out | a late Hop on the beam (the window MEASURED in section 3), or take rubber to the vault, where it belongs |
 | the coals | cross spikes | be steel |
-| the updraft | rise to the gallery | be glass; go in along the lens and steer over to the gallery as it lifts |
+| the updraft | rise to the gallery | be glass; hold -x along the lens into the arm's face, and the updraft carries it over |
 | the retorts | three rows of pop-up spikes | time them (period 128, a row every 32 steps), or Hop them |
 | the gap | one tile of void onto a ledge 0.75 up | rubber's Hop off the run along the hall |
 | the wheel | a half-full turntable | step on as the full half comes round |
@@ -213,7 +213,7 @@ of the song is 1.54 s, so nothing is in step with it, and nothing needs to be.
 | the camera's dither map (`measure.py --dither`, these two runs only) | **0 reversals** at taps 8, 15 and 25, both runs, both cards |
 | the route demo | 2,493 steps (45.64 s to its last step, the goal at 45.3 s), rubber at the end, COMPLETE, 0 falls, 4 Hops, 4 of 4 flags, 948 bytes |
 | the GOLD run (`measure.py --gold DIR`) | 2,237 steps (40.7 s), exit 1, 0 falls, 3 Hops, 3 of 4 flags |
-| `--selfcheck --jobs 2` on this course alone | SELFCHECK below |
+| `--selfcheck --jobs 2 --only ...` on this course alone, four batches (52 sections; `path`, `pool`, `clockocc`, `clockdig`, `camcheck` and `determinism` left out) | **968 items ok, 18 red, none of them the course's**. Every red is a check that wants a course the one-course list has not got, or a negative control with nothing to bite on ALCH alone: the tool at 503031d4 (its tree had no Makefile); `riser` (counts MILL's steps; 0 bad); the exit mouths (0 bitten, but the floating look's one column is whole without the rule as well, so its control cannot bite); eight in B (a branch course, AUTHOR, an arrows-only course, a lift sprite, a two-part pathway, TRIAL and MOON); the pathway (needs ROLL) in C and D; TLFT; a sheeted pathway; MILL's `stop down` twice; the reach's red arm (ALCH's demo stays inside even the tightened reach). ALCH's own items are green: its autopilot (45.6 s, 4 of 4 flags), its poses, exits, flags, masks, composites, reach and finish cells with the clocks in place |
 
 **Not run here, named for the pass that wires the course in** (they are emulator or soak rows):
 `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzaring`, `bonanzaperf`,
@@ -260,7 +260,7 @@ the lens and the updraft, the gallery and its spyglass, the retorts, the gap, th
    out READ as weighing? Is rubber's late-Hop window across the beam too generous or too mean?
 2. The start: holding up-right (-y) or the single arrows L or R from the start falls off the circle's
    north-east corner in 1 - 4 s (a respawn at the start). A rail on that corner's diagonal if it annoys.
-3. The updraft: is "in along the lens, then over to the gallery" found without being shown?
+3. The updraft: holding -x along the lens is enough (486 of 17,424 MEASURED runs); is it found without being shown?
 4. The retorts and the gap: is the ledge's Hop fair for a player (the autopilot makes it 1.2 s after the
    retorts)?
 5. The wheel: `../oo` turning counter-clockwise; does a player read when to step on? It is FRAGILE on the
