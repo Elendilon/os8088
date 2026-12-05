@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "9edf916ec0993a306a7fbf49f951ffccd5abc8056b63bc07f9ad71ddfadab80a",
+  "fingerprint": "dd1ff520b5207faad31a122e9285ee3e4a94d9e20a399662e887120bae5d2d1f",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "74bec1fe8f4b7d9c06dec42180b9e3ae5fb055a96eac89bcabdf38f1b74f3a8f",
+  "fingerprint": "e8d48237ac20a5cf5b248ce1f13319b1837f9de7c3fbe5231802b21d80514ed3",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2833,6 +2833,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "fsx: OSAPI_FSX_PAGE flips FSXM_VGA0D and the EGA is offered that mode (SPEC.md 53.4, 53.10). Contract comments only in the SDK; nothing built before stops running, so no PKG_FMT bump",
+   "to": 14
+  },
+  {
+   "fingerprint": "e8d48237ac20a5cf5b248ce1f13319b1837f9de7c3fbe5231802b21d80514ed3",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "FSXP_NOW (OSAPI_FSX_PAGE AL bit 7, no retrace wait) and FSXC_PAGE1 (OSAPI_FSX_CAPS AX bit 15) added, SPEC.md 53.10.1/53.10.2: nothing built before changes meaning",
+   "to": 13
+  },
+  {
+   "fingerprint": "dd1ff520b5207faad31a122e9285ee3e4a94d9e20a399662e887120bae5d2d1f",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "FSXP_NOW (OSAPI_FSX_PAGE AL bit 7, no retrace wait) and FSXC_PAGE1 (OSAPI_FSX_CAPS AX bit 15) added, SPEC.md 53.10.1/53.10.2: nothing built before changes meaning",
    "to": 14
   }
  ]
