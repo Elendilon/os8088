@@ -8233,6 +8233,27 @@ SOAK = [
         wants=("build/mega.img", "build/megak/kernel.map",
                "build/megarun.o88", "build/megak/apps/xtmp3.o88",
                "build/megak/apps/xtmp3.bin")),
+    Row("mega8088", "soak", py("tests/mega8088.py"), 25.0,
+        "kern_mega ON AN 8088 (kern_mega size pass 3, docs/plans/completed/"
+        "msp3/fix8088.md): MartyPC's VGA XT boots build/mega.img, which stays "
+        "in REAL mode - [mega_on] and [ss:mega_pm] 0, the bar saying 'No PM: "
+        "8086-class CPU' - and then WORKS: CALC opens off B: (wm_pkgcall's "
+        "MEGA_PCALL), README.TXT opens Note Pad with np_len the whole file, "
+        "the wide Control Panel opens (CTRL.DRV and CPWIDE.DRV through their "
+        "kgo hops), Spanish is picked on the Keyboard page (KEYBOARD.DRV in, "
+        "klm_layout 2) and Semicolon reaches the sample as CP850 A4h, the "
+        "Wallpaper gallery lists, card 1 is Applied (WALL.DRV holds a named "
+        "tile), and the panel closes with the tick still moving. Every other "
+        "kern_mega row is a 286 or a 386, so a 286 opcode on a path real "
+        "mode shares (`push imm`, an immediate shift) shipped and hung this "
+        "machine at boot. A step that stops is reported as the CS:IP it sits "
+        "at, named. RUN RED: D2 put back (`push word KERNEL_SEG` in b3_kgo) "
+        "in a private tree, `--build` pointed at it: 'HUNG at the boot, "
+        "before any desktop - CS:IP 0060:3F22 (KERNEL_SEG, sch_diepanel+71); "
+        "the kernel's tick has STOPPED'. 25s is 22.5 and 23.3 measured",
+        needs=("marty",), serial=True, timeout=300,
+        wants=("build/mega.img", "build/megaapps.img",
+               "build/megak/kernel.map", "build/megak/kernel.bin")),
     Row("x3live386", "soak", py("tests/x3live386.py"), 30.0,
         "XT-MP3 PLAYS LIVE ON A 386DX-25 UNDER kern_mega (KERN-MEGA-PLAN "
         "14.150, SPEC.md 121.5): 86Box's vm/386-mega-cdrom (Micronics "
@@ -13523,7 +13544,9 @@ SOAK = [
         "into a 480x360 decode "
         "closes the import window and leaves the desktop and DESKWALL.WAL "
         "unchanged. VERIFIED TO FAIL: WALLIMP_RED=ref compares with the "
-        "other picture's reference, =esc expects Esc to change the file. "
+        "other picture's reference, =esc expects Esc to change the file; "
+        "the monitor check by hand, red with a live slot that never reads "
+        "(4,300 px) and with the monitor 4px off (2,518). "
         "Measured 38s",
         needs=("marty", "pil"), serial=True,
         wants=("build/os8088-360.img", "build/os8088.img",
@@ -21724,7 +21747,11 @@ SOAK = [
         "the hole - then reads every chunk back through the original token, "
         "in place through OSAPI_XMEM_SEL, through the file layer and through "
         "a package's own int 13h. The failing case is mx_canmove pinning "
-        "token blocks (MEGAXM: no 42). 25s is 16 measured",
+        "token blocks (MEGAXM: no 42), and an unwind whose `add sp` "
+        "clears a refusal's CF (SEG_AIM's bad 5B, SEG_LOW's bad 66), and "
+        "OSAPI_MEM_SUBSEG answering an existing WINDOW of that base and "
+        "limit (bad 68, SPEC.md 50.3.6). 25s "
+        "is 16 measured",
         needs=("bochs", "nasm"),
         wants=("build/mega.img", "build/megarun.o88", "build/mbr.bin",
                "build/megaxm.o88")),
