@@ -2400,6 +2400,12 @@ ifneq ($(BOOT2_XSEC),)
 BOOT2_SECS := $(shell echo $$(( $(BOOT2_SECS) + 1 )))
 BOOT2_PAD  := $(shell echo $$(( $(BOOT2_SECS) * 512 )))
 endif
+# ...and DOSDIAG a sector more again: boot2's black-box reader (SPEC.md
+# 96.57.5), kernel.asm's BOOT2_KNOBSEC = 2
+ifneq ($(DOSDIAG),)
+BOOT2_SECS := $(shell echo $$(( $(BOOT2_SECS) + 1 )))
+BOOT2_PAD  := $(shell echo $$(( $(BOOT2_SECS) * 512 )))
+endif
 # ...AND EACH ARM'S CANARY IS WALKED OVER ITS OWN SHIPPED SYSTEM DISKS
 # (KSIGGEOM, SPEC.md 18.93.1): kern_small's small360/small720 at --fatcap 2,
 # kern_emu's emu.img at 1.44MB, kern_mega's mega.img and mega120.img. A knob

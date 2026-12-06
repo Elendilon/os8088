@@ -206830,6 +206830,19 @@ key with a timeout. **Each step is printed and stamped (row 0, columns
 after a warm reboot its first line is what a frozen diagnostic session left
 in the box.
 
+
+#### 96.57.5 The box read back at boot
+
+The diag kernel's stage 2 (`boot/boot2.asm`, `b2_ddbox`) looks at the box
+right after it sets the text screen, before a byte of the kernel is read: on
+`'DG'` it prints the sixteen bytes, the last checkpoint with its meaning
+(96.57.2's ranges), the last hooked call and whether it returned, the
+timer's last sample and the probe step, then waits for a key or 60 s, and
+turns the signature to `'Dg'` so one freeze is shown once (`FRZPROBE` still
+reads the rest). It costs the blob a sector: `BOOT2_KNOBSEC` is 2 under
+`DOSDIAG`. **It needs a BIOS that leaves RAM alone on Ctrl+Alt+Del**:
+GLaBIOS (MartyPC) clears 0400h up and runs its memory test on a warm boot,
+so nothing survives there.
 ## 97. PIXELSTEIN 3D — a raycast shooter in a foreign mode (`apps/pixelstein/`)
 
 A first-person shooter in the shape of the 1992 one: a 64×64 grid of cells,

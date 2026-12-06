@@ -546,10 +546,13 @@ box_show:
     call putc
     inc si
     loop .b
-    cmp word [es:0x04F0], 'DG'
-    mov si, s_nobox
-    jne .p
     mov si, s_box
+    cmp word [es:0x04F0], 'DG'
+    je .p
+    mov si, s_boxseen               ; 'Dg': the diag kernel showed it at boot
+    cmp word [es:0x04F0], 'Dg'
+    je .p
+    mov si, s_nobox
 .p:
     pop es
     call puts
@@ -1297,6 +1300,7 @@ s_dots  db ' ... ', 0
 s_st1   db 'black box at 0000:04F0', 0
 s_nobox db ' (no os8088 diag box)', 0
 s_box   db ' (os8088 DIAG BOX - a diagnostic os8088 ran here)', 0
+s_boxseen db ' (os8088 DIAG BOX - already shown at an os8088 boot)', 0
 s_st2   db 'registers at entry', 0
 s_rega  db 13, 10, ' ', 0
 s_ifon  db ' IF=1 (interrupts on)', 0

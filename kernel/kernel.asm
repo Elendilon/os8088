@@ -2345,7 +2345,11 @@ XM_MAX_BLKS equ 8               ; the pool's fixed block table, entries: a
 ; all four (tests/blobbodies.txt is the ratchet that keeps it so). Only a
 ; KNOB build keeps a sector more, for the reason above. The paragraphs above
 ; are the history of how it grew; tests/unit/t_blobruns.py prices the seven.
-%ifdef KERN_KNOB
+%ifdef DOSDIAG
+  %define BOOT2_KNOBSEC 2       ; ...and DOSDIAG one more: boot2's black-box
+                                ; reader (SPEC.md 96.57.5), the Makefile's
+                                ; DOSDIAG arm beside BOOT2_XSEC
+%elifdef KERN_KNOB
   %define BOOT2_KNOBSEC 1
 %else
   %define BOOT2_KNOBSEC 0

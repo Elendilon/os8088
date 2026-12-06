@@ -185,6 +185,12 @@ boot2_entry:
     mov ah, 0x01
     mov cx, 0x2000
     int 0x10
+%ifdef DOSDIAG
+    call b2_ddbox               ; what a frozen DOS session left in the box
+                                ; (SPEC.md 96.57.5) - on a text screen, before
+                                ; a byte of the kernel is read. CX is spent
+                                ; already; [b2_spt] holds stage 1's copy
+%endif
 
     ; --- how far ONE int 13h may run (SPEC.md 18.91.1) ----------------------
     ; The cylinder, not the track, which on a two-headed floppy doubles it.
@@ -946,6 +952,171 @@ read_run:
     add [b2_dest], ax           ; ...so the destination follows the run
     popf
     ret
+
+%ifdef DOSDIAG
+; -----------------------------------------------------------------------------
+; b2_ddbox - SPEC.md 96.57.5: the black box at 0000:04F0, read back at boot
+;
+; A DOSDIAG session stamps 'DG' there and RAM keeps it through Ctrl+Alt+Del,
+; so the diag kernel's first act is to show it, decoded, and wait for a key
+; (60 s at most). Then the signature becomes 'Dg': shown once per freeze, and
+; FRZPROBE still reads the rest. Here because nothing of the kernel is loaded
+; yet - nothing can have overwritten the box, the BIOS keyboard and timer are
+; the BIOS's own, and the screen is the text page set just above.
+; in: DS = the blob. Keeps every register but AX, BX, CX, SI, DI.
+; -----------------------------------------------------------------------------
+b2_ddbox:
+    push es
+    pushf
+    sti
+    xor ax, ax
+    mov es, ax
+    cmp word [es:0x04F0], 'DG'
+    jne .out
+    mov byte [es:0x04F1], 'g'
+    mov si, b2_dd_t0
+    call .str
+    mov di, 0x04F0              ; the sixteen bytes as they are
+.raw:
+    mov al, [es:di]
+    call .hex
+    mov al, ' '
+    call .ch
+    inc di
+    cmp di, 0x0500
+    jb .raw
+    mov si, b2_dd_t1            ; last checkpoint, and what it means
+    call .str
+    mov al, [es:0x04F2]
+    call .hex
+    mov al, ' '
+    call .ch
+    mov ah, [es:0x04F2]
+    mov si, b2_dd_cp
+.cp:
+    lodsw                       ; AL = low, AH = high bound
+    or ax, ax
+    jz .cpd
+    cmp [es:0x04F2], al
+    jb .cps
+    cmp [es:0x04F2], ah
+    ja .cps
+    call .str                   ; this range's meaning
+    jmp short .cpd
+.cps:
+    lodsb                       ; skip the string
+    or al, al
+    jnz .cps
+    jmp short .cp
+.cpd:
+    mov si, b2_dd_t2            ; the last hooked call
+    call .str
+    mov al, [es:0x04F3]
+    call .hex
+    mov si, b2_dd_t3
+    call .str
+    mov al, [es:0x04F4]
+    call .hex
+    mov si, b2_dd_t4
+    call .str
+    mov ax, [es:0x04F8]
+    call .hex4
+    mov al, ':'
+    call .ch
+    mov ax, [es:0x04F6]
+    call .hex4
+    mov si, b2_dd_in            ; 1 = still inside it, 2 = it came back
+    cmp byte [es:0x04F5], 1
+    je .st
+    mov si, b2_dd_ret
+.st:
+    call .str
+    mov si, b2_dd_t5            ; where the timer last found the CPU
+    call .str
+    mov ax, [es:0x04FC]
+    call .hex4
+    mov al, ':'
+    call .ch
+    mov ax, [es:0x04FA]
+    call .hex4
+    mov si, b2_dd_t6
+    call .str
+    mov al, [es:0x04FE]
+    call .hex
+    mov si, b2_dd_t7
+    call .str
+    mov dx, [es:0x046C]         ; 60 s = 1092 ticks, or a key
+.wait:
+    mov ah, 0x01
+    int 0x16
+    jnz .key
+    mov ax, [es:0x046C]
+    sub ax, dx
+    cmp ax, 1092
+    jb .wait
+    jmp short .out
+.key:
+    xor ah, ah
+    int 0x16
+.out:
+    popf
+    pop es
+    ret
+.hex4:
+    push ax
+    mov al, ah
+    call .hex
+    pop ax
+.hex:
+    push ax
+    mov cl, 4
+    shr al, cl
+    call .nib
+    pop ax
+    and al, 0x0F
+.nib:
+    add al, 0x90
+    daa
+    adc al, 0x40
+    daa
+.ch:
+    mov ah, 0x0E
+    mov bx, 7
+    int 0x10
+    ret
+.str:
+    lodsb
+    or al, al
+    jz .sr
+    call .ch
+    jmp short .str
+.sr:
+    ret
+
+b2_dd_t0: db 13, 10, 'os8088 DOSDIAG: the last DOS session did not finish cleanly', 13, 10
+          db 'or the machine was restarted. PHOTOGRAPH THIS SCREEN.', 13, 10, 13, 10
+          db 'box ', 0
+b2_dd_t1: db 13, 10, 13, 10, 'last checkpoint ', 0
+b2_dd_t2: db 13, 10, 'last DOS/BIOS call INT ', 0
+b2_dd_t3: db ' AH=', 0
+b2_dd_t4: db ' from ', 0
+b2_dd_in: db 13, 10, '  - it NEVER RETURNED: the machine stopped inside that call', 0
+b2_dd_ret: db 13, 10, '  - it returned', 0
+b2_dd_t5: db 13, 10, 'timer last saw the CPU at ', 0
+b2_dd_t6: db 13, 10, 'FRZPROBE step ', 0
+b2_dd_t7: db 13, 10, 13, 10, 'Press a key to start os8088 (it starts by itself in 60 s).', 13, 10, 0
+b2_dd_cp: db 0x10, 0x16, 'shutting the OS down for DOS', 0
+          db 0x17, 0x1A, 'full-screen bracket', 0
+          db 0x1F, 0x2F, 'unloading drivers (2r = driver row r)', 0
+          db 0x30, 0x40, 'DOS.O88 starting the program', 0
+          db 0x41, 0x41, 'the DOS program was RUNNING', 0
+          db 0x42, 0x47, 'DOS.O88: the program had ended', 0
+          db 0x60, 0x6C, 'kern_dos starting the program', 0
+          db 0x6D, 0x6D, 'the DOS program was RUNNING (Shut down mode)', 0
+          db 0x6E, 0x6F, 'kern_dos: the program had ended', 0
+          db 0x90, 0x9F, 'reloading drivers (9r = driver row r)', 0
+          dw 0
+%endif
 
 b2_msg_err:  db 'Disk error', 0
 b2_drive:    db 0
