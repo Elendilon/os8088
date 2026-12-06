@@ -2314,7 +2314,7 @@ every use there: every Sticky Apps press, every Control Panel open.
   pool at all) - `MODR_SEG` the DATA half of its `mem_tab` record's pair.
   In REAL MODE (the switch refused) an image is FREED at its drop as
   before: kept, it would cross the switch as a real-mode segment that
-  `mod_hiboot` and `mega_mpall` would each have to know is a cache.
+  `mega_modhi` and `mega_mpall` would each have to know is a cache.
 - **Below 1MB it is every other kernel's arm, not a third one.** The
   reason first given for freeing it - that keeping it "would mean keeping
   an LDT pair (the code alias and the data selector) over a conventional
@@ -2894,7 +2894,7 @@ the HMA image and `mod_cfix` have nothing to do for it and no shim was added.
 section the ROM can reach and fails the build - and files the row as one
 with no image (`dw 0, 0` in `rt_img` and `rt_mods`). On kern_mega the slots
 are armed in real mode, `mega_mods_fix` converts them at the switch and
-`mod_hiboot` moves the image above 1MB (`MOD_KBM` is in `MOD_HIOK`) like every
+`mega_modhi` moves the image above 1MB (`MOD_KBM` is in `MOD_HIOK`) like every
 module the boot loaded; its code half is readable (access byte 9Ah,
 `mega_ldt_alloc2` and `mega_mods_fix` alike), so the table's reads through
 `cs:` hold there.
@@ -10475,7 +10475,7 @@ and `hb_ask` refuses a different adapter kind or memory size.
 **On kern_mega the copy leaves conventional memory at the switch**
 (docs/plans/KERN-MEGA-PLAN.md 14.120). `font_init` runs in real mode before
 `mega_enter`, so the claim is made exactly as above - and then
-`mem_hicaches_f`, which already moves the icon store, copies it into a 1KB
+`mega_hiboot`, which already moves the icon store, copies it into a 1KB
 pool block under a selector of its own (`mega_claimkf`, tag `MEM_K_FONT`,
 pinned in the pool and moved by its compactor like any block there), swaps
 `[font_seg]` with interrupts off and frees the low claim. Every use of the
@@ -17543,7 +17543,7 @@ claim until its first packet, a few seconds.
 |---|---|---|---|---|
 | `.text` / `.bss` / `.cold` | −364 / +12 / +6 | −364 / +12 / +6 | −364 / +12 / +6 | −364 / +12 / +6 (`.cold` above 1MB after the switch) |
 | static resident | **−346**; `KERN_SIZE` 96,768 → 96,256 | **−346**; no rung crossed (`KERN_SIZE` 96,768 either way; the image rung's spare 150 → 502) | **−346**; `KERN_SIZE` 58,880 → 58,368 | **−352 conventional**; `MEGA_RESIDENT` 62,976 → 62,464 |
-| a mouseless machine's claim | 512 (image 452): **+166** net for the session | the same | 512: **+166**, on the 128KB machine | 512 conventional from the adoption to `mega_enter`, then **0**: `mod_hiboot` moves it above 1MB (an `mx_tab` block); +160 if the pool refuses it |
+| a mouseless machine's claim | 512 (image 452): **+166** net for the session | the same | 512: **+166**, on the 128KB machine | 512 conventional from the adoption to `mega_enter`, then **0**: `mega_modhi` moves it above 1MB (an `mx_tab` block); +160 if the pool refuses it |
 | `.boot3` + `.boot3m` (lift) | 5,847 → 6,372 (416 → 448 paragraphs; the blob's floor stays 0x1A800, `HEAP_SEG` having fallen 32) | 5,949 → 6,484 (416 → 448; `HEAP_SEG` did not fall, so the blob's floor rose 0x1A800 → 0x1AA00: 512 bytes of the 128KB boot arena) | 1,803 → 2,388 (320 → 352; the page term keeps the blob at 0x10000) | 5,637 → 6,165 (448 → 480; the floor stays 0x23E00) |
 | KERNEL.SYS | 84,704 → 84,864, 166 sectors either way | 84,912 → 85,088, 166 → 167 sectors - emu.img's 1.44MB stage 2 has 16 to spare and reads it in the same 7 calls | 53,424 → 53,568, 105 sectors | 115,360 → 115,536, 226 sectors either way |
 
@@ -17870,7 +17870,7 @@ freeze one vector along):
 | Restart, `int 19h` (§20.10), hibernate step 7 (§87.4), `hbm_bye` | through `sched_unhook` → `mouse_unhook` |
 | the DOS handoff (§96.40.2 step 6) | `hbm_kd mouse_unhook`, before `kern_dos` loads - so `kdx_init` (§96.15.4) banks the ROM's own vector for its filter |
 | a resume from hibernation (§87.5) and DOS's live resume (§96.49) | nothing to do: the stub puts the IMAGE's IVT back, whose hooked vector and `kbm_old9` are that same machine's, exactly as before |
-| kern_mega entering protected mode (`mega_enter`) | a machine hooked at int 15h is turned into the int 09h shape before the switch: the ROM's int 15h back, `kbm_isr` into int 09h, the ROM's int 09h into `kbm_old9`, `[kbm_ivec]` = 24h. It has to be: `mega_idt_build` makes the IDT FROM the IVT, so an int 09h left the ROM's makes IRQ1 the EOI stub - a dead keyboard and an 8042 nobody reads, which stops the PS/2 mouse too (Bochs, `megakbtrip`, measured: the pointer never moved) - and a reflection runs the BIOS's int 09h on that IVT, whose 4Fh must not land in `kbm_i15`, whose `KDS` would load a protected-mode selector in real mode. In protected mode, with `[mega_on]` set, `kbm_isr` ALWAYS reads port 60h - the only read - and leaves the byte in `kbm_kbyte` for `mega_k09`, the ROM half it chains to, which reads that instead of the port |
+| kern_mega entering protected mode (`mega_enter`) | a machine hooked at int 15h is turned into the int 09h shape before the switch: the ROM's int 15h back, `kbm_isr` into int 09h, the ROM's int 09h into `kbm_old9`, `[kbm_ivec]` = 24h. It has to be: `mega_enterf` makes the IDT FROM the IVT, so an int 09h left the ROM's makes IRQ1 the EOI stub - a dead keyboard and an 8042 nobody reads, which stops the PS/2 mouse too (Bochs, `megakbtrip`, measured: the pointer never moved) - and a reflection runs the BIOS's int 09h on that IVT, whose 4Fh must not land in `kbm_i15`, whose `KDS` would load a protected-mode selector in real mode. In protected mode, with `[mega_on]` set, `kbm_isr` ALWAYS reads port 60h - the only read - and leaves the byte in `kbm_kbyte` for `mega_k09`, the ROM half it chains to, which reads that instead of the port |
 | kern_mega in protected mode: a REFLECTION (`mega_r15`, KERN-MEGA-PLAN 14.119) | a reflected BIOS call runs the ROM in real mode on the IVT, so an IRQ1 taken inside one is the ROM's own int 09h and neither `kbm_isr` nor `mega_k09` sees the byte. `mega_pmtail` therefore points IVT 15h at `mega_r15` (`.text`, real mode, `CS` = `KERNEL_SEG`) and keeps what was there in `mega_old15`: AH = 4Fh hands the ROM's AL to `kbd_track` when the map is armed, every other AH and the 4Fh itself chain on untouched, flags and registers the ROM's. Without it a key let go while a reflection runs - a full-screen bracket's own mode set, a CPU reset each way on a 286 - stays DOWN in the map for good (`tests/megaaltrdg.py`, 3 of 3 on the kernel before) |
 | kern_mega's DOS route and the streaming resume (`megados.inc`, `mega_ivtrom`) | IVT 08h, 09h AND 15h back to what the boot found before real-mode code that outlives the kernel runs - `kern_dos`'s filter banks the int 15h it finds, and the resume stub calls int 15h AH=87h - so `mega_r15`, a `KERNEL_SEG` offset, is never left there. The park restores the session's IVT, `mega_r15` with it, on the way home |
 | a stale vector | a restart that skipped `mouse_unhook` would bank `kbm_i15` as its own predecessor - and `mouse_init`'s own C0h question would jump to itself. `mouse_unhook` makes that unreachable, as §9.6.5 does for `int 09h`; there is no run-time guard |
@@ -27775,7 +27775,7 @@ goes back and the window draws. So `wm_su_bes` knows one shape: a step of 8
 in protected mode, `1000h` paragraphs in real mode.
 
 The same entry is the read-ahead store's door (`dsk_rah_wanthi`) and
-`mem_hicaches_f`'s, so `mega_hiclaim` - the kernel's one-selector pool claim,
+`mega_hiboot`'s, so `mega_hiclaimf` - the kernel's one-selector pool claim,
 a claimer of its own beside the huge one - is gone. That was the first step
 to one claim on kern_mega with conventional-only as its parameter; §50.6.14
 took the rest: every pool claim is `mega_claimf`, and every kernel claim the
@@ -48392,8 +48392,8 @@ the FAT's whole size read, which is why the copy engine's room test keeps its
 early stop (`[dsk_fcgoal]`, which is a dword here). The Disk window's status line
 (§22.7) keeps that count in **KB** on a FAT32 volume rather than bytes - a
 free 4GB is past a dword of bytes and not of KB under the 2TB ceiling - and
-prints it with a third unit, `G`, after K and M (`fm_szfig_kb`); every other
-volume's figure is the bytes it was.
+prints it with a third unit, `G`, after K and M (`fm_szfig_free`'s KB arm of
+`fm_szfig_k`); every other volume's figure is the bytes it was.
 
 #### 19.12.8 The API: `OSAPI_FILE_PLACE`, and the 0FFFFh rule
 
@@ -49810,7 +49810,7 @@ the interrupts page (`tools/os88intguide.py`) carries it with an anchor.
 window as IRQ0's vector — boot-only code, no resident byte — before anything
 can reach the door. A hibernation image carries the whole IVT (§87), so a
 resume brings it back with everything else. **kern_mega** builds its IDT from
-the IVT (`mega_idt_build`), so gate 81h is an interrupt gate to the kernel's
+the IVT (`mega_enterf`, a `mega_idt_gate` per vector), so gate 81h is an interrupt gate to the kernel's
 code selector and `os88_door` with no line of its own; the gate clears IF and
 the door puts it back, which is the real-mode contract exactly — a trap gate
 would save nothing, the restore running either way. The package's CS is a
@@ -53063,7 +53063,7 @@ nothing. The conventional keep goes back to the heap at once.
 
 **A keep OVER 4,095 paragraphs** (docs/plans/KERN-MEGA-PLAN.md 14.48,
 PIXELSTEIN 3D's 139KB) is ONE pool block too, owned `80h | slot`, the copy
-32KB a call (`ld_hisi`, `mega_imghuge`) - but its pair covers the PROGRAM'S
+32KB a call (`ld_hisi`, `mega_pkghif`) - but its pair covers the PROGRAM'S
 OWN image + bss alone (`[ld_need]`, I_SIZE), not 64KB of the keep. A part
 past it is named by `OSAPI_MEM_SUBSEG` (§50.3.6), a selector based at the
 part's first byte and as long as the part, which the program asks for at
@@ -55431,7 +55431,7 @@ through a run of selectors and its block decoder's protected-mode part
 through it in protected mode too**, for the vectors a protected-mode program
 issues itself: 21h, 2Fh, 31h and 34h-3Dh (docs/plans/WIN16-ANY-PLAN.md O7,
 answered yes 2026-11-01; WIN16's arm is the user, §124.31.2). In protected
-mode the IDT is the vector table, built from the IVT by `mega_idt_build`,
+mode the IDT is the vector table, built from the IVT by `mega_enterf`,
 and a package's IVT write - through segment 0, so a #GP that `mega_null0`
 completes - does not pass `mega_ivt_sync`, which rebuilds the IRQ rows only.
 So these gates read the IVT **at the int** rather than when it is written:
@@ -55439,7 +55439,7 @@ So these gates read the IVT **at the int** rather than when it is written:
 | gate | what it does |
 |---|---|
 | 21h, `mega_i21` | 21h is ALSO IRQ1's gate (`MEGA_PIC_BASE` = 20h). OCW3 reads the master 8259's in-service register: IRQ1 in service, or an interrupted CS in the GDT (`mega_kwd`'s re-delivery), is the keyboard, `kbm_isr`, as before. Otherwise the int came from an LDT code selector, and IVT 21h is entered when it names a package's code selector (`mega_swok`: an LDT selector below A000h, present, executable); anything else there is the keyboard too, which is what every int 21h met before |
-| 2Fh, 31h, 34h-3Dh, `mega_swv` | a stub each, `call mega_swc` and its vector byte. `mega_swc` enters IVT's cell when `mega_swok` says it is a package's code, and otherwise the gate `mega_idt_gate` builds for that cell - the one `mega_idt_build` would have made |
+| 2Fh, 31h, 34h-3Dh, `mega_swv` | a stub each, `call mega_swc` and its vector byte. `mega_swc` enters IVT's cell when `mega_swok` says it is a package's code, and otherwise the gate `mega_idt_gate` builds for that cell - the one `mega_enterf` would have made |
 
 `mega_ivt_sync` writes these thirteen gates each time it runs, so a gate the
 IVT-to-IDT rebuild would have changed stays the reader. The handler is
@@ -64259,7 +64259,7 @@ package hands over is copied in whole and two bytes of it fixed up.
   the cell count of the smallest screens (§26.9.1).
 - **On kern_mega it lives ABOVE 1MB** (docs/plans/KERN-MEGA-PLAN.md 14.121):
   the boot overlay reads SYSTEM.CFG into it in real mode, before the switch,
-  and `mem_hicaches_f` then moves it into a pool block of its size and frees
+  and `mega_hiboot` then moves it into a pool block of its size and frees
   the low claim; `MEM_K_SC` is a kernel tag (§50.6.14), so a table made after
   the switch is claimed there, and `mem_regrow` resizes it in the pool
   (`mega_kregrowf`, the selector kept). Every use is a segment load.
@@ -77927,7 +77927,7 @@ of `sb.inc` as they ship; `tests/unit/t_sndonce.py` holds the layout.
 
 **On kern_mega the line is hooked in REAL MODE**, at the boot's attach and
 before `mega_enter`, so the vector holds the image's PARAGRAPH - and when
-`drv_hiboot_f` then moves an `OS88_DRV_HIGHOK` image above 1MB,
+`mega_hiboot` then moves an `OS88_DRV_HIGHOK` image above 1MB,
 `mem_region_reloc` is asked about the image's SELECTOR and never matched it:
 the IRQ stayed on the freed claim and the first block IRQ of a protected-mode
 stream ran whatever had been claimed there (a `kern_mega FAULT`,
@@ -106347,6 +106347,16 @@ kernel answers the sum (0x04D1, appended - additive, no `PKG_FMT`; 0x04BD until 
   instead of a new one, so a program spends one LDT entry (two for code) per
   distinct window it asks for - and asking for the CODE pair first makes its
   data half the answer to the same window's data ask.
+- **It never answers a WINDOW or a HANDLE** (kern_mega size pass 3,
+  `subseg`): an existing descriptor that is a `mega_wtab` row (`SEG_WIN`,
+  `SEG_WINL`, `SEG_AT`, bound or not) or a `SEG_HND` handle is passed by even
+  at exactly that base, type and limit, and a fresh descriptor is made
+  instead - the rule `OSAPI_SEG`'s `SEG_SUB` has kept since KERN-MEGA-PLAN
+  14.128 (§50.6.11), and one match (`mega_dfind`) now serves both. Before it
+  this cell could hand a program another program's window or handle: freed
+  by that owner's `SEG_FREE` or end, re-aimed by its `SEG_AIM`, and not
+  rebased with the region by a compaction. The registers are as above; only
+  which descriptor DX names in that one case changed.
 - A selector as long as its PART, and no longer, is what lets the compactor
   move a block over 64KB a part at a time (14.48): a descriptor is moved
   with one piece, so one that runs into the next part ties the two pieces
@@ -106359,11 +106369,11 @@ kernel answers the sum (0x04D1, appended - additive, no `PKG_FMT`; 0x04BD until 
 - **A region in CONVENTIONAL memory is answered too** since
   docs/plans/completed/KERN-MEGA-MEMORY-PLAN.md MC7.4: in protected mode every claim
   is named by its pair's DATA selector (§50.6.12), so the sum is as wrong
-  below 1MB as above it. The block is the region's claim (`mega_rgnconv`
+  below 1MB as above it. The block is the region's claim (`mega_subsegf`
   finds it by its selector).
 
 The selectors live and die with the region: `mega_pkghifree` frees every LDT
-descriptor whose base is inside the block (`mega_rgnsubfree`) besides the
+descriptor whose base is inside the block (its own walk) besides the
 pair itself, and `mx_cpmove` already rebases every descriptor inside a block
 it moves, so a compaction moves them too. A conventional region's go with
 its claim (`mega_mpfreef`, data and code alike) and move with it
@@ -107687,9 +107697,9 @@ with caches standing that kern_big would have dropped, and the Task Manager
 billed them to System. Now the pool follows §50.6.4 exactly:
 
 - **The tag is kept.** `mega_claimkf`, the kernel's spelling of the pool's
-  one claim (§50.6.14; `mega_hugekf` in §11.96.19, `mega_hiclaim` before
+  one claim (§50.6.14; `mega_hugekf` in §11.96.19, `mega_hiclaimf` before
   that), takes the claim's tag in BX (every caller passes
-  one: `mem_claim_x`'s kern_mega arm, `mem_hicaches_f`'s icon store,
+  one: `mem_claim_x`'s kern_mega arm, `mega_hiboot`'s icon store,
   `dsk_rah_wanthi`'s read-ahead store as `MEM_P_DIRW`). A purgeable tag
   marks the `mx_tab` entry `MX_FPURGE` with the tag in `MX_AUX`, a word added
   to the record (`MX_BLKSZ` 8 -> 10: +192 bytes of `.lowbss`). The block's
@@ -107720,8 +107730,8 @@ the Task Manager +36 bytes of image.
 14.121). The boot mounts its volumes and reads SYSTEM.CFG in REAL mode, so
 the read-ahead store (`MEM_P_DIRW`, 32KB), each volume's FAT window
 (`MEM_P_FATW`+n) and the shortcuts' table (`MEM_K_SC`, §26.8.1) are
-conventional claims when `mega_enter` runs. `mem_hicaches_f`, after
-`mem_xlatf`, MOVES each into a pool block of its size - contents and all, the
+conventional claims when `mega_enter` runs. `mega_hiboot`, after
+`mega_xlat`, MOVES each into a pool block of its size - contents and all, the
 naming word swapped with interrupts off, `[dsk_fatseg]` with it when the
 window is the live one - and frees the low claim; the store above 1MB then
 takes its 5KB page-safe landing (`MEM_P_RAHB`), which is an `int 13h`
@@ -107780,6 +107790,24 @@ it, refused otherwise (§87.9).
 
 Cost: kern_mega `.text` +32, `.cold` +117, `.mega` +110; kern_big and
 kern_small byte-identical; the Task Manager +48 bytes of image.
+
+**`.mega`'s INIT TAIL lies under the park's scratch** (kern_mega size pass
+3). `kernel/megainit.inc` is `.mega`'s last bytes: the switch's
+protected-mode half (`mega_pmtail` and what only it calls, the
+string-instruction calibration `mega_strcal` among them) and the switch's
+toasts - code that runs once and is never reached after `mega_pmtail`
+returns. `MEGA_SIZE` is what persists (`mega_itail - $$`) and `MEGA_ALL` the
+whole section the copy up moves. `MEGA_SCR_OFF` rounds `MEGA_SIZE` up to a
+paragraph, so the scratch - written only by the DOS park, the hibernate and
+the FSX bracket, every one of them after boot - begins on top of the tail,
+and `MEGA_CODE_KB` and the conventional rung `MEGA_PARA` count `MEGA_SIZE`
+plus `MPS_SIZE`, with no tail. An assembly check holds the tail inside the
+scratch (`MEGA_ALL` <= `MEGA_SCR_OFF` + `MPS_SIZE`); the park's sum covers
+`MEGA_SIZE` alone. On a machine that refuses the switch the rung is freed to
+the heap as before and nothing in the tail has run. `mega_strcal` takes its
+two calibration faults by swapping the IDT's gate 0Dh for the length of its
+probes, rather than through a test on every `mega_gpw`, so a `MEGATRAP=1`
+kernel no longer logs those two expected faults.
 
 #### 50.6.10 kern_mega: nothing in the pool is pinned, and every claim comes from the top (KERN-MEGA-MEMORY-PLAN MC3)
 
@@ -108124,7 +108152,7 @@ was - by a selector - and not by its segment:
   the pair, a SUB, a `OSAPI_MEM_SUBSEG` twin. No relocation proc is called:
   every holder holds a selector, which did not change. A free takes every
   descriptor based in the block with the pair (`mega_mpfreef`).
-- **The switch translates** (`mem_xlatf`, straight after `mega_enter`): every
+- **The switch translates** (`mega_xlat`, the switch's last step): every
   claim real mode made runs the relocation protocol once, BX = its segment
   and DX = its selector, so each holder - `mem_region_reloc`'s rows, the
   IRQ vectors and the IDT through them, and the holder's own proc where one
@@ -108512,9 +108540,9 @@ and DX = the selector; CF = 1 nothing taken. Every other register is kept.
 
 | DL | the shape | DX | who asks |
 |---|---|---|---|
-| 0 | one selector over the block, up to 64KB; past 64KB a run, `MX_FHUGE` - for a named owner only (an ES owner's plain claim is 64KB at most) | the selector, or the run's first | `OSAPI_MEM_P` (0, ES), `mem_hiclaims` (a driver), every kernel claim (`MX_KOWN`) |
+| 0 | one selector over the block, up to 64KB; past 64KB a run, `MX_FHUGE` - for a named owner only (an ES owner's plain claim is 64KB at most) | the selector, or the run's first | `OSAPI_MEM_P` (0, ES), `mega_hiclaims` (a driver), every kernel claim (`MX_KOWN`) |
 | `MCL_RUN` (1) | a run of 64KB windows at BX's step, `MX_FHUGE` at any size (`MX_FH32`, `MX_FH16` for the 32KB and 16KB steps, BX = 0 back when one was asked) | the run's first | `OSAPI_MEM_HUGE` |
-| `MCL_CODE` (2) | a code/data PAIR over the block's first CX + 1 bytes; `MX_SEL` stays 0, the pair being its holder's to free | the DATA half (the code half is DX - 8) | a module (`mega_modhif`), a program's region or a driver's image (`mega_imghif`, `mega_imghuge`) |
+| `MCL_CODE` (2) | a code/data PAIR over the block's first CX + 1 bytes; `MX_SEL` stays 0, the pair being its holder's to free | the DATA half (the code half is DX - 8) | a module (`mega_modhif`), a program's region or a driver's image (`mega_imghif`, and `mega_pkghif`'s keep over 64KB, through their shared `mega_imgpair`) |
 | `MCL_DMA` (4) | as 0, with a head of CX KB (1..64) inside one 64KB page, born pinned (`MX_FDMA`) | the selector | `OSAPI_MEM_P`'s `MEMP_DMAPOOL` - a program's, never a driver's |
 
 The ES owner's rules are the ones `mega_claimhf` and `mega_hugef` had, so no
@@ -108556,7 +108584,7 @@ that must stay below 1MB, each saying why at its site:
 On kern_big, kern_small and kern_mega in real mode the three new doors ARE
 the old ones (`equ`), so no other kernel changes a byte.
 
-**Freeing a pair, and a double free removed.** `mega_hifree` frees the
+**Freeing a pair, and a double free removed.** `mega_hifreef` frees the
 block (`mx_free`, whose `mx_unsel` gives back `MX_SEL`'s selectors) and then
 BOTH halves of a pair - `MX_SEL` is 0 for one. It used to free the selector
 it was handed a second time after `mx_unsel` had freed it, which since
@@ -108574,6 +108602,26 @@ are parity: a `nop` where `mem_hitag` stood, and `osapi_mem_p`'s `cwd` for an
 shift even on a 286's 16-bit bus; and `dws_commit`'s `jz .none` is `short`
 by name, its target an `equ` exactly 126 bytes on that NASM's passes once
 settled long with nothing between having moved.
+
+**Merged with kern_mega size pass 3** (docs/plans/completed/msp3/elmerge.md),
+which had rewritten the same routines, so the body above lives in that
+pass's code rather than beside it. `mega_claimf` takes the pass's forms
+(`push word MEGA_SEL_LDTD`, `[bp+n]` without an `ss:`); `mega_hugebf` keeps
+the pass's shared `.noc` and ends at `mega_claimf.o6`. The pass had folded
+`mega_imghuge` into `mega_pkghif` (a keep over 64KB, through `mega_imghif`'s
+frame), so the two image doors now share ONE helper, `mega_imgpair`, that
+asks `mega_claimf`'s `MCL_CODE`; `mega_modhif` asks it itself. The init
+tail's moves (`mega_hiboot`'s `.one` and `mega_hiclaims`, `megainit.inc`)
+ask `mega_claimkf` and `mega_claimf`, as `mem_hicaches_f` and `mem_hiclaims`
+did on the other side, and the tail still fits the park's scratch exactly.
+`mem_hipool` stays as the one question `mem_free_x` and `mem_regrow` ask,
+now "a pool selector under a kernel TAG". `mega_hifreef` (the pass made the
+door the body) carries the double-free fix. The parity bytes above were that
+tree's: in this one the `nop`s and `mov bx, 0` are gone, and the hot
+`.cold` routines (`dsk_xfer`, `dsk_runcap`, `dsk_next_clus_x`) sit at an
+even shift against the pass's tip by `COLDCALL` at the two `.cold` calls of
+`mega_claimkf` and a shorter KB in `dsk_rah_wanthi` (sectors halved, not
+bytes shifted) - bytes saved rather than a pad spent.
 
 **The rows.** `megakclaim` (Bochs, 16MB) stops the guest at
 `asc_use_x.claimed` - the association cache's claim, made at B:'s mount by
@@ -171161,15 +171209,15 @@ kern_big does.
 that the section can be APPENDED after it (§18.4.4). The section is a
 512-byte head — `'HIBX'`, the run count, the section's bytes, and each run's
 linear base and length — and then the runs: **run 0** is the GDT, the LDT,
-the IDT and the tables' tail past it (`mega_ustab`, `mega_wtab`, `mem_sel` and
-`mx_tab`, kern_mega
-size pass 2) as one range (`[mega_tbllin]`, `[mega_ldtend]` +
+the IDT and the tables' tail past it (`mx_tab`, `mega_ustab`, `mega_wtab` and
+`mem_sel`, kern_mega size pass 2; `mx_tab` first since kern_mega size pass 3,
+so a walk of it can run down to offset 0) as one range (`[mega_tbllin]`, `[mega_ldtend]` +
 `MEGA_TBL_TAIL` long since §50.6.9,
 which a restore requires exactly - an image from before it, or from a machine
 whose RAM puts the tables elsewhere, is refused; `.cold`'s copy is not in it, being a
 code selector whose bytes are `KERNEL.SYS`'s), and every `mx_tab` block in
 use is in one more (a run per contiguous span, below) - the keyboard mouse's adopted pointer half (§2.8.8) among
-them on a mouseless machine, `mod_hiboot` having moved it above 1MB at the
+them on a mouseless machine, `mega_modhi` having moved it above 1MB at the
 switch. They go down through a 32KB conventional bounce claimed
 AFTER the picture, so the image does not hold it, and Fletcher's sums are
 taken over every chunk as it is appended.
@@ -195040,6 +195088,30 @@ by six bytes, not eight, which kern_dos's 33 KB rung still holds. A volume
 whose clusters are larger than the window is still not handled (a FAT16
 volume of 1 GB or more, from a program launched off a floppy).
 
+#### 96.11.12 Fifteen file handles, because that is what `FILES=20` gives
+
+`DOS_NFH` is **15**: handles 5 to 19, the five devices and fifteen files,
+which fills the PSP's 20-byte JFT exactly and is what a real DOS gives a
+program under the `FILES=20` nearly every installer of the period wrote into
+`CONFIG.SYS`. It was 8, which is a DOS 3.30 with no `CONFIG.SYS` at all.
+
+WordPerfect 5.1 is the program that measured it. It counts its handles the
+way Microsoft Works does (§96.11.7), opening `CON` at one call site until
+DOS refuses — but it counts DOWN from twelve (`CX=000C` on the first open,
+`+4C13:048F`), and with eight it was refused at the ninth, printed `Not enough
+file handles` and exited. IBM DOS 3.30 with no `CONFIG.SYS` refuses it
+the same way, at the same `:048F`: handles 5 to 9, error 4 on the next, and
+*"Insufficient file handles to run WordPerfect. Increase FILES= in
+CONFIG.SYS"*. Twelve is WordPerfect's floor, not a number DOS owes; fifteen is the period's ceiling, and the JFT would not hold a
+sixteenth without moving it out of the PSP (`AH=67h`).
+
+The price is DOS's bss: 7 records of `FH_SIZEOF` (43) bytes, **301 bytes**,
+taken out of the arena a program is given. Nothing in the kernel moves.
+WIN16's `SetHandleCount` (§124.25.15) answers the table's size, so it
+answers 20 now rather than 13. `DOS_NFH` is not visible from WIN16's
+assembly unit, so `W16_NHANDLE` restates it, with a comment saying it must
+follow.
+
 ### 96.12 Vectors, drives, the DTA and the directory
 
 The calls that are not I/O and not memory, and that a program makes without
@@ -200314,7 +200386,12 @@ the contract is:
   says *"The machine was restarted while it ran."* and gives its prompt. The
   stub's sum is the judge: a park the reset or
   the ROM damaged is refused in the stub's sentence and restarts into an
-  ordinary boot. A ROM whose warm boot clears extended memory leaves no
+  ordinary boot. After a reset the header's own KB and base are all there is
+  to pass, so a park's wake also compares its cells with the second copy
+  `mega_dosparkf` banks inside the sum (`MPS_PCHK`, the bank's first six
+  bytes at `MPK_SAVE`): a header shrunk in both places is refused the same
+  way, where it used to be restored short and fault (kern_mega size pass 3:
+  the compare was there, and no wake reached it). A ROM whose warm boot clears extended memory leaves no
   anchor, and boots as before.
 
 #### 96.40.9.1 An EXEPACK program is unpacked by the loader
@@ -252019,7 +252096,7 @@ part's gate), GetUpdateRgn in the system-library part (9). The library part
 | function | contract on Windows 3.1 | WIN16 |
 |---|---|---|
 | `GetCurrentPDB` (KERNEL.37) | the current task's PSP segment | **exact**: InitTask's own ES, the selector on the kern_mega arm |
-| `SetHandleCount` (KERNEL.199) | the size of the task's handle table after the call: the ask, but never below the 20 a PSP starts with, nor above 255 | **the table's size, whatever is asked**: 13, the five devices and the `DOS_NFH` = 8 files of the one table WIN16's DOS holds (`apps/dos/dos.asm`). So an ask of 13 or less is met as Windows meets one under 20, with more than was asked, and a larger ask is told 13. VBRUN300's own Windows 3.0 path, which it takes below version 3.10, reads the PSP's table size the same way |
+| `SetHandleCount` (KERNEL.199) | the size of the task's handle table after the call: the ask, but never below the 20 a PSP starts with, nor above 255 | **the table's size, whatever is asked**: 20, the five devices and the `DOS_NFH` = 15 files of the one table WIN16's DOS holds (`apps/dos/dos.asm`, §96.11.12). So an ask of 20 or less is met as Windows meets one under 20, with more than was asked, and a larger ask is told 20. VBRUN300's own Windows 3.0 path, which it takes below version 3.10, reads the PSP's table size the same way |
 | `FreeModule` (KERNEL.46) | lowers a module's count, frees it at 0; TRUE, FALSE for a handle that is no module | **FreeLibrary's** handler on the same row shape: a library's count lowered, its WEP called and blocks freed at 0, and TRUE (`FreeLibrary`, which shares it, is void). A module that is not a library (the program, WIN16's own) is left alone, and the answer is then not defined. VBRUN300's one call ignores the answer |
 | `GetCodeHandle` (KERNEL.93) | the handle of the code segment holding a function, reloading it if discarded | **approximate**: GlobalHandle's answer for the pointer's segment when that is a block of the global heap (a library's loaded code, a module block), else the segment itself, which is what a fixed segment's handle is in real-mode Windows. A discarded segment is not loaded by this call; its thunk is (§124.26.2), and the pointer a program has is a thunk's. VBRUN300 copies its own segment 1 with it: `GetCodeHandle`, `GlobalSize`, `GlobalLock`. A library's discardable segment is a block of its own (§124.26.11), so all three answer that segment; a segment in a program's own claim answers itself, and `GlobalSize` of that is 0 |
 | `GetClassWord`, `GetClassLong` (USER.129, .131) | a class field by `GCW_`/`GCL_` index | **exact** for `GCW_STYLE`, `GCL_WNDPROC`, `GCW_CBWNDEXTRA`, `GCW_HICON`, `GCW_HBRBACKGROUND`, `GCL_MENUNAME` and `GCW_ATOM` (the atom `GetClassInfo` takes); `GCW_HMODULE` is the current program's (a class record keeps no module, so a class a library registered answers the program too); `GCW_CBCLSEXTRA` and the class extra words are 0 (RegisterClass keeps none, as `GetClassInfo` says), `GCW_HCURSOR` is 0, and a WIN16 control class or a bad window answers 0. One handler: a word's DX is 0. VBRUN300 asks `GCW_CBWNDEXTRA` (and reads its own words at the end of a window's extra bytes) and `GCL_WNDPROC` (is this window one of its own classes?) |
@@ -256436,7 +256513,7 @@ ring is drained from inside the socket verbs, `ETH_BUDGET` frames a call.
   is the head (`osapi_mem_p`): every claim there is conventional already, and `SEG_WIN`
   answers the paragraph itself. **A boot attach claims in real mode** (SYSTEM.CFG's
   drivers load before `mega_enter`), so the claim's name is a paragraph that
-  `mem_xlatf` cannot re-point - a pinned record gets the kernel's half only
+  `mega_xlat` cannot re-point - a pinned record gets the kernel's half only
   (KERN-MEGA-MEMORY-PLAN MC7.4) - and loading it in protected mode is a #GP.
   The ring is therefore reached through `rt_es`: `OSAPI_SEG` `SEG_WIN` over
   its physical paragraph, `EMS.DRV`'s `em_fsel` shape, which a real-mode
@@ -263656,34 +263733,25 @@ image (§2.8.3) is its file's own. `CPW_WSZ` is its first byte, ES-relative,
 and every offset the format holds is from there. Little-endian:
 
 ```
-+0   db 'CW'          magic
-+2   db 3             version (3: no masks, a key colour an icon)
-+3   db n16           16x16 icons (slots)
-+4   db n32           32x32 icons
-+5   db ncat          catalog entries (§135.7)
-+6   dw off16         offset of the 16x16 block
-+8   dw off32         offset of the 32x32 block
-+10  dw offcat        offset of the catalog
-+12  dw size          the file's length
-+14  dw offstr        offset of the description string block (§135.7)
-+16  db keys[n16+n32] each icon's KEY, the 16x16 slots' then the 32x32s'
++0   db keys[n16+n32] each icon's KEY, the 16x16 slots' then the 32x32s'
 16x16 icon, 128 bytes: 4bpp (stride 8, high nibble leftmost, §5.4),
          every nibble the pixel XOR the icon's key; no mask
 32x32 icon, 512 bytes: the same, stride 16
 ```
 
-**Exact layout.** The header is 16 bytes (`CWD_HDR`); then, back to back, the
-39 keys at `CWD_OFFKEY` (= 16), the 14 32×32 icons at `off32` (= 55; 7,168
-bytes), the 25 16×16 slots at `off16` (= 7,223; 3,200 bytes) - the large
-block first, because the module's file packs 107 bytes smaller that way than
-small-first (size pass) - the catalog at `offcat` (= 10,423; `ncat` × 44
-bytes)
-and the description strings at `offstr` (NUL-terminated, in catalog order, line
-1 before line 2). Every offset in the file is from the file's start, and the
-block offsets are fixed by the counts: `kernel/cpwfmt.inc` carries them
-as `CWD_OFFKEY`, `CWD_OFF16`, `CWD_OFF32` and `CWD_OFFCAT`, the module reads
-the blocks at those constants (never through the header, which has no key
-field), and `cpwdat.py` refuses a file whose header disagrees.
+**Exact layout.** There is no header (kern_mega size pass 3: the module
+read every block at a constant and the header only at `ncat`, so its 16
+bytes bought nothing). Back to back: the 39 keys at `CWD_OFFKEY` (= 0), the
+14 32×32 icons at `CWD_OFF32` (= 39; 7,168 bytes), the 25 16×16 slots at
+`CWD_OFF16` (= 7,207; 3,200 bytes) - the large block first, because the
+module's file packs 107 bytes smaller that way than small-first (size pass)
+- the catalog at `CWD_OFFCAT` (= 10,407; 16 bytes a record and a 0 byte
+after the last, §135.7) and the strings after it (NUL-terminated, in catalog
+order, each record's long name, line 1 and line 2). Every offset in the file
+is from the file's start, and the block offsets are fixed by the counts:
+`kernel/cpwfmt.inc` carries them and the module reads the blocks at those
+constants; `cpwdat.py` refuses to write a file whose blocks do not fall
+there.
 
 **No masks: a key colour an icon (the CPWIDE size pass, version 3).** An icon's
 KEY is the lowest colour none of its opaque pixels uses - every icon leaves at
@@ -263728,7 +263796,7 @@ transparent pixel and anything else is a build error (`tools/cpwdat.py` names th
 16, icons 12,800, catalog 832, strings 994 - 5,290 bytes packed (LZ4) when it
 was a file of its own. **Driver size pass 2: 13,422 bytes** - icons 11,840
 (the six duplicate 16×16 cells stored once, -960), catalog 572 (the records'
-20 reserved bytes gone, -260). Each new driver adds 44 bytes and its
+20 reserved bytes gone, -260). Each new driver adds a catalog record (44 bytes then, 16 since kern_mega size pass 3) and its
 description strings; the image's bound is `MOD_MAX_KB` (`kernel/mod.inc`), which
 `kernel.asm` checks at assembly.
 **With the joystick (§137, 2026-11-30, 15 catalog entries with §138's Zip
@@ -263742,6 +263810,10 @@ from 32,178 bytes to 29,144 and its file from 19,622 to 19,037 (measured one
 at a time: the masks -246, the large block first -107, the three marks about
 230); the key choice is the lowest free colour,
 which a greedy search for the best-packing key per icon beat by 14 bytes.
+**kern_mega size pass 3 (2026-12-05): 11,979 bytes** - keys 39, icons
+10,368, catalog 241 (15 records of 16 bytes and the 0 after them), strings
+1,331 (the long names moved in beside the lines): the header and the
+catalog's 26-byte name fields gone, -232.
 
 **One file, one read (the owner, driver size pass 2).** *"We have a policy
 against required sidecars, so if that is true then as part of this work
@@ -263804,8 +263876,9 @@ to them.
 `drv_tab` (§51) knows a driver's file, title, class and memory figure and
 nothing a user would call a description. A library that grows by dozens
 cannot put that in resident tables, so it lives in `drivers/catalog.toml`,
-one table per driver FILE, compiled into `CPWIDE.DAT`'s catalog: 44-byte
-fixed records -
+one table per driver FILE, compiled into `CPWIDE.DAT`'s catalog: 16-byte
+fixed records from `CWD_OFFCAT`, and a 0 byte where the next one's file
+would start -
 
 ```
 +0   db file[12]      8.3 name, NUL-padded - the key, matched against
@@ -263813,13 +263886,15 @@ fixed records -
 +12  db cat           CWC_*: 0 unknown, 1 display, 2 sound, 3 storage,
                       4 network, 5 input, 6 memory, 7 system
 +13  db icon          16x16 slot (a CWI16_*)
-+14  db long[26]      long name, NUL-terminated (<= 25 chars)
-+40  dw d1            offset (from the file's start) of description line 1
-+42  dw d2            ...of line 2, or 0
++14  dw text          offset (from the file's start) of its strings
 ```
 
-and the description lines themselves - NUL-terminated, at most 46
-characters each - in the string block at `offstr`. The constants are
+and the strings themselves after the catalog, three a record and each
+NUL-terminated: the long name (at most 25 characters), description line 1
+and line 2 (at most 46 each; an empty line 2 is none). The records stay
+fixed so `cpw_cat` steps over a mismatch with one add (it runs once a
+`drv_tab` row on every table build); the strings are read only for the row
+being drawn, by skipping NULs. The constants are
 `kernel/cpwfmt.inc`, which the module assembles with and `tools/cpwdat.py`
 checks against. A `drv_tab` row with
 no catalog entry is shown with the Unknown icon, its `drv_tab` title and no
@@ -264636,9 +264711,9 @@ WIN95.DRV's `thv` shape (§76.14.2) without the table: a module's slot block
 is ALREADY a far-pointer table that `mod_check` arms, `mod_disarm` points at
 `mod_gone` (which answers CF = 1 and draws nothing - exactly "no wallpaper")
 and kern_mega converts on every path (`mega_mods_fix` at the switch,
-`mod_hi` for a load in protected mode, `mod_hiboot` for a module the boot
+`mod_hi` for a load in protected mode, `mega_modhi` for a module the boot
 loaded) - so `thv`'s separate conversion in `mega_mods_fix` /
-`mega_modvfixf` is not needed and `mega.inc` is not touched. `WALL.DRV`
+`mega_modhi` is not needed and `mega.inc` is not touched. `WALL.DRV`
 writes nothing of its own segment into the kernel.
 
 The module adds the display's origin back - `[vid_ox]` / `[vid_oy]`, which

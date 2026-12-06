@@ -688,11 +688,10 @@ cpl_info:
     je .none
     mov si, CPL_E + 14          ; BRICKS.WAL - 64 x 64, 16 colours,
 .f:
-    mov al, [es:si]
+    es lodsb
     or al, al
     jz .fd
     stosb
-    inc si
     jmp short .f
 .fd:
     mov si, cpl_s_d1
@@ -922,9 +921,8 @@ cpl_apply:
     mov di, cp_sbuf
     mov si, CPL_E + 14
 .c:
-    mov al, [es:si]
+    es lodsb
     mov [di], al
-    inc si
     inc di
     or al, al
     jnz .c
@@ -973,14 +971,15 @@ cpl_claim:
     mov es, [cs:cpw_dseg]
     jc .no
     mov [es:CPW_W_WSEG], dx
-    ret
+.r:                             ; (cpl_load's no-claim return, a short jump
+    ret                         ; away - kern_mega size pass 3, -3)
 .no:
     mov byte [es:CPL_ERR], CPLE_MEM
     ret
 
 cpl_load:
     cmp word [es:CPW_W_WSEG], 0
-    je .r
+    je cpl_claim.r
     mov si, cpl_s_dir
     call cpl_sysd
     jc .nodir
@@ -1005,10 +1004,9 @@ cpl_load:
     jnz .next
     mov si, di
 .dot:
-    mov al, [es:si]
+    es lodsb
     or al, al
     jz .next
-    inc si
     cmp al, '.'
     jne .dot
     cmp word [es:si], 'WA'      ; ...WAL
@@ -1026,9 +1024,8 @@ cpl_load:
     mov si, di
     mov bx, cp_sbuf             ; its name, staged for the read
 .sn:
-    mov al, [es:si]
+    es lodsb
     mov [bx], al
-    inc si
     inc bx
     or al, al
     jnz .sn
@@ -1042,17 +1039,18 @@ cpl_load:
     mov si, cp_sbuf
     CPWC dskw_read_x            ; AX = the bytes
     pop cx                      ; ...which must be what the directory said
-    jc .next
-    cmp ax, cx
-    jne .next
+    jc .tonext                  ; (.tonext: the loop's own jump back, a
+    cmp ax, cx                  ; short hop where .next is a near one -
+    jne .tonext                 ; kern_mega size pass 3, -9)
     call cpl_chk                ; ES:BX = the file
-    jc .next
+    jc .tonext
     call cpl_take
     mov es, [cs:cpw_dseg]
     mov al, [es:CPL_N]          ; k = the card just made
     call cpl_match
     mov ah, 1
     call cpl_card
+.tonext:
     jmp .next
 .end:                           ; the walk's CF: the end, or a read that failed
     cmp al, FERR_NOENT
@@ -1080,13 +1078,12 @@ cpl_load:
 .back:
     CPWC drv_vol_back
     mov es, [cs:cpw_dseg]
-.r:
     ret
 
 ; cpl_slot - AL = n: AX = slot n's offset in the claim, CPL_SLOT0 + CPL_SLOTSZ
 ; n (an OFFSET, SPEC.md 136.7.5). CX DX spent
 cpl_slot:
-    xor ah, ah
+    cbw                         ; (n <= CPL_NMAX: under 128)
     mov cx, CPL_SLOTSZ
     mul cx
     add ax, CPL_SLOT0
@@ -1105,10 +1102,8 @@ cpl_sysd:
     call cpl_cd
 .o:
     pop si
-    jc .r
-    jmp short cpl_cd
-.r:
-    ret
+    jnc cpl_cd                  ; (one jcc inverted - kern_mega size pass
+    ret                         ; 3, -2)
 
 ; cpl_cd - stand in the folder SI (an image string) of the current directory:
 ; stage, stat (a FOLDER), go (stm_gohome's step). out CF = 1 not there
@@ -1120,7 +1115,10 @@ cpl_cd:
     jz .no
 %ifdef OS88_FAT32
     mov ax, bx                  ; BX:[dsk_ch] - a folder at k x 10000h is not
-    CLU_TAX                     ; cluster 0 (19.12.3)
+    or ax, [dsk_ch]             ; cluster 0 (19.12.3)
+                                ; - CLU_TAX as one OR
+                                ; (AX is 0 on .no as it was, and AL is
+                                ; reloaded: kern_mega size pass 3, -5)
     jz .no
 %else
     or bx, bx
