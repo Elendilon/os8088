@@ -11,8 +11,9 @@
 ;   THE BLACK BOX, 0000:04F0..04FF - the BIOS's "intra-application
 ;   communication area", which no BIOS, no DOS and nothing in os8088 writes.
 ;   Sixteen bytes any code can reach from any segment, so the kernel, DOS.O88
-;   and kern_dos all stamp the SAME place, and FRZPROBE.COM run under a real
-;   DOS after a warm reboot reads back what the frozen session left:
+;   and kern_dos all stamp the SAME place, and the line and the page print
+;   it. It does NOT survive a reboot on an IBM machine: POST writes every
+;   byte of RAM (parity), Ctrl+Alt+Del included (SPEC.md 96.57.5):
 ;
 ;     04F0 dw 'DG'    signature            04F6 dw caller IP of that call
 ;     04F2 db last checkpoint (DDCHK)      04F8 dw caller CS
@@ -32,8 +33,8 @@
 ;   painted SYNCHRONOUSLY on every hooked call, so a machine that dies with
 ;   interrupts off still shows the call it died in.
 ;
-;   THE PAGE - after DD_STALL ticks with no hooked call at all, the timer
-;   hook paints a whole screen: the call ring, recent samples, the code bytes
+;   THE PAGE - after DD_STALL ticks with no hooked call at all, or while
+;   both Shift keys are held, the timer hook paints a whole screen: the call ring, recent samples, the code bytes
 ;   at the sampled CS:IP, the vectors against what they were at launch, and
 ;   the PIC.  Refreshed every DD_REFRESH ticks while the stall lasts.
 ;
@@ -698,7 +699,12 @@ dd_h08:
     mov ax, [cs:dd_ticks]
     sub ax, [cs:dd_lastnote]
     cmp ax, DD_STALL
-    jb .live
+    jae .page
+    mov al, [es:0x0417]         ; ...or BOTH SHIFT KEYS held: the page on
+    and al, 3                   ; demand, for a program that spins while
+    cmp al, 3                   ; still calling (the BIOS's int 09h keeps
+    jne .live                   ; 0417h; the kernel's hook chains to it)
+.page:
     mov ax, [cs:dd_ticks]
     sub ax, [cs:dd_lastpage]
     cmp ax, DD_REFRESH
@@ -982,8 +988,8 @@ dd_page:
     pop ax
     ret
 
-dd_s_stall  db 'os8088 DOSDIAG: NO DOS/BIOS CALL FOR ', 0
-dd_s_photo  db ' TICKS. PHOTOGRAPH THIS SCREEN.', 0
+dd_s_stall  db 'DOSDIAG PAGE - idle ', 0     ; under column 40: the line
+dd_s_photo  db ' ticks', 0                  ; repaints there on every call
 dd_s_box    db 'BOX ', 0
 dd_s_calls  db ' calls ', 0
 dd_s_ticks  db ' ticks ', 0

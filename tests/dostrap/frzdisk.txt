@@ -53,21 +53,24 @@ this floppy after changing it). Use the keyboard if there is no pointer.
 
 WHEN IT FREEZES
 ---------------
+Everything we need is ON THE SCREEN at that moment - a restart wipes the
+machine's memory, so please take the photos BEFORE restarting.
+
 a) Photograph the WHOLE screen straight away, sharp enough to read.
    - If the screen is still the os8088 desktop, also take a close photo of
      the BOTTOM edge: small black/white blocks there are checkpoint codes.
-   - If the screen is text, the top two lines carry the codes. A grey
+   - If the screen is text, also a close photo of the TOP TWO LINES. A grey
      line at the top right looks like:  D41 21:4C>1234:5678 T...
-b) Do not touch anything for 30 seconds. If a page appears titled
-   "os8088 DOSDIAG: NO DOS/BIOS CALL ...", photograph it. Wait another
+b) Do not touch anything for 30 seconds. If a full page of numbers
+   appears, starting "DOSDIAG PAGE - idle ...", photograph it. Wait another
    30 seconds and photograph it again.
-c) Press Ctrl+Alt+Del. Note whether the machine restarts.
-   - If it restarts: boot your real DOS, put this disk in A:, run
-     FRZPROBE once more. Its first line ("black box") is what the frozen
-     session left behind in memory. Press keys as in test 1.
-   - If Ctrl+Alt+Del does nothing, switch off, wait 10 seconds, switch on.
-     That it did nothing is an important result - please note it.
-d) Go on with the next test.
+c) If no such page appeared: HOLD BOTH SHIFT KEYS down for 3 seconds. If
+   the page appears now, photograph it, release the keys, wait 10 seconds,
+   hold them again and photograph it a second time.
+   If nothing appears even then, note that - it is an important result.
+d) Press Ctrl+Alt+Del and note whether the machine restarts. If it does
+   nothing, switch off, wait 10 seconds, switch on - and note that too.
+e) Go on with the next test.
 
 
 SEND BACK

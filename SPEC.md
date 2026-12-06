@@ -206749,10 +206749,10 @@ own (`build/dosdiag/`); `apps/dos/dosdiag.inc` is the instrument.
 
 | channel | written by | survives |
 |---|---|---|
-| the **black box**, `0000:04F0..04FF` | every checkpoint and every hooked call | the freeze, and a warm reboot: `FRZPROBE.COM` under a real DOS prints it |
+| the **black box**, `0000:04F0..04FF` | every checkpoint and every hooked call | the freeze, printed by the line and the page - and NOT a reboot on an IBM BIOS (96.57.5) |
 | the **trail**: row 1 of a text page; on a CGA graphics screen, bit-bars at scanlines 184..191 | every checkpoint (`DDCHK`) | the freeze, on the glass |
 | the **line**, row 0 columns 40..75: `Dxx vv:aa>ssss:oooo Tssss:oooo` | every hooked call, synchronously, and every fourth tick | the freeze — the call it died IN is painted before the call is made |
-| the **stall page**, the whole text screen | the timer hook, after 273 ticks with no hooked call | only while IRQ0 runs |
+| the **stall page**, the whole text screen | the timer hook, after 273 ticks with no hooked call, or while both Shift keys are held (`0040:0017` bits 0 and 1) | only while IRQ0 runs |
 
 The box is the BIOS's intra-application communication area: no BIOS, no DOS
 and nothing in os8088 writes it, and it is one fixed address the kernel,
@@ -206826,9 +206826,9 @@ the EMS family (`EMMXXXX0` by name and by open, status, frame, pages,
 allocate, map, a pattern through the frame, free), INT 2Fh, INT 33h and a
 key with a timeout. **Each step is printed and stamped (row 0, columns
 76..79, and `04FE`) before it is taken.** Run to the end it writes
-`PROBEn.TXT`, the first free `n`, in the current directory. Under a real DOS
-after a warm reboot its first line is what a frozen diagnostic session left
-in the box.
+`PROBEn.TXT`, the first free `n`, in the current directory. Its first line
+is the box, which says whether a diagnostic os8088 ran since power-on on a
+BIOS that keeps RAM (96.57.5).
 
 
 #### 96.57.5 The box read back at boot
@@ -206840,9 +206840,18 @@ right after it sets the text screen, before a byte of the kernel is read: on
 timer's last sample and the probe step, then waits for a key or 60 s, and
 turns the signature to `'Dg'` so one freeze is shown once (`FRZPROBE` still
 reads the rest). It costs the blob a sector: `BOOT2_KNOBSEC` is 2 under
-`DOSDIAG`. **It needs a BIOS that leaves RAM alone on Ctrl+Alt+Del**:
-GLaBIOS (MartyPC) clears 0400h up and runs its memory test on a warm boot,
-so nothing survives there.
+`DOSDIAG`.
+
+**On an IBM PC, XT or 5155 it never fires, and nothing else could**: the
+5150's and both XT ROMs (86Box `ibmpc82`, `ibmxt`, `ibmxt86`, 2026-12-06)
+zero `0400h` at once on Ctrl+Alt+Del and then write a test pattern through
+EVERY byte of RAM, `9000:0000` included - the reset flag `1234h` at `0472h`
+skips only the count on the screen, because parity memory has to be written
+before it can be read. GLaBIOS (MartyPC) does the same. A marker boot sector
+stamping `0:04F0`, `0:05B0`, `0:05F0`, `0060:0000`, `1000:0`, `7000:0`,
+`9000:0`, `9F00:0` and `9FC0:03F0` found none of them after the reboot on
+any of the four. So the photograph of the frozen screen is the record, and
+the reader stays for a clone BIOS that does keep RAM.
 ## 97. PIXELSTEIN 3D — a raycast shooter in a foreign mode (`apps/pixelstein/`)
 
 A first-person shooter in the shape of the 1992 one: a 64×64 grid of cells,
