@@ -2484,9 +2484,17 @@ hbm_sweep:
 .noinfo:
     pop cx
 .unload:
+%ifdef DOSDIAG                  ; SPEC.md 96.57: "2r" = unloading row r, then
+    mov al, cl                  ; "1F" when it came back - a driver whose
+    add al, 0x20                ; detach hangs (USBMOUSE's card verb) leaves
+    call hbm_ddchk              ; its row as the last mark
+%endif
     mov al, cl
     call hbg_cgo
     dw drv_unload_x
+%ifdef DOSDIAG
+    HDDCHK 0x1F
+%endif
 .next:
     inc cx
     cmp cx, DRV_MAX
@@ -2573,7 +2581,17 @@ hbm_reload_m:
     mov al, cl
     call hbg_cgo                ; BX = the row hdl_load takes
     dw drv_row_x
+%ifdef DOSDIAG
+    push ax                     ; "9r" = reloading row r, "9F" back (96.57)
+    mov al, cl
+    add al, 0x90
+    call hbm_ddchk
+    pop ax
+%endif
     call hdl_load               ; failures show on the Drivers page, as at boot
+%ifdef DOSDIAG
+    HDDCHK 0x9F
+%endif
 .next:
     inc cx
     cmp cx, DRV_MAX
@@ -2582,6 +2600,15 @@ hbm_reload_m:
     pop bx
     pop ax
     ret
+
+%ifdef DOSDIAG
+; hbm_ddchk - SPEC.md 96.57's checkpoint, AL = the code, for this MODULE:
+; it runs out of HIBER.DRV's claim, so the kernel's dd_chk is not a near call
+; away, and an inline body per site broke the sweep's short jumps
+hbm_ddchk:
+    DDCHK_BODY
+    ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; hbm_drvsusp - OSAPI_DRV_SUSPEND's suspend and resume (SPEC.md 51.11), reached
@@ -3002,6 +3029,9 @@ hbm_res:
 ; It does not come back. The machine it hands over has no kernel in it.
 ; -----------------------------------------------------------------------------
 hbm_dosrun:
+%ifdef DOSDIAG
+    HDDCHK 0x10                 ; SPEC.md 96.57: the whole-machine handoff
+%endif
     ; --- 1. the record, where the poster left it (SPEC.md 96.40) -----------
     ; It is copied into the MODULE's own data and every read of it carries a
     ; `cs:`, because DS here is KERNEL_SEG - the module runs with the kernel's
@@ -3440,6 +3470,9 @@ hbm_dosrun:
     jc .noimg                   ; (SPEC.md 87.2), so what greys, what is probed
     mov [hb_vol], al            ; and what is written cannot disagree
     mov al, 1                   ; HBP_DOS = 1: not the user leaving
+%ifdef DOSDIAG
+    HDDCHK 0x11
+%endif
     call hbm_wrimg
     jc .noimg
     mov bx, hbm_dosrec + KDH_LB ; BX = the record's launch block, below
@@ -3508,7 +3541,13 @@ hbm_dosrun:
     ; and [cs:hbm_dosheld] - this routine's own byte - is how it knows.
     mov si, kds_stub
     mov cx, kds_stub_end - kds_stub
+%ifdef DOSDIAG
+    HDDCHK 0x12
+%endif
     call hbm_down               ; ES = the stage: the stub, HS_UNIT, HS_EXT
+%ifdef DOSDIAG
+    HDDCHK 0x13                 ; (text mode from here: the trail shows)
+%endif
 
     ; --- 5. the rest of the staging area -------------------------------------
     push ds
@@ -3695,6 +3734,9 @@ hbm_dosrun:
     call hbm_p2drop
 .p2q:
 %endif
+%ifdef DOSDIAG
+    HDDCHK 0x14
+%endif
     mov bp, mouse_unhook
     call hbm_kd                 ; int 09h, int 0Ch/0Bh, int 74h, the UARTs
 %ifdef KERN_BIG
@@ -3705,8 +3747,14 @@ hbm_dosrun:
     call hbm_p2drop
 .p2d:
 %endif
+%ifdef DOSDIAG
+    HDDCHK 0x15
+%endif
     mov bp, snd_unhook
     call hbm_kd                 ; 61h bits 0-1 back to their boot state
+%ifdef DOSDIAG
+    HDDCHK 0x16
+%endif
 
     ; ...and the PIT, whose divisor is the kernel's fast one (SPEC.md 8.1).
     ; The ROM counts a tick per IRQ0 whatever the rate, so a machine handed

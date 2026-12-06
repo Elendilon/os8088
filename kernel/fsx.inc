@@ -287,6 +287,9 @@ fsx_rfail:                      ; THE REFUSAL, ABOVE THE ENTRY. Nine `j..`
                                 ; can be retargeted by it
 fsx_run:
     call kent_di                ; = push ax/bx/cx/dx/si/di
+%ifdef DOSDIAG
+    DDCHK 0x17                  ; SPEC.md 96.57: into the bracket
+%endif
 %ifdef KERN_MEGA
     mov si, cx                  ; the flags as ASKED, FSXF_REAL among them:
                                 ; SI is nobody's until the release loop below
@@ -521,6 +524,9 @@ fsx_run:
     push bp                     ; the app owns the machine from here to its
     mov si, bx                  ; ret: wm_pkgcall's contract, record in SI,
     mov bp, ax                  ; offset in BP (SPEC.md 53.1)
+%ifdef DOSDIAG
+    DDCHK 0x18                  ; ...and into the package's body
+%endif
 %ifdef KERN_MEGA
     call fsx_rcall              ; ...or the same call in REAL MODE (SPEC.md
 %else                           ; 53.2.3), which fsx_rcall decides
@@ -528,6 +534,9 @@ fsx_run:
 %endif
     pop bp
 .restore:                       ; FSX_RESTORE - one path home, SPEC.md 53.6,
+%ifdef DOSDIAG
+    DDCHK 0x19                  ; ...out of it again
+%endif
                                 ; ordered (its header, below, is the order)
 %ifdef KBD_DIAG
     push ax                     ; KBDDIAG=1 (SPEC.md 9.8.1): the other edge,
@@ -549,6 +558,9 @@ fsx_run:
     je .nomode
     call vid_setmode            ; idempotent; the Hercules body clears its
 .nomode:                        ; 32KB, the BIOS resets the palette + state
+%ifdef DOSDIAG
+    DDCHK 0x1A                  ; ...and the desktop's mode back
+%endif
 .kd:
     mov ah, 1                   ; drain the BIOS key buffer
     int 0x16

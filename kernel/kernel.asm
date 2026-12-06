@@ -6652,6 +6652,10 @@ EXT_MENU    equ 17              ; menu_popup's clamp (CF = 1 in) and
                                 ; unless OS88_SHORTCUTS (kern_big). AFTER
                                 ; ctrl.inc, because it emits into CTRL.DRV's
                                 ; .modc and that image's HEADER must be first
+%ifdef DOSDIAG                  ; SPEC.md 96.57's checkpoints: the macros
+%include "dos/dosdiag.inc"      ; here, and dd_chk once, in .text, for
+DD_CHKPROC                      ; fsx.inc's DDCHKs (hiber.inc's are inline:
+%endif                          ; they run in HIBER.DRV, not in .text)
 %include "hiber.inc"            ; hibernate and resume (SPEC.md 87): the
                                 ; resident thunks, the probe, and HIBER.DRV.
                                 ; After mod.inc for MOD_*, a size here

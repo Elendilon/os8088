@@ -97,7 +97,9 @@ KERNEL_SEG  equ KD_SEG          ; ...and the kernel's own files call it this
 ; program gets the two kilobytes. DOSR_MARK's 542 bytes still need one more,
 ; so the knob pays a kilobyte over the shipped rung exactly as it did.
 %ifndef KD_MEGA                 ; (kern_mega's arm is below this one)
-%ifdef DOSR_MARK                ; SPEC.md 96.49's resume trace is 542 bytes
+%ifdef DOSDIAG                  ; SPEC.md 96.57's hooks and stall page are
+KD_IMG_KB   equ 39              ; ~3KB: a diagnostic, and its DOS program pays
+%elifdef DOSR_MARK                ; SPEC.md 96.49's resume trace is 542 bytes
 KD_IMG_KB   equ 36              ; and the shipped image has 133 of its rung
 %else                           ; left: the KNOB pays the kilobyte, as a DOS
                                 ; program on a trace build, and no shipped one

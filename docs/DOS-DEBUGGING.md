@@ -87,6 +87,8 @@ PSP fields that were zero here and are not zero under DOS, found that way.
 | `tests/dostrap/dfflag.asm` | does `INT 21h` run FORWARDS when the caller has DF SET, and give DF back? Lotus 1-2-3's loader calls with it set (SPEC.md 96.7.2.3) |
 | `tests/dostrap/exenext.asm` | one source, two programs: does the `.COM` typed after an `.EXE` run as ITSELF, or at the `.EXE`'s stale entry? (SPEC.md 96.8.3) |
 | `apps/dos/dos.asm`, `%ifdef DOSTRACE` | DOS's own ring — **not in any shipped build** |
+| `tests/dostrap/frzprobe.asm` | a FIELD probe: every start-up step announced before it is taken, so a freeze leaves its step on the glass; writes `PROBEn.TXT` (SPEC.md 96.57.4) |
+| `make dosdiag`, `apps/dos/dosdiag.inc` | the DOSDIAG=1 field disk: checkpoints through the kernel, `DOS.O88` and `kern_dos`, call hooks and a stall page, read off a PHOTOGRAPH — for a machine nobody here can watch (SPEC.md 96.57) |
 
 Both Python tools carry `--selfcheck`, which needs no emulator and no network.
 Run them before trusting an answer:

@@ -1,0 +1,81 @@
+OS8088 DOS FREEZE DIAGNOSTIC DISK                          (FIELD-NOTES 74)
+==========================================================================
+
+What this is: an os8088 system disk whose kernel and DOS are a special
+"diagnostic" build. They write numbered checkpoints on the screen while a
+DOS program starts and runs, so a PHOTO of a frozen screen tells us exactly
+where it stopped. FRZPROBE.COM is a small test program that does, one step
+at a time, everything a DOS program does when it starts.
+
+You need: this floppy with NO write-protect tab, a phone camera, and about
+20 minutes. Please do all four tests, even if one of them freezes - each
+one answers a different question. Write down which test each photo is from.
+
+
+TEST 1 - REAL DOS (the comparison)
+----------------------------------
+1. Boot your real DOS the way you normally do.
+2. Put this disk in drive A: and type:   A:   then   FRZPROBE
+3. It prints a lot and takes about a minute. When it says "press a key within 10 seconds", press
+   a key. At the end it says DONE - press a key again.
+   It saves its report on the floppy as PROBE1.TXT.
+
+
+TEST 2 - OS8088, DOUBLE-CLICK (the normal way)
+----------------------------------------------
+1. Boot FROM THIS FLOPPY.
+2. Set the drivers the way your own installation has them: Control Panel,
+   Drivers page - tick USB Mouse (PicoMEM), and EMS and Sound if you use
+   them. If it asks to restart, let it, and boot from this floppy again.
+3. Open drive A: and double-click FRZPROBE.COM.
+   If it reaches DONE, press a key. It saves PROBE2.TXT.
+   If it freezes, follow "WHEN IT FREEZES" below.
+4. Then double-click WordPerfect (WP.EXE) on your hard disk, the same way
+   you always start it. Then Lotus 1-2-3.
+   If either freezes, follow "WHEN IT FREEZES".
+
+
+TEST 3 - OS8088, "SHUT DOWN THE OS" MODE
+----------------------------------------
+1. Boot from this floppy again (drivers set as in test 2).
+2. Open APPS on drive A: and double-click DOS.O88. In its window click
+   Setup; on the Memory page choose "Shut down the OS"; close Setup.
+3. At the A:\> prompt type   FRZPROBE   and press Enter.
+4. If it finishes, also try WordPerfect from that prompt (for example
+   C:  then  CD \WP51  then  WP ).
+
+
+TEST 4 - OS8088 WITHOUT THE USB MOUSE
+-------------------------------------
+Repeat TEST 2 with USB Mouse UNticked on the Drivers page (restart from
+this floppy after changing it). Use the keyboard if there is no pointer.
+
+
+WHEN IT FREEZES
+---------------
+a) Photograph the WHOLE screen straight away, sharp enough to read.
+   - If the screen is still the os8088 desktop, also take a close photo of
+     the BOTTOM edge: small black/white blocks there are checkpoint codes.
+   - If the screen is text, the top two lines carry the codes. A grey
+     line at the top right looks like:  D41 21:4C>1234:5678 T...
+b) Do not touch anything for 30 seconds. If a page appears titled
+   "os8088 DOSDIAG: NO DOS/BIOS CALL ...", photograph it. Wait another
+   30 seconds and photograph it again.
+c) Press Ctrl+Alt+Del. Note whether the machine restarts.
+   - If it restarts: boot your real DOS, put this disk in A:, run
+     FRZPROBE once more. Its first line ("black box") is what the frozen
+     session left behind in memory. Press keys as in test 1.
+   - If Ctrl+Alt+Del does nothing, switch off, wait 10 seconds, switch on.
+     That it did nothing is an important result - please note it.
+d) Go on with the next test.
+
+
+SEND BACK
+---------
+- every photo, with the test number for each;
+- the PROBE*.TXT files from this floppy (copy them off under real DOS);
+- for each freeze: which test and program, whether Ctrl+Alt+Del worked,
+  and anything you noticed (mouse pointer still moving, drive light on,
+  a sound, a long pause before it stopped).
+
+Thank you!

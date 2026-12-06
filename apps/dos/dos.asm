@@ -33,6 +33,15 @@
                                     ; tools/os88dvwexp.py checks it against
 
 %include "os88api.inc"
+%ifdef DOSDIAG                      ; FIELD-NOTES 74's instrument (SPEC.md
+ %include "dosdiag.inc"             ; 96.57): DDC is a checkpoint on the
+ %macro DDC 1                       ; glass and in the black box at 0:04F0,
+    DDCHK %1                        ; and NOTHING in any other build, so the
+ %endmacro                          ; shipped DOS.O88 is byte-identical
+%else
+ %macro DDC 1
+ %endmacro
+%endif
 %include "doscall.inc"              ; **EARLY, AND IT HAS TO BE** (SPEC.md
                                     ; 96.44.5): in a host build this is what
                                     ; turns every core name into its slot in
@@ -1091,6 +1100,7 @@ dos_entry:
     push ax
     push cx
     push dx
+    DDC 0x30
     push si
     push di
     call dos_be_bind            ; **THE BACK END, BEFORE ANY DOOR** (SPEC.md
@@ -1410,6 +1420,7 @@ dos_entry:
 ; does nothing, rather than launching the program twice.
 ; -----------------------------------------------------------------------------
 dos_wake:
+    DDC 0x31
 %ifdef DVW
     cmp byte [dvw_run], 0           ; A PROGRAM ON THE WORKER (SPEC.md 96.54):
     je .nodvw                       ; its doors, its paint and its end are
@@ -1643,6 +1654,7 @@ dos_run:
     push ax
     push bx
     push cx
+    DDC 0x32
     push dx
     push si
     push di
@@ -1822,6 +1834,7 @@ dos_run:
     jmp short .kept                 ; raised it to for this program (96.54.2.1)
 .take:
 %endif
+    DDC 0x33
     call dos_drv_take               ; THE DRIVERS OUT FIRST, on every arm and
                                     ; before any claim: it is what CREATES the
                                     ; hole the no-cap arm sizes into, and the
@@ -1835,6 +1848,7 @@ dos_run:
                                     ; dos_drv_back, which .out does on every
                                     ; path but the posted one (96.35.5). On
                                     ; the wake it is a no-op: [dos_drvout]
+    DDC 0x34
 %ifdef DVW
 .kept:
     mov [dvw_cap], ax
@@ -1913,6 +1927,7 @@ dos_run:
     mov bl, MEMP_CLAIM_HI
     call OSAPI_MEM_P            ; AX = KB -> DX = base segment, at the
     pop bx
+    DDC 0x35
                                     ; floor .sized set - the same one the
                                     ; number above was answered at, or the plan
                                     ; is not the one the claim carries out.
@@ -1952,8 +1967,10 @@ dos_run:
     mov [dos_ldpara], ax            ; of the arena a moment ago, and a block
                                     ; sized before that would hand the program
                                     ; the file window as its own memory
+    DDC 0x36
     call dos_load                   ; the image, through the back end
     jc .freeerr
+    DDC 0x37
     call dos_is_exe                 ; ...and only NOW, because the answer is in
     jnc .isCOM                      ; the FILE and not in its name
     call dos_exe_setup              ; MZ: relocate, move down, size the block
@@ -1999,12 +2016,14 @@ dos_run:
     WIN_END
 .bracket:                           ; what it gets. AX is spent: GFX_LOCK
 %endif
+    DDC 0x38
     call OSAPI_GFX_LOCK             ; ...and only NOW, because fsx_run wants it
     mov ax, dos_fsx_main            ; held and nothing above this may pay for it
     mov bx, [dos_win]
     xor cx, cx                      ; no FSXF_KEEPWORKER: there is no worker
     mov byte [dos_inbr], 1          ; **WHICH SCREEN dos_tty WRITES TO** (SPEC.md
     call OSAPI_FSX_RUN              ; 96.33): the ROM's teletype in here and the
+    DDC 0x42
     mov byte [dos_inbr], 0          ; console outside. It is set around the
                                     ; BRACKET and not around the program,
                                     ; because dos_fsx_main's own OSAPI_FSX_MODE
@@ -2068,7 +2087,9 @@ dos_run:
                                     ; the claim is against must still be
                                     ; mounted to hear it
 %endif                              ; KD_BACKEND
+    DDC 0x43
     call dos_drv_back               ; ...and back again, on EVERY path through
+    DDC 0x44
                                     ; here including the refusals: a resume with
                                     ; nothing suspended is free and a machine
                                     ; left silent is not (SPEC.md 51.11.1)
@@ -2817,6 +2838,10 @@ dos_her5:     db 'Bad .EXE', 0
 dos_her8:     db 'Busy', 0
 %endif
 
+%ifdef DOSDIAG
+%define DD_HOOKS
+%include "dosdiag.inc"              ; the call hooks and the stall page
+%endif
 ; =============================================================================
 ; THE BRACKET (SPEC.md 96.2)
 ; =============================================================================
@@ -2839,11 +2864,13 @@ dos_fsx_main:
     ; INSIDE this routine, after dos_terminate has restored SS:SP; so the
     ; `ret` that ends it really is at entry depth, and the walker is counting
     ; a frame that belongs to a different stack.
+    DDC 0x39
     push ds
     pop es                          ; FSI is ours, and OSAPI_FSX_MODE takes
     mov di, dos_fsi                 ; ES:DI like every other buffer slot
     mov al, FSXM_TEXT80
     call OSAPI_FSX_MODE
+    DDC 0x3A
                                     ; a refusal is survivable: the screen is
                                     ; already the desktop's mode and the
                                     ; program will draw on it. Not worth
@@ -2894,9 +2921,13 @@ dos_fsx_main:
                                     ; took them before the arena, on every arm
                                     ; - SPEC.md 96.35 - and the environment
                                     ; below reads the BLASTER= they left)
+    DDC 0x3B
     call dos_save_machine
+    DDC 0x3C
     call dos_build_psp
+    DDC 0x3D
     call dos_hook_vectors
+    DDC 0x3E
 %ifndef KD_BACKEND
     call dos_pkt_start              ; ...AND THE PACKET DRIVER (SPEC.md 96.23),
                                     ; after dos_hook_vectors because it takes a
@@ -2930,6 +2961,11 @@ dos_fsx_main:
                                     ; here would put SP at the top of the
                                     ; segment
 
+%ifdef DOSDIAG
+    call dd_install                 ; the call hooks, last, so they sit in
+                                    ; FRONT of every vector the program gets
+    DDC 0x41                        ; ...and the jump
+%endif
     call dos_prog_enter             ; ...and away (SPEC.md 96.14): the same
                                     ; door AH=4Bh's child goes through
 %endif                              ; KD_BACKEND
@@ -8562,6 +8598,7 @@ dos_handoff:
     push ax
     push bx
     push cx
+    DDC 0x45
     push dx
     push si
     push di
@@ -8629,8 +8666,10 @@ dos_handoff:
     mov si, dos_kdh
     push ds
     pop es                      ; ES:SI is the record, in OUR segment
+    DDC 0x46
     mov al, 2                   ; ...and verb 2 of the door the drivers went
     call OSAPI_DRV_SUSPEND      ; through: the WHOLE machine (SPEC.md 51.11,
+    DDC 0x47
                                 ; 96.40). CF=1 = a post already stands
     pop es
     pop di

@@ -206734,6 +206734,102 @@ run on the UI task and draw once when the verb returns (§96.33), so they
 were never paced - `TYPE`'s gain is the per-character marks, and what is
 left of it is `con_cmove` (25%), the marks and the disk.
 
+### 96.57 `DOSDIAG=1` — where a DOS program freezes, read off a photograph
+
+A **diagnostic build and not an arm**: no shipped image carries a byte of it,
+and every site is behind `%ifdef DOSDIAG` (the host's `DDC` macro is empty
+without it, so the shipped `DOS.O88`, the core, `kern_dos` and every kernel
+are byte-identical). It exists for docs/FIELD-NOTES.md 74 — a 5155 with an
+XT-IDE and a PicoMEM 2 that freezes on every DOS program — and for the next
+machine like it: one nobody here can watch, reached by one disk and one round
+of photographs. `make dosdiag` builds `build/dosdiag360.img` in a tree of its
+own (`build/dosdiag/`); `apps/dos/dosdiag.inc` is the instrument.
+
+#### 96.57.1 Four channels, because the freeze may take interrupts with it
+
+| channel | written by | survives |
+|---|---|---|
+| the **black box**, `0000:04F0..04FF` | every checkpoint and every hooked call | the freeze, and a warm reboot: `FRZPROBE.COM` under a real DOS prints it |
+| the **trail**: row 1 of a text page; on a CGA graphics screen, bit-bars at scanlines 184..191 | every checkpoint (`DDCHK`) | the freeze, on the glass |
+| the **line**, row 0 columns 40..75: `Dxx vv:aa>ssss:oooo Tssss:oooo` | every hooked call, synchronously, and every fourth tick | the freeze — the call it died IN is painted before the call is made |
+| the **stall page**, the whole text screen | the timer hook, after 273 ticks with no hooked call | only while IRQ0 runs |
+
+The box is the BIOS's intra-application communication area: no BIOS, no DOS
+and nothing in os8088 writes it, and it is one fixed address the kernel,
+`HIBER.DRV`, `DOS.O88` and `kern_dos` can all reach from any segment.
+
+| offset | | offset | |
+|---|---|---|---|
+| `04F0` | `'DG'` | `04F6` | caller IP of that call |
+| `04F2` | last checkpoint | `04F8` | caller CS |
+| `04F3` | last hooked vector | `04FA` | IP the timer last interrupted |
+| `04F4` | its AH | `04FC` | CS ... |
+| `04F5` | 1 inside it, 2 returned | `04FE` | `FRZPROBE`'s step; `04FF` a heartbeat |
+
+The trail's cursor is the word at offset `1FFEh` of the screen segment, past
+every visible byte on CGA text, CGA graphics and MDA, so it needs no data. A
+graphics bar is eight blocks, most significant bit left, solid for a 1 and
+hollow for a 0, eight slots of ten bytes with the slot after the newest
+blanked.
+
+#### 96.57.2 The checkpoints
+
+| codes | where |
+|---|---|
+| `17` `18` `19` `1A` | `fsx_run`: in, into the body, out, the desktop's mode back |
+| `2r` then `1F` | `hbm_sweep` unloading driver row `r` (`OSAPI_DRV_SUSPEND`), and back: a driver whose detach hangs leaves its row last |
+| `9r` then `9F` | `hbm_reload_m` reloading row `r` |
+| `10`..`16` | `hbm_dosrun`: in, `hbm_wrimg`, `hbm_down`, text mode, `mouse_unhook`, `snd_unhook`, the PIT and the handover |
+| `30`..`3E`, `41`..`47` | `DOS.O88`: entry, wake, run, driver take `33`/`34`, arena `35`, load `36`/`37`, lock `38`, the bracket `39`/`3A`, the ledger `3B`..`3E`, the jump `41`, back from the bracket `42`, drivers back `43`/`44`, the handoff `45`..`47` |
+| `60`..`6F` | `kern_dos`: entry, mode, scatter, back end, mount, load, mouse, keyboard guard, ledger, the jump `6D`, back `6E`, `kd_leave` `6F` |
+
+A site is `DDCHK n` (a near call to `dd_chk`, one per assembly) or, in
+`HIBER.DRV`, `HDDCHK n` through the module's own `hbm_ddchk`: the module
+runs out of a heap claim and the kernel's `dd_chk` is not a near call away,
+and the body inline broke the sweep's short jumps.
+
+#### 96.57.3 The hooks
+
+`dd_install` runs last before the jump into the program (both `dos_fsx_main`
+and `kd_entry`), so the stubs sit in FRONT of every vector the program is
+handed: **08h** (the monitor), **10h, 13h, 15h, 16h, 1Ah, 21h, 2Fh, 33h**. A
+stub records vector, AX, DX and the caller's CS:IP in a 64-entry ring, calls
+the old handler with a far call over **the caller's own FLAGS word**, copied
+out of the INT frame, marks the entry returned and leaves with `retf 2`, so
+the callee's flags are the caller's. Not `pushf`: inside the stub IF is 0, a
+handler that IRETs would restore that, and every hooked call would hand the
+program back interrupts OFF - the probe's step 8 caught exactly that on the
+first build, a freeze of the diag's own making. A NULL vector stays
+null, because a program tests for it. **67h is never hooked**: a program
+finds its EMS manager by the name at vector-segment:000Ah, and a stub of
+ours would hide the EMS it is looking for — `FRZPROBE` covers 67h instead,
+step by step. `dos_restore_machine` puts back the whole IVT, which is the
+unhook. The windowed arm (§96.54) is not hooked: its world exchange swaps
+08h..3Fh under it, so it has checkpoints only through the host.
+
+The 08h stub samples the interrupted CS:IP into the box and a 16-entry
+ring. Past 273 ticks (15 s) with no hooked call it paints the stall page
+every 36 ticks: the box, the counts, the samples, 22 code bytes at the
+newest sample, 14 words of the interrupted stack, the PIC's mask, IRR and
+ISR, thirteen vectors with `*` where one moved since the jump, and the last
+45 calls. It paints only in a text mode.
+
+#### 96.57.4 `FRZPROBE.COM`
+
+`tests/dostrap/frzprobe.asm`: the registers and flags it was entered with,
+the BIOS and BDA, the PIC (an ISR bit set at task level is a lost EOI), the
+PSP and environment, all 256 vectors (into the report only: on the screen
+they cost half the run), the first 16 bytes of 15 key handlers,
+the option ROMs with their names, whether `0040:006C` moves (and with IF
+forced on, if not), then the BIOS and DOS calls a program makes at start,
+the EMS family (`EMMXXXX0` by name and by open, status, frame, pages,
+allocate, map, a pattern through the frame, free), INT 2Fh, INT 33h and a
+key with a timeout. **Each step is printed and stamped (row 0, columns
+76..79, and `04FE`) before it is taken.** Run to the end it writes
+`PROBEn.TXT`, the first free `n`, in the current directory. Under a real DOS
+after a warm reboot its first line is what a frozen diagnostic session left
+in the box.
+
 ## 97. PIXELSTEIN 3D — a raycast shooter in a foreign mode (`apps/pixelstein/`)
 
 A first-person shooter in the shape of the 1992 one: a 64×64 grid of cells,

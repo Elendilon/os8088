@@ -33,6 +33,7 @@ kd_entry:
     mov sp, KD_STACK
     sti
     cld
+    DDC 0x60                    ; DOSDIAG (SPEC.md 96.57): kern_dos is up
 
     ; --- THE BSS, WHICH ARRIVES AS WHATEVER WAS ALREADY THERE ---------------
     ; `.bss` and `.lowbss` are `nobits`: they cost the part no disk, and
@@ -95,6 +96,7 @@ kd_entry:
     ; own clear and costs six bytes; a hard-coded 3 would be wrong on an MDA.
     ; It is `%ifndef KD_GATE` because the gate arrives through a loader that
     ; left the screen clean and has already printed on it (kdosgate.inc).
+    DDC 0x61
     mov ah, 0x0F
     int 0x10                    ; AL = the mode vid_reboot left
     xor ah, ah
@@ -118,6 +120,7 @@ kd_entry:
 
     ; --- the fields, back into the DOS core's own bss -------------------------
     call kd_scatter
+    DDC 0x62
 
     ; --- and the DISKETTE PARAMETER TABLE, which is not one of them ----------
     ; SPEC.md 18.92: `int 1Eh` is a POINTER to eleven bytes the BIOS re-reads
@@ -172,6 +175,7 @@ kd_entry:
     ; about a table os8088 builds at boot and does not match one on any
     ; machine whose floppy count is not two.
     call kd_vtab
+    DDC 0x63
     call kdb_bevec              ; **THE BACK END, BEFORE ANY DOOR** (SPEC.md
                                 ; 96.44.1): the core stores a DBE_* ordinal and
                                 ; dos_be_go resolves it through `dos_bevec`, so
@@ -210,8 +214,10 @@ kd_entry:
 
     ; --- the volume the program came off --------------------------------------
     mov dl, [dos_vol]           ; SPEC.md 96.6's map is the identity, so the
+    DDC 0x64
     call disk_mount_x           ; DOS drive IS the volume index
     jc .nomount
+    DDC 0x65
 
     ; --- AND THE ARENA AGAIN, BECAUSE THE MOUNT CLAIMED (SPEC.md 96.44.11) ----
     ; The block above sized the arena from `[kd_top]` and the mount then LOWERED
@@ -263,6 +269,7 @@ kd_entry:
     ; left on it lets the refusal stand. Retrying is safe precisely because
     ; FERR_BIG writes nothing.
 .loadtry:
+    DDC 0x66
     call dos_load               ; ...through dos_be_read, which is kdback's
     jnc .loaded
     call kd_shed                ; 32 KB -> 18 -> 9 -> gone, a rung a try
@@ -271,6 +278,7 @@ kd_entry:
     jc .noload
     jmp short .loadtry
 .loaded:
+    DDC 0x67
     call dos_is_exe             ; the answer is in the FILE and not in the
     jnc .isCOM                  ; name (SPEC.md 96.8)
     call dos_exe_setup
@@ -324,6 +332,7 @@ kd_entry:
     ; program is handed - which is what a mouse driver is under DOS - and
     ; `DHK_MOUSE` is how the core reaches it (96.44.3). SI still points at the
     ; launch block, which is where the port and the line came from.
+    DDC 0x68
     call kd_mou_start
     mov word [dos_hkv + DHK_MOUSE], kd_mou_read
     mov word [dos_hkv + DHK_TXT],  kd_mou_txt
@@ -355,6 +364,7 @@ kd_entry:
                                 ; Both kern_mega images, HMA and low
 %endif
 %ifndef KD_NO_KBGUARD
+    DDC 0x69
     call kd_kbd_start           ; ...and the key buffer's guard, BEFORE the
                                 ; bank for the same reason (SPEC.md 96.50)
 %endif
@@ -374,6 +384,7 @@ kd_entry:
 %endif
 %endif
 
+    DDC 0x6A
     call dos_save_machine       ; **BEFORE dos_hook_vectors**: the whole IVT is
                                 ; what dos_restore_machine puts back, so a hook
                                 ; taken before the bank is never taken off
@@ -383,6 +394,7 @@ kd_entry:
 %endif
     call dos_build_psp
     call dos_hook_vectors
+    DDC 0x6B
     cmp word [kdm_base], 0      ; NO MOUSE TO SERVE - no serial port, a PS/2
     jne .mou33                  ; one, or Disable the mouse ticked: 33h is an
     xor ax, ax                  ; `iret`, a vector with no driver behind it,
@@ -421,8 +433,13 @@ kd_entry:
     mov [dos_dstk], sp              ; ...and the INT 21h gate's own mark, which
                                     ; is an offset into that same stack
                                     ; (SPEC.md 96.7.2)
+%ifdef DOSDIAG
+    call dd_install             ; the call hooks in front of the program's
+    DDC 0x6D                    ; vectors, and the jump
+%endif
     call dos_prog_enter
 .back:
+    DDC 0x6E                    ; the program has come back
     mov al, [dos_exit]
     mov [kd_code], al
     mov byte [kd_code+1], 0         ; IT RAN, so the high byte says nothing -
@@ -779,6 +796,7 @@ kd_vtab:
 ; nowhere to go and says so.
 ; -----------------------------------------------------------------------------
 kd_leave:
+    DDC 0x6F
     ; **INTERRUPTS BACK ON, BECAUSE THE PROGRAM'S EXIT CAME THROUGH A GATE.**
     ; AH=4Ch arrives on an `int 21h`, which clears IF, and `dos_terminate`
     ; restores SS:SP and JUMPS rather than `iret`-ing - so the flags the gate
@@ -1130,3 +1148,8 @@ os88_image_end:
     resb DOS_BSS_SIZE + CON_BSS
 
 section .text
+
+%ifdef DOSDIAG                  ; DOSDIAG's hooks and dd_chk (SPEC.md 96.57),
+%define DD_HOOKS                ; in kern_dos's own .text
+%include "dosdiag.inc"
+%endif

@@ -4550,3 +4550,33 @@ interface into the same decoder (SPEC.md 9.9.10). The owner's Model 30: the
 mouse works. `ps2m30` is the row; still not run anywhere is a DOS program
 and back on this machine (`mouse_unhook`'s `C200h` BH=0, `HIBER.DRV`'s
 re-arm).
+
+## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program freezes; the same programs run under a real DOS (OPEN - instrument built, SPEC.md 96.57; awaiting the reporter's run of it)
+
+Reported 2026-12-06 through the owner: WordPerfect 5.1, Lotus 1-2-3 and every
+other DOS program tried freezes under os8088's DOS on the reporter's 5155;
+under a real DOS on the same machine all of them run, and on the owner's
+machines they run under os8088's too (WordPerfect 5.1's file-handle defect,
+SPEC.md 96.11.12, is a different thing and not a freeze). The machine has an
+XT-IDE for its hard disk and a PicoMEM 2 giving EMS and a USB mouse. Whether
+the freeze takes interrupts with it, and where in the launch it happens, is
+not known.
+
+**What the code says before any run** (no measurement): on the default arm
+`dos_drv_take` unloads `USBMOUSE.DRV`, whose detach asks the card to stop its
+mouse (`int 13h AX=6011h`) and puts INT 33h back; `dos_save_machine` then
+zeroes INT 33h until `dos_hook_vectors` installs `dos_int33`, which has no
+`AX=0060h` case. A card that kept raising its mouse IRQ after the detach
+would call `int 33h` through 0000:0000 or through a handler that does not
+expect it - a freeze on EVERY program, before any of it runs. It is the
+first thing the run is designed to confirm or rule out (test 4 is the run
+without the USB mouse), not a finding. EMS is the second: both named
+programs look for LIM, and nothing in os8088 touches INT 67h.
+
+**The instrument**: `make dosdiag` -> `build/dosdiag360.img`, a 360KB system
+disk with the DOSDIAG=1 kernel, HIBER.DRV and DOS.O88 (SPEC.md 96.57) and
+`FRZPROBE.COM`, with the four tests in `README.TXT` on the disk
+(`tests/dostrap/frzdisk.txt`): the probe under the real DOS, a double-click
+on the probe and on WordPerfect, the same under "Shut down the OS", and the
+double-click again with the USB mouse unticked.
+

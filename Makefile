@@ -738,6 +738,21 @@ ifneq ($(DOSRMARK),)
 VIDDEF += -DDOSR_MARK
 endif
 
+#> [Knobs] DOSDIAG=1 :: where a DOS program freezes: checkpoints, call hooks and a stall page (SPEC.md 96.57)
+# DOSDIAG=1 is FIELD-NOTES 74's instrument: every step of a DOS launch -
+# the kernel's FSX bracket and driver suspend, DOS.O88's run, kern_dos's
+# entry - stamps the black box at 0000:04F0 and the glass (a hex trail on a
+# text page, bit-bars at the foot of a CGA graphics desktop), and while the
+# program runs a stub in front of 08h/10h/13h/15h/16h/1Ah/21h/2Fh/33h
+# records every call and paints a stall page when the calls stop
+# (apps/dos/dosdiag.inc). It reaches FOUR assemblies - the kernel and
+# HIBER.DRV here, DOS.O88's host parts through $(DOSW16DEF) and kern_dos
+# through $(KDSTKDIAGDEF) - and each stamp carries it. `make dosdiag` is the
+# field disk, built in a tree of its own.
+ifneq ($(DOSDIAG),)
+VIDDEF += -DDOSDIAG
+endif
+
 # INSTCHUNK=1 puts the TOP of the hard-disk installer's copy-buffer ladder at
 # 32KB, so KERNEL.SYS - the biggest file it moves, and a hidden+system one -
 # goes down as a run of OSAPI_FILE_APPEND_SYS calls instead of a single write
@@ -2077,7 +2092,7 @@ PKGZSTAMP := $(BUILD)/.pkgz$(if $(PKGZ),-$(PKGZ))
 # into on this knob's first use: two runs disagreed about whether an ARP
 # reached the wire and both answers were correct for the build actually on
 # the disk.
-DOSNETSTAMP := $(BUILD)/.dosnet$(if $(DOSNETCARD),-card)
+DOSNETSTAMP := $(BUILD)/.dosnet$(if $(DOSNETCARD),-card)$(if $(DOSDIAG),-ddg)
 
 # CURFIX=1 turns ON the two cursor-hide changes, and they are OFF BY DEFAULT.
 # SPEC.md 7.1.4.2 makes cur_lazyck test the ARMED REGION rather than the
@@ -2311,7 +2326,7 @@ KNOBS := $(strip $(foreach k,VIDEO HERCSEG RTC DISKCNT DISKAL BOOTDIAG FLOPPY1 \
                              SNAPAUDIT SCROLLROW QUANTUM GFXAUDIT RARECNT \
                              CURFIX \
                              FONT INSTCHUNK NOPICOMEM PM_BASE PM_SB_PORT ANIMOFF DISINK0 \
-                             BOOTPROF STKDIAG BOOTMARK BOOTHALT BOOTSTOP NOPS2 MOUIDSLOW MOUDIAG MOUROUND KBDDIAG DOSRMARK FDDSLOW TRACKRUN NOHDCYL HDCYLPROBE SBDRAGOFF SBRATE SBRATE286 SBIDLE \
+                             BOOTPROF STKDIAG BOOTMARK BOOTHALT BOOTSTOP NOPS2 MOUIDSLOW MOUDIAG MOUROUND KBDDIAG DOSRMARK DOSDIAG FDDSLOW TRACKRUN NOHDCYL HDCYLPROBE SBDRAGOFF SBRATE SBRATE286 SBIDLE \
                              ETHPROF FTPDSLOW FTPDBG \
                              KERN_SMALL KERN_EMU KERN_MEGA MEGATRAP PICLOSE MEGADIAG MEGAFDMASK FSNOSTAMP THEMEDARK TITLESNAP FONTSLOW SPLSTARS NOSIZESNAP NOFLUSHR NOUNAL NOVIDEXT MEMGRAN LDDIAG DRVDIAG BAND NOPLANE NOCOLFAST NOBLITCUT NOUIBLOCK NOMOUPRIV NOCHAINPRIV NOHEDGE NOLIVESND VPDIAG HFDIAG HFTRACE NOATBLIT1 NOATFAST NOATWALK NOATSBAR NOATROW NOATBLANK NOATPLAIN NOATCX NOATRESPAN NOATFETCH NOATCELL NOATTAIL NOATONE NOATSU NOCURDISK NOFDDPARK MSELOFF NOKDKBD VGADIRTY B3POISON DLJUNK DPTROM COMPRESS NOKZIP VXNOBANK,\
                              $(if $($(k)),$(k)=$($(k)))))
@@ -2433,7 +2448,7 @@ endif
 # `make` believes is current, and every image shipped from it wrong. The
 # knob roster above still carries NOKZIP, because that is what somebody asks
 # for and what a knob build has to announce.
-VIDSTAMP := $(BUILD)/.video-$(if $(VIDEO),$(VIDEO),auto)$(if $(HERCSEG),-$(HERCSEG))$(if $(RTC),-rtc$(RTC))$(if $(DISKCNT),-dc$(DISKCNT))$(if $(FLOPPY1),-f1$(FLOPPY1))$(if $(DISKAL),-al$(DISKAL))$(if $(RAMKB),-ram$(RAMKB))$(if $(DIRW1),-d1$(DIRW1))$(if $(INSTRO),-ro$(INSTRO))$(if $(KEEPH),-kh$(KEEPH))$(if $(STRAD),-st$(STRAD))$(if $(HEAPCOMPACT),-hc$(HEAPCOMPACT))$(if $(HEAPPARK),-hp$(HEAPPARK))$(if $(HEAPPARKLK),-hl$(HEAPPARKLK))$(if $(FDDPROBE),-fp$(FDDPROBE))$(if $(FDDABSENT),-fa$(FDDABSENT))$(if $(SNDSNIFF),-ss$(SNDSNIFF))$(if $(REDRAWFULL),-rf$(REDRAWFULL))$(if $(DRAGCACHE),-dg$(DRAGCACHE))$(if $(NOSPLIT),-ns$(NOSPLIT))$(if $(NOSEAMCUT),-nsc$(NOSEAMCUT))$(if $(NOFDMEDIA),-nfm$(NOFDMEDIA))$(if $(NOSUOCCL),-no$(NOSUOCCL))$(if $(CURFIX),-cf$(CURFIX))$(if $(FONT),-font$(FONT))$(if $(KERN_SMALL),-small$(KERN_SMALL))$(if $(KERN_EMU),-emu$(KERN_EMU))$(if $(KERN_MEGA),-mega$(KERN_MEGA))$(if $(MEGATRAP),-mtl$(MEGATRAP))$(if $(PICLOSE),-plc$(PICLOSE))$(if $(MEGADIAG),-mdx$(MEGADIAG))$(if $(MEGAFDMASK),-mfm$(MEGAFDMASK))$(if $(KFZ),-kfz$(KFZ))$(if $(INSTCHUNK),-ic$(INSTCHUNK))$(if $(SNAPAUDIT),-sa$(SNAPAUDIT))$(if $(GFXAUDIT),-ga$(GFXAUDIT))$(if $(RARECNT),-rcn$(RARECNT))$(if $(SCROLLROW),-sr$(SCROLLROW))$(if $(QUANTUM),-q$(QUANTUM))$(if $(DIRTYRAM),-dr$(DIRTYRAM))$(if $(FSNOSTAMP),-fn$(FSNOSTAMP))$(if $(ANIMOFF),-ao$(ANIMOFF))$(if $(THEMEDARK),-td$(THEMEDARK))$(if $(DISINK0),-di$(DISINK0))$(if $(BOOTPROF),-bp$(BOOTPROF))$(if $(STKDIAG),-sd$(STKDIAG))$(if $(NOMOUPRIV),-nmp$(NOMOUPRIV))$(if $(NOCHAINPRIV),-ncp$(NOCHAINPRIV))$(if $(BOOTMARK),-bm$(BOOTMARK))$(if $(BOOTHALT),-bh$(BOOTHALT))$(if $(BOOTSTOP),-bs$(BOOTSTOP))$(if $(NOPS2),-np$(NOPS2))$(if $(MOUIDSLOW),-mis$(MOUIDSLOW))$(if $(MOUDIAG),-mdg$(MOUDIAG))$(if $(MOUROUND),-mrd$(MOUROUND))$(if $(KBDDIAG),-kbd$(KBDDIAG))$(if $(DOSRMARK),-drm$(DOSRMARK))$(if $(FDDSLOW),-fsl$(FDDSLOW))$(if $(TRACKRUN),-tr$(TRACKRUN))$(if $(NOHDCYL),-nhc$(NOHDCYL))$(if $(HDCYLPROBE),-hcp$(HDCYLPROBE))$(if $(SBDRAGOFF),-sbo$(SBDRAGOFF))$(if $(SBRATE),-sbr$(SBRATE))$(if $(SBRATE286),-sbr2$(SBRATE286))$(if $(SBIDLE),-sbi$(SBIDLE))$(if $(TITLESNAP),-ts$(TITLESNAP))$(if $(FONTSLOW),-fsw$(FONTSLOW))$(if $(SPLSTARS),-sst$(SPLSTARS))$(if $(NOSIZESNAP),-nzs$(NOSIZESNAP))$(if $(NOFLUSHR),-nfr$(NOFLUSHR))$(if $(NOUNAL),-nu$(NOUNAL))$(if $(MEMGRAN),-mg$(MEMGRAN))$(if $(NOVIDEXT),-nvx$(NOVIDEXT))$(if $(LDDIAG),-ldd$(LDDIAG))$(if $(DRVDIAG),-drd$(DRVDIAG))$(if $(BAND),-bnd$(BAND))$(if $(NOPLANE),-npl$(NOPLANE))$(if $(NOCOLFAST),-ncf$(NOCOLFAST))$(if $(NOBLITCUT),-nbc$(NOBLITCUT))$(if $(NOUIBLOCK),-nub$(NOUIBLOCK))$(if $(NOCURDISK),-ncd$(NOCURDISK))$(if $(NOFDDPARK),-nfp$(NOFDDPARK))$(if $(MSELOFF),-mso$(MSELOFF))$(if $(VGADIRTY),-vd$(VGADIRTY))$(if $(B3POISON),-b3p$(B3POISON))$(if $(BOOTDIAG),-bd$(BOOTDIAG))$(if $(PM_BASE),-pmb$(PM_BASE))$(if $(PM_SB_PORT),-pms$(PM_SB_PORT))$(if $(ETHPROF),-ep$(ETHPROF))$(if $(FTPDSLOW),-fs$(FTPDSLOW))$(if $(FTPDBG),-fd$(FTPDBG))$(if $(DLJUNK),-dlj$(DLJUNK))$(if $(DPTROM),-dpr$(DPTROM))$(if $(FATWNONE),-fwn$(FATWNONE))$(if $(FATWGATE),-fwg$(FATWGATE))-cmp$(LZFMTS)$(if $(KZIP),-kz)
+VIDSTAMP := $(BUILD)/.video-$(if $(VIDEO),$(VIDEO),auto)$(if $(HERCSEG),-$(HERCSEG))$(if $(RTC),-rtc$(RTC))$(if $(DISKCNT),-dc$(DISKCNT))$(if $(FLOPPY1),-f1$(FLOPPY1))$(if $(DISKAL),-al$(DISKAL))$(if $(RAMKB),-ram$(RAMKB))$(if $(DIRW1),-d1$(DIRW1))$(if $(INSTRO),-ro$(INSTRO))$(if $(KEEPH),-kh$(KEEPH))$(if $(STRAD),-st$(STRAD))$(if $(HEAPCOMPACT),-hc$(HEAPCOMPACT))$(if $(HEAPPARK),-hp$(HEAPPARK))$(if $(HEAPPARKLK),-hl$(HEAPPARKLK))$(if $(FDDPROBE),-fp$(FDDPROBE))$(if $(FDDABSENT),-fa$(FDDABSENT))$(if $(SNDSNIFF),-ss$(SNDSNIFF))$(if $(REDRAWFULL),-rf$(REDRAWFULL))$(if $(DRAGCACHE),-dg$(DRAGCACHE))$(if $(NOSPLIT),-ns$(NOSPLIT))$(if $(NOSEAMCUT),-nsc$(NOSEAMCUT))$(if $(NOFDMEDIA),-nfm$(NOFDMEDIA))$(if $(NOSUOCCL),-no$(NOSUOCCL))$(if $(CURFIX),-cf$(CURFIX))$(if $(FONT),-font$(FONT))$(if $(KERN_SMALL),-small$(KERN_SMALL))$(if $(KERN_EMU),-emu$(KERN_EMU))$(if $(KERN_MEGA),-mega$(KERN_MEGA))$(if $(MEGATRAP),-mtl$(MEGATRAP))$(if $(PICLOSE),-plc$(PICLOSE))$(if $(MEGADIAG),-mdx$(MEGADIAG))$(if $(MEGAFDMASK),-mfm$(MEGAFDMASK))$(if $(KFZ),-kfz$(KFZ))$(if $(INSTCHUNK),-ic$(INSTCHUNK))$(if $(SNAPAUDIT),-sa$(SNAPAUDIT))$(if $(GFXAUDIT),-ga$(GFXAUDIT))$(if $(RARECNT),-rcn$(RARECNT))$(if $(SCROLLROW),-sr$(SCROLLROW))$(if $(QUANTUM),-q$(QUANTUM))$(if $(DIRTYRAM),-dr$(DIRTYRAM))$(if $(FSNOSTAMP),-fn$(FSNOSTAMP))$(if $(ANIMOFF),-ao$(ANIMOFF))$(if $(THEMEDARK),-td$(THEMEDARK))$(if $(DISINK0),-di$(DISINK0))$(if $(BOOTPROF),-bp$(BOOTPROF))$(if $(STKDIAG),-sd$(STKDIAG))$(if $(NOMOUPRIV),-nmp$(NOMOUPRIV))$(if $(NOCHAINPRIV),-ncp$(NOCHAINPRIV))$(if $(BOOTMARK),-bm$(BOOTMARK))$(if $(BOOTHALT),-bh$(BOOTHALT))$(if $(BOOTSTOP),-bs$(BOOTSTOP))$(if $(NOPS2),-np$(NOPS2))$(if $(MOUIDSLOW),-mis$(MOUIDSLOW))$(if $(MOUDIAG),-mdg$(MOUDIAG))$(if $(MOUROUND),-mrd$(MOUROUND))$(if $(KBDDIAG),-kbd$(KBDDIAG))$(if $(DOSRMARK),-drm$(DOSRMARK))$(if $(DOSDIAG),-ddg$(DOSDIAG))$(if $(FDDSLOW),-fsl$(FDDSLOW))$(if $(TRACKRUN),-tr$(TRACKRUN))$(if $(NOHDCYL),-nhc$(NOHDCYL))$(if $(HDCYLPROBE),-hcp$(HDCYLPROBE))$(if $(SBDRAGOFF),-sbo$(SBDRAGOFF))$(if $(SBRATE),-sbr$(SBRATE))$(if $(SBRATE286),-sbr2$(SBRATE286))$(if $(SBIDLE),-sbi$(SBIDLE))$(if $(TITLESNAP),-ts$(TITLESNAP))$(if $(FONTSLOW),-fsw$(FONTSLOW))$(if $(SPLSTARS),-sst$(SPLSTARS))$(if $(NOSIZESNAP),-nzs$(NOSIZESNAP))$(if $(NOFLUSHR),-nfr$(NOFLUSHR))$(if $(NOUNAL),-nu$(NOUNAL))$(if $(MEMGRAN),-mg$(MEMGRAN))$(if $(NOVIDEXT),-nvx$(NOVIDEXT))$(if $(LDDIAG),-ldd$(LDDIAG))$(if $(DRVDIAG),-drd$(DRVDIAG))$(if $(BAND),-bnd$(BAND))$(if $(NOPLANE),-npl$(NOPLANE))$(if $(NOCOLFAST),-ncf$(NOCOLFAST))$(if $(NOBLITCUT),-nbc$(NOBLITCUT))$(if $(NOUIBLOCK),-nub$(NOUIBLOCK))$(if $(NOCURDISK),-ncd$(NOCURDISK))$(if $(NOFDDPARK),-nfp$(NOFDDPARK))$(if $(MSELOFF),-mso$(MSELOFF))$(if $(VGADIRTY),-vd$(VGADIRTY))$(if $(B3POISON),-b3p$(B3POISON))$(if $(BOOTDIAG),-bd$(BOOTDIAG))$(if $(PM_BASE),-pmb$(PM_BASE))$(if $(PM_SB_PORT),-pms$(PM_SB_PORT))$(if $(ETHPROF),-ep$(ETHPROF))$(if $(FTPDSLOW),-fs$(FTPDSLOW))$(if $(FTPDBG),-fd$(FTPDBG))$(if $(DLJUNK),-dlj$(DLJUNK))$(if $(DPTROM),-dpr$(DPTROM))$(if $(FATWNONE),-fwn$(FATWNONE))$(if $(FATWGATE),-fwg$(FATWGATE))-cmp$(LZFMTS)$(if $(KZIP),-kz)
 $(shell mkdir -p $(BUILD); \
         [ -f $(VIDSTAMP) ] || { rm -f $(BUILD)/.video-* $(BUILD)/kernel.bin \
                                       $(BUILD)/kernel-full.bin \
@@ -2528,7 +2543,7 @@ KERNEL_SRC := kernel/kernel.asm
 # stale. Caught once already - a fix to the 286 head-cross gate assembled
 # perfectly, never reached the disk, and the only symptom was os88sym refusing
 # a map that described "a DIFFERENT kernel".
-KERNEL_INC := $(wildcard kernel/*.inc) apps/os88ui.inc boot/boot2.asm \
+KERNEL_INC := $(wildcard kernel/*.inc) apps/dos/dosdiag.inc apps/os88ui.inc boot/boot2.asm \
               drivers/thmpal/thmrows.inc apps/os88la.inc apps/os88ub.inc
 
 .PHONY: stkdiag kbddiag small emu mega kernsplit all run run-640 run-720 run-120 debug test test-snd xt xt-640 pc5150 xt-mfm xt-cga \
@@ -3505,6 +3520,28 @@ endif
 # a later plain `make` rebuilds them, which is the trap that stamp exists for
 # (see VIDSTAMP above) - but do not ship an image out of a tree you last built
 # this way without running `make` first.
+# THE DOS FREEZE FIELD DISK (FIELD-NOTES 74, SPEC.md 96.57): a 360KB system
+# disk whose kernel, HIBER.DRV and DOS.O88 are DOSDIAG=1 builds, with
+# FRZPROBE.COM and the instructions (README.TXT) at its root. Built in a TREE
+# OF ITS OWN, $(BUILD)/dosdiag, so nothing in $(BUILD) is left a knob build.
+# A 360KB system disk has ~10KB free, which three probe reports do not fit
+# in, so the field disk drops what a DOS freeze cannot need: the Sticky Apps,
+# THEWIRE.O88 and the installer (each loads only when asked for).
+DOSDIAGDIR := $(BUILD)/dosdiag
+#> [Test] dosdiag :: the DOS-freeze field disk: DOSDIAG=1 kernel and DOS.O88, FRZPROBE.COM, README.TXT
+dosdiag: $(BUILD)/FRZPROBE.COM tests/dostrap/frzdisk.txt
+	$(MAKE) BUILD=$(DOSDIAGDIR) DOSDIAG=1 STIKAPPS= SYSINST= \
+	        SYSAPPS="$(DOSDIAGDIR)/taskmgr.o88 $(DOSDIAGDIR)/rlapply.o88" \
+	        $(DOSDIAGDIR)/os8088-360.img
+	cp $(DOSDIAGDIR)/os8088-360.img $(BUILD)/dosdiag360.img
+	sed 's/$$/\r/' tests/dostrap/frzdisk.txt > $(DOSDIAGDIR)/README.TXT
+	python3 tools/os88fat.py add $(BUILD)/dosdiag360.img $(BUILD)/FRZPROBE.COM
+	python3 tools/os88fat.py add $(BUILD)/dosdiag360.img $(DOSDIAGDIR)/README.TXT
+	python3 tools/os88disk.py --verify $(BUILD)/dosdiag360.img
+	@echo ""
+	@echo "dosdiag: build/dosdiag360.img - boot it, follow README.TXT on it."
+	@echo ""
+
 #> [Test] kbddiag :: KBDDIAG=1 system disks: what the keyboard sent and what the ROM made of it
 kbddiag:
 	$(MAKE) KBDDIAG=1
@@ -8703,7 +8740,7 @@ $(BUILD)/wirechat.o88: $(BUILD)/wirechat.bin tools/os88pkg.py $(PKGZSTAMP) $(PKG
 # strings have to name.
 # --- DOS (SPEC.md 96) --------------------------------------------------------
 $(BUILD)/dos.bin: apps/dos/dos.asm apps/dos/dosbe.inc apps/dos/dosnet.inc apps/dos/dosh.inc \
-                  apps/dos/doshelp.asm apps/dos/dosc.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
+                  apps/dos/doshelp.asm apps/dos/dosc.inc apps/dos/dosdiag.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
                   apps/os88api.inc apps/dos/doscall.inc \
                       apps/dos/doscents.inc apps/os88ui.inc \
                   apps/os88line.inc apps/os88sock.inc \
@@ -8781,13 +8818,16 @@ endif
 ifneq ($(DOSRMARK),)
 KDSTKDIAGDEF += -DDOSR_MARK
 endif
+ifneq ($(DOSDIAG),)
+KDSTKDIAGDEF += -DDOSDIAG
+endif
 
 # **BOTH SUFFIXES, and that is the merge rather than either side.** Two lanes
 # each added a knob here and each edited this line; taking one leaves the
 # other knob UNTRACKED, which is the failure the knob table names - make sees
 # an up-to-date kernel, boots the PREVIOUS configuration, and it reads exactly
 # like the feature being broken.
-KDSTAMP := $(BUILD)/.kerndos$(if $(KERN_MEGA),-mega)$(if $(KDSTKDIAG),-sd$(KDSTKDIAG))$(if $(NOKDKBD),-nkb$(NOKDKBD))$(if $(DOSRMARK),-drm$(DOSRMARK))
+KDSTAMP := $(BUILD)/.kerndos$(if $(KERN_MEGA),-mega)$(if $(KDSTKDIAG),-sd$(KDSTKDIAG))$(if $(NOKDKBD),-nkb$(NOKDKBD))$(if $(DOSRMARK),-drm$(DOSRMARK))$(if $(DOSDIAG),-ddg$(DOSDIAG))
 $(shell mkdir -p $(BUILD); \
         [ -f $(KDSTAMP) ] || { rm -f $(BUILD)/.kerndos-* $(BUILD)/.kerndos \
                                      $(BUILD)/kerndos.bin \
@@ -8796,7 +8836,7 @@ $(shell mkdir -p $(BUILD); \
 
 $(BUILD)/kerndos.bin: kerndos/kdos.asm $(KERNDOS_INC) $(KERNEL_INC) \
                       apps/dos/dos.asm apps/dos/dosbe.inc apps/dos/dosnet.inc apps/dos/dosh.inc \
-                      apps/dos/dosc.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
+                      apps/dos/dosc.inc apps/dos/dosdiag.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
                       apps/os88api.inc apps/dos/doscall.inc \
                       apps/dos/doscents.inc apps/os88ui.inc apps/os88line.inc \
                       apps/os88sock.inc apps/os88con.inc apps/os88cp437.inc \
@@ -8814,7 +8854,7 @@ $(BUILD)/kerndos.bin: kerndos/kdos.asm $(KERNDOS_INC) $(KERNEL_INC) \
 # and the Memory page's `Load DOS in the HMA` picks; nothing else builds it.
 $(BUILD)/kerndosl.bin: kerndos/kdos.asm $(KERNDOS_INC) $(KERNEL_INC) \
                        apps/dos/dos.asm apps/dos/dosbe.inc apps/dos/dosnet.inc apps/dos/dosh.inc \
-                       apps/dos/dosc.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
+                       apps/dos/dosc.inc apps/dos/dosdiag.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
                        apps/os88api.inc apps/dos/doscall.inc \
                        apps/dos/doscents.inc apps/os88ui.inc apps/os88line.inc \
                        apps/os88sock.inc apps/os88con.inc apps/os88cp437.inc \
@@ -8831,7 +8871,7 @@ $(BUILD)/kerndosl.bin: kerndos/kdos.asm $(KERNDOS_INC) $(KERNEL_INC) \
 # kern_big, kern_emu, and kern_mega since its arm (124.31.1): kern_small has
 # no OSAPI_WM_TIMER, so its DOS.O88 stays without the forward. Each builds into a tree of its
 # own, so the arm needs no stamp.
-DOSW16DEF := $(if $(KERN_SMALL),,-DDOS_WIN16)
+DOSW16DEF := $(if $(KERN_SMALL),,-DDOS_WIN16) $(if $(DOSDIAG),-DDOSDIAG)
 
 # ...and the package that carries it. -DDOSKPART is 18 bytes of part table and
 # nothing else: the standard's 800-byte body is NOT emitted, because this part
@@ -8839,7 +8879,7 @@ DOSW16DEF := $(if $(KERN_SMALL),,-DDOS_WIN16)
 # stub reads them with int 13h.
 $(BUILD)/dospw.bin: apps/dos/dos.asm apps/dos/dosbe.inc apps/dos/dosnet.inc apps/dos/dosh.inc \
                    apps/dos/doshelp.asm apps/os88pself.inc apps/dos/dosset.inc \
-                   apps/dos/dosc.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
+                   apps/dos/dosc.inc apps/dos/dosdiag.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc \
                    apps/os88api.inc apps/dos/doscall.inc \
                       apps/dos/doscents.inc apps/os88ui.inc \
                    apps/os88line.inc apps/os88sock.inc \
@@ -8921,7 +8961,7 @@ $(BUILD)/dossetp.bin: $(BUILD)/dosp.bin tools/dossetchk.py apps/dos/dos.asm \
 # build - the two hosts each carry the other half and would never notice.
 # `all` builds it, because a check nobody runs is a check that rots.
 $(BUILD)/doscore.bin: apps/dos/doscore.asm apps/dos/dos.asm apps/dos/dosbe.inc apps/dos/dosh.inc apps/dos/doshelp.asm \
-                      apps/dos/dosc.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnet.inc \
+                      apps/dos/dosc.inc apps/dos/dosdiag.inc apps/dos/dosw.inc apps/dos/doswm.inc apps/dos/doswabi.inc apps/dos/doswr.inc apps/dos/dosw16.inc apps/win16/w16join.inc apps/win16/w16jgive.inc apps/dos/dosset.inc apps/dos/dosnet.inc \
                       apps/dos/dosnetabi.inc apps/dos/dospktabi.inc apps/dos/dospkt.inc apps/os88api.inc apps/dos/doscall.inc \
                       apps/dos/doscents.inc \
                       apps/os88ui.inc apps/os88line.inc apps/os88sock.inc \
@@ -9018,6 +9058,13 @@ $(BUILD)/dosload.bin: apps/dos/dosload.asm apps/dos/dosicon.inc \
 # bare-name open is the second one.  The root copy is the control.  It is a
 # 720KB disk because both drives of `os8088_5150_herc_sb_720_gla` are 720KB
 # and A: has to match the drive.
+# FRZPROBE.COM - FIELD-NOTES 74's probe: every step a DOS program takes at
+# start, ANNOUNCED before it is taken, so a freeze leaves its step on the
+# glass; run to the end it writes PROBEn.TXT. One binary for a real DOS and
+# for ours (docs/DOS-DEBUGGING.md's method). `make dosdiag` carries it.
+$(BUILD)/FRZPROBE.COM: tests/dostrap/frzprobe.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/frzprobe.asm
+
 $(BUILD)/CWDHERE.COM: tests/dostrap/cwdhere.asm | $(BUILD)
 	$(NASM) -f bin -w+error -o $@ tests/dostrap/cwdhere.asm
 
