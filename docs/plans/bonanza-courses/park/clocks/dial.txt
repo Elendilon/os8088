@@ -1,0 +1,5 @@
+dial: dial0, dial1, dial2, dial3
+blocks 680; occluder masks 205 (of 256), records 1763
+one part, 55930 bytes in RAM (9094 under 65,024)
+on disk: LZ4 15498, LZB 12625
+the longest wholly-hidden run behind each clock (bound 16 gu): 0, 0, 0, 0
