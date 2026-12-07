@@ -291375,11 +291375,16 @@ down-right, `-x` up-left, `+y` down-left, `-y` up-right; both axes `(+, +)`
 down, `(-, -)` up, `(+, -)` right, `(-, +)` left. A **straight** direction
 (down, up, left, right) claims its one arrow; a **diagonal** (a single axis)
 claims both of its arrows. An arrow claimed by one straight direction goes
-to it; one claimed only by diagonals goes to the single diagonal claiming
-it. **Refused** (naming the pad and the route): two routes leaving a pad in
-one direction; an arrow two diagonals claim with no straight one (the author
-moves a route); a route left with no arrow (both of a diagonal's arrows
-straights'). The guest only reads the table (141.22.3's KEYS). The shipped
+to it. The arrows left are MATCHED to the diagonals so that each diagonal
+gets one of its two (2026-12-07, the owner: "make the path work easier" -
+a down-right and a down-left road at one pad, both claiming Down, get Right
+and Left); an arrow still free then goes to the single diagonal claiming
+it, and one two diagonals still share is DEAD at that pad (it takes no
+road). Where every arrow had at most one diagonal claiming it, this is the
+rule as it was, so a map the old rule accepted builds the same table.
+**Refused** (naming the pad and the route): two routes leaving a pad in
+one direction; a diagonal the matching leaves with no arrow (both of its
+arrows straights', or shared with a diagonal that needs them). The guest only reads the table (141.22.3's KEYS). The shipped
 map's, for one: at TRIAL Up is the route to MILL (straight up), Right the
 route to PLAY (straight right), Down and Left the way back to FIRST (its
 down-left diagonal's both).

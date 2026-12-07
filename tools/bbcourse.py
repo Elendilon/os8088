@@ -7671,17 +7671,36 @@ def path_keymap(pth, fname):
         for d, (rt, rev) in dirs.items():               # a straight direction claims its one arrow
             if len(SCREEN_DIR[d][1]) == 1:
                 keys[SCREEN_DIR[d][1][0]] = (rt["i"], rev)
-        for k in range(4):                              # ...an arrow only diagonals claim
-            if keys[k] is not None:
-                continue
-            dg = [(d, v) for d, v in dirs.items() if len(SCREEN_DIR[d][1]) == 2 and k in SCREEN_DIR[d][1]]
-            if len(dg) > 1:
-                raise CourseError("%s:%d: at pad %d the %s arrow is claimed by two diagonals (%s and %s): move a "
-                                  "route (SPEC.md 141.22.4.5)" % (fname, dg[1][1][0]["line"], q["num"],
-                                                                 KEY_ARROWS[k], SCREEN_DIR[dg[0][0]][0],
-                                                                 SCREEN_DIR[dg[1][0]][0]))
-            if dg:
-                keys[k] = (dg[0][1][0]["i"], dg[0][1][1])
+        # ...the arrows only diagonals claim: one claimed by a SINGLE diagonal goes to it (the rule as it was);
+        # a diagonal left with none is then MATCHED to an arrow it shares (2026-12-07: a down-right and a
+        # down-left both claim Down, and take Right and Left); a shared arrow no diagonal needs stays DEAD
+        diag = [(d, v) for d, v in dirs.items() if len(SCREEN_DIR[d][1]) == 2]
+        free = [k for k in range(4) if keys[k] is None]
+        for k in free:
+            dg = [v for d, v in diag if k in SCREEN_DIR[d][1]]
+            if len(dg) == 1:
+                keys[k] = (dg[0][0]["i"], dg[0][1])
+        need = [j for j, (d, v) in enumerate(diag) if (v[0]["i"], v[1]) not in keys]
+        shared = [k for k in free if keys[k] is None]
+        own = {}                                        # shared arrow -> index into diag
+
+        def _aug(j, seen):
+            for k in SCREEN_DIR[diag[j][0]][1]:
+                if k in shared and k not in seen:
+                    seen.add(k)
+                    if k not in own or _aug(own[k], seen):
+                        own[k] = j
+                        return True
+            return False
+        for j in need:
+            if not _aug(j, set()):
+                rt = diag[j][1][0]
+                why = " and ".join(KEY_ARROWS[k] for k in SCREEN_DIR[diag[j][0]][1])
+                raise CourseError("%s:%d: at pad %d the route leaving %s has no arrow: %s are claimed by "
+                                  "straight routes or by another diagonal (SPEC.md 141.22.4.5)" % (
+                                      fname, rt["line"], q["num"], SCREEN_DIR[diag[j][0]][0], why))
+        for k, j in own.items():
+            keys[k] = (diag[j][1][0]["i"], diag[j][1][1])
         for d, (rt, rev) in dirs.items():
             if (rt["i"], rev) not in keys:
                 raise CourseError("%s:%d: the route leaving pad %d %s has no arrow: both of its arrows are "
@@ -40449,9 +40468,6 @@ def _path_checks(courses, res):
         ("two routes crossing", P(("path 19,20 14,20", "path 19,20 23,20 23,24 14,24 14,20")),
          "crosses the route", False),
         ("(A, E) keyed twice", P(("route 2 3 exit 0 ", "route 2 3 exit 1 ")), "already opens", False),
-        # (route 1 -> 2 made to reach pad 2 along +y: its Down and Left, Left the up-left diagonal's too)
-        ("two diagonals sharing an arrow", P(("path 24,25 19,20 ", "path 24,25 19,25 19,20 ")),
-         "claimed by two diagonals", False),
         ("a pad no route opens (unreachable)", P(("route 4 5 exit 0  path 9,15 9,13,1 9,11,1",
                                                   "route 5 4 exit 0  path 9,11,1 9,13,1 9,15")), "not reachable",
          False),
@@ -40501,6 +40517,29 @@ def _path_checks(courses, res):
     except CourseError as e:
         why = str(e)
     res.append(("8R refused: a route left with no arrow (%s)" % why[:80], "has no arrow" in why))
+    # 2026-12-07: two diagonals sharing an arrow are MATCHED (SPEC.md 141.22.4.5): down-right and down-left
+    # both claim Down, so they take Right and Left and Down is dead; with straight left and right as well, the
+    # two are left one arrow between them and that is refused
+    def _syn(dirs):
+        return {"pads": [{"num": n} for n in range(len(dirs) + 1)],
+                "routes": [{"i": i, "a": 0, "b": i + 1, "line": i + 1,
+                            "src": {"pts": [(5, 5, 0), (5 + 3 * dx, 5 + 3 * dy, 0)]}}
+                           for i, (dx, dy) in enumerate(dirs)]}
+    syn = _syn([(1, 0), (0, 1)])
+    try:
+        keys = path_keymap(syn, "<matched>")[0]
+        why = "Up %s, Down %s, Left %s, Right %s" % tuple(keys)
+        good = keys == [None, None, (1, 0), (0, 0)]
+    except CourseError as e:
+        why, good = str(e), False
+    res.append(("8R two diagonals sharing an arrow are matched (down-right Right, down-left Left, Down dead): %s"
+                % why[:120], good))
+    try:
+        path_keymap(_syn([(1, 0), (0, 1), (1, -1), (-1, 1)]), "<shared>")
+        why = "accepted"
+    except CourseError as e:
+        why = str(e)
+    res.append(("8R refused: two diagonals left one arrow between them (%s)" % why[:80], "has no arrow" in why))
     # a lane over a lives counter's digit (was an internal StopIteration, not a refusal); (21, 29), the cell
     # below pad 0's, puts the `lives` frame's digit on pad 0's lane
     fired, msg = _path_refused(_path_sub(dtext, ("lives 16 23", "lives 21 29")), courses,
