@@ -23003,6 +23003,17 @@ SOAK = [
         "VERIFIED TO FAIL on the entry before 9.10.1: 16 bytes of the claim "
         "written at evq_buf's offset. 20s is 17 measured",
         needs=("marty",), serial=True, wants=("build/msstk.o88",)),
+    Row("wdss", "soak", py("tests/wdss.py"), 20.0,
+        "SPEC.md 8.2: cooperative mode's watchdog keeps its 18-tick period "
+        "when the tick lands on a stack that is not LOW_SEG (8.5 refuses the "
+        "switch there - WIN16 and DOS programs live on one). tests/wdstk "
+        "spins without yielding, 6 ticks on its own stack and 2 on LOW_SEG; "
+        "a breakpoint at sch_isr.wd reads [ticks] and the cycle counter at "
+        "every attempt. VERIFIED TO FAIL with the re-arm below the SS test: "
+        "gaps of 256 ticks (67,108,866 cycles) and [sch_hold] wrapped to "
+        "252, 4 attempts and 1 real switch in 600 ticks against 33 and 8. "
+        "20s is 15 measured",
+        needs=("marty",), serial=True, wants=("build/wdstk.o88",)),
     Row("b4walk", "soak", py("tests/b4walk.py"), 40.0,
         "SPEC.md 5.4.1.5: a gfx_blit4 a window CUTS walks the region, every "
         "fragment a piece at the fast path's price. A dithered 200x112 block "

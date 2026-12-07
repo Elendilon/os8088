@@ -14838,6 +14838,14 @@ entered three ways — fall-through from `sch_isr`, the explicit `jmp` from
 three re-arm it, because the counter's meaning is *the budget left before
 the watchdog fires*, spent one tick at a time since the running task last
 reached the switch path, not ticks since the last successful task change.
+**The store comes BEFORE §8.5's SS test**, so a switch that test refuses
+re-arms too: a cooperative task on a stack that is not `LOW_SEG` (a WIN16
+program, §124.2; a DOS program, §96.4.1) has the watchdog tick refused, and
+until this was fixed that refusal left `sch_hold` at 0, the next tick wrapped
+it to 255 and the next attempt came **256 ticks (~14 s) later instead of
+18** — measured on MartyPC as 67,108,866 cycles between attempts, and gated
+by `tests/wdss.py`. `sch_hold` is `.bss`, reached through DS, so the store
+is safe whatever SS holds.
 The only 0 it ever holds is the transient one on the tick that falls
 straight into `sch_switch` and re-arms; `sched_init` arms it **before** it
 installs the int 08h vector, so the ISR never sees `.bss`'s zero (which
