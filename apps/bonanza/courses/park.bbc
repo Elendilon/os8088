@@ -154,3 +154,66 @@ checkpoint 10 33
 checkpoint 9 15
 checkpoint 14 25
 checkpoint 20 15
+# ART (park/ART.md)
+# lawns: 61 tiles of floor paint, 2 motifs (docs/plans/bonanza-courses/park/art.py lawns --install)
+art park_flowers.bba -7 44 world
+art park_flowers.bba -39 60 world
+art park_flowers.bba 25 76 world
+art park_flowers.bba -7 92 world
+art park_grass.bba -167 157 world
+art park_flowers.bba -391 308 world
+art park_grass.bba -71 125 world
+art park_grass.bba -103 141 world
+art park_grass.bba -135 157 world
+art park_grass.bba -359 309 world
+art park_grass.bba -391 325 world
+art park_grass.bba -39 181 world
+art park_grass.bba -71 197 world
+art park_grass.bba -215 213 world
+art park_grass.bba -39 197 world
+art park_flowers.bba -183 212 world
+art park_grass.bba -215 229 world
+art park_grass.bba -375 365 world
+art park_grass.bba -151 229 world
+art park_flowers.bba -183 244 world
+art park_grass.bba -375 381 world
+art park_grass.bba -263 373 world
+art park_flowers.bba 57 252 world
+art park_grass.bba 25 269 world
+art park_flowers.bba -311 420 world
+art park_flowers.bba 121 204 world
+art park_grass.bba 57 269 world
+art park_grass.bba -231 389 world
+art park_flowers.bba -279 420 world
+art park_grass.bba 121 221 world
+art park_grass.bba 89 269 world
+art park_grass.bba 57 285 world
+art park_grass.bba -199 389 world
+art park_grass.bba -231 405 world
+art park_grass.bba 153 221 world
+art park_flowers.bba 89 284 world
+art park_grass.bba -199 405 world
+art park_flowers.bba -55 372 world
+art park_flowers.bba -167 412 world
+art park_grass.bba -199 429 world
+art park_grass.bba -231 485 world
+art park_grass.bba -167 429 world
+art park_grass.bba -199 485 world
+art park_flowers.bba -231 500 world
+art park_grass.bba -167 445 world
+art park_grass.bba -199 501 world
+art park_grass.bba -167 501 world
+art park_flowers.bba -199 516 world
+art park_grass.bba 9 405 world
+art park_grass.bba -135 461 world
+art park_grass.bba -167 517 world
+art park_grass.bba 9 421 world
+art park_flowers.bba -135 516 world
+art park_flowers.bba -167 532 world
+art park_grass.bba 41 421 world
+art park_grass.bba -135 533 world
+art park_grass.bba 41 437 world
+art park_grass.bba -103 533 world
+art park_flowers.bba -135 548 world
+art park_flowers.bba 73 436 world
+art park_grass.bba -103 549 world
