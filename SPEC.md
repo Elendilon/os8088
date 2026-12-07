@@ -289240,6 +289240,20 @@ plus the song's stored bytes, of 65,024), masks and LZ4.
   the pans and what is in them are paint. ALCH (its art stage lifted it
   itself): binding 58,652 with the crystal -> **59,052** with the art
   (5,972 under), masks 230 -> 222, LZ4 +282 (the art +218 more).
+- **ARCHWAY PARK's `gate`** (`_clock_gate`, `_clock_gate_stone`;
+  `park/CLOCKS.md`, 2026-12-07; palette 0's inks by index - green, red,
+  yellow): a little red stone ARCHWAY, the course's own object in small -
+  two piers and a head over a round-headed opening, a keystone, the digits
+  on a yellow plaque in the head, a coping of the course's yellow and green
+  tops - which IVY climbs down the course: **`gate0`** (the start) bare
+  stone; **`gate1`** (the chute) a sprig at the left pier's foot;
+  **`gate2`** (the see-saw) up the piers, a flower; **`gate3`** (the
+  colonnade, the branch's goal) over the head in flower, a pennant on the
+  coping. The stone, plaque, keystone and coping are the face, the leaves
+  ink on it; the pennant and its staff are paint. PARK, unlike the fourteen
+  above, IS in `BZ_COURSES` (course 13), and wears them: against the
+  default frame (MEASURED, `bbcourse.py -o`) part 57,087 -> **57,135**,
+  masks 211 -> **207**, LZ4 15,892 -> 16,222; the runs 0, 0, 0, 0.
 
 None of these fourteen courses is in `BZ_COURSES`, so the shipped game does
 not move: every file `bbcourse.py -o` writes for the default list, the
