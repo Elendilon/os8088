@@ -79,7 +79,7 @@ pad 11 CASTL 22 20                          # Castle Climb: the middle lane's fo
 pad 10 KEEP 18 16                           # Clockwork Keep, above it: the treasury's secret road goes up
                                             # page 2 (NOT designed: where page 1's roads land for now)
 pad 12 VAULT 13 11                          # Treasure Vault: HIDDEN, straight up from the Keep (its page next)
-pad 5 MOON  13  8                           # (stand-in) up-right from the Keep's throne: an end for now
+pad 5 MOON  11  6                           # (stand-in) where the Keep's throne and Summit Rush MEET, up on page 2 (the owner: see the reconnection on its page)
 pad 7 FIRST 11 14                           # (stand-in) where the left lane's bypass lands, just into page 2: an end for now
 
 # route A B exit E [secret] [gate WX WY] path WX,WY[,H] ...
@@ -92,15 +92,16 @@ route 9 15 exit 0  gate 27 29  path 28,30 24,26     # Lodestone Gorge -> the for
 route 13 3 exit 0  path 28,21 24,17                 # Archway Park -> Windmill Lane, up the right lane
 route 13 11 exit 1  path 28,21 25,21 25,20 22,20    # Archway Park's colonnade (exit 1) -> Castle Climb, from its right
 route 15 14 exit 0  path 24,26 20,26 17,23          # the fork's exit 0 -> the left lane, up-left
-route 15 11 exit 1  path 24,26 23,25 23,21 22,20    # the fork's exit 1 -> Castle Climb, up, up-right, up
+route 15 11 exit 1  path 24,26 22,24 22,20          # the fork's exit 1 -> Castle Climb, up, then up-right into it
 route 14 6 exit 0  path 17,23 13,19                 # up the left lane
 route 11 10 exit 0  path 22,20 18,16                # Castle Climb -> Clockwork Keep, up the middle lane
 route 3 4 exit 0  path 24,17 20,13                  # Windmill Lane -> up the right lane
-route 10 5 exit 0  path 18,16 18,13 13,8            # Clockwork Keep's throne -> up-right, then up into page 2
+route 10 5 exit 0  path 18,16 18,13 11,6            # Clockwork Keep's throne -> up-right, then up into page 2
 route 10 12 exit 1 secret  path 18,16 13,11         # the Keep's treasury (exit 1) -> TREASURE VAULT, straight up
 route 14 7 exit 1 secret  path 17,23 17,20 11,14   # the left lane's BYPASS (its foot's hidden exit): up-right,
                                                     # then up past the lanes into page 2
-                                                    # (Summit Rush, the right lane's top, is an END for now)
+route 4 5 exit 0  path 20,13 20,12 14,6 11,6        # Summit Rush -> Moonlit Green (the owner, 2026-12-07): up-right,
+                                                    # up, then up-left into it (appended: a route's number is its line)
 
 # icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX]: frame 0 the rest pose, the rest while the marble rests
 # here; a title on the map in place of the course's ("|" breaks a line), DX px off the icon's centre
@@ -111,14 +112,14 @@ icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
 icon 13 icons/park32x24.bba         48 408  title "Archway|Park"  tdx -8
 icon 3 icons/mill32x24.bba          56 320  title "Windmill|Lane"
-icon 4 icons/summit32x24.bba       120 272  title "Summit|Rush"
+icon 4 icons/summit32x24.bba       120 304  title "Summit|Rush"  tdx 6
 icon 15 icons/junc32x24.bba        -16 408  title "Junction"  tdx 10
 icon 14 icons/alch32x24.bba       -152 328  title "Alchemy|Scales"
 icon 6 icons/playground32x24.bba  -152 272  title "Play|Ground"
-icon 11 icons/castl32x24.bba       -24 328  title "Castle|Climb"
-icon 10 icons/keep32x24.bba        -24 264  title "Clockwork|Keep"  tdx -1
+icon 11 icons/castl32x24.bba       -24 312  title "Castle|Climb"
+icon 10 icons/keep32x24.bba        -24 264  title "Clockwork|Keep"  tdx 5
 icon 12 icons/vault32x24.bba       -16 192  title "Treasure|Vault"  tdx 16
-icon 5 icons/moon32x24.bba          88 144  title "Moonlit|Green"
+icon 5 icons/moon32x24.bba          88 112  title "Moonlit|Green"
 icon 7 icons/trial32x24.bba       -104 168  title "Bounce Trial"
 
 # the SCENERY: art FILE SX SY (SPEC.md 141.23.2).  NONE for now (2026-12-07, the owner): KITE HILL's kites and
@@ -127,5 +128,5 @@ icon 7 icons/trial32x24.bba       -104 168  title "Bounce Trial"
 
 # the lives, one counter a page
 lives 29 36
-lives 21 29
-lives  7  5
+lives 22 30
+lives  4  8
