@@ -785,6 +785,85 @@ def _vault(t, n):
 SHIP_DRAW["vault"] = (_vault, 6)
 
 
+def _park(t, n):
+    """ARCHWAY PARK (2026-12-07, page 1's prototype layout): a stone arch on a strip of grass, a ball rolling
+    through under it from left to right across the frames.  The arch is white-edged cyan stone with a magenta
+    keystone, so it reads on the Hercules as a white outline over grey"""
+    cv = BaseCanvas(32, 24)
+    for x in range(0, 32):                                    # the grass, a white edge on it
+        cv.put(x, 21, 3)
+        for y in (22, 23):
+            cv.put(x, y, 1 if (x + y) % 3 else 0)
+    for x0 in (6, 22):                                        # the legs
+        for y in range(9, 21):
+            for x in range(x0, x0 + 4):
+                cv.put(x, y, 3 if x in (x0, x0 + 3) else (1 if (y // 3 + x) % 2 else 2))
+    for y in range(2, 13):                                    # the arch: a half ring over the legs
+        for x in range(6, 26):
+            dx, dy = x + .5 - 16, y + .5 - 12.5
+            r = math.hypot(dx, dy)
+            if dy <= 0 and 6.0 <= r <= 10.4:
+                cv.put(x, y, 3 if r < 7.0 or r > 9.5 else (1 if (x + y) % 3 else 2))
+    cv.rect(15, 2, 17, 5, 2)                                  # the keystone
+    cv.put(15, 2, 3), cv.put(16, 2, 3)
+    bx = (-2, 5, 12, 19, 26, 33)[t % 6]                       # the ball: in, under, out
+    cv.disc(bx, 18, 2.6, 2)
+    cv.put(bx - 1, 17, 3)
+    return cv
+
+
+def _junc(t, n):
+    """ROUNDHOUSE JUNCTION (stand-in on page 1, 2026-12-07): a small tank engine on its rails, its smoke puffing
+    up in turn, its wheels' white spokes turning"""
+    cv = BaseCanvas(32, 24)
+    for x in range(0, 32):                                    # the rails on their sleepers
+        cv.put(x, 21, 3)
+        if x % 4 == 1:
+            cv.put(x, 22, 1), cv.put(x + 1, 22, 1)
+    cv.rect(5, 10, 21, 18, 2)                                 # the boiler and tank, magenta
+    cv.rect(19, 5, 27, 18, 1)                                 # the cab, cyan, a black window
+    cv.rect(21, 7, 25, 11, 0)
+    cv.rect(18, 4, 28, 6, 3)                                  # its roof
+    cv.rect(7, 5, 10, 10, 3)                                  # the chimney
+    cv.line(5, 10, 21, 10, 3, 1.0)
+    cv.rect(3, 15, 5, 18, 3)                                  # the buffer
+    for wx in (9, 16, 24):                                    # the wheels
+        cv.disc(wx, 19, 2.6, 0)
+        cv.ring(wx, 19, 1.6, 2.6, 3)
+        a = (t % 6) * math.pi / 3
+        cv.put(int(round(wx + 1.4 * math.cos(a))), int(round(19 + 1.4 * math.sin(a))), 3)
+    for k, (sx, sy, r) in enumerate(((9, 2, 1.8), (5, 1, 1.4), (2, 0, 1.0))):     # the smoke, puffing in turn
+        if (t + k) % 3 != 2:
+            cv.disc(sx, sy + (t % 2), r, 3 if k == 0 else 1)
+    return cv
+
+
+def _alch(t, n):
+    """THE ALCHEMIST'S SCALES (stand-in on page 1, 2026-12-07): a balance on its post, its beam rocking as a
+    ball weighs one pan down and lets it up again"""
+    cv = BaseCanvas(32, 24)
+    tilt = (-3, -2, 0, 2, 3, 0)[t % 6]                        # the beam's ends: left down, level, right down
+    cv.rect(15, 5, 17, 21, 3)                                 # the post and its foot
+    cv.rect(10, 21, 22, 23, 1)
+    cv.line(10, 21, 22, 21, 3, 1.0)
+    cv.disc(16, 4, 1.8, 2)                                    # the pivot
+    lx, ly, rx, ry = 4, 6 + tilt, 28, 6 - tilt
+    cv.line(lx, ly, rx, ry, 3, 1.0)                           # the beam
+    for px, py, ball in ((lx, ly, True), (rx, ry, False)):    # the chains and the pans
+        cv.line(px, py, px - 3, py + 6, 1, 1.0)
+        cv.line(px, py, px + 3, py + 6, 1, 1.0)
+        cv.rect(px - 4, py + 6, px + 5, py + 8, 2)
+        cv.line(px - 4, py + 6, px + 4, py + 6, 3, 1.0)
+        if ball:
+            cv.disc(px + .5, py + 3.6, 2.2, 1)
+            cv.put(px, py + 3, 3)
+    return cv
+
+
+for _stem, _fn in (("park", _park), ("junc", _junc), ("alch", _alch)):
+    SHIP_DRAW[_stem] = (_fn, 6)
+
+
 def scenery():
     """-> {file: (canvas, SX, SY, what)}: the three pieces, each placed in the map's PICTURE px relative to the
     page-0 CGA window's top-left (an `art` statement's SX SY, SPEC.md 141.23.2), every origin a block's corner"""

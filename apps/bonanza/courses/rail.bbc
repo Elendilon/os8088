@@ -1,9 +1,9 @@
-# ROUNDHOUSE JUNCTION (RAIL; docs/plans/bonanza-courses/RAIL.md): a model railway.  Round the oval from the
+# ROUNDHOUSE JUNCTION (JUNC - RAIL is the guard-rail test course's ID, rails.bbc; docs/plans/bonanza-courses/RAIL.md): a model railway.  Round the oval from the
 # station - the level crossing, the tunnel, the signal box's points, the steel express up the incline - to the
 # ROUNDHOUSE, whose turntable deals the ball onto the MOUNTAIN line (exit 0, the summit halt) or the COAST line
 # (exit 1, the pier).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/rail/sketch.py --bbc
-# --force; in no build (no BZ_COURSES entry, no pathway pad).
-course RAIL "Roundhouse Junction"
+# --force; a STAND-IN on the pathway's page 1 since 2026-12-07 (BZ_COURSES, pad 15).
+course JUNC "Roundhouse Junction"
 guide                     # a REAL course: held to the course guide's checkable rules
 width 112
 origin 448

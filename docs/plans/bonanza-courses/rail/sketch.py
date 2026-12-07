@@ -36,7 +36,7 @@ HEAD = """
 # ROUNDHOUSE, whose turntable deals the ball onto the MOUNTAIN line (exit 0, the summit halt) or the COAST line
 # (exit 1, the pier).  REFINED to the course guide.  Written by docs/plans/bonanza-courses/rail/sketch.py --bbc
 # --force; in no build (no BZ_COURSES entry, no pathway pad).
-course RAIL "Roundhouse Junction"
+course JUNC "Roundhouse Junction"
 guide                     # a REAL course: held to the course guide's checkable rules
 width %d
 origin %d
