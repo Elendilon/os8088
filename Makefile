@@ -24363,9 +24363,9 @@ bonanza-sizes: $(BUILD)/bonanza.o88
 BZ_SONGS := fairway trial windmill moonlit summit victory attract firstroll timeup littlehop \
             kitehill lodestone clockwork castleclimb vault \
             broadside bigtop pinball regatta hedgehop sugarrush roundhouse \
-            cinder hollowmanor sunkentemple dragonspine pagoda alchemist thunderflume
+            cinder hollowmanor sunkentemple dragonspine pagoda alchemist thunderflume archwaypark
 BZ_MUSSRC := apps/bonanza/music/bank.bmb $(addprefix apps/bonanza/music/,$(addsuffix .bmu,$(BZ_SONGS)))
-BZ_SNDPARTS := $(BZ_ART)/BZSND.BIN $(foreach i,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28,$(BZ_ART)/BZM$(i).BIN)
+BZ_SNDPARTS := $(BZ_ART)/BZSND.BIN $(foreach i,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29,$(BZ_ART)/BZM$(i).BIN)
 BZ_SGEN := $(BZ_SNDPARTS) $(BZ_ART)/bzsnd.inc
 $(BZ_ART)/.bz-snd: tools/bbmusic.py $(BZ_MUSSRC) | $(BUILD)
 	python3 tools/bbmusic.py -o $(BZ_ART)
