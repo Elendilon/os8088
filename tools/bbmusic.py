@@ -69,7 +69,8 @@ SONGS = ["fairway.bmu", "trial.bmu", "windmill.bmu",
          "dragonspine.bmu",          # Dragon's Spine's
          "pagoda.bmu",               # Porcelain Pagoda's
          "alchemist.bmu",            # The Alchemist's Scales's
-         "thunderflume.bmu"]         # Thunder Flume's
+         "thunderflume.bmu",         # Thunder Flume's
+         "archwaypark.bmu"]          # 29: Archway Park's (course 13, PARK; 2026-12-07)
 
 # songs no course may be built around by default: the finish's tunes (which no course
 # may NAME), the title screen's and the courses' own (SPEC.md 141.50.3: every course
@@ -77,7 +78,8 @@ SONGS = ["fairway.bmu", "trial.bmu", "windmill.bmu",
 NON_COURSE = ("victory", "attract", "firstroll", "timeup", "littlehop", "kitehill", "lodestone", "clockwork",
               "castleclimb", "vault",
               "broadside", "bigtop", "pinball", "regatta", "hedgehop", "sugarrush", "roundhouse",
-              "cinder", "hollowmanor", "sunkentemple", "dragonspine", "pagoda", "alchemist", "thunderflume")
+              "cinder", "hollowmanor", "sunkentemple", "dragonspine", "pagoda", "alchemist", "thunderflume",
+              "archwaypark")
 
 # SPEC.md 141.23.1: the TITLE SCREEN's song is a ONE-SHOT as long as a title
 # demo (bbcourse.TITLE_STEPS, BZ_TSTEPS): its order rows before `loop` play

@@ -25,7 +25,7 @@ accept ball-hidden
 medals 60 75
 limit 90
 palette 0
-music fairway
+music archwaypark       # its own song (2026-12-07): a G major shuffle at Bounce Trial's tempo, its motif an ARCH (park/SONG.md)
 
 start 23 39
 clock 23 37

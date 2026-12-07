@@ -1,0 +1,156 @@
+; BOUNCE BONANZA - song 29, "Archway Park": ARCHWAY PARK's own (SPEC.md 141.20)
+;
+; G MAJOR at 136.5 BPM with a light SHUFFLE: a 16th is one row of 7 then 5
+; sub-ticks (`groove 7 5`), so a beat is 24 sub-ticks as in Bounce Trial and
+; every pair of 16ths leans long-short - a stroll, not a march. Two 4/4 bars a
+; pattern (rows 32, 192 sub-ticks, 3.5 s). ONE SCALE in every part - G A B C
+; D E F#, no other accidental - so no note is raised in one part while
+; another has it plain.
+;
+; The owner's brief: upbeat and happy, in the spirit of Downhill Decision's
+; Bounce Trial. So it keeps Trial's TEMPO, its chip lead with the arpeggio
+; sparkle on held notes (`chiparp`, `chiparpm`, and `spkring` so they ring on
+; the speaker too), its two-bar patterns, its off-beat stabs and its octave
+; pops in the bass - and is otherwise its own: major, not dorian; a shuffle,
+; not straight funk; a tune that sings rather than a riff that slaps.
+;
+; The course is a park of stone ARCHWAYS, so the motif is an ARCH: a climb up
+; the G chord to its top and a turn back down, the next bar falling home:
+;   g16 a16 b8 >d8 g8 e16 g16 a8 g8 e8 | d8. <b16 g4 a16 b16 a8 g8 e8 |
+;
+; Intro (1 pattern): the park gate - the harp's bounce alone under hats (the
+;    speaker plays it: `spkbass`), and a run up into the motif.
+; A  (4 patterns), the ARCHWAYS, chip: the arch over G Em, C D, G Em (a higher
+;    answer), and C D G with an octave spring on the landing. A bouncing harp
+;    bass with octave pops, harp stabs on every "and", kick, snare and hats.
+; B  (4 patterns), the COLONNADE, chip: a run of little arches - four 16ths
+;    up and back a beat - each half bar ending on a held, ARPEGGIATED note,
+;    over C D, Bm Em, C D, Am D. Octave bass, a held organ chord, claps.
+; C  (4 patterns), the SEE-SAW and the BOOSTS, glockenspiel: octave leaps
+;    that tip up and back over Em C; the twin boosts - two scale runs a step
+;    apart over G D; the see-saw higher; then the CHUTE, a falling scale from
+;    E6, and the climb out. Stabs on two and four, hats.
+; D  (4 patterns), the SECOND GOAL, chip: the arch stretched into held
+;    arpeggios (G, Em, C, D), the motif's answer once more, and C D G with a
+;    run that lands on the loop's first G.
+; Intro, A B C D for ever: the loop is 32 bars, 3,072 sub-ticks, 56.2 s; one
+; pass with the intro 59.8 s.
+;
+; IN TUNE (KEEP.md section 16's measurements): bass and stabs on the HARP and
+; the held chord on the ORGAN, two of the five patches measured true - not
+; Trial's pluckbass and stab, which read flat as they decay. The lead is the
+; chip Trial has (the owner's sound; its vibrato is centred). Glockenspiel
+; for C.
+; THE SPEAKER: the lead is the tune; `spkbass` gives it the bass where the
+; lead rests (the `q` gaps, which are written over the bass's upper notes).
+; The kick's D, the snare's A and the clap's E are all in G major; no tom
+; (they fall by semitones). One drum of the AdLib's second channel a section
+; (hat, snare and clap share it, so mixing them re-patches every hit): A
+; snare, B and D clap, C and the intro hats; the kick has its own channel.
+
+song archwaypark "Archway Park"
+groove 7 5
+unit 16
+rows 32
+measure 16
+spkbass
+spkring
+voice lead chip
+voice bass harp
+voice chord harp
+
+; --- the intro: the park gate --------------------------------------------------------------
+lead LI  = v13 q0 r:24 o4 d16 e16 f+16 g16 a16 b16 a16 f+16 |
+bass BI  = v10 o3 g8. >g16 <g8 d8 g8. >g16 <g8 d8 | g8. >g16 <g8 d8 d8. >d16 <d8 a8 |
+drum DI  = v8 h8 h8 h8 h8 h8 h8 h8 h8 | k4 h8 h8 h8 h8 h8 h8 |
+
+; --- A: the archways ------------------------------------------------------------------------
+lead LA1 = v13 q0 o4 g16 a16 b8 >d8 g8 e16 g16 a8 g8 e8 |
+           o5 d8. <b16 q12 g4 q0 a16 b16 a8 g8 e8 |
+lead LA2 = v13 q0 o4 c16 d16 e8 g8 >c8 <a16 >c16 d8 c8 <g8 |
+           o5 d8. <a16 q12 f+4 q0 e16 f+16 a8 b8 a8 |
+lead LA3 = v13 q0 o4 g16 a16 b8 >d8 g8 e16 g16 a8 g8 e8 |
+           o4 b8. >d16 q12 e4 q0 g16 a16 g8 e8 d8 |
+lead LA4 = v13 q0 o5 c8 e8 g8 e16 c16 d8 f+8 a8 f+16 d16 |
+           o5 g4 q6 <g8 >g8 q0 d16 <b16 g8 q12 g4 |
+
+; the harp bounces: the root, its octave a 16th before the beat, the fifth above
+bass BGE  = v10 o2 g8. >g16 <g8 >d8 <g8. >g16 <g8 >d8 | o2 e8. >e16 <e8 >e8 <e8. >e16 g8 b8 |
+bass BCD  = v10 o3 c8. >c16 <c8 g8 c8. >c16 <c8 g8 | o3 d8. >d16 <d8 a8 d8. >d16 <d8 c8 |
+bass BCDG = v10 o3 c8. >c16 <c8 g8 d8. >d16 <d8 a8 | o2 g8. >g16 g8 d8 g8. >g16 <g8 d8 |
+
+; the stabs on every "and": one event a beat, its gate cut to 6 sub-ticks (no rests to pack)
+chord PGE  = v8 o4 r8 q18 [d g b]4 [d g b]4 [d g b]4 [d g b]4 [e g b]4 [e g b]4 [e g b]4 q6 [e g b]8
+chord PCD  = v8 o4 r8 q18 [e g >c]4 [e g >c]4 [e g >c]4 [e g >c]4 [d f+ a]4 [d f+ a]4 [d f+ a]4 q6 [d f+ a]8
+chord PCDG = v8 o4 r8 q18 [e g >c]4 [e g >c]4 [d f+ a]4 [d f+ a]4 [d g b]4 [d g b]4 [d g b]4 q6 [d g b]8
+
+drum DA  = v8 k4 s4 k8 k8 s4 | k4 s4 k8. k16 s4 |
+drum DF  = v8 k4 s4 k8 k8 s4 | k8 s8 s8 k8 s16 s16 s16 s16 s8 s8 |
+
+; --- B: the colonnade -------------------------------------------------------------------------
+lead LB1 = v13 q0 o4 e16 g16 >c16 <g16 e16 g16 >c16 e16 @chiparp c4 @chip <a8 g8 |
+           o4 f+16 a16 >d16 <a16 f+16 a16 >d16 f+16 @chiparp d4 @chip c8 <a8 |
+lead LB2 = v13 q0 o4 f+16 b16 >d16 <b16 f+16 b16 >d16 f+16 @chiparpm <b4 @chip a8 f+8 |
+           o4 e16 g16 b16 g16 e16 g16 b16 >e16 @chiparpm e4 @chip d8 <b8 |
+lead LB4 = v13 q0 o4 a16 >c16 e16 c16 <a16 >c16 e16 a16 @chiparpm a4 @chip g8 e8 |
+           o5 @chiparp q12 d4 q0 @chip f+8 a8 >d8 c8 <a8 f+8 |
+
+; octaves, held a beat and a half (the disco's)
+bass SCD = v10 o3 c4. >c8 <c8 >c8 <c4 | o3 d4. >d8 <d8 >d8 <d8 c8 |
+bass SBE = v10 o2 b4. >b8 <b8 >b8 <b4 | o2 e4. >e8 <e8 >e8 <e4 |
+bass SAD = v10 o2 a4. >a8 <a8 >a8 <a4 | o3 d4. >d8 <d8 >d8 <d8 c8 |
+
+chord OCD = @organ v6 o4 [e g >c]1 | [d f+ a]1 |
+chord OBE = @organ v6 o4 [d f+ b]1 | [e g b]1 |
+chord OAD = @organ v6 o4 [e a >c]1 | [d f+ a]1 |
+
+drum DB  = v8 k4 c4 k8 k8 c4 | k4 c4 k8. k16 c8 c8 |
+
+; --- C: the see-saw, the twin boosts and the chute, on the glockenspiel ----------------------
+lead LC1 = @glock v13 q6 o4 e8 >e8 q0 d8 <b8 q6 g8 >g8 q0 e8 d8 |
+           q6 o4 c8 >c8 q0 <a8 g8 q6 e8 >e8 q0 d8 c8 |
+lead LC2 = @glock v13 q0 o4 g16 a16 b16 >c16 d16 e16 f+16 g16 q12 a4 q0 g8 d8 |
+           o4 a16 b16 >c16 d16 e16 f+16 g16 a16 q12 b4 q0 a8 f+8 |
+lead LC3 = @glock v13 q6 o4 b8 >b8 q0 a8 g8 q6 e8 >e8 q0 d8 <b8 |
+           q6 o4 g8 >g8 q0 e8 c8 q6 <g8 >g8 q0 a8 g8 |
+lead LC4 = @glock v13 q0 o6 e16 d16 c16 <b16 a16 g16 f+16 e16 d16 c16 <b16 a16 q12 a4 |
+           q0 o4 d8. f+16 a8. >d16 q12 f+4 q0 e16 f+16 a16 b16 |
+
+; lighter, an octave up: the root and its octave rock with the see-saw (every note C3 or above)
+bass BEC  = v10 o3 e4 >e8 <e8 b4 >e8 <e8 | o3 c4 >c8 <c8 g4 >c8 <c8 |
+bass BGD  = v10 o3 g4 >g8 <g8 d4 g8 b8 | o3 d4 >d8 <d8 a4 >d8 <d8 |
+bass BAD  = v10 o3 a4 >a8 <a8 e4 a8 >c8 | o3 d4 >d8 <d8 a4 >d8 <a8 |
+
+; on two and four, held a quarter's worth
+chord QEC = v8 o4 r4 q36 [e g b]2 [e g b]2 [e g >c]2 q12 [e g >c]4
+chord QGD = v8 o4 r4 q36 [d g b]2 [d g b]2 [d f+ a]2 q12 [d f+ a]4
+chord QAD = v8 o4 r4 q36 [e a >c]2 [e a >c]2 [d f+ a]2 q12 [d f+ a]4
+
+drum DC  = v8 k4 h8 h8 h4 h8 h8 | k4 h8 k8 h4 h8 h16 h16 |
+
+; --- D: the second goal ---------------------------------------------------------------------
+lead LD1 = v13 q0 o5 @chiparp g2 @chip a8 b8 >d8 <b8 | o5 @chiparpm e2. @chip d8 <b8 |
+lead LD2 = v13 q0 o5 @chiparp c2 @chip d8 e8 g8 e8 | o5 @chiparp d2 @chip c8 <b8 a8 f+8 |
+lead LD4 = v13 q0 o5 c8 e8 g8 e16 c16 d8 f+8 a8 >d16 c16 |
+           o5 b8 g8 d8 <b8 @chiparp q12 g4 q0 @chip c16 d16 e16 f+16 |
+
+drum DG  = v8 k4 c4 k8 k8 c4 | k8 c8 c8 k8 c16 c16 c16 c16 r4 |
+
+order LI  BI   -    DI        ; 0: the park gate
+order LA1 BGE  PGE  DA        ; 1: A, the archways - the loop comes back here.  G Em
+order LA2 BCD  PCD  DA        ;    C D
+order LA3 BGE  PGE  DA        ;    G Em: the higher answer
+order LA4 BCDG PCDG DF        ;    C D G: the landing, an octave spring
+order LB1 SCD  OCD  DB        ; 5: B, the colonnade.  C D
+order LB2 SBE  OBE  DB        ;    Bm Em
+order LB1 SCD  OCD  DB        ;    C D
+order LB4 SAD  OAD  DF        ;    Am D
+order LC1 BEC  QEC  DC        ; 9: C, the see-saw.  Em C
+order LC2 BGD  QGD  DC        ;    G D: the twin boosts
+order LC3 BEC  QEC  DC        ;    Em C: the see-saw higher
+order LC4 BAD  QAD  DF        ;    Am D: the chute, and the climb out
+order LD1 BGE  PGE  DB        ; 13: D, the second goal.  G Em
+order LD2 BCD  PCD  DB        ;    C D
+order LA3 BGE  PGE  DB        ;    G Em: the motif's answer once more
+order LD4 BCDG PCDG DG        ;    C D G, and the run onto the loop's G
+loop 1
