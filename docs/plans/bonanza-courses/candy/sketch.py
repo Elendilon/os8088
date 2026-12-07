@@ -60,7 +60,7 @@ p.plan_s = 14
 
 
 def dome(cx, cy, z, h=12):
-    """a GUMDROP: a 2 x 2 dome (SPEC.md 141.44), its crest on the corner (cx, cy)"""
+    """a GUMDROP: a 2 x 2 dome (SPEC.md 142.44), its crest on the corner (cx, cy)"""
     p.raw("hump %d %d %g height %d" % (cx, cy, z, h))
     p.g("hump", at=(cx, cy), z=z, along=None, n=0, h=h)
 
@@ -244,7 +244,7 @@ ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("CANDY
 
 def reach_cells(p):
     """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell
-    outside it does nothing, and the tool says so (SPEC.md 141.53.1)"""
+    outside it does nothing, and the tool says so (SPEC.md 142.53.1)"""
     import tempfile
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import bbcourse as B
@@ -258,7 +258,7 @@ def reach_cells(p):
     return {(rc.wx, rc.wy) for rc in c.reach}
 
 
-# the cells the compiler names IDLE for a statement (SPEC.md 141.53.1: no ball can be there, or nothing stands
+# the cells the compiler names IDLE for a statement (SPEC.md 142.53.1: no ball can be there, or nothing stands
 # in front of one there) at this layout: this sketch's `front` test is coarser than the compiler's, so they go
 NOOC_IDLE = {(6, 2), (7, 2), (7, 9), (7, 10), (8, 2), (8, 8), (9, 2), (10, 2), (11, 2), (11, 17), (12, 11),
              (12, 19), (13, 10), (13, 11), (13, 20), (14, 21), (15, 22), (16, 23), (17, 24), (18, 25), (19, 26),
@@ -271,7 +271,7 @@ NOOC_IDLE = {(6, 2), (7, 2), (7, 9), (7, 10), (8, 2), (8, 8), (9, 2), (10, 2), (
 NOOC_PLAY = {(20, 18), (21, 18), (21, 19)}
 
 def noocclude(p):
-    """SPEC.md 141.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
+    """SPEC.md 142.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
     the course that NO FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open
     edge (ZONE_OUT cells out, as many to each side as it is out, at most 2).  A rail is a wall at every
     height, so the void behind one holds no ball; the jellies' gaps, the canes' jump and the cake's springs all lie in an open
@@ -297,7 +297,7 @@ def noocclude(p):
     solid = floors | set(p.walls)
     front = {(x, y) for (x, y) in band if any((x + i, y + j) in solid for i in range(4) for j in range(4) if i or j)}
     cells = (band - zone) & reach_cells(p) & front       # (something must stand in front of a ball there)
-    cells -= NOOC_IDLE                                 # (the compiler's own idle verdict, SPEC.md 141.53.1)
+    cells -= NOOC_IDLE                                 # (the compiler's own idle verdict, SPEC.md 142.53.1)
     cells -= NOOC_PLAY                                 # (the compiler's: the ball is there in play)
     rows = {}
     for (x, y) in sorted(cells):

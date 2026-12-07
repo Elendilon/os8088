@@ -60,13 +60,13 @@ UNREGISTERED = {
                "Drivers-page tick, the guest readers - imported by zipmodel, "
                "zipdrive, zipnone and zipspeed",
     "bonanza_dsplit.py": "a module: tests/bonanza_phys.py --check (the bonanzaphyshost row) "
-                         "imports and runs it - BONANZA's split cells under unicorn (SPEC.md 141.24, D3); "
+                         "imports and runs it - BONANZA's split cells under unicorn (SPEC.md 142.24, D3); "
                          "its red arms by hand, --reds",
     "bonanza_av.py": "a module: tests/bonanza_phys.py --check (the bonanzaphyshost row) imports and "
-                     "runs it - BONANZA's AV model (SPEC.md 141.29) in bz_occ under unicorn against bbcourse's, "
+                     "runs it - BONANZA's AV model (SPEC.md 142.29) in bz_occ under unicorn against bbcourse's, "
                      "every course; its red arms by hand, --red amodel | acache | aneigh",
     "bonanza_dfield.py": "a module: tests/bonanza_phys.py --check (the bonanzaphyshost row) "
-                         "imports and runs it - BONANZA's FIELD cells under unicorn (SPEC.md 141.28, C3); "
+                         "imports and runs it - BONANZA's FIELD cells under unicorn (SPEC.md 142.28, C3); "
                          "its red arms by hand, --reds",
     "modkeep.py": "run by the `modcache` row (tests/modcache.py imports and "
                   "runs it): every on-demand module kept in RAM after its "

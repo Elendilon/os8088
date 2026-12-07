@@ -160,7 +160,7 @@ p = Rail("RAIL", "Roundhouse Junction", "MEDIUM",
 BED, DECK, ROCK, BRICK, SEA = (150, 200, 150), (205, 150, 95), (160, 160, 175), (200, 120, 100), (120, 170, 220)
 for s, c in (("T", BED), ("P", DECK), ("M", ROCK), ("R", BRICK), ("C", SEA)):
     p.col(s, c)
-p.uses.add("archway")                # the tunnel's pipe is rolled OVER (`top`, SPEC.md 141.12.3.7)
+p.uses.add("archway")                # the tunnel's pipe is rolled OVER (`top`, SPEC.md 142.12.3.7)
 
 CURB = (235, 235, 245)               # a half-unit kerb wall: the rail on a NEAR side (+x, +y), which a guard rail
                                      # would stand in front of the ball on (occluder records: RAIL.md 11, the size)
@@ -235,7 +235,7 @@ p.guard(31, 10, 33, 11, sides=["-y"])
 
 # 5. THE EXPRESS: a steel pad, THE SPIKED TRACK (only the locomotive rolls over it), boost pads round the curve,
 # a rubber pad and up THE INCLINE.  (The prototype made the incline the steel gate; steel does not climb it,
-# rubber does from rest: MEASURED, RAIL.md 3.  Railway spikes are steel's: SPEC.md 141.38, steel never dies on a
+# rubber does from rest: MEASURED, RAIL.md 3.  Railway spikes are steel's: SPEC.md 142.38, steel never dies on a
 # spike's tip)
 p.floor("T", 33, 12, 35, 28, Z1, "the EXPRESS straight")
 p.wall(35, 12, 36, 28, Z1 + 0.5, col=CURB, note="the express's outer KERB, half a unit: a guard rail here stood in "
@@ -334,7 +334,7 @@ p.wall(39, 29, 40, 30, ZS + 4.5, col=(240, 240, 250), note="the lighthouse")
 
 
 def noocclude(p, keep=()):
-    """SPEC.md 141.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
+    """SPEC.md 142.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
     tool cuts occluders for) less the FALL ZONE of every open edge.  LODE's (lode/sketch.py), with RAIL's own walls:
     a wall (a house, a hill, a crag) is never stood on.  An OPEN edge is one of a floor a ball can stand on
     with no rail, the void across it; its fall zone is the cone a ball leaving it crosses before it is killed:
@@ -386,7 +386,7 @@ def noocclude(p, keep=()):
 
 
 ZONE_OUT = 4
-# the cells the compile reports a `noocclude` does nothing at (SPEC.md 141.53.1's note), read off the compile
+# the cells the compile reports a `noocclude` does nothing at (SPEC.md 142.53.1's note), read off the compile
 # (c.nooc_idle) and left out so no statement is stale
 NOOC_IDLE = {(7, 17), (7, 18), (7, 19), (7, 20), (8, 4), (8, 5), (8, 6), (8, 7), (8, 8), (8, 9), (9, 4), (10, 4), (14,
              33), (14, 34), (14, 35), (15, 19), (15, 33), (15, 34), (15, 35), (16, 1), (16, 2), (16, 3), (16, 4), (16,

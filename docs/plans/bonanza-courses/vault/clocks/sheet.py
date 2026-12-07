@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import clockkit                                        # noqa: E402
 
 # the course's colour select: palette 0, bright, `ground 15` - colour 0 is BRIGHT WHITE here, not black, so the
-# tool's BLK ink (the edges, the void, the digits' default ink) is white on the CGA (SPEC.md 141.16.6)
+# tool's BLK ink (the edges, the void, the digits' default ink) is white on the CGA (SPEC.md 142.16.6)
 clockkit.PALS[0] = ((255, 255, 255), (85, 255, 85), (255, 85, 85), (255, 255, 85))
 
 POSITIONS = ("the vault floor (10, 14)",)

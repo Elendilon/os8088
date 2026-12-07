@@ -17,7 +17,7 @@ boxes identical on both cards before the 2-word block and the MUL were
 added; after them only the quick set ran (boxw both cards, row both cards,
 col / rows / misc / vr on the CGA: identical; the Hercules' col, rows, misc
 and vr did not run).  NO MartyPC measurement was taken of the new code.
-Not done: make's gates, SPEC.md 141.13.4.4, the fastwrap red arm's anchor
+Not done: make's gates, SPEC.md 142.13.4.4, the fastwrap red arm's anchor
 in tests/bonanza_ring.py (it names the old tail).
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
@@ -68,7 +68,7 @@ index 78d74ea..d843f50 100644
 -; bz_rbR - AX = a world card row R -> AX = rb * R (mod 64K; every caller masks
 -; it to the 8KB ring): the CGA's 80 R = 64 R + 16 R, the Hercules' 90 R =
 -; 64 R + 16 R + 8 R + 2 R - shifts and adds where wave 0 had a MUL (SPEC.md
--; 141.9 item 4).  NO FASTER than that MUL: with the call, the push/pop and
+-; 142.9 item 4).  NO FASTER than that MUL: with the call, the push/pop and
 -; the card test at the 8088's fetch floor it is ~170 clocks on the CGA and
 -; ~190 on the Hercules against ~150 for `mul word [bz_rb]` and its operand
 -; (wave 0b's review); it stays because it leaves DX alone.  And since rb = 2W,
@@ -103,7 +103,7 @@ index 78d74ea..d843f50 100644
 -    ret
 -
  ; -----------------------------------------------------------------------------
- ; bz_row - THE ROW WRITER (SPEC.md 141.2 rules 1 and the full write): world
+ ; bz_row - THE ROW WRITER (SPEC.md 142.2 rules 1 and the full write): world
  ; card row AX, world word columns BX .. BX+CX-1 (CX at least 1), every line of
 @@ -535,7 +497,7 @@ bz_row:
      inc word [bz_nrow]
@@ -129,20 +129,20 @@ index 78d74ea..d843f50 100644
  ; bz_boxw - box SI (a descriptor) to the card, a line at a time, each line
 -; split where it crosses the ring's 8KB end.  DS = ours.  Preserves all.
 +; split where it crosses the ring's 8KB end.  DS = ours.  Preserves all but AX.
- ; The LATER of two boxes of one group skips their overlap (SPEC.md 141.9 item
- ; 5, 141.11.10.2): its lines in the band (xlo, xhi] of lines-left counts write
+ ; The LATER of two boxes of one group skips their overlap (SPEC.md 142.9 item
+ ; 5, 142.11.10.2): its lines in the band (xlo, xhi] of lines-left counts write
  ; only the words left of [xa, xb) and right of it - the earlier box already
  ; put those bytes there, the same bytes.  bz_mkboxes sets the band in the
  ; descriptor (+10 .. +16); xhi = 0 is none.
  ;
--; THE WHOLE-ROW PATH (SPEC.md 141.13.4.4): a box with no band, 3 or 4 words
+-; THE WHOLE-ROW PATH (SPEC.md 142.13.4.4): a box with no band, 3 or 4 words
 -; wide, writes each card row it covers from the row's FIRST line by an
 -; unrolled block - the CGA's two lines, the Hercules' four, `movsw` x w a
 -; line, the bank's step folded into an `add di` and the buffer's (2 bytes a
 -; line for a 3-word box) into `inc si` - the ring's end tested once a card
 -; row, as the per-line loop does (a crossing row goes to bz_wseg).  A row the
 -; box starts or ends inside, and any other width, take the per-line loop.
-+; THE WHOLE-ROW PATH (SPEC.md 141.13.4.4, 141.57): a box with no band, 2 to 4
++; THE WHOLE-ROW PATH (SPEC.md 142.13.4.4, 142.57): a box with no band, 2 to 4
 +; words wide, goes out by an unrolled BLOCK (.b2n, .b3n, .b4n): a card row a
 +; turn - the Hercules' four lines, of which the CGA's two are the last two -
 +; `movsw` x w a line, the bank's step and the way to the next row two register
@@ -162,7 +162,7 @@ index 78d74ea..d843f50 100644
 +    ; inside the routine's own blocks, and .cross pushes the lines it leaves
 +    ; and pops them after .lines, which is balanced in itself.
      cmp byte [bz_vga], 0        ; THE VGA: even bytes to plane 0, odd to plane 1
-     je .c                       ; (141.46.5), the part's
+     je .c                       ; (142.46.5), the part's
      BZ_VCALL BZV_BOXW
      ret
  .c:
@@ -466,7 +466,7 @@ index 78d74ea..d843f50 100644
 -    jz .done
 -    jmp .whole
 -
--; bz_bwrows - bz_boxw's WHOLE-ROW PATH (SPEC.md 141.13.4.4): from DX, the
+-; bz_bwrows - bz_boxw's WHOLE-ROW PATH (SPEC.md 142.13.4.4): from DX, the
 -; offset of a card row's first line (bank 0, BX = 0), the whole card rows of
 -; BP lines left for a box AX + 3 words wide (AX = 0, 1), DS:SI its buffer, ES
 -; the card: each card row by an unrolled block, the ring's end tested once a

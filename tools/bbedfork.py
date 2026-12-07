@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 141.58.81 and 141.58.82, in the REAL window under Xvfb:
+"""SPEC.md 142.58.81 and 142.58.82, in the REAL window under Xvfb:
 
     xvfb-run -a python3 tools/bbedfork.py COURSE.bbc MAIN_POINT     (exit 1 on a failure)
 

@@ -14,7 +14,7 @@ garden has a long way round that needs no Hop at all (the route demo), and, for 
 a straighter line (the GOLD branch).  Rubber only, one exit.
 
 What a HEDGE is here: a raised FLOOR one tile thick, its top ICE.  The engine's `wall` blocks a ball at EVERY
-height (SPEC.md 141.12.3.7: "a wall has no top"), so a hedge that can be hopped must be a floor.  Ice is its look
+height (SPEC.md 142.12.3.7: "a wall has no top"), so a hedge that can be hopped must be a floor.  Ice is its look
 on this palette (green, speckled: a clipped hedge against the chequered lawn); MEASURED, it changes nothing a ball
 that crosses does (HEDGE.md section 3).
 
@@ -41,7 +41,7 @@ protokit.BRANCH_RGBS = [(245, 245, 255), (0, 225, 255), (150, 255, 120), (255, 1
 ORIGIN = 688                      # px.  NOT free (HEDGE.md section 10, MEASURED): the reach needs 672 at least (at 656
 WIDTH = 120                       # cell (4, 44)'s footprint starts at px -8) and the 960 px width allows 720 at most;
                                   # within that the origin sets where the camera's LATTICE falls on the garden (SPEC.md
-                                  # 141.17.6), and 688 is the one of 672, 688 and 704 at which no Hop of the gold line
+                                  # 142.17.6), and 688 is the one of 672, 688 and 704 at which no Hop of the gold line
                                   # meets a pan on either card (G3).  120 columns, not the kit's 128: 1,296 bytes of map
                                   # less, part of what keeps the course ONE part
 HEAD = """
@@ -180,7 +180,7 @@ KX0, KX1, KY0, KY1 = 21, 30, 32, 41                     # the knot's square, 9 x
 TT = (KX0 + 3, KY0 + 3)                                 # the sundial: a 3 x 3 table, its hub the pivot
 OUTER = ring(KX0, KY0, KX1, KY1, gaps=[(KX1 - 1, KY1 - 2), (KX0, KY0 + 1)])
 # the two spokes: the north one behind the sundial, the south one off its front-left corner - never in front of
-# a table cell, where a hedge would hide its ports (SPEC.md 141.43.5)
+# a table cell, where a hedge would hide its ports (SPEC.md 142.43.5)
 OUTER |= {(TT[0] + 1, KY0 + 1), (KX0 + 2, KY1 - 2)}
 # the inner ring stands on the sundial's two BACK sides only: on its front sides it would hide the ports
 INNER = ({(x, KY0 + 2) for x in range(KX0 + 2, KX1 - 2)} | {(KX0 + 2, y) for y in range(KY0 + 2, KY1 - 2)}) - {(KX0 + 2, AY)}
@@ -250,7 +250,7 @@ THORNS = (24, 22)                   # the two rows of thorns, IN PHASE: up 1.2 s
                                     # (G3; 24/21 and 22/21 met one on the Hercules, 21/20 and 22/20 made the autopilot
                                     # Hop up the walk: MEASURED, HEDGE.md section 10)
 # NO ARCH over the walk (the pen-in had three): an archway's near post hides its own cell and the one behind it
-# (SPEC.md 141.39), and on a walk where a ball waits, starts from a flag and dies on thorns every placement tried -
+# (SPEC.md 142.39), and on a walk where a ball waits, starts from a flag and dies on thorns every placement tried -
 # y 27, 26, 25, 23, 22 and 20 - hid it 0.53 - 1.68 s (MEASURED, HEDGE.md section 10).  The roses climb PILLARS on
 # the walk's FAR side, which hide nothing
 p.float(19, 19, 20, 28, thick=1)

@@ -17,13 +17,13 @@ STRUCK.  Host only; nothing in `make` runs it.  ../artkit.py is the kit; this fi
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): a cell's centre (wx, wy) on a floor z units up is at (16 (wx
+Every line is in the WORLD form (SPEC.md 142.58.89): a cell's centre (wx, wy) on a floor z units up is at (16 (wx
 - wy), 8 (wx + wy) + 8 - 8 z), so the pieces stay put whatever the picture's origin does.
 
 `palette 2 ground 1`, by index: 0 is the table's dark BLUE on the CGA (every edge), 1 light CYAN, 2 light RED,
 3 WHITE; on the Hercules 0 is black, 1 and 2 one grey checker, 3 white.  The track is a cyan and white chequer,
 so what reads on it is RED, or a dark line with a white one beside it (bay/ART.md found the same on these inks).
-Every piece here LIES ON THE FLOOR (paint has no depth, SPEC.md 141.23.2: a ball rolling over it is drawn over
+Every piece here LIES ON THE FLOOR (paint has no depth, SPEC.md 142.23.2: a ball rolling over it is drawn over
 it, which is right for paint on the ground) and on a tile no prop draws: nothing stands, so nothing needs the
 void behind it, and no piece costs an occluder mask."""
 import math
@@ -122,7 +122,7 @@ def hazard():
 
 
 # ---- the pieces -> their files and `art` lines ------------------------------------------------------------------
-# The binding number is the ONE part's 8-byte identity form WITH the song (SPEC.md 141.30.4.1): 61,077 of 65,024
+# The binding number is the ONE part's 8-byte identity form WITH the song (SPEC.md 142.30.4.1): 61,077 of 65,024
 # before the art (RAIL.md 9), so the art has about 1,450 bytes and leaves 2,500 for the owner.
 STRUCK = ()
 PIECES = (("rail_stubs", stubs, "ROUNDHOUSE JUNCTION: the turntable's stub signs - a peak on the Mountain line, "

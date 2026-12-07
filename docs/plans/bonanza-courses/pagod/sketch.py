@@ -57,7 +57,7 @@ G, SHATTER = 24, 552                # gravity a step and glass's shatter speed (
 
 def impact(units, v0=0, push=0, free=0.0):
     """the landing speed of a fall of `units`: `free` units of it in still air, the rest in an updraft
-    pushing `push` a step against gravity (SPEC.md 141.34.4, 141.11.8.5)"""
+    pushing `push` a step against gravity (SPEC.md 142.34.4, 142.11.8.5)"""
     left, v, air = units * 8 * 256, v0, free * 8 * 256
     while left > 0:
         v += G - (push if air <= 0 else 0)

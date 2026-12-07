@@ -1,4 +1,4 @@
-# Teleport Test - BONANZA's TELEPORTS test course (SPEC.md 141.59).  A `test` course in no build list: the
+# Teleport Test - BONANZA's TELEPORTS test course (SPEC.md 142.59).  A `test` course in no build list: the
 # selfcheck's section `teleport` and tests/bonanza_phys.py's unicorn scenes compile it from this file.
 #
 # A ground plate at 2 units and a goal platform 4 units over it, nothing between them but four teleports:
@@ -11,11 +11,11 @@
 #       ball rolling over the hole at the bowl's height is not taken, one that drops in and lands on it is.
 course TELE "Teleport Test"
 test
-music fairway    # a test course: SPEC.md 141.50.3, every course names its song
+music fairway    # a test course: SPEC.md 142.50.3, every course names its song
 width  128
 origin 480
 ball   rubber
-uses   tube                                       # a teleport is the TUBE family's (SPEC.md 141.59.5)
+uses   tube                                       # a teleport is the TUBE family's (SPEC.md 142.59.5)
 
 floor rect   4  3 31 28  flat 2                 # the ground plate
 floor rect  18  4 30 12  flat 6                 # the goal's platform, 4 units up: no way up but a teleport
@@ -27,7 +27,7 @@ pit   rect 14 22 19 27 2 depth 14             # D's: an area pit, its one-cell h
 teleport keep    8  6 10  7 to 19  5 out +x
 teleport keep   10 20 12 22 to 19  8 out +x
 teleport launch 22 20 24 22 to 20 10 speed 128 0 200
-teleport keep   16 24 to 19 11 out +x at -2 contact      # D: a CONTACT pad down a well (SPEC.md 141.59.12)
+teleport keep   16 24 to 19 11 out +x at -2 contact      # D: a CONTACT pad down a well (SPEC.md 142.59.12)
 
 start 5 4
 goal  tile 28 10  flat 6

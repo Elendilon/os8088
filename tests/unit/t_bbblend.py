@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""t_bbblend - THE BLEND CHECK (SPEC.md 141.58.6, 141.58.18), on the host, no emulator:
+"""t_bbblend - THE BLEND CHECK (SPEC.md 142.58.6, 142.58.18), on the host, no emulator:
 
  1. BLEND: a lower floor behind a higher one, four units down, so that its
     cell checker runs on above the higher floor's back edge, WARNS (kind
     `blend`, both floors' cells and lines, the seam's pixels, over BLEND_PX);
  2. NOT A BLEND: the same two floors ADJOINED (one height: one floor), and the
-    same two with the drop two units (141.47.2's height phase turns the
+    same two with the drop two units (142.47.2's height phase turns the
     checker over, so two cells of one colour meet along the seam) - no blend;
     and two floors side by side a half and a quarter unit apart (STEP below:
     their cell lattices are OFFSET, so no checker can run on whatever a few
@@ -16,7 +16,7 @@
     let it build under --strict, the warning reported as accepted; a cell of
     neither does not;
  5. SHIPPED: every course in BZ_COURSES, the pathway and the title raises the
-    blend warnings 141.58.18 records (SHIPPED below: PLAYGROUND's) - each compile the compile cache's when it has one, else a
+    blend warnings 142.58.18 records (SHIPPED below: PLAYGROUND's) - each compile the compile cache's when it has one, else a
     core each.
 
 Red arms, by hand (`--quick` skips item 5 for them): make bbcourse.blend_check
@@ -51,7 +51,7 @@ goal  rect 4 10 5 12 flat %s
 start 5 6
 """
 
-# SPEC.md 141.58.18: what the shipped courses raise (the record; a change here is a finding to report)
+# SPEC.md 142.58.18: what the shipped courses raise (the record; a change here is a finding to report)
 SHIPPED = {"playground.bbc": [((26, 31), 101)]}        # floor -8 (line 77) seen on past floor 0 (line 313)
 # (the title's floor 3 behind the half-unit step to 3.5 was a false finding: an offset lattice, 2026-11-29)
 
@@ -142,7 +142,7 @@ def main():
         want = SHIPPED.get(os.path.basename(p), [])
         print("  5. %s: %s" % (os.path.basename(p), got or "no blend"))
         if [g[0] for g in got] != [tuple(x[0]) for x in want]:
-            bad.append("5: %s raises %s, SPEC.md 141.58.18 records %s" % (p, got, want))
+            bad.append("5: %s raises %s, SPEC.md 142.58.18 records %s" % (p, got, want))
     for b in bad:
         print("FAIL", b)
     print("t_bbblend: %s" % ("FAIL" if bad else "ok"))

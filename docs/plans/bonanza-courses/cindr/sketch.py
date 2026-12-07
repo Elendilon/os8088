@@ -208,7 +208,7 @@ throat = {(i, j) for i in (-1, 0) for j in (-1, 0)}
 spikes(lake - throat - {(CWX - CX, y - CY) for y in (23, 24, 25)} - {(3, 1), (3, 2)})
 
 # the lake holds no ball at rest (rubber and glass burst on it, steel never reaches the rim): no records for a
-# ball in its cells (SPEC.md 141.53) - the throat and the causeway keep theirs
+# ball in its cells (SPEC.md 142.53) - the throat and the causeway keep theirs
 LAKE_NOOCC = sorted({(x + CX, y + CY) for (x, y) in lake - throat - {(3, 1), (3, 2)}} -
                     {(x, y) for x in (23, 24) for y in (23, 24)})   # the balcony's lake side: glass passes over it
 for _y in sorted({y for _x, y in LAKE_NOOCC}):

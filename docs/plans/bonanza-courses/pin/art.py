@@ -12,14 +12,14 @@ runs it.  ../artkit.py is the kit; this file is the artwork's SOURCE, and the `.
     python3 docs/plans/bonanza-courses/pin/art.py --png OUT    ...and OUT/picture-cga.png, picture-herc.png and
                                                                OUT/art-pieces.png (each piece, both cards)
 
-Every line is in the WORLD form (SPEC.md 141.58.89, as vault/art.py's and regat/art.py's): X Y are pixels of the
+Every line is in the WORLD form (SPEC.md 142.58.89, as vault/art.py's and regat/art.py's): X Y are pixels of the
 course's own projection, a cell's corner (a, b) at height z at (16 (a - b), 8 (a + b) - 8 z), so the pieces stay
 put whatever the picture's origin does.  The table is laid square to the screen (`box`), so in this projection a
 point (a, s) of the sketch's screen grid, s in the ENGINE's rows, is at x = 16 a, y = 8 s - 8 z, and a box's
 front edge is a flat rectangle facing the player: the backglass's is where the sign hangs.
 
 The inks are palette 1 (ink 0 black, 1 cyan, 2 magenta, 3 white); on the Hercules 1 and 2 are one grey checker,
-so every form is drawn in 0 and 3 as well.  All the pieces are PAINT (SPEC.md 141.23.2): no mask, no record, a
+so every form is drawn in 0 and 3 as well.  All the pieces are PAINT (SPEC.md 142.23.2): no mask, no record, a
 block of picture for each 8 x 8 they change.  None lies on a tile a prop draws."""
 import os
 import re
@@ -157,7 +157,7 @@ SONG_STORED = 2004          # section S, pinball.bmu's 1,994 bytes as the part s
 
 def sizes(B, c):
     """the play compile's sizes; "one8" is the binding figure, the 8-byte identity form PLUS the song (SPEC.md
-    141.30.4.1: under 65,024 or the course is two parts)"""
+    142.30.4.1: under 65,024 or the course is two parts)"""
     sh = c.sstored or [c.stored]
     song = 0 if c.model.get("song") else SONG_STORED
     return {"part": len(c.cga) + song, "one8": B.one_part_len(c.model, 8) + song, "blocks": len(c.blocks),

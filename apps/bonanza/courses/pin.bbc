@@ -1,5 +1,5 @@
 # PINBALL PALACE (PIN; docs/plans/bonanza-courses/PIN.md): the course IS a pinball table, seen head-on (laid
-# square to the screen with `box`, SPEC.md 141.24.4) and played TWICE.  STEEL: the plunger, the arch, a top lane
+# square to the screen with `box`, SPEC.md 142.24.4) and played TWICE.  STEEL: the plunger, the arch, a top lane
 # (the first LOCK light), the bumpers, the saucer (it kicks out by the second light), the right inlane, the two
 # see-saw FLIPPERS over the drain (magnets save steel), the left inlane's gates, the spinner, the RAMP, the LOCK.
 # The lock serves a RUBBER ball into the plunger's trough: rubber is fired again and hops, past the drop

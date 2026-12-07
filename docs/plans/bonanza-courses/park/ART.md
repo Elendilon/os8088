@@ -11,7 +11,7 @@ the tool's model with `BB_CACHE=0`; nothing has been seen on a real screen or an
 
 ## The lever: one tile's paint, placed on many
 
-Every piece is floor PAINT (SPEC.md 141.23.2): no mask, no record, a block of picture for each 8 x 8 it changes. A
+Every piece is floor PAINT (SPEC.md 142.23.2): no mask, no record, a block of picture for each 8 x 8 it changes. A
 motif here is ONE `.bba` placed on many tiles, and it is drawn inside the tile's **middle two blocks** (x -8 - 7,
 y -4 - 3 from its top centre). Every flat tile of the course sits on the same 8 x 8 phase (16 (x - y) and 8 (x + y)
 are multiples of 8, and the top centre falls on a block row's middle and a block column's edge), so those two
@@ -75,7 +75,7 @@ sunlit blades (ink 3) made the majority if the Hercules is to show the turf more
 *(`bbcourse.py -o DIR apps/bonanza/courses/park.bbc`, both rows: the same three `accept`ed warnings - the two
 boost pads HIDDEN and the archway at line 59 - and no new one.)*
 
-**The binding number is the 8-byte identity form** (SPEC.md 141.30.4.1, as HEDGE's and ALCH's): 62,756 without the
+**The binding number is the 8-byte identity form** (SPEC.md 142.30.4.1, as HEDGE's and ALCH's): 62,756 without the
 song before the art, **62,820** after; with the song (853 bytes: the `-o` part less the play compile's) **63,673 of
 65,024, 1,351 spare**. The clock and the song that are still to come for this course are paid from that 1,351, so
 B (+112 more) and C (+368) are affordable only if they are.

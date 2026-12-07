@@ -2,13 +2,13 @@
 
 **INSTALLED: `gate`, a little stone ARCHWAY that ivy climbs down the course (`gate0` - `gate3`).** It is in
 `tools/bbcourse.py` (`_clock_gate`, `_clock_gate_stone`, registered with `_clock_frames("gate", ...)`; the names
-at the end of `CLOCK_STYLES`; SPEC.md 141.18.5.2's last list), lifted the way ALCH's `bal` was
+at the end of `CLOCK_STYLES`; SPEC.md 142.18.5.2's last list), lifted the way ALCH's `bal` was
 ([../alch/CLOCKS.md](../alch/CLOCKS.md)), and named on the four `clock` lines of `apps/bonanza/courses/park.bbc`
 (the only lines of the course this touched). The owner may swap it for B below, or keep the default.
 
 *The brief is the course guide's G23 ([README.md](../README.md) 1.5): the digits fit into the art, no flat
 squares, something on the clock says where in the course it stands. PARK (course 13, the owner's own layout) is a
-park of stone ARCHWAYS (SPEC.md 141.39) with a tube launch, two chutes, a see-saw and a branch along a colonnade
+park of stone ARCHWAYS (SPEC.md 142.39) with a tube launch, two chutes, a see-saw and a branch along a colonnade
 to a second goal. Its four clocks are the owner's and none moved: THE START (23, 37), THE CHUTE (33, 26, on a
 pillar at the first chute's top), THE SEE-SAW (14, 21, on a pillar beside it) and THE COLONNADE (5, 3, on the
 ring of the branch's goal). `palette 0`: ink 1 GREEN, ink 2 RED, ink 3 YELLOW; on the Hercules green and red are
@@ -93,7 +93,7 @@ demo COMPLETE.
    prefixes dropped, the unused `cx`, `fx`, `fy` and `P` tidied); registered with
    `_clock_frames("gate", _clock_gate, (0, 1, 2, 3))`.
 2. `"gate0"` - `"gate3"` at the end of `CLOCK_STYLES`.
-3. SPEC.md 141.18.5.2: a bullet for ARCHWAY PARK's `gate`.
+3. SPEC.md 142.18.5.2: a bullet for ARCHWAY PARK's `gate`.
 4. `park.bbc`'s four `clock` lines: `frame gate0` (start), `gate1` (chute), `gate2` (see-saw), `gate3`
    (colonnade).
 5. Checked (MEASURED): the study's `_gate` and the tool's `_clock_gate` give identical pixels and geometry tops in

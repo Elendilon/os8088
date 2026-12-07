@@ -1,7 +1,7 @@
 # ROUNDHOUSE JUNCTION: the clocks (2026-12-04, the art step)
 
 **INSTALLED (2026-12-04, the clock integration pass).** `tank0` - `tank3` are in `tools/bbcourse.py`
-(`_clock_tank`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+(`_clock_tank`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
 and top compared), and `rail.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as written
 (`BB_CACHE=0`): ONE part, 55,141 bytes in RAM with the song; the 8-byte form 59,599 + the song's 2,221 stored =
 **61,820, 3,204 under 65,024** (the stock crystal's 61,620); 961 blocks, 179 masks, 1,793 records, LZ4 18,191
@@ -130,7 +130,7 @@ solid form, where the crystal's ball is round.
            _CLOCK_DRAW["tank%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_tank(p, x0, y0, tops, q))(_k)
 
 3. Add `"tank0", "tank1", "tank2", "tank3"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `cart`:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `cart`:
    - **What it is**: ROUNDHOUSE JUNCTION's WATER TOWER, in palette 2's inks by index under
      `ground 1` (the tool's black is that course's dark blue on the CGA, its cyan cyan, its magenta
      red, its white white). A riveted tank on a brick pier, with a conical roof and a ball finial.

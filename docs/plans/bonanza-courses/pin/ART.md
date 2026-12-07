@@ -32,7 +32,7 @@ here is IN `apps/bonanza/courses/pin.bbc` ([sketch.py](sketch.py) writes it and 
 
 ![the backglass and the lock, CGA over Hercules](art-pieces.png)
 
-Both are PAINT (SPEC.md 141.23.2): no mask, no record. Every line is in the WORLD form (SPEC.md 141.58.89).
+Both are PAINT (SPEC.md 142.23.2): no mask, no record. Every line is in the WORLD form (SPEC.md 142.58.89).
 `art.py --check` refuses a piece on a tile the play draws (a prop, a teleport's ends, the pad, a flag, the
 start, the cup, a clock, a see-saw, the saucer's pit and sand), read off the course file.
 
@@ -49,7 +49,7 @@ band for the drop targets is lower on the table than the sign; the sign is the j
 
 ## 3. What it costs (MEASURED, `BB_CACHE=0`)
 
-| | part (RAM, song in) | 8-byte identity form + song (the binding one, SPEC.md 141.30.4.1) | blocks | masks | records | LZ4 (class 18,825) |
+| | part (RAM, song in) | 8-byte identity form + song (the binding one, SPEC.md 142.30.4.1) | blocks | masks | records | LZ4 (class 18,825) |
 |---|---|---|---|---|---|---|
 | the refine's course | 55,091 | 62,299 (2,725 under 65,024) | 767 | 226 | 1,938 | 18,695 (130 under) |
 | **as committed** (song cut, marquee gone, the two pieces) | **54,722** | **61,974 (3,050 under)** | **789** | **226** | **1,938** | **18,763 (62 under)** |

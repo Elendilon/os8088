@@ -8,7 +8,7 @@
                                                 guide's run checks and the visibility on each recorded LOG
 
 Take every number with BB_CACHE=0 and JOBS=2 at most.  Each <concept>.txt also carries the part's 8-byte
-identity form plus the song (SPEC.md 141.30.4.1), the size that binds."""
+identity form plus the song (SPEC.md 142.30.4.1), the size that binds."""
 import os
 import sys
 

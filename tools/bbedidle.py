@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 141.58.92, in the REAL window under Xvfb: the builder's jobs start when the author STOPS WORKING, an edit
+"""SPEC.md 142.58.92, in the REAL window under Xvfb: the builder's jobs start when the author STOPS WORKING, an edit
 kills only the jobs whose result it changes, and the check's ROUTE comes after it, in the background.
 
     xvfb-run -a python3 tools/bbedidle.py [COURSE.bbc] [--red]      (exit 1 on a failure; MILL by default)
@@ -19,7 +19,7 @@ kills only the jobs whose result it changes, and the check's ROUTE comes after i
 
 instead SELECTS OCCLUDERS for SECS (45) seconds once the window has settled: a noocclude or a nohide edit on a free
 cell every 4 s, the pointer moving over the course between them, then hands off until every job is done - and
-prints the jobs started and killed during the session and after it (the --red arm: the rules before 141.58.92).
+prints the jobs started and killed during the session and after it (the --red arm: the rules before 142.58.92).
 It fails when, with the new rules, any job starts or is killed while the author works.
 
 Prints the jobs started and killed (app.runs, app.kills) and the times; deletes its own folder."""

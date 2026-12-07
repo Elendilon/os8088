@@ -71,13 +71,13 @@ ball.
 ## As built
 
 Every figure but the picture is PREDICTED (see the table at the top). Nothing here has been played: every
-spring speed, timer, wind strength and jump is arithmetic from SPEC.md 141's constants.
+spring speed, timer, wind strength and jump is arithmetic from SPEC.md 142's constants.
 
 | # | tag | route | autopilot | disk | palette | branches drawn | what the sheet does not settle |
 |---|---|---|---|---|---|---|---|
 | 1 | BAY | 122 tiles | 49 s | 15 KB | 2 ground 1 | SWIM 8, CHEST 21 (the secret), NEST 2 | the quay and the Minnow have no hazard but barrels; steel can walk the plank too, which the sheet keeps as a second answer |
 | 2 | BTOP | 120 | 48 s | 14 KB | 2 ground 1 | STEEL 27, GLASS 16, LEAP 8 | the three wires are not a strict lock: glass can probably hop the low wire. Few rails for a MEDIUM |
-| 3 | PIN | 142 | 57 s | 14 KB | 1 | BONUS 14 | laid square to the SCREEN with `floor box` (141.24.4), so most cells are split and a `way` list is refused: its guide needs real work. No outlanes: the drain is the gap round the flippers |
+| 3 | PIN | 142 | 57 s | 14 KB | 1 | BONUS 14 | laid square to the SCREEN with `floor box` (142.24.4), so most cells are split and a `way` list is refused: its guide needs real work. No outlanes: the drain is the gap round the flippers |
 | 4 | REGAT | 118 | 47 s | 15 KB | 1 ground 1 | - | wind is capped at ground speed, so the tailwind is acceleration on ice, not extra speed, and the crevasse is not a strict glass gate. Picture 960 x 832, over the 900 x 700 guide (so is SPINE) |
 | 5 | HEDGE | 141 | 56 s | 12 KB | 0 ground 1 | GOLD 54, SWIM 10 | a wall has no top, so a hoppable hedge is a raised floor one tile thick, topped with ice for the look (a ball that makes the height slides off). The long way is gentle: only the thorns kill |
 | 6 | CANDY | 129 | 52 s | 16 KB | 1 ground 1 | LACE 20 (the walk under the jellies) | bounce floors add no energy, so a spring starts the jelly chain. First flag 35 tiles in. Picture 896 x 904, the tallest |
@@ -94,7 +94,7 @@ spring speed, timer, wind strength and jump is arithmetic from SPEC.md 141's con
 
 Worth knowing before any of these goes further; each cost a design something.
 
-- **A wall blocks at every height** (141.12.3.7), so nothing hops a wall. HEDGE's hedges are floors.
+- **A wall blocks at every height** (142.12.3.7), so nothing hops a wall. HEDGE's hedges are floors.
 - **One floor a cell.** No room under a room: MANOR's cellar and ALCH's first secret both moved.
 - **Pop-up spikes and bumpers refuse a ramp**; a flag refuses ice; a cup refuses sand and a pit; a clock's or a
   flag's lane may not share picture blocks with a see-saw's or a membrane's.
@@ -118,7 +118,7 @@ the sheet. **REGAT** and **SPINE** have the furthest to go between the idea and 
 ## Built in the engine (2026-12-05): MEASURED by the compiler, not played
 
 All fourteen are now real `.bbc` courses under `apps/bonanza/courses/`, each with a guide, a song, art and a
-clock of its own (SPEC.md 141.18.5.2), and each ONE part. None is in the default build. Each course's own
+clock of its own (SPEC.md 142.18.5.2), and each ONE part. None is in the default build. Each course's own
 sheet (`docs/plans/bonanza-courses/<TAG>.md`) is the authority; this is the summary. "binding" is the 8-byte
 identity form plus the song, which must stay under 65,024; LZ4 is the disk figure (class figure 18,825).
 The times are the autopilot's recorded runs. **Nobody has played one**, and no song has been heard.

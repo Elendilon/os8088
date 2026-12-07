@@ -1,13 +1,13 @@
 ; =============================================================================
 ; apps/bonanza/bzcexp.inc - THE COURSE PART EXPANDED IN PLACE (SPEC.md
-; 141.15.4.4, 141.15.4.5): bz_cexp, the D3 bounds (bz_dfind, bz_drec,
+; 142.15.4.4, 142.15.4.5): bz_cexp, the D3 bounds (bz_dfind, bz_drec,
 ; bz_dval) and the stored forms (bz_cxtab, bz_cx*), assembled into the LOAD
-; PART (bzload.asm, SPEC.md 141.60) - moved whole out of bonanza.asm, whose
+; PART (bzload.asm, SPEC.md 142.60) - moved whole out of bonanza.asm, whose
 ; thunk bz_cexp far-calls it.  The one change: the forms' dispatch table is
 ; the part's own, read through CS.
 ; =============================================================================
 ; -----------------------------------------------------------------------------
-; bz_cexp - THE COURSE PART EXPANDED IN PLACE (SPEC.md 141.15.4.4, 141.15.4.5),
+; bz_cexp - THE COURSE PART EXPANDED IN PLACE (SPEC.md 142.15.4.4, 142.15.4.5),
 ; right after the fetch that DECODED it and before anything reads it.  The
 ; part is BZC2's STORED form: each section's slot [off, off + len) holds a
 ; zero hole and then its dlen stored bytes; the directory (the part's last
@@ -22,7 +22,7 @@
 ; Hercules translates AFTER it (bz_hgen's table lives in bz_boxbuf, which
 ; ROWPLANES and CELLS use as scratch first).  The part is read and written through its
 ; own segment (kern_mega: its LDT selector) in DS or ES, at offsets inside its
-; length; nothing through CS, no segment arithmetic (141.15.11).
+; length; nothing through CS, no segment arithmetic (142.15.11).
 ; DS = ours, [bz_cseg] the part.  Preserves BP, DS, ES.
 ; -----------------------------------------------------------------------------
 bz_cexp:
@@ -58,7 +58,7 @@ bz_cexp:
     ret
 
 ; -----------------------------------------------------------------------------
-; D3 (SPEC.md 141.24.5.2): A PART IS HOSTILE, so a split cell's +0 - +1 - an
+; D3 (SPEC.md 142.24.5.2): A PART IS HOSTILE, so a split cell's +0 - +1 - an
 ; offset IN the part, read through - is BOUNDED before anything reads through
 ; it: inside section D, 4-aligned from D's start, its 2 (TB, LR) or 4
 ; (QUARTERED) records within D's length; a kind 7 - 15 is no split this build
@@ -87,7 +87,7 @@ bz_dfind:
     mov [bz_dhi], dx
     jmp short .n
 .c:
-    cmp al, 'F'                 ; (SPEC.md 141.28.2: the FIELD tables)
+    cmp al, 'F'                 ; (SPEC.md 142.28.2: the FIELD tables)
     jne .c2
     mov [bz_ffo], dx
     add dx, [es:bx + BZX_LEN]
@@ -106,7 +106,7 @@ bz_dfind:
     ret
 
 ; bz_drec - ES:SI a cell of kind AL (4 - 15): CF = 0 and SI its records'
-; offset when they lie in D as 141.24.5.2 says, else CF = 1.  Preserves all
+; offset when they lie in D as 142.24.5.2 says, else CF = 1.  Preserves all
 ; but SI and the flags.
 bz_drec:
     push ax
@@ -140,8 +140,8 @@ bz_drec:
 ; above) and whose records bz_drec refuses becomes an OPEN cell (z0 -128,
 ; flat, VOID, no flags), and every record of D a kind 0 - 3 (above: VOID) -
 ; so the step's window (bz_wsplit) and bz_blocks read only D and only a
-; record of 141.24.5.2's kinds.  A part the tool built has neither (its
-; read_part checks them).  SPEC.md 141.28.2: a FIELD cell whose shape (its
+; record of 142.24.5.2's kinds.  A part the tool built has neither (its
+; read_part checks them).  SPEC.md 142.28.2: a FIELD cell whose shape (its
 ; +1's bits 0 - 3, bit 7 the fifth) is not inside F becomes OPEN.  ES = the
 ; part.  Clobbers AX,
 ; BX, CX, DX, SI.
@@ -206,10 +206,10 @@ bz_cxtab:
     dw bz_cxrtb                 ; 5 ROWTAB
     dw bz_cxway                 ; 6 WAYS
     dw bz_cxcel                 ; 7 CELLS
-    dw bz_cxkit                 ; 8 KITREF (SPEC.md 141.37.4)
+    dw bz_cxkit                 ; 8 KITREF (SPEC.md 142.37.4)
 %if BZ_FORMS & (1 << 9)
 BZ_CXFORMS  equ 3FFh
-    dw bz_cxnib                 ; 9 ROWNIBS (SPEC.md 141.56): a course past
+    dw bz_cxnib                 ; 9 ROWNIBS (SPEC.md 142.56): a course past
 %else                           ; 1,024 blocks, in a build that has one
 BZ_CXFORMS  equ 1FFh
 %endif
@@ -217,10 +217,10 @@ BZ_CXFORMS  equ 1FFh
  %error "bz_cexp: a course part uses a stored form its dispatch table does not hold"
 %endif
 %if BZ_REC != 4
- %error "bonanza: the occluder pass reads D's 4-byte records (SPEC.md 141.15.5.4); bzcourse.inc's BZ_REC is not 4"
+ %error "bonanza: the occluder pass reads D's 4-byte records (SPEC.md 142.15.5.4); bzcourse.inc's BZ_REC is not 4"
 %endif
 
-; 8 KITREF (SPEC.md 141.37.4): the section's pieces at the head of its slot
+; 8 KITREF (SPEC.md 142.37.4): the section's pieces at the head of its slot
 ; are THE KIT's, named by a bitmap (bit i of byte i >> 3, low bit first: kit
 ; piece i of the class), stored first and then the course's own pieces, which
 ; are the slot's tail and in place already.  The kit's class is found by the
@@ -298,7 +298,7 @@ bz_cxkit:
 bz_cxmap:
     mov bp, [es:BZC_BLKOFF]
 %if BZ_NSHC
-    xchg ax, cx                 ; SPEC.md 141.30.12.1: its RAM length / ROWB
+    xchg ax, cx                 ; SPEC.md 142.30.12.1: its RAM length / ROWB
     xor dx, dx                  ; counts (a SHEET's map is n rows, every other
     div word [es:BZC_ROWB]      ; part's BROWS)
     xchg ax, dx
@@ -344,7 +344,7 @@ bz_cxret:
     ret
 
 %if BZ_FORMS & (1 << 9)
-; 9 ROWNIBS (SPEC.md 141.56): ROWPLANES with a NIBBLE a cell - block row r
+; 9 ROWNIBS (SPEC.md 142.56): ROWPLANES with a NIBBLE a cell - block row r
 ; stored as C/2 high bytes (cell j's four high bits at bits 4 (j AND 1) of
 ; byte j >> 1) and then C low bytes; map word j = BLKOFF + 16 (low + 256
 ; high), so a course may pass 1,024 blocks (the part bounds it first).  The
@@ -458,13 +458,13 @@ bz_cxramp:                      ; CX words from AX, DX apart
     ret
 
 ; 6 WAYS: each way's tile (wx, wy), a byte each; written as the ball's picture
-; top-left on the tile's centre (the tool's rule, 141.10.4.5):
+; top-left on the tile's centre (the tool's rule, 142.10.4.5):
 ;   x = 16 a + X0 - 8,  y = 8 s - 2 (z0 + sx + sy) + Y0 - 5 (z0 QUARTER units,
-; SPEC.md 141.48),
+; SPEC.md 142.48),
 ; s = wx + wy, a = wx - wy, z0, sx and sy the tile's CELL's, found as
 ; bzphys.inc finds a cell: ROWTAB[s - SMIN] + 4 ((a - AMIN) >> 1).  NWAY
 ; counts; way w's words end before way w + 1's stored pair.  A way on a FIELD
-; cell (SPEC.md 141.28.10) is at GROUND height, y = 8 s + Y0 - 5 (its +1 is a
+; cell (SPEC.md 142.28.10) is at GROUND height, y = 8 s + Y0 - 5 (its +1 is a
 ; shape, not slopes), and MARKED: bit 0 of its x flipped (bz_auto's test).
 bz_cxway:
     push es
@@ -525,26 +525,26 @@ bz_cxway:
     pop cx
     loop .way
     ret
-.fld:                           ; a FIELD way (141.28.10): x marked, y at the
+.fld:                           ; a FIELD way (142.28.10): x marked, y at the
     xor word [di - 2], 1        ; ground's height
     mov cl, 3
     shl dx, cl
     add dx, [bx + BZG_Y0]
     sub dx, 5
     jmp short .y
-; 7 CELLS (SPEC.md 141.15.6): each cell as in RAM but two fields, each stored
+; 7 CELLS (SPEC.md 142.15.6): each cell as in RAM but two fields, each stored
 ; as its difference from the RULE: a VOID cell's z0 as z0 - rule_z0 (8 bits),
 ; and every cell's SAFE bit XOR rule_safe.  The rule, as the tool builds the
 ; grid (bbcourse.cells_rule is this routine's model):
 ;   V = a cell's lowest corner + 73h, z0 + 2 min(0, sx) + 2 min(0, sy) + 73h
-;       in 8 bits (z0 QUARTER units, SPEC.md 141.48.3), UNSIGNED, for a cell
+;       in 8 bits (z0 QUARTER units, SPEC.md 142.48.3), UNSIGNED, for a cell
 ;       that is not VOID; FFh for a VOID cell and outside the grid
 ;   rule_z0 = the least V within two tiles (Chebyshev in wx and wy) + 81h:
 ;       the least corner less 12 (NEAR), or FFh + 81h = -128 (OPEN).  The bias
 ;       makes OPEN's value the sentinel's and the order the corners' for every
 ;       corner a NEAR cell can hold (-116 .. 127; -116's NEAR z0 IS -128)
 ;   rule_safe = a FLOOR cell with sx = sy = 0 and OBS clear, whatever its
-;       neighbours (141.10.4.3, 2026-11-23: a respawn is the centre at rest)
+;       neighbours (142.10.4.3, 2026-11-23: a respawn is the centre at rest)
 ; The 5 x 5 least is SEPARABLE: A = the least V on the wx diagonal's 5 cells
 ; through a cell, then the least A on the wy diagonal's.  In the grid's rows
 ; a wx step is (row + 1, k + p) and a wy step (row + 1, k + p - 1), p the
@@ -559,9 +559,9 @@ bz_cxway:
 ; two it never reads), so its order is free.  NROWS and KW count; the A
 ; writes stay inside the window (one cell either side of KW, the pads), and
 ; the grid writes inside the slot, whatever the bytes; SAFE reads its own
-; cell alone (141.10.4.3, 2026-11-23: it read the four edge neighbours, in
+; cell alone (142.10.4.3, 2026-11-23: it read the four edge neighbours, in
 ; bz_cxsafe, until then).  DS = ours (the A rows), ES = the part; the frame
-; is SS:BP.  Under the 0.19 s priced on PEAK with bz_cxsafe (141.15.6).
+; is SS:BP.  Under the 0.19 s priced on PEAK with bz_cxsafe (142.15.6).
 BZ_CXRW     equ 44              ; an A row's stride: a pad, KW cells, a pad (1,280 px)
 BZ_CXNS     equ 4 * BZ_BOXB / BZ_CXRW   ; the A rows bz_boxbuf holds
 %if BZ_CXRW < BZ_KWMAX + 2 || BZ_CXNS < 10 || BZ_CXRW & 1
@@ -618,7 +618,7 @@ bz_cxcel:
     mov ax, [es:si + 2]         ; AL = surface : kind, AH = flags
     test al, 15
     jz .scn                     ; VOID: no corner
-    and al, 15                  ; SAFE (141.10.4.3): a FLOOR, OBS clear,
+    and al, 15                  ; SAFE (142.10.4.3): a FLOOR, OBS clear,
     cmp al, 1                   ; sx = sy = 0 - XOR rule_safe into its
     jne .sk                     ; flags.  No neighbour is read (2026-11-23)
     test ah, BZ_FL_OBS          ; a prop's cell: never SAFE
@@ -628,7 +628,7 @@ bz_cxcel:
     xor byte [es:si + 3], BZ_FL_SAFE
 .sk:
     test byte [es:si + 2], 0ch  ; D3: a SPLIT cell (kind 4 - 15): its V by its
-    jnz .ssp                    ; records (141.24.5.3); 141.28.2: a FIELD's, its z0's
+    jnz .ssp                    ; records (142.24.5.3); 142.28.2: a FIELD's, its z0's
     mov dx, [es:si]             ; DL = z0, DH = sy : sx
     call .v
 .ly:                            ; AL = V, what this cell lays
@@ -728,7 +728,7 @@ bz_cxcel:
     ret                         ; a number, which tools/stkbalance.py reads)
 .v:                             ; DL = z0, DH = sy : sx (CL = 4) -> AL = V,
     mov al, 73h                 ; z0 + 2 min(0, sx) + 2 min(0, sy) + 73h, in
-    add al, dl                  ; quarter units (SPEC.md 141.48.3).  Clobbers
+    add al, dl                  ; quarter units (SPEC.md 142.48.3).  Clobbers
     test dh, 8                  ; DX
     jz .lx
     mov dl, dh
@@ -745,7 +745,7 @@ bz_cxcel:
 .ssp:                           ; D3: a split cell's V, the least of its
     mov al, [es:si + 2]         ; records' that are not VOID (FFh: none, or
     and al, 15                  ; records bz_drec refuses) - or a FIELD cell's,
-    cmp al, BZ_KFIELD           ; z0 + 73h (SPEC.md 141.28.2: its +1 is not
+    cmp al, BZ_KFIELD           ; z0 + 73h (SPEC.md 142.28.2: its +1 is not
     jne .ssq                    ; slopes)
     mov dl, [es:si]
     xor dh, dh

@@ -15,7 +15,7 @@ section 13 the owner's playtest list.*
 [hedge/CLOCKS.md](hedge/CLOCKS.md)): three pieces of paint - the JUMP's arrow, chevrons to the ha-ha,
 two lily pads - and a clock study whose pick, a STANDARD ROSE that loses its roses down the course, is
 drawn, priced and checked but waits for the tool's lift (the course ships `crystal` until then).
-**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
+**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 142.30.4.1):
 **64,233** of 65,024 before the art, so the art had 791 bytes; it is **64,537** now (487 under), and
 64,489 with the rose. The first draw (topiary on the piers, roses on the pillars, a wrought-iron gate,
 six pads) put the course in TWO PARTS and was cut back; the struck pieces are kept in `hedge/art.py`.
@@ -263,7 +263,7 @@ route, the route demo and the GOLD run.
 |---|---|
 | the compile (`bbcourse.py --strict --jobs 2 -o DIR hedge.bbc`, about 2.5 min) | rc 0, no warning, nothing `accept`ed |
 | the part | ONE part, **56,033 bytes** of 65,024 with the song and the art: map 19,440, 773 blocks, 2,220 occluder records, **168 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,421, props 3,544, the song 1,138 (55,729 and 754 blocks before the art) |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1) | the 8-byte identity form **63,391** without the song (`one_part_len(model, 8)`, the art's `--price`), **64,537 with it** (the song's 1,146 added): **487 under 65,024**. 64,233 before the art; 64,489 with the rose clock installed |
+| **the ONE-part rule's binding form** (SPEC.md 142.30.4.1) | the 8-byte identity form **63,391** without the song (`one_part_len(model, 8)`, the art's `--price`), **64,537 with it** (the song's 1,146 added): **487 under 65,024**. 64,233 before the art; 64,489 with the rose clock installed |
 | the course budget (reported, never refused) | LZ4 **15,739** against the 90 s class's 18,825: under (3,086 to spare); LZB 12,877 (`--sizes`; 15,459 and 12,623 before the art) |
 | the occluder pass | at most 5 records in a block, 30,160 clocks (bound 50,050), 62 in a block row (128) |
 | NO TRAP | no refusal: the start and the three flags |
@@ -390,7 +390,7 @@ a draft's sizes; with the art the course is the part 56,033 and LZ4 15,739 (sect
 ## 17. The art
 
 [hedge/ART.md](hedge/ART.md) and [hedge/CLOCKS.md](hedge/CLOCKS.md). **The art had 791 bytes**: this
-course's binding number is its one part's 8-byte identity form with the song (SPEC.md 141.30.4.1), 64,233
+course's binding number is its one part's 8-byte identity form with the song (SPEC.md 142.30.4.1), 64,233
 of 65,024 before the art. In the course: the JUMP's arrow on (16, 29), pointing straight up the screen
 over the tall hedge (the gold line's diagonal); chevrons on the fountain lawn's run-up (15, 19 - 20) to
 the ha-ha; two lily pads by the jetty. +19 blocks, 0 masks, +304 bytes in the binding form, +280 LZ4:

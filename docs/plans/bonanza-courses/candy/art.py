@@ -17,13 +17,13 @@ artwork's SOURCE and the `.bba` files it writes are committed:
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z).  The picture's x0 is 416 and y0 92, so a
 block boundary falls on a projection x that is a multiple of 8 and a projection y that is 4 more than one.
 
 `palette 1 ground 1`, by index: 0 is the void's dark BLUE on the CGA (every edge, and "black" paint), 1 cyan, 2
 magenta (the shop's pink), 3 white.  On the Hercules 0 is black, 1 and 2 one grey checker, 3 white - so every form
-is carried by white and blue as well (artkit's rule).  Paint has no depth over the void (SPEC.md 141.23.2); on a
+is carried by white and blue as well (artkit's rule).  Paint has no depth over the void (SPEC.md 142.23.2); on a
 floor top or a face it takes that surface's depth, so every piece here lies on a top or a face.
 
 THE ROOM (CANDY.md section 9): the binding size, the 8-byte identity form plus the song, was 60,979 of 65,024
@@ -232,7 +232,7 @@ def check(arts):
     sys.path.insert(0, os.path.join(A.ROOT, "tools"))
     import bbcourse as B
     c = B.compile_course(os.path.join(A.COURSES, "candy.bbc"))
-    forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 141.30.4.1: both forms must fit one part
+    forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 142.30.4.1: both forms must fit one part
     sh = c.sstored or [c.stored]
     print("art.py: ONE part %d bytes in RAM (of 65,024; the play compile, no song); its 8-byte identity form %d "
           "(%d to spare before the song); %d blocks; %d occluder masks of 256, %d records; LZ4 %d (the 90 s class "

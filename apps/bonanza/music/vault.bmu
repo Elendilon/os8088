@@ -1,4 +1,4 @@
-; BOUNCE BONANZA - song 14, "Treasure Vault": TREASURE VAULT's own (SPEC.md 141.20)
+; BOUNCE BONANZA - song 14, "Treasure Vault": TREASURE VAULT's own (SPEC.md 142.20)
 ;
 ; C LYDIAN at 91 BPM: a 16th is one row of NINE sub-ticks, a bar of 4/4 a
 ; pattern (rows 16, 144 sub-ticks, 2.64 s). ONE SCALE in every part - C D E
@@ -30,7 +30,7 @@
 ; with the intro 34.3 s, so B starts at 13.2 s and ends inside the course's
 ; 35 s.
 ;
-; IN TUNE (measured on the tool's renders, not heard; SPEC.md 141.20.3's row):
+; IN TUNE (measured on the tool's renders, not heard; SPEC.md 142.20.3's row):
 ; - ONE scale in every part, as above. The scale's two semitones are B - C and
 ;   F+ - G; no two parts sound either pair for longer than a passing 8th.
 ; - only the bank's patches MEASURED true on the tool's OPL2 (KEEP.md section

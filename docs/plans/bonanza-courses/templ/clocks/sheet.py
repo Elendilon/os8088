@@ -16,7 +16,7 @@ _sizes = clockkit.sizes
 
 
 def sizes(B, c):
-    """the kit's sizes, and the part's 8-byte IDENTITY form plus the song (SPEC.md 141.30.4.1: the form that binds)"""
+    """the kit's sizes, and the part's 8-byte IDENTITY form plus the song (SPEC.md 142.30.4.1: the form that binds)"""
     lines, d = _sizes(B, c)
     song = len(B._music()[1][B.course_song(c)])
     d["ident8"] = B.one_part_len(B._nosong(c.model), 8) + song

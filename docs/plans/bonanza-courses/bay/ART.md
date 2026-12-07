@@ -34,8 +34,8 @@ palm's first fronds were): what reads everywhere is RED, or a dark silhouette, w
 
 ![each piece in place, CGA over Hercules: the red jack, the pennant, the palm, the trail, the plank's chevrons, the hill's chevrons, the shot, the wreck, the gate](art-pieces.png)
 
-Every line is in the WORLD form (SPEC.md 141.58.89), so the pieces stay put whatever the picture's
-origin does. Art has no depth of its own (SPEC.md 141.23.2): a ball is drawn over it.
+Every line is in the WORLD form (SPEC.md 142.58.89), so the pieces stay put whatever the picture's
+origin does. Art has no depth of its own (SPEC.md 142.23.2): a ball is drawn over it.
 
 | piece | file | where | what, and why it earned its place |
 |---|---|---|---|
@@ -75,7 +75,7 @@ the size that binds BAY (BAY.md 9).
 
 The eight paint pieces are 73 blocks (1,168 bytes of RAM, 898 of LZ4) and no mask: paint has no
 depth of its own. The GATE is the only piece that costs masks and records, because a gate's art is
-its occluder (its shut frame's pixels, SPEC.md 141.41.12.6): it is the dearest piece and the first
+its occluder (its shut frame's pixels, SPEC.md 142.41.12.6): it is the dearest piece and the first
 to strike if the owner wants the masks or the bytes back (the stock `picket` goes back by deleting
 `GATES` from art.py). The pieces share no block, so the sum is the whole.
 

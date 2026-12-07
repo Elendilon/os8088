@@ -16379,7 +16379,7 @@ $(BUILD)/os8088-encoder.zip: $(BUILD)/video.o88 $(VENCBOOT) tools/os88vbundle.py
 	python3 tools/os88vbundle.py $@ --player $(BUILD)/video.o88 --boot $(BUILD)
 
 # THE BOUNCE BONANZA COURSE BUILDER FOR PEOPLE WITH NO os8088 TREE (SPEC.md
-# 141.58.11): the window, the model and its job at the TOP of one folder, every
+# 142.58.11): the window, the model and its job at the TOP of one folder, every
 # tools/ module they import beside them (tools/bbeditbundle.py computes the list
 # with os88vbundle's closure), and the compiler's working files under data/ -
 # the courses, demos, music, the label font and the course lists - in one
@@ -16395,13 +16395,13 @@ $(BUILD)/os8088-course-builder.zip: tools/bbeditbundle.py tools/os88vbundle.py \
 	fonts/tallx.f8 Makefile $(BBGAME_BIN)/.stamp
 	@mkdir -p $(dir $@)
 	python3 tools/bbeditbundle.py $@ --bin $(BBGAME_BIN)
-# ADD TO THE GAME (SPEC.md 141.58.17, 141.58.36): the shipped build's own pieces, copied here so that
+# ADD TO THE GAME (SPEC.md 142.58.17, 142.58.36): the shipped build's own pieces, copied here so that
 # tools/bbgame.py can compose a BONANZA.O88 with the author's courses where there is no assembler - one build
 # holds up to BZ_CRS_MAX courses, its counts data, so the pieces are the shipped package's for every list -
 # with the shipped bzcourse.inc and the map of where its per-course tables sit (ONE probe assembly, seconds).
 # Shipped in the course builder's zip as bbgame-bin/. On demand.
 .PHONY: bbgamebin
-#> [Applications] bbgamebin :: Bounce Bonanza's prebuilt pieces for "add to the game" (tools/bbgame.py, SPEC.md 141.58.36): the shipped package's own, with their table map
+#> [Applications] bbgamebin :: Bounce Bonanza's prebuilt pieces for "add to the game" (tools/bbgame.py, SPEC.md 142.58.36): the shipped package's own, with their table map
 bbgamebin: $(BBGAME_BIN)/.stamp
 $(BBGAME_BIN)/.stamp: $(BUILD)/bonanza.o88 tools/bbgame.py
 	python3 tools/bbgame.py prebuild $(BBGAME_BIN) --build $(BUILD)
@@ -24431,38 +24431,38 @@ $(BUILD)/xmascga360.img: $(XMASCGADISKFILES) tools/os88disk.py Makefile
 .PHONY: xmascga xmascgadisk
 # ==== END XMASCGA ====
 
-# BONANZA (Bounce Bonanza, SPEC.md 141): an isometric rolling-ball game that
+# BONANZA (Bounce Bonanza, SPEC.md 142): an isometric rolling-ball game that
 # hardware-scrolls in both directions on the CGA and the Hercules.  Its art is
 # GENERATED from code and text alone (no input file, no reference game), so
 # this block needs NASM and Python and nothing else: tools/bonanza_assets.py
 # writes the three balls' parts and bzconst.inc, tools/bbcourse.py compiles the
-# text courses (SPEC.md 141.10.3) into one part each and bzcourse.inc.  Every
+# text courses (SPEC.md 142.10.3) into one part each and bzcourse.inc.  Every
 # part is the CGA's: on the Hercules the guest translates it in place at the
-# fetch (SPEC.md 141.11.3).
+# fetch (SPEC.md 142.11.3).
 # `local` in apps/RETIRED.txt: NOT in `all`, on no standard image, allapps
 # floppy or live media; `bonanzadisk` is its own floppy in all four geometries.
 BZ_ART := $(BUILD)/bonanza-art
-# THE COURSES, IN ORDER, NEVER A GLOB (SPEC.md 141.10.3): course K is the K-th
-# of this list, its part row K - and NOTHING ELSE keys by K (SPEC.md 141.22.5.1,
-# 141.14.7.4: the save keys courses by name, the game starts on pathway pad 0's,
+# THE COURSES, IN ORDER, NEVER A GLOB (SPEC.md 142.10.3): course K is the K-th
+# of this list, its part row K - and NOTHING ELSE keys by K (SPEC.md 142.22.5.1,
+# 142.14.7.4: the save keys courses by name, the game starts on pathway pad 0's,
 # the demos and BENCH's exemptions go by NAME).  As listed: 0 FIRST, 1 DOWN (Downhill
 # Decision, the real course 3: since 2026-11-21 in the slot the rubber ball's trial held, TRIAL a TEST
 # course now, in BZ_TESTCRS), 2 MILL (Windmill Lane: the real course 4's attempt 1 since 2026-11-21, in the
-# obstacles' prototype's place - its features TMIL's, SPEC.md 141.54.10), 3 and 4 wave 4's (MOON, Moonlit
-# Green, and PEAK, Summit Rush, SPEC.md 141.14.6), 5 wave 6's PLAYGROUND (PLAY,
-# SPEC.md 141.16.8) - the same K in the BZDEV=1 build, whose TEST courses
+# obstacles' prototype's place - its features TMIL's, SPEC.md 142.54.10), 3 and 4 wave 4's (MOON, Moonlit
+# Green, and PEAK, Summit Rush, SPEC.md 142.14.6), 5 wave 6's PLAYGROUND (PLAY,
+# SPEC.md 142.16.8) - the same K in the BZDEV=1 build, whose TEST courses
 # (BZ_TESTCRS, below: BENCH, the benchmark's, among them) come AFTER every
-# other course and nowhere else (SPEC.md 141.54: the shipped game carries no
+# other course and nowhere else (SPEC.md 142.54: the shipped game carries no
 # test course).  ONE bbcourse.py
 # run compiles the whole list and writes bzcourse.inc WHOLE, its OS88_PART rows
 # included, and the --part list below is built from the same list, so the
 # rows' order and the file's order cannot drift.
-# THE TEST COURSES (SPEC.md 141.54): the courses the rows play, each with a `test` statement, the BZDEV=1
+# THE TEST COURSES (SPEC.md 142.54): the courses the rows play, each with a `test` statement, the BZDEV=1
 # build's alone - BZDEV's block below puts them AFTER every other course, so none shifts a shipped course's K.
 # BENCH (Proving Ground), the benchmark's; TQUIK (the plan's TQUICK) and TCUP, the exits' and the save's (a goal, a cup).
 # TPLY (the plan's TPLAY), the physics and replay rows' (the prototypes' features on one course).
-# TLFT (Two Lifts), SPEC.md 141.12.4.7's: two lifts, the tracked one handed over on its route.
-# TTALL (Tall Test), SPEC.md 141.30.12.8's: the course past one picture part, played in two SHEETS.
+# TLFT (Two Lifts), SPEC.md 142.12.4.7's: two lifts, the tracked one handed over on its route.
+# TTALL (Tall Test), SPEC.md 142.30.12.8's: the course past one picture part, played in two SHEETS.
 # TRIAL (Bounce Trial), the wave-2 prototype whose rubber-bounce legs the rows still play: DOWN took its shipped
 # slot and its pathway pad (2026-11-21), so it is a test course, listed LAST so no other test course's K moved.
 # bbcourse.default_paths() reads this line and BZ_COURSES's first: the selfcheck checks them as well
@@ -24477,7 +24477,7 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
 # (6 FIRST ROLL and 7 LITTLE HOP, the real courses 1 and 2 (wave 11; the pathway's pads 0 and 1 since
 # 2026-11-19): appended when K still mattered; the BZROLL knob that carried them is gone)
 # (8 KITE HILL, 9 LODESTONE GORGE, 10 CLOCKWORK KEEP and 11 CASTLE CLIMB (CASTL, the owner's own), 2026-11-25:
-# the pathway's pads 8, 9, 10 and 11, in the owner's order of that day, SPEC.md 141.22.11.  APPENDED in the
+# the pathway's pads 8, 9, 10 and 11, in the owner's order of that day, SPEC.md 142.22.11.  APPENDED in the
 # order they were made, so every course before them keeps its K - K is not play order, the pathway is.  To take
 # one out of the default build, drop it here AND its pad, routes and icon in path.bbc)
 # (12 TREASURE VAULT (VAULT, the owner's, 2026-12-03): the HIDDEN course behind CLOCKWORK KEEP's treasury (exit 1),
@@ -24486,15 +24486,15 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
 # (14 THE ALCHEMIST'S SCALES (ALCH) and 15 ROUNDHOUSE JUNCTION (JUNC), 2026-12-07: two of the fourteen
 # prototypes (docs/plans/bonanza-courses/protos/), STAND-INS on page 1 of the pathway's prototype layout - ALCH for
 # its hidden exit (the left lane's bypass), JUNC for its two exits (the lower-left fork); appended, so no K moved)
-# wave 8b (SPEC.md 141.19.5): THE PATHWAY, a course of its own beside BZ_COURSES (not in it: not a tour
+# wave 8b (SPEC.md 142.19.5): THE PATHWAY, a course of its own beside BZ_COURSES (not in it: not a tour
 # course, nor the face's, nor a demo's), compiled by the same tool as BZPATH.BIN, the LAST part row
 BZ_PATH := apps/bonanza/courses/path.bbc
 # the PAD-0 TEST KNOBS' map (2026-11-19): the prototype pathway the shipped one replaced, which each knob's
 # path<knob>.sed edits to put its course on pad 0 (their seds name its pads and cells)
 BZ_PATHTEST := apps/bonanza/courses/pathtest.bbc
-# THE TEST MAP (SPEC.md 141.54.6): the BZDEV=1 build's pathway (its block below), never shipped (`test`)
+# THE TEST MAP (SPEC.md 142.54.6): the BZDEV=1 build's pathway (its block below), never shipped (`test`)
 BZ_PATHDEV := apps/bonanza/courses/pathdev.bbc
-#> [Knobs] BZSHAPES=1 :: Bounce Bonanza with its two FIELD-cell test courses, SHAPE and PITS (SPEC.md 141.28): SHAPE is the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/shapes BZSHAPES=1 bonanzadisk)
+#> [Knobs] BZSHAPES=1 :: Bounce Bonanza with its two FIELD-cell test courses, SHAPE and PITS (SPEC.md 142.28): SHAPE is the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/shapes BZSHAPES=1 bonanzadisk)
 # BZSHAPES=1 (the owner, 2026-11-17: "a knob build with various shapes on a course to try ... a course I
 # can easily launch") adds apps/bonanza/courses/shapes.bbc and pits.bbc to BZ_COURSES (after the shipped
 # ones, so every shipped course keeps its K; not on the TOUR, bbcourse.TOUR) and compiles the pathway
@@ -24519,8 +24519,8 @@ BZSHAPESTAMP := $(BUILD)/.bzshapes-$(or $(BZSHAPES),0)
 $(BZSHAPESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzshapes-*
 	@touch $@
-#> [Knobs] BZMAGNET=1 :: Bounce Bonanza with its MAGNETS test course, MAGS (SPEC.md 141.33): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/magnet BZMAGNET=1 bonanzadisk)
-# BZMAGNET=1 (SPEC.md 141.33.10) adds apps/bonanza/courses/magnets.bbc to BZ_COURSES (after the shipped ones,
+#> [Knobs] BZMAGNET=1 :: Bounce Bonanza with its MAGNETS test course, MAGS (SPEC.md 142.33): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/magnet BZMAGNET=1 bonanzadisk)
+# BZMAGNET=1 (SPEC.md 142.33.10) adds apps/bonanza/courses/magnets.bbc to BZ_COURSES (after the shipped ones,
 # so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathmagnet.sed applied: pad 0 becomes MAGS, its exit 1 goes to FIRST on a pad of its
 # own.  BZSHAPES's precedent; the two both claim pad 0, so they are refused together.  STAMPED.
@@ -24545,8 +24545,8 @@ BZMAGNETSTAMP := $(BUILD)/.bzmagnet-$(or $(BZMAGNET),0)
 $(BZMAGNETSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzmagnet-*
 	@touch $@
-#> [Knobs] BZWIND=1 :: Bounce Bonanza with its WIND test course (SPEC.md 141.34): blowers - a gust across a crumbling bridge, a steady wind across a thin path, an updraft only glass rises on - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/wind BZWIND=1 bonanzadisk)
-# BZWIND=1 (SPEC.md 141.34.8, BZSHAPES's precedent) adds apps/bonanza/courses/wind.bbc to BZ_COURSES (after
+#> [Knobs] BZWIND=1 :: Bounce Bonanza with its WIND test course (SPEC.md 142.34): blowers - a gust across a crumbling bridge, a steady wind across a thin path, an updraft only glass rises on - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/wind BZWIND=1 bonanzadisk)
+# BZWIND=1 (SPEC.md 142.34.8, BZSHAPES's precedent) adds apps/bonanza/courses/wind.bbc to BZ_COURSES (after
 # the shipped ones: every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc
 # with apps/bonanza/courses/pathwind.sed applied: pad 0 becomes WIND, FIRST moves to pad 6 (WIND's exit 1).
 # STAMPED; without it the build is byte for byte the knob-less one.  Not with BZSHAPES=1 (both take pad 0).
@@ -24574,7 +24574,7 @@ BZWINDSTAMP := $(BUILD)/.bzwind-$(or $(BZWIND),0)
 $(BZWINDSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzwind-*
 	@touch $@
-#> [Knobs] BZRAIL=1 :: Bounce Bonanza with its GUARD RAIL test course, RAIL (SPEC.md 141.35): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/rail BZRAIL=1 bonanzadisk)
+#> [Knobs] BZRAIL=1 :: Bounce Bonanza with its GUARD RAIL test course, RAIL (SPEC.md 142.35): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/rail BZRAIL=1 bonanzadisk)
 # BZRAIL=1 adds apps/bonanza/courses/rails.bbc to BZ_COURSES (after the shipped ones, so every shipped course
 # keeps its K; not on the TOUR) and compiles the pathway through apps/bonanza/courses/pathrail.sed: pad 0
 # becomes RAIL, FIRST gets pad 6 beside it.  Pad 0 is one course, so BZRAIL and BZSHAPES are refused together.
@@ -24603,8 +24603,8 @@ BZRAILSTAMP := $(BUILD)/.bzrail-$(or $(BZRAIL),0)
 $(BZRAILSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzrail-*
 	@touch $@
-#> [Knobs] BZWATER=1 :: Bounce Bonanza with its WATER test course, WATER (SPEC.md 141.36): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/water BZWATER=1 bonanzadisk)
-# BZWATER=1 (SPEC.md 141.36, the owner's sketch) adds apps/bonanza/courses/water.bbc to BZ_COURSES (after
+#> [Knobs] BZWATER=1 :: Bounce Bonanza with its WATER test course, WATER (SPEC.md 142.36): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/water BZWATER=1 bonanzadisk)
+# BZWATER=1 (SPEC.md 142.36, the owner's sketch) adds apps/bonanza/courses/water.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from
 # path.bbc with apps/bonanza/courses/pathwater.sed applied: pad 0 becomes WATER (a new game rests on it) and
 # FIRST gets a pad of its own beside it.  BZSHAPES's precedent, and not with it (both rewrite pad 0).
@@ -24633,8 +24633,8 @@ BZWATERSTAMP := $(BUILD)/.bzwater-$(or $(BZWATER),0)
 $(BZWATERSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzwater-*
 	@touch $@
-#> [Knobs] BZARCH=1 :: Bounce Bonanza with its ARCHWAY test course, ARCH (SPEC.md 141.39): arches to roll under - one over a steel pad rubber cannot boost past, one to Hop into, a two-wide one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/arch BZARCH=1 bonanzadisk)
-# BZARCH=1 (SPEC.md 141.39.7, BZWATER's precedent) adds apps/bonanza/courses/arches.bbc to BZ_COURSES (after
+#> [Knobs] BZARCH=1 :: Bounce Bonanza with its ARCHWAY test course, ARCH (SPEC.md 142.39): arches to roll under - one over a steel pad rubber cannot boost past, one to Hop into, a two-wide one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/arch BZARCH=1 bonanzadisk)
+# BZARCH=1 (SPEC.md 142.39.7, BZWATER's precedent) adds apps/bonanza/courses/arches.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from
 # path.bbc with apps/bonanza/courses/patharch.sed applied: pad 0 becomes ARCH (a new game rests on it) and
 # FIRST gets a pad of its own beside it.  Not with the other pad-0 knobs.  STAMPED; without it the build's
@@ -24660,8 +24660,8 @@ BZARCHSTAMP := $(BUILD)/.bzarch-$(or $(BZARCH),0)
 $(BZARCHSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzarch-*
 	@touch $@
-#> [Knobs] BZSPIKE=1 :: Bounce Bonanza with its SPIKES test course, SPIKE (SPEC.md 141.38): a spike corridor, pop-up spikes, a glass-only membrane bridge and water over spikes - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/spike BZSPIKE=1 bonanzadisk)
-# BZSPIKE=1 (SPEC.md 141.38, BZWATER's precedent) adds apps/bonanza/courses/spike.bbc to BZ_COURSES (after the
+#> [Knobs] BZSPIKE=1 :: Bounce Bonanza with its SPIKES test course, SPIKE (SPEC.md 142.38): a spike corridor, pop-up spikes, a glass-only membrane bridge and water over spikes - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/spike BZSPIKE=1 bonanzadisk)
+# BZSPIKE=1 (SPEC.md 142.38, BZWATER's precedent) adds apps/bonanza/courses/spike.bbc to BZ_COURSES (after the
 # shipped ones; not on the TOUR) and compiles the pathway from path.bbc with apps/bonanza/courses/pathspike.sed
 # applied: pad 0 becomes SPIKE and FIRST gets a pad of its own beside it.  Not with the other pad-0 knobs.
 # STAMPED; without it the build is byte for byte the knob-less one.
@@ -24686,8 +24686,8 @@ BZSPIKESTAMP := $(BUILD)/.bzspike-$(or $(BZSPIKE),0)
 $(BZSPIKESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzspike-*
 	@touch $@
-#> [Knobs] BZBOOST=1 :: Bounce Bonanza with its BOOST PADS test course, BOOS (SPEC.md 141.40): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/boost BZBOOST=1 bonanzadisk)
-# BZBOOST=1 (SPEC.md 141.40.6) adds apps/bonanza/courses/boost.bbc to BZ_COURSES (after the shipped ones, so
+#> [Knobs] BZBOOST=1 :: Bounce Bonanza with its BOOST PADS test course, BOOS (SPEC.md 142.40): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/boost BZBOOST=1 bonanzadisk)
+# BZBOOST=1 (SPEC.md 142.40.6) adds apps/bonanza/courses/boost.bbc to BZ_COURSES (after the shipped ones, so
 # every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathboost.sed applied: pad 0 becomes BOOS, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24713,8 +24713,8 @@ BZBOOSTSTAMP := $(BUILD)/.bzboost-$(or $(BZBOOST),0)
 $(BZBOOSTSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzboost-*
 	@touch $@
-#> [Knobs] BZHUMP=1 :: Bounce Bonanza with its HUMPS test course, HUMP (SPEC.md 141.44): low and high domes, a ridge, a speed bump steel needs a run at - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/hump BZHUMP=1 bonanzadisk)
-# BZHUMP=1 (SPEC.md 141.44.6) adds apps/bonanza/courses/humps.bbc to BZ_COURSES (after the shipped ones, so
+#> [Knobs] BZHUMP=1 :: Bounce Bonanza with its HUMPS test course, HUMP (SPEC.md 142.44): low and high domes, a ridge, a speed bump steel needs a run at - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/hump BZHUMP=1 bonanzadisk)
+# BZHUMP=1 (SPEC.md 142.44.6) adds apps/bonanza/courses/humps.bbc to BZ_COURSES (after the shipped ones, so
 # every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathhump.sed applied: pad 0 becomes HUMP, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24740,8 +24740,8 @@ BZHUMPSTAMP := $(BUILD)/.bzhump-$(or $(BZHUMP),0)
 $(BZHUMPSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzhump-*
 	@touch $@
-#> [Knobs] BZQSTEP=1 :: Bounce Bonanza with its QUARTER STEPS test course, QSTP (SPEC.md 141.48): eight lanes stepping up 1/4 to 2 units from one plate, every step of the quarter-unit ladder side by side - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/qstep BZQSTEP=1 bonanzadisk)
-# BZQSTEP=1 (SPEC.md 141.48, BZHUMP's precedent) adds apps/bonanza/courses/qsteps.bbc to BZ_COURSES (after the
+#> [Knobs] BZQSTEP=1 :: Bounce Bonanza with its QUARTER STEPS test course, QSTP (SPEC.md 142.48): eight lanes stepping up 1/4 to 2 units from one plate, every step of the quarter-unit ladder side by side - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/qstep BZQSTEP=1 bonanzadisk)
+# BZQSTEP=1 (SPEC.md 142.48, BZHUMP's precedent) adds apps/bonanza/courses/qsteps.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathqstep.sed applied: pad 0 becomes QSTP, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24767,8 +24767,8 @@ BZQSTEPSTAMP := $(BUILD)/.bzqstep-$(or $(BZQSTEP),0)
 $(BZQSTEPSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzqstep-*
 	@touch $@
-#> [Knobs] BZGATE=1 :: Bounce Bonanza with its SWITCHES, KEYS, GATES and DRAWBRIDGE test course, GATE (SPEC.md 141.41): a plate's gate, a key's gate, a timed drawbridge and a switched one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/gate BZGATE=1 bonanzadisk)
-# BZGATE=1 (SPEC.md 141.41.6, BZBOOST's precedent) adds apps/bonanza/courses/gate.bbc to BZ_COURSES (after the
+#> [Knobs] BZGATE=1 :: Bounce Bonanza with its SWITCHES, KEYS, GATES and DRAWBRIDGE test course, GATE (SPEC.md 142.41): a plate's gate, a key's gate, a timed drawbridge and a switched one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/gate BZGATE=1 bonanzadisk)
+# BZGATE=1 (SPEC.md 142.41.6, BZBOOST's precedent) adds apps/bonanza/courses/gate.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathgate.sed applied: pad 0 becomes GATE, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24794,8 +24794,8 @@ BZGATESTAMP := $(BUILD)/.bzgate-$(or $(BZGATE),0)
 $(BZGATESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzgate-*
 	@touch $@
-#> [Knobs] BZTILT=1 :: Bounce Bonanza with its SEE-SAW test course, TILT (SPEC.md 141.42): a ledge only light glass reaches, a gate the ball's weight lays down, a rocker - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/tilt BZTILT=1 bonanzadisk)
-# BZTILT=1 (SPEC.md 141.42.7, BZBOOST's precedent) adds apps/bonanza/courses/tilt.bbc to BZ_COURSES (after the
+#> [Knobs] BZTILT=1 :: Bounce Bonanza with its SEE-SAW test course, TILT (SPEC.md 142.42): a ledge only light glass reaches, a gate the ball's weight lays down, a rocker - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/tilt BZTILT=1 bonanzadisk)
+# BZTILT=1 (SPEC.md 142.42.7, BZBOOST's precedent) adds apps/bonanza/courses/tilt.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathtilt.sed applied: pad 0 becomes TILT, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build's courses and demos are the
@@ -24821,8 +24821,8 @@ BZTILTSTAMP := $(BUILD)/.bztilt-$(or $(BZTILT),0)
 $(BZTILTSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bztilt-*
 	@touch $@
-#> [Knobs] BZTURN=1 :: Bounce Bonanza with its QUARTER-TURN TURNTABLE test course, TURN (SPEC.md 141.43): half-filled tables turning a quarter turn a second, crossed on the turn - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/turn BZTURN=1 bonanzadisk)
-# BZTURN=1 (SPEC.md 141.43.7, BZBOOST's precedent) adds apps/bonanza/courses/turntable.bbc to BZ_COURSES (after
+#> [Knobs] BZTURN=1 :: Bounce Bonanza with its QUARTER-TURN TURNTABLE test course, TURN (SPEC.md 142.43): half-filled tables turning a quarter turn a second, crossed on the turn - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/turn BZTURN=1 bonanzadisk)
+# BZTURN=1 (SPEC.md 142.43.7, BZBOOST's precedent) adds apps/bonanza/courses/turntable.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc
 # with apps/bonanza/courses/pathturn.sed applied: pad 0 becomes TURN, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24848,9 +24848,9 @@ BZTURNSTAMP := $(BUILD)/.bzturn-$(or $(BZTURN),0)
 $(BZTURNSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzturn-*
 	@touch $@
-#> [Knobs] BZFSHOW=1 :: Bounce Bonanza's SHOW rule on every course's FIELD cells - a ball ON a shape drawn whole, fewer occluder records (SPEC.md 141.28.6): the owner's toggle, off by default (make BUILD=build/shapesb BZSHAPES=1 BZFSHOW=1 bonanzadisk)
+#> [Knobs] BZFSHOW=1 :: Bounce Bonanza's SHOW rule on every course's FIELD cells - a ball ON a shape drawn whole, fewer occluder records (SPEC.md 142.28.6): the owner's toggle, off by default (make BUILD=build/shapesb BZSHAPES=1 BZFSHOW=1 bonanzadisk)
 # BZFSHOW=1 (the owner, 2026-11-17: "A is actually better ... B is still cheaper, in every way; so can we keep
-# it around as a toggle we can turn on at will?") passes --fshow to bbcourse.py: SPEC.md 141.28.6's SHOW rule
+# it around as a toggle we can turn on at will?") passes --fshow to bbcourse.py: SPEC.md 142.28.6's SHOW rule
 # (a FIELD cell's poses only from BZ_CLIMB up, airborne, a pose's pixels only past FSHOW = 8 lit px, and no
 # OCCG on a FIELD cell) on every course. Off, a FIELD cell's ball is cut at every real pose and its cell
 # carries OCCG. A course without FIELD cells is byte for byte the same either way; a course's own `fshow`
@@ -24865,9 +24865,9 @@ BZFSHOWSTAMP := $(BUILD)/.bzfshow-$(or $(BZFSHOW),0)
 $(BZFSHOWSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzfshow-*
 	@touch $@
-# (BZHEADROOM=1, SPEC.md 141.58.17.1's knob, is gone: since 141.58.36 its two capacities - BZ_NSIGN 255 and
+# (BZHEADROOM=1, SPEC.md 142.58.17.1's knob, is gone: since 142.58.36 its two capacities - BZ_NSIGN 255 and
 # BZ_PAD_EXITS for BZ_PAD_MAX pads - are the shipped build's, and the pad count is a byte of data)
-#> [Knobs] BZSHADOW=1 :: Bounce Bonanza's CAST SHADOWS (SPEC.md 141.47.5): light from -x+y onto every course, a 50% dither on the tops a shadow falls on - off by default, kept for a disk that can afford its bytes (make BUILD=build/shadow BZSHADOW=1 bonanzadisk)
+#> [Knobs] BZSHADOW=1 :: Bounce Bonanza's CAST SHADOWS (SPEC.md 142.47.5): light from -x+y onto every course, a 50% dither on the tops a shadow falls on - off by default, kept for a disk that can afford its bytes (make BUILD=build/shadow BZSHADOW=1 bonanzadisk)
 # BZSHADOW=1 (the owner, 2026-11-18: "good art, not good info ... keep that renderer ... gate it to off by
 # default") passes --shadow to bbcourse.py.  STAMPED, so a change recompiles the courses.
 BZSHADOW ?=
@@ -24909,15 +24909,15 @@ BZPROTOSTAMP := $(BUILD)/.bzproto-$(or $(BZPROTO),0)
 $(BZPROTOSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzproto-*
 	@touch $@
-#> [Knobs] BZDEV=1 :: Bounce Bonanza's TEST BUILD (SPEC.md 141.26.6.1): the harness bytes, the instruments' keys and face, the benchmark, the autopilot, the measured marks and the scripted camera the bonanza rows drive - none of it shipped; a knob build, into a private tree (make BUILD=build/bzdev BZDEV=1 bonanzadisk)
+#> [Knobs] BZDEV=1 :: Bounce Bonanza's TEST BUILD (SPEC.md 142.26.6.1): the harness bytes, the instruments' keys and face, the benchmark, the autopilot, the measured marks and the scripted camera the bonanza rows drive - none of it shipped; a knob build, into a private tree (make BUILD=build/bzdev BZDEV=1 bonanzadisk)
 #> [Knobs] BZSSLOG=1 :: Bounce Bonanza's SEE-SAW LOG, a diagnostic: every step near MILL's plate recorded and SYSTEM\APPDATA\SSLOG.BIN written at the play's end (apps/bonanza/bzsslog.inc) - into a private tree (make BUILD=build/bzss BZSSLOG=1 bonanzadisk)
 # BZDEV=1 (the owner, 2026-11-19: "anything that is a test only needs to be on a knob. We don't ship tests")
 # assembles BONANZA.O88 with -DBZDEV: bz_dev and every key and page it opens (B R D F G V W L N M T S, the tour,
 # the results page, the benchmark), the instruments (the measured marks, bz_presented's period, the beam
 # check, the results copy), the autopilot and bz_apilot, the scripted camera, bz_hold, bz_hvoff, bz_phforce,
 # and the shell part's instruments' face - and the TEST COURSES (BZ_TESTCRS: BENCH, the benchmark's, TQUIK,
-# TCUP), AFTER the shipped courses and any knob's (SPEC.md 141.54; 2026-11-19: "then bench can come out of the
-# shipping build"), and THE TEST MAP (pathdev.bbc, 141.54.6) as the pathway unless a knob gives its own,
+# TCUP), AFTER the shipped courses and any knob's (SPEC.md 142.54; 2026-11-19: "then bench can come out of the
+# shipping build"), and THE TEST MAP (pathdev.bbc, 142.54.6) as the pathway unless a knob gives its own,
 # compiled with bbcourse's --dev (without it a `test` course or map is refused). Off, the package
 # is the player's alone. STAMPED: the package, its link map, its shell part and the courses (the test courses
 # are courses of the one build and not the other) are rebuilt when it turns on or off.
@@ -24929,7 +24929,7 @@ endif
 endif
 ifeq ($(BZDEV),1)
 BZ_COURSES := $(BZ_COURSES) $(BZ_TESTCRS)
-# ...and THE TEST MAP (SPEC.md 141.54.6) in place of the shipped pathway: pads 0 and 1 the shipped map's (ROLL,
+# ...and THE TEST MAP (SPEC.md 142.54.6) in place of the shipped pathway: pads 0 and 1 the shipped map's (ROLL,
 # HOP), the rest the test courses', one route a feature the rows walk (straight, diagonal, across the pages,
 # an icon, a climb, a secret route by TQUIK's hidden exit). A pad-0 knob's map (BZ_PATHTEST + its sed) wins.
 ifeq ($(BZ_PATH),apps/bonanza/courses/path.bbc)
@@ -24941,13 +24941,13 @@ BZDEVSTAMP := $(BUILD)/.bzdev-$(or $(BZDEV),0)
 $(BZDEVSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzdev-*
 	@touch $@
-# SPEC.md 141.23: THE TITLE, a course of its own after the pathway (a FIXED window, baked art, four
+# SPEC.md 142.23: THE TITLE, a course of its own after the pathway (a FIXED window, baked art, four
 # start-state demos), compiled by the same run as BZTITLE.BIN and BZTDEMO.BIN, the LAST two part rows
 BZ_TITLE := apps/bonanza/courses/title.bbc
 BZ_TITLESRC := $(BZ_TITLE) apps/bonanza/courses/title.bba $(wildcard apps/bonanza/demos/*.bzt)
 BZ_CRSPARTS := $(foreach k,$(shell seq 0 $$(( $(words $(BZ_COURSES)) - 1 ))),$(BZ_ART)/BZ$(k).BIN)
-# The SHIPPED DEMOS (SPEC.md 141.14.7.4): one a course but a TEST course's (its `test`
-# statement, SPEC.md 141.54, never by K), each BZD<NAME>.BIN, written by the same
+# The SHIPPED DEMOS (SPEC.md 142.14.7.4): one a course but a TEST course's (its `test`
+# statement, SPEC.md 142.54, never by K), each BZD<NAME>.BIN, written by the same
 # run - a course's apps/bonanza/demos/<file>.bzd when it has one (text, checked by the
 # model), else the ROUTE DEMO the tool makes from the course's route.  The tool lists
 # them in row order in bzdemo.lst; their rows follow the courses' (BZ_P_DEMO, bzcourse.inc's
@@ -24961,28 +24961,28 @@ BZ_CGEN := $(BZ_ART)/bzcourse.inc $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN $(BZ_ART)/
            $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst \
            $(BZ_ART)/BZRES.BIN
 .PHONY: bonanza bonanzadisk bonanza-art bonanza-check bonanza-course-check bonanza-music-check bonanza-sizes
-# The course part's RAM record is D's, 4 bytes (SPEC.md 141.15.5): wave
+# The course part's RAM record is D's, 4 bytes (SPEC.md 142.15.5): wave
 # 5b's D/C acceptance, re-taken under the owner's smoothness rule
-# (141.15.5.4), measured D as smooth as C on both cards, so C's 8-byte arm
+# (142.15.5.4), measured D as smooth as C on both cards, so C's 8-byte arm
 # and the BZREC knob were deleted, and bbcourse.py's `--rec` with them: records
 # are 4 bytes, and bzcourse.inc's BZ_REC says so. (The identity is still
-# taken over the 8-byte layout of the model, SPEC.md 141.15.7.)
+# taken over the 8-byte layout of the model, SPEC.md 142.15.7.)
 # BZPARTZF is the format of BONANZA.O88's compressed PARTS (os88pkg's
 # --part-compress; the format byte is the parts TABLE's, so the courses, the
 # balls, the sound, the songs and the demos go together): LZB, the owner's
-# decision (2026-11-14, SPEC.md 141.15.9; the LZ4/LZB knob that measured it is
+# decision (2026-11-14, SPEC.md 142.15.9; the LZ4/LZB knob that measured it is
 # removed). A `COMPRESS=lz4` or `COMPRESS=lzb` kernel reads one format only
 # (SPEC.md 20.13.6), so it forces its own, as $(OS88PKGB) falls back for an
 # image. The courses' compile does not read it (the course budget is LZ4's,
-# 141.15.8): a change re-packs BONANZA.O88 and recompiles nothing.
+# 142.15.8): a change re-packs BONANZA.O88 and recompiles nothing.
 BZPARTZF := $(if $(filter lz4 lzb,$(COMPRESS)),$(COMPRESS),lzb)
-# ...and BZPARTDEEP is os88pkg's --part-deep (SPEC.md 20.12.7.6, 141.15.9): the
+# ...and BZPARTDEEP is os88pkg's --part-deep (SPEC.md 20.12.7.6, 142.15.9): the
 # LZB parts packed by the FRONTIER parse - the same stream format, read by the
 # same decoder, about 2KB less of it. LZB's alone, so a COMPRESS=lz4 build
 # passes nothing. tools/bbgame.py passes the same word (the bbgame row holds
 # its package to this one byte for byte).
 BZPARTDEEP := $(if $(filter lzb,$(BZPARTZF)),--part-deep)
-# ...and BZPARTDICT (SPEC.md 141.37.16, 20.12.7.7): every COURSE row (BZ0.BIN ..) packed against THE KIT's
+# ...and BZPARTDICT (SPEC.md 142.37.16, 20.12.7.7): every COURSE row (BZ0.BIN ..) packed against THE KIT's
 # blocks and masks as an LZ dictionary, BZKDICT.BIN, which the guest's op_fetch copies out of the held kit in
 # front of the course's decode. LZB's alone, as --part-deep is; tools/bbgame.py passes the same rows.
 BZPARTDICT = $(if $(filter lzb,$(BZPARTZF)),$(foreach k,$(shell seq 0 $$(( $(words $(BZ_COURSES)) - 1 ))),--part-dict $(k)=$(BZ_ART)/BZKDICT.BIN))
@@ -25009,22 +25009,22 @@ $(BZ_ART)/.bz-crs: tools/bbcourse.py tools/bbpool.py tools/bonanza_assets.py too
 	python3 tools/bbcourse.py -o $(BZ_ART) $(if $(BZDEV),--dev) $(if $(BZFSHOW),--fshow) $(if $(BZSHADOW),--shadow) --path $(BZ_PATH) --title $(BZ_TITLE) $(BZ_COURSES)
 $(BZ_CGEN): $(BZ_ART)/.bz-crs
 	@test -f $@ || { rm -f $<; $(MAKE) --no-print-directory $<; }
-#> [Applications] bonanza-art :: Bounce Bonanza's generated parts and includes, the ball's and every course's (SPEC.md 141.10.4)
+#> [Applications] bonanza-art :: Bounce Bonanza's generated parts and includes, the ball's and every course's (SPEC.md 142.10.4)
 bonanza-art: $(BZ_GEN) $(BZ_CGEN)
 # The host-side gates, by hand; the bonanzaassets and bonanzacourse soak rows
 # run the same commands.
-#> [Applications] bonanza-check :: Bounce Bonanza's ball generator's selfcheck: BZB2 for three balls, the Hercules table, determinism (SPEC.md 141.11.17.2)
+#> [Applications] bonanza-check :: Bounce Bonanza's ball generator's selfcheck: BZB2 for three balls, the Hercules table, determinism (SPEC.md 142.11.17.2)
 bonanza-check:
 	python3 tools/bonanza_assets.py --selfcheck
-#> [Applications] bonanza-course-check :: Bounce Bonanza's course compiler's selfcheck: grammar, picture, grid, occluders, physics, route, the compact form, the budget (SPEC.md 141.10.4.6, 141.15.12.3); the title art is tools/bbtitle.py's (141.23.2)
+#> [Applications] bonanza-course-check :: Bounce Bonanza's course compiler's selfcheck: grammar, picture, grid, occluders, physics, route, the compact form, the budget (SPEC.md 142.10.4.6, 142.15.12.3); the title art is tools/bbtitle.py's (142.23.2)
 bonanza-course-check:
 	python3 tools/bbcourse.py --selfcheck $(filter-out $(BZ_TESTCRS),$(BZ_COURSES)) $(BZ_TESTCRS)
 	python3 tools/bbtitle.py --check
-#> [Applications] bonanza-sizes :: Bounce Bonanza's courses and package, section by section, packed both ways, against the course budget (SPEC.md 141.15.12.2); minutes
+#> [Applications] bonanza-sizes :: Bounce Bonanza's courses and package, section by section, packed both ways, against the course budget (SPEC.md 142.15.12.2); minutes
 bonanza-sizes: $(BUILD)/bonanza.o88
 	python3 tools/bbcourse.py --sizes $(BZ_COURSES)
 
-# THE SOUND (SPEC.md 141.20): tools/bbmusic.py packs the bank and the songs
+# THE SOUND (SPEC.md 142.20): tools/bbmusic.py packs the bank and the songs
 # under apps/bonanza/music/ into BZSND.BIN and one part a song, BZM<S>.BIN,
 # and writes bzsnd.inc.  BZ_SONGS is the tool's SONGS manifest, in its order.
 BZ_SONGS := fairway trial windmill moonlit summit victory attract firstroll timeup littlehop \
@@ -25037,7 +25037,7 @@ BZ_SGEN := $(BZ_SNDPARTS) $(BZ_ART)/bzsnd.inc
 $(BZ_ART)/.bz-snd: tools/bbmusic.py $(BZ_MUSSRC) | $(BUILD)
 	python3 tools/bbmusic.py -o $(BZ_ART)
 $(BZ_SGEN): $(BZ_ART)/.bz-snd ;
-#> [Applications] bonanza-music-check :: Bounce Bonanza's music packer's selfcheck: every song's notes, instruments and volumes as the guest's sequencer keys them (SPEC.md 141.20.2)
+#> [Applications] bonanza-music-check :: Bounce Bonanza's music packer's selfcheck: every song's notes, instruments and volumes as the guest's sequencer keys them (SPEC.md 142.20.2)
 bonanza-music-check:
 	python3 tools/bbmusic.py --selfcheck
 
@@ -25050,21 +25050,21 @@ $(BUILD)/bonanza.bin: apps/bonanza/bonanza.asm apps/bonanza/bzvideo.inc apps/bon
                       $(BZ_ART)/bzconst.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzsnd.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -l $(BUILD)/bonanza.lst -o $@ $<
 
-# SPEC.md 141.58.36: the course and demo rows are bbcourse.py's bzparts.lst, BZ_CRS_MAX of each, the rows past the
+# SPEC.md 142.58.36: the course and demo rows are bbcourse.py's bzparts.lst, BZ_CRS_MAX of each, the rows past the
 # list's RESERVED (BZRES.BIN, never fetched), so a list of another length renumbers no row after them.
-# THE ART FILES ARE PARTS OF IT (SPEC.md 141.11.3.1, 20.12), and this --part
+# THE ART FILES ARE PARTS OF IT (SPEC.md 142.11.3.1, 20.12), and this --part
 # order MUST equal the OS88_PART rows' order in apps/bonanza/bonanza.asm: row
 # K course K of BZ_COURSES (the three balls ride the RESIDENT BUNDLE, below,
-# since SPEC.md 141.25.5.2), then the sound part and one part a song (SPEC.md 141.20.3), then
-# one shipped demo a course but the benchmark's, bzdemo.lst's BZD<NAME>.BIN (SPEC.md 141.14.7.4, 141.16.2).
-# SPEC.md 141.37: THE KIT, BZKIT.BIN (the standard pieces the play courses name, from
+# since SPEC.md 142.25.5.2), then the sound part and one part a song (SPEC.md 142.20.3), then
+# one shipped demo a course but the benchmark's, bzdemo.lst's BZD<NAME>.BIN (SPEC.md 142.14.7.4, 142.16.2).
+# SPEC.md 142.37: THE KIT, BZKIT.BIN (the standard pieces the play courses name, from
 # apps/bonanza/courses/kit.bzk), the row after the title's demos, before the family rows.
-# The family rows come last, as tools/bbcourse.py's `famparts` lists them (SPEC.md 141.25.6.9): a home-`fetch`
+# The family rows come last, as tools/bbcourse.py's `famparts` lists them (SPEC.md 142.25.6.9): a home-`fetch`
 # family's own part each, ID order, then the RESIDENT BUNDLE, $(BUILD)/bzfbun.bin, every home-`resident`
 # family's part in one - so a family's home moves by its FAMILIES row alone, and this list follows.
-# SPEC.md 141.30.5: a TWO-PART course's world part is in its course's ONE part, BZ<K>.BIN (OP_BIG), as a
-# SHEETED course's is (141.30.12.5): no world rows, no BZ<K>W.BIN.
-# SPEC.md 141.14.7.7: the shipped demos ship as BIT STREAMS, tools/bbdemoz.py's, out of bbcourse.py's BZR1 logs
+# SPEC.md 142.30.5: a TWO-PART course's world part is in its course's ONE part, BZ<K>.BIN (OP_BIG), as a
+# SHEETED course's is (142.30.12.5): no world rows, no BZ<K>W.BIN.
+# SPEC.md 142.14.7.7: the shipped demos ship as BIT STREAMS, tools/bbdemoz.py's, out of bbcourse.py's BZR1 logs
 # (which stay what every reader of the art reads): BZD<NAME>.BZZ, BZTDEMO.BZZ and bzpartz.lst - bzparts.lst with
 # each demo row's .BZZ - beside them in the art. No course is compiled for it.
 $(BZ_ART)/bzpartz.lst: $(BZ_ART)/bzparts.lst $(BZ_ART)/bzdemo.lst $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/.bz-crs tools/bbdemoz.py
@@ -25081,7 +25081,7 @@ BZ_PARTS := $(BZ_PARTS1) $(BZ_PARTS2)
 BZ_DATAPARTS := $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN \
                 $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BZZ $(BZ_ART)/BZKIT.BIN
 
-# THE SHELL PART (SPEC.md 141.19.2, wave 8a): the desktop face, out of the
+# THE SHELL PART (SPEC.md 142.19.2, wave 8a): the desktop face, out of the
 # resident image, LINKED against the package PiXEL's way (SPEC.md 106.20):
 # tools/pxlink.py re-assembles bonanza.asm with a symbol map, refuses unless it
 # is byte-identical to build/bonanza.bin, and writes its bss and constants
@@ -25089,22 +25089,22 @@ BZ_DATAPARTS := $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN \
 $(BZ_ART)/bzlink.inc: $(BUILD)/bonanza.bin tools/pxlink.py
 	python3 tools/pxlink.py $(BUILD)/bonanza.bin --src apps/bonanza/bonanza.asm -I apps/ -I apps/bonanza/ \
 		-I $(BZ_ART)/ $(if $(BZDEV),-D BZDEV) $(if $(BZSSLOG),-D BZSSLOG) --prefix BZL --consts BZ -o $@
-# The window's art (SPEC.md 141.26.2): tools/bzwinart.py draws it from code
+# The window's art (SPEC.md 142.26.2): tools/bzwinart.py draws it from code
 # into bzwin.inc, which only the shell part assembles.
 $(BZ_ART)/bzwin.inc: tools/bzwinart.py tools/bbtitle.py | $(BUILD)
 	python3 tools/bzwinart.py -o $(BZ_ART)
-# THE VGA PART (SPEC.md 141.46.6): the VGA's writers and its one-off converter, LINKED as the
+# THE VGA PART (SPEC.md 142.46.6): the VGA's writers and its one-off converter, LINKED as the
 # shell part is; the package's last row, after the families' (BZ_P_VGA)
 $(BUILD)/bzvga.bin: apps/bonanza/bzvga.asm apps/bonanza/bzvga.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                     $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# THE TEST PART (SPEC.md 141.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
+# THE TEST PART (SPEC.md 142.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
 # shell part is; that build's last row, after the VGA's (BZ_P_TEST), and in no other build
 $(BUILD)/bztest.bin: apps/bonanza/bztest.asm apps/bonanza/bztest.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                      $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
 BZ_TESTPART := $(if $(BZDEV),$(BUILD)/bztest.bin)
-# THE LOAD PART (SPEC.md 141.60): the code a course load runs once - the course part's expansion, the
+# THE LOAD PART (SPEC.md 142.60): the code a course load runs once - the course part's expansion, the
 # Hercules translation and the ball generator - out of the resident image, LINKED as the shell part is;
 # the row after the VGA's (BZ_P_LOAD), HELD from the open
 $(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanza/bzcexp.inc apps/bonanza/bzherc.inc apps/bonanza/bzdat.inc \
@@ -25113,14 +25113,14 @@ $(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanz
 $(BUILD)/bzshell.bin: apps/bonanza/bzshell.asm apps/bonanza/bzface.inc apps/bonanza/bzwface.inc apps/bonanza/bzshell.inc \
                       apps/os88api.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzlink.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# wave 9 (SPEC.md 141.25.6.2): THE FAMILY PARTS, one a tools/bbcourse.py FAMILIES row (BZ_FAMS: every
+# wave 9 (SPEC.md 142.25.6.2): THE FAMILY PARTS, one a tools/bbcourse.py FAMILIES row (BZ_FAMS: every
 # family, whatever its home; a family added there and not here leaves `famparts` naming a file nothing
 # builds), each apps/bonanza/fam/<name>.asm
 # LINKED against the package as the shell part is (bzlink.inc: its bss and constants, never a code label)
 $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                     $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# THE RESIDENT BUNDLE (SPEC.md 141.25.6.9, 141.25.5.2): the three balls' stored BZB3 parts first (generated
+# THE RESIDENT BUNDLE (SPEC.md 142.25.6.9, 142.25.5.2): the three balls' stored BZB3 parts first (generated
 # in place once, at the open), then the home-`resident` families' parts back to back, each from a
 # paragraph, its header's +11 its paragraphs - a row in every build
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
@@ -25133,12 +25133,12 @@ $(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/BZKDICT.BIN $(B
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
 		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzpartz.lst)
 
-#> [Applications] bonanza :: Bounce Bonanza's package, BONANZA.O88, with its generated art as parts (SPEC.md 141)
+#> [Applications] bonanza :: Bounce Bonanza's package, BONANZA.O88, with its generated art as parts (SPEC.md 142)
 bonanza: $(BUILD)/bonanza.o88
 
 # The disk is the package alone - and SYSTEM\APPDATA, built empty (SPEC.md 19.9:
 # os88data.inc creates no folder), where the game keeps BONANZA.DAT, its best
-# times (SPEC.md 141.14.3.3). apps/bonanza/README.md is NOT on it (the owner,
+# times (SPEC.md 142.14.3.3). apps/bonanza/README.md is NOT on it (the owner,
 # 2026-11-28): os8088's one Markdown reader, Artful Type, does not read that
 # Markdown, so the file stays in the tree and off the disk until it is
 # replaced by one the system can show.
@@ -25155,7 +25155,7 @@ $(BUILD)/bonanza120.img: $(BZ_DISKFILES) tools/os88disk.py
 $(BUILD)/bonanza360.img: $(BZ_DISKFILES) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(BZ_DISKFILES) $(APPDATAFOLDER)
 	python3 tools/os88disk.py --verify $@
-# SPEC.md 141.30.7: THE TWO-SEGMENT TEST BUILD - BZ_COURSES and TWOSEG (bbcourse.py twoseg: PLAYGROUND with its
+# SPEC.md 142.30.7: THE TWO-SEGMENT TEST BUILD - BZ_COURSES and TWOSEG (bbcourse.py twoseg: PLAYGROUND with its
 # diagonal lane run on until one part refuses it) as the last course, a package and floppy of their own in a private
 # tree, on no shipped disk and not in the tour.  On demand; nothing in `all` builds it.
 BZ_TWOSEG := $(BUILD)/bztwoseg
@@ -25163,46 +25163,95 @@ $(BZ_TWOSEG)/twoseg.bbc: tools/bbcourse.py apps/bonanza/courses/playground.bbc
 	@mkdir -p $(BZ_TWOSEG)
 	python3 tools/bbcourse.py twoseg -o $@
 .PHONY: bonanzatwoseg
-#> [Applications] bonanzatwoseg :: Bounce Bonanza with a TWO-PART test course added as the last course, in $(BUILD)/bztwoseg/ (SPEC.md 141.30.7); not shipped
+#> [Applications] bonanzatwoseg :: Bounce Bonanza with a TWO-PART test course added as the last course, in $(BUILD)/bztwoseg/ (SPEC.md 142.30.7); not shipped
 bonanzatwoseg: $(BZ_TWOSEG)/twoseg.bbc
 	$(MAKE) --no-print-directory BUILD=$(BZ_TWOSEG) BZ_COURSES="$(BZ_COURSES) $(BZ_TWOSEG)/twoseg.bbc" bonanzadisk
-#> [Applications] bonanzadisk :: Bounce Bonanza's floppy, package and SYSTEM/APPDATA for its best times, in all four geometries (SPEC.md 141.1, 141.14.3.3)
+#> [Applications] bonanzadisk :: Bounce Bonanza's floppy, package and SYSTEM/APPDATA for its best times, in all four geometries (SPEC.md 142.1, 142.14.3.3)
 bonanzadisk: $(BUILD)/bonanza.img $(BUILD)/bonanza720.img $(BUILD)/bonanza120.img $(BUILD)/bonanza360.img
-# SPEC.md 141.11.17.2's and 141.12.13.2's emulator rows, by hand (the soak
+# SPEC.md 142.11.17.2's and 142.12.13.2's emulator rows, by hand (the soak
 # rows of the same names run the same scripts). Every red arm builds a broken
 # copy of the package into a temporary directory, never $(BUILD):
 # `python3 tests/bonanza_<row>.py --red <arm>`, the arms each script's
 # `--help` lists (ring, phys, replay, exit, mega, wheel, perf, game, demo and
 # sound have them; no list is kept here, so none goes stale - wave 5b's
 # are ring nodither|recstep, exit expoff1|rowtab1|cellsafe, mega expcs,
-# SPEC.md 141.15.13).  Each script's `--check`
+# SPEC.md 142.15.13).  Each script's `--check`
 # (bonanza_ring's `--check-reds`) is the host half: every red arm's broken
 # copy assembles, and the scenarios are proved on the model.
 .PHONY: bonanzaring bonanzaperf bonanzaphys bonanzareplay bonanzaexit bonanzapath bonanzamega bonanzawheel bonanzasound
-#> [Applications] bonanzaring :: Bounce Bonanza's ring on MartyPC, CGA and Hercules: card = the oracle with shadow, sprite, occluders, lanes at their drawn poses and the lift's slab; TRIAL's boxes in raster order; MILL's wheel, lead and contact frames; the row-0 probe (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaring :: Bounce Bonanza's ring on MartyPC, CGA and Hercules: card = the oracle with shadow, sprite, occluders, lanes at their drawn poses and the lift's slab; TRIAL's boxes in raster order; MILL's wheel, lead and contact frames; the row-0 probe (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaring: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_ring.py
-#> [Applications] bonanzaperf :: Bounce Bonanza's frame cost on MartyPC, CGA and Hercules: BENCH's A/B against wave 2 with the heavy rule off, BENCH and TRIAL with it, MILL's wheel and the lift's ride (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaperf :: Bounce Bonanza's frame cost on MartyPC, CGA and Hercules: BENCH's A/B against wave 2 with the heavy rule off, BENCH and TRIAL with it, MILL's wheel and the lift's ride (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaperf: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_perf.py --ab
-#> [Applications] bonanzaphys :: Bounce Bonanza's physics on MartyPC equals bbcourse.Physics every frame: the benchmark, wave 1's pokes, wave 2's replayed scenarios, MILL's windmills, tubes, posts and lift (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaphys :: Bounce Bonanza's physics on MartyPC equals bbcourse.Physics every frame: the benchmark, wave 1's pokes, wave 2's replayed scenarios, MILL's windmills, tubes, posts and lift (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaphys: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_phys.py
-#> [Applications] bonanzareplay :: Bounce Bonanza's replays on MartyPC: a recorded play, its replay on both cards and injected logs, all equal to the host model; MILL's play and another course's log refused (SPEC.md 141.11.12, 141.12.8)
+#> [Applications] bonanzareplay :: Bounce Bonanza's replays on MartyPC: a recorded play, its replay on both cards and injected logs, all equal to the host model; MILL's play and another course's log refused (SPEC.md 142.11.12, 142.12.8)
 bonanzareplay: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_replay.py
-#> [Applications] bonanzaexit :: Bounce Bonanza drops both parts on every way out with each ball and on MILL, Esc with the ball hidden in a tube, and a held C, M or N is one press (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaexit :: Bounce Bonanza drops both parts on every way out with each ball and on MILL, Esc with the ball hidden in a tube, and a held C, M or N is one press (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaexit: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_exit.py
-#> [Applications] bonanzapath :: Bounce Bonanza's game loop: the pathway, a node's course, a finish opening the next node, lives and game over, in one bracket (SPEC.md 141.19.5)
+#> [Applications] bonanzapath :: Bounce Bonanza's game loop: the pathway, a node's course, a finish opening the next node, lives and game over, in one bracket (SPEC.md 142.19.5)
 bonanzapath: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_path.py
-#> [Applications] bonanzamega :: Bounce Bonanza on kern_mega, 86Box's 286-mega-multimon, on its Hercules: the translation, replays (TMIL's route, TPLY's boost, HOP's demo), the fake shifts; no fault, no leak (SPEC.md 141.11.17.2, 141.12.12)
+#> [Applications] bonanzamega :: Bounce Bonanza on kern_mega, 86Box's 286-mega-multimon, on its Hercules: the translation, replays (TMIL's route, TPLY's boost, HOP's demo), the fake shifts; no fault, no leak (SPEC.md 142.11.17.2, 142.12.12)
 bonanzamega: bonanzadisk $(BUILD)/mega.img
 	python3 tests/bonanza_mega.py
-#> [Applications] bonanzawheel :: Bounce Bonanza's wheel on MartyPC, CGA and Hercules: MILL's commits ahead of and behind the beam, by the deadline, at their calibrated cost, in the allowed cells; the lead; lit posts (SPEC.md 141.12.13.2)
+#> [Applications] bonanzawheel :: Bounce Bonanza's wheel on MartyPC, CGA and Hercules: MILL's commits ahead of and behind the beam, by the deadline, at their calibrated cost, in the allowed cells; the lead; lit posts (SPEC.md 142.12.13.2)
 bonanzawheel: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_wheel.py
-#> [Applications] bonanzasound :: Bounce Bonanza's sound on MartyPC, the speaker and the AdLib: the guest's sequencer held to tools/bbmusic.py's, every ball's impacts, S, the chip's shadows, the cost (SPEC.md 141.20.8)
+#> [Applications] bonanzasound :: Bounce Bonanza's sound on MartyPC, the speaker and the AdLib: the guest's sequencer held to tools/bbmusic.py's, every ball's impacts, S, the chip's shadows, the cost (SPEC.md 142.20.8)
 bonanzasound: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_sound.py
+
+# ==== DOOM for kern_mega on 386+ (SPEC.md 141) ====
+# On-demand only: plain `make` and `make mega` require neither clang nor
+# fetched DOOM sources/WADs. Run `tools/setup-doom.sh --wad` (or `make doomhdd`
+# which invokes it when missing) to fetch pinned doomgeneric + Shareware DOOM1.WAD.
+DOOM_SRC  := $(BUILD)/doom-src/doomgeneric
+DOOM_WAD  := $(BUILD)/doom-wad/DOOM1.WAD
+DOOM_HOST := apps/doom/os88doom.h apps/doom/os88libc.c apps/doom/dg_os88.c \
+             $(wildcard apps/doom/libc/*.h apps/doom/libc/sys/*.h)
+
+$(MEGAAPPDIR)/doom.bin: apps/doom/doom.asm apps/doom/doomicon.inc \
+                        apps/os88api.inc apps/os88fsxw.inc apps/os88rseq.inc \
+                        apps/os88alt.inc apps/os88ui.inc | $(MEGAAPPDIR)
+	nasm -f bin -w+error -DPKG_MEGA -I apps/ -I apps/doom/ -o $@ $<
+
+$(MEGAAPPDIR)/doom.o88: $(MEGAAPPDIR)/doom.bin tools/os88pkg.py $(PKGZSTAMP)
+	python3 tools/os88pkg.py --compress-if=lz4 $< -o $@
+
+$(BUILD)/doom32.bin: $(DOOM_HOST) apps/doom/build32.py tools/elf32flat.py | $(BUILD)
+	@if [ ! -f "$(DOOM_SRC)/doomgeneric.c" ]; then \
+		tools/setup-doom.sh --build-dir $(BUILD); \
+	fi
+	python3 apps/doom/build32.py --src $(DOOM_SRC) --app apps/doom \
+		--objdir $(BUILD)/doom32-obj -o $@ --map $(BUILD)/doom32.map
+
+#> [Applications] doom :: 32-bit DOOM for kern_mega on 386+ (DOOM.O88 + DOOM32.BIN, SPEC.md 141)
+doom: $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin
+
+#> [Applications] doomhdd :: bootable kern_mega FAT16 hard-disk image with DOOM + Shareware DOOM1.WAD
+doomhdd: $(BUILD)/doomhdd.img
+$(BUILD)/doomhdd.img: KMODDIR := $(MEGADIR)
+$(BUILD)/doomhdd.img: $(BUILD)/mega.img $(BUILD)/mbr.bin $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin tools/os88disk.py
+	@if [ ! -f "$(DOOM_WAD)" ]; then \
+		tools/setup-doom.sh --wad --build-dir $(BUILD); \
+	fi
+	python3 tools/os88disk.py -o $@ --hdd \
+		--mbr $(BUILD)/mbr.bin --boot $(MEGADIR)/boothd.sys \
+		--kernel $(MEGADIR)/kernel.sys \
+		$(MEGADRIVERS) \
+		SYSTEM:$(BUILD)/megak/apps/taskmgr.o88 \
+		DOOM:$(MEGAAPPDIR)/doom.o88 \
+		DOOM:$(BUILD)/doom32.bin \
+		DOOM:$(DOOM_WAD) \
+		--folder SYSTEM/APPDATA
+	@python3 tools/os88disk.py --verify-hdd $@
+	@echo "doomhdd: $@ - boot with: qemu-system-i386 -m 16 -drive file=$@,format=raw,if=ide -boot c"
+
+.PHONY: doom doomhdd
+# ==== END DOOM ====

@@ -1,11 +1,11 @@
 ; =============================================================================
-; apps/bonanza/fam/life.asm - BONANZA's LIFE FAMILY (SPEC.md 141.55): one kind,
+; apps/bonanza/fam/life.asm - BONANZA's LIFE FAMILY (SPEC.md 142.55): one kind,
 ; the HEART (27), taken when the ball's centre is in its cell (CONTACT) and
 ; its one state bit, COLLECTED, clear -
 ;   +1 on the game's lives (bz_lives, never past BZ_LVMAX), once an attempt
 ;   (ATTEMPT) - or, record +19 BZ_PU_ONCE, once a GAME: taking it sets its
 ;   bit in bz_nlife (bit bz_lfx - 1 + its +18: the pad's base in the game's
-;   pool and the heart's index, 141.55.7), which the rounds keep in the slot -
+;   pool and the heart's index, 142.55.7), which the rounds keep in the slot -
 ;   and HIDDEN (pose 0, no take) outside a game's course (bz_lfx 0: EXPLORE,
 ;   a free play, a replay, a demo, the benchmark), or once its bit is set.
 ; Its cue is the sparkles RISING (bz_cue bit 2, bz_cuef) for BZ_LF_RISE steps:
@@ -14,7 +14,7 @@
 ; kept.  RESET (a respawn: a play's start finds the slot zero) ends the rise.
 ; bbcourse.LifeFamily is the model, step for step.
 ;
-; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss as the
+; A FAMILY PART (SPEC.md 142.25.6.2), linked against the package's bss as the
 ; probe is (build/bonanza-art/bzlink.inc: no code label).  Entered by `call
 ; far` with DS = ES = the package, AL = the slot, AH = the argument (CONTACT,
 ; POSE: the kind), BX = the element; `retf`.
@@ -35,7 +35,7 @@ org 0
     db 0
     dw lf_reset, 0, lf_contact, lf_step, lf_pose, 0
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 142.25.6.2)"
 %endif
 
 ; RESET: the rise ended, its cue bit cleared, every life's lane MARKED (its
@@ -86,7 +86,7 @@ lf_contact:
     inc byte [bz_lives]
 .l2:
     mov byte [di], BZ_LF_RISE   ; its cue: the sparkles RISING
-    xor ax, ax                  ; (its STEP every step now: 141.25.6.11)
+    xor ax, ax                  ; (its STEP every step now: 142.25.6.11)
     call lf_setwk
 .out:
     retf
@@ -103,7 +103,7 @@ lf_step:
     or al, 4
 .c:                             ; (ZF: the count is 0 - je and jz come
     mov [bz_cue], al            ; here with it set, `or al, 4` clears it)
-    mov ax, 0                   ; (141.25.6.11: the rise running, every step;
+    mov ax, 0                   ; (142.25.6.11: the rise running, every step;
     jnz .w                      ; none, none until CONTACT starts one)
     mov ax, [bz_nstep]
     add ax, 4000h
@@ -148,7 +148,7 @@ lf_hid:
     ret
 
 ; DL = a ONCE life's index (+18), bz_lfx not 0 -> BX its byte in bz_nlife, CH
-; its bit: bit bz_lfx - 1 + DL (141.55.7).  Clobbers CL.
+; its bit: bit bz_lfx - 1 + DL (142.55.7).  Clobbers CL.
 lf_nlb:
     mov cl, [bz_lfx]
     add cl, dl

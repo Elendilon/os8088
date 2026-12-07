@@ -5,7 +5,7 @@
     python3 sheet.py --overview      overview-cga.png, overview-herc.png from the cache
     python3 sheet.py --preview       frames.png: every frame on a plain block, no compile
 
-Each <concept>.txt also carries the part's 8-byte identity form (SPEC.md 141.30.4.1), the size that binds RAIL."""
+Each <concept>.txt also carries the part's 8-byte identity form (SPEC.md 142.30.4.1), the size that binds RAIL."""
 import os
 import sys
 

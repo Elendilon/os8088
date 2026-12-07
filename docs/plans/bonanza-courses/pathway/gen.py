@@ -5,7 +5,7 @@
 
 writes, for each option in OPTIONS below:
 
-  docs/plans/bonanza-courses/pathway/opt<X>.bbc   the option's pathway SOURCE (SPEC.md 141.22.2's grammar),
+  docs/plans/bonanza-courses/pathway/opt<X>.bbc   the option's pathway SOURCE (SPEC.md 142.22.2's grammar),
                                                   generated from the layout here; it compiles with
                                                   tools/bbcourse.py's own checks and proofs
   docs/plans/bonanza-courses/pathway/icons/*.bba  the icons it names (bbicons.py's placeholders redrawn at
@@ -866,7 +866,7 @@ for _stem, _fn in (("park", _park), ("junc", _junc), ("alch", _alch)):
 
 def scenery():
     """-> {file: (canvas, SX, SY, what)}: the three pieces, each placed in the map's PICTURE px relative to the
-    page-0 CGA window's top-left (an `art` statement's SX SY, SPEC.md 141.23.2), every origin a block's corner"""
+    page-0 CGA window's top-left (an `art` statement's SX SY, SPEC.md 142.23.2), every origin a block's corner"""
     out = {}
     # --- the kites over KITE HILL: three on their strings, gathered over the pad's icon ---
     cv = BaseCanvas(40, 64)

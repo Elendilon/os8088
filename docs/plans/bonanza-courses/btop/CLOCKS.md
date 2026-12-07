@@ -1,7 +1,7 @@
 # THE BIG TOP: clock options (2026-12-04, for the owner to pick)
 
 **INSTALLED (2026-12-04, the clock integration pass).** `drum0` - `drum3` are in `tools/bbcourse.py`
-(`_clock_drum`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
+(`_clock_drum`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
 pixel and top compared), and `btop.bbc` names them in place of the interim `ball` (`sketch.py --bbc --force`).
 MEASURED on the course as written (`BB_CACHE=0`): ONE part, 56,799 bytes in RAM with the song (ART.md's
 "about 56,807"); the 8-byte form 62,733 + the song's 1,231 stored = **63,964, 1,060 under 65,024**; 940 blocks,
@@ -43,7 +43,7 @@ checker, white white.*
 
 ### A. `ball`: the tool's own rubber ball, which here is a CIRCUS BALL
 
-No new code. LITTLE HOP's `ball` (SPEC.md 141.18.5.2) draws colour 2 above and below a broad white band, the
+No new code. LITTLE HOP's `ball` (SPEC.md 142.18.5.2) draws colour 2 above and below a broad white band, the
 digits on the band: on this palette that is a red-and-white striped ball, caught mid-bounce over its shadow -
 the ball a seal balances. Reads on both cards (black digits on white on the Hercules, where the crystal's sit on
 the grey checker). **It does nothing down the course**: the same ball four times. Shipped today as the interim.
@@ -103,7 +103,7 @@ A frame costs no guest byte: it is drawn into the picture at compile time. In `t
            _CLOCK_DRAW["drum%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_drum(p, x0, y0, tops, q))(_k)
 
 3. Add `"drum0", "drum1", "drum2", "drum3"` to the end of `CLOCK_STYLES`.
-4. A paragraph in SPEC.md 141.18.5.2 beside `chest`: THE BIG TOP's BASS DRUM, lying across on a splayed stand,
+4. A paragraph in SPEC.md 142.18.5.2 beside `chest`: THE BIG TOP's BASS DRUM, lying across on a splayed stand,
    the digits on the white band between the shell's zig-zag cords; the stand, the mallet, the beat marks, the
    cymbal and the stars paint; `drum0` at rest, `drum1` the mallet raised, `drum2` striking, `drum3` a cymbal
    and stars; no `digits` offset.
