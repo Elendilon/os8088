@@ -230,8 +230,9 @@ def check(art=None, red=None, verbose=True):
             binp, sym = D.build(td, REDS[red] if red else ())
         finally:
             R.at = at0
-        if "bz_cxnib" not in sym:
-            res.append((False, "the package assembled with BZ_FORMS bit 9 has no bz_cxnib"))
+        if "bz_cxnib" not in sym and "bz_lfp" not in sym:   # (SPEC.md 142.60: with a LOAD PART bz_cexp
+            res.append((False, "the package assembled with BZ_FORMS bit 9 has no bz_cxnib"))    # is ITS, not in
+                                                # the package's map - item 1's form-9 expand is the proof there)
         res.append(expand_check(binp, sym, c))
         bx = boxes(c, rnd)
         ok, what = W.fill_check(guest(binp, sym, c, c.cga), Course(c, c.cga), bx)
