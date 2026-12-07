@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "c43ebbaabbba841e47bd7c0a72645ef6a352d70a50786cbfb362bd924930ced3",
+  "fingerprint": "1e9568f115009b6ecaa259123e3be245c1a15045aa76c1051a207a798fc27c9c",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "f3f1a338a32a0d006a49a92325bf2b56facedd542363bb3ae2464c6c8b7faa6d",
+  "fingerprint": "fc3831676d158d2b0dfd61d9459f3384157b0833a089a2510d58d08dcca0ce8c",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2910,6 +2910,48 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "OS88_WM_DISPLAY macro added: SPEC.md 39.16.4.4's CF folded into DH, source-only; no cell or record moved",
+   "to": 14
+  },
+  {
+   "fingerprint": "e5d42f4ab24a04564df8ae8153ba41f43c7744fd15403a461645ad0eed011da2",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "Add SEG_FLAT32 and SEG_CALL32 verbs to OSAPI_SEG for kern_mega 386+ 32-bit flat execution (SPEC.md 50.6.11, 141.2)",
+   "to": 13
+  },
+  {
+   "fingerprint": "878d7cee30f7cba5c8d7b685f44a196f0c700c0344be05c4d24683717f1e2f30",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "Add SEG_FLAT32 and SEG_CALL32 verbs to OSAPI_SEG for kern_mega 386+ 32-bit flat execution (SPEC.md 50.6.11, 141.2)",
+   "to": 14
+  },
+  {
+   "fingerprint": "bd320b6899ce55adc001d6c827e77bd56cf9c6f79f3b63ff5914553610f16aae",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge main (#453-#456) into elendilon: SEG_FLAT32/SEG_CALL32 (main's #456) appended after the branch's additive SDK changes; nothing moved, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "2f9fdc22e0080493ee6c6906246dfb4d61c383336e58ae12f32f80ac80e57052",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge main (#453-#456) into elendilon: SEG_FLAT32/SEG_CALL32 (main's #456) appended after the branch's additive SDK changes; nothing moved, no bump",
+   "to": 14
+  },
+  {
+   "fingerprint": "fc3831676d158d2b0dfd61d9459f3384157b0833a089a2510d58d08dcca0ce8c",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge elendilon (main #453-#456, SEG_FLAT32/SEG_CALL32) with the branch's OSAPI_WM_DISPLAY CF and OS88_WM_DISPLAY macro: both additive, nothing moved, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "1e9568f115009b6ecaa259123e3be245c1a15045aa76c1051a207a798fc27c9c",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge elendilon (main #453-#456, SEG_FLAT32/SEG_CALL32) with the branch's OSAPI_WM_DISPLAY CF and OS88_WM_DISPLAY macro: both additive, nothing moved, no bump",
    "to": 14
   }
  ]
