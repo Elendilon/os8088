@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""t_bbnoocc - `noocclude` A WARNING, NEVER A REFUSAL (SPEC.md 141.53.1), on the host, no emulator:
+"""t_bbnoocc - `noocclude` A WARNING, NEVER A REFUSAL (SPEC.md 142.53.1), on the host, no emulator:
 
  1. WARN: a `noocclude` over the start, a way, a flag, a GOAL cell and the
     autopilot's route, behind a wall that hides a ball there, BUILDS and
@@ -60,7 +60,7 @@ noocclude tile 30 30      # off the course
 WANT = {(5, 5), (6, 5), (6, 6), (7, 6), (8, 7), (9, 7), (10, 6), (10, 7), (11, 7), (12, 7), (13, 6), (13, 7)}
 WHY = {(5, 5): {"the start", "a way", "the route"}, (10, 6): {"a flag"}, (13, 7): {"a way", "the goal", "the route"}}
 IDLE = {(13, 5)}
-SHIPPED_WARN = {"mill.bbc": [(22, 49)],     # SPEC.md 141.53.1: the shipped courses' noocclude WARNINGS
+SHIPPED_WARN = {"mill.bbc": [(22, 49)],     # SPEC.md 142.53.1: the shipped courses' noocclude WARNINGS
                 "lode.bbc": [(18, 15), (19, 15), (22, 9), (22, 10), (22, 11), (22, 12), (22, 13), (30, 35),
                              (30, 36), (30, 38), (35, 32), (38, 29), (41, 40), (42, 40), (44, 22), (45, 24),
                              (45, 25), (45, 37), (45, 38)]}   # (LODE's since the owner's re-cut, 2026-12-03) - MILL's
@@ -77,7 +77,7 @@ def comp(extra="", strict=False, text=None):
 
 def main():
     bad = []
-    B.TRAP_CHECK = False                        # (the builder's own check: NO TRAP off, SPEC.md 141.58.24)
+    B.TRAP_CHECK = False                        # (the builder's own check: NO TRAP off, SPEC.md 142.58.24)
     # 1. it builds, and warns with exactly the cells
     c = comp()
     ws = kinds(c, "noocclude")
@@ -210,7 +210,7 @@ def main():
                 bad.append("4: the all-stale fix left %r" % [l_ for l_ in d.text().split("\n") if "noocc" in l_])
             else:
                 print("  4. %s: the line goes" % fx2[0])
-    # 5. the shipped courses that say noocclude (one compile at a time: SPEC.md 141.53.1's record)
+    # 5. the shipped courses that say noocclude (one compile at a time: SPEC.md 142.53.1's record)
     if "--quick" not in sys.argv:
         cdir = os.path.join(ROOT, "apps", "bonanza", "courses")
         for nm in sorted(os.listdir(cdir)):
@@ -229,7 +229,7 @@ def main():
                 sum(len(w["cells"]) for w in notes),
                 "".join("\n       line %d: %s" % (w["stmt"], json.dumps(w["cells"])) for w in notes)))
             if got != sorted(SHIPPED_WARN.get(nm, [])):
-                bad.append("5: %s warns at %s, SPEC.md 141.53.1 records %s" % (nm, got, SHIPPED_WARN.get(nm, [])))
+                bad.append("5: %s warns at %s, SPEC.md 142.53.1 records %s" % (nm, got, SHIPPED_WARN.get(nm, [])))
     for b in bad:
         print("FAIL", b)
     print("t_bbnoocc: %s" % ("FAIL" if bad else "ok"))

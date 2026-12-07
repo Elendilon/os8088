@@ -215,7 +215,7 @@ _CARDS = {"cga": ("cga", "cga"), "hercules": ("mda", "herc"), "vga": ("vga", Non
           "mda": ("mda", "herc"), "oti067": ("vga", None),
           "pvga1a": ("vga", None), "wd90c11": ("vga", None),
           "et4000ax": ("vga", None), "tvga8900d": ("vga", None),
-          "ega": ("ega", None)}
+          "ega": ("ega", None), "internal": ("vga", None)}
 
 # The VGAs a $OS88_86BOX_VM profile may carry and keep: a name that asks for
 # a VGA gets the PROFILE's own when it has one of these (vm/xt-vga's PVGA1A,

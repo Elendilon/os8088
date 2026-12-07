@@ -62,7 +62,7 @@ first pass and the loop again (4,800 sub-ticks):
 | load | 9.4 tones a second (Windmill Lane 8.2, Bounce Trial 21.6) | 46.7 register writes a second (Windmill Lane 37, Bounce Trial 80) |
 | the loop | - | the second pass's keys equal the third's (512 keys), and the first pass's body equals the second |
 
-**The AdLib's write rate** (`BZS_FMCAP` = 8 registers a frame, SPEC.md 141.20.4, which
+**The AdLib's write rate** (`BZS_FMCAP` = 8 registers a frame, SPEC.md 142.20.4, which
 `bbmusic`'s render does NOT model, so it was counted frame by frame on its `Chip`): the
 first draft had a beat-two frame of 9 - 11 registers in nearly every bar (the lead's note,
 the harp's three-note pah after a chord change, a clap on the same beat, the kick's key-off),

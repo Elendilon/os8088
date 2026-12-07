@@ -846,7 +846,6 @@ def lzb_compress(src, depth=128, deep=0, prefix=b""):
     for i in range(n - 1, -1, -1):
         dp[i] = 9 + dp[i + 1]
         nxt[i] = (0, 0)
-        ml, off = ch.find(P + i, 65535, min(n - i, LZ_MAXLEN), depth)
         # A shorter match at the same offset is legal too and can win, because
         # its gamma is cheaper - so the candidates are not just the longest.
         # But walking every length is O(n * matchlen), which on a 4,066-byte
@@ -874,7 +873,8 @@ def lzb_compress(src, depth=128, deep=0, prefix=b""):
                 if c < best:
                     best = c
                     nxt[i] = (k, off)
-            dp[i] = best
+            prevl = ml
+        dp[i] = best
     ch.insert_to(P + n)
     return _lzb_emit(src, nxt)
 
@@ -1152,8 +1152,11 @@ def is_filtered(stream, outlen=None):
 # =============================================================================
 # the two entry points everything else uses
 # =============================================================================
-def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b""):
-    """`filt`: also try the near-call filter and keep whichever stream is
+def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b"",
+             tight=False):
+    """`tight`: lz4_compress's, for a stream only kernel/lz.inc reads.
+
+    `filt`: also try the near-call filter and keep whichever stream is
     SHORTER - per file, so data never takes it (SPEC.md 20.13.9). Only a
     stream with a tail can carry the escape, and only an output the decoder
     can address from one segment can be filtered.
@@ -1170,13 +1173,13 @@ def compress(data, fmt=LZ4, tail=True, filt=False, deep=0, prefix=b""):
             raise ValueError("a preset dictionary is an unfiltered LZB "
                              "stream's alone (SPEC.md 20.12.7.7)")
         return lzb_compress(data, deep=deep, prefix=prefix)
-    z = (lz4_compress(data, tail=tail) if fmt == LZ4
+    z = (lz4_compress(data, tail=tail, tight=tight) if fmt == LZ4
          else lzb_compress(data, deep=deep))
     if filt and tail and 3 <= len(data) <= FILT_MAX:
         f = bcj_encode(data)
         if f != bytes(data):
             try:
-                zf = compress(f, fmt, deep=deep)
+                zf = compress(f, fmt, deep=deep, tight=tight)
             except ValueError:  # all tail at 0xFFFF (_cut): longer than z
                 zf = z
             if len(zf) + 2 < len(z):

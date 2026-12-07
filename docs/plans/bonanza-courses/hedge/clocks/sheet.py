@@ -15,7 +15,7 @@ _sizes = clockkit.sizes
 
 
 def sizes(B, c):
-    """the kit's sizes, and the part's 8-byte IDENTITY form (SPEC.md 141.30.4.1)"""
+    """the kit's sizes, and the part's 8-byte IDENTITY form (SPEC.md 142.30.4.1)"""
     lines, d = _sizes(B, c)
     d["ident8"] = B.one_part_len(c.model, 8)
     lines.append("its 8-byte identity form %d (%d under 65,024)" % (d["ident8"], 65024 - d["ident8"]))

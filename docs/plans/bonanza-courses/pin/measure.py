@@ -160,7 +160,7 @@ def m_hop(L):
 
 
 def follow(L, p, cells, n, stop=None, hop=None):
-    """drive P with the autopilot's ARROWS (141.6's law, Physics.auto) along the way CELLS, n steps at most;
+    """drive P with the autopilot's ARROWS (142.6's law, Physics.auto) along the way CELLS, n steps at most;
     hop(p, i) -> True presses Space that step -> run()'s answer"""
     p.route = [B._way_point(L.c, t) for t in cells]
     p.wp = 0

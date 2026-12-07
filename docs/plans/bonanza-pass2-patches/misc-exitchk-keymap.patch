@@ -57,7 +57,7 @@ index 36fea2f..a495dc6 100644
 +++ b/apps/bonanza/bonanza.asm
 @@ -5431,6 +5431,7 @@ OS88_PARTS_END
  %define OS88UI_NOGLYPH          ; (the Play Game button alone: no box, no dot)
- %define OS88UI_ABFIT            ; (the keys' card on a CGA content box, SPEC.md 141.26.7)
+ %define OS88UI_ABFIT            ; (the keys' card on a CGA content box, SPEC.md 142.26.7)
  %include "os88ui.inc"
 +%define OS88ALT_MAPONLY          ; (bz_exitchk reads the edge off its key map: bzgame.inc)
  %include "os88alt.inc"
@@ -89,7 +89,7 @@ index 0873b74..c230c53 100644
 +    mov byte [os88alt_dn], 0    ; released: the next both-down is a press
 +.akept:
  %if BZ_PATH_NPAD
-     cmp byte [bz_mode], 4       ; wave 8R (141.22.4.4): THE PATHWAY's keys are
+     cmp byte [bz_mode], 4       ; wave 8R (142.22.4.4): THE PATHWAY's keys are
      jne .npw                    ; TYPED ones too, those held from a course no
 diff --git a/apps/os88alt.inc b/apps/os88alt.inc
 index 011d31c..72aa002 100644
@@ -103,7 +103,7 @@ index 011d31c..72aa002 100644
 +; A bracket that already takes the whole map every pass (OSAPI_KEY_MAP, SPEC.md
 +; 9.7.3) finds the same edge with two `test`s of its copy, where os88alt_edge
 +; is a far call (~560 clk of an 8088's frame, MEASURED in BONANZA's: SPEC.md
-+; 141.6):
++; 142.6):
 +;
 +;       KEYMAP_TEST my_map, KSC_ALT
 +;       jz .up

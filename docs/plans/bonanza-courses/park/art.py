@@ -14,7 +14,7 @@ on every --install (the clock's and the song's lines are elsewhere in the file a
 
 The brief (the owner, 2026-12-07): "art options (this is NOT a tutorial course, we don't need to point things out
 in it)".  So nothing here explains a mechanic: no arrow, no sign, no word.  The art makes the stone arches stand in
-a PARK - lawns, flowerbeds, paving - and every piece is floor PAINT (SPEC.md 141.23.2): no mask, no record, a block
+a PARK - lawns, flowerbeds, paving - and every piece is floor PAINT (SPEC.md 142.23.2): no mask, no record, a block
 of picture for each 8 x 8 it changes.
 
 THE LEVER: a motif is ONE .bba placed on many tiles.  Every flat tile of one height sits on the same 8 x 8 phase
@@ -25,7 +25,7 @@ stands in front of it, no prop, clock or arch is drawn on it.
 
 Inks are the course's (`palette 0`): 0 black, 1 GREEN, 2 RED, 3 YELLOW; on the Hercules 1 and 2 are one grey
 checker and 3 is white, so every form is carried by 3 and black too.  Every line is in the WORLD form (SPEC.md
-141.58.89): a cell's corner (a, b) at height z at (16 (a - b), 8 (a + b) - 8 z)."""
+142.58.89): a cell's corner (a, b) at height z at (16 (a - b), 8 (a + b) - 8 z)."""
 import os
 import re
 import sys

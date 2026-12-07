@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 141.58.70: a floor's guard rails follow it when it is RESIZED (and, as before, when it is moved) -
+"""SPEC.md 142.58.70: a floor's guard rails follow it when it is RESIZED (and, as before, when it is moved) -
 driven through the REAL window (the canvas's own press, motion and release on a resize handle and on the floor),
 so it needs a Python with Tk and a display:
 
@@ -162,7 +162,7 @@ app.undo()
 settle()
 chk("one Undo takes it back", app.doc.text() == t0)
 
-# 5. a MOVE: D dragged one cell along x - its rails ride with it (141.58.34), C's stay
+# 5. a MOVE: D dragged one cell along x - its rails ride with it (142.58.34), C's stay
 app.select(line_of("floor rect 20 10 23 13 flat 0"))
 settle()
 press_drag(cell(20, 10), cell(21, 10))

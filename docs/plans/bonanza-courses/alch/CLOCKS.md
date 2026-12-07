@@ -2,7 +2,7 @@
 
 **THE PICK: `bal`, a little BALANCE whose lead pan sinks as time runs out (`bal0` - `bal3`). INSTALLED** in
 `tools/bbcourse.py` (`_clock_bal`, registered with `_clock_frames("bal", ...)`; the names at the end of
-`CLOCK_STYLES`; SPEC.md 141.18.5.2's last list). Unlike the thirteen courses before it, ALCH's art stage lifted its
+`CLOCK_STYLES`; SPEC.md 142.18.5.2's last list). Unlike the thirteen courses before it, ALCH's art stage lifted its
 own pick into the tool, by the lead's instruction: the other thirteen's frames were already in. [sketch.py](sketch.py)
 names the four frames on the `clock` lines (its `CLOCK_FRAMES` / `_frames()`, which fall back to the default
 `crystal` under a tool without them). The lifted `_clock_bal` draws exactly what
@@ -92,7 +92,7 @@ refine left 26 masks of 256, and the balance leaves 34. ART.md has the whole cou
    `_BAL_TILT`, `_paint` `_clock_bal_paint`, the unused `kx` and the local `L` (now `arm`) tidied; registered with
    `_clock_frames("bal", _clock_bal, (0, 1, 2, 3))`.
 2. `"bal0", "bal1", "bal2", "bal3"` at the end of `CLOCK_STYLES`.
-3. SPEC.md 141.18.5.2: a bullet for THE ALCHEMIST'S SCALES' `bal`; "thirteen" became "fourteen".
+3. SPEC.md 142.18.5.2: a bullet for THE ALCHEMIST'S SCALES' `bal`; "thirteen" became "fourteen".
 4. The course re-emitted (`sketch.py --bbc --force`): `clock 28 29 frame bal0`, `clock 19 16 frame bal1`,
    `clock 46 27 frame bal3`, `clock 40 48 frame bal2`.
 5. Checked (MEASURED, `BB_CACHE=0`): the 48-case equality above; the default list's 35 outputs `cmp`-identical

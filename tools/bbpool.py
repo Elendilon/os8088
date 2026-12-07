@@ -1,11 +1,11 @@
-"""bbpool - Bounce Bonanza's tools' WORKER POOL (SPEC.md 141.58.94): processes started with multiprocessing's
+"""bbpool - Bounce Bonanza's tools' WORKER POOL (SPEC.md 142.58.94): processes started with multiprocessing's
 SPAWN method (the one every OS has: Windows has no fork), started ONCE a process and reused, each fed jobs
 over its own pipe.
 
 The pool knows nothing of courses.  A job names a module-level function by its module and name (never a
 lambda or a closure: a spawned process imports what it runs), and carries a CONTEXT: a token and the bytes
 that make it, sent to a worker the first time a job of that context goes there (a course and the module
-state it is read under, SPEC.md 141.58.94 - bbcourse's _pool_ctx).  The HOME module (`bbcourse`) supplies
+state it is read under, SPEC.md 142.58.94 - bbcourse's _pool_ctx).  The HOME module (`bbcourse`) supplies
 the worker's three hooks: `_pool_hello()` (what the worker says as it starts), `_pool_ctx(token, payload)`
 (the context made in the worker) and `_pool_drop(token)`.  A job's function is called as fn(ctx, *args),
 ctx the worker's object for the job's context (None: no context).
@@ -138,7 +138,7 @@ BLOBS = 16                                          # blobs a worker keeps (and 
 
 
 class Blob(object):
-    """bytes a job's argument that many jobs share (a planner's leg state, SPEC.md 141.58.94): sent to a worker
+    """bytes a job's argument that many jobs share (a planner's leg state, SPEC.md 142.58.94): sent to a worker
     once, then named.  The worker's function gets a BlobIn (.bid, .data) - .bid to keep what it made of them"""
     _n = itertools.count(1)
     __slots__ = ("bid", "data")
@@ -218,7 +218,7 @@ class _W(object):
 
 
 class Pool(object):
-    """N workers (SPEC.md 141.58.94).  submit() queues a job (the highest PRIO first, then the order
+    """N workers (SPEC.md 142.58.94).  submit() queues a job (the highest PRIO first, then the order
     submitted); wait(job) runs the pool until it is done.  Not for two threads at once: take() and give()"""
     DEPTH = 1                                       # jobs a worker holds at once (one: a job no longer wanted
                                                     # is taken out of the queue, never run behind a wanted one)

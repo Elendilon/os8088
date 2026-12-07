@@ -105,7 +105,7 @@ in the lead's rests so the teeth's snaps stay whole.
 
 ## Suite rows
 
-Nothing here runs an emulator. The song is a section of the course part (SPEC.md 141.50.3),
+Nothing here runs an emulator. The song is a section of the course part (SPEC.md 142.50.3),
 so the rows that cover it are `bonanzamusic` (whose command is the `bbmusic.py
 --selfcheck` run above, host only) and `bonanzasound` (the guest playing a course's song
 out of its part; it plays ROLL's, so it reaches this song only through the shared

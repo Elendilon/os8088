@@ -12,7 +12,7 @@ Physics; never an emulator).  Host-only; nothing in `make` runs it.
 on the model alone; every other section reads the course file and sketch.py's names for its places.  RUBBER
 throughout.  "The pair" is two arrows held together, which move the ball along a tile axis.  A Hop is pressed
 on one step ("tap"), pressed and HELD (its boost: rubber's "and again" fires when the press is held through the
-landing, SPEC.md 141.17.16.4), or tapped twice.  A step is 1/54.6 s (18.3 ms).
+landing, SPEC.md 142.17.16.4), or tapped twice.  A step is 1/54.6 s (18.3 ms).
 """
 import collections
 import os

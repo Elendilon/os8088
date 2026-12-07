@@ -1,7 +1,7 @@
 # HEDGEHOP GARDENS: clock options (2026-12-04, for the owner to pick)
 
 **INSTALLED (2026-12-04, the clock integration pass).** `rose0` - `rose3` are in `tools/bbcourse.py`
-(`_clock_rose`, its label through the shared `_clock_label`; SPEC.md 141.18.5.2), drawing exactly what
+(`_clock_rose`, its label through the shared `_clock_label`; SPEC.md 142.18.5.2), drawing exactly what
 [clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `hedge.bbc` names them
 (`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 55,985 bytes in RAM with
 the song; the 8-byte form 63,343 + the song's 1,129 stored = **64,472, 552 under 65,024** (the stock crystal's
@@ -12,7 +12,7 @@ every run. The paragraphs below were written before the install.
 **PICKED: A, `rose`, a STANDARD ROSE in a terracotta pot whose roses fall down the course. NOT YET
 INSTALLED.** A clock frame is code in `tools/bbcourse.py` (`_CLOCK_DRAW`, `CLOCK_STYLES`), which this
 round's art step may not change, and a `clock ... frame` names only a frame the tool draws (SPEC.md
-141.18.5.2). So `hedge.bbc` still ships the default `crystal` on its four clocks, and the rose is ready to
+142.18.5.2). So `hedge.bbc` still ships the default `crystal` on its four clocks, and the rose is ready to
 go in: its frames are [clocks/frames.py](clocks/frames.py)'s `_rose`, written against the tool's own
 `_ClockArt`, and `sketch.py` names the four frames by itself the moment the tool has them (*Tool support*,
 below, is the lift). Every number for the rose here is MEASURED on the course with the rose installed IN
@@ -38,7 +38,7 @@ green and red one grey checker, yellow white.*
 ## What decides it here: BYTES
 
 **This course's binding number is its ONE part's 8-byte identity form WITH the song** (SPEC.md
-141.30.4.1: one part only while both the 4-byte and the 8-byte forms fit 65,024; past it the course is
+142.30.4.1: one part only while both the 4-byte and the 8-byte forms fit 65,024; past it the course is
 TWO parts, which HEDGE.md section 10 promises it is not). MEASURED: the course before the art is
 **63,087** in that form without the song, and the song adds **1,146** (the `-o` part, 55,729, less the
 play compile's, 54,583), so **64,233 of 65,024: 791 bytes for every piece of art and the clock together**.
@@ -152,7 +152,7 @@ are the crystal's or shorter.
            _CLOCK_DRAW["rose%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_rose(p, x0, y0, tops, q))(_k)
 
 3. Add `"rose0", "rose1", "rose2", "rose3"` to the end of `CLOCK_STYLES`.
-4. A paragraph in SPEC.md 141.18.5.2 beside `chest`: HEDGEHOP GARDENS' STANDARD ROSE, in palette 0's inks
+4. A paragraph in SPEC.md 142.18.5.2 beside `chest`: HEDGEHOP GARDENS' STANDARD ROSE, in palette 0's inks
    by index under `ground 1` (the tool's black is that course's dark blue on the CGA, its cyan green, its
    magenta red and its white yellow): a clipped round head on a stem in a terracotta pot, in the crystal's
    own silhouette, the digits on a yellow label across the head (no window); roses round the label that

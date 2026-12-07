@@ -8,7 +8,7 @@ emulator or a real screen. The clocks are [CLOCKS.md](CLOCKS.md).*
 ## The pieces
 
 All five pieces are FLOOR or FACE paint in the world form. None stands up, so none costs a mask. Each piece takes
-the depth of the surface under it (SPEC.md 141.23.2), and the ball is drawn over it.
+the depth of the surface under it (SPEC.md 142.23.2), and the ball is drawn over it.
 
 **The design rule this course found: make the paint REPEAT with the floor.** A picture block that repeats is
 stored once. So a pattern fixed to its tile, the same on every tile of one colour, costs only the blocks it makes
@@ -63,7 +63,7 @@ The whole course with the art, in the course's own palette (`palette 1 ground 1`
 
 ## The room left (the course as committed: the art in, the crystal clocks)
 
-- **The binding size** (SPEC.md 141.30.4.1, the 8-byte identity form plus the song) is 60,147 + 1,792 =
+- **The binding size** (SPEC.md 142.30.4.1, the 8-byte identity form plus the song) is 60,147 + 1,792 =
   **61,939** of 65,024. That leaves **3,085 spare**.
 - **With the gumball machine** once the tool has it: about **62,267**, which leaves **2,757** (PREDICTED: the
   measured +328 added). The art and the clock together spend 1,288 of the 4,045 the refine left. The owner keeps

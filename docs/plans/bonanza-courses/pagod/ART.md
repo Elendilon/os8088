@@ -69,7 +69,7 @@ bytes under 16,500 (2,670 under 18,825).
   round it), never on it.
 - **The pagoda's climb-side faces** (the +y faces of roofs 2 - 5): the lift's shaft, the stair's ramp, the sand
   and the rails stand in front of them, and paint is laid over the finished picture with no depth (SPEC.md
-  141.23.2), so a band there would be drawn over what stands in front. The glaze is on the faces nothing stands
+  142.23.2), so a band there would be drawn over what stands in front. The glaze is on the faces nothing stands
   before.
 - **Standing pieces** (a torii over the shrine, lanterns, a sign over the smoke): each is occluder records in the
   8-byte form and masks, and the room is better left to the owner's occluder work; the two reads are made in

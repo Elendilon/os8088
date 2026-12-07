@@ -1,7 +1,7 @@
 # PORCELAIN PAGODA: the clocks
 
 **INSTALLED (2026-12-04, the clock integration pass, second round).** `joss0` - `joss3` are in `tools/bbcourse.py`
-(`_clock_joss`, `_clock_porcelain`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
+(`_clock_joss`, `_clock_porcelain`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
 draws (every pixel and top compared, 2 and 3 digits at three heights), and `pagod.bbc` names them (`sketch.py
 --bbc --force`; only the four `clock` lines moved: `joss2`, `joss3`, `joss1`, `joss0` down the file). MEASURED on
 the course as written (`BB_CACHE=0`): ONE part, 49,900 bytes in RAM with the song; the 8-byte form 51,886 + the
@@ -106,7 +106,7 @@ on the recorded route demo: 0 of 6 marks below, 0 hidden stretches over 0.5 s.
            _CLOCK_DRAW["joss%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_joss(p, x0, y0, tops, q))(_k)
 
 3. Add `"joss0", "joss1", "joss2", "joss3"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: PORCELAIN PAGODA's INCENSE CLOCK, in palette 2's inks by index (the course is `palette 2`:
      black, light cyan, light red, white): a round white porcelain censer on a lacquer-red post, the digits on its
      belly between two cyan bands, a key-fret under its rim, cyan petals round its foot and two cyan ring ears; a

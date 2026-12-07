@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""bbedjob - THE COURSE BUILDER'S JOBS (SPEC.md 141.58.8), each run as a process
+"""bbedjob - THE COURSE BUILDER'S JOBS (SPEC.md 142.58.8), each run as a process
 by tools/bbedit.py, reporting JSON lines on stdout and killed by Cancel or by
 the next edit:
 
     python3 tools/bbedjob.py picture COURSE.bbc OUTDIR [--name PATH] [--gaps] [--occ] [--kit]   # the Iso view's picture
     python3 tools/bbedjob.py kit     OUTDIR [COURSE.bbc] [--name PATH] [--masks]   # the Kit tab: the kit, who uses it
     python3 tools/bbedjob.py check   COURSE.bbc [--strict] [--trap] [--name PATH]   # the full check
-    python3 tools/bbedjob.py route   COURSE.bbc [--strict] [--trap] [--name PATH]   # the check with its route (141.58.92)
+    python3 tools/bbedjob.py route   COURSE.bbc [--strict] [--trap] [--name PATH]   # the check with its route (142.58.92)
     python3 tools/bbedjob.py ride    COURSE.bbc LINE [--name PATH]     # how each ball rides a shape
-    python3 tools/bbedjob.py occ     COURSE.bbc OUTDIR Y0 [--name PATH]   # the occluders alone (SPEC.md 141.58.85)
+    python3 tools/bbedjob.py occ     COURSE.bbc OUTDIR Y0 [--name PATH]   # the occluders alone (SPEC.md 142.58.85)
 
 Each line is a JSON object: {"stage": ..., "what": ...} while it works, then
 {"stage": "done", "ok": true|false, ...}.
@@ -19,45 +19,45 @@ still gets a picture to look at, and the CHECK says what is over. It writes
 OUTDIR/cga.png, OUTDIR/herc.png, OUTDIR/owners.bin (the cell that drew each
 pixel, 256 wx + wy or -1, int32 rows), on a course with art OUTDIR/depth.bin
 (which op of the painter's order drew each pixel last, + 1, rows of meta
-`depth`'s type: SPEC.md 141.58.88) and OUTDIR/meta.json (the size, the
+`depth`'s type: SPEC.md 142.58.88) and OUTDIR/meta.json (the size, the
 origin, every mark the visibility audit weighs with its seen and hidden
-pixels; with --gaps, the gap band's candidate faces, SPEC.md 141.57.4). With
+pixels; with --gaps, the gap band's candidate faces, SPEC.md 142.57.4). With
 --occ it also compiles WITH the occluders - the full check's own compile, shared
-with it through the compile cache (SPEC.md 141.58.91), after a `picture` line
+with it through the compile cache (SPEC.md 142.58.91), after a `picture` line
 that lets the window show the picture first - and writes OUTDIR/occ.json: every
 record the rule cuts, the cells it hides and the OCC/OCCG cells (SPEC.md
-141.58.32), every record's pixels in the
+142.58.32), every record's pixels in the
 PICTURE's lines (the occluder compile is at the kit's alignment, the picture's at
-+0: 141.58.52.4).  With --kit it writes OUTDIR/kit.json: which of the picture's
-8 x 8 blocks and FIELD cells are THE STANDARD KIT's (SPEC.md 141.37), off a
++0: 142.58.52.4).  With --kit it writes OUTDIR/kit.json: which of the picture's
+8 x 8 blocks and FIELD cells are THE STANDARD KIT's (SPEC.md 142.37), off a
 compile at the kit's alignment; with --occ as well, occ.json's shipped records
-name their mask's kit piece (SPEC.md 141.58.52).
+name their mask's kit piece (SPEC.md 142.58.52).
 
-KIT (SPEC.md 141.58.52.3) writes OUTDIR/kitlib.json: every piece of the kit,
+KIT (SPEC.md 142.58.52.3) writes OUTDIR/kitlib.json: every piece of the kit,
 the pool courses (bbcourse.KIT_POOL) that use each - each compiled WITH the
 kit, as it ships, through the compile cache - the open COURSE's own use, the
-totals and the kit's staleness (SPEC.md 141.37.2).
+totals and the kit's staleness (SPEC.md 142.37.2).
 
 CHECK is bbcourse's compile_course: the errors that refuse the course and
-the warnings that do not (SPEC.md 141.58.4); a blend warning carries its two
-regions' cells and the seam's pixels (141.58.18); and the ROUTE's warnings
-(bbcourse.route_lint, SPEC.md 141.58.49), the builder's own, each naming the
+the warnings that do not (SPEC.md 142.58.4); a blend warning carries its two
+regions' cells and the seam's pixels (142.58.18); and the ROUTE's warnings
+(bbcourse.route_lint, SPEC.md 142.58.49), the builder's own, each naming the
 `way` line to move or add beside.  Its `done` line carries the course's STATS
-(course_stats, SPEC.md 141.58.51): each figure against its bound, the bytes on
+(course_stats, SPEC.md 142.58.51): each figure against its bound, the bytes on
 the floppy, and every option the course uses to go past a usual bound.
 
-OCC (SPEC.md 141.58.85) is PICTURE's --occ half alone, for an edit that changed only `noocclude` statements:
+OCC (SPEC.md 142.58.85) is PICTURE's --occ half alone, for an edit that changed only `noocclude` statements:
 the picture stands (a noocclude lays no pixel), so only OUTDIR/occ.json is written, in the lines of the picture
 whose Y0 is given; its `done` line carries what meta's `occ` would.
 
-ROUTE (SPEC.md 141.58.92) is CHECK with the hopping autopilot's route: the check's compile defers the route
+ROUTE (SPEC.md 142.58.92) is CHECK with the hopping autopilot's route: the check's compile defers the route
 search (bbcourse.PIC_NOPLAN) when the arrows alone do not finish - the occluders, the masks, the stats and every
 warning but the route's own come without it - and says `"route": "pending"`; ROUTE takes the same compile out
 of the compile cache, finishes it (bbcourse.finish_route: the search, or its ROUTE SEED when the same course as
 the model sees it has been searched, whatever its noocclude, nohide and art) and reports what the old check
 reported, the limit, the medals and the route's warnings with it.  It runs at a LOWER PRIORITY than the window.
 
-RIDE (SPEC.md 141.58.19) rolls each ball over the shape on line LINE - a
+RIDE (SPEC.md 142.58.19) rolls each ball over the shape on line LINE - a
 chute, a pit or a hump - on the play-only compile, and answers in words.
 """
 
@@ -80,12 +80,12 @@ def emit(**kw):
 
 
 def refusal(e):
-    """a refusal's extra keys for the window: a MOUTH that does not fit (SPEC.md 141.58.41) names its tube's line
+    """a refusal's extra keys for the window: a MOUTH that does not fit (SPEC.md 142.58.41) names its tube's line
     and the largest height in half units that does (None: none does) -> {"mouth": [line, h2 | None]} or {}"""
     return {"mouth": [e.line, e.fit]} if isinstance(e, B.MouthFit) else {}
 
 
-# the CGA's sixteen colours (IRGB), by number: a course's `palette ... ground <n>` (SPEC.md 141.16.6, 141.58.96)
+# the CGA's sixteen colours (IRGB), by number: a course's `palette ... ground <n>` (SPEC.md 142.16.6, 142.58.96)
 CGA16 = (("black", (0, 0, 0)), ("blue", (0, 0, 170)), ("green", (0, 170, 0)), ("cyan", (0, 170, 170)),
          ("red", (170, 0, 0)), ("magenta", (170, 0, 170)), ("brown", (170, 85, 0)), ("light grey", (170, 170, 170)),
          ("dark grey", (85, 85, 85)), ("light blue", (85, 85, 255)), ("light green", (85, 255, 85)),
@@ -94,8 +94,8 @@ CGA16 = (("black", (0, 0, 0)), ("blue", (0, 0, 170)), ("green", (0, 170, 0)), ("
 
 
 def palette(src):
-    """the course's CGA colours (SPEC.md 141.16.6): its `palette` byte, else palette 1 bright; colour 0 is the
-    byte's GROUND (bits 0 - 3, one of the sixteen - SPEC.md 141.58.96), black without one"""
+    """the course's CGA colours (SPEC.md 142.16.6): its `palette` byte, else palette 1 bright; colour 0 is the
+    byte's GROUND (bits 0 - 3, one of the sixteen - SPEC.md 142.58.96), black without one"""
     b = src.palette[0] if src.palette else 0x30
     bright = bool(b & 0x10)
     if b & 0x40:                                # palette 2: mode 5's (the B/W bit), cyan, red, white
@@ -111,21 +111,21 @@ def palette(src):
 
 
 BLEND_KEYS = ("regions", "lines", "seam", "px", "cards", "x0", "y0")
-NOTRAP_KEYS = ("what", "ball")                  # SPEC.md 141.14.4.1.6: NO TRAP's warning, for the window
+NOTRAP_KEYS = ("what", "ball")                  # SPEC.md 142.14.4.1.6: NO TRAP's warning, for the window
 NOOCC_KEYS = ("stmt", "why", "note", "all")
 
 
 def warning(w):
     """a warning as JSON: its kind, message, line, cell and whether accepted - and a blend's two regions' cells,
-    lines and seam pixels with the picture's origin they were measured at (SPEC.md 141.58.18), for the window"""
+    lines and seam pixels with the picture's origin they were measured at (SPEC.md 142.58.18), for the window"""
     out = {k: w[k] for k in ("kind", "msg", "line", "cell", "accepted")}
     out.update({k: w[k] for k in BLEND_KEYS if k in w})
-    if w["kind"] == "unocclude":                # SPEC.md 141.53.3: a stale unocclude's NOTE and its statement's line
+    if w["kind"] == "unocclude":                # SPEC.md 142.53.3: a stale unocclude's NOTE and its statement's line
         out.update({k: w[k] for k in NOOCC_KEYS if k in w})
-    if w["kind"] in ("noocclude", "noocclude-stale"):   # SPEC.md 141.53.1: its statement's line and every cell,
+    if w["kind"] in ("noocclude", "noocclude-stale"):   # SPEC.md 142.53.1: its statement's line and every cell,
         out.update({k: w[k] for k in NOOCC_KEYS if k in w})     # for the window's highlight and its fix
         out["cells"] = [list(k) for k in w.get("cells", ())]
-    if w["kind"] == "notrap":                   # SPEC.md 141.14.4.1.6: where - the source, the reached cells, the edge
+    if w["kind"] == "notrap":                   # SPEC.md 142.14.4.1.6: where - the source, the reached cells, the edge
         out.update({k: w[k] for k in NOTRAP_KEYS if k in w})
         out["src"] = list(w["src"]) if w.get("src") else None
         out["strand"] = list(w["strand"]) if w.get("strand") else None
@@ -135,7 +135,7 @@ def warning(w):
 
 
 def pickup_icons(c):
-    """SPEC.md 141.58.98: the PICKUPS' icons (hourglass, speed, jump, and THE LIFE's heart) as the Iso picture
+    """SPEC.md 142.58.98: the PICKUPS' icons (hourglass, speed, jump, and THE LIFE's heart) as the Iso picture
     shows them, {(x, y): ink}. The compiled picture holds every lane at pose 0, and a pickup's pose 0 is the
     bare ground (taken, or hidden: an hourglass with no limit, a heart outside a game's course), so the builder
     paints each one's pose 1 - its icon, clipped by what is in front of its cell exactly as its lane is"""
@@ -158,20 +158,20 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
     with open(path, "r", encoding="ascii", newline="") as f:
         text = f.read()
     path = name or path
-    B.BLK_MAX = 1 << 30                         # the picture's alone: never a part that ships (141.58.8)
-    B.RAIL_PX = True                            # SPEC.md 141.58.87: the rails' pixels, for art behind them
-    B.ART_DEPTH = True                          # SPEC.md 141.58.88: the painter's order a pixel, for art ON a cell
-    B.GAP_DETECT = gaps                         # the gap band's candidates, only while the overlay shows (141.58.21)
-    B.PIC_NOPLAN = True                         # SPEC.md 141.58.91: no hopping autopilot's search for a picture
+    B.BLK_MAX = 1 << 30                         # the picture's alone: never a part that ships (142.58.8)
+    B.RAIL_PX = True                            # SPEC.md 142.58.87: the rails' pixels, for art behind them
+    B.ART_DEPTH = True                          # SPEC.md 142.58.88: the painter's order a pixel, for art ON a cell
+    B.GAP_DETECT = gaps                         # the gap band's candidates, only while the overlay shows (142.58.21)
+    B.PIC_NOPLAN = True                         # SPEC.md 142.58.91: no hopping autopilot's search for a picture
     emit(stage="compile", what="laying the course")
-    dropped = []                                # SPEC.md 141.58.21: a `gap` an edit left banding nothing is
+    dropped = []                                # SPEC.md 142.58.21: a `gap` an edit left banding nothing is
     while True:                                 # dropped (the window removes it from the course) - never a
         try:                                    # picture refused for a mark that no longer fits
-            if M.is_map(text):                  # a pathway: its pads' courses with the extra ones (141.58.20)
+            if M.is_map(text):                  # a pathway: its pads' courses with the extra ones (142.58.20)
                 c = M.compile_map(text, path)
             else:
                 c = B.compile_course(text, path, occluders=False, strict=B.KIT_LAX)   # (a warning never stops
-            break                                                                    # the picture, 141.53.1)
+            break                                                                    # the picture, 142.53.1)
         except B.CourseError as e:
             m = re.search(r":(\d+): gap bands nothing", str(e))
             lines = text.split("\n")
@@ -183,11 +183,11 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                 continue
             emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 2), **refusal(e))
             return 1
-    pic_hit = B._CACHE.get("hits", 0) > 0       # (SPEC.md 141.58.91: the picture compile came from the cache)
+    pic_hit = B._CACHE.get("hits", 0) > 0       # (SPEC.md 142.58.91: the picture compile came from the cache)
     emit(stage="render", what="drawing the picture")
     os.makedirs(out, exist_ok=True)
     pal = palette(c.src)
-    # SPEC.md 141.58.78: a play course's ART is taken back out of the picture and painted by the window itself, so
+    # SPEC.md 142.58.78: a play course's ART is taken back out of the picture and painted by the window itself, so
     # an art moved (or dragged) shows at once with no new picture. A pixel something later drew over the art is
     # kept, and listed (art_over) for the window to paint over the art again. A title or pathway's (a `view`)
     # stays in the picture.
@@ -200,7 +200,7 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                 pic[y][x] = under
             else:
                 art_over.append([x, y, pic[y][x]])
-    icons = pickup_icons(c)                     # SPEC.md 141.58.98: every pickup where it stands
+    icons = pickup_icons(c)                     # SPEC.md 142.58.98: every pickup where it stands
     if icons:
         pic = [bytearray(r) for r in pic]
         for (x, y), ink in icons.items():
@@ -223,11 +223,11 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         a.extend(row)
     with open(os.path.join(out, "owners.bin"), "wb") as f:
         a.tofile(f)
-    with open(os.path.join(out, "parts.bin"), "wb") as f:     # (SPEC.md 141.53.2: which PART of the owner drew it)
+    with open(os.path.join(out, "parts.bin"), "wb") as f:     # (SPEC.md 142.53.2: which PART of the owner drew it)
         for row in B.parts_canvas(c):
             f.write(row)
     depth = None
-    if art_live and getattr(c, "depth_px", None) is not None:   # SPEC.md 141.58.88: which op drew each pixel last
+    if art_live and getattr(c, "depth_px", None) is not None:   # SPEC.md 142.58.88: which op drew each pixel last
         top = max(c.cell_rank.values()) if c.cell_rank else 0     # (+ 1, 0 none) and each cell's last op, for an art
         d = array("H" if top < 65536 else "i")                    # standing ON a cell, painted live by the window
         for row in c.depth_px:
@@ -257,12 +257,12 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
                 "art_live": art_live, "art_over": art_over, "pal": [list(v) for v in pal],
                 "rail_px": rail_runs(c) if art_live else None, "depth": depth,
                 "gaps": c.gap_faces if gaps else None, "dropped_gaps": dropped, "secs": round(time.time() - t0, 2)}
-    if occ or kit:                              # SPEC.md 141.58.91: the picture SHOWN before the occluders and the
+    if occ or kit:                              # SPEC.md 142.58.91: the picture SHOWN before the occluders and the
         _put_json(os.path.join(out, "meta.json"), meta_of(   # kit are cut - meta's `occ` and `kit` "pending" until the
             {"pending": True} if occ else None, {"pending": True} if kit else None))     # `done` line's full meta
         emit(stage="picture", ok=True, out=out, secs=round(time.time() - t0, 2))
     occm = None
-    if occ:                                     # SPEC.md 141.58.32: the occluders, only while the overlay shows
+    if occ:                                     # SPEC.md 142.58.32: the occluders, only while the overlay shows
         emit(stage="occluders", what="cutting the occluders (the full rules: a while on a big course)")
         tmp = os.path.join(out, "occ.bbc")
         with open(tmp, "w", encoding="ascii", newline="") as f:
@@ -271,11 +271,11 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
         ws, err = occluders(tmp, out, path, pic_y0=c.y0)
         os.remove(tmp)
         occm = {"error": err, "secs": round(time.time() - t1, 2),
-                "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")),   # (141.58.46)
-                "cached": B._CACHE.get("hits", 0) > h1,     # (SPEC.md 141.58.91)
-                "warnings": []}       # (the `shade` warnings' place: none is made since SPEC.md 141.12.19)
+                "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")),   # (142.58.46)
+                "cached": B._CACHE.get("hits", 0) > h1,     # (SPEC.md 142.58.91)
+                "warnings": []}       # (the `shade` warnings' place: none is made since SPEC.md 142.12.19)
     kitm = None
-    if kit:                                     # SPEC.md 141.58.52: what comes from the kit, only while it shows
+    if kit:                                     # SPEC.md 142.58.52: what comes from the kit, only while it shows
         emit(stage="kit", what="what comes from the kit")
         t1 = time.time()
         try:
@@ -294,14 +294,14 @@ def picture(path, out, name=None, gaps=False, occ=False, kit=False):
 
 
 def _put_json(path, d):
-    """D written to PATH whole or not at all (a reader sees the old file or the new, SPEC.md 141.58.91)"""
+    """D written to PATH whole or not at all (a reader sees the old file or the new, SPEC.md 142.58.91)"""
     with open(path + ".tmp", "w") as f:
         json.dump(d, f)
     os.replace(path + ".tmp", path)
 
 
 def rail_runs(c):
-    """SPEC.md 141.58.87: the picture's guard-rail pixels (c.rail_px, the pixels a rail drew last) as runs
+    """SPEC.md 142.58.87: the picture's guard-rail pixels (c.rail_px, the pixels a rail drew last) as runs
     [[y, x0, x1], ...], x1 inclusive - the pixels a `behind rails` art leaves the rail's; [] when it has none"""
     out = []
     for y, row in enumerate(getattr(c, "rail_px", None) or ()):
@@ -356,11 +356,11 @@ def _floor_range(c, rc):
 
 
 def occ_data(c):
-    """SPEC.md 141.58.32: the occluder view's data, in the picture's pixels - every record the RULE cuts (the
+    """SPEC.md 142.58.32: the occluder view's data, in the picture's pixels - every record the RULE cuts (the
     records the cells' OCC and OCCG flags are counted on: c.rule_records), its pixels as runs, s, top, the cells
     that drew them, the cells whose ball positions NEED it (the cutter's test, pixel by pixel: a `noocclude` over
     all of them and it is not cut) and the cells whose flags it sets; every flagged cell;
-    and (SPEC.md 141.58.44) `shipped`, the same rows for the records the PART ships (c.records, after AV and the
+    and (SPEC.md 142.58.44) `shipped`, the same rows for the records the PART ships (c.records, after AV and the
     merge), each with `rule`, the rule's records that share its pixels"""
     ob = B.owners_canvas(c)
     y0 = c.y0
@@ -375,7 +375,7 @@ def occ_data(c):
             two = len(bases[B.rail_key(key, c.tiles)]) > 1
             for (x, y) in B.rail_pix(key, c.redges[key], c.tiles, c.x0, two):
                 rails[(x, y + y0)] = c.redges[key].get("line")
-    pb = B.parts_canvas(c)                      # (SPEC.md 141.53.2: which part of its owner's drawing, each pixel)
+    pb = B.parts_canvas(c)                      # (SPEC.md 142.53.2: which part of its owner's drawing, each pixel)
     out = _rec_rows(c, recs, ob, rails, pb)
     _needs(c, recs, out, c.rule_by_block)
     # the flags, and which records set them
@@ -392,7 +392,7 @@ def occ_data(c):
             ids |= _flag_recs(c, rc, B.CLIMB, *(zr or (rc.zlo, rc.zhi)))
         for k in ids:
             out[rid[k]]["flags"].add(cell)
-    # SPEC.md 141.58.44: the records the PART ships (c.records: AV's residual and today's records, merged) - the
+    # SPEC.md 142.58.44: the records the PART ships (c.records: AV's residual and today's records, merged) - the
     # same rows, their `needs` by the same test over their own blocks, and `rule`: the rule's records sharing
     # their pixels (what each shipped record was cut as)
     ship = _rec_rows(c, c.records, ob, rails, pb)
@@ -410,13 +410,13 @@ def occ_data(c):
     return {"records": out, "shipped": ship, "av": bool(c.av),
             "cells": [[x, y, f] for (x, y), f in sorted(fl.items())],
             "noocc": sorted(getattr(c, "noocc", ()) or ()),
-            "nohide": sorted(getattr(c, "nohide", ()) or ())}      # (SPEC.md 141.53.2: the DRAWERS - wx, wy, part
+            "nohide": sorted(getattr(c, "nohide", ()) or ())}      # (SPEC.md 142.53.2: the DRAWERS - wx, wy, part
                                                                     # - whose drawing hides no ball)
 
 
 def _rec_rows(c, recs, ob, rails, pb):
     """occ_data's row for each record of RECS: its pixels as runs, s, top, the DRAWERS that drew them (`own`: [wx,
-    wy, pixels, part] - the part of that cell's drawing, SPEC.md 141.53.2's NHP_* code, PB the parts), a rail's line"""
+    wy, pixels, part] - the part of that cell's drawing, SPEC.md 142.53.2's NHP_* code, PB the parts), a rail's line"""
     out = []
     for i, r in enumerate(recs):
         own = {}
@@ -441,7 +441,7 @@ def _needs(c, recs, out, by_block):
           for r in recs}                        # (a merged record's s and top are its first member's: the test
     sb, tb, y0 = c.sbuf, c.tbuf, c.y0           # below skips on the highest of its members')
     dyn = getattr(c, "cutdyn", None)
-    plane = dyn is not None and (len(dyn) < 3 or dyn[2])     # (SPEC.md 141.49.9, as the cutter)
+    plane = dyn is not None and (len(dyn) < 3 or dyn[2])     # (SPEC.md 142.49.9, as the cutter)
     for rc, zlo, zhi, xl, xh, yt0, yb0, flo, _vd in B.feet_real(c.reach, c.tiles, c.x0, dyn):
         pl = B.ball_plane(c.tiles, rc, c.x0, y0) if plane and flo else None
         s = rc.s
@@ -472,9 +472,9 @@ def _needs(c, recs, out, by_block):
 def occluders(path, out, name=None, pic_y0=None):
     """the --occ half of PICTURE: the course compiled WITH its occluders (the part's block limit lifted, as the
     picture's), written to OUTDIR/occ.json; -> the compile's warnings, or an error string.  PIC_Y0: the picture's
-    Y0 - a play course's occluder compile is at the kit's alignment (SPEC.md 141.37.6) and the picture's at +0, so
-    every line written is moved up by the difference into the picture's lines (141.58.52.4); and each shipped
-    record names its mask's kit piece (`kmask`, 141.58.52.2)"""
+    Y0 - a play course's occluder compile is at the kit's alignment (SPEC.md 142.37.6) and the picture's at +0, so
+    every line written is moved up by the difference into the picture's lines (142.58.52.4); and each shipped
+    record names its mask's kit piece (`kmask`, 142.58.52.2)"""
     t0 = time.time()
     with open(path, "r", encoding="ascii", newline="") as f:
         text = f.read()
@@ -482,7 +482,7 @@ def occluders(path, out, name=None, pic_y0=None):
     try:
         c = check_compile(text, name or path)
     except B.CourseError as e:
-        c = partial_course(e)                   # SPEC.md 141.58.46: a refusal AFTER the cut still shows the cut
+        c = partial_course(e)                   # SPEC.md 142.58.46: a refusal AFTER the cut still shows the cut
         if c is None:
             return None, str(e)
         refused = str(e)
@@ -495,7 +495,7 @@ def occluders(path, out, name=None, pic_y0=None):
     d["secs"] = round(time.time() - t0, 2)
     d["refused"] = refused
     d["noocc_own"] = sorted({k for cs, _l in getattr(getattr(c, "src", None), "noocc", None) or () for k in cs})
-    d["nohide_own"] = sorted(B.nh_src_drawers(getattr(c, "src", None)))     # (141.53.2: drawers, wx, wy, part)
+    d["nohide_own"] = sorted(B.nh_src_drawers(getattr(c, "src", None)))     # (142.53.2: drawers, wx, wy, part)
     d["unocc_own"] = sorted(B.unocc_key(*u[:4]) for u in getattr(getattr(c, "src", None), "unocc", None) or ())
     with open(os.path.join(out, "occ.json"), "w") as f:
         json.dump(d, f, separators=(",", ":"))
@@ -503,8 +503,8 @@ def occluders(path, out, name=None, pic_y0=None):
 
 
 _CHECK_STATE = {k: getattr(B, k) for k in ("BLK_MAX", "RAIL_PX", "ART_DEPTH", "GAP_DETECT", "PIC_NOPLAN")}
-# (SPEC.md 141.58.91: the module as the CHECK job runs it - taken at import, before a job sets any of them)
-_CHECK_STATE["PIC_NOPLAN"] = True   # (SPEC.md 141.58.92: the check's compile DEFERS the route search - ROUTE)
+# (SPEC.md 142.58.91: the module as the CHECK job runs it - taken at import, before a job sets any of them)
+_CHECK_STATE["PIC_NOPLAN"] = True   # (SPEC.md 142.58.92: the check's compile DEFERS the route search - ROUTE)
 
 
 def _blk_refusal(e):
@@ -513,13 +513,13 @@ def _blk_refusal(e):
 
 
 def check_compile(text, name):
-    """SPEC.md 141.58.91: the occluders' compile IS the full check's - the same compile, keyed alike in the compile
-    cache, so the picture's --occ, the OCC job, the check and Test Roll's full compile (141.58.86) make it once
+    """SPEC.md 142.58.91: the occluders' compile IS the full check's - the same compile, keyed alike in the compile
+    cache, so the picture's --occ, the OCC job, the check and Test Roll's full compile (142.58.86) make it once
     between them and a restarted builder finds it.  The check's module state (the block limit as the part has it,
     no rail or depth buffers, no gap candidates, NO TRAP off) for the call: the block limit is only a REFUSAL
-    (ROWNIBS's index, 141.56) and no shadow retry runs without --shadow, so where the check's compile gets past it
+    (ROWNIBS's index, 142.56) and no shadow retry runs without --shadow, so where the check's compile gets past it
     the lifted one is the same compile; the rail and depth buffers only keep what the picture shows, and NO TRAP is
-    a verdict on the part laid (141.58.64) whose warnings the overlay never showed.  A refusal at the block limit,
+    a verdict on the part laid (142.58.64) whose warnings the overlay never showed.  A refusal at the block limit,
     or a --shadow run, cuts with the limit lifted as before (picture's state, NO TRAP off)"""
     held = {k: getattr(B, k) for k in _CHECK_STATE}
     trap, B.TRAP_CHECK = B.TRAP_CHECK, False
@@ -539,7 +539,7 @@ def check_compile(text, name):
                 for k, v in held.items():
                     setattr(B, k, v)
         B.BLK_MAX = 1 << 30
-        B.PIC_NOPLAN = True                     # (SPEC.md 141.58.92: no occluder waits on the route)
+        B.PIC_NOPLAN = True                     # (SPEC.md 142.58.92: no occluder waits on the route)
         return B.compile_course(text, name, occluders=True, strict=B.KIT_LAX)
     finally:
         B.TRAP_CHECK = trap
@@ -549,22 +549,22 @@ def check_compile(text, name):
 
 
 def occ_job(path, out, name=None, pic_y0=None):
-    """OCC (SPEC.md 141.58.85): the --occ half of PICTURE alone - OUTDIR/occ.json for the picture of Y0 PIC_Y0, with
+    """OCC (SPEC.md 142.58.85): the --occ half of PICTURE alone - OUTDIR/occ.json for the picture of Y0 PIC_Y0, with
     the picture's block limit lifted as there; its `done` line carries meta's `occ` (`occ`)"""
-    B.BLK_MAX = 1 << 30                         # (as the picture's: never a part that ships, 141.58.8)
+    B.BLK_MAX = 1 << 30                         # (as the picture's: never a part that ships, 142.58.8)
     emit(stage="occluders", what="cutting the occluders (the full rules: a while on a big course)")
     os.makedirs(out, exist_ok=True)
     t1 = time.time()
     _ws, err = occluders(path, out, name, pic_y0=pic_y0)
     occm = {"error": err, "secs": round(time.time() - t1, 2),
             "partial": bool(err) and os.path.exists(os.path.join(out, "occ.json")), "warnings": [],
-            "cached": B._CACHE.get("hits", 0) > 0}      # (SPEC.md 141.58.91)
+            "cached": B._CACHE.get("hits", 0) > 0}      # (SPEC.md 142.58.91)
     emit(stage="done", ok=True, out=out, occ=occm, secs=occm["secs"])
     return 0
 
 
 def shift_occ(d, dy):
-    """occ_data's rows moved DY lines up (SPEC.md 141.58.52.4): the occluder compile's lines into the picture's.
+    """occ_data's rows moved DY lines up (SPEC.md 142.58.52.4): the occluder compile's lines into the picture's.
     A run above the picture's first line is dropped (none is there: those lines are the alignment's blank ones)"""
     for k in ("records", "shipped"):
         for o in d.get(k) or ():
@@ -572,8 +572,8 @@ def shift_occ(d, dy):
 
 
 def kit_bytes(tag, idx, n, nkit, ref):
-    """SPEC.md 141.58.52.2: one class's account - IDX the kit indices the course's section names (c.kit_use's), N
-    its pieces in all, NKIT the kit's; REF whether the section is stored KITREF (141.37.4: only when the named
+    """SPEC.md 142.58.52.2: one class's account - IDX the kit indices the course's section names (c.kit_use's), N
+    its pieces in all, NKIT the kit's; REF whether the section is stored KITREF (142.37.4: only when the named
     pieces outweigh the bitmap; a PLAIN section carries them itself, so the kit saves it nothing)"""
     sz = B.KIT_SIZE[tag]
     bm = B.kit_bmlen(nkit) if ref else 0
@@ -583,11 +583,11 @@ def kit_bytes(tag, idx, n, nkit, ref):
 
 
 def kit_overlay(c, text, name):
-    """SPEC.md 141.58.52.2: the Kit overlay's data for the picture compile C (of TEXT, named NAME): a play course
+    """SPEC.md 142.58.52.2: the Kit overlay's data for the picture compile C (of TEXT, named NAME): a play course
     is compiled again at the kit's alignment when the picture's is not it (occluders off, as the picture: its
     blocks and map are the shipped ones), and kit_data read off that; anything else is no play course"""
     if getattr(c, "kit_use", None) is None:
-        return {"play": False, "why": "the pathway and the title name no kit piece (SPEC.md 141.37.3): only a play "
+        return {"play": False, "why": "the pathway and the title name no kit piece (SPEC.md 142.37.3): only a play "
                                       "course does"}
     k = (B.KIT_Y0 - c.y0) % 8
     ca = c if k == 0 else B.compile_course(text, name, occluders=False, _hack={"y0add": k})
@@ -595,9 +595,9 @@ def kit_overlay(c, text, name):
 
 
 def kit_data(c, dy=0):
-    """SPEC.md 141.58.52.2: what of the course C (compiled at the kit's alignment) is THE KIT's - the block map
+    """SPEC.md 142.58.52.2: what of the course C (compiled at the kit's alignment) is THE KIT's - the block map
     (row-major, `cols` x `brows`: block index j is kit piece use["B"][j] when j < len(use["B"]), else the course's
-    own, 141.37.3), the FIELD cells with their table's kit piece (-1: own), the blocks only the lanes' poses use,
+    own, 142.37.3), the FIELD cells with their table's kit piece (-1: own), the blocks only the lanes' poses use,
     and each class's account (kit_bytes).  DY: the lines the picture's are above this compile's"""
     kit = B.kit_load()
     use = c.kit_use
@@ -618,7 +618,7 @@ def kit_data(c, dy=0):
 
 
 def kit_masks(c, d):
-    """SPEC.md 141.58.52.2: the K class off the occluder compile C - each of occ_data's SHIPPED rows given `kmask`,
+    """SPEC.md 142.58.52.2: the K class off the occluder compile C - each of occ_data's SHIPPED rows given `kmask`,
     its mask's kit piece (-1: the course's own; None: a record that lays nothing), and the class's account; None
     for no play course (or a refused compile cut before the kit was ordered)"""
     use = getattr(c, "kit_use", None)
@@ -654,13 +654,13 @@ def _open_course(text, name, full):
 
 
 def _kit_course(arg):
-    """the Kit tab's one course (SPEC.md 141.58.52.3): ARG a pool course's path, compiled WITH the kit as it ships
+    """the Kit tab's one course (SPEC.md 142.58.52.3): ARG a pool course's path, compiled WITH the kit as it ships
     (the occluders cut: K is theirs), or (text, name, full) for the open one (_open_course) -> {name, use, own:
     {tag: [hex]}, places, palette}, or None for no play course; an open course compiled without its occluders has
     `use` and `places` K None.  Small, so a forked child hands it back cheaply"""
     if isinstance(arg, str):
         held = B.TRAP_CHECK
-        B.TRAP_CHECK = False                    # (the softlock search changes no piece: not run, 141.58.24)
+        B.TRAP_CHECK = False                    # (the softlock search changes no piece: not run, 142.58.24)
         try:
             c = B.compile_course(arg)
         finally:
@@ -693,7 +693,7 @@ def _kit_course(arg):
 
 def kit_cut_date():
     """when the kit's source was last committed (`git log`: date and commit), or None (no git, as in the bundle) -
-    the source itself records no date (SPEC.md 141.37.2)"""
+    the source itself records no date (SPEC.md 142.37.2)"""
     import subprocess
     try:
         r = subprocess.run(["git", "log", "-1", "--format=%cs %h", "--", B.KIT_FILE], cwd=B.ROOT,
@@ -708,7 +708,7 @@ class _NoSrc(object):
 
 
 def kit_lib(course=None, jobs=None):
-    """SPEC.md 141.58.52.3: the Kit tab's data - every piece of the kit by class, which pool courses use each (each
+    """SPEC.md 142.58.52.3: the Kit tab's data - every piece of the kit by class, which pool courses use each (each
     compiled with the kit, through the compile cache, in parallel), the open COURSE's use ((text, name, full) or
     None: _open_course),
     the totals and the staleness: pieces no pool course names, and pieces the kit lacks that its own rule would take
@@ -744,14 +744,14 @@ def kit_lib(course=None, jobs=None):
             "pool": [v["name"] for v in pool], "pool_err": errs, "uses": uses, "course": mine,
             "unused": {t: [i for i, u in enumerate(uses[t]) if not u] for t in B.KIT_TAGS}, "missing": missing,
             "totals": {"part": len(part), "file": len(B.kit_file(kit)),
-                       "lzb": B.packed_len(B.kit_stored(kit), "lzb"),     # (the STORED form's, SPEC.md 141.37.14)
+                       "lzb": B.packed_len(B.kit_stored(kit), "lzb"),     # (the STORED form's, SPEC.md 142.37.14)
                        "bytes": {t: B.KIT_SIZE[t] * len(kit[t]) for t in B.KIT_TAGS}},
             "cut": kit_cut_date(), "source": os.path.relpath(B.KIT_FILE, B.ROOT),
             "palette": (mine or {}).get("palette") or palette(_NoSrc())}
 
 
 def kit_job(out, path=None, name=None, full=False):
-    """the KIT job (SPEC.md 141.58.52.3): kit_lib written to OUTDIR/kitlib.json; FULL (--masks): the open course
+    """the KIT job (SPEC.md 142.58.52.3): kit_lib written to OUTDIR/kitlib.json; FULL (--masks): the open course
     compiled with its occluders, so its masks are counted too"""
     t0 = time.time()
     course = None
@@ -776,7 +776,7 @@ class _Partial(object):
 
 
 def partial_course(e):
-    """SPEC.md 141.58.46: a compile refused AFTER its occluder cut (a bound: the 256 masks, a band's 256, a block
+    """SPEC.md 142.58.46: a compile refused AFTER its occluder cut (a bound: the 256 masks, a band's 256, a block
     row's records, the occluder pass, the part's size) -> the course as cut, read off the refused compile's own frame
     (bbcourse._compile_course's locals: the rule's records and the part's, the flags, the picture's buffers), so the
     overlay can show what to `noocclude` to come under the bound; None for a refusal before the cut.  The compiler
@@ -785,7 +785,7 @@ def partial_course(e):
     while tb is not None:
         f = tb.tb_frame
         if f.f_code is B._compile_course.__code__ and "rule" in f.f_locals and "records" in f.f_locals:
-            frame = f.f_locals                  # (the innermost: a re-cut's, 141.49.5, after the first's)
+            frame = f.f_locals                  # (the innermost: a re-cut's, 142.49.5, after the first's)
         tb = tb.tb_next
     if frame is None:
         return None
@@ -799,7 +799,7 @@ def partial_course(e):
     c.records, c.by_block = g("records"), g("by_block")
     c.av, c.av_rcs = bool(g("av_on")), g("av_rcs")
     c.noocc = g("noocc") or frozenset()
-    nh = g("nohide") or {}                      # (SPEC.md 141.53.2: {256 wx + wy: the parts' mask} there)
+    nh = g("nohide") or {}                      # (SPEC.md 142.53.2: {256 wx + wy: the parts' mask} there)
     c.nohide, c.nohide_px = B.nh_drawers(nh) if isinstance(nh, dict) else frozenset(nh), g("nhpx") or frozenset()
     c.cutdyn = g("dyn") if g("cutocc") else None
     c.warnings = []
@@ -807,7 +807,7 @@ def partial_course(e):
 
 
 def lower_priority():
-    """SPEC.md 141.58.92: the ROUTE job yields to the window and to the other jobs - nice 10 (POSIX), below normal
+    """SPEC.md 142.58.92: the ROUTE job yields to the window and to the other jobs - nice 10 (POSIX), below normal
     (Windows: its children, the route search's workers, inherit it)"""
     try:
         if sys.platform == "win32":
@@ -821,7 +821,7 @@ def lower_priority():
 
 
 def check(path, strict, name=None, trap=False, route=False):
-    """CHECK (SPEC.md 141.58.8), the route search DEFERRED (141.58.92): the `done` line's "route" is "pending" when
+    """CHECK (SPEC.md 142.58.8), the route search DEFERRED (142.58.92): the `done` line's "route" is "pending" when
     the course's route is still to be searched (its limit, medals, route warnings and the noocclude lint's route
     cells come with the ROUTE job), "done" when it is in (searched, or the arrows alone finish).  ROUTE: the ROUTE
     job - the search made here, at a lower priority"""
@@ -829,7 +829,7 @@ def check(path, strict, name=None, trap=False, route=False):
     with open(path, "r", encoding="ascii", newline="") as f:
         text = f.read()
     path = name or path
-    if M.is_map(text):                          # the pathway: its own compile and the map's PROOFS (141.58.20)
+    if M.is_map(text):                          # the pathway: its own compile and the map's PROOFS (142.58.20)
         emit(stage="compile", what="the map and every pad's course (its exits)")
         try:
             pr = M.proofs(text, path, log=lambda nm: emit(stage="compile", what="the map: %s's exits" % nm))
@@ -838,8 +838,8 @@ def check(path, strict, name=None, trap=False, route=False):
             return 1
         emit(stage="done", ok=True, warnings=[], proofs=str(pr)[:400], secs=round(time.time() - t0, 1))
         return 0
-    B.TRAP_CHECK = trap                         # SPEC.md 141.58.24: NO TRAP only when asked
-    held, B.PIC_NOPLAN = B.PIC_NOPLAN, True     # SPEC.md 141.58.92: the route search deferred (ROUTE finishes it)
+    B.TRAP_CHECK = trap                         # SPEC.md 142.58.24: NO TRAP only when asked
+    held, B.PIC_NOPLAN = B.PIC_NOPLAN, True     # SPEC.md 142.58.92: the route search deferred (ROUTE finishes it)
     try:
         return _check(text, path, strict, trap, t0, route)
     finally:
@@ -849,7 +849,7 @@ def check(path, strict, name=None, trap=False, route=False):
 def _check(text, path, strict, trap, t0, route):
     emit(stage="compile", what="the full check (occluders, reach%s)" % (", softlocks" if trap else ""))
     B.BUSY_SAY = lambda: emit(stage="compile", what="the full check: waiting for the occluders' cut of this text, "
-                              "which is making the same compile (SPEC.md 141.58.91)")
+                              "which is making the same compile (SPEC.md 142.58.91)")
     B.CUT_SAY = lambda w: emit(stage="compile", what="the full check: " + w)
     try:
         c = B.compile_course(text, path, strict=strict)
@@ -862,7 +862,7 @@ def _check(text, path, strict, trap, t0, route):
         emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1), route="done", **refusal(e))
         return 1
     pending = B.route_pending(c)
-    if not c.test and c.src.title_ln is None:   # SPEC.md 141.58.23: what the GAME BUILD asks of every course (its
+    if not c.test and c.src.title_ln is None:   # SPEC.md 142.58.23: what the GAME BUILD asks of every course (its
         emit(stage="compile", what="the game's rules: the finish clock, music, target")   # finishes' clocks, its
         try:                                    # song, its target), checked here too, so "Put in the game" never
             B.course_song(c)                    # refuses a course the full check passed
@@ -874,18 +874,18 @@ def _check(text, path, strict, trap, t0, route):
                  route="pending" if pending else "done", **refusal(e))
             return 1
     warns = [warning(w) for w in c.warnings]
-    if c.src.ways and not pending:              # SPEC.md 141.58.49: the route's warnings, the builder's own (never
+    if c.src.ways and not pending:              # SPEC.md 142.58.49: the route's warnings, the builder's own (never
         emit(stage="compile", what="the route's ways")    # the compiler's: no refusal, under --strict either)
         warns += [warning(w) for w in B.route_lint(c)]
     emit(stage="compile", what="the course's stats (its song, packed as the game packs it)")
-    st = course_stats(c)                        # SPEC.md 141.58.51: last - it re-encodes c with its song
+    st = course_stats(c)                        # SPEC.md 142.58.51: last - it re-encodes c with its song
     emit(stage="done", ok=True, warnings=warns, stats=st, secs=round(time.time() - t0, 1),
-         cached=B._CACHE.get("hits", 0) > 0,     # (SPEC.md 141.58.91: its compile came from the cache)
-         route="pending" if pending else "done")     # (SPEC.md 141.58.92)
+         cached=B._CACHE.get("hits", 0) > 0,     # (SPEC.md 142.58.91: its compile came from the cache)
+         route="pending" if pending else "done")     # (SPEC.md 142.58.92)
     return 0
 
 
-NEAR = 0.9                      # SPEC.md 141.58.51: a figure at 90% of its bound or more is shown as near it
+NEAR = 0.9                      # SPEC.md 142.58.51: a figure at 90% of its bound or more is shown as near it
 
 
 def _row(key, label, text, n=None, bound=None):
@@ -901,7 +901,7 @@ def _fmt(n):
 
 
 def course_stats(c):
-    """SPEC.md 141.58.51: course C's STATS, read off the compile the full check made (no second compile) ->
+    """SPEC.md 142.58.51: course C's STATS, read off the compile the full check made (no second compile) ->
     {"rows": [row], "above": [{"key", "name", "spec", "detail"}], "summary": one line}.  The song is attached
     first (bbcourse.attach_song, as the game build does: its section S is in the part), so the part sizes and the
     bytes on the floppy are the shipped ones; the floppy's are os88pkg's - the part LZB-packed (BZPARTZF) with the
@@ -921,7 +921,7 @@ def course_stats(c):
         _fmt(c.width), _fmt(c.lines), c.cols, c.brows), c.width, 8 * B.COLS_MAX))
     rows.append(_row("brows", "Block rows", "%d of %d" % (c.brows, B.BROWS_MAX), c.brows, B.BROWS_MAX))
     if c.cols > 128:
-        above.append({"key": "wide", "name": "Wider than 1,024 px", "spec": "141.10.4.2",
+        above.append({"key": "wide", "name": "Wider than 1,024 px", "spec": "142.10.4.2",
                       "detail": "%s px (COLS %d): WIDTH 160, any multiple of 8 word columns up to 1,280 px" % (
                           _fmt(c.width), c.cols)})
     # BLOCKS
@@ -929,7 +929,7 @@ def course_stats(c):
     if nb > B.BLK_ROWP:
         rows.append(_row("blocks", "Blocks", "%s of %s (past 1,024: the map is form 9 ROWNIBS)" % (
             _fmt(nb), _fmt(B.BLK_MAX)), nb, B.BLK_MAX))
-        above.append({"key": "rownibs", "name": "More than 1,024 blocks", "spec": "141.56",
+        above.append({"key": "rownibs", "name": "More than 1,024 blocks", "spec": "142.56",
                       "detail": "%s blocks: the map is stored as form 9 ROWNIBS (a 12-bit block index)" % _fmt(nb)})
     else:
         rows.append(_row("blocks", "Blocks", "%s of %s (form 1 ROWPLANES)" % (_fmt(nb), _fmt(B.BLK_ROWP)),
@@ -951,7 +951,7 @@ def course_stats(c):
         most = max(len(x) for x in sl) if sl else 0
         rows.append(_row("masks", "Masks", "%d in all; at most %d of 256 in a band (%d bands: %s)" % (
             nm, most, len(sl), ", ".join(str(len(x)) for x in sl)), most, 256))
-        above.append({"key": "banded", "name": "masks banded", "spec": "141.52",
+        above.append({"key": "banded", "name": "masks banded", "spec": "142.52",
                       "detail": "a mask table a band of 16 block rows: %d masks in all, at most %d in a band" % (
                           nm, most)})
     else:
@@ -959,11 +959,11 @@ def course_stats(c):
             nm, c.raw_masks, c.umasks), nm, 256))
     recut = getattr(c, "recut", None)
     if recut:
-        above.append({"key": "recut", "name": "Real-pose re-cut", "spec": "141.49.5",
+        above.append({"key": "recut", "name": "Real-pose re-cut", "spec": "142.49.5",
                       "detail": "over 256 masks at 4 ground units: cut again %s" % (
                           "at whole cells" if recut == "cell" else "in %d gu squares" % recut)})
     if getattr(c, "noshadow", False):
-        above.append({"key": "noshadow", "name": "Shadows dropped", "spec": "141.47.5",
+        above.append({"key": "noshadow", "name": "Shadows dropped", "spec": "142.47.5",
                       "detail": "over %s blocks with cast shadows: compiled again without them" % _fmt(B.BLK_MAX)})
     # THE PARTS
     sheets = B.sheets_of(c.cga)
@@ -971,7 +971,7 @@ def course_stats(c):
         for i, q in enumerate(sheets):
             rows.append(_row("sheet%d" % i, "Sheet %d" % i, "%s of %s bytes in RAM" % (
                 _fmt(len(q)), _fmt(B.PARTMAX)), len(q), B.PARTMAX))
-        above.append({"key": "sheets", "name": "Sheets", "spec": "141.30.12",
+        above.append({"key": "sheets", "name": "Sheets", "spec": "142.30.12",
                       "detail": "the picture part cut into %d sheets of %d block rows (from rows %s), and a world "
                                 "part" % (c.plan["k"], c.plan["n"], ", ".join(str(x["m0"]) for x in c.plan["sheets"]))})
     else:
@@ -982,7 +982,7 @@ def course_stats(c):
                          len(c.wcga), B.PARTMAX))
         if not sheets:
             one = B.one_part_len(c.model, 4)
-            above.append({"key": "two", "name": "Two parts", "spec": "141.30",
+            above.append({"key": "two", "name": "Two parts", "spec": "142.30",
                           "detail": "a picture part and a world part, each its own segment (as one part it would be "
                                     "%s bytes, over %s)" % (_fmt(one), _fmt(B.PARTMAX))})
     stored = bytes(c.bstored or c.stored)
@@ -996,12 +996,12 @@ def course_stats(c):
         rows.append(_row("budget", "Size budget", "LZ4 %s of %s for a %d s target (1.5x: %s; reported, never "
                          "refused)" % (_fmt(lz4), _fmt(B.budget(c.target)), c.target, _fmt(cap)), lz4,
                          B.budget(c.target)))
-    # SHARED LANES (SPEC.md 141.58.69): what the group lanes cost against their props' own lanes apart
+    # SHARED LANES (SPEC.md 142.58.69): what the group lanes cost against their props' own lanes apart
     sh = getattr(c, "shared", None)
     rows.append(_row("shared", "Shared lanes", B.shared_line(sh)[len("shared lanes: "):] if sh else
                      "none (no two props' lanes share a block)", sh["extra"] if sh else 0))
     # TIME
-    if B.route_pending(c):                      # SPEC.md 141.58.92: the route's figures come with the ROUTE job
+    if B.route_pending(c):                      # SPEC.md 142.58.92: the route's figures come with the ROUTE job
         t = "route: computing..."
         if c.limit:
             t += ", limit %d s (the course's)" % c.limit
@@ -1050,7 +1050,7 @@ def shape_of(toks):
                 else:
                     i += 1
             return {"kind": k, "width": int(t[1]), "ways": ways}
-        if k in ("pit", "hump") and t[1:2] == ["rect"]:   # SPEC.md 141.58.76: an AREA pit or hump, as the old
+        if k in ("pit", "hump") and t[1:2] == ["rect"]:   # SPEC.md 142.58.76: an AREA pit or hump, as the old
             x0, y0, x1, y1 = (int(v) for v in t[2:6])    # form's numbers the rides below read
             w, h = x1 - x0, y1 - y0
             if k == "pit":
@@ -1123,7 +1123,7 @@ def _roll(c, mat, at, v, route=None, secs=20.0, done=None):
 
 
 def rides(c, toks):
-    """SPEC.md 141.58.19: each ball over one shape, in words -> [{"ball", "test", "result", "words"}]"""
+    """SPEC.md 142.58.19: each ball over one shape, in words -> [{"ball", "test", "result", "words"}]"""
     sh = shape_of(toks)
     if not sh:
         return []

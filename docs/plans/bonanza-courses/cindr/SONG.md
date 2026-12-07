@@ -37,7 +37,7 @@ motif comes back an octave up on the trumpet.
 | key | A minor (aeolian), and only its seven notes, but for one chord: the E MAJOR under C's last bar (its G sharp is in the chord channel alone, which the speaker never plays) |
 | meter and tempo | 7/8, grouped 2 + 2 + 3. `groove 6`, `unit 16`, `rows 14`, `measure 14`: a 16th is a row of 6 sub-ticks (110 ms), an 8th 12, a bar 84 sub-ticks, **1.54 s** (39 bars a minute, 273 eighths a minute); a pattern is one bar |
 | form | intro 2 bars, A 8, B 8, C 8, D 8; `loop 0`, so the loop is the WHOLE song, the intro included: **34 bars, 2,856 sub-ticks, 52.3 s** a pass - one pass for the autopilot's 30 - 40 s, about one and a half for a first clear of 50 - 60 s |
-| size | **1,355 bytes** packed (`bbmusic sizes`; 34 order rows, 69 phrases). Beside its peers: Castle Climb 1,333, Kite Hill 1,253, Lodestone Gorge 1,092, Clockwork Keep 1,601, Treasure Vault 827. The course part carries it as its section `S` (SPEC.md 141.50.3) |
+| size | **1,355 bytes** packed (`bbmusic sizes`; 34 order rows, 69 phrases). Beside its peers: Castle Climb 1,333, Kite Hill 1,253, Lodestone Gorge 1,092, Clockwork Keep 1,601, Treasure Vault 827. The course part carries it as its section `S` (SPEC.md 142.50.3) |
 | instruments | lead: music box (A), glockenspiel (B), harp (C), trumpet (D). Bass: harp, the pedal in B's lava and in C. Chords: harp (A), organ (B, D), strings (C). Drums: kick, snare, hat, both toms |
 
 | bars | section | lead | what happens |

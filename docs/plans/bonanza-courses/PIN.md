@@ -30,7 +30,7 @@ backglass.
 | ball | STEEL from the start; a `pad rubber` in the trough the lock serves into |
 | finishes | ONE: the JACKPOT cup (exit 0) in the gallery. A `branch BONUS` takes the extra ball in the middle top lane on the rubber pass |
 | families | `boost gate life magnet pickups rotor seesaw spike tube`, all resident |
-| new to the pathway | a course laid SQUARE to the screen (`box`, SPEC.md 141.24.4) as its whole layout; the TELEPORT as a plunger, a saucer and a lock (141.59); a ball swap in the middle of a run that the run is about |
+| new to the pathway | a course laid SQUARE to the screen (`box`, SPEC.md 142.24.4) as its whole layout; the TELEPORT as a plunger, a saucer and a lock (142.59); a ball swap in the middle of a run that the run is about |
 | target time | `target 90`, `limit 99`. MEASURED on the model: the route demo **55.4 s** (3,025 steps), steel and then rubber, no fall, 2 Hops; the BONUS run 58.5 s (3,216 steps) |
 | palette | 1 |
 | clocks | 3: at the plunger's foot (the start), at the foot of the ramp, in the gallery beside the cup |
@@ -119,7 +119,7 @@ backglass.
 
 `python3 docs/plans/bonanza-courses/pin/measure.py` runs these on `bbcourse.Physics` with the
 course compiled for physics alone (no route search, no NO TRAP). The section names are the
-`--only` names. "The arrows" means the autopilot's own arrows (Physics.auto, SPEC.md 141.6)
+`--only` names. "The arrows" means the autopilot's own arrows (Physics.auto, SPEC.md 142.6)
 along a short list of way cells, with NO waiting: the planner waits before timed elements, and
 these runs do not.
 
@@ -225,10 +225,10 @@ palette 1. What would make it read as a pinball machine at a glance, in order of
 7. **Clocks**: a score-reel digit art (white on black) for the three clocks.
 
 The part has **30 masks** and **9,933 bytes** to spare (226 of 256, 55,091 of 65,024). *(The art stage: the
-binding figure is the 8-byte identity form with the song, SPEC.md 141.30.4.1: 62,299 here, 2,725 to spare.)*
+binding figure is the 8-byte identity form with the song, SPEC.md 142.30.4.1: 62,299 here, 2,725 to spare.)*
 **The LZ4 budget is nearly spent: 130 bytes to spare** (18,695 of the 90 s class's 18,825, with the song).
 The SONG stage's `pin/SONG.md` lists three cuts in the song that would give bytes back.
-The budget is reported and never refused (SPEC.md 141.27.5), but art will take the course
+The budget is reported and never refused (SPEC.md 142.27.5), but art will take the course
 over its class. The art step should weigh each piece against that, and `target` is the
 owner's lever if the class should move.
 
@@ -246,8 +246,8 @@ stretches over 0.5 s on the route, the route demo and the BONUS run.
 | check | result |
 |---|---|
 | the compile (`bbcourse.py -o DIR pin.bbc --strict`, alone: 6 - 17 min on this loaded machine) | passes under `--strict`; no warning, nothing `accept`ed |
-| the part (the ART stage's numbers) | ONE part, **54,722 bytes** with the song: map 15,552, 789 blocks, 1,938 occluder records, **226 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,664, props 5,706. Its 8-byte identity form with the song (the one that binds, SPEC.md 141.30.4.1) **61,974, 3,050 under 65,024** (the refine's: 55,091 and 62,299) |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **18,763** against the 90 s class's 18,825: under its class by **62**, with the song and the art (the refine's: 18,695) |
+| the part (the ART stage's numbers) | ONE part, **54,722 bytes** with the song: map 15,552, 789 blocks, 1,938 occluder records, **226 masks** of 256 (no `masks banded`, no `noocclude`), grid 8,664, props 5,706. Its 8-byte identity form with the song (the one that binds, SPEC.md 142.30.4.1) **61,974, 3,050 under 65,024** (the refine's: 55,091 and 62,299) |
+| the course budget (reported, never refused: SPEC.md 142.27.5) | LZ4 **18,763** against the 90 s class's 18,825: under its class by **62**, with the song and the art (the refine's: 18,695) |
 | the occluder pass | at most 6 records in a block, 33,620 clocks (bound 50,050), 65 in a block row (128); the windmill's must-draw frame 23,510 clocks |
 | NO TRAP | passes, from the start and from both flags with the channels remembered (the compile's own check under `--strict`) |
 | `finish_reach_rule`, `finish_clock_rule` | pass (the compile under `--strict`) |

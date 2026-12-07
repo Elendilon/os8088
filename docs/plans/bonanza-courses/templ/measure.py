@@ -501,13 +501,13 @@ LOG = [None]                                            # --log BZD: the route d
 
 def m_audit(L):
     """the recorded run's audits on the FULL compile (minutes): the visibility audit over the route and the demo's
-    log (SPEC.md 141.15.10.4), and the camera's DITHER MAP on that log alone, both cards, taps 8, 15 and 25"""
+    log (SPEC.md 142.15.10.4), and the camera's DITHER MAP on that log alone, both cards, taps 8, 15 and 25"""
     if LOG[0] is None:
         print("AUDIT: needs --log DIR/BZDTEMPL.BIN (the route demo, from `bbcourse.py -o DIR templ.bbc`)")
         return
     log = open(LOG[0], "rb").read()
     c = B.compile_course(open(L.path).read(), fname=L.path)
-    # THE SIZE THAT BINDS (SPEC.md 141.30.4.1, 141.50.3): the ONE part's 8-byte identity form, taken without the
+    # THE SIZE THAT BINDS (SPEC.md 142.30.4.1, 142.50.3): the ONE part's 8-byte identity form, taken without the
     # song, PLUS the song's stored bytes, under 65,024 - or the course is two parts
     song = B._music()[1][B.course_song(c)]
     f4, f8 = B.one_part_len(B._nosong(c.model), 4), B.one_part_len(B._nosong(c.model), 8)

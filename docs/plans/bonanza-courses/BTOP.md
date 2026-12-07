@@ -221,7 +221,7 @@ that pass then).
 **The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `drum0` - `drum3` in place of the
 interim `ball`; btop/CLOCKS.md). MEASURED with it, `BB_CACHE=0`: ONE part, **56,799** bytes in RAM (RECB 4, the
 song in); the **8-byte form 62,733 + the song's 1,231 stored = 63,964, 1,060 under 65,024** (the binding
-figure, SPEC.md 141.30.4.1; with the stock crystal 63,972); 940 blocks, **224** masks, 1,928 records; LZ4
+figure, SPEC.md 142.30.4.1; with the stock crystal 63,972); 940 blocks, **224** masks, 1,928 records; LZ4
 **18,358** (467 under 18,825); `--strict` rc 0, no warning; the route demo 2,416 steps (44.23 s), COMPLETE; the
 branch runs regenerated (`measure.py --runs`): STEEL 3,139 steps (57.1 s), LOW 2,441 (44.4 s), each the cup, 0
 falls; `--guide` over the three logs: G1 43.9 / 57.1 / 44.4 s, G3 4 / 7 / 7 flights 0 panned, G9, G10, G11 no

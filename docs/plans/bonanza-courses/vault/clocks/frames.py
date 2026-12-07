@@ -11,7 +11,7 @@
 #   chest   A TREASURE CHEST, lid thrown open: the digits on the lid's RED VELVET lining, a gold rim round it, the
 #           mouth heaped with gold coins (an emerald and a ruby among them) that spill on to the floor; a red-
 #           lacquered box with gold straps and a gold lock plate.  INSTALLED: tools/bbcourse.py's `chest`
-#           (`_clock_chest`, SPEC.md 141.18.5.2) - named here, drawn there.
+#           (`_clock_chest`, SPEC.md 142.18.5.2) - named here, drawn there.
 #   crown   A CROWN on a cushion on a gold post: the digits on the red velvet CAP inside the crown, gold arches and
 #           points round it, a gem band below, an orb and cross on top.  Scratch: DRAW below.
 #   sack    A MONEY SACK, green burlap tied with a gold cord, the digits on its belly, coins spilled at its foot.

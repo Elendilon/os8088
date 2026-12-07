@@ -1,7 +1,7 @@
 # MOUNT CINDER: clock options (2026-12-04, for the owner to pick)
 
 **INSTALLED (2026-12-04, the clock integration pass, second round).** `cone0` - `cone2` are in `tools/bbcourse.py`
-(`_clock_cone`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+(`_clock_cone`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
 and top compared, 2 and 3 digits at three heights), and `cindr.bbc` names them (`sketch.py --bbc --force`; only the
 three `clock` lines moved). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 54,451 bytes in RAM with the
 song; the 8-byte form 60,042 + the song's 1,355 stored = **61,397, 3,627 under 65,024** (the stock crystal's
@@ -105,7 +105,7 @@ A frame costs no guest byte: it is drawn into the picture at compile time. In `t
            _CLOCK_DRAW["cone%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_cone(p, x0, y0, tops, q))(_k)
 
 3. Add `"cone0", "cone1", "cone2"` to the end of `CLOCK_STYLES`.
-4. A paragraph in SPEC.md 141.18.5.2 beside `chest`: MOUNT CINDER's VOLCANO, a cinder cone of red rock with a
+4. A paragraph in SPEC.md 142.18.5.2 beside `chest`: MOUNT CINDER's VOLCANO, a cinder cone of red rock with a
    black shaded flank, the digits on a breach of glowing lava across its upper flank under a rounded crater cap;
    the ash, the lava fountain and the bombs paint; `cone0` a curl of ash, `cone1` a column of ash and a glowing
    crater, `cone2` erupting (a fountain, two streams to the foot, bombs); no `digits` offset.

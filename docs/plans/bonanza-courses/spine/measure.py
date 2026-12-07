@@ -5,7 +5,7 @@ Physics; never an emulator).  Host-only; nothing in `make` runs it.
     python3 measure.py [COURSE.bbc] [--only SECTION,...]
         sections: lesson slalom spines gaps surf scales claws wing breath jaws start held soft exits
     python3 measure.py [COURSE.bbc] --dither LOG ...
-        the dither map (SPEC.md 141.17.6.5 item 4) on these runs alone, both cards
+        the dither map (SPEC.md 142.17.6.5 item 4) on these runs alone, both cards
     python3 measure.py [COURSE.bbc] --scale DIR
         DIR/BZDSPINE-SCALE.BIN: the SCALE branch's run (steel's low road) as a demo log, for
         `bbcourse.py --guide --log`

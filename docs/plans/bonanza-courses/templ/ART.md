@@ -16,7 +16,7 @@ draws), no standing sign, no pathway icon.
 
 | piece | where | what it says |
 |---|---|---|
-| **`templ_link`** - THE SIGN | a cyan seal with the `plus` glyph set in the floor at the drawbridge's foot on the terrace (22, 20), the same seal on the causeway's last stone before the plate (27, 33), and the glyph's white plaque on the pier lantern's face across the gap (18, 19) | **the plate lowers the drawbridge.** The tool already draws the channel's glyph - a black + on white - into the plate's top and on the switched bridge's plaque (SPEC.md 141.41.1 D5). The sign repeats that very glyph, larger, at both ends of the link: from the start the player sees a + by the bridge that is up; in the undercroft the same + lies in front of the plate. The seal is the `plus` channel's own ink (cyan) in a red band and a black rim; on the Hercules, where cyan and red are one checker, the black rim and the white + carry it |
+| **`templ_link`** - THE SIGN | a cyan seal with the `plus` glyph set in the floor at the drawbridge's foot on the terrace (22, 20), the same seal on the causeway's last stone before the plate (27, 33), and the glyph's white plaque on the pier lantern's face across the gap (18, 19) | **the plate lowers the drawbridge.** The tool already draws the channel's glyph - a black + on white - into the plate's top and on the switched bridge's plaque (SPEC.md 142.41.1 D5). The sign repeats that very glyph, larger, at both ends of the link: from the start the player sees a + by the bridge that is up; in the undercroft the same + lies in front of the plate. The seal is the `plus` channel's own ink (cyan) in a red band and a black rim; on the Hercules, where cyan and red are one checker, the black rim and the white + carry it |
 | **`templ_shrine`** | a red border inlaid round each of the dais' six stones with a white lozenge in its middle; two cartouches of white glyphs (an ankh, a shrine over ripples, a rolling ball, water, the sun) down the obelisks' faces toward the dais | the shrine is a holy place and the relic on its dais is the point of the swim. The glyphs are white because the obelisks' lit faces are the dithered ones: black did not show |
 | **`templ_iron`** | the lodestones' pier (25 - 27, 36), its front faces: a dark iron dither with a white ring cut in each stone | the three magnets are LODESTONES: iron that pulls. The ring is the magnet's own shape, on both cards |
 | **`templ_sun`** | sixteen rays, white with red tips, round the altar's bowl (10, 14), with a black ring and a red ring round the bowl | the finale: the sun-disc turntable leads to an altar of the sun, and the bowl is its centre - the target is drawn as a target |
@@ -48,7 +48,7 @@ MEASURED, `BB_CACHE=0`, the committed file (`--strict --sizes` and `art.py --che
 
 | | before the art (refine) | with the art | room left |
 |---|---|---|---|
-| the binding form: 8-byte identity form + the song (SPEC.md 141.30.4.1) | 48,867 + 1,567 = 50,434 | 50,755 + 1,567 = **52,322** | **12,702** under 65,024 (well over the 2,500 the owner's occluder work is to keep) |
+| the binding form: 8-byte identity form + the song (SPEC.md 142.30.4.1) | 48,867 + 1,567 = 50,434 | 50,755 + 1,567 = **52,322** | **12,702** under 65,024 (well over the 2,500 the owner's occluder work is to keep) |
 | the part in RAM, with the song | 44,343 | **46,231** | 18,793 |
 | LZ4 with the song (`--sizes`) | 13,989 | **15,681** | **819** to the brief's 16,500; 3,144 to the 90 s class's 18,825 |
 | masks | 158 | **158** | 98 |

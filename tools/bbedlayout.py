@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bbedlayout - the course builder's CLIPPING AUDIT (SPEC.md 141.58.54).
+"""bbedlayout - the course builder's CLIPPING AUDIT (SPEC.md 142.58.54).
 
     xvfb-run -s "-screen 0 1920x1080x24" python3 tools/bbedlayout.py [--geometry WxH] [--shots DIR]
                                                                        [--only PAGE] [--quick]
@@ -353,8 +353,8 @@ def run_builder(rn, args):
         app.occ.sel = ("noocc", (3, 3))
         app._fill_inspector()
         rn.page("ins-noocclude", r)
-        app.occ.nohide = {(3, 3, 1), (3, 3, 4), (3, 3, 7)}  # (SPEC.md 141.58.90: a nohide cell's panel - its
-        #                                                       faces and two rails, 141.53.2's parts)
+        app.occ.nohide = {(3, 3, 1), (3, 3, 4), (3, 3, 7)}  # (SPEC.md 142.58.90: a nohide cell's panel - its
+        #                                                       faces and two rails, 142.53.2's parts)
         app.occ.sel = ("nohid", (3, 3))
         app._fill_inspector()
         rn.page("ins-nohide", r)
@@ -449,7 +449,7 @@ def run_play(rn, args):
     while time.time() < t and pl.roll is None:
         rn.settle(r, 0.5)
     rn.page("test-roll", r)
-    if pl.roll is not None:                 # SPEC.md 141.58.79: a replay's lines (its note, the keys around a step)
+    if pl.roll is not None:                 # SPEC.md 142.58.79: a replay's lines (its note, the keys around a step)
         for _ in range(60):
             pl.roll.frame(P.B.K_R if pl.roll.nframe < 30 else P.B.K_D | P.B.K_HOP)
         out = os.path.join(tempfile.mkdtemp(prefix="bbedlayout"), "first.bbrun")

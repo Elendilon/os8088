@@ -1,7 +1,7 @@
 # DRAGON'S SPINE: the clocks
 
 **INSTALLED (2026-12-04, the clock integration pass, second round).** `wake0` - `wake2` are in `tools/bbcourse.py`
-(`_clock_wake`, `_clock_wake_stake`, `_clock_wake_scale`; SPEC.md 141.18.5.2), drawing exactly what
+(`_clock_wake`, `_clock_wake_stake`, `_clock_wake_scale`; SPEC.md 142.18.5.2), drawing exactly what
 [clocks/frames.py](clocks/frames.py) draws (every pixel and top compared, 2 and 3 digits at three heights), and
 `spine.bbc` names them (`sketch.py --bbc --force`; only the three `clock` lines moved). MEASURED on the course as
 written (`BB_CACHE=0`): ONE part, 50,984 bytes in RAM with the song; the 8-byte form 57,278 + the song's 1,208
@@ -112,7 +112,7 @@ hides the ball (0, 0, 0).
 
 3. Add `"wake0", "wake1", "wake2"` to the end of `CLOCK_STYLES`. The names are checked against every other
    course's `CLOCK_FRAMES` in this batch: none uses `wake`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: DRAGON'S SPINE's dragon's EYE, in palette 0's inks by index (the course is `palette 0 dim`:
      green, red, brown). A scale on a bone stake carries the digits on a plain window, and an almond eye under a
      horn brow sits on its top.

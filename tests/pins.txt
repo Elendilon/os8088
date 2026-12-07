@@ -386,19 +386,19 @@ C apps/bonanza/bonanza.asm bz_lseg       # a demo file's STAGING claim (L's dial
                                          # OSAPI_FILE_READ's ES:BX, checked and
                                          # copied into the log (bz_rin), and freed - all
                                          # inside bz_lfile's one call (SPEC.md
-                                         # 141.14.7.2, 141.14.7.5)
+                                         # 142.14.7.2, 142.14.7.5)
 C apps/bonanza/bonanza.asm @bz_tlog      # a shipped demo's part (BZD<K>), fetched, its log
                                          # copied whole into the log (bz_rin) and dropped
                                          # inside bz_tlog's one call; ES holds the
-                                         # segment throughout (SPEC.md 141.14.7.4)
+                                         # segment throughout (SPEC.md 142.14.7.4)
 C apps/bonanza/bonanza.asm op:BZ_P_TDEMO # BZTDEMO.BIN, the title's demos: fetched,
                                          # one demo's start block and log copied
                                          # out through ES and dropped inside
-                                         # bz_tdemo's one call (SPEC.md 141.23.3)
+                                         # bz_tdemo's one call (SPEC.md 142.23.3)
 X apps/bonanza/bzfam.inc @bz_ffetch      # a family part (the resident ones inside the
                                          # bundle, above; a fetch one - the probe - an
                                          # OP_ARENA row): NOT a claim of its own, the ARENA is,
-                                         # and it is MOVABLE (SPEC.md 141.25.4.4) through the
+                                         # and it is MOVABLE (SPEC.md 142.25.4.4) through the
                                          # standard's own op_ardecl (OP_ONMOVE), which this scan
                                          # cannot see; bz_partsmv moves BZF_RDSEG/BZF_RCSEG and
                                          # every hook entry's segment with it
@@ -407,7 +407,7 @@ X apps/bonanza/bonanza.asm op:BZ_P_FBUN # the RESIDENT BUNDLE (bz_bget: bz_entry
                                          # an OP_ARENA row, the arena's floor - the three balls,
                                          # the sound and the resident families. NOT a claim of
                                          # its own: the ARENA is the claim, and it is MOVABLE
-                                         # (SPEC.md 141.25.4.4) - BONANZA defines OP_ONMOVE, so
+                                         # (SPEC.md 142.25.4.4) - BONANZA defines OP_ONMOVE, so
                                          # the standard declares it itself (op_arset/op_arback's
                                          # op_ardecl, proc op_armv), which this scan cannot see;
                                          # bz_partsmv moves every word inside it, and bz_mpin
