@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Bounce Bonanza course builder's zip, used where there is no os8088 tree
-(`make bbeditbundle`, tools/bbeditbundle.py, SPEC.md 141.58.11).
+(`make bbeditbundle`, tools/bbeditbundle.py, SPEC.md 142.58.11).
 
     make bbeditbundle && python3 tests/bbeditbundle.py
 
@@ -11,7 +11,7 @@ byte for byte and `check` it; bbedjob must draw MILL's picture and run its
 full check; the pathway (which reads the course list out of data/Makefile)
 must lay out; Test Roll's player must play MILL on its play-only compile; the window's module must import; bbgame.py must compose
 (in an interpreter of its own, as the builder runs it: GAME_APART) BONANZA.O88 from the zip's bbgame-bin/ with the shipped courses, byte for
-byte build/bonanza.o88 (SPEC.md 141.58.17); and two zips from the same
+byte build/bonanza.o88 (SPEC.md 142.58.17); and two zips from the same
 tree must be the same bytes. Red: take the data/ ROOT out of bbcourse.py and
 the hook catches the tree's files being read.
 """
@@ -67,7 +67,7 @@ print("TREE_OPENED", sorted(seen))
 # GAME_APART (soak 20261203-000616): the probe used to call bbgame.main() in the SAME interpreter that had just
 # run bbedjob.picture() - and a builder job sets bbcourse's module state for its whole process (picture() leaves
 # PIC_NOPLAN, BLK_MAX, RAIL_PX, ART_DEPTH and GAP_DETECT as the picture wants them, never restored: each job IS a
-# process, bbedjob.py's main).  bbgame's compile then deferred DOWN's and HOP's route searches (141.58.92), their
+# process, bbedjob.py's main).  bbgame's compile then deferred DOWN's and HOP's route searches (142.58.92), their
 # medals came out 0 and BZ_CRS_MEDALS was rewritten: a BONANZA.O88 that was not build/bonanza.o88, from a zip
 # that composes it byte for byte when bbgame.py runs as its own process, as the builder's ADD TO THE GAME runs
 # it (bbedit.py).  So the composition is a second interpreter here too, under the same audit hook.

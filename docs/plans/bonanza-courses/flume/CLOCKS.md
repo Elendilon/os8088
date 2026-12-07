@@ -1,7 +1,7 @@
 # THUNDER FLUME: the clocks
 
 **INSTALLED (2026-12-04, the clock integration pass, second round).** `sawlog0` - `sawlog2` are in
-`tools/bbcourse.py` (`_clock_sawlog`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
+`tools/bbcourse.py` (`_clock_sawlog`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
 draws (every pixel and top compared, 2 and 3 digits at three heights), and `flume.bbc` names them (`sketch.py
 --bbc --force`; only the three `clock` lines moved). MEASURED on the course as written (`BB_CACHE=0`): ONE part,
 51,059 bytes in RAM with the song; the 8-byte form 53,447 + the song's 1,483 stored = **54,930, 10,094 under
@@ -59,7 +59,7 @@ The file's order is the route's, so each concept's frames read 0, 1, 2 down the 
 
 (Each row's own `.txt` beside the frames is the kit's print of it.)
 
-**The sawlog's first draw failed the tool's clock-visibility rule** (SPEC.md 141.18.5.4). With the log's length
+**The sawlog's first draw failed the tool's clock-visibility rule** (SPEC.md 142.18.5.4). With the log's length
 and the blade keyed as geometry, a ball rolled behind the dock's clock (the cup is straight behind it) was wholly
 hidden for **17 ground units**, past the bound of 16. A shorter log was still 17. The fix the guide's note gives
 for thin parts works here too: the log's LENGTH behind its end grain, the blade and the kerf are PAINT
@@ -102,7 +102,7 @@ the log's length is drawn over the bark.
            _CLOCK_DRAW["sawlog%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_sawlog(p, x0, y0, tops, q))(_k)
 
 3. Add `"sawlog0", "sawlog1", "sawlog2"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: THUNDER FLUME's LOG ON A SAWBUCK, in palette 0's inks by index (the course is
      `palette 0 dim ground 1`): a log lying back up the screen on two X sawbucks, the digits on its sawn end grain
      inside two growth rings and the bark's rim, and a two-man crosscut saw standing in a cut half way along it.

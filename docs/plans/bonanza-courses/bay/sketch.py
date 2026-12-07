@@ -225,7 +225,7 @@ p.goal(22, WY + 3, 24, WY + 5, ZS + 1.5, exit=1, hidden=True)
 
 
 def noocclude(p, keep=()):
-    """SPEC.md 141.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
+    """SPEC.md 142.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
     tool cuts occluders for) less the FALL ZONE of every open edge.  LODE's (lode/sketch.py), with BAY's own walls:
     a wall (a mast, a sail, a palm, a rib) is never stood on.  An OPEN edge is one of a floor a ball can stand on
     with no rail, the void across it; its fall zone is the cone a ball leaving it crosses before it is killed:
@@ -277,7 +277,7 @@ def noocclude(p, keep=()):
 
 
 ZONE_OUT = 4
-# the cells the compile reports a `noocclude` does nothing at (SPEC.md 141.53.1's note: no ball can be there, or
+# the cells the compile reports a `noocclude` does nothing at (SPEC.md 142.53.1's note: no ball can be there, or
 # nothing stands in front of one), read off the compile (c.nooc_idle) and left out so no statement is stale
 NOOC_IDLE = {(2, 5), (2, 15), (4, 26), (5, 28), (5, 29), (5, 30), (5, 31), (5, 32), (5, 33), (5, 34), (5, 35),
              (5, 36), (5, 37), (5, 38), (5, 39), (6, 28), (6, 29), (6, 30), (6, 37), (6, 38), (6, 39), (7, 28),

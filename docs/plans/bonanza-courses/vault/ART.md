@@ -24,17 +24,17 @@ and green chequered floor. GOLD is the yellow, its shade the red, and every form
 Hercules green and red are one grey checker and yellow is white, so each piece reads there as white gold with
 black lines on the walls' grey; colour carries nothing a piece needs.
 
-Every line is in the WORLD form (SPEC.md 141.58.89), so the pieces stay on the course whatever the picture's
+Every line is in the WORLD form (SPEC.md 142.58.89), so the pieces stay on the course whatever the picture's
 origin does; at this tree the course compiles at X0 288, Y0 92.
 
 | piece | file | where | why it earned its place |
 |---|---|---|---|
 | the STRONGROOM DOOR | `vault_door.bba`, 38 x 42 | painted on the back-right wall of pillars - the +y faces of the row `wall tile 3..11 4`, centred on the joint of (7, 4) and (8, 4) at height 11.75 (9.4 - 14.1), above the high platform (7 - 9, 7) and below the lowest pillar top (15) | the one thing that says VAULT at a glance: a round door, gold, a bolted rim, a red bevel, a four-spoked wheel and two hinges. It is drawn ON the face's plane (sheared as the faces are), so it reads as set into the wall. The leaf is gold rather than steel because a green or red leaf is the wall's own grey on the Hercules |
 | the ALCOVES | `vault_alcoves.bba`, 110 x 76 (four alcoves, one file) | painted on the back-left wall - the +x faces of pillars (3, 6), (3, 8), (3, 10) and (3, 12), their sills at height 9.5; the clock at (10, 14) is far below them | four arched niches in the wall, black inside with a gold lip and sill: a pyramid of gold bars (3, 2, 1) in two, a heap of coins in the other two. They turn a blank wall of pillars into the vault's shelving |
-| the HOARD | `vault_hoard.bba`, 42 x 42 | stands ON (18, 13) (`on 18 13`, SPEC.md 141.58.88), the arena's east corner under the walkway (17 - 18, 12): no heart, prop, way or route uses it | an open chest heaped with coins against the walkway's face, coins and a green gem spilled before it, glints over it: CLOCKWORK KEEP's treasury chest (keep/treasure.py) in this palette, so the room the secret exit leads to is the same treasure. KEEP's heap of coins round the chest's foot was tried and dropped: on one cell the box hides it and what showed read as a face |
+| the HOARD | `vault_hoard.bba`, 42 x 42 | stands ON (18, 13) (`on 18 13`, SPEC.md 142.58.88), the arena's east corner under the walkway (17 - 18, 12): no heart, prop, way or route uses it | an open chest heaped with coins against the walkway's face, coins and a green gem spilled before it, glints over it: CLOCKWORK KEEP's treasury chest (keep/treasure.py) in this palette, so the room the secret exit leads to is the same treasure. KEEP's heap of coins round the chest's foot was tried and dropped: on one cell the box hides it and what showed read as a face |
 | the CROWN | `vault_crown.bba`, 30 x 24 | on the top of the corner pillar (4, 4), height 16: the vault's highest point, the void behind it, no ball near it | a small gold crown with red and green jewels, two glints: the thing on top of the room, as the castle's pennant is |
 
-Art has no depth of its own (SPEC.md 141.23.2): the door and the alcoves are part of the faces they are
+Art has no depth of its own (SPEC.md 142.23.2): the door and the alcoves are part of the faces they are
 painted on, the hoard part of its floor cell (the cells in front of it keep their own pixels), and the ball is
 drawn over the crown and the glints.
 
@@ -72,7 +72,7 @@ The whole course as `bbcourse.py -o` builds it, song included (`music fairway`, 
 | after | 18,071 | 5,244: **1,031 under** the budget | 18 bytes, 35 steps, COMPLETE |
 
 A song of its own and framed clocks will spend some of that 1,031 (CASTLE CLIMB's beacon clocks were +660 LZ4,
-its song +561); the budget is reported, not refused (SPEC.md 141.27.5).
+its song +561); the budget is reported, not refused (SPEC.md 142.27.5).
 
 ## The warnings (the same before and after)
 

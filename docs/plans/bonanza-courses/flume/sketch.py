@@ -159,7 +159,7 @@ TX1 = S1 - 8                        # the terrace's east edge (the sluices come 
 TN, TW = 8, 10                      # the terrace: 8 rows, 10 columns (3 of sand before the bowl)
 TX0, TY0 = TX1 - TW, SY - 3
 PX, PY, PR, PD = TX0 + 4, TY0 + 5, 3, int(os.environ.get("FLUME_PD", "8"))    # the bowl: its centre corner, radius (tiles) and depth (px): the
-                                             # STANDARD pit (SPEC.md 141.28.4), the masks' price (FLUME.md 11)
+                                             # STANDARD pit (SPEC.md 142.28.4), the masks' price (FLUME.md 11)
 ZV = ZL + int(os.environ.get("FLUME_ZUP", "1"))   # the terrace: a step UP off the sluices (a ramp), so the ball
                                                 # comes to the bowl slow - at pace it flies the rim (G3)
 p.floor("V", TX0, TY0, TX1 - 1, TY0 + TN, ZV, "the whirlpool's TERRACE, 10 x 8")
@@ -258,7 +258,7 @@ ZONE_OUT = int(os.environ.get("FLUME_ZONE", "2"))
 ZONES = {"R": ZONE_OUT, "L": 0}
 ZONES.update({k: int(v) for k, v in (t.split("=") for t in os.environ.get("FLUME_ZONES", "").split(",") if t)})
 NOOC_IDLE = {(12, 6), (13, 6), (20, 25), (15, 31), (16, 31), (17, 31), (21, 31), (22, 31), (23, 31), (18, 32), (19, 32),
-             (7, 34), (7, 35), (16, 30), (18, 31), (19, 31), (20, 31), (9, 34), (9, 35)}   # the cells the compiler names IDLE for a `noocclude` (SPEC.md 141.53.1)
+             (7, 34), (7, 35), (16, 30), (18, 31), (19, 31), (20, 31), (9, 34), (9, 35)}   # the cells the compiler names IDLE for a `noocclude` (SPEC.md 142.53.1)
 NOOC_PLAY = set()                   # the void cells the compiler finds the ball IN during play: they keep theirs
 
 

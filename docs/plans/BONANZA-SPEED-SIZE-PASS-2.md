@@ -31,7 +31,7 @@ Sizes at 383033cc4: `BONANZA.O88` **223,088** bytes (232,932 at 3ab8de3's
 merge, 236,838 at 3ab8de3), 221 of 354 clusters on `bonanza360.img`;
 shipped image 53,794 + bss 9,756 (1,474 bytes under APP_MAX_SIZE).
 
-The dictionary decides at run time (SPEC.md 141.37.16, 20.12.7.7): after the
+The dictionary decides at run time (SPEC.md 142.37.16, 20.12.7.7): after the
 decode it asks `MEMP_AVAIL`; if the largest free run covers the course's
 arena reserve it KEEPS the course D paragraphs up its claim (no move, about
 23KB held during play), else it moves down and shrinks. The suspended play's
@@ -128,13 +128,13 @@ pass unless BZDEV-only code is moved or trimmed for good.
 
 | branch | commit(s) | what | image bytes |
 |---|---|---|---|
-| `bzsize-kit` | f7b87aa | kit F library stored 2-D predicted, `bz_kxf` (SPEC.md 141.37.14) | +65 |
-| `bzspeed-famb` | 2fb39b8, 3b507d4 | see-saw STEP sleeps to its wake and walks its plates in one walk; CELL wakes it; `bz_capture` sets `bz_fwall`; archway and glass CELL in line (SPEC.md 141.42.16, 141.42.4, 141.25.6.11) | 0 (see-saw part 888 -> 1,062) |
-| `bzspeed-phys` | 6b6d9a7 | a quiet prop window runs wave 2's steps; posts, `bz_psync`, `bz_sdoor`, `bz_lrecsi` skipped when nothing needs them (SPEC.md 141.13.8) | +68 |
-| `bzspeed-props` | 4a646d9 | a due lane waiting for the wheel is marked `BZ_LA_PEND` and not re-walked; clock-second loop as a byte scan; `bz_lfoot` in line (SPEC.md 141.19.10 item 15) | +37 |
-| `bzspeed-compose` | c90249f | `bz_mkboxes` one-rect path; `bz_boxc`/`bz_occ` preserve CX, SI, DS only; `bz_blit` short jumps; `bz_amodel` short jumps (SPEC.md 141.11.10.1, .4, 141.25.19) | +113 |
-| `bzspeed-sched` | 05db8af, 38bc77c, 9f8114e | the retrace wait runs every due step and then one step ahead (the PRE-STEP) on CGA and Hercules; the VGA keeps the 2026-11-15 rule (SPEC.md 141.4) | +70 |
-| `bzsize-pack` | d5ff49f | deeper LZB parse for Bonanza's parts, host only: `os88lz.lzb_compress(deep=N)`, `os88pkg.py --part-deep`, Makefile `BZPARTDEEP` (SPEC.md 20.12.7.6, 141.15.9) | 0 |
+| `bzsize-kit` | f7b87aa | kit F library stored 2-D predicted, `bz_kxf` (SPEC.md 142.37.14) | +65 |
+| `bzspeed-famb` | 2fb39b8, 3b507d4 | see-saw STEP sleeps to its wake and walks its plates in one walk; CELL wakes it; `bz_capture` sets `bz_fwall`; archway and glass CELL in line (SPEC.md 142.42.16, 142.42.4, 142.25.6.11) | 0 (see-saw part 888 -> 1,062) |
+| `bzspeed-phys` | 6b6d9a7 | a quiet prop window runs wave 2's steps; posts, `bz_psync`, `bz_sdoor`, `bz_lrecsi` skipped when nothing needs them (SPEC.md 142.13.8) | +68 |
+| `bzspeed-props` | 4a646d9 | a due lane waiting for the wheel is marked `BZ_LA_PEND` and not re-walked; clock-second loop as a byte scan; `bz_lfoot` in line (SPEC.md 142.19.10 item 15) | +37 |
+| `bzspeed-compose` | c90249f | `bz_mkboxes` one-rect path; `bz_boxc`/`bz_occ` preserve CX, SI, DS only; `bz_blit` short jumps; `bz_amodel` short jumps (SPEC.md 142.11.10.1, .4, 142.25.19) | +113 |
+| `bzspeed-sched` | 05db8af, 38bc77c, 9f8114e | the retrace wait runs every due step and then one step ahead (the PRE-STEP) on CGA and Hercules; the VGA keeps the 2026-11-15 rule (SPEC.md 142.4) | +70 |
+| `bzsize-pack` | d5ff49f | deeper LZB parse for Bonanza's parts, host only: `os88lz.lzb_compress(deep=N)`, `os88pkg.py --part-deep`, Makefile `BZPARTDEEP` (SPEC.md 20.12.7.6, 142.15.9) | 0 |
 
 All seven merged without a textual conflict. A clean merge is not a proof
 that they work together; section 4 lists what to check.
@@ -322,7 +322,7 @@ To land:
    Decide one rule (the see-saw sets its own wake, or `bz_fwm`), then
    re-prove `tilt_host`, MILL, KEEP and CASTL together.
 2. **Check the wind patch's dependency** (3.2): wind relies on SPEC.md
-   141.25.6.11 as written, that a slot whose wake is not ahead (signed 16
+   142.25.6.11 as written, that a slot whose wake is not ahead (signed 16
    bits) is called every step. A changed compare breaks it.
 3. Nothing may be live across `call bz_fstp` in `bz_step` (true at 3ab8de3;
    re-check against the merged physics commit).
@@ -331,7 +331,7 @@ To land:
    about 7.2k each when the `bz_ftw` cache should make art-frame steps
    cheap; the agent did not.
 6. Two red-arm strings changed in `tests/bonanza_phys.py` (`ttfref`,
-   `spfref`). SPEC.md edits will conflict with 141.25.6.11.
+   `spfref`). SPEC.md edits will conflict with 142.25.6.11.
 
 ### 3.2 `famc-wind-water-magnet.patch`
 
@@ -364,8 +364,8 @@ To land:
    PLAYGROUND and the poisoned plays.
 5. Grep the tests for pins on `BZ_FHENT`, the wind part's size or paras,
    and bss offsets after `bz_fhl`; the agent did not.
-6. SPEC.md: new 141.34.16, 141.36.12, 141.33.14, and the WIND row split
-   out of 141.25.6.11's table, which the see-saw commit also edited.
+6. SPEC.md: new 142.34.16, 142.36.12, 142.33.14, and the WIND row split
+   out of 142.25.6.11's table, which the see-saw commit also edited.
 7. New red arms in `tests/bonanza_phys.py`: `wdcell`, `wdbusy`, `wdspinb`,
    `wdnear`, `wacull`.
 8. Hercules and VGA were never measured.
@@ -383,7 +383,7 @@ is 4.4k a refill (MEASURED), about 1.2k PREDICTED after.
 
 To land: run the missing proofs, measure a refill on KEEP, check it uses no
 string op with ES not its own (kern_mega: no segment arithmetic), update
-SPEC.md 141.13.
+SPEC.md 142.13.
 
 ### 3.4 `write-candidate.patch`
 
@@ -404,7 +404,7 @@ overhead (entry 708, exit 329, gate 388, per-line lines 638, whole-row setup
 532, then 7.1 rows at 337). 12.8% of KEEP's boxes never reach the whole-row
 path. `bz_row` 5,579 a row on the CGA, 9,876 on the Hercules.
 
-To land: finish the Hercules proof, measure, write SPEC.md 141.13.4.4,
+To land: finish the Hercules proof, measure, write SPEC.md 142.13.4.4,
 re-anchor the `fastwrap` red arm in `tests/bonanza_ring.py` (it names the
 old tail), run `make` and its gates.
 
@@ -681,7 +681,7 @@ To build, no frame cost:
   needs a new paragraph in the parts standard, SPEC.md 20.12): about -336. Every table reader checked was per-row.
 
 *Pass 3 (2026-11-29), BUILT on a branch off 7672d63da, both items above:*
-the demos are streams (SPEC.md 141.14.7.7, `tools/bbdemoz.py`, beside
+the demos are streams (SPEC.md 142.14.7.7, `tools/bbdemoz.py`, beside
 bbcourse's unchanged BZR1 logs, so no course compile and no identity
 moved), with 8 zero bytes ahead of each so the rows stay `OP_COMP` (the
 plain-lazy arm measured 49 bytes of image); and `os88pkg --part-alias`

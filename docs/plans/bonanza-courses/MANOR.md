@@ -280,7 +280,7 @@ must be read, two gusting crossings, and a finale as the ball that breaks.
   the cross door. The tool's own search over the branch's way points is the run;
   `manor/measure.py --crypt DIR` writes it as `DIR/BZDMANOR-CRYPT.BIN` for `--guide`.
 
-**What the pathway has to add** (`path.bbc`'s grammar, SPEC.md 141.22.2), when the owner
+**What the pathway has to add** (`path.bbc`'s grammar, SPEC.md 142.22.2), when the owner
 places the course: a `pad`, its `icon` (section 9), a route keyed (MANOR, 0), and a
 `secret` route keyed (MANOR, 1) - allowed because the crypt's goal says `hidden`.
 
@@ -328,7 +328,7 @@ the ridge 35 - 37, the bell at 38.7. The crypt's run is 42.9 s and ends below gr
   the compile, `--guide` with both logs and `measure.py --only audit` after any piece:
   section 15):
   - **ONE PART, and the form that binds is the 8-byte identity form plus the song**
-    (SPEC.md 141.30.4.1, 141.50.3; NOTE-1526): **50,126 of 65,024, 14,898 to spare** -
+    (SPEC.md 142.30.4.1, 142.50.3; NOTE-1526): **50,126 of 65,024, 14,898 to spare** -
     far more than the 2,500 the owner's occluder work needs. Every occluder record costs 8
     bytes there, every paint block 16.
   - **the budget binds first here**: LZ4 **15,457** with the song against the 90 s class's

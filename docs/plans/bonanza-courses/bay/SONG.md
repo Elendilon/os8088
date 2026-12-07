@@ -70,7 +70,7 @@ and the blower's will drift past each other; nothing in the tune is written to l
 | level | rms 0.191 over 30 s, sounding 93% of the time (Keep's 0.200 and 91%) | rms 0.085, peak 0.46, no clipped sample (Clockwork Keep 0.080 / 0.41, Castle Climb 0.088 / 0.49, rendered the same way). By bar: the intro 0.055 - 0.063, A 0.086 - 0.091, B 0.082 - 0.107 (the gusts the loudest), C 0.070 - 0.075, A' 0.087 - 0.091 |
 | load | 3.2 tones a second | **32.4 register writes a second** (Clockwork Keep 32, Windmill Lane 37) |
 
-**The AdLib's write rate** (the guest writes at most 8 registers a frame, 141.20.4; the tool's
+**The AdLib's write rate** (the guest writes at most 8 registers a frame, 142.20.4; the tool's
 render does not model the cap, so this was counted off `bbmusic.run(..., "fm")` a sub-tick at
 a time). The song was written to it:
 
@@ -96,7 +96,7 @@ instrument.
 
 ## Fit in the course part
 
-A course's song is a section of its part (SPEC.md 141.50.3). MEASURED with this song
+A course's song is a section of its part (SPEC.md 142.50.3). MEASURED with this song
 (`python3 tools/bbcourse.py --sizes apps/bonanza/courses/bay.bbc`): section `S`, the course's
 song, is **1,529 bytes stored, an LZ4 share of 1,002** (LZB 843). *(Corrected 2026-12-04 by the
 art step: the figures this section first quoted - a part of 53,992, an identity form of 61,995,

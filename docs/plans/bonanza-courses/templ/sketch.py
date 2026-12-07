@@ -168,7 +168,7 @@ for x in range(PX0, PX1 + 1):       # under water holding a diagonal jams in a 1
     if x not in (ARCH[0], ARCH[0] + 1):
         p.wall(x, PY1, x + 1, PY1 + 1, ZB + 0.5, col=STONE)
 p.wall(PX1, PY0, PX1 + 1, PY1, ZB + 0.5, col=STONE, note="the kerb under the glass")
-for x in (ARCH[0], ARCH[0] + 1):     # rails 1.5 high, the least (SPEC.md 141.35.2): the 2-unit rail over the
+for x in (ARCH[0], ARCH[0] + 1):     # rails 1.5 high, the least (SPEC.md 142.35.2): the 2-unit rail over the
     p.raw("arch %d %d +y guard height 1.5" % (x, ARCH[1]))   # arch's wall hid the sinking steel for over 0.5 s
 p.guard(PX1 - 1, PY0, PX1, PY1, sides=["+x"])
 p.guard(ARCH[0] + 2, PY1 - 1, PX1, PY1, sides=["+y"])   # (not over the arches: a rail there shuts them)

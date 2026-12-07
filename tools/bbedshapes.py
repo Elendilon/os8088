@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 141.58.76: AREA pits and humps in the course builder, driven through the REAL window under Xvfb:
+"""SPEC.md 142.58.76: AREA pits and humps in the course builder, driven through the REAL window under Xvfb:
 
     xvfb-run -a python3 tools/bbedshapes.py      (exit 1 on a failure)
 

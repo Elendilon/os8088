@@ -1,7 +1,7 @@
 # THE SUNKEN TEMPLE: the clocks
 
 **INSTALLED (2026-12-04, the clock integration pass, second round).** `flood0` - `flood2` are in
-`tools/bbcourse.py` (`_clock_flood`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
+`tools/bbcourse.py` (`_clock_flood`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py)
 draws (every pixel and top compared, 2 and 3 digits at three heights), and `templ.bbc` names them (`sketch.py
 --bbc --force`; only the three `clock` lines moved). MEASURED on the course as written (`BB_CACHE=0`): ONE part,
 46,359 bytes in RAM with the song; the 8-byte form 50,867 + the song's 1,567 stored = **52,434, 12,590 under
@@ -94,7 +94,7 @@ The file's order is the route's, so each concept's frames read 0, 1, 2. The cour
            _CLOCK_DRAW["flood%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_flood(p, x0, y0, tops, q))(_k)
 
 3. Add `"flood0", "flood1", "flood2"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: THE SUNKEN TEMPLE's STELE IN RISING WATER, in palette 2's inks by index (the course is
      `palette 2 ground 1`): a round-topped stele of the course's red stone, lit white on its left, the digits on
      its white face with a cut line under them, standing in a pool of cyan water with a white far rim and white

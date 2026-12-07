@@ -103,7 +103,7 @@ and over the bridge the plate lowered. Neither ball can do the other's crossing.
   | 2 | (22, 33) | steel | the undercroft's court, out of the arches | the causeway, the spikes |
   | 3 | (18, 20) | rubber | the pier, past the drawbridge | the timed bridge, the disc |
 
-  A plate's channel LATCHES for the attempt (SPEC.md 141.41.1 D3): a fall after the
+  A plate's channel LATCHES for the attempt (SPEC.md 142.41.1 D3): a fall after the
   plate never raises the drawbridge again. NO TRAP passes from the start, each flag and
   both pads (section 10).
 - **Clocks (3)**, positions FINAL:
@@ -270,7 +270,7 @@ and one wait too many at the lift.
 
 TEMPL has one exit. Nothing is wired: `path.bbc` and `BZ_COURSES` are a later step's. The
 pathway adds `pad <n> TEMPL <wx> <wy>` and one `route <n> <next> exit 0 ...` (SPEC.md
-141.22.2). Its pad is the owner's: after LODESTONE GORGE (magnets) and a water course
+142.22.2). Its pad is the owner's: after LODESTONE GORGE (magnets) and a water course
 (BAY), since this course assumes both.
 
 ## 8. Patterns for the props it uses first (the guide's section 4)
@@ -304,7 +304,7 @@ against the course as refined:
 
 ### The art (for the art step)
 
-**Room, MEASURED** (the binding form, SPEC.md 141.30.4.1: the one part's 8-byte identity
+**Room, MEASURED** (the binding form, SPEC.md 142.30.4.1: the one part's 8-byte identity
 form plus the song): 
 
 | | now (with the song) | the bound | room for the art |
@@ -344,8 +344,8 @@ below, 0 hidden stretches over 0.5 s on the route and the route demo. The table 
 |---|---|
 | the compile (`bbcourse.py --strict --sizes --jobs 2 -o DIR templ.bbc`, `BB_CACHE=0`, with the art) | rc 0; no warning, nothing `accept`ed |
 | the part | ONE part, **46,231 bytes** with the song and the art (stored 46,231, 10,882 of them zero holes): map 13,248, 806 blocks (688 before the art), 1,620 occluder records (1,731 -> 1,620 merged; 1,613 in the part), **158 masks** of 256 (the art is paint: none), grid 4,642, props 5,821 |
-| the size that binds (SPEC.md 141.30.4.1) | the 8-byte identity form **50,755** + the song **1,567** = **52,322** of 65,024: **12,702** to spare (the refine's 50,434; the art +1,888) |
-| the course budget (reported, never refused: SPEC.md 141.27.5) | LZ4 **15,681** against the 90 s class's 18,825 (the refine's 13,989; the art +1,692) |
+| the size that binds (SPEC.md 142.30.4.1) | the 8-byte identity form **50,755** + the song **1,567** = **52,322** of 65,024: **12,702** to spare (the refine's 50,434; the art +1,888) |
+| the course budget (reported, never refused: SPEC.md 142.27.5) | LZ4 **15,681** against the 90 s class's 18,825 (the refine's 13,989; the art +1,692) |
 | the occluder pass | at most 6 records in a block, 31,640 clocks (bound 50,050), 67 in a block row (128) |
 | NO TRAP, `finish_reach_rule`, `finish_clock_rule` | pass (the start, the 3 flags and both pads; the plate's channel remembered) |
 | G9, G10 | the start sees the temple clock; 3 clocks, no two in one window |

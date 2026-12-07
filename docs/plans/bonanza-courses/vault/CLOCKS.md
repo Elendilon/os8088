@@ -1,7 +1,7 @@
 # TREASURE VAULT: clock options (2026-12-03, for the owner to pick)
 
 **INSTALLED for the pick: A, `chest`** - the tool's `chest` (`_clock_chest` in `tools/bbcourse.py`, SPEC.md
-141.18.5.2), named on the one `clock` line of `apps/bonanza/courses/vault.bbc` (`clock 10 14 frame chest`).
+142.18.5.2), named on the one `clock` line of `apps/bonanza/courses/vault.bbc` (`clock 10 14 frame chest`).
 Those two words are the only change to the owner's lines; the clock did not move and neither did the four
 hearts. B, `crown`, and C, `sack`, are kept here as scratch frames.
 
@@ -103,7 +103,7 @@ totals, not the differences.
 
 - **The compile** (`clock 10 14 frame chest`): no refusal and no warning, as under the default frame.
 - **The ball behind it**: a ball rolled behind the chest is wholly hidden for at most **14** ground units in a
-  row, against the bound of 16 (SPEC.md 141.18.5.4); the crystal's is 2. The chest is about 31 px wide and stands
+  row, against the bound of 16 (SPEC.md 142.18.5.4); the crystal's is 2. The chest is about 31 px wide and stands
   where the floor's back rows and the ramp pass behind it. Under the bound, but the nearest any VAULT clock
   comes: a wider or taller chest is refused (a first draft 35 px wide was: 20).
 - **G9 - G12** are about the clock's POSITION, which did not move; not re-run here.
@@ -113,7 +113,7 @@ totals, not the differences.
 
 `chest` costs no guest byte: it is picture. To take `crown` or `sack` instead, copy its `_clock_*` from
 `clocks/frames.py` into `tools/bbcourse.py` beside `_clock_chest`, add its name to `CLOCK_STYLES` and
-`_CLOCK_DRAW`, a paragraph to SPEC.md 141.18.5.2, and name it on the `clock` line.
+`_CLOCK_DRAW`, a paragraph to SPEC.md 142.18.5.2, and name it on the `clock` line.
 
 To rebuild the sheets (the cache is scratch and not committed; `BB_CACHE=0`, because the compile cache does not
 key the scratch frames):

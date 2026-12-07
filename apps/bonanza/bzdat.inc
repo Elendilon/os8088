@@ -1,15 +1,15 @@
 ; =============================================================================
-; apps/bonanza/bzdat.inc - BONANZA.DAT's WHOLE-FILE CHECKS (SPEC.md 141.14.17
-; item 6, 141.22.5.1): bz_dchk, bz_dslots and bz_dzero, assembled into the
-; LOAD PART (bzload.asm, SPEC.md 141.60.6) - moved whole out of bonanza.asm,
+; apps/bonanza/bzdat.inc - BONANZA.DAT's WHOLE-FILE CHECKS (SPEC.md 142.14.17
+; item 6, 142.22.5.1): bz_dchk, bz_dslots and bz_dzero, assembled into the
+; LOAD PART (bzload.asm, SPEC.md 142.60.6) - moved whole out of bonanza.asm,
 ; whose thunks of the same names far-call them.  They run when the file is
 ; read (the entry, and each save's merge, on the desktop), never in a frame.
 ; bz_dat and every BZD_ constant are the package's, through bzlink.inc.
 ; =============================================================================
 ; bz_dchk - BONANZA.DAT's header and entries in [bz_dat], checked IN FULL
-; (SPEC.md 141.14.17 item 6, 141.22.5.1): `BZ` (+2 `S6`: bz_dload matched it
+; (SPEC.md 142.14.17 item 6, 142.22.5.1): `BZ` (+2 `S6`: bz_dload matched it
 ; with the length); the count it was written with 1 - BZD_NENT; +6 - +7 zero
-; (+5, the physics, any value: bz_dnorm judges it, 141.16.9); every entry's
+; (+5, the physics, any value: bz_dnorm judges it, 142.16.9); every entry's
 ; falls at most 9,999; every EMPTY entry (key 0) all zero.  The keys are
 ; bz_dnorm's, the slots bz_dslots'.  -> CL = 1 it passes, 0 it is refused
 ; whole.  Clobbers AX, SI.
@@ -40,8 +40,8 @@ bz_dchk:
 .out:
     ret
 
-; bz_dslots - each SLOT judged alone (BZS6, SPEC.md 141.22.5.1): EMPTIED when
-; its lives are over BZ_LVMAX (141.55), +1 has a bit but the mode's, +3 is not zero,
+; bz_dslots - each SLOT judged alone (BZS6, SPEC.md 142.22.5.1): EMPTIED when
+; its lives are over BZ_LVMAX (142.55), +1 has a bit but the mode's, +3 is not zero,
 ; a route TAKEN is not one OPENED, its exits found or its bests past the
 ; pathway's PADS (at or past BZ_PATH_NPAD) are not zero, +20 is not this
 ; build's pathway VERSION, or - it having lives - pad 0 is not open, its pad
@@ -49,7 +49,7 @@ bz_dchk:
 ; (EXPLORE rests on any pad: every one is open to it, none in the open set).
 ; An empty slot (lives 0) keeps its exits found.  Then each pad's exits found
 ; are masked to the exits of the course it plays (BZ_PAD_EXITS).  Preserves
-; all but the flags.  IN THE LOAD PART (SPEC.md 141.60.6): entered with DL =
+; all but the flags.  IN THE LOAD PART (SPEC.md 142.60.6): entered with DL =
 ; [bz_pcount] and BP = bz_pexits, both the image's, which the part cannot
 ; name (bzlink.inc names the bss); the thunk passes them.
 bz_dslots:
@@ -61,7 +61,7 @@ bz_dslots:
     mov si, bz_dat + BZD_SLOT
     mov bl, BZD_NSLOT
 .s:
-    mov al, [si]                ; lives (a LIFE pickup's: up to BZ_LVMAX, 141.55)
+    mov al, [si]                ; lives (a LIFE pickup's: up to BZ_LVMAX, 142.55)
     cmp al, BZ_LVMAX
     ja .bad
     test byte [si + 1], 0feh    ; (+1: bit 0 the MODE, 8c)
@@ -78,7 +78,7 @@ bz_dslots:
     jnz .bad
     mov al, dl                  ; the exits found and the bests of pads that
     cbw                         ; are not here are zero (the map's count,
-    shl ax, 1                   ; DATA: SPEC.md 141.58.36)
+    shl ax, 1                   ; DATA: SPEC.md 142.58.36)
     lea di, [si + BZD_SEXIT]
     add di, ax
     mov cx, BZ_PAD_MAX * 2
@@ -102,7 +102,7 @@ bz_dslots:
     cmp al, dl                  ; loop indexes the part's tables by it) ...
     jae .bad
     test byte [si + 1], 1       ; ...and, TIMED, an open one (EXPLORE plays
-    jnz .n                      ; any pad, 141.19.8: none of them in the set)
+    jnz .n                      ; any pad, 142.19.8: none of them in the set)
     push bx
     call bzo_dwbit              ; AL the mask, BX the byte
     test al, [si + bx + BZD_SOPEN]
@@ -116,7 +116,7 @@ bz_dslots:
     mov cx, BZD_SLOTB / 2
     xor ax, ax
     rep stosw
-    mov al, BZD_NSLOT           ; ...and its LIVES GIVEN (141.55): slot
+    mov al, BZD_NSLOT           ; ...and its LIVES GIVEN (142.55): slot
     sub al, bl                  ; NSLOT - BL's 6 bytes
     mov ah, BZD_LIFEB
     mul ah
@@ -130,7 +130,7 @@ bz_dslots:
 .n:
     push si                     ; each pad's exits found masked to its
     lea cx, [bp + 2 * BZ_PAD_MAX] ; (the table's end: CX is free here)
-    mov di, bp                  ; course's (141.22.5.1: the course on a pad
+    mov di, bp                  ; course's (142.22.5.1: the course on a pad
 .x:                             ; can change under its progress)
     mov ax, [di]
     and [si + BZD_SEXIT], ax

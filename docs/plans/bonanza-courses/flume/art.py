@@ -18,13 +18,13 @@ are committed:
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z).
 
 `palette 0 dim ground 1`, by index: 0 the canyon's dark BLUE (every edge, the void - and here the WATER), 1 dim
 green, 2 dim red (the trestles' faces), 3 BROWN, the brightest ink the course has: its timber.  On the Hercules 0 is
 black, 1 and 2 one grey checker, 3 white - so every form is carried by brown (white) and blue (black) as well
-(artkit's rule).  Paint has no depth over the void (SPEC.md 141.23.2); on a floor top or a face it takes that
+(artkit's rule).  Paint has no depth over the void (SPEC.md 142.23.2); on a floor top or a face it takes that
 surface's depth, so every piece here lies on a top or a face.
 
 THE ROOM (FLUME.md section 9): 65 masks of 256, the binding form 11,902 under 65,024, and LZ4 14,543 with the song
@@ -98,7 +98,7 @@ def runup():
 
 # ---- 2. the WHIRLPOOL: foam spiralling down the bowl to its hole (the way on, not a hazard) ----------------------
 def bowl_z(r):
-    """the bowl's floor (units) at r tiles from its centre: 141.28.4's pit profile, hole half side 1"""
+    """the bowl's floor (units) at r tiles from its centre: 142.28.4's pit profile, hole half side 1"""
     if r >= PR:
         return ZV
     x = max(0.0, (r - 1.0) / (PR - 1.0))

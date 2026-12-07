@@ -65,14 +65,14 @@ class Proto(Pen):
 
     # ---- props the pen-kit lacks --------------------------------------------------------------------
     def half(self, sec, side, x, y, z):
-        """a DIAGONAL half tile (SPEC.md 141.24): side up|down|left|right is the half KEPT"""
+        """a DIAGONAL half tile (SPEC.md 142.24): side up|down|left|right is the half KEPT"""
         self.rooms.append("floor half %s tile %d %d flat %g" % (side, x, y, z))
         self.cells[(x, y)] = (z, z, z, z)
         self.sec[(x, y)] = sec
         self.cutc[(x, y)] = {"up": "down", "down": "up", "left": "right", "right": "left"}[side]
 
     def windmill(self, x, y, out, vias=(), kind="keep", seed=None, extra=""):
-        """a WINDMILL on (x, y): its house is the tube's IN cell (SPEC.md 141.12.6.2)"""
+        """a WINDMILL on (x, y): its house is the tube's IN cell (SPEC.md 142.12.6.2)"""
         self.uses |= {"rotor", "tube"}
         self.lines.append("tube %s %d %d %d %d " % ((kind, x, y) + tuple(out)) +
                           " ".join("via %d %d" % v for v in vias) + (" " + extra if extra else ""))
@@ -110,7 +110,7 @@ class Proto(Pen):
         self.lines.append("surface bounce rect %d %d %d %d" % (x0, y0, x1, y1))
 
     def arch(self, x, y, side, guard=False):
-        """a water column's EXIT arch (SPEC.md 141.36), on the cell outside the column"""
+        """a water column's EXIT arch (SPEC.md 142.36), on the cell outside the column"""
         self.lines.append("arch %d %d %s%s" % (x, y, side, " guard" if guard else ""))
 
     def head_line(self, text):
@@ -204,7 +204,7 @@ class Proto(Pen):
         lo, hi = self.extent()
         margin = 7                                     # tiles of void each side (the reach is 3 cells out, a cell 1.5 more)
         width = ((hi - lo + 2 * margin) * 16 + 7) // 8
-        width = max(64, (width + 7) // 8 * 8)          # (a multiple of 8 from 64 to 160, SPEC.md 141.10.4.2)
+        width = max(64, (width + 7) // 8 * 8)          # (a multiple of 8 from 64 to 160, SPEC.md 142.10.4.2)
         if width > 128:
             sys.exit("%s: %d tiles across (wx - wy from %d to %d) is %d columns: past 128 (1,024 px, what every "
                      "shipped course but DOWN keeps to)" % (self.tag, hi - lo, lo, hi, width))

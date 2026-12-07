@@ -13,12 +13,12 @@
     python3 docs/plans/bonanza-courses/regat/art.py --png OUT    ...and OUT/picture-cga.png, picture-herc.png and
                                                                  OUT/art-pieces.png (each piece, both cards)
 
-Every line is in the WORLD form (SPEC.md 141.58.89, as vault/art.py's): X Y are pixels of the course's own
+Every line is in the WORLD form (SPEC.md 142.58.89, as vault/art.py's): X Y are pixels of the course's own
 projection, a cell's corner (a, b) at height z at (16 (a - b), 8 (a + b) - 8 z), so the pieces stay put whatever
 the picture's origin does.  The inks are the course's: `palette 1 ground 1`, so ink 0 is the lake's dark BLUE on
 the CGA (black on the Hercules), 1 cyan, 2 magenta, 3 white.
 
-The pieces are PAINT (SPEC.md 141.23.2): no mask, no record, a block of picture for each 8 x 8 they change.  None
+The pieces are PAINT (SPEC.md 142.23.2): no mask, no record, a block of picture for each 8 x 8 they change.  None
 lies on a prop's tile (a prop draws its own top in every pose: the buoys, the cracks, the fans, the pads)."""
 import os
 import re

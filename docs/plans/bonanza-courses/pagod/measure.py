@@ -7,7 +7,7 @@
 The climb is rubber's and the descent glass's.  `climb` holds each Hop of the climb (the stones' 3/4 steps, the
 bracket's 1.25 and the stair's rolls) for each ball from rest with every Hop step and "and again"; `drops` takes
 every fall the vase meets on the way down and its landing speed against glass's shatter threshold (HTHR 552,
-SPEC.md 141.17), with the margin; `pieces` is the beam, the paper screen, the burner, the chimes and the pond for
+SPEC.md 142.17), with the margin; `pieces` is the beam, the paper screen, the burner, the chimes and the pond for
 each ball; `held` and `soft` are lode/measure.py's (every arrow from rest on every tile; no softlock with the
 ball remembered).  "The pair" is two arrows held together, which move the ball along a tile axis.  Every place
 named is the sketch's (pagod/sketch.py), so a moved piece wants its line here moved too.
@@ -356,7 +356,7 @@ LOGS = []                                   # --log FILE (repeatable): the recor
 def m_audit(L):
     """THE BINDING SIZE, THE VISIBILITY AUDIT ON THE RECORDED RUNS AND THE CAMERA (NOTE-1526, manor/measure.py's
     form): the ONE part's 8-byte identity form without the song plus the song's stored bytes, under 65,024
-    (SPEC.md 141.30.4.1, 141.50.3); B.visibility on each --log; cam_dither on each --log alone, both cards"""
+    (SPEC.md 142.30.4.1, 142.50.3); B.visibility on each --log; cam_dither on each --log alone, both cards"""
     c = B.compile_course(open(L).read(), fname=L)
     song = B._music()[1][B.course_song(c)]
     f4, f8 = B.one_part_len(B._nosong(c.model), 4), B.one_part_len(B._nosong(c.model), 8)

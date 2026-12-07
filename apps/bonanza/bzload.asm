@@ -1,14 +1,14 @@
 ; =============================================================================
-; apps/bonanza/bzload.asm - BONANZA's LOAD PART, BZLOAD.BIN (SPEC.md 141.60)
+; apps/bonanza/bzload.asm - BONANZA's LOAD PART, BZLOAD.BIN (SPEC.md 142.60)
 ;
 ; The code a COURSE LOAD runs once and a frame never does - the course part's
 ; expansion (bzcexp.inc), the Hercules translation (bzherc.inc) and the ball
 ; generator (bzballgen.inc), and BONANZA.DAT's whole-file checks (bzdat.inc,
-; 141.60.6) - out of the resident image, whose 64KB the
-; per-lane tables grow into as the pathway grows (SPEC.md 141.60.1), and into
+; 142.60.6) - out of the resident image, whose 64KB the
+; per-lane tables grow into as the pathway grows (SPEC.md 142.60.1), and into
 ; a lazy, compressed OP_SEG row of BONANZA.O88, fetched by bz_entry before the
 ; kit and HELD for the instance, so a load inside the game's bracket finds it
-; here and no load costs a read.  The test part's shape (SPEC.md 141.26.6.2),
+; here and no load costs a read.  The test part's shape (SPEC.md 142.26.6.2),
 ; taken whole:
 ;   1. ITS OWN TABLES THROUGH CS: the forms' dispatch (bz_cxtab) and the ball
 ;      generator's bg_nib (BG_INPART) are read `[cs:...]`; nothing here is

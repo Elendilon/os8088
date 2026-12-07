@@ -1,7 +1,7 @@
 # HOLLOW MANOR: the clocks
 
 **INSTALLED (2026-12-04, the clock integration pass).** `tallow0` - `tallow2` are in `tools/bbcourse.py`
-(`_clock_tallow`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
+(`_clock_tallow`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every
 pixel and top compared), and `manor.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as
 written (`BB_CACHE=0`): ONE part, 47,965 bytes in RAM with the song; the 8-byte form 49,937 + the song's 1,661
 stored = **51,598, 13,426 under 65,024** (the stock crystal's 51,638); 862 blocks, 135 masks, 997 records, LZ4
@@ -93,7 +93,7 @@ clock 0 and clock 2 (the stair's head before the hatch).
            _CLOCK_DRAW["tallow%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_tallow(p, x0, y0, tops, q))(_k)
 
 3. Add `"tallow0", "tallow1", "tallow2"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: HOLLOW MANOR's TALLOW CANDLE, in palette 1's inks by index (the course is `palette 1 dim`):
      a pillar of grey wax in an iron chamberstick, the digits on the wax, a cyan pool of melt on its top, drips
      down from its rim, a flame on a black wick.

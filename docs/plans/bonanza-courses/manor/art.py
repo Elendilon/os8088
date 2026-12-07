@@ -17,13 +17,13 @@ three gates keep the tool's own `door` and `crumble` art (ART.md says why).  Hos
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z).
 
 `palette 1 dim`, by index: 0 black (every edge, and "black" paint), 1 dim cyan, 2 dim magenta, 3 light GREY - the
 brightest ink the course has, its moonlight.  On the Hercules 0 is black, 1 and 2 one grey checker, 3 white - so
 every form is carried by grey and black as well (artkit's rule).  Paint has no depth over the void (SPEC.md
-141.23.2); on a floor top or a face it takes that surface's depth, so every piece here lies on a top or a face.
+142.23.2); on a floor top or a face it takes that surface's depth, so every piece here lies on a top or a face.
 
 THE ROOM (MANOR.md section 9): the budget that binds first is LZ4, 3,368 under the 90 s class's 18,825 before the
 art; the art and the clock spend at most about 2,300 of it and leave 1,000 for the owner.  The pieces are drawn to

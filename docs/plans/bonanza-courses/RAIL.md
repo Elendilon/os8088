@@ -121,7 +121,7 @@ The course's cells (`rail.bbc`). Z is the floor's height in units.
   points; with it thrown it crosses in 1.6 s. Over the lever on the loop: thrown in 1.1 s; down off the
   loop onto the points (+y, then +x), across in 1.5 s.
 - **The spiked track (the gate, strict)**: from either steel pad the pair +y is across as steel in 2.5
-  s. Steel at rest on a spike stays (it walks spikes, SPEC.md 141.38). RUBBER: from rest on rows 23 -
+  s. Steel at rest on a spike stays (it walks spikes, SPEC.md 142.38). RUBBER: from rest on rows 23 -
   25 back up the express, the pair -y with no Hop or a Hop at any of 30 steps: **0 crossings of 93**,
   32 pops (the rest stop short). Rubber at rest on a spike pops.
 - **The incline (strict)**: rubber from rest on either rubber pad, the pair -x, is on the landing (Z 8)
@@ -200,14 +200,14 @@ about 38 s. If the song is redone, its galop already fits.
 - **The pathway icon** (32 x 24): a locomotive, or the turntable.
 - **Limits the art has to keep** (re-run the compile and `--guide` with both logs after any frame,
   decal or gate file: section 15):
-  - **ONE PART, and it is the 8-byte form WITH THE SONG that binds** (SPEC.md 141.30.4.1, the lead's
+  - **ONE PART, and it is the 8-byte form WITH THE SONG that binds** (SPEC.md 142.30.4.1, the lead's
     NOTE-1526): 61,077 of 65,024 - **3,947 bytes of room**, of which at least 2,500 are to be left for the
     art and the owner, so **the art has about 1,450 bytes**. An occluder record costs 8 bytes there; decals
     on floors cost blocks (16 bytes each) and no records. (The compile's own figure, the 4-byte part with the
     song, is 54,421: it is NOT the binding one.) Past 65,024 the course becomes TWO PARTS.
   - **the masks**: 187 of 256 (69 to spare).
   - **the budget**: LZ4 17,412 with the song against the 90 s class's 18,825 - **1,413 bytes** to the
-    class (a report, not a refusal, SPEC.md 141.27.5); the package target of about 20 KB on disk leaves
+    class (a report, not a refusal, SPEC.md 142.27.5); the package target of about 20 KB on disk leaves
     about **2.5 KB of LZ4**.
   - **the peaks**: twelve rock walls behind the summit were cut for size (section 11); painting them back
     as art costs blocks and, where a ball can be behind them, records.

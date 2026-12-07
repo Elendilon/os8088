@@ -19,12 +19,12 @@ keeps them.
 
 Take every number with BB_CACHE=0 (set here): the compile cache keys neither .bba files nor scratch frames.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's corner (a, b)
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's corner (a, b)
 at height z at (16 (a - b), 8 (a + b) - 8 z), so the pieces stay put whatever `origin` does.  The inks are the
 course's, by index: `palette 0 dim`, so 0 black, 1 dim green, 2 dim red, 3 BROWN (the brightest ink it has); on
 the Hercules 1 and 2 are one grey checker, so every form is carried by 3 (white there) and black as well.
 
-The pieces are PAINT (SPEC.md 141.23.2): no mask, no record, a block of picture for each 8 x 8 they change.  None
+The pieces are PAINT (SPEC.md 142.23.2): no mask, no record, a block of picture for each 8 x 8 they change.  None
 lies on a prop's tile (the pads, the blowers and their air, the flags, the clocks, the lava, the cracks)."""
 import os
 import re

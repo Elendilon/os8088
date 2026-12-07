@@ -14,7 +14,7 @@ refinement changed and why, section 12 each risk's outcome, section 13 the owner
 lead pan sinks as time runs out; installed in `tools/bbcourse.py` by this stage). The course still passes
 everything section 10 lists, with the numbers updated there.*
 
-**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
+**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 142.30.4.1):
 **59,052 bytes** of 65,024 (57,987 without the song, whose stored bytes are 1,065): **5,972 under the
 limit, 3,472 over the 2,500 line** kept for the owner. LZ4 with the song is **18,226** against the 90 s
 class's 18,825, 599 under (section 10); 222 masks of 256. The refine's figures, before the art: 58,652, 17,726,
@@ -96,7 +96,7 @@ the steel ball off through the one gap in its rail, down to the cellar's gold (e
 - **Clocks** (4, G9 and G10): the circle's ON the circle's north-west corner (28, 29), in the start's window
   and out of the cellar's and the Stone's (at (29, 32) its post hid the ball coming in from the spyglass for
   0.6 s on the recorded runs); the gallery's (19, 16); the cellar's on a tile of its own (46, 27),
-  in the secret finish's window (SPEC.md 141.22.6); the Stone's on the dais (40, 48). No two share a window;
+  in the secret finish's window (SPEC.md 142.22.6); the Stone's on the dais (40, 48). No two share a window;
   no run touches one (G11); the longest stretch with no clock in view is 6.2 s on the CGA, 6.4 s on the
   Hercules (G12).
 - **The camera** (G3, MEASURED, section 11). A flight that goes ACROSS the screen pans the camera when it
@@ -142,7 +142,7 @@ start tile, each key held, with a Hop, a Hop and a boost, or let go at every 3rd
   the whole cellar: on sand INSIDE the magnets' field a steel ball is held against the posts for good
   (MEASURED: the GOLD run stalled there), so the sand now starts past the magnets' rows.
 - **Lifts**: the updraft (a lifting blower, strength 16, top 5) is the one; `finish_reach_rule` follows it
-  (SPEC.md 141.34.5). The flue is a tube; the spyglass a chute.
+  (SPEC.md 142.34.5). The flue is a tube; the spyglass a chute.
 
 ## 5. Precision elements, and the answers to each (G4, G22)
 
@@ -216,7 +216,7 @@ ok, 0 red**), and the default list's 35 shipped outputs are `cmp`-identical befo
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR alch.bbc`, about 1 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal); `finish_reach_rule` and `finish_clock_rule` pass |
 | the part | **ONE part**: 53,889 bytes in RAM (RECB 4) - map 15,552, 981 blocks, 1,416 occluder records, **222 masks** of 256, grid 8,170, props 4,455 |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1, `measure.py --size`) | the 8-byte identity form **57,987** without the song, **59,052 with it** (the song's 1,065 stored bytes): **5,972 under 65,024, 3,472 over the 2,500 line** |
+| **the ONE-part rule's binding form** (SPEC.md 142.30.4.1, `measure.py --size`) | the 8-byte identity form **57,987** without the song, **59,052 with it** (the song's 1,065 stored bytes): **5,972 under 65,024, 3,472 over the 2,500 line** |
 | the course budget (reported, never refused) | LZ4 **18,226** with the song against the 90 s class's 18,825 (599 to spare); over the refine's ~16,500 aim (section 11) |
 | the occluder pass | at most 9 records in a block, 36,010 clocks (bound 50,050), 56 in a block row (128) |
 | G9, G10 | the start sees clock 0; 4 clocks, no two in one window |

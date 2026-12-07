@@ -1,12 +1,12 @@
 ; =============================================================================
-; apps/bonanza/fam/seesaw.asm - BONANZA's SEE-SAW FAMILY (SPEC.md 141.42, the
+; apps/bonanza/fam/seesaw.asm - BONANZA's SEE-SAW FAMILY (SPEC.md 142.42, the
 ; props round's P9), held equal to bbcourse.TiltFamily at every step.
 ;
 ; A see-saw is a TILT PLATE of NX x NY cells (2, 4 or 6 along its axis, 1 - 2
 ; across) on a pivot at its middle, in three POSES: 0 its rest, 1 FLAT, 2 its
 ; other end down.  Pose P's slope is s = (1 - P), negated when its REST has
 ; the plus end down; its cell k along the axis is a slope cell at
-; z0 = PZ + 2 s (k - L / 2) quarter units (SPEC.md 141.48.4), its slopes byte
+; z0 = PZ + 2 s (k - L / 2) quarter units (SPEC.md 142.48.4), its slopes byte
 ; s along the axis.
 ;   the PLATE's record: +16 FSB (a BYTE of bz_fst, the pose: RESPAWN class, so
 ;          a respawn puts it at rest), +18 NX, +19 NY, +20 TLF_AXY (its axis
@@ -23,7 +23,7 @@
 ; The slot (bz_fsl + BZF_SLOT AL): +0 the plate the count is for (its element
 ; + 1, 0 none), +1 the COUNT.
 ;
-; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss as the
+; A FAMILY PART (SPEC.md 142.25.6.2), linked against the package's bss as the
 ; probe is (bzlink.inc: no code label).  Every hook: `call far`, DS = ES = the
 ; package, AL = the slot, AH = the argument, BX = the element; `retf`.
 ; =============================================================================
@@ -41,7 +41,7 @@ TL_PZ       equ 21
 TL_PLATE    equ 18              ; a lane's: its plate
 TLF_AXY     equ 1               ; +20's flags: the axis is y,
 TLF_PLUS    equ 2               ; ...the rest has the plus end down,
-TLF_TIME    equ 4               ; ...it is TIMED (SPEC.md 141.42.11):
+TLF_TIME    equ 4               ; ...it is TIMED (SPEC.md 142.42.11):
 TL_MASK     equ 22              ; +22 its period less 1,
 TL_FLAT     equ 23              ; +23 its steps FLAT each half period,
 TL_SEED     equ 24              ; +24 its seed
@@ -61,7 +61,7 @@ TL_SEED     equ 24              ; +24 its seed
     db 0
     dw tl_reset, 0, 0, tl_step, tl_pose, tl_cell
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 142.25.6.2)"
 %endif
 
 ; RESET: the slot zeroed; each TIMED plate's byte its pose on this step (the
@@ -71,7 +71,7 @@ tl_reset:
     xor ax, ax
     mov [di], ax
     mov [di + 2], al
-    call tl_pwalk               ; (the family's own records: 141.25.6.10)
+    call tl_pwalk               ; (the family's own records: 142.25.6.10)
 .r:
     call tl_pnext
     jc .m
@@ -91,7 +91,7 @@ tl_reset:
 ; CELL: every plate cell in the window written from its plate's pose.  A plate
 ; whose box is not within a cell of the window's centre (tl_box) has no cell
 ; there and is passed; one that has, and that the WEIGHT moves, WAKES the STEP
-; (SPEC.md 141.42.16: bz_fwk 0, every step from this one's)
+; (SPEC.md 142.42.16: bz_fwk 0, every step from this one's)
 tl_cell:
     call tl_slot
     call tl_pwalk               ; ES = the course, the plates from the last
@@ -142,11 +142,11 @@ tl_cell:
     retf
 
 ; STEP, one walk of the plates.  Each TIMED plate to its pose on the next step
-; (SPEC.md 141.42.11): on a change its byte, the refill (only with a cell of it
-; in the window, 141.42.17), its lanes MARKED, and
+; (SPEC.md 142.42.11): on a change its byte, the refill (only with a cell of it
+; in the window, 142.42.17), its lanes MARKED, and
 ; a ball grounded on it CARRIED.  Then the ball's WEIGHT - looked at only with
 ; the ball within TL_NEAR cells of a plate the weight moves; anywhere else it
-; is the weight's "on no plate", +0 = 0.  Then its WAKE (141.42.16): every step
+; is the weight's "on no plate", +0 = 0.  Then its WAKE (142.42.16): every step
 ; while the ball is that near, or in a tube (its ghost crosses cells no window
 ; follows); else the step of the nearest timed plate's next change of pose
 ; (bz_fwkk: 4000h none, 0 the ball near)
@@ -177,7 +177,7 @@ tl_step:
     pop bx
     je .t
     push ax                     ; its window refilled - when a cell of it
-    push bx                     ; is in the window (SPEC.md 141.42.17: the
+    push bx                     ; is in the window (SPEC.md 142.42.17: the
     push dx                     ; owner's, 2026-11-29; a change off it asks
     mov dx, [bz_nwin]           ; nothing)
     mov ah, 1
@@ -330,7 +330,7 @@ tl_carry:
     and bx, 15
     cbw
     mov dl, cl                  ; (DL = s)
-    mov cl, 3                   ; (8 z0: z0 quarter units, SPEC.md 141.48.4)
+    mov cl, 3                   ; (8 z0: z0 quarter units, SPEC.md 142.48.4)
     shl ax, cl
     or dl, dl
     jz .h
@@ -391,7 +391,7 @@ tl_cellz:
 .k:
     shr bh, 1
     sub bl, bh                  ; BL = k - L / 2
-    shl bl, 1                   ; ...in quarter units (SPEC.md 141.48.4)
+    shl bl, 1                   ; ...in quarter units (SPEC.md 142.48.4)
     mov al, [es:si + TL_PZ]     ; AL = PZ + 2 s (k - L / 2)
     or ah, ah
     jz .z
@@ -415,8 +415,8 @@ tl_cellz:
 
 ; AL = a plate's element (0FFh: every plate) -> each of its lanes MARKED
 ; (bz_fmark, which marks nothing outside the walk's slice [bz_lr0, bz_lr1):
-; SPEC.md 141.19.10 item 11).  A lane record that is a GROUP MEMBER (SPEC.md
-; 141.32.12: no lane of its own, its group lanes at +8) is past every lane in
+; SPEC.md 142.19.10 item 11).  A lane record that is a GROUP MEMBER (SPEC.md
+; 142.32.12: no lane of its own, its group lanes at +8) is past every lane in
 ; record order, so the walk does not stop at bz_lr1; the tool puts every such
 ; record before every plate, so the list is lanes, members, then plates, and
 ; the first plate ends the walk.  DI = the slot.  Preserves all but ES.
@@ -515,7 +515,7 @@ tl_box:
     ret
 
 ; ES:SI = a TIMED plate -> bz_fwkk lowered to the steps from n to the STEP that
-; next sees its pose change (SPEC.md 141.42.16): the pose changes into phase 0
+; next sees its pose change (SPEC.md 142.42.16): the pose changes into phase 0
 ; and into phase h + 1 - FLAT of each half period (h + 1 steps, h = MASK / 2;
 ; FLAT is 1 - h, the tool's), so with v = (n + 1 + SEED) AND h it is 1 + the
 ; lesser of h - v and (h - v - FLAT) AND h.  Preserves all.
@@ -583,10 +583,10 @@ tl_sbyte:
     add bx, bz_fst
     ret
 
-; THE PLATES' WALK (SPEC.md 141.42.16).  A course's lane records are its first
-; (141.12.3.1), so in the slot's list (record order, 141.25.6.10) every lane
+; THE PLATES' WALK (SPEC.md 142.42.16).  A course's lane records are its first
+; (142.12.3.1), so in the slot's list (record order, 142.25.6.10) every lane
 ; comes before every plate - and the tool puts a lane that is a group MEMBER
-; (141.32.12: a non-lane record) before every plate too: the plates are read
+; (142.32.12: a non-lane record) before every plate too: the plates are read
 ; from the list's END and the first lane met ends the walk - a hook that wants
 ; plates passes no lane.
 ; tl_pwalk: DI = the slot -> ES = the course, BP = past the list's last index,
@@ -618,7 +618,7 @@ tl_pnext:
     ret
 
 ; DI = the slot -> ES = the course, BP = the slot's list of its records
-; (DS, bz_flist's: 141.25.6.10), CX their count.  Preserves all else.
+; (DS, bz_flist's: 142.25.6.10), CX their count.  Preserves all else.
 tl_walk:
     mov es, [bz_cseg]
     mov bp, di

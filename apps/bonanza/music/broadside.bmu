@@ -1,4 +1,4 @@
-; BOUNCE BONANZA - song 15, "Broadside Bay": BROADSIDE BAY's own (SPEC.md 141.20)
+; BOUNCE BONANZA - song 15, "Broadside Bay": BROADSIDE BAY's own (SPEC.md 142.20)
 ;
 ; G MIXOLYDIAN, a sailor's HORNPIPE in 4/4 at 102.4 BPM: a 16th is one row of
 ; EIGHT sub-ticks (`groove 8`, `unit 16`), a beat 32, a bar 128 and a pattern
@@ -56,7 +56,7 @@
 ;   every bass note it can reach is D3 or above: the intro's rocking, the
 ;   cannon's boom, the plank's calm. The bottom octave sounds only under a
 ;   lead note.
-; - THE ADLIB: the guest writes at most 8 registers a frame (141.20.4). The
+; - THE ADLIB: the guest writes at most 8 registers a frame (142.20.4). The
 ;   off-beat chords fall on rows no lead note, bass note or kick starts on;
 ;   the gust's chords are two notes, not three; the cannon's boom is a bare
 ;   fifth; the gust rattles on the hat alone and the rest on the snare, so the

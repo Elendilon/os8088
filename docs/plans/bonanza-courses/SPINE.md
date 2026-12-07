@@ -17,7 +17,7 @@ OPENING as the time goes ([spine/CLOCKS.md](spine/CLOCKS.md)), shipped as the cr
 frames. Paint only: no geometry, clock or way point moved, and every run check below was re-taken on the file
 with the art.*
 
-**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 141.30.4.1):
+**What binds this course is its one part's 8-byte identity form WITH the song** (SPEC.md 142.30.4.1):
 **58,104 bytes** of 65,024 with the art (56,878 before the song; its 1,208 bytes and their directory entry
 add 1,226), **6,920 under the limit**; with the eye clocks once the tool has them, 58,504 (6,520 under). The
 refine left 56,376; the art and the clock spend 2,128 of it (section 17). The prototype was 89,210 before its song: it would have been TWO parts, and section 11 is how a third of it came off.
@@ -208,7 +208,7 @@ back's wave.
 - **Decals**: scales on the flank and the hip; a membrane on the wing's plate; the eye's ring round
   the cup.
 - **Limits (MEASURED before the art; section 10 has the figures with it)**: the binding form (the 8-byte identity form WITH the
-  song, SPEC.md 141.30.4.1) is **56,376 of 65,024**: **6,148 bytes for art above the 2,500 the owner
+  song, SPEC.md 142.30.4.1) is **56,376 of 65,024**: **6,148 bytes for art above the 2,500 the owner
   keeps**, at 8 bytes an occluder record in that form (about 768 records), plus whatever the blocks
   and masks a decal adds. Masks 148 of 256 (108 to spare). LZ4 12,911 against the class's budget of
   18,825 (5,914 to spare). **Do not move the origin** (272: section 11) and do not widen the picture
@@ -231,7 +231,7 @@ route, the route demo and the SCALE run. The table below is the stock-clock reco
 |---|---|
 | the compile (`bbcourse.py --strict -o DIR spine.bbc`, about 2 min) | rc 0, **no warning**, nothing `accept`ed; NO TRAP on (no refusal) |
 | the part | **ONE part**: 50,616 bytes in RAM (RECB 4) - map 17,664, 650 blocks (542 before the art), 1,954 occluder records, **148 masks** of 256 (the art is paint: 0), grid 6,818, props 4,884 |
-| **the ONE-part rule's binding form** (SPEC.md 141.30.4.1) | the 8-byte identity form **56,878** without the song (`one_part_len(model, 8)`), **58,104 with it** (the song's 1,208 bytes and its entry): **6,920 under 65,024, 4,420 over the 2,500 line** (the refine's 56,376 before the art; with the eye clocks, MEASURED in-process, 58,504) |
+| **the ONE-part rule's binding form** (SPEC.md 142.30.4.1) | the 8-byte identity form **56,878** without the song (`one_part_len(model, 8)`), **58,104 with it** (the song's 1,208 bytes and its entry): **6,920 under 65,024, 4,420 over the 2,500 line** (the refine's 56,376 before the art; with the eye clocks, MEASURED in-process, 58,504) |
 | the course budget (reported, never refused) | LZ4 **14,467** against the 90 s class's 18,825 (4,358 to spare; 12,911 before the art; about 14,938 with the eye clocks) |
 | the occluder pass | at most 9 records in a block, 42,170 clocks (bound 50,050), 67 in a block row (128) |
 | `finish_reach_rule`, `finish_clock_rule` | pass: the one finish cell reachable past 3 clock posts; the cup's clock is the head's (2) |
@@ -253,7 +253,7 @@ route, the route demo and the SCALE run. The table below is the stock-clock reco
 Each change was found by a check; the number is the one that found it.
 
 **The size (the one-part rule).** The prototype as it was emitted would have been **TWO PARTS**: the
-compile's picture part 59,984 and world part 15,600, the 8-byte identity form (SPEC.md 141.30.4.1)
+compile's picture part 59,984 and world part 15,600, the 8-byte identity form (SPEC.md 142.30.4.1)
 **89,210** before the song, against 65,024 less the 2,500 the art is owed. Records by place (each
 occluder record attributed to the cell in front of it, `build/` scratch): the tail 598, the neck 527,
 the wings 385, the flank 342, the back 330, the head 261. What came off, in order, each measured with a

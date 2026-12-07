@@ -1,18 +1,18 @@
 # BROADSIDE BAY: clock options (2026-12-04, for the owner to pick)
 
 **INSTALLED (2026-12-04, the clock integration pass).** `keg0` - `keg3` are in `tools/bbcourse.py`
-(`_clock_keg`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+(`_clock_keg`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
 and top compared), and `bay.bbc` names them (`sketch.py --bbc --force`). MEASURED on the course as written
 (`BB_CACHE=0`): ONE part; the 8-byte form **63,451** (as predicted below) **+ the song's 1,518 stored = 64,969,
 55 under 65,024** - and the stock crystal's was 63,555 + 1,518 = **65,073, 49 OVER**: with the default clock
-this course was TWO parts by SPEC.md 141.30.4.1's measure, and the keg is what brings it back to one. 889
+this course was TWO parts by SPEC.md 142.30.4.1's measure, and the keg is what brings it back to one. 889
 blocks, 225 masks, LZ4 18,020 with the song; `--strict` clean; `--guide` with the route demo and the chest's run
 passes on both cards. The paragraphs below were written before the install.
 
 **PICKED: A, `keg`, a POWDER KEG whose fuse burns down the course. NOT YET INSTALLED.** Every
 earlier course's pick went into `tools/bbcourse.py` (KEEP's `hour`, CASTLE's `bcn`, VAULT's
 `chest`); this round's brief forbids an art step to change `tools/`, and a `clock ... frame`
-names only a frame the tool draws (`CLOCK_STYLES`, SPEC.md 141.18.5.2). So `bay.bbc` still
+names only a frame the tool draws (`CLOCK_STYLES`, SPEC.md 142.18.5.2). So `bay.bbc` still
 ships the default `crystal` on its four clocks, and the keg is ready to go in: its frames are
 [clocks/frames.py](clocks/frames.py)'s `_keg`, written against the tool's own `_ClockArt`, and
 `sketch.py` names the four frames by itself the moment the tool has them (*Tool support*, below,
@@ -150,7 +150,7 @@ tiles is hidden under a taller object than the crystal's ball.
            _CLOCK_DRAW["keg%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_keg(p, x0, y0, tops, q))(_k)
 
 3. Add `"keg0", "keg1", "keg2", "keg3"` to the end of `CLOCK_STYLES`.
-4. A paragraph in SPEC.md 141.18.5.2 beside `chest`: BROADSIDE BAY's POWDER KEG, the digits on its white
+4. A paragraph in SPEC.md 142.18.5.2 beside `chest`: BROADSIDE BAY's POWDER KEG, the digits on its white
    top hoop, the fuse burning down (`keg0` long, `keg1` half, `keg2` a flaring stub, `keg3` sunk: weed and
    bubbles); the fuse, the sparks and the bubbles paint, the barrel the face; no `digits` offset.
 5. Re-emit the course: `python3 docs/plans/bonanza-courses/bay/sketch.py --bbc --force` names the four

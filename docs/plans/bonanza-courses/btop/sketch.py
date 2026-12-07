@@ -204,7 +204,7 @@ p.guard(28, 25, 29, 27, sides=["+x"])
 p.guard(28, 28, 29, 30, sides=["+x"])
 p.guard(24, 29, 29, 30, sides=["+y"])
 
-# THE CELLS NO BALL IS IN (SPEC.md 141.53; LODE.md section 11 is the method): `noocclude` on the void within 3
+# THE CELLS NO BALL IS IN (SPEC.md 142.53; LODE.md section 11 is the method): `noocclude` on the void within 3
 # cells of the course less the FALL ZONE of every open edge (ZONE_OUT cells out, widening to 2 each side) and
 # less the FLIGHTS (the cannon's, the springboard's) and the clocks' tiles. A rail is a wall at every height, so
 # no ball is in the void behind one: those masks and records were bytes for a ball that cannot be there
@@ -255,7 +255,7 @@ def noocclude(p, keep):
         p.raw("noocclude rect %d %d %d %d" % (x0, y0, x1, y1))
 
 
-# the cells the tool reports a `noocclude` does NOTHING at (SPEC.md 141.53.1: no ball can be there, or nothing stands
+# the cells the tool reports a `noocclude` does NOTHING at (SPEC.md 142.53.1: no ball can be there, or nothing stands
 # in front of one there): read off the full compile's `nooc_idle`, and left out so no statement is stale
 IDLE = set([(5, 4), (5, 5), (5, 6), (5, 23), (5, 24), (5, 25), (6, 23), (6, 24), (6, 25), (7, 24), (7, 25), (8, 24), (8,
     25), (9, 24), (9, 25), (10, 24), (10, 25), (11, 4), (11, 25), (12, 4), (12, 36), (12, 37), (12, 38), (12, 39),

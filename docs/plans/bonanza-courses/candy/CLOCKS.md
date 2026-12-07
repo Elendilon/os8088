@@ -1,7 +1,7 @@
 # SUGAR RUSH's clocks (CANDY): the study and the pick
 
 **INSTALLED (2026-12-04, the clock integration pass).** `gumb0` - `gumb2` are in `tools/bbcourse.py`
-(`_clock_gumb`, its price plate through the shared `_clock_label`; SPEC.md 141.18.5.2), drawing exactly what
+(`_clock_gumb`, its price plate through the shared `_clock_label`; SPEC.md 142.18.5.2), drawing exactly what
 [clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `candy.bbc` names them
 (`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): ONE part, 58,763 bytes in RAM with
 the song; the 8-byte form 60,491 + the song's 1,771 stored = **62,262, 2,762 under 65,024** (the stock crystal's
@@ -99,7 +99,7 @@ candle's saucer. This follows the guide's top note on art.
            _CLOCK_DRAW["gumb%d" % _k] = (lambda q: lambda p, x0, y0, tops: _clock_gumb(p, x0, y0, tops, q))(_k)
 
 3. Add `"gumb0", "gumb1", "gumb2"` to the end of `CLOCK_STYLES`.
-4. Add a paragraph to SPEC.md 141.18.5.2 beside `chest`, saying:
+4. Add a paragraph to SPEC.md 142.18.5.2 beside `chest`, saying:
    - **What it is**: SUGAR RUSH's GUMBALL MACHINE, in palette 1's inks by index under `ground 1` (the tool's
      black is that course's dark blue on the CGA). A cyan glass globe stands over a pink body. The digits are on
      the body's white price plate, with a chute under it, a pink leg and a foot on the tile.

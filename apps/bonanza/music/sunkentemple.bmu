@@ -1,4 +1,4 @@
-; BOUNCE BONANZA - song 24, "The Sunken Temple": THE SUNKEN TEMPLE's own (SPEC.md 141.20)
+; BOUNCE BONANZA - song 24, "The Sunken Temple": THE SUNKEN TEMPLE's own (SPEC.md 142.20)
 ;
 ; E AEOLIAN at 117 BPM: a 16th is one row of SEVEN sub-ticks, a bar of 4/4 a
 ; pattern (rows 16, 112 sub-ticks, 2.05 s). ONE SCALE in every part - E F+ G
@@ -41,7 +41,7 @@
 ; Intro, A B C D for ever: the loop is 28 bars, 3,136 sub-ticks, 57.4 s; one
 ; pass with the intro 61.5 s.
 ;
-; IN TUNE (measured on the tool's renders, not heard; SPEC.md 141.20.3's row):
+; IN TUNE (measured on the tool's renders, not heard; SPEC.md 142.20.3's row):
 ; - ONE scale in every part. Its two semitones are F+ - G and B - C; no two
 ;   parts hold either pair longer than a passing 8th (A7's G sits over E
 ;   minor, not over D, for that reason).

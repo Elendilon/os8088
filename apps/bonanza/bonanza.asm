@@ -1,23 +1,23 @@
 ; BONANZA - Bounce Bonanza, an isometric rolling-ball game for os8088.
-; Contract: SPEC.md 141 (the plan: docs/plans/BOUNCE-BONANZA-PLAN.md).
+; Contract: SPEC.md 142 (the plan: docs/plans/BOUNCE-BONANZA-PLAN.md).
 ;
-; WAVE 0 IS THE ENGINE SPIKE (SPEC.md 141): a ball rolled over a generated
+; WAVE 0 IS THE ENGINE SPIKE (SPEC.md 142): a ball rolled over a generated
 ; isometric test course that HARDWARE-SCROLLS IN BOTH DIRECTIONS on the CGA
 ; (FSXM_CGA320) and the Hercules (FSXM_HERC with Excitebike's 200-line
 ; pair-pixel field, SPEC.md 102.7.1), the 64-frame phase-torus ball, and the
 ; instruments that price a frame.  No heightfield physics, obstacles, sound or
 ; game rules yet.
 ;
-; This file is the header, the window and its desktop face (SPEC.md 141.1,
-; 141.6, 141.14.3): the title, the keys, the adapter line, the held log's
+; This file is the header, the window and its desktop face (SPEC.md 142.1,
+; 142.6, 142.14.3): the title, the keys, the adapter line, the held log's
 ; line, and after a benchmark the RESULTS page - and the
-; game's books: the best times and BONANZA.DAT (141.14.21).  bzvideo.inc is the bracket, the mode, the retrace wait, the ring
-; writers and the boxes (141.2, 141.4); bzgame.inc is the frame loop, the
-; simulation, the camera, the autopilot and the instruments (141.4 - 141.6).
+; game's books: the best times and BONANZA.DAT (142.14.21).  bzvideo.inc is the bracket, the mode, the retrace wait, the ring
+; writers and the boxes (142.2, 142.4); bzgame.inc is the frame loop, the
+; simulation, the camera, the autopilot and the instruments (142.4 - 142.6).
 ; Nothing here is a reference game's: the ball is tools/bonanza_assets.py's
-; (141.3) and the courses are text compiled by tools/bbcourse.py (141.10.4),
+; (142.3) and the courses are text compiled by tools/bbcourse.py (142.10.4),
 ; generated into build/bonanza-art/ and carried as 3 + BZ_NCRS PARTS: three
-; balls and one part a course, every one the CGA's (SPEC.md 141.11.3.1).
+; balls and one part a course, every one the CGA's (SPEC.md 142.11.3.1).
 %include "os88api.inc"
 OS88_HEADER 'BONANZA', bz_entry, OS88_F_ICON | OS88_F_ASSOC | OS88_F_GLYPH | OS88_F_PARTS, OS88_STACK_256 | OS88_HIGH | OS88_HIGHMEM
 OS88_ICON16
@@ -26,7 +26,7 @@ OS88_ICON16
     dw 0x07e0,0x1818,0x2004,0x4002,0x4c02,0x8c01,0x8001,0x8061
     dw 0x8061,0x8001,0x8c03,0x4c06,0x400e,0x203c,0x1ff8,0x07e0
 OS88_ICON16_END
-; a recorded demo, *.BZR, is BONANZA's document (SPEC.md 141.14.7.5, 54.6): a
+; a recorded demo, *.BZR, is BONANZA's document (SPEC.md 142.14.7.5, 54.6): a
 ; double-click launches BONANZA with it, and its page wears a ball and its
 ; bounce (54.3.2)
 OS88_ASSOC16
@@ -43,36 +43,36 @@ OS88_DOCGLYPH8
     db 01010101b
     db 00000000b
 OS88_DOCGLYPH8_END
-; The art files are PARTS of this file (SPEC.md 141.11.3.1, 20.12), every one
+; The art files are PARTS of this file (SPEC.md 142.11.3.1, 20.12), every one
 ; lazy and compressed: only the play's course and ball are ever read, on the
 ; DESKTOP before the bracket (so op_fetch's refusal toast can be drawn), the
 ; course's stored form is expanded in place there (bz_cexp, SPEC.md
-; 141.15.4.5), the Hercules translates both in place after it (bz_hxlat), and
-; both are dropped when the bracket returns (SPEC.md 141.7, 141.11.3).  Those
+; 142.15.4.5), the Hercules translates both in place after it (bz_hxlat), and
+; both are dropped when the bracket returns (SPEC.md 142.7, 142.11.3).  Those
 ; two and the ball generator are the LOAD PART's code (BZLOAD.BIN, SPEC.md
-; 141.60), held from the open and far-called through thunks of their names.
+; 142.60), held from the open and far-called through thunks of their names.
 %define OP_NO_LAZYOK            ; (the fetch itself asks; no pre-check is used)
-%define OP_WANT_CSEG            ; op_cseg: the shell part is FAR-CALLED (SPEC.md 141.19.2)
+%define OP_WANT_CSEG            ; op_cseg: the shell part is FAR-CALLED (SPEC.md 142.19.2)
 %define OP_SAYGATE bz_fs        ; a fetch refused inside the bracket, after its
-                                ; mode set, says nothing (SPEC.md 53.7, 141.19.5)
+                                ; mode set, says nothing (SPEC.md 53.7, 142.19.5)
 %define OP_WANT_ARENA           ; a play's SMALL parts - the balls, the sound part,
-                                ; the songs - share ONE claim (SPEC.md 141.25.4)
+                                ; the songs - share ONE claim (SPEC.md 142.25.4)
 %define OP_WANT_DICT            ; a play course's part is packed against THE KIT's
-                                ; blocks and masks, op_fetch's DICTIONARY (141.37.16)
+                                ; blocks and masks, op_fetch's DICTIONARY (142.37.16)
 %define OP_ONMOVE bz_partsmv    ; EVERY claim MOVABLE where it can be (SPEC.md
-                                ; 141.25.4.4, 20.12.12): the kit, the course, the
+                                ; 142.25.4.4, 20.12.12): the kit, the course, the
                                 ; VGA and shell parts and the arena follow a move
 %include "os88parts.inc"
 %include "bzconst.inc"          ; the ball part's layout (tools/bonanza_assets.py)
 %include "bzcourse.inc"         ; the courses and their part rows (tools/bbcourse.py)
 %include "bzsnd.inc"            ; the songs and the events (tools/bbmusic.py)
-%include "bzshell.inc"          ; the shell part's vectors (SPEC.md 141.19.2)
-%include "bzvga.inc"            ; the VGA part's vectors (SPEC.md 141.46.6)
-%include "bzload.inc"           ; the load part's vectors (SPEC.md 141.60)
+%include "bzshell.inc"          ; the shell part's vectors (SPEC.md 142.19.2)
+%include "bzvga.inc"            ; the VGA part's vectors (SPEC.md 142.46.6)
+%include "bzload.inc"           ; the load part's vectors (SPEC.md 142.60)
 %ifdef BZDEV
-%include "bztest.inc"           ; the test part's vectors (SPEC.md 141.26.6.2)
+%include "bztest.inc"           ; the test part's vectors (SPEC.md 142.26.6.2)
 %endif
-%include "bzwin.inc"            ; the window's art: its sizes (the part draws it, 141.26.2)
+%include "bzwin.inc"            ; the window's art: its sizes (the part draws it, 142.26.2)
 %include "drivers/sound/sndpkg.inc" ; SOUND.DRV's FM door (bzsound.inc), from the root
                                 ; as every bonanza row assembles it
 
@@ -98,33 +98,33 @@ OS88_DOCGLYPH8_END
 %endmacro
 
 BZ_LH       equ 10              ; the face's line pitch: an 8px cell and 2px of air
-BZ_KSC_Z    equ 0x2C            ; Z's scancode: Grip's second key (SPEC.md 141.11.7.2.2)
+BZ_KSC_Z    equ 0x2C            ; Z's scancode: Grip's second key (SPEC.md 142.11.7.2.2)
 BZ_LMAX     equ 88              ; the longest padded line (a 720px Hercules content box)
 
-; --- the part rows: the Makefile's BZ_PARTS order (SPEC.md 141.11.3.1) ---------
+; --- the part rows: the Makefile's BZ_PARTS order (SPEC.md 142.11.3.1) ---------
                                 ; course K: BZ_P_CRS + K, bzcourse.inc's rows -
                                 ; the first: the balls have no row of their own,
-                                ; they ride the RESIDENT BUNDLE (141.25.5.2)
+                                ; they ride the RESIDENT BUNDLE (142.25.5.2)
 BZ_BALPS    equ BZ_BAL_SIZER / 16 ; steel's paragraph in the bundle (rubber's 0)
 BZ_BALPG    equ BZ_BALPS + BZ_BAL_SIZE / 16 ; glass's
 BZ_BALB     equ BZ_BAL_SIZER + BZ_BAL_SIZE + BZ_BAL_SIZEG ; the families' first byte
 %if BZ_SNDP * 16 != BZ_BALB || BZ_FAMB < BZ_BALB || BZ_FAMB & 15
- %error "the bundle's SOUND starts where the balls end and the families after it (SPEC.md 141.50.2)"
+ %error "the bundle's SOUND starts where the balls end and the families after it (SPEC.md 142.50.2)"
 %endif
 %if (BZ_BAL_SIZER | BZ_BAL_SIZE | BZ_BAL_SIZEG) & 15 || BZ_BALB > 65535 - 4096
- %error "the bundle's balls are whole paragraphs, the families after them in one segment (141.25.5.2)"
+ %error "the bundle's balls are whole paragraphs, the families after them in one segment (142.25.5.2)"
 %endif
 
-; --- the course part's header (BZC2: SPEC.md 141.15.4.1, 141.10.5.2) -----------
+; --- the course part's header (BZC2: SPEC.md 142.15.4.1, 142.10.5.2) -----------
 ; Byte offsets from the part's first byte; the grid's from GRIDOFF.  Nothing
 ; here is checked on the guest: tools/bbcourse.py checked every one of them at
-; build time (SPEC.md 141.10.6.2).  BZC1's fields keep their offsets; the map
-; moved from +32 to +48 behind BZC2's own (141.15.4.1).
+; build time (SPEC.md 142.10.6.2).  BZC1's fields keep their offsets; the map
+; moved from +32 to +48 behind BZC2's own (142.15.4.1).
 BZC_COLS    equ 4               ; word columns: 64, 128 or 160
 BZC_BROWS   equ 6               ; block rows
 BZC_NBLK    equ 8               ; N, blocks (bz_hxlat)
 BZC_MAPSH   equ 10              ; 4 for 64 columns, 5 for 128, 0 any other
-                                ; width: not read (bz_mrow, 141.10.4.2)
+                                ; width: not read (bz_mrow, 142.10.4.2)
 BZC_BLKOFF  equ 12              ; block 0's offset (bz_hxlat, bz_cexp)
 BZC_OCCIDX  equ 14              ; OCCIDX: BROWS + 1 words, each the offset of
                                 ; the block row's first occluder record
@@ -132,15 +132,15 @@ BZC_OCCREC  equ 16              ; the first record (bz_cexp's COUNTS)
 BZC_MASKOFF equ 20              ; mask 0 (bz_cexp's MASKTAB)
 BZC_NMASK   equ 22              ; the masks
 BZC_ROWB    equ 24              ; 2 COLS: the map row's byte stride, READ by the
-                                ; column writer through DS = the part (141.10.6.4)
+                                ; column writer through DS = the part (142.10.6.4)
 BZC_GRID    equ 26              ; GRIDOFF
-BZC_PROPOFF equ 28              ; the prop table (SPEC.md 141.12.3.1): its first
+BZC_PROPOFF equ 28              ; the prop table (SPEC.md 142.12.3.1): its first
 BZC_NPROP   equ 30              ; record, and the records (0: none)
 BZC_RECB    equ 32              ; byte: the record's size in RAM, 4 or 8
 BZC_SB      equ 33              ; signed byte: the s bias (0 when RECB is 8)
-BZC_TB      equ 34              ; YOFF (SPEC.md 141.51, was TB): the bands' top biases, a signed word a band
+BZC_TB      equ 34              ; YOFF (SPEC.md 142.51, was TB): the bands' top biases, a signed word a band
 BZC_MTAB    equ 36              ; the mask table (0 when RECB is 8)
-BZC_DIROFF  equ 38              ; the section directory (SPEC.md 141.15.4.2):
+BZC_DIROFF  equ 38              ; the section directory (SPEC.md 142.15.4.2):
 BZC_NSEC    equ 40              ; its offset and its 8-byte entries
 BZ_OSROWS   equ 160             ; block rows bz_osum summarises (bz_osmake): PEAK has 135
 BZC_MAP     equ 48              ; the map: COLS x BROWS words, absolute offsets
@@ -149,13 +149,13 @@ BZX_OFF     equ 2               ; its RAM offset
 BZX_LEN     equ 4               ; its RAM length
 BZX_DLEN    equ 6               ; its STORED length, at the end of its slot
 BZX_ENTB    equ 8               ; an entry's size (BZX_: not BONANZA.DAT's BZD_)
-BZK_ENT     equ 6               ; THE KIT's part, BZK1 (SPEC.md 141.37.2): +4 NCLS,
+BZK_ENT     equ 6               ; THE KIT's part, BZK1 (SPEC.md 142.37.2): +4 NCLS,
 BZK_ENTB    equ 8               ; +6 an entry a class: tag, 0, a piece's bytes,
                                 ; the pieces, their offset in the part
 BZK_F       equ BZK_ENT + 2 * BZK_ENTB ; ...class F's entry, the third (B, K, F)
-BZK_FSIDE   equ 17              ; a FIELD table's side: bz_kxf's (141.37.14)
+BZK_FSIDE   equ 17              ; a FIELD table's side: bz_kxf's (142.37.14)
 %if BZK_FSIDE * BZK_FSIDE != BZ_FIELDTAB
- %error "bz_kxf sums a FIELD table of 17 rows of 17 (SPEC.md 141.37.14); BZ_FIELDTAB is another size"
+ %error "bz_kxf sums a FIELD table of 17 rows of 17 (SPEC.md 142.37.14); BZ_FIELDTAB is another size"
 %endif
 BZG_NROWS   equ 4               ; (at GRIDOFF +) the rows
 BZG_SMIN    equ 6               ; row 0's s = wx + wy
@@ -164,38 +164,38 @@ BZG_KW      equ 10              ; cells a row
 BZG_ROWTAB  equ 12              ; ROWTAB's offset: a row's first cell
 BZG_X0      equ 14              ; px
 BZG_Y0      equ 16              ; signed px
-BZG_ID      equ 18              ; the course's IDENTITY (SPEC.md 141.12.8)
+BZG_ID      equ 18              ; the course's IDENTITY (SPEC.md 142.12.8)
 BZG_WX      equ 20              ; the start tile
 BZG_WY      equ 22
 BZG_NWAY    equ 24              ; the route: NWAY pairs of words, the ball's
 BZG_ROUTE   equ 26              ; picture top-left (px), at this offset
-; --- the ball part's header (BZB2, SPEC.md 141.11.9.1); its layout is
+; --- the ball part's header (BZB2, SPEC.md 142.11.9.1); its layout is
 ; bzconst.inc's BZ_BAL_* -------------------------------------------------------
 BZB_NSHA    equ 12              ; byte: shatter frames, 4 for glass, else 0
 BZB_NSTR    equ 14              ; byte: stretch frames, 1 for rubber, else 0
 %if BZ_BAL_STROFF != BZ_BAL_SHAOFF
  %error "bz_hxball translates the shatter and stretch entries as one table"
 %endif
-; --- the replay log's header (SPEC.md 141.11.12.1), in [bz_rlog] ---------------
+; --- the replay log's header (SPEC.md 142.11.12.1), in [bz_rlog] ---------------
 BZR_CRS     equ 4               ; byte: the course K
 BZR_MAT     equ 5               ; byte: the material
 BZR_FLAGS   equ 6               ; byte: bit 0 COMPLETE, bit 1 TRUNCATED, bit 2
-                                ; TILT (runs of three bytes, SPEC.md 141.14.8.3)
-BZR_PHYS    equ 7               ; byte: the PHYSICS identity BZ_PHYSV (141.14.7.2)
+                                ; TILT (runs of three bytes, SPEC.md 142.14.8.3)
+BZR_PHYS    equ 7               ; byte: the PHYSICS identity BZ_PHYSV (142.14.7.2)
 BZR_STEPS   equ 8               ; DWORD: the steps recorded
 BZR_NRUN    equ 12              ; word: the runs recorded
-BZR_ID      equ 14              ; word: the course's identity (141.12.8)
+BZR_ID      equ 14              ; word: the course's identity (142.12.8)
 BZR_RUNS    equ 16              ; the runs: (key byte, count 1 - 255) pairs, or
                                 ; with TILT (key byte, tilt byte, count) triples
 BZR_SIZE    equ 4096            ; the log: at most 2,040 runs (1,360 TILT)
-BZR_K       equ BZ_KIT_RLOG     ; ...and WHERE it is (SPEC.md 141.11.12.1): its header
+BZR_K       equ BZ_KIT_RLOG     ; ...and WHERE it is (SPEC.md 142.11.12.1): its header
                                 ; RESIDENT at bz_rlog, its runs in THE KIT's zero tail
                                 ; at [bz_kseg]:BZR_K + 16 - log offset X at BZR_K + X.
                                 ; The tail's head is the header's copy for a write
 %if BZ_KIT_RLOGB != BZR_SIZE
  %error "THE KIT's zero tail is the replay log's whole size (bbcourse.py's RLOG_SIZE)"
 %endif
-BZR_MTFN    equ 128             ; a shipped demo's decode (SPEC.md 141.14.7.7): its move-to-front
+BZR_MTFN    equ 128             ; a shipped demo's decode (SPEC.md 142.14.7.7): its move-to-front
 BZR_MTF     equ BZR_K + BZR_SIZE - BZR_MTFN ; list, the tail's last 128 bytes - tools/bbdemoz.py's
                                 ; MTF_AT, which refuses a demo whose runs would reach it
 BZR_ZPAD    equ 8               ; ...and a course's demo part's ZEROS ahead of its header (bbdemoz.py's
@@ -207,31 +207,31 @@ BZR_TILT    equ 4               ; (bzcourse.inc's BZ_RL_TILT, the tool's)
  %error "the log's TILT flag is +6 bit 2, and both run widths fill bz_rlog exactly"
 %endif
 BZ_P_DEMO   equ BZ_P_CRS + BZ_CRS_MAX ; shipped demo row i: BZ_P_DEMO + i, course
-                                ; bz_dcrs[i] (141.14.7.4) - after the courses' (no world rows: a world
-                                ; part is in its course's ONE part, SPEC.md 141.30.5, 141.30.12.5)
+                                ; bz_dcrs[i] (142.14.7.4) - after the courses' (no world rows: a world
+                                ; part is in its course's ONE part, SPEC.md 142.30.5, 142.30.12.5)
                                 ; - BZ_CRS_MAX rows of each, the list's first and the rest RESERVED
                                 ; (BZRES.BIN, never fetched), so a course added renumbers nothing
-                                ; (SPEC.md 141.58.36)
-BZ_P_SHELL  equ BZ_P_DEMO + BZ_CRS_MAX ; the SHELL PART, BZSHELL.BIN (SPEC.md 141.19.2)
-BZ_P_PATH   equ BZ_P_SHELL + 1  ; THE PATHWAY, BZPATH.BIN (141.19.5)
+                                ; (SPEC.md 142.58.36)
+BZ_P_SHELL  equ BZ_P_DEMO + BZ_CRS_MAX ; the SHELL PART, BZSHELL.BIN (SPEC.md 142.19.2)
+BZ_P_PATH   equ BZ_P_SHELL + 1  ; THE PATHWAY, BZPATH.BIN (142.19.5)
 BZ_P_TITLE  equ BZ_P_PATH + 1   ; THE TITLE, BZTITLE.BIN, and its demos, BZTDEMO.BIN,
-BZ_P_TDEMO  equ BZ_P_PATH + 2   ; the last two rows (SPEC.md 141.23)
-BZ_P_KIT    equ BZ_P_PATH + 1 + 2 * BZ_TITLE ; THE KIT, BZKIT.BIN (SPEC.md 141.37): HELD
-BZ_P_FAM    equ BZ_P_KIT + 1    ; wave 9 (SPEC.md 141.25.6.2): the family part
+BZ_P_TDEMO  equ BZ_P_PATH + 2   ; the last two rows (SPEC.md 142.23)
+BZ_P_KIT    equ BZ_P_PATH + 1 + 2 * BZ_TITLE ; THE KIT, BZKIT.BIN (SPEC.md 142.37): HELD
+BZ_P_FAM    equ BZ_P_KIT + 1    ; wave 9 (SPEC.md 142.25.6.2): the family part
                                 ; rows, after every other row: a `fetch` family's own (ID order),
-BZ_P_FBUN   equ BZ_P_FAM + BZ_NFFETCH ; then the RESIDENT BUNDLE's (141.25.6.9); bz_ftab maps an ID
-BZ_P_VGA    equ BZ_P_FBUN + 1   ; THE VGA's code part, BZVGA.BIN (SPEC.md 141.46.6)
-BZ_P_LOAD   equ BZ_P_VGA + 1    ; THE LOAD PART, BZLOAD.BIN (SPEC.md 141.60): HELD from the
+BZ_P_FBUN   equ BZ_P_FAM + BZ_NFFETCH ; then the RESIDENT BUNDLE's (142.25.6.9); bz_ftab maps an ID
+BZ_P_VGA    equ BZ_P_FBUN + 1   ; THE VGA's code part, BZVGA.BIN (SPEC.md 142.46.6)
+BZ_P_LOAD   equ BZ_P_VGA + 1    ; THE LOAD PART, BZLOAD.BIN (SPEC.md 142.60): HELD from the
                                 ; open; the last row
 %ifdef BZDEV                    ; ...but in the BZDEV=1 build, whose last is THE TEST PART,
-BZ_P_TEST   equ BZ_P_LOAD + 1   ; BZTEST.BIN (SPEC.md 141.26.6.2): HELD from the open
+BZ_P_TEST   equ BZ_P_LOAD + 1   ; BZTEST.BIN (SPEC.md 142.26.6.2): HELD from the open
 BZ_NTEST    equ 1
 %else
 BZ_NTEST    equ 0
 %endif
 BZ_LIVES    equ 5               ; a new game's lives (8b.5); a LIFE pickup raises
-                                ; them to BZ_LVMAX (bzcourse.inc, SPEC.md 141.55)
-; --- BONANZA.DAT (SPEC.md 141.14.3.3, 141.22.5.1, 141.60.6): SYSTEM\APPDATA, in [bz_dat] -
+                                ; them to BZ_LVMAX (bzcourse.inc, SPEC.md 142.55)
+; --- BONANZA.DAT (SPEC.md 142.14.3.3, 142.22.5.1, 142.60.6): SYSTEM\APPDATA, in [bz_dat] -
 ; `BZS6`: 668 bytes (BZS5's layout at 32 courses and 32 pads), keyed by what stays put - a
 ; best by its course's SAVE KEY, progress by PAD
 BZD_ENT     equ 8               ; BZ_CRS_MAX best entries IN NO ORDER: +0 the course's
@@ -249,8 +249,8 @@ BZD_SRTAK   equ 16              ; 4 BZ_PAD_MAX bytes a slot (150 at 32 pads).
 BZD_SVER    equ 20
 BZD_SEXIT   equ 22
 BZD_SBEST   equ BZD_SEXIT + 2 * BZ_PAD_MAX
-; SPEC.md 141.55: THE LIVES GIVEN after the three slots, BZD_LIFEB bytes a slot -
-; a bit a `once` LIFE taken in that slot's game (bz_nlife; 141.55.7: a pad's
+; SPEC.md 142.55: THE LIVES GIVEN after the three slots, BZD_LIFEB bytes a slot -
+; a bit a `once` LIFE taken in that slot's game (bz_nlife; 142.55.7: a pad's
 ; BZ_PAD_LIFE base + the heart's +18).  A shorter file (BZD_FILE0 up: the layout
 ; before it, and its bit-a-pad form) reads with the table zero
 BZD_FILE0   equ BZD_SLOT + BZD_NSLOT * BZD_SLOTB
@@ -258,18 +258,18 @@ BZD_LIFE    equ BZD_FILE0
 BZD_LIFEB   equ BZ_LF_ONCE / 8
 BZD_FILE    equ BZD_LIFE + BZD_LIFEB * BZD_NSLOT
 %if BZD_LIFEB != 6
- %error "THE LIVES GIVEN's three movsw/stosw are 6 bytes a slot (SPEC.md 141.55.7)"
+ %error "THE LIVES GIVEN's three movsw/stosw are 6 bytes a slot (SPEC.md 142.55.7)"
 %endif
 ; NEVER a WHOLE number of sectors: od_write takes its in-place arm (no FAT,
 ; no entry: the sectors the file already owns) only for a count that is not
 ; a multiple of 512 (os88data.inc, 18.4.7.2), and the slot is written at a
-; course's ENTRY inside the bracket (141.19.6) - at 512 or 1,024 bytes every
-; save would be a full replace.  BZS6 is two sectors' worth (141.60.6).
+; course's ENTRY inside the bracket (142.19.6) - at 512 or 1,024 bytes every
+; save would be a full replace.  BZS6 is two sectors' worth (142.60.6).
 %if BZD_FILE % 512 == 0 || BZD_FILE > 1024 || BZD_SBEST + 2 * BZ_PAD_MAX != BZD_SLOTB || BZD_SVER - BZD_SOPEN != 16 || BZ_PAD_MAX > 32
- %error "BZS6 is never a whole number of sectors, a word a pad in both tables (SPEC.md 141.60.6)"
+ %error "BZS6 is never a whole number of sectors, a word a pad in both tables (SPEC.md 142.60.6)"
 %endif
 ; (the pads a slot's +2 may name are [bz_pcount], the map's count - DATA since
-; SPEC.md 141.58.36, so a game composed with another map needs no assembler)
+; SPEC.md 142.58.36, so a game composed with another map needs no assembler)
 
 bz_entry:
     push es                     ; op_load spends ES, which arrives KERNEL_SEG
@@ -277,48 +277,48 @@ bz_entry:
     pop es                      ; row is lazy, so this copies the name and
     jc .out                     ; claims nothing
 %ifdef BZDEV
-    push es                     ; THE TEST PART (SPEC.md 141.26.6.2), HELD for
+    push es                     ; THE TEST PART (SPEC.md 142.26.6.2), HELD for
     call bz_tget                ; the instance: under the kit, before anything
     pop es                      ; else claims (refused, op_fetch said why - or
     jc .out                     ; its stamp is another build's: not opened)
 %endif
-    push es                     ; THE LOAD PART (SPEC.md 141.60), HELD for the
+    push es                     ; THE LOAD PART (SPEC.md 142.60), HELD for the
     call bz_lget                ; instance: under the kit, before the bundle's
     pop es                      ; balls are generated by it (refused, op_fetch
     jc .out                     ; said why - or its stamp is another build's: not opened)
-    push es                     ; THE KIT (SPEC.md 141.37.5), HELD for the instance:
+    push es                     ; THE KIT (SPEC.md 142.37.5), HELD for the instance:
     call bz_kget0               ; under the bundle, so the arena above it grows in
     pop es                      ; place (quiet: a launch tries again and says why)
-    push es                     ; story 9.8 (SPEC.md 141.25.6.9): the RESIDENT
+    push es                     ; story 9.8 (SPEC.md 142.25.6.9): the RESIDENT
     call bz_bget                ; BUNDLE, one read, the arena's floor before anything
     pop es                      ; else enters it - and THE BALLS in it generated, ONCE
-                                ; (141.25.5.2; refused, op_fetch said why: the first
+                                ; (142.25.5.2; refused, op_fetch said why: the first
                                 ; launch tries again)
     call bz_argget              ; a double-clicked document's name, copied out
-                                ; while ES is still the kernel's (141.14.7.5)
+                                ; while ES is still the kernel's (142.14.7.5)
     mov si, bz_tpl
     call OSAPI_WM_CREATE        ; ...and AL = the class slots this kernel
     jc .out                     ; dispatches (SPEC.md 11.104): no timer slot
     cmp al, WC_ONTIMER + 1      ; is kern_small, the 128KB machine, which
-    sbb al, al                  ; refuses the bracket (SPEC.md 141.1)
+    sbb al, al                  ; refuses the bracket (SPEC.md 142.1)
     neg al
     mov [bz_small], al
-    jz .big                     ; kern_small plays nothing (SPEC.md 141.1): the
+    jz .big                     ; kern_small plays nothing (SPEC.md 142.1): the
     mov al, BZ_P_KIT            ; kit is given back (op_drop preserves every
     call op_drop                ; register; ES is still the kernel's)
-    mov word [bz_kseg], 0       ; (no kit: no log, 141.11.12.1)
+    mov word [bz_kseg], 0       ; (no kit: no log, 142.11.12.1)
 .big:
     mov [bz_win], bx
     call OSAPI_FILE_HERE        ; where BONANZA.O88 was launched from (SPEC.md
-    mov [bz_homedir], dx        ; 141.14.7.6): BONANZA.DAT's volume, whatever
+    mov [bz_homedir], dx        ; 142.14.7.6): BONANZA.DAT's volume, whatever
     mov [bz_homevol], bl        ; a dialog does to the instance later
-    call bz_dload               ; the best times (141.14.3.3); kern_small: none
+    call bz_dload               ; the best times (142.14.3.3); kern_small: none
 %ifdef BZDEV
     mov byte [bz_crsel], BZ_CRS_DEFAULT ; the course F plays: pad 0's (a row pokes another)
 %endif
     OS88_REGION_MOVABLE
     OS88_ALTENTER_ARM
-    mov ax, [bz_win]            ; THE WINDOW (SPEC.md 141.26): the Play Game
+    mov ax, [bz_win]            ; THE WINDOW (SPEC.md 142.26): the Play Game
     mov bx, bz_btrec            ; button's gesture (the library takes the press
     mov dx, bz_click            ; first and chains our own click work) ...
     call os88ui_btninit
@@ -388,10 +388,10 @@ bz_onkey:
 .key:
     mov byte [bz_earm], 0       ; (an armed Erase holds to the next pick or key)
 %ifdef BZDEV
-    cmp byte [bz_dev], 0        ; THE WINDOW'S KEYS (SPEC.md 141.26.1): Enter,
+    cmp byte [bz_dev], 0        ; THE WINDOW'S KEYS (SPEC.md 142.26.1): Enter,
     jne .dev                    ; Alt+Enter and F are Play Game, F5 and F6 the
 %endif                          ; replays; everything else is the harness's
-    cmp ax, KEY_ALTENTER        ; (bz_dev, a BZDEV build's: 141.26.6.1)
+    cmp ax, KEY_ALTENTER        ; (bz_dev, a BZDEV build's: 142.26.6.1)
     je .pg
     cmp al, 13
     je .pg
@@ -418,7 +418,7 @@ bz_onkey:
 .dev:
     mov cl, [bz_page]           ; a key on the RESULTS page is acted on as on
     mov byte [bz_page], 0       ; MAIN and returns the face to it (SPEC.md
-    mov [bz_pgo], cl            ; 141.14.3.2): repainted whole at .done
+    mov [bz_pgo], cl            ; 142.14.3.2): repainted whole at .done
 %if BZ_PATH_NPAD
     cmp ax, KEY_ALTENTER
     je .game
@@ -440,7 +440,7 @@ bz_onkey:
     cmp al, 'r'
     je .replay
     mov si, bz_devk             ; D, L, V, W, T, S: one press however long it
-.tk:                            ; is held (SPEC.md 141.11.11.2)
+.tk:                            ; is held (SPEC.md 142.11.11.2)
     mov bx, [si + 1]            ; (a key, its handler: bz_devk)
     cmp al, [si]
     je .held
@@ -455,7 +455,7 @@ bz_onkey:
     jmp short .done
 .replay:
     call bz_rhave               ; R: offered only when there is a log
-    jne .done                   ; (SPEC.md 141.11.12.2): its course, and
+    jne .done                   ; (SPEC.md 142.11.12.2): its course, and
     mov ah, [bz_rlog + BZR_CRS] ; bz_launch takes its ball
     mov al, 2
     jmp short .go
@@ -463,19 +463,19 @@ bz_onkey:
     mov ax, 1 | (BZ_CRS_BENCH << 8) ; B: the benchmark of the course in AH -
     jmp short .go               ; BENCH, which BZDEV=1 alone carries, as
                                 ; course 0; a row pokes [bz_crs] at
-                                ; bz_launch for another (SPEC.md 141.10.11.1)
+                                ; bz_launch for another (SPEC.md 142.10.11.1)
 %if BZ_PATH_NPAD
-.game:                          ; Enter, Alt+Enter: THE GAME (wave 8b, 141.19.5)
+.game:                          ; Enter, Alt+Enter: THE GAME (wave 8b, 142.19.5)
 %if BZ_TITLE
-    call bz_playgame            ; (SPEC.md 141.23.4: the TITLE, P its game;
-%else                           ; 141.26.4: or where the window was asked for)
+    call bz_playgame            ; (SPEC.md 142.23.4: the TITLE, P its game;
+%else                           ; 142.26.4: or where the window was asked for)
     call bz_game8
 %endif
     jmp short .done
 %endif
 .play:
     mov al, 0                   ; F: a free play of the selected course, its
-    mov ah, [bz_crsel]          ; own ball (SPEC.md 141.11.11.3)
+    mov ah, [bz_crsel]          ; own ball (SPEC.md 142.11.11.3)
 .go:
     call bz_go
 .done:
@@ -494,7 +494,7 @@ bz_go:
     call bz_launch
     jmp bz_dsave
 
-; bz_dkey - the held-key guard (SPEC.md 141.11.11.2), AH = a typed key's make
+; bz_dkey - the held-key guard (SPEC.md 142.11.11.2), AH = a typed key's make
 ; code.  The key's typematic repeats arrive as typed keys too, and an interval
 ; test cannot see the typematic DELAY, so the fact asked is whether the key
 ; came UP: while [bz_dkk] is this key's code it has not, and the key is
@@ -537,8 +537,8 @@ bz_ontimer:
     jmp bz_rret
 
 ; ZF = 1 when [bz_rlog] holds a log (the recorder's signature, SPEC.md
-; 141.11.12.1).  The log is the package's own bss, written by the package:
-; trusted, not checked (141.11.12.2).  Preserves all but the flags.
+; 142.11.12.1).  The log is the package's own bss, written by the package:
+; trusted, not checked (142.11.12.2).  Preserves all but the flags.
 bz_rhave:
     cmp word [bz_rlog], 'BZ'
     jne .out
@@ -557,7 +557,7 @@ bz_repaint:
 
 ; -----------------------------------------------------------------------------
 ; bz_adapter - what this window's display is: AL = 1 CGA, 2 Hercules, 3 VGA
-; (SPEC.md 141.46.2), 0 none of them (or no FSX mode for it).  Preserves all
+; (SPEC.md 142.46.2), 0 none of them (or no FSX mode for it).  Preserves all
 ; but AX and the flags.
 ; -----------------------------------------------------------------------------
 bz_adapter:
@@ -594,7 +594,7 @@ bz_adapter:
     ret
 
 ; bz_setcard - AL = bz_adapter's 1 - 3: [bz_card] it, [bz_herc] 1 on the
-; Hercules alone, [bz_vga] 1 on the VGA alone (SPEC.md 141.46.2: a VGA play
+; Hercules alone, [bz_vga] 1 on the VGA alone (SPEC.md 142.46.2: a VGA play
 ; asks "Hercules?" and hears the CGA's no).  Clobbers AX.
 bz_setcard:
     mov [bz_cardk], al
@@ -608,23 +608,23 @@ bz_setcard:
 
 ; -----------------------------------------------------------------------------
 ; bz_launch - the desktop side of a play, a benchmark or a replay: every
-; refusal is here, where a toast can still be drawn (SPEC.md 141.1, 141.7).
+; refusal is here, where a toast can still be drawn (SPEC.md 142.1, 142.7).
 ; In: [bz_mode] (0 play, 1 benchmark, 2 replay, 3 the demo benchmark: a
-; replay, measured, SPEC.md 141.14.7.3) and [bz_crs].  The MATERIAL is
-; chosen here (SPEC.md 141.11.5.4): a play or a benchmark rolls the course's
+; replay, measured, SPEC.md 142.14.7.3) and [bz_crs].  The MATERIAL is
+; chosen here (SPEC.md 142.11.5.4): a play or a benchmark rolls the course's
 ; own (BENCH's for B, the BZDEV build's; the course a harness poked at this entry otherwise), a
 ; replay the log's.  Course K's part
 ; (row BZ_P_CRS + K) is fetched - the same row on both cards - and expanded
-; in place at once (bz_cexp, SPEC.md 141.15.4.5); the balls are HELD since the
-; open (bz_bget, 141.25.5.2); on the Hercules the course is translated in
-; place, and the balls once (bz_hgen, bz_hxlat, SPEC.md 141.11.3); the
+; in place at once (bz_cexp, SPEC.md 142.15.4.5); the balls are HELD since the
+; open (bz_bget, 142.25.5.2); on the Hercules the course is translated in
+; place, and the balls once (bz_hgen, bz_hxlat, SPEC.md 142.11.3); the
 ; bracket runs, and the course's parts are dropped on every way out.  Every fetch here - the course's, the balls', the
 ; sound's song and the title's after the bracket - is made at HOME (bz_home,
-; SPEC.md 141.14.7.6), and the instance goes back where the user was after.
+; SPEC.md 142.14.7.6), and the instance goes back where the user was after.
 ; -----------------------------------------------------------------------------
 bz_launch:
     call bz_unsuscrs            ; (a suspended COURSE given up first: this
-                                ; launch's parts take its place, 141.26.3; a
+                                ; launch's parts take its place, 142.26.3; a
                                 ; suspended pathway is only memory, and stays)
     mov byte [bz_towin], 0
     mov byte [bz_newb], 0       ; (only this launch's play may set a best)
@@ -639,7 +639,7 @@ bz_launch:
 .mat:
     mov [bz_mat], al
     call bz_shdrop              ; the shell part never shares memory with a
-                                ; course (SPEC.md 141.19.2)
+                                ; course (SPEC.md 142.19.2)
     call bz_home                ; every part is read out of BONANZA.O88 at home
     jc .ret                     ; (its refusal toasted: no fetch at all)
     call .home
@@ -650,7 +650,7 @@ bz_launch:
     call bz_cload               ; the course, its balls and its song (CF: a
     jc .drop                    ; refusal, its toast said why).  A replay of a
                                 ; log of another build or physics PLAYS
-                                ; (SPEC.md 141.14.7.8: L said so; no refusal)
+                                ; (SPEC.md 142.14.7.8: L said so; no refusal)
     mov byte [bz_err], 0
     mov bx, [bz_win]
     mov ax, bz_fullscreen
@@ -663,23 +663,23 @@ bz_launch:
     mov si, bz_t_nofs
     call bz_toast
 .drop:
-    call bz_vdrop               ; the VGA's part and ball copies (141.46.6)
+    call bz_vdrop               ; the VGA's part and ball copies (142.46.6)
     call bz_cdrop               ; every part this launch fetched given back
     call bzs_gdrop              ; the song back, and the title (a finish's
-    cmp byte [bz_shpend], 0     ; fanfare first, SPEC.md 141.20.6).  The
+    cmp byte [bz_shpend], 0     ; fanfare first, SPEC.md 142.20.6).  The
     je .nopend                  ; restore's paint was put off while the course
     mov byte [bz_shpend], 0     ; was held (bz_shcall): made now, the course
     mov byte [bz_pgo], 0        ; gone and the shell part fetched again
-    call bz_repaint             ; (SPEC.md 141.19.2)
+    call bz_repaint             ; (SPEC.md 142.19.2)
 .nopend:
     ret
 
 ; -----------------------------------------------------------------------------
 ; bz_cload - course [bz_crs]'s part fetched for the ball [bz_mat] (SPEC.md
-; 141.14.4.4): its row - BZ_P_CRS + K, or BZ_P_PATH for the pathway (wave 8b,
-; 141.19.5) - expanded in place once (bz_cexp, 141.15.4.5), the three balls
-; HELD (bz_bget: nothing to do after the open, 141.25.5.2), its song (bzs_gfetch), its header copied (bz_crshdr) and, on the
-; Hercules, translated (bz_hgen, bz_hxlat, 141.11.3).  CF = 1 a fetch was
+; 142.14.4.4): its row - BZ_P_CRS + K, or BZ_P_PATH for the pathway (wave 8b,
+; 142.19.5) - expanded in place once (bz_cexp, 142.15.4.5), the three balls
+; HELD (bz_bget: nothing to do after the open, 142.25.5.2), its song (bzs_gfetch), its header copied (bz_crshdr) and, on the
+; Hercules, translated (bz_hgen, bz_hxlat, 142.11.3).  CF = 1 a fetch was
 ; refused (op_fetch said why - or, inside the game's bracket, OP_SAYGATE
 ; held it quiet): what was fetched is bz_cdrop's to give back.  At home.
 ; Preserves nothing.
@@ -688,35 +688,35 @@ bz_cload:
     mov al, [bz_crs]            ; course K's row: BZ_P_CRS + K (bzcourse.inc)
     add al, BZ_P_CRS
 %if BZ_PATH_NPAD
-    cmp byte [bz_crs], BZ_CRS_PATH ; ...the pathway's its own (141.19.5)
+    cmp byte [bz_crs], BZ_CRS_PATH ; ...the pathway's its own (142.19.5)
     jne .row
     mov al, BZ_P_PATH
 .row:
 %endif
 %if BZ_TITLE
-    cmp byte [bz_crs], BZ_CRS_TITLE ; ...and the title's (141.23)
+    cmp byte [bz_crs], BZ_CRS_TITLE ; ...and the title's (142.23)
     jne .rowt
     mov al, BZ_P_TITLE
 .rowt:
 %endif
     mov [bz_pc], al
-    cmp byte [bz_crs], BZ_CRS_MAX ; a PLAY course names the KIT's pieces (141.37.5):
+    cmp byte [bz_crs], BZ_CRS_MAX ; a PLAY course names the KIT's pieces (142.37.5):
     jae .nokit                  ; the kit first, if the open's fetch was refused
     call bz_kget                ; (op_fetch said why: no course without it)
     jc .out
     mov ax, [bz_kseg]           ; ...and the kit's blocks and masks are the
-    mov [op_dict + 2], ax       ; course's LZ DICTIONARY (SPEC.md 141.37.16,
+    mov [op_dict + 2], ax       ; course's LZ DICTIONARY (SPEC.md 142.37.16,
     mov word [op_dict], BZ_KIT_DOFF ; 20.12.7.7): op_fetch copies them in
     mov word [op_dpara], BZ_KIT_DPARA ; front of the decode, for this fetch
     mov bl, [bz_crs]            ; ...its room KEPT under the course (no move)
     xor bh, bh                  ; when the largest free run still holds the
     shl bx, 1                   ; course's arena reserve, the next claim the
-    mov ax, [bz_carena + bx]    ; load makes (141.37.16)
+    mov ax, [bz_carena + bx]    ; load makes (142.37.16)
     mov [op_dneed], ax
     mov al, [bz_pc]             ; (bz_kget spends AL)
 .nokit:
 %if BZ_PATH_NPAD
-    mov byte [bz_phre], 0       ; the pathway HELD (141.22.7): its part is here,
+    mov byte [bz_phre], 0       ; the pathway HELD (142.22.7): its part is here,
     cmp al, BZ_P_PATH           ; expanded and translated already - no fetch,
     jne .nh                     ; no expand, no translation of the part
     mov al, [bz_phold]
@@ -729,8 +729,8 @@ bz_cload:
     mov al, [bz_pc]             ; (each fetch's segment stored before the next
     call op_seg                 ; fetch, so tests/pins.txt keys each claim by
     mov [bz_cbase], ax          ; its own word: bz_cbase, the claim's BASE, which
-    xchg ax, dx                 ; bz_partsmv follows - 141.25.4.4)
-    mov ax, [op_dpara]          ; THE DICTIONARY'S ROOM KEPT (141.37.16): the
+    xchg ax, dx                 ; bz_partsmv follows - 142.25.4.4)
+    mov ax, [op_dpara]          ; THE DICTIONARY'S ROOM KEPT (142.37.16): the
 %if BZ_NCRS2 + BZ_NSHC          ; course D paragraphs up its claim, a SEG_SUB
     mov [bz_cdk], ax            ; of it (a selector on kern_mega; bz_cload2's
 %endif                          ; segments are past it too)
@@ -745,10 +745,10 @@ bz_cload:
     xchg ax, dx                 ; AX = the course's segment
     mov [bz_cseg], ax
 %if BZ_NCRS2 + BZ_NSHC
-    mov [bz_mseg], ax           ; (the PICTURE part, the one part's base: SPEC.md 141.30.5)
+    mov [bz_mseg], ax           ; (the PICTURE part, the one part's base: SPEC.md 142.30.5)
 %endif
 %if BZ_NSHC
-    mov [bz_shseg], ax          ; (a SHEETED course's ONE part: sheet 0, its base - SPEC.md 141.30.12.5)
+    mov [bz_shseg], ax          ; (a SHEETED course's ONE part: sheet 0, its base - SPEC.md 142.30.12.5)
 %endif
 %if BZ_PATH_NPAD
     cmp byte [bz_phre], 0
@@ -764,28 +764,28 @@ bz_cload:
 %endif
     call bz_cexp                ; the STORED form expanded in place, ONCE: this
                                 ; fetch decoded, every exit below dropping the
-                                ; part (SPEC.md 141.15.4.5)
+                                ; part (SPEC.md 142.15.4.5)
 %if BZ_PATH_NPAD
 .exd:
 %endif
 %if BZ_NCRS2 + BZ_NSHC
     call bz_cload2              ; a course's WORLD part, a segment of its one
-    jc .drop                    ; part (141.30.5), before anything reads the world
+    jc .drop                    ; part (142.30.5), before anything reads the world
 %endif
-    call bz_bget                ; THE BALLS (SPEC.md 141.25.5.2): HELD, all three,
+    call bz_bget                ; THE BALLS (SPEC.md 142.25.5.2): HELD, all three,
     jc .drop                    ; since the open - fetched and generated here only
                                 ; if the open's fetch was refused (or a CGA launch
                                 ; found them Hercules-translated)
-    mov bl, [bz_crs]            ; THE ARENA (SPEC.md 141.25.4.2): ONE regrow
+    mov bl, [bz_crs]            ; THE ARENA (SPEC.md 142.25.4.2): ONE regrow
     xor bh, bh                  ; for the whole batch - sound part, song,
     shl bx, 1                   ; fanfare, families - by the course's own figure (the
     mov ax, [bz_carena + bx]    ; tool's BZ_CRS_ARENA: their RAM forms and one
     call op_areserve            ; fetch's room).  Refused, each fetch grows it
     push es                     ; the title off, the course's song fetched
-    call bzs_gfetch             ; (none had: a SILENT play, SPEC.md 141.20.6)
+    call bzs_gfetch             ; (none had: a SILENT play, SPEC.md 142.20.6)
     pop es
     call bz_crshdr              ; the course's header, copied into our data
-    call bz_ffetch              ; wave 9 (SPEC.md 141.25.6.2): its FAMILIES' parts
+    call bz_ffetch              ; wave 9 (SPEC.md 142.25.6.2): its FAMILIES' parts
     jc .drop                    ; (OP_ARENA code rows, the batch's last fetches)
     call bz_arload              ; THE BATCH'S END (every arena fetch above it -
                                 ; the families' too): each word read again
@@ -794,7 +794,7 @@ bz_cload:
                                 ; fetch can have MOVED the arena under an
                                 ; earlier one's (CF: no fetch, so it is 0)
     cmp byte [bz_herc], 0       ; the Hercules's parts are the CGA's through
-    je .nherc                   ; BZ_HTAB, made here (SPEC.md 141.11.3)
+    je .nherc                   ; BZ_HTAB, made here (SPEC.md 142.11.3)
     push es                     ; (ES as the bracket call found it before:
     call bz_hgen                ; bz_hxlat leaves the ball's there)
     call bz_hxlat
@@ -804,7 +804,7 @@ bz_cload:
     pop es
 .nherc:
     cmp byte [bz_vga], 0        ; the VGA's: converted ONCE, here, into planar
-    je .ok                      ; pairs (SPEC.md 141.46.5) by BZVGA.BIN
+    je .ok                      ; pairs (SPEC.md 142.46.5) by BZVGA.BIN
     push es
     call bz_vprep
 %if BZ_NSHC
@@ -816,7 +816,7 @@ bz_cload:
     jc .drop
 .ok:
     call bz_cdecl               ; THE COURSE MOVABLE, its words followed (SPEC.md
-    clc                         ; 141.25.4.4)
+    clc                         ; 142.25.4.4)
 .out:
     ret
 .drop:
@@ -826,7 +826,7 @@ bz_cload:
 %if BZ_NCRS2 + BZ_NSHC
 ; -----------------------------------------------------------------------------
 ; bz_cload2 - a course's WORLD part and a SHEETED course's other sheets (SPEC.md
-; 141.30.5, 141.30.12.5): SEGMENTS of the ONE part bz_cload fetched - a
+; 142.30.5, 142.30.12.5): SEGMENTS of the ONE part bz_cload fetched - a
 ; two-part course's picture part and world part, a sheeted course's sheets and
 ; world part, each from a paragraph of the one claim.  A two-part course is
 ; the one-sheet case: no sheet past 0, then the world part.  Sheets 1 .. k - 1
@@ -834,7 +834,7 @@ bz_cload:
 ; world part at BZ_CRS_WPARA's (0: one BZC2 part, nothing to do): each taken
 ; with OSAPI_SEG's SEG_SUB of the part's base, [bz_mseg] (kern_mega: a
 ; selector tied to the claim, going with it; every real-mode kernel: the sum),
-; stored in bz_cseg and expanded in place ONCE (bz_cexp, 141.15.4.5) - the
+; stored in bz_cseg and expanded in place ONCE (bz_cexp, 142.15.4.5) - the
 ; world part's last, so bz_dfind's bounds are the world part's.  No fetch, no
 ; disk.  The pathway and the title are one part.  CF = 1 a selector was
 ; refused: bz_cdrop gives back the one claim.  At home.  Preserves nothing.
@@ -883,7 +883,7 @@ bz_cload2:
     jz .one
 .sub:                           ; AX paragraphs into the one part: a segment
     add ax, [bz_cdk]            ; (past the dictionary's room when it was kept:
-    push ax                     ; 141.37.16 - asked of the CLAIM, never of a
+    push ax                     ; 142.37.16 - asked of the CLAIM, never of a
     mov al, [bz_pc]             ; selector made of it)
     call op_seg
     xchg ax, dx
@@ -900,35 +900,35 @@ bz_cload2:
 %endif
 
 ; -----------------------------------------------------------------------------
-; bz_arload - THE ARENA BATCH'S END (SPEC.md 141.25.4.2, 20.12.16): the arena
+; bz_arload - THE ARENA BATCH'S END (SPEC.md 142.25.4.2, 20.12.16): the arena
 ; fitted to its parts (the last fetch's room given back, op_areserve 0) and
 ; every word BONANZA keeps of an arena part read again from op_seg - a fetch
 ; that grew the arena may have MOVED it, which shifts the standard's words and
 ; not ours.  A part not here answers 0, so each word says so too.  bz_cload's,
-; after its whole batch (the window has no title song since 141.26.5).  A drop never
+; after its whole batch (the window has no title song since 142.26.5).  A drop never
 ; moves the arena, so none follows one.  Preserves nothing.
 ; -----------------------------------------------------------------------------
 bz_arload:
     xor ax, ax
     call op_areserve
-    call bz_bsload              ; the balls (141.25.5.2), and the sprite's
+    call bz_bsload              ; the balls (142.25.5.2), and the sprite's
     mov bl, [bz_mat]
     xor bh, bh
     shl bx, 1
     mov ax, [bz_bsegs + bx]
     mov [bz_bseg], ax
     ret                         ; (the song is the course part's, which is no
-                                ; arena row: it does not move - SPEC.md 141.50.3)
+                                ; arena row: it does not move - SPEC.md 142.50.3)
 
 %if BZ_PATH_NPAD
-; the pathway's part, HELD (141.22.7): bz_phrel's test is the heap's largest
+; the pathway's part, HELD (142.22.7): bz_phrel's test is the heap's largest
 ; claim against the largest course's, bzcourse.inc's BZ_CRS_MAXCLAIM (the
-; tool's, 141.22.3): a pad's course's part, balls, song and sound part, each
+; tool's, 142.22.3): a pad's course's part, balls, song and sound part, each
 ; its RAM form plus op_lazyp's cluster slack (a compressed row claims R and
 ; the read of its packed bytes in whole clusters)
 %if BZ_TITLE == 0
 ; -----------------------------------------------------------------------------
-; bz_game8 - THE GAME (wave 8b, SPEC.md 141.19.5): Enter on the face - a build
+; bz_game8 - THE GAME (wave 8b, SPEC.md 142.19.5): Enter on the face - a build
 ; with no TITLE's only (the title's P plays it, bz_tround).  Its refusals are
 ; bz_launch's (kern_small, the adapter); a game with no lives left is a NEW
 ; one (5 lives, pad 0 open, nothing done), else it goes on where it was.  The pathway is fetched here at home, on the desktop, and the bracket
@@ -940,7 +940,7 @@ bz_game8:
     call bz_fsok
     jc .ret
     call bz_gslot
-    call bz_shdrop              ; (never beside a course, 141.19.2)
+    call bz_shdrop              ; (never beside a course, 142.19.2)
     call bz_home
     jc .ret
     call bz_gpath               ; the pathway's part, its ball and song
@@ -959,8 +959,8 @@ bz_game8:
 .ran:
     mov byte [bz_pgo], 0
 .drop:
-    call bz_vdrop               ; (the VGA's part, 141.46.6)
-    call bz_phfree              ; (the held pathway goes with the game, 141.22.7)
+    call bz_vdrop               ; (the VGA's part, 142.46.6)
+    call bz_phfree              ; (the held pathway goes with the game, 142.22.7)
     call bz_cdrop
     call bzs_gdrop              ; (the title back)
     call bz_back
@@ -977,11 +977,11 @@ bz_game8:
     ret
 %endif
 
-; bz_gslot - THE SLOT's game (save v3, 141.22.5) into memory: its game when
+; bz_gslot - THE SLOT's game (save v3, 142.22.5) into memory: its game when
 ; it has lives, else a NEW one in it; the pad, the pads open and done, the
 ; routes; its MODE; no event pending (bz_pwev).  Preserves all but AX and SI.
 bz_gslot:
-    call bz_dslot               ; THE SLOT (save v3, 141.22.5): its game when
+    call bz_dslot               ; THE SLOT (save v3, 142.22.5): its game when
     mov al, [si]                ; it has lives ...
     or al, al
     jnz .on
@@ -990,13 +990,13 @@ bz_gslot:
 .on:
     mov [bz_lives], al
     call bz_gload               ; the pad, the pads open and done, the routes
-    mov al, [si + 1]            ; the MODE (8c, 141.19.8.3): EXPLORE rests
+    mov al, [si + 1]            ; the MODE (8c, 142.19.8.3): EXPLORE rests
     and al, 1                   ; on any pad (bz_proute)
     mov [bz_xmode], al
     mov byte [bz_pwev], 0
     ret
 
-; bz_gstore - the game's state into the slot played (141.22.5): AL lives
+; bz_gstore - the game's state into the slot played (142.22.5): AL lives
 ; (bz_gstorl: AL given), the pad, the open and done pads and the routes
 ; (bz_nopen ... bz_nrtk, 16 bytes, the slot's order), the pathway's version.
 ; Preserves all but AX and SI.
@@ -1017,7 +1017,7 @@ bz_gstorl:
     mov si, bz_nopen
     mov cx, (BZD_SVER - BZD_SOPEN) / 2
     rep movsw
-    call bz_dlife               ; ...and the lives given (141.55)
+    call bz_dlife               ; ...and the lives given (142.55)
     mov si, bz_nlife
     movsw
     movsw
@@ -1028,7 +1028,7 @@ bz_gstorl:
     ret
 
 ; bz_dlife - DI = the slot played's 6 bytes in THE LIVES GIVEN (BZD_LIFE, SPEC.md
-; 141.55).  Preserves all else.
+; 142.55).  Preserves all else.
 bz_dlife:
     push ax
     mov al, [bz_slot]
@@ -1055,7 +1055,7 @@ bz_gload:
     mov di, bz_nopen
     mov cx, (BZD_SVER - BZD_SOPEN) / 2
     rep movsw
-    call bz_dlife               ; ...and the lives given (141.55)
+    call bz_dlife               ; ...and the lives given (142.55)
     mov si, di
     mov di, bz_nlife
     movsw
@@ -1084,7 +1084,7 @@ bz_gnew:
     mov cx, (BZD_SVER - BZD_SOPEN) / 2
     rep stosw
     mov byte [si + BZD_SOPEN], 1
-    call bz_dlife               ; (no life given: 141.55)
+    call bz_dlife               ; (no life given: 142.55)
     stosw
     stosw
     stosw
@@ -1132,8 +1132,8 @@ bz_dwtst:
     ret
 
 ; =============================================================================
-; THE PATHWAY (wave 8R, SPEC.md 141.22.4): its tables (the part's, at BZC2
-; +42, 141.22.3, read through bz_ptho / bz_ptro / bz_ptko), the signs' poses,
+; THE PATHWAY (wave 8R, SPEC.md 142.22.4): its tables (the part's, at BZC2
+; +42, 142.22.3, read through bz_ptho / bz_ptro / bz_ptko), the signs' poses,
 ; the FOLLOWER (bz_mode 4, bz_follow) and the rounds (bz_grounds).
 ; =============================================================================
 BZ_PW_REST  equ 0               ; bz_pwst: RESTING on bz_ppad
@@ -1146,9 +1146,9 @@ BZ_PE_OVER  equ 3               ; ...the last one
 BZ_PW_GSTEP equ 6               ; steps a gate pose: 1 - 5, the roll after 30 (0.55 s)
 BZ_PW_OSTEP equ 96              ; the GAME OVER effect's steps (82 sub-ticks) before its card
 
-; bz_medal - pad AL's DONE pose, BL the course it plays (8c.3, 141.19.8.3; a
-; pad's sign, 141.22.2): DL = 3 GOLD (the slot's best for the PAD at or under
-; the course's G, 141.22.5.1), 2 SILVER (at or under S), 1 else.  Preserves
+; bz_medal - pad AL's DONE pose, BL the course it plays (8c.3, 142.19.8.3; a
+; pad's sign, 142.22.2): DL = 3 GOLD (the slot's best for the PAD at or under
+; the course's G, 142.22.5.1), 2 SILVER (at or under S), 1 else.  Preserves
 ; all but DX.
 bz_medal:
     push ax
@@ -1179,7 +1179,7 @@ bz_medal:
     pop ax
     ret
 
-; bz_gpath - the PATHWAY entered (141.22.4.4 item 1): fetched unless HELD
+; bz_gpath - the PATHWAY entered (142.22.4.4 item 1): fetched unless HELD
 ; (bz_phfetch), the follower's mode, its tables read and every sign posed
 ; from the slot (bz_ppose).  CF = 1 refused.  Preserves nothing.
 bz_gpath:
@@ -1277,10 +1277,10 @@ bz_ppadr:
 ; bz_ppad1 - pad AL's poses from the slot (ES = the pathway) -> SI its record,
 ; DL its sign's: 0 OPEN, 1 + the medal once DONE (bz_medal); a HIDDEN pad's
 ; 0 (the bare picture) until a secret route at it is TAKEN (bz_psecr), then
-; 1 + that, and + 4 more once TWO are (its WAY ON drawn too, 141.22.12); the
+; 1 + that, and + 4 more once TWO are (its WAY ON drawn too, 142.22.12); the
 ; VISIBLE END of a secret route's + 4 once it is taken (the route drawn in its
 ; lane) - and DH its icon's rest pose: 0, or 1 on a hidden pad shown (its
-; icon's poses one more, 141.22.3).  Preserves all else.
+; icon's poses one more, 142.22.3).  Preserves all else.
 bz_ppad1:
     push ax
     push bx
@@ -1442,7 +1442,7 @@ bz_pnset:
 ; -----------------------------------------------------------------------------
 ; bz_pwinit - the PATHWAY's play begins (bz_play, bz_mode 4, after bz_pinit):
 ; the marble on bz_ppad's cell (bz_placeat: its centre on its floor,
-; grounded) and the event the last course left (bz_pwev, 141.22.4.4 item 1):
+; grounded) and the event the last course left (bz_pwev, 142.22.4.4 item 1):
 ; a LIFE lost - its sound; the GAME OVER - its sound, waited for (BZ_PW_OVER),
 ; then the card; a FINISH by exit bz_pwex - route (pad, exit) OPENED if it was
 ; closed (TIMED: EXPLORE unlocks nothing), its gate then playing 1 - 5 with
@@ -1511,7 +1511,7 @@ bz_pwinit:
     jne bz_pwrest
     push si
     mov si, bz_nrop
-    call bz_dwset               ; OPENED (the slot's +12, 141.22.5)
+    call bz_dwset               ; OPENED (the slot's +12, 142.22.5)
     pop si
     mov bl, [es:si + 4]         ; its GATE opens first (a secret route has
     cmp bl, 0ffh                ; none: it rolls at once)
@@ -1536,7 +1536,7 @@ bz_pwinit:
 .life:
     mov al, BZS_EV_LIFE
     call bzs_ev
-; bz_pwrest - RESTING on bz_ppad (141.22.4.4 item 2): its icon's animation's
+; bz_pwrest - RESTING on bz_ppad (142.22.4.4 item 2): its icon's animation's
 ; state - the sign, its rest pose (bz_ppad1's DH), the frame 0, the interval
 ; (PAD +9 steps; FFh in bz_pwis: none, under two frames).  ES = the pathway.
 ; Preserves nothing.
@@ -1564,7 +1564,7 @@ bz_pwrest:
 ; bz_pwdep - the marble DEPARTS on route AL (AH = 1 travelled B to A; ES = the
 ; pathway): the resting pad's icon back to its rest pose, the destination, its
 ; POINTS walked from the end it leaves (bz_pwp, bz_pwpd), the route's length L
-; and the first segment's, s = 0 and v = 0 (141.22.4.2); a SECRET route's
+; and the first segment's, s = 0 and v = 0 (142.22.4.2); a SECRET route's
 ; reveal groups to come (A to B: as s passes each) or all shown at once
 ; (B to A).  ROLLING, and the arrows must go up before the next press.
 ; Preserves nothing.
@@ -1678,7 +1678,7 @@ bz_pwseg:
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_follow - a STEP of the pathway's play (wave 8R, SPEC.md 141.22.4.2: the
+; bz_follow - a STEP of the pathway's play (wave 8R, SPEC.md 142.22.4.2: the
 ; frame loop's in bz_step's place in bz_mode 4).  ROLLING, the FOLLOWER
 ; (bz_pwroll); RESTING, the pad's icon to its next frame every interval steps
 ; (frames 1 - K-1 in a loop, bz_nset); a GATE opening, its next pose every
@@ -1841,7 +1841,7 @@ bz_pwroll:
 .pos:
     call bz_pwpos
     mov al, [bz_pwrg]           ; a secret route's next REVEAL group, as s
-    cmp al, [bz_pwng]           ; passes its distance (141.22.2)
+    cmp al, [bz_pwng]           ; passes its distance (142.22.2)
     jae .nrv
     xor ah, ah
     shl ax, 1
@@ -1868,7 +1868,7 @@ bz_pw256:
     xor al, al
     ret
 
-; bz_pwpos - the follower's POSITION at s (141.22.4.2): t = s - 256 D_k on the
+; bz_pwpos - the follower's POSITION at s (142.22.4.2): t = s - 256 D_k on the
 ; segment from point P_k (bz_pwp) to the next walked, (sx, sy) its step's
 ; signs: bz_gx = 256 gx_k + sx t, bz_gy = 256 gy_k + sy t, bz_gz = 256 gz_k +
 ; ((gz_(k+1) - gz_k) t) idiv len_k, truncated toward zero; grounded, the
@@ -1956,7 +1956,7 @@ bz_pwax:
     pop bp
     ret
 
-; bz_pwarr - the marble ARRIVES on bz_pwdst (141.22.4.2): the route TAKEN
+; bz_pwarr - the marble ARRIVES on bz_pwdst (142.22.4.2): the route TAKEN
 ; (where it is opened: an EXPLORE roll on a route never opened takes none),
 ; the pad its rest (bz_ppad: the slot's +2, written when the bracket ends) and,
 ; TIMED, OPEN; a secret route's reveal groups all shown and its two ends
@@ -2029,9 +2029,9 @@ bz_pwheld:
 ; bz_pwkey - a TYPED key on the pathway (bz_exitchk, bz_mode 4; AL its
 ; character, AH its make code): ZF = 1 the pathway's own (taken), CF = 1 the
 ; play ends.  Only RESTING, and none held from before (bz_pwek): an ARROW whose
-; route (the pad's KEYS, 141.22.4.5) is OPEN rolls it (bz_pwdep); Enter plays
+; route (the pad's KEYS, 142.22.4.5) is OPEN rolls it (bz_pwdep); Enter plays
 ; the pad's course (bz_pwck, bz_pwq 13); Space shows its INFO card (bz_kinfow,
-; 141.22.6); Esc leaves (bz_pwq 27: the title).  Clobbers AX, BX, CX, DX, SI,
+; 142.22.6); Esc leaves (bz_pwq 27: the title).  Clobbers AX, BX, CX, DX, SI,
 ; DI.
 bz_pwkey:
     cmp al, 13
@@ -2040,7 +2040,7 @@ bz_pwkey:
     je .k
     cmp al, ' '
     je .k
-    mov bh, 'r'                 ; F5, F6 and V (SPEC.md 141.26.3): the play
+    mov bh, 'r'                 ; F5, F6 and V (SPEC.md 142.26.3): the play
     cmp ax, BZ_KSC_F5 << 8      ; ends with [bz_pwq] BH, the pad's course
     je .kx                      ; in bz_pwck
     mov bh, 'l'
@@ -2149,7 +2149,7 @@ bz_gcrs:
     jmp bz_cload
 
 ; -----------------------------------------------------------------------------
-; bz_grounds - inside the bracket, the mode set: the game's ROUNDS (141.22.4.4).
+; bz_grounds - inside the bracket, the mode set: the game's ROUNDS (142.22.4.4).
 ; The PATHWAY played (bz_mode 4, bz_pwinit / bz_follow / bz_pwkey); Enter at a
 ; pad plays its course - its LIFE taken on the disk first (TIMED), the
 ; pathway's part given back unless it stays HELD (bz_phrel); after it, a
@@ -2167,13 +2167,13 @@ bz_grounds:
     call bz_playp
     call bzs_close
     cmp byte [bz_towin], 0      ; F, Alt+Enter: the WINDOW, the game kept
-    jne .twp                    ; (SPEC.md 141.26.4)
+    jne .twp                    ; (SPEC.md 142.26.4)
     mov al, [bz_pwq]
     cmp al, 'o'
     je .over
     cmp al, 13
     je .enter
-    cmp al, 'r'                 ; F5, F6 and V at a pad (141.26.3)
+    cmp al, 'r'                 ; F5, F6 and V at a pad (142.26.3)
     je .fsave
     cmp al, 'l'
     je .fload
@@ -2209,7 +2209,7 @@ bz_grounds:
     jmp .twp
 .enter:
     call .swap                  ; ENTER: the pad's course - its LIFE TAKEN on
-    cmp byte [bz_xmode], 0      ; the disk first (141.19.6: off mid-course
+    cmp byte [bz_xmode], 0      ; the disk first (142.19.6: off mid-course
     jne .nolife                 ; refunds nothing; a finish gives it back at
     mov al, [bz_lives]          ; the bracket's end), quietly - never in
     dec ax                      ; EXPLORE (8c)
@@ -2218,10 +2218,10 @@ bz_grounds:
 .nolife:
     mov al, [bz_pwck]
     mov [bz_crs], al
-    call bz_gcrs                ; (no INTRO card any more, 141.22.6)
+    call bz_gcrs                ; (no INTRO card any more, 142.22.6)
     jc .out
 .crs:
-    cmp byte [bz_rsm], 0        ; THE LIFE PICKUP's (SPEC.md 141.55): bz_lfx for
+    cmp byte [bz_rsm], 0        ; THE LIFE PICKUP's (SPEC.md 142.55): bz_lfx for
     jne .lfk                    ; the course (a RESUMED play keeps its own)
     call bz_lfset
 .lfk:
@@ -2238,15 +2238,15 @@ bz_grounds:
     call bzs_close
     cmp byte [bz_towin], 0      ; F, Alt+Enter in a course: the WINDOW, the
     je .ntw                     ; play SUSPENDED whole - its parts, its clock,
-    mov byte [bz_susp], BZ_SU_CRS ; its log (SPEC.md 141.26.4)
+    mov byte [bz_susp], BZ_SU_CRS ; its log (SPEC.md 142.26.4)
     ret
 .ntw:
     mov byte [bz_lfx], 0        ; (no other play takes a life; a `once` one's
-                                ; bit is in bz_nlife already, 141.55.7)
-    cmp byte [bz_goal], 0       ; A COURSE: a finish ... (no RESULT card, 141.22.6)
+                                ; bit is in bz_nlife already, 142.55.7)
+    cmp byte [bz_goal], 0       ; A COURSE: a finish ... (no RESULT card, 142.22.6)
     je .life
-    call bz_dslot               ; the exit FOUND (141.19.6), a word a PAD
-    mov bl, [bz_ppad]           ; (141.22.5.1), in either mode
+    call bz_dslot               ; the exit FOUND (142.19.6), a word a PAD
+    mov bl, [bz_ppad]           ; (142.22.5.1), in either mode
     xor bh, bh
     shl bx, 1
     mov cl, [bz_exit]
@@ -2280,7 +2280,7 @@ bz_grounds:
     dec byte [bz_lives]
     jz .back
     mov byte [bz_pwev], BZ_PE_LIFE
-    or al, al                   ; wave 8c (141.19.8): a RETRY from the pause
+    or al, al                   ; wave 8c (142.19.8): a RETRY from the pause
     jz .back                    ; card - the same course again, nothing
     mov bl, [bz_crs]            ; re-fetched, the next life taken on the disk
                                 ; first; its own ball again
@@ -2308,9 +2308,9 @@ bz_grounds:
     je bz_phrel                 ; ...which stays only if a course fits beside it
     ret
 
-; bz_lfset - bz_lfx for a game's course about to play (SPEC.md 141.55): 0 in
+; bz_lfset - bz_lfx for a game's course about to play (SPEC.md 142.55): 0 in
 ; EXPLORE (it costs no life, so it gives none); else 1 + the pad's BASE in the
-; game's `once` pool (BZ_PAD_LIFE, 141.55.7).  Clobbers AX, SI.
+; game's `once` pool (BZ_PAD_LIFE, 142.55.7).  Clobbers AX, SI.
 bz_lfset:
     xor ah, ah
     cmp byte [bz_xmode], 0
@@ -2334,10 +2334,10 @@ bz_phrel:
     je .out
     mov bl, MEMP_AVAIL
     call OSAPI_MEM_P            ; AX = the largest claim there is: it takes the
-    sub ax, BZ_CRS_MAXCLAIM + BZ_CRS_ARMAX ; course's AND the arena's (141.25.4.2)
+    sub ax, BZ_CRS_MAXCLAIM + BZ_CRS_ARMAX ; course's AND the arena's (142.25.4.2)
     jb bz_phfree
     xchg ax, bx                 ; ...and THE KIT's, when it is not here yet
-    mov al, BZ_P_KIT            ; (SPEC.md 141.37.5: the pathway is the part
+    mov al, BZ_P_KIT            ; (SPEC.md 142.37.5: the pathway is the part
     call op_seg                 ; dropped, never the kit or the course)
     or ax, ax
     jnz .out
@@ -2345,7 +2345,7 @@ bz_phrel:
     jb bz_phfree
 .out:
     ret
-; bz_kget - THE KIT (SPEC.md 141.37.5): BZKIT.BIN fetched unless it is here
+; bz_kget - THE KIT (SPEC.md 142.37.5): BZKIT.BIN fetched unless it is here
 ; (op_fetch of a row already fetched does nothing, CF = 0) - and then HELD: no
 ; way out of BONANZA but the close drops it.  CF = 1 refused (op_fetch said
 ; why).  bz_kget0: the same with op_fetch QUIET (OP_SAYGATE), bz_entry's,
@@ -2358,7 +2358,7 @@ bz_kget0:
 bz_kget:
     mov al, BZ_P_KIT            ; here already? (op_fetch would do nothing, and
     call op_seg                 ; bz_kxf must run ONCE a fetch that decoded,
-    or ax, ax                   ; SPEC.md 141.37.14: it sums, so a second run
+    or ax, ax                   ; SPEC.md 142.37.14: it sums, so a second run
     jnz .have                   ; on the same bytes spoils every table)
     mov al, BZ_P_KIT
     call op_fetch
@@ -2367,7 +2367,7 @@ bz_kget:
     call op_seg                 ; word follows a move, bz_partsmv)
     mov [bz_kseg], ax
     call bz_kxf                 ; its FIELD tables summed back
-    mov al, BZ_P_KIT            ; ...and then MOVABLE (SPEC.md 141.25.4.4)
+    mov al, BZ_P_KIT            ; ...and then MOVABLE (SPEC.md 142.25.4.4)
     call op_movable
     clc
     ret
@@ -2376,7 +2376,7 @@ bz_kget:
 .r:
     ret
 
-; bz_kxf - THE KIT's FIELD tables summed back (SPEC.md 141.37.14).  They are
+; bz_kxf - THE KIT's FIELD tables summed back (SPEC.md 142.37.14).  They are
 ; STORED 2-D predicted - each height less the one before it in its row and the
 ; one above it, plus the one above and before, zeros outside the table - and
 ; this is the inverse, in place and forward: a row's running sum of the stored
@@ -2429,7 +2429,7 @@ bz_phfree:
 
 %if BZ_TITLE
 ; -----------------------------------------------------------------------------
-; bz_title8 - Enter on the face: THE TITLE (SPEC.md 141.23.4).  Its refusals
+; bz_title8 - Enter on the face: THE TITLE (SPEC.md 142.23.4).  Its refusals
 ; are the game's (kern_small, the adapter); the title's rounds play inside ONE
 ; bracket (bz_fullscreen, [bz_ingame] 2: bz_tround), and whatever is held when
 ; it ends is given back; a game played from it is written to its slot.
@@ -2444,7 +2444,7 @@ bz_title8:
     mov [bz_tlfsr], ax
     mov byte [bz_tlast], 0ffh
     mov byte [bz_towin], 0
-    call bz_shdrop              ; (never beside a course, 141.19.2)
+    call bz_shdrop              ; (never beside a course, 142.19.2)
     call bz_home
     jc .ret
     mov byte [bz_ingame], 2
@@ -2456,7 +2456,7 @@ bz_title8:
     mov byte [bz_ingame], 0
     mov byte [bz_tmode], 0
     pushf
-    cmp byte [bz_susp], BZ_SU_CRS ; SUSPENDED in a course (141.26.4): its parts,
+    cmp byte [bz_susp], BZ_SU_CRS ; SUSPENDED in a course (142.26.4): its parts,
     je .nx                      ; its song and its mode stay for Play Game
     mov byte [bz_xmode], 0
 .nx:
@@ -2468,9 +2468,9 @@ bz_title8:
     mov byte [bz_pgo], 0
     cmp byte [bz_susp], BZ_SU_CRS
     jne .drop
-    jmp bz_back                 ; (nothing written: the course's life is, 141.19.6)
+    jmp bz_back                 ; (nothing written: the course's life is, 142.19.6)
 .drop:
-    call bz_vdrop               ; (the VGA's part, 141.46.6)
+    call bz_vdrop               ; (the VGA's part, 142.46.6)
     call bz_cdrop
     call bzs_gdrop              ; (the desktop's title song back)
     call bz_back
@@ -2488,7 +2488,7 @@ bz_title8:
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_tround - inside the bracket, the mode set: THE TITLE'S ROUNDS (141.23.4).
+; bz_tround - inside the bracket, the mode set: THE TITLE'S ROUNDS (142.23.4).
 ; A title demo (random, never the last one shown) on the title course, its
 ; keys bz_exitchk's title arm's: P or Enter plays THE GAME (bz_grounds, its end back
 ; here), S / 1 2 3 the slot, Esc leaves the bracket; its end plays a random
@@ -2496,7 +2496,7 @@ bz_title8:
 ; are given back before the next's are fetched.
 ; -----------------------------------------------------------------------------
 bz_tround:
-    mov al, [bz_susp]           ; PLAY GAME after the window (SPEC.md 141.26.4):
+    mov al, [bz_susp]           ; PLAY GAME after the window (SPEC.md 142.26.4):
     or al, al                   ; the pathway, or the course, where it was left
     jz .title
     mov byte [bz_susp], 0
@@ -2515,7 +2515,7 @@ bz_tround:
     cmp al, [bz_tlast]
     je .pick
     cmp byte [bz_tnew], 0       ; a FIRST RUN's first: a RUBBER one (SPEC.md
-    je .pk                      ; 141.23.3.1, BZ_TRUBBER)
+    je .pk                      ; 142.23.3.1, BZ_TRUBBER)
     mov cl, al
     mov ah, 1
     shl ah, cl
@@ -2529,7 +2529,7 @@ bz_tround:
     mov byte [bz_crs], BZ_CRS_TITLE
     call .demo                  ; the log's ball, a replay, fetched
     jc .out
-    mov al, [bz_slot]           ; the slot's label (141.23.2): pose 1 + slot
+    mov al, [bz_slot]           ; the slot's label (142.23.2): pose 1 + slot
     inc ax
     mov [bz_nst], al
     call .play
@@ -2541,7 +2541,7 @@ bz_tround:
     mov byte [bz_tmode], 2      ; ITS END: a random course's demo (BZD<K>)
     call bz_trand
     xor ah, ah
-    mov bl, [bz_ndemo]          ; (the list's, data: SPEC.md 141.58.36)
+    mov bl, [bz_ndemo]          ; (the list's, data: SPEC.md 142.58.36)
     div bl
     mov al, ah
     add al, BZ_P_DEMO
@@ -2553,7 +2553,7 @@ bz_tround:
     jc .out
     call .play                  ; (any key, its end or a timeout: the title;
     cmp byte [bz_twhy], 27      ; Esc, F or Alt+Enter leave the bracket as
-    je .out                     ; on the title, SPEC.md 141.23.4.1)
+    je .out                     ; on the title, SPEC.md 142.23.4.1)
     jmp bz_tround
 .game:                          ; P: THE GAME in the slot shown (bz_game8's,
     mov byte [bz_tmode], 0      ; its rounds bz_grounds's, back here at its end)
@@ -2564,8 +2564,8 @@ bz_tround:
     call bz_grounds
 .gout:
     cmp byte [bz_susp], BZ_SU_CRS ; (the window asked for in a course: every
-    je .gsus                    ; part held, nothing stored, 141.26.4)
-    call bz_phfree              ; (the held pathway goes with the game, 141.22.7:
+    je .gsus                    ; part held, nothing stored, 142.26.4)
+    call bz_phfree              ; (the held pathway goes with the game, 142.22.7:
     call .swap                  ; bz_cdrop keeps it)
     call bz_gstore              ; (the slot, in memory: bz_dsave on the desktop)
     cmp byte [bz_susp], 0       ; (...or at the pathway: the game stored, and
@@ -2628,11 +2628,11 @@ bz_tlog:
     call op_seg
     push es
     mov es, ax
-    mov si, BZR_ZPAD            ; (past its zeros: SPEC.md 141.14.7.7)
+    mov si, BZR_ZPAD            ; (past its zeros: SPEC.md 142.14.7.7)
     mov di, bz_rlog
     mov dx, BZR_RUNS
 bz_tcopy:                       ; the part (ES) at SI: DX bytes to DI, then its
-    mov byte [bz_rown], 0       ; runs' STREAM decoded (SPEC.md 141.14.7.7: CX
+    mov byte [bz_rown], 0       ; runs' STREAM decoded (SPEC.md 142.14.7.7: CX
     xor cx, cx                  ; = 0, bz_rin's decode arm), the log no longer
     call bz_rin.di              ; a play the player made
     pop es
@@ -2655,7 +2655,7 @@ bz_trand:
     ret
 
 ; bz_tlabel - the slot changed on the title: its label's pose, sign 0's
-; 1 + slot (a PK_SIGN, 141.23.2; bz_nset marks its lane, 141.22.4.1), so the
+; 1 + slot (a PK_SIGN, 142.23.2; bz_nset marks its lane, 142.22.4.1), so the
 ; one block redraws.  Preserves all but AX and BX.
 bz_tlabel:
     mov al, [bz_slot]
@@ -2671,46 +2671,46 @@ bz_cmedals:     BZ_CRS_MEDALS   ; each course's G and S, steps (8c.3)
 %endmacro
 %endif
 bz_cnex:        BZ_CRS_NEXITS
-bz_dcrs:        BZ_DEMO_CRS     ; each shipped demo row's course K (141.14.7.4)
-bz_pexits:      BZ_PAD_EXITS    ; each pad's course's exits, a bit each (141.22.5.1)
-bz_plife:       BZ_PAD_LIFE     ; each pad's base in the game's `once` LIFE pool (141.55.7)
+bz_dcrs:        BZ_DEMO_CRS     ; each shipped demo row's course K (142.14.7.4)
+bz_pexits:      BZ_PAD_EXITS    ; each pad's course's exits, a bit each (142.22.5.1)
+bz_plife:       BZ_PAD_LIFE     ; each pad's base in the game's `once` LIFE pool (142.55.7)
  %if BZ_PAD_MAX > 32
-  %error "the save keeps a bit a pad in a dword (SPEC.md 141.22.5)"
+  %error "the save keeps a bit a pad in a dword (SPEC.md 142.22.5)"
  %endif
 %endif
 
 ; bz_cdrop - the course's part and its families' given back (op_drop of a part
 ; that is not here is a no-op, so all go whichever failed), their words 0 -
-; NEVER the balls, held in the bundle for the instance (SPEC.md 141.25.5.2).  The
+; NEVER the balls, held in the bundle for the instance (SPEC.md 142.25.5.2).  The
 ; song is bzs_gdrop's.  Preserves nothing.
 bz_cdrop:
-    xor ax, ax                  ; SPEC.md 141.50.3: the song is the course
+    xor ax, ax                  ; SPEC.md 142.50.3: the song is the course
     mov [bzs_live], al          ; part's - the sequencer lets go of it before
     mov [bzs_mseg], ax          ; the part is given back
     mov [bz_cbase], ax          ; (no course: a held pathway is its row alone,
-                                ; 141.25.4.4, and stays movable)
+                                ; 142.25.4.4, and stays movable)
     push ds                     ; ES = ours, not whatever the bracket left:
     pop es                      ; op_drop restores its caller's ES after the
                                 ; free, and on kern_mega a part's own selector
                                 ; there is a #GP once its claim is gone (the
                                 ; final pass of wave 1: bonanzamega's fault at
                                 ; op_drop's POP ES, the ball's selector in ES)
-    call bz_fhz                 ; wave 9 (SPEC.md 141.25.6.2): no hook active
+    call bz_fhz                 ; wave 9 (SPEC.md 142.25.6.2): no hook active
 %if BZ_NFFETCH                  ; (bz_fhk, bz_fnf 0, every list empty), the
                                 ; FETCHED families' parts
     mov ax, BZ_P_FAM + BZ_NFFETCH ; first, the reverse of the fetch's order (a
 .dfam:                          ; row not here is a no-op, so a course with none
     dec ax                      ; drops none; a build with none has no loop) -
     call op_drop                ; never the RESIDENT BUNDLE, the last row (SPEC.md
-    cmp al, BZ_P_FAM            ; 141.25.6.9: the arena's floor). (op_drop
+    cmp al, BZ_P_FAM            ; 142.25.6.9: the arena's floor). (op_drop
     ja .dfam                    ; preserves AX)
 %endif
-                                ; (NO BALL: held for the instance, 141.25.5.2)
+                                ; (NO BALL: held for the instance, 142.25.5.2)
     xor ax, ax                  ; ...and a reservation nothing was fetched
     call op_areserve            ; into given back (a refused first fetch)
     mov al, [bz_pc]
 %if BZ_PATH_NPAD
-    cmp al, BZ_P_PATH           ; the HELD pathway's part stays (141.22.7)
+    cmp al, BZ_P_PATH           ; the HELD pathway's part stays (142.22.7)
     jne .dpc
     cmp byte [bz_phold], 0
     jne .held
@@ -2730,15 +2730,15 @@ bz_cdrop:
 %endif                          ; (a world part, and a sheet past 0, are
                                 ; segments of the course's one part, their
                                 ; selectors going with its claim: SPEC.md
-                                ; 141.30.5, 141.30.12.5)
+                                ; 142.30.5, 142.30.12.5)
     mov [bz_bseg], ax
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_bget - THE BALLS, HELD (SPEC.md 141.25.5.2): the RESIDENT BUNDLE fetched
+; bz_bget - THE BALLS, HELD (SPEC.md 142.25.5.2): the RESIDENT BUNDLE fetched
 ; if it is not here - the three balls at its head, BZB3, generated in place
 ; at once (bz_ballgen, each AX its segment), bz_bform 0 - and a CGA launch
-; that finds them Hercules-translated (bz_bform 1: no way back, 141.11.3)
+; that finds them Hercules-translated (bz_bform 1: no way back, 142.11.3)
 ; drops the bundle and reads it again.  bz_entry's and bz_cload's: ONCE an
 ; instance on one card.  bz_bsegs is right after it.  CF = 1 refused
 ; (op_fetch said why).  Preserves nothing.
@@ -2765,7 +2765,7 @@ bz_bget:
 .g:
     lodsw
     push si
-    call bz_ballgen             ; BZB3 -> BZB2 in place (141.25.5): AX, ES kept
+    call bz_ballgen             ; BZB3 -> BZB2 in place (142.25.5): AX, ES kept
     pop si
     cmp si, bz_bsegs + 2 * BZ_NMAT
     jb .g
@@ -2791,7 +2791,7 @@ bz_bsload:
     mov ax, BZ_BALPG
     call .sub
     mov [bz_bsegs + 4], ax
-    mov ax, BZ_SNDP             ; SPEC.md 141.50.2: and the SOUND after them -
+    mov ax, BZ_SNDP             ; SPEC.md 142.50.2: and the SOUND after them -
     call .sub                   ; the sound part, VICTORY and TIME'S UP
     mov [bzs_pseg], ax
     mov ax, BZ_VICP
@@ -2818,28 +2818,28 @@ bz_bsload:
 
 ; -----------------------------------------------------------------------------
 ; bz_crshdr - the fetched course part's header, copied into our data (SPEC.md
-; 141.10.6.4, 141.10.8 item 4): the writers' map shift and stride, the camera's
+; 142.10.6.4, 142.10.8 item 4): the writers' map shift and stride, the camera's
 ; limits' inputs, the grid's place, X0 and Y0 (and the projection's
 ; constants physics derives the screen position with), and the route.  The
 ; start is physics's (bzphys.inc bz_pinit).  Nothing is checked: the part was
-; checked when it was built (141.10.6.2).  DS = ours, [bz_cseg] the course.
+; checked when it was built (142.10.6.2).  DS = ours, [bz_cseg] the course.
 ; Preserves nothing.
 ; -----------------------------------------------------------------------------
 bz_crshdr:
-    mov word [bz_acptr], -1     ; (SPEC.md 141.29: the model's cell, emptied,
+    mov word [bz_acptr], -1     ; (SPEC.md 142.29: the model's cell, emptied,
     mov word [bz_awx], -1       ; its grid cell,
-    mov word [bz_axe], bz_axl   ; no extra slot (141.49.3),
+    mov word [bz_axe], bz_axl   ; no extra slot (142.49.3),
     mov word [bz_omp], bz_omsk  ; and bz_olay's mask in our segment)
     push es
     mov es, [bz_cseg]
-    call bz_fsbset              ; SPEC.md 141.28.7: the FIELD tables' offsets
+    call bz_fsbset              ; SPEC.md 142.28.7: the FIELD tables' offsets
     mov ax, [es:BZC_COLS]
     mov [bz_cols], ax
     mov ax, [es:BZC_BROWS]
     mov [bz_brows], ax
     mov ax, [es:BZC_ROWB]
     mov [bz_rowb], ax
-    xchg ax, dx                 ; SPEC.md 141.10.4.2: bz_mrow[br] = MAP + br
+    xchg ax, dx                 ; SPEC.md 142.10.4.2: bz_mrow[br] = MAP + br
     mov ax, BZC_MAP             ; ROWB, every row the table holds (BZ_MROWS,
     mov bx, bz_mrow             ; the tool's bound on BROWS): the writers'
 .mrow:                          ; block row's map, any COLS (no shift)
@@ -2850,7 +2850,7 @@ bz_crshdr:
     cmp bx, bz_mrow + 2 * BZ_MROWS
     jne .mrow
 %if BZ_NSHC
-    mov word [bz_shlo], 8000h   ; SPEC.md 141.30.12.3: one picture part - no
+    mov word [bz_shlo], 8000h   ; SPEC.md 142.30.12.3: one picture part - no
     mov word [bz_shhi], 7fffh   ; window leaves it
     mov byte [bz_shn], 0
     mov bl, [bz_crs]
@@ -2874,9 +2874,9 @@ bz_crshdr:
     mov di, [es:BZC_GRID]
     mov [bz_goff], di
 %if BZ_TITLE
-    mov byte [bz_fixed], 0      ; SPEC.md 141.23.2: a FIXED window - BZG1 +30
+    mov byte [bz_fixed], 0      ; SPEC.md 142.23.2: a FIXED window - BZG1 +30
  %if BZ_PATH_NPAD
-    mov byte [bz_paged], 0      ; (wave 8R, 141.22.4.3: or PAGED, bit 3, +30
+    mov byte [bz_paged], 0      ; (wave 8R, 142.22.4.3: or PAGED, bit 3, +30
     mov al, [es:di + BZG_FLAGS] ; page 0's, BZC2 +44 the pages; a register's
     test al, BZ_GF_PAGED        ; test: tests/unit/t_bits.py cannot read the
     jz .npg                     ; generated bzcourse.inc's values)
@@ -2897,7 +2897,7 @@ bz_crshdr:
     cmp byte [bz_herc], 0
     jne .vh
     shl ax, 1
-    cmp byte [bz_vga], 0        ; (the VGA's rows are lines: x 4, 141.46.3)
+    cmp byte [bz_vga], 0        ; (the VGA's rows are lines: x 4, 142.46.3)
     je .vs
     shl ax, 1
     jmp short .vs
@@ -2917,17 +2917,17 @@ bz_crshdr:
     mov ax, [es:di + BZG_ROUTE]
     mov [bz_wayoff], ax
     mov al, [es:BZC_SB]         ; the occluder pass's biases and mask table
-    cbw                         ; (SPEC.md 141.15.4.1, 141.15.5.2): SB signed
+    cbw                         ; (SPEC.md 142.15.4.1, 142.15.5.2): SB signed
     mov [bz_osbias], ax
     mov ax, [es:BZC_TB]
     mov [bz_otb], ax
     mov ax, [es:BZC_MTAB]
     mov [bz_mtab], ax
 %if BZ_NCRS2 + BZ_NSHC
-    mov es, [bz_mseg]           ; (the occluders: the PICTURE part, 141.30.5)
+    mov es, [bz_mseg]           ; (the occluders: the PICTURE part, 142.30.5)
 %endif
     call bz_osmake              ; ...and its rows' summary (bzvideo.inc bz_occ)
-    mov ax, [bz_x0]             ; the projection's constants, 24.8 (141.10.8):
+    mov ax, [bz_x0]             ; the projection's constants, 24.8 (142.10.8):
     sub ax, 8                   ; bz_kx = (X0 - 8) << 8 ...
     call .k
     mov [bz_kx], ax
@@ -2956,7 +2956,7 @@ bz_crshdr:
 ; of block row br's records, a word a row, for the first BZ_OSROWS rows.  An
 ; empty row is 0, 0 (bz_occ leaves it at once); the table's words past BROWS
 ; are FFFFh, which leave no row.  The 4-byte record's s' is its byte +1 and
-; its t' its byte +2 (SPEC.md 141.15.5.1).  DS = ours, ES = the course part
+; its t' its byte +2 (SPEC.md 142.15.5.1).  DS = ours, ES = the course part
 ; (a selector on kern_mega: read through, never computed on).  Preserves all
 ; but AX, BX, CX, DX, SI, DI, BP.
 ; -----------------------------------------------------------------------------
@@ -3004,7 +3004,7 @@ bz_osmake:
 .out:
     ret
 
-; bz_fsbset - bz_fsb[i] = section F's offset + 289 i (SPEC.md 141.28.7): the
+; bz_fsbset - bz_fsb[i] = section F's offset + 289 i (SPEC.md 142.28.7): the
 ; tables bz_fhp reads, off the directory (no F: offsets from 0, never read -
 ; no cell is a FIELD one).  ES = the part.  Clobbers AX, BX, CX.
 bz_fsbset:
@@ -3030,15 +3030,15 @@ bz_fsbset:
     loop .t
     ret
 
-; bz_cexp - the course part expanded in place (SPEC.md 141.15.4.5): the LOAD
-; PART's (bzcexp.inc, SPEC.md 141.60), far-called; its contract is the
+; bz_cexp - the course part expanded in place (SPEC.md 142.15.4.5): the LOAD
+; PART's (bzcexp.inc, SPEC.md 142.60), far-called; its contract is the
 ; routine's there.  The thunks below are the same for the Hercules' three.
 bz_cexp:
     BZ_LCALL BZO_CEXP
     ret
 
 %if BZ_NSHC
-; bz_vshs - SPEC.md 141.30.12.5: the VGA's sheets past 0, each converted by
+; bz_vshs - SPEC.md 142.30.12.5: the VGA's sheets past 0, each converted by
 ; BZV_CONV with bz_vcp 1 (its blocks and masks alone), bz_mseg sheet 0's again
 ; after.  Each through the sheet's own segment (kern_mega: its selector,
 ; op_seg's): nothing computed on it.  Preserves nothing.
@@ -3067,7 +3067,7 @@ bz_vshs:
 %endif
 
 ; bz_hgen, bz_hxlat, bz_hxshs - the Hercules made at the fetch (SPEC.md
-; 141.11.3): the LOAD PART's (bzherc.inc, SPEC.md 141.60), far-called
+; 142.11.3): the LOAD PART's (bzherc.inc, SPEC.md 142.60), far-called
 bz_hgen:
     BZ_LCALL BZO_HGEN
     ret
@@ -3083,7 +3083,7 @@ bz_hxshs:
 ; SI = a TOASTSTR in our segment
 bz_toast:
     cmp byte [bz_fs], 0         ; (inside the bracket the framebuffer is ours:
-    jne .q                      ; a refusal there says nothing, 141.26.3)
+    jne .q                      ; a refusal there says nothing, 142.26.3)
     push es
     push ds
     pop es
@@ -3098,27 +3098,27 @@ TOASTSTR bz_t_adapt, 'CGA, HERC OR VGA ONLY'
 TOASTSTR bz_t_nofs, 'Bonanza: no full screen'
 
 ; -----------------------------------------------------------------------------
-; THE FACE (SPEC.md 141.14.3.2): two PAGES, [bz_page] 0 MAIN and 1 RESULTS.
+; THE FACE (SPEC.md 142.14.3.2): two PAGES, [bz_page] 0 MAIN and 1 RESULTS.
 ; Every line is ONE opaque OSAPI_FONT_RUN padded with spaces to the content's
 ; width (the padding is the erase, SPEC.md 6.1), and only the 2px gaps between
 ; lines and the strip under the last one are filled: no pixel is written
 ; twice.  The lines are built in bz_lbuf.  MAIN's seven are a builder each
 ; (bz_ftab), so a key redraws exactly the lines it changed (bz_redraw); the
 ; RESULTS page is drawn whole and left by the next key.  EVERY LINE FITS THE
-; CGA's 42 CELLS (141.14.17 item 2): each builder's widest output - its
+; CGA's 42 CELLS (142.14.17 item 2): each builder's widest output - its
 ; strings, which BZS measures, and its fields at their widest - is asserted
 ; under the strings (BZ_FIT), so a longer string fails the build.
 ; -----------------------------------------------------------------------------
-BZ_NLINE    equ 7               ; MAIN's lines (SPEC.md 141.26.8: no scorecard, so MAIN
+BZ_NLINE    equ 7               ; MAIN's lines (SPEC.md 142.26.8: no scorecard, so MAIN
                                 ; never grows with the courses).  The CGA's content
                                 ; holds 13 lines of 42 cells; RESULTS draws all 13
-BZ_LHEAD    equ 0               ; line 0: the title (141.14.7.8: no refused replay)
+BZ_LHEAD    equ 0               ; line 0: the title (142.14.7.8: no refused replay)
 BZ_FACEW    equ 42
 BZ_TIMEW    equ 6               ; a time: `ss.hh`, `ssss.h` (from 100 s) or `20:00+`
 BZ_FALLMAX  equ 9999            ; falls are shown, and filed, to four digits
 
 ; the face's three entries, each a far call into the SHELL PART (SPEC.md
-; 141.19.2, bzshell.inc): bz_face paints it, bz_redraw redraws the 0FFh-ended
+; 142.19.2, bzshell.inc): bz_face paints it, bz_redraw redraws the 0FFh-ended
 ; line list at SI (in OUR segment), bz_redraw1 the one line AL
 bz_face:
     mov al, BZH_FACE
@@ -3137,7 +3137,7 @@ bz_redraw1:
 
 %endif
 ; -----------------------------------------------------------------------------
-; bz_shcall - the SHELL PART's door (SPEC.md 141.19.2): AL = a vector (BZH_*),
+; bz_shcall - the SHELL PART's door (SPEC.md 142.19.2): AL = a vector (BZH_*),
 ; every other register passed to it as it stands.  The part is fetched when it
 ; is not held (at home, as every fetch is) and its head checked once a fetch:
 ; its signature, and the image and bss sizes it was LINKED against, which must
@@ -3154,7 +3154,7 @@ bz_shcall:
     cmp word [bz_cseg], 0
     je .free
     cmp byte [bz_susp], BZ_SU_CRS ; (a SUSPENDED course shares memory with the
-    je .free                    ; face: the brief's, SPEC.md 141.26.4)
+    je .free                    ; face: the brief's, SPEC.md 142.26.4)
     mov byte [bz_shpend], 1     ; a course is held: the paint is bz_launch's
     stc
     ret
@@ -3202,7 +3202,7 @@ bz_shcall:
     pop es
 .held:
     call bz_mpin                ; EVERY claim pinned under the far call (SPEC.md
-    mov al, BZ_P_SHELL          ; 141.25.4.4: the face's CS, the course's and the
+    mov al, BZ_P_SHELL          ; 142.25.4.4: the face's CS, the course's and the
     call op_cseg                ; balls' segments stand on its stack)
     mov [bz_shfp + 2], ax
     pop ax
@@ -3233,7 +3233,7 @@ bz_shcall:
 
 %ifdef BZDEV
 ; -----------------------------------------------------------------------------
-; bz_tget - THE TEST PART (SPEC.md 141.26.6.2), bz_entry's: BZTEST.BIN fetched,
+; bz_tget - THE TEST PART (SPEC.md 142.26.6.2), bz_entry's: BZTEST.BIN fetched,
 ; its stamp checked (the image and bss sizes it was LINKED against must be ours,
 ; our header's +8 and +10, as the shell part's are) and its code alias taken
 ; once into [bz_tfp + 2] - the claim is pinned and held, so the word stays good
@@ -3256,7 +3256,7 @@ bz_tget:
     mov al, BZ_P_TEST
     call op_cseg
     mov [bz_tfp + 2], ax
-    mov al, BZ_P_TEST           ; MOVABLE (SPEC.md 141.25.4.4): it never claims
+    mov al, BZ_P_TEST           ; MOVABLE (SPEC.md 142.25.4.4): it never claims
     call op_movable             ; (bztest.asm rule 3), and bz_partsmv takes
     clc                         ; bz_tfp with it
 .r:
@@ -3267,7 +3267,7 @@ bz_tget:
 
 %endif
 ; -----------------------------------------------------------------------------
-; bz_lget - THE LOAD PART (SPEC.md 141.60), bz_entry's: BZLOAD.BIN fetched, its
+; bz_lget - THE LOAD PART (SPEC.md 142.60), bz_entry's: BZLOAD.BIN fetched, its
 ; stamp checked (the image and bss sizes it was LINKED against must be ours,
 ; our header's +8 and +10, as the shell part's are) and its code alias taken
 ; once into [bz_lfp + 2] - the claim is MOVABLE and held, and bz_partsmv takes
@@ -3295,7 +3295,7 @@ bz_lget:
     mov al, BZ_P_LOAD
     call op_cseg
     mov [bz_lfp + 2], ax
-    mov al, BZ_P_LOAD           ; MOVABLE (SPEC.md 141.25.4.4): it never claims
+    mov al, BZ_P_LOAD           ; MOVABLE (SPEC.md 142.25.4.4): it never claims
     call op_movable             ; (bzload.asm rule 3), and bz_partsmv takes
     clc                         ; bz_lfp with it
 .r:
@@ -3324,7 +3324,7 @@ bz_shdrop:
 TOASTSTR bz_t_shell, 'Bonanza: bad part'   ; (the shell part's and a family part's, bz_ffetch)
 
 ; -----------------------------------------------------------------------------
-; bz_vprep - THE VGA's ART (SPEC.md 141.46.5, 141.46.6), at the end of every
+; bz_vprep - THE VGA's ART (SPEC.md 142.46.5, 142.46.6), at the end of every
 ; bz_cload (at home; the bracket's own rounds included): BZVGA.BIN fetched if
 ; it is not held (stamped as the shell part is), its code alias taken again -
 ; every fetch before this one may have moved it - the balls' copies claimed
@@ -3356,7 +3356,7 @@ bz_vprep:
     jne .bad
     pop es
 .held:
-    mov al, BZ_P_VGA            ; MOVABLE (SPEC.md 141.25.4.4): nothing under a
+    mov al, BZ_P_VGA            ; MOVABLE (SPEC.md 142.25.4.4): nothing under a
     call op_movable             ; far call into it claims (bzvga.asm rule 3), and
     mov al, BZ_P_VGA            ; bz_partsmv takes bz_vfp with it
     call op_cseg
@@ -3381,7 +3381,7 @@ bz_vprep:
     call OSAPI_MEM_P            ; DX = the claim
     jc .toast
     mov [bz_vbseg], dx
-    mov ax, bz_vbmv             ; ...MOVABLE (SPEC.md 141.25.4.4)
+    mov ax, bz_vbmv             ; ...MOVABLE (SPEC.md 142.25.4.4)
     call OSAPI_MEM_MOVABLE
 .conv:
     mov word [bz_vcpal], bz_cpals ; (two of our image's tables the part reads:
@@ -3422,7 +3422,7 @@ bz_vdrop:
     ret
 
 ; -----------------------------------------------------------------------------
-; EVERY CLAIM MOVABLE WHERE IT CAN BE (SPEC.md 141.25.4.4, the owner 2026-12-03)
+; EVERY CLAIM MOVABLE WHERE IT CAN BE (SPEC.md 142.25.4.4, the owner 2026-12-03)
 ; -----------------------------------------------------------------------------
 ; bz_cdecl - the COURSE part ([bz_cbase], bz_cload's) declared movable with the
 ; standard's own proc (op_lazymv: the row's banked word, then bz_partsmv).
@@ -3516,7 +3516,7 @@ bz_mset:                        ; AX = 0: pin, else declare
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_partsmv - A CLAIM OF OURS MOVED (SPEC.md 141.25.4.4): the parts standard's
+; bz_partsmv - A CLAIM OF OURS MOVED (SPEC.md 142.25.4.4): the parts standard's
 ; OP_ONMOVE hook (20.12.12) - after op_lazymv put the row's banked word right,
 ; or op_armv the arena's and every arena row's - with BX = where it was and DX
 ; = where it is.  A relocation proc (SPEC.md 66.3): DS = ours, no claim, no
@@ -3624,11 +3624,11 @@ bz_martab:                      ; the words that may point INTO the arena
     dw bzs_pseg, bzs_vseg, bzs_tseg, bzs_mseg
 BZ_MARN     equ ($ - bz_martab) / 2
 %if BZ_NMAT != 3
- %error "bz_martab names the three balls (SPEC.md 141.25.4.4)"
+ %error "bz_martab names the three balls (SPEC.md 142.25.4.4)"
 %endif
 
 ; -----------------------------------------------------------------------------
-; THE GAME'S BOOKS (SPEC.md 141.14.3.1, 141.14.3.3)
+; THE GAME'S BOOKS (SPEC.md 142.14.3.1, 142.14.3.3)
 ; -----------------------------------------------------------------------------
 ; bz_post - after the frame loop, IN the bracket (bzvideo.inc), so the face the
 ; kernel's restore paints is the new one: what the run just did, in memory
@@ -3673,7 +3673,7 @@ bz_post:
     add al, [bz_hid]            ; holed ball has finished): the GOAL STEP, not
     test byte [bz_tout], 1      ; bz_fin - an Esc in the goal's frame is read
     jz .lse                     ; first, and the run still finished; 3 the
-    mov al, 3                   ; TIMEOUT (wave 7, 141.18.4)
+    mov al, 3                   ; TIMEOUT (wave 7, 142.18.4)
 .lse:
     mov [bz_lsend], al
     cmp byte [bz_mode], 0       ; a replay posts nothing
@@ -3687,7 +3687,7 @@ bz_post:
     cmp al, [bz_rlog + BZR_MAT]
     jne .out
     shl bx, 1                   ; the course's entry, by its SAVE KEY
-    mov ax, [bz_ckeys + bx]     ; (141.22.5.1): its own, or an empty one
+    mov ax, [bz_ckeys + bx]     ; (142.22.5.1): its own, or an empty one
     mov di, bz_dat + BZD_ENT
     call bz_dbest
     mov ax, [bz_lsn]
@@ -3707,14 +3707,14 @@ bz_post:
 .out:
     ret
 
-; bz_dload - the entry proc's read of BONANZA.DAT (SPEC.md 141.14.3.3), and
+; bz_dload - the entry proc's read of BONANZA.DAT (SPEC.md 142.14.3.3), and
 ; [bz_dat] made this build's whole image whatever it found.  The file is
 ; HOSTILE (§19): exactly BZD_FILE bytes and `BZS6` (no older layout is read,
-; 141.22.5.1, 141.60.6: a BZS5 file is refused whole), then bz_dchk's whole-file checks
-; (141.14.17 item 6) - any failure and it is treated as ABSENT; then
+; 142.22.5.1, 142.60.6: a BZS5 file is refused whole), then bz_dchk's whole-file checks
+; (142.14.17 item 6) - any failure and it is treated as ABSENT; then
 ; bz_dnorm keeps an entry only under one of this build's SAVE KEYS, the
 ; first entry holding it, with a best 1 - 65,534.  A missing file or folder is the first run: silent.  kern_small
-; refuses at the launch keys (141.1), so it reads nothing.  Preserves nothing.
+; refuses at the launch keys (142.1), so it reads nothing.  Preserves nothing.
 bz_dload:
     xor cl, cl
     cmp byte [bz_small], 0
@@ -3731,7 +3731,7 @@ bz_dload:
     mov cl, 0
 %if BZ_TITLE
     jnc .rd
-    cmp ax, FERR_NOENT          ; NO FILE: a first run (SPEC.md 141.23.3.1) -
+    cmp ax, FERR_NOENT          ; NO FILE: a first run (SPEC.md 142.23.3.1) -
     jne bz_dnorm                ; the title's first demo a rubber one
     mov byte [bz_tnew], 1
     jmp bz_dnorm
@@ -3741,10 +3741,10 @@ bz_dload:
 %endif
     or dx, dx
     jnz bz_dnorm
-    cmp ax, BZD_FILE            ; BZS6 (141.60.6): exactly BZD_FILE bytes; any
+    cmp ax, BZD_FILE            ; BZS6 (142.60.6): exactly BZD_FILE bytes; any
     je .len                     ; other length (an older layout too) is unrecognised
     cmp ax, BZD_FILE0           ; - but BZD_FILE0 up, the files before THE LIVES
-    jb bz_dnorm                 ; GIVEN's 6 bytes a slot (141.55.7): the table zero
+    jb bz_dnorm                 ; GIVEN's 6 bytes a slot (142.55.7): the table zero
     push es
     push ds
     pop es
@@ -3760,28 +3760,28 @@ bz_dload:
 ; CL = 1: keep what this build can file; 0: nothing (the first run's image).
 ; A file written under OTHER PHYSICS (+5 not this build's BZ_PHYSV: a 5b
 ; file's 0 among them, which is never BZ_PHYSV) keeps nothing either: its
-; bests were times under other physics (SPEC.md 141.16.9) - the identities
+; bests were times under other physics (SPEC.md 142.16.9) - the identities
 ; filed are this build's whatever it held, so that is the first run's image.
 %if BZ_PHYSV == 0
- %error "BZ_PHYSV 0 is the unset value a 5b BONANZA.DAT holds (SPEC.md 141.16.9)"
+ %error "BZ_PHYSV 0 is the unset value a 5b BONANZA.DAT holds (SPEC.md 142.16.9)"
 %endif
 bz_dnorm:
     or cl, cl                   ; a file refused whole keeps no slot either
     jnz .sl
     call bz_dslz
 .sl:
-    call bz_dslots              ; save v2 (141.19.6): each slot judged alone,
+    call bz_dslots              ; save v2 (142.19.6): each slot judged alone,
     cmp byte [bz_dat + 5], BZ_PHYSV ; physics or not (a game is no time)
     je .phys
     xor cl, cl
 .phys:
     mov word [bz_dat], 'BZ'     ; `BZS6`, the count and BZ_PHYSV, two zero bytes
     mov word [bz_dat + 2], 'S6'
-    mov al, [bz_ncrs]           ; (the list's count, data: SPEC.md 141.58.36)
+    mov al, [bz_ncrs]           ; (the list's count, data: SPEC.md 142.58.36)
     mov ah, BZ_PHYSV
     mov [bz_dat + 4], ax
     mov word [bz_dat + 6], 0
-    mov di, bz_dat + BZD_ENT    ; THE BESTS (141.22.5.1), in the file's order:
+    mov di, bz_dat + BZD_ENT    ; THE BESTS (142.22.5.1), in the file's order:
 .e:                             ; an entry is kept under one of this build's
     mov ax, [di]                ; SAVE KEYS (never 0), with a best 1 - 65,534,
     or cl, cl                   ; and only the FIRST entry with that key; any
@@ -3847,7 +3847,7 @@ bz_dbest:
     ret
 
 ; bz_dchk - BONANZA.DAT's header and entries in [bz_dat], checked IN FULL:
-; the LOAD PART's (bzdat.inc, SPEC.md 141.60.6).  -> CL = 1 it passes, 0 it is
+; the LOAD PART's (bzdat.inc, SPEC.md 142.60.6).  -> CL = 1 it passes, 0 it is
 ; refused whole.  Clobbers AX, SI.
 bz_dchk:
     BZ_LCALL BZO_DCHK
@@ -3857,15 +3857,15 @@ bz_dchk:
 ; BZD_FILE bytes to SYSTEM\APPDATA\BONANZA.DAT on the package's own volume (os88data.inc:
 ; the session's first save a full write, every later one a sector).  A save
 ; that fails - no folder, write-protected, full - toasts ONCE a session and
-; the bests stay in memory (SPEC.md 141.14.3.3).  The save MERGES: the file is
+; the bests stay in memory (SPEC.md 142.14.3.3).  The save MERGES: the file is
 ; read again first (bz_dload, as hostile as at the entry) and the smaller best
-; of the two kept per course, matched by SAVE KEY (141.22.5.1: each image's
+; of the two kept per course, matched by SAVE KEY (142.22.5.1: each image's
 ; entries are in no order), so a second instance - a
 ; double-clicked .BZR opens one - never overwrites the first's bests with its
 ; older copy.  Preserves nothing.
 bz_dsave:
     mov al, [bz_newb]           ; a best, or the game's slot (save v2,
-    or al, [bz_gsave]           ; 141.19.6)
+    or al, [bz_gsave]           ; 142.19.6)
     jz .out
     mov byte [bz_gsave], 0
     push es
@@ -3881,7 +3881,7 @@ bz_dsave:
     add si, bz_dmine - bz_dat
     mov cx, BZD_SLOTB / 2
     rep movsw
-    call bz_dlife               ; ...and its LIVES GIVEN (141.55)
+    call bz_dlife               ; ...and its LIVES GIVEN (142.55)
     lea si, [di + bz_dmine - bz_dat]
     movsw
     movsw
@@ -3921,8 +3921,8 @@ bz_dsave:
 
 ; bz_dwrite - the image WHOLE to BONANZA.DAT, one od_write, no merge and no
 ; toast (the game's life at a course's entry, inside the bracket: SPEC.md
-; 141.19.6).  CF = 1 refused, and [bz_dwf] = 1 until a write is not (the info
-; card's NOT SAVED, 141.22.6).  Preserves ES.
+; 142.19.6).  CF = 1 refused, and [bz_dwf] = 1 until a write is not (the info
+; card's NOT SAVED, 142.22.6).  Preserves ES.
 bz_dwrite:
     push es
     push ds
@@ -3958,7 +3958,7 @@ bz_dslz:
     push es
     push ds
     pop es
-    mov di, bz_dat + BZD_SLOT   ; (and THE LIVES GIVEN after them, 141.55)
+    mov di, bz_dat + BZD_SLOT   ; (and THE LIVES GIVEN after them, 142.55)
     mov cx, (BZD_FILE - BZD_SLOT) / 2
     xor ax, ax
     rep stosw
@@ -3969,7 +3969,7 @@ bz_dslz:
     ret
 
 ; bz_dslots - each SLOT judged alone: the LOAD PART's (bzdat.inc, SPEC.md
-; 141.60.6), handed the two things of the image's it reads.  Preserves all but
+; 142.60.6), handed the two things of the image's it reads.  Preserves all but
 ; the flags.
 bz_dslots:
     push dx
@@ -3984,14 +3984,14 @@ bz_dslots:
 TOASTSTR bz_t_nosave, 'Best times not saved'
 
 %define OD_TVOL bz_homevol      ; the volume BONANZA.O88 was launched from,
-%include "os88data.inc"         ; banked at the entry (141.14.7.6), not where a
+%include "os88data.inc"         ; banked at the entry (142.14.7.6), not where a
                                 ; dialog has moved the instance since
 
 ; -----------------------------------------------------------------------------
-; RECORDED DEMOS ON THE DISK (SPEC.md 141.14.7): W saves the held log, L loads
+; RECORDED DEMOS ON THE DISK (SPEC.md 142.14.7): W saves the held log, L loads
 ; one through the Open dialog, a double-clicked .BZR opens with BONANZA, V
 ; copies a shipped demo part into the log, D benchmarks it - and HOME, where
-; every part is read from (141.14.7.6).
+; every part is read from (142.14.7.6).
 ; -----------------------------------------------------------------------------
 ; bz_home - stand where BONANZA.O88 was launched from before a part is read out
 ; of it: op_fetch reads the package BY NAME in the instance's folder, which the
@@ -4066,15 +4066,15 @@ bz_back:
 
 %ifdef BZDEV
 ; S on the desktop: the sound's own key (bzsound.inc bzs_skey), whose title is
-; fetched - so at home, as bz_launch's fetches are (SPEC.md 141.14.10's two
+; fetched - so at home, as bz_launch's fetches are (SPEC.md 142.14.10's two
 ; sound fetches: bzs_gfetch inside bz_launch's home, bzs_dstart here and in
 ; the entry proc, which runs at home)
 bz_skey:
-    call bzs_toggle             ; (on or off since SPEC.md 141.26.5)
+    call bzs_toggle             ; (on or off since SPEC.md 142.26.5)
     jmp bz_line4
 
 %endif
-; CF = 1 on kern_small, its refusal toasted (SPEC.md 141.1, 141.14.3.4).
+; CF = 1 on kern_small, its refusal toasted (SPEC.md 142.1, 142.14.3.4).
 ; Clobbers what bz_toast does.
 bz_bigok:
     cmp byte [bz_small], 0
@@ -4102,7 +4102,7 @@ bz_fsok:
 
 %ifdef BZDEV
 ; D (one press): THE DEMO BENCHMARK, bz_mode 3 - the held log replayed and
-; measured (SPEC.md 141.14.7.3)
+; measured (SPEC.md 142.14.7.3)
 bz_dkey_d:
     call bz_bigok
     jc .out
@@ -4115,7 +4115,7 @@ bz_dkey_d:
     ret
 
 ; W (one press): the held log through the SAVE dialog as `<NAME>.BZR` (SPEC.md
-; 141.14.7.1); bz_wdone writes it.  A dialog already up refuses, and that dialog is the answer.
+; 142.14.7.1); bz_wdone writes it.  A dialog already up refuses, and that dialog is the answer.
 bz_wkey:
     call bz_bigok
     jc .out
@@ -4147,7 +4147,7 @@ bz_wkey:
 .out:
     ret
 
-; L (one press): a log through the OPEN dialog (SPEC.md 141.14.7.2)
+; L (one press): a log through the OPEN dialog (SPEC.md 142.14.7.2)
 bz_lkey:
     call bz_bigok
     jc bz_wkey.out
@@ -4162,7 +4162,7 @@ bz_lkey:
 bz_wdone:
     call bz_gname
     mov al, BZ_P_KIT            ; THE KIT PINNED across the write: ES:BX is its
-    call op_pin                 ; tail (SPEC.md 141.25.4.4, 66.5.7.1)
+    call op_pin                 ; tail (SPEC.md 142.25.4.4, 66.5.7.1)
     call bz_rout                ; ES:BX, CX = the held log, one piece
     mov si, bz_dname
     xor dx, dx
@@ -4243,10 +4243,10 @@ bz_isbzr:
     ret
 
 ; bz_rin - a whole log, CX bytes (16 - 4,096) at ES:SI, into the session's
-; (SPEC.md 141.11.12.1): its header into bz_rlog, its runs into THE KIT's
+; (SPEC.md 142.11.12.1): its header into bz_rlog, its runs into THE KIT's
 ; tail.  bz_rin.di: DX bytes into DI first (bz_tdemo: the start block and the
 ; header, bz_tblk and bz_rlog adjacent) - and with CX = 0 the runs that follow
-; are a shipped demo's STREAM (SPEC.md 141.14.7.7), decoded into the tail by
+; are a shipped demo's STREAM (SPEC.md 142.14.7.7), decoded into the tail by
 ; the header's run count.  The kit is here (bz_rkit); a source selector is
 ; read from, never added to.  Preserves ES (and BX but in the decode arm);
 ; clobbers AX, CX, DX, SI, DI.
@@ -4274,7 +4274,7 @@ bz_rin:
     pop es
     pop ds
     ret
-; THE STREAM (SPEC.md 141.14.7.7): a run is the key's RANK in a move-to-front
+; THE STREAM (SPEC.md 142.14.7.7): a run is the key's RANK in a move-to-front
 ; list of the 128 key bytes, then its count, each an interleaved Elias gamma
 ; (1 and a bit while bits remain, 0 to end), MSB first.  The list is the
 ; tail's last 128 bytes (BZR_MTF), 7Fh, 0, 1 ... 7Eh; the tag DH holds the
@@ -4327,7 +4327,7 @@ bz_rin:
 .zb1:
     ret
 
-; bz_rout - the session's log as ONE piece for a write (141.11.12.1): its
+; bz_rout - the session's log as ONE piece for a write (142.11.12.1): its
 ; header copied to the kit's tail, ahead of its runs.  -> ES:BX = the log, CX
 ; = its bytes.  Clobbers AX, SI, DI.
 bz_rout:
@@ -4352,7 +4352,7 @@ bz_esz:
     add cx, BZR_RUNS
     ret
 
-; bz_rkit - CF = 1 when a log has no home (141.11.12.1): THE KIT is not here
+; bz_rkit - CF = 1 when a log has no home (142.11.12.1): THE KIT is not here
 ; and bz_kget is refused (aloud on the desktop; inside the bracket quiet,
 ; OP_SAYGATE).  Preserves every register but the flags.
 bz_rkit:
@@ -4377,14 +4377,14 @@ bz_rkit:
     ret
 
 ; -----------------------------------------------------------------------------
-; bz_lfile - a demo FILE, which is HOSTILE (SPEC.md 19, 141.14.7.2): [bz_dname]
+; bz_lfile - a demo FILE, which is HOSTILE (SPEC.md 19, 142.14.7.2): [bz_dname]
 ; in the instance's folder, CX its size (L: the dialog's, 16 - 4,096, AL = 0)
-; or the read's capacity (the double-click: 4,096, AL = 1, 141.14.7.5), read
+; or the read's capacity (the double-click: 4,096, AL = 1, 142.14.7.5), read
 ; into a TRANSIENT claim of exactly CX bytes (pinned, held for this call
 ; alone) and CHECKED IN FULL (bz_lchk) before a byte reaches bz_rlog, so a
 ; refused file leaves the session's log as it was and fetches no part.  The
 ; claim is an LDT selector on kern_mega: read into at ES:0, checked through
-; [es:], copied whole - never added to (141.14.13).  CF = 0: the log is the
+; [es:], copied whole - never added to (142.14.13).  CF = 0: the log is the
 ; file's, [bz_lsv] 2 and [bz_lfn] its name; CF = 1: refused and toasted.
 ; Preserves nothing.
 ; -----------------------------------------------------------------------------
@@ -4435,7 +4435,7 @@ bz_lfile:
 .chk:
     call bz_lchk                ; 2 - 8
     jc .ref
-    or si, si                   ; (accepted: 4 or 5 a NOTICE, 141.14.7.8 - the
+    or si, si                   ; (accepted: 4 or 5 a NOTICE, 142.14.7.8 - the
     jz .cp                      ; log plays, it may play another run)
     call bz_toast
 .cp:
@@ -4478,11 +4478,11 @@ bz_lfile:
     mov word [bz_lseg], 0
     ret
 
-; bz_lchk - 141.14.7.2's checks 2 - 8 on the log at ES:0, [bz_lfsz] bytes (16 -
+; bz_lchk - 142.14.7.2's checks 2 - 8 on the log at ES:0, [bz_lfsz] bytes (16 -
 ; 4,096: check 1 is the caller's, so the header is inside it).  -> CF = 1
 ; REFUSED, SI `Damaged demo file`; CF = 0 accepted, SI = 0 or the NOTICE
 ; `Demo from another build` - checks 4 and 5, the identity and the physics,
-; refuse nothing on a user's log and are taken LAST (SPEC.md 141.14.7.8: what
+; refuse nothing on a user's log and are taken LAST (SPEC.md 142.14.7.8: what
 ; does not break is played).  K indexes BZ_CRS_IDS only once bounded, and no
 ; run is read before N is tied to the length.  Clobbers AX, BX, CX, DX, DI, BP
 ; (a register here: no [bp]).
@@ -4496,7 +4496,7 @@ bz_lchk:
     cmp word [es:2], 'R1'
     jne bz_lref
     mov bl, [es:BZR_CRS]        ; 3: the course, the material, the flags
-    cmp bl, [bz_ncrs]           ; (the list's count, data: SPEC.md 141.58.36)
+    cmp bl, [bz_ncrs]           ; (the list's count, data: SPEC.md 142.58.36)
     jae bz_lref
     cmp byte [es:BZR_MAT], BZ_NMAT
     jae bz_lref
@@ -4544,7 +4544,7 @@ bz_lchk:
     jne .out
     cmp bp, [es:BZR_STEPS + 2]
     jne .out
-    xor si, si                  ; PASSED; 4 and 5 are NOTICES (141.14.7.8)
+    xor si, si                  ; PASSED; 4 and 5 are NOTICES (142.14.7.8)
     mov bl, [es:BZR_CRS]        ; 4: the course's IDENTITY, this build's (K
     xor bh, bh                  ; bounded by 3)
     shl bx, 1
@@ -4576,7 +4576,7 @@ bz_argget:
 .out:
     ret
 
-; a DOUBLE-CLICKED .BZR (SPEC.md 141.14.7.5): no size comes with it, so the
+; a DOUBLE-CLICKED .BZR (SPEC.md 142.14.7.5): no size comes with it, so the
 ; read is bounded by its CAPACITY - 4,096, FERR_BIG decided from the directory
 ; before any data is read - and its bytes are the size.  Not .BZR refused; the
 ; document's folder stood in; bz_lfile's claim, read, checks and copy; home
@@ -4627,13 +4627,13 @@ bz_onwake:
 
 %ifdef BZDEV
 ; V (one press): the next SHIPPED demo, the rows in turn, into the
-; held log (SPEC.md 141.14.7.4) - its part fetched at home, copied whole (a
-; PART is trusted: the tool checked it, 141.10.6.2) and dropped.  It replaces
+; held log (SPEC.md 142.14.7.4) - its part fetched at home, copied whole (a
+; PART is trusted: the tool checked it, 142.10.6.2) and dropped.  It replaces
 ; the session's last log, as a new play does.
 bz_vkey:
     call bz_bigok
     jc .out
-    call bz_rkit                ; (the log's home, 141.11.12.1)
+    call bz_rkit                ; (the log's home, 142.11.12.1)
     jc .out
     call bz_home
     jc .out
@@ -4658,7 +4658,7 @@ bz_vkey:
 %endif
 ; a new held log (L, V): the lines that name it and offer its keys - the demo
 ; keys and the log's line (line 0 has no refused-replay reason any more: such
-; a log plays, SPEC.md 141.14.7.8)
+; a log plays, SPEC.md 142.14.7.8)
 bz_dheld:
     mov byte [bz_err], 0
 %ifdef BZDEV
@@ -4670,27 +4670,27 @@ bz_heldl:   db 5, 6, 0ffh
 %endif
 
 %ifdef BZDEV
-; T (one press): the control, KEYS or MOUSE (SPEC.md 141.14.8)
+; T (one press): the control, KEYS or MOUSE (SPEC.md 142.14.8)
 bz_tkey:
     xor byte [bz_ctl], 1
     mov si, bz_tlines
     jmp bz_redraw
 bz_tlines:  db 3, 6, 0ffh
 
-; bz_onkey's one-press instrument keys under bz_dev (SPEC.md 141.26.6): the
+; bz_onkey's one-press instrument keys under bz_dev (SPEC.md 142.26.6): the
 ; key (lower case), its handler; 0 ends it
 bz_devk:    db 'd'
-            dw bz_dkey_d        ; the demo benchmark (141.14.7.3)
+            dw bz_dkey_d        ; the demo benchmark (142.14.7.3)
             db 'l'
-            dw bz_lkey          ; load a demo (141.14.7.2)
+            dw bz_lkey          ; load a demo (142.14.7.2)
             db 'v'
-            dw bz_vkey          ; the next shipped demo (141.14.7.4)
+            dw bz_vkey          ; the next shipped demo (142.14.7.4)
             db 'w'
-            dw bz_wkey          ; save the held log (141.14.7.1)
+            dw bz_wkey          ; save the held log (142.14.7.1)
             db 't'
-            dw bz_tkey          ; the control, KEYS or MOUSE (141.14.8)
+            dw bz_tkey          ; the control, KEYS or MOUSE (142.14.8)
             db 's'
-            dw bz_skey          ; the sound (141.20.4), at home
+            dw bz_skey          ; the sound (142.20.4), at home
             db 0
 %endif
 
@@ -4713,7 +4713,7 @@ bz_title: db 'Bounce Bonanza',0
 bz_credits: dw bz_title, bz_ck1, bz_ck2, bz_ck3, bz_ck4, bz_ck5, bz_ck6, bz_ck7, bz_ck8, bz_credit1, 0
 bz_credit1: db 'Contributed by Elendilon',0
 bz_ck1:     db 'Arrows roll, Space hop',0       ; the player's keys no menu carries
-bz_ck2:     db 'Shift/Ctrl/Z grip, P pause',0        ; (SPEC.md 141.26.7)
+bz_ck2:     db 'Shift/Ctrl/Z grip, P pause',0        ; (SPEC.md 142.26.7)
 bz_ck3:     db 'Bksp back to the flag',0
 bz_ck4:     db 'Pad: Enter play, Space info',0
 bz_ck5:     db 'Pad: V demo, F6 replay',0
@@ -4721,52 +4721,52 @@ bz_ck6:     db 'F5 save replay',0
 bz_ck7:     db 'F or Alt+Enter: window',0
 bz_ck8:     db 'Esc: map, or quit',0
 
-bz_ncrs:    BZ_CRS_COUNTS       ; SPEC.md 141.58.36: THE COUNTS, data - the list's
+bz_ncrs:    BZ_CRS_COUNTS       ; SPEC.md 142.58.36: THE COUNTS, data - the list's
 bz_ndemo    equ bz_ncrs + 1         ; courses, its shipped demos, the map's pads; every
 bz_pcount   equ bz_ncrs + 2         ; table below BZ_CRS_MAX rows wide (+ the pathway, title)
 bz_cnames:  BZ_CRS_NAMES        ; ...their NAMEs, BZ_CRS_NAMEB bytes each
 bz_cballs:  BZ_CRS_BALLS        ; ...their balls, a byte each
 bz_clims:   BZ_CRS_LIMS         ; ...their time limits, whole seconds of BZ_SECSTEPS
-                                ; steps, a word each (0 none; wave 7, 141.18.3)
+                                ; steps, a word each (0 none; wave 7, 142.18.3)
 bz_cids:    BZ_CRS_IDS          ; ...their identities, a word each
-bz_ckeys:   BZ_CRS_KEYS         ; ...their SAVE KEYS, a word each (141.22.5.1)
-; (their songs: each course part's own section S since SPEC.md 141.50.3 - no table)
+bz_ckeys:   BZ_CRS_KEYS         ; ...their SAVE KEYS, a word each (142.22.5.1)
+; (their songs: each course part's own section S since SPEC.md 142.50.3 - no table)
 bz_carena:  BZ_CRS_ARENA        ; ...their arena reserves, paragraphs, a word each
 %if BZ_NCRS2 + BZ_NSHC
-bz_cwpar:   BZ_CRS_WPARA        ; SPEC.md 141.30.5: each course's WORLD part's paragraphs in its ONE part (0: none)
+bz_cwpar:   BZ_CRS_WPARA        ; SPEC.md 142.30.5: each course's WORLD part's paragraphs in its ONE part (0: none)
 %endif
 %if BZ_NSHC
-bz_cshn:    BZ_CRS_SHN          ; SPEC.md 141.30.12.5: each course's SHEETS (0: one picture part),
+bz_cshn:    BZ_CRS_SHN          ; SPEC.md 142.30.12.5: each course's SHEETS (0: one picture part),
 bz_cshi:    BZ_CRS_SHI          ; its first entry's offset in bz_shtab,
 bz_shtab:   BZ_SHTAB            ; and an entry a sheet: its paragraphs in the part (sheet 0's 0),
                                 ; m0, hic, tlo, thi
 %endif
-                                ; (the tool's, SPEC.md 141.25.4.2: bz_cload)
+                                ; (the tool's, SPEC.md 142.25.4.2: bz_cload)
 bz_cpals:   BZ_CRS_PALS         ; ...their CGA colour selects, a byte each (3D9h,
-                                ; wave 6, SPEC.md 141.16.6: bz_vinit)
+                                ; wave 6, SPEC.md 142.16.6: bz_vinit)
 bz_clocks:  BZ_CRS_LOCKS        ; ...their horizontal LOCKs, the CGA's c0 then the
-                                ; Hercules', FFh FFh none (SPEC.md 141.45: bz_vinit)
+                                ; Hercules', FFh FFh none (SPEC.md 142.45: bz_vinit)
 bz_cbots:   BZ_CRS_BOTS         ; ...their BOTTOM LINEs, a word each, 0 none
-                                ; (SPEC.md 141.45.4: bz_vstop's bottom stop)
+                                ; (SPEC.md 142.45.4: bz_vstop's bottom stop)
 bz_cstops:  BZ_CRS_STOPS        ; ...their other STOPS, t l r, three bytes each,
-                                ; 0 0 0 none (SPEC.md 141.45.5: bz_vstop)
+                                ; 0 0 0 none (SPEC.md 142.45.5: bz_vstop)
 bz_cspans:  BZ_CRS_SPANS        ; ...the SPAN their down and up stops bind over, a b,
-                                ; 255 0 none (SPEC.md 141.45.6: bz_vstop)
+                                ; 255 0 none (SPEC.md 142.45.6: bz_vstop)
 bz_s_dat:   db 'BONANZA.DAT', 0
 %include "bzvideo.inc"
-%include "bzcard.inc"           ; wave 8c (141.19.8): the cards
+%include "bzcard.inc"           ; wave 8c (142.19.8): the cards
 %include "bzgame.inc"
 %include "bzwheel.inc"
 %include "bzphys.inc"
-%include "bzfam.inc"            ; wave 9 (SPEC.md 141.25.6): the families' dispatch
+%include "bzfam.inc"            ; wave 9 (SPEC.md 142.25.6): the families' dispatch
 %include "bzsslog.inc"          ; the see-saw log, a diagnostic knob (BZSSLOG=1)
 %include "bzsound.inc"
-%include "bzmenu.inc"           ; SPEC.md 141.26: the window's button, menus and replays
-bz_ballgen:                     ; the balls generated at fetch (wave 9, 141.25.5):
-    BZ_LCALL BZO_BALLGEN        ; the LOAD PART's (bzballgen.inc; SPEC.md 141.60),
+%include "bzmenu.inc"           ; SPEC.md 142.26: the window's button, menus and replays
+bz_ballgen:                     ; the balls generated at fetch (wave 9, 142.25.5):
+    BZ_LCALL BZO_BALLGEN        ; the LOAD PART's (bzballgen.inc; SPEC.md 142.60),
     ret                         ; AX = the ball part, AX and ES kept
 %if BZ_KIT_BMB > 4 * BZ_BOXB
- %error "bz_cxkit copies a kit class's bitmap to bz_boxbuf (SPEC.md 141.37.4)"
+ %error "bz_cxkit copies a kit class's bitmap to bz_boxbuf (SPEC.md 142.37.4)"
 %endif
 %if 4 * BZ_BOXB < 512
  %error "bz_hgen: BZ_HTAB's 512 bytes do not fit bz_boxbuf"
@@ -4778,41 +4778,41 @@ bz_ballgen:                     ; the balls generated at fetch (wave 9, 141.25.5
  %error "bz_dmine shares bz_boxbuf: BONANZA.DAT's image does not fit it"
 %endif
 
-; --- the part table (SPEC.md 141.11.3.1, 20.12) --------------------------------
-; BZ_CRS_MAX course rows + BZ_CRS_MAX demo rows (SPEC.md 141.58.36: those past the list's RESERVED,
-; bzparts.lst's BZRES.BIN) + ... (no sound rows since SPEC.md 141.50), in the Makefile's
+; --- the part table (SPEC.md 142.11.3.1, 20.12) --------------------------------
+; BZ_CRS_MAX course rows + BZ_CRS_MAX demo rows (SPEC.md 142.58.36: those past the list's RESERVED,
+; bzparts.lst's BZRES.BIN) + ... (no sound rows since SPEC.md 142.50), in the Makefile's
 ; order, every one OP_LAZY | OP_COMP - and a play's SMALL ones, the balls, the
 ; sound part, the songs (the fanfare is one) and the families' code parts
-; (wave 9, SPEC.md 141.25.6.2), OP_ARENA: ONE claim between
-; them (SPEC.md 141.25.4), so a play holds three claims with the pathway held
+; (wave 9, SPEC.md 142.25.6.2), OP_ARENA: ONE claim between
+; them (SPEC.md 142.25.4), so a play holds three claims with the pathway held
 ; and two without.  The three balls, then each course
 ; (BZ_COURSES's order, bzcourse.inc's rows, every one the CGA's), the sound
 ; and its songs, and a shipped demo a course (every one but BENCH).  Fetched by bz_launch on the desktop (op_fetch,
 ; 1942's pattern) and dropped when the bracket returns.
 OS88_PARTS_BEGIN 2 * BZ_CRS_MAX + 3 + 2 * BZ_TITLE + BZ_NFROW + 2 + BZ_NTEST
-    BZ_CRS_PARTS                            ; K: BZ<K>.BIN (the balls: the bundle's, 141.25.5.2; a world part in its ONE part, 141.30.5)
-    BZ_DEMO_PARTS                           ; BZ_P_DEMO + i: BZD<NAME>.BZZ, a stream (141.14.7.4, 141.14.7.7)
-    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_SHELL: BZSHELL.BIN, far-called (141.19.2)
-    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_PATH: BZPATH.BIN, the pathway (141.19.5)
+    BZ_CRS_PARTS                            ; K: BZ<K>.BIN (the balls: the bundle's, 142.25.5.2; a world part in its ONE part, 142.30.5)
+    BZ_DEMO_PARTS                           ; BZ_P_DEMO + i: BZD<NAME>.BZZ, a stream (142.14.7.4, 142.14.7.7)
+    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_SHELL: BZSHELL.BIN, far-called (142.19.2)
+    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_PATH: BZPATH.BIN, the pathway (142.19.5)
 %if BZ_TITLE
-    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_TITLE: BZTITLE.BIN, the title (141.23)
-    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_TDEMO: BZTDEMO.BIN, its demos (141.23.3)
+    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_TITLE: BZTITLE.BIN, the title (142.23)
+    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_TDEMO: BZTDEMO.BIN, its demos (142.23.3)
 %endif
-    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_KIT: BZKIT.BIN, the standard kit, HELD (141.37.5)
-    BZ_FAM_PARTS                            ; BZ_P_FAM on: the fetch families', then the BUNDLE (141.25.6.9)
-    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_VGA: BZVGA.BIN, the VGA's writers, far-called (141.46.6)
-    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_LOAD: BZLOAD.BIN, a load's code, far-called, HELD (141.60)
+    OS88_PART OP_ASSET, OP_LAZY | OP_COMP   ; BZ_P_KIT: BZKIT.BIN, the standard kit, HELD (142.37.5)
+    BZ_FAM_PARTS                            ; BZ_P_FAM on: the fetch families', then the BUNDLE (142.25.6.9)
+    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_VGA: BZVGA.BIN, the VGA's writers, far-called (142.46.6)
+    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_LOAD: BZLOAD.BIN, a load's code, far-called, HELD (142.60)
 %ifdef BZDEV
-    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_TEST: BZTEST.BIN, the test part, far-called (141.26.6.2)
+    OS88_PART OP_SEG, OP_LAZY | OP_COMP     ; BZ_P_TEST: BZTEST.BIN, the test part, far-called (142.26.6.2)
 %endif
 OS88_PARTS_END
 %if BZ_P_DEMO != BZ_P_CRS + BZ_CRS_MAX || BZ_P_CRS != 0 || BZ_CRS_PATH != BZ_CRS_MAX
- %error "the demo rows follow the courses', at most one a course (SPEC.md 141.14.7.4)"
+ %error "the demo rows follow the courses', at most one a course (SPEC.md 142.14.7.4)"
 %endif
 
 %define OS88UI_ABOUT
 %define OS88UI_NOGLYPH          ; (the Play Game button alone: no box, no dot)
-%define OS88UI_ABFIT            ; (the keys' card on a CGA content box, SPEC.md 141.26.7)
+%define OS88UI_ABFIT            ; (the keys' card on a CGA content box, SPEC.md 142.26.7)
 %include "os88ui.inc"
 %define OS88ALT_MAPONLY          ; (bz_exitchk reads the edge off its key map: bzgame.inc)
 %include "os88alt.inc"
@@ -4826,17 +4826,17 @@ OS88_PARTS_END
 VAR bz_win,2
 VAR bz_abon,1
 VAR bz_small,1                  ; 1 = kern_small (no timer slot): refused
-VAR bz_page,1                   ; the face's page: 0 MAIN, 1 RESULTS (141.14.3.2)
+VAR bz_page,1                   ; the face's page: 0 MAIN, 1 RESULTS (142.14.3.2)
 VAR bz_pgo,1                    ; 1: this key left RESULTS (or a refused replay):
                                 ; bz_onkey repaints MAIN whole after it
 VAR bz_pc,1                     ; the course's part row (BZ_P_CRS + K)
 VAR bz_bform,1                  ; the HELD balls' form: 0 the CGA's, 1 Hercules-
-                                ; translated (bz_hxlat, bz_bget; 141.25.5.2)
+                                ; translated (bz_hxlat, bz_bget; 142.25.5.2)
 VAR bz_mat,1                    ; THIS launch's material, 0 rubber, 1 steel,
                                 ; 2 glass (bz_launch; bz_pinit copies its
-                                ; BZ_MATTAB record, SPEC.md 141.11.5.2)
+                                ; BZ_MATTAB record, SPEC.md 142.11.5.2)
 VAR bz_dkk,1                    ; the held-key guard: the make code of the C, M
-                                ; or N not yet seen up, 0 none (141.11.11.2)
+                                ; or N not yet seen up, 0 none (142.11.11.2)
 VAR bz_fw,2                     ; the face: content width, height, origin
 VAR bz_fh,2
 VAR bz_ox,2
@@ -4846,59 +4846,59 @@ VAR bz_fy,2
 bz_lbuf     equ bz_boxbuf       ; the face's line (bzface.inc, bzwface.inc: built and
                                 ; drawn at once, on the desktop) SHARES the box
                                 ; buffers, which are the bracket's and a fetch's
-                                ; scratch only (SPEC.md 141.19.8.1)
+                                ; scratch only (SPEC.md 142.19.8.1)
 VAR bz_shfp,4                   ; the shell part's far pointer (bz_shcall)
 %ifdef BZDEV
-VAR bz_tfp,4                    ; the TEST part's far pointer (BZ_TCALL, SPEC.md 141.26.6.2)
+VAR bz_tfp,4                    ; the TEST part's far pointer (BZ_TCALL, SPEC.md 142.26.6.2)
 %endif
-VAR bz_lfp,4                    ; the LOAD part's far pointer (BZ_LCALL, SPEC.md 141.60)
-VAR bz_dlo,2                    ; D3 (SPEC.md 141.24.5.2): the part's section D,
+VAR bz_lfp,4                    ; the LOAD part's far pointer (BZ_LCALL, SPEC.md 142.60)
+VAR bz_dlo,2                    ; D3 (SPEC.md 142.24.5.2): the part's section D,
 VAR bz_dhi,2                    ; [bz_dlo, bz_dhi) (0, 0 none), and C, the cells
 VAR bz_clo,2                    ; (bz_cexp's, from the directory: every split
 VAR bz_chi,2                    ; cell's offset is bounded inside D, bz_drec)
-VAR bz_ffo,2                    ; SPEC.md 141.28.2: section F, [bz_ffo, bz_ffe) (0, 0
+VAR bz_ffo,2                    ; SPEC.md 142.28.2: section F, [bz_ffo, bz_ffe) (0, 0
 VAR bz_ffe,2                    ; none: bz_dfind's), and each table's offset in the
 VAR bz_fsb,2 * BZ_FSHAPE_MAX    ; part (bz_dval's; bzphys.inc's bz_fhp reads them)
 VAR bz_shpend,2                 ; byte 1: a paint put off while a course was held (a word: the run stays even)
-; the game (wave 8b, SPEC.md 141.19.5): the pathway's state, held in memory
+; the game (wave 8b, SPEC.md 142.19.5): the pathway's state, held in memory
 VAR bz_nopen,4                  ; a bit a pad: OPEN (pad 0 from a new game's start; a dword)
 VAR bz_ndone,4                  ; ...and DONE (a finish in time)
 VAR bz_nrop,4                   ; ...the routes OPENED (a bit a route)
 VAR bz_nrtk,4                   ; ...and TAKEN (a secret's reveal; a subset)
 VAR bz_ppad,1                   ; the pad the marble rests on (the slot's +2)
 VAR bz_phold,1                  ; 1: the pathway's part is HELD (bz_cload, bz_phrel)
-VAR bz_kseg,2                   ; THE KIT's segment (bz_kget's, op_seg's; bz_cxkit reads it, SPEC.md 141.37.4)
+VAR bz_kseg,2                   ; THE KIT's segment (bz_kget's, op_seg's; bz_cxkit reads it, SPEC.md 142.37.4)
 VAR bz_phre,1                   ; ...1 while the pathway is re-entered from the hold
 %ifdef BZDEV
-VAR bz_phforce,1                ; HARNESS: nonzero never holds it (141.22.7); never set by the package
+VAR bz_phforce,1                ; HARNESS: nonzero never holds it (142.22.7); never set by the package
 %endif
 VAR bz_lives,1                  ; lives left (5 at a new game, a LIFE pickup's up to BZ_LVMAX; 0 the game is over)
-VAR bz_lfx,1                    ; SPEC.md 141.55: the LIFE pickup's - 0 none may be taken; else a game's course
-                                ; plays, its pad's base in the `once` pool + 1 (141.55.7)
+VAR bz_lfx,1                    ; SPEC.md 142.55: the LIFE pickup's - 0 none may be taken; else a game's course
+                                ; plays, its pad's base in the `once` pool + 1 (142.55.7)
 VAR bz_nlife,BZ_LF_ONCE / 8     ; ...a bit a `once` LIFE the game has given (the slot's, BZD_LIFE; the part sets it)
-VAR bz_pwck,1                   ; wave 8R (141.22.4.4): the course Enter at a pad plays
-VAR bz_nst,(BZ_NSIGN + 1) & ~1  ; each SIGN's pose (bz_ltrue's SIGN case, bz_nset; 141.22.4.1), even
+VAR bz_pwck,1                   ; wave 8R (142.22.4.4): the course Enter at a pad plays
+VAR bz_nst,(BZ_NSIGN + 1) & ~1  ; each SIGN's pose (bz_ltrue's SIGN case, bz_nset; 142.22.4.1), even
 VAR bz_ingame,1                 ; 1: inside the game's bracket (bz_fullscreen's rounds)
 VAR bz_slot,1                   ; the save's slot played, 0 - 2 (8c chooses; 0 until then)
 VAR bz_gsave,1                  ; 1: the game's slot to be written (bz_dsave)
-VAR bz_retry,1                  ; wave 8c (141.19.8): 1 R on the game's pause card
+VAR bz_retry,1                  ; wave 8c (142.19.8): 1 R on the game's pause card
 VAR bz_xmode,1                  ; ...1 EXPLORE (the slot's mode, while the game plays; 0 else)
 %if BZ_TITLE
-VAR bz_tmode,1                  ; SPEC.md 141.23.4: 1 a TITLE DEMO plays, 2 a course demo of the title's chain
+VAR bz_tmode,1                  ; SPEC.md 142.23.4: 1 a TITLE DEMO plays, 2 a course demo of the title's chain
 VAR bz_twhy,1                   ; ...why its play left: 'p' play, 27 Esc, F or Alt+Enter (leave), 1 another key in a course demo
 VAR bz_tlast,1                  ; ...the title demo last shown (0FFh none)
 VAR bz_tsel,1                   ; ...the one fetched
 VAR bz_tgame,1                  ; ...1: a game was played (its slot written at the bracket's end)
 VAR bz_tlfsr,2                  ; ...the title's LFSR (bz_trand)
 VAR bz_tnew,2                   ; ...1: no BONANZA.DAT at the launch - the first title demo
-                                ; is a RUBBER one (141.23.3.1); a word: the title's bytes stay odd
+                                ; is a RUBBER one (142.23.3.1); a word: the title's bytes stay odd
 %else
 VAR bz_tpad,1                   ; (the VARs stay even: the title's seven bytes
 %endif                          ; are odd, and bz_dev evens them)
-; THE WINDOW (SPEC.md 141.26): the button, the face's layout, the menus, the
+; THE WINDOW (SPEC.md 142.26): the button, the face's layout, the menus, the
 ; replays and the suspended bracket
 %ifdef BZDEV
-VAR bz_dev,1                    ; HARNESS: 1 the instruments' keys and face (141.26.6); never set by the package
+VAR bz_dev,1                    ; HARNESS: 1 the instruments' keys and face (142.26.6); never set by the package
 %else
 VAR bz_dpad,1                   ; (in bz_dev's place: the title's seven bytes are odd)
 %endif
@@ -4925,7 +4925,7 @@ VAR bz_wsc,2
 VAR bz_wsr,2
 VAR bz_wsn,2
 VAR bz_earm,1                   ; the Erase armed, slot 1 - 3 (0 none)
-VAR bz_susp,1                   ; BZ_SU_*: the bracket left for the window from (141.26.4)
+VAR bz_susp,1                   ; BZ_SU_*: the bracket left for the window from (142.26.4)
 VAR bz_towin,1                  ; 1: F or Alt+Enter asked for the window (bz_exitchk)
 VAR bz_rsm,1                    ; 1: the next bz_play RESUMES a course (no bz_pinit, no new log)
 VAR bz_rown,1                   ; 1: the held log is a play the player recorded (Save Replay's)
@@ -4933,7 +4933,7 @@ VAR bz_wpad,1                   ; (the VARs stay even)
 VAR bz_rbest,2                  ; bz_rscan: the greatest number, its file's size,
 VAR bz_rbsz,4                   ; and the course's name's tail, `NAMES.BZR`
 VAR bz_rtail,10
-; the pathway's play (wave 8R, SPEC.md 141.22.4: bonanza.asm's THE PATHWAY)
+; the pathway's play (wave 8R, SPEC.md 142.22.4: bonanza.asm's THE PATHWAY)
 VAR bz_ptho,2                   ; the part's tables (BZC2 +42) ...
 VAR bz_ptro,2                   ; ...their ROUTES ...
 VAR bz_ptko,2                   ; ...and KEYS (bz_ppose's)
@@ -4981,16 +4981,16 @@ VAR bz_crdy0,2
 VAR bz_crdbk,2
 VAR bz_crdbs,2
 VAR bz_crdgr,2
-; the game (SPEC.md 141.14.3): the held log's line, the bests
+; the game (SPEC.md 142.14.3): the held log's line, the bests
 VAR bz_homedir,2                ; where BONANZA.O88 was launched from: its
-                                ; folder (141.14.7.6) ...
+                                ; folder (142.14.7.6) ...
 VAR bz_lsn,2                    ; line 6: the last play's or replay's steps
 VAR bz_lsf,2                    ; ...its falls (to 9,999)
 bz_dmine    equ bz_boxbuf       ; bz_dsave's: ours, while the disk's is merged in -
                                 ; on the desktop, where the box buffers are free
                                 ; (the bracket's and a fetch's scratch, the face's
-                                ; line built and drawn at once: 141.19.8.1);
-                                ; bz_font's 512 bytes are too few since BZS6 (141.60.6)
+                                ; line built and drawn at once: 142.19.8.1);
+                                ; bz_font's 512 bytes are too few since BZS6 (142.60.6)
 VAR bz_dat,BZD_FILE             ; BONANZA.DAT's image, always this build's whole
                                 ; file (bz_dnorm): what the face shows and the
                                 ; save writes
@@ -5008,7 +5008,7 @@ VAR bz_datw,1                   ; 1: the failed save was toasted this session
 VAR bz_pkey,1                   ; FFh while P is HELD since its last edge (PAUSE)
 VAR bz_ptyp,1                   ; 1: bz_exitchk took a typed P (bz_kedge)
 VAR bz_btyp,1                   ; ...and a typed Backspace (RETURN)
-; the demos on the disk and the mouse (SPEC.md 141.14.7, 141.14.8)
+; the demos on the disk and the mouse (SPEC.md 142.14.7, 142.14.8)
 VAR bz_awdir,2                  ; bz_home: where the user was, to go back to
 VAR bz_lseg,2                   ; L's and the double-click's staging claim, 0 none
 VAR bz_lfsz,2                    ; ...its size, then the bytes read
@@ -5026,11 +5026,11 @@ VAR bz_vk,1                     ; V: the next shipped demo, 0 - BZ_NDEMO - 1
 %endif
 VAR bz_ctl,1                    ; T: the control, 0 KEYS, 1 MOUSE (the session's)
 %ifdef BZDEV
-VAR bz_dtr,1                    ; D stopped measuring at 65,535 frames (141.14.7.3)
+VAR bz_dtr,1                    ; D stopped measuring at 65,535 frames (142.14.7.3)
 %endif
 VAR bz_rw,1                     ; the held log's run width: 2, or 3 with TILT
 VAR bz_tilt,1                   ; the frame's TILT BYTE, capx << 4 | capy: 88h a
-                                ; keyboard play's (bz_input, SPEC.md 141.14.8.2)
+                                ; keyboard play's (bz_input, SPEC.md 142.14.8.2)
 VAR bz_tby,1                    ; the STEP's tilt byte (bz_step: the play's
                                 ; frame's, the replay's run's, 88h the autopilot's)
 VAR bz_tanc,1                   ; 1: anchor the stick at the next frame
@@ -5038,7 +5038,7 @@ VAR bz_tarm,1                   ; 1: the stick has been in its dead zone
 %ifdef BZDEV
 VAR bz_apilot,1                 ; a HARNESS byte, never set by the package: a
                                 ; play takes its key bytes from the autopilot
-                                ; (bzphys.inc bz_step; bonanzagame, 141.14.14)
+                                ; (bzphys.inc bz_step; bonanzagame, 142.14.14)
 %endif
 VAR bz_tax,BZT_SIZE             ; the stick's x axis (bzgame.inc bz_tmouse) ...
 VAR bz_tay,BZT_SIZE             ; ...and its y axis
@@ -5055,9 +5055,9 @@ BZ_SS_VARS                      ; the see-saw log (bzsslog.inc, a diagnostic kno
 BZ_SND_VARS
 VAR bz_osum,2 * BZ_OSROWS        ; the occluder rows' summary (bz_osmake): a row's greatest s', t'
 %if BZ_TITLE
-VAR bz_tblk,BZ_TSTART           ; SPEC.md 141.23.3: a title demo's START BLOCK (bz_tapply), bz_rlog right
+VAR bz_tblk,BZ_TSTART           ; SPEC.md 142.23.3: a title demo's START BLOCK (bz_tapply), bz_rlog right
 %endif                          ; after it (bz_tdemo copies the two as one)
-VAR bz_rlog,BZR_RUNS            ; THE REPLAY LOG's HEADER (SPEC.md 141.11.12.1):
+VAR bz_rlog,BZR_RUNS            ; THE REPLAY LOG's HEADER (SPEC.md 142.11.12.1):
                                 ; `BZR1`, the course (+4), the material (+5),
                                 ; flags, the steps, the runs' count; the runs
                                 ; are in THE KIT's tail (BZR_K).  The recorder

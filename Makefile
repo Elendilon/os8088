@@ -2320,7 +2320,7 @@ KNOBS := $(strip $(foreach k,VIDEO HERCSEG RTC DISKCNT DISKAL BOOTDIAG FLOPPY1 \
                              FONT INSTCHUNK NOPICOMEM PM_BASE PM_SB_PORT ANIMOFF DISINK0 \
                              BOOTPROF STKDIAG BOOTMARK BOOTHALT BOOTSTOP NOPS2 MOUIDSLOW MOUDIAG MOUROUND KBDDIAG DOSRMARK FDDSLOW TRACKRUN NOHDCYL HDCYLPROBE SBDRAGOFF SBRATE SBRATE286 SBIDLE \
                              ETHPROF FTPDSLOW FTPDBG \
-                             KERN_SMALL KERN_EMU KERN_MEGA MEGATRAP PICLOSE MEGADIAG MEGAFDMASK FSNOSTAMP THEMEDARK TITLESNAP FONTSLOW SPLSTARS NOSIZESNAP NOFLUSHR NOUNAL NOVIDEXT MEMGRAN LDDIAG DRVDIAG BAND NOPLANE NOCOLFAST NOBLITCUT NOUIBLOCK NOMOUPRIV NOCHAINPRIV NOHEDGE NOLIVESND VPDIAG HFDIAG HFTRACE NOATBLIT1 NOATFAST NOATWALK NOATSBAR NOATROW NOATBLANK NOATPLAIN NOATCX NOATRESPAN NOATFETCH NOATCELL NOATTAIL NOATONE NOATSU NOCURDISK NOFDDPARK MSELOFF NOKDKBD VGADIRTY B3POISON DLJUNK DPTROM COMPRESS NOKZIP,\
+                             KERN_SMALL KERN_EMU KERN_MEGA MEGATRAP PICLOSE MEGADIAG MEGAFDMASK FSNOSTAMP THEMEDARK TITLESNAP FONTSLOW SPLSTARS NOSIZESNAP NOFLUSHR NOUNAL NOVIDEXT MEMGRAN LDDIAG DRVDIAG BAND NOPLANE NOCOLFAST NOBLITCUT NOUIBLOCK NOMOUPRIV NOCHAINPRIV NOHEDGE NOLIVESND VPDIAG HFDIAG HFTRACE NOATBLIT1 NOATFAST NOATWALK NOATSBAR NOATROW NOATBLANK NOATPLAIN NOATCX NOATRESPAN NOATFETCH NOATCELL NOATTAIL NOATONE NOATSU NOCURDISK NOFDDPARK MSELOFF NOKDKBD VGADIRTY B3POISON DLJUNK DPTROM COMPRESS NOKZIP VXNOBANK,\
                              $(if $($(k)),$(k)=$($(k)))))
 # **A KNOB KERNEL IS NOT THE SHIPPED KERNEL, so KERN_BUDGET does not bind it**
 # (kernel.asm guard 1). It is built to answer a question about a machine and
@@ -2363,7 +2363,7 @@ KNOBS := $(strip $(foreach k,VIDEO HERCSEG RTC DISKCNT DISKAL BOOTDIAG FLOPPY1 \
 # shipped kernel.bin's length and image, so the A/B compares one kernel read
 # two ways - and guards 1 and 5 bind it, as they bind what it stands in for.
 # NOKZIP beside a real diagnostic is still -DKERN_KNOB through that knob.
-ifneq ($(filter-out KERN_SMALL=% KERN_EMU=% KERN_MEGA=% NOKZIP=% NOHEDGE=% NOPICOMEM=% NOLIVESND=% VPDIAG=% HFDIAG=% HFTRACE=% NOATBLIT1=% NOATFAST=% NOATWALK=% NOATSBAR=% NOATROW=% NOATBLANK=% NOATPLAIN=% NOATCX=% NOATRESPAN=% NOATFETCH=% NOATCELL=% NOATTAIL=% NOATONE=% NOATSU=%,$(KNOBS)),)
+ifneq ($(filter-out KERN_SMALL=% KERN_EMU=% KERN_MEGA=% NOKZIP=% NOHEDGE=% NOPICOMEM=% NOLIVESND=% VPDIAG=% HFDIAG=% HFTRACE=% NOATBLIT1=% NOATFAST=% NOATWALK=% NOATSBAR=% NOATROW=% NOATBLANK=% NOATPLAIN=% NOATCX=% NOATRESPAN=% NOATFETCH=% NOATCELL=% NOATTAIL=% NOATONE=% NOATSU=% VXNOBANK=%,$(KNOBS)),)
 VIDDEF += -DKERN_KNOB
 BOOT2_XSEC := 1
 endif
@@ -2925,14 +2925,19 @@ endif
 ifneq ($(PKGZ),)
 KMODARGS += --wrap $(PKGZ)
 ifeq ($(KERN_SMALL),)
+ifeq ($(PKGZ),lz4)
+KMODARGS += --split 0
+else
 KMODARGS += --plain 0
 endif
 endif
-# ...EXCEPT CTRL.DRV on kern_big, which ships PLAIN (SPEC.md 2.8.7): a desktop
-# gesture reads only its first MODS_SIZE bytes - the settings core - and a
-# packed stream's prefix decodes to nothing. It packs to 90% anyway, so what
-# that costs is two sectors of disk, and the decode it no longer pays (~85 ms
-# on the 8088) is about what those two sectors take to read.
+endif
+# ...EXCEPT CTRL.DRV on kern_big, which ships in TWO PARTS (SPEC.md 2.8.7): a
+# desktop gesture reads only its first MODS_SIZE bytes - the settings core -
+# and a packed stream's prefix decodes to nothing, so the core is PLAIN and
+# the panel behind it one raw LZ4 stream that the core expands itself
+# (modc_unz). Under PKGZ=lzb it ships plain, as it did before: the core names
+# LZ4.
 # ...and the compressor (SPEC.md 20.15) has no file of its own: it rides in
 # DISKOPS.DRV as that image's second entry (20.15.3), on both builds.
 # ...but $(KMODS) is NOT guarded, and that is the trap this comment exists for.
@@ -4408,8 +4413,12 @@ COREAPPS360 := $(CORE_TOOLS360) $(CORE_GAMES360)
 # 2026-11-30: with ZIP.DRV (SPEC.md 138) on the disk too, the two drivers took
 # it to 706 of 706 clusters and a 360KB machine could not write SYSTEM.CFG.
 # The game port's 17 clusters came off; 720KB and larger system disks keep it.
+# VESA.DRV is the SEVENTH, the owner's decision of 2026-12-05: "The VESA driver
+# can be left off 360k entirely; a machine booting off a 360k disk has no
+# business with a VESA gfx card." (SPEC.md 24.3.1.6). It also frees the
+# last cluster setup-360.img had. 720KB and larger system disks keep it.
 SYS360OMITDRV = $(BUILD)/cdrom.drv $(HMAIMG) $(BUILD)/xmem.drv \
-                $(KMODDIR)/cpwide.drv $(BUILD)/joystick.drv
+                $(KMODDIR)/cpwide.drv $(BUILD)/joystick.drv $(BUILD)/vesa.drv
 DRIVERS360 = $(if $(filter $(BUILD)/cdrom.drv,$(DRIVERS)),,$(error \
     DRIVERS360 filters $(BUILD)/cdrom.drv out of DRIVERS and it is not \
     there - SPEC.md 119.6.7's omission now matches nothing))$(filter-out \
@@ -4795,9 +4804,10 @@ $(shell mkdir -p $(BUILD); \
 # also why it is a prerequisite below.
 $(BUILD)/saver.bin: drivers/saver/saver.asm drivers/saver/svcube.inc \
                     drivers/saver/svstars.inc drivers/saver/svshape.inc \
-                    drivers/saver/svfish.inc drivers/saver/svcfg.inc \
+                    drivers/saver/svfish.inc drivers/saver/svcoffee.inc \
+                    drivers/saver/svcfg.inc \
                     apps/wire/wiresin.inc drivers/os88drv.inc apps/os88api.inc \
-                    apps/os88ui.inc apps/os88line.inc apps/os88gfx.inc \
+                    apps/os88ui.inc apps/os88gfx.inc \
                     | $(BUILD)
 	$(NASM) -f bin -w+error $(SAVDEF) -I drivers/ -I apps/ -I drivers/saver/ \
 		-I apps/wire/ -o $@ drivers/saver/saver.asm
@@ -4805,6 +4815,19 @@ $(BUILD)/saver.bin: drivers/saver/saver.asm drivers/saver/svcube.inc \
 
 $(BUILD)/saver.drv: $(BUILD)/saver.bin tools/os88drv.py $(PKGZSTAMP)
 	$(OS88DRV) $(BUILD)/saver.bin -o $@
+
+# Flying Coffee's optional 16-colour VGA sprite sheet (SPEC.md 79.5.12).
+# Transparent 'CZ' LZ4 container expanded on read by OSAPI_FILE_READ; rides
+# every 720KB, 1.2MB, 1.44MB, mega, emu and live system disk, and util360.img
+# at 360KB (like UTILWALL360, keeping os8088-360.img and setup-360.img paired;
+# SAVER.DRV falls back cleanly to its built-in 1bpp sprites when absent).
+COFFEEVGA     := $(BUILD)/coffee.vga
+COFFEEVGAARG  := SYSTEM:$(COFFEEVGA)
+
+$(COFFEEVGA): drivers/saver/mkcoffeevga.py tools/os88cz.py tools/os88lz.py $(PKGZSTAMP) | $(BUILD)
+	python3 drivers/saver/mkcoffeevga.py -o $@.raw
+	python3 tools/os88cz.py pack $@.raw -o $@ $(if $(filter lzb,$(PKGZ)),--lzb,$(if $(filter store,$(PKGZ)),--store,--lz4))
+	@rm -f $@.raw
 
 # THMPAL.DRV - the Customize... window for Color's eight presets (SPEC.md
 # 76.14). An overlay for SAVER.DRV's own two reasons: it is mostly DATA (ten
@@ -5498,6 +5521,14 @@ SETUPART := $(BUILD)/setup/SETUP.ART
 SETUPART360 := $(BUILD)/setup/compact/SETUP.ART
 SETUPART_FOR = $(if $(filter $(BUILD)/setup-360.img,$@),$(SETUPART360),$(SETUPART))
 SETUPARG = $(if $(filter $@,$(SETUPIMGS) $(MEGASETUPIMGS)),AUTOSTRT:$(SETUPLNK) $(SETUPART_FOR) $(SETUPCAT))
+# ...and INSTALL's SETUP EDITION in the root instead of the standard one
+# (SPEC.md 117.11.6): the Drivers, release-disk, media and Wire pages and the
+# floppy art are reached only from the Setup boot, so only these disks carry
+# them. One recipe per geometry still builds both twins, through these.
+SYSINSTFOR = $(if $(filter $@,$(SETUPIMGS)),$(SETUPINST),$(SYSINST))
+MEGAINSTFOR = $(if $(filter $@,$(MEGASETUPIMGS)),$(MEGASETUPINST),$(MEGAINST))
+# (their prerequisite lines sit under the two rules: a prerequisite is
+# expanded where it is read, and the variables are defined there)
 
 # Recheck optional release disks after on-demand builds. The generator keeps
 # the catalog timestamp when its contents match, so the image stays current.
@@ -5539,10 +5570,10 @@ $(SETUPISO): $(SETUPUSB) $(SYSDOCRAW) tools/os88iso.py
 $(MEGASETUPISO): $(MEGASETUPUSB) $(SYSDOCRAW) tools/os88iso.py
 	python3 tools/os88iso.py -o $@ --boot-image $(MEGASETUPUSB) --file README.TXT=$(SYSDOCRAW)
 
-$(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINST) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # The 720KB 3.5" DD disk (SPEC.md 19). It is the geometry the machines
@@ -5554,10 +5585,10 @@ $(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIM
 #
 # Same boot sector as the 360KB disk (see boot360.bin above): 9 spt, 2 heads,
 # 80 cylinders instead of 40, and the boot sector never counts cylinders.
-$(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS720) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS720) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 720 \
 		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(filter-out $(addprefix SYSTEM:,$(SYS720OMIT)),$(SYSOPTIONALARGS)) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINST) $(COREAPPSARGS720) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(filter-out $(addprefix SYSTEM:,$(SYS720OMIT)),$(SYSOPTIONALARGS)) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS720) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # The 1.2MB 5.25" HD disk (SPEC.md 19). The geometry of the machine the 720KB
@@ -5581,10 +5612,10 @@ $(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS)
 # Its OWN boot sector, unlike the pair above it: 15 spt is a different track
 # shape, and boot/boot.asm's whole knowledge of a disk is SPT and HEADS. See
 # build/boot120.bin's rule for why that is three sectors and not four.
-$(IMG120) $(SETUPIMG120): $(BUILD)/boot120.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG120) $(SETUPIMG120): $(BUILD)/boot120.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1200 \
 		--boot $(BUILD)/boot120.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINST) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # ETHERTEST - the system disk with a SYSTEM.CFG that already asks for the
@@ -5701,14 +5732,16 @@ $(BUILD)/vesa.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg
 
+VFACEPKGS := isotron midirack wirechat realdmg
 .PHONY: vesatest
-vesatest: $(BUILD)/vesa.img $(BUILD)/vesa8.img $(BUILD)/vesablitd.img $(BUILD)/vxpics.img $(BUILD)/vesablit4.img $(BUILD)/vesafsx.img $(BUILD)/vesapref.img
+vesatest: $(BUILD)/vesa.img $(BUILD)/vesa8.img $(BUILD)/vesamenu2.img $(BUILD)/vesamenu2-8.img $(BUILD)/vesablitd.img $(BUILD)/vxpics.img $(BUILD)/vesablit4.img $(BUILD)/vesafsx.img $(BUILD)/vesapref.img $(BUILD)/vesagrow.img $(BUILD)/vesapx.img $(BUILD)/vesapx8.img $(BUILD)/vesadib.img $(BUILD)/vesadib8.img $(BUILD)/vesafsx8.img $(BUILD)/vxfsx8.img $(BUILD)/vesablitp.img $(BUILD)/vesaclip.img $(BUILD)/vesavid.img $(BUILD)/vesavid8.img $(BUILD)/vgavid.img $(foreach p,$(VFACEPKGS),$(BUILD)/vesafaces-$(p).img) $(BUILD)/walldepth.img $(BUILD)/walldepth0.img $(BUILD)/walldepthv.img $(BUILD)/walldepthv0.img $(BUILD)/walldepth8.img $(BUILD)/vesatrk.img $(BUILD)/vesablitp8.img $(BUILD)/vgablitp.img $(BUILD)/bpwalk.img $(BUILD)/bpwalk8.img $(BUILD)/bpwalkv.img
 	@echo "vesatest: build/vesa.img - VESA.DRV already wanted (SPEC.md 120.9);"
 	@echo "          build/vesa8.img the same with a 'VM' class byte asking 800x600x8;"
 	@echo "          build/vesablitd.img the same plus \\AUTOSTRT opening B:CITY.PCX,"
 	@echo "          and build/vxpics.img that B: - PiXEL and the picture (120.7)."
 	@echo "          build/vesablit4.img the same plus \\AUTOSTRT opening WireBall (120.3)."
-	@echo "          build/vesafsx.img opens Gorillas and build/vesapref.img Solitaire (120.5)."
+	@echo "          build/vesafsx.img opens Gorillas and build/vesapref.img Solitaire (120.5);"
+	@echo "          build/vesafsx8.img opens VESAFSX8 off build/vxfsx8.img (FSXM_VBE8, 120.16)."
 	@echo "          Run them with: python3 tests/vesa.py; vesa8.py; vesacp.py; vesablitd.py; vesablit4.py; vesafsx.py; vesapref.py"
 
 # ...and the depth blit's pair (SPEC.md 120.7, 106.27): the vesa.img system
@@ -5727,6 +5760,100 @@ $(BUILD)/vesablitd.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SY
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/CITY.LNK
+
+# ...and the menu save-under's pair (SPEC.md 5.8, 120.3.1 selector 4;
+# tests/vesamenu2.py): the vesa.img and vesa8.img system disks with TWO
+# windows opened at boot - \AUTOSTRT\NOTE.LNK, Notepad off A:, and
+# \AUTOSTRT\CALC.LNK, Calc off B: (build/apps.img) - because the defect it
+# was written against needs a window-cache SUB-RECT restore to have run first,
+# and one window never does one
+$(BUILD)/vxm2/NOTE.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxm2
+	python3 tools/os88lnk.py $@ 'APPS\NOTEPAD.O88'
+
+$(BUILD)/vxm2/CALC.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxm2
+	python3 tools/os88lnk.py $@ 'APPS\CALC.O88' --vol B
+
+$(BUILD)/vesamenu2.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxm2/NOTE.LNK $(BUILD)/vxm2/CALC.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxm2/NOTE.LNK AUTOSTRT:$(BUILD)/vxm2/CALC.LNK
+
+$(BUILD)/vesamenu2-8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxm2/NOTE.LNK $(BUILD)/vxm2/CALC.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxm2/NOTE.LNK AUTOSTRT:$(BUILD)/vxm2/CALC.LNK
+
+# ...the wallpaper at depth's (SPEC.md 120.25, tests/walldepth.py): the vesa.img
+# system disk with SYSTEM.CFG's 'WP' = 1 and SYSTEM\APPDATA\DESKWALL.WAL a
+# Bricks with its own sixteen RGB565 colours (flags bit 0); walldepth0.img the
+# same Bricks with no palette, and walldepthv.img the palette file on a disk
+# that boots the plain VGA (no 'DW' record), and walldepthv0.img the plain Bricks
+# there. Host-built, deterministic
+WALLDEPTH_PAL = 1a1423,3b2f5e,2f6b4f,3f8f9a,a63d40,8a4f9e,b8763a,cdb89a,6b5d57,6f8fe0,8fd16b,9fe3e0,e8766d,e39ad0,f2d479,fff4e0
+$(BUILD)/walldepth/DESKWALL.WAL: tools/os88wall.py kernel/wallart/bricks-c.png kernel/wallart/bricks-m.png | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth/t
+	python3 tools/os88wall.py -o $(BUILD)/walldepth/t --palette $(WALLDEPTH_PAL) bricks
+	cp $(BUILD)/walldepth/t/BRICKS.WAL $@
+
+$(BUILD)/walldepth0/DESKWALL.WAL: tools/os88wall.py kernel/wallart/bricks-c.png kernel/wallart/bricks-m.png | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth0/t
+	python3 tools/os88wall.py -o $(BUILD)/walldepth0/t bricks
+	cp $(BUILD)/walldepth0/t/BRICKS.WAL $@
+
+$(BUILD)/walldepth/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 9).to_bytes(2,'little') + b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepthv/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepthv
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepth.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+$(BUILD)/walldepth0.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth/system.cfg $(BUILD)/walldepth0/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth0/DESKWALL.WAL
+
+$(BUILD)/walldepthv.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepthv/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepthv/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+# ...the palette file on the 800x600x8 desktop (vesa8.img's 'VM' class byte):
+# the sixteen stay the EGA sixteen there (SPEC.md 120.25)
+$(BUILD)/walldepth8/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth8
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 9).to_bytes(2,'little') + b'VM' + bytes([3,4,0,0,0,0x8A]) + \
+	  b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepth8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth8/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth8/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+# ...and the plain Bricks on that VGA disk (the VGA before/after pixel compare)
+$(BUILD)/walldepthv0.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepthv/system.cfg $(BUILD)/walldepth0/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepthv/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth0/DESKWALL.WAL
 
 # ...and the 4-bit blit's (SPEC.md 120.3, tests/vesablit4.py): the same disk
 # with \AUTOSTRT\WBALL.LNK, a link to WIREBALL.O88 on the apps disk, whose
@@ -5750,6 +5877,18 @@ $(BUILD)/vxbd/GORIL.LNK: tools/os88lnk.py | $(BUILD)
 	@mkdir -p $(BUILD)/vxbd
 	python3 tools/os88lnk.py $@ 'GAMES\GORILLAS.O88' --vol B
 
+$(BUILD)/vxbd/TRK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'APPS\TRACKER.O88' --vol B
+
+# ...and Tracker's (tests/vesatrk.py, SPEC.md 45.6): its full screen on the
+# packed desktop's 1024x768 surface, which it lays out centred
+$(BUILD)/vesatrk.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/TRK.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/TRK.LNK
+
 $(BUILD)/vxbd/SOLIT.LNK: tools/os88lnk.py | $(BUILD)
 	@mkdir -p $(BUILD)/vxbd
 	python3 tools/os88lnk.py $@ 'GAMES\SOLITAIR.O88' --vol B
@@ -5760,11 +5899,264 @@ $(BUILD)/vesafsx.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSR
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/GORIL.LNK
 
+# ...and FSXM_VBE8's (SPEC.md 120.16, tests/vesafsx8.py): VESAFSX8, a gate
+# package that enters the 640x480x256 packed bracket, loads a grey ramp into
+# the DAC and draws bars across all five 64KB windows. The same two-disk
+# shape as VESABENCH: vesafsx8.img is vesa.img plus an \\AUTOSTRT link to
+# VESAFSX8.O88 on B:, and vxfsx8.img is that B:
+$(BUILD)/vesafsx8.bin: tests/vesafsx8/vesafsx8.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/vesafsx8/vesafsx8.asm
+	@echo "vesafsx8: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/vesafsx8.o88: $(BUILD)/vesafsx8.bin tools/os88pkg.py
+	python3 tools/os88pkg.py $(BUILD)/vesafsx8.bin -o $@
+
+$(BUILD)/vxbd/VESAFSX8.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESAFSX8.O88' --vol B
+
+$(BUILD)/vesafsx8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESAFSX8.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAFSX8.LNK
+
+$(BUILD)/vxfsx8.img: $(BUILD)/vesafsx8.o88 tools/os88disk.py | $(BUILD)
+	python3 tools/os88disk.py -o $@ --size 1440 $(BUILD)/vesafsx8.o88
+# ...and the plane blit's (SPEC.md 120.11.2, tests/vesablitp.py): Desk Clock,
+# whose colour face is four planes put down with OSAPI_GFX_BLITP and which
+# probed it, was refused on a packed display and drew its MONO face there
+$(BUILD)/vxbd/DKCLOK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'STIKAPPS\DESKCLOK.O88'
+
+$(BUILD)/vesablitp.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+# ...and its 8bpp and plain-VGA twins: tests/vesablitp.py holds the packed
+# faces to mode 12h's picture of the same clock
+$(BUILD)/vesablitp8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+$(BUILD)/vgablitp.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+# ...and the four packages of plan item R7 whose colour faces rode on that
+# one kernel fix (SPEC.md 120.27.1, tests/vesafaces.py): isoTron's window,
+# MIDIRack's transport art, WireChat's LEDs and RealDMG's frame, each on a
+# vesa.img system disk of its own with the package at the root and an
+# AUTOSTRT link to it (RealDMG with its demo cartridge beside it)
+VFACEX_realdmg := apps/realdmg/GBDEMO.GB
+$(BUILD)/vxbd/vface-%/VF.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(dir $@)
+	python3 tools/os88lnk.py $@ '$(shell echo $* | tr a-z A-Z).O88'
+
+$(BUILD)/vesafaces-%.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/vface-%/VF.LNK $(BUILD)/%.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(BUILD)/$*.o88 $(VFACEX_$*) AUTOSTRT:$(BUILD)/vxbd/vface-$*/VF.LNK
+
+# ...and the depth blit's clip gate (SPEC.md 120.11.3, tests/vesaclip.py):
+# tests/vesaclip/vesaclip.asm, a one-window package whose TIMER blits a block
+# with OSAPI_GFX_BLITD every 165 ms, on the vesa.img system disk at its root
+# and opened at boot by \\AUTOSTRT\\VCLIP.LNK
+$(BUILD)/vesaclip.bin: tests/vesaclip/vesaclip.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/vesaclip/vesaclip.asm
+	@echo "vesaclip: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/vesaclip.o88: $(BUILD)/vesaclip.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/vesaclip.bin -o $@
+
+$(BUILD)/vxbd/VCLIP.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESACLIP.O88'
+
+$(BUILD)/vesaclip.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VCLIP.LNK $(BUILD)/vesaclip.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(BUILD)/vesaclip.o88 AUTOSTRT:$(BUILD)/vxbd/VCLIP.LNK
+
+# ...and the planar blit's region walk (SPEC.md 5.4.3.6, tests/blitpwalk.py):
+# tests/bpwalk/bpwalk.asm, a one-window package whose TIMER puts a four-plane
+# block of all sixteen colours down with OSAPI_GFX_BLITP, DI bit 14, its clip
+# armed - on the VESA desktop at 16bpp and 8bpp and on a plain VGA (no
+# SYSTEM.CFG, so no VESA.DRV wanted), opened at boot by \\AUTOSTRT\\BPWLK.LNK
+$(BUILD)/bpwalk.bin: tests/bpwalk/bpwalk.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/bpwalk/bpwalk.asm
+	@echo "bpwalk: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/bpwalk.o88: $(BUILD)/bpwalk.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/bpwalk.bin -o $@
+
+$(BUILD)/vxbd/BPWLK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'BPWALK.O88'
+
+BPWALKDEPS := $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/BPWLK.LNK $(BUILD)/bpwalk.o88 $(SYSWALL) tools/os88disk.py
+BPWALKARGS = --boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/bpwalk.o88 AUTOSTRT:$(BUILD)/vxbd/BPWLK.LNK
+
+$(BUILD)/bpwalk.img: $(BPWALKDEPS) $(BUILD)/vxcfg/system.cfg
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS) $(BUILD)/vxcfg/system.cfg
+
+$(BUILD)/bpwalk8.img: $(BPWALKDEPS) $(BUILD)/vx8cfg/system.cfg
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS) $(BUILD)/vx8cfg/system.cfg
+
+$(BUILD)/bpwalkv.img: $(BPWALKDEPS)
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS)
+
 $(BUILD)/vesapref.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/SOLIT.LNK $(SYSWALL) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/SOLIT.LNK
+
+$(BUILD)/vxbd/NOTE.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'APPS\NOTEPAD.O88' --vol B
+
+# (tests/vesagrow.py): Note Pad, which opts in to OS88_PREFER_GROW (SPEC.md
+# 120.18), so it opens larger than its 440x260 VGA row on this desktop
+$(BUILD)/vesagrow.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/NOTE.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/NOTE.LNK
+# ...WIN16 reading the packed display (SPEC.md 120.19, tests/win16vesa.py): the
+# same disk with \AUTOSTRT\VESAPX.LNK, a link to the fixture VESAPX.EXE on B:
+# (`make win16fixtures`); the row builds that B: itself (WIN16, DOS.O88 and
+# the fixture) because the fixture only exists where the compiler was fetched;
+# vesapx8.img is the same with the 800x600x8 class (the byte-a-pixel arm)
+$(BUILD)/vxbd/VESAPX.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESAPX.EXE' --vol B
+
+$(BUILD)/vesapx.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESAPX.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAPX.LNK
+
+# The Browser's pictures at depth (SPEC.md 120.24, tests/browserdepth.py): the VESA system disk with
+# ETHER.DRV asked for as well (SYSTEM.CFG drivers 4 and 9) and \AUTOSTRT\BROWSER.LNK, a link to
+# BROWSER.O88 on B: (build/brtest360.img); the row serves the page and the pictures itself
+$(BUILD)/vxbd/BROWSER.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'BROWSER.O88' --vol B
+
+# ...and the same at 800x600x8 (the 'VM' class of vesa8.img): the arm leaves the DAC's sixteen colours alone there
+$(BUILD)/vxbr8/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vxbr8
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  ((1 << 9) | (1 << 4)).to_bytes(2,'little') + b'VM' + bytes([3,4,0,0,0,0x8A]) + b'\0\0')" > $@
+
+$(BUILD)/vesabr8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbr8/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxbr8/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vxbr/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vxbr
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  ((1 << 9) | (1 << 4)).to_bytes(2,'little') + b'\0\0')" > $@
+
+# ...and on a plain VGA (SYSTEM.CFG asks for ETHER.DRV alone): tests/brcover.py's VGA leg
+$(BUILD)/vgbr/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vgbr
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 4).to_bytes(2,'little') + b'\0\0')" > $@
+
+$(BUILD)/vgabr.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vgbr/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vgbr/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vesabr.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbr/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxbr/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vesapx8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VESAPX.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAPX.LNK
+# ...and WIN16's 256-colour DIBs at depth (SPEC.md 120.26, tests/win16dib.py):
+# the same two disks with a link to the fixture VESADIB.EXE
+$(BUILD)/vxbd/VESADIB.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESADIB.EXE' --vol B
+
+$(BUILD)/vesadib.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESADIB.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESADIB.LNK
+
+$(BUILD)/vesadib8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VESADIB.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESADIB.LNK
+# ...and the Video player's on an MCGA (SPEC.md 39.35.6, tests/videomcga.py):
+# the shipped system disk plus \AUTOSTRT\VMCGA.LNK, a link to the document V.V88
+# on B: (the row makes the clip and the B: disk), built into a VIDEO=mcga tree
+# so the player is open on a clip with no UI driven
+$(BUILD)/vxbd/VMCGA.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'V.V88' --vol B
+
+$(BUILD)/mcgavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(BUILD)/vxbd/VMCGA.LNK tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINST) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) AUTOSTRT:$(BUILD)/vxbd/VMCGA.LNK \
+		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(STIKNOTESOPT)
+
+# ...and the Video player at depth (SPEC.md 120.23, tests/videodepth.py): the
+# same disk with \AUTOSTRT\VVID.LNK, a link to the document V.V88 on B: (the
+# row makes the clip and a B: holding it and VIDEO.O88), so the player is open
+# on a 256-colour clip on a 1024x768x16 desktop with no UI driven
+$(BUILD)/vxbd/VVID.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'V.V88' --vol B
+
+$(BUILD)/vesavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
+
+$(BUILD)/vesavid8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
+
+# ...and the same on a plain VGA (no VESA.DRV wanted): the player's Preview is
+# what it always was there, the one-bit dither - the A/B leg of the row
+$(BUILD)/vgavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
 
 $(BUILD)/vxpics.img: $(BUILD)/pixel.o88 apps/pixel/samples/CITY.PCX tools/os88disk.py | $(BUILD)
 	python3 tools/os88disk.py -o $@ --size 1440 apps/pixel/samples/CITY.PCX $(BUILD)/pixel.o88
@@ -6856,7 +7248,7 @@ SYS360SPC := --spc 1
 $(IMG360) $(SETUPIMG360): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS360) $(SYSAPPS) $(STIKAPPS) $(STIKNOTESTXT) $(SYSROOT360) $(SYSINST) $(COREAPPS360) $(SYSLOGO) $(FACES360) $(FACELIC) $(SYSWALL360) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(SYS360SPC) \
 		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
-		$(DRIVERS360) $(SYSAPPSARGS) $(SYSWALL360ARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG360) $(SYSINST) $(COREAPPSARGS360) $(SYSLOGOARG) $(FACESARG360) \
+		$(DRIVERS360) $(SYSAPPSARGS) $(SYSWALL360ARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG360) $(SYSINSTFOR) $(COREAPPSARGS360) $(SYSLOGOARG) $(FACESARG360) \
 		$(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # AUTOSTARTTEST - the LINKS and AUTOSTART gate's disk (SPEC.md 26.10): the
@@ -7855,6 +8247,24 @@ $(BUILD)/nettree/emu/OS88.IDX: $(BUILD)/emu.img $(APPSIMG) $(WIN16IMG) apps/inst
 $(BUILD)/install.o88: $(BUILD)/install.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
 	$(OS88PKGB) $(BUILD)/install.bin -o $@
 
+# ...and its SETUP EDITION (SPEC.md 117.11.6), -DIN_SETUP_ED: the same source
+# with the pages only the Setup boot reaches, for $(SETUPIMGS)' roots alone. A
+# folder of its own so it lands as INSTALL.O88.
+SETUPINST := $(BUILD)/setupinst/install.o88
+$(BUILD)/setupinst/install.bin: $(IN_SRC) apps/os88api.inc apps/os88ui.inc \
+                      apps/os88dec.inc apps/os88link.inc apps/os88data.inc \
+                      drivers/httpfs/hfpkg.inc drivers/net/netpkg.inc \
+                      apps/os88sock.inc apps/install/OS88VER.TXT | $(BUILD)
+	@mkdir -p $(@D)
+	$(NASM) -f bin -w+error --before "[map all $(@D)/install.map]" \
+		$(IN_INC) -DIN_SETUP_ED -D"IN_REL='$(INREL)'" \
+		-D"IN_URL='$(INURL)'" -o $@ apps/install/install.asm
+	@echo "install (Setup edition): $(call FILESIZE,$@) bytes"
+
+$(SETUPINST): $(BUILD)/setupinst/install.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
+$(SETUPIMGS): $(SETUPINST)
+
 # ...and kern_emu's (SPEC.md 117.10.2), $(MEGAINST)'s shape: the same source
 # asking the emu tree, in a folder of its own so it lands as INSTALL.O88
 $(EMUDIR)/apps/install.bin: $(IN_SRC) apps/os88api.inc apps/os88ui.inc \
@@ -7940,8 +8350,19 @@ VBLKPARTS = --part $(BUILD)/vblk.bin
 # shipped VIDEO.O88 includes os88spkfx.inc as it always did. Assembled
 # -DPKG_MEGA into $(MEGAAPPDIR), the arm's own
 
-$(BUILD)/video.o88: $(BUILD)/video.bin $(BUILD)/vblk.bin tools/os88pkg.py $(PKGZSTAMP)
-	$(OS88PKG) $(BUILD)/video.bin -o $@ $(VBLKPARTS)
+# THE SHIPPED PLAYER'S COLD PART (SPEC.md 120.23.1): part 1, the MCGA's copy of
+# the band into mode 13h and the Preview poster at 16bpp, LINKED to the player
+# it ships in exactly as the kern_mega arm's is (below) - the same source,
+# apps/video/vcold.asm, assembled without -DPKG_MEGA. Fetched the first time
+# a machine needs it, from the package's own file
+$(BUILD)/vclink.inc: $(BUILD)/video.bin apps/video/vcold.asm tools/os88plink.py
+	python3 tools/os88plink.py $(BUILD)/video.bin $(BUILD)/video.map apps/video/vcold.asm $(VPDEF) -o $@
+$(BUILD)/vcold.bin: apps/video/vcold.asm apps/video/vcold.inc apps/video/vprof.inc $(BUILD)/vclink.inc apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I $(BUILD)/ $(VPDEF) -o $@ apps/video/vcold.asm
+# (VPDIAG=1 builds VIDEOD as VIDEO.O88 itself, which has none: VP_NOCOLD)
+VCOLDPART = $(if $(VPDIAG),,$(BUILD)/vcold.bin)
+$(BUILD)/video.o88: $(BUILD)/video.bin $(BUILD)/vblk.bin $(VCOLDPART) tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/video.bin -o $@ $(VBLKPARTS) $(if $(VPDIAG),,--part $(BUILD)/vcold.bin)
 
 # WIREFRAME (SPEC.md 78): a rotating solid drawn with nothing but
 # OSAPI_GFX_LINE, and a frame-rate readout, so 5.6.4.1's walk can be SEEN
@@ -8017,7 +8438,10 @@ $(SBSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.sbpkg*
 	@touch $@
 
-$(PKGZSTAMP): | $(BUILD)
+# The encoder is a prerequisite of the stamp, so a change to it repacks every
+# file the stamp reaches: package rules name os88pkg.py but not the encoder it
+# imports, and a tree could ship streams from two encoders (vsp1/p-sdk).
+$(PKGZSTAMP): tools/os88lz.py | $(BUILD)
 	@rm -f $(BUILD)/.pkgz $(BUILD)/.pkgz-lz4 $(BUILD)/.pkgz-lzb
 	@touch $@
 
@@ -8256,6 +8680,7 @@ $(BUILD)/browser.bin: apps/browser/browser.asm apps/browser/brnet.inc \
 # the two cannot drift (SPEC.md 20.11) - the same reason tests/socktest has it.
 $(BUILD)/telnet.bin: apps/telnet/telnet.asm apps/telnet/tetxt.inc \
                      apps/telnet/teansi.inc apps/telnet/tezm.inc \
+                     apps/telnet/teser.inc \
                      apps/os88m83.inc apps/os88dec.inc \
                      apps/os88con.inc apps/os88cp437.inc \
                      apps/os88api.inc \
@@ -9081,6 +9506,43 @@ $(BUILD)/GETPSP.COM: tests/dostrap/getpsp.asm | $(BUILD)
 $(BUILD)/dospsp360.img: $(BUILD)/GETPSP.COM tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/GETPSP.COM
 
+# ...and the DIRECTION flag's (SPEC.md 96.7.2.3): INT 21h called with DF SET,
+# as Lotus 1-2-3's loader calls it, must still find and open a file, and hand
+# DF back set. The probe looks for itself by a lower-case name, so the disk
+# holds nothing but itself.
+$(BUILD)/DFFLAG.COM: tests/dostrap/dfflag.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/dfflag.asm
+
+$(BUILD)/dosdf360.img: $(BUILD)/DFFLAG.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/DFFLAG.COM
+
+# ...and MAXALLOC's (SPEC.md 96.8.4): an .EXE whose header asks for 40h
+# paragraphs past its image gets that block, and AH=48h the rest.
+$(BUILD)/MAXAL.EXE: tests/dostrap/maxal.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/maxal.asm
+
+$(BUILD)/dosmaxal360.img: $(BUILD)/MAXAL.EXE tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/MAXAL.EXE
+
+# ...and AH=45h/46h's (SPEC.md 96.11.13): a duplicated handle shares the
+# file's pointer, and closing the copy commits it while the original stays
+# open. The probe makes, writes, reads back and deletes its own file, so the
+# disk holds nothing but itself and must be writable.
+$(BUILD)/DUPFH.COM: tests/dostrap/dupfh.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/dupfh.asm
+
+$(BUILD)/dosdup360.img: $(BUILD)/DUPFH.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/DUPFH.COM
+
+# ...and the line editor's (SPEC.md 96.7.4): AH=0Ah reads `abz BS c Enter` as
+# `abc`, and an arrow key read with AH=08h is a 0 and then its scan. The row
+# types the keys, so the disk holds nothing but the probe.
+$(BUILD)/LINEIN.COM: tests/dostrap/linein.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/linein.asm
+
+$(BUILD)/doslinein360.img: $(BUILD)/LINEIN.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/LINEIN.COM
+
 # ...and the FCB file calls' (SPEC.md 96.56): WordPerfect 4.1's AH=33h, 37h and
 # 0Fh 10h 11h 13h 16h 27h 28h. The probe makes, writes, reads back, finds and
 # deletes its own files, so the disk holds nothing but itself - and must be
@@ -9314,6 +9776,9 @@ doscom: $(BUILD)/dostype360.img $(BUILD)/doscom360.img $(BUILD)/dosexe360.img $(
         $(BUILD)/dosdfsel360.img \
         $(BUILD)/dosfcb360.img $(BUILD)/dosren360.img $(BUILD)/dossh360.img \
         $(BUILD)/dospsp360.img $(BUILD)/dosfcbio360.img \
+        $(BUILD)/dosdf360.img $(BUILD)/dosdup360.img \
+        $(BUILD)/doslinein360.img \
+        $(BUILD)/dosmaxal360.img \
         $(BUILD)/dosshrink360.img $(BUILD)/doslong360.img \
         $(BUILD)/dosrange360.img $(BUILD)/irqgrab360.img
 
@@ -9435,7 +9900,7 @@ $(BUILD)/browser.imgpart.bin: $(BUILD)/browser.bin $(BUILD)/brimage_part_symbols
                            drivers/net/netpkg.inc \
                            tools/brdlsyms.py apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/browser/ -I apps/pixel/ \
-	        -I drivers/net/ -I $(BUILD)/ \
+	        -I drivers/net/ -I $(BUILD)/ $(PKGSBDEF) \
 	        --before "[map all $(@:.bin=.map)]" \
 	        -o $@ apps/browser/brimage_part.asm
 	@echo "browser image part: $(call FILESIZE,$@) bytes"
@@ -10664,6 +11129,12 @@ $(BUILD)/msstk.bin: tests/msstk/msstk.asm apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -o $@ tests/msstk/msstk.asm
 $(BUILD)/msstk.o88: $(BUILD)/msstk.bin tools/os88pkg.py $(PKGZSTAMP)
 	$(OS88PKG) $(BUILD)/msstk.bin -o $@
+# SPEC.md 8.2's fixture, for tests/wdss.py: a task that never yields and spins
+# mostly on a stack that is not LOW_SEG, for cooperative mode's watchdog
+$(BUILD)/wdstk.bin: tests/wdstk/wdstk.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/wdstk/wdstk.asm
+$(BUILD)/wdstk.o88: $(BUILD)/wdstk.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/wdstk.bin -o $@
 # SPEC.md 5.4.1.5's fixture, for tests/b4walk.py: one window, one OSAPI_GFX_BLIT4
 # of a dithered block in its W_PAINT. The row writes its own scratch disk.
 $(BUILD)/b4walk.bin: tests/b4walk/b4walk.asm apps/os88api.inc | $(BUILD)
@@ -11841,6 +12312,58 @@ $(BUILD)/breadxt-check360.img: $(BUILD)/breadxt.o88 $(BREADXTFILES) $(BUILD)/bbn
 	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/breadxt.o88 $(BREADXTFILES) $(BUILD)/bbnum.o88 $(BREADXTBRIDGES)
 	@python3 tools/os88disk.py --verify $@
 .PHONY: breadxtcheckdisk
+
+# --- PrintWorks XT, desktop publishing for os8088 (docs/PRINTWORKS-SPEC.md) ---
+$(eval $(call CC_PACKAGE,printwrk,printwrk,PRINTWRK.OVL,$(BUILD)/PWCORE.BIN,part,$(BUILD)/PWFONT.BIN $(BUILD)/PWVEC.BIN $(BUILD)/PWTHUMB.BIN $(BUILD)/PWCHOOS.BIN $(BUILD)/PWFONTHD.BIN))
+PRINTWRKSRC := $(wildcard apps/printwrk/*.c apps/printwrk/*.h)
+PWARTPARTS  := $(BUILD)/PWCORE.BIN $(BUILD)/PWFONT.BIN $(BUILD)/PWFONTHD.BIN $(BUILD)/PWVEC.BIN $(BUILD)/PWTHUMB.BIN $(BUILD)/PWCHOOS.BIN
+$(PWARTPARTS) apps/printwrk/pw_art_ids.h apps/printwrk/icon.inc apps/printwrk/assoc.inc apps/printwrk/glyph.inc: \
+        tools/os88pwart.py tools/pw_clipart.py \
+        $(wildcard apps/win16/fonts/*.txt) $(wildcard apps/pagedesk/fonts/*.t88) \
+        faces/archivo.t88 faces/charter.t88 | $(BUILD)
+	python3 tools/os88pwart.py build --build-dir $(BUILD) --app-dir apps/printwrk
+$(BUILD)/printwrk.raw.asm: $(PRINTWRKSRC) apps/printwrk/pw_art_ids.h apps/cc/gk.h
+$(BUILD)/printwrk.bin: $(wildcard apps/printwrk/*.inc) apps/printwrk/icon.inc \
+                       apps/printwrk/assoc.inc apps/printwrk/glyph.inc \
+                       apps/breadxt/draw.inc apps/cc/gk.inc apps/os88ui.inc \
+                       apps/os88img.inc apps/os88rgb.inc
+
+#> [Applications] printworks :: PrintWorks XT desktop publishing (cards, banners, calendars, printing)
+printworks: $(BUILD)/printwrk.o88
+PRINTWRKSAMP := $(addprefix $(BUILD)/pwsamp/,BIRTHDAY.PWX BANNER.PWX YARDSALE.PWX CALENDAR.PWX LABELS.PWX LETTERHD.PWX ENVELOPE.PWX CERT.PWX BAKESALE.PWX) \
+                apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG
+PRINTWRKFILES := $(BUILD)/printwrk.o88
+#> [Applications] printworksdisk :: PrintWorks XT software disk in all four floppy geometries
+printworksdisk: $(BUILD)/printwrk.img $(BUILD)/printwrk720.img $(BUILD)/printwrk120.img $(BUILD)/printwrk360.img
+$(BUILD)/printwrk.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk720.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 720 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk120.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1200 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk360.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+
+$(BUILD)/pwhost/t_printwrk: apps/printwrk/hosttest/t_printwrk.c $(PRINTWRKSRC) apps/printwrk/pw_art_ids.h
+	@mkdir -p $(BUILD)/pwhost
+	$(CC) -std=c99 -Wall -Wextra -Werror -Wno-unused-function -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+		-DPW_HOST_TEST -I apps/printwrk -I apps/printwrk/hosttest $< -o $@
+
+$(BUILD)/pwsamp.stamp: $(BUILD)/pwhost/t_printwrk
+	@mkdir -p $(BUILD)/pwsamp
+	$(BUILD)/pwhost/t_printwrk --emit-samples $(BUILD)/pwsamp
+	@touch $@
+
+#> [Test] printworkshost :: PrintWorks XT host tests (PWX codec, geometry, calendars, undo, ESC/P & PBM oracles)
+printworkshost: $(BUILD)/pwhost/t_printwrk
+	$(BUILD)/pwhost/t_printwrk
+	python3 tools/pw_escp_decode.py --selfcheck $(BUILD)/pwhost
+
+.PHONY: printworks printworksdisk printworkshost
 
 # --- Byteopoly, the vintage-computer trading game, in C (SPEC.md 131) -------
 # One C package, BYTEOPLY.O88: the resident image, an eager embedded overlay
@@ -13030,7 +13553,7 @@ ARCADE_SRC := apps/arcade/arcade.asm apps/os88joy.inc apps/arcade/arcdefs.inc ap
               apps/arcade/arcimp.inc apps/os88inflate.inc apps/os88data.inc \
               apps/arcade/arcface.inc apps/arcade/arcopt.inc \
               apps/arcade/arc6502.inc apps/arcade/arcqbs.inc \
-              apps/arcade/arcsnd.inc apps/arcade/arcland.inc drivers/sound/sndpkg.inc \
+              apps/arcade/arcsnd.inc apps/arcade/arcland.inc apps/arcade/arc13.inc drivers/sound/sndpkg.inc \
               apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc apps/os88pit.inc \
               apps/os88ui.inc apps/os88mega.inc apps/os88fsxw.inc
 # WHAT SHIPS HAS NO ROM IN IT (docs/plans/ARCADE-RELEASE-PLAN.md 2.1): each
@@ -15432,6 +15955,7 @@ VID486_CYLS ?= 250
 VID486CLIPS ?=
 $(BUILD)/videodiag.bin: apps/video/video.asm apps/video/vdec.inc apps/video/vosd.inc apps/video/vfx.inc apps/video/vprof.inc apps/video/vcold.inc apps/os88spk.inc apps/os88spkfx.inc apps/os88spkfx_t.inc apps/os88api.inc apps/os88alt.inc apps/os88ui.inc apps/os88rseq.inc apps/os88la.inc apps/os88xgap.inc apps/os88parts.inc apps/os88partsbody.inc apps/video/vblk.inc apps/os88mega.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -DVP_DIAG -o $@ apps/video/video.asm
+# (VIDEOD has no cold part: video.asm's VP_NOCOLD, SPEC.md 120.23.1)
 $(BUILD)/videodiag.o88: $(BUILD)/videodiag.bin $(BUILD)/vblk.bin tools/os88pkg.py $(PKGZSTAMP)
 	$(OS88PKG) $(BUILD)/videodiag.bin -o $@ $(VBLKPARTS)
 # VIDEOR.O88: VIDEOD with the READ LOG (SPEC.md 98.3.22.2) - every chunk the
@@ -15785,7 +16309,7 @@ $(BUILD)/os8088-encoder.zip: $(BUILD)/video.o88 $(VENCBOOT) tools/os88vbundle.py
 	python3 tools/os88vbundle.py $@ --player $(BUILD)/video.o88 --boot $(BUILD)
 
 # THE BOUNCE BONANZA COURSE BUILDER FOR PEOPLE WITH NO os8088 TREE (SPEC.md
-# 141.58.11): the window, the model and its job at the TOP of one folder, every
+# 142.58.11): the window, the model and its job at the TOP of one folder, every
 # tools/ module they import beside them (tools/bbeditbundle.py computes the list
 # with os88vbundle's closure), and the compiler's working files under data/ -
 # the courses, demos, music, the label font and the course lists - in one
@@ -15801,13 +16325,13 @@ $(BUILD)/os8088-course-builder.zip: tools/bbeditbundle.py tools/os88vbundle.py \
 	fonts/tallx.f8 Makefile $(BBGAME_BIN)/.stamp
 	@mkdir -p $(dir $@)
 	python3 tools/bbeditbundle.py $@ --bin $(BBGAME_BIN)
-# ADD TO THE GAME (SPEC.md 141.58.17, 141.58.36): the shipped build's own pieces, copied here so that
+# ADD TO THE GAME (SPEC.md 142.58.17, 142.58.36): the shipped build's own pieces, copied here so that
 # tools/bbgame.py can compose a BONANZA.O88 with the author's courses where there is no assembler - one build
 # holds up to BZ_CRS_MAX courses, its counts data, so the pieces are the shipped package's for every list -
 # with the shipped bzcourse.inc and the map of where its per-course tables sit (ONE probe assembly, seconds).
 # Shipped in the course builder's zip as bbgame-bin/. On demand.
 .PHONY: bbgamebin
-#> [Applications] bbgamebin :: Bounce Bonanza's prebuilt pieces for "add to the game" (tools/bbgame.py, SPEC.md 141.58.36): the shipped package's own, with their table map
+#> [Applications] bbgamebin :: Bounce Bonanza's prebuilt pieces for "add to the game" (tools/bbgame.py, SPEC.md 142.58.36): the shipped package's own, with their table map
 bbgamebin: $(BBGAME_BIN)/.stamp
 $(BBGAME_BIN)/.stamp: $(BUILD)/bonanza.o88 tools/bbgame.py
 	python3 tools/bbgame.py prebuild $(BBGAME_BIN) --build $(BUILD)
@@ -16812,12 +17336,12 @@ $(BUILD)/emu.img: KMODDIR := $(EMUDIR)
 # gate's own SYSTEM.CFG with bit 5 set, which is the absolute mouse's bit and
 # not its row number (drv_cfgbit), and it is reused verbatim rather than copied.
 $(BUILD)/emu.img: $(EMUDRIVERS) $(SYSAPPS) $(SYSWIMP) $(STIKAPPS) $(STIKNOTESTXT) $(SYSROOT) $(EMUINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) \
-                  $(FACES) $(FACELIC) $(BUILD)/vmmcfg/system.cfg $(SYSWALL) \
+                  $(FACES) $(FACELIC) $(BUILD)/vmmcfg/system.cfg $(SYSWALL) $(COFFEEVGA) \
                   tools/os88disk.py
 	@$(MAKE) BUILD=$(EMUDIR) KERN_EMU=1 $(EMUDIR)/boot.bin $(EMUDIR)/boothd.sys $(EMUDIR)/coldhma.sys
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(EMUDIR)/boot.bin --kernel $(EMUDIR)/$(KERNNAME) \
-		$(EMUDRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG) $(EMUINST) $(COREAPPSARGS) $(SYSDOC) \
+		$(EMUDRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG) $(EMUINST) $(COREAPPSARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(BUILD)/vmmcfg/system.cfg \
 		$(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
@@ -17164,7 +17688,7 @@ $(MEGAAPPDIR)/vfx.bin: apps/video/vfx.asm apps/video/vfx.inc apps/os88spkfx.inc 
 # assembly wrote ($(STKLST)), so it is rebuilt with the player and with its
 # defines ($(VPDEF): a diag player's part carries the profile)
 $(MEGAAPPDIR)/vclink.inc: $(MEGAAPPDIR)/video.bin apps/video/vcold.asm tools/os88plink.py
-	python3 tools/os88plink.py $(MEGAAPPDIR)/video.bin $(MEGAAPPDIR)/video.map apps/video/vcold.asm $(VPDEF) -o $@
+	python3 tools/os88plink.py $(MEGAAPPDIR)/video.bin $(MEGAAPPDIR)/video.map apps/video/vcold.asm $(VPDEF) -DPKG_MEGA -o $@
 $(MEGAAPPDIR)/vcold.bin: apps/video/vcold.asm apps/video/vcold.inc apps/video/vprof.inc $(MEGAAPPDIR)/vclink.inc apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I $(MEGAAPPDIR)/ $(VPDEF) -DPKG_MEGA -o $@ apps/video/vcold.asm
 $(MEGAAPPDIR)/video.o88: $(MEGAAPPDIR)/video.bin $(BUILD)/vblk.bin $(BUILD)/vblkpm.bin $(MEGAAPPDIR)/vfx.bin $(MEGAAPPDIR)/vcold.bin tools/os88pkg.py $(PKGZSTAMP)
@@ -17224,6 +17748,21 @@ $(MEGAAPPDIR)/install.bin: $(IN_SRC) apps/os88api.inc apps/os88ui.inc \
 
 $(MEGAAPPDIR)/install.o88: $(MEGAAPPDIR)/install.bin tools/os88pkg.py $(PKGZSTAMP)
 	$(OS88PKG) $(MEGAAPPDIR)/install.bin -o $@
+
+# ...and its Setup edition, $(SETUPINST)'s shape, for $(MEGASETUPIMGS) alone
+MEGASETUPINST := $(MEGAAPPDIR)/setupinst/install.o88
+$(MEGAAPPDIR)/setupinst/install.bin: $(IN_SRC) apps/os88api.inc apps/os88ui.inc \
+                           apps/os88dec.inc apps/os88link.inc apps/os88data.inc \
+                           drivers/httpfs/hfpkg.inc drivers/net/netpkg.inc \
+                           apps/os88sock.inc apps/install/OS88VER.TXT Makefile | $(BUILD)
+	@mkdir -p $(@D)
+	$(NASM) -f bin -w+error --before "[map all $(@D)/install.map]" \
+		$(IN_INC) -DIN_SETUP_ED -D"IN_REL='$(INREL)'" \
+		-DPKG_MEGA -D"IN_URL='$(INMEGAURL)'" -o $@ apps/install/install.asm
+
+$(MEGASETUPINST): $(MEGAAPPDIR)/setupinst/install.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $< -o $@
+$(MEGASETUPIMGS): $(MEGASETUPINST)
 
 # XTMP3's arm (SPEC.md 121): the PC speaker's and the Covox's protected-mode
 # ISR copies, which it carries as the Audio Player's own source
@@ -17323,6 +17862,23 @@ $(BUILD)/arcrelmega120.img: $(MEGAAPPDIR)/arcade.o88 $(BUILD)/arcade/ARCADE.TXT 
 	python3 tools/os88disk.py -o $@ --size 1200 $(APPDATAFOLDER) $< $(BUILD)/arcade/ARCADE.TXT
 	@python3 tools/os88disk.py --verify $@
 
+# tests/vesafaces.py's RealDMG leg on kern_mega (mega-vesafaces): the gate disk
+# as vesafaces-realdmg.img has it, but with kern_mega's ARM of the package -
+# the shipped RealDMG refuses there (REALDMG-SPEC 10.3.4) - so os88qmpmega's
+# twin carries REALDMG.O88 from here and not the plain one. A prerequisite of
+# no `make` target: tests/megaport.txt's `want=` names it
+$(BUILD)/vesafaces-realdmg-m.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/vface-realdmg/VF.LNK $(MEGAAPPDIR)/realdmg.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(MEGAAPPDIR)/realdmg.o88 $(VFACEX_realdmg) AUTOSTRT:$(BUILD)/vxbd/vface-realdmg/VF.LNK
+
+# ...and PiXEL's ARM for the same gate on kern_mega (tests/vesasu.py's
+# mega-vesasu): vxpics.img with the arm's PIXEL.O88, named by megaport.txt's
+# `want=` and built by no `make` target
+$(BUILD)/vxpics-m.img: $(MEGAAPPDIR)/pixel.o88 apps/pixel/samples/CITY.PCX tools/os88disk.py | $(BUILD)
+	python3 tools/os88disk.py -o $@ --size 1440 apps/pixel/samples/CITY.PCX $(MEGAAPPDIR)/pixel.o88
+
 #> [Kernels] megapkgs :: print each kern_mega package arm against its shipped build
 megapkgs: $(MEGAPKGS) $(patsubst $(MEGAAPPDIR)/%,$(BUILD)/%,$(MEGAPKGS))
 	@python3 tests/unit/t_megapkg.py --sizes
@@ -17372,8 +17928,35 @@ MEGATOOLSARGS = SYSTEM:$(BUILD)/syscheck.o88 SYSTEM:$(MEGADIR)/fscheck.drv
 # guard is that a mega disk cannot ship without it.
 # LIGHTPEN.DRV is filtered out: kern_mega has no pen row (SPEC.md 9.17).
 MEGADRIVERS = $(if $(filter $(BUILD)/ether.drv,$(DRIVERS)),,$(error \
-    MEGADRIVERS expects $(BUILD)/ether.drv in DRIVERS - SPEC.md 72.25))$(filter-out \
-    %/coldhma.sys %/xmem.drv %/lightpen.drv,$(DRIVERS))
+    MEGADRIVERS expects $(BUILD)/ether.drv in DRIVERS - SPEC.md 72.25))$(patsubst \
+    $(BUILD)/vesa.drv,$(MEGADIR)/vesa.drv,$(filter-out \
+    %/coldhma.sys %/xmem.drv %/lightpen.drv,$(DRIVERS)))
+
+# kern_mega's VESA.DRV (SPEC.md 120.20): the shipped driver's source assembled
+# with -DPKG_MEGA, which adds the per-chipset bank register - code only
+# protected mode runs, and which the 360KB Setup disk, with no cluster to
+# spare, could not carry in the shipped image. It rides mega.img and its
+# siblings through $(MEGADRIVERS) and nowhere else.
+#> [Knobs] VXNOBANK=1 :: kern_mega's VESA.DRV without the per-chipset bank register (SPEC.md 120.20)
+# VXNOBANK=1 builds kern_mega's VESA.DRV WITHOUT vx_ident: no chip is named,
+# so every card banks by the reflected 4F05h, as it did before the Cirrus's
+# register. It is the switch for a field report that a card misbehaves, and
+# the A/B of the speed-up. The driver's own stamp, HFDEF's shape: flipping it
+# rebuilds the mega arm alone, and it is exempt from -DKERN_KNOB
+VXDEF :=
+ifneq ($(VXNOBANK),)
+VXDEF += -DVXNOBANK
+endif
+VXSTAMP := $(MEGADIR)/.vesadrv-$(if $(VXNOBANK),nobank,bank)
+$(shell mkdir -p $(MEGADIR); \
+        [ -f $(VXSTAMP) ] || { rm -f $(MEGADIR)/.vesadrv-* $(MEGADIR)/vesa.bin \
+                                     $(MEGADIR)/vesa.drv; touch $(VXSTAMP); })
+$(MEGADIR)/vesa.bin: drivers/vesa/vesa.asm drivers/os88drv.inc apps/os88api.inc kernel/vxabi.inc $(VXSTAMP) | $(BUILD)
+	@mkdir -p $(MEGADIR)
+	$(NASM) -f bin -w+error -DPKG_MEGA $(VXDEF) -I drivers/ -I apps/ -I kernel/ -o $@ drivers/vesa/vesa.asm
+	@echo "vesa (PKG_MEGA): $(call FILESIZE,$@) bytes"
+$(MEGADIR)/vesa.drv: $(MEGADIR)/vesa.bin tools/os88drv.py $(PKGZSTAMP)
+	$(OS88DRV) $(MEGADIR)/vesa.bin -o $@
 $(BUILD)/mega.img $(MEGASETUPIMG): KMODDIR := $(MEGADIR)
 # The ordinary images assemble the shared kernel/boot/DOS inputs; the setup
 # twins wait for that build and reuse its outputs.
@@ -17383,12 +17966,12 @@ $(MEGASETUPIMG): $(BUILD)/mega.img
 # -DKD_MEGA, into $(MEGADIR)/kdos/, so the shipped $(SYSROOT) stays
 # byte-identical and a copy carried to the other kernel refuses in a sentence.
 $(BUILD)/mega.img $(MEGASETUPIMG): $(MEGADRIVERS) $(MEGAINST) $(call MEGASUB,$(SYSAPPS) $(SYSWIMP)) $(call MEGASUB,$(SYSOPTIONAL)) $(STIKAPPS) $(STIKNOTESTXT) $(call MEGASUB,$(COREAPPS)) $(SYSDOC) $(SYSLOGO) \
-                   $(FACES) $(FACELIC) $(SYSWALL) tools/os88disk.py $(MEGASRC)
+                   $(FACES) $(FACELIC) $(SYSWALL) $(COFFEEVGA) tools/os88disk.py $(MEGASRC)
 	@$(if $(SETUPARG),:,$(MAKE) BUILD=$(MEGADIR) KERN_MEGA=1 $(if $(NOKZIP),NOKZIP=1) $(MEGADIR)/boot.bin $(MEGADIR)/boothd.sys $(MEGADIR)/kdos/DOS.O88)
 	@$(if $(SETUPARG),:,$(MAKE) KMODDIR=$(BUILD) $(BUILD)/syscheck.o88)
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(MEGADIR)/boot.bin --kernel $(MEGADIR)/$(KERNNAME) \
-		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINST) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
+		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(COFFEEVGAARG) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # ...and the 1.2MB 5.25" HD twin (kern_mega's
@@ -17403,12 +17986,12 @@ $(MEGASETUP120): $(BUILD)/mega120.img
 # reading a file the other is still writing reads it as 0 bytes)
 $(BUILD)/mega120.img: | $(BUILD)/mega.img
 $(BUILD)/mega120.img $(MEGASETUP120): $(MEGADRIVERS) $(MEGAINST) $(call MEGASUB,$(SYSAPPS) $(SYSWIMP)) $(call MEGASUB,$(SYSOPTIONAL)) $(STIKAPPS) $(STIKNOTESTXT) $(call MEGASUB,$(COREAPPS)) $(SYSDOC) $(SYSLOGO) \
-                   $(FACES) $(FACELIC) $(SYSWALL) tools/os88disk.py $(MEGASRC)
+                   $(FACES) $(FACELIC) $(SYSWALL) $(COFFEEVGA) tools/os88disk.py $(MEGASRC)
 	@$(if $(SETUPARG),:,$(MAKE) BUILD=$(MEGADIR) KERN_MEGA=1 $(if $(NOKZIP),NOKZIP=1) $(MEGADIR)/boot120.bin $(MEGADIR)/boothd.sys $(MEGADIR)/kdos/DOS.O88)
 	@$(if $(SETUPARG),:,$(MAKE) KMODDIR=$(BUILD) $(BUILD)/syscheck.o88)
 	python3 tools/os88disk.py -o $@ --size 1200 \
 		--boot $(MEGADIR)/boot120.bin --kernel $(MEGADIR)/$(KERNNAME) \
-		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINST) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
+		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(COFFEEVGAARG) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # MEGACDTEST - kern_mega's CD-ROM machine disks (SPEC.md 119.7):
@@ -19301,10 +19884,11 @@ UTIL_DOS := $(APPS_DOS) $(APPS_DOSCZ)
 # the owner's D17 of 2026-11-30): on the 360KB system disk its 16 clusters are
 # what DESKWALL.WAL and SYSTEM.CFG need to be saved at all. The 720KB, 1.2MB
 # and 1.44MB system disks keep it at their root.
-UTIL360 := $(UTIL_PKGS) $(UTIL_FSCK) $(UTIL_DOS) $(UTILWALL360) $(SYSDOC)
+UTIL360 := $(UTIL_PKGS) $(UTIL_FSCK) $(UTIL_DOS) $(UTILWALL360) $(COFFEEVGA) $(SYSDOC)
 UTILARGS360 := $(UTIL_PKGS) $(UTIL_FSCK) $(SYSDOC) \
                $(addprefix SYSTEM/DOS:,$(UTIL_DOS)) \
                $(addprefix WALLPAPR:,$(UTILWALL360)) \
+               $(COFFEEVGAARG) \
                $(MEDIAFOLDER) $(APPDATAFOLDER)
 
 $(UTILIMG360): $(UTIL360) tools/os88disk.py
@@ -19945,7 +20529,7 @@ LIVEISO := $(BUILD)/os8088.iso
 # so a seventh design lands here the day it lands there.
 LIVESYSARGS := $(addprefix SYSTEM:,$(filter-out $(APPSYS),$(SYSAPPS))) \
                $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSWIMPARGS) \
-               $(SYSWALLARGS)
+               $(SYSWALLARGS) $(COFFEEVGAARG)
 # THE FOUR PACKAGES THAT RIDE NO FLOPPY, AND THE DOCUMENTS MEDIA/ LACKED.
 # RECORDER (SPEC.md 35.1), HELLO (27.0), PACMAN (89) and SCRIBE (95) are built
 # by `all` and shipped nowhere, and every one of those decisions is an argument
@@ -20002,8 +20586,8 @@ LIVESYSARGS := $(addprefix SYSTEM:,$(filter-out $(APPSYS),$(SYSAPPS))) \
 # because the XMASTREE block that defines XMPACKS comes later in this file).
 XMLIVEFILES := $(addprefix $(BUILD)/xmastree/,XMBASE.XPK XMROOM1.XPK XMROOM2.XPK XMMONO.XPK) \
                $(BUILD)/xmastree/XMCGA.XPK $(BUILD)/xmascga.o88
-LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
-               $(BUILD)/byteoply.o88 $(TWOBROOT) $(TWOBDATA) \
+LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(COFFEEVGA) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
+               $(BUILD)/byteoply.o88 $(BUILD)/printwrk.o88 $(TWOBROOT) $(TWOBDATA) \
                $(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES) \
                $(SCRIBEDISK) $(MEDIA_EXTRA) $(MIDISONGS) $(XTMP3MP3) \
                $(WRDEMOWAVS) \
@@ -20013,6 +20597,7 @@ LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(BUILD)/recorder.o88 $(BUIL
 # name, so the ten pictures are here once and not twice.
 LIVEPKGARGS := $(addprefix APPS:,$(BUILD)/recorder.o88 $(BUILD)/hello.o88) \
                $(addprefix BYTEOPLY:,$(BUILD)/byteoply.o88) \
+               $(addprefix PRINTWRK:,$(BUILD)/printwrk.o88) \
                $(addprefix XMASTREE:,$(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES)) \
                $(TWOBLIVEARGS) \
                $(addprefix SCRIBE:,$(SCRIBEDISK)) \
@@ -21750,7 +22335,7 @@ pentium-pciether: $(BUILD)/pciethertest.img $(BUILD)/megaapps.img
 clean:
 	find $(BUILD) -mindepth 1 -maxdepth 1 ! -name martypc ! -name cc \
 		! -name apple2-rom ! -name nasm3 ! -name gbtest ! -name rgbds \
-		! -name watcom ! -name soak \
+		! -name watcom ! -name soak ! -name doom-src ! -name doom-wad \
 		-exec rm -rf {} + 2>/dev/null || true
 	@rm -f $(BUILD)/apple2-rom/APPLE2.ROM
 
@@ -21795,7 +22380,7 @@ distclean: clean clean-marty clean-cc clean-nasm3 clean-gb clean-watcom
 # it with the default 1KB - "Not enough memory to allocate file structures").
 # A tests/win16/<name>.wcl adds its options to the compile: BIG is medium
 # model, so its sixteen code_seg functions are far (SPEC.md 124.20).
-WIN16FIX := MSGBOX WINDOW MENU DIALOG MODELESS PROFILE INIFILE BITMAP FPU FPX PUMP GDICARD ICONS WRITER BIG FILES DLLUSE CDLG REGDB LZT SHX MEMDC MDI TASKS TASKB SELTEST MMTEST MCITEST WITEST TMTEST MOTEST PMDDE XVOL OVRTEST MSCDX VBUSER PROPS DGROUP CSALIAS CTLPROC LONGNAME BIGBMP LHEAP DOSENV PMNP DDEUSE HUGEGA
+WIN16FIX := MSGBOX WINDOW MENU DIALOG MODELESS PROFILE INIFILE BITMAP FPU FPX PUMP GDICARD ICONS WRITER BIG FILES DLLUSE CDLG REGDB LZT SHX MEMDC MDI TASKS TASKB SELTEST MMTEST MCITEST WITEST TMTEST MOTEST PMDDE XVOL OVRTEST MSCDX VBUSER PROPS DGROUP CSALIAS CTLPROC LONGNAME BIGBMP LHEAP DOSENV PMNP DDEUSE HUGEGA VESAPX VESADIB
 # ...and the LIBRARIES (SPEC.md 124.23): -bd, linked as windows_dll with
 # their exports and ordinals in tests/win16/<name>.wlk. DLLUSE imports them
 # by the import lines in its own .wlk, so it links without them. W16DLL3 it
@@ -22219,7 +22804,7 @@ excitebike-check:
 	python3 tools/excitebike_assets.py --selfcheck
 	python3 tests/unit/t_excitebike_clean.py
 
-$(BUILD)/excitebike.bin: apps/excitebike/excitebike.asm apps/excitebike/front.inc apps/excitebike/video.inc apps/excitebike/world.inc apps/excitebike/game.inc apps/excitebike/vga.inc apps/excitebike/cga.inc apps/excitebike/herc.inc apps/excitebike/sprite.inc apps/excitebike/sim.inc apps/excitebike/input.inc apps/excitebike/hud.inc apps/excitebike/ai.inc apps/excitebike/flow.inc apps/excitebike/audio.inc apps/excitebike/const.inc apps/os88api.inc apps/os88ui.inc apps/os88alt.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc $(EXB_ART)/exbtables.inc $(EXB_ART)/exbtracks.inc $(EXB_ART)/exbscripts.inc $(EXB_ART)/exbsnd.inc $(EXB_ART)/EXB.SND
+$(BUILD)/excitebike.bin: apps/excitebike/excitebike.asm apps/excitebike/front.inc apps/excitebike/video.inc apps/excitebike/world.inc apps/excitebike/game.inc apps/excitebike/vga.inc apps/excitebike/cga.inc apps/excitebike/herc.inc apps/excitebike/mcga.inc apps/excitebike/sprite.inc apps/excitebike/sim.inc apps/excitebike/input.inc apps/excitebike/hud.inc apps/excitebike/ai.inc apps/excitebike/flow.inc apps/excitebike/audio.inc apps/excitebike/const.inc apps/os88api.inc apps/os88ui.inc apps/os88alt.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc $(EXB_ART)/exbtables.inc $(EXB_ART)/exbtracks.inc $(EXB_ART)/exbscripts.inc $(EXB_ART)/exbsnd.inc $(EXB_ART)/EXB.SND
 	$(NASM) -f bin -w+error -I apps/ -I apps/excitebike/ -I $(EXB_ART)/ -l $(BUILD)/excitebike.lst -o $@ $<
 
 # EXCITEBIKE.O88 is not a legal 8.3 name (a stem is at most 8 characters), so
@@ -23767,38 +24352,38 @@ $(BUILD)/xmascga360.img: $(XMASCGADISKFILES) tools/os88disk.py Makefile
 .PHONY: xmascga xmascgadisk
 # ==== END XMASCGA ====
 
-# BONANZA (Bounce Bonanza, SPEC.md 141): an isometric rolling-ball game that
+# BONANZA (Bounce Bonanza, SPEC.md 142): an isometric rolling-ball game that
 # hardware-scrolls in both directions on the CGA and the Hercules.  Its art is
 # GENERATED from code and text alone (no input file, no reference game), so
 # this block needs NASM and Python and nothing else: tools/bonanza_assets.py
 # writes the three balls' parts and bzconst.inc, tools/bbcourse.py compiles the
-# text courses (SPEC.md 141.10.3) into one part each and bzcourse.inc.  Every
+# text courses (SPEC.md 142.10.3) into one part each and bzcourse.inc.  Every
 # part is the CGA's: on the Hercules the guest translates it in place at the
-# fetch (SPEC.md 141.11.3).
+# fetch (SPEC.md 142.11.3).
 # `local` in apps/RETIRED.txt: NOT in `all`, on no standard image, allapps
 # floppy or live media; `bonanzadisk` is its own floppy in all four geometries.
 BZ_ART := $(BUILD)/bonanza-art
-# THE COURSES, IN ORDER, NEVER A GLOB (SPEC.md 141.10.3): course K is the K-th
-# of this list, its part row K - and NOTHING ELSE keys by K (SPEC.md 141.22.5.1,
-# 141.14.7.4: the save keys courses by name, the game starts on pathway pad 0's,
+# THE COURSES, IN ORDER, NEVER A GLOB (SPEC.md 142.10.3): course K is the K-th
+# of this list, its part row K - and NOTHING ELSE keys by K (SPEC.md 142.22.5.1,
+# 142.14.7.4: the save keys courses by name, the game starts on pathway pad 0's,
 # the demos and BENCH's exemptions go by NAME).  As listed: 0 FIRST, 1 DOWN (Downhill
 # Decision, the real course 3: since 2026-11-21 in the slot the rubber ball's trial held, TRIAL a TEST
 # course now, in BZ_TESTCRS), 2 MILL (Windmill Lane: the real course 4's attempt 1 since 2026-11-21, in the
-# obstacles' prototype's place - its features TMIL's, SPEC.md 141.54.10), 3 and 4 wave 4's (MOON, Moonlit
-# Green, and PEAK, Summit Rush, SPEC.md 141.14.6), 5 wave 6's PLAYGROUND (PLAY,
-# SPEC.md 141.16.8) - the same K in the BZDEV=1 build, whose TEST courses
+# obstacles' prototype's place - its features TMIL's, SPEC.md 142.54.10), 3 and 4 wave 4's (MOON, Moonlit
+# Green, and PEAK, Summit Rush, SPEC.md 142.14.6), 5 wave 6's PLAYGROUND (PLAY,
+# SPEC.md 142.16.8) - the same K in the BZDEV=1 build, whose TEST courses
 # (BZ_TESTCRS, below: BENCH, the benchmark's, among them) come AFTER every
-# other course and nowhere else (SPEC.md 141.54: the shipped game carries no
+# other course and nowhere else (SPEC.md 142.54: the shipped game carries no
 # test course).  ONE bbcourse.py
 # run compiles the whole list and writes bzcourse.inc WHOLE, its OS88_PART rows
 # included, and the --part list below is built from the same list, so the
 # rows' order and the file's order cannot drift.
-# THE TEST COURSES (SPEC.md 141.54): the courses the rows play, each with a `test` statement, the BZDEV=1
+# THE TEST COURSES (SPEC.md 142.54): the courses the rows play, each with a `test` statement, the BZDEV=1
 # build's alone - BZDEV's block below puts them AFTER every other course, so none shifts a shipped course's K.
 # BENCH (Proving Ground), the benchmark's; TQUIK (the plan's TQUICK) and TCUP, the exits' and the save's (a goal, a cup).
 # TPLY (the plan's TPLAY), the physics and replay rows' (the prototypes' features on one course).
-# TLFT (Two Lifts), SPEC.md 141.12.4.7's: two lifts, the tracked one handed over on its route.
-# TTALL (Tall Test), SPEC.md 141.30.12.8's: the course past one picture part, played in two SHEETS.
+# TLFT (Two Lifts), SPEC.md 142.12.4.7's: two lifts, the tracked one handed over on its route.
+# TTALL (Tall Test), SPEC.md 142.30.12.8's: the course past one picture part, played in two SHEETS.
 # TRIAL (Bounce Trial), the wave-2 prototype whose rubber-bounce legs the rows still play: DOWN took its shipped
 # slot and its pathway pad (2026-11-21), so it is a test course, listed LAST so no other test course's K moved.
 # bbcourse.default_paths() reads this line and BZ_COURSES's first: the selfcheck checks them as well
@@ -23813,7 +24398,7 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
 # (6 FIRST ROLL and 7 LITTLE HOP, the real courses 1 and 2 (wave 11; the pathway's pads 0 and 1 since
 # 2026-11-19): appended when K still mattered; the BZROLL knob that carried them is gone)
 # (8 KITE HILL, 9 LODESTONE GORGE, 10 CLOCKWORK KEEP and 11 CASTLE CLIMB (CASTL, the owner's own), 2026-11-25:
-# the pathway's pads 8, 9, 10 and 11, in the owner's order of that day, SPEC.md 141.22.11.  APPENDED in the
+# the pathway's pads 8, 9, 10 and 11, in the owner's order of that day, SPEC.md 142.22.11.  APPENDED in the
 # order they were made, so every course before them keeps its K - K is not play order, the pathway is.  To take
 # one out of the default build, drop it here AND its pad, routes and icon in path.bbc)
 # (12 TREASURE VAULT (VAULT, the owner's, 2026-12-03): the HIDDEN course behind CLOCKWORK KEEP's treasury (exit 1),
@@ -23822,15 +24407,15 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
 # (14 THE ALCHEMIST'S SCALES (ALCH) and 15 ROUNDHOUSE JUNCTION (JUNC), 2026-12-07: two of the fourteen
 # prototypes (docs/plans/bonanza-courses/protos/), STAND-INS on page 1 of the pathway's prototype layout - ALCH for
 # its hidden exit (the left lane's bypass), JUNC for its two exits (the lower-left fork); appended, so no K moved)
-# wave 8b (SPEC.md 141.19.5): THE PATHWAY, a course of its own beside BZ_COURSES (not in it: not a tour
+# wave 8b (SPEC.md 142.19.5): THE PATHWAY, a course of its own beside BZ_COURSES (not in it: not a tour
 # course, nor the face's, nor a demo's), compiled by the same tool as BZPATH.BIN, the LAST part row
 BZ_PATH := apps/bonanza/courses/path.bbc
 # the PAD-0 TEST KNOBS' map (2026-11-19): the prototype pathway the shipped one replaced, which each knob's
 # path<knob>.sed edits to put its course on pad 0 (their seds name its pads and cells)
 BZ_PATHTEST := apps/bonanza/courses/pathtest.bbc
-# THE TEST MAP (SPEC.md 141.54.6): the BZDEV=1 build's pathway (its block below), never shipped (`test`)
+# THE TEST MAP (SPEC.md 142.54.6): the BZDEV=1 build's pathway (its block below), never shipped (`test`)
 BZ_PATHDEV := apps/bonanza/courses/pathdev.bbc
-#> [Knobs] BZSHAPES=1 :: Bounce Bonanza with its two FIELD-cell test courses, SHAPE and PITS (SPEC.md 141.28): SHAPE is the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/shapes BZSHAPES=1 bonanzadisk)
+#> [Knobs] BZSHAPES=1 :: Bounce Bonanza with its two FIELD-cell test courses, SHAPE and PITS (SPEC.md 142.28): SHAPE is the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/shapes BZSHAPES=1 bonanzadisk)
 # BZSHAPES=1 (the owner, 2026-11-17: "a knob build with various shapes on a course to try ... a course I
 # can easily launch") adds apps/bonanza/courses/shapes.bbc and pits.bbc to BZ_COURSES (after the shipped
 # ones, so every shipped course keeps its K; not on the TOUR, bbcourse.TOUR) and compiles the pathway
@@ -23855,8 +24440,8 @@ BZSHAPESTAMP := $(BUILD)/.bzshapes-$(or $(BZSHAPES),0)
 $(BZSHAPESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzshapes-*
 	@touch $@
-#> [Knobs] BZMAGNET=1 :: Bounce Bonanza with its MAGNETS test course, MAGS (SPEC.md 141.33): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/magnet BZMAGNET=1 bonanzadisk)
-# BZMAGNET=1 (SPEC.md 141.33.10) adds apps/bonanza/courses/magnets.bbc to BZ_COURSES (after the shipped ones,
+#> [Knobs] BZMAGNET=1 :: Bounce Bonanza with its MAGNETS test course, MAGS (SPEC.md 142.33): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/magnet BZMAGNET=1 bonanzadisk)
+# BZMAGNET=1 (SPEC.md 142.33.10) adds apps/bonanza/courses/magnets.bbc to BZ_COURSES (after the shipped ones,
 # so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathmagnet.sed applied: pad 0 becomes MAGS, its exit 1 goes to FIRST on a pad of its
 # own.  BZSHAPES's precedent; the two both claim pad 0, so they are refused together.  STAMPED.
@@ -23881,8 +24466,8 @@ BZMAGNETSTAMP := $(BUILD)/.bzmagnet-$(or $(BZMAGNET),0)
 $(BZMAGNETSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzmagnet-*
 	@touch $@
-#> [Knobs] BZWIND=1 :: Bounce Bonanza with its WIND test course (SPEC.md 141.34): blowers - a gust across a crumbling bridge, a steady wind across a thin path, an updraft only glass rises on - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/wind BZWIND=1 bonanzadisk)
-# BZWIND=1 (SPEC.md 141.34.8, BZSHAPES's precedent) adds apps/bonanza/courses/wind.bbc to BZ_COURSES (after
+#> [Knobs] BZWIND=1 :: Bounce Bonanza with its WIND test course (SPEC.md 142.34): blowers - a gust across a crumbling bridge, a steady wind across a thin path, an updraft only glass rises on - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/wind BZWIND=1 bonanzadisk)
+# BZWIND=1 (SPEC.md 142.34.8, BZSHAPES's precedent) adds apps/bonanza/courses/wind.bbc to BZ_COURSES (after
 # the shipped ones: every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc
 # with apps/bonanza/courses/pathwind.sed applied: pad 0 becomes WIND, FIRST moves to pad 6 (WIND's exit 1).
 # STAMPED; without it the build is byte for byte the knob-less one.  Not with BZSHAPES=1 (both take pad 0).
@@ -23910,7 +24495,7 @@ BZWINDSTAMP := $(BUILD)/.bzwind-$(or $(BZWIND),0)
 $(BZWINDSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzwind-*
 	@touch $@
-#> [Knobs] BZRAIL=1 :: Bounce Bonanza with its GUARD RAIL test course, RAIL (SPEC.md 141.35): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/rail BZRAIL=1 bonanzadisk)
+#> [Knobs] BZRAIL=1 :: Bounce Bonanza with its GUARD RAIL test course, RAIL (SPEC.md 142.35): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/rail BZRAIL=1 bonanzadisk)
 # BZRAIL=1 adds apps/bonanza/courses/rails.bbc to BZ_COURSES (after the shipped ones, so every shipped course
 # keeps its K; not on the TOUR) and compiles the pathway through apps/bonanza/courses/pathrail.sed: pad 0
 # becomes RAIL, FIRST gets pad 6 beside it.  Pad 0 is one course, so BZRAIL and BZSHAPES are refused together.
@@ -23939,8 +24524,8 @@ BZRAILSTAMP := $(BUILD)/.bzrail-$(or $(BZRAIL),0)
 $(BZRAILSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzrail-*
 	@touch $@
-#> [Knobs] BZWATER=1 :: Bounce Bonanza with its WATER test course, WATER (SPEC.md 141.36): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/water BZWATER=1 bonanzadisk)
-# BZWATER=1 (SPEC.md 141.36, the owner's sketch) adds apps/bonanza/courses/water.bbc to BZ_COURSES (after
+#> [Knobs] BZWATER=1 :: Bounce Bonanza with its WATER test course, WATER (SPEC.md 142.36): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/water BZWATER=1 bonanzadisk)
+# BZWATER=1 (SPEC.md 142.36, the owner's sketch) adds apps/bonanza/courses/water.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from
 # path.bbc with apps/bonanza/courses/pathwater.sed applied: pad 0 becomes WATER (a new game rests on it) and
 # FIRST gets a pad of its own beside it.  BZSHAPES's precedent, and not with it (both rewrite pad 0).
@@ -23969,8 +24554,8 @@ BZWATERSTAMP := $(BUILD)/.bzwater-$(or $(BZWATER),0)
 $(BZWATERSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzwater-*
 	@touch $@
-#> [Knobs] BZARCH=1 :: Bounce Bonanza with its ARCHWAY test course, ARCH (SPEC.md 141.39): arches to roll under - one over a steel pad rubber cannot boost past, one to Hop into, a two-wide one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/arch BZARCH=1 bonanzadisk)
-# BZARCH=1 (SPEC.md 141.39.7, BZWATER's precedent) adds apps/bonanza/courses/arches.bbc to BZ_COURSES (after
+#> [Knobs] BZARCH=1 :: Bounce Bonanza with its ARCHWAY test course, ARCH (SPEC.md 142.39): arches to roll under - one over a steel pad rubber cannot boost past, one to Hop into, a two-wide one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/arch BZARCH=1 bonanzadisk)
+# BZARCH=1 (SPEC.md 142.39.7, BZWATER's precedent) adds apps/bonanza/courses/arches.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from
 # path.bbc with apps/bonanza/courses/patharch.sed applied: pad 0 becomes ARCH (a new game rests on it) and
 # FIRST gets a pad of its own beside it.  Not with the other pad-0 knobs.  STAMPED; without it the build's
@@ -23996,8 +24581,8 @@ BZARCHSTAMP := $(BUILD)/.bzarch-$(or $(BZARCH),0)
 $(BZARCHSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzarch-*
 	@touch $@
-#> [Knobs] BZSPIKE=1 :: Bounce Bonanza with its SPIKES test course, SPIKE (SPEC.md 141.38): a spike corridor, pop-up spikes, a glass-only membrane bridge and water over spikes - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/spike BZSPIKE=1 bonanzadisk)
-# BZSPIKE=1 (SPEC.md 141.38, BZWATER's precedent) adds apps/bonanza/courses/spike.bbc to BZ_COURSES (after the
+#> [Knobs] BZSPIKE=1 :: Bounce Bonanza with its SPIKES test course, SPIKE (SPEC.md 142.38): a spike corridor, pop-up spikes, a glass-only membrane bridge and water over spikes - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/spike BZSPIKE=1 bonanzadisk)
+# BZSPIKE=1 (SPEC.md 142.38, BZWATER's precedent) adds apps/bonanza/courses/spike.bbc to BZ_COURSES (after the
 # shipped ones; not on the TOUR) and compiles the pathway from path.bbc with apps/bonanza/courses/pathspike.sed
 # applied: pad 0 becomes SPIKE and FIRST gets a pad of its own beside it.  Not with the other pad-0 knobs.
 # STAMPED; without it the build is byte for byte the knob-less one.
@@ -24022,8 +24607,8 @@ BZSPIKESTAMP := $(BUILD)/.bzspike-$(or $(BZSPIKE),0)
 $(BZSPIKESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzspike-*
 	@touch $@
-#> [Knobs] BZBOOST=1 :: Bounce Bonanza with its BOOST PADS test course, BOOS (SPEC.md 141.40): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/boost BZBOOST=1 bonanzadisk)
-# BZBOOST=1 (SPEC.md 141.40.6) adds apps/bonanza/courses/boost.bbc to BZ_COURSES (after the shipped ones, so
+#> [Knobs] BZBOOST=1 :: Bounce Bonanza with its BOOST PADS test course, BOOS (SPEC.md 142.40): the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/boost BZBOOST=1 bonanzadisk)
+# BZBOOST=1 (SPEC.md 142.40.6) adds apps/bonanza/courses/boost.bbc to BZ_COURSES (after the shipped ones, so
 # every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathboost.sed applied: pad 0 becomes BOOS, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24049,8 +24634,8 @@ BZBOOSTSTAMP := $(BUILD)/.bzboost-$(or $(BZBOOST),0)
 $(BZBOOSTSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzboost-*
 	@touch $@
-#> [Knobs] BZHUMP=1 :: Bounce Bonanza with its HUMPS test course, HUMP (SPEC.md 141.44): low and high domes, a ridge, a speed bump steel needs a run at - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/hump BZHUMP=1 bonanzadisk)
-# BZHUMP=1 (SPEC.md 141.44.6) adds apps/bonanza/courses/humps.bbc to BZ_COURSES (after the shipped ones, so
+#> [Knobs] BZHUMP=1 :: Bounce Bonanza with its HUMPS test course, HUMP (SPEC.md 142.44): low and high domes, a ridge, a speed bump steel needs a run at - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/hump BZHUMP=1 bonanzadisk)
+# BZHUMP=1 (SPEC.md 142.44.6) adds apps/bonanza/courses/humps.bbc to BZ_COURSES (after the shipped ones, so
 # every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathhump.sed applied: pad 0 becomes HUMP, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24076,8 +24661,8 @@ BZHUMPSTAMP := $(BUILD)/.bzhump-$(or $(BZHUMP),0)
 $(BZHUMPSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzhump-*
 	@touch $@
-#> [Knobs] BZQSTEP=1 :: Bounce Bonanza with its QUARTER STEPS test course, QSTP (SPEC.md 141.48): eight lanes stepping up 1/4 to 2 units from one plate, every step of the quarter-unit ladder side by side - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/qstep BZQSTEP=1 bonanzadisk)
-# BZQSTEP=1 (SPEC.md 141.48, BZHUMP's precedent) adds apps/bonanza/courses/qsteps.bbc to BZ_COURSES (after the
+#> [Knobs] BZQSTEP=1 :: Bounce Bonanza with its QUARTER STEPS test course, QSTP (SPEC.md 142.48): eight lanes stepping up 1/4 to 2 units from one plate, every step of the quarter-unit ladder side by side - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/qstep BZQSTEP=1 bonanzadisk)
+# BZQSTEP=1 (SPEC.md 142.48, BZHUMP's precedent) adds apps/bonanza/courses/qsteps.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathqstep.sed applied: pad 0 becomes QSTP, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24103,8 +24688,8 @@ BZQSTEPSTAMP := $(BUILD)/.bzqstep-$(or $(BZQSTEP),0)
 $(BZQSTEPSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzqstep-*
 	@touch $@
-#> [Knobs] BZGATE=1 :: Bounce Bonanza with its SWITCHES, KEYS, GATES and DRAWBRIDGE test course, GATE (SPEC.md 141.41): a plate's gate, a key's gate, a timed drawbridge and a switched one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/gate BZGATE=1 bonanzadisk)
-# BZGATE=1 (SPEC.md 141.41.6, BZBOOST's precedent) adds apps/bonanza/courses/gate.bbc to BZ_COURSES (after the
+#> [Knobs] BZGATE=1 :: Bounce Bonanza with its SWITCHES, KEYS, GATES and DRAWBRIDGE test course, GATE (SPEC.md 142.41): a plate's gate, a key's gate, a timed drawbridge and a switched one - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/gate BZGATE=1 bonanzadisk)
+# BZGATE=1 (SPEC.md 142.41.6, BZBOOST's precedent) adds apps/bonanza/courses/gate.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathgate.sed applied: pad 0 becomes GATE, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24130,8 +24715,8 @@ BZGATESTAMP := $(BUILD)/.bzgate-$(or $(BZGATE),0)
 $(BZGATESTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzgate-*
 	@touch $@
-#> [Knobs] BZTILT=1 :: Bounce Bonanza with its SEE-SAW test course, TILT (SPEC.md 141.42): a ledge only light glass reaches, a gate the ball's weight lays down, a rocker - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/tilt BZTILT=1 bonanzadisk)
-# BZTILT=1 (SPEC.md 141.42.7, BZBOOST's precedent) adds apps/bonanza/courses/tilt.bbc to BZ_COURSES (after the
+#> [Knobs] BZTILT=1 :: Bounce Bonanza with its SEE-SAW test course, TILT (SPEC.md 142.42): a ledge only light glass reaches, a gate the ball's weight lays down, a rocker - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/tilt BZTILT=1 bonanzadisk)
+# BZTILT=1 (SPEC.md 142.42.7, BZBOOST's precedent) adds apps/bonanza/courses/tilt.bbc to BZ_COURSES (after the
 # shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc with
 # apps/bonanza/courses/pathtilt.sed applied: pad 0 becomes TILT, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build's courses and demos are the
@@ -24157,8 +24742,8 @@ BZTILTSTAMP := $(BUILD)/.bztilt-$(or $(BZTILT),0)
 $(BZTILTSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bztilt-*
 	@touch $@
-#> [Knobs] BZTURN=1 :: Bounce Bonanza with its QUARTER-TURN TURNTABLE test course, TURN (SPEC.md 141.43): half-filled tables turning a quarter turn a second, crossed on the turn - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/turn BZTURN=1 bonanzadisk)
-# BZTURN=1 (SPEC.md 141.43.7, BZBOOST's precedent) adds apps/bonanza/courses/turntable.bbc to BZ_COURSES (after
+#> [Knobs] BZTURN=1 :: Bounce Bonanza with its QUARTER-TURN TURNTABLE test course, TURN (SPEC.md 142.43): half-filled tables turning a quarter turn a second, crossed on the turn - the pathway's pad 0, so Play Game, Enter plays it - a knob build, into a private tree (make BUILD=build/turn BZTURN=1 bonanzadisk)
+# BZTURN=1 (SPEC.md 142.43.7, BZBOOST's precedent) adds apps/bonanza/courses/turntable.bbc to BZ_COURSES (after
 # the shipped ones, so every shipped course keeps its K; not on the TOUR) and compiles the pathway from path.bbc
 # with apps/bonanza/courses/pathturn.sed applied: pad 0 becomes TURN, FIRST gets pad 6 beside it.  Pad 0 is one
 # course, so it is refused with every other pad-0 knob.  STAMPED; without it the build is byte for byte the
@@ -24184,9 +24769,9 @@ BZTURNSTAMP := $(BUILD)/.bzturn-$(or $(BZTURN),0)
 $(BZTURNSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzturn-*
 	@touch $@
-#> [Knobs] BZFSHOW=1 :: Bounce Bonanza's SHOW rule on every course's FIELD cells - a ball ON a shape drawn whole, fewer occluder records (SPEC.md 141.28.6): the owner's toggle, off by default (make BUILD=build/shapesb BZSHAPES=1 BZFSHOW=1 bonanzadisk)
+#> [Knobs] BZFSHOW=1 :: Bounce Bonanza's SHOW rule on every course's FIELD cells - a ball ON a shape drawn whole, fewer occluder records (SPEC.md 142.28.6): the owner's toggle, off by default (make BUILD=build/shapesb BZSHAPES=1 BZFSHOW=1 bonanzadisk)
 # BZFSHOW=1 (the owner, 2026-11-17: "A is actually better ... B is still cheaper, in every way; so can we keep
-# it around as a toggle we can turn on at will?") passes --fshow to bbcourse.py: SPEC.md 141.28.6's SHOW rule
+# it around as a toggle we can turn on at will?") passes --fshow to bbcourse.py: SPEC.md 142.28.6's SHOW rule
 # (a FIELD cell's poses only from BZ_CLIMB up, airborne, a pose's pixels only past FSHOW = 8 lit px, and no
 # OCCG on a FIELD cell) on every course. Off, a FIELD cell's ball is cut at every real pose and its cell
 # carries OCCG. A course without FIELD cells is byte for byte the same either way; a course's own `fshow`
@@ -24201,9 +24786,9 @@ BZFSHOWSTAMP := $(BUILD)/.bzfshow-$(or $(BZFSHOW),0)
 $(BZFSHOWSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzfshow-*
 	@touch $@
-# (BZHEADROOM=1, SPEC.md 141.58.17.1's knob, is gone: since 141.58.36 its two capacities - BZ_NSIGN 255 and
+# (BZHEADROOM=1, SPEC.md 142.58.17.1's knob, is gone: since 142.58.36 its two capacities - BZ_NSIGN 255 and
 # BZ_PAD_EXITS for BZ_PAD_MAX pads - are the shipped build's, and the pad count is a byte of data)
-#> [Knobs] BZSHADOW=1 :: Bounce Bonanza's CAST SHADOWS (SPEC.md 141.47.5): light from -x+y onto every course, a 50% dither on the tops a shadow falls on - off by default, kept for a disk that can afford its bytes (make BUILD=build/shadow BZSHADOW=1 bonanzadisk)
+#> [Knobs] BZSHADOW=1 :: Bounce Bonanza's CAST SHADOWS (SPEC.md 142.47.5): light from -x+y onto every course, a 50% dither on the tops a shadow falls on - off by default, kept for a disk that can afford its bytes (make BUILD=build/shadow BZSHADOW=1 bonanzadisk)
 # BZSHADOW=1 (the owner, 2026-11-18: "good art, not good info ... keep that renderer ... gate it to off by
 # default") passes --shadow to bbcourse.py.  STAMPED, so a change recompiles the courses.
 BZSHADOW ?=
@@ -24245,15 +24830,15 @@ BZPROTOSTAMP := $(BUILD)/.bzproto-$(or $(BZPROTO),0)
 $(BZPROTOSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzproto-*
 	@touch $@
-#> [Knobs] BZDEV=1 :: Bounce Bonanza's TEST BUILD (SPEC.md 141.26.6.1): the harness bytes, the instruments' keys and face, the benchmark, the autopilot, the measured marks and the scripted camera the bonanza rows drive - none of it shipped; a knob build, into a private tree (make BUILD=build/bzdev BZDEV=1 bonanzadisk)
+#> [Knobs] BZDEV=1 :: Bounce Bonanza's TEST BUILD (SPEC.md 142.26.6.1): the harness bytes, the instruments' keys and face, the benchmark, the autopilot, the measured marks and the scripted camera the bonanza rows drive - none of it shipped; a knob build, into a private tree (make BUILD=build/bzdev BZDEV=1 bonanzadisk)
 #> [Knobs] BZSSLOG=1 :: Bounce Bonanza's SEE-SAW LOG, a diagnostic: every step near MILL's plate recorded and SYSTEM\APPDATA\SSLOG.BIN written at the play's end (apps/bonanza/bzsslog.inc) - into a private tree (make BUILD=build/bzss BZSSLOG=1 bonanzadisk)
 # BZDEV=1 (the owner, 2026-11-19: "anything that is a test only needs to be on a knob. We don't ship tests")
 # assembles BONANZA.O88 with -DBZDEV: bz_dev and every key and page it opens (B R D F G V W L N M T S, the tour,
 # the results page, the benchmark), the instruments (the measured marks, bz_presented's period, the beam
 # check, the results copy), the autopilot and bz_apilot, the scripted camera, bz_hold, bz_hvoff, bz_phforce,
 # and the shell part's instruments' face - and the TEST COURSES (BZ_TESTCRS: BENCH, the benchmark's, TQUIK,
-# TCUP), AFTER the shipped courses and any knob's (SPEC.md 141.54; 2026-11-19: "then bench can come out of the
-# shipping build"), and THE TEST MAP (pathdev.bbc, 141.54.6) as the pathway unless a knob gives its own,
+# TCUP), AFTER the shipped courses and any knob's (SPEC.md 142.54; 2026-11-19: "then bench can come out of the
+# shipping build"), and THE TEST MAP (pathdev.bbc, 142.54.6) as the pathway unless a knob gives its own,
 # compiled with bbcourse's --dev (without it a `test` course or map is refused). Off, the package
 # is the player's alone. STAMPED: the package, its link map, its shell part and the courses (the test courses
 # are courses of the one build and not the other) are rebuilt when it turns on or off.
@@ -24265,7 +24850,7 @@ endif
 endif
 ifeq ($(BZDEV),1)
 BZ_COURSES := $(BZ_COURSES) $(BZ_TESTCRS)
-# ...and THE TEST MAP (SPEC.md 141.54.6) in place of the shipped pathway: pads 0 and 1 the shipped map's (ROLL,
+# ...and THE TEST MAP (SPEC.md 142.54.6) in place of the shipped pathway: pads 0 and 1 the shipped map's (ROLL,
 # HOP), the rest the test courses', one route a feature the rows walk (straight, diagonal, across the pages,
 # an icon, a climb, a secret route by TQUIK's hidden exit). A pad-0 knob's map (BZ_PATHTEST + its sed) wins.
 ifeq ($(BZ_PATH),apps/bonanza/courses/path.bbc)
@@ -24277,13 +24862,13 @@ BZDEVSTAMP := $(BUILD)/.bzdev-$(or $(BZDEV),0)
 $(BZDEVSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.bzdev-*
 	@touch $@
-# SPEC.md 141.23: THE TITLE, a course of its own after the pathway (a FIXED window, baked art, four
+# SPEC.md 142.23: THE TITLE, a course of its own after the pathway (a FIXED window, baked art, four
 # start-state demos), compiled by the same run as BZTITLE.BIN and BZTDEMO.BIN, the LAST two part rows
 BZ_TITLE := apps/bonanza/courses/title.bbc
 BZ_TITLESRC := $(BZ_TITLE) apps/bonanza/courses/title.bba $(wildcard apps/bonanza/demos/*.bzt)
 BZ_CRSPARTS := $(foreach k,$(shell seq 0 $$(( $(words $(BZ_COURSES)) - 1 ))),$(BZ_ART)/BZ$(k).BIN)
-# The SHIPPED DEMOS (SPEC.md 141.14.7.4): one a course but a TEST course's (its `test`
-# statement, SPEC.md 141.54, never by K), each BZD<NAME>.BIN, written by the same
+# The SHIPPED DEMOS (SPEC.md 142.14.7.4): one a course but a TEST course's (its `test`
+# statement, SPEC.md 142.54, never by K), each BZD<NAME>.BIN, written by the same
 # run - a course's apps/bonanza/demos/<file>.bzd when it has one (text, checked by the
 # model), else the ROUTE DEMO the tool makes from the course's route.  The tool lists
 # them in row order in bzdemo.lst; their rows follow the courses' (BZ_P_DEMO, bzcourse.inc's
@@ -24297,28 +24882,28 @@ BZ_CGEN := $(BZ_ART)/bzcourse.inc $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN $(BZ_ART)/
            $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/BZKIT.BIN $(BZ_ART)/BZKDICT.BIN $(BZ_ART)/bzdemo.lst $(BZ_ART)/bzparts.lst \
            $(BZ_ART)/BZRES.BIN
 .PHONY: bonanza bonanzadisk bonanza-art bonanza-check bonanza-course-check bonanza-music-check bonanza-sizes
-# The course part's RAM record is D's, 4 bytes (SPEC.md 141.15.5): wave
+# The course part's RAM record is D's, 4 bytes (SPEC.md 142.15.5): wave
 # 5b's D/C acceptance, re-taken under the owner's smoothness rule
-# (141.15.5.4), measured D as smooth as C on both cards, so C's 8-byte arm
+# (142.15.5.4), measured D as smooth as C on both cards, so C's 8-byte arm
 # and the BZREC knob were deleted, and bbcourse.py's `--rec` with them: records
 # are 4 bytes, and bzcourse.inc's BZ_REC says so. (The identity is still
-# taken over the 8-byte layout of the model, SPEC.md 141.15.7.)
+# taken over the 8-byte layout of the model, SPEC.md 142.15.7.)
 # BZPARTZF is the format of BONANZA.O88's compressed PARTS (os88pkg's
 # --part-compress; the format byte is the parts TABLE's, so the courses, the
 # balls, the sound, the songs and the demos go together): LZB, the owner's
-# decision (2026-11-14, SPEC.md 141.15.9; the LZ4/LZB knob that measured it is
+# decision (2026-11-14, SPEC.md 142.15.9; the LZ4/LZB knob that measured it is
 # removed). A `COMPRESS=lz4` or `COMPRESS=lzb` kernel reads one format only
 # (SPEC.md 20.13.6), so it forces its own, as $(OS88PKGB) falls back for an
 # image. The courses' compile does not read it (the course budget is LZ4's,
-# 141.15.8): a change re-packs BONANZA.O88 and recompiles nothing.
+# 142.15.8): a change re-packs BONANZA.O88 and recompiles nothing.
 BZPARTZF := $(if $(filter lz4 lzb,$(COMPRESS)),$(COMPRESS),lzb)
-# ...and BZPARTDEEP is os88pkg's --part-deep (SPEC.md 20.12.7.6, 141.15.9): the
+# ...and BZPARTDEEP is os88pkg's --part-deep (SPEC.md 20.12.7.6, 142.15.9): the
 # LZB parts packed by the FRONTIER parse - the same stream format, read by the
 # same decoder, about 2KB less of it. LZB's alone, so a COMPRESS=lz4 build
 # passes nothing. tools/bbgame.py passes the same word (the bbgame row holds
 # its package to this one byte for byte).
 BZPARTDEEP := $(if $(filter lzb,$(BZPARTZF)),--part-deep)
-# ...and BZPARTDICT (SPEC.md 141.37.16, 20.12.7.7): every COURSE row (BZ0.BIN ..) packed against THE KIT's
+# ...and BZPARTDICT (SPEC.md 142.37.16, 20.12.7.7): every COURSE row (BZ0.BIN ..) packed against THE KIT's
 # blocks and masks as an LZ dictionary, BZKDICT.BIN, which the guest's op_fetch copies out of the held kit in
 # front of the course's decode. LZB's alone, as --part-deep is; tools/bbgame.py passes the same rows.
 BZPARTDICT = $(if $(filter lzb,$(BZPARTZF)),$(foreach k,$(shell seq 0 $$(( $(words $(BZ_COURSES)) - 1 ))),--part-dict $(k)=$(BZ_ART)/BZKDICT.BIN))
@@ -24345,22 +24930,22 @@ $(BZ_ART)/.bz-crs: tools/bbcourse.py tools/bbpool.py tools/bonanza_assets.py too
 	python3 tools/bbcourse.py -o $(BZ_ART) $(if $(BZDEV),--dev) $(if $(BZFSHOW),--fshow) $(if $(BZSHADOW),--shadow) --path $(BZ_PATH) --title $(BZ_TITLE) $(BZ_COURSES)
 $(BZ_CGEN): $(BZ_ART)/.bz-crs
 	@test -f $@ || { rm -f $<; $(MAKE) --no-print-directory $<; }
-#> [Applications] bonanza-art :: Bounce Bonanza's generated parts and includes, the ball's and every course's (SPEC.md 141.10.4)
+#> [Applications] bonanza-art :: Bounce Bonanza's generated parts and includes, the ball's and every course's (SPEC.md 142.10.4)
 bonanza-art: $(BZ_GEN) $(BZ_CGEN)
 # The host-side gates, by hand; the bonanzaassets and bonanzacourse soak rows
 # run the same commands.
-#> [Applications] bonanza-check :: Bounce Bonanza's ball generator's selfcheck: BZB2 for three balls, the Hercules table, determinism (SPEC.md 141.11.17.2)
+#> [Applications] bonanza-check :: Bounce Bonanza's ball generator's selfcheck: BZB2 for three balls, the Hercules table, determinism (SPEC.md 142.11.17.2)
 bonanza-check:
 	python3 tools/bonanza_assets.py --selfcheck
-#> [Applications] bonanza-course-check :: Bounce Bonanza's course compiler's selfcheck: grammar, picture, grid, occluders, physics, route, the compact form, the budget (SPEC.md 141.10.4.6, 141.15.12.3); the title art is tools/bbtitle.py's (141.23.2)
+#> [Applications] bonanza-course-check :: Bounce Bonanza's course compiler's selfcheck: grammar, picture, grid, occluders, physics, route, the compact form, the budget (SPEC.md 142.10.4.6, 142.15.12.3); the title art is tools/bbtitle.py's (142.23.2)
 bonanza-course-check:
 	python3 tools/bbcourse.py --selfcheck $(filter-out $(BZ_TESTCRS),$(BZ_COURSES)) $(BZ_TESTCRS)
 	python3 tools/bbtitle.py --check
-#> [Applications] bonanza-sizes :: Bounce Bonanza's courses and package, section by section, packed both ways, against the course budget (SPEC.md 141.15.12.2); minutes
+#> [Applications] bonanza-sizes :: Bounce Bonanza's courses and package, section by section, packed both ways, against the course budget (SPEC.md 142.15.12.2); minutes
 bonanza-sizes: $(BUILD)/bonanza.o88
 	python3 tools/bbcourse.py --sizes $(BZ_COURSES)
 
-# THE SOUND (SPEC.md 141.20): tools/bbmusic.py packs the bank and the songs
+# THE SOUND (SPEC.md 142.20): tools/bbmusic.py packs the bank and the songs
 # under apps/bonanza/music/ into BZSND.BIN and one part a song, BZM<S>.BIN,
 # and writes bzsnd.inc.  BZ_SONGS is the tool's SONGS manifest, in its order.
 BZ_SONGS := fairway trial windmill moonlit summit victory attract firstroll timeup littlehop \
@@ -24373,7 +24958,7 @@ BZ_SGEN := $(BZ_SNDPARTS) $(BZ_ART)/bzsnd.inc
 $(BZ_ART)/.bz-snd: tools/bbmusic.py $(BZ_MUSSRC) | $(BUILD)
 	python3 tools/bbmusic.py -o $(BZ_ART)
 $(BZ_SGEN): $(BZ_ART)/.bz-snd ;
-#> [Applications] bonanza-music-check :: Bounce Bonanza's music packer's selfcheck: every song's notes, instruments and volumes as the guest's sequencer keys them (SPEC.md 141.20.2)
+#> [Applications] bonanza-music-check :: Bounce Bonanza's music packer's selfcheck: every song's notes, instruments and volumes as the guest's sequencer keys them (SPEC.md 142.20.2)
 bonanza-music-check:
 	python3 tools/bbmusic.py --selfcheck
 
@@ -24386,21 +24971,21 @@ $(BUILD)/bonanza.bin: apps/bonanza/bonanza.asm apps/bonanza/bzvideo.inc apps/bon
                       $(BZ_ART)/bzconst.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzsnd.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -l $(BUILD)/bonanza.lst -o $@ $<
 
-# SPEC.md 141.58.36: the course and demo rows are bbcourse.py's bzparts.lst, BZ_CRS_MAX of each, the rows past the
+# SPEC.md 142.58.36: the course and demo rows are bbcourse.py's bzparts.lst, BZ_CRS_MAX of each, the rows past the
 # list's RESERVED (BZRES.BIN, never fetched), so a list of another length renumbers no row after them.
-# THE ART FILES ARE PARTS OF IT (SPEC.md 141.11.3.1, 20.12), and this --part
+# THE ART FILES ARE PARTS OF IT (SPEC.md 142.11.3.1, 20.12), and this --part
 # order MUST equal the OS88_PART rows' order in apps/bonanza/bonanza.asm: row
 # K course K of BZ_COURSES (the three balls ride the RESIDENT BUNDLE, below,
-# since SPEC.md 141.25.5.2), then the sound part and one part a song (SPEC.md 141.20.3), then
-# one shipped demo a course but the benchmark's, bzdemo.lst's BZD<NAME>.BIN (SPEC.md 141.14.7.4, 141.16.2).
-# SPEC.md 141.37: THE KIT, BZKIT.BIN (the standard pieces the play courses name, from
+# since SPEC.md 142.25.5.2), then the sound part and one part a song (SPEC.md 142.20.3), then
+# one shipped demo a course but the benchmark's, bzdemo.lst's BZD<NAME>.BIN (SPEC.md 142.14.7.4, 142.16.2).
+# SPEC.md 142.37: THE KIT, BZKIT.BIN (the standard pieces the play courses name, from
 # apps/bonanza/courses/kit.bzk), the row after the title's demos, before the family rows.
-# The family rows come last, as tools/bbcourse.py's `famparts` lists them (SPEC.md 141.25.6.9): a home-`fetch`
+# The family rows come last, as tools/bbcourse.py's `famparts` lists them (SPEC.md 142.25.6.9): a home-`fetch`
 # family's own part each, ID order, then the RESIDENT BUNDLE, $(BUILD)/bzfbun.bin, every home-`resident`
 # family's part in one - so a family's home moves by its FAMILIES row alone, and this list follows.
-# SPEC.md 141.30.5: a TWO-PART course's world part is in its course's ONE part, BZ<K>.BIN (OP_BIG), as a
-# SHEETED course's is (141.30.12.5): no world rows, no BZ<K>W.BIN.
-# SPEC.md 141.14.7.7: the shipped demos ship as BIT STREAMS, tools/bbdemoz.py's, out of bbcourse.py's BZR1 logs
+# SPEC.md 142.30.5: a TWO-PART course's world part is in its course's ONE part, BZ<K>.BIN (OP_BIG), as a
+# SHEETED course's is (142.30.12.5): no world rows, no BZ<K>W.BIN.
+# SPEC.md 142.14.7.7: the shipped demos ship as BIT STREAMS, tools/bbdemoz.py's, out of bbcourse.py's BZR1 logs
 # (which stay what every reader of the art reads): BZD<NAME>.BZZ, BZTDEMO.BZZ and bzpartz.lst - bzparts.lst with
 # each demo row's .BZZ - beside them in the art. No course is compiled for it.
 $(BZ_ART)/bzpartz.lst: $(BZ_ART)/bzparts.lst $(BZ_ART)/bzdemo.lst $(BZ_ART)/BZTDEMO.BIN $(BZ_ART)/.bz-crs tools/bbdemoz.py
@@ -24417,7 +25002,7 @@ BZ_PARTS := $(BZ_PARTS1) $(BZ_PARTS2)
 BZ_DATAPARTS := $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN \
                 $(BZ_ART)/BZTITLE.BIN $(BZ_ART)/BZTDEMO.BZZ $(BZ_ART)/BZKIT.BIN
 
-# THE SHELL PART (SPEC.md 141.19.2, wave 8a): the desktop face, out of the
+# THE SHELL PART (SPEC.md 142.19.2, wave 8a): the desktop face, out of the
 # resident image, LINKED against the package PiXEL's way (SPEC.md 106.20):
 # tools/pxlink.py re-assembles bonanza.asm with a symbol map, refuses unless it
 # is byte-identical to build/bonanza.bin, and writes its bss and constants
@@ -24425,22 +25010,22 @@ BZ_DATAPARTS := $(BZ_CRSPARTS) $(BZ_ART)/BZPATH.BIN \
 $(BZ_ART)/bzlink.inc: $(BUILD)/bonanza.bin tools/pxlink.py
 	python3 tools/pxlink.py $(BUILD)/bonanza.bin --src apps/bonanza/bonanza.asm -I apps/ -I apps/bonanza/ \
 		-I $(BZ_ART)/ $(if $(BZDEV),-D BZDEV) $(if $(BZSSLOG),-D BZSSLOG) --prefix BZL --consts BZ -o $@
-# The window's art (SPEC.md 141.26.2): tools/bzwinart.py draws it from code
+# The window's art (SPEC.md 142.26.2): tools/bzwinart.py draws it from code
 # into bzwin.inc, which only the shell part assembles.
 $(BZ_ART)/bzwin.inc: tools/bzwinart.py tools/bbtitle.py | $(BUILD)
 	python3 tools/bzwinart.py -o $(BZ_ART)
-# THE VGA PART (SPEC.md 141.46.6): the VGA's writers and its one-off converter, LINKED as the
+# THE VGA PART (SPEC.md 142.46.6): the VGA's writers and its one-off converter, LINKED as the
 # shell part is; the package's last row, after the families' (BZ_P_VGA)
 $(BUILD)/bzvga.bin: apps/bonanza/bzvga.asm apps/bonanza/bzvga.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                     $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# THE TEST PART (SPEC.md 141.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
+# THE TEST PART (SPEC.md 142.26.6.2): the BZDEV=1 build's autopilot and scripted camera, LINKED as the
 # shell part is; that build's last row, after the VGA's (BZ_P_TEST), and in no other build
 $(BUILD)/bztest.bin: apps/bonanza/bztest.asm apps/bonanza/bztest.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                      $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
 BZ_TESTPART := $(if $(BZDEV),$(BUILD)/bztest.bin)
-# THE LOAD PART (SPEC.md 141.60): the code a course load runs once - the course part's expansion, the
+# THE LOAD PART (SPEC.md 142.60): the code a course load runs once - the course part's expansion, the
 # Hercules translation and the ball generator - out of the resident image, LINKED as the shell part is;
 # the row after the VGA's (BZ_P_LOAD), HELD from the open
 $(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanza/bzcexp.inc apps/bonanza/bzherc.inc apps/bonanza/bzdat.inc \
@@ -24449,14 +25034,14 @@ $(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanz
 $(BUILD)/bzshell.bin: apps/bonanza/bzshell.asm apps/bonanza/bzface.inc apps/bonanza/bzwface.inc apps/bonanza/bzshell.inc \
                       apps/os88api.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzlink.inc $(BZ_ART)/bzwin.inc $(BZDEVSTAMP) | $(BUILD)
 	$(NASM) -f bin -w+error $(BZDEVDEF) -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# wave 9 (SPEC.md 141.25.6.2): THE FAMILY PARTS, one a tools/bbcourse.py FAMILIES row (BZ_FAMS: every
+# wave 9 (SPEC.md 142.25.6.2): THE FAMILY PARTS, one a tools/bbcourse.py FAMILIES row (BZ_FAMS: every
 # family, whatever its home; a family added there and not here leaves `famparts` naming a file nothing
 # builds), each apps/bonanza/fam/<name>.asm
 # LINKED against the package as the shell part is (bzlink.inc: its bss and constants, never a code label)
 $(BUILD)/bzf-%.bin: apps/bonanza/fam/%.asm $(wildcard apps/bonanza/fam/*.inc) apps/os88api.inc $(BZ_ART)/bzcourse.inc \
                     $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
-# THE RESIDENT BUNDLE (SPEC.md 141.25.6.9, 141.25.5.2): the three balls' stored BZB3 parts first (generated
+# THE RESIDENT BUNDLE (SPEC.md 142.25.6.9, 142.25.5.2): the three balls' stored BZB3 parts first (generated
 # in place once, at the open), then the home-`resident` families' parts back to back, each from a
 # paragraph, its header's +11 its paragraphs - a row in every build
 $(BUILD)/bzfbun.bin: $(BZ_FAMPARTS) $(BZ_BALLS) $(BZ_MUSSRC) tools/bbmusic.py tools/bbcourse.py
@@ -24469,12 +25054,12 @@ $(BUILD)/bonanza.o88: $(BUILD)/bonanza.bin $(BZ_PARTS) $(BZ_ART)/BZKDICT.BIN $(B
 		$(foreach p,$(BZ_DATAPARTS),--part-data $(p)) \
 		$$(sed 's|^|--part-data $(BZ_ART)/|' $(BZ_ART)/bzpartz.lst)
 
-#> [Applications] bonanza :: Bounce Bonanza's package, BONANZA.O88, with its generated art as parts (SPEC.md 141)
+#> [Applications] bonanza :: Bounce Bonanza's package, BONANZA.O88, with its generated art as parts (SPEC.md 142)
 bonanza: $(BUILD)/bonanza.o88
 
 # The disk is the package alone - and SYSTEM\APPDATA, built empty (SPEC.md 19.9:
 # os88data.inc creates no folder), where the game keeps BONANZA.DAT, its best
-# times (SPEC.md 141.14.3.3). apps/bonanza/README.md is NOT on it (the owner,
+# times (SPEC.md 142.14.3.3). apps/bonanza/README.md is NOT on it (the owner,
 # 2026-11-28): os8088's one Markdown reader, Artful Type, does not read that
 # Markdown, so the file stays in the tree and off the disk until it is
 # replaced by one the system can show.
@@ -24491,7 +25076,7 @@ $(BUILD)/bonanza120.img: $(BZ_DISKFILES) tools/os88disk.py
 $(BUILD)/bonanza360.img: $(BZ_DISKFILES) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(BZ_DISKFILES) $(APPDATAFOLDER)
 	python3 tools/os88disk.py --verify $@
-# SPEC.md 141.30.7: THE TWO-SEGMENT TEST BUILD - BZ_COURSES and TWOSEG (bbcourse.py twoseg: PLAYGROUND with its
+# SPEC.md 142.30.7: THE TWO-SEGMENT TEST BUILD - BZ_COURSES and TWOSEG (bbcourse.py twoseg: PLAYGROUND with its
 # diagonal lane run on until one part refuses it) as the last course, a package and floppy of their own in a private
 # tree, on no shipped disk and not in the tour.  On demand; nothing in `all` builds it.
 BZ_TWOSEG := $(BUILD)/bztwoseg
@@ -24499,46 +25084,95 @@ $(BZ_TWOSEG)/twoseg.bbc: tools/bbcourse.py apps/bonanza/courses/playground.bbc
 	@mkdir -p $(BZ_TWOSEG)
 	python3 tools/bbcourse.py twoseg -o $@
 .PHONY: bonanzatwoseg
-#> [Applications] bonanzatwoseg :: Bounce Bonanza with a TWO-PART test course added as the last course, in $(BUILD)/bztwoseg/ (SPEC.md 141.30.7); not shipped
+#> [Applications] bonanzatwoseg :: Bounce Bonanza with a TWO-PART test course added as the last course, in $(BUILD)/bztwoseg/ (SPEC.md 142.30.7); not shipped
 bonanzatwoseg: $(BZ_TWOSEG)/twoseg.bbc
 	$(MAKE) --no-print-directory BUILD=$(BZ_TWOSEG) BZ_COURSES="$(BZ_COURSES) $(BZ_TWOSEG)/twoseg.bbc" bonanzadisk
-#> [Applications] bonanzadisk :: Bounce Bonanza's floppy, package and SYSTEM/APPDATA for its best times, in all four geometries (SPEC.md 141.1, 141.14.3.3)
+#> [Applications] bonanzadisk :: Bounce Bonanza's floppy, package and SYSTEM/APPDATA for its best times, in all four geometries (SPEC.md 142.1, 142.14.3.3)
 bonanzadisk: $(BUILD)/bonanza.img $(BUILD)/bonanza720.img $(BUILD)/bonanza120.img $(BUILD)/bonanza360.img
-# SPEC.md 141.11.17.2's and 141.12.13.2's emulator rows, by hand (the soak
+# SPEC.md 142.11.17.2's and 142.12.13.2's emulator rows, by hand (the soak
 # rows of the same names run the same scripts). Every red arm builds a broken
 # copy of the package into a temporary directory, never $(BUILD):
 # `python3 tests/bonanza_<row>.py --red <arm>`, the arms each script's
 # `--help` lists (ring, phys, replay, exit, mega, wheel, perf, game, demo and
 # sound have them; no list is kept here, so none goes stale - wave 5b's
 # are ring nodither|recstep, exit expoff1|rowtab1|cellsafe, mega expcs,
-# SPEC.md 141.15.13).  Each script's `--check`
+# SPEC.md 142.15.13).  Each script's `--check`
 # (bonanza_ring's `--check-reds`) is the host half: every red arm's broken
 # copy assembles, and the scenarios are proved on the model.
 .PHONY: bonanzaring bonanzaperf bonanzaphys bonanzareplay bonanzaexit bonanzapath bonanzamega bonanzawheel bonanzasound
-#> [Applications] bonanzaring :: Bounce Bonanza's ring on MartyPC, CGA and Hercules: card = the oracle with shadow, sprite, occluders, lanes at their drawn poses and the lift's slab; TRIAL's boxes in raster order; MILL's wheel, lead and contact frames; the row-0 probe (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaring :: Bounce Bonanza's ring on MartyPC, CGA and Hercules: card = the oracle with shadow, sprite, occluders, lanes at their drawn poses and the lift's slab; TRIAL's boxes in raster order; MILL's wheel, lead and contact frames; the row-0 probe (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaring: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_ring.py
-#> [Applications] bonanzaperf :: Bounce Bonanza's frame cost on MartyPC, CGA and Hercules: BENCH's A/B against wave 2 with the heavy rule off, BENCH and TRIAL with it, MILL's wheel and the lift's ride (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaperf :: Bounce Bonanza's frame cost on MartyPC, CGA and Hercules: BENCH's A/B against wave 2 with the heavy rule off, BENCH and TRIAL with it, MILL's wheel and the lift's ride (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaperf: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_perf.py --ab
-#> [Applications] bonanzaphys :: Bounce Bonanza's physics on MartyPC equals bbcourse.Physics every frame: the benchmark, wave 1's pokes, wave 2's replayed scenarios, MILL's windmills, tubes, posts and lift (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaphys :: Bounce Bonanza's physics on MartyPC equals bbcourse.Physics every frame: the benchmark, wave 1's pokes, wave 2's replayed scenarios, MILL's windmills, tubes, posts and lift (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaphys: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_phys.py
-#> [Applications] bonanzareplay :: Bounce Bonanza's replays on MartyPC: a recorded play, its replay on both cards and injected logs, all equal to the host model; MILL's play and another course's log refused (SPEC.md 141.11.12, 141.12.8)
+#> [Applications] bonanzareplay :: Bounce Bonanza's replays on MartyPC: a recorded play, its replay on both cards and injected logs, all equal to the host model; MILL's play and another course's log refused (SPEC.md 142.11.12, 142.12.8)
 bonanzareplay: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_replay.py
-#> [Applications] bonanzaexit :: Bounce Bonanza drops both parts on every way out with each ball and on MILL, Esc with the ball hidden in a tube, and a held C, M or N is one press (SPEC.md 141.11.17.2, 141.12.13.2)
+#> [Applications] bonanzaexit :: Bounce Bonanza drops both parts on every way out with each ball and on MILL, Esc with the ball hidden in a tube, and a held C, M or N is one press (SPEC.md 142.11.17.2, 142.12.13.2)
 bonanzaexit: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_exit.py
-#> [Applications] bonanzapath :: Bounce Bonanza's game loop: the pathway, a node's course, a finish opening the next node, lives and game over, in one bracket (SPEC.md 141.19.5)
+#> [Applications] bonanzapath :: Bounce Bonanza's game loop: the pathway, a node's course, a finish opening the next node, lives and game over, in one bracket (SPEC.md 142.19.5)
 bonanzapath: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_path.py
-#> [Applications] bonanzamega :: Bounce Bonanza on kern_mega, 86Box's 286-mega-multimon, on its Hercules: the translation, replays (TMIL's route, TPLY's boost, HOP's demo), the fake shifts; no fault, no leak (SPEC.md 141.11.17.2, 141.12.12)
+#> [Applications] bonanzamega :: Bounce Bonanza on kern_mega, 86Box's 286-mega-multimon, on its Hercules: the translation, replays (TMIL's route, TPLY's boost, HOP's demo), the fake shifts; no fault, no leak (SPEC.md 142.11.17.2, 142.12.12)
 bonanzamega: bonanzadisk $(BUILD)/mega.img
 	python3 tests/bonanza_mega.py
-#> [Applications] bonanzawheel :: Bounce Bonanza's wheel on MartyPC, CGA and Hercules: MILL's commits ahead of and behind the beam, by the deadline, at their calibrated cost, in the allowed cells; the lead; lit posts (SPEC.md 141.12.13.2)
+#> [Applications] bonanzawheel :: Bounce Bonanza's wheel on MartyPC, CGA and Hercules: MILL's commits ahead of and behind the beam, by the deadline, at their calibrated cost, in the allowed cells; the lead; lit posts (SPEC.md 142.12.13.2)
 bonanzawheel: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_wheel.py
-#> [Applications] bonanzasound :: Bounce Bonanza's sound on MartyPC, the speaker and the AdLib: the guest's sequencer held to tools/bbmusic.py's, every ball's impacts, S, the chip's shadows, the cost (SPEC.md 141.20.8)
+#> [Applications] bonanzasound :: Bounce Bonanza's sound on MartyPC, the speaker and the AdLib: the guest's sequencer held to tools/bbmusic.py's, every ball's impacts, S, the chip's shadows, the cost (SPEC.md 142.20.8)
 bonanzasound: bonanzadisk $(BUILD)/os8088-360.img
 	python3 tests/bonanza_sound.py
+
+# ==== DOOM for kern_mega on 386+ (SPEC.md 141) ====
+# On-demand only: plain `make` and `make mega` require neither clang nor
+# fetched DOOM sources/WADs. Run `tools/setup-doom.sh --wad` (or `make doomhdd`
+# which invokes it when missing) to fetch pinned doomgeneric + Shareware DOOM1.WAD.
+DOOM_SRC  := $(BUILD)/doom-src/doomgeneric
+DOOM_WAD  := $(BUILD)/doom-wad/DOOM1.WAD
+DOOM_HOST := apps/doom/os88doom.h apps/doom/os88libc.c apps/doom/dg_os88.c \
+             $(wildcard apps/doom/libc/*.h apps/doom/libc/sys/*.h)
+
+$(MEGAAPPDIR)/doom.bin: apps/doom/doom.asm apps/doom/doomicon.inc \
+                        apps/os88api.inc apps/os88fsxw.inc apps/os88rseq.inc \
+                        apps/os88alt.inc apps/os88ui.inc | $(MEGAAPPDIR)
+	nasm -f bin -w+error -DPKG_MEGA -I apps/ -I apps/doom/ -o $@ $<
+
+$(MEGAAPPDIR)/doom.o88: $(MEGAAPPDIR)/doom.bin tools/os88pkg.py $(PKGZSTAMP)
+	python3 tools/os88pkg.py --compress-if=lz4 $< -o $@
+
+$(BUILD)/doom32.bin: $(DOOM_HOST) apps/doom/build32.py tools/elf32flat.py | $(BUILD)
+	@if [ ! -f "$(DOOM_SRC)/doomgeneric.c" ]; then \
+		tools/setup-doom.sh --build-dir $(BUILD); \
+	fi
+	python3 apps/doom/build32.py --src $(DOOM_SRC) --app apps/doom \
+		--objdir $(BUILD)/doom32-obj -o $@ --map $(BUILD)/doom32.map
+
+#> [Applications] doom :: 32-bit DOOM for kern_mega on 386+ (DOOM.O88 + DOOM32.BIN, SPEC.md 141)
+doom: $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin
+
+#> [Applications] doomhdd :: bootable kern_mega FAT16 hard-disk image with DOOM + Shareware DOOM1.WAD
+doomhdd: $(BUILD)/doomhdd.img
+$(BUILD)/doomhdd.img: KMODDIR := $(MEGADIR)
+$(BUILD)/doomhdd.img: $(BUILD)/mega.img $(BUILD)/mbr.bin $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin tools/os88disk.py
+	@if [ ! -f "$(DOOM_WAD)" ]; then \
+		tools/setup-doom.sh --wad --build-dir $(BUILD); \
+	fi
+	python3 tools/os88disk.py -o $@ --hdd \
+		--mbr $(BUILD)/mbr.bin --boot $(MEGADIR)/boothd.sys \
+		--kernel $(MEGADIR)/kernel.sys \
+		$(MEGADRIVERS) \
+		SYSTEM:$(BUILD)/megak/apps/taskmgr.o88 \
+		DOOM:$(MEGAAPPDIR)/doom.o88 \
+		DOOM:$(BUILD)/doom32.bin \
+		DOOM:$(DOOM_WAD) \
+		--folder SYSTEM/APPDATA
+	@python3 tools/os88disk.py --verify-hdd $@
+	@echo "doomhdd: $@ - boot with: qemu-system-i386 -m 16 -drive file=$@,format=raw,if=ide -boot c"
+
+.PHONY: doom doomhdd
+# ==== END DOOM ====

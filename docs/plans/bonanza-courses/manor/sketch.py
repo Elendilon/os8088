@@ -181,7 +181,7 @@ p.teleport((9, LY + 2), (8, SY + 1), out="+x")
 p.key(9, SY + 1, "ring")                    # the belfry's key, where the bookcase puts the ball out
 p.pad("glass", 10, SY + 1)                  # ...and beside it the GHOST
 def noocclude(p, keep=()):
-    """SPEC.md 141.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
+    """SPEC.md 142.53: `noocclude` on the cells NO BALL IS IN - the void within 3 cells of the course (the band the
     tool cuts occluders for) less the FALL ZONE of every open edge.  LODE's (lode/sketch.py) and BAY's: a wall (a
     shelf, a jamb, a headstone, a chimney) is never stood on.  An OPEN edge is one of a floor a ball can stand on
     with no rail, the void across it; its fall zone is the cone a ball leaving it crosses before it is killed:
@@ -233,7 +233,7 @@ def noocclude(p, keep=()):
 
 
 ZONE_OUT = 4
-# the cells the compile reports a `noocclude` does nothing at (SPEC.md 141.53.1's note), read off the compile
+# the cells the compile reports a `noocclude` does nothing at (SPEC.md 142.53.1's note), read off the compile
 # (c.nooc_idle) and left out so no statement is stale
 NOOC_IDLE = {(3, 7), (3, 8), (3, 9), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14), (3, 15), (3, 16), (4, 7), (4, 8),
              (5, 7), (5, 34), (5, 35), (6, 7), (6, 34), (6, 35), (7, 7), (7, 33), (8, 7), (9, 7), (10, 7), (10, 8),

@@ -248,7 +248,7 @@ p.clock(28, 29, ZH, "circle", frame=_FR[0])         # on the circle's north-west
 #                                     out of the cellar's and the Stone's (G9, G10); at (29, 32) its post hid the ball
 #                                     coming in from the spyglass for 0.6 s (ALCH.md 10)
 p.clock(GALLERY_CLOCK[0], GALLERY_CLOCK[1], ZG, "gallery", frame=_FR[1])
-p.clock(46, 27, ZC, "cellar", own_tile=True, frame=_FR[2])   # the secret finish's own, in its window (SPEC.md 141.22.6)
+p.clock(46, 27, ZC, "cellar", own_tile=True, frame=_FR[2])   # the secret finish's own, in its window (SPEC.md 142.22.6)
 p.clock(STONE_CLOCK[0], STONE_CLOCK[1], ZA, "stone", frame=_FR[3])
 
 # THE ROUTE (the demo): glass first (the beam at rest), then steel (it tips it), then rubber
@@ -277,7 +277,7 @@ NOOC_PLAY = NOOC_V   # void cells the compiler finds the ball IN during play (th
 
 def reach_cells(p):
     """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell outside
-    it does nothing, and the tool says so (SPEC.md 141.53.1).  candy/sketch.py's"""
+    it does nothing, and the tool says so (SPEC.md 142.53.1).  candy/sketch.py's"""
     import tempfile
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import bbcourse as B
@@ -294,7 +294,7 @@ def reach_cells(p):
 
 
 def noocclude(p, keep=()):
-    """SPEC.md 141.53, candy/sketch.py's (after LODE's): `noocclude` on the void within 3 cells of the course that NO
+    """SPEC.md 142.53, candy/sketch.py's (after LODE's): `noocclude` on the void within 3 cells of the course that NO
     FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open edge (ZONES[section] cells
     out, as many to each side as it is out, at most 2), and only where the reach holds the cell and something stands
     in front of it.  `keep`: cells a ball is in the air over, whatever the edges say"""

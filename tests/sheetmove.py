@@ -376,9 +376,10 @@ def roundtrip(a):
 
         def raise_win(slot, title=False):
             pt = uncovered(m, S, win(slot), prefer_title=title)
-            if pt is None:
-                raise RuntimeError("window %d is wholly covered" % slot)
-            mo.click(*pt)
+            if pt is None:          # SPEC.md 11.95: buried under a window
+                dispcp.raise_covered(m, mo, S, slot)    # CGA opened zoomed
+            else:
+                mo.click(*pt)
             os88marty.settle(m)
 
         dispcp.open_named(m, mo, S, os88marty.settle, *disk,
@@ -528,8 +529,9 @@ def main():
         def raise_disk():
             dw = [w for w in os88geom.windows(m, S) if w.i == dslot][0]
             pt = uncovered(m, S, dw)
-            if pt is None:
-                raise RuntimeError("the Disk window is wholly covered")
+            if pt is None:           # SPEC.md 11.95: buried on CGA
+                dispcp.raise_covered(m, mo, S, dw.i)
+                return
             mo.click(*pt)
             os88marty.settle(m)
 
@@ -562,6 +564,18 @@ def main():
         if sh_seg is None:
             print("FAIL: Sheet never opened a window")
             return 1
+        # TAKE IT OUT OF THE STANDARD STATE FIRST (SPEC.md 11.95). On a
+        # 200-line CGA a resizable window OPENS zoomed to the whole desktop
+        # band, 640x178 at y=20, so the shove below put its bottom 25 rows
+        # under the screen's edge - which ui_drag allows by design (a window
+        # may go until only its title bar is on screen) - and leg 4a's grow
+        # box sat at y=209 and was skipped on every run. The title-bar
+        # double-click restores the rectangle this arrangement was written
+        # for; a window that opened unzoomed is left as it is.
+        dispcp.unzoom(m, mo, S, sh_win.i)
+        sh_seg, sh_win = pkg_seg(m, S, "Sheet")
+        print("sheet opened at %s" % ((sh_win.x, sh_win.y, sh_win.w,
+                                       sh_win.h),))
         # AND SHOVE SHEET DOWN. Its window is 562x155 on a 640x200 screen, so
         # in x it can cover everything except a strip narrower than either
         # other window - there is no arrangement in x alone where BOTH the
@@ -571,9 +585,20 @@ def main():
         # ...and far enough that the Disk window's TITLE BAR is below Sheet's
         # top on any screen: on a 640x480 VGA (kern_mega's) Sheet opens 380
         # tall and the 25-row step left the Disk window wholly covered
+        # ...BUT NEVER OFF THE BOTTOM OF THE GLASS. Leg 4a looks at the grow
+        # box in the window's bottom-right corner, and ui_drag lets a window
+        # go until only its title bar is on screen (SPEC.md 11.95), so a
+        # shove past the edge is legal and hides the corner. Sheet opens the
+        # whole band tall on CGA - 178 rows at y=20, zoomed or restored - so
+        # there the step is 0: the windows behind it are reached through
+        # their dock tiles instead (dispcp.raise_covered, at each raise)
+        vid_h = u16(m.read(S("vid_h"), 2))
         dy = max(25, disk[1] + os88geom.TITLE_H + 2 - sh_win.y)
-        mo.drag(sh_win.x + 60, sh_win.y + 9, sh_win.x + 60, sh_win.y + 9 + dy)
-        os88marty.settle(m)
+        dy = max(0, min(dy, vid_h - (sh_win.y + sh_win.h)))
+        if dy:
+            mo.drag(sh_win.x + 60, sh_win.y + 9,
+                    sh_win.x + 60, sh_win.y + 9 + dy)
+            os88marty.settle(m)
         sh_seg, sh_win = pkg_seg(m, S, "Sheet")
         print("sheet rect %s" % ((sh_win.x, sh_win.y, sh_win.w, sh_win.h),))
         before = mine(claims(m, S), sh_seg)
@@ -630,9 +655,11 @@ def main():
         # --- close heapfrag: the floor under Sheet opens up -----------------
         pt = uncovered(m, S, hf_win, prefer_title=True)
         if pt is None:
-            print("FAIL: heapfrag is wholly covered; cannot raise it")
-            return 1
-        mo.click(*pt)
+            # wholly covered is CGA's normal case now (SPEC.md 11.95 opens
+            # Sheet over the whole band): its dock tile, as raise_disk does
+            dispcp.raise_covered(m, mo, S, hf_win.i)
+        else:
+            mo.click(*pt)
         os88marty.settle(m)
         mo.click(hf_win.x + 8, hf_win.y + 9)          # its close box
         os88marty.settle(m)
@@ -740,9 +767,13 @@ def main():
         # Both failed looking exactly like a stale sh_cellseg.
         pt = uncovered(m, S, sh_win, prefer_title=True)
         if pt is None:
-            print("FAIL: Sheet's title bar is wholly covered; cannot raise it")
-            return 1
-        mo.click(*pt)
+            # On CGA there is none: the Disk window and heapfrag between them
+            # cover the band Sheet's bar is in. Its dock tile is the way back
+            # (dispcp.raise_covered), and a tile is not the grid, so the cell
+            # cursor stays where it was
+            dispcp.raise_covered(m, mo, S, sh_win.i)
+        else:
+            mo.click(*pt)
         os88marty.settle(m)
         park(mo, m)
         shot1 = m.vram("cga")
@@ -821,8 +852,14 @@ def main():
 
             b4, after = boxed(shot0), boxed(shot1)
             if b4 is None or after is None:
-                print("  4a grow box                SKIPPED: clipped away at "
-                      "(%d,%d)" % (gx0, gy0))
+                # NOT A SKIP. Sheet is sizable and frontmost, so the box is
+                # owed; one clipped away is the ROW's arrangement having put
+                # the corner off the glass (the zoomed-open shove did, every
+                # run, for as long as this printed SKIPPED and the row stayed
+                # green), and a check that cannot look must not pass
+                print("  4a grow box                NOT CHECKED: the row left "
+                      "its corner (%d,%d) off the screen" % (gx0, gy0))
+                bad += 1
             else:
                 miss = " and ".join(w for w, g in (("at rest", b4),
                                                     ("after the raise", after))

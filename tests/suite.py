@@ -254,7 +254,7 @@ class Row:
         self.timeout = timeout or max(60, int(secs * 4) + 30)
 
 
-# SPEC.md 141.26.6.1: the BONANZA rows run the BZDEV=1 build, and the first row to
+# SPEC.md 142.26.6.1: the BONANZA rows run the BZDEV=1 build, and the first row to
 # take os88build.tree's lock builds it INSIDE its own CPU budget (no preflight
 # builds a knob tree) - bonanzaexit was cut off at 901 of 900 CPU s with every
 # leg green.  This is that build's CPU, added to each such row's timeout.
@@ -1978,6 +1978,15 @@ FAST = [
         "four profiles, minimum128px content, fullscreen, readonly writer and cold-reboot progress",
         needs=("marty", "nasm", "cc"), timeout=700,
         wants=("build/boratype360.img",)),
+    Row("boratypemcga", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "mcga",
+        "--evidence", "build/boratype-final/mcga"), 45.0,
+        "D-bt (SPEC.md 39.35.7): BoraType on an MCGA - a private VIDEO=mcga kernel on MartyPC's VGA (mode 11h, "
+        "kind 5, 640x480 1bpp). The rich Sound and Display page's SELECTED radio (Windowed / Full screen, the "
+        "Roast options) is the solid black 1bpp face: its label must be white on it. Reads the hit rect from "
+        "the production face cache and counts lit pixels in the button on the glass (>= 20; the defect is 0, "
+        "black on black). Hercules and CGA windows are the compact page and have no radio, which the probe "
+        "says. Goes red when the label is drawn black (seen)",
+        needs=("marty", "nasm", "cc")),
     Row("boratypecgacolor", "soak", py("tests/boratype_target.py", "--scenario", "adapters", "--adapter", "cga",
         "--evidence", "build/boratype-final/cgacolor"), 21.1,
         "SPEC.md 134: actual CGA640mono to320four-color FSX, strict full lesson, "
@@ -5897,8 +5906,8 @@ SOAK = [
         "alone. The probe is assembled into a private tree with a map.",
         needs=("marty",)),
     Row("bonanzaassets", "soak", ["python3", "tools/bonanza_assets.py", "--selfcheck"], 0.5,
-        "WAVE 6 (SPEC.md 141.16.4.4, 141.16.14): rubber's STRETCH frame at +8,256 (BZB2 +14 = 1 rubber, 0 steel and glass), its ellipse 12 x 16 with its black ring, mask and frame at every shift and parity, the copies identical, no frame bit under a kept pixel; the part sizes 9,536 / 8,256 / 13,376; control: one stretch frame bit set under a kept pixel, caught at the stretch check alone. "
-        "BONANZA's three balls (SPEC.md 141.11.9, 141.11.17.2), host only: two "
+        "WAVE 6 (SPEC.md 142.16.4.4, 142.16.14): rubber's STRETCH frame at +8,256 (BZB2 +14 = 1 rubber, 0 steel and glass), its ellipse 12 x 16 with its black ring, mask and frame at every shift and parity, the copies identical, no frame bit under a kept pixel; the part sizes 9,536 / 8,256 / 13,376; control: one stretch frame bit set under a kept pixel, caught at the stretch check alone. "
+        "BONANZA's three balls (SPEC.md 142.11.9, 142.11.17.2), host only: two "
         "runs byte-identical file for file; BZB2's layout for rubber, steel "
         "and glass; every roll frame decoded back to the material's look at "
         "its own shift; each material's mask the same disc at every shift but "
@@ -5916,23 +5925,23 @@ SOAK = [
         "secs: MEASURED COLD, 368 s (2026-11-30): a soak's frozen tree has no compile cache, so all 41 courses "
         "compile from nothing (76 s warm); the 85 s that stood was a warm measure and timed the row out in the "
         "soak of 82aedbdba. "
-        "THE COURSE BUILDER'S MODEL AND THE WARNING TIER (SPEC.md 141.58.3 - 141.58.5), host only: every "
+        "THE COURSE BUILDER'S MODEL AND THE WARNING TIER (SPEC.md 142.58.3 - 142.58.5), host only: every "
         "course read and written by tools/bbedproj.py byte-identical, and every positioned statement moved "
         "and undone byte-identical; every course moved (+1, +1) lays the same cells one over (coord_slots "
         "names every position: `half`, a ramp's span, water's ripple cell); a flag wholly behind a wall WARNS, "
         "is REFUSED under --strict and under a course's own `strict`, raises nothing when `hidden` and is "
-        "accepted by `accept hidden X Y`; a magnet placed adds `uses magnet`; a ramp cut into a floor moves no other cell (141.58.13) and a floor past the picture gets the narrowest width and origin that hold it (80 columns, origin 224: the compiler refuses 72), never past 160; a ramp made floor again rejoins into its one rectangle as one undo step, and a route point is the last thing a click at its cell reaches (141.58.14); PLAY's split cells report their pieces, picked by the point, and a boost pad, magnet or membrane wholly behind a wall builds with a warning (141.58.15); gap bands marked, folded, split and unmarked on a constructed ledge with the compiler's `marked` agreeing each step (141.58.21); every shipped chute, pit and hump read and written back, and a chute made, dragged, turned and reversed, a pit and a ridge compiled, the steered chute and the ridge ridden through by every ball (141.58.19); the shipped map's lines read back, a pad moved with its routes, a course put on the map (141.58.20); a stranded route point moved to the floor in the edit's undo step, a ramp reshaped keeping its slope (141.58.22). secs re-measured (8 s, with the compiler speed-ups). Red by hand: coord_slots without "
-        "its `half` skip (DOWN's split cells), _visual raising again (three cases), toggle_gap keeping a piece that bands nothing, a chute corner dragged without its neighbours, a route bridge with no corner, relocate_ways with no reach. Item 25 (SPEC.md 141.58.49): the route's warnings - a way by a "
+        "accepted by `accept hidden X Y`; a magnet placed adds `uses magnet`; a ramp cut into a floor moves no other cell (142.58.13) and a floor past the picture gets the narrowest width and origin that hold it (80 columns, origin 224: the compiler refuses 72), never past 160; a ramp made floor again rejoins into its one rectangle as one undo step, and a route point is the last thing a click at its cell reaches (142.58.14); PLAY's split cells report their pieces, picked by the point, and a boost pad, magnet or membrane wholly behind a wall builds with a warning (142.58.15); gap bands marked, folded, split and unmarked on a constructed ledge with the compiler's `marked` agreeing each step (142.58.21); every shipped chute, pit and hump read and written back, and a chute made, dragged, turned and reversed, a pit and a ridge compiled, the steered chute and the ridge ridden through by every ball (142.58.19); the shipped map's lines read back, a pad moved with its routes, a course put on the map (142.58.20); a stranded route point moved to the floor in the edit's undo step, a ramp reshaped keeping its slope (142.58.22). secs re-measured (8 s, with the compiler speed-ups). Red by hand: coord_slots without "
+        "its `half` skip (DOWN's split cells), _visual raising again (three cases), toggle_gap keeping a piece that bands nothing, a chute corner dragged without its neighbours, a route bridge with no corner, relocate_ways with no reach. Item 25 (SPEC.md 142.58.49): the route's warnings - a way by a "
         "see-saw, a leg over no floor, a tube mouth off the route, a windmill doorway left sideways - each named "
         "on its way and not on its negative control, not named on a leg a run takes, carried by the check job "
         "under --strict, explained, with their fix buttons; the toolbar's Autopilot command line. secs measured "
-        "(64 s for the whole row, 2026-11-23; item 25 1.3 s). Item 28, KIT VISIBILITY (SPEC.md 141.58.52): on "
+        "(64 s for the whole row, 2026-11-23; item 25 1.3 s). Item 28, KIT VISIBILITY (SPEC.md 142.58.52): on "
         "MILL the Kit overlay's B, F and K are c.kit_use, its block map placed over the picture's own pixels, "
         "occ.json moved into the picture's lines, the Kit tab's job counting MILL as c.kit_use; red arms run "
         "every time (dy 0 misses the pieces, a stubbed kit_use changes the data). secs re-measured (61 s warm, "
         "2026-11-24; 4.5 min with a cold compile cache: MILL's full compile and the pool's)"),
     Row("bbplay", "soak", py("tests/unit/t_bbplay.py"), 28.0,
-        "TEST ROLL (SPEC.md 141.58.16), host only, no Tk: the course builder's player plays MILL on "
+        "TEST ROLL (SPEC.md 142.58.16), host only, no Tk: the course builder's player plays MILL on "
         "bbcourse's own Physics, Glide and Heavy. If it goes red the builder's Test Roll is lying to the "
         "author: the PLAY-ONLY compile (no occluders, BLK_MAX lifted for that call alone) no longer steps "
         "the ball as the shipped compile does (the autopilot to the goal, a scripted run with a Hop, a Grip "
@@ -5941,35 +5950,35 @@ SOAK = [
         "lays (laid_at), the Hercules translation is not herc_pair's, a saved .BZR fails the guest's checks "
         "1 - 8 or does not replay to the run's end through run_log, or a 5 s rewind does not come back to "
         "the same state, or a prop's lane is drawn in another pose or another prop's picture than the physics "
-        "has at that step (items 7, 8: TURN's turntables, every lane of MILL, SPEC.md 141.58.48). Red by "
+        "has at that step (items 7, 8: TURN's turntables, every lane of MILL, SPEC.md 142.58.48). Red by "
         "hand: the ball drawn at px + 1 (item 4), the RETURN pulse left out of the log (items 5, 6), BLK_MAX "
         "left lifted (item 1), a lane looked up by the record's index (items 7, 8). Item 9 (SPEC.md "
-        "141.58.50): the AUTOPILOT's run on a course whose last leg no Hop clears - the planner's furthest "
+        "142.58.50): the AUTOPILOT's run on a course whose last leg no Hop clears - the planner's furthest "
         "progress and the arrows on, ending before the fall heading for way 2 - replayed by Roll to the bare "
         "replay's state and way (rewound, and on the full compile), its note and red mark; bridged, the "
         "planner's run finishes; plan_job's progress and keys. Red by hand: Roll.frame without auto(), the "
         "falling step played. secs measured (28.0 s, 2026-11-23)",
         needs=("pil",)),
     Row("bbblend", "soak", py("tests/unit/t_bbblend.py"), 330.0,
-        "THE BLEND CHECK (SPEC.md 141.58.6, 141.58.18), host only: a floor 4 units behind and below another, its "
+        "THE BLEND CHECK (SPEC.md 142.58.6, 142.58.18), host only: a floor 4 units behind and below another, its "
         "checker running on above the higher floor's back edge, WARNS (kind blend, both floors' cells and lines, "
         "the seam's pixels over BLEND_PX); the same two floors adjoined, and with a 2-unit drop (the height phase "
         "turns the checker over), do not; --strict and a course's `strict` refuse it; `accept blend` and `accept "
         "blend X Y` (a cell of either floor) let it build, a cell of neither does not; every BZ_COURSES course, "
-        "the pathway and the title raise exactly 141.58.18's list (PLAYGROUND one); two floors side by side a half "
+        "the pathway and the title raise exactly 142.58.18's list (PLAYGROUND one); two floors side by side a half "
         "and a quarter unit apart (an OFFSET lattice) do not. Red by "
         "hand (--quick): blend_check returning at once (items 1, 3, 4), the check blind to the cells' colours "
         "(item 2, the 2-unit drop warns), _bl_lattice returning True under BB_CACHE=0 (item 2, both offset steps warn). secs "
         "measured cold (259 s, the compile cache off, the shipped courses forked a core each, 4-core host) x 1.25; "
         "a warm cache is seconds"),
     Row("bbnoocc", "soak", py("tests/unit/t_bbnoocc.py"), 90.0,
-        "NOOCCLUDE A WARNING, NEVER A REFUSAL (SPEC.md 141.53.1), host only: a noocclude over the start, a way, a "
+        "NOOCCLUDE A WARNING, NEVER A REFUSAL (SPEC.md 142.53.1), host only: a noocclude over the start, a way, a "
         "flag, a goal cell and the autopilot's route behind a wall builds and WARNS (kind noocclude) with exactly "
         "the cells, each's why and the statement's line; --strict and a course's `strict` refuse it, `accept "
         "noocclude [X Y]` keeps it; one off the course and one where nothing stands in front are NOTES "
         "(noocclude-stale), never refused; bbedit.noocc_fix's edit takes exactly the warning's cells out of its "
         "one statement (the rest split into rects and tiles, the other line and comments kept, one undo step), "
-        "an all-stale one removes its line; every shipped course that says noocclude raises exactly 141.53.1's noocclude "
+        "an all-stale one removes its line; every shipped course that says noocclude raises exactly 142.53.1's noocclude "
         "warnings (MILL one). Red by hand (--quick, BB_CACHE=0): noocc_lint returning at once (items 1 - 3), noocc_idle "
         "returning {} (item 3), noocclude_without removing the whole statement (item 4). secs measured cold (71 s, "
         "the compile cache off, one compile at a time) x 1.25"),
@@ -5980,9 +5989,9 @@ SOAK = [
         "at about 3.6 GB each (av 5.2 GB; 12.5 GB used on the box at the worst), so beside other rows it is killed. "
         "Section av is 3,436 s of it: its two KEEP control compiles (wholefloat, wholenoproof) each run NO TRAP's "
         "search on the owner's new KEEP, which their float checks never read; then determinism 1,560, kit 1,318. "
-        "TWO-PART ONE PART (SPEC.md 141.30.13, 2026-11-21): item 15 gains, for TWOSEG and each shipped two-part course (PLAYGROUND), the ONE PART line (BZ<K>.BIN the picture part's stored form and the world part's at BZ_CRS_WPARA's paragraph, read back by split_one_part, each RAM form inside its room, OP_BIG) and five refused controls; item 1 holds every two-part course's BZ<K>.BIN to its one part and refuses any BZ<K>W.BIN; item 16's table check reads sheet 0's word 0 and the world part's BZ_CRS_WPARA. Sections twoseg and sheets run, the whole row not re-run, secs not re-measured. "
-        "SHEETS (SPEC.md 141.30.12, 2026-11-20): item 15's --occ off comparison compile may take more sheets than SHEET_MAX (_SHEETS_X, that compile alone: TTALL's picture without AV is 94,592 bytes); item 3's independent decoder reads a sheeted course's rows from the sheets (and its control moves a word inside sheet 0's map); item 2's BIG is refused for its 311 block rows now that a large picture is SHEETS, and the over-one-part refusal is TTALL under --occ off. The whole selfcheck green: 18.5 min wall on a loaded 4-core box (24.7 and 27 min under heavier load), unchanged secs. GATE 1 ROUND 3B (SPEC.md 141.17.17): ITEM 4 - BZ_MATTAB +14 BADD; ITEM 7 - the boost ADDED to a fall's bounce off 1 - 3 units (control noadd), BADD equal to the level grace's bgd, a spring's launch takes the token (control springoff), every spring and airborne tube exit on MILL's and PEAK's routes arms (control nolaunch), the spent rule through springs and tubes and at PEAK's spring (control nospent); PLAY's 2-unit top PRINTED (reached); item 6's spring control without the boost; nohyst held red at the dither map, its ramp bottom PRINTED. GATE 1 ROUND 3 (SPEC.md 141.17.16): ITEM 7 - BGRACE 4 (the offset map to +4, the grace exact at k = 1 .. 4, control grace5 for grace4); Space HELD through the first contact boosts, released before it does not (control noheld); a FALL off a ledge takes the token (16 of 16 eligible drops boost held, none with no Space; control nofall); one boost, then the ball must stop bouncing (control pump); the ledge case held THROUGH its contact refused by the take-off gate (controls heldarm, nogate); who-hits-it at least wave 6's and round 2's, holding 100%; BZ_PHYSV FDh, 53h in PHYSV_SHIPPED. WAVE 6B (SPEC.md 141.17.3 - 141.17.9, 141.17.10): ITEM 7 - Grip 6, 3, 1 against axis_feel(), ice's brakes 2, 1, 1 (max(1, (GRIP + 2) >> 2)) and every brake at least 1; the boost's trigger: the offset map at rest and rolling on PLAY's apron (every second press from the first edge after the Hop to BGRACE steps after the first contact boosts, none from BGRACE + 1), the late grace EXACT at k = 1 .. BGRACE on the apron and every ladder case, the ledge case, the accidental cases (a single tap, a Hop held any length, mashing), the mouse's button, who-hits-it PRINTED with each column at least wave 6's (_w6trig's maps, never a literal); CD5's table under its name with each row's verdict under the 6-point floor; the ladders' counts against wave 6's trigger. ITEM 4: BZ_PHYSV (53h) not in PHYSV_SHIPPED, which holds 25h. ITEM 8: --camcheck WHOLE (LATTICE's guarantees 1 - 3 and 5 over every demo and autopilot on both cards, the side check on SIDE_SCEN, the two-row check, MILL's ramp bottom, the dither map at 8, 15 and 25 steps ASSERTED, 40 and 60 PRINTED, the half-rate pass REPORTED) and BENCH's eight directions under bz_camscr ASSERTED (LATTICE's PRINTED). Host controls, each red at its own item: iceplain, heldarm, hopedge, nograce, grace4, graceoff (item 7); nohyst, nocap, ringy, nopreaim, side0, noscr (item 8); physv25 (item 4); wave 6's carried. The course parts and identities unchanged. secs: 363 s MEASURED on the host (beside other host checks) x 1.25; --camcheck alone about 64 s of it. WAVE 6 (SPEC.md 141.16.13, 141.16.14): ITEM 7 - the material table printed from Physics and asserted against axis_feel() (the axis model under the round-up drag equal to wave 2's written row), the STEP LADDER and the GAP LADDER (no ball crosses three tiles level, the boost included, every window position; onto a lower floor - half a unit to 3 units down - steel never and no Hop alone down to 1.5 units, the boost's and the deeper Hop's crossings PRINTED as the KNOWN CONFLICT; the shipped courses' 3-tile gaps onto lower floors listed by gap3_scan()), a Hop on a spring's cell never boosts (the spring's launch spends the token), no gain after a 1.5- or 2-unit drop and the 1-unit drop's boost with sqf 0, one boost a chain, the token at the first contact only, the Grip chain, firm level floors only (MILL's lift slab among them), the PLAYGROUND's rungs dead ends and its 2-unit top outside reach_closure(), its rungs' and notches' sweeps, the brake strip's Grip and play_fall() with nosafe and nolatch, ledge_gaps() per ball, the up-ramp distance per ball, all seven courses under their bounds and budgets; ITEM 1 re-anchored on 503031d4 (that commit's tool from git on this tree's six course texts against this tool with the reach's 5b inputs, the stored parts byte for byte; a SKIP is a failure); ITEM 4 BZ_PHYSV not 00h and not in PHYSV_SHIPPED; ITEM 8 BENCH's eight directions with the ground-line Glide; ITEM 9 a stale or demoted shipped .bzd refused, BZD6 boosting, reaching the ledge and ending at the goal, a course in AUTHOR without its .bzd refused; the palette statement's refusals (item 2). Host controls, each at its own item: boost400 and boost300 (the import assertions), boostrise, slabboost, noclear, springtok, remwide, gap3, physv, physv0, stalebzd, noboostdemo, deadend. The RAM forms' identities (wave 6): BENCH C0B1h, FIRST E9F8h, TRIAL 465Bh, MILL DAE0h, MOON 4472h, PEAK 57DBh, PLAY 18E6h; the six courses 179,134 bytes of RAM, 43,024 LZ4, 34,850 LZB, the PLAYGROUND 34,024 / 5,371 / 4,352 (MEASURED on the host by the tool). secs: the tool stage's 4 min 20 s over the seven courses (re-taken in the final pass). "
-        "WAVE 5b (SPEC.md 141.15.12.3, 141.15.13): every course's model written back as BZC1 is "
+        "TWO-PART ONE PART (SPEC.md 142.30.13, 2026-11-21): item 15 gains, for TWOSEG and each shipped two-part course (PLAYGROUND), the ONE PART line (BZ<K>.BIN the picture part's stored form and the world part's at BZ_CRS_WPARA's paragraph, read back by split_one_part, each RAM form inside its room, OP_BIG) and five refused controls; item 1 holds every two-part course's BZ<K>.BIN to its one part and refuses any BZ<K>W.BIN; item 16's table check reads sheet 0's word 0 and the world part's BZ_CRS_WPARA. Sections twoseg and sheets run, the whole row not re-run, secs not re-measured. "
+        "SHEETS (SPEC.md 142.30.12, 2026-11-20): item 15's --occ off comparison compile may take more sheets than SHEET_MAX (_SHEETS_X, that compile alone: TTALL's picture without AV is 94,592 bytes); item 3's independent decoder reads a sheeted course's rows from the sheets (and its control moves a word inside sheet 0's map); item 2's BIG is refused for its 311 block rows now that a large picture is SHEETS, and the over-one-part refusal is TTALL under --occ off. The whole selfcheck green: 18.5 min wall on a loaded 4-core box (24.7 and 27 min under heavier load), unchanged secs. GATE 1 ROUND 3B (SPEC.md 142.17.17): ITEM 4 - BZ_MATTAB +14 BADD; ITEM 7 - the boost ADDED to a fall's bounce off 1 - 3 units (control noadd), BADD equal to the level grace's bgd, a spring's launch takes the token (control springoff), every spring and airborne tube exit on MILL's and PEAK's routes arms (control nolaunch), the spent rule through springs and tubes and at PEAK's spring (control nospent); PLAY's 2-unit top PRINTED (reached); item 6's spring control without the boost; nohyst held red at the dither map, its ramp bottom PRINTED. GATE 1 ROUND 3 (SPEC.md 142.17.16): ITEM 7 - BGRACE 4 (the offset map to +4, the grace exact at k = 1 .. 4, control grace5 for grace4); Space HELD through the first contact boosts, released before it does not (control noheld); a FALL off a ledge takes the token (16 of 16 eligible drops boost held, none with no Space; control nofall); one boost, then the ball must stop bouncing (control pump); the ledge case held THROUGH its contact refused by the take-off gate (controls heldarm, nogate); who-hits-it at least wave 6's and round 2's, holding 100%; BZ_PHYSV FDh, 53h in PHYSV_SHIPPED. WAVE 6B (SPEC.md 142.17.3 - 142.17.9, 142.17.10): ITEM 7 - Grip 6, 3, 1 against axis_feel(), ice's brakes 2, 1, 1 (max(1, (GRIP + 2) >> 2)) and every brake at least 1; the boost's trigger: the offset map at rest and rolling on PLAY's apron (every second press from the first edge after the Hop to BGRACE steps after the first contact boosts, none from BGRACE + 1), the late grace EXACT at k = 1 .. BGRACE on the apron and every ladder case, the ledge case, the accidental cases (a single tap, a Hop held any length, mashing), the mouse's button, who-hits-it PRINTED with each column at least wave 6's (_w6trig's maps, never a literal); CD5's table under its name with each row's verdict under the 6-point floor; the ladders' counts against wave 6's trigger. ITEM 4: BZ_PHYSV (53h) not in PHYSV_SHIPPED, which holds 25h. ITEM 8: --camcheck WHOLE (LATTICE's guarantees 1 - 3 and 5 over every demo and autopilot on both cards, the side check on SIDE_SCEN, the two-row check, MILL's ramp bottom, the dither map at 8, 15 and 25 steps ASSERTED, 40 and 60 PRINTED, the half-rate pass REPORTED) and BENCH's eight directions under bz_camscr ASSERTED (LATTICE's PRINTED). Host controls, each red at its own item: iceplain, heldarm, hopedge, nograce, grace4, graceoff (item 7); nohyst, nocap, ringy, nopreaim, side0, noscr (item 8); physv25 (item 4); wave 6's carried. The course parts and identities unchanged. secs: 363 s MEASURED on the host (beside other host checks) x 1.25; --camcheck alone about 64 s of it. WAVE 6 (SPEC.md 142.16.13, 142.16.14): ITEM 7 - the material table printed from Physics and asserted against axis_feel() (the axis model under the round-up drag equal to wave 2's written row), the STEP LADDER and the GAP LADDER (no ball crosses three tiles level, the boost included, every window position; onto a lower floor - half a unit to 3 units down - steel never and no Hop alone down to 1.5 units, the boost's and the deeper Hop's crossings PRINTED as the KNOWN CONFLICT; the shipped courses' 3-tile gaps onto lower floors listed by gap3_scan()), a Hop on a spring's cell never boosts (the spring's launch spends the token), no gain after a 1.5- or 2-unit drop and the 1-unit drop's boost with sqf 0, one boost a chain, the token at the first contact only, the Grip chain, firm level floors only (MILL's lift slab among them), the PLAYGROUND's rungs dead ends and its 2-unit top outside reach_closure(), its rungs' and notches' sweeps, the brake strip's Grip and play_fall() with nosafe and nolatch, ledge_gaps() per ball, the up-ramp distance per ball, all seven courses under their bounds and budgets; ITEM 1 re-anchored on 503031d4 (that commit's tool from git on this tree's six course texts against this tool with the reach's 5b inputs, the stored parts byte for byte; a SKIP is a failure); ITEM 4 BZ_PHYSV not 00h and not in PHYSV_SHIPPED; ITEM 8 BENCH's eight directions with the ground-line Glide; ITEM 9 a stale or demoted shipped .bzd refused, BZD6 boosting, reaching the ledge and ending at the goal, a course in AUTHOR without its .bzd refused; the palette statement's refusals (item 2). Host controls, each at its own item: boost400 and boost300 (the import assertions), boostrise, slabboost, noclear, springtok, remwide, gap3, physv, physv0, stalebzd, noboostdemo, deadend. The RAM forms' identities (wave 6): BENCH C0B1h, FIRST E9F8h, TRIAL 465Bh, MILL DAE0h, MOON 4472h, PEAK 57DBh, PLAY 18E6h; the six courses 179,134 bytes of RAM, 43,024 LZ4, 34,850 LZB, the PLAYGROUND 34,024 / 5,371 / 4,352 (MEASURED on the host by the tool). secs: the tool stage's 4 min 20 s over the seven courses (re-taken in the final pass). "
+        "WAVE 5b (SPEC.md 142.15.12.3, 142.15.13): every course's model written back as BZC1 is "
         "ef59209a's part byte for byte (that commit's tool run from git; EXIT 77 when it cannot be "
         "had) and every BZ<K>.BIN is its STORED form; ITEM 10, the compact form: expand(stored) == "
         "RAM with the IN-PLACE SIMULATION, the directory's place-and-size rules, "
@@ -5990,7 +5999,7 @@ SOAK = [
         "side of the clamps, MTAB, the identity three ways, the follow-up's CELLS exceptions (a subset of the "
         "lifts' shafts: none), and seven controls (ROWPLANES low bytes "
         "first, SB one lower, a wrapping key, WDIFF a record short, MTAB an entry short, the I/R "
-        "boundary moved, the CELLS rule without SAFE's OBS clause); ITEM 11, the ghost dither and the visibility audit (SPEC.md 141.15.10): every K mask "
+        "boundary moved, the CELLS rule without SAFE's OBS clause); ITEM 11, the ghost dither and the visibility audit (SPEC.md 142.15.10): every K mask "
         "holds the checker (the kept lattice x + y ODD, the shadow's dark pixels' complement) in both RAM forms "
         "and the masks deduplicated again, no K mask all-keep (the records laying nothing once dithered left out "
         "of the part and kept by the rule), the balls' masks and the slab "
@@ -6000,11 +6009,11 @@ SOAK = [
         "checker not stripped; the rule's composite fed the dithered masks), and the audit printed for every "
         "course in REPORT mode (marks against 75% and 50%, hidden stretches over 0.5 s); ITEM 12, the budget: PEAK as a 30 s course refused, target 45, a doubled "
         "and a missing target refused, each course's LZ4 and LZB bytes against its budget. The RAM forms' "
-        "identities (SPEC.md 141.15.10.6): BENCH 32F8h, FIRST 22C8h, TRIAL B164h, MILL DAE0h, MOON EA76h, PEAK "
-        "0F13h; the six courses (D, the shipped 4-byte record: SPEC.md 141.15.5.4; the dither and the follow-up in): "
+        "identities (SPEC.md 142.15.10.6): BENCH 32F8h, FIRST 22C8h, TRIAL B164h, MILL DAE0h, MOON EA76h, PEAK "
+        "0F13h; the six courses (D, the shipped 4-byte record: SPEC.md 142.15.5.4; the dither and the follow-up in): "
         "179,680 bytes of RAM, 43,247 LZ4 and 35,062 LZB packed (MEASURED on the host). secs MEASURED in 5b's "
         "re-take on the shipped D build (179.4 s alone; 188.1 s in 5b's first final pass's scoped soak). "
-        "WAVE 4 (SPEC.md 141.14.14, 141.14.18 item 9, 141.14.20): its comparisons with 573eec83's "
+        "WAVE 4 (SPEC.md 142.14.14, 142.14.18 item 9, 142.14.20): its comparisons with 573eec83's "
         "parts are carried by 5b's with ef59209a's; every refusal of the new statements (checkpoint, pad, cup, "
         "spring, par, way's branch; NO TRAP) with the controls a cup on a "
         "ramp and a second cup accepted; the records of kinds 5 - 8, BZG1's flags and pad mask, "
@@ -6014,9 +6023,9 @@ SOAK = [
         "MOON's and PEAK's routes; ROUND OPENINGS (item 3) with five controls; every shipped demo "
         "replayed by the model to its end, another physics re-stamped or demoted, another build "
         "of its course failing (item 9, its identity control). secs MEASURED in wave 4's final pass "
-        "(131 s). WAVE 3 (SPEC.md 141.12.13.1): the four courses (MILL too), BENCH, FIRST and "
+        "(131 s). WAVE 3 (SPEC.md 142.12.13.1): the four courses (MILL too), BENCH, FIRST and "
         "TRIAL byte for byte wave 2's parts (848ade16's tool run from git) but BZG1 +18, "
-        "the IDENTITY (141.12.8's position-sensitive checksum, printed; MILL with its two "
+        "the IDENTITY (142.12.8's position-sensitive checksum, printed; MILL with its two "
         "windmills' seeds exchanged must have another) - EXIT 77 when that commit cannot be "
         "had, never a pass; every prop grammar and bound refusal (tube, windmill, bumper, "
         "lift, a 17th prop, a 7th lane in a window, three rotor changes on a step, a windmill "
@@ -6030,7 +6039,7 @@ SOAK = [
         "under, boarding), each with its negative control; MILL's route in the CGA's 1,093 "
         "steps and the Hercules's 1,289, every kick LIT on its frame for 8 frames on the "
         "heavy-rule model. Wave 2's: "
-        "BONANZA's course compiler and physics model (SPEC.md 141.11.17.1), "
+        "BONANZA's course compiler and physics model (SPEC.md 142.11.17.1), "
         "host only, on every course of the Makefile's BZ_COURSES (bench, first, "
         "trial): (1) two compiles byte-identical; (2) every grammar and bound "
         "refusal fires (a block over 4 records, a block row over 128, ice or "
@@ -6049,7 +6058,7 @@ SOAK = [
         "eight negative controls each failing its own run; (8) BENCH's route, "
         "TRIAL's, FIRST with each ball, and GLIDE's eight directions at step "
         "rates 0.96 - 1.04. secs MEASURED on the host for wave 3 (78.9 s; 64 s at the tool "
-        "stage, the review's seed-exchange control compiling MILL twice more). secs MEASURED in 6b's final pass (409.7 s, the host busy with the unicorn jobs; SPEC.md 141.17.14). "
+        "stage, the review's seed-exchange control compiling MILL twice more). secs MEASURED in 6b's final pass (409.7 s, the host busy with the unicorn jobs; SPEC.md 142.17.14). "
         "CPUS 4 (w9, tri2): since bd7bc0b8a --selfcheck forks its sections and compiles BB_JOBS at a time (min(4, "
         "cores)), so its CPU runs about 4x its wall and the runner's CPU-charged timeout (4 x secs + 30) killed it: "
         "TIMEOUT at 1670 CPU s after 562 s of wall beside four emulators on c5cb1f176, where the whole check is "
@@ -6057,14 +6066,14 @@ SOAK = [
         "that CPU over 4 cores; BB_JOBS left at its default under the soak (1 would make the row serial).",
         cpus=4),
     Row("bonanzaring", "soak", py("tests/bonanza_ring.py"), 1703.0,
-        "PHASE 3 OF BOUNCE-BONANZA-SOAK.md (docs/plans/): every leg on a TEST course, found by name (SPEC.md 141.54), no prototype course and no shipped prototype demo named - one boot a card as before: glass on F's own course (ROLL, pad 0's, nothing poked); bench on TMIL under the scripted camera and trial + mill ONE run of TMIL's route (its drop's bounces, three boxes from the route on both cards, no poke; its props; the ring's end on the route), both STOPPED at their last needed frame (bench_end: bz_frames poked, the run ends with its results - TMIL's goal comes before 1,200); play and probe on TMIL; a new `tply` leg (records laid over the ball on TPLY, stopped after LAY_EACH: `nodither`'s, its art TPLY's undithered compile alone); W4 off scenarios made from the model (TPLY's route and flags, the hole's respawn, its pads; TCUP's capture and lip-out; TMIL's route's hidden stretches); GROUND on TPLY (tply_geom: the PLAY_* cells TPLY's); CAMERA on TMIL and TPLY, its trialdrop shared with GROUND as ONE replay list (replayed once); the VGA's vcam over TPLY's and TMIL's routes as logs. Frames a card about 16,000 -> about 7,000. secs: an ESTIMATE (the 42432ee993 soak's 2,447 s x ~0.47), not measured. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; its DEFER, PWAIT and ENTERING-COLUMN scenes hold the window with cam_hold (the scripted camera's cycle zeroed) where they poked TRICKLE, which is deleted, and the GROUND leg replays under the one camera. "
-        "secs MEASURED alone after V3 (1,180 s, 566 CPU s; the three cards). THE VGA's CARD (SPEC.md 141.46, plan V3; --adapter all, the default): vbench - BENCH under the scripted camera, 400 frames, every engine window decoded from planes 0 and 1 against the host picture, the glass sampled against the display's slice, the roll's shown phases against bbcourse.vroll, a negative and a positive control; vcam - TRIAL's and MILL's demos on the VGA's camera, no move under 5 frames, the step never changing by more than one. Red arms vcolent, vrowent, vpan, vroll, vjerk. "
-        "8R (the final pass of 7a644820e): the Hercules' `wrapcommit` (SPEC.md 141.13.5.1) is the LOW scenario's again - since wave 6's final pass held the ball RESTING, post 4 (the one MILL lane crossing the ring's end) had no rest at window line 160 and low_plan fell silently to post 6, leaving the feature to the MILL benchmark's one commit of post 4 a run or none; a crossing post may now stand up to LOW_NEAR (24) px off LOW_F (post 4 at line 144: AHEAD 4, BEHIND 2, 6 wrapcommits; bonanzawheel's LOW leg keeps line 160). And the CGA's required LEAD: the LOW scenario's dark frames had become too early for it (LEADs 3, 1, then 0 of three on 7a644820e, run-to-run phase noise on top) - on the CGA the MILL play's LOW runs 12 cycles, each dark frame held LOW_DARK (8 - 11 x 256 PIT counts: LEAD 2, 6, 6 in three runs). "
-        "8R.13 (SPEC.md 141.10.11.2, 141.17.10): the PROBE re-found on BENCH's world line 0 raised 25 lines since round 3b (the start settles at R0 3 / 1, the edge's shadow off the window): a LEAD-IN at the window's centre column pulls the window to the top clamp (not judged), then BACK frames (the right-most x whose shadow box fits: multi-box) alternate with SPLIT frames at the edge; a two-ball-box frame with no shadow box is judged like a multi-box one and the one-box lateness check names a frame of ONE box (MEASURED CGA 21 / 21, Hercules 18 / 18; row0 and late2 red at their checks). CAMHYST re-found on the dither map (no RAMP_PATTERNS pattern reverses with Hr 0 since round 3b): the `dither` replay, PLAY's demo to step 14 then taps of 60, Hr 0 reversing on both cards at 0.8x - 1.25x the step rate on the model; the arm runs on both cards, red at the reversal check. "
-        "WAVE 6B (SPEC.md 141.17.6, 141.17.10): BENCH's leg pokes [bz_camscr] 1 (the SCRIPTED camera, 141.17.6.7: the eight directions are the scroll engine's; LATTICE's own on BENCH are bbcourse item 8's to report) and back to 0 after. THE CAMERA LEG (part `camera`, its own: its arms run alone), GLIDE (LATTICE), both cards, each replay FOUND on the model and every check it makes proved on the shipped model first (--check-reds' camera_check): MILL's ramp bottom from RAMP_POKE (brake and ease 8; climb tries), MILL's route demo (two keeps, the chute, the cannon; the lift stretch where the uncapped model locks, CGA frame 591), PEAK's demo (the lift stretch, CGA 1723 - 1780), PEAK's autopilot to its cannon exit and 90 frames past (a log of the autopilot's own keys; Hercules exit at model frame 1144), TRIAL's 6-unit drop (bonanzaphys's bounce) and the constructed SIDE scenario (bbcourse.SIDE_SCEN). At every bz_presented the SEMANTIC checks first, on the guest's own state: the footprint inside the window outside tubes; no axis's held (bz_lax/bz_lay +4) over LAT_H2, nor over LAT_H1 after a level-1 withhold; level 1 withholding (bz_nwc/bz_nwr moved) only toward the edge whose bz_pflag bit (4 - 7) is set; for 90 frames after each tube exit no pan born fast, no rate rising, the pans running at the exit never withheld (guarantee 5); on the drop no two-row frame the model does not take. THEN the window against bbcourse.Glide fed the guest's heavy inputs (GuestHeavy: bz_heavy, bz_hedr, bz_hedc, the near bits - a lane promoted by the beam race, bz_wpro, is not in Heavy); a parting is recorded once and the replay runs on, so an arm goes red at its own check. At the end the ramp bottom's reversals from the green (none) and bz_camera's worst CLEAN span (entry to return, no sch_isr inside) at most LAT_PRICE 5,760 clocks (141.17.11's worst, a tube frame) + 25%. Red arms: camhyst (Hr 0: the climb tries reverse, Hercules), camcap (no cap: MILL's CGA demo, the held check), campreaim (no pre-aim: PEAK's cannon exit on the Hercules, guarantee 5 - not MILL's chute, whose transit pan carries its latched rate past the exit), camring (the rows read the travel ring - its y half put back in the arm as Glide's `_ringy` keeps it, the guest having deleted it: TRIAL's drop, the two-row check, CGA frame 32 and Hercules 27 on the model), camside (level 1 side-blind: the side check), latpad (bz_lattice padded ~5k clocks: the camera's span). Each camera arm's guest was run under unicorn against the arm's model (Glide _nohyst, _nocap, _nopreaim, _ringy, _side0) on its scenario at the nominal rate and is that model on every frame. `ringcy` RETIRED (rows never read the ring); campad kept on the ground-line block; GROUND's nolatch re-proved against LATTICE (its row pan HALTS before the kill, its window parting from the shipped camera's at CGA frame 221); camz, nosafe, nostretch re-proved by --check-reds; the box, probe and lift arms (ridebox, pwait2, fastwrap, mapskip and the rest of REDS) re-run in the final pass, their scenarios depending on which frames pan. secs: PREDICTED (wave 6's 410 s + the camera leg, about 6,600 CGA and 5,600 Hercules frames at ~12 s a 700), re-measured in the final pass. WAVE 6 (SPEC.md 141.16.7, 141.16.14): THE GROUND LEG (part `ground`), each scenario PROVED on the model first (--check-reds) - the PLAYGROUND's bounce chain onto the 1.5-unit ledge (bonanzaphys's boostclimb) and its boostdrop (the boost at an impact past 384), TRIAL's 6-unit drop (bonanzaphys's bounce) and the brake strip's fall into the void (bbcourse.play_fall's run, to the step before the kill) - replayed in GLIDE and in TRICKLE on both cards: in GLIDE the window (bz_R0, bz_c0) equals bbcourse.Glide's off the same log every frame; in both the footprint inside the window and, on the void fall, no row reversal while airborne; every stretch frame (bz_stf > 0) card = oracle with the oracle composing the stretch; the ground-line block's span (bz_camera.gline .. .cyd, MartyPC's cycles) at most CAM_PRICE 527 (the block's worst path, SPEC.md 141.16.7) + 25%, spans with an sch_isr entry inside left out. TRICKLE has no host model, so its windows are not compared (a deviation, SPEC.md 141.16.14 amended). Red arms: camz (the bounce chain), nosafe (the void fall's footprint, against its own model Glide(_nosafe)), nolatch (the CGA's void fall, at the window against the SHIPPED Glide: on the guest's pacing the unlatched camera reaches the kill before it reverses a row), ringcy (TRIAL's drop), nostretch (card = oracle), campad (the span, a ~430-clk pad); `contact` runs on the CGA alone (the Hercules' MILL route brings no candidate under the wheel). THE FINAL PASS (SPEC.md 141.16.14): the LOW scenario and bonanzawheel's STALE scene cut on an airborne point and then hold the ball RESTING (rest_in_window: an airborne ball's camera line is the GROUND line), and a probe frame whose shadow would fall off the window goes 40 px back; MEASURED the block's worst 470 cycles, means 360 - 436; the probe 13 multi-box frames on the CGA, 8 on the Hercules. secs: 325 s re-run alone beside two rows, x 1.25. "
-        "BONANZA's two-way ring on MartyPC's CGA and Hercules (SPEC.md 141.2, "
-        "141.11.10, 141.11.17.2). The ORACLE is bbcourse's picture with the "
+        "PHASE 3 OF BOUNCE-BONANZA-SOAK.md (docs/plans/): every leg on a TEST course, found by name (SPEC.md 142.54), no prototype course and no shipped prototype demo named - one boot a card as before: glass on F's own course (ROLL, pad 0's, nothing poked); bench on TMIL under the scripted camera and trial + mill ONE run of TMIL's route (its drop's bounces, three boxes from the route on both cards, no poke; its props; the ring's end on the route), both STOPPED at their last needed frame (bench_end: bz_frames poked, the run ends with its results - TMIL's goal comes before 1,200); play and probe on TMIL; a new `tply` leg (records laid over the ball on TPLY, stopped after LAY_EACH: `nodither`'s, its art TPLY's undithered compile alone); W4 off scenarios made from the model (TPLY's route and flags, the hole's respawn, its pads; TCUP's capture and lip-out; TMIL's route's hidden stretches); GROUND on TPLY (tply_geom: the PLAY_* cells TPLY's); CAMERA on TMIL and TPLY, its trialdrop shared with GROUND as ONE replay list (replayed once); the VGA's vcam over TPLY's and TMIL's routes as logs. Frames a card about 16,000 -> about 7,000. secs: an ESTIMATE (the 42432ee993 soak's 2,447 s x ~0.47), not measured. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; its DEFER, PWAIT and ENTERING-COLUMN scenes hold the window with cam_hold (the scripted camera's cycle zeroed) where they poked TRICKLE, which is deleted, and the GROUND leg replays under the one camera. "
+        "secs MEASURED alone after V3 (1,180 s, 566 CPU s; the three cards). THE VGA's CARD (SPEC.md 142.46, plan V3; --adapter all, the default): vbench - BENCH under the scripted camera, 400 frames, every engine window decoded from planes 0 and 1 against the host picture, the glass sampled against the display's slice, the roll's shown phases against bbcourse.vroll, a negative and a positive control; vcam - TRIAL's and MILL's demos on the VGA's camera, no move under 5 frames, the step never changing by more than one. Red arms vcolent, vrowent, vpan, vroll, vjerk. "
+        "8R (the final pass of 7a644820e): the Hercules' `wrapcommit` (SPEC.md 142.13.5.1) is the LOW scenario's again - since wave 6's final pass held the ball RESTING, post 4 (the one MILL lane crossing the ring's end) had no rest at window line 160 and low_plan fell silently to post 6, leaving the feature to the MILL benchmark's one commit of post 4 a run or none; a crossing post may now stand up to LOW_NEAR (24) px off LOW_F (post 4 at line 144: AHEAD 4, BEHIND 2, 6 wrapcommits; bonanzawheel's LOW leg keeps line 160). And the CGA's required LEAD: the LOW scenario's dark frames had become too early for it (LEADs 3, 1, then 0 of three on 7a644820e, run-to-run phase noise on top) - on the CGA the MILL play's LOW runs 12 cycles, each dark frame held LOW_DARK (8 - 11 x 256 PIT counts: LEAD 2, 6, 6 in three runs). "
+        "8R.13 (SPEC.md 142.10.11.2, 142.17.10): the PROBE re-found on BENCH's world line 0 raised 25 lines since round 3b (the start settles at R0 3 / 1, the edge's shadow off the window): a LEAD-IN at the window's centre column pulls the window to the top clamp (not judged), then BACK frames (the right-most x whose shadow box fits: multi-box) alternate with SPLIT frames at the edge; a two-ball-box frame with no shadow box is judged like a multi-box one and the one-box lateness check names a frame of ONE box (MEASURED CGA 21 / 21, Hercules 18 / 18; row0 and late2 red at their checks). CAMHYST re-found on the dither map (no RAMP_PATTERNS pattern reverses with Hr 0 since round 3b): the `dither` replay, PLAY's demo to step 14 then taps of 60, Hr 0 reversing on both cards at 0.8x - 1.25x the step rate on the model; the arm runs on both cards, red at the reversal check. "
+        "WAVE 6B (SPEC.md 142.17.6, 142.17.10): BENCH's leg pokes [bz_camscr] 1 (the SCRIPTED camera, 142.17.6.7: the eight directions are the scroll engine's; LATTICE's own on BENCH are bbcourse item 8's to report) and back to 0 after. THE CAMERA LEG (part `camera`, its own: its arms run alone), GLIDE (LATTICE), both cards, each replay FOUND on the model and every check it makes proved on the shipped model first (--check-reds' camera_check): MILL's ramp bottom from RAMP_POKE (brake and ease 8; climb tries), MILL's route demo (two keeps, the chute, the cannon; the lift stretch where the uncapped model locks, CGA frame 591), PEAK's demo (the lift stretch, CGA 1723 - 1780), PEAK's autopilot to its cannon exit and 90 frames past (a log of the autopilot's own keys; Hercules exit at model frame 1144), TRIAL's 6-unit drop (bonanzaphys's bounce) and the constructed SIDE scenario (bbcourse.SIDE_SCEN). At every bz_presented the SEMANTIC checks first, on the guest's own state: the footprint inside the window outside tubes; no axis's held (bz_lax/bz_lay +4) over LAT_H2, nor over LAT_H1 after a level-1 withhold; level 1 withholding (bz_nwc/bz_nwr moved) only toward the edge whose bz_pflag bit (4 - 7) is set; for 90 frames after each tube exit no pan born fast, no rate rising, the pans running at the exit never withheld (guarantee 5); on the drop no two-row frame the model does not take. THEN the window against bbcourse.Glide fed the guest's heavy inputs (GuestHeavy: bz_heavy, bz_hedr, bz_hedc, the near bits - a lane promoted by the beam race, bz_wpro, is not in Heavy); a parting is recorded once and the replay runs on, so an arm goes red at its own check. At the end the ramp bottom's reversals from the green (none) and bz_camera's worst CLEAN span (entry to return, no sch_isr inside) at most LAT_PRICE 5,760 clocks (142.17.11's worst, a tube frame) + 25%. Red arms: camhyst (Hr 0: the climb tries reverse, Hercules), camcap (no cap: MILL's CGA demo, the held check), campreaim (no pre-aim: PEAK's cannon exit on the Hercules, guarantee 5 - not MILL's chute, whose transit pan carries its latched rate past the exit), camring (the rows read the travel ring - its y half put back in the arm as Glide's `_ringy` keeps it, the guest having deleted it: TRIAL's drop, the two-row check, CGA frame 32 and Hercules 27 on the model), camside (level 1 side-blind: the side check), latpad (bz_lattice padded ~5k clocks: the camera's span). Each camera arm's guest was run under unicorn against the arm's model (Glide _nohyst, _nocap, _nopreaim, _ringy, _side0) on its scenario at the nominal rate and is that model on every frame. `ringcy` RETIRED (rows never read the ring); campad kept on the ground-line block; GROUND's nolatch re-proved against LATTICE (its row pan HALTS before the kill, its window parting from the shipped camera's at CGA frame 221); camz, nosafe, nostretch re-proved by --check-reds; the box, probe and lift arms (ridebox, pwait2, fastwrap, mapskip and the rest of REDS) re-run in the final pass, their scenarios depending on which frames pan. secs: PREDICTED (wave 6's 410 s + the camera leg, about 6,600 CGA and 5,600 Hercules frames at ~12 s a 700), re-measured in the final pass. WAVE 6 (SPEC.md 142.16.7, 142.16.14): THE GROUND LEG (part `ground`), each scenario PROVED on the model first (--check-reds) - the PLAYGROUND's bounce chain onto the 1.5-unit ledge (bonanzaphys's boostclimb) and its boostdrop (the boost at an impact past 384), TRIAL's 6-unit drop (bonanzaphys's bounce) and the brake strip's fall into the void (bbcourse.play_fall's run, to the step before the kill) - replayed in GLIDE and in TRICKLE on both cards: in GLIDE the window (bz_R0, bz_c0) equals bbcourse.Glide's off the same log every frame; in both the footprint inside the window and, on the void fall, no row reversal while airborne; every stretch frame (bz_stf > 0) card = oracle with the oracle composing the stretch; the ground-line block's span (bz_camera.gline .. .cyd, MartyPC's cycles) at most CAM_PRICE 527 (the block's worst path, SPEC.md 142.16.7) + 25%, spans with an sch_isr entry inside left out. TRICKLE has no host model, so its windows are not compared (a deviation, SPEC.md 142.16.14 amended). Red arms: camz (the bounce chain), nosafe (the void fall's footprint, against its own model Glide(_nosafe)), nolatch (the CGA's void fall, at the window against the SHIPPED Glide: on the guest's pacing the unlatched camera reaches the kill before it reverses a row), ringcy (TRIAL's drop), nostretch (card = oracle), campad (the span, a ~430-clk pad); `contact` runs on the CGA alone (the Hercules' MILL route brings no candidate under the wheel). THE FINAL PASS (SPEC.md 142.16.14): the LOW scenario and bonanzawheel's STALE scene cut on an airborne point and then hold the ball RESTING (rest_in_window: an airborne ball's camera line is the GROUND line), and a probe frame whose shadow would fall off the window goes 40 px back; MEASURED the block's worst 470 cycles, means 360 - 436; the probe 13 multi-box frames on the CGA, 8 on the Hercules. secs: 325 s re-run alone beside two rows, x 1.25. "
+        "BONANZA's two-way ring on MartyPC's CGA and Hercules (SPEC.md 142.2, "
+        "142.11.10, 142.11.17.2). The ORACLE is bbcourse's picture with the "
         "SHADOW (an AND mask of the ball part), the MATERIAL's sprite (its "
         "vertical phase off the ground line, squash and shatter frames: "
         "bbcourse.sprite) and the occluder records laid over the footprint; "
@@ -6083,7 +6092,7 @@ SOAK = [
         "cell (its old and new footprints two boxes, the shadow a third) and "
         "that frame checked; on EVERY frame, off breakpoints "
         "on bz_col and bz_boxw, the column's rows and the boxes in RASTER "
-        "ORDER (141.11.10.3) and the occluder walk entered at most once. (4) "
+        "ORDER (142.11.10.3) and the occluder walk entered at most once. (4) "
         "the row-0 probe, every frame MULTI-BOX (the ball poked at window row "
         "0, its shadow a box below; every other frame from the seventh SPLIT, "
         "the ball 40 px back so its two footprints are two boxes at row 0 and "
@@ -6092,7 +6101,7 @@ SOAK = [
         "interrupts back on after bz_tb's POPF before the second box, and "
         "bz_latechk's verdict on every box agreeing with MartyPC's cycle "
         "counter on the CGA (the Hercules' blank holds every box: reported). "
-        "WAVE 3 (SPEC.md 141.12.13.2): the oracle's map holds each lane's DRAWN pose "
+        "WAVE 3 (SPEC.md 142.12.13.2): the oracle's map holds each lane's DRAWN pose "
         "(bz_ldrw; at bz_tf the contact lane's bz_cold) and the platform at its drawn line "
         "(bz_pline), over or under the ball by the ORACLE's own rule (z_b + m < hP + I, s_b <= "
         "sP); BENCH's leg pokes bz_hvoff 1 (wave 2's eight directions); the MILL LEG (B, "
@@ -6103,7 +6112,7 @@ SOAK = [
         "whose wheel commit meets the ball's old footprint, and at each tube exit the "
         "footprint inside the window; a POKED MILL play rides the slab and lies under it "
         "(the slab OVER the ball); the probe's ball now in the edge clause's 24 px (its "
-        "frames HEAVY). WAVE 3B (SPEC.md 141.13.12): every MILL frame's boxes read at its first "
+        "frames HEAVY). WAVE 3B (SPEC.md 142.13.12): every MILL frame's boxes read at its first "
         "bz_boxc (bz_ts + 9) - at most 4 words x 32 lines, a platform box at most 30; ORACLE "
         "CHECK 5, a committed lane's map words in the course part its DRAWN pose's; every frame "
         "of any leg whose 3- or 4-word box writes a whole row across the ring's end checked "
@@ -6121,17 +6130,17 @@ SOAK = [
         "world-anchored), so the MILL play ends in a RING'S-END SCENE that does (8 frames a card, "
         "`fastwrap` judged there), and on the Hercules the LOW scenario takes the post whose "
         "columns cross it (post 4: every LOW commit a `wrapcommit`). secs MEASURED in wave 3b's "
-        "final pass (147 s, SPEC.md 141.13.16). WAVE 4 (SPEC.md 141.14.14): the oracle's hidden ball is "
+        "final pass (147 s, SPEC.md 142.13.16). WAVE 4 (SPEC.md 142.14.14): the oracle's hidden ball is "
         "bz_hidn (a tube or HOLED OUT); the W4 part replays MOON's shipped demo and bonanzaphys's "
         "cup-128 and cup-lip (PEAK) - the card = oracle on every full write, the "
         "capture frame, every lip-out, every flag raised, every pad swap - and THE BLANK off an io "
         "breakpoint on 3D8h / 3B8h (enable bit clear before every full write's first row and at its "
-        "flip, set again the next frame). Red arm `--red noblank`. WAVE 5B (SPEC.md 141.15.10.3, 141.15.13): "
+        "flip, set again the next frame). Red arm `--red noblank`. WAVE 5B (SPEC.md 142.15.10.3, 142.15.13): "
         "the oracle lays each record's pixels LESS the ghost checker's (bbcourse.ghost); red arm `--red "
         "nodither`, made at the DATA (build/bonanza-art copied with every BZ<K>.BIN the tool's UNDITHERED "
         "compile, the shipped identity stamped in: the shipped build less the dither), must fail card != oracle. The parts are BZC2's (the map at +48: "
         "oracle check 5 reads BZC_MAP out of bonanza.asm, and the course compiles to D's "
-        "4-byte records, SPEC.md 141.15.5.4); MILL's lift frames (the play's ride and pover: the "
+        "4-byte records, SPEC.md 142.15.5.4); MILL's lift frames (the play's ride and pover: the "
         "slab whole, under and over the ball) card = oracle on the dithered masks; the W4 part adds PEAK's "
         "shipped demo with EVERY frame inside its hidden stretches checked (bbcourse's visibility audit of the "
         "demo: the moat corridor among them), at least 20 such frames and at least one drawing a GHOST "
@@ -6139,16 +6148,16 @@ SOAK = [
         "steps 8 over the 4-byte records, skipping every second record of a block word) must fail card != "
         "oracle on the W4 part (BENCH's few occluded frames never met a skipped record on the CGA; MOON's "
         "demo did, on both cards). Every private tree packs its parts in the shipped build's format (part_fmt, SPEC.md "
-        "141.15.9). " + "secs MEASURED in 5b's re-take on the shipped D build (293.7 s, PEAK's demo leg in; SPEC.md 141.15.13). secs MEASURED in 6b's final pass (753.4 s re-run alone beside three rows; SPEC.md 141.17.14).",
+        "142.15.9). " + "secs MEASURED in 5b's re-take on the shipped D build (293.7 s, PEAK's demo leg in; SPEC.md 142.15.13). secs MEASURED in 6b's final pass (753.4 s re-run alone beside three rows; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=900 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzaperf", "soak", py("tests/bonanza_perf.py"), 578.0,
         "PHASE 3 OF BOUNCE-BONANZA-SOAK.md (docs/plans/): gates gate, reports report - the registered row runs GATES alone, one boot a card (CGA, Hercules, VGA; the AdLib arm's fourth boot is --baseline's): BENCH OFF bz_hvoff 1 (the floor, the instruments, phase_misses), BENCH ON the shipped camera (TRIAL's bz_nhvy 0, on a course with no prop: `level1`'s leg), TMIL ON (bz_wover / bz_wlate 0, the Hercules' lift stretch) STOPPED 30 steps short of its route's goal, the ride on TMIL's lift OFF, the SHIPPED demos (ROLL's, HOP's) through D ON; the VGA's BENCH and its clock over TMIL's route as a log (10 s measured, not 15). The full matrix (every leg, OFF and ON, the AdLib arm) is --baseline's REPORT, by hand; --leg / --sound name legs explicitly. Every former prototype leg on a test course (the fall leg on BENCH's autopilot, the AV fall frames off TMIL's edges, the TRIAL camera report on TPLY). Frames a card about 30,000 -> about 6,000. secs: an ESTIMATE (the 42432ee993 soak's 1,299 s x ~0.3), not measured. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; TRIAL's camera leg replays once (TRICKLE is deleted). "
-        "secs MEASURED in V3's scoped soak (966 s, the VGA's leg in). THE VGA's LEG (SPEC.md 141.46.12 - 13): BENCH at 35 Hz with at most 60 misses (19 MEASURED); PLAYGROUND's demo at least 52 steps a guest second (54.7 MEASURED; 51.1 with the step loop's sample out, red arm vclock). "
-        "WAVE 6B (SPEC.md 141.17.10, story 6b.7): every figure REPORTED, both cards, against wave 6's final pass and 141.17.6.6 - per demo through D (sound OFF and ON) and B: misses, missed refreshes a second, runs of two or more misses and the longest run, columns and rows a second against --pans (LATTICE's prediction and wave 6's policy's beside it), two-row frames against the host's, and THE FRAMES IN A TUBE (bz_lexit's logged hit) - their misses against the run's other frames, a run whose tube frames miss more often printed as 141.17.6.8's IN-TUBE RULE'S TRIGGER; leg `fall`, FIRST's autopilot (four falls and respawns) recorded as a log of its own keys and replayed through R, each fall's misses, missed refreshes and runs (141.17.6.6 risk 8). THE LIKE-FOR-LIKE A/B and 6b.7's DECISION are the final pass's by-hand run, `python3 tests/bonanza_perf.py --lattice-ab` (exit 77 when 4d69985c is not in the clone, never a pass): MILL's route demo through D, three runs a side against 4d69985c (wave 6's GLIDE; its tree built out of git with its own art and demos, MEASURED on the host to build, the two MILL demos' key bytes identical, physv 25h and 53h), ASSERTED free of Space and Grip and the same keys, B beside it REPORTED (its series breaks at 6b), and THE DECISION printed: LATTICE ships if on both cards this build's missed refreshes a second and longest run (their three runs' mean) are no worse than 4d69985c's beyond its three runs' spread (at most their maximum), else the figures go to the owner with the disk held. No new red arm: halfcal, rideoff and level1 re-run (level1's anchor is bz_hv1's text, unchanged by 6b: the near-edge bits went into bz_pnear). secs: PREDICTED (+ the fall leg), re-measured in the final pass. WAVE 6 (SPEC.md 141.16.10, 141.16.14): every shipped demo (then BZD1 - BZD6; the leg reads every BZD<n>.BIN the art holds, eight since ROLL and HOP shipped with route demos) through D, both cards, REPORTED: missed refreshes a second off each frame's flip, runs of two or more misses and the longest run, MILL's columns panned against the host's prediction (no longer 5b's two modes), GLIDE's columns and rows panned a second against the host's prediction (the demo through bbcourse.Glide at the card's step rate), the occluder pass's span a frame; TRIAL's camera replays against wave 2's 251 / 137; --ab's default 5b's commit 503031d4, its BENCH and its own demos REPORTED beside (no like-for-like assertion until the freeze re-anchors it). --baseline is the FREEZE commit's (108 runs, a new dated report), not this wave's. THE FINAL PASS (SPEC.md 141.16.10, one run each, speaker ON): CGA MILL 8.90 missed refreshes a second (108 columns, the host's 106), PEAK 8.76; Hercules 1.68 and 3.24; the misses CLUSTER (CGA PEAK 45 runs of two or more, the longest 43 frames) - REPORTED for gate 1; --ab's BENCH +1,056 clk busy on the CGA, +47 on the Hercules (its archive now carries tools/os88lz.py, which 503031d4's bbcourse imports). secs: 573 s in the soak's lane beside three arm runs on four cores. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; TRIAL's camera leg replays once (TRICKLE is deleted). "
+        "secs MEASURED in V3's scoped soak (966 s, the VGA's leg in). THE VGA's LEG (SPEC.md 142.46.12 - 13): BENCH at 35 Hz with at most 60 misses (19 MEASURED); PLAYGROUND's demo at least 52 steps a guest second (54.7 MEASURED; 51.1 with the step loop's sample out, red arm vclock). "
+        "WAVE 6B (SPEC.md 142.17.10, story 6b.7): every figure REPORTED, both cards, against wave 6's final pass and 142.17.6.6 - per demo through D (sound OFF and ON) and B: misses, missed refreshes a second, runs of two or more misses and the longest run, columns and rows a second against --pans (LATTICE's prediction and wave 6's policy's beside it), two-row frames against the host's, and THE FRAMES IN A TUBE (bz_lexit's logged hit) - their misses against the run's other frames, a run whose tube frames miss more often printed as 142.17.6.8's IN-TUBE RULE'S TRIGGER; leg `fall`, FIRST's autopilot (four falls and respawns) recorded as a log of its own keys and replayed through R, each fall's misses, missed refreshes and runs (142.17.6.6 risk 8). THE LIKE-FOR-LIKE A/B and 6b.7's DECISION are the final pass's by-hand run, `python3 tests/bonanza_perf.py --lattice-ab` (exit 77 when 4d69985c is not in the clone, never a pass): MILL's route demo through D, three runs a side against 4d69985c (wave 6's GLIDE; its tree built out of git with its own art and demos, MEASURED on the host to build, the two MILL demos' key bytes identical, physv 25h and 53h), ASSERTED free of Space and Grip and the same keys, B beside it REPORTED (its series breaks at 6b), and THE DECISION printed: LATTICE ships if on both cards this build's missed refreshes a second and longest run (their three runs' mean) are no worse than 4d69985c's beyond its three runs' spread (at most their maximum), else the figures go to the owner with the disk held. No new red arm: halfcal, rideoff and level1 re-run (level1's anchor is bz_hv1's text, unchanged by 6b: the near-edge bits went into bz_pnear). secs: PREDICTED (+ the fall leg), re-measured in the final pass. WAVE 6 (SPEC.md 142.16.10, 142.16.14): every shipped demo (then BZD1 - BZD6; the leg reads every BZD<n>.BIN the art holds, eight since ROLL and HOP shipped with route demos) through D, both cards, REPORTED: missed refreshes a second off each frame's flip, runs of two or more misses and the longest run, MILL's columns panned against the host's prediction (no longer 5b's two modes), GLIDE's columns and rows panned a second against the host's prediction (the demo through bbcourse.Glide at the card's step rate), the occluder pass's span a frame; TRIAL's camera replays against wave 2's 251 / 137; --ab's default 5b's commit 503031d4, its BENCH and its own demos REPORTED beside (no like-for-like assertion until the freeze re-anchors it). --baseline is the FREEZE commit's (108 runs, a new dated report), not this wave's. THE FINAL PASS (SPEC.md 142.16.10, one run each, speaker ON): CGA MILL 8.90 missed refreshes a second (108 columns, the host's 106), PEAK 8.76; Hercules 1.68 and 3.24; the misses CLUSTER (CGA PEAK 45 runs of two or more, the longest 43 frames) - REPORTED for gate 1; --ab's BENCH +1,056 clk busy on the CGA, +47 on the Hercules (its archive now carries tools/os88lz.py, which 503031d4's bbcourse imports). secs: 573 s in the soak's lane beside three arm runs on four cores. "
         "BONANZA's frame cost on MartyPC's 4.77 MHz XT, CGA and Hercules "
-        "(SPEC.md 141.11.15, 141.11.17.2): the BENCH benchmark's 1,200 frames "
+        "(SPEC.md 142.11.15, 142.11.17.2): the BENCH benchmark's 1,200 frames "
         "under LOGGED breakpoints on the frame marks (wave 2's bz_tcmid and its "
         "column's end among them: every mark closes a part, as bz_mark does) "
         "and the writers - period, misses, every part's mean and share, boxes "
@@ -6163,17 +6172,17 @@ SOAK = [
         "out of git in a temporary tree with its own art, never FETCHED by the row "
         "(the SKIP names the command); when the commit is not in the clone the leg says "
         "SKIP with the reason and the run exits 77 (never a pass). A guest-cycle count, so host load cannot move "
-        "it. WAVE 3 (SPEC.md 141.12.13.2): the marks gain bz_tw (rows .. bz_tw, the WHEEL "
+        "it. WAVE 3 (SPEC.md 142.12.13.2): the marks gain bz_tw (rows .. bz_tw, the WHEEL "
         "bz_tw .. bz_tv, idle: busy is reported WITHOUT it, the wheel's beside); the A/B is "
         "against WAVE 2 (848ade16, its own art, its BZ_PARTS order), this tree's BENCH leg "
         "run with bz_hvoff 1, the SOUND OFF (S poked: wave 2 has none; its price is SPEC.md "
-        "141.20.7's) and 0 misses ASSERTED; a second BENCH leg and TRIAL's with the "
+        "142.20.7's) and 0 misses ASSERTED; a second BENCH leg and TRIAL's with the "
         "heavy rule (busy, rows, columns, full writes, withheld, the busy of every miss: "
         "reported); the MILL leg ASSERTS bz_wover 0 and bz_wlate 0 and reports the wheel's "
         "commits, leads, skips, the contact and platform boxes, the must-draw frames' busy and "
         "every miss with its busy; the RIDE leg (the ball poked onto the slab, two traverses) "
-        "reports the busy of its line-change and unchanged frames. WAVE 3B (SPEC.md 141.13.12, "
-        "141.13.15): every leg with the sound OFF and ON (the speaker at S's AUTO), no pad; the "
+        "reports the busy of its line-change and unchanged frames. WAVE 3B (SPEC.md 142.13.12, "
+        "142.13.15): every leg with the sound OFF and ON (the speaker at S's AUTO), no pad; the "
         "A/B against WAVE 3 (e781df53, its own art in a private tree): BENCH OFF with bz_hvoff 1 "
         "on both, 0 misses ASSERTED but the step phase's, its mean busy at least 2.0k clk under "
         "wave 3's on the CGA ASSERTED; MILL OFF three ways (this build, bz_hvoff 1, wave 3: busy "
@@ -6189,30 +6198,30 @@ SOAK = [
         "Red arms `--red rideoff|level1` (`halfcal` retired here in 6b's final pass: no bz_wover under LATTICE; the CGA ride's line-change misses "
         "with the merge back at 24 lines; TRIAL's bz_nhvy with level 1's two clauses back). "
         "With no A/B run a BENCH miss on a frame of more than one step is the step phase's, "
-        "REPORTED; a one-step miss fails (since 6b only on a frame that pans nothing: B's pans are LATTICE's, SPEC.md 141.17.14). secs MEASURED in wave 3b's final pass (155 s, SPEC.md "
-        "141.13.16). WAVE 4 (SPEC.md 141.14.14, 141.14.16, 141.14.17 item 7): THE DEMO LEGS - every "
+        "REPORTED; a one-step miss fails (since 6b only on a frame that pans nothing: B's pans are LATTICE's, SPEC.md 142.17.14). secs MEASURED in wave 3b's final pass (155 s, SPEC.md "
+        "142.13.16). WAVE 4 (SPEC.md 142.14.14, 142.14.16, 142.14.17 item 7): THE DEMO LEGS - every "
         "shipped demo through D on both cards, sound OFF and ON: its end the model's, bz_wover and "
         "bz_wlate 0, ASSERTED; busy, misses, pads, springs, lip-outs REPORTED; D's OVERHEAD against "
         "R reported; --ab now 573eec83 (3b), BENCH's mean busy at most +0.5k on BOTH cards "
-        "ASSERTED (the final pass's by-hand run). WAVE 5B (SPEC.md 141.15.5.4, 141.15.9, 141.15.13): the "
+        "ASSERTED (the final pass's by-hand run). WAVE 5B (SPEC.md 142.15.5.4, 142.15.9, 142.15.13): the "
         "occluder pass's span a frame logged (bz_occ.gate to bz_pover); a by-hand A/B, "
         "`python3 tests/bonanza_perf.py --ab`: --ab's default now ef59209a (the last "
         "BZC1 tree, 5a's package byte for byte, built with its own art and demos and packed in the shipped "
         "parts' format), BENCH's mean busy at most +0.5k over it on BOTH cards ASSERTED, the standing guard "
         "on the frame's cost; (5b's third, --rec-ab, the D/C acceptance, ran in its final pass and again "
         "under the owner's smoothness rule, 2026-11-14, and left with the losing arm: D ships, SPEC.md "
-        "141.15.5.4; --fmt-ab, the parts' format A/B, left with the LZ4/LZB knob once LZB was decided, "
-        "141.15.9). "
-        "secs MEASURED in 5b's re-take on the shipped D build (354.5 s, SPEC.md 141.15.13). secs MEASURED in 6b's final pass (627.6 s re-run alone beside three rows; SPEC.md 141.17.14).",
+        "142.15.5.4; --fmt-ab, the parts' format A/B, left with the LZ4/LZB knob once LZB was decided, "
+        "142.15.9). "
+        "secs MEASURED in 5b's re-take on the shipped D build (354.5 s, SPEC.md 142.15.13). secs MEASURED in 6b's final pass (627.6 s re-run alone beside three rows; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=1800 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzaphys", "soak", py("tests/bonanza_phys.py"), 638.0,
-        "BOUNCE-BONANZA-SOAK PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md, its TPLAY table): every scenario on a TEST course (SPEC.md 141.54) - wave 1's four as SCEN_T (pit on BENCH, its SAFE respawn on (19, 18); lip, rail and goal on TPLY), the replays on TPLY (TRIAL's H, F, gap and G turned a quarter, the PLAYGROUND's apron and rungs, a yard with the plateau, pads, springs, flags and hole), TMIL (MILL's top cell for cell: the windmills, the lift, the cannon, the drop, three posts), TCUP (the cup) and TQUIK (the timeout); no prototype course is named (the families' wave 9 replays, PLAYGROUND's, are `--families`' by hand: no test course has a family). The physics is proved STEP FOR STEP under unicorn by bonanzaphyshost (every replay, the whole state this row compares a frame), so this row replays MARTY's 15 representative replays a card (one of each mechanism; `--every` all of them) and its benchmark stops at bench_stop() (120 steps past the slope red's parting, at least 300) by Esc instead of BZ_BENCH's 1,200 frames. One boot a card, as before. secs: ESTIMATED from the frames removed (about 2,800 frames a card where ~12,000 were: 705 s x 0.23 + boots and the tree), not measured - the lead's soak re-measures it. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "GATE 1 ROUND 3B (SPEC.md 141.17.17): every frame also bz_bsp; boostfall now BOOSTS at the bounce plus BADD (red noadd); springnot becomes springarm (the launch takes the token; red springoff for springtok); new spentspring (a boost whose bounce rides PEAK's spring: one boost; red nospent); hopedge, nofall, takeoff and slabcell re-anchored. GATE 1 ROUND 3 (SPEC.md 141.17.16): armlate4 becomes armlate5 (red grace5 for grace4); armheld now BOOSTS (red noheld); ledgehold holds Space through the ledge contact (reds heldarm, nogate); new fallarm (rubber rolled off PLAY's 1-unit top, no Hop, a tap 2 steps after the take-off: a boost; red nofall) and fallnone (no Space: no boost); hopedge and takeoff re-anchored on the moved token write. WAVE 6B (SPEC.md 141.17.4, 141.17.10): every frame also bz_bgr and bz_bgd (Physics.state6's two new values), and each new replay ends with the model's nboost on the guest, checked by name; wave 6's boost replays re-proved on 6b's model and kept (their second press 2 steps before the contact now ARMS the flight); new replays on both cards, FOUND and PROVED on the model: armearly (the second press 14 steps before the first contact: a boost wave 6's window refused), armroll (rubber at the cap with a chord, the second press mid-flight: a boost), armlate (2 steps after a bouncing first contact: the GRACE converts at k = 2), armlate4 (BGRACE + 1 after: nboost 0), hoponly (one tap: no boost), armheld (Space held from the Hop through the contact: no boost), ledgehold (a Hop at the half-unit lip, Space held 4 steps, its first contact on the ledge: no boost), mashchain (rubber at the cap, Space tapped every 2 steps through three contacts: one boost), gripchain RE-KEYED (mid-flight taps: two boost cycles 51 steps apart), gripsteel (steel at the cap, Grip 3: stopped in the axis model's steps; gripglass kept at Grip 1). Red arms, each at its own replay: heldarm (Space HELD arms: ledgehold), hopedge (the Hop's own edge arms: hoponly), armwin (wave 6's token-and-window test: armearly), nograce (no grace: armlate), grace4 (a 4-step grace in the rule: armlate4), graceoff (the conversion without its k - 1 lift: armlate's state). The CARRIED arms pump, tokbst, rampboost, slabcell, springtok re-anchored on 6b's bz_land/bz_bok and re-proved by --check (each scenario's broken model parts); every new and carried arm's guest was run under unicorn against the shipped model on its scenario before registration and parts there (the shipped guest equal at every step on all twenty boost and Grip replays). secs: PREDICTED (wave 6's 430 s + ten replays a card), re-measured in the final pass. WAVE 6 (SPEC.md 141.16.3.1, 141.16.4, 141.16.14): every frame also bz_btok, bz_stf, bz_nboost, bz_drx and bz_dry against Physics.state6(); new replays FOUND and PROVED on the model (--check), both cards: boost, boostclimb, boostdrop, boostfall, pumpchk, bouncefirst, gripchain, rampnot (a ramp of TRIAL's, searched), sandnot, matnot, liftnot (MILL), springnot (a Hop on PEAK's spring: the launch spends the token), steelglass-steel/-glass, drag-rest, drag-cap, gripglass; every expected value the model's or MATERIALS' (no retunable literal); THE DRAG'S COST: drag-rest replayed again under breakpoints at bz_gax's entry and return, every CLEAN dragged call (no sch_isr entry inside) at most DRAG_PRICE 428 + 25%; hopagain is glass's now. Red arms: pump (pumpchk), rampboost (rampnot), tokbst (bouncefirst), slabcell (liftnot), ceildrag (drag-rest), slowdrag (the drag's span), springtok (springnot). "
+        "BOUNCE-BONANZA-SOAK PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md, its TPLAY table): every scenario on a TEST course (SPEC.md 142.54) - wave 1's four as SCEN_T (pit on BENCH, its SAFE respawn on (19, 18); lip, rail and goal on TPLY), the replays on TPLY (TRIAL's H, F, gap and G turned a quarter, the PLAYGROUND's apron and rungs, a yard with the plateau, pads, springs, flags and hole), TMIL (MILL's top cell for cell: the windmills, the lift, the cannon, the drop, three posts), TCUP (the cup) and TQUIK (the timeout); no prototype course is named (the families' wave 9 replays, PLAYGROUND's, are `--families`' by hand: no test course has a family). The physics is proved STEP FOR STEP under unicorn by bonanzaphyshost (every replay, the whole state this row compares a frame), so this row replays MARTY's 15 representative replays a card (one of each mechanism; `--every` all of them) and its benchmark stops at bench_stop() (120 steps past the slope red's parting, at least 300) by Esc instead of BZ_BENCH's 1,200 frames. One boot a card, as before. secs: ESTIMATED from the frames removed (about 2,800 frames a card where ~12,000 were: 705 s x 0.23 + boots and the tree), not measured - the lead's soak re-measures it. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "GATE 1 ROUND 3B (SPEC.md 142.17.17): every frame also bz_bsp; boostfall now BOOSTS at the bounce plus BADD (red noadd); springnot becomes springarm (the launch takes the token; red springoff for springtok); new spentspring (a boost whose bounce rides PEAK's spring: one boost; red nospent); hopedge, nofall, takeoff and slabcell re-anchored. GATE 1 ROUND 3 (SPEC.md 142.17.16): armlate4 becomes armlate5 (red grace5 for grace4); armheld now BOOSTS (red noheld); ledgehold holds Space through the ledge contact (reds heldarm, nogate); new fallarm (rubber rolled off PLAY's 1-unit top, no Hop, a tap 2 steps after the take-off: a boost; red nofall) and fallnone (no Space: no boost); hopedge and takeoff re-anchored on the moved token write. WAVE 6B (SPEC.md 142.17.4, 142.17.10): every frame also bz_bgr and bz_bgd (Physics.state6's two new values), and each new replay ends with the model's nboost on the guest, checked by name; wave 6's boost replays re-proved on 6b's model and kept (their second press 2 steps before the contact now ARMS the flight); new replays on both cards, FOUND and PROVED on the model: armearly (the second press 14 steps before the first contact: a boost wave 6's window refused), armroll (rubber at the cap with a chord, the second press mid-flight: a boost), armlate (2 steps after a bouncing first contact: the GRACE converts at k = 2), armlate4 (BGRACE + 1 after: nboost 0), hoponly (one tap: no boost), armheld (Space held from the Hop through the contact: no boost), ledgehold (a Hop at the half-unit lip, Space held 4 steps, its first contact on the ledge: no boost), mashchain (rubber at the cap, Space tapped every 2 steps through three contacts: one boost), gripchain RE-KEYED (mid-flight taps: two boost cycles 51 steps apart), gripsteel (steel at the cap, Grip 3: stopped in the axis model's steps; gripglass kept at Grip 1). Red arms, each at its own replay: heldarm (Space HELD arms: ledgehold), hopedge (the Hop's own edge arms: hoponly), armwin (wave 6's token-and-window test: armearly), nograce (no grace: armlate), grace4 (a 4-step grace in the rule: armlate4), graceoff (the conversion without its k - 1 lift: armlate's state). The CARRIED arms pump, tokbst, rampboost, slabcell, springtok re-anchored on 6b's bz_land/bz_bok and re-proved by --check (each scenario's broken model parts); every new and carried arm's guest was run under unicorn against the shipped model on its scenario before registration and parts there (the shipped guest equal at every step on all twenty boost and Grip replays). secs: PREDICTED (wave 6's 430 s + ten replays a card), re-measured in the final pass. WAVE 6 (SPEC.md 142.16.3.1, 142.16.4, 142.16.14): every frame also bz_btok, bz_stf, bz_nboost, bz_drx and bz_dry against Physics.state6(); new replays FOUND and PROVED on the model (--check), both cards: boost, boostclimb, boostdrop, boostfall, pumpchk, bouncefirst, gripchain, rampnot (a ramp of TRIAL's, searched), sandnot, matnot, liftnot (MILL), springnot (a Hop on PEAK's spring: the launch spends the token), steelglass-steel/-glass, drag-rest, drag-cap, gripglass; every expected value the model's or MATERIALS' (no retunable literal); THE DRAG'S COST: drag-rest replayed again under breakpoints at bz_gax's entry and return, every CLEAN dragged call (no sch_isr entry inside) at most DRAG_PRICE 428 + 25%; hopagain is glass's now. Red arms: pump (pumpchk), rampboost (rampnot), tokbst (bouncefirst), slabcell (liftnot), ceildrag (drag-rest), slowdrag (the drag's span), springtok (springnot). "
         "BONANZA's physics on the guest EQUALS bbcourse.Physics (SPEC.md "
-        "141.11.8, 141.11.17.2) on MartyPC's CGA and Hercules, EXACTLY, at "
-        "every frame's bz_presented - the eight values and 141.11.8.1's (the "
+        "142.11.8, 142.11.17.2) on MartyPC's CGA and Hercules, EXACTLY, at "
+        "every frame's bz_presented - the eight values and 142.11.8.1's (the "
         "arrows' levels, the Hop window, the last key byte, mst, mct, sqf, "
         "lvz) and the event counters: (1) BENCH's benchmark; (2) wave 1's four "
         "POKED on FIRST (pit with its CUT, lip now a rubber bounce, rail now a "
@@ -6225,35 +6234,35 @@ SOAK = [
         "parting from it). Red arms `--red slope|respawn|takeoff|bounce|edge|"
         "stun|shatter|absimpact|airwall` (by hand, a broken copy in a "
         "temporary directory), each required to fail at its own scenario. "
-        "WAVE 3 (SPEC.md 141.12.13.2): 141.12.6.6's state (bz_ps, bz_wol, the tube, bz_onp, "
+        "WAVE 3 (SPEC.md 142.12.13.2): 142.12.6.6's state (bz_ps, bz_wol, the tube, bz_onp, "
         "every kick, the counters; not the display state) compared at every frame too; on "
         "MILL fifteen more replays, found and proved on the model (the gate's phase SEARCHED): "
         "knock, pass, side, keep, kick (diagonal), cluster, post (dropped onto it: a Hop's 4 px "
         "apex is under the 8 px top), the LIFT's ride, hop, land, under, fall (into the shaft "
         "with the slab low) and board, launch, drop with each ball. Red arms "
         "`--red gate|kick|carry|carrys|stick|exit` each required to fail at its own replay. Steps "
-        "4 - 6 are one instance since wave 3b (SPEC.md 141.13.8), so every replay runs both "
-        "paths' code. secs MEASURED in wave 3b's final pass (143 s, SPEC.md 141.13.16). WAVE 4 (SPEC.md "
-        "141.14.14): replays found and proved on the model on MOON and PEAK - flag (a pit past flag 0 "
+        "4 - 6 are one instance since wave 3b (SPEC.md 142.13.8), so every replay runs both "
+        "paths' code. secs MEASURED in wave 3b's final pass (143 s, SPEC.md 142.13.16). WAVE 4 (SPEC.md "
+        "142.14.14): replays found and proved on the model on MOON and PEAK - flag (a pit past flag 0 "
         "respawns on it), flagmat (a glass shatter past PEAK's flag 3 respawns there as glass; MOON's "
         "flag 2 as rubber), padswap (every pad: bz_mat, the record and ftg the model's every frame), "
         "cup (128 holes out, 256 pops with bz_nlip 1, a stunned steel ball holes out after its stun, a "
         "shattering glass one does not), spring (rubber onto PEAK's upper tier, the max not the sum, no "
         "launch on a shatter), return (bz_nret 1, bz_nfall unchanged), tilt (a TILT log, caps 0 - 8, "
         "8 -> 2 under a held arrow: 8, 6, 4, 2) - each on both cards, the new counters compared. Red "
-        "arms `--red ckpt|ckmat|cktouch|padftg|cupv|springsum|tiltcap`. secs MEASURED in 5b's re-take on the shipped D build (249.3 s, SPEC.md 141.15.13). secs MEASURED in 6b's final pass (705.0 s in the soak's lane; SPEC.md 141.17.14).",
+        "arms `--red ckpt|ckmat|cktouch|padftg|cupv|springsum|tiltcap`. secs MEASURED in 5b's re-take on the shipped D build (249.3 s, SPEC.md 142.15.13). secs MEASURED in 6b's final pass (705.0 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=900 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzaphyshost", "soak", py("tests/bonanza_phys.py", "--check"), 1020.0,
-        "POISONED PLAYS (SPEC.md 141.25.6.11, the owner's MILL see-saw, 2026-11-24): fam_host's poison_host - every shipped course with a family plays its BZD demo with the per-play family state (wakes, slots, bz_fst, bz_fwkk, bz_fwm) filled with garbage before bz_pinit, equal to the model at every step (7 courses), so state a play's start forgets to reset fails the first play here and not only a play after the title's demo; red pinitwk (bz_pinit's wake reset NOPped: red at step 47 of mill-rubber). _cellb takes a FIELD cell's first six fields (its 7th, the world shape, is the model's), which let urun play DOWN and ROLL at all. secs: +151 s MEASURED for the leg (2 min 31 s on this box), on the row's 869. SHEETS (SPEC.md 141.30.12, 2026-11-20): bonanza_av on TTALL loads each sheet at a segment of its own and shows the one serving the window (bz_mseg, bz_mrow clamped as bz_shset leaves them), the host reading each block row from a sheet that holds it - green on the host (10 min wall, beside other work), and red with sheet 0 forced. BOUNCE-BONANZA-SOAK PHASE 3: fam_host's scenario pass now runs EVERY bonanzaphys replay (85, all on the TEST courses TPLY, TMIL, TCUP, TQUIK) under unicorn with urun's FULL comparison - the whole state the MartyPC row compares a frame (Physics.state2 - 7, the exit, the counters, a pad's tables), compared every STEP - so bonanzaphys replays only a representative few; the no-family route runs are TMIL's, TPLY's, TQUIK's and TCUP's route demos (were MILL's, MOON's and PEAK's), `bunwalk` on TMIL and every_family on TPLY's part; the benchmark's whole route proved not to fall (the guest leg stops early); every red arm checked AIMED at a scenario that exists (red_aims). The families' own scenarios stay PLAYGROUND's (no test course has a family). secs: ESTIMATED (+ ~35 s of unicorn on one core), not measured. "
+        "POISONED PLAYS (SPEC.md 142.25.6.11, the owner's MILL see-saw, 2026-11-24): fam_host's poison_host - every shipped course with a family plays its BZD demo with the per-play family state (wakes, slots, bz_fst, bz_fwkk, bz_fwm) filled with garbage before bz_pinit, equal to the model at every step (7 courses), so state a play's start forgets to reset fails the first play here and not only a play after the title's demo; red pinitwk (bz_pinit's wake reset NOPped: red at step 47 of mill-rubber). _cellb takes a FIELD cell's first six fields (its 7th, the world shape, is the model's), which let urun play DOWN and ROLL at all. secs: +151 s MEASURED for the leg (2 min 31 s on this box), on the row's 869. SHEETS (SPEC.md 142.30.12, 2026-11-20): bonanza_av on TTALL loads each sheet at a segment of its own and shows the one serving the window (bz_mseg, bz_mrow clamped as bz_shset leaves them), the host reading each block row from a sheet that holds it - green on the host (10 min wall, beside other work), and red with sheet 0 forced. BOUNCE-BONANZA-SOAK PHASE 3: fam_host's scenario pass now runs EVERY bonanzaphys replay (85, all on the TEST courses TPLY, TMIL, TCUP, TQUIK) under unicorn with urun's FULL comparison - the whole state the MartyPC row compares a frame (Physics.state2 - 7, the exit, the counters, a pad's tables), compared every STEP - so bonanzaphys replays only a representative few; the no-family route runs are TMIL's, TPLY's, TQUIK's and TCUP's route demos (were MILL's, MOON's and PEAK's), `bunwalk` on TMIL and every_family on TPLY's part; the benchmark's whole route proved not to fall (the guest leg stops early); every red arm checked AIMED at a scenario that exists (red_aims). The families' own scenarios stay PLAYGROUND's (no test course has a family). secs: ESTIMATED (+ ~35 s of unicorn on one core), not measured. "
         "BONANZA's physics, HOST HALF (docs/plans/BOUNCE-BONANZA-SOAK.md phase 1): `bonanza_phys.py --check`, "
         "which no row ran before - the only gate of the TEST-ONLY courses. Under unicorn, no emulator: the "
         "package's own routines (the BZDEV=1 build, bonanza_ring.dev()'s private tree) against "
         "tools/bbcourse.py's model step for step - fam_host's families on their test courses (MAGS, WIND, "
-        "WATER, ARCH, SPIKE, BOOS, GATE, TILT, TURN: SPEC.md 141.25.6, 141.25.7, 141.25.15 and the families' "
-        "own sections), the SPLIT cells (tests/bonanza_dsplit.py, SPEC.md 141.24), the FIELD cells "
-        "(tests/bonanza_dfield.py, 141.28) and AV's occlusion model in bz_occ every course "
-        "(tests/bonanza_av.py, 141.29); and on the host, every bonanzaphys replay PROVED on the model "
+        "WATER, ARCH, SPIKE, BOOS, GATE, TILT, TURN: SPEC.md 142.25.6, 142.25.7, 142.25.15 and the families' "
+        "own sections), the SPLIT cells (tests/bonanza_dsplit.py, SPEC.md 142.24), the FIELD cells "
+        "(tests/bonanza_dfield.py, 142.28) and AV's occlusion model in bz_occ every course "
+        "(tests/bonanza_av.py, 142.29); and on the host, every bonanzaphys replay PROVED on the model "
         "(its events, its red arm's broken model parting from it) with wave 1's scenarios, and every red "
         "arm of the four (bonanza_phys, dsplit, dfield, av) ASSEMBLED. Red: a guest/model difference at any "
         "step, a scenario the model does not show, a red arm whose model never parts or whose patch no "
@@ -6261,7 +6270,7 @@ SOAK = [
         "--red). secs MEASURED 2026-11-19 on a 4-core box, the BZDEV=1 tree already built: 565 s wall (x 1.25), its four forked halves in parallel; 1,373 s under a load of ~11 from other sessions' emulators (hence the timeout), 1,648 s cold (the tree built first).",
         needs=("unicorn", "nasm"), timeout=2400 + BZDEV_TREE_CPU),
     Row("bonanzadquarter", "soak", py("tests/bonanza_dquarter.py"), 947.0,
-        "BONANZA's QUARTER-UNIT HEIGHTS in the guest (SPEC.md 141.48), host only: the package's own routines "
+        "BONANZA's QUARTER-UNIT HEIGHTS in the guest (SPEC.md 142.48), host only: the package's own routines "
         "(the BZDEV=1 build) under unicorn against tools/bbcourse.py's model, every step EXACTLY - bz_cexp "
         "on QDEV's, BENCH's and SUMMIT's stored forms equal to their RAM forms (the CELLS rule's quarter "
         "corner and bias), the scripted half- and 3/4-unit steps, a quarter ramp and a quarter course's pit "
@@ -6271,7 +6280,7 @@ SOAK = [
         "BZDEV=1 tree already built (x 1.25).",
         needs=("unicorn", "nasm"), timeout=300 + BZDEV_TREE_CPU),
     Row("bonanzawide", "soak", py("tests/bonanza_wide.py"), 50.0,
-        "BONANZA's WIDEST COURSE in the guest (SPEC.md 141.10.4.2's amendment, 141.54.8), host only: the "
+        "BONANZA's WIDEST COURSE in the guest (SPEC.md 142.10.4.2's amendment, 142.54.8), host only: the "
         "shipped package's own bz_crshdr and box fill under unicorn on TWIDE (160 word columns, 1,280 px) and "
         "HOP (128) - bz_mrow's 256 words MAP + br ROWB, and bz_boxc's buffer exactly the part's words on 59 "
         "boxes, the far east (word column 159) at every first-line offset among them. Red arms by hand, "
@@ -6280,7 +6289,7 @@ SOAK = [
         "loaded 4-core box, the tree already built (x 1.25).",
         needs=("unicorn", "nasm")),
     Row("bonanzablocks", "soak", py("tests/bonanza_blocks.py"), 27.0,
-        "BONANZA PAST 1,024 BLOCKS in the guest (SPEC.md 141.56), host only: TBLK (bbcourse.tblk_text, 1,386 "
+        "BONANZA PAST 1,024 BLOCKS in the guest (SPEC.md 142.56), host only: TBLK (bbcourse.tblk_text, 1,386 "
         "blocks, two parts, its map form 9 ROWNIBS) under unicorn on the package assembled with BZ_FORMS bit 9 - "
         "bz_cexp (bz_cxnib) on both stored parts and a synthetic map naming every high nibble, byte for byte; "
         "bz_crshdr and bz_boxc over every block row naming a block past 1,023 (the CGA); bz_hgen and bz_hxlat "
@@ -6291,9 +6300,9 @@ SOAK = [
         wants=("build/bonanza360.img",)),
     Row("bonanzasheet", "soak", py("tests/bonanza_sheet.py"), 1725.0,
         "secs re-measured COLD 2026-12-03: ~23 min (1,380 s) wall when the BZDEV=1 art is not yet built, as in a soak's frozen tree (x 1.25); 17 s warm. Soak 2026-12-03 TIMED OUT at 34 (901 CPU s). "
-        "TWO-PART ONE PART (SPEC.md 141.30.13, 2026-11-21): item 4, each two-part course of the build (PLAYGROUND) - its ONE part at one segment, bz_cexp and the package's bz_cload2: the picture part at the base, the world part at BZ_CRS_WPARA's paragraphs, both RAM forms; red arm `world` re-aimed (the last sheet's entry, not BZ_CRS_WPARA) and `wpara` added (a paragraph late), each red on items 0 and 4. "
-        "BONANZA's SHEETS in the guest (SPEC.md 141.30.12), host only: the BZDEV=1 build's package (its sheets' "
-        "code assembles only beside a sheeted course: TTALL, a TEST course) under unicorn - THE ONE PART (141.30.12.5: "
+        "TWO-PART ONE PART (SPEC.md 142.30.13, 2026-11-21): item 4, each two-part course of the build (PLAYGROUND) - its ONE part at one segment, bz_cexp and the package's bz_cload2: the picture part at the base, the world part at BZ_CRS_WPARA's paragraphs, both RAM forms; red arm `world` re-aimed (the last sheet's entry, not BZ_CRS_WPARA) and `wpara` added (a paragraph late), each red on items 0 and 4. "
+        "BONANZA's SHEETS in the guest (SPEC.md 142.30.12), host only: the BZDEV=1 build's package (its sheets' "
+        "code assembles only beside a sheeted course: TTALL, a TEST course) under unicorn - THE ONE PART (142.30.12.5: "
         "TTALL's BZ<K>.BIN at one segment, bz_cexp and the package's bz_cload2 laying each sheet and the world part "
         "out at the table's paragraphs, red arm `world`, added 2026-11-21, secs not re-measured); bz_cexp on each "
         "sheet's and the world part's stored forms (ROWPLANES counting a sheet's own rows); bz_crshdr and "
@@ -6309,12 +6318,12 @@ SOAK = [
         "timeout, as every other BZDEV row has.",
         needs=("unicorn", "nasm"), timeout=300 + BZDEV_TREE_CPU),
     Row("bonanzareplay", "soak", py("tests/bonanza_replay.py"), 981.0,
-        "BOUNCE-BONANZA-SOAK PHASE 3: every leg on a TEST course (SPEC.md 141.54) - the record, inject, mouse and play legs on TPLY (TRIAL's H, F and gap turned a quarter: the script's Left and Right swap, the chord off the lip is Left + Down; the play leg runs WEST along the PLAYGROUND's apron to the brake strip's lane wx 12), the MILL leg (record, Hercules and VGA replays, the identity refusal) on TMIL, MILL's top cell for cell; no prototype is named. --check now also proves the MILL leg's knock-back delay on TMIL's model and the play leg's script on TPLY's (judged as the guest's log is). Already one boot a card (CGA, Hercules, VGA); its frames are the legs' own, so secs: ESTIMATED unchanged (471 s), not re-measured. "
-        "NO COURSE KEY (SPEC.md 141.11.5.4, 141.26.8, the owner 2026-11-19): N and M are gone, so every record leg POKES [bz_crsel] (TRIAL, the PLAYGROUND, MOON) before F and the play rolls the course's own ball - the record leg checks [bz_mat] is it. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "secs MEASURED in V3's scoped soak (471 s, the VGA's replays in). THE VGA (SPEC.md 141.46): the CGA's TRIAL, PLAYGROUND and MILL logs replayed on os8088_xt_vga to the model's end, the refusal and the injects. "
-        "WAVE 6B (SPEC.md 141.17.4, 141.17.10): the PLAYGROUND play's boost taken by a MID-FLIGHT second press (Space again when the model poked from the guest says the first contact is 12 steps off or nearer: it arms the flight); the `mouse` leg adds a MOUSE play on the PLAYGROUND (record_mouse_boost: under T MOUSE the left button is the key byte's Space bit - a click the Hop, a mid-flight second click arming the boost, each level re-sent until the guest's mouse_btn agrees): the model's run of its TILT log equals the play's end and BOOSTS from the edge armed in flight (a `boost`, not the grace's `boostg`), the log's Space edges the two clicks, and the Hercules replays it equal to the model at every frame. No new red arm. secs: PREDICTED (+ the mouse boost play and its replay), re-measured in the final pass. WAVE 6 (SPEC.md 141.16.14): leg `play` - the PLAYGROUND recorded on the CGA with keys decided at each bz_presented off the guest's own state (a Hop, Space inside its window for the BOOST, Right + Down to the brake strip's lane, Left Shift, Left + Down onto the strip, Left Shift to rest), the model run off the log equal to the play every frame, its run boosting and holding Grip on the strip; replayed on the Hercules; the inject leg's rubber log boosts at its Hop's contact now. No new red: hopbit covers Space's bit. "
-        "BONANZA's replays (SPEC.md 141.11.12, 141.11.17.2) on MartyPC: "
+        "BOUNCE-BONANZA-SOAK PHASE 3: every leg on a TEST course (SPEC.md 142.54) - the record, inject, mouse and play legs on TPLY (TRIAL's H, F and gap turned a quarter: the script's Left and Right swap, the chord off the lip is Left + Down; the play leg runs WEST along the PLAYGROUND's apron to the brake strip's lane wx 12), the MILL leg (record, Hercules and VGA replays, the identity refusal) on TMIL, MILL's top cell for cell; no prototype is named. --check now also proves the MILL leg's knock-back delay on TMIL's model and the play leg's script on TPLY's (judged as the guest's log is). Already one boot a card (CGA, Hercules, VGA); its frames are the legs' own, so secs: ESTIMATED unchanged (471 s), not re-measured. "
+        "NO COURSE KEY (SPEC.md 142.11.5.4, 142.26.8, the owner 2026-11-19): N and M are gone, so every record leg POKES [bz_crsel] (TRIAL, the PLAYGROUND, MOON) before F and the play rolls the course's own ball - the record leg checks [bz_mat] is it. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "secs MEASURED in V3's scoped soak (471 s, the VGA's replays in). THE VGA (SPEC.md 142.46): the CGA's TRIAL, PLAYGROUND and MILL logs replayed on os8088_xt_vga to the model's end, the refusal and the injects. "
+        "WAVE 6B (SPEC.md 142.17.4, 142.17.10): the PLAYGROUND play's boost taken by a MID-FLIGHT second press (Space again when the model poked from the guest says the first contact is 12 steps off or nearer: it arms the flight); the `mouse` leg adds a MOUSE play on the PLAYGROUND (record_mouse_boost: under T MOUSE the left button is the key byte's Space bit - a click the Hop, a mid-flight second click arming the boost, each level re-sent until the guest's mouse_btn agrees): the model's run of its TILT log equals the play's end and BOOSTS from the edge armed in flight (a `boost`, not the grace's `boostg`), the log's Space edges the two clicks, and the Hercules replays it equal to the model at every frame. No new red arm. secs: PREDICTED (+ the mouse boost play and its replay), re-measured in the final pass. WAVE 6 (SPEC.md 142.16.14): leg `play` - the PLAYGROUND recorded on the CGA with keys decided at each bz_presented off the guest's own state (a Hop, Space inside its window for the BOOST, Right + Down to the brake strip's lane, Left Shift, Left + Down onto the strip, Left Shift to rest), the model run off the log equal to the play every frame, its run boosting and holding Grip on the strip; replayed on the Hercules; the inject leg's rubber log boosts at its Hop's contact now. No new red: hopbit covers Space's bit. "
+        "BONANZA's replays (SPEC.md 142.11.12, 142.11.17.2) on MartyPC: "
         "RECORD on the CGA - N to TRIAL, Enter, real keys held and released "
         "through the debug server for 600 frames (every arrow, Space, Left "
         "Shift, the chord off H's lip and over the gap), Esc - and the log "
@@ -6328,38 +6337,38 @@ SOAK = [
         "shattered and respawned) replayed against the model. Red arms "
         "`--red hopbit|framekeys` (the recorder without Space's bit; once a "
         "frame, not a step), each required to make the model part from the "
-        "play. WAVE 3 (SPEC.md 141.12.8, 141.12.13.2): every log carries its course's "
+        "play. WAVE 3 (SPEC.md 142.12.8, 142.12.13.2): every log carries its course's "
         "IDENTITY; MILL recorded on the CGA with REAL keys for 700 frames - no key for the "
         "delay that makes the first approach a KNOCK-BACK, then the arrows the autopilot "
         "decides off the guest's screen state - through a knock-back, a windmill's capture, "
         "a kick and a tube's capture, the model run off the log equal to the play; replayed "
         "on the Hercules; and the same log with its +14 identity changed REFUSED (bz_err 3, "
         "nothing played, the face's \"Another course's log\"). Red arms `--red propclock|"
-        "noident` (noident RETIRED with the check by SPEC.md 141.14.7.8: the changed-identity log now "
+        "noident` (noident RETIRED with the check by SPEC.md 142.14.7.8: the changed-identity log now "
         "PLAYS to the play's end, [bz_err] 0 - the `refuse` leg is `other build`; the rule's red arm is "
-        "bonanza_phys --lchk's lchkident). secs MEASURED in wave 3b's final pass (55 s, SPEC.md 141.13.16). WAVE 4 (SPEC.md "
-        "141.14.14): a MOUSE play on MOON under T MOUSE, the pointer driven round the anchor on both "
-        "axes (os88mouse's absolute verbs): the log TILT, each frame's tilt byte 141.14.8.1's mapping "
+        "bonanza_phys --lchk's lchkident). secs MEASURED in wave 3b's final pass (55 s, SPEC.md 142.13.16). WAVE 4 (SPEC.md "
+        "142.14.14): a MOUSE play on MOON under T MOUSE, the pointer driven round the anchor on both "
+        "axes (os88mouse's absolute verbs): the log TILT, each frame's tilt byte 142.14.8.1's mapping "
         "of the pointer placed (bbcourse.TiltStick), a respawn re-anchoring, the log replayed on the "
         "Hercules equal at every frame; its busy against the keyboard play reported. Red arm `--red "
-        "tiltmap`. secs MEASURED in 5b's re-take on the shipped D build (78.9 s, SPEC.md 141.15.13). secs MEASURED in 6b's final pass (183.9 s re-run alone; SPEC.md 141.17.14).",
+        "tiltmap`. secs MEASURED in 5b's re-take on the shipped D build (78.9 s, SPEC.md 142.15.13). secs MEASURED in 6b's final pass (183.9 s re-run alone; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=900 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzaexit", "soak", py("tests/bonanza_exit.py"), 1123.0,
-        "TWO-PART ONE PART (SPEC.md 141.30.13, 2026-11-21): no world rows and no bzcrs2.lst - two_part() is the tool's compile (a world part, no sheets); the world part's leg on PLAYGROUND now counts ONE claim and the claim leg finds the world part INSIDE it at the plan's paragraphs ([bz_cseg] - [bz_mseg]); read, UNVERIFIED on the emulator. "
-        "ONE PART (SPEC.md 141.30.12.5, 2026-11-21): a sheeted course is ONE row and ONE claim - no BZ<K>S<i>.BIN or BZ<K>W.BIN lines; TTALL leaves the world part's leg (two_part()), the claim leg finds its other sheets and its world part INSIDE the one claim at the table's paragraphs and counts one claim, and no held pathway is let go; read, UNVERIFIED on the emulator. Before it, SHEETS (SPEC.md 141.30.12, 2026-11-20): bzcrs2.lst's BZ<K>S<i>.BIN lines are sheets, not world parts - the world part's leg now runs on PLAY and TTALL (the sheeted test course: one more Esc launch a card, NOT re-measured), each sheet's row fetched and claimed inside the bracket, and the claim leg compares every sheet's claim ([bz_shseg + 2i]) with its RAM form and [bz_mseg] with sheet 0's at fsx_run; fixed by reading, UNVERIFIED on the emulator (only --check, the host half, was run). PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): ONE BOOT A CARD on the TEST courses, found by name (SPEC.md 141.54) - the six ways out ONCE on TQUIK (the balls are held, 141.25.5.2: the three-ball loop is gone), Esc while HIDDEN in TQUIK's KEEP tube, TCUP's cup, B on BENCH ended BENCH_TAIL frames in ([bz_frames] poked: the end compare, not 1,200 frames), the world part on the build's two-part courses (bzcrs2.lst: the PLAYGROUND today - no test course is two parts), the claim leg's one cheap launch of every other K, the palette on TQUIK (10h) and TCUP (30h), wave 4's V on ROLL's shipped demo and D on a TQUIK log made from the model; MILL's, MOON's, PEAK's and the PLAYGROUND's every-way legs deleted (their subject was the prototype courses). Red arms re-aimed: leak (TQUIK's goal), padleak (TCUP's cup), expoff1 / rowtab1 / cellsafe (the claim leg on TQUIK: --check proves WDIFF short and the SAFE rule without OBS part there), nopal (TQUIK). About 21 launches a card where there were ~52 and two 1,200-frame benchmarks. secs ESTIMATED (not measured: 2,528 s at 42432ee993 scaled by the launches and frames removed). "
-        "NO COURSE OR BALL KEY (SPEC.md 141.11.5.4, 141.26.8, the owner 2026-11-19): each material's claim leg plays the lowest course whose OWN ball it is ([bz_crs] poked at bz_launch), and the held-key leg presses T (bz_tkey) where it pressed M and N. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "secs MEASURED in V3's scoped soak (902 s, three cards). THE VGA (SPEC.md 141.46.6): every way out on os8088_xt_vga, its rows and claims the desktop's after each (two more claims inside: the VGA part, the balls' copies); the claim and palette legs the CGA's and Hercules' alone. Red arm vgakeep (bz_vdrop a RET). "
-        "WAVE 6B (SPEC.md 141.17.10): unchanged; re-run because the image moved. WAVE 6 (SPEC.md 141.16.6, 141.16.14): the PLAYGROUND every way out; THE PALETTE: on the CGA bz_vinit.vpal reached first with AL the course's BZ_CRS_PALS byte and the ball's body RENDERED (m.fbuf, nearest of the CGA's sixteen) in the colour that byte selects - the PLAYGROUND's 10h light red, FIRST's 30h light magenta - every index in its byte's colour; on the Hercules bz_vinit.vpal never hit; after each bracket the desktop renders only the colours (both of them) its capture before it held, the menu band left out (not the bitmap: BONANZA's window is in it and its face changes after a play). Red arms: nopal (the CGA), hercpal (the Hercules). "
+        "TWO-PART ONE PART (SPEC.md 142.30.13, 2026-11-21): no world rows and no bzcrs2.lst - two_part() is the tool's compile (a world part, no sheets); the world part's leg on PLAYGROUND now counts ONE claim and the claim leg finds the world part INSIDE it at the plan's paragraphs ([bz_cseg] - [bz_mseg]); read, UNVERIFIED on the emulator. "
+        "ONE PART (SPEC.md 142.30.12.5, 2026-11-21): a sheeted course is ONE row and ONE claim - no BZ<K>S<i>.BIN or BZ<K>W.BIN lines; TTALL leaves the world part's leg (two_part()), the claim leg finds its other sheets and its world part INSIDE the one claim at the table's paragraphs and counts one claim, and no held pathway is let go; read, UNVERIFIED on the emulator. Before it, SHEETS (SPEC.md 142.30.12, 2026-11-20): bzcrs2.lst's BZ<K>S<i>.BIN lines are sheets, not world parts - the world part's leg now runs on PLAY and TTALL (the sheeted test course: one more Esc launch a card, NOT re-measured), each sheet's row fetched and claimed inside the bracket, and the claim leg compares every sheet's claim ([bz_shseg + 2i]) with its RAM form and [bz_mseg] with sheet 0's at fsx_run; fixed by reading, UNVERIFIED on the emulator (only --check, the host half, was run). PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): ONE BOOT A CARD on the TEST courses, found by name (SPEC.md 142.54) - the six ways out ONCE on TQUIK (the balls are held, 142.25.5.2: the three-ball loop is gone), Esc while HIDDEN in TQUIK's KEEP tube, TCUP's cup, B on BENCH ended BENCH_TAIL frames in ([bz_frames] poked: the end compare, not 1,200 frames), the world part on the build's two-part courses (bzcrs2.lst: the PLAYGROUND today - no test course is two parts), the claim leg's one cheap launch of every other K, the palette on TQUIK (10h) and TCUP (30h), wave 4's V on ROLL's shipped demo and D on a TQUIK log made from the model; MILL's, MOON's, PEAK's and the PLAYGROUND's every-way legs deleted (their subject was the prototype courses). Red arms re-aimed: leak (TQUIK's goal), padleak (TCUP's cup), expoff1 / rowtab1 / cellsafe (the claim leg on TQUIK: --check proves WDIFF short and the SAFE rule without OBS part there), nopal (TQUIK). About 21 launches a card where there were ~52 and two 1,200-frame benchmarks. secs ESTIMATED (not measured: 2,528 s at 42432ee993 scaled by the launches and frames removed). "
+        "NO COURSE OR BALL KEY (SPEC.md 142.11.5.4, 142.26.8, the owner 2026-11-19): each material's claim leg plays the lowest course whose OWN ball it is ([bz_crs] poked at bz_launch), and the held-key leg presses T (bz_tkey) where it pressed M and N. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "secs MEASURED in V3's scoped soak (902 s, three cards). THE VGA (SPEC.md 142.46.6): every way out on os8088_xt_vga, its rows and claims the desktop's after each (two more claims inside: the VGA part, the balls' copies); the claim and palette legs the CGA's and Hercules' alone. Red arm vgakeep (bz_vdrop a RET). "
+        "WAVE 6B (SPEC.md 142.17.10): unchanged; re-run because the image moved. WAVE 6 (SPEC.md 142.16.6, 142.16.14): the PLAYGROUND every way out; THE PALETTE: on the CGA bz_vinit.vpal reached first with AL the course's BZ_CRS_PALS byte and the ball's body RENDERED (m.fbuf, nearest of the CGA's sixteen) in the colour that byte selects - the PLAYGROUND's 10h light red, FIRST's 30h light magenta - every index in its byte's colour; on the Hercules bz_vinit.vpal never hit; after each bracket the desktop renders only the colours (both of them) its capture before it held, the menu band left out (not the bitmap: BONANZA's window is in it and its face changes after a play). Red arms: nopal (the CGA), hercpal (the Hercules). "
         "BONANZA leaves nothing behind and a held key is one press (SPEC.md "
-        "141.10.6.2, 141.11.3.1, 141.11.11.2) on MartyPC's CGA and Hercules: "
+        "142.10.6.2, 142.11.3.1, 142.11.11.2) on MartyPC's CGA and Hercules: "
         "with EACH BALL (M: rubber, steel, glass), every way out - Esc, F and "
         "Alt+Enter from a play of FIRST, the goal (the ball poked onto it), a "
         "REPLAY's end and Esc in a replay (logs the row writes) - and B's "
         "benchmark once: inside every bracket the course's row and the resident "
         "bundle's FETCHED (a positive control; the balls are held in the bundle "
-        "since SPEC.md 141.25.5.2, so no ball rows) and the claims the desktop's "
+        "since SPEC.md 142.25.5.2, so no ball rows) and the claims the desktop's "
         "less the shell plus the course's part(s) and the arena; after it every "
         "part row not held on the desktop unfetched with its packed length back, "
         "and the instance's claims (tools/heapmap.py) as before. "
@@ -6368,32 +6377,32 @@ SOAK = [
         "it advances EXACTLY once; pressed, up 0.2 s, pressed it advances "
         "twice. Red arms `--red leak|crepeat|overswallow` (by hand, a broken "
         "copy in a temporary directory), each required to fail at its own "
-        "check. WAVE 3 (SPEC.md 141.12.13.2): "
+        "check. WAVE 3 (SPEC.md 142.12.13.2): "
         "and on MILL every way out - Esc, F, Alt+Enter, its goal, a replay's end and Esc in "
         "one, its benchmark - and Esc while the ball is HIDDEN in a tube. secs MEASURED in "
-        "wave 3b's final pass (103 s, SPEC.md 141.13.16). WAVE 4 (SPEC.md 141.14.14): the part rows "
-        "BZ_NCRS + the world parts + BZ_NDEMO + the shell and the rows after it (no ball rows, 141.25.5.2; "
-        "no sound rows, 141.50); MOON and PEAK every way out (the goal their CUP), D's end, V's fetch and "
+        "wave 3b's final pass (103 s, SPEC.md 142.13.16). WAVE 4 (SPEC.md 142.14.14): the part rows "
+        "BZ_NCRS + the world parts + BZ_NDEMO + the shell and the rows after it (no ball rows, 142.25.5.2; "
+        "no sound rows, 142.50); MOON and PEAK every way out (the goal their CUP), D's end, V's fetch and "
         "drop, L, W and the double-click, each with the claims as before. Red arm `--red padleak` (MOON's "
-        "course part kept at the cup). WAVE 5B (SPEC.md 141.15.4.5, "
-        "141.15.13): THE CLAIM LEG - every launch (FIRST, MILL, MOON, PEAK, PLAY, BENCH by B, D's FIRST "
-        "demo, and one launch, F then Esc, of every course of BZ_COURSES no other leg launched - DOWN (course 1 since SPEC.md 141.54.9), TRIAL (a test course since), ROLL, "
+        "course part kept at the cup). WAVE 5B (SPEC.md 142.15.4.5, "
+        "142.15.13): THE CLAIM LEG - every launch (FIRST, MILL, MOON, PEAK, PLAY, BENCH by B, D's FIRST "
+        "demo, and one launch, F then Esc, of every course of BZ_COURSES no other leg launched - DOWN (course 1 since SPEC.md 142.54.9), TRIAL (a test course since), ROLL, "
         "HOP) stops at the "
         "kernel's fsx_run (after bz_cexp and bz_hxlat, before the lanes' writer) and the course claim "
         "(bz_cseg, found in the heap map) equals the tool's RAM form on the CGA, its "
         "htab() translation on the Hercules, byte for byte - every course K compared. Red arms `--red "
         "expoff1|rowtab1|cellsafe` (WDIFF a record short, ROWTAB NROWS - 1 words: red at FIRST, the first "
         "launch; the guest's SAFE rule without OBS: red at MILL), each at the claim leg. secs MEASURED in "
-        "5b's re-take on the shipped D build (207.0 s, TRIAL's launch and the claim leg in; SPEC.md 141.15.13). secs MEASURED in 6b's final pass (484.3 s in the soak's lane; SPEC.md 141.17.14).",
+        "5b's re-take on the shipped D build (207.0 s, TRIAL's launch and the claim leg in; SPEC.md 142.15.13). secs MEASURED in 6b's final pass (484.3 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=4800 + BZDEV_TREE_CPU,    # (2026-11-21: 900 -> 4800, the added launches; CGA alone passed)
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzapath", "soak", py("tests/bonanza_path.py"), 1223.0,
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): the row walks THE TEST MAP (SPEC.md 141.54.6, pathdev.bbc, the "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): the row walks THE TEST MAP (SPEC.md 142.54.6, pathdev.bbc, the "
         "BZDEV=1 build's pathway) in ONE BOOT A CARD, the secret leg included: no private tree, no patch, no course "
         "recompiled. Every pad, route and arrow read off the guest's own tables; the courses PLAYED are ROLL (pad 0), "
         "HOP (pad 1) and TQUIK (pad 2, the secret leg); no prototype course is named or rolled across. "
-        "WAVE 8R (SPEC.md 141.22.4, 141.22.10): THE PATHWAY's loop on MartyPC's CGA and Hercules, reached as the "
+        "WAVE 8R (SPEC.md 142.22.4, 142.22.10): THE PATHWAY's loop on MartyPC's CGA and Hercules, reached as the "
         "title session does (Enter on the face, P on the title), every item on guest state: a new game RESTS on pad 0 "
         "(5 lives, every gate closed); no arrow moves it, Space shows pad 0's course's INFO card (bz_kinfow); Enter "
         "plays ROLL, its ball poked beside the goal and, the camera at rest, into it - the FINISH SEQUENCE's clock "
@@ -6425,32 +6434,32 @@ SOAK = [
         needs=("marty", "nasm"), timeout=600 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzatitle", "soak", py("tests/bonanza_title.py"), 51.0,
-        "THE TITLE SCREEN (SPEC.md 141.23) on MartyPC's CGA and Hercules, in one bracket: Enter opens the "
+        "THE TITLE SCREEN (SPEC.md 142.23) on MartyPC's CGA and Hercules, in one bracket: Enter opens the "
         "title (its course, a title demo, the header's FIXED window); the window never moves over 40 "
         "frames; 3, 2 and S change the slot and its label lane is drawn at pose 1 + slot; the title demo's "
         "end (stopped at bz_tlog) equals the model's replay of the same .bzt - position, falls, tube rides, "
         "springs, BZ_TSTEPS steps; a course demo follows and a key brings the title back; P plays the game "
         "in the slot shown and its Esc is the title again, and Enter does the same (the owner, 2026-11-18); Esc on the title leaves with the claims as "
         "before; the title again, its course demo, and Alt+Enter there is the WINDOW, never the title (SPEC.md "
-        "141.23.4.1, the owner's report; red arm chain: red at check 8 - the leg adds ~20 s guest, its secs "
+        "142.23.4.1, the owner's report; red arm chain: red at check 8 - the leg adds ~20 s guest, its secs "
         "NOT re-measured). Red arm view (the first frame centred on the ball, not the header's window): red at "
         "check 2. secs MEASURED: 26.3 s the CGA alone, each card a boot.",
         needs=("marty", "nasm"), timeout=600,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzamega", "soak", py("tests/bonanza_mega.py"), 300.0,
-        "TWO-PART ONE PART (SPEC.md 141.30.13, 2026-11-21): course_claims' two-claim arm is gone - a course with a world part is ONE claim and its world part a SEG_SUB selector inside it at the plan's paragraphs (linear bases compared); the inside counts take one claim for every course (the sheeted arm had counted 3). Read, UNVERIFIED on 86Box. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes (its 1.44MB floppy the tree's bonanza.img). "
+        "TWO-PART ONE PART (SPEC.md 142.30.13, 2026-11-21): course_claims' two-claim arm is gone - a course with a world part is ONE claim and its world part a SEG_SUB selector inside it at the plan's paragraphs (linear bases compared); the inside counts take one claim for every course (the sheeted arm had counted 3). Read, UNVERIFIED on 86Box. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes (its 1.44MB floppy the tree's bonanza.img). "
         "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): no prototype course - case 2's F checks BZ_CRS_DEFAULT (ROLL, "
         "pad 0's; it said FIRST, stale since F's course became the map's), case 5 replays TMIL's autopilot route "
-        "(the TEST course, SPEC.md 141.54: a windmill's KEEP capture, a kick, the DROP and the cannon's LAUNCH, 723 "
+        "(the TEST course, SPEC.md 142.54: a windmill's KEEP capture, a kick, the DROP and the cannon's LAUNCH, 723 "
         "steps to its goal) where MILL's was, CASE 6 (MILL's ride poked onto MILL's slab) DELETED with MILL, cases "
         "7 - 9 run HOP's shipped demo (V with bz_vk poked to its bzdemo.lst row, saved as HOPA.BZR) where PEAK's "
         "ran, case 10 runs TPLY (the PLAYGROUND's apron and three pads, ONE part: the two-part claim check has no "
         "test course to run on) where the PLAYGROUND ran; stretchcs is red at TPLY's launch. secs 300.0 an ESTIMATE "
         "(case 6 and MILL's longer route gone), not measured. "
-        "secs MEASURED in V3's scoped soak (333 s, case 0v in). CASE 0V (SPEC.md 141.46): the VGA's arm on kern_mega, on the Paradise before the drag - a benchmark to its end and a play, [bz_vga] 1, the balls' copies claimed, every row and claim the desktop's after each (86Box's Paradise neither pans nor wraps: its picture not judged). "
-        "WAVE 6B (SPEC.md 141.17.8, 141.17.10): case 10's boost is pressed MID-FLIGHT (Space again when the model poked from the guest says the first contact is bonanza_replay.BOOST_AHEAD, 12, steps off or nearer: it arms the flight), the stretch still drawn from rubber's translated part on kern_mega's Hercules; no PKG_MEGA arm (the trigger, the grace and LATTICE are package code and bss, no segment arithmetic). stretchcs re-runs. WAVE 6 (SPEC.md 141.16.12, 141.16.14): case 10, the PLAYGROUND on kern_mega's Hercules - the course and its three ball rows through their selectors (rubber's stretch translated), a play with a Hop and its BOOST (Space held for steps, the second press when a model poked from the guest's state puts the contact 1 - 3 steps off), bz_nboost >= 1, the model's run of its log its end, its replay by R the same end; no fault, no leak. Red arm stretchcs (the stretch entry's translation through CS): case 10 alone, an exception charged to BONANZA at the PLAYGROUND's launch. THE FINAL PASS: the Hop's flight loop steps the HELD 86Box machine one step a pass (at most 120; it read the held machine and hung 37 minutes in the soak); secs: 74 s re-run, x 1.25. "
-        "BONANZA on kern_mega needs no PKG_MEGA arm (SPEC.md 141.11.14) and "
+        "secs MEASURED in V3's scoped soak (333 s, case 0v in). CASE 0V (SPEC.md 142.46): the VGA's arm on kern_mega, on the Paradise before the drag - a benchmark to its end and a play, [bz_vga] 1, the balls' copies claimed, every row and claim the desktop's after each (86Box's Paradise neither pans nor wraps: its picture not judged). "
+        "WAVE 6B (SPEC.md 142.17.8, 142.17.10): case 10's boost is pressed MID-FLIGHT (Space again when the model poked from the guest says the first contact is bonanza_replay.BOOST_AHEAD, 12, steps off or nearer: it arms the flight), the stretch still drawn from rubber's translated part on kern_mega's Hercules; no PKG_MEGA arm (the trigger, the grace and LATTICE are package code and bss, no segment arithmetic). stretchcs re-runs. WAVE 6 (SPEC.md 142.16.12, 142.16.14): case 10, the PLAYGROUND on kern_mega's Hercules - the course and its three ball rows through their selectors (rubber's stretch translated), a play with a Hop and its BOOST (Space held for steps, the second press when a model poked from the guest's state puts the contact 1 - 3 steps off), bz_nboost >= 1, the model's run of its log its end, its replay by R the same end; no fault, no leak. Red arm stretchcs (the stretch entry's translation through CS): case 10 alone, an exception charged to BONANZA at the PLAYGROUND's launch. THE FINAL PASS: the Hop's flight loop steps the HELD 86Box machine one step a pass (at most 120; it read the held machine and hung 37 minutes in the soak); secs: 74 s re-run, x 1.25. "
+        "BONANZA on kern_mega needs no PKG_MEGA arm (SPEC.md 142.11.14) and "
         "this RUNS it: build/mega.img on 86Box's 286-mega-multimon with "
         "build/bonanza.img in B:, BONANZA's window DRAGGED onto the Hercules, "
         "so every launch BUILDS BZ_HTAB in the package's bss and TRANSLATES "
@@ -6467,33 +6476,33 @@ SOAK = [
         "shiftmap (Grip through OSAPI_KEY_DOWN 2Ah) at the fake-shift case. "
         "Keys are held for STEPS, never frames: 86Box paces the Hercules' "
         "retrace nothing like a real card (about nine frames a step). No time "
-        "is asserted: 86Box is not cycle-exact. WAVE 3 (SPEC.md 141.12.12): MILL on the "
+        "is asserted: 86Box is not cycle-exact. WAVE 3 (SPEC.md 142.12.12): MILL on the "
         "Hercules - the model's log from the start (a knock-back, the windmill's tunnel, a "
         "kick, the chute and the cannon) and bonanzaphys's ride (poked in bz_t0's bz_hold "
         "spin) replayed to the model's end state, no part or claim left; red arm `--red "
-        "mapcs` (the map words written through CS: an exception). WAVE 3B (SPEC.md 141.13.7 "
-        "item 6, 141.13.12): case 3 holds Grip alone 2 steps, then the grey Right with it, and "
+        "mapcs` (the map words written through CS: an exception). WAVE 3B (SPEC.md 142.13.7 "
+        "item 6, 142.13.12): case 3 holds Grip alone 2 steps, then the grey Right with it, and "
         "'3. the fake-shift release' - 2Ah CLEAR in kbd_track's map with both held (86Box sends "
         "E0 AA), then every step logged with both held has Right and Grip, ASSERTED (SKIP when "
         "2Ah stays set); `shiftmap` is red there; `mapcs` re-pointed at the PASS's map store "
         "(through CS: an exception at MILL's launch, the calibration committing through it). "
-        "secs MEASURED in wave 3b's final pass (26 s, SPEC.md 141.13.16). WAVE 4 (SPEC.md 141.14.14): "
+        "secs MEASURED in wave 3b's final pass (26 s, SPEC.md 142.13.16). WAVE 4 (SPEC.md 142.14.14): "
         "BONANZA.O88's row in B:'s window computed from the floppy's root (SYSTEM\\APPDATA's folder "
         "lists first, 19.4); PEAK's shipped demo by D on the Hercules "
         "(four claims inside: the course and all three balls), its end the model's, a respawn's cut "
         "blanked with no fault; W through the Save form and L through the Open form, D of what L read; "
         "LAST the double-clicked PEAKA.BZR opening a second BONANZA holding it. Red arm `--red "
         "stageseg` (L's copy adding a paragraph to the staging selector: an exception). WAVE 5B (SPEC.md "
-        "141.15.11, 141.15.13): every launch fetches its course part STORED and expands it in place (bz_cexp) "
+        "142.15.11, 142.15.13): every launch fetches its course part STORED and expands it in place (bz_cexp) "
         "through the part's own LDT selector, the parts in the shipped format (LZB, decoded by OSAPI_DECOMP, "
         "printed), so the no-fault and no-leak checks are the expansion's too; red arm `--red expcs` (ROWTAB's "
         "stores through a CS override: a #GP charged to BONANZA at the first launch). secs MEASURED in "
-        "5b's re-take on the shipped D build (63.6 s, SPEC.md 141.15.13). secs MEASURED in 6b's final pass (118.0 s in the soak's lane; SPEC.md 141.17.14).",
+        "5b's re-take on the shipped D build (63.6 s, SPEC.md 142.15.13). secs MEASURED in 6b's final pass (118.0 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("86box", "nasm"), timeout=900 + BZDEV_TREE_CPU,
         wants=("build/mega.img", "build/bonanza.img")),
     Row("bonanzamusic", "soak", ["python3", "tools/bbmusic.py", "--selfcheck"], 1.0,
-        "WAVE 6 (SPEC.md 141.16.4.4): rubber's BOOST effect present and not its HOP's (by name or by content), steel's and glass's none; control: rubber's BOOST mapped to its HOP's effect, caught. "
-        "BONANZA's music and effects packer (SPEC.md 141.20.2, 141.20.8), host only: the "
+        "WAVE 6 (SPEC.md 142.16.4.4): rubber's BOOST effect present and not its HOP's (by name or by content), steel's and glass's none; control: rubber's BOOST mapped to its HOP's effect, caught. "
+        "BONANZA's music and effects packer (SPEC.md 142.20.2, 142.20.8), host only: the "
         "two one-octave pitch tables against the equal-tempered Hz and F-numbers, monotone "
         "between notes; every song's notes, gates, instruments and volumes as bbmusic.Seq "
         "keys them from the PACKED part, held to the ones the parse of the source keys, "
@@ -6502,22 +6511,22 @@ SOAK = [
         "five impacts present and no two balls sharing one; packing twice the same bytes. "
         "secs measured on the host (0.9 s, rounded up)"),
     Row("bonanzasound", "soak", py("tests/bonanza_sound.py"), 421.0,
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
         "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): step 3's F plays ROLL (SOUND_CRS, by name: shipped, pad 0's) "
         "where it played the prototype FIRST; the model's song is read out of ROLL's course part, and `groove` "
         "straightens ROLL's 7 5 swing (firstroll.bmu) - no boot or frame removed, secs unchanged. "
-        "WAVE 6B (SPEC.md 141.17.10): re-run on the moved image, no change in logic and no new arm (noboost "
+        "WAVE 6B (SPEC.md 142.17.10): re-run on the moved image, no change in logic and no new arm (noboost "
         "carried): FIRST plays under LATTICE and 6b's bss, and the grace's conversion counts bz_nboost one to "
         "three steps after a bounce's bz_nbnc. "
-        "WAVE 6 (SPEC.md 141.16.4.4, 141.16.14): bz_nboost poked with each ball - rubber's slot holds its BOOST effect (another record than its HOP's), steel's and glass's key nothing, and a landing poked in the same frame keys no LAND (one effect keyed). Red arm noboost (bz_nboost out of bzs_ctab): the rubber poke keys no effect. "
-        "BONANZA's SOUND held to tools/bbmusic.py's model on MartyPC (SPEC.md 141.20): "
+        "WAVE 6 (SPEC.md 142.16.4.4, 142.16.14): bz_nboost poked with each ball - rubber's slot holds its BOOST effect (another record than its HOP's), steel's and glass's key nothing, and a landing poked in the same frame keys no LAND (one effect keyed). Red arm noboost (bz_nboost out of bzs_ctab): the rubber poke keys no effect. "
+        "BONANZA's SOUND held to tools/bbmusic.py's model on MartyPC (SPEC.md 142.20): "
         "stopped at bzs_tp (a step just sounded), every voice's key, note, gate, "
         "instrument, volume, macro place, age and pitch word and the song's order row, row, "
         "groove step and sub-ticks left against bbmusic.Seq stepped bzs_nsub sub-ticks. "
         "SPEAKER leg (os8088_5150_cga_gla): the title on the desktop and the Hz the "
         "speaker last sent against the model's fold; S's choices (OFF keeping no song - "
-        "there is no sound or song part row to give back since SPEC.md 141.50: the sound part rides the "
-        "resident bundle); FIRST's song (its course part's section S, SPEC.md 141.50.3) in the bracket; each ball's bounce, "
+        "there is no sound or song part row to give back since SPEC.md 142.50: the sound part rides the "
+        "resident bundle); FIRST's song (its course part's section S, SPEC.md 142.50.3) in the bracket; each ball's bounce, "
         "wall and bumper poked into bz_nbnc / bz_nwall - the slot holds that ball's effect "
         "and the three balls' differ; Esc back to the title. ADLIB leg (os8088_5150_sb, "
         "SOUND.DRV at boot): the same state checks, and whenever no voice is dirty every "
@@ -6525,17 +6534,17 @@ SOAK = [
         "loud; the window's close giving the chip back (opl_xown). Both legs price a "
         "frame's sound over 120 frames (bzs_frame to .fend) and REPORT it. Red arms "
         "`--red groove|mat` (by hand; `--check` assembles them), each red at its own "
-        "check. WAVE 5B (SPEC.md 141.15.9): the sound part and the songs are packed in the parts table's "
+        "check. WAVE 5B (SPEC.md 142.15.9): the sound part and the songs are packed in the parts table's "
         "format (LZB, shipped; printed) and decoded in it; the row is unchanged in logic and a red "
-        "tree packs in the same format. secs MEASURED in 5b's final pass (32.3 s, both legs). secs MEASURED in 6b's final pass (60.0 s in the soak's lane; SPEC.md 141.17.14).",
+        "tree packs in the same format. secs MEASURED in 5b's final pass (32.3 s, both legs). secs MEASURED in 6b's final pass (60.0 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), serial=True, timeout=900 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzagame", "soak", py("tests/bonanza_game.py"), 1343.0,
         "PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): ONE BOOT A CARD where there were 26 - every hostile and physics-identity BONANZA.DAT is a file of its own in SYSTEM\\APPDATA and a case is a RELOAD ([bz_s_dat] poked to it, [bz_datst] cleared, bz_dload CALLED at T's handler and returned there), noapp by od_s_appdat poked to a folder the disk has not ([od_gen] 0); every best on TQUIK (the goal in 165 steps), TCUP the second course (noapp's second best, the posts' cup); the posts' V on ROLL's and HOP's shipped demos, R and D on logs made from the model. No prototype course named. Red arms unchanged in aim (each leg kept). secs ESTIMATED (not measured: ~30 three-second plays a card and one boot, from 2,756 s at 7064886658's boot a file). "
-        "NO TOUR (SPEC.md 141.26.8, the owner 2026-11-19): the free plays POKE [bz_crsel]; the posts leg's other-ball play went with M; BONANZA.DAT +146 is 6 RESERVED bytes written zero, and the hostile set's `rsv` file (them not zero) is kept with them zeroed. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "WAVE 6B (SPEC.md 141.17.7, 141.17.10): the physdat leg gains a third file under other physics, +5 = 25h (wave 6's: the owner's round-1 BONANZA.DAT) - every best and the tour total CLEARED once, the file rewritten whole at the next best with +5 = BZ_PHYSV (53h); the control (+5 = this build's) keeps them. No new red arm: physdat re-runs. WAVE 6 (SPEC.md 141.16.9, 141.16.14): leg physdat - a BONANZA.DAT with this build's identities and a best on every course at +5 = 00h and at +5 = A0h loads with every best and the tour total cleared and is rewritten whole with +5 = BZ_PHYSV at the next best; the same file at +5 = BZ_PHYSV keeps them (BZ_PHYSV read out of the build's bzcourse.inc). Red arm physdat (+5 not checked): the cleared-bests check. "
-        "BONANZA's GAME (SPEC.md 141.14.3, 141.14.14) on MartyPC's CGA and Hercules, driven by "
+        "NO TOUR (SPEC.md 142.26.8, the owner 2026-11-19): the free plays POKE [bz_crsel]; the posts leg's other-ball play went with M; BONANZA.DAT +146 is 6 RESERVED bytes written zero, and the hostile set's `rsv` file (them not zero) is kept with them zeroed. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "WAVE 6B (SPEC.md 142.17.7, 142.17.10): the physdat leg gains a third file under other physics, +5 = 25h (wave 6's: the owner's round-1 BONANZA.DAT) - every best and the tour total CLEARED once, the file rewritten whole at the next best with +5 = BZ_PHYSV (53h); the control (+5 = this build's) keeps them. No new red arm: physdat re-runs. WAVE 6 (SPEC.md 142.16.9, 142.16.14): leg physdat - a BONANZA.DAT with this build's identities and a best on every course at +5 = 00h and at +5 = A0h loads with every best and the tour total cleared and is rewritten whole with +5 = BZ_PHYSV at the next best; the same file at +5 = BZ_PHYSV keeps them (BZ_PHYSV read out of the build's bzcourse.inc). Red arm physdat (+5 not checked): the cleared-bests check. "
+        "BONANZA's GAME (SPEC.md 142.14.3, 142.14.14) on MartyPC's CGA and Hercules, driven by "
         "the AUTOPILOT (bz_apilot, a harness byte: a play takes its key bytes from bz_auto, "
         "recorded as a play's): V, R and D of FIRST's demo, D of MOON's to its cup and a free play "
         "with ANOTHER ball (M) each leaving BONANZA.DAT ABSENT (read off the floppy on the host); P "
@@ -6543,24 +6552,24 @@ SOAK = [
         "the expected BZS4 bytes, FIRST's best alone; a HOSTILE BONANZA.DAT set (short, bad magic, "
         "another identity, a best of 0, counts past BZD_NENT and of 0, +6 - +7 set, an entry past "
         "the courses, the older layouts, slots judged alone) each refused whole or in part "
-        "as 141.14.3.3 / 141.14.17 item 6 / 141.22.5 say and the file rewritten whole at the next "
+        "as 142.14.3.3 / 142.14.17 item 6 / 142.22.5 say and the file rewritten whole at the next "
         "best; a disk WITHOUT SYSTEM\\APPDATA toasting `Best times not saved` once. `--check` "
         "(host): the model's play of FIRST, the hostile and physdat sets decided, every red arm "
-        "assembled. Red arms `--red datlen|replaybest|noappdata|physdat|explorepad|pastbest`. secs MEASURED in 5b's re-take on the shipped D build (321.2 s, SPEC.md 141.15.13). secs MEASURED in 6b's final pass (917.2 s in the soak's lane; SPEC.md 141.17.14).",
+        "assembled. Red arms `--red datlen|replaybest|noappdata|physdat|explorepad|pastbest`. secs MEASURED in 5b's re-take on the shipped D build (321.2 s, SPEC.md 142.15.13). secs MEASURED in 6b's final pass (917.2 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=1800 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzademo", "soak", py("tests/bonanza_demo.py"), 544.0,
-        "SPEC.md 141.14.7.8 (the owner, 2026-11-29: a user's log of another build is PLAYED, not refused): "
+        "SPEC.md 142.14.7.8 (the owner, 2026-11-29: a user's log of another build is PLAYED, not refused): "
         "the hostile set's identity and physics files (H08, H09, H17 - H19) are now the NOTICED set - each "
         "LOADED through L with the toast `Demo from another build`, bz_rlog the file's bytes, no part "
         "fetched, the claims as before; wave4's R of another build's log PLAYS to the model's end "
         "([bz_err] 0); the double-click's third refusal is H04 (a bad magic) and H08 is LOADED there "
         "too; `--check` decides each by bbcourse.check_user_log (the build's strict check_log still "
         "refuses H08). Not re-measured: secs stand until the final pass. "
-        "PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): every log MADE FROM THE MODEL on TQUIK (SPEC.md 141.54) - save / load / double-click on TQUIK's autopilot play (3 s, where MILL's five runs a card were), wave4 a TQUIK log with another build's identity, the hostile set built from TQUIK's logs; ship V and D of the SHIPPED demos alone (ROLL's, HOP's: [bz_vk] poked to each), the PLAYGROUND-must-boost check deleted (its subject was a prototype demo). One boot a card, as before. Red arms unchanged in aim. secs ESTIMATED (not measured: 2,597 s at 42432ee993 less five MILL runs and six demos a card). "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
-        "WAVE 6B (SPEC.md 141.17.7, 141.17.10): V's six demos D'd to the model's end on both cards (the route demos regenerated with 53h, MOON's, PEAK's and the PLAYGROUND's re-authored); the hostile set gains H19, +7 = 25h (wave 6's BZ_PHYSV: a log saved from the owner's round-1 disk), refused at check 5 with `Demo from other physics`. No new red arm. WAVE 6 (SPEC.md 141.16.8, 141.16.14): V's six demos each D'd to the model's end on both cards, bz_nboost among the end state (BZD6, the PLAYGROUND's, boosts); the hostile set's physics cases H09 (+7 = BZ_PHYSV ^ 5Ah), H17 (+7 = A0h, 5b's) and H18 (+7 = 00h), each THIS build's log with only +7 changed, refused at check 5 with bz_t_phys. "
-        "BONANZA's recorded demos on the disk (SPEC.md 141.14.7, 141.14.14) on MartyPC's CGA and "
+        "PHASE 3 (docs/plans/BOUNCE-BONANZA-SOAK.md): every log MADE FROM THE MODEL on TQUIK (SPEC.md 142.54) - save / load / double-click on TQUIK's autopilot play (3 s, where MILL's five runs a card were), wave4 a TQUIK log with another build's identity, the hostile set built from TQUIK's logs; ship V and D of the SHIPPED demos alone (ROLL's, HOP's: [bz_vk] poked to each), the PLAYGROUND-must-boost check deleted (its subject was a prototype demo). One boot a card, as before. Red arms unchanged in aim. secs ESTIMATED (not measured: 2,597 s at 42432ee993 less five MILL runs and six demos a card). "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
+        "WAVE 6B (SPEC.md 142.17.7, 142.17.10): V's six demos D'd to the model's end on both cards (the route demos regenerated with 53h, MOON's, PEAK's and the PLAYGROUND's re-authored); the hostile set gains H19, +7 = 25h (wave 6's BZ_PHYSV: a log saved from the owner's round-1 disk), refused at check 5 with `Demo from other physics`. No new red arm. WAVE 6 (SPEC.md 142.16.8, 142.16.14): V's six demos each D'd to the model's end on both cards, bz_nboost among the end state (BZD6, the PLAYGROUND's, boosts); the hostile set's physics cases H09 (+7 = BZ_PHYSV ^ 5Ah), H17 (+7 = A0h, 5b's) and H18 (+7 = 00h), each THIS build's log with only +7 changed, refused at check 5 with bz_t_phys. "
+        "BONANZA's recorded demos on the disk (SPEC.md 142.14.7, 142.14.14) on MartyPC's CGA and "
         "Hercules: a free play of MILL by the autopilot, W through the Save dialog into SYSTEM, the "
         "file read back on the host equal to bz_rlog and the model's log, then a play of MILL "
         "fetching from HOME; L of it back (bz_rlog, the log line its name), R to the model's end, "
@@ -6573,20 +6582,20 @@ SOAK = [
         "(tools/heapmap.py), the first three never reaching bz_lfile's read; and the double-click's "
         "own three (4,097 bytes, 15 bytes, a bad identity). `--check` (host): each file's refusal "
         "decided by bbcourse.check_log, every red arm assembled. Red arms `--red nosum|readfirst|"
-        "stageleak|inplace|nohome|argsize`. WAVE 5B (SPEC.md 141.15.7, 141.15.13): V's five demos carry "
+        "stageleak|inplace|nohome|argsize`. WAVE 5B (SPEC.md 142.15.7, 142.15.13): V's five demos carry "
         "wave 5b's identities (each its course's, none a wave 4 one); the hostile set's another-build's-"
         "identity file (H08) is MOON's shipped demo as a wave 4 build wrote it (identity EB84h), refused by "
         "L's identity check (`Damaged demo file`); and the same log put in the log and R pressed is refused "
         "by the launch's (bz_err 3, no step) with the face's `Another course's log`. secs MEASURED in "
-        "5b's re-take on the shipped D build (283.9 s, the wave4 leg in; SPEC.md 141.15.13). secs MEASURED in 6b's final pass (687.8 s in the soak's lane; SPEC.md 141.17.14).",
+        "5b's re-take on the shipped D build (283.9 s, the wave4 leg in; SPEC.md 142.15.13). secs MEASURED in 6b's final pass (687.8 s in the soak's lane; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=1200 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("bonanzawheel", "soak", py("tests/bonanza_wheel.py"), 622.0,
-        "PHASE 3 OF BOUNCE-BONANZA-SOAK.md (docs/plans/): every leg on TMIL (SPEC.md 141.54: MILL's top cell for cell), found by name - BENCH STOPPED at frame 420 (CGA) / 370 (Hercules) rather than 1,200 (bench_end: its results kept; the kick of post (17, 16) at 331 / 282 on the model, the late frames from 120); LOW, CORNER, STALE on TMIL; SIDE over the TEST courses, TMIL first; the CLOCK on TMIL's start clock (6, 13), digits within 6 tiles of the start; GATE's knock and pass FOUND on TMIL's windmill (9, 9) by bonanzaphys's recipe (gate_scen, proved by --check). One boot a card as before; frames a card about 2,700 -> about 1,900. secs: an ESTIMATE (the 42432ee993 soak's 1,782 s x ~0.7), not measured. "
-        "WAVE 4 OF THE SPACE PLAN (SPEC.md 141.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; the STALE and SIDE scenes hold the window with bonanza_ring.cam_hold where they poked TRICKLE, which is deleted. "
-        "8R.13 (SPEC.md 141.13.14 item 9): (6) the CORNER leg made lighter - since wave 6 TRICKLE follows an airborne ball's GROUND line, so the old scene panned every frame and its step took two rows (bz_tw 59 - 68k, never admitted); it now runs under the SCRIPTED camera (bz_camscr, bz_scnt poked a frame: steering, D, then DL), the ball resting, MILL's post 6 (no rotor or clock shown), only its first row shown; bz_tw 44 - 54k REPORTED with its parts, CORNER_TRIES 10; alias and corner red at the cells check. (9) the SIDE scene pans by the same script, its plan the lanes' geometry on every course (TRIAL's finish clock, PLAYGROUND's when TRIAL's moves); nocol red at (9). "
-        "WAVE 6B (SPEC.md 141.17.10): unchanged in logic; re-run because MILL's benchmark pans differently under LATTICE (the wheel's frames move with the camera); its arms (costtab, lnext, pskip and the rest) re-run once in the final pass. WAVE 6 (SPEC.md 141.16.14): unchanged in logic; re-run on the new parts and physics (MILL's benchmark rolls under the fractional drag). THE FINAL PASS: the STALE scene (9) cuts on its airborne point, then holds the ball RESTING in the band and puts the row's point at rest above it (bonanza_ring.rest_in_window): held airborne, the camera followed the GROUND line under it and TRICKLE panned 36 rows before the row; (9) now judges the rotor on both cards. (6) still fails on the CGA, as since 3b. secs: 76 s re-run, x 1.25. "
-        "BONANZA's WHEEL (SPEC.md 141.12.5, 141.12.13.2, 141.12.15) on MartyPC's CGA and "
+        "PHASE 3 OF BOUNCE-BONANZA-SOAK.md (docs/plans/): every leg on TMIL (SPEC.md 142.54: MILL's top cell for cell), found by name - BENCH STOPPED at frame 420 (CGA) / 370 (Hercules) rather than 1,200 (bench_end: its results kept; the kick of post (17, 16) at 331 / 282 on the model, the late frames from 120); LOW, CORNER, STALE on TMIL; SIDE over the TEST courses, TMIL first; the CLOCK on TMIL's start clock (6, 13), digits within 6 tiles of the start; GATE's knock and pass FOUND on TMIL's windmill (9, 9) by bonanzaphys's recipe (gate_scen, proved by --check). One boot a card as before; frames a card about 2,700 -> about 1,900. secs: an ESTIMATE (the 42432ee993 soak's 1,782 s x ~0.7), not measured. "
+        "WAVE 4 OF THE SPACE PLAN (SPEC.md 142.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes; the STALE and SIDE scenes hold the window with bonanza_ring.cam_hold where they poked TRICKLE, which is deleted. "
+        "8R.13 (SPEC.md 142.13.14 item 9): (6) the CORNER leg made lighter - since wave 6 TRICKLE follows an airborne ball's GROUND line, so the old scene panned every frame and its step took two rows (bz_tw 59 - 68k, never admitted); it now runs under the SCRIPTED camera (bz_camscr, bz_scnt poked a frame: steering, D, then DL), the ball resting, MILL's post 6 (no rotor or clock shown), only its first row shown; bz_tw 44 - 54k REPORTED with its parts, CORNER_TRIES 10; alias and corner red at the cells check. (9) the SIDE scene pans by the same script, its plan the lanes' geometry on every course (TRIAL's finish clock, PLAYGROUND's when TRIAL's moves); nocol red at (9). "
+        "WAVE 6B (SPEC.md 142.17.10): unchanged in logic; re-run because MILL's benchmark pans differently under LATTICE (the wheel's frames move with the camera); its arms (costtab, lnext, pskip and the rest) re-run once in the final pass. WAVE 6 (SPEC.md 142.16.14): unchanged in logic; re-run on the new parts and physics (MILL's benchmark rolls under the fractional drag). THE FINAL PASS: the STALE scene (9) cuts on its airborne point, then holds the ball RESTING in the band and puts the row's point at rest above it (bonanza_ring.rest_in_window): held airborne, the camera followed the GROUND line under it and TRICKLE panned 36 rows before the row; (9) now judges the rotor on both cards. (6) still fails on the CGA, as since 3b. secs: 76 s re-run, x 1.25. "
+        "BONANZA's WHEEL (SPEC.md 142.12.5, 142.12.13.2, 142.12.15) on MartyPC's CGA and "
         "Hercules: MILL's benchmark (bz_crs poked) under stops on bz_ldrw's two writers "
         "(found by their bytes), bz_wcommit (its return address: AHEAD, BEHIND or the LEAD) "
         "and bz_presented, logged marks in bz_wcore (its CLI, the pass's call and "
@@ -6601,11 +6610,11 @@ SOAK = [
         "card's changed bytes read; (7) each shown rotor's poses at 90% of its rate and never "
         "more; (8) the trim at 100; (9) a lane brought in by a strip shows its TRUE pose on "
         "the card; (10) on replays of bonanzaphys's knock and pass logs the rotor shown "
-        "closed at every knock and open at every capture (141.12.15 item 1's one-phase "
+        "closed at every knock and open at every capture (142.12.15 item 1's one-phase "
         "allowance); (11) a LEAD only for the marked lane, one a frame, never heavy; (12) "
         "every KICK shows its post LIT on the kick's frame or the next and for 8 frames on "
         "the glass (the owner's preview). (3) and (5) ASSERTED on the CGA, REPORTED on the "
-        "Hercules (141.12.15 item 5). WAVE 3B (SPEC.md 141.13.7, 141.13.12): the probes at the "
+        "Hercules (142.12.15 item 5). WAVE 3B (SPEC.md 142.13.7, 142.13.12): the probes at the "
         "PASS (bz_wcore is PUSHF CLI CALL bz_wpass CALL bz_clk_sample POPF RET; (3) the pass's "
         "span); (5) each commit's OWN cost', a whole lane's (bz_lcf) within 15% and a clipped "
         "one's span at most 1.15 x its price, a commit priced at nothing failing, the pass's "
@@ -6618,13 +6627,13 @@ SOAK = [
         "`--red repeat|ahead|nobeam|kmod|halfcal|alias|corner|lanestale|gatelate|litsteps|costtab|"
         "lnext|pskip` (by hand; `--check` assembles them all), each required to fail at its own "
         "check (`halfcal` the CGA's: the Hercules' commits all leave more slack than it takes). (6) "
-        "FAILS on the CGA in wave 3b's final pass (SPEC.md 141.13.16: the corner lane can only be "
+        "FAILS on the CGA in wave 3b's final pass (SPEC.md 142.13.16: the corner lane can only be "
         "committed AHEAD, by 67.3k clk, and the step frame's test lands at about 65k). secs MEASURED "
-        "in wave 3b's final pass (64 s, SPEC.md 141.13.16). The sound is OFF (S poked): with it on the rotors "
-        "show ~2 poses in 36 fewer, SPEC.md 141.20.7. WAVE 5B (SPEC.md 141.15.13): unchanged in logic - its "
+        "in wave 3b's final pass (64 s, SPEC.md 142.13.16). The sound is OFF (S poked): with it on the rotors "
+        "show ~2 poses in 36 fewer, SPEC.md 142.20.7. WAVE 5B (SPEC.md 142.15.13): unchanged in logic - its "
         "models read the tool's RAM form (the props, the lanes' pose maps and the cells at that form's "
         "offsets, which moved), the form the guest holds after bz_cexp; re-run on the BZC2 parts, a red tree "
-        "packed in the shipped parts' format. secs MEASURED in 5b's re-take on the shipped D build (69.0 s, (6) failing on the CGA as before; SPEC.md 141.15.13). secs MEASURED in 6b's final pass (118.6 - 161.6 s over three runs; SPEC.md 141.17.14).",
+        "packed in the shipped parts' format. secs MEASURED in 5b's re-take on the shipped D build (69.0 s, (6) failing on the CGA as before; SPEC.md 142.15.13). secs MEASURED in 6b's final pass (118.6 - 161.6 s over three runs; SPEC.md 142.17.14).",
         needs=("marty", "nasm"), timeout=900 + BZDEV_TREE_CPU,
         wants=("build/bonanza360.img", "build/os8088-360.img")),
     Row("arclock", "soak", py("tests/arclock.py", "build/arcade/invcode.bin",
@@ -6782,6 +6791,20 @@ SOAK = [
     Row("arcfacecga", "soak", py("tests/arcface.py", "--machine", "os8088_5150_cga_gla"), 14.0,
         "ARCADE's frontend (ARCADE-SPEC 11) on MartyPC's CGA 5150 (the compact layout): opening is a look - every game's state read out of the package, Pac-Man and Q*bert NEEDS VGA; Down, End, Home, a letter and a click move the selection, ADD ROMS opens the chooser; a move redraws with no pixel changed twice (m.flicker); the incremental face is pixel for pixel a whole repaint; Space Invaders played and left gets its picture, INVADERS.PIC written. Red (120 rows) when a move did not redraw the row it left",
         needs=("marty",), wants=("build/arcade720.img", "build/arcade.o88", "build/os8088-360.img")),
+    Row("arcademcga", "soak", py("tests/arcademcga.py"), 240.0,
+        "ARCADE plays on an MCGA (SPEC.md 39.35.5, ARCADE-SPEC 4.7, 7.7.1, "
+        "10.4.1) on QEMU's VGA under a VIDEO=mcga kernel (private tree; "
+        "OSAPI_FSX_CAPS answers 0x004F there): Pac-Man and Q*bert each in "
+        "FSXM_VGA13 ([fsx_cur] = 6) - the maze's blue, Pac-Man's yellow and "
+        "the pause box on a 640x400 dump, the pyramid's four colours, each "
+        "inside its columns - and Space Invaders in a same-mode bracket on "
+        "mode 11h ([fsx_cur] = FFh, 640x480, the desktop under it cleared), "
+        "every game left with Esc to the launcher and the desktop back. "
+        "The disk is `make arcadedisk`'s: the user's ROMs, fetched, never "
+        "committed. Red with ar_play's mask back to VGA12 alone: no bracket "
+        "for Pac-Man and Q*bert",
+        needs=("qemu", "nasm"), serial=True, timeout=600,
+        wants=("build/arcade720.img", "build/arcade.o88")),
     Row("arcopt", "soak", py("tests/arcopt.py"), 22.0,
         "ARCADE's settings, scores, pause and help (ARCADE-SPEC 12) on MartyPC's "
         "VGA XT: SETTINGS turns Space Invaders' BASES to 5, kept in ARCADE.DAT and "
@@ -7359,6 +7382,32 @@ SOAK = [
         "to `make test`, so it cannot share the tree",
         needs=("qemu", "nasm"), serial=True, timeout=300,
         wants=("build/excitebike360.img", "build/os8088-360.img")),
+    Row("excitebikemcga", "soak", py("tests/excitebike_mcga.py"), 150.0,
+        "EXCITEBIKE on an MCGA (SPEC.md 39.35.4): a private VIDEO=mcga kernel makes "
+        "OSAPI_FSX_CAPS answer VID_MCGA (QEMU's VGA runs mode 4 and B800 byte for byte as "
+        "the MCGA's CGA mode does), and the game that refused a Model 25/30 PLAYS - the CGA "
+        "scroll engine over a 16KB RAM ring with a software present and no 6845 start "
+        "address. Asserts the front end plays (xb_fskind = VID_MCGA), the bracket sets BIOS "
+        "mode 4 with the MCGA arm, the card's two banks are the ring's window at the shown "
+        "column byte for byte after a jump and a scroll, the picture is the reference "
+        "renderer's (tools/exbsim.py) pixel for pixel with two sprites on it - scrolled, and "
+        "then with only the sprites moved (the boxes-only present, old footprints erased) - "
+        "that CRTC R12/R13 were never written, and that Esc restores the 640x480 desktop. "
+        "A real Model 25/30 (vm/ps2-m30) is NOT run; see 39.35.4 for what is unverified",
+        needs=("qemu", "nasm"), timeout=600,
+        wants=("build/excitebike360.img",)),
+    Row("1942mcga", "soak", py("tests/n1942_mcga.py"), 110.0,
+        "1942 on an MCGA (SPEC.md 101.1.1): a private VIDEO=mcga kernel makes OSAPI_FSX_CAPS "
+        "answer VID_MCGA on QEMU's VGA. The CGA arm scrolled by moving the 6845 start "
+        "address, which an MCGA does not have (alternating-row tearing on a Model 30); now "
+        "the engine writes a 16KB RAM ring and n_present presents it to B800. Asserts the "
+        "bracket takes the MCGA arm in BIOS mode 4 with a ring claim, and - in frames that "
+        "scrolled and frames that did not - the card's two banks are the ring's window at "
+        "n_cgastart byte for byte and are tests/n1942.py's reference renderer's picture, that "
+        "CRTC R12/R13 were never written, and that Esc restores mode 11h and frees the ring. "
+        "A real Model 30 (vm/ps2-m30) is NOT run by it",
+        needs=("qemu", "nasm"), timeout=400,
+        wants=("build/1942-360.img", "build/1942.SFX")),
     Row("excitebikeperf", "soak", py("tests/excitebike_perf.py", "--scroll", "--governor"), 80.0,
         "EXCITEBIKE wave 2 frame rate on MartyPC's 4.77 MHz XT (SPEC.md 102.6, "
         "PERFORMANCE.md Set 148): a scripted 3.4 px/step scroll under one bike, "
@@ -8154,6 +8203,20 @@ SOAK = [
         "closed list - MartyPC is an 8088 and has no 8042 to test",
         needs=("qemu", "nasm"), serial=True, timeout=420,
         wants=("build/os8088.img", "build/apps.img")),
+    Row("ps2m30", "soak", py("tests/ps2m30.py"), 65.0,
+        "THE 8086 PS/2'S MOUSE, THROUGH ITS ROM (SPEC.md 9.9.10; FIELD-NOTES "
+        "73). The Model 25 and 30 (8086) have NO 8042 - keyboard and mouse "
+        "share IRQ1 through the gate array and the ROM hands a packet to the "
+        "int 15h C207h handler - so the tier gate kept every PS/2 mouse off "
+        "the owner's Model 30. On 86Box's ibmps2_m30 with IBM's ROM: a PS/2 "
+        "mouse gives mou_p2bio 1 with the 8042 road untouched (mou_p2 and "
+        "mou_p2st 0), moves the pointer by EXACTLY (24,10) and (-8,-20), and "
+        "its button reaches mouse_btn both ways; with nothing plugged in the "
+        "equipment word stops it at 80h. VERIFIED TO FAIL with the tier gate "
+        "back on .none (mou_p2bio 0, no motion) and with mou_p2_cb's X and Y "
+        "slots swapped ((246,232) for (24,10) - a direction-only check "
+        "PASSED that). 43-53s measured, two boots.",
+        needs=("86box",), serial=True),
     Row("wheelps2", "soak", py("tests/wheelps2.py"), 10.0,
         "Does SPEC.md 9.9.8's knock put a PS/2 wheel mouse in four-byte mode, "
         "and does its Z byte reach the wheel's level (10.4)? ps2mouse.py's "
@@ -8211,6 +8274,16 @@ SOAK = [
         "drives the wide face - the compact rows are pinned (tests/cpface.py)",
         needs=("qemu", "nasm"), timeout=180,
         wants=("build/os8088.img", "build/apps.img")),
+    Row("cpwmcga", "soak", py("tests/cpwmcga.py"), 60.0,
+        "The wide Control Panel on an MCGA (SPEC.md 39.35.3, 135.2): a "
+        "VIDEO=mcga kernel in a private tree on QEMU's mode 11h; vid_kind 5 "
+        "and 1bpp, the panel opens 618x408 WIDE, every page of the list "
+        "selects, the Display page's selected adapter is the MCGA (white "
+        "words on a black bar) and a group title and the status line carry "
+        "both colours - black words on a grey paper were black on black "
+        "until cpw_run's 1bpp paper rule. QEMU by name: the renderer on a "
+        "VGA's mode 11h is the MCGA's framebuffer (39.35 Testing)",
+        needs=("qemu", "nasm"), timeout=900),
     Row("vesacp", "soak", py("tests/vesacp.py"), 60.0,
         "Choosing a VESA mode on the Display page (SPEC.md 120.6): on the "
         "1024x768x16 desktop, the Control Panel's Display page lists the "
@@ -8220,6 +8293,75 @@ SOAK = [
         "longer label's tail erased); Set Primary sends VXV_PICK and "
         "switches - 640x480x8, vx_class 0x84, a 640x480 screendump. QEMU "
         "by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesa.img")),
+    Row("vesafc", "soak", py("tests/vesafc.py"), 60.0,
+        "Force Color on a VESA 8bpp desktop (SPEC.md 120.15): the box is no "
+        "longer greyed on a packed display - a click on it takes (CFG_VGCB "
+        "set in drv_cfg) - and its live DAC load (the EGA table over DAC "
+        "0..63, which is the 8bpp desktop's own sixteen) is put right by "
+        "VXV_DAC16: the screendump after the tick has the same colours as "
+        "before it and white is still white (entry 15 would be 2Ah,2Ah,3Fh). "
+        "800x600x8 on build/vesa8.img. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesa8.img")),
+    Row("mcgaink", "soak", py("tests/mcgaink.py"), 90.0,
+        "The desktop ink on an MCGA (SPEC.md 39.35.2): a private VIDEO=mcga "
+        "tree on QEMU's VGA (mode 11h, [vid_kind] = VID_MCGA); the compact "
+        "Display page offers the ink button there (cp_vid_inkok accepts "
+        "VID_MCGA), a press steps [vid_cgaink] and the glass follows - "
+        "vid_ink_apply's attribute-palette arm on a VGA. Says plainly what it "
+        "does NOT prove: a real MCGA's 3D9h/DAC path (vm/ps2-m30's)",
+        needs=("qemu", "nasm"), serial=True, timeout=600),
+    Row("vesatick", "soak", py("tests/vesatick.py"), 70.0,
+        "VESA.DRV attaches at the Drivers-page tick, no restart (SPEC.md "
+        "120.14): on the ordinary system disk (VESA.DRV present, not wanted) "
+        "ticking the VESA row loads AND attaches it - VID_A_VESA lit, vx_ep "
+        "armed, the display still the VGA; unticking darkens both; ticking "
+        "again reuses the same block (no leak); the Display page then lists "
+        "the Vesa row and Set Primary lands on 1024x768x16. `--break` neuters "
+        "cp_vx_attach in the guest and the row goes red at the first tick. "
+        "kern_mega keeps its restart (120.14.4), so no mega- port. QEMU by "
+        "name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img")),
+    Row("vesaext", "soak", py("tests/vesaext.py"), 60.0,
+        "The extended desktop on a VESA primary (SPEC.md 120.12): on the "
+        "1024x768x16 desktop with a Hercules bit poked into [vid_avail] "
+        "(QEMU has no Hercules: its writes land nowhere, and the PACKED half "
+        "is what is asserted), the Display page's Right EXTENDS - "
+        "[vid_ndisp] 2, display 1 a Hercules at (1024, MBAR_H), [vid_w] "
+        "1744 (D2: it set [vid_dmode] and stayed single) - and the arrow "
+        "parked beside the seam is the driver's, crosses onto display 1 "
+        "leaving the packed glass the arrow-free picture to the pixel (the "
+        "driver's VX_CURGET restores the cell it banked, not cur_drawn's) "
+        "and comes back the same picture. Red: the refusal back in "
+        "ext_extend_b; vxp_curget re-deriving its cell. QEMU by name, "
+        "vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesa.img")),
+    Row("vesaext2", "soak", py("tests/vesaext2.py"), 35.0,
+        "VESA as the OTHER display of a Hercules primary (SPEC.md 120.22): "
+        "on vesaext's fixture (a Hercules bit poked into [vid_avail]; QEMU "
+        "has no Hercules, so the PACKED display - display 1 - is what the "
+        "glass shows) the Display page extends Right and then Set Primary "
+        "makes the Hercules the primary - [vid_kind] the Hercules, display 1 "
+        "VID_VESA at (720, MBAR_H), [vid_w] 1744 (vid_disp_other's arm); the "
+        "arrow walked onto display 1 is drawn only inside its cell at the "
+        "LOCAL position at three places (vx_curcell's origin), the seam is "
+        "crossed both ways leaving the packed glass the arrow-free picture "
+        "to the pixel, the Hercules' live row table under the mouse ISR's "
+        "stack is unchanged after the walk; Below puts display 1 at (0, 348) "
+        "with the arrow local again; Set Primary swaps to the VESA primary "
+        "and back; Single. And (SPEC.md 12.4, qa-ext D1) a Disk window "
+        "dragged onto display 1 and right-pressed: the context menu's rect "
+        "wholly on display 1 under the pointer, drawn on its glass, the "
+        "fourth item's highlight drawn there, nothing left outside the "
+        "window after the release. Red: the origin subtraction out of "
+        "vx_curcell; vid_disp_other's VESA arm out; menu_popup's EXT_MENU "
+        "clamp out (the menu at (560,140)-(719,253), the PRIMARY's edge); "
+        "menu_item_xor's EXT_MENU out (0 px of the highlight on display 1). "
+        "QEMU by name, vesa's reason",
         needs=("qemu", "nasm"), serial=True, timeout=300,
         wants=("build/os8088.img", "build/apps.img", "build/vesa.img")),
     Row("vesashut", "soak", py("tests/vesashut.py"), 40.0,
@@ -8233,6 +8375,25 @@ SOAK = [
         "reason",
         needs=("qemu", "nasm"),
         wants=("build/os8088.img", "build/apps.img", "build/vesa.img")),
+    Row("videodepth", "soak", py("tests/videodepth.py"), 80.0,
+        "The Video player at real colour depth on a VESA desktop (SPEC.md "
+        "120.23): a 256-colour Mode X clip opens on build/vesavid.img "
+        "(1024x768x16, an AUTOSTRT link to V.V88 on B:) and its Preview "
+        "is the palette INDEXES put up through the player's RGB565 table "
+        "with OSAPI_GFX_BLITD: [vp_pdeep] 1, the table the palette's "
+        "quantisation entry for entry, the picture on the glass a canvas of "
+        "the clip pixel for pixel in 256 colours, the Disk window opened over "
+        "it and dragged about neither painted over nor leaving the picture "
+        "wrong, the whole picture back when it goes, and F/Space/Esc round "
+        "the full-screen play. Leg `8` (800x600x8): [vp_pdeep] 0, the one-bit "
+        "dither as before. Leg `vga`: the same on the plain VGA. Leg `v4`: a "
+        "VGA4 clip's Play from the VESA desktop is the full screen, not the "
+        "in-window decode that wrote planes across the glass (vp_canwin's "
+        "VID_VESA refusal). Red: vp_canwin without it, vp_deepq answering "
+        "no, the table's words byte-swapped. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=400,
+        wants=("build/os8088.img", "build/vesavid.img", "build/vesavid8.img",
+               "build/vgavid.img", "build/video.o88")),
     Row("vesablitd", "soak", py("tests/vesablitd.py"), 90.0,
         "A package at the display's depth (SPEC.md 120.7, 106.27): "
         "build/vesablitd.img is vesa.img plus an AUTOSTRT link to CITY.PCX "
@@ -8246,6 +8407,133 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=400,
         wants=("build/os8088.img", "build/apps.img", "build/vesablitd.img",
                "build/vxpics.img", "build/pixel.o88")),
+    Row("walldepth", "soak", py("tests/walldepth.py"), 110.0,
+        "The wallpaper at real depth (SPEC.md 120.25): a .WAL whose flags "
+        "bit 0 carries its own sixteen RGB565 colours (a Bricks recoloured "
+        "by tools/os88wall.py --palette) is the active wallpaper of three "
+        "boots - build/walldepth.img (VESA 1024x768x16: every ground pixel "
+        "is the tile in THAT palette, none an EGA colour; a Disk window "
+        "opened, dragged twice and closed leaves the tile beside it and the "
+        "ground IDENTICAL to before - which is what found the driver's "
+        "16bpp XOR destroying any word that is not one of the sixteen), "
+        "build/walldepth0.img (the same Bricks with no palette: the EGA "
+        "sixteen, untouched) and build/walldepthv.img (the palette file on "
+        "a VGA: the planar renderer never reads it). Red on "
+        "WALLDEPTH_RED=1 (the model one palette index off) and with the "
+        "driver's .xor16 fix reverted. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=500,
+        wants=("build/os8088.img", "build/apps.img", "build/walldepth.img",
+               "build/walldepth0.img", "build/walldepthv.img",
+               "build/walldepthv0.img", "build/walldepth8.img")),
+    Row("vesamodel", "soak", py("tests/vesamodel.py"), 3.0,
+        "SPEC.md 120.11: VESA.DRV's own code AS IT SHIPS under unicorn against "
+        "a MODEL of a VBE card no emulator here presents. The mode filter "
+        "vx_offer is run against a mode information block built field by "
+        "field: window A must be exists + READABLE + writable (a split-window "
+        "card's write-only window A is refused, 120.11.1), a good block is "
+        "offered and each other field broken alone is refused. Then VX_BLITD "
+        "(120.11.3: 8/16bpp copied, a 15bpp mode's 565 converted to 5:5:5, "
+        "clipped on every side, a window edge mid-row) and VX_BLITP "
+        "(120.11.2) through vx_prim against a banked framebuffer model (4F05h "
+        "through the int 10h hook, 64KB and 32KB granularity, 8 and 16bpp, a "
+        "stride that puts a window edge mid-row): random plane-major blocks "
+        "at aligned and unaligned x, rows above and below the display, "
+        "pixel-exact and nothing outside the block moved. And the WALLPAPER'S "
+        "shape (120.3.4, fix-mega F2): 800x600x16, one-row VX_BLITDs down "
+        "every row in the ground's piece order, the window never reset, on a "
+        "BIOS whose 4F05h hands BP back changed as Bochs's does (916Dh) - "
+        "every byte asserted. Broken on "
+        "purpose: the readable bit taken out of vx_offer's mask offers the "
+        "05h block, the 15bpp conversion skipped, two planes swapped in vxp_blitp's composition or its left "
+        "mask ignored, vx_int10's stack-hop path without `push bp` (rows "
+        "41/92/123/138 draw the window: measured), and the row FAILS. And the Display page's WALK (SPEC.md "
+        "120.6, qa-ext D4): a model VBE 1.2 BIOS answering 4F00h/4F01h with "
+        "86Box's CL-GD5428 list (the 16bpp twin BEFORE the 15bpp one), "
+        "attached, detached and attached again: all eight offered, Auto "
+        "1024x768x16, VXV_NEXT from Auto names each class once in the card's "
+        "order and comes back to Auto, and every class selects its record. "
+        "Red: vx_next without the shadowed-twin skip loops 640x480x16 <-> "
+        "800x600x16 for ever",
+        needs=("unicorn", "nasm")),
+    Row("vesablitp", "soak", py("tests/vesablitp.py"), 150.0,
+        "A package's PLANE blit on the packed display (SPEC.md 120.11.2, "
+        "110.14.4), held to MODE 12h's picture: Desk Clock (an AUTOSTRT link "
+        "to STIKAPPS\\DESKCLOK.O88) booted on a plain VGA "
+        "(build/vgablitp.img), at 1024x768x16 (vesablitp.img) and x8 "
+        "(vesablitp8.img). Classes every 2x2 block of the clock's window as "
+        "the desktop's own dither or face, and asserts the packed legs' "
+        "ground mask is the VGA leg's block for block and their face colours "
+        "a subset of its (the reference must show ground in the corners at "
+        "all - the four-plane face). Round 1 asserted 2,000 EGA-magenta "
+        "pixels, which was the defect (fix-bpwalk D8: OSAPI_GFX_SAVE answers "
+        "pixels on a packed display, the clock decoded planes). Broken on "
+        "purpose (measured): the call to dk_gpack out - 821 blocks differ at "
+        "16bpp and 8bpp, EGA magenta at 16. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=600,
+        wants=("build/os8088.img", "build/apps.img", "build/vesablitp.img",
+               "build/vesablitp8.img", "build/vgablitp.img")),
+    Row("vesafaces", "soak", py("tests/vesafaces.py"), 140.0,
+        "Four packages' COLOUR faces on the packed display (SPEC.md "
+        "120.27.1): build/vesafaces-<pkg>.img for isoTron, MIDIRack, WireChat "
+        "and RealDMG (with GBDEMO.GB, loaded through Machine > Load Game), "
+        "each probing OSAPI_GFX_BLITP, which a packed display refused until "
+        "VX_BLITP. Asserts reference-pixel counts: 5,000+ EGA magenta/blue in "
+        "isoTron's window, 300+ dark-grey icon pixels on MIDIRack's "
+        "transport buttons, 10+ grey pixels in WireChat's status LED, 500+ "
+        "grey pixels in RealDMG's frame. Broken on purpose: gfx_blitp's "
+        "`jb .no` made `jne .no` reads 0, 113, 0 and 0 and the row FAILS "
+        "(measured). QEMU by name, vesa's reason - and `qemuvt`, the "
+        "patched build: stock QEMU 8.2/9.2 send RealDMG's recompiled jumps "
+        "64KB low (tools/qemu9/jmp16-wrap.patch)",
+        needs=("qemu", "qemuvt", "nasm"), serial=True, timeout=600,
+        wants=("build/os8088.img", "build/apps.img",
+               "build/vesafaces-isotron.img", "build/vesafaces-midirack.img",
+               "build/vesafaces-wirechat.img", "build/vesafaces-realdmg.img")),
+    Row("realdmgdepth", "soak", py("tests/realdmgdepth.py"), 120.0,
+        "RealDMG's four shades as the Game Boy's green ramp on a 16bpp "
+        "desktop (SPEC.md 120.27.2): build/vesafaces-realdmg.img, GBDEMO.GB "
+        "loaded through Machine > Load Game. Asserts the page and the demo's "
+        "three-block shade strip, by position, are exactly rw_dtab's four "
+        "RGB565 words as the card renders them, and the 160x144 frame holds "
+        "no EGA-grey pixel. Broken on purpose: rw_dtab's last two words "
+        "swapped fails the strip at shades 2 and 3 (measured); the depth "
+        "arm's `jne .c0` made unconditional draws the four planes' greys and "
+        "fails with no ramp pixel (the second not run). QEMU by name, vesa's "
+        "reason - and `qemuvt`, the patched build: on stock QEMU 8.2/9.2 a "
+        "recompiled block's rel16 jump that wraps below offset 0 (the cache "
+        "at 2040:0010 to its tail at FC28) runs 64KB LOW, and the guest hung "
+        "in the core with interrupts off (tools/qemu9/jmp16-wrap.patch)",
+        needs=("qemu", "qemuvt", "nasm"), serial=True, timeout=500,
+        wants=("build/os8088.img", "build/apps.img",
+               "build/vesafaces-realdmg.img")),
+    Row("vesaclip", "soak", py("tests/vesaclip.py"), 30.0,
+        "OSAPI_GFX_BLITD under a covering window (SPEC.md 120.7, 120.11.3): "
+        "build/vesaclip.img is vesa.img plus tests/vesaclip/vesaclip.asm, a "
+        "one-window package whose TIMER, with its own clip armed "
+        "(OSAPI_WM_CLIP_SET), puts a 128x64 RGB565 red block down with ONE "
+        "OSAPI_GFX_BLITD every 165 ms. Opens the A: Disk window across the "
+        "block, lets a dozen ticks fire, and asserts ZERO red pixels inside "
+        "that window, its body unchanged between two dumps, and the block's "
+        "visible part whole. Broken on purpose (measured): the call to "
+        "gfx_bdwalk stubbed out in gfx_blitd - 1,274 red pixels inside the "
+        "Disk window, which is also what the kernel did before 120.11.3. "
+        "QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesaclip.img")),
+    Row("blitpwalk", "soak", py("tests/blitpwalk.py"), 130.0,
+        "OSAPI_GFX_BLITP's region walk (SPEC.md 5.4.3.6, DI bit 14) under a "
+        "covering window, on a plain VGA and the VESA desktop at 16bpp and "
+        "8bpp (build/bpwalkv.img, bpwalk.img, bpwalk8.img: "
+        "tests/bpwalk/bpwalk.asm, whose timer arms its own clip and blits a "
+        "128x32 four-plane block of all sixteen colours in the Browser's "
+        "row-interleaved layout). Finds the block on the glass, then drags "
+        "the A: Disk window across it with corners off the byte grid and "
+        "checks every visible pixel against its cell's colour. Broken on "
+        "purpose (measured): gfx_bppiece's GFX_BPSTEP 14 -> 10 - all three "
+        "legs red at S0. QEMU by name: the VBE BIOS is -vga std's",
+        needs=("qemu", "nasm"), serial=True, timeout=600,
+        wants=("build/apps.img", "build/bpwalk.img", "build/bpwalk8.img",
+               "build/bpwalkv.img")),
     Row("vesablit4", "soak", py("tests/vesablit4.py"), 8.0,
         "A package's 4-bit blit on the packed display, pixel for pixel "
         "(SPEC.md 120.3): build/vesablit4.img is vesa.img plus an AUTOSTRT "
@@ -8272,6 +8560,31 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=400,
         wants=("build/os8088.img", "build/apps.img", "build/vesafsx.img",
                "build/gorillas.o88")),
+    Row("vesatrk", "soak", py("tests/vesatrk.py"), 10.0,
+        "Tracker's full screen on the packed desktop (SPEC.md 45.6, 120.16): "
+        "build/vesatrk.img is vesa.img plus an AUTOSTRT link to TRACKER.O88 "
+        "on the apps disk; Alt+Enter takes its same-mode bracket, whose "
+        "surface is the whole 1024x768, and the 640x480 layout must be drawn "
+        "centred with every pixel outside the box black and the right-hand "
+        "row numbers at the box's edge (the first version drew the panel at "
+        "the top-left, a second gutter mid-screen and the band across the "
+        "whole width). QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=300,
+        wants=("build/os8088.img", "build/apps.img", "build/vesatrk.img")),
+    Row("vesafsx8", "soak", py("tests/vesafsx8.py"), 25.0,
+        "FSXM_VBE8, a bracket in a VBE mode (SPEC.md 120.16, 53.4): "
+        "build/vesafsx8.img is vesa.img plus an AUTOSTRT link to VESAFSX8.O88 "
+        "on build/vxfsx8.img. vid_avail's VID_A_VBE8 must be lit beside "
+        "VID_A_VESA (VXV_FSX's ask at attach); key g takes the "
+        "bracket, the screendump must be 640x480 and every sampled pixel the "
+        "colour the package's formula and DAC ramp name - the picture crosses "
+        "all five 64KB windows, moved with int 10h 4F05h and FSI_BSTEP, so a "
+        "window that is not switched repeats the wrong rows - and the key "
+        "brings the 1024x768x16 desktop and its checkerboard margin back. "
+        "QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=400,
+        wants=("build/os8088.img", "build/apps.img", "build/vesafsx8.img",
+               "build/vxfsx8.img")),
     Row("vesapref", "soak", py("tests/vesapref.py"), 10.0,
         "A package's OS88_PREFER on the packed display (SPEC.md 120.5, "
         "11.100.1): build/vesapref.img is vesa.img plus an AUTOSTRT link to "
@@ -8283,6 +8596,45 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=400,
         wants=("build/os8088.img", "build/apps.img", "build/vesapref.img",
                "build/solitair.o88")),
+    Row("vesagrow", "soak", py("tests/vesagrow.py"), 14.0,
+        "A package's opt-in to OS88_PREFER_GROW on the packed display (SPEC.md "
+        "120.18): build/vesagrow.img is vesa.img plus an AUTOSTRT link to "
+        "NOTEPAD.O88; its window record must be larger than its 440x260 VGA "
+        "row and inside the work area, and the un-opted Solitaire (vesapref) "
+        "must keep its VGA row. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=500,
+        wants=("build/os8088.img", "build/apps.img", "build/vesagrow.img",
+               "build/vesapref.img", "build/notepad.o88",
+               "build/solitair.o88")),
+    Row("win16vesa", "soak", py("tests/win16vesa.py"), 12.0,
+        "WIN16 reads the packed display (SPEC.md 120.19, D7): "
+        "build/vesapx.img (1024x768x16) and build/vesapx8.img (800x600x8) are "
+        "vesa.img plus an AUTOSTRT link to VESAPX.EXE (tests/win16/vesapx.c, "
+        "`make win16fixtures`) on a B: the row builds from WIN16, DOS.O88 and "
+        "the fixture. The fixture's lamp must be GREEN - GetPixel, the "
+        "screen-to-bitmap BitBlt and transparent text cut by a clip edge read "
+        "the screen right - and the GLASS must show SRCINVERT's complement "
+        "stripes and SRCAND's black-and-keep cells. Red against the unfixed "
+        "package: every one of them gave up silently on kind 4. QEMU by "
+        "name, vesa's reason",
+        needs=("qemu", "nasm", "win16fixtures"), serial=True, timeout=600,
+        wants=("build/os8088.img", "build/vesapx.img", "build/vesapx8.img",
+               "build/win16.o88", "build/win16/DOS.O88")),
+    Row("win16dib", "soak", py("tests/win16dib.py"), 9.0,
+        "WIN16's 256-colour and 24-bit DIBs at real depth (SPEC.md 120.26, "
+        "plan P5): build/vesadib.img (1024x768x16) and build/vesadib8.img "
+        "(800x600x8) are vesa.img plus an AUTOSTRT link to VESADIB.EXE "
+        "(tests/win16/vesadib.c, `make win16fixtures`), which draws an 8-bit "
+        "ramp, a 24-bit gradient and a source sub-rectangle with "
+        "SetDIBitsToDevice under a second window. At 16bpp the GLASS must show "
+        "over sixteen colours in the ramp's rectangle, every sampled pixel its "
+        "own RGB565 and nothing of it inside the covering window; at 8bpp the "
+        "rectangle holds no more than sixteen colours (the call draws nothing, as "
+        "before). Red when the arm is made to refuse (its depth test changed): "
+        "two colours, 3200 of 3200 pixels wrong. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm", "win16fixtures"), serial=True, timeout=600,
+        wants=("build/os8088.img", "build/vesadib.img", "build/vesadib8.img",
+               "build/win16.o88", "build/win16/DOS.O88")),
     Row("vesakbd", "soak", py("tests/vesakbd.py"), 7.0,
         "CP850 text on the packed display (SPEC.md 6.7, 120.3.2): on "
         "vesa.img's 1024x768x16 desktop the Control Panel's Keyboard page "
@@ -8325,6 +8677,21 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True,
         wants=("build/os8088.img", "build/apps.img", "build/vesablitd.img",
                "build/vxpics.img", "build/pixel.o88")),
+    Row("vesamenu2", "soak", py("tests/vesamenu2.py"), 60.0,
+        "a menu's save-under puts back exactly what was under it on the "
+        "packed desktop with TWO windows open (SPEC.md 5.8, 120.3.1 "
+        "selector 4): build/vesamenu2.img (1024x768x16) and "
+        "build/vesamenu2-8.img (800x600x8) open Notepad and Calc at boot; "
+        "every menu of the live bar and the dock's pop-up is dropped and "
+        "closed without a pick, and the screen must equal the screen before, "
+        "pixel for pixel outside the clock, with no sub-rect restore left "
+        "armed. VESA.DRV's VX_RESTORE honoured gfx_sub_st/rs and never "
+        "disarmed them, so the window cache's first sub-rect restore turned "
+        "every later menu's restore into stripes (QA's D3); one window never "
+        "arms one. QEMU by name, vesa's reason. Measured 28 s",
+        needs=("qemu", "nasm"), serial=True,
+        wants=("build/os8088.img", "build/apps.img", "build/vesamenu2.img",
+               "build/vesamenu2-8.img")),
     Row("vesabench", "soak", py("tests/vesabench.py"), 150.0,
         "VESABENCH's correctness run (SPEC.md 120.8): build/vesabench.img "
         "and build/vesabnc8.img each open VESABNCH.O88 off build/vxbench.img "
@@ -8338,6 +8705,48 @@ SOAK = [
         needs=("qemu", "nasm", "mtools"), serial=True, timeout=600,
         wants=("build/os8088.img", "build/apps.img", "build/vesabench.img",
                "build/vesabnc8.img", "build/vxbench.img")),
+    Row("vesahiber", "soak", py("tests/vesahiber.py"), 26.0,
+        "Hibernate on the VESA desktop (SPEC.md 120.13, VIDEO-COMPLETE-PLAN "
+        "S2/R4): a FAT16 C: with the kernel, HIBER.DRV, CTRL.DRV, VESA.DRV "
+        "and vesatest's SYSTEM.CFG, booted from C: on QEMU's standard VGA "
+        "(1024x768x16). A: Hibernate... is OFFERED (it was greyed as "
+        "`Hibernate (VESA)`), the image written, the power cut, C: booted - "
+        "[hb_resumes] 1, no toast, [vid_kind] 4 at 1024x768 and the bar on "
+        "the glass. B: the driver's own mode number poked to 01FFh through "
+        "QEMU's GDB stub before the hibernate, so the wake's 4F02h fails as "
+        "on a machine without the card - the desktop must come back on the "
+        "VGA (step 4v, hbm_vxchk/hbm_vxoff): [vid_kind] 0 at 640x480, "
+        "VID_A_VESA out, vesa_row released with DRVE_HW, the bar painted. "
+        "RED, verified in private trees: hbm_ptrfix_set's VESA arm out -> A2 "
+        "and B2 'Hibernation: other build', [hb_resumes] 0; step 4v forced "
+        "to refuse -> A3 VGA; step 4v out -> B4 [vid_kind] 4 and a 720x400 "
+        "text screen of garbage (B5). The base tree fails A1 (greyed). "
+        "secs measured 26. QEMU 9 for the resume stub (hmahiber's reason); "
+        "QEMU by necessity, as every VESA row (MartyPC has no VBE)",
+        needs=("qemu", "qemu9", "nasm"), timeout=300,
+        wants=("build/kernel.sys", "build/mbr.bin", "build/boothd.bin",
+               "build/hiber.drv", "build/ctrl.drv", "build/vesa.drv",
+               "build/vxcfg/system.cfg", "build/install.map")),
+    Row("vesados", "soak", py("tests/vesados.py"), 24.0,
+        "DOS on the whole machine from the VESA desktop (SPEC.md 120.13, "
+        "96.40, 96.49; VIDEO-COMPLETE-PLAN S0/D9): vesahiber's C: and a B: "
+        "with DOS.O88 and DOSHELLO.COM. DOSHELLO in the OS (the console's "
+        "TEXT80 bracket, home on the VESA desktop), then Run on the whole "
+        "machine (dos_keepc through the GDB stub, hmadosret's way): A home "
+        "by the LIVE route - exit code 42, [vid_kind] 4 at 1024x768, the "
+        "mailbox untouched, the bar on the glass; B the power cut under "
+        "kern_dos and C: booted - the session RESUMED ([hb_resumes] 1, no "
+        "toast) with the DOS window back on the VESA desktop. RED, verified: "
+        "the tree before 120.13 passes A (the live route never compares "
+        "the pointer's head) and fails B5 'Hibernation: other build' - the "
+        "session behind the program deleted, D9's answer; step 4v forced to "
+        "refuse -> A3 and B6 home on the VGA. secs measured 23. QEMU 9 and "
+        "QEMU by necessity, as vesahiber",
+        needs=("qemu", "qemu9", "nasm"), timeout=400,
+        wants=("build/kernel.sys", "build/mbr.bin", "build/boothd.bin",
+               "build/hiber.drv", "build/ctrl.drv", "build/vesa.drv",
+               "build/vxcfg/system.cfg", "build/kdos/DOS.O88",
+               "build/DOSHELLO.COM", "build/install.map")),
     Row("vmmouse", "soak", py("tests/vmmouse.py"), 10.0,
         "The VMware absolute pointer (SPEC.md 9.11), the browser's grabless "
         "mouse - and the one CI gate a browser-only feature gets. QEMU's pc "
@@ -8927,6 +9336,27 @@ SOAK = [
         wants=("build/mega.img", "build/megak/kernel.map",
                "build/megarun.o88", "build/megak/apps/xtmp3.o88",
                "build/megak/apps/xtmp3.bin")),
+    Row("mega8088", "soak", py("tests/mega8088.py"), 25.0,
+        "kern_mega ON AN 8088 (kern_mega size pass 3, docs/plans/completed/"
+        "msp3/fix8088.md): MartyPC's VGA XT boots build/mega.img, which stays "
+        "in REAL mode - [mega_on] and [ss:mega_pm] 0, the bar saying 'No PM: "
+        "8086-class CPU' - and then WORKS: CALC opens off B: (wm_pkgcall's "
+        "MEGA_PCALL), README.TXT opens Note Pad with np_len the whole file, "
+        "the wide Control Panel opens (CTRL.DRV and CPWIDE.DRV through their "
+        "kgo hops), Spanish is picked on the Keyboard page (KEYBOARD.DRV in, "
+        "klm_layout 2) and Semicolon reaches the sample as CP850 A4h, the "
+        "Wallpaper gallery lists, card 1 is Applied (WALL.DRV holds a named "
+        "tile), and the panel closes with the tick still moving. Every other "
+        "kern_mega row is a 286 or a 386, so a 286 opcode on a path real "
+        "mode shares (`push imm`, an immediate shift) shipped and hung this "
+        "machine at boot. A step that stops is reported as the CS:IP it sits "
+        "at, named. RUN RED: D2 put back (`push word KERNEL_SEG` in b3_kgo) "
+        "in a private tree, `--build` pointed at it: 'HUNG at the boot, "
+        "before any desktop - CS:IP 0060:3F22 (KERNEL_SEG, sch_diepanel+71); "
+        "the kernel's tick has STOPPED'. 25s is 22.5 and 23.3 measured",
+        needs=("marty",), serial=True, timeout=300,
+        wants=("build/mega.img", "build/megaapps.img",
+               "build/megak/kernel.map", "build/megak/kernel.bin")),
     Row("x3live386", "soak", py("tests/x3live386.py"), 30.0,
         "XT-MP3 PLAYS LIVE ON A 386DX-25 UNDER kern_mega (KERN-MEGA-PLAN "
         "14.150, SPEC.md 121.5): 86Box's vm/386-mega-cdrom (Micronics "
@@ -8942,6 +9372,140 @@ SOAK = [
         needs=("86box",),
         wants=("build/mega.img", "build/megaxtmp3.img",
                "build/megak/apps/xtmp3.map", "build/megak/kernel.map")),
+    Row("megaext", "soak", py("tests/megaext.py"), 160.0,
+        "THE EXTENDED DESKTOP ON A VESA PRIMARY UNDER kern_mega, ON THE CARD "
+        "THAT HAS THE HERCULES (SPEC.md 120.12, 120.22; vesaext's 86Box form - "
+        "Bochs has no Hercules, QEMU's vesaext pokes it): 86Box's 386DX-25 "
+        "(vm/386-mega-cdrom) with an ISA CL-GD5428 as the primary and a real "
+        "Hercules as the second card boots the VESA gate disk rebuilt on "
+        "mega.img; the real Control Panel's Display page extends it Right "
+        "([vid_ndisp] 2, display 1 a Hercules at (primary width, MBAR_H)), the "
+        "arrow is handed over at the seam both ways (the packed glass the "
+        "arrow-free reference to the pixel after the crossing, the arrow the "
+        "same picture walked back), sixty fast sweeps across it, and "
+        "`os88box.py faults` shows nothing the desktop did not already have. "
+        "RUN RED: --red noherc (no second card: the click that extends cannot "
+        "happen). 21s measured at load 0.4, 156s at load 12",
+        needs=("86box", "nasm", "pil"),
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map")),
+    Row("megabank", "soak", py("tests/megabank.py"), 55.0,
+        "A CIRRUS'S BANK SWITCH IS ITS OWN REGISTER UNDER kern_mega, AND THE "
+        "PICTURE IS THE BIOS'S (SPEC.md 120.20, plan M6/R17): 86Box's "
+        "386DX-25 with an ISA CL-GD5428 (VBE 1.2) boots the VESA desktop "
+        "twice, 1024x768x16 - with kern_mega's VESA.DRV arm and with the same "
+        "arm built -DVXNOBANK - reads vx_chip/vx_dispi out of the driver's "
+        "data above 1MB (arm 1 and 2, the knob 0 and 0), drags a Disk window "
+        "across a dozen 64KB windows in each and asserts the two pictures "
+        "pixel-identical. RUN RED: --red formula (the shift's `sub` made an "
+        "`add`: the self-check falls back, 'the arm is NOT DIRECT') and --red "
+        "both (and the self-check's compare made nops: 39,000 pixels wrong). "
+        "55s is ~50 measured",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("boxhiberext", "soak", py("tests/boxhiberext.py"), 120.0,
+        "A HIBERNATE RESUME BRINGS DISPLAY 1 BACK, WHATEVER ITS KIND (SPEC.md "
+        "120.22.5, qa-ext D2): 86Box's 386DX-25 with a CL-GD5428 and a "
+        "Hercules, booted off a 10MB fixed disk built here (the CMOS is the "
+        "profile's seed with drive 80h written in); A extends the VESA "
+        "desktop Right onto the Hercules with a Disk window on it, B makes "
+        "the Hercules primary with the VGA in mode 12h as display 1; each "
+        "hibernates, hard-resets, resumes, and both monitors must be the "
+        "same pictures (0 px, the bar's rows excepted). RUN RED: hbm_vxchk's "
+        "display-1 arm restricted to a packed display 1 again - A's Hercules "
+        "and B's VGA came back in TEXT mode, 0 and 18 lit pixels. 120s is "
+        "~111 measured",
+        needs=("86box",), serial=True,
+        wants=("build/kernel.sys", "build/mbr.bin", "build/boothd.bin",
+               "build/hiber.drv", "build/ctrl.drv", "build/extd.drv",
+               "build/vesa.drv", "build/dock.drv", "build/desk.drv",
+               "build/stikmenu.drv", "build/format.drv", "build/diskops.drv",
+               "build/vxcfg/system.cfg", "build/kernel.map")),
+    Row("megabank8", "soak", py("tests/megabank.py", "--mode", "8"), 40.0,
+        "megabank at 800x600x8 (4KB granularity, wsh 4: the GR0B unit the "
+        "BIOS reports there is not the 16bpp mode's, so vx_bkchk derives the "
+        "shift again at VXV_PM's arming); the same two boots and the same "
+        "pixel compare. 40s is ~39 measured",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa8.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-trident", "soak", py("tests/megabank.py", "--chip", "trident"), 55.0,
+        "megabank for a TRIDENT TVGA 8900CL/D (GR0F bit 2: the BIOS writes the page port 3D8h) (SPEC.md 120.20): the arm identifies the chip "
+        "(vx_chip), PROVES its register is the BIOS's 4F05h write for three "
+        "windows (vx_bkone) and the pictures are pixel-identical to the "
+        "VXNOBANK driver's. RED: --red formula (the self-check falls back, "
+        "vx_dispi 0) and --red both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-tvga9000", "soak", py("tests/megabank.py", "--chip", "tvga9000"), 45.0,
+        "megabank for a TRIDENT TVGA 9000B (SR0Eh in the new mode, bit 1 inverted), 800x600x8 (SPEC.md 120.20): the arm identifies the chip "
+        "(vx_chip), PROVES its register is the BIOS's 4F05h write for three "
+        "windows (vx_bkone) and the pictures are pixel-identical to the "
+        "VXNOBANK driver's. RED: --red formula (the self-check falls back, "
+        "vx_dispi 0) and --red both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-tgui", "soak", py("tests/megabank.py", "--chip", "tgui"), 55.0,
+        "megabank for a TRIDENT TGUI 9440AGi (VLB, on vm/486-vlb: the ALi M1429 486DX2 board) (SPEC.md 120.20): the arm identifies the chip "
+        "(vx_chip), PROVES its register is the BIOS's 4F05h write for three "
+        "windows (vx_bkone) and the pictures are pixel-identical to the "
+        "VXNOBANK driver's. RED: --red formula (the self-check falls back, "
+        "vx_dispi 0) and --red both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-s3", "soak", py("tests/megabank.py", "--chip", "s3"), 60.0,
+        "megabank for a S3 86C928 ISA, 4MB (CRTC 35h + 51h bits 3..2 behind the 38h/39h unlock), 1024x768x16 (SPEC.md 120.20): the arm identifies the chip "
+        "(vx_chip), PROVES its register is the BIOS's 4F05h write for three "
+        "windows (vx_bkone) and the pictures are pixel-identical to the "
+        "VXNOBANK driver's. RED: --red formula (the self-check falls back, "
+        "vx_dispi 0) and --red both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("vesasplit", "soak", py("tests/vesasplit.py"), 60.0,
+        "kern_big, REAL MODE, on 86Box: the two VBE 1.2 cards whose BIOS reports window A write-only and window B read-only at the SAME segment "
+        "(Tseng ET4000/W32 and ATI Mach64GX) are SERVED (SPEC.md 120.2.2, 120.11.1): vx_offer takes the pair, vx_setwin sets both windows "
+        "(4F05h BL=0 then BL=1). The shipped build/vesa8.img on each card: the arrow swept across every window edge, the File menu dropped and "
+        "closed, and a list scrolled down 22 rows and back must each leave the picture exactly as it was (the same boot against itself: a "
+        "card's ROM font is its own). RED: --red pair (vx_setwin's second 4F05h removed: 1,800 / 1,900 / 14,900 wrong pixels on W32)",
+        needs=("86box", "nasm"),
+        wants=("build/vesa8.img", "build/apps.img", "build/kernel.map")),
+    Row("megabank-w32", "soak", py("tests/megabank.py", "--chip", "w32"), 80.0,
+        "megabank for a TSENG ET4000/W32 (a SPLIT-WINDOW card: window A write-only, B read-only, both at A000h; SPEC.md 120.11.1 + 120.20), "
+        "1024x768x8: the arm identifies the chip (vx_chip 4: 3CDh/3CBh take every "
+        "value written), PROVES 3CDh (write nibble | read nibble << 4) and 3CBh "
+        "bit 0/4 are what the BIOS's PAIR of 4F05h calls (BL=0 then BL=1) write, "
+        "for three windows (vx_bkone), and the pictures are pixel-identical to the "
+        "VXNOBANK driver's (the reflected pair). RED: --red formula (the read "
+        "nibble never follows: the self-check falls back, vx_dispi 0) and --red "
+        "both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-mach64", "soak", py("tests/megabank.py", "--chip", "mach64"), 80.0,
+        "megabank for an ATI MACH64GX ISA (a SPLIT-WINDOW card: A write-only, B read-only, both at A000h; SPEC.md 120.11.1 + 120.20), 640x480x16: "
+        "the arm identifies the chip by CONFIG_CHIP_ID (vx_chip 5), PROVES that "
+        "MEM_VGA_WP_SEL/RP_SEL (I/O 56ECh/56EEh, 5AECh/5AEEh, the 32KB halves "
+        "2W and 2W+1) are what the BIOS's pair of 4F05h calls write, and the "
+        "pictures are pixel-identical to the VXNOBANK driver's. RED: --red "
+        "formula (a read half left stale: falls back, vx_dispi 0) and --red "
+        "both (a wrong picture)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/vesa.img", "build/megaapps.img", "build/mega.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("megabank-attach", "soak", py("tests/megabank.py", "--attach"), 70.0,
+        "a RUN-TIME tick of VESA Display on kern_mega with the direct-bank "
+        "arm (SPEC.md 120.21 + 120.20): the driver is armed while the display "
+        "is still VGA 12h, so no self-check may run (vx_moded) - the glass "
+        "must keep changing and vx_dispi stay 0. RED: --red arming (the "
+        "check back at the arming: the glass freezes, 0 pixels change)",
+        needs=("86box", "nasm"), serial=True,
+        wants=("build/mega.img", "build/megaapps.img",
+               "build/megak/kernel.map", "build/megak/vesa.drv")),
     Row("officetrap-sheet", "soak", py("tests/officetrap.py", "--leg",
                                        "sheet"), 35.0,
         "SHEET IN REAL USE UNDER kern_mega, NO STORE THROUGH CS (KERN-MEGA-PLAN "
@@ -9252,7 +9816,11 @@ SOAK = [
         "STALE while check 4's repaint differs over 24 rows of the grid; drop "
         "sh_stgseg from it and the row fails at the entry proc ('[sh_stgseg] "
         "= 6140 is not a claim Sheet holds'); sh_reloc a bare ret fails the "
-        "same way on sh_cellseg",
+        "same way on sh_cellseg; Sheet's OSAPI_WM_GROW call removed fails 4 "
+        "and 4a ('MISSING at rest'). 4a's corner clipped off the glass is a "
+        "FAIL, not a skip: on CGA Sheet opens the whole band tall (SPEC.md "
+        "11.95), so the row restores it and shoves it no further than the "
+        "screen's bottom",
         needs=("marty",), serial=True,
         wants=("build/sheetmove360.img",)),
     Row("sheetmove-rt", "soak", py("tests/sheetmove.py", "--leg", "rt"), 45.0,
@@ -9848,6 +10416,56 @@ SOAK = [
         "with the handler taken out every line reads BX=5A5A BAD.",
         needs=("marty",), serial=True,
         wants=("build/dospsp360.img",)),
+    Row("dosdf", "soak", py("tests/dosdf.py"), 10.0,
+        "INT 21h RUNS FORWARDS WHATEVER THE CALLER'S DF (SPEC.md 96.7.2.3). "
+        "Lotus 1-2-3 Release 2's loader calls AH=4Eh on `123.cnf` with DF "
+        "SET; the gate never cleared it, so the name parser's lodsb/stosb "
+        "ran backwards and the find answered 18 for a file on the disk. "
+        "tests/dostrap/dfflag.asm finds and opens ITSELF by a lower-case "
+        "name with DF set, and checks DF is still set on return. IBM DOS "
+        "3.30 prints three OK lines; with the gate's cld taken out FF and OP "
+        "read BAD.",
+        needs=("marty",), serial=True,
+        wants=("build/dosdf360.img",)),
+    Row("dosdup", "soak", py("tests/dosdup.py"), 10.0,
+        "AH=45h/46h DUPLICATE A HANDLE AND THE COPY SHARES THE FILE (SPEC.md "
+        "96.11.13). dBase, WordPerfect and a C runtime's commit() duplicate "
+        "a handle and close the copy so the directory entry is written while "
+        "the original stays open; both calls were `.bad`. "
+        "tests/dostrap/dupfh.asm writes through a copy and checks the "
+        "original's pointer moved, closes the copy and checks a fresh open "
+        "sees the bytes, dups stdout, forces an open handle onto the file "
+        "with 46h, closes the ORIGINAL first so the copy must inherit it, "
+        "reads ABCDEFGHI back and checks a closed handle is refused with 6. "
+        "IBM DOS 3.30 prints ten OK lines. Red with 45h back to `.bad` (D1), "
+        "with AH=3Eh closing the file a copy names (SZ), and with "
+        "dos_fh_heir skipped (RD).",
+        needs=("marty",), serial=True,
+        wants=("build/dosdup360.img",)),
+    Row("doslinein", "soak", py("tests/doslinein.py"), 10.0,
+        "AH=0Ah READS A LINE, AND AN EXTENDED KEY IS TWO READS (SPEC.md "
+        "96.7.4). Infocom's Zork I reads every command with AH=0Ah, which "
+        "was `.bad`: the count stayed 0 and Zork answered `I beg your "
+        "pardon?` to an empty line forever. And AH=08h on an arrow key "
+        "answered 0 and then blocked for a NEW key, the scan dropped. "
+        "And AH=3Fh on stdin answered EOF at once, so gets()/scanf()/"
+        "Readln saw end of file (96.7.4.1). tests/dostrap/linein.asm is "
+        "typed `abz BS c Enter`, Up, `x`, `hello Enter`; IBM DOS 3.30 "
+        "prints five OK lines. With `.bufin` back to `.bad` LN reads 00; "
+        "without the owed scan the third read blocks; with stdin at EOF S1 "
+        "and S2 read BAD.",
+        needs=("marty",), serial=True,
+        wants=("build/doslinein360.img",)),
+    Row("dosmaxal", "soak", py("tests/dosmaxal.py"), 10.0,
+        "AN .EXE'S BLOCK IS WHAT ITS HEADER ASKS FOR (SPEC.md 96.8.4). IBM "
+        "DOS 3.30's SORT.EXE declares MINALLOC = MAXALLOC = 1 and asks "
+        "AH=48h for 64KB; DOS gave every .EXE the whole arena, so SORT said "
+        "`Insufficient memory` with 467KB free. tests/dostrap/maxal.asm is "
+        "that header by hand: 48h for 64KB, and PSP:0002 under 1000h "
+        "paragraphs. IBM DOS 3.30 prints two OK lines; with dos_exe_fit "
+        "left 0 both read BAD.",
+        needs=("marty",), serial=True,
+        wants=("build/dosmaxal360.img",)),
     Row("dosfcbio", "soak", py("tests/dosfcbio.py"), 10.0,
         "WORDPERFECT 4.1's DOS CALLS (SPEC.md 96.56). It left with exit code "
         "0 and nothing printed: AH=33h fell to the invalid-function arm, "
@@ -13075,6 +13693,20 @@ SOAK = [
     Row("dispherc1", "soak", py("tests/dispherc1.py"), 30.0,
         "HERCULES PRIMARY, VGA SECOND (SPEC.md 39.19.2's other arrangement)",
         needs=("marty",), serial=True),
+    Row("mcgaext", "soak", py("tests/mcgaext.py"), 150.0,
+        "MCGA + HERCULES, THE EXTENDED DESKTOP (SPEC.md 39.35.1): a private "
+        "VIDEO=mcga kernel tree (mode 11h forced on a VGA, the MCGA's "
+        "framebuffer byte for byte) on MartyPC's os8088_xt_vga_herc, which "
+        "has a real Hercules beside the VGA. vid_dual_ok must accept (it "
+        "refused every MCGA until 39.35.1): MCGA primary + Hercules Right "
+        "gives ndisp 2, display 1 the Hercules at (640, MBAR_H) and a "
+        "640+720 desktop; a HERCULES primary names the MCGA in mode 11h "
+        "(kind 5, 640x480) as the other display and NOT its mode-6 CGA row "
+        "(vid_disp_other's MCGA arm); the MCGA switched to mode 6 with the "
+        "Hercules is the existing HERC+CGA pair, offered; both cards carry a "
+        "desktop. Cannot show the MCGA BIOS or the 3D8h blank (a VGA has "
+        "neither): that is a Model 30 with a Hercules, a vm/ profile owed",
+        needs=("marty", "nasm"), serial=True),
     Row("dispmcfs", "soak", py("tests/dispmcfs.py"), 120.0,
         "SPEC.md 11.2 fullscreen with the window's CENTRE on the second"
         "display"
@@ -14121,6 +14753,21 @@ SOAK = [
         "edge",
         needs=("marty",), serial=True,
         wants=("build/apps360.img", "build/missile.o88")),
+    Row("dispcolseam", "soak", py("tests/dispcolseam.py"), 60.0,
+        "Do the packages that adopted SPEC.md 39.16.4.4 (OS88_WM_DISPLAY) "
+        "draw COLOUR on the VGA half of a VGA + Hercules straddle, a legible "
+        "black-and-white face on the Hercules half, and their own mono face "
+        "wholly on the Hercules? Arkanoid (the kind-keyed metric record, "
+        "ark_bw, must not move with the depth), Gorillas (a planar band "
+        "refused at the seam, its BLIT4 fallback) and Tracker (an os88ui "
+        "includer with its own palette). The facts are each package's depth "
+        "byte, coloured pixels in the VGA part and black and white in the "
+        "Hercules part; with the macro's two lines taken out all three go "
+        "red on the depth byte and Tracker on the pixels too. `--all` is "
+        "the wider survey",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/arkanoid.o88",
+               "build/gorillas.o88", "build/tracker.o88")),
     Row("dispnp", "soak", py("tests/dispnp.py"), 30.0,
         "Does a WIDE straddling Note Pad letter its whole row? (SPEC.md "
         "27.2.1) Since the owner's straddle cap (SPEC.md 39.16.3.6) no "
@@ -14217,7 +14864,9 @@ SOAK = [
         "into a 480x360 decode "
         "closes the import window and leaves the desktop and DESKWALL.WAL "
         "unchanged. VERIFIED TO FAIL: WALLIMP_RED=ref compares with the "
-        "other picture's reference, =esc expects Esc to change the file. "
+        "other picture's reference, =esc expects Esc to change the file; "
+        "the monitor check by hand, red with a live slot that never reads "
+        "(4,300 px) and with the monitor 4px off (2,518). "
         "Measured 38s",
         needs=("marty", "pil"), serial=True,
         wants=("build/os8088-360.img", "build/os8088.img",
@@ -15163,7 +15812,7 @@ SOAK = [
         "rows, -5 clamped at 0, not read unsigned). Red with the nibble "
         "decode removed; needs `make marty` built with patch 15",
         needs=("marty",), serial=True,
-        wants=("build/os8088-360.img", "build/apps360.img")),
+        wants=("build/os8088-360.img",)),
     Row("pkgthumb-np", "soak", py("tests/pkgthumb.py", "notepad"), 40.0,
         "SPEC.md 13.10.7: the thumb gesture inside a PACKAGE - Note Pad.",
         needs=("marty",), serial=True,
@@ -15896,6 +16545,31 @@ SOAK = [
         "on os8088_5150_herc_hdd_gla, the same 29 its CGA twin passes. Same "
         "body as `hibernate`, one argument apart. MartyPC.",
         needs=("marty",), serial=True, timeout=1500),
+    Row("mcga", "soak", py("tests/mcga.py"), 110.0,
+        "SPEC.md 39.35 VID_MCGA, which had NO row in any tier (VIDEO-COMPLETE-"
+        "PLAN D1): a private VIDEO=mcga kern_big tree (tools/os88build.py) on "
+        "MartyPC's os8088_xt_vga, whose BIOS sets mode 11h as the MCGA's own "
+        "single-plane 640x480 framebuffer. [vid_kind] 5, [vid_mono] 1, "
+        "[vid_planes] 1, 640x480, [vid_avail] MCGA+CGA; osapi_video's body "
+        "answers DL 5 / DH 1; the card's rendering equals A000:0000 bit for "
+        "bit; a Disk window's frame and a dropped menu draw, and the menu "
+        "leaves NO ghost (byte-identical framebuffer after); then the Display "
+        "page's Set Primary to the CGA row (mode 6, 640x200) and back to MCGA "
+        "redraws the desktop. NOT here, because a VGA is not an MCGA: DCC "
+        "detection and the 3D8h blank - box-mcga, 86Box's PS/2 Model 30. "
+        "RED when --break kind (the shipped VGA kernel), mono (poke "
+        "[vid_mono]) or vram (a flipped framebuffer byte). MartyPC.",
+        needs=("marty", "nasm"), serial=True),
+    Row("mcgahiber", "soak", py("tests/mcgahiber.py"), 105.0,
+        "SPEC.md 87 + 39.35: Hibernate... and the wake on the MCGA desktop - a "
+        "private VIDEO=mcga tree's kernel, HIBER.DRV and CTRL.DRV on a "
+        "VHD (tests/hibernate.py's own fixture and driving) on os8088_xt_vga_hdd: "
+        "[hb_resumes] 1, the About box back, [vid_kind] 5 / 640x480 / mono, "
+        "the 38,400-byte framebuffer equal to the one before to within the "
+        "pointer's footprint, and the glass equal to it. RED when --break kind "
+        "(the shipped VGA kernel) or wipe (a zeroed framebuffer after the "
+        "wake). MartyPC.",
+        needs=("marty", "nasm"), serial=True, timeout=1500),
     Row("hibsumok", "soak", py("tests/hibernate.py", "--sum", "clean"),
         35.0,
         "SPEC.md 87.4.1's POSITIVE CONTROL: Mines is open across the "
@@ -15932,11 +16606,12 @@ SOAK = [
         "WF_FULL at the first draw and walks every page by its own buttons "
         "(reading the page out of package memory after each click), picks "
         "ERASE over DOS with the "
-        "Down key, installs both disks and samples the changing Copying dot "
-        "and log off the CGA framebuffer during the unfinished transfer, "
+        "Down key, installs both disks and samples the file widget's bar "
+        "(lent the fullscreen strip, 12.8.11) and the log off the CGA "
+        "framebuffer during the unfinished transfer, "
         "then presses its live Next button and checks the partition on the host. "
-        "A private INSTALL with the Copying renderer disabled fails even "
-        "while the log continues. The wizard closes and gives HDDTOOL.DRV back (DRVU_DONE); plants a "
+        "An INSTALL that enters fullscreen with AL=1 instead of FS_FPG fails: "
+        "the widget never arms. The wizard closes and gives HDDTOOL.DRV back (DRVU_DONE); plants a "
         "user file; boots C: and runs C:\\INSTALL.O88 again - UPGRADE, os8088 "
         "found and picked, Erase greyed - and checks the file kept, the "
         "kernel the floppy's and the MBR committed; then boots C: once more.",
@@ -15953,7 +16628,7 @@ SOAK = [
         "Both installs and reboots took 20s warm. Removing SOUND.DRV from a "
         "private source disk fails at the driver availability check.",
         needs=("qemu", "mtools", "nasm"),
-        wants=("build/setup.img", "build/apps.img", "build/install.bin",
+        wants=("build/setup.img", "build/apps.img", "build/setupinst/install.bin",
                "build/win16.img", "build/arcrel.img"),
         timeout=300),
     Row("setupfixed", "soak", py("tests/setupfixed.py"), 158.0,
@@ -15967,7 +16642,7 @@ SOAK = [
         "Repeat with the protected-mode edition. Measured 158s. A private HDDTOOL "
         "that stops reporting the boot disk as protected fails at the drive page.",
         needs=("qemu", "nasm"),
-        wants=("build/setup-usb.img", "build/setup.iso", "build/install.bin",
+        wants=("build/setup-usb.img", "build/setup.iso", "build/setupinst/install.bin",
                "build/megasetup-usb.img", "build/megasetup.iso"),
         timeout=600),
     Row("instkeep", "soak", py("tests/instkeep.py"), 160.0,
@@ -18839,6 +19514,22 @@ SOAK = [
         "lines, blink off through the BIOS",
         needs=("marty", "nasm"), serial=True,
         wants=("build/video.o88",)),
+    Row("videomcga", "soak", py("tests/videomcga.py"), 60.0,
+        "SPEC.md 39.35.6: the Video player on an MCGA (VIDEO=mcga forces "
+        "VID_MCGA on QEMU's VGA, a private tree with build/mcgavid.img's "
+        "rule: the system disk plus an AUTOSTRT link to the clip on B:). "
+        "A C160 clip, a 320 x 240 Mode X clip, a 320 x 200 Mode X one and "
+        "a 160 x 96 Mode X one are each opened, taken full screen with F "
+        "(paused on frame 0) and played with Space: the card's choice "
+        "([vp_mcga], [vp_shadow], mode 13h), then frame 0 and a played "
+        "frame whole on the glass against the rule's picture (C160 2 x 2, "
+        "Mode X's planes interleaved, every sixth row dropped on 240), and "
+        "the desktop back after Esc; a VGA4 clip is refused with the fact "
+        "(vp_s_mcpl). Broken on purpose (the plane interleave undone) the "
+        "Mode X rows FAIL on frame 0; (C160's nibbles swapped) the played "
+        "frame FAILS. QEMU by name: MartyPC is not built in a container, "
+        "and VIDEO=mcga is the same mode 13h",
+        needs=("qemu", "nasm"), serial=True, timeout=900),
     Row("vidtext", "soak", py("tests/vidcga.py", "--fmt", "text"), 40.0,
         "SPEC.md 98.1.3.6, 98.3.16, 98.4.6: TEXT VIDEO in colour on the CGA "
         "5150 - the 80 x 25 text screen played NATIVE, the colour byte "
@@ -20588,7 +21279,7 @@ SOAK = [
         needs=("pil",), wants=("build/os8088-battle-builder.zip", "build/vbattle.o88",
                                "build/vbattled.o88")),
     Row("bbgame", "soak", py("tests/unit/t_bbgame.py"), 860.0,
-        "ADD TO THE GAME (SPEC.md 141.58.17, 141.58.36): tools/bbgame.py composes BONANZA.O88 from `make bbgamebin`'s "
+        "ADD TO THE GAME (SPEC.md 142.58.17, 142.58.36): tools/bbgame.py composes BONANZA.O88 from `make bbgamebin`'s "
         "copy of the shipped build's own pieces (one build holds BZ_CRS_MAX courses, the counts data) with no "
         "assembler. The shipped list composed is build/bonanza.o88 byte for byte, its counts 8/8/8; shipped + XTRA "
         "+ XTRB (FIRST's and HOP's texts renamed) names both in the course table, its counts say 10, and is byte for "
@@ -20599,16 +21290,16 @@ SOAK = [
         "nasm's build of that list and pathway, and FIRST on a ninth pad with no added course likewise; RED in the "
         "row: the ninth-pad game with the shipped counts left in (the save's guard at 8) is not nasm's. A larger "
         "BZ_PROPMAX, a 24-pad pathway, a course row of a form no shipped row has, a course NAMEd TITLE, a TEST "
-        "course and more than BZ_CRS_MAX courses are refused. secs: the 141.58.17.1 figure, NOT re-measured",
+        "course and more than BZ_CRS_MAX courses are refused. secs: the 142.58.17.1 figure, NOT re-measured",
         wants=("build/bonanza.o88", "build/bbgame-bin/.stamp")),
     Row("bbeditbundle", "soak", py("tests/bbeditbundle.py"), 340.0,
-        "`make bbeditbundle` (SPEC.md 141.58.11): the Bounce Bonanza course builder's zip for someone with no "
+        "`make bbeditbundle` (SPEC.md 142.58.11): the Bounce Bonanza course builder's zip for someone with no "
         "os8088 tree. Unpacked in a temporary folder and run there with python -I under an audit hook that "
         "fails on any file opened under the tree: the compiler's ROOT is the bundle's data/, MILL is read and "
         "written byte for byte, laid out, drawn and fully checked, the pathway lays out from data/Makefile's "
         "course list, the window's module imports, and the zip is the same bytes made twice. Red: the data/ "
         "ROOT taken out of bbcourse.py (four failures: the course list, the ROOT, the pathway, the tree read). "
-        "secs measured (8 s). ADD TO THE GAME (SPEC.md 141.58.17): bbgame.py composes BONANZA.O88 in the zip "
+        "secs measured (8 s). ADD TO THE GAME (SPEC.md 142.58.17): bbgame.py composes BONANZA.O88 in the zip "
         "from its bbgame-bin/ and it is build/bonanza.o88 byte for byte - the fresh zip's first composition "
         "compiles every shipped course, so secs re-measured (270 s on a loaded 4-core host) x 1.25. GAME_APART "
         "(2026-12-03, soak 20261203-000616): the composition runs in an interpreter of its own, as the builder runs "
@@ -21825,6 +22516,23 @@ SOAK = [
         needs=("bochs",),
         wants=("build/mega.img", "build/megaapps.img", "build/megarun.o88",
                "build/mbr.bin")),
+    Row("megakclaim", "soak", py("tests/megakclaim.py"), 20.0,
+        "SPEC.md 50.6.14: kern_mega's kernel claims go ABOVE 1MB by default, "
+        "not from a list. Bochs at 16MB: opening B: mounts it, and the icon "
+        "harvest's association-cache claim (MEM_K_ASC, never on the old "
+        "mem_hitag list) is stopped at asc_use_x.claimed - its selector's "
+        "base must be at or above 1MB - and the Disk window must still open. "
+        "The failing case is the arm restricted to cache levels (BH > "
+        "MEM_PG_MAX to .low): the claim reads conventional. 20s is 9 measured",
+        needs=("bochs",),
+        wants=("build/mega.img", "build/megaapps.img")),
+    Row("megakclaim1m", "soak",
+        ["env", "OS88_BOCHS_MEGS=1"] + py("tests/megakclaim.py"), 20.0,
+        "SPEC.md 50.6.14 at 1MB: no pool, so the same claim is CONVENTIONAL "
+        "(the heap's answer to the pool's refusal) and B:'s Disk window "
+        "still opens. 20s is 10 measured",
+        needs=("bochs",),
+        wants=("build/mega.img", "build/megaapps.img")),
     Row("megamodcache", "soak", py("tests/megamodcache.py"), 140.0,
         "SPEC.md 2.8.3.3: kern_mega KEEPS a dropped module - the pool pair "
         "above 1MB mod_hi put it in, its mx_tab block MX_FPURGE with the "
@@ -22430,7 +23138,11 @@ SOAK = [
         "the hole - then reads every chunk back through the original token, "
         "in place through OSAPI_XMEM_SEL, through the file layer and through "
         "a package's own int 13h. The failing case is mx_canmove pinning "
-        "token blocks (MEGAXM: no 42). 25s is 16 measured",
+        "token blocks (MEGAXM: no 42), and an unwind whose `add sp` "
+        "clears a refusal's CF (SEG_AIM's bad 5B, SEG_LOW's bad 66), and "
+        "OSAPI_MEM_SUBSEG answering an existing WINDOW of that base and "
+        "limit (bad 68, SPEC.md 50.3.6). 25s "
+        "is 16 measured",
         needs=("bochs", "nasm"),
         wants=("build/mega.img", "build/megarun.o88", "build/mbr.bin",
                "build/megaxm.o88")),
@@ -23096,6 +23808,17 @@ SOAK = [
         "VERIFIED TO FAIL on the entry before 9.10.1: 16 bytes of the claim "
         "written at evq_buf's offset. 20s is 17 measured",
         needs=("marty",), serial=True, wants=("build/msstk.o88",)),
+    Row("wdss", "soak", py("tests/wdss.py"), 20.0,
+        "SPEC.md 8.2: cooperative mode's watchdog keeps its 18-tick period "
+        "when the tick lands on a stack that is not LOW_SEG (8.5 refuses the "
+        "switch there - WIN16 and DOS programs live on one). tests/wdstk "
+        "spins without yielding, 6 ticks on its own stack and 2 on LOW_SEG; "
+        "a breakpoint at sch_isr.wd reads [ticks] and the cycle counter at "
+        "every attempt. VERIFIED TO FAIL with the re-arm below the SS test: "
+        "gaps of 256 ticks (67,108,866 cycles) and [sch_hold] wrapped to "
+        "252, 4 attempts and 1 real switch in 600 ticks against 33 and 8. "
+        "20s is 15 measured",
+        needs=("marty",), serial=True, wants=("build/wdstk.o88",)),
     Row("b4walk", "soak", py("tests/b4walk.py"), 40.0,
         "SPEC.md 5.4.1.5: a gfx_blit4 a window CUTS walks the region, every "
         "fragment a piece at the fast path's price. A dithered 200x112 block "
@@ -24329,6 +25052,18 @@ SOAK = [
         needs=("qemu",), serial=True,
         wants=("build/telnetsys.img", "build/telnetdata.img"),
         locks=("port:8094",)),
+    Row("telser", "soak", py("tests/telser.py"), 30.0,
+        "SPEC.md 70.14: TELNET over a real COM2 serial port via OSAPI_SERIAL / "
+        "SERIAL.DRV with no network driver loaded. Ten end-to-end assertions in "
+        "QEMU (COM1 = serial mouse, COM2 = Unix-socket peer): unsupported baud "
+        "refusal, COM1 mouse-port refusal, Serial menu items and Connect COM2, "
+        "raw 8-bit bidirectional I/O (ANSI colour + literal 0xFF bypassing RFC "
+        "854 IAC, Enter as bare CR, extended arrow key), Local Echo toggle, "
+        "Full Screen text VRAM over serial, Close releasing the SERIAL.DRV "
+        "lease (ser_row == FFFFh), reconnect at com2:2400 (divisor 48), and "
+        "com1.example.com still routing to TCP",
+        needs=("qemu",),
+        wants=("build/os8088.img", "build/apps.img")),
     Row("mixercga", "soak", py("tests/mixer.py", "--adapter", "cga"), 60.0,
         "SPEC.md 34.15: CGA volume gestures, exact save-under restore and cleanup, "
         "master-only popup and absent hardware, separate apps-disk Mixer and About",
@@ -24753,6 +25488,40 @@ SOAK = [
         needs=("86box",), serial=True, timeout=3000,
         wants=("build/brtest360.img", "build/etherems360.img",
                "build/browser.o88")),
+    Row("browserdepth", "soak", py("tests/browserdepth.py"), 900.0,
+        "SPEC.md 120.24: the Browser's pictures at real depth on a 16bpp "
+        "VESA desktop (QEMU -vga std 1024x768x16, ETHER.DRV + NE2000, the "
+        "page and a 256-colour GIF served from the host). The depth arm is "
+        "part of the shipped Browser: the picture "
+        "on the glass is the host's own RGB565 reduction of the GIF, pixel "
+        "for pixel, with far more than sixteen colours; scrolled partly "
+        "out of the view its visible rows are the picture's rows and the "
+        "chrome above the view is untouched; and at 800x600x8 the same Browser "
+        "(the control) keeps the sixteen-colour path. QEMU by name: MartyPC has no NIC "
+        "and no VBE.",
+        needs=("qemu", "nasm"), serial=True, timeout=3600,
+        wants=("build/brtest360.img", "build/vesabr.img", "build/vesabr8.img"),
+        locks=("port:8090",)),
+    Row("brcover", "soak", py("tests/brcover.py"), 350.0,
+        "SPEC.md 71.11.1: the Browser's pictures survive a covering window "
+        "moved off them and a drag of the Browser itself, on a plain VGA "
+        "(build/vgabr.img) and at 1024x768x16 (build/vesabr.img), ETHER.DRV "
+        "+ NE2000 with the page and four 256-colour GIFs served by the row "
+        "on its own leased port. Counts the coloured pixels in the Browser "
+        "after the page settles, after the Disk window is dragged off, and "
+        "after the Browser is dragged: each at least 97% of the first. "
+        "Broken on purpose (measured, the WFB_1BPP re-statement out of "
+        "br_promise): 9,344 of 56,326 after the cover and 0 after the drag, "
+        "both legs - the one-plane cache QA's V1 saw. The `noplane` leg "
+        "(SPEC.md 71.34.18) loads the same page on a NOPLANE=1 kernel in a "
+        "private tree, where gfx_blitp refuses every slice as it does across "
+        "a seam or on a 1bpp display: the page must equal the vga leg's pixel "
+        "for pixel through the packed fallback. Red (measured): fallback out, "
+        "116 coloured pixels for 56,442; planes 1 and 2 swapped in the "
+        "transpose, 7,764 of 159,264 pixels differ. QEMU by name: the NIC",
+        needs=("qemu", "nasm"), serial=True, timeout=900,
+        wants=("build/brtest360.img", "build/vgabr.img", "build/vesabr.img"),
+        locks=("port:8197",)),
     Row("pciether", "soak", py("tests/pciether.py"), 20.0,
         "SPEC.md 125 (docs/plans/PCIETHER-PLAN.md S8), 72.25: ETHER.DRV's "
         "PCI backend, through the PCI row, on "
@@ -25096,6 +25865,15 @@ SOAK = [
         "SPEC.md 11.96.16.2: a window ZOOMED over another banks it - the "
         "precover pass had one caller and a maximize took 0 caches.",
         needs=("marty",), serial=True),
+    Row("bigsave", "soak", py("tests/bigsave.py"), 20.0,
+        "SPEC.md 11.96.19: a raise cache past 64KB is laid out in BANDS. A "
+        "maximised Disk window on MartyPC's VGA (~134KB at four planes, "
+        "refused whole before) is banked as three 64KB windows of one claim "
+        "sized exactly as an independent layout says; a reveal straddling "
+        "two windows restores byte-identical to a forced repaint, and "
+        "poisoning each window's bytes shows the restore read the window it "
+        "wrote. 15.8s measured cold.",
+        needs=("marty",), serial=True),
     Row("dmgcull", "soak", py("tests/dmgcull.py"), 50.0,
         "SPEC.md 11.3.3: a marked window does not paint where something above "
         "it is about to - 452 cells under the mover became 26. Counts CELLS "
@@ -25128,9 +25906,9 @@ SOAK = [
         "SPEC.md 28.11: the Task Manager's quiet pages hold a raise cache by "
         "REPAIRING at the restore - a whole-content band, and tm_update "
         "spends the debt W_PAINT is handed. The REPAIR leg names the "
-        "refusal when it fails - it arms wm_su_ck, wm_su_vset, wm_su_scrset, "
+        "refusal when it fails - it arms wm_su_ck, wm_su_vset, "
         "wm_su_occl and wm_su_tno together and prints the path, so a red run "
-        "says which of the four gates answered CF. Its pump counts only the "
+        "says which of the gates answered CF. Its pump counts only the "
         "rounds that ADVANCED, so the observation window is a fixed amount of "
         "guest time however many breakpoints fire: 12 of 12 at 335e584, eight "
         "of them four-wide beside a full soak",
@@ -25704,6 +26482,19 @@ SOAK = [
         needs=("marty",), serial=True,
         wants=("build/zip/zip100.img", "build/zip/zip100b.img", "build/zip/zip250.img",
                "build/zip/zip100super.img")),
+    Row("vesa360", "soak", py("tests/vesa360.py"), 50.0,
+        "The 360KB system disk carries no VESA.DRV (SPEC.md 24.3.1.6, the "
+        "owner's decision of 2026-12-05) and says so honestly. Boots "
+        "build/os8088-360.img on QEMU -vga std (a VBE card IS present): the "
+        "FAT lists no VESA.DRV, the desktop is the VGA, VID_A_VESA dark; the "
+        "Drivers page's VESA row reads 'Not on the system disk' and two ticks "
+        "load nothing, light nothing and leave the heap's claim count as it "
+        "was. A second boot puts a SYSTEM.CFG wanting VESA.DRV (a 1.44MB "
+        "install's, DW bit 9) on that disk: VGA desktop, DRVE_NOENT in the "
+        "row. `--break` puts VESA.DRV back on a scratch copy and the row goes "
+        "red. QEMU by name, vesa's reason",
+        needs=("qemu", "nasm"), serial=True, timeout=240,
+        wants=("build/os8088-360.img", "build/vesa.drv")),
 ]
 
 
@@ -25739,9 +26530,11 @@ MEGA_WANTS = ("build/mega.img", "build/megaapps.img",
 def _ports(base, path, prefix, env0, wants0, what):
     """PREFIX + <name> for every line of PATH. A line is
 
-        name[@alias] [secs=N] [timeout=N] [@VAR=VAL ...] [NAME=VAL ...]
-             [+arg ...] [-arg ...]   # why
+        name[@alias] [secs=N] [timeout=N] [want=build/X.img ...]
+             [@VAR=VAL ...] [NAME=VAL ...] [+arg ...] [-arg ...]   # why
 
+    `want=PATH` adds one artefact to the port's `wants` (a kern_mega gate
+    disk the base row has no use for: vesafaces' RealDMG arm's).
     `+arg` appends an argument to the base row's command and `-arg` removes
     one (with the value after it when written `-arg=`, i.e. `-machine=`
     drops `--machine X`). An upper-case `NAME=VAL` is put in the row's
@@ -25776,9 +26569,11 @@ def _ports(base, path, prefix, env0, wants0, what):
         if r is None:
             raise SystemExit("%s: no soak row %r" % (os.path.relpath(
                 path, os.path.dirname(HERE_)), name))
-        cmd, secs, tmo, env = list(r.cmd), None, None, []
+        cmd, secs, tmo, env, more = list(r.cmd), None, None, [], []
         for o in opts:
-            if o.startswith("@"):           # @NAME=VAL: the row's environment
+            if o.startswith("want="):       # one more artefact for this port
+                more.append(o[5:])
+            elif o.startswith("@"):           # @NAME=VAL: the row's environment
                 env.append(o[1:])           # (OS88_BOCHS_MEGS=1: a 1MB machine)
             elif re.match(r"[A-Z][A-Z0-9_]*=", o):
                 env.append(o)
@@ -25818,7 +26613,8 @@ def _ports(base, path, prefix, env0, wants0, what):
                        # fixture server the base row's does
                        locks=r.locks,
                        wants=tuple(dict.fromkeys(tuple(r.wants) +
-                                                 tuple(wants0)))))
+                                                 tuple(wants0) +
+                                                 tuple(more)))))
     return out
 
 

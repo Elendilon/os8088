@@ -15,7 +15,7 @@ Three things this file does that the kit does not (nothing outside this file is 
   - the picture job draws every lane at pose 0, where a pop-up spike is four slits in the floor.  The spines are
     the course, so `picture` below paints the ones that are UP on step SNAP with the compiler's own blades
     (bbcourse.spike_pix, SPIKE_POPFEET): one frozen frame of the wave, in the game's art;
-  - a see-saw's plate slopes half a unit a tile whatever its length (SPEC.md 141.42.2), so `plate` lays the
+  - a see-saw's plate slopes half a unit a tile whatever its length (SPEC.md 142.42.2), so `plate` lays the
     overlay's heights by that rule (the kit's own draws every plate a unit either way).
 """
 import os
@@ -297,7 +297,7 @@ ZONE_OUT = 4
 
 def reach_cells(p):
     """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell
-    outside it does nothing, and the tool says so (SPEC.md 141.53.1).  regat/sketch.py's"""
+    outside it does nothing, and the tool says so (SPEC.md 142.53.1).  regat/sketch.py's"""
     import tempfile
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import bbcourse as B
@@ -314,7 +314,7 @@ def reach_cells(p):
 
 
 def noocclude(p):
-    """SPEC.md 141.53, regat/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
+    """SPEC.md 142.53, regat/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
     the course that NO FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open
     edge (ZONE_OUT cells out, as many to each side as it is out, at most 2).  A rail is a wall at every
     height, so the void behind the tail's rails holds no ball; every open edge (the back, the flank, the wing,

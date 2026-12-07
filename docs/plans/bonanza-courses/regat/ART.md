@@ -25,7 +25,7 @@ names the tool's `crystal` until the tool has the frames (CLOCKS.md). The pictur
 
 ![the lighthouse, the floes, the exit lane - CGA over Hercules](art-pieces.png)
 
-Every line is in the WORLD form (SPEC.md 141.58.89, as vault/art.py's), so the pieces stay on the course
+Every line is in the WORLD form (SPEC.md 142.58.89, as vault/art.py's), so the pieces stay on the course
 whatever the picture's origin does. All five are PAINT: no mask, no record.
 
 | piece | file | where | what, and why it earned its place |

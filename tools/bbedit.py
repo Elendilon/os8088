@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bbedit - THE BOUNCE BONANZA COURSE BUILDER (SPEC.md 141.58).
+"""bbedit - THE BOUNCE BONANZA COURSE BUILDER (SPEC.md 142.58).
 
     python3 tools/bbedit.py [COURSE.bbc]
 
@@ -7,7 +7,7 @@ A window over tools/bbedproj.py's Document: the course is its .bbc text, and
 every edit rewrites only the lines it is about (comments and order are kept).
 Two views of one selection - PLAN, top-down with a height map, and ISO, the
 game's own picture out of tools/bbcourse.py - and the compiler as the only
-judge: its refusals are ERRORS, its visual checks WARNINGS (SPEC.md 141.58.4).
+judge: its refusals are ERRORS, its visual checks WARNINGS (SPEC.md 142.58.4).
 Slow work (the picture, the full check) runs as a process (tools/bbedjob.py)
 that the next edit cancels.
 
@@ -38,7 +38,7 @@ import bbedjob as J  # noqa: E402
 TITLE = "Bounce Bonanza course builder"
 CONFIG = os.path.join(os.path.expanduser("~"), ".config", "os8088", "bbedit.json")
 CELL = 24                       # a plan cell at zoom 1, screen px
-INS_W = 380                     # the inspector column's width as the window opens, px (SPEC.md 141.58.54)
+INS_W = 380                     # the inspector column's width as the window opens, px (SPEC.md 142.58.54)
 
 # ----------------------------------------------------------------------------
 # the palette: every part, its group, plain name, what it does, its template
@@ -73,7 +73,7 @@ PALETTE = [
          "way; a trough in a long one), with a hole at the bottom or none. Select it to change its depth and "
          "hole, or drag its corners on the plan to resize it"),
     ]),
-    ("Diagonals and corners", [        # SPEC.md 141.58.53: the area tools, where a part is looked for
+    ("Diagonals and corners", [        # SPEC.md 142.58.53: the area tools, where a part is looked for
         ("Half tile", "rect", "half", "Cuts each cell of the area along a diagonal and keeps ONE half; the other "
          "half is left empty. Choose the half below (the triangle is the half as the plan shows it). A floor, "
          "wall or goal there keeps its height; an empty cell gets floor. Click a half later to change it, or to "
@@ -148,7 +148,7 @@ PALETTE = [
     ]),
 ]
 
-# SPEC.md 141.58.53: what the Add panel asks before a diagonal part is added - (value, the button's text, its row
+# SPEC.md 142.58.53: what the Add panel asks before a diagonal part is added - (value, the button's text, its row
 # and column: the halves laid out where their triangles are on the plan, the quarters as a compass, the corners
 # where they are)
 DIAG_CHOICES = {
@@ -168,7 +168,7 @@ GLYPH = {"Windmill": "W", "Bumper": "B", "Lift": "L", "Turntable": "T", "Start":
          "Glass path": "g", "Hourglass": "H", "Speed": ">", "Jump": "J", "Life": "♥", "Gate": "G", "Pressure plate": "_",
          "Key": "K", "Bridge": "#", "Seesaw": "/", "Probe": "?", "Teleport": "\u25ce"}
 
-# SPEC.md 141.58.53: the Piece row's words. A piece's button shows its triangle AS THE PLAN DRAWS IT
+# SPEC.md 142.58.53: the Piece row's words. A piece's button shows its triangle AS THE PLAN DRAWS IT
 # (bbedproj.PIECE_POLY: x right, y down) beside the grammar's name for it, a half named by the side of the SCREEN
 # (Iso) it is on
 PIECE_HINT = ("Each cell of its shape keeps only this piece; the rest of the cell is left to what an earlier "
@@ -194,7 +194,7 @@ def hcolour(h):
 
 
 def _elide(font, text, room):
-    """TEXT cut to ROOM px of FONT, an ellipsis ending what was cut (SPEC.md 141.58.54)"""
+    """TEXT cut to ROOM px of FONT, an ellipsis ending what was cut (SPEC.md 142.58.54)"""
     if not text or font.measure(text) <= room:
         return text
     lo, hi = 0, len(text)
@@ -231,7 +231,7 @@ def _wrap_px(font, text, room):
 
 
 def wrap_to(label, box, pad=0, least=120):
-    """SPEC.md 141.58.54: LABEL's wraplength follows BOX's width (less PAD) as the window is sized, so a hint
+    """SPEC.md 142.58.54: LABEL's wraplength follows BOX's width (less PAD) as the window is sized, so a hint
     wraps to the room it has instead of running off the side"""
     def fit(e=None):
         w = box.winfo_width()
@@ -266,7 +266,7 @@ def save_config(cfg):
 # ----------------------------------------------------------------------------
 
 def _cut_height(toks):
-    """SPEC.md 141.58.97: the height a Cut out offers - one unit over the statement's flat height (or its ramp's
+    """SPEC.md 142.58.97: the height a Cut out offers - one unit over the statement's flat height (or its ramp's
     higher end)"""
     t = list(toks)
     try:
@@ -278,15 +278,15 @@ def _cut_height(toks):
         return "1"
 
 
-HANG_KINDS = ("floor", "wall", "goal", "pit", "hump")  # (SPEC.md 141.58.83: an AREA pit or hump hangs too)
-ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH = "All branches", "Main route", "New branch..."   # SPEC.md 141.58.43
+HANG_KINDS = ("floor", "wall", "goal", "pit", "hump")  # (SPEC.md 142.58.83: an AREA pit or hump hangs too)
+ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH = "All branches", "Main route", "New branch..."   # SPEC.md 142.58.43
 
 
 class Job(object):
     def __init__(self, argv, on_event, text=None):
         self.argv = [sys.executable, "-u", os.path.join(HERE, "bbedjob.py")] + list(argv)
         self.on_event = on_event
-        self.text = text                # (the course text it runs on: SPEC.md 141.58.92 keeps it or kills it by that)
+        self.text = text                # (the course text it runs on: SPEC.md 142.58.92 keeps it or kills it by that)
         self.opts = None
         self.p = None
         self.killed = False
@@ -342,7 +342,7 @@ class Job(object):
 # the window
 # ----------------------------------------------------------------------------
 
-# SPEC.md 141.58.96: the Course tab's Background - `palette`'s ground, one of the CGA's sixteen
+# SPEC.md 142.58.96: the Course tab's Background - `palette`'s ground, one of the CGA's sixteen
 GROUND_CHOICES = ("(default) black",) + tuple("%d %s" % (i, nm) for i, (nm, _rgb) in enumerate(J.CGA16))
 
 
@@ -387,7 +387,7 @@ class App(object):
         self.root = tk.Tk()
         self.root.title(TITLE)
         self.cfg = load_config()
-        # (SPEC.md 141.58.54: the first size 1400 x 860, or the screen less a margin when it is smaller)
+        # (SPEC.md 142.58.54: the first size 1400 x 860, or the screen less a margin when it is smaller)
         self.root.geometry(self.cfg.get("geometry", "%dx%d" % (min(1400, self.root.winfo_screenwidth() - 24),
                                                                min(860, self.root.winfo_screenheight() - 72))))
         self.doc = E.Document("")
@@ -398,30 +398,30 @@ class App(object):
         self.height = tk.StringVar(value="4")
         self.show_heights = tk.BooleanVar(value=True)
         self.show_route = tk.BooleanVar(value=True)
-        self.route_branch = tk.StringVar(value=ALL_BRANCHES)   # SPEC.md 141.58.43: the route shown and edited
+        self.route_branch = tk.StringVar(value=ALL_BRANCHES)   # SPEC.md 142.58.43: the route shown and edited
         self.show_hard = tk.BooleanVar(value=True)
         self.xray = tk.BooleanVar(value=True)
-        self.show_gaps = tk.BooleanVar(value=False)   # the gap band's candidates on the Iso view (141.58.21)
+        self.show_gaps = tk.BooleanVar(value=False)   # the gap band's candidates on the Iso view (142.58.21)
         self.gap_min = tk.IntVar(value=4)             # ... with at least this many feet (or marked)
         self.adapter = tk.StringVar(value="cga")
         self.strict = tk.BooleanVar(value=False)
         self.part = None                # the palette entry chosen: (name, mode, template, hint)
         self.area = None                # the selected AREA, cells (x0, y0, x1, y1) inclusive
-        self.path_pick = []             # the cells Ctrl-clicked for a Tube or Chute (SPEC.md 141.58.27)
+        self.path_pick = []             # the cells Ctrl-clicked for a Tube or Chute (SPEC.md 142.58.27)
         self.sels = []                  # Ctrl-click's MULTI-selection: lines (self.sel the last one)
-        self.clip = None                # Copy's course text (SPEC.md 141.58.57), beside the system clipboard
+        self.clip = None                # Copy's course text (SPEC.md 142.58.57), beside the system clipboard
         self.drag = None
         self.good = None                # the last analysis that laid out (shown while one does not)
-        self.undo_mark = None           # SPEC.md 141.58.62: (text, undo depth) the banner's Undo takes back
+        self.undo_mark = None           # SPEC.md 142.58.62: (text, undo depth) the banner's Undo takes back
         self.tmp = tempfile.mkdtemp(prefix="bbedit-")
         self.pic = None                 # the Iso picture: {meta, img_cga, img_herc, owners}
         self.pic_err = None             # (the text the last picture compiled, and its refusal or None)
         self.pic_job = self.check_job = None
         self.pic_after = self.check_after = None
-        self.occ_job = self.occ_after = None    # SPEC.md 141.58.85: the occluders alone, after a noocclude edit
+        self.occ_job = self.occ_after = None    # SPEC.md 142.58.85: the occluders alone, after a noocclude edit
         self.occ_runs = 0                       # (how many it has started: the Xvfb check counts them)
-        self.route_job = None                   # SPEC.md 141.58.92: the check's ROUTE, finished in the background
-        self.last_act = time.monotonic()        # SPEC.md 141.58.92: the author's last ACTIVITY (_activity)
+        self.route_job = None                   # SPEC.md 142.58.92: the check's ROUTE, finished in the background
+        self.last_act = time.monotonic()        # SPEC.md 142.58.92: the author's last ACTIVITY (_activity)
         self.runs = {"pic": 0, "check": 0, "occ": 0, "route": 0}    # (jobs started, and killed: tools/bbedidle.py)
         self.kills = {"pic": 0, "check": 0, "occ": 0, "route": 0}
         self.check = None               # the last full check's result
@@ -460,7 +460,7 @@ class App(object):
         em.add_command(label="Undo", command=self.undo, accelerator="Ctrl+Z")
         em.add_command(label="Redo", command=self.redo, accelerator="Ctrl+Y")
         em.add_separator()
-        em.add_command(label="Cut", command=self.cut_sel, accelerator="Ctrl+X")       # SPEC.md 141.58.57
+        em.add_command(label="Cut", command=self.cut_sel, accelerator="Ctrl+X")       # SPEC.md 142.58.57
         em.add_command(label="Copy", command=self.copy_sel, accelerator="Ctrl+C")
         em.add_command(label="Paste", command=self.paste, accelerator="Ctrl+V")
         em.add_command(label="Duplicate", command=self.duplicate, accelerator="Ctrl+D")
@@ -483,7 +483,7 @@ class App(object):
         cm.add_checkbutton(label="Treat warnings as errors (--strict)", variable=self.strict,
                            command=self.run_check)
         cm.add_separator()
-        cm.add_command(label="Replay a run or demo in Test Roll...", command=self.replay_roll)   # SPEC.md 141.58.79
+        cm.add_command(label="Replay a run or demo in Test Roll...", command=self.replay_roll)   # SPEC.md 142.58.79
         mb.add_cascade(label="Course", menu=cm)
         r.config(menu=mb)
         for k, fn in (("<Control-n>", self.new), ("<Control-o>", self.open_dialog), ("<Control-s>", self.save),
@@ -495,7 +495,7 @@ class App(object):
                 r.bind_all(k, lambda e, fn=fn: (fn(), "break")[1])
             except tk.TclError:
                 pass
-        # SPEC.md 141.58.57: Cut, Copy and Paste are the COURSE's on the Build tab, and a field's own anywhere else
+        # SPEC.md 142.58.57: Cut, Copy and Paste are the COURSE's on the Build tab, and a field's own anywhere else
         # (a text field's class binding has already copied its text when this runs: it is left to it)
         for k, fn in (("<Control-c>", self.copy_sel), ("<Control-v>", self.paste), ("<Control-x>", self.cut_sel)) + (
                 (("<Command-c>", self.copy_sel), ("<Command-v>", self.paste), ("<Command-x>", self.cut_sel))
@@ -513,16 +513,16 @@ class App(object):
         ttk.Button(tb, text="Undo", command=self.undo).pack(side="left")
         ttk.Button(tb, text="Redo", command=self.redo).pack(side="left", padx=(2, 8))
         ttk.Button(tb, text="Test Roll", command=self.test_roll).pack(side="left")
-        self.roll_l = ttk.Label(tb, text="from the start", foreground="#555")   # (where it will start: 141.58.25)
+        self.roll_l = ttk.Label(tb, text="from the start", foreground="#555")   # (where it will start: 142.58.25)
         self.roll_l.pack(side="left", padx=(4, 8))
-        ttk.Button(tb, text="Autopilot", command=self.autopilot_roll).pack(side="left", padx=(0, 8))  # 141.58.50
+        ttk.Button(tb, text="Autopilot", command=self.autopilot_roll).pack(side="left", padx=(0, 8))  # 142.58.50
         self.badge_err = ttk.Label(tb, text="", foreground="#b3261e")
         self.badge_err.pack(side="right", padx=4)
         self.badge_warn = ttk.Label(tb, text="", foreground="#8a6d00")
         self.badge_warn.pack(side="right", padx=4)
 
         # status bar
-        # (SPEC.md 141.58.54: Cancel and the bar packed FIRST, so a long message never pushes them off the
+        # (SPEC.md 142.58.54: Cancel and the bar packed FIRST, so a long message never pushes them off the
         #  window; the two messages are cut to the room left, with an ellipsis, and a click shows the whole)
         sb = self.sbar = ttk.Frame(r, padding=(6, 2))
         sb.pack(side="bottom", fill="x")
@@ -545,9 +545,9 @@ class App(object):
         self._build_build_tab()
         self._build_course_tab()
         self._build_source_tab()
-        self.shapes = bbedshape.ShapeEditor(self, self.tk, self.ttk, Job, hcolour)   # SPEC.md 141.58.29: in place
-        self.map = bbedmap.MapTab(self, self.nb, self.tk, self.ttk, _photo)                  # SPEC.md 141.58.20
-        self.kittab = bbedkit.KitTab(self, self.nb, Job, _photo)                             # SPEC.md 141.58.52
+        self.shapes = bbedshape.ShapeEditor(self, self.tk, self.ttk, Job, hcolour)   # SPEC.md 142.58.29: in place
+        self.map = bbedmap.MapTab(self, self.nb, self.tk, self.ttk, _photo)                  # SPEC.md 142.58.20
+        self.kittab = bbedkit.KitTab(self, self.nb, Job, _photo)                             # SPEC.md 142.58.52
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self._tab_changed())
 
     def _build_build_tab(self):
@@ -575,15 +575,15 @@ class App(object):
         self.add_name.pack(anchor="w")
         self.add_desc = ttk.Label(addf, text="", wraplength=220, foreground="#444")
         self.add_desc.pack(anchor="w")
-        wrap_to(self.add_desc, addf, 24)                     # (the panel's width: 141.58.54)
-        self.add_opts = ttk.Frame(addf)         # a diagonal part's choice (SPEC.md 141.58.53), shown for one
+        wrap_to(self.add_desc, addf, 24)                     # (the panel's width: 142.58.54)
+        self.add_opts = ttk.Frame(addf)         # a diagonal part's choice (SPEC.md 142.58.53), shown for one
         self.add_choice = tk.StringVar()
         self.add_opts_for = None
         self.add_btn = ttk.Button(addf, text="Add to the selection", command=self.add_part)
         self.add_btn.pack(fill="x", pady=(6, 2))
         self.add_where = ttk.Label(addf, text="", wraplength=220, foreground="#666")
         self.add_where.pack(anchor="w")
-        wrap_to(self.add_where, addf, 24)                     # (the panel's width: 141.58.54)
+        wrap_to(self.add_where, addf, 24)                     # (the panel's width: 142.58.54)
         pw.add(left, weight=0)
 
         # view
@@ -600,7 +600,7 @@ class App(object):
                         command=self._tool_changed).pack(side="left")
         ttk.Label(vb, text="   New floor height").pack(side="left")
         ttk.Spinbox(vb, from_=-20, to=60, increment=0.5, width=5, textvariable=self.height).pack(side="left")
-        # the view's own options: a row of their own under the tools (SPEC.md 141.58.54 - beside them they ran
+        # the view's own options: a row of their own under the tools (SPEC.md 142.58.54 - beside them they ran
         # off the right of the view at the window's first size)
         vb2 = self.vb2 = ttk.Frame(mid, padding=(4, 0, 4, 4))
         vb2.pack(side="top", fill="x")
@@ -608,14 +608,14 @@ class App(object):
         self.plan_opts.pack(side="left")
         for txt, v in (("Height map", self.show_heights), ("Route", self.show_route), ("Hard to see", self.show_hard)):
             ttk.Checkbutton(self.plan_opts, text=txt, variable=v, command=self._redraw).pack(side="left")
-            if v is self.show_route:            # SPEC.md 141.58.43: which branch of the route to show and edit
+            if v is self.show_route:            # SPEC.md 142.58.43: which branch of the route to show and edit
                 self.br_cb = ttk.Combobox(self.plan_opts, textvariable=self.route_branch, state="readonly",
                                           width=14, values=(ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH))
                 self.br_cb.pack(side="left", padx=(0, 6))
                 self.br_cb.bind("<<ComboboxSelected>>", self._branch_chosen)
         self.iso_opts = ttk.Frame(vb2)
         # (two lines: the card and X-ray, then the occluder overlays - on one they ran 61 px off the view at the
-        #  window's first size, SPEC.md 141.58.54)
+        #  window's first size, SPEC.md 142.58.54)
         iso1 = ttk.Frame(self.iso_opts)
         iso1.pack(side="top", anchor="w")
         self.iso_occ_row = ttk.Frame(self.iso_opts)
@@ -625,7 +625,7 @@ class App(object):
                             command=self._redraw).pack(side="left")
         ttk.Checkbutton(iso1, text="X-ray the selection", variable=self.xray,
                         command=self._redraw).pack(side="left", padx=6)
-        # the gap band's row (SPEC.md 141.58.21): the Iso view's alone, under the toolbar
+        # the gap band's row (SPEC.md 142.58.21): the Iso view's alone, under the toolbar
         self.gap_row = ttk.Frame(mid, padding=(4, 0, 4, 4))
         ttk.Checkbutton(self.gap_row, text="Gap bands", variable=self.show_gaps,
                         command=self._gaps_toggled).pack(side="left")
@@ -635,19 +635,19 @@ class App(object):
         ttk.Label(self.gap_row, text="px wide").pack(side="left")
         self.gap_l = ttk.Label(self.gap_row, text="", foreground="#0b6b80", justify="left")   # (a line of its
         wrap_to(self.gap_l, self.gap_row, 40)                           # own under the row while it says something)
-        self.occ = bbedocc.OccView(self, self.iso_occ_row)  # SPEC.md 141.58.32: the Occluders and Shade overlays (beside
-        #                                                  X-ray since 141.58.54: beside Gap bands they ran off the view)
-        self.kit_row = ttk.Frame(mid, padding=(4, 0, 4, 4))     # SPEC.md 141.58.52: the Kit overlay, a row of its own
+        self.occ = bbedocc.OccView(self, self.iso_occ_row)  # SPEC.md 142.58.32: the Occluders and Shade overlays (beside
+        #                                                  X-ray since 142.58.54: beside Gap bands they ran off the view)
+        self.kit_row = ttk.Frame(mid, padding=(4, 0, 4, 4))     # SPEC.md 142.58.52: the Kit overlay, a row of its own
         self.kitv = bbedkit.KitView(self, self.kit_row)
         self.gap_row_after = vb2
-        # SPEC.md 141.58.56: the banner is the WINDOW's, over the notebook - an edit refused, or an error, from any
+        # SPEC.md 142.58.56: the banner is the WINDOW's, over the notebook - an edit refused, or an error, from any
         # tab shows in the tab it was made in (it was the Build tab's, so the Course, Source, Map and Kit tabs'
         # errors were a cut line in the status bar)
         self.banner = tk.Frame(self.root, background="#fde2df", padx=8, pady=6)
         self.banner_l = tk.Label(self.banner, text="", background="#fde2df", foreground="#5c1510",
                                  justify="left", anchor="w", wraplength=700)
         # (the buttons packed FIRST and the text wrapped to what they leave, so a long refusal never pushes them
-        #  off the view: SPEC.md 141.58.54)
+        #  off the view: SPEC.md 142.58.54)
         self.banner_dismiss = tk.Button(self.banner, text="Dismiss", command=lambda: self._banner(None))
         self.banner_dismiss.pack(side="right")
         self.banner_keep = tk.Button(self.banner, text="Undo this change", command=self._undo_banner)
@@ -662,7 +662,7 @@ class App(object):
         self.cv = tk.Canvas(cf, background="#2b2f36", highlightthickness=0)
         xs = ttk.Scrollbar(cf, orient="horizontal", command=self.cv.xview)
         ys = ttk.Scrollbar(cf, orient="vertical", command=self.cv.yview)
-        self.cv.configure(xscrollcommand=lambda *a: (xs.set(*a), self._pin_rulers()),     # 141.58.42: the
+        self.cv.configure(xscrollcommand=lambda *a: (xs.set(*a), self._pin_rulers()),     # 142.58.42: the
                           yscrollcommand=lambda *a: (ys.set(*a), self._pin_rulers()))     # grid numbers stay put
         self._rul_at = (0.0, 0.0)
         self.cv.grid(row=0, column=0, sticky="nsew")
@@ -679,14 +679,14 @@ class App(object):
         self.fix_l = ttk.Label(self.fixbar, text="", wraplength=640, foreground="#7a1a14", justify="left")
         self.fix_l.pack(side="left", fill="x", expand=True)
         self.fix_b = ttk.Button(self.fixbar, text="", command=self.do_fix)
-        # SPEC.md 141.58.63: beside a stale noocclude's own fix, every stale one taken out in ONE edit (one build)
+        # SPEC.md 142.58.63: beside a stale noocclude's own fix, every stale one taken out in ONE edit (one build)
         self.fix_all_b = ttk.Button(self.fixbar, text="", command=self.do_fix_all_stale)
-        # SPEC.md 141.58.84: ANY warning row accepted from here (`accept <kind> [<wx> <wy>]`), or all of its kind
+        # SPEC.md 142.58.84: ANY warning row accepted from here (`accept <kind> [<wx> <wy>]`), or all of its kind
         self.acc_b = ttk.Button(self.fixbar, text="Accept this warning", command=lambda: self.do_accept(False))
         self.acc_all_b = ttk.Button(self.fixbar, text="", command=lambda: self.do_accept(True))
         self.acc_w = None
         self.fix = None
-        self.fixbar.bind("<Configure>", lambda e: self._fit_fix())       # (141.58.54: wrapped to the view)
+        self.fixbar.bind("<Configure>", lambda e: self._fit_fix())       # (142.58.54: wrapped to the view)
         self.probs = ttk.Treeview(pf, show="tree", height=4, selectmode="browse")
         self.probs.column("#0", width=600, stretch=True)
         self.probs.pack(fill="x")
@@ -701,7 +701,7 @@ class App(object):
         c.bind("<ButtonRelease-1>", self._release)
         c.bind("<Motion>", self._hover)
         for seq in ("<Motion>", "<ButtonPress>", "<B1-Motion>", "<B2-Motion>", "<B3-Motion>"):
-            c.bind(seq, self._activity, add="+")    # SPEC.md 141.58.92: working over the course is ACTIVITY
+            c.bind(seq, self._activity, add="+")    # SPEC.md 142.58.92: working over the course is ACTIVITY
         c.bind("<MouseWheel>", self._wheel)
         c.bind("<Button-4>", lambda e: self.set_zoom(self.zoom * 1.25))
         c.bind("<Button-5>", lambda e: self.set_zoom(self.zoom / 1.25))
@@ -712,7 +712,7 @@ class App(object):
         c.bind("<B3-Motion>", lambda e: c.scan_dragto(e.x, e.y, gain=1))
         r = self.root
         for seq in ("<KeyPress>", "<ButtonPress>", "<<MenuSelect>>"):
-            r.bind_all(seq, self._activity, add="+")    # (SPEC.md 141.58.92: typing, clicks and menus anywhere)
+            r.bind_all(seq, self._activity, add="+")    # (SPEC.md 142.58.92: typing, clicks and menus anywhere)
         r.bind("<Tab>", self._toggle_view)
         r.bind("<Escape>", lambda e: self._escape())
         r.bind("<Delete>", lambda e: self._key_delete(e))
@@ -723,7 +723,7 @@ class App(object):
         r.bind("<equal>", lambda e: self.set_zoom(self.zoom * 1.25))
         r.bind("<minus>", lambda e: self.set_zoom(self.zoom / 1.25))
 
-        # inspector: a column of its own width that SCROLLS (SPEC.md 141.58.54) - a tube's or a chute's rows are
+        # inspector: a column of its own width that SCROLLS (SPEC.md 142.58.54) - a tube's or a chute's rows are
         # taller than the window, and the text in it wraps to whatever width the sash gives it
         outer, right, self.ins_cv = self.scroll_column(pw, INS_W, padding=8, on_width=self._ins_resized)
         self.ins_outer, self.ins_right = outer, right
@@ -733,7 +733,7 @@ class App(object):
         self.ins_line = ttk.Label(right, text="", foreground="#555", wraplength=310)
         wrap_to(self.ins_line, right, 24)
         self.ins_line.pack(anchor="w", pady=(0, 6))
-        self.ins_also = ttk.Frame(right)        # every other part on the clicked cell (SPEC.md 141.58.28)
+        self.ins_also = ttk.Frame(right)        # every other part on the clicked cell (SPEC.md 142.58.28)
         self.ins_also.pack(fill="x", pady=(0, 6))
         self.ins_body = ttk.Frame(right)
         self.ins_body.pack(fill="x")
@@ -758,7 +758,7 @@ class App(object):
         self._fill_add()
 
     def _fit_ins(self):
-        """SPEC.md 141.58.54: the inspector's own wrapping - each wrapped hint narrowed to the room left of it in
+        """SPEC.md 142.58.54: the inspector's own wrapping - each wrapped hint narrowed to the room left of it in
         the column, and a long check box's words broken onto lines of their own - so a row written for one width
         never runs off the side of another. Narrows only from each control's own width, so it re-fits both ways"""
         import tkinter.font as tkfont
@@ -811,7 +811,7 @@ class App(object):
         self._ins_fit_after = self.root.after(30, self._fit_ins)
 
     def scroll_column(self, parent, width, padding=0, on_width=None):
-        """SPEC.md 141.58.54: a column WIDTH px wide (as it opens) whose content scrolls up and down and is laid
+        """SPEC.md 142.58.54: a column WIDTH px wide (as it opens) whose content scrolls up and down and is laid
         out to the column's width - the inspector's, and the Kit tab's list. -> (outer, the frame to fill, canvas)"""
         tk, ttk = self.tk, self.ttk
         outer = ttk.Frame(parent)
@@ -859,7 +859,7 @@ class App(object):
         self.cv_ball = tk.StringVar()
         self.cv_music = tk.StringVar()
         self.cv_pal = tk.StringVar()
-        self.cv_ground = tk.StringVar()             # SPEC.md 141.58.96: `palette ... ground <n>`
+        self.cv_ground = tk.StringVar()             # SPEC.md 142.58.96: `palette ... ground <n>`
         self.cv_target = tk.StringVar()
         self.cv_limit = tk.StringVar()
         self.cv_gold = tk.StringVar()
@@ -867,11 +867,11 @@ class App(object):
         self.cv_gstyle = tk.StringVar()
         self.cv_cstrict = tk.BooleanVar()
         self.cv_mbanded = tk.BooleanVar()
-        self.cv_lock = tk.BooleanVar()              # SPEC.md 141.45: `lock across`
-        self.cv_stops = {e: tk.BooleanVar() for e in B.STOP_EDGES}     # SPEC.md 141.45.4, 141.45.5: `stop`
-        self.cv_over = tk.BooleanVar()              # SPEC.md 141.45.6: `stop ... over [wx0 wy0 wx1 wy1]`
+        self.cv_lock = tk.BooleanVar()              # SPEC.md 142.45: `lock across`
+        self.cv_stops = {e: tk.BooleanVar() for e in B.STOP_EDGES}     # SPEC.md 142.45.4, 142.45.5: `stop`
+        self.cv_over = tk.BooleanVar()              # SPEC.md 142.45.6: `stop ... over [wx0 wy0 wx1 wy1]`
         self.cv_overc = tk.StringVar()
-        # SPEC.md 141.58.55: what the author TYPES on the Course tab is theirs until it is applied - a refill from
+        # SPEC.md 142.58.55: what the author TYPES on the Course tab is theirs until it is applied - a refill from
         # the course (any edit, an undo, a save) never throws it away, Save applies it first, and only opening
         # or starting another course drops it (as the Source tab's working copy, src_dirty)
         self.cv_dirty = False
@@ -910,8 +910,8 @@ class App(object):
                         variable=self.cv_cstrict).grid(row=len(rows), column=0, columnspan=3, sticky="w", pady=4)
         ttk.Checkbutton(g, text="Give each band its own mask table (`masks banded`):\nup to 256 occluder masks a "
                         "band of 16 block rows, not 256 in all", variable=self.cv_mbanded
-                        ).grid(row=len(rows) + 1, column=0, columnspan=3, sticky="w")      # SPEC.md 141.52, 141.58.45
-        cam = ttk.Frame(g)                          # SPEC.md 141.58: the camera's course flags (141.45)
+                        ).grid(row=len(rows) + 1, column=0, columnspan=3, sticky="w")      # SPEC.md 142.52, 142.58.45
+        cam = ttk.Frame(g)                          # SPEC.md 142.58: the camera's course flags (142.45)
         cam.grid(row=len(rows) + 2, column=0, columnspan=3, sticky="w", pady=(6, 0))
         ttk.Checkbutton(cam, text="Hold the camera across (`lock across`)", variable=self.cv_lock
                         ).grid(row=0, column=0, columnspan=5, sticky="w")
@@ -928,11 +928,11 @@ class App(object):
                   "finish's own)", foreground="#666", wraplength=640, justify="left").grid(row=3, column=0,
                                                                                          columnspan=5, sticky="w")
         ttk.Button(g, text="Apply", command=self.apply_course).grid(row=len(rows) + 3, column=0, sticky="w", pady=4)
-        self.cv_note = ttk.Label(g, text="", foreground="#a40")    # SPEC.md 141.58.55: "not applied yet"
+        self.cv_note = ttk.Label(g, text="", foreground="#a40")    # SPEC.md 142.58.55: "not applied yet"
         self.cv_note.grid(row=len(rows) + 3, column=1, columnspan=4, sticky="w", pady=4)
         ttk.Label(g, text="Extras the course loads (`uses`) are added for you as you place parts.",
                   foreground="#666").grid(row=len(rows) + 4, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        self.cv_artw = ttk.Button(g, text="Convert the art to world positions",    # SPEC.md 141.58.89: shown
+        self.cv_artw = ttk.Button(g, text="Convert the art to world positions",    # SPEC.md 142.58.89: shown
                                   command=self.convert_art_world)                  # while a legacy art is left
         self.cv_artw.grid(row=len(rows) + 5, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
@@ -940,7 +940,7 @@ class App(object):
         c.grid(row=0, column=1, sticky="nsew")
         f.columnconfigure(1, weight=1)
         f.rowconfigure(0, weight=1)
-        top = ttk.Frame(c)                          # (two lines: on one they ran off the tab, 141.58.54)
+        top = ttk.Frame(c)                          # (two lines: on one they ran off the tab, 142.58.54)
         top.pack(fill="x")
         ttk.Button(top, text="Check now", command=self.run_check).pack(side="left")
         ttk.Button(top, text="Put this course in the game...", command=self.put_in_game).pack(side="right")
@@ -951,7 +951,7 @@ class App(object):
         wrap_to(self.check_l, c, 24)
         self.checks = ttk.Treeview(c, show="tree", height=7)
         self.checks.column("#0", width=600, stretch=True)
-        self.checks.pack(fill="x")             # (fixed: the stats box below takes the rest, 141.58.51)
+        self.checks.pack(fill="x")             # (fixed: the stats box below takes the rest, 142.58.51)
         self.checks.tag_configure("err", foreground="#b3261e")
         self.checks.tag_configure("warn", foreground="#8a6d00")
         self.checks.tag_configure("ok", foreground="#2e7d32")
@@ -959,11 +959,11 @@ class App(object):
         self.checks.bind("<<TreeviewSelect>>", lambda e: self._pick_check())
         self.check_hint = (ttk.Label(c, text="Errors stop a build. Warnings never do; mark an element `hidden` "
                                      "(its inspector) or "
-                  "`accept` a warning to keep it under --strict (SPEC.md 141.58.5).", wraplength=520,
+                  "`accept` a warning to keep it under --strict (SPEC.md 142.58.5).", wraplength=520,
                   foreground="#444"))
         self.check_hint.pack(anchor="w", pady=(6, 0))
         wrap_to(self.check_hint, c, 24)
-        # SPEC.md 141.58.51: the course's STATS, off the last full check's compile (bbedjob.course_stats)
+        # SPEC.md 142.58.51: the course's STATS, off the last full check's compile (bbedjob.course_stats)
         sf = ttk.LabelFrame(c, text="Course stats", padding=6)
         sf.pack(fill="both", expand=True, pady=(8, 0))
         self.stats = tk.Text(sf, height=16, width=70, wrap="word", borderwidth=0, takefocus=0,
@@ -982,7 +982,7 @@ class App(object):
         self.stats.config(state="disabled")
 
     def put_in_game(self):
-        """ADD TO THE GAME (SPEC.md 141.58.17): tools/bbgame.py as a process - BONANZA.O88 with the shipped
+        """ADD TO THE GAME (SPEC.md 142.58.17): tools/bbgame.py as a process - BONANZA.O88 with the shipped
         courses and this one on the pathway's pad 0, or a floppy holding it (an .img name)"""
         import shutil
         from tkinter import filedialog, messagebox
@@ -997,7 +997,7 @@ class App(object):
             return
         trap = messagebox.askyesno(TITLE, "Check for softlocks first?\n\nNO TRAP searches every flag and pad for a "
                                    "place the ball can reach but never leave (a way to the goal for each ball). "
-                                   "It only WARNS if it finds one (SPEC.md 141.14.4.1.6): the game is built either "
+                                   "It only WARNS if it finds one (SPEC.md 142.14.4.1.6): the game is built either "
                                    "way, unless the course says `strict`. It can take minutes on a big course, "
                                    "and it cannot see every trick a player can do.", default="no")
         work = tempfile.mkdtemp(prefix="bbgame-")
@@ -1040,7 +1040,7 @@ class App(object):
         self.root.after(500, wait)
 
     def _build_source_tab(self):
-        """SPEC.md 141.58.38: the course's text, EDITABLE - typing changes a working copy; Apply (Ctrl+Enter, or
+        """SPEC.md 142.58.38: the course's text, EDITABLE - typing changes a working copy; Apply (Ctrl+Enter, or
         leaving the tab) puts it in the course as ONE undo step through the checked edit (never refused: it is
         the author's own text, and a refusal shows in the problems list), Revert throws it away. The gutter's
         line numbers are read-only: a double-click there (or a Ctrl-double-click in the text) selects that
@@ -1113,7 +1113,7 @@ class App(object):
         self._edit(self.doc.set_text, text, label="edit the source", _allow=True)
         self._fill_source()
         err = self.doc.analysis()["error"]
-        if err:                         # SPEC.md 141.58.56: an error shows where it was made, over this tab
+        if err:                         # SPEC.md 142.58.56: an error shows where it was made, over this tab
             self._error("Applied the text. It does not build: %s" % explain(err).split("\n")[0])
         else:
             self._msg("Applied the text (one undo step)")
@@ -1129,7 +1129,7 @@ class App(object):
             return
         text = ('course NEW "New course"\nwidth 64\nball rubber\nmusic fairway\n\n'
                 "floor rect 4 4 14 12 flat 4\nstart 5 5\ngoal rect 12 10 14 12 flat 4\nclock 13 9\n"
-                "target 30\nway 5 5\nway 13 11\n")     # (what the game build asks of every course: SPEC.md 141.58.23)
+                "target 30\nway 5 5\nway 13 11\n")     # (what the game build asks of every course: SPEC.md 142.58.23)
         self._set_doc(E.Document(text))
 
     def open_dialog(self):
@@ -1163,16 +1163,16 @@ class App(object):
         self.good = None
         self.pic = None
         self.check = None
-        self.cv_dirty = False                   # SPEC.md 141.58.55: another course: its own settings, not these
+        self.cv_dirty = False                   # SPEC.md 142.58.55: another course: its own settings, not these
         self._banner(None)
         self._fill_recent()
         self._changed("open")
         self.root.after(50, self._fit)
-        if bbedmap.is_map(d.text()):            # a pathway opens on its Map tab (SPEC.md 141.58.20)
+        if bbedmap.is_map(d.text()):            # a pathway opens on its Map tab (SPEC.md 142.58.20)
             self.nb.select(self.map.frame)
 
     def save(self):
-        if self.cv_dirty:                       # SPEC.md 141.58.55: the Course tab's typed fields go in first
+        if self.cv_dirty:                       # SPEC.md 142.58.55: the Course tab's typed fields go in first
             self.apply_course()
         if self.doc.path is None:
             return self.save_as()
@@ -1188,7 +1188,7 @@ class App(object):
         self._title()
 
     def save_as(self):
-        if self.cv_dirty:                       # SPEC.md 141.58.55
+        if self.cv_dirty:                       # SPEC.md 142.58.55
             self.apply_course()
         from tkinter import filedialog
         p = filedialog.asksaveasfilename(title="Save the course", defaultextension=".bbc",
@@ -1275,10 +1275,10 @@ class App(object):
         self._msg("Redid: %s" % lab if lab else "Nothing to redo")
 
     def _edit(self, fn, *a, _allow=False, **kw):
-        """every edit the window makes: done, `uses` added for it, and KEPT. SPEC.md 141.58.62 (the owner,
+        """every edit the window makes: done, `uses` added for it, and KEPT. SPEC.md 142.58.62 (the owner,
         2026-11-29): an edit is never undone behind the author's back - one that leaves the course refused where
         it was not before stays in the course, the banner saying why in plain words with an Undo button, the
-        problems list showing it red, and a warning it adds is named in the status line. SPEC.md 141.58.38:
+        problems list showing it red, and a warning it adds is named in the status line. SPEC.md 142.58.38:
         "where it was not before" is by the error's IDENTITY (its statement and words, not its line number)
         against every error the course was already refused for - and what only made sense on ground the edit
         removed (a float floating nothing, its paint) goes with it"""
@@ -1288,8 +1288,8 @@ class App(object):
         known = self.doc.error_keys() if before else set()
         n0 = len(self.doc.undo_stack)
         m0 = [(x, y) for _l, x, y, b_ in self._ways() if b_ is None] \
-            if hasattr(self, "_ways") else None     # (SPEC.md 141.58.82: the forks' main points)
-        self._hushed = []                       # (SPEC.md 141.58.85: the steps of ONE edit - a noocclude rewritten as
+            if hasattr(self, "_ways") else None     # (SPEC.md 142.58.82: the forks' main points)
+        self._hushed = []                       # (SPEC.md 142.58.85: the steps of ONE edit - a noocclude rewritten as
         try:                                    # 34 lines is 68 - make ONE change: redrawn and scheduled once)
             r = fn(*a, **kw)
         except E.EditError as e:
@@ -1300,7 +1300,7 @@ class App(object):
             if hushed:
                 self._changed(hushed[-1])
         added = self.doc.auto_uses()
-        # SPEC.md 141.58.57: a part past the grid's edge moves the WHOLE course back inside, when there is room
+        # SPEC.md 142.58.57: a part past the grid's edge moves the WHOLE course back inside, when there is room
         shift = self.doc.auto_shift() if len(self.doc.undo_stack) > n0 and not E._GRID_ERR.search(before or "") \
             else None
         self.doc.last_shift = shift.get("moved") if shift else None
@@ -1312,7 +1312,7 @@ class App(object):
             self._note = ("It reached the edge of the course's grid, so the builder moved the whole course %s "
                           "(every part with it; the picture is the same). " % shift_words(*shift["moved"])) + self._note
         if m0 is not None and len(self.doc.undo_stack) > n0 and App._carry_forks(self, m0):
-            self.doc.merge_since(n0)            # (SPEC.md 141.58.82: renumbered in the same undo step)
+            self.doc.merge_since(n0)            # (SPEC.md 142.58.82: renumbered in the same undo step)
             self._note += "Branch forks renumbered with the main route. "
         if len(self.doc.undo_stack) > n0:
             gone = self.doc.drop_dependents(snap)
@@ -1325,7 +1325,7 @@ class App(object):
         def new(err):
             return err and self.doc.err_key(err) not in known
         if new(after) and E.Document.WAY_ERR.search(after) and len(self.doc.undo_stack) > n0:
-            moved = self.doc.relocate_ways()        # SPEC.md 141.58.22: a route point the edit stranded moves
+            moved = self.doc.relocate_ways()        # SPEC.md 142.58.22: a route point the edit stranded moves
             if moved:                               # to the nearest floor, in the same undo step
                 self.doc.merge_since(n0)
                 self._note += "Route point%s moved to stay on the floor: %s. " % (
@@ -1334,7 +1334,7 @@ class App(object):
                 after = self.doc.analysis()["error"]
         self.edit_note = self._note             # (what the edit did besides: a caller's own message keeps it)
         if new(after) and not _allow and len(self.doc.undo_stack) > n0:
-            # SPEC.md 141.58.62 (the owner, 2026-11-29): an edit is NEVER undone behind the author's back. What
+            # SPEC.md 142.58.62 (the owner, 2026-11-29): an edit is NEVER undone behind the author's back. What
             # the course cannot be built with stays in the editor, marked - the banner says what and offers
             # Undo, the problems list shows it red with its cells - and the next edit can fix it
             self.undo_mark = (self.doc.text(), len(self.doc.undo_stack))
@@ -1357,7 +1357,7 @@ class App(object):
                       % explain(after).split("\n")[0])
         elif self._note and len(self.doc.undo_stack) > n0:
             self._msg("Done.")
-        if warned:                              # SPEC.md 141.58.62: what the build will only WARN about
+        if warned:                              # SPEC.md 142.58.62: what the build will only WARN about
             self._msg("Done, with %d new warning%s (the list below; nothing is refused): %s" % (
                 len(warned), "" if len(warned) == 1 else "s", warned[0]["msg"].split(": ", 1)[-1][:160]))
         plus, minus = [n for n in added if not n.startswith("-")], [n[1:] for n in added if n.startswith("-")]
@@ -1368,7 +1368,7 @@ class App(object):
         return r
 
     def _new_warnings(self, w0):
-        """SPEC.md 141.58.62: the cheap check's warnings the edit added (by their words, line numbers aside), not
+        """SPEC.md 142.58.62: the cheap check's warnings the edit added (by their words, line numbers aside), not
         accepted - against W0, the warnings before it"""
         import re
 
@@ -1378,7 +1378,7 @@ class App(object):
         return [w for w in self.doc.analysis().get("warnings", []) if not w["accepted"] and key(w) not in was]
 
     def _fit_mouth(self, e, text):
-        """SPEC.md 141.58.41: a job refused TEXT because a tube's exit mouth is not wholly on its last wall's face,
+        """SPEC.md 142.58.41: a job refused TEXT because a tube's exit mouth is not wholly on its last wall's face,
         naming the largest height that is - and that tube's height is one the BUILDER wrote (the palette's, the
         kind switch's, a trace's: Document.auto_mouth), never one the author typed: the height is set to the one
         that fits, folded into the edit that made TEXT (one undo step), and the status line says so. -> True when
@@ -1421,7 +1421,7 @@ class App(object):
             self.banner_shown = True
 
     def _error(self, text):
-        """SPEC.md 141.58.56: an error from any tab - the window's banner (over every tab) and the status bar"""
+        """SPEC.md 142.58.56: an error from any tab - the window's banner (over every tab) and the status bar"""
         self._msg(text)
         self._banner(text)
 
@@ -1432,7 +1432,7 @@ class App(object):
             self.banner_l.config(wraplength=w)
 
     def _undo_banner(self):
-        """SPEC.md 141.58.62: the banner's Undo - the change it names taken back, when the course is still the
+        """SPEC.md 142.58.62: the banner's Undo - the change it names taken back, when the course is still the
         text that change left (a later edit came first: Ctrl+Z is the author's to use)"""
         mark, self.undo_mark = getattr(self, "undo_mark", None), None
         self._banner(None)
@@ -1452,7 +1452,7 @@ class App(object):
                 for ln in lines:
                     self.doc.remove(ln)
             return True
-        # SPEC.md 141.58.38: deleting the very part the course is refused for is never refused itself
+        # SPEC.md 142.58.38: deleting the very part the course is refused for is never refused itself
         self._edit(rm, _allow=self.doc.analysis()["error_line"] in lines)
 
     def duplicate(self):
@@ -1465,7 +1465,7 @@ class App(object):
             if E.coord_slots(st.toks):
                 self._edit(self.doc.move, n, 1, 1, label="duplicate %s" % st.subkind)
 
-    # -- SPEC.md 141.58.57: several parts moved together; copy, cut and paste ---------------------------------
+    # -- SPEC.md 142.58.57: several parts moved together; copy, cut and paste ---------------------------------
     def _selected(self):
         return sorted(set(self.sels) | ({self.sel} if self.sel else set()))
 
@@ -1487,7 +1487,7 @@ class App(object):
     def move_multi(self, dx, dy):
         """several selected parts dragged (or nudged) together by (DX, DY) whole cells: each keeps its own
         shape and height; a floor's, wall's or goal's own paint and hang and what stands wholly on it ride along
-        (141.58.34); the ground they land on is cut away under them; ONE checked edit"""
+        (142.58.34); the ground they land on is cut away under them; ONE checked edit"""
         sel = [ln for ln in self._selected() if E.coord_slots(self.doc.statement(ln).toks)]
         if not sel:
             return None
@@ -1575,9 +1575,9 @@ class App(object):
             return None
 
     def paste(self, text=None, at=False):
-        """SPEC.md 141.58.57: the clipboard's statements (this builder's copy, or course text copied from anywhere)
+        """SPEC.md 142.58.57: the clipboard's statements (this builder's copy, or course text copied from anywhere)
         added as new parts - the first of them in the selected area's top-left cell, else at the pointer's cell
-        when it is over the plan (141.58.60), else one cell over (diagonally) from
+        when it is over the plan (142.58.60), else one cell over (diagonally) from
         where they were, as far as it takes not to lie exactly on a copy - then selected, so they can be dragged.
         AT: a cell (a test's pointer); False asks the pointer"""
         if text is None:
@@ -1590,7 +1590,7 @@ class App(object):
         if not text or not text.strip():
             self._msg("Nothing to paste: copy a part first (select it, Ctrl+C)")
             return None
-        # SPEC.md 141.58.60: into the selected AREA when there is one (its top-left cell, wherever the pointer
+        # SPEC.md 142.58.60: into the selected AREA when there is one (its top-left cell, wherever the pointer
         # is - a menu's Paste has it off the plan), else at the pointer's cell, else one cell over
         cell = ((self.area[0], self.area[1]) if self.area else self._pointer_cell()) if at is False else at
         codes, (dx, dy), notes = self.doc.paste_plan(text, at=cell)
@@ -1646,7 +1646,7 @@ class App(object):
                                                                          for x, y in cs))
 
     def select_area(self, whole=True):
-        """SPEC.md 141.58.59: the area's parts made the selection - wholly inside it, or every one touching it -
+        """SPEC.md 142.58.59: the area's parts made the selection - wholly inside it, or every one touching it -
         so a drag moves them together, Ctrl+C copies them and Delete removes them"""
         if not self.area:
             return
@@ -1678,14 +1678,14 @@ class App(object):
         if isinstance(e.widget, (self.tk.Entry, self.ttk.Entry, self.tk.Text, self.ttk.Spinbox,
                                  self.ttk.Treeview)) or not self.sel:
             return
-        if len(self._selected()) > 1:           # SPEC.md 141.58.57: several selected move together
+        if len(self._selected()) > 1:           # SPEC.md 142.58.57: several selected move together
             self.move_multi(dx, dy)
         elif E.coord_slots(self.doc.statement(self.sel).toks):
             self.move_sel(dx, dy)
         return "break"
 
     def _ground_row(self, g):
-        """SPEC.md 141.58.96: the Background dropdown (the sixteen by number and name) and its swatch"""
+        """SPEC.md 142.58.96: the Background dropdown (the sixteen by number and name) and its swatch"""
         tk, ttk = self.tk, self.ttk
         fr = ttk.Frame(g)
         ttk.Combobox(fr, textvariable=self.cv_ground, values=GROUND_CHOICES, width=16, state="readonly"
@@ -1718,7 +1718,7 @@ class App(object):
             n.config(text="Changed - not applied yet (Apply, or Save applies it)" if self.cv_dirty else "")
 
     def apply_course(self):
-        """SPEC.md 141.58.55: the fields read, the course edited, the tab clean again - unless the edit was
+        """SPEC.md 142.58.55: the fields read, the course edited, the tab clean again - unless the edit was
         refused and undone, when what was typed is put back, still not applied"""
         typed = [v.get() for v in self._cv_vars()]
         text0 = self.doc.text()
@@ -1741,7 +1741,7 @@ class App(object):
                                                   "cv_ground", "cv_gstyle", "cv_target", "cv_limit", "cv_gold", "cv_silver",
                                                   "cv_cstrict", "cv_mbanded", "cv_lock")}
         stops = [e for e in B.STOP_EDGES if self.cv_stops[e].get()]
-        if stops and self.cv_over.get():            # SPEC.md 141.45.6: the span, after the edges
+        if stops and self.cv_over.get():            # SPEC.md 142.45.6: the span, after the edges
             stops += ["over"] + self.cv_overc.get().split()
         # (read EVERY field first: an edit below refills the Course tab from the course, which wiped what was typed
         # into the fields not yet read - the medals vanished after a `limit` was written)
@@ -1758,7 +1758,7 @@ class App(object):
                 anchor = [s.line for s in d.statements() if s.kind in ("course", "width", "ball", "uses")]
                 d.insert(code, after=anchor[-1] if anchor else 0, label="course settings")
             sts.update({s.kind: s for s in d.statements()})
-        n0 = len(d.undo_stack)                      # (SPEC.md 141.58.96: every field written is ONE undo step)
+        n0 = len(d.undo_stack)                      # (SPEC.md 142.58.96: every field written is ONE undo step)
         try:
             title = cv["cv_title"].strip().replace('"', "")
             put("course", '%s "%s"' % ("course " + (cv["cv_name"].strip().upper() or "NEW"), title or "Course"))
@@ -1766,7 +1766,7 @@ class App(object):
             put("ball", "ball %s" % cv["cv_ball"] if cv["cv_ball"] else None)
             m = cv["cv_music"]
             put("music", None if m in ("", "(default)") else "music %s" % m)
-            put("palette", palette_code(cv["cv_pal"], cv["cv_ground"]))     # SPEC.md 141.58.96
+            put("palette", palette_code(cv["cv_pal"], cv["cv_ground"]))     # SPEC.md 142.58.96
             g = cv["cv_gstyle"]
             put("gatestyle", None if g in ("", "(default)") else "gatestyle %s" % g)
             t = cv["cv_target"]
@@ -1777,8 +1777,8 @@ class App(object):
             put("medals", "medals %s %s" % (gd, sv) if gd and sv else None)
             put("strict", "strict" if cv["cv_cstrict"] else None)
             put("masks", "masks banded" if cv["cv_mbanded"] else None)
-            put("lock", "lock across" if cv["cv_lock"] else None)          # SPEC.md 141.45
-            put("stop", "stop " + " ".join(stops) if stops else None)      # SPEC.md 141.45.4 - 141.45.6
+            put("lock", "lock across" if cv["cv_lock"] else None)          # SPEC.md 142.45
+            put("stop", "stop " + " ".join(stops) if stops else None)      # SPEC.md 142.45.4 - 142.45.6
         except E.EditError as e:
             self._error(str(e))
         d.merge_since(n0, "course settings")
@@ -1808,7 +1808,7 @@ class App(object):
         self._fill_add()
         self._redraw()
 
-    # -- a path traced on the plan (SPEC.md 141.58.27) -----------------------------
+    # -- a path traced on the plan (SPEC.md 142.58.27) -----------------------------
     @staticmethod
     def _is_path_part(it):
         return bool(it) and it[0].split()[0] in ("Tube", "Chute")
@@ -1827,7 +1827,7 @@ class App(object):
     def _add_traced(self, it):
         """the chosen Tube or Chute laid along the traced path: its turns found (each leg along an axis), the
         tube's body its own (the compiler lays it), an end off the floor given a floor tile at the height of
-        the nearest floor - then shown on the Shapes tab to draft further. SPEC.md 141.58.41: ground goes only on
+        the nearest floor - then shown on the Shapes tab to draft further. SPEC.md 142.58.41: ground goes only on
         an EMPTY cell, never over one the course has (a wall stays a wall); a tube traced onto a wall with a floor
         next along its last leg comes out on that floor, the wall its last body cell (a DROP's mouth on its face)"""
         pts = bbedshape.axis_path([[x, y, None] for (x, y) in self.path_pick])
@@ -1875,7 +1875,7 @@ class App(object):
         code = bbedshape.code(sh)
         n_ = self._edit(self.doc.replace_area, None, ground=ground, then=[code], kinds=(),
                         label="add a %s along a path" % kind.lower())
-        if n_ and E.mouth_height(code) is not None:     # (SPEC.md 141.58.41: the builder's height)
+        if n_ and E.mouth_height(code) is not None:     # (SPEC.md 142.58.41: the builder's height)
             self.doc.auto_mouth.add(code)
         if n_:
             self.path_pick = []
@@ -1887,7 +1887,7 @@ class App(object):
                          ", out onto the floor past the wall (%d, %d)" % onto if onto else ""))
 
     def _fit_shape(self, kind, area, h):
-        """a hump, pit or chute fitted INSIDE the selected area (SPEC.md 141.58.30) - a hump's and a pit's position is
+        """a hump, pit or chute fitted INSIDE the selected area (SPEC.md 142.58.30) - a hump's and a pit's position is
         a cell CORNER (a dome lays the 2 x 2 cells round it, a pit the cells within its radius), so the area's
         corner would put the shape half outside it: a hump a dome centred in a square area or a ridge the length
         of a long one, a pit centred at the largest radius it holds (2 - 4), a chute along the area's longer
@@ -1895,14 +1895,14 @@ class App(object):
         x0, y0, x1, y1 = area
         w, ht = x1 - x0 + 1, y1 - y0 + 1
         f = lambda v: ("%d" % v) if v == int(v) else ("%g" % v)      # noqa: E731
-        if kind in ("hump", "pit"):                     # SPEC.md 141.58.76: an AREA pit or hump over the whole area,
+        if kind in ("hump", "pit"):                     # SPEC.md 142.58.76: an AREA pit or hump over the whole area,
             return self._fit_area(kind, area, f(h))     # its depth or height one the area takes
         if w >= ht:                                     # a chute along x through the area's middle row
             return "chute 1 round depth 5 way %d %d %s way %d %d" % (x0, y0 + ht // 2, f(h), x1, y0 + ht // 2)
         return "chute 1 round depth 5 way %d %d %s way %d %d" % (x0 + w // 2, y0, f(h), x0 + w // 2, y1)
 
     def _fit_area(self, kind, area, z):
-        """SPEC.md 141.58.76: `pit rect` / `hump rect` over the selected AREA (inclusive cells) - one cell clicked is
+        """SPEC.md 142.58.76: `pit rect` / `hump rect` over the selected AREA (inclusive cells) - one cell clicked is
         a 2 x 2 hump or a 6 x 6 pit round it - its depth or height the STANDARD one (pit 16 px, hump 6) where the
         area takes it, else the most it takes (bbcourse.field_max), so a plain Add is never refused or warned of.
         An area under 2 cells across or over 16 along is said in plain words -> the statement, or None"""
@@ -1933,7 +1933,7 @@ class App(object):
         return "hump rect %d %d %d %d %s%s" % (r + (z, "" if hm >= B.HUMP_STD[0] else " height %d" % hm))
 
     def _show_shape(self, line):
-        """the shape on LINE, selected for editing in place on the plan (SPEC.md 141.58.29)"""
+        """the shape on LINE, selected for editing in place on the plan (SPEC.md 142.58.29)"""
         self.nb.select(0)
         self.select(line)
 
@@ -1942,7 +1942,7 @@ class App(object):
                   "Select: click a part to edit it, or drag across the course to choose an area")
 
     def _right_release(self, e):
-        """a right-click that did not pan: on the selected shape's point, removes it (SPEC.md 141.58.29)"""
+        """a right-click that did not pan: on the selected shape's point, removes it (SPEC.md 142.58.29)"""
         rp = getattr(self, "rpress", None)
         if not rp or abs(rp[0] - e.x) + abs(rp[1] - e.y) > 3:
             return
@@ -1969,7 +1969,7 @@ class App(object):
         return None
 
     def _fill_add_opts(self, it):
-        """the Add panel's choice for a diagonal part (SPEC.md 141.58.53): which half, quarter, corner, way or
+        """the Add panel's choice for a diagonal part (SPEC.md 142.58.53): which half, quarter, corner, way or
         kind - kept while the same part stays chosen"""
         name = it[0] if it else None
         if name == self.add_opts_for:
@@ -2062,7 +2062,7 @@ class App(object):
         return best[1:] if best else None
 
     def cut_corner(self, corner):
-        """SPEC.md 141.58.15: cut the area's CORNER off along a diagonal - the cells before the line dropped,
+        """SPEC.md 142.58.15: cut the area's CORNER off along a diagonal - the cells before the line dropped,
         the cells ON it halved (the half away from the corner kept), every piece keeping its own statement's
         kind, height and ramp. The cut is as deep as the area's shorter side"""
         if not self.area:
@@ -2117,7 +2117,7 @@ class App(object):
                 "; %d already diagonal or shaped, left alone" % skipped) if skipped else ""))
 
     def diagonal_strip(self, how):
-        """SPEC.md 141.58.15: a STRAIGHT strip of the screen (`floor box`), one diamond (32 px) wide, from the
+        """SPEC.md 142.58.15: a STRAIGHT strip of the screen (`floor box`), one diamond (32 px) wide, from the
         area's first cell to its last - down the screen along the plan's x = y diagonal, or across it along
         x + y - at the height of the floor there. Laid over what is there (a box is never cut)"""
         if not self.area:
@@ -2151,7 +2151,7 @@ class App(object):
                 "down" if how == "down" else "across", hs, code))
 
     def add_diagonal(self, name, choice, area):
-        """SPEC.md 141.58.53: a part of the palette's Diagonals and corners on AREA (cells, inclusive) with the
+        """SPEC.md 142.58.53: a part of the palette's Diagonals and corners on AREA (cells, inclusive) with the
         Add panel's CHOICE - a half or quarter of each cell, a corner cut, a strip, a box"""
         self.area = tuple(area)
         if name in ("Half tile", "Quarter tile"):
@@ -2163,7 +2163,7 @@ class App(object):
         return self.add_box(choice)
 
     def piece_area(self, piece):
-        """SPEC.md 141.58.53: each cell of the area cut to PIECE ("half left", "quarter n", ...): a cell laid by a
+        """SPEC.md 142.58.53: each cell of the area cut to PIECE ("half left", "quarter n", ...): a cell laid by a
         floor, wall or goal `tile` or `rect` keeps that statement's kind, height and clauses for the piece; an
         empty cell gets floor at the height there; the rest of the cell is left empty. Cells already split,
         laid by a band or a box, or under a shaped floor are left. One undo step"""
@@ -2225,7 +2225,7 @@ class App(object):
                 ("; %d already diagonal or shaped, left alone" % skipped) if skipped else ""))
 
     def add_box(self, kind):
-        """SPEC.md 141.58.53: `<kind> box A0 A1 S0 S1`, the screen rectangle through the centres of the area's
+        """SPEC.md 142.58.53: `<kind> box A0 A1 S0 S1`, the screen rectangle through the centres of the area's
         four corner cells (a cell's centre is at a = wx - wy, s = wx + wy + 1), at least one column and row
         across; at the floor's height there, laid over what is there (a box is never cut)"""
         if not self.area or kind not in ("floor", "wall", "hole", "goal"):
@@ -2282,7 +2282,7 @@ class App(object):
         return (max(inside) if inside else None), (max(around) if around else None)
 
     def _lowest_beside(self, t):
-        """the height a wall laid over the empty area T needs to wall off what is below it (SPEC.md 141.10.3: each
+        """the height a wall laid over the empty area T needs to wall off what is below it (SPEC.md 142.10.3: each
         wall cell above at least one floor it shares an edge with): for every cell of T the lowest floor point on
         its four sides, the highest of those - in units, or None when no cell of T touches a floor"""
         a = self.doc.analysis()
@@ -2305,20 +2305,20 @@ class App(object):
                  "Gate", "Pressure plate", "Key", "Pit", "Chute", "Hump", "Life"}
 
     def add_part(self, name=None):
-        """the chosen part on the selected area (SPEC.md 141.58.12, 141.58.13): the GROUND is one layer of
+        """the chosen part on the selected area (SPEC.md 142.58.12, 142.58.13): the GROUND is one layer of
         cells, so Floor, Ramp, Wall, Hole and Goal REPLACE the area's cells (the statements round it are cut,
         keeping their own heights and ramps), the surfaces repaint it, a part that stands on the ground brings
         a floor tile to an empty cell, and an archway goes OVER the area with its legs made for it"""
         it = self.part if name is None else next((i for _g, its in PALETTE for i in its if i[0] == name), None)
-        if self._is_path_part(it) and len(self.path_pick) >= 2:     # a path traced on the plan (141.58.27)
+        if self._is_path_part(it) and len(self.path_pick) >= 2:     # a path traced on the plan (142.58.27)
             return self._add_traced(it)
         t = self._target()
         if not it or not t:
             self._fill_add()
             return
-        if it[0] in DIAG_CHOICES:               # SPEC.md 141.58.53: the area tools, from the palette
+        if it[0] in DIAG_CHOICES:               # SPEC.md 142.58.53: the area tools, from the palette
             return self.add_diagonal(it[0], self.add_choice.get() or DIAG_CHOICES[it[0]][0][0], t)
-        if it[0] == "Art picture":              # SPEC.md 141.58.65: a .bba, centred on the target's first cell
+        if it[0] == "Art picture":              # SPEC.md 142.58.65: a .bba, centred on the target's first cell
             return self.add_art(t)
         name, mode, tpl, _hint = it
         x0, y0, x1, y1 = t
@@ -2331,7 +2331,7 @@ class App(object):
         if name in ("Floor", "Goal"):           # level with the FLAT floor here, or round it (not a ramp's top)
             flat_in, flat_out = self._flat_heights(t)
             base = flat_in if flat_in is not None else flat_out if flat_out is not None else base
-        if name == "Wall":                      # (SPEC.md 141.10.3: a wall need only stand above what it walls off)
+        if name == "Wall":                      # (SPEC.md 142.10.3: a wall need only stand above what it walls off)
             h = (inside if inside is not None else self._lowest_beside(t) if self._lowest_beside(t) is not None
                  else typed) + 1
         else:
@@ -2424,11 +2424,11 @@ class App(object):
         code = tpl.format(x=x0, y=y0, x0=x0, y0=y0, x1=x1 + 1, y1=y1 + 1, h=f(h), x3=x0 + 3, x4=x0 + 4,
                           y1b=y0 + 1, y3=y0 + 3)
         fitted = code.split()[0] in ("hump", "pit") or (code.split()[0] == "chute" and (x1 > x0 or y1 > y0))
-        if fitted:                              # fitted INSIDE the area (SPEC.md 141.58.30, 141.58.76)
+        if fitted:                              # fitted INSIDE the area (SPEC.md 142.58.30, 142.58.76)
             code = self._fit_shape(code.split()[0], (x0, y0, x1, y1), base)
             if code is None:                    # (the area cannot take it: _fit_shape said why)
                 return
-        if code.startswith("seesaw "):          # a plate is 2, 4 or 6 along and 1 or 2 across (141.42.2): the
+        if code.startswith("seesaw "):          # a plate is 2, 4 or 6 along and 1 or 2 across (142.42.2): the
             t_ = code.split()                   # largest that fits the area, along its longer side
             ax = "y" if (y1 - y0) > (x1 - x0) else "x"
             n_along, n_across = (y1 - y0 + 1, x1 - x0 + 1) if ax == "y" else (x1 - x0 + 1, y1 - y0 + 1)
@@ -2449,7 +2449,7 @@ class App(object):
             t_[4] = str(x1)
             code = " ".join(t_)
         elif code.startswith("tube ") and (x0, y0) == (x1, y1):   # one cell: the exit on the nearest floor in a
-            t_ = code.split()                                   # straight line, 2 - 8 cells off (SPEC.md 141.58.27)
+            t_ = code.split()                                   # straight line, 2 - 8 cells off (SPEC.md 142.58.27)
             dirs = ((1, 0), (0, 1)) if t_[1] == "drop" else ((1, 0), (0, 1), (-1, 0), (0, -1))
             best = None
             for n in range(2, 9):
@@ -2468,7 +2468,7 @@ class App(object):
             code = " ".join(t_)
             if " out +x" in code and best[2:] == (0, 1):
                 code = code.replace(" out +x", " out +y")
-        if code.startswith("teleport "):        # SPEC.md 141.58.77: its pads the area, its exit a guess until clicked
+        if code.startswith("teleport "):        # SPEC.md 142.58.77: its pads the area, its exit a guess until clicked
             code = self._tp_code(code, a, (x0, y0, x1, y1))
         kind = code.split()[0]
         ground = []
@@ -2487,7 +2487,7 @@ class App(object):
                 return
         n_ = self._edit(self.doc.replace_area, None, ground=ground, then=[code], kinds=(),
                         label="add %s" % name.lower())
-        if n_ and E.mouth_height(code) is not None:     # SPEC.md 141.58.41: the template's height, not the author's
+        if n_ and E.mouth_height(code) is not None:     # SPEC.md 142.58.41: the template's height, not the author's
             self.doc.auto_mouth.add(code)
         if n_:
             ln = next((s_.line for s_ in reversed(self.doc.statements()) if s_.code == code), n_)
@@ -2499,7 +2499,7 @@ class App(object):
             if self._is_path_part(it):         # a tube or a chute: drafted further on the Shapes tab
                 self._show_shape(ln)
 
-    # -- teleports (SPEC.md 141.58.77) --------------------------------------------
+    # -- teleports (SPEC.md 142.58.77) --------------------------------------------
     def _tp_code(self, code, a, area):
         """a new teleport's statement: its pads the area (one cell: no rectangle), its exit a first guess - the
         nearest flat floor outside the pads, the highest of the nearest - until the author clicks one"""
@@ -2572,7 +2572,7 @@ class App(object):
         for it in a["items"]:
             if it["line"] in want:
                 cells.update(it["cells"])
-        src = a["src"]                          # SPEC.md 141.58.38: a float's or paint's own shape, so an error
+        src = a["src"]                          # SPEC.md 142.58.38: a float's or paint's own shape, so an error
         if src is not None:                     # naming one shows where it is even over the void
             for cs, ln in [(f[0], f[1]) for f in src.floats] + [(s_[1], s_[2]) for s_ in src.surfaces] + [
                     (h_[0], h_[1]) for h_ in src.holes]:     # (a hole's cells too: a drag shows where it goes)
@@ -2642,7 +2642,7 @@ class App(object):
         self._ins_warnings()
 
     def _ins_warnings(self):
-        """SPEC.md 141.58.84: the selected part's own unaccepted warnings, each with its Accept, under its panel"""
+        """SPEC.md 142.58.84: the selected part's own unaccepted warnings, each with its Accept, under its panel"""
         if not self.sel or not getattr(self, "wkind", None):
             return
         mine = [(t, k, c) for t, v in self.wkind.items() for k, c, ln in [v + (None,) * (3 - len(v))]
@@ -2666,7 +2666,7 @@ class App(object):
         for w in self.ins_body.winfo_children():
             w.destroy()
         self.ins_cv.yview_moveto(0)
-        if self.occ.fill_inspector():           # an occluder record or a noocclude cell (141.58.32)
+        if self.occ.fill_inspector():           # an occluder record or a noocclude cell (142.58.32)
             return
         a = self.doc.analysis()
         if not self.sel:
@@ -2715,13 +2715,13 @@ class App(object):
                 ttk.Button(xf_, text="Straight-sided floor", command=lambda: self.add_box("floor")).grid(
                     row=0, column=0, padx=1)
                 ttk.Label(self.ins_body, text="Select:").grid(row=7, column=0, sticky="w")
-                sf_ = ttk.Frame(self.ins_body)                  # SPEC.md 141.58.59: the outline's parts selected
+                sf_ = ttk.Frame(self.ins_body)                  # SPEC.md 142.58.59: the outline's parts selected
                 sf_.grid(row=7, column=1, sticky="w")
                 ttk.Button(sf_, text="Parts inside", command=lambda: self.select_area(True)).grid(
                     row=0, column=0, padx=1)
                 ttk.Button(sf_, text="Parts touching", command=lambda: self.select_area(False)).grid(
                     row=0, column=1, padx=1)
-                host = self._cut_host(self.area)            # SPEC.md 141.58.97: inside one floor - raise it
+                host = self._cut_host(self.area)            # SPEC.md 142.58.97: inside one floor - raise it
                 if host:
                     hs = self.doc.statement(host)
                     ttk.Label(self.ins_body, text="Cut out at:").grid(row=8, column=0, sticky="w")
@@ -2736,7 +2736,7 @@ class App(object):
                 pf_.grid(row=1, column=1, sticky="w")
                 for k, nm in enumerate(("Ice", "Sand", "Bounce mat", "Normal")):     # (three a row, as Make it's:
                     ttk.Button(pf_, text=nm.split()[0], width=6, command=lambda nm=nm: self.add_part(nm)).grid(
-                        row=k // 3, column=k % 3, padx=1, pady=1)                 # four ran off: 141.58.54)
+                        row=k // 3, column=k % 3, padx=1, pady=1)                 # four ran off: 142.58.54)
                 self.ins_title.config(text="An area, %d x %d" % (x1 - x0 + 1, y1 - y0 + 1))
                 self.ins_line.config(text="from (%d, %d) to (%d, %d)" % (x0, y0, x1, y1))
                 self.ins_help.config(text="%s\n\nMake it replaces just these cells (the floor around keeps "
@@ -2770,7 +2770,7 @@ class App(object):
         self.raw.set(st.code)
         ttk, tk = self.ttk, self.tk
         body = self.ins_body
-        if st.kind in bbedshape.ShapeEditor.KINDS and self.shapes.load(st.line):   # edited in place (141.58.29)
+        if st.kind in bbedshape.ShapeEditor.KINDS and self.shapes.load(st.line):   # edited in place (142.58.29)
             self.shapes.fill(body)
             self.ins_help.config(text="Drag its numbered points on the plan; Ctrl-click adds one, right-click "
                                  "removes one - a draft (dashed orange) until Try it.")
@@ -2785,7 +2785,7 @@ class App(object):
             names = {1: ["At"], 2: ["From", "To"]}.get(len(pairs), ["Point %d" % (k + 1) for k in range(len(pairs))])
             if st.kind == "tube":
                 names = ["In", "Out"] + ["Via"] * 4
-            if st.kind == "teleport":           # SPEC.md 141.58.77
+            if st.kind == "teleport":           # SPEC.md 142.58.77
                 names = ["Pad", "Exit"] if len(pairs) == 2 else ["Pads from", "Pads to (past)", "Exit"]
             if "region" in st.toks and len(pairs) == 3:
                 names = ["At", "Region from", "Region to"]
@@ -2817,7 +2817,7 @@ class App(object):
             row = self._crack_rows(st, body, row)
         if st.kind == "art":
             row = self._art_rows(st, body, row)
-        row = self._option_rows(st, body, row)      # every clause it may take, written or not (141.58.37)
+        row = self._option_rows(st, body, row)      # every clause it may take, written or not (142.58.37)
         covered = OPT.covered_words(st.toks)
         for word, n, label in (("flat", 1, "Height"), ("top", 1, "Water top"), ("bed", 1, "Water bed"),
                                ("period", 1, "Period (steps)"), ("on", 1, "On for (steps)"),
@@ -2857,9 +2857,9 @@ class App(object):
             cb.bind("<<ComboboxSelected>>", lambda e, v=v: self._set_word(1, v.get()))
             row += 1
         if st.kind in HANG_KINDS and self._shape(st):
-            hv = tk.StringVar(value=self._hang_label(st))     # (141.58.72: a float it is UNDER counts)
+            hv = tk.StringVar(value=self._hang_label(st))     # (142.58.72: a float it is UNDER counts)
             ttk.Label(body, text="Hangs down").grid(row=row, column=0, sticky="w")
-            hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13)     # (141.58.73: or typed, units)
+            hc = ttk.Combobox(body, values=HANGS, textvariable=hv, width=13)     # (142.58.73: or typed, units)
             hc.grid(row=row, column=1, sticky="w")
             hc.bind("<<ComboboxSelected>>", lambda e, v=hv: self.set_hang(v.get()))
             hc.bind("<Return>", lambda e, v=hv: self.set_hang(v.get()))
@@ -2873,14 +2873,14 @@ class App(object):
                 row += 1
             if st.kind in ("floor", "wall", "goal"):
                 row = self._cut_rows(st, body, row)
-            und = self._surface_under(st)            # (SPEC.md 141.58.74: what its cells really are)
+            und = self._surface_under(st)            # (SPEC.md 142.58.74: what its cells really are)
             v = tk.StringVar(value="(mixed)" if und == "mixed" else und)
             ttk.Label(body, text="Surface").grid(row=row, column=0, sticky="w")
             cb = ttk.Combobox(body, values=B.SURFACES, textvariable=v, width=8, state="readonly")
             cb.grid(row=row, column=1, sticky="w")
             cb.bind("<<ComboboxSelected>>", lambda e, v=v: self.set_surface(v.get()))
             row += 1
-            for ln_, nm_, code_ in self._surfaces_on(st):    # (141.58.74: one painted on PART of it, by name)
+            for ln_, nm_, code_ in self._surfaces_on(st):    # (142.58.74: one painted on PART of it, by name)
                 pf = ttk.Frame(body)
                 pf.grid(row=row, column=0, columnspan=2, sticky="w")
                 ttk.Label(pf, text="%s on part: %s" % (nm_, code_)).pack(side="left")
@@ -2945,13 +2945,13 @@ class App(object):
             row += 1
 
     def height_plan(self, lines, set_to=None, by=None):
-        """SPEC.md 141.58.62: the selection's height change as ONE set of new statements, {line: code}, worked
+        """SPEC.md 142.58.62: the selection's height change as ONE set of new statements, {line: code}, worked
         out on the course as it stands and written at once - so no state half-way through it exists to be
         checked. BY: every absolute height of every selected part (bbedproj.raised_toks: a floor's, wall's or
         goal's flat or ramp, water, a pit, a hump, a chute's ways, a tube's body) moved BY units; SET_TO: a
         flat floor, wall or goal to that height (a ramp keeps its own). What stands on a selected floor, wall
         or goal - a part wholly on its cells, the ground laid over it (a floor tile, a wall, water), a tube
-        with both ends on it - moves with it by the same amount, as it rides a drag (141.58.34); every other
+        with both ends on it - moves with it by the same amount, as it rides a drag (142.58.34); every other
         height in the grammar is relative to the floor under it and follows by itself. -> ({line: code},
         how many of them rode along)"""
         codes, rode = {}, 0
@@ -2993,7 +2993,7 @@ class App(object):
         return codes, rode
 
     def _walls_kept_up(self, codes, moved):
-        """SPEC.md 141.58.62's smart half: a part RAISED past a wall beside it that walled it off (a floor, a chute
+        """SPEC.md 142.58.62's smart half: a part RAISED past a wall beside it that walled it off (a floor, a chute
         between its curbs) leaves that wall sunk under every floor it touches - a `wall` warning. Such a wall - one
         the plan would sink, not sunk before, whose sunk cell is beside a cell of a part the plan raises - goes up
         with it, by the most its raised neighbours move; a wall the plan sinks any other way is left, and warns.
@@ -3025,7 +3025,7 @@ class App(object):
 
     def multi_height(self, set_to=None, by=None):
         """every selected floor, wall and goal: a flat one to SET_TO, or every height (a ramp's two ends) BY - and
-        what stands on them with them; ONE edit, the course checked once, after (SPEC.md 141.58.62)"""
+        what stands on them with them; ONE edit, the course checked once, after (SPEC.md 142.58.62)"""
         lines = sorted(set(self.sels) | ({self.sel} if self.sel else set()))
         codes, rode = self.height_plan(lines, set_to=set_to, by=by)
         if not codes:
@@ -3230,7 +3230,7 @@ class App(object):
         return {(x, y) for x in range(x0, x1) for y in range(y0, y1)}
 
     def _surface_under(self, st):
-        """SPEC.md 141.58.74: the surface ST's cells really have, every `surface` read in file order as the
+        """SPEC.md 142.58.74: the surface ST's cells really have, every `surface` read in file order as the
         compiler reads them: its name when every cell has the same, "mixed" otherwise"""
         cells = self._shape_cells(st)
         src = self.doc.analysis().get("src")
@@ -3258,7 +3258,7 @@ class App(object):
         return out
 
     def set_surface(self, surf):
-        """the whole piece to SURF (SPEC.md 141.58.74): its own `surface` set, and every one painted wholly inside
+        """the whole piece to SURF (SPEC.md 142.58.74): its own `surface` set, and every one painted wholly inside
         it taken out, so what the box says is what every cell is"""
         st = self.doc.statement(self.sel)
         sh = self._shape(st)
@@ -3291,7 +3291,7 @@ class App(object):
         fl = self._float_of(st) if st.kind in ("floor", "wall", "goal") else None
         return ([cur[1]] if cur else []) + ([fl[1]] if fl else [])
 
-    # -- the route (SPEC.md 141.58.22) ---------------------------------------------
+    # -- the route (SPEC.md 142.58.22) ---------------------------------------------
     def _ways(self):
         """every `way` statement in file order: [(line, x, y, branch or None)]"""
         out = []
@@ -3307,7 +3307,7 @@ class App(object):
     def _route_rows(self, st, body, row):
         """a route point's panel: the whole route listed (a click selects a point), and its edits"""
         tk, ttk = self.tk, self.ttk
-        ways = [w for w in self._ways() if self._br_shown(w[3]) or w[0] == st.line]   # 141.58.43: the branch shown
+        ways = [w for w in self._ways() if self._br_shown(w[3]) or w[0] == st.line]   # 142.58.43: the branch shown
         mine = next((w for w in ways if w[0] == st.line), None)
         same = [w for w in ways if mine and w[3] == mine[3]]
         k = same.index(mine) if mine in same else 0
@@ -3315,7 +3315,7 @@ class App(object):
                                                           mine[3] else ""), font=("TkDefaultFont", 9, "bold")).grid(
             row=row, column=0, columnspan=2, sticky="w", pady=(6, 0))
         row += 1
-        bf = ttk.Frame(body)                    # SPEC.md 141.58.43: the branch picker here too (the plan's twin)
+        bf = ttk.Frame(body)                    # SPEC.md 142.58.43: the branch picker here too (the plan's twin)
         bf.grid(row=row, column=0, columnspan=2, sticky="w")
         ttk.Label(bf, text="Show and edit").pack(side="left")
         bcb = ttk.Combobox(bf, textvariable=self.route_branch, state="readonly", width=16,
@@ -3343,10 +3343,10 @@ class App(object):
         fr = ttk.Frame(body)
         fr.grid(row=row, column=0, columnspan=2, sticky="w", pady=2)
         ttk.Button(fr, text="Insert one after", command=lambda: self.route_insert(st.line)).pack(side="left")
-        if mine and not mine[3]:                # 141.58.43: a main point - fork a new branch from it
+        if mine and not mine[3]:                # 142.58.43: a main point - fork a new branch from it
             ttk.Button(fr, text="Branch from here", command=lambda: self.route_fork(st.line)).pack(side="left")
         row += 1
-        fr = ttk.Frame(body)                    # (a second line: five buttons ran off the inspector, 141.58.54)
+        fr = ttk.Frame(body)                    # (a second line: five buttons ran off the inspector, 142.58.54)
         fr.grid(row=row, column=0, columnspan=2, sticky="w", pady=(0, 2))
         ttk.Button(fr, text="Earlier", width=7, command=lambda: self.route_shift(st.line, -1)).pack(side="left")
         ttk.Button(fr, text="Later", width=6, command=lambda: self.route_shift(st.line, 1)).pack(side="left")
@@ -3387,7 +3387,7 @@ class App(object):
         if self._edit(self.doc.set_many, {line: b_, other: a_}, label="reorder the route"):
             self.select(other)
 
-    # -- drag resizing (SPEC.md 141.58.22) -----------------------------------------
+    # -- drag resizing (SPEC.md 142.58.22) -----------------------------------------
     def _resizable(self):
         """the one selected floor, wall, goal or hole laid by `tile` or `rect`: (statement, shape, rect), or None"""
         if not self.sel or len(self.sels) > 1 or self.view.get() != "plan":
@@ -3440,7 +3440,7 @@ class App(object):
     def resize_sel(self, rect):
         """the selected floor, wall, goal or hole laid over RECT (end-exclusive) instead: it cuts its way into
         what is there (as a move does), a ramp keeps its slope along its run (its span and end heights follow the
-        new extent), its own surface and hang go with it, its guard rails follow its edges (141.58.70), and the
+        new extent), its own surface and hang go with it, its guard rails follow its edges (142.58.70), and the
         floor round it is rejoined"""
         st, sh, old = self._resizable()
         x0, y0, x1, y1 = rect
@@ -3458,7 +3458,7 @@ class App(object):
             elif csh:
                 comp.append(reshaped(cs.toks, csh[0], len(csh[1])))
         dest = (x0, y0, x1 - 1, y1 - 1)
-        # SPEC.md 141.58.70: its guard rails follow its edges (found again by their text: the lines above move)
+        # SPEC.md 142.58.70: its guard rails follow its edges (found again by their text: the lines above move)
         rails = self.doc.rails_follow(old, tuple(rect), skip=[self.sel] + self._companions(self.sel)) \
             if st.kind != "hole" else []
 
@@ -3495,7 +3495,7 @@ class App(object):
                 " (%d no longer on it, taken out)" % gone if gone else "")) if rails else ""))
 
     def _route_ctrl(self):
-        """does a Ctrl-click on the plan lay a route point (141.58.43)?  With Route on, when a branch is chosen
+        """does a Ctrl-click on the plan lay a route point (142.58.43)?  With Route on, when a branch is chosen
         above the plan or a route point is selected - otherwise Ctrl-click still adds to the selection"""
         if not self.show_route.get() or self.view.get() != "plan":
             return False
@@ -3504,7 +3504,7 @@ class App(object):
         return any(w[0] == self.sel for w in self._ways())
 
     def _br_shown(self, br):
-        """SPEC.md 141.58.43: is a route point of branch BR (None: the main route) shown and editable?"""
+        """SPEC.md 142.58.43: is a route point of branch BR (None: the main route) shown and editable?"""
         v = self.route_branch.get()
         return v in (ALL_BRANCHES, NEW_BRANCH, "") or (br is None if v == MAIN_ROUTE else br == v)
 
@@ -3523,7 +3523,7 @@ class App(object):
         return sorted({w[3] for w in self._ways() if w[3]})
 
     def _carry_forks(self, m0):
-        """SPEC.md 141.58.82: the main route changed from M0 ([(x, y)]): each branch's `from N` follows the main
+        """SPEC.md 142.58.82: the main route changed from M0 ([(x, y)]): each branch's `from N` follows the main
         point it named - points inserted or removed before it renumber it, a point moved keeps its number, a
         removed fork goes to the point after it -> whether a statement changed"""
         import difflib
@@ -3554,7 +3554,7 @@ class App(object):
         return changed
 
     def _fork_of(self, b):
-        """SPEC.md 141.58.82: the main point (1-based) branch B names with `from`, else None"""
+        """SPEC.md 142.58.82: the main point (1-based) branch B names with `from`, else None"""
         for st in self.doc.statements():
             t = st.toks
             if st.kind == "way" and "branch" in t[:-1] and t[t.index("branch") + 1] == b and "from" in t[:-1]:
@@ -3566,7 +3566,7 @@ class App(object):
 
     @staticmethod
     def branch_fork(main, first):
-        """SPEC.md 141.58.81: where a branch whose first point is FIRST leaves the MAIN route ([(x, y)]), as
+        """SPEC.md 142.58.81: where a branch whose first point is FIRST leaves the MAIN route ([(x, y)]), as
         bbcourse._branch_ways decides it - the NEAREST main point (cells across plus down), the earliest of
         several as near -> (its index, [every other index as near])"""
         if not main:
@@ -3576,7 +3576,7 @@ class App(object):
         return i0, [i for i in range(len(main)) if i != i0 and d[i] == d[i0]]
 
     def branch_where(self, b):
-        """SPEC.md 141.58.81: branch B in words - where it leaves the main route and where it rejoins - and
+        """SPEC.md 142.58.81: branch B in words - where it leaves the main route and where it rejoins - and
         whether that fork is in doubt -> (words, doubtful)"""
         src = self.doc.analysis()["src"]
         main = [t for t, _l in (src.ways if src is not None else ())]
@@ -3605,7 +3605,7 @@ class App(object):
         return words, doubt
 
     def _draw_branch_points(self, c, s, src, b, bw):
-        """SPEC.md 141.58.81: a shown branch's points, numbered, its FORK off the main route and its REJOIN"""
+        """SPEC.md 142.58.81: a shown branch's points, numbered, its FORK off the main route and its REJOIN"""
         main = [t for t, _l in src.ways]
         r_ = max(3.0, s * .2)
         for k, (ln_, x, y) in enumerate(bw):
@@ -3649,7 +3649,7 @@ class App(object):
                 self.route_branch.set(ALL_BRANCHES)
             else:
                 self.route_branch.set(name)
-                mains = [w[0] for w in self._ways() if w[3] is None]   # (SPEC.md 141.58.82: the SELECTED main
+                mains = [w[0] for w in self._ways() if w[3] is None]   # (SPEC.md 142.58.82: the SELECTED main
                 self.fork_from = (mains.index(self.sel) + 1) if self.sel in mains else None   # point is its fork)
                 self._msg(("Branch %s forks from main point %d: Ctrl-click its points in order; end on a main point "
                            "to rejoin" % (name, self.fork_from)) if self.fork_from else
@@ -3659,12 +3659,12 @@ class App(object):
         self._redraw()
         v = self.route_branch.get()
         if v not in (ALL_BRANCHES, MAIN_ROUTE, NEW_BRANCH, ""):
-            words, _doubt = self.branch_where(v)    # (SPEC.md 141.58.81)
+            words, _doubt = self.branch_where(v)    # (SPEC.md 142.58.81)
             if words:
                 self._msg(words)
 
     def route_fork(self, line, name=None):
-        """SPEC.md 141.58.43: a NEW branch forking from main route point LINE - its first point on that very cell
+        """SPEC.md 142.58.43: a NEW branch forking from main route point LINE - its first point on that very cell
         (so branch_route forks exactly there), the picker set to it and the point selected, so Ctrl-clicks lay
         the rest"""
         me = next((w for w in self._ways() if w[0] == line), None)
@@ -3681,7 +3681,7 @@ class App(object):
             self._msg("There is already a branch %s: choose it above to add to it" % name)
             return
         mains = [w[0] for w in self._ways() if w[3] is None]
-        frm = (" from %d" % (mains.index(line) + 1)) if line in mains else ""   # (SPEC.md 141.58.82: named)
+        frm = (" from %d" % (mains.index(line) + 1)) if line in mains else ""   # (SPEC.md 142.58.82: named)
         ln = self._edit(self.doc.insert, "way %d %d branch %s%s" % (me[1], me[2], name, frm),
                         after=self._ways()[-1][0], label="branch from a route point")
         if ln:
@@ -3692,7 +3692,7 @@ class App(object):
             self._redraw()
 
     def route_add(self, cell):
-        """SPEC.md 141.58.43: Ctrl-click lays a route point on CELL, in the chosen branch: after the selected
+        """SPEC.md 142.58.43: Ctrl-click lays a route point on CELL, in the chosen branch: after the selected
         point when it is that branch's, else after that branch's last point - then selects it, so the next
         Ctrl-click follows it"""
         br = self._br_target()
@@ -3701,7 +3701,7 @@ class App(object):
         me = next((w for w in same if w[0] == self.sel), None)
         after = me[0] if me else (same[-1][0] if same else (ways[-1][0] if ways else None))
         code = "way %d %d%s" % (cell[0], cell[1], (" branch %s" % br) if br else "")
-        if br and not same:                     # SPEC.md 141.58.82: a branch's FIRST point names its fork
+        if br and not same:                     # SPEC.md 142.58.82: a branch's FIRST point names its fork
             mains = [w for w in ways if w[3] is None]
             k_ = getattr(self, "fork_from", None)
             if not k_:
@@ -3743,7 +3743,7 @@ class App(object):
         return None
 
     def _hang_under(self, st, skip=None):
-        """SPEC.md 141.58.72: how far the cells of ST's shape hang by the OTHER float statements (all but line
+        """SPEC.md 142.58.72: how far the cells of ST's shape hang by the OTHER float statements (all but line
         SKIP), in file order as the compiler takes them: their depth in units when every cell hangs the same,
         None when none floats (to the ground), "mixed" otherwise"""
         sh = self._shape(st)
@@ -3765,7 +3765,7 @@ class App(object):
         return got.pop() if len(got) == 1 else "mixed"
 
     def _hang_label(self, st):
-        """the Hangs down box's value for ST: its own float's, else the one it is under (141.58.72)"""
+        """the Hangs down box's value for ST: its own float's, else the one it is under (142.58.72)"""
         fl = self._float_of(st)
         u = (fl[0] if fl else self._hang_under(st))
         return "to the ground" if u is None else "(mixed)" if u == "mixed" else "%g units" % u
@@ -3774,7 +3774,7 @@ class App(object):
         """`Hangs down`: to the ground (no float), or so many units (`float <shape> [thick N]`)"""
         lines = [l_ for l_ in (self.sels or [self.sel]) if l_]
         how = how.strip()
-        if how.lower() not in ("to the ground", "ground"):       # SPEC.md 141.58.73: any depth, typed
+        if how.lower() not in ("to the ground", "ground"):       # SPEC.md 142.58.73: any depth, typed
             try:
                 u = float(how.split()[0])
             except (ValueError, IndexError):
@@ -3799,7 +3799,7 @@ class App(object):
                     code = None if how == "to the ground" else "float %s%s" % (
                         " ".join(sh[1]), "" if how == "3 units" else " thick %s" % how.split()[0])
                     if code is None and self._hang_under(st, skip=cur[1] if cur else None) is not None:
-                        # (SPEC.md 141.58.72: under a float that covers more - a castle's - "to the ground" is
+                        # (SPEC.md 142.58.72: under a float that covers more - a castle's - "to the ground" is
                         # `thick ground`, or the cells would go on hanging by the bigger one)
                         code = "float %s thick ground" % " ".join(sh[1])
                     if cur and code:
@@ -3811,9 +3811,9 @@ class App(object):
             return True
         self._edit(go)
 
-    # -- SPEC.md 141.58.65: ART - picked in Iso, moved by its X and Y, added from the parts list ------------------
+    # -- SPEC.md 142.58.65: ART - picked in Iso, moved by its X and Y, added from the parts list ------------------
     _ART_CACHE = {}
-    NOOCC_LIVE = True       # SPEC.md 141.58.85: a noocclude-only edit keeps the picture (False: the red arm - it waits)
+    NOOCC_LIVE = True       # SPEC.md 142.58.85: a noocclude-only edit keeps the picture (False: the red arm - it waits)
     OCC_DELAY = 1000        # (ms after the last noocclude edit before the occluders are cut again: one job, the newest)
 
     def _art_pixels(self, name):
@@ -3836,18 +3836,18 @@ class App(object):
 
     @staticmethod
     def _art_world(st):
-        """SPEC.md 141.58.89: whether the `art` statement ST is in the world form (X Y the projection's pixels)"""
+        """SPEC.md 142.58.89: whether the `art` statement ST is in the world form (X Y the projection's pixels)"""
         return "world" in st.toks[4:]
 
     def _art_origin(self):
         """the shown picture's top-left (x0, y0) in the projection (meta x0, y0), or None with no picture: what a
-        world art's X Y are moved by onto the picture (SPEC.md 141.58.89)"""
+        world art's X Y are moved by onto the picture (SPEC.md 142.58.89)"""
         meta = (self.pic or {}).get("meta") or {}
         return (meta["x0"], meta["y0"]) if "x0" in meta and "y0" in meta else None
 
     def _arts(self):
         """every `art` statement -> [(line, file, x, y, pixels, w, h)], in file order (the last is drawn on top);
-        X Y the PICTURE's pixels - a world art's moved by the shown picture's origin (SPEC.md 141.58.89; with no
+        X Y the PICTURE's pixels - a world art's moved by the shown picture's origin (SPEC.md 142.58.89; with no
         picture it is left out)"""
         out = []
         org = self._art_origin()
@@ -3909,11 +3909,11 @@ class App(object):
         return bool(self.pic and self.pic["meta"].get("art_live"))
 
     def _art_behind(self):
-        """SPEC.md 141.58.87: the lines of the `art ... behind rails` statements"""
+        """SPEC.md 142.58.87: the lines of the `art ... behind rails` statements"""
         return {st.line for st in self.doc.statements() if st.kind == "art" and "behind" in st.toks[4:]}
 
     def _rail_px(self):
-        """SPEC.md 141.58.87: the picture's guard-rail pixels {(x, y)} (meta `rail_px`, runs), kept with the picture"""
+        """SPEC.md 142.58.87: the picture's guard-rail pixels {(x, y)} (meta `rail_px`, runs), kept with the picture"""
         meta = self.pic["meta"] if self.pic else {}
         got = getattr(self, "_rail_cache", None)
         if got is None or got[0] is not meta:
@@ -3922,7 +3922,7 @@ class App(object):
         return got[1]
 
     def _art_front(self, line):
-        """SPEC.md 141.58.88: for the `art ... on WX WY` on LINE, a test (X, Y) -> whether the picture's pixel there
+        """SPEC.md 142.58.88: for the `art ... on WX WY` on LINE, a test (X, Y) -> whether the picture's pixel there
         was drawn IN FRONT of the cell it stands on (meta `depth`'s rank against depth.bin) - left the picture's;
         None for an art with no `on`, or a picture with no depth (a refused cell: the check says why)"""
         st = self.doc.statement(line)
@@ -3933,7 +3933,7 @@ class App(object):
         got = getattr(self, "_rank_cache", None)
         if got is None or got[0] is not meta:
             got = self._rank_cache = (meta, {(wx, wy): r for wx, wy, r in meta["depth"]["rank"]})
-        i = st.toks.index("on", 4)                  # (SPEC.md 141.58.89: `world` may stand before it)
+        i = st.toks.index("on", 4)                  # (SPEC.md 142.58.89: `world` may stand before it)
         try:
             r = got[1].get((int(st.toks[i + 1]), int(st.toks[i + 2])))
         except (ValueError, IndexError):
@@ -3944,18 +3944,18 @@ class App(object):
         return lambda X, Y: 0 <= X < W and 0 <= Y < H and dp[Y * W + X] > r
 
     def _art_layered(self, line):
-        """whether the art on LINE is drawn round what stands in front of it (behind rails, 141.58.87; on a cell,
-        141.58.88), so a drag draws it again where it is rather than moving one drawing"""
+        """whether the art on LINE is drawn round what stands in front of it (behind rails, 142.58.87; on a cell,
+        142.58.88), so a drag draws it again where it is rather than moving one drawing"""
         return (line in self._art_behind() and bool(self._rail_px())) or self._art_front(line) is not None
 
     @staticmethod
     def _art_key(text):
         """TEXT with every `art` statement's line blanked to one token: two texts with one key draw one picture
-        once the window paints the art itself (SPEC.md 141.58.78)"""
+        once the window paints the art itself (SPEC.md 142.58.78)"""
         return tuple("art" if ln.split()[:1] == ["art"] else ln for ln in text.split("\n"))
 
     def _art_paint(self, img, herc):
-        """SPEC.md 141.58.78: every art of the course AS IT STANDS painted over the picture (which left it out),
+        """SPEC.md 142.58.78: every art of the course AS IT STANDS painted over the picture (which left it out),
         the one being dragged excepted - it is drawn on its own, under the pointer"""
         if not self._art_live():
             return img
@@ -3970,8 +3970,8 @@ class App(object):
         px = img.load()
         behind, rails = self._art_behind(), self._rail_px()
         for ln, f, x, y, _pix, _w, _h in arts:
-            skip_ = rails if ln in behind else ()   # (141.58.87: a rail's pixel stays the rail's)
-            front = self._art_front(ln)             # (141.58.88: what is in front of its cell stays the picture's)
+            skip_ = rails if ln in behind else ()   # (142.58.87: a rail's pixel stays the rail's)
+            front = self._art_front(ln)             # (142.58.88: what is in front of its cell stays the picture's)
             for (ax, ay), v in (self._art_inks(f) or {}).items():
                 X, Y = x + ax, y + ay
                 if (X, Y) in skip_ or (front is not None and front(X, Y)):
@@ -4007,8 +4007,8 @@ class App(object):
                   ["#000000", "#aaaaaa", "#aaaaaa", "#ffffff"]
             rows = {}
             x, y = x + ad["d"][0], y + ad["d"][1]
-            rails = self._rail_px() if ln in self._art_behind() else ()   # (141.58.87: the rail in front, live)
-            front = self._art_front(ln)             # (141.58.88: what stands in front of its cell, live)
+            rails = self._rail_px() if ln in self._art_behind() else ()   # (142.58.87: the rail in front, live)
+            front = self._art_front(ln)             # (142.58.88: what stands in front of its cell, live)
             for (ax, ay), v in (self._art_inks(f) or {}).items():
                 if (x + ax, y + ay) not in rails and not (front is not None and front(x + ax, y + ay)):
                     rows.setdefault(ay, []).append((ax, v))
@@ -4024,7 +4024,7 @@ class App(object):
                     i = j + 1
 
     def _art_motion(self, e):
-        """SPEC.md 141.58.78: the art follows the pointer in whole picture pixels; nothing is compiled until it is
+        """SPEC.md 142.58.78: the art follows the pointer in whole picture pixels; nothing is compiled until it is
         let go, and then only the `art` statement's X and Y change - the picture needs no new job"""
         d = self.drag
         k = getattr(self, "iso_scale", None)
@@ -4042,7 +4042,7 @@ class App(object):
         if (dx, dy) != ad["d"]:
             self.cv.move("artsel", (dx - ad["d"][0]) * k[0], (dy - ad["d"][1]) * k[1])
             if self._art_layered(ad["line"]):
-                ad["d"] = (dx, dy)                  # (SPEC.md 141.58.87/88: behind the rails, or on a cell - drawn
+                ad["d"] = (dx, dy)                  # (SPEC.md 142.58.87/88: behind the rails, or on a cell - drawn
                 self.cv.delete("artdrag")           # again where it is now, so what stands in front stays in front)
                 self._draw_art_drag(self.cv)
                 if self.cv.find_withtag("artsel"):  # (under the dashed box and the overlays, as drawn first)
@@ -4074,16 +4074,16 @@ class App(object):
                      "when the picture's top moves." if self._art_world(st) else
                      "LEGACY: its X and Y are pixels of the PICTURE, so it slides whenever the picture's top "
                      "moves (a reach or alignment change). Convert the course's art to world positions below "
-                     "(SPEC.md 141.58.89)."), foreground="#666" if self._art_world(st) else "#b04000",
+                     "(SPEC.md 142.58.89)."), foreground="#666" if self._art_world(st) else "#b04000",
                   wraplength=300, justify="left").grid(row=row + 1, column=0, columnspan=2, sticky="w")
-        cell = self._art_cell_under(st.line)        # SPEC.md 141.58.88: anchored on the cell under its foot
+        cell = self._art_cell_under(st.line)        # SPEC.md 142.58.88: anchored on the cell under its foot
         b = ttk.Button(body, text="Stand on the cell under it" + (" (%d, %d)" % cell if cell else ""),
                        command=lambda ln=st.line: self.art_stand(ln))
         b.grid(row=row + 2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         if cell is None:
             b.state(["disabled"])
         row += 3
-        if not self._art_world(st):                 # SPEC.md 141.58.89: the legacy lines converted, all at once
+        if not self._art_world(st):                 # SPEC.md 142.58.89: the legacy lines converted, all at once
             cb = ttk.Button(body, text="Convert this course's art to world positions",
                             command=self.convert_art_world)
             cb.grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
@@ -4093,7 +4093,7 @@ class App(object):
         return row
 
     def _legacy_arts(self):
-        """SPEC.md 141.58.89: the lines of the course's legacy (picture-pixel) `art` statements; none on a course
+        """SPEC.md 142.58.89: the lines of the course's legacy (picture-pixel) `art` statements; none on a course
         with a `view` (its art is the window's)"""
         if any(st.kind == "view" for st in self.doc.statements()):
             return []
@@ -4101,7 +4101,7 @@ class App(object):
                 and not self._art_world(st)]
 
     def convert_art_world(self, y0=None):
-        """SPEC.md 141.58.89: every legacy `art` line rewritten in the world form, in ONE undo step, by the picture
+        """SPEC.md 142.58.89: every legacy `art` line rewritten in the world form, in ONE undo step, by the picture
         the art was placed on: the shown picture's x0 and the Y0 asked for (the shown picture's filled in: the
         same picture; an art that has slid since goes back by giving the Y0 it was placed on). Y0 given: no
         question. -> the number of lines converted, or None"""
@@ -4134,7 +4134,7 @@ class App(object):
         return len(done)
 
     def _art_cell_under(self, line):
-        """SPEC.md 141.58.88: the cell the picture drew under the art's bottom-centre pixel (owners.bin, the first
+        """SPEC.md 142.58.88: the cell the picture drew under the art's bottom-centre pixel (owners.bin, the first
         drawn pixel up from its foot that is not a guard rail's), or None with no picture or nothing drawn there"""
         if not self._art_live():
             return None
@@ -4151,7 +4151,7 @@ class App(object):
         return None
 
     def art_stand(self, line):
-        """SPEC.md 141.58.88: the art on LINE stood on the cell under its foot (`on WX WY`; a `behind rails` taken
+        """SPEC.md 142.58.88: the art on LINE stood on the cell under its foot (`on WX WY`; a `behind rails` taken
         out - the anchor puts the back rails behind it and the front ones in front)"""
         cell = self._art_cell_under(line)
         st = self.doc.statement(line)
@@ -4169,7 +4169,7 @@ class App(object):
         except (ValueError, IndexError):
             return
         t = list(st.toks)
-        if self._art_world(st):                     # (SPEC.md 141.58.89: a world position may be negative)
+        if self._art_world(st):                     # (SPEC.md 142.58.89: a world position may be negative)
             t[2], t[3] = str(x), str(y)
         else:
             t[2], t[3] = str(max(0, x)), str(max(0, y))
@@ -4177,7 +4177,7 @@ class App(object):
             self.select(line)
 
     def add_art(self, t):
-        """SPEC.md 141.58.65: a .bba chosen (copied into the courses folder when it is not there), centred on the
+        """SPEC.md 142.58.65: a .bba chosen (copied into the courses folder when it is not there), centred on the
         target's first cell at its height, then selected - nudged from there"""
         from tkinter import filedialog, messagebox
         import shutil
@@ -4195,14 +4195,14 @@ class App(object):
         got = self._art_pixels(name)
         if not got:
             self._error("%s does not read as art: one line a pixel row, every row the same length, '.' and 0 - 3 "
-                        "(SPEC.md 141.23.2)" % name)
+                        "(SPEC.md 142.23.2)" % name)
             return
         _pix, w, h = got
         meta = (self.pic or {}).get("meta") or {}
         cx, cy = t[0], t[1]
         inside, around = self._heights((cx, cy, cx, cy))
         hgt = inside if inside is not None else around if around is not None else 0
-        x = 16 * (cx - cy) + 16 - w // 2            # (SPEC.md 141.58.89: a WORLD position - the projection's
+        x = 16 * (cx - cy) + 16 - w // 2            # (SPEC.md 142.58.89: a WORLD position - the projection's
         y = 8 * (cx + cy) + 8 - int(8 * hgt) - h // 2   # pixels, which no reach or alignment change moves; kept
         x = max(x, -meta.get("x0", 0))                  # on the picture's top-left as the legacy form was)
         y = max(y, -meta["y0"]) if "y0" in meta else y
@@ -4214,7 +4214,7 @@ class App(object):
                       "and Y move it." % (name, x, y))
 
     def _crack_float(self, cell):
-        """SPEC.md 141.58.61: the `float` statements whose cells take in CELL -> [(line, tile only)]"""
+        """SPEC.md 142.58.61: the `float` statements whose cells take in CELL -> [(line, tile only)]"""
         a = self.doc.analysis()
         src = a["src"]
         out = []
@@ -4225,7 +4225,7 @@ class App(object):
         return out
 
     def _crack_rows(self, st, body, row):
-        """SPEC.md 141.58.61: a crack FALLS AWAY with its column when its cell floats (141.25.18.1) - a tick
+        """SPEC.md 142.58.61: a crack FALLS AWAY with its column when its cell floats (142.25.18.1) - a tick
         that writes or takes out a one-tile `float` under it"""
         tk, ttk = self.tk, self.ttk
         try:
@@ -4250,7 +4250,7 @@ class App(object):
         return row + 1
 
     def set_crack_falls(self, cell, on):
-        """SPEC.md 141.58.61: a one-tile `float` under a crack written (ON) or taken out"""
+        """SPEC.md 142.58.61: a one-tile `float` under a crack written (ON) or taken out"""
         x, y = cell
         sel = self.sel
 
@@ -4272,7 +4272,7 @@ class App(object):
             self._fill_inspector()
 
     def _option_rows(self, st, body, row):
-        """SPEC.md 141.58.37: a control for every clause the statement may take (tools/bbedopts.py's table),
+        """SPEC.md 142.58.37: a control for every clause the statement may take (tools/bbedopts.py's table),
         written or not - setting one writes its clause, clearing it (blank, unticked, the "none" choice) takes it
         out; a choice offers only its legal values"""
         tk, ttk = self.tk, self.ttk
@@ -4290,7 +4290,7 @@ class App(object):
             fr = ttk.Frame(body)
             fr.grid(row=row, column=1, sticky="w")
             row += 1
-            if k == "piece":                                # SPEC.md 141.58.53: whole, a half or a quarter
+            if k == "piece":                                # SPEC.md 142.58.53: whole, a half or a quarter
                 v = tk.StringVar(value=cur or "")
                 ttk.Radiobutton(fr, text="Whole cell", value="", variable=v,
                                 command=lambda o=o, v=v: self.set_option(ln, o, v.get())).grid(
@@ -4340,7 +4340,7 @@ class App(object):
                     ttk.Checkbutton(fr, text=d, variable=vs[d], command=lambda o=o, vs=vs: self.set_option(
                         ln, o, {d_ for d_, b in vs.items() if b.get()})).pack(side="left")
                 v = vs
-            elif k in ("pair", "triple"):                 # (a triple: a teleport's launch speed, 141.58.77)
+            elif k in ("pair", "triple"):                 # (a triple: a teleport's launch speed, 142.58.77)
                 cs = (cur.split() + [""] * o["n"])[:o["n"]] if cur else [""] * o["n"]
                 vv = tuple(tk.StringVar(value=x_) for x_ in cs)
 
@@ -4409,7 +4409,7 @@ class App(object):
             self._edit(self.doc.set_tokens, self.sel, t, label=o["label"].lower())
 
     def _seesaw_rows(self, st, body, row):
-        """SPEC.md 141.42.2: a plate is 2, 4 or 6 cells along its axis and 1 or 2 across - its size picked from
+        """SPEC.md 142.42.2: a plate is 2, 4 or 6 cells along its axis and 1 or 2 across - its size picked from
         those, never stepped a cell at a time into one the compiler refuses"""
         t = st.toks
         try:
@@ -4442,7 +4442,7 @@ class App(object):
         ttk.Label(body, text="A see-saw is 2, 4 or 6 cells long (its pivot on a cell edge) and 1 or 2 wide.",
                   foreground="#666", wraplength=280).grid(row=row, column=0, columnspan=2, sticky="w")
         row += 1
-        # SPEC.md 141.42.11: tipped by the ball's WEIGHT, or TIMED (`period P [flat F] [seed S]`)
+        # SPEC.md 142.42.11: tipped by the ball's WEIGHT, or TIMED (`period P [flat F] [seed S]`)
         timed = "period" in t
 
         def mode(m):
@@ -4513,7 +4513,7 @@ class App(object):
 
     def _cut_host(self, area):
         """the line of the ONE floor, wall or goal laid by tile or rect whose shape holds every cell of AREA (cells
-        inclusive) and that is the ground there, or None (SPEC.md 141.58.97)"""
+        inclusive) and that is the ground there, or None (SPEC.md 142.58.97)"""
         if not area:
             return None
         x0, y0, x1, y1 = area
@@ -4529,7 +4529,7 @@ class App(object):
         return ln if sh[2][0] <= x0 and sh[2][1] <= y0 and x1 < sh[2][2] and y1 < sh[2][3] else None
 
     def cut_out(self, line, area, h):
-        """SPEC.md 141.58.97: the cells AREA (inclusive) of line LINE's floor, wall or goal laid at height H, the
+        """SPEC.md 142.58.97: the cells AREA (inclusive) of line LINE's floor, wall or goal laid at height H, the
         rest of it kept round them - one checked edit, the new piece selected. Its rails keep their cells: a rail's
         height is over the floor under it (raised_toks), so the part on the piece rises with it"""
         try:
@@ -4546,7 +4546,7 @@ class App(object):
                       % (x0, y0, x1, y1, h))
 
     def _cut_rows(self, st, body, row):
-        """SPEC.md 141.58.97: a floor's, wall's or goal's Cut out row - the cells (inclusive; the dragged area when it
+        """SPEC.md 142.58.97: a floor's, wall's or goal's Cut out row - the cells (inclusive; the dragged area when it
         lies inside, else the middle cell) and the height they are laid at"""
         sh = self._shape(st)
         if not sh or sh[0] != 1 or "flat" not in st.toks and "ramp" not in st.toks:
@@ -4586,8 +4586,8 @@ class App(object):
         """move the selection. GROUND (a floor, wall, goal or hole laid by tile or rect) moves as one layer:
         its old cells are left empty, it cuts its way into the cells it lands on, a flat GOAL takes the height
         of the floor it lands on (a floor keeps its own, so a raised piece stays raised and rejoins only floor
-        of its own height: SPEC.md 141.58.97), its own surface and hang go with it, and the floor round it is
-        rejoined (SPEC.md 141.58.14)"""
+        of its own height: SPEC.md 142.58.97), its own surface and hang go with it, and the floor round it is
+        rejoined (SPEC.md 142.58.14)"""
         st = self.doc.statement(self.sel)
         sh = self._shape(st) if st.kind in ("floor", "wall", "goal", "hole") else None
         if not sh:
@@ -4605,13 +4605,13 @@ class App(object):
             toks[toks.index("flat") + 1] = ("%d" % h) if h == int(h) else ("%g" % h)
         code = E.join_tokens(toks)
         own = self._companions(self.sel)
-        if st.kind != "hole":           # (SPEC.md 141.58.38: its other paint and hang inside it go along too)
+        if st.kind != "hole":           # (SPEC.md 142.58.38: its other paint and hang inside it go along too)
             own += [ln for ln in self.doc.paint_in(sh[2], skip=[self.sel] + own)]
         comp = [(ln, self.doc.moved_code(ln, dx, dy)) for ln in sorted(own)]
         whole, split = self.doc.riders(sh[2], skip=[self.sel] + [c for c, _ in comp]) \
             if st.kind != "hole" else ([], [])
         # (what stands on it rides along: its rails, route points, the start, flags, props, pads, clocks -
-        # SPEC.md 141.58.22, 141.58.34; a rail reaching past it is split, its part on the ground going along)
+        # SPEC.md 142.58.22, 142.58.34; a rail reaching past it is split, its part on the ground going along)
 
         old_code = {ln0: self.doc.statement(ln0).code for ln0, _i, _o in split}
 
@@ -4701,7 +4701,7 @@ class App(object):
 
     # -- the course tab and the source --------------------------------------------
     def _fill_course(self):
-        if self.cv_dirty:               # SPEC.md 141.58.55: what was typed is never thrown away by a refill
+        if self.cv_dirty:               # SPEC.md 142.58.55: what was typed is never thrown away by a refill
             self._cv_mark()
             return
         self.cv_filling = True
@@ -4722,7 +4722,7 @@ class App(object):
         self.cv_width.set(tok("width", 1, "64"))
         self.cv_ball.set(tok("ball", 1, "rubber"))
         self.cv_music.set(tok("music", 1, "(default)"))
-        pal, gr = palette_fields(sts.get("palette"))  # SPEC.md 141.58.96
+        pal, gr = palette_fields(sts.get("palette"))  # SPEC.md 142.58.96
         self.cv_pal.set(pal)
         self.cv_ground.set(gr)
         self.cv_gstyle.set(tok("gatestyle", 1, "(default)"))
@@ -4736,10 +4736,10 @@ class App(object):
         st = sts.get("stop")
         for e in B.STOP_EDGES:
             self.cv_stops[e].set(bool(st) and e in st.toks[1:])
-        ov = st.toks.index("over") if st and "over" in st.toks else None    # SPEC.md 141.45.6
+        ov = st.toks.index("over") if st and "over" in st.toks else None    # SPEC.md 142.45.6
         self.cv_over.set(ov is not None)
         self.cv_overc.set(" ".join(st.toks[ov + 1:]) if ov is not None else "")
-        btn = getattr(self, "cv_artw", None)        # SPEC.md 141.58.89: only while there is legacy art to convert
+        btn = getattr(self, "cv_artw", None)        # SPEC.md 142.58.89: only while there is legacy art to convert
         if btn is not None:
             btn.grid() if self._legacy_arts() else btn.grid_remove()
 
@@ -4785,7 +4785,7 @@ class App(object):
     def _tab_changed(self):
         cur = self.nb.index("current")
         if getattr(self, "src_tab_was", None) == self._src_tab() and cur != self._src_tab():
-            self.src_apply()            # (leaving the Source tab applies its working copy, SPEC.md 141.58.38)
+            self.src_apply()            # (leaving the Source tab applies its working copy, SPEC.md 142.58.38)
         self.src_tab_was = cur
         if getattr(self, "map", None) and self.map.shown():
             self.map.refresh()
@@ -4800,12 +4800,12 @@ class App(object):
         """[(tag, text, line, cell)]: the analysis's error, the last check's errors and warnings, and the
         picture's visibility marks below their share"""
         out = []
-        self.wkind = {}                             # SPEC.md 141.58.84: a warning row's text -> (its kind, its cell)
+        self.wkind = {}                             # SPEC.md 142.58.84: a warning row's text -> (its kind, its cell)
         a = self.doc.analysis()
         if a["error"]:
             out.append(("err", a["error"], a["error_line"], None))
         shown = set()
-        pe = self.pic_err                           # SPEC.md 141.58.71: a refused PICTURE is an error here too -
+        pe = self.pic_err                           # SPEC.md 142.58.71: a refused PICTURE is an error here too -
         if pe and pe[1] and pe[0] == self.doc.text() and pe[1] != a["error"]:   # the full check does not cut
             out.append(("err", pe[1], E._line_of(pe[1]), None))                # the picture's lanes, so only the
         if self.check and self.check.get("text") == self.doc.text():            # picture's job sees some refusals
@@ -4813,17 +4813,17 @@ class App(object):
             if not r.get("ok") and r.get("error") and r.get("error") != a["error"] \
                     and not (pe and pe[1] == r.get("error")):
                 out.append(("err", r["error"], E._line_of(r["error"]), None))
-            if r.get("ok") and r.get("route") == "pending":     # SPEC.md 141.58.92: what the route will add
+            if r.get("ok") and r.get("route") == "pending":     # SPEC.md 142.58.92: what the route will add
                 out.append(("acc", "route: computing... - the time limit, the medals and the route's warnings come "
-                            "when the autopilot's route is found (SPEC.md 141.58.92)", None, None))
-            for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 141.53.1 - is listed as one)
+                            "when the autopilot's route is found (SPEC.md 142.58.92)", None, None))
+            for w in r.get("warnings", []):         # (a NOTE - a stale noocclude, 142.53.1 - is listed as one)
                 shown.add(_wkey(w["msg"]))
                 if not w["accepted"] and not w.get("note"):
                     self.wkind[w["msg"]] = (w.get("kind"), tuple(w["cell"]) if w.get("cell") else None, w.get("line"))
                 out.append(("acc" if w["accepted"] or w.get("note") else "warn",
                             ("accepted: " if w["accepted"] else "") + w["msg"],
                             w["line"], tuple(w["cell"]) if w.get("cell") else None))
-        for w in a.get("warnings", []):         # SPEC.md 141.58.62: the cheap check's, at once (a sunk wall, a
+        for w in a.get("warnings", []):         # SPEC.md 142.58.62: the cheap check's, at once (a sunk wall, a
             if _wkey(w["msg"]) not in shown:    # rail with nothing to rail) - the full check's own once it reports
                 shown.add(_wkey(w["msg"]))
                 if not w["accepted"] and not w.get("note"):
@@ -4835,7 +4835,7 @@ class App(object):
             for m in self.pic["meta"]["marks"]:
                 if m["below"] or m["pct"] < 100:
                     cov = ", ".join("(%d, %d)" % (c[0], c[1]) for c in m["cover"][:3])
-                    tag = "warn" if m["below"] and not m.get("accepted") else "acc"   # (`accept mark`, 141.58.5)
+                    tag = "warn" if m["below"] and not m.get("accepted") else "acc"   # (`accept mark`, 142.58.5)
                     t_ = "%s at (%d, %d) is %d%% visible (needs %d%%)%s" % (
                         m["what"], m["cell"][0], m["cell"][1], m["pct"], m["need"], "; in front: " + cov if cov else "")
                     if m["below"] and not m.get("accepted"):
@@ -4890,7 +4890,7 @@ class App(object):
         self._fill_stats()
 
     def _fill_stats(self):
-        """SPEC.md 141.58.51: the Course stats box - the last full check's stats while the text is the one it
+        """SPEC.md 142.58.51: the Course stats box - the last full check's stats while the text is the one it
         checked: each figure against its bound (near one at 90%: amber and a warning sign; over the size
         budget: red), then each option the course uses to go past a usual bound, named with its section"""
         t = getattr(self, "stats", None)
@@ -4920,7 +4920,7 @@ class App(object):
         t.config(state="disabled")
 
     def _keep_fix(self, tree, rows):
-        """SPEC.md 141.58.59: after a refill the bar under the problems list still describes a SELECTED row or
+        """SPEC.md 142.58.59: after a refill the bar under the problems list still describes a SELECTED row or
         it goes - the same problem picked again where it is still listed (quietly: no jump), else hidden"""
         src, raw = getattr(self, "fix_src", (None, None))
         if src is not tree:
@@ -4958,9 +4958,9 @@ class App(object):
         if iid:
             s = [iid]
             line, cell, raw = self.prob_rows[s[0]]
-            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 141.53.1: its cells, lit in both views
-            self.hl_trap = self.trap_warning(raw)       # SPEC.md 141.58.66: NO TRAP's where, lit in both views
-            if line:                            # SPEC.md 141.58.38: the part on the plan and in the inspector
+            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 142.53.1: its cells, lit in both views
+            self.hl_trap = self.trap_warning(raw)       # SPEC.md 142.58.66: NO TRAP's where, lit in both views
+            if line:                            # SPEC.md 142.58.38: the part on the plan and in the inspector
                 self.nb.select(0)
                 self.hilite = cell
                 self.select(line, scroll=True)
@@ -4971,8 +4971,8 @@ class App(object):
         if iid:
             s = [iid]
             line, cell, raw = self.check_rows[s[0]]
-            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 141.53.1: its cells, lit in both views
-            self.hl_trap = self.trap_warning(raw)       # SPEC.md 141.58.66: NO TRAP's where, lit in both views
+            self.hl_noocc = self.noocc_warning(raw)     # SPEC.md 142.53.1: its cells, lit in both views
+            self.hl_trap = self.trap_warning(raw)       # SPEC.md 142.58.66: NO TRAP's where, lit in both views
             if line:
                 self.nb.select(0)
                 self.hilite = cell
@@ -4980,14 +4980,14 @@ class App(object):
             self._show_fix(raw, line, self.checks)
 
     def _show_fix(self, err, line, src=None):
-        """SPEC.md 141.58.38: under the problems list, a picked ERROR's explanation in full and - where FIXES knows
+        """SPEC.md 142.58.38: under the problems list, a picked ERROR's explanation in full and - where FIXES knows
         the obvious way out - a button that takes it, as one checked edit"""
         fix = (fix_for(err, line, self.doc) or noocc_fix(self.noocc_warning(err))) if err else None
         if not err:
             self._hide_fix()
             return
         self.fix_src = (src, err)
-        # SPEC.md 141.58.58: ANY picked row's whole text, wrapped - the list keeps one line a problem, and a long
+        # SPEC.md 142.58.58: ANY picked row's whole text, wrapped - the list keeps one line a problem, and a long
         # one ran off the view with no way to read it (an explained error: its explanation in full, then the
         # tool's own words when they differ)
         ex = explain(err)
@@ -5007,7 +5007,7 @@ class App(object):
             self.fix_all_b.pack(side="bottom", anchor="e", padx=6, pady=(2, 0), before=self.fix_l)
         else:
             self.fix_all_b.pack_forget()
-        kc = getattr(self, "wkind", {}).get(err)    # SPEC.md 141.58.84: an unaccepted warning: Accept, and all
+        kc = getattr(self, "wkind", {}).get(err)    # SPEC.md 142.58.84: an unaccepted warning: Accept, and all
         self.acc_w = kc[:2] if kc and kc[0] in B.VIS_KINDS else None      # of its kind when there are more
         self.acc_b.pack_forget()
         self.acc_all_b.pack_forget()
@@ -5020,11 +5020,11 @@ class App(object):
         self.fixbar.pack(side="top", fill="x", before=self.probs)
 
     def _unaccepted(self, kind):
-        """SPEC.md 141.58.84: the unaccepted warnings of KIND in the problems list -> [their cells (None: none)]"""
+        """SPEC.md 142.58.84: the unaccepted warnings of KIND in the problems list -> [their cells (None: none)]"""
         return [v[1] for v in getattr(self, "wkind", {}).values() if v[0] == kind]
 
     def do_accept(self, every):
-        """SPEC.md 141.58.84: `accept <kind> <wx> <wy>` (or `accept <kind>` for a warning with no cell) for the
+        """SPEC.md 142.58.84: `accept <kind> <wx> <wy>` (or `accept <kind>` for a warning with no cell) for the
         picked warning - or EVERY unaccepted one of its kind - after the course's settings, ONE undo step"""
         kc = self.acc_w
         self._hide_fix()
@@ -5055,7 +5055,7 @@ class App(object):
                       "Accepted %d %s warnings (one undo step)" % (len(codes), kind))
 
     def stale_noocc(self):
-        """SPEC.md 141.58.63: every stale noocclude note of the last check or picture of the text as it stands ->
+        """SPEC.md 142.58.63: every stale noocclude note of the last check or picture of the text as it stands ->
         {its statement's line: the cells it names that do nothing}"""
         ws = []
         for got in (self.check, self.pic):
@@ -5068,7 +5068,7 @@ class App(object):
         return out
 
     def do_fix_all_stale(self):
-        """SPEC.md 141.58.63: every stale noocclude's idle cells taken out, ONE undo step and one build - the last
+        """SPEC.md 142.58.63: every stale noocclude's idle cells taken out, ONE undo step and one build - the last
         line first, so a statement split into several lines moves none still to come"""
         stale = self.stale_noocc()
         self._hide_fix()
@@ -5099,7 +5099,7 @@ class App(object):
             return
         label, fn = f
         self.sel, self.sels = None, []
-        self.hl_noocc = self.hl_trap = None     # (SPEC.md 141.53.1: the cells it lit are fixed)
+        self.hl_noocc = self.hl_trap = None     # (SPEC.md 142.53.1: the cells it lit are fixed)
         if self._edit(fn, self.doc) is not None:
             self._msg("%s: done (one undo step)" % label)
 
@@ -5108,7 +5108,7 @@ class App(object):
         self._redraw()
 
     def noocc_warning(self, raw):
-        """SPEC.md 141.53.1: the noocclude warning (or note) a problem row's text RAW is - its own, or a check's
+        """SPEC.md 142.53.1: the noocclude warning (or note) a problem row's text RAW is - its own, or a check's
         refusal of it under strict (then the picture job's, never strict, stands in: the same statement) - from
         the last check or picture of the text as it stands; None for any other row"""
         import re
@@ -5128,7 +5128,7 @@ class App(object):
             (w for w in ws if w.get("stmt") == int(m.group(2)) and (w["kind"] == "noocclude-stale") == stale), None)
 
     def trap_warning(self, raw):
-        """SPEC.md 141.58.66: the NO TRAP warning (141.14.4.1.6) a problem row's text RAW is, from the last check
+        """SPEC.md 142.58.66: the NO TRAP warning (142.14.4.1.6) a problem row's text RAW is, from the last check
         of the text as it stands - with its source, ball, the cells its search reached and their edge - or None
         for any other row (and for a check that REFUSED it under strict: no warning came back)"""
         if not raw:
@@ -5143,7 +5143,7 @@ class App(object):
         return next((w for w in ws if raw.startswith(w["msg"])), None)
 
     def _draw_trap(self, c, view):
-        """SPEC.md 141.58.66: the picked NO TRAP warning lit - every cell its search reached tinted violet ("a
+        """SPEC.md 142.58.66: the picked NO TRAP warning lit - every cell its search reached tinted violet ("a
         ball gets here, and from here cannot finish"), the EDGE it does not get past outlined red, and the
         source (the start, flag or pad) ringed yellow; in Plan over the grid, in Iso on each cell's top"""
         w = getattr(self, "hl_trap", None)
@@ -5187,8 +5187,8 @@ class App(object):
                 c.create_polygon(*pts, outline="", fill=reach, stipple="gray25", tags=("trap", "trapcell"))
 
     def _draw_noocc(self, c, view):
-        """SPEC.md 141.53.1: the picked noocclude warning's cells lit - in Plan each cell outlined and hatched, in
-        Iso each cell's top outlined where the picture drew it (141.58.18's way: over the picture, at its origin)
+        """SPEC.md 142.53.1: the picked noocclude warning's cells lit - in Plan each cell outlined and hatched, in
+        Iso each cell's top outlined where the picture drew it (142.58.18's way: over the picture, at its origin)
         so they can be found on the occluder screen; orange for a warning, pale blue for a stale note"""
         w = getattr(self, "hl_noocc", None)
         if not w:
@@ -5217,7 +5217,7 @@ class App(object):
             c.create_polygon(*pts, outline=ink, fill=ink, stipple="gray25", width=max(2, kx * 1.5))
 
     # -- jobs -----------------------------------------------------------------
-    # SPEC.md 141.58.92: the jobs start when the author has STOPPED WORKING - QUIET ms after the last ACTIVITY (an edit,
+    # SPEC.md 142.58.92: the jobs start when the author has STOPPED WORKING - QUIET ms after the last ACTIVITY (an edit,
     # a key, a click, a drag or the pointer moving over the course, a menu) - and an edit kills only the jobs whose
     # result it changes: one that moves the course as the model sees it (bbcourse.route_geo) kills the check and the
     # route; a noocclude, nohide or art edit kills nothing (the newest text's job replaces an older one as it starts)
@@ -5227,7 +5227,7 @@ class App(object):
     last_real = 0.0
 
     def _activity(self, e=None):
-        """the author is working (SPEC.md 141.58.92): an edit, a key, a click, a drag, a menu - or the pointer moving
+        """the author is working (SPEC.md 142.58.92): an edit, a key, a click, a drag, a menu - or the pointer moving
         over the course within HOVER_SPAN of one of those (hunting for the next occluder to click; a pointer that
         only wanders while the author reads does not hold the jobs back for longer than that)"""
         now = time.monotonic()
@@ -5241,7 +5241,7 @@ class App(object):
         self.last_act = now
 
     def _later(self, attr, fn, ms):
-        """FN once the author has stopped working (SPEC.md 141.58.92): QUIET ms after the last activity, its pending
+        """FN once the author has stopped working (SPEC.md 142.58.92): QUIET ms after the last activity, its pending
         call kept in ATTR (an after id: cancelled and replaced by the next); MS, the fixed delay, in the red arm"""
         if getattr(self, attr):
             self.root.after_cancel(getattr(self, attr))
@@ -5275,13 +5275,13 @@ class App(object):
         for attr, who in (("check_job", "check"), ("route_job", "route")):
             j = getattr(self, attr)             # an edit that moves the course as the model sees it makes a running
             if j and (not self.IDLE_LIVE or B.route_geo(j.text) != geo):    # check and route stale: cancelled
-                self._kill(attr, who)           # (141.58.8); a noocclude, nohide or art edit leaves them (141.58.92)
+                self._kill(attr, who)           # (142.58.8); a noocclude, nohide or art edit leaves them (142.58.92)
         a = self.doc.analysis()
         if a["src"] is None or not (a["cells"] or bbedmap.is_map(self.doc.text())):
             return
         stands = self._pic_stands()
-        if stands:                              # SPEC.md 141.58.78: only art moved - the picture stands, the window
-            noocc = stands == "noocc"           # paints the art; 141.58.85: only noocclude changed - it lays no
+        if stands:                              # SPEC.md 142.58.78: only art moved - the picture stands, the window
+            noocc = stands == "noocc"           # paints the art; 142.58.85: only noocclude changed - it lays no
             self._carry_pic(self.doc.text(), noocc)     # pixel: the overlay at once, the occluders cut behind
             if noocc:
                 self._noocc_changed()
@@ -5294,9 +5294,9 @@ class App(object):
         return self._pic_stands() == "art"
 
     def _pic_key(self, text):
-        """TEXT as the picture sees it: every `art` line blanked when the window paints the art (141.58.78), and
+        """TEXT as the picture sees it: every `art` line blanked when the window paints the art (142.58.78), and
         every `noocclude` line left out - a noocclude lays no pixel, it takes out occluder records (SPEC.md
-        141.58.85); two texts with one key draw one picture"""
+        142.58.85); two texts with one key draw one picture"""
         art = self._art_live()
         return tuple("art" if art and ln.split()[:1] == ["art"] else ln for ln in text.split("\n")
                      if not (self.NOOCC_LIVE and bbedocc.is_noocc(ln)))
@@ -5310,7 +5310,7 @@ class App(object):
         return "noocc" if self._noocc_lines(self.pic["text"]) != self._noocc_lines(self.doc.text()) else "art"
 
     def _pic_coming(self):
-        """SPEC.md 141.58.92: the picture being drawn is the course's as it stands (only noocclude, nohide or art
+        """SPEC.md 142.58.92: the picture being drawn is the course's as it stands (only noocclude, nohide or art
         differ): it is not replaced - it lands and is carried (_load_picture)"""
         j = self.pic_job
         return bool(self.IDLE_LIVE and j and j.running and j.text is not None and
@@ -5321,7 +5321,7 @@ class App(object):
         return [ln.strip() for ln in text.split("\n") if bbedocc.is_noocc(ln)]
 
     def _carry_pic(self, text, noocc=True):
-        """the picture taken as TEXT's (SPEC.md 141.58.85): its marks' and warnings' lines moved past the noocclude
+        """the picture taken as TEXT's (SPEC.md 142.58.85): its marks' and warnings' lines moved past the noocclude
         lines added or taken out (bbedocc.line_map), and - when the noocclude statements changed - the picture
         compile's own noocclude warnings dropped: they name the old statements, and the full check says the new"""
         old = self.pic["text"]
@@ -5345,14 +5345,14 @@ class App(object):
         self.pic["text"] = text
 
     def _noocc_changed(self):
-        """SPEC.md 141.58.85: a noocclude-only edit (or its undo): the overlay shows the cells as they stand at
+        """SPEC.md 142.58.85: a noocclude-only edit (or its undo): the overlay shows the cells as they stand at
         once (OccView.retext: a real cut kept for them, else derived from one, provisional) and, when that is not a
         real cut and the overlay shows, the occluders alone are cut again OCC_DELAY after the LAST such edit - a
         running cut is killed, so quick edits make one job, the newest"""
         if self.occ_after:
             self.root.after_cancel(self.occ_after)
             self.occ_after = None
-        if self.occ_job and not self.IDLE_LIVE:     # (SPEC.md 141.58.92: left running - it lands as a base of the
+        if self.occ_job and not self.IDLE_LIVE:     # (SPEC.md 142.58.92: left running - it lands as a base of the
             self._kill("occ_job", "occ")            # overlay, and the next one, at the quiet, replaces it)
         exact = self.occ.retext()
         if not exact and self.occ.wanted():
@@ -5361,11 +5361,11 @@ class App(object):
             self._redraw()
 
     def run_occ(self):
-        """SPEC.md 141.58.85: the occluders alone (bbedjob `occ`) for the course as it stands, in the lines of the
+        """SPEC.md 142.58.85: the occluders alone (bbedjob `occ`) for the course as it stands, in the lines of the
         picture shown; it lands as a base of the overlay when that picture still stands"""
         self.occ_after = None
         if self.IDLE_LIVE and self.occ_job and self.occ_job.running:
-            return                              # (SPEC.md 141.58.92: it runs on, a base when it lands; the course
+            return                              # (SPEC.md 142.58.92: it runs on, a base when it lands; the course
         self._kill("occ_job", "occ")            # as it stands is cut next, when the overlay still wants it)
         if not self.pic:
             return
@@ -5380,7 +5380,7 @@ class App(object):
                 if e.get("ok") and self.pic and self._pic_key(text) == self._pic_key(self.pic["text"]):
                     self.occ.landed(out, e["occ"], text)
                     if self.IDLE_LIVE and text != self.doc.text() and self.occ.prov is not None and \
-                            self.occ.wanted() and not self.occ_after:      # (SPEC.md 141.58.92: edited since -
+                            self.occ.wanted() and not self.occ_after:      # (SPEC.md 142.58.92: edited since -
                         self._later("occ_after", self.run_occ, self.OCC_DELAY)     # the course now)
                 elif not e.get("ok"):
                     self._msg("The occluders could not be cut: %s" % e.get("error"))
@@ -5402,7 +5402,7 @@ class App(object):
     def run_picture(self):
         self.pic_after = None
         self._kill("pic_job", "pic")
-        if self.occ_after:                      # (SPEC.md 141.58.85: a new picture cuts its own occluders)
+        if self.occ_after:                      # (SPEC.md 142.58.85: a new picture cuts its own occluders)
             self.root.after_cancel(self.occ_after)
             self.occ_after = None
         self._kill("occ_job", "occ")
@@ -5411,7 +5411,7 @@ class App(object):
         p = self._write_tmp("pic")
 
         def ev(job, e):
-            if e["stage"] == "picture":             # SPEC.md 141.58.91: the picture shown while its occluders and
+            if e["stage"] == "picture":             # SPEC.md 142.58.91: the picture shown while its occluders and
                 self._load_picture(out, text)       # kit are still being cut (meta's "pending"); `done` again
                 self._job_say("Picture: shown; cutting its occluders" if self.occ.wanted() else
                               "Picture: shown; finding what comes from the kit", "pic")
@@ -5419,7 +5419,7 @@ class App(object):
                 if e.get("ok"):
                     self.shapes.picture_ok()
                     self._load_picture(out, text)
-                elif self._fit_mouth(e, text):       # SPEC.md 141.58.41: the builder's own mouth height, fitted
+                elif self._fit_mouth(e, text):       # SPEC.md 142.58.41: the builder's own mouth height, fitted
                     self.pic_err = (text, e.get("error"))
                     return
                 elif self.shapes.picture_refused(e.get("error"), text):   # a shape's Try it the full rules refuse
@@ -5427,7 +5427,7 @@ class App(object):
                 elif self.view.get() == "iso":
                     self._msg("No picture: %s" % e.get("error"))
                 self.pic_err = (text, None if e.get("ok") else e.get("error"))   # (what the NEXT one compares with)
-                if not e.get("ok"):                 # (SPEC.md 141.58.71: listed with the problems, and the Iso
+                if not e.get("ok"):                 # (SPEC.md 142.58.71: listed with the problems, and the Iso
                     self._fill_problems()           # view says it rather than "drawing")
                     if self.view.get() == "iso":
                         self._redraw()
@@ -5439,14 +5439,14 @@ class App(object):
                            (["--kit"] if self.kitv.wanted() else []), ev, text).start()
 
     def run_check(self, trap=False):
-        """the full check; TRAP: NO TRAP too (SPEC.md 141.58.24 - the softlock search, off unless asked)"""
+        """the full check; TRAP: NO TRAP too (SPEC.md 142.58.24 - the softlock search, off unless asked)"""
         self.check_after = None
         text = self.doc.text()
         strict = self.strict.get()
         j = self.check_job
         if j and j.running and (j.text == text and j.opts == (strict, trap) or
                                 self.IDLE_LIVE and B.route_geo(j.text) == B.route_geo(text)):
-            return                              # (SPEC.md 141.58.92: this text's check is running already - or a
+            return                              # (SPEC.md 142.58.92: this text's check is running already - or a
         self._kill("check_job", "check")        # noocclude/nohide/art variant's, which runs on: when it lands, this
         if self.doc.analysis()["src"] is None:  # text's is started)
             return
@@ -5455,11 +5455,11 @@ class App(object):
 
         def ev(job, e):
             if e["stage"] == "done":
-                if not e.get("ok") and self._fit_mouth(e, text):    # (SPEC.md 141.58.41: the check saw it first)
+                if not e.get("ok") and self._fit_mouth(e, text):    # (SPEC.md 142.58.41: the check saw it first)
                     return
                 self.check = {"text": text, "strict": strict, "trap": trap, "result": e, "t0": t0}
                 self._fill_problems()
-                st = e.get("stats")             # (SPEC.md 141.58.51: its one line)
+                st = e.get("stats")             # (SPEC.md 142.58.51: its one line)
                 self._msg("Full check: %s in %.1f s%s%s" % (
                     "builds" if e.get("ok") else "refused", time.time() - t0, " - " + st["summary"] if st else "",
                     "; the route is being computed (the limit, the medals, the route's warnings)"
@@ -5478,7 +5478,7 @@ class App(object):
         self._fill_checks(self._problems())
 
     def _want_route(self):
-        """SPEC.md 141.58.92: the check's ROUTE in the background, when the last check said `"route": "pending"` - for
+        """SPEC.md 142.58.92: the check's ROUTE in the background, when the last check said `"route": "pending"` - for
         the text that check ran on while the course is the same as the model sees it (route_geo).  One at a time: a
         route job running for the same course carries on (its ROUTE SEED serves every noocclude, nohide and art
         variant), and when it lands this is asked again (a later text then finishes off the seed in seconds)"""
@@ -5516,7 +5516,7 @@ class App(object):
                              (["--trap"] if trap else []), ev, text).start()
 
     def _roll_cell(self):
-        """where Test Roll starts (SPEC.md 141.58.25): the selected one-cell part's cell, or the selected area's
+        """where Test Roll starts (SPEC.md 142.58.25): the selected one-cell part's cell, or the selected area's
         centre, when that is a floor the ball can rest on - else None, the course's start"""
         cells = self._sel_cells() if self.sel else None
         if not (cells and len(cells) == 1) and self.area:
@@ -5529,7 +5529,7 @@ class App(object):
         return cell if d and d["kind"] in ("floor", "goal", "field") else None
 
     def _roll_trap(self):
-        """SPEC.md 141.58.86: Test Roll's full compile is the full check's (bbplay.compile_full), so it comes out
+        """SPEC.md 142.58.86: Test Roll's full compile is the full check's (bbplay.compile_full), so it comes out
         of the compile cache when the check has run on this text - with NO TRAP when the last check of the text
         as it stands ran it (Course > Check for softlocks), so that compile is the one Test Roll finds and its
         warning shows there too; else without, as the check runs after every edit"""
@@ -5537,7 +5537,7 @@ class App(object):
         return ["--trap"] if cur and self.check.get("trap") else []
 
     def test_roll(self):
-        """TEST ROLL (SPEC.md 141.58.16, 141.58.25): tools/bbplay.py on the text as it stands, as a process of
+        """TEST ROLL (SPEC.md 142.58.16, 142.58.25): tools/bbplay.py on the text as it stands, as a process of
         its own - from the selected floor cell when there is one (the note beside the button says which), else
         from the course's start"""
         cell = self._roll_cell()
@@ -5551,13 +5551,13 @@ class App(object):
         self._msg("Test Roll: %s" % ("from cell %s, %s" % tuple(argv[-2:]) if "--start" in argv else "from the start"))
 
     def replay_argv(self, path, rec):
-        """SPEC.md 141.58.79: Test Roll on the text in PATH, opening REC - a Test Roll recording (.bbrun) or a game
+        """SPEC.md 142.58.79: Test Roll on the text in PATH, opening REC - a Test Roll recording (.bbrun) or a game
         demo (.bzd, .BZR) - and replaying it, paused at step 0, from the start the recording names"""
         return [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--load", rec] + \
             self._roll_trap()
 
     def replay_roll(self):
-        """Course > Replay a run or demo in Test Roll... (SPEC.md 141.58.79): a recording or a demo replayed on the
+        """Course > Replay a run or demo in Test Roll... (SPEC.md 142.58.79): a recording or a demo replayed on the
         course as it stands (Test Roll warns when it is not the course the recording was made on)"""
         from tkinter import filedialog
         rec = filedialog.askopenfilename(
@@ -5573,7 +5573,7 @@ class App(object):
         self._msg("Test Roll: replaying %s" % os.path.basename(rec))
 
     def autopilot_argv(self, path):
-        """SPEC.md 141.58.50: Test Roll's AUTOPILOT on the text in PATH - the route the plan's branch picker
+        """SPEC.md 142.58.50: Test Roll's AUTOPILOT on the text in PATH - the route the plan's branch picker
         chooses (a branch's whole route, branch_route), else the main route"""
         argv = [sys.executable, os.path.join(HERE, "bbplay.py"), path, "--name", self._name(), "--autopilot"] + \
             self._roll_trap()
@@ -5583,7 +5583,7 @@ class App(object):
         return argv
 
     def autopilot_roll(self):
-        """AUTOPILOT (SPEC.md 141.58.50): Test Roll replaying the route the planner finds (route_plan, or
+        """AUTOPILOT (SPEC.md 142.58.50): Test Roll replaying the route the planner finds (route_plan, or
         branch_plan for the branch the picker chooses) - or, when it finds none, its furthest progress and the
         arrows on from there, ending where the ball gets stuck. The planning runs in Test Roll's own job"""
         p = os.path.join(self.tmp, "auto-%d.bbc" % int(time.time() * 1000))
@@ -5631,12 +5631,12 @@ class App(object):
             ow = array("i")
             with open(os.path.join(out, "owners.bin"), "rb") as f:
                 ow.frombytes(f.read())
-            pt = None                               # SPEC.md 141.53.2: which PART of its owner drew each pixel
+            pt = None                               # SPEC.md 142.53.2: which PART of its owner drew each pixel
             if os.path.exists(os.path.join(out, "parts.bin")):
                 with open(os.path.join(out, "parts.bin"), "rb") as f:
                     pt = f.read()
             dp = None
-            if meta.get("depth"):                   # SPEC.md 141.58.88: the painter's order a pixel, for art ON a cell
+            if meta.get("depth"):                   # SPEC.md 142.58.88: the painter's order a pixel, for art ON a cell
                 dp = array(meta["depth"]["type"])
                 with open(os.path.join(out, "depth.bin"), "rb") as f:
                     dp.frombytes(f.read())
@@ -5647,7 +5647,7 @@ class App(object):
         drawn = [i for i in range(0, len(ow), 7) if ow[i] >= 0]
         meta["centre"] = ((sum(i % W for i in drawn) / float(len(drawn)), sum(i // W for i in drawn) / float(len(drawn)))
                           if drawn else (W / 2.0, meta["lines"] / 2.0))
-        if meta.get("dropped_gaps") and self.doc.text() == text:   # SPEC.md 141.58.21: marks that no longer fit
+        if meta.get("dropped_gaps") and self.doc.text() == text:   # SPEC.md 142.58.21: marks that no longer fit
             self.root.after(10, lambda: self._drop_gaps(meta["dropped_gaps"], text))
         if self.show_gaps.get() and meta.get("gaps") is None and not self.pic_after:
             self.root.after(10, self.run_picture)   # (drawn before the overlay was turned on: again, with them)
@@ -5657,8 +5657,8 @@ class App(object):
         self.occ.loaded(out, meta)
         if text != self.doc.text() and self._pic_key(text) == self._pic_key(self.doc.text()):
             noocc = self._noocc_lines(text) != self._noocc_lines(self.doc.text())
-            self._carry_pic(self.doc.text(), noocc)     # (an art moved while it drew: SPEC.md 141.58.78; a
-            if noocc:                                   # noocclude changed, 141.58.85: shown at once, cut again)
+            self._carry_pic(self.doc.text(), noocc)     # (an art moved while it drew: SPEC.md 142.58.78; a
+            if noocc:                                   # noocclude changed, 142.58.85: shown at once, cut again)
                 self._noocc_changed()
         self.kitv.loaded(out, meta)
         if getattr(self, "map", None) and self.map.shown():
@@ -5727,7 +5727,7 @@ class App(object):
             self._draw_iso()
 
     def _pin_rulers(self):
-        """SPEC.md 141.58.42: keep the plan's grid numbers at the view's top and left edges however it is
+        """SPEC.md 142.58.42: keep the plan's grid numbers at the view's top and left edges however it is
         scrolled or zoomed, above everything else on the plan"""
         c = getattr(self, "cv", None)
         if c is None or not c.find_withtag("rulx"):
@@ -5736,7 +5736,7 @@ class App(object):
         ax, ay = self._rul_at
         c.move("rulx", 0, top - ay)
         c.move("ruly", left - ax, 0)
-        bb_ = c.bbox("brwhere")                 # (SPEC.md 141.58.81: the branch's words stay put as well)
+        bb_ = c.bbox("brwhere")                 # (SPEC.md 142.58.81: the branch's words stay put as well)
         if bb_:
             c.move("brwhere", left + 30 - bb_[0], top + 23 - bb_[1])
             c.tag_raise("brwhere")
@@ -5782,7 +5782,7 @@ class App(object):
         for gy in range(by0, by1 + 1):
             _, y = self._cpx(0, gy)
             c.create_line(0, y, (bx1 - bx0) * s, y, fill="#3a3f48" if gy % 4 else "#4a505b")
-        rstep = next((k for k in (1, 2, 4, 8, 16, 32) if k * s >= 26), 64)   # SPEC.md 141.58.42: the RULERS,
+        rstep = next((k for k in (1, 2, 4, 8, 16, 32) if k * s >= 26), 64)   # SPEC.md 142.58.42: the RULERS,
         rxs = [g for g in range(bx0, bx1) if g % rstep == 0]                # at every zoom, pinned to the
         rys = [g for g in range(by0, by1) if g % rstep == 0]                # view's top and left edges
         self._ruler_items = [c.create_rectangle(0, 0, (bx1 - bx0) * s, 13, fill="#23262c", outline="",
@@ -5870,8 +5870,8 @@ class App(object):
                 txt = ("%g" % lo) if lo == hi else "%g-%g" % (lo, hi)
                 c.create_text(cx_, cy_, text=txt, fill="#111", font=("TkDefaultFont", max(7, min(11, int(s / 2.4))),
                                                                    "bold"))
-        # the guard rails, on the floors' edges (SPEC.md 141.35.1): a yellow line along each railed edge
-        vr_ = set(getattr(a["src"], "vrails", {}) or {}) if a["src"] else set()   # (SPEC.md 141.58.83: the rails
+        # the guard rails, on the floors' edges (SPEC.md 142.35.1): a yellow line along each railed edge
+        vr_ = set(getattr(a["src"], "vrails", {}) or {}) if a["src"] else set()   # (SPEC.md 142.58.83: the rails
         for ((rx, ry), ax) in sorted(set(getattr(a["src"], "rails", {}) or {}) | vr_) if a["src"] else ():   # beside
             p0 = (rx + 1, ry) if ax == "x" else (rx, ry + 1)    # a lower WALL too, the picture's alone: dashed)
             p1 = (rx + 1, ry + 1)
@@ -5887,7 +5887,7 @@ class App(object):
                 if len(pts) >= 4:
                     c.create_line(*pts, fill="#111", width=max(3, s / 3), capstyle="round", joinstyle="round")
                     c.create_line(*pts, fill="#9fd3ff", width=max(2, s / 5), capstyle="round", joinstyle="round")
-            if it["kind"] == "teleport" and it.get("pads"):     # SPEC.md 141.58.77: its pads ringed, and a dashed
+            if it["kind"] == "teleport" and it.get("pads"):     # SPEC.md 142.58.77: its pads ringed, and a dashed
                 xs_ = [x for x, _y in it["pads"]]               # line from them to its exit (no pipe between)
                 ys_ = [y for _x, y in it["pads"]]
                 sel_ = it["line"] == self.sel or it["line"] in self.sels
@@ -5898,7 +5898,7 @@ class App(object):
                 a1 = self._cpx(it["exit"][0] + .5, it["exit"][1] + .5)
                 c.create_line(*a0, *a1, fill="#c58bff", width=2, dash=(5, 4), arrow="last")
         ways_ = self._ways()
-        try:                                    # SPEC.md 141.58.43: the picker lists the course's branches
+        try:                                    # SPEC.md 142.58.43: the picker lists the course's branches
             self.br_cb.configure(values=(ALL_BRANCHES, MAIN_ROUTE) + tuple(self._branches()) + (NEW_BRANCH,))
         except Exception:
             pass
@@ -5910,17 +5910,17 @@ class App(object):
             if self._br_shown(None):
                 if len(pts) >= 4:
                     c.create_line(*pts, fill="#ffffff", width=2, dash=(6, 5))
-            else:                               # 141.58.43: a branch chosen - the main route FADED, for reference
+            else:                               # 142.58.43: a branch chosen - the main route FADED, for reference
                 if len(pts) >= 4:               # (where to fork from and rejoin at), not pickable
                     c.create_line(*pts, fill="#6b7280", width=1, dash=(4, 6))
                 for k_, ((x, y), _l) in enumerate(src.ways):
                     px, py = self._cpx(x + .5, y + .5)
                     r0 = max(2.0, s * .12)
                     c.create_oval(px - r0, py - r0, px + r0, py + r0, outline="#9aa3b2", width=1)
-                    if s >= 12:                 # (141.58.81: the main points' numbers, faded, to fork and rejoin by)
+                    if s >= 12:                 # (142.58.81: the main points' numbers, faded, to fork and rejoin by)
                         c.create_text(px + r0 + 2, py - r0 - 2, anchor="sw", fill="#9aa3b2", text=str(k_ + 1),
                                       font=("TkDefaultFont", max(7, int(s / 3.4))))
-            for b in self._branches():          # each branch its own line, in file order (141.58.43)
+            for b in self._branches():          # each branch its own line, in file order (142.58.43)
                 if not self._br_shown(b):
                     continue
                 pts = []
@@ -5931,7 +5931,7 @@ class App(object):
                     c.create_line(*pts, fill="#9fd3ff", width=2, dash=(3, 4))
                 if not self._br_shown(None) and bw:
                     self._draw_branch_points(c, s, src, b, bw)
-                    words, doubt = self.branch_where(b)     # (SPEC.md 141.58.81: in words, top left)
+                    words, doubt = self.branch_where(b)     # (SPEC.md 142.58.81: in words, top left)
                     if words:
                         t_ = c.create_text(c.canvasx(0) + 34, c.canvasy(0) + 26, anchor="nw", text=words,
                                            width=max(300, c.winfo_width() - 60), fill="#ff6b6b" if doubt else
@@ -5985,7 +5985,7 @@ class App(object):
                     c.create_rectangle(qx + 2, qy + 2, qx + s - 2, qy + s - 2, outline="#ffb020", width=3)
         paint = [l_ for l_ in set(self.sels) | {self.sel} if l_ and l_ <= len(self.doc.lines)
                  and E.Statement(l_, self.doc.lines[l_ - 1]).kind in ("float", "surface")]
-        if paint:                               # a float's or paint's own cells, over the void too (141.58.38)
+        if paint:                               # a float's or paint's own cells, over the void too (142.58.38)
             selcells.update(self._sel_cells(paint))
         for (x, y) in selcells:
             px, py = self._cpx(x, y)
@@ -6000,9 +6000,9 @@ class App(object):
             bx, by = self._cpx(x1 + 1, y1 + 1)
             c.create_rectangle(ax - 1, ay - 1, bx + 1, by + 1, outline="#111", width=4)
             c.create_rectangle(ax, ay, bx, by, outline="#ffd54f", width=2, dash=(6, 3))
-        if self.shapes.active():                 # the selected shape's handles (SPEC.md 141.58.29)
+        if self.shapes.active():                 # the selected shape's handles (SPEC.md 142.58.29)
             self.shapes.draw(c)
-        if self.path_pick:                       # a path traced for a Tube or Chute (SPEC.md 141.58.27)
+        if self.path_pick:                       # a path traced for a Tube or Chute (SPEC.md 142.58.27)
             fin = bbedshape.axis_path([[x, y, None] for (x, y) in self.path_pick])
             pts = [v for w in fin for v in self._cpx(w[0] + .5, w[1] + .5)]
             if len(pts) >= 4:
@@ -6038,15 +6038,15 @@ class App(object):
                           "An empty course: drag across the grid to choose an area, then choose Floor on the "
                           "left and press Add.", width=600)
         self._draw_blends(c, "plan")
-        self._draw_noocc(c, "plan")              # (SPEC.md 141.53.1: the picked noocclude warning)
-        self._draw_trap(c, "plan")               # (SPEC.md 141.58.66: the picked NO TRAP warning)
+        self._draw_noocc(c, "plan")              # (SPEC.md 142.53.1: the picked noocclude warning)
+        self._draw_trap(c, "plan")               # (SPEC.md 142.58.66: the picked NO TRAP warning)
 
     def _draw_iso(self):
         c = self.cv
         c.delete("all")
         pe = self.pic_err
         if pe and pe[1] and pe[0] == self.doc.text() and not (self.pic_job and self.pic_job.running):
-            c.create_text(20, 20, anchor="nw", fill="#ff8a80", width=600,      # (SPEC.md 141.58.71)
+            c.create_text(20, 20, anchor="nw", fill="#ff8a80", width=600,      # (SPEC.md 142.58.71)
                           text="The picture cannot be drawn - the course is refused there:\n\n%s\n\n(It is "
                           "listed with the problems below.)" % pe[1])
             return
@@ -6063,7 +6063,7 @@ class App(object):
         herc = self.adapter.get() == "herc"
         img = self.pic["herc"] if herc else self.pic["cga"]
         W, H = meta["width"], meta["lines"]
-        img = self._art_paint(img, herc)        # SPEC.md 141.58.78: the art as the course stands now
+        img = self._art_paint(img, herc)        # SPEC.md 142.58.78: the art as the course stands now
         if self.xray.get() and self.sel:
             img = self._xray(img, herc)
         img = self.occ.composite(img, herc)
@@ -6089,13 +6089,13 @@ class App(object):
             self._gap_say("")
         self.occ.draw(c)
         self.kitv.draw(c)
-        self._draw_art_drag(c)                  # SPEC.md 141.58.78
-        self._draw_art_sel(c)                   # SPEC.md 141.58.65
+        self._draw_art_drag(c)                  # SPEC.md 142.58.78
+        self._draw_art_sel(c)                   # SPEC.md 142.58.65
         self._draw_blends(c, "iso")
         self._draw_noocc(c, "iso")
         self._draw_trap(c, "iso")
 
-    # -- the gap band (SPEC.md 141.58.21, 141.57) --------------------------------
+    # -- the gap band (SPEC.md 142.58.21, 142.57) --------------------------------
     def _gaps_toggled(self):
         """the detector costs every picture compile time, so it runs only while the overlay shows: turned on
         with a picture that has no candidates, the picture is drawn again with them"""
@@ -6150,7 +6150,7 @@ class App(object):
                       if self.pic["meta"].get("gaps") is not None else "finding them...")
 
     def _gap_say(self, text):
-        """the gap bands' count, on a line of its own under the row (SPEC.md 141.58.54), as the occluders' is"""
+        """the gap bands' count, on a line of its own under the row (SPEC.md 142.58.54), as the occluders' is"""
         self.gap_l.config(text=text)
         if text and not self.gap_l.winfo_manager():
             self.gap_l.pack(side="bottom", anchor="w", padx=8, before=self.gap_row.winfo_children()[0])
@@ -6180,7 +6180,7 @@ class App(object):
                 "Marked" if g["marked"] else "Unmarked", g["side"].upper(), g["cell"][0], g["cell"][1], g["feet"]))
 
     def _draw_blends(self, c, view):
-        """SPEC.md 141.58.18: the last full check's BLEND warnings, while "Hard to see" is on - in Plan both
+        """SPEC.md 142.58.18: the last full check's BLEND warnings, while "Hard to see" is on - in Plan both
         floors hatched (one green, one magenta), in Iso the seam's pixels where the checker runs on.  A check
         refused (under strict) carries none, so the picture job's warnings stand in for it"""
         if not self.show_hard.get():
@@ -6276,14 +6276,14 @@ class App(object):
         if g:                                            # the gap overlay: a click marks or unmarks that face
             self.toggle_gap(g)
             return
-        if self.view.get() == "iso" and self.occ.press(e):   # the occluder overlay's click (141.58.32)
+        if self.view.get() == "iso" and self.occ.press(e):   # the occluder overlay's click (142.58.32)
             return
         cell = self._cell_at(e)
         self.hilite = self.hl_noocc = self.hl_trap = None
         if self.view.get() != "plan" and self.tool.get() != "erase":
-            art = self._art_at(e)                       # SPEC.md 141.58.65: ART is the topmost layer - picked
+            art = self._art_at(e)                       # SPEC.md 142.58.65: ART is the topmost layer - picked
             if art is not None:                         # first, over the void too; clicked again, what is
-                was = art == self.sel                   # under it. Pressed, it DRAGS (SPEC.md 141.58.78)
+                was = art == self.sel                   # under it. Pressed, it DRAGS (SPEC.md 142.58.78)
                 if not was:
                     self.here = None
                     self.select(art)
@@ -6293,7 +6293,7 @@ class App(object):
                 return
         if cell is None:
             return
-        if getattr(self, "tp_pick", None):              # SPEC.md 141.58.77: the click names a teleport's exit
+        if getattr(self, "tp_pick", None):              # SPEC.md 142.58.77: the click names a teleport's exit
             return self._tp_set_exit(cell)
         a = self.doc.analysis()
         if self.tool.get() == "erase":
@@ -6309,7 +6309,7 @@ class App(object):
         """Iso: a click selects what drew that pixel"""
         if cell is None:
             return
-        lines = E.at_cell(self.doc.analysis(), cell, getattr(self, "frac", None))   # (a split cell's piece: 141.58.53)
+        lines = E.at_cell(self.doc.analysis(), cell, getattr(self, "frac", None))   # (a split cell's piece: 142.58.53)
         self.area = (cell[0], cell[1], cell[0], cell[1])
         if lines and self.sel in lines and cell == getattr(self, "last_click", None):
             self.here = (cell, lines)                   # (the same cell again: the next part there)
@@ -6326,10 +6326,10 @@ class App(object):
         if ctrl_ and self._is_path_part(self.part):     # Ctrl-click with a Tube or Chute chosen: trace its path
             self._trace(cell)
             return
-        if ctrl_ and self._route_ctrl():                 # SPEC.md 141.58.43: Ctrl-click lays a route point
+        if ctrl_ and self._route_ctrl():                 # SPEC.md 142.58.43: Ctrl-click lays a route point
             self.route_add(cell)
             return
-        if self.shapes.active():                         # the selected shape, edited in place (141.58.29)
+        if self.shapes.active():                         # the selected shape, edited in place (142.58.29)
             if ctrl_:
                 self.shapes.add_point(e)
                 return
@@ -6350,19 +6350,19 @@ class App(object):
                 self.select(w)
             self.drag = {"from": cell, "to": cell, "move": True, "shift": False, "ctrl": False}
             return
-        movable = self.sel and cell in self._sel_cells() and any(    # (several: any of them, SPEC.md 141.58.57)
+        movable = self.sel and cell in self._sel_cells() and any(    # (several: any of them, SPEC.md 142.58.57)
             E.coord_slots(self.doc.statement(ln).toks) for ln in self._selected())
         ctrl = bool(e.state & 0x0004) or (sys.platform == "darwin" and bool(e.state & 0x0008))
         self.drag = {"from": cell, "to": cell, "move": bool(movable) and not ctrl, "shift": bool(e.state & 0x0001),
                      "ctrl": ctrl}
 
     def _motion(self, e):
-        if self.occ.dragging():                 # the occluder overlay's rectangle (SPEC.md 141.58.47)
+        if self.occ.dragging():                 # the occluder overlay's rectangle (SPEC.md 142.58.47)
             return self.occ.motion(e)
         d = self.drag
         if not d:
             return
-        if d.get("art") is not None:            # SPEC.md 141.58.78: an art dragged in Iso
+        if d.get("art") is not None:            # SPEC.md 142.58.78: an art dragged in Iso
             return self._art_motion(e)
         if d.get("resize"):
             return self._resize_motion(e)
@@ -6381,12 +6381,12 @@ class App(object):
         self._draw_plan()
 
     def _release(self, e):
-        if self.occ.dragging():                 # the occluder overlay's click or rectangle (SPEC.md 141.58.47)
+        if self.occ.dragging():                 # the occluder overlay's click or rectangle (SPEC.md 142.58.47)
             return self.occ.release(e)
         d, self.drag = self.drag, None
         if not d:
             return
-        if d.get("art") is not None:            # SPEC.md 141.58.78: dropped where it was let go; not moved and
+        if d.get("art") is not None:            # SPEC.md 142.58.78: dropped where it was let go; not moved and
             ad, self.art_drag = getattr(self, "art_drag", None), None    # already picked, what is under it
             if ad and ad["d"] != (0, 0):
                 self.nudge_art(d["art"], *ad["d"])
@@ -6404,7 +6404,7 @@ class App(object):
             if d["rect"] != d["orig"]:
                 self.resize_sel(d["rect"])
                 return
-        if d["move"] and d["to"] != d["from"] and len(self._selected()) > 1:     # SPEC.md 141.58.57
+        if d["move"] and d["to"] != d["from"] and len(self._selected()) > 1:     # SPEC.md 142.58.57
             self.move_multi(d["to"][0] - d["from"][0], d["to"][1] - d["from"][1])
         elif d["move"] and d["to"] != d["from"]:
             self.move_sel(d["to"][0] - d["from"][0], d["to"][1] - d["from"][1])
@@ -6448,7 +6448,7 @@ class App(object):
             return
         if self.view.get() == "iso" and self.occ.hover(e):
             return
-        kw = self._kit_words(e)                 # (SPEC.md 141.58.52: the block under the pointer, kit's or own)
+        kw = self._kit_words(e)                 # (SPEC.md 142.58.52: the block under the pointer, kit's or own)
         cell = self._cell_at(e)
         if cell is None:
             self.readout.config(text=kw or "")
@@ -6475,7 +6475,7 @@ class App(object):
         self.readout.config(text="    ".join(parts))
 
     def _kit_words(self, e):
-        """the Kit overlay's words for the picture pixel under the pointer (SPEC.md 141.58.52), or None"""
+        """the Kit overlay's words for the picture pixel under the pointer (SPEC.md 142.58.52), or None"""
         if self.view.get() != "iso" or not self.pic or not getattr(self, "iso_scale", None):
             return None
         kx, ky = self.iso_scale
@@ -6489,7 +6489,7 @@ class App(object):
     JOB_ORDER = ("pic", "occ", "check", "route")
 
     def _job_say(self, text, who=None):
-        """SPEC.md 141.58.91: the status bar's job message - each RUNNING job's own last stage (WHO: "pic", "occ",
+        """SPEC.md 142.58.91: the status bar's job message - each RUNNING job's own last stage (WHO: "pic", "occ",
         "check"), never one job's last word left standing while another works; "" with no WHO clears them all"""
         msgs = self.__dict__.setdefault("_job_msgs", {})
         if who is None:
@@ -6500,7 +6500,7 @@ class App(object):
         self._fit_bar()
 
     def _job_gone(self):
-        """the messages of the jobs that are no longer running taken off the bar (SPEC.md 141.58.91)"""
+        """the messages of the jobs that are no longer running taken off the bar (SPEC.md 142.58.91)"""
         msgs = self.__dict__.get("_job_msgs") or {}
         gone = [k for k, j in (("pic", self.pic_job), ("check", self.check_job), ("occ", self.occ_job),
                                ("route", self.route_job))
@@ -6512,7 +6512,7 @@ class App(object):
             self._fit_bar()
 
     def _fit_bar(self):
-        """SPEC.md 141.58.54: the status bar's two messages, each cut with an ellipsis to the room the bar has
+        """SPEC.md 142.58.54: the status bar's two messages, each cut with an ellipsis to the room the bar has
         (the running job's at most two fifths of it)"""
         import tkinter.font as tkfont
         f = tkfont.nametofont("TkDefaultFont")
@@ -6537,7 +6537,7 @@ class App(object):
 HANGS = ("to the ground", "3 units", "2 units", "1.5 units", "1 units", "0.5 units", "0.25 units")
 
 EXPLAIN = [
-    # SPEC.md 141.58.62: one of the refusals kept - the part holds a hanging magnet's ceiling in one signed byte
+    # SPEC.md 142.58.62: one of the refusals kept - the part holds a hanging magnet's ceiling in one signed byte
     (r"a hanging magnet on \((-?\d+), (-?\d+)\): its ceiling (-?\d+) px", "the hanging magnet on ({0}, {1}) keeps "
      "its ceiling (a few px over its post's floor) in one byte of the part, -128 to 127 px from the course's base "
      "height, and its post is now too high for that ({2} px). Lower that post's floor, or Undo."),
@@ -6579,7 +6579,7 @@ EXPLAIN = [
      "on one flat floor."),
     (r"HALF filled", "a turntable needs exactly half of its cells filled; change its fill on the right."),
     (r"is empty", "the area is empty (zero cells across)."),
-    # SPEC.md 141.58.45: the 256 masks - one table for the course, and then one a band (141.52)
+    # SPEC.md 142.58.45: the 256 masks - one table for the course, and then one a band (142.52)
     (r"(\d+) occluder masks, over the 256 a 4-byte record's mask byte names", "the course's occluders need {0} "
      "different masks (the 8 x 8 cut-outs that lay a ball behind what stands in front of it), and one table holds "
      "256. Give each band of 16 block rows its own table (masks banded, the button below or the Course tab), or "
@@ -6606,10 +6606,10 @@ EXPLAIN = [
      "there: a rubber or glass ball's hop clears a gap of two cells (a steel ball's, one) and a Jump pickup lets "
      "any ball clear three, so narrow the gap, lower the step, add a ramp or put a Jump pickup before it - or "
      "give that flag or pad a ball that can make it. The violet cells on the plan are where the ball gets to, "
-     "the red-edged ones where it cannot get past. This is a WARNING, not a refusal (SPEC.md 141.14.4.1.6): if a "
+     "the red-edged ones where it cannot get past. This is a WARNING, not a refusal (SPEC.md 142.14.4.1.6): if a "
      "player really can (a trick the check does not try), leave it - the course builds and plays."),
     (r"way \(\d+, \d+\) is on a", "a route point must be on floor."),
-    # SPEC.md 141.58.49: the route's warnings (the builder's, never a refusal) - what the autopilot does with a way
+    # SPEC.md 142.58.49: the route's warnings (the builder's, never a refusal) - what the autopilot does with a way
     (r"route: way \((-?\d+), (-?\d+)\) is (on|next to) the see-saw", "the autopilot (the route demo's and the "
      "limit's driver) slows the ball as it comes to a route point and counts the point reached about a cell "
      "before it, so a point {2} a see-saw leaves the ball creeping on the plate: the plate tips under it, and the "
@@ -6631,7 +6631,7 @@ EXPLAIN = [
      "the house (the button beside this explanation adds it), makes the push go in."),
     (r"start .* is not a flat FLOOR", "the start must be on flat floor with no other part on it."),
     (r"NO TRAP: from the", "the softlock check (NO TRAP) found a flag or pad from which a ball, rolling and "
-     "hopping as its search does, cannot reach the goal. It is a warning, not a refusal (SPEC.md 141.14.4.1.6): "
+     "hopping as its search does, cannot reach the goal. It is a warning, not a refusal (SPEC.md 142.14.4.1.6): "
      "if a player really can (a jump pickup, a trick the search does not try), leave it. Otherwise connect "
      "that part, or move the flag or pad."),
     (r"its exit mouth .* is not wholly on the face of its last wall \((-?\d+), (-?\d+)\): height (\S+) fits",
@@ -6649,24 +6649,24 @@ EXPLAIN = [
     (r"a (DROP|raised LAUNCH)'s mouth must be on the face of the body's last wall", "a {0}'s mouth stands on the "
      "face of the pipe's last block, so the exit cell must be right in front of it along 'Comes out': set Comes "
      "out to the way the last leg runs (or leave it 'along its last leg')."),
-    (r"the tube's column hangs nothing", "the tube's Column reaches a depth only over the void (SPEC.md 141.12.3.5): "
+    (r"the tube's column hangs nothing", "the tube's Column reaches a depth only over the void (SPEC.md 142.12.3.5): "
      "every cell of this tube's body stands on floor or beside it, so its column already stops there. Set Column "
      "reaches back to the ground, run the tube out over a gap, or raise the Pipe height so the column stops 2 "
-     "units over the floor and the ball can pass under it (141.12.3.6)."),
+     "units over the floor and the ball can pass under it (142.12.3.6)."),
     (r"the tube's `top` makes its body a floor", "the tube's Walkable top makes its pipe a floor the ball lands "
-     "and rolls on, which the archway extra does (SPEC.md 141.12.3.7): add `archway` to the course's extras (the "
+     "and rolls on, which the archway extra does (SPEC.md 142.12.3.7): add `archway` to the course's extras (the "
      "builder does when you tick it), or untick Walkable top."),
     (r"the cell \((\d+), (\d+)\) under a walkable top is not a flat WALL", "a walkable top lies on the tube's "
      "body, and ({0}, {1}) is part of it but is not a flat wall the tube laid - a ramp or a sloped wall the tube "
-     "runs through (SPEC.md 141.12.3.7). Move the tube off it, or untick Walkable top."),
+     "runs through (SPEC.md 142.12.3.7). Move the tube off it, or untick Walkable top."),
     (r"the tube's column stops (\S+) units over the floor at \((\d+), (\d+)\): a ball needs (\d+) units",
      "the tube's column stops {0} units over the floor at ({1}, {2}): too low for the ball to pass under the pipe "
-     "(it needs {3}), and a gap it cannot use is not allowed (SPEC.md 141.12.3.6). Raise the Pipe height (or that "
+     "(it needs {3}), and a gap it cannot use is not allowed (SPEC.md 142.12.3.6). Raise the Pipe height (or that "
      "leg's) so the gap is {3} units, or make Column reaches deeper - to the floor, or the ground - so it stands "
      "on it."),
     (r"the tube's column stops (\d+) px over the cell \((\d+), (\d+)\), which is not a whole FLAT FLOOR",
      "the tube's column stops short over ({1}, {2}), and the ball could only pass under the pipe there if the cell "
-     "were a plain flat floor - it is a ramp, a goal, water or a split cell (SPEC.md 141.12.3.6). Make Column "
+     "were a plain flat floor - it is a ramp, a goal, water or a split cell (SPEC.md 142.12.3.6). Make Column "
      "reaches deep enough to stand on it, or make the cell under the pipe a flat floor."),
     (r"a tube's body takes one height, or one a leg: (\d+) heights for (\d+) legs", "a tube's pipe height is one "
      "for the whole tube, or one for each leg - this one has {1} legs and {0} heights. Set them on the Shapes "
@@ -6700,7 +6700,7 @@ EXPLAIN = [
     (r"already belongs to the prop", "only one part can stand on a cell. Choose another cell."),
     (r"an archway .* at most 2 cells", "an archway is at most 2 cells each way: select the path's width, "
      "not its length."),
-    # the LANE bounds that remain (SPEC.md 141.19.10 item 14, 141.32): what the game's drawing can really not do
+    # the LANE bounds that remain (SPEC.md 142.19.10 item 14, 142.32): what the game's drawing can really not do
     (r"lanes on their own clocks meet", "too many things that keep changing by themselves (windmills, fans, "
      "and the clock's digits) are on one screen together with a clock. At the finish the clock's digits are "
      "drawn all at once, which needs room for all of them in one frame. Move the clock, or a windmill or fan, "
@@ -6748,7 +6748,7 @@ def cell_rects(cells):
 
 
 def iso_frac(a, cell, px, py, meta):
-    """SPEC.md 141.58.53: the point (u, v), 0 - 1 each way, of a SPLIT cell under the Iso picture's pixel (PX, PY)
+    """SPEC.md 142.58.53: the point (u, v), 0 - 1 each way, of a SPLIT cell under the Iso picture's pixel (PX, PY)
     - the top's projection inverted (bbcourse._top_world: gx - gy = x + 0.5 - X0, gx + gy = 2 (y - Y0 + 0.5 + z))
     at each piece's own height, the first piece the point then falls in; a face pixel (below every top) clamped
     to the cell. None for a cell that is not split"""
@@ -6770,7 +6770,7 @@ def iso_frac(a, cell, px, py, meta):
 
 
 def shift_words(dx, dy):
-    """SPEC.md 141.58.57: a whole-course shift in the plan's words: '2 cells right and 1 down (x +2, y +1)'"""
+    """SPEC.md 142.58.57: a whole-course shift in the plan's words: '2 cells right and 1 down (x +2, y +1)'"""
     parts = []
     if dx:
         parts.append("%d %s" % (abs(dx), "right" if dx > 0 else "left"))
@@ -6799,22 +6799,22 @@ def explain(err):
     return err
 
 
-# SPEC.md 141.58.38: a refusal with an obvious way out - (pattern, the button's words, fix(doc, line, match)
+# SPEC.md 142.58.38: a refusal with an obvious way out - (pattern, the button's words, fix(doc, line, match)
 # making the edit, through the window's checked edit) - offered under the problems list when its row is picked
 FIXES = [
     (r"float floats nothing", "Remove this overhang (the float)",
      lambda d, ln, m: d.remove(ln, label="remove a float")),
     (r"gap bands nothing", "Remove this gap line", lambda d, ln, m: d.remove(ln, label="remove a gap line")),
-    # SPEC.md 141.53.3: an unocclude that takes no pixel now is a NOTE - it does nothing, so removing it changes nothing
+    # SPEC.md 142.53.3: an unocclude that takes no pixel now is a NOTE - it does nothing, so removing it changes nothing
     (r"unocclude on line \d+ takes no pixel now", "Remove this unocclude (it does nothing)",
      lambda d, ln, m: d.remove(ln, label="remove an unocclude")),
-    # SPEC.md 141.58.62: a rail with nothing to rail is a WARNING - it lays nothing, so removing it changes nothing
+    # SPEC.md 142.58.62: a rail with nothing to rail is a WARNING - it lays nothing, so removing it changes nothing
     (r"guard( on \(-?\d+, -?\d+\))?: (its shape holds no floor|the floor in its shape has .*nothing to rail)",
      "Remove this guard rail", lambda d, ln, m: d.remove(ln, label="remove a guard rail")),
-    # SPEC.md 141.58.41: a mouth the wall's face does not hold - the height the compiler names that it does
+    # SPEC.md 142.58.41: a mouth the wall's face does not hold - the height the compiler names that it does
     (r"the tube on line \d+: its exit mouth .*: height (\S+) fits;", "Use height {0}",
      lambda d, ln, m: d.set_clause(ln, "height", [m.group(1)], label="lower a tube's mouth")),
-    # SPEC.md 141.58.49: the route's warnings - the way named, removed, or a way added after it (in its branch)
+    # SPEC.md 142.58.49: the route's warnings - the way named, removed, or a way added after it (in its branch)
     (r"route: way \(-?\d+, -?\d+\) is (on|next to) the see-saw", "Remove this route point",
      lambda d, ln, m: d.remove(ln, label="remove a route point")),
     (r"route: the .* never goes in - put a way on \((-?\d+), (-?\d+)\)", "Add a route point on ({0}, {1})",
@@ -6825,14 +6825,14 @@ FIXES = [
 
 
 def way_after(d, line, x, y):
-    """SPEC.md 141.58.49: `way X Y` right after the way on LINE, in that way's branch (a fix's edit)"""
+    """SPEC.md 142.58.49: `way X Y` right after the way on LINE, in that way's branch (a fix's edit)"""
     st = next(s for s in d.statements() if s.line == line)
     br = st.toks[st.toks.index("branch") + 1] if "branch" in st.toks[:-1] else None
     return d.insert("way %d %d%s" % (x, y, " branch %s" % br if br else ""), after=line, label="add a route point")
 
 
 def masks_banded(d):
-    """SPEC.md 141.58.45: `masks banded` written once, after the course's settings (as the Course tab writes it)"""
+    """SPEC.md 142.58.45: `masks banded` written once, after the course's settings (as the Course tab writes it)"""
     sts = d.statements()
     if any(s.kind == "masks" for s in sts):
         return False
@@ -6841,11 +6841,11 @@ def masks_banded(d):
     return True
 
 
-# SPEC.md 141.58.45: a refusal of the COURSE (no line of its own) with an obvious way out
+# SPEC.md 142.58.45: a refusal of the COURSE (no line of its own) with an obvious way out
 WHOLE_FIXES = [
     (r"occluder masks, over the 256 a 4-byte record's mask byte names", "Give each band its own mask table "
      "(masks banded)", lambda d, ln, m: masks_banded(d)),
-    # SPEC.md 141.58.62: the compile banded the course itself - the same line written makes it the course's own
+    # SPEC.md 142.58.62: the compile banded the course itself - the same line written makes it the course's own
     (r"so the compile gave each band its own table", "Write `masks banded` (the course's own)",
      lambda d, ln, m: masks_banded(d)),
 ]
@@ -6870,7 +6870,7 @@ def fix_for(err, line, doc):
 
 
 def noocc_fix(w):
-    """SPEC.md 141.53.1: a noocclude warning's (or stale note's) way out -> (the button's words, fn(doc)) taking
+    """SPEC.md 142.53.1: a noocclude warning's (or stale note's) way out -> (the button's words, fn(doc)) taking
     exactly its cells out of its one statement (Doc.noocclude_without), or None for W None"""
     if not w or not w.get("cells") or not w.get("stmt"):
         return None
@@ -6881,7 +6881,7 @@ def noocc_fix(w):
     return label, (lambda d, ln=w["stmt"], cs=cells: d.noocclude_without(ln, cs) or True)
 
 
-TRAP_REACH_INK = "#b05cff"     # SPEC.md 141.58.66: NO TRAP's reached cells, their edge, its source
+TRAP_REACH_INK = "#b05cff"     # SPEC.md 142.58.66: NO TRAP's reached cells, their edge, its source
 TRAP_EDGE_INK = "#ff3b3b"
 TRAP_SRC_INK = "#ffe14d"
 

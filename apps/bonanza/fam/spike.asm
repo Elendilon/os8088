@@ -1,12 +1,12 @@
 ; =============================================================================
-; apps/bonanza/fam/spike.asm - BONANZA's SPIKE FAMILY (SPEC.md 141.38, the
+; apps/bonanza/fam/spike.asm - BONANZA's SPIKE FAMILY (SPEC.md 142.38, the
 ; owner's design P5 and P8), held equal to bbcourse.SpikeFamily at every step.
 ;
 ; Three kinds, each a FLAT FLOOR cell of the grid (OBS, never SAFE) rewritten
-; in the 9-cell window PER BALL by CELL, as WATER's are (SPEC.md 141.36):
+; in the 9-cell window PER BALL by CELL, as WATER's are (SPEC.md 142.36):
 ;   SPIKES     the floor's base B in the grid; record +18 LOW (B less a half
 ;              unit), +19 TIP (B plus a half unit), quarter units (SPEC.md
-;              141.48.4).  Steel's window holds TIP
+;              142.48.4).  Steel's window holds TIP
 ;              (pushed up onto the tips, a climb, and it rolls on); every other
 ;              ball's LOW - so it drops onto them and LANDS - and, with the
 ;              window's CENTRE a spike cell, bz_mrec's HARD, HSTEPS and HTHR
@@ -16,7 +16,7 @@
 ;              are kept once, on the way in, and put back on the way out.  A
 ;              ball that ROLLS ON with no landing to come (from a floor not
 ;              above LOW: step 6 would FOLLOW it) is shattering there and then,
-;              THE ROLL-ON (SPEC.md 141.38.4.2).
+;              THE ROLL-ON (SPEC.md 142.38.4.2).
 ;   POPSPIKES  the same on a TIMER: +20 ON, +21 the period's MASK, +22 SEED; UP
 ;              while ((n + seed) AND mask) < on, n bz_nstep's low byte.  Up:
 ;              as SPIKES.  Down: B for every ball (an ordinary floor).  Its lane
@@ -38,7 +38,7 @@
 ; replaced, +4 the HTHR replaced, +6 the popspikes and membranes (STEP's walk),
 ; +7 TORN, the torn membrane's element + 1 (0 none).
 ;
-; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss as the
+; A FAMILY PART (SPEC.md 142.25.6.2), linked against the package's bss as the
 ; probe is (bzlink.inc: no code label).  Every hook: `call far`, DS = ES = the
 ; package, AL = the slot, AH = the argument, BX = the element; `retf`.
 ; =============================================================================
@@ -76,14 +76,14 @@ SP_MZ       equ 18              ; a membrane's: its floor's z0
     db 0
     dw sp_reset, 0, 0, sp_step, sp_pose, sp_cell
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 142.25.6.2)"
 %endif
 
 ; RESET: the course's popspikes and membranes counted
 sp_reset:
     call sp_slot
     xor dx, dx
-    call sp_walk                ; (the family's own records: 141.25.6.10)
+    call sp_walk                ; (the family's own records: 142.25.6.10)
 .l:
     jcxz .x
     call sp_rec
@@ -128,7 +128,7 @@ sp_cell:
     cmp ah, [es:si + SP_ON]
     jb .up
     dec ax                      ; B = TIP less a half unit (2 quarter units,
-    dec ax                      ; SPEC.md 141.48.4)
+    dec ax                      ; SPEC.md 142.48.4)
     jmp short .w
 .up:
     cmp byte [bz_mat], BZ_MAT_STEEL
@@ -142,14 +142,14 @@ sp_cell:
     jmp short .n
 .mem:
     cmp bl, BZN_C               ; the window's centre a membrane: the STEP every
-    jne .mg                     ; step from this one (TORN, 141.25.6.11)
+    jne .mg                     ; step from this one (TORN, 142.25.6.11)
     xor ax, ax
     call sp_setwk
 .mg:
     cmp byte [bz_mat], BZ_MAT_GLASS
     je .n
     mov al, [es:si + SP_MZ]     ; not glass: a NEAR VOID, its kill 3 units down
-    sub al, 12                  ; (quarter units, SPEC.md 141.48.4)
+    sub al, 12                  ; (quarter units, SPEC.md 142.48.4)
     mov [bz_nbr + bx], al
     mov byte [bz_nbr + bx + 2], 0
 .n:
@@ -170,7 +170,7 @@ sp_cell:
 .in:
     mov word [bz_mrec + BZM_HARD], BZ_HARD_SHATTER | BZ_SHA_STEPS << 8
     mov word [bz_mrec + BZM_HTHR], 0
-    cmp byte [bz_air], 0        ; THE ROLL-ON (141.38.4.2): a ball step 6
+    cmp byte [bz_air], 0        ; THE ROLL-ON (142.38.4.2): a ball step 6
     jne .x                      ; would make FOLLOW the spike floor - no
     mov ax, [bz_hopw]           ; landing to come - shatters on it now.
     dec ah                      ; Grounded; stunned (AH 1), or neither
@@ -212,7 +212,7 @@ sp_cell:
 ; found (BP: its element + 1), and on a change both lanes MARKED
 sp_step:
     call sp_slot
-    mov word [bz_fwkk], 4000h   ; (141.25.6.11: the nearest wake, a distance)
+    mov word [bz_fwkk], 4000h   ; (142.25.6.11: the nearest wake, a distance)
     mov al, [bz_mat]
     cmp al, [di]
     je .p
@@ -250,7 +250,7 @@ sp_step:
     jc .d
     mov byte [bz_fref], 1
 .d:
-    dec dx                      ; its NEXT turn (141.25.6.11), wherever it is:
+    dec dx                      ; its NEXT turn (142.25.6.11), wherever it is:
     and dl, al                  ; the nearer of ((ON - q - 2) AND mask) + 1
     not ah                      ; and ((mask - q - 1) AND mask) + 1 (mask is
     dec ah                      ; -1 and NOT q is -q - 1, mod mask + 1)
@@ -278,7 +278,7 @@ sp_step:
     je .nx
     mov al, [es:si + SP_MZ]
     cbw
-    shl ax, 1                   ; (z0 quarter units, SPEC.md 141.48.4)
+    shl ax, 1                   ; (z0 quarter units, SPEC.md 142.48.4)
     cmp [bz_gz + 1], ax
     jge .nx
     push bx
@@ -300,7 +300,7 @@ sp_step:
     je .x
     mov word [bz_fwkk], 1
 .x:
-    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)
+    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (142.25.6.11)
     add ax, [bz_nstep]
     call sp_setwk
     retf

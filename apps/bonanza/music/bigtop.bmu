@@ -1,4 +1,4 @@
-; BOUNCE BONANZA - song 16, "The Big Top": THE BIG TOP's own (SPEC.md 141.20)
+; BOUNCE BONANZA - song 16, "The Big Top": THE BIG TOP's own (SPEC.md 142.20)
 ;
 ; A circus WALTZ in G major at 204.8 beats a minute, one in a bar: a 16th is
 ; one row of FOUR sub-ticks, a beat 16, a bar of 3/4 a pattern (rows 12, 48
@@ -45,7 +45,7 @@
 ; the lead rests, and every bass note is D3 or above (whole-Hz tones under
 ; 3 cents out). Its drum blips are pitched: the kick's D and B, the clap's E
 ; and the snare's A are all in G major; no tom is written.
-; THE ADLIB'S WRITE RATE (8 registers a frame, 141.20.4): the chords are
+; THE ADLIB'S WRITE RATE (8 registers a frame, 142.20.4): the chords are
 ; struck with a gate short of the beat (`q3`), so their key-offs fall a few
 ; sub-ticks before the next strike rather than on it; the clap and the snare
 ; share a channel, so each section keeps to one of them (one re-patch at a

@@ -656,6 +656,11 @@ sch_rhook:
     sub word [sch_rbusy], 0x0101
 .skip:
     ret
+%ifdef KERN_MEGA
+    db 0                        ; PARITY PAD, never executed: MEGA_PCALL
+%endif                          ; went from 37 bytes to 4 here (fix8088: D3),
+                                ; and sch_isr, sch_switch and wm_paint_all
+                                ; behind it keep an EVEN shift
 %endif
 
 ; -----------------------------------------------------------------------------
@@ -2103,7 +2108,7 @@ sch_isr:
     mov ah, [gfx_color]         ; a fire that turns out to be spurious must not
     push ax                     ; leave the mutex open behind it and MAKE the
     mov byte [gfx_lock_flag], 0 ; freeze it was watching for. Forced open
-    mov word [wm_clip_n], 0     ; because the primitives assume the caller
+    and word [wm_clip_n], 0     ; because the primitives assume the caller
     mov byte [gfx_dis], 0       ; holds it, and a live clip would truncate us
     mov byte [gfx_color], CBLACK
     mov cx, 8
@@ -2460,6 +2465,15 @@ sch_switch:
     ; entry walked in here is meaningless (SPEC.md 8). The walker stops on
     ; arrival at an exempted routine, so this one line also covers task_exit
     ; and inst_task_die, which both reach the switch by a tail jmp.
+    mov byte [sch_hold], SCH_WD_TICKS
+                                ; the outgoing task reached the switch path,
+                                ; so its watchdog budget is full again - and
+                                ; FIRST, ahead of the SS test (SPEC.md 8.2): a
+                                ; watchdog tick refused there arrives with the
+                                ; budget at 0, and left so the next tick wraps
+                                ; it to 255, the next attempt 256 ticks away
+                                ; (tests/wdss.py). [sch_hold] is .bss, so DS
+                                ; reaches it whatever SS is
     mov ax, ss                  ; **ONLY ON A TASK STACK** - the chain swap's
     cmp ax, LOW_SEG             ; test (SPEC.md 8.5), for the same reason: a
     jne sch_isr.tres            ; ROM that hops stacks for int 16h (SeaBIOS
@@ -2471,9 +2485,6 @@ sch_switch:
                                 ; Not switching this tick is the whole cost.
                                 ; AX is free here: every entry arrives with
                                 ; the full frame saved
-    mov byte [sch_hold], SCH_WD_TICKS
-                                ; the outgoing task reached the switch path,
-                                ; so its watchdog budget is full again
     mov dl, [sch_cur]           ; DL = the slot, for the park AND the scan
     mov bl, dl                  ; below: one load of [sch_cur] where there
     xor bh, bh                  ; were two (-2 bytes, ~8 cycles; size pass 9)
@@ -2956,7 +2967,8 @@ sch_clsbytes:
 ; resumes it. (This header describes sch_switch:, which is above, after
 ; sch_isr - not sch_clsbytes, which it follows.)
 ;
-; RE-ARMING sch_hold is the first thing done once SS is known to be ours, and
+; RE-ARMING sch_hold is the FIRST thing done, ahead of the SS test - a refused
+; watchdog tick must re-arm too, or the counter wraps (SPEC.md 8.2) - and
 ; deliberately on the routine's single entry point rather than at each caller:
 ; the counter means "ticks of watchdog budget left since the running task last
 ; reached the switch path", so every one of the three ways in - fall-through

@@ -146,7 +146,7 @@ def where(r, p):
 
 
 def m_part(L):
-    """THE BINDING NUMBER (SPEC.md 141.30.4.1, the lead's NOTE-1526): the ONE part's 8-byte identity form WITH the
+    """THE BINDING NUMBER (SPEC.md 142.30.4.1, the lead's NOTE-1526): the ONE part's 8-byte identity form WITH the
     song must stay under 65,024, or the course becomes two parts; the 4-byte part the compile prints is not it"""
     c = B.compile_course(open(L.path).read(), fname=os.path.basename(L.path))
     song = bytes(B._music()[1][B.course_song(c)])

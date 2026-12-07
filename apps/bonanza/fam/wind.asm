@@ -1,5 +1,5 @@
 ; =============================================================================
-; apps/bonanza/fam/wind.asm - BONANZA's WIND FAMILY (SPEC.md 141.34): the
+; apps/bonanza/fam/wind.asm - BONANZA's WIND FAMILY (SPEC.md 142.34): the
 ; BLOWER, a fan grate on a flat floor that PUSHES the ball while the ball's
 ; cell is in the element's REGION, along its FACE, by its STRENGTH weighted by
 ; the ball - glass S << BZ_WD_GSH, rubber S, steel S >> BZ_WD_SSH.  Facing UP
@@ -14,7 +14,7 @@
 ; makes: its lane is the region's squiggles, there while the gust blows.
 ; bbcourse.WindFamily is the model, step for step.
 ;
-; A blower's record (141.34.3): +16 its byte's FSB, +18 the face (0 +x, 1 -x,
+; A blower's record (142.34.3): +16 its byte's FSB, +18 the face (0 +x, 1 -x,
 ; 2 +y, 3 -y, 4 up) OR the flags WD_FLIFT (8), WD_FFLAG (16), +19 S, +20 - +23 the
 ; region X0 Y0 X1 Y1 (inclusive), +24 ON (0 steady), +26 the period's MASK,
 ; +28 the SEED, +30 an updraft's TOP (whole px).  A wisp's: +18 its blower.
@@ -23,9 +23,9 @@
 ; THE FORCE-FIELD CORE is wd_field: one element's push given its record, for
 ; a cell STEP found in its region.  A family that PULLS (magnets) is the same
 ; routine with the push's sign and weighting from its own record (SPEC.md
-; 141.34.9).
+; 142.34.9).
 ;
-; THE WAKE (SPEC.md 141.34.16, 141.25.6.11): STEP visits only what a step can
+; THE WAKE (SPEC.md 142.34.16, 142.25.6.11): STEP visits only what a step can
 ; change.  An element is BUSY while the window's centre is in its region or
 ; its fan spins; a gust's turn (a wisp's or a flag's mark) is due only on a
 ; TURN step, the nearest of every gust's.  With nothing busy STEP sleeps to
@@ -36,7 +36,7 @@
 ; (CELL sets it: every blower's region is tested again).  0 is "not known":
 ; every element, the turn tests, the turn step found again.
 ;
-; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss
+; A FAMILY PART (SPEC.md 142.25.6.2), linked against the package's bss
 ; (bzlink.inc: no code label).  Entered by `call far` with DS = ES = the
 ; package, AL = the slot, AH = the argument, BX = the element; `retf`.
 ; =============================================================================
@@ -46,7 +46,7 @@ org 0
 %include "bzcourse.inc"
 %include "bzlink.inc"
 
-WD_FSB      equ 16              ; the record's fields (SPEC.md 141.34.3)
+WD_FSB      equ 16              ; the record's fields (SPEC.md 142.34.3)
 WD_DIR      equ 18
 WD_STR      equ 19
 WD_X0       equ 20
@@ -71,7 +71,7 @@ WD_KMAX     equ 127             ; the code's steps to a turn step: 7 bits
     db 0
     dw wd_reset, 0, 0, wd_step, wd_pose, wd_cell
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 142.25.6.2)"
 %endif
 %if BZ_WD_GSH != 1 || BZ_WD_SSH != 2
  %error "wd_field's weighting is one shift left for glass and two right for steel"
@@ -309,7 +309,7 @@ wd_step:
     mov bl, [di]
     mov ah, ch                  ; (a wisp: its blower's gust)
     call wd_vis                 ; CH: can its lane be marked (off the slice a
-    sbb ch, ch                  ; mark is dropped, 141.34.14)
+    sbb ch, ch                  ; mark is dropped, 142.34.14)
     call wd_recs
     call wd_gust
     jmp .nx
@@ -347,7 +347,7 @@ wd_cell:
     sub dx, ax
     mov [bz_fwk + bx], dx
     mov byte [bz_fwd], 1        ; (a wake written outside bz_fstp's walk:
-.x:                             ; 141.25.6.11.1)
+.x:                             ; 142.25.6.11.1)
     retf
 
 ; A GUST on a turn step: ES:SI the record whose gust it is (ON, MASK, SEED; q
@@ -505,7 +505,7 @@ wd_on:
 ; the walk's slice [bz_lr0, bz_lr1) (a lone element's lane is its index) and
 ; not held OUT of the column band (bz_lout), or a
 ; GROUP MEMBER (bz_fmark tests its lanes).  Off it, bz_fmark drops the mark,
-; so a test that decides only a mark is skipped (SPEC.md 141.34.14).
+; so a test that decides only a mark is skipped (SPEC.md 142.34.14).
 ; Preserves all but the flags.
 wd_vis:
     test byte [es:si + BZP_FLAGS], BZ_PF_GRP
@@ -515,7 +515,7 @@ wd_vis:
     cmp bl, [bz_lr1]
     jae .n
     cmp byte [bz_lout + bx], 0  ; (OUT of the column band: dropped too,
-    jne .n                      ; 141.19.10 item 12)
+    jne .n                      ; 142.19.10 item 12)
 .y:
     stc
     ret

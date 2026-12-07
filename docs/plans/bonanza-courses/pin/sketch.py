@@ -6,7 +6,7 @@ runs it and it ships nothing.  ../protos/protokit.py (on ../penkit.py) is the pe
                                             build/bzproto/pin/: the picture job's cga.png, herc.png)
     python3 sketch.py --bbc [OUT] --force   the engine course, apps/bonanza/courses/pin.bbc
 
-The course IS a pinball table, laid square to the SCREEN with `floor box` (SPEC.md 141.24.4), so it is seen
+The course IS a pinball table, laid square to the SCREEN with `floor box` (SPEC.md 142.24.4), so it is seen
 head-on like a real machine, and played TWICE.  The STEEL ball is fired up the plunger lane, round the arch,
 down a top lane (the first LOCK light), through the bumpers, into the saucer that kicks it out by the second
 light, down the right inlane, across the two see-saw FLIPPERS over the drain (magnets at their heads save
@@ -32,7 +32,7 @@ SO = 20      # the sheet's s = 0 is the engine's s = SO (every cell stays inside
 BBC = os.path.join(ROOT, "apps", "bonanza", "courses", "pin.bbc")
 
 HEAD = """# PINBALL PALACE (PIN; docs/plans/bonanza-courses/PIN.md): the course IS a pinball table, seen head-on (laid
-# square to the screen with `box`, SPEC.md 141.24.4) and played TWICE.  STEEL: the plunger, the arch, a top lane
+# square to the screen with `box`, SPEC.md 142.24.4) and played TWICE.  STEEL: the plunger, the arch, a top lane
 # (the first LOCK light), the bumpers, the saucer (it kicks out by the second light), the right inlane, the two
 # see-saw FLIPPERS over the drain (magnets save steel), the left inlane's gates, the spinner, the RAMP, the LOCK.
 # The lock serves a RUBBER ball into the plunger's trough: rubber is fired again and hops, past the drop
@@ -50,7 +50,7 @@ class Pin(Proto):
 
     @staticmethod
     def box_cells(a0, a1, s0, s1):
-        """SPEC.md 141.24.4's `box` (tools/bbcourse.py box_cells): -> {cell: whole?}"""
+        """SPEC.md 142.24.4's `box` (tools/bbcourse.py box_cells): -> {cell: whole?}"""
         out = {}
         for s in range(s0 - 1, s1):
             for a in range(a0, a1 + 1):
@@ -145,8 +145,8 @@ class Pin(Proto):
                 if not self.whole.get(c):
                     bad.append(c)
         if bad:
-            sys.exit("pin: way points on split cells (SPEC.md 141.24.4 refuses them): %s" % bad)
-        # a branch forks at a named main point (SPEC.md 141.58.82): BONUS at the rubber pass's way, the LAST of
+            sys.exit("pin: way points on split cells (SPEC.md 142.24.4 refuses them): %s" % bad)
+        # a branch forks at a named main point (SPEC.md 142.58.82): BONUS at the rubber pass's way, the LAST of
         # the main ways on its first cell
         L = open(out).read().split("\n")
         mains = [tuple(map(int, ln.split()[1:3])) for ln in L if ln.startswith("way ") and "branch" not in ln]
@@ -344,7 +344,7 @@ p.clock(*C(-8, 36), z=RF, name="ramp", own_tile=True, frame=_FR[1])
 p.clock(*C(8, 8), z=ZG, name="gallery", frame=_FR[2])
 
 
-# THE CELLS NO BALL IS IN (SPEC.md 141.53; LODE.md section 11 is the method, btop/sketch.py's the same function):
+# THE CELLS NO BALL IS IN (SPEC.md 142.53; LODE.md section 11 is the method, btop/sketch.py's the same function):
 # `noocclude` on the void within 3 cells of the table less the FALL ZONE of every open edge (ZONE_OUT cells out,
 # widening to 2 each side).  The cabinet is walled all round, so the only open edges are the drain's (the
 # flippers and the slingshots' feet) and nothing else: the masks and records cut for a ball outside the cabinet,

@@ -1,6 +1,6 @@
-# The PATHWAY - BONANZA's map between courses (wave 8R, SPEC.md 141.22).  The SHIPPED map: option A of
+# The PATHWAY - BONANZA's map between courses (wave 8R, SPEC.md 142.22).  The SHIPPED map: option A of
 # docs/plans/bonanza-courses/pathway/ (the owner's concept sketch, "Faithful"), page 0 as the owner marked it
-# up (2026-11-19), and since 2026-11-25 THREE pages carrying the owner's ORDER of that day (SPEC.md 141.22.11;
+# up (2026-11-19), and since 2026-11-25 THREE pages carrying the owner's ORDER of that day (SPEC.md 142.22.11;
 # docs/plans/bonanza-courses/pathway/README.md, "The journey"): "kite where mill is currently, with mill moving
 # after it on the path, and loadstone where moon currently is, with caste after it, and keep after that
 # splitting into two; with the treasury allowing a course skip".  THE ORDER IS DECIDED ONLY UP TO DOWNHILL
@@ -27,17 +27,17 @@
 # its exit 0 KITE HILL (KITE) then WINDMILL LANE (MILL); by its exit 1 LODESTONE GORGE (LODE), CASTLE CLIMB
 # (CASTL) and CLOCKWORK KEEP (KEEP), whose two exits split again.  The four old test courses (marked ' above)
 # still stand in on pads of their own, so every course of the default build has a pad (the TEST courses,
-# BZ_TESTCRS, SPEC.md 141.54, have none: the owner, 2026-11-19): SUMMIT RUSH (PEAK) ends the right-hand branch
+# BZ_TESTCRS, SPEC.md 142.54, have none: the owner, 2026-11-19): SUMMIT RUSH (PEAK) ends the right-hand branch
 # after WINDMILL LANE as it did; MOONLIT GREEN (MOON), PLAYGROUND (PLAY) and the OLD First Roll (FIRST, labelled
 # "Bounce Trial" so no two pads read FIRST ROLL) follow CLOCKWORK KEEP's exit 0 (the throne) in the order they
 # had.  CLOCKWORK KEEP's HIDDEN exit 1 (the treasury) is the map's one SECRET route: since 2026-12-03 to TREASURE
 # VAULT (VAULT, pad 12), a HIDDEN pad just up-left of KEEP, a SIDE (the marble rolls back to KEEP to go on).  Until
 # then it was a SHORTCUT straight to PLAYGROUND, skipping MOONLIT GREEN; the vault's own way on (the skip) waits on a
-# route LEAVING a hidden pad, which the tool refuses today (SPEC.md 141.22.11).
+# route LEAVING a hidden pad, which the tool refuses today (SPEC.md 142.22.11).
 #
 # PAD NUMBERS: pads 0 - 7 play the courses they played (MILL is still pad 3, PEAK 4, MOON 5, PLAY 6, FIRST 7),
 # on other cells past pad 2; the new courses are pads 8 (KITE), 9 (LODE), 10 (KEEP), 11 (CASTL) and 12 (VAULT).  A route's
-# number is its line's place below (the save's opened and taken bits, SPEC.md 141.22.5).  Every cell is 13
+# number is its line's place below (the save's opened and taken bits, SPEC.md 142.22.5).  Every cell is 13
 # further along both axes than before 2026-11-25 (208 lines down the picture: room for page 2 above), which
 # moves nothing on page 0.
 #
@@ -48,19 +48,19 @@ course PATH "The Pathway"
 width  64
 ball   rubber
 pathway
-version 2                                   # the SAVE's (SPEC.md 141.22.5.1): 2 since 2026-11-25 - the pads past
+version 2                                   # the SAVE's (SPEC.md 142.22.5.1): 2 since 2026-11-25 - the pads past
                                             # DOWNHILL DECISION play other courses and the routes are other routes,
                                             # so a game saved on the old map is emptied (its best times are kept:
                                             # they go by course)
 music  fairway                              # (8b.10 gives the pathway its own)
-rail   crystal                              # the route material (SPEC.md 141.22.8)
+rail   crystal                              # the route material (SPEC.md 142.22.8)
 view   0 540                                # page 0's CGA window: 8 lines up, so the gate on Lodestone Gorge's
                                             # road on and the titles there are wholly on page 0 (the owner's
                                             # mark-up; 332 + 208)
 pages  3
-titles 5x7                                  # the map's titles in the 5 x 7 face (SPEC.md 141.22.2, 2026-11-19)
+titles 5x7                                  # the map's titles in the 5 x 7 face (SPEC.md 142.22.2, 2026-11-19)
 float  rect 0 0 64 64                       # the whole map FLOATS (the owner, 2026-11-16): crystal islands
-                                            # with short icicle faces are the pathway's look (SPEC.md 141.27.2)
+                                            # with short icicle faces are the pathway's look (SPEC.md 142.27.2)
 
 # pad N COURSE WX WY
 pad 0 ROLL  34 41                           # First Roll: where a new game rests
@@ -122,7 +122,7 @@ icon 12 icons/vault32x24.bba       -16 192  title "Treasure|Vault"  tdx 16
 icon 5 icons/moon32x24.bba          88 112  title "Moonlit|Green"
 icon 7 icons/trial32x24.bba       -104 168  title "Bounce Trial"
 
-# the SCENERY: art FILE SX SY (SPEC.md 141.23.2).  NONE for now (2026-12-07, the owner): KITE HILL's kites and
+# the SCENERY: art FILE SX SY (SPEC.md 142.23.2).  NONE for now (2026-12-07, the owner): KITE HILL's kites and
 # LODESTONE GORGE's crags (path_kites.bba, path_cragw.bba, path_crage.bba, still written by gen.py --ship) reached
 # up onto page 1, and a course's scenery must fit WHOLLY on its own page with its course - to be redrawn to fit.
 

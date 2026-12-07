@@ -13,7 +13,7 @@ writes are committed:
     python3 docs/plans/bonanza-courses/vault/art.py --png OUT  ...and OUT/picture-cga.png, picture-herc.png and
                                                                OUT/art-pieces.png (each piece in place, both cards)
 
-Every line is in the WORLD form (SPEC.md 141.58.89): X Y are pixels of the course's own projection, a cell's
+Every line is in the WORLD form (SPEC.md 142.58.89): X Y are pixels of the course's own projection, a cell's
 centre (wx, wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z), so the pieces stay on the course
 whatever the picture's origin does.  The sheet is therefore an artkit Sheet at (0, 0).
 
@@ -22,8 +22,8 @@ and black dither on the right), its floor a yellow and green chequer.  Gold is t
 every form has a black edge.  On the Hercules green and red are one grey checker and yellow is white, so every
 piece reads there as white gold, black lines and grey shade (artkit's rule: every form in 3 and 0 as well).
 
-The pieces are PAINT (SPEC.md 141.23.2): the door and the alcoves are part of the wall faces they are painted
-on, the hoard stands on its floor cell (141.58.88's `on`) and the crown sits on a pillar top no ball reaches."""
+The pieces are PAINT (SPEC.md 142.23.2): the door and the alcoves are part of the wall faces they are painted
+on, the hoard stands on its floor cell (142.58.88's `on`) and the crown sits on a pillar top no ball reaches."""
 import math
 import os
 import re

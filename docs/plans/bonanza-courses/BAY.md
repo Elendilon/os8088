@@ -274,7 +274,7 @@ never a death), timing ONE gust, and arriving at a spring and a bridge with spee
 - **The SWIM** (`branch SWIM`) is a second way, not an exit: off the castle into the pool,
   to the rim, up the steps onto the galleon, rejoining the route at the gate.
 
-**What the pathway has to add** (`path.bbc`'s grammar, SPEC.md 141.22.2), when the owner
+**What the pathway has to add** (`path.bbc`'s grammar, SPEC.md 142.22.2), when the owner
 places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and a
 `secret` route keyed (BAY, 1) - allowed because the chest's goal says `hidden`.
 
@@ -320,8 +320,8 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
   any frame, decal or gate file: section 15):
   - **ONE PART, and it is the 8-byte form that binds**: the part is 55,134 bytes of
     65,024 with the song, but its identity form (8-byte records, taken without the song:
-    SPEC.md 141.50.3) is 61,771 - **3,253 bytes of room**. Every occluder record the art adds costs 12 bytes across the two forms.
-    Past it the course becomes TWO PARTS (SPEC.md 141.30), which the brief refused. The
+    SPEC.md 142.50.3) is 61,771 - **3,253 bytes of room**. Every occluder record the art adds costs 12 bytes across the two forms.
+    Past it the course becomes TWO PARTS (SPEC.md 142.30), which the brief refused. The
     way to make room: decals on floors rather than solid things; or remove a mast.
   - **the origin**: `origin 560` is the one lattice that frames every flight (section 2);
     the width is at 104 and cannot grow without crossing the one-part line.
@@ -333,7 +333,7 @@ places the course: a `pad`, its `icon` (section 9), a route keyed (BAY, 0), and 
 
 **The clock pick is INSTALLED** (2026-12-04, the clock integration pass: `keg0` - `keg3`; bay/CLOCKS.md).
 MEASURED with it, `BB_CACHE=0`: ONE part, 56,798 bytes in RAM (RECB 4, the song in); the **8-byte form 63,451
-+ the song's 1,518 stored = 64,969, 55 under 65,024** (THE BINDING FIGURE, SPEC.md 141.30.4.1: the row below
++ the song's 1,518 stored = 64,969, 55 under 65,024** (THE BINDING FIGURE, SPEC.md 142.30.4.1: the row below
 says 63,555 is "the binding one" with 1,469 to spare, but that leaves the song out - with the stock crystal the
 binding figure was 65,073, 49 OVER, two parts; the keg brings it under); 889 blocks, 225 masks, 2,191 records;
 LZ4 **18,020** (805 under 18,825); `--strict` rc 0, no warning; the route demo 2,107 steps (38.58 s), COMPLETE;
@@ -417,7 +417,7 @@ about 6 s).
 | | what | outcome |
 |---|---|---|
 | **B6** | the draft's route search failed and every compile took four minutes | **RESOLVED**: the hops (castle, poop) became a ladder and a half step; the lift went; the compile is 40 s |
-| **B7** | the ONE-part line is the 8-byte identity form's, not the part's (SPEC.md 141.30.4.1): at 63,755 bytes in RAM the course still split, because its 8-byte form was 73,581 | **RESOLVED** by section 11's cuts. It is the binding number for the art (section 9) |
+| **B7** | the ONE-part line is the 8-byte identity form's, not the part's (SPEC.md 142.30.4.1): at 63,755 bytes in RAM the course still split, because its 8-byte form was 73,581 | **RESOLVED** by section 11's cuts. It is the binding number for the art (section 9) |
 | **B8** | the dune stopped every arrow | **RESOLVED**: gone |
 | **B9** | G3: the spring and a Hop on the rope bridge panned | **RESOLVED**: the bridge's way points no longer stop the ball on a crack (the route rolled it); the spring at 480 with a dead landing |
 | **B10** | a 1-wide arch under water jams a diagonal | **RESOLVED**: two arches |

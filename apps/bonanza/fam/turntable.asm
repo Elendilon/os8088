@@ -1,6 +1,6 @@
 ; =============================================================================
 ; apps/bonanza/fam/turntable.asm - BONANZA's QUARTER-TURN TURNTABLE FAMILY
-; (SPEC.md 141.43, the props round's P11), held equal to bbcourse.TurnFamily at
+; (SPEC.md 142.43, the props round's P11), held equal to bbcourse.TurnFamily at
 ; every step.
 ;
 ; An N x N table (2 or 3), HALF FILLED, turning a quarter turn every Q steps
@@ -8,7 +8,7 @@
 ; cell that turns into a gap drops the ball.  Each SWITCHING cell is an element
 ; (a 3 x 3's centre is the PIVOT, a plain floor); the grid holds it as a FLAT
 ; FLOOR at TZ with OBS, and CELL rewrites it in the 9-cell window.  Its record:
-;   +18 TZ     its floor's z0 (quarter units, SPEC.md 141.48.4)
+;   +18 TZ     its floor's z0 (quarter units, SPEC.md 142.48.4)
 ;   +19 SEQ    bit r: a floor at rotation r, the nibble written twice so bit
 ;              r + 1 is the next rotation's with no wrap
 ;   +20 QSH    the quarter's shift (Q = 1 << QSH), +21 QMASK (Q - 1)
@@ -22,7 +22,7 @@
 ;         with the ball's whole-px z ([bz_gz + 1]) under its top, 4 TZ: the
 ;         ball has fallen into its hole, and a hole that closes over it must
 ;         not lift it - a NEAR VOID: TZ less 12 quarter units, kind and surface 0,
-;         its flags kept (the membrane's: SPEC.md 141.38); every other
+;         its flags kept (the membrane's: SPEC.md 142.38); every other
 ;         element in the window written back a FLOOR (TZ, KIND_FLOOR): the
 ;         window KEEPS its cells when it moves one cell (bz_win9i), and a cell
 ;         the centre's rule voided must not stay void once the centre leaves.
@@ -30,11 +30,11 @@
 ;         (bz_fmark) and, in the window, asks for the refill (bz_fref).  A pose
 ;         can change only where t of n + 1 is 0 (a turn) or WAT (the warning),
 ;         so every other element costs the one test.  It runs at its WAKE
-;         (SPEC.md 141.25.6.11): the nearest step any element can turn at,
+;         (SPEC.md 142.25.6.11): the nearest step any element can turn at,
 ;         wherever it is (`.tn`).
 ;   POSE  the element's pose.
 ;
-; A FAMILY PART (SPEC.md 141.25.6.2), linked against the package's bss as the
+; A FAMILY PART (SPEC.md 142.25.6.2), linked against the package's bss as the
 ; others are (bzlink.inc: no code label).  Every hook: `call far`, DS = ES = the
 ; package, AL = the slot, AH = the argument, BX = the element; `retf`.
 ; =============================================================================
@@ -64,7 +64,7 @@ TT_KFLOOR   equ 1               ; a floor's kind byte: KIND_FLOOR, SURF_NORMAL (
     db 0
     dw 0, 0, 0, tt_step, tt_pose, tt_cell
 %if $ - $$ != BZF_HDR
- %error "the family part's header is BZF_HDR bytes (SPEC.md 141.25.6.2)"
+ %error "the family part's header is BZF_HDR bytes (SPEC.md 142.25.6.2)"
 %endif
 
 ; CELL: the window's gaps (and a fallen ball's centre) a NEAR VOID
@@ -88,7 +88,7 @@ tt_cell:
     jne .w                      ; its top, a gap all the same
     mov al, dl
     cbw
-    shl ax, 1                   ; 2 TZ px (quarter units, SPEC.md 141.48.4)
+    shl ax, 1                   ; 2 TZ px (quarter units, SPEC.md 142.48.4)
     cmp [bz_gz + 1], ax
     jge .w
 .gap:
@@ -96,7 +96,7 @@ tt_cell:
     mov dh, 0
 .w:
     mov [bz_nbr + bx], dl       ; (a floor written back too: insurance since
-    mov [bz_nbr + bx + 2], dh   ; every refill is a whole one, 141.13.8 - a
+    mov [bz_nbr + bx + 2], dh   ; every refill is a whole one, 142.13.8 - a
 .n:                             ; kept cell could hold the centre's void)
     inc bp
     loop .r
@@ -104,7 +104,7 @@ tt_cell:
     retf
 
 ; STEP: each pose the count about to be made changes MARKED, and the window
-; refilled when it is in it; then THE WAKE (141.25.6.11), the nearest step an
+; refilled when it is in it; then THE WAKE (142.25.6.11), the nearest step an
 ; element can turn at.  With t' the step of the quarter n + 1 is in and s0, s1
 ; its SEQ bits for that quarter and the next: a floor whose next is a gap (s0
 ; alone) and t' < WAT turns at its WARNING, WAT - t' steps on; s0 <> s1 at the
@@ -113,7 +113,7 @@ tt_cell:
 ; end, when WAT is Q: no warning).
 tt_step:
     push ax                     ; (the slot: the wake's index)
-    mov word [bz_fwkk], 4000h   ; (141.25.6.11: the nearest wake, a distance)
+    mov word [bz_fwkk], 4000h   ; (142.25.6.11: the nearest wake, a distance)
     call tt_walk
     jcxz .x
 .l:
@@ -175,7 +175,7 @@ tt_step:
     pop bx                      ; BX = 2 slot: its wake
     xor bh, bh
     shl bx, 1
-    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (141.25.6.11)
+    mov ax, [bz_fwkk]           ; THE WAKE: n + the nearest (142.25.6.11)
     add ax, [bz_nstep]
     mov [bz_fwk + bx], ax
     retf

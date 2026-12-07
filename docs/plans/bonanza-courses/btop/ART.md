@@ -8,7 +8,7 @@ seen on a real screen or an emulator.
 
 *The brief is BTOP.md section 9: "the three wires' language", a big top in red and white, the centre ring. The
 room the refine left was **23 masks and about 1,070 bytes of LZ4**, so the rule here was a few pieces that say
-"circus" for the fewest bytes, and every piece paint (paint costs blocks and no mask; SPEC.md 141.23.2).*
+"circus" for the fewest bytes, and every piece paint (paint costs blocks and no mask; SPEC.md 142.23.2).*
 
 ## The pieces
 

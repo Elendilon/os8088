@@ -2,7 +2,7 @@
 
 **THE PICK: `regatta`** - three ICE YACHTS whose sails fill down the course (`sail0`, `sail1`, `sail2`) and the
 LIGHTHOUSE'S LAMP at the finish (`light3`). **INSTALLED (2026-12-04, the clock integration pass)**: the four
-frames are in `tools/bbcourse.py` (`_clock_sail`, `_clock_light`; SPEC.md 141.18.5.2), drawing exactly what
+frames are in `tools/bbcourse.py` (`_clock_sail`, `_clock_light`; SPEC.md 142.18.5.2), drawing exactly what
 [clocks/frames.py](clocks/frames.py) draws (every pixel and top compared), and `regat.bbc` names them
 (`sketch.py --bbc --force`). MEASURED on the course as written (`BB_CACHE=0`): **ONE part, the 8-byte form
 62,905 + the song's 1,467 stored = 64,372, 652 under 65,024**; 963 blocks, 129 masks, 1,722 records, LZ4
@@ -99,5 +99,5 @@ every concept (bound 16).
 Nothing in the course changes. In `tools/bbcourse.py`: copy `_sail` and `_light` from `clocks/frames.py` beside
 `_clock_sock` (about 140 lines; they take the module where the scratch takes `B`), add `sail0` - `sail3` and
 `light0` - `light3` (or only the four the pick uses) to `CLOCK_STYLES` and `_CLOCK_DRAW`, and a paragraph to
-SPEC.md 141.18.5.2; then `python3 docs/plans/bonanza-courses/regat/sketch.py --bbc --force` writes the four
+SPEC.md 142.18.5.2; then `python3 docs/plans/bonanza-courses/regat/sketch.py --bbc --force` writes the four
 `frame` clauses by itself. The guest is not touched: a frame is picture.

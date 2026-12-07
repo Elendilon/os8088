@@ -63,7 +63,7 @@ section .text
 ; A bracket that already takes the whole map every pass (OSAPI_KEY_MAP, SPEC.md
 ; 9.7.3) finds the same edge with two `test`s of its copy, where os88alt_edge
 ; is a far call (~560 clk of an 8088's frame, MEASURED in BONANZA's: SPEC.md
-; 141.6):
+; 142.6):
 ;
 ;       KEYMAP_TEST my_map, KSC_ALT
 ;       jz .up

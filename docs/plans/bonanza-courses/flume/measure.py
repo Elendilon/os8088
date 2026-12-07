@@ -289,9 +289,9 @@ def m_soft(L):
 
 
 def m_size(L):
-    """the binding size (SPEC.md 141.30.4.1, NOTE-1526): ONE part's 8-byte identity form plus the song's stored
+    """the binding size (SPEC.md 142.30.4.1, NOTE-1526): ONE part's 8-byte identity form plus the song's stored
     bytes, against 65,024; the FULL compile (occluders and all), then the song attached as the build attaches it
-    (SPEC.md 141.50.3) for the shipped part and its LZ4"""
+    (SPEC.md 142.50.3) for the shipped part and its LZ4"""
     c = B.compile_course(open(L.path).read(), fname=os.path.basename(L.path))
     forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}
     nrec, nmask, nblk = len(c.model["recs"]), len(c.masks), len(c.blocks)

@@ -40,6 +40,12 @@
 ; refuses a near call either way across the boundary (its MODS list names
 ; `.modx`).
 ; =============================================================================
+%ifdef KERN_MEGA                ; [CSEG x] is bare in this file, as in
+ %xdefine EXM_CSEGK CSEG        ; hiber.inc: `ds:` is a non-BP operand's
+ %define CSEG
+%endif                          ; default already, and no [CSEG x] here has
+                                ; a BP base (t_cswrite checks; kern_mega
+                                ; size pass 3)
 %ifdef KERN_BIG
 ; -----------------------------------------------------------------------------
 ; EXF_SYNC prefix, CALLMAC - EXTD.DRV follows [vid_dmode] (near, `%1_sync`)
@@ -99,7 +105,7 @@ section .modx
     call exk_go
     dw %1
 %endmacro
-EXT_NENT    equ 17
+EXT_NENT    equ 18
 modx_hdr:
     dw 0x384F                   ; MOD_H_MAGIC
     db MOD_VER, MOD_EXT         ; MOD_H_VER, MOD_H_ID
@@ -142,8 +148,9 @@ modx_hdr:
     dw ext_b1cut                ; EXT_B1CUT  gfx_blit1's row cut (39.14.7.3)
     dw ext_scut                 ; EXT_SCUT   gfx_scroll's column cut (39.14.7.4)
     dw ext_frame                ; EXT_FRAME: frame geometry on two displays
-%if EXT_DEAD != 3 || EXT_PHASE != 10 || EXT_YLOW != 11 || EXT_B1CUT != 14 || EXT_SCUT != 15 || EXT_FRAME != 16 || EXT_NENT != 17
-  %error "extmod: EXT_DEAD is entry 3, EXT_PHASE 10, EXT_YLOW 11, EXT_FCUT and EXT_BCUT 12 and 13, EXT_B1CUT 14, EXT_SCUT 15, EXT_FRAME 16, the last (kernel.asm, vga12.inc)"
+    dw ext_e_menu               ; EXT_MENU: a popup's clamp, an item's XOR
+%if EXT_DEAD != 3 || EXT_PHASE != 10 || EXT_YLOW != 11 || EXT_B1CUT != 14 || EXT_SCUT != 15 || EXT_FRAME != 16 || EXT_MENU != 17 || EXT_NENT != 18
+  %error "extmod: EXT_DEAD is entry 3, EXT_PHASE 10, EXT_YLOW 11, EXT_FCUT and EXT_BCUT 12 and 13, EXT_B1CUT 14, EXT_SCUT 15, EXT_FRAME 16, EXT_MENU 17, the last (kernel.asm, vga12.inc)"
 %endif
 %ifdef SEAMCUT
  %if EXT_FCUT != 12
@@ -264,8 +271,9 @@ ext_e_kindnow:                  ; EXT_KINDNOW: wm_kind_now, UNGATED. The caller
                                 ; window is sized for exactly the display it
                                 ; is then told it is on
 ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
-    push di                     ; its gate. CF = 1: the window is on display
-    jnc .size                   ; 0, whose numbers the caller loads itself.
+    push di                     ; its gate. CF = 0 IN: AX/BX/CX/SI/DL for the
+    jnc .size                   ; window's display, either card, CF = 1 out
+                                ; when a colour one is spanned too (39.16.4.4).
     call wm_disp_now            ; CF = 1 IN is OSAPI_WM_DORIGIN (39.16.4.3):
     call ext_ctx_ptr            ; AX/DX = the ORIGIN of the same display, and
     mov ax, [di+VID_CTX_VX]     ; display 0's record holds (0, 0)
@@ -273,9 +281,19 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
     jmp short .p
 .size:
     call wm_disp_now
+    push ax                     ; (AL = the display, across the span test)
+    call ext_span               ; CF = 1: a colour display is spanned too
+    pop ax                      ; (SPEC.md 39.16.4.4) - asked while BX is
+    pushf                       ; still the window
     or al, al
-    stc
-    jz .p
+    jnz .sec
+    mov ax, [vid_pw]            ; display 0 IS the primary: OSAPI_VIDEO's own
+    mov bx, [vid_ph]            ; four loads (kernel.asm's osapi_video), here
+    mov cx, [vid_dock_y0]       ; so that this arm answers both cards and the
+    mov si, MBAR_H              ; span rides out with them
+    mov dl, [vid_kind]
+    jmp short .sp
+.sec:
     mov di, vid_ctx + VID_CTX_SZ ; DI = display 1's record, in line: AL is 1,
                                 ; there being two displays at most (below),
                                 ; and an exk_ hop here would be a second far
@@ -284,9 +302,31 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
     mov bx, [di+VID_CTX_CH]
     mov cx, bx                  ; NO DOCK, so the last row is the last row...
     xor si, si                  ; ...and NO MENU BAR, so the band starts at 0
-    mov dl, [di+VID_CTX_KIND]   ; (and the xor cleared CF)
+    mov dl, [di+VID_CTX_KIND]
+.sp:
+    popf
 .p: pop di
     retf
+
+; ext_span - CF = 1 when window BX's frame reaches both displays and either
+; is colour (VGA, EGA, VESA); every register kept (SPEC.md 39.16.4.4)
+;
+; THE FRAME AS IT IS NOW (wm_strads), not the landing's latch: the depth
+; follows the pixels, and a resize that took the frame off the colour card
+; leaves nothing of it drawn in colour. Two displays at most, so "either is
+; colour" is "the other one is" whenever the asker's own display is one bit.
+ext_span:
+    push ax
+    call wm_strads              ; CF = 1: not straddling...
+    cmc
+    jnc .r                      ; ...so CF = 0 out
+    mov al, [vid_ctx + VID_CTX_KIND]
+    call ext_colour
+    jc .r
+    mov al, [vid_ctx + VID_CTX_SZ + VID_CTX_KIND]
+    call ext_colour
+.r: pop ax
+    ret
 ext_e_fsrect:                   ; EXT_FSRECT: wm_fs_setrect's arm, UNGATED.
     call ext_one                ; CF = 1: one display, and the caller writes
     jb ext_e_strads.r            ; the primary's rect itself (a bare retf)
@@ -694,6 +734,16 @@ ext_mput:
 ; between them, and the copy is what keeps OSAPI_WM_DISPLAY's path (EXT_DISPLAY
 ; -> wm_disp_now -> wm_strads, wm_disp_rest) free of a far frame per display.
 ; -----------------------------------------------------------------------------
+; ext_colour - CF = 1 when kind AL draws colour (VGA, EGA, VESA - not HERC,
+; CGA or MCGA's one-bit mode 11h); clobbers AL
+ext_colour:
+    cmp al, VID_VGA
+    stc                         ; (writes CF alone: ZF is the compare's)
+    je .r
+    sub al, VID_EGA             ; EGA and VESA are the two kinds after CGA
+    cmp al, VID_VESA - VID_EGA + 1
+.r: ret
+
 ; ext_one - CF = 1 when there is ONE display ([vid_ndisp] < 2); every register
 ; kept. The test the entries open with, at two bytes a site less than the
 ; compare it stands for; wm_strads, on OSAPI_WM_DISPLAY's path, keeps its own.
@@ -787,14 +837,20 @@ ext_zarm:
     jb .r                       ; one display (a collapsed desktop): no latch
     push ax
     EXK wm_disp_of              ; AL = the centre's display
-    CSDO_ON
-    mov [CSEG wm_lf_disp], al
-    mov [CSEG wm_lf_win], bx
-    CSDO_OFF
+    call ext_lfset
     call ext_kind_of            ; (the target's kind: never a straddle's)
     call ext_knote              ; ...its kind against the one last sized for
     pop ax
 .r: ret
+
+; ext_lfset - arm wm_disp_now's memo: AL = the display, BX = the window. The
+; one CSDO run ext_zarm and ui_drag_size both spelt (kern_mega size pass 3)
+ext_lfset:
+    CSDO_ON
+    mov [CSEG wm_lf_disp], al
+    mov [CSEG wm_lf_win], bx
+    CSDO_OFF
+    ret
 
 ; ext_zoff - EXT_SPAN, BX = 0, CF = 1: the zoom is over. Spend the latch, then
 ; ask the window's kind afresh - the user state a restore put back may
@@ -848,7 +904,9 @@ ext_knote:
 ; ui_drag_size - EXT_LAND: what size should a dropped window have, and has the
 ;                adapter under it changed? (SPEC.md 11.100.3/.4, 39.16.3.3)
 ; in:       BX = the window, W_X/W_Y already clamped to where it was dropped
-; out:      CF = 0 if W_X, W_Y, W_W or W_H changed, CF = 1 if none did - the
+; out:      CF = 0 if W_X, W_Y, W_W or W_H changed OR THE ADAPTER KIND UNDER
+;           THE WINDOW DID (SPEC.md 11.96.12: the drag cache's pixels were
+;           drawn for the other card), CF = 1 if none did - the
 ;           INVERSE of the natural sense, so that mod_gone's CF = 1 reads as
 ;           "not moved" and ui_drag's `cmc` after the EXTCALL turns it back.
 ;           Every register preserved. (Far: EXT_LAND is its only caller.)
@@ -925,10 +983,8 @@ ui_drag_size:
     push word [bx+W_Y]          ; because the snap below can move a window
     push word [bx+W_X]          ; that kept its size
     call wm_disp_now            ; **THE DISPLAY IS DECIDED ONCE, HERE** (SPEC.md
-    CSDO_ON
-    mov [CSEG wm_lf_disp], al   ; 39.16.4.2). Armed before the first question is
-    mov [CSEG wm_lf_win], bx    ; asked and spent at .fin, so the resize this
-    CSDO_OFF
+    call ext_lfset              ; 39.16.4.2). Armed before the first question is
+                                ; asked and spent at .fin, so the resize this
                                 ; routine applies cannot change the answer under
                                 ; the steps that follow it
     call ext_kind_of            ; the kind it stands on now (wm_kind_now's own
@@ -1022,6 +1078,14 @@ ui_drag_size:
                                 ; LATCH: the handler asks OSAPI_WM_DISPLAY and
                                 ; has to be told the card the kernel just sized
                                 ; it for, not the one its new frame sits on
+    push bp                     ; ...AND IT IS A CHANGE even when no word of
+    mov bp, sp                  ; the frame moved (SPEC.md 11.96.12): the
+    not word [bp+2]             ; banked W_X below is made to disagree, so the
+    pop bp                      ; answer is "moved" and ui_drag takes no drag
+                                ; cache - whose pixels were drawn for the card
+                                ; the window LEFT (a CGA's buttons have 2px
+                                ; sides, every other card's 1px), and replayed
+                                ; they stay until something else repaints
 .fin:
     xor ax, ax                  ; ...and 0 is no window, wm_wins starting well
     CSDO mov [CSEG wm_lf_win], ax ; above it
@@ -1560,15 +1624,16 @@ wm_disp_now:
 ;      this image exists on (see the top of this file). mod_gone's CF = 1 is
 ;      the caller's `jc .single`, which is the refusal path. Clobbers AX
 ;      (the caller banks it). Far: its slot is its only caller.
+;
+; A VESA PRIMARY EXTENDS LIKE A VGA ONE (SPEC.md 120.12). This used to answer
+; CF = 1 on one, as "a straddle arithmetic this cycle does not take", while
+; vid_dual_ok said yes - the Display page's offer that could not act (D2).
+; The arithmetic is per display already: vid_ctx_act publishes each record's
+; depth (vid_depth_set), every VIDEXT hook sits below the display hook, and
+; the driver's arrow restores the cell IT banked rather than re-deriving it
+; from cur_drawn, which cur_move_multi's jump has already moved on
 ; -----------------------------------------------------------------------------
 ext_extend_b:
-%ifdef VID_EXT
-    cmp ah, VID_VESA            ; a packed primary (SPEC.md 120.5): Single. A
-    jne .ok                     ; second card's 1bpp geometry beside an 8bpp
-    stc                         ; one is a straddle arithmetic this cycle does
-    retf                        ; not take
-.ok:
-%endif
     push bx                     ; the pointer where the user left it, on the
     push cx                     ; primary - vid_apply homes it to the centre
     push word [mouse_y]         ; and the user's place on the one display
@@ -1887,7 +1952,7 @@ ext_bcut:
                                 ; still correct and is what happens
     push cx
     mov cx, di                  ; --- the left half, on display 0
-    mov byte [gfx_blit_fd], 1
+    inc byte [gfx_blit_fd]      ; (0 -> 1: 0 on entry, see .cutd1)
     EXK gfx_blit4               ; ...which gives back EVERY register, DI and AX
     pop cx                      ; included - so the cut needs no banked state:
     sub cx, di                  ; --- the right half, on display 1, starts at
@@ -1895,7 +1960,7 @@ ext_bcut:
     shr di, 1                   ; n/2 BYTES along (size pass 9: this banked n
                                 ; and the seam in two words it never needed)
     add si, di
-    jmp short .cutd1            ; ...which is the second half's whole story
+    jmp short .cutd0            ; ...which is the second half's whole story
 
     ; --- BELOW: the seam is a ROW, and a row carries no parity at all ------
     ; The source advance is a whole number of STRIDES, so there is no even-cut
@@ -1911,7 +1976,7 @@ ext_bcut:
     jge .cutd0
     push dx
     mov dx, di                  ; --- the top half, on display 0
-    mov byte [gfx_blit_fd], 1
+    inc byte [gfx_blit_fd]      ; (0 -> 1)
     EXK gfx_blit4               ; (every register back, as above)
     pop dx
     sub dx, di                  ; --- and the bottom half, on display 1, at
@@ -1923,13 +1988,17 @@ ext_bcut:
     add si, ax
     pop dx
     pop ax
-    jmp short .cutd1
-.cutd0:
-    mov byte [gfx_blit_fd], 1   ; one pass, on display 0: it does not reach the
-    jmp short .cut1             ; seam and is in the dead zone in the other axis
+    jmp short .cutd0
+    ; [gfx_blit_fd] is 0 on entry (gfx_blit4's .cut is past its own `jne
+    ; .hkforce`) and gfx_blit4 writes it nowhere, so the display is COUNTED
+    ; up rather than stored (size pass vsp1): .cutd1 from 0 is 2, .cutd0 from
+    ; 0 is 1, and a two-pass case's second half, at 1 already, takes .cutd0's
+    ; one step to 2
 .cutd1:
-    mov byte [gfx_blit_fd], 2   ; ...or on display 1, for the same reason
-.cut1:                          ; ...and the two-pass cases arrive at .cutd1
+    inc byte [gfx_blit_fd]      ; one pass on display 1: it does not reach
+.cutd0:                         ; the seam and is in the dead zone in the
+    inc byte [gfx_blit_fd]      ; other axis - or on display 0, the same
+                                ; ...and the two-pass cases arrive at .cutd0
     EXK gfx_blit4               ; for their SECOND half, which is the same
     mov byte [gfx_blit_fd], 0   ; three instructions with the same display
     clc                         ; done: the caller's `jmp .pops` (CF = 0)
@@ -2055,6 +2124,93 @@ ext_refuse:                     ; a knob-compiled-out cut: CF = 1, the drop
     retf
 %endif
 
+; -----------------------------------------------------------------------------
+; ext_e_menu - EXT_MENU (SPEC.md 12.4): a dropped menu on the display under
+;              its anchor. UNGATED; CF IN is the selector, EXT_STRADS' shape:
+;
+;   CF = 1 in: menu_popup's clamp - AX = the menu's width, BX = CX = the
+;          anchor x, DX = the anchor y, [menu_cnt] its items. Out CF = 0,
+;          BX/DX = x1/y1 shifted wholly onto the display holding the anchor
+;          (the primary for a point in the dead zone, 39.2.1), SI = the
+;          width, AX and CX kept
+;   CF = 0 in: menu_item_xor's highlight - AX..DX = the rect, virtual. Out
+;          CF = 0, the XOR drawn on each display it touches (the menu is on
+;          one, so that is one), every register kept
+;
+; CF = 1 out is one display - mod_gone, or this image over a collapsed
+; desktop - and the caller's own one-display body runs, byte for byte what
+; it ran before this entry existed.
+;
+; WHY BOTH ARE HERE: menu_popup clamped to [vid_pw]/[vid_ph] in virtual
+; coordinates, so a right-press on a window on display 1 dropped its menu at
+; the primary's right edge (qa-ext D1); and the highlight is VRAM-direct
+; (vga_xor_fill_vram, below every display hook), so a menu that IS on
+; display 1 would have its highlight drawn through display 0's geometry.
+; Both run at the rate of a press or of an item crossed, so the far call
+; they cost a one-display machine is mod_gone's few dozen clocks.
+; -----------------------------------------------------------------------------
+ext_e_menu:
+    jnc .xor                    ; (read before anything writes CF; CF = 0
+                                ; is the highlight, whose caller has it 0
+                                ; already - size pass vsp1, -1 resident)
+    call ext_one
+    jb .r                       ; CF = 1: one display
+    push ax
+    push cx
+    push di
+    mov si, ax                  ; SI = the width
+    mov ax, bx
+    push bx
+    mov bx, dx
+    EXK vid_disp_of             ; AL = the display holding the anchor
+    pop bx
+    call ext_ctx_ptr            ; DI = its record
+    mov ax, [di+VID_CTX_VX]     ; x1 <= VX + CW - width...
+    add ax, [di+VID_CTX_CW]
+    sub ax, si
+    cmp bx, ax
+    jle .xhi
+    xchg bx, ax
+.xhi:
+    mov ax, [di+VID_CTX_VX]     ; ...and >= VX, last so it wins
+    cmp bx, ax
+    jge .xlo
+    xchg bx, ax
+.xlo:
+    mov ax, [menu_cnt]          ; the height: menu_popup's arithmetic
+    mov cl, 4
+    shl ax, cl
+    inc ax
+    inc ax
+    mov cx, [di+VID_CTX_VY]     ; y1 <= VY + CH - height...
+    add cx, [di+VID_CTX_CH]
+    sub cx, ax
+    cmp dx, cx
+    jle .yhi
+    mov dx, cx
+.yhi:
+    mov cx, [di+VID_CTX_VY]     ; ...and >= VY, never above the menu bar's
+    cmp cx, MBAR_H              ; row: display 0's VY is 0 and the bar its
+    jge .yfl                    ; floor; display 1's is MBAR_H (Right) or
+    mov cx, MBAR_H              ; the primary's height (Below)
+.yfl:
+    cmp dx, cx
+    jge .ylo
+    mov dx, cx
+.ylo:
+    pop di
+    pop cx
+    pop ax
+    clc
+.r: retf
+.xor:
+    call ext_one
+    jb .r
+    mov word [gfx_dfn], vga_xor_fill_vram   ; GFXDISP's second arm by hand:
+    EXK gfx_disp_run            ; the menu's own mask, display by display
+    clc
+    retf
+
 ; ==== the way back into the kernel ==========================================
 ; exk_go - the far call EXK names, built by hand (dockmod.inc's dkk_* device
 ; made generic): the call left the address of `dw target` on the stack, and
@@ -2094,4 +2250,7 @@ exk_go:                         ; ovlchk: builds its own far frame
     pop bp
     retf
 section .text
+%endif
+%ifdef KERN_MEGA                ; kernel.asm's [CSEG x] again (the head's
+ %xdefine CSEG EXM_CSEGK        ; override)
 %endif

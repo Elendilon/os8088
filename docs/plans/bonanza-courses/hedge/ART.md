@@ -8,7 +8,7 @@ marked PREDICTED; nothing here has been seen on a real screen or an emulator.*
 
 ## The constraint that shaped it: 791 bytes
 
-**HEDGE's binding number is its ONE part's 8-byte identity form with the song** (SPEC.md 141.30.4.1: a
+**HEDGE's binding number is its ONE part's 8-byte identity form with the song** (SPEC.md 142.30.4.1: a
 course is one part only while its 4-byte AND its 8-byte forms each fit 65,024). Before the art it was
 **64,233** (63,087 MEASURED without the song, plus the song's 1,146: the `-o` part 55,729 less the play
 compile's 54,583). So the art and the clock had **791 bytes between them**. The refine's sheet (section
@@ -34,7 +34,7 @@ MEASURED for the three together (`art.py --price DIR none,all`): blocks 754 -> 7
 records 2,227 -> 2,227, the part +304 bytes, the 8-byte form 63,087 -> **63,391**, LZ4 14,653 -> 14,933.
 The per-piece split is PREDICTED from the blocks each touches (a run of `--price` per piece timed out at
 25 minutes on the shared machine and was not repeated). None costs a mask or a record: they are paint
-(SPEC.md 141.23.2), with no depth, on tiles no prop draws.
+(SPEC.md 142.23.2), with no depth, on tiles no prop draws.
 
 The arrow and the chevrons are the guide's language (KITE's and BAY's run-up chevrons, KITE's floe
 arrows): black - here the void's blue - with a white (here yellow) line, so they stand on a yellow tile

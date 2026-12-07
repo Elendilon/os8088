@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""t_bbgame - ADD TO THE GAME (SPEC.md 141.58.17, 141.58.36): tools/bbgame.py composes BONANZA.O88 from the
+"""t_bbgame - ADD TO THE GAME (SPEC.md 142.58.17, 142.58.36): tools/bbgame.py composes BONANZA.O88 from the
 shipped build's own pieces (`make bbgamebin`: the pieces and their map, no variants) with no assembler:
 
  1. THE SHIPPED LIST: composed with no added course, the package is build/bonanza.o88 byte for byte
@@ -147,7 +147,7 @@ with tempfile.TemporaryDirectory() as t:
         ok(r.returncode == 0 and os.path.getsize(img) == 368640, "the 360 KB floppy verifies")
 
         # 5. a bigger map: XTRA on one pad more of the author's pathway (pad NP, off pad 7), NP the shipped map's
-        # pads, counted off path.bbc (13 since TREASURE VAULT's hidden pad 12, SPEC.md 141.22.11 - a literal 12
+        # pads, counted off path.bbc (13 since TREASURE VAULT's hidden pad 12, SPEC.md 142.22.11 - a literal 12
         # here collided with it: "the pads are numbered [0, ..., 12, 12]")
         ptext = open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
         np_ = len(G.re.findall(r"^pad\s+\d+\s", ptext, G.re.M))
@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory() as t:
                    flags=G.re.M)        # (the build's BZ_PROPMAX + 2, never a literal: 50 until TREASURE VAULT's 58)
     assert big != inc, "bzcourse.inc has no BZ_PROPMAX line"
     many = G.re.sub(r"^(BZ_PATH_NPAD\s+equ\s+)\d+", lambda m: m.group(1) + str(B.PATH_PAD_MAX + 1), inc, count=1,
-                  flags=G.re.M)         # (BZ_PAD_MAX + 1, never a literal: 23 until SPEC.md 141.60.6's 32)
+                  flags=G.re.M)         # (BZ_PAD_MAX + 1, never a literal: 23 until SPEC.md 142.60.6's 32)
     arena = G.re.sub(r"(OS88_PART OP_ASSET, OP_LAZY \| OP_COMP)(   ; RESERVED)", r"\1 | OP_ARENA\2", inc, count=1)
     for what, txt, want in (("a pathway of %d pads" % (B.PATH_PAD_MAX + 1), many, "BZ_PAD_MAX"), ("a larger BZ_PROPMAX", big, "LANES"),
                             ("a course row of a form no shipped row has", arena, "a form no shipped course")):

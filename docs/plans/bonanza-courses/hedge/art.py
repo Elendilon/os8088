@@ -20,13 +20,13 @@ files it writes are committed:
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z), so the pieces stay put whatever the picture's
 origin does (the sheet is an artkit Sheet at (0, 0)).
 
 `palette 0 ground 1`, by index: 0 is the void's dark BLUE on the CGA (every edge, and "black" paint), 1 light
 GREEN, 2 light RED, 3 YELLOW.  On the Hercules 0 is black, 1 and 2 one grey checker, 3 white - so every form is
-carried by yellow and blue as well (artkit's rule).  Paint has no depth (SPEC.md 141.23.2): a ball is drawn over
+carried by yellow and blue as well (artkit's rule).  Paint has no depth (SPEC.md 142.23.2): a ball is drawn over
 it, so a piece that STANDS goes where only the void is behind it, and floor paint goes on a tile no prop draws."""
 import math
 import os
@@ -179,7 +179,7 @@ def lilies():
     return s
 
 
-# ---- 6. the GARDEN GATE on the gazebo's steps (SPEC.md 141.41.12) -----------------------------------------
+# ---- 6. the GARDEN GATE on the gazebo's steps (SPEC.md 142.41.12) -----------------------------------------
 GATES = {}               # STRUCK for the bytes (ART.md): {"gate": "hedge_gate"} puts the wrought-iron gate back
 _RING = (".#####.", "#######", "##...##", "##...##", "##...##", "#######", ".#####.")   # (keep/art.py's)
 
@@ -229,12 +229,12 @@ def gate():
     return A.gate_bba(GATES["gate"], frames, 1,
                       "HEDGEHOP GARDENS' GATE (docs/plans/bonanza-courses/hedge/art.py writes this file): a wrought-iron\n"
                       "garden gate on the gazebo's steps between two stone piers, the RING on a plaque over it; the\n"
-                      "leaves slide apart into the piers (SPEC.md 141.41.12) - drawn for `along x`; frame 0 shut, 3\n"
+                      "leaves slide apart into the piers (SPEC.md 142.41.12) - drawn for `along x`; frame 0 shut, 3\n"
                       "open.")
 
 
 # ---- the pieces -> their files and `art` lines ------------------------------------------------------------------
-# The course's binding number is its ONE part's 8-byte identity form WITH the song (SPEC.md 141.30.4.1): 64,233 of
+# The course's binding number is its ONE part's 8-byte identity form WITH the song (SPEC.md 142.30.4.1): 64,233 of
 # 65,024 before the art, so the art had 791 bytes in all (ART.md).  PIECES is what fits; STRUCK the rest, each
 # drawn, priced and kept here for the owner to put back once occluder cleanup frees bytes.
 STRUCK = (("hedge_topiary", topiary_lower, None, "HEDGEHOP GARDENS: clipped yew finials on the lower garden's piers "
@@ -284,7 +284,7 @@ def check(arts):
     sys.path.insert(0, os.path.join(A.ROOT, "tools"))
     import bbcourse as B
     c = B.compile_course(os.path.join(A.COURSES, "hedge.bbc"))
-    forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 141.30.4.1: both forms must fit one part
+    forms = {r: B.one_part_len(c.model, r) for r in (4, 8)}      # SPEC.md 142.30.4.1: both forms must fit one part
     sh = c.sstored or [c.stored]
     print("art.py: ONE part %d bytes in RAM (of 65,024; the play compile, no song); its 8-byte identity form %d "
           "(%d to spare); %d blocks; %d occluder masks of 256, %d records; LZ4 %d (the 90 s class 18,825)"

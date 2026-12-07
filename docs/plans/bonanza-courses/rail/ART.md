@@ -38,8 +38,8 @@ dark line beside a white one.
 ![each piece in place, CGA over Hercules: the turntable with SUMMIT up its girder bridge and COAST down
 its road; the crossing's box; the hazard band before the spiked track](art-pieces.png)
 
-Every line is in the WORLD form (SPEC.md 141.58.89), so the pieces stay put whatever the picture's
-origin does. Art has no depth of its own (SPEC.md 141.23.2): a ball is drawn over it. **Nothing here
+Every line is in the WORLD form (SPEC.md 142.58.89), so the pieces stay put whatever the picture's
+origin does. Art has no depth of its own (SPEC.md 142.23.2): a ball is drawn over it. **Nothing here
 stands.** Each piece is paint on a floor, or on a slab's side face, and on a tile no prop draws. So
 no piece needs the void behind it, and no piece costs a mask.
 
@@ -63,7 +63,7 @@ top of:
 
 The row `none` is the course with no art, as the refine left it. Every other row is the course with
 ONE piece, measured against it. "ident8" is the part's 8-byte identity form, the size that binds RAIL
-(SPEC.md 141.30.4.1; RAIL.md 9).
+(SPEC.md 142.30.4.1; RAIL.md 9).
 
 | piece | blocks | masks | records | part (RAM) | ident8 | LZ4 |
 |---|---|---|---|---|---|---|

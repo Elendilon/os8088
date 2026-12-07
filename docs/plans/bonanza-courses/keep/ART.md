@@ -11,7 +11,7 @@ keeps its art. Looked at in the tool's own picture on both cards, never on an em
 
 ![the course, the tool's own picture](picture-cga.png)
 
-## The gates (SPEC.md 141.41.12.7)
+## The gates (SPEC.md 142.41.12.7)
 
 ![the three gates in place, CGA over Hercules: the portcullis, the door, the treasury's grille](art-gates.png)
 
@@ -25,13 +25,13 @@ Each is a file of its own under `apps/bonanza/courses/gates/`: GATE's lab art (`
 | the TREASURY's grille, (41, 21) `along y`, channel cross | `keep_vault.bba`, 24 x 38 | 1 | heavy bars under a round stone head, the **CROSS** on a plaque on the keystone | the bars slide ASIDE into one jamb |
 
 - **The three glyphs are LARGE and UPRIGHT**: 7 x 7, black on a white 11 x 11 plaque with a black edge, the
-  look the engine gives a plate and a key (SPEC.md 141.41.5) at about twice the size. A plaque is drawn in
+  look the engine gives a plate and a key (SPEC.md 142.41.5) at about twice the size. A plaque is drawn in
   screen pixels, not sheared with the wall (a sheared 7 x 7 plus was a blot): the kit's `gate_bba` takes it as
   a "flat" piece. They are the course's whole language, and on the Hercules they are what a gate IS.
 - **The stone is the scene's own magenta**, with black joints. White stone, the first try, vanished on the
   white and cyan floor behind it; what MOVES (grille, leaves, bars) is black and white, so every frame differs
   on the Hercules (the tool refuses two equal ones).
-- **The gaps stay open.** A gate's occluder is its shut frame's (SPEC.md 141.41.12.6, question 1), so a ball
+- **The gaps stay open.** A gate's occluder is its shut frame's (SPEC.md 142.41.12.6, question 1), so a ball
   behind an OPEN gate is still cut by frame 0's pixels. The grille and the bars are 2 px of iron in 4 or 5 with
   nothing between; the door's leaves are solid, and a ball rolling up to the open door is clipped for the last
   third of a tile before the sill, as it was with the lab's door.
@@ -93,13 +93,13 @@ through the cross gate. The repo's `keep.bbc` (goal (41 - 42, 18 - 19), Y0 -76) 
   art pixel on (41, 19), (41, 20), (41, 21), (40, 20) or the gate's pixels.
 - **The rails stand in front of it** (the owner, 2026-12-01: *"can we either 'layer' art so that the guardrail
   can visually sit in front of it - or, alternatively, bake the rail into the art?"*): both lines said `behind
-  rails` at first (SPEC.md 141.58.87), so the back rails' posts and bars, and the feet of the east rail's posts the drift
+  rails` at first (SPEC.md 142.58.87), so the back rails' posts and bars, and the feet of the east rail's posts the drift
   crosses, are drawn over the coins and the chest - 400 art pixels left the rail's, 267 of them visibly. A rail
-  baked into the `.bba` was not done: it would hold only where the art stands, and art is dragged (141.58.78).
+  baked into the `.bba` was not done: it would hold only where the art stands, and art is dragged (142.58.78).
   Without the option (the first version) the heaps painted over the back rails.
 - **...but only the rails in FRONT** (the owner, 2026-12-01: *"now the rails in the back (that it should sit in
   front of) it is behind. With layering - it needs the ability to be behind some guard rails ... and in front of
-  others."*): the lines now say `on 42 18` and `on 42 20` (SPEC.md 141.58.88) - each art takes the place in the
+  others."*): the lines now say `on 42 18` and `on 42 20` (SPEC.md 142.58.88) - each art takes the place in the
   painter's order of the front-most cell it lies on, so the back rails of the treasury (keyed at the cells behind)
   are drawn before the coins and covered by them, and the east and front rails (keyed at the cells in front) are
   drawn after them and stand in front. MEASURED: 181 back-rail pixels under the hoard painted, 145 rail pixels in
@@ -124,7 +124,7 @@ through the cross gate. The repo's `keep.bbc` (goal (41 - 42, 18 - 19), Y0 -76) 
 
 The signs and decals are 67 blocks (1,072 bytes of RAM, 897 of LZ4) and no mask: paint has no depth of its own.
 The gates are the masks: 31 of them. **The course is 592 LZ4 bytes under its class and has 16 masks to spare.**
-The next thing it carries wants `masks banded` (SPEC.md 141.52) or a piece struck.
+The next thing it carries wants `masks banded` (SPEC.md 142.52) or a piece struck.
 
 ## Not done, and why
 

@@ -17,13 +17,13 @@ are committed:
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z).
 
 `palette 2 ground 1` (BAY's), by index: 0 the dark ground's BLUE on the CGA (every edge, and "black" paint), 1 light
 CYAN (the course's water, and the `plus` channel's own ink), 2 light RED (its sandstone's faces), 3 WHITE.  On the
 Hercules 0 is black, 1 and 2 one grey checker, 3 white - so every form is carried by white and black as well
-(artkit's rule).  Paint has no depth over the void (SPEC.md 141.23.2); on a floor top or a face it takes that
+(artkit's rule).  Paint has no depth over the void (SPEC.md 142.23.2); on a floor top or a face it takes that
 surface's depth, so every piece here lies on a top or a face, and none on a prop's own tile.
 
 THE ROOM (TEMPL.md 9): LZ4 binds first - 13,989 before the art, and the brief lets the art and the clock spend about
@@ -87,7 +87,7 @@ def lface(s, wx, wy, z, h, fn):
 
 # ---- 1. the SIGN: the plate's glyph at both ends of its link (the course's idea: the plate lowers the bridge) ---------
 # The tool draws the `plus` channel's glyph into the PLATE's own top and onto the switched BRIDGE's plaque (SPEC.md
-# 141.41.1 D5): a black + on white.  The sign repeats that very glyph, larger, on a cyan seal (the plus channel's ink)
+# 142.41.1 D5): a black + on white.  The sign repeats that very glyph, larger, on a cyan seal (the plus channel's ink)
 # set in the floor at the bridge's foot on the terrace - in sight from the start - and on the causeway's last stone
 # before the plate, and once more upright on the pier lantern's face across the gap: the same mark where the bridge
 # is and where the plate is, which is the whole of what the player must read.

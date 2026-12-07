@@ -37,7 +37,7 @@ Rubber is the only ball, because flow is something only rubber does: a bounce fl
 | target time | `target 90`, `limit 99`, medals 55 / 70 (the prototype's). MEASURED: the route demo takes **37.06 s** (2,024 steps). It is COMPLETE, with 0 falls and 0 returns, inside the 30 - 40 s aim |
 | clocks | 3: the machine, the forest, the cake |
 | song | `music sugarrush` (section 16) |
-| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **58,459 bytes** with the art (RECB 4, the song's 1,792 in it; 57,499 before it). **THE BINDING SIZE** (SPEC.md 141.30.4.1) is the 8-byte identity form plus the song: **60,147 + 1,792 = 61,939** of 65,024, **3,085 to spare** (60,979 before the art; about 62,267 with the gumball clock; the lead's floor is 2,500). LZ4 is **15,920** against the 90 s class's 18,825 |
+| picture | 704 x 1048 px (`width 88`, `origin 416`). ONE part, **58,459 bytes** with the art (RECB 4, the song's 1,792 in it; 57,499 before it). **THE BINDING SIZE** (SPEC.md 142.30.4.1) is the 8-byte identity form plus the song: **60,147 + 1,792 = 61,939** of 65,024, **3,085 to spare** (60,979 before the art; about 62,267 with the gumball clock; the lead's floor is 2,500). LZ4 is **15,920** against the 90 s class's 18,825 |
 | the one new idea | a course you ride rather than steer: each sweet hands the ball to the next, and the only brakes are the sugar |
 
 ![the course as built: the engine's own picture, the route demo and the lace's run](candy/map.png)
@@ -219,7 +219,7 @@ Done before this step: `sugarrush.bmu`, section 16.
 **The room**: LZ4 **15,137** now (the song included) against the 90 s class's budget of
 18,825, so **3,688 bytes of LZ4 for art**, or about **5,300** against the batch's 20 KB (20,480)
 on disk. The binding limit is RAM, not LZ4: the 8-byte identity form plus the song
-(SPEC.md 141.30.4.1; `bbcourse.one_part_len(c.model, 8)` + the song's 1,792) is **60,979 of
+(SPEC.md 142.30.4.1; `bbcourse.one_part_len(c.model, 8)` + the song's 1,792) is **60,979 of
 65,024, 4,045 bytes to spare**, of which the lead asks that 2,500 stay free for the owner: so
 **about 1,500 bytes for art**. Every occluder mask costs 18 bytes there and every record 8 (a
 block 16). Masks **126 of 256**. So: paint and decals (free of masks) first; a standing sign only where the void
@@ -298,7 +298,7 @@ in: `bonanzacourse`, `bonanzaphyshost`, `bonanzaexit`, `bonanzapath`, `bonanzari
   it) is the one where steering onto the springs and holding DOWN works (section 3).
 
 - **The binding size** (the lead's NOTE-1526): the part's 8-byte identity form PLUS the song is what
-  must fit one part (SPEC.md 141.30.4.1), not the 4-byte part the compile prints. It was **63,701**
+  must fit one part (SPEC.md 142.30.4.1), not the 4-byte part the compile prints. It was **63,701**
   (1,323 spare). Priced per section with its fall zone at 0: the jellies 60,597, the icing 63,621,
   the canes and the cake 63,701 (no change, MEASURED). The jellies' fall zone went to 0
   (`ZONES`), which leaves **60,979** (4,045 spare) and 946 records; the three void cells the route's

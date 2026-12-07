@@ -246,7 +246,7 @@
     mov bx, [os88ui_bwin]           ; ...and THE BUTTON'S WINDOW'S display,
     or bx, bx                       ; not the primary (SPEC.md 13.8.9.1): a
     jz %%prim                       ; window on a mono second monitor beside a
-    call OSAPI_WM_DISPLAY           ; VGA drew its cut picture inverted.
+    OS88_WM_DISPLAY                 ; VGA drew its cut picture inverted.
     jmp short %%ask                 ; A record that never met os88ui_btninit
 %%prim:                             ; has no window: the primary, as before
   %endif                            ; without them (glyphbn) it is the primary
@@ -1438,7 +1438,9 @@ OS88UI_BTN_BODY os88ui_btn
     ret
 %endmacro
 %ifndef OS88UI_KBTNIMG
+ %ifndef OS88UI_NOBHIT
 OS88UI_BHIT_BODY os88ui_bhit
+ %endif
 %endif
 
 ; --- OS88UI_NOGLYPH - the button WITHOUT the check-box/radio glyph ----------

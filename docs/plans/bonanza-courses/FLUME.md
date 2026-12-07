@@ -261,7 +261,7 @@ gap is on BOTH axes at the deck's SE corner, so the jump is flown down the scree
 went from `bank 8` to `round 10`: MEASURED, a bank-8 corner threw a fast ball out over its lip, and a
 round-10 corner holds at every speed with the next leg's pair held (section 3).
 
-### The second pass: one part (SPEC.md 141.30, NOTE-1526)
+### The second pass: one part (SPEC.md 142.30, NOTE-1526)
 
 Laid straight down the screen the course was a tower 896 x 1192 px: TWO PARTS (the picture part
 62,432 bytes), LZ4 19,806 against the budget's 18,825. The binding size (the 8-byte identity form plus

@@ -9,7 +9,7 @@ Physics and its camera; never an emulator).  Host-only; nothing in `make` runs i
     python3 measure.py [COURSE.bbc] --dither LOG.BIN ...     the camera's dither map on these runs, both cards
     python3 measure.py [COURSE.bbc] --vis LOG.BIN ...        visibility on these RECORDED runs
     python3 measure.py [COURSE.bbc] --size
-        the binding size (SPEC.md 141.30.4.1): the ONE part's 8-byte identity form plus the song's stored bytes
+        the binding size (SPEC.md 142.30.4.1): the ONE part's 8-byte identity form plus the song's stored bytes
 
 "The pair" is two arrows held together, which move the ball along a tile axis; "a phase" is the step of the
 256-step cycle the pop-up spikes read (a play starts at 0).  The model is the PLAY compile (no occluders, the route
@@ -313,7 +313,7 @@ def size(path):
     print("the part %d (RAM, as written); the 4-byte form %d; the 8-byte identity form %d; the song in the model %d "
           "bytes; %d blocks, %d masks, %d records; LZ4 %d" % (len(c.cga), i4, i8, song, len(c.blocks), len(c.masks),
                                                             len(c.records), sum(B.packed_len(x, "lz4") for x in sh)))
-    print("the binding size (SPEC.md 141.30.4.1): the 8-byte identity form %d + the song's stored bytes %d = %d of 65,024 "
+    print("the binding size (SPEC.md 142.30.4.1): the 8-byte identity form %d + the song's stored bytes %d = %d of 65,024 "
           "(%d to spare)" % (i8, SONG, i8 + SONG, 65024 - i8 - SONG) if not song else
           "the binding size: the 8-byte identity form %d, the song in it: %d to spare" % (i8, 65024 - i8))
     print("nooc_idle %s" % sorted(getattr(c, "nooc_idle", ()) or ()))

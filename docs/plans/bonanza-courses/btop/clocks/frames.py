@@ -7,7 +7,7 @@ default ink), 1 light cyan, 2 light RED, 3 white; on the Hercules 0 is black, 1 
 The four clocks, in the course file's order: the CANNON (35, 30, the start), the TOP STAGE (31, 6), the HIGH
 PLATFORM (8, 6, the tightrope's mouth) and the CENTRE RING (22, 26, the finish).
 
-  ball   the tool's own `ball` (LITTLE HOP's rubber ball, SPEC.md 141.18.5.2) - which on this palette is a RED
+  ball   the tool's own `ball` (LITTLE HOP's rubber ball, SPEC.md 142.18.5.2) - which on this palette is a RED
          AND WHITE circus ball, the seal's: colour 2 above and below a white band, the digits on the band.  No
          new code; installable today.
   drum   a circus BASS DRUM stood on its rim, its white skin to the screen carrying the digits, its red hoop

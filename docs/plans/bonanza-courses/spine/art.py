@@ -17,13 +17,13 @@ the `.bba` files it writes are committed:
 
 Take every number with BB_CACHE=0: the tool's compile cache does not notice a changed .bba file.
 
-Every line is in the WORLD form (SPEC.md 141.58.89): pixels of the course's own projection, a cell's centre (wx,
+Every line is in the WORLD form (SPEC.md 142.58.89): pixels of the course's own projection, a cell's centre (wx,
 wy) on a floor z units up at (16 (wx - wy), 8 (wx + wy) + 8 - 8 z).
 
 `palette 0 dim`, by index: 0 black (every edge), 1 dim GREEN (the scales), 2 dim RED (the belly), 3 BROWN - the
 brightest ink the course has (bone, horn and the eye's iris).  On the Hercules 0 is black, 1 and 2 one grey checker,
 3 white - so every form is carried by brown and black as well (artkit's rule).  Paint has no depth over the void
-(SPEC.md 141.23.2); on a floor top or a face it takes that surface's depth, so every piece here lies on a top or a
+(SPEC.md 142.23.2); on a floor top or a face it takes that surface's depth, so every piece here lies on a top or a
 face.
 
 THE ROOM (SPINE.md section 9 and the art brief): the binding form (the 8-byte identity form WITH the song) was

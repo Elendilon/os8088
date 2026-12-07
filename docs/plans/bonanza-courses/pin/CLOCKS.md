@@ -1,7 +1,7 @@
 # PINBALL PALACE: the clocks (2026-12-04; the study's pick is NOT in the tool yet)
 
 **INSTALLED (2026-12-04, the clock integration pass).** `reel0` - `reel2` are in `tools/bbcourse.py`
-(`_clock_reel`; SPEC.md 141.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
+(`_clock_reel`; SPEC.md 142.18.5.2), drawing exactly what [clocks/frames.py](clocks/frames.py) draws (every pixel
 and top compared), and `pin.bbc` names them with `ink white` (`sketch.py --bbc --force`). MEASURED on the course
 as written (`BB_CACHE=0`): ONE part, 54,354 bytes in RAM with the song; the 8-byte form 59,610 + the song's 1,994
 stored = **61,604, 3,420 under 65,024** (the stock crystal's 61,964); 782 blocks, **213** masks (226 with the
@@ -31,7 +31,7 @@ hourglass runs out). On a pinball table what runs out is the BALLS.
 ### A. `reel`: a score-reel backbox (THE PICK)
 
 `reel0`, `reel1`, `reel2`: a little backbox on a leg, a magenta cabinet with a white (chrome) bezel round a
-BLACK reel window, the digits WHITE on it (`ink white`, SPEC.md 141.18.5.6) - the score reels of an
+BLACK reel window, the digits WHITE on it (`ink white`, SPEC.md 142.18.5.6) - the score reels of an
 electro-mechanical table, which is what the brief asked for. Over the window are the three BALL-IN-PLAY lamps:
 **three lit at the start, two at the ramp, one at the gallery** - last ball - and the gallery's adds a lit bar
 under the window. The leg and its foot plate are paint (`"shadow"`), so a ball behind them costs no mask.
@@ -74,5 +74,5 @@ Nothing in the course changes but the `frame` clauses, and `sketch.py` writes th
 has the names (`_frames()` in sketch.py, as regat's does). In `tools/bbcourse.py`: copy `_reel` from
 `clocks/frames.py` beside the other course frames (about 45 lines; it takes the module where the scratch takes
 `B`), add `reel0`, `reel1`, `reel2` to `CLOCK_STYLES` and `_CLOCK_DRAW`, and a paragraph to SPEC.md
-141.18.5.2. The clock lines then read `clock X Y frame reelN ink white`. The guest is not touched: a frame is
+142.18.5.2. The clock lines then read `clock X Y frame reelN ink white`. The guest is not touched: a frame is
 picture.

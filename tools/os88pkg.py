@@ -543,7 +543,8 @@ def compress_image(out: bytearray, image: int, bss: int, flags: int,
     fid = os88lz.LZ4 if fmt == "lz4" else os88lz.LZB
     pre = clear_prefix(flags)
     body = bytes(out[pre:])
-    z = packer(body) if packer else os88lz.compress(body, fid, filt=True)
+    z = packer(body) if packer else os88lz.compress(body, fid, filt=True,
+                                                     tight=True)
     if z is None:
         return refuse("the packer made nothing smaller of this image")
     if os88lz.decompress(z, fid, len(body)) != body:
@@ -635,7 +636,7 @@ def compress_parted(out: bytearray, image: int, bss: int, flags: int,
         for o, poff in filed:
             struct.pack_into("<H", img, o, poff + delta)
         body = bytes(img[pre:])
-        z = os88lz.compress(body, fid, filt=True)
+        z = os88lz.compress(body, fid, filt=True, tight=True)
         if os88lz.decompress(z, fid, len(body)) != body:
             fail(f"{fmt} did not round-trip this image - tools/os88lz.py is "
                  "the reference the kernel copies, so this is a bug there")
@@ -771,7 +772,7 @@ def find_parts(a: bytes, image: int, flags: int):
         fail("the part table's format byte is not 0 - this tool writes it "
              "(SPEC.md 20.12.7) and a package lays it out as zero")
     if not 1 <= n <= 255:               # (the count is a byte; nothing past this tool
-        fail(f"the part table declares {n} parts; 1..255")   # caps it - SPEC.md 20.12.4, 141.60.6)
+        fail(f"the part table declares {n} parts; 1..255")   # caps it - SPEC.md 20.12.4, 142.60.6)
     end = at + PARTS_HDR + PART_ROW * n
     if end > image:
         fail(f"the part table runs to {end}, past the image's {image} bytes")
@@ -845,7 +846,7 @@ def compress_part(i: int, body: bytes, fmt: str, filt: bool = True,
                  "stream's (SPEC.md 20.12.7.7)")
         z = os88lz.compress(body, fid, deep=deep, prefix=prefix)
     else:
-        z = os88lz.compress(body, fid, filt=filt, deep=deep)
+        z = os88lz.compress(body, fid, filt=filt, deep=deep, tight=True)
     if os88lz.decompress(z, fid, len(body), prefix=prefix) != body:
         fail(f"part {i}: {fmt} did not round-trip - tools/os88lz.py is the "
              "reference the kernel copies, so this is a bug there, not here")
@@ -880,7 +881,7 @@ def compress_zfill(i: int, body: bytes, fmt: str, fid, filt: bool = False,
         # each stream lands at offset 0 of its own window, and the near-call
         # filter counts positions from there on both sides (SPEC.md 20.13.9),
         # so each takes it on its own merits
-        z = os88lz.compress(piece, fid, filt=filt, deep=deep)
+        z = os88lz.compress(piece, fid, filt=filt, deep=deep, tight=True)
         if os88lz.decompress(z, fid, len(piece)) != piece:
             fail(f"part {i}: {fmt} did not round-trip - tools/os88lz.py is "
                  "the reference the kernel copies, so this is a bug there")

@@ -1,13 +1,13 @@
 ; =============================================================================
-; apps/bonanza/bzherc.inc - THE HERCULES MADE AT THE FETCH (SPEC.md 141.11.3):
+; apps/bonanza/bzherc.inc - THE HERCULES MADE AT THE FETCH (SPEC.md 142.11.3):
 ; bz_hgen, bz_hxlat (with bz_hxball, bz_hxents, bz_hxrows) and bz_hxshs,
-; assembled into the LOAD PART (bzload.asm, SPEC.md 141.60) - moved whole out
+; assembled into the LOAD PART (bzload.asm, SPEC.md 142.60) - moved whole out
 ; of bonanza.asm, whose thunks of the same names far-call them.  BZ_HTAB is
 ; the package's bss (bz_boxbuf) and XLAT reads it through DS, the package's,
 ; as before.
 ; =============================================================================
 ; -----------------------------------------------------------------------------
-; THE HERCULES MADE AT THE FETCH (SPEC.md 141.11.3).  A Hercules byte is the
+; THE HERCULES MADE AT THE FETCH (SPEC.md 142.11.3).  A Hercules byte is the
 ; CGA byte with each 2-bit pixel c replaced by herc_pair(c, line, column): 00
 ; for 0, 11 for 3, and for 1 or 2, 10 where line + column is even and 01 where
 ; it is odd.  Every block, ball row and squash or shatter row starts on a
@@ -20,7 +20,7 @@
 ; the byte is b ^ ((b ^ P) & m) with P the parity's mid pattern - 10 01 10 01
 ; (99h) for p = 0, 01 10 01 10 (66h) for p = 1, which is NOT 99h.  The tool's
 ; bbcourse.htab() is the same table; bonanzaring's Hercules oracle checks this
-; one by its picture (SPEC.md 141.11.17.2).  DS = ours.  Preserves nothing.
+; one by its picture (SPEC.md 142.11.17.2).  DS = ours.  Preserves nothing.
 ; -----------------------------------------------------------------------------
 bz_hgen:
     mov di, bz_boxbuf
@@ -51,7 +51,7 @@ bz_hgen:
 
 ; -----------------------------------------------------------------------------
 ; bz_hxlat - translate the fetched course and ball parts IN PLACE through
-; BZ_HTAB (SPEC.md 141.11.3), on the Hercules, before the bracket:
+; BZ_HTAB (SPEC.md 142.11.3), on the Hercules, before the bracket:
 ;   the course's blocks, BLKOFF .. BLKOFF + 16 N: a block line is ONE WORD, its
 ;     index in the block the line, so the table changes every two bytes (8
 ;     lines a block, even: one run of 8 N rows of 2 bytes from table 0);
@@ -59,14 +59,14 @@ bz_hgen:
 ;     run of 8 frames is 128 rows of 5 bytes from table (f >> 3) & 1;
 ;   the FRAME half of each squash, shatter and stretch entry (frame x shift
 ;     x parity copy p x (mask 80, frame 80)): 16 rows from table p;
-;   a PLATFORM's sprite (wave 3, SPEC.md 141.12.6.4): parity copy p x (mask
+;   a PLATFORM's sprite (wave 3, SPEC.md 142.12.6.4): parity copy p x (mask
 ;     144, frame 144), the frame's row r through table (p + r) AND 1.
 ; Every ball part this launch fetched (bz_bsegs, wave 4), each the same way.
 ; Masks and the shadow are the same bytes on both cards and are not touched.
 ; XLAT reads DS:BX + AL, so DS = OURS (the table, in our bss) and the part is
 ; ES (`es lodsb`, `stosb`, SI = DI): on kern_mega ES is the part's own
 ; selector, written whole at offsets under its length, as op_fetch's expand
-; already writes it; nothing through CS (SPEC.md 141.11.14).  DS = ours.
+; already writes it; nothing through CS (SPEC.md 142.11.14).  DS = ours.
 ; Preserves nothing; ES is left the ball's (bz_launch saves and restores it).
 ; -----------------------------------------------------------------------------
 bz_hxlat:
@@ -75,7 +75,7 @@ bz_hxlat:
     xor bp, bx                  ; apart (any alignment)
 %if BZ_PATH_NPAD
     cmp byte [bz_phre], 0       ; a HELD pathway was translated when it was
-    jne .noplat                 ; fetched: the balls alone (141.22.7)
+    jne .noplat                 ; fetched: the balls alone (142.22.7)
 %endif
     mov es, [bz_mseg]           ; the course: 8 N rows of 2 bytes (its PICTURE part)
     mov si, [es:BZC_BLKOFF]
@@ -86,9 +86,9 @@ bz_hxlat:
     mov dl, 2
     call bz_hxrows
 %if BZ_NCRS2 + BZ_NSHC
-    mov es, [bz_cseg]           ; (the sprites: the WORLD part, 141.30.5)
+    mov es, [bz_cseg]           ; (the sprites: the WORLD part, 142.30.5)
 %endif
-    mov cx, [es:BZC_NPROP]      ; the PLATFORMS' sprites (SPEC.md 141.12.6.4):
+    mov cx, [es:BZC_NPROP]      ; the PLATFORMS' sprites (SPEC.md 142.12.6.4):
     mov di, [es:BZC_PROPOFF]    ; parity copy p's frame half, row r through
     jcxz .noplat                ; table (p + r) AND 1 (BX is table 0 here: the
 .prec:                          ; blocks' run is even)
@@ -108,12 +108,12 @@ bz_hxlat:
     xor bx, bp                  ; (table 0 again)
     pop di
     pop cx
-    jmp short .noplat           ; (ONE sprite, every lift's: SPEC.md 141.12.4.7)
+    jmp short .noplat           ; (ONE sprite, every lift's: SPEC.md 142.12.4.7)
 .pnext:
     add di, BZ_PROPREC
     loop .prec
 .noplat:
-    cmp byte [bz_bform], 0      ; the three HELD balls (141.25.5.2): translated
+    cmp byte [bz_bform], 0      ; the three HELD balls (142.25.5.2): translated
     jne .nbr                    ; ONCE, then marked so (bz_bget)
     inc byte [bz_bform]
     mov di, bz_bsegs
@@ -147,9 +147,9 @@ bz_hxball:
     mov al, [es:BZB_NSHA]       ; stretch (wave 6), one table at the same
     add al, [es:BZB_NSTR]       ; offset: +12 and +14 count them, never both
 ; AL = frames of entries at SI: each frame's BZ_BAL_SHIFTS entries, ONE line
-; parity copy each (SPEC.md 141.38.10), every frame half 16 rows from table 0
+; parity copy each (SPEC.md 142.38.10), every frame half 16 rows from table 0
 bz_hxents:
-    mov ah, BZ_BAL_SHIFTS       ; (one parity copy each, SPEC.md 141.38.10)
+    mov ah, BZ_BAL_SHIFTS       ; (one parity copy each, SPEC.md 142.38.10)
     mul ah
     or ax, ax
     jz .out
@@ -166,7 +166,7 @@ bz_hxents:
 
 %if BZ_NSHC
 ; -----------------------------------------------------------------------------
-; bz_hxshs - SPEC.md 141.30.12.5: a SHEETED course's sheets past 0, each one's
+; bz_hxshs - SPEC.md 142.30.12.5: a SHEETED course's sheets past 0, each one's
 ; blocks through BZ_HTAB as bz_hxlat translates sheet 0's (the lifts' sprites
 ; are the world part's, translated once; the blocks are the same in every
 ; sheet, at the same offsets).  None on any other course ([bz_shn] 0).  Each

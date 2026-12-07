@@ -108,7 +108,7 @@ def sheet(sec, rows, z, ice=True, thick=None):
 
 def guard(*a, keep=False, **k):
     """a rail is BYTES: every rail post is blocks and occluder records, and the RECB 8 form of one part may not
-    pass 65,024 (SPEC.md 141.15.7).  So only the rails that keep a fall from being unfair are laid: the lake's
+    pass 65,024 (SPEC.md 142.15.7).  So only the rails that keep a fall from being unfair are laid: the lake's
     south shore (the booms throw the ball at it), the apron the spring lands on, the plinth (REGAT.md 11)"""
     if keep:
         p.guard(*a, **k)
@@ -289,7 +289,7 @@ ZONE_OUT = 4
 
 def reach_cells(p):
     """the cells the compiler's REACH holds (a quick compile: no occluders, no picture) - a `noocclude` cell
-    outside it does nothing, and the tool says so (SPEC.md 141.53.1)"""
+    outside it does nothing, and the tool says so (SPEC.md 142.53.1)"""
     import tempfile
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import bbcourse as B
@@ -304,7 +304,7 @@ def reach_cells(p):
 
 
 def noocclude(p):
-    """SPEC.md 141.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
+    """SPEC.md 142.53, lode/sketch.py's noocclude() taken as it is: `noocclude` on the void within 3 cells of
     the course that NO FALL REACHES - the band the tool cuts occluders for, less the fall zone of every open
     edge (ZONE_OUT cells out, as many to each side as it is out, at most 2).  A rail is a wall at every
     height, so the void behind one holds no ball; the crevasse, the floes' gaps and the spring's flight all lie
