@@ -1,0 +1,156 @@
+# Course 13 (PARK): ARCHWAY PARK - the owner's own layout, drawn in the course builder (2026-12-07).  Rubber
+# through a park of archways: a tube launch, two chutes, a see-saw kicked up by twin boosts, and a BRANCH
+# (ARWAY) along a colonnade of walkable arches to a second goal.  Its course ID is PARK, not the ARCH the
+# builder wrote, because ARCH is the archway TEST course's (arches.bbc, the BZARCH=1 knob).  Its pathway
+# place is a PROTOTYPE (path.bbc, page 1's lower right).
+floor rect 12 14 14 17 flat 4
+floor rect 9 32 14 35 flat 4
+floor rect 20 32 21 35 flat 4
+floor rect 14 33 20 34 flat 4
+floor tile 21 33 flat 4
+floor rect 32 36 34 41 flat 4
+floor rect 25 38 32 41 flat 4
+floor rect 23 39 25 40 flat 4
+floor half down tile 24 38 flat 4
+floor half right tile 24 40 flat 4
+floor rect 32 30 34 36 ramp y 30 36 7 4
+course PARK "Archway Park"
+width 112
+origin 512
+ball rubber
+uses archway glass tube seesaw boost
+accept hidden 9 24
+accept hidden 10 24
+accept ball-hidden
+medals 60 75
+limit 90
+palette 0
+music fairway
+
+start 23 39
+clock 23 37
+clock 33 26
+clock 14 21
+clock 5 3
+target 90
+way 23 39
+way 32 39
+way 32 29
+way 26 29
+way 26 37
+way 40 37
+way 40 24
+way 29 24
+way 29 33
+way 10 33
+way 9 15
+way 4 15
+way 4 25
+way 14 25
+way 15 37
+way 19 38
+way 9 15 branch ARWAY from 11
+way 20 15 branch ARWAY
+way 20 5 branch ARWAY
+way 5 5 branch ARWAY
+archway rect 32 37 34 38 along y under 4 top
+archway rect 29 28 30 30 along x under 4 top
+archway tile 15 33 along x under 4 top
+archway tile 14 33 along x top under 4
+archway rect 9 25 11 26 along y under 3 top
+archway tile 16 15 along x top under 4
+archway tile 20 9 along x top under 3
+archway tile 20 6 along x under 3 top
+archway tile 18 5 along y under 3 top
+archway tile 15 5 along y top under 3
+archway tile 12 5 along y under 3 top
+floor rect 28 33 30 34 flat 9
+floor rect 25 35 27 38 flat 9
+floor rect 27 37 31 38 flat 9
+floor rect 35 37 41 38 flat 9
+float rect 35 37 40 38 thick 0.25
+floor rect 25 28 34 30 flat 7
+floor rect 25 30 27 34 ramp y 30 34 7 9
+float tile 28 33 thick 0.25
+floor rect 40 25 41 37 ramp y 25 37 15 9
+floor tile 38 24 flat 15
+floor rect 40 24 42 25 flat 15
+floor tile 29 26 flat 7
+floor rect 39 24 40 25 ramp x 39 40 16 15
+floor tile 40 23 flat 15
+floor half left tile 41 23 flat 15
+floor half left tile 21 32 flat 4
+floor half up tile 21 34 flat 4
+floor half up tile 16 32 flat 9
+floor half left tile 16 34 flat 9
+floor rect 14 35 16 37 ramp y 35 37 9 6
+floor rect 18 36 22 37 flat 3
+floor rect 14 37 16 39 flat 6
+floor rect 18 37 19 40 flat 3
+floor rect 21 37 22 40 flat 3
+floor rect 19 39 21 40 flat 3
+floor rect 16 37 18 39 ramp x 16 18 6 3
+goal rect 19 37 21 39 flat 3
+floor rect 9 26 11 32 ramp y 26 32 7 4
+floor rect 9 24 11 26 flat 7
+floor rect 9 18 11 20 flat 9
+floor rect 9 14 11 17 flat 9
+floor tile 8 15 flat 9
+floor tile 7 25 flat 7
+floor rect 12 24 16 27 flat 11
+floor rect 14 27 16 31 ramp y 27 31 11 9
+floor rect 14 31 16 32 flat 9
+floor tile 23 37 flat 1
+floor tile 33 26 flat 6
+floor tile 14 21 flat 8
+floor tile 16 15 flat 2
+floor rect 18 14 22 17 flat 1
+floor rect 19 11 22 13 flat 5
+floor tile 20 9 flat 1
+wall tile 17 5 flat 1
+wall rect 19 5 21 6 flat 1
+wall rect 20 7 21 9 flat 1
+wall tile 20 10 flat 1
+floor tile 20 6 flat 1
+floor tile 18 5 flat 1
+floor rect 7 5 11 6 ramp x 7 11 1 5
+floor rect 3 3 7 4 flat 1
+floor rect 3 7 7 8 flat 1
+floor rect 3 4 4 7 flat 1
+floor rect 6 4 7 7 flat 1
+floor tile 12 5 flat 1
+floor tile 15 5 flat 1
+wall tile 14 5 flat 1
+wall tile 16 5 flat 1
+wall tile 11 5 flat 1
+wall tile 13 5 flat 1
+goal rect 4 4 6 7 flat 1
+prop crack 35 37
+prop crack 36 37
+prop crack 37 37
+prop crack 38 37
+prop crack 39 37
+prop boost 9 24 face -y strength 127
+prop boost 10 24 face -y strength 127
+prop platform 20 13 4
+guard rect 40 37 41 38 side +x
+guard rect 40 23 41 24
+guard rect 41 24 42 25 side +x
+guard rect 29 24 30 25
+guard rect 18 36 22 37 side +x -y
+guard rect 21 37 22 40
+guard rect 18 39 22 40 side +y
+guard rect 9 14 11 15 side -y
+guard rect 3 7 7 8 side +y
+guard rect 3 3 4 8
+guard rect 3 3 7 4 side -y
+tube launch 29 33 28 33 speed -384 0 768
+chute 1 round depth 5 way 29 26 12 way 29 24 12 way 38 24 16
+chute 1 round depth 5 way 8 15 9 way 4 15 7.5 way 4 25 12 way 7 25
+seesaw 9 20 11 24 along y pivot 8 rest +
+checkpoint 26 29
+checkpoint 40 24
+checkpoint 10 33
+checkpoint 9 15
+checkpoint 14 25
+checkpoint 20 15
