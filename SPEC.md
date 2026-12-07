@@ -85402,6 +85402,58 @@ resident `.text`). On kern_small it grows from 7 to 8 bytes (+1, the
 43 to 69, plus `ext_span` (23) and `ext_colour` (10). The adopters cost
 Paint +4 bytes of image (-113 against `pt_strad`) and Missile Command +9.
 
+###### 39.16.4.4.1 `OS88_WM_DISPLAY`, and who takes it (wave 2)
+
+The opt-in is written once, in the SDK: `OS88_WM_DISPLAY`
+(apps/os88api.inc) is `call OSAPI_WM_DISPLAY`, `jnc`, `mov dh, 4` - four
+bytes, and DL, the size and the band left as the cell gave them. A package
+that keys METRICS on the kind (Arkanoid's record, §39.16.4.2's mismatch)
+keeps them right because DL did not move; only Missile Command substitutes
+the kind as well (§48.27.1), because its kind IS a depth question.
+
+**Adopted** (each +4 bytes of image, a site; Tracker +8 and Pixelstein +8,
+being an os88ui includer and two sites): Arkanoid, Pac-Man, TameGram,
+Sticky Note, XTMP3, ModPlug Player, CDRack, WaveRack, Tracker, WireBall's
+front, Cyclone 88, Tank Attack, System Check, Input Check, Arcade's front,
+Gorillas, WireFleet's windowed board, Pixelstein 3D, DrMarco's,
+Excitebike's and 1942's fronts, WireChat, and os88ui's cut button pictures
+(`OS88UI_BIMG`), which gives the Video Player, Pixel and MIDIRack their
+buttons' +4 too. Each was dragged across a VGA | Hercules seam and wholly onto the
+Hercules on MartyPC, and `tests/dispcolseam.py` is the gate (three of them in
+the row, `--all` for the survey).
+
+**A planar blit is refused on the mono half too**, not only on the seam
+(§5.4.3: a 1bpp adapter), so an adopter must already handle BLITP's CF.
+Every adopter above does: Gorillas, WireFleet and DrMarco/1942/Excitebike
+probe or test the refusal and fall back to `OSAPI_GFX_BLIT4`, which the
+kernel cuts at the seam and reduces; WireChat's LEDs fall to their one-bit
+shape; Pixelstein's band to its BLIT4 rows.
+
+**Not adopted, and why** - each is a reason, not a backlog:
+
+- **A face whose captions sit on a grey ring** - MIDIRack's (§105.9.5):
+  reduced, each caption became a black bar.
+- **Colour TEXT on a colour ground** - Telnet, DOS, Frotz and 2BASIC
+  draw cell attributes and story colours. The reduction sends colours 1-6
+  to black, so red text on black would vanish on the mono half. Their
+  1bpp attribute mapping is what keeps them legible there.
+- **A colour face that IS a planar band** - Desk Clock and isoTron decide
+  four planes by a BLITP probe, which refuses on a straddle whatever DH
+  says. Taking CF would change nothing on the glass, and Desk Clock would
+  lose its one-plane wallpaper sample (`dk_dbpp` 4 against `[ck_np]` 1).
+- **The Browser** draws image cells through BLITP and has no packed
+  fallback for a refused cell: its colour store is planar, so a refused
+  cell has nothing to draw. Adopting needs a planar-to-packed fallback.
+  That is a design to make, not a site to patch.
+- **C packages** (BreadXT, Byteopoly, Xmastree): `os88_wm_display()` has
+  no field for CF, and no C package asked for colour on a straddle this
+  wave, so the second thunk the study proposes is not added.
+- **WIN16**: its flood fill reads the screen back by DH, and `w16b_pl`
+  sizes device-dependent bitmaps from it; a correct adoption is a
+  four-file GDI change, past the 80 bytes it was allowed.
+- Packages that read only the kind or the size (Solitaire, Task Manager,
+  Bounce, the chart and sticky libraries) have nothing to adopt.
+
 #### 39.16.3.3 The trigger is a change of ADAPTER KIND, and there is one of it
 
 Three separate mechanisms used to decide a dragged window's size and each
@@ -106420,6 +106472,10 @@ text itself is `CWHITE` on every adapter — §47's lesson, that a dithered 8x8
 glyph loses the half of each stroke the pattern masks out, so text comes from
 the white class and only a filled *area* may dither.
 
+TameGram takes `OS88_WM_DISPLAY` (§39.16.4.4.1): straddling a colour and a
+mono display it keeps the colour frame and HUD, and the kernel reduces the
+mono half.
+
 The factions straddle the two classes deliberately: `CYELLOW` (white) against
 `CLGREEN` (dither), and `CLBLUE` (dither) against `CLRED` (white) in the
 colour-blind palette that `C` toggles. So the two factions stay apart on all
@@ -116027,7 +116083,10 @@ Two questions about a straddling window have two answers, and both are right:
   machine can is it a refusal, and the menu says so.
 - **How the window sizes and draws** is the MORE RESTRICTIVE display
   (`OSAPI_WM_DISPLAY`, §39.16.4.1): one window cannot draw in two modes at
-  once.
+  once. The one exception is the DEPTH of a package that takes
+  `OS88_WM_DISPLAY` (§39.16.4.4.1): across a colour seam it draws its colour
+  face, and the kernel reduces the mono half. Pixelstein, DrMarco,
+  Excitebike and 1942 do.
 
 A package's full-screen mode menu describes the first answer and its
 in-window colour or face describes the second. **Both are asked where they
@@ -133024,6 +133083,10 @@ the other.
 `cy_pal` now asks `OSAPI_WM_DISPLAY` while `[cy_fsx]` is clear, and
 `OSAPI_FSX_CAPS` once it is set. It is set before the call that precedes
 the bracket, and cleared before the call that follows it.
+
+Across a colour seam the inks are the colour ones: `cy_pal` takes
+`OS88_WM_DISPLAY` (§39.16.4.4.1), and the mono half is the kernel's
+reduction. Wholly on a mono display it is the white ink as before.
 
 ## 68. Microsoft Word — the word processor (`apps/word/word.asm`)
 
@@ -170506,6 +170569,10 @@ the raster Play would take. They are now asked separately:
 - **The raster** comes from `fsxw_pick` (§53.1.2.1): Mode X, CGA 320 or
   Hercules, on the display the window is mostly on when it can, else the
   first that can. `[tk_fsdisp]` is the bracket's CH.
+
+`[tk_vidk]` is taken through `OS88_WM_DISPLAY` (§39.16.4.4.1), so a window
+straddling a colour and a mono display draws the colour inks; the
+full-screen target is unchanged.
 
 `tk_cmd_play` runs `tk_adapter` again before the bracket. `W_ONRESIZE`
 fires only when the restrictive display changes. A drag from a Hercules
@@ -210602,6 +210669,10 @@ under the far calls' kernel depth and the nine indirect `px_cast` /
 `px_compose` / `px_spr_draw` / `px_hud_draw` sites the tool does not
 follow — a figure, not a measured high water.
 
+A window straddling a colour and a mono display reads `px_bpp` = 4 through
+`OS88_WM_DISPLAY` (§39.16.4.4.1). WIN4's planar band is then refused at the
+seam, and the refusal's BLIT4 rows draw it, reduced on the mono half.
+
 **The 8086's price is MEASURED, at every rung a window can be put on**
 (`tests/pxswin.py --price`, MartyPC's XT-VGA, 2026-09-23; wave 5's first
 review: the first cut measured Flat Full alone and quoted 0.4 s). Size 64,
@@ -210673,14 +210744,16 @@ frames). Under the GAMES window with a whole frame forced, it is four
 `OSAPI_GFX_BLIT4`s and no BLITP, and the uncovered glass is still the
 table's pixel for pixel (`tests/pxswin.py` (q3), (q3b)). On MartyPC's
 two-card XT the window wholly on the VGA goes out planar too ((m5),
-`px_nbp`). **The probe's own refusal, and a refusal after the probe said
-yes, are coded but reach no gate.** A window cannot be dragged off the
-screen's side, because the kernel holds it on. A straddling window's
-display is the restrictive card's (§39.16.4.2), which on the one two-card
-pair this tree hosts, a VGA beside a Hercules, is 1bpp. So a straddle is
-WIN1 and BLITP is never asked, and `tests/pxswin.py` (m5b) asserts exactly
-that: no BLIT4 and no BLITP on a forced frame. Both refusals fall into the
-same packed strip code that the covered leg (q3b) drives.
+`px_nbp`). **The probe's refusal now reaches a gate: the straddle.** A
+window cannot be dragged off the screen's side, because the kernel holds it
+on. A straddling window is sized for the restrictive card (§39.16.4.2),
+which on the one two-card pair this tree hosts, a VGA beside a Hercules, is
+1bpp - but since §39.16.4.4.1 Pixelstein reads its depth through
+`OS88_WM_DISPLAY`, so across that seam it is WIN4, BLITP refuses the band,
+and the packed strip code draws it: `tests/pxswin.py` (m5b) asserts WIN4
+with BLIT4s and no BLITP on a forced frame. A refusal after the probe said
+yes is still coded and reaches no gate; it falls into the same strip code
+that (q3b) and (m5b) drive.
 
 **THE WEAPON, ON TWO PAGES** (97.6; wave 4's verifier, present since wave
 3): two defects, one symptom — on Mode X the weapon vanished after a shot
@@ -227850,6 +227923,13 @@ had to carry with black:
   pixel down and right; greyed, the caption grey. The caption is opaque on
   the grey with the grey RINGED round it, so no pixel is written twice.
 
+**Straddling a colour and a mono display it keeps the MONO face**
+(`mru_mode` takes the plain `OSAPI_WM_DISPLAY`, not §39.16.4.4.1's macro).
+Tried on MartyPC: the colour face reduced on the Hercules half turned every
+light-grey caption strip and button caption into a solid black bar - the
+grey ring round each caption reduces to black with the ink. Black on the
+reduced ground is not a face this one can survive.
+
 **The transport's buttons are pictures with the caption inside them** - an
 icon over a label, the mock-up's captions-under-the-buttons folded into the
 button - drawn by `tools/os88midart.py`: the icon a shape (triangle, bar,
@@ -237445,6 +237525,9 @@ the name (`np_arg`), so Ctrl+S writes back to the note.
   (the extended-desktop audit of 2026-11-27 found it decided once, from
   `OSAPI_VIDEO`).
 
+`sn_monoask` takes `OS88_WM_DISPLAY` (§39.16.4.4.1): a pad straddling a
+colour and a mono display keeps its paper colour and its Color menu.
+
 **A press on the pad** acts only on its controls - `+`, the arrow, `<`, `>`
 and a box; the rest of the card only hands the widget the bar, as the
 calendar's margins do. Keys while the pad owns them: Left/Right turn, Enter
@@ -238797,6 +238880,10 @@ display the menu greys Blue, Green and Amber (§47: it is a fact about the
 display, not a guess) and keeps the choice, so dragging the window onto a
 colour display draws it again.
 
+`[wc_col]` comes through `OS88_WM_DISPLAY` (§39.16.4.4.1), so Wired keeps
+its colour row across a colour seam; an LED's BLITP refused there draws its
+one-bit shape.
+
 **Wired on a colour display adds colour where it says something**, and is
 otherwise the same black on white. It is `wc_themes`' last row, `TH_WIREDC`,
 reached only from Wired (`[wc_tint]` = 1), so the menu still has five:
@@ -239473,6 +239560,10 @@ colour face; every other window - Hercules, windowed CGA, and the CGA
 fullscreen bracket (§114.8) - keeps the face §114.2 describes, unchanged.
 The verdict is taken at each full paint and banked for the incremental
 draws, MIDIRack's rule (§105.9.5).
+
+`[wf_monochrome]` comes through `OS88_WM_DISPLAY` (§39.16.4.4.1): straddling
+a colour and a mono display the board is the colour one, and
+`wf_planarprobe` sends it down the packed BLIT4 path the seam allows.
 
 The face is built from `apps/os88flat.inc` (§20.5.3), the flat vocabulary:
 a title bar (navy, a double-size bold caption composed in one 1bpp band and
