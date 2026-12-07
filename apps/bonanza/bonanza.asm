@@ -231,9 +231,10 @@ BZ_NTEST    equ 0
 %endif
 BZ_LIVES    equ 5               ; a new game's lives (8b.5); a LIFE pickup raises
                                 ; them to BZ_LVMAX (bzcourse.inc, SPEC.md 141.55)
-; --- BONANZA.DAT (SPEC.md 141.14.3.3, 141.22.5.1): SYSTEM\APPDATA, ONE sector, in [bz_dat] -
-; `BZS5`: 488 bytes, keyed by what stays put - a best by its course's SAVE KEY, progress by PAD
-BZD_ENT     equ 8               ; 23 best entries IN NO ORDER: +0 the course's
+; --- BONANZA.DAT (SPEC.md 141.14.3.3, 141.22.5.1, 141.60.6): SYSTEM\APPDATA, in [bz_dat] -
+; `BZS6`: 668 bytes (BZS5's layout at 32 courses and 32 pads), keyed by what stays put - a
+; best by its course's SAVE KEY, progress by PAD
+BZD_ENT     equ 8               ; BZ_CRS_MAX best entries IN NO ORDER: +0 the course's
 BZD_ENTB    equ 6               ; SAVE KEY (BZ_CRS_KEYS; 0 empty), +2 its best in
 BZD_NENT    equ BZ_CRS_MAX      ; STEPS (0 none), +4 that best's falls
 BZD_SLOT    equ BZD_ENT + BZD_NENT * BZD_ENTB ; three game SLOTS after the bests: +0 lives,
@@ -242,9 +243,9 @@ BZD_NSLOT   equ 3               ; +4 the OPEN pads and +8 the DONE ones
                                 ; (a dword each, a bit a pad), +12 the routes
 BZD_SPAD    equ 2               ; OPENED and +16 TAKEN (a dword each), +20 the
 BZD_SOPEN   equ 4               ; pathway's VERSION (BZ_PATH_VER), +22 the exits
-BZD_SDONE   equ 8               ; found (a word a PAD, 23 pads, +22 - +67), +68
-BZD_SROPN   equ 12              ; the best a pad (steps, a word a pad, +68 -
-BZD_SRTAK   equ 16              ; +113): 114 bytes a slot.
+BZD_SDONE   equ 8               ; found (a word a PAD, BZ_PAD_MAX pads), then
+BZD_SROPN   equ 12              ; the best a pad (steps, a word a pad): 22 +
+BZD_SRTAK   equ 16              ; 4 BZ_PAD_MAX bytes a slot (150 at 32 pads).
 BZD_SVER    equ 20
 BZD_SEXIT   equ 22
 BZD_SBEST   equ BZD_SEXIT + 2 * BZ_PAD_MAX
@@ -259,12 +260,13 @@ BZD_FILE    equ BZD_LIFE + BZD_LIFEB * BZD_NSLOT
 %if BZD_LIFEB != 6
  %error "THE LIVES GIVEN's three movsw/stosw are 6 bytes a slot (SPEC.md 141.55.7)"
 %endif
-; UNDER one sector, never a WHOLE one: od_write takes its in-place arm (one
-; sector, no FAT, no entry) only for a count that is not a multiple of 512
-; (os88data.inc), and the slot is written at a course's ENTRY inside the
-; bracket (141.19.6) - at 512 bytes every save would be a full replace
-%if BZD_FILE >= 512 || BZD_SBEST + 2 * BZ_PAD_MAX != BZD_SLOTB || BZD_SVER - BZD_SOPEN != 16 || BZ_PAD_MAX > 32
- %error "BZS5 is under ONE sector, a word a pad in both tables (SPEC.md 141.22.5.1)"
+; NEVER a WHOLE number of sectors: od_write takes its in-place arm (no FAT,
+; no entry: the sectors the file already owns) only for a count that is not
+; a multiple of 512 (os88data.inc, 18.4.7.2), and the slot is written at a
+; course's ENTRY inside the bracket (141.19.6) - at 512 or 1,024 bytes every
+; save would be a full replace.  BZS6 is two sectors' worth (141.60.6).
+%if BZD_FILE % 512 == 0 || BZD_FILE > 1024 || BZD_SBEST + 2 * BZ_PAD_MAX != BZD_SLOTB || BZD_SVER - BZD_SOPEN != 16 || BZ_PAD_MAX > 32
+ %error "BZS6 is never a whole number of sectors, a word a pad in both tables (SPEC.md 141.60.6)"
 %endif
 ; (the pads a slot's +2 may name are [bz_pcount], the map's count - DATA since
 ; SPEC.md 141.58.36, so a game composed with another map needs no assembler)
@@ -3707,8 +3709,8 @@ bz_post:
 
 ; bz_dload - the entry proc's read of BONANZA.DAT (SPEC.md 141.14.3.3), and
 ; [bz_dat] made this build's whole image whatever it found.  The file is
-; HOSTILE (§19): exactly BZD_FILE bytes and `BZS5` (no older layout is read,
-; 141.22.5.1), then bz_dchk's whole-file checks
+; HOSTILE (§19): exactly BZD_FILE bytes and `BZS6` (no older layout is read,
+; 141.22.5.1, 141.60.6: a BZS5 file is refused whole), then bz_dchk's whole-file checks
 ; (141.14.17 item 6) - any failure and it is treated as ABSENT; then
 ; bz_dnorm keeps an entry only under one of this build's SAVE KEYS, the
 ; first entry holding it, with a best 1 - 65,534.  A missing file or folder is the first run: silent.  kern_small
@@ -3739,7 +3741,7 @@ bz_dload:
 %endif
     or dx, dx
     jnz bz_dnorm
-    cmp ax, BZD_FILE            ; BZS5 (141.22.5.1): exactly BZD_FILE bytes; any
+    cmp ax, BZD_FILE            ; BZS6 (141.60.6): exactly BZD_FILE bytes; any
     je .len                     ; other length (an older layout too) is unrecognised
     cmp ax, BZD_FILE0           ; - but BZD_FILE0 up, the files before THE LIVES
     jb bz_dnorm                 ; GIVEN's 6 bytes a slot (141.55.7): the table zero
@@ -3752,7 +3754,7 @@ bz_dload:
     rep stosw                   ; (CL 0, as on every refusal below)
     pop es
 .len:
-    cmp word [bz_dat + 2], 'S5'
+    cmp word [bz_dat + 2], 'S6'
     jne bz_dnorm
     call bz_dchk
 ; CL = 1: keep what this build can file; 0: nothing (the first run's image).
@@ -3773,8 +3775,8 @@ bz_dnorm:
     je .phys
     xor cl, cl
 .phys:
-    mov word [bz_dat], 'BZ'     ; `BZS5`, the count and BZ_PHYSV, two zero bytes
-    mov word [bz_dat + 2], 'S5'
+    mov word [bz_dat], 'BZ'     ; `BZS6`, the count and BZ_PHYSV, two zero bytes
+    mov word [bz_dat + 2], 'S6'
     mov al, [bz_ncrs]           ; (the list's count, data: SPEC.md 141.58.36)
     mov ah, BZ_PHYSV
     mov [bz_dat + 4], ax
@@ -3844,38 +3846,11 @@ bz_dbest:
     pop cx
     ret
 
-; bz_dchk - BONANZA.DAT's header and entries in [bz_dat], checked IN FULL
-; (SPEC.md 141.14.17 item 6, 141.22.5.1): `BZ` (+2 `S5`: bz_dload matched it
-; with the length); the count it was written with 1 - BZD_NENT; +6 - +7 zero
-; (+5, the physics, any value: bz_dnorm judges it, 141.16.9); every entry's
-; falls at most 9,999; every EMPTY entry (key 0) all zero.  The keys are
-; bz_dnorm's, the slots bz_dslots'.  -> CL = 1 it passes, 0 it is refused
-; whole.  Clobbers AX, SI.
+; bz_dchk - BONANZA.DAT's header and entries in [bz_dat], checked IN FULL:
+; the LOAD PART's (bzdat.inc, SPEC.md 141.60.6).  -> CL = 1 it passes, 0 it is
+; refused whole.  Clobbers AX, SI.
 bz_dchk:
-    xor cl, cl
-    cmp word [bz_dat], 'BZ'     ; (+2 `S5`: bz_dload matched it with the
-    jne .out                    ; length)
-    mov al, [bz_dat + 4]
-    dec al
-    cmp al, BZD_NENT
-    jae .out
-    cmp word [bz_dat + 6], 0
-    jne .out
-    mov si, bz_dat + BZD_ENT
-.e:
-    cmp word [si + 4], BZ_FALLMAX
-    ja .out
-    cmp word [si], 0
-    jne .n
-    mov ax, [si + 2]
-    or ax, [si + 4]
-    jnz .out
-.n:
-    add si, BZD_ENTB
-    cmp si, bz_dat + BZD_SLOT
-    jb .e
-    inc cx
-.out:
+    BZ_LCALL BZO_DCHK
     ret
 
 ; bz_dsave - on the desktop after a launch: when the play set a best, the
@@ -3993,130 +3968,17 @@ bz_dslz:
     pop ax
     ret
 
-; bz_dslots - each SLOT judged alone (BZS5, SPEC.md 141.22.5.1): EMPTIED when
-; its lives are over BZ_LVMAX (141.55), +1 has a bit but the mode's, +3 is not zero,
-; a route TAKEN is not one OPENED, its exits found or its bests past the
-; pathway's PADS (at or past BZ_PATH_NPAD) are not zero, +20 is not this
-; build's pathway VERSION, or - it having lives - pad 0 is not open, its pad
-; is not one of the pathway's (BZD_NPAD), or - TIMED - its pad is not open
-; (EXPLORE rests on any pad: every one is open to it, none in the open set).
-; An empty slot (lives 0) keeps its exits found.  Then each pad's exits found
-; are masked to the exits of the course it plays (BZ_PAD_EXITS).  Preserves
-; all but the flags.
+; bz_dslots - each SLOT judged alone: the LOAD PART's (bzdat.inc, SPEC.md
+; 141.60.6), handed the two things of the image's it reads.  Preserves all but
+; the flags.
 bz_dslots:
-    push ax
-    push bx
-    push cx
-    push di
-    push si
-    mov si, bz_dat + BZD_SLOT
-    mov bl, BZD_NSLOT
-.s:
-    mov al, [si]                ; lives (a LIFE pickup's: up to BZ_LVMAX, 141.55)
-    cmp al, BZ_LVMAX
-    ja .bad
-    test byte [si + 1], 0feh    ; (+1: bit 0 the MODE, 8c)
-    jnz .bad
-    cmp byte [si + 3], 0
-    jne .bad
-    mov ax, [si + BZD_SROPN]    ; a route taken was opened: TAKEN & ~OPENED
-    not ax
-    test ax, [si + BZD_SRTAK]
-    jnz .bad
-    mov ax, [si + BZD_SROPN + 2]
-    not ax
-    test ax, [si + BZD_SRTAK + 2]
-    jnz .bad
-    mov al, [bz_pcount]         ; the exits found and the bests of pads that
-    cbw                         ; are not here are zero (the map's count,
-    shl ax, 1                   ; DATA: SPEC.md 141.58.36)
-    lea di, [si + BZD_SEXIT]
-    add di, ax
-    mov cx, BZ_PAD_MAX * 2
-    sub cx, ax
-    shr cx, 1                   ; (the words past the pads)
-    push cx
-    call bz_dzero
-    pop cx
-    jnz .bad
-    lea di, [si + BZD_SBEST]
-    add di, ax
-    call bz_dzero
-    jnz .bad
-    cmp word [si + BZD_SVER], BZ_PATH_VER ; this build's pathway VERSION (an
-    jne .bad                    ; all-zero slot's emptying changes nothing)
-    cmp byte [si], 0
-    je .n
-    test byte [si + BZD_SOPEN], 1 ; a game with lives has pad 0 open ...
-    jz .bad
-    mov al, [si + BZD_SPAD]     ; ...its pad one of the pathway's (the
-    cmp al, [bz_pcount]         ; loop indexes the part's tables by it) ...
-    jae .bad
-    test byte [si + 1], 1       ; ...and, TIMED, an open one (EXPLORE plays
-    jnz .n                      ; any pad, 141.19.8: none of them in the set)
-    push bx
-    call bz_dwbit               ; AL the mask, BX the byte
-    test al, [si + bx + BZD_SOPEN]
-    pop bx
-    jnz .n
-.bad:
-    mov di, si
-    push es
-    push ds
-    pop es
-    mov cx, BZD_SLOTB / 2
-    xor ax, ax
-    rep stosw
-    mov al, BZD_NSLOT           ; ...and its LIVES GIVEN (141.55): slot
-    sub al, bl                  ; NSLOT - BL's 6 bytes
-    mov ah, BZD_LIFEB
-    mul ah
-    add ax, bz_dat + BZD_LIFE
-    xchg ax, di
-    xor ax, ax
-    stosw
-    stosw
-    stosw
-    pop es
-.n:
-    push si                     ; each pad's exits found masked to its
-    mov di, bz_pexits           ; course's (141.22.5.1: the course on a pad
-.x:                             ; can change under its progress)
-    mov ax, [di]
-    and [si + BZD_SEXIT], ax
-    inc si
-    inc si
-    inc di
-    inc di
-    cmp di, bz_pexits + 2 * BZ_PAD_MAX ; (every pad's word: past the map's they
-    jb .x                       ; are 0, and those words are already zero)
-    pop si
-    add si, BZD_SLOTB
-    dec bl
-    jnz .s
-    pop si
-    pop di
-    pop cx
-    pop bx
-    pop ax
-    ret
-
-; bz_dzero - ZF = 1 when the CX words at DS:DI are all zero (CX 0: they are).
-; Preserves all but CX, DI.
-bz_dzero:
-    push ax
-    xor ax, ax                  ; (ZF = 1 for CX = 0)
-.l:
-    jcxz .out
-    mov ax, [di]
-    inc di
-    inc di
-    or ax, ax
-    jnz .out
-    dec cx                      ; (ZF = 1 when it reaches 0)
-    jmp short .l
-.out:
-    pop ax
+    push dx
+    push bp
+    mov dl, [bz_pcount]
+    mov bp, bz_pexits
+    BZ_LCALL BZO_DSLOTS
+    pop bp
+    pop dx
     ret
 
 TOASTSTR bz_t_nosave, 'Best times not saved'
@@ -4912,8 +4774,8 @@ bz_ballgen:                     ; the balls generated at fetch (wave 9, 141.25.5
 %if BZ_LMAX + 2 > 4 * BZ_BOXB
  %error "bz_lbuf shares bz_boxbuf: the face's longest line does not fit it"
 %endif
-%if BZD_FILE > 8 * BZC_NGLYPH
- %error "bz_dmine shares bz_font: BONANZA.DAT's image does not fit it"
+%if BZD_FILE > 4 * BZ_BOXB
+ %error "bz_dmine shares bz_boxbuf: BONANZA.DAT's image does not fit it"
 %endif
 
 ; --- the part table (SPEC.md 141.11.3.1, 20.12) --------------------------------
@@ -5124,9 +4986,11 @@ VAR bz_homedir,2                ; where BONANZA.O88 was launched from: its
                                 ; folder (141.14.7.6) ...
 VAR bz_lsn,2                    ; line 6: the last play's or replay's steps
 VAR bz_lsf,2                    ; ...its falls (to 9,999)
-bz_dmine    equ bz_font         ; bz_dsave's: ours, while the disk's is merged in -
-                                ; on the desktop, where bz_font is free (bz_fload
-                                ; loads it afresh at every bracket: 141.19.8.1)
+bz_dmine    equ bz_boxbuf       ; bz_dsave's: ours, while the disk's is merged in -
+                                ; on the desktop, where the box buffers are free
+                                ; (the bracket's and a fetch's scratch, the face's
+                                ; line built and drawn at once: 141.19.8.1);
+                                ; bz_font's 512 bytes are too few since BZS6 (141.60.6)
 VAR bz_dat,BZD_FILE             ; BONANZA.DAT's image, always this build's whole
                                 ; file (bz_dnorm): what the face shows and the
                                 ; save writes
