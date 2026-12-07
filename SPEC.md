@@ -273274,6 +273274,12 @@ the next is higher); off the pipe's end onto a mouth's floor - and IN's mouth ca
 rolling onto it. An archway's top runs across the arch from leg to leg and off its open sides (the run's ends)
 onto the passage.
 
+**A route point may stand on a walkable wall** (2026-12-07, found on a user's ARCH "Archway Park", whose branch
+turned on an archway's leg): a `way` on a WALL is refused, but a walkable wall (T4: an archway's leg or a tube's
+body wall, with `top`) is a floor at its top, so the compiler's check and the editor's cheap one
+(`bbedproj.analyse`) both pass it. Without `top` the leg is a plain WALL and the way is still refused. The check is
+`--selfcheck` section `pipeover`, both arms.
+
 **Refused**, naming the line (each a `--selfcheck` string case, section `pipeover`): a `top` on a course without
 `uses archway` (the builder adds it, 141.58.40); `top` twice; an archway's `top` before its `along`; a body cell
 under a walkable top that is not a flat WALL (a sloped wall the tube runs through).

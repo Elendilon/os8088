@@ -1750,6 +1750,7 @@ def analyse(text, fname="<course>"):
         if tiles and not out["error"]:
             try:                            # the props' own refusals (a family not named, a tube's body ...)
                 props = B.build_props(src, tiles, fname)
+                out["walkw"] = {p["at"] for p in props if p.get("walk")}   # SPEC.md 141.12.3.7 T4: walkable walls
                 out["stranded"] = B.float_stranded(src, tiles, props)   # SPEC.md 141.58.38: the compile's own
                 if out["stranded"]:                                     # rule, in the cheap check
                     ln = out["stranded"][0][1]
@@ -1808,7 +1809,7 @@ def analyse(text, fname="<course>"):
     if out["cells"] and not out["error"]:
         for (wx, wy), ln in src.ways:
             d = out["cells"].get((wx, wy))
-            if d is None or d["kind"] == "wall":
+            if d is None or (d["kind"] == "wall" and (wx, wy) not in out.get("walkw", ())):    # (a walkable wall: a floor)
                 out["error"] = "%s:%d: way (%d, %d) is on a %s tile" % (fname, ln, wx, wy, "WALL" if d else "VOID")
                 out["error_line"] = ln
                 break

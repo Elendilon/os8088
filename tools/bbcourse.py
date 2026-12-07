@@ -17674,9 +17674,10 @@ def _compile_course(source, fname, occluders, hack, crsinfo=None):
     if pth is None and (sc is None or sc[2] & 15 != KIND_FLOOR or sc[1] or (swx, swy) in pcell):
         # (the pathway's: pad 0, no physics there)
         raise CourseError("%s:%d: start (%d, %d) is not a flat FLOOR clear of props" % (fname, sln, swx, swy))
-    for (wx, wy), ln in src.ways + [w for b in sorted(src.branches) for w in src.branches[b]]:
-        t = tiles.get((wx, wy))
-        if t is None or t.kind == KIND_WALL:
+    walkw = {p["at"] for p in props if p.get("walk")}      # SPEC.md 141.12.3.7 T4: a WALKABLE WALL (an archway's
+    for (wx, wy), ln in src.ways + [w for b in sorted(src.branches) for w in src.branches[b]]:   # leg or a tube's
+        t = tiles.get((wx, wy))                     # body with `top`) is a floor at its top: a way may stand on it
+        if t is None or (t.kind == KIND_WALL and (wx, wy) not in walkw):
             raise CourseError("%s:%d: way (%d, %d) is on a %s tile" % (
                 fname, ln, wx, wy, "WALL" if t else "VOID"))
     has_goal = any(r.kind == KIND_GOAL for t in tiles.values() for r in tile_recs(t))
@@ -44359,6 +44360,16 @@ def _pipeover_checks(res, hack=None):
                             sorted(set(z for _k, z in on)), pa.gx >> 12, pa.gy >> 12),
                         (cells == [(8, 8), (9, 8), (10, 8)] and {z for _k, z in on} == {40} and (pa.gx >> 12) >= 11)
                         if top else (not on and (pa.gx >> 12) <= 7)))
+        for top in ((" top", "") if not hack else (" top",)):    # a ROUTE POINT on a walkable leg (2026-12-07,
+            try:                                    # ARCH "Archway Park"'s branch: refused as on a WALL until then)
+                compile_course(_AR_TOPC % top + "way 9 5\nway 8 8\nway 6 8\n", "<a way on a leg%s>" % top,
+                               occluders=False)
+                got = None
+            except CourseError as e:
+                got = str(e)
+            res.append(("12 pipeover (141.12.3.7 T4): a way on an archway's leg %s - %s" % (
+                "with `top` (a walkable wall) compiles" if top else "WITHOUT `top` (a plain WALL) is refused",
+                got or "compiled"), got is None if top else bool(got and "(8, 8) is on a WALL" in got)))
         if not hack:                                # (the control, once: `top` left out - 141.12.3.6's pipe)
             text = open(PIPEO_BBC).read().replace("column 1 top", "column 1")
             cw = compile_course(text, "<OVER, `top` left out>", occluders=False)
