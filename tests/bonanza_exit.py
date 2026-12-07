@@ -193,10 +193,14 @@ def title_rows():
     fetched quietly at the open before the bundle and held for the instance
     (kern_small gives it back at the open; none of these rows boots it) - and
     in the BZDEV=1 build (SPEC.md 141.26.6.2) THE TEST PART, BZ_P_TEST, fetched
-    at the open before the kit and held for the instance"""
+    at the open before the kit and held for the instance - and (SPEC.md 141.60)
+    THE LOAD PART, BZ_P_LOAD, fetched at the open before the kit in every build
+    and held for the instance"""
     k = kit_row()
     t = link_row("BZ_P_TEST")
-    return {fbun_row()} | ({k} if k is not None else set()) | ({t} if t is not None else set())
+    ld = link_row("BZ_P_LOAD")
+    return {fbun_row()} | ({k} if k is not None else set()) | ({t} if t is not None else set()) \
+        | ({ld} if ld is not None else set())
 
 
 def kit_row():
@@ -1143,13 +1147,13 @@ REDS["padleak"] = [("bonanza.asm", "    call op_drop\n%if BZ_PATH_NPAD\n.held:\n
 # wave 5b (SPEC.md 141.15.13): the expansion broken, each red at the CLAIM LEG's first differing offset -
 # WDIFF's count one record short (the last record left as differences), ROWTAB's last word never written,
 # and the guest's SAFE rule without its OBS test (a prop's cell made SAFE: TQUIK's tube's)
-REDS["expoff1"] = [("bonanza.asm", "    sub cx, bx\n    shr cx, 1                   ; the words after the first record\n",
+REDS["expoff1"] = [("bzcexp.inc", "    sub cx, bx\n    shr cx, 1                   ; the words after the first record\n",
                     "    sub cx, bx\n    sub cx, bx                  ; RED expoff1: one record short\n"
                     "    shr cx, 1                   ; the words after the first record\n")]
-REDS["rowtab1"] = [("bonanza.asm", "bz_cxrtb:\n    mov bx, [es:BZC_GRID]\n    mov cx, [es:bx + BZG_NROWS]\n",
+REDS["rowtab1"] = [("bzcexp.inc", "bz_cxrtb:\n    mov bx, [es:BZC_GRID]\n    mov cx, [es:bx + BZG_NROWS]\n",
                     "bz_cxrtb:\n    mov bx, [es:BZC_GRID]\n    mov cx, [es:bx + BZG_NROWS]\n"
                     "    dec cx                      ; RED rowtab1: NROWS - 1 words\n")]
-REDS["cellsafe"] = [("bonanza.asm", "    test ah, BZ_FL_OBS          ; a prop's cell: never SAFE\n    jnz .sk\n",
+REDS["cellsafe"] = [("bzcexp.inc", "    test ah, BZ_FL_OBS          ; a prop's cell: never SAFE\n    jnz .sk\n",
                      "    ; RED cellsafe: no OBS test\n")]
 # wave 6 (SPEC.md 141.16.14): the colour select's write left out (TQUIK renders palette 1), and its
 # Hercules branch removed (the labelled write runs there)

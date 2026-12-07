@@ -45,7 +45,7 @@ REDS = {
              ".flat:\n    mov al, [si]\n    cbw\n    shl ax, 1\n    shl ax, 1\n    shl ax, 1\n    shl ax, 1\n    ret")],
     "kill4": [("bzphys.inc", "    cmp ax, -256                ; 4 z0: the fall it always was)\n    jne .kq",
                "    cmp ax, -256                ; 4 z0: the fall it always was)\n    jmp short .kq0\n.kq0:")],
-    "cells79": [("bonanza.asm", "    mov al, 73h                 ; z0 + 2 min(0, sx)",
+    "cells79": [("bzcexp.inc", "    mov al, 73h                 ; z0 + 2 min(0, sx)",
                  "    mov al, 79h                 ; z0 + 2 min(0, sx)")],
 }
 

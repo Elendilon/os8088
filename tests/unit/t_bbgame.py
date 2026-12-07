@@ -195,9 +195,10 @@ with tempfile.TemporaryDirectory() as t:
     big = G.re.sub(r"^(BZ_PROPMAX\s+equ\s+)(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 2), inc, count=1,
                    flags=G.re.M)        # (the build's BZ_PROPMAX + 2, never a literal: 50 until TREASURE VAULT's 58)
     assert big != inc, "bzcourse.inc has no BZ_PROPMAX line"
-    many = G.re.sub(r"^(BZ_PATH_NPAD\s+equ\s+)\d+", lambda m: m.group(1) + "24", inc, count=1, flags=G.re.M)
+    many = G.re.sub(r"^(BZ_PATH_NPAD\s+equ\s+)\d+", lambda m: m.group(1) + str(B.PATH_PAD_MAX + 1), inc, count=1,
+                  flags=G.re.M)         # (BZ_PAD_MAX + 1, never a literal: 23 until SPEC.md 141.60.6's 32)
     arena = G.re.sub(r"(OS88_PART OP_ASSET, OP_LAZY \| OP_COMP)(   ; RESERVED)", r"\1 | OP_ARENA\2", inc, count=1)
-    for what, txt, want in (("a pathway of 24 pads", many, "BZ_PAD_MAX"), ("a larger BZ_PROPMAX", big, "LANES"),
+    for what, txt, want in (("a pathway of %d pads" % (B.PATH_PAD_MAX + 1), many, "BZ_PAD_MAX"), ("a larger BZ_PROPMAX", big, "LANES"),
                             ("a course row of a form no shipped row has", arena, "a form no shipped course")):
         try:
             G.compare(inc, txt, MAP["info"], MAP["forms"])
