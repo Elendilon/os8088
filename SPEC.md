@@ -284620,6 +284620,10 @@ ball stops on (20 - 21, 15)):
    its level (`PLAN_LEVEL`, 142.14.7.4.8's). Then 142.6's arrows on until they take the way. A fall, a
    RETURN, a timeout, a shatter or a finish before that fails the try. At most `PLAN_ALT`.
 
+**Its budget is its own**: `PLAN_STOPBUDGET`, 1,000,000 steps, a third of a pass's `PLAN_BUDGET` - a route
+that still has none pays a third of a pass more, not a whole one (PARK's ARWAY spends 467,346, SUMMIT's GLASS
+243,205).
+
 **The STOP PASS, last of all.** `route_plan` and `branch_plan` search it after every pass before it has
 failed - the first two (Hops; holds, waits, leans) and, on a REAL course, the LAST RESORTS (142.14.7.4.10 -
 .12): the second pass's tries with the STOPS after the leans. It needs no `guide` (`_plan_real`): it runs on
