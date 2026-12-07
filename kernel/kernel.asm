@@ -3555,6 +3555,7 @@ apic_thm_desk:                    ; (cw_thm_desk's door, size pass 13)
                                   ;          display; [gfx_color] is the theme's
                                   ;          after on Dark/Color/Windows. kern_small's
                                   ;          thm_desk IS gfx_fill_gray
+api_gfx_blitd:                    ; (named: SPEC.md 120.11.3's clip walk far-calls it)
     OSAPI_SLOT gfx_blitd          ; 0x0224 - A PACKAGE'S BLOCK AT THE DISPLAY'S
                                   ;          DEPTH (SPEC.md 120.7): ES:SI the
                                   ;          pixels as the mode packs them, BP
@@ -4790,6 +4791,15 @@ section .boot3
 ; =============================================================================
 B3SECT
 kmain_o:
+%ifdef KERN_MEGA
+    and word [ss:mega_seg0], 0  ; low memory is segment 0 (MEGA_SEG0)
+                                ; (`and`, flags dead: a byte under `mov`)
+    mov byte [ss:mega_pm], 0    ; real mode, for .cold's KDATAR_C (mega.inc):
+                                ; nothing promises .lowbss is zero at boot.
+                                ; HERE, in `.boot3`, before any `.cold` runs,
+                                ; and not in kmain's resident head (vsp1):
+                                ; kmain reads neither before this call
+%endif
     OVLCALL  dsk_boot_from_x    ; WHICH VOLUME DID WE COME OFF? (SPEC.md
                                 ; 52.10.3) DL and BX:CX are the boot sector's
                                 ; handoff and nothing above touches them - the
@@ -5349,12 +5359,8 @@ kmain:
     mov ss, ax                  ; stacks sit in their own segment just above
     mov sp, STK0_TOP            ; the image, so a stack offset stays small and
     sti                         ; the kernel's own 64KB window stays for code
-%ifdef KERN_MEGA
-    and word [ss:mega_seg0], 0  ; ...and low memory is segment 0 (MEGA_SEG0)
-                                ; (`and`, flags dead: a byte under `mov`)
-    mov byte [ss:mega_pm], 0    ; real mode, for .cold's KDATAR_C (mega.inc):
-%endif                          ; nothing promises .lowbss is zero at boot
-    cld
+    cld                         ; (kern_mega's two .lowbss words: kmain_o's
+                                ; first lines, `.boot3`'s - vsp1, -12 `.text`)
 
 %ifdef BOOT_MARK
     call mark_prev              ; what the PREVIOUS boot reached, if this machine
@@ -5667,6 +5673,8 @@ SEG_LEND    equ 11              ; kern_mega's lent stack (124.31.2), refused bel
 SEG_HND     equ 12              ; kern_mega's handle descriptor (124.31.3), and too
 SEG_TYPE    equ 13              ; kern_mega's code/data retype of a window (124.31.6), and too
 SEG_LOW     equ 14              ; kern_mega's own region down to conventional memory (50.6.11), and too
+SEG_FLAT32  equ 15              ; kern_mega 386+ 32-bit flat LDT pair (50.6.11, 141.2), refused below
+SEG_CALL32  equ 16              ; kern_mega 386+ 32-bit flat call + IDT/IRQ bridge (50.6.11, 141.2)
 section .cold
 osapi_seg:                      ; (the door's RCX kind's far body: DS = KDATA)
 %ifdef KERN_MEGA
@@ -6453,6 +6461,9 @@ EXT_YLOW    equ 11              ; ui_ylow's arm, behind its caller's gate
                                 ; (12 and 13 are the seam cuts, font.inc and
                                 ; vga12.inc: the last two entries)
 EXT_FRAME   equ 16              ; CGA window fringe or a clipped save-under
+EXT_MENU    equ 17              ; menu_popup's clamp (CF = 1 in) and
+                                ; menu_item_xor's highlight (CF = 0 in) on
+                                ; the display under the menu (SPEC.md 12.4)
 %macro EXTCALL 1
     call far [EXFP + %1*4]
 %endmacro

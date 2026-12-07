@@ -2313,7 +2313,7 @@ KNOBS := $(strip $(foreach k,VIDEO HERCSEG RTC DISKCNT DISKAL BOOTDIAG FLOPPY1 \
                              FONT INSTCHUNK NOPICOMEM PM_BASE PM_SB_PORT ANIMOFF DISINK0 \
                              BOOTPROF STKDIAG BOOTMARK BOOTHALT BOOTSTOP NOPS2 MOUIDSLOW MOUDIAG MOUROUND KBDDIAG DOSRMARK FDDSLOW TRACKRUN NOHDCYL HDCYLPROBE SBDRAGOFF SBRATE SBRATE286 SBIDLE \
                              ETHPROF FTPDSLOW FTPDBG \
-                             KERN_SMALL KERN_EMU KERN_MEGA MEGATRAP PICLOSE MEGADIAG MEGAFDMASK FSNOSTAMP THEMEDARK TITLESNAP FONTSLOW SPLSTARS NOSIZESNAP NOFLUSHR NOUNAL NOVIDEXT MEMGRAN LDDIAG DRVDIAG BAND NOPLANE NOCOLFAST NOBLITCUT NOUIBLOCK NOMOUPRIV NOCHAINPRIV NOHEDGE NOLIVESND VPDIAG HFDIAG HFTRACE NOATBLIT1 NOATFAST NOATWALK NOATSBAR NOATROW NOATBLANK NOATPLAIN NOATCX NOATRESPAN NOATFETCH NOATCELL NOATTAIL NOATONE NOATSU NOCURDISK NOFDDPARK MSELOFF NOKDKBD VGADIRTY B3POISON DLJUNK DPTROM COMPRESS NOKZIP,\
+                             KERN_SMALL KERN_EMU KERN_MEGA MEGATRAP PICLOSE MEGADIAG MEGAFDMASK FSNOSTAMP THEMEDARK TITLESNAP FONTSLOW SPLSTARS NOSIZESNAP NOFLUSHR NOUNAL NOVIDEXT MEMGRAN LDDIAG DRVDIAG BAND NOPLANE NOCOLFAST NOBLITCUT NOUIBLOCK NOMOUPRIV NOCHAINPRIV NOHEDGE NOLIVESND VPDIAG HFDIAG HFTRACE NOATBLIT1 NOATFAST NOATWALK NOATSBAR NOATROW NOATBLANK NOATPLAIN NOATCX NOATRESPAN NOATFETCH NOATCELL NOATTAIL NOATONE NOATSU NOCURDISK NOFDDPARK MSELOFF NOKDKBD VGADIRTY B3POISON DLJUNK DPTROM COMPRESS NOKZIP VXNOBANK,\
                              $(if $($(k)),$(k)=$($(k)))))
 # **A KNOB KERNEL IS NOT THE SHIPPED KERNEL, so KERN_BUDGET does not bind it**
 # (kernel.asm guard 1). It is built to answer a question about a machine and
@@ -2356,7 +2356,7 @@ KNOBS := $(strip $(foreach k,VIDEO HERCSEG RTC DISKCNT DISKAL BOOTDIAG FLOPPY1 \
 # shipped kernel.bin's length and image, so the A/B compares one kernel read
 # two ways - and guards 1 and 5 bind it, as they bind what it stands in for.
 # NOKZIP beside a real diagnostic is still -DKERN_KNOB through that knob.
-ifneq ($(filter-out KERN_SMALL=% KERN_EMU=% KERN_MEGA=% NOKZIP=% NOHEDGE=% NOPICOMEM=% NOLIVESND=% VPDIAG=% HFDIAG=% HFTRACE=% NOATBLIT1=% NOATFAST=% NOATWALK=% NOATSBAR=% NOATROW=% NOATBLANK=% NOATPLAIN=% NOATCX=% NOATRESPAN=% NOATFETCH=% NOATCELL=% NOATTAIL=% NOATONE=% NOATSU=%,$(KNOBS)),)
+ifneq ($(filter-out KERN_SMALL=% KERN_EMU=% KERN_MEGA=% NOKZIP=% NOHEDGE=% NOPICOMEM=% NOLIVESND=% VPDIAG=% HFDIAG=% HFTRACE=% NOATBLIT1=% NOATFAST=% NOATWALK=% NOATSBAR=% NOATROW=% NOATBLANK=% NOATPLAIN=% NOATCX=% NOATRESPAN=% NOATFETCH=% NOATCELL=% NOATTAIL=% NOATONE=% NOATSU=% VXNOBANK=%,$(KNOBS)),)
 VIDDEF += -DKERN_KNOB
 BOOT2_XSEC := 1
 endif
@@ -2918,14 +2918,19 @@ endif
 ifneq ($(PKGZ),)
 KMODARGS += --wrap $(PKGZ)
 ifeq ($(KERN_SMALL),)
+ifeq ($(PKGZ),lz4)
+KMODARGS += --split 0
+else
 KMODARGS += --plain 0
 endif
 endif
-# ...EXCEPT CTRL.DRV on kern_big, which ships PLAIN (SPEC.md 2.8.7): a desktop
-# gesture reads only its first MODS_SIZE bytes - the settings core - and a
-# packed stream's prefix decodes to nothing. It packs to 90% anyway, so what
-# that costs is two sectors of disk, and the decode it no longer pays (~85 ms
-# on the 8088) is about what those two sectors take to read.
+endif
+# ...EXCEPT CTRL.DRV on kern_big, which ships in TWO PARTS (SPEC.md 2.8.7): a
+# desktop gesture reads only its first MODS_SIZE bytes - the settings core -
+# and a packed stream's prefix decodes to nothing, so the core is PLAIN and
+# the panel behind it one raw LZ4 stream that the core expands itself
+# (modc_unz). Under PKGZ=lzb it ships plain, as it did before: the core names
+# LZ4.
 # ...and the compressor (SPEC.md 20.15) has no file of its own: it rides in
 # DISKOPS.DRV as that image's second entry (20.15.3), on both builds.
 # ...but $(KMODS) is NOT guarded, and that is the trap this comment exists for.
@@ -4401,8 +4406,12 @@ COREAPPS360 := $(CORE_TOOLS360) $(CORE_GAMES360)
 # 2026-11-30: with ZIP.DRV (SPEC.md 138) on the disk too, the two drivers took
 # it to 706 of 706 clusters and a 360KB machine could not write SYSTEM.CFG.
 # The game port's 17 clusters came off; 720KB and larger system disks keep it.
+# VESA.DRV is the SEVENTH, the owner's decision of 2026-12-05: "The VESA driver
+# can be left off 360k entirely; a machine booting off a 360k disk has no
+# business with a VESA gfx card." (SPEC.md 24.3.1.6). It also frees the
+# last cluster setup-360.img had. 720KB and larger system disks keep it.
 SYS360OMITDRV = $(BUILD)/cdrom.drv $(HMAIMG) $(BUILD)/xmem.drv \
-                $(KMODDIR)/cpwide.drv $(BUILD)/joystick.drv
+                $(KMODDIR)/cpwide.drv $(BUILD)/joystick.drv $(BUILD)/vesa.drv
 DRIVERS360 = $(if $(filter $(BUILD)/cdrom.drv,$(DRIVERS)),,$(error \
     DRIVERS360 filters $(BUILD)/cdrom.drv out of DRIVERS and it is not \
     there - SPEC.md 119.6.7's omission now matches nothing))$(filter-out \
@@ -4788,9 +4797,10 @@ $(shell mkdir -p $(BUILD); \
 # also why it is a prerequisite below.
 $(BUILD)/saver.bin: drivers/saver/saver.asm drivers/saver/svcube.inc \
                     drivers/saver/svstars.inc drivers/saver/svshape.inc \
-                    drivers/saver/svfish.inc drivers/saver/svcfg.inc \
+                    drivers/saver/svfish.inc drivers/saver/svcoffee.inc \
+                    drivers/saver/svcfg.inc \
                     apps/wire/wiresin.inc drivers/os88drv.inc apps/os88api.inc \
-                    apps/os88ui.inc apps/os88line.inc apps/os88gfx.inc \
+                    apps/os88ui.inc apps/os88gfx.inc \
                     | $(BUILD)
 	$(NASM) -f bin -w+error $(SAVDEF) -I drivers/ -I apps/ -I drivers/saver/ \
 		-I apps/wire/ -o $@ drivers/saver/saver.asm
@@ -4798,6 +4808,19 @@ $(BUILD)/saver.bin: drivers/saver/saver.asm drivers/saver/svcube.inc \
 
 $(BUILD)/saver.drv: $(BUILD)/saver.bin tools/os88drv.py $(PKGZSTAMP)
 	$(OS88DRV) $(BUILD)/saver.bin -o $@
+
+# Flying Coffee's optional 16-colour VGA sprite sheet (SPEC.md 79.5.12).
+# Transparent 'CZ' LZ4 container expanded on read by OSAPI_FILE_READ; rides
+# every 720KB, 1.2MB, 1.44MB, mega, emu and live system disk, and util360.img
+# at 360KB (like UTILWALL360, keeping os8088-360.img and setup-360.img paired;
+# SAVER.DRV falls back cleanly to its built-in 1bpp sprites when absent).
+COFFEEVGA     := $(BUILD)/coffee.vga
+COFFEEVGAARG  := SYSTEM:$(COFFEEVGA)
+
+$(COFFEEVGA): drivers/saver/mkcoffeevga.py tools/os88cz.py tools/os88lz.py $(PKGZSTAMP) | $(BUILD)
+	python3 drivers/saver/mkcoffeevga.py -o $@.raw
+	python3 tools/os88cz.py pack $@.raw -o $@ $(if $(filter lzb,$(PKGZ)),--lzb,$(if $(filter store,$(PKGZ)),--store,--lz4))
+	@rm -f $@.raw
 
 # THMPAL.DRV - the Customize... window for Color's eight presets (SPEC.md
 # 76.14). An overlay for SAVER.DRV's own two reasons: it is mostly DATA (ten
@@ -5540,10 +5563,10 @@ $(SETUPISO): $(SETUPUSB) $(SYSDOCRAW) tools/os88iso.py
 $(MEGASETUPISO): $(MEGASETUPUSB) $(SYSDOCRAW) tools/os88iso.py
 	python3 tools/os88iso.py -o $@ --boot-image $(MEGASETUPUSB) --file README.TXT=$(SYSDOCRAW)
 
-$(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # The 720KB 3.5" DD disk (SPEC.md 19). It is the geometry the machines
@@ -5555,10 +5578,10 @@ $(IMG) $(SETUPIMG): $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIM
 #
 # Same boot sector as the 360KB disk (see boot360.bin above): 9 spt, 2 heads,
 # 80 cylinders instead of 40, and the boot sector never counts cylinders.
-$(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS720) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS720) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 720 \
 		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(filter-out $(addprefix SYSTEM:,$(SYS720OMIT)),$(SYSOPTIONALARGS)) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS720) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(filter-out $(addprefix SYSTEM:,$(SYS720OMIT)),$(SYSOPTIONALARGS)) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS720) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # The 1.2MB 5.25" HD disk (SPEC.md 19). The geometry of the machine the 720KB
@@ -5582,10 +5605,10 @@ $(IMG720) $(SETUPIMG720): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS)
 # Its OWN boot sector, unlike the pair above it: 15 spt is a different track
 # shape, and boot/boot.asm's whole knowledge of a disk is SPT and HEADS. See
 # build/boot120.bin's rule for why that is three sectors and not four.
-$(IMG120) $(SETUPIMG120): $(BUILD)/boot120.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) tools/os88disk.py
+$(IMG120) $(SETUPIMG120): $(BUILD)/boot120.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(COFFEEVGA) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1200 \
 		--boot $(BUILD)/boot120.bin --kernel $(KERNFILE) \
-		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINSTFOR) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # ETHERTEST - the system disk with a SYSTEM.CFG that already asks for the
@@ -5702,14 +5725,16 @@ $(BUILD)/vesa.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg
 
+VFACEPKGS := isotron midirack wirechat realdmg
 .PHONY: vesatest
-vesatest: $(BUILD)/vesa.img $(BUILD)/vesa8.img $(BUILD)/vesablitd.img $(BUILD)/vxpics.img $(BUILD)/vesablit4.img $(BUILD)/vesafsx.img $(BUILD)/vesapref.img
+vesatest: $(BUILD)/vesa.img $(BUILD)/vesa8.img $(BUILD)/vesamenu2.img $(BUILD)/vesamenu2-8.img $(BUILD)/vesablitd.img $(BUILD)/vxpics.img $(BUILD)/vesablit4.img $(BUILD)/vesafsx.img $(BUILD)/vesapref.img $(BUILD)/vesagrow.img $(BUILD)/vesapx.img $(BUILD)/vesapx8.img $(BUILD)/vesadib.img $(BUILD)/vesadib8.img $(BUILD)/vesafsx8.img $(BUILD)/vxfsx8.img $(BUILD)/vesablitp.img $(BUILD)/vesaclip.img $(BUILD)/vesavid.img $(BUILD)/vesavid8.img $(BUILD)/vgavid.img $(foreach p,$(VFACEPKGS),$(BUILD)/vesafaces-$(p).img) $(BUILD)/walldepth.img $(BUILD)/walldepth0.img $(BUILD)/walldepthv.img $(BUILD)/walldepthv0.img $(BUILD)/walldepth8.img $(BUILD)/vesatrk.img $(BUILD)/vesablitp8.img $(BUILD)/vgablitp.img $(BUILD)/bpwalk.img $(BUILD)/bpwalk8.img $(BUILD)/bpwalkv.img
 	@echo "vesatest: build/vesa.img - VESA.DRV already wanted (SPEC.md 120.9);"
 	@echo "          build/vesa8.img the same with a 'VM' class byte asking 800x600x8;"
 	@echo "          build/vesablitd.img the same plus \\AUTOSTRT opening B:CITY.PCX,"
 	@echo "          and build/vxpics.img that B: - PiXEL and the picture (120.7)."
 	@echo "          build/vesablit4.img the same plus \\AUTOSTRT opening WireBall (120.3)."
-	@echo "          build/vesafsx.img opens Gorillas and build/vesapref.img Solitaire (120.5)."
+	@echo "          build/vesafsx.img opens Gorillas and build/vesapref.img Solitaire (120.5);"
+	@echo "          build/vesafsx8.img opens VESAFSX8 off build/vxfsx8.img (FSXM_VBE8, 120.16)."
 	@echo "          Run them with: python3 tests/vesa.py; vesa8.py; vesacp.py; vesablitd.py; vesablit4.py; vesafsx.py; vesapref.py"
 
 # ...and the depth blit's pair (SPEC.md 120.7, 106.27): the vesa.img system
@@ -5728,6 +5753,100 @@ $(BUILD)/vesablitd.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SY
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/CITY.LNK
+
+# ...and the menu save-under's pair (SPEC.md 5.8, 120.3.1 selector 4;
+# tests/vesamenu2.py): the vesa.img and vesa8.img system disks with TWO
+# windows opened at boot - \AUTOSTRT\NOTE.LNK, Notepad off A:, and
+# \AUTOSTRT\CALC.LNK, Calc off B: (build/apps.img) - because the defect it
+# was written against needs a window-cache SUB-RECT restore to have run first,
+# and one window never does one
+$(BUILD)/vxm2/NOTE.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxm2
+	python3 tools/os88lnk.py $@ 'APPS\NOTEPAD.O88'
+
+$(BUILD)/vxm2/CALC.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxm2
+	python3 tools/os88lnk.py $@ 'APPS\CALC.O88' --vol B
+
+$(BUILD)/vesamenu2.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxm2/NOTE.LNK $(BUILD)/vxm2/CALC.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxm2/NOTE.LNK AUTOSTRT:$(BUILD)/vxm2/CALC.LNK
+
+$(BUILD)/vesamenu2-8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxm2/NOTE.LNK $(BUILD)/vxm2/CALC.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxm2/NOTE.LNK AUTOSTRT:$(BUILD)/vxm2/CALC.LNK
+
+# ...the wallpaper at depth's (SPEC.md 120.25, tests/walldepth.py): the vesa.img
+# system disk with SYSTEM.CFG's 'WP' = 1 and SYSTEM\APPDATA\DESKWALL.WAL a
+# Bricks with its own sixteen RGB565 colours (flags bit 0); walldepth0.img the
+# same Bricks with no palette, and walldepthv.img the palette file on a disk
+# that boots the plain VGA (no 'DW' record), and walldepthv0.img the plain Bricks
+# there. Host-built, deterministic
+WALLDEPTH_PAL = 1a1423,3b2f5e,2f6b4f,3f8f9a,a63d40,8a4f9e,b8763a,cdb89a,6b5d57,6f8fe0,8fd16b,9fe3e0,e8766d,e39ad0,f2d479,fff4e0
+$(BUILD)/walldepth/DESKWALL.WAL: tools/os88wall.py kernel/wallart/bricks-c.png kernel/wallart/bricks-m.png | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth/t
+	python3 tools/os88wall.py -o $(BUILD)/walldepth/t --palette $(WALLDEPTH_PAL) bricks
+	cp $(BUILD)/walldepth/t/BRICKS.WAL $@
+
+$(BUILD)/walldepth0/DESKWALL.WAL: tools/os88wall.py kernel/wallart/bricks-c.png kernel/wallart/bricks-m.png | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth0/t
+	python3 tools/os88wall.py -o $(BUILD)/walldepth0/t bricks
+	cp $(BUILD)/walldepth0/t/BRICKS.WAL $@
+
+$(BUILD)/walldepth/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 9).to_bytes(2,'little') + b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepthv/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepthv
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepth.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+$(BUILD)/walldepth0.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth/system.cfg $(BUILD)/walldepth0/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth0/DESKWALL.WAL
+
+$(BUILD)/walldepthv.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepthv/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepthv/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+# ...the palette file on the 800x600x8 desktop (vesa8.img's 'VM' class byte):
+# the sixteen stay the EGA sixteen there (SPEC.md 120.25)
+$(BUILD)/walldepth8/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/walldepth8
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 9).to_bytes(2,'little') + b'VM' + bytes([3,4,0,0,0,0x8A]) + \
+	  b'WP' + bytes([1,1,1]) + b'\0\0')" > $@
+
+$(BUILD)/walldepth8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepth8/system.cfg $(BUILD)/walldepth/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepth8/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth/DESKWALL.WAL
+
+# ...and the plain Bricks on that VGA disk (the VGA before/after pixel compare)
+$(BUILD)/walldepthv0.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/walldepthv/system.cfg $(BUILD)/walldepth0/DESKWALL.WAL $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/walldepthv/system.cfg SYSTEM/APPDATA:$(BUILD)/walldepth0/DESKWALL.WAL
 
 # ...and the 4-bit blit's (SPEC.md 120.3, tests/vesablit4.py): the same disk
 # with \AUTOSTRT\WBALL.LNK, a link to WIREBALL.O88 on the apps disk, whose
@@ -5751,6 +5870,18 @@ $(BUILD)/vxbd/GORIL.LNK: tools/os88lnk.py | $(BUILD)
 	@mkdir -p $(BUILD)/vxbd
 	python3 tools/os88lnk.py $@ 'GAMES\GORILLAS.O88' --vol B
 
+$(BUILD)/vxbd/TRK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'APPS\TRACKER.O88' --vol B
+
+# ...and Tracker's (tests/vesatrk.py, SPEC.md 45.6): its full screen on the
+# packed desktop's 1024x768 surface, which it lays out centred
+$(BUILD)/vesatrk.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/TRK.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/TRK.LNK
+
 $(BUILD)/vxbd/SOLIT.LNK: tools/os88lnk.py | $(BUILD)
 	@mkdir -p $(BUILD)/vxbd
 	python3 tools/os88lnk.py $@ 'GAMES\SOLITAIR.O88' --vol B
@@ -5761,11 +5892,264 @@ $(BUILD)/vesafsx.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSR
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/GORIL.LNK
 
+# ...and FSXM_VBE8's (SPEC.md 120.16, tests/vesafsx8.py): VESAFSX8, a gate
+# package that enters the 640x480x256 packed bracket, loads a grey ramp into
+# the DAC and draws bars across all five 64KB windows. The same two-disk
+# shape as VESABENCH: vesafsx8.img is vesa.img plus an \\AUTOSTRT link to
+# VESAFSX8.O88 on B:, and vxfsx8.img is that B:
+$(BUILD)/vesafsx8.bin: tests/vesafsx8/vesafsx8.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/vesafsx8/vesafsx8.asm
+	@echo "vesafsx8: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/vesafsx8.o88: $(BUILD)/vesafsx8.bin tools/os88pkg.py
+	python3 tools/os88pkg.py $(BUILD)/vesafsx8.bin -o $@
+
+$(BUILD)/vxbd/VESAFSX8.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESAFSX8.O88' --vol B
+
+$(BUILD)/vesafsx8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESAFSX8.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAFSX8.LNK
+
+$(BUILD)/vxfsx8.img: $(BUILD)/vesafsx8.o88 tools/os88disk.py | $(BUILD)
+	python3 tools/os88disk.py -o $@ --size 1440 $(BUILD)/vesafsx8.o88
+# ...and the plane blit's (SPEC.md 120.11.2, tests/vesablitp.py): Desk Clock,
+# whose colour face is four planes put down with OSAPI_GFX_BLITP and which
+# probed it, was refused on a packed display and drew its MONO face there
+$(BUILD)/vxbd/DKCLOK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'STIKAPPS\DESKCLOK.O88'
+
+$(BUILD)/vesablitp.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+# ...and its 8bpp and plain-VGA twins: tests/vesablitp.py holds the packed
+# faces to mode 12h's picture of the same clock
+$(BUILD)/vesablitp8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+$(BUILD)/vgablitp.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/DKCLOK.LNK $(SYSWALL) $(STIKAPPS) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) $(STIKARGS) \
+		AUTOSTRT:$(BUILD)/vxbd/DKCLOK.LNK
+
+# ...and the four packages of plan item R7 whose colour faces rode on that
+# one kernel fix (SPEC.md 120.27.1, tests/vesafaces.py): isoTron's window,
+# MIDIRack's transport art, WireChat's LEDs and RealDMG's frame, each on a
+# vesa.img system disk of its own with the package at the root and an
+# AUTOSTRT link to it (RealDMG with its demo cartridge beside it)
+VFACEX_realdmg := apps/realdmg/GBDEMO.GB
+$(BUILD)/vxbd/vface-%/VF.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(dir $@)
+	python3 tools/os88lnk.py $@ '$(shell echo $* | tr a-z A-Z).O88'
+
+$(BUILD)/vesafaces-%.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/vface-%/VF.LNK $(BUILD)/%.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(BUILD)/$*.o88 $(VFACEX_$*) AUTOSTRT:$(BUILD)/vxbd/vface-$*/VF.LNK
+
+# ...and the depth blit's clip gate (SPEC.md 120.11.3, tests/vesaclip.py):
+# tests/vesaclip/vesaclip.asm, a one-window package whose TIMER blits a block
+# with OSAPI_GFX_BLITD every 165 ms, on the vesa.img system disk at its root
+# and opened at boot by \\AUTOSTRT\\VCLIP.LNK
+$(BUILD)/vesaclip.bin: tests/vesaclip/vesaclip.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/vesaclip/vesaclip.asm
+	@echo "vesaclip: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/vesaclip.o88: $(BUILD)/vesaclip.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/vesaclip.bin -o $@
+
+$(BUILD)/vxbd/VCLIP.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESACLIP.O88'
+
+$(BUILD)/vesaclip.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VCLIP.LNK $(BUILD)/vesaclip.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(BUILD)/vesaclip.o88 AUTOSTRT:$(BUILD)/vxbd/VCLIP.LNK
+
+# ...and the planar blit's region walk (SPEC.md 5.4.3.6, tests/blitpwalk.py):
+# tests/bpwalk/bpwalk.asm, a one-window package whose TIMER puts a four-plane
+# block of all sixteen colours down with OSAPI_GFX_BLITP, DI bit 14, its clip
+# armed - on the VESA desktop at 16bpp and 8bpp and on a plain VGA (no
+# SYSTEM.CFG, so no VESA.DRV wanted), opened at boot by \\AUTOSTRT\\BPWLK.LNK
+$(BUILD)/bpwalk.bin: tests/bpwalk/bpwalk.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/bpwalk/bpwalk.asm
+	@echo "bpwalk: $(call FILESIZE,$@) bytes"
+
+$(BUILD)/bpwalk.o88: $(BUILD)/bpwalk.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/bpwalk.bin -o $@
+
+$(BUILD)/vxbd/BPWLK.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'BPWALK.O88'
+
+BPWALKDEPS := $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/BPWLK.LNK $(BUILD)/bpwalk.o88 $(SYSWALL) tools/os88disk.py
+BPWALKARGS = --boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/bpwalk.o88 AUTOSTRT:$(BUILD)/vxbd/BPWLK.LNK
+
+$(BUILD)/bpwalk.img: $(BPWALKDEPS) $(BUILD)/vxcfg/system.cfg
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS) $(BUILD)/vxcfg/system.cfg
+
+$(BUILD)/bpwalk8.img: $(BPWALKDEPS) $(BUILD)/vx8cfg/system.cfg
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS) $(BUILD)/vx8cfg/system.cfg
+
+$(BUILD)/bpwalkv.img: $(BPWALKDEPS)
+	python3 tools/os88disk.py -o $@ --size 1440 $(BPWALKARGS)
+
 $(BUILD)/vesapref.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/SOLIT.LNK $(SYSWALL) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
 		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
 		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/SOLIT.LNK
+
+$(BUILD)/vxbd/NOTE.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'APPS\NOTEPAD.O88' --vol B
+
+# (tests/vesagrow.py): Note Pad, which opts in to OS88_PREFER_GROW (SPEC.md
+# 120.18), so it opens larger than its 440x260 VGA row on this desktop
+$(BUILD)/vesagrow.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/NOTE.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/NOTE.LNK
+# ...WIN16 reading the packed display (SPEC.md 120.19, tests/win16vesa.py): the
+# same disk with \AUTOSTRT\VESAPX.LNK, a link to the fixture VESAPX.EXE on B:
+# (`make win16fixtures`); the row builds that B: itself (WIN16, DOS.O88 and
+# the fixture) because the fixture only exists where the compiler was fetched;
+# vesapx8.img is the same with the 800x600x8 class (the byte-a-pixel arm)
+$(BUILD)/vxbd/VESAPX.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESAPX.EXE' --vol B
+
+$(BUILD)/vesapx.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESAPX.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAPX.LNK
+
+# The Browser's pictures at depth (SPEC.md 120.24, tests/browserdepth.py): the VESA system disk with
+# ETHER.DRV asked for as well (SYSTEM.CFG drivers 4 and 9) and \AUTOSTRT\BROWSER.LNK, a link to
+# BROWSER.O88 on B: (build/brtest360.img); the row serves the page and the pictures itself
+$(BUILD)/vxbd/BROWSER.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'BROWSER.O88' --vol B
+
+# ...and the same at 800x600x8 (the 'VM' class of vesa8.img): the arm leaves the DAC's sixteen colours alone there
+$(BUILD)/vxbr8/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vxbr8
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  ((1 << 9) | (1 << 4)).to_bytes(2,'little') + b'VM' + bytes([3,4,0,0,0,0x8A]) + b'\0\0')" > $@
+
+$(BUILD)/vesabr8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbr8/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxbr8/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vxbr/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vxbr
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  ((1 << 9) | (1 << 4)).to_bytes(2,'little') + b'\0\0')" > $@
+
+# ...and on a plain VGA (SYSTEM.CFG asks for ETHER.DRV alone): tests/brcover.py's VGA leg
+$(BUILD)/vgbr/system.cfg: kernel/driver.inc | $(BUILD)
+	@mkdir -p $(BUILD)/vgbr
+	python3 -c "import sys; sys.stdout.buffer.write(b'O88CFG\0\0' + \
+	  (3).to_bytes(2,'little') + b'DW' + bytes([1,2]) + \
+	  (1 << 4).to_bytes(2,'little') + b'\0\0')" > $@
+
+$(BUILD)/vgabr.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vgbr/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vgbr/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vesabr.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbr/system.cfg $(BUILD)/vxbd/BROWSER.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxbr/system.cfg AUTOSTRT:$(BUILD)/vxbd/BROWSER.LNK
+
+$(BUILD)/vesapx8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VESAPX.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESAPX.LNK
+# ...and WIN16's 256-colour DIBs at depth (SPEC.md 120.26, tests/win16dib.py):
+# the same two disks with a link to the fixture VESADIB.EXE
+$(BUILD)/vxbd/VESADIB.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'VESADIB.EXE' --vol B
+
+$(BUILD)/vesadib.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VESADIB.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESADIB.LNK
+
+$(BUILD)/vesadib8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VESADIB.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VESADIB.LNK
+# ...and the Video player's on an MCGA (SPEC.md 39.35.6, tests/videomcga.py):
+# the shipped system disk plus \AUTOSTRT\VMCGA.LNK, a link to the document V.V88
+# on B: (the row makes the clip and the B: disk), built into a VIDEO=mcga tree
+# so the player is open on a clip with no UI driven
+$(BUILD)/vxbd/VMCGA.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'V.V88' --vol B
+
+$(BUILD)/mcgavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSWIMP) $(SYSOPTIONAL) $(STIKAPPS) $(SYSTOOLS) $(STIKNOTESTXT) $(SYSROOT) $(SYSINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(LOGOVID) $(BUILD)/video.o88 $(SYSWALL) $(BUILD)/vxbd/VMCGA.LNK tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(SYSOPTIONALARGS) $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSROOTARG) $(SYSINST) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) AUTOSTRT:$(BUILD)/vxbd/VMCGA.LNK \
+		$(SYSVIDARGS) $(SETUPARG) $(APPDATAFOLDER) $(STIKNOTESOPT)
+
+# ...and the Video player at depth (SPEC.md 120.23, tests/videodepth.py): the
+# same disk with \AUTOSTRT\VVID.LNK, a link to the document V.V88 on B: (the
+# row makes the clip and a B: holding it and VIDEO.O88), so the player is open
+# on a 256-colour clip on a 1024x768x16 desktop with no UI driven
+$(BUILD)/vxbd/VVID.LNK: tools/os88lnk.py | $(BUILD)
+	@mkdir -p $(BUILD)/vxbd
+	python3 tools/os88lnk.py $@ 'V.V88' --vol B
+
+$(BUILD)/vesavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
+
+$(BUILD)/vesavid8.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vx8cfg/system.cfg $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vx8cfg/system.cfg AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
+
+# ...and the same on a plain VGA (no VESA.DRV wanted): the player's Preview is
+# what it always was there, the one-bit dither - the A/B leg of the row
+$(BUILD)/vgavid.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxbd/VVID.LNK $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		AUTOSTRT:$(BUILD)/vxbd/VVID.LNK
 
 $(BUILD)/vxpics.img: $(BUILD)/pixel.o88 apps/pixel/samples/CITY.PCX tools/os88disk.py | $(BUILD)
 	python3 tools/os88disk.py -o $@ --size 1440 apps/pixel/samples/CITY.PCX $(BUILD)/pixel.o88
@@ -7966,8 +8350,19 @@ VBLKPARTS = --part $(BUILD)/vblk.bin
 # shipped VIDEO.O88 includes os88spkfx.inc as it always did. Assembled
 # -DPKG_MEGA into $(MEGAAPPDIR), the arm's own
 
-$(BUILD)/video.o88: $(BUILD)/video.bin $(BUILD)/vblk.bin tools/os88pkg.py $(PKGZSTAMP)
-	$(OS88PKG) $(BUILD)/video.bin -o $@ $(VBLKPARTS)
+# THE SHIPPED PLAYER'S COLD PART (SPEC.md 120.23.1): part 1, the MCGA's copy of
+# the band into mode 13h and the Preview poster at 16bpp, LINKED to the player
+# it ships in exactly as the kern_mega arm's is (below) - the same source,
+# apps/video/vcold.asm, assembled without -DPKG_MEGA. Fetched the first time
+# a machine needs it, from the package's own file
+$(BUILD)/vclink.inc: $(BUILD)/video.bin apps/video/vcold.asm tools/os88plink.py
+	python3 tools/os88plink.py $(BUILD)/video.bin $(BUILD)/video.map apps/video/vcold.asm $(VPDEF) -o $@
+$(BUILD)/vcold.bin: apps/video/vcold.asm apps/video/vcold.inc apps/video/vprof.inc $(BUILD)/vclink.inc apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I $(BUILD)/ $(VPDEF) -o $@ apps/video/vcold.asm
+# (VPDIAG=1 builds VIDEOD as VIDEO.O88 itself, which has none: VP_NOCOLD)
+VCOLDPART = $(if $(VPDIAG),,$(BUILD)/vcold.bin)
+$(BUILD)/video.o88: $(BUILD)/video.bin $(BUILD)/vblk.bin $(VCOLDPART) tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/video.bin -o $@ $(VBLKPARTS) $(if $(VPDIAG),,--part $(BUILD)/vcold.bin)
 
 # WIREFRAME (SPEC.md 78): a rotating solid drawn with nothing but
 # OSAPI_GFX_LINE, and a frame-rate readout, so 5.6.4.1's walk can be SEEN
@@ -8043,7 +8438,10 @@ $(SBSTAMP): | $(BUILD)
 	@rm -f $(BUILD)/.sbpkg*
 	@touch $@
 
-$(PKGZSTAMP): | $(BUILD)
+# The encoder is a prerequisite of the stamp, so a change to it repacks every
+# file the stamp reaches: package rules name os88pkg.py but not the encoder it
+# imports, and a tree could ship streams from two encoders (vsp1/p-sdk).
+$(PKGZSTAMP): tools/os88lz.py | $(BUILD)
 	@rm -f $(BUILD)/.pkgz $(BUILD)/.pkgz-lz4 $(BUILD)/.pkgz-lzb
 	@touch $@
 
@@ -8282,6 +8680,7 @@ $(BUILD)/browser.bin: apps/browser/browser.asm apps/browser/brnet.inc \
 # the two cannot drift (SPEC.md 20.11) - the same reason tests/socktest has it.
 $(BUILD)/telnet.bin: apps/telnet/telnet.asm apps/telnet/tetxt.inc \
                      apps/telnet/teansi.inc apps/telnet/tezm.inc \
+                     apps/telnet/teser.inc \
                      apps/os88m83.inc apps/os88dec.inc \
                      apps/os88con.inc apps/os88cp437.inc \
                      apps/os88api.inc \
@@ -9107,6 +9506,43 @@ $(BUILD)/GETPSP.COM: tests/dostrap/getpsp.asm | $(BUILD)
 $(BUILD)/dospsp360.img: $(BUILD)/GETPSP.COM tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/GETPSP.COM
 
+# ...and the DIRECTION flag's (SPEC.md 96.7.2.3): INT 21h called with DF SET,
+# as Lotus 1-2-3's loader calls it, must still find and open a file, and hand
+# DF back set. The probe looks for itself by a lower-case name, so the disk
+# holds nothing but itself.
+$(BUILD)/DFFLAG.COM: tests/dostrap/dfflag.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/dfflag.asm
+
+$(BUILD)/dosdf360.img: $(BUILD)/DFFLAG.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/DFFLAG.COM
+
+# ...and MAXALLOC's (SPEC.md 96.8.4): an .EXE whose header asks for 40h
+# paragraphs past its image gets that block, and AH=48h the rest.
+$(BUILD)/MAXAL.EXE: tests/dostrap/maxal.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/maxal.asm
+
+$(BUILD)/dosmaxal360.img: $(BUILD)/MAXAL.EXE tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/MAXAL.EXE
+
+# ...and AH=45h/46h's (SPEC.md 96.11.13): a duplicated handle shares the
+# file's pointer, and closing the copy commits it while the original stays
+# open. The probe makes, writes, reads back and deletes its own file, so the
+# disk holds nothing but itself and must be writable.
+$(BUILD)/DUPFH.COM: tests/dostrap/dupfh.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/dupfh.asm
+
+$(BUILD)/dosdup360.img: $(BUILD)/DUPFH.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/DUPFH.COM
+
+# ...and the line editor's (SPEC.md 96.7.4): AH=0Ah reads `abz BS c Enter` as
+# `abc`, and an arrow key read with AH=08h is a 0 and then its scan. The row
+# types the keys, so the disk holds nothing but the probe.
+$(BUILD)/LINEIN.COM: tests/dostrap/linein.asm | $(BUILD)
+	$(NASM) -f bin -w+error -o $@ tests/dostrap/linein.asm
+
+$(BUILD)/doslinein360.img: $(BUILD)/LINEIN.COM tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/LINEIN.COM
+
 # ...and the FCB file calls' (SPEC.md 96.56): WordPerfect 4.1's AH=33h, 37h and
 # 0Fh 10h 11h 13h 16h 27h 28h. The probe makes, writes, reads back, finds and
 # deletes its own files, so the disk holds nothing but itself - and must be
@@ -9340,6 +9776,9 @@ doscom: $(BUILD)/dostype360.img $(BUILD)/doscom360.img $(BUILD)/dosexe360.img $(
         $(BUILD)/dosdfsel360.img \
         $(BUILD)/dosfcb360.img $(BUILD)/dosren360.img $(BUILD)/dossh360.img \
         $(BUILD)/dospsp360.img $(BUILD)/dosfcbio360.img \
+        $(BUILD)/dosdf360.img $(BUILD)/dosdup360.img \
+        $(BUILD)/doslinein360.img \
+        $(BUILD)/dosmaxal360.img \
         $(BUILD)/dosshrink360.img $(BUILD)/doslong360.img \
         $(BUILD)/dosrange360.img $(BUILD)/irqgrab360.img
 
@@ -9461,7 +9900,7 @@ $(BUILD)/browser.imgpart.bin: $(BUILD)/browser.bin $(BUILD)/brimage_part_symbols
                            drivers/net/netpkg.inc \
                            tools/brdlsyms.py apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/browser/ -I apps/pixel/ \
-	        -I drivers/net/ -I $(BUILD)/ \
+	        -I drivers/net/ -I $(BUILD)/ $(PKGSBDEF) \
 	        --before "[map all $(@:.bin=.map)]" \
 	        -o $@ apps/browser/brimage_part.asm
 	@echo "browser image part: $(call FILESIZE,$@) bytes"
@@ -10690,6 +11129,12 @@ $(BUILD)/msstk.bin: tests/msstk/msstk.asm apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -o $@ tests/msstk/msstk.asm
 $(BUILD)/msstk.o88: $(BUILD)/msstk.bin tools/os88pkg.py $(PKGZSTAMP)
 	$(OS88PKG) $(BUILD)/msstk.bin -o $@
+# SPEC.md 8.2's fixture, for tests/wdss.py: a task that never yields and spins
+# mostly on a stack that is not LOW_SEG, for cooperative mode's watchdog
+$(BUILD)/wdstk.bin: tests/wdstk/wdstk.asm apps/os88api.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -o $@ tests/wdstk/wdstk.asm
+$(BUILD)/wdstk.o88: $(BUILD)/wdstk.bin tools/os88pkg.py $(PKGZSTAMP)
+	$(OS88PKG) $(BUILD)/wdstk.bin -o $@
 # SPEC.md 5.4.1.5's fixture, for tests/b4walk.py: one window, one OSAPI_GFX_BLIT4
 # of a dithered block in its W_PAINT. The row writes its own scratch disk.
 $(BUILD)/b4walk.bin: tests/b4walk/b4walk.asm apps/os88api.inc | $(BUILD)
@@ -11867,6 +12312,58 @@ $(BUILD)/breadxt-check360.img: $(BUILD)/breadxt.o88 $(BREADXTFILES) $(BUILD)/bbn
 	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/breadxt.o88 $(BREADXTFILES) $(BUILD)/bbnum.o88 $(BREADXTBRIDGES)
 	@python3 tools/os88disk.py --verify $@
 .PHONY: breadxtcheckdisk
+
+# --- PrintWorks XT, desktop publishing for os8088 (docs/PRINTWORKS-SPEC.md) ---
+$(eval $(call CC_PACKAGE,printwrk,printwrk,PRINTWRK.OVL,$(BUILD)/PWCORE.BIN,part,$(BUILD)/PWFONT.BIN $(BUILD)/PWVEC.BIN $(BUILD)/PWTHUMB.BIN $(BUILD)/PWCHOOS.BIN $(BUILD)/PWFONTHD.BIN))
+PRINTWRKSRC := $(wildcard apps/printwrk/*.c apps/printwrk/*.h)
+PWARTPARTS  := $(BUILD)/PWCORE.BIN $(BUILD)/PWFONT.BIN $(BUILD)/PWFONTHD.BIN $(BUILD)/PWVEC.BIN $(BUILD)/PWTHUMB.BIN $(BUILD)/PWCHOOS.BIN
+$(PWARTPARTS) apps/printwrk/pw_art_ids.h apps/printwrk/icon.inc apps/printwrk/assoc.inc apps/printwrk/glyph.inc: \
+        tools/os88pwart.py tools/pw_clipart.py \
+        $(wildcard apps/win16/fonts/*.txt) $(wildcard apps/pagedesk/fonts/*.t88) \
+        faces/archivo.t88 faces/charter.t88 | $(BUILD)
+	python3 tools/os88pwart.py build --build-dir $(BUILD) --app-dir apps/printwrk
+$(BUILD)/printwrk.raw.asm: $(PRINTWRKSRC) apps/printwrk/pw_art_ids.h apps/cc/gk.h
+$(BUILD)/printwrk.bin: $(wildcard apps/printwrk/*.inc) apps/printwrk/icon.inc \
+                       apps/printwrk/assoc.inc apps/printwrk/glyph.inc \
+                       apps/breadxt/draw.inc apps/cc/gk.inc apps/os88ui.inc \
+                       apps/os88img.inc apps/os88rgb.inc
+
+#> [Applications] printworks :: PrintWorks XT desktop publishing (cards, banners, calendars, printing)
+printworks: $(BUILD)/printwrk.o88
+PRINTWRKSAMP := $(addprefix $(BUILD)/pwsamp/,BIRTHDAY.PWX BANNER.PWX YARDSALE.PWX CALENDAR.PWX LABELS.PWX LETTERHD.PWX ENVELOPE.PWX CERT.PWX BAKESALE.PWX) \
+                apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG
+PRINTWRKFILES := $(BUILD)/printwrk.o88
+#> [Applications] printworksdisk :: PrintWorks XT software disk in all four floppy geometries
+printworksdisk: $(BUILD)/printwrk.img $(BUILD)/printwrk720.img $(BUILD)/printwrk120.img $(BUILD)/printwrk360.img
+$(BUILD)/printwrk.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk720.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 720 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk120.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1200 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+$(BUILD)/printwrk360.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/art/STAR.SVG apps/printwrk/art/TROPHY.SVG tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
+	@python3 tools/os88disk.py --verify $@
+
+$(BUILD)/pwhost/t_printwrk: apps/printwrk/hosttest/t_printwrk.c $(PRINTWRKSRC) apps/printwrk/pw_art_ids.h
+	@mkdir -p $(BUILD)/pwhost
+	$(CC) -std=c99 -Wall -Wextra -Werror -Wno-unused-function -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+		-DPW_HOST_TEST -I apps/printwrk -I apps/printwrk/hosttest $< -o $@
+
+$(BUILD)/pwsamp.stamp: $(BUILD)/pwhost/t_printwrk
+	@mkdir -p $(BUILD)/pwsamp
+	$(BUILD)/pwhost/t_printwrk --emit-samples $(BUILD)/pwsamp
+	@touch $@
+
+#> [Test] printworkshost :: PrintWorks XT host tests (PWX codec, geometry, calendars, undo, ESC/P & PBM oracles)
+printworkshost: $(BUILD)/pwhost/t_printwrk
+	$(BUILD)/pwhost/t_printwrk
+	python3 tools/pw_escp_decode.py --selfcheck $(BUILD)/pwhost
+
+.PHONY: printworks printworksdisk printworkshost
 
 # --- Byteopoly, the vintage-computer trading game, in C (SPEC.md 131) -------
 # One C package, BYTEOPLY.O88: the resident image, an eager embedded overlay
@@ -13056,7 +13553,7 @@ ARCADE_SRC := apps/arcade/arcade.asm apps/os88joy.inc apps/arcade/arcdefs.inc ap
               apps/arcade/arcimp.inc apps/os88inflate.inc apps/os88data.inc \
               apps/arcade/arcface.inc apps/arcade/arcopt.inc \
               apps/arcade/arc6502.inc apps/arcade/arcqbs.inc \
-              apps/arcade/arcsnd.inc apps/arcade/arcland.inc drivers/sound/sndpkg.inc \
+              apps/arcade/arcsnd.inc apps/arcade/arcland.inc apps/arcade/arc13.inc drivers/sound/sndpkg.inc \
               apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc apps/os88pit.inc \
               apps/os88ui.inc apps/os88mega.inc apps/os88fsxw.inc
 # WHAT SHIPS HAS NO ROM IN IT (docs/plans/ARCADE-RELEASE-PLAN.md 2.1): each
@@ -15458,6 +15955,7 @@ VID486_CYLS ?= 250
 VID486CLIPS ?=
 $(BUILD)/videodiag.bin: apps/video/video.asm apps/video/vdec.inc apps/video/vosd.inc apps/video/vfx.inc apps/video/vprof.inc apps/video/vcold.inc apps/os88spk.inc apps/os88spkfx.inc apps/os88spkfx_t.inc apps/os88api.inc apps/os88alt.inc apps/os88ui.inc apps/os88rseq.inc apps/os88la.inc apps/os88xgap.inc apps/os88parts.inc apps/os88partsbody.inc apps/video/vblk.inc apps/os88mega.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -DVP_DIAG -o $@ apps/video/video.asm
+# (VIDEOD has no cold part: video.asm's VP_NOCOLD, SPEC.md 120.23.1)
 $(BUILD)/videodiag.o88: $(BUILD)/videodiag.bin $(BUILD)/vblk.bin tools/os88pkg.py $(PKGZSTAMP)
 	$(OS88PKG) $(BUILD)/videodiag.bin -o $@ $(VBLKPARTS)
 # VIDEOR.O88: VIDEOD with the READ LOG (SPEC.md 98.3.22.2) - every chunk the
@@ -16809,12 +17307,12 @@ $(BUILD)/emu.img: KMODDIR := $(EMUDIR)
 # gate's own SYSTEM.CFG with bit 5 set, which is the absolute mouse's bit and
 # not its row number (drv_cfgbit), and it is reused verbatim rather than copied.
 $(BUILD)/emu.img: $(EMUDRIVERS) $(SYSAPPS) $(SYSWIMP) $(STIKAPPS) $(STIKNOTESTXT) $(SYSROOT) $(EMUINST) $(COREAPPS) $(SYSDOC) $(SYSLOGO) \
-                  $(FACES) $(FACELIC) $(BUILD)/vmmcfg/system.cfg $(SYSWALL) \
+                  $(FACES) $(FACELIC) $(BUILD)/vmmcfg/system.cfg $(SYSWALL) $(COFFEEVGA) \
                   tools/os88disk.py
 	@$(MAKE) BUILD=$(EMUDIR) KERN_EMU=1 $(EMUDIR)/boot.bin $(EMUDIR)/boothd.sys $(EMUDIR)/coldhma.sys
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(EMUDIR)/boot.bin --kernel $(EMUDIR)/$(KERNNAME) \
-		$(EMUDRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG) $(EMUINST) $(COREAPPSARGS) $(SYSDOC) \
+		$(EMUDRIVERS) $(SYSAPPSARGS) $(SYSWIMPARGS) $(SYSWALLARGS) $(COFFEEVGAARG) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG) $(EMUINST) $(COREAPPSARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(BUILD)/vmmcfg/system.cfg \
 		$(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
@@ -17161,7 +17659,7 @@ $(MEGAAPPDIR)/vfx.bin: apps/video/vfx.asm apps/video/vfx.inc apps/os88spkfx.inc 
 # assembly wrote ($(STKLST)), so it is rebuilt with the player and with its
 # defines ($(VPDEF): a diag player's part carries the profile)
 $(MEGAAPPDIR)/vclink.inc: $(MEGAAPPDIR)/video.bin apps/video/vcold.asm tools/os88plink.py
-	python3 tools/os88plink.py $(MEGAAPPDIR)/video.bin $(MEGAAPPDIR)/video.map apps/video/vcold.asm $(VPDEF) -o $@
+	python3 tools/os88plink.py $(MEGAAPPDIR)/video.bin $(MEGAAPPDIR)/video.map apps/video/vcold.asm $(VPDEF) -DPKG_MEGA -o $@
 $(MEGAAPPDIR)/vcold.bin: apps/video/vcold.asm apps/video/vcold.inc apps/video/vprof.inc $(MEGAAPPDIR)/vclink.inc apps/os88api.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I $(MEGAAPPDIR)/ $(VPDEF) -DPKG_MEGA -o $@ apps/video/vcold.asm
 $(MEGAAPPDIR)/video.o88: $(MEGAAPPDIR)/video.bin $(BUILD)/vblk.bin $(BUILD)/vblkpm.bin $(MEGAAPPDIR)/vfx.bin $(MEGAAPPDIR)/vcold.bin tools/os88pkg.py $(PKGZSTAMP)
@@ -17335,6 +17833,23 @@ $(BUILD)/arcrelmega120.img: $(MEGAAPPDIR)/arcade.o88 $(BUILD)/arcade/ARCADE.TXT 
 	python3 tools/os88disk.py -o $@ --size 1200 $(APPDATAFOLDER) $< $(BUILD)/arcade/ARCADE.TXT
 	@python3 tools/os88disk.py --verify $@
 
+# tests/vesafaces.py's RealDMG leg on kern_mega (mega-vesafaces): the gate disk
+# as vesafaces-realdmg.img has it, but with kern_mega's ARM of the package -
+# the shipped RealDMG refuses there (REALDMG-SPEC 10.3.4) - so os88qmpmega's
+# twin carries REALDMG.O88 from here and not the plain one. A prerequisite of
+# no `make` target: tests/megaport.txt's `want=` names it
+$(BUILD)/vesafaces-realdmg-m.img: $(BUILD)/boot.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(SYSROOT) $(COREAPPS) $(SYSDOC) $(SYSLOGO) $(FACES) $(FACELIC) $(BUILD)/vxcfg/system.cfg $(BUILD)/vxbd/vface-realdmg/VF.LNK $(MEGAAPPDIR)/realdmg.o88 $(SYSWALL) tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 1440 \
+		--boot $(BUILD)/boot.bin --kernel $(KERNFILE) \
+		$(DRIVERS) $(SYSAPPSARGS) $(SYSWALLARGS) $(SYSROOTARG) $(COREAPPSARGS) $(SYSDOC) $(SYSLOGOARG) $(FACESARG) \
+		$(BUILD)/vxcfg/system.cfg $(MEGAAPPDIR)/realdmg.o88 $(VFACEX_realdmg) AUTOSTRT:$(BUILD)/vxbd/vface-realdmg/VF.LNK
+
+# ...and PiXEL's ARM for the same gate on kern_mega (tests/vesasu.py's
+# mega-vesasu): vxpics.img with the arm's PIXEL.O88, named by megaport.txt's
+# `want=` and built by no `make` target
+$(BUILD)/vxpics-m.img: $(MEGAAPPDIR)/pixel.o88 apps/pixel/samples/CITY.PCX tools/os88disk.py | $(BUILD)
+	python3 tools/os88disk.py -o $@ --size 1440 apps/pixel/samples/CITY.PCX $(MEGAAPPDIR)/pixel.o88
+
 #> [Kernels] megapkgs :: print each kern_mega package arm against its shipped build
 megapkgs: $(MEGAPKGS) $(patsubst $(MEGAAPPDIR)/%,$(BUILD)/%,$(MEGAPKGS))
 	@python3 tests/unit/t_megapkg.py --sizes
@@ -17384,8 +17899,35 @@ MEGATOOLSARGS = SYSTEM:$(BUILD)/syscheck.o88 SYSTEM:$(MEGADIR)/fscheck.drv
 # guard is that a mega disk cannot ship without it.
 # LIGHTPEN.DRV is filtered out: kern_mega has no pen row (SPEC.md 9.17).
 MEGADRIVERS = $(if $(filter $(BUILD)/ether.drv,$(DRIVERS)),,$(error \
-    MEGADRIVERS expects $(BUILD)/ether.drv in DRIVERS - SPEC.md 72.25))$(filter-out \
-    %/coldhma.sys %/xmem.drv %/lightpen.drv,$(DRIVERS))
+    MEGADRIVERS expects $(BUILD)/ether.drv in DRIVERS - SPEC.md 72.25))$(patsubst \
+    $(BUILD)/vesa.drv,$(MEGADIR)/vesa.drv,$(filter-out \
+    %/coldhma.sys %/xmem.drv %/lightpen.drv,$(DRIVERS)))
+
+# kern_mega's VESA.DRV (SPEC.md 120.20): the shipped driver's source assembled
+# with -DPKG_MEGA, which adds the per-chipset bank register - code only
+# protected mode runs, and which the 360KB Setup disk, with no cluster to
+# spare, could not carry in the shipped image. It rides mega.img and its
+# siblings through $(MEGADRIVERS) and nowhere else.
+#> [Knobs] VXNOBANK=1 :: kern_mega's VESA.DRV without the per-chipset bank register (SPEC.md 120.20)
+# VXNOBANK=1 builds kern_mega's VESA.DRV WITHOUT vx_ident: no chip is named,
+# so every card banks by the reflected 4F05h, as it did before the Cirrus's
+# register. It is the switch for a field report that a card misbehaves, and
+# the A/B of the speed-up. The driver's own stamp, HFDEF's shape: flipping it
+# rebuilds the mega arm alone, and it is exempt from -DKERN_KNOB
+VXDEF :=
+ifneq ($(VXNOBANK),)
+VXDEF += -DVXNOBANK
+endif
+VXSTAMP := $(MEGADIR)/.vesadrv-$(if $(VXNOBANK),nobank,bank)
+$(shell mkdir -p $(MEGADIR); \
+        [ -f $(VXSTAMP) ] || { rm -f $(MEGADIR)/.vesadrv-* $(MEGADIR)/vesa.bin \
+                                     $(MEGADIR)/vesa.drv; touch $(VXSTAMP); })
+$(MEGADIR)/vesa.bin: drivers/vesa/vesa.asm drivers/os88drv.inc apps/os88api.inc kernel/vxabi.inc $(VXSTAMP) | $(BUILD)
+	@mkdir -p $(MEGADIR)
+	$(NASM) -f bin -w+error -DPKG_MEGA $(VXDEF) -I drivers/ -I apps/ -I kernel/ -o $@ drivers/vesa/vesa.asm
+	@echo "vesa (PKG_MEGA): $(call FILESIZE,$@) bytes"
+$(MEGADIR)/vesa.drv: $(MEGADIR)/vesa.bin tools/os88drv.py $(PKGZSTAMP)
+	$(OS88DRV) $(MEGADIR)/vesa.bin -o $@
 $(BUILD)/mega.img $(MEGASETUPIMG): KMODDIR := $(MEGADIR)
 # The ordinary images assemble the shared kernel/boot/DOS inputs; the setup
 # twins wait for that build and reuse its outputs.
@@ -17395,12 +17937,12 @@ $(MEGASETUPIMG): $(BUILD)/mega.img
 # -DKD_MEGA, into $(MEGADIR)/kdos/, so the shipped $(SYSROOT) stays
 # byte-identical and a copy carried to the other kernel refuses in a sentence.
 $(BUILD)/mega.img $(MEGASETUPIMG): $(MEGADRIVERS) $(MEGAINST) $(call MEGASUB,$(SYSAPPS) $(SYSWIMP)) $(call MEGASUB,$(SYSOPTIONAL)) $(STIKAPPS) $(STIKNOTESTXT) $(call MEGASUB,$(COREAPPS)) $(SYSDOC) $(SYSLOGO) \
-                   $(FACES) $(FACELIC) $(SYSWALL) tools/os88disk.py $(MEGASRC)
+                   $(FACES) $(FACELIC) $(SYSWALL) $(COFFEEVGA) tools/os88disk.py $(MEGASRC)
 	@$(if $(SETUPARG),:,$(MAKE) BUILD=$(MEGADIR) KERN_MEGA=1 $(if $(NOKZIP),NOKZIP=1) $(MEGADIR)/boot.bin $(MEGADIR)/boothd.sys $(MEGADIR)/kdos/DOS.O88)
 	@$(if $(SETUPARG),:,$(MAKE) KMODDIR=$(BUILD) $(BUILD)/syscheck.o88)
 	python3 tools/os88disk.py -o $@ --size 1440 \
 		--boot $(MEGADIR)/boot.bin --kernel $(MEGADIR)/$(KERNNAME) \
-		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
+		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(COFFEEVGAARG) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # ...and the 1.2MB 5.25" HD twin (kern_mega's
@@ -17415,12 +17957,12 @@ $(MEGASETUP120): $(BUILD)/mega120.img
 # reading a file the other is still writing reads it as 0 bytes)
 $(BUILD)/mega120.img: | $(BUILD)/mega.img
 $(BUILD)/mega120.img $(MEGASETUP120): $(MEGADRIVERS) $(MEGAINST) $(call MEGASUB,$(SYSAPPS) $(SYSWIMP)) $(call MEGASUB,$(SYSOPTIONAL)) $(STIKAPPS) $(STIKNOTESTXT) $(call MEGASUB,$(COREAPPS)) $(SYSDOC) $(SYSLOGO) \
-                   $(FACES) $(FACELIC) $(SYSWALL) tools/os88disk.py $(MEGASRC)
+                   $(FACES) $(FACELIC) $(SYSWALL) $(COFFEEVGA) tools/os88disk.py $(MEGASRC)
 	@$(if $(SETUPARG),:,$(MAKE) BUILD=$(MEGADIR) KERN_MEGA=1 $(if $(NOKZIP),NOKZIP=1) $(MEGADIR)/boot120.bin $(MEGADIR)/boothd.sys $(MEGADIR)/kdos/DOS.O88)
 	@$(if $(SETUPARG),:,$(MAKE) KMODDIR=$(BUILD) $(BUILD)/syscheck.o88)
 	python3 tools/os88disk.py -o $@ --size 1200 \
 		--boot $(MEGADIR)/boot120.bin --kernel $(MEGADIR)/$(KERNNAME) \
-		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
+		$(MEGADRIVERS) $(MEGATOOLSARGS) $(MEGASYSAPPSARGS) $(addprefix SYSTEM:,$(call MEGASUB,$(SYSWIMP))) $(SYSWALLARGS) $(COFFEEVGAARG) $(MEGASYSOPTARGS) $(STIKARGS) $(STIKNOTESARG) $(MEGAINSTFOR) APPS:$(MEGADIR)/kdos/DOS.O88 $(MEGACOREARGS) $(SYSDOC) \
 		$(SYSLOGOARG) $(FACESARG) $(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # MEGACDTEST - kern_mega's CD-ROM machine disks (SPEC.md 119.7):
@@ -19313,10 +19855,11 @@ UTIL_DOS := $(APPS_DOS) $(APPS_DOSCZ)
 # the owner's D17 of 2026-11-30): on the 360KB system disk its 16 clusters are
 # what DESKWALL.WAL and SYSTEM.CFG need to be saved at all. The 720KB, 1.2MB
 # and 1.44MB system disks keep it at their root.
-UTIL360 := $(UTIL_PKGS) $(UTIL_FSCK) $(UTIL_DOS) $(UTILWALL360) $(SYSDOC)
+UTIL360 := $(UTIL_PKGS) $(UTIL_FSCK) $(UTIL_DOS) $(UTILWALL360) $(COFFEEVGA) $(SYSDOC)
 UTILARGS360 := $(UTIL_PKGS) $(UTIL_FSCK) $(SYSDOC) \
                $(addprefix SYSTEM/DOS:,$(UTIL_DOS)) \
                $(addprefix WALLPAPR:,$(UTILWALL360)) \
+               $(COFFEEVGAARG) \
                $(MEDIAFOLDER) $(APPDATAFOLDER)
 
 $(UTILIMG360): $(UTIL360) tools/os88disk.py
@@ -19957,7 +20500,7 @@ LIVEISO := $(BUILD)/os8088.iso
 # so a seventh design lands here the day it lands there.
 LIVESYSARGS := $(addprefix SYSTEM:,$(filter-out $(APPSYS),$(SYSAPPS))) \
                $(STIKARGS) $(SYSTOOLSARGS) $(STIKNOTESARG) $(SYSWIMPARGS) \
-               $(SYSWALLARGS)
+               $(SYSWALLARGS) $(COFFEEVGAARG)
 # THE FOUR PACKAGES THAT RIDE NO FLOPPY, AND THE DOCUMENTS MEDIA/ LACKED.
 # RECORDER (SPEC.md 35.1), HELLO (27.0), PACMAN (89) and SCRIBE (95) are built
 # by `all` and shipped nowhere, and every one of those decisions is an argument
@@ -20014,8 +20557,8 @@ LIVESYSARGS := $(addprefix SYSTEM:,$(filter-out $(APPSYS),$(SYSAPPS))) \
 # because the XMASTREE block that defines XMPACKS comes later in this file).
 XMLIVEFILES := $(addprefix $(BUILD)/xmastree/,XMBASE.XPK XMROOM1.XPK XMROOM2.XPK XMMONO.XPK) \
                $(BUILD)/xmastree/XMCGA.XPK $(BUILD)/xmascga.o88
-LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
-               $(BUILD)/byteoply.o88 $(TWOBROOT) $(TWOBDATA) \
+LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(COFFEEVGA) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
+               $(BUILD)/byteoply.o88 $(BUILD)/printwrk.o88 $(TWOBROOT) $(TWOBDATA) \
                $(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES) \
                $(SCRIBEDISK) $(MEDIA_EXTRA) $(MIDISONGS) $(XTMP3MP3) \
                $(WRDEMOWAVS) \
@@ -20025,6 +20568,7 @@ LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(BUILD)/recorder.o88 $(BUIL
 # name, so the ten pictures are here once and not twice.
 LIVEPKGARGS := $(addprefix APPS:,$(BUILD)/recorder.o88 $(BUILD)/hello.o88) \
                $(addprefix BYTEOPLY:,$(BUILD)/byteoply.o88) \
+               $(addprefix PRINTWRK:,$(BUILD)/printwrk.o88) \
                $(addprefix XMASTREE:,$(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES)) \
                $(TWOBLIVEARGS) \
                $(addprefix SCRIBE:,$(SCRIBEDISK)) \
@@ -21753,7 +22297,7 @@ pentium-pciether: $(BUILD)/pciethertest.img $(BUILD)/megaapps.img
 clean:
 	find $(BUILD) -mindepth 1 -maxdepth 1 ! -name martypc ! -name cc \
 		! -name apple2-rom ! -name nasm3 ! -name gbtest ! -name rgbds \
-		! -name watcom ! -name soak \
+		! -name watcom ! -name soak ! -name doom-src ! -name doom-wad \
 		-exec rm -rf {} + 2>/dev/null || true
 	@rm -f $(BUILD)/apple2-rom/APPLE2.ROM
 
@@ -21798,7 +22342,7 @@ distclean: clean clean-marty clean-cc clean-nasm3 clean-gb clean-watcom
 # it with the default 1KB - "Not enough memory to allocate file structures").
 # A tests/win16/<name>.wcl adds its options to the compile: BIG is medium
 # model, so its sixteen code_seg functions are far (SPEC.md 124.20).
-WIN16FIX := MSGBOX WINDOW MENU DIALOG MODELESS PROFILE INIFILE BITMAP FPU FPX PUMP GDICARD ICONS WRITER BIG FILES DLLUSE CDLG REGDB LZT SHX MEMDC MDI TASKS TASKB SELTEST MMTEST MCITEST WITEST TMTEST MOTEST PMDDE XVOL OVRTEST MSCDX VBUSER PROPS DGROUP CSALIAS CTLPROC LONGNAME BIGBMP LHEAP DOSENV PMNP DDEUSE HUGEGA
+WIN16FIX := MSGBOX WINDOW MENU DIALOG MODELESS PROFILE INIFILE BITMAP FPU FPX PUMP GDICARD ICONS WRITER BIG FILES DLLUSE CDLG REGDB LZT SHX MEMDC MDI TASKS TASKB SELTEST MMTEST MCITEST WITEST TMTEST MOTEST PMDDE XVOL OVRTEST MSCDX VBUSER PROPS DGROUP CSALIAS CTLPROC LONGNAME BIGBMP LHEAP DOSENV PMNP DDEUSE HUGEGA VESAPX VESADIB
 # ...and the LIBRARIES (SPEC.md 124.23): -bd, linked as windows_dll with
 # their exports and ordinals in tests/win16/<name>.wlk. DLLUSE imports them
 # by the import lines in its own .wlk, so it links without them. W16DLL3 it
@@ -22222,7 +22766,7 @@ excitebike-check:
 	python3 tools/excitebike_assets.py --selfcheck
 	python3 tests/unit/t_excitebike_clean.py
 
-$(BUILD)/excitebike.bin: apps/excitebike/excitebike.asm apps/excitebike/front.inc apps/excitebike/video.inc apps/excitebike/world.inc apps/excitebike/game.inc apps/excitebike/vga.inc apps/excitebike/cga.inc apps/excitebike/herc.inc apps/excitebike/sprite.inc apps/excitebike/sim.inc apps/excitebike/input.inc apps/excitebike/hud.inc apps/excitebike/ai.inc apps/excitebike/flow.inc apps/excitebike/audio.inc apps/excitebike/const.inc apps/os88api.inc apps/os88ui.inc apps/os88alt.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc $(EXB_ART)/exbtables.inc $(EXB_ART)/exbtracks.inc $(EXB_ART)/exbscripts.inc $(EXB_ART)/exbsnd.inc $(EXB_ART)/EXB.SND
+$(BUILD)/excitebike.bin: apps/excitebike/excitebike.asm apps/excitebike/front.inc apps/excitebike/video.inc apps/excitebike/world.inc apps/excitebike/game.inc apps/excitebike/vga.inc apps/excitebike/cga.inc apps/excitebike/herc.inc apps/excitebike/mcga.inc apps/excitebike/sprite.inc apps/excitebike/sim.inc apps/excitebike/input.inc apps/excitebike/hud.inc apps/excitebike/ai.inc apps/excitebike/flow.inc apps/excitebike/audio.inc apps/excitebike/const.inc apps/os88api.inc apps/os88ui.inc apps/os88alt.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc $(EXB_ART)/exbtables.inc $(EXB_ART)/exbtracks.inc $(EXB_ART)/exbscripts.inc $(EXB_ART)/exbsnd.inc $(EXB_ART)/EXB.SND
 	$(NASM) -f bin -w+error -I apps/ -I apps/excitebike/ -I $(EXB_ART)/ -l $(BUILD)/excitebike.lst -o $@ $<
 
 # EXCITEBIKE.O88 is not a legal 8.3 name (a stem is at most 8 characters), so
@@ -23923,3 +24467,52 @@ $(BUILD)/xmascga360.img: $(XMASCGADISKFILES) tools/os88disk.py Makefile
 	python3 tools/os88disk.py --verify $@
 .PHONY: xmascga xmascgadisk
 # ==== END XMASCGA ====
+
+# ==== DOOM for kern_mega on 386+ (SPEC.md 141) ====
+# On-demand only: plain `make` and `make mega` require neither clang nor
+# fetched DOOM sources/WADs. Run `tools/setup-doom.sh --wad` (or `make doomhdd`
+# which invokes it when missing) to fetch pinned doomgeneric + Shareware DOOM1.WAD.
+DOOM_SRC  := $(BUILD)/doom-src/doomgeneric
+DOOM_WAD  := $(BUILD)/doom-wad/DOOM1.WAD
+DOOM_HOST := apps/doom/os88doom.h apps/doom/os88libc.c apps/doom/dg_os88.c \
+             $(wildcard apps/doom/libc/*.h apps/doom/libc/sys/*.h)
+
+$(MEGAAPPDIR)/doom.bin: apps/doom/doom.asm apps/doom/doomicon.inc \
+                        apps/os88api.inc apps/os88fsxw.inc apps/os88rseq.inc \
+                        apps/os88alt.inc apps/os88ui.inc | $(MEGAAPPDIR)
+	nasm -f bin -w+error -DPKG_MEGA -I apps/ -I apps/doom/ -o $@ $<
+
+$(MEGAAPPDIR)/doom.o88: $(MEGAAPPDIR)/doom.bin tools/os88pkg.py $(PKGZSTAMP)
+	python3 tools/os88pkg.py --compress-if=lz4 $< -o $@
+
+$(BUILD)/doom32.bin: $(DOOM_HOST) apps/doom/build32.py tools/elf32flat.py | $(BUILD)
+	@if [ ! -f "$(DOOM_SRC)/doomgeneric.c" ]; then \
+		tools/setup-doom.sh --build-dir $(BUILD); \
+	fi
+	python3 apps/doom/build32.py --src $(DOOM_SRC) --app apps/doom \
+		--objdir $(BUILD)/doom32-obj -o $@ --map $(BUILD)/doom32.map
+
+#> [Applications] doom :: 32-bit DOOM for kern_mega on 386+ (DOOM.O88 + DOOM32.BIN, SPEC.md 141)
+doom: $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin
+
+#> [Applications] doomhdd :: bootable kern_mega FAT16 hard-disk image with DOOM + Shareware DOOM1.WAD
+doomhdd: $(BUILD)/doomhdd.img
+$(BUILD)/doomhdd.img: KMODDIR := $(MEGADIR)
+$(BUILD)/doomhdd.img: $(BUILD)/mega.img $(BUILD)/mbr.bin $(MEGAAPPDIR)/doom.o88 $(BUILD)/doom32.bin tools/os88disk.py
+	@if [ ! -f "$(DOOM_WAD)" ]; then \
+		tools/setup-doom.sh --wad --build-dir $(BUILD); \
+	fi
+	python3 tools/os88disk.py -o $@ --hdd \
+		--mbr $(BUILD)/mbr.bin --boot $(MEGADIR)/boothd.sys \
+		--kernel $(MEGADIR)/kernel.sys \
+		$(MEGADRIVERS) \
+		SYSTEM:$(BUILD)/megak/apps/taskmgr.o88 \
+		DOOM:$(MEGAAPPDIR)/doom.o88 \
+		DOOM:$(BUILD)/doom32.bin \
+		DOOM:$(DOOM_WAD) \
+		--folder SYSTEM/APPDATA
+	@python3 tools/os88disk.py --verify-hdd $@
+	@echo "doomhdd: $@ - boot with: qemu-system-i386 -m 16 -drive file=$@,format=raw,if=ide -boot c"
+
+.PHONY: doom doomhdd
+# ==== END DOOM ====
