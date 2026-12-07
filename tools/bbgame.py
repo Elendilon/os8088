@@ -13,7 +13,7 @@ and the part table has BZ_CRS_MAX course rows and BZ_CRS_MAX demo rows, those pa
 (BZRES.BIN, never fetched). So another list moves no label: it changes table BYTES and nothing else, and
 the shipped build's own pieces are the pieces of every list.
 
-`prebuild` (make bbgamebin) copies those pieces - bonanza.bin, bzshell.bin, bzvga.bin, bzfbun.bin and the
+`prebuild` (make bbgamebin) copies those pieces - bonanza.bin, bzshell.bin, bzvga.bin, bzload.bin, bzfbun.bin and the
 fetch families' bzf-<name>.bin - with the shipped bzcourse.inc and a MAP: where each per-course table's bytes
 are, in which piece. The map is found by a PROBE: the pieces assembled again from an inc whose every table
 byte is XOR its table's own mask, whose every course part row's flags are another allowed form, and whose
@@ -63,7 +63,7 @@ PATCH = ("BZ_CRS_COUNTS", "BZ_CRS_NAMES", "BZ_CRS_TITLES", "BZ_CRS_BALLS", "BZ_C
 ROWS = "BZ_CRS_PARTS"           # the course part rows: their FLAGS are written (OP_BIG), never their count
 # the equs another list may change (the probe proves each moves no byte) - besides the inc's unreferenced ones
 INFO = ("BZ_NCRS", "BZ_NDEMO", "BZ_PATH_NPAD", "BZ_CRS_DEFAULT", "BZ_NCRS2", "BZ_NSHC")
-PIECES = ("bonanza.bin", "bzshell.bin", "bzvga.bin", "bzfbun.bin")   # + the fetch families' bzf-<name>.bin
+PIECES = ("bonanza.bin", "bzshell.bin", "bzvga.bin", "bzload.bin", "bzfbun.bin")   # + the fetch families' bzf-<name>.bin
 OPF = {"OP_LAZY": 8, "OP_COMP": 16, "OP_ARENA": 64, "OP_BIG": 128}    # apps/os88parts.inc's row flags
 # what a refusal means, for the lines a course most often moves
 WHY = {
@@ -338,7 +338,7 @@ def shipped_paths():
 def _srcs():
     """every piece bonanza.asm links, and its source"""
     srcs = {"bonanza.bin": "apps/bonanza/bonanza.asm", "bzshell.bin": "apps/bonanza/bzshell.asm",
-            "bzvga.bin": "apps/bonanza/bzvga.asm"}
+            "bzvga.bin": "apps/bonanza/bzvga.asm", "bzload.bin": "apps/bonanza/bzload.asm"}   # (SPEC.md 141.60)
     for f in B.FAM_FETCH + B.FAM_RES:
         srcs["bzf-%s.bin" % f["name"]] = "apps/bonanza/fam/%s.asm" % f["name"]
     return srcs
@@ -610,7 +610,8 @@ def compose(out, authors, pad0=None, disk=None, size=1440, work=None, log=print,
         fams = [os.path.join(bins, os.path.basename(p)) for p in B.fam_partfiles(bins)]
         cmd = [sys.executable, os.path.join(HERE, "os88pkg.py"), os.path.join(bins, "bonanza.bin"), "-o", out,
                "--compress-if=lz4"]
-        for p in rowfiles + [os.path.join(bins, "bzshell.bin")] + tail + fams + [os.path.join(bins, "bzvga.bin")]:
+        for p in rowfiles + [os.path.join(bins, "bzshell.bin")] + tail + fams + [os.path.join(bins, "bzvga.bin"),
+                                                                                      os.path.join(bins, "bzload.bin")]:
             cmd += ["--part", p]
         cmd += ["--part-compress", "lzb", "--part-deep", "--part-alias"]         # (the Makefile's BZPARTZF and BZPARTDEEP)
         for k, p in enumerate(rowfiles):                        # (and BZPARTDICT: each course row packed against

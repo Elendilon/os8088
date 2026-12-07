@@ -257,7 +257,7 @@ REDS = {
     "autoplane": [("bztest.asm", "    and di, 1                   ; DI = 1 a FIELD way (141.28.10)\n    jz .plane\n",
                    "    and di, 1                   ; DI = 1 a FIELD way (141.28.10)\n    jmp .plane  ; RED\n")],
     # 141.28.10: the WAYS form writes a FIELD way as a plane's (no mark, its +1 read as slopes)
-    "wayplane": [("bonanza.asm", "    cmp ch, BZ_KFIELD\n    je .fld\n", "    cmp ch, BZ_KFIELD  ; RED wayplane\n")],
+    "wayplane": [("bzcexp.inc", "    cmp ch, BZ_KFIELD\n    je .fld\n", "    cmp ch, BZ_KFIELD  ; RED wayplane\n")],
     # 141.28.5.3: no lift - a FIELD centre's plane neighbour blocks by the start z alone
     "nolift": [("bzphys.inc", "    cmp bl, BZ_KFIELD\n    je .lift\n", "    cmp bl, BZ_KFIELD  ; RED nolift\n")],
     # 141.28.5.3: field to field blocks
@@ -267,14 +267,14 @@ REDS = {
     "symswap": [("bzphys.inc", "    add di, [bz_fsymt + bx + 2]\n", "    add di, [bz_fsymt + bx + 4]  ; RED symswap\n")],
     # 141.28.2: CELLS reads a FIELD cell's V by records, as a split cell's (none: FFh) - its NEAR neighbours'
     # z0 wrong (until 2026-11-23 the arm read a FIELD edge neighbour as VOID for SAFE, which reads no neighbour since)
-    "cellfield": [("bonanza.asm", "    cmp al, BZ_KFIELD           ; z0 + 73h (SPEC.md 141.28.2: its +1 is not\n"
+    "cellfield": [("bzcexp.inc", "    cmp al, BZ_KFIELD           ; z0 + 73h (SPEC.md 141.28.2: its +1 is not\n"
                    "    jne .ssq                    ; slopes)\n",
                    "    jmp .ssq                    ; RED cellfield: a FIELD's V by records\n")],
     # 141.28.2: the shape's fifth bit (the +1's bit 7) not read - shape 16 reads table 0
     "nofifth": [("bzphys.inc", "    or al, ah                   ; AL = the shape, 0 - 31 (SPEC.md 141.28.2)\n",
                  "    ; RED nofifth\n")],
     # 141.28.2: the hostile bound dropped
-    "nofbound": [("bonanza.asm", "    cmp ax, [bz_ffe]\n    ja .co\n", "    cmp ax, [bz_ffe]  ; RED nofbound\n")],
+    "nofbound": [("bzcexp.inc", "    cmp ax, [bz_ffe]\n    ja .co\n", "    cmp ax, [bz_ffe]  ; RED nofbound\n")],
 }
 
 

@@ -4409,7 +4409,7 @@ bz_pover:
 ; bz_pblit - THE SLAB at its drawn line (bz_pline) into box SI, clipped to it:
 ; parity copy (bz_pline AND 1) of its sprite - the Hercules's mid level is a
 ; checker tied to the line, so the fetch translated copy p's row r through
-; table (p + r) AND 1 (bonanza.asm bz_hxlat) - mask AND, frame OR, BZ_PLB bytes
+; table (p + r) AND 1 (bzherc.inc bz_hxlat) - mask AND, frame OR, BZ_PLB bytes
 ; a line from world byte bz_pox / 4 (a 16 px column: no shift).  The mask and
 ; the frame are read through the course part's own segment.  DS = ES = ours.
 ; Preserves all but AX, BX, CX, DX, DI, BP.

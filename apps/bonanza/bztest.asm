@@ -5,8 +5,6 @@
 ; the package but its bss - the AUTOPILOT (bz_auto, bz_want, bz_abs) and the
 ; SCRIPTED camera's step (bz_camera's .script and .sax) - out of the resident
 ; image, whose 64KB the measuring build had all but spent (SPEC.md 141.26.6.1),
-; and since SPEC.md 141.25.4.5 that build's copy of the BALL GENERATOR
-; (bzballgen.inc, run once at the open: its one table, bg_nib, read through CS),
 ; and into a lazy, compressed OP_SEG row of that build alone, fetched by
 ; bz_entry before anything else and HELD for the instance.  The shell part's
 ; shape (SPEC.md 141.19.2), taken whole:
@@ -34,7 +32,6 @@ org 0
     times ($ - $$) - BZT_VEC db 0
 bzt_v0: jmp near bz_auto            ; BZT_AUTO (each entered from outside, by far call)
 bzt_v1: jmp near bzt_script         ; BZT_SCRIPT
-bzt_v2: jmp near bzt_ballgen        ; BZT_BALLGEN
     times BZT_VEC + BZT_VECB * BZT_NVEC - ($ - $$) db 0
     times ($ - $$) - BZT_VEC - BZT_VECB * BZT_NVEC db 0
 
@@ -233,15 +230,3 @@ bzt_script:
     dec ax
 .sret:
     ret
-
-; BZT_BALLGEN - THE BALL GENERATOR (SPEC.md 141.25.5, 141.26.6.2): bzballgen.inc
-; whole, the shipped build's resident routine, here in the BZDEV=1 build alone -
-; whose image had grown past APP_MAX_SIZE (SPEC.md 141.25.4.4).  It runs ONCE,
-; at the open (bz_bget), so the far call costs nothing a measurement sees.  Its
-; one table, bg_nib, is read through CS here (BG_INPART); everything else is
-; the package's bss (bz_boxbuf) and the part's ES.  It never claims.
-bzt_ballgen:
-    call bz_ballgen
-    retf
-%define BG_INPART
-%include "bzballgen.inc"

@@ -59,6 +59,7 @@ import bonanza_ring as R       # noqa: E402
 CS, PS, SS, STUB = 0x1000, 0x3000, 0x7000, 0xFFF0
 KS = 0x5000                                     # SPEC.md 141.37: THE KIT's part (BZKIT.BIN), held: bz_kseg
 TS = 0x5F00                                     # SPEC.md 141.26.6.2: THE TEST PART (BZTEST.BIN), held: bz_tfp
+LS = 0xC000                                     # SPEC.md 141.60: THE LOAD PART (BZLOAD.BIN), held: bz_lfp
 
 # THE NOTCH (R7, verify-dtool's): a floor N quarter between WALL W and E quarters; a ball rolled down the W
 # quarter's line from the cell above is pushed out of the cell by the FIRST line (nothing more of C's then)
@@ -120,6 +121,11 @@ class Guest:
             tp = tp if os.path.exists(tp) else R.at("build/bztest.bin")         # arm's own, build's)
             self.mu.mem_write(TS * 16, open(tp, "rb").read())
             self.w("bz_tfp", TS << 16, 4)
+        if "bz_lfp" in sym:                     # SPEC.md 141.60: THE LOAD PART HELD, as bz_lget leaves it
+            lp = os.path.join(os.path.dirname(binp), "bzload.bin")             # (bz_cexp, bz_hgen, bz_hxlat
+            lp = lp if os.path.exists(lp) else R.at("build/bzload.bin")         # and bz_ballgen are its: a red
+            self.mu.mem_write(LS * 16, open(lp, "rb").read())                   # arm's own, else the build's)
+            self.w("bz_lfp", LS << 16, 4)
 
     def _hook(self, mu, addr, size, ud):
         if self.trace is not None:
@@ -157,6 +163,9 @@ def build(td, patches=()):
     if patches and os.path.exists(os.path.join(src, "bztest.asm")):    # SPEC.md 141.26.6.2: a red arm's TEST
         R.shell_part(td, src, art, binp)        # PART, linked against ITS package (its bzlink.inc) - the
         R.test_part(td, src, art)               # autopilot's red arms patch bztest.asm (Guest takes td's)
+    if patches and os.path.exists(os.path.join(src, "bzload.asm")):    # SPEC.md 141.60: ...and its LOAD PART,
+        R.shell_part(td, src, art, binp)        # linked against ITS package: a red arm in bz_cexp's code
+        R.load_part(td, src, art)               # patches bzcexp.inc (Guest takes td's)
     return binp, R.symbols(src if patches else None, art)
 
 
@@ -454,7 +463,7 @@ def hostile(binp, sym, c):
 REDS = {
     # D3.1: the CELLS rule without halves - a split cell read as a whole one, its offset taken for a z0 (NEAR's
     # V; until 2026-11-23 the arm broke SAFE's split edge neighbour, which SAFE no longer reads, 141.10.4.3)
-    "cellhalves": [("bonanza.asm", "    jnz .ssp                    ; records (141.24.5.3); 141.28.2: a FIELD's, its z0's\n",
+    "cellhalves": [("bzcexp.inc", "    jnz .ssp                    ; records (141.24.5.3); 141.28.2: a FIELD's, its z0's\n",
                     "    nop                         ; RED cellhalves: a split cell read whole\n")],
     # D3.3: the corner ray dropped
     "noray": [("bzphys.inc", "    call bz_dray\n    cmp byte [bz_sfb], 0\n",
@@ -469,7 +478,7 @@ REDS = {
     "nostart": [("bzphys.inc", "    cmp byte [bz_dsn], 0        ; bz_dinner's first push: the step's START\n"
                  "    je .h0 ", "    cmp byte [bz_dsn], 0        ; RED nostart\n    jmp short .h0 ")],
     # 141.24.5.2: the hostile bound dropped (bz_drec accepts every offset)
-    "nobound": [("bonanza.asm", "    cmp ax, [bz_dhi]\n    ja .bad\n", "    cmp ax, [bz_dhi]  ; RED nobound\n")],
+    "nobound": [("bzcexp.inc", "    cmp ax, [bz_dhi]\n    ja .bad\n", "    cmp ax, [bz_dhi]  ; RED nobound\n")],
     # SPEC.md 141.37.14: bz_kxf's "height above" taken one byte off (the row above's next column)
     "kxfabove": [("bonanza.asm", "    add ah, [si - BZK_FSIDE]\n", "    add ah, [si - BZK_FSIDE + 1] ; RED kxfabove\n")],
 }
