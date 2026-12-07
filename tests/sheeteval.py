@@ -49,6 +49,14 @@ WHAT IT HOLDS TODAY:
 
   IF with TEXT branches (81.10.10 found it) answered the else-branch's text
   for every condition. Kept here because this is the row it belongs to.
+
+  A DEPTH REFUSAL WAS STORED AS THE VALUE (81.3). Parser depth is tested in
+  bytes against task 0's stack, and the repaint Save As makes while its
+  dialog closes runs inside the dialog's callback, deeper than any other
+  paint: =ISERROR(SUM(1)) answered #VALUE! there on kern_mega, and four
+  cases one level deeper on kern_big, and the writer saved what the paint
+  had stored. Nothing stores a depth refusal now but sh_recalc_all, which
+  every save runs at the writer's own depth.
 """
 import os
 import subprocess
@@ -89,6 +97,22 @@ NA = ('err', '#N/A')
 TR, FA = ('bool', True), ('bool', False)   # not T, F: F is the library
 
 CASES = [
+    # A DEPTH REFUSAL IS NEVER THE VALUE (81.3): Save As's release repaints
+    # the sheet under the closing dialog from inside its own callback, ~64
+    # bytes deeper than a paint from ui_task (74 on kern_mega, whose package
+    # calls carry a catch frame each). These fitted every paint the row made
+    # but that one, which stored #VALUE! and the writer saved it - the first
+    # on kern_mega only, the rest on kern_big too. The writer recalculates
+    # at its own, shallower depth now. FIRST, so that they sit in rows 1-5,
+    # which every adapter's window shows and the dialog covers: a cell off
+    # the glass is never painted, and these passed below it with the bug in
+    ('ISERROR(SUM(1))',                   FA),
+    ('ISERROR((SUM(1)))',                 FA),
+    ('ISERROR(ABS(SUM(1)))',              FA),
+    ('ISERROR(SUM(SUM(1)))',              FA),
+    ('LEN(TEXT(SUM(1),"0"))',             1.0),     # #VALUE! on screen: it
+                                                    # fits the writer, not a
+                                                    # paint
     # CHOOSE returns the VALUE it picked (81.49)
     ('CHOOSE(2,1.5,2.5)',                 2.5),
     ('CHOOSE(A1,A2,A3)',                  3.25),    # a fractional cell, picked

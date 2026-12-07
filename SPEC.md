@@ -155250,15 +155250,80 @@ a 5150 (task 0's water, 0xCC fill): a `(` is 12 bytes, a resident call 55, a
 CHART.OVL door call (`LEN`, `TEXT`, ...) 72, a cold cell 51 to 90, and a
 pending operator up to 44 more that charges nothing - so `=SUM(B2)` five
 cells deep, ten units of twelve, ran task 0 into its canary and
-`sch_stkdie`. `sh_eval_cell` keeps `[sh_pstk0]`, SP at the SHALLOWEST fresh
-evaluation (118 bytes below the top on the paint path), and both it and
-`sh_pnest_enter` refuse - a nested cell as too deep, a recursion point with
-`#VALUE!` - once SP is more than `SH_PSTK_MAX` = 206 bytes below that: a
-check at 324, plus the deepest one-function tail after it (`PROPER`, 132),
-plus IRQ0's 48 on whatever stack it lands, is the 512. It is §26.10.3's
-`LNK_SPMIN` idea inside a package, which cannot name `STK0_BOT`. Three
-nested text functions fit and a fourth refuses; a cold chain of plain
-references refuses at its sixth cell, a chain of `SUM`s at its fourth.
+`sch_stkdie`. Both `sh_eval_cell` (a nested cell as too deep) and
+`sh_pnest_enter` (a recursion point) refuse once SP is more than
+`SH_PSTK_MAX` bytes below `[sh_pstk0]`, the stack ANCHOR. It is §26.10.3's
+`LNK_SPMIN` idea inside a package, which cannot name `STK0_BOT`, so the
+anchor stands in for task 0's top and the budget is what the stack has below
+the worst anchor:
+
+| term | bytes | where it comes from |
+|---|---|---|
+| task 0's stack | 512 | `STK0_SIZE` (§2.1) |
+| the deepest one-function tail after a check | 140 | `PROPER`, measured 132 on the 5150 |
+| an interrupt landing on task 0 | 64 | the interrupt floor, the worst real machine's (STACK-SLOTS-PLAN 7.1) |
+| the anchor's depth below the top | 44 | SHEET's entry proc: 34 on kern_big, 44 on kern_mega |
+| **`SH_PSTK_MAX`** | **264** | 512 - 140 - 64 - 44: no check runs deeper than 308 below the top |
+
+The interrupt term is the bare machine's. A mounted `SOUND.DRV` adds ~16 to
+every interrupt (§8.7.5), which this budget does not carry: measured at 80,
+a paint fitted none of the formulas below, `=ISERROR(SUM(1))` included, and
+`=LEN(TEXT(SUM(1),"0"))` refused at the writer too. That is a choice made with
+the numbers in view, and the place to change it is `SH_PSTK_IRQ`.
+
+**The anchor is SP at SHEET's entry proc**, raised (never lowered) by every
+fresh evaluation that starts above it. It used to be the shallowest fresh
+evaluation alone, measured at 118 below the top on the paint path when this
+budget was written - and the tree moved under it: a paint's first evaluation
+sits 150 below the top on kern_big and 160 on kern_mega, whose package calls
+each carry a 10-byte catch frame (`mega_pcin_x`, KERN-MEGA-PLAN 14.42), so a
+budget of 206 from there let a check run 356-366 bytes down against the 324
+it was sized for. The entry proc is dispatched from `ui_task`'s top, so it is
+the one point SHEET always passes that sits a known distance below the top;
+44 is a single figure for both kernels because one SHEET image runs on both.
+The 48-byte interrupt term this replaced predated the interrupt-floor survey.
+
+**A DEPTH REFUSAL IS NEVER A CELL'S VALUE.** The bytes a formula may use
+depend on where it is evaluated, not on the formula: a paint from `ui_task`
+starts ~150 below the top, the same paint dispatched from inside another
+callback - the file dialog's Save destroying its window, which repaints the
+sheet under it - starts 214 (kern_big) or 234 (kern_mega) down, and the
+writer's recalculation ~90-100. A refusal in one of them says nothing about
+the cell, so:
+
+- A byte refusal (either check above; the `SH_PNEST_MAX` level cap and
+  `SH_EVAL_MAXDEPTH` are the grammar's and are not depth refusals) sets
+  `[sh_deeprf]`, cleared with `sh_evalerr` at every fresh evaluation.
+- With it set, `sh_eval_cell` stores NOTHING at any level - not the value, not
+  the tag, not the pass stamp - so the record keeps whatever it held and the
+  next read of it evaluates again. A level that ran after the refusal is
+  skipped too, which costs a re-evaluation and is never wrong.
+- What it PUBLISHES is `#VALUE!`, at every level: the paint draws `#VALUE!`
+  for a formula it could not finish at its own depth, and a formula reading
+  it sees an error. Never the number it got: `=ISERROR(SUM(1))` refused inside
+  its argument answers TRUE, which is the one answer that is certainly wrong.
+- **`sh_recalc_all` is the one context that STORES a depth refusal**
+  (`[sh_rcall]`), and only at the fresh level: a refused top-level cell is
+  stored and stamped as `#VALUE!` there, while a referenced cell refused
+  inside another one's evaluation is left for its own turn in the loop. Every
+  save runs it first (`sh_dowrite`), from the writer's own depth - the
+  shallowest SHEET evaluates at - so **a SYLK, BIFF or Normal save writes the
+  value a formula has at the writer's depth**, and `#VALUE!` only for a
+  formula that does not fit even there. That is how a genuinely too-deep
+  formula ends: an error on screen at every paint, and an error in the record
+  and the file once a recalculation has run, with one evaluation per read and
+  no loop.
+
+What fits, measured on both kernels (tests/sheeteval.py): a paint from
+`ui_task` (its first evaluation ~150 below the top) leaves a formula ~148
+bytes, the writer (~90-100) ~208. `=ISERROR(SUM(1))` and `=ISERROR(-SUM(1))`
+fit a paint; `=ISERROR((SUM(1)))`, `=ISERROR(ABS(SUM(1)))`,
+`=ISERROR(SUM(SUM(1)))` and `=LEN(TEXT(SUM(1),"0"))` - three nested text
+functions - do not, and are `#VALUE!` on screen and their values in a saved
+file. They all fitted a paint under the old anchor, which let a check run 48
+bytes past what the stack has. A cold chain of plain references refuses at
+its sixth cell, a chain of `SUM`s at its fourth (measured against the old
+anchor; not re-measured).
 `SH_PNEST_MAX` stays as the grammar's own cap.
 
 **A range folds by walking the RECORD ARRAY, not the rectangle.** The array

@@ -621,14 +621,20 @@ SH_PNEST_MAX equ 12                  ; the parser's own nesting budget (81.3):
                                       ; level is 2 to 106 bytes of task 0's
                                       ; 512-byte stack, so the stack has a
                                       ; test of its own, in bytes, below
-SH_PSTK_MAX  equ 206                 ; 81.3: the bytes a parse may take below
-                                      ; [sh_pstk0], which sits 118 below task
-                                      ; 0's top on a 5150. Measured there: a
-                                      ; check at 118 + 206 = 324, plus the
-                                      ; deepest one-function tail after it
-                                      ; (PROPER, 132; 140 allowed), plus
-                                      ; IRQ0's 48 on whatever stack it lands,
-                                      ; is 512
+SH_PSTK_TAIL equ 140                 ; 81.3's budget, term by term: the
+SH_PSTK_IRQ  equ 64                  ; deepest one-function tail after a
+SH_PSTK_ANCH equ 44                  ; check (PROPER, 132 measured), an
+                                      ; interrupt on task 0 (the design
+                                      ; floor, STACK-SLOTS-PLAN 7.1), and the anchor's
+                                      ; depth below task 0's top - SHEET's
+                                      ; entry proc, 34 on kern_big and 44 on
+                                      ; kern_mega, one figure for one image
+SH_PSTK_MAX  equ 512 - SH_PSTK_TAIL - SH_PSTK_IRQ - SH_PSTK_ANCH
+                                      ; = 264: the bytes a parse may take below
+                                      ; [sh_pstk0], so no check runs deeper
+                                      ; than 308 below the top. It was 206
+                                      ; from an anchor measured 118 down,
+                                      ; which the tree had moved to 150-160
 
 ; --- stage 1.6: per-cell text formatting -----------------------------------
 ; Packed into the cell record's byte at +5 (previously unused padding, see
@@ -1903,7 +1909,8 @@ sh_recalc_all:
     push di
     push es
     push word [sh_cursheet]
-    xor di, di
+    mov byte [sh_rcall], 1              ; 81.3: the one context a depth
+    xor di, di                          ; refusal is STORED in
     mov cx, [sh_ncells]
     jcxz .done
 .l:
@@ -1922,6 +1929,7 @@ sh_recalc_all:
     add di, SH_C_SZ
     loop .l
 .done:
+    mov byte [sh_rcall], 0
     pop word [sh_cursheet]
     pop es
     pop di
@@ -2639,7 +2647,8 @@ sh_ovshims:
     dw sh_x_os88ui_centre                                            ; 75.3.4
 SH_OVSHIMS_N equ ($ - sh_ovshims) / 2  ; ...asserted against SH_NVEC there
 sh_entry:
-    push ax
+    mov [sh_pstk0], sp                  ; 81.3: THE STACK ANCHOR, before any
+    push ax                             ; evaluation can test against it
     push dx
     push si
     push di
@@ -32695,18 +32704,21 @@ sh_eval_cell:
     jae .toodeep
     cmp word [sh_evaldepth], 0        ; a FRESH evaluation starts clean; a
     jne .nested                       ; nested one must not, or a referenced
-    mov byte [sh_evalerr], 0          ; cell's error would be wiped on the way
+    mov word [sh_evalerr], 0          ; cell's error would be wiped on the way
+                                      ; (and sh_deeprf, its upper byte, 81.3)
     mov word [sh_sstk_sp], 0          ; back up. The string bank is reset with
     cmp sp, [sh_pstk0]                ; it, so an error path that returned
     jbe .depthok                      ; early cannot leak a level into the
-    mov [sh_pstk0], sp                ; next formula. The SHALLOWEST fresh
-    jmp short .depthok                ; evaluation is the stack's anchor
+    mov [sh_pstk0], sp                ; next formula. A fresh evaluation ABOVE
+    jmp short .depthok                ; the anchor raises it (81.3)
 .nested:
     mov ax, [sh_pstk0]                ; 81.3: and a nested one is tested in
     sub ax, sp                        ; BYTES - a cold cell is 51 to 90 of
     jb .depthok                       ; them, and five SUMs deep ran task 0
     cmp ax, SH_PSTK_MAX               ; into its canary inside SH_PNEST_MAX
-    ja .toodeep
+    jbe .depthok
+    mov byte [sh_deeprf], 1           ; a DEPTH refusal: nothing stores (81.3)
+    jmp short .toodeep
 .depthok:
     mov bx, [sh_evaldepth]
     inc word [sh_evaldepth]
@@ -32754,6 +32766,26 @@ sh_eval_cell:
     and byte [es:di+4], 0xFD          ; EVALUATING = 0 (HASFORMULA untouched)
     call sh_acc_toint                 ; DX = the truncated form, for callers
     mov dx, ax
+    ; A DEPTH REFUSAL IS NEVER A CELL'S VALUE (81.3). The bytes a formula may
+    ; use depend on where it is evaluated - a paint dispatched from inside the
+    ; Save dialog's release runs 64-74 bytes deeper than one from ui_task, so
+    ; once [sh_deeprf] is up nothing below is stored, at any level: no value,
+    ; no tag, no pass stamp, and the next read evaluates again. Every level
+    ; PUBLISHES #VALUE!, never the number it got: ISERROR() of a refused
+    ; argument answers TRUE. sh_recalc_all alone stores it, at the fresh
+    ; level - every save runs it from the writer's own, shallow depth, so a
+    ; file gets the value or, for a formula too deep even there, the error
+    cmp byte [sh_deeprf], 0
+    je .stored
+    mov al, SH_ERR_VALUE
+    mov [sh_evalerr], al
+    mov byte [sh_curtype], SH_T_ERR
+    mov [sh_curaux], al
+    cmp word [sh_evaldepth], 0        ; a referenced cell, refused inside
+    jne .out                          ; another's evaluation: its own turn
+    cmp byte [sh_rcall], 0            ; ...and a paint's, or any reader's
+    je .out                           ; but the recalculation's
+.stored:
     ; CACHING THE DOUBLE IS NOT THE FIRST THING ANY MORE, and it cannot be:
     ; sh_acc_to_cellval writes eight bytes over SH_C_VAL, and a TEXT result's
     ; slot offset lives in that same union (81.22.1). Doing it up front wiped
@@ -33216,7 +33248,7 @@ sh_pnest_enter:
     sub ax, sp                        ; sh_eval_cell keeps, past SH_PSTK_MAX
     jb .room                          ; is past task 0's stack, whatever the
     cmp ax, SH_PSTK_MAX               ; levels say (a door call alone is 72)
-    ja .full
+    ja .stkfull
 .room:
     mov ax, [sh_pnest]
     inc ax
@@ -33227,7 +33259,9 @@ sh_pnest_enter:
     pop ax
     clc
     ret
-.full:
+.stkfull:
+    mov byte [sh_deeprf], 1           ; the BYTES ran out, not the grammar's
+.full:                                ; levels: a depth refusal (81.3)
     pop ax
     mov byte [sh_evalerr], SH_ERR_VALUE
     stc
@@ -57560,7 +57594,7 @@ section .text                          ; fragment, so nothing lands after this
 ; bss (loader-zeroed, SPEC.md 21 step 5) - small now: the grid itself lives
 ; in claimed heap segments, not here.
 ; =============================================================================
-    OS88_BSS 9503                     ; +4 for os88ui_centre's vector (75.3.4); +1 for 81.120's sh_prom; +4 for SHK keyboard's vector (83.7, os88kbd.inc's HOLD from the chart module); +2 for sh_m2dseg, the macro module as DATA under kern_mega (MC7); +3 for KERN-MEGA-MEMORY-PLAN MC7: OP_BSS grew by op_at's second window and op_seg's verb; +102 for 82.16.12: the parts standard's own OP_BSS, at the chain's head (the two modules are parts of SHEET.O88 now); +48 for 82.16.11: twelve vectors, CHOUT and the SHK kernel slots; +2 for sh_df_dirty, the Data Form's typed-in flag (81.71.5); +2 for sh_pstk0, the parser's stack anchor (81.3); +2 for ch_ovfail, the chart module's failure latch (82.16.5); +38 for 81.118's ask-before-discard (sh_modified, sh_pend and sh_askmsg's OS88UI_AMAX+2); +4 at the 2026-10-20 merge for 13.18's sh_v_os88ui_sbwheel (the Paste list's wheel is in the chart module, so it reaches the resident bar library through a shim); +9 for 81.114.10 (sh_tbl_isres, sh_tbl_idx and the 7-byte DATATABLE-written bitmap); +1 for 81.114.8's re-entrancy guard; +30 for 81.114.7 (the table list, the selection and table rectangles sh_tbl_overlap compares, and sh_prot_blocked's two bytes); +67 for 81.114 Data > Table; +8 at the 2026-10-14 merge for ch_v_dec_s16/ch_v_dec_u16, os88dec.inc being resident here now (20.5.2); 81.111: Find left the vectors, sh_btfix joined; +24 for 81.108's Reference scratch;
+    OS88_BSS 9505                     ; +2 for sh_rcall, 81.3's recalculation flag (a word, for alignment); +4 for os88ui_centre's vector (75.3.4); +1 for 81.120's sh_prom; +4 for SHK keyboard's vector (83.7, os88kbd.inc's HOLD from the chart module); +2 for sh_m2dseg, the macro module as DATA under kern_mega (MC7); +3 for KERN-MEGA-MEMORY-PLAN MC7: OP_BSS grew by op_at's second window and op_seg's verb; +102 for 82.16.12: the parts standard's own OP_BSS, at the chain's head (the two modules are parts of SHEET.O88 now); +48 for 82.16.11: twelve vectors, CHOUT and the SHK kernel slots; +2 for sh_df_dirty, the Data Form's typed-in flag (81.71.5); +2 for sh_pstk0, the parser's stack anchor (81.3); +2 for ch_ovfail, the chart module's failure latch (82.16.5); +38 for 81.118's ask-before-discard (sh_modified, sh_pend and sh_askmsg's OS88UI_AMAX+2); +4 at the 2026-10-20 merge for 13.18's sh_v_os88ui_sbwheel (the Paste list's wheel is in the chart module, so it reaches the resident bar library through a shim); +9 for 81.114.10 (sh_tbl_isres, sh_tbl_idx and the 7-byte DATATABLE-written bitmap); +1 for 81.114.8's re-entrancy guard; +30 for 81.114.7 (the table list, the selection and table rectangles sh_tbl_overlap compares, and sh_prot_blocked's two bytes); +67 for 81.114 Data > Table; +8 at the 2026-10-14 merge for ch_v_dec_s16/ch_v_dec_u16, os88dec.inc being resident here now (20.5.2); 81.111: Find left the vectors, sh_btfix joined; +24 for 81.108's Reference scratch;
                                        ; +1 for 81.107's own-RETURN byte;
                                        ; +1 for 81.106's check-box kind;
                                        ; +21 for 81.103's window caption;
@@ -57769,10 +57803,18 @@ sh_evaldepth  equ sh_evalerr + 2             ; sh_eval_cell's recursion depth
 sh_pnest      equ sh_evaldepth + 2           ; live parser recursion points -
                                              ; sh_pnest_enter's counter (81.3),
                                              ; balanced so it needs no reset
-sh_pstk0      equ sh_pnest + 2              ; SP at the SHALLOWEST fresh
-                                             ; sh_eval_cell: the stack anchor
-                                             ; SH_PSTK_MAX is measured from
-sh_fbuf       equ sh_pstk0 + 2              ; SH_EVAL_MAXDEPTH * 64: one
+sh_pstk0      equ sh_pnest + 2              ; the stack anchor SH_PSTK_MAX is
+                                             ; measured from: SP at the entry
+                                             ; proc, raised by any fresh
+                                             ; sh_eval_cell above it (81.3)
+sh_deeprf     equ sh_evalerr + 1            ; byte: a DEPTH refusal happened
+                                             ; in this evaluation - nothing
+                                             ; stores (81.3). sh_evalerr's
+                                             ; upper byte, cleared with it
+sh_rcall      equ sh_pstk0 + 2              ; byte: sh_recalc_all is running,
+                                             ; the one context that stores a
+                                             ; depth refusal (81.3); +1 pad
+sh_fbuf       equ sh_rcall + 2              ; SH_EVAL_MAXDEPTH * 64: one
                                              ; formula-text copy per
                                              ; recursion level (see
                                              ; sh_eval_cell), copied out of
