@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "dd1ff520b5207faad31a122e9285ee3e4a94d9e20a399662e887120bae5d2d1f",
+  "fingerprint": "d1f2524833b38e4c6f8a2783bc218a6374d4c88e82bf08bd854ab8880a8ceb48",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,12 +8,12 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "e8d48237ac20a5cf5b248ce1f13319b1837f9de7c3fbe5231802b21d80514ed3",
+  "fingerprint": "8d03d68bf43d2bcaa579bc89006ce51b4514a464066626e183c6e4d370719d17",
   "version": 13
  },
  "VX_ABI_VER": {
-  "fingerprint": "ee81b0cbdb41411a43e970d6aa6d78bf8c91e807361912715b8562f7a028e259",
-  "version": 6
+  "fingerprint": "cff82afaef92521313eef9a96811930d1d78ebf5bb77b3eedeab62f7028d02cc",
+  "version": 8
  },
  "XM_ABI_VER": {
   "fingerprint": "114f77439b31382fb16b939b64cda26da58be28cebac546af3f9223102db339b",
@@ -2822,6 +2822,139 @@
    "to": 14
   },
   {
+   "fingerprint": "83c93b8ebef554c26c51a1b1cc0610db869e236bfa98ab28273136218188f63d",
+   "from": 6,
+   "guard": "VX_ABI_VER",
+   "reason": "VX_BLITP = 17 appended to kernel/vxabi.inc's selectors (additive: a stale VESA.DRV refuses a selector past its table, a stale kernel never sends it); VX_ABI_VER stays 6",
+   "to": 6
+  },
+  {
+   "fingerprint": "7d7cec17c3a6b5abbf43f00bd8a87ec8e2f55f706ccda10b6a09b20b9869deb9",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge vc/drv: additive SDK changes from both sides",
+   "to": 13
+  },
+  {
+   "fingerprint": "403ecb12e8d6f96823f874446955290c6508dc767954bd3ed8a32d7dd04ef1b7",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge vc/drv: additive SDK changes from both sides",
+   "to": 14
+  },
+  {
+   "fingerprint": "fc860602f8ab4501d0ee72858d94a96a0c1dcae5cdcaccc0af2a2238bc716698",
+   "from": 6,
+   "guard": "VX_ABI_VER",
+   "reason": "merge vc/drv: additive SDK changes from both sides",
+   "to": 6
+  },
+  {
+   "fingerprint": "508f16577349473e2a3c9daba32ecee430b4413e23bed76753db9515c4f17b04",
+   "from": 6,
+   "guard": "VX_ABI_VER",
+   "reason": "vxabi.inc: VXB_ORG appended at offset 60 (the current display's origin, for the arrow's cell on a packed display 1, SPEC.md 120.22) - additive, VX_ABI_VER stays 6",
+   "to": 6
+  },
+  {
+   "fingerprint": "810d5932bc25c85c6f68f0685e5b83cc729e8704b7aa4569ce0ef4fcc27321c4",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge elendilon into the VESA/MCGA branch: additive SDK changes from both sides",
+   "to": 13
+  },
+  {
+   "fingerprint": "2076409ae955f0b51f1b479a7de03a38336e0c7f02002793e29c43224333f22d",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge elendilon into the VESA/MCGA branch: additive SDK changes from both sides",
+   "to": 14
+  },
+  {
+   "fingerprint": "13682866f817f5d7086b5888c14a485191d687a0c94859a5d89ad15ffb011791",
+   "from": 6,
+   "guard": "VX_ABI_VER",
+   "reason": "VX_ABI_VER 7 (size pass vsp1 round 2): VXV_FSX's SET writes FSXM_VBE8's FSI row into the caller's block at DX:DI and the ASK answers CF alone, so the kernel's fsx_vbe, fsx_mtab row 9 and fsx_mode's fixup go; the detach clears the new VID_A_VBE8 (VXA_VBE8) with VID_A_VESA; VXB_KIND and VXB_CFGVE, which the driver never read, leave vx_blk. A version-6 VESA.DRV cannot run beside this kernel: bump, and the attach refuses the mismatch.",
+   "to": 7
+  },
+  {
+   "fingerprint": "cff82afaef92521313eef9a96811930d1d78ebf5bb77b3eedeab62f7028d02cc",
+   "from": 7,
+   "guard": "VX_ABI_VER",
+   "reason": "VX_ABI_VER 7 -> 8: VX_BK (selector 18), vid_bk's packed-display arm - SR01's Screen Off - leaves kern_big's and kern_emu's resident .text for VESA.DRV (vxp_bk). A version-7 image has no row for it and would refuse it, leaving a VESA display lit when the saver, a single-display arrangement or an fsx bracket darks it, so the attach must refuse the stale image. kern_mega keeps the arm in line and never sends VX_BK; its image's table stops before the row. Size pass vsp1 round 3.",
+   "to": 8
+  },
+  {
+   "fingerprint": "7dda15e6c1a51876333808cac117b7486804c452fdff2025e6074f02d0835e97",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OSAPI_WM_DISPLAY documents CF out (SPEC.md 39.16.4.4): 1 = the frame also reaches a colour display. An output no caller read before; every register keeps its meaning, so PKG_FMT stays 13",
+   "to": 13
+  },
+  {
+   "fingerprint": "69117730a669f0eca6a0f2fdd5ad94eebbd448dd2d0e43397b4da75cad7a6084",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OSAPI_WM_DISPLAY documents CF out (SPEC.md 39.16.4.4): 1 = the frame also reaches a colour display. An output no caller read before; every register keeps its meaning, so PKG_FMT stays 13",
+   "to": 14
+  },
+  {
+   "fingerprint": "f3f1a338a32a0d006a49a92325bf2b56facedd542363bb3ae2464c6c8b7faa6d",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OS88_WM_DISPLAY macro added: SPEC.md 39.16.4.4's CF folded into DH, source-only; no cell or record moved",
+   "to": 13
+  },
+  {
+   "fingerprint": "c43ebbaabbba841e47bd7c0a72645ef6a352d70a50786cbfb362bd924930ced3",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OS88_WM_DISPLAY macro added: SPEC.md 39.16.4.4's CF folded into DH, source-only; no cell or record moved",
+   "to": 14
+  },
+  {
+   "fingerprint": "e5d42f4ab24a04564df8ae8153ba41f43c7744fd15403a461645ad0eed011da2",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "Add SEG_FLAT32 and SEG_CALL32 verbs to OSAPI_SEG for kern_mega 386+ 32-bit flat execution (SPEC.md 50.6.11, 141.2)",
+   "to": 13
+  },
+  {
+   "fingerprint": "878d7cee30f7cba5c8d7b685f44a196f0c700c0344be05c4d24683717f1e2f30",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "Add SEG_FLAT32 and SEG_CALL32 verbs to OSAPI_SEG for kern_mega 386+ 32-bit flat execution (SPEC.md 50.6.11, 141.2)",
+   "to": 14
+  },
+  {
+   "fingerprint": "bd320b6899ce55adc001d6c827e77bd56cf9c6f79f3b63ff5914553610f16aae",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge main (#453-#456) into elendilon: SEG_FLAT32/SEG_CALL32 (main's #456) appended after the branch's additive SDK changes; nothing moved, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "2f9fdc22e0080493ee6c6906246dfb4d61c383336e58ae12f32f80ac80e57052",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge main (#453-#456) into elendilon: SEG_FLAT32/SEG_CALL32 (main's #456) appended after the branch's additive SDK changes; nothing moved, no bump",
+   "to": 14
+  },
+  {
+   "fingerprint": "fc3831676d158d2b0dfd61d9459f3384157b0833a089a2510d58d08dcca0ce8c",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge elendilon (main #453-#456, SEG_FLAT32/SEG_CALL32) with the branch's OSAPI_WM_DISPLAY CF and OS88_WM_DISPLAY macro: both additive, nothing moved, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "1e9568f115009b6ecaa259123e3be245c1a15045aa76c1051a207a798fc27c9c",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge elendilon (main #453-#456, SEG_FLAT32/SEG_CALL32) with the branch's OSAPI_WM_DISPLAY CF and OS88_WM_DISPLAY macro: both additive, nothing moved, no bump",
+   "to": 14
+  },
+  {
    "fingerprint": "74bec1fe8f4b7d9c06dec42180b9e3ae5fb055a96eac89bcabdf38f1b74f3a8f",
    "from": 13,
    "guard": "PKG_FMT",
@@ -2847,6 +2980,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "FSXP_NOW (OSAPI_FSX_PAGE AL bit 7, no retrace wait) and FSXC_PAGE1 (OSAPI_FSX_CAPS AX bit 15) added, SPEC.md 53.10.1/53.10.2: nothing built before changes meaning",
+   "to": 14
+  },
+  {
+   "fingerprint": "8d03d68bf43d2bcaa579bc89006ce51b4514a464066626e183c6e4d370719d17",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge elendilon into the Regulus branch: additive SDK changes from both sides (FSXP_NOW and FSXC_PAGE1, 53.10; FSXM_VBE8, 120.16)",
+   "to": 13
+  },
+  {
+   "fingerprint": "d1f2524833b38e4c6f8a2783bc218a6374d4c88e82bf08bd854ab8880a8ceb48",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge elendilon into the Regulus branch: additive SDK changes from both sides (FSXP_NOW and FSXC_PAGE1, 53.10; FSXM_VBE8, 120.16)",
    "to": 14
   }
  ]

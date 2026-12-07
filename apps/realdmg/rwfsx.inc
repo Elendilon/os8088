@@ -957,8 +957,7 @@ rw_hline:
     call rw_hrow                    ; DI = row b
     xchg bp, di
     mov bx, rw_htab
-    mov ch, 20
-    mov cl, 4
+    mov cx, (20 << 8) | 4
 .b:
     mov al, [si]                    ; bit 0's eight pixels
     mov ah, [si + 20]               ; bit 1's
@@ -1008,8 +1007,7 @@ rw_cline:
     mul cx
     pop dx
     add di, ax
-    mov ch, 20
-    mov cl, 4
+    mov cx, (20 << 8) | 4
 .b:
     mov al, [si]
     mov ah, [si + 20]
