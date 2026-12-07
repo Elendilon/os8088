@@ -89,3 +89,21 @@ B (+112 more) and C (+368) are affordable only if they are.
 
 An install recompiles the course to find the clean tiles, so a moved floor moves the lawns with it; `paving` and
 `mosaic`'s `.bba` files are written only when a concept that uses them is printed or installed.
+
+## A mosaic or two? (2026-12-07, after the LAMP clocks and the song) - NO ROOM
+
+The owner kept LAWNS and asked for "a mosaic or two" if it fits cleanly. MEASURED at cce9acd1 (`BB_CACHE=0`), the
+course as it stands: the 8-byte identity form **63,124** without the song (the LAMP clocks took it from 62,820),
+plus `archwaypark.bmu`'s stored **1,884** = **65,008 of 65,024: 16 bytes spare**. (`-o`'s part is 58,444 in RAM,
+LZ4 17,190.) Each medallion, added to the LAWNS as installed:
+
+| medallion | tile | blocks | 8-byte form | LZ4 | binding size |
+|---|---|---|---|---|---|
+| the start's plaza | (28, 39), yellow, z 4 | +8 | +128 | +112 | 65,136: **112 over** |
+| the terrace | (32, 28), yellow, z 7, off the route's row | +8 | +128 | +93 | 65,136: **112 over** |
+| the colonnade's court | (20, 11), yellow, z 5 | +7 | +112 | +96 | 65,120: **96 over** |
+| plaza + terrace | | +11 | +176 | +130 | 65,184: **160 over** |
+
+So neither fits: the cheapest single medallion is **96 bytes short**, a pair 160. Even a medallion shrunk into a
+tile's middle two blocks (16 x 8 px, two of them on one height sharing their blocks) would cost 32 and be 16 short.
+A mosaic needs bytes freed elsewhere in PARK first (occluder masks, or a smaller song). The LAWNS were not trimmed.
