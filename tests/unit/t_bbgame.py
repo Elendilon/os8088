@@ -149,24 +149,24 @@ with tempfile.TemporaryDirectory() as t:
                            capture_output=True, text=True)
         ok(r.returncode == 0 and os.path.getsize(img) == 368640, "the 360 KB floppy verifies")
 
-        # 5. a bigger map: XTRA on one pad more of the author's pathway (pad NP, off pad 7), NP the shipped map's
+        # 5. a bigger map: XTRA on one pad more of the author's pathway (pad NP, off pad 6), NP the shipped map's
         # pads, counted off path.bbc (13 since TREASURE VAULT's hidden pad 12, SPEC.md 142.22.11 - a literal 12
         # here collided with it: "the pads are numbered [0, ..., 12, 12]")
         ptext = open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
         np_ = len(G.re.findall(r"^pad\s+\d+\s", ptext, G.re.M))
-        p7 = G.re.search(r"^pad\s+7\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M)   # pad 7's cell, off path.bbc (a
-        x7, y7 = map(int, p7.groups())          # literal 3,10 went stale when the map moved pad 7): a straight
-        d7 = min(abs(7 - x7), abs(6 - y7))      # leg, then a diagonal one onto XTRA's (7, 6)
-        sx, sy = (7 > x7) - (7 < x7), (6 > y7) - (6 < y7)
-        p7 = "%d,%d %d,%d" % (x7, y7, 7 - sx * d7, 6 - sy * d7)
+        # its pad hangs off PLAY's (pad 6), an open lane's end, up-left of it: off pad 7 (wave 5's anchor) it
+        # broke the 14 -> 7 bypass, a secret route that must lead nowhere, and a literal cell went stale when
+        # the map moved pad 7 (2026-12-07).  Pad 6's cell is read off path.bbc
+        x6, y6 = map(int, G.re.search(r"^pad\s+6\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M).groups())
+        xx, xy = x6 - 4, y6 - 4
         pd = os.path.join(t, "map")
         os.makedirs(pd)
         shutil.copyfile(xt, os.path.join(pd, "xtra.bbc"))
         pth = os.path.join(pd, "path.bbc")
         with open(pth, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "# builder-course: xtra.bbc\npad %d XTRA 7 6\nroute 7 %d exit 0  path %s 7,6\n"
-                    "icon %d icons/first32x24.bba 0 64\n" % (np_, np_, p7, np_))
+                    + "# builder-course: xtra.bbc\npad %d XTRA %d %d\nroute 6 %d exit 0  path %d,%d %d,%d\n"
+                    "icon %d icons/first32x24.bba 0 64\n" % (np_, xx, xy, np_, x6, y6, xx, xy, np_))
         o5, w5 = os.path.join(t, "map.o88"), os.path.join(t, "w5")
         G.compose(o5, [], pathway=pth, work=w5, log=log)
         inc5 = open(os.path.join(w5, "art", "bzcourse.inc")).read()
