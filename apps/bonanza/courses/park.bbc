@@ -28,10 +28,10 @@ palette 0
 music archwaypark       # its own song (2026-12-07): a G major shuffle at Bounce Trial's tempo, its motif an ARCH (park/SONG.md)
 
 start 23 39
-clock 23 37 frame gate0   # the start: bare stone (park/CLOCKS.md)
-clock 33 26 frame gate1   # the chute: a sprig of ivy
-clock 14 21 frame gate2   # the see-saw: ivy up the piers, a flower
-clock 5 3 frame gate3     # the colonnade: in flower, a pennant
+clock 23 37 frame lamp    # the start (park/CLOCKS.md: the owner chose LAMP, 2026-12-07 - the gate is too wide for the pillars)
+clock 33 26 frame lamp    # the chute
+clock 14 21 frame lamp    # the see-saw
+clock 5 3 frame lamp    # the colonnade
 target 90
 way 23 39
 way 32 39

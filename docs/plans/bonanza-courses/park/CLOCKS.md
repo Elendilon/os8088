@@ -103,7 +103,8 @@ demo COMPLETE.
    positions (0 drawn over geometry, wholly hidden 0, 0, 0, 0 gu), a digit in the window on 99% of the route's
    frames on both cards, the clock rule met at both goals.
 
-## What the owner decides
+## What the owner decided
 
-- `gate` (installed), `dial`, or `lamp`/the default.
+- **`lamp`** (2026-12-07): "I do like the arch, but it doesn't fit where I've put the clocks (mostly on their
+  own little pillars)."  The `gate` frames stay in the tool for a course that wants them.
 - Whether the colonnade's pennant stays (it is paint, a ball behind it draws over it).
