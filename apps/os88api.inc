@@ -6885,6 +6885,21 @@ WHEEL_STEPS equ 3                ; LINES of text one wheel notch scrolls
                                  ; the seam. CF = 0 everywhere else, on every
                                  ; one-display machine included. Needs a
                                  ; kernel from this build on.
+
+; OS88_WM_DISPLAY - OSAPI_WM_DISPLAY with that CF folded into DH: a window
+; reaching a colour display reads DH = 4, everything else is the cell's own
+; (DL keeps the restrictive display's KIND, so metrics picked on it stay
+; right; SPEC.md 39.16.4.4). FOR A FACE THAT SURVIVES THE REDUCTION: black,
+; white and one dither on the mono half, so colour TEXT on a colour ground
+; (a console's attributes, a story's @set_colour) can go invisible there and
+; keeps the plain call. A planar blit is refused on the mono half as well as
+; the seam, so handle its CF. Four bytes; flags are not an output
+%macro OS88_WM_DISPLAY 0
+    call OSAPI_WM_DISPLAY
+    jnc %%k
+    mov dh, 4
+%%k:
+%endmacro
 ;
 ; -----------------------------------------------------------------------------
 ; THE DOS HANDOFF's record - OSAPI_DRV_SUSPEND with AL = 2 (SPEC.md 96.40)

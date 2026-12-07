@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "69117730a669f0eca6a0f2fdd5ad94eebbd448dd2d0e43397b4da75cad7a6084",
+  "fingerprint": "c43ebbaabbba841e47bd7c0a72645ef6a352d70a50786cbfb362bd924930ced3",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "7dda15e6c1a51876333808cac117b7486804c452fdff2025e6074f02d0835e97",
+  "fingerprint": "f3f1a338a32a0d006a49a92325bf2b56facedd542363bb3ae2464c6c8b7faa6d",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2896,6 +2896,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "OSAPI_WM_DISPLAY documents CF out (SPEC.md 39.16.4.4): 1 = the frame also reaches a colour display. An output no caller read before; every register keeps its meaning, so PKG_FMT stays 13",
+   "to": 14
+  },
+  {
+   "fingerprint": "f3f1a338a32a0d006a49a92325bf2b56facedd542363bb3ae2464c6c8b7faa6d",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OS88_WM_DISPLAY macro added: SPEC.md 39.16.4.4's CF folded into DH, source-only; no cell or record moved",
+   "to": 13
+  },
+  {
+   "fingerprint": "c43ebbaabbba841e47bd7c0a72645ef6a352d70a50786cbfb362bd924930ced3",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OS88_WM_DISPLAY macro added: SPEC.md 39.16.4.4's CF folded into DH, source-only; no cell or record moved",
    "to": 14
   }
  ]
