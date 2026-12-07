@@ -85313,6 +85313,87 @@ fence), so a package that calls it needs a kernel built from this table
 on. The release that first publishes such a package through The Wire cuts
 the next fence row.
 
+##### 39.16.4.4 `CF` = 1: a COLOUR display is spanned as well (2026-12-07)
+
+The restrictive display of §39.16.4.1 is a rule about **size**: it exists so
+that a straddler can be seen at all, and a frame sized for the CGA fits on
+the CGA. The owner's ruling: *"having paint display as 'color' on a crossing
+is fine, as long as that correctly displays - in black/white/single dither -
+on the mono screen"*, and Missile Command did exactly that before the
+extended-desktop audit (§48.27) took its depth from the restrictive display.
+The kernel already draws a colour picture correctly on a one-bit card: every
+drawing slot reduces a colour index to black, white or the 50% dither
+(§39.4), on a straddler's mono fragment as on a mono display.
+
+So `OSAPI_WM_DISPLAY` answers one more fact, in the **carry flag**:
+**CF = 1** when `DH` is 1 **and** the window's frame reaches both displays
+**and** one of them is colour (VGA, EGA or VESA). **CF = 0** otherwise - on
+every one-display machine, kern_small included, and whenever `DH` is not 1.
+`AX`, `BX`, `CX`, `SI`, `DL` and `DH` mean exactly what they meant: the
+size, band, kind and depth stay the restrictive display's.
+
+**Why the carry flag, and not another register or a new cell** (§20.2.0.1's
+written decision):
+
+- The owner refused a new cell: there are already two cells answering
+  "which display is mine" (§39.16.4.3 is the other), and a third would
+  be a third answer to the same question.
+- Every register is an output already, and DI is preserved, because the
+  C SDK's thunk holds its struct pointer there (§39.16.4.3).
+- A bit in `DH` or `DL` changes what they mean. Callers compare `DH`
+  with 1 and 4 and store it as a bit count; they compare `DL` with the
+  `VID_*` kinds. Any bit added to either reads wrong in all of them.
+- CF had no documented meaning, and the census (docs/reports/STRADDLE-COLOUR-STUDY.md)
+  found no caller testing it after this cell. An extension that no existing
+  caller can observe is a clarification: `PKG_FMT` stays 13, and
+  `tools/abi.lock.json` takes the new fingerprint with that reason.
+
+**It is OPT-IN, and that is the point.** About thirty packages read `DH` and
+some would break on a colour answer across the seam: a planar blit that
+ignores `OSAPI_GFX_BLITP`'s refusal there, or a palette that reads pixels
+back. A package asks for colour by testing CF; one that does not keeps the
+restrictive display's depth exactly as before. The study names every
+package, says which are safe, and gives the fix for each one that is not.
+
+**Live geometry, not the landing's latch.** The straddle test is
+`wm_strads` on the frame as it is now. §39.16.4.2's latch keeps the SIZE
+answer fixed across a landing, because the resize can end the straddle. The
+depth answer should follow the pixels: if the resize took the frame off the
+colour display, nothing of it is drawn in colour, and CF = 0 is the truth.
+The frame then stays still until the next drag, so the answer does not change
+under the handler.
+
+**When to ask again** is the §11.98 notification. Entering a straddle and
+leaving one are each a notification, even when the kind does not change
+(§39.16.3.3's straddle bit), so a handler that re-reads this cell sees every
+change of CF.
+
+**Its arm is `EXTD.DRV`'s: `EXT_DISPLAY`, which was already on this
+path.** The question needs the window, and only on the way in is `BX` still
+the window: the slot's own answer overwrites it with the height. So
+`ext_e_display` asks `ext_span` first, then loads the answer for
+**either** display. Before this it returned CF = 1 for display 0 and left
+the caller to load the primary. Now it loads that display itself, with
+`osapi_video`'s four loads, so CF is free to carry the span out. Resident,
+`wm_display` banks that CF across its depth arithmetic, and it clears CF on
+every colour exit and on the one-display arm. On kern_small the cell sets
+CF = 0 before it falls into `osapi_video`.
+
+**An adopter needs a kernel from this build on.** An older kernel leaves CF
+as a by-product of its own compares. On kern_big's Hercules and CGA path
+that by-product is 1, so such a package draws colour on a plain mono card
+through the kernel's reduction: legible, without the pattern tiles. That is
+benign, and it is the reason Paint and Missile Command, which ship with the
+kernel, are the first adopters.
+
+**Cost, as spans** (`tools/os88rdiff.py` against `0a0b2df97`):
+`wm_display` grows from 43 to 50 bytes on kern_big and on kern_mega (+7,
+resident `.text`). On kern_small it grows from 7 to 8 bytes (+1, the
+`clc`; section padding absorbs it in the file, which is not the point).
+`EXTD.DRV` grows by 59 bytes, none of them resident: `ext_e_display` from
+43 to 69, plus `ext_span` (23) and `ext_colour` (10). The adopters cost
+Paint +4 bytes of image (-113 against `pt_strad`) and Missile Command +9.
+
 #### 39.16.3.3 The trigger is a change of ADAPTER KIND, and there is one of it
 
 Three separate mechanisms used to decide a dragged window's size and each
@@ -96267,10 +96348,9 @@ On a colour display the picture is drawn with the ordinary colour palette.
 COLOUR** (the owner, 2026-12-07). §39.16.4's restrictive display exists so
 that a straddler can be SEEN at all - it is a rule about SIZE - and Paint
 keeps that display's size facts (`pt_scrw`, `pt_chmax`, the bands) as every
-package does. Only `[pt_mono]` departs from it: when `OSAPI_WM_DISPLAY`
-answers one bit, `pt_strad` asks whether the frame also reaches the other
-display and whether that one is VGA or EGA (`OSAPI_FSX_CAPS` with BX = the
-display number + 1, §53.1.2), and if both are true `[pt_mono]` is 0. The
+package does. Only `[pt_mono]` departs from it: `pt_screen` reads
+`OSAPI_WM_DISPLAY`'s CF (§39.16.4.4), and CF = 1 - one bit, but the frame
+also reaches a VGA, EGA or VESA display - is taken as four. The
 canvas is then drawn as colour on both halves: the VGA half in its sixteen
 colours, and the one-bit half by the kernel's own reduction of a colour
 picture to black, white and the 50% dither (§39.4) - the same pixels any
@@ -96279,24 +96359,21 @@ colour swatches while it straddles. A canvas born on that straddle is
 indexed (`pt_fmtpick`), and a planar one meets §42.13.1's conversion as it
 always has.
 
-The geometry needs no new slot, because the primary is always at the virtual
-origin and the secondary Right or Below it (§39.19.2). `OSAPI_WM_DORIGIN`
-says which display is the restrictive one. If it is the SECONDARY, the other
-is the primary at (0,0) and `OSAPI_VIDEO`'s size, and the test is an exact
-intersection with the frame. If it is the PRIMARY, the frame reaches the
-secondary exactly when it passes the primary's right or bottom edge, since
-the desktop has no hole a frame may hang into (§39.16.3). The one case that
-reads wrong is a frame hanging off the far edge of a CGA primary stacked
-over a VGA of the same width: it is told colour, and draws a colour picture
-on the CGA through the kernel's reduction - legible, only without the tiles.
+The first build of this (`pt_strad`, 117 bytes) worked the straddle out in
+Paint from `OSAPI_WM_DORIGIN`, `OSAPI_FSX_CAPS` and the primary-at-origin
+layout, and misread one layout: a frame hanging off a CGA primary stacked
+over a VGA of the same width. The kernel already knows the straddle
+(`wm_strads`), so the answer moved there for every package to ask, and
+Paint's half became one test of the carry flag.
 
 **It is re-decided exactly when it can change.** Entering a straddle and
 leaving one each set or clear `W_PKIND`'s straddle bit, so each is an
 §11.98 notification even when the kind is not (§39.16.3.3), and
 `pt_onsize`/`pt_onresize` both re-run `pt_screen` inside the landing's latch
 (§39.16.4.2). A drag that stays across the seam changes nothing and is told
-nothing, which is right: the answer is still true. Cost: +117 bytes of
-image; none on the `APP_SMALL` arm, whose kernel has one display.
+nothing, which is right: the answer is still true. Cost against the
+build before `pt_strad`: +4 bytes of image, and the same on the
+`APP_SMALL` arm, where CF is always 0.
 
 #### 42.23.1 One is WHITE, and the polarity is worth 36% of every blit
 
@@ -106214,6 +106291,24 @@ Now each question asks the display it is about:
 `mc_dispck` already ran every frame for exactly this reason: no callback
 says the window moved. It now compares both answers and re-runs
 `mc_adapter` when either changed.
+
+#### 48.27.1 …and colour again across a colour seam (2026-12-07)
+
+The audit fixed a real mismatch, but the fix also took away a capability the
+owner wants back: *"Missile Command used to work this way - color on the
+color screen, mono on the mono screen."* Before the audit, the depth came
+from `OSAPI_FSX_CAPS`, which answers the display holding the window's
+CENTRE. So a straddler mostly on the VGA played colour, and the kernel
+reduced its mono half to black, white and the dither.
+
+Now the depth comes from `OSAPI_WM_DISPLAY`'s carry flag (§39.16.4.4).
+`mc_wdisp` reads the answer as a VGA (`DL` = `VID_VGA`, `DH` = 4)
+whenever the frame also reaches a colour display, and `mc_dispck` compares that same answer every frame. The
+rule is the same one Paint follows (§42.23). Wholly on a mono card, the game
+is mono. Across a VGA seam, it is colour on both halves. The frame keeps the
+restrictive display's size, so the playfield fits on both cards. The CPU tier
+still chooses the coarse explosion ramp on an 8088 (§48.8), so the 1bpp half
+is drawn at the speed it was measured at.
 
 ## 49. TameGram — the thirteenth package (apps/tamegram/tamegram.asm)
 

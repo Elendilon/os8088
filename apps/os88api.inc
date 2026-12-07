@@ -6874,6 +6874,17 @@ WHEEL_STEPS equ 3                ; LINES of text one wheel notch scrolls
                                  ;
                                  ; Identical to OSAPI_VIDEO on a one-display
                                  ; machine, so there is nothing to test first.
+                                 ;
+                                 ; CF = 1: DH is 1, but your frame ALSO
+                                 ; reaches a colour display (a straddle,
+                                 ; SPEC.md 39.16.4.4). Draw colour if you
+                                 ; can: the kernel reduces the mono half to
+                                 ; black, white and the dither. OPT-IN - DL,
+                                 ; DH and the size are still the restrictive
+                                 ; display's, and a planar blit is refused at
+                                 ; the seam. CF = 0 everywhere else, on every
+                                 ; one-display machine included. Needs a
+                                 ; kernel from this build on.
 ;
 ; -----------------------------------------------------------------------------
 ; THE DOS HANDOFF's record - OSAPI_DRV_SUSPEND with AL = 2 (SPEC.md 96.40)

@@ -671,7 +671,11 @@ pt_screen:
     jz .prim                        ; caller's comes back                        ; no window yet (pt_geom, at launch): the
                                     ; primary is where one is about to be born
     call OSAPI_WM_DISPLAY           ; **THE DISPLAY THIS WINDOW IS ON**, not
-    jmp short .got                  ; the primary (SPEC.md 39.16.4). The two
+    jnc .got                        ; the primary (SPEC.md 39.16.4). The two
+    mov dh, 4                       ; (CF = 1: one bit, but the frame reaches a
+    jmp short .got                  ; colour display too - COLOUR, SPEC.md
+                                    ; 39.16.4.4 and 42.23; the size stays the
+                                    ; restrictive display's)
 .prim:                              ; agree on every one-display machine; they
     call OSAPI_VIDEO                ; part the moment somebody drags us onto
     mov si, MBAR_H                  ; the other card, and this handler fires on
@@ -683,18 +687,6 @@ pt_screen:
     mov [pt_dockr], cx              ; bracket's own pointer (pt_ptr_xor)
     and dh, 1                       ; DH is 4 or 1 bits a pixel, so its low bit
     mov [pt_mono], dh               ; IS "this screen is one bit"
-%ifndef APP_SMALL                   ; (kern_small has one display: nothing
-    jz .depth                       ; (ZF from the AND: colour needs no more)
-    push di                         ; ...unless the frame ALSO reaches a colour
-    mov di, sp                      ; display (SPEC.md 42.23): the window is
-    mov di, [ss:di+2]               ; the caller's BX, still on the stack, and
-    or di, di                       ; 0 (pt_geom, nothing straddles yet) is
-    jz .nost                        ; nothing to ask about
-    call pt_strad
-.nost:
-    pop di
-.depth:
-%endif                              ; straddles there)
     mov byte [pt_ncol], 16          ; one swatch for each file colour
     ; --- what the screen allows ---------------------------------------------
     sub cx, si                      ; the DESKTOP BAND, which is not CX - MBAR_H
@@ -731,71 +723,6 @@ pt_screen:
     pop bx
     ret
 
-; -----------------------------------------------------------------------------
-; pt_strad - a window across the seam onto a COLOUR display is colour
-;            (SPEC.md 42.23, the owner's rule of 2026-12-07)
-; in:  DI = the window, which OSAPI_WM_DISPLAY has just called one bit;
-;      ES = KERNEL_SEG (every pt_screen caller with a window is a callback)
-; out: [pt_mono] = 0 when the frame also reaches a VGA or EGA; all registers
-;      preserved
-;
-; The restrictive display (SPEC.md 39.16.4) keeps deciding the SIZE; this
-; decides only the depth. The primary is at the virtual origin and the
-; secondary Right or Below it (SPEC.md 39.19.2), so the restrictive display's
-; ORIGIN says which one it is and the other's place follows - no slot needed.
-; -----------------------------------------------------------------------------
-%ifndef APP_SMALL
-pt_strad:
-    push ax
-    push bx
-    push cx
-    push dx
-    push si
-    mov bx, di
-    call OSAPI_WM_DORIGIN           ; AX/DX = the restrictive display's corner
-    or ax, dx                       ; 0 = it is the PRIMARY, so the other is
-    mov bx, 2                       ; display 1 (BX = 2 asks about it, SPEC.md
-    jz .ask                         ; 53.1.2); else the other is display 0
-    dec bx
-.ask:
-    push ax                         ; (ZF's source, for the arm below)
-    call OSAPI_FSX_CAPS             ; DL = that display's kind; CF = 1 when
-    pop ax                          ; there is no such display (one display,
-    jc .out                         ; kern_small, Single mode)
-    cmp dl, VID_VGA                 ; BOTH planar kinds are 4bpp
-    je .col
-    cmp dl, VID_EGA
-    jne .out
-.col:
-    or ax, ax
-    jz .prim
-    call OSAPI_VIDEO                ; the restrictive one is the SECONDARY, so
-    cmp [es:di+W_X], ax             ; the other is the primary, (0,0) to
-    jge .out                        ; AX x BX: an exact intersection. Origins
-    cmp [es:di+W_Y], bx             ; are never negative (39.19.2), so the
-    jge .out                        ; frame's far edges are past 0 already
-    jmp short .yes
-.prim:
-    mov bx, di                      ; the restrictive one is the PRIMARY: the
-    call OSAPI_WM_DISPLAY           ; frame reaches the secondary exactly when
-    mov cx, [es:di+W_X]             ; it passes the primary's right or bottom
-    add cx, [es:di+W_W]             ; edge - the desktop has no hole for it to
-    cmp cx, ax                      ; hang into (SPEC.md 39.16.3)
-    jg .yes
-    mov cx, [es:di+W_Y]
-    add cx, [es:di+W_H]
-    cmp cx, bx
-    jle .out
-.yes:
-    mov byte [pt_mono], 0           ; COLOUR: the mono half is the kernel's
-.out:                               ; reduction of it (SPEC.md 39.4)
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    pop ax
-    ret
-%endif
 
 ; -----------------------------------------------------------------------------
 ; pt_onresize - OSAPI_WM_ONRESIZE (SPEC.md 11.98): the ADAPTER moved under us

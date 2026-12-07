@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "2076409ae955f0b51f1b479a7de03a38336e0c7f02002793e29c43224333f22d",
+  "fingerprint": "69117730a669f0eca6a0f2fdd5ad94eebbd448dd2d0e43397b4da75cad7a6084",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "810d5932bc25c85c6f68f0685e5b83cc729e8704b7aa4569ce0ef4fcc27321c4",
+  "fingerprint": "7dda15e6c1a51876333808cac117b7486804c452fdff2025e6074f02d0835e97",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2883,6 +2883,20 @@
    "guard": "VX_ABI_VER",
    "reason": "VX_ABI_VER 7 -> 8: VX_BK (selector 18), vid_bk's packed-display arm - SR01's Screen Off - leaves kern_big's and kern_emu's resident .text for VESA.DRV (vxp_bk). A version-7 image has no row for it and would refuse it, leaving a VESA display lit when the saver, a single-display arrangement or an fsx bracket darks it, so the attach must refuse the stale image. kern_mega keeps the arm in line and never sends VX_BK; its image's table stops before the row. Size pass vsp1 round 3.",
    "to": 8
+  },
+  {
+   "fingerprint": "7dda15e6c1a51876333808cac117b7486804c452fdff2025e6074f02d0835e97",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OSAPI_WM_DISPLAY documents CF out (SPEC.md 39.16.4.4): 1 = the frame also reaches a colour display. An output no caller read before; every register keeps its meaning, so PKG_FMT stays 13",
+   "to": 13
+  },
+  {
+   "fingerprint": "69117730a669f0eca6a0f2fdd5ad94eebbd448dd2d0e43397b4da75cad7a6084",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OSAPI_WM_DISPLAY documents CF out (SPEC.md 39.16.4.4): 1 = the frame also reaches a colour display. An output no caller read before; every register keeps its meaning, so PKG_FMT stays 13",
+   "to": 14
   }
  ]
 }

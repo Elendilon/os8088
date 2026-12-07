@@ -271,8 +271,9 @@ ext_e_kindnow:                  ; EXT_KINDNOW: wm_kind_now, UNGATED. The caller
                                 ; window is sized for exactly the display it
                                 ; is then told it is on
 ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
-    push di                     ; its gate. CF = 1: the window is on display
-    jnc .size                   ; 0, whose numbers the caller loads itself.
+    push di                     ; its gate. CF = 0 IN: AX/BX/CX/SI/DL for the
+    jnc .size                   ; window's display, either card, CF = 1 out
+                                ; when a colour one is spanned too (39.16.4.4).
     call wm_disp_now            ; CF = 1 IN is OSAPI_WM_DORIGIN (39.16.4.3):
     call ext_ctx_ptr            ; AX/DX = the ORIGIN of the same display, and
     mov ax, [di+VID_CTX_VX]     ; display 0's record holds (0, 0)
@@ -280,9 +281,19 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
     jmp short .p
 .size:
     call wm_disp_now
+    push ax                     ; (AL = the display, across the span test)
+    call ext_span               ; CF = 1: a colour display is spanned too
+    pop ax                      ; (SPEC.md 39.16.4.4) - asked while BX is
+    pushf                       ; still the window
     or al, al
-    stc
-    jz .p
+    jnz .sec
+    mov ax, [vid_pw]            ; display 0 IS the primary: OSAPI_VIDEO's own
+    mov bx, [vid_ph]            ; four loads (kernel.asm's osapi_video), here
+    mov cx, [vid_dock_y0]       ; so that this arm answers both cards and the
+    mov si, MBAR_H              ; span rides out with them
+    mov dl, [vid_kind]
+    jmp short .sp
+.sec:
     mov di, vid_ctx + VID_CTX_SZ ; DI = display 1's record, in line: AL is 1,
                                 ; there being two displays at most (below),
                                 ; and an exk_ hop here would be a second far
@@ -291,9 +302,31 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
     mov bx, [di+VID_CTX_CH]
     mov cx, bx                  ; NO DOCK, so the last row is the last row...
     xor si, si                  ; ...and NO MENU BAR, so the band starts at 0
-    mov dl, [di+VID_CTX_KIND]   ; (and the xor cleared CF)
+    mov dl, [di+VID_CTX_KIND]
+.sp:
+    popf
 .p: pop di
     retf
+
+; ext_span - CF = 1 when window BX's frame reaches both displays and either
+; is colour (VGA, EGA, VESA); every register kept (SPEC.md 39.16.4.4)
+;
+; THE FRAME AS IT IS NOW (wm_strads), not the landing's latch: the depth
+; follows the pixels, and a resize that took the frame off the colour card
+; leaves nothing of it drawn in colour. Two displays at most, so "either is
+; colour" is "the other one is" whenever the asker's own display is one bit.
+ext_span:
+    push ax
+    call wm_strads              ; CF = 1: not straddling...
+    cmc
+    jnc .r                      ; ...so CF = 0 out
+    mov al, [vid_ctx + VID_CTX_KIND]
+    call ext_colour
+    jc .r
+    mov al, [vid_ctx + VID_CTX_SZ + VID_CTX_KIND]
+    call ext_colour
+.r: pop ax
+    ret
 ext_e_fsrect:                   ; EXT_FSRECT: wm_fs_setrect's arm, UNGATED.
     call ext_one                ; CF = 1: one display, and the caller writes
     jb ext_e_strads.r            ; the primary's rect itself (a bare retf)
@@ -701,6 +734,16 @@ ext_mput:
 ; between them, and the copy is what keeps OSAPI_WM_DISPLAY's path (EXT_DISPLAY
 ; -> wm_disp_now -> wm_strads, wm_disp_rest) free of a far frame per display.
 ; -----------------------------------------------------------------------------
+; ext_colour - CF = 1 when kind AL draws colour (VGA, EGA, VESA - not HERC,
+; CGA or MCGA's one-bit mode 11h); clobbers AL
+ext_colour:
+    cmp al, VID_VGA
+    stc                         ; (writes CF alone: ZF is the compare's)
+    je .r
+    sub al, VID_EGA             ; EGA and VESA are the two kinds after CGA
+    cmp al, VID_VESA - VID_EGA + 1
+.r: ret
+
 ; ext_one - CF = 1 when there is ONE display ([vid_ndisp] < 2); every register
 ; kept. The test the entries open with, at two bytes a site less than the
 ; compare it stands for; wm_strads, on OSAPI_WM_DISPLAY's path, keeps its own.
