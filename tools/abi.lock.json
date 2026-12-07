@@ -1,6 +1,6 @@
 {
  "DRV_VER": {
-  "fingerprint": "1e9568f115009b6ecaa259123e3be245c1a15045aa76c1051a207a798fc27c9c",
+  "fingerprint": "e024ec91613c799863d00ac0569796518ec3a44b8cbadc6f39eaf606fa07f33d",
   "version": 14
  },
  "HD_ABI_VER": {
@@ -8,7 +8,7 @@
   "version": 9
  },
  "PKG_FMT": {
-  "fingerprint": "fc3831676d158d2b0dfd61d9459f3384157b0833a089a2510d58d08dcca0ce8c",
+  "fingerprint": "95d961fa85f235588ed6ab24c8d7f7a72b6a2f044570383aba42c1867ebb850e",
   "version": 13
  },
  "VX_ABI_VER": {
@@ -2710,6 +2710,34 @@
    "to": 14
   },
   {
+   "fingerprint": "ffc9352855bfc92b664aa6cb534789f1ecd6cf46722b82259eb784c4c0b023aa",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OSAPI_DECOMP takes DI as a preset dictionary's length (SPEC.md 20.13.3, 20.12.7.7): a contract widened, DI = 0 means what it always did, so everything built before still runs; an older kernel refuses DI != 0",
+   "to": 13
+  },
+  {
+   "fingerprint": "e44efa1e550d2010b626de01cdab7d26134a7bf84d9cf2db16124c5f8021051c",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OSAPI_DECOMP takes DI as a preset dictionary's length (SPEC.md 20.13.3, 20.12.7.7): a contract widened, DI = 0 means what it always did, so everything built before still runs; an older kernel refuses DI != 0",
+   "to": 14
+  },
+  {
+   "fingerprint": "f648f0ba33aa0884315ebbcfddbee0adc3505355b16c0eb7dee39fa2408dbb9d",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge of bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3) with elendilon's ZIP and WALL equates (SPEC.md 138, 136.12.4): both no-bump changes, together still nothing built before stops running, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "cdecb987cfd1f13c03de90581dd89f14bf96c500a90f2be4f018ca803f5d899d",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge of bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3) with elendilon's ZIP and WALL equates (SPEC.md 138, 136.12.4): both no-bump changes, together still nothing built before stops running, no bump",
+   "to": 14
+  },
+  {
    "fingerprint": "f0a2e7bf50a6d6c36c11beece165c120d8a4b7ce138616bf35bf5001ab9f80e7",
    "from": 13,
    "guard": "PKG_FMT",
@@ -2805,6 +2833,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "OS88_VID_MCGA added to os88.h: a new constant, nothing moved (SPEC.md 39.35)",
+   "to": 14
+  },
+  {
+   "fingerprint": "ee316e654820abb69566711152667c050e40bc7850b74866aa9912a1d512a21d",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge of elendilon (MCGA, the NEC signature, WC_LIVE_INSET, the NET ceilings; each a no-bump change there) into bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3): together still nothing built before stops running, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "bc52dc2ab2405df6ac02e478d60483f91d2fd4096ad7fbfe2254dec4660aaffb",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge of elendilon (MCGA, the NEC signature, WC_LIVE_INSET, the NET ceilings; each a no-bump change there) into bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3): together still nothing built before stops running, no bump",
    "to": 14
   },
   {
@@ -2952,6 +2994,20 @@
    "from": 14,
    "guard": "DRV_VER",
    "reason": "merge elendilon (main #453-#456, SEG_FLAT32/SEG_CALL32) with the branch's OSAPI_WM_DISPLAY CF and OS88_WM_DISPLAY macro: both additive, nothing moved, no bump",
+   "to": 14
+  },
+  {
+   "fingerprint": "95d961fa85f235588ed6ab24c8d7f7a72b6a2f044570383aba42c1867ebb850e",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "merge elendilon (FS_FPG, VX_BLITP/VXB_ORG, OSAPI_WM_DISPLAY CF, SEG_FLAT32/SEG_CALL32; each a no-bump change there) into bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3): together still nothing built before stops running, no bump",
+   "to": 13
+  },
+  {
+   "fingerprint": "e024ec91613c799863d00ac0569796518ec3a44b8cbadc6f39eaf606fa07f33d",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "merge elendilon (FS_FPG, VX_BLITP/VXB_ORG, OSAPI_WM_DISPLAY CF, SEG_FLAT32/SEG_CALL32; each a no-bump change there) into bounce-bonanza's OSAPI_DECOMP preset-dictionary contract (SPEC.md 20.13.3): together still nothing built before stops running, no bump",
    "to": 14
   }
  ]
