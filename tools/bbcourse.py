@@ -31031,6 +31031,8 @@ def _plan_tries(p, spent, nohop=False, hold=False, flags=None, tt=None):
         yield from _plan_waits(p, spent, fail)
         if not _NOLEAN:                             # (SPEC.md 141.14.7.4.9; _NOLEAN its red arm)
             yield from _plan_leans(p, spent, fail)
+    if getattr(p, "pstop", False) and not _NOSTOP:  # (the STOPS: the stop pass's, SPEC.md 141.14.7.4.15)
+        yield from _plan_stops(p, spent, fail)
     if hold >= 2 and not _NOBRAKE:                  # (the BRAKES: the third pass's, SPEC.md 141.14.7.4.10)
         yield from _plan_brakes(p, spent, fail)
     if hold >= 2 and not nohop:                     # (the SPRING HOPS: the third pass's, SPEC.md 141.14.7.4.11)
@@ -31073,6 +31075,83 @@ def _plan_brakes(p, spent, fail):
                 found += 1
                 if found >= PLAN_ALT:
                     return
+
+
+PLAN_COAST = (0, 8, 16, 24, 32, 40, 48)    # a STOP's coasts (SPEC.md 141.14.7.4.15): steps with no key before Grip
+PLAN_GRIPMAX = 160            # ...and the steps Grip is held for, at most, to bring the ball to rest
+_NOSTOP = False               # the STOPS' red arm (SPEC.md 141.14.7.4.15)
+
+
+def _plan_stops(p, spent, fail):
+    """_plan_tries' STOPS (SPEC.md 141.14.7.4.15): the leg's arrows up to every PLAN_HOLD_EVERY'th step (up to the
+    step they failed on, +1), then no key for each of PLAN_COAST's steps, then GRIP held until the ball is at
+    rest (grounded, under 2 AUTO_ACC on both axes) - kept only when it rests on or beside the leg's way's cell, at
+    that way's level; then the arrows on until they take the way.  A player's stop on a short landing: steer at
+    it, let go, brake before the edge, rather than arriving at full speed and bouncing off (PARK's flag under its
+    lift, 141.14.7.4.15).  The stop pass's, after every pass before it, so a course those solve keeps its route
+    byte for byte; at most PLAN_ALT"""
+    rc = getattr(p, "rcells", None)
+    w = p.wp
+    if not rc or w >= len(rc):
+        return
+    cell, lvl = rc[w]
+    nf = p.nfall
+
+    def bad(q):
+        return q.nfall != nf or q.nret or q.tout or q.mst == ST_SHATTER or q.goal
+
+    def aimed(q):                                   # (141.6's arrows with the route cut to end at the way: its
+        base = q.route                              # reach test cannot take it in passing - the AIM's cut)
+        q.route = list(base[:w + 1])
+        k = q.auto()
+        q.route, q.wp = base, w
+        return k
+    starts = [([], p)]
+    if w:                                           # (and from REST on the way before, squared up on its cell
+        r = _plan_rest(p, rc[w - 1][0], p.route[w - 1], spent)  # as a player stands on a flag before the
+        if r is not None:                           # run: a ball still carrying the last leg's speed across
+            starts.append(r)                        # the line meets the arch's pillar instead of its gap)
+    found = 0
+    steers = [(j, ln) for j in range(len(starts)) for ln in ((False, True) if not _NOLEAN else (False,))]
+    for j, ln in steers:                            # (each start steered by 141.6's arrows, then by the LEAN's
+        pre0, p1 = starts[j]                        # cardinal hold - a straight run down the row, the arrows'
+        heads, q, pre = [], _clone(p1), list(pre0)  # small corrections across it being what clip the pillar)
+        for i in range(PLAN_SEG if j else min(fail + 2, PLAN_SEG)):
+            if i % PLAN_HOLD_EVERY == 0:
+                heads.append((_clone(q), list(pre)))
+            k = _plan_lean(q, aimed(q)) if ln else aimed(q)
+            q.step(k)
+            pre.append(k)
+            if bad(q) or q.wp != w:
+                break
+        spent[0] += len(pre) - len(pre0)
+        for h, hk in heads:
+            for coast in PLAN_COAST:
+                if spent[0] > PLAN_BUDGET:
+                    return
+                q, ks, ok = _clone(h), list(hk), False
+                for i in range(coast + PLAN_GRIPMAX):
+                    k = 0 if i < coast else K_GRIP
+                    aimed(q)                        # (tracked, never steering: the model's autopilot state)
+                    q.step(k)
+                    ks.append(k)
+                    if bad(q):
+                        break
+                    if i >= coast and not q.air and abs(q.gvx) < 2 * AUTO_ACC and abs(q.gvy) < 2 * AUTO_ACC:
+                        here = (q.gx >> 12, q.gy >> 12)
+                        ok = max(abs(here[0] - cell[0]), abs(here[1] - cell[1])) <= 1 \
+                            and abs(2 * q._gc[here][0] - lvl) <= PLAN_LEVEL
+                        break
+                spent[0] += len(ks) - len(hk)
+                if not ok:
+                    continue
+                ok, rest, _f = _plan_leg(q, (), PLAN_SEG)
+                spent[0] += len(rest)
+                if ok:
+                    yield ks + rest, q
+                    found += 1
+                    if found >= PLAN_ALT:
+                        return
 
 
 _NOSPRHOP = False             # the SPRING HOPS' red arm (SPEC.md 141.14.7.4.11)
@@ -31500,7 +31579,7 @@ def route_plan(c, nohop=False, nohold=False):
     the stands', _NOBRAKE, _NOSPRHOP and _NOFALL the last resorts')"""
     memo = c.__dict__.setdefault("_hplan", {})     # (kept with the course, the compile cache's copy too;
     key = (c.ident, c.ball, nohop, nohold, _NOFLAG, _NOSTAND, _NOTSTAND, _NOSWITCH, _NORUNUP, _PLAN_SCREENREACH,
-           _NOLEAN, _NOBRAKE, _NOSPRHOP, _NOFALL, _NOJUMPHOP)   # by its identity and ball: a course edited is
+           _NOLEAN, _NOBRAKE, _NOSPRHOP, _NOFALL, _NOJUMPHOP, _NOSTOP)   # by its identity and ball: a course edited is
     if key in memo:                                 # another)
         return memo[key]
     one = not nohold and any(q["kind"] == TT_K for q in c.props)    # (a TURNTABLE's course: ONE pass, every
@@ -31512,6 +31591,8 @@ def route_plan(c, nohop=False, nohold=False):
         out = _plan_search(c, nohop, 2)
     if real and out is None and not _NOFALL:        # (the FOURTH: a fall on a flag, .12)
         out = _plan_search(c, nohop, 3)
+    if out is None and not nohold and not one and not _NOSTOP:  # (the STOP pass, last of all: .15)
+        out = _plan_search(c, nohop, True, stop=True)
     flags = _plan_flags(c)
     if out is not None and flags and not _NOFLAG and _route_nflags(c, out) < len(flags) \
             and _route_near(c, out, flags):
@@ -31574,7 +31655,7 @@ def branch_plan(c, name, want=()):
     route_plan's"""
     memo = c.__dict__.setdefault("_bplan", {})
     key = (c.ident, c.ball, name, tuple(sorted(want)), _NOFLAG, _NOSWITCH, _NORUNUP, _NOBRAKE, _NOSPRHOP, _NOFALL,
-           _NOBRLAST, _NOBRGOAL, _NOJUMPHOP)
+           _NOBRLAST, _NOBRGOAL, _NOJUMPHOP, _NOSTOP)
     if key in memo:
         return memo[key]
     tiles = branch_route(c, name)
@@ -31597,6 +31678,8 @@ def branch_plan(c, name, want=()):
         out = _plan_search(c, False, 2, route=pts, tiles=tiles, last=tiles[-1])
     if real and out is None and not _NOFALL:
         out = _plan_search(c, False, 3, route=pts, tiles=tiles, last=tiles[-1])
+    if out is None and not _NOSTOP:                 # (SPEC.md 141.14.7.4.15: the STOP pass, last of all)
+        out = _plan_search(c, False, True, route=pts, tiles=tiles, last=tiles[-1], stop=True)
     flags = [f for f in _plan_flags(c) if f[0] in want]
     if out is not None and flags and not _NOFLAG:
         q = Physics(c, play=True)
@@ -31982,7 +32065,7 @@ def _route_nflags(c, keys):
     return p.nckpt
 
 
-def _plan_search(c, nohop, hold, flags=None, route=None, tiles=None, last=None):
+def _plan_search(c, nohop, hold, flags=None, route=None, tiles=None, last=None, stop=False):
     """route_plan's depth-first search, one pass -> the keys or None.  FLAGS: the flag pass's (SPEC.md
     141.14.7.4.4), _plan_flags': the AIMS in every leg, and the goal taken only with every flag touched.
     ROUTE: way points steered in place of the course's own (branch_route's, a `branch` leg: item 8).  TILES:
@@ -31995,6 +32078,7 @@ def _plan_search(c, nohop, hold, flags=None, route=None, tiles=None, last=None):
         p0.route = list(route)
     p0.pswitch = _plan_switches(c, p0)              # (SPEC.md 141.14.7.4.7: the route's SWITCH ways)
     p0.pfall = hold >= 3                            # (SPEC.md 141.14.7.4.12: the last resort's falls)
+    p0.pstop = stop                                 # (SPEC.md 141.14.7.4.15: the stop pass's STOPS)
     _plan_end(p0, route, last)                      # (SPEC.md 141.14.7.4.13: a branch's finish is its LAST way's)
     # SPEC.md 141.14.7.4.8: the ways' WORLD cells - a leg is taken only with the ball beside its way's cell, not
     # where 141.6's screen-space reach test meets the way from another level (LODE's pen under its hoist foot)
@@ -46290,6 +46374,35 @@ def _sc_jumphop(res):
                     q.nfall, q.nret, q.nhop, "none" if red is None else "one in %d" % len(red)), bool(ok)))
 
 
+def _sc_stop(res):
+    """--selfcheck section `hopplan`, item 16 (SPEC.md 141.14.7.4.15): the STOP - ARCHWAY PARK's branch ARWAY (no
+    `guide`), its leg to the flag on a short landing before the lift: the search finds a route at its exit 1, no
+    fall, no return; RED ARM _NOSTOP (every pass before it as it was): none"""
+    global _NOSTOP
+    c = compile_course(os.path.join(COURSE_DIR, "park.bbc"))
+    runs = []
+    for arm in (False, True):
+        _NOSTOP = arm
+        try:
+            c.__dict__.pop("_bplan", None)
+            plan = branch_plan(c, "ARWAY")
+        finally:
+            _NOSTOP = False
+            c.__dict__.pop("_bplan", None)
+        q = Physics(c, play=True)
+        q.tsec = 0
+        for k in plan or ():
+            q.step(k)
+        runs.append((plan, q))
+    (plan, q), (red, _r) = runs
+    ok = plan is not None and q.goal and q.exit == 1 and not q.nfall and not q.nret and red is None
+    res.append(("16 the STOP (141.14.7.4.15): PARK's ARWAY, the flag at (9, 15) through an arch onto a short landing "
+                "before its lift - the search finds a route (%s steps), its replay at exit %s with %d falls and %d "
+                "returns; RED ARM: the stops off (_NOSTOP) finds %s" % (
+                    len(plan) if plan else "NO", q.exit, q.nfall, q.nret,
+                    "none" if red is None else "one in %d" % len(red)), bool(ok)))
+
+
 def _sc_branchplan(res):
     """--selfcheck section `hopplan`, items 13 and 14 (SPEC.md 141.14.7.4.13): a BRANCH's search - item 13, its
     LAST RESORTS: _ICEPLATE's route as a branch, branch_plan finds it with the BRAKE (Grip, no fall); RED ARM
@@ -46572,6 +46685,7 @@ def _sc_hopplan(X, res):
     _sc_lastresort(res)                             # SPEC.md 141.14.7.4.10 - .12 and 141.14.4.1.7
     _sc_branchplan(res)                             # SPEC.md 141.14.7.4.13
     _sc_jumphop(res)                                # SPEC.md 141.14.7.4.14
+    _sc_stop(res)                                   # SPEC.md 141.14.7.4.15
     # every compiled course the arrows alone finish touching every flag: its route demo is the plain
     # autopilot's, key for key
     same, n = True, 0

@@ -279906,6 +279906,61 @@ and Space, as every route demo's.
 - **Not handled**: the speed pickup is not given a move of its own (it changes no key a route presses); the
   roll-out does not brake, so a landing too fast for the way past it is still the route's to place.
 
+###### 141.14.7.4.15 The STOP: steer, let go, Grip - a short landing taken at rest (the owner, 2026-12-07)
+
+*"This section is easily completed; it doesn't need a guide or more space, it needs the autopilot to learn how
+to not bounce off. Brake alone works, as long as you are not overspeeding into the pad."* ARCHWAY PARK's
+branch ARWAY (`way 9 15`, `way 20 15`, then the lift `prop platform 20 13 4` to `way 20 5`) runs from the
+flag at (9, 15) through the archway at (16, 15) onto a 5 x 4 landing at height 1 (18 - 22, 14 - 17) whose
+far side is the void. The route search's furthest progress was way 11 and its arrival at (20, 15) at
+vx 277 - 359, in the air, over the far edge. The course has no `guide` line, so 141.14.7.4.10's BRAKES were
+never searched there, and they would not have helped: a brake held on the arrows' run still arrives clipped.
+
+**Why the arrows cannot, MEASURED on the model** against the owner's three Test Roll recordings (each
+from rest on the flag at (9, 15): RD held about 90 steps, no key for 35 - 42, then Grip for about 70 until the
+ball stops on (20 - 21, 15)):
+
+- **The line.** The leg starts with the ball still carrying the last leg's speed across the row (at (10, 16),
+  vy -326), and 141.6's arrows correct toward the way's screen point a step at a time. Either way the ball
+  crosses the arch's cell at y 14.9 - 15.0 rather than the recordings' 15.5, and meets the pillar's face at
+  x 15.6 in flight: it bounces back and falls behind the flag.
+- **The speed.** From rest on the flag and with the arrows let go at the launch, the ball leaves (11, 15) at
+  299 and comes down on the pillar too: the recordings keep RD held through the flight (it accelerates in
+  the air to 384) and let go only past (14, 15).
+
+**The STOP** (`_plan_stops`), one of a leg's tries, the last of every leg's in the STOP PASS:
+
+1. **Two starts**: the leg's own start, and REST on the way before - `_plan_rest` (141.14.7.4.5's
+   approach), the ball squared up on that way's cell as a player stands on a flag before a run.
+2. **Two steerings from each**: 141.6's arrows, and 141.14.7.4.9's LEAN, its CARDINAL hold - a straight
+   run down the row, as the recordings' RD. Both are aimed with the route cut to end at the leg's way (the
+   AIM's cut, 141.14.7.4.4), so the reach test cannot take the way in passing at full speed. The steering
+   runs up to every `PLAN_HOLD_EVERY`th step: from the leg's own start up to the step its arrows failed on
+   (+1), from rest up to `PLAN_SEG`.
+3. **Let go, then Grip**: no key for each of `PLAN_COAST`'s steps (0 - 48, in 8s), then Grip held, up to
+   `PLAN_GRIPMAX` (160) steps, until the ball is AT REST (grounded, under 2 `AUTO_ACC` on both axes, as
+   `_plan_rest`'s). Grip pressed in the air is held, as in the recordings: it bites when the ball lands.
+4. **Kept only on the landing**: the ball at rest on or beside the way's cell (one cell, Chebyshev) and at
+   its level (`PLAN_LEVEL`, 141.14.7.4.8's). Then 141.6's arrows on until they take the way. A fall, a
+   RETURN, a timeout, a shatter or a finish before that fails the try. At most `PLAN_ALT`.
+
+**The STOP PASS, last of all.** `route_plan` and `branch_plan` search it after every pass before it has
+failed - the first two (Hops; holds, waits, leans) and, on a REAL course, the LAST RESORTS (141.14.7.4.10 -
+.12): the second pass's tries with the STOPS after the leans. It needs no `guide` (`_plan_real`): it runs on
+any course or branch with no route still. A branch's STOP pass makes its world cells from the branch's way
+tiles (`rcells`, 141.14.7.4.8), as its last resorts do (141.14.7.4.13). A course with a TURNTABLE (one
+pass, 141.14.7.4.5) is not given it.
+
+- **Only a route with no route still**, so a course or branch the passes before solve keeps its keys byte
+  for byte: the pass is not reached.
+- **Red arm** `_NOSTOP`, in both memos' keys.
+- **MEASURED on PARK's ARWAY** (2026-12-07): before, the search's furthest progress was way 11 and the branch's
+  demo INPUTS ONLY (a fall at (23, 15) on its 2,183rd step). Now it is COMPLETE: 2,717 steps, 0 falls, exit 1,
+  the STOP the leg to (20, 15) - from rest on (9, 15), the LEAN's straight run, a coast, Grip, the ball at rest
+  on (19, 15) - then the lift's WAIT (141.14.7.4.3) to (20, 5) and on to the goal.
+- **Not handled**: a stop short of a way on a slope (the rest test is the ball's own, not the floor's); a
+  landing reached only by a Hop (the stop's steering presses no Space).
+
 ##### 141.14.7.5 The association, and the double-click's path
 
 The header gains `OS88_ASSOC16` with `OS88_ASSOC_EXT 'BZR'` and a document
