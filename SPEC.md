@@ -26627,7 +26627,7 @@ clicks on `Environment` landed on the drag handle. DOS.O88 itself was never
 wrong — `dos_click` and `dos_key` re-place first — and the defect was entirely
 in what a *reader* did with the cache, which is the shape to expect.
 
-**Three things refuse it**, and each falls back to exactly what happened before:
+**Four things refuse it**, and each falls back to exactly what happened before:
 
 - **The byte phase.** `gfx_save` lays the buffer out from `x1` rounded DOWN to
   a framebuffer byte, so the pixels can be replayed at another `x` only where
@@ -26651,6 +26651,20 @@ in what a *reader* did with the cache, which is the shape to expect.
   drawn in full anyway.
 - **Anything `wm_su_take` itself refuses** — no heap, a rect over 64KB, a
   degenerate content box — which leaves the slot 0 and is already handled.
+- **A landing on another ADAPTER KIND** (`kern_big`, two displays). The
+  banked pixels were drawn FOR the display the window left, and a window's
+  picture is a fact about its adapter as well as its content: a standard
+  button has 2-pixel sides on a CGA and 1-pixel sides everywhere else
+  (`os88ui_bedge`), a `WC_LIVE_INSET` title is two rows shorter there, and
+  §11.96.13.1's dither phase moves with any odd `dy`. Two 1bpp cards share
+  a depth, so the depth refusal let a Hercules picture be replayed onto a
+  CGA, and it stayed there until something else repainted it - measured on
+  `os8088_5150_both_gla` by `tests/dispcalcx.py`, 700 differing pixels in a
+  Calculator and 684 in a Disk window against a forced `wm_paint_all`. So
+  `ui_drag_size` (EXT_LAND) answers "moved" whenever the kind changed, even
+  if no word of the frame did, and the window draws itself for the card it
+  is on. It is the change of kind that §11.100.4 already tells the window
+  about; a drag that stays on one kind is unaffected.
 
 Measured after, the same drag through both builds (`make DRAGCACHE=0` is the
 A/B), Solitaire on 5150/Hercules, (231,20) → (167,20):
@@ -28868,6 +28882,16 @@ new adapter's preference, then `wm_fit`. So switching a VGA machine to its CGA
 row on the Display page gives every window its CGA size rather than the VGA one
 cut to the band — which is where most people will meet this, most machines
 having one card. The drag is the same code reached from the other side.
+
+**And it banks `W_PKIND`, because it has just sized the window for the new
+kind.** It did not, so a window opened on a CGA primary and switched to its
+Hercules still said "sized for CGA"; dragged onto a CGA secondary it read the
+landing as *no change of kind* and skipped the whole sequence — no landing
+size, no snap, no §11.98 notice — and the drag cache replayed the Hercules
+picture onto the CGA (§11.96.12's fourth refusal). That is §39.16.3.3's
+*"the state it leaves is what makes the NEXT drag do nothing"* reached from
+the adapter switch instead of from a straddle; `tests/dispcalcx.py` is the
+row.
 
 **A preference is a promise, and it is a DIFFERENT promise from
 `wm_reflows`'s** (§39.16.3.1). That routine asks "will you lay yourself out

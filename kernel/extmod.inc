@@ -861,7 +861,9 @@ ext_knote:
 ; ui_drag_size - EXT_LAND: what size should a dropped window have, and has the
 ;                adapter under it changed? (SPEC.md 11.100.3/.4, 39.16.3.3)
 ; in:       BX = the window, W_X/W_Y already clamped to where it was dropped
-; out:      CF = 0 if W_X, W_Y, W_W or W_H changed, CF = 1 if none did - the
+; out:      CF = 0 if W_X, W_Y, W_W or W_H changed OR THE ADAPTER KIND UNDER
+;           THE WINDOW DID (SPEC.md 11.96.12: the drag cache's pixels were
+;           drawn for the other card), CF = 1 if none did - the
 ;           INVERSE of the natural sense, so that mod_gone's CF = 1 reads as
 ;           "not moved" and ui_drag's `cmc` after the EXTCALL turns it back.
 ;           Every register preserved. (Far: EXT_LAND is its only caller.)
@@ -1033,6 +1035,14 @@ ui_drag_size:
                                 ; LATCH: the handler asks OSAPI_WM_DISPLAY and
                                 ; has to be told the card the kernel just sized
                                 ; it for, not the one its new frame sits on
+    push bp                     ; ...AND IT IS A CHANGE even when no word of
+    mov bp, sp                  ; the frame moved (SPEC.md 11.96.12): the
+    not word [bp+2]             ; banked W_X below is made to disagree, so the
+    pop bp                      ; answer is "moved" and ui_drag takes no drag
+                                ; cache - whose pixels were drawn for the card
+                                ; the window LEFT (a CGA's buttons have 2px
+                                ; sides, every other card's 1px), and replayed
+                                ; they stay until something else repaints
 .fin:
     xor ax, ax                  ; ...and 0 is no window, wm_wins starting well
     CSDO mov [CSEG wm_lf_win], ax ; above it

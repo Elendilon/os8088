@@ -1368,6 +1368,14 @@ wm_nat_take_wh:
                                 ; desktop band, and a fullscreen frame covers
                                 ; the bar and the dock by definition
 .told:
+%ifdef KERN_BIG
+    %2 wm_kind_bank             ; ...SIZED FOR THIS KIND NOW, so say so (SPEC.md
+                                ; 11.100.4): left stale, a window opened on a
+                                ; CGA primary and switched to its Hercules read
+                                ; a later drag onto a CGA secondary as no change
+                                ; of kind - no landing, no notice, and the drag
+                                ; cache replayed the Hercules picture there
+%endif
     WM_SZNOTE %2                ; ...and NOW tell it, unconditionally and while
                                 ; the caller's repaint is still ahead of us. An
                                 ; app that relayouts here is painted correctly
