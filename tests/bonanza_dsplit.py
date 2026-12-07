@@ -446,7 +446,7 @@ def hostile(binp, sym, c):
     def watch(mu, access, addr, size, value, ud):
         if 0x10000 <= addr < 0xF0000 and not lo <= addr < hi and not CS * 16 <= addr < CS * 16 + 0x10000 \
                 and not SS * 16 <= addr < SS * 16 + 0x10000 \
-                and not (access == UC_MEM_READ and any(a <= addr < z for a, z in rd)):
+                and not (access == UC_MEM_READ and any(r0 <= addr < r1 for r0, r1 in rd)):
             bad.append("an access at %05Xh, outside the part" % addr)
     g.mu.hook_add(UC_HOOK_MEM_WRITE, watch)
     # the READS are watched only where no read is allowed: a read hook over the STACK makes unicorn's 16-bit
@@ -454,10 +454,10 @@ def hostile(binp, sym, c):
     # part's, far-called, SPEC.md 142.60), so the hook covers the complement of the allowed ranges
     ok = sorted([(lo, hi), (CS * 16, CS * 16 + 0x10000), (SS * 16, SS * 16 + 0x10000)] + rd)
     at = 0x10000
-    for a, z in ok + [(0xF0000, 0xF0000)]:
-        if a > at:
-            g.mu.hook_add(UC_HOOK_MEM_READ, watch, begin=at, end=a - 1)
-        at = max(at, z)
+    for r0, r1 in ok + [(0xF0000, 0xF0000)]:
+        if r0 > at:
+            g.mu.hook_add(UC_HOOK_MEM_READ, watch, begin=at, end=r0 - 1)
+        at = max(at, r1)
     g.w("bz_cseg", PS, 2)
     g.call("bz_cexp")
     ram = bytes(g.mu.mem_read(PS * 16, len(st)))
