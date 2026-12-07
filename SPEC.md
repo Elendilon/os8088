@@ -96226,6 +96226,41 @@ colour indices. A saved BMP carries its 16-colour palette and packed
 nibbles, and a GIF carries the same indices through its existing encoder.
 On a colour display the picture is drawn with the ordinary colour palette.
 
+**A window across the seam between a colour display and a one-bit one is
+COLOUR** (the owner, 2026-12-07). §39.16.4's restrictive display exists so
+that a straddler can be SEEN at all - it is a rule about SIZE - and Paint
+keeps that display's size facts (`pt_scrw`, `pt_chmax`, the bands) as every
+package does. Only `[pt_mono]` departs from it: when `OSAPI_WM_DISPLAY`
+answers one bit, `pt_strad` asks whether the frame also reaches the other
+display and whether that one is VGA or EGA (`OSAPI_FSX_CAPS` with BX = the
+display number + 1, §53.1.2), and if both are true `[pt_mono]` is 0. The
+canvas is then drawn as colour on both halves: the VGA half in its sixteen
+colours, and the one-bit half by the kernel's own reduction of a colour
+picture to black, white and the 50% dither (§39.4) - the same pixels any
+colour package shows there - rather than the pattern tiles. The swatches are
+colour swatches while it straddles. A canvas born on that straddle is
+indexed (`pt_fmtpick`), and a planar one meets §42.13.1's conversion as it
+always has.
+
+The geometry needs no new slot, because the primary is always at the virtual
+origin and the secondary Right or Below it (§39.19.2). `OSAPI_WM_DORIGIN`
+says which display is the restrictive one. If it is the SECONDARY, the other
+is the primary at (0,0) and `OSAPI_VIDEO`'s size, and the test is an exact
+intersection with the frame. If it is the PRIMARY, the frame reaches the
+secondary exactly when it passes the primary's right or bottom edge, since
+the desktop has no hole a frame may hang into (§39.16.3). The one case that
+reads wrong is a frame hanging off the far edge of a CGA primary stacked
+over a VGA of the same width: it is told colour, and draws a colour picture
+on the CGA through the kernel's reduction - legible, only without the tiles.
+
+**It is re-decided exactly when it can change.** Entering a straddle and
+leaving one each set or clear `W_PKIND`'s straddle bit, so each is an
+§11.98 notification even when the kind is not (§39.16.3.3), and
+`pt_onsize`/`pt_onresize` both re-run `pt_screen` inside the landing's latch
+(§39.16.4.2). A drag that stays across the seam changes nothing and is told
+nothing, which is right: the answer is still true. Cost: +117 bytes of
+image; none on the `APP_SMALL` arm, whose kernel has one display.
+
 #### 42.23.1 One is WHITE, and the polarity is worth 36% of every blit
 
 `gfx_blit1` maps a **set bit to a LIT pixel** (§5.4.2.2) and blits a band that
