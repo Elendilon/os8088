@@ -154,14 +154,19 @@ with tempfile.TemporaryDirectory() as t:
         # here collided with it: "the pads are numbered [0, ..., 12, 12]")
         ptext = open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
         np_ = len(G.re.findall(r"^pad\s+\d+\s", ptext, G.re.M))
+        p7 = G.re.search(r"^pad\s+7\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M)   # pad 7's cell, off path.bbc (a
+        x7, y7 = map(int, p7.groups())          # literal 3,10 went stale when the map moved pad 7): a straight
+        d7 = min(abs(7 - x7), abs(6 - y7))      # leg, then a diagonal one onto XTRA's (7, 6)
+        sx, sy = (7 > x7) - (7 < x7), (6 > y7) - (6 < y7)
+        p7 = "%d,%d %d,%d" % (x7, y7, 7 - sx * d7, 6 - sy * d7)
         pd = os.path.join(t, "map")
         os.makedirs(pd)
         shutil.copyfile(xt, os.path.join(pd, "xtra.bbc"))
         pth = os.path.join(pd, "path.bbc")
         with open(pth, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "# builder-course: xtra.bbc\npad %d XTRA 7 6\nroute 7 %d exit 0  path 3,10 7,6\n"
-                    "icon %d icons/first32x24.bba 0 64\n" % (np_, np_, np_))
+                    + "# builder-course: xtra.bbc\npad %d XTRA 7 6\nroute 7 %d exit 0  path %s 7,6\n"
+                    "icon %d icons/first32x24.bba 0 64\n" % (np_, np_, p7, np_))
         o5, w5 = os.path.join(t, "map.o88"), os.path.join(t, "w5")
         G.compose(o5, [], pathway=pth, work=w5, log=log)
         inc5 = open(os.path.join(w5, "art", "bzcourse.inc")).read()
