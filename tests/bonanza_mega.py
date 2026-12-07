@@ -993,7 +993,7 @@ REDS = {
                 "    mov bx, [bz_goff]\n    and bx, 15\n    mov ax, [es:bx + BZG_NROWS]\n"
                 "    mov es, [bz_cseg]\n")],
     # the Hercules translation's store through CS: on kern_mega a code selector takes no write
-    "hxcs": [("bonanza.asm", "    es lodsb\n    xlat\n    stosb\n",
+    "hxcs": [("bzherc.inc", "    es lodsb\n    xlat\n    stosb\n",
               "    es lodsb\n    xlat\n    mov [cs:di], al             ; RED hxcs: written through CS\n"
               "    inc di\n")],
     # Grip read through the key-state map, which takes a grey arrow's fake shift as Left Shift
@@ -1017,12 +1017,12 @@ REDS["stageseg"] = [("bonanza.asm", "    xor si, si                  ; claim's o
                      "    mov si, es\n    inc si\n    mov es, si\n")]
 # wave 5b (SPEC.md 141.15.11): ROWTAB's stores through a CS override - written where the part's selector
 # is meant, a code selector on kern_mega: a #GP at the first launch's expansion
-REDS["expcs"] = [("bonanza.asm", "    lea ax, [bx + 32]\nbz_cxramp:                      ; CX words from AX, DX apart\n",
+REDS["expcs"] = [("bzcexp.inc", "    lea ax, [bx + 32]\nbz_cxramp:                      ; CX words from AX, DX apart\n",
                   "    lea ax, [bx + 32]\n.red:\n    mov [cs:di], ax             ; RED expcs: ROWTAB through CS\n"
                   "    inc di\n    inc di\n    add ax, dx\n    loop .red\n    ret\n"
                   "bz_cxramp:                      ; CX words from AX, DX apart\n")]
 # wave 6 (SPEC.md 141.16.14): the stretch entry's translation written through CS - rubber's part only
-REDS["stretchcs"] = [("bonanza.asm", "    mov si, BZ_BAL_SHAOFF       ; ...and glass's shatter entries or rubber's\n",
+REDS["stretchcs"] = [("bzherc.inc", "    mov si, BZ_BAL_SHAOFF       ; ...and glass's shatter entries or rubber's\n",
                       "    cmp byte [es:BZB_NSTR], 0   ; RED stretchcs: the stretch's first byte through CS\n"
                       "    je .rsc\n    mov al, [es:BZ_BAL_SHAOFF]\n    mov [cs:BZ_BAL_SHAOFF], al\n.rsc:\n"
                       "    mov si, BZ_BAL_SHAOFF       ; ...and glass's shatter entries or rubber's\n")]

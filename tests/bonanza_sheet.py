@@ -65,7 +65,7 @@ REDS = {
     "clamp": [("bzgame.inc", "    sub ax, dx                  ; (hic, BZ_MROWS): the hic-th's\n",
                "                                ; (red: not clamped)\n")],
     "lanes": [("bzgame.inc", "    je .n\n    call bz_lsync\n.n:\n    inc bx\n", "    je .n\n.n:\n    inc bx\n")],
-    "rowplanes": [("bonanza.asm", "    xchg ax, cx                 ; SPEC.md 141.30.12.1: its RAM length / ROWB\n"
+    "rowplanes": [("bzcexp.inc", "    xchg ax, cx                 ; SPEC.md 141.30.12.1: its RAM length / ROWB\n"
                    "    xor dx, dx                  ; counts (a SHEET's map is n rows, every other\n"
                    "    div word [es:BZC_ROWB]      ; part's BROWS)\n    xchg ax, dx\n",
                    "    mov dx, [es:BZC_BROWS]\n")],
