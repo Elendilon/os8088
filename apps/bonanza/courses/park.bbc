@@ -124,7 +124,7 @@ wall tile 14 5 flat 1
 wall tile 16 5 flat 1
 wall tile 11 5 flat 1
 wall tile 13 5 flat 1
-goal rect 4 4 6 7 flat 1
+goal rect 4 4 6 7 flat 1 exit 1     # (2026-12-07: the colonnade's goal is EXIT 1, to CASTLE CLIMB on the map)
 prop crack 35 37
 prop crack 36 37
 prop crack 37 37

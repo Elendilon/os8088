@@ -23809,7 +23809,7 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
               apps/bonanza/courses/roll.bbc apps/bonanza/courses/hop.bbc \
               apps/bonanza/courses/kite.bbc apps/bonanza/courses/lode.bbc apps/bonanza/courses/keep.bbc \
               apps/bonanza/courses/castle.bbc apps/bonanza/courses/vault.bbc \
-              apps/bonanza/courses/park.bbc
+              apps/bonanza/courses/park.bbc apps/bonanza/courses/alch.bbc apps/bonanza/courses/rail.bbc
 # (6 FIRST ROLL and 7 LITTLE HOP, the real courses 1 and 2 (wave 11; the pathway's pads 0 and 1 since
 # 2026-11-19): appended when K still mattered; the BZROLL knob that carried them is gone)
 # (8 KITE HILL, 9 LODESTONE GORGE, 10 CLOCKWORK KEEP and 11 CASTLE CLIMB (CASTL, the owner's own), 2026-11-25:
@@ -23819,6 +23819,9 @@ BZ_COURSES := apps/bonanza/courses/first.bbc apps/bonanza/courses/down.bbc \
 # (12 TREASURE VAULT (VAULT, the owner's, 2026-12-03): the HIDDEN course behind CLOCKWORK KEEP's treasury (exit 1),
 # pathway pad 12, reached only by the map's secret route; appended, so no K moved)
 # (13 ARCHWAY PARK (PARK, the owner's, 2026-12-07): pathway pad 13, page 1's lower right; appended, so no K moved)
+# (14 THE ALCHEMIST'S SCALES (ALCH) and 15 ROUNDHOUSE JUNCTION (JUNC), 2026-12-07: two of the fourteen
+# prototypes (docs/plans/bonanza-courses/protos/), STAND-INS on page 1 of the pathway's prototype layout - ALCH for
+# its hidden exit (the left lane's bypass), JUNC for its two exits (the lower-left fork); appended, so no K moved)
 # wave 8b (SPEC.md 141.19.5): THE PATHWAY, a course of its own beside BZ_COURSES (not in it: not a tour
 # course, nor the face's, nor a demo's), compiled by the same tool as BZPATH.BIN, the LAST part row
 BZ_PATH := apps/bonanza/courses/path.bbc

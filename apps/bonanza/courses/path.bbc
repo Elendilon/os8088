@@ -66,61 +66,66 @@ float  rect 0 0 64 64                       # the whole map FLOATS (the owner, 2
 pad 0 ROLL  34 41                           # First Roll: where a new game rests
 pad 1 HOP   37 38                           # Little Hop
 pad 2 DOWN  37 30                           # Downhill Decision: two exits, the split
-pad 3 MILL  25 18                           # Windmill Lane (page 1): after Kite Hill
-pad 4 PEAK  15 10                           # (page 2, 2 units up) Summit Rush standing in: the right-hand branch's end
-pad 5 MOON  11 13
-                                            # treasury SKIPS
-pad 6 PLAY   6 13
-pad 7 FIRST  3 10
-                                            # (the map has the real First Roll on pad 0): the left-hand branch's end
-pad 8 KITE  33 26                           # Kite Hill, where Windmill Lane was
-pad 9 LODE  28 30                           # Lodestone Gorge, where Moonlit Green was
-pad 10 KEEP 17 19
-pad 11 CASTL 22 24                          # Castle Climb (page 1), where Playground was: before its castle
-pad 12 VAULT 13 19                          # Treasure Vault (2026-12-03, PROTOTYPE place): HIDDEN - a SIDE pad only
-                                            # the secret route from Clockwork Keep's treasury reaches
+pad 8 KITE  33 26                           # Kite Hill
+pad 9 LODE  28 30                           # Lodestone Gorge
+                                            # page 1 (2026-12-07, the owner's sketch: four lanes; PROTOTYPE)
+pad 13 PARK 28 21                           # Archway Park: the right lane's foot, up from Kite Hill
+pad 3 MILL  24 17                           # Windmill Lane, above it
+pad 4 PEAK  20 13                           # (stand-in) the right lane's top: a course not yet made
+pad 15 JUNC 24 26                           # (stand-in) the lower-left fork, up from Lodestone Gorge: not yet decided
+pad 14 ALCH 18 24                           # (stand-in) the left lane's foot; its hidden exit is the BYPASS
+pad 6 PLAY  14 20                           # (stand-in) the left lane's top
+pad 11 CASTL 22 20                          # Castle Climb: the middle lane's foot
+pad 10 KEEP 18 16                           # Clockwork Keep, above it: the treasury's secret road goes up
+                                            # page 2 (NOT designed: where page 1's roads land for now)
+pad 12 VAULT 13 11                          # Treasure Vault: HIDDEN, straight up from the Keep (its page next)
+pad 5 MOON  13  8                           # (stand-in) up-right from the Keep's throne: an end for now
+pad 7 FIRST  8  8                           # (stand-in) where the left lane's bypass lands: an end for now
 
 # route A B exit E [secret] [gate WX WY] path WX,WY[,H] ...
 route 0 1 exit 0  path 34,41 37,38                  # First Roll -> Little Hop, right along the bottom road
 route 1 2 exit 0  path 37,38 41,34 37,30            # Little Hop -> Downhill Decision, right then up
 route 2 8 exit 0  path 37,30 33,26                  # Downhill Decision's exit 0 -> Kite Hill, UP (the Up arrow)
 route 2 9 exit 1  path 37,30 28,30                  # Downhill Decision's exit 1 -> Lodestone Gorge, UP-LEFT (Left)
-route 8 3 exit 0  path 33,26 25,18                  # Kite Hill -> Windmill Lane, up the right-hand climb into page 1
-route 9 11 exit 0  gate 27 29  path 28,30 22,24     # Lodestone Gorge -> Castle Climb, up into page 1
-route 11 10 exit 0  path 22,24 17,19
-route 10 5 exit 0  path 17,19 11,13
-                                                    # page 2
-route 5 6 exit 0  path 11,13 6,13
-route 6 7 exit 0  path 6,13 3,10
-route 3 4 exit 0  path 25,18 17,10 15,10,2          # Windmill Lane -> Summit Rush: up into page 2, then up-left UP A
-                                                    # RAMP to the summit (2 units in one cell)
-route 10 12 exit 1 secret  path 17,19 13,19   # Clockwork Keep's treasury (exit 1) -> TREASURE VAULT: drawn only once
-                                                    # taken, and a SIDE (it reaches no end): back to KEEP to go on
+route 8 13 exit 0  path 33,26 28,21                 # Kite Hill -> Archway Park, up into page 1
+route 9 15 exit 0  gate 27 29  path 28,30 24,26     # Lodestone Gorge -> the fork, up into page 1
+route 13 3 exit 0  path 28,21 24,17                 # Archway Park -> Windmill Lane, up the right lane
+route 13 11 exit 1  path 28,21 25,21 25,20 22,20    # Archway Park's colonnade (exit 1) -> Castle Climb, from its right
+route 15 14 exit 0  path 24,26 20,26 18,24          # the fork's exit 0 -> the left lane, up-left
+route 15 11 exit 1  path 24,26 23,25 23,21 22,20    # the fork's exit 1 -> Castle Climb, up, up-right, up
+route 14 6 exit 0  path 18,24 14,20                 # up the left lane
+route 11 10 exit 0  path 22,20 18,16                # Castle Climb -> Clockwork Keep, up the middle lane
+route 3 4 exit 0  path 24,17 20,13                  # Windmill Lane -> up the right lane
+route 10 5 exit 0  path 18,16 18,13 13,8            # Clockwork Keep's throne -> up-right, then up into page 2
+route 10 12 exit 1 secret  path 18,16 13,11         # the Keep's treasury (exit 1) -> TREASURE VAULT, straight up
+route 14 7 exit 1 secret  path 18,24 18,21 8,11 8,8   # the left lane's BYPASS (its foot's hidden exit): up-right,
+                                                    # then up past the lanes into page 2
+                                                    # (Summit Rush, the right lane's top, is an END for now)
 
 # icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX]: frame 0 the rest pose, the rest while the marble rests
 # here; a title on the map in place of the course's ("|" breaks a line), DX px off the icon's centre
 icon 0 icons/first32x24.bba       -128 576
 icon 1 icons/frog32x24.bba         -32 576
 icon 2 icons/fork32x24.bba          56 560  title "Downhill|Decision"  tdx -25
-icon 3 icons/mill32x24.bba          56 360  tdx -21
-icon 4 icons/summit32x24.bba        64 152
-icon 5 icons/moon32x24.bba           8 176  tdx -8
-icon 6 icons/playground32x24.bba   -72 136  tdx 8
-icon 7 icons/trial32x24.bba        -72  88  title "Bounce Trial"  tdx 14
 icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
-icon 10 icons/keep32x24.bba          8 272  title "Clockwork|Keep"  tdx 8
-icon 11 icons/castl32x24.bba      -104 352
-icon 12 icons/vault32x24.bba     -152 288  title "Treasure|Vault"
+icon 13 icons/park32x24.bba         48 408  title "Archway|Park"  tdx -8
+icon 3 icons/mill32x24.bba          56 320  title "Windmill|Lane"
+icon 4 icons/summit32x24.bba       120 272  title "Summit|Rush"
+icon 15 icons/junc32x24.bba        -16 408  title "Junction"  tdx 10
+icon 14 icons/alch32x24.bba       -152 328  title "Alchemist|Scales"
+icon 6 icons/playground32x24.bba  -152 264
+icon 11 icons/castl32x24.bba       -24 328  title "Castle|Climb"
+icon 10 icons/keep32x24.bba        -24 264  title "Clockwork|Keep"  tdx -1
+icon 12 icons/vault32x24.bba       -16 192  title "Treasure|Vault"  tdx 16
+icon 5 icons/moon32x24.bba          88 144  title "Moonlit|Green"
+icon 7 icons/trial32x24.bba        -40 112  title "Bounce Trial"
 
-# the SCENERY: art FILE SX SY (SPEC.md 141.23.2), px from page 0's CGA window's top-left corner, painted over
-# the finished picture - so each piece stands in open sky, clear of every route, icon and title.  gen.py --ship
-# writes the three files.  None is KEEP's: its pad is the one most likely to move.
-art path_kites.bba  200 -48                 # Kite Hill's kites, their strings down behind its title to its icon
-art path_cragw.bba   40 -64                 # the gorge's west wall: the mine's adit and an ore cart
-art path_crage.bba  168 -48                 # the gorge's east wall: a vein of lodestone
+# the SCENERY: art FILE SX SY (SPEC.md 141.23.2).  NONE for now (2026-12-07, the owner): KITE HILL's kites and
+# LODESTONE GORGE's crags (path_kites.bba, path_cragw.bba, path_crage.bba, still written by gen.py --ship) reached
+# up onto page 1, and a course's scenery must fit WHOLLY on its own page with its course - to be redrawn to fit.
 
 # the lives, one counter a page
 lives 29 36
-lives 21 17
+lives 21 29
 lives  7  5
