@@ -92062,6 +92062,43 @@ table for the rows the window cannot show - under a granule on every
 adapter here. Cost: 37 bytes on either build (`pt_tbpar` 28/25,
 `pt_growmax` +28, `pt_tbset` -19/-16).
 
+#### 42.6.8 On a CGA the claims are sized for the ZOOMED canvas
+
+§11.95 opens a resizable window on a CGA at the standard state, at its
+**first show** - which is after `pt_entry` has returned, so after `pt_geom`
+has claimed. Sized for the window Paint asks for (the default canvas held to
+the band), the zoom's negotiation then grew the canvas, and `pt_resize`'s
+grow claims the new canvas as a SECOND block and frees the first once the
+picture is copied. The table claim sits directly above the first canvas, so
+the second landed above the table and the first left a hole below it.
+Measured on the 128 KB CGA (`smallfrag`'s `onehole`), A:/APPS open, Paint
+launched:
+
+| step | heap |
+|---|---|
+| region | 23.5 KB at 1A20 |
+| canvas | 6.5 KB at 0E40 (448×110 asked for; the caches there moved up) |
+| table | 0.5 KB at 0FE0 |
+| zoom | canvas 8.5 KB claimed at 1000, the one at 0E40 freed |
+| after | **a 6.5 KB hole at 0E40 under two pinned claims** |
+
+kern_small has no compactor (§66.0), so that hole stays until Paint closes.
+**On a CGA `pt_geom` sizes the claims for the zoomed canvas**:
+`[pt_cwmax]` wide and `[pt_chband]` + 3 tall - the zoom's frame runs from
+`MBAR_H` to one row short of the dock (`wm_zoom`), a fresh one from
+`PT_WIN_Y` to the dock. Exactly, because a row more can cross a granule (it
+did: 9 KB against the zoom's own 8.5 KB). The test is the kernel's own -
+`VID_CGA`, out of `pt_screen` in DL - and the starting canvas and the window
+are still the default ones, so the zoom's banked user state is unchanged.
+The zoom's grow is then `pt_resize`'s in-place path: no claim, no copy, no
+free, and the canvas, the table and the region are each the size they were.
+After: canvas 8.5 KB at 0E40, table at 1060, one 38.5 KB free-or-cache run.
+Cost: 17 bytes. A load or a user's resize that outgrows the claim still takes
+the two-block path - that is a picture being replaced or a size being
+chosen, not a fresh open. The other resizable packages on the 128 KB disk
+(Note Pad, TexPad) zoom without claiming anything, and Fractal and Artful do
+not zoom.
+
 ### 42.7 Full Screen — the §53 bracket, and why NOT the §11.2 surface
 
 View ▸ Full Screen, or Ctrl+F. `pt_cmd_fs` calls `OSAPI_FSX_RUN` and nothing
