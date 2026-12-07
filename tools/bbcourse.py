@@ -1121,7 +1121,8 @@ CLOCK_STYLES = ("crystal", "pin", "tee", "board", "lamp", "spring", "frog", "bal
                 "sawlog0", "sawlog1", "sawlog2",
                 "wake0", "wake1", "wake2",
                 "cone0", "cone1", "cone2",
-                "bal0", "bal1", "bal2", "bal3")
+                "bal0", "bal1", "bal2", "bal3",
+                "gate0", "gate1", "gate2", "gate3")
 #                             (a clock's `frame`s, SPEC.md 141.18.5.2)
 CLOCK_UP = 31                 # the digits' block row's top, px above the clock tile's floor at its centre: at least, rounded up a block (the pole at least as long as the owner chose: TRIAL's first clock's, 2026-11-15)
 # SPEC.md 141.18.5.5: THE DIGITS' ANCHOR - where a frame's digits sit, px right and down of their natural spot
@@ -14370,6 +14371,99 @@ def _clock_bal(p, x0, y0, tops, pos):
 
 
 _clock_frames("bal", _clock_bal, (0, 1, 2, 3))
+
+
+# ARCHWAY PARK's `gate` (park/CLOCKS.md; palette 0's inks by index: green, red and yellow).  A little red
+# stone ARCHWAY, the course's own object in small: two piers and a head over a round-headed opening, a keystone,
+# the digits on a yellow plaque in the head (the window, framed yellow), a coping of the course's yellow and
+# green tops.  IVY climbs it as the park grows wilder down the course:
+#   gate0 (the start)       bare stone
+#   gate1 (the chute)       a sprig at the left pier's foot
+#   gate2 (the see-saw)     up the left pier and half the right, a yellow flower
+#   gate3 (the colonnade)   over the head in flower, and a PENNANT on the coping: the far goal
+# The stone, the plaque, the keystone and the coping are the face; the leaves and flowers are ink on it (no
+# block of their own); the pennant and its staff are paint
+def _clock_gate_stone(xl, xr):
+    """the course's stone across XL .. XR: a yellow lit edge, red, the red-and-black dither down the right"""
+    def ink(x, y):
+        if x == xl + 1:
+            return WHT
+        if x >= xr - 2:
+            return MAG if (x + y) & 1 else BLK
+        return MAG
+    return ink
+
+
+def _clock_gate(p, x0, y0, tops, pos):
+    a = _ClockArt(p, x0, y0)
+    cy = a.cy
+    wx0, wx1, wy0, wy1 = a.win
+    X0, X1 = wx0 - 6, wx1 + 6                       # the arch's outer edges
+    H0, H1 = wy0 - 4, wy1 + 4                       # the HEAD: from the coping's foot to the opening's crown
+    ox0, ox1 = X0 + 6, X1 - 6                       # the OPENING, between two 6 px piers
+    orx, ocx = (ox1 - ox0 + 1) / 2.0, (ox0 + ox1 + 1) / 2.0
+    spr = H1 + int(orx * 0.8)                       # the springing line: under it the opening is straight
+    a.shadow(5, 12, 3.0)
+    stone = set()
+    for y in range(H0, cy + 1):
+        for x in range(X0, X1 + 1):
+            if y > H1 and ox0 <= x <= ox1:          # a round head over straight jambs
+                if y >= spr:
+                    continue
+                u = (x + 0.5 - ocx) / orx
+                if u * u + ((spr - y) / (spr - H1 + 0.5)) ** 2 <= 1.0:
+                    continue
+            stone.add((x, y))
+    ink = _clock_gate_stone(X0, X1)
+
+    def sink(x, y):
+        if wx0 - 2 <= x <= wx1 + 2 and wy0 - 2 <= y <= wy1 + 2:
+            return WHT if (x in (wx0 - 2, wx1 + 2) or y in (wy0 - 2, wy1 + 2)) else BLK   # the plaque's frame
+        if y > H1 and x == ox1 + 2:
+            return WHT                              # the right jamb, facing the light (inside its black edge):
+                                                    # the pier's edge on a red wall and on the Hercules' grey
+        if y > H1 and x == ox0 - 1:
+            return BLK if (x + y) & 1 else MAG
+        if (y - H0) % 7 == 6 and y < cy - 2 and (x < ox0 or x > ox1 or y <= H1):
+            return BLK if (x + y) & 1 else ink(x, y)   # the courses of stone, a dotted joint
+        return ink(x, y)
+    a.blob(stone, sink)
+    a.window(WHT, None)
+    kx = int(ocx)                                   # the KEYSTONE over the opening's crown
+    a.pattern((".KKK.", "KWMMK", ".KMK."), kx - 2, H1 - 1)
+    cop = {(x, y) for y in range(H0 - 6, H0) for x in range(X0 - 2, X1 + 3)}      # the COPING
+    a.blob(cop, lambda x, y: (WHT if ((x - X0 + 2 * (y - H0)) // 5) & 1 else CYN) if y < H0 - 2 else
+           (MAG if (x + y) & 1 else BLK))
+    if pos:                                         # IVY: leaves over the stone (ink on the face, no new block)
+        def leaf(x, y, flower=False):
+            """a leaf (green, black-veined) or a FLOWER (yellow with a black eye): only on stone already drawn"""
+            rows = (".W.", "WKW", ".W.") if flower else (".C.", "CCC", "CKC", ".K.")
+            for j, r in enumerate(rows):
+                for i, ch in enumerate(r):
+                    xy = (x - 1 + i, y + j)
+                    if ch != "." and xy in a.out and a.layer.get(xy) != "shadow":
+                        a.put(xy[0], xy[1], {"C": CYN, "K": BLK, "W": WHT}[ch])
+        reach = {1: (cy - 8, None), 2: (H1 + 2, cy - 14), 3: (H0, H0)}[pos]
+        for k, y in enumerate(range(cy - 4, reach[0] - 1, -4)):        # up the LEFT pier
+            leaf(X0 + 1 + (k % 2) * 2, y, flower=(pos >= 2 and k == 3))
+        if reach[1] is not None:                                        # up the RIGHT pier
+            for k, y in enumerate(range(cy - 4, reach[1] - 1, -4)):
+                leaf(X1 - 4 + (k % 2) * 2, y, flower=(pos == 3 and k == 2))
+        if pos == 3:                                                    # over the head, round the plaque
+            for k, x in enumerate(range(X0 + 1, X1 - 1, 4)):
+                leaf(x, H0 + (k % 2), flower=(k % 3 == 1))
+            sx = X1 - 4                                                 # the PENNANT on the coping (paint):
+            for y in range(H0 - 17, H0 - 6):                            # a yellow staff, black-edged right
+                a.put(sx, y, WHT, "shadow")
+                a.put(sx + 1, y, BLK, "shadow")
+            for j, r in enumerate(("KKK.....", "MMWKK...", "MMMWWKK.", "MMMMMWWK", "MMMKKK..", "KKK.....")):
+                for i, ch in enumerate(r):
+                    if ch != ".":
+                        a.put(sx + 1 + i, H0 - 17 + j, {"K": BLK, "W": WHT, "M": MAG}[ch], "shadow")
+    return a.done(tops)
+
+
+_clock_frames("gate", _clock_gate, (0, 1, 2, 3))
 
 
 
