@@ -13993,6 +13993,21 @@ SOAK = [
         "edge",
         needs=("marty",), serial=True,
         wants=("build/apps360.img", "build/missile.o88")),
+    Row("dispcolseam", "soak", py("tests/dispcolseam.py"), 60.0,
+        "Do the packages that adopted SPEC.md 39.16.4.4 (OS88_WM_DISPLAY) "
+        "draw COLOUR on the VGA half of a VGA + Hercules straddle, a legible "
+        "black-and-white face on the Hercules half, and their own mono face "
+        "wholly on the Hercules? Arkanoid (the kind-keyed metric record, "
+        "ark_bw, must not move with the depth), Gorillas (a planar band "
+        "refused at the seam, its BLIT4 fallback) and Tracker (an os88ui "
+        "includer with its own palette). The facts are each package's depth "
+        "byte, coloured pixels in the VGA part and black and white in the "
+        "Hercules part; with the macro's two lines taken out all three go "
+        "red on the depth byte and Tracker on the pixels too. `--all` is "
+        "the wider survey",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/arkanoid.o88",
+               "build/gorillas.o88", "build/tracker.o88")),
     Row("dispnp", "soak", py("tests/dispnp.py"), 30.0,
         "Does a WIDE straddling Note Pad letter its whole row? (SPEC.md "
         "27.2.1) Since the owner's straddle cap (SPEC.md 39.16.3.6) no "

@@ -2,6 +2,9 @@
 
 **A MEASUREMENT** (docs/README.md): true of the tree at `0a0b2df97` plus the
 `straddle-colour` branch and of no other. A later census is a new file.
+The **Wave 2** section was added on `straddle-wave2`: it records what was
+adopted from this study and where the census was wrong, against the same
+census rather than a new one.
 
 ## What is being asked
 
@@ -43,6 +46,83 @@ A fourth class is not a breakage but a refusal to adopt: a package whose
 records. It must not swap `DL` for `VID_VGA` the way Missile does. Missile
 can, because its `mc_depth` reads `DL` only for depth. Such a package must
 take only the depth from CF.
+
+## Wave 2 - adopted, and what this census got wrong (branch `straddle-wave2`)
+
+The tables under **Census** are the study as it was written; this section
+is what the next wave did with them. Every adopter takes the opt-in through
+one SDK macro, `OS88_WM_DISPLAY` (apps/os88api.inc, SPEC.md 39.16.4.4.1):
+`call`, `jnc`, `mov dh, 4`, four bytes a site, DL untouched.
+
+**Adopted**, each dragged across a VGA | Hercules seam (`os8088_xt_vga_herc`,
+Right) and wholly onto the Hercules on MartyPC, with both cards captured:
+
+| package | image bytes | colour on the VGA half | mono half |
+|---|---|---|---|
+| arkanoid | +4 | bricks, 5,483 px; `ark_bw` unchanged (DL kept) | bricks in white/dither |
+| pacman | +4 (on-demand disk) | 3,672 px | legible |
+| tamegram | +4 | frame and HUD | legible |
+| stiknote | +4 (absorbed by padding) | paper colour when chosen | legible |
+| xtmp3, cdrack, waverack, modplug | +4 each | LCD faces | CDRack clean; XTMP3, WaveRack and ModPlug put some black text on a dithered grey there - readable, noisier than their mono face |
+| tracker | +8 (the site and the os88ui button) | panels | legible; the hint line sits on a dither |
+| wireball (front), cyclone, tank | +4 each | inks | legible |
+| syscheck, inputchk | +4 each | the few colour cells | legible |
+| arcade (front) | +4 | banner and list | legible; dark red buttons reduce to black, captions stay |
+| gorillas | +4 | 61,704 px; the band's BLITP is probed, refused at the seam, BLIT4 draws | the city reduced |
+| wirefleet (windowed) | +4 | the blue board; `wf_planarprobe` takes the BLIT4 path | legible |
+| pixelstein | +8 (two sites) | the title screen is grey, so nothing to see at rest; WIN4's refusal draws BLIT4 rows | legible |
+| drmario, excitebike, 1942 (fronts) | +4 each (on-demand disks for the first two) | the splash in colour | the splash reduced, coherent across the seam |
+| wirechat | +4 | Wired only when chosen; LEDs fall to their shape | legible |
+| os88ui (`OS88UI_BIMG`) | +4 in every user of the button macro (Video, Pixel, Tracker, MIDIRack) | colour button pictures | reduced |
+| ~~midirack~~ | adopted, looked at, **taken back** | the colour face | every light-grey caption strip and button caption a solid black bar: the grey ring round a caption reduces to black with the ink |
+
+Screenshots: one straddle composite (VGA part, a gap, Hercules part, x2)
+and one wholly-on-Hercules crop a package, in the evidence folder of the
+session. `tests/dispcolseam.py` is the gate: Arkanoid, Gorillas and Tracker
+in the row, every adopter's pixels under `--all`; with the macro's two
+added lines removed it goes red on all three depth bytes.
+
+**What the census got wrong**, found by reading the sites again:
+
+- **WireChat, Gorillas, WireFleet, BreadXT and Desk Clock were not "would
+  break".** Each one's planar blit is either preceded by a BLITP *probe*
+  that refuses on a straddle (Gorillas' band, WireFleet's
+  `wf_planarprobe`, BreadXT's `bx_nop`, Desk Clock's `dk_mode`) or
+  followed by a caller that tests the carry (WireChat's `wc_led` returns
+  BLITP's CF to `jnc .out`, then draws the one-bit shape). The heuristic
+  looked three lines after the call and missed both shapes. WireChat,
+  Gorillas and WireFleet are adopted with no conversion.
+- **"Refused across a seam" is not the whole refusal**: BLITP also refuses
+  a block wholly on the mono half (a 1bpp adapter). So a fallback has to
+  draw the WHOLE mono half, not one seam column.
+- **The fixes proposed for Browser and WireFleet were wrong.** Both fall
+  to a path whose data is not the planar store: WireFleet's `.packed` is
+  only correct because the probe already chose it, and the Browser's
+  `.deep` is the depth copy of SPEC.md 120.24, not its planar cells. The
+  Browser is NOT adopted: a refused planar image cell has nothing to draw
+  it from, and fixing that is a planar-to-packed fallback, which is a
+  design, not a site.
+- **A fourth class breaks: colour TEXT on a colour ground.** The reduction
+  sends colours 1-6 to black, so a console's red-on-black is invisible on
+  the mono half. Telnet (`con_mono`), DOS (`con_mono`), Frotz
+  (`@set_colour`) and 2BASIC's console keep the plain call. The census
+  rated Telnet and Frotz safe and DOS "probably safe"; all three were wrong.
+- **Desk Clock and isoTron gain nothing.** Their colour face is a planar
+  band chosen by a probe that refuses on a straddle whatever DH says.
+  Desk Clock would lose its one-plane wallpaper sample (`dk_dbpp` = 4
+  against `[ck_np]` = 1 sends it to `ck_gwhite`). Neither is adopted.
+
+**Left as studied**: WIN16 (the read-back and DDB format work is past the
+~80 bytes it was given), the C packages (no C package wanted colour on a
+straddle this wave, so `os88_wm_display_cf` is not added), Boratype,
+PacCMan and DotDel (unread), and the Browser above.
+
+**Seen in passing, not this work's**: in every capture MartyPC's
+Hercules raster starts 16 px into the card's row (a window frame at local
+x 15 reads at -1), so the seam column reads blank in the composites, title
+captions included. That is the emulator's raster, not a lost cell: the
+gap is the same for kernel-drawn chrome as for package pixels, and
+SPEC.md 39.14.11's seam cut is measured by `tests/dispseam.py`.
 
 ## Method
 
