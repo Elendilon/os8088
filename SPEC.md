@@ -155210,10 +155210,11 @@ gate.
 ### 81.3 Formulas — a text grammar, re-parsed on demand
 
 A formula is stored as **text** and parsed each time it is evaluated. There is
-no compiled form and no dependency graph. The grammar is recursive descent:
+no compiled form and no dependency graph. The grammar, loosest first:
 
 ```
-  cmp    := expr (('='|'<'|'>'|'<='|'>='|'<>') expr)?
+  cmp    := cat (('='|'<'|'>'|'<='|'>='|'<>') cat)*   ; left-associative
+  cat    := expr ('&' expr)*
   expr   := term (('+'|'-') term)*
   term   := pow (('*'|'/') pow)*
   pow    := factor ('^' pow)?              ; RIGHT-associative
@@ -155224,7 +155225,21 @@ no compiled form and no dependency graph. The grammar is recursive descent:
 
 `^` is right-associative, so `2^3^2` is 512 and not 64, and it binds tighter
 than `*` and looser than unary minus — Excel's own precedence, in which `-2^2`
-is `-(2^2)`.
+is `(-2)^2`, 4, and `-2^0.5` is `#NUM!`. There is no `%` operator: `=50%` is
+`#VALUE!`.
+
+**The five binary levels are ONE loop, `sh_pops`, by precedence climbing.**
+`sh_pcmp` parses a factor and enters the loop at level 0; the loop takes every
+operator at least as tight as the level it was entered at (0 a comparison, 1
+`&`, 2 `+` `-`, 3 `*` `/`, 4 `^`). An operator's right operand is a factor and
+the loop one level tighter - at its OWN level for `^`, which is what makes it
+right-associative - and the operator banks the level it was taken at so it can
+carry on after. `sh_pcmpcont` resumes the loop with the current value as the
+left operand, which is how `sh_prange` hands back a lone reference that did
+not start a range (`=SUM(A1^2)`, `=SUM(A1*2+1,A2)`). `sh_pcmp`'s contract is
+unchanged - SI in and out, the value in `sh_acc`, BX, CX and DX kept - so its
+82 callers are too. It was five routines calling each other, so every operand,
+`=A1` included, went six calls deep before it was read.
 
 **Cycle detection is the EVALUATING flag, not a graph.** `sh_eval_cell` sets
 bit 1 of `+4` on entry and clears it on exit; a nested evaluation that reaches
@@ -155245,12 +155260,11 @@ folds); past it the parse refuses with `#VALUE!` instead of running SP off the
 stack's floor into `.lowbss`, the same refusal shape too-deep cell recursion
 already has.
 
-**A level is not a size, so the stack is tested in BYTES first.** Measured on
-a 5150 (task 0's water, 0xCC fill): a `(` is 12 bytes, a resident call 55, a
-CHART.OVL door call (`LEN`, `TEXT`, ...) 72, a cold cell 51 to 90, and a
-pending operator up to 44 more that charges nothing - so `=SUM(B2)` five
-cells deep, ten units of twelve, ran task 0 into its canary and
-`sch_stkdie`. Both `sh_eval_cell` (a nested cell as too deep) and
+**A level is not a size, so the stack is tested in BYTES first.** A cold cell
+is 51 to 90 bytes and a pending operator up to 44 that charges nothing, and
+before the lean evaluator below a `(` was 12, a resident call 55 and a door
+into the chart module (`LEN`, `TEXT`, ...) 72 - so `=SUM(B2)` five cells
+deep, ten units of twelve, ran task 0 into its canary and `sch_stkdie`. Both `sh_eval_cell` (a nested cell as too deep) and
 `sh_pnest_enter` (a recursion point) refuse once SP is more than
 `SH_PSTK_MAX` bytes below `[sh_pstk0]`, the stack ANCHOR. It is §26.10.3's
 `LNK_SPMIN` idea inside a package, which cannot name `STK0_BOT`, so the
@@ -155261,15 +155275,17 @@ the worst anchor:
 |---|---|---|
 | task 0's stack | 512 | `STK0_SIZE` (§2.1) |
 | the deepest one-function tail after a check | 140 | `PROPER`, measured 132 on the 5150 |
-| an interrupt landing on task 0 | 64 | the interrupt floor, the worst real machine's (STACK-SLOTS-PLAN 7.1) |
+| an interrupt landing on task 0 | 80 | the interrupt floor, the worst real machine's (STACK-SLOTS-PLAN 7.1), 64, and ~16 more for a mounted `SOUND.DRV` (§8.7.5) |
 | the anchor's depth below the top | 44 | SHEET's entry proc: 34 on kern_big, 44 on kern_mega |
-| **`SH_PSTK_MAX`** | **264** | 512 - 140 - 64 - 44: no check runs deeper than 308 below the top |
+| **`SH_PSTK_MAX`** | **248** | 512 - 140 - 80 - 44: no check runs deeper than 292 below the top |
 
-The interrupt term is the bare machine's. A mounted `SOUND.DRV` adds ~16 to
-every interrupt (§8.7.5), which this budget does not carry: measured at 80,
-a paint fitted none of the formulas below, `=ISERROR(SUM(1))` included, and
-`=LEN(TEXT(SUM(1),"0"))` refused at the writer too. That is a choice made with
-the numbers in view, and the place to change it is `SH_PSTK_IRQ`.
+**The interrupt term carries `SOUND.DRV`, and that is a choice the lean
+evaluator bought.** At the bare machine's 64 the budget was 264, and before
+the evaluator below was lean, 80 fitted none of the depth cases at a paint.
+Now the deepest of them has 10 bytes to spare at the deepest paint there is,
+so the honest reserve is the one a machine with sound needs. The tail term is
+the pre-lean `PROPER` figure, not re-measured: the lean door is 12 bytes
+shorter, so it is an over-estimate. `SH_PSTK_IRQ` is the place to change it.
 
 **The anchor is SP at SHEET's entry proc**, raised (never lowered) by every
 fresh evaluation that starts above it. It used to be the shallowest fresh
@@ -155314,17 +155330,94 @@ the cell, so:
   and the file once a recalculation has run, with one evaluation per read and
   no loop.
 
-What fits, measured on both kernels (tests/sheeteval.py): a paint from
-`ui_task` (its first evaluation ~150 below the top) leaves a formula ~148
-bytes, the writer (~90-100) ~208. `=ISERROR(SUM(1))` and `=ISERROR(-SUM(1))`
-fit a paint; `=ISERROR((SUM(1)))`, `=ISERROR(ABS(SUM(1)))`,
-`=ISERROR(SUM(SUM(1)))` and `=LEN(TEXT(SUM(1),"0"))` - three nested text
-functions - do not, and are `#VALUE!` on screen and their values in a saved
-file. They all fitted a paint under the old anchor, which let a check run 48
-bytes past what the stack has. A cold chain of plain references refuses at
-its sixth cell, a chain of `SUM`s at its fourth (measured against the old
-anchor; not re-measured).
-`SH_PNEST_MAX` stays as the grammar's own cap.
+**The lean evaluator: what a level costs.** Three changes, all behind
+`sh_pcmp`'s unchanged contract:
+
+- the precedence loop above, so an operand is a factor and one return address
+  rather than six;
+- **a function call's fold state is a RECORD, not eleven words of task 0's
+  stack.** `sh_pfunc` banks BX, CX, DX, DI, `sh_stbusy` and
+  `sh_pfid`..`sh_phave` (24 bytes, `SH_PFREC`) in the evaluator's bank and
+  restores them on the way out, so its stack frame is its return address;
+  `sh_pident` reaches it by a tail jump, keeping nothing either. The bank is
+  the string stack's own area made 72 bytes bigger (`SH_SPOOL`): strings
+  grow up from its bottom and records down from its top, and either refuses
+  with `#VALUE!` where they would meet - a DEPTH refusal for a record, since
+  how full the bank is depends on what called the formula. That is six
+  strings under three live calls, and all `SH_PNEST_MAX` + 1 calls there can
+  be under one string. It shares the string stack's bss because SHEET's
+  63.5KB window (`APP_MAX_SIZE`) had 140 bytes free and thirteen records of
+  their own are 312;
+- **the module door keeps no registers.** `shm_pinfo` and `shm_ptext` -
+  reached only from `sh_pfunc`, which keeps its own - lost their four saves
+  and return far straight out of the module's verb table, and `sh_pdoor`
+  calls the module without `ch_ovcall`'s extra return. 12 bytes a door call.
+
+Measured on both kernels (an instrumented SHEET; MartyPC's 5150 and Bochs),
+from `sh_eval_cell`'s `.depthok` to the deepest `sh_pnest_enter` a formula
+reaches, kern_big and kern_mega alike:
+
+| formula | lean | before | what a level is now |
+|---|---|---|---|
+| `=ISERROR(SUM(1))` | 36 | - | a door call 30 (two parser returns 4, `sh_pfunc`'s call 2, `sh_pinfo`'s BP 2, the far call 4, the module 18 - `sh_pargclass`'s saves and its far call back), `SUM` 4 and its `sh_pnest_enter` 2 |
+| `=ISERROR((SUM(1)))` | 40 | - | a `(` 4 |
+| `=ISERROR(ABS(SUM(1)))` | 42 | 178 | `ABS` 6 (was 48), `SUM` 4 (was 46), `ISERROR` 30 (was 84) |
+| `=ISERROR(SUM(SUM(1)))` | 46 | - | a `SUM` inside a `SUM`'s fold 10 |
+| `=LEN(TEXT(SUM(1),"0"))` | 42 | - | two door calls, the text door by `sh_pstrarg` |
+
+**What fits now, every depth case at every paint.** A paint from `ui_task`
+starts its first evaluation ~160 below task 0's top on both kernels; the
+writer's recalculation ~90-100; and the dialog-close paint - the deepest
+SHEET has - 214 on kern_big and 234 on kern_mega. Against the 248 budget, at
+the dialog-close paint, `=ISERROR(SUM(SUM(1)))` has **20 bytes to spare on
+kern_big and 10 on kern_mega**, and the others more (measured, not derived:
+the deepest check each formula made, below the anchor, over an open and a
+Save As). So **three nested functions fit every paint and the writer, with
+`SOUND.DRV`'s interrupt reserve, on both kernels** - one of them a door into
+the chart module, or two doors and a resident call. A fourth resident level
+(4-10 bytes) fits kern_mega's dialog-close paint at the margin; a fourth that
+is a door does not, and is `#VALUE!` on screen there and its value in the
+saved file, as above. tests/sheeteval.py reads the five depth cases off the
+glass at the open's paint and after Save As's dialog has closed over them.
+
+**It is a stack saving, not a speed one.** One measurement, MartyPC's 5150,
+the time of each `sh_eval_cell` a Save's recalculation makes over 50
+off-screen cells: `=A1+A2*A3-A4/2+A1^2` is 78.6 ms a cell before and 78.7
+after (+0.15%), `=ABS(A1)+SUM(A1,A2)+MAX(A3,ABS(A4))` 49.0 and 49.3
+(+0.7%). The float routines are the cell's time; the loop's re-dispatch after
+each operator and the record's string moves cost a few hundred cycles more
+than the calls and pushes they replaced.
+
+The cost in bytes, by span: SHEET's resident image +88 (55,312 to 55,400:
+the loop +45 over the five routines it replaced and `sh_prange` -12,
+`sh_pfunc`'s record +43, the inline door +6, `sh_pident` +4, `sh_spush` +3),
+bss +74 (the 72 and `sh_pfsp`), leaving 45 bytes of the window. The chart
+module loses the two wrappers and the two routines' saves. A cold chain of plain references refused at its sixth cell and a chain
+of `SUM`s at its fourth before the lean work (against the old anchor; not
+re-measured). `SH_PNEST_MAX` stays as the grammar's own cap.
+
+**A stack of its own was considered and not built.** The owner weighed moving
+the evaluation onto a heap claim of SHEET's own - an SS:SP swap at each fresh
+evaluation, every kernel call hopping back to `LOW_SEG`, a 1,536-byte movable
+claim with its own interrupt reserve - against making the levels lean, and
+chose lean for now. The measurement it was weighed on, task 0's stack at the
+first refusal of `=ISERROR(ABS(SUM(1)))` at a kern_big paint, before:
+
+| frame | bytes | what they were |
+|---|---|---|
+| `ui_task` down to SHEET's anchor | 34 | the entry proc's depth |
+| kernel paint dispatch | 58 | `wm_pkgcall` and the paint walk; kern_mega adds a 10-byte catch frame a callback |
+| `sh_paint` .. `sh_eval_cell` | 60 | SHEET's paint chain |
+| `ISERROR(` | 84 | `sh_eval_cell`'s call 2, the six-call precedence chain 12, `sh_pident` 10, `sh_pfunc` 24, the module door 36 |
+| `ABS(` | 48 | chain 12, `sh_pident` 10, `sh_pfunc` 24, `sh_pabs` 2 |
+| `SUM(` | 46 | chain 12, `sh_pident` 10, `sh_pfunc` 22 + its call to `sh_pnest_enter` 2 |
+
+Half of a level was `sh_pfunc`'s banked globals and a quarter the precedence
+chain, which is what the three changes above took out. The claim would also
+take the formula's depth off task 0 entirely; it costs ~160 resident bytes, a
+kernel-call gate whose missed site is silent corruption, and a lent stack on
+kern_mega, and it stays the answer if formulas ever have to nest deeper than
+this.
 
 **A range folds by walking the RECORD ARRAY, not the rectangle.** The array
 is sorted by (packed row, col) — §81.1 — so `sh_foldrange` binary-searches the
