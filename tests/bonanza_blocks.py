@@ -48,12 +48,12 @@ VS = 0x9000                     # the VGA part's
 ES0 = 0xA000                    # an empty segment: bz_vbseg (its first six bytes the zero bz_bsegs: no balls)
 
 REDS = {
-    "mask2": [("bonanza.asm", "    mov ah, dl\n    and ah, 0fh\n", "    mov ah, dl\n    and ah, 3\n")],
-    "swap": [("bonanza.asm", "    mov ah, dl\n    and ah, 0fh\n    shl ax, cl\n",
+    "mask2": [("bzcexp.inc", "    mov ah, dl\n    and ah, 0fh\n", "    mov ah, dl\n    and ah, 3\n")],
+    "swap": [("bzcexp.inc", "    mov ah, dl\n    and ah, 0fh\n    shl ax, cl\n",
               "    mov ah, dl\n    shr ah, cl\n    shl ax, cl\n"),
-             ("bonanza.asm", "    es lodsb                    ; the odd cell: the high nibble\n    mov ah, dl\n"
+             ("bzcexp.inc", "    es lodsb                    ; the odd cell: the high nibble\n    mov ah, dl\n"
               "    shr ah, cl\n", "    es lodsb\n    mov ah, dl\n    and ah, 0fh\n")],
-    "noform": [("bonanza.asm", "    dw bz_cxnib                 ;", "    dw bz_cxret                 ;")],
+    "noform": [("bzcexp.inc", "    dw bz_cxnib                 ;", "    dw bz_cxret                 ;")],
 }
 
 

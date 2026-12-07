@@ -268265,7 +268265,8 @@ build might run at all'."* Every "256KB 5150" figure in the waves below
 time, not a requirement: a design decision is held to a 640KB machine, and
 whether a limited build runs on 256KB is asked once, at the end.
 
-The image and bss stay under one segment. The parts are fetched on the
+The image and bss stay under one segment (141.60: the code a load runs once
+is a part, so the per-lane tables have room to grow). The parts are fetched on the
 DESKTOP before the bracket (a refusal can then toast), the two for the adapter
 in use: the course part (16 + 25,600 + 16N bytes, at most 42,000) and the
 ball part (16 + 320 + 20,480 bytes). The box buffers are bss: TWO of at
@@ -294367,6 +294368,8 @@ future (downhill is unlikely to remain the largest course)."*
   `BG_INPART`), an 11-byte stub resident: **388 bytes spare**. The shipped
   build assembles the routine resident as before, byte for byte;
   `tools/bzballchk.py` generates all three balls exactly from both forms.
+  *Since 141.60 the generator is the LOAD PART's in every build; the test
+  part's vector is gone.*
 - **"Three claims left pinned" was the row reading INSIDE a bracket**
   (`bonanzaexit`, the CGA's Esc, the Hercules's F, the VGA's Esc in a
   tube - a different way on each run). The row read the heap once the
@@ -313317,3 +313320,119 @@ that reads the bit - the part and the course always ship in one build.
   from the model at step 60, the guest taking the ball at the mouth.
 - The builder: the teleport inspector's tick box *Must land on the pad (not just pass over it)* (bbedopts'
   `contact` row, held by `t_bbedit`'s option samples).
+
+### 141.60 The LOAD PART: lasting headroom in the 64KB (the owner, 2026-12-07; on `bonanza-headroom`)
+
+**The pressure.** BONANZA's image and bss share one segment, and `os88pkg`
+refuses the package past `APP_MAX_SIZE` (0xFE00, 65,024 bytes). At `cce9acd1`
+they were **54,510 + 10,474 = 64,984: 40 bytes spare**. The bss grows with the
+COURSES: every per-lane table (`bz_ldrw`, `bz_lage`, `bz_ltrc`, `bz_pkick`,
+... in `bzwheel.inc` and `bzphys.inc`, 141.19.10) is `BZ_PROPMAX` entries,
+the largest lane count of any course - **41 bytes a lane** - and the
+per-prop ones (`bz_flst`, `bz_okey`, `bz_oidx`) `BZ_PROPALL`, 4 bytes a prop.
+The pathway is the largest course (66 lanes) and it is growing: page 2 wants
+67 (`BZ_PROPMAX` 68, about 42 bytes over), and a page 3 is still to be
+designed, perhaps 30 lanes more. The owner does not cut maps to fit, so the
+segment needed room that lasts, not a shave.
+
+#### 141.60.1 The candidates, measured
+
+| candidate | bytes | why taken or not |
+|---|---|---|
+| (a) COLD CODE into a far-called part | ~2.6KB of code a course LOAD runs once | **taken**: three self-contained families, no call back into the package, no frame path |
+| (b) the per-lane and per-prop tables out of the segment (a heap claim, or the course part's) | ~2.7KB, and it would stop the growth | refused: about 500 access sites, most of them the wheel's and the physics' per-frame paths, would each need a segment register that is not DS - ES is the course part or the video buffer there - and the unicorn harnesses read every table by name in the package's bss |
+| (c) overlay bss buffers never live together | little | the desktop holds no large buffer the bracket does not already share (`bz_lbuf` and `bz_dmine` are overlays of `bz_boxbuf` and `bz_font` already); everything else large is the bracket's |
+
+#### 141.60.2 What moved
+
+Three families, each run once a course load (or once an instance) and never
+by a frame, each calling nothing of the package's but its own routines:
+
+- **the course part's expansion** (141.15.4.5): `bz_cexp`, the D3 bounds
+  `bz_dfind`, `bz_drec`, `bz_dval` (141.24.5.2), the forms' table `bz_cxtab`
+  and the forms `bz_cx*` - now `apps/bonanza/bzcexp.inc`. `bz_fsbset` stays
+  resident (`bz_crshdr` calls it), and so does `bz_crshdr` (it calls
+  `bz_shmrow`, a frame's routine);
+- **the Hercules made at the fetch** (141.11.3): `bz_hgen`, `bz_hxlat` (with
+  `bz_hxball`, `bz_hxents`, `bz_hxrows`) and `bz_hxshs` - now
+  `apps/bonanza/bzherc.inc`. `bz_vshs` stays (it far-calls the VGA part);
+- **the ball generator** (141.25.5): `bzballgen.inc` whole, `BG_INPART` (its
+  one table, `bg_nib`, read through CS). The BZDEV=1 build's copy in the
+  TEST part (141.25.4.5, `BZT_BALLGEN`) is gone: every build has the load
+  part's, and `BZT_NVEC` is 2.
+
+The code is moved whole. The one change is `bz_cexp`'s dispatch, `call
+[cs:bx + bz_cxtab]`: the table is the part's own.
+
+#### 141.60.3 The part
+
+- **The row**: `BZ_P_LOAD`, after `BZ_P_VGA` (before the BZDEV build's
+  `BZ_P_TEST`, which stays the last), `OS88_PART OP_SEG, OP_LAZY | OP_COMP`;
+  the file `build/bzload.bin`, from `apps/bonanza/bzload.asm` at org 0,
+  LINKED against the package as the shell part is (`bzlink.inc`, 141.19.2:
+  the package's bss and constants, never a code label).
+- **The head** (`bzload.inc`, shared): `+0 dw 'BZ', 'LD'`, `+4 dw BZL_IMAGE`,
+  `+6 dw BZL_BSS`, then five vectors from `+8`, three bytes each:
+  `BZO_CEXP`, `BZO_BALLGEN`, `BZO_HGEN`, `BZO_HXLAT`, `BZO_HXSHS`. Each is a
+  near call of the routine and a `retf`, entered by `call far` with DS = the
+  package; each contract is the routine's as it was.
+- **The thunks**: the package keeps `bz_cexp`, `bz_ballgen`, `bz_hgen`,
+  `bz_hxlat` and `bz_hxshs` as 11-byte thunks, `BZ_LCALL n` (`mov word
+  [bz_lfp], BZO_VEC + 3n`, `call far [bz_lfp]`) and `ret` - so every caller,
+  and every host harness that calls one by its name, is unchanged. AX (the
+  ball's segment) and every other register pass straight through.
+- **HELD for the instance**: `bz_lget`, bz_entry's, fetches it after the
+  BZDEV test part and BEFORE the kit and the bundle (the bundle's balls are
+  generated by it), checks the signature and the stamp against our own
+  header (`DS:8`, `DS:10`), takes its code alias (`op_cseg`) once into
+  `[bz_lfp + 2]` and declares it MOVABLE; `bz_mvtab` names `bz_lfp + 2`, so
+  `bz_partsmv` follows a move (on kern_mega the alias is a selector the
+  compactor rebases). Refused (`op_fetch` toasted why) or a stamp of
+  another build (toasted): the instance is not opened, as for the test part
+  - a course in its STORED form must never be played, so there is no path
+  that loads one without the part. It is never dropped before the close; a
+  load inside the game's bracket finds it here and costs no read.
+- **It never claims** (rule 3 of the shell part): no `OSAPI_*`, no fetch, no
+  task under a far call into it, so nothing can move a claim while CS is
+  the part's (66.3.1: only the UI task compacts, and only in a claim) - no
+  `bz_mpin` round its calls, as for the VGA part.
+- **kern_mega**: CS is the claim's code alias; nothing is written through
+  CS, and the part is read through it only for its own tables. Every part
+  it works on is reached through the segment word the package already held
+  (`bz_cseg`, `bz_mseg`, `bz_shseg`, `bz_bsegs`, `bz_kseg`).
+
+#### 141.60.4 What it costs, what it buys
+
+- **The frame**: nothing. No per-frame path calls into the part. A course
+  load makes 2 - 6 far calls (`bz_cexp` once a part or sheet, the
+  Hercules' three), and the open three (the balls) - each 46.7 us of
+  call against the hundreds of milliseconds the load's reads cost.
+- **The disk**: one more read at the open (the part, packed), about 0.4 s
+  on the 5150 (PREDICTED: one `int 13h` call); none at a load.
+- **The RAM**: the part's claim, held for the instance beside the kit.
+- **The segment** (MEASURED, `make bonanzadisk`; the figures in 141.60.5).
+- **The growth it allows**: 41 bytes a lane, so the room is about 60 lanes
+  more on the largest course before the segment is full again.
+
+#### 141.60.5 The bytes
+
+MEASURED (`make bonanzadisk`, the shipped list and pathway, against
+`cce9acd1` assembled with the same art):
+
+| | before | after | |
+|---|---|---|---|
+| `bonanza.bin` (the image) | 54,510 | 51,901 | **-2,609**: the routines moved, less the four thunks and `bz_lget` |
+| bss | 10,474 | 10,478 | **+4**: `bz_lfp` |
+| image + bss | 64,984 | 62,379 | **-2,605** |
+| spare under `APP_MAX_SIZE` (65,024) | 40 | **2,645** | |
+| `bzload.bin` | - | 2,810 | 2,421 packed, its own row |
+| `BONANZA.O88` | | | **+86** |
+
+**Checked**: a unicorn A/B of every course part (BZ0 - BZ15, the pathway's
+and the title's), each on CGA and on Hercules - `bz_cexp`, then `bz_hgen`
+and `bz_hxlat` over the three balls `bz_ballgen` made from the bundle - the
+old package's resident routines against the new thunks and `bzload.bin`:
+every byte of the part, of the balls and of all 811 named bss variables the
+same; the one difference in `bz_boxbuf` is a scratch word holding a pointer
+into bss, which moved by exactly the bss shift (2,605). `bbgame.py
+--no-trap compose` writes a `BONANZA.O88` identical to the Makefile's.
