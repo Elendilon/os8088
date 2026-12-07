@@ -51547,6 +51547,11 @@ kernel has already read and already bounds by the time the entry proc runs.
 are the packer's. Flags are §20.12.4's, and a part with no file bytes has
 `off` = `len` = 0.
 
+The count is a byte, 1 - 255, and nothing but `os88pkg.py` bounds it: the
+kernel never reads the table (§20.12.1) and the standard indexes rows by a
+zero-extended byte. The packer refused past 64 until BONANZA's 73 rows
+(§141.60.6) - a cap with no reader behind it.
+
 #### 20.12.4 What the standard offers a package
 
 | | |
@@ -291624,6 +291629,10 @@ reader of these rules (`model_load`) and re-derives every key with
 `binascii.crc_hqx`; red arms `datlen`, `pastbest`, `explorepad`, `physdat`,
 `replaybest`, `noappdata`, and BZS5's `dupkey`, `exitmask`, `pathver`.
 
+*Since 141.60.6 the file is **`BZS6`**: this layout at 32 best entries and 32
+pads a slot, 668 bytes - two sectors' worth, never a whole number of them -
+and a `BZS5` is refused whole like any older layout.*
+
 #### 141.22.6 The finish and the cards (PLANNED; the cards' bullets and the finish BUILT)
 
 - **The FINISH SEQUENCE (BUILT, wave 8R: `bz_fstart`, `bz_fstep`, `bz_fflash`, `bz_fend`
@@ -313341,7 +313350,7 @@ segment needed room that lasts, not a shave.
 |---|---|---|
 | (a) COLD CODE into a far-called part | ~2.6KB of code a course LOAD runs once | **taken**: three self-contained families, no call back into the package, no frame path |
 | (b) the per-lane and per-prop tables out of the segment (a heap claim, or the course part's) | ~2.7KB, and it would stop the growth | refused: about 500 access sites, most of them the wheel's and the physics' per-frame paths, would each need a segment register that is not DS - ES is the course part or the video buffer there - and the unicorn harnesses read every table by name in the package's bss |
-| (c) overlay bss buffers never live together | little | the desktop holds no large buffer the bracket does not already share (`bz_lbuf` and `bz_dmine` are overlays of `bz_boxbuf` and `bz_font` already); everything else large is the bracket's |
+| (c) overlay bss buffers never live together | little | the desktop holds no large buffer the bracket does not already share (`bz_lbuf` and `bz_dmine` are overlays of `bz_boxbuf` already - `bz_dmine` of `bz_font` until 141.60.6); everything else large is the bracket's |
 
 #### 141.60.2 What moved
 
@@ -313372,8 +313381,9 @@ The code is moved whole. The one change is `bz_cexp`'s dispatch, `call
   LINKED against the package as the shell part is (`bzlink.inc`, 141.19.2:
   the package's bss and constants, never a code label).
 - **The head** (`bzload.inc`, shared): `+0 dw 'BZ', 'LD'`, `+4 dw BZL_IMAGE`,
-  `+6 dw BZL_BSS`, then five vectors from `+8`, three bytes each:
-  `BZO_CEXP`, `BZO_BALLGEN`, `BZO_HGEN`, `BZO_HXLAT`, `BZO_HXSHS`. Each is a
+  `+6 dw BZL_BSS`, then seven vectors from `+8`, three bytes each:
+  `BZO_CEXP`, `BZO_BALLGEN`, `BZO_HGEN`, `BZO_HXLAT`, `BZO_HXSHS`, and
+  since 141.60.6 `BZO_DCHK` and `BZO_DSLOTS`. Each is a
   near call of the routine and a `retf`, entered by `call far` with DS = the
   package; each contract is the routine's as it was.
 - **The thunks**: the package keeps `bz_cexp`, `bz_ballgen`, `bz_hgen`,
@@ -313436,3 +313446,73 @@ every byte of the part, of the balls and of all 811 named bss variables the
 same; the one difference in `bz_boxbuf` is a scratch word holding a pointer
 into bss, which moved by exactly the bss shift (2,605). `bbgame.py
 --no-trap compose` writes a `BONANZA.O88` identical to the Makefile's.
+
+#### 141.60.6 Room for page 3: 32 courses, 32 pads, `BZS6` (2026-12-07)
+
+**The second limit.** `BZ_CRS_MAX` (bbcourse `CRS_MAX`) was 23 and the
+`BZDEV=1` build had outgrown it - 16 shipped courses and 9 `BZ_TESTCRS`
+are 25, and `make bonanza-course-check` refused - while the pathway (16
+pads, `BZ_PAD_MAX` 23) wants a third page. Both are raised to **32**: 32
+is the most a pad can be (a slot's open and done pads are dwords, a bit a
+pad), and 32 courses take the test build and seven more.
+
+**What moved with them**:
+
+- **Every per-course table** is `BZ_CRS_MAX` rows (141.58.36), and so are
+  the course and the demo part rows: **73 part rows** (18 more), past the
+  64 `os88pkg.py` allowed. The count is a byte and nothing reads a cap
+  (20.12.3), so the packer now takes 1 - 255.
+- **The title's K** is `BZ_CRS_MAX + 1`: 33, and the title's demos
+  (`BZTDEMO.BIN`) name it.
+- **BONANZA.DAT** is `BZS6`: `BZS5`'s layout (141.22.5.1) at 32 best
+  entries and 32 pads a slot - 8 + 6 x 32 + 3 x (22 + 4 x 32) + 3 x 6 =
+  **668 bytes**, the slots at +200 (150 bytes each), THE LIVES GIVEN at
+  +650. The file is no longer under one sector, and the rule that mattered
+  was never "one sector": it is that `od_write`'s in-place arm
+  (os88data.inc: `OSAPI_FILE_WRITE_AT` at offset 0, 18.4.7.2's loose case -
+  no FAT, no entry) is taken only for a count that is NOT a whole number of
+  sectors. 668 is not, so a save inside the bracket (141.19.6) still writes
+  only the sectors the file owns; it is two sectors where it was one. The
+  assert is now `BZD_FILE % 512 != 0` and at most 1,024.
+- **`bz_dmine`** (`bz_dsave`'s copy) overlays `bz_boxbuf` (1,024 bytes,
+  free on the desktop) where it overlaid `bz_font` (512).
+- **Reading the old file**: as 141.22.5.1 rules, **no older layout is
+  read**. A `BZS5` file (506 bytes) is not BZS6's length and is refused
+  whole: the instance starts from the first run's image - **every best and
+  all three game slots are gone** - and the next save writes a `BZS6`.
+  Nothing is released, so only a tester's disk holds a `BZS5`. The
+  shorter form 141.55.7 reads (`BZD_FILE0` up, the LIVES table zero) is
+  kept: it is now `BZS6`'s own, 650 - 667 bytes, which no build wrote. The
+  hostile set gains `old5` (a `BZS5` at 506 bytes: the first run's image),
+  and `magic` is `BZS5` at `BZS6`'s length.
+
+**Paid for out of the segment, then won back**: the raise cost the image
+**+532** (9 rows of every per-course table, 18 part rows and their shadow
+words, 9 words of `BZ_PAD_EXITS` and the pads' other tables) and the bss
+**+162** (`bz_dat`, 506 -> 668), leaving 1,951 spare - under the 2KB
+asked. So BONANZA.DAT's whole-file checks moved into the load part too
+(`apps/bonanza/bzdat.inc`): `bz_dchk`, `bz_dslots` and `bz_dzero`, run when
+the file is read - at the entry and in each save's merge, on the desktop,
+never in a frame - and calling nothing of the package's. `bz_dslots` reads
+two things of the IMAGE's, which the part cannot name (bzlink.inc names the
+bss), so its thunk hands them over: DL = `[bz_pcount]`, BP = `bz_pexits`
+(which stays in the image, where `bbgame.py` writes it). Its `bz_dwbit` is
+the part's own copy, `bzo_dwbit` (12 bytes). The image -237, `bzload.bin`
++301.
+
+MEASURED (`make bonanzadisk`):
+
+| | 141.60.5 | 32/32, `BZS6` | + `bzdat.inc` |
+|---|---|---|---|
+| `bonanza.bin` (the image) | 51,901 | 52,433 | **52,196** |
+| bss | 10,478 | 10,640 | **10,640** |
+| spare under 65,024 | 2,645 | 1,951 | **2,188** |
+| `bzload.bin` | 2,810 | 2,810 | **3,111** |
+
+The same tree with page 2's next map (67 lanes: `BZ_PROPMAX` 66 -> 68) is
+52,196 + 10,722: **2,106 spare**. The `BZDEV=1` build, all nine
+`BZ_TESTCRS` (25 courses: refused at 23), assembles at 53,419 + 10,417:
+1,188 spare. A unicorn run of `bz_dchk` and `bz_dnorm` (with the part's
+`bz_dslots`) over `bonanza_game.py`'s 24 hostile files, `old5` among them,
+gives the image its Python reader (`model_load`) gives, every one.
+

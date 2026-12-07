@@ -770,8 +770,8 @@ def find_parts(a: bytes, image: int, flags: int):
     if a[at + PART_FMT_AT] != 0:
         fail("the part table's format byte is not 0 - this tool writes it "
              "(SPEC.md 20.12.7) and a package lays it out as zero")
-    if not 1 <= n <= 64:
-        fail(f"the part table declares {n} parts; 1..64")
+    if not 1 <= n <= 255:               # (the count is a byte; nothing past this tool
+        fail(f"the part table declares {n} parts; 1..255")   # caps it - SPEC.md 20.12.4, 141.60.6)
     end = at + PARTS_HDR + PART_ROW * n
     if end > image:
         fail(f"the part table runs to {end}, past the image's {image} bytes")

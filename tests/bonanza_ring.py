@@ -437,7 +437,7 @@ def at(p):
 DEV_TARGETS = ("os8088-360.img", "bonanza360.img", "bonanza.img")
 DEV = False
 NASM = ["nasm"]                     # every package assembly's command: + -DBZDEV once dev() ran
-LOAD_SRCS = ("bzload.asm", "bzcexp.inc", "bzherc.inc", "bzballgen.inc")   # the LOAD PART's sources (SPEC.md 141.60)
+LOAD_SRCS = ("bzload.asm", "bzcexp.inc", "bzherc.inc", "bzdat.inc", "bzballgen.inc")   # the LOAD PART's sources (SPEC.md 141.60)
 
 
 def dev():
@@ -5292,7 +5292,7 @@ def vga_part(td, src, art):
 
 def load_part(td, src, art):
     """SPEC.md 141.60: a tree's LOAD PART, BZLOAD.BIN, assembled from the tree's
-    bzload.asm (with its bzcexp.inc, bzherc.inc and bzballgen.inc: a red arm
+    bzload.asm (with its bzcexp.inc, bzherc.inc, bzdat.inc and bzballgen.inc: a red arm
     that patches one of them gets a part that carries it) against the
     bzlink.inc shell_part wrote for the tree's package.  -> its path, or None
     for a tree with none (an earlier one's)"""

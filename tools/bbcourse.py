@@ -281,10 +281,10 @@ BLK_ROWP = 1024               # SPEC.md 141.56: the blocks form 1 ROWPLANES's 10
                               # 2 high); a course past it stores its map as form 9 ROWNIBS (8 low and a nibble)
 BLK_MAX = 4096                # ROWNIBS's 12-bit index - the part (PARTMAX, 16 bytes a block) refuses first
 ROWREC_MAX = 255              # COUNTS: a block row's records in a byte
-CRS_MAX = 23                  # BZ_CRS_MAX: the courses a build may have, the width of every per-course
-                              # table and of BONANZA.DAT's BZS4 (SPEC.md 141.22.5: 80 + 18 x 23 = 494 bytes,
-                              # under one sector - 24 would be 512, a whole one, and os88data.inc's
-                              # od_write then never takes its one-sector arm); more is refused
+CRS_MAX = 32                  # BZ_CRS_MAX: the courses a build may have, the width of every per-course
+                              # table and of BONANZA.DAT's best entries (BZS6, SPEC.md 141.60.6: 32 entries
+                              # and 32 pads a slot, 668 bytes - never a whole number of sectors, so
+                              # os88data.inc's od_write keeps its in-place arm); more is refused
 KW_MAX = 41                   # CELLS' scratch rows, KW + 2 <= bz_cxcel's 44-byte stride (141.15.6): 1,280 px
 # SPEC.md 141.37: THE STANDARD KIT - picture blocks, occluder masks and FIELD tables held once in a part of their
 # own (BZKIT.BIN, BZK1), which a play course NAMES (form 8 KITREF: a bitmap of the kit's pieces) instead of
@@ -6728,7 +6728,8 @@ def page_windows(view, npages, x0, y0, fname):
 
 PATH_STMTS = ("pages", "icon", "route", "lives", "rail", "titles")
 PATH_PADS = 32                # pads 0 - 31 (the save's dwords, 141.22.5)
-PATH_PAD_MAX = 23             # BZ_PAD_MAX: the pads a pathway may have, BONANZA.DAT's word-a-pad tables (141.22.5.1)
+PATH_PAD_MAX = 32             # BZ_PAD_MAX: the pads a pathway may have, BONANZA.DAT's word-a-pad tables (141.60.6;
+                              # 32 at most: a slot's open and done pads are dwords)
 PATH_ROUTES = 32              # routes (the save's opened / taken dwords)
 PATH_PAGES = 8
 PAD_POSES = 4                 # a pad's sign: 0 OPEN (glowing), 1 DONE, 2 SILVER, 3 GOLD (141.22.2)
@@ -30328,7 +30329,7 @@ def _compile_all(paths, demo_dir=None, path=None, title=None):
     check_physv()                              # wave 6 (SPEC.md 141.16.9): no earlier physics' value
     if len(paths) > CRS_MAX:
         raise CourseError("%d courses: BZ_CRS_MAX is %d, the width of every per-course table and of "
-                          "BONANZA.DAT's BZS5 (SPEC.md 141.22.5.1)" % (len(paths), CRS_MAX))
+                          "BONANZA.DAT's BZS6 (SPEC.md 141.60.6)" % (len(paths), CRS_MAX))
     # (the courses and the title, a core each: no compile reads another's; the first refusal in the
     # sequential order is the one raised, and the title's where the sequential run compiled it)
     got = par_map(compile_course, list(paths) + ([title] if title else []))

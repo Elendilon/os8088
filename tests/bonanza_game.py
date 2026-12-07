@@ -36,7 +36,7 @@ legs, on MartyPC's CGA (os8088_5150_cga_gla) and Hercules (os8088_5150_herc_gla)
           count past BZD_NENT; entries out of order, ...; slots judged alone, keyed by PAD: another pathway
           version, a pad word past the pathway's, exit bits past the pad's course's) - bz_dat after the
           reader is the image 141.14.3.3 and 141.14.17 item 6 say (the file refused whole, or the bad entry
-          alone), and the next best (TQUIK by the autopilot) REWRITES THE FILE WHOLE as this build's BZS5
+          alone), and the next best (TQUIK by the autopilot) REWRITES THE FILE WHOLE as this build's BZS6
           bytes
   physdat wave 6 (SPEC.md 141.16.9, 141.16.14): BONANZA.DAT +5 is BZ_PHYSV.  A reload a file, each
           carrying THIS build's course identities and a best on every course: +5 = 00h (5b's unset
@@ -63,9 +63,9 @@ build/) and PASSES only if the row FAILS - at its own check:
               keeps its bests): the physdat leg's cleared-bests check, a best kept
   explorepad  EXPLORE's pad held to the open set: hostile explore
   pastbest    the bests past the pathway's pads unchecked: hostile wide
-  dupkey      BZS5: a second entry with a key kept: hostile dupkey
-  exitmask    BZS5: the exits found not masked to the pad's course's: hostile exitbits
-  pathver     BZS5: a slot of another pathway version kept: hostile pathver
+  dupkey      BZS6: a second entry with a key kept: hostile dupkey
+  exitmask    BZS6: the exits found not masked to the pad's course's: hostile exitbits
+  pathver     BZS6: a slot of another pathway version kept: hostile pathver
 """
 import argparse
 import os
@@ -83,7 +83,8 @@ import bbcourse as BB          # noqa: E402
 import bonanza_ring as R       # noqa: E402
 
 DAT = "SYSTEM/APPDATA/BONANZA.DAT"
-NENT = 23                       # BZD_NENT = BZ_CRS_MAX (SPEC.md 141.22.5.1: BZS5's best entries)
+NENT = 32                       # BZD_NENT = BZ_CRS_MAX (SPEC.md 141.60.6: BZS6's best entries)
+MAGIC = b"BZS6"                 # SPEC.md 141.60.6: BZS5's layout at 32 courses and 32 pads
 LEGS = ("posts", "pause", "hostile", "physdat", "noapp")     # (one boot, in this order: noapp last)
 PHYSV_5B = 0xA0                 # wave 5b's BZ_PHYSV (SPEC.md 141.16.9: PHYSV_SHIPPED's last before wave 6)
 PHYSV_6 = 0x25                  # wave 6's, on the owner's round-1 disk (SPEC.md 141.17.7: its bests cleared once)
@@ -171,17 +172,18 @@ def pad_exits():
     return _words("BZ_PAD_EXITS")
 
 
-PAD_MAX = 23                    # BZ_PAD_MAX (SPEC.md 141.22.5.1): a slot's word-a-pad tables
-SLOTB = 22 + 4 * PAD_MAX        # BZS5 (SPEC.md 141.22.5.1): 23 best entries, three 114-byte slots
-SLOT_OFF = 8 + 6 * NENT         # BZD_SLOT: the first slot, +146 (no reserved bytes since BZS5)
-DAT_FILE0 = SLOT_OFF + 3 * SLOTB  # BZD_FILE0: BZS5 before THE LIVES GIVEN (SPEC.md 141.55), still read
+PAD_MAX = 32                    # BZ_PAD_MAX (SPEC.md 141.22.5.1, 141.60.6): a slot's word-a-pad tables
+SLOTB = 22 + 4 * PAD_MAX        # BZS6 (SPEC.md 141.60.6): 32 best entries, three 150-byte slots
+SLOT_OFF = 8 + 6 * NENT         # BZD_SLOT: the first slot, +200 (no reserved bytes since BZS5)
+DAT_FILE0 = SLOT_OFF + 3 * SLOTB  # BZD_FILE0: the layout before THE LIVES GIVEN (SPEC.md 141.55), still read
 LIFE_OFF = DAT_FILE0            # BZD_LIFE: 6 bytes a slot, a bit a `once` life the game took (141.55.7)
 LIFEB = 6                       # BZD_LIFEB, BZ_LF_ONCE / 8
 DAT_FILE1 = LIFE_OFF + 4 * 3    # THE LIVES GIVEN's first form, a dword a slot (a bit a PAD): read, the table zero
 DAT_FILE = LIFE_OFF + LIFEB * 3
 BB_LIVES = 5                    # bonanza.asm BZ_LIVES, a new game's lives
 BB_LVMAX = 9                    # bzcourse.inc BZ_LVMAX, a slot's most lives (a LIFE pickup's, 141.55)
-assert DAT_FILE == 506, "BZS5 is 506 bytes: under one sector, never a whole one (od_write's in-place arm)"
+DAT_FILE_S5 = 506               # BZS5's length (23 entries, 23 pads): refused whole since BZS6 (141.60.6)
+assert DAT_FILE == 668, "BZS6 is 668 bytes: never a whole number of sectors (od_write's in-place arm)"
 
 
 def crs_max():
@@ -190,9 +192,9 @@ def crs_max():
 
 
 def slot(lives, mode=0, pad=0, open_=1, done=0, ropn=0, rtak=0, ver=None, exits=None, best=None, z3=0, tail=b""):
-    """one 114-byte BZS5 slot (SPEC.md 141.22.5.1): +0 lives, +1 the mode, +2 the pad, +3 zero, +4 the open
+    """one 150-byte BZS6 slot (SPEC.md 141.22.5.1): +0 lives, +1 the mode, +2 the pad, +3 zero, +4 the open
     pads, +8 the done ones, +12 the routes opened, +16 taken (dwords), +20 the pathway's VERSION, +22 the
-    exits found (a word a PAD, 23), +68 the best a pad (23 words).  TAIL is poked over the last bytes"""
+    exits found (a word a PAD, 32), +86 the best a pad (32 words).  TAIL is poked over the last bytes"""
     ex = [0] * PAD_MAX
     for k, v in (exits or {}).items():
         ex[k] = v
@@ -210,7 +212,7 @@ def slot(lives, mode=0, pad=0, open_=1, done=0, ropn=0, rtak=0, ver=None, exits=
 
 
 def entries(best):
-    """BEST -> the 23 entries in FILE ORDER: a dict {K: (steps, falls)} fills entries 0, 1, ... in its order;
+    """BEST -> the 32 entries in FILE ORDER: a dict {K: (steps, falls)} fills entries 0, 1, ... in its order;
     a list is the entries themselves, each (K, steps, falls) or None for an empty one"""
     if isinstance(best, dict):
         best = [(k, t, f) for k, (t, f) in best.items()]
@@ -219,16 +221,17 @@ def entries(best):
     return out
 
 
-def dat_image(best=None, count=None, pv=None, slots=None, old=0, magic=b"BZS5", given=None):
-    """the bytes bz_dat holds and a save writes (SPEC.md 141.14.3.3, 141.22.5.1): `BZS5`, 488 bytes, 23 best
+def dat_image(best=None, count=None, pv=None, slots=None, old=0, magic=MAGIC, given=None):
+    """the bytes bz_dat holds and a save writes (SPEC.md 141.14.3.3, 141.22.5.1): `BZS6`, 668 bytes, 32 best
     entries in NO ORDER (BEST, entries()'s forms: each +0 the course's SAVE KEY, +2 the steps, +4 the falls),
-    +5 PV (this build's BZ_PHYSV by default) and three 114-byte SLOTS (bytes, or empty).  OLD = 64 / 304 /
-    494: an older layout's LENGTH (`BZT1` / `BZS3` / `BZS4`, no longer read: the bytes only have to be of
-    that length); 488 BZS5 before THE LIVES GIVEN and 500 its bit-a-pad form (SPEC.md 141.55.7: still read,
+    +5 PV (this build's BZ_PHYSV by default) and three 150-byte SLOTS (bytes, or empty).  OLD = 64 / 304 /
+    494 / 506: an older layout's LENGTH (`BZT1` / `BZS3` / `BZS4` / `BZS5`, no longer read: the bytes only have to be of
+    that length); 650 BZS6 before THE LIVES GIVEN and 662 its bit-a-pad form (SPEC.md 141.55.7: still read,
     the table zero).  GIVEN: the three slots' lives given, each a 48-bit int"""
     kt = keys()
     if old:
-        magic = {64: b"BZT1", 304: b"BZS3", 494: b"BZS4", DAT_FILE0: b"BZS5", DAT_FILE1: b"BZS5"}[old]
+        magic = {64: b"BZT1", 304: b"BZS3", 494: b"BZS4", DAT_FILE_S5: b"BZS5", DAT_FILE0: MAGIC,
+                 DAT_FILE1: MAGIC}[old]
     b = bytearray(magic + bytes([ncrs() if count is None else count, physv() if pv is None else pv, 0, 0]))
     for e in entries(best or {}):
         if e is None:
@@ -263,7 +266,7 @@ def model_load(raw):
     kt = keys()
     ks = set(kt.values())
     np_, vx = npad(), pad_exits()
-    ok = DAT_FILE0 <= len(raw) <= DAT_FILE and raw[:4] == b"BZS5" and 1 <= raw[4] <= NENT \
+    ok = DAT_FILE0 <= len(raw) <= DAT_FILE and raw[:4] == MAGIC and 1 <= raw[4] <= NENT \
         and raw[6:8] == b"\0\0"
     b = bytearray(raw if len(raw) == DAT_FILE else raw[:DAT_FILE0] + bytes(DAT_FILE - DAT_FILE0)) if ok else \
         bytearray(DAT_FILE)
@@ -288,7 +291,7 @@ def model_load(raw):
             struct.pack_into("<H", b, o + 22 + 2 * p_, w & vx[p_])
     if b[5] != physv():
         ok = False
-    b[0:8] = b"BZS5" + bytes([ncrs(), physv(), 0, 0])
+    b[0:8] = MAGIC + bytes([ncrs(), physv(), 0, 0])
     seen = set()
     for i in range(NENT):
         o = 8 + 6 * i
@@ -315,7 +318,7 @@ def hostile_set():
     short = bytes(dat_image({F: (99, 0)})[:32])
     out.append(("short", short, fresh, {F: (t1, 0)}))
     bad = bytearray(good)
-    bad[3] = ord("4")                                     # `BZS4` at BZS5's length
+    bad[3] = ord("5")                                     # `BZS5` at BZS6's length
     out.append(("magic", bytes(bad), fresh, {F: (t1, 0)}))
     bad = bytearray(good)
     struct.pack_into("<H", bad, 8, keys()[F] ^ 0x0101)    # TQUIK's entry under a FOREIGN key: dropped alone
@@ -346,7 +349,9 @@ def hostile_set():
     out.append(("old1", dat_image({F: (t1 + 99, 2), T: (499, 0)}, old=64), fresh, {F: (t1, 0)}))
     out.append(("old3", dat_image({F: (t1 + 99, 2), T: (499, 0)}, old=304), fresh, {F: (t1, 0)}))
     out.append(("old4", dat_image({F: (t1 + 99, 2), T: (499, 0)}, old=494), fresh, {F: (t1, 0)}))
-    # SPEC.md 141.55: BZS5 before THE LIVES GIVEN (488 bytes) IS read, its table zero; a slot at BZ_LVMAX's 9
+    # ...nor `BZS5` (141.60.6: 506 bytes, 23 entries and 23 pads a slot): an existing save is the first run's
+    out.append(("old5", dat_image({F: (t1 + 99, 2), T: (499, 0)}, old=DAT_FILE_S5), fresh, {F: (t1, 0)}))
+    # SPEC.md 141.55: the layout before THE LIVES GIVEN (650 bytes) IS read, its table zero; a slot at BZ_LVMAX's 9
     # lives kept with its dword, one at 10 emptied with its dword
     out.append(("bzs5old", dat_image({F: (t1 + 99, 2), T: (499, 0)}, slots=slot(3) + bytes(2 * SLOTB),
                                      given=(5, 6, 7), old=DAT_FILE0),
@@ -817,7 +822,7 @@ def run(tag, legs=LEGS, src=None, appdata=True, o88=None):
 
 REDS = {
     # the length check removed: a short file's bytes are checked as a whole one
-    "datlen": [("bonanza.asm", "    cmp ax, BZD_FILE            ; BZS5 (141.22.5.1): exactly BZD_FILE bytes; any\n"
+    "datlen": [("bonanza.asm", "    cmp ax, BZD_FILE            ; BZS6 (141.60.6): exactly BZD_FILE bytes; any\n"
                 "    je .len                     ; other length (an older layout too) is unrecognised\n",
                 "    jmp short .len              ; RED datlen: no length check\n")],
     # a replay posts a best
@@ -825,22 +830,22 @@ REDS = {
                     "    nop                         ; RED replaybest: a replay posts\n")],
     "noappdata": [],
     # wave 8R (141.22.5, the verify of 8R.5): EXPLORE's pad held to the open set - the explore slot emptied
-    "explorepad": [("bonanza.asm", "    test byte [si + 1], 1       ; ...and, TIMED, an open one (EXPLORE plays\n"
+    "explorepad": [("bzdat.inc", "    test byte [si + 1], 1       ; ...and, TIMED, an open one (EXPLORE plays\n"
                     "    jnz .n                      ; any pad, 141.19.8: none of them in the set)\n",
                     "    nop                         ; RED explorepad: EXPLORE's pad must be open\n")],
     # BZS5 (141.22.5.1): the bests of pads past the pathway's not held to zero - the slot keeps a best for
     # a pad that does not exist
-    "pastbest": [("bonanza.asm", "    lea di, [si + BZD_SBEST]\n    add di, ax\n"
+    "pastbest": [("bzdat.inc", "    lea di, [si + BZD_SBEST]\n    add di, ax\n"
                   "    call bz_dzero\n    jnz .bad\n",
                   "    nop                         ; RED pastbest: the bests past the pads unchecked\n")],
     # BZS5: a second entry with a key kept - the dupkey file's second TQUIK entry survives
     "dupkey": [("bonanza.asm", "    cmp si, di                  ; ...is this one: kept\n    je .keep\n",
                 "    jmp short .keep             ; RED dupkey: every entry with a key of ours kept\n")],
     # BZS5: the exits found not masked to the pad's course's - the exitbits file's bits survive
-    "exitmask": [("bonanza.asm", "    mov ax, [di]\n    and [si + BZD_SEXIT], ax\n",
+    "exitmask": [("bzdat.inc", "    mov ax, [di]\n    and [si + BZD_SEXIT], ax\n",
                   "    mov ax, [di]                ; RED exitmask: no mask\n")],
     # BZS5: a slot of another pathway VERSION kept
-    "pathver": [("bonanza.asm", "    cmp word [si + BZD_SVER], BZ_PATH_VER ; this build's pathway VERSION (an\n"
+    "pathver": [("bzdat.inc", "    cmp word [si + BZD_SVER], BZ_PATH_VER ; this build's pathway VERSION (an\n"
                  "    jne .bad                    ; all-zero slot's emptying changes nothing)\n",
                  "    nop                         ; RED pathver: the version not checked\n")],
     # wave 6 (SPEC.md 141.16.14): +5 not checked - a file under other physics keeps its bests
@@ -880,10 +885,10 @@ def check():
         bad.append("the reload's file names %s: one longer than BONANZA.DAT, or a duplicate" % names)
     print("bonanza_game the reload: %d files in SYSTEM\\APPDATA (%s ... %s), bz_dload called at bz_tkey; noapp's "
           "folder %s" % (len(names), names[0], names[-1], NOAPP_DIR))
-    print("bonanza_game BZ_CRS_MAX %d, BZ_PAD_MAX %d: BZS5 %d bytes (the slots at +%d, %d each; under one "
-          "sector)" % (crs_max(), _equ("BZ_PAD_MAX"), DAT_FILE, SLOT_OFF, SLOTB))
-    if DAT_FILE >= 512 or DAT_FILE % 512 == 0:  # od_write's one-sector arm refuses a whole sector (os88data.inc)
-        bad.append("BZS5 is %d bytes: not under one sector, so every save is a full replace" % DAT_FILE)
+    print("bonanza_game BZ_CRS_MAX %d, BZ_PAD_MAX %d: BZS6 %d bytes (the slots at +%d, %d each; never a "
+          "whole number of sectors)" % (crs_max(), _equ("BZ_PAD_MAX"), DAT_FILE, SLOT_OFF, SLOTB))
+    if DAT_FILE > 1024 or DAT_FILE % 512 == 0:  # od_write's in-place arm refuses whole sectors (os88data.inc)
+        bad.append("BZS6 is %d bytes: a whole number of sectors, so every save is a full replace" % DAT_FILE)
     if _equ("BZ_PAD_MAX") != PAD_MAX or npad() > PAD_MAX:
         bad.append("BZ_PAD_MAX %d is not the test's %d (or %d pads exceed it)" % (_equ("BZ_PAD_MAX"), PAD_MAX,
                                                                                  npad()))

@@ -24443,7 +24443,7 @@ BZ_TESTPART := $(if $(BZDEV),$(BUILD)/bztest.bin)
 # THE LOAD PART (SPEC.md 141.60): the code a course load runs once - the course part's expansion, the
 # Hercules translation and the ball generator - out of the resident image, LINKED as the shell part is;
 # the row after the VGA's (BZ_P_LOAD), HELD from the open
-$(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanza/bzcexp.inc apps/bonanza/bzherc.inc \
+$(BUILD)/bzload.bin: apps/bonanza/bzload.asm apps/bonanza/bzload.inc apps/bonanza/bzcexp.inc apps/bonanza/bzherc.inc apps/bonanza/bzdat.inc \
                      apps/bonanza/bzballgen.inc apps/os88api.inc $(BZ_ART)/bzcourse.inc $(BZ_ART)/bzlink.inc | $(BUILD)
 	$(NASM) -f bin -w+error -I apps/ -I apps/bonanza/ -I $(BZ_ART)/ -o $@ $<
 $(BUILD)/bzshell.bin: apps/bonanza/bzshell.asm apps/bonanza/bzface.inc apps/bonanza/bzwface.inc apps/bonanza/bzshell.inc \

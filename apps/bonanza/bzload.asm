@@ -3,7 +3,8 @@
 ;
 ; The code a COURSE LOAD runs once and a frame never does - the course part's
 ; expansion (bzcexp.inc), the Hercules translation (bzherc.inc) and the ball
-; generator (bzballgen.inc) - out of the resident image, whose 64KB the
+; generator (bzballgen.inc), and BONANZA.DAT's whole-file checks (bzdat.inc,
+; 141.60.6) - out of the resident image, whose 64KB the
 ; per-lane tables grow into as the pathway grows (SPEC.md 141.60.1), and into
 ; a lazy, compressed OP_SEG row of BONANZA.O88, fetched by bz_entry before the
 ; kit and HELD for the instance, so a load inside the game's bracket finds it
@@ -37,6 +38,8 @@ bzo_v1: jmp near bzo_ballgen        ; BZO_BALLGEN
 bzo_v2: jmp near bzo_hgen           ; BZO_HGEN
 bzo_v3: jmp near bzo_hxlat          ; BZO_HXLAT
 bzo_v4: jmp near bzo_hxshs          ; BZO_HXSHS
+bzo_v5: jmp near bzo_dchk           ; BZO_DCHK
+bzo_v6: jmp near bzo_dslots         ; BZO_DSLOTS
     times BZO_VEC + BZO_VECB * BZO_NVEC - ($ - $$) db 0
     times ($ - $$) - BZO_VEC - BZO_VECB * BZO_NVEC db 0
 
@@ -57,8 +60,15 @@ bzo_hxshs:
     call bz_hxshs
 %endif
     retf
+bzo_dchk:
+    call bz_dchk
+    retf
+bzo_dslots:
+    call bz_dslots
+    retf
 
 %include "bzcexp.inc"
+%include "bzdat.inc"
 %include "bzherc.inc"
 %define BG_INPART
 %include "bzballgen.inc"
