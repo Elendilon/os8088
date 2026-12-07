@@ -279952,7 +279952,10 @@ tiles (`rcells`, 141.14.7.4.8), as its last resorts do (141.14.7.4.13). A course
 pass, 141.14.7.4.5) is not given it.
 
 - **Only a route with no route still**, so a course or branch the passes before solve keeps its keys byte
-  for byte: the pass is not reached.
+  for byte: the pass is not reached. MEASURED (2026-12-07) on all 59 courses in `apps/bonanza/courses/`,
+  main route and every branch: the pass is reached on ten routes, and two of them gain a route - PARK's
+  ARWAY and SUMMIT's GLASS (1,783 steps, 0 falls; none with `_NOSTOP`). BAY's SWIM, MOON's SHORT and BENCH
+  stay without one; the rest are pathway maps, the title and test courses.
 - **Red arm** `_NOSTOP`, in both memos' keys.
 - **MEASURED on PARK's ARWAY** (2026-12-07): before, the search's furthest progress was way 11 and the branch's
   demo INPUTS ONLY (a fall at (23, 15) on its 2,183rd step). Now it is COMPLETE: 2,717 steps, 0 falls, exit 1,
