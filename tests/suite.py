@@ -9056,7 +9056,11 @@ SOAK = [
         "STALE while check 4's repaint differs over 24 rows of the grid; drop "
         "sh_stgseg from it and the row fails at the entry proc ('[sh_stgseg] "
         "= 6140 is not a claim Sheet holds'); sh_reloc a bare ret fails the "
-        "same way on sh_cellseg",
+        "same way on sh_cellseg; Sheet's OSAPI_WM_GROW call removed fails 4 "
+        "and 4a ('MISSING at rest'). 4a's corner clipped off the glass is a "
+        "FAIL, not a skip: on CGA Sheet opens the whole band tall (SPEC.md "
+        "11.95), so the row restores it and shoves it no further than the "
+        "screen's bottom",
         needs=("marty",), serial=True,
         wants=("build/sheetmove360.img",)),
     Row("sheetmove-rt", "soak", py("tests/sheetmove.py", "--leg", "rt"), 45.0,
