@@ -31078,6 +31078,7 @@ def _plan_brakes(p, spent, fail):
 
 
 PLAN_COAST = (0, 8, 16, 24, 32, 40, 48)    # a STOP's coasts (SPEC.md 142.14.7.4.15): steps with no key before Grip
+PLAN_STOPBUDGET = 1000000     # ...and the STOP pass's steps (PARK's ARWAY: 467,346; SUMMIT's GLASS 243,205)
 PLAN_GRIPMAX = 160            # ...and the steps Grip is held for, at most, to bring the ball to rest
 _NOSTOP = False               # the STOPS' red arm (SPEC.md 142.14.7.4.15)
 
@@ -32086,7 +32087,8 @@ def _plan_search(c, nohop, hold, flags=None, route=None, tiles=None, last=None, 
         tiles = [t for t, _ln in c.src.ways]
     p0.rcells = [(tuple(t), 2 * p0._gc[tuple(t)][0]) for t in tiles] \
         if tiles is not None and not _PLAN_SCREENREACH else None   # (each way's cell and its floor, px)
-    spent = [0]
+    spent = [PLAN_BUDGET - PLAN_STOPBUDGET if stop else 0]   # (SPEC.md 142.14.7.4.15: the STOP pass's
+                                                    # budget its own, a third of a pass's)
     w = PLAN_WATCH                                  # (SPEC.md 142.58.50: the Autopilot's watch - it reads, never steers)
     if w is not None:
         w["spent"], w["pass"] = spent, w.get("pass", 0) + 1
