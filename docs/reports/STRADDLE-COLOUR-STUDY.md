@@ -124,6 +124,24 @@ captions included. That is the emulator's raster, not a lost cell: the
 gap is the same for kernel-drawn chrome as for package pixels, and
 SPEC.md 39.14.11's seam cut is measured by `tests/dispseam.py`.
 
+## Browser - the planar-to-packed fallback (branch `browser-straddle`)
+
+Added after Wave 2, against the same census. SPEC.md 71.34.18 is the design
+and the account; in short:
+
+- **Done**: a refused image slice is transposed into packed rows (Paint's
+  `pt_topacked` arithmetic, looped) and put up through `OSAPI_GFX_BLIT4`, a
+  row and at most 192 pixels a call, through `br_stylebuf`. +140 bytes of
+  image, no BSS; 6 bytes of `APP_MAX_SIZE` are left.
+- **Seen on 86Box** (an XT with a VGA, a Hercules and an NE1000): a picture
+  cut by the seam is in colour on the VGA half and the 50% dither on the
+  Hercules half, and whole on the Hercules once dragged there.
+- **The Browser still does not adopt the CF**, for a reason this census did
+  not give: its picture format follows the primary, so the fallback alone
+  puts colour pictures on the colour half; the CF would only re-colour the
+  PAGE, and a lime-on-black page adopted on 86Box lost its text on the
+  Hercules half - the colour-text class above.
+
 ## Method
 
 A census script (its logic is below) visits every
@@ -185,7 +203,7 @@ slot" stands. Cost: about 20 bytes of `os88thunk.asm`, gated per package by
 | **wirechat** `wcband.inc:881` | the 8x8 LED pictures go through BLITP with the carry ignored; at the seam they are refused and the LEDs stay blank | after `call OSAPI_GFX_BLITP`, `jnc .out`, then draw the one-bit glyph through `OSAPI_GFX_BLIT1` (the mono path already exists: `wc_ledgl`) | ~6 bytes, ~4 lines, low risk | a WireChat straddle screenshot; LED pixels on both halves |
 | **deskclok** `dkwid.inc:425` | the widget face's BLITP ignores the carry. `[ck_np]` = 4 is decided by a probe (`dkwid.inc:351`) that is itself refused on a straddle, so today it is safe by accident. Taking CF would set `[ck_np]` = 4 and the seam would blank the face | `jc` to the `.one` arm (BLIT1 from the one-bit slab), or keep `[ck_np]` from the probe and ignore CF | ~3 bytes, low | `stik*` rows plus a widget straddle leg |
 | **gorillas** `grdraw.inc:533`, `gorillas.asm:2337` | the ape cache and city bands go through BLITP unchecked; across the seam the apes and buildings are missing on both halves | `jc` to the existing `.blit4` packed path (gorillas.asm:2331 already has it) | ~8 bytes, 2 sites, low-medium: the packed path is slower | `gorillas` row with a straddle leg |
-| **browser** `brimage.inc:1195` | image cells go through BLITP unchecked, so pictures vanish at the seam | `jnc .drawn`, then fall to the packed `.deep` path (SPEC.md 120.24's composer) | ~4 bytes, low | `brimg*` rows across a seam |
+| **browser** `brimage.inc:1195` | image cells go through BLITP unchecked, so pictures vanish at the seam | `jnc .drawn`, then fall to the packed `.deep` path (SPEC.md 120.24's composer) - **wrong, see *Browser* below**: `.deep` reads a depth copy, not planes. Done as a planar-to-packed fallback, SPEC.md 71.34.18 | ~4 bytes, low (as done: 140 bytes) | `brcover`'s `noplane` leg |
 | **breadxt** `draw.inc:1391` | the same shape, through BLITP with no check | `jnc .done`, then `.packed` | ~4 bytes, low | breadxt's own rows |
 | **wirefleet** `wfvideo.inc:852` (windowed arm) | the row buffer goes through BLITP unchecked | `jnc .done`, then `.packed` (BLIT4) | ~4 bytes, low | `wirefleet` windowed straddle leg |
 | **boratype** `bt_native.inc:598` | the carry is returned to C as `sbb ax,ax`; the C caller must test it. Not read: unverified | read `bt_face.c`'s use of the return; if it falls back, it is safe | 0-10 bytes, unknown | boratype straddle screenshot |

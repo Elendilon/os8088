@@ -85441,10 +85441,14 @@ shape; Pixelstein's band to its BLIT4 rows.
   four planes by a BLITP probe, which refuses on a straddle whatever DH
   says. Taking CF would change nothing on the glass, and Desk Clock would
   lose its one-plane wallpaper sample (`dk_dbpp` 4 against `[ck_np]` 1).
-- **The Browser** draws image cells through BLITP and has no packed
-  fallback for a refused cell: its colour store is planar, so a refused
-  cell has nothing to draw. Adopting needs a planar-to-packed fallback.
-  That is a design to make, not a site to patch.
+- **The Browser** - and not for the reason first given here. Its image
+  cells went through BLITP with no packed fallback, so a refused cell drew
+  nothing; §71.34.18 gave it one, and its pictures are now colour on the
+  colour half and reduced on the mono half WITHOUT the CF, because the
+  image store follows the primary (`[br_bpp]`) rather than this cell. What
+  the CF would still change is the page's text colours, which are the class
+  above: adopted on 86Box, a lime-on-black page lost its text on the
+  Hercules half (§71.34.18).
 - **C packages** (BreadXT, Byteopoly, Xmastree): `os88_wm_display()` has
   no field for CF, and no C package asked for colour on a straddle this
   wave, so the second thunk the study proposes is not added.
@@ -140491,6 +140495,80 @@ the flag in bit 7 and the border capped at 15.
 After the pass 197 bytes were free; with the arm on (§120.24) the image is
 50,570 and **82 are**. `kern_mega` runs the same package bytes (no `PKG_MEGA`
 arm in the Browser).
+
+### 71.34.18 Browser — a refused planar slice goes up packed (the seam, and a 1bpp display)
+
+**A colour picture vanished at a seam.** The image store's format is the
+PRIMARY's (`[br_bpp]`, §71.34.16): on a VGA primary every picture is kept as
+four planes, and `br_imgblits` put each eight-row slice up with one
+`OSAPI_GFX_BLITP` and did not read its carry. BLITP refuses a block that
+straddles two displays and any block on a 1bpp display (§5.4.3), so a
+Browser dragged across a VGA | Hercules seam, or wholly onto the Hercules,
+drew every picture as the empty box 4.1 drew (`.drawn`'s refusal arm) - the
+study's finding (docs/reports/STRADDLE-COLOUR-STUDY.md). The depth copy's
+composer (`.deep`, §120.24) is not a fallback for it: it reads a byte a
+pixel and a palette that a planar copy has not got.
+
+**The refusal now draws the same planes as PACKED rows** through
+`OSAPI_GFX_BLIT4`, which the kernel cuts at a seam (§39.14.7) and reduces on
+the mono half to black, white and the 50% dither (§39.4) - so the colour
+half of a straddle shows the picture in colour and the mono half shows it
+reduced, as every other drawing slot already does there. The transpose is
+Paint's (`pt_topacked`, §42.13.1.2): a byte column's four plane bytes become
+four packed bytes, plane 3 the colour's high bit and the LEFT pixel the high
+nibble. Here it is a loop rather than Paint's unrolled pairs, for the bytes:
+`mov al, 1` is a sentinel that the eighth `rcl` carries out, which ends the
+byte with no counter.
+
+* **A row at a time, at most 192 pixels a call**, into `br_stylebuf`:
+  `BR_MAXCOL` (96) bytes that only `br_paintstyled` uses, inside its own row
+  and before `br_imgblits` is called on it - so the buffer costs no BSS. A
+  slice is eight `OSAPI_GFX_BLIT4` calls for a picture up to 192 pixels wide,
+  sixteen to 384, twenty-four to 576. Rows rather than strips because BLIT4
+  coalesces equal colours along a ROW: a 24-pixel strip would cut every flat
+  run eight times over.
+* **DS is the store and ES ours for the whole fallback**, swapped once.
+  BLIT4 is a plain cell (`OSAPI_SLOT`: it saves the caller's DS and loads
+  its own), so the DS it is called with is nobody's business, and the store
+  segment is the one `br_imgsub`, `br_imgdisk` or `br_imgmap` already
+  answered - on kern_mega a selector, loaded as it is, with no arithmetic on
+  it, so kern_mega runs the same bytes and needs no `PKG_MEGA` arm.
+* **Seen on 86Box, both kernels**: kern_big on an XT and kern_mega on the
+  mr286, each with a VGA, a Hercules and an NE card. A 128x64 GIF cut by the
+  seam is in colour left of it and the 50% dither right of it, and whole on
+  the Hercules once the window is dragged there. That is a look, not a row:
+  no machine MartyPC has carries a NIC, and the gate below is QEMU's.
+* **What it costs on the target is predicted, not measured**: about 750
+  cycles a byte column (~160 us for eight pixels) for the transpose, plus a
+  BLIT4 call (~756 us fixed) a row and its runs (§5.4.1). A 128x64 picture
+  is ~0.16 s of transpose and 64 calls. It is the price of a picture that
+  otherwise does not appear, and it is paid only where BLITP said no -
+  wholly on a VGA nothing changes.
+* **Bytes**: +140 of image, no BSS. Image + BSS went from 64,878 to 65,018
+  of `APP_MAX_SIZE`'s 65,024: **6 bytes are left**, and the next resident
+  addition needs a size pass first.
+
+**The Browser does NOT take `OS88_WM_DISPLAY`'s colour answer** (§39.16.4.4),
+and it does not need it for the pictures: their format is `[br_bpp]`, the
+primary's, whatever `OSAPI_WM_DISPLAY` says, so a VGA-launched Browser across
+the seam already has a planar store and now draws it. What the CF would
+change is the PAGE's colours (`[br_wbpp]`), and a page's colours are the
+§39.16.4.4.1 class that may not adopt - colour text on a colour ground. Seen
+on 86Box (an XT with a VGA, a Hercules and an NE1000, the only place a
+straddling Browser can fetch a picture): adopted, a `<body bgcolor=black
+text=lime>` page lost every word of its text on the Hercules half - lime
+(10) is a dither-class colour, a glyph rounds to black, and the ground is
+black. Not adopted, the page is parsed for the restrictive display (black on
+white, legible on both halves) and only the pictures are in colour, on the
+colour half. The four bytes are not spent.
+
+**The gate is `brcover`'s `noplane` leg**: the same page on a `NOPLANE=1`
+kernel, where `gfx_blitp` is the refusal stub and EVERY slice refuses - the
+one way a single-display QEMU reaches this path (a window cannot be dragged
+off the screen's edge: the drag lands it back on). The page must equal the plain
+VGA leg's pixel for pixel (159,264 pixels; 0 differ). Broken on purpose: the
+fallback taken out (`jmp .drawn` for `jnc`), 116 coloured pixels where there
+were 56,442; planes 1 and 2 swapped in the transpose, 7,764 pixels differ.
 
 ### 71.35 Browser 1.8 — tall headings
 

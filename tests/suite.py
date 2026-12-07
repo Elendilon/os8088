@@ -24712,7 +24712,7 @@ SOAK = [
         needs=("qemu", "nasm"), serial=True, timeout=3600,
         wants=("build/brtest360.img", "build/vesabr.img", "build/vesabr8.img"),
         locks=("port:8090",)),
-    Row("brcover", "soak", py("tests/brcover.py"), 245.0,
+    Row("brcover", "soak", py("tests/brcover.py"), 350.0,
         "SPEC.md 71.11.1: the Browser's pictures survive a covering window "
         "moved off them and a drag of the Browser itself, on a plain VGA "
         "(build/vgabr.img) and at 1024x768x16 (build/vesabr.img), ETHER.DRV "
@@ -24722,7 +24722,13 @@ SOAK = [
         "after the Browser is dragged: each at least 97% of the first. "
         "Broken on purpose (measured, the WFB_1BPP re-statement out of "
         "br_promise): 9,344 of 56,326 after the cover and 0 after the drag, "
-        "both legs - the one-plane cache QA's V1 saw. QEMU by name: the NIC",
+        "both legs - the one-plane cache QA's V1 saw. The `noplane` leg "
+        "(SPEC.md 71.34.18) loads the same page on a NOPLANE=1 kernel in a "
+        "private tree, where gfx_blitp refuses every slice as it does across "
+        "a seam or on a 1bpp display: the page must equal the vga leg's pixel "
+        "for pixel through the packed fallback. Red (measured): fallback out, "
+        "116 coloured pixels for 56,442; planes 1 and 2 swapped in the "
+        "transpose, 7,764 of 159,264 pixels differ. QEMU by name: the NIC",
         needs=("qemu", "nasm"), serial=True, timeout=900,
         wants=("build/brtest360.img", "build/vgabr.img", "build/vesabr.img"),
         locks=("port:8197",)),
