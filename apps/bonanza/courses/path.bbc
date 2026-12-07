@@ -113,7 +113,7 @@ icon 13 icons/park32x24.bba         48 408  title "Archway|Park"  tdx -8
 icon 3 icons/mill32x24.bba          56 320  title "Windmill|Lane"
 icon 4 icons/summit32x24.bba       120 272  title "Summit|Rush"
 icon 15 icons/junc32x24.bba        -16 408  title "Junction"  tdx 10
-icon 14 icons/alch32x24.bba       -152 328  title "Alchemist|Scales"  tdx -1
+icon 14 icons/alch32x24.bba       -152 328  title "Alchemy|Scales"
 icon 6 icons/playground32x24.bba  -152 272  title "Play|Ground"
 icon 11 icons/castl32x24.bba       -24 328  title "Castle|Climb"
 icon 10 icons/keep32x24.bba        -24 264  title "Clockwork|Keep"  tdx -1
