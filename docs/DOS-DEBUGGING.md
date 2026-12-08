@@ -650,9 +650,11 @@ or the file quietly loses the new column.
 
 `DOS_TRACEN` in `apps/dos/dos.asm` (a power of two) and `NENT` in
 `trap.asm`. `DOS_TRDUMPN` is separate on purpose: the ring is read live off a
-debugger, `TRACE.LOG` is what the field posts, and 512 entries of dump buffer
-is 36KB of bss taken **out of the program's own arena** — which would change
-the measurement the instrument exists to take.
+debugger, `TRACE.LOG` is what the field posts, and every entry of dump buffer
+is 72 bytes of the trace part taken **out of the program's own arena** — which
+would change the measurement the instrument exists to take. The file holds the
+NEWEST `DOS_TRDUMPN` (256), followed by how the program ended, its last console
+output and its text screen (SPEC.md 96.29.2).
 
 A wrapped trace is reported as `WRAPPED` and the alignment is unreliable
 against a reference that did not wrap; raise the ring rather than reason around

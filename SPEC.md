@@ -191740,6 +191740,42 @@ outside, both words checked against the carve's new base, then DOSHELLO.COM
 run at the prompt - the carve's `MC_RLOC` read 0 from inside the program's
 own INT 21h - and the trace it wrote read back out of the NEW part.
 
+##### 96.29.2 TRACE.LOG says how the program ENDED, what it said and what was on the screen
+
+A field report of `Exit code 000` (docs/FIELD-NOTES.md 74, WordPerfect 5.1 on
+an IBM 5155) is a question the INT 21h ring alone cannot answer. Code 000 is
+four doors: INT 20h, INT 21h AH=00h, INT 22h, and AH=4Ch with AL=0. Which
+door it was, and FROM WHERE, is the whole question. **INT 20h taken at
+PSP:0002 is a program that RETURNED off an empty stack**, which is a crash
+wearing an exit's clothes. By the time `dos_trace_dump` runs, the program's
+stack is gone and the desktop has repainted over its screen. So three
+things are kept on the program's side of the bracket, in the trace part
+after the mouse histogram:
+
+| part offset | what | written by |
+|---|---|---|
+| `DOS_TREND_OFF`, 64 bytes | the door (20h, 22h, or the function: 00h, 31h, 4Ch) and code, the INT 21h count at that moment, the door frame's CS:IP and FLAGS, SS:SP above the frame, BX CX DX SI DI DS ES BP, the eight stack words above the frame, the PSP, and how many ends so far | `dos_tr_end`, called by `dos_int20`, `dos_int22` and the gate's `.term` |
+| `DOS_TRTTY_OFF`, 2 + 512 | the last 512 console characters: everything through `dos_tty`. These are the AH=02h/09h writes the ring skips, and AH=40h to the console | `dos_tr_tty`, the first thing `dos_tty` does |
+| `DOS_TRSCR_OFF`, 4 + 2000 | the BDA's video mode, columns and rows, then the text screen's CHARACTERS (B800h for modes 0-3, B000h for 7; no rows in a graphics mode) | `dos_tr_end` |
+
+`dos_tr_clear` zeroes all three at launch (`.ready`), so an instance that
+runs two programs never reports the first one's exit under the second one's
+calls. Each routine is `cs:`-relative and preserves every register. DS is
+the program's at all three call sites.
+
+**The dump now holds the NEWEST `DOS_TRDUMPN` entries, oldest of them first.**
+It used to hold the oldest, which suits a start-up fault and is the wrong half
+for a program that ENDS. `DOS_TRDUMPN` is 256 again, and the rendered buffer
+has `DOS_TRD_XTRA` (4KB) beyond `DOS_TRDUMPN * 72` for the lines that are
+not entries. A dump that ran past `DOS_TRB_OFF` would write over the ring
+while reading it. The part is 42KB (`DOS_TRACE_KB`). That memory comes out of
+the program's arena, and `os88dosdbg.py` says so on every build.
+
+`tools/os88dosdbg.py build --system build/os8088-360.img` makes the 360KB
+disk for a field XT. That disk reads `$(SYSROOT360)`, not `$(SYSROOT)`, and
+`sysroot()` now picks the one the image's own rule names. The shipped build is
+byte-identical, since every line above is behind `DOSTRACE`.
+
 #### 96.32 THE WINDOW'S SETTLED SHAPE: a top bar, a console band, one setup area
 
 Every control DOS has was added the moment a wave needed it — arguments

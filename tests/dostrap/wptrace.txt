@@ -1,0 +1,33 @@
+WPTRACE - what WordPerfect does before "Exit code 000"
+=======================================================
+
+This disk is the os8088 system disk with a TRACING DOS. It already has the
+fix for the bug your first photo found (SPEC.md 96.7.5): the IBM BIOS
+spends a register when the screen scrolls, and our DOS relied on it. So
+first find out whether that was the whole problem.
+
+1. Write wptrace360.img to a 360KB floppy, the same way as before.
+
+2. Boot the 5155 from it, exactly as you boot os8088 now.
+
+3. Start WordPerfect exactly as before (double-click WP.EXE).
+
+   - If WordPerfect STARTS and works: the fix was the answer. Tell us,
+     and you're done. Try Lotus 1-2-3 too.
+
+   - If it still ends with "Exit code 000", close the DOS window. DOS has
+     now written TRACE.LOG into the same folder as WP.EXE (for example
+     C:\WP51\TRACE.LOG).
+
+4. Boot your real DOS, copy that TRACE.LOG to a floppy, and send it to us.
+
+   Each run REPLACES TRACE.LOG in that folder. If you also try Lotus
+   (123.EXE), copy WordPerfect's file somewhere else first, or send them
+   one at a time.
+
+TRACE.LOG is plain text. It holds the program's last 256 DOS calls, which
+door it left by and from where, the last things it printed, and what was on
+the text screen when it ended.
+
+Note: tracing takes about 42KB of memory away from the program. If it says
+"not enough memory", send TRACE.LOG anyway, because that message is in it.

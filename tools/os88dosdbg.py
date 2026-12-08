@@ -414,7 +414,7 @@ def trace_costs(kb=None):
         % much)
 
 
-def sysroot():
+def sysroot(system_img=None):
     """WHICH FILE THE SYSTEM DISK'S APPS/DOS.O88 IS COPIED FROM.
 
     $(SYSROOT) in the Makefile, read rather than guessed, because it has been
@@ -427,12 +427,20 @@ def sysroot():
     (The verify at the end of build_trace_disk catches it either way, which is
     why that verify is not belt and braces.)
     """
+    # **A 360KB SYSTEM DISK READS ITS OWN** ($(SYSROOT360), kdos360/): the
+    # first trace disk built for a field XT copied the traced package over
+    # $(SYSROOT), which that disk never reads, and only the verify below
+    # said so.  The image's own rule is the authority: `make -n` would
+    # say it too, but this one line is enough and costs no make.
+    key = "SYSROOT :="
+    if system_img and "360" in os.path.basename(system_img):
+        key = "SYSROOT360 :="
     mk = os.path.join(ROOT, "Makefile")
     for ln in open(mk):
-        if ln.startswith("SYSROOT :="):
+        if ln.startswith(key):
             rel = ln.split(":=", 1)[1].strip().replace("$(BUILD)", "build")
             return os.path.join(ROOT, *rel.split("/"))
-    raise RuntimeError("no `SYSROOT :=` line in %s" % mk)
+    raise RuntimeError("no `%s` line in %s" % (key, mk))
 
 
 def build_trace_disk(system_img, out_img, verbose=True):
@@ -463,7 +471,7 @@ def build_trace_disk(system_img, out_img, verbose=True):
             raise RuntimeError("`make %s` failed:\n%s"
                                % (" ".join(args), (r.stderr or r.stdout)[-3000:]))
 
-    pkg = sysroot()
+    pkg = sysroot(system_img)
     binp = os.path.join(ROOT, "build", "dos.bin")
     run(system_img)                                   # dos.bin newer than dos.asm
     d = tempfile.mkdtemp(prefix="os88dosdbg-")

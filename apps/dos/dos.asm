@@ -484,7 +484,7 @@ DOS_TRACE_SZ equ 32                 ; ...bytes an entry, NAMED so that the host
                                     ; decodes plausible nonsense the day it
                                     ; moves. It has moved twice already, 12 to
                                     ; 16 to 32
-DOS_TRDUMPN equ 64                  ; ...and how many of them TRACE.LOG holds,
+DOS_TRDUMPN equ 256                 ; ...and how many of them TRACE.LOG holds,
                                     ; which is separate because the RING is
                                     ; read live off a debugger and the FILE is
                                     ; what the field posts. **256 AGAIN, and
@@ -516,7 +516,16 @@ DOS_TRDUMPN equ 64                  ; ...and how many of them TRACE.LOG holds,
 ; 18,432 bytes in front of the ring restores what bss gave for free, for zero
 ; bytes and no code.
 DOS_TRD_OFF equ 0                           ; the rendered dump...
-DOS_TRB_OFF equ DOS_TRDUMPN * 72            ; ...and THEN the ring
+DOS_TRD_XTRA equ 4096                       ; the dump's lines that are not
+                                            ; ring entries (SPEC.md 96.29.2):
+                                            ; the header, the END record, the
+                                            ; screen and the console tail. An
+                                            ; entry renders as 56 bytes of its
+                                            ; 72, but the slack is not a budget
+                                            ; to lean on - a dump that ran past
+                                            ; DOS_TRB_OFF writes over the ring
+                                            ; it is reading
+DOS_TRB_OFF equ DOS_TRDUMPN * 72 + DOS_TRD_XTRA ; ...and THEN the ring
 DOS_TR33_OFF equ DOS_TRB_OFF + DOS_TRACEN * DOS_TRACE_SZ
 DOS_TR33_SZ equ 8                           ; count, then BX, CX and DX AS THEY
                                             ; WERE at the last call of that
@@ -561,7 +570,24 @@ DOS_TR33_BY  equ DOS_TR33_SEQ + DOS_TR33_SEQN + 2
                                             ; row is refused by rule 1. What
                                             ; the core owns is the SEGMENT,
                                             ; two unconditional bytes
-DOS_TRACE_BY equ DOS_TR33_OFF + DOS_TR33_BY + DOS_TRNM_N * 15 + 96
+; --- HOW THE PROGRAM ENDED (SPEC.md 96.29.2) ---------------------------------
+; Written at the terminate door, on the program's side of the bracket, because
+; by the time the dump runs the stack, the screen and the registers that say
+; WHY are gone. `Exit code 000` is four doors (INT 20h, INT 21h AH=00h, INT
+; 22h and AH=4Ch with AL=0), and which one - and from WHERE - is the whole
+; question: INT 20h taken at PSP:0002 is a program that RETURNED off an empty
+; stack, which is a crash wearing an exit's clothes.
+DOS_TREND_OFF equ DOS_TR33_OFF + DOS_TR33_BY + DOS_TRNM_N * 15 + 96
+DOS_TREND_SZ  equ 64                ; +0 code/door (AL/AH), +2 calls so far,
+                                    ; +4 IP +6 CS +8 FLAGS of the door's frame,
+                                    ; +10 SS +12 SP above it, +14 BX CX DX SI DI
+                                    ; DS ES BP, +30 eight stack words above the
+                                    ; frame, +46 the PSP, +48 how many ends
+DOS_TRTTY_OFF equ DOS_TREND_OFF + DOS_TREND_SZ  ; word index, then the last
+DOS_TRTTY_N   equ 512                           ; 512 console characters
+DOS_TRSCR_OFF equ DOS_TRTTY_OFF + 2 + DOS_TRTTY_N ; mode, cols, rows, 0, then
+DOS_TRSCR_N   equ 2000                          ; the text screen's characters
+DOS_TRACE_BY equ DOS_TRSCR_OFF + 4 + DOS_TRSCR_N
 DOS_TRACE_KB equ (DOS_TRACE_BY + 1023) / 1024
 
 DOS_TRNM_N  equ 48                  ; ...and names it keeps. It was 12, on the
@@ -1997,6 +2023,7 @@ dos_run:
                                     ; read-ahead, the file window) on the UI
                                     ; task - which is the task that compacts.
                                     ; Only DX and the flags are spent
+    call dos_tr_clear               ; ...and a run's END is this run's
 %endif
 
 %ifdef DVW
@@ -3944,12 +3971,20 @@ dos_ldrd:
 ; is a REPLICA on our stack and the epilogue writes it back.
 ; -----------------------------------------------------------------------------
 dos_int20:
+%ifdef DOSTRACE
+    mov ax, 0x2000                  ; the door and the code (SPEC.md 96.29.2)
+    call dos_tr_end
+%endif
     xor al, al                      ; INT 20h is AH=4Ch with a zero code, and
     jmp dos_terminate               ; DOS treats them as the same exit
 %endif                              ; DOS_EXTCORE
 %ifndef DOS_EXTCORE                ; THE CORE (SPEC.md 96.44)
 
 dos_int22:                          ; the terminate ADDRESS: a child process
+%ifdef DOSTRACE
+    mov ax, 0x2200
+    call dos_tr_end
+%endif
     xor al, al                      ; returning here is an exit too, and wave 1
     jmp dos_terminate               ; has no children to send
 %endif                              ; DOS_EXTCORE
@@ -4146,6 +4181,9 @@ dos_int21:
     mov sp, bp                      ; THE FRAME, not the top of the stack: the
     pop ds                          ; gate banks three registers below `bp` now
     pop bp                          ; (SPEC.md 96.7.1) and a bare pop pair here
+%ifdef DOSTRACE
+    call dos_tr_end                 ; AH is still the function: 00h, 31h, 4Ch
+%endif
     jmp dos_terminate               ; took two of them instead. AL is the code
 
 .putc:
@@ -6546,7 +6584,23 @@ dos_tr_name_in:
 
 dos_tr_name: db 'TRACE.LOG', 0
 dos_tr_hdr:  db 'os8088 DOS INT 21h trace', 13, 10
-             db 'AX BX CX DX > AXout/CF, oldest first. TOTAL/WRAP ', 0
+             db 'AX BX CX DX > AXout/CF/ES:BX@CS:IP/DS - the LAST calls, '
+             db 'oldest of them first. TOTAL/WRAP ', 0
+dos_tr_s_end:  db 13, 10, '--- END: ', 0
+dos_tr_s_none: db 'none - no terminate door was reached', 13, 10, 0
+dos_tr_s_door: db 'door ', 0
+dos_tr_s_code: db ' code ', 0
+dos_tr_s_call: db ' after call ', 0
+dos_tr_s_at:   db ' at CS:IP ', 0
+dos_tr_s_psp:  db ' PSP ', 0
+dos_tr_s_flg:  db ' flags ', 0
+dos_tr_s_ends: db ' ends ', 0
+dos_tr_s_ssp:  db 13, 10, 'SS:SP ', 0
+dos_tr_s_regs: db ' BX CX DX SI DI DS ES BP', 0
+dos_tr_s_stk:  db 13, 10, 'stack above the frame', 0
+dos_tr_s_tty:  db 13, 10, '--- console, the last characters written ---', 13, 10, 0
+dos_tr_s_scr:  db 13, 10, '--- the text screen at the end, mode ', 0
+dos_tr_s_dash: db ' ---', 13, 10, 0
 
 ; --- AL -> two hex digits at DI; AX and the flags preserved -----------------
 dos_tr_hex2:
@@ -6589,6 +6643,186 @@ dos_tr_hex4:
 ; off dos_terminate: the file API is the UI task's (SPEC.md 20.6 rule 7) and
 ; the program's own stack is gone by here anyway.
 ; -----------------------------------------------------------------------------
+; --- dos_tr_clear - forget the last run's END, console and screen ----------
+; At launch, so an instance that runs two programs cannot report the first
+; one's exit under the second's calls. Everything preserved.
+dos_tr_clear:
+    cmp word [dos_trseg], 0
+    je .out
+    push ax
+    push cx
+    push di
+    push es
+    mov es, [dos_trseg]
+    mov di, DOS_TREND_OFF
+    mov cx, (DOS_TRSCR_OFF + 4 - DOS_TREND_OFF) / 2
+    xor ax, ax
+    cld
+    rep stosw
+    pop es
+    pop di
+    pop cx
+    pop ax
+.out:
+    ret
+
+; --- dos_tr_put - the string at DS:SI to ES:DI; AX kept --------------------
+dos_tr_put:
+    push ax
+.l:
+    lodsb
+    or al, al
+    jz .d
+    stosb
+    jmp short .l
+.d:
+    pop ax
+    ret
+
+; --- dos_tr_words - CX words at ES:BX, each after a space, to ES:DI --------
+dos_tr_words:
+    mov al, ' '
+    stosb
+    mov ax, [es:bx]
+    call dos_tr_hex4
+    inc bx
+    inc bx
+    loop dos_tr_words
+    ret
+
+; --- dos_tr_crlf ------------------------------------------------------------
+dos_tr_crlf:
+    mov ax, 0x0A0D
+    stosw
+    ret
+
+; --- dos_tr_dend - the END record, the console tail and the screen ---------
+; ES = the part, DI = the dump's cursor; DI advanced, everything else spent
+; but ES. The three things dos_tr_end and dos_tr_tty kept on the program's
+; side of the bracket (SPEC.md 96.29.2), as text.
+dos_tr_dend:
+    cld
+    mov si, dos_tr_s_end
+    call dos_tr_put
+    cmp word [es:DOS_TREND_OFF+48], 0
+    jne .have
+    mov si, dos_tr_s_none
+    call dos_tr_put
+    jmp .tty
+.have:
+    mov si, dos_tr_s_door
+    call dos_tr_put
+    mov al, [es:DOS_TREND_OFF+1]
+    call dos_tr_hex2
+    mov si, dos_tr_s_code
+    call dos_tr_put
+    mov al, [es:DOS_TREND_OFF]
+    call dos_tr_hex2
+    mov si, dos_tr_s_call
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+2]
+    call dos_tr_hex4
+    mov si, dos_tr_s_at
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+6]
+    call dos_tr_hex4
+    mov al, ':'
+    stosb
+    mov ax, [es:DOS_TREND_OFF+4]
+    call dos_tr_hex4
+    mov si, dos_tr_s_psp
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+46]
+    call dos_tr_hex4
+    mov si, dos_tr_s_flg
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+8]
+    call dos_tr_hex4
+    mov si, dos_tr_s_ends
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+48]
+    call dos_tr_hex4
+    mov si, dos_tr_s_ssp
+    call dos_tr_put
+    mov ax, [es:DOS_TREND_OFF+10]
+    call dos_tr_hex4
+    mov al, ':'
+    stosb
+    mov ax, [es:DOS_TREND_OFF+12]
+    call dos_tr_hex4
+    mov si, dos_tr_s_regs
+    call dos_tr_put
+    mov bx, DOS_TREND_OFF+14
+    mov cx, 8
+    call dos_tr_words
+    mov si, dos_tr_s_stk
+    call dos_tr_put
+    mov cx, 8                       ; BX is at +30 already
+    call dos_tr_words
+    call dos_tr_crlf
+.tty:
+    mov si, dos_tr_s_tty
+    call dos_tr_put
+    mov cx, [es:DOS_TRTTY_OFF]      ; how many were ever written...
+    xor bx, bx
+    cmp cx, DOS_TRTTY_N
+    jbe .ttygo
+    mov bx, cx                      ; ...and wrapped, so the oldest is at the
+    mov cx, DOS_TRTTY_N             ; write index
+.ttygo:
+    jcxz .scr
+.ttyc:
+    and bx, DOS_TRTTY_N - 1
+    mov al, [es:bx+DOS_TRTTY_OFF+2]
+    cmp al, 13                      ; CR and LF are the console's own lines;
+    je .ttyw                        ; any other control (a bell, a backspace)
+    cmp al, 10                      ; would be read by the editor that opens
+    je .ttyw                        ; the log, so it is a dot
+    cmp al, ' '
+    jae .ttyw
+    mov al, '.'
+.ttyw:
+    stosb
+    inc bx
+    loop .ttyc
+.scr:
+    mov si, dos_tr_s_scr
+    call dos_tr_put
+    mov al, [es:DOS_TRSCR_OFF]
+    call dos_tr_hex2
+    mov si, dos_tr_s_dash
+    call dos_tr_put
+    mov bx, DOS_TRSCR_OFF+4
+    mov dl, [es:DOS_TRSCR_OFF+2]    ; rows, 0 when it was not a text mode
+.row:
+    or dl, dl
+    jz .done
+    mov cl, [es:DOS_TRSCR_OFF+1]
+    xor ch, ch
+    mov si, di                      ; SI = where this row starts in the dump
+.col:
+    mov al, [es:bx]
+    inc bx
+    cmp al, ' '
+    jae .colw
+    mov al, ' '                     ; a NUL cell is a blank one
+.colw:
+    stosb
+    loop .col
+.trim:
+    cmp di, si                      ; trailing blanks off, so 25 lines of an
+    je .eol                         ; 80-column screen are not 2,000 bytes of
+    cmp byte [es:di-1], ' '         ; mostly space
+    jne .eol
+    dec di
+    jmp short .trim
+.eol:
+    call dos_tr_crlf
+    dec dl
+    jmp short .row
+.done:
+    ret
+
 dos_trace_dump:
     push ax
     push bx
@@ -6629,21 +6863,31 @@ dos_trace_dump:
     mov byte [es:di], 10
     inc di
 
-    ; WHERE THE OLDEST ENTRY IS depends on whether the ring has wrapped: a
-    ; short run starts at 0, a wrapped one starts at the write index.
+    ; THE NEWEST DOS_TRDUMPN, oldest of them first (SPEC.md 96.29.2). It was
+    ; the OLDEST, which is the right half for a program that goes wrong in
+    ; its start-up and the wrong one for a program that ends - and `Exit code
+    ; 000` is a question about the last calls before the exit. Counting back
+    ; from the write index is right wrapped or not: unwrapped, it is n*SZ.
     mov cx, [dos_tracen]
     cmp cx, DOS_TRACEN
     jbe .short
     mov cx, DOS_TRACEN
-    mov bx, [dos_tracew]
-    jmp short .go
 .short:
-    xor bx, bx
-.go:
     cmp cx, DOS_TRDUMPN             ; the FILE holds no more than the ring
     jbe .fits
     mov cx, DOS_TRDUMPN
 .fits:
+%if DOS_TRACE_SZ != 32
+%error "dos_trace_dump counts back by a shift of 5: DOS_TRACE_SZ is 32"
+%endif
+    mov bx, cx
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1
+    neg bx
+    add bx, [dos_tracew]
     and bx, (DOS_TRACEN * DOS_TRACE_SZ) - DOS_TRACE_SZ
     or cx, cx
     jz .write
@@ -6734,6 +6978,7 @@ dos_trace_dump:
     pop cx
     loop .nm
 .nonames:
+    call dos_tr_dend                ; how it ENDED (SPEC.md 96.29.2)
     mov cx, di
     sub cx, dos_trdump              ; CX = how much of it there is
     mov bx, dos_trdump              ; ES IS ALREADY THE PART, so the `push ds /
@@ -6818,6 +7063,133 @@ dos_trace:
 .skip:
     mov word [dos_tracei], 0        ; a filtered call must not overwrite the
     ret                             ; RESULT of the one before it
+
+; --- dos_tr_end - HOW THE PROGRAM ENDED, into the part (SPEC.md 96.29.2) ----
+; in:  AL = the exit code, AH = the door (20h, 22h, or the INT 21h function:
+;      00h, 31h, 4Ch); [ss:sp+2] = the door's IP, CS and FLAGS.
+; out: every register and the flags preserved.
+;
+; ON THE PROGRAM'S SIDE OF THE BRACKET, which is the reason it exists: the
+; dump runs on the UI task after dos_terminate has thrown the program's stack
+; away and the desktop has repainted over its screen, and those two are what
+; say WHY a program ended. `cs:` throughout - DS is whatever the program left.
+dos_tr_end:
+    pushf
+    push ax
+    push bx
+    push cx
+    push si
+    push di
+    push es
+    push ds
+    cmp word [cs:dos_trseg], 0
+    je .out
+    cld
+    mov es, [cs:dos_trseg]
+    mov si, sp                      ; [si]=DS +2=ES +4=DI +6=SI +8=CX +10=BX
+                                    ; +12=AX +14=FLAGS +16=our return, and
+                                    ; +18/+20/+22 the door's IP, CS, FLAGS
+    mov di, DOS_TREND_OFF
+    mov [es:di], ax                 ; +0 the code and the door
+    mov ax, [cs:dos_tracen]
+    mov [es:di+2], ax               ; +2 how many INT 21h calls came first
+    mov ax, [ss:si+18]
+    mov [es:di+4], ax               ; +4 IP
+    mov ax, [ss:si+20]
+    mov [es:di+6], ax               ; +6 CS
+    mov ax, [ss:si+22]
+    mov [es:di+8], ax               ; +8 FLAGS
+    mov ax, ss
+    mov [es:di+10], ax              ; +10 SS
+    lea ax, [si+24]
+    mov [es:di+12], ax              ; +12 SP, above the frame
+    mov ax, [ss:si+10]
+    mov [es:di+14], ax              ; +14 BX
+    mov ax, [ss:si+8]
+    mov [es:di+16], ax              ; +16 CX
+    mov [es:di+18], dx              ; +18 DX
+    mov ax, [ss:si+6]
+    mov [es:di+20], ax              ; +20 SI
+    mov ax, [ss:si+4]
+    mov [es:di+22], ax              ; +22 DI
+    mov ax, [ss:si]
+    mov [es:di+24], ax              ; +24 DS
+    mov ax, [ss:si+2]
+    mov [es:di+26], ax              ; +26 ES
+    mov [es:di+28], bp              ; +28 BP
+    mov cx, 8                       ; +30 eight words of what lies above the
+    add si, 24                      ; frame - a RETURN ADDRESS there is how a
+    add di, 30                      ; wild `ret` is told from a deliberate exit
+.stk:
+    mov ax, [ss:si]
+    stosw
+    inc si
+    inc si
+    loop .stk
+    mov ax, [cs:dos_ldpsp]
+    mov [es:DOS_TREND_OFF+46], ax   ; +46 the PSP the CS:IP is read against
+    inc word [es:DOS_TREND_OFF+48]  ; +48 ends so far (a child's count too)
+
+    ; --- THE TEXT SCREEN, characters only. A program that prints its reason
+    ; and exits leaves it HERE and nowhere else: the desktop repaints over it.
+    xor ax, ax
+    mov ds, ax
+    mov al, [0x449]                 ; BDA: the video mode...
+    mov di, DOS_TRSCR_OFF
+    mov [es:di], al
+    mov byte [es:di+2], 0           ; rows: none until a text mode says so
+    mov cx, 0xB000
+    cmp al, 7
+    je .text
+    cmp al, 3
+    ja .out
+    mov cx, 0xB800
+.text:
+    mov ah, [0x44A]                 ; ...its columns...
+    cmp ah, 80
+    jbe .cols
+    mov ah, 80
+.cols:
+    mov [es:di+1], ah
+    mov byte [es:di+2], 25
+    mov si, [0x44E]                 ; ...and where the page starts
+    mov ds, cx
+    mov al, 25
+    mul byte [es:di+1]              ; AX = cols * 25, at most 2000
+    mov cx, ax
+    add di, 4
+.scr:
+    lodsw                           ; the character and its attribute...
+    stosb                           ; ...and only the character
+    loop .scr
+.out:
+    pop ds
+    pop es
+    pop di
+    pop si
+    pop cx
+    pop bx
+    pop ax
+    popf
+    ret
+
+; --- dos_tr_tty - one console character into the part's tail ring ----------
+; in: AL. Everything preserved. The console doors (AH=02h, 09h, 40h on 1)
+; are the ones the trace SKIPS, so what a program SAID before it left is here.
+dos_tr_tty:
+    cmp word [cs:dos_trseg], 0
+    je .out
+    push es
+    push si
+    mov es, [cs:dos_trseg]
+    mov si, [es:DOS_TRTTY_OFF]
+    and si, DOS_TRTTY_N - 1
+    mov [es:si+DOS_TRTTY_OFF+2], al
+    inc word [es:DOS_TRTTY_OFF]
+    pop si
+    pop es
+.out:
+    ret
 
 ; --- dos_tr_result - what the call answered, into its own entry -------------
 ; in: AX = the answer, CF as it will be returned. Called from the two exits.
@@ -6915,6 +7287,9 @@ dos_trykey:
 %ifndef DOS_EXTCORE                ; THE CORE (SPEC.md 96.44)
 
 dos_tty:
+%ifdef DOSTRACE
+    call dos_tr_tty                 ; what it SAID (SPEC.md 96.29.2)
+%endif
     push ax
     push bx
     ; --- THE HOST MAY TAKE IT (SPEC.md 96.44.3) ----------------------------
