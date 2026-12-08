@@ -4551,7 +4551,7 @@ mouse works. `ps2m30` is the row; still not run anywhere is a DOS program
 and back on this machine (`mouse_unhook`'s `C200h` BH=0, `HIBER.DRV`'s
 re-arm).
 
-## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program freezes; the same programs run under a real DOS (OPEN - mechanism found and reproduced, fix landed, SPEC.md 96.7.5; awaiting the reporter's run of it)
+## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program ends at once with `Exit code 000`; the same programs run under a real DOS (OPEN - mechanism found and reproduced, fix landed, SPEC.md 96.7.5; awaiting the reporter's run of it)
 
 **Found 2026-12-08, from the reporter's first photograph.** The DOSDIAG disk's
 `FRZPROBE` stopped after step 04 - the first line feed at the foot of the
@@ -4570,7 +4570,11 @@ IVT. SPEC.md 96.7.5 is the account and the fix (`dos_tty` and kern_dos's
 teletype helpers save BP). Neither the PicoMEM, the XT-IDE nor EMS is
 involved. Not yet shown: that WordPerfect's and Lotus's `Exit code 000` is
 the same wild return reaching a terminate door rather than a crash, which
-the reporter's run of the fixed disk answers.
+the reporter's run of the fixed disk answers - and if it does not, the
+WordPerfect trace disk does (`tools/os88dosdbg.py build --system
+build/os8088-360.img`, instructions in `tests/dostrap/wptrace.txt`):
+its `TRACE.LOG` names the terminate door and where it was taken from
+(SPEC.md 96.29.2).
 
 The rest of this entry is what was written before the photograph.
 

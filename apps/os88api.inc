@@ -920,11 +920,13 @@ OSAPI_LZ_BIG equ 0x80            ; ...OR'd in: AH:CX is the length (20.13.3)
                                  ; margin - a source read from exactly
                                  ; output - packed above its destination is
                                  ; never overtaken),
-                                 ; ES:0 = where they go and DI = 0 (the offset
-                                 ; bound is "no match may reach further back
-                                 ; than we have produced", which reads that way
-                                 ; only from zero - every caller hands over a
-                                 ; claim's base), CX = compressed bytes,
+                                 ; ES:DI = where they go, and ES:0 .. DI-1 a
+                                 ; PRESET DICTIONARY a match may copy from
+                                 ; (DI = 0: none, every caller but one; the
+                                 ; offset bound is "no match reaches below
+                                 ; ES:0"; a FILTERED stream takes DI = 0; an
+                                 ; older kernel refuses DI != 0 - SPEC.md
+                                 ; 20.13.3, 20.12.7.7), CX = compressed bytes,
                                  ; BX:DX = the EXACT expected output length,
                                  ; 32 bits, AL = OSAPI_LZ_*.
                                  ; **AL | OSAPI_LZ_BIG** says AH is the
@@ -2419,6 +2421,24 @@ SEG_LEND    equ 11
 SEG_HND     equ 12
 SEG_TYPE    equ 13
 SEG_LOW     equ 14
+SEG_FLAT32  equ 15               ; 386+ kern_mega only (SPEC.md 50.6.11, 141.2):
+                                 ; DX = contiguous non-bridged pool block sel,
+                                 ; AX = KB (0 = full block) -> CF=0 DX=code32
+                                 ; (data32 = DX+8), AX = granted KB
+SEG_CALL32  equ 16               ; 386+ kern_mega only (SPEC.md 50.6.11, 141.2):
+                                 ; SI = MEGA32_CTX in caller's DS -> enters 32-bit
+                                 ; flat code with 32-bit IDT + IRQ/hostcall bridge
+MEGA32_CS32     equ 0            ; dw: 32-bit code selector (ds32 = cs32 + 8)
+MEGA32_HOSTCB   equ 2            ; dw: near offset in caller's CS (0 = none)
+MEGA32_ENTRY    equ 4            ; dd: 32-bit entry EIP in cs32
+MEGA32_ESP      equ 8            ; dd: 32-bit initial ESP in ds32
+MEGA32_ARG0     equ 12           ; dd: 32-bit arg0 (EAX and [esp+4])
+MEGA32_RET      equ 16           ; dd: out 32-bit return EAX
+MEGA32_FVEC     equ 20           ; dw: out 0 on normal return, else 0x100|vec
+MEGA32_FEIP     equ 22           ; dd: out faulting EIP when fault_vec != 0
+MEGA32_IDT32    equ 26           ; dd: 32-bit offset in ds32 of 4KB IDT/stub area
+MEGA32_SIZE     equ 30
+MEGA32_HC_OFF   equ 0x0900       ; offset past idt32_off of os88_hostcall(fn,a1,a2,a3)
 
 ; OSAPI_MEM_P - THE CLAIM HEAP IN PARAGRAPHS (SPEC.md 50.2.1, 50.3.7), and
 ; since the flag day (kernel size pass 19) the ONLY cell that claims, grows or
@@ -6874,6 +6894,32 @@ WHEEL_STEPS equ 3                ; LINES of text one wheel notch scrolls
                                  ;
                                  ; Identical to OSAPI_VIDEO on a one-display
                                  ; machine, so there is nothing to test first.
+                                 ;
+                                 ; CF = 1: DH is 1, but your frame ALSO
+                                 ; reaches a colour display (a straddle,
+                                 ; SPEC.md 39.16.4.4). Draw colour if you
+                                 ; can: the kernel reduces the mono half to
+                                 ; black, white and the dither. OPT-IN - DL,
+                                 ; DH and the size are still the restrictive
+                                 ; display's, and a planar blit is refused at
+                                 ; the seam. CF = 0 everywhere else, on every
+                                 ; one-display machine included. Needs a
+                                 ; kernel from this build on.
+
+; OS88_WM_DISPLAY - OSAPI_WM_DISPLAY with that CF folded into DH: a window
+; reaching a colour display reads DH = 4, everything else is the cell's own
+; (DL keeps the restrictive display's KIND, so metrics picked on it stay
+; right; SPEC.md 39.16.4.4). FOR A FACE THAT SURVIVES THE REDUCTION: black,
+; white and one dither on the mono half, so colour TEXT on a colour ground
+; (a console's attributes, a story's @set_colour) can go invisible there and
+; keeps the plain call. A planar blit is refused on the mono half as well as
+; the seam, so handle its CF. Four bytes; flags are not an output
+%macro OS88_WM_DISPLAY 0
+    call OSAPI_WM_DISPLAY
+    jnc %%k
+    mov dh, 4
+%%k:
+%endmacro
 ;
 ; -----------------------------------------------------------------------------
 ; THE DOS HANDOFF's record - OSAPI_DRV_SUSPEND with AL = 2 (SPEC.md 96.40)

@@ -303,6 +303,19 @@ PKG_DISP     equ 12             ; the dispatcher's fixed offset INSIDE the
 ;                  glyphcost row red, LOG O5)
 ;   KHP_STRRUN     font_str_run, a transparent string in one pass (text-6)
 ;   KHP_LAZYEND    cur_lazyend's early "not moved" (pointer-6; pays with O4)
+;
+; ...and one ON IN kern_big, kern_emu and kern_mega, a fix to the scheduler
+; rather than a trade (SPEC.md 53.2.4) - and OFF on kern_small, whose heap
+; rung is LOCKED (guard 1b) and was met exactly when this landed: its 34
+; bytes crossed it. kern_small refuses FSXF_RATE, so its brackets see the
+; 18.2 Hz tick alone and the path saves the least there:
+;
+;   KHP_FSXSOLO    an IRQ0 inside an fsx bracket with one eligible task
+;                  resumes it without sch_switch (+40 .text; ~400 cycles
+;                  off every IRQ0 of a full-screen game with no kept worker)
+%ifndef KERN_SMALL
+ %define KHP_FSXSOLO
+%endif
 %ifdef KERN_MEGA
  %define KHP_FRAME
  %define KHP_FPG
@@ -5677,6 +5690,8 @@ SEG_LEND    equ 11              ; kern_mega's lent stack (124.31.2), refused bel
 SEG_HND     equ 12              ; kern_mega's handle descriptor (124.31.3), and too
 SEG_TYPE    equ 13              ; kern_mega's code/data retype of a window (124.31.6), and too
 SEG_LOW     equ 14              ; kern_mega's own region down to conventional memory (50.6.11), and too
+SEG_FLAT32  equ 15              ; kern_mega 386+ 32-bit flat LDT pair (50.6.11, 141.2), refused below
+SEG_CALL32  equ 16              ; kern_mega 386+ 32-bit flat call + IDT/IRQ bridge (50.6.11, 141.2)
 section .cold
 osapi_seg:                      ; (the door's RCX kind's far body: DS = KDATA)
 %ifdef KERN_MEGA
