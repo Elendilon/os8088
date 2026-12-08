@@ -4551,7 +4551,28 @@ mouse works. `ps2m30` is the row; still not run anywhere is a DOS program
 and back on this machine (`mouse_unhook`'s `C200h` BH=0, `HIBER.DRV`'s
 re-arm).
 
-## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program freezes; the same programs run under a real DOS (OPEN - instrument built, SPEC.md 96.57; awaiting the reporter's run of it)
+## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program freezes; the same programs run under a real DOS (OPEN - mechanism found and reproduced, fix landed, SPEC.md 96.7.5; awaiting the reporter's run of it)
+
+**Found 2026-12-08, from the reporter's first photograph.** The DOSDIAG disk's
+`FRZPROBE` stopped after step 04 - the first line feed at the foot of the
+screen - with the line reading `D41 10:06<F000:F76F TF000:F722`: the last
+hooked call was the ROM teletype's own `int 10h AH=06h` scroll, from inside
+the ROM, and it had returned. The reporter also corrected the symptom: the
+programs end with `Exit code 000` rather than freezing. The probe's step 03
+gave the ROM: **IBM, 11/08/82, model FE** - the one 86Box carries as `ibmxt`.
+
+Under 86Box `xt-cga` (that ROM, a CGA), the SHIPPED kernel and DOS.O88, no
+PicoMEM: `FRZPROBE` stops at the same step. Single-stepped: the ROM's
+`AH=0Eh` returns from the scroll with **BP = 00A0h**; os8088's INT 21h gate
+keeps its frame in BP, and its epilogue's `mov sp, bp` then pops SS = DS = 0
+and the CPU runs off into empty memory with its stack descending through the
+IVT. SPEC.md 96.7.5 is the account and the fix (`dos_tty` and kern_dos's
+teletype helpers save BP). Neither the PicoMEM, the XT-IDE nor EMS is
+involved. Not yet shown: that WordPerfect's and Lotus's `Exit code 000` is
+the same wild return reaching a terminate door rather than a crash, which
+the reporter's run of the fixed disk answers.
+
+The rest of this entry is what was written before the photograph.
 
 Reported 2026-12-06 through the owner: WordPerfect 5.1, Lotus 1-2-3 and every
 other DOS program tried freezes under os8088's DOS on the reporter's 5155;

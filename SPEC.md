@@ -191213,6 +191213,31 @@ typed first is end of file, as it is under DOS. `CX = 0` reads nothing.
 outlives the program that left them. The cost is 133 bytes of the core's bss
 - the buffer, the two counters - and its code.
 
+
+#### 96.7.5 The IBM ROM's teletype spends BP, and the gate's frame is BP
+
+**On the 5150's and the XT's own ROM, `int 10h AH=0Eh` returns with BP
+changed whenever the character SCROLLS the screen** (FIELD-NOTES 74): the
+teletype calls `AH=06h` through `int 10h`, `VIDEO_IO` saves ES, DS, DX, CX,
+BX, SI, DI and AX and never BP, and the scroll leaves the row length in it -
+measured `BP = 00A0h` on 86Box's `ibmxt` (the 11/08/82 ROM). Ralf Brown's list
+has carried the bug for decades; GLaBIOS (MartyPC), SeaBIOS (QEMU) and every
+later ROM keep BP, which is why nothing here saw it.
+
+`dos_tty` is where the console doors (`AH=02h`, `09h`, `40h` to a device,
+`int 29h`, the echoes) meet the ROM, and every one of them reaches it with
+BP = the INT 21h gate's frame. So the program's first line feed at the foot
+of the screen came back to `.ok` with BP = 00A0h: `mov sp, bp` stood the
+gate on the UI task's stack at offset 00A0h, the pops loaded SS = DS = 0, and
+the machine ran FFh bytes above the RAM with its stack descending through
+the IVT. On the reporter's 5155 that was every DOS program and `FRZPROBE`
+at step 05, the first scroll; in 86Box it is the same step, without
+`DOSDIAG` and without the PicoMEM.
+
+`dos_tty` saves BP around the call, and so does each of kern_dos's
+teletype helpers (`kd_putc`, `kd_puts`, `kd_dec`, `kd_crlf`, `kd_hex16`). The
+rule it states: **no `int 10h` in this tree may be trusted with BP** - a call
+site whose caller holds a frame in BP saves it.
 #### 96.12.1.1 `AH=4Eh`'s CX is a MASK, and ignoring it answers the wrong question
 
 `AH=4Eh` takes an attribute mask in `CX`, and os8088 DOS ignored it. That is not
