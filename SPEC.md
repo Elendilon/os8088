@@ -14493,6 +14493,11 @@ should have been in the first place; it is no longer where the time is.
 final slice before the record is freed, and `.pick` will then charge a second
 slice of ~0 cycles to the same freed slot — harmless, once per task death, and
 cheaper than the reasoning needed to remove it safely.
+
+Inside an fsx bracket the WALK itself is skipped as well when the outgoing
+task is the only one §53.2's whitelist could pick (§53.2.4, `KHP_FSXSOLO`,
+not on kern_small):
+the same no-change resume, reached without visiting `[sch_top]` slots first.
 - `sch_cycles` — MAX_TASKS dwords in .bss (lo word first): per-task CPU
   time in PIT cycles (1.19318 MHz), wrapping mod 2^32. Readers snapshot
   under `pushf`/`cli` … `popf` (the ISR writes them). `sch_pit_last`
@@ -21441,7 +21446,14 @@ machine.
   one and the app's own `int 16h` poll cannot see the key either.
   `apps/os88alt.inc` asks the map instead, which is free in a loop that is
   already polling — and it finds the **edge**, because `OSAPI_KEY_DOWN` is a
-  level read and a hold looks identical on every pass.
+  level read and a hold looks identical on every pass. A bracket that
+  already takes the whole map every pass (`OSAPI_KEY_MAP`, §9.7.3) finds the
+  same edge with two `KEYMAP_TEST`s of its copy and the same `[os88alt_dn]`
+  byte, and says `%define OS88ALT_MAPONLY` before the include so that it
+  carries no `os88alt_edge`: the file's header has the eight instructions.
+  BONANZA's `bz_exitchk` does this (2026-11-28): `os88alt_edge` MEASURED 650
+  clk of every frame there (MartyPC, CGA, KEEP's and MILL's replays), one
+  `OSAPI_KEY_DOWN` far call, and the image is 14 bytes smaller.
 
 **`OS88_ALTENTER_SEED` at the top of a bracket is the part that looks
 optional and is not.** A user holds Alt+Enter a good deal longer than one
@@ -49808,6 +49820,11 @@ once**:
   disk layer at private offsets by design (`tests/unit/t_kdfar.py` polices
   those), and a cell newer than the SDK is A4's question and The Wire's cell
   fence's (§92.2).
+  A part that is DATA (no CPU executes it) can spell `9A lo hi <KERNEL_SEG>`
+  by chance; ROLL's course part did (`9A 04 02 60 00`, 2026-11-19).
+  `os88pkg --part-data PART` names such a part (it must also be a `--part`)
+  and the gate passes it over. BONANZA names its course, demo, path, title
+  and kit parts so (`BZ_DATAPARTS`); its code parts stay under the gate.
 
 `tests/unit/t_cellgate.py` (fast) proves the routing and the gate: a probe
 assembles byte-identical to a hand-written twin (`CD 81 <index>` for a door
@@ -51873,6 +51890,11 @@ kernel has already read and already bounds by the time the entry proc runs.
 are the packer's. Flags are §20.12.4's, and a part with no file bytes has
 `off` = `len` = 0.
 
+The count is a byte, 1 - 255, and nothing but `os88pkg.py` bounds it: the
+kernel never reads the table (§20.12.1) and the standard indexes rows by a
+zero-extended byte. The packer refused past 64 until BONANZA's 73 rows
+(bounce-bonanza's 142.60.6) - a cap with no reader behind it.
+
 #### 20.12.4 What the standard offers a package
 
 | | |
@@ -51886,6 +51908,7 @@ are the packer's. Flags are §20.12.4's, and a part with no file bytes has
 | `OP_COMP` | the part is COMPRESSED on the disk and expanded into the carve at load (§20.12.7) |
 | `OP_ZFILL` | on an eager `OP_COMP` row: two streams and the zeros round them FILLED, not shipped or decoded (§20.12.7.5) |
 | `OP_SELF` | on an `OP_LAZY` row only, and **never in the file**: the package reads this part for itself, so the standard carries no fetch code for it (§20.12.9.1) |
+| `OP_ARENA` | on an `OP_LAZY` row the standard fetches: the part goes into the package's ONE arena claim instead of a claim of its own — bit 6, `OP_ZFILL`'s, which `OP_LAZY` tells apart (§20.12.16) |
 
 **Every one of them is package code.** `OP_XMS` is `OSAPI_XMEM_ALLOC` with a
 fallback; `OP_LAZY` is a row `op_size` steps over; `OP_OPT` is a claim the stub
@@ -52429,6 +52452,132 @@ the flag is in the package's own table, read by the package's own copy of the
 standard, and `tools/abilock.py` fingerprints neither. `tools/os88parts.py`'s
 `part_bytes` reads the format for host checks. Refused on a lazy row (it is
 `op_unpack`'s, and `op_fetch` expands a lazy one) and on a plain one (no stream).
+
+##### 20.12.7.6 `--part-deep`: LZB's frontier parse (host only)
+
+`os88pkg.py --part-deep` packs every `OP_COMP` part with a deeper parse of the
+same format. It needs `--part-compress lzb` and is refused with `lz4`. Nothing
+on the guest changes: the stream is LZB's (§20.13), `kernel/lz.inc` reads it as
+it reads any other, `len` and `zkb` mean what they meant, and the part still
+expands in place with no margin (§20.13.7). **Not given, a package's parts are
+packed exactly as before, byte for byte**, so no package but one that asks is
+moved by it. `BONANZA.O88` asks (bounce-bonanza's 142.15.9); no other package does.
+
+**What it changes.** `os88lz.lzb_compress` costs ONE match a position: the
+longest of a 128-step walk of a two-byte hash chain, and that match's shorter
+lengths at the same offset. An LZB offset costs more the farther back it
+reaches (a gamma of its high byte), so a shorter match nearer can be the
+cheaper symbol, and the longest match within 128 steps is not always the
+longest there is. With `deep` the encoder costs the FRONTIER instead: going
+back from the position, every match that is longer than all nearer ones, each
+over the lengths the one before it could not reach. That set holds the cheapest
+offset for every length, so the shortest-path parse over it is the shortest
+there is for the lengths costed (above 34 bytes only a gamma bracket's ends are
+costed, as before).
+
+**How it is found** (`os88lz.Frontier`). There is a chain for each of 23 key
+lengths, 2 to 8 bytes and then steps up to 512: `prev[k][i]` is the nearest
+position before `i` whose first `k` bytes are `i`'s. With `L` the longest match
+so far, where `L + 1` is a key the next frontier entry is `prev[L + 1][pos]`
+itself, with no walk. Above the dense keys the walk follows the chain of the
+longest key at or below `L`, which holds only positions that already match
+that many bytes. `os88lz.LZB_DEEP` (256) bounds those steps, a position, and is
+the one figure every caller uses, so two builders of one package cannot
+disagree.
+
+**Checked the same way.** `compress_part` puts a `--part-deep` stream through
+the reference decoder and the in-place margin check, as it does every stream.
+`tests/unit/t_lzfmt.py` runs the parse over its fixed corpus at three depths
+(1, 256 and unbounded) and holds the unbounded one to no more bytes than the
+parse it replaces; `python3 tools/os88lz.py --selfcheck --deep` is the same
+round trip over the tree's binaries.
+
+**What it costs and buys** is bounce-bonanza's 142.15.9's, where the one package that asks is.
+
+##### 20.12.7.7 `OP_WANT_DICT`: a lazy compressed row packed against a PRESET DICTIONARY (2026-11-29)
+
+A package whose lazy parts share bytes with a part it HOLDS - Bonanza's
+courses and its standard kit (bounce-bonanza's 142.37.16) - can have each such row packed with
+those bytes as an LZ dictionary in front of it: a match may then copy from the
+dictionary as from the row's own output. The stream is LZB's and the decoder
+the kernel's: `OSAPI_DECOMP` takes the dictionary's length in `DI` (§20.13.3).
+
+**The host side.** `os88pkg.py --part-dict ROW=FILE` packs row `ROW` (an
+`OP_COMP` row, `--part-compress lzb`, not `OP_ZFILL`) against `FILE`'s bytes,
+whole: `os88lz.compress(body, LZB, prefix=FILE's bytes)`, every match within
+64KB back of the byte it makes, as any LZB match is - so the far end of a
+row longer than 64KB less the dictionary sees less of it, or none. The row is
+NEVER filtered (§20.13.3), is put through the reference decoder WITH the
+dictionary and through the in-place check, as every stream is (the margin is
+the output's against its own stream, and the dictionary is no part of either),
+and the line `os88pkg` prints says `dict N`. A row with no `--part-dict` is
+packed exactly as before.
+
+**The guest side, opt-in.** `%define OP_WANT_DICT` before `os88parts.inc`
+adds four words, `op_dict` (a far pointer, offset then segment or selector,
+to the dictionary), `op_dpara` (its length in PARAGRAPHS: a dictionary is
+whole paragraphs, so its bytes are `16 x op_dpara`, under 64KB) and `op_dneed`
+(below), and the arm below to `op_fetch`. A package without the define
+assembles to the byte it did. The caller sets them before the `op_fetch` of a
+row packed against them, reads `op_dpara` after (the fetch's answer, below)
+and sets it to 0; while it is 0 the fetch is today's.
+
+**`op_fetch` with `op_dpara` = `D` on a compressed row of its own claim:**
+
+1. The claim is `op_lazyp`'s paragraphs PLUS `D`.
+2. The stream is read `R + D` paragraphs up the claim (§20.12.7.4's `R`).
+3. The dictionary is copied to the claim's base: `D x 8` words from
+   `op_dict` (`lds si`, so a selector on kern_mega is loaded as one, and no
+   arithmetic is done on it).
+4. `OSAPI_DECOMP` with `ES` = the claim and `DI` = `16 D`: the row expands
+   to `ES:16 D`, its stream `R` paragraphs above its first byte as without a
+   dictionary, so the writer never overtakes the reader for the reason it
+   never did (§20.13.7). A row's output past 64KB is the decoder's business,
+   as an `OP_BIG` row's always was (§20.12.15).
+5. **The room is KEPT if the heap can spare it** (2026-11-29, the owner:
+   *"Check if the 23kb ram is available; if it is, then use it. If not, then
+   do the compaction (and spend the extra load time to save the ram)"*).
+   The claim is cut to `D + len` paragraphs (`MEMP_REGROW`, a shrink, always
+   in place: the read's room comes back first), and the heap is ASKED
+   (`MEMP_AVAIL`): when its largest free run is at least `op_dneed`
+   paragraphs - what the caller's next claims need - the row STAYS `D`
+   paragraphs up its claim, no move is made, and `op_dpara` comes back `D`.
+6. **Otherwise the row is moved DOWN** `D` paragraphs onto the claim's base
+   (`op_bmove`, the forward copy the plain arm uses: safe down over the
+   overlap), `op_dpara` comes back 0, and it lies where every fetched row
+   lies.
+7. The shrink to `len` plus whatever `op_dpara` says is kept (§20.12.7.4):
+   moved, the dictionary's room is TRANSIENT, `16 D` bytes more for the length
+   of one fetch; kept, it is held with the row until `op_drop`.
+
+**Either way `op_seg` answers the CLAIM** (what `op_drop` frees); a row kept
+`D` up it is reached through `OSAPI_SEG`'s `SEG_SUB` of the claim with `AX` =
+`D` (a selector on kern_mega, tied to the claim and freed with it; the sum on
+every real-mode kernel), never by arithmetic on the claim. A pinned claim, or
+one whose relocation proc rebases every word derived from it, is unaffected:
+a SEG_SUB selector moves with its claim (§50.6.11). `op_dneed` = 0FFFFh never
+keeps the room.
+
+A refusal at 4 or 6 is a refusal of the fetch (the claim goes, the row is
+re-fetchable), as at every other step. `op_bmove` makes it need `OP_HAS_BIG`,
+and the define without it is refused at assembly. Not on an `OP_ARENA` row,
+whose slot has no room under it, and not on a plain row, which has no stream:
+the caller's to avoid, and a plain row fetched with `op_dpara` set is a
+correct fetch that wasted the room.
+
+**kern_mega.** The claim is `MEMP_CONV`, conventional on every kernel (as
+every lazy fetch's), so its selector has a segment and the decoder's 64KB
+bump works over it as for an `OP_BIG` row; the dictionary is read through
+the caller's own selector and the move-down is `op_bmove`'s windows. Nothing
+is written through CS, and no segment arithmetic is done on a selector.
+**kern_small** needs nothing: the cell is the same cell.
+
+**What it costs.** About 110 bytes of image and 8 of bss in the one package
+that defines it (BONANZA, bounce-bonanza's 142.37.16); at a fetch the copy (`16 D` bytes, a
+`rep movsw` at about 12.5 clocks a byte on an 8088) and two heap calls; then
+EITHER `16 D` bytes held with the row (kept) OR the move-down (`len` bytes at
+the same rate, the larger term for any row longer than the dictionary) and
+`16 D` bytes of transient claim.
 
 #### 20.12.9 The standard takes only what the table asks for
 
@@ -53610,6 +53759,143 @@ build. The row reads each whole part back out of guest memory and compares it
 with the padded module byte for byte, and asserts both rows are past 65,024,
 so a padding that shrank cannot make it pass on rows the old bound allowed.
 
+##### 20.12.16 `OP_ARENA` — one claim for a package's SMALL lazy parts
+
+**A fetched lazy part is a claim of its own** (§20.12.4), and `MEM_OWNER_MAX`
+is 8 claims an owner word (§50): a package whose play holds a course, three
+balls, a sound part, a song and a fanfare is at seven before it has fetched
+anything else (BONANZA, bounce-bonanza's 142.25.4). The arena is the standard's answer, and
+it is ARTFUL's undo arena (§46.6.3) written once: ONE claim, its parts at
+offsets inside it, grown with `MEMP_REGROW` as they arrive and shrunk as they
+go, so a package's small parts cost it one claim however many there are.
+
+**Opt-in, twice.** `%define OP_WANT_ARENA` before `os88parts.inc` gives the
+standard four bss words (`op_arena` the claim, `op_arsz` its paragraphs,
+`op_artop` the paragraph past its highest part, `op_arres` the floor a
+reservation set; `OP_BSS` grows by 8), and a row marked **`OP_ARENA` (bit 6,
+64)** is fetched into it. **Bit 6 is two flags**, told apart by the row's
+`OP_LAZY`: `OP_ZFILL` (§20.12.7.5) on an EAGER row, `OP_ARENA` on a lazy
+one. Each is meaningless on the other kind of row, which is what freed the
+bit to share when `OP_BIG` (§20.12.15) took bit 7, the flags byte's last -
+the two flags were designed side by side on two branches and met at the
+merge. An `OP_ARENA` row may not be `OP_BIG`: a slot is a word of
+paragraphs, and the arena's SUB reads `kind` whole. Only a LAZY row the standard fetches may carry the
+flag - an eager part is in the carve and an `OP_SELF` one is read by the
+package - and `OS88_PART` refuses it otherwise, or without the define;
+`os88pkg.py` refuses it off a lazy row. The code is gated on the ROWS
+(`OP_HAS_ARENA`, §20.12.9), so **a package that marks none assembles byte for
+byte as before**, the define or not.
+
+| verb | what it does |
+|---|---|
+| `op_fetch` on an `OP_ARENA` row | the row's claim is not made: `op_lazyp`'s figure (the read and the expand's room, §20.12.7.4) is asked of the arena past `op_artop`, which is regrown to take it when it does not - to the next `OP_ARQUANT` step (default 64 paragraphs, a power of two), and refused, to the exact need once more (ARTFUL's `at_agrow` rule). The slot is then "the claim" every later step reads - a segment on a real-mode kernel, an `op_at` window on kern_mega - so the read, the in-place expand onto the slot's base, a plain row's move down and every refusal run as they did. The part banks its SEGMENT: the arena plus `op_artop` on a real-mode kernel, and on kern_mega `OSAPI_SEG`'s `SEG_SUB` (`SEG_SUBC`'s pair for an `OP_SEG` row, so `op_cseg`'s code half is `DX - 8` as for any claim) reaching the part's own paragraphs. `op_artop` advances by `paras(len)` and the arena is FITTED (below) |
+| `op_drop` on an `OP_ARENA` row | the row is cleared as any lazy row is (`OP_FETCHED`, the shadow, §20.12.7.4.1); nothing is freed. Any reservation ends, `op_artop` is found again as the highest end of a part still fetched - each one's base through `SEG_REAL`, so the walk is the same arithmetic on every kernel - and the arena is fitted. **A hole stays** until the parts above it go: dropping in reverse order leaves none, and any order ends with the arena freed |
+| `op_areserve AX` | grows the arena AHEAD, to `op_artop + AX` exactly, and makes that its floor until the next drop, so a package that knows what it is about to fetch regrows once (the owner: the program batches). `AX` = 0 fits the arena to its parts, which is how a batch gives back its last fetch's room. CF = 1 refused and nothing changed: each fetch then grows it for itself |
+| `op_arquery` | `AX` = the arena's paragraphs, `BX` = `op_artop`; both 0 with no arena. Opt-in, `%define OP_WANT_ARQUERY` (a call no row sees, `OP_WANT_CSEG`'s reason) |
+
+**Fitted** means regrown down to `op_artop` rounded up to the next step,
+never under the floor - a shrink, which always succeeds in place (§50.3.1) -
+and **FREED** when that is nothing. So between batches an arena holds its
+parts and at most a step past them, and a package that has dropped every
+arena part has no arena.
+
+**Moves.** A regrow extends in place when it can and MOVES the block when it
+must, the kernel carrying the bytes. On a real-mode kernel the claim's base
+changes, and the standard adds the distance to every fetched arena row's
+banked word (`op_arshift`) the moment the regrow answers - the PART segments,
+which is what `op_seg` reads. On kern_mega the regrow answers the same
+selector and `mem_mpmove` rebases every SUB based in the old block (§50.6.11),
+so the distance is 0 and nothing is shifted; the shrink's `mega_mpgap` frees
+the SUBs of a slot the arena gave back. **A package that copies an arena
+part's segment into a variable of its own** re-reads it from `op_seg` after a
+batch of fetches (a drop and a fit never move the arena), or names it to its
+`OP_ONMOVE` hook.
+
+**Movable, when the package says so.** The arena is born PINNED like every
+claim (§66.2). A package that defines `OP_ONMOVE` (§20.12.12) has it declared
+movable at its claim with the standard's proc `op_armv`, which stores the new
+base, shifts every banked word and jumps to the package's hook with `BX`/`DX`
+intact; the arena is pinned across each fetch into it (a read lands through a
+sum or a window aimed at it) and declared again after. `op_movable` refuses an
+arena row - it has no claim of its own. On kern_mega no proc is called at all:
+its compactor tells nobody, every holder holding a selector it rebases.
+
+**kern_mega.** The arena is claimed `MEMP_CONV` - conventional on every
+kernel, as a code part a far call enters must be (§50.2.1) - so its slots are
+reached through `SEG_SUB`/`SEG_SUBC` exactly as the carve's are (`op_sub`). No
+`PKG_MEGA` arm: the selector path is the standard's own, assembled for every
+kernel. Each slot's SUB is asked with the part's own reach, so the same slot
+asked again answers the same selector, and the arena's free or a shrink past
+it takes it (`mega_mpfreef`, `mega_mpgap`).
+
+**What it does not do.** It is not a heap: a part is placed at the TOP and a
+hole is not reused, which is exactly right for a package that fetches a batch
+and drops it (a play), and wrong for one that fetches and drops at random -
+that package keeps a claim a part. `op_lazyok` answers an arena row as it
+answers any (a claim of `op_lazyp`), which is the conservative question. The
+claim is made without §20.12.4's ask-then-claim, as every regrow is: a refused
+step may shed a purgeable cache before the exact need is tried.
+
+**The harness's knob.** `%define OP_ARFORCE <byte>` names a package byte a
+row pokes: while it is non-zero `op_areserve` reserves nothing and the arena
+is claimed from the CEILING (`MEMP_CLAIM_HI`), under the claims stacked
+there, so the batch's next growth cannot extend it in place and MOVES it -
+the move the shifting above exists for, made on demand (BONANZA defined it
+as `bz_arforce` until it was dropped as unreachable, bounce-bonanza's 142.25.13). Without
+the define it is not assembled, and no shipped package defines it now.
+
+**What it costs** (MEASURED, BONANZA, the one table with `OP_ARENA` rows):
+**407 bytes** of the standard - `op_fetch` +99 (357 -> 456), `op_drop` +11
+(72 -> 83) and the arena's own routines 297 (`op_areserve`, `op_argrow`,
+`op_arset`, `op_arshift`, `op_unclaim`/`op_arback`/`op_arfit`, `op_ardrop`,
+`op_arreal`, `op_lenp`; `op_arquery` 8 more with `OP_WANT_ARQUERY`, the
+`OP_ONMOVE` arms not assembled) - and **8 bytes** of bss; BONANZA's own half
+is 97 more (bounce-bonanza's 142.25.4). **Every other package is byte for byte what it
+was**: a full `make` and `make bonanza` with the standard changed and no row
+marked, 278 artefacts compared against the base tree, identical. No kernel
+byte and no ABI: the flag is in the package's own table (`os88pkg.py`
+reads bit 6 as `OP_ARENA` on a lazy row and `OP_ZFILL` on an eager one, and
+`os88parts.py` mirrors it).
+
+##### 20.12.17 Lazy rows may SHARE their bytes (`--part-alias`)
+
+§20.12.2 says each part starts on a paragraph of its own, in table order. A
+package that passes **`os88pkg.py --part-alias`** relaxes that for one case:
+an `OP_LAZY` row whose payload is the same bytes, under the same kind and
+flags, as an EARLIER lazy row's takes that row's paragraphs. Every word of
+the row - `off`, `len`, `zkb` (the packed length, on an `OP_COMP` row) and an
+`OP_BIG` row's high bits in the kind byte - is a copy of the earlier row's,
+and the file carries the bytes once.
+
+**Why it is safe, and the one place it would not be.** Every reader of a
+lazy row reads ITS ROW and nothing else: `op_fetch` claims and reads from
+that row's `off` and lengths, banks the segment in that row's `zkb` and the
+packed length in that row's shadow (§20.12.7.4.1), `op_drop` restores that
+row, `op_seg` answers that row. Two rows naming one span are two parts that
+happen to hold the same bytes, fetched into two claims if both are wanted.
+Nothing walks the offsets in order or sums them over the lazy rows (the
+carve's walk steps over every lazy row, §20.12.4). **A carved row never
+shares**: the carve is ONE contiguous read whose extent is its first row to
+its last, and a row pointing back into it would be read twice or leave a
+hole. The tool refuses nothing new; it simply does not alias a carved row.
+
+**It is opt-in** because a package that did not ask must lay out as it
+always did: without the flag every row has bytes of its own, byte for byte
+the file it was. No kernel byte, no `OP_*` flag and no ABI: the table's
+format is unchanged, only two rows may now hold the same numbers. On
+`kern_mega` nothing differs - `off` is a file position, and each fetch is
+still its own claim, a selector, read from and never added to.
+
+**Its one user is BONANZA**, whose `BZ_CRS_MAX` course rows and demo rows
+past its lists are RESERVED rows of one 8-byte payload (bounce-bonanza's 142.58.36): 22 of
+them took a paragraph each. MEASURED (`make bonanza`, the shipped build):
+**-416 bytes** of `BONANZA.O88` - 21 paragraphs (336), and 80 more from the
+image's LZ4 stream, its 22 rows' `off` words now equal. `tests/unit/t_pkg.py`
+(fast) lays a table with and without the flag: a lazy row of an earlier
+lazy row's bytes and flags takes its words, a carved row, a row of other
+flags and a row of other bytes do not, and without the flag every row is
+its own (the red arm).
+
 #### 20.13.1 What stays in the clear, and why it is the whole design
 
 **The header, the icon and the association block are NOT compressed.** The
@@ -53666,8 +53952,10 @@ to copy `image` bytes to offset 0, which no packed file has.
 
 ```
     DS:SI = the compressed bytes          CX = compressed bytes
-    ES:0  = the destination, DI = 0       BX:DX = the EXACT expected output, 32
-    AL    = 0 LZ4 / 1 LZB                         bits
+    ES:DI = the destination; ES:0..DI-1   BX:DX = the EXACT expected output, 32
+            a PRESET DICTIONARY (DI = 0:          bits, written from ES:DI
+            none, every caller but one)
+    AL    = 0 LZ4 / 1 LZB
             | 0x80: AH is the compressed length's HIGH byte, so AH:CX is 24
             bits; without the bit AH is not read
     out:  CF=0 and ES:DI one past the last byte; CF=1 = refused, and nothing
@@ -53696,11 +53984,38 @@ the caller's — and has nothing of its own to address. Its two locals live in a
 stack frame, which SS addresses whatever DS is doing. `OSAPI_GFX_BLIT4` is the
 precedent for a cell taking a caller's far pointer this way.
 
-**`DI` must be zero.** The offset bound is `cmp bx, di`, which reads "no match
-may reach back further than we have produced" only when production started at
-zero. Every caller in the tree hands over a claim's base, so the precondition
-costs nothing and saves an instruction in the hottest test in the routine. It
-is checked, not assumed.
+**`DI` is the length of a PRESET DICTIONARY, and is 0 for none** (2026-11-29,
+§20.12.7.7; until then it had to be zero and the cell refused any other
+value). The offset bound is `cmp bx, di` against the destination OFFSET, so it
+reads "no match may reach back below `ES:0`": with `DI` = 0 that is "no
+further than we have produced", which is every caller there was, and with `DI`
+= `D` the `D` bytes at `ES:0` are behind the first byte written and a match
+may copy from them. That is an LZ preset dictionary, and the decoder needed no
+new instruction to read one: every bound was already against `DI` (the
+inline ones in `KHP_LZ`'s arms as well as `lz_match`), and the frame's two
+words that `push di` had been zeroing are zeroed by name. What the
+dictionary does NOT change:
+
+- **The output is still `BX:DX` bytes**, written from `ES:DI`; nothing below
+  `ES:DI` is written, and a refusal still writes nothing past the declared
+  length.
+- **Past 64KB of destination** the bound stops being a compare, as it always
+  did (`LZ_F_BUMP`): `DI` wrapped means 64KB lie behind it, dictionary or not.
+- **A FILTERED stream is decoded with `DI` = 0** (§20.13.9): the filter's
+  inverse runs over `ES:0` to the end and would rewrite a dictionary's `E8`s.
+  `os88pkg.py` never filters a dictionary row (§20.12.7.7); a hostile stream
+  that sets the escape anyway rewrites bytes of the caller's own buffer and
+  nothing outside it, which is the bound §20.13.9 already states.
+- **On kern_mega, an output in a pool selector above 1MB** is held to 64KB by
+  `BX:DX`, as before; `DI` + `DX` past 64KB there is the caller's to avoid
+  (a dictionary fetch is always a conventional claim, §20.12.7.7).
+- **An older kernel refuses `DI` != 0** (`CF` = 1), so a stream packed
+  against a dictionary is never misread by one: it is refused, as a corrupt
+  stream is.
+
+It costs the kernel nothing: the precondition's `or di, di` / `jnz` (4 bytes)
+went, and the frame's two zero words take a `xor bp, bp` (2), so `.cold` is 2
+bytes SMALLER on every kernel.
 
 **The cell is in BOTH kernels and is never `%ifdef`'d** (§20.8 rule 4): a slot
 present in one build and absent in another is an ABI that depends on a knob.
@@ -116909,6 +117224,119 @@ pool unchanged), `.text` +6
 (the real-mode refusal, `tests/megaseg.txt` 3,754 -> 3,760), resident
 unchanged; kern_big and kern_small byte-identical. `megaparvb` and
 `megaparvp` are the gates (KERN-MEGA-PLAN 14.180 has the measurement).
+
+### 53.2.4 A bracket with ONE eligible task resumes it without the scan (`KHP_FSXSOLO`, every kernel but kern_small)
+
+**What can run inside a bracket** is exactly §53.2's whitelist, and nothing
+else: the exclusive task (task 0, §53.1 refuses any other), **its kept
+worker** when `FSXF_KEEPWORKER` was passed and the instance has one (Tracker,
+Pixel's full-screen viewer, DOS's window, Telnet's text screen), **every
+`TF_SERVICE` driver worker** (a Sound Blaster's refill, a NIC's), and **the
+idle task**, which the fallback picks when task 0 itself is asleep in
+`task_sleep`. Every other task is frozen however ready it is. The Video
+Player and WireBall take `FSXF_RATE` and keep no worker; XTMP3 never opens a
+bracket at all.
+
+**What the tick did with that.** Every IRQ0 in a bracket still reached
+`sch_switch` (every sub-tick under `FSXF_FASTTICK`, every rate period with no
+sample ISR under `FSXF_RATE`, and the tick itself), and the switch walked all
+`[sch_top]` slots - each of them READY or asleep or frozen - to arrive back
+at the task it had interrupted whenever nothing on the whitelist was ready.
+That is the common case: a game with no kept worker and no driver worker has
+one eligible task, and the walk is pure cost. Measured on MartyPC's 4.77 MHz
+8088 (CGA, kern_big, BONANZA's demo 5 in play under `FSXF_FASTTICK`, 54.6
+IRQ0s a second): **`sch_switch` to `sch_resume` was 701 cycles of every
+IRQ0**, about 0.9 IRQ0s per 79.6k-cycle frame.
+
+**The rule.** Every switch `sch_isr` makes - the tick's fall-through and
+the sub-tick's or rate period's jump - now enters `sch_switch` through
+`sch_isr.sw`, which resumes the outgoing task where it stands when **all
+four** of these hold, after reloading the watchdog and checking that task's
+stack canary exactly as the switch would have. `task_yield` and `task_exit`
+still jump to `sch_switch` itself and never pay the test:
+
+1. the outgoing task IS `[fsx_task]` (so a bracket is armed: `[sch_cur]` is
+   never 0xFF, the OFF value);
+2. `[fsx_worker]` is 0xFF - no kept worker (tested FIRST, so a bracket
+   that keeps one pays the least: a load, an `inc` and a taken `jnz`);
+3. `[drv_wcnt]` is 0 - no driver worker exists, and so no `TF_SERVICE` task
+   (the count is raised before the spawn and lowered in the same IF = 0
+   window as the worker's death, §51; a driver worker is the only task the
+   bit is ever set on). A kernel without `OS88_DRIVERS` - `kern_small` - has
+   no driver worker at all, and assembles no test;
+4. the outgoing task's `T_STATE` is 1 (READY). A task 0 that called
+   `task_sleep` arrives with 2 and takes the scan, which picks the idle task
+   exactly as before - the fast path must never resume a sleeper.
+
+Conditions 1 and 4 and the canary are read at task 0's own addresses
+(`[sch_tasks+T_STATE]`, `[ss:STK0_BOT]`, which is `sch_stkbase`'s slot 0):
+`fsx_run` arms `[fsx_task]` with 0 and nothing else, having refused any
+other caller (§53.1), so "the outgoing task is `[fsx_task]`" IS "task 0".
+
+**It is exact, not an approximation.** Under those four the scan's only
+eligible slot is the outgoing one (the idle slot is never task 0, and is
+picked only when the scan finds nothing), so the old path ends at `.pick`
+with `DL` = `[sch_cur]`, skips the charge, and `.same` reloads the SP the
+park had just stored - the task resumed on the frame it came in on, which is
+what `sch_isr.tres` does. `[sch_hold]` is reloaded as the switch reloads it,
+and `[sch_idlewake]`, `sch_account`, `[sch_cur]` end the same. **One thing is
+not done: the park**, so the running task's `T_SP` is stale for the bracket
+- and nothing reads a running task's `T_SP`: `sch_switch` parks it before
+every real switch, and the two walks of the table (`mega_frames_fix`, the
+compaction's worker re-carve, §66) skip `[sch_cur]`. **The canary is still
+checked**, through `sch_stkbase` as the switch checks it; a dead canary
+falls into `sch_switch`, which checks again and stops the machine (§8.8), so
+the stack-overflow panel guards task 0 on every IRQ0 of a bracket as before.
+`sch_switch`'s stack test (§8.5) is not repeated: the fast path's only
+action is the one that test takes on failure, and a foreign SS that makes
+the canary read a wrong word sends the IRQ0 to `sch_switch`, whose test
+resumes.
+
+Any of the four failing takes `sch_switch` unchanged - its body is byte for
+byte what it was - so a kept worker, a Sound Blaster stream, a sleeping
+task 0 and every desktop switch behave as they did, paying only the tests
+that failed.
+
+**Not touched**: everything `sch_isr` does before the switch - the BIOS
+chain, `[ticks]`, `sch_account`, `snd_tick`, the wake scan, the `FSXF_RATE`
+hook and its accumulator, the sub-tick EOIs, `[sch_lock]`/`[sch_coop]`, the
+nested-chain guard - and the whole of `sch_switch`.
+
+**Cost: 40 bytes of `.text` on kern_big, kern_emu and kern_mega, 34 on
+kern_small** (no `[drv_wcnt]` test there), all resident, all in `sch_isr`.
+Even on purpose, so `sch_switch`, its scan loop and every hot routine after
+them keep their parity (`tests/unit/t_hotpar.py`; `tools/os88rdiff.py`
+reports no routine at an odd shift on any of the four, and every one of
+them byte-identical to the base with the knob undefined).
+
+**Measured** (MartyPC, 4.77 MHz 8088, CGA 5150, kern_big, BONANZA's demo 5 in
+play; 40 consecutive IRQ0s single-stepped from `sch_isr` to the `iret`, the
+switch timed from `sch_isr.sw`, which is `sch_switch`'s address before):
+
+| | before | after |
+|---|---|---|
+| the switch (`.sw` to `sch_resume`), one eligible task | 701 cycles (694-712) | 250 (246-254) |
+| ...with a kept worker (`[fsx_worker]` poked to a free slot: the slow path) | 701 | 755 (740-764) |
+| a sub-tick, whole IRQ0 | 1,389 | 945 |
+| a tick, whole IRQ0 (the BIOS chain inside) | 2,847 | 2,408 |
+| mean IRQ0, one eligible task | 1,863 | 1,457 |
+| outside a bracket: an ISR switch's extra (`.sw` to `sch_switch`, idle desktop) | - | 83 (81-88) |
+
+So **~406 cycles an IRQ0 inside a bracket with no kept worker, about 390 a
+BONANZA frame** at its 0.97 IRQ0s a frame (wave 10's profile) - time BONANZA
+spends waiting for the retrace rather than a shorter frame, its frames being
+locked to the 60 Hz refresh. A bracket that keeps a worker pays +54 an IRQ0
+(0.06% of the machine at 54.6 IRQ0s a second), and the desktop +83 on each
+of its 18.2 ISR switches a second (0.03%). The rest of an IRQ0 is the ISR's
+frame and the tick's duties, which a bracket still owes.
+
+It is behind `KHP_FSXSOLO` in `kernel/kernel.asm`'s KHP block, **defined on
+kern_big, kern_emu and kern_mega**; undefined, `sch_switch` assembles to the
+body it replaced, byte for byte. **kern_small leaves it off** (2026-11-18,
+the owner's call at the merge with `elendilon`): its heap rung is LOCKED
+(guard 1b, `HEAP_SEG` <= 0x0E60) and `elendilon` met it exactly, so the
+path's 34 bytes crossed it - and kern_small refuses `FSXF_RATE`, so its
+brackets take the 18.2 Hz tick alone and the path saves the least there.
 
 ### 53.3 Entry silences what it strands (binding)
 
