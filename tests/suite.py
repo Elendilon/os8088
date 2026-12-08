@@ -5983,6 +5983,9 @@ SOAK = [
         "returning {} (item 3), noocclude_without removing the whole statement (item 4). secs measured cold (71 s, "
         "the compile cache off, one compile at a time) x 1.25"),
     Row("bonanzacourse", "soak", ["python3", "tools/bbcourse.py", "--selfcheck"], 5664.0,
+        "ITEM 1'S CROSS-COMMIT CHECK RETIRED (2026-12-08, SPEC.md 142.16.13): its anchor 503031d4 was left off the "
+        "branch's history by a replay and it covered five courses none of them on the pathway; the section "
+        "(_sc_crosscommit, about 48 s of SC_COST) and wave2_parts() went. "
         "SECS RE-MEASURED COLD (2026-12-03, soak 20261203-000616's red): 4,531 s wall, BB_CACHE=0, the default four "
         "section forks, on a 4-core 16 GB box with one other agent's host work beside it part of the time; x 1.25. "
         "The soak's exit -9 was the memory cgroup's OOM killer, not a timeout: this row's process and its forks peak "
