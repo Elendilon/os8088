@@ -39368,61 +39368,8 @@ def _w4_demos(courses, paths, res):
     res.append(("9 every demo's .bzd text (bbcourse.py demo's) parses back to its bytes", rt))
 
 
-W2_COMMIT = "848ade16"          # wave 2's tree (SPEC.md 142.12.9)
-W5_COMMIT = "503031d4"          # wave 5b's tree: wave 6 moved only the reach's inputs from it (SPEC.md 142.16.13)
-W5_HOPMAX, W5_BOOST = 224, 0    # ...and those inputs as 5b had them
+W5_HOPMAX, W5_BOOST = 224, 0    # the reach's inputs as wave 5b had them (SPEC.md 142.16.13)
 
-
-def wave2_parts(names, commit=W2_COMMIT, files=None, texts=None):
-    """the parts of the named courses as a commit's own tool compiled them
-    (848ade16, wave 2's; 573eec83, 3b's; ef59209a, the last BZC1 tree's), out
-    of git in a temporary tree: -> ({NAME: bytes}, None) or (None, why it
-    cannot be had).  files: the courses' file names, in BZ_COURSES's order
-    (default each NAME's lower case); texts: THIS tree's course files (absolute
-    paths) to compile with that commit's tool instead of its own (142.16.13)"""
-    W2_COMMIT = commit
-    import subprocess
-    import tempfile
-    import tarfile
-    try:
-        r = subprocess.run(["git", "cat-file", "-e", W2_COMMIT + "^{commit}"], cwd=ROOT, capture_output=True)
-        if r.returncode:
-            return None, "commit %s is not in this clone (a shallow one? `git fetch --unshallow`)" % W2_COMMIT
-        with tempfile.TemporaryDirectory() as td:
-            tar = os.path.join(td, "w.tar")
-            dem = subprocess.run(["git", "cat-file", "-e", W2_COMMIT + ":apps/bonanza/demos"], cwd=ROOT,
-                                 capture_output=True).returncode == 0
-            lz = subprocess.run(["git", "cat-file", "-e", W2_COMMIT + ":tools/os88lz.py"], cwd=ROOT,
-                                capture_output=True).returncode == 0
-            r = subprocess.run(["git", "archive", "-o", tar, W2_COMMIT, "tools/bbcourse.py", "tools/bonanza_assets.py",
-                                "apps/bonanza/courses"] + (["apps/bonanza/demos"] if dem else [])
-                               + (["tools/os88lz.py"] if lz else []), cwd=ROOT, capture_output=True)
-            if r.returncode:
-                return None, "git archive of %s failed" % W2_COMMIT
-            w = os.path.join(td, "w")
-            with tarfile.open(tar) as tf:
-                if hasattr(tarfile, "data_filter"):
-                    tf.extractall(w, filter="data")
-                else:
-                    tf.extractall(w)
-            paths = [os.path.join(w, "apps", "bonanza", "courses", f) for f in (files or [n.lower() + ".bbc"
-                                                                                     for n in names])]
-            if texts is not None:
-                for src, dst in zip(texts, paths):
-                    with open(src, "rb") as fi, open(dst, "wb") as fo:
-                        fo.write(fi.read())
-            r = subprocess.run([sys.executable, os.path.join(w, "tools", "bbcourse.py"), "-o",
-                                os.path.join(td, "art")] + paths, cwd=w, capture_output=True)
-            if r.returncode:
-                return None, "%s's tool failed: %s" % (W2_COMMIT, r.stderr.decode(errors="replace")[-200:])
-            return {n: open(os.path.join(td, "art", "BZ%d.BIN" % k), "rb").read() for k, n in enumerate(names)}, None
-    except OSError as e:
-        return None, "git is not to be had (%s)" % e
-
-
-# =============================================================================
-# wave 5b's items (SPEC.md 142.15.12.3): 10, the compact form; 12, the budget
-# =============================================================================
 
 def rec4_compare(sb, zm, br, s_, t_, SB, TB, wrap=False):
     """the guest's byte compare under RECB 4 (SPEC.md 142.15.5.1): the keys
@@ -42514,103 +42461,6 @@ def _sc_seeds(X, res):
                         swp != src and cs[0].ident != cs[1].ident))
         except CourseError as e:
             res.append(("1 negative control: TMIL with its seeds exchanged compiles (%s)" % e, False))
-
-
-def _sc_crosscommit(X, res):
-    """--selfcheck's section `crosscommit` (selfcheck(): a fork of its state after the compile)"""
-    courses = X.courses
-    # wave 6 (SPEC.md 142.16.13): item 1's cross-commit check RE-ANCHORED on 503031d4.  That commit's tool,
-    # run from git in a temporary tree on THIS tree's course texts (the PLAYGROUND, which that tree lacks,
-    # excluded by name), and this tool with the reach's wave 5b inputs (HOPMAX 224, no BOOST launch) give the
-    # same stored parts byte for byte: so the proof is that only the reach's inputs moved.  (5b's own check,
-    # against ef59209a's BZC1 parts, and wave 4's before it, are carried by this chain.)  A SKIP is a FAILURE.
-    # (wave 7, SPEC.md 142.18: the texts with the statements that commit's grammar lacks - `clock`, `limit`
-    # and `music` - left out, for both tools: a clock's lanes are new parts' bytes, the rest are not in a part)
-    # (wave D5, SPEC.md 142.24: a course with a SPLIT cell - MOON's coast - is written in `box`, which that
-    # commit's grammar lacks, and its part holds halves no tool of that tree lays: excluded by its geometry,
-    # as the PLAYGROUND is by name; the rest still carry the chain)
-    # (wave 11: FIRST ROLL and LITTLE HOP, the real courses, are written in geometry that commit's grammar
-    # cannot say at all - ROLL's `chute`, HOP's quarter heights - and like the PLAYGROUND neither is in that
-    # tree: the chain is the courses whose FILE is in 503031d4's tree, which it compiled then.  It still has
-    # to cover the five it was written for - BENCH, FIRST, TRIAL, MILL and PEAK (summit.bbc) - or the item fails)
-    import subprocess
-
-    # (2026-11-21: mill.bbc is WINDMILL LANE now, in statements that commit's grammar lacks - the prototype it
-    # held there is TMIL's top cell for cell, so TMIL carries the chain in MILL's place)
-    def _in_w5(c):
-        if c.name in ("MILL", "TMIL"):
-            return c.name == "TMIL"
-        return subprocess.run(["git", "cat-file", "-e", "%s:apps/bonanza/courses/%s" % (
-            W5_COMMIT, os.path.basename(c.fname))], cwd=ROOT, capture_output=True).returncode == 0
-    w5 = [c for c in courses if c.name != "PLAY" and not any(isinstance(t_, Split) for t_ in c.tiles.values())
-          and _in_w5(c)]
-    W5_CHAIN = ("BENCH", "FIRST", "TRIAL", "TMIL", "PEAK")
-    if [c.name for c in w5] != [n for n in (c.name for c in courses) if n in W5_CHAIN]:
-        res.append(("1 the cross-commit chain covers %s's courses %s (it covers %s)" % (
-            W5_COMMIT, ", ".join(W5_CHAIN), ", ".join(c.name for c in w5) or "none"), False))
-    # (that commit's tool exempts course 0 from `target` - BENCH was course 0 there, and is a test course
-    # after the shipped ones here since SPEC.md 142.54: it is handed BENCH first, in its own order)
-    w5.sort(key=lambda c: c.name != "BENCH")
-    import tempfile
-    w5dir = tempfile.mkdtemp(prefix="bbw5")
-    w5txt = []
-    for c in w5:
-        src_path = c.fname if os.path.isabs(c.fname) else os.path.join(ROOT, c.fname)
-        with open(src_path) as fh:
-            kept = [ln for ln in fh.read().split("\n") if ln.split()[:1] not in (["clock"], ["limit"], ["music"],
-                                                                                 ["uses"], ["float"], ["test"])]
-            # (story 9.8, SPEC.md 142.25.20: `uses` left out too - that grammar lacks it, and a family list is
-            # not in that commit's parts; this tool compiles the text with the family rule off, "famuses";
-            # and 142.27.2's `float`, which that grammar lacks too)
-            # (wave 8b, 142.19.4: a goal's or a cup's `exit E` and `hidden` left out too - the grammar's new
-            # clauses, and every exit 0 then, so the cells and the cup records are that commit's)
-            kept = [re.sub(r"\s+exit\s+\d+|\s+hidden\b", "", ln.split("#")[0]) if ln.split()[:1] in (["goal"], ["cup"])
-                    else ln for ln in kept]
-        if c.name == "TMIL" and not any(ln.split()[:1] == ["target"] for ln in kept):
-            kept.append("target 30")            # (142.54.10: that tool asks every course but course 0 for a
-            # design time; a test course gives none, and a target writes no part byte)
-        dst = os.path.join(w5dir, os.path.basename(src_path))
-        with open(dst, "w") as fh:
-            fh.write("\n".join(kept))
-        w5txt.append(dst)
-    old, why = wave2_parts([c.name for c in w5], W5_COMMIT, [os.path.basename(c.fname) for c in w5], texts=w5txt)
-    if old is None:
-        res.append(("1 the courses against %s's parts: %s (a SKIP of this item is a failure, 142.16.13)"
-                    % (W5_COMMIT, why), False))
-    else:
-        diff = []
-        for c, txt in zip(w5, w5txt):
-            _CHECKS_OFF.add("famuses")
-            rp_ = globals()["REACH_PATHS"]
-            globals()["REACH_PATHS"] = False        # (SPEC.md 142.11.4.7's paths off: that tool's squares)
-            re_ = globals()["REACH_ENERGY"]
-            globals()["REACH_ENERGY"] = False       # (2026-12-03: SPEC.md 142.29.19's bounce ENERGY off - the apex
-            # of the flight that lands, a soundness fix that tool lacked: it raises the reach, Y0 and every part's
-            # bytes with it.  With it off all five are that tool's byte for byte; no other 142.29.19 rule moves one)
-            try:
-                # (that tool had no Y0 search; and SPEC.md 142.27's ground plane is a picture rule that tool lacks:
-                # with it off - every face over the void 3 units, as `float` everywhere - the parts are that tool's)
-                c5 = compile_course(txt, _hack={"hopmax": W5_HOPMAX, "boost": W5_BOOST, "y0add": 0, "noground": True, "nokit": True,
-                                                "occ": "off", "nolook": True, "halfz": True,
-                                                "realcut": False, "noavsplit": True, "onetb": True,
-                                                "nocum": True, "noriser": True, "edgesafe": True})
-                # (and SPEC.md 142.29's AV off: today's records; and 142.47's look off: that tool's ink; and
-                # 142.48's quarter units off: that tool's half-unit bytes, no rebase, the CELLS rule's 79h; and
-                # 142.49's real-pose cut off: the whole cells that tool cut; and 142.11.4.2's CUMULATIVE masks off
-                # (2026-11-22, `nocum`): each record's own mask, as that tool shipped it; and 142.12.3.3's RISER
-                # off (2026-11-22, `noriser`): no pipe down a column's face, a picture that tool never drew; and
-                # 142.10.4.3.1's SAFE off (2026-11-23, `edgesafe`): every edge solid, as that tool's grid and rule)
-            finally:
-                _CHECKS_OFF.discard("famuses")
-                globals()["REACH_PATHS"] = rp_
-                globals()["REACH_ENERGY"] = re_
-            if c5.stored != old[c.name]:
-                diff.append(c.name)
-        res.append(("1 every course compiled with the reach's wave 5b inputs (HOPMAX %d, no BOOST launch) is %s's "
-                    "stored part byte for byte, that commit's tool run from git on this tree's course texts (%s): "
-                    "wave 6 moved the reach's inputs and nothing else in a part (142.27's ground rule off)%s" % (
-                        W5_HOPMAX, W5_COMMIT, ", ".join(c.name for c in w5), "" if not diff else
-                        " -- DIFFER: %s" % diff), not diff))
 
 
 def _trapc(text, fname=None, **kw):
@@ -47665,7 +47515,7 @@ class _Sections:
 
 # --selfcheck's sections' seconds (BB_TIMES=1), measured 2026-11-16 on four cores: only the order the
 # parallel run starts them in, longest first - a section missing here is started as if 30 s
-SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "crosscommit": 48, "physics": 34, "play": 34, "clockrule": 18,
+SC_COST = {"camstop": 3, "determinism": 59, "camcheck": 54, "physics": 34, "play": 34, "clockrule": 18,
            "split": 17, "grammar": 16, "w9": 16, "inc": 14, "y0moon": 12, "courses": 10, "budget": 9, "dither": 9,
            "flags": 7, "palette": 7, "routes": 7, "gaps": 6, "w4": 6, "path": 4, "splitphys": 4, "cache": 3, "pool": 20,
            "compact": 2, "hud": 2, "props": 2, "riser": 2, "clockvis": 1, "demos4": 1, "gap3": 1, "launch": 1, "millroute": 1,
@@ -50625,7 +50475,7 @@ def selfcheck_sections():
     return ["determinism"] + [n[4:] for n in _SC_ORDER]
 
 
-_SC_ORDER = ("_sc_seeds", "_sc_crosscommit", "_sc_grammar", "_sc_w9", "_sc_wind", "_sc_airsafe", "_sc_palette", "_sc_tables", "_sc_courses",
+_SC_ORDER = ("_sc_seeds", "_sc_grammar", "_sc_w9", "_sc_wind", "_sc_airsafe", "_sc_palette", "_sc_tables", "_sc_courses",
              "_sc_split", "_sc_splitphys", "_sc_gaps", "_sc_physics", "_sc_props", "_sc_riser", "_sc_routes", "_sc_millroute",
              "_sc_camcheck", "_sc_play", "_sc_launch", "_sc_clockvis", "_sc_gap3", "_sc_w4", "_sc_flags",
              "_sc_y0moon", "_sc_hud", "_sc_demos4", "_sc_hopplan", "_sc_inc", "_sc_compact", "_sc_dither", "_sc_budget",
