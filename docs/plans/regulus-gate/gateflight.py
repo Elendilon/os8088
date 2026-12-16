@@ -12,6 +12,7 @@ frames.json. gatevideo.py makes the films.
     GYAW=-7 GPITCH=2       the nose on the gate (the prototype's flights)
     NOLOCK=1 GYAW=0 GPITCH=0 GROLL=0 GOX=60 GOY=30   today's passage: the lock held off,
                            flown straight in
+    UNLOCKAT=700           the lock let go inside 700 hu (the flat gate back to the mesh)
     TRACEAT=600            stop at the first frame inside 600 hu and trace it by instruction
 """
 import sys, os, math, struct, json
@@ -85,6 +86,7 @@ with os88ui.boot(RF.SYSIMG, apps=RF.GAMEIMG, machine=machine, quick=True, verbos
     TR = int(os.environ.get("TRACEAT", 0))
     import re
     NOLOCK = os.environ.get("NOLOCK")
+    UNLOCKAT = int(os.environ.get("UNLOCKAT", 0))
     mm_ = re.search(r"C606([0-9A-F]{2})([0-9A-F]{2})00\s+mov byte \[SC_lock\], 0", open("build/rrflt.lst").read())
     lk = int(mm_.group(2) + mm_.group(1), 16)
     LANE, SYSM = K["RRMO_LANE"], K["RRMO_SYSTEM"]
@@ -96,6 +98,8 @@ with os88ui.boot(RF.SYSIMG, apps=RF.GAMEIMG, machine=machine, quick=True, verbos
                 m.breakpoints([])
                 B.trace_frame(m, mods, (spine, B.lstoff(LST, "rr_mailbox")), out + "/trace.json")
                 break
+            if UNLOCKAT and phase == "approach" and frames and 0 < frames[-1]["rng"] < UNLOCKAT:
+                m.write(sa + lk, bytes([4]))        # let go inside this range: the mesh again
             if NOLOCK and phase == "approach":
                 m.write(sa + lk, bytes([4]))        # FLK_INH: the lock never takes
             m.run()

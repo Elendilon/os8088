@@ -297,6 +297,7 @@ FLK_R       equ 2000                ; hu: the lock's range (1 km: inside it the 
                                     ; the flat gate takes over with no step)
 FLK_FINE    equ 40                  ; s2.14: on the line within this (0.14 deg)
 FLK_K       equ 8                   ; the fine turn: 2^-8 rad a tick
+FLK_CEN     equ 48                  ; hu: FLAT only this near the line
 FLG_RIM     equ 247                 ; hu: the rim's half, the aperture's, and
 FLG_AP      equ 159                 ; the front's two depths (lanegate.rrm x
 FLG_FX      equ 70                  ; 300 / 17)
@@ -2657,7 +2658,7 @@ fl_lock:
 .s1:
     cmp al, ah                      ; through, and out the far side
     jne .rel
-    xor bx, bx                      ; the slide: L -= (L - a d0) >> 5
+    xor bx, bx                      ; the slide: L -= (L - a d0) >> 4
     mov di, FS_L + 1
 .sl:
     mov ax, [si + bx]
@@ -2668,7 +2669,7 @@ fl_lock:
     rcl dx, 1
     mov ax, [di]
     sub ax, dx
-    mov cl, 5
+    mov cl, 4
     sar ax, cl
     sub [di], ax
     add di, 3
@@ -2725,6 +2726,14 @@ fl_lock:
     jnz .na
     or bp, bp
     jle .na
+    mov ax, [FS_L + 1]              ; ...and the ring's centre inside the
+    add ax, FLK_CEN                 ; sight's reach: a DELTA frame redraws
+    cmp ax, 2 * FLK_CEN             ; no bar (rr3d.asm, THE FLAT RING), so the
+    ja .na                          ; sight has to stay in the way through
+    mov ax, [FS_L + 4]
+    add ax, FLK_CEN
+    cmp ax, 2 * FLK_CEN
+    ja .na
     or byte [SC_lock], FLK_AL
 .na:
     pop ax
@@ -8566,6 +8575,15 @@ fl_gate:
     mov cx, -FLG_FX
     call fl_grect
     mov word [es:di + 8], (1 << 8) | (3 * 8 + 7)
+    or byte [es:RRSC_FLAGS], RRSF_DUSTX     ; the dust keeps out of the
+    mov ax, [es:di]                 ; outer rectangle: a DELTA frame draws
+    mov [es:RRSC_DUSTX], ax         ; no bar again
+    mov ax, [es:di + 2]
+    mov [es:RRSC_DUSTX + 2], ax
+    mov ax, [es:di + 4]
+    mov [es:RRSC_DUSTX + 4], ax
+    mov ax, [es:di + 6]
+    mov [es:RRSC_DUSTX + 6], ax
     add di, RRSC_LINESZ
     mov ax, FLG_AP
     mov cx, -FLG_FI
@@ -8583,6 +8601,8 @@ fl_gate:
     mov word [es:di + 8], (2 << 8) | (10 * 8 + 4)
     add di, RRSC_LINESZ
     add word [SC_nl], 4
+    ret                             ; (no lights on the line: a light's
+                                    ; erase would cut a bar)
 .li:
     push di
     call fl_lrows

@@ -2,8 +2,8 @@
 
 **Status: the owner picked OPTION 2, with LIGHTS rather than squares
 (2026-12-16). A PROTOTYPE of it is on `claude/gate-lock-prototype-ghcnlx`
-(section 8): guest code only, measured, not in the reference and not for
-merging as it stands. Sections 1 to 7 are the plan as first written, and
+(sections 8 and 9: the DELTA drawing built and measured): guest code only,
+not in the reference and not for merging as it stands. Sections 1 to 7 are the plan as first written, and
 nothing in REGULUS-SPEC has changed.** Every figure is marked MEASURED (MartyPC's cycle
 counter, the 5150 twins and `os8088_xt_vga` at 4.77 MHz, this tree at
 `a931e34f`) or PREDICTED (arithmetic on measured figures). The pictures are
@@ -391,3 +391,62 @@ same 4/3 away from the view's centre was not looked at.
 
 The films: `gatevideo.py` makes them from `gateflight.py`'s recordings, each
 frame shown for its own guest time.
+
+## 9. The delta drawing (2026-12-16, the same branch)
+
+The owner: *"Build the delta drawing yes; it really only needs to affect this
+scene mode, unless it has benefits in general and can be done without
+slowdowns."* It touches the flat ring alone. Nothing else in R3D draws
+differently, and a frame with no ring runs one short routine more
+(`r3_rgprep`: a page's entry found, the lines scanned for a ring).
+
+**What is built** (`rr3d.asm`, THE FLAT RING):
+
+- `r3_rgprep`, after the erase, settles the frame. FULL: the eight bars
+  filled, the page's last bars erased as bars. DELTA: when this page's last
+  frame drew the ring and nothing has touched it since (no slot's box, this
+  frame's or last's, touches either outer box; not a NAVX frame), nothing is
+  erased and only the STRIPS between each rectangle's old and new edges are
+  painted, with what the new picture has there. The list is the strips.
+- FLT keeps everything else out of the bars: the dust (`RRSF_DUSTX` over the
+  outer rectangle), the lights (none on the line), and the sight (FLAT only
+  with the ring's centre within 48 hu of the line, so the cross stays in
+  the way through). The slide is 1/16 a tick now, to get there sooner.
+- The ring letting go (throttle down, the far side, the lane) erases its
+  bars once. Flown and looked at on CGA and VGA (`UNLOCKAT=700`): the mesh
+  comes back with nothing left behind.
+- **A PAGE is always FULL** (VGA, EGA, the lone Hercules). MEASURED: DELTA
+  there was the dearer, VGA 292k to 333k at the mean. A page's erase is
+  cheap and nothing is copied, a page's strips are two frames wide, and six
+  moving edges are more row passes (700) than eight bars (500). DELTA is
+  COMPOSE's: the CGA, and a Hercules beside a colour card (built, not flown).
+
+**MEASURED**, section 8's flight again, the last 0.45 km, mean / worst:
+
+| | today | section 8 (simple) | now |
+|---|---|---|---|
+| VGA | 562k / 729k: 8.5 / 6.5 fps | 292k / 373k | 279k / 369k: **17.1 / 12.9 fps** |
+| CGA | 710k / 921k: 6.7 / 5.2 fps | 481k / 688k | 402k / 572k: **11.8 / 8.3 fps** |
+| Hercules, lone | not flown | 530k / 791k | 541k / 775k: 8.8 / 6.2 fps |
+
+From 1.0 to 0.45 km: VGA 281k (17.0 fps), CGA 382k (12.5), Hercules 403k (11.8).
+
+**Where a CGA delta frame goes** (0.28 km, traced, 554k before the last
+trim): the strips' rows 138k (700 rows), the strip logic 80k, the copy 77k,
+FLT 78k (four ticks, the lock's rows and slide in each), the rest the frame
+with no gate. The erase is gone and the copy is half; the rows are not
+fewer, only narrower. So 4.1's DELTA line was optimistic in the same way its
+SIMPLE one was: the price is the ROW, and a delta has more of them.
+
+**What would move it further**, none built:
+
+- The lone Hercules is the slowest now. Its bytes are the card's (13 cycles
+  each). A delta there needs a strip loop for the banked page and was
+  measured only with the general one.
+- FLT's 78k: `fl_lrows` is made four times a frame and the slide's three
+  IMULs run every tick; both can stop once the ship is on the line.
+- The three edges of a side painted in one row pass, not three.
+- Look B or C (section 4): fewer filled bytes, the same rows.
+
+Still as section 8 says: not in `rrsim` / `rrnav` / `rrrender`, `RR_ABI` and
+`RR_SIMVER` not moved, no HUD text, an EGA on the slow row.
