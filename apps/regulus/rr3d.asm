@@ -4446,6 +4446,7 @@ r3_lnprep:
     ret
 
 r3_lndraw:
+    mov byte [r3_rgm], 0            ; (PROTOTYPE: no RING slot yet)
     mov cl, [r3_nln]
     xor ch, ch
     jcxz .x0
@@ -4465,6 +4466,14 @@ r3_lndraw:
     mov [r3_lfcnt], bx              ; pieces: r3_lapc)
     mov byte [r3_lfast], 0
     mov word [r3_lbq], r3_lbpt
+    cmp byte [si + 9], 0            ; (PROTOTYPE) a RING record: r3_ring
+    je .ln
+    call r3_ring
+    pop bx
+    pop di
+    push di
+    jmp .pd
+.ln:
     mov bl, [si + 8]
     xor bh, bh
     mov al, [r3_dsol + bx]
@@ -6484,6 +6493,258 @@ r3_span:
 R3_LMAXP    equ 8                   ; rrrender LINE_MAXPIECE
 R3_LPIECE   equ 16                  ; rrrender LINE_PIECE
 
+; r3_ring - (PROTOTYPE, docs/plans/REGULUS-GATE-PLAN.md option 2: the lanegate
+; FLAT) SI -> a line record whose byte 9 is 1 - the OUTER rectangle (x0, y0,
+; x1, y1, ends exclusive) and the ink of its two sides - followed by one
+; whose byte 9 is 2: the INNER rectangle and the ink of the top and bottom.
+; The band between them is four rectangles of the inks' own patterns (the
+; mesh's dither), and each is ONE PIECE of this line's slot (DI -> its
+; boxes, BX -> its count), so the erase and the list are the bars and never
+; the hole; r3_rgm marks the slot, and r3_dirty lists a bar with last
+; frame's as ONE rectangle. The second record is its own line slot with one
+; empty piece. Clobbers everything but ES, SI.
+r3_ring:
+    mov byte [bx], 1                ; (a slot has a piece at least: the erase
+    xor ax, ax                      ; and the list walk DEC, JNZ)
+    mov [di], ax
+    mov [di + 2], ax
+    cmp byte [si + 9], 1
+    jne .x
+    mov byte [bx], 4
+    mov cx, bx
+    sub cx, [r3_lnc]
+    mov al, 1
+    shl al, cl
+    or [r3_rgm], al
+    push es
+    mov es, [r3_dseg]
+    push di
+    xor ax, ax
+    mov cx, 8
+.z:
+    mov [di], ax
+    inc di
+    inc di
+    loop .z
+    pop di
+    mov al, [si + 8]
+    call .pat
+    mov ax, [si]                    ; the left side, the whole height
+    mov bx, [si + 2]
+    mov cx, [si + 10]
+    mov dx, [si + 6]
+    call .bar
+    mov ax, [si + 14]               ; the right
+    mov bx, [si + 2]
+    mov cx, [si + 4]
+    mov dx, [si + 6]
+    call .bar
+    mov al, [si + 18]
+    call .pat
+    mov ax, [si + 10]               ; the top, between them
+    mov bx, [si + 2]
+    mov cx, [si + 14]
+    mov dx, [si + 12]
+    call .bar
+    mov ax, [si + 10]               ; the bottom
+    mov bx, [si + 16]
+    mov cx, [si + 14]
+    mov dx, [si + 6]
+    call .bar
+    pop es
+.x:
+    ret
+.pat:                               ; AL = an ink: r3_lpat its rows (planar:
+    mov bl, al                      ; its colour, and set/reset takes it)
+    xor bh, bh
+%if R3_P16
+    mov al, [r3_dsol + bx]
+    mov ah, al
+    mov [r3_lpat], ax
+    mov [r3_lpat + 2], ax
+    xor al, al
+    mov dx, GC_PORT
+    out dx, ax
+%else
+    shl bx, 1
+    mov ax, [R3_INKT + bx]
+    mov [r3_lpat], ax
+    mov [r3_lpat + 2], ax
+%endif
+    ret
+.bar:                               ; [AX, CX) x rows [BX, DX): its piece at
+    push si                         ; DI (DI += 4), and filled: the row's
+    push di                         ; first byte, masks and count worked out
+    push ax                         ; ONCE, then a row is a table read, two
+    push bx                         ; masked bytes and a REP STOSW
+    push cx
+    push dx
+    call r3_pxbox
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    or ax, ax
+    jge .b0
+    xor ax, ax
+.b0:
+    cmp cx, [r3_w]
+    jle .b00
+    mov cx, [r3_w]
+.b00:
+    cmp ax, cx
+    jge .bd
+    or bx, bx
+    jge .b1
+    xor bx, bx
+.b1:
+    cmp dx, [r3_h]
+    jle .b2
+    mov dx, [r3_h]
+.b2:
+    cmp bx, dx
+    jge .bd
+    mov [r3_mby1], dx
+%if R3_P16
+    cmp byte [r3_vga], 0
+    jne .pv
+    mov [r3_mbx0], ax               ; an EGA: a row is r3_spanpl
+    mov [r3_mbx1], cx
+.er:
+    push bx
+    mov dx, bx
+    mov ax, [r3_mbx0]
+    mov cx, [r3_mbx1]
+    mov si, r3_lpat
+    call R3_LSPAN
+    pop bx
+    inc bx
+    cmp bx, [r3_mby1]
+    jb .er
+    mov al, [r3_lpat]               ; (r3_spanpl left the bit mask: put the
+    mov ah, al                      ; colour and every bit back)
+    xor al, al
+    mov dx, GC_PORT
+    out dx, ax
+    mov ax, 0FF08h
+    out dx, ax
+    jmp short .bd
+.pv:                                ; a VGA (write mode 3): r3_spanpl's own
+    shl cx, 1                       ; reckoning, once, and the row all in
+    mov si, cx                      ; registers
+    mov cx, [r3_rt + si]            ; CL = last byte, CH = its bits kept
+    shl ax, 1
+    mov si, ax
+    mov dh, [r3_lm + si]            ; DH = the first byte's bits kept
+    mov bp, [r3_lb + si]            ; BP = the first byte
+    sub cx, bp                      ; CL = bytes after it
+    mov dl, [r3_mby1]
+    sub dl, bl                      ; DL = rows
+    mov si, bx
+    shl si, 1                       ; SI = 2 x the row
+    mov bx, cx                      ; BH = the last byte's bits kept
+    dec bl                          ; BL = the bytes between the two
+    js .p1
+    xor ch, ch
+    mov al, 0FFh
+.pr:
+    mov di, [r3_rowtab + si]
+    add di, bp
+    and [es:di], dh
+    inc di
+    mov cl, bl
+    rep stosb
+    and [es:di], bh
+    inc si
+    inc si
+    dec dl
+    jnz .pr
+    jmp short .bd
+.p1:                                ; one byte: what both ends take
+    and dh, bh
+.p1r:
+    mov di, [r3_rowtab + si]
+    add di, bp
+    and [es:di], dh
+    inc si
+    inc si
+    dec dl
+    jnz .p1r
+%else
+    mov si, cx
+    mov cl, [r3_rbB + si]           ; CL = last byte less one
+    mov ch, [r3_rmB + si]           ; CH = its bits kept
+    mov si, ax
+    mov ah, [r3_lmB + si]           ; AH = the first byte's bits kept
+    mov al, [r3_lbB + si]           ; AL = the first byte
+    sub cl, al
+    inc cl                          ; CL = bytes after the first
+    mov dx, [r3_lpat]               ; DL = this row's pattern, DH = the next's
+    test bl, 1
+    jz .be
+    xchg dl, dh
+.be:
+    shl bx, 1                       ; BX = 2 x the row, to 2 x the last
+    shl word [r3_mby1], 1
+    mov [r3_mbx1], ah               ; the first byte's bits kept
+    mov [r3_mbx1 + 1], ch           ; the last's
+    xor ah, ah
+    mov si, ax                      ; SI = the first byte
+    or cl, cl
+    jz .bo
+    xor ch, ch
+    dec cx
+    mov bp, cx                      ; BP = the bytes between the two
+.br:
+    mov di, [r3_rowtab + bx]
+    add di, si
+    mov al, [es:di]
+    xor al, dl
+    and al, [r3_mbx1]
+    xor al, dl
+    stosb
+    mov al, dl
+    mov ah, dl
+    mov cx, bp
+    shr cx, 1
+    rep stosw
+    adc cx, cx
+    rep stosb
+    mov al, [es:di]
+    xor al, dl
+    and al, [r3_mbx1 + 1]
+    xor al, dl
+    stosb
+    xchg dl, dh
+    inc bx
+    inc bx
+    cmp bx, [r3_mby1]
+    jb .br
+    jmp short .bd
+.bo:                                ; one byte: what either end keeps
+    mov al, [r3_mbx1]
+    or al, [r3_mbx1 + 1]
+    mov ah, al
+.b1r:
+    mov di, [r3_rowtab + bx]
+    add di, si
+    mov al, [es:di]
+    xor al, dl
+    and al, ah
+    xor al, dl
+    mov [es:di], al
+    xchg dl, dh
+    inc bx
+    inc bx
+    cmp bx, [r3_mby1]
+    jb .b1r
+%endif
+.bd:
+    pop di
+    add di, 4
+    pop si
+    ret
+
 ; r3_mkdraw - the marks (rrrender.draw_mark, mark_box): each a few spans of
 ; its ink's DOT colour (R3_LSPAN, a line's row, clamped to the view) and a
 ; missile's tail dot; its piece - its pixels' box - the line slot after
@@ -7561,6 +7822,35 @@ r3_dirty:
     mov ch, [bx]
     pop bx
 .k2:
+    push cx                         ; (PROTOTYPE) a RING slot: each bar with
+    mov cx, bp                      ; last frame's piece at its place, their
+    mov al, 1                       ; union when they touch (r3_pair) - a bar
+    shl al, cl                      ; that grows is listed once, not twice
+    pop cx
+    test [r3_rgm], al
+    jz .k3
+    push si
+    push bx
+    xor dh, dh
+.rg:
+    cmp dh, ch
+    jae .rg1
+    push cx
+    call r3_pair
+    pop cx
+    jmp short .rg2
+.rg1:
+    cmp byte [si + 3], 0
+    je .rg2
+    call r3_put
+.rg2:
+    add si, 4
+    add bx, 4
+    inc dh
+    cmp dh, 4
+    jb .rg
+    jmp .c4
+.k3:
     push si
     push cx
     or cl, cl
@@ -9108,6 +9398,7 @@ R3VAR r3_lac, 2
 R3VAR r3_lk, 2                      ; ...its steps a piece
 R3VAR r3_lrem, 2                    ; ...and steps left
 R3VAR r3_lki, 2
+R3VAR r3_rgm, 1                     ; (PROTOTYPE) bit k: line slot k is a RING
 R3VAR r3_lnq, 2
 R3VAR r3_lca, 2
 R3VAR r3_lex, 2

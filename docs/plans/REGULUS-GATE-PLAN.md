@@ -1,7 +1,10 @@
 # Regulus Run: the lanegate's passage, options to make it fast (2026-12-16)
 
-**Status: PROPOSED. Nothing here is built and nothing in REGULUS-SPEC changes
-until the owner picks.** Every figure is marked MEASURED (MartyPC's cycle
+**Status: the owner picked OPTION 2, with LIGHTS rather than squares
+(2026-12-16). A PROTOTYPE of it is on `claude/gate-lock-prototype-ghcnlx`
+(section 8): guest code only, measured, not in the reference and not for
+merging as it stands. Sections 1 to 7 are the plan as first written, and
+nothing in REGULUS-SPEC has changed.** Every figure is marked MEASURED (MartyPC's cycle
 counter, the 5150 twins and `os8088_xt_vga` at 4.77 MHz, this tree at
 `a931e34f`) or PREDICTED (arithmetic on measured figures). The pictures are
 mock-ups drawn through the reference renderer's own inks and pasted into real
@@ -312,3 +315,79 @@ mesh close in.
         python3 docs/plans/regulus-gate/gatebench.py c now-c     # and h, v
     python3 docs/plans/regulus-gate/gatemock.py                  # the sheets
     python3 docs/plans/regulus-gate/gatemock.py cost             # section 4.1
+
+## 8. The prototype (2026-12-16, `claude/gate-lock-prototype-ghcnlx`)
+
+The owner: *"2 seems right - with 'lights', rather than 'squares' - since the
+squares just end up duplicating the actual lane animation's effect. Since
+this is experimental, go to a working branch and make a prototype."*
+
+**What is built**, in the guest alone (FLT and R3D, all four R3D builds):
+
+- **The lights** (`fl_gate`): six dashes along the gate's axis on the ship's
+  side, 350 hu out and 400 apart, inside 2.5 km. One is white and longer and
+  runs toward the gate. They are ordinary packet lines.
+- **The lock** (`fl_lock`, in the tick): inside 1 km, with the gate ahead and
+  the ship within about 29 degrees of its axis, the turn bits are the lock's.
+  It steers the nose along the axis and levels the wings at the ship's own
+  turn rate, then by fine turns of 2^-8 rad; the ship's place slides onto the
+  line by 1/32 of what is left a tick; the throttle is held up. Throttle down
+  lets go until the ship leaves 1 km. Coming out the far side lets go too.
+- **The flat gate** (`fl_gate`, `r3_ring`): once every error is inside 0.14
+  degrees, FLT sends no object for the gate. It sends two RING records a
+  ring instead, in the packet's line list (a line whose byte 9 is 1, then 2):
+  the outer rectangle, the inner, two inks. R3D fills the four bars of each
+  in the mesh's own dither, each bar one piece of the line's slot, so the
+  erase and the dirty list are the bars and never the hole. The look is A.
+- 1 km, not the plan's 1.5: farther out the mesh is drawn by the size curve,
+  not at its true size (11.3.3), and the flat gate is. Inside 1 km the two
+  agree and the hand-over has no step.
+
+**MEASURED**, a whole jump in a RUN, the game running free on its own ticks
+(`regulus-gate/gateflight.py`; MartyPC; a frame's cycles between two stops
+at `rr_mailbox`). "Today" is the same build with the lock held off, flown
+straight down the axis by hand.
+
+| the last 0.45 km | today, mean / worst | prototype, mean / worst |
+|---|---|---|
+| VGA | 562k / 729k: 8.5 / 6.5 fps | 292k / 373k: **16.3 / 12.8 fps** |
+| CGA | 710k / 921k: 6.7 / 5.2 fps | 481k / 688k: **9.9 / 6.9 fps** |
+| Hercules | not flown (section 2: 784k / 1,091k at two ticks) | 530k / 791k: 9.0 / 6.0 fps |
+
+From 1.0 to 0.45 km the mean is 460k to 287k on VGA and 514k to 405k on CGA.
+
+**It is short of section 4.1's prediction on CGA and Hercules, and why is
+measured** (a locked CGA frame at 0.28 km, traced, 718k before the last
+tightening):
+
+- A rectangle row costs about 300 cycles, not the 60 guessed. The 8088 pays
+  some 30 cycles for every instruction with a memory operand, and a row is a
+  table read, two masked bytes and a `rep stos`. About 500 rows a frame.
+- The copy to the CGA is 143k and the erase 62k. Each bar is listed as the
+  union of this frame's and the last's, and the gate grows 5 to 9% a frame,
+  so the list is about three quarters of the view.
+- A frame of a free-running game holds four ticks here, not the bench's two.
+
+So the SIMPLE drawing of 4.1 is what this is, at twice its predicted price,
+and the DELTA drawing (only the edges that moved) is what CGA and Hercules
+need to reach the predicted rate. It was not built: it has to keep the dust
+out of the bars, erase by rectangle history a page at a time and list
+strips, which is the renderer's bookkeeping and not a prototype's.
+
+**Not done, and red on this branch:**
+
+- `rrsim.py`, `rrnav.py` and `rrrender.py` know nothing of it. Every row that
+  compares the guest with the reference near a gate will differ. `RR_ABI`
+  and `RR_SIMVER` are not moved.
+- No `LANE LOCK` on the HUD; no key to take or refuse it but throttle down.
+- An EGA takes `r3_spanpl` a row (the slow path); not looked at.
+- The lights are six of the packet's eight lines, so two with the flat gate.
+
+**Found on the way:** `RRG_FX` and `RRG_FY` are 256 and 213 on the CGA's
+view where R3D's focal lengths are 192 and 160 (MEASURED: a rectangle made
+with FLT's `SC_fx` came out 4/3 the mesh's size). `fl_gate` scales by 3/4.
+Whether `fl_proj`'s other users (the beams' ends, the marks) are off by the
+same 4/3 away from the view's centre was not looked at.
+
+The films: `gatevideo.py` makes them from `gateflight.py`'s recordings, each
+frame shown for its own guest time.

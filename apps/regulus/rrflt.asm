@@ -283,6 +283,28 @@ SCV SC_uprev, 2                     ; each utility slot's utim, the same
 SCV SC_jc, 1                        ; the jammed runner's choice (RRUN_*)
 SCV SC_unote, 1                     ; the utility NOTE held, and the frames
 SCV SC_unoten, 1                    ; left to hold it
+; THE LANE LOCK (PROTOTYPE, docs/plans/REGULUS-GATE-PLAN.md option 2; not in
+; rrsim yet): FLK_* and the three errors the lock steers by
+SCV SC_lock, 1
+SCV SC_lke, 6
+FLK_ON      equ 1                   ; locked: the stick is the lock's
+FLK_AL      equ 2                   ; ...and ON THE LINE: nose along the axis,
+                                    ; wings level - the gate is drawn FLAT
+FLK_INH     equ 4                   ; let go: no lock until out of its range
+FLK_NEG     equ 8                   ; taken from the axis's negative side
+FLK_R       equ 2000                ; hu: the lock's range (1 km: inside it the mesh
+                                    ; is drawn at its true size, 11.3.3, so
+                                    ; the flat gate takes over with no step)
+FLK_FINE    equ 40                  ; s2.14: on the line within this (0.14 deg)
+FLK_K       equ 8                   ; the fine turn: 2^-8 rad a tick
+FLG_RIM     equ 247                 ; hu: the rim's half, the aperture's, and
+FLG_AP      equ 159                 ; the front's two depths (lanegate.rrm x
+FLG_FX      equ 70                  ; 300 / 17)
+FLG_FI      equ 35
+FLG_NLT     equ 6                   ; approach lights, the first FLG_L0 hu
+FLG_L0      equ 350                 ; out, FLG_LS apart
+FLG_LS      equ 400
+FLG_LR      equ 5000                ; hu: the lights show inside this
 %if FTH_N != 2
  %error "rrflt: the pod contact (fl_frame) reads things 0 and 1"
 %endif
@@ -1874,6 +1896,7 @@ fl_sim:
     pop ax
 .l1:
     and ax, FIN_MASK                ; 1
+    call fl_lock                    ; (PROTOTYPE: the lane lock's word)
     mov [SC_inp], ax
     xor cx, cx
     mov [SC_ev], cx
@@ -2564,6 +2587,191 @@ fl_ring:
     cmc
     pop ax
     ret
+; fl_lock - THE LANE LOCK (PROTOTYPE; the plan's option 2). AX = the tick's
+; word -> the word FLT flies by. Inside FLK_R of a RING, ahead of the ship
+; and within about 29 degrees of its axis, the lock takes the stick: the
+; turn bits steer the nose along the axis (toward the ring) and level the
+; wings on the ring's own up, at the ship's turn rate and then by fine turns
+; of 2^-FLK_K rad; the ship's place slides onto the axis by 1/32 of what is
+; left a tick; the throttle is held up. THROTTLE DOWN lets go (FLK_INH until
+; the ship leaves FLK_R), and so does coming out the far side. FLK_AL: every
+; error inside FLK_FINE - fl_frame then draws the ring FLAT (fl_gate).
+; Clobbers BX, CX, DX, SI, DI, BP.
+fl_lock:
+    push ax
+    test byte [FS_lbump + 1], FLB_RING >> 8
+    jz .off
+    cmp byte [FS_lkind], 0
+    je .off
+    cmp word [FS_lrange], FLK_R
+    jb .in
+.off:
+    mov byte [SC_lock], 0
+.out:
+    pop ax
+    ret
+.rel:
+    mov byte [SC_lock], FLK_INH
+    jmp short .out
+.in:
+    test byte [SC_lock], FLK_INH
+    jnz .out
+    call fl_lrows
+    call fl_rdot                    ; AX = d0: the ring along its axis
+    mov bp, ax
+    test byte [SC_lock], FLK_ON
+    jnz .on
+    cmp word [FS_L + 7], 0          ; taken only with the ring ahead,
+    jle .out
+    or ax, ax
+    jns .c1
+    neg ax
+.c1:
+    cmp ax, FRING_D * 2             ; outside its slab,
+    jb .out
+    mov dx, [FS_lrange]             ; and near its axis: |d0| >= 7/8 range
+    mov cx, dx
+    shr cx, 1
+    shr cx, 1
+    shr cx, 1
+    sub dx, cx
+    cmp ax, dx
+    jb .out
+    mov al, FLK_ON
+    or bp, bp
+    jns .c2
+    or al, FLK_NEG
+.c2:
+    mov [SC_lock], al
+.on:
+    pop ax
+    push ax
+    test al, FIN_THR_DN
+    jnz .rel
+    mov al, [SC_lock]
+    and al, FLK_NEG
+    xor ah, ah
+    or bp, bp
+    jns .s1
+    mov ah, FLK_NEG
+.s1:
+    cmp al, ah                      ; through, and out the far side
+    jne .rel
+    xor bx, bx                      ; the slide: L -= (L - a d0) >> 5
+    mov di, FS_L + 1
+.sl:
+    mov ax, [si + bx]
+    imul bp
+    shl ax, 1
+    rcl dx, 1
+    shl ax, 1
+    rcl dx, 1
+    mov ax, [di]
+    sub ax, dx
+    mov cl, 5
+    sar ax, cl
+    sub [di], ax
+    add di, 3
+    inc bx
+    inc bx
+    cmp bx, 6
+    jb .sl
+    mov ax, [si]                    ; the nose's target n = +-a: ex, ey, nz
+    mov bx, [si + 2]
+    mov bp, [si + 4]
+    test byte [SC_lock], FLK_NEG
+    jz .s2
+    neg ax
+    neg bx
+    neg bp
+.s2:
+    mov [SC_lke], ax
+    mov [SC_lke + 2], bx
+    mov ax, [si + 6]                ; the roll: the ring's up, its x, by the
+    cmp word [si + 8], 0            ; sign of its y
+    jge .s3
+    neg ax
+.s3:
+    mov [SC_lke + 4], ax
+    mov cl, [FS_pstat + FSS_turn_k]
+    inc cl
+    mov di, 16384
+    shr di, cl                      ; DI = the ship's half step
+    xor dx, dx                      ; DL: the turn bits, DH: not on the line
+    mov ax, [SC_lke]
+    or bp, bp
+    jg .y1
+    mov ax, 7FFFh                   ; the target astern: turn, the nearer way
+    cmp word [SC_lke], 0
+    jge .y1
+    neg ax
+.y1:
+    mov bx, FIN_YAW_R | (FIN_YAW_L << 8)
+    mov ch, 3
+    call fl_lkax
+    mov ax, [SC_lke + 2]
+    mov bx, FIN_PITCH_UP | (FIN_PITCH_DN << 8)
+    mov ch, 0
+    call fl_lkax
+    or bp, bp
+    jle .nr
+    mov ax, [SC_lke + 4]
+    mov bx, FLK_ROLLP | (FLK_ROLLN << 8)
+    mov ch, FLK_ROLLR
+    call fl_lkax
+.nr:
+    and byte [SC_lock], ~FLK_AL
+    or dh, dh
+    jnz .na
+    or bp, bp
+    jle .na
+    or byte [SC_lock], FLK_AL
+.na:
+    pop ax
+    and ax, ~(3Fh | FIN_THR_DN)
+    or al, dl
+    or al, FIN_THR_UP
+    ret
+FLK_ROLLP   equ FIN_ROLL_R          ; the roll that takes a positive error off
+FLK_ROLLN   equ FIN_ROLL_L
+FLK_ROLLR   equ 5
+
+; fl_lkax - one axis of the lock: AX = its error (s2.14), BL / BH the input
+; bit that turns a positive / negative error off, CH the positive one's
+; fl_turns row (the negative's is CH ^ 1), DI = the ship's half step. Past
+; the half step the bit joins DL; past FLK_FINE a fine turn is made here;
+; either sets DH. Keeps BP, DI, DL
+fl_lkax:
+    or ax, ax
+    jns .p
+    neg ax
+    mov bl, bh
+    xor ch, 1
+.p:
+    cmp ax, di
+    ja .co
+    cmp ax, FLK_FINE
+    jbe .x
+    or dh, 1
+    push dx
+    push di
+    push bp
+    mov al, FLK_K
+    call fl_kset
+    mov bl, ch
+    xor bh, bh
+    shl bx, 1
+    call [es:fl_turns + bx]
+    pop bp
+    pop di
+    pop dx
+    ret
+.co:
+    or dl, bl
+    or dh, 1
+.x:
+    ret
+
 ; fl_lrows - SI -> the local object's three model axes in the player's
 ; frame, contiguous (rrsim.local_rows, RR_SIMVER 19): W itself (FS_WX..WZ)
 ; with no facing (FS_lfc, FS_lfs both 0); else SC_lr = x' = (c WX + s WY)
@@ -6734,6 +6942,7 @@ fl_frame:
 .th:
     call fl_fdots                   ; RR_SIMVER 28: the guns' dots
     call fl_fthings                 ; RR_SIMVER 10: explosions, fields, and
+    call fl_gate                    ; (PROTOTYPE) a ring's lights, or it FLAT
 .ld:                                ; the player's own death
     mov al, [SC_nl]
     mov [es:RRSC_NLINE], al
@@ -7048,6 +7257,10 @@ fl_area:
 ; FRING_PERSP is flown THROUGH: RRSOL_PERSP in its level byte, and its true range
 ; whatever the fight (RR_ABI 35, REGULUS-SPEC 11.3.3).
 fl_alocal:
+    test byte [SC_lock], FLK_AL     ; (PROTOTYPE) on the line the ring is
+    jz .mesh                        ; fl_gate's rectangles, not an object
+    ret
+.mesh:
     cmp byte [es:RRSC_NOBJ], 0
     jne .o
     mov byte [es:RRSC_OBJ + RRSO_MODEL], 0FFh
@@ -8312,6 +8525,215 @@ fl_bline:
     add di, RRSC_LINESZ
     inc word [SC_nl]
 .x:
+    ret
+
+; fl_gate - (PROTOTYPE, the plan's option 2) a RING's APPROACH LIGHTS, and
+; the ring FLAT while the lock holds the ship on its line. ES:DI -> the next
+; line. FLAT is two RING records a ring (rr3d.asm r3_ring: a line whose byte
+; 9 is 1, the outer rectangle and the sides' ink, then one whose byte 9 is 2,
+; the inner rectangle and the top and bottom's ink): the front (rim to
+; aperture, red pylons and white bars) and the field (the aperture's front
+; to its back). The lights are FLG_NLT dashes along the axis on the ship's
+; side, one of them lit and running toward the ring. Clobbers all but ES.
+fl_gate:
+    test byte [FS_lbump + 1], FLB_RING >> 8
+    jz .x
+    cmp byte [FS_lkind], 0
+    je .x
+    cmp word [FS_lrange], FLG_LR
+    jae .x
+    push word [SC_fx]               ; R3D's focal lengths are 3/4 of these
+    push word [SC_fy]               ; (192 and 160 on the CGA's view where
+    mov ax, [SC_fx]                 ; RRG_FX, RRG_FY are 256 and 213 -
+    shr ax, 1                       ; MEASURED 2026-12-16, not explained),
+    shr ax, 1                       ; and the rectangles have to lie where
+    sub [SC_fx], ax                 ; R3D's mesh did
+    mov ax, [SC_fy]
+    shr ax, 1
+    shr ax, 1
+    sub [SC_fy], ax
+    call .g
+    pop word [SC_fy]
+    pop word [SC_fx]
+.x:
+    ret
+.g:
+    test byte [SC_lock], FLK_AL
+    jz .li
+    cmp word [SC_nl], RRSC_MAXLINE - 4
+    ja .li
+    mov ax, FLG_RIM
+    mov cx, -FLG_FX
+    call fl_grect
+    mov word [es:di + 8], (1 << 8) | (3 * 8 + 7)
+    add di, RRSC_LINESZ
+    mov ax, FLG_AP
+    mov cx, -FLG_FI
+    call fl_grect
+    mov word [es:di + 8], (2 << 8) | 7
+    add di, RRSC_LINESZ
+    mov ax, FLG_AP
+    mov cx, -FLG_FI
+    call fl_grect
+    mov word [es:di + 8], (1 << 8) | (10 * 8 + 4)
+    add di, RRSC_LINESZ
+    mov ax, FLG_AP
+    mov cx, FLG_FI
+    call fl_grect
+    mov word [es:di + 8], (2 << 8) | (10 * 8 + 4)
+    add di, RRSC_LINESZ
+    add word [SC_nl], 4
+.li:
+    push di
+    call fl_lrows
+    call fl_rdot                    ; AX = d0
+    pop di
+    mov bp, -FLG_L0                 ; BP = the light's place along the axis,
+    mov word [SC_mk + 4], -FLG_LS   ; from the ring toward the ship
+    or ax, ax
+    jns .l0
+    neg bp
+    neg word [SC_mk + 4]
+.l0:
+    mov byte [SC_mk + 6], 0
+.l:
+    cmp word [SC_nl], RRSC_MAXLINE
+    jae .gx
+    mov bx, 4                       ; P = L + (a BP >> 14): z, y, x
+.c:
+    mov ax, [si + bx]
+    imul bp
+    shl ax, 1
+    rcl dx, 1
+    shl ax, 1
+    rcl dx, 1
+    push dx
+    sub bx, 2
+    jns .c
+    pop ax
+    add ax, [FS_L + 1]
+    pop bx
+    add bx, [FS_L + 4]
+    pop cx
+    add cx, [FS_L + 7]
+    call fl_proj
+    jc .n
+    mov cx, 10 * 8 + 4              ; cyan; the lit one white and longer
+    mov dx, 1
+    push ax
+    mov ax, [FS_tick]
+    shr ax, 1
+    shr ax, 1
+    add al, [SC_mk + 6]
+    test al, 7
+    pop ax
+    jnz .d
+    mov cx, 7
+    mov dx, 2
+.d:
+    sub ax, dx
+    mov [es:di], ax
+    add ax, dx
+    add ax, dx
+    mov [es:di + 4], ax
+    mov [es:di + 2], bx
+    mov [es:di + 6], bx
+    mov [es:di + 8], cx
+    add di, RRSC_LINESZ
+    inc word [SC_nl]
+.n:
+    add bp, [SC_mk + 4]
+    inc byte [SC_mk + 6]
+    cmp byte [SC_mk + 6], FLG_NLT
+    jb .l
+.gx:
+    ret
+
+; fl_grect - a square of half AX hu, CX hu past the ring's centre along the
+; nose, as a rectangle on the view at ES:DI (x0, y0, x1, y1, ends exclusive),
+; each clamped 8 pixels past the view. Past the eye (nearer than 16 hu) or
+; wider off than it is far: the whole view and its margin. Keeps DI, ES
+fl_grect:
+    mov [SC_mk], ax
+    add cx, [FS_L + 7]
+    cmp cx, 16
+    jl .inf
+    mov ax, [FS_L + 1]
+    or ax, ax
+    jns .a
+    neg ax
+.a:
+    cmp ax, cx
+    jae .inf
+    mov ax, [FS_L + 4]
+    or ax, ax
+    jns .b
+    neg ax
+.b:
+    cmp ax, cx
+    jb .f
+.inf:
+    mov ax, -8
+    mov [es:di], ax
+    mov [es:di + 2], ax
+    mov ax, [SC_vw]
+    add ax, 8
+    mov [es:di + 4], ax
+    mov ax, [SC_vh]
+    add ax, 8
+    mov [es:di + 6], ax
+    ret
+.f:
+    mov ax, [FS_L + 1]
+    imul word [SC_fx]
+    idiv cx
+    add ax, [SC_x0]
+    mov bx, ax                      ; BX = its centre's x
+    mov ax, [SC_mk]
+    mul word [SC_fx]
+    div cx                          ; AX = its half-width (under 6,300)
+    mov dx, [SC_vw]
+    push ax
+    neg ax
+    add ax, bx
+    call .cl
+    mov [es:di], ax
+    pop ax
+    add ax, bx
+    call .cl
+    mov [es:di + 4], ax
+    mov ax, [FS_L + 4]
+    neg ax                          ; (view y is down)
+    imul word [SC_fy]
+    idiv cx
+    add ax, [SC_y0]
+    mov bx, ax
+    mov ax, [SC_mk]
+    mul word [SC_fy]
+    div cx
+    mov dx, [SC_vh]
+    push ax
+    neg ax
+    add ax, bx
+    call .cl
+    mov [es:di + 2], ax
+    pop ax
+    add ax, bx
+    call .cl
+    mov [es:di + 6], ax
+    ret
+.cl:                                ; AX clamped to -8 .. DX + 8
+    cmp ax, -8
+    jge .c1
+    mov ax, -8
+.c1:
+    push dx
+    add dx, 8
+    cmp ax, dx
+    jle .c2
+    mov ax, dx
+.c2:
+    pop dx
     ret
 
 ; fl_proj - a sim-frame point (AX, BX, CX = x, y up, z; half-metres) -> the
