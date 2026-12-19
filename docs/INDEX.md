@@ -365,7 +365,7 @@ The tree's own worked examples. When a convention is unclear, the shortest packa
 | ARKANOID | `apps/arkanoid/arkanoid.asm` | §44 | yes |
 | AUDIO PLAYER | `apps/audio/audio.asm` | §86 | yes |
 | ArtfulType | `apps/artful/artful.asm` | §46 | yes |
-| BONANZA | `apps/bonanza/bonanza.asm` | §142 | no |
+| BONANZA | `apps/bonanza/bonanza.asm` | §148 | no |
 | BORATYPE | `apps/boratype/boratype.asm` | §134 | yes |
 | BREADXT | `apps/breadxt/breadxt.asm` |  | yes |
 | BROWSER | `apps/browser/browser.asm` | §71 | yes |
@@ -602,7 +602,7 @@ The tree's own worked examples. When a convention is unclear, the shortest packa
 | 139 | INPUTCHK — Input Check, a keyboard and mouse diagnostic (`apps/inputchk/`) |
 | 140 | XMASTREE — Christmas Tree Decorator (`apps/xmastree/`, `XMASTREE.O88`, `XMASCGA.O88`) |
 | 141 | DOOM — 32-bit protected-mode DOOM for `kern_mega` on 386+ (`apps/doom/`, `DOOM.O88`) |
-| 142 | BONANZA — Bounce Bonanza, an isometric rolling-ball game (`apps/bonanza/`) |
+| 148 | BONANZA — Bounce Bonanza, an isometric rolling-ball game (`apps/bonanza/`) |
 
 ## docs/
 

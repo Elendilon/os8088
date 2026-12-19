@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BONANZA PAST 1,024 BLOCKS in the guest (SPEC.md 142.56): the package's own bz_cexp (its form 9 ROWNIBS,
+"""BONANZA PAST 1,024 BLOCKS in the guest (SPEC.md 148.56): the package's own bz_cexp (its form 9 ROWNIBS,
 bz_cxnib), bz_hgen and bz_hxlat, bz_crshdr and bz_boxc, and the VGA part's BZV_CONV, under unicorn on TBLK -
 bbcourse's scratch course of 1,386 blocks (tblk_text: no course file, in no build).
 
@@ -65,7 +65,7 @@ def forms_art(td, art):
     t = open(p).read().split("\n")
     k = next(i for i, ln in enumerate(t) if ln.startswith("BZ_FORMS"))
     v = int(t[k].split()[2].rstrip("h"), 16)
-    t[k] = "BZ_FORMS        equ %04Xh    ; (bonanza_blocks: bit 9 added, SPEC.md 142.56)" % (v | 0x200)
+    t[k] = "BZ_FORMS        equ %04Xh    ; (bonanza_blocks: bit 9 added, SPEC.md 148.56)" % (v | 0x200)
     open(p, "w").write("\n".join(t))
     return out
 
@@ -230,7 +230,7 @@ def check(art=None, red=None, verbose=True):
             binp, sym = D.build(td, REDS[red] if red else ())
         finally:
             R.at = at0
-        if "bz_cxnib" not in sym and "bz_lfp" not in sym:   # (SPEC.md 142.60: with a LOAD PART bz_cexp
+        if "bz_cxnib" not in sym and "bz_lfp" not in sym:   # (SPEC.md 148.60: with a LOAD PART bz_cexp
             res.append((False, "the package assembled with BZ_FORMS bit 9 has no bz_cxnib"))    # is ITS, not in
                                                 # the package's map - item 1's form-9 expand is the proof there)
         res.append(expand_check(binp, sym, c))
