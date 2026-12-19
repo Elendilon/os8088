@@ -400,7 +400,7 @@ class UI:
                           "seconds - nothing stored it, so nothing read it"
                           % (name, cap))
         if done:
-            os88marty.ui_done(self.m, "the UI to finish with %s" % name,
+            self._ui_done("the UI to finish with %s" % name,
                               limit=limit)
         return self
 
@@ -417,7 +417,7 @@ class UI:
         os88marty.text_taken(self.m, text,
                              what="the guest to take %r" % text[:20])
         if done:
-            os88marty.ui_done(self.m, "the UI to finish with %r" % text[:20],
+            self._ui_done("the UI to finish with %r" % text[:20],
                               limit=limit)
         return self
 

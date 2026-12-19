@@ -644,6 +644,13 @@ ne_init:
 
     mov si, ne_t_setup                  ; ne_probe's six: stopped, monitoring
     call ne_outs                        ; and in loopback while the ring is set
+    cmp byte [eth_wide], 0              ; ...and a 16-bit card on a 16-bit
+    je  .byte                           ; bus moves WORDS (WTS): byte-wide
+    push ax                             ; through a real NE2000's data port
+    mov ax, (NE_DCRW << 8) | NE_DCR     ; is not a mode the clones honour
+    call ne_out                         ; (SPEC.md 72.2.3)
+    pop ax
+.byte:
     mov bx, ax                          ; (ne_outs and ne_out keep AX, BX and
     mov ah, bl                          ; CX: BL = the transmit page, BH =
     mov al, NE_TPSR                     ; PSTART and CH = PSTOP from here on,

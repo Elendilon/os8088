@@ -118,8 +118,13 @@ WIRE_SCMAX = 32
 # 0x04E3 (OSAPI_SEG) too, 7 = one at or past 0x04E9 (OSAPI_MEM_P, SPEC.md
 # 50.3.7) or 0x04EF (OSAPI_FS_OP, SPEC.md 12.8.10) too, 8 = one at or past
 # 0x023C (OSAPI_KEYBOARD, SPEC.md 9.16) too - the first PKG_FMT 13 row, 9 =
-# one at or past 0x0244 (OSAPI_WM_DORIGIN, SPEC.md 39.16.4.3) too.
-WIRE_LEVEL = 9
+# one at or past 0x0244 (OSAPI_WM_DORIGIN, SPEC.md 39.16.4.3) too, 10 = the
+# index and its extra catalogs, and an archive up to WIRE_BIGMAX in a catalog
+# whose entry allows it (SPEC.md 92.16) - a CAPABILITY level, as 2 was, so it
+# cuts no WIRE_CELL_LEVELS row - 11 = an archive up to WIRE_HUGEMAX in a
+# catalog whose entry carries WXC_HUGE (92.16.9), a capability level too: the
+# next row the fence needs is level 12.
+WIRE_LEVEL = 11
 # THE CELL FENCE (SPEC.md 92.2): (first cell, level) rows. A record whose
 # package far-calls a cell at or past a row's cell needs that row's level.
 # Each row's cell is the table end of the OLDEST RELEASED kernel the level
@@ -151,6 +156,16 @@ WIRE_CELL_LEVELS = ((0x023C, 8), (0x0244, 9))
 # OSAPI_WM_DORIGIN (SPEC.md 39.16.4.3) was appended at 0x0244, past the end
 # v1.0.20261120 released: the level-9 row, the same way.
 WIRE_TABLE_END = 0x0247
+# How far past WIRE_TABLE_END a scanned far call may land and still be read as
+# a CELL. The scan reads every byte, so code whose bytes merely spell `9A lo hi
+# 60 00` counts too: v1.0.20261208's Browser has `mov di, br_lattr` then
+# `mov cx, 60h` (BF 9A FC B9 60 00), a "call" to 0xB9FC, and --verify refused
+# it as newer than any level. No kernel has a cell anywhere near there: the
+# table grows a cell or two a release (3 bytes each since 0x0233), so a package
+# built for a newer kernel calls just past the end, and that is still refused.
+# A target this far past the end is data, and fences nothing. Move the end, not
+# this, when the table grows.
+WIRE_CELL_SPAN = 0x0100
 # ...and the DOOR's (SPEC.md 20.3.4): a rare cell is `int 81h` and an index
 # byte, and a kernel that has no word for an index REFUSES it - CF = 1, AX =
 # 1, the caller's registers kept - rather than jumping anywhere. So a package

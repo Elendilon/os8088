@@ -1466,6 +1466,7 @@ tcp_out:
     mov [di+2], ax
 .noopt:
     call sk_rxfree                      ; the window IS the free ring space,
+    mov [bx+SKO_AWND], ax               ; (and what the peer was last told)
     xchg ah, al                         ; computed here and nowhere else, so it
     mov [eth_txb+IP_PAY+TCO_WIN], ax    ; cannot drift from the buffer
     xor ax, ax
