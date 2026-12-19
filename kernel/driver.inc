@@ -55,18 +55,13 @@ DRV_VX      equ 0               ; the absolute mouse's, with a SYSTEM.CFG bit
                                 ; An `equ` and not a %define, so that
                                 ; tests/unit/t_drvmem.py's expression reader
                                 ; can evaluate DRV_MAX
-%ifdef DRV_PCIETH
-DRV_PX      equ 1               ; ...plus PCIETHER.DRV's row (SPEC.md 125.5),
-%else                           ; next-to-last on every big build (kern_mega's alone
-DRV_PX      equ 0               ; until 125.1 widened it); kern_small
-%endif                          ; assembles without it
 %ifdef DRV_PEN
 DRV_LP      equ 1               ; ...plus LIGHTPEN.DRV's row (SPEC.md 9.17),
 %else                           ; after PC1MOUSE.DRV's, on kern_big and
 DRV_LP      equ 0               ; kern_emu: not kern_mega's (kernel.asm)
 %endif
 %ifdef KERN_EMU
-DRV_MAX     equ 11 + DRV_VX + DRV_PX + DRV_LP ; rows in drv_tab. The FIFTH is SPEC.md 72's
+DRV_MAX     equ 11 + DRV_VX + DRV_LP ; rows in drv_tab. The FIFTH is SPEC.md 72's
                                 ; Ethernet card and the SIXTH is SPEC.md
                                 ; 9.11's absolute mouse - the one DRVC_OVL row
                                 ; in the table, which takes no publication
@@ -85,7 +80,7 @@ DRV_MAX     equ 11 + DRV_VX + DRV_PX + DRV_LP ; rows in drv_tab. The FIFTH is SP
                                 ; after the optional VESA/PCI rows. NO
                                 ; JOYSTICK.DRV here (SPEC.md 137.1, DRV_JOY)
 %elifdef KERN_BIG
-DRV_MAX     equ 12 + DRV_VX + DRV_PX + DRV_LP ; ...and kern_big stops at ZIP.DRV (SPEC.md
+DRV_MAX     equ 12 + DRV_VX + DRV_LP ; ...and kern_big stops at ZIP.DRV (SPEC.md
                                 ; 138.1; kern_emu has none), after
                                 ; JOYSTICK.DRV (SPEC.md 137.1; nor has
                                 ; kern_emu), after PC1MOUSE.DRV
@@ -970,10 +965,24 @@ CFG_WP      equ CFG_PC1 + 1     ; db: the wallpaper, 0 none / 1 shown (SPEC.md
                                 ; (main's keys keep their place, the
                                 ; wallpaper's follows them)
 CFG_CGAINK  equ CFG_WP + 1      ; saved mode-6 RGBI, independent of the adapter
-CFG_NB      equ CFG_CGAINK + 1      ; (SPEC.md 31.16, 9.16.4, 137.5, 138.1, 31.10.5,
-                                ; 136.4)
-%if DRV_PBLOB_SZ != 1
-  %error "driver: ctrl.inc's cp_ppin finds the sound row's pin ONE byte under the Ethernet row's"
+CFG_EPIN    equ CFG_CGAINK + 1  ; DRV_PBLOB_SZ: the Ethernet row's blob -
+                                ; where its card is (SPEC.md 51.9.2)
+CFG_SPIN    equ CFG_EPIN + DRV_PBLOB_SZ     ; ...and the sound row's - where
+                                ; its MPU-401 is. Both edited by the Drivers
+                                ; page's Ports view, read by the drivers AT
+                                ; ATTACH, before they probe
+CFG_SLVL    equ CFG_SPIN + DRV_PBLOB_SZ     ; DRV_SLVL_SZ: the mixer's levels
+                                ; (SPEC.md 34.15.2), key 'SL'. The sound
+                                ; row's blob is its pin AND these, so a driver
+                                ; reads its pin with CX = 1 as before and its
+                                ; levels at blob offset 1. LAST in the struct:
+                                ; a key's OFFSET must sit under 128 (the cbw
+                                ; in %1_deser), and only this one's bytes run
+                                ; past it, which no table ever names
+CFG_NB      equ CFG_SLVL + DRV_SLVL_SZ  ; (SPEC.md 31.16, 9.16.4, 137.5,
+                                ; 138.1, 31.10.5, 136.4, 34.15.2)
+%if DRV_PBLOB_SZ != 1 || CFG_SPIN != CFG_EPIN + 1
+  %error "driver: ctrl.inc's cp_ppin finds the sound row's pin ONE byte above the Ethernet row's"
 %endif
 %define CFG_LASTKEY CFG_SLVL
 %else
@@ -1151,16 +1160,24 @@ DRV_CFG_MAPN equ ($ - %1 %+ _map) / 3
     db 1, 1, CFG_WP             ; 'TP''s and 'DK''s reason - no record grows
     dw 'CI'                     ; mode-6 desktop ink (39.6)
     db 1, 1, CFG_CGAINK
+    dw 'SL'                     ; Sound Levels - the mixer's (34.15.2), the
+    db 1, DRV_SLVL_SZ, CFG_SLVL ; tail of the sound row's blob. Its own key,
+                                ; so an older file keeps its 'SP' pin. LAST,
+                                ; as every new key is: _ser writes in this
+                                ; order, and a kernel from before it reads
+                                ; its own CFG_FBUF (208) - a record put above
+                                ; 'JS' pushed JS..CI past that and an older
+                                ; boot lost all five
 %ifdef OS88_ZIP
  %ifdef DRV_JOY
-CFG_NKEY    equ 21              ; Neither 'JS' nor 'ZP' is kern_emu's, which
+CFG_NKEY    equ 22              ; Neither 'JS' nor 'ZP' is kern_emu's, which
  %else                          ; DROPS an unknown key (51.5 rule 1): a big
-CFG_NKEY    equ 20              ; disk's stick settings and Zip pin do not
+CFG_NKEY    equ 21              ; disk's stick settings and Zip pin do not
  %endif                         ; survive a save there
 %elifdef DRV_JOY
-CFG_NKEY    equ 20
+CFG_NKEY    equ 21
 %else
-CFG_NKEY    equ 19              ; ...and 'DK' (DOCK_OPT is kern_big's); 'VC'
+CFG_NKEY    equ 20              ; ...and 'DK' (DOCK_OPT is kern_big's); 'VC'
                                 ; went into 'VM' (CFG_VGCB)
 %endif
 %else
@@ -1183,7 +1200,11 @@ CFG_KESZ    equ 5               ; bytes per table entry
 ; expression anyone can evaluate is just .bss nothing can use - which, with
 ; KERN_CODE_MAX as tight as it now is, is memory somebody else needs.
 CFG_FBUF    equ CFG_REC0 + CFG_NKEY * CFR_HDR + CFG_NB + 2
+%ifdef KERN_BIG
+CFG_SC_MIN  equ CFG_FBUF - (CFR_HDR + 1) - (CFR_HDR + DRV_SLVL_SZ) ; the smallest old trailer cleared the pre-CI head
+%else                           ; (...and the pre-'SL' one, SPEC.md 34.15.2)
 CFG_SC_MIN  equ CFG_FBUF - (CFR_HDR + 1) ; the smallest old trailer cleared the pre-CI head
+%endif
 ; BOOT2_RES WAS HERE: the heap's floor while stage 2 lives, the blob's sectors
 ; plus, past them, SYSTEM.CFG's file buffer ovc_buf rounded up to a sector
 ; (kernel size pass 14). BOOT3-PLAN wave 2 took the buffer's readers into
@@ -1233,9 +1254,10 @@ CFG_SC_MIN  equ CFG_FBUF - (CFR_HDR + 1) ; the smallest old trailer cleared the 
 %endif
                                 ; being taken on every build (5 is the absolute
                                 ; mouse's even where this build has no such row)
-    db 12                       ; PC1MOUSE.DRV (SPEC.md 9.15), after the fixed
-                                 ; PCIETHER setting; bit 12 stays stable when
-                                 ; optional VESA/PCI rows are absent
+    db 12                       ; PC1MOUSE.DRV (SPEC.md 9.15): bit 12 stays
+                                 ; stable when the optional VESA row is absent.
+                                 ; Bit 11 was the PCI Ethernet row's and is
+                                 ; read as the Ethernet row's (CFG_BOOT)
 %ifdef DRV_PEN
     db 15                       ; LIGHTPEN.DRV, independent of optional rows
 %endif                          ; (SPEC.md 9.17; reserved on kern_mega)
@@ -1424,9 +1446,6 @@ drv_f_eth:   db 'ETHER.DRV', 0   ; ...and the card's, on BOTH builds: the store
 %ifdef OS88_ZIP
 %1_zip:     db 'Zip Drive', 0
 %endif
-%ifdef DRV_PCIETH
-%1_pcieth:  db 'PCI '           ; 'PCI Ethernet': its tail IS the next title,
-%endif                          ; nine bytes of both copies (SPEC.md 125.5)
 %1_eth:     db 'Ethernet', 0
 %endmacro
 DRVT_SOUND  equ drvt_sound - drvt_base  ; (CTRL.DRV's copy names them)
@@ -1885,7 +1904,7 @@ DRVM_IMG_SND equ 22             ; ceil(build/sound.drv / 512) - t_drvmem
                                 ; the tail back, with a mixer or without -
                                 ; SPEC.md 34.15.1)
 DRVM_IMG_HDD equ 9              ; ceil(build/hdd.drv / 512)   checks
-DRVM_IMG_ETH equ 35             ; ceil(build/ether.drv / 512)   every one
+DRVM_IMG_ETH equ 37             ; ceil(build/ether.drv / 512)   every one
 DRVM_IMG_RAM equ 11              ; ceil(build/ramdisk.drv / 512)   of these
 DRVM_IMG_NET equ 9              ; ceil(build/net.drv / 512) - 4.5K
                                 ; since SPEC.md 62.11.3's size pass, the
@@ -1902,13 +1921,7 @@ DRVM_IMG_ZIP equ 10             ; ceil(build/zip.drv / 512), bss included:
 DRVM_IMG_EMS equ 2              ; ceil(build/ems.drv / 512)
 DRVM_IMG_CD  equ 17              ; ceil(build/cdrom.drv / 512)
 DRVM_IMG_HTTP equ 11             ; ceil(build/httpfs.drv / 512)
-DRVM_IMG_VESA equ 15             ; ceil(build/vesa.drv / 512)
-DRVM_IMG_PCIETH equ 34           ; ceil(build/pciether.drv / 512): 17,233 (driver size pass 2; 17,432 with SPEC.md 72.24's UDP unsized)
-                                ; (ETHER.DRV's SLEEP/WAKE crossed ITS rung,
-                                ; 17,345 -> 17,510, and the size pass that
-                                ; paid it back took both to 17,389 / 17,058;
-                                ; the ring kept across a SLEEP is +16 here:
-                                ; SPEC.md 51.2.5)
+DRVM_IMG_VESA equ 24             ; ceil(build/vesa.drv / 512)
 
 DRVM_SND     equ DRVM_IMG_SND + 16*2      ; SBL_PLAYKB: what it holds PLAYING -
                                 ; a 16KB ring the card reads in place, and no
@@ -2009,9 +2022,6 @@ drv_memk:                       ; one word per drv_tab row, in the same order
     dw DRVM_HTTP                ; HTTPFS.DRV, last on both big builds...
 %ifdef VID_EXT
     dw DRVM_VESA                ; ...until VESA.DRV (SPEC.md 120)
-%endif
-%ifdef DRV_PCIETH
-    dw DRVM_PCIETH              ; ...and PCIETHER.DRV (SPEC.md 125)
 %endif
     dw DRVM_PC1
 %ifdef DRV_PEN
@@ -6079,15 +6089,18 @@ drv_boot_x:
                                 ; whole (SPEC.md 2.9.5.4)
 %ifdef KERN_BIG
     mov al, [vid_cgaink]        ; an invisible ink must never blank the desktop
-    dec al
-    cmp al, 15
-    jb .inkvalid
-    mov byte [vid_cgaink], 15
+    dec al                      ; 1..14 is an ink to apply; 0 and 16 up are
+    cmp al, 14                  ; made 15, and 15 is the mode-set default
+    jb .inkvalid                ; already - so all three skip the apply here
+    mov byte [vid_cgaink], 15   ; (one compare where a range check and a
+    jmp short .inkdone          ; `cmp [vid_cgaink], 15` were two, vsp1, -5)
 .inkvalid:
-    cmp byte [vid_kind], VID_CGA
+    mov al, [vid_kind]
+    cmp al, VID_CGA
+    je .inkchk
+    cmp al, VID_MCGA            ; an MCGA's mode 11h has the ink too (39.35.2)
     jne .inkdone
-    cmp byte [vid_cgaink], 15   ; already the mode-set default
-    je .inkdone
+.inkchk:
     call b3_kgo                 ; vid_switch won't reset an already-running CGA
     dw vid_ink_apply
 .inkdone:
@@ -6165,6 +6178,30 @@ drv_boot_x:
     call bvs_disp_init          ; (the boot's own, KSW_SECT, kernel.asm:
 %endif                          ; `.boot3` with this since wave 4, so NEAR)
 .load:
+%ifdef DOCK_OPT
+    mov al, [dock_cfg]
+    cmp al, 0FFh
+    jne .dock_set
+    mov al, DOCK_P_BOTTOM
+    cmp byte [vid_kind], VID_CGA
+    jne .dock_set
+    mov al, DOCK_F_AUTO | DOCK_P_BOTTOM
+.dock_set:
+    mov [dock_cfg], al
+    test al, DOCK_P_MASK | DOCK_F_AUTO
+    jz .dock_done               ; vid_init already installed the basic strip
+    mov al, MOD_DOCK
+    call b3_cgo
+    dw mod_need
+    jnc .dock_hook
+    mov byte [dock_cfg], DOCK_P_BOTTOM
+    jmp short .dock_done
+.dock_hook:
+    call far [DKFP]             ; dkx_hook installs DOCK.DRV's entry points
+    call b3_kgo
+    dw dock_geom                ; kmain_o recalculates the desktop grid after drivers
+.dock_done:
+%endif
 %ifdef KERN_BIG
     call bpc1_probe
     jc .nopc1

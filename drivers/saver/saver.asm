@@ -224,7 +224,8 @@ sv_do_frame:
     jb .draw
     mov bx, [sv_pub]            ; ONE mode ticked: leave it alone (79.5.3).
     mov al, [es:bx + SS_P_MODES]    ; `Change every` is how often to change to
-    mov ah, al                  ; a DIFFERENT mode, and with one ticked there
+    and al, SS_M_ALL            ; a DIFFERENT mode, and with one ticked there
+    mov ah, al                  ; is none: the pick would land on the same
     dec ah                      ; is none: the pick would land on the same
     test al, ah                 ; mode and re-init it, which clears the screen
     jz .draw                    ; and starts the picture again - a visible
@@ -317,8 +318,6 @@ sv_do_busy:
 ; -----------------------------------------------------------------------------
 sv_do_start:
     mov [sv_pub], si
-    call OSAPI_GFX_UNLOCK       ; the READ's hold ends HERE, over a desktop
-    call OSAPI_GFX_LOCK         ; that is still on the glass - see the header
     call OSAPI_VIDEO            ; AX = w, BX = h, DH = bits per pixel
     mov [sv_w], ax
     mov [sv_h], bx
@@ -328,12 +327,37 @@ sv_do_start:
     mov cl, 4
 .col:
     mov [sv_monoff], cl
+    xor di, di                  ; SPEC.md 79.5.10: Hercules right-edge strip
+%ifndef NOHEDGE
+    or cl, cl                   ; 1bpp AND 720 across (no other adapter in §39)
+    jz .nohedge
+    cmp ax, 720
+    jne .nohedge
+    mov di, 720 - SV_HEDGE
+.nohedge:
+%endif
+    mov [sv_hlim], di
     cmp ax, SV_MINW             ; a screen nothing can be drawn on. No adapter
     jb .no                      ; SPEC.md 39 knows is anywhere near it - the
     cmp bx, SV_MINH             ; smallest is CGA's 640x200 - and it is two
     jb .no                      ; compares that stop every `sub cx, margin`
                                 ; below from going NEGATIVE and arriving at
                                 ; sv_rndn as a bound of 65,000
+    or cl, cl                   ; SPEC.md 79.5.12: optional 16-colour VGA art
+    jnz .novga                  ; read under the kernel's hold before unlock
+    test byte [es:si + SS_P_MODES], SS_M_COFFEE
+    jz .novga
+    xor ax, ax                  ; probe 4-plane OSAPI_GFX_BLITP (VGA/EGA only)
+    xor bx, bx
+    mov cx, 8
+    mov dx, 1
+    mov di, 8000h
+    call OSAPI_GFX_BLITP
+    jc .novga
+    call sv_cf_vload
+.novga:
+    call OSAPI_GFX_UNLOCK       ; the READ's hold ends HERE, over a desktop
+    call OSAPI_GFX_LOCK         ; that is still on the glass - see the header
 
     mov si, sv_sintab + 129     ; THE SINE TABLE'S OTHER THREE QUARTERS, out of
     mov di, sv_sintab + 255     ; the first (see sv_sintab): t[128-i] = t[i]
@@ -369,6 +393,7 @@ sv_do_start:
 ; -----------------------------------------------------------------------------
 sv_do_stop:
     mov byte [sv_mode], SV_NONE
+    call sv_cf_vfree
     mov al, 0                   ; A TEST ENDED, so the kernel is owed the post
     xchg al, [sc_testing]       ; the Test button deliberately did not raise
     or al, al                   ; (SPEC.md 79.7): it re-derives [ss_idle] from
@@ -409,52 +434,49 @@ sv_do_stop:
 ; has just been seeded with the same tick twice.
 ; -----------------------------------------------------------------------------
 sv_pick:
-    call OSAPI_RAND
-    and ah, 3                   ; AH and NOT AL: the low bits of the kernel's
-    inc ah                      ; LCG are a counter (sv_rndn's header), and a
-                                ; walk distance that cycles 4-long is a mode
-                                ; ORDER that repeats every four changes.
-                                ; AH = how far to walk past the current mode,
-                                ; and at least one, so it moves
-    mov al, [sv_mode]
-    cmp al, SV_NONE
-    jne .have
-    xor al, al                  ; a fresh session starts the walk at mode 0
-.have:
-    mov bx, [sv_pub]            ; DL = the ticked modes, read once for the walk
+    mov bx, [sv_pub]            ; DL = ticked modes, masked to known bits
     mov dl, [es:bx + SS_P_MODES]
-    mov ch, SS_NMODE * 4        ; THE BOUND IS ah TURNS OF THE WHEEL AND NOT
-                                ; TWO, which is the difference between working
-                                ; and mostly working: with ONE mode ticked the
-                                ; walk passes it once per turn, so a count of 3
-                                ; or 4 ran out of tries and fell through to the
-                                ; `xor al, al` below - mode 0, the cube. Every
-                                ; picture in a starfield-only session was a
-                                ; cube, half the time, and with all four
-                                ; ticked (the default) nothing was wrong at
-                                ; all. The count is at most SS_NMODE, so
-                                ; SS_NMODE turns is the exact bound
-.walk:
-    inc ax                      ; AL is 0..3 here, so AH sees no carry, and
-    and al, SS_NMODE - 1        ; SS_NMODE is a power of two: the AND is the wrap
-    mov cl, al
-    mov bl, dl
-    shr bl, cl                  ; the mode INDEX is the bit position, which is
-    shr bl, 1                   ; what SS_M_CUBE..SS_M_FISH being 1,2,4,8 in
-    jnc .next                   ; SV_CUBE..SV_FISH order buys
+    and dl, SS_M_ALL
+    jz .fb
+    mov al, [sv_mode]           ; never repeat the running mode when another
+    cmp al, SV_NONE             ; is ticked (SPEC.md 79.5)
+    je .cnt0
+    mov ah, dl
     dec ah
-    jz .got
-.next:
-    dec ch
-    jnz .walk
-    xor al, al                  ; NOTHING TICKED AT ALL, which the kernel
-                                ; refuses to start a session for (ss_start_x)
-                                ; - so with the bound above this is genuinely
-                                ; unreachable, and it answers mode 0 rather
-                                ; than running off the end of the table
+    test dl, ah
+    jz .cnt0
+    mov cl, al
+    mov bl, 1
+    shl bl, cl
+    xor dl, bl
+.cnt0:
+    xor cx, cx                  ; CX = popcount(DL)
+    mov bl, dl
+.cnt:
+    shr bl, 1
+    adc cl, ch                  ; CH is 0: adds CF
+    or bl, bl
+    jnz .cnt
+    push dx                     ; sv_rndn's `mul cx` clobbers DX!
+    call sv_rndn                ; AX = 0..CX-1 -> pick (AX+1)-th set bit
+    pop dx
+    xchg ax, cx
+    inc cx
+    xor al, al
+.walk:
+    shr dl, 1
+    jnc .nx
+    loop .nx
+    jmp short .got
+.nx:
+    inc al
+    cmp al, SS_NMODE
+    jb .walk
+.fb:
+    xor al, al
 .got:
     mov [sv_mode], al
-    cbw                         ; AL is 0..3: AX = the mode, BX its table index
+    cbw                         ; AL is 0..7: AX = the mode, BX its table index
     add ax, ax
     push ax
     mov byte [sv_ival], SV_FTICK
@@ -515,7 +537,7 @@ sv_pick:
 ; read and the SET_COLOR are separable, and a second copy of the table read is
 ; exactly the thing this file must not grow.
 ;
-; The index is mode * 8 + column + ink, at most 3 * 8 + 4 + 3 = 31, so it is
+; The index is mode * 8 + column + ink, at most 7 * 8 + 4 + 3 = 63, so it is
 ; summed in a BYTE and looked up with `xlat`; AH is left as it was.
 ; -----------------------------------------------------------------------------
 sv_ink:
@@ -802,11 +824,6 @@ sv_ry:      db 0
 %define OS88UI_NOBHIT           ; hit-tests its own rects: no os88ui_bhit
 %define OS88UI_NOGRADIO       ; check boxes only: no radio ring/dot (SPEC.md 13.15.3)
 %include "os88ui.inc"           ; the standard button, glyph and press latch
-%define OS88LINE_NOEDIT         ; nothing here calls os88line_edit (SPEC.md 83.1.2)
-%define OS88LINE_NORESYNC       ; ...nor os88line_resync: every field is filled
-                                ; through os88line_set (sc_seed), so none is
-                                ; ever written behind its back (os88line.inc)
-%include "os88line.inc"         ; ...and the one-line field the two numbers use
 
 %include "svcfg.inc"            ; ...and the settings window (SPEC.md 79.7)
 

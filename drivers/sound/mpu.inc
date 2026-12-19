@@ -166,16 +166,14 @@ mpu_ack:
 .w:
     in al, dx
     test al, MPU_DSR
-    jz .rd
-    loop .w
-    jmp short .no
-.rd:
+    jnz .nx
     dec dx
     in al, dx
     inc dx
     cmp al, MPU_ACK
     je .ok                          ; (CF = 0: an EQUAL compare)
-.no:
+.nx:
+    loop .w
     stc
 .ok:
     pop cx
@@ -348,8 +346,8 @@ mpu_v_close:                        ; SNDV_MIDCLOSE: silenced and given back
     mov ax, es                      ; (AX is the answer either way)
     cmp ax, [mpu_own]
     jne .not
-    call mpu_detach                 ; silenced and given back: [mpu_own] is
-.not:                               ; ES, so not 0, and that is detach's body
+    call mpu_release                ; silenced and given back, still in UART
+.not:                               ; mode for the next open
     xor ax, ax                  ; (CF = 0)
     ret
 

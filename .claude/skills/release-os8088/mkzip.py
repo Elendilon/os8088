@@ -378,11 +378,12 @@ ITEMS = [
      "PIXELSTEIN 3D, DrMarco and the rest. Wire Arena is on the second games "
      "disk.",
      [("games360.img", "360KB", "")]),
-    ("xt", "Games disk 2: Wire Arena", True,
+    ("xt", "Games 2: Wire Arena, RobotChess", True,
      "Wire Arena, a first-person arena shooter drawn in text: up to three "
      "bots, or two to four players over a serial cable, a local network or "
      "the internet. It needs the standard system disk; the 128KB machine's "
-     "small system disk refuses it.",
+     "small system disk refuses it. RobotChess is here too, because its "
+     "sound effects made it too big for the first games disk.",
      [("games2-360.img", "360KB", "")]),
     ("xt", "Emulators disk", True,
      "RealDMG, the Game Boy emulator, with the project's own demo cartridge "

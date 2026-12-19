@@ -104,16 +104,13 @@ sv_do_cfg:
     mov [sc_modes], al
     mov ax, [es:si + SS_P_SECS] ; AL = the seconds, AH = the minutes - the two
     push ax                     ; fields, adjacent in the block
-    mov si, sc_f0               ; the two line blocks: buffer, capacity, and
-    mov di, sc_t0               ; the caret at the end of what is in them
+    mov di, sc_t0               ; the two 3-digit numeric buffers
     call sc_fld
     pop ax
     mov al, ah
-    mov si, sc_f1
     mov di, sc_t1
     call sc_fld
-    mov byte [sc_f0 + LN_FOCUS], 1  ; the first field has it, so a user who
-                                    ; opens this and types is typing seconds
+    mov byte [sc_foc], 0        ; the first field has focus on open
 
     mov bx, [sv_win]
     or bx, bx
@@ -161,12 +158,7 @@ sc_fld:
     loop .pop
     mov byte [di], 0
     pop di
-
-    mov [si + LN_BUF], di
-    mov word [si + LN_MAX], SC_TLEN
-    mov word [si + LN_VIEW], 0
-    mov byte [si + LN_FOCUS], 0
-    jmp os88line_set            ; DI = the string; the caret lands at the end
+    ret
 
 ; -----------------------------------------------------------------------------
 ; sc_layout - content origin in SCREEN coordinates
@@ -180,27 +172,8 @@ sc_layout:
     call OSAPI_WM_CONTENT       ; AX = content left, DX = content top
     mov di, ax
     mov bp, dx
-    mov si, sc_f0
-    add dx, SC_N0Y
-    call sc_frect
-    mov si, sc_f1
-    add dx, SC_NPIT             ; sc_frect keeps DX
-    call sc_frect
-    jmp os88_r_si
-
-; sc_frect - one field's rect: SI = the block, DI = content left, DX = its top
-sc_frect:
-    push ax
-    mov ax, di
-    add ax, SC_FX1
-    mov [si + LN_X1], ax
-    mov ax, di
-    add ax, SC_FX2
-    mov [si + LN_X2], ax
-    mov [si + LN_Y1], dx
-    mov ax, dx
-    add ax, SC_NHT - 1
-    mov [si + LN_Y2], ax
+    pop dx
+    pop bx
     pop ax
     ret
 
@@ -294,28 +267,30 @@ sc_paint:
     add dx, SC_N0Y + 3          ; field on one row
     mov si, sc_s_every
     mov bx, sc_s_secs
-    mov ax, sc_f0
+    xor ax, ax
     call .num
     add dx, SC_NPIT
     mov si, sc_s_after
     mov bx, sc_s_mins
-    mov ax, sc_f1
+    mov ax, 1
     call .num
 
     call sc_btns                ; --- and the three buttons
 
     jmp os88_r_bp
 
-.num:                           ; SI = the label, BX = the unit, AX = the field,
-    mov cx, di                  ; DX = the row's text top
+.num:                           ; SI = the label, BX = the unit, AL = field idx,
+    push dx                     ; DX = the row's text top
+    mov cx, di
     add cx, SC_GX
     call sc_txt
     mov si, bx
     mov cx, di
     add cx, SC_UX
     call sc_txt
-    xchg ax, si
-    jmp os88line_draw
+    call sc_fdraw
+    pop dx
+    ret
 
 ; --- sc_txt - SI = the string at (CX, DX), black ----------------------------
 sc_txt:
@@ -345,6 +320,11 @@ sc_check:
     add ax, SC_R0Y
     mov dx, bp
     add dx, ax                  ; DX = the glyph's top
+    push di                     ; ...and the column: the second one is the
+    cmp cl, SC_NROW             ; first moved right, so DI carries it
+    jb .c0
+    add di, SC_COLX
+.c0:
 
     mov al, OS88UI_GCHECK
     mov bl, [sc_modes]
@@ -361,6 +341,7 @@ sc_check:
     add dx, SC_TXDY
     mov cx, di
     add cx, SC_LX
+    pop di
     jmp sc_txt
 
 ; -----------------------------------------------------------------------------
@@ -469,18 +450,30 @@ sc_click:
     call os88_ent               ; push ax, bx, cx, dx, si, di, bp (os88drv.inc)
     call sc_layout
 
-    mov si, sc_f0               ; --- a field?
-    call os88line_click
-    mov al, 0
-    jnc .focus
-    mov si, sc_f1
-    call os88line_click
+    ; --- a numeric field?
+    mov ax, cx
+    sub ax, di
+    cmp ax, SC_FX1
+    jl .chk
+    cmp ax, SC_FX2
+    jg .chk
+    mov ax, dx
+    sub ax, bp
+    sub ax, SC_N0Y
+    jl .chk
+    cmp ax, SC_NHT
+    jl .foc0
+    sub ax, SC_NPIT
+    jl .chk
+    cmp ax, SC_NHT
+    jge .chk
     mov al, 1
-    jc .chk
+    jmp short .focus
+.foc0:
+    xor al, al
 .focus:
-    mov cl, al
-    call sc_focus               ; ...which redraws the two fields, the whole
-    jmp short .out              ; of the change
+    call sc_focus               ; ...which redraws the two fields
+    jmp short .out
 
 .chk:                           ; --- a check box?
     mov ax, cx
@@ -542,13 +535,11 @@ sc_click:
 ; this routine's tail and had no other caller)
 ; -----------------------------------------------------------------------------
 sc_focus:
-    mov [sc_f1 + LN_FOCUS], cl
-    xor cl, 1
-    mov [sc_f0 + LN_FOCUS], cl
-    mov si, sc_f0
-    call os88line_draw
-    mov si, sc_f1
-    jmp os88line_draw
+    mov [sc_foc], al
+    xor ax, ax
+    call sc_fdraw
+    mov al, 1
+    jmp sc_fdraw
 
 ; -----------------------------------------------------------------------------
 ; sc_setdown - AL = the button drawn PRESSED (0 = neither)
@@ -633,18 +624,42 @@ sc_key:
     je .esc
     cmp al, 9
     je .tab
-    mov si, sc_f0               ; the field that has the focus
-    cmp byte [sc_f1 + LN_FOCUS], 0
-    je .key
-    mov si, sc_f1
-.key:
-    call os88line_key
-    jc .out                     ; not the field's: nothing here wants it
-    call os88line_draw          ; ...and only the field it changed is redrawn
+    mov si, sc_t0               ; the focused numeric buffer
+    mov dl, [sc_foc]
+    or dl, dl
+    jz .gotb
+    mov si, sc_t1
+.gotb:
+    xor bx, bx                  ; BX = current string length (0..3)
+.fln:
+    cmp byte [si + bx], 0
+    je .fedit
+    inc bx
+    jmp short .fln
+.fedit:
+    cmp al, 8                   ; Backspace
+    jne .fdig
+    or bx, bx
+    jz .out
+    dec bx
+    mov byte [si + bx], 0
+    jmp short .fredraw
+.fdig:
+    cmp al, '0'
+    jb .out
+    cmp al, '9'
+    ja .out
+    cmp bx, SC_TLEN - 1
+    jae .out
+    mov [si + bx], al
+    mov byte [si + bx + 1], 0
+.fredraw:
+    mov al, dl
+    call sc_fdraw
     jmp short .out
 .tab:
-    mov cl, [sc_f1 + LN_FOCUS]  ; ...to the other one
-    xor cl, 1
+    mov al, [sc_foc]            ; ...to the other one
+    xor al, 1
     call sc_focus
     jmp short .out
 .ret:

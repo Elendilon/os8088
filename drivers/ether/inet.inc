@@ -618,7 +618,7 @@ ip_finish:
     pop cx
     mov [eth_txb+IP_OFF+IPO_CK], ax
     add cx, EH_SIZE + IP_HLEN
-    call nic_tx                         ; (which keeps DI, as this does)
+    call eth_ctx                        ; nic_tx (which keeps DI, as this does)
     pop si
     pop cx
     pop ax
@@ -967,7 +967,7 @@ eth_pump_i:                     ; STKDEPTH-NOSAVE: ax bx dx si di
 ; that lands in that window gets NETE_BUSY; one frame is ten.
 ; -----------------------------------------------------------------------------
 eth_pump1:
-    call nic_rx
+    call eth_crx                ; nic_rx, through the profiler
     jc  .none                   ; (CF = 1 already: nic_rx's empty)
     inc word [eth_nrx]
     call eth_frame

@@ -5887,7 +5887,7 @@ deliberately not a plane-parallel fast path: going through `gfx_hline` means
 it works on all three adapters and inside a clip region without one line of
 adapter-specific code, because
 `gfx_fill` already does. Colour reduction on a 1bpp adapter happens per run
-in `gfx_fill` (§39.4), so a 16-colour picture reads as five tones
+in `gfx_fill` (§39.4), so a 16-colour picture reads as black/dither/white
 exactly as the rest of the UI does. `[gfx_color]` is UNSPECIFIED afterwards (a
 run path leaves the last run's colour, the §5.4.1.1 and §5.4.1.3 decoders the
 caller's); every register is preserved.
@@ -5997,7 +5997,7 @@ Measured, PERFORMANCE.md Set 43.
 §5.4.1 took the per-CALL floor off a run and left ~371 µs of per-RUN work. This
 takes the runs out: `sw_blit_row` walks the DESTINATION byte by byte, and a
 source byte — two pixels — maps through §39.4's reduction to a **two-bit**
-destination pattern that depends only on its value and the x and y parity. So a
+destination pattern that depends only on its value and one parity bit. So a
 256-byte table answers it outright and the loop is `lodsb`, `cs xlat`, two
 shifts and an `or` per two pixels. **It costs the same whatever is in the row.**
 
@@ -6015,11 +6015,10 @@ going 132 → 517 ms, and the property bought is that a blit has ONE cost.
 
 Five things are load-bearing:
 
-- **Two 256-byte tables, selected by y parity.** Each entry holds the two
-  bits for an even x origin in bits 1–0 and for an odd origin in bits 7–6.
-  The first three pairs of an aligned output byte shift their high bits out.
-  The fourth needs one mask. Odd-aligned loads shift the two high bits into
-  the carry accumulator. `sw_pairbuild` derives both from §39.4. The tables
+- **Two tables, picked by `(x + y) & 1`.** The two pixels of a pair are always
+  opposite parities, so one bit selects the table and the 50% dither then costs
+  the inner loop nothing at all. They are built at run time by `sw_pairbuild`
+  from `gfx_inktab`, so the reduction stays written down in one place. They
   live in **`.lowbss`** since §5.4.1.3 spent the segment, and are read
   `ss xlat` where they were read `cs xlat` — the same one prefix byte.
   **A table read through the wrong segment is 256 bytes of whatever else is
@@ -6031,10 +6030,10 @@ Five things are load-bearing:
   and not Hercules: MartyPC's MDA aperture is offset (−16, +2) from the guest
   origin, so a comparison in guest coordinates there is sampling the wrong
   pixels — 15,054 differ, and it looks exactly like a reduction bug.)
-- **The 50% dither lights pixels with even x + y.** Dark grey shares the
-  checkerboard’s even rows and clears the odd rows. Light grey lights the
-  odd rows. The left pixel is the high bit of each pair.
-
+- **The dither bit is `parity XOR 1`**, not `parity`: `sw_ink.dither`'s `0xAA` has
+  its bit SET at x = 0 of an even row and bit 7 is the leftmost pixel. Getting
+  it the other way round inverts every dithered pixel and nothing else, which
+  is 20,532 differing pixels and looks like a much deeper bug than it is.
 - **Three segments at once** — the source is the caller's (`ES` on entry), the
   framebuffer is `[vid_rseg]`, the table is the kernel's — so `DS` becomes the
   source for `lodsb`, `ES` the framebuffer, and the table is read `cs xlat`,
@@ -54087,6 +54086,13 @@ It costs the kernel nothing: the precondition's `or di, di` / `jnz` (4 bytes)
 went, and the frame's two zero words take a `xor bp, bp` (2), so `.cold` is 2
 bytes SMALLER on every kernel.
 
+**Under an operation opened with `OSAPI_FS_FEED`, the cell reports its
+source to the bar** (§12.8.12): every 4,096 stream bytes and at the end, so
+the operation steps by exactly `AH:CX`, into the caller's operation only and
+only on kern_big, kern_emu and kern_mega. The cell has its own far entry
+(`lzf_decompc`) for that, so the kernel's own decodes never report; the
+registers, the output and the refusals are as above, flag or no flag.
+
 **The cell is in BOTH kernels and is never `%ifdef`'d** (§20.8 rule 4): a slot
 present in one build and absent in another is an ABI that depends on a knob.
 `make COMPRESS=lz4|lzb|both` decides which **formats** answer, and one this
@@ -62262,6 +62268,42 @@ disks keep it, and the MartyPC joystick machines boot the 720KB disk (§137.7).
 |---|---|
 | `os8088-360.img`, joystick and Zip both on | 706 of 706, **0 free** |
 | `JOYSTICK.DRV` off | **689 of 706, 17 free** (measured) |
+
+**`VESA.DRV` (§120) is the eighth to come off**, by the owner's
+decision of 2026-12-05: *"The VESA driver can be left off 360k entirely; a
+machine booting off a 360k disk has no business with a VESA gfx card."* A VBE
+card sits in a 286/386/486, which boots a 720KB, 1.2MB or 1.44MB disk or a hard
+disk, never the XT's 360KB one. `$(BUILD)/vesa.drv` joins `SYS360OMITDRV`, so
+**both** 360KB system-class disks lose it - `os8088-360.img` and the graphical
+Setup's `setup-360.img` (§117.11), which the packed 4,065-byte driver had left
+at 706 of 706 clusters, one cluster-boundary (31 packed bytes) from a build
+failure for every byte the driver grew. `small360.img` never had it (§51.0).
+The 720KB, 1.2MB and 1.44MB system and Setup disks keep it, and so does every
+other disk that is built from `$(DRIVERS)` rather than `$(DRIVERS360)`.
+
+| 512-byte clusters | before | after |
+|---|---|---|
+| `os8088-360.img` | 696 of 706, 10 free | **688 of 706, 18 free** (measured) |
+| `setup-360.img` | 706 of 706, 0 free | **698 of 706, 8 free** (measured) |
+
+An install made from the 360KB disk does not carry the driver either (§117.6),
+and System Check does not call that install broken (§118.2.3, the Makefile
+passes `$(SYS360OMITDRV)`). The kernel's own absent-file path is the whole of
+the fallback: the Drivers page reports the missing file like any other driver's
+and a tick loads nothing, so §120.14's attach never runs.
+
+**One file comes off `setup-360.img` as a smaller build rather than off the
+disk**, by the owner's decision of 2026-12-19. Rain, Wind and Rain and Digital
+Rain (§79.5.13-14), the Backup page (§31.17) and The Wire's catalogs (§92.16)
+took that disk to 707 clusters of 706. It carries a `CTRL.DRV` without the
+Backup page (§31.17.6); every other disk, `os8088-360.img` included, carries the
+full one. The Makefile's `DRIVERS360SETUP` makes the swap, for that image
+alone. Both 360KB disks keep the full `SAVER.DRV`, rain savers included.
+
+| 512-byte clusters | before | after |
+|---|---|---|
+| `os8088-360.img` | 691 of 706, 15 free | 691 of 706, 15 free (unchanged) |
+| `setup-360.img` | 707 of 706 (no build) | **705 of 706, 1 free** (measured) |
 
 #### 24.3.1.7 System Check and the DOS tools move to the utilities disk
 
@@ -74079,7 +74121,8 @@ frontmost visible window (`wm_top` → `inst_win_owner`, resolved once per
 `dock_paint` into `[dock_act]`) — doubles the tile's border instead. They
 are mutually exclusive in practice, since a minimized window is not visible
 and so cannot be frontmost, but nothing depends on that; and a heavier
-border remains distinct on a one-bit display (§39.4).
+border survives the reduction to three inks (§39.4) where a second colour
+would not.
 
 **A desk instance has no tile** (§11.103, `IF_DESK`): `db_key` answers 0 for
 it - I_STATE and I_FLAGS read as one word, so "live and not a widget" is one
@@ -77424,8 +77467,8 @@ turn the run on.
 RAM has no latches and no Set/Reset, so these routines do the VGA ALU's work
 with plain CPU instructions, one plane at a time:
 
-  * `SWM_SOLID` — `sw_ink` stages the current row byte and the XOR between
-    even and odd rows for §39.4’s five tones; edges are one store, `dest ^= (pat ^ dest) & mask`
+  * `SWM_SOLID` — `sw_ink` reduces `[gfx_color]` through `gfx_inktab` to 00h,
+    FFh or the 50% dither; edges are one store, `dest ^= (pat ^ dest) & mask`
     (§39.25.1), interiors are `rep stosw` and an odd tail byte.
   * `SWM_GRAY` — one AA/55 pattern for all planes, toggled each row via
     `[sw_altm]`; same edge arithmetic.
@@ -81157,7 +81200,8 @@ timed replay, and three embedded public-domain songs. Prefix `pn_`,
 embedded piano-keys icon (flags bit 0). Directory order on the apps disks
 stays pinned: mines, hello, notepad — **piano is appended
 fifth** so the earlier indices hold. Drawing uses colors beyond 0/15 —
-on a 1bpp adapter the keyboard uses the tones in §39.4.
+supported and expected; on a 1bpp adapter they reduce to §39.4's three
+inks.
 
 - Window: "Piano", 224×177 at (250,100) → content 222×158 — the authored
   frame, which `wm_fit` clamps onto the live screen (§39.7), so at 640x200
@@ -83620,27 +83664,22 @@ macro's `call` is near (§2.6).
 
 ### 39.4 Colour reduction at 1bpp
 
-On CGA and Hercules, shapes reduce each 16-colour index to a repeating
-2×2 tile. The bytes below repeat horizontally, bit 7 at x = 0. The phase
-uses display-local pixel coordinates. Clipping, splitting a shape into
-spans and odd-aligned packed blits preserve the pattern.
+`gfx_ink` maps a 16-colour index to `00h` black, `FFh` white, or `01h` — the
+50% dither class, which costs nothing extra because `sw_rect` has already
+computed the row-parity AA/55 byte for `SWM_GRAY`; arming `[sw_altm]` is the
+whole implementation.
 
-| Colour indices | Tone | Even row | Odd row |
-|---|---|---|---|
-| 0–6 | Black | 00h | 00h |
-| 8 (dark grey) | 25% | AAh | 00h |
-| 9–11, 13 | 50% | AAh | 55h |
-| 7 (light grey) | 75% | AAh | FFh |
-| 12, 14, 15 | White | FFh | FFh |
+```
+0..6 -> black      7,8,9,10,11,13 -> dither      12,14,15 -> white
+```
 
-Minesweeper's covered tiles, bevel shadows and open cells therefore retain
-distinct grounds. An explicit `gfx_fill_gray` still requests the 50%
-checkerboard. Rectangles and spans select the starting row byte and the
-XOR between the two row bytes once per primitive. The packed blitter
-selects its pair table once per row.
-
-A one-bit bitmap can store a 50% checkerboard as alternating black and
-white pixels. Paint's palette and bitmap storage are specified in §42.23.1.
+Chosen so every distinction the shipped UI carries in colour survives:
+Minesweeper's covered `CLGRAY` against its open `CWHITE`, its exploded
+`CLRED` mine against the `CLGRAY` ones, Piano's pressed `CLBLUE` key against
+an idle `CWHITE` one.
+**Accepted losses:** light grey and dark grey are indistinguishable, and
+Piano's decorative sharp glyph (`CLRED` on white) disappears — no flat map
+can give it black while the black-key core needs white.
 
 Glyphs round to black rather than dithering — a dithered glyph costs half its
 strokes, and Piano's coloured letters want contrast, not texture — **with one
@@ -86053,6 +86092,143 @@ fence), so a package that calls it needs a kernel built from this table
 on. The release that first publishes such a package through The Wire cuts
 the next fence row.
 
+##### 39.16.4.4 `CF` = 1: a COLOUR display is spanned as well (2026-12-07)
+
+The restrictive display of §39.16.4.1 is a rule about **size**: it exists so
+that a straddler can be seen at all, and a frame sized for the CGA fits on
+the CGA. The owner's ruling: *"having paint display as 'color' on a crossing
+is fine, as long as that correctly displays - in black/white/single dither -
+on the mono screen"*, and Missile Command did exactly that before the
+extended-desktop audit (§48.27) took its depth from the restrictive display.
+The kernel already draws a colour picture correctly on a one-bit card: every
+drawing slot reduces a colour index to black, white or the 50% dither
+(§39.4), on a straddler's mono fragment as on a mono display.
+
+So `OSAPI_WM_DISPLAY` answers one more fact, in the **carry flag**:
+**CF = 1** when `DH` is 1 **and** the window's frame reaches both displays
+**and** one of them is colour (VGA, EGA or VESA). **CF = 0** otherwise - on
+every one-display machine, kern_small included, and whenever `DH` is not 1.
+`AX`, `BX`, `CX`, `SI`, `DL` and `DH` mean exactly what they meant: the
+size, band, kind and depth stay the restrictive display's.
+
+**Why the carry flag, and not another register or a new cell** (§20.2.0.1's
+written decision):
+
+- The owner refused a new cell: there are already two cells answering
+  "which display is mine" (§39.16.4.3 is the other), and a third would
+  be a third answer to the same question.
+- Every register is an output already, and DI is preserved, because the
+  C SDK's thunk holds its struct pointer there (§39.16.4.3).
+- A bit in `DH` or `DL` changes what they mean. Callers compare `DH`
+  with 1 and 4 and store it as a bit count; they compare `DL` with the
+  `VID_*` kinds. Any bit added to either reads wrong in all of them.
+- CF had no documented meaning, and the census (docs/reports/STRADDLE-COLOUR-STUDY.md)
+  found no caller testing it after this cell. An extension that no existing
+  caller can observe is a clarification: `PKG_FMT` stays 13, and
+  `tools/abi.lock.json` takes the new fingerprint with that reason.
+
+**It is OPT-IN, and that is the point.** About thirty packages read `DH` and
+some would break on a colour answer across the seam: a planar blit that
+ignores `OSAPI_GFX_BLITP`'s refusal there, or a palette that reads pixels
+back. A package asks for colour by testing CF; one that does not keeps the
+restrictive display's depth exactly as before. The study names every
+package, says which are safe, and gives the fix for each one that is not.
+
+**Live geometry, not the landing's latch.** The straddle test is
+`wm_strads` on the frame as it is now. §39.16.4.2's latch keeps the SIZE
+answer fixed across a landing, because the resize can end the straddle. The
+depth answer should follow the pixels: if the resize took the frame off the
+colour display, nothing of it is drawn in colour, and CF = 0 is the truth.
+The frame then stays still until the next drag, so the answer does not change
+under the handler.
+
+**When to ask again** is the §11.98 notification. Entering a straddle and
+leaving one are each a notification, even when the kind does not change
+(§39.16.3.3's straddle bit), so a handler that re-reads this cell sees every
+change of CF.
+
+**Its arm is `EXTD.DRV`'s: `EXT_DISPLAY`, which was already on this
+path.** The question needs the window, and only on the way in is `BX` still
+the window: the slot's own answer overwrites it with the height. So
+`ext_e_display` asks `ext_span` first, then loads the answer for
+**either** display. Before this it returned CF = 1 for display 0 and left
+the caller to load the primary. Now it loads that display itself, with
+`osapi_video`'s four loads, so CF is free to carry the span out. Resident,
+`wm_display` banks that CF across its depth arithmetic, and it clears CF on
+every colour exit and on the one-display arm. On kern_small the cell sets
+CF = 0 before it falls into `osapi_video`.
+
+**An adopter needs a kernel from this build on.** An older kernel leaves CF
+as a by-product of its own compares. On kern_big's Hercules and CGA path
+that by-product is 1, so such a package draws colour on a plain mono card
+through the kernel's reduction: legible, without the pattern tiles. That is
+benign, and it is the reason Paint and Missile Command, which ship with the
+kernel, are the first adopters.
+
+**Cost, as spans** (`tools/os88rdiff.py` against `0a0b2df97`):
+`wm_display` grows from 43 to 50 bytes on kern_big and on kern_mega (+7,
+resident `.text`). On kern_small it grows from 7 to 8 bytes (+1, the
+`clc`; section padding absorbs it in the file, which is not the point).
+`EXTD.DRV` grows by 59 bytes, none of them resident: `ext_e_display` from
+43 to 69, plus `ext_span` (23) and `ext_colour` (10). The adopters cost
+Paint +4 bytes of image (-113 against `pt_strad`) and Missile Command +9.
+
+###### 39.16.4.4.1 `OS88_WM_DISPLAY`, and who takes it (wave 2)
+
+The opt-in is written once, in the SDK: `OS88_WM_DISPLAY`
+(apps/os88api.inc) is `call OSAPI_WM_DISPLAY`, `jnc`, `mov dh, 4` - four
+bytes, and DL, the size and the band left as the cell gave them. A package
+that keys METRICS on the kind (Arkanoid's record, §39.16.4.2's mismatch)
+keeps them right because DL did not move; only Missile Command substitutes
+the kind as well (§48.27.1), because its kind IS a depth question.
+
+**Adopted** (each +4 bytes of image, a site; Tracker +8 and Pixelstein +8,
+being an os88ui includer and two sites): Arkanoid, Pac-Man, TameGram,
+Sticky Note, XTMP3, ModPlug Player, CDRack, WaveRack, Tracker, WireBall's
+front, Cyclone 88, Tank Attack, System Check, Input Check, Arcade's front,
+Gorillas, WireFleet's windowed board, Pixelstein 3D, DrMarco's,
+Excitebike's and 1942's fronts, WireChat, and os88ui's cut button pictures
+(`OS88UI_BIMG`), which gives the Video Player, Pixel and MIDIRack their
+buttons' +4 too. Each was dragged across a VGA | Hercules seam and wholly onto the
+Hercules on MartyPC, and `tests/dispcolseam.py` is the gate (three of them in
+the row, `--all` for the survey).
+
+**A planar blit is refused on the mono half too**, not only on the seam
+(§5.4.3: a 1bpp adapter), so an adopter must already handle BLITP's CF.
+Every adopter above does: Gorillas, WireFleet and DrMarco/1942/Excitebike
+probe or test the refusal and fall back to `OSAPI_GFX_BLIT4`, which the
+kernel cuts at the seam and reduces; WireChat's LEDs fall to their one-bit
+shape; Pixelstein's band to its BLIT4 rows.
+
+**Not adopted, and why** - each is a reason, not a backlog:
+
+- **A face whose captions sit on a grey ring** - MIDIRack's (§105.9.5):
+  reduced, each caption became a black bar.
+- **Colour TEXT on a colour ground** - Telnet, DOS, Frotz and 2BASIC
+  draw cell attributes and story colours. The reduction sends colours 1-6
+  to black, so red text on black would vanish on the mono half. Their
+  1bpp attribute mapping is what keeps them legible there.
+- **A colour face that IS a planar band** - Desk Clock and isoTron decide
+  four planes by a BLITP probe, which refuses on a straddle whatever DH
+  says. Taking CF would change nothing on the glass, and Desk Clock would
+  lose its one-plane wallpaper sample (`dk_dbpp` 4 against `[ck_np]` 1).
+- **The Browser** - and not for the reason first given here. Its image
+  cells went through BLITP with no packed fallback, so a refused cell drew
+  nothing; §71.34.18 gave it one, and its pictures are now colour on the
+  colour half and reduced on the mono half WITHOUT the CF, because the
+  image store follows the primary (`[br_bpp]`) rather than this cell. What
+  the CF would still change is the page's text colours, which are the class
+  above: adopted on 86Box, a lime-on-black page lost its text on the
+  Hercules half (§71.34.18).
+- **C packages** (BreadXT, Byteopoly, Xmastree): `os88_wm_display()` has
+  no field for CF, and no C package asked for colour on a straddle this
+  wave, so the second thunk the study proposes is not added.
+- **WIN16**: its flood fill reads the screen back by DH, and `w16b_pl`
+  sizes device-dependent bitmaps from it; a correct adoption is a
+  four-file GDI change, past the 80 bytes it was allowed.
+- Packages that read only the kind or the size (Solitaire, Task Manager,
+  Bounce, the chart and sticky libraries) have nothing to adopt.
+
 #### 39.16.3.3 The trigger is a change of ADAPTER KIND, and there is one of it
 
 Three separate mechanisms used to decide a dragged window's size and each
@@ -88126,6 +88302,7 @@ every register kept (§2.8.1) — and every call site is either behind a
 | 14 | `EXT_B1CUT` — `ext_b1cut`, §39.14.7.3's band row cut | `gfx_blit1_x`, GATED (`[vid_ndisp]` > 1, `vid_span_wh` refused) | never reached; CF = 1 (Right, or no crossing row) is §5.4.2 step 4's per-column path |
 | 15 | `EXT_SCUT` — `ext_scut`, §39.14.7.4's scroll cut | `gfx_scroll`, UNGATED (a refusal) | CF = 1, every register kept: the refusal stands and the caller repaints |
 | 16 | `EXT_FRAME`, bounds for a window frame or save-under on two displays | `wm_frame_left` (CF clear), `wm_su_vset` (CF set), both gated | the single-display painter and bounds check run locally |
+| 17 | `EXT_MENU` — `ext_e_menu`: CF = 1 in, a popup's rect shifted onto the display under its anchor; CF = 0 in, a menu item's XOR highlight through each display it touches (§12.4) | `menu_popup` (CF = 1), `menu_item_xor` (CF = 0), UNGATED (a press, an item crossed) | CF = 1, every register kept: the primary's clamp and the VRAM-direct XOR run as before |
 
 `mod_init_x` rests the slots on `mod_gone` before `wm_init`, which is before
 the first of these can run; the early `vid_disp_init` in `kmain_o`, before
@@ -106954,6 +107131,24 @@ Now each question asks the display it is about:
 says the window moved. It now compares both answers and re-runs
 `mc_adapter` when either changed.
 
+#### 48.27.1 …and colour again across a colour seam (2026-12-07)
+
+The audit fixed a real mismatch, but the fix also took away a capability the
+owner wants back: *"Missile Command used to work this way - color on the
+color screen, mono on the mono screen."* Before the audit, the depth came
+from `OSAPI_FSX_CAPS`, which answers the display holding the window's
+CENTRE. So a straddler mostly on the VGA played colour, and the kernel
+reduced its mono half to black, white and the dither.
+
+Now the depth comes from `OSAPI_WM_DISPLAY`'s carry flag (§39.16.4.4).
+`mc_wdisp` reads the answer as a VGA (`DL` = `VID_VGA`, `DH` = 4)
+whenever the frame also reaches a colour display, and `mc_dispck` compares that same answer every frame. The
+rule is the same one Paint follows (§42.23). Wholly on a mono card, the game
+is mono. Across a VGA seam, it is colour on both halves. The frame keeps the
+restrictive display's size, so the playfield fits on both cards. The CPU tier
+still chooses the coarse explosion ramp on an 8088 (§48.8), so the 1bpp half
+is drawn at the speed it was measured at.
+
 ## 49. TameGram — the thirteenth package (apps/tamegram/tamegram.asm)
 
 A four-direction, dual-faction containment matrix, contributed by **Jason
@@ -110124,6 +110319,126 @@ moved up, the image 5, and LOW's 12 are bss. `.cold` is 21,136 now, the last
 byte of its paragraph. Every other kernel: every routine the same.
 `tests/unit/t_hotpar.py`: the shift in front of `dsk_xfer` is even, and the
 parity pad 50.6.13.1 had taken out stays out.
+
+#### 50.6.14 kern_mega: ONE claim body, and a conventional door for what must be below 1MB
+
+**The goal** (the owner, 2026-12-05): *one memory claiming function on
+kern_mega, taking an "only give me conventional RAM" parameter as a fallback
+for the very few things that really do need conventional memory.* Until this
+section kern_mega had a pool claimer per caller - `mega_claimhf` (a
+program's claim of 64KB or less), `mega_claimdf` (the same with a DMA head),
+`mega_hugef` (`OSAPI_MEM_HUGE`), `mega_hugekf` (the kernel's caches),
+`mega_hiclaim2` (a module's code pair) and the pair `mega_imghif` and
+`mega_imghuge` each made for an image - six bodies that each took the
+schedule lock, called `mx_alloc`, made selectors and set flags their own way.
+And the kernel's own claims went ABOVE 1MB only from a list (`mem_hitag`):
+anything not on it was conventional whether it needed to be or not.
+
+**`mega_claimf` is the pool's one claim** (`.cold`, far). In: AX = KB
+(1..65535); DH = the OWNER - 0 for the caller ES names (`mega_ownerf`: an
+`OS88_HIGHMEM` package's 0A0h | slot, an `OS88_DRV_HICLAIM` driver's
+0C0h | row; anything else refused) or that owner byte itself (`MX_KOWN`,
+`MX_KDRV`, 80h | slot for a region); DL = the SHAPE; BX = the ask - a
+caller's window step (8000h, 4000h) for an ES owner, the claim's `MEM_*` tag
+for `MX_KOWN` (its shed rank, and a purgeable one kept in `MX_AUX` with
+`MX_FPURGE`, §50.6.8), 0 otherwise; CX = the shape's operand. Out: CF = 0
+and DX = the selector; CF = 1 nothing taken. Every other register is kept.
+
+| DL | the shape | DX | who asks |
+|---|---|---|---|
+| 0 | one selector over the block, up to 64KB; past 64KB a run, `MX_FHUGE` - for a named owner only (an ES owner's plain claim is 64KB at most) | the selector, or the run's first | `OSAPI_MEM_P` (0, ES), `mega_hiclaims` (a driver), every kernel claim (`MX_KOWN`) |
+| `MCL_RUN` (1) | a run of 64KB windows at BX's step, `MX_FHUGE` at any size (`MX_FH32`, `MX_FH16` for the 32KB and 16KB steps, BX = 0 back when one was asked) | the run's first | `OSAPI_MEM_HUGE` |
+| `MCL_CODE` (2) | a code/data PAIR over the block's first CX + 1 bytes; `MX_SEL` stays 0, the pair being its holder's to free | the DATA half (the code half is DX - 8) | a module (`mega_modhif`), a program's region or a driver's image (`mega_imghif`, and `mega_pkghif`'s keep over 64KB, through their shared `mega_imgpair`) |
+| `MCL_DMA` (4) | as 0, with a head of CX KB (1..64) inside one 64KB page, born pinned (`MX_FDMA`) | the selector | `OSAPI_MEM_P`'s `MEMP_DMAPOOL` - a program's, never a driver's |
+
+The ES owner's rules are the ones `mega_claimhf` and `mega_hugef` had, so no
+program sees a difference: `OS88_HIGHMEM` (or `OS88_DRV_HICLAIM`) is still
+the program's own statement that its claims may be selectors above 1MB,
+`MEMP_CONV` still keeps a claim conventional (§50.3.7), and a program
+without the bit is conventional throughout - its own "conventional only",
+said once in its header. `mega_claimkf` is the kernel's spelling (DH =
+`MX_KOWN`, DL = 0) and falls into the body; `mega_ldt_alloc2f` is the pair's
+far door into `.mega`.
+
+What is NOT a claim and stays as it is: a block MOVED rather than claimed -
+`mega_claimregrowf`'s new block, `mega_drvup` taking a lent driver back up -
+the bridge's pool piece (`mega_hugebf`, whose run continues into a
+conventional piece and so cannot be made by itself), and the two raw
+reservations nothing addresses through a selector: the DOS trip's park and
+arena (`mega_dosclaimf`) and the huge read's seam fallback
+(`dskw_hzseam`). Each calls `mx_alloc` directly.
+
+**The kernel's claims go ABOVE 1MB by default.** `mem_claim_x`'s
+protected-mode arm takes the pool for every claim whose BX is a KERNEL tag
+(BH >= `MEM_PG_MIN`: the `MEM_P_*` cache levels and `MEM_K_*`'s FFh),
+conventional only when the pool refuses - and past 64KB still a run there
+(`mega_hugec`, §11.96.19). An owner word (an instance slot, a caller's
+segment) is not a tag and stays conventional, as it always was; the paragraph
+door `mem_claimp_x` asks the same arm. `mem_free_x` and `mem_regrow` answer a
+pool selector under any kernel tag, where they answered `mem_hitag`'s list.
+`mem_hitag` is deleted: the list it was is now the default, and the census
+that wrote it (KERN-MEGA-PLAN item 84) is inverted into a list of the claims
+that must stay below 1MB, each saying why at its site:
+
+| door | the claims | why conventional |
+|---|---|---|
+| `mem_claim_lo_x`, `mem_claimp_lo_x`, `mmf_mem_claim_lo` (new: the arm skipped) | `MEM_K_CLONE`, `MEM_K_CMPR` (`clo_kpara`: the module's arithmetic is on the REAL paragraph, and a pool claim was given back and refused), `MEM_K_MOD`'s four-track buffer (DMA-page arithmetic), `MEM_K_HIB` (HIBER.DRV's four claims: the 32KB bounce is page-safe by contract, and the resume's and the DOS trip's lists cross a switch to real mode - kept below 1MB as they always were, not audited one by one), `MEM_K_DRV` (`mega_drvlow`: a driver brought DOWN; and `cp_vx_attach`'s one-KB `cpm_tr` trampoline, which `int 18h` runs in real mode, §120.21), `MEM_K_SEAM` (conventional first by design: the BIOS reads straight in; its own fallback is the pool), `MEM_P_DIRW`'s claim at the mount (the store goes up through `dsk_rah_wanthi`, which takes its landing with it) | as each says |
+| `mem_claim_hi_x`, `mem_claimp_hi_x` (top-down) | images that are or may become a CS in real mode: a driver, a program's region, a module before `mod_hi` copies it up, the option-ROM font copy, the descriptor tables | a real-mode CS |
+| `mem_claimp_dma_x`, `MEMP_CONV` with a head | the read-ahead's landing (`MEM_P_RAHB`), the copy engine's page-safe buffer, a driver's DMA ring | the 8237 or a reflected `int 13h` writes it |
+| `mmf_mem_claim_own` | the conventional half of a program's `OSAPI_MEM_HUGE` | the pool refused it |
+
+On kern_big, kern_small and kern_mega in real mode the three new doors ARE
+the old ones (`equ`), so no other kernel changes a byte.
+
+**Freeing a pair, and a double free removed.** `mega_hifreef` frees the
+block (`mx_free`, whose `mx_unsel` gives back `MX_SEL`'s selectors) and then
+BOTH halves of a pair - `MX_SEL` is 0 for one. It used to free the selector
+it was handed a second time after `mx_unsel` had freed it, which since
+§11.96.19 named an entry another task could have been given in between.
+
+**Cost, measured as routine spans (`tools/os88rdiff.py kernel`):** kern_big
+and kern_small byte-identical. kern_mega `.text` +0, `.cold` -88 and `.mega`
+-52 (-64 with the alignment after `fsx_rupf`): `mega_claimf` and its
+spelling are 289 bytes where `mega_hugef`, `mega_hugekf`, `mega_claimhf` and
+`mega_claimdf` were 331, `mem_hitag`'s 63 are gone, and `mega_hiclaim2`'s 52
+paid for the pair's door and `mega_modhif`'s own KB. All of it is above 1MB
+once the switch has run, so not a conventional byte either way. Two bytes
+are parity: a `nop` where `mem_hitag` stood, and `osapi_mem_p`'s `cwd` for an
+`xor dx, dx`, so every `.cold` and `.mega` routine after them keeps its
+shift even on a 286's 16-bit bus; and `dws_commit`'s `jz .none` is `short`
+by name, its target an `equ` exactly 126 bytes on that NASM's passes once
+settled long with nothing between having moved.
+
+**Merged with kern_mega size pass 3** (docs/plans/completed/msp3/elmerge.md),
+which had rewritten the same routines, so the body above lives in that
+pass's code rather than beside it. `mega_claimf` takes the pass's forms
+(`push word MEGA_SEL_LDTD`, `[bp+n]` without an `ss:`); `mega_hugebf` keeps
+the pass's shared `.noc` and ends at `mega_claimf.o6`. The pass had folded
+`mega_imghuge` into `mega_pkghif` (a keep over 64KB, through `mega_imghif`'s
+frame), so the two image doors now share ONE helper, `mega_imgpair`, that
+asks `mega_claimf`'s `MCL_CODE`; `mega_modhif` asks it itself. The init
+tail's moves (`mega_hiboot`'s `.one` and `mega_hiclaims`, `megainit.inc`)
+ask `mega_claimkf` and `mega_claimf`, as `mem_hicaches_f` and `mem_hiclaims`
+did on the other side, and the tail still fits the park's scratch exactly.
+`mem_hipool` stays as the one question `mem_free_x` and `mem_regrow` ask,
+now "a pool selector under a kernel TAG". `mega_hifreef` (the pass made the
+door the body) carries the double-free fix. The parity bytes above were that
+tree's: in this one the `nop`s and `mov bx, 0` are gone, and the hot
+`.cold` routines (`dsk_xfer`, `dsk_runcap`, `dsk_next_clus_x`) sit at an
+even shift against the pass's tip by `COLDCALL` at the two `.cold` calls of
+`mega_claimkf` and a shorter KB in `dsk_rah_wanthi` (sectors halved, not
+bytes shifted) - bytes saved rather than a pad spent.
+
+**The rows.** `megakclaim` (Bochs, 16MB) stops the guest at
+`asc_use_x.claimed` - the association cache's claim, made at B:'s mount by
+the icon harvest and never on the old list - and requires its selector's
+base above 1MB, then the Disk window open; red with the arm restricted to
+cache levels. `megakclaim1m` is the same at 1MB, where it is conventional.
+The shapes are every pool claim's rows: `megahuge` and `mega-bigsave`
+(`MCL_RUN` and the kernel's run), `megashed` and `megamodcache` (a module's
+pair, shed and kept), `mega-pkgmax` and the `OS88_HIGH` packages' rows (a
+region's pair), `mega-dosxmsq`, `x3mega` and the `OS88_HIGHMEM` ports (a
+program's one selector and its DMA head).
 
 ## 51. driver.inc — loadable drivers
 
@@ -116556,7 +116871,10 @@ Two questions about a straddling window have two answers, and both are right:
   machine can is it a refusal, and the menu says so.
 - **How the window sizes and draws** is the MORE RESTRICTIVE display
   (`OSAPI_WM_DISPLAY`, §39.16.4.1): one window cannot draw in two modes at
-  once.
+  once. The one exception is the DEPTH of a package that takes
+  `OS88_WM_DISPLAY` (§39.16.4.4.1): across a colour seam it draws its colour
+  face, and the kernel reduces the mono half. Pixelstein, DrMarco,
+  Excitebike and 1942 do.
 
 A package's full-screen mode menu describes the first answer and its
 in-window colour or face describes the second. **Both are asked where they
@@ -127597,7 +127915,7 @@ An 8088 in its 40-pin DIP, on the desktop's 50% dither, with `os8088`
 knocked out of the package in white. The chip is this OS's own iconography
 already: it is what the System menu draws and what About shows.
 
-It uses three of the tones in §39.4 — black, white and the 50%
+Every mark in it is one of §39.4's three classes — black, white, or the 50%
 checkerboard — so **nothing in it has to survive a colour reduction**; the
 picture a VGA shows and the picture a Hercules shows are the same bits, not
 two roundings of a third thing. The package is drawn on a white keyline for
@@ -133826,6 +134144,10 @@ the other.
 `cy_pal` now asks `OSAPI_WM_DISPLAY` while `[cy_fsx]` is clear, and
 `OSAPI_FSX_CAPS` once it is set. It is set before the call that precedes
 the bracket, and cleared before the call that follows it.
+
+Across a colour seam the inks are the colour ones: `cy_pal` takes
+`OS88_WM_DISPLAY` (§39.16.4.4.1), and the mono half is the kernel's
+reduction. Wholly on a mono display it is the white ink as before.
 
 ## 68. Microsoft Word — the word processor (`apps/word/word.asm`)
 
@@ -143959,6 +144281,180 @@ DNS). What these verbs add is a **package's port** and a queue for it.
 
 WireArena is the first user (docs/plans/completed/WIREARENA-NET-PLAN.md 3).
 
+### 72.25 One `ETHER.DRV`, every card a backend in a SLOT (`drivers/ether/nicslot.inc`)
+
+*Pinned 2026-12-03, the owner's ask: support the 3Com EtherLink II and III
+without a third and fourth copy of the stack on the disk, and slim down what
+is there.*
+
+**The duplication it removes.** The TCP/IP stack (§72.3-72.24) is ~16KB of
+image and ~10KB of LZ4-packed file. `ETHER.DRV` carried it in front of the
+8390 and `PCIETHER.DRV` (§125) carried it again in front of the RTL8139 — two
+files of 11,098 and 10,867 bytes whose card code was ~1.1KB and ~0.9KB of
+image. A card family is now a **backend** of the one driver, and
+`PCIETHER.DRV` is gone as a file. `NET.DRV` (§62) shares nothing here at run
+time and is untouched: its stack is the DOS end's (`OS88NET.COM`), which
+already shares `inet.inc`, `tcp.inc`, `ethsock.inc` and `ethstate.inc` with
+this driver as SOURCE (§62.11.1), and its own 3.5KB is the cable.
+
+**The slot.** `NIC_SLOTSZ` bytes at `NIC_SLOT` = 32, straight after the
+driver header. A backend begins with a jump table at fixed offsets —
+`NICJ_FIND`, `_WAKE`, `_INIT`, `_RX`, `_TX`, `_STOP`, `_HALT`, `_UI`, three
+bytes each, then `NICJ_LEN`, its length — and the stack's `nic_*` names are
+the absolute addresses `NIC_SLOT + NICJ_*`. The hot path pays one `jmp` a
+frame, which the RTL8139 already paid through `pce_vt`. Every backend is
+assembled AT `NIC_SLOT` (a NASM section with `vstart=NIC_SLOT`), so the one
+copied into the slot runs where it was assembled to run: no relocation and
+nothing position-independent. Each closes with `NIC_TAIL`, which fails the
+build when it outgrows the slot.
+
+**The store.** The backends not in the slot are carried in the FILE where
+`eth_rxh`, `eth_rxb` and `eth_txb` are in MEMORY — `NIC_STORESZ` = 3,040
+bytes at the end of the image (`NIC_STORE_OPEN`, and `ethstate.inc` leaves the
+three out under `NIC_STORE`). Nothing reads a frame before a card is up, so
+`eth_find` tries the slot's backend, copies the next stored one over it
+(`NICJ_LEN` bytes, so the copy never reads past the image), tries again, and
+**zeroes the store** once a card answers. The backends nobody chose cost no
+resident byte - in the heap, in the HMA or above 1MB alike. A stored backend
+is recognised by its first byte (`E9h`, its first `jmp near`); a second
+`DRVV_ATTACH` into the same image finds a zeroed store and tries the slot
+alone. The resident cost of the design is the slot (the largest backend) and
+nothing else.
+
+**The order is a safety order**, least invasive first: PCI in the slot (BIOS
+calls, and only on a 386 - `pci_probe`'s head); the EtherLink III (its ID
+port, §72.27); the 8390 family last, whose sweep WRITES to what answers - and
+whose probe reads the PROM into `eth_rxb`, which is the store, so nothing may
+be stored after it. **A pinned machine** (§51.9.2: the Ports page's pin is an
+ISA base) asks the 8390 family at that one address and nothing else - and
+inside the family the NE sweep runs before the EtherLink II's, because a
+READ can hang an ISA bus too (§72.26). The PCI
+and EtherLink III finds refuse at once when `os88_pin` answers.
+
+**What the card can absorb** is a word, `[eth_rcap]`, set by `nic_init`:
+`sk_cardcap` (§72.13.3) answers it instead of computing it from `[eth_word]`.
+The 8390 family and the RTL8139 prove at build time that the rungs they offer
+fit: an NE2000 offers all three, an NE1000, a 3c503 and an RTL8139 the middle
+one. A 3c509 sets the word at run time from its receive FIFO (§72.27): the
+middle rung on a re-partitioned 3c509B, the floor otherwise.
+
+**The row.** `ETHER.DRV`'s row (2) is the only network-card row. The big
+builds' PCI Ethernet row (§125.5) is RETIRED: it loaded this same file, so
+it was a second tick box for one choice. Its `SYSTEM.CFG` bit 11 is still
+READ - `CFG_BOOT`'s unpack sets row 2's bit 4, wanted and answered, when a
+file has bit 11 set - and never written, so the next save converts the file.
+`drv_cfgbit` gives every row its bit by table rather than by index, so the
+rows after the retired one keep theirs. `DRVE_CLASS` and its string went
+with the row; `DRVM_CEIL_NET_PCI` stays in the SDK, equal to
+`DRVM_CEIL_NET`. The Drivers page prices row 2 at the largest backend:
+`DRVM_ETH` = the image + the RTL8139's ring (23 half-KB) + the middle rung
+(21), which outweighs the NE2000's top rung (33); both ceilings are 41 KB.
+
+**`ETHPROF`** still builds: its wrappers sit in the stack and call the 8390
+backend's bodies, so a profile is taken when the 8390 is the card found.
+
+**Measured** (this commit, PKGZ=lz4): `ETHER.DRV` is **12,987 bytes** on the
+disk, against `ETHER.DRV` 11,098 + `PCIETHER.DRV` 10,867 = 21,965 before - a
+system disk carries ~9KB less and drives two more cards. In memory the image
+was 17,936 bytes plus 416 of bss (`DRVM_IMG_ETH` 36 half-KB, 35 before) and is
+37 since §72.2.3's word mode: the slot is 1,843 bytes (1,728 until then)
+where the NE2000's code was ~1,080 in place, the price of
+holding the largest backend. The backends: PCI + RTL8139 866 bytes, the
+EtherLink III 610, the 8390 family with the EtherLink II 1,724 (1,843 with
+§72.2.3).
+
+### 72.26 The 3Com EtherLink II (3c503) — the 8390 with a gate array (`drivers/ether/el2.inc`)
+
+A 3c503 is a DP8390 at its base, the sixteen registers `ne2000.inc` drives,
+and a 3Com gate array at base + 400h. It is a variant inside the 8390
+backend, not a backend of its own: `[eth_el2]` = 1 and two of the core's
+routines hand off.
+
+- **Bases.** The jumper offers 300h, 310h, 330h, 350h, 250h, 280h, 2A0h and
+  2E0h, swept AFTER the NE sweep (`el2_sweep`); a pin asks the 3c503 first,
+  then an NE, at its one base.
+- **Why after, though its probe only reads.** The gate array is at base +
+  400h, and an ISA clone that decodes ten address bits answers there as at
+  base: an NE2000 clone at 300h reads the 310h probe's +403h and +404h
+  (713h, 714h) as 313h and 314h - its data port - and a data-port read with
+  no remote DMA set up holds the bus for ever on such a card. The owner's
+  UMC UM9003 board (2026-12-04) froze at "Loading drivers" until the order
+  turned. An NE probe at a 3c503's base is harmless: CR answers, but the
+  reset port and data port are not the 3c503's (FFh, a multicast MAC,
+  refused). A pin is safe either way round: at one base the gate array's
+  aliases are the 8390's own registers, +3, +4 and +8.
+- **Probe, reads first.** IDCFR (+408h) is not FFh, BCFR (+403h) has exactly
+  one bit set, PCFR (+404h) at most one. Only then is CNTRL (+406h) written:
+  reset with the thin transceiver on, released, then SAPROM to map the
+  station PROM over the 8390's window; six bytes read; the 8390 mapped back.
+  A prefix other than 3Com's `02 60 8C` or `00 20 AF` restores CNTRL as found
+  and refuses.
+- **Memory map.** The card's 8KB is pages 20h-3Fh, the NE1000's map: TX at
+  20h, the ring 26h-40h, `[eth_word]` = 0, the middle rung.
+- **Moving bytes: the FIFO, always.** The 8390's remote DMA is not wired on
+  this card. `ne_dma_read` and `ne_dma_write` hand off to `el2_read` and
+  `el2_write`: the card address into DAMSB/DALSB (+409h/+40Ah), CNTRL START
+  (and OUTPUT for a write), then the FIFO (+40Eh) a byte at a time, STATUS's
+  DPRDY (+407h bit 7) asked once per eight, bounded. The shared-memory
+  window is never used: it needs a free 8KB below 1MB, which is an
+  EMS/UMB collision on a real machine and a selector on kern_mega.
+- **Gate array init** (`el2_init`, before `ne_init`): its PSTR/PSPR copies of
+  the ring, DQTR 8, GACFR C8h (interrupts off, no shared memory), IDCFR 0 (no
+  IRQ, no DMA channel), the vector pointer at FFFF0h.
+- **BNC or AUI.** CNTRL bit 1 (THIN) selects the on-board transceiver. It
+  starts on BNC; `el2_txchk`, called by `ne_tx_i` once the previous transmit
+  is done, flips it whenever TSR reports carrier sense lost (bit 4), so a
+  card cabled on AUI is on AUI by DHCP's second DISCOVER.
+- **The page** names it `3c503` with its base.
+
+### 72.27 The 3Com EtherLink III (3c509, 3c509B) (`drivers/ether/el3.inc`)
+
+A backend of its own: a 3Com ASIC with transmit and receive FIFOs behind
+sixteen ports paged into windows by a command register at +0Eh. Polled, the
+interrupt mask 0.
+
+- **Find, by the ID port.** Plug and Play back to Wait for Key (02h to 279h
+  and A79h); the first ID port from 110h up that reads FFh; two zeros and
+  the 255-byte LFSR sequence from FFh (`x<<1`, XOR CFh when bit 7 was set);
+  D0h (tags cleared); EEPROM word 7 must be 6D50h; words 0-2 the station
+  address, high byte first; word 8's low five bits the base (200h + 10h * n,
+  1Fh = EISA, refused); `E0h | n` activates it there; window 0's ID must then
+  read 6D50h. An EEPROM read waits 400 reads of port 61h (162 us is the
+  minimum) - **never of the ID port**, every read of which shifts the word
+  being read out by a bit (86Box's model is what showed it).
+  Only ISA activation is supported: the EISA 3c579 and the MCA 3c529 are not.
+- **Wake.** The card still active at `[eth_base]` (a DOS trip), or found
+  again by the ID port at the same base (a power cycle forgot the
+  activation); elsewhere is another card.
+- **Init.** TX and RX reset; window 0 enable; the station address into
+  window 2; the transceiver from window 0's address configuration (15:14):
+  BNC starts the coax transceiver, twisted pair sets link beat and jabber
+  guard in window 4; window 1; RX filter ours + broadcast; interrupt mask 0;
+  status enable FFh; ack all; RX and TX enabled.
+- **Receive.** RX status (+08h): incomplete means nothing yet; an error or a
+  frame over 1,514 bytes, or of no length, is discarded (`eth_ndrop`); otherwise its length in
+  words from the FIFO, then RX Discard and wait for the command to finish.
+  Word I/O: on an 8088 it is two byte cycles at +0 and +1, which is how a
+  286 bus controller splits it for an 8-bit slot too.
+- **Transmit.** Padded to 60; TX free (+0Ch) waited for (bounded) until it
+  holds the length rounded to a dword plus the 4-byte preamble; the preamble
+  (length, then a reserved word); the frame to a whole dword. The TX status
+  stack (+0Bh) only ever holds errors, since completion is not asked for:
+  jabber or underrun resets the transmitter, any error re-enables it, and
+  each entry is popped. When the room never comes the frame is refused and
+  the transmitter is reset and re-enabled, since a stopped transmitter with a
+  full FIFO would otherwise never reach that loop.
+- **What it can absorb**: what the card says. `el3_init` writes window 3's
+  RAM partition (internal configuration bits 17:16) to TX:RX 1:3 before the
+  TX and RX resets, keeping the activation-select bits as read, so a
+  3c509B's 8KB receives into 6KB rather than the EEPROM default's 5KB. After
+  the resets it reads RxFree (window 3, +0Ah) off the empty FIFO and sets
+  `[eth_rcap]` to that less `SK_RINGSLK`: 6,144 - 1,536 = 4,608 offers the
+  MIDDLE rung (~29 KB/s against the floor's ~7, §72.13). A 3c509 with its
+  own 2KB, a card that keeps its partition (5,120 - 1,536 = 3,584), or an
+  RxFree above 8000h gets the floor, `SK_RXCAP0`.
+- **The page** names it `3c509` with the base it activated at.
+
 ## 73. The C toolchain — compiling C into an `.o88` package
 
 Everything in this OS is hand-written assembly, and that is a choice rather
@@ -148190,6 +148686,20 @@ package's callback still arrives with it. It is not done inside `os88ui_ask`
 because six bytes there would cost every package with the alert, and REDLINE
 has no six bytes to give.
 
+#### 75.3.6 `OS88UI_AWIDE` and `OS88UI_ASECT` — a wider box, and a section of your own
+
+Two defines before the include, both for The Wire's question (92.17), and
+both assemble to nothing when absent. **`OS88UI_AWIDE n`** makes the window
+`n` pixels wide instead of 288, for a package whose one message is longer than
+`OS88UI_AMAX`: the message and the buttons are centred on the live width, so
+nothing else moves. **`OS88UI_ASECT .sec`** assembles the whole alert — its
+code and its inline state, `os88ui_awin` included — into `.sec`, so a package
+can cut it into an on-demand module it reads into its own bss before the
+first ask; the block returns to the includer's section by `__SECT__` and not
+by a literal `section .text`, which `tools/os88ovlchk.py` would read as the
+kernel's own `os88ui.inc` leaving `.cold`. The module has to be in the
+package's REGION: the alert's window dispatches through its header (§20.1).
+
 ## 76. The theme — Bright and Dark (`kernel/vga12.inc`, `kernel/ctrl.inc`)
 
 **Two themes, and the boundary is CHROME against CONTENT.** Bright is what
@@ -148673,25 +149183,26 @@ What that reduction makes of the Color row is not "Bright with extra steps":
 
 | | index | on a 1bpp secondary |
 |---|---|---|
-| chrome ground | `CLGRAY` | 75% lit |
-| chrome ink | `CBLACK` | solid black glyph on the light grey ground |
-| disabled chrome ink | `CDGRAY` | stippled glyph (§47) on the light grey ground |
+| chrome ground | `CLGRAY` | the **50% dither** |
+| chrome ink | `CBLACK` | black — so a caption is **black on the dither**, which is pixel-for-pixel what §47 draws a *disabled* control as |
+| disabled chrome ink | `CDGRAY` | the dither — a checkerboarded glyph on a dithered ground |
 | active title | `CBLUE` / `CWHITE` | black / white, which is fine |
 | desktop | `CTEAL` | black, which is arguably better than the dither |
 
-**Before and after §39.4’s five-tone reduction**, measured on `os8088_xt_vga_herc` — a VGA primary and a Hercules secondary,
+**Measured** on `os8088_xt_vga_herc` — a VGA primary and a Hercules secondary,
 extended Right — with a Disk window dragged onto the Hercules and its title-bar
 ground sampled as *what fraction of horizontally adjacent pixels differ*, which
 is ~0 for a solid ground and ~1 for the dither:
 
-| Theme | Adjacent pairs differing, before | After | Lit pixels, before | After |
-|---|---:|---:|---:|---:|
-| Bright | 0.09 | 0.09 | 421 / 480 | 421 / 480 |
-| Dark | 0.09 | 0.09 | 59 / 480 | 59 / 480 |
-| Color | 0.88 | 0.45 | 211 / 480 | 321 / 480 |
+| theme | adjacent pairs differing | lit |
+|---|---:|---:|
+| Bright | 0.09 | 421 / 480 |
+| Dark | 0.09 | 59 / 480 |
+| **Color** | **0.88** | 211 / 480 |
 
-Bright and Dark have solid grounds. Color uses the light-grey tile in §39.4.
-`tests/dispthm.py` measures the title bar and writes one capture per theme.
+The two 1bpp themes are solid grounds either way up; Color's is the dither, and
+the caption on it is barely legible. `tests/dispthm.py` is the measurement and
+writes one capture per theme.
 
 **Nothing else about the theme meets the extended desktop badly.** It is one
 machine-wide setting with no per-window state, `vid_switch` already re-asserts
@@ -148716,7 +149227,7 @@ under every one of them.
 
 **What would change the answer** is a report that some particular control is
 not merely dithered but unreadable — a greyed caption on a dithered ground is
-the candidate because disabled text is stippled over a patterned ground —
+the candidate, `CDGRAY` and `CLGRAY` both reducing to the same 50% pattern —
 because that is a legibility fact rather than a preference, and §47 rule 1's
 own failure.
 
@@ -171607,6 +172118,10 @@ the raster Play would take. They are now asked separately:
   Hercules, on the display the window is mostly on when it can, else the
   first that can. `[tk_fsdisp]` is the bracket's CH.
 
+`[tk_vidk]` is taken through `OS88_WM_DISPLAY` (§39.16.4.4.1), so a window
+straddling a colour and a mono display draws the colour inks; the
+full-screen target is unchanged.
+
 `tk_cmd_play` runs `tk_adapter` again before the bracket. `W_ONRESIZE`
 fires only when the restrictive display changes. A drag from a Hercules
 until the window's centre was on a VGA kept the Hercules raster, so Play
@@ -186176,7 +186691,7 @@ WC_PKGFMT with ITS OWN `PKG_FMT`, which needs nothing from the kernel: a
 running package's format IS the kernel's, or the loader would not have
 started it (§20.2.0). Higher greys both buttons with `Needs a newer os8088 -
 update the system disk`, lower with `Made for an older os8088`; a WC_NEEDW
-above `WIRE_LEVEL` (9) greys them with `Needs a newer Wire - update the
+above `WIRE_LEVEL` (11 since 92.16.9) greys them with `Needs a newer Wire - update the
 system disk`. 0 in either is a catalog from before the bytes and is not
 judged. **Every Wire released before these bytes reads none of them** - the
 reader never looked past +252 - so the bytes protect machines from the
@@ -227589,8 +228104,8 @@ line) do not apply and would have to be compiled for the (45, 4) pair.
 `xb_frontpick` decides where the race plays, following §53.1.2.1. It asks
 the display the window is mostly on first. If that one cannot play, it asks
 each display in turn with `OSAPI_FSX_CAPS` BX = 1, 2, ... (DrMarco's walk).
-The predicate is unchanged: a VGA with 0Dh, a real CGA with 320x200x4, a
-Hercules. An EGA alone is not playable.
+The predicate is a VGA with 0Dh, a real CGA with 320x200x4, a
+Hercules, or (§39.35.4) an MCGA with 320x200x4. An EGA alone is not playable.
 
 `[xb_fskind]` is the kind `xb_fullscreen` sets its mode for, read instead of
 asking again inside the bracket. `[xb_fsdisp]` is the CH that `xb_launch`
@@ -239422,6 +239937,22 @@ in their 1bpp renderings. Nothing is written to the glass twice.
   **Under a desktop wallpaper (§136) this assumption fails**: the ground is a
   picture, not a two-colour pattern, so the sample cannot say what is under a
   corner. Why it is sampled rather than drawn, and what is open, is §136.9.
+  **On a packed display (§120: `OSAPI_WM_DISPLAY` DH = 8 or 16) the save is
+  not planes**: `OSAPI_GFX_SAVE` answers row-major pixels at full depth
+  (§120.19), a byte or a word each, so the sample's byte column is 16 or 32
+  bytes where four planes were 8 - it ran 24 bytes past `dk_gsv` over the
+  hands' boxes - and decoded as planes it was a colour the desktop never had:
+  EGA magenta behind the Classic dial at 16bpp, where mode 12h shows the
+  desktop's dither running on through the corners. `dk_gsv` is 32 bytes and
+  `dk_gsample`'s packed arm turns the two sampled pixels back into the four
+  planes' bytes first: at 8bpp the byte IS the index (the DAC's sixteen, §120.15); at
+  16bpp the word is matched against the sixteen desktop colours' RGB565
+  words, the ones `VESA.DRV`'s `vx_mkpal` makes from the same DAC table; a
+  word that is none of them (a 15bpp mode's 555) is white, the ground a
+  window gets. 112 bytes of package image (its 32-byte table included;
+  DESKCLOK 16,688 -> 16,800 unpacked, size pass vsp1 having written the arm
+  in at its one call and matched the word with `SCASW`) and 24 of `.bss`; kern_small's build
+  (`APP_SMALL`, no packed display there) assembles none of it.
 - **THE FACE CACHE.** Everything a program draws before `OP_DYN` - the ground
   at its corners, the panel under a dial, the bezel, the dial, its ticks and
   numerals - is composed ONCE into a heap claim the face's size
@@ -247542,9 +248073,22 @@ frame, through task 0's 512-byte stack and into `mem_tab`'s tail, and the
 next compaction called a "relocation proc" at a pushed register. `vx_int10`
 hops SS:SP onto the scroll's 2KB bounce while attach probes - 1,662 bytes
 of it, the `4F01h` block and the mode list's copy sitting at its foot - and
-after it onto 898 bytes of its own: the attach-only code (`vx_once`) and
-the `4F00h` buffer, zeroed once attach has chosen (driver size pass 1;
-the probe's two buffers were that stack's 768 bytes before). It is not nested (a hook that
+after it onto 898 bytes of its own: the attach-only code (`vx_once`),
+zeroed once attach has chosen (driver size pass 1; the probe's two buffers
+were that stack's 768 bytes before). Since §120.28 `vx_once` is the image's
+TAIL, after every cell of its state, with the native probe (`svgaprob.inc`)
+running on past the 898, so the stack overlaps the probe and `VX_STK` stays
+898. `vx_attok` writes `DRV_H_KEEP` = `vx_stkend`, the stack's top: on
+kern_big 9,264 of the 12,162-byte image, 19 granules of 24. **No kernel
+applies it yet**: VESA.DRV's owners (`vx_boot_x`, CTRL.DRV's `cp_vx_attach`)
+call its attach through `drv_call`, not `%1_att` (§51.1.3), so the claim
+stays whole until one of them reads the word. The `4F00h` buffer was that region's
+tail until size pass vsp1; it is now the 488 bytes of buffers under the
+bounce (`vx_patbuf`, `vx_pal16`, `vx_cursave_b`, `vx_modes`, each written
+before it is read and none live while `4F00h` answers) and the bounce's
+first 24, which leaves `4F00h` 2,024 bytes of the bounce for its stack and
+lets kern_mega's arm keep its 288-byte chip identification (§120.20) inside
+the same 898. It is not nested (a hook that
 arrives inside a hop runs on the stack it has) and it does not hop in
 protected mode, where the reflection has a stack of its own. The kernel
 already treats a foreign SS as a ROM's: `sch_switch` will not switch tasks
@@ -271215,7 +271759,7 @@ runtime (§73), band core (§130.6), game kit (§133), native fullscreen
 latch (§11.2), and the exclusive bracket (§53) for CGA color gameplay.
 No new resident kernel memory or API slot is allocated.
 
-## 135. The wide Control Panel - a second face for VGA and VESA (`kernel/cpw*.inc`, `CPWIDE.DRV`)
+## 135. The wide Control Panel - a second face for VGA, VESA and MCGA (`kernel/cpw*.inc`, `CPWIDE.DRV`)
 
 **Status: the plan is `docs/plans/CPWIDE-PLAN.md`; each story there says
 whether a subsection below is pinned only or shipped.** Until a story is
@@ -271250,7 +271794,7 @@ image generation, kept with their prompts as source (`docs/cpwide/`,
 |---|---|
 | what | a second FACE of the same Control Panel: the same `KIND_CTRL` window, the same settings, the same `SYSTEM.CFG` bytes, the same close-time flush (§31.8) - drawn as a large two-pane window with icons, grouped page list, a header strip and a status line |
 | where | **`kern_big`, `kern_emu` and `kern_mega` only.** `kern_small` has no VGA renderer (§39.27) and no driver layer (§51.0); it never assembles a byte of this section and its `CTRL.DRV` is byte for byte unchanged |
-| when | at OPEN, when the primary display is a colour display whose WORK AREA holds the 616×408 face: `[vid_kind]` is `VID_VGA` or `VID_VESA`, and the band `wm_fit` places windows in is at least 632 wide and 408 high (§135.2 step 4) - so EGA's 640×350, VESA's 640×400, Hercules, CGA, and a 640×480 VGA with the Dock on its left or right edge keep the compact face. The decision is taken once per open; a `vid_switch` while the panel is open does not change face until it is closed and opened again (§135.2) |
+| when | at OPEN, when the primary display is a VGA, a VESA framebuffer or an MCGA whose WORK AREA holds the 616×408 face: `[vid_kind]` is `VID_VGA`, `VID_VESA` or `VID_MCGA` (the last drawn in black and white, §39.35.3), and the band `wm_fit` places windows in is at least 632 wide and 408 high (§135.2 step 4) - so EGA's 640×350, VESA's 640×400, Hercules, CGA, and a 640×480 VGA with the Dock on its left or right edge keep the compact face. The decision is taken once per open; a `vid_switch` while the panel is open does not change face until it is closed and opened again (§135.2) |
 | how it loads | `CTRL.DRV` is loaded exactly as today, and then `CPWIDE.DRV` - a second on-demand module (§2.8), `MOD_CPW` - beside it. `CTRL.DRV` keeps ALL the panel's logic and every compact page; `CPWIDE.DRV` carries only the wide chrome, the shared widget kit of §135.5 and the three pages drawn natively wide (Drivers §135.8, Display §135.9, Theme §135.11). The two call each other through slot blocks (§135.4). Nothing is assembled twice |
 | assets | `CPWIDE.DAT`, the icon sheets as 4bpp + mask and the driver catalog (§135.6, §135.7), assembled INTO `CPWIDE.DRV`'s image: one file and one read, no sidecar (the owner's rule, driver size pass 2). It was a data file of its own beside `CTRL.DRV` until then, read at every open into a heap claim of its own |
 | refusal | **a refusal is a normal path, and it is the compact face.** `CPWIDE.DRV` missing, refused by `mod_check`, or a heap that cannot fund it: the panel opens compact, exactly as before this section existed, with no message. The wide face is an improvement, never a requirement |
@@ -271279,7 +271823,8 @@ Shipped by story S1. The pieces, and who owns each:
    (§13.8.3) - is done here, in the image: every launch of `KIND_CTRL` is
    `cp_open_x`'s, and the 13 resident bytes of `cp_kinit` paid for the row.
 4. The predicate: `[vid_kind]` is `VID_VGA` or (kernels with `VID_EXT`)
-   `VID_VESA`, and **the work area, not the screen, holds the face**: the
+   `VID_VESA` or `VID_MCGA` (§39.35.3: kinds 0, 4 and 5 - Hercules, CGA and
+   EGA, kinds 1 to 3, are the three refused, one `dec`/`cmp`), and **the work area, not the screen, holds the face**: the
    band `wm_fit` clamps every window to (§11, §30.5) is at least
    `CPW_W1` + `CPW_FITX` = 632 wide (`[vid_band_xe]` - `[vid_band_x0]`) and
    at least `CPW_H1` = 408 high (`[vid_dock_y0]` - `MBAR_H` - 1, the height
@@ -271366,7 +271911,7 @@ The resident `cpf_*` thunks are unchanged. `cp_list` (the list's membership
 changed - a driver came up or went) sends `CWV_LIST` instead of drawing.
 
 **Not on the 360KB system disk (the owner's decision, 2026-11-22).**
-`CPWIDE.DRV` is in `$(SYS360OMITDRV)` beside CDROM.DRV and PCIETHER.DRV
+`CPWIDE.DRV` is in `$(SYS360OMITDRV)` beside CDROM.DRV
 (with `CPWIDE.DAT` until that became part of it): with the three wide pages
 the disk needed 708 clusters of 706. A machine booted from the 360KB system
 disk therefore opens the compact face, by this section's own refusal path -
@@ -271455,6 +272000,119 @@ Everything else follows the origin, as the hosted pages already do:
 - **The header's line** is the driver's own when it supplies one: the string
   after its page name, fetched by `CPG_LINE` (opcode 22, §31.9.4). Every
   other driver page keeps `Settings this driver publishes.`
+
+#### 135.3.2 The chrome is a cached BAND, and a paint draws only its damage
+
+Reported by the owner: *"control panel wide is not using the drag
+cache/saveunder, and it could on any panel except the clock probably."*
+
+**It was not, and the reason was size, not the clock.** The wide face's
+content is 614×389 (616×408) or 758×501 (760×520), which at four planes is
+about 121KB or 191KB of save-under - past `wm_su_take`'s 64,512-byte claim,
+so §11.96's raise cache and §11.96.12's drag cache (which banks through the
+same routine) were refused at every raise and every move, and the panel
+repainted everything. No promise could fix that, so the face does what Paint
+does (§11.96.11): it names its FURNITURE as bands and repaints the rest.
+
+| band | edge | extent | what is in it | banked at 640×480 |
+|---|---|---|---|---:|
+| left | 0 | 128 (`CPW_BANDL`: `CPW_LW` + 1 rounded up to a byte) | the page list, its rule and the body's first 7 columns | ~24KB |
+| top | 2 | 44 (`CPW_HDRH`) | the header strip (and the list's first 44 rows) | ~14KB |
+
+**The left band ends on a byte.** A band whose inner edge is mid-byte costs
+every restore `wm_su_edge`'s merge down its whole height (§11.96.8); at 121
+that was two `gfx_save`s and ~100ms of a move on the XT. The seven body columns
+it takes are the page's ground, and the body repaint covers them whenever it
+runs.
+
+Measured on MartyPC (`os8088_xt_vga_144`, 1.44MB disk), the panel on its
+Drivers page moved 8 rows by its title bar, from the release to the last
+drawing call: **1,816 ms** before (487 drawing calls, 44 icon blits), **1,571
+ms** with the bands at 121 (two `gfx_restore`s and four `gfx_save`s), **1,469
+ms** at 128 (two of each). What is left is the Drivers page body, and
+135.3.3 is what was done to it.
+
+**The status line is not a band**: its free-memory figure moves when another
+program claims memory while the panel is covered, and nothing would redraw
+it. It is one run and three fills.
+
+Three things make it correct:
+
+- **`WF_OWNBG`** (§11.90.1): `cpw_open` writes it into `cp_cls`'s style word
+  before the window is made and `cpw_close` takes it out, so the compact face
+  is born exactly as before. `wm_band` refuses a band without it, because the
+  kernel's white fill would wipe a restored band. The wide face already laid
+  every pixel - the list in spans, the rule, the header's ground, the hosted
+  page's ground right of and under its rect (§135.3), every wide page its own
+  area (§135.3.1), the status band - so the fill it no longer gets was a
+  whole-content double draw on every paint.
+- **The promise on EVERY page.** `cpw_paint` makes it (`wm_flag`,
+  `WFB_SAVEU`) after naming the bands, and `cp_promise` no longer withdraws
+  it for the Date & Time page while `[cp_wide]` is 1: the clock is in the
+  body, which is never banked, so §11.96.1's disqualifier does not reach the
+  part that is. The wallpaper door's withdrawal (§136.12.4) still drops the
+  cache, and the repaint it is followed by makes the promise again.
+- **Each region is drawn only where the damage reaches it.** `cpw_paint` asks
+  `OSAPI_WM_DAMAGE` (§11.90.2), keeps it content-relative in `CPW_W_DMG`, and
+  `cpw_dhit` gates the list with its rule, the header, the page body and the
+  status line separately. A raise from the cache, a move, or a window slid
+  off part of the panel therefore repaints only the regions it uncovered;
+  with no cache (no heap, a band refused) the damage is the whole content
+  and the paint is what it always was. The list is LAID OUT at every paint
+  whatever is drawn, because the clicks read it.
+
+
+#### 135.3.3 Drawing the body: on a byte, in planes, over a fresh ground
+
+The speed pass that followed the bands (the owner: *"another control panel
+drawing speed optimization pass"*). Three rules, each a measured cost on the
+XT rather than a style:
+
+- **Every run starts on a byte.** `font_run` has a single-store path only
+  when its x is a multiple of 8 (§6.1.1), and the content origin always is
+  (§11.94), so a content-relative x on a byte is a screen x on one. The
+  Drivers page drew all 50 of its runs off one. Its table's left is
+  `CPW_PX` + 11, so the name (`CPD_NX` 28), badge, memory and box columns
+  fall on bytes; a tab is 8 a character and 8 (`cpk_tabs`: 4px before the
+  label, 3 after, the 1px gap); a DETAILS button's label is 8px in from its
+  left; the status text starts at 8; the page list's names at 24 and the
+  header's title at `CPW_PX` + 47. A new wide control lays its text on a
+  byte the same way.
+- **An icon on a byte goes down planar.** `cpw_icond` probes
+  `OSAPI_GFX_BLITP` (DI bit 15, with bit 14's clip walk) for an icon whose
+  x is on a byte; when the planes take it, `cpw_iplan` builds the icon's
+  planes straight from the stored 4bpp bytes and one BLITP copies them -
+  priced by its bytes, where BLIT4 is priced by its colour runs (§5.4.3).
+  Off a byte, or refused (a VESA desktop, a block off the screen), it is
+  BLIT4 as before. The Drivers row icon is at `CPD_XL` + 4, the DETAILS
+  icon at + 12 and the header's at `CPW_PX` + 7; the page list's (x 5)
+  stays BLIT4. The conversion is by table (135.6).
+- **A fresh ground owes no padding.** A padded run exists to replace the
+  text under it. While `cpd_paint` draws over the white ground it has just
+  laid (`[CPW_W_GND]` = 1, held across the table and DETAILS), there is
+  none: a white row's name and memory runs (`cpd_lean`) and `cpk_text`'s
+  lines on white paper carry no padding cells, and a white row's ground
+  spans are not drawn twice (135.3.2's damage still gates which rows run).
+
+Measured the same way as 135.3.2 (the Drivers page moved 8 rows; and
+raised from under a Disk window, pixel-exact against before the raise):
+
+| step | move | raise |
+|---|---:|---:|
+| the bands at 128 (135.3.2) | 1,469 ms | 1,270 ms |
+| damage gating per region | 1,376 ms | 1,104 ms |
+| lean white rows | 1,338 ms | 1,070 ms |
+| every run on a byte | 1,179 ms | 925 ms |
+| icons on a byte, planar | 918 ms | 689 ms |
+| unpadded DETAILS lines, planes by table | 844 ms | 621 ms |
+
+Of the 844 ms, about 260 are the kernel's band `gfx_save`/`gfx_restore`
+and the window frame; 200 `gfx_fill`s and 50 runs are most of the rest.
+The other wide pages, every run on a byte too (135.9.2, 135.11, 136.7.2),
+moved the same way: Display 587 ms, Theme 594 ms, Wallpaper 2,055 ms - of
+which sixteen BLIT4s of dithered card pictures are about 1.4 s. Those stay
+BLIT4: a 64x64 picture is composed in the page's own claim, and planes by
+table would cost ~64 ms of the ~90 ms a card saves before the copy.
 
 ### 135.4 The gate - how the two images call each other
 
@@ -271549,16 +272207,15 @@ after a run (VESA.DRV does): a proc sets `[gfx_color]` before every fill.
 | `cpw_fill` | AX/BX/CX/DX = left/top/right/bottom, inclusive; `[gfx_color]` | - | one filled rect |
 | `cpw_run` | CX/DX = x/y; SI = a string in segment BL; AL = ink, AH = paper | CX = the x past it (8 a cell) | one opaque run: DS set to the string's segment for the one `OSAPI_FONT_RUN` call (an X cell reads through the caller's DS), so no copy whatever its length |
 | `cpw_runp` | `cpw_run`'s | `cpw_run`'s; pen = paper | the run, and its paper to the content's right edge on its 8 rows: a shorter line replaces a longer one in one pass |
-| `cpw_icon` | AL = a `CWI16_*`/`CWI32_*`, AH = 0 16×16 / 1 32×32, BL = the ground, CX/DX = x/y | - | the icon's pixels copied into the working area with every transparent nibble (mask bit 0, §135.6) made the ground, and ONE `OSAPI_GFX_BLIT4` - no ground under it, any ground colour |
-| `cpk_group` | AX/BX/CX/DX = the box; SI = its title | - | a group box: a 12-row light grey title band (black words) laid in five spans round the run, and a black frame - left, right, bottom - under it. The body is the page's ground |
+| `cpw_icon` | AL = a `CWI16_*`/`CWI32_*`, AH = 0 16×16 / 1 32×32, BL = the ground, CX/DX = x/y | - | the icon's pixels copied into the working area with every transparent nibble (a 0 nibble, §135.6) made the ground and the icon's key XORed out, and ONE `OSAPI_GFX_BLIT4` - no ground under it, any ground colour |
+| `cpk_group` | AX/BX/CX/DX = the box; SI = its title | - | a group box: a 12-row light grey title band (black words, from the first byte at least 4 px in from the box's left - `font_run`'s single store, §6.1.1, the content origin being on a byte) laid in five spans round the run, and a black frame - left, right, bottom - under it. The body is the page's ground |
 | `cpk_button` | AX/BX/CX/DX = the rect; SI = the label; DI = `OS88UI_DIS`/`OS88UI_DEF`/0 | - | §20.5.1.3's button, through `os88ui_kbtn` (the rect staged absolute in `os88ui_krect`, the label in `cp_sbuf`). A page arms it with an id from `CPW_ID0` (0C000h) and acts on the release |
-| `cpk_inrect` | SI = 4 words in the image (a rect); CX/DX = a point | CF = 0 inside | the hit test for a page's own rect tables |
 | `cpk_tabs` | CX/DX = the strip's left/top; SI = its labels (NUL strings, an empty one last); AL = the chosen | CX = past the last tab | a tab / filter strip, 14 rows: each tab its label with 4 px either side, the chosen white on blue, the rest black on light grey, a 1 px white gap after each |
 | `cpk_tabhit` | SI = the labels; CX = x from the strip's left | AL = the tab, CF = 0; CF = 1 none | its hit test |
 | `cpk_table` | BX = its block in the working area | - | a scrolling table: the visible rows through the page's ROW PAINTER, then `os88ui_sbar` (§13.10) with the block copied absolute into `os88ui_ksb` |
 | `cpk_tbrows` | BX = the block | - | the rows alone (a scroll) |
-| `cpk_tbclick` | BX = the block; CX/DX = a press | CF = 1 outside; CF = 0, AX = the row pressed, or 0FFFFh for the bar - ACTED ON: an arrow is one row, the track a page, the view redrawn by its rows and `os88ui_sbmove` | the table's press |
-| `cpk_badge` | CX/DX; AL = `CPK_OK`/`CPK_ERR`/`CPK_WARN`; AH = the ground; SI = a label or 0 | CX = past it | a status badge: the 16×16 mark (`CWI16_OK` + AL) and a black label on its middle rows |
+| `cpk_tbclick` | BX = the block; CX/DX = a press | CF = 1 outside; CF = 0, AX = the row pressed, or 0FFFFh for the bar - ACTED ON: an arrow is one row, the track a page, the view redrawn by its rows and `os88ui_sbmove`; the THUMB is taken (`os88ui_sbgrab`, §13.10.5) | the table's press |
+| `cpk_tbdrag` / `cpk_tbdrop` | BX = the block; DX = the pointer's y, SCREEN | - | a thumb drag's movement and release (`os88ui_sbtrack` / `os88ui_sbdrop`): the element moves the thumb under the hand, and the view FOLLOWS LIVE at `CPK_SBRATE` = 1 tick - the Disk window's rate - by its rows alone; the release lands it where the hand stopped. `cpk_tbsb` ends in `os88ui_sbfix`, so a repaint mid-drag draws the thumb where the hand is. `cpw_edge` routes a drag and a release here while `os88ui_sbdragging` says one is live, and `cpw_click` clears a live record a lost release left (§13.10.5.7's net) |
 | `cpk_text` | CX/DX; SI = a string in segment BL; DI = a width in cells (1-95); AX = ink/paper | DX = the row under the last line | long text: lines broken at the last space that fits (hard at the width when a word is longer), each padded with spaces to the full width - one opaque run a line, 10 px apart |
 
 **The table block** (`CPKT_*`, 18 bytes in the working area): x, y, width
@@ -271593,7 +272250,7 @@ writes. Before this rule the Drivers page kept its filter and selection at
 page + 18 and + 20, which the Theme page's `CPT_B` and the Display page's
 `CPV_FLT`/`CPV_ASEL` also wrote, and coming back to Drivers showed an empty
 table or another page's filter. A new page adds its row here, its kept
-bytes in `CPW_W_KEEP` (13 of its 16 are spare; it grows by whole paragraphs), and a
+bytes in `CPW_W_KEEP` (12 of its 16 are spare; it grows by whole paragraphs), and a
 fresh-entry flag of its own if it keeps anything in the block across
 repaints.
 
@@ -271609,7 +272266,8 @@ repaints.
 | 320 | `CPW_W_DFLT` | the Drivers page's filter (0 All, else a `CWC_*`) | the open |
 | 321 | `CPW_W_DSEL` | the Drivers page's selected `drv_tab` row (0 at the open: row 0 if it is listed, else the first row) | the open |
 | 322 | `CPW_W_DON` (`CPW_D_ON`) | 1 while the page block is the Drivers page's; `cpw_page` clears it before drawing any other page (§135.8) | the open |
-| 323-335 | - | spare kept bytes (the file stays on a paragraph) | - |
+| 323 | `CPW_W_LIT` | the chrome: 1 while the armed wide control is DRAWN pressed - set by its press, followed by every drag (`cpw_lit`), 0 at the release and at every press | one gesture |
+| 324-335 | - | spare kept bytes (the file stays on a paragraph) | - |
 | 336-847 | `CPW_W_ICON` | the icon staging buffer | one blit |
 
 `cpwide.inc` refuses to assemble if the kept bytes leave the gap between the
@@ -271633,54 +272291,87 @@ image (§2.8.3) is its file's own. `CPW_WSZ` is its first byte, ES-relative,
 and every offset the format holds is from there. Little-endian:
 
 ```
-+0   db 'CW'          magic
-+2   db 2             version (2: 16x16 slots, 44-byte records)
-+3   db n16           16x16 icons (slots)
-+4   db n32           32x32 icons
-+5   db ncat          catalog entries (§135.7)
-+6   dw off16         offset of the 16x16 block
-+8   dw off32         offset of the 32x32 block
-+10  dw offcat        offset of the catalog
-+12  dw size          the file's length
-+14  dw offstr        offset of the description string block (§135.7)
-16x16 icon, 160 bytes: 128 bytes 4bpp (stride 8, high nibble leftmost,
-         §5.4) + 16 mask words (bit 15 = leftmost pixel, 1 = opaque)
-32x32 icon, 640 bytes: 512 bytes 4bpp (stride 16) + 32 mask dwords
-         (two words a row, left word first, same bit order)
++0   db keys[n16+n32] each icon's KEY, the 16x16 slots' then the 32x32s'
+16x16 icon, 128 bytes: 4bpp (stride 8, high nibble leftmost, §5.4),
+         every nibble the pixel XOR the icon's key; no mask
+32x32 icon, 512 bytes: the same, stride 16
 ```
 
-**Exact layout.** The header is 16 bytes (`CWD_HDR`); then, back to back, the
-27 16×16 slots at `off16` (= 16; 4,320 bytes), the 13 32×32 icons at `off32`
-(= 4,336; 8,320 bytes), the catalog at `offcat` (= 12,656; `ncat` × 44 bytes)
-and the description strings at `offstr` (NUL-terminated, in catalog order, line
-1 before line 2). Every offset in the file is from the file's start, and the
-three block offsets are fixed by the counts: `kernel/cpwfmt.inc` carries them
-as `CWD_OFF16`, `CWD_OFF32` and `CWD_OFFCAT`, the module reads the blocks at
-those constants (never through the header), and `cpwdat.py` refuses a file
-whose header disagrees. A 16×16 icon's mask is 16 words, one a row, bit 15
-the leftmost pixel; a 32×32's is 32 rows of two words, the left 16 pixels
-first. (A mask word before each sixteen pixels read faster still and packed
-310 bytes worse, so the pixels-then-mask layout stayed: `cpw_icon`'s copy is
-`es lodsb` / `stosb` over it, driver size pass 2.) A pixel is opaque (mask bit 1) or
-transparent (mask bit 0, nibble 0); colour nibbles are indices into the sixteen
+**Exact layout.** There is no header (kern_mega size pass 3: the module
+read every block at a constant and the header only at `ncat`, so its 16
+bytes bought nothing). Back to back: the 39 keys at `CWD_OFFKEY` (= 0), the
+14 32×32 icons at `CWD_OFF32` (= 39; 7,168 bytes), the 25 16×16 slots at
+`CWD_OFF16` (= 7,207; 3,200 bytes) - the large block first, because the
+module's file packs 107 bytes smaller that way than small-first (size pass)
+- the catalog at `CWD_OFFCAT` (= 10,407; 16 bytes a record and a 0 byte
+after the last, §135.7) and the strings after it (NUL-terminated, in catalog
+order, each record's long name, line 1 and line 2). Every offset in the file
+is from the file's start, and the block offsets are fixed by the counts:
+`kernel/cpwfmt.inc` carries them and the module reads the blocks at those
+constants; `cpwdat.py` refuses to write a file whose blocks do not fall
+there.
+
+**No masks: a key colour an icon (the CPWIDE size pass, version 3).** An icon's
+KEY is the lowest colour none of its opaque pixels uses - every icon leaves at
+least three of the sixteen, and `cpwdat.py` refuses one that uses all sixteen
+- and every nibble is stored as the pixel XOR the key, the transparent pixel
+counting as the key itself. So a stored 0 nibble is transparent and an opaque
+pixel is never 0. `cpw_icon` (`cpw_icond` in `cpwide.inc`) stages each byte as
+`(byte OR the ground XOR key into each 0 nibble) XOR key-in-both-nibbles`,
+which is every opaque pixel exactly and every transparent one the ground, and
+puts it down in one `OSAPI_GFX_BLIT4` as before. Against version 2's masks
+(16 words a 16×16, 32 dword rows a 32×32, 2,688 bytes in all) it is 2,646
+bytes smaller in the image and the module's file 246 bytes smaller on the
+disk, and the copy does fewer instructions a byte (no mask word to fetch
+every eight bytes, no shifts) than the masked one did - estimated 87 cycles
+an opaque byte and 69 a transparent one against about 88 and 78. Per-row opaque SPANS, the other way to drop the
+mask, were exact on only 31 of the then 42 icons and packed 60 bytes worse than
+the keys even ignoring the rest; a PackBits run-length block saved another
+4KB of image but packed 580 bytes worse, and the file on the disk is the
+first goal.
+
+**On a byte, the same key goes on PLANES** (135.3.3). `cpw_iplan` reads four
+stored bytes (eight pixels) at a time: `cpw_tp`, a 256-byte table built in
+the image's bss at open (`cpw_tbuild`), gives a byte's two pixels as four
+2-bit fields, plane 0's highest; four of those are a 4x4 matrix of fields,
+and two swaps (the 2x2 blocks, then inside each) transpose it into the eight
+pixels' four plane bytes. The key then goes on whole planes: with m = the OR
+of the four (a stored 0 nibble is transparent), plane p is itself ^ G ^
+(D & m), G the ground's bit p and D the ground's XOR the key's, each as
+00h/FFh (`cpw_tpm`). The planes go out plane-major, one `OSAPI_GFX_BLITP`.
+STORED planar the icons would need no transpose, but they pack 950 bytes
+worse (6,199 against 5,245 for the data), so the 4bpp file stays and the
+draw pays about 0.6k cycles a group. Colour nibbles, once the key is XORed out, are indices into the sixteen
 EGA/VGA colours in their usual order - black, blue, green, cyan, red, magenta,
 brown, light grey, dark grey, light blue, light green, light cyan, light red,
 light magenta, yellow, white - which are the sheets' RGB values `#000000`,
 `#0000AA`, `#00AA00`, `#00AAAA`, `#AA0000`, `#AA00AA`, `#AA5500`, `#AAAAAA`,
 `#555555`, `#5555FF`, `#55FF55`, `#55FFFF`, `#FF5555`, `#FF55FF`, `#FFFF55`,
-`#FFFFFF`; the key `#FF00FF` is the transparent pixel and anything else is a
-build error (`tools/cpwdat.py` names the file, cell and pixel).
+`#FFFFFF`; the sheets' own key colour `#FF00FF` (not an icon's KEY) is the
+transparent pixel and anything else is a build error (`tools/cpwdat.py` names the file, cell and pixel).
 
 **Measured (2026-11-21, 13 catalog entries): 14,642 bytes** - header
 16, icons 12,800, catalog 832, strings 994 - 5,290 bytes packed (LZ4) when it
 was a file of its own. **Driver size pass 2: 13,422 bytes** - icons 11,840
 (the six duplicate 16×16 cells stored once, -960), catalog 572 (the records'
-20 reserved bytes gone, -260). Each new driver adds 44 bytes and its
+20 reserved bytes gone, -260). Each new driver adds a catalog record (44 bytes then, 16 since kern_mega size pass 3) and its
 description strings; the image's bound is `MOD_MAX_KB` (`kernel/mod.inc`), which
 `kernel.asm` checks at assembly.
 **With the joystick (§137, 2026-11-30, 15 catalog entries with §138's Zip
 drive): 14,466 bytes** - icons 12,640 (the joystick's 16×16 cell, distinct, is
 slot 26; its 32×32 is the thirteenth, +800), catalog 660, strings 1,150.
+**The CPWIDE size pass (2026-12-05, version 3): 12,211 bytes** - keys 39,
+icons 10,368 (the masks gone, -2,688; the three status marks no longer
+stored, -387 with their keys), catalog 660, strings 1,128 (with the
+Wallpaper's cells, 25 slots and 14 large icons). `CPWIDE.DRV`'s image went
+from 32,178 bytes to 29,144 and its file from 19,622 to 19,037 (measured one
+at a time: the masks -246, the large block first -107, the three marks about
+230); the key choice is the lowest free colour,
+which a greedy search for the best-packing key per icon beat by 14 bytes.
+**kern_mega size pass 3 (2026-12-05): 11,979 bytes** - keys 39, icons
+10,368, catalog 241 (15 records of 16 bytes and the 0 after them), strings
+1,331 (the long names moved in beside the lines): the header and the
+catalog's 26-byte name fields gone, -232.
 
 **One file, one read (the owner, driver size pass 2).** *"We have a policy
 against required sidecars, so if that is true then as part of this work
@@ -271698,18 +272389,24 @@ before the 360KB omission (2026-11-21), it cost 11 of that disk's 706
 512-byte clusters and one root directory slot. §135.12 has what the merge
 moved.
 
-A transparent pixel's colour nibble is 0 and means nothing; the drawer
-substitutes the ground. The sheets' cells are row-major: 16×16 cells 0-15
+A transparent pixel is a stored 0 nibble; the drawer substitutes the
+ground. The sheets' cells are row-major: 16×16 cells 0-15
 are page icons (Scheduler, Date/Time, Keyboard, Floppy, Drivers, Display,
 Sound, Theme, Dock, Hard disk, Network, Debug monitor, generic driver page,
 Mouse, Memory, Ports) and 16-31 the driver categories and status marks
 (Display, Sound, Storage, CD-ROM, RAM disk, Network card, Input, Memory,
 System, Screen saver, USB, Virtual machine, Unknown, OK, Error, Warning).
+**Cells 29-31, the OK, Error and Warning marks, are stored in no slot**
+(`CWD_S16_SKIP` / `CWD_S16_SKN`, the CPWIDE size pass): their one reader,
+the kit's `cpk_badge`, went when nothing called it, and the Drivers page's
+status column is text. The art stays on the sheet; giving a mark back a slot
+is a `CWI16_*` name in `cpwfmt.inc` and shorter skip.
 **A 16×16 index is a SLOT, not a cell**: six category cells are pixel for
 pixel a page icon (Display, Sound, Storage, Input, Memory and System are the
 Display, Sound, Hard disk, Mouse, Memory and gear pages'), so the block
-stores each distinct cell once, in sheet order - 26 slots; those six names
-are the earlier cell's slot and CD-ROM .. Warning are slots 16-25.
+stores each distinct stored cell once, in sheet order - 25 slots; those six
+names are the earlier cell's slot, CD-ROM .. Unknown are slots 16-22 and the
+joystick and the Wallpaper 23 and 24.
 `cpwfmt.inc` writes each name's cell after it (`; cell N`), and `cpwdat.py`
 and `t_cpwdat` both refuse a name whose slot does not hold its cell, or a
 sheet whose distinct cells are not `CWI16_N`. 32×32 indices 0-11 are the
@@ -271727,8 +272424,9 @@ Wallpaper's, 136.7.6, and cells 34-47 are the key colour and unused), and
 the Wallpaper's), both drawn by Codex from
 `docs/joystick/MOCKUP-PROMPT.md` and converted like the rest. The cell is
 distinct, so under driver size pass 2's one-slot-a-distinct-cell rule it is
-slot `CWI16_JOY` = 26 (with the Wallpaper's cell after it, 136.7.6,
-`CWD_S16_N` is 34 cells, `CWI16_N` 28 slots and `CWI32_N` 14). The wide face's class-to-icon pick (§135.3) maps `DRVC_JOY` (11)
+slot `CWI16_JOY` - 26 then, 23 since the status marks lost their slots
+(with the Wallpaper's cell after it, 136.7.6, `CWD_S16_N` is 34 cells,
+`CWI16_N` 25 slots and `CWI32_N` 14). The wide face's class-to-icon pick (§135.3) maps `DRVC_JOY` (11)
 to them.
 
 ### 135.7 The driver catalog - what a driver IS, outside the kernel
@@ -271736,8 +272434,9 @@ to them.
 `drv_tab` (§51) knows a driver's file, title, class and memory figure and
 nothing a user would call a description. A library that grows by dozens
 cannot put that in resident tables, so it lives in `drivers/catalog.toml`,
-one table per driver FILE, compiled into `CPWIDE.DAT`'s catalog: 44-byte
-fixed records -
+one table per driver FILE, compiled into `CPWIDE.DAT`'s catalog: 16-byte
+fixed records from `CWD_OFFCAT`, and a 0 byte where the next one's file
+would start -
 
 ```
 +0   db file[12]      8.3 name, NUL-padded - the key, matched against
@@ -271745,13 +272444,15 @@ fixed records -
 +12  db cat           CWC_*: 0 unknown, 1 display, 2 sound, 3 storage,
                       4 network, 5 input, 6 memory, 7 system
 +13  db icon          16x16 slot (a CWI16_*)
-+14  db long[26]      long name, NUL-terminated (<= 25 chars)
-+40  dw d1            offset (from the file's start) of description line 1
-+42  dw d2            ...of line 2, or 0
++14  dw text          offset (from the file's start) of its strings
 ```
 
-and the description lines themselves - NUL-terminated, at most 46
-characters each - in the string block at `offstr`. The constants are
+and the strings themselves after the catalog, three a record and each
+NUL-terminated: the long name (at most 25 characters), description line 1
+and line 2 (at most 46 each; an empty line 2 is none). The records stay
+fixed so `cpw_cat` steps over a mismatch with one add (it runs once a
+`drv_tab` row on every table build); the strings are read only for the row
+being drawn, by skipping NULs. The constants are
 `kernel/cpwfmt.inc`, which the module assembles with and `tools/cpwdat.py`
 checks against. A `drv_tab` row with
 no catalog entry is shown with the Unknown icon, its `drv_tab` title and no
@@ -271760,10 +272461,10 @@ description - a new driver works before anyone writes its entry.
 `drv_tab` row of any kernel without an entry, an entry whose file is no
 row's, a line over its limit, or an icon outside the palette.
 
-**The 13 entries (2026-11-21)** are every file `drv_tab` names on any kernel:
+**The 15 entries** are every file `drv_tab` names on any kernel:
 SOUND.DRV, HDD.DRV, ETHER.DRV, RAMDISK.DRV, NET.DRV, VMMOUSE.DRV (kern_emu),
-USBMOUSE.DRV, EMS.DRV, CDROM.DRV, HTTPFS.DRV, VESA.DRV, PCIETHER.DRV and
-PC1MOUSE.DRV. A file that is not a `drv_tab` row - THMPAL.DRV, HDDTOOL.DRV,
+USBMOUSE.DRV, EMS.DRV, CDROM.DRV, HTTPFS.DRV, VESA.DRV, PC1MOUSE.DRV,
+LIGHTPEN.DRV, JOYSTICK.DRV and ZIP.DRV. A file that is not a `drv_tab` row - THMPAL.DRV, HDDTOOL.DRV,
 the on-demand modules - has no entry and needs none. Each entry says what the
 driver does and what hardware it needs in plain words; the page shows the
 description in its details box. The file's header comment is the recipe for a
@@ -271817,9 +272518,13 @@ to a second opinion: green **Loaded**; grey **Off** (Not loaded); red **No
 hardware** (`DRVE_HW`); yellow **Error** (every other refusal). The DETAILS
 box says the full sentence. The **memory** is `drv_memk`'s figure through
 `CPG_DRVMEM` with §31.6.2's rules (`~`, the half KB, `+`). The **check box**
-shows the row's WANT bit (`DRVR_WANT`): a press on the boot column toggles it
-through `CPG_DRVWANT` - the want bit alone, answered and owed (§31.8), nothing
-loaded or unloaded - and repaints that one row.
+is the system's (`os88ui_glyph` through `CPG_GLYPH`, §13.15 - the solid
+square, never a private bitmap) and shows the row's WANT bit (`DRVR_WANT`). It
+behaves as every check box does (§13.8): a press on the boot column arms
+`CPW_ID0` + 8 + the list row and draws the box pressed, a drag off it draws it
+up and back on draws it down, and only a release over the same row toggles
+the bit through `CPG_DRVWANT` - the want bit alone, answered and owed (§31.8),
+nothing loaded or unloaded - and repaints that one row.
 
 **DETAILS** is the selected row's: the category's header icon (Display,
 Sound, Storage and Network have theirs; any other the gear), the long name, the
@@ -271836,9 +272541,12 @@ Four buttons (x 52, 116, 188, 300 from the box's left, 18 rows, the box's last
 | **Settings...** (+2) | the driver is loaded and publishes a page (§31.9: its class is among `drv_cp_class`'s) | selects that page in the list (`cpw_select`) |
 | **Ports...** (+3) | always | hosts the compact page's Ports view (§31.15): `[cp_dview]` = 1 and the hosted paint; its own Back (a hosted release) brings this page back whole (`cpw_dsync`) |
 
-A button arms `CPW_ID0` + its number on the press and is drawn down; the
-release draws it up and acts only if the pointer is still over it (§13.8.3).
-A greyed button arms nothing.
+A button arms `CPW_ID0` + its number on the press and is drawn down; a drag
+TRACKS it (§13.8.2: up while the pointer is off it, down again when it comes
+back, drawn only on a change - `[CPW_W_LIT]`); the release draws it up and
+acts only if the pointer is still over it (§13.8.3). A greyed button arms
+nothing. Every wide page's controls track the same way (`cpw_edge`, then the
+page's `*_drag`).
 
 **What each action redraws** (CLAUDE.md, Performance rules 1-2): a **tab** the
 two tabs whose look changed (the rest of the strip is stepped past at its
@@ -271899,45 +272607,48 @@ driver that answers that verb gets this page for nothing.
 | the desktop line | `Desktop` and three radios, Single / Right / Below (§31.10.2), on the group's last line - drawn only where `vid_dual_ok` allows a pairing, exactly as the compact page, and applied on the spot through `CPG_VIDARR` |
 | **Mode preview** group | a monitor drawn to the SELECTED mode's aspect - the screen in cyan inside a dark grey bezel, fitted to a 64×40 box (five fills, and the ground in four spans round it) - and two lines beside it: the resolution and the colours |
 | **Modes** group | for the VESA adapter: a filter strip (`All`, then one tab per colour depth the card offers - `256`, `32,768`, `65,536` - built from the records, never fixed), a header line, and a scrolling table (`cpk_table`) with the columns Resolution, Colours, Memory (the record's framebuffer KB) and Status. Status carries `current` (the running record, §120.10's `CH`), `recommended` (Auto's pick, `SI`) and `startup` (the record whose class is the `VE` byte; the Auto row when it is 0). The table's first row is **Auto** - "the recommended mode", the class byte 0. For any other adapter the group says what that adapter is in one line (it has one mode, §31.10); with the VESA adapter selected and no answer from the verb (an older `VESA.DRV`, CF = 1) the table is the Auto row alone and a line says so |
-| **Use mode at startup** | a check box (the Drivers page's tick box, §135.8, when live; the gate's glyph when greyed or pressed): ticked when the `VE` byte (`CFG_VE`, §120.2.3) is the selected row's class (Auto: 0). Ticking writes that class, un-ticking writes 0 (Auto), owed through `CPG_WDSET` - **the byte alone**; nothing switches. Greyed off the VESA adapter, and on the Auto row while it is ticked (there is nothing to un-tick to) |
-| **Force Color** | §31.10.4's box through `CPG_VGC`, greyed without a VGA **and while `[vid_kind]` = `VID_VESA`**: Force Color is a VGA BIOS power-on setting (§39.30) and its live half reloads DAC 0..63 with the EGA table, which on a packed 8bpp desktop is the desktop's palette (QA-4) - a fact (§47), through `cp_vid_fcok`, so the compact page's box greys alike. The bit is set from a planar display and is owed for the next start |
+| **Use mode at startup** | a check box (the system's glyph through `CPG_GLYPH` in every state, §13.15): ticked when the `VE` byte (`CFG_VE`, §120.2.3) is the selected row's class (Auto: 0). Ticking writes that class, un-ticking writes 0 (Auto), owed through `CPG_WDSET` - **the byte alone**; nothing switches. Greyed off the VESA adapter, and on the Auto row while it is ticked (there is nothing to un-tick to) |
+| **Force Color** | §31.10.4's box through `CPG_VGC`, greyed without a VGA - a fact (§47), through `cp_vid_fcok`, so the compact page's box greys alike. It is live on a VESA primary too (§120.15): its live DAC half would have overwritten the 8bpp desktop's palette, so the driver reloads its sixteen (`VXV_DAC16`); the BIOS record it sets is what a return to mode 12h, text or DOS reads |
 | **Apply** | switch now and keep: Set Primary's meaning (§31.10, §120.6) through `CPG_VIDSET` - AL = the selected adapter, CL = the selected row's class (Auto 0); the VESA kind has the driver pick first and leaves and comes back when it is already on the VBE. Greyed when the selection is what is running: the adapter is the running one and, for VESA, the row's record is the running record (Auto's is the recommended one) |
 | **Test...** | Apply for 15 seconds (§135.9.3). Greyed with Apply |
-| **Running mode** group | two lines: the running adapter and mode (`VESA 1024x768, 65,536 colours`), and the card (`VBE 3.0, 16 MB video memory` - the version word as major.minor, memory in MB from 1MB up, else KB; `VESA Display is not loaded` without the driver, `Restart to use VESA Display` when `vesa_row` is loaded but `VID_A_VESA` is not lit - VESA attaches at boot only, §120.4; the one-mode line under Modes says the same). The startup mode is the table's `startup` mark, not a line here. During a test this group's place is the **Keep this mode?** group |
+| **Running mode** group | two lines: the running adapter and mode (`VESA 1024x768, 65,536 colours`), and the card (`VBE 3.0, 16 MB video memory` - the version word as major.minor, memory in MB from 1MB up, else KB; `VESA Display is not loaded` without the driver - there was a `Restart to use VESA Display` for a loaded row whose `VID_A_VESA` was not lit, and since §120.14 the tick attaches at once, so that state cannot occur and no face carries the text (§120.14.3); the one-mode line under Modes says the same). The startup mode is the table's `startup` mark, not a line here. During a test this group's place is the **Keep this mode?** group |
 
 Colours are named from the depth (8 → 256, 15 → 32,768, 16 → 65,536) and,
 for the planar adapters, from the kind (VGA and EGA 16, Hercules and CGA 2).
 
-**One row per CLASS, and the row is the record the class reaches.** The
-class byte (§120.2.3) does not tell a 15bpp record from a 16bpp one, so a
-card that offers both at one geometry (QEMU offers ten records: 0110h/0111h,
-0113h/0114h, 0116h/0117h are such pairs) has records no class can select.
-S8 made `vx_find` answer the DEEPEST record of a class (ties: the first), so
-that the class means "this geometry at the best depth the card has for it",
-`VXV_PICK` lands on it and `VXV_NEXT` walks each class once (before S8 it
-answered the first, and the compact page's cycle stuck on 640x480x16 for
-ever, 0110h and 0111h each naming the other's class); and this table lists
-only the records `vx_find` would answer. On QEMU that is seven rows and Auto:
-640x400, 640x480, 800x600 and 1024x768 at 256 colours, the three larger at
-65,536. Rows keep the card's order (§120.10).
+**One row per CLASS, and the row is the record the class reaches.** Since
+`VXC_D15` (§120.28.3) the class byte tells a 15bpp record from a 16bpp one,
+so a card that offers both at one geometry (QEMU offers ten records:
+0110h/0111h, 0113h/0114h, 0116h/0117h are such pairs) has a class, and a
+row, for each, and only a mode the card lists twice has a record no class
+selects: the first keeps the class, as `vx_find` answers it. On QEMU that is
+ten rows and Auto: 640x400, 640x480, 800x600 and 1024x768 at 256 colours,
+the three larger at 32,768 and at 65,536. Rows keep the card's order
+(§120.10). (Until §120.28.3 the class did not tell the two apart; S8 made
+`vx_find` answer the DEEPER of a pair so that `VXV_NEXT` walked each class
+once, and the 15bpp records had no row.)
 
 #### 135.9.2 Geometry - one layout, two window sizes
 
 CONTENT-relative, from the content box, so the 616×408 and the 760×520
-window (§135.2) are the same arithmetic; `L` = `CPW_PX` + 4 = 125 and `R` =
-the content width - 5. Every text line is a 12-row ROW (`cpv_row`): two rows
+window (§135.2) are the same arithmetic; `L` = `CPW_PX` + 6 = 127 and `R` =
+the content width - 7. Every text line is a 12-row ROW (`cpv_row`): two rows
 of paper, one opaque run padded with spaces to the row's width in cells, two
 rows of paper, and the paper in the last few columns the cells do not reach -
-four primitives, and nothing written twice.
+four primitives, and nothing written twice. **Every run starts on a byte**
+(`font_run`'s single store, §6.1.1): a row inside a group starts at its
+frame + 1, so `L` + 1, `L` + 273 + 80 (the preview's lines) and `L` + 217
+(the right group's) are bytes, and the filter labels, the check boxes' and
+radios' labels and every button's centred words are laid to land on one.
 
 | block | rows | x |
 |---|---|---|
 | ground | 44..47, and the 3 rows above the status rule | the page area |
-| Adapter | 48..122: band, four row slots (60, 72, 84, 96), the desktop line (108), 2 rows of paper | `L`..`L`+255 |
-| Mode preview | 48..122: the picture in an 80×62 zone, its two lines beside it | `L`+260..`R` |
+| Adapter | 48..122: band, four row slots (60, 72, 84, 96), the desktop line (108: 'Desktop' 68 px, the radios at `L`+69, +141, +205, each label's row 12 past its glyph), 2 rows of paper | `L`..`L`+267 |
+| Mode preview | 48..122: the picture in an 80×62 zone, its two lines beside it | `L`+272..`R` |
 | Modes | 127..`C0`-5: band; the filter strip at +14 (14 rows, its row's paper round it); the header line at +30; the table from +42, `NV` = whole 12-row rows to 2 above the frame | `L`..`R` |
-| controls | `C0` = the status top - 54, 50 rows: the two check boxes (12-row glyph + row, 2 rows apart), then Apply and Test... (64×18, 4 apart) at `C0`+32 | `L`..`L`+211 |
-| Running mode / Keep this mode? | `C0`..`C0`+49 | `L`+216..`R` |
+| controls | `C0` = the status top - 54, 50 rows, from `L`+5 (5 columns of paper left of them): the two check boxes (12-row glyph + row, 2 rows apart), then Apply and Test... (64×18, 8 apart) at `C0`+32 | `L`..`L`+211 |
+| Running mode / Keep this mode? | `C0`..`C0`+49; Keep this mode?'s blue title row inside its frame, Keep and Revert (64×18, 8 apart) 9 in | `L`+216..`R` |
 
 At 616×408 the table holds 12 rows, at 760×520 21. The list's ground, rules,
 header strip and status line are the chrome's (§135.3) and never redrawn by
@@ -272021,7 +272732,7 @@ REVERT:  IDLE, [cp_tickp] = CP_ITIME;
 - **A test into a smaller desktop**: after any switch `wm_refit` clamps the
   window, and a content box under the face's 616×408 is §135.2's small
   state. On the Display page during a test that state is the **Keep this
-  mode?** group alone, at content (4, 4), 264×50 - so a test of 640x400, of
+  mode?** group alone, at content (7, 7), 264×50 - so a test of 640x400, of
   a Hercules (720×348) or of a CGA (640×200) can still be kept or reverted
   with the mouse, and Esc and the countdown need nothing visible. Kept, the
   panel shows §135.2's line until it is closed and opened again; reverted,
@@ -272103,9 +272814,9 @@ R = content width - 9; "extra" = content height - 389, so 0 at 616x408 and
 
 | element | where | what |
 |---|---|---|
-| four cards | y 52 (`CPT_TOP`), x = L + i x (w + 8), i = 0..3 = `THM_BRIGHT`, `THM_DARK`, `THM_COLOR`, `THM_WIN`; w = (content width - 161) / 4 (113 / 149); h = 84 + extra / 2 (84 / 140) | a miniature desktop, menu bar, window and title bar, drawn from a table of rects (`cpt_tab`) in the THEME'S OWN pens: the row is `thm_tab`'s Bright / Dark row, and for Color and Windows the live Color row `THM_CROW` (a Windows card wears the Color row, §76.14.13, with a bevelled grey window), so a changed preset previews truthfully; a dithered desktop (`THM_DITHER`) is `gfx_fill_gray`. Under it its name, centred. The LIVE theme (`[thm_kind]`) has a 2 px blue ring and its name on a blue bar; the rest a 1 px black ring |
+| four cards | y 52 (`CPT_TOP`), x = L + i x (w + 8), i = 0..3 = `THM_BRIGHT`, `THM_DARK`, `THM_COLOR`, `THM_WIN`; w = (content width - 161) / 4 (113 / 149); h = 84 + extra / 2 (84 / 140) | a miniature desktop, menu bar, window and title bar, drawn from a table of rects (`cpt_tab`) in the THEME'S OWN pens: the row is `thm_tab`'s Bright / Dark row, and for Color and Windows the live Color row `THM_CROW` (a Windows card wears the Color row, §76.14.13, with a bevelled grey window), so a changed preset previews truthfully; a dithered desktop (`THM_DITHER`) is `gfx_fill_gray`. Under it its name, centred to the nearest byte (`font_run`'s single store, §6.1.1 - as is every run on the page: the Window animations label, Customize... 4 px further left and Settings... 4 px further right than they were). The LIVE theme (`[thm_kind]`) has a 2 px blue ring and its name on a blue bar; the rest a 1 px black ring |
 | COLOR PRESETS | group at y = 52 + h + 8, 60 tall, x L..R | the eight rows of `drivers/thmpal/thmrows.inc` (the same macro `THM_PRESET_ROWS`, so THMPAL.DRV and this page cannot disagree about a colour) as 28x32 swatches at x = L + 14 + 38 i: the title colour (row byte 3) over the desktop colour (byte 5) in a black outline; the live preset (the 'TP' byte, `[drv_cfg + CFG_THMP]`), while the theme is Color or Windows, has a 3 px blue ring. **Customize...** right-aligned in the group |
-| Effects | group at y = presets + 68, 56 tall, x L, half the width | "Window animations" and an On / Off tab strip (`cpk_tabs`) over `[wm_animon]`. §11.99's zoom IS this setting (the compact page's second group, `CFG_ANIM`), so the mockup's separate "Desktop zoom" box is not drawn: it would be a second control for the same byte |
+| Effects | group at y = presets + 68, 56 tall, x L, half the width | "Window animations", the system's CHECK BOX (`CPG_GLYPH`, §13.15) over `[wm_animon]` - it was an On / Off tab strip, which no other on/off setting in the system is. §11.99's zoom IS this setting (the compact page's second group, `CFG_ANIM`), so the mockup's separate "Desktop zoom" box is not drawn: it would be a second control for the same byte |
 | Screen Saver | group beside it, x L + half + 8 .. R | a 96x34 black picture with ten stars (primitives, no bitmap) and **Settings...** |
 
 **Acting.** A card or a swatch acts on the PRESS, as the compact radio does
@@ -272113,12 +272824,13 @@ R = content width - 9; "extra" = content height - 389, so 0 at 616x408 and
 nothing drawn). **A click draws no card and no swatch itself**: `cp_thm_apply`
 asks `cp_repost`, `ui_task` repaints every window - this one included, through
 `CWV_PAINT` - so the frame moves with the world, once, and nothing is drawn
-twice. The animation strip acts on the press, writes `[wm_animon]`, owes
-`SYSTEM.CFG` (`CPG_WDSET`) and redraws the one strip (nothing else is on
-screen to repaint). **Customize...** (`CPG_THMCUST`) and **Settings...**
-(`CPG_SAVER`) are armed (`CPW_ID0` + 1 and + 2, the pressed look drawn at
-once) and fire on the release, only if it lands inside the same rect - the
-compact page's rule (§13.7).
+twice. The **Window animations** box (with its label one target) is armed
+(`CPW_ID0` + 3), drawn pressed, tracked, and on a release over it toggles
+`[wm_animon]`, owes `SYSTEM.CFG` (`CPG_WDSET`) and redraws the one box
+(nothing else is on screen to repaint). **Customize...** (`CPG_THMCUST`) and
+**Settings...** (`CPG_SAVER`) are armed (`CPW_ID0` + 1 and + 2, the pressed
+look drawn at once), track the pointer (§13.8.2) and fire on the release,
+only if it lands inside the same rect - the compact page's rule (§13.7).
 
 **Presets: the decision.** A preset is applied with ONE click and no driver
 ABI change (`THMV_ABI_VER` and THMPAL.DRV are untouched; the dialog stays
@@ -272366,7 +273078,7 @@ in it is trusted (§19: every byte read off a disk is hostile).
 |---|---|---|
 | 0 | 4 | `'WALP'` |
 | 4 | 1 | version, 1 |
-| 5 | 1 | flags, 0 (a reader refuses any set bit) |
+| 5 | 1 | flags: bit 0 = a 16-entry RGB565 palette follows the mono tile (§120.25); every other bit 0 (a reader refuses any other set bit) |
 | 6 | 1 | `cw`, the colour tile's width in pixels: 8, 16, 32 or 64 |
 | 7 | 1 | `ch`, its height: 1..64 |
 | 8 | 1 | `mw`, the mono tile's width: 8, 16, 32 or 64 |
@@ -272375,8 +273087,9 @@ in it is trusted (§19: every byte read off a disk is hostile).
 | 18 | 2 | 0, reserved |
 | 20 | `ch` x `cw`/2 | the colour tile, row-major, PACKED 4bpp: two pixels a byte, the high nibble leftmost, each a palette index 0..15 |
 | ... | `mh` x `mw`/8 | the mono tile, row-major, bit 7 leftmost, **1 = a LIT (white) pixel** - the framebuffer's own sense, as `OSAPI_GFX_BLIT1`'s band (§5.4.2) |
+| ... | 32 | only with flags bit 0: the palette, 16 little-endian RGB565 words, entry *i* the colour of colour-tile index *i* (§120.25) |
 
-The largest file is 20 + 2,048 + 512 = 2,580 bytes (`WL_FMAX`). The kernel's
+The largest file is 20 + 2,048 + 512 = 2,580 bytes (`WL_FMAX`); a file with a palette (flags bit 0, 32 more bytes, §120.25) is held to the same 2,580, so it cannot carry a 64 x 64 mono tile beside a 64 x 64 colour one (480 bytes of mono at most - the built-ins' is 256). The kernel's
 reader (`WALL.DRV`'s `wl_check`) refuses a file SHORTER than the header's
 sum or longer than `WL_FMAX`, and ignores the bytes between - the active copy
 is always `WL_FMAX` bytes, zero-padded past its tile (§136.4.1's save rule).
@@ -272556,9 +273269,9 @@ WIN95.DRV's `thv` shape (§76.14.2) without the table: a module's slot block
 is ALREADY a far-pointer table that `mod_check` arms, `mod_disarm` points at
 `mod_gone` (which answers CF = 1 and draws nothing - exactly "no wallpaper")
 and kern_mega converts on every path (`mega_mods_fix` at the switch,
-`mod_hi` for a load in protected mode, `mod_hiboot` for a module the boot
+`mod_hi` for a load in protected mode, `mega_modhi` for a module the boot
 loaded) - so `thv`'s separate conversion in `mega_mods_fix` /
-`mega_modvfixf` is not needed and `mega.inc` is not touched. `WALL.DRV`
+`mega_modhi` is not needed and `mega.inc` is not touched. `WALL.DRV`
 writes nothing of its own segment into the kernel.
 
 The module adds the display's origin back - `[vid_ox]` / `[vid_oy]`, which
@@ -272707,7 +273420,7 @@ kern_mega, behind `%define WAL_PAGE` (set in `ctrl.inc` beside the
 #### 136.7.1 The sidebar row, the header and the record
 
 `cpw_lay`'s APPEARANCE group becomes Theme, **Wallpaper**, Dock. Its 16x16
-icon is `CWI16_WALL` (slot 27, cell 33) and its header icon `CWI32_WALL` (13), a framed
+icon is `CWI16_WALL` (slot 24 since the CPWIDE size pass, cell 33) and its header icon `CWI32_WALL` (13), a framed
 landscape in the sheets' style; the description line is "Cover the desktop with
 a repeating picture." The record (`CP_IWAL`) is a `cp_items` row of
 `ctrl.inc`; the wide face names it only through `cpw_lay` and `cpw_rtab`. At
@@ -272724,14 +273437,14 @@ both window sizes.
 
 | element | where | what |
 |---|---|---|
-| Gallery group | x L .. L + 285, y 52 (`CPL_GY`) .. GB, GB = STY - 85 (290 / 402) | `cpk_group` titled "Gallery" |
-| a card | column c = k mod 4 at x = L + 4 + 70 c; row r = k / 4 at y = 68 + 82 r; 68 x 80 | k = 0 is **None**, k = 1.. are the files in directory order. The picture is 64 x 64 at (+2, +2); under it a 12-row label band (y + 66 .. + 77) with the 8-character name centred in one `font_run` (64 px, exactly the picture's width) between a 2-row pad above and below; the ring is the outer 2 px. A **selected** card has a 2 px blue ring and white on blue; the **live** one (the wallpaper in force, `CPG_WALL` AL = 0) a 2 px black ring; any other a 1 px black ring over 1 px white. Rows: (GB - 72) / 82 but at most 3, so 2 at 616x408 and 3 at 760x520: the gallery holds `4 rows - 1` = **7 / 11 files** and a directory with more shows the first 7 / 11 |
+| Gallery group | x L .. L + 293, y 52 (`CPL_GY`) .. GB, GB = STY - 85 (290 / 402) | `cpk_group` titled "Gallery" |
+| a card | column c = k mod 4 at x = L + 5 + 72 c (the picture and its label's run at + 2: a byte); row r = k / 4 at y = 68 + 82 r; 68 x 80 | k = 0 is **None**, k = 1.. are the files in directory order. The picture is 64 x 64 at (+2, +2); under it a 12-row label band (y + 66 .. + 77) with the 8-character name centred in one `font_run` (64 px, exactly the picture's width) between a 2-row pad above and below; the ring is the outer 2 px. A **selected** card has a 2 px blue ring and white on blue; the **live** one (the wallpaper in force, `CPG_WALL` AL = 0) a 2 px black ring; any other a 1 px black ring over 1 px white. Rows: (GB - 72) / 82 but at most 3, so 2 at 616x408 and 3 at 760x520: the gallery holds `4 rows - 1` = **7 / 11 files** and a directory with more shows the first 7 / 11 |
 | None's picture | the card's 64 x 64 | the THEME'S OWN ground in miniature: `thm_tab`'s desktop colour for `[thm_kind]` (Color and Windows wear the live Color row, as the Theme cards do, 135.11), `gfx_fill_gray` when it is the dither |
 | a file's picture | the card's 64 x 64 | the file's COLOUR tile tiled 1:1 into a 64 x 64 buffer (the tile repeats when `cw` < 64 or `ch` < 64) and put down in ONE `OSAPI_GFX_BLIT4` |
-| Preview group | x L + 294 .. R, y 52 .. GB | `cpk_group` titled "Preview" |
+| Preview group | x L + 302 .. R, y 52 .. GB | `cpk_group` titled "Preview" |
 | the monitor | 112 x 106, centred in the group's body | a bezel (light grey in a black outline: 8 fills), the 96 x 72 screen, a neck and a base (3 fills). The screen is ONE `OSAPI_GFX_BLIT4` of the selected tile tiled to 96 x 72 with a miniature menu bar and window (7 rects) composed into the same buffer, so no pixel is drawn under another. A monitor shows the wallpaper at 1:1 of a 640x480 desktop's detail, as the mockup does. **With no card selected** - the live wallpaper is none of the gallery's (a Browse answer, an import, 136.7.3) - the selected tile is the LIVE one: the page reads `SYSTEM\APPDATA\DESKWALL.WAL` (136.4) into the claim's live slot (136.7.5) once per live name and previews its colour tile the same way; None's ground stands only when that file cannot be read or is not a 136.2 `.WAL` |
-| File information group | x L .. R, y IT = STY - 77, 42 tall | "File information"; two lines at (L + 8, IT + 16) and (L + 8, IT + 28), each a 56-cell opaque run. File: `BRICKS.WAL - 64 x 64, 16 colours,` / `mono version included - 2.5K`; the size is the file's, in K to one decimal. None: `None` / `The desktop keeps its theme's ground.` |
-| **Apply** | x R - 79 .. R, y BT = STY - 28, 18 tall | `cpk_button`, the default look (`OS88UI_DEF`); greyed (`OS88UI_DIS`, a fact: nothing to commit) while the selected card is the live one |
+| File information group | x L .. R, y IT = STY - 77, 42 tall | "File information"; two lines at (L + 7, IT + 16) and (L + 7, IT + 28) - a byte - each a 56-cell opaque run. File: `BRICKS.WAL - 64 x 64, 16 colours,` / `mono version included - 2.5K`; the size is the file's, in K to one decimal. None: `None` / `The desktop keeps its theme's ground.` |
+| **Apply** | x R - 83 .. R - 4 (its word on a byte), y BT = STY - 28, 18 tall | `cpk_button`, the default look (`OS88UI_DEF`); greyed (`OS88UI_DIS`, a fact: nothing to commit) while the selected card is the live one |
 
 #### 136.7.3 What a click does
 
@@ -272752,8 +273465,8 @@ characters, the compact face's toast too, 136.8.4) for any other reason, and
 leaves the page as it was.
 
 **Browse...** (D13, D14; the compact face's twin is 136.8.5, the gate's verb is
-136.12) is a `cpk_button` in the normal look, x R - 163 .. R - 84 at y BT, 18
-tall, the 5 px left of Apply's default ring; it is never greyed, since a file
+136.12) is a `cpk_button` in the normal look, x R - 171 .. R - 92 at y BT, 18
+tall (its word on a byte), 6 px left of Apply's default ring; it is never greyed, since a file
 can always be asked for. It is armed with `CPW_ID0` + 2, drawn pressed, and
 fires on the release inside the same rect, like Apply. The release is
 `CPG_WALL` AL = 5 (BROWSE), which opens the Standard File dialog on the panel
@@ -272804,6 +273517,26 @@ calls, the monitor (11 fills + 1 blit), two info runs and two buttons: about
 **140 calls = 140 x 756 us = ~110 ms of fixed cost** plus the blits (flat in
 run density on VGA, 5.4.1.3). A card press is 12 fills, 2 runs, 1 blit and 2
 runs: about **20 calls, 15 ms**. A press that changes nothing draws nothing.
+
+#### 136.7.4.1 An empty gallery says why
+
+A gallery of None alone is a legal page, and without a word it reads as the
+wallpapers having vanished. The page records why in its page block
+(`CPL_ERR`) and the File information group says it, on its first line with the
+second blank, in place of the selection's, **while the selection is None or no
+card** (a file's card keeps its own information). It is information, not an
+alert: no toast, nothing greyed beyond what 136.7.3 already greys. One line a
+case, because `CPWIDE.DRV` is close to `MOD_MAX_KB`.
+
+| `CPLE_*` | when | the line |
+|---|---|---|
+| `MEM` 1 | the heap claim was refused | `Not enough memory to list them. Close an app.` |
+| `DISK` 2 | the boot volume did not mount, a folder's stat or move failed with anything but `FERR_NOENT`, or the walk ended with anything but `FERR_NOENT` (cards already read stay) | `Cannot read the system disk.` |
+| `DIR` 3 | `SYSTEM` or `WALLPAPR` is absent, or is not a folder | `No SYSTEM\WALLPAPR folder on the boot disk.` |
+| `NONE` 4 | the walk finished and no file was taken (none there, or none that reads and passes 136.2) | `No wallpapers found in SYSTEM\WALLPAPR.` |
+
+The reason lasts as long as the claim's visit: leaving the page and coming
+back, or reopening the panel, looks again.
 
 #### 136.7.5 The page's bytes
 
@@ -272857,7 +273590,7 @@ drawn over the third row's first spare key cell) and the 32x32 sheet grows
 to 448x32; no existing index moves. Since main's driver size pass 2
 (§135.6) the assets are assembled into `CPWIDE.DRV`'s image and the 16x16
 block stores each DISTINCT cell once: the Wallpaper cell is distinct, so it
-is slot 27 (`CWI16_WALL`, `; cell 33`, `CWD_S16_N` 34, `CWI16_N` 28) and the
+was slot 27 (`CWI16_WALL`, `; cell 33`, `CWD_S16_N` 34, `CWI16_N` 28; 24 of 25 since the CPWIDE size pass) and the
 32x32 one `CWI32_WALL` 13 (`CWI32_N` 14). The two cost `CPWIDE.DRV` 160 +
 640 = 800 bytes of image. (Before the joystick merged, 2026-11-30, the
 Wallpaper held cell 32 / slot 26 and cell 12 on a re-laid 11 x 3 sheet.)
@@ -274182,7 +274915,9 @@ or stops answering, or the dead zone or a reset moved its square.
 `Calibrate...` (greyed while no axis of the type answers - a fact, §47)
 replaces the page with the calibration layout: a banner (white on blue) saying
 the step, the stick A box showing the RAW position of the port axes behind
-stick A (2,048 counts full scale), a table with one row per port axis the
+stick A (2,048 counts full scale; as not answering - "Not connected", no
+crosshair - unless BOTH of those axes answer: an X with no Y once put the dot
+at the box's left edge), a table with one row per port axis the
 type uses - `X1` `Y1` `X2` `Y2`: the raw count now, the least and the most
 seen since the calibration began - the progress row (`1 Upper left`,
 `2 Lower right`, `3 Centre`: ticked once done, highlighted while current,
@@ -274251,7 +274986,7 @@ DH below 4 is 1bpp). On 1bpp the lines, dot and bars are black, a caption
 strip and the calibration banner are white on black, a lamp is black when
 lit and an outlined disc when not, and a greyed label is the pen's
 checkerboard (§47, §39.4). Every layout is laid out from the pane's size, so
-EGA, CGA and Hercules get the compact face and VGA/VESA the wide one.
+EGA, CGA and Hercules get the compact face and VGA, VESA and MCGA the wide one.
 
 #### 137.6.9 Cost, measured (J5)
 
@@ -276136,7 +276871,30 @@ fullscreen VGA Mode 13h (320×200×256) with runtime switching between the two.
   and `build/doom32.bin`, and `make doomhdd` assembles a bootable FAT16 test
   hard-disk image (`build/doomhdd.img`) carrying `DOOM.O88`, `DOOM32.BIN`, and
   `DOOM1.WAD` for QEMU / Bochs / 86Box.
-- **32-bit i386 compilation and linking.** `clang -target i386-none-elf -m32 -march=i386 -O2 -ffreestanding -fno-builtin -fno-pie -fno-stack-protector` compiles the DOOM engine and `apps/doom/dg_os88.c` into ELF32-i386 object files, and `tools/elf32flat.py` links them with zero external linker dependency into a flat binary (`DOOM32.BIN`) loaded at offset `0x00001000` of the 32-bit flat segment (`0x00000000..0x00000FFF` is reserved for `SEG_CALL32`'s 32-bit IDT and IRQ/hostcall stubs).
+- **32-bit i386 compilation and linking.** `clang -target i386-none-elf -m32 -march=i386 -mno-80387 -O2 -ffreestanding -fno-builtin -fno-pie -fno-stack-protector` compiles the DOOM engine and `apps/doom/dg_os88.c` into ELF32-i386 object files, and `tools/elf32flat.py` links them with zero external linker dependency into a flat binary (`DOOM32.BIN`) loaded at offset `0x00001000` of the 32-bit flat segment (`0x00000000..0x00000FFF` is reserved for `SEG_CALL32`'s 32-bit IDT and IRQ/hostcall stubs).
+- **Nothing but the 386's integer instructions.** `-march=i386` alone does
+  not ensure it, for two reasons:
+  - LLVM's x86 backend treats `BSWAP` (a 486 instruction) as always
+    available. It folds byte shuffles such as `sha1.c`'s
+    `SHA1_UpdateInt32` into `BSWAP`, and a real 386SX takes `#UD` there,
+    during `I_Init`.
+  - `-msoft-float` still emits x87 code inline.
+
+  So `apps/doom/build32.py`:
+  - compiles each file to assembly (`-S`);
+  - writes each `bswapl %reg` as the 386's `pushfl` / `rorw $8` /
+    `rorl $16` / `rorw $8` / `popfl` (`fix_486`; the flags are kept because
+    `BSWAP` leaves them alone);
+  - assembles the result with `-march=i386`. Without it, the assembler pads
+    alignment with the `0F 1F` long NOP of P6 and later CPUs;
+  - refuses the link when an object still holds a 486-or-later opcode
+    (`check_386`: `BSWAP CMPXCHG XADD CMOVcc CPUID RDTSC` …, and the long
+    NOP);
+  - refuses the link when any object other than `os88float.o` holds an x87
+    opcode (`check_no_x87`).
+
+  Row `doomfloat` (`tests/unit/t_doomfloat.py`) proves both gates and the
+  rewrite on the host.
 
 ### 141.2 Kernel ABI: `SEG_FLAT32` and `SEG_CALL32` (§50.6.11)
 
@@ -276146,7 +276904,9 @@ implemented entirely in `section .mega` with state in `MEGA_SEL_MXT` (above
 conventional resident bytes** in `kern_mega`.
 
 - Both verbs refuse (`CF = 1`) on every real-mode kernel and on `kern_mega`
-  below `CPU_386` (286 machines).
+  below `CPU_386` (286 machines). The test is `[cpu_tier] >= CPU_386`, never
+  equality: every 386-class CPU and every later one passes, the 386SX, the
+  386DX, the 486 and the Pentium alike.
 - `MEGA32_CTX` (30 bytes, caller's DS:SI):
   - `+0x00` `dw cs32`: 32-bit code selector from `SEG_FLAT32` (`ds32 = cs32 + 8`)
   - `+0x02` `dw host_cb`: near offset in caller's 16-bit CS (0 = none) for synchronous 32→16 host callbacks
@@ -276170,9 +276930,48 @@ conventional resident bytes** in `kern_mega`.
 ### 141.3 Package layout, arena, and refusal paths
 
 - `apps/doom/doom.asm` assembles `DOOM.O88` (`OS88_HIGH | OS88_HIGHMEM | OS88_F_ICON`, `PKG_MEGA` arm). On non-mega kernels or below `CPU_386`, `doom_entry` toasts `"Needs kern_mega + 386+"` and returns `CF = 1` (§20.18, §47).
-- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE` (`BX = HUGE_NOBRIDGE`), sizing dynamically up to 6,144 KB (minimum 2,560 KB). If the pool lacks 2,560 KB contiguous, `doom_entry` toasts `"Need 2.5MB extended RAM"` and refuses cleanly.
+- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE` (`BX = HUGE_NOBRIDGE`), sizing dynamically up to 8,192 KB (`DM_MAX_KB`), leaving 128 KB of the pool to the kernel. If the pool lacks 3,072 KB (`DM_MIN_KB`) plus that 128 KB contiguous, `doom_entry` toasts `"Need 3MB extended RAM"` and refuses cleanly.
+- Flat pair: `SEG_FLAT32` over the arena (§141.2). A refusal toasts its reason from `AX`. `4` is `"Out of LDT selectors"`, and `2` or `3` is `"32-bit segment refused"`. Any other `AX` is `"Needs a newer os8088"`. A `kern_mega` older than the verb (before #456) refuses `BL = 15` with `AX` unchanged, which still holds the KB asked. `PKG_FMT` did not change, so the loader does not stop an old install from starting a `DOOM.O88` that the Wire or a copy brought to it (§20.2.0.1).
 - `DOOM32.BIN` is read from the launch folder (or `\DOOM\`) into the flat arena at offset `0x1000` using the huge claim's 64 KB window selectors, followed by zeroed BSS, a 64 KB stack at the top of the arena, and DOOM's zone heap (`Z_Init`) occupying the remaining contiguous megabytes.
 - IWAD discovery: opens the argument file (`OSAPI_ARG_FILE`) if launched on a `.WAD`, else searches the launch folder and `\DOOM\` / `C:\` for `DOOM1.WAD`, `DOOM.WAD`, `DOOM2.WAD`, `FREEDOOM1.WAD`, `FREEDOOM2.WAD`. Lumps are read on demand through the host callback using `OSAPI_FILE_READ_SEQ` / `OSAPI_FILE_READ_AT`.
+
+#### 141.3.1 The float runtime: a 387 is optional
+
+`-mno-80387` makes every `float` and `double` operation a compiler-rt libcall.
+`apps/doom/os88float.c` provides each one, and each helper picks its path at
+the call, as `apps/os88fp.inc` does (§84.7).
+
+- **The libcalls:**
+  - `__add/__sub/__mul/__div` in `sf3` and `df3`;
+  - `__extendsfdf2` and `__truncdfsf2`;
+  - `__floatsisf`, `__floatunsisf`, `__floatsidf`, `__floatunsidf`;
+  - `__fixsfsi`, `__fixdfsi`, `__fixunssfsi`;
+  - the compares `__lt/__le/__eq/__ne/__gt/__ge/__unord` in `sf2` and `df2`,
+    with compiler-rt's return conventions.
+
+  Floats are returned in `EAX` and doubles in `EDX:EAX`. The same file
+  provides `atof`, `fabs` / `floor` / `ceil`, and the `%f` / `%g` that
+  `vsnprintf` uses (`os88_fmt_double`).
+- **The x87 decision.** `DOOM.O88` reads `CPU_F_X87` from `OSAPI_CPU_INFO`
+  (§84.6) in `doom_entry` and passes it to the 32-bit side as `os88_sysinfo_t`
+  `+15 has_x87` (`HC_GET_INFO`). `DOOM_CMD_INIT` calls
+  `os88_float_init(has_x87)`, which runs `fninit` once when a coprocessor is
+  present. Code that runs before init takes the software path.
+- **With a 387**, the four arithmetic operations in each width run on the
+  coprocessor:
+  - single precision is `flds` / op / `fstps`;
+  - double precision sets precision control to 53 bits around the operation
+    and then restores the control word.
+
+  Each sequence is bracketed as `pushfl` / `cli` … `fwait` / `popfl`, because
+  the kernel saves no x87 state across a task switch. The conversions and
+  compares are exact, so they always run on the integer path.
+- **Without a 387** the work is integer IEEE-754 with round-to-nearest-even,
+  subnormals, and overflow to infinity. It agrees bit for bit with the
+  hardware.
+- **Cost.** DOOM's renderer and play code are fixed point. Floats appear
+  only in config parsing and saving, the `-timedemo` summary, and the
+  mouse-speed box, so the helpers are cold.
 
 ### 141.4 Windowed and Fullscreen display modes
 
@@ -276186,11 +276985,1578 @@ conventional resident bytes** in `kern_mega`.
   - Inside the bracket, VGA DAC registers (`0x3C8`/`0x3C9`) receive DOOM's full 256-color PLAYPAL directly (6-bit VGA DAC values), and each frame copies 64,000 bytes straight into `FSI_SEG:0` (`A000:0000`) via 32-bit `rep movsd`.
   - Exited cleanly back to the desktop window via `Alt+Enter` (`os88alt_edge` on `OSAPI_KEY_MAP`) or `F10` / quitting DOOM, without restarting the engine or losing game state.
 
+#### 141.4.2 When DOOM stops
+
+DOOM can stop instead of quitting in two ways, and the window then names
+which one.
+
+- **The causes:**
+  - `SEG_CALL32` returns `CF = 1` from any `DOOM_CMD_*`, including the
+    fullscreen loop. The reason is a CPU exception in the 32-bit code, or one
+    of `SEG_CALL32`'s own refusals.
+  - `I_Error` exits through `HC_EXIT` with a message.
+- **What the window shows.** The window stays open and its body shows the
+  reason, centred where `Loading DOOM...` was. The reason is also toasted:
+  - for a fault: `DOOM fault VVV @EEEEEEEE`, where `VVV` is the returned
+    `fault_vec` (`0x100 | vector`; `1FF` is a vector the 32-bit IDT does not
+    route) and `EEEEEEEE` is the 32-bit `fault_eip`;
+  - for a refusal: `DOOM fault 000 @0000000N`, where `N` is the refusal
+    code;
+  - for `I_Error`: its message, cut at the first control character and at
+    24 characters.
+- **After it stops,** `DOOM32` is never entered again. The next close
+  request closes the window: the close box or `Game > Quit`.
+- **A plain quit closes at once.**
+- **Why the window waits.** A package that toasts and then closes takes its
+  toast with it (`toast_owner_gone`, §59.6). Until this change a fault's
+  toast was raised and then dropped by the `WM_CLOSE` that followed, so a
+  crash on a 386 looked like DOOM closing itself.
+
 ### 141.5 Input and menu bar
 
 - **Keyboard**: full scancode polling via `OSAPI_KEY_MAP` (`KEYMAP_BYTES`) in both windowed (while frontmost) and fullscreen modes, translating XT set-1 scancodes into DOOM `KEY_*` press/release events (arrows/WASD, Ctrl fire, Space use, Shift run, `,`/`.` strafe, `1`-`7` weapons, Tab automap, Esc menu, Enter, Y/N, `F1`-`F10`, `+`/`-` screen size, Pause).
 - **Mouse**: relative motion and buttons via `OSAPI_MOUSE_REL` + `OSAPI_MOUSE` inside fullscreen mode (and when captured in windowed mode) fed as `ev_mouse` events.
 - **Menu bar**: `Game` (`Full Screen / Windowed` `Alt+Enter`, `Open WAD...`, `Pause`, `Quit`) and `Help` (`Controls`, `About DOOM...`).
+
+### 141.6 Sound: effects through the Sound Blaster, music on its FM chip
+
+DOOM plays its digitized sound effects through `SOUND.DRV`'s stream (§34.5)
+and its MUS music on the FM chip, claimed whole (§34.12), at the same time.
+Both go through the 32-bit side's `DG_sound_module` and `DG_music_module`
+(`apps/doom/os88snd.c`, `apps/doom/os88mus.c`), which i_sound.c reaches
+because `build32.py` compiles with `-DFEATURE_SOUND`. `apps/doom/libc/SDL_mixer.h`
+is an empty header that satisfies i_sound.c's include. No upstream file
+changes.
+
+#### 141.6.1 What a machine gets
+
+The route is decided once, at `I_InitSound` (`HC_SND_OPEN`, on the UI task
+inside `DOOM_CMD_INIT`'s `W_ONWAKE`), from `OSAPI_SND_CAPS`:
+
+| caps (`DX` bit 1: a sound driver is loaded) | effects | music |
+|---|---|---|
+| `PCM_BG`, `EXTBLK`, `STEREO`, `PCM16` (SB16) | 16-bit stereo, 11,025 Hz | OPL3 when `SND_FM_INFO` says so, else OPL2 |
+| `PCM_BG`, `EXTBLK`, `STEREO` (SB Pro) | 8-bit stereo, 11,025 Hz | as above |
+| `PCM_BG`, `EXTBLK` (SB, SB 2.0) | 8-bit mono, 11,025 Hz | OPL2 |
+| `FM` only (the AdLib tier, §34.8) | none | OPL2 |
+| `DX` bit 1 clear: no driver | none | none |
+| `PCM_BG` without `FM` (QEMU's `sb16` with no `adlib`) | as the rows above | none |
+
+- **The driver test is `DX` bit 1, never `BL`.** `BL` says where a tone
+  goes, and that is the FM chip's tone tier (§34.8): a card whose OPL is
+  missing answers `BL` = 0 with its PCM caps set. The first build tested
+  `BL` and opened no effects on QEMU's `sb16` without an `adlib`, which row
+  `doomsound`'s `nofm` leg found.
+- **Each half falls back alone.** A refused format (verb 11) opens the next
+  row's; a refused stream leaves the music, and a refused FM claim (another
+  package holds the chip) leaves the effects. Nothing is toasted: DOOM's own
+  startup log (`HC_LOG`, port E9h) names the route as
+  `os88snd: sfx <fmt> <rate> blk <n> / mus <OPL2|OPL3> <ch>` or `... none`.
+- **The rate is DOOM's own**, 11,025 Hz, so a sound lump at that rate is
+  played byte for byte. A lump at any other rate is stepped (16.16) to it.
+- **DOOM's own Sound Volume menu is the volume control.** Effects volume 0
+  mixes nothing; music volume 0 keeps the song's clock and keys nothing on.
+
+#### 141.6.2 Effects: an external ring the 32-bit side writes
+
+- **The ring.** `OSAPI_MEM_P` with `MEMP_CONV + MEMP_DMAPOOL + MEMP_CLAIM_HI`,
+  ARCADE's claim (docs/ARCADE-SPEC.md 8.1): on kern_mega a pinned pool block
+  below 16MB with the ring and its two control words inside one 64KB page
+  (§34.5.3). RL is 8,192 bytes for 8-bit mono, 16,384 for 8-bit stereo and
+  32,768 for 16-bit stereo, which is about 0.74 s of sound in each case. It
+  is opened `SND_OPENF_RING + SND_OPENF_EXT` with `SND_OPENF_BLKSH` code 3,
+  so the card's block is 256 bytes (2,048 >> 3) on an SB or SB Pro and 512
+  bytes (4,096 >> 3) on an SB16. Before the open, `HC_SND_OPEN` stages one
+  full half of silence.
+- **The 32-bit side writes the ring itself.** `os88_sndinfo_t` hands it the
+  ring's selector. `os88snd.c` loads that selector into `ES` for one
+  `rep movsb` per piece and writes `SND_EXT_TOTAL` last. It reads
+  `SND_EXT_CONS` the same way. No hostcall copies a byte.
+- **The mixer.** Eight channels (DOOM's `snd_channels`). A channel's volume
+  and separation index a 64KB table of signed 16-bit products, built once,
+  so a sample costs a load and an add per output side and no multiply.
+  Stereo is `left = vol × (254 − sep) / 127` and `right = vol × sep / 127`,
+  Chocolate Doom's law. Mono takes `vol`. The sum is clipped to the format.
+- **The shadow.** The mix is kept unclipped as well: two arrays of 8,192
+  32-bit sums, indexed by frame number. 8,192 frames is the whole ring in
+  all three formats (8KB of 8-bit mono, 16KB of 8-bit stereo, 32KB of 16-bit
+  stereo), so every frame the card has not played yet is still in it. A
+  **started** sound is added to the shadow from three blocks past consumed
+  (`GUARD_BLOCKS`: the 8237 is somewhere in the block after consumed, and
+  the IRQ that moves consumed may be pending) up to the head, and those
+  frames are clipped and written to the ring again; it is mixed on from the
+  head after that. A **stopped** sound is taken out of the same span the same
+  way. So a long lead costs no latency: a sound starts three blocks behind
+  the card (35 ms in the two stereo formats, 70 ms in 8-bit mono) whatever the lead
+  is. A volume or separation change applies from the head.
+- **The lead.** Each feed mixes up to `target − (total − consumed)` bytes.
+  `target` is one and a half times the longest gap measured between two
+  feeds, plus four blocks, capped at RL − one block. The gap is **held** for
+  10 s and then decays by a quarter every 250 ms; the gap measurement uses
+  `HC_AUDIO_POLL`'s clock. The first build decayed it by an eighth per feed.
+  `TryRunTics`' wait feeds about every millisecond, so the target fell to
+  two blocks within a few milliseconds, the next game tic (150 ms on QEMU)
+  ran the ring dry, and the card's interrupt halted the stream (§34.5.3: the
+  ISR asks for a whole block). That was 193 underruns in 30 s of QEMU play
+  (the card silent for four blocks each). A 2 s hold left 15, 11 of them
+  in play. With the 10 s hold and the shadow, the DSP's own WAV (which
+  QEMU writes only while the DMA runs) is 39.3 s long over the same 45 s
+  script, against 29 s with the per-feed decay. Feeds come from every audio
+  poll (141.6.4).
+- **An underrun is resumed.** If `consumed` stands still for longer than
+  four blocks of sound while at least one block is queued, `HC_SND_KICK`
+  asks verb 3. `SND_ST_UNDER` is resumed with verb 1 and the total.
+  `SND_ST_ENDED` or `STALE` closes the stream, and effects are off for the
+  rest of the session. ARCADE takes the same three answers the same way.
+
+#### 141.6.3 Music: MUS to the OPL, sequenced ahead into a timed queue
+
+- **The sequencer is 32-bit C** (`os88mus.c`). It is written for os8088 and
+  follows DMX's model: the IWAD's `GENMIDI` lump (175 instruments, `#OPL_II#`)
+  as patches, double-voice instruments on two voices with the second
+  detuned by `fine_tuning`, percussion on MUS channel 15 as instruments
+  128 + note − 35 at their fixed note, pitch bend ±2 semitones, and the
+  controllers instrument, volume, pan and expression. There are eight
+  voices in OPL2 mode, channels 0-7. There are seventeen in OPL3 mode, bank
+  0's 0-7 and bank 1's 0-8, with MUS pan mapped to C0h's L/R bits:
+  below 48 is left, above 80 is right, and anything between is both. Channel
+  8 of bank 0 is the system beep's (§34.12) and is never written. When no
+  voice is free, the oldest voice is stolen and keyed off first.
+- **It runs ahead of the clock.** Each MUS event's register writes go into a
+  queue in the arena (`os88_musq_t`: a 16-byte header and 4,094 entries of
+  8 bytes, `{time, register, value, bank}`), stamped with the time they are
+  due in `pit_now` counts (838 ns). The queue is 32KB, aligned to 32KB, so
+  it lies inside one arena window. The producer fills it to 750 ms past the
+  clock on every audio poll. 750 ms is above the longest stretch between
+  two polls that QEMU's E1M1 showed in play (141.6.4), so the queue does
+  not run dry between them; E1M1 holds about 300 entries at that lead.
+- **The host plays it on time** (`dm_mpump`): every entry whose time has
+  come (signed difference, so the hourly wrap is harmless) goes out in one
+  `SNDV_OPLW` batch of at most 64 pairs, with a `{0, bank}` pair wherever the
+  bank changes. Three callers pump:
+  - **`HC_AUDIO_POLL`**, from inside the 32-bit run, where no other task can
+    run (`sch_lock`, 141.2);
+  - **the windowed present**, which puts the frame down in four bands of 50
+    rows and pumps between them, because one whole-frame blit was the
+    longest stretch the UI task held the machine;
+  - **the music worker** (`dm_mworker`, `OSAPI_TASK_SPAWN`, restartable),
+    between the UI task's steps on the desktop. Like MIDIRack's FM worker
+    (§105.8.1), it sleeps a tick while the next entry is more than a tick
+    away and yields while it is nearer. In the fullscreen bracket it is
+    frozen (§53.2), which is correct, because the 32-bit run then polls
+    without a break.
+
+  `[dm_mbusy]`, a test-and-set under `cli`, makes the pump paths exclusive.
+  A pass that finds it set skips its pump, so a batch already taken from the
+  queue is never overtaken by a later one. **The worker's pass runs with
+  interrupts off** and takes at most one batch, coming straight back for the
+  rest. The scheduler is pre-emptive (§8), and a worker the tick switched
+  out inside a pump held `[dm_mbusy]` across the whole of the next DOOM step,
+  so every poll in that step was refused: 1,311 refusals and 816 writes
+  played over 50 ms late in 30 s of QEMU play before, 7 and 34 after.
+  `SNDV_OPLW` writes each pair in its own `cli` window and never sets IF
+  (`sndpkg.inc`, worker safety), so a batch of 64 holds interrupts for at
+  most 64 OPL write times.
+- **The clock never runs backwards.** Both pumps and the poll read
+  `dm_clock`, `pit_now` held to its last answer when a read lands a tick
+  early (the counter reloaded with IRQ0 still pending), as MIDIRack's
+  `mrw_clock` does (§105.8.1).
+- **A flush comes before silence.** Pause, stop, a song change and a
+  volume change put the queue's `flush_to` at the producer's head and bump
+  `flush_seq`. The pump drops everything before `flush_to` and then plays
+  the key-offs or level writes queued after it at time 0. The producer
+  never moves `tail`, and the pump never moves `head`.
+- **Loss is lateness, never a stuck note.** When nothing polls for longer
+  than the queue's lead, for example while a menu is held open on the
+  desktop, the music stops at the end of the queue and holds the notes
+  already sounding. When the producer finds itself more than 50 ms behind,
+  it moves the song's clock up to now, so the song resumes from where it
+  stopped instead of rushing to catch up. No event is dropped.
+- **It reports its own timing.** Every 10 s while a song is registered,
+  the producer logs `os88mus: <playing|paused|idle> late <ms> n50 <count>
+  q <entries> gap <ms>` on port E9h: the pump's worst lateness and the
+  number of writes it played over 50 ms late (`late`, `late_n` in the
+  queue header, cleared on each report), the queue's depth and the longest
+  stretch between two producer passes.
+
+#### 141.6.4 Where the polls come from
+
+`os88_audio_poll()` feeds the effects ring and fills the music queue. It
+is called:
+- from `DG_SleepMs`, so `TryRunTics`' wait for the next tic polls about
+  every millisecond on the desktop and without a break in the bracket;
+- from `Update` (`I_UpdateSound`), once a frame;
+- **from inside the renderer**, every 96th call of `colfunc` and
+  `spanfunc`. `Update` swaps `basecolfunc`, `colfunc` and `spanfunc` for
+  counting wrappers that call the originals, and swaps them again whenever
+  `R_ExecuteSetViewSize` has put the originals back (the detail level or the
+  screen size changed). A 386SX-16 spends most of a frame drawing, and
+  without these polls the music would wait a whole frame;
+- from `DG_GetTicksMs`, which `TryRunTics`' `NetUpdate` reads after every
+  game tic;
+- every 64 rows of the windowed frame's dither (`DG_DrawFrame`);
+- after every `HC_FILE_READ`, so a level's lump loads keep the music.
+
+One game tic (`G_Ticker`) and one 64-row band are the longest stretches
+left without a poll. On QEMU, where DOOM runs a 230-300 ms step (about four
+frames a second, with or without sound), the worst lateness in 10 s of
+E1M1 is 90-190 ms and about one write in a hundred is over 50 ms late.
+
+**The 64-bit divide is the 386's.** A sampled profile of that QEMU play
+(EIP over QMP, 2,077 samples) put 26.5% of DOOM's time in `__divdi3`,
+`os88libc.c`'s bit-at-a-time 64-bit divide, which `FixedDiv` calls on every
+wall column and sprite. A divisor that fits 32 bits now takes two `DIVL`s,
+the high word and then the low, each exact because its high half is already
+below the divisor; a wider one keeps the loop, and zero still answers all
+ones rather than raising #DE.
+
+`HC_AUDIO_POLL` (one hostcall) pumps the music queue and returns
+`pit_now`'s 32 bits. A poll that is not yet due costs that hostcall and two
+compares.
+
+#### 141.6.5 Hostcalls and teardown
+
+| id | name | in | out |
+|---|---|---|---|
+| 14 | `HC_SND_OPEN` | a1 = `os88_sndinfo_t *` (`musq` set) | 0; the record filled (141.6.1) |
+| 15 | `HC_SND_CLOSE` | - | 0. Stream closed (verb 2), ring freed, FM given back (verb 3), queue forgotten |
+| 16 | `HC_AUDIO_POLL` | - | `pit_now`, after pumping the music queue |
+| 17 | `HC_SND_KICK` | a1 = the total | the stream's verb-3 state, after a verb 1 when it was `SND_ST_UNDER` |
+
+`os88_sndinfo_t` (32 bytes): `+0 u8 pcm`, `+1 u8 fmt` (`SND_FMT_*`),
+`+2 u8 frame_shift` (0, 1 or 2), `+3 u8 fm` (0 / `SND_OPL2` / `SND_OPL3`),
+`+4 u16 rate`, `+6 u16 ring_sel`, `+8 u16 ring_len`, `+10 u16 block`,
+`+12 u16 total0`, `+14 u8 fm_chans`, `+15 u8 pad`, `+16 u32 musq` (in: the
+queue's flat address), `+20..31` reserved, zero.
+
+**Every way out silences the card before the memory goes.** `I_ShutdownSound`
+(DOOM's quit) calls `HC_SND_CLOSE`, and so does the host. `dm_snd_close`
+runs in `dm_onclose` before the arena is freed and wherever DOOM stops
+(141.4.2). It is idempotent. The instance's own release (`inst_rel_rec`,
+§34.5.3) would also stop the stream and give back the chip if the package
+died. The worker ends at `OSAPI_TASK_ALIVE` when the window closes.
+
+#### 141.6.6 The test disk wants `SOUND.DRV`
+
+`build/doomhdd.img` carries a `SYSTEM.CFG` whose wanted-drivers word
+has bit 0 set, as `megacdtest.img`'s does, so the driver attaches at boot
+on any machine with a card and finds nothing on a machine without one.
+`vm/386sx-doom` (SB16) and QEMU's `-device sb16 -device adlib` both play it.
+`build/doomauto.img` (`make doomauto`) is the same disk with DOOM in
+`AUTOSTRT`, so the machine boots into it with nobody at it.
+
+Row `doomsound` (soak tier, `tests/doomsound.py`, 18 s) boots `doomauto.img`
+under QEMU with the SB16's DSP and the AdLib each in a `wav` audiodev of its
+own, so the two halves are measured apart. From DOOM's first frame it lets
+the title music run 4 s, presses Esc, and requires:
+
+1. the route line `os88snd: sfx 16-bit stereo 11025 blk 512 / mus OPL2 8`;
+2. the OPL's WAV above the noise floor over the title (D_INTRO);
+3. the DSP's WAV silent until the Esc and a burst within 2 s of it (the
+   menu's open sound);
+4. the sequencer's `os88mus: playing` report.
+
+Measured red with `OS88_DOOMSND_BREAK=nosb` (no SB16: 1 and 3) and `=nofm`
+(no AdLib: 1, 2 and 4). The `nofm` leg first came back red on 3 as well,
+which was the `BL` test in 141.6.1.
+
+**Capturing it.** QEMU's `wav` audiodev writes about 0.91 s of audio per
+host second (measured over 40 s runs, with and without screendumps, steady
+after a 0.7 s start; pitch is exact), so a screen recording and its WAV
+drift apart by about 9%. `docs/doomsound/` was made by logging the WAV's
+length against host time during the run, fitting the line, cutting the
+audio to the video's span through it and stretching it back with
+`atempo`.
+
+## 142. ROBOTCHESS — Animated Vector BattleChess (`apps/roboches/`, `ROBOCHES.O88`)
+
+Native 8086 black-and-white vector BattleChess package (`apps/roboches/roboches.asm`,
+built as `ROBOCHES.O88`). No kernel memory or new API slot is allocated; the
+same shipped binary runs on `kern_big`, `kern_small` and `kern_mega` across
+VGA (640×480), EGA (640×350), Hercules (720×348) and CGA (640×200).
+
+### 142.1 Display geometry, vector band renderer and monochrome inversion
+
+- **Single 1bpp vector pipeline (`apps/roboches/rcvec.inc`).** All board
+  surfaces, perspective grid lines, hatched dark squares, articulated robots,
+  weapon beams and battle effects compose into a private 1bpp horizontal band
+  buffer (up to 640 pixels wide × 216 rows high, 17,280 bytes in BSS) and
+  commit in horizontal bands via `OSAPI_GFX_BLIT1` (§5.4.2). Every pixel is
+  written once per band commit; there is no erase-then-redraw flash. The band
+  is as tall as VGA's Battle Stage (211 rows), so a battle frame is one pass
+  over its primitives (§142.1.2).
+- **Adapter-aware geometry and aspect ratio.** Content dimensions are read from
+  `OSAPI_WM_GEOM` on every paint and resize; pixel aspect comes from
+  `OSAPI_WM_DISPLAY` and `gfxe_aspect` (§5.12.10), so the 3D-projected
+  trapezoid chessboard and robots stay proportioned on VGA (1:1), EGA/Hercules
+  (~1.37:1) and CGA (~2.4:1). `OSAPI_WM_PREFER` supplies per-adapter default
+  window sizes fitting cleanly inside the usable desktop above the dock.
+- **Windowed and Full Screen modes (§11.2, §11.2.1.1).** RobotChess launches
+  windowed with a standard menu bar (`Game`, `View`, `Players`, `Help`).
+  `View > Full Screen`, `F` or `Alt+Enter` (`OS88_ALTENTER_ARM` +
+  `KEY_ALTENTER`) toggles `OSAPI_FULLSCREEN` (`AL = 1 / 0`), expanding the
+  vector arena and tactical HUD to the full adapter surface on VGA, EGA,
+  Hercules and CGA; `Esc` (with no piece selected), `F` or `Alt+Enter` returns
+  to windowed mode cleanly.
+- **Inverted colour option for monochrome screens.** On 1bpp monochrome
+  displays (`DH == 1`: Hercules, CGA, MCGA) — and also available as dark-vector
+  polarity on colour displays — `View > Invert Monochrome` (hotkey `I`) flips
+  the band's polarity before `OSAPI_GFX_BLIT1` (wordwise `not` across the band
+  rows, because `OSAPI_GFX_BLIT1_PEN` is not read on 1bpp adapters) and swaps
+  HUD `CBLACK`/`CWHITE` fills and opaque `OSAPI_FONT_RUN` colours. The
+  preference is persisted in `SYSTEM\APPDATA\ROBOCHES.CFG` via `os88data.inc`.
+
+#### 142.1.1 The control panel
+
+The HUD column (`RC_HUD_W` = 128 px, right of the board) is drawn as a
+black-and-white hardware panel (`rc_draw_hud`, `apps/roboches/rcdraw.inc`).
+Every frame, drop shadow, fill and dither goes into the same 1bpp band buffer
+as the board and is committed one `OSAPI_GFX_BLIT1` per band, inverted with
+the board under `rc_invert`. Text follows in opaque `OSAPI_FONT_RUN`. Top to
+bottom (`rc_hud_layout` places them for the live content height):
+
+| Part | What it shows |
+|---|---|
+| Turn plate | Raised, with a 2 px drop shadow. A white face when White is to move and a black face when Black is. It reads the turn, `AI THINKING..`, check, the result, the attack's name during a capture, or `PROMOTE PAWN!` |
+| Portrait window | A bezelled frame with a dithered sky and a perspective floor. It holds the side to move's Overlord, drawn by `rc_draw_robot` at portrait scale, or the attacker in its attack pose during a capture, or the winner after mate. It is omitted when the window is too short |
+| LCD readouts | Two black boxes: the AI level (`SCOUT`, `TACTIC`, `OVERLD`), `2 PLYR` or `DEMO`, and the move number |
+| Move log | A sunken box: a header, the last six plies as White and Black columns, and the captured counts when there is room. During a capture the header reads `SPACE: SKIP`, and during a promotion `PRESS Q R B N` |
+| Push buttons | Two rows of three raised buttons: `UNDO` `NEW` `ANIM` / `FULL` `INV` `SND`. Each does what its key does (U, N, B, F, I, S). A toggle that is on (`ANIM`, `FULL`, `INV`, `SND`) is drawn pressed in: black, white text, sunk 2 px |
+
+Windowed, the bottom 16 rows stay clear for the grow box. A click on a button
+works in any state (`rc_hit_button`, before the board's hit test). A capture's
+frames redraw only the stage title (`rc_draw_stage_title`), not the panel.
+
+#### 142.1.2 Speed on a 4.77 MHz XT: the scene cache, dirty rects and pacing
+
+Every frame is pixel-identical to a full repaint. A frame redraws only what
+changed and copies the rest from memory.
+
+- **Exact span rasteriser (`rcvec.inc`).** `rcv_hline` fills whole bytes from
+  a pattern table and masks only the two end bytes. `rcv_line` steps a byte
+  pointer and bit mask through Bresenham's own decisions. A line that starts
+  above the band jumps straight to its first row in the band with the
+  closed-form step and error, and stops where it leaves the band or the
+  canvas. `rcv_trap` walks its edges with a DDA. These primitives set the same
+  pixels as the per-pixel plot they replace.
+- **Pacing.** The worker keeps a deadline (`rc_pace`, `RC_FRAME_TICKS` = 2,
+  about 110 ms). It sleeps until the deadline, or yields when the frame ran
+  late, so a frame that finishes early does not cut the next one short.
+- **The scene cache: one movable heap claim (`[rc_cseg]`).** It holds three
+  regions:
+  - **The scene**: the board, its highlights and every robot except the
+    walker, with no Battle Stage. It is `rc_bw/8` bytes × `rc_bh` rows.
+  - **The bare-board layer**, at `[rc_lpara]`: the same board without
+    highlights or robots.
+  - **The stage background**, at `[rc_spara]`: `[rc_scbn]` byte columns from
+    `[rc_scb0]` × `rc_bat_h + 1` rows. The columns are the stage's plus one
+    byte on each side (`rc_stage_xs`), because a fighter's stroke can land a
+    pixel past the stage edge.
+
+  The layer and the stage are reached through `rc_cache_sub`, which asks
+  `OSAPI_SEG` `SEG_SUB` for "the claim + paragraphs" on every transfer and
+  never adds paragraphs to `[rc_cseg]` itself. On kern_mega the claim is a
+  selector, and that sum loaded into a segment register is a #GP (§50.6.11).
+  Each new layout gives the claim back and claims again, so the sub-selectors
+  of the old layout go with it.
+
+  On VGA's 384 × 285 board the claim is 35 KB, and on CGA's 26 KB.
+  `rc_cache_size` claims it only while `MEMP_AVAIL` leaves `RC_CACHE_SPARE`
+  (32 KB) free and declares it `OSAPI_MEM_MOVABLE` (`rc_cache_moved`, one
+  word). Every transfer reloads the word. Without the claim (`[rc_cok]` = 0)
+  each frame renders from scratch, with the same pixels.
+- **Fast modes (`[rc_fast]`)**, chosen per band by `rc_render_band`:
+
+  | Mode | What the band does |
+  |---|---|
+  | `RC_FAST_WALK` | Copies the scene, then draws the walker and the robots in front of it |
+  | `RC_FAST_BAT` | Copies the stage background, then draws the fighters. The first frame draws the background and keeps it |
+  | `RC_FAST_RECT` | Composes the layer, highlights and robots whose box meets the rect into the scene. It commits nothing |
+  | `RC_FAST_COPY` | Shows the scene |
+- **Dirty rects (`rc_rects`, up to `RC_NRECT` = 24).** An event adds the
+  squares, markers and boxes it changed:
+  - a selection change;
+  - an AI walk's start;
+  - the first walk frames;
+  - a battle's first frame;
+  - a move's end: the from and to squares, the old and new markers, the
+    walker, the targets, an en-passant pawn, a castling rook and the stage.
+
+  A check or mate status repaints the whole board. `rc_rects_merge` merges two
+  rects when composing their bounding box costs no more than composing both
+  (`RC_MERGE_SLACK`, 160 byte-rows). That stops neighbouring rects from
+  drawing the same robots twice. The rects compose into the scene, and then
+  one show puts them on screen: a copy shows each merged rect, and a walk
+  frame shows their union. The stage is shown but never composed, because the
+  scene under it is kept.
+- **The phase rule.** Only the selected robot draws its idle phase
+  (`[rc_idle_ph]`). Every other robot draws phase 0, so composing one rect
+  never leaves a robot half in one phase and half in another.
+- **Band reject.** A robot is skipped when its whole box (`by − sy·72/64 − 4`
+  to `by + 6`) misses the band. A narrower test once clipped crowns and feet
+  at band edges, so the old output depended on where the bands fell.
+
+Measured on MartyPC's 4.77 MHz XT (`docs/roboches/qa/rcperf.py`). In each
+cell, the left figure is the original renderer and the right is this one. A
+freeze build (`-DRC_FREEZE_IDLE`, built by `docs/roboches/qa/rcbuild.sh`)
+captures every frame from video memory, and each matches the original renderer
+exactly. That covers the 369 frames of the long game on VGA and the 51 frames
+of the short game on EGA, Hercules and CGA.
+
+| Mean, original → now | Walk frame | Battle frame | Move end | Battle start | Battle end |
+|---|---|---|---|---|---|
+| VGA, long game | 2.96 → 0.105 s | 5.35 → 0.245 s | 6.30 → 1.15 s | 7.58 → 1.91 s | 6.05 → 1.17 s |
+| EGA, short game | 2.98 → 0.120 s | 5.64 → 0.235 s | 6.66 → 0.99 s | 7.69 → 1.35 s | 6.53 → 0.80 s |
+| Hercules, short game | 3.00 → 0.122 s | 5.62 → 0.265 s | 6.61 → 1.01 s | 7.67 → 1.41 s | 6.50 → 0.85 s |
+| CGA, short game | 2.32 → 0.123 s | 3.75 → 0.210 s | 4.08 → 0.75 s | 4.93 → 1.20 s | 4.01 → 0.71 s |
+
+A build that never takes the claim, measured with a 128-row band, takes 1.66 s
+for a VGA walk frame and 2.35 s for a battle frame. Those gains come from the
+rasteriser alone.
+
+### 142.2 Animated vector robots and distinct capture attacks
+
+Each of the six chess piece types is a distinct articulated vector robot drawn
+with contrasting silhouette fills (white chassis with dark wireframe for White;
+dark solid/hatched chassis with crisp inverted ribs and visor for Black) so
+both sides read clearly over light and dark squares:
+
+| Piece | Robot class | Board walk / idle | Distinct capture attack (Battle Stage) |
+|---|---|---|---|
+| Pawn | Sentry Bot | Reciprocating stride + blinking antenna | **Laser Cutter Zap** — arm raises, sizzling jagged electric/laser arc slices target |
+| Rook | Fortress Mech | Heavy tread roll + turret sway | **Siege Cannon Salvo** — recoiling twin shoulder barrels fire rocket streaks + starburst blast |
+| Knight | Strider Mech | Parabolic jet-boosted leap over squares | **Rocket Lance Charge** — jet-plume aerial dive with extended plasma lance thrust |
+| Bishop | Arc Priest | Hovering gyro-ring bob + crackling coils | **Tesla Lightning Strike** — overhead twin-coil static halo unleashes forked jagged lightning |
+| Queen | Sovereign Mech | Gliding sweep + pulsing wing fins | **Orbital Beam & Blade** — rotating targeting reticle locks on, twin slash + vertical orbital beam |
+| King | Overlord Mech | Commanding stride + pulsing chest core | **Seismic Hammer Smash** — giant vector war-scepter swings down with radiating shockwave rings |
+
+Regular moves animate the robot travelling smoothly from source to destination
+on the 3D board with articulated limb motion. Captures (when `Battle Cinematics`
+is enabled, default on) open a framed zoomed-in Vector Battle Stage displaying
+both combatants at heroic scale executing the attacker's multi-phase signature
+attack with synchronized PC speaker / sound-layer cues (`OSAPI_SND_TONE`),
+followed by vector shard breakup and victory stance. Pressing `Space`, `Enter`
+or clicking skips the active cinematic immediately.
+
+### 142.3 Chess rules, AI and controls
+
+- **Full FIDE rules (`apps/roboches/rcboard.inc`):** legal move generation with
+  check/pin validation, castling (`O-O`, `O-O-O`), en passant, pawn promotion
+  (inline `Q/R/B/N` picker for human players, auto-Queen for AI), check,
+  checkmate, stalemate, 50-move rule and insufficient-material draw, plus
+  multi-ply undo (`U`).
+- **AI engine (`apps/roboches/rcai.inc`):** 16-bit integer negamax with
+  alpha-beta pruning, MVV-LVA capture ordering and piece-square tables across
+  three levels (`Scout` depth 1, `Tactician` depth 2, `Overlord` depth 3), plus
+  `1 Player (White)`, `1 Player (Black)`, `2 Players` and `Robot Demo` (AI vs
+  AI) modes. Search runs inside the restartable worker (`OS88_REGION_MOVABLE`,
+  `OS88_WORKER_RESTARTABLE`, `OS88_STACK_256`), keeping the UI responsive on a
+  4.77 MHz XT.
+- **Controls:** mouse click to select/move/dismiss cinematics; arrow keys +
+  `Enter`/`Space` keyboard cursor; `F` / `Alt+Enter` fullscreen; `I` invert
+  monochrome; `U` undo; `N` new game; `B` toggle battle cinematics; `S` toggle
+  sound; `Esc` deselect or exit fullscreen.
+
+
+
+### 142.4 Disks
+
+`ROBOCHES.O88` is 78,973 bytes: the program (19,306 packed), its speech bank
+(§142.5, 38,402 packed) and its Sound Blaster effects bank (§142.6, 21,245
+packed), so it needs no multi-disk install. It rides `$(APPS_GAMES)`, so it is
+on `small720.img`, `megaapps.img` and the live media. `make robochesdisk`
+builds its own floppy in all four geometries. On a 360 KB machine it is on
+**`games2-360.img`**, the second games disk, and not `games360.img` (§24.6.1,
+the owner's decision of 2026-12-08): the effects bank took it from 55 clusters
+to 77 when that disk had 11 free, and games2-360 is where the next game too
+big for games360 goes (`GAMES360_OMIT`). It is **not** on any apps disk
+(§24.6.1's dated decisions):
+
+- **1.44 MB and 1.2 MB, 2026-12-07.** At main `dff76b0dc` those disks were
+  within a few clusters of full (2,870 of 2,847 and 2,386 of 2,371 with even
+  the voiceless package added). The Makefile filters it from `$(APPSARGS144)`
+  and `$(APPSARGS120)`.
+- **720 KB, 2026-12-08.** The speed pass (§142.1.2) took it from 53 clusters
+  to 55, which put the disk at 714 of 713. `more720.img` had one cluster free.
+  It is filtered from `$(APPS720)` and `$(APPSARGS720)`.
+
+- **kern_mega's 1.2 MB apps disk, 2026-12-08.** `megaapps120.img` was exactly
+  full (2,371 of 2,371) when the effects bank grew the file by 22 KB.
+  `$(MEGAAPPSARGS120)` filters it; `megaapps.img` (1.44 MB) keeps it.
+
+It is also off kern_small's 360 KB system disk (`small360.img`, 357 of 354
+clusters with it).
+
+### 142.5 Voices
+
+Each robot speaks in its own voice: a personality written as a voice script,
+`apps/roboches/voice/voices.toml`, and rendered by `tools/os88speak.py`
+(§143). The 14 clips are 5,000 Hz, 8-bit unsigned and 8.8 s in all. The bank
+is 44,301 bytes and packs to 38,402 with LZ4. It is the package's one part
+(`OS88_PART OP_ASSET, OP_LAZY | OP_COMP`, §20.12).
+
+| Robot | Personality | eSpeak NG voice | Select line | Attack line |
+|---|---|---|---|---|
+| Sentry Bot (pawn) | The eager rookie | `en-us+robosoft3`, high and quick | "Sentry ready!" | "Zap!" |
+| Strider Mech (knight) | The hotshot | `en-us+UniRobot`, fast | "Strider, jumping!" | "Lance charge!" |
+| Arc Priest (bishop) | The eerie prophet | `en-us+croak`, slow, a 70 Hz ring hum | "Current flows." | "Feel the lightning!" |
+| Fortress Mech (rook) | The stoic tank | `en-us+robosoft5`, deep, echo and ring | "Fortress ready." | "Fire!" |
+| Sovereign Mech (queen) | The regal commander | `en-us+anikaRobot` | "As I command." | "Orbital strike!" |
+| Overlord Mech (king) | The menacing ruler | `en-us+robosoft`, very low, a 32 Hz ring buzz | "Overlord." | "Kneel!" |
+
+The Overlord also says "Check." and "Checkmate!".
+
+- **When they speak.** A human selecting a robot hears its select line, from
+  the click or key callback. A capture's Battle Stage opens with the
+  attacker's attack line. A move that gives check or mate brings the
+  Overlord's line. The last two are decided on the worker, which may not
+  play a clip (§34.4). It parks the clip in `rc_say_req` and calls
+  `OSAPI_WM_WAKE`, and `W_ONWAKE` says it.
+- **What it costs.** On the speaker a clip plays through `os88pcm_play`
+  (§34.4) and blocks for its length (0.3 to 1.0 s) with the desktop frozen.
+  The worker waits for it. On a Sound Blaster it plays through the mixer
+  (§142.6, §143.4) and blocks nothing. Speech follows the Sound setting (`S`,
+  `SND`).
+- **When there is no voice.** `rc_snd_init` fetches the bank at entry only
+  when something can say it: the mixer is up, or `OSAPI_SND_CAPS` reports
+  `SND_CAP_PCM_EXCL`. kern_small has no clip player and no card, so it never
+  claims the 44 KB. A machine without the memory gets `op_fetch`'s toast and
+  plays without voices.
+- **Heap.** Each bank is one claim, declared movable with `op_movable`.
+  `rc_parts_moved` (`OP_ONMOVE`) re-reads both segments.
+
+### 142.6 Sound Blaster and AdLib
+
+`apps/roboches/rcsound.inc` picks one of three routes at entry
+(`rc_snd_init`), from `OSAPI_SND_CAPS` and what the heap holds:
+
+| Route | When | Voices | Effects |
+|---|---|---|---|
+| **Sound Blaster** | `sbmix_init` succeeds: the tone route is a card (BL = 1), `SND_CAP_PCM_BG` and `SND_CAP_EXTBLK`, and an 8.5 KB DMA claim | through the DSP, mixed | sampled, through the DSP, mixed with the voices |
+| **FM** | `SND_CAP_FM` without the above, or the effects bank refused | the speaker's clip (§34.4) | FM instruments on one claimed OPL2 channel |
+| **Speaker** | neither | the speaker's clip | the tones of §142.5's era |
+
+- **The cues.** Eight, `RC_CUE_*`: a robot is selected, sets off, takes a
+  step (every other walk frame), attacks (Battle Stage frame 6, the
+  attacker's own effect), lands the blow (frame 12) and shatters the loser
+  (frame 17), and check and mate. `rc_cue` takes one from any task. A card's
+  cue is a bit in `[rc_cue_req]` (one `or`, which no task switch can split)
+  and an `OSAPI_WM_WAKE`. `rc_onwake` plays the parked voice, then every
+  parked cue, because stream verb 0 and the FM verbs belong to the UI task.
+  A speaker cue is a tone and plays at once, as `OSAPI_SND_TONE` is
+  worker-safe.
+- **The effects bank** is the package's second part (`OP_ASSET, OP_LAZY |
+  OP_COMP`): thirteen clips, 27,110 bytes, 5.4 s at the voices' 5,000 Hz,
+  21,245 packed. Each is levelled to one loudness (RMS 0.20 of full scale,
+  under a 0.70 peak) so a voice summed on top keeps its headroom. One per robot attack (a zap, a lance charge, lightning, a
+  cannon, an orbital strike and a crushing slam), and a servo chirp, a servo
+  whirr, a footfall, a metal clank, a blast with falling debris, a two-tone
+  alarm and a power-down. `tools/roboches_sfx.py` synthesizes every one from
+  oscillators, LFSR noise, one-pole filters and envelopes. No sample library
+  is used. The WAVs are committed beside `apps/roboches/sfx/sfx.toml`, and
+  `os88speak.py pack` builds the bank (`[bank] prefix = "SFX"`, §143.1), so
+  the build runs no synthesizer. `make robochessfx` re-renders them, and
+  `--check` compares a render with the committed files.
+- **When the effects bank is fetched.** Only for the mixer, and only from a
+  heap whose largest run holds the fetch plus 64 KB (`RC_SFX_SPARE`), so the
+  scene cache (§142.1.2) still fits beside it. A machine short of memory is
+  not told; it plays FM instruments or tones.
+- **Overlap.** The mixer sums a cue into whatever is still sounding, so the
+  attack line (frame 0) and the attack effect (frame 6) are heard together.
+  On FM a new effect cuts the last one: one channel is claimed, by
+  patch-load from channel 0 up (8 is the tone tier's, §34.8). Every
+  instrument is percussive (20h's EG-type bit clear) and dies on its own
+  release rate with the key still down. The rate sets its length: 8 for the
+  chirp and the footfall, 7 for the whirr and the clank, 6 for the attacks,
+  5 for the cannon, the slam and the shatter. Rate 15 was a click of a few
+  milliseconds. Check and
+  mate have no instrument, and their tones go to channel 8.
+- **Giving the card back.** The worker asks `sbmix_idle` once a frame. When
+  the stream has played everything and nothing was asked for in
+  `SBMIX_LINGER` (36) ticks, it wakes the window, and `rc_onwake` closes the
+  stream (verb 2), so another program can open one. Sound turned off
+  (`rc_snd_hush`) closes it at once, drops parked cues and gives the FM
+  channel back (verb 3).
+- **When the card goes away.** `sbmix_play` answering 1 means another program
+  holds the card, so the cue falls back to its instrument or tone and the
+  voice is skipped. Any other refusal means the driver was unloaded or the
+  tier turned off. `rc_sb_lost` then frees the mixer, drops the effects bank
+  and returns to the speaker route. An FM verb that fails clears `[rc_fm]`.
+- **What it cost.** The image grew from 22,335 to 23,929 bytes (`rcsound.inc`
+  and the mixer). The bss grew by 11 bytes. The file grew by 22,667 bytes. At
+  run time a Sound Blaster machine claims 8.5 KB for the ring and 27 KB for
+  the effects bank, and other machines claim neither. On the 4.77 MHz XT one
+  `sbmix_play` costs 4.9 ms (a footfall mixed in) to 17.8 ms (a 3,328-byte
+  line copied and the stream opened), on the UI task. The speaker's clip
+  freezes the desktop for the whole line, 300 to 1,000 ms.
+- **The gates** are `tests/robochessound.py`, run on MartyPC's 4.77 MHz XT
+  playing 1. e4 d5 2. exd5. With a Sound Blaster (`robochessound-sb`), a key
+  pressed during a 630 ms line moves the cursor in the idle board's own
+  817 ms. Twenty-one or more Battle Stage frames are drawn while the stream
+  plays, the stream closes after the linger, and the DSP's capture holds
+  5.4 s of sound. With the DSP removed (`-fm`) the capture holds 2.7 s of OPL
+  sound, and with no card (`-spk`) the speaker plays the voices.
+  `--break-route` clears the mixer after the open and must fail. The second
+  gate is `ringmove-roboches` (§66.6.4): the ring is moved by a compaction
+  and plays from its new place.
+
+## 143. OS88SPEAK — speech banks: text-to-speech rendered on the host (`tools/os88speak.py`, `apps/os88speak.inc`)
+
+An 8088 cannot run a modern synthesizer at speaking speed. A package that
+talks therefore carries speech rendered ahead of time by eSpeak NG
+(<https://github.com/espeak-ng/espeak-ng>), the maintained eSpeak
+(<https://espeak.sourceforge.net/>). meSpeak
+(<https://www.masswerk.at/mespeak/>) is the same engine compiled to
+JavaScript. Nothing from eSpeak is vendored, linked or shipped: it runs on
+the host, and only its output is kept. RobotChess (§142.5) is the first user.
+
+### 143.1 The voice script and the two verbs
+
+A voice script is a TOML file beside the package's source:
+
+```toml
+[bank]
+rate = 5000                      # Hz, os88pcm_play's 4,679..16,124
+[voice.<name>]                   # one per voice, in the order clips are numbered
+espeak = { voice = "en-us+robosoft", pitch = 8, speed = 140, amplitude = 150 }
+fx = { comb_ms = 5, comb_gain = 0.3, ring_hz = 32, ring_mix = 0.7, drive = 2.5, crush = 0 }
+lines = { select = "Overlord.", attack = "Kneel!" }
+```
+
+- `render SCRIPT` runs `espeak-ng` once per line. It trims the silence, low-passes
+  and resamples to the bank's rate (a windowed sinc), and applies the voice's
+  effects: a comb echo, a ring modulator, tanh drive for a speaker's loudness
+  and an optional level crush. It writes `<voice>_<line>.wav`, 8-bit unsigned
+  mono, beside the script. It also writes `RENDER.json`, with the eSpeak NG
+  version and each clip's exact command line, effects and SHA-256. This is
+  the only verb that needs `espeak-ng` (`brew install espeak-ng`,
+  `apt-get install espeak-ng`).
+- `pack SCRIPT -o BANK.bin --inc IDS.inc` reads the committed WAVs and writes
+  the bank and a NASM include. It is deterministic and runs no synthesizer.
+  The include has `SPK_RATE`, `SPK_COUNT`, `SPK_BANK_BYTES`,
+  `SPK_<VOICE>_<LINE>` for every clip, and one `SPK_ROW_<LINE>` row of `dw`
+  per line name in voice order (`0FFFFh` where a voice lacks the line).
+  `pack` refuses a bank over 65,535 bytes. `[bank] prefix` replaces `SPK` in
+  every one of those names, so a package can include two banks' includes.
+  RobotChess's effects bank is `SFX_*` (§142.6).
+
+**The clips are committed and the bank is built.** A rendered WAV is treated
+like generated artwork, a source kept with its exact prompt, so `make` never
+runs a synthesizer and a re-render is a deliberate, reviewed change.
+
+### 143.2 The bank
+
+Little-endian: `db 'SPK1'`, `dw rate`, `dw count`, then `count` x
+`{ dw offset, dw length }` (the offset from the bank's start), then the
+samples. One bank fits one segment.
+
+### 143.3 Playing a clip (`apps/os88speak.inc`)
+
+`os88speak_say`: AX = the clip, DX = the bank's segment (0 = none), BX = 256
+bytes of scratch in the package's segment. Out: AX = 0 played, 1..5 as
+`os88pcm_play` (§34.4), or 6 (`SPK_ENOBANK`) for no bank, a bad magic, an
+index past the count, or a clip past the segment; CF = AX != 0. It preserves
+every register but AX. It is **UI task only** and blocks for the clip, so a
+worker parks the clip and wakes its window (§142.5 is the pattern). It
+includes nothing: the package includes `os88pcm.inc` beside it. About 70
+bytes.
+
+Packages normally carry the bank as a lazy compressed part (§20.12). It is
+fetched on the UI task and declared movable with `op_movable`.
+
+### 143.4 Playing clips on a Sound Blaster, mixed (`apps/os88sbmix.inc`)
+
+`os88speak_say` freezes the desktop for a clip, because the speaker's clip
+player must (§34.4). On a Sound Blaster, `apps/os88sbmix.inc` plays clips of
+any SPK1 bank through the DSP by DMA. The call returns at once. A clip asked
+for while another still sounds is **summed** into it: 8-bit unsigned samples
+are added as signed values and saturated. RobotChess (§142.6) is the first
+user.
+
+| Routine | Context | In / out |
+|---|---|---|
+| `sbmix_init` | UI task, once | AX = the rate. CF=1 = no mixer: the tone route is not a card (`OSAPI_SND_CAPS` BL = 0), there is no `SND_CAP_PCM_BG` or `SND_CAP_EXTBLK`, the rate is over 22,222 Hz, or there is no DMA claim |
+| `sbmix_play` | UI task | AX = clip, DX = the bank's segment. CF=0 AX = 0; CF=1 AX = 6 (`SPK_ENOBANK`: no bank, a bad clip, a bank of another rate), 1 (another program has the card) or verb 0's or verb 1's refusal (the card is gone: call `sbmix_free`) |
+| `sbmix_idle` | any task | CF=1 when a stream is open, has played everything and nothing was asked for in `SBMIX_LINGER` ticks |
+| `sbmix_stop` | UI task | closes the stream (verb 2) and makes the ring movable |
+| `sbmix_free` | UI task | `sbmix_stop`, then frees the ring |
+
+All of them preserve every register except AX. Every bank mixed into one
+stream must have the stream's rate. The include declares a few words of its
+own (`sbmix_*`) in the package's image.
+
+- **The ring.** One external ring (§34.5.3), 8,192 bytes, played in 256-byte
+  blocks (`SND_OPENF_BLKSH` 3, hence `SND_CAP_EXTBLK`). It is in a page-safe
+  claim (`MEMP_CLAIM_HI + MEMP_CONV + MEMP_DMAPOOL`, conventional on
+  kern_mega). It is pinned from verb 0 to verb 2 and movable between, with
+  `sbmix_moved` as its relocation proc (§66.6.4).
+- **Feeding it.** The driver halts at a block boundary whose block is not
+  all fed (§34.5), so every total is a whole block padded with silence. One
+  more block of silence follows it, so the few samples the card reads past a
+  halt are quiet. A clip starts `rate / 16` samples after where the card
+  **is** (verb 9), mixed into what is queued and copied past it. Then the
+  total is written to the ring's control word and verb 1 is called with it,
+  which extends a playing stream and resumes a halted one in the driver's own
+  `cli` window. A clip that would lap the card is cut short.
+- **Opening and closing.** The first clip after a close opens the stream
+  (verb 0, UI-callback-only, §20.3) with the clip at ring offset 0. An
+  opening total is never under `SBMIX_OPEN0` (2,048 bytes): verb 0 asks for
+  the full half and not the block (§34.5.3), so a short first clip is
+  followed by silence. That is why the rate is held to 22,222 Hz, over which
+  the half is 4,096. A stream that has ENDED (played everything) is closed
+  and opened again for the next clip. The
+  stream then stays open, halting between clips, until the package calls
+  `sbmix_stop`. A package polls `sbmix_idle` (any task) and closes on the UI
+  task, so it does not hold the card while nothing plays.
+- **A verb 1 refused with 7** (behind the total) is ignored. Only a
+  SOUND.DRV from before §34.5.3's CX fix answers it, and only before the
+  stream's first block interrupt, while it is still playing. That interrupt
+  reads the total from the ring's own word. Any other refusal is the card
+  gone.
+- **No segment arithmetic.** The bank and the ring are reached as
+  `seg:offset`, so the include runs unchanged on kern_mega, where both are
+  selectors.
+- **What it costs.** About 770 bytes of code, 14 bytes of data and the
+  8.5 KB claim. On MartyPC's 4.77 MHz XT, from entry to `ret` with the
+  driver's calls included, one call measured: 17.8 ms for the open with a
+  3,328-byte clip copied, 12.6 ms for a 450-byte clip mixed into it, 4.9 ms
+  for 600 bytes mixed during a walk, 8.0 to 8.5 ms for 1,500 bytes and
+  13.7 ms for 3,000 bytes. Every mixed call includes a verb 9 and a verb 1.
+
+## 144. DUKE3D — 32-bit protected-mode Duke Nukem 3D for `kern_mega` on 386+ (`apps/duke3d/`, `DUKE3D.O88`)
+
+Native port of 3D Realms' Duke Nukem 3D (`chocolate_duke3D`, Build engine +
+game, GPLv2) running as 32-bit flat protected-mode i386 code under
+`kern_mega` on 386+ machines (386SX, 386DX, 486, Pentium+), playable both
+inside a standard os8088 desktop window and in fullscreen VGA Mode 13h
+(320×200×256) with runtime switching between the two.
+
+### 144.1 Build model and external source policy
+
+- **Nothing from upstream `chocolate_duke3D` or any GRP is vendored in git.**
+  `tools/setup-duke3d.sh` fetches the pinned upstream `chocolate_duke3D`
+  commit (`1cfa1909aa1f5a5ab159301044ca499673bc2283`) into `build/duke3d-src/`
+  and (with `--grp`) Shareware `DUKE3D.GRP` v1.3D (`CRC32 0x983AD923`) into
+  `build/duke3d-grp/`, verified by SHA-256. `make clean` spares both.
+- **On-demand targets only.** Plain `make` and `make mega` require neither
+  `clang` nor fetched Duke3D sources; `make duke3d` builds
+  `build/megak/apps/duke3d.o88` and `build/duke32.bin`, `make duke3dhdd`
+  assembles a bootable FAT16 hard-disk image (`build/duke3dhdd.img`) carrying
+  `DUKE3D.O88`, `DUKE32.BIN`, and `DUKE3D.GRP`, and `make duke3dauto` adds
+  `AUTOSTRT\DUKE3D.LNK` (`build/duke3dauto.img`).
+- Every target that redistributes the GRP (`duke3dhdd.img`, `DUKE3D.WPK`, the
+  `duke3d144-*` floppies) re-checks its SHA-256 with `tools/setup-duke3d.sh
+  --grp --check` first and refuses any other `DUKE3D.GRP` (the registered
+  game's has the same name). `make duke3dhdd` and `make duke3dfloppies` both
+  build `build/duke3dsrc.zip`, the pinned commit the release ships beside them.
+- **32-bit i386 compilation and linking.** `apps/duke3d/build32.py` compiles
+  upstream `Engine/src/` (`cache.c`, `draw.c`, `dummy_multi.c`, `engine.c`,
+  `filesystem.c`, `fixedPoint_math.c`, `network.c`, `tiles.c`), `Game/src/`
+  (`actors.c`, `animlib.c`, `config.c`, `console.c`, `control.c`,
+  `cvar_defs.c`, `cvars.c`, `game.c` with `-Dmain=duke_main`, `gamedef.c`,
+  `global.c`, `keyboard.c`, `menues.c`, `player.c`, `premap.c`, `rts.c`,
+  `scriplib.c`, `sector.c`, `sounds.c`), `Game/src/audiolib/` (`pitch.c`, `nodpmi.c`, `gmtimbre.c`), and
+  `apps/duke3d/` (`os88libc.c`, `os88float.c`, `os88_display.c`, `os88snd.c`,
+  `os88mus.c`) with `BASE_CFLAGS` (`clang -target i386-pc-none-elf -m32
+  -march=i386 -mno-mmx -mno-sse -mno-sse2 -mno-80387 -msoft-float
+  -ffreestanding -nostdinc -fno-builtin -fno-pic -fno-pie -fno-stack-protector
+  -fno-asynchronous-unwind-tables -fno-unwind-tables -fomit-frame-pointer
+  -fcommon` and its `-D` platform defines) at `-O2` (`premap.c` compiled with
+  `-O0` per upstream `Game/src/Makefile.am`), rewrites `bswapl` as 386 rotates
+  inside `pushfl`/`popfl` via `fix_486`, runs `check_object(allow_x87)` on
+  every object (no 486+ opcode anywhere; no x87 opcode outside `os88float.c`,
+  whose x87 helpers are gated at run time), and links into `DUKE32.BIN` via
+  `tools/elf32flat.py --base 0x1000 --entry os88_duke_main`.
+
+### 144.2 Package layout, arena, and cooperative coroutine
+
+- `apps/duke3d/duke3d.asm` assembles `DUKE3D.O88` (`OS88_HIGH | OS88_HIGHMEM |
+  OS88_F_ICON | OS88_F_ASSOC`, `.GRP` association, `PKG_MEGA` arm). On non-mega
+  kernels or below `CPU_386` (`cmp al, CPU_386; jb`), `dk_entry` toasts
+  `"Needs kern_mega + 386+"` / `"Needs a 386+ CPU"` and returns `CF = 1`.
+- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE`, sizing dynamically from
+  5,632 KB (`DK_MIN_KB`, 5.5 MB on 8 MB+ machines) up to 16,384 KB (`DK_MAX_KB`),
+  leaving 128 KB of the pool to the kernel.
+- Two-stack cooperative coroutine (`os88_coro_swap`): `host_esp` (16 KB at the
+  top of the arena) handles `SEG_CALL32` commands (`DUKE_CMD_INIT`,
+  `DUKE_CMD_STEP`, `DUKE_CMD_FSX_LOOP`), and `game_stack` (192 KB below it)
+  runs blocking `duke_main()`, yielding back at `_nextpage()`, `_idle()`, and
+  periodic startup progress. `exit()` / `Error()` escapes via `HC_EXIT` and
+  `os88_longjmp` back to `os88_duke_main`.
+- `dk_load_duke32` refuses a `DUKE32.BIN` that ends short of its DM32 header's
+  `bss_start` (a truncated copy), as well as one without the `DM32` magic.
+- Heap headroom guard: `malloc()` reserves 512 KB for post-cache runtime
+  allocations when it carves a request of 512 KB or more from the heap
+  (`BIG_ALLOC_RESERVE`), so `tiles.c`'s `loadpics()` cache-sizing loop settles
+  cleanly without starving `horizlookup` or scripts.
+- There is no positioned write. `HC_FILE_WRITE` at offset 0 creates or
+  truncates (`OSAPI_FILE_WRITE`), at the committed size appends
+  (`OSAPI_FILE_WRITE_SEQ`), and refuses any other offset; the runtime refuses
+  a write anywhere but a file's written end (a seek-back write fails and sets
+  the stream's error) rather than putting the bytes somewhere else.
+
+### 144.3 Display, input, and timer
+
+- Forces 320×200 (`_setgamemode` refuses non-320×200 requests so `game.c`
+  falls back cleanly to 320×200), presenting the 8bpp Build framebuffer in
+  Mode 13h (`OS88_FMT_VGA13`), VESA 8bpp (`OS88_FMT_VESA8`, DAC 16..255),
+  VGA/EGA 4bpp (`OS88_FMT_VGA4`, 4×4 Bayer ordered dither), or 1bpp
+  Hercules/CGA (`OS88_FMT_MONO1`).
+- `Alt+Enter` or `Game > Full Screen` switches between windowed and Mode 13h
+  fullscreen (`OSAPI_FSX_RUN` with `FSXM_VGA13`) without losing game state;
+  without a Mode 13h display the item toasts `"No Mode 13h display"`.
+- `dk_enter_fsx` holds the gfx lock across `OSAPI_FSX_RUN` (§53.1), and
+  nothing draws inside the bracket (`dk_bracket`): `HC_YIELD` and
+  `HC_SET_TITLE` do nothing, and a windowed `HC_PRESENT` (Alt+Enter out) only
+  stages its frame, which the restore's `dk_paint` draws in the desktop mode.
+  Leaving marks the VESA palette dirty; a quit or fault in full screen paints
+  the window's black body instead of the last Mode 13h frame.
+- Keyboard (`OSAPI_KEY_MAP` + `W_ONKEY` latch) injects `0xE0` prefixes for
+  extended navigation keys (`0x47..0x53`) so `keyboard.c`'s `extscanToSC`
+  maps arrows and Home/End/PgUp/PgDn/Ins/Del. Fullscreen mouse motion uses
+  `OSAPI_MOUSE_REL`.
+- 120 Hz `sampletimer()` is driven by `HC_AUDIO_POLL`'s `pit_now` (1,193,182 Hz).
+
+### 144.4 Sound: effects on the Sound Blaster, MIDI music on the OPL chip
+
+- Effects (`apps/duke3d/os88snd.c`): implements Apogee Sound System `FX_*`
+  directly over `SOUND.DRV`'s external DMA ring (§141.6.2, `GUARD_BLOCKS = 3`,
+  10 s gap hold), negotiating SB16 16-bit stereo / SB Pro 8-bit stereo / SB
+  8-bit mono at 11,025 Hz from `OSAPI_SND_CAPS` (`DX` bit 1), with 16 voices,
+  VOC/WAV/raw/looped playback, 3D stereo panning, `PITCH_GetScale`,
+  `FX_SetCallBack`, and graceful silent fallback when no driver is present.
+- Music (`apps/duke3d/os88mus.c`): implements Apogee `MUSIC_*` / `PlayMusic`
+  as a Standard MIDI File (SMF 0 & 1) OPL2/OPL3 sequencer driving the 32 KB
+  `os88_musq_t` timed queue (750 ms lookahead, host `dk_mpump` in
+  `HC_AUDIO_POLL`, between windowed blit bands, and in `dk_mworker`), using
+  `ADLIB_TimbreBank` updated by `D3DTIMBR.TMB` via `MUSIC_RegisterTimbreBank`.
+- Row `duke3dsound` (soak tier, `tests/duke3dsound.py`) boots
+  `build/duke3dauto.img` on QEMU (`sb16` + `adlib`) and verifies the route line,
+  title music on `fm.wav`, menu SFX burst on `fx.wav`, and `os88mus: playing`.
+
+### 144.5 The Wire bundle (`DUKE3D.WPK`)
+
+- `make duke3dbundle` packs `build/DUKE3D.WPK` (version-2 `big` archive, §92.13.1,
+  `tools/os88wire.py --archive --big`, `WIRE_BIGMAX = 16 MB`) with `home = DUKE3D`
+  and `program = DUKE3D.O88` (`WAH_PROGRAM`), containing `COPYING` (GPLv2),
+  `BUILDLIC.TXT` (Ken Silverman Build Engine license), `DUKE32.BIN`, Shareware
+  `DUKE3D.GRP` v1.3D, and `DUKE3D.O88` (~11.15 MB total), verified with
+  `tools/os88wire.py --verify --big`, plus `build/DUKE3D.PIC` (the
+  `WIRE_PICW`×`WIRE_PICH` 1bpp preview, §92.3, cropped at (200,150) from
+  `docs/duke3d/qemu-windowed-e1l1.png` by `tools/os88wire.py --pic`).
+- Intended for a `big` catalog (`WXC_BIG`, `tier = 2` for `386`) on The Wire so
+  users on `kern_mega` (`386+` with a hard disk) can install directly via **Add
+  to Disk**, receive a desktop shortcut (§92.17), and launch immediately.
+
+### 144.6 Multi-floppy installer (`DUKEINST.O88` + `duke3d144-{1..4}.img`)
+
+- `tools/duke3dflop.py` splits `DUKE32.BIN` (`file_idx = 0`) and `DUKE3D.GRP`
+  (`file_idx = 1`) into <=16 KB blocks, raw-DEFLATE compresses each block when
+  smaller (`method = 1`, else stored `method = 0`) with per-block Adler-32, and
+  packs whole blocks greedily across four 1.44 MB FAT12 floppy images
+  (`make duke3dfloppies` -> `build/duke3d144-{1..4}.img`) with no block spanning
+  a disk boundary:
+  - Disk 1 carries `DUKEINST.O88`, `DUKE3D.O88`, `COPYING`, `BUILDLIC.TXT`, and
+    `DUKE3D.P1`.
+  - Disks 2..4 carry `DUKE3D.P2`..`DUKE3D.P4`.
+- Archive part header `DUKE3D.Pk` (16 bytes, little-endian `<4sBBHII`):
+  `magic = "DKP1"`, `disk_num` (`1..4`), `total_disks` (`4`), `block_count` (`u16`),
+  `total_raw_bytes` (`u32`, `len(DUKE32.BIN) + len(DUKE3D.GRP)`), `reserved` (`0`).
+- Block record header (10 bytes, `<BBHHI`): `file_idx` (`u8`), `method` (`u8`,
+  `0 = stored`, `1 = raw deflate`), `comp_len` (`u16`), `raw_len` (`u16`),
+  `adler32` (`u32`), followed by `comp_len` payload bytes.
+- `apps/duke3d/dukeinst.asm` (`DUKEINST.O88`, pure 8086, `OS88_HIGH |
+  OS88_HIGHMEM`, `OS88_REGION_MOVABLE`) runs on both `kern_mega` and
+  `kern_big`, verifies >=12 MB free on the chosen fixed disk (`VK_FIXED`,
+  `AH != VT_FILE`), wraps the install in one `OSAPI_FS_OP`, copies
+  `DUKE3D.O88`/`COPYING`/`BUILDLIC.TXT`, inflates
+  (`apps/duke3d/di_inflate.inc`) and Adler-32 verifies every block
+  into `DUKE3D\DUKE32.BIN` and `DUKE3D\DUKE3D.GRP`, handles wrong-disk rejection
+  and floppy-swap remounts (`FERR_IO` retry), and prompts to add a desktop
+  shortcut (`OSAPI_DESK_ITEM`, §92.17).
+- The payload is appended in 16 KB `WRITE_SEQ` chunks and the small files go
+  through a 16 KB `os88wseq.inc` buffer (`di_outbuf`, idle then), so a target
+  whose cluster is over 16 KB (`OSAPI_FILE_DFREE` `BX` > 32) is refused before
+  anything is written (`"Cluster 32,768 too big"`, §18.4.9).
+- A set is one build's: disks 2..4 must carry disk 1's `total_raw_bytes`
+  (else wrong disk), `file_idx` may not go back, and the bytes written must
+  equal `total_raw_bytes` before `"Duke3D installed"` (else corrupt). An empty
+  drive is a wrong disk, not a bad part.
+- Once the copy has begun, every failure, `Cancel` and a close-box close
+  (refused, then finished from `ONWAKE`, §75.2) delete `DUKE3D.O88`,
+  `DUKE32.BIN` and `DUKE3D.GRP` from the target folder, so a partial install
+  is never launchable.
+- `di_inflate` (`apps/duke3d/di_inflate.inc`, its own `di_inf_*` / `DI_INF_*`
+  names, so it assembles beside `apps/os88inflate.inc`) decodes one raw
+  DEFLATE stream (one archive block, at most 16 KB in and out): `DS = ES` =
+  the package segment with its `DI_INF_WS_SZ`-byte workspace at `DI_INF_WS`
+  (the includer's BSS), `DS:SI` = stream, `DX` = its length, `ES:DI` =
+  output, `CX` = the exact raw length. `CF = 0` when exactly `CX` bytes came out; `CF = 1`
+  on a corrupt, truncated or mismatched stream, with `SP` restored. It
+  clobbers `AX BX CX DX BP SI DI`, keeps `DS`/`ES`, and writes nothing through
+  `CS`. Row `dinflate86` (soak tier, `tests/dinflate86.py`, Unicorn) runs the
+  shipped include against zlib.
+
+## 145. Volt Rally — fullscreen combat racing (`apps/volt/`)
+
+`make voltdisk` packs four independent native packages on a game disk.
+VOLTCGA uses FSXM_CGA320 (four colors). VOLT640 uses FSXM_CGA640
+(two colors). VOLTHERC uses FSXM_HERC with wireframe art and a second
+page only when granted. VOLTMEGA requires CPU_F_PM and FSXM_VGA13
+(320×200 indexed color). All use the same 8086 simulation and the offered
+FSI_SEG inside FSX_RUN. No new kernel interface.
+
+Enter opens the title on the first valid .VRC course beside the package,
+or Dock Run if none loads. Tab advances through the external files in
+directory order, the four built-ins, then scans again. Enter
+opens the garage (phase 4), Left and Right cycle eight cars and Enter
+starts the race. Escape returns to the title. D demonstrates with the
+current choice. The choice persists until the package closes. Each car
+specifies a speed ceiling, acceleration per step and off-road ceiling in
+sixteenths of a pixel per tick. These are game settings.
+Up accelerates. Down brakes, including while Up is held. Left and Right
+steer. At 3 pixels per step or faster on dry road, braking into a turn
+lets the rear slide out. The nose turns ahead of the direction of travel
+by up to 45 degrees. Release the turn to regain grip or countersteer
+to catch the slide sooner. Space fires along the nose. P pauses. Escape
+backs out. The HUD shows DRIFT during a slide and AIR during a jump.
+Straight braking, low-speed turns, rivals and the demo retain normal grip.
+Four cars race three laps. Simulation runs on the 18.2 Hz guest clock.
+The four built-in 768×512 courses are Dock Run, Ridge Cut, Pine Pass and
+Neon Bay. Ferry Point GT, Afterhours V8 and Washout Rally ship in
+FERRY.VRC, NIGHT.VRC and WASHOUT.VRC respectively. After a finish
+Enter advances to the garage for the next circuit and R retries with
+the same car. On external courses a car centre must remain on the road
+or within two cells of it along either grid axis. Hitting the outside
+edge stops the car and the driver can steer away in place.
+A fast approach to a striped launch pad carries the car above traffic.
+In VOLTCGA, C cycles the display palette on the title or during play,
+including pause. The default uses bright green, red and yellow on black.
+The selection lasts until the package closes.
+VGA interpolates positions on a quarter-tick clock with pixel scrolling.
+Native XT start addresses use eight logical pixels horizontally and two
+vertically. VOLTCGA defaults to two-pixel scrolling and single-pixel car
+placement. The movable claims hold a 48 KB course image each. The
+first also holds 8 KB for odd scanlines, totalling 104 KB. Terrain uses
+alternate scanlines, leaving cars and instruments at full resolution. F on the title toggles full detail.
+If either claim fails, the game uses the full-detail renderer. Native
+word scrolling keeps objects on an unsnapped horizontal reference. Each level
+is a 96×64 byte map of 8×8 logical tiles. IDs 0..119 are track,
+120..127 launch pads and the rest reduce grip. The AI, player and renderer share that map.
+
+On full-detail native CGA and Hercules the 6845 start address advances within a
+4096-word ring per bank. The renderer restores old sprite footprints
+from the map and writes entering strips, tracking each page separately.
+CGA keeps a 16 KB mirror in the package. Only the selected map
+is expanded into a 6144-byte buffer in package BSS. VOLTMEGA requests
+a temporary movable 64000-byte staging buffer and releases it on return
+from FSX. If that claim fails, rendering proceeds in the offered framebuffer.
+VGA clips the outer tiles to the exact viewport. Three movable compressed
+PARTS (§20.12) hold two banks of four 16-heading cars (30×30) and the
+garage sheet for the window's lifetime. Emulated CGA without native wrap
+repaints the viewport when it moves. Race exit resets the start address.
+See the [delivery plan](docs/plans/VOLT-PLAN.md).
+
+### 145.1 Independent courses (.VRC version 1)
+
+A raw 8.3 file in the game's folder. Little endian, at most 64,512 bytes
+for The Wire (§92). File reads occur only between races (§53.1).
+
+| Offset | Contents |
+|---|---|
+| 0 | Four bytes `VRC1` |
+| 4 | Fourteen printable uppercase ASCII cells, space padded (32..95) |
+| 18 | Word count of ordered gates, 3..20, including finish |
+| 20 | Pairs of words x=16..751 and y=36..495, last (320,112) |
+| 100 | Eight word lengths of the compressed VGA bands in order |
+| 116 | VGA effect byte. 0 standard, 1 headlamps, 2 dirt and spray |
+| 117 | First of two consecutive fork gates, one-based. Zero disables |
+| 118 | Word alternate x for both fork gates, west of the primary targets |
+| 128 | 76 RGB DAC triplets, slots 116..191, six bits per component. The last four animate |
+| 512 | 6,144 tile IDs in row order from the v1 Volt atlas, shared by all adapters |
+| 6656 | Eight consecutive §20.13 LZ4 streams, each exactly 768×64 bytes after expansion |
+
+Writers zero unused header bytes. VRC1 files with no extensions work
+unchanged. The seven formerly unused road tiles 113..119 are reserved
+for wet surfaces. A ford limits speed to the car's rough-ground ceiling
+plus 16. Standard road is 0..112, jumps 120..127 and verge 128..255.
+A fork starts at gate 2 or later and ends before the finish. Both branches
+visit the same two gate numbers at the same y positions. The driver can
+take either line. Odd-numbered rivals aim for the alternate x. On VGA
+index 165 is the tire ink, 169 is pavement, 170 and 171 light it,
+172 and 179 are the HUD ground and text. The XT reads the prefix only. VGA checks
+the stream boundaries and decodes each band into its own 48 KB view of
+one reusable 384 KB claim. Failure skips the file. No course supplies code,
+pointers or executable map tokens. Release the input and scenery claims
+on leaving FSX. The Wire program and data archives share home `VOLT`.
+
+### 145.2 Race audio
+
+All editions carry seven original looping scores at 128 BPM. Courses 0..3
+select Dock Run, Ridge Cut, Pine Pass and Neon Bay. A VRC1 file selects by its
+14-byte title, independent of filename and directory order. FERRY POINT GT,
+AFTERHOURS V8 and WASHOUT RALLY have distinct arrangements. Unknown titles
+use the Ferry Point score. VRC1 is unchanged.
+
+On the driver route with SND_CAP_FM, use OSAPI_SND_FM (§34, §51.4)
+from the foreground task. During the fullscreen title, garage, pause
+and results screens, channels 0..5 play lead, rhythm guitar, bass, kick,
+pitched percussion and synth chords. Advance on FSXW_TICK at 18.2 Hz.
+Start the selected course's score at its first bar on entering fullscreen
+or changing course. Keep its position across the other screens.
+
+Two optional files beside the game override the score independently
+on the fullscreen title (`TITLE.PCM`) and car selection (`GARAGE.PCM`).
+Each holds unsigned 8-bit mono samples at 22,222 Hz in whole 8 KiB
+blocks, at least 32 KiB, with no header. Start at byte zero on entering
+that screen and loop at EOF. Browsing cars or circuits keeps the same
+recording playing. Freeze the course score during playback. Pause and
+results always use the course score. M controls both sources.
+
+With SND_CAP_PCM_BG and a selected driver, stream from the foreground
+into a pinned, page-safe 32 KiB external ring (§34.5.3). Publish only
+complete blocks. Close the stream before freeing the ring, including
+on mute, race or demo start, read failure and fullscreen exit. A missing
+file, unsupported stream, unavailable memory or playback failure leaves
+the built-in score available. No recording ships on the standard disks.
+
+During races and demos, freeze the score and play only driving, contact
+and race effects. After acquiring the FM effects channels, a selected
+Sound Blaster with SND_CAP_PCM_BG and SND_CAP_EXTBLK plays the
+chosen car's built-in four-stroke cycles through
+a 4 KiB external ring at 11,111 Hz with 256-byte blocks (§34.5.3). Follow
+the gears, load, jumps and limiter. Keep crank phase across changes
+between power and overrun. Silence the engine at rest. The foreground
+fills the ring and publishes whole blocks. Only one ring can be live.
+Close it before freeing the claim, including on pause, mute and exit.
+
+Keep FM channels 4 and 5 available for the engine and throttle exhaust
+when PCM cannot start or fails. Leave them quiet during sampled playback.
+Channel 6 carries surface, skid and impact sounds. Channel 7 carries rockets and
+lap signals so a launch and a hit can sound together. In a demo the
+computer drives and Space still fires.
+Release the previous set before switching modes and release
+all voices on leaving fullscreen. A refused patch releases this instance's
+partial set. Keep channel 8 for the router. Use finite OSAPI_SND_TONE
+effects without FM. No racing disk reads, worker or audio IRQ.
+
+Music and effects default on. M toggles screen music and S toggles
+effects independently. Both switches work throughout fullscreen play
+and settings last until close. Course and car changes give a short cue
+when effects are enabled. Pause stops race effects and resumes the
+course music. Unpausing or retrying stops music before racing.
+
+On both CGA editions the compressed built-in maps and engine samples
+initially occupy the display scratch region. Copy them to one movable
+CPU claim before the first draw. Hercules saves just the engine samples
+before reusing those bytes for the decoded map. The claim lasts until
+the package closes. VGA keeps the samples in its primary segment.
+Keep the decoded map and all live rendering buffers in the primary segment.
+
+## 146. VoxelCopter — 32-bit Voxel Space helicopter sim (`apps/voxelcop/`, `VOXELCOP.O88`)
+
+VoxelCopter runs in 32-bit protected mode on `kern_mega` with a 386SX,
+386DX or later processor. It generates terrain, aircraft, music and sound
+effects at runtime. Each of the four missions requires destroying all radar
+stations and bringing the stranded pilots back to the helipad.
+
+### 146.1 Packaging, arena, and ISA gates
+
+- **Single self-contained `.O88`.** `apps/voxelcop/voxelcop.asm` builds
+  `build/megak/apps/voxelcop.o88` (`OS88_F_ICON | OS88_F_PARTS`,
+  `OS88_HIGH | OS88_HIGHMEM`, `-DPKG_MEGA`) with `build/voxel32.bin` embedded
+  as Part 0 (`OS88_PART OP_ASSET, OP_LAZY | OP_SELF | OP_BIG`). No sidecar
+  `.BIN` or data file is required. `make voxelcopdisk` packs it with
+  `README.TXT` for 360 KB, 720 KB, 1.2 MB and 1.44 MB. `voxelcophdd` and
+  `voxelcopauto` use the same files on a bootable FAT16 disk. Only the
+  latter starts the game at boot.
+- **CPU and kernel gate.** Refuses non-mega kernels (`CPU_F_PM` clear) and
+  CPUs below `CPU_386` (`cmp al, CPU_386; jb`, §41.1).
+- **Pure 386 integer build.** `apps/voxelcop/build32.py` compiles with
+  `clang -target i386-none-elf -m32 -march=i386 -mno-80387 -mno-sse -mno-mmx
+  -O2`, rewrites `bswapl` via `fix_486` except on ESP, which it rejects, assembles with `-march=i386`, and
+  enforces `check_386` and `check_no_x87` on **every** object file (no
+  exception list).
+- **Arena.** `OSAPI_MEM_HUGE` (`HUGE_NOBRIDGE`), 2,048..4,096 KB contiguous
+  extended RAM (leaving 128 KB pool headroom), wrapped in a 32-bit flat LDT
+  pair via `OSAPI_SEG SEG_FLAT32` (§50.6.11, §141.2). Part 0 is streamed via
+  `os88_rseq` into flat offset `0x1000`, validated for `DM32` magic and length,
+  and its BSS zeroed.
+- **Zero kernel bytes.** Adds 0 bytes to `kern_big`, `kern_small`, `kern_emu`,
+  and `kern_mega`.
+
+### 146.2 Hostcall ABI (`apps/voxelcop/vxc_host.h`)
+
+Uses `SEG_CALL32` synchronous hostcalls at `0x00000900`: `HC_LOG` (1),
+`HC_GET_TICKS_MS` (2), `HC_YIELD` (3), `HC_POLL_INPUT` (8), `HC_PRESENT` (9),
+`HC_GET_INFO` (10), `HC_SET_TITLE` (11), `HC_EXIT` (12), `HC_SND_OPEN` (14),
+`HC_SND_CLOSE` (15), `HC_AUDIO_POLL` (16: `a1=0` full key-latch + OPL2 pump + PIT read; `a1=1`
+fast clock-only PIT read), `HC_SND_KICK` (17), and `HC_SET_PAL` (18:
+`FSXW_VSYNC` + VGA DAC `0x3C8/0x3C9`).
+
+Byte 19 of the 32-byte `HC_GET_INFO` result is the window content height
+in pixels, either 200 or 136. The four equal bands of `HC_PRESENT` use that
+height in desktop modes. Mode 13h always uses 200 lines.
+
+### 146.3 Display, input, joystick, and sound
+
+- **Display.** 320×200 content window (`VESA8` DAC `16..255`, `VGA4` 4×4 Bayer
+  ordered dither, `MONO1` 4×4 Bayer luminance) and runtime `Alt+Enter` /
+  `Game > Full Screen` VGA Mode 13h (`OSAPI_FSX_RUN` with `FSXM_VGA13`,
+  gfx lock held across the bracket per §53.1). A short desktop such as CGA
+  uses a 320×136 window with an 84-line flight view above the complete
+  52-line panel. Briefings use the whole compact view. On fullscreen exit,
+  stage the desktop pixels and palette before the first window repaint.
+  All three detail levels sample 160 consecutive sky columns across the
+  viewport, wrapping at 256. High detail clips each pixel independently.
+- **Controls.** Keyboard (WASD/Arrows, Q/E collective, Z/X strafe, H hover,
+  Space/Ctrl Vulcan, Enter/Tab Hydra rockets, M/LShift Hellfire, R radar zoom,
+  1–4 mission briefing, F1 detail tier, F2 cockpit toggle, F3 telemetry, F4 music, F8
+  C/ASM renderer toggle, F9/B 120-frame benchmark, P pause, Esc menu/title),
+  relative mouse in fullscreen (`OSAPI_MOUSE_REL`, horizontal yaw, vertical
+  collective, left gun, right rockets), and calibrated analog
+  joystick via `JOYSTICK.DRV` (`apps/os88joy.inc`, §137.4, supporting 2B, 4B,
+  and flight-stick throttle/rudder/hat types).
+- **Audio.** Procedural 11,025 Hz 8-bit PCM effects mixed into `SOUND.DRV`'s
+  external DMA ring (rotor loop, Vulcan, Hydra, Hellfire, explosion, lock
+  tone, winch chime, hit crunch) and procedural OPL2/OPL3 FM synth music over
+  the 32 KB timed queue (`vc_musq_t`). Falls back cleanly when no sound card
+  is attached.
+- **Mission lifecycle.** A briefing holds the starting position until launch.
+  Enter starts the selected mission, retries after a crash or advances after
+  victory. Game menu mission commands start immediately. Flight controls
+  apply only in the foreground. A retry reuses the terrain and restores the
+  initial entities and generator state, including the rescue landing sites.
+  The benchmark saves the simulation and its random generator in the arena.
+  Completion or Escape restores the flight,
+  including mission, ammunition, camera and pause state. Regenerate a different
+  theater outside the timed interval.
+
+### 146.4 Measured performance and verification
+
+The 120-frame flyover (`F9`) runs on a fixed path with the cockpit visible.
+With F3 telemetry enabled, 86Box reported the following frames per second.
+Each pair shows the C reference followed by the 386 assembly renderer.
+
+| Machine | Low | Medium | High |
+|---|---:|---:|---:|
+| Am386SX-16, OTI-067 ISA VGA, no 387 | 2.2 → 2.9 | 1.9 → 2.6 | 1.1 → 1.5 |
+| 486DX2-66, Cirrus GD5428 VLB | 56.3 → 70.6 | 50.5 → 63.8 | 32.3 → 43.0 |
+
+The `voxelcop-unit` soak row checks the package, instruction set, simulation
+and renderer. The `voxelcop` row boots QEMU and checks the display transitions,
+benchmark, FM music and PCM effects. `OS88_VXC_BREAK=nosb` and `=nofm`
+deliberately exercise the audio failures. See the
+[build diary](docs/HOW-VOXELCOP-WAS-BUILT.md) for timings and captures.
+
+## 147. MUSIC WIRE — the online music library (`apps/muswire/`, `MUSWIRE.O88`)
+
+Music Wire is The Wire (§92) for music: a window that searches, browses and
+downloads ProTracker modules from **The Mod Archive** (modarchive.org)
+through a proxy on `os8088.com`, drawn in the manner of a 2004 music store
+(the brushed-metal bar, the LCD lozenge, a source list and a striped song
+list). **Play** plays a song in the window itself, from memory, with
+Tracker's replayer (147.11); **Download...** saves it to a disk. Music Wire
+is a Wire program (147.10): it is on no OS disk.
+
+`docs/plans/MUSWIRE-PLAN.md` and `docs/plans/MUSWIRE-PLAYER-PLAN.md` holds the stories, the waves and the evidence;
+`docs/HOW-MUSWIRE-WAS-BUILT.md` the diary. This section is the contract.
+
+### 147.1 The parts, and what each owns
+
+```
+ apps/muswire/                                   ../os8088-web
+ MUSWIRE.O88  <------------- HTTP ------------- /music/v1/list
+   The Wire's client (wrhttp.inc)                /music/v1/info
+   Tracker's replayer and stream (147.11)        /music/v1/get --> modarchive.org
+```
+
+- **The machine never talks to modarchive.org.** It speaks plain HTTP/1.0 to
+  the host The Wire uses; the proxy (`../os8088-web/src/music.js`) speaks
+  HTTPS to The Mod Archive, turns its answers into the fixed records below and
+  hands a module's bytes over with a `Content-Length`.
+- **The HTTP client IS The Wire's.** `apps/muswire/muswire.asm` `%include`s
+  `apps/thewire/wrhttp.inc` unchanged and supplies the names it reads (its
+  header lists them): a list or an info reply is fetched as the client's
+  `WK_CAT` kind (one claim, a body no longer than the claim), a module as its
+  `WK_ARC` kind, whose bytes go one at a time to a `wr_afeed` of Music Wire's
+  own - a 32-bit count, the pause that lets the UI task write a full buffer
+  to disk, and the resume. **`build/thewire.o88` is byte-identical before and
+  after this section**, which is the test that the sharing changed nothing
+  for The Wire.
+- **Host and port are The Wire's**: `SYSTEM/APPDATA/WIRE.CFG` (§92.4), read
+  the way `wrsc.inc` reads it; the PATH PREFIX is always `/music/v1/`, so one
+  file points both programs at the same server and a test disk's
+  `10.0.2.2:8092/wire/` sends Music Wire to `10.0.2.2:8092/music/v1/`.
+
+### 147.2 The HTTP profile
+
+§92.4's request (`User-Agent: os8088 Wire 1.0`) **but for one header,
+`Connection: keep-alive` where §92.4 says `close`**, and §92.4's rules for
+the reply: `Content-Length` required, no chunking, no redirect, one socket.
+The machine closes the socket itself once `Content-Length` bytes are in.
+
+**Why keep-alive.** Asked to close, Cloudflare's edge sends its FIN as soon as
+the body has left it and **resets** the socket about 8.5 s later if the
+client has not closed its side (measured against os8088.com, 2026-12-19: a
+348 KB module was out in 0.5 s and reset at 9.0 s with 188 KB still unread).
+A real card never sees the difference - its small window holds the edge back
+until the last bytes - but under QEMU's and 86Box's libslirp the host socket
+takes the whole body at once, and slirp answers the reset by dropping the
+guest's connection and every byte it has not yet passed on. An XT drains a
+module at a few KB a second, so the download died with `Music Wire stopped
+answering`. Kept alive, the edge sends no FIN and waits for the machine.
+The request is still HTTP/1.0, so the answer is still never chunked.
+`tests/muswire.py`'s host plays the edge: an answer to a request asking to
+close is followed by a FIN and, 0.5 s later, a reset.
+
+Three GETs, every parameter ASCII:
+
+| path | answers |
+|---|---|
+| `/music/v1/list?src=S&p=P` and `&q=Q` | an `MWL1` list (147.3) |
+| `/music/v1/info?id=N` | an `MWI1` record (147.4) |
+| `/music/v1/get?id=N` | the module's bytes, `application/octet-stream` |
+
+`S` is one of `search` (with `q`, the user's text), `genre` (with `q`, a
+genre number from 147.5's table), `tophits`, `topscore`, `featured`, `new`,
+`random`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
+machine: `A-Z a-z 0-9 - _ .` as they are, a space as `+`, every other byte
+`%XX`; at most 24 typed characters. The proxy drops a byte past `0x7E` (it
+cannot know the code page) and refuses a control byte with `400`.
+
+Every list is **`.MOD` files only**, and as nearly 4-channel as the source
+lets the proxy say: the archive's search and genre pages are asked for
+`format=MOD`, but no HTML page carries a channel count, so a 6CHN or 8CHN
+`.MOD` can reach a list with channels 0. **`/get` is the final filter** - it
+reads the signature at offset 1080 and answers `415` for anything Tracker
+cannot open - and the machine says so in the detail strip rather than
+treating it as a failure of the network.
+
+An error is a status other than 200 with a short `text/plain` body the machine
+does not read: `400` a bad parameter, `404` no such module, `413` a module
+past the proxy's limit (`MW_MAXGET`, 1,048,576 bytes), `415` not a ProTracker
+module, `502`/`504` The Mod Archive failed or timed out, `503` the proxy is
+resting (the Worker's `MUSIC_RESTING` variable, or The Mod Archive answering
+`429`/`503`). The machine says `Music Wire did not answer (NNN)` for all of
+them but `415`.
+
+**Everything off the wire is hostile**, exactly as §92.4 says: every count is
+bounded by the claim it lands in and every text field is clamped to `0x20..0x7E`
+by the reader before it is drawn.
+
+### 147.3 `MWL1` - a list
+
+Little-endian, fixed offsets, read with `mov`:
+
+```
+HEADER, 16 bytes
+ +0   4  'MWL1'
+ +4   1  version, 1
+ +5   1  record count N, 0..40
+ +6   2  this page, from 1
+ +8   2  pages, >= 1
+ +10  2  songs in the whole result, 0 = not known
+ +12  4  zero
+
+RECORD i, 64 bytes at 16 + 64*i
+ +0   4  The Mod Archive's module id
+ +4   32 the song's title, ASCII 0x20..0x7E, NUL-padded (<= 31)
+ +36  12 the 8.3 name to save it as, upper case, NUL-padded when shorter
+         ('ELYSIUM.MOD'; 'ABCDEFGH.MOD' fills the field and has no NUL)
+ +48  1  rating 0..10, 0xFF not rated or not known
+ +49  1  channels, 0 = not known
+ +50  2  size in KB, rounded up, 0 = not known
+ +52  12 the artist, NUL-padded (<= 11), empty = not known
+```
+
+The body is exactly `16 + 64*N` bytes and the reader refuses any other length
+with `Music Wire list not understood`. The 8.3 name is unique within one list,
+and **the list's name is the one a download is saved under** (147.4's may
+differ when the list had to make one unique). A title is never empty: the
+proxy uses the file name when the song has none.
+
+**`N = 0` is not the end of a result.** The charts are of every format and
+the proxy keeps the archive's page numbering, so a chart page can hold no MOD
+at all while `pages` says there are more: the machine pages on `page < pages`.
+
+### 147.4 `MWI1` - one song
+
+```
+ +0   4  'MWI1'
+ +4   4  id
+ +8   32 title (<= 31)
+ +40  24 artist (<= 23), 'Unknown artist' when none is registered
+ +64  24 genre (<= 23), empty = none
+ +88  12 the 8.3 name, NUL-padded when shorter (147.3's, unless the list
+          made it unique)
+ +100 4  size in bytes - an UPPER BOUND from the archive's rounded KB
+          figure until the proxy has the module cached, then exact. A
+          download's length is always /get's Content-Length
+ +104 4  downloads at The Mod Archive
+ +108 1  channels
+ +109 1  rating 0..10, 0xFF not rated
+ +110 1  flags: bit 0 MI_PLAY (the ARCHIVE says MOD, 4 channels - /get
+          may still answer 415), bit 1 MI_BIG (past
+          128KB, Tracker's blob - §45 - may refuse it), bit 2 MI_TOOBIG (past
+          MW_MAXGET: /get refuses it)
+ +111 1  zero
+ +112 4  favourited, count
+ +116 12 zero
+ +128 128 four lines of 32 characters - the first four non-blank lines of
+          the module's song text (its sample names), leading spaces kept,
+          space-padded, 0x20..0x7E
+```
+
+Exactly 256 bytes.
+
+### 147.5 The browse table is the machine's
+
+The genres are The Mod Archive's numbers and do not change; the table is in
+the package (`mwtxt.inc`) and costs no request. Shipped: Chiptune 54, Demo
+Style 55, Electronic 1, Techno 7, Trance 71, Ambient 2, Drum & Bass 6, Video
+Game 8, Soundtrack 43, Jazz 29, Funk 32, Rock 13, Pop 12, Classical 20,
+Orchestral 50, Piano 59, Christmas 72.
+
+### 147.6 The window
+
+Title `Music Wire`. The template opens at x 8, the design's 562x419 frame on
+VGA, so the desktop's icon column stays clear; `OS88_PREFER` gives 562x299
+(mid) and 562x147 (compact), each clamped to the screen. Three faces, chosen
+from the content box as `retro-face` picks them (the adapter's bits per pixel
+decide the palette, the box decides the layout). Each layout's pitches are
+one row of `mw_laytab`: row, column header, detail strip, status line.
+
+- **wide** (a content box 360 or more tall: VGA 640x480, VESA): 16-pixel
+  rows, header 16, strip 56, status 20. The metal bar holds three round
+  transport disks (|<< > >>|), the LCD lozenge, and the search field with a
+  magnifier at its left. The source list has an icon a row (magnifier,
+  down-arrow, star, sparkle, plus, die; a note for each genre; a folder for
+  Downloaded) under STORE, GENRES and LIBRARY bands (grey, bold caps) and a
+  scroll bar when its 27 rows do not fit. The striped song list has `Name`,
+  `File`, `Size`, `Rating` under a header band with dividers. The rating is
+  five drawn stars, filled or outlined: 0..10 maps to 0..5, half up, and
+  0xFF (not rated) draws none. The detail strip runs the full width: the
+  32x32 note (`muswire-icon-32.png`, in the title's blue on 4bpp), three
+  lines (the title in blue; `by` artist `-` genre; channels `-` size `-`
+  downloads), and Download... and Play at its right. The status
+  line carries < Prev / Next >.
+- **mid** (200 to 359 tall: EGA 640x350 and Hercules 720x348, whose box is
+  as short as EGA's): the wide face at 12-pixel rows, header 12, a 36-row
+  strip of two lines (title `by` artist; genre `-` channels `-` size),
+  status 16. The headings and the column header are plain caps: the ROM
+  font's double strokes, emboldened in a 12-row band, run together.
+- **compact** (under 200: CGA 640x200): 10-pixel rows and no source list.
+  The 14-row band holds three small transport disks, the LCD as one inverted
+  pill line, a `Store:` chooser with a drop arrow, and the search field with
+  its magnifier. All four columns, the title with a dotted leader. A
+  one-line strip (title `by` artist) carries Download and Play, and the
+  status line carries the page count and the < > arrows.
+
+A piece of the strip whose field the song's record leaves empty is dropped
+with its ` - `; nothing is printed as `0` or `?`.
+
+Colour on a 4bpp display: light grey metal, a yellow LCD, white and
+light-cyan stripes, a blue selection, dark-grey source headings. Black and
+white with dithers on a 1bpp one, where a heading, the column header and
+the selection are inverted.
+
+Every list row, source row and the column header is ONE 1bpp band composed
+on the byte grid (glyphs, the star strip, the icon) and put down with one
+`OSAPI_GFX_BLIT1` under the row's pen, its ground included. The LCD, the
+strip, the status line and the field are each one `font_run` over its own
+ground (§6.6). The transport disks are `OS88UI_OWN` buttons (§13.8.10)
+drawn with `OSAPI_ICON_DRAW`, so a press redraws one disk. A selection
+change repaints two row bands, the strip, the status line and the LCD; a
+fetch's progress repaints the LCD's bar alone. Every picture is made on the
+host by `tools/os88mwart.py`. On the VGA XT (MartyPC, 4.77 MHz) a full
+repaint takes 630 ms and a selection change 116 ms.
+
+### 147.7 What each action does
+
+- **Search** (Enter in the field) and a **source-list row** fetch page 1 of
+  that list. **Prev / Next** fetch the neighbouring page.
+- **Selecting a song** fetches its `MWI1` and fills the detail strip.
+- **Download...** opens the Save chooser (§38) on the library's folder (below)
+  with the 8.3 name,
+  then fetches `/get` into a 16KB buffer that the UI task writes out with
+  `os88wseq.inc` each time it fills (the archive pause, 147.1) - a module of
+  any size up to `MW_MAXGET` reaches the disk in pieces, with an
+  `OSAPI_FS_OP` progress bar over the whole transfer.
+- **Download...** is the only action that writes to a disk the user chose.
+  It saves and does not play.
+- **Play** plays the selected song in Music Wire (147.11): fetched into
+  memory, never onto a disk. The transport disks above the LCD are the
+  player's: `|<<` and `>>|` the rows either side, the round `>` play and
+  pause.
+- **LIBRARY > Downloaded** lists the `.MOD` files in the library's folder:
+  the folder the last download was saved to, or before any, `MEDIA/` at the
+  root of the volume the package stands on (where it stays if there is
+  none). Play plays one from there (147.11).
+
+### 147.8 No driver, no network
+
+§92.9's rule: no `ETHER.DRV`/`NET.DRV` is an ordinary state, never a modal
+alert. The window opens with the LCD saying `No network`, the lists empty and
+the buttons grey, and the detail strip says what to do (`Music Wire needs
+ETHER.DRV and a network card. Control Panel > Drivers turns it on.`).
+
+### 147.9 The desktop item - The Wire's shortcut
+
+Music Wire adds no desktop item of its own. Installed from The Wire onto a
+hard disk, it is offered The Wire's `Do you want a shortcut on your
+desktop?` (§92.17), and that link is its icon. On a floppy it is opened from
+the Disk window like any program.
+
+(Until 2026-12-19 `ETHER.DRV` added a network link, an `'N'` row through
+`OSAPI_DESK_ITEM`, naming `SYSTEM\MUSWIRE.O88` on the boot volume. Music
+Wire left the system disks (147.10), so the link and `OSAPI_NET_MARK` were
+taken out: `CTRL.DRV` and `ETHER.DRV` are back to their bytes before it.)
+
+### 147.10 Where it ships
+
+**On The Wire, not on an OS disk.** `MUSWIRE.O88` is a Wire record (§92,
+kind Media, tier 8088): fetched over the network and saved wherever the
+user puts it. No system disk, setup disk, apps disk, live medium or
+`network360.img` carries it, and the installer does not list it. It is
+still a build target (`make` builds `build/muswire.o88`, which the
+website's release copies into its catalog), and the gate disks the tests
+boot (`make muswiretest`) carry it in `SYSTEM\`. Run from anywhere: it finds
+`SYSTEM/APPDATA/WIRE.CFG` on the volume it stands on (147.1) and falls back
+to The Wire's default host. Not kern_small (no NIC). It needs no other
+program: Play is its own (147.11).
+
+### 147.11 The player - Tracker's replayer, in Music Wire
+
+**Play plays the song in Music Wire itself.** The module is fetched from
+`/get` into ONE heap claim sized from the answer's `Content-Length`,
+checked by the replayer's own loader and played from there: no file, no RAM
+disk, no second program, and one copy of the module in memory.
+
+**The parts are Tracker's, by inclusion** - never a copy:
+
+| what | where | from Tracker as |
+|---|---|---|
+| the loader, validator, replayer and mixer (`mp_*`) | `apps/tracker/trkplay.inc` | included whole, with `TRK_VSH` 2 (Tracker's shipped volume table) |
+| the ring stream's numbers, the ring's choice and grant, a half mixed and staged, the close and its drain | `apps/tracker/trkring.inc`, `trkstream.inc` | moved out of `tracker.asm` verbatim (§45.2, 45.16, 45.18) |
+| the worker's feed pass (`trk_deep`, `trk_feed`, `trk_wake`) | `apps/tracker/trkfeed.inc` | moved likewise |
+| the module's relocation | `MP_REBASE`, a macro at the end of `trkplay.inc` | the body of Tracker's `trk_reloc` |
+
+The includer defines `TRK_STREAM_ONLY`, which leaves out what is Tracker's
+face (`trk_restart`, `trk_play` and `mp_cell2txt`), and supplies
+`trk_rate_pick`, `trk_win`, `trk_tobytes`, `trk_s_nomem` and the stream's
+bss. **`build/tracker.bin` is byte-identical before and after** in every
+build (shipped, `PKG_MEGA`, `TRK_VSH` 0 and 1, `TRKLOG`, `TRKDBG`): the
+moved lines are included where they stood.
+
+**Sound needs a background PCM sink** (`OSAPI_SND_CAPS` `SND_CAP_PCM_BG`: a
+Sound Blaster, §34.5). Tracker's PC-speaker path (§45.25) is not included:
+it plays inside an `FSXF_RATE` bracket that freezes the desktop and draws
+Tracker's own face, which a window that is fetching from the network cannot
+do. With no sink Play is refused before anything is fetched: the toast
+`Needs a Sound Blaster` and the LCD `Play needs a Sound Blaster` over
+`Download... saves it` (Tracker plays a saved song on the speaker).
+
+**The rate.** XT mode (§45.9) on a tier-0 CPU (`OSAPI_CPU_INFO`): 5,500 Hz,
+the small ring (`TRK_RING_HZ`), Tracker's own XT-mode mixer; 11,000 Hz on a
+286 or better. Never higher: the network shares the machine.
+
+**Play of a song in a store list**, the UI task:
+
+1. **What plays now stops and goes**: the stream is closed and
+   `[trk_mixing]` drained (§45.2's handshake, `trk_stream_close`) before the
+   replayer is reset or the claim freed. A transfer in flight is halted.
+2. **Refused before any request**: no network, a Download... running (`A
+   download is running`), no sink (above), and a list record whose size is
+   past `MW_MAXGET` (`That module is too big`). Another Play while a module
+   loads is not refused: that load is halted and the new one starts.
+3. **The fetch** is `/get?id=N` as the client's `WK_ARC` kind, its bytes fed
+   one at a time to `wr_afeed`. The FIRST byte is banked and the worker
+   PAUSES (`WW_SIZE`): the UI task claims `Content-Length` bytes - an
+   `OSAPI_MEM_HUGE` claim with `HUGE_NOBRIDGE` in protected mode (kern_mega,
+   one run of 64KB selectors, `CX` = 8), a paragraph claim otherwise - and
+   asks the driver for a ring and gives it back (`trk_ring_probe`, §45.18).
+   Either refused: the claim goes back, the socket is closed, and the LCD
+   says `Too big for memory` over `Download... saves it`. Otherwise the
+   banked byte is stored and the worker resumes. The worker writes the
+   rest straight into the claim through its own window `[mw_bwin]`, stepping
+   to the next 64KB window itself (the claim is pinned until it is parsed,
+   so the step is a constant); no more pauses. The LCD says `Loading NNK of
+   MMK` over the song's title, with the bar.
+4. **Loaded**: `mp_load` validates it (§45's thirteen points). Refused: its
+   own sentence (`Not a MOD`, `Truncated file`, `Bad song data`) and the
+   claim goes back. Accepted: the claim is made movable (real-mode kernels,
+   `MP_REBASE`; a pool block moves by its descriptors), the song's length is
+   priced once (`mp_timeat`), and it plays: a ring granted, the pre-roll
+   mixed on the UI task, the ring stream opened (§45.2). A driver that
+   refuses the open leaves the song loaded and stopped, the LCD saying `The
+   sound card would not play`.
+5. **A failed or abandoned fetch leaves nothing**: the claim is freed and
+   the socket closed.
+
+**Play in LIBRARY > Downloaded** reads the file (`OSAPI_FILE_READ`, its
+size from the folder's listing) into the same kind of claim and goes on at
+step 4; it needs no network.
+
+**The worker is Music Wire's own** (`mw_worker`, restartable): The Wire's
+`wr_worker` loop with Tracker's in front of it. Each pass: `OSAPI_TASK_ALIVE`,
+the tick (`[trk_wtick]`, the feed mixes to the tick edge, §45.16.7), then
+**the feed first** (`trk_feed`), then one step of the HTTP client
+(`wr_nstep`) **only when no stream is open or the ring's lead is at least
+`TRK_LOW`** (two halves), then the LCD's clock. The audio always wins: a
+list or a song's record fetched while a song plays waits while the ring is
+low, and TCP's window holds the server back meanwhile.
+
+**The transport.** `|<<` and `>>|` move the selection a row; while a song
+is loaded (playing or paused) the new row plays. The round `>` is play and
+PAUSE: it pauses a playing song (the stream closed, the replayer parked
+where the mixer got to), resumes a paused one (`mp_start` mode 2, §45.17),
+and with nothing loaded plays the selection; while a module is loading it
+stops the load. `Space` in the song list is the same button. Its glyph is
+`||` while a song plays. **Play** in the strip (and File > Play) plays the selection from the
+top; on the song already loaded it restarts it without a fetch. A song
+plays ONCE (`[mp_endstop]` = 1): at its end the stream drains, the worker
+wakes the UI task, which closes it, and the player stays loaded and
+stopped; `>` plays it again.
+
+**The LCD while a song is loaded**: the title on line 1 (the list record's,
+or the module's own from the library), and on line 2 `Playing M:SS of M:SS`
+or `Paused M:SS of M:SS` - the heard time is the stream's consumed bytes
+over the rate (32-bit, the worker's), the total `mp_timeat`'s - with the bar
+at the heard share. A message (a failed list) takes line 2 for four seconds
+while the song plays - the worker ages it - and until the next action
+otherwise. The compact face's one line is `> M:SS` or `|| M:SS` and the title.
+The worker repaints line 2 and the bar once a second, under the lock and
+only when the window can be seen (§20.6 rule 5); every other LCD state is
+drawn as before.
+
+**What else waits.** While a module is being fetched for Play, Download...,
+a list (a source row, Prev, Next, a search) and LIBRARY > Downloaded are
+refused `A song is loading`; another Play halts the fetch and starts its
+own, and the round `>` stops it. A song's record (MWI1) is not asked for
+while the module is on its way, and is asked for once it is in. Once the
+song PLAYS the socket is free: lists, records and Download... all run, the
+client stepping only when the ring can spare it (above).
+
+**The floppy is the XT's limit, not the network.** Measured on 86Box's XT
+(8088 at 4.77 MHz, a Sound Blaster 2.0, an NE1000, 5,500 Hz): with the
+worker's rule above, a record and a 2,576-byte list fetched during playback
+cost the audio nothing (heard time 0.99-1.00 of guest time, the ring's lead
+never under half its 8KB), but the Save chooser's directory reads and a
+download's 16KB writes starved it (heard 0.49 and 0.61 of guest time: the
+stream underran). So on a tier-0 machine **Download... pauses a playing song
+before the chooser opens**; `>` resumes it where it was. Figures in the
+build diary.
+
+**Close gives everything back**: the stream closed and drained, the module's
+claim freed, the socket closed - before `W_CLOSE` returns. The heap after a
+close is the heap before the open.
+
+**What it costs** (measured; `docs/HOW-MUSWIRE-WAS-BUILT.md`): see the build
+diary's player section for `MUSWIRE.O88`'s size before and after, the
+package's bss, and the XT figures. The memory a song takes is its own bytes
+plus the ring (8KB in XT mode, 8 or 16KB at 11kHz, §45.18) and the driver's
+pool while it plays.
 
 ## 148. BONANZA — Bounce Bonanza, an isometric rolling-ball game (`apps/bonanza/`)
 
@@ -321843,4 +324209,3 @@ The same tree with page 2's next map (67 lanes: `BZ_PROPMAX` 66 -> 68) is
 1,188 spare. A unicorn run of `bz_dchk` and `bz_dnorm` (with the part's
 `bz_dslots`) over `bonanza_game.py`'s 24 hostile files, `old5` among them,
 gives the image its Python reader (`model_load`) gives, every one.
-

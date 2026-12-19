@@ -30,7 +30,8 @@
 ; string is DS-relative and means the same bytes wherever it sits.
 %ifdef HD_IPKG_TEXT
 hd_s_lkb:    db ' KB', 0
-hd_s_lbuf:   db 'Copy buffer: ', 0
+hd_s_lbuf:   db 'Copy buffer'    ; ...and hd_s_icolon is its tail (vsp1)
+hd_s_icolon: db ': ', 0
 hd_s_lsrc:   db 'System disk: drive ', 0
 hd_s_lkeep:  db 'Keeping the files on ', 0
 hd_s_lfmt:   db 'Formatting the partition', 0
@@ -44,8 +45,17 @@ hd_s_assoc:  db 'ASSOC.DAT', 0      ; so nothing may be inserted between
 hd_s_lkept:  db 'kept', 0
 hd_s_lleft:  db 'left alone', 0
 hd_s_lsum0:  db 'Copied ', 0
-hd_s_lsum1:  db ' files, ', 0
+hd_s_lsum1:  db ' files'         ; ...and hd_s_icomma is its tail (vsp1)
+hd_s_icomma: db ', ', 0
+; ...and the code half's own strings and its one byte, in front too: the
+; buffers' pad had grown to 456 under them (size pass vsp1, hddtool.asm)
+hd_s_lmbr:   db 'Writing the partition table', 0
+hd_setup_bios: db 0
+hd_s_setup_target: db 'Choose a disk separate from Setup', 0
+hd_s_wrong_disk: db 'Disk missing or wrong release image.', 0
+hd_s_pvnone: db 'Nothing to continue', 0   ; HDI_APPS with no run waiting
 %else
+%include "install/drvchoice.inc"
 %if HDG_FAIL != HII_IDLE || HDG_APPS != HII_SYSDONE || HDG_DONE != HII_DONE
   %error "HDG_* (apps/os88api.inc) is HII_*'s numbering, and has drifted"
 %endif
@@ -325,6 +335,19 @@ hd_pv_go:
     jae hd_pv_apps.fail         ; (HDI_APPS's refusal is this one too)
     call hd_pv_dev
     jc hd_pv_apps.fail
+    mov bp, sp
+    cmp byte [bp+10], HDI_SETUP_GO
+    jne .target
+    call hd_setup_boot
+    mov al, dl
+    call hd_dev_row
+    mov si, di
+    call hd_setup_policy
+    or al, al
+    jz .target
+    mov word [hd_imsg], hd_s_setup_target
+    jmp hd_pv_apps.fail
+.target:
     call hd_ia_rel              ; an earlier run abandoned at its apps prompt
     mov [hd_idev], dl           ; the device, and the slot
     mov [hd_isel], dh           ; the CALLER's: a fresh table, as 52.10.4.3
@@ -341,7 +364,7 @@ hd_pv_go:
     jc hd_pv_apps.fail
     mov byte [hd_iautod], 0xFF  ; a fresh run asks the machine again
     mov byte [hd_iw_st], HII_ARMED  ; the wizard's Confirm page WAS the confirm
-    jmp short hd_pv_apps.step   ; ...and the run is HDI_APPS's from here on
+    jmp hd_pv_apps.step   ; ...and the run is HDI_APPS's from here on
 
 ; -----------------------------------------------------------------------------
 ; hd_pv_apps - HDI_APPS: the apps phase of the run HDI_GO left waiting.
@@ -704,9 +727,5 @@ hd_ilog_sum:
     call hd_scat
     jmp hd_il_send
 
-hd_s_lmbr:   db 'Writing the partition table', 0
-                                ; (hd_s_lmbr is the one log string kept back
-                                ; here, past the buffers: the rest fit the pad
-                                ; in front exactly - driver size pass 1)
 
 %endif

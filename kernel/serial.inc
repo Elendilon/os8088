@@ -158,18 +158,13 @@ srl_body:
     cmp dl, [es:bx]
     je .empty
     xor dh, dh
-    mov di, bx
-    add di, dx
-    mov al, [es:di+SER_RX]
+    mov di, dx
+    mov al, [es:bx+di+SER_RX]
     mov ah, [es:bx+2]
     mov byte [es:bx+2], 0
     inc dl
     mov [es:bx+1], dl
     clc
-    ret
-.empty:
-    mov ax, 6
-    stc
     ret
 ; ...and the cold half of the dispatch, laid where the head's short jumps
 ; reach it: Open and Close, and the refusals. A jump to a far target was a
@@ -179,16 +174,18 @@ srl_body:
     jmp srl_open
 .close:
     jmp srl_close
-.full:
-    mov ax, 7
-    stc
-    ret
+.empty:                         ; THE REFUSALS AS ONE CHAIN (kern_mega size
+    mov al, 6                   ; pass 3): each code's `mov al` skips the next
+    SKIPF2                      ; (`test ax`, flags only), and .busy's tail
+.full:                          ; makes AX = the code with CF = 1
+    mov al, 7
+    SKIPF2
 .bad:
-    mov ax, 5
-    stc
-    ret
+    mov al, 5
+    SKIPF2
 .busy:
-    mov ax, 1
+    mov al, 1
+    cbw
     stc
     ret
 .other:
@@ -230,22 +227,19 @@ srl_body:
     mov bp, cx
     jcxz .wout
     push ds
-    mov ax, es
-    mov ds, ax                  ; (DS = ES: the region, for the movsb)
+    push es                     ; (DS = ES in two bytes, not four)
+    pop ds                      ; (DS = ES: the region, for the movsb)
     mov dl, [bx+3]
 .wrun:
     xor dh, dh
-    mov di, bx
-    add di, dx
-    add di, SER_TX
+    mov di, dx
+    lea di, [bx+di+SER_TX]
     call .run
     jnz .wrun
     mov [bx+3], dl              ; publish
     pop ds
-    mov dx, [cs:srl_base]
-    inc dx
     mov al, 3                   ; RX+THRE, and the first byte kicked now
-    out dx, al
+    call srl_ierw
     push bp
     call srl_pump
     pop bp
@@ -264,14 +258,13 @@ srl_body:
     mov bp, cx
     jcxz .rend
     push ds
-    mov ax, es
-    mov ds, ax
+    push es
+    pop ds
     mov dl, [bx+1]
 .rrun:
     xor dh, dh
-    mov si, bx
-    add si, dx
-    add si, SER_RX
+    mov si, dx
+    lea si, [bx+si+SER_RX]
     call .run
     jnz .rrun
     mov [bx+1], dl              ; consumed

@@ -1650,7 +1650,7 @@ def launch(image, apps=None, machine="", boot=True, label=None, extra=(),
                  build=bld, display=disp, megs=megs, noc=noc, vgahz=20, flog=True,
                  ne2k=ne2k, noserial=noserial, imps2=wheel, put=put,
                  cimg=cimg, cgeom=cgeom, noa=noa, ne2k_io=ne2k_io,
-                 rate=rate)
+                 rate=rate, bootc=bootc)
     m = MegaBochs(box, run_dir, label=label)
     m.cimg = cimg or (own and os.path.join(run_dir, "c.img"))  # its own C:
     m.imps2 = wheel or "type=imps2" in ob.BOCHSRC

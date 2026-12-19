@@ -1972,6 +1972,64 @@ mou_p2drain:
     pop ax
     ret
 
+%ifndef KERN_MEGA
+; -----------------------------------------------------------------------------
+; mou_p2bi - the IBM PS/2 Model 25 and Model 30 (8086): the pointing device
+;            through the machine's own BIOS (SPEC.md 9.9.10)
+;
+; These are the 8086 machines with a PS/2 mouse socket, and they have NO 8042:
+; the keyboard and the mouse are two serial interfaces in the system board's
+; gate array (data at 67h/68h), BOTH ON IRQ1, which the ROM's int 09h demuxes
+; and hands a pointing-device packet to the handler `int 15h C207` names. Port
+; 64h is not there at all, so 9.9.1's probe cannot be the road and the tier
+; gate stays. The model byte FAh at F000:FFFE is the fact this asks: those
+; two machines and nothing else, so a clone XT's ROM is never handed C2xx.
+;
+; ins:  none. DS = KERNEL_SEG, IF = 1 (the ROM's C2xx calls wait on IRQ1)
+; outs: none (all registers preserved). [mou_p2bio] = 1 if the mouse is live,
+;       else 0 (not this machine), 80h (POST found no pointing device) or
+;       81h-83h (the call that failed, its AH in [mou_p2bah])
+; -----------------------------------------------------------------------------
+mou_p2bi:
+    push ax
+    push bx
+    push es
+    mov ax, 0xF000
+    mov es, ax
+    cmp byte [es:0xFFFE], 0xFA  ; the Model 25 or 30 (8086), by its ROM
+    jne .out
+    mov byte [mou_p2bio], 0x80
+    int 0x11                    ; ...and did ITS POST find a pointing device?
+    test al, 0x04               ; Bit 2. Without it C205 costs the ROM's own
+    jz .out                     ; timeout on every mouseless boot
+    mov byte [mou_p2bio], 0x81
+    mov ax, 0xC205              ; initialise: three-byte packets, which
+    mov bh, 3                   ; resets the device as well
+    int 0x15
+    jc .fail
+    inc byte [mou_p2bio]        ; 82h
+    mov ax, KERNEL_SEG
+    mov es, ax
+    mov bx, mou_p2_cb           ; ES:BX = the handler the ROM far-calls
+    mov ax, 0xC207
+    int 0x15
+    jc .fail
+    inc byte [mou_p2bio]        ; 83h
+    mov ax, 0xC200              ; enable
+    mov bh, 1
+    int 0x15
+    jc .fail
+    mov byte [mou_p2bio], 1     ; live
+    jmp short .out
+.fail:
+    mov [mou_p2bah], ah
+.out:
+    pop es
+    pop bx
+    pop ax
+    ret
+%endif
+
 ; -----------------------------------------------------------------------------
 ; mou_p2_init - probe the auxiliary port and, if a mouse answers, commit to it
 ;
