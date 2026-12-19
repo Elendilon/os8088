@@ -176,7 +176,7 @@ APP_MAX_SIZE equ 0xFE00     ; image + bss budget: 63.5KB (SPEC.md 20.1.1).
 SCREEN_W     equ 640
 SCREEN_H     equ 480
 MBAR_H       equ 20         ; menu bar height, px
-TITLE_H      equ 18         ; window title bar height, px
+TITLE_H      equ 18         ; standard framed inset; WC_LIVE_INSET uses WM_CONTENT
 
 ; --- colours (standard EGA/VGA 16-colour indices) ------------------------------
 CBLACK    equ 0
@@ -920,11 +920,13 @@ OSAPI_LZ_BIG equ 0x80            ; ...OR'd in: AH:CX is the length (20.13.3)
                                  ; margin - a source read from exactly
                                  ; output - packed above its destination is
                                  ; never overtaken),
-                                 ; ES:0 = where they go and DI = 0 (the offset
-                                 ; bound is "no match may reach further back
-                                 ; than we have produced", which reads that way
-                                 ; only from zero - every caller hands over a
-                                 ; claim's base), CX = compressed bytes,
+                                 ; ES:DI = where they go, and ES:0 .. DI-1 a
+                                 ; PRESET DICTIONARY a match may copy from
+                                 ; (DI = 0: none, every caller but one; the
+                                 ; offset bound is "no match reaches below
+                                 ; ES:0"; a FILTERED stream takes DI = 0; an
+                                 ; older kernel refuses DI != 0 - SPEC.md
+                                 ; 20.13.3, 20.12.7.7), CX = compressed bytes,
                                  ; BX:DX = the EXACT expected output length,
                                  ; 32 bits, AL = OSAPI_LZ_*.
                                  ; **AL | OSAPI_LZ_BIG** says AH is the
@@ -954,6 +956,10 @@ OSAPI_LZ_BIG equ 0x80            ; ...OR'd in: AH:CX is the length (20.13.3)
                                  ; answer is a build knob, and one this kernel
                                  ; does not carry is refused the same way.
 %define OSAPI_FULLSCREEN    OS88_DOOR           ; AL = 1 enter / 0 exit, BX = YOUR
+                                 ; (AL = FS_FPG, 2: enter AND lend the file
+                                 ; widget the bar's top-right cell, which you
+                                 ; then keep blank - SPEC.md 12.8.11. An older
+                                 ; kernel reads it as 1.)
                                  ; window either way; caller holds the gfx
                                  ; lock (window callbacks do); out CF=1
                                  ; refused, entering or leaving, when the
@@ -1266,7 +1272,7 @@ FDLG_SAVE  equ 1                 ; coming back
                                  ; BX = height, CX = the first row the dock
                                  ; owns (so the usable desktop is rows MBAR_H
                                  ; .. CX-1), DL = 0 VGA / 1 Hercules / 2 CGA /
-                                 ; 3 EGA / 4 VESA, DH = bits per pixel: 4 or 1,
+                                 ; 3 EGA / 4 VESA / 5 MCGA, DH = bits per pixel: 4 or 1,
                                  ; and 8 or 16 on a VESA display (SPEC.md 120),
                                  ; whose desktop is still the sixteen colours
                                  ; - OSAPI_GFX_BLITD is the one way past them.
@@ -1288,6 +1294,12 @@ VID_VESA  equ 4             ; a packed VESA display (SPEC.md 120): square
                             ; pixels, 8 or 16 bits each; the desktop is
                             ; still sixteen colours and OSAPI_GFX_BLITD is
                             ; the way to the rest
+VID_MCGA  equ 5             ; an IBM MCGA (PS/2 Model 25/30, SPEC.md 39.35):
+                            ; 640x480 at 1bpp (DH = 1). NOT a CGA - no 6845
+                            ; to retime or scroll - and NOT a VGA: of the
+                            ; FSX modes it has the CGA's four and VGA13,
+                            ; which OSAPI_FSX_CAPS says (DL = 5 there too,
+                            ; even when the desktop is in mode 6)
 ;
 ; On a 1bpp adapter every colour you pass is reduced to black, white or a
 ; 50% dither (SPEC.md 39.4): 0..6 go black, 12/14/15 go white, and 7..11
@@ -2101,6 +2113,7 @@ CPU_386             equ 2        ; tier 2: the above, plus unreal mode
 ; so they are spelled once here rather than three times. NONE OF THEM IS THE
 ; THING TO BRANCH ON: a package asks OSAPI_XMEM_CAPS for KB, always, because
 ; these say what the machine can do and that one says what is actually there.
+CPU_F_NEC           equ 0x20     ; NEC XT-family radix-10 AAD signature (V20/V30), tier 0
 CPU_F_A20           equ 0x01     ; the A20 line VERIFIED open - by a
                                  ; wraparound read, never by "we wrote to the
                                  ; gate" (SPEC.md 41.2)
@@ -2408,6 +2421,24 @@ SEG_LEND    equ 11
 SEG_HND     equ 12
 SEG_TYPE    equ 13
 SEG_LOW     equ 14
+SEG_FLAT32  equ 15               ; 386+ kern_mega only (SPEC.md 50.6.11, 141.2):
+                                 ; DX = contiguous non-bridged pool block sel,
+                                 ; AX = KB (0 = full block) -> CF=0 DX=code32
+                                 ; (data32 = DX+8), AX = granted KB
+SEG_CALL32  equ 16               ; 386+ kern_mega only (SPEC.md 50.6.11, 141.2):
+                                 ; SI = MEGA32_CTX in caller's DS -> enters 32-bit
+                                 ; flat code with 32-bit IDT + IRQ/hostcall bridge
+MEGA32_CS32     equ 0            ; dw: 32-bit code selector (ds32 = cs32 + 8)
+MEGA32_HOSTCB   equ 2            ; dw: near offset in caller's CS (0 = none)
+MEGA32_ENTRY    equ 4            ; dd: 32-bit entry EIP in cs32
+MEGA32_ESP      equ 8            ; dd: 32-bit initial ESP in ds32
+MEGA32_ARG0     equ 12           ; dd: 32-bit arg0 (EAX and [esp+4])
+MEGA32_RET      equ 16           ; dd: out 32-bit return EAX
+MEGA32_FVEC     equ 20           ; dw: out 0 on normal return, else 0x100|vec
+MEGA32_FEIP     equ 22           ; dd: out faulting EIP when fault_vec != 0
+MEGA32_IDT32    equ 26           ; dd: 32-bit offset in ds32 of 4KB IDT/stub area
+MEGA32_SIZE     equ 30
+MEGA32_HC_OFF   equ 0x0900       ; offset past idt32_off of os88_hostcall(fn,a1,a2,a3)
 
 ; OSAPI_MEM_P - THE CLAIM HEAP IN PARAGRAPHS (SPEC.md 50.2.1, 50.3.7), and
 ; since the flag day (kernel size pass 19) the ONLY cell that claims, grows or
@@ -2647,7 +2678,18 @@ MEMP_DMAPOOL  equ 0x40           ; + MEMP_CONV, CX = a head (not 0): a DMA
                                  ; not own is refused too. UI task (a
                                  ; callback or a wake, locked or not - the
                                  ; file calls' own rule). SPEC.md 12.8.10.
-                                 ; Every register kept
+                                 ; Every register kept. DX bit 15 is not a
+                                 ; byte: OSAPI_FS_FEED, below
+OSAPI_FS_FEED   equ 8000h        ; OR'd into OSAPI_FS_OP's DX at the begin
+                                 ; (SPEC.md 12.8.12, not kern_small): YOU may
+                                 ; FEED the bar between your transfers - your
+                                 ; OSAPI_FS_PROG counts there too, inside your
+                                 ; gfx-lock hold - and every OSAPI_DECOMP you
+                                 ; make reports its SOURCE bytes into it, so
+                                 ; declare the packed bytes you will decode in
+                                 ; DX:CX beside the bytes you will read. An
+                                 ; older kernel reads the bit as 2GB more:
+                                 ; the bar stands, nothing breaks
 
 %define OSAPI_VOL_CHECK     OS88_DOOR           ; CHECK, REPAIR OR DEFRAGMENT
                                  ; the FAT volume you stand on (SPEC.md
@@ -3039,7 +3081,7 @@ KIND_PKG   equ 0x80             ; SSI_KIND bit 7: this instance is a package
                                  ; CPU_F_* below): bit 0 A20 verified open,
                                  ; bit 1 HMA claimed, bit 2 unreal mode armed,
                                  ; bit 3 an x87 is in the socket, bit 4
-                                 ; protected mode (kern_mega only). Preserves
+                                 ; protected mode (kern_mega only), bit 5 NEC XT-family signature. Preserves
                                  ; every register but AX. Any context - it
                                  ; reads two bytes.
 %define OSAPI_XMEM_CAPS     KERNEL_SEG:0x0106   ; no inputs; out AX = extended-
@@ -3638,8 +3680,8 @@ DRVM_CEIL_DISK equ 5           ; DRVC_DISK's ceiling, in KB
 DRVM_CEIL_NET  equ 41          ; ...and DRVC_NET's: ETHER.DRV at its largest
                                 ; backend, an RTL8139's (SPEC.md 72.25)
 DRVM_CEIL_NET_PCI equ 41       ; ...the same on kern_big, kern_emu and
-                                ; kern_mega, whose PCI row loads the same
-                                ; ETHER.DRV: DOS.O88 quotes this one
+                                ; kern_mega, which once had a PCI row of
+                                ; their own: DOS.O88 quotes this one
 DRVC_SOUND   equ 1
 DRVC_DISK    equ 2              ; block volumes: hard disks (SPEC.md 51.8).
                                 ; Its package door reaches THREE verbs and no
@@ -4213,6 +4255,8 @@ WF_HOVER   equ 0x0800            ; W_FLAGS bit11: the pointer is over this desk
                                  ; reports the edge
 WF_SIZABLE equ 4                 ; W_FLAGS bit2: resizable (SPEC.md 11.1)
 WF_FULL    equ 8                 ; W_FLAGS bit3: fullscreen (SPEC.md 11.2)
+FS_FPG     equ 2                 ; OSAPI_FULLSCREEN's AL: enter, lending the
+                                 ; file widget its cell (SPEC.md 12.8.11)
 WF_NOSNAP  equ 16                ; W_FLAGS bit4: this window has OPTED OUT of
                                  ; content-origin alignment (SPEC.md 11.94).
                                  ; INVERTED SENSE, because alignment is the
@@ -4427,7 +4471,9 @@ WC_MAXLEN    equ 30
 ; ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE,
 ; ONTIMER, ONDRAG, ONWHEEL), in any order; the macro lays them out in WC_*
 ; order, fills the gaps with 0 and stops the length at the last one named.
-; Name a slot with 0 to reserve it for a run-time write.
+; Name a slot with 0 to reserve it for a run-time write. An optional
+; LAYOUT, WC_LIVE_INSET pair declares that this window uses the live client
+; metrics. It emits a data word after all thirteen callback slots (§11.95).
 ;
 ;     OS88_CLASS mn_cls, WF_SAVEU | WF_KEEPH, PAINT, mn_paint, \
 ;                ONKEY, mn_onkey, ONCLICK, mn_onclick, ABOUT, mn_about
@@ -4444,6 +4490,8 @@ WC_MAXLEN    equ 30
 %define OS88_WC_ONTIMER   10
 %define OS88_WC_ONDRAG    11
 %define OS88_WC_ONWHEEL   12
+%define OS88_WC_LAYOUT    13    ; optional data word after the callback slots
+WC_LIVE_INSET equ 1             ; client uses WM_CONTENT / WM_GEOM (§11.95)
 %macro OS88_CLASS 2-*
   %if (%0 % 2) != 0
     %error "OS88_CLASS: a label, a style, then SLOT, proc PAIRS"
@@ -4503,10 +4551,10 @@ WC_MAXLEN    equ 30
     %xdefine %$v_ONWHEEL 0
   %endif
     dw 4 + 2 * %$n, %$st
-  OS88_CLASS_EMIT PAINT, ONKEY, ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE, ONTIMER, ONDRAG, ONWHEEL
+  OS88_CLASS_EMIT PAINT, ONKEY, ONCLICK, ABOUT, ONWAKE, ONCLOSE, ONMOUSEUP, ONRESIZE, ONRCLICK, ONSIZE, ONTIMER, ONDRAG, ONWHEEL, LAYOUT
   %pop
 %endmacro
-%macro OS88_CLASS_EMIT 13           ; (OS88_CLASS's: the slots in WC_* order)
+%macro OS88_CLASS_EMIT 14           ; (OS88_CLASS's: the slots in WC_* order)
   %rep %$n
     dw %$v_%1
     %rotate 1
@@ -5069,6 +5117,61 @@ os88_stiklib:                   ; the base: a label, so os88rdiff sees relocatio
     dw %2, %3                   ; VID_VGA   640x480  (also VID_EGA 640x350 -
     dw %4, %5                   ; VID_HERC  720x348   the kernel takes this row
     dw %6, %7                   ; VID_CGA   640x200   for an EGA, SPEC.md 39.8)
+%endmacro
+
+; -----------------------------------------------------------------------------
+; OS88_PREFER_GROW table, max_w, max_h        (SPEC.md 120.18)
+;
+; An OPT-IN, package-side rider on OS88_PREFER for a window whose content is
+; bounded by the window and gets better with more of it (a page that wraps to
+; its width, a grid that walks cells until the pixels run out). On a VESA
+; desktop (OSAPI_VIDEO's DL = VID_VESA) wider than 640 it REWRITES THE VGA PAIR
+; of your table - the row the kernel folds a VESA display onto - to
+;
+;       w = min(max_w, screen_w - 32)     h = min(max_h, dock_row - MBAR_H - 16)
+;
+; so the frame is as large as you said at most, leaves a margin on a small
+; mode, and is clamped by the kernel exactly as any preference is (the 8px
+; grid, the dock, the floor). On every other display, and on a VESA one that is
+; only 640 wide, it changes nothing. A package that does not use it is not
+; touched: no kernel byte, no PKG_FMT.
+;
+; Run it BEFORE `mov si, table / call OSAPI_WM_PREFER`, in the entry proc. It
+; preserves every register AND THE FLAGS (the entry proc's CF is the loader's
+; return value). The table must be in your writable image (it is: a package's
+; image is RAM). Costs 47 bytes of code at the use.
+; -----------------------------------------------------------------------------
+%macro OS88_PREFER_GROW 3
+    pushf
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    call OSAPI_VIDEO            ; AX = w, CX = the dock's first row, DL = kind
+    cmp dl, VID_VESA
+    jne %%out
+    cmp ax, 640
+    jbe %%out                   ; 640x480 VESA IS the VGA row: nothing grows
+    sub ax, 32
+    cmp ax, %2
+    jbe %%w
+    mov ax, %2
+%%w:
+    sub cx, MBAR_H + 16
+    cmp cx, %3
+    jbe %%h
+    mov cx, %3
+%%h:
+    mov [%1], ax                ; the VGA pair, which a VESA display takes
+    mov [%1+2], cx
+%%out:
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    popf
 %endmacro
 
 ; -----------------------------------------------------------------------------
@@ -5683,14 +5786,29 @@ OS88_BSS_SIZE equ 0
                                                 ; Bracket-only, exclusive task
                                                 ; only, and only in a GRAPHICS
                                                 ; mode that has more than one
-                                                ; page - Mode X (3) and
-                                                ; Hercules (2). Everything else
+                                                ; page - Mode X (3), mode 0Dh
+                                                ; (FSXM_VGA0D: 8 on a VGA, 2
+                                                ; on an EGA) and Hercules (2).
+                                                ; PAGE n IS AT BYTE OFFSET
+                                                ; n x FSI_STRIDE x FSI_H of
+                                                ; each plane (19,200 in Mode
+                                                ; X, 8,000 in 0Dh), never the
+                                                ; BIOS's 2000h. Everything else
                                                 ; refuses, including the text
                                                 ; modes, whose pages are the
                                                 ; BIOS's 4KB convention rather
                                                 ; than this table's stride x
                                                 ; height. Preserves every
-                                                ; register (SPEC.md 53.10)
+                                                ; register (SPEC.md 53.10).
+                                                ; AL | FSXP_NOW: select the
+                                                ; page and RETURN, no wait
+                                                ; (53.10.1) - a Hercules
+                                                ; shows it at once; a CRTC
+                                                ; start address shows at the
+                                                ; NEXT retrace, so the page
+                                                ; left is still on the glass
+                                                ; until then: do not draw on
+                                                ; it before one has passed
 %define OSAPI_FSX_SURF      KERNEL_SEG:0x0172   ; THE RECT YOUR BRACKET OWNS
                                                 ; (SPEC.md 53.7.1). No inputs;
                                                 ; out CF=0 with AX = x, BX =
@@ -6802,6 +6920,32 @@ WHEEL_STEPS equ 3                ; LINES of text one wheel notch scrolls
                                  ;
                                  ; Identical to OSAPI_VIDEO on a one-display
                                  ; machine, so there is nothing to test first.
+                                 ;
+                                 ; CF = 1: DH is 1, but your frame ALSO
+                                 ; reaches a colour display (a straddle,
+                                 ; SPEC.md 39.16.4.4). Draw colour if you
+                                 ; can: the kernel reduces the mono half to
+                                 ; black, white and the dither. OPT-IN - DL,
+                                 ; DH and the size are still the restrictive
+                                 ; display's, and a planar blit is refused at
+                                 ; the seam. CF = 0 everywhere else, on every
+                                 ; one-display machine included. Needs a
+                                 ; kernel from this build on.
+
+; OS88_WM_DISPLAY - OSAPI_WM_DISPLAY with that CF folded into DH: a window
+; reaching a colour display reads DH = 4, everything else is the cell's own
+; (DL keeps the restrictive display's KIND, so metrics picked on it stay
+; right; SPEC.md 39.16.4.4). FOR A FACE THAT SURVIVES THE REDUCTION: black,
+; white and one dither on the mono half, so colour TEXT on a colour ground
+; (a console's attributes, a story's @set_colour) can go invisible there and
+; keeps the plain call. A planar blit is refused on the mono half as well as
+; the seam, so handle its CF. Four bytes; flags are not an output
+%macro OS88_WM_DISPLAY 0
+    call OSAPI_WM_DISPLAY
+    jnc %%k
+    mov dh, 4
+%%k:
+%endmacro
 ;
 ; -----------------------------------------------------------------------------
 ; THE DOS HANDOFF's record - OSAPI_DRV_SUSPEND with AL = 2 (SPEC.md 96.40)
@@ -6980,6 +7124,17 @@ FSXF_KEEPWORKER equ 1           ; OSAPI_FSX_RUN CX bit 0: your worker stays
                                 ; the held lock, but a parked feeder is a
                                 ; starved ring (SPEC.md 53.2).
 
+; --- OSAPI_FSX_PAGE's flag and OSAPI_FSX_CAPS's (SPEC.md 53.10.1, 53.10.2) ---
+FSXP_NOW    equ 80h             ; OSAPI_FSX_PAGE AL bit 7: select, no retrace
+                                ; wait. CF=0 means SELECTED, not yet latched
+                                ; on a CRTC (Mode X, mode 0Dh)
+FSXC_PAGE1  equ 8000h           ; OSAPI_FSX_CAPS AX bit 15: this display's
+                                ; Hercules graphics mode will flip to page 1
+                                ; (no colour card beside it decodes B8000h) -
+                                ; asked before the bracket, so the door can
+                                ; pick a renderer. Not a mode id: mask it off
+                                ; before counting modes
+
 ; --- OSAPI_FSX_WAIT's clock (SPEC.md 53.5/53.5.1) ---------------------------
 FSXW_TICK   equ 0               ; the next [ticks] change - 18.2 Hz, hlt
 FSXW_VSYNC  equ 1               ; vertical retrace - and it SPINS on the status
@@ -7003,10 +7158,21 @@ FSXM_TEXT40 equ 1               ; 40x25 text        VGA CGA
 FSXM_CGA320 equ 2               ; 320x200x4         VGA CGA
 FSXM_CGA640 equ 3               ; 640x200x2         VGA CGA
 FSXM_HERC   equ 4               ; 720x348 mono           HERC
-FSXM_VGA0D  equ 5               ; 320x200x16 planar VGA
+FSXM_VGA0D  equ 5               ; 320x200x16 planar VGA EGA (53.4: an EGA has
+                                ; NO DAC and 2 pages - test DL = VID_VGA beside
+                                ; the bit before programming 3C8h or the CRTC)
 FSXM_VGA13  equ 6               ; 320x200x256       VGA
 FSXM_VGA12  equ 7               ; 640x480x16        VGA
 FSXM_MODEX  equ 8               ; 320x240x256, 3 pages, planar addressing VGA
+FSXM_VBE8   equ 9               ; 640x480x256 packed, BANKED through int 10h
+                                ; 4F05h: only when OSAPI_FSX_CAPS' mask has
+                                ; bit 9 (VESA.DRV attached and the card has the
+                                ; mode, SPEC.md 120.16). Your FSI block is 16
+                                ; bytes as ever; FSI_FLAGS has FSIF_WINDOW and
+                                ; FSI_BSTEP is the DX of 4F05h BH=0 BL=0 for ONE
+                                ; 64KB page (not bytes): byte o of the surface
+                                ; is window (o >> 16) * FSI_BSTEP, offset
+                                ; o & FFFFh in FSI_SEG. Load the DAC yourself
 
 ; the block OSAPI_FSX_MODE fills (SPEC.md 53.4). Text modes take the bare
 ; contract: FSI_W/FSI_H are COLUMNS/ROWS there, the CRTC cursor, the pages
@@ -7029,6 +7195,7 @@ FSI_SIZE   equ 16
 FSIF_TEXT   equ 1
 FSIF_PLANAR equ 2
 FSIF_BANKED equ 4
+FSIF_WINDOW equ 8               ; (FSXM_VBE8) banked by a 64KB window you move
 
 ; -----------------------------------------------------------------------------
 ; OS88_ASSOC - lay out one OSAPI_ASSOC_SET argument block (SPEC.md 54.5)

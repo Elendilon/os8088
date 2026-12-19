@@ -171,13 +171,21 @@ with M.launch(IMG, apps="build/apps360.img", machine=MACHINE) as m:
     import os88geom as geom
     dsyms = os88drvsym.symbols("hdd.bin")
 
+    # ON kern_mega THE ROW'S SEGMENT IS A SELECTOR (KERN-MEGA-MEMORY-PLAN
+    # MC7.4), and SEG << 4 reads unrelated memory: mega-hddcp read 14374 for
+    # every value, the probe's included, and failed the typing it never saw.
+    # hdext and hdtake read it through m.lin there; so does this.
+    def hd_devs():
+        seg = hdd_seg(m)
+        base = (m.lin(seg, 0) if getattr(m, "bochs", False)
+                else geom.drv_base(seg))
+        return base + dsyms["hd_devs"]
+
     def cyl():
-        b = geom.drv_base(hdd_seg(m)) + dsyms["hd_devs"]
-        return struct.unpack("<H", m.read(b + HDD_CYL, 2))[0]
+        return struct.unpack("<H", m.read(hd_devs() + HDD_CYL, 2))[0]
 
     def flags():
-        b = geom.drv_base(hdd_seg(m)) + dsyms["hd_devs"]
-        return m.read(b + HDD_FLAGS, 1)[0]
+        return m.read(hd_devs() + HDD_FLAGS, 1)[0]
 
     def keys(*names):
         for k in names:
@@ -197,6 +205,10 @@ with M.launch(IMG, apps="build/apps360.img", machine=MACHINE) as m:
     keys("ArrowRight", "ArrowLeft")             # another key: starts afresh
     keys("Digit5", "Digit1", "Digit2")
     seen.append(cyl())                          # 512
+    keys("Backspace", "Backspace", "Backspace")
+    seen.append(cyl())                          # 0: EMPTIED, and it stays so
+    keys("Digit7")
+    seen.append(cyl())                          # 7, not the old number's 57
     hand = flags() & 2
     grab(cp, "disks_typed")                     # 'Set by hand', Detect live
     mo.click(x0 + CP_RX + HDP_DX + HDP_DW // 2, y0 + HDP_DY + 8)
@@ -205,9 +217,9 @@ with M.launch(IMG, apps="build/apps360.img", machine=MACHINE) as m:
     grab(cp, "disks_detected")                  # 'As detected', Detect grey
     print(f"  typed cylinders, then Detect: {seen} (probe {was}), "
           f"set-by-hand bit {hand >> 1} -> {(flags() & 2) >> 1}")
-    if seen != [300, 30, 309, 512, was]:
+    if seen != [300, 30, 309, 512, 0, 7, was]:
         bad.append(f"typing into the cylinders field, then Detect, gave "
-                   f"{seen}, want [300, 30, 309, 512, {was}] (SPEC.md "
+                   f"{seen}, want [300, 30, 309, 512, 0, 7, {was}] (SPEC.md "
                    f"52.13.5.1, 52.13.5.2)")
         print("  !! " + bad[-1])
     if not hand or flags() & 2:

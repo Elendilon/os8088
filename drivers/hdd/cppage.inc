@@ -99,7 +99,9 @@ HDP_CAPY     equ 119
 ; out: nothing
 ; clobbers: whatever it likes - it is a callback
 ; -----------------------------------------------------------------------------
-hd_page_paint:
+hd_page_enter:                  ; the KERNEL's paint (HDT_PAINT): the page may
+    mov byte [hd_ftyped], 0     ; be coming back from another one, so a number
+hd_page_paint:                  ; starts afresh. Our own repaints come here
     call os88_ent
     call hd_sync                ; **THE FIRST THING, AND IT IS NOT A NICETY.**
                                 ; hd_devs, [hd_ndev], [hd_sel], [hd_msgc] and
@@ -787,12 +789,15 @@ hd_page_store:
     and byte [di+HDD_FLAGS], 0xFE   ; typed in by hand is still KNOWN, as
     or byte [di+HDD_FLAGS], 2       ; long as it is usable - which is the
     call hd_geom_ok                 ; whole point of the editor. Bit 1 says
-    jc .mark                        ; the USER set it, which is what makes it
-    or byte [di+HDD_FLAGS], 1       ; worth a record in the blob (SPEC.md 52.6)
-    call hd_geom_push               ; ...and the DRIVE is told, or it keeps
-                                    ; translating with the one the probe left
-    mov al, HDM_TYPED               ; both sides, for .devrow's reason: the
-    call hd_say                     ; repaint's hd_sync reads the resident's
+    pushf                           ; the USER set it, which is what makes it
+    jc .push                        ; worth a record in the blob (SPEC.md 52.6)
+    or byte [di+HDD_FLAGS], 1
+.push:
+    call hd_geom_push               ; USABLE OR NOT: the repaint's hd_sync
+    popf                            ; reads the resident's row back, so a
+    jc .mark                        ; value held only here is undone. The
+    mov al, HDM_TYPED               ; DRIVE is told only of a usable one.
+    call hd_say                     ; Both sides, for .devrow's reason
 .mark:
     jmp hd_cfg_mark                 ; staged on every edit and written on
                                     ; none: the panel's teardown spends it
@@ -1378,13 +1383,13 @@ hd_cap:      times 32 db 0      ; ...and HDM_MOUNTED's buffer, which belongs
                                 ; with the strings it is composed from
 
 hd_s_install  equ hd_s_ititle   ; inst.inc's 'Install': one copy in the image
-hd_s_bios:    db 'BIOS', 0
+hd_s_bios:    db 'BIO'           ; ...and hd_s_s is its tail (vsp1)
+hd_s_s:       db 'S', 0
 hd_s_ide:     db 'IDE', 0
 hd_s_x:       db 'x', 0
 hd_s_unk:     db ' geometry unknown', 0
 hd_s_c:       db 'C', 0
 hd_s_h:       db 'H', 0
-hd_s_s:       db 'S', 0
 hd_s_minus:   db '-', 0
 hd_s_plus:    db '+', 0
 hd_s_format   equ hd_s_ttitle   ; tool.inc's 'Format': one copy in the image

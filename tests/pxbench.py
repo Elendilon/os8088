@@ -52,7 +52,7 @@ print = functools.partial(print, flush=True)
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, "tests"); sys.path.insert(0, "tools")
 import os88marty as M
-import os88ui, os88build
+import os88ui, os88build, os88geom
 from pxsyms import pkg_syms, instance, u16
 
 HZ = 4772727
@@ -89,7 +89,7 @@ CEIL = {
         "BIG.BMP": (40.8, 1.8),
         "CAT.GIF": (29.0, 4.0), "BALLOONS.PNG": (18.3, 5.6),
         "HOUSE.PNG": (52.6, 4.2), "inflate": 463,
-        "zoom": 1.0, "fit": 0.55, "pan": 0.35,
+        "zoom": 1.2, "fit": 0.55, "pan": 0.35,
         "VACATION.JPG 1/8": (27.4, 6.0), "VACATION.JPG 1/2": (53.0, 4.8),
         "VACATION.JPG 1/1": (133.5, 8.0), "VACATION.JPG fast": (54.5, 4.8),
         "ROOM.JPG": (71.8, 64.1), "huffman": 345, "idct": 613},
@@ -174,6 +174,14 @@ def session(disk, pics, work, machine=None):
         px = Guest(m, seg)
         M.until(m, lambda _: px.W("px_ndone") and px.idle(), "the first open",
                 poll=0.05, limit=1800)
+        # THE WINDOW USERS GET. SPEC.md 11.95 opens PiXEL ZOOMED to CGA's
+        # whole desktop band (640x178, not the 640x155 it fitted itself to),
+        # and the owner's call (2026-12-07) is to measure that window rather
+        # than restore the old one: the zoom step is 1.05 s there against
+        # 0.88 s at 640x155, the same work a row, 23 more rows (SPEC.md
+        # 106.17). The window is printed so a figure says what it measured
+        w = ui.window("PiXEL")
+        print("  window %dx%d at %d,%d" % (w.w, w.h, w.x, w.y))
         ui.settle()
         ui.mo.to(2, 2)                  # the pointer off the canvas
         ui.settle()

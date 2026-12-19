@@ -52,7 +52,7 @@ is the first command, and rule 0 (`make deps`) the second.
 | **[docs/WRITING-TESTS.md](docs/WRITING-TESTS.md)** | **ADDING A ROW TO THE SUITE — read it before writing the first line, not after the review.** Its one-screen **Start here** is the rules: register the row in the right tier with a `secs` you measured, use `wants=` or a private tree rather than `builds=True`, drive the UI through `tools/os88ui.py` rather than remembered coordinates, wait on the GUEST's clock rather than `time.sleep`, and **break the thing on purpose and watch the row go red** — a green row that tests nothing is worse than none. [docs/TEST-INCIDENTS.md](docs/TEST-INCIDENTS.md) is the incidents the rules are made of |
 | **[docs/DOS-DEBUGGING.md](docs/DOS-DEBUGGING.md)** | a DOS program (SPEC.md 96) misbehaving under os8088's DOS. Our own trace looks right on both sides of a defect, so the method is to run the same program under a real IBM DOS and DIFF: `tools/os88dosdbg.py` (`trace`, `ref`, `diff`, `build`, `syms`) aligns the two traces on CALL SITE, `tools/os88fat.py` is the disk half and `tests/dostrap/` holds probes that run under both. Read its *Traps* first: **every MartyPC 5150 profile has 40-CYLINDER drives**, so a 720KB image's top half reads as END OF FILE (`os88fat.py reach` checks; `os8088_5150_herc_sb_720_gla` is the machine) |
 | **[docs/BOCHS.md](docs/BOCHS.md)** | running **kern_mega** at all. Bochs is its instrument and nothing else's: QEMU lets code write through CS and checks no segment limit, so it runs what a real 286 faults on, and Bochs reproduced the Victory 286's faults to the CS:IP. Install, `tools/os88bochs.py` and `tools/os88bochsui.py`, reading E9 and the debugger, recipes - and the four blind spots, of which the one that bites is that **its CPU is a 386, so the 286 reset path never runs there** - docs/86BOX.md is where it does |
-| **[docs/86BOX.md](docs/86BOX.md)** | anything only an 86Box machine can answer - **a 286 or 386 running kern_mega's RESET path, an AT BIOS, the owner's mr286 or pc5150 profile, or a TIMING on a machine MartyPC does not model** - or the moment you are about to write *"86Box cannot be automated"*. **It can, and in a container**: `python3 tools/os88box.py build` makes upstream 86Box with its automation socket and GDB stub (three minutes), and `tools/os88box.py` boots any `vm/` profile HEADLESS - step by exact emulated time, screenshot, read the text screen and guest memory, keys, a closed-loop pointer (`to X Y` off the kernel's own `mouse_x`), double-clicks, typing, `quit` saving the CMOS. **`faults` is the instrument for a machine that REBOOTS**: this tree's patch prints every CPU exception and shutdown with its CS:IP, resolved against the kernel map - the one tool that sees a 286 reset loop, which Bochs (a 386) cannot. Read its *AT machines start in BIOS setup once* before the first launch and its *What it is NOT* before quoting a time: 86Box is not cycle-accurate |
+| **[docs/86BOX.md](docs/86BOX.md)** | anything only an 86Box machine can answer - **a 286 or 386 running kern_mega's RESET path, an AT BIOS, the owner's mr286 or pc5150 profile, or a TIMING on a machine MartyPC does not model** - or the moment you are about to write *"86Box cannot be automated"*. **It can, and in a container**: `python3 tools/os88box.py build` makes upstream 86Box with its automation socket and GDB stub (three minutes), and `tools/os88box.py` boots any `vm/` profile HEADLESS - step by exact emulated time, screenshot, read the text screen and guest memory, keys, a closed-loop pointer (`to X Y` off the kernel's own `mouse_x`), double-clicks, typing, `quit` saving the CMOS. **`faults` is the instrument for a machine that REBOOTS**: this tree's patch prints every CPU exception and shutdown with its CS:IP, resolved against the kernel map - the one tool that sees a 286 reset loop, which Bochs (a 386) cannot. **A rare hang the owner meets while PLAYING** is its *Playing on Windows to catch a freeze*: `play` puts their own `86box.cfg` in a window (WSL2 + WSLg) and `snapshot` turns the freeze into one `.tar.gz` - registers, PICs, 640K, a single-step trace - that `analyse` resolves here. Read its *AT machines start in BIOS setup once* before the first launch and its *What it is NOT* before quoting a time: 86Box is not cycle-accurate |
 | **[docs/TESTING.md](docs/TESTING.md)** | concluding something is untestable, **or reaching for a test tier** — it is the matrix of what each emulator can and cannot do, with a recipe per capability, and its *When to run which tier* is the AUTHORITY on when `fast`, `full` and the soak are run. None of the three is a per-commit gate, and the Testing section below is only its short form |
 | **[docs/KERNEL-MEMORY.md](docs/KERNEL-MEMORY.md)** | spending any memory — the three rules and their guards, what `kernsize`'s lines mean, the ladder, task stacks and the standing gotchas (no transfer across a 64KB page, sections are not heap, rungs are not a design input). |
 | **[docs/HEAP-CLAIMS.md](docs/HEAP-CLAIMS.md)** | declaring a heap claim movable, or asking why a compaction achieved less than expected — one row per claim in the tree with its `MC_RLOC` verdict and the reason, including what still stays pinned and why: the launch images and WIN16's region (`tests/movable.txt`) and the claims held only across one transfer. Word, Sheet and every C package declare now (crt0 declares a C package's region; `os88_mem_movable()` its claims). `tools/heapmap.py` reads the fact off a running machine |
@@ -453,6 +453,12 @@ user gives a different workflow. `apps/wirefleet/` and its SPEC.md section
   item, the greying predicate and the thunks; everything else goes in the
   module. Moving code to `.cold` or the boot overlay relieves `KERN_CODE_MAX`
   but not `KERN_BUDGET` — a module relieves both.
+  **Disk operations are never a module on kern_big or kern_mega** (the
+  owner, refused in every size pass that proposed it): the user must not
+  have to put a disk in so that they can do disk operations on a machine
+  expected to use more than one disk. `FILECP.DRV` and `FDLG.DRV` are
+  kern_small's exception alone, so that the 128KB machine can do
+  something at all. Do not re-propose it.
   **"Freed when it is done" is a rule, not a hope**: every `mod_tab` row is
   dropped somewhere, or `tests/moddrop.txt` says why it is held until
   restart - `DESK.DRV` held 5KB pinned after the last Sticky App closed,
@@ -496,6 +502,23 @@ user gives a different workflow. `apps/wirefleet/` and its SPEC.md section
   the feature. "kern_mega frees it instead" or "not on mega" is a gap to
   close, never "by design" - unless the owner has agreed to that one gap.
   Name kern_mega's rows beside kern_big's when you verify.
+- **On kern_mega, RAM IS RAM** (the owner, 2026-12-07). kern_big is a
+  real-mode OS: memory above 640KB really is special there, reachable only
+  through XMS copies, so a byte moved out of conventional memory is a byte
+  saved. kern_mega is a PROTECTED-MODE OS: its own `.cold` and `.mega` run
+  from above 1MB, and so can packages, so a byte gained above 640KB is worth
+  almost exactly what a byte gained below it is. **Count kern_mega's bytes
+  in EVERY section they are kept in** - `.text`, `.bss`, `.lowbss`,
+  `.cold` AND `.mega` - when pricing a change or quoting what a size pass
+  saved, and never headline a kern_mega figure that leaves `.mega` out.
+  "Moved above 1MB" is not "saved" on kern_mega, and "it is only `.mega`"
+  is not "free". `MEGA_RESIDENT` is still the line the BUDGET binds
+  (conventional memory after the switch); it is not the measure of what a
+  change costs. A kernel bytes report states kern_mega's all-sections
+  figure first (docs/reports/KERNEL-BYTES-SINCE-SQUASH-2026-12-07.md is the
+  first that does). This rule has been relitigated in round after round:
+  size pass 3 saved about 6KB on kern_mega, and a report that summed only
+  the sections that matter on kern_big called it 2.4KB.
 - **kern_mega-only package code is the ARM's, never the shipped build's**
   (SPEC.md 20.18). The owner's rule:
   *"mega specific work that more than trivially increases the disk size is
@@ -984,6 +1007,17 @@ Mouse pacing, double-click timing, the writable scratch images and when to
 reset them, 86Box's config rewriting, and what each emulator can show are all
 in docs/TESTING.md, per capability.
 
+## Keep the installer current
+
+When a release adds, renames, moves or retires a disk image or driver,
+update the matching Setup disk, media prompts, driver guidance, Install
+manual and release archive inventory together. During every release, review
+the displayed kernel edition, disk names, package sources and release notes
+against the actual packed images. Check the floppy, USB and CD entries in
+Imager against the release inventory. Boot both installer editions and verify
+the copy and installed boot on a disposable target. Follow the repository's
+`release-os8088` skill for the release checks.
+
 ## Layout
 
 - `boot/boot.asm` — the 512-byte boot sector, which now does one thing: read
@@ -1247,12 +1281,12 @@ repository", which is where the branch already lives, and do nothing.
 
 ### 3. SEND the 360KB set and the two 1.44MB main disks after every commit, without being asked
 
-**All FOURTEEN of them**: the twelve 360KB images `build/os8088-360.img`,
+**All SIXTEEN of them**: the fourteen 360KB images `build/os8088-360.img`,
 `build/apps360.img`, `build/media360.img`, `build/office360.img`,
 `build/network360.img`, `build/games360.img`, `build/games2-360.img`,
 `build/emu360.img`,
-`build/util360.img`, `build/small360.img`, `build/win16-360.img` and
-`build/arcrel360.img`, plus
+`build/util360.img`, `build/small360.img`, `build/win16-360.img`,
+`build/arcrel360.img`, `build/regulus360.img` and `build/setup-360.img`, plus
 the two 1.44MB main disks,
 `build/os8088.img` (system) and `build/apps.img` (apps). The owner wants the full set
 every time rather than a judgement about which disks a change could reach.
@@ -1264,11 +1298,13 @@ an on-demand application floppy (`c64disk`, `weavedisk`, ...) when its
 package changed, and the like.
 The 360KB part is exactly the 360KB images `all` builds: system, apps, the
 module's own disk (§24.4), the six category disks (§24.6), the 128KB
-machine's system disk (§24.5.7), WIN16's own disk (§124.18.1) and ARCADE's
-(ARCADE-SPEC 1.6). It was three until the category disks
+machine's system disk (§24.5.7), WIN16's own disk (§124.18.1), ARCADE's
+(ARCADE-SPEC 1.6), Regulus Run's (REGULUS-SPEC 10) and the graphical Setup
+disk (§117.11). It was three until the category disks
 landed, six until `emu360` did, seven until `util360` did, eight until
 `small360` did, nine until `win16-360` did, ten until `arcrel360` did,
-eleven until `games2-360` did, and it will grow
+eleven until `games2-360` did, twelve until `setup-360` did, thirteen until
+`regulus360` did, and it will grow
 again — **`$(SHIPIMGS)` in the Makefile is the
 list**, filtered to the 360KB ones. Do NOT reach for `ls build/*360*.img`:
 that also catches `c64360`, `weave360`, `loom360` and `wire360`, which are
@@ -1277,12 +1313,12 @@ The 1.44MB pair is those two files and no others: the 720KB and 1.2MB
 geometries are not sent.
 
 **The exception: send them only when the commit could change the CONTENT of
-one of those fourteen disks.** A commit that cannot - documentation, notes, a plan,
+one of those sixteen disks.** A commit that cannot - documentation, notes, a plan,
 a test or harness file, a host tool that writes no shipped byte - sends
 nothing. The build number does not count: it is the commit count (SPEC.md
 §14.2), so every commit moves three bytes of `.text` in every image, and an
 image that differs only by that is not a change to its content. When the
-commit does reach one disk, the rule above stands and all fourteen go. Which tools
+commit does reach one disk, the rule above stands and all sixteen go. Which tools
 write shipped bytes, and so are NOT in the exception, is fork rule 6's list
 (`os88disk.py`, `os88pkg.py`, `os88drv.py`, `os88mini.py`, `buildnum.py`).
 

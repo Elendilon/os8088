@@ -2670,6 +2670,27 @@ class _Screen(object):
         lit = self._band()
         return sum(lit[self.h - DOCK_H:]) / float(self.w * DOCK_H)
 
+    @property
+    def hidden_cga_dock(self):
+        # On the 200-line desktop, the closed dock is one black scan line.
+        # The three rows above show desktop dither (half their pixels lit).
+        if (self.w, self.h) != (640, 200):
+            return False
+        lit = self._band()
+        if lit[-1] >= self.w * 0.1:
+            return False
+        if all(self.w * 0.4 < row < self.w * 0.6 for row in lit[-4:-1]):
+            return True
+        # An autostarted window or wallpaper can cover the dither. Keep the
+        # on-glass menu and last-row tests, and confirm the actual band edge
+        # and bottom auto-hide setting on the running kernel in that case.
+        try:
+            m = self._m
+            return (m.read(m.sym("vid_dock_y0"), 2) == b"\xc7\x00" and
+                    m.read(m.sym("dock_cfg"), 1) == b"\x04")
+        except (AttributeError, KeyError, OSError, RuntimeError, MartyError):
+            return False
+
     def __repr__(self):
         return ("menu field %.0f%% lit, its rule %.0f%%, dock strip %.0f%%"
                 % (100 * self.field, 100 * self.rule, 100 * self.dock))
@@ -2905,11 +2926,12 @@ def desktop_up(s):
 
         POST text     0.26  0.25  0.25      (the rule is what rejects this)
         splash        0.00  0.00  0.00
-        CGA desktop   0.93  0.00  0.96
+        CGA, dock up  0.93  0.00  0.96
+        CGA, hidden   0.93  0.00  0.48  (last row black, desktop above)
         Herc desktop  0.94  0.00  0.96
         VGA desktop   1.00  0.00  0.96
     """
-    return s.field > 0.8 and s.rule < 0.1 and s.dock > 0.8
+    return s.field > 0.8 and s.rule < 0.1 and (s.dock > 0.8 or s.hidden_cga_dock)
 
 
 # `desktop_up` IS the public name - it was `bar_up`, and it is a predicate
@@ -3189,6 +3211,74 @@ def _gaplog(m, since, quiet, run):
                     % (_caller(), 0.0, time.time() - since, 0.0, run, quiet))
     except OSError:
         pass
+
+
+def _vga_paused(m, fn):
+    """Run `fn()` with the machine paused, resuming only if it was running."""
+    run = m.cmd(cmd="status").get("state") == "running"
+    m.pause()
+    try:
+        return fn()
+    finally:
+        if run:
+            m.run()
+
+
+def vga_lines(m):
+    """The scan lines MartyPC's VGA is PROGRAMMED to display, off the card's
+    registers: (Misc Output's sync-polarity lines, the CRTC's Vertical
+    Display End + 1).  Mode 11h or 12h answers (480, 480), mode 6 or 13h
+    (400, 400).  Paused across the reads, every index register put back, so a
+    guest caught between an index write and its data write sees nothing."""
+    def rd():
+        misc = m.inb(0x3CC)
+        ci = m.inb(0x3D4)
+        m.outb(0x3D4, 0x07)
+        ovf = m.inb(0x3D5)
+        m.outb(0x3D4, 0x12)
+        vde = m.inb(0x3D5) | (ovf & 2) << 7 | (ovf & 0x40) << 3
+        m.outb(0x3D4, ci)
+        return misc, vde
+    misc, vde = _vga_paused(m, rd)
+    return {0xC0: 480, 0x40: 400, 0x80: 350}.get(misc & 0xC0, 768), vde + 1
+
+
+def vga_relatch(m):
+    """MARTYPC'S VGA APERTURE RATCHET, and the host-side cure for it.
+
+    marty_core's `update_clock` (devices/vga/mod.rs), run at every vsync,
+    CLAMPS each display aperture's height to the lines the Misc Output sync
+    polarity names and never raises it again: the apertures are reset to full
+    height only when a CLOCK change is pending - a Sequencer Clocking Mode
+    write, or a Misc Output write that changes the clock select.  A mode set
+    from mode 6 or 13h (400-line sync) to 11h or 12h (480) keeps the 25MHz
+    clock, so the Misc write that brings the 480-line polarity pends nothing,
+    and the VGA BIOS writes the Sequencer FIRST and Misc Output LAST (after
+    the Graphics Controller and the CRTC).  A vsync between the two - about
+    a third of the phases on the 4.77MHz XT, interrupts on or off - resets
+    the apertures and clamps them with the OLD polarity, and the raster stays
+    640x400 for good while every register says 480.  A real VGA has no
+    aperture: the monitor follows the sync.  SPEC.md 39.35 *Testing* records
+    it (a boot sector doing only `int 10h` 6 -> 11h reproduces it, and a
+    stuck set and a good one read register for register the same).
+
+    So: when the card is PROGRAMMED for more lines than the raster shows
+    (`vga_lines` agreeing with itself), rewrite Sequencer register 1 with its
+    own value - nothing on the card changes, and the emulator re-derives its
+    apertures at the next vsync.  Returns None when there was nothing to do,
+    else (the programmed lines, the stuck raster height).  MartyPC only."""
+    h = m.fbuf()[1]
+    sync, vde = vga_lines(m)
+    if not (sync == vde and h < vde):
+        return None
+
+    def poke():
+        si = m.inb(0x3C4)
+        m.outb(0x3C4, 1)
+        m.outb(0x3C5, m.inb(0x3C5))
+        m.outb(0x3C4, si)
+    _vga_paused(m, poke)
+    return vde, h
 
 
 def quiesce(m, read, guest=0.5, stable=2, budget=30.0,
@@ -4185,8 +4275,8 @@ def _settle_spent(m, prog, budget, gate, seen, t0):
         raise MartyError(
             "the os8088 desktop never appeared in %.0f GUEST seconds "
             "(%.0fs of host time) - the last screen was %s, against a "
-            "desktop's 93+/0/96. This machine never finished booting, "
-            "so nothing below would mean what it says. The budget is "
+            "desktop's lit menu field, dark rule and visible or auto-hidden dock. "
+            "The budget is "
             "the guest's own clock, so this is not the box being busy. "
             "See the MartyPC log." % (spent, host, seen)) from None
     if saver_running(m):

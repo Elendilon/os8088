@@ -30,7 +30,8 @@
 ; string is DS-relative and means the same bytes wherever it sits.
 %ifdef HD_IPKG_TEXT
 hd_s_lkb:    db ' KB', 0
-hd_s_lbuf:   db 'Copy buffer: ', 0
+hd_s_lbuf:   db 'Copy buffer'    ; ...and hd_s_icolon is its tail (vsp1)
+hd_s_icolon: db ': ', 0
 hd_s_lsrc:   db 'System disk: drive ', 0
 hd_s_lkeep:  db 'Keeping the files on ', 0
 hd_s_lfmt:   db 'Formatting the partition', 0
@@ -44,8 +45,17 @@ hd_s_assoc:  db 'ASSOC.DAT', 0      ; so nothing may be inserted between
 hd_s_lkept:  db 'kept', 0
 hd_s_lleft:  db 'left alone', 0
 hd_s_lsum0:  db 'Copied ', 0
-hd_s_lsum1:  db ' files, ', 0
+hd_s_lsum1:  db ' files'         ; ...and hd_s_icomma is its tail (vsp1)
+hd_s_icomma: db ', ', 0
+; ...and the code half's own strings and its one byte, in front too: the
+; buffers' pad had grown to 456 under them (size pass vsp1, hddtool.asm)
+hd_s_lmbr:   db 'Writing the partition table', 0
+hd_setup_bios: db 0
+hd_s_setup_target: db 'Choose a disk separate from Setup', 0
+hd_s_wrong_disk: db 'Disk missing or wrong release image.', 0
+hd_s_pvnone: db 'Nothing to continue', 0   ; HDI_APPS with no run waiting
 %else
+%include "install/drvchoice.inc"
 %if HDG_FAIL != HII_IDLE || HDG_APPS != HII_SYSDONE || HDG_DONE != HII_DONE
   %error "HDG_* (apps/os88api.inc) is HII_*'s numbering, and has drifted"
 %endif
@@ -58,12 +68,20 @@ hd_s_lsum1:  db ' files, ', 0
 ; -----------------------------------------------------------------------------
 hd_pkgv:
     cld                         ; the copies below are lodsb/stosb
+    cmp cl, HDI_SETUP_DEVS
+    je hd_pv_devs
+    cmp cl, HDI_SETUP_GO
+    je hd_pv_go
     cmp cl, HDI_DEVS            ; THE VERB IS IN CL: the package reaches us
     je hd_pv_devs               ; through OSAPI_DRV_USE's DRVU_CALL, whose AH
     cmp cl, HDI_SLOTS           ; is the cell's own (SPEC.md 117.3)
     je hd_pv_slots
     cmp cl, HDI_GO
     je hd_pv_go
+    cmp cl, HDI_GO_CFG
+    je hd_pv_go
+    cmp cl, HDI_LIBRARY
+    je hd_pv_apps
     cmp cl, HDI_APPS
     je hd_pv_apps
     cmp cl, HDI_QUIT
@@ -81,6 +99,11 @@ hd_pv_devs:
     push si
     push di
     call hd_sync                ; the resident's table, as the page sees it
+    mov byte [hd_setup_bios], 0
+    cmp cl, HDI_SETUP_DEVS
+    jne .scan
+    call hd_setup_boot
+.scan:
     xor bx, bx                  ; BL = the device
 .dev:
     cmp bl, [hd_ndev]
@@ -94,6 +117,14 @@ hd_pv_devs:
     cmc
     sbb al, al
     neg al                      ; 1 = usable
+    cmp byte [hd_setup_bios], 0
+    je .status
+    mov ah, al
+    call hd_setup_policy
+    or al, al
+    jnz .status
+    mov al, ah
+.status:
     mov [es:di+HDIV_GEOM], al
     mov al, [si+HDD_KIND]
     mov [es:di+HDIV_KIND], al
@@ -118,6 +149,68 @@ hd_pv_devs:
     pop bx
     clc
     ret
+
+; Find the BIOS drive containing the adopted boot volume. A drive number
+; alone is insufficient on an emulated CD or on a USB-HDD boot (117.11.4).
+; hd_kvol queries the kernel by BIOS drive and partition base. Keep every
+; register and return the BIOS drive in hd_setup_bios, or FFh if unresolved.
+hd_setup_boot:
+    call os88_ent
+    mov byte [hd_setup_bios], 0xFF
+    call OSAPI_VOL_SYS
+    cmp bl, 2
+    jb .out
+    mov bh, bl                  ; the boot volume
+    xor bl, bl                  ; device index
+.device:
+    cmp bl, [hd_ndev]
+    jae .out
+    mov al, bl
+    call hd_dev_row
+    cmp byte [di+HDD_BIOS], 0x80
+    jb .next
+    call hd_part_load
+    jc .next
+    xor cl, cl
+.slot:
+    mov al, cl
+    call hd_part_ent
+    call hd_part_used
+    jc .slotnext
+    mov al, bl
+    call hd_kvol
+    jc .slotnext
+    cmp al, bh
+    je .found
+.slotnext:
+    inc cl
+    cmp cl, 4
+    jb .slot
+.next:
+    inc bl
+    jmp short .device
+.found:
+    mov al, [di+HDD_BIOS]
+    mov [hd_setup_bios], al
+.out:
+    jmp os88_r_bp
+
+; SI is the proposed device row. AL is zero if distinct from Setup,
+; HDIV_SOURCE for that disk, or HDIV_UNSAFE for an unresolved identity.
+hd_setup_policy:
+    mov al, HDIV_UNSAFE
+    cmp byte [hd_setup_bios], 0xFF
+    je .out
+    cmp byte [si+HDD_BIOS], 0x80
+    jb .out
+    mov al, [si+HDD_BIOS]
+    cmp al, [hd_setup_bios]
+    mov al, HDIV_SOURCE
+    je .out
+    xor al, al
+.out:
+    ret
+
 
 ; -----------------------------------------------------------------------------
 ; hd_pv_slots - HDI_SLOTS: DL = a device; ES:DI = 4 HDIS_* records.
@@ -215,6 +308,23 @@ hd_pv_go:
     xor ax, ax                  ; ...and its totals are this run's
     mov [hd_ilfiles], ax
     mov [hd_ilkb], ax
+    mov [hd_icfgans], ax
+    mov byte [hd_icfgres], 0
+    cmp cl, HDI_GO_CFG
+    je .choices
+    cmp cl, HDI_SETUP_GO
+    jne .source
+.choices:
+    mov ax, [es:di+HDIC_ANS]
+    and ax, IN_DRIVER_MASK
+    mov [hd_icfgans], ax
+    and ax, [es:di+HDIC_WANT]
+    mov [hd_icfgwant], ax
+    mov byte [es:di+HDIC_RESULT], 0
+    or word [hd_icfgans], 0
+    jz .source
+    mov byte [hd_icfgres], 2     ; unapplied until the system copy succeeds
+.source:
     mov cl, ch                  ; CL = the erase choice
     and cl, 1
     shr ch, 1                   ; ...CH = the source + 1: NAMED, so the
@@ -225,6 +335,19 @@ hd_pv_go:
     jae hd_pv_apps.fail         ; (HDI_APPS's refusal is this one too)
     call hd_pv_dev
     jc hd_pv_apps.fail
+    mov bp, sp
+    cmp byte [bp+10], HDI_SETUP_GO
+    jne .target
+    call hd_setup_boot
+    mov al, dl
+    call hd_dev_row
+    mov si, di
+    call hd_setup_policy
+    or al, al
+    jz .target
+    mov word [hd_imsg], hd_s_setup_target
+    jmp hd_pv_apps.fail
+.target:
     call hd_ia_rel              ; an earlier run abandoned at its apps prompt
     mov [hd_idev], dl           ; the device, and the slot
     mov [hd_isel], dh           ; the CALLER's: a fresh table, as 52.10.4.3
@@ -241,7 +364,7 @@ hd_pv_go:
     jc hd_pv_apps.fail
     mov byte [hd_iautod], 0xFF  ; a fresh run asks the machine again
     mov byte [hd_iw_st], HII_ARMED  ; the wizard's Confirm page WAS the confirm
-    jmp short hd_pv_apps.step   ; ...and the run is HDI_APPS's from here on
+    jmp hd_pv_apps.step   ; ...and the run is HDI_APPS's from here on
 
 ; -----------------------------------------------------------------------------
 ; hd_pv_apps - HDI_APPS: the apps phase of the run HDI_GO left waiting.
@@ -256,6 +379,8 @@ hd_pv_apps:
     push bp
     push es
     call hd_il_arm
+    cmp cl, HDI_LIBRARY
+    je hd_pv_library
     mov word [hd_imsg], hd_s_pvnone
     cmp byte [hd_iw_st], HII_SYSDONE
     jne .fail                   ; nothing waiting: the tool was reloaded
@@ -275,8 +400,16 @@ hd_pv_stage:
                                 ; a local now, so the stack walker follows the
                                 ; fall-through rather than starting it at 0)
     mov bp, sp                  ; THE CALLER'S ES:DI, off the verb's frame:
-    mov es, [ss:bp]             ; the engine reads files and claims buffers
-    mov di, [ss:bp+4]           ; and promises neither register back
+    mov es, [bp]                ; the engine reads files and claims buffers
+    mov di, [bp+4]              ; and promises neither register back
+    cmp byte [bp+10], HDI_GO_CFG      ; caller's original CL
+    je .result
+    cmp byte [bp+10], HDI_SETUP_GO
+    jne .caption
+.result:
+    mov bl, [hd_icfgres]
+    mov [es:di+HDIC_RESULT], bl
+.caption:
     push ax
     mov cx, HDI_CAPSZ - 1
     call hd_pcopy
@@ -320,7 +453,93 @@ hd_pv_quit:
     clc
     ret
 
-hd_s_pvnone: db 'Nothing to continue', 0   ; HDI_APPS with no run waiting
+; Only the committed target can receive an extra disk. In particular, a
+; freshly loaded tool has no target. Never fall back to the apps probe.
+hd_pv_library:
+    mov si, hd_s_pvnone
+    cmp byte [hd_iw_st], HII_SYSDONE
+    je .target
+    cmp byte [hd_iw_st], HII_DONE
+    jne .fail
+.target:
+    mov ax, dx
+    call hd_vol_ask
+    cmp al, 2
+    jb .fail
+    cmp al, [hd_idrv]
+    jne .fail
+    mov si, hd_s_inomem
+    mov ax, 32                  ; one BIOS sector, also below 1 MB on mega
+    mov cx, ax
+    mov bl, MEMP_CONV
+    call OSAPI_MEM_P
+    jc .fail
+    mov si, [es:di+HDIL_SERIAL]
+    mov di, [es:di+HDIL_SERIAL+2]
+    push es
+    mov es, dx
+    xor dx, dx                  ; A first, then a real B if present
+    call hd_library_match
+    jnc .checked
+    call hd_ifdd2
+    jc .checked
+    mov dl, 1
+    call hd_library_match
+.checked:
+    mov bx, es
+    pop es
+    pushf
+    xchg dx, bx
+    call OSAPI_MEM_FREE
+    mov dx, bx
+    popf
+    mov si, hd_s_wrong_disk
+    jc .fail
+    ; The operator can swap faster than the motor timeout. Refresh the
+    ; filesystem snapshot before the apps phase opens its transfer batch.
+    push dx
+    call hd_ivol_bankv
+    mov bl, dl
+    xor dx, dx
+    call OSAPI_FILE_GOTO
+    call hd_ivol_back
+    pop dx
+    jc .fail
+    mov [hd_iautod], dl         ; use exactly the floppy whose sector matched
+    call hd_ia_acq
+    mov byte [hd_iw_st], HII_SYSDONE
+    call hd_inst_step           ; apps only, including batch, log and flush
+    cmp byte [hd_iw_st], HII_DONE
+    je hd_pv_stage
+    mov byte [hd_iw_st], HII_DONE ; base still committed; permit a retry
+    mov si, [hd_imsg]
+.fail:
+    xor ax, ax
+    jmp hd_pv_stage.out
+
+; DL is a BIOS diskette (0/1). Check the actual sector on every Continue,
+; including after a quick swap while DOS-style change detection is cold.
+hd_library_match:
+    xor bx, bx
+    mov cx, 1                   ; cylinder 0, head 0, sector 1
+    mov ax, 0x0201
+    int 0x13
+    jnc .read
+    mov ax, 0x0201              ; some BIOSes report disk changed once
+    int 0x13
+    jc .out
+.read:
+    cmp byte [es:38], 0x29
+    jne .wrong
+    cmp si, [es:39]
+    jne .wrong
+    cmp di, [es:41]
+    je .out                     ; equal also clears carry
+.wrong:
+    stc
+.out:
+    ret
+
 
 ; =============================================================================
 ; THE LOG (SPEC.md 117.4.1): one line a step, handed to the PACKAGE that asked
@@ -508,9 +727,5 @@ hd_ilog_sum:
     call hd_scat
     jmp hd_il_send
 
-hd_s_lmbr:   db 'Writing the partition table', 0
-                                ; (hd_s_lmbr is the one log string kept back
-                                ; here, past the buffers: the rest fit the pad
-                                ; in front exactly - driver size pass 1)
 
 %endif

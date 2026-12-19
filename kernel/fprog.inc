@@ -82,6 +82,15 @@ FPG_NOWN   equ 0FEh             ; [fpg_pown]: no operation is owned. Not
                                 ; one inst_caller answers for it - so no
                                 ; caller maps its own (kernel size pass 16)
 %endif
+%ifdef FPG_FEEDS
+FPG_FEED   equ 16               ; [fpg_on]: the OWNER may feed the operation
+                                ; between phases, and its OSAPI_DECOMPs report
+                                ; their source (SPEC.md 12.8.12) - set only
+                                ; beside FPG_OP and cleared with it
+FPG_OPS_M  equ FPG_OP | FPG_FEED
+%elifdef FPG_OPS
+FPG_OPS_M  equ FPG_OP
+%endif
 FPG_WARM   equ 3                ; sectors of disk work inside ONE lock hold
                                 ; before the widget appears at all (12.8.3).
                                 ; Its unit is the only honest one available -
@@ -258,6 +267,10 @@ fpg_show:
     push si
     mov al, [menu_bovr]         ; sampled BEFORE: a bar that owes an overdraw
     call menu_draw_bar          ; repair gets it from in there, and
+    call wm_fs_vis              ; ...under a fullscreen window that lent us
+    jnc .bar                    ; its cell (12.8.11) the bar drew NOTHING, so
+    xor ax, ax                  ; no overdraw arm put us back: paint it here
+.bar:
 %ifdef OS88_SNDCARD
     mov bx, [vid_clk_hx]        ; THE ORIGIN AGAIN, off the geometry that
     sub bx, FPG_W               ; composition settled: the toast this hands
@@ -652,8 +665,11 @@ fpg_arm:
                                 ; the freeze the widget reports IS a mutex
                                 ; hold (SPEC.md 12.8.3), and fpg_finish runs
                                 ; from inside gfx_unlock
-    call wm_fs_vis              ; the bar is under a fullscreen window
-    jc .no
+    call wm_fs_vis              ; the bar is under a fullscreen window...
+    jnc .bar
+    cmp byte [wm_fsfpg], FS_FPG ; ...which did not lend its top-right cell
+    jne .no                     ; to the widget (SPEC.md 12.8.11)
+.bar:
 
     mov ax, [vid_clk_hx]        ; the LIVE cell edge (SPEC.md 39.2), never
     sub ax, FPG_W               ; MENU_CLK_HX - that one is the VGA reference.
@@ -817,12 +833,11 @@ fpg_paint:
                                 ; every public entry of this module, turns into
                                 ; "...unless the arrow is below the bar, where
                                 ; nothing here can reach it"
-    call fpg_span               ; --- the bed: white over whatever the bar had
-    xor bx, bx                  ;     there, since the space is BORROWED and
-                                ;     menu_relayout's limit is untouched
-    mov dx, MBAR_H - 2          ; the black rule on the last row is not ours
-    call thm_bg                
-    call gfx_fill
+    call fpg_bed                ; --- the bed: white over whatever the bar had
+                                ;     there, since the space is BORROWED and
+                                ;     menu_relayout's limit is untouched; the
+                                ;     black rule on the last row is not ours.
+                                ;     AX = the span's left, as before
 
     mov cx, ax                  ; --- the document icon. FOUR REGISTER
                                 ; CONTRACTS CARRY THE NEXT NINE LINES and each
@@ -1024,7 +1039,24 @@ fpg_stepb:
     pushf
     FPG_BARON                   ; SPEC.md 7.4.3, as at fpg_begin
     cmp word [fpg_total], 0     ; fpg_step's gate, for fpg_step's reason
+%ifdef FPG_FEEDS
+    je .feed                    ; ...unless the owner FEEDS its operation
+    call .body
+.out:
+    jmp short fpg_step.out      ; the same three instructions, fpg_step's
+.feed:                          ; BETWEEN PHASES (SPEC.md 12.8.12): the
+    test byte [fpg_on], FPG_FEED ; owner's phase resumed - fpg_begin's own
+    jz .out                     ; owner test and fpg_arm's refusals - and
+    TEXTCALL fpg_begin          ; stepped, then no scale again, so nothing
+    cmp word [fpg_total], 0     ; else between phases is counted
+    je .out                     ; (not the owner, or refused)
+    call .body
+    TEXTCALL fpg_end            ; [fpg_total] = 0 again
+    jmp short .out
+.body:
+%else
     je .out
+%endif
     push ax
     push cx
     push dx
@@ -1045,8 +1077,29 @@ fpg_stepb:
     pop dx
     pop cx
     pop ax
+%ifdef FPG_FEEDS
+    ret
+%else
 .out:
     jmp short fpg_step.out      ; the same three instructions, fpg_step's
+%endif
+
+%ifdef FPG_FEEDS
+; -----------------------------------------------------------------------------
+; fpg_lzfeed - the DECODER's report (SPEC.md 12.8.12): far, from kernel/lz.inc
+; in .cold, with DS the stream's. in: AX = source bytes since the last report
+; out: ZF = 1 when no operation feeds - the decoder learns it at its first
+; report, which is its frame's first symbol, and reports no further. Every register kept, and the
+; flags but ZF (CF = 0)
+; -----------------------------------------------------------------------------
+fpg_lzfeed:
+    push ds
+    KDS
+    call fpg_stepb
+    test byte [fpg_on], FPG_FEED
+    pop ds
+    retf
+%endif
 
 ; -----------------------------------------------------------------------------
 ; fpg_end - this PHASE is over; the widget is not (SPEC.md 12.8.3)
@@ -1166,16 +1219,29 @@ osapi_fs_op:
     cmp al, ah                  ; an end ends only the caller's own
     jne .no
     mov byte [fpg_pown], FPG_NOWN ; the next gfx_unlock takes the widget
-    and byte [fpg_on], ~FPG_OP & 0FFh  ; down, and no later phase in this
+    and byte [fpg_on], ~FPG_OPS_M & 0FFh  ; down, and no later phase in this
     jmp short .out              ; hold counts into the finished bar (`and`
                                 ; clears CF: the answer)
 .begin:
     cmp al, FPG_NOWN            ; held - by somebody else, or by the caller
     jne .no                     ; itself, which is NESTING and refused so that
                                 ; a library inside a wider operation leaves it
+%ifdef FPG_FEEDS
+    push dx
+    shl dx, 1                   ; CF = DX bit 15, OSAPI_FS_FEED (SPEC.md
+    sbb al, al                  ; 12.8.12): AL = 0FFh with it - AL is spent,
+    shr dx, 1                   ; the owner compared - and the bytes 31 bits
+%endif
     TEXTCALL fpg_opbegin        ; alone (and ends only what it opened)
+%ifdef FPG_FEEDS
+    pop dx
+%endif
     test byte [fpg_on], FPG_OP  ; CF = 0
     jz .no
+%ifdef FPG_FEEDS
+    and al, FPG_FEED
+    or [fpg_on], al
+%endif
     mov [fpg_pown], ah
     CLC_OR_STC .no              ; CF = 0 here, CF = 1 at .no (kernel size pass
 .out:                           ; 17, -1): only CF is the cell's answer
@@ -1220,7 +1286,7 @@ fpg_finish:
     cmp byte [fpg_pown], FPG_NOWN ; a PACKAGE'S operation is live: the
     je .tear                    ; widget PARKS rather than coming down -
     mov al, [fpg_on]            ; pixels, origin and trough stay; armed, the
-    and word [fpg_on], FPG_SHOWN | FPG_OP ; debt and the warm-up go (the
+    and word [fpg_on], FPG_SHOWN | FPG_OPS_M ; debt and the warm-up go (the
     jmp short .debt             ; WORD: [fpg_warm] is the byte after, so the
                                 ; high byte of the mask clears it), so the
                                 ; mouse ISR and the busy pointer see a live
@@ -1292,7 +1358,22 @@ fpg_finish:
     jz .give                    ; a toast had it off the glass already
     call fpg_hide
 .give:
-    jmp menu_draw_bar           ; the cells back, as the ONE run that differs
+    call wm_fs_vis              ; under a fullscreen window that lent us its
+    jc fpg_bed                  ; cell (12.8.11) there is no bar to give the
+    jmp menu_draw_bar           ; cells back to and menu_draw_bar draws none:
+                                ; the bed goes back to the ground, the rows
+                                ; fpg_paint's own bed covered - which is
+                                ; fpg_paint's bed exactly, so the two are one
+                                ; (vsp1 r2-big, -11)
+; fpg_bed - the widget's bed, its span by rows 0..MBAR_H-2, in the ground
+; out: AX = the span's left, CX its right, BX = 0, DX = MBAR_H - 2; the pen
+;      is thm_bg's (gfx_fill keeps every register)
+fpg_bed:
+    call fpg_span
+    xor bx, bx
+    mov dx, MBAR_H - 2
+    call thm_bg
+    jmp gfx_fill
                                 ; (kern_small's PARITY PAD that stood here -
                                 ; fpg_bare's +37 had left ui_task odd - went
                                 ; at kernel size pass 14, whose -103 there is

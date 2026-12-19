@@ -460,10 +460,14 @@ mc_adapter:
     ; SPEC.md 39.16.4.1) - the same display its frame is sized for, so the
     ; colours and the size can no longer come from two monitors (audit K6).
     ; Before the window exists (mc_entry) that is the primary's.
+    ; ...EXCEPT ACROSS A COLOUR SEAM (SPEC.md 39.16.4.4, 48.27.1): a frame
+    ; that reaches a VGA as well plays colour, and the kernel draws the mono
+    ; half of it in black, white and the dither - colour on the colour
+    ; screen, as this game did before the audit.
     mov bx, [mc_win]
     or bx, bx
     jz .prim
-    call OSAPI_WM_DISPLAY           ; DL = the kind
+    call mc_wdisp                   ; DL = the kind, colour across a seam
     jmp short .kind
 .prim:
     call OSAPI_VIDEO
@@ -474,9 +478,22 @@ mc_adapter:
     jmp mc_pop_4
 
 ; -----------------------------------------------------------------------------
+; mc_wdisp - OSAPI_WM_DISPLAY, read as a VGA when the frame also reaches a
+;            colour display (CF = 1 out of the cell, SPEC.md 39.16.4.4)
+; in:  BX = the window; out: AX/BX/CX/SI/DX as that cell, DL/DH perhaps
+;      VID_VGA/4 - the depth mc_depth reads (DH) and the kind mc_dispck
+;      compares (DL); the size is still the kernel's, from the frame
+; -----------------------------------------------------------------------------
+mc_wdisp:
+    call OSAPI_WM_DISPLAY
+    jnc .r
+    mov dx, 4 * 256 + VID_VGA
+.r: ret
+
+; -----------------------------------------------------------------------------
 ; mc_depth - mc_mono, mc_ecoarse and mc_expfr for one display kind
 ;
-; in:  DL = the kind (VID_*)
+; in:  DH = the depth (colour is DH >= 4), DL = the kind (VID_*)
 ; out: mc_mono, mc_ecoarse, mc_expfr (all registers preserved)
 ;
 ; mc_adapter's depth arm, apart so mc_fsx_main can ask it of VID_VGA: Mode X
@@ -492,10 +509,10 @@ mc_depth:
                                     ; of zero kills every burst on the frame
                                     ; it is lit, so every branch writes all
                                     ; three
-    cmp dl, VID_VGA                 ; BOTH planar kinds are 4bpp - EGA is
-    je .colour                      ; VGA's path at 350 rows (SPEC.md 39.24) -
-    cmp dl, VID_EGA                 ; so the depth is two compares, not one
-    je .colour
+    cmp dh, 4                       ; COLOUR IS DEPTH, NEVER KIND (SPEC.md
+    jae .colour                     ; 120.5, 39.35.7): VGA/EGA are 4bpp, a
+                                    ; VESA desktop 8/16bpp, MCGA and the
+                                    ; Hercules/CGA pair 1bpp
     inc bx                          ; a 1bpp adapter, or a tier-0 CPU, gets
     jmp short .coarse               ; the three-state explosion (SPEC.md
 .colour:                            ; 48.8). Both are FACTS this code can
@@ -1040,6 +1057,7 @@ mc_fsx_main:
     mov al, [mc_expfr]              ; may call (53.7), so mc_adapter cannot
     mov [mc_bkdep+2], al            ; re-ask it there - and take a VGA's,
     mov dl, VID_VGA                 ; where the CPU tier still decides coarse
+    mov dh, 4
     call mc_depth
     call mc_pens                    ; ...and the wave's own trail pens with it
 .same:
@@ -1496,7 +1514,7 @@ mc_dispck:
     jne .re
     cmp ch, [mc_fsdisp]
     jne .re
-    call OSAPI_WM_DISPLAY           ; ...and the window's own kind (BX kept
+    call mc_wdisp                   ; ...and the window's own kind (BX kept
     cmp dl, [mc_wkind]              ; by fsxw_pick)
     je .out                         ; the same answers: nothing to re-decide
 .re:
@@ -7373,9 +7391,9 @@ mc_s_new:    db 'New Game', 0
 mc_s_pcmd:   db 'Pause', 0
 mc_s_fcmd:   db 'Full Screen', 0
 mc_s_xcmd:   db 'Mode X', 0         ; the SPEC.md 53 exclusive surface -
-mc_s_xcmdn:  db 'Mode X (Vga)', 0   ; mc_entry swaps the pointer to the
-                                    ; second string when the adapter cannot
-                                    ; (SPEC.md 47: say WHY not)
+mc_s_xcmdn:  db MENU_DIS, 'Mode X (Vga)', 0   ; mc_entry swaps the pointer to the
+                                    ; second string when the adapter cannot: GREYED
+                                    ; and unselectable, with the why (SPEC.md 47, 12.2)
 
 mc_ttl:      db 'Missile Command', 0
 mc_s_ready:  db 'DEFEND YOUR CITIES', 0

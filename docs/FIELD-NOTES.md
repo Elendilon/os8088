@@ -19,7 +19,7 @@ Two rules the entries exist to serve:
   audio report sat here for months as a 5150 report and had come off PCem;
   the 5150 has no sound card.
 
-**Still open:** 3 (mechanism D), 10, 14, 19, 24.2, 28, 32, 43, 61, 63, 64, 66, 68, 69, 70, and one residual
+**Still open:** 3 (mechanism D), 10, 14, 19, 24.2, 28, 32, 43, 61, 63, 64, 66, 68, 69, 70, 74, 75, and one residual
 each in 33 and 37.
 
 ---
@@ -4538,3 +4538,124 @@ field should replace it, and Backspace should drop a digit.
 was saved TYPED and restored over the probe at every boot. The page now
 says where its geometry came from and has a Detect button that restores the
 probe's answer and forgets the typed one (SPEC.md 52.13.5.2).
+
+## 73. IBM PS/2 Model 30 (8086, MCGA): no PS/2 mouse is ever found - four mice tried (CLOSED - SPEC.md 9.9.10)
+
+The Model 25 and 30 (8086) have no 8042: keyboard and mouse are two serial
+interfaces in the gate array, both on IRQ1, demultiplexed by the ROM's int
+09h. SPEC.md 9.9.2's tier gate kept the 8042 probe off the machine, so the
+socket was never used (`[mou_p2st]` 0, reproduced on 86Box's `ibmps2_m30`).
+On model byte FAh the mouse now goes through the ROM's `int 15h C2xx`
+interface into the same decoder (SPEC.md 9.9.10). The owner's Model 30: the
+mouse works. `ps2m30` is the row; still not run anywhere is a DOS program
+and back on this machine (`mouse_unhook`'s `C200h` BH=0, `HIBER.DRV`'s
+re-arm).
+
+## 74. IBM 5155 with an XT-IDE and a PicoMEM 2: every DOS program ends at once with `Exit code 000`; the same programs run under a real DOS (OPEN - mechanism found and reproduced, fix landed, SPEC.md 96.7.5; awaiting the reporter's run of it)
+
+Reported 2026-12-06 through the owner: WordPerfect 5.1, Lotus 1-2-3 and every
+other DOS program tried ends under os8088's DOS on the reporter's 5155 (first
+reported as a freeze; corrected to `Exit code 000`), while a real DOS on the
+same machine runs all of them. A diagnostic disk (the `DOSDIAG=1` build and
+`FRZPROBE.COM`, on the `claude/dos-diag` branch) stopped at the first line
+feed at the foot of the screen, after the ROM teletype's own
+`int 10h AH=06h` had returned; its step 03 gave the ROM as **IBM, 11/08/82,
+model FE**.
+
+Under 86Box's `xt-cga` (that ROM, a CGA), the SHIPPED kernel and DOS.O88 and
+no PicoMEM, the probe stops at the same step. Single-stepped: the ROM's
+`AH=0Eh` returns from the scroll with **BP = 00A0h**, and the INT 21h gate's
+`mov sp, bp` then pops SS = DS = 0 and runs the CPU off into empty memory
+with its stack descending through the IVT. SPEC.md 96.7.5 is the account and
+the fix; with it the probe runs to its end on the same machine. The
+PicoMEM, the XT-IDE and EMS are not involved. Not yet shown: that
+WordPerfect's and Lotus's `Exit code 000` is that wild return reaching a
+terminate door, which the reporter's run of the fixed build answers.
+
+## 75. Regulus Run: a hard freeze on I just after a pick-up, the AdLib holding one note (OPEN - not reproduced; the watchdog OFF for the first release, `RRWATCH ?= 0` since 2026-12-18; REGULUS-SPEC 19.10.9, 19.10.10, 19.10.10.1)
+
+**The machine**: the owner's `pc5150` profile on 86Box (5150, a lone
+Hercules, Sound Blaster 2.0 / AdLib, 640KB), kern_big. About once in two or
+three hours of play, both times an hour and more into a session.
+
+**The reports.** (1) A full hold of mission crates, cargo dropped to a
+pirate, I: frozen. (2) 2026-12-16, with room in the hold: *"slowly moving
+forward. Pressed R. Debris field collected. It had just disappeared when I
+collect the pod. The pod message showed up. I pressed I. Freeze."* Nothing
+redraws, no key answers, and **the AdLib holds one note forever**. The
+cockpit stood with CARGO TAKEN on the message line.
+
+(3) 2026-12-18, now a CGA-colour cockpit: *"Froze going into inventory
+again ... sitting there playing a single note, unresponsive ... it wasn't
+after a debris loot - it was after buying something at a planet. I bought,
+exited, then quickly pressed 'i'."* The screen: DRATHA, CR 491, CGO 3/12, the
+line `VANERAN PLN 18K`, the flight view (the HOLD never drew) - and **no
+watchdog rows after 60 s**, on a build that had the watchdog: the disk's
+REGULUS.O88 (340,110 bytes) is 518e50fe5's spine byte for byte but for 21
+bytes of its part-size table (a working tree of that afternoon, not a
+commit; no commit 518e50fe5..6ce0d1a47 builds it exactly), `RR_WATCH` 1,
+`rr_wdfire` in it. The disk's REGULUS1.SAV is stamped 14:59 - the save
+written by that LIFT OFF.
+
+**What it means.** Regulus's music is serviced by the FOREGROUND (`rr_sndpt`;
+the rate hook only counts periods), so a held note says the frame loop
+stopped, not that IRQ0 did: a loop in a module verb, a wild jump, the
+kernel's stack-overflow `hlt`, or the frame loop idling because the hook
+stopped counting.
+
+**Ruled out, and on what evidence** (REGULUS-SPEC 19.10.9's audit):
+interrupts left off (the spine's one `cli`, `rr_clock`, is balanced on every
+pass; the kernel's `sch_rhook`, `fsx_wait` and SOUND.DRV's `opl_wrp` checked);
+`rr_kpoll`'s re-entry (SND's SERVICE unpacks nothing); a disk read at the
+HOLD (every module resident, no read); a 16-bit counter's turn (the
+`regulus-hold-wrap` row: `[ticks]`, `[sch_subs]`, RRDB_TICKS, RRDB_FRAMES,
+`rr_clk`, `sn_now` across 0FFFFh and 7FFFh with the pick-up and I); task 0's
+stack (330 of 512 bytes at the deepest measured on MartyPC's 5150 with the
+AdLib, 180 left). Not reproduced in ~300 pick-up-then-I sweeps on MartyPC and
+86Box. What those sweeps did find - **cargo taken twice** when the field's
+drop moved the pod a place under SCR's pick - is fixed (3255ac599, REGULUS-SPEC
+19.10.8, `regulus-hold-race`), and may or may not be the freeze's way in.
+
+**The third report, worked (REGULUS-SPEC 19.10.10.1).** The owner's save
+loads in the current build and CONTINUEs to the very moment (`ENTER: LAND
+VANERAN`, CGO 3/12: FOD 9, EFX 1, MSN 1; the surface market has NOTHING FOR
+SALE left - the owner bought it out). On MartyPC's 5150 CGA with AdLib and SB:
+land, LIFT OFF (its save), I after 0-24 ticks (14 tries) and, from a fork
+snapshot of the landed machine, I at every 250,000 cycles from the Esc to
+1.6 s past it - through the whole save write - 32 tries: the HOLD opened and
+ran every time. **Not reproduced.** What the report did settle is why the
+corner stayed blank, and it narrows the freeze to two places: (a) a stop
+INSIDE that LIFT OFF save's disk transfer window - `rr_hush` had switched
+the watchdog off until the next sign of life - or (b) the frame loop idling
+with the RATE HOOK SILENT (the kernel no longer calling `rr_hook`, or
+`rr_hookon` 0): `fsx_wait` still returns every IRQ0, nothing is drawn, no
+key is read and SND is never serviced, so the last note holds - the owner's
+picture exactly, and the hook that stopped could not paint it. (c) IRQ0 dead
+or an IF = 0 loop paint nothing by nature. Both holes are closed: a stop in a
+transfer paints `WT` after 20 s, a silent hook `WH` after 3 s (from the
+frame loop), and `regulus-watchdog`'s legs C and D prove both (red on
+6ce0d1a47). **The next freeze therefore says which**: `WD`/`WT`/`WH`, or a
+corner still blank after 30 s = IRQ0 itself dead - then the 86Box snapshot.
+
+**What is in place to catch the next one:**
+- **THE WATCHDOG** (REGULUS-SPEC 19.10.10, build knob `RRWATCH`, ON): 3 s of
+  a stopped foreground and the game paints five rows of hex starting `WD` in
+  the screen's top left corner. **Photograph all five rows sharply and send
+  the photo**; `python3 tools/rrwatch.py "<row 0>" ... "<row 4>"` names the
+  mode, the verb and service it was in, and the stopped routine with its
+  callers. The rows start `WD`, `WT` (stopped inside a disk transfer: 20 s
+  to appear) or `WH` (the rate hook silent). A blank corner after 30 s is
+  news too: IRQ0 itself stopped, or a loop with interrupts off.
+- **86Box on Windows with a snapshot** (docs/86BOX.md, *Playing on Windows to
+  catch a freeze*): `tools/os88box.py ... snapshot` turns a frozen machine into
+  one `.tar.gz` - registers, PICs, 640K, a single-step trace - that `analyse`
+  resolves here.
+
+**THE WATCHDOG IS OFF** (the owner, 2026-12-18: *"No repro in a bit more
+playing, so since we can't find it, we'll have to go out with it
+unfortunately ... Set the watchdog to off by default (should not be taking
+bytes in the build); we'll turn it back on if we do another development
+round."*): `RRWATCH ?= 0` in the Makefile, so the first release ships
+without it and the bug still OPEN. **Turn it back on (`RRWATCH ?= 1`) at
+the start of the next development round** and keep hunting - a WD / WT / WH
+photo, or the 86Box snapshot, is what this entry waits for.

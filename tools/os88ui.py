@@ -264,11 +264,44 @@ class UI:
         self.sym = sym if sym is not None else m.sym
 
     # --- primitives ---------------------------------------------------------
+    # os88marty's idle test and wait, as METHODS so that an adapter over
+    # another emulator (tests/hma286.py's BoxUI: 86Box, no MartyPC status or
+    # cycle counter) answers them on its own clock, as it does `_wait`
+    def _ui_idle(self, lock=True):
+        return os88marty.ui_idle(self.m, lock)
+
+    def _ui_done(self, what, **kw):
+        return os88marty.ui_done(self.m, what, **kw)
+
     def _S(self, name):
         return self.sym(name)
 
     def _word(self, name):
         return _u16(self.m.read(self._S(name), 2))
+
+    def spans(self, w):
+        """Is `w` as wide as the display it sits on - SPEC.md 11.95's zoomed
+        (STANDARD) state, and 11.95.2/.3's borderless one?
+
+        Against THAT DISPLAY's width, not [vid_w]: on an extended desktop
+        [vid_w] is the whole virtual width (SPEC.md 39.16), so a window
+        filling the primary never reached it and dockmark's zoomed Disk window
+        was read as an ordinary one sitting over drive B:'s zone. Each
+        display's origin and extent come from its own vid_ctx record."""
+        try:
+            n = self._byte("vid_ndisp") if self._has("vid_ndisp") else 1
+        except Exception:
+            n = 1
+        if n <= 1:
+            return w.x == 0 and w.w >= self._word("vid_w")
+        base = self._S("vid_ctx")
+        for k in range(n):
+            rec = base + k * geom.VID_CTX_SZ
+            vx = _u16(self.m.read(rec + geom.VID_CTX_VX, 2))
+            cw = _u16(self.m.read(rec + geom.VID_CTX_CW, 2))
+            if w.x == vx and w.w >= cw:
+                return True
+        return False
 
     def _byte(self, name):
         return self.m.read(self._S(name), 1)[0]
@@ -336,7 +369,7 @@ class UI:
             self.settle()                   # state wait (wirefleetlink.py).
             return self                     # Otherwise ui_done reads any
                                             # machine with read() (rdxms.py)
-        os88marty.ui_done(self.m, "the desktop to finish drawing")
+        self._ui_done("the desktop to finish drawing")
         if frames:
             os88marty.guest_sleep(self.m, frames)
         return self
@@ -367,7 +400,7 @@ class UI:
                           "seconds - nothing stored it, so nothing read it"
                           % (name, cap))
         if done:
-            os88marty.ui_done(self.m, "the UI to finish with %s" % name,
+            self._ui_done("the UI to finish with %s" % name,
                               limit=limit)
         return self
 
@@ -384,7 +417,7 @@ class UI:
         os88marty.text_taken(self.m, text,
                              what="the guest to take %r" % text[:20])
         if done:
-            os88marty.ui_done(self.m, "the UI to finish with %r" % text[:20],
+            self._ui_done("the UI to finish with %r" % text[:20],
                               limit=limit)
         return self
 
@@ -557,6 +590,8 @@ class UI:
         if top is not None and top.i == w.i:
             return w
         pt, how = self._raise_point(w)
+        if how == "dock tile":
+            self.dock_reveal(pt[0], limit=limit)
         self.mo.click(pt[0], pt[1], settle=0)
         self._wait(lambda: (lambda f: f is not None and f.i == w.i)(self.front()),
                    "window %r to come to the front (clicked its %s at %r)"
@@ -564,7 +599,39 @@ class UI:
                    snapshot=lambda: "front is %r, z-order bottom-first is %r"
                    % (getattr(self.front(), "title", None),
                       [self._title_of(i) for i in geom.zorder(self.m, self.sym)]))
+        if how == "dock tile":
+            # ...and PUT IT AWAY AGAIN. On CGA the Dock is auto-hidden
+            # (SPEC.md 30.6) and a window opened zoomed to the band (11.95)
+            # covers every other title bar, so the tile is the usual route;
+            # left up, the Dock sits across the bottom of the window just
+            # raised and every capture after it reads the Dock as the app's
+            # own pixels (isotronflow: 8084 px "differ from the model").
+            self.dock_hide(limit=limit)
         return self._refresh(w)
+
+    def dock_reveal(self, x, limit=T_RAISE):
+        """Open an AUTO-HIDDEN bottom Dock (SPEC.md 30.6, CGA's default since
+        11.95) so that its tiles can be clicked: rest the pointer on the
+        bottom edge at `x` and wait for `dock_up`. A Dock that is not hidden
+        - one more than a line thick, on a side, or a kernel without the
+        auto-hide - needs nothing and this returns at once."""
+        if (geom.ARM == "big" and self._byte("dock_side") == 0
+                and self._word("dock_thk") == 1):
+            self.mo.to(x, self._word("vid_ph") - 1)
+            self._wait(lambda: self._byte("dock_up"), "the bottom Dock to open",
+                       limit)
+
+    def dock_hide(self, limit=T_RAISE):
+        """The other half of dock_reveal: take the pointer off an AUTO-HIDDEN
+        bottom Dock that is up and wait until it has gone again. A capture
+        that follows a raise through a tile otherwise has the Dock across the
+        bottom of the screen - or half of it, sliding away on its own clock.
+        No hidden Dock, or one already down: returns at once."""
+        if (geom.ARM == "big" and self._byte("dock_side") == 0
+                and self._word("dock_thk") == 1 and self._byte("dock_up")):
+            self.mo.to(self._word("vid_pw") // 2, self._word("vid_ph") // 2)
+            self._wait(lambda: not self._byte("dock_up"),
+                       "the auto-hidden Dock to close", limit)
 
     def _title_of(self, slot):
         for o in self.windows():
@@ -580,7 +647,7 @@ class UI:
             over = z[z.index(w.i) + 1:]
             byslot = {o.i: o for o in self.windows()}
             above = [byslot[i] for i in over if i in byslot and byslot[i].visible]
-        y = w.y + geom.TITLE_H // 2
+        y = w.y + w.title_h // 2
         # ...between the two boxes, and stepped in 4s from the middle
         # outwards, so a bar that is only partly covered is still hit near
         # its centre where a stray pixel of a neighbour cannot matter.
@@ -661,6 +728,24 @@ class UI:
                     return
                 if attempt == 2:
                     raise
+                # **A CLOSE STILL IN PROGRESS IS NOT A LOST CLICK.** A
+                # package's close callback may do disk work: MIDIRack's takes
+                # 5.4 guest seconds and two reads on either kernel, past
+                # T_SHORT. Re-clicking then landed, once the window had gone,
+                # on whatever was underneath - and since the CGA Disk window
+                # opens at the full-width standard rectangle (SPEC.md 11.95,
+                # #435) that is the DISK WINDOW'S close box: abicompat closed
+                # B: after MIDIRack and reported the next package, XTMP3, as
+                # opening no window. So the second click waits until the UI
+                # has finished with the first, and is sent only if the window
+                # is still there with the machine idle.
+                try:
+                    self._ui_done("the close of %r to be dealt "
+                                      "with" % w.title, limit=limit)
+                except MartyError:
+                    pass
+                if gone():
+                    return
 
     def move_window(self, w, x, y, limit=T_MOVE):
         """Drag a window's title bar so its FRAME lands at (x, y), and check.
@@ -702,8 +787,11 @@ class UI:
         # carrying snapw's caveat: on an extended desktop the window's display
         # may not be the primary, and a caller that lands elsewhere should
         # read the record rather than trust this.
+        # ...judged WHERE IT LANDS: wm_flush asks W_X = 0, so a band-wide
+        # window dragged to x >= 8 (runclipcga's CGA Disk window, opened
+        # zoomed) is an ordinary one there and snaps the +7 way
         try:
-            span = w.w >= geom.word(self.m, "vid_w")
+            span = self.spans(w) and x < 8
         except Exception:
             span = False
         try:                        # ...and display 1's left edge snaps
@@ -716,7 +804,7 @@ class UI:
             vx1 = None
         want = (geom.snapx(x, bool(w.flags & geom.WF_NOSNAP), span, vx1), y)
         gx = w.x + w.w // 2
-        gy = w.y + geom.TITLE_H // 2
+        gy = w.y + w.title_h // 2
         self._grab(w, gx, gy)
         self.mo.to(gx + (x - w.x), gy + (y - w.y), l=True)
         # **THE OUTLINE HAS TO CATCH THE POINTER BEFORE THE RELEASE**, as an
@@ -1030,6 +1118,27 @@ class UI:
         except Exception as e:                              # noqa: BLE001
             return "(unreadable: %s)" % e
 
+    def unzoom(self, w, limit=T_MOVE):
+        """Take a window in SPEC.md 11.95's STANDARD state (the whole desktop
+        band) back to its user rectangle: a double-click on its title bar,
+        confirmed by the record no longer spanning the screen. Raises if it
+        did not shrink - a window with nothing banked zooms on a double-click
+        rather than restoring, and this does not try twice."""
+        w = self.raise_window(w, limit=limit)
+        was = (w.x, w.y, w.w, w.h)
+        cx = w.x + w.w // 2
+        cy = w.y + max(2, w.title_h // 2)
+        self.mo.dblclick(cx, cy, settle=0)
+
+        def shrunk():
+            n = self._refresh(w)
+            return n is not None and (n.x, n.y, n.w, n.h) != was
+        self._wait(shrunk, "window %r to leave the zoomed state" % w.title,
+                   limit, snapshot=lambda: "the record is %r"
+                   % ((lambda n: (n.x, n.y, n.w, n.h))(self._refresh(w)),))
+        self._ui_done("the restore of %r" % w.title, limit=limit)
+        return self._refresh(w)
+
     def drag_window(self, w, dx, dy, limit=T_MOVE):
         """move_window by a DELTA. The spelling most callers mean."""
         w = self._as_win(w)
@@ -1046,6 +1155,18 @@ class UI:
                     return o
             raise UIError("window slot %d is not in use. Open: %r"
                           % (w, self.titles()))
+        # A Win is a SNAPSHOT: a caller holding one from before a zoom, a
+        # restore or a drag aims at where the window WAS. regrowshed raised a
+        # Note Pad by a record taken while SPEC.md 11.95 had it zoomed across
+        # CGA's band, clicked x=475 - clear of everything above it in that
+        # picture and nowhere near the window now at 55..320 - and timed out.
+        # The live record for the same slot, when there is one - by slot and
+        # not by title, because a Disk window's title is the folder it shows
+        # and ldcost's B: window was 'Disk' when it was taken and 'APPS' by
+        # the time it was handed back
+        for o in self.windows():
+            if o.i == w.i:
+                return o
         return w
 
     def _refresh(self, w):
@@ -1061,7 +1182,7 @@ class UI:
     # =========================================================================
     # drives, folders and files (SPEC.md 19, 22, 26)
     # =========================================================================
-    def _fsblk(self, w):
+    def _fsblk(self, w, kind=None):
         """The linear address of a window's own KD_POOL state block, or None.
 
         window slot -> wm_owner -> instance -> I_SPTR, which is the route the
@@ -1075,6 +1196,8 @@ class UI:
         if inst == 0xFF:
             return None
         rec = self._S("inst_tab") + inst * geom.I_RECSZ
+        if kind is not None and self.m.read(rec + geom.I_KIND, 1)[0] != kind:
+            return None
         blk = _u16(self.m.read(rec + geom.I_SPTR, 2))
         return None if not blk else (geom.KERNEL_SEG << 4) + blk
 
@@ -1097,7 +1220,7 @@ class UI:
         instance -> I_SPTR, which is that kind's KD_POOL block (FS_SIZE
         wide for the Disk kind).
         """
-        base = self._fsblk(w)
+        base = self._fsblk(w, kind=geom.KIND_FILES)
         if base is None:
             return None
         b = self.m.read(base + geom.FS_CWD, geom.FS_MOK - geom.FS_CWD + 1)
@@ -1179,7 +1302,7 @@ class UI:
 
 
     def open_drive(self, letter="B", limit=T_WINDOW):
-        """Double-click drive `letter`'s desktop zone; answer its Disk window.
+        """Open the root by its desktop zone, or raise it if the zone is covered.
 
         BY LETTER, NEVER BY ORDINAL. A zone's position is its volume's place
         among the SHOWN ones, so a machine whose B: was retired by SPEC.md
@@ -1245,9 +1368,48 @@ class UI:
         # same hazard `raise_window` handles for title bars, one layer down,
         # and it is worth naming rather than timing out: rdmove met it with a
         # "Heap Compaction" window over the RAM disk's zone.
-        over = [w for w in self.windows()
-                if w.visible and w.covers(x, y)]
-        if over and not there():
+        wins = self.windows()
+        over = [w for w in wins if w.visible and w.covers(x, y)]
+        if over and not any(
+                (lambda fs: fs is not None and fs[0] == drv and fs[2])(
+                    self.fs_of(w)) for w in wins):
+            # **ON CGA A NEW WINDOW OPENS ZOOMED** (SPEC.md 11.95): the whole
+            # desktop band, so a second drive's zone is under the first
+            # drive's window. A window spanning the band is in the STANDARD
+            # state, and a double-click on its title bar takes it back to its
+            # smaller rectangle - which is what the guide tells a CGA user to
+            # do (tools/guide/disks/system-disk.md). Only then is it covered.
+            for w in over:
+                if self.spans(w):
+                    self.unzoom(w, limit=limit)
+            wins = self.windows()
+            over = [w for w in wins if w.visible and w.covers(x, y)]
+        if over:
+            # The already-open root has its own title and dock tile. Raising
+            # it keeps other instances alive and never clicks through a window.
+            folders = []
+            for w in wins:
+                fs = self.fs_of(w)
+                if fs is not None and fs[0] == drv and fs[2]:
+                    if fs[1] == 0:
+                        return self.raise_window(w, limit=limit)
+                    folders.append(w)
+            if folders:
+                # The drive is open in a subfolder. Its normal parent entries
+                # lead to the root even when its own window covers the icon.
+                w = self.raise_window(folders[0], limit=limit)
+                seen = set()
+                fs = self.fs_of(w)
+                while fs is not None and fs[0] == drv and fs[2]:
+                    if fs[1] == 0:
+                        return w
+                    if fs[1] in seen:
+                        break
+                    seen.add(fs[1])
+                    w = self.open("..", expect="nav", win=w, limit=limit)
+                    fs = self.fs_of(w)
+                raise UIError("the parent links did not reach drive %s:'s root"
+                              % letter.upper())
             raise UIError(
                 "drive %s:'s desktop zone at (%d,%d) is COVERED by %r, so a "
                 "double-click there goes to that window and the drive cannot "
@@ -1467,10 +1629,10 @@ class UI:
                     return True
                 spent = (self.m.status()["cycles"] - c0) / os88marty.GUEST_HZ
                 if spent >= T_STEP:
-                    if os88marty.ui_idle(self.m, False):
+                    if self._ui_idle(lock=False):
                         return False
-                    os88marty.ui_done(self.m, "the UI task to take the "
-                                      "arrow key", cap=T_NAV, lock=False)
+                    self._ui_done("the UI task to take the arrow key",
+                                  cap=T_NAV, lock=False)
                     return (self.scroll(win), sel()) != was
                 time.sleep(POLL)
 
@@ -1498,7 +1660,7 @@ class UI:
     def row_xy(self, win, row):
         """The centre of visible row `row` in a Disk window (SPEC.md 22)."""
         return (win.x + 1 + FM_ROW_X,
-                win.y + geom.TITLE_H + 1 + geom.FM_ROW_Y0
+                win.y + win.title_h + 1 + geom.FM_ROW_Y0
                 + row * geom.FM_ROW_H + geom.FM_ROW_H // 2)
 
     def open(self, name, expect="auto", limit=None, win=None):
@@ -1636,7 +1798,7 @@ class UI:
         # whole guest seconds - 2.7 at 1,000 entries - so the quiesce above
         # ended inside it and this reported the FIRST pass's 32. fmv_load is
         # ui_task's, so ui_task asleep is the mount over.
-        os88marty.ui_done(self.m, "the mount %r to finish" % name)
+        self._ui_done("the mount %r to finish" % name)
         self._say("open %s -> %d entries" % (name, len(self.listing(win))))
         return self._refresh(win)
 
@@ -1673,7 +1835,7 @@ class UI:
         else:
             w = self.disk_window()
         for p in parts:
-            w = self.open(p, limit=limit)
+            w = self.open(p, limit=limit, win=w)
         return w
 
     # =========================================================================
@@ -1727,8 +1889,13 @@ class UI:
         """The centre of column button k: CH_OPEN (Open/Save), CH_CANCEL,
         CH_DRIVE (SPEC.md 38.3) - fm_rgt + 5, 20px apart, off the window."""
         w = win if win is not None else self.chooser()
-        cx = w.x + 1
-        cy = w.y + geom.TITLE_H + 1
+        # fm_layout's own arithmetic (kernel/files.inc): the content LEFT is
+        # wm_bord's - W_X itself for a window spanning its display, which CGA
+        # opens the chooser as (SPEC.md 11.95.2) - but fm_cw is W_W - 2 either
+        # way, so fdlg_brect's column (fm_rgt + 5) sits at the same distance
+        # from the window's right edge zoomed or not
+        cx = w.x if self.spans(w) else w.x + 1
+        cy = w.y + w.title_h + 1
         rgt = cx + (w.w - 2 - geom.FM_CHCOLW) - 1
         return (rgt + 5 + geom.FM_BTN_W // 2,
                 cy + 2 + 20 * k + geom.FM_BTN_H // 2)

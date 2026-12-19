@@ -7,8 +7,8 @@ The wizard is the only face the install engine has (SPEC.md 52.10.4.4), so
 every row that installs drives it - the ones that START it from the Control
 Panel's Install button through tests/instdeep.py's open_installer, and
 tests/install.py, which double-clicks the file. One copy of its geometry and
-its page numbers, read out of apps/install/install.asm and the package's own
-map, rather than one per row that can drift.
+its page numbers, live button rectangles and window flags, read from the
+assembly and the package's own map.
 
 Every page is read out of the package's own memory ([in_page], through the
 window record's segment and build/install.map), so a click that did not land
@@ -18,17 +18,20 @@ import os
 import re
 import struct
 import sys
+from pathlib import Path
 
 sys.path.insert(0, "tools")
 import os88marty as M                                       # noqa: E402
 import os88geom as geom                                     # noqa: E402
 import os88build                                            # noqa: E402
 
-SRC = open("apps/install/install.asm").read()
+INSTALL = Path("apps/install")
+SRC = "\n".join((INSTALL / file).read_text()
+                for file in ("install.asm", "setup-media.inc"))
 
 
-def const(name):
-    m = re.search(r"^%s\s+equ\s+(\d+)" % name, SRC, re.M)
+def const(name, src=SRC):
+    m = re.search(r"^%s\s+equ\s+(\d+)" % name, src, re.M)
     if not m:
         sys.exit("instwiz: %s is not an `equ` in apps/install/install.asm"
                  % name)
@@ -37,27 +40,29 @@ def const(name):
 
 P = {n: const(n) for n in ("P_WELCOME", "P_DRIVE", "P_SLOT", "P_MODE",
                             "P_CONFIRM", "P_APPS", "P_DONE", "P_STOP",
-                            "P_BUSY")}
+                            "P_BUSY", "P_DRIVERS", "P_MEDIA", "P_WIRE",
+                            "P_LIBRARY", "P_LIBDISK")}
 NAMES = {v: k for k, v in P.items()}
-BX0, BW, BGAP, BY, BH = (const(n) for n in
-                         ("IN_BX0", "IN_BW", "IN_BGAP", "IN_BY", "IN_BH"))
 LOGN, LOGC = const("IN_LOGN"), const("IN_LOGC")
 BACK, NEXT, CANCEL = 0, 1, 2
 
 
-def symmap(shipped=False):
+def symmap(shipped=False, setup=False):
     """The package's symbols, off the map its build rule writes. `shipped`:
     the kern_big build's map whatever the kernel - for a row that runs the
     INSTALL.O88 off a SHIPPED disk (tests/httpinstall.py serves
-    os8088-360.img over HTTP), not mega.img's own."""
+    os8088-360.img over HTTP), not mega.img's own. `setup`: the SETUP
+    EDITION's (SPEC.md 117.11.6), the INSTALL.O88 the Setup disks carry -
+    a row that boots one rebinds SYM to it after the import."""
     out = {}
     # kern_mega ships its OWN INSTALL.O88 (the Makefile's MEGAINST, SPEC.md
     # 117.10.2), whose map is beside it in megak/apps/
-    path = os88build.at("build/install.map")
+    leaf = ("setupinst", "install.map") if setup else ("install.map",)
+    path = os88build.at(os.path.join("build", *leaf))
     if os.environ.get("OS88_MEGA") and not shipped:
         path = os.path.join(os.environ.get("OS88_MEGA_BUILD")
-                            or os.path.dirname(path),
-                            "megak", "apps", "install.map")
+                            or os.path.dirname(os88build.at("build/install.map")),
+                            "megak", "apps", *leaf)
     for line in open(path):
         p = line.split()
         if len(p) == 3 and re.match(r"^[0-9A-F]+$", p[0]):
@@ -89,8 +94,8 @@ class Wizard(object):
         self.m, self.click, self.i, self.x, self.y = m, click, i, x, y
         self.until = until or marty_until(m)
         self.key = key or m.key
-        base = (sym or m.sym)("wm_wins") + i * geom.WIN_SIZE
-        self.seg = struct.unpack("<H", bytes(m.read(base + geom.W_SEG, 2)))[0]
+        self.base = (sym or m.sym)("wm_wins") + i * geom.WIN_SIZE
+        self.seg = struct.unpack("<H", bytes(m.read(self.base + geom.W_SEG, 2)))[0]
 
     def mem(self, name, n, add=0):
         # the region is a SELECTOR on kern_mega (docs/BOCHS.md): m.lin
@@ -111,9 +116,18 @@ class Wizard(object):
     def caption(self):
         return self.mem("in_cap", 48).split(b"\0")[0].decode("latin-1")
 
+    def fullscreen(self):
+        flags, = struct.unpack("<H", bytes(self.m.read(self.base + geom.W_FLAGS, 2)))
+        return bool(flags & geom.WF_FULL)
+
+    def button_xy(self, n):
+        left, top, right, bottom = struct.unpack("<4H", self.mem("in_rects", 8, n * 8))
+        if left >= right or top >= bottom:
+            raise AssertionError(f"INSTALL button {n} has no live rectangle")
+        return (left + right) // 2, (top + bottom) // 2
+
     def button(self, n):
-        x0, y0 = self.x + 1, self.y + geom.TITLE_H
-        self.click(x0 + BX0 + n * (BW + BGAP) + BW // 2, y0 + BY + BH // 2)
+        self.click(*self.button_xy(n))
 
     def wait(self, want, what, limit=60.0):
         def ok():

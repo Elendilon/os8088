@@ -339,7 +339,10 @@ short = "A fast drive made of memory"
 ["SAVER.DRV"]
 title = "Screen saver"
 kind = "driver"
-summary = "The animated screen saver: a bouncing cube, a starfield, geometric shapes or sea life, set in the Control Panel."
+summary = "The animated screen saver: a bouncing cube, a starfield, geometric shapes, sea life or flying coffee machines, set in the Control Panel."
+
+["COFFEE.VGA"]
+summary = "Full-colour 16-colour VGA sprite sheet loaded on demand by the Flying Coffee screen saver mode."
 short = "Animated screen saver"
 
 ["USBMOUSE.DRV"]
@@ -554,6 +557,12 @@ kind = "program"
 summary = "Plays full-motion .V88 videos, in a window or full screen, with sound on a Sound Blaster or the PC speaker."
 short = "Plays .V88 videos"
 
+["VBATTLE/"]
+title = "Video Battle"
+kind = "folder"
+summary = "The Video Battle player, its diagnostic version and the demo battles for colour and monochrome displays."
+short = "Video Battle and demo battles"
+
 ["VBATTLE.O88"]
 title = "Video Battle"
 kind = "program"
@@ -565,6 +574,12 @@ title = "Video Battle, with a play record"
 kind = "program"
 summary = "Video Battle built to write a record of each play, VBPROF1.DAT, beside itself, for finding out why a battle stutters on a machine."
 short = "Video Battle that logs each play"
+
+["SETUP.ART"]
+summary = "Artwork used by the fullscreen hard disk installer on dedicated Setup media."
+
+["SETUP.CAT"]
+summary = "Lists the release application disks that can be selected in fullscreen Setup."
 
 ["INSTALL.O88"]
 title = "Install"
@@ -896,6 +911,12 @@ kind = "data"
 summary = "The link in the input debug disk's startup folder that opens Input Check, running its automatic script, as soon as the machine has started."
 short = "Opens Input Check at startup"
 
+["OSSETUP.LNK"]
+title = "Setup startup link"
+kind = "data"
+summary = "Opens Install in fullscreen when the machine boots from a Setup floppy. The installed hard disk starts at the desktop."
+short = "Starts the graphical installer"
+
 ["SNDDEBUG.TXT"]
 title = "Sound debug notes"
 kind = "document"
@@ -1136,6 +1157,12 @@ short = "XTMP3 demo for the XT"
 
 # --- the one-program disks, the everything set and the demo drives ------------
 
+["1942/"]
+title = "1942 instructions"
+kind = "folder"
+summary = "The README for 1942 explains the controls, two-player mode and display options."
+short = "1942 controls and display options"
+
 ["1942.O88"]
 title = "1942"
 kind = "program"
@@ -1232,6 +1259,13 @@ title = "ARCADE"
 kind = "folder"
 summary = "The ARCADE program and its notes."
 short = "ARCADE and its notes"
+
+["REGULUS.O88"]
+title = "Regulus Run"
+kind = "program"
+summary = "A 3D space roguelite for the PC/XT: fly a small ship across a galaxy, system by system, to Regulus. Played full screen; Enter starts it, and F1 in flight opens the help pages."
+short = "3D space roguelite"
+needs = "Its own disk; kern_big or kern_mega and 640KB of memory; a Hercules, CGA, EGA or VGA display"
 
 ["ARCADE.TXT"]
 title = "ARCADE notes"
@@ -1834,6 +1868,12 @@ kind = "program"
 summary = "A property-trading board game about collecting vintage computers, for 2 to 4 players on one PC or on two PCs joined by a null-modem cable. Buy, auction, trade and upgrade computers from the Commodore PET to the 486DX2, and outlast the others."
 short = "Vintage-computer trading game"
 
+["PRINTWRK.O88"]
+title = "PrintWorks XT"
+kind = "program"
+summary = "Desktop publishing for greeting cards, banners, signs, calendars, labels, letterhead, envelopes, certificates and flyers, with 8 fonts, 64 clipart pieces, 16 borders, print preview, PBM export and Epson ESC/P printing."
+short = "Cards, banners, calendars and flyers"
+
 # --- carried back from the website's guide, where these were first written --
 
 ["2B99.BAS"]
@@ -1961,6 +2001,12 @@ title = "Byteopoly"
 kind = "folder"
 summary = "Byteopoly, the board game about trading vintage computers."
 short = "Byteopoly"
+
+["PRINTWRK/"]
+title = "PrintWorks XT"
+kind = "folder"
+summary = "PrintWorks XT desktop publishing."
+short = "PrintWorks XT"
 
 ["CARDS.MF"]
 title = "Cards manifest"
@@ -2207,3 +2253,9 @@ title = "Values"
 kind = "document"
 summary = "A table of numbers to add to a pack in 2BRES."
 short = "Sample numbers"
+
+["ABDOS.64K"]
+title = "ABDOS"
+kind = "data"
+summary = "An alternative disk system for CP/M, from the RunCPM master disk. You can leave it alone."
+short = "Alternative CP/M disk system"
