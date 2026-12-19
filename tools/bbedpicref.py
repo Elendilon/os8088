@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPEC.md 142.58.71 and 142.27.2.3, in the REAL window under Xvfb:
+"""SPEC.md 148.58.71 and 148.27.2.3, in the REAL window under Xvfb:
 
     xvfb-run -a python3 tools/bbedpicref.py COURSE_REFUSED.bbc COURSE_OK.bbc HALF_X HALF_Y   (exit 1 on a failure)
 
