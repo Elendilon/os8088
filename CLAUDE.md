@@ -519,6 +519,14 @@ user gives a different workflow. `apps/wirefleet/` and its SPEC.md section
   first that does). This rule has been relitigated in round after round:
   size pass 3 saved about 6KB on kern_mega, and a report that summed only
   the sections that matter on kern_big called it 2.4KB.
+- **386+ means every 386 and later** (§41.1, §141.2; upstream #479).
+  Protected-mode and 32-bit code must run on the 386SX, the 386DX, the 486
+  and every later CPU. Test the tier as `>= CPU_386` (`jae`/`jb`), never as
+  equal to it, and assume no later opcode (a 386 has no `BSWAP`), no 387 and
+  no 32-bit bus. Under `CPU_F_PM` a segment is a selector, so reach into a
+  claim with `OSAPI_SEG` `SEG_SUB`, never by adding paragraphs. Check
+  `386sx-doom` and a 486 profile (`486-vlb`) on 86Box: QEMU accepts code
+  that faults on a real 386.
 - **kern_mega-only package code is the ARM's, never the shipped build's**
   (SPEC.md 20.18). The owner's rule:
   *"mega specific work that more than trivially increases the disk size is

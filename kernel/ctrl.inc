@@ -571,7 +571,12 @@ CP_ITHM   equ 4
 %endif
 %endif
 
+%ifdef OS88_DRIVERS
+CP_IBAK   equ CP_ITEMS - 1      ; Backup appends after Keyboard (SPEC.md 31.17)
+CP_IKEY   equ CP_ITEMS - 2      ; Keyboard appends without renumbering peers
+%else
 CP_IKEY   equ CP_ITEMS - 1      ; Keyboard appends without renumbering peers
+%endif
 
 ; How many static rows the list is showing RIGHT NOW - CP_ITEMS, or one fewer
 ; when the Display page is hidden. It is the boundary between a static row and
@@ -1545,6 +1550,11 @@ cpg_tab:
     dw cpg_none, cpg_none       ; 27-28: reserved for S8, unused - refused
     dw cp_thm_pre               ; CPG_THMPRE   nothing
     dw cp_wall_gate             ; CPG_WALL     AL = 0/1/2, SI (SPEC.md 136.4.1)
+%ifdef OS88_DRIVERS
+    dw cp_bk_gate               ; CPG_BAK      AL = 0/1/2 (SPEC.md 31.17.5)
+%else
+    dw cpg_none
+%endif
 %if ($ - cpg_tab) / 2 != CPG_N
   %error "ctrl: cpg_tab and the CPG_* opcodes (cpwlay.inc) disagree"
 %endif
@@ -1692,6 +1702,9 @@ cpg_open:
     push di
     CPXC cp_live
     jnc .out                    ; up already: its face stays
+%ifdef VID_EXT
+    call cp_vx_mig              ; a VE byte the driver fell back from (120.28.3)
+%endif
     call cp_wclose              ; a face an open never showed (app_launch
     xor ax, ax                  ; refused it)
     mov [cp_down], al
@@ -2173,7 +2186,13 @@ modc_e_ondrag:                  ; CPE_ONDRAG, entered FAR (see kretf_bp)
     jne .drag                   ; COMPLETION (SPEC.md 136.12.1): fdlg_reap
     cmp di, fdlg_name           ; calls the drag edge we handed it, DI = its
     jne .drag                   ; answer - ahead of the wide face's forward,
-    jmp cp_brw_done             ; so both faces' Browse land here
+%ifdef OS88_DRIVERS             ; so both faces' Browse land here - and the
+    cmp byte [cp_sel], CP_IBAK  ; Backup page's two (SPEC.md 31.17): the
+    jne .brw                    ; chooser is modal, so the page that opened
+    jmp cp_bk_done              ; it is the page still selected
+.brw:
+%endif
+    jmp cp_brw_done
 .drag:
     CPWF CWV_DRAG
 cp_ondrag_x:
@@ -5129,6 +5148,8 @@ CPS cp_s_ksave, 'Until the next restart'
 %endif
 TOASTSTR cp_s_kfailed, 'Keyboard not loaded'
 
+%include "cpbak.inc"            ; the Backup page (SPEC.md 31.17), in .modu
+
 %ifdef OS88_DRIVERS
 ; =============================================================================
 ; The Floppy page (SPEC.md 31.14)
@@ -5715,6 +5736,9 @@ cp_vid_vxlabel:
     mov ax, [vid_vxrow + 14]     ; the live cw...
     mov bx, [vid_vxrow + 16]     ; ...ch...
     mov cx, [vx_bpp]            ; ...and depth
+    test byte [vx_class], VXC_D15
+    jz .put
+    dec cx                      ; 15bpp (published as 16)
     jmp short .put
 .class:
     mov bl, cl                  ; the class byte, decoded as the driver does
@@ -5733,10 +5757,17 @@ cp_vid_vxlabel:
     shl bx, 1
     shl bx, 1
     shl bx, 1                   ; BX = the height
+    mov ch, 8
+    test cl, VXC_D15
+    jz .c16
+    mov ch, 15
+.c16:
     test cl, VXC_D16
-    mov cx, 8
-    jz .put
-    mov cx, 16
+    jz .cdone
+    mov ch, 16
+.cdone:
+    mov cl, ch
+    xor ch, ch
 .put:
     call .decx                  ; W
     mov ax, bx
@@ -5808,6 +5839,44 @@ cp_vid_vxcall:
     pop bp
     pop bx
     ret
+
+; -----------------------------------------------------------------------------
+; cp_vx_mig - the VE byte moved onto the depth the driver RUNS for it (SPEC.md
+;             120.28.3): a class the card does not offer, whose depth twin
+;             (D16 <-> D15, the same size) it does, is vx_find's fallback -
+;             so the byte is rewritten to the twin once, and owed (31.8)
+; in:  nothing. out: nothing; every register kept (kentm_bp)
+;
+; A SYSTEM.CFG saved before VXC_D15 names a 15bpp-only card's 800x600 as D16;
+; the driver runs the 15bpp record and publishes ITS class, and the four
+; readers of the byte - Set Primary's greying and the compact label here, the
+; wide page's tick and its `startup' mark - compared the two and never
+; matched. One rewrite where the panel opens (and where Load attaches the
+; driver) makes them agree, instead of a twin test in each. An 8bpp or Auto
+; byte has no twin (its XOR with a class is never VXC_DMASK alone)
+; -----------------------------------------------------------------------------
+cp_vx_mig:
+    call kentm_bp               ; (VXV_INFO spends SI and DI)
+    xor bx, bx                  ; BL = the record, BH = VXC_DMASK: twin seen
+.r:
+    mov cl, bl
+    mov al, VXV_INFO
+    call cp_vid_vxcall          ; CL = record BL's class; CF = 1 past the
+    jc .end                     ; last, or no image
+    inc bx
+    xor cl, [drv_cfg+CFG_VE]
+    jz .out                     ; the byte's own class is offered: kept
+    cmp cl, VXC_DMASK
+    jne .r
+    mov bh, cl                  ; ...its depth twin is
+    jmp short .r
+.end:
+    or bh, bh
+    jz .out
+    xor [drv_cfg+CFG_VE], bh
+    call cp_wdset
+.out:
+    jmp kretm_bp
 %endif
 
 %ifdef KERN_BIG
@@ -7383,6 +7452,9 @@ cp_flush_close_x:
     call COLD_SEG:kl_control_x
     pop dx
     pop ax
+%ifdef OS88_DRIVERS
+    call cp_bk_drop             ; a restore still waiting for the system disk
+%endif                          ; gives its claim back (SPEC.md 31.17)
 %ifdef OS88_RTC
     cmp byte [clk_dirty], 0     ; THE HARDWARE CLOCK FIRST (SPEC.md 37.94), and
     je .cfg                     ; before the floppy: this is port I/O in
@@ -7949,10 +8021,11 @@ cp_pty:
     ret
 
 ; cp_ppin - SI = row BX's byte in drv_cfg, BH = 0: row 0 is the Ethernet
-; row's blob and row 1 the sound row's, which is the byte BELOW it
+; row's blob and row 1 the sound row's, which is the byte ABOVE it (the
+; mixer's levels follow the sound pin, SPEC.md 34.15.2)
 cp_ppin:
     mov si, drv_cfg + CFG_EPIN
-    sub si, bx
+    add si, bx
     ret
                                 ; (driver.inc asserts it, at CFG_EPIN)
 
@@ -9081,7 +9154,9 @@ cp_drv_on:
     call cp_vx_attach           ; 120.21): the row stops at drv_check, so
     jc cp_drv_ans               ; nothing else would
     call cp_vx_rearr            ; ...and a Hercules primary's OTHER display
-%endif                          ; becomes the packed one NOW (SPEC.md 120.22)
+                                ; becomes the packed one NOW (SPEC.md 120.22)
+    call cp_vx_mig              ; ...and a VE byte it fell back from (120.28.3)
+%endif
 cp_drv_ans:
     mov byte [bx+DRVR_ANS], 1   ; a click is an ANSWER, on or off: from here
                                 ; the file keeps this row's want and no sniff
@@ -9107,23 +9182,12 @@ cp_drv_ans:
     or byte [vid_avail], VID_A_VBE8
 %%a:
 %endmacro
-%ifndef KERN_MEGA
-; -----------------------------------------------------------------------------
-; cp_vx_attach - vx_boot_x's attach, at run time (SPEC.md 120.14)
-; in:  BX = vesa_row, just loaded (DRVR_SEG, DRVR_ENT live, nothing called);
-;      gfx lock held
-; out: CF = 0 attached and VID_A_VESA lit - the display is NOT switched, that
-;      is Set Primary's; CF = 1 the card has no VBE or the image refused: the
-;      row reads DRVE_HW and is released, as the boot's refusal leaves it.
-;      BX preserved
-;
-; vx_boot_x's steps through this image's hops: ATTACH, arm vx_ep/vx_bpp,
-; VXV_INIT with cp_vx_blk, light the bit. The table is the boot's macro
-; expanded here (vidext.inc's VX_BLKTAB) and costs the kernel nothing.
-; -----------------------------------------------------------------------------
-cp_vx_attach:
-    call kentm_bp               ; AX..BP - DI the page's pane origin, which
-    push es                     ; cp_drv_click reads after the tick (-7, vsp1)
+; CP_VX_RM - cp_vx_attach's REAL-MODE steps: kern_big's whole arm, and
+; kern_mega's when the machine never left real mode (a No-PM refusal, SPEC.md
+; 120.21.6), where MEGA_SEL_CODE is a paragraph and not a selector. In: BX =
+; vesa_row, kentm_bp's bank and ES pushed. Out: to .out attached, or to the
+; arm's .refuse. Written in at each arm's one site (CTRL.DRV's bytes only)
+%macro CP_VX_RM 0
     mov bp, [bx+DRVR_ENT]
     mov cl, [drv_cfg+CFG_VE]
     mov ax, (VX_ABI_VER << 8) | DRVV_ATTACH
@@ -9149,6 +9213,25 @@ cp_vx_attach:
     CP_VX_FSX                   ; FSXM_VBE8's fact, as vx_boot_x asks it (120.16)
     or byte [vid_avail], VID_A_VESA ; (OR clears CF: attached)
     jmp short .out
+%endmacro
+%ifndef KERN_MEGA
+; -----------------------------------------------------------------------------
+; cp_vx_attach - vx_boot_x's attach, at run time (SPEC.md 120.14)
+; in:  BX = vesa_row, just loaded (DRVR_SEG, DRVR_ENT live, nothing called);
+;      gfx lock held
+; out: CF = 0 attached and VID_A_VESA lit - the display is NOT switched, that
+;      is Set Primary's; CF = 1 the card has no VBE or the image refused: the
+;      row reads DRVE_HW and is released, as the boot's refusal leaves it.
+;      BX preserved
+;
+; vx_boot_x's steps through this image's hops: ATTACH, arm vx_ep/vx_bpp,
+; VXV_INIT with cp_vx_blk, light the bit. The table is the boot's macro
+; expanded here (vidext.inc's VX_BLKTAB) and costs the kernel nothing.
+; -----------------------------------------------------------------------------
+cp_vx_attach:
+    call kentm_bp               ; AX..BP - DI the page's pane origin, which
+    push es                     ; cp_drv_click reads after the tick (-7, vsp1)
+    CP_VX_RM                    ; ATTACH, arm, VXV_INIT, light the bit
 .refuse:                        ; BX = vesa_row on every way in (vsp1)
     mov byte [bx+DRVR_ERR], DRVE_HW ; 'No hardware found': no VBE here
     mov word [vx_ep+2], 0
@@ -9176,6 +9259,10 @@ cp_vx_attach:
 cp_vx_attach:
     call kentm_bp               ; AX..BP - DI the page's pane origin, which
     push es                     ; cp_drv_click reads after the tick (-7, vsp1)
+    cmp byte [mega_on], 0       ; REAL MODE (a No-PM refusal, SPEC.md
+    jne .pm                     ; 120.21.6): kern_big's steps, as the boot's
+    jmp .rm                     ; vx_boot_x attaches there too
+.pm:
     mov ax, [bx+DRVR_SEG]
     call MEGA_SEL_CODE:mega_selbasef ; DX:AX = the image's base, which real
     cmp dx, 0x10                ; mode must reach (mega_s2segc's FFFFh would
@@ -9282,6 +9369,8 @@ cp_vx_attach:
 .lit:
     or byte [vid_avail], VID_A_VESA ; (OR clears CF: attached)
     jmp short .out
+.rm:
+    CP_VX_RM                    ; real mode: the image stays a segment, low
 .pmno:
     popf
 .refuse:                        ; BX = vesa_row on every way in: the input,
@@ -9494,6 +9583,9 @@ cp_items:
 %endif                                                         ; reads none
 cp_items_key:
     CPITEM cp_s_key,   cp_key_paint,   cp_key_click,   cp_key_ctls
+%ifdef OS88_DRIVERS             ; SPEC.md 31.17: SYSTEM.CFG to a file and back,
+    CPITEM cp_s_bak,   cp_bak_paint,   cp_bak_click,   cp_bak_ctls ; which
+%endif                          ; kern_small, reading none, has no use for
 cp_items_end:
 CP_ITEMS  equ (cp_items_end - cp_items) / CP_ISTRIDE
 %if CP_IVID >= 8 || CP_ITEMS > 16
@@ -9524,6 +9616,7 @@ CPS cp_s_time,  'Date/Time'
 %ifdef OS88_DRIVERS
 CPS cp_s_drv,   'Drivers'
 CPS cp_s_fdd,   'Floppy'
+CPS cp_s_bak,   'Backup'
 %endif
 %ifdef VID_EXT                  ; 'Display' is the VESA row's title's TAIL,
 cp_s_vid    equ drvt_vesa + 5   ; 'VESA Display' (DRV_TITLES, driver.inc - in

@@ -304,6 +304,14 @@ FAST = [
         "repo', and was tests/kerndos.py's `-l /dev/null` on every soak, with "
         "eleven more sites one failed assembly away. The argument is gated "
         "and not the device, so it is caught at the edit"),
+    Row("wiremod", "soak", py("tests/unit/t_wiremod.py"), 0.3,
+        "THEWIRE.O88's cold module (SPEC.md 92.17.1), off the built file: "
+        "the image under its 12,288 ceiling; ONE part, a lazy segment stored "
+        "plain (wr_cfgload copies it as it lies); its bytes the cut and the "
+        "assembly's tail; it ends the file; the header's bss covers it; the "
+        "shortcut question in it and not in the image. Red with OP_COMP on "
+        "the row or --part dropped from the Makefile rule",
+        wants=("build/thewire.o88",)),
     Row("partoff", "fast", py("tests/unit/t_partoff.py"), 0.4,
         "NO PART OFFSET IS CONVERTED WITH A SECTOR SHIFT OUTSIDE THE "
         "STANDARD. A part starts on a 16-byte PARAGRAPH (SPEC.md 20.12.2; it "
@@ -1207,6 +1215,44 @@ FAST = [
         "drivers and the kernel. SOAK and not fast: the fixed corpus above is "
         "what catches a format bug, this is what catches a bug that only some "
         "real file's byte pattern reaches, and it costs 4s"),
+    Row("doomfloat", "soak", py("tests/unit/t_doomfloat.py"), 1.6,
+        "SPEC.md 141.3/141.3.1: DOOM32.BIN on a 386 with or without a 387 - "
+        "os88float.c's integer path against host IEEE-754, build32's bswap "
+        "rewrite for every register, and the 386 opcode gate refusing BSWAP "
+        "and the long NOP. Red here is a #UD on a real 386SX (the opcodes) or "
+        "wrong arithmetic on one with an empty socket (the floats)",
+        needs=("clang",)),
+    Row("doomsound", "soak", py("tests/doomsound.py"), 18.0,
+        "SPEC.md 141.6: DOOM's effects through SOUND.DRV's stream and its "
+        "MUS music on the OPL, on QEMU's sb16 + adlib, each into a WAV of its "
+        "own - the route line on port E9h, the title music's level on the "
+        "OPL, a silent DSP until Esc and the menu sound's burst after it, "
+        "and the sequencer's timing report. Red with the sb16 off (route, "
+        "burst) and with the adlib off (route, music, report), measured. "
+        "SOAK: the subject is one on-demand application's sound",
+        needs=("qemu", "clang"), wants=("build/doomauto.img",)),
+    Row("duke3dsound", "soak", py("tests/duke3dsound.py"), 49.0,
+        "SPEC.md 144.4: Duke3D's FX sound effects through SOUND.DRV's stream and "
+        "SMF MIDI music on the OPL, on QEMU's sb16 + adlib, each into a WAV of its "
+        "own - the route line on port E9h, title music level on the OPL, silent DSP "
+        "until menu navigation and effect burst after it, and sequencer timing "
+        "report. Red with sb16 off (route, burst) and adlib off (route, music, "
+        "report). SOAK: the subject is one on-demand application's sound",
+        needs=("qemu", "clang"), wants=("build/duke3dauto.img",)),
+    Row("voxelcop-unit", "soak", py("tests/unit/t_voxelcop.py"), 3.0,
+        "SPEC.md 146: VoxelCopter host unit checks - build32 bswap rewrite and "
+        "stack refusal, check_386/check_no_x87 negative gates, VOXELCOP.O88/voxel32.bin "
+        "pure-386 checks, 4 deterministic procedural missions with mipmaps and "
+        "flattened helipads, joystick mapping, physics, and C reference voxel/sky "
+        "rendering across all three detail tiers",
+        needs=("clang",), wants=("build/megak/apps/voxelcop.o88", "build/voxel32.bin")),
+    Row("voxelcop", "soak", py("tests/voxelcop.py"), 20.0,
+        "SPEC.md 146: VoxelCopter end-to-end on QEMU (-cpu 486, sb16 + adlib WAVs) "
+        "- sound route line, windowed first frame, Alt+Enter Mode 13h, 120-frame "
+        "ASM benchmark (fps > 1.0), Mission 1 Vulcan/rocket SB16 SFX burst, OPL2 "
+        "music level, and clean return to desktop window. Red with "
+        "OS88_VXC_BREAK=nosb (route, fx) and =nofm (route, fm), measured",
+        needs=("qemu", "clang"), wants=("build/voxelcopauto.img",)),
     Row("mirror", "fast", py("tests/unit/t_mirror.py"), 1.5,
         "a constant written down in two files must agree in both; there is no "
         "linker here to notice. 1.5s warm, ~5s on a fresh build: the cost is "
@@ -2038,6 +2084,22 @@ FAST = [
         "records XT guest cycles for computation, input and scope painting",
         needs=("marty", "nasm"), timeout=300, alone=True,
         wants=("build/breadxt-check360.img",)),
+    Row("pwdlgstk", "soak", py("tests/pwdlgstk.py"), 100.0,
+        "docs/PRINTWORKS-SPEC.md 2.1: PrintWorks' Ctrl+O chooser is SEEN "
+        "(its rect changes; it was repainted over from inside the key "
+        "callback, unclipped, so nothing could be opened or imported) and "
+        "is USED (CERT.PWX opens, STAR.SVG imports); and F5 + Sheet "
+        "Imposition on a fresh launch leaves 64 of task 0's 512 bytes "
+        "(it went through the canary: STACK OVERFLOW, a PWFONT.BIN fetch at "
+        "the bottom of a render painted inline under the click)",
+        needs=("marty", "nasm"), timeout=600,
+        wants=("build/printwrk360.img", "build/printwrk.bin")),
+    Row("pwdlgstkherc", "soak",
+        py("tests/pwdlgstk.py", "--machine", "os8088_5150_herc_gla"), 50.0,
+        "pwdlgstk on the 1bpp Hercules: the mono render is its own path "
+        "(450 of 512 before the fix) and the chooser overlaps less colour",
+        needs=("marty", "nasm"), timeout=600,
+        wants=("build/printwrk360.img", "build/printwrk.bin")),
     Row("breadxtcga", "soak", py("tests/breadxt.py", "--only", "cga"), 17.5,
         "SPEC.md 130: actual640x200 compact board/inspector/scope, pan, "
         "native322x128 minimum, value/help/diagnosis and owned-claim cleanup",
@@ -2531,7 +2593,13 @@ FAST = [
         "reading on top of that: 92.13 pins its compression BY ITS DECODER, "
         "so the tool's encoder, the tool's reference decoder and a decoder "
         "written here from the paragraph alone must all agree - and the "
-        "8088's resumable unpacker will be a fourth"),
+        "8088's resumable unpacker will be a fourth. THE CATALOGS half "
+        "(SPEC.md 92.16.7): a set with a `big` catalog packs and verifies, "
+        "a level-9 wr_catck transcribed here from 92.2 accepts its "
+        "catalog.bin and refuses the extra .CAT, every pack refusal and "
+        "seven deliberate corruptions of wire.idx/.CAT/catalog.bin fail "
+        "--verify; red with pack_all's old-reader call and the level-10 "
+        "derivation removed"),
     Row("lmpack", "soak", py("tests/unit/t_lmpack.py"), 10.0,
         "WEAVE-SPEC 11.1's byte-identity gate, host-side: LOOM's five "
         "SHIPPING compilers built with the host cc, packing every demo, "
@@ -3333,7 +3401,7 @@ FULL = [
         "out of build/hello.o88, build/mines.o88, a tier-3 WF_DISK entry and "
         "a WF_ARC one whose .WPK the test packs with --archive, and the "
         "machine fetches it because `make thewiretest`'s "
-        "SYSTEM/APPDATA/WIRE.CFG says to. Nineteen assertions: the catalog is "
+        "SYSTEM/APPDATA/WIRE.CFG says to. Twenty assertions: the catalog is "
         "understood, the host saw the request it expected, the list is the "
         "catalog, the 8088/8086 filter cuts four rows to three, the predicate "
         "greys Load Program on a WF_DISK record and NOT Add to Disk, the "
@@ -3388,8 +3456,78 @@ FULL = [
         "ETHER.DRV cannot be hosted on it at all (SPEC.md 72.9). It builds "
         "its own two disks, and it DELETES them first - QEMU mounts B: "
         "writable and the write assertion would otherwise find last run's "
-        "files already there",
+        "files already there. ASSERTION 20 (SPEC.md 92.16.7) is the other "
+        "catalogs: /wire/wire.idx is a 404 until then (so everything above "
+        "is the list catalog.bin alone, and 2b checks it was asked for), "
+        "then an index of two catalogs lists two HEADINGS first and fetches "
+        "neither; the level-11 one refuses with `Needs a newer Wire`, the "
+        "other fetches /wire/XTRA.CAT and nothing else, Load Program runs "
+        "its XHELLO, Add to Disk writes its HUGE - a 1,054,600-byte archive "
+        "past WIRE_ARCMAX, allowed only by the entry's WXC_BIG - to B: and "
+        "the host reads it back; a 404 again and a Refresh drop the headings "
+        "and the claim",
         needs=("qemu",), serial=True, wants=("build/hello.o88", "build/mines.o88", "build/mseg.o88", "build/thewire360.img", "build/thewiredata.img"),
+        locks=("port:8092",)),
+    Row("muswire", "soak", py("tests/muswire.py"), 110.0,
+        "MUSIC WIRE end to end over a real card (SPEC.md 147): a host HTTP "
+        "server on 8092 plays the proxy, packing MWL1 lists and MWI1 songs "
+        "itself and serving apps/tracker/beverly.mod for /music/v1/get. The "
+        "package opens from A:\\SYSTEM in a Disk window on `make "
+        "muswiretest`'s disk and fetches Top Downloads page 1 by itself - "
+        "the host saw exactly 147.2's request, the 40 records are listed "
+        "and the first song's MWI1 understood; Down fetches song 2's; "
+        "Next > page 2; Top Rated's EMPTY page 1 of 2 (N 0, total 0) keeps "
+        "Next live and Next fetches p=2 (147.3); Chiptune src=genre&q=54; a "
+        "typed search with Enter src=search&q=space+debris; a /get that "
+        "answers 415 says `Not a 4-channel module` and leaves no file; "
+        "Download... walks the Save chooser to B: and the 116,085-byte "
+        "module - seven 16KB pieces, each a worker PAUSE the UI task writes "
+        "with os88wseq.inc and resumes (147.7) - lands byte-identical under "
+        "the LIST's twelve-byte name BEVERLY1.MOD though the MWI1 says "
+        "BEVERLY.MOD and a rounded size, read back after `quit` by an "
+        "independent FAT12 reader, and the player stays empty. THE PLAYER "
+        "(147.11), on QEMU's SB16: Play fetches the same song into ONE heap "
+        "claim - byte-identical, read out of the claim - the stream opens "
+        "and the heard clock runs; the round > pauses (stream closed, clock "
+        "still) and resumes; Play on the held song starts it again with no "
+        "fetch; LIBRARY > Downloaded lists BEVERLY1.MOD and its Play reads "
+        "it off B: with no request and plays it; a hostile list (one byte "
+        "longer than 16+64N, `Music Wire list not understood`) is fetched "
+        "WHILE that song plays and the song keeps playing; >>| and |<< play "
+        "the next and previous rows with one module claim held, never two; "
+        "> stops a slowly served load; closing the window leaves none of "
+        "its claims in mem_tab (the module's included) and it opens again; "
+        "a 900,000-byte module is refused at Content-Length with `Too big "
+        "for memory` over `Download... saves it`; with no card the window "
+        "says No network, greys Download..., Play, Prev and Next and asks "
+        "nothing; and with SOUND.DRV unwanted and no SB16 Play says `Play "
+        "needs a Sound Blaster` and fetches nothing. Red with "
+        "MUSWIRE_BREAK=list (eight failures), MUSWIRE_BREAK=play (the "
+        "expected module's last byte changed: two failures), and with "
+        "mw_play's `call mw_pdrop` removed (>>| leaves a second module "
+        "claim: one failure). 97-110 s measured, four boots included. QEMU's, as The Wire's row "
+        "is: MartyPC has no network card (SPEC.md 72.9)",
+        needs=("qemu",), serial=True, wants=("build/muswire.img", "build/muswiredata.img", "build/muswire.o88"),
+        locks=("port:8092",)),
+    Row("wireshort", "soak", py("tests/wireshort.py"), 25.0,
+        "THE WIRE's SHORTCUT QUESTION (SPEC.md 92.17) on a machine that boots "
+        "its hard disk (build/wireshort.img, TESTHD=): the cold module is in "
+        "the bss after the first wake ([wr_ovlok]) and its WIRE.CFG walk "
+        "named this host; an Add to Disk to B:, a floppy, opens no window "
+        "and composes no record; a video (a WK_MEDIA archive with no "
+        "program) added to C: asks nothing either; HELLO added to C: asks `Do you want a shortcut on your "
+        "desktop?`, Enter is Yes, and ONE desktop link of kind 1 names C: "
+        "and the HELLO.O88 the chooser saved, captioned `Hello` - still one "
+        "after the same program is installed and answered again; SYSTEM.CFG "
+        "on C:, read on the host, carries it; after a QMP system_reset the "
+        "link is back in its cell and a double-click opens HELLO; RACK, a "
+        "WK_MEDIA plain .O88 (MIDIRack's shape), added to C: asks too and Esc "
+        "leaves the desktop as it was. Red with wr_scask asking on any "
+        "medium, with the WAH_PROGRAM test gone, with WK_MEDIA refused, with "
+        "the add or the remove taken out of wr_scans. 24 s measured idle. QEMU by name: MartyPC has no NIC",
+        needs=("qemu",), serial=True,
+        wants=("build/hello.o88", "build/wireshort.img",
+               "build/thewiredata.img"),
         locks=("port:8092",)),
     Row("thewirexms", "soak", py("tests/thewire.py", "--xms"), 60.0,
         "THE WIRE's version 2 archive RUN FROM AN XMS RAM DISK (SPEC.md "
@@ -3761,6 +3899,38 @@ SOAK = [
         "play on to the end with the same digest at every revision",
         needs=("qemu", "nasm"), timeout=600,
         wants=("build/byteopoly.img", "build/os8088.img")),
+    Row("voltaudio", "soak", py("tests/voltaudio.py"), 55.1,
+        "Volt Rally (§145.2) on the Sound Blaster 5150: catch duplicate or "
+        "misassigned scores, silence in menus, music during a race, missing "
+        "sampled engines, DMA dropouts, broken FM fallback and leaked voices",
+        needs=("marty", "pil", "nasm"),
+        wants=("build/volt360.img", "build/os8088-360.img", "build/sound.bin", "build/voltcga.bin")),
+    Row("voltpcm", "soak", py("tests/volt.py", "voltmega", "--pcm"), 35.7,
+        "Volt Rally (§145.2) on QEMU SB16: detect swapped, stalled or silent "
+        "menu recordings, lost engine audio on throttle or lift, broken mute "
+        "and leaked DMA on pause or desktop entry",
+        needs=("qemu", "pil"), wants=("build/voltmega.o88", "build/mega.img")),
+    Row("voltcga", "soak", py("tests/volt.py", "voltcga"), 23.3,
+        "Volt Rally CGA color: drive, pause, jump, scroll, finish and advance from Dock Run",
+        needs=("marty", "pil"), wants=("build/volt360.img", "build/os8088-360.img")),
+    Row("volt640", "soak", py("tests/volt.py", "volt640"), 13.3,
+        "Volt Rally CGA high resolution: drive and clear the Ridge Cut ramp in two colors",
+        needs=("marty", "pil"), wants=("build/volt360.img", "build/os8088-360.img")),
+    Row("voltherc", "soak", py("tests/volt.py", "voltherc"), 10.9,
+        "Volt Rally Hercules: wireframe Pine Pass camera, airborne player and desktop return",
+        needs=("marty", "pil"), wants=("build/volt360.img", "build/os8088-360.img")),
+    Row("voltmega", "soak", py("tests/volt.py", "voltmega"), 34.7,
+        "Volt Rally kern_mega: select a car, jump on Ferry Point GT and release the canvas",
+        needs=("qemu", "pil"), wants=("build/volt.img", "build/mega.img")),
+    Row("voltscroll", "soak", py("tests/voltscroll.py"), 3.3,
+        "Volt Rally (§145): detect sprite trails, corrupt entering strips and "
+        "page history errors by comparing scrolling and full renders",
+        needs=("nasm", "unicorn", "pil"),
+        wants=("build/voltcga.bin", "build/volt640.bin", "build/voltherc.bin", "build/voltmega.bin")),
+    Row("voltphysics", "soak", py("tests/voltphysics.py"), 4.5,
+        "Volt Rally (§145): brake slides, countersteering, a player lap, contact, rockets, ordered "
+        "lap gates, eight cars, ramp launches and all seven finishes",
+        needs=("nasm", "unicorn"), wants=("build/ferry.vrc", "build/night.vrc", "build/washout.vrc")),
     Row("wireballphysics", "soak", py("tests/wireball.py", "--physics"), 30.0,
         "WireBall 8088 physics: center/end contact, paddle motion, ball extent, "
         "rally acceleration, swept end contact and remaining substep motion (SPEC.md 109)",
@@ -6466,6 +6636,19 @@ SOAK = [
         "mid-clip). 21s measured",
         needs=("marty",), serial=True,
         wants=("build/os8088-360.img", "build/games360.img")),
+    Row("ringmove-roboches", "soak",
+        py("tests/ringmove.py", "--app", "roboches"), 20.0,
+        "RobotChess's Sound Blaster mixer (SPEC.md 142.6, 143.4) on a Hercules "
+        "5150 with a Sound Blaster: the 8 KB ring is PINNED from verb 0 to the "
+        "close and movable between, and the voice and effects banks are "
+        "movable always. Notepad opens first and closes after, leaving the "
+        "hole above; the first compaction moves the region up and a second "
+        "moves the ring (8b40 -> 9060). The card's CONS is given a sentinel "
+        "before the play after the move, so a line the guest plays out "
+        "between two host polls still counts. VERIFIED RED (sbmix_moved a "
+        "bare ret: sbmix_seg stale). 11.7s measured",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/roboches360.img")),
     Row("pkgmove-1942", "soak",
         py("tests/pkgmove.py", "--app", "1942", "--disk",
            "1942-360.img", "--open", "B:/1942.O88", "--word",
@@ -7447,6 +7630,30 @@ SOAK = [
         "--machine flag was a trap - vram() answered a VGA with an empty "
         "Hercules aperture and the boot gate read '0 lit'",
         needs=("marty",), serial=True),
+    Row("savervgaart", "soak", py("tests/saver.py", "--machine",
+                                  "os8088_xt_vga", "--image",
+                                  "build/os8088-720.img", "--apps",
+                                  "build/apps720.img", "--coffee-art"), 25.0,
+        "savervga on the 720KB disk, which carries SYSTEM/COFFEE.VGA (the "
+        "360KB one does not, so savervga only ever runs the coffee mode's "
+        "1bpp fallback): the 16-colour art lands in ONE 5KB claim that is "
+        "MOVABLE (SPEC.md 79.5.12, 66.2) - it is held for the whole session, "
+        "so a pinned one is a wall in the heap (tests/pins.txt) - and is "
+        "freed by the wake",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-720.img", "build/apps720.img")),
+    Row("rainsave", "soak", py("tests/rainsave.py"), 31.0,
+        "do Rain, Wind and Rain and Digital Rain leave NOTHING behind? "
+        "(SPEC.md 79.5.13-14) Each erases by replacing - a drop's band covers "
+        "last frame's streak, a column blanks the cell its tail leaves - so "
+        "the lit count has a ceiling and a missed erase climbs through it: "
+        "the last ten of 20 guest seconds may not outgrow the first four by "
+        "half, on CGA and Hercules. Two such misses were caught while the "
+        "modes were written (a newborn's empty rect, a splash that stopped "
+        "after its first frame) and both read as 'busier' in a screenshot. "
+        "And on Hercules the reserved strip stays dark (79.5.10) while the "
+        "columns before it light",
+        needs=("marty",), serial=True),
     Row("fishfit", "soak", py("tests/fishfit.py"), 10.0,
         "does the most expensive sea the generator can roll still fit ONE "
         "TICK? (SPEC.md 79.5.8). Sea life is the one saver mode that ever "
@@ -7709,6 +7916,16 @@ SOAK = [
         "corrupt streams refused with carry set and the stack restored. Host-only",
         needs=("unicorn",),
         wants=("build/arcade-rom/qbert.zip", "build/arcade-rom/invaders.zip")),
+    Row("dinflate86", "soak", py("tests/dinflate86.py"), 1.0,
+        "apps/duke3d/di_inflate.inc, the 9-bit LUT DEFLATE decoder the Duke3D "
+        "installer ships (SPEC.md 144.6), not os88inflate.inc: under Unicorn with "
+        "CS apart from DS = ES, on 91 zlib streams up to 16KB - stored, fixed, "
+        "dynamic, long codes, flushed - each byte for byte zlib's with no store "
+        "outside the output and DI_INF_WS, a hand-built 16 after a 17 and an 18 "
+        "decoded, and truncated, type-3, too-far, wrong-size streams refused. "
+        "Red with the code-16 fix or the stored block's `dec si` taken out. "
+        "Host-only",
+        needs=("unicorn",)),
     Row("arcimporthuge", "soak", py("tests/arcimporthuge.py"), 35.0,
         "ARCADE-SPEC 14 (MEGA-HUGE-PLAN 3): a zip past the 448KB cap, imported "
         "on kern_mega's arm, whose zip is one OSAPI_MEM_HUGE claim of 32KB "
@@ -8615,6 +8832,24 @@ SOAK = [
         "title music and restoration, with XT paint timings. Measured 75s CPU",
         needs=("marty", "pil"), serial=True,
         wants=("build/drmario360.img", "build/os8088-360.img")),
+    Row("robochessound-sb", "soak", py("tests/robochessound.py", "--route", "sb"),
+        30.0,
+        "RobotChess's sound routes (SPEC.md 142.6) on MartyPC's 4.77 MHz XT, "
+        "playing 1. e4 d5 2. exd5 in 2-Player mode: a Sound Blaster (os8088_xt_vga_sb): the mixer opens, a key during a 630 ms voice line answers in the idle board's own latency (817 vs 800 ms measured), 21-23 Battle Stage frames are drawn while the stream plays, the stream closes after SBMIX_LINGER, the DSP's capture holds 5.4 s of sound and the speaker only the boot beep. VERIFIED RED with --break-route (the mixer's state cleared after the open: no stream). 22.5s measured",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/roboches360.img")),
+    Row("robochessound-fm", "soak", py("tests/robochessound.py", "--route", "fm"),
+        30.0,
+        "RobotChess's sound routes (SPEC.md 142.6) on MartyPC's 4.77 MHz XT, "
+        "playing 1. e4 d5 2. exd5 in 2-Player mode: an AdLib alone (the same machine, its Sound Blaster removed): no mixer, no effects bank, the FM instruments on a claimed channel (2.7 s of OPL sound captured at a -27 dB gate) and the voices on the speaker. 22s measured",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/roboches360.img")),
+    Row("robochessound-spk", "soak", py("tests/robochessound.py", "--route", "spk"),
+        30.0,
+        "RobotChess's sound routes (SPEC.md 142.6) on MartyPC's 4.77 MHz XT, "
+        "playing 1. e4 d5 2. exd5 in 2-Player mode: no card (os8088_xt_vga): voices on the speaker as before, no mixer, no FM, no effects bank fetched. About 22s",
+        needs=("marty",), serial=True,
+        wants=("build/os8088-360.img", "build/roboches360.img")),
     Row("drmarioaudio", "soak", py("tests/drmario_audio.py"), 90.0,
         "DrMarco's music and effects (SPEC.md 100) on the speaker, AdLib and "
         "Sound Blaster, compiled from the committed bank_FF.asm: per-voice "
@@ -9221,7 +9456,7 @@ SOAK = [
     Row("cpwide", "soak", py("tests/cpwide.py"), 10.0,
         "The wide Control Panel on a VGA desktop (SPEC.md 135): the panel "
         "opens 618x408 on 640x480; the page list selects Drivers, Theme, "
-        "Display and Dock (each answered by cp_sel); the Drivers page drawn "
+        "Display, Backup and Dock (each answered by cp_sel); the Drivers page drawn "
         "after Theme and after Display is pixel for pixel the one drawn "
         "first (QA-3, 135.5.1); the hosted Dock page puts the Dock on the "
         "left and the next open is COMPACT, whose Dock page puts it back and "
@@ -9229,6 +9464,38 @@ SOAK = [
         "drives the wide face - the compact rows are pinned (tests/cpface.py)",
         needs=("qemu", "nasm"), timeout=180,
         wants=("build/os8088.img", "build/apps.img")),
+    Row("cpbackup", "soak", py("tests/cpbackup.py"), 50.0,
+        "SPEC.md 31.17: the Control Panel's Backup page, by its two buttons "
+        "and the Standard File dialog. Back Up... writes B:\\SETTINGS.CFG, "
+        "read on the host (os88flush) as an ordinary file and a SYSTEM.CFG "
+        "whose 'SM' is the live Pre-emptive; Restore... refuses a JUNK.CFG "
+        "with no restart; with Cooperative saved AND owed in the panel, "
+        "Restore... from B: writes the backup over A:\\SYSTEM.CFG byte for "
+        "byte and restarts WITHOUT the flush (it comes up Pre-emptive); and "
+        "with the backup floppy in A: (one drive) the checked file is HELD, "
+        "'Insert the system disk', until the system disk is back and Restore "
+        "is pressed again. Red with a flushing restart (leg 3 comes up "
+        "Cooperative). Measured 31-50s",
+        needs=("marty", "mtools"), wants=("build/os8088-360.img",)),
+    Row("cpbakwide", "soak", py("tests/cpbakwide.py"), 30.0,
+        "SPEC.md 31.17.5: the Backup page CPWIDE.DRV draws itself on QEMU's "
+        "640x480 VGA (kern_big). The panel opens 618x408 on Backup; Back "
+        "Up... at the wide layout's place opens the Save form on "
+        "SETTINGS.CFG and writes B:\\SETTINGS.CFG (a SYSTEM.CFG, read on "
+        "the host); Restore... refuses JUNK.CFG; with the backup floppy "
+        "swapped into A: (QMP change) the file is HELD - the toast, and the "
+        "status line under Restore... turns into a blue bar (CWV_BAK); "
+        "with the system disk back, Restore... writes A:\\SYSTEM.CFG byte "
+        "for byte and the machine restarts. Red without cp_bk_show's "
+        "CWV_BAK call (0 blue pixels). Measured 13s",
+        needs=("qemu", "mtools"), wants=("build/os8088.img",)),
+    Row("cpbakwidemega", "soak", py("tests/cpbakwide.py", "--mega"), 40.0,
+        "cpbakwide on kern_mega (plain QEMU on build/mega.img, the listing "
+        "and dialog blocks read through their LDT selectors): CPWIDE.DRV "
+        "and CTRL.DRV's Backup page running from above 1MB, the same five "
+        "legs and checks. Measured 25s",
+        needs=("qemu", "mtools"),
+        wants=("build/mega.img", "build/megak/kernel.map")),
     Row("cpwmcga", "soak", py("tests/cpwmcga.py"), 60.0,
         "The wide Control Panel on an MCGA (SPEC.md 39.35.3, 135.2): a "
         "VIDEO=mcga kernel in a private tree on QEMU's mode 11h; vid_kind 5 "
@@ -10461,6 +10728,48 @@ SOAK = [
         needs=("86box", "nasm"), serial=True,
         wants=("build/mega.img", "build/megaapps.img",
                "build/megak/kernel.map", "build/megak/vesa.drv")),
+    Row("svganovbe", "soak", py("tests/svganovbe.py"), 400.0,
+        "SVGA CHIPS WITHOUT A VBE 1.2 BIOS (SPEC.md 120.28): build/vesa.img "
+        "on 86Box under every card the table names - Tseng, Paradise/WD, "
+        "Oak, Trident, ATI, Video 7/Headland, Cirrus, S3, Realtek, in their "
+        "ISA, VLB and MCA forms - each must attach VESA.DRV natively "
+        "(vx_native, vx_chip, vx_vmem read out of the driver), come up at "
+        "the geometry its memory allows and survive a Disk window dragged "
+        "across a dozen banks; plain VGA, the OTI-037C and the GD5401 must "
+        "fall back to the VGA desktop untouched. RED: vx_et4w made a bare "
+        "`ret` fails et4000ax: 0 of 12,356 changed pixels below the first "
+        "bank (the old whole-screen count alone passed it, 8,401 > 500). "
+        "400s is the 407 measured in a loaded soak, ~12s a card",
+        needs=("86box", "nasm"), serial=True, timeout=900,
+        wants=("build/vesa.img", "build/apps.img", "build/kernel.map",
+               "build/vesa.drv")),
+    Row("svganovbecp", "soak", py("tests/svganovbe.py", "--cards",
+                                  "et4000ax,oti077,wd90c31", "--cp",
+                                  "--leave"), 130.0,
+        "SPEC.md 120.28.3 and 120.28.2: the Wide Control Panel's Display "
+        "page switches a non-VBE Tseng, an OTI-077 and a WD90C31 live "
+        "between 8, 15 and 16 bits a pixel (the All/256/32,768/65,536 tabs, "
+        "VXC_D15), and on the two SC11487 cards a switch to the VGA adapter "
+        "takes the DAC out of HiColor through VX_LEAVE before the BIOS mode "
+        "set (vx_dacon back to 0, a clean 16-colour frame). RED: VX_LEAVE's "
+        "body a bare `ret`, or the vid_cga_equip site skipped: both cards "
+        "fail the leave leg (oti077's frame 193 colours, four copies)",
+        needs=("86box", "nasm"), serial=True, timeout=600,
+        wants=("build/vesa.img", "build/apps.img", "build/kernel.map",
+               "build/vesa.drv")),
+    Row("svganovbemega", "soak", py("tests/svganovbe.py", "--cards",
+                                    "et4000ax,oti077,s3_911", "--mega"),
+        75.0,
+        "SPEC.md 120.28.2 under kern_mega: the same non-VBE Tseng, OTI-077 "
+        "and S3 86C911 boot kern_big and then build/mega.img with VESA "
+        "Display ticked, and the protected-mode arm banks them directly "
+        "(the drag moves the picture on both kernels). The two `#GP "
+        "1018:5Dxx [Segment can't write]` lines each kern_mega boot logs "
+        "are mega_strcal's deliberate probe, not a fault",
+        needs=("86box", "nasm"), serial=True, timeout=400,
+        wants=("build/vesa.img", "build/apps.img", "build/kernel.map",
+               "build/vesa.drv", "build/mega.img", "build/megak/kernel.map",
+               "build/megak/vesa.drv")),
     Row("officetrap-sheet", "soak", py("tests/officetrap.py", "--leg",
                                        "sheet"), 35.0,
         "SHEET IN REAL USE UNDER kern_mega, NO STORE THROUGH CS (KERN-MEGA-PLAN "
@@ -13685,9 +13994,15 @@ SOAK = [
         "unticked - and no + left on the glass either, the row being one "
         "opaque run); Run puts it on its worker with the cap raised to a 16 KB "
         "step and its block holding image and MINALLOC; a typed 128 shows "
-        "128KB and refuses it DER_FIT, as before. Red with dos_run's call to "
-        "dvw_regrow taken out (leg 2 refused DER_FIT) and with dos_mem_row's "
-        "`sbb dl, dl` made `xor` (leg 1, no +). Measured 19s on MartyPC",
+        "128KB and refuses it DER_FIT, as before. A MAXALLOC = FFFFh header gets "
+        "DVW_HEADKB's 32 KB of headroom on the raise (SPEC.md 96.54.2.2): "
+        "tests/dostrap/dwhead.asm, WordPerfect 5.1's shape - it refuses itself "
+        "unless its block holds 24 KB past its header, as WP 5.1 does ~27 KB "
+        "past its own - typed at the window's prompt runs (leg 3). Red with "
+        "dos_run's call to dvw_regrow taken out (leg 2 refused DER_FIT), with "
+        "dos_mem_row's `sbb dl, dl` made `xor` (leg 1, no +) and with "
+        "dvw_regrow's `add ax, DVW_HEADKB` taken out (leg 2's cap a headroom "
+        "short, leg 3 DWHEAD INSUFFICIENT). Measured 19s on MartyPC",
         needs=("marty",), serial=True, wants=("build/os8088-360.img",)),
     Row("doswpart", "soak", py("tests/doswpart.py"), 60.0,
         "THE WINDOWED DOS LAYER IS A PART, AND ITS CLAIM'S WHOLE LIFE "
@@ -18160,6 +18475,133 @@ SOAK = [
         "segments dotted, and the ground at the face's corner the desktop's "
         "dither.",
         needs=("marty",), timeout=600, wants=("build/os8088-360.img",)),
+    Row("deskcalc", "soak", py("tests/deskcalc.py", "--leg", "vga"), 35.0,
+        "SPEC.md 110.16: Desk Calculator Sticky App on VGA - WF_DESK widget, "
+        "DEC 4-function (12.5+7.5=, 1/3=), top-emerging torn paper tape (T), "
+        "32-bit HEX programmer mode (H, FF&0F=, DEAD+BEEF=), Ctrl+C/V clipboard "
+        "round-trip, Amber LED -> Classic LCD pixel identity, zero idle redraws "
+        "over 2s, and saved SYSTEM\\APPDATA\\DESKCALC.DAT.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/os8088.img", "build/deskcalc.o88")),
+    Row("deskcalcwire", "soak", py("tests/deskcalc.py", "--leg", "wire"), 25.0,
+        "SPEC.md 92.17.3, 110.16: downloading DESKCALC.O88 via The Wire Add to "
+        "Disk lands automatically in C:\\STIKAPPS\\DESKCALC.O88, skips the "
+        "desktop shortcut alert (wr_isstik == 1), and appears immediately in "
+        "Locator's Sticky Apps menu and launches as a WF_DESK widget.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/deskcalc.o88"),
+        locks=("port:8092",)),
+    Row("deskcalcwpk", "soak", py("tests/deskcalc.py", "--leg", "wirewpk"), 22.0,
+        "SPEC.md 92.17.3: the DESKCALC.WPK record (--home STIKAPPS) through The "
+        "Wire's Add to Disk - wr_stikhome makes the home at the VOLUME's root, "
+        "so C:\\STIKAPPS\\DESKCALC.O88 is byte-identical to the build, "
+        "wr_isstik == 1, no shortcut alert, and the Sticky Apps menu launches it. "
+        "The Save dialog stands in C:\\MEDIA (made on the scratch copy, 38.10). "
+        "Broken on purpose (the PR #494 head's wr_arcbase): the home lands in "
+        "C:\\MEDIA\\STIKAPPS, the menu cannot launch it and the copy check fails",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/DESKCALC.WPK"),
+        locks=("port:8092",)),
+    Row("deskcalcmath", "soak", py("tests/deskcalcmath.py"), 0.7,
+        "SPEC.md 110.16.3: Desk Calculator's key engine (kamath.inc) run under "
+        "Unicorn through ka_act and read back through ka_fmt_val, 29 cases "
+        "against a desk calculator's answers, and 12 keys through ka_onkey "
+        "to the action it hands ka_run_act. Broken on purpose (the PR #494 "
+        "head): 21 fail - keypad '.' as Clear Entry, '|' '^' '~' dead, HEX multiply losing its high word (100*100 = 0), "
+        "double rounding (0.00000449/100 = 0.00000005), % overflowing its "
+        "nine-digit product, a %/NOT/shift result dropped by the next operator "
+        "(50+10%+1 = 51) and ka_vnorm's trailing zeros (10/4 = 2.50000000)",
+        needs=("nasm", "unicorn")),
+    Row("deskcalcherc", "soak", py("tests/deskcalc.py", "--leg", "herc"), 20.0,
+        "SPEC.md 110.16: Desk Calculator on a Hercules 5150 (MID 1bpp layout, "
+        "162x156 base -> 162x208 with torn paper tape + HEX A-F row).",
+        needs=("marty", "mtools", "pil"), timeout=300,
+        wants=("build/os8088-360.img", "build/deskcalc.o88")),
+    Row("deskmix", "soak", py("tests/deskmix.py", "--leg", "vga"), 25.0,
+        "SPEC.md 110.17: Mixer Sticky App on VGA + SB16 - WF_DESK widget "
+        "(194x120), smooth Master/Wave drag, Mute/Unmute restoring pre-mute "
+        "levels, Up/Right focus & step, Channel > CD switch, Compact toggle "
+        "(194x46), zero idle redraws over 2.5s, [Mixer ^] launch of MIXER.O88, "
+        "saved DESKMIX.DAT, and NO SOUND MIXER fallback without SOUND.DRV. "
+        "Broken on purpose before fix: BH=0 in dmmix.inc dm_fetch loop reset "
+        "Wave and FM to 0% on every poll",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/os8088.img", "build/apps.img", "build/mixercfg/SYSTEM.CFG",
+               "build/deskmix.o88")),
+    Row("deskmixwire", "soak", py("tests/deskmix.py", "--leg", "wire"), 15.0,
+        "SPEC.md 92.17.3, 110.17: downloading DESKMIX.O88 via The Wire Add to "
+        "Disk lands automatically in C:\\STIKAPPS\\DESKMIX.O88, skips the "
+        "desktop shortcut alert (wr_isstik == 1), and appears in Locator's "
+        "Sticky Apps menu and launches as a WF_DESK widget.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/deskmix.o88"),
+        locks=("port:8092",)),
+    Row("deskmixwpk", "soak", py("tests/deskmix.py", "--leg", "wirewpk"), 15.0,
+        "SPEC.md 92.17.3, 110.17: DESKMIX.WPK (--home STIKAPPS) through The "
+        "Wire Add to Disk lands in C:\\STIKAPPS\\DESKMIX.O88 even with C:\\MEDIA "
+        "selected, skips shortcut alert, and launches from Sticky Apps menu.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/DESKMIX.WPK"),
+        locks=("port:8092",)),
+    Row("deskmixdraw", "soak", py("tests/deskmixdraw.py"), 1.0,
+        "SPEC.md 110.17.2: Mixer Sticky App composer (dmdraw.inc + dmmix.inc "
+        "dm_scale) under Unicorn - 42 stereo-ratio scaling cases, 462 "
+        "layout/state/mode cuts verifying whole-band vs slab-sliced and "
+        "row/button column-clipped redraws are byte-identical in VRAM, plus "
+        "dm_hit/dm_hit_x hit-testing.",
+        needs=("nasm", "unicorn")),
+    Row("deskmixherc", "soak", py("tests/deskmix.py", "--leg", "herc"), 20.0,
+        "SPEC.md 110.17: Mixer Sticky App on a Hercules 5150 with Sound Blaster "
+        "(MID 1bpp 194x101) - ArrowRight step and KeyM Mute/Unmute restoring "
+        "quantized Master level. Broken on purpose before fix: KeyM unmute on "
+        "SB 3-bit mixer restored 80% instead of 5% when dm_hw quantized to 0",
+        needs=("marty", "mtools", "pil"), timeout=300,
+        wants=("build/mixer360.img", "build/deskmix.o88")),
+    Row("deskcd", "soak", py("tests/deskcd.py", "--leg", "vga"), 30.0,
+        "SPEC.md 110.18: Desk CD Sticky App end-to-end (VGA 178x120 TALL, "
+        "TRK 02/04 audio state, Repeat/Amber/Compact toggle, zero idle "
+        "redraws, honest NO CD AUDIO/DATA DISC/NO DISC/NO CD DRIVER states, "
+        "DESKCD.DAT state persistence, and CDRack launch). Broken on purpose "
+        "before fix: calling CDV_STATUS while CDS_IDLE overwrote audio TOC with "
+        "NO CD AUDIO on QEMU ATAPI.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/cdromsim.img", "build/cdromtest.img", "build/cdfix.iso",
+               "build/os8088.img", "build/apps.img", "build/deskcd.o88")),
+    Row("deskcdwire", "soak", py("tests/deskcd.py", "--leg", "wire"), 12.0,
+        "SPEC.md 92.17.3, 110.18: downloading DESKCD.O88 via The Wire Add to "
+        "Disk lands automatically in C:\\STIKAPPS\\DESKCD.O88, skips the "
+        "desktop shortcut alert (wr_isstik == 1), and appears in Locator's "
+        "Sticky Apps menu and launches as a WF_DESK widget.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/deskcd.o88"),
+        locks=("port:8092",)),
+    Row("deskcdwpk", "soak", py("tests/deskcd.py", "--leg", "wirewpk"), 11.0,
+        "SPEC.md 92.17.3, 110.18: DESKCD.WPK (--home STIKAPPS) through The "
+        "Wire Add to Disk lands in C:\\STIKAPPS\\DESKCD.O88 even with C:\\MEDIA "
+        "selected, skips shortcut alert, and launches from Sticky Apps menu.",
+        needs=("qemu", "mtools", "pil"), timeout=180,
+        wants=("build/wireshort.img", "build/thewiredata.img",
+               "build/DESKCD.WPK"),
+        locks=("port:8092",)),
+    Row("deskcddraw", "soak", py("tests/deskcddraw.py"), 4.0,
+        "SPEC.md 110.18.2: Desk CD Sticky App composer (dkdraw.inc) under "
+        "Unicorn - 1,952 cases across Full/MID/Compact verifying whole-band "
+        "vs slab-sliced and LCD/button/vol incremental redraws are byte-identical "
+        "while preserving ES = KERNEL_SEG, that dk_refresh's narrow MM:SS / bar / "
+        "R rects cover every pixel a change moves, plus dk_hit/dk_vol_x/dk_seek_x.",
+        needs=("nasm", "unicorn")),
+    Row("deskcdherc", "soak", py("tests/deskcd.py", "--leg", "herc"), 10.0,
+        "SPEC.md 110.18: Desk CD Sticky App on a Hercules 5150 (MID 1bpp "
+        "178x104) - honest NO CD DRIVER state, KeyR Repeat toggle, KeyC Compact "
+        "resize (104 -> 70 -> 104). Broken on purpose before fix: ES = KERNEL_SEG "
+        "during W_PAINT caused stosb to corrupt kernel memory.",
+        needs=("marty", "mtools", "pil"), timeout=300,
+        wants=("build/os8088-360.img", "build/deskcd.o88")),
     Row("deskcalgrid", "soak", py("tests/deskcalgrid.py"), 40.0,
         "SPEC.md 110.3: the Desk Calendar's 42-byte grid, read out of the "
         "running guest's bss, is Python calendar's - MONDAY FIRST since v2 "
@@ -22700,6 +23142,124 @@ SOAK = [
         needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
         wants=("build/os8088.img", "build/win16.o88",
                "build/win16/DOS.O88")),
+    Row("win16wpusr", "soak", py("tests/win16wpusr.py"), 60.0,
+        "SPEC.md 124.34.3, WIN16-WPWIN-PLAN: WPUSR.EXE (`make "
+        "win16fixtures`, tests/win16/wpusr.c) calls what WordPerfect 5.2 for "
+        "Windows imports and WIN16 lacked: GetSysModalWindow, IsCharLower, "
+        "GetMenuCheckMarkDimensions, SetMenuItemBitmaps, ToAscii (Shift, "
+        "Caps Lock, Ctrl, punctuation, keypad, function keys), LocalFlags, "
+        "FindAtom, GetAtomHandle, UnregisterClass (busy, free, again), "
+        "SetParent (old parent, loop, self, NULL, top-level) and GDI's "
+        "spooler (SP_ERROR, WriteDialog IDCANCEL); its MessageBox must be "
+        "WPUSR OK. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wpkey", "soak", py("tests/win16wpkey.py"), 60.0,
+        "SPEC.md 124.34.4.18-19, WIN16-WPWIN-PLAN Q1/Q2/Q7: WPKEY.EXE "
+        "(`make win16fixtures`, tests/win16/wpkey.c) checks PeekMessage's "
+        "filters on its own posted messages (a WM_KEYDOWN filter FALSE behind "
+        "a WM_CHAR and a WM_KEYUP, a WM_KEYUP taken from behind the WM_CHAR, a "
+        "window filter passing another window's message by); then 'a' keeps "
+        "it busy three seconds and Alt+F4 is pressed and let go meanwhile: it "
+        "must arrive as WM_SYSKEYDOWN VK_F4 with the Alt context bit, and "
+        "GetKeyState(VK_MENU) answer down after GetAsyncKeyState answers up. "
+        "Its MessageBox must be WPKEY OK. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wpact", "soak", py("tests/win16wpact.py"), 16.2,
+        "SPEC.md 124.34.4.20, WIN16-WPWIN-PLAN Q9: WPACT.EXE (`make "
+        "win16fixtures`, tests/win16/wpact.c) puts up four boxes with the "
+        "focus in its edit control, each cancelled by a timer the box's loop "
+        "runs: over a frame it disabled itself (enabled after the box, then "
+        "before the box ends: WordPerfect's Save changes? box), over a frame "
+        "MessageBox disables, and MB_TASKMODAL with no owner. After each "
+        "GetActiveWindow must be its frame, and after the last three GetFocus "
+        "the edit control again; Windows 3.1 answers WPACT OK, the old WIN16 "
+        "foc2 foc4. Its last MessageBox must "
+        "be WPACT OK. The secs is measured (QEMU, host soak, 2026-12-14)",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wptask", "soak", py("tests/win16wptask.py"), 90.0,
+        "SPEC.md 124.34.5, WIN16-WPWIN-PLAN walls B and E: WPTASK.EXE (`make "
+        "win16fixtures`, tests/win16/wptask.c and wptaskb.c) WinExecs "
+        "WPTASKB.EXE, which shows its own top-level window and, with no "
+        "message pumped, finds GetFocus and GetActiveWindow its own window "
+        "of its own task (Windows 3.1; WordPerfect's DLL refuses another "
+        "task's message-box owner); WPTASK sees the same system-wide, takes "
+        "them back with SetActiveWindow and SetFocus, and puts up a MessageBox "
+        "whose second line is long and whose caption is given while WPTASKB "
+        "brings its window over it: the row presses Enter, which must close "
+        "the box (a key goes to a modal dialog that has the focus); its text "
+        "must be WPTASK OK and the long line. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wpdisc", "soak", py("tests/win16wpdisc.py"), 75.0,
+        "SPEC.md 124.34.4.22, WIN16-WPWIN-PLAN U10 (WordPerfect's Tools pick "
+        "closed it, WPWIN 0D): WPDISC.EXE (`make win16fixtures`, "
+        "tests/win16/wpdisc.c, wpdiscd.c) fills the global heap but for one "
+        "8 KB hole, has WIN16 cache its menu's 4.7 KB resource block there "
+        "and asks WPDISCD.DLL for a string whose 4 KB block fits only once "
+        "the menu's block is discarded - with the LIBRARY's table current. "
+        "The discard sweep must read the program's block in the program's "
+        "own table; its MessageBox must be WPDISC OK (the old WIN16: WPDISC "
+        "dllstr). The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88", "build/win16/WPDISC.EXE",
+               "build/win16/WPDISCD.DLL")),
+    Row("win16wpmbox", "soak", py("tests/win16wpmbox.py"), 90.0,
+        "SPEC.md 124.34.6, WIN16-WPWIN-PLAN round 3 (paint): WPMBOX.EXE (`make "
+        "win16fixtures`, tests/win16/wpmbox.c and wpmboxb.c) is a frame that "
+        "brings its window to the front on a timer and starts WPMBOXB.EXE, a "
+        "second task with a WH_MSGFILTER hook, which puts up MessageBox(NULL, "
+        "a long text, \"Error\", MB_SYSTEMMODAL | MB_ICONHAND). The row reads "
+        "the screen after the frame has fronted itself over and over: the box "
+        "is the frontmost window (w16t_systop), its first line reaches the "
+        "text control's right edge (the control wraps where the box measured, "
+        "w16d_wrap), three lines of text and the OK button are drawn, and "
+        "Enter closes it. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wpctl", "soak", py("tests/win16wpctl.py"), 60.0,
+        "SPEC.md 124.34.7, WIN16-WPWIN-PLAN fix round (ctl, Q4-Q6): WPCTL.EXE "
+        "(`make win16fixtures`, tests/win16/wpctl.c) is a WS_CLIPCHILDREN window "
+        "with an EDIT whose text is all selected, two LISTBOXes with WS_VSCROLL "
+        "and a child window with WS_VSCROLL whose TextOut lines are far wider "
+        "than it. The row reads the screen: the selection is a dark block with "
+        "lit glyphs, nothing is drawn between the two list boxes (one scroll "
+        "bar each, inside the box: w16_sbhas, w16_ncpaint), and the document's "
+        "text stops at its bar and its child. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16skihole", "soak", py("tests/win16skihole.py"), 60.0,
+        "SPEC.md 124.35.1, WIN16-SKIFREE-PLAN wall 1: SKIHOLE.EXE (`make "
+        "win16fixtures`, tests/win16/skihole.c) shows two WS_CLIPCHILDREN "
+        "windows in turn, one CS_OWNDC and one on the shared DC, each with a white "
+        "child in the middle of its client, then draws each parent over "
+        "through GetDC: PatBlt BLACKNESS, a BitBlt, a TextOut and a LineTo "
+        "across the child. The row reads the screen: each child's inside "
+        "stays white (w16s_holes runs a W16B_DRAW call once a band around "
+        "it) and the client around it is black. The secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16skioem", "soak", py("tests/win16skioem.py"), 60.0,
+        "SPEC.md 124.35.2, WIN16-SKIFREE-PLAN wall 2: SKIOEM.EXE (`make "
+        "win16fixtures`, tests/win16/skioem.c) selects "
+        "GetStockObject(OEM_FIXED_FONT) and puts tmHeight, tmAveCharWidth, "
+        "tmCharSet, tmPitchAndFamily, an 8-character GetTextExtent and "
+        "GetTextFace in its title. Windows 3.1 on VGA answers 12 8 255 48 "
+        "64 Terminal, and so must WIN16 (the fifth face, w16_tface). The "
+        "secs is an estimate",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
     Row("win16dgroup", "soak", py("tests/win16dgroup.py"), 60.0,
         "SPEC.md 124.9.2, WIN16-NEXT-PLAN: DGROUP.EXE (`make "
         "win16fixtures`, tests/win16/dgroup.c) asks GlobalHandle(SS), "
@@ -22787,6 +23347,17 @@ SOAK = [
         "ExcludeClipRect, copies screen to bitmap and back through a moved "
         "window origin, and flood-fills on the window's DC inside a frame "
         "and across the client; its MessageBox must be MEMDC OK",
+        needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/os8088.img", "build/win16.o88",
+               "build/win16/DOS.O88")),
+    Row("win16wpgdi", "soak", py("tests/win16wpgdi.py"), 60.0,
+        "SPEC.md 124.34.2: WPGDI.EXE (`make win16fixtures`, "
+        "tests/win16/wpgdi.c) calls the GDI functions WordPerfect 5.2 imports "
+        "that WIN16 lacked - GetRgnBox, OffsetRgn, FrameRgn, InvertRgn, "
+        "CreateRoundRectRgn, CreatePolyPolygonRgn, GetClipRgn, PolyPolygon, "
+        "CreateDIBPatternBrush, GetBkMode, GetMapMode, GetPolyFillMode, "
+        "SetMapperFlags, SetPaletteEntries, ResetDC - and reads the window's "
+        "pixels back through a memory DC; its MessageBox must be WPGDI OK",
         needs=("qemu", "mtools", "nasm", "win16fixtures"), timeout=600,
         wants=("build/os8088.img", "build/win16.o88",
                "build/win16/DOS.O88")),
@@ -23107,6 +23678,17 @@ SOAK = [
         wants=("build/mega.img", "build/mbr.bin", "build/megak/kernel.sys",
                "build/megak/apps/win16.o88", "build/megak/kdos/DOS.O88",
                "build/win16/MEMDC.EXE")),
+    Row("win16megawpdisc", "soak", py("tests/win16mega.py", "WPDISC"), 120.0,
+        "SPEC.md 124.34.4.22, WIN16-WPWIN-PLAN U10: WPDISC.EXE and "
+        "WPDISCD.DLL on kern_mega, under Bochs (tests/win16mega.py), the arm "
+        "where reading a program's resource block in the wrong table was a "
+        "#GP (WordPerfect's Tools pick, WPWIN 0D). WPDISC.TXT must say "
+        "WPDISC OK (the old WIN16: WPDISC dllstr), with no fault line. The "
+        "secs is an estimate",
+        needs=("bochs", "mtools", "nasm", "win16fixtures"), timeout=600,
+        wants=("build/mega.img", "build/mbr.bin", "build/megak/kernel.sys",
+               "build/megak/apps/win16.o88", "build/megak/kdos/DOS.O88",
+               "build/win16/WPDISC.EXE", "build/win16/WPDISCD.DLL")),
     Row("win16megamenu", "soak", py("tests/win16mega.py", "MENU"), 120.0,
         "SPEC.md 124, WIN16-NEXT astexit (astexit-verify.md, Open: a "
         "kern_mega leg): MENU.EXE on kern_mega, under Bochs "
@@ -23650,6 +24232,8 @@ SOAK = [
         "kern_mega FAULT. Red with the `push cs / pop ds` put back "
         "(ECHO 62, DIR 87, TYPE 802). 80s is 56 measured alone, 73 in three lanes",
         needs=("bochs", "nasm")),
+    # measured 2026-12-15 in Docker: 70 s on a8dcb0b64, 72 s at the head (the
+    # first run of a fresh tree adds ~110 s: its `make megatrap` kernel build)
     Row("win16megatrap", "soak", py("tests/win16megatrap.py"), 90.0,
         "docs/plans/KERN-MEGA-PLAN.md 14.164, 14.165: WIN16 on kern_mega with no "
         "completed #GP on its hot paths. MEGATRAP=1's census (a private "
@@ -26043,7 +26627,8 @@ SOAK = [
     Row("mixerhost", "soak", py("tests/mixermodel.py"), 2.0,
         "SPEC.md 34.15: the shipped mixer assembly against independent Creative "
         "register maps, all percentages and asymmetric stereo, refusals before "
-        "writes, absent/stuck bus, IF and SS != DS, detach restoration and a "
+        "writes, absent/stuck bus, IF and SS != DS, an unload (snd_detach) that "
+        "leaves the user's levels and writes no mixer port, and a "
         "deliberately wrong register that must fail",
         needs=("nasm", "unicorn")),
     Row("essdma", "soak", py("tests/essdma.py"), 2.0,
@@ -26057,6 +26642,25 @@ SOAK = [
         "disk on IRQ 5 keeps DMA 3. The row runs --break-dma's old DMA-1 "
         "address port itself and fails unless that arm fails. This does not "
         "claim physical ESS playback",
+        needs=("unicorn", "nasm"), wants=("build/sound.bin",)),
+    Row("essaux", "soak", py("tests/essaux.py"), 1.5,
+        "SPEC.md 34.15, 34.15.2, 34.13.3: the assembled SOUND.DRV on scripted ports. "
+        "An ESS AudioDrive (E7h 68h 8xh: ES688, ES1688, ES1868/69) keeps "
+        "mixer kind 2 and gains channel 9, AuxB at 3Ah (packed, left high), "
+        "with 6..8 refused before any port and 3Ah left as set at the unload; an SB "
+        "Pro and an SB16 do not gain it and channel 9 carries no tone flag. "
+        "A real MPU-401 model (no ACK for a RESET in UART mode, which "
+        "MartyPC's does send) is found when left in UART mode or with stale "
+        "input, a close keeps UART mode, a detach leaves it and a reload "
+        "finds it again. The levels' memory (34.15.2), with OSAPI_DRV_CFG "
+        "modelled as row 0's blob: a SET saves its pair once and leaves the "
+        "pin and the other pairs as the kernel holds them, a refused one saves "
+        "nothing, the probe puts a saved Aux B back on a power-cycled card, "
+        "skips a saved Bass (3Ah on an ESS) and saves nothing, and an older "
+        "kernel's one-byte blob restores nothing and is never written. The "
+        "row runs --break itself (the second RESET, the detach's RESET, the "
+        "missing-channel test and the probe's restore NOPed) and fails unless "
+        "that arm fails, and the restore's NOP alone must fail too",
         needs=("unicorn", "nasm"), wants=("build/sound.bin",)),
     Row("sbirq5", "soak", py("tests/sbirq5.py"), 3.0,
         "SPEC.md 34.5.6: SOUND.DRV REFUSES a Sound Blaster on IRQ 5 when IRQ 5 "

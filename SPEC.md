@@ -29766,7 +29766,12 @@ EXTD.DRV's `EXT_MENU` (CF = 1 in), which shifts the rect wholly onto the
 display holding the anchor - x into `[VX, VX + CW - width]`, y into
 `[max(VY, MBAR_H), VY + CH - height]`, the primary for a point in the dead
 zone (§39.2.1) - so a menu never straddles a seam and its save-under is one
-display's. The same entry with CF = 0 in draws `menu_item_xor`'s highlight,
+display's. **That display's depth sizes the claim**: `menu_drop` multiplies
+the per-plane bytes by `vid_disp_planes` of the rect's top-left (1, 4 or
+`[vx_bpp]`), as §11.96's raise cache does with `WM_SU_PW`, not by the
+current context's `[vid_planes_w]` - which after a `gfx_unlock` is the
+primary's, so a popup on a VGA or 16bpp display 1 beside a Hercules would
+claim a 1bpp buffer and `gfx_save` would write past it. The same entry with CF = 0 in draws `menu_item_xor`'s highlight,
 which is VRAM-direct (`vga_xor_fill_vram`, below every display hook), through
 `gfx_disp_run` - GFXDISP's second arm by hand - so it lands on the display
 the menu is on. One display answers `mod_gone`'s CF = 1 and the old bodies
@@ -62264,7 +62269,7 @@ disks keep it, and the MartyPC joystick machines boot the 720KB disk (§137.7).
 | `os8088-360.img`, joystick and Zip both on | 706 of 706, **0 free** |
 | `JOYSTICK.DRV` off | **689 of 706, 17 free** (measured) |
 
-**`VESA.DRV` (§120) is the eighth to come off, and the last**, by the owner's
+**`VESA.DRV` (§120) is the eighth to come off**, by the owner's
 decision of 2026-12-05: *"The VESA driver can be left off 360k entirely; a
 machine booting off a 360k disk has no business with a VESA gfx card."* A VBE
 card sits in a 286/386/486, which boots a 720KB, 1.2MB or 1.44MB disk or a hard
@@ -62286,6 +62291,19 @@ and System Check does not call that install broken (§118.2.3, the Makefile
 passes `$(SYS360OMITDRV)`). The kernel's own absent-file path is the whole of
 the fallback: the Drivers page reports the missing file like any other driver's
 and a tick loads nothing, so §120.14's attach never runs.
+
+**One file comes off `setup-360.img` as a smaller build rather than off the
+disk**, by the owner's decision of 2026-12-19. Rain, Wind and Rain and Digital
+Rain (§79.5.13-14), the Backup page (§31.17) and The Wire's catalogs (§92.16)
+took that disk to 707 clusters of 706. It carries a `CTRL.DRV` without the
+Backup page (§31.17.6); every other disk, `os8088-360.img` included, carries the
+full one. The Makefile's `DRIVERS360SETUP` makes the swap, for that image
+alone. Both 360KB disks keep the full `SAVER.DRV`, rain savers included.
+
+| 512-byte clusters | before | after |
+|---|---|---|
+| `os8088-360.img` | 691 of 706, 15 free | 691 of 706, 15 free (unchanged) |
+| `setup-360.img` | 707 of 706 (no build) | **705 of 706, 1 free** (measured) |
 
 #### 24.3.1.7 System Check and the DOS tools move to the utilities disk
 
@@ -73955,7 +73973,7 @@ its own (Hibernate's follows it on kern_big):
 | `inst_pkg_fence` | module-internal (§20.6, §53.1). in AX = a near entry offset, BX = an untrusted window ptr, ES = the caller's DS; out CF=1 refused, or CF=0 and DI = the instance record. `inst_wchk`, `inst_of_win`, I_STATE = 1, I_KIND bit 7, `ES == I_SPTR`, `AX < I_SIZE`. Clobbers DX (the ES scratch) and DI; both callers write DX immediately after it, which is why the scratch costs no bank. Written out twice until size pass 2 — `inst_pkg_spawn` below and `fsx_run` (§53.1), whose copy carried the comment "the fence is `inst_pkg_spawn`'s, verbatim". `inst_pkg_spawn`'s own `I_TASK = 0xFF` test is NOT part of it and now runs after it rather than between the I_STATE and I_KIND arms; every arm answers the same CF=1 with nothing changed, so the order is not observable. |
 | `inst_pkg_spawn` | a door cell (§20.6). in AX = near worker entry, BX = the package's own window ptr; **caller holds the gfx lock** (exclusion against another *spawner* is `task_spawn`'s own IF=0 window, §8, not this lock). Refuses (CF=1, nothing created) when BX fails `inst_wchk`, names no owner, names a record with I_STATE ≠ 1, that record already has I_TASK ≠ 0xFF, or the **ownership fence** rejects it — the record must be a package (I_KIND bit 7) and the caller's segment (ES, the stub's stamp) must be I_SPTR with AX < I_SIZE, which is what ties the spawn to the *calling* instance — or when `task_spawn` finds the table full. Else `task_spawn` (AX = entry, DX = instance index, off `inst_fhome_idx` — the one place that `(record − inst_tab) >> 5` lives), I_TASK ← slot, CF=0, AL = slot. Preserves every register but AL and the flags. No rollback exists or is needed — the instance is already published and stays live on refusal. |
 | `inst_pkg_alive` | API slot 0x00E1 (§20.6). in BX = the package's own window ptr; **gfx lock NOT held**; called from the worker only. Returns with every register and the flags preserved while BX names a record with I_STATE = 1 — and returns unconditionally, without exiting anything, when `sch_cur` = 0: the UI task must never `task_exit` (§8), so a wrong-context call is refused. Otherwise recovers the *running task's* record from `T_INST` (§8) and `jmp inst_task_die` — never returns; the record is closed whatever BX said, by the close it posts. T_INST ≥ INST_MAX exits straight to `task_exit` with BX = 0 and posts nothing — there is no record — the `sbl_refill_task` precedent (§34.5). |
-| `inst_launch_post` | no input: one atomic byte store of `KIND_FILES`+1 into `inst_launch` — the deferred launch channel for lock-held posters (drained by ui_task step 3, §13), which since §14.8 is the Disk window's New Window alone, so the kind is a constant (kernel size pass 13: it took AL = kind and stored a word while the Builtins menu posted the Timer and Bounce through it). Rapid double posts coalesce. |
+| `inst_launch_post` | written in at its one caller, `fm_newwin`, since PR 490's size pass (it was a far-entered `.text` thunk: -10 `.text`, +3 `.cold`); no input: one atomic byte store of `KIND_FILES`+1 into `inst_launch` — the deferred launch channel for lock-held posters (drained by ui_task step 3, §13), which since §14.8 is the Disk window's New Window alone, so the kind is a constant (kernel size pass 13: it took AL = kind and stored a word while the Builtins menu posted the Timer and Bounce through it). Rapid double posts coalesce. |
 
 **Sound teardown (§34.3, Phase 1).** Both free points release the
 instance's sound grants inside the teardown window they already own:
@@ -76794,6 +76812,220 @@ glyph hold, without loading an absent module or writing settings.
 The page reuses the existing 28-byte kernel string staging buffer without
 expanding its backing.
 
+### 31.17 Backup page — SYSTEM.CFG to a file and back (`kernel/cpbak.inc`)
+
+`kern_big` only, which includes `kern_emu` and `kern_mega` (`OS88_DRIVERS`):
+`kern_small` reads no `SYSTEM.CFG` (§51.5). The record is appended after
+Keyboard, so no existing page record is renumbered (`CP_IBAK` =
+`CP_ITEMS` − 1, `CP_IKEY` = `CP_ITEMS` − 2). Its list name is `Backup`.
+On the wide face it is the SYSTEM group's last row, with the Floppy page's
+icons and the line *Copy the settings to a floppy, and back.* (§135.3).
+
+**What it is for.** The settings live in one hidden file on the system disk
+(§51.5), and a new release's system disk does not carry them. Before this
+page the only ways to carry them were a hard-disk upgrade (§52.10.13), the
+Mac imager (§80.4) or mtools on the host. The page lets the machine itself
+write the file to a floppy and restore it from one.
+
+#### 31.17.1 The page
+
+Pane-relative. A hosted page has no heading (§135.3); the compact one has
+the list name as its heading like every other page.
+
+| element | where | what |
+|---|---|---|
+| text | (2,22), (2,34) | `Copy every setting to a` / `floppy, or restore them.` |
+| **Back Up...** | (4,52)–(103,69) | control 1. On the release it opens the Standard File dialog's **Save** form, default name `SETTINGS.CFG` |
+| **Restore...** | (118,52)–(217,69) | control 2. On the release it opens the **Open** form. If a checked backup is being held for the system disk (§31.17.3), it writes that backup instead |
+| caption | (2,80) | `Restoring restarts os8088.` |
+| note | (2,96) | `Insert system disk; Restore` while a backup is held, and blank otherwise: one opaque run and its tail (`cp_drv_line`, §31.9.3) |
+
+Both buttons fire on the release (§13.8.3). Opening a dialog is not a safe
+prefix action. Nothing on the page greys, because whether a disk is in a
+drive is known only by trying (§47 rule 3).
+
+**The dialog answers at the panel's drag edge, as Browse does** (§136.12.1).
+`modc_e_ondrag`'s head sends a completion whose `DI` is `fdlg_name` to
+`cp_bk_done` when `[cp_sel]` is `CP_IBAK`, and to `cp_brw_done` otherwise.
+The chooser is modal (§38.2), so the page that opened it is still the
+selected page. The dialog's mode in AL tells Back Up from Restore. No flag
+is spent.
+
+#### 31.17.2 Back Up
+
+The file written is the file the panel's next close would write to
+`SYSTEM.CFG`. `cpc_pack`, `cpc_ser` and `sc_m_ser` are the save's own three
+steps (§51.5, §26.8.6), so the backup carries every setting, the desktop's
+shortcuts and placed items, and nothing else. It is written with `dskw_write`
+in the folder the dialog left current (§38.7 step 7). It is an ordinary
+file: listed, copied and deleted like any other, never hidden or system.
+Settings not yet saved are included, because the backup is composed from
+the live state rather than read from the system disk. No system disk is
+needed to back up.
+
+Answers are toasts. `Settings backed up`, `Out of memory` (no claim for the
+shortcuts' trailer, the save's own refusal) or the file manager's words
+for the `FERR_*` (`osapi_ferr_text`: `No disk`, `Write protected`,
+`Disk full`, ...).
+
+#### 31.17.3 Restore
+
+1. **Refused on the size**, before any read (§38.6): not under
+   `CFG_REC0` + 2 bytes and not 4,096 or over (`CPB_FMAX`; `ovl_sc_load`
+   reads nothing that large). A file outside that range is `Not a settings
+   backup`.
+2. **Read whole** into a pinned `MEM_K_SC` claim sized in KB to the file.
+3. **Checked** (`cp_bk_valid`): the signature; this kernel's container
+   generation (`CFG_GEN_V`); every record's header and data inside the file
+   and a `dw 0` terminator before its end; and, when bytes follow the
+   terminator, the shortcuts' footer (`'SC'`, `SC_VER`, at most `SC_MAX`
+   rows) with the rows and placed cells starting at or after the
+   terminator. The `SX` block between them is not walked. Keys and `ver`s
+   this kernel does not know are not refused either: the boot reader skips
+   them (§51.5 rules 1 and 2, §26.8.6.1). A file that fails is `Not a
+   settings backup`, and its claim is freed.
+4. **Written over `SYSTEM.CFG` by the save's own route** (`cp_bk_sys`): the
+   boot volume through `drv_vol_bank` / `drv_mounted`, identified by
+   `KERNEL.SYS` (§51.5.1), then `dskw_write_sys`, then `drv_vol_back` either
+   way (§51.5.2).
+5. **The restart is posted with AL = 1**, so it does not flush (§20.10).
+   The panel's close would write the live settings back over the restored
+   file. The toast says `Restored: restarting`.
+
+**The live settings are not changed in place.** A restart applies every key
+(the theme, the drivers, the display, the shortcuts) through the code that
+already applies them at boot. It is also the only route that cannot leave
+half a restore running beside half of the old settings.
+
+**One floppy drive.** The backup is read from A:, and the system disk is
+then not in A:. Step 4 finds no `KERNEL.SYS` and does not write. The checked
+file stays **held** in its claim (`cp_bk_seg` / `cp_bk_len`, four bytes of
+`CTRL.DRV`'s bss). The toast says `Insert the system disk` and the note line
+says `Insert system disk; Restore`. The next press of Restore... writes the
+held file without opening a second dialog. A write that fails also keeps it
+held, so that, for example, a write-protected system disk can be fixed and
+retried. A new Restore pick replaces a held file, and **closing the panel
+frees it** (`cp_flush_close_x` calls `cp_bk_drop`), so nothing leaks past
+the panel's life.
+
+**The boot sector's Cylinder byte is not written** (`cpc_fdbs`, §31.14).
+Each of its two copies is safe alone, and the next saved Floppy page
+change brings them back in step.
+
+**Editions.** A backup is a `SYSTEM.CFG`. Restoring it on another edition
+is the same as copying the file there by hand. §51.5's rules decide what is
+kept, and the `DW` bitmap follows each build's own `drv_tab` through
+`drv_cfgbit`, so a driver tick can land on another row. Back up and restore
+on the same edition.
+
+#### 31.17.4 What it cost
+
+| | bytes |
+|---|---:|
+| resident, every kernel | **+0** (`kernsize`: every section unchanged) |
+| `CTRL.DRV` image, `kern_big` | +884 (18,651 → 19,535), bss +4; packed file 17,254 → 17,999 |
+| `CTRL.DRV` core, `kern_mega` | +903 with its bss (`MODC_SIZE` 19,429 → 20,332 of `MOD_MAX_KB`'s 31,744) |
+| `CPWIDE.DRV` image, `kern_big` | +46: one `cpw_rtab` row, one layout byte, the description |
+| `CPWIDE.DRV`, the wide page (§31.17.5) | +1,182 (`MODV_SIZE` 30,090 on `kern_big`, 30,110 on `kern_mega`, of 31,744); `CTRL.DRV` +54 for `cp_bk_gate`/`cp_bk_show` (`MODC_SIZE` 19,875 / 20,385) |
+
+#### 31.17.5 The wide page (`kernel/cpw_bak.inc`)
+
+On the wide face (§135) the Backup page is drawn by `CPWIDE.DRV` itself and
+is not hosted. The hosted pane is 229 × 132 whatever the window, which left
+most of a 616 × 408 or 760 × 520 page area empty. The page area holds three
+group boxes (`cpk_group`), from `CPW_BY` + 12 down, each from `CPT_L` to the
+content's right edge − 9, 12 rows apart:
+
+| group | words | then |
+|---|---|---|
+| **Back Up** | what a backup holds (every setting and the desktop's shortcuts, unsaved changes included) and where to keep it | **Back Up...** |
+| **Restore** | what restoring does, and the one-drive steps | **Restore...**, then the status line |
+| **Moving to a new release** | the three steps, and to restore on the same kind of system disk | — |
+
+The words are `cpk_text`'s, one call a paragraph, set to the width the
+window has: `(right edge − 9 − 7 − x) / 8` characters from x =
+`(CPT_L + 11) & ~7`, 57 at 616 wide and 75 at 760. Each paragraph is at most
+two lines at 57, so the three groups end above the status rule at 616 × 408.
+A button is 104 × 18, under its group's words at x − 4. Its rect depends on
+how the words broke, so the paint lays both rects in the page block (§135.5.1,
+offsets 24 and 32), where `cpt_press`, `cpt_drag` and `cpt_up` (the Theme
+page's, §135.11) find them. A press always follows a paint of the page.
+
+**The status line** is one padded `cpk_text` run under **Restore...** and
+four `cpw_fill` spans round it (2 rows above and below, 4 columns either
+side), all in the text's paper, so either text replaces the other in one
+pass:
+
+- `Restoring restarts os8088; unsaved changes are not kept.`, black on
+  white; or
+- `Waiting: put the system disk in, then click Restore...`, white on a
+  12-row blue bar, while CTRL.DRV holds a checked backup (§31.17.3). Blue
+  reduces to black on a 1bpp wide face (§39.4), so the bar reads white on
+  black there.
+
+**Every action stays in CTRL.DRV.** The release over a button calls
+`CPG_BAK` (31) with AL = 0 for Back Up... and 1 for Restore...:
+
+- `cp_bk_act` opens the dialog and answers CF = 1, or writes a held backup
+  and answers CF = 0.
+- On CF = 0 the page draws its status line again. On CF = 1 it draws
+  nothing, because a dialog is now over it.
+- `CPG_BAK` with AL = 2 asks whether a backup is held, answering AL = 1 or 0.
+
+The dialog's answer (`cp_bk_done`) ends in `cp_bk_show` for every outcome.
+On the compact face that draws `cp_bak_note` at the pane. On the wide face it
+sends `CWV_BAK` (9), whose handler draws the status line when Backup is the
+page showing and the face fits (`cpw_big`).
+
+The compact page is unchanged, and it is what kern_small-sized windows, CGA,
+EGA and Hercules show.
+
+#### 31.17.6 The 360KB Setup disk's CTRL.DRV (`CPNOBAK`)
+
+**`setup-360.img` carries a `CTRL.DRV` whose Backup page says it is not
+there**, by the owner's decision of 2026-12-19. That disk was at 707 clusters
+of 706 (§24.3.1.6). Every other disk, `os8088-360.img` included, keeps the page.
+
+**It cannot simply be a shorter module.** The resident kernel holds:
+
+- CTRL.DRV's image size: `MODC_SIZE`, the loader's claim and read capacity
+  in `mod_need`, because the module is two parts on disk (§2.8.7).
+- The page count: `cp_nst`'s initialiser, and the clock's driver-page test
+  in `ui_task` (§31.9.4).
+
+A module that was only shorter would carry a different layout stamp
+(§2.8.2) and be refused. One with a page fewer would renumber every driver
+page under the resident kernel's feet.
+
+So `-DCPNOBAK` changes `kernel/cpbak.inc` alone. The page record and its
+name stay. The page's `.modu` body is replaced by a stub page with two lines
+(*Backup is left off the / 360KB Setup disk.*), no buttons, `ret` for the
+click, controls and drop doors, and `cp_bk_gate` answering *nothing held*
+(query) or CF = 1 (action). `cp_bk_done` jumps where Browse lands. Zeros then
+pad the body to exactly the full page's length, `CPBAK_ULEN`, which the
+Makefile reads off the shipped build's map (`cpbak_u1 - cpbak_u0`). Every
+offset after the page is unchanged.
+
+The `$(BUILD)/cpnobak/ctrl.drv` rule assembles the kernel again exactly as the
+shipped one was last assembled: pass 2's `KZ_*` numbers when packed, and the
+same `os88cfx` stamping. It cuts every module into `build/cpnobak/`, and
+**fails unless the kernel image it cut is `build/kernel.bin` byte for byte**.
+That comparison is the safety argument, re-proved by every build. Only the
+cut's `ctrl.drv` is used; its other modules came out identical too, when last
+measured.
+
+| | bytes |
+|---|---:|
+| `CTRL.DRV`, packed file | 18,054 → **17,365** (2 clusters) |
+| resident, `kernel.bin`, every other module | **+0** (cmp) |
+
+The zeros sit in the packed half of the file, which is why the file shrinks
+while the image does not. A hard disk installed from the 360KB Setup disk
+holds this CTRL.DRV, and System Check knows it as alternate bytes (§118.2.4).
+`CPWIDE.DRV` is not on that disk (§24.3.1.6). If it were loaded beside this
+CTRL.DRV, its Backup page would draw its words, and the buttons would get
+CF = 1 and open nothing.
+
 ## 32. softgfx.inc — the software renderer (§39's 1bpp driver)
 
 **What it is.** A latch-free, port-free CPU implementation of `vga12.inc`'s
@@ -78173,6 +78405,18 @@ package asks only where the cap says; one that never sets them - every
 package but the Video Player - is unchanged. **26 bytes** (6,660 →
 6,686), inside the same 7KB claim. `vidsndad55` is the gate: without the
 cap it FAILS on the block, with it the capture is whole.
+
+**The shift keeps CX** (2026-12-08, §143.4). The shift count was loaded into
+CL, and CX is verb 0's total, stored into `[sbl_total]` only after the
+shift. So an external ring with a block code opened with its total's low byte
+replaced by the code: 0D00h opened as 0D03h. The Video Player never saw it,
+because the first block interrupt re-reads the total from the package's
+word before anything else. A verb 1 sent before that interrupt was refused
+with 7, the total having gone backwards. `apps/os88sbmix.inc` sends one when
+an effect lands within 51 ms of a voice line. Two bytes (`push cx` / `pop cx`).
+**Verb 0's CX bound is the full half**, 2,048 bytes, and not the block: the
+shift comes after that test as it does after the watchdog's. A producer
+whose first clip is shorter pads it with silence (`SBMIX_OPEN0`).
 
 #### 34.5.3.1 A DSP 4.xx: refused unless the caller asks, and said so
 
@@ -80084,6 +80328,40 @@ the pin's answer in `mpu_base`, because READY's read succeeded. `tests/mpupin.py
 that case fails on a kernel with the old `drv_pub_seg` fence, which is what
 the row claims to prove.
 
+#### 34.13.3 A RESET in UART mode is not answered, so UART mode is left at detach
+
+**A real MPU-401 in UART mode leaves it on a RESET and sends no ACK for that
+one**; the next RESET is answered. The probe wrote one RESET and required its
+ACK, so it refused any interface it found still in UART mode, and this driver
+left it there itself: detach silenced the module and wrote nothing else. DOS
+mode's suspend is an unload and a reload (§51.11), so after one DOS session
+on an ES1868 with a wavetable header, MIDIRack had no MPU-401 until SOUND.DRV
+was unloaded and loaded by hand. That reload found it because the failed
+probe's RESET had taken the card out of UART mode. MartyPC's recording MPU
+(patch 09) acknowledges either way, so no MartyPC row could see it. 86Box's
+MPU queues no ACK there. On its ES1868 (`vm/pentium-ess`) main's driver lost
+330h across the System menu's Restart (`int 19h`, no card reset), and this
+driver kept it (docs/ESS-SOUND.md).
+
+Three changes, with no new verb:
+
+- **`mpu_probe` sends a second RESET** when the first is not acknowledged,
+  and requires that one's ACK. Attach-only.
+- **`mpu_ack` passes over any byte that is not FEh** until its bounded wait
+  ends, so a byte left in the input (MIDI IN, a clock, a program's leftovers)
+  cannot stand in for the answer. Attach-only.
+- **Detach resets the interface** (`mpu_leave`, after the old silence and
+  release) once DRR clears, without waiting for an ACK, so the next prober
+  gets what a power-on leaves: this driver after DOS mode, or a DOS program
+  that resets once. `SNDV_MIDCLOSE` releases without resetting, so the next
+  open is still in UART mode. `mpu_leave` lives in the MPU-401's run
+  (§34.15.1). The resident `mpu_detach` only tests `[mpu_base]` and jumps
+  there, so a machine with no MPU keeps **6 bytes fewer**, and one with an MPU
+  keeps 39 more (`snd_keepmpu` 6,081 → 6,120, still 6KB).
+
+`tests/essaux.py` (row `essaux`) runs the shipped routines against a model
+that does not ACK in UART mode, and runs a `--break` arm itself.
+
 ### 34.14 The Covox Speech Thing — a DAC on the parallel port (`SOUND.DRV`, `drivers/sound/covox.inc`, `apps/os88spk.inc`)
 
 **Eight resistors on a printer port.** The Covox Speech Thing (1986) is an
@@ -80411,13 +80689,40 @@ exactly, and on kern_mega the speaker opened nothing
 (docs/plans/KERN-MEGA-PLAN.md 14.68).
 
 Channel numbers: 0 Master, 1 PCM, 2 FM/MIDI, 3 CD, 4 Line, 5 Mic,
-6 PC Speaker input, 7 Bass, 8 Treble. INFO's bitmap is authoritative.
-CT1335 offers 0..3 (mono); CT1345 offers 0..5 (Mic mono); CT1745 offers
-all nine (Mic and PC Speaker input mono). Tone controls use 0..100 as the
+6 PC Speaker input, 7 Bass, 8 Treble, 9 Aux (`MIX_NCHAN` = 10). INFO's
+bitmap is authoritative. CT1335 offers 0..3 (mono); CT1345 offers 0..5 (Mic
+mono); CT1745 offers 0..8 (Mic and PC Speaker input mono). **An ESS
+AudioDrive** (DSP 3.01 that answers E7h with 68h, 8xh: ES688, ES1688,
+ES1868, ES1869, identified by `sbl_ess_setup` and flagged in the attach-only
+`sbl_essid`) is still kind 2, because its SB Pro stereo switch is the
+CT1345's (`SBL_PRO`). It offers 0..5 and **9: AuxB, mixer 3Ah**, stereo
+4+4 bits with left in the high nibble (Linux `es1688.c`/`es18xx.c` "Aux").
+INFO's mask is 023Fh. Its channel 3 is the CT1345's 28h, which the ESS
+calls AuxA. AuxB is the second auxiliary input, which an ES1868/69 card
+normally wires to its wavetable header, so a module behind the MPU-401 is
+inaudible until 3Ah is raised. DOS's `ESSVOL /A:n` sets the same register.
+The table holds places 6..8 with a native maximum of 0. `mix_desc` refuses
+those, and a channel past the table's `[mix_n]`, before any port is
+touched. They name 3Ah, so no entry names a register the chip lacks. The tone flag is 7 and 8 alone, not "7 and
+up". Tone controls use 0..100 as the
 chip's full cut/boost range; their neutral point is the hardware's center.
 Percentages round to the nearest supported hardware step; GET reads the
-actual quantized setting. Detach restores all exposed registers saved when
-the mixer attached. Unsupported/absent chips cause no mixer UI.
+actual quantized setting. Unsupported/absent chips cause no mixer UI.
+
+**The levels are the user's, and an unload leaves them on the card.**
+Detach writes no mixer register, so the card keeps what Mixer, the speaker
+popup or a program last set. DOS mode's suspend is an unload and a reload
+(§51.11). The DOS program therefore hears the same levels, and the reload's
+probe starts from whatever the card holds afterward, including a level set
+inside DOS (`ESSVOL`, a game's setup), for every channel never saved: a
+saved one is put back (§34.15.2). The same holds for a Control Panel
+unload and a hibernate. Detach restored the registers saved at attach until
+2026-12-09. That sent every level back to the boot's at each DOS session,
+an Aux B set in Mixer among them, and it cost 87 bytes of the mixer's run
+(the save area, the probe's save loop and `mix_detach`) and 5 bytes of
+every machine's core. **A power cycle is the one thing the card does not
+survive**, so since 2026-12-10 the levels are also remembered in
+`SYSTEM.CFG` and put back by every attach (§34.15.2).
 
 The speaker is the RIGHT end of the clock's field, on the primary display
 only: `[menu_mixx]` = the field's end less 24, the last three cells before
@@ -80509,7 +80814,9 @@ an unavailable/unloaded driver visibly. Its sliders share source with the
 popup, including the monochrome face. It ships in `APPS\` on all four apps
 disk geometries and live hard-disk media, and is available through
 `make mixer`. It ships on no system floppy. The small-kernel apps disks
-omit it because kern_small does not load SOUND.DRV.
+omit it because kern_small does not load SOUND.DRV. Its list is all ten channels,
+one 12-pixel row each (13 until Aux made ten), with the absent ones greyed;
+channel 9 reads **Aux B**.
 
 Mixer's level, balance and tone sliders likewise retain their requested
 positions after an edit. Polling or repainting the same unchanged hardware
@@ -80627,6 +80934,84 @@ moves; the KB it frees is the top of a top-down claim, a free run directly
 above the driver, and on the Covox 5150 the boot's last compaction carries
 the shrunk image to the ceiling so that run rejoins the free middle
 (`tests/sndkeep.py`).
+
+### 34.15.2 The levels survive a power cycle (`SL`)
+
+The card holds the levels across an unload, DOS mode and a warm Restart
+(§34.15), but a power cycle or a reset button puts its registers back to the
+chip's defaults, and nothing in the system remembered them. An ES1868's
+Aux B (channel 9) made that visible first: its default is silent, so a
+wavetable module set audible in Mixer was mute again after every cold boot
+(a user report, 2026-12-10). Every other channel was lost the same way; the
+defaults just happen to be audible.
+
+**The levels are the sound row's blob (§51.9.1), after its port pin.** Key
+`SL`, ver 1, `DRV_SLVL_SZ` = 20 bytes: a left byte and a right byte for each
+of channels 0..9 (`MIX_NCHAN`), in percent, bit 7 of the left byte set once
+that channel has been saved. A blob that was never written is zeros and
+restores nothing, so a machine whose user never moved a level behaves
+exactly as before. The pin stays its own key (`SP`), so an older file keeps
+its pin, and the sound row's blob is the two together: `drv_blob_map`'s row 0
+is `DRV_PBLOB_SZ + DRV_SLVL_SZ` bytes at `CFG_SPIN`. A driver that reads its
+pin with `CX = 1` (`os88_pin`) reads exactly what it did, and reads its
+levels at blob offset 1 with `CX = 21` (`MIX_BLOB`). The two port pins moved
+to the tail of `drv_cfg` with `CFG_SLVL` behind them, the Ethernet pin first:
+a key's struct offset must stay under 128 (`%1_deser`'s `cbw`), and this is
+the one blob whose bytes may run past it, since no table names them.
+`cp_ppin` finds the sound pin one byte ABOVE the Ethernet one now. `SL` is
+also the LAST entry of the key table, as every key added since the pins has
+been: `_ser` writes records in table order and a kernel from before it reads
+only its own `CFG_FBUF` (208 bytes on `kern_big`), so a record placed above
+`JS` would push `JS`, `ZP`, `P1`, `WP` and `CI` past that read, and an older
+kernel booted from the file would lose all five and save its defaults.
+
+**Saving rides the existing deferral (§31.8).** `mix_set` is verb 9 and the
+volume popup's write: `mix_put` writes the registers as before, then
+`mix_keep` reads the whole blob, sets the channel's pair and writes the blob
+back through `OSAPI_DRV_CFG`, which owes `SYSTEM.CFG` a write that the
+panel's close, Restart or Shut Down pays. A pair the blob already holds
+writes nothing, so a program setting the same master again owes no floppy
+write; a gesture that moved a level and ended where it began still owes
+one, since each step it passed through was saved. Turning the power off with no
+Restart or Shut Down loses the levels changed since the last one, which is
+§31.8's crash window and the same for every setting. A kernel too old to
+hand over 21 bytes answers a short read, and the driver then neither saves
+nor restores anything.
+
+**Restoring is the attach's.** `mix_probe`, once the table and `[mix_n]`
+are set, calls `mix_restore` (attach-only, `MIX_ONCE`): every saved pair
+goes through `mix_put`, which refuses a channel the chip lacks before any
+port is touched, so a saved Aux B on a card with no Aux B costs nothing and
+a saved Bass on an ESS is skipped. The restore does not go through
+`mix_keep`, so a boot owes `SYSTEM.CFG` nothing. The percentages are what
+the user asked for, not the quantized readback, so a different card with a
+coarser or finer mixer gets the same nearest step `SNDV_MIXSET` would give.
+
+**Every attach restores, DOS mode's reload included.** DOS mode is an unload
+and a reload (§51.11), and the reload cannot tell itself from a boot. So a
+level a DOS program set (`ESSVOL /A:n`, a game's setup) lasts until DOS mode
+ends, and then the saved level replaces it; a channel never saved in Mixer
+or the popup still keeps whatever DOS left, as §34.15 describes. Set Aux B
+in Mixer once and `ESSVOL` is no longer needed for it.
+
+What it costs: `drv_cfg` and `SYSTEM.CFG`'s file buffer grow by 20 and 24
+bytes on `kern_big`, `kern_emu` and `kern_mega` (the record's header and its
+data), and
+the boot reader's key table by 5. That crossed `kern_big`'s kernel rung
+(25 bytes were left in it; `kern_emu` too, and `kern_mega` crossed none).
+SOUND.DRV's image grows by 136 bytes (10,815 to 10,951; 91 on the disk under
+`PKGZ`) and the mixer's run, which only a machine with a mixer keeps, by 89
+(8,493 to 8,582, still 17 half-KB units). `cpw_edge` in CPWIDE.DRV tests the
+small state first now: the grown `.bss` put `[cp_sel]` at 8FEAh on
+`kern_emu`, and `cmp byte [cp_sel], 3` / `je` read as a far jump to its
+`COLD_SEG` for `mod_cfix` (MOVABLE-COLD-PLAN 4).
+
+Tested: `essaux` (the blob modelled: a SET saves once and leaves the pin, a
+refused one saves nothing, a power-cycled ESS gets Aux B back, an older
+kernel's one-byte blob is left alone; `--break` NOPs the restore), and once
+on QEMU's SB16 from `mixer360.img`: master set to 40% through verb 9, the
+panel's flush, a NEW QEMU process (the card at its defaults, 13%) booting
+back at 39%, the nearest step.
 
 ## 35. Recorder — the sound layer's recording client
 
@@ -86528,7 +86913,11 @@ orderings hold it up. `fsx_run` still resolves the display and banks it
 `fsx_mode` cannot re-derive it, having no window. The **caps test runs before
 the collapse**, against the bracket display's kind read out of its `vid_ctx`
 record rather than `[vid_kind]`, so a refused mode leaves the desktop exactly
-as it found it. And `vid_fsx_enter` is idempotent at `[vid_ndisp] <= 1`, so a
+as it found it. The one refusal that can come after the collapse - id 9's
+`VXV_FSX` SET, whose `4F02h` can fail for a mode the card listed (§120.16) -
+undoes it before CF = 1: `EXTF_LEAVE` then `EXTF_UNBLANK`, which takes
+`[fsx_vndisp]` back to 1, so the exit's pair no-ops and a retry collapses
+afresh. And `vid_fsx_enter` is idempotent at `[vid_ndisp] <= 1`, so a
 second `fsx_mode` call is free and reads `[vid_kind]` directly, the collapse
 having already made it that display's.
 
@@ -109628,9 +110017,10 @@ was - by a selector - and not by its segment:
   `MEGA_LDT_FREE0`, the first entry past the GDT, and there are no static
   code aliases any more - an image's code is its pair's code half
   (`OS88_CODESEL` is `value - 8` under `CPU_F_PM`). `[mega_ldtn]` is
-  `MEGA_LDT_FREE0 + 512` plus one entry per 16KB of extended memory, the
-  IDT follows the LDT, and the block is `[mega_tblkb]` KB - 11 on a 1MB
-  machine where it was 82. A real segment the BIOS hands back across a
+  `MEGA_LDT_FREE0 + 2048` (512 until 2026-12-14, §124.34.4.17) plus one
+  entry per 16KB of extended memory to 15MB, rounded up to a 64-byte line,
+  the IDT follows the LDT, and the block is `[mega_tblkb]` KB - 24 on a
+  1MB machine (12 with the old 512) where it was 82, and 31 at 15MB. A real segment the BIOS hands back across a
   reflection becomes a selector on the way out (`mega_rseg`): itself only
   when it is an identity DATA entry (not 0008h-0038h, the kernel's own
   entries, nor KERNEL_SEG's or COLD_SEG's code), a claim's base its pair's
@@ -110417,7 +110807,11 @@ and kern_small, which loads no driver that writes it, does not assemble it.
 
 The rules for the driver are the ones for any memory it gives away: put what
 may be dropped LAST, its zeroed state after its code, and let every way into
-it be guarded by a byte BEFORE the offset.
+it be guarded by a byte BEFORE the offset. VESA.DRV (§120.28, §120.3.4)
+writes the word too, past its 898-byte `int 10h` stack, but as a `DRVC_OVL`
+row it is attached by its owners through `drv_call`, which does not read it,
+so it keeps its whole claim until they do. kern_mega's `drv_hi_move` copies
+an image above 1MB at its header's image + bss, so a cut there buys nothing.
 
 #### 51.1.3.1 ...and in the HMA's pool, the driver cuts its own block
 
@@ -112091,7 +112485,9 @@ bytes of `.bss` and 28 of the file, for a feature a machine may never use.
 ### 51.9.2 A port pin — two one-byte blobs, readable from ATTACH
 
 Rows 0 and 2 have blobs now, of one byte each: `CFG_SPIN` (key `SP`) for the
-sound driver and `CFG_EPIN` (key `EP`) for `ETHER.DRV`. The byte is a **port
+sound driver and `CFG_EPIN` (key `EP`) for `ETHER.DRV`. (Row 0's is 21 bytes
+since §34.15.2: the pin, then the mixer's levels; the pin is still its first
+byte, so a `CX = 1` read is unchanged.) The byte is a **port
 pin** — `(port − 200h) / 2`, so every even port from 200h to 3FCh has a value
 and the byte means the same whatever list a build's page offers:
 
@@ -148290,6 +148686,20 @@ package's callback still arrives with it. It is not done inside `os88ui_ask`
 because six bytes there would cost every package with the alert, and REDLINE
 has no six bytes to give.
 
+#### 75.3.6 `OS88UI_AWIDE` and `OS88UI_ASECT` — a wider box, and a section of your own
+
+Two defines before the include, both for The Wire's question (92.17), and
+both assemble to nothing when absent. **`OS88UI_AWIDE n`** makes the window
+`n` pixels wide instead of 288, for a package whose one message is longer than
+`OS88UI_AMAX`: the message and the buttons are centred on the live width, so
+nothing else moves. **`OS88UI_ASECT .sec`** assembles the whole alert — its
+code and its inline state, `os88ui_awin` included — into `.sec`, so a package
+can cut it into an on-demand module it reads into its own bss before the
+first ask; the block returns to the includer's section by `__SECT__` and not
+by a literal `section .text`, which `tools/os88ovlchk.py` would read as the
+kernel's own `os88ui.inc` leaving `.cold`. The module has to be in the
+package's REGION: the alert's window dispatches through its header (§20.1).
+
 ## 76. The theme — Bright and Dark (`kernel/vga12.inc`, `kernel/ctrl.inc`)
 
 **Two themes, and the boundary is CHROME against CONTENT.** Bright is what
@@ -153805,8 +154215,9 @@ Blanking the signal costs two `out`s and restores in zero."*
 screen and a dead machine look identical, and on hardware whose only other
 sign of life is a floppy motor that is not running, the second reading is the
 one users take. So the machine now **draws** when it is left alone — a
-spinning cube, a starfield, geometric figures that assemble and dissolve, or
-fish — and blanks the signal only when it cannot.
+spinning cube, a starfield, geometric figures that assemble and dissolve,
+fish, flying coffee machines, rain, rain on the wind, or Digital Rain — and
+blanks the signal only when it cannot.
 
 Four things make the cost of that acceptable, and each is a section below:
 
@@ -154036,7 +154447,7 @@ the overlay as one block - its `Test` writes `SS_P_IDLE`, +4:
 
 | | |
 |---|---|
-| `ss_modes` | bit per mode — cube 1, starfield 2, shapes 4, sea life 8, flying coffee machines 16 (`SS_M_ALL` = 31, `SS_NMODE` = 5). **Zero is legal and means "just blank it"** |
+| `ss_modes` | bit per mode — cube 1, starfield 2, shapes 4, sea life 8, flying coffee machines 16, rain 32, wind and rain 64, Digital Rain 128 (`SS_M_ALL` = 255, `SS_NMODE` = 8). **Zero is legal and means "just blank it"**. The byte is FULL at eight: a ninth mode needs a wider setting and a `'TH'` record version (§79.5.13) |
 | `ss_secs` | seconds one mode runs before another is picked |
 | `ss_mins` | minutes of idle before any of it starts. **Zero disables the whole feature**, animation and blanker alike |
 | `ss_post` | the settings window changed something and the UI task owes it work (§79.7) |
@@ -154115,6 +154526,9 @@ Four rules bind every mode, and the first is the feature:
 | **Geometric shapes** | 1 `OSAPI_GFX_LSTEPV` a figure: every live edge grows a few pixels in one arrival (§79.5.4) | 1 |
 | **Sea life** | 12: **one `OSAPI_GFX_BLIT1` a swimmer** (§79.5.8), four bubbles at two | 1 |
 | **Flying coffee machines** | 6: **one `OSAPI_GFX_BLITP` (16-colour VGA/EGA) or `OSAPI_GFX_BLIT1` (1bpp) a flyer** — four winged coffee machines and two steaming mugs (§79.5.12) | 1 |
+| **Rain** | **one `OSAPI_GFX_BLIT1` a drop** — 30 on an 8088 with CGA, 26 on a Hercules, 23 on VGA, 40 past the 8088 — and nothing composed: every band is built at init (§79.5.13) | 1 |
+| **Wind and rain** | **one `OSAPI_GFX_BLIT1` a drop**, its streak composed into a band whose box is worked out once a frame for each depth — 19 / 12 / 9 on an 8088, 36 past it (§79.5.13) | 1 |
+| **Digital Rain** | at most 12 column steps a frame on an 8088 (24 past it): **one `OSAPI_GFX_BLIT1` a step** on 1bpp, the head pair as one band; **four** in colour, one a cell for its ink (§79.5.14) | 1 |
 
 The cube is WIREFRAME's maths unchanged (§78.2) — two byte-sized rotations
 with each term's two products summed at 16 bits before the shift, an
@@ -155149,7 +155563,11 @@ steaming coffee mugs** with two alternating curling steam frames.
   and an `OSAPI_GFX_BLITP` probe (`DI = 8000h`) succeeds, `sv_cf_vload` claims
   a 5 KB buffer (`OSAPI_MEM_P`, 320 paragraphs, `[sv_cf_vseg]`) and loads
   `SYSTEM/COFFEE.VGA` via `OSAPI_FILE_READ` (transparent `'CZ'` expansion),
-  restoring the caller's folder afterwards. Each flyer composes all four planes
+  restoring the caller's folder afterwards. Once the file has been read and
+  checked, the claim is declared movable (`OSAPI_MEM_MOVABLE`, §66.2), because
+  it lives for the whole session. `sv_cf_reloc` updates `[sv_cf_vseg]`, the
+  one word that names it; each frame re-reads that word and claims nothing
+  while holding the segment. Each flyer composes all four planes
   into a byte-aligned union band at `[sv_cf_vseg]:0E00h` (`8 × 36 × 4 = 1,152`
   bytes) using shared `sv_cf_col` (skipping zero plane bytes), clips the rect
   to `[0, sv_w) × [0, sv_h)`, and emits ONE `OSAPI_GFX_BLITP` (`rep movsb` per
@@ -155172,10 +155590,138 @@ steaming coffee mugs** with two alternating curling steam frames.
   to 31 and `SS_NMODE` from 4 to 5 (one existing byte in `blank.inc`);
   `SV_COFFEE_STATE` (240 bytes) fits inside `sv_union`. `sv_pick` counts
   eligible modes and never repeats the running mode when another is ticked.
-  `svcfg.inc` fits all five check boxes inside the CGA-safe `320×150` frame
+  `svcfg.inc` fits all five check boxes (eight since §79.5.13, in two
+  columns) inside the CGA-safe `320×150` frame
   (`SC_ROWH = 14`, `SC_NPIT = 18`, `SC_BY = 112`) and uses a compact 3-digit
   numeric field editor so `SAVER.DRV` stays within 13 sectors on `setup-360.img`.
 
+
+#### 79.5.13 Rain, and wind and rain (`svrain.inc`)
+
+Modes 6 and 7 (`SV_RAIN = 5`, `SV_WIND = 6`; `SS_M_RAIN = 32`,
+`SS_M_WIND = 64`; *Rain* and *Wind and Rain* in the settings window) are one
+engine and two pictures. **Rain** falls straight down at three depths — far
+drops short, slow and dim (40%), near ones long, fast and bright (25%) — and
+each lands on a ground row its depth chooses and **splashes**: a crown and a
+ripple that widens over four frames, then an erase. Near drops land low and
+far ones high, which is all the perspective there is. **Wind and rain** is a
+sheet of storm-grey streaks at one speed, slanted by a wind that gusts: the
+slope walks one 32nd of a pixel a row every other frame toward a target
+re-rolled every two to six seconds (6..24 32nds, up to 3 in 4), and about one
+gust in five turns the wind round. Its drops come in over the top edge **and**
+the upwind side in proportion to the rain each edge sees,
+`h·|s| / (32w + h·|s|)` for the side, so the sheet is uniform at every angle
+(rule 1). Lengths and speeds are in 256ths of the screen's height, capped at
+480 lines so VESA's 768 gets VGA's drops; ground rows use the whole height.
+
+**A drop is one arrival a frame, and that is §79.5.8's union band.** Its band
+covers the streak it left last frame **and** the one it puts down now, with
+only the new one's bits set, and goes down opaque in ONE `OSAPI_GFX_BLIT1`
+(`sv_bnd_put`, so the Hercules strip of §79.5.10 is honoured): drawing the new
+streak is erasing the old, no pixel is written twice and none can survive.
+Points were priced and lose — ~120 µs a committed point against a band's ~1 ms
+whatever its length.
+
+**An opaque band wipes what is under it, so drops are KEPT APART by
+construction**, not by a test a frame. Rain owns **byte lanes**: a drop's x
+never changes and its splash reaches one byte either side, so it is born only
+in a lane whose neighbours are empty, and two streaks never share a byte.
+Wind and rain moves **rigidly** — every drop has the same speed and slope at
+every instant, so the sheet moves by one (dx, dy) a frame and no two drops
+ever move relative to each other — and a drop is born only where no living one
+is within a band's reach, priced at the steepest slope the wind can reach so a
+gust cannot push two together. The x is fixed point in 1/32 px; the wind's is
+**biased by 128 px and unsigned**, because `(1024 + 64) × 32` does not fit a
+signed word and VESA's 1,024 columns are a screen this mode runs on.
+
+**On the 8088 the arithmetic around an arrival cost as much as the arrival.**
+Measured on MartyPC's 5150 with a CGA, a `BLIT1` is ~0.85 ms fixed, ~17 µs a
+row and ~3.8 µs a byte (VGA: 1.1 ms, 15 µs, 2.5 µs) — and the first draft's
+per-drop union of two rects, cleared band and composed streak was another
+millisecond on top: a rain frame was 24.8 ms of arithmetic beside 22.7 of
+blits. So neither picture composes in the general case any more:
+
+- **A falling rain drop's band is always v rows of nothing over L rows of its
+  one bit** — the same bytes every frame — so it is a pointer into one of
+  eight columns built at init (`sv_rn_col`), and the four splash frames at
+  each of eight bit offsets and the erase after them are bands built at init
+  too. A rain frame composes nothing; its own work fell from 24.8 ms to 7.4.
+- **The wind's band box is the same about the head for every drop of a
+  depth**, so `sv_rn_wcalc` works out each depth's offsets once when the slope
+  changes, and a drop's own work is the box's corner, a cleared band, its L
+  rows and the arrival. The streak rides as a bit mask and a fraction: `ror`
+  carries out exactly when the bit leaves the byte, which `adc` turns into the
+  next byte.
+
+**The counts are measured, per adapter.** `sv_rn_cnt` holds the 8088's count
+and every faster CPU's, rain then wind, on a 200-line screen; on the 8088 and
+the 286 it is cut to `n·(K + 200)/(K + h)`, because a band's rows grow with
+the height and so does the arrival — K = 800 for rain (a drop is 1.2 ms on
+CGA, 1.3 on a Hercules, 1.45 on VGA), K = 100 for the wind (1.95, 2.5 and 3.2,
+and 4 in a steep gust whose bands are wide). A 386 and every later CPU take
+the faster count uncut (§141.2).
+
+Two attempts that were measured and dropped: **cutting the count by h alone**
+(n·200/h) left a Hercules at 52% idle with 17 drops where 26 fit; and **a pair
+of streaks a band** (the sheet is rigid, so a second streak moves with the
+first for ever) cost ~2.2 ms a pair against 1.8 for one, but read as doubled
+lines at a 3–10 px spacing and cost VGA its margin at 10–25. Longer single
+streaks fill the sky for less, a row being ~17 µs of an arrival's ~1 ms.
+
+| MartyPC, 4.77 MHz 8088 | rain | wind and rain |
+|---|---|---|
+| CGA 640×200 | 30 drops, 36.5 ms a frame, 18.21 fps, 31% halted | 19 drops, 39.3 ms, 18.21 fps, 27% halted |
+| Hercules 720×348 | 26 drops, 36.3 ms, 18.21 fps, 29% halted | 12 drops, 35.3 ms, 18.21 fps, 30% halted |
+| VGA 640×480 | 23 drops, 37.0 ms, 18.21 fps, 30% halted | 9 drops, 33.2 ms, 18.21 fps, 36% halted |
+
+The state is one union block (`SV_RAIN_STATE`, 0x1F bytes under the union's
+size): 40 records of 16 bytes, a 130-byte lane map, and ONE 1,264-byte buffer
+two ways — rain's static bands, or the wind's composed band (10 × 72 at most,
+asserted). **`tests/rainsave.py`** is the row: two misses in the erase were
+caught while this was written — a newborn drop banked an empty rect so its
+landing never took the last streak off, and the splash read its frame number
+from a register the band address had overwritten, so every drop stopped after
+the splash's first frame and left the crown standing — and both read as *a
+busier picture* in one screenshot. The row samples the lit count over 20
+guest seconds and fails a mode whose last ten outgrow its first four by half.
+
+#### 79.5.14 Digital Rain (`svmatrix.inc`)
+
+Mode 8 (`SV_MATRIX = 7`, `SS_M_MATRIX = 128`, *Digital Rain*) is columns of
+falling glyphs on the **8×8 cell grid**: a bright head steps down one cell at
+a time, the cell it leaves keeps its glyph as trail, the trail's top cell
+blanks as it leaves, and a few random trail cells flicker to new glyphs every
+frame. The 32 glyphs are katakana-like shapes and mirrored digits generated on
+the host (no font in the kernel is touched), plus a blank. A column streams at
+a cell every 1, 2, 2 or 3 frames, with a trail of four cells plus up to
+three-quarters of the screen; a finished one rests a random while and comes back. Columns stop
+at Hercules' strip (§79.5.10), and the trail is capped so a head row — a
+signed byte — stays below 128 on VESA's 96 rows.
+
+**The frame is a BUDGET of steps, not a sweep of columns.** `sv_mx_bud` caps
+the steps a frame (1bpp: 12 on the 8088, 24 past it; colour: 7 and 14) and
+the streams alive at twice that; a column that is due when the budget is spent
+simply steps next frame, and the frame's starting column rotates by 7 so the
+same columns are not the ones that wait. The walk over idle columns is one
+`dec` each — `[sv_mx_ph]` counts the frames to whatever a column does next —
+and the overlay draws its random numbers from its own LCG (`sv_lrn`, seeded
+from `OSAPI_RAND` at init), because a far call is ~47 µs and a frame wants
+dozens of numbers.
+
+**Colour is four arrivals a step and 1bpp is one or two**, and that is rule 4
+answered rather than worked round. In colour the head is white, the trail
+light green and the fade dark green, so a step draws the head, recolours the
+old head, darkens the cell where the fade starts and blanks the tail — one
+`BLIT1` each, because a `BLIT1` has one ink. On 1bpp there is no green to
+fade through, so **the head is an INVERTED cell**: the old head (normal) and
+the new one (inverted) are composed as one 8×16 band and put down in a single
+arrival, and the tail's blank is the second.
+
+| MartyPC, 4.77 MHz 8088 | Digital Rain |
+|---|---|
+| CGA 640×200 | 28.0 ms a frame, 18.21 fps, 44% halted |
+| Hercules 720×348 | 30.4 ms, 18.21 fps, 42% halted |
+| VGA 640×480 | 30.7 ms, 18.21 fps, 35% halted |
 
 ### 79.6 Waking, the cursor, and the repaint
 
@@ -155254,9 +155800,10 @@ already owed (§79.6), so nothing has to be put back.
 
 The Control Panel's **Theme page** (§76.4) gains a `Screen Saver` button in
 the pane's bottom-right corner, at pane-relative (112,110). Pressing it loads
-`SAVER.DRV` and calls `SSV_CFG`, which opens a window of the overlay's own: five check
-boxes, a *Change every … seconds* field, a *Start after … minutes (0 = off)*
-field, and **Test**, Ok and Cancel.
+`SAVER.DRV` and calls `SSV_CFG`, which opens a window of the overlay's own: eight check
+boxes in two columns of four (still inside the CGA-safe 320-pixel frame), a
+*Change every … seconds* field, a *Start after … minutes (0 = off)* field, and
+**Test**, Ok and Cancel.
 
 **It is a window and not a Control Panel page**, and the reason is where the
 strings would have to live. A page is drawn by the on-demand `ctrl` module
@@ -155291,7 +155838,7 @@ it, and it belongs at the end of a session of trying settings out.
 
 #### 79.7.1 `Test` — and it costs the kernel nothing
 
-The third button starts a session **now**, so the four check boxes can be
+The third button starts a session **now**, so the check boxes can be
 answered by looking rather than by waiting five minutes. It sits apart from
 the other two, on the left: it neither commits nor abandons, and a button in
 the row with `Ok` and `Cancel` invites the hand that means `Ok`.
@@ -186066,9 +186613,11 @@ RECORD i, 256 bytes at 32 + 256*i
           the package file is /wire/pkg/<STEM>.O88 and the picture
           /wire/pic/<STEM>.PIC
  +8   24  title (<= 23 chars)
- +32  1   kind: 0 program, 1 game, 2 utility, 3 document, 4 update,
-          5 shared file. Only 0..2 are used today. A reader shows a kind it
-          does not know as a program.
+ +32  1   kind: 0 program, 1 game, 2 utility, 3 document, 4 media (a
+          video, a song: a file a program here opens - `WK_MEDIA`, which
+          was `WK_UPDATE` until 92.16.9 and was never written as that),
+          5 shared file. 0..4 are used. A reader shows a kind it does not
+          know as a program, and no reader draws the kind at all.
  +33  1   tier: 0 = 8088/8086, 1 = 286, 2 = 386, 3 = 486+ - the machine this
           program is RECOMMENDED for. The filter 'X' shows tier <= X.
  +34  1   flags
@@ -186142,7 +186691,7 @@ WC_PKGFMT with ITS OWN `PKG_FMT`, which needs nothing from the kernel: a
 running package's format IS the kernel's, or the loader would not have
 started it (§20.2.0). Higher greys both buttons with `Needs a newer os8088 -
 update the system disk`, lower with `Made for an older os8088`; a WC_NEEDW
-above `WIRE_LEVEL` (9) greys them with `Needs a newer Wire - update the
+above `WIRE_LEVEL` (11 since 92.16.9) greys them with `Needs a newer Wire - update the
 system disk`. 0 in either is a catalog from before the bytes and is not
 judged. **Every Wire released before these bytes reads none of them** - the
 reader never looked past +252 - so the bytes protect machines from the
@@ -186209,6 +186758,12 @@ cell), moves `WIRE_TABLE_END` to that kernel's `osapi_table_end`, and raises
 `WIRE_LEVEL` in `apps/thewire/wcat.inc` and in `tools/os88wire.py` together
 (`t_wire` compares the two). A level is cut per RELEASE and never per cell:
 two cells that first ship together are one row.
+A target `WIRE_CELL_SPAN` (0x0100) or more past `WIRE_TABLE_END` is not a
+cell at all and is left out of the scan: the scan reads every byte, and
+ordinary code can spell `9A lo hi 60 00`. The Browser's `mov di, br_lattr`
+followed by `mov cx, 60h` is `BF 9A FC B9 60 00`, a "call" to 0xB9FC that
+refused the v1.0.20261208 catalog. A package built for a newer kernel calls a
+cell just past the end, which is still refused.
 
 The level is declared in the manifest and **checked against the bytes**. The
 website's writer has no package decoder, so a record says `"needs_wire": 3`
@@ -187371,6 +187926,481 @@ title 1,532 -> 1,478; the worker's loop over 512 body bytes 201,097 ->
 - **`wr_catck` checks the version and the record size as one word**, the
   record-size byte being the one after the version (asserted at assembly).
   `wr_arcwrite` lost a `clc` its own `jc` had already made true.
+
+### 92.16 More than one catalog - `wire.idx` and the extra catalogs
+
+Two of 92.2's limits became binding at the same time. **`catalog.bin` was
+full**: `WIRE_CATMAX` is 16,384 bytes because the reader claims that much
+before it knows `Content-Length`, and the site's catalog was 16,064 bytes in
+62 records, room for one more. **And one program could not be listed at
+all**: every Wire in the field refuses the WHOLE catalog when one archive
+record is at or past `WIRE_ARCMAX` (1MB, `wr_catck`'s `.arcrec`), and DOOM
+(141) is DOOM.O88, DOOM32.BIN and the shareware DOOM1.WAD, 4.6MB in one tree.
+Neither limit can move in `catalog.bin` itself, because the readers that
+enforce them are already on people's system disks.
+
+So **`catalog.bin` stays exactly what it is**, and an INDEX names further
+catalogs that only a Wire from this section on fetches.
+
+#### 92.16.1 The old-reader rule
+
+`catalog.bin` keeps format version 1, keeps being updated - records added,
+changed, retired - and is the one catalog every Wire reads. **Both writers
+REFUSE to produce a `catalog.bin` that a Wire released before this section
+would refuse**, which is `wr_catck` as it shipped at level 9, rule for rule:
+at most `WIRE_CATMAX` bytes; the magic, the version and record size, the
+header size; `N` 1..255 and the record array and sidecar table inside the
+file; on a plain record at most `WIRE_SCMAX` sidecars, a non-zero `WC_SIZE`
+that fits 16 bits and `WIRE_FILEMAX`, a `WC_TOTAL` not under it, a sidecar
+span inside the table; on a `WF_ARC` record no sidecars, a non-zero `WC_SIZE`
+**below `WIRE_ARCMAX`** and a non-zero `WC_TOTAL`. `tools/os88wire.py`'s
+`old_reader()` is that model and the website's writer carries its own
+(`old_reader_refusal`); `pack` runs it on what it is about to write and
+`--verify` runs it on what was published. A record the old reader would
+merely GREY - a `WC_NEEDW` of 10, say - is not a refusal: greying is the old
+reader working.
+
+#### 92.16.2 The index - `wire.idx`, format version 1
+
+`/wire/wire.idx`. **A catalog's header and a catalog record's shape, with
+its own magic**, so the reader checks it with `wr_catck` and draws an entry
+with the row and pane painters it already has: an index entry puts its stem,
+title, flags, icon and description at a record's offsets.
+
+```
+HEADER, 32 bytes
+ +0   4   'WIDX'
+ +4   1   format version, 1
+ +5   1   entry size in 16-byte units, 16 (= 256)
+ +6   2   entry count M, 1..WIDX_NMAX = 6
+ +8   2   header size, 32
+ +10  4   zero (a catalog's sidecar table words; an index has none)
+ +14  8   date 'YYYYMMDD'
+ +22  10  zero
+
+ENTRY j, 256 bytes at 32 + 256*j
+ +0   8   stem, as a record's: the catalog is /wire/<STEM>.CAT
+ +8   24  title (<= 23 chars): the heading row and the detail pane
+ +32  2   zero
+ +34  1   flags: WF_NEW only, every other bit zero
+ +35  1   WX_CAPS: what the catalog's records may do that catalog.bin's
+          may not
+          bit 0  WXC_BIG   a WF_ARC record may be up to WIRE_BIGMAX
+          bit 1  WXC_HUGE  WITH bit 0: up to WIRE_HUGEMAX (92.16.9) - a
+                           level-11 bit, so its entry's WX_LEVEL is 11
+ +36  12  zero
+ +48  64  icon, as a record's: the heading row's
+ +112 140 description, 5 lines x 28, pre-wrapped, as a record's
+ +252 1   zero
+ +253 1   WX_LEVEL: the oldest Wire that can READ the catalog - 10 for
+          every catalog this section describes
+ +254 2   zero
+```
+
+**The catalogs are COMPLEMENTARY**: no stem appears in two of them,
+`catalog.bin` included, and both writers and the verifier refuse one that
+does. The union is the library; the index is how a reader learns where the
+rest of it is.
+
+**`WIDX_NMAX` is 6, one CGA list**: the reader lists the headings first
+(92.16.4), and six is the rows a CGA window shows (92.6), so every catalog
+is on the first screen of the smallest window. It costs four bytes of bss a
+catalog. An index past it is refused, which is quiet (92.16.4).
+
+**`WX_LEVEL` and `WX_CAPS` are how a catalog is added by publishing data
+alone.** A media catalog of wallpapers needs nothing a level-10 Wire lacks:
+its records are plain records and archives, so its entry says level 10, no
+caps, and the next Refresh lists it. A catalog that needs a reader feature
+not yet written - a new record kind the machine must act on - names the
+level that feature ships in, and an older Wire shows its heading and says
+`Needs a newer Wire - update the system disk` instead of opening it. A cap
+bit is introduced WITH a level, so a reader trusts the level and ignores a
+cap bit it does not know.
+
+#### 92.16.3 An extra catalog - `<STEM>.CAT`
+
+**Format version 1 exactly** (92.2), its own header, records and sidecar
+table: `WC_SIDE0` indexes the table in the SAME file, so a record knows its
+sidecars only together with the catalog it came from. Two bounds differ
+from `catalog.bin`'s, and only these two:
+
+- **At most `WIRE_XCATMAX` = 32,768 bytes.** The claim is sized from
+  `Content-Length` (92.16.4) rather than made at the ceiling first, so a
+  one-record catalog costs a granule; the cap bounds what opening ONE
+  catalog may ask of a 256KB XT's heap (32KB is 127 records with no
+  sidecars) and keeps every record offset inside one segment with room. It
+  costs the library no reach: a set that outgrows it is published as a
+  second catalog, which is what the index is for.
+- **A `WF_ARC` record in a catalog whose entry carries `WXC_BIG` may be up
+  to `WIRE_BIGMAX` = 16MB**, the first size refused - for `WC_SIZE` and for
+  each version 2 entry (92.13.1). 16MB is `RD_MAXKB`, the largest RAM disk
+  store a tree can be run from (62.9.10), and keeps `WC_NEEDKB` (a word of
+  KB) and the status cell's `NNNK of MMMK` (`WR_STATB`) inside their
+  fields. Everywhere else `WIRE_ARCMAX` stands, and a `catalog.bin` record
+  past it is 92.16.1's refusal.
+
+**A record past `WIRE_ARCMAX` is level 10** (`WC_NEEDW`, 92.2): both writers
+derive it, as they derive 2 for a version 2 archive, and `--verify` holds
+the byte to it. One at or past `WIRE_BIGMAX` is level 11 (92.16.9).
+
+#### 92.16.4 What the reader does
+
+1. **`catalog.bin` first, exactly as before** (92.2): the 16KB claim, the
+   check, the shrink. Nothing about it waits for the index.
+2. **Then `wire.idx`**, once `catalog.bin` is accepted - `WK_IDX`. The claim
+   is made **at the end of the reply's headers, from `Content-Length`**: the
+   worker may not claim (20.6 rule 7), so `wr_hdrdone` parks it in
+   `WS_PAUSE` with `WW_HDR` - the archive's header pause (92.14), the same
+   wake and the same handler arm - and the UI task claims the paragraphs,
+   declares the claim movable, points the transfer at it and puts the
+   worker back in `WS_BODY`. A length past `WIRE_XCATMAX` is refused before
+   the pause. **A failed index is QUIET**: a 404, a refused check, no
+   memory - the claim goes back, the status cell says what it said before
+   (`Available on the Wire: N programs`) and the list is `catalog.bin`
+   alone, as on every Wire before this one.
+3. **The list shows one HEADING row per index entry, FIRST**, then
+   `catalog.bin`'s records. A heading is drawn as a record row is - its
+   icon, 13 cells of its title, `NEW` - by the same painter out of the
+   index claim. First, and not after the records, so that the catalogs are
+   on the first screen whichever adapter the window is on. The tier filter
+   never hides a heading.
+4. **Selecting a heading OPENS its catalog, and nothing before that does**
+   (`WK_XCAT`). A 256KB XT that never selects one pays the index's claim
+   and nothing more. The fetch is the index's: `/wire/<STEM>.CAT`, a claim
+   sized from `Content-Length` at the header pause, `wr_catck` with this
+   catalog's bounds. Accepted, its records are listed under its heading and
+   `Available on the Wire: N programs` counts them in. Refused, or failed,
+   the claim goes back and the status cell says why - the user asked for
+   this one. Selecting the heading again after another row retries. An
+   entry whose `WX_LEVEL` is above `WIRE_LEVEL` is not fetched: the status
+   cell says `Needs a newer Wire - update the system disk`.
+5. **A heading is not a program.** The detail pane shows its title and its
+   description, and the predicate (92.7) answers `Select a program first`
+   for both buttons, so both grey and a click says so.
+6. **A selection is a CATALOG and a RECORD.** `[wr_sel]`, `[wr_rowrec]`
+   and every id the walk hands out are `catalog << 8 | record`, the record
+   byte 0FFh meaning the heading itself - so catalog 0, `catalog.bin`,
+   keeps the ids it always had and `0FFFFh` is still "nothing".
+   `wr_recs` takes the id and returns the record out of THAT catalog's
+   claim, `wr_side` reads the sidecar table of the catalog the record came
+   from, and the archive's entry bound (`wr_aentck`) and `wr_catck`'s
+   record bound both ask `wr_arcmaxh` which `WIRE_*MAX` that catalog has.
+   No record index reaches 0FFh: `WIRE_XCATMAX` bounds a catalog at 127.
+7. **Refresh drops every extra catalog and the index**, gives their claims
+   back, and starts again from step 1.
+8. **Every claim moves** (92.5.1): `wr_reloc` walks the eight slot words -
+   `catalog.bin`, the six extras, the index - then the transfer claim and the
+   worker's destination, ten words in all.
+
+#### 92.16.5 Levels
+
+`WIRE_LEVEL` was **10** in `wcat.inc`, `tools/os88wire.py` and the site's
+`tools/wire.py`, raised together (`t_wire` compares the first two; the site's
+writer refuses a `needs_wire` above its own), and is 11 since 92.16.9.
+**Level 10 is a CAPABILITY level, as 2 was** (92.13.1): a Wire that reads the
+index and an archive up to `WIRE_BIGMAX` in a catalog that allows it. No cell
+row is cut for it, so `WIRE_CELL_LEVELS` and `WIRE_TABLE_END` stand. Level 11
+(`WXC_HUGE`, 92.16.9) is a capability level the same way, and the next row
+the cell fence needs is level 12. A level-9 Wire never fetches the index, so
+the byte protects the releases after this one: `LARGE`'s entry is level 10
+and `VIDEOS`'s is 11, which a level-10 Wire lists as a heading it may not
+open.
+
+#### 92.16.6 The writers and the verifier
+
+Both writers take one manifest. A top-level `"catalogs"` list describes the
+extra catalogs - `key` (lowercase; its uppercase is the stem), `title`,
+`description`, optional `new` and `caps` (`["big"]` for `WXC_BIG`,
+`["big", "huge"]` for 92.16.9's `WXC_HUGE` as well) - and an
+entry names its catalog with `"catalog": "<key>"`; no key is `catalog.bin`.
+`tools/os88wire.py --pack` writes `catalog.bin` to `--out` and, when there
+are catalogs, `wire.idx` and each `<STEM>.CAT` beside it; the site's
+`tools/wire.py` writes them under `public/wire/`. Each writer refuses:
+92.16.1's old-reader failure in `catalog.bin`, an entry naming a catalog the
+list does not, a stem in two catalogs, a catalog with no records, more than
+`WIDX_NMAX` catalogs, an extra catalog past `WIRE_XCATMAX`, and an archive
+past `WIRE_HUGEMAX` in a `huge` catalog, past `WIRE_BIGMAX` in a `big` one
+and past `WIRE_ARCMAX` anywhere else.
+
+`--verify wire.idx [--pkgdir DIR]` checks the index, then every
+`<STEM>.CAT` it lists from beside it with that catalog's bounds, then
+`catalog.bin` beside it with 92.16.1's model, and the complementary rule
+across all of them. `--verify catalog.bin` runs the old-reader model too.
+
+The heading icon is the writer's: both use a generic catalog icon (a stack
+of cards) unless the manifest names a package to borrow one from, and the
+verifier checks only that it draws something (92.2's generic rule).
+
+#### 92.16.7 The tests
+
+| row | tier | what |
+|---|---|---|
+| `wire` (`tests/unit/t_wire.py`, catalogs) | soak | a manifest with a `big` catalog packs to `catalog.bin`, `wire.idx` and `BIG.CAT`, and `--verify wire.idx --pkgdir` passes. **The old-reader fixture** is a level-9 `wr_catck` transcribed from 92.2 here and not from the tool: it accepts the `catalog.bin` and refuses `BIG.CAT`, `old_reader()` agrees both ways, and the `catalog.bin` is byte for byte the one the same entries made with no catalogs. `pack` refuses a stem in two catalogs, an unknown key, the big archive back in `catalog.bin`, a big archive in a catalog without `big`, a seventh catalog, an empty one, and `pack()` (catalog.bin only) on a manifest that has catalogs; with the archive bound stubbed out, `old_reader()` alone still refuses. `--verify` fails each deliberate corruption of the good set: a duplicated index stem, an entry naming a missing `.CAT`, a `.CAT` past `WIRE_XCATMAX`, a big record whose `WC_NEEDW` is not 10, an entry at level 9, a big catalog whose entry lost `WXC_BIG`, and a `catalog.bin` the old reader refuses. The mirror pins the six new constants. RED with `pack_all`'s old-reader call and the level-10 derivation removed: four checks fail |
+| `wire` (`tests/unit/t_wire.py`, huge - 92.16.9) | soak | a `huge` catalog of the Videos shape (home `VIDEOS`, `CGA\00-VIDS.TXT` and a stored clip, one byte past `WIRE_BIGMAX` with the notes) packs with two `--pkgdir`s and verifies with both, and fails, naming the archive, with the first alone. The entry carries `WXC_BIG` and `WXC_HUGE` at level 11, the record is `WC_NEEDW` 11 and kind 4. **The level-10 fixture** is 92.16.4's reader as it stood, transcribed here: it never fetches the catalog, and with the entry poked to level 10 it refuses all of it - the level is what keeps it away. `archive()` refuses the tree with `big` alone, `arc_verify` bounds it by `WIRE_BIGMAX` with `big` and `WIRE_HUGEMAX` with both, need-KB saturates, and `huge` alone is no bound. `pack` refuses the archive with `big` alone, `huge` without `big`, and a huge catalog declared level 10; `--verify` fails a huge entry at level 10, one that lost `WXC_HUGE`, `WXC_HUGE` without `WXC_BIG`, and a huge record at `WC_NEEDW` 10 - that last one with no `--pkgdir` too. The mirror pins `WXC_HUGE`, `WIRE_HUGEMAX` and `WK_MEDIA`. RED with the level-11 derivation removed and `huge` taken as a bound on its own: four checks fail |
+| `thewire`, `thewirexms` (`tests/thewire.py`, assertions 2b and 20) | soak | until assertion 20 the host answers `/wire/wire.idx` with a 404: the machine asks for it straight after `catalog.bin` (2b), `wr_xn` stays 0 and every earlier assertion is the list `catalog.bin` alone. Then the index is served - XTRA (`big` and `huge`, level 11) and FUTURE (its entry poked to the level after this Wire's, 12) - and after File > Refresh the list is two HEADINGS above `catalog.bin`'s rows and no `.CAT` was fetched. FUTURE's heading says `Needs a newer Wire - update the system disk` and fetches nothing; XTRA's fetches `/wire/XTRA.CAT` and nothing else into a movable claim, and its three records are listed under it. Load Program on its XHELLO (a plain package) opens HELLO's window, and Add to Disk on HUGE - a version 2 archive of 1,054,600 bytes, past `WIRE_ARCMAX`, bounded by `WIRE_BIGMAX` only because XTRA's entry says `big` - writes its tree to B:, read back byte for byte on the host after `quit`. It is not run from RAM: the store assertion 10 mounted is reused and never resized (92.14 step 2), so a second tree that size has no room in it on either row. VCLIP (92.16.9) is a media archive of a 72MB clip, past `WIRE_BIGMAX`, listed only because XTRA's entry says `huge`; its row shows a K figure past 65,535K (`20-video`), Load Program is greyed on it on both rows and says `Needs its files on a disk - use Add to Disk` (not the XMS reason), and nothing is fetched. The index back to a 404 and a Refresh drop the headings, the catalog and its claim, which is where assertion 19 finds the list. The fixture's `catalog.bin` packed WITH the catalogs must equal the one packed without them, or the row refuses to start |
+
+#### 92.16.8 What it costs
+
+| | before | after |
+|---|---|---|
+| `THEWIRE.O88` image | 11,761 | **12,278** (+517; the 12,288 ceiling of 92.11, 10 to spare); **12,282** after 92.16.9 (6 to spare) |
+| bss | 2,816 | **2,848** (+32: seven more slot segments and counts, `wr_xcur`, `wr_abmax`); **2,850** after 92.16.9 (`WR_STATB` 62 to 64) |
+| `THEWIRE.O88`, the file (lzb) | 8,648 | **9,065** (+417); **9,084** after 92.16.9 |
+| clusters on the 360KB and 720KB system disks (1KB) | 9 | 9 |
+| clusters on the 1.2MB and 1.44MB system disks (512 bytes) | 17 | 18 |
+| kernel | | unchanged: no kernel byte, no new API cell |
+| heap | `catalog.bin`'s claim | + the index's claim (one granule today) + one claim per catalog the user opens, each its `Content-Length` |
+
+The image was 10 bytes under the ceiling, so 92.16.9 started with a size
+pass: `wr_afeed` keeps ONE header accumulator for the archive header and each
+entry header, choosing the buffer and its length once and the check after,
+where it kept two copies of the same loop (-20 bytes). 92.16.9's own code -
+`WXC_HUGE` in `wr_arcmaxh`, the 16MB compare in `wr_may`, the 17-bit
+`wr_kfig` - is +24, so the image is 12,282, **6 bytes under the ceiling**, and
+the next Wire feature starts with a size pass too. The 9,216 that keeps the
+file at nine 1KB clusters has 132 to spare.
+
+#### 92.16.9 Videos - `WXC_HUGE`, level 11, and archives the site does not commit
+
+The Video Player's demo videos (98.5) are the first catalog that is not
+programs: 31 clips made for a CGA, a Hercules card or a VGA, from 392KB to
+70.5MB, about 380MB in all. Nine of them are past `WIRE_BIGMAX`, so neither
+`catalog.bin` nor a `WXC_BIG` catalog can list them, and the website cannot
+commit 380MB. This section adds one cap bit, one level, one record kind and a
+place to keep archives that are not in the site's repository.
+
+**`WXC_HUGE`, bit 1 of `WX_CAPS`, WITH `WXC_BIG`: a `WF_ARC` record may be up
+to `WIRE_HUGEMAX` = 128MB**, the first size refused (`wr_arcmaxh` tests it
+only once `WXC_BIG` has lifted the bound, so both writers refuse `huge`
+without `big`). 16MB was `RD_MAXKB`, the largest RAM disk store; past it a
+tree goes to a hard disk and nowhere else, and nothing on that path has a
+16MB limit: `WC_SIZE`, `WC_TOTAL`, the transfer's count (`wr_got`,
+`wr_clen`), the free-space check's `OSAPI_FILE_DFREE` figure and every
+`OSAPI_FILE_APPEND` piece are dwords, and FAT16 and FAT32 hold a file to 2GB
+and 4GB (18.4, 52.3). So 128MB is a SANITY bound, as `WIRE_ARCMAX` is (92.2),
+chosen for three things it keeps true: the largest video (70.5MB) fits with
+room to double; at the field's 15 KB/s (92.13) it is 2.4 hours of transfer,
+which is as long as a download offered to an XT should be; and the status
+cell's kilobyte figure stays six digits (` 131072K of 131072K`, so
+`WR_STATB` is 64).
+
+**It is a level-11 bit** (92.16.2's rule: a cap bit comes WITH a level). A
+level-10 Wire ignores a bit it does not know, keeps the 16MB bound, and
+`wr_catck` would refuse the WHOLE catalog for its first record past it - so
+an entry carrying `WXC_HUGE` says `WX_LEVEL` 11, and a level-10 Wire shows
+the heading and `Needs a newer Wire - update the system disk` without
+fetching it. A record at or past `WIRE_BIGMAX` is `WC_NEEDW` 11, which both
+writers derive and `--verify` holds, with or without `--pkgdir`. `WIRE_LEVEL`
+is **11** in `wcat.inc`, `tools/os88wire.py` and the site's `tools/wire.py`;
+it is a capability level as 10 is, so it cuts no `WIRE_CELL_LEVELS` row, and
+the next row the cell fence needs is 12.
+
+**Load Program refuses a stream of `WIRE_BIGMAX` or more** with `Needs its
+files on a disk - use Add to Disk` (`wr_may`: one compare on `WC_SIZE`'s top
+byte). No store holds it, so the RAM disk is not asked: `wr_ramck` would add
+its slack to a `WC_NEEDKB` near the top of the word. **`WA_NEEDKB` and
+`WC_NEEDKB` saturate at 0xFFFF**: a word of KB is 64MB, only a tree past
+`WIRE_BIGMAX` reaches it, and that tree's figure is never read. Both writers
+saturate it the same way and `arc_verify` expects the saturated sum.
+
+**The kilobyte figure is 17 bits.** `wr_kfig` clamped anything past 64MB to
+65535K, which a 70.5MB transfer would have shown for its last 6MB and then
+as its total. It now divides the KB by 10 once - 32 bits by 16, the quotient
+a word because `wr_catck` bounds every size the cell shows below 655,360K -
+prints the quotient with `wr_snum` and the remainder as the last digit. Every
+size it is handed is bounded first: a record's `WC_SIZE` by `wr_catck`, and
+`Content-Length` by `wr_hdrdone` before the state that shows it.
+
+**Kind 4 is `WK_MEDIA`** (92.2). The site already filed MIDIRack and WaveRack
+under it as "Media"; no record was ever written as an update, and no reader
+draws the kind.
+
+##### The Videos catalog
+
+`/wire/VIDEOS.CAT`, index entry `VIDEOS` titled `Videos`, caps `big` and
+`huge`, level 11. **One record a video**, kind media, in the order of the
+demo folders: CGA, then Hercules, then VGA. The stem is the adapter's letter
+and the file's own name (`C01SONIC`, `H03BADCA`, `V12LX486`), so it is unique
+across the three folders and says which one it is; the title leads with the
+adapter - `CGA`, `HGC` or `VGA` (`CGA Sonic 2`, `HGC Carrot`) - and fits the
+13 cells the list shows of it, because a CGA owner has to see which rows are
+for their card and which clip each is. The tier is the machine the
+clip was made for (98.5): 8088 for the CGA and Hercules clips, 286 for the
+VGA ones, 486 for `12-LX486` and `13-GS486`. The description says what the
+clip is, the card, the sound it wants (a Sound Blaster, or the PC speaker for
+the three made for it), a composite monitor where it needs one, and its size
+with the time it takes at 15 KB/s.
+
+**Each record is a version 2 archive of two entries under the home
+`VIDEOS`**: `<ADAPTER>\00-VIDS.TXT`, then `<ADAPTER>\NN-NAME.V88`, the video
+stored (92.13.1). Add to Disk unpacks it where the dialog points, so a C:
+drive gets `C:\VIDEOS\CGA\01-SONIC.V88` beside the folder's notes, one
+folder an adapter as `apps/video/demo/` keeps them. **The notes ride in every
+archive rather than being a record of
+their own**: they are 2-6KB beside 0.4-70MB, a second record would be a
+second thing a person has to know to fetch, and every later video lands
+beside the same file, which the write replaces. The Wire's copy is the
+folder's `00-VIDS.TXT` with its last section, `ALSO IN THIS FOLDER`, cut:
+that section names `OS8088.V88` and `BEVERLY.MOD`, which sit beside the
+videos in a demo disk's `MEDIA\` (98.5) and not in a Wire install. WF_DISK is set (a version 2 archive), so
+Load Program is the XMS RAM disk's for a clip up to 16MB and refused past it.
+
+##### The archives are not in the site's repository
+
+The website commits `VIDEOS.CAT` (8KB) and the index entry, and never the
+archives. **Each video record's archive is PINNED in the site's manifest** -
+its bytes, unpacked total, need-KB, entry count and SHA-256 - and the
+manifest names the OS repository files it is built from. The site's
+`tools/wire.py` writes the record from the pins, so `tools/build.py --check`
+regenerates `VIDEOS.CAT` byte for byte with no video present, and refuses a
+remote archive's `.WPK` under `public/wire/pkg/` as stale. The site's
+`tools/wirepublish.py` builds each archive from an OS checkout into a scratch
+directory with the same `pack_archive` the build uses, refuses one that does
+not match its pin (`--pin` rewrites the pins after a video changes), uploads
+it to the R2 bucket `os8088-net` under `wire/pkg/<STEM>.WPK`, and `--verify`
+asks the live site what the machine asks. The Worker serves `/wire/pkg/` out
+of R2 when a request misses the static assets, which every remote archive
+does: plain http, a `Content-Length` (the body is a `FixedLengthStream`),
+`Range` answered 206, and no redirect - 92.4's profile, and INSTALL's for
+`/net/` (117.10).
+
+`tools/os88wire.py --verify public/wire/wire.idx --pkgdir public/wire/pkg
+--pkgdir <scratch>` takes `--pkgdir` more than once, the first directory
+holding a file winning, so a release checks the published packages and the
+built video archives together; without the scratch directory a remote
+record's file is reported missing.
+
+### 92.17 The shortcut question — `Do you want a shortcut on your desktop?`
+
+**An Add to Disk that put a PROGRAM on a HARD DISK ends by asking it**, Yes
+and No, in the standard alert (§75.3). Yes is `OSAPI_DESK_ITEM`'s add
+(§26.9.6): the link a drag out of a Disk window makes, kept in `SYSTEM.CFG`
+across a reboot and opened by a double-click. No, Esc and the alert's close
+button leave the desktop as it was. Nothing else about the install changes:
+the files are written, and the `added to your disk` toast has been said,
+before the question is put up.
+
+**It asks only where the answer can be kept and found again:**
+
+| the install | asks? | why |
+|---|---|---|
+| onto a volume `OSAPI_VOL_KIND` calls `VK_FIXED` | **yes** | a hard disk stays in the machine |
+| onto a floppy (`VK_REMOVABLE`) | no | a link to a disk that leaves the drive says `Shortcut not found` next time |
+| onto a redirected volume (`VT_FILE`, §62.9: the HTTP drive, a mounted RAM disk) | no | it answers `VK_FIXED` and is not a hard disk |
+| a plain record of any kind | **yes** | its file is `<STEM>.O88` (92.2): a program, `WK_MEDIA`'s MIDIRack and WaveRack included |
+| an archive (92.13) whose last entry is `WAH_PROGRAM` | yes, for that entry | it is the program the tree exists for |
+| an archive with no program entry — every video (the Videos catalog, 92.16.9) | no | nothing in it opens |
+| Load Program run from a RAM disk (92.14) | no | nothing was put on a disk |
+| `kern_small` | no | `OSAPI_FILE_PATH` refuses there (§19.2.4.3), and that kernel has no links (§26.8) |
+| while an earlier question is still up | no | `os88ui_ask` has one alert, and the record is the first question's |
+
+**The record** is composed in the package's bss (`wr_screc`,
+`OSAPI_DI_SIZE`): the volume the instance stands on, cell `0xFF` (the first
+free), kind 1, and at +3 `OSAPI_FILE_PATH`'s answer with the file name
+appended, so its leading `\` lands on the STIK byte that the kernel stores
+as 0 (os88stik.inc's idiom). A path deeper than the row's 45 characters is not
+asked about. The caption is the catalog title when it is 12 characters or
+fewer, and the file's stem when it is not (§26.8.4's cell width); the picture
+is the record's own 16×16 list icon (`WC_ICON`, 92.2). It is never `'D'`, so
+it is a link and not a Sticky App (§110.2).
+
+**A program installed again keeps ONE link.** The non-Sticky add does not
+dedupe, so a Yes is `OSAPI_DESK_ITEM` AL = 0 first — the package remove names
+the row by volume and path (§26.9.6) — and then AL = 1. A remove that matches
+nothing is refused quietly. Both run from the alert's completion, a window
+callback, which is where the cell may be called: it loads `CTRL.DRV` and
+writes `SYSTEM.CFG`, and a full desktop or a missing system disk is
+`CTRL.DRV`'s own toast.
+
+#### 92.17.1 The cold module — the question is not in the image
+
+The alert and the code that asks are ~1,000 bytes, and the image had six to
+spare under its 12,288 ceiling (92.11). So THEWIRE.O88 became a package with
+one PART (§20.12), lazy and read by the package itself (`OP_SELF`):
+
+- `.modc` is assembled at `WR_OVLORG`, an address in the package's OWN bss
+  past every other bss byte of an image at its ceiling, and
+  `tools/os88ovl.py` cuts it off the image (`build/thewire.mod.bin`, never
+  `*.OVL`, for `t_noovl`'s reason). `os88pkg.py --part` puts it back after the
+  image, stored plain: it is code, and LZB took 1,269 bytes to 1,136 for a
+  decoder call the image could not afford.
+- **In the bss and not in a claim**, because the alert's window calls back
+  through the header's dispatcher (§20.1): every handler is a near offset in
+  the REGION.
+- **Read at the FIRST WAKE**, by `wr_cfgload`, and not when the question is
+  asked: that is the one moment the instance is known to stand in the folder
+  the loader found the package in — an install has moved it by the time it
+  asks — and `WIRE.CFG`'s walk and parse, which moved into the module with
+  it, are wanted then anyway. Their ~250 bytes leaving the image is what pays
+  for the loader. One `OSAPI_FILE_READ_AT` a launch, from the sector at or
+  below the part (§18.4.4.2) into a transient 512-aligned claim, copied into
+  the bss past the head slack.
+- **A module that cannot be read is refused, not run**: a short read leaves
+  `[wr_ovlok]` 0, the defaults stand (os8088.com) and no install asks.
+- `os88ui.inc`'s `OS88UI_ASECT` puts the alert in the named section and goes
+  back to the includer's by `__SECT__`; `OS88UI_AWIDE` widens its window for
+  the 39-character question (§75.3.6).
+
+| | before | after |
+|---|---|---|
+| `THEWIRE.O88` image | 12,282 | **12,153** (the ceiling is 12,288) |
+| the cold module (part 0) | — | **1,261** |
+| bss, the module included | 2,850 | **4,388** |
+| `THEWIRE.O88` on the disk | 9,084 | **10,269** |
+| 360KB system disk (`os8088-360.img`), clusters in use | 679 of 706 | **682 of 706**, 24 free |
+| 360KB setup disk (`setup-360.img`), the tightest it ships on | 695 of 706 | **698 of 706**, 8 free |
+
+#### 92.17.2 The test
+
+`tests/wireshort.py` (`make wireshorttest`, soak row `wireshort`) boots a hard
+disk (`build/wireshort.img`) carrying THEWIRE.O88 in `SYSTEM/`, with B: a
+scratch floppy and a three-record catalog on 8092: the module is in after the
+first wake; HELLO to B: opens no window and composes no record; a video (a
+`WK_MEDIA` archive with no program) to C: asks nothing; HELLO to C: asks, Enter answers Yes and ONE link
+of kind 1 names C: and the saved path, captioned `Hello`; installing it again
+and answering Yes again still leaves one; `SYSTEM.CFG` on C:, read on the
+host, carries it; after a QMP `system_reset` the link is back in its cell and
+a double-click opens HELLO; and a `WK_MEDIA` program (a plain record,
+MIDIRack's shape) to C: asks too, and Esc leaves the desktop as it was. Red
+with `wr_scask` asking on any medium, with `wr_scq`'s `WAH_PROGRAM` test
+gone, with `WK_MEDIA` records refused, and with either `OSAPI_DESK_ITEM`
+call taken out of `wr_scans`.
+
+#### 92.17.3 Sticky Apps on The Wire (`OS88_F_STIK`)
+
+A package whose header sets `OS88_F_STIK` (flags byte at +3 bit 7, §110.12.1)
+is a Sticky App, discovered by Locator's **Sticky Apps** menu from `STIKAPPS\`
+on the boot volume or any fixed disk (§110.12.2) rather than launched from a
+desktop shortcut icon. When **Add to Disk** lands one:
+
+- **Plain record (`DESKCALC.O88`).** Before writing chain item 0, `wr_write`
+  checks `[es:0]` = `'O8'`, `[es:2]` = `PKG_FMT`, and `[es:3]` bit 7
+  (`OS88_F_STIK`). When set, and the cold module is in (`[wr_ovlok]`), it
+  calls `wr_stikdir`: bank the folder the Save dialog chose
+  (`OSAPI_FILE_HERE`), stand at that volume's root (`OSAPI_FILE_GOTO_QM`),
+  create `STIKAPPS` if absent (`OSAPI_FILE_MKDIR`), and enter it (`wr_dive`).
+  The `.O88` therefore lands in `<vol>:\STIKAPPS\` wherever the dialog stood.
+  **Only then** is `[wr_isstik]` = 1. When `STIKAPPS` cannot be entered or
+  made (a FILE of that name, a full root directory) `wr_stikdir` goes back to
+  the banked folder with CF = 1, and the package lands there as any other
+  would, shortcut question included - never at the root under a toast that
+  says Sticky Apps.
+- **Archive record (`DESKCALC.WPK`, `--home STIKAPPS`).** An archive's `home`
+  is made under the chosen folder (92.13), which is `MEDIA` until the user
+  picks another (§38.10) - and `MEDIA\STIKAPPS` is a folder the Sticky Apps
+  menu never reads. So `wr_arcbase` hands a `home` of `STIKAPPS` to the cold
+  module's `wr_stikhome` (a case-blind compare, then `wr_stikdir`), which
+  makes it at the volume's root; any other `home`, or a failure, is made as
+  before. When `wr_arcwrite` then writes the first piece of a `WAH_PROGRAM`
+  entry whose bytes begin with `'O8'` and set `OS88_F_STIK`, it sets
+  `[wr_isstik]` = 1.
+- **No desktop shortcut prompt.** `wr_scq` returns immediately when
+  `[wr_isstik]` is non-zero: a Sticky App belongs to the Sticky Apps menu and
+  pins its own `'D'` row when opened (§110.2), not a desktop shortcut.
+- **Toast.** `wr_chaindone` says `<Title> added to Sticky Apps` on a disk
+  install with `[wr_isstik]` = 1. The write bumps `[dsk_wgen]` (§110.12.2), so
+  Locator's Sticky Apps menu re-scans on its very next press and lists the new
+  App with its 32x32 card and an `Add` button.
 
 ## 93. DOT DELIRIUM — a maze chase, sized from the surface (`apps/dotdel/`)
 
@@ -192462,8 +193492,11 @@ console and the ROM teletype both see them), **BS** rubs one out with BS,
 blank, BS, **Esc** rubs out the whole line, a full line rings `07h` and takes
 nothing, and **CR** is stored, echoed WITHOUT a line feed - DOS's own echo, and
 what a program that prints its own LF expects - and ends the call with the
-count at `[DX+1]`. An extended key is read and dropped. DOS's F1-F5 template
-keys are not served; neither is Ctrl-C inside the line. `AH=0Ch` with
+count at `[DX+1]`. An extended key is dropped: the line editor clears the owed
+scan in `dos_kpend` rather than reading it, because Ctrl-Break's `0000h` also
+arrives as `AL = 0` and owes none - a read there waited for the NEXT key and
+threw it away. DOS's F1-F5 template keys are not served; neither is Ctrl-C
+inside the line. `AH=0Ch` with
 `AL = 0Ah` flushes and then is this call, as DOS's is.
 
 **`dos_getkey` dropped half of every extended key.** The ROM answers an arrow
@@ -193537,7 +194570,10 @@ verbs print almost nothing, so quietly dropping `> FILE` would be
 indistinguishable from honouring it right up until somebody read the file and
 found it missing — §96.22's shape exactly, an answer of the wrong *kind*
 rather than a refusal. `> NUL`, which is what shelling-out code actually
-writes, sets a quiet flag and costs nothing.
+writes, sets a quiet flag and costs nothing. **An input redirection `<`
+refuses whatever its target**, `NUL` included: stdin is the cooked line editor
+(§96.7.4.1) and nothing records a redirection for it, so an accepted
+`PROG < NUL` ran the program reading the keyboard instead of end of file.
 
 **Whether a destination is a folder is asked of the DISK, not of the string.**
 `copy *.* C:\PRINCE` means *into* `PRINCE` if `PRINCE` is a directory and
@@ -196036,12 +197072,17 @@ So `dos_exe_setup` now sizes the block DOS's way: PSP + image + the larger of
 `e_minalloc` and `e_maxalloc` (`dos_exe_fit`), when that is LESS than the
 block it was given, and 0 - all of it - otherwise, which is every `FFFFh`
 program unchanged. `0`/`0` is "load high" and keeps everything too. The cut is
-made at the foot of `dos_psp_make`, because that is the one point every launch
+made in `dos_psp_make`, because that is the one point every launch
 path - DOS.O88's, `kern_dos`'s, and an `AH=4Bh` child's - reaches after the
 program's MCB exists: `dos_mcb_resize` splits a free block off the top, and
-`PSP:0002` and `[dos_ldpara]` follow it. A program that wants its memory back
-grows into that free neighbour with `AH=4Ah`, which §96.9.2's join already
-serves.
+`[dos_ldpara]` follows it. **It is made before any memory field is written**,
+so `PSP:0002` and the CP/M size at `PSP:0006` (and the `CALL 5` segment at
+`PSP:0008` derived from it, §96.21.4) all describe the cut block. Made at the
+routine's foot, after them, `0006h` still said the whole block (up to
+`FEF0h`) while `0002h` said the cut, and a program sizing itself from `0006h`
+wrote into the remainder its own `AH=48h` or a child was then handed. A
+program that wants its memory back grows into that free neighbour with
+`AH=4Ah`, which §96.9.2's join already serves.
 
 `tests/dostrap/maxal.asm` (row `dosmaxal`) is SORT's header by hand. IBM DOS
 3.30 answers its `PSP:0002` as **6Eh** paragraphs above the PSP and this DOS
@@ -197236,7 +198277,7 @@ sixteenth without moving it out of the PSP (`AH=67h`).
 The price is DOS's bss: 7 records of `FH_SIZEOF` (43) bytes, **301 bytes**,
 taken out of the arena a program is given. Nothing in the kernel moves.
 WIN16's `SetHandleCount` (§124.25.15) answers the table's size, so it
-answers 20 now rather than 13. `DOS_NFH` is not visible from WIN16's
+answers 20 now rather than 13 (since §124.34.4.4 it answers the ask, 20 at least). `DOS_NFH` is not visible from WIN16's
 assembly unit, so `W16_NHANDLE` restates it, with a comment saying it must
 follow.
 
@@ -197275,7 +198316,13 @@ pair it meets first goes through one of the two paths above.
 **A standard handle (0 to 4) duplicates as the DEVICE it is** - a §96.11.7
 device record: 0, 1 and 2 are `CON`, 3 is `AUX`, 4 is `PRN`. So a C runtime's
 `dup(1)` writes to the screen. Such a copy reads as `CON` opened by name does,
-end of file, not stdin's cooked line (§96.7.4.1).
+end of file, not stdin's cooked line (§96.7.4.1). **`AH=44h AL=00h` on any
+device record answers its device's word**, not a drive: `CON` `80D3h`, `NUL`
+`8084h`, `PRN` `A0C0h`, `AUX` `80C0h` - one table indexed by the `DOS_DEV_*`
+code, which the five standard handles reach through the same `.dstab` the
+copy is made from, so a copy and its original cannot answer differently
+(§96.22.1). Answered from `FH_VOL`'s drive bits, `dup(1)` said `0040h`, a file
+on drive 0, and a runtime's `isatty()` on the copy was false.
 
 **`46h`'s destination must be a FILE handle**, 5 or above: `CX` = 0..4 is
 refused with 6. Those five are the console and the ROM here (§96.11), not
@@ -206661,7 +207708,8 @@ the 128 KB cap actually produced, so the file window off the arena's top
 **rounded up to `DVW_STEPKB` = 16 KB**, the arena is freed, and `dos_run`
 sizes again from `.floor` - the posted compaction and its wake included,
 which skip the line that resets the cap to `DVW_DEFKB`, so a raise outlives
-the pass it posted. WordPerfect's window is **144 KB**.
+the pass it posted. WordPerfect 4.1's window was **144 KB**; a header whose
+MAXALLOC is FFFFh gets 32 KB of headroom on top since §96.54.2.2.
 
 **It is DOS's own rule, and it stops where DOS stops.** `e_minalloc` is what
 a program says it cannot load without; `e_maxalloc` (almost always `FFFFh`)
@@ -206730,6 +207778,62 @@ its trailing blank for the cell, so the row is no wider than it was: the
 five-wide field pads with blanks anyway. It is not
 shown when the machine itself has 128 KB or less, the machine being the
 figure then.
+
+##### 96.54.2.2 A header that says "all" gets headroom: WordPerfect 5.1
+
+**The field report** (an IBM 5155 Portable with a NEC V20, WordPerfect 5.1
+from `C:\DOS\WP51`): the first launch said *"Not enough RAM"*, the second
+*"WP.EXE ended, exit code 000"* and nothing else. Reproduced on MartyPC
+(`os8088_xt_hdd` and its V20 twin `os8088_xt_hdd_v20`, the user's own copy of
+WordPerfect): in the window, under an Automatic limit, WordPerfect loads,
+shows *"Insufficient memory to run WordPerfect"* for a second, clears its own
+screen and exits with code 0. It never opens `WP.FIL` and never calls
+`AH=48h` or `4Ah`: it sizes itself from the top-of-memory word at PSP:0002.
+
+**Its header understates it.** `WP.EXE` (228,352 bytes, EXEPACKed) asks
+`e_minalloc` = 1C25h paragraphs (112.6 KB) past a 222.2 KB image - about 335
+KB with the PSP - and `e_maxalloc` = FFFFh. WordPerfect itself refuses below
+about 361 KB from its PSP to the top of its block, and that is WordPerfect's
+rule and not this DOS's: under a real MS-DOS 6.22 (QEMU, a TSR leaving a
+measured amount free) it refuses with 360 KB free and runs with 366 KB, the
+same edge os8088 measures in a window (a block of 359.5 KB refuses, 363.5 KB
+runs; the full screen ran it at 375 KB). A real DOS hides the gap because an
+FFFFh header gets the largest free block. §96.54.2.1's raise granted the
+minimum rounded up to a step - **352 KB**, a block of 343.5 KB - so in a
+window WordPerfect 5.1 refused on every machine. The same exit, silent, is
+what a real DOS shows with too little free: WordPerfect clears the screen
+before it exits, so there is no message for this DOS to keep.
+
+**So the raise carries headroom when the header says "all".** `dvw_regrow`
+reads `e_maxalloc` from the sector it already has, and when it is FFFFh adds
+**`DVW_HEADKB` = 32 KB** before the rounding: WordPerfect 5.1's window is
+**384 KB**, a block of 375.5 KB. 32 is the least whole number of steps that
+holds it - one step more (368 KB, a block of 359.5 KB) was measured refusing.
+It is a margin and not a measurement of every program, as the step itself is:
+a program that wants more than its header plus 32 KB is still one to size by
+hand, and the field still takes a number.
+
+It changes nothing else §96.54.2.1 says. A program whose header names a
+MAXALLOC gets exactly the minimum, as before. The raise is a CAP and not a
+claim: `dos_run` claims the smaller of the cap and what the heap gives, so a
+machine with less than the raised figure but more than the minimum still
+runs the program - the headroom never turns a run into a refusal, and a
+machine with less than the minimum says *"Not enough RAM"*, as it did. The
+window's cost is the headroom itself, 32 KB more of the heap held for the
+run, which a second window (`tests/doswtwo.py`) does not feel: its programs
+are smaller than 128 KB and are never raised.
+
+`tests/dostrap/dwhead.asm` is the fixture - MINALLOC past 128 KB, MAXALLOC
+FFFFh, and a program that refuses unless its block holds 24 KB more than its
+header asked, which is under the headroom and over one step's slack - and
+`doswgrow`'s leg 3 runs it from the window's prompt: red without the add
+(`DWHEAD INSUFFICIENT`), green with it. Leg 2's bound on `DWBIG`'s cap carries
+the headroom too, its header being FFFFh.
+
+**Cost**, measured: the windowed part (`doswp.bin`) **+10 bytes**, a `cmp`
+of the header word, a `jne` and an `add`; nothing resident, nothing in the
+core or the kernel. `DOS.O88` on the system disk +10 bytes packed, the
+one-image `dos.o88` +18.
 
 #### 96.54.3 What a window costs a running program, and the exchange as copies
 
@@ -223650,7 +224754,12 @@ that holds a `00-VIDS.TXT` - `herc/`, `cga/` and `vga/`, the owner's - as
   exception, the owner's (2026-11-16): the CGA disk leaves the Browser
   off**, and its `BROWSER.HTM` with it. Wire Arena and Browser 1.7 put the
   derived install 10 clusters past the ST11R volume, and the 5150 that
-  disk is for has no network card.
+  disk is for has no network card. **A second, the owner's (2026-12-08): it leaves
+  off what an 8088 with CGA cannot use** - `CDROM.DRV`, `COLDHMA.SYS`,
+  `XMEM.DRV`, `CPWIDE.DRV` and `VESA.DRV`, 24.3.1.6's list for the 360KB
+  system disk without `JOYSTICK.DRV`, since a 5150 can have a game port.
+  The derived install had grown 19 clusters past the volume; the five are
+  20.
 - **A shortcut on the desktop for the guide and every demo video**
   (2026-11-09, the owner's layout): `tools/os88deskcfg.py` writes a
   SYSTEM.CFG that is 26.8.6's trailer behind a settings head carrying ONE
@@ -238336,9 +239445,11 @@ room to save; §24.3.1.3 took Mines off that disk, and it is 346, 8 free.
 - **Hercules is not looked at on the glass here**: QEMU cannot show it
   (docs/HERCULES-TESTING.md). Its layout is MID on 1bpp, the two halves
   CGA and VGA each check; a MartyPC or 86Box look is owed.
-- **One of the other Apps in the mockup** (Calculator) is not built: the
-  menu lists what `STIKAPPS\` holds, so today it lists three - the Desk
-  Calendar, Sticky Note (§110.13) and the Desk Clock (§110.14).
+- **The fourth App in the mockup (Desk Calculator)** is built (§110.16) as a
+  Wire-downloadable Sticky App (`DESKCALC.O88` / `DESKCALC.WPK`), rather than
+  pre-installed on the tight system floppies. Once installed into `STIKAPPS\`
+  via The Wire (§92.17.3), the menu lists it beside the Desk Calendar, Sticky
+  Note (§110.13) and Desk Clock (§110.14).
 - **A keyboard-only drop**: like every bar menu, the panel is reached by the
   pointer or the keyboard mouse (§9.6); it does not step by item as
   `menu_kbnav` does for a pull-down.
@@ -239198,6 +240309,498 @@ version-1 caller sets no DX, so a package and a library of different
 versions refuse to bind (`No desk layer (DESK.DRV)`) rather than meet. Its tests read the
 state with `os88stik.state_off(lib, ...)` rather than `widget_off`, and
 `t_stik` has NASM hold its `stik_st` to `os88stik.lib_st_abs()`.
+
+### 110.16 Desk Calculator (`apps/deskcalc/`)
+
+The fourth Sticky App — the Desk Calculator from §110.12's mockup: a compact,
+single-card 1980s skeuomorphic calculator pinned directly to the desktop beside
+Sheet, Word, or Note Pad with no dock tile and **zero idle redraws**. It ships
+as a Wire-downloadable Sticky App (`DESKCALC.O88` and `DESKCALC.WPK` with
+`--home STIKAPPS`, §92.17.3), omitted from the system floppies, built on the
+shared Sticky App library (`STIK_LIB`, `STIK_DESKONLY`, `STIK_VARFACE`,
+§110.15), with state in `SYSTEM\APPDATA\DESKCALC.DAT`. Label prefix `ka_`
+(art include `kcart_`).
+
+```
+apps/deskcalc/deskcalc.asm  header, icon, card, payload, bss, entry, menus, keys,
+                            tick, clipboard
+apps/deskcalc/kamath.inc    DEC 9-digit sign-magnitude decimal (§65.2) + HEX 32-bit
+                            unsigned integer & bitwise ops + running tape ring
+apps/deskcalc/kadraw.inc    1- or 4-plane RAM composer (BLITP / BLIT1), desktop
+                            ground sampler, 3D bevelled keys, 7-seg LCD, paper tape
+tools/os88dcart.py          host art generator -> build/dcart.inc (7-seg digits
+                            for TALL/MID/COMPACT, 5x7 small caps, key symbols)
+```
+
+#### 110.16.1 Layouts, sizes and themes
+
+ONE card (`STIK_FACE_W` = 160 px, 20 cells; frame 162 px, default `STIK_RIGHT`
+= 240). The height changes via `STIK_VARFACE` (`stik_resize`) when the user
+toggles **HEX programmer mode** (adds a 6-key `A–F` row) or the **running paper
+tape** (emerges out of the top slot of the calculator body, 136 px wide with
+sampled desktop ground either side and a serrated torn top edge). Every
+combination fits inside `STIKL_CARDS`'s 255-row byte ceiling and inside the
+CGA desktop band:
+
+| layout | screen class | base (DEC) | + HEX row | + Paper Tape | HEX + Tape | LCD digit | tape rows |
+|---|---|---:|---:|---:|---:|---|---:|
+| TALL | VGA (>= 400 rows) | 160 x 171 | 160 x 191 | 160 x 220 | 160 x 240 | 11 x 18 | 4 |
+| MID | EGA / Hercules (300..399) | 160 x 142 | 160 x 159 | 160 x 177 | 160 x 194 | 11 x 14 | 3 |
+| COMPACT | CGA (< 300 rows) | 160 x 109 | 160 x 122 | 160 x 133 | 160 x 146 | 11 x 10 | 2 |
+
+**Skeuomorphic hardware face & themes.** Two 4bpp themes (`View` menu, greyed on
+1bpp) plus an automatic high-contrast 1bpp rendering for Hercules and CGA, all
+driven through one logical-colour table (`ka_lc`, Desk Clock's pattern):
+
+- **Classic LCD (default):** dark charcoal bevelled casing (`CDGRAY` with
+  `CLGRAY` top-left highlight and `CBLACK` bottom-right shadow), decorative
+  4-cell bronze solar panel on TALL/MID, sunken sage-green LCD (`CLGREEN` glass,
+  `CGREEN` inner top shadow, sharp `CBLACK` 7-segment digits and small-caps
+  status line), warm white digit keys (`CWHITE`), cool grey operator keys
+  (`CLGRAY`), iconic orange-red `C` key (`CLRED`), teal `=` key (`CCYAN`), dark
+  blue `A–F` programmer keys (`CBLUE`), white paper tape with torn top edge.
+- **Amber LED:** same charcoal casing and keycap palette, with a smoked `CBLACK`
+  display well and glowing amber (`CYELLOW` + `CLRED` dither) 7-segment digits.
+- **1bpp (Hercules, CGA):** dithered bezel with crisp black outer frame, white
+  LCD glass with black 7-segment digits, white digit/op keys with bold 2px
+  bottom-right drop shadow, solid black `C`, `=`, and `A–F` keys with white
+  legends, white paper tape with crisp black torn outline.
+
+#### 110.16.2 Drawing, art generator and zero idle redraws
+
+- **`tools/os88dcart.py`** generates `build/dcart.inc` deterministically from
+  pure Python: slanted 7-segment digits (`0`–`9`, `A`–`F`, `-`, `E`, `r`, ` `)
+  at 18, 14 and 10 rows (`mitre` for 18, `block` for 14 and 10), a 5x7
+  small-caps font for bezel/LCD/tape/key legends, and key icons (`←`, `±`, `÷`,
+  `×`, `−`, `+`, `=`, `%`, `~`, `&`, `|`). `--selfcheck` asserts every digit is
+  distinct, `8` is the union of all 7 segments, and every size matches its equ;
+  `kadraw.inc` refuses to assemble when `ka_ltab`'s digit heights are not
+  the generated `KCART_D?_H`.
+- **Every pixel composed once** (`kadraw.inc`): slabs up to 40 rows composed in
+  RAM (`ka_band`, 3,200 bytes for 4 planes x 20 bytes x 40 rows) and committed
+  with ONE `OSAPI_GFX_BLITP` (DI bit 14, colour) or ONE `OSAPI_GFX_BLIT1`
+  (1bpp). A paint composes and puts down only the byte columns its damage
+  reaches (`[stik_dmg]`, widened to whole bytes: `[ka_cx0]`..`[ka_cx1]`,
+  Desk Clock's `dk_cols`), and keys outside them are not drawn. Each layer
+  fills only what stays visible: the body skips the LCD well, the well's black
+  is its frame around the glass, a key's black is its 1 px border and its face
+  is filled inside the bevel ring. A rectangle is ONE `ka_rect` call and a
+  digit or a 5x7 glyph ONE `ka_mblk` call, every plane's rows walked inside
+  it: a call per row was ~0.5 ms on a 4.77 MHz 8088, and a key row made ~400. Rounded body corners and margins beside the narrower paper tape
+  sample the desktop ground off the include's left ground column (`ka_gsample`,
+  handling both 4bpp planar and VESA 8bpp/16bpp packed displays).
+- **Incremental redraw & zero idle redraws:** a key press/release redraws ONLY
+  that one key, its rows and its own 5 byte columns (4 on the HEX row) of the
+  20 (1 blit); a digit/result update redraws ONLY the LCD glass (x 8..151 of
+  the well rows, 1 blit); and a new tape entry redraws ONLY the printed rows
+  (`KL_TY0` + `KL_TROWS` x `KL_TRH`: 40 rows on TALL, 1 blit - the torn edge
+  and the feed slot never change). A typed key runs its action, and so paints
+  the LCD, BEFORE its key's flash, so the result shows a paint sooner.
+- **Measured** on MartyPC's 4.77 MHz XT (`os8088_xt_vga`, TALL, 4bpp) and
+  5150 (`os8088_5150_herc` MID, `os8088_5150_cga` COMPACT, 1bpp), per typed
+  key (one to four digits shown, and `+`) - the result on the glass, from
+  `W_ONKEY` to the LCD paint's end, and the three paints' sum (LCD, key down,
+  key up), after (before): VGA **52-86 ms / 123-161 ms** (~470 ms / ~700 ms);
+  Hercules 24-39 / 55-73 ms (~220 / 330 ms); CGA 22-36 / 50-67 ms (~170 /
+  255 ms). `=` with the tape shown on VGA: **0.20 s**
+  (1.0 s). A whole card with the tape (a mode toggle, an uncover): VGA
+  **0.96 s** (1.94 s), Hercules 0.39 s (0.92 s), CGA 0.35 s (0.72 s).
+  `STIK_ONTICK` (`ka_tick`) checks only whether a keyboard flash (`KA_FLASH` =
+  3 ticks) has expired; when idle (`[ka_fkey]` = 0FFh), it returns immediately
+  with zero drawing calls.
+- Pressing any non-button area of the bezel drags the widget
+  (`OSAPI_WM_DESK` DRAG), as the tag and Desk Clock do.
+
+#### 110.16.3 Arithmetic, programmer mode, tape and clipboard
+
+- **DEC mode:** 9-digit sign-magnitude floating decimal (§65.2: 32-bit
+  magnitude 0..999,999,999, decimal places 0..8, sign byte, 64-bit unsigned
+  intermediates with half-up rounding). Supports `+`, `-`, `*`, `/`, `=`,
+  repeat-`=`, `.`, `±` (negate), `%` (percent), `←` (backspace), `CE`, `C`.
+  **Rounding happens once**: `ka_qpack` drops digits without rounding and
+  rounds half-up on the last one dropped, and `ka_dec_div` hands it its own
+  remainder's half-up as that digit (`ka_qpackr`, BH = 5) for the case where
+  none is dropped - so `0.00000449 / 100` is `0.00000004`, never the
+  `...49 -> ...5 -> up` of rounding each digit. With `+` or `-` pending, `%`
+  is `acc * cur / 100` as ONE product carrying two more decimal places
+  (`ka_dec_mulx`, CH = 2), so `100000000 + 10 %` is `10000000`, not an
+  overflow of the nine-digit product. A value that `%`, `NOT`, a shift or a
+  tape recall puts in the entry is an operand (`[ka_opnd]`): the next
+  operator evaluates with it rather than replacing the pending one
+  (`50 + 10 % + 1 =` is `56`).
+- **HEX programmer mode:** 32-bit unsigned integer (`0`..`FFFFFFFF`, up to 8
+  hex digits). Adds the 6-key `A–F` row; relabels keypad `±`, `%`, `.` to `~`
+  (bitwise NOT), `&` (bitwise AND), `|` (bitwise OR). Supports `+`, `-`, `*`,
+  `/` (unsigned 32-bit), `AND` (`&`), `OR` (`|`), `XOR` (`^`), `NOT` (`~`),
+  `SHL` (`<`, shift left 1) and `SHR` (`>`, shift right 1).
+- **Live DEC <-> HEX conversion:** DEC -> HEX truncates to integer part (two's
+  complement if negative). HEX -> DEC converts unsigned values <= 999,999,999
+  exact, negative two's-complement values down to -999,999,999 as negative
+  decimal, and sets `Err` outside [-999,999,999, +999,999,999]. Pending
+  operators clear on mode switch.
+- **Running paper tape:** 8-entry ring storing formatted text (up to 21 chars)
+  plus the result value and mode; the newest 4/3/2 lines display at the bottom
+  of the paper strip near the feed slot. Clicking a visible tape row recalls
+  its result into the entry.
+- **Clipboard:** `Edit > Copy` (`Ctrl+C`) formats the current display string
+  and writes it with `OSAPI_CLIP_PUT`. `Edit > Paste` (`Ctrl+V`) reads with
+  `OSAPI_CLIP_GET`, parses decimal (skipping whitespace and `,`) in DEC mode or
+  hex (accepting optional `0x`/`0X`/`$` prefix) in HEX mode, and loads it into
+  the entry. A clipboard that is not a number the LCD can hold shows `Err`
+  rather than loading another one: longer than the 31-byte buffer
+  (`OSAPI_CLIP_GET`'s AX > CX), a second `.`, an integer digit past nine, or
+  a ninth hex digit (decimals past the eighth are dropped, as typing drops
+  them). A paste or a tape recall in the `Err` state starts over first
+  (`ka_reset`), as a typed digit does.
+
+#### 110.16.4 Menus and keys
+
+Menus while the widget owns the bar: **Calculator** (`Clear`, `Clear Entry`,
+`Copy`, `Paste`, `Close`), **Mode** (`Decimal`, `Hex (32-bit)`, `AND (&)`,
+`OR (|)`, `XOR (^)`, `NOT (~)`, `Shift Left (<<)`, `Shift Right (>>)` — the six
+bitwise items greyed in DEC mode), **View** (`Paper Tape`, `Clear Tape` greyed
+when empty, `Classic LCD`, `Amber LED` — themes greyed on 1bpp). About
+(`OSAPI_ABOUT_SET`) is a toast.
+
+| key | action |
+|---|---|
+| `0`–`9` | enter digit (both modes) |
+| `A`–`F` / `a`–`f` | enter hex digit (HEX mode) |
+| `.` | decimal point (DEC mode); the keypad's with NumLock (AH = 53h, AL = `.`) too |
+| `+`, `-`, `*`, `/` | binary arithmetic operator |
+| `Enter`, `=` | evaluate (repeats last op on consecutive presses) |
+| `Backspace` | delete last digit |
+| `Delete` | Clear Entry (`CE`): AH = 53h with any AL but `.` |
+| `c` (without Ctrl) | Clear (`C`) |
+| `Esc` | Clear if non-zero/error/pending, else hand bar back |
+| `n` / `F9` | negate (`±`, DEC mode) |
+| `%` | percent (DEC mode) |
+| `&`, `\|`, `^`, `~`, `<`, `>` | bitwise `AND`, `OR`, `XOR`, `NOT`, `<<`, `>>` (HEX mode) |
+| `h` / `x` | toggle DEC / HEX programmer mode |
+| `t` | toggle running paper tape |
+| `Ctrl+C`, `Ctrl+V` | Copy (`OSAPI_CLIP_PUT`), Paste (`OSAPI_CLIP_GET`) |
+
+#### 110.16.5 State file (`SYSTEM\APPDATA\DESKCALC.DAT`), payload v1
+
+| off | size | field |
+|---|---|---|
+| +0 | 1 | `KAP_FLAGS`: bit 0 `KAF_HEX` (HEX mode), bit 1 `KAF_TAPE` (tape shown), bit 7 `KAF_INIT` |
+| +1 | 1 | `KAP_THEME`: 0 Classic LCD, 1 Amber LED |
+| +2 | 14 | reserved (0, trimmed on save) |
+
+#### 110.16.6 Where it ships and what it costs
+
+Wire-downloadable (`make deskcalc` -> `build/deskcalc.o88`, `make deskcalc-wpk`
+-> `build/DESKCALC.WPK` with `--home STIKAPPS`). Omitted from system floppies.
+**Zero kernel bytes.** Measured sizes:
+
+| artefact | bytes |
+|---|---:|
+| `deskcalc.bin` (unpacked image, incl. 1,981 B art + 288 B prefix + `STIK_LIB` block) | 13,392 |
+| bss (incl. 3,200 B 4-plane composer band + 256 B tape ring) | 4,016 (17 KB total claim, exactly: 17,408 B) |
+| `DESKCALC.O88` (LZB+E8 packed on disk: 17 sectors, of the 8,704 bytes a 360 KB system disk has free beside a new `STIKAPPS\` - LZ4's 9,400 does not fit, which `deskcalcherc` finds) | 8,533 (17 clusters of 512 B, 171 B spare) |
+| `DESKCALC.WPK` (Wire archive, `--home STIKAPPS`) | 8,629 |
+| `THEWIRE.O88` Sticky App delta (§92.17.3) | 12,269 resident (+116, 19 under 12,288), 1,344 `.modc` (+83), 10,432 packed (+0 clusters) |
+| kernel (`kern_big`, `kern_small`, `kern_emu`, `kern_mega`) | **+0** |
+
+### 110.17 Desk Mixer (`apps/deskmix/`)
+
+The fifth Sticky App — a compact, single-card hardware mixer widget pinned
+directly to the desktop beside other windows with no dock tile and **zero idle
+redraws**. It ships exclusively as a Wire-downloadable Sticky App (`DESKMIX.O88`
+and `DESKMIX.WPK` with `--home STIKAPPS`, §92.17.3), omitted from the system
+floppies, built on the shared Sticky App library (`STIK_LIB`, `STIK_DESKONLY`,
+`STIK_VARFACE`, §110.15), with state in `SYSTEM\APPDATA\DESKMIX.DAT`. Label
+prefix `dm_` (art include `dmart_`). No CD transport panel or CD/MIX tab strip is
+built. Its program name is `Desk Mixer`, never `Mixer`: that is `MIXER.O88`'s, and
+the program name is what `stik_single` (§110.5.2) and the Sticky Apps menu's
+census match, so a shared one would refuse the widget while the full Mixer runs
+and let the menu close the full Mixer. The window title, card and name tag say
+`Mixer`.
+
+```
+apps/deskmix/deskmix.asm    header, icon, card, payload, bss, entry, menus, keys, drag, wake launch
+apps/deskmix/dmmix.inc      SOUND.DRV polling, stereo ratio scaling, mute/unmute, zero-idle tick
+apps/deskmix/dmdraw.inc     1- or 4-plane RAM composer (BLITP / BLIT1), desktop ground sampler,
+                            Full / Compact layouts, incremental redraws, hit-test
+tools/os88dmart.py          host art generator -> build/dmart.inc (5x7 small caps + northeast arrow)
+```
+
+#### 110.17.1 Layouts, sizes and appearance
+
+ONE card (`STIK_FACE_W` = 192 px, 24 cells; outer frame 194 px, default
+`STIK_RIGHT` = 240). Height changes via `STIK_VARFACE` (`stik_resize`) when
+toggling **Compact** mode on TALL/MID; CGA (`COMPACT`) always shows the
+single-row bar:
+
+| layout | screen class | Full (Master, Wave, 3rd ch + Mute/Mixer) | Compact (Master + `[M]` + track + pct) |
+|---|---|---:|---:|
+| TALL | VGA (>= 400 rows) | 192 x 104 (outer 194 x 120) | 192 x 30 (outer 194 x 46) |
+| MID | EGA / Hercules (300..399) | 192 x 87 (outer 194 x 101) | 192 x 28 (outer 194 x 42) |
+| COMPACT | CGA (< 300 rows) | — (always Compact) | 192 x 27 (outer 194 x 41) |
+
+- **Skeuomorphic hardware face:** bevelled light-grey chassis (`CLGRAY` with
+  `CWHITE` top-left highlight and `CDGRAY` bottom-right shadow, 1px rounded
+  corners sampling the desktop ground; crisp white with black border on 1bpp
+  adapters), recessed horizontal rails with 5 engraved tick marks (0%, 25%, 50%,
+  75%, 100%), 9 px bevelled ridged thumbs, right-aligned percentage labels, and
+  3D bevelled `[ Mute ]` (bright red `CLRED` with `CWHITE` text when muted,
+  inverted black/white on 1bpp) and `[ Mixer ↗ ]` buttons.
+- **Keyboard focus:** in Full mode a 3 px black wedge at `x = 3..5` points at the
+  focused slider's label (`dm_sel`, §110.17.4), so the arrow keys' target is
+  visible on every adapter.
+- **Unavailable state:** when `SOUND.DRV` is absent or reports no hardware mixer
+  (`dm_mask == 0`), the chassis renders `NO SOUND MIXER` / `LOAD SOUND.DRV` with
+  greyed buttons and remains draggable as a desk widget. A greyed button's frame,
+  shadow and caption all take `LC_DIS` (§47 rule 2): `CDGRAY` on colour, the 50%
+  checkerboard on 1bpp (rule 3). The `LOAD SOUND.DRV` hint is an instruction,
+  not a control, and stays solid black on 1bpp (`LC_BSH`'s ink).
+
+#### 110.17.2 Drawing, art generator and zero idle redraws
+
+- **`tools/os88dmart.py`** generates `build/dmart.inc` deterministically from
+  pure Python: 42 5x7 small-caps glyphs (`A`–`Z`, `0`–`9`, space, `%`, `/`, `-`,
+  `.`, and northeast arrow `↗` mapped to `^`). `--selfcheck` verifies 5x7 bounds,
+  uniqueness, and determinism.
+- **Every pixel composed once** (`dmdraw.inc`), inheriting Desk Calculator's
+  XT optimizations (§110.16.2): slabs up to 36 rows composed in `dm_band` (3,456 B
+  for 4 planes x 24 bytes x 36 rows) and committed with ONE `OSAPI_GFX_BLITP`
+  (`DI | 4000h`) or ONE `OSAPI_GFX_BLIT1`. `dm_rect` walks all planes and rows
+  in one call; `dm_mblk` splits a 5x7 glyph across 2 byte columns once before
+  walking planes; `dm_pcard` composes and blits only the byte columns touched by
+  `[stik_dmg]`.
+- **Incremental redraw & zero idle redraws:**
+  - Dragging or stepping a slider redraws ONLY that slider's track + percentage
+    (`x = 48..183` on Full, `69..183` on Compact: 1 narrow card region), and is
+    a complete no-op when the pointer stays within the same integer percentage.
+  - Pressing/releasing a button redraws ONLY that button's columns (1 narrow
+    region).
+  - Moving the keyboard focus (`Up`/`Down`/`Tab`, or pressing another slider)
+    redraws ONLY the wedge + label columns (`x = 0..42`) of the three rows
+    (`dm_focus`: 1 narrow region, 2 blits, what the old and new rows cost
+    apart); an unchanged focus draws nothing.
+  - Toggling Mute on Compact redraws `[M]` + track + pct together in **1 blit**;
+    on Full/MID, Master row + Mute button schedule 2 narrow draws.
+  - `dm_tick` (`STIK_ONTICK`) polls `SOUND.DRV` every ~2 s (`STIK_TICKS`); when
+    nothing changed externally, it returns immediately with **zero drawing
+    calls** (`17,264`–`17,266` cycles = `3.62 ms` on 4.77 MHz XT, **0 blits**).
+    During a slider drag it polls nothing and answers CF = 1, so a save owed
+    to `DESKMIX.DAT` waits for the drag to end rather than freezing the thumb
+    for seconds of disk (§110.6).
+
+#### 110.17.3 Hardware mixer control, mute and full Mixer launch
+
+- **Channels:** Slot 0 = Master (`0`), Slot 1 = Wave / PCM (`1`), Slot 2 = user-
+  selectable (`2` FM default, `3` CD, `4` Line, `9` Aux B, falling back to FM if
+  absent from `SNDV_MIXINFO`'s mask). Smooth 0..100 positions are preserved during
+  drags across quantized hardware steps while preserving stereo L/R ratio from
+  the drag-start baseline (`dm_scale`, §34.15).
+- **Mute:** saves current Master L/R pair and smooth level into `DESKMIX.DAT`
+  (`DMP_PRE_L/R/LVL`), writes `(0, 0)` to Master, and sets `DMF_MUTED`; unmuting
+  restores the exact pre-mute L/R pair. External non-zero writes to Master clear
+  `DMF_MUTED` on the next poll.
+- **Every gesture reads the hardware first.** Mute (button, `M`, menu), a key
+  step (`Left`/`Right`/`-`/`+`/`Home`/`End`) and a slider press run `dm_sync`,
+  `dm_tick`'s poll and its repaint of whatever changed, before acting, so they
+  act on the level as it is now (for instance one just set in `MIXER.O88` or the
+  menu-bar popup), not as the last ~2 s beat saw it. That costs 5 driver calls,
+  about the idle poll's 3.6 ms. Choosing a 3rd channel repaints through the same
+  path: the new channel's row whole, the other rows and Mute from the poll's
+  dirty bits, and the whole card if the mask changed.
+- **Open Full Mixer (`[ Mixer ↗ ]`):** defers via `OSAPI_WM_WAKE` (`dm_wake`)
+  so the gfx lock is free (§21.5), scans fixed disks then removable volumes for
+  `APPS\MIXER.O88` (or root `MIXER.O88`), and starts it with `OSAPI_PKG_START`.
+
+#### 110.17.4 Menus and keys
+
+Menus while the widget owns the bar: **Mixer** (`Mute  M`, `Open Full Mixer...  O`,
+`Close`), **Channel** (`FM / MIDI`, `CD`, `Line`, `Aux B` — greyed when unavailable
+or Compact), **View** (`Compact  C` — greyed on CGA). About is a toast. While no
+mixer answers (`dm_mask == 0`) the `[ Mixer ↗ ]` button is greyed, and so are
+`Mute` and `Open Full Mixer...`; `M`, `O` and `Enter` do nothing (§47).
+
+| key | action |
+|---|---|
+| `Up` / `Down` / `Tab` | cycle focused slider (Full mode; the wedge left of its label moves) |
+| `Left` / `Right` | step focused slider `-5%` / `+5%` |
+| `-` / `+` (`=`) | fine step `-1%` / `+1%` |
+| `Home` / `End` | set focused slider to `0%` / `100%` |
+| `M` | toggle Master Mute |
+| `C` | toggle Compact view (TALL/MID) |
+| `O` / `Enter` | launch full `MIXER.O88` |
+| `Esc` | hand menu bar back to Locator |
+
+#### 110.17.5 State file (`SYSTEM\APPDATA\DESKMIX.DAT`), payload v1
+
+| off | size | field |
+|---|---|---|
+| +0 | 1 | `DMP_FLAGS`: bit 0 `DMF_COMPACT`, bit 1 `DMF_MUTED`, bit 7 `DMF_INIT` |
+| +1 | 1 | `DMP_CH3`: 3rd channel ID (`2` FM, `3` CD, `4` Line, `9` Aux B) |
+| +2 | 1 | `DMP_PRE_L`: saved pre-mute Master left (0..100, default 80) |
+| +3 | 1 | `DMP_PRE_R`: saved pre-mute Master right (0..100, default 80) |
+| +4 | 1 | `DMP_PRE_LVL`: saved pre-mute Master smooth level (0..100, default 80) |
+| +5 | 11 | reserved (0, trimmed on save) |
+
+#### 110.17.6 Where it ships and what it costs
+
+Wire-downloadable (`make deskmix` -> `build/deskmix.o88`, `make deskmix-wpk`
+-> `build/DESKMIX.WPK` with `--home STIKAPPS`). Omitted from system floppies.
+**Zero kernel bytes.** Measured sizes:
+
+| artefact | bytes |
+|---|---:|
+| `deskmix.bin` (unpacked image, incl. 357 B art + 288 B prefix + `STIK_LIB` block) | 8,000 |
+| bss (incl. 3,456 B 4-plane composer band) | 3,776 (11,776 B total: 11.5 KB claim) |
+| `DESKMIX.O88` (LZB+E8 packed on disk: 12 clusters of 512 B) | 5,681 |
+| `DESKMIX.WPK` (Wire archive, `--home STIKAPPS`) | 5,777 |
+| kernel (`kern_big`, `kern_small`, `kern_emu`, `kern_mega`) | **+0** |
+
+Measured on MartyPC at **4.77 MHz** (`4,772,727 Hz`, cycle-accurate CPU breakpoints
+on `dm_onkey`, `dm_pcard`, `dm_tick` and kernel `OSAPI_GFX_BLIT*`):
+
+| operation | VGA TALL 4bpp (192x104) | Hercules MID 1bpp (192x87) | CGA COMPACT 1bpp (192x27) |
+|---|---:|---:|---:|
+| Slider step reaction (`dm_onkey` total) | 250,088 cyc (52.4 ms) | 143,636 cyc (30.1 ms) | 136,347 cyc (28.6 ms) |
+| Slider step paint (`dm_pcard`) | 202,132 cyc (42.4 ms) | 98,118 cyc (20.6 ms) | 86,754 cyc (18.2 ms) |
+| Mute toggle reaction (`dm_onkey` total) | 478,771 cyc (100.3 ms) | 247,539 cyc (51.9 ms) | 190,247 cyc (39.9 ms) |
+| Full / Compact card paint (`dm_pcard`) | 313.1 ms / 100.9 ms | 128.2 ms / 43.2 ms | — / 42.9 ms |
+| Idle poll (`dm_tick`, **0 blits**) | 17,264 cyc (3.62 ms) | 17,266 cyc (3.62 ms) | 17,266 cyc (3.62 ms) |
+
+Both reaction rows include the gesture's `dm_sync` (§110.17.3), one idle poll
+of about 17,300 cycles. Against the same build without the focus wedge and the
+greyed button frame (§110.17.1), the step and Compact paints are unchanged and
+a Full card paint costs 3,312 cycles (0.7 ms) more on Hercules and 6,912
+(1.4 ms) more on VGA. A timer tick of about 4,200 cycles that lands inside a
+measured window moves a figure by about 0.9 ms between runs: the CGA step and
+mute paints here carry one that the comparison run did not.
+
+### 110.18 Desk CD (`apps/deskcd/`)
+
+Desktop CD audio remote (`DESKCD.O88`, `DESKCD.WPK`), a Wire-downloadable
+`STIK_WIDGET` sibling to CDRack (§119) built on `STIK_LIB` + `STIK_VARFACE`
+(`DESK.DRV` §110.15) with Desk Calculator's XT RAM-composer optimizations
+(§110.16.2). Label prefix `dk_`.
+
+#### 110.18.1 Driver boundary and honest degraded states
+
+All drive access runs in the UI task via `OSAPI_DRV_CALL` (`BH = DRVC_CD`,
+`drivers/cdrom/cdpkg.inc`): `CDV_IDENT`, `CDV_DISC` (cached per media
+generation), `CDV_STATUS`, `CDV_PLAY`, `CDV_PAUSE`, `CDV_RESUME`, `CDV_STOP`,
+`CDV_EJECT`, and `CDV_VOLUME`. Zero port I/O in the package; runs above 1 MB
+with `OS88_HIGH | OS88_HIGHMEM`.
+
+- No `CDROM.DRV` loaded -> LCD shows `NO CD DRIVER`; transport and volume disabled.
+- Empty tray -> `NO DISC`; only Eject stays enabled.
+- Data disc (first track is data and 0 audio tracks) -> `DATA DISC`; only Eject active.
+- Drive reports `CDE_NOAUDIO` (e.g. QEMU ATAPI `cdromsim`) on `CDV_STATUS` when
+  playing/starting -> `NO CD AUDIO`. While `CDS_IDLE`, `dk_poll` still asks
+  `CDV_STATUS`, so a play CDRack started is adopted (track, time, Pause and
+  Stop); a `CDE_NOAUDIO` answer there falls back to `CDV_DISC`'s media
+  generation, so a recognized audio TOC stays visible until Play or a tray
+  change. A `CDS_IDLE` answer during a play (a stop from elsewhere, or a
+  completion another poller read first) clears the time and the play as Desk
+  CD's own, so it does not wrap for Repeat.
+- Drive not ready or not answering -> `DRIVE ERROR`. The probe runs again only
+  every 15th beat (`DK_ERRN`, ~30 s) or at once on Eject: a not-ready drive
+  holds `cd_cmd` ~15 s and a silent one 20 s (`CD_CMD_T`) on the UI task with
+  the gfx lock held, so a probe every 2 s beat would leave the desktop frozen
+  most of the time.
+
+#### 110.18.2 Layout, themes, and incremental redraw
+
+Fixed 176 px client width (`STIK_FACE_W 176`, frame `178` px):
+
+- **TALL (`176x104` client, `vid_h >= 400`)**: top dark LCD bezel (`Green` or
+  `Amber` theme on VGA/EGA; inverted on 1bpp) showing `TRK XX/YY`, `R`, `MM:SS`,
+  7x7 status marker, and clickable progress/seek bar; 5 transport buttons
+  (`Prev`, `Play/Pause`, `Stop`, `Next`, `Eject` — 11x11 icons from
+  `tools/os88dkart.py`); bottom `VOL` slider rail and `XX%`.
+- **MID (`176x90` client, `300 <= vid_h < 400`)**: same LCD + 5 buttons + `VOL`
+  strip sized cleanly for 350/348-line EGA and Hercules.
+- **COMPACT (`176x56` client, `vid_h < 300`; `View -> Compact` gives the same
+  face on TALL at `176x58` and on MID at `176x56`)**:
+  single-row `TRK XX/YY MM:SS` readout + `[R]` Repeat toggle + `[↗]` open
+  `CDRACK.O88` button over 5 compact 9x9 transport buttons (volume adjusted via
+  the `+`/`-` keys only; the `CD` menu has no volume item).
+
+A disabled transport button's frame, shadow and icon all take `LC_DIS` (§47
+rule 2): `CDGRAY` on colour, the 50% checkerboard on 1bpp (rule 3), as Desk
+Mixer's greyed buttons (§110.17.1). `VOL`, its rail and `--%` take it too when
+the drive has no volume control.
+
+`apps/deskcd/dkdraw.inc` composes rectangles (`dk_rect`) and glyphs/icons
+(`dk_mblk`/`dk_mblk16`) into the 3,344 B `dk_band` buffer (`22x38x4`) and
+flushes column-clipped `OSAPI_GFX_BLIT1` slabs (`dk_draw_lcd`, `dk_draw_secs`,
+`dk_draw_btn`, `dk_draw_vol`, `dk_rall`) while preserving `ES = KERNEL_SEG`
+across callbacks. What changed decides the region: `dk_snap` records the face
+before a poll or a transport action and `dk_refresh` compares after it. A
+state or volume-control change repaints the card. A play change repaints the
+LCD (`x = 8..167`, inside the glass's fixed edge columns) plus Play and Stop. A
+volume change repaints the slider row, and a track change repaints the LCD. A
+seconds-only change (`dk_draw_secs`) repaints just the `MM:SS` cells, plus the
+progress fill's columns between the old and new widths when the bar moved (1 px
+or less a second on a track over 150 s). Repeat in Full repaints only the LCD's
+`R` cell. Play, Stop, Prev, Next, Eject and a seek take the same comparison, so
+none of them repaints the whole card unless the state changed.
+
+#### 110.18.3 Idle budget and state persistence (`DESKCD.DAT`)
+
+When `dk_play` is `CDS_IDLE` or `CDS_PAUSED`, `dk_tick` skips redraws (`0 blits`)
+and lets `STIK_LIB` tick at idle cadence; when `CDS_PLAYING`, `stik_nx`
+schedules updates at 18 ticks (~1 s), redrawing the LCD on a track change and
+only the `MM:SS` cells (and the bar's moved columns) on a seconds change
+(§110.18.2). A Play, Resume, track change or seek brings the next beat to 18 ticks
+out at once (`dk_soon`). Every redraw goes through `stik_redrawr`, clipped to
+what shows: an overlapped widget still draws its visible part, so no change is
+lost to a covered corner.
+
+State persists in `SYSTEM/APPDATA/DESKCD.DAT` (`DKP_LEN = 16`, version 1):
+compact flag, repeat flag, amber LCD theme, and saved window position.
+`DKP_VOL` holds the last level Desk CD set, written with the next save for
+another reason; it is not applied, because the drive owns its volume (CDRack
+sets it too), so a volume change marks no save. Opening `CDRACK.O88` (`o` key,
+`[↗]`, or `CD -> Open CDRack...`) posts `OSAPI_WM_WAKE` so `dk_wake` launches
+it via `OSAPI_PKG_START`.
+
+#### 110.18.4 Where it ships and what it costs
+
+Wire-downloadable (`make deskcd` -> `build/deskcd.o88`, `make deskcd-wpk`
+-> `build/DESKCD.WPK` with `--home STIKAPPS`). Omitted from system floppies.
+**Zero kernel bytes.** Measured sizes:
+
+| artefact | bytes |
+|---|---:|
+| `deskcd.bin` (unpacked image, incl. 643 B art + 288 B prefix + `STIK_LIB` block) | 9,152 |
+| bss (incl. 3,344 B 4-plane composer band) | 3,904 (13,056 B total: 13.0 KB claim) |
+| `DESKCD.O88` (LZB+E8 packed on disk: 13 clusters of 512 B) | 6,430 |
+| `DESKCD.WPK` (Wire archive, `--home STIKAPPS`) | 6,526 |
+| kernel (`kern_big`, `kern_small`, `kern_emu`, `kern_mega`) | **+0** |
+
+Measured on MartyPC at **4.77 MHz** (`4,772,727 Hz`, cycle-accurate CPU breakpoints
+on `dk_onkey`, `dk_pcard`, `dk_tick` and kernel `OSAPI_GFX_BLIT*`):
+
+| operation | VGA TALL 4bpp (176x104) | Hercules MID 1bpp (176x90) | CGA COMPACT 1bpp (176x56) |
+|---|---:|---:|---:|
+| Repeat toggle reaction (`dk_onkey` total) | 171,407 cyc (35.9 ms) | 100,481 cyc (21.1 ms) | 154,487 cyc (32.4 ms) |
+| Repeat toggle paint (`dk_pcard`, Full: the `R` cell only) | 150,252 cyc (31.5 ms, 3 blits) | 81,806 cyc (17.1 ms, 1 blit) | 127,626 cyc (26.7 ms, 1 blit) |
+| Seconds-only update while playing (`dk_tick` total / `dk_pcard`) | 170,835 cyc (35.8 ms) / 32.0 ms (3 blits) | 97,867 cyc (20.5 ms) / 17.3 ms (1 blit) | 113,617 cyc (23.8 ms) / 19.8 ms (1 blit) |
+| Full / Compact card paint (`dk_pcard`) | 343.6 ms (5 blits) / 285.6 ms (4 blits) | 124.5 ms (4 blits) / 119.1 ms (3 blits) | — / 119.8 ms (3 blits) |
+| Idle poll (`dk_tick`, **0 blits**) | 2,426 cyc (0.51 ms) | 2,421 cyc (0.51 ms) | 2,429 cyc (0.51 ms) |
+
+The blit counts are hits on the `OSAPI_GFX_BLIT*` entries. On VGA a one-slab
+paint counts 3: the slab's blit and two fixed hits that every 4bpp paint makes,
+`dk_mode`'s `OSAPI_GFX_BLITP` probe among them. On 1bpp it counts 1.
+
+The seconds row is measured with no CD driver. `dk_secs` is poked, so the
+poll's `dk_disc` makes the change a seconds-only one, and it gets the same
+`MM:SS` rect a playing disc gets while the bar holds. A beat where the bar
+moves adds one more narrow paint, about the same cost again (estimate).
+
+A transport action has no measurement, because MartyPC has no CD drive. These
+figures are estimates from the rows above. Next or Prev repaints the LCD in one
+paint, no more than the old whole-LCD Repeat paint (100.2 ms on VGA).
+Play/Pause adds the Play and Stop buttons, about 170 ms on VGA. Before this
+change every action repainted the whole card (343.6 ms).
 
 ## 111. TIMER — the stopwatch (`apps/timer/timer.asm`)
 
@@ -244778,6 +246381,38 @@ it resolves the folder. `tests/unit/t_sysman.py` excuses an optional file only
 on `os8088-360.img`, so the three larger system disks must still carry it byte
 for byte.
 
+#### 118.2.4 Alternate bytes
+
+A file can ship in two builds under one name. The 360KB Setup disk carries a
+`CTRL.DRV` without the Backup page (§31.17.6); every other system disk carries
+the full one. An install copies the disk it was made from (§117.6), so a hard
+disk installed from the 360KB Setup disk holds that build, and both are this
+release's bytes.
+
+`tools/os88sysman.py --alt PATH` writes such a build as an **alternate row**:
+the same kind, folder and 8.3 name, its own size and sum, `SCF_ALT` (0x40) ORed
+into the folder byte, placed directly after the file's own row (after its
+earlier alternates, if any). The tool refuses an `--alt` whose name is not
+exactly one input, or whose bytes are the input's own. The Makefile passes
+`$(CPNOBAK360)`.
+
+An alternate is not a file of its own:
+
+- **`sc_man_judge`** compares the file against its own row, then against each
+  alternate row after it. A match with any of them is this release's bytes.
+  Only when all differ does it go on to classify the difference, against the
+  file's own row.
+- **`sc_man_next`** steps over alternate rows. It still counts each in
+  `sc_mi`, because `sc_mstat` is indexed by row.
+- **`sc_manpath`** masks `SCF_ALT` with `SCF_OPT`. An alternate is never
+  pathed, but the masks stay one pair.
+- **`SC_MANKB` and `SC_NDRV`** count files and leave alternates out.
+  `SC_MANN` counts rows, so that `sc_mstat` fits it.
+
+`tests/unit/t_sysman.py` accepts a system disk's copy of a file when it matches
+the file's row or one of its alternates. `tests/syscheck.py`'s fixture drops
+alternate rows.
+
 ### 118.3 The scan
 
 **It runs in slices on the UI task**, in `OSAPI_WM_ONWAKE` (§74.1), because
@@ -246162,13 +247797,14 @@ mode, a card's number being the card's — stored in `SYSTEM.CFG` as **the
 fourth byte of the `VM` record** (ver 3, 4 bytes: kind, `[vid_dmode]`,
 `[vid_dlay]`, the class; `CFG_VE`). The class is **one byte**
 (`kernel/vxabi.inc`'s `VXC_*`): 0 is Auto; else bit 7 set, bits 0-1 the
-width (640, 720, 800, 1024), bits 2-3 the height (400, 480, 600, 768), bit 4
-the depth (clear 8, set 16; a 15bpp mode answers for 16). The attach takes
-it in CL and picks the offered mode matching all three - the DEEPEST of them
-when a 15bpp and a 16bpp record share the class, ties to the first (`vx_find`,
-since §135.9.1: before it the first answered, so no class reached QEMU's 0111h
-and `VXV_NEXT` cycled 0110h/0111h for ever) - falling back to Auto
-when none does — a settings disk carried to a card without that mode gets the
+width (640, 720, 800, 1024), bits 2-3 the height (400, 480, 600, 768), bits
+4-5 the depth (`00` 8, `10h` 16, `20h` 15 - `VXC_D15` since `VX_ABI_VER` 9,
+§120.28.3; before it a 15bpp mode answered for 16, the deeper of a pair
+taking the class). The attach takes it in CL and picks the offered mode
+matching all three (`vx_find`; of a mode listed twice the first) - else, for
+a 15 or 16 class, its depth twin at the same size (§120.28.3's fallback: a
+16bpp class saved on a 15bpp-only card runs the 15bpp mode) - falling back
+to Auto when none does — a settings disk carried to a card without that mode gets the
 best that card has, never a refusal (the §39.11.3 safety story, one byte
 along). `VXV_PICK` (CL = a class) chooses again at run time, and `VXV_NEXT`
 walks the offered table for the Display page.
@@ -246287,7 +247923,8 @@ numbers are `kernel/vxabi.inc`'s, shared as source with the driver):
 | 15 `VX_FONTRUN` | `font_run`'s `.planar`, to `.out` | CX = x, DX = y, ES:SI the string, `font_rn_fg`/`bg`; **only with no region armed and the text not disabled** - either takes `.slow`, the pair, both halves the driver's, because the per-cell clip and the stipple are the kernel's. Leaves `[gfx_color]` at the foreground | S2 |
 | 16 `VX_BLITD` | `gfx_blitd` (`VXGO`) | ES:SI = pixels at the depth, BP = stride, AX/BX = x/y, CX/DX = w/h; CX = 0 is the palette form (§120.7) | S6 |
 | 17 `VX_BLITP` | `gfx_blitp` (`VXCALL`, past its guards and its probe, to `.out`) | the block's plane-major rows translated to packed pixels (§120.11.2) | P1 |
-| 18 `VX_BK` | `vid_bk`'s `.seq` (the call spelt out, then `jmp short .pf`), **kern_big and kern_emu only** | AL = 0 dark, nonzero lit, the flags pushed and IF = 0 by the kernel: SR01's Screen Off, the other bits kept (§120.12.4). kern_mega keeps the arm in line and its image's table stops at 17. `VX_ABI_VER` 8 | vsp1 |
+| 18 `VX_LEAVE` | `vid_cga_equip` (guarded by `VID_A_VESA`: `[vx_ep]` is 0 until the attach), so before EVERY colour BIOS mode set - `vid_setmode` (its VESA arm too, ahead of `VX_SETMODE`), `vid_text`'s colour arm, `fsx_setbios`, `vid_reboot`; and on kern_mega once more in `fsx_rdownf`, before an `FSXF_REAL` bracket's hook goes to `vx_null` | none; every register kept. A native OTI-077 or WD90C30/31 at 15/16bpp writes its SC11487 DAC back to command 00h and the pixel mask to FFh; otherwise a compare (§120.28.2). Both images. `VX_ABI_VER` 9 | svga-novbe |
+| 19 `VX_BK` | `vid_bk`'s `.seq` (the call spelt out, then `jmp short .pf`), **kern_big and kern_emu only** | AL = 0 dark, nonzero lit, the flags pushed and IF = 0 by the kernel: SR01's Screen Off, the other bits kept (§120.12.4). kern_mega keeps the arm in line and its image's table stops at 18 (`VX_LEAVE`). `VX_ABI_VER` 8 (as 18; 19 since 9) | vsp1 |
 
 The splash's VRAM writers are not hooked: they run before any driver can
 load, on the VGA, always.
@@ -246438,7 +248075,14 @@ hops SS:SP onto the scroll's 2KB bounce while attach probes - 1,662 bytes
 of it, the `4F01h` block and the mode list's copy sitting at its foot - and
 after it onto 898 bytes of its own: the attach-only code (`vx_once`),
 zeroed once attach has chosen (driver size pass 1; the probe's two buffers
-were that stack's 768 bytes before). The `4F00h` buffer was that region's
+were that stack's 768 bytes before). Since §120.28 `vx_once` is the image's
+TAIL, after every cell of its state, with the native probe (`svgaprob.inc`)
+running on past the 898, so the stack overlaps the probe and `VX_STK` stays
+898. `vx_attok` writes `DRV_H_KEEP` = `vx_stkend`, the stack's top: on
+kern_big 9,264 of the 12,162-byte image, 19 granules of 24. **No kernel
+applies it yet**: VESA.DRV's owners (`vx_boot_x`, CTRL.DRV's `cp_vx_attach`)
+call its attach through `drv_call`, not `%1_att` (§51.1.3), so the claim
+stays whole until one of them reads the word. The `4F00h` buffer was that region's
 tail until size pass vsp1; it is now the 488 bytes of buffers under the
 bounce (`vx_patbuf`, `vx_pal16`, `vx_cursave_b`, `vx_modes`, each written
 before it is read and none live while `4F00h` answers) and the bounce's
@@ -246564,7 +248208,8 @@ beside Force Color — so **the mode choice is the row itself**: a click on
 the VESA row when it is already the pending choice **cycles the class**
 (`VXV_NEXT`: Auto, then each offered record in the card's order, then Auto)
 and rewrites the label. **Each CLASS once**: a record whose class `vx_find`
-answers with another record - a 15bpp mode beside its 16bpp twin at the same
+answers with another record - a mode the card lists twice; before
+`VXC_D15` (§120.28.3) also a 15bpp mode beside its 16bpp twin at the same
 size, the deeper naming the class - is skipped by the walk rather than
 stepped onto. Stepping onto it named the class again, `vx_find` went back to
 the twin, and on a card that lists the deep twin first (86Box's CL-GD5428:
@@ -246721,8 +248366,8 @@ already returns in CL/CH/DL/DH.
 
 | in | out |
 |---|---|
-| `AL` = `VXV_INFO`, `CL` = `0FFh` (the CARD) | CF = 0. `AX` = the VBE version word (QEMU answers `0300h`), `DX` = total video memory in 64KB units (4F00h +18), `CL` = the offered count, `CH` = the index of the RUNNING record, `SI` = the index Auto would pick (the "recommended" mode, §120.2.3) |
-| `AL` = `VXV_INFO`, `CL` = i < count (RECORD i, the table's order, which is the card's) | CF = 0. `AX` = X, `DX` = Y, `CL` = its class byte (`VXC_*`, exactly the `VE` byte `VXV_NEXT`/`VXV_PICK` use), `CH` = its depth (8, 15 or 16 - a 15bpp mode says 15 here although its class says 16), `SI` = the framebuffer KB it needs (BytesPerScanLine x Y, rounded up to a KB), `DI` = the VBE mode number |
+| `AL` = `VXV_INFO`, `CL` = `0FFh` (the CARD) | CF = 0. `AX` = the VBE version word (QEMU answers `0300h`; 0 = a native card with no VBE 1.2+, §120.28, since `VX_ABI_VER` 9), `DX` = total video memory in 64KB units (4F00h +18), `CL` = the offered count, `CH` = the index of the RUNNING record, `SI` = the index Auto would pick (the "recommended" mode, §120.2.3) |
+| `AL` = `VXV_INFO`, `CL` = i < count (RECORD i, the table's order, which is the card's) | CF = 0. `AX` = X, `DX` = Y, `CL` = its class byte (`VXC_*`, exactly the `VE` byte `VXV_NEXT`/`VXV_PICK` use), `CH` = its depth (8, 15 or 16 - a 15bpp mode's class is `VXC_D15` since `VX_ABI_VER` 9; until then it said `VXC_D16` and only this byte said 15), `SI` = the framebuffer KB it needs (BytesPerScanLine x Y, rounded up to a KB), `DI` = the VBE mode number |
 | `CL` >= count and not `0FFh`, or the image never initialised | CF = 1, nothing else defined |
 
 **Registers.** BX is kept (it is the caller's driver row); AX, CX, DX, SI and
@@ -246745,7 +248390,9 @@ image that predates it refuses an unknown verb with CF = 1 (`vx_entry`'s
 `.no`), which the panel reads as "no information: fall back to the
 `VXV_NEXT` walk". Stepping the number would refuse a stale `VESA.DRV` beside
 the new kernel for nothing. A change to the record's meaning (a register
-moving) is the case that WOULD step it. `tools/abi.lock.json` covers
+moving) is the case that WOULD step it - and §120.28 is that case: the
+15bpp record's class and the card answer's `AX = 0` stepped it to 9.
+`tools/abi.lock.json` covers
 `apps/os88api.inc` and `drivers/os88drv.inc` for `PKG_FMT` and `DRV_VER`
 and `kernel/vxabi.inc` for `VX_ABI_VER`: the fingerprint of the latter moves
 with this change, which is a clarification of the contract and not a bump
@@ -246921,7 +248568,9 @@ DL = 4, DH = 16).
   and writes sixteen-colour results back. Nothing there was changed.
 - **Limits.** A row is at most 960 pixels after the clip (`w16_gbuf`, two
   bytes a pixel): a wider block draws nothing, as the 4bpp path's wider
-  rows would. DIB_PAL_COLORS with 8 bits draws nothing.
+  rows would. DIB_PAL_COLORS with 8 bits draws nothing. `lpBits` is read as
+  one 64 KB segment (no `__AHINCR` walk): a row whose bytes pass offset
+  65,535 is left undrawn, not wrapped into the first tile.
 - **kern_mega.** The arm reads `lpBits` and the header through the same far
   pointers the 4bpp decoder uses (`les si, [w16_dbits]`), stores only into
   WIN16's own DS (`w16_gbuf`, `w16_d565`), and blits from DS: no store
@@ -247026,8 +248675,9 @@ kernel cannot read it, so the driver answers. **`VXV_FSX` (0x46,
 `kernel/vxabi.inc`)**: CL = 0 ASKS, CL = 1 SETS. Both walk the table for the
 first record of 640x480 at 8bpp; CF = 1 when there is none, or - SETS only -
 when `4F02h` fails, with the desktop's mode still set and nothing written (or
-the image predates the verb: `vx_entry`'s `.no`). The ASK answers CF = 0 and
-nothing else. SETS issues `4F02h` for that mode with bits 14 and 15 clear
+the image predates the verb: `vx_entry`'s `.no`); `fsx_mode` then undoes the
+collapse it made before the SET (§39.18.3) and refuses. The ASK answers CF
+= 0 and nothing else. SETS issues `4F02h` for that mode with bits 14 and 15 clear
 (banked, and the BIOS clears the screen) through `vx_int10` - **on the image's
 own stack, which is why the kernel does not make the call itself**: a VBE BIOS
 is a deep call (120.3.4), and the bracket's task stack is the 512 bytes that
@@ -247513,14 +249163,15 @@ Ink button).
 
 #### 120.14.4 kern_mega attaches too (§120.21)
 
-On kern_mega the Drivers page runs in protected mode, where the attach's
-probe cannot (its `int 10h` hops onto the image's own stack and it reads the
-BIOS's mode list through a real-mode far pointer). Until round 2 the tick
-there loaded the image and showed `Restart to use VESA Display`. §120.21 is
-how it attaches now: `cp_vx_attach`'s kern_mega arm sends ATTACH down to real
-mode through the reflection kern_mega already makes of a BIOS service, then
-INIT, `VXV_PM` and the hook in protected mode, then moves the image above
-1MB as the boot does. The restart text is gone from kern_mega's Display
+On kern_mega the Drivers page normally runs in protected mode, where the
+attach's probe cannot (its `int 10h` hops onto the image's own stack and it
+reads the BIOS's mode list through a real-mode far pointer); after a No-PM
+refusal it runs in real mode and takes kern_big's steps (§120.21.6). Until
+round 2 the tick there loaded the image and showed `Restart to use VESA
+Display`. §120.21 is how it attaches now: `cp_vx_attach`'s kern_mega arm
+sends ATTACH down to real mode through the reflection kern_mega already makes
+of a BIOS service, then INIT, `VXV_PM` and the hook in protected mode, then
+moves the image above 1MB as the boot does. The restart text is gone from kern_mega's Display
 page.
 
 #### 120.14.5 Setup offers it
@@ -247880,7 +249531,7 @@ never-executed parity byte, `tests/unit/t_hotpar.py`).
 
 **Where the arm lives (size pass vsp1 round 3).** On `kern_big` and
 `kern_emu` the eleven instructions are **VESA.DRV's** (`vxp_bk`, selector
-`VX_BK` = 18, `VX_ABI_VER` 8): `vid_bk.seq` is the hook's five bytes, a
+`VX_BK` = 18 at `VX_ABI_VER` 8, 19 since 9): `vid_bk.seq` is the hook's five bytes, a
 `jmp short .pf` and one parity pad, which is -14 resident for +24 bytes of
 the packed driver (its heap claim stays 8,192). Only a machine with the
 driver attached has a packed display to dark, and `vx_prim` gives every
@@ -248866,6 +250517,159 @@ that it expects Bochs's 800x600). `VXV_FSX`'s fact
 run-time attach asks it, so `FSXM_VBE8` is offered after a boot-time attach
 and not after a tick until the next boot. The wide face's `CPG_DRVON`
 reaches the same `cp_drv_on`, but `mega-vesatick` drives the compact face.
+
+#### 120.21.6 kern_mega in real mode
+
+kern_mega does not always reach protected mode: `megainit.inc` refuses the
+switch on an 8086-class CPU, an A20 that will not open or no room for the
+tables (`No PM: ...`), and the system runs on in real mode. There
+`MEGA_SEL_CODE` is a paragraph, not a selector, so `cp_vx_attach`'s kern_mega
+arm tests `[mega_on]` first and, when it is 0, runs kern_big's steps
+(`CP_VX_RM`, one macro for both arms): `DRVV_ATTACH` through `drv_call`,
+`[vx_ep]` = `VXS_ENT` : the image's segment, `VXV_INIT` with `cp_vx_blk`
+and DX = CS, `CP_VX_FSX`, then `VID_A_VESA` - no trampoline, no `VXV_PM`,
+and the image stays low (`drv_hi` returns at once with `[mega_on]` = 0).
+`CTRL.DRV`'s bytes only; kern_big's arm assembles to the same bytes.
+
+### 120.28 SVGA chips without a VBE BIOS (`drivers/vesa/vesa.asm`, `kernel/cpw_vid.inc`, `kernel/ctrl.inc`)
+
+**Premise.** Many ISA, VLB and MCA SVGA cards from 1988–1994 carry no VBE in
+their BIOS ROM (or only VBE 1.0/1.1, which §120.2.1 refuses). They still offer
+packed-pixel 8bpp and 15/16bpp modes at 640x400, 640x480, 800x600 and 1024x768
+through native BIOS mode calls and direct hardware bank-select registers. When
+`VESA.DRV`'s `DRVV_ATTACH` finds no VBE 1.2+ (or zero accepted VBE 1.2+ modes),
+it falls back to hardware identification across nine SVGA families and drives
+them through the same `VID_VESA` renderer and `vx_modes[]` table on `kern_big`,
+`kern_emu` and `kern_mega`.
+
+#### 120.28.1 Supported chip families and bank registers
+
+`vx_ident` probes non-destructively in real mode during attach (restoring every
+touched register when a probe declines) and assigns `[vx_chip]` (keeping
+§120.20's IDs 1–5 unchanged for `megabank.py`) plus `[vx_sub]`:
+
+| `vx_chip` | Family (ISA / VLB / MCA) | Detection | Native mode set | Bank register(s) (both R+W set to 64KB page) |
+|---|---|---|---|---|
+| 1 | Cirrus Logic GD54xx (`GD5402`–`GD5480`) | `SR06 = 12h`, `CR27 & FCh` in `88h..BCh` (bits 1..0 the revision; `88h` = `GD5420`, also 86Box's `GD5401`/`5402`, 8bpp only; HiColor from `8Ch` = `GD5422`); VRAM `SR0F & 98h` | `AH=00h` (`5Fh`/`5Ch`/`60h`, HiColor `66h`/`64h`/`67h`/`65h`/`74h`) | `GR09` (4KB or 16KB by `GR0B` bit 5, which the mode set SETS on a card past 1MB: page 16 in 4KB units is 256, past `GR09`'s byte; `GR0B` bit 0 cleared) |
+| 2 | Trident TVGA / TGUI (`8900B/C/CL/D`, `9000B`, `9400CXi`, `9440AGi`, `9660`/`9680`) | `SR0B` read ID (`03h/04h/23h/33h/93h/D3h/E3h`) + `SR0E` bit-1 inversion; VRAM `CR1F & 7` | `AH=00h` (`5Ch`/`5Dh`/`5Eh`/`62h`, HiColor `74h..79h`) | `GR0F` bit 2 set (`id >= 33h`): `3D8h`/`3B8h` (single bank `GR0F.0 = 0`); else New-Mode `SR0E` low nibble `XOR 2` |
+| 3 | S3 `86C911`–`Vision968` (`911`, `924`, `801`, `805`, `928`, `Vision864/964/868/968`) | `CR38 = 48h`, `CR39 = A5h`, `CR30` (`81h/82h/90h..B0h/C0h..C1h/D0h/E1h`), and `CR35` bits 3..0 writable at `CR38 = 48h` but not at `00h`; VRAM `CR36`; `CR38`/`CR39`/the index put back after the mode walk | `AX=4F02h` (from VBE 1.0/1.1 mode list, incl. Orchid `205h`/`301h`; pitch from `4F01h`'s `BytesPerScanLine`) | `911/924`: `CR35` bits 3..0 (`CR31.0 = 1`); `801/805/928`: `CR35` + `CR51` bits 3..2; `Vision864+`: `CR6A` (8-bit) |
+| 4 | Tseng `ET3000` / `ET4000AX` / `ET4000W32` (`i`/`p`, ISA/VLB/MCA) | `3CDh` R/W with no KEY, then KEY (`3BFh=03h`, `3D8h=A0h`, and `3BFh=01h` again on every exit, as after each mode set); `217Ah=ECh`+`3CBh` -> W32, `CR33` low nibble -> ET4000AX, else ET3000; VRAM `CR37`/`CR32` | 8bpp `AH=00h` (`2Fh`/`2Eh`/`30h`/`38h`); HiColor `AX=10F0h BL=mode` (+ `10F2h BL=02h` for 16bpp) | ET3000: `3CDh = 40h \| (b<<3) \| b`; ET4000AX: `3CDh = (b<<4) \| b`; W32: `3CDh` + `3CBh` bits 0,4 |
+| 5 | ATI Mach64GX (VBE direct bank on `kern_mega`, §120.20) | `6EECh == D7h` | VBE `4F02h` | `56ECh/56EEh` + `5AECh/5AEEh` |
+| 6 | Paradise / Western Digital (`PVGA1A`, `WD90C11`, `WD90C30`, `WD90C31`) | `GDC[0Fh] = 05h` unlock + `GDC[09h]` R/W; `CR31..37` `'WD90C11'/'30'/'31'`; VRAM `GDC[0Bh] & C0h` | `AH=00h` (`5Eh`/`5Fh`/`5Ch`/`60h`, HiColor `61h`/`62h`/`63h` + SC11487 `3C6h=C0h` for 16bpp) | `GDC[0Fh] = 05h`, `GDC[09h] = GDC[0Ah] = b << 4` (4KB units; `GDC[0Bh].3 = 0`) |
+| 7 | Oak `OTI-037C` / `OTI-067` / `OTI-077` | `3DEh` index/ID bits 7..5 (`2`/`4` = 067, `5` = 077) + `3DEh:11h` R/W; VRAM `3DEh:0Dh` | `AH=00h` (`53h`/`54h`/`59h`; OTI-077 HiColor `5Bh`/`5Ch` + SC11487 `3C6h = 80h/C0h`); `OTI[0Eh].7` cleared | `3DEh:11h = (b << 4) \| b` (high nibble write, low nibble read) |
+| 8 | ATI `18800` / `VGA Edge` / `28800` / `Mach8` / `Mach32` (ISA/VLB/MCA) | ROM `"761295520"` at `C000:0031` or `C000:0035` (Mach32 MCA), ext port `[C000:0010]` (fallback `1CEh`), rev char `[C000:0043]` (`1`/`2`=18800, `4`/`5`=28800/Mach8, `a`/`b`=Mach32) | `AH=00h` (`61h`/`62h`/`63h`/`64h`, HiColor `72h`/`73h`), each mode gated by ATI BIOS query `INT 10h AH=12h AL=mode BX=5506h BP=FFFFh` (`BP != FFFFh`) | `1CEh:BEh.3 = 0`; 18800: `B2h = (b<<5)\|(b<<1)`; 28800/Mach8: `B2h` 4-bit R+W; Mach32: `B2h` + `AEh` bits 3..0 |
+| 9 | Video 7 / Headland `HT2xx` (`GC205`, `HT208`/1024i, `HT209`/VRAM II/Radius MCA, `HT216`, `HT216-32` VLB) | `AX=6F00h` (`BX='V7'`), `SR06 = EAh`, `SR8F:SR8E` ID (`<7152h` = 1024i, `7152h` = VRAM II/Radius, `>=77xxh` = HT216); VRAM `AX=6F07h` (`AH & 7Fh` in 256KB units) | `AX=6F05h BX=mode` (`66h`/`67h`; `HT209+` adds `69h`/`6Ah`, HiColor `70h`) | Universal Mode 0 (`SR06 = EAh`): `SR F9h` bit 0, `3C2h` bit 5, `SR F6h` bits 3..0 (`((b>>2)&3)*5`, bits 7..4 kept, bit 6 set) |
+| 10 | Realtek `RTG3105` / `RTG3106` | `3D6h`/`3D7h` low nibble R/W + `CR1A` (`40h`/`80h`) + `GR0C.2`; VRAM `CR1E & 3` | `AH=00h` (`25h`/`26h`/`27h`/`28h`) | `[vx_crtp]+2` (`3D6h`/`3B6h`) = read bank, `+3` (`3D7h`/`3B7h`) = write bank |
+
+Cards with no 8bpp SVGA modes in ROM (`OTI-037C` 256KB, `GD5401` 256KB, which
+fits none) and plain IBM VGA leave `[vx_nmodes]` = 0 and refuse attach with
+`DRVE_HW`. EGA, CGA, Hercules and MCGA are refused before any probe: the
+fallback runs only when `INT 10h AX=1A00h` answers `AL = 1Ah` with a VGA
+(`07h`/`08h`) in `BL` or `BH`. (Emulator note: 86Box's `vid_ati18800.c` omits
+`svga.packed_chain4 = 1`, which stripes 8bpp modes on `ati18800`/`ati18800w`
+in 86Box while `ati28800`/`mach8`/`mach32` set it; real 18800 silicon uses
+packed Chain-4 via `1CEh:B0h`.)
+
+#### 120.28.2 Banking, `kern_mega`, `FSXM_VBE8` and Hibernate
+
+- **Banking.** When `[vx_native]` is 1, `vx_setwin` calls `[vx_bkw]` directly in
+  both real mode (`kern_big`/`kern_emu`) and protected mode (`kern_mega`), with
+  no `int 10h` bank calls. Every writer saves and restores any VGA index port it
+  touches so the mouse ISR cannot corrupt an interrupted primitive, and
+  `vx_setwin` calls it under `pushf`/`cli`/`popf`, so no task (the idle
+  blank's unlocked `SR01` write, `vxp_bk`) runs between a writer's index and
+  its read-modify-write: about 28 cycles a 64KB crossing. On
+  `kern_mega`, `VXV_PM` skips the `dispi`/`vx_bkchk` probes when `[vx_native]`
+  is 1 because `[vx_bkw]` is already active.
+- **`VXV_FSX` (`FSXM_VBE8`).** Refused (`CF = 1`) when `[vx_native]` is 1,
+  because `FSXM_VBE8`'s contract (§120.16) tells packages to call `int 10h
+  AX=4F05h`, which does not exist without VBE.
+- **Hibernate (`hbm_vxchk`, §120.13).** `VXV_INFO` (`CL = 0FFh`) answers
+  `AX = 0` when `[vx_native]` is 1 (and `DI` = offset of the NUL-terminated
+  chip name in `VESA.DRV`'s segment). On wake, `hbm_vxchk` asks the running
+  record for its native number (`VXV_INFO`'s `DI`: the driver's method tag
+  high, svgabank.inc's `VX_M_*`, the BIOS mode low) and checks it by tag:
+  S3's `4F02h` modes (tags 01h..03h, a VBE 1.0/1.1 BIOS) through the same
+  `4F03h` compare as a VBE card; a mode set by a plain `int 10h AH=00h` (tags
+  00h, 30h, 31h, 40h) by `int 10h AH=0Fh`, whose `AL` (bit 7 off) must be
+  that number - a wake on another chip whose BIOS takes the number as
+  another geometry (Cirrus' and Trident's 5Ch) is caught here; and
+  Tseng's `10F0h` and Video 7's `6F05h` (tags 10h, 11h, 20h), which have no
+  exact query this cheap, only by `AH=0Fh` not answering text mode
+  (`AL != 3`).
+- **Leaving the mode (`VX_LEAVE`, selector 18).** The OTI-077 and WD90C30/31
+  15/16bpp paths (`.m_oak15`, `.m_oak16`, `.m_wd16`) put the Sierra SC11487
+  DAC into HiColor by hand (`vx_dac_cmd`, which keeps the command it wrote in
+  `vx_dacon`), and the card's own `int 10h AH=00h` does not undo it: the next
+  text or 13h screen - the DOS window, any fullscreen bracket, Display set to
+  VGA, the reboot - came up garbled. So `vid_cga_equip`, which every colour
+  BIOS mode set already passes, sends `VX_LEAVE` while `[vid_avail]` has
+  `VID_A_VESA`, and `vxp_leave` writes command 00h and pixel mask FFh when
+  `vx_dacon` is nonzero (a compare otherwise; idempotent). `vid_setmode`'s own
+  VESA arm passes too and its `VX_SETMODE` re-arms the DAC. `vx_detach` calls
+  it as well, because the reboot, Shut Down and `hbm_bye` detach before their
+  mode set reaches `vx_null`; and on `kern_mega` `fsx_rdownf` sends it once
+  more before an `FSXF_REAL` bracket swaps the hook to `vx_null` (the desktop
+  shows its last frame on the reset DAC until the package's first
+  `OSAPI_FSX_MODE`). Tseng's 10F0h and the WD BIOS's own 15bpp modes were
+  armed by the BIOS, which disarms them. `vx_dac_cmd`'s four reads and the
+  write now run under `pushf`/`cli`/`popf`. **Cost:** 12 bytes of `.text` on
+  `kern_big` and `kern_emu` (the guarded far call), which crossed a 512-byte
+  rung on both (their ladders end exactly on one, heap `0x17A0`); kernel size
+  pass 24 funded it with 14 bytes of `.text` (`vid_setmode`'s VESA arm folded
+  under the shared `vid_cga_equip` call, -4; `wm_destroy`'s and
+  `wm_hide_b`'s `call wm_paint_dmg / jmp kret_di` as jumps to
+  `wm_rz_paint.dmg`, -3 each; `wm_su_sub`'s tail as a jump to
+  `wm_su_piece.son`, -4), so both stay on their rung and heap start, `.text`
+  -2. `kern_mega`: +12 `.mega` (`fsx_rdownf`), `.text` -2, no rung crossed;
+  `kern_small` -10 (the cuts alone; it has no `VID_EXT`). `VESA.DRV` +7 bytes
+  of image, its granules unchanged. `tests/svganovbe.py --leave` proves it on
+  86Box: oti077 at 640x480x16 and wd90c31 at 800x600x16, then the Display
+  page's VGA adapter (mode 12h through `vid_setmode`): `vx_dacon` back to 0
+  and a whole 16-colour desktop. With `vxp_leave` a bare `ret`, or the
+  kernel's hook skipped, both cards keep C0h and oti077's mode 12h is drawn
+  as HiColor pairs.
+
+#### 120.28.3 Resolution and colour-depth selection in the Control Panel
+
+- **15bpp class bit (`VXC_D15 = 0x20`).** `kernel/vxabi.inc`'s class byte adds
+  bit 5 (`VXC_D15`) beside bit 4 (`VXC_D16`), giving three distinct colour-depth
+  codes: `00` = 8bpp (256 colours), `10h` = 16bpp (65,536 colours; falls back to
+  15bpp when a card offers only 15bpp at that resolution), `20h` = 15bpp (32,768
+  colours; falls back to 16bpp the same way, `vx_find`). Every offered `(resolution, depth)` record is now directly
+  selectable and rememberable in `SYSTEM.CFG`'s `CFG_VE` byte without 16bpp
+  hiding 15bpp.
+- **The fallback rewrites the saved byte once (`cp_vx_mig`, CTRL.DRV).** A
+  `CFG_VE` that took the fallback - a 16bpp class saved before `VXC_D15` on
+  a 15bpp-only card, or a 15bpp class on a 16bpp-only one - names a class
+  the card does not offer while the driver runs, and publishes, its twin's;
+  Set Primary's greying and the compact label, and the wide page's `Use mode
+  at startup` tick and `startup` mark, compared the two and never matched.
+  So where the panel opens (`cpg_open`) and where the Drivers page's Load
+  attaches the driver (`cp_drv_on`), `cp_vx_mig` walks `VXV_INFO`'s records:
+  when none has the byte's class and one has the byte XOR `VXC_DMASK`, the
+  byte becomes that class and `SYSTEM.CFG` is owed (§31.8). Its layout and
+  `SC_VER` do not move. An 8bpp or Auto byte has no twin and is never
+  touched. CTRL.DRV's bytes only.
+- **`VX_ABI_VER` 9.** The new class and `VXV_INFO`'s `AX = 0` change what an
+  existing record and answer MEAN, which is §120.10's case for a step, so the
+  number moved from 8 to 9 (`tools/abi.lock.json`). Unstepped, a mix attached
+  and misbehaved: an old wide Display page cleared bit 5 off a 15bpp row and
+  applied the 256-colour mode at that size, an old compact label showed `x8`,
+  and an old `HIBER.DRV` sent `4F03h` to a card with no VBE and left every
+  wake from hibernate or DOS on the VGA. Now a new `VESA.DRV` beside an older
+  kernel (or the reverse) refuses `DRVV_ATTACH` on the `AH` compare: the boot
+  keeps the VGA desktop and the Drivers page says `No hardware found`
+  (§120.3.2), as for a card with no modes.
+- **Wide Control Panel (`kernel/cpw_vid.inc`).** The Modes table lists every
+  8bpp, 15bpp and 16bpp mode offered by the VBE or native SVGA card, with filter
+  tabs (`All`, `256`, `32,768`, `65,536`), Apply, Test... (Keep/Revert) and
+  Use mode at startup. In the Running mode box, when `VXV_INFO(0FFh)` answers
+  `AX = 0`, the driver's NUL chip name (`[vesa_row+DRVR_SEG]:DI`) is shown in
+  place of `VBE M.m` (e.g. `Tseng ET4000, 1 MB video memory`).
+- **Compact Control Panel (`kernel/ctrl.inc`).** Clicking the selected `Vesa`
+  row cycles every offered `(resolution, depth)` (`VXV_NEXT`) and `cp_vid_vxlabel`
+  renders `x8`, `x15` or `x16` accurately; `Set Primary` applies the mode live.
 
 ## 121. XTMP3 — an adaptive MP3 player (`apps/xtmp3/`, `XTMP3.O88`)
 
@@ -252139,8 +253943,11 @@ imported-names tables, `ne_align`, `ne_exetyp` = 2 and `ne_expver`.
 
 **Prologs:**
 
-- an exported entry whose prolog is `1E 58 90` or `8C D8 90` is patched as
-  Windows' loader patched it;
+- an exported entry whose prolog is `1E 58 90` or `8C D8 90` is patched to
+  `mov ax, DGROUP` when it is a shared-data entry, as Windows' loader
+  patched it, and also when it is a program's with instance data, where
+  Windows wrote NOPs for a `MakeProcInstance` thunk to set AX
+  (§124.34.4.15);
 - callers of a callback set `AX = DGROUP`;
 - `hInstance` is the DGROUP paragraph.
 
@@ -252206,7 +254013,8 @@ imported-names tables, `ne_align`, `ne_exetyp` = 2 and `ne_expver`.
 **Refusals, each worded on the glass:**
 
 - a SELFLOAD or library module;
-- more than `W16_NMISS` (64) different imports the layer does not provide.
+- more than `W16_NMISS` (64 on both arms; §124.34.1.8) different
+  imports the layer does not provide (a trace build may set it lower, `-DW16_NMISS=n`, for its ring's room);
   Fewer are not refused (§124.12): each is bound to a stub that ends the
   program, naming the import, when it is called;
 - a CPU the census rules out (§124.4);
@@ -252677,7 +254485,10 @@ saying so in the window.
 | +0 | 4 bytes | rows, ascent, average width, maximum width |
 | +4 | 4 bytes | internal leading, external leading, the first character (32), the count (95) |
 | +8 | 95 bytes | each glyph's advance, 1..16, then a pad byte |
-| +104 | 95 words | each glyph's bitmap, as an offset from the part's start |
+| +104 | word | `tmWeight` (700, or 400 for a regular face), §124.34.9 |
+| +106 | 2 bytes | `tmPitchAndFamily` (21h, or Courier's 30h), a pad |
+| +108 | 3 words | the System face's alone: the paragraphs, from the part's start, of the dialog face, the regular dialog face and Courier (§124.34.9); 0 in the others |
+| +114 | 95 words | each glyph's bitmap, as an offset from the face's start (the part's, for the first) |
 | | | the bitmaps: `rows` rows of `(advance + 7) / 8` bytes, bit 7 leftmost, 1 = ink |
 
 A glyph is never wider than its advance, so a glyph's cell is its advance,
@@ -252744,8 +254555,10 @@ VGA's: frame 4 for `WS_THICKFRAME`, 1 otherwise. The 19 is `SM_CYCAPTION`'s
   multiple of 8 itself; the snap then has nothing to do, and
   `OSAPI_WM_RESIZE`'s fit nudges the window left instead. A program gets at
   least the client it asked for, never less.
-- `CreateWindow` sends `WM_CREATE` (its `lParam` a CREATESTRUCT, which is
-  the call's own thirty argument bytes in order) and then `WM_SIZE` - for a
+- `CreateWindow` sends a window of the program's class `WM_NCCREATE`, then
+  `WM_CREATE` (each `lParam` a CREATESTRUCT, which is the call's own thirty
+  argument bytes in order; FALSE to the first refuses the window,
+  §124.34.4.13) and then `WM_SIZE` - for a
   child, a popup, or a window created `WS_VISIBLE`. **An overlapped window
   made hidden hears its first `WM_SIZE` from its first `ShowWindow`**
   instead (S15), which is what Windows did: Wine's `WIN_CreateWindowEx`
@@ -252843,8 +254656,11 @@ os8088 UI pass (`OSAPI_WM_WAKE`) and is answered then, with a message if
 one arrived. A `PeekMessage` idle loop therefore gives the machine a pass a
 turn instead of owning it, which is also what Windows 3.x did, where it
 yielded to the other tasks; the Task Manager shows such a program near
-100% and the desktop stays live. S3 honours only the NULL filter (`hwnd`
-0, range 0–0); any other filter is treated as that one.
+100% and the desktop stays live. `GetMessage` honours only the NULL filter
+(`hwnd` 0, range 0–0) and treats any other as that one. `PeekMessage`
+honours its filter, but only over the posted messages: it answers the first
+one for that window in that range, wherever it is in the queue, and
+`PM_REMOVE` takes that one out (§124.34.4.19).
 
 The answer to a waiting `PeekMessage` (`w16_peekwake`) keeps the caller's
 `[w16_locked]`. It is 0 when the wake runs it, because `w16_wake` zeroes
@@ -253285,6 +255101,7 @@ aside for the end goal: it has no nested popup, a one-byte action and os8088's
 8x8 cell.
 
 - **Storage:** menus live in WIN16's USER heap, an 8 KB fixed global block
+  (on kern_mega a 32 KB block of the store, §124.34.4.9)
   with §124.9's local-heap format, made at the first menu call, as Windows
   kept them in USER's. A menu is a 14-byte record and each item 14 bytes
   more, its label a block of its own. An `HMENU` is the record's offset there
@@ -253293,7 +255110,8 @@ aside for the end goal: it has no nested popup, a one-byte action and os8088's
   is in no window lives until the program ends.
 - **Calls:** `LoadMenu` (the Windows 3.x template: version, header size, then
   items of flags, ID unless `MF_POPUP`, and text; `MF_END` closes a level),
-  `LoadMenuIndirect`, `CreateMenu`, `CreatePopupMenu`, `AppendMenu`,
+  `LoadMenuIndirect` (on kern_mega its template's selector is read as the
+  block it names, §124.34.4.8), `CreateMenu`, `CreatePopupMenu`, `AppendMenu`,
   `InsertMenu`, `DeleteMenu`, `RemoveMenu`, `DestroyMenu`, `ChangeMenu`,
   `SetMenu`, `GetMenu`, `GetSubMenu`, `GetMenuItemCount`, `GetMenuItemID`,
   `GetMenuState`, `GetMenuString`, `CheckMenuItem`, `EnableMenuItem`,
@@ -253308,7 +255126,8 @@ aside for the end goal: it has no nested popup, a one-byte action and os8088's
   the display's System font, the selection in `COLOR_HIGHLIGHT` and
   `COLOR_HIGHLIGHTTEXT`, a greyed item in `COLOR_GRAYTEXT` (on a 1bpp display
   its lit pixels are dithered), ✓ in the left margin, `\t` text
-  right-aligned, the mnemonic underlined; matched to the pixel against
+  right-aligned (and the text after `\a`, or after a `\b` past the first
+  character, 124.34.4.12), the mnemonic underlined; matched to the pixel against
   Windows 3.0 on VGA. Each item, and each bar line, is one band and one
   `OSAPI_GFX_BLIT1`. A popup is a framed box with a one-pixel shadow (black
   on a 1bpp display, where a dithered line reads as dots), under its title,
@@ -253510,7 +255329,9 @@ with `MB_DEFBUTTON1`–`3`, and the box centred on the screen. The box is
 never narrower than its caption in os8088's title bar: 8 pixels a letter
 plus 56 for the gaps and both boxes, as Windows widened a box for its
 caption *(WIN16 S24)*. Before, InstallShield 3's *Setup Initialization
-Error* ran past both edges of its box. It answers
+Error* ran past both edges of its box. It takes its
+keys from the focus even when another task's window was shown over it
+(§124.34.5). It answers
 `IDOK` to `IDNO`. Esc and the close box answer `IDCANCEL` when the box
 has a Cancel button, `IDOK` when OK is all it has, and nothing otherwise
 (a Yes/No box must be answered), as on Windows. It is modal like `DialogBox`, so a program can have
@@ -253702,7 +255523,7 @@ the screen: Solitaire's hearts and diamonds are 1-bit resources whose
 palette is red and white, and forcing every 1-bit bitmap to black and white
 drew them black. A black-and-white one is therefore drawn as Windows draws a
 monochrome bitmap with the DC's default text and background colours. Up to
-sixteen bitmaps at once (Solitaire holds twelve: three marks, three drag
+sixteen bitmaps at once, 42 on kern_mega (§124.34.4.7) (Solitaire holds twelve: three marks, three drag
 buffers, the back and a five-face cache), each at most 64,000 bytes
 converted. They are freed when the program ends.
 
@@ -253737,7 +255558,7 @@ with it (§124.25.6).
 | call | answers |
 |---|---|
 | `GetDesktopWindow` (USER.286) | a handle for the desktop. `GetDC` on it answers a DC that `GetDeviceCaps` reads but nothing draws on, so WinMine's *xyzzy* pixel at the screen's corner is not drawn over os8088's menu bar |
-| `FindWindow(lpClass, lpTitle)` (USER.50) | the program's own top-level window whose class and title match, case blind; NULL matches anything. Only the program's own: each program runs in a WIN16 of its own (S12), so `hPrevInstance` is always 0 |
+| `FindWindow(lpClass, lpTitle)` (USER.50) | the program's own top-level window whose class and title match, case blind; NULL matches anything. Only the program's own: each program runs in a WIN16 of its own (S12), so `hPrevInstance` is always 0. The class `#32768` with no title is the menu-popup window, which is always there (§124.34.4.1) |
 | `GetLastActivePopup(hWnd)` (USER.287) | the window itself. WinMine asks it only of the window `FindWindow` found, to front a previous instance, and there is never one (S12) |
 | `BringWindowToTop(hWnd)` (USER.45) | its os8088 window to the front |
 | `IsIconic(hWnd)` (USER.31) | a child's `WS_MINIMIZE`, an MDI child's (124.27.5); FALSE for a top-level window: os8088 does not minimize |
@@ -253901,7 +255722,7 @@ they make that S10 did not answer, in `apps/win16/w16acc.inc`.
 | `AddFontResource`, `RemoveFontResource` (GDI.119, 136) | 0: no font file is loaded (§124.7) |
 | `UnrealizeObject(h)` (GDI.150) | TRUE: a brush has no origin to reset here |
 | `OffsetRect(lprc, dx, dy)`, `InflateRect(lprc, dx, dy)` (USER.77, 78) | the rectangle moved, or grown on each side |
-| `GetKeyState(vk)` (USER.106) | Shift, Ctrl and Alt (10h, 11h, 12h) read off the BIOS's shift flags, 8000h when down; any other key 0, as os8088 delivers no key's release (§9) |
+| `GetKeyState(vk)` (USER.106) | Shift, Ctrl and Alt (10h, 11h, 12h) read off the BIOS's shift flags, 8000h when down, together with the modifiers the key message the program was last handed was pressed with (§124.34.4.18); any other key 0, as os8088 delivers no key's release (§9) |
 | `SetCursorPos(x, y)` (USER.70) | nothing: no package moves os8088's pointer |
 | `GetModuleUsage(h)`, `GetInstanceData(h, p, n)` (KERNEL.48, 54) | 1, and 0 bytes: one instance of a program per WIN16, so there is no earlier one to copy from |
 
@@ -253947,7 +255768,8 @@ trace build had to bind fewer imports than the shipped one (256, then 288
 on kern_mega) - fewer than VBRUN300.DLL's own 286 slots, and than the 310
 that Mozart, VBRUN300 and their VBXs bind together by `tools/os88ne.py`'s
 census. A trace build now binds
-exactly what the shipped one does: `W16_NBIND` is 384 on every build.
+exactly what the shipped one does: `W16_NBIND` is 384 in real mode and 448
+on kern_mega, trace or not.
 
 `W16_TRN` defaults to what each arm holds with room to spare, so a bare
 `-DW16_TRACE` assembles and packs on both: 256 in real mode (512 is the most
@@ -253955,7 +255777,12 @@ its one data segment holds) and 64 on kern_mega (`-DPKG_MEGA`), whose
 APP_MAX_SIZE leaves the trace arm 220 bytes at 64 and 92 at 128 on the tree
 of 2026-11-04. That leftover shrinks as WIN16 grows, so the ring is the
 trace's elastic: `W16DEFS='-DW16_TRACE -DW16_TRN=128'` while it still packs,
-and `W16_TRFIRST` keeps the first calls instead of the last. The shipped
+and `W16_TRFIRST` keeps the first calls instead of the last.
+`-DW16_TRSTOP=n` (2026-12-07) freezes the ring at the program's call *n*:
+the `W16_TRN` calls before it are kept, the ring's last entry takes every
+call after, and the count stops there, so a failure many thousand calls in
+is read with the calls that led to it. `-DW16_NMISS=n` trades missing-import
+slots (24 or 16 bytes each, §124.12) for ring room. The shipped
 build is unchanged to the byte. The int 21h half writes the ring through
 DS, not `cs:`, which on kern_mega is a #GP and a kernel fixup a call.
 
@@ -254202,7 +256029,11 @@ w16_stubs - 3) / 4`, then falls into `w16_gate` with the program's far
 call on top, as before. The stub is never returned to. Until the S24 room
 cut it was `mov ax, k / jmp near w16_gate`, six bytes: the four-byte stub
 gave both arms 768 image bytes, for one pop and three ALU instructions a
-call. There are `W16_NBIND` = 384 stubs. The largest import list
+call. There are `W16_NBIND` = 384 stubs, **448 on `kern_mega`** (2026-12-07:
+WordPerfect 5.2 for Windows' program and its six shared-code libraries bind
+about 410 in one instance; the 64 more slots are paid for by `W16_MTXT`, a
+missing import's name, being 16 bytes on that arm instead of 24, so a
+by-name import's name is cut there, §124.12). The largest import list
 in Windows 3.0's and 3.1's own programs is Paintbrush 3.1's, 270. Slots 0–3
 are fixed, because the image names their stubs: the control procedure
 (`W16_CTLROW`), the callee's return (`W16_CBROW`), the emulator's missing
@@ -254347,6 +256178,16 @@ reads the clusters that hold only resources.
    read them there. When the tables and every segment's records together
    pass 64 KB, the program is refused: *Its tables are larger than WIN16
    can read.* Windows 3.1's largest is Windows Help again, 13 + 18 KB.
+   **On `kern_mega` a discardable segment's records stay in the file**
+   (2026-12-07): its `w16_rtoff` is `W16_RTDEF` (1; a real offset is even),
+   and the check pass and the segment's every load read its count and
+   records again into the module block's relocation room (`w16l_drecs`),
+   which is sized for the most any one of them has. Only the fixed
+   segments' records are appended to the table claim, so the 64 KB limit is
+   the tables and the fixed segments' records. WordPerfect 5.2 for
+   Windows' `WPWINFIL.EXE` has 154 KB of tables and records, 5 KB of them
+   its fixed segments'. The real-mode arm keeps every segment's records in
+   the claim, as before.
 5. The cache is freed after the last segment, and the table claim when the
    load ends, as the whole file used to be.
 
@@ -254501,7 +256342,7 @@ common half (S17), and end it with the usual toast when it reaches them.
 | `LoadLibrary`, `FreeLibrary` | 2, file not found, until a program's own DLLs load (S18); nothing to free |
 | `WNetGetCaps` and the other WNet calls (USER.512-520) | there is no network: `WNetGetCaps` answers 0 and the rest `WN_NOT_SUPPORTED` (1), what Windows answered without a network driver |
 | `OemToAnsi` | the string copied as it is: WIN16 does not translate between the OEM and ANSI sets, and what programs pass it is file names. **Until 2026-11-02 the source pointer was read through the destination's segment** (`les` of the destination took the ES the arguments are read through): Arcade's setup, copying its first file, loaded a segment register with what was there, `FAULT 0D` on kern_mega and a copy from nowhere in real mode. `AnsiToOem` is the same handler |
-| `EqualRect`, `GetAsyncKeyState` | as Windows; `GetAsyncKeyState` is `GetKeyState`'s answer |
+| `EqualRect`, `GetAsyncKeyState` | as Windows; `GetAsyncKeyState` is the BIOS's shift flags alone, without the last key message's (§124.34.4.18) |
 | `AdjustWindowRectEx` | `AdjustWindowRect`'s, and `WS_EX_DLGMODALFRAME` gives a frame the dialog frame |
 | `CreateFont` | the System font, as `CreateFontIndirect` (§124.17.1) |
 
@@ -254883,8 +256724,8 @@ need, because it is the first whose keys go to a CHILD:
   `WM_ACTIVATE` with `WA_ACTIVE`, as Windows sent it when the window became
   the active one. Notepad sets the focus to its EDIT there and nowhere else;
   without it its keys went to its main window and were lost.
-- **A parent paints before its children.** A window that is not
-  `WS_CLIPCHILDREN` and is painted - by its own `BeginPaint`, or by
+- **A parent paints before its children.** A window that is painted
+  (`WS_CLIPCHILDREN` or not since §124.35.1) - by its own `BeginPaint`, or by
   `DefWindowProc`'s `WM_PAINT`, which erases - invalidates the children
   under its update rectangle first, so they are painted after it and it
   cannot draw over them. `UpdateWindow` on a child paints it ahead of its
@@ -254907,6 +256748,10 @@ need, because it is the first whose keys go to a CHILD:
   looked for the nearest window with a menu, and that window is the one sent
   `WM_INITMENU` and the chosen `WM_COMMAND`: in batch 2 they still went to
   the child, so Write's File menu opened and choosing from it did nothing.
+- **Activation across tasks** (§124.34.5): a window shown while ANOTHER task
+  has the focus takes it at once, a `WM_ACTIVATE` that arrives after another
+  task's window took it is not obeyed, and a key goes to a modal dialog that
+  has the focus whichever window is in front.
 - **Activation gives the focus** (S17 batch 2). `DefWindowProc`'s
   `WM_ACTIVATE` with `WA_ACTIVE` sets the focus to the window unless it is
   in the window already, as Windows' did, and a program's own window is
@@ -254917,8 +256762,9 @@ need, because it is the first whose keys go to a CHILD:
   Up/Down `84h`/`76h`, Alt+1 through Alt+= `78h`-`83h`, Shift, Ctrl and Alt
   with F1-F10 `54h`-`71h`, F11 and F12 `85h`-`8Ch` and an enhanced keyboard's
   Ctrl and Alt cursor keys `8Dh`-`A3h`; every one is folded to the key's own
-  scan code (`w16_scanx`) before the virtual-key table, and the modifier is
-  the shift state's, as it was already. Before, each was dropped, so Ctrl+End
+  scan code (`w16s_scanx`, part 9, since §124.34.4.18) before the virtual-key
+  table, and the modifier is the shift state's together with the one the
+  code was made with (§124.34.4.18). Before, each was dropped, so Ctrl+End
   did nothing anywhere.
 - **Alt is known by the missing character** (S20 batch 3). The shift state
   is read when WIN16 takes the key from os8088, which for a program busy in
@@ -254935,8 +256781,9 @@ need, because it is the first whose keys go to a CHILD:
 `OBM_OLD_UPARROW`, `OBM_OLD_DNARROW`, `OBM_OLD_LFARROW` and
 `OBM_OLD_RGARROW` (32765 to 32762): Windows 2's arrows, each in its box,
 15 x 15 as Windows 3.0's VGA driver had them. Calendar draws its day
-buttons with them. Any other id answers NULL, as Windows answered an id it
-did not have.
+buttons with them. Since §124.34.4.3 `OBM_CHECK`, `OBM_CHECKBOXES` and
+`OBM_LFARROW` (32760, 32759, 32750) are drawn too, for WordPerfect. Any
+other id answers NULL, as Windows answered an id it did not have.
 
 The drawings are WIN16's own, as §124.18.4's icons are: one character a
 pixel in `apps/win16/icons/obm_*.txt`, with a `bitmap <id>` line where an
@@ -255155,7 +257002,7 @@ height).
 |---|---|
 | `MulDiv(a, b, c)` | a × b / c in 32 bits, rounded half away from 0; 32767 or -32768 by the sign when it does not fit or c is 0 |
 | `GetCharWidth(hDC, first, last, lpBuffer)` | each character's advance in the System font, a word each; FALSE for a range past 256 |
-| `EnumFontFamilies(hDC, lpszFamily, lpProc, lParam)` | the procedure called ONCE, for the one family WIN16 has - the display's System font, a raster font (`RASTER_FONTTYPE`) - with a `LOGFONT` (its height and average width, bold, `VARIABLE_PITCH \| FF_SWISS`, face `System`) and a `NEWTEXTMETRIC` that is `GetTextMetrics`' answer on the procedure's stack; its answer is the answer. A family named that is not `System` has no faces: nothing is called, and the answer is 1 |
+| `EnumFontFamilies(hDC, lpszFamily, lpProc, lParam)` | the procedure called once for each face WIN16 has (§124.34.9.2) - the display's System font, then MS Sans Serif (the regular dialog face) and Courier where the display has dialog faces, all raster fonts (`RASTER_FONTTYPE`) - each with a `LOGFONT` (its height and average width, weight, pitch and family, face name) and a `NEWTEXTMETRIC` that is `GetTextMetrics`' answer in that face, on the procedure's stack, until it answers 0. A family named is that face's call alone; a name WIN16 has no face for: nothing is called, and the answer is 1 |
 | `GetTextFace(hDC, n, lp)` | `System`, cut to the buffer; its length |
 | `VkKeyScan(ch)` | the key that types it on the US layout, with Shift (1) or Ctrl (2) in the high byte; -1 for a character no key types |
 | `GetMessagePos()` | where the pointer was when the last message was handed over, the screen's y:x |
@@ -255193,12 +257040,12 @@ programs here - renamed `.EXE`, since os8088 associates `.SCR` with nothing
 | `Polygon(hDC, lpPoints, n)` | its edges in the pen, the last point joined to the first, the current point left where it was. Its inside is filled with the brush since S19b, under the DC's fill mode (§124.25.4) |
 | `GetRasterizerCaps(lp, cb)` | no TrueType: `nSize` 6, `wFlags` 0 |
 | `AnimatePalette`, `GetNearestPaletteIndex` | 0 (the palettes of §124.22.13) |
-| `SetWindowsHook(type, lpfn)` | in front of its type's chain; the one it is in front of is the answer, the program's to call on with `DefHookProc` (0 none). At most `W16_HKMAX` (4) at once; past that it is not hooked and the answer is 0 |
+| `SetWindowsHook(type, lpfn)` | in front of its type's chain; the one it is in front of is the answer, the program's to call on with `DefHookProc` (0 none). At most `W16_HKMAX` (4) at once; past that it is not hooked and the answer is 0. A `WH_MSGFILTER` chain is the calling task's own (since §124.34.4.6) |
 | `UnhookWindowsHook(type, lpfn)` | out of the chain; TRUE when it was in it |
 | `DefHookProc(code, wParam, lParam, lplpfnNext)` | the next hook, `*lplpfnNext`, called with them and its answer the answer; 0 when there is none |
 
 **`WH_MSGFILTER` is called.** The modal dialog loop hands each message to
-the type's front hook before the dialog sees it - `nCode` `MSGF_DIALOGBOX`,
+the type's front hook (the current task's, §124.34.4.6) before the dialog sees it - `nCode` `MSGF_DIALOGBOX`,
 `lParam` a copy of the `MSG` on the program's stack - and a TRUE answer
 takes the message; FALSE passes the copy, which the hook may have changed,
 on as the message. The savers hook it for F1. **Every other type is kept
@@ -255337,6 +257184,15 @@ directory may import one its program ships beside itself (`CMDIALOG.VBX`
 imports `COMMDLG`, `MCI.VBX` `MMSYSTEM`; those two are WIN16's own, but a
 title's own DLL need not be).
 
+4. **the folder the caller stood in**, for a `LoadLibrary` of a BARE name
+   (no drive, no folder) that none of the three holds (2026-12-07,
+   `w16l_cwdlib`): Windows' current directory, its first place, which WIN16
+   tries last so that no program that already loads pays for it.
+   WordPerfect 5.2 for Windows' `WPWIN.EXE` changes into its shared-code
+   folder (`int 21h` 3Bh) and loads `WPCSHAR1.DLL` ... `WPCSHAR6.DLL` by
+   bare name; their own libraries are then looked for beside them, as any
+   library's library is.
+
 A library loaded from either folder keeps that folder as its own (the module
 block's folder and volume, §124.26.11), so its discardable segments and its
 resources are read from it later, and not from the program's, and
@@ -255373,7 +257229,7 @@ module handle is the same value: every call that takes an `HMODULE` or an
 | +21 | the reference count; 0 = a free record |
 | +22 | hInstance: the DGROUP's paragraph |
 | +24 | the code block's paragraph (0 = no segment but DGROUP) |
-| +26 | the module record block's paragraph |
+| +26 | the module record block's paragraph (on `kern_mega` a selector into the store, §124.34.1.5) |
 | +28 | `ne_heap` |
 | +30 | 1 = its `LibMain` is still owed a call |
 | +31 | spare |
@@ -255390,7 +257246,9 @@ non-resident names' offset and length, and `ne_csip`. Then come:
   segment;
 - each segment's paragraph, 0 for a discardable one;
 - the three tables as the file has them;
-- the resource table, on a paragraph of its own (§124.23.6).
+- the resource table, on a paragraph of its own (§124.23.6). On
+  `kern_mega` it is a heap block of its own instead, and `W16LM_RTAB`
+  holds that block's paragraph (§124.34.1.5).
 
 ##### 124.23.2.1 Cycles *(2026-11-02)*
 
@@ -255576,7 +257434,7 @@ state went in with S18, in the library part:
 | `Polyline` (GDI.37) | `Polygon`'s edges without the closing one; the current point neither used nor moved |
 | `SetBitmapDimension` (GDI.163) | 0, the old dimension; nothing kept |
 | `CreateDiscardableBitmap` (GDI.156) | `CreateCompatibleBitmap`: nothing is discarded |
-| `EnumFonts` (GDI.70) | `EnumFontFamilies`' walk (§124.22.15): the System font, once |
+| `EnumFonts` (GDI.70) | `EnumFontFamilies`' walk (§124.22.15, §124.34.9.2): each of WIN16's faces, once |
 | `EnumObjects` (GDI.71) | `OBJ_PEN` and `OBJ_BRUSH`: a solid one in each of the display's sixteen colours, its `LOGPEN` (1 wide) or `LOGBRUSH` in a block on the program's stack, `(lpLogObject, lpData)` as a call into the program (§124.2.2), until one answers 0. 1 when all sixteen were called; 0 when one stopped it, or for any other type |
 
 **What Paintbrush found that was not an import.** `GetMenuString` is in the
@@ -255702,7 +257560,9 @@ gone before the answer. Gone without an answer is a Cancel.
 WIN16 has two faces (§124.22.17): the display's **System** font and the
 **dialog face**, Wine's MS Sans Serif drawn bold. `CreateFont` and the font
 dialog choose between those two and nothing else, and every size of either is
-its one strike.
+its one strike. **Since §124.34.9 there are four:** a regular-weight dialog
+face and Courier join them, `CreateFont` also reads `lfWeight` and the fixed
+pitch, and the table below is that section's for the faces it names.
 
 **A font a program makes.** `CreateFont` (GDI.56) and `CreateFontIndirect`
 (GDI.57) map the request as Windows' mapper would map it onto those two:
@@ -255763,9 +257623,9 @@ the dialog manager's modal loop: a dialog flag, `WDF_CHOOSE`, ends it on OK
 or Cancel rather than on any `WM_COMMAND`. Before it ends, the list's
 selection is written into the program's structure.
 
-**Not done, pinned:** `EnumFonts` and `EnumFontFamilies` still enumerate the
-System font alone (§124.22.15). A program reaches the dialog face by naming
-it, by asking for the Swiss family, or through `ChooseFont`. A sample of the
+**Not done, pinned:** `EnumFonts` and `EnumFontFamilies` enumerate WIN16's
+three faces (§124.34.9.2), not the bold dialog face: a program reaches that
+one by naming it bold, by asking for the Swiss family, or through `ChooseFont`. A sample of the
 face is not shown in the dialog, and there are no style or size lists.
 
 #### 124.24.6 The registration database *(S19 batch 3)*
@@ -256314,6 +258174,7 @@ the window origin, and its base clip (`w16_bcl`..`w16_bcb`, what
 | `FloodFill` (GDI.25) | `ExtFloodFill` with `FLOODFILLBORDER`: the same handler, which finds `crColor`, `y` and `x` two bytes nearer on the stack (`w16_fsh`) because there is no type word. One export row and one byte of bss; none of the reference set's programs imports it (they call `ExtFloodFill`), so it is covered by `tests/win16/memdc.c` alone |
 | `ExtFloodFill` (GDI.372) | from the point, every pixel joined to it across its four sides that is not `crColor` (`FLOODFILLBORDER`) or that is (`FLOODFILLSURFACE`), painted in the brush a row at a time; `crColor` is the nearest of the sixteen. In a memory DC its bitmap is read. **On the window's DC** the clip's rectangle of the screen is read back first (`OSAPI_GFX_SAVE`, as `BitBlt` from the window reads it) into a MASK, a bit a pixel set where the fill may go (`w16r_snap`), and each row painted is cleared in it - so how the brush looks on the adapter is never asked, and a canvas costs an eighth of a 4bpp copy. The mask is an os8088 claim of its own, out of the room the global heap leaves (`W16_ARKEEP`, §124.25.1), never a global block: an allocation there could discard a block of the program's (§124.9), which Windows' GDI never did. The seeds wait in `w16_gbuf`; a seed past its room is dropped and that part is not filled. FALSE when the point is not one to fill, the brush is not one colour, or the screen cannot be read (a hidden DC, VESA) or the mask cannot be had |
 | `CreateRectRgn` (GDI.64), `CreatePolygonRgn` (GDI.63) | a region object (`W16K_RGN`), freed by `DeleteObject`, holding ONE rectangle: the polygon's bounding box, not the polygon |
+| `CreateRoundRectRgn` (GDI.444), `CreatePolyPolygonRgn` (GDI.451), `OffsetRgn` (GDI.101), `GetRgnBox` (GDI.134), `FrameRgn` (GDI.41), `InvertRgn` (GDI.42), `GetClipRgn` (GDI.173) | the same one rectangle: a round-cornered or poly-polygon region is its bounding box; the rest are §124.34.2's |
 | `SelectClipRgn` (GDI.44) | the DC's base clip cut to the region, in device coordinates; hRgn 0 is the base clip. `SIMPLEREGION`, `NULLREGION` when nothing is left, `ERROR` for a DC or region that is not one |
 | `ExcludeClipRect` (GDI.21) | the rectangle taken out of the clip as far as a rectangle can say it: one that misses leaves it, one that covers it leaves nothing, one that crosses it from edge to edge moves that edge. A hole in the middle is not cut: the answer is `COMPLEXREGION` and drawing there is not stopped |
 | `CreateHatchBrush` (GDI.58) | a solid brush of its colour: no hatch is drawn |
@@ -256599,7 +258460,7 @@ part's gate), GetUpdateRgn in the system-library part (9). The library part
 | function | contract on Windows 3.1 | WIN16 |
 |---|---|---|
 | `GetCurrentPDB` (KERNEL.37) | the current task's PSP segment | **exact**: InitTask's own ES, the selector on the kern_mega arm |
-| `SetHandleCount` (KERNEL.199) | the size of the task's handle table after the call: the ask, but never below the 20 a PSP starts with, nor above 255 | **the table's size, whatever is asked**: 20, the five devices and the `DOS_NFH` = 15 files of the one table WIN16's DOS holds (`apps/dos/dos.asm`, §96.11.12). So an ask of 20 or less is met as Windows meets one under 20, with more than was asked, and a larger ask is told 20. VBRUN300's own Windows 3.0 path, which it takes below version 3.10, reads the PSP's table size the same way |
+| `SetHandleCount` (KERNEL.199) | the size of the task's handle table after the call: the ask, but never below the 20 a PSP starts with, nor above 255 | **Windows' answer** (since §124.34.4.4): the ask, never below 20 nor above 255. The one table WIN16's DOS holds is 20 - the five devices and the `DOS_NFH` = 15 files (`apps/dos/dos.asm`, §96.11.12) - so an ask of 20 or less is met as Windows meets one under 20, with more than was asked; a larger one is told it was met, as Windows grows the table, and an open past DOS's files is refused as before. (It answered 20 whatever was asked until WordPerfect, which asks 42 and gives up on any other answer.) VBRUN300's own Windows 3.0 path, which it takes below version 3.10, reads the PSP's table size |
 | `FreeModule` (KERNEL.46) | lowers a module's count, frees it at 0; TRUE, FALSE for a handle that is no module | **FreeLibrary's** handler on the same row shape: a library's count lowered, its WEP called and blocks freed at 0, and TRUE (`FreeLibrary`, which shares it, is void). A module that is not a library (the program, WIN16's own) is left alone, and the answer is then not defined. VBRUN300's one call ignores the answer |
 | `GetCodeHandle` (KERNEL.93) | the handle of the code segment holding a function, reloading it if discarded | **approximate**: GlobalHandle's answer for the pointer's segment when that is a block of the global heap (a library's loaded code, a module block), else the segment itself, which is what a fixed segment's handle is in real-mode Windows. A discarded segment is not loaded by this call; its thunk is (§124.26.2), and the pointer a program has is a thunk's. VBRUN300 copies its own segment 1 with it: `GetCodeHandle`, `GlobalSize`, `GlobalLock`. A library's discardable segment is a block of its own (§124.26.11), so all three answer that segment; a segment in a program's own claim answers itself, and `GlobalSize` of that is 0 |
 | `GetClassWord`, `GetClassLong` (USER.129, .131) | a class field by `GCW_`/`GCL_` index | **exact** for `GCW_STYLE`, `GCL_WNDPROC`, `GCW_CBWNDEXTRA`, `GCW_HICON`, `GCW_HBRBACKGROUND`, `GCL_MENUNAME` and `GCW_ATOM` (the atom `GetClassInfo` takes); `GCW_HMODULE` is the current program's (a class record keeps no module, so a class a library registered answers the program too); `GCW_CBCLSEXTRA` and the class extra words are 0 (RegisterClass keeps none, as `GetClassInfo` says), `GCW_HCURSOR` is 0, and a WIN16 control class or a bad window answers 0. One handler: a word's DX is 0. VBRUN300 asks `GCW_CBWNDEXTRA` (and reads its own words at the end of a window's extra bytes) and `GCL_WNDPROC` (is this window one of its own classes?) |
@@ -256874,8 +258735,9 @@ a subclassed control, which §124.13 already runs. A window that is already a
 control of some kind keeps that kind whichever entry was called.
 
 **The control's state is made at the window's `WM_CREATE`.** Windows made it
-at `WM_NCCREATE`, which WIN16 never sends, so a superclass could answer
-`WM_CREATE` itself and still have a working control. When the first message a
+at `WM_NCCREATE`, so a superclass could answer `WM_CREATE` itself and still
+have a working control. A class entry answers a forwarded `WM_NCCREATE` TRUE
+and makes nothing (§124.34.4.13), so the make stays at `WM_CREATE`. When the first message a
 `W16Q_PROG` window forwards is not `WM_CREATE`, `w16_ctlkrow` therefore runs
 the control's `WM_CREATE` first (lParam 0, as a dialog's control has it) and
 then the message; a `WM_CREATE` that refuses (no heap for the edit's block)
@@ -257082,6 +258944,14 @@ bytes), so a heap that never fills never fetches it. `LHEAP.EXE`
 block that grows in place, the same in a block whose neighbour is in use
 (on `kern_mega` it must move and keep its selector; in real mode it stops
 short with its data intact), and 70 window classes, past the class block's first 64 (§124.25.18.1).
+
+*What the fixture holds real mode to.* A locked block grows in place only
+when free room follows it. Windows 3.1 in enhanced mode extends the block's
+range under its selector and so always can (all 60 blocks, on kern_mega);
+real mode, where nothing moves, has what the arena's layout leaves after the
+block, which shrinks as the system-library part grows. `win16lheap` asks
+real mode for the block to grow and for at least 30 intact blocks, not for
+the whole 60.
 
 #### 124.25.20 Focus and enable reach the window's procedure, sent *(WIN16-NEXT `kindmsg`, DECISIONS 14:00)*
 
@@ -257736,6 +259606,10 @@ segment's number. Then:
 3. its exported prologs are patched (§124.3);
 4. its thunks are pointed at it.
 
+**On `kern_mega` the store comes first** (2026-12-10, §124.34.4.11): the
+segment's block is taken from WIN16's store, outside the map, and from an
+arena only when the store cannot hold it even after discards.
+
 **When.** At launch: the segment holding the entry point, every segment
 marked PRELOAD (`NSF_PRELOAD`, 0040h), and every kept segment. On a CPU
 the census decides for (§124.4) every discardable segment is loaded at
@@ -257772,7 +259646,7 @@ records are read:
 | the NE tables | as the loader read them (§124.20.1): the header to the farthest table, so a later load reads the segment table, the entry table, the module references and the imported names here and not from the file |
 | the relocation room | after the tables: the largest discardable segment's records, a count word and 8 bytes each |
 | the live table | 6 bytes a segment: its paragraph (0 = not loaded), its age, and its flags: discardable, kept |
-| the thunks | 8 bytes an entry ordinal (§124.26.2) |
+| the thunks | 8 bytes an entry ordinal (§124.26.2). **On `kern_mega` they are not in this block** but a block of their own outside the map (the thunk store, §124.31.3), and `w16_cthk` is its selector (`W16THK`) |
 
 The tables are at the block's offset 0, so the loader reads them with the
 NE header at `ES:0`, as it reads the file's. Measured: Write 3.0's block is
@@ -257910,7 +259784,7 @@ WIN16 did not have. They are answered as follows:
 | `EnumTaskWindows` (USER.225) | `EnumWindows`: every top-level window here is the one task's |
 | `GetTopWindow` (USER.229), `GetNextWindow` (USER.230) | `GetWindow`'s `GW_CHILD`, and `GetWindow` itself |
 | `ChildWindowFromPoint` (USER.191) | of the parent's own children, shown or not, the one whose rectangle holds the point; of two, the first in Z order, which here is the one made first (§124.22.12). The parent when only its client holds it, 0 outside it |
-| `IsZoomed` (USER.272), `OpenIcon` (USER.44) | a child's `WS_MAXIMIZE` (124.27.5) and `TRUE`: os8088 neither maximizes nor minimizes a top-level window, so `IsZoomed` answers `FALSE` for one |
+| `IsZoomed` (USER.272), `OpenIcon` (USER.44) | the window's `WS_MAXIMIZE`, a child's (124.27.5) or WIN16's own window's after `ShowWindow(SW_SHOWMAXIMIZED)` (124.34.8), and `TRUE`: os8088 does not minimize a top-level window |
 | `GrayString` (USER.185) | with no output function, the string drawn at X, Y in grey, its ink alone. Windows greys the text's cell through the brush instead. With one, the function is called `(hDC, lpData, nCount)` as a call into the program (§124.2.2), it draws in the DC's colours, and its answer is the answer |
 | `CreateRectRgnIndirect` (GDI.65) | `CreateRectRgn` of the `RECT` |
 | `PtInRegion` (GDI.161) | whether the region's rectangle holds the point, its right and bottom edges outside |
@@ -258079,12 +259953,13 @@ since its task has a stack. So a new block's live entry is marked
   the program, from another library or from WIN16, therefore needs no
   other patching, and none of the bound pointers ever names a block that
   has gone.
-- **A segment or offset alone** (types 2 and 5) to such an entry refuses
-  the importer: *A relocation WIN16 cannot apply.* A segment
-  number would be stale once the segment went, and keeping the segment
-  would mean loading it while the importer's relocations are applied, one
-  load inside another. None of the 26 folders of programs under
-  `win16ref/` has such an import.
+- **A segment or offset alone** (types 2 and 5) to such an entry takes
+  the thunk's segment or offset, as a program's own do (§124.34.4.16): a
+  pair of them to one entry builds the far pointer to the thunk. Until
+  2026-12-14 it refused the importer (*A relocation WIN16 cannot apply.*),
+  since a segment number would be stale once the segment went and keeping
+  the segment would mean loading it while the importer's relocations are
+  applied, one load inside another.
 
 **A library's exported callbacks.** A window procedure a library
 registers, a dialog procedure, a hook, a timer or an enumeration callback
@@ -258175,6 +260050,13 @@ number of discards and loads.
 
 If no LDT entry can be had, the segment is kept as before (`W16CLF_KEEP`), so
 the arm degrades to §124.26.11 and not to a refusal.
+
+**A store segment's cell** (2026-12-10, §124.34.4.11). A discardable
+segment loaded into the store (`W16CLF_STO`) is reached through its cell
+too. A stable selector is re-aimed at the store block. Any other such
+segment has a `SEG_HND` descriptor of its own in the cell for as long as
+it is loaded, freed when it goes. `w16l_stabget` answers the cell for
+either flag.
 
 **Loading at the fault.** WIN16 registers `w16_npent` as its `#NP` handler
 (`SEG_TYPE` `CX` = 3, in `w16_lend`) before **every run of the program**:
@@ -258475,7 +260357,7 @@ empty, as Windows' were until a child reached past the client.
 | `WM_MDIACTIVATE` | the child is raised, `WM_MDIACTIVATE` goes to the one leaving (wParam FALSE) and to it (TRUE) with lParam the new and the old, and it takes the focus. Both captions are repainted |
 | `WM_MDINEXT` | the top child below the active one, which goes to the bottom, or the top one when none is below, round the Z order as Wine's `MDI_GetWindow` goes; with lParam not 0 the bottom one |
 | `WM_MDIGETACTIVE` | the active child, and in the high word 1 while a child is maximized, as Windows 3.0 answered |
-| `WM_MDISETMENU` | the frame's menu, the Window menu or both replaced, and the list put in the Window menu again; the old frame menu is the answer |
+| `WM_MDISETMENU` | the frame's menu, the Window menu or both replaced, and the list put in the Window menu again (taken out of the old Window menu first, §124.34.4.10); the old frame menu is the answer |
 
 **The Z order is `W16W_SEQ`.** A child raised gets the next sequence number.
 Inside an MDI client the pointer finds the higher one where two overlap. A
@@ -258588,7 +260470,7 @@ are not followed and answer 0.
   restore box, reaches the frame as `WM_COMMAND`. `DefFrameProc` posts any
   command of `SC_SIZE` and above to the maximized child as
   `WM_SYSCOMMAND`. Restoring, minimizing or destroying the child takes both
-  items out again. The frame's title is not merged with the child's.
+  items out again. The frame's title carries the child's text, `Frame - [Child]` (124.34.8).
 - **Minimized**, a child is a 32-by-32 icon at the bottom of the client, to
   the right of those there already, 72 pixels apart, with its title under it
   in the caption's colours, cut to fit. The icon is its class's `hIcon`,
@@ -258867,7 +260749,13 @@ library at run time (§124.23.5):
 3. The new task's context is saved, and the caller's is put back.
 4. The call answers the new task's hInstance.
 
-The new program first runs when the caller next waits.
+**The new program then runs at once** (2026-12-07, `w16t_xrun`): a
+started task is given a directed yield before the call answers, so the call
+answers when the new program first waits, as Windows' did. Until then it
+first ran when the caller next waited. WordPerfect 5.2 for Windows' shared
+code (`WPCSHAR5.DLL`) starts `WPCDLL.EXE` and, as soon as `WinExec`
+answers, looks for the window `WPCDLL` registers; not finding it, it said
+*Not enough local memory* and stopped.
 
 **The file is looked for as Windows looked**, and the first place that has
 it wins:
@@ -258947,8 +260835,9 @@ left frees a claim in `w16_freeprog` and leaves a block to the arenas.
 Real mode (`kern_big`) is the plain claim: `OSAPI_MEM_P`'s `MEMP_CLAIM`.
 
 **Its first top-level window is an os8088 window of its own** (a "second
-window", `W16_MAXTOP`), titled with its text. The instance's own window
-stays the first program's.
+window", `W16_MAXTOP`), titled with its text - made when the window is, or
+at its first show when it was made hidden (§124.34.4.5). The instance's own
+window stays the first program's.
 
 #### 124.28.6 Messages between tasks
 
@@ -259323,7 +261212,7 @@ byte of it.
 | `DOS.O88` | kern_mega's `DOS.O88` hands an NE to `WIN16.O88` as kern_big's does (§124.1's launch row): `-DDOS_WIN16` joins `-DDOS_MEGA`, and `apps/dos/dosw16.inc`'s refusal of the pair goes |
 | the shipped build on kern_mega | refuses at entry, as today, but in `OS88_MEGA_REFUSE`'s words (*Use the MEGA apps disk*, §20.18), now that there is a disk to send the user to |
 | class byte | `OS88_HIGH | OS88_HIGHMEM` in the arm, nothing in the shipped build (124.31.3's last step): the image and WIN16's own plain claims may go above 1 MB, the program's memory stays below it. `tests/megahigh.txt`'s two WIN16 lines are retired |
-| the arenas | at most `W16_NARENA` = **4**, as in real mode (§124.25.1). It was 3 until 2026-11-02, because each arena is four bytes of bss; S24 batch 6 freed the bytes. The fourth is limited by the **map** rather than by RAM: the map holds 1,012 KB of virtual paragraphs (960 KB until 2026-11-04, when `W16V_LO` fell from 1000h to 0300h, §124.31.3), and the third arena takes the largest free run less 96 KB. Arcade's setup asked for 408 KB for its fourth, got it from the kernel, and the map refused it. Before the stepped floor (§124.25.1), the fall back was the request's own 52 KB: MSCOMSTF's code went into it, and its DGROUP then had nowhere to go. Stepping down by quarters finds what the map still holds. The claim count: the program, the library part and four arenas are six. A running `LoadLibrary` holds the loader part, its read cache and one table claim for each library still loading. Arcade's setup loads its six DLLs this way with no claim refused (seen 2026-11-02; the peak was not counted) |
+| the arenas | at most `W16_NARENA` = **6** since 2026-12-10, two more than real mode's 4, because the last two are the map's holes (§124.34.1.6). It was 4, as in real mode (§124.25.1), and 3 until 2026-11-02, because each arena is four bytes of bss; S24 batch 6 freed the bytes. The fourth is limited by the **map** rather than by RAM: the map holds 1,012 KB of virtual paragraphs (960 KB until 2026-11-04, when `W16V_LO` fell from 1000h to 0300h, §124.31.3), and the third arena takes the largest free run less 96 KB. Arcade's setup asked for 408 KB for its fourth, got it from the kernel, and the map refused it. Before the stepped floor (§124.25.1), the fall back was the request's own 52 KB: MSCOMSTF's code went into it, and its DGROUP then had nowhere to go. Stepping down by quarters finds what the map still holds. The claim count: the program, the library part and four arenas are six. A running `LoadLibrary` holds the loader part, its read cache and one table claim for each library still loading. Arcade's setup loads its six DLLs this way with no claim refused (seen 2026-11-02; the peak was not counted) |
 | the third arena | leaves `W16_ARKEEP` = **96 KB** of the largest free run, not 32 (§124.25.1): a part's fetch is a conventional claim on kern_mega whatever the class byte says (`op_fetch`'s DMA door), and the library part's is 62 KB. With 32 a program that made its third arena before its first library call could not fetch the part at all: MMTEST did, once S23 batch 2 took the system-library part from 33 to 34 KB, and its closing `MessageBox` ended it with *WIN16's library part could not be read* (seen 2026-11-01; 96 cured it). A constant, so no byte of either image |
 | the third arena, from the POOL | **or the pool's best run, up to `W16_ARPOOL` = 512 KB, the better** (docs/plans/MEGA-HUGE-PLAN.md F6): an arena over 64 KB is `W16VCLAIM`'s `OSAPI_MEM_HUGE`, which tries the pool first, and `MEMP_AVAIL` counts conventional memory alone - so the arena was sized from the heap it did not come from, a 4MB machine's third arena no bigger than a 640KB one's. The ask is `MEMH_AVAIL`'s DX (§50.3.5); no keep is taken off it, the pool piece holding no conventional byte; 512 KB is half the arm's 1,012 KB virtual map, so the fourth arena and the bitmaps keep the rest. A refused ask (real mode) leaves the heap's figure |
 | the census | not in the arm: it decides whether an 8088 can run a program (§124.3), and kern_mega runs on a 286 or better. `w16cens.inc`, `w16optab.inc` and their 1,012 bytes of bss are what pay for the arm's own code |
@@ -259504,6 +261393,27 @@ what the numbers mean**:
   with the fixture `OVRTEST.EXE`). No entry to be had, the block is
   answered a SUB to its claim's end, as before. A block over 64 KB is
   answered its tiles (§124.31.6).
+- **The thunk store** (2026-12-07). A module's thunks, eight bytes an entry
+  ordinal (§124.26.2), are not in the map: WordPerfect 5.2 for Windows'
+  program and six libraries have 12,700 ordinals, 100 KB of the map's
+  1,012 KB. `w16l_tnew` carves each module's thunks from one plain claim of
+  WIN16's, `w16_tsto` (`OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE`, 192 KB asked
+  for, then half down to 32 KB, claimed at the first module with thunks).
+  Its first `W16TS_HDR` paragraphs are a table of `W16TS_N` = 32 rows, a
+  block's first paragraph and its paragraphs, fitted first-fit. A block is
+  answered as a `SEG_SUB` selector into the store, which `w16_cthk` (and a
+  library's `W16LM_CD + 6`) holds, and its code half (`SEG_SUBC`'s, minus
+  8: `w16l_thkcs`, kept in `W16LM_TCS`) is what a program far-calls a thunk
+  through. A module whose thunks do not fit the store, or no store at all,
+  has them in a `w16_kclaim` block instead, answered a `w16_psel` selector.
+  `w16l_tfreec` gives a block back when its module's code is freed: a row
+  of the store is found by the difference of the two `SEG_LIN` bases; the
+  selector goes with the store (§50.6.11). **Since 2026-12-09 the store
+  holds more than thunks** - the parts WIN16 keeps, the loader's kept copy
+  and each task's DOS, and since 2026-12-10 a library's module record
+  (§124.34.1.5). Since 2026-12-10 it holds discardable code too, on
+  `kern_mega` (§124.34.4.11). It has 128 rows (64 before 2026-12-10),
+  starts every block on 512 bytes and grows to 960 KB: §124.34.1.
 - **Two walk descriptors** for WIN16's own touches. Every `W16SEG` of a
   paragraph nobody asked for before is an LDT entry until its arena goes,
   and the heap's walks - a fit, a merge, a discard, a zeroing, a split's
@@ -259862,14 +261772,18 @@ byte. What else the arm does is on WIN16's side of the door:
 - **The PSP** handed to `W16DH_INIT` is the program's selector (`W16PSP`):
   the core keeps the JFT at PSP:0018 and the DTA at PSP:0080 through it.
 - **The read window** is still laid out by the core's own arithmetic, from
-  a virtual paragraph. The window is only ever LOADED (`mov es, [dos_wseg]`,
-  eight places), so after `W16DH_INIT` returns the image rewrites that one
-  cell with a selector for the same paragraph. The host part tells it where
-  the cell is: `W16DH_WSEGP`, a word the arm's host table carries after
-  `W16DH_WKB` and the real-mode one does not.
+  a paragraph WIN16 hands it: since §124.34.1 the block is in the store,
+  outside the map, so that paragraph is the window's offset INTO the block
+  (`W16DH_KB` x 64), not a virtual one. The window is only ever LOADED
+  (`mov es, [dos_wseg]`, eight places), so after `W16DH_INIT` returns the
+  image rewrites that one cell with `SEG_SUB` of the block at the offset
+  the core computed. The host part tells it where the cell is:
+  `W16DH_WSEGP`, a word the arm's host table carries after `W16DH_WKB` and
+  the real-mode one does not.
 - **The forward on the program's stack** (`w16_i21dos`) loads the block
-  through `w16_dhsel`, its data selector, kept beside `w16_dhseg` because
-  `W16SEG` needs DS = ours there and it is the program's.
+  through `w16_dhsel`, its data selector, kept beside `w16_dhseg`. Both
+  hold the store block's selector now (§124.34.1); every other load of
+  either is `W16SSEG`, a `mov`, never `W16SEG`.
 
 The memory calls that would walk an arena are not forwarded (§124.21.2), so
 `dos_arena` is never loaded into a segment register.
@@ -260880,6 +262794,2146 @@ the ones named in `AddItem`. A desktop already holding 15 shortcuts
   (423 left), +110 each, 109 of handler and entry call and 1 of bss. The
   "92" this note gave before was stale: the arm had 533 when it was
   written over.
+
+### 124.34 WordPerfect 5.2 for Windows *(WIN16-WPWIN, docs/plans/WIN16-WPWIN-PLAN.md)*
+
+What WIN16 does for WordPerfect Corporation's WordPerfect 5.2 for Windows (1993), a protected-mode-only program that runs on the `kern_mega` arm alone. The first round's changes are in the sections they amend (§124.20.1, §124.23.1.1, §124.28.5, §124.31.3); the subsections below are the second round's.
+
+#### 124.34.1 Room in the map *(WIN16-WPWIN, plan stories 1, 2 and 4)*
+
+**What filled the map** (a host-side read of WIN16's bss and every arena
+header through QMP, QEMU, 16 MB, at WordPerfect's *Not enough local
+memory*, 2026-12-09). The map held 925 of its 1,012 KB: `WPWINFIL.EXE`'s
+own claim, 155 KB, and the four arenas `W16_NARENA` allows - 32, 64, 512
+and 162 KB, 770 KB with 65 KB free across them, none of it beside
+`WPCSHAR1.DLL`'s DGROUP. In the arenas, besides WordPerfect's own segments,
+DGROUPs and resources, were WIN16's own blocks:
+
+| block | KB | holder |
+|---|---|---|
+| the system-library part (§124.24.1) | 41 | `w16_sseg` |
+| the task part (§124.28.13) | 20 | `w16_tseg` |
+| the loader's kept copy (§124.26.3) | 19 | `w16_ldk` |
+| each task's DOS and its read window (§124.21.1) | about 32 each | `w16_dhseg`, per task |
+| the libraries' module records (§124.23.2) | about 70 in all | `W16L_MREC` |
+| the System font's and the icon part | 5 and 6 | `w16_face`, `w16_icseg` |
+
+The thunk store (§124.31.3) held 100 KB of thunks outside the map already.
+
+##### 124.34.1.1 The store holds WIN16's own blocks
+
+The thunk store is WIN16's **store** now: one plain claim of WIN16's
+outside the map (`w16_tsto`, `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE`), its
+blocks handed out as `SEG_SUB` selectors based in it (`w16l_tnew`, bytes;
+`w16l_tnewp`, paragraphs) and given back by `w16l_tfree`. On `kern_mega` it
+holds every block of WIN16's that is only ever LOADED, never added to:
+
+- a module's thunks, as before;
+- the parts WIN16 keeps: the system-library, task and rare parts
+  (`w16_ptin`) and the 8087 emulator (`w16x_fpin`), through `w16_pkeeps`;
+- the loader's kept copy (`w16l_keep`);
+- each task's DOS with its read window (`w16_dosup`).
+
+What stays in the global heap, and why: the System font's part, because
+the dialog face is found by adding paragraphs to it (`w16_dface`); the
+icon part (4 KB); a profile's cache; the cluster cache; and a library's
+resource table, which is reached as a virtual paragraph (`w16_rtab`). The
+module records themselves moved to the store on 2026-12-10 (§124.34.1.5).
+
+- **The store grows.** It is claimed at the first ask, 192 KB, else half,
+  down to 32 KB. A block that fits nowhere grows it by its own size and
+  64 KB more, to `W16TS_MAXP` = 960 KB at most (512 KB before
+  §124.34.4.11) (`w16l_tgrow`,
+  `MEMP_REGROW`). The claim keeps one run (§50.3.5), and when a grow moves
+  it the selectors based in it follow (§50.6.11); `w16_tsto` takes the
+  claim's first selector as the regrow answers it. A block the store cannot
+  hold is a block of the global heap, handed out as a selector all the
+  same (`w16_psel`), so its holder never sees the difference.
+- **A block starts on 512 bytes** of the store (a DOS's window is read
+  into), behind a table of `W16TS_N` = 128 rows (64 before §124.34.4.11),
+  a block's first paragraph
+  and its paragraphs, in the store's first 16 paragraphs.
+- **A holder keeps a selector**, of one kind, never handed to `W16SEG`,
+  whose map would take its number for a virtual paragraph (§124.31.3's
+  one-kind rule). Each is loaded with `W16SSEG`, a `mov` in both arms,
+  and freed with `W16SFREE`: `w16_sfree` (`w16l_tfree` through
+  `w16_ldcall`) on the arm, `w16_kfree` in real mode. `w16_pcode` takes
+  such a selector and answers the code half of a `SEG_SUBC` pair based at
+  it, so a kept part and the DOS run there.
+- **The DOS's window** is handed to the core as paragraphs into the block
+  and made a selector with `SEG_SUB` after `W16DH_INIT` (§124.31.7).
+- **The moveable handles' ages** (§124.9.1's least-recently-used order,
+  `W16_NGH` words) are in the store's header too, paragraphs `W16TS_AGE`
+  to 63, on the arm: `w16_ghasel` is a `SEG_SUB` selector to them, made
+  when the store is claimed - which `w16_load` does first, before the
+  program can ask for a moveable block. `w16_gtouch` writes an age through
+  it, `w16_gage` reads one and `w16_gage0` clears one (part 9's
+  `w16k_gnask` and `w16k_glruold` reach them by `ICALL`); with no store
+  the ages are 0, and the order is the handles' own. Real mode keeps
+  `w16_ghage` in the bss.
+- **Real mode is unchanged**, byte for byte: there each holder has the
+  `w16_kclaim` block it had, `w16_pkeeps` is `w16_pkeep`, `W16SSEG` the
+  `mov` `W16SEG` was, `W16SFREE` `w16_kfree`, and the ages are where they
+  were.
+- **What it bought** (the same read at the same wall): the arenas' free
+  room went from 65 KB to 160 KB, WIN16's blocks above having left them.
+  The map itself is no smaller - the arenas `W16_NARENA` allows had been
+  made by then, and an arena is not given back while a block is in it.
+- **Cost:** the image +74 bytes and the bss -510 (the ages); part 5 +102,
+  part 3 -3 and part 10 -41 (`W16SSEG`'s `mov` is shorter than
+  `W16SEG`'s call). No new claim: the store is the one the thunks already
+  held, with 64 rows where it had 32.
+
+##### 124.34.1.2 A library's DGROUP grows by moving
+
+A library's DGROUP is a FIXED block (§124.23.4), and §124.25.19's grow of
+a full local heap asked `GlobalReAlloc` for it with no flags: in place or
+not at all. `WPCSHAR1.DLL`'s heap starts at 26 KB with every block around
+it taken. On the arm, when the heap's selector is the block's own handle
+descriptor - which `w16_pblk` hands every library's DGROUP, and which
+follows the block when it moves - `w16s_lgrow` asks with `GMEM_MOVEABLE`
+(`w16_lkmove` shifted left once: the flag is 2), so the block may move
+like a moveable one, its locks notwithstanding. The library's DS still
+names it afterwards. Seen at WordPerfect's start: `WPCSHAR1.DLL`'s DGROUP
+grew 26 KB -> 27 -> 36 -> 46 -> 60 -> 64 KB, the last grow a move to a
+new handle, and the library went on allocating in the same DS until the
+heap was 64 KB. Real mode is unchanged: there no locked block moves.
+Cost: part 9 +5 bytes.
+
+##### 124.34.1.3 Sixteen libraries
+
+`W16_NLIB`, a program's own libraries loaded at once, is 16 (8 before).
+WordPerfect 5.2 loads seven at its start - `WPCSHAR1` to `WPCSHAR6` and
+`WPCML` - and its kit has a dozen more it loads at run time: the printer
+and display libraries (`WPWPUS`, `WPWPVGA`), the speller's and
+thesaurus's, the macro facility's and the `[WPWP-3rd]` ones `WPC.INI`
+names (`WPWCMD`, `WPWPGM5`, `WPWPSQ`). An eighth and a ninth were one
+menu away from the refusal *It needs more libraries than WIN16 holds*.
+`w16_libs` is 16 records of `W16L_SIZE` (32) bytes, +256 bytes of bss in
+both arms, which the store's ages (§124.34.1.1) pay for on the arm, and
+the image +1 (the refusal's text says 16). Every walk of the table is bounded by
+`W16_NLIB` and none assumes 8: `w16_libof`, `w16_libfind`,
+`w16l_nextmod`, `w16l_lmfirst` and the loader's own.
+
+##### 124.34.1.4 Another task's module file name
+
+`GetModuleFileName` (KERNEL.49) answered the program's own file for any
+handle that is no library's. WordPerfect's shared code asks it for the
+handle of `WPCDLL.EXE`, the task `WPWINFIL.EXE` starts, and compares that
+file's folder with its own: answered `C:\WPWIN\WPWINFIL.EXE`, it said
+*Shared Code Module Conflict: WPCSHAR1 was loaded from C:\WPC instead of
+C:\WPWIN*. Now the handle is looked up among the tasks (`w16_modof`, the
+image's): a parked task's folder, volume and 8.3 name are read out of the
+context block it is parked in (the `w16_name` range, §124.28.5), the name
+copied to `w16_tname`; the current task, or a handle that is no task's,
+answers the program's own as before. Cost: the image +88 bytes, the bss
++14 and part 3 -10 in both arms (the library lookup moved into
+`w16_modof`).
+
+##### 124.34.1.5 A library's module record is in the store
+
+On `kern_mega` a library's **module record** (§124.23.2: its header, each
+segment's paragraph, its entry table and its resident and non-resident
+names) is a block of the store (§124.34.1.1), outside the map. It was a
+block of the global heap. WordPerfect's seven start-up libraries have
+68 KB of them, `WPCSHAR3.DLL`'s alone 26.6 KB (24,881 bytes of entry
+table). Only the **resource table** stays in the heap, because
+§124.23.6's code reaches it as a virtual paragraph (`w16_rtab`, `W16SEG`).
+It is now a block of its own, 4 KB in all for the seven.
+
+- **`W16L_MREC` holds the store's selector** on the arm, one kind
+  (§124.31.3's rule), loaded with `W16SSEG` everywhere: `w16_libproc`,
+  `w16k_getmodfn`, `w16n_rset`, `w16l_drop`, LibMain's call, the resource
+  read's folder, the discard sweep's live table, and the loader's eight
+  sites. `W16SSEG` is a `mov`, shorter than `W16SEG`'s call.
+- **`W16LM_RTAB` is the table block's paragraph** on the arm, not
+  paragraphs into the record, so `w16n_rset` and `w16l_mrec` no longer
+  add the record's base. It is 0 when there is no table. A library with
+  no DGROUP still gets the block, one byte at least, because its
+  hInstance was its module record's handle and is now this block's
+  (`w16_pblk`). `w16l_drop` compares that hInstance with the block
+  instead of with the record.
+- **Made and freed in the loader part.** `w16l_mrec` makes the table
+  block first (`w16_gnew`), then the record (`w16l_tnew`, zeroed). If the
+  record fails, it frees the block. `w16l_mrfree` frees both, and
+  `w16l_unreg` uses it. `w16l_drop`'s tail on the arm is one call through
+  `w16_ldcall` to `w16l_mdrop` in part 5, which frees the discardable
+  code, the code block, the DGROUP and the record. That moves 89 bytes
+  out of part 3, which is at its cap.
+- **The store's size.** The store held 297 KB at WordPerfect's wall
+  before and holds 379 KB now. The records are 70 KB, each rounded to
+  512 bytes, and a grow adds 64 KB more than it needs. That is still under
+  `W16TS_MAXP` (512 KB), and the records take 7 of its 64 rows. A record
+  the store cannot hold is a heap block answered as a selector
+  (`w16_psel`), the same kind of value.
+- **Real mode is unchanged**, byte for byte: the record is the heap block
+  it was, and `W16SSEG` is the `mov` `W16SEG` was.
+- **Cost (the arm):** image -9 bytes, part 3 -89, part 5 +92.
+
+##### 124.34.1.6 Six arenas on the arm, stepped by eighths
+
+At WordPerfect's wall, 87 KB of the map was free and unusable:
+
+- 65 KB below the first arena, where `WPWIN.EXE`, the launcher that
+  starts `WPWINFIL.EXE` and ends, had its claim;
+- 22 KB above the last arena.
+
+All four arenas `W16_NARENA` allowed had been made, so neither run could
+become one. On the arm `W16_NARENA` is now **6** (real mode keeps 4).
+
+- **Cost:** 8 bytes of bss. Every walk of the arenas is bounded by the
+  constant in an immediate, so no code changes.
+- **The claims are the pool's.** An arena over 64 KB is an
+  `OSAPI_MEM_HUGE` claim, and one of 64 KB or less goes to the pool first
+  (`OS88_HIGHMEM`). Both are pool blocks, which `MX_NBLK` (96) bounds for
+  the whole machine, not §50's twelve claims an owner. At the wall WIN16
+  held two conventional claims, so the transient claims of a
+  `LoadLibrary` (§124.25.1's count) are not put at risk.
+- **The map's rows** are `W16V_N` = 10. Six arenas and the two programs
+  that may hold a claim (§124.28.5) take eight, which leaves two for a
+  large DIB's bits (§124.15.2). When those are taken, the bits fall back
+  to the heap, as before.
+- **Eighth steps.** A fifth or sixth arena is what one of the map's holes
+  holds. The floor is tried and then stepped down to the request. On the
+  arm a step takes **an eighth** off, not a quarter (`w16_garena`, +2
+  bytes). With quarters the 65 KB hole got a 53 KB arena; with eighths it
+  gets 61 KB. A failed try is a claim that is made and given back, and
+  there is at most one round of them for each arena made.
+- **An arena is still made when a request finds no fit**, before anything
+  is discarded (§124.25.1), and an arena that becomes wholly free is
+  still given back.
+
+**What 124.34.1.5 and 124.34.1.6 bought.** Both builds were read the same
+way, by a host read of the map and the arenas through QMP, at the same
+wall (WordPerfect's frame with its first WPCSHAR1 error box behind it,
+QEMU, 16 MB, after `WPWIN.EXE` had ended). The probe was a debug build's
+key, run there and then removed.
+
+| | before | after |
+|---|---|---|
+| the map | 925 of 1,012 KB, 87 KB free that no arena could take | 939 KB, 73 KB free, and two arena slots for it |
+| the fourth arena | 162 KB (quarter steps in a 184 KB run) | 176 KB (eighth steps) |
+| the arenas' free room | 159 KB | 235 KB |
+| the largest free run | 69 KB | 98 KB |
+| the largest one `GlobalAlloc` (the probe: `w16_gnew` by halving, discarding as it does) | 69.1 KB | 98.9 KB |
+| 32 KB `GlobalAlloc`s granted in a row, then freed | 3 (96 KB) | 7 (224 KB): a fifth arena was made in the 65 KB run and given back when they were freed |
+
+##### 124.34.1.7 The store is empty when the last program ends
+
+On `kern_mega` the store (§124.34.1.1) holds blocks of WIN16's that the
+arenas used not to: a module's thunks, a library's module record, a
+discardable code segment (§124.34.4.11), the kept copy of part 5 and, since
+§124.34.1.8, a task's missing-import names. An arena goes back whole at the
+end of a program (`w16_gfreeall`); a store block does not, and `w16_freeprog`
+zeroed the library records ("their blocks go with the arenas") without
+giving theirs back. The blocks stayed in the store, and so did the program's
+own thunks, its stable selectors (§124.26.12) and its loaded code, because
+`w16t_codefree` runs for a task that dies with others left (`w16t_end`),
+never for the last.
+
+Every kind of block, who frees it, and when:
+
+| block | made by | freed |
+|---|---|---|
+| a module's thunks (`w16_cthk`) | `w16l_cmod` | with its module block: `w16l_cfreeall` (library end), `w16t_codefree` (a task's end), **`w16l_endall`** (the last program) |
+| a discardable code segment (`W16CLF_STO`) | `w16l_cstore` | `w16l_segdrop` (discarded), `w16t_codefree`, `w16l_cfreeall`, **`w16l_endall`** |
+| a library's module record (`W16L_MREC`) | the library's load | `w16l_mdrop` (its count 0), **`w16l_endall`** (the last program) |
+| the kept copy of part 5 (`w16_ldk`) | `w16l_keep` | **`w16l_endall`**, last |
+| a DOS with its window, a kept part, the 8087 emulator, the USER heap | `w16_dosup`, `w16_pkeeps`, `w16x_fpin`, `w16_mheap` | as before: `w16_dosend`, `w16_ptdrop`, `w16x_end`, `w16_icend` |
+| a task's missing-import names | `w16_missbind` | `w16l_mtxfree` (task end and last program) |
+
+**`w16l_endall`** (part 5, near, called by `w16_freeprog` last, through
+`w16_ldcall`, on the arm only): each library record that holds a module
+record goes through `w16l_mdrop`; the current module's block, if there is
+one, through `w16l_cfreeall` (its thunks, descriptors and loaded code); the
+task's names through `w16l_mtxfree`; and last the kept copy itself. Freeing
+the copy the routine runs in is safe because `w16l_tfree` only marks the
+block's row free: its selector is based in the store claim and stays valid
+until the routine returns (§50.6.11). `[w16_ldk]` is 0 afterwards, so the
+next program fetches part 5 afresh, with a bind table of its own, instead of
+keeping the last program's.
+
+**Measured** (a debug build of the arm's store: the rows in use and the
+paragraphs they hold, read from the table at the store's first paragraph):
+
+A debug probe (`W16DEFS=-DW16_STODBG`, not shipped) writes the rows in use
+and each row's start and paragraphs to port E9h (QEMU `-debugcon`) at the
+start of every `w16_load` (`B`) and at the end of `w16_freeprog` (`E`).
+`DLLUSE.EXE` (W16DLL.DLL and W16DLL2/3 loaded, `make win16fixtures`),
+kern_mega, QEMU 16 MB, the program ended with Enter:
+
+| | rows at `B` | rows at `E` |
+|---|---|---|
+| before (a8dcb0b64 plus the probe) | 0 | **1** (a library's module record, 10 paragraphs) |
+| after | 0 | **0** |
+
+`MSDOS.EXE` (Windows 3.0's, two imports WIN16 lacks, so its names are in
+the store) ended with File > Exit: 0 rows at `E`. WordPerfect itself
+cannot be ended today (its system-modal box, wall 12, is up), so its start
+only shows the growth: 0 rows at the launcher's load, 16 at WordPerfect's
+and 24 at the next.
+
+##### 124.34.1.8 The missing-import names are in the store on the arm
+
+`w16_mtxt` (`W16_NMISS` x `W16_MTXT` bytes) is a block of the store on
+`kern_mega`, and `W16_NMISS` is **64** there again (§124.34.4.7 took it to
+32 to pay for the larger GDI tables).
+
+- **A selector in the context.** `w16_mtxs` (2 bytes of bss) takes `w16_mtxt`'s
+  place in the range of §124.28.2's context list that begins at `w16_nmiss`,
+  so each task has a block of its own, as it had names of its own.
+- **Made at the first missing import** (`w16_missbind`): `w16l_tnew` of
+  `W16_NMISS * W16_MTXT` bytes, 1,024 on the arm, two 512-byte units of the
+  store, zeroed. A program with no missing import makes no block. A refused
+  bind (no block) counts as the table being full (§124.12's refusal).
+- **Given back** at the task's end (`w16t_end`) and at the last program's
+  (`w16l_endall`), with `[w16_nmiss]` = 0, so a program started in the same
+  instance names its imports into a fresh block.
+- **Reading a name:** `w16_mslot` answers the slot's OFFSET in the block
+  (DI = slot * 16); the sites read it as `ES:DI` with ES = `[w16_mtxs]`
+  (`w16_missbind` saves and restores its own ES; `w16_missed` copies the
+  name to `w16_l1` one byte at a time). Real mode is unchanged: the offset
+  is `w16_mtxt`'s address, the segment DS.
+- **A trace build keeps the bss table** (`-DW16_TRACE`): `tools/w16trace.py`
+  reads `w16_mtxt` from a memory dump by symbol, and a protected-mode
+  selector would need the descriptor tables. A trace build already trades
+  `W16_NMISS` for its ring's room (§124.17.4).
+
+**Cost on kern_mega** (WIN16 build, before -> after): bss 26,070 -> 25,560
+(`w16_mtxt` 1,024 at 64 slots becomes `w16_mtxs` 2: -510 against the 32-slot
+table that was there); image 38,920 -> 38,967 (+47: `w16_freeprog`'s two
+calls, the names' free at a task's end, `w16_missed`'s copy loop); image +
+bss 64,990 -> 64,527, **497 bytes spare** under `APP_MAX_SIZE` (was 34).
+Part 5 19,668 -> 19,818 (+150: `w16l_endall`, `w16l_mtxget`,
+`w16l_mtxfree`, and `w16l_missslot`'s 64 bytes); part 3 and part 9 are
+unchanged (64,635; 42,876). Real mode is **byte-identical** (`WIN16.O88`
+compares equal): every change is under `PKG_MEGA` or `W16_MSTO`.
+
+#### 124.34.2 The GDI calls WordPerfect imports that WIN16 lacked *(WIN16-WPWIN, `apps/win16/w16wpgdi.inc`)*
+
+WordPerfect's EXE and its WPCSHAR/WPCPRINT libraries import fifteen GDI functions WIN16 did not have, and one by name. Their handlers are PART 9's (§124.24.1), in `w16wpgdi.inc` (`W16SYS`, near, ending in `ret`; the image is `ICALL`, the library part `SLCALL`); their export rows follow `CombineRgn`'s in `w16api.inc`. They keep no state of their own: **0 image and 0 bss bytes** for the code (the by-name row below is 16 image bytes, §124.34.2's cost line). A region is still ONE rectangle (§124.25.6): a round-cornered or poly-polygon region is its bounding box, as `CreatePolygonRgn`'s is, and no call here makes a region that is more than a rectangle.
+
+| call | what WIN16 does |
+|---|---|
+| `FrameRgn` (GDI.41) | the region's rectangle (logical) framed in the brush: four `FillRgn`-style strips, `nWidth` wide at the sides and `nHeight` tall at the top and bottom, cut to the DC's clip, in the brush's colour (not under the ROP, as `FillRgn`). TRUE; FALSE for a DC or region that is not one; a width or height of 0 or less draws nothing and is TRUE |
+| `InvertRgn` (GDI.42) | `w16_gfill` with `W16_XOR` over the region's rectangle (the colour inverted), TRUE; FALSE for a DC or region that is not one |
+| `OffsetRgn` (GDI.101) | the rectangle moved by `x`, `y`; its type (`NULLREGION` when it is empty, else `SIMPLEREGION`), 0 (`ERROR`) for a handle that is not a region |
+| `GetRgnBox` (GDI.134) | the rectangle into the RECT, 0, 0, 0, 0 when it is empty; its type; 0 (`ERROR`) for a handle that is not a region |
+| `GetClipRgn` (GDI.173) | 0 ("no clip region") while the DC's clip is the one it was made with; once `SelectClipRgn` or `ExcludeClipRect` has changed it, a NEW region holding the clip, in the DC's own coordinates as `SelectClipRgn` reads them. It is the program's to delete, where Windows' was the DC's; but `W16_NOBJ` objects are few (16, 52 on kern_mega), so an unchanged clip makes none. The DC must be the open one, else 0 |
+| `CreateRoundRectRgn` (GDI.444) | `CreateRectRgn` of the four corners; the rounding is not kept |
+| `CreatePolyPolygonRgn` (GDI.451) | the box all the points of all the polygons fit in, right and bottom one past the points, as `CreatePolygonRgn`'s: the counts are added and the points taken as one run (`w16g_polyrgn.chk`). 0 when there are none |
+| `PolyPolygon` (GDI.450) | `Polygon` (GDI.36) for each polygon in turn, each filled under the DC's polygon-fill mode and outlined in the pen. The call's frame is reused: `Polygon`'s arguments (`nCount`, `lpPoints`, `hDC`) are this frame's from +4 on, so each polygon's count is written to +4, the points moved on, and `Polygon` run with `[w16_psp_]` moved by 4; the three words it overwrites are put back. TRUE |
+| `CreateDIBPatternBrush` (GDI.445) | WIN16's brushes are a colour, not a pattern (§124.25.6), so a SOLID brush of one colour of the packed DIB: a 1bpp pattern's the entry the majority of the set bits of its first eight rows' first bytes picks, a 4 or 8bpp one's colour table entry 0, a 24bpp one's first pixel, and mid grey for `DIB_PAL_COLORS`, another depth, a header shorter than 40 bytes or a block too short to hold what is read (the read is bounded by the block's size, as a selector's limit is on `kern_mega`). 0 for a handle that is not a block. A pattern that is one colour (WPGDI's) draws exactly; WordPerfect's greys draw as the colour of the larger share of their bits |
+| `GetBkMode` (GDI.76), `GetPolyFillMode` (GDI.84), `GetMapMode` (GDI.81) | what the open DC's `SetBkMode`, `SetPolyFillMode` and `SetMapMode` kept; for another DC or none open, what a DC begins with (`OPAQUE`, `ALTERNATE`, `MM_TEXT`), since the Set's keep nothing for them; a kept 0 (the window DC's polygon-fill mode before a memory DC has been made, which `w16_dcdef` does not set) is the default too |
+| `SetMapperFlags` (GDI.349) | the old flags, 0: none are kept (the font mapper is one face, §124.17.2) |
+| `SetPaletteEntries` (GDI.364) | the entries of a made palette (§124.25.8) from `iStart` replaced by the program's, as many as the palette has; the count set. 0 for the stock palette or a handle that is not a palette. Nothing is repainted: no palette is realized |
+| `ResetDC` (GDI.376) | the hDC, unchanged; the DEVMODE is not read |
+| `SELECTOBJECT` by name | WPCSHAR1.DLL imports GDI's `SelectObject` by name; `w16_bynm` (§124.5.2) binds it to GDI.45 |
+
+**Cost.** Part 9: +1,331 bytes real mode, +1,336 `kern_mega` (budget 6 KB each); the loader part's export rows +135 / +135; image +16 on both arms (the `w16_bynm` row is in `.text`, where the loader reads it through DS), bss 0. **Covered by** WPGDI.EXE (`tests/win16/wpgdi.c`, the `win16wpgdi` row), which calls each function and names each check that fails.
+
+#### 124.34.3 What WordPerfect imports from USER, KEYBOARD, KERNEL and GDI's spooler *(WIN16-WPWIN, user)*
+
+WordPerfect, its DLLs and its printer driver `WPCPRINT.DRV` bind sixteen
+calls WIN16 lacked. Six have a handler of their own in part 9
+(`apps/win16/w16wpusr.inc`, prefix `w16wp_`); the other ten are rows on a
+handler that already answers as they should. Their rows stand beside their
+neighbours' in `w16api.inc`. No image or bss byte on either arm. Part 9
+grew by 658 bytes on both (real mode 18,418 -> 19,076, kern_mega 39,991 ->
+40,649).
+
+| call | the answer |
+|---|---|
+| `GetSysModalWindow` (USER.189) | 0 (`w16_ans0`). WIN16 has no system-modal window (`SetSysModalWindow` is `w16_ans0` too) |
+| `GetMenuCheckMarkDimensions` (USER.417) | the DWORD 000A0008h: the check `w16menu.inc` draws is 8 by 10 (124.11) |
+| `SetMenuItemBitmaps` (USER.418) | TRUE (`w16_ans1`), the bitmaps ignored: the standard check mark is drawn, as before |
+| `IsCharLower` (USER.436) | TRUE for the low byte in a-z, 83h, 9Ah, 9Ch, 9Eh and DFh-FFh but F7h: `IsCharAlpha`'s ANSI set (124.25.10), its lower half |
+| `ToAscii` (KEYBOARD.4) | the count, 1 or 0, and the character stored as a word at `lpChar`; see below |
+| `LocalFlags` (KERNEL.12) | 0: the local heap keeps no lock count (`LocalUnlock` answers 0, 124.9) and has no discardable blocks |
+| `FindAtom` (KERNEL.69) | `GlobalFindAtom`'s handler: there is the one atom table (124.25.10), so a local and a global atom of a name are one |
+| `GetAtomHandle` (KERNEL.73) | the atom itself when it is in the table's range (0C000h + the place), else 0. An atom is not a local handle here, so `LocalLock` of the answer is 0; the table is the task part's and is not read |
+| `UnregisterClass` (USER.403) | see below |
+| `SetParent` (USER.233) | see below |
+| `OpenJob` (GDI.240), `WriteSpool` (241), `CloseJob` (243), `DeleteJob` (244), `StartSpoolPage` (246), `EndSpoolPage` (247) | SP_ERROR, -1 (`w16_ansm1`): there is no spooler, so a print attempt fails at its first call and the program's own error path runs. `GetSpoolJob` (245) stays 0 |
+| `WriteDialog` (GDI.242) | IDCANCEL, 2 (`w16_ans2`): the message is not shown and the job is given up |
+
+`ToAscii` reads the virtual key and the state table (Shift 10h, Ctrl 11h,
+Caps Lock 14h, high bit or bit 0 as Windows reads them; a NULL table is
+none held) and answers the US layout's character, the one `TranslateMessage`
+posts for the same key (124.8): a letter lower case, upper with Shift xor
+Caps Lock, 1-26 with Ctrl; the digits and Shift's symbols; the keypad's
+digits and `*+-./`; the punctuation keys BAh-C0h and DBh-DEh with Shift's
+character, and Ctrl+`[ \ ]` 1Bh-1Dh; Space, Backspace, Tab, Return, Escape
+as themselves. No character (0) for the rest - function and cursor keys,
+Ctrl and a digit - and for a key-up (bit 15 of wScanCode). There are no
+dead keys, so the count is never 2 or negative. `wFlags` and the scan code
+are not read.
+
+`UnregisterClass` takes the class `w16_findcls` finds for the caller - its
+task's own, or a global one (124.28.3) - and refuses (FALSE) when any window
+in use is of it (`W16W_CLS`) or the name is none, an atom or one of WIN16's
+own controls', which are not in the class table. Otherwise it zeroes the
+record's name, which is a free slot for `w16s_clsadd` (124.25.18.1): TRUE,
+and a second call FALSE. `hInstance` is not read: an instance is a task here
+and a class belongs to its task. The class's atom (0C000h + its index)
+becomes stale, as it does in Windows.
+
+`SetParent(hWnd, hWndNewParent)` moves a child (`WS_CHILD`) in the window
+tree (124.8): `W16W_PARENT` is the new parent's HWND; the window keeps its
+rectangle in the parent's client coordinates, as Windows does; its
+`W16W_SEQ` is a new one, so it is on top of its new siblings; the old
+parent's area it covered and the new parent's area it covers are invalid and
+erased (`w16_uncover`, once before and once after), and so is the child, with
+its own children (`w16_invaltree`), its frame owed. A top-level window is not
+a child, and moving it into one or a child out to the desktop would change
+its os8088 window, which WIN16 does not do; nor can a child hang on the
+desktop, which has no window record. So the answer is 0, and nothing is
+changed, for: a window that is not one, or is not `WS_CHILD`; hWndNewParent
+NULL or not a window; hWndNewParent the window itself or one of its
+descendants (a loop). Otherwise the answer is the old parent's HWND. No
+message is sent: Windows sends none either, bar `WM_CHILDACTIVATE`.
+
+Covered by `win16wpusr` (`tests/win16wpusr.py`, `tests/win16/wpusr.c`).
+
+#### 124.34.4 Toward WordPerfect's editor *(WIN16-WPWIN, push)*
+
+The walls WordPerfect met after its imports were all answered (§124.34.2,
+§124.34.3), in the order it meets them, each with what WIN16 does now. The
+handlers are part 9's (§124.24.1), in `apps/win16/w16wpwin.inc` unless a
+subsection names another file.
+
+##### 124.34.4.1 The menu-popup window, class #32768
+
+Windows 3.1 keeps one window of the system class `#32768` from its start:
+the window a popup menu is shown in, hidden while no menu is open.
+`WPCSHAR1.DLL`'s start, run in the `WPCDLL.EXE` task, asks
+`FindWindow("#32768", NULL)` for it, keeps the answer, and registers its
+own class `WpMenuMonitorWnd` (string 0A001h); answered 0, it gives up, and
+`WPCSHAR5.DLL` says *Not enough memory to load the WPCSHAR?.DLL file(s)*.
+Its menu code asks the same window again while a menu is open, and reads
+its client rectangle in screen coordinates (`GetClientRect`,
+`ClientToScreen`). WIN16 draws a popup inside the window it belongs to
+(§124.11) and has no such window, so:
+
+- `FindWindow` answers `W16_HPOPW` (1FF8h, below the first HWND
+  `W16_HWND0`, beside the desktop's `W16_HDESK`, §124.15.3) when the class
+  is `#32768` - by name, case blind, or as the integer atom 32768
+  (`MAKEINTATOM`, segment 0) - and the title is NULL. With a title it is
+  not found: the window has none.
+- It is a window WIN16 keeps no record of, like the desktop's: a call
+  that looks a window up finds none, so `GetClientRect` answers an empty
+  rectangle and `ClientToScreen` leaves the point as it was - what a
+  hidden menu window that has shown no menu answers.
+- `FindWindow` itself moved from the image to part 9 with this change
+  (`w16u_findwnd`, and its title compare, which was `w16_fwcmp`).
+
+Cost: the image -204 bytes in both arms; part 9 +285 (kern_mega 41,990 ->
+42,275; real mode 20,407 -> 20,692); bss 0.
+
+##### 124.34.4.2 A class name longer than sixteen characters
+
+WIN16 keeps a class name in sixteen bytes, upper case (§124.8, §124.23.8),
+and kept a longer one's first sixteen. `WPCSHAR1.DLL` registers
+`DBM_WPNameSearchListBox` and `DBM_WPNameSearchPopup`, alike in their first
+sixteen, so the second `RegisterClass` found the first's name and was
+refused, and `WPCDLL.EXE`'s start failed. Windows compares the whole name.
+
+`w16_farname` (w16user.inc) now keeps a name of up to sixteen characters
+as before. A longer one keeps its first fourteen, and the last two bytes
+are a hash of the rest, from the fifteenth character to the end. The hash
+starts at 0; for each character, case blind (`AND 0DFh`), it is rotated
+left by three and the character is XORed into its low byte. Both bytes
+then get their top bit (`OR 8080h`), so a hashed name is never equal to a
+name of sixteen characters or fewer. Two long names alike in their first
+fourteen are told apart unless their tails hash alike. `GetClassName` of
+such a class answers the kept bytes, not the name the program gave.
+
+Cost: the image +37 bytes in both arms (kern_mega 38,842 -> 38,879; real mode
+36,708 -> 36,745); bss and every part 0.
+
+##### 124.34.4.3 Three more system bitmaps
+
+Windows 3.1's display driver has `OBM_CHECK` (32760), `OBM_CHECKBOXES`
+(32759) and `OBM_LFARROW` (32750). `LoadBitmap(NULL, id)` answered NULL
+for each (§124.22.7), and WordPerfect's shared libraries treat a NULL as a
+failed start:
+
+- `WPCSHAR1.DLL`'s dialog manager loads `OBM_CHECK` for its menus and
+  `OBM_CHECKBOXES` for its check boxes. Its start, in the `WPCDLL.EXE`
+  task, failed and unregistered every class it had made.
+- `WPCSHAR5.DLL`'s start loads `OBM_LFARROW` and reads only its size
+  (`GetObject`), for its scroll buttons. Failing, it cleared the handshake
+  `WPWINFIL.EXE` waits on, which then said *Unable to execute WPCDLL.EXE*.
+
+They are drawn in the same form as §124.22.7's, 1 bit a pixel, at Windows
+3.1's VGA sizes:
+
+| bitmap | id | drawing |
+|---|---|---|
+| `OBM_CHECK` | 32760 | 8 x 10: the menu check mark WIN16 already draws (`w16_mchk`) |
+| `OBM_CHECKBOXES` | 32759 | 52 x 39: four across and three down, each 13 x 13. The rows are a check box, a radio button and a 3-state box (grey check). The columns are empty, checked, pushed, and pushed and checked |
+| `OBM_LFARROW` | 32750 | 17 x 17: a scroll-bar button with its left arrow |
+
+The files are `apps/win16/icons/obm_check.txt`, `obm_checkboxes.txt` and
+`obm_lfarrow.txt`, listed in `tools/w16icon.py`'s `BITMAPS`.
+
+Cost: part 6 +768 bytes (4,182 -> 4,950); the image, bss and every other
+part 0.
+
+##### 124.34.4.4 SetHandleCount answers the ask
+
+`SetHandleCount` answered 20 whatever was asked (§124.25.15), which was the
+size of the one handle table WIN16's DOS has. `WPWINFIL.EXE` asks for 42
+and stops at *Cannot initialize* unless it is told 42. Windows grows the
+task's table to the ask and answers it, never fewer than the 20 a PSP
+starts with and never more than 255. WIN16 now answers the same: the ask,
+clamped to the range 20 to 255. The table does not grow. An open past
+DOS's fifteen files is refused as it always was, and WordPerfect never
+holds that many.
+
+`win16vbuser`'s `SetHandleCount(10)` still reads 10 or more, and its
+`SetHandleCount(500)` reads fewer than 500.
+
+Cost: part 10 +26 bytes in both arms (kern_mega 18,854 -> 18,880; real mode
+17,768 -> 17,794); the image, bss and every other part 0.
+
+##### 124.34.4.5 A top-level window made hidden has no os8088 window until shown
+
+Every top-level window after the first got an os8088 window of its own as
+soon as it was made (§124.8, `W16_MAXTOP` = 4 of them). WordPerfect makes
+three hidden top-level helpers before its first dialog: `WPCDLL.EXE`'s
+`DDEINFO` and `CLPWINDOWCLASS` windows, and the copyright box. These are
+never shown, or shown late. So the fifth top-level window, the dialog
+manager's first dialog, found no title buffer and was refused. Its
+`DialogBoxParam` answered -1, and WordPerfect said *Cannot load resource*,
+then *Cannot display Ruler*, then *Cannot initialize*.
+
+A second top-level window made **without** `WS_VISIBLE` now gets no os8088
+window when it is made: its record's `W16W_OSW` is 0. It gets one at its
+first show (`w16_oswneed`, from `ShowWindow` and `w16_showwnd`), at the
+place and size its record has by then. A helper that is never shown never
+takes one of the four. Until it is shown:
+
+- `GetWindowRect` answers its client from the record, out by the frame an
+  os8088 window would add (`w16_oframe`).
+- `GetClientRect` already read the record.
+- Drawing into it draws nothing, because it is not visible (§124.22.6).
+- `w16_origin` answers it as not visible, as it does for §124.23.8's helper
+  that has no os8088 window.
+
+The first top-level window still takes WIN16's own window, shown or not
+(§124.8, §124.23.8), and one made visible gets its window when it is made,
+as before.
+
+Cost: the image +68 bytes in both arms (kern_mega 38,879 -> 38,947; real mode
+36,745 -> 36,813); bss and every part 0.
+
+##### 124.34.4.6 A WH_MSGFILTER hook is its task's
+
+`SetWindowsHook` kept one chain per hook type for the whole instance
+(§124.22.16). `WPCSHAR1.DLL` is shared by `WPWINFIL.EXE` and `WPCDLL.EXE`,
+and each task sets the DLL's one message-filter procedure. It keeps each
+task's answer, the next hook, in a record of its own and calls it through
+`DefHookProc`. With one chain, the second task was told that the first's
+hook, the same procedure, was its next. The procedure then called itself
+through `DefHookProc` until the task's stack ran out. The C runtime's stack
+check then ended the task (*C RUNTIME ERROR*, `FatalAppExit`), or a #GP at
+`WPCSHAR1` segment 8 closed WIN16.
+
+Windows 3.1 makes `WH_MSGFILTER` the one hook type that `SetWindowsHook`
+installs for the calling task alone (Wine's `SetWindowsHook16`). WIN16 now
+does the same:
+
+- A hook's key in `w16_hooks` is its type, as before. A `WH_MSGFILTER`
+  hook's key also carries its task, the task's owner byte (`w16_cur` + 1)
+  in the high byte (`w16u_hkkey`). `SetWindowsHook` answers the front of
+  the caller's own chain, and `UnhookWindowsHook` finds the hook by that
+  key.
+- The modal dialog loop calls the current task's chain (`w16d_mhook`).
+- A task that ends takes its own `WH_MSGFILTER` hooks with it
+  (`w16t_end`), as well as any hook whose procedure is in its segments.
+  An ended task's index can be reused, so without this a new task would
+  inherit the dead one's chain.
+
+Every other type is still one chain for the instance, as Windows' system
+hooks are, kept and not called. `SetWindowsHook`, `UnhookWindowsHook` and
+`DefHookProc` moved from the dialog part, which is full, to part 9.
+`w16u_hookof`, which the dialog loop also calls, stays in the dialog part.
+
+Cost: part 3 -300 bytes, part 9 +287 and part 10 +9, in both arms (kern_mega
+part 3 64,987 -> 64,687, part 9 42,275 -> 42,562; real mode part 3 64,170
+-> 63,870, part 9 20,692 -> 20,979); the image and bss 0.
+
+##### 124.34.4.7 kern_mega's object and bitmap tables are WordPerfect's
+
+WordPerfect's ruler is made at its start. Its setup loads the ruler's
+bitmaps and makes its brushes, and when either fails it unregisters the
+ruler's window classes and says *Cannot display Ruler. The most probable
+cause is insufficient memory.* The 17th `LoadBitmap` and the 17th
+`CreateSolidBrush` failed, because `W16_NBMP` and `W16_NOBJ` were 16. They
+were measured on an arm with room for 80 objects and 64 bitmaps: at the
+splash, before the ruler, 48 objects (brushes, pens and
+regions) and 38 bitmaps are alive.
+
+On kern_mega `W16_NOBJ` is now 52 and `W16_NBMP` is 42, which leaves four
+of each over the splash's count. An object slot costs 11 bytes of bss
+(`w16_objk`, `w16_objc`, `w16_objw` and `w16_orgn`'s 8) and a bitmap slot
+12 (`w16b_seg` to `w16b_mono`). Bitmap handles are `3300h` + 2 × slot below
+`W16_HSYSICO`'s `3380h`, so 64 slots stay the limit.
+
+The arm pays with `W16_NMISS`, the missing imports a program may bind
+before its load is refused (§124.3), halved to 32. A slot costs 16 bytes
+of bss in `w16_mtxt` and two in `w16l_missslot` in part 5. `w16_mtxt` is
+part of each task's context block, so every task's context claim shrinks
+by 512 bytes too. WordPerfect's own modules and DLLs ran with 16. Moving
+`w16_mtxt` into the store instead (D7's preference) needs a per-task block
+with its own lifetime, an ES-addressed name at all three sites, and the
+host readers `w16trace.py` and `w16miss.py` to follow a protected-mode
+selector out of a memory dump. That is more code and risk than the bytes
+justify.
+
+§124.34.1.8 later did move `w16_mtxt` into the store, and `W16_NMISS` is
+64 on kern_mega again. The halving described above is history.
+
+Real mode keeps 16, 16 and 64: WordPerfect does not run there.
+
+Cost on kern_mega: bss 25,872 -> 26,068 (+196: objects +396, bitmaps +312,
+missing names -512), image 0, part 5 -64; image + bss 64,988 of 65,024.
+Real mode 0.
+
+##### 124.34.4.8 LoadMenuIndirect reads the program's selector on kern_mega
+
+`WPWPUS.DLL` keeps its menus as resources of its own type, `107h`. The
+program locks one with `LockResource` and hands the pointer to
+`LoadMenuIndirect`. On kern_mega that pointer's segment is the selector
+`GlobalLock` gave the program (§124.31.3). The parser read it through
+`W16SEG`, which takes a virtual paragraph and passes anything outside the
+map through unchanged. The selector's value lay inside a claim's virtual
+range, so it was taken as a paragraph and the parser read unrelated memory.
+It saw zeros as separators and then the bytes of other data as popups,
+nested one level deeper for each, until WIN16's stack ran out. The result
+was the kernel's *STACK OVERFLOW* panel or a #GP in a later
+`W16SEG es, [w16_rtab]`.
+
+`LoadMenuIndirect` now turns the segment it is given into WIN16's value
+with `W16PIN` (`w16_pin`), as other calls that take a program's segment do.
+On the arm that is the selector's virtual paragraph, and in real mode no
+code is added. `LoadMenu`'s own template stays a virtual paragraph, as before.
+
+Cost: kern_mega part 3 64,614 -> 64,624 (+10); real mode 0; image and bss 0.
+
+##### 124.34.4.9 kern_mega's USER heap is 32 KB, in the store
+
+WordPerfect's main menu, `WPWPUS.DLL`'s resource `107h`/1, is 336 items in
+42 menus. Its records, items and labels take about 10.4 KB of the USER
+heap, which also holds window texts. The heap was 8 KB, so `LoadMenuIndirect`
+stopped at template offset `0D13h` and answered 0. `MnuSynchronizeMenu`
+was then never reached, and `WPCSHAR1`'s `MnuLoadDefMenu` fell back to type
+`101h`, name 1. No module of WordPerfect's has that resource, so it said
+*Unable to load the keyboard file*, first for the keyboard named in
+`WPWP.INI` and then for `*`, the built-in one.
+
+A 16 KB or 32 KB heap taken from the global heap made WordPerfect fail
+earlier, with *Not enough memory*. Its arenas had no room left for it.
+On kern_mega the heap is now a block of the store, like a library's module
+record (§124.34.1.5). It is outside the map, so it costs the arenas nothing.
+
+- **Size:** `W16_MHEAPB` is 32 KB on the arm. Real mode keeps its 8 KB fixed
+  global block.
+- **Allocation:** `w16_mheap` asks `w16l_tnew` (through `w16_ldcall`), which
+  returns the block's selector, zeroed. The local heap is laid on it as
+  before.
+- **Release:** `w16_icend` gives the block back with `w16_sfree` as the
+  program ends. The library part that holds the menu code stays loaded until
+  `w16_freeprog`'s `w16_dlgout`, which runs after that call, so a heap
+  exists only while that path can free it.
+
+Cost: kern_mega part 3 64,624 -> 64,631 (+7); real mode 0; image and bss 0.
+
+##### 124.34.4.10 `WM_MDISETMENU` writes the client's record, not WIN16's data
+
+WordPerfect's main window sends its MDI client `WM_MDISETMENU` with a new
+Window menu. `w16i_setmenu` takes the window list out of the old Window
+menu, then makes it again in the new one. To find the client's record it
+read `w16_hwnd2rec`'s answer from AX, but the routine answers in BX. The
+record pointer was therefore the client's `HWND`, so two words were
+written into WIN16's own data at the `HWND`'s offset (`MC_N` and
+`MC_WMENU`). The new menu was then lost.
+
+The `HWND`s of the first windows fall near `2050h`, so the write landed
+in the image's code at that offset. Which routine was hit depended on the
+build. In the release build it was `w16_libproc`'s entry walk, so a later
+segment load could not find any library export and bound each one as a
+missing import. The trace build faulted at `w16_i2f`'s `iret`.
+
+The handler now keeps the new menu on the stack, takes the record from
+BX, and does nothing when the client is not a window (CF from
+`w16_hwnd2rec`). Its last step, making the list again, does nothing in
+that case too. Both arms had the bug.
+
+Cost: part 10 +5 on each arm; image, bss and the other parts 0.
+
+##### 124.34.4.11 Discardable code lives in the store on kern_mega
+
+WordPerfect's `WPWINFIL` library has a 64 KB discardable segment, its
+fourth. When the program first called into it, the map was full. The
+arenas held the program's data and the earlier code, and no fifth arena
+could be had under the map's 1,012 KB (§124.31.3). WIN16 refused the
+segment, and with it the program, with *Not enough memory for its code*.
+
+On `kern_mega` a discardable code segment is now loaded into the **store**
+(§124.31.3, §124.34.1), outside the map. Only when the store cannot hold
+it does the segment take an arena block as before (§124.26.3).
+
+- **Where.** `w16l_segalloc` calls `w16l_cstore` first. That routine asks
+  the store for the segment's paragraphs through `w16l_tnews`, an entry of
+  `w16l_tnewp` that never falls back to a block of the global heap. The
+  live entry's `W16CL_BASE` and `[w16_sbase]` then hold the block's data
+  selector, not a virtual paragraph. The entry is flagged `W16CLF_STO`
+  (20h), and `W16CLF_CNT` (40h) when the segment is the program's, whose
+  paragraphs count in `w16_cused` (§124.26.6).
+- **When the store is full**, the least recently used discardable segment
+  of any module goes, through `w16l_codeold` and its stack scans
+  (§124.26.5), whether that segment is in the store or an arena. The ask
+  is then repeated, until it fits or nothing more can go. Then the arena
+  path runs, with its own discards. No discard happens while WIN16's own
+  stack faulted (`w16_nplod` bit 1, §124.26.12). A discard made for room
+  in an ARENA (`w16_gdold`) passes the store's segments over
+  (`w16l_codeoldh`, `w16_nplod` bit 2), since their going frees nothing
+  there.
+- **How it is reached.** The program never sees the data selector. A
+  segment that already has a stable selector (`W16CLF_STAB`, §124.26.12)
+  keeps it, re-aimed by `SEG_HND` at the store block (`w16l_stabaim`).
+  Any other segment is given its own `SEG_HND` descriptor over the block
+  in its selector cell, made not present and turned to code when the
+  segment is filled. `w16l_stabget` answers the cell for either flag, so
+  every fixup, thunk (`w16l_thkset`), `w16l_csel` and `w16l_dxsel` answer,
+  stack scan, `#NP` reload (the cell scan of `w16l_npfind`) and
+  `GetCodeHandle` (`w16_touch`) reaches the segment through that one
+  code selector. `w16l_whose` compares the thunk block, not the segment,
+  and is unchanged. The census is not built on the arm, and the trace
+  tools read bind slots, not the live table.
+- **Filling.** While `w16l_segfill` fills a store segment, `[w16_fsto]`
+  holds its index × 2 + 1. The macro `W16SBES` loads ES with the data
+  selector for that segment and with `W16SEG` for any other (`w16l_sbes`).
+  That covers the read, the zeroing, the relocations (`w16_reloc1`'s two
+  writes) and the prologs.
+- **Going.** `w16l_segdrop` parks a stable selector as before. For any
+  other store segment it frees the cell's descriptor (`SEG_HND`, SI = 0),
+  takes the budget's paragraphs back for a `W16CLF_CNT` segment, and
+  gives the block back to the store (`w16l_tfree`). At a task's end,
+  `w16t_codefree` frees the cells (`w16l_stabfree`) and gives back each
+  store block the same way.
+- **The store's limits.** `W16TS_N` is 128 rows (the header's first 16
+  paragraphs still hold them) and `W16TS_MAXP` is 960 KB. A machine whose
+  pool cannot grow the store that far loads the code in arenas, as
+  before.
+- **Real mode is unchanged**, byte for byte. `W16SBES` is `W16SEG` there.
+
+What it bought: WordPerfect loads `WPWINFIL`'s fourth segment, and its
+main window comes up with its menu bar (QEMU, 16 MB, release build).
+
+Cost on `kern_mega`: part 5 +411, part 10 +28, bss +2 (`w16_fsto`);
+image, part 3 and part 9 0. The image+bss margin goes from 36 to 34 bytes.
+Real mode: 0.
+
+Rows that load discardable code: `win16write`, `win16big`, `win16thunk`,
+`win16megatrap` and `win16megactlproc`.
+
+##### 124.34.4.12 A `\b` inside a menu item starts its accelerator
+
+The 16-bit resource compiler writes `\a` in a menu string as 08h, a
+backspace, and Windows 3.x right-aligns the text after it. WordPerfect's
+items are written that way: `&New` 08h `Shift+F4`. `w16_mprep` split an
+item's text only at a tab (09h) or 07h, and took 08h only as the first
+character, the right-aligned help item. So the 08h was drawn as an unknown
+glyph, "New?Shift+F4", and the accelerator was not in its column.
+
+An 08h past the first character now starts the accelerator, as a tab does,
+which is where Wine's `MENU_DrawMenuItem` breaks the text too. A leading
+08h is still the help item.
+
+Cost: part 3 +4 on each arm; image, bss and the other parts 0.
+
+##### 124.34.4.13 `CreateWindow` sends `WM_NCCREATE` before `WM_CREATE`
+
+WordPerfect for Windows makes a document in its document window's
+`WM_NCCREATE` (WPWINFIL segment 41): `DefMDIChildProc`, the window words 4,
+6 and 8, then the document itself, which resets the font table and runs
+the document's set-up, and that selects the printer: the `.PRS` file is
+opened and the font table loaded from it. Windows 3.1 sends `WM_NCCREATE`
+before `WM_CREATE` to every window, so the font table was ready before
+the `WM_MDICREATE` that made the window activated it. WIN16 sent only
+`WM_CREATE`. The document was never made, its window words stayed 0, and
+the `WM_MDIACTIVATE` that `WM_MDICREATE` sends laid the page out with font
+table handle 0FFFFh: WordPerfect's error 5 box ("WordPerfect cannot
+continue"), with or without a printer selected. A wrong `GlobalAlloc`,
+`GetFreeSpace` or settings-file answer was ruled out first.
+
+`w16u_createwnd` now sends a window of the program's class `WM_NCCREATE`,
+lParam the `CREATESTRUCT` as `WM_CREATE` has it, and `WM_CREATE` from that
+send's continuation (`w16_cw_nc`, through `w16_cwmsg`, which copies the
+block from the served import's arguments so a `CreateWindow` nested in the
+handler cannot disturb it). FALSE refuses the window, as Windows'
+`CreateWindow` does: it is freed and the answer is 0. `DefWindowProc` (and
+so `DefMDIChildProc`, `DefFrameProc`) answers it TRUE, and so does a class
+entry of WIN16's controls (`w16_ctlkrow`), which makes nothing at it. One
+of WIN16's own classes is still made at once and hears only `WM_CREATE`.
+Neither `WM_GETMINMAXINFO` nor `WM_NCCALCSIZE` is sent.
+
+Cost: image +18 and part 9 +14 on each arm; bss and the other parts 0.
+
+##### 124.34.4.14 `GetWindowWord(GWW_HINSTANCE)` answers `CreateWindow`'s `hInstance`
+
+WordPerfect for Windows greys its menu items with a callback that asks
+WPCSHAR1.DLL (export 801) what kind of command each one is. That export
+looks the command up in a type 100h resource, a table of command ranges
+and their kinds, found with `FindResource` on the `hInstance` that
+`GetWindowWord(hwnd, GWW_HINSTANCE)` answers for WordPerfect's main
+window. The table is in WPWPUS.DLL, and the window was made with
+WPWPUS.DLL's `hInstance`. WIN16 answered the program's DGROUP for every
+window, `FindResource` found no table, every command had kind 0, and
+every item of every menu was grey, File's Open and Exit included.
+
+`w16u_createwnd` keeps `CreateWindow`'s `hInstance` in the new window's
+record (`W16W_INST`, which makes `W16W_SIZE` 104) and `w16_wwaddr`
+answers it for `GWW_HINSTANCE`; 0, a window of WIN16's own making, still
+answers the program's DGROUP. `SetWindowWord` cannot change it, as
+before.
+
+##### 124.34.4.15 A program's exported prologs load its own DGROUP
+
+Windows' loader patched an exported prolog to NOPs in a program with
+instance data, and `MakeProcInstance` made a thunk that loaded the
+instance's DS into AX before it jumped there. WIN16 makes no thunk
+(§124.23.3): its gate enters every callback with AX = DGROUP, which is
+enough while WIN16 is the only caller. WordPerfect hands WPCSHAR1.DLL a
+far pointer to its menu callback (WPWINFIL segment 49, 0FA0h), and the
+DLL calls it itself. AX was the DLL's DS, so the callback read
+WPCSHAR1.DLL's data as WordPerfect's, took a nonzero byte there for
+WordPerfect's restricted mode, and enabled nothing but two commands.
+Each start of a program here is its own copy of its code (§124.28.1), so
+`w16_prolog1` now patches a program's exported prolog to
+`mov ax, DGROUP`, its own, as it patches a shared-data entry.
+
+The patch had not been reaching WordPerfect's later segments at all.
+`w16_fend`, the extent of the NE tables that the entry walk is bounded
+by, was one word in the image, so it held whichever program had loaded
+last. WPWINFIL.EXE is the instance's second task, and a segment it loaded
+after the first task ran walked WPCDLL.EXE's 205-byte extent: the walk
+ended before WPWINFIL's first entry and no prolog was patched. `w16_fend`
+is now in the task's context (§124.28.2), with `w16_nseg`.
+
+Cost of 124.34.4.14 and 124.34.4.15 together, on each arm: image +24,
+bss +162 (2 bytes in each of `W16_MAXWND` window records, and
+`w16_fend`), part 5 -7; the other parts 0.
+
+##### 124.34.4.16 A library's segment or offset alone takes its thunk
+
+WordPerfect's File > Open ended WPWINFIL.EXE with *A relocation WIN16
+cannot apply.* The dialog is WPCSHAR4.DLL's, and its segment 15 passes
+two callbacks as far pointers it builds on the stack, `push SEG` and
+`push OFFSET` of WPCSHAR3.DLL's exports 107 and 108: a segment relocation
+and an offset relocation (source types 2 and 5) to each, both of entries in
+WPCSHAR3's discardable segment 6. Write 3.1 does the same with its own
+entries, and those have taken the thunk since 2026-11-03 (§124.26.11), but
+an import from a library's discardable code still refused the importer.
+The relocation now takes the thunk's half as a program's own does, so the
+pair is the far pointer to the thunk that a type 3 relocation would have
+given, and `w16l_isthk`, which only that refusal asked, is gone. Of the
+WordPerfect for Windows 5.2 modules, WPCSHAR4.DLL has four such
+relocations into WPCSHAR3.DLL and WPWINFIL.EXE two into WPCSHAR1.DLL.
+
+Cost: part 5 -68 on each arm; image, bss and the other parts 0.
+
+##### 124.34.4.17 kern_mega's LDT floor is 2048 entries
+
+WordPerfect for Windows 5.2 ran kern_mega's LDT allocator dry. A stock 16MB
+guest (15,232KB extended) had 1,984 entries, 1,464 of them the allocator's
+(`MEGA_LDT_FREE0` 520 + `MEGA_LDT_BASE` 512 + 952, one per 16KB). Counted
+on a kernel with a larger floor, 2,005 entries were in use at WordPerfect's
+editor and 2,049 at File > Open, about 485 of them the kernel's own. On the
+stock kernel a `SEG_SUB` failed on the way to the editor, returned its
+input unchanged, and `w16vt_esax` loaded it: #GP 0D. More memory does not
+help much: a 32MB guest gets 1,992 entries, because the per-16KB term stops
+at 15MB.
+
+Owner decision (A), 2026-12-14: `MEGA_LDT_BASE` 512 -> 2048. The table on
+every machine (`mega_layoutf`, entries = `(520 + 2048 + min(KB, 15360) / 16
++ 7) & ~7`):
+
+| extended | entries | LDT bytes | block KB (was) |
+|---|---|---|---|
+| under 88KB (tables low) | 2,576 | 20,608 | 24 (12), conventional |
+| 1MB | 2,632 | 21,056 | 24 (12) |
+| 15,232KB (QEMU 16MB) | 3,520 | 28,160 | 31 (19) |
+| 15MB and over | 3,528 | 28,224 | 31 (19) |
+
+The largest machine's 3,528 entries are well under the CPU's 8,192
+(`MEGA_LDT_MAX`), and 28,224 + `MEGA_TBL_TAIL` stays a 16-bit byte count
+for every user (`mega_ldtend`, the DOS park's line sum, the hibernate run
+0), so no cap is needed. The smallest kern_mega machine with its tables
+above 1MB, a 386SX with 1MB extended, gives 12KB more of it to the
+tables: 24KB of the 162KB that the tables, the HMA and `MEGA_CODE_KB`
+take, out of 1,024KB, the rest stays the pool. A machine whose extended
+memory cannot hold the tables claims 24KB of conventional memory for them
+instead of 12KB. WordPerfect at File > Open leaves about 1,470 entries
+free on a 16MB guest. Booting `mega_dacc` and `mega_enter`'s clear walk
+the larger table once each. A hibernate image from a kernel with the
+old floor is refused on resume, because run 0's size differs (the
+existing check in `hbm_xruns`).
+
+WIN16's own selector economy, making stable code selectors lazily or
+releasing a pool block's header and middle SUBs, is a follow-up and not
+part of this change.
+
+Cost: kern_mega's sections, image and rungs +0 (one immediate changes);
+12KB more extended memory for the tables on every machine.
+
+##### 124.34.4.18 A folded key keeps its modifier, and GetKeyState answers the message's
+
+Alt+F4 reached WordPerfect as F4, so File > Open came up instead of Exit
+(QA Q7). There were two causes, and each was enough by itself. Both were
+measured: with only one half fixed, WordPerfect still opened File Open.
+
+- **The ROM's code says the modifier.** WIN16 read the BIOS's shift flags
+  (40:17h) when the kernel handed it the key. While a program is busy, the
+  key waits in the BIOS's ring (QA Q8), and QEMU's sendkey and a quick
+  hand let Alt go in about 100 ms, so the flags no longer said Alt. The
+  ROM's code (6Bh, Alt+F4) still did. The fold of a ROM code 59h-A3h to the
+  key's own scan now also gives the shift bits that code was made with
+  (Shift+F6-F10 2, Ctrl+F1-F10 4, Alt+F1-F10 8, Ctrl+the cursor keys 4,
+  Alt+1-= 8, Ctrl+PgUp 4, F11/F12 alone 0, then with Shift, Ctrl and Alt,
+  an enhanced keyboard's Ctrl keys 4 and its Alt cursor keys 8). They are
+  ORed into the key's `w16_kmods`. The key is then `WM_SYSKEYDOWN` with the
+  Alt context bit, as Windows sends it. The fold and its tables moved from
+  the image to part 9 (`w16s_scanx`, w16wpkey.inc, SCALL'd).
+- **GetKeyState is the message's state.** WordPerfect (WPWINFIL.EXE 16
+  sites, WPCSHAR1.DLL 6) asks `GetKeyState(VK_MENU)` while it handles
+  the key, about a second later on QEMU. Windows answers that from the
+  state the queue recorded with the message, not from the keyboard now.
+  `w16_putmsg`, which hands a program every message (`GetMessage`,
+  `PeekMessage`, a waiting program's kick), now records `w16_ksync`: the
+  key's `w16_kmods` for `WM_KEYFIRST` to `WM_KEYLAST` (100h-108h),
+  0 for any other message. `GetKeyState` ORs it into the BIOS's
+  flags. `GetAsyncKeyState` (USER.249, its own row now) is the flags alone.
+  A `PeekMessage` that finds nothing leaves it as it was.
+
+Fixture `tests/win16/wpkey.c`, row `win16wpkey`: 'a' keeps WPKEY busy
+three seconds, and Alt+F4 is pressed and let go meanwhile. It must arrive
+as `WM_SYSKEYDOWN VK_F4` with the context bit, and `GetKeyState(VK_MENU)`
+must be down after `GetAsyncKeyState(VK_MENU)` is up. The old WIN16
+reported `plainf4`.
+
+Cost, together with §124.34.4.19, on each arm: image -17, bss +1; part 3
++15 on kern_mega (`GetKeyState`), part 9 +266.
+
+##### 124.34.4.19 PeekMessage honours its filter
+
+WordPerfect asks whether input is waiting with filtered PeekMessages.
+WPWINFIL.EXE peeks for its own window's `WM_KEYDOWN` (segments 4, 10 and
+36), `WM_KEYUP` (26), `WM_LBUTTONUP` (31), `WM_MOUSEMOVE` (142), and with
+`PM_REMOVE` for its message 805h (182). WIN16 answered every filter with the
+queue's head. A key leaves its `WM_CHAR` and `WM_KEYUP` behind its
+`WM_KEYDOWN`, so the question "is a key down waiting?" was TRUE after every
+key. WordPerfect put off its status bar (QA Q2: Pos stayed at 1.5") and
+left its last keys for the next input event (QA Q1: the last 3 of 12 keys
+typed 0.7 s apart came only with a mouse move).
+
+`w16_peekmsg` hands a filter (a window, a range, or both) to part 9's
+`w16s_peekf`. It answers the first posted message for that window (0: any)
+whose number is in the range (0-0: any), wherever it is in the queue. With
+`PM_REMOVE` it takes that message out and moves the ones behind it up a
+place. The paint and the timers a queue makes are still answered only by
+`GetMessage` and an unfiltered `PeekMessage`. A filter that finds nothing
+yields as before (§124.8). `GetMessage` keeps treating every filter as the
+NULL one.
+
+Measured on QEMU, 16MB, 486: 12 keys 0.7 s apart all reach WordPerfect
+with no other input, and its status bar follows the caret (Pos 2.2" after
+12 characters, Ln 1.17" after Enter). WPKEY checks the filters on messages
+it posts itself: a `WM_KEYDOWN` filter FALSE with a `WM_CHAR` and a
+`WM_KEYUP` waiting, the `WM_KEYUP` taken from behind the `WM_CHAR` (which
+stays), and a window filter that passes another window's message by and
+then finds nothing. The old WIN16 failed all seven of these checks.
+
+##### 124.34.4.20 A modal box that ends activates its owner, disabled or not
+
+WordPerfect disables its frame itself before its "Save changes to
+Document1?" box, so the box's modal loop finds the owner disabled already
+and records none to enable (`WD_OWNER` 0). When the
+box ended WIN16 therefore did nothing for the owner. The focus stayed on
+the box's button and went to 0 when the button was freed. WordPerfect then
+enabled its frame, but nothing activated it. With the focus nowhere, every
+key went to the frame's os8088 window as the frame's own `WM_KEYDOWN`, and
+WordPerfect's frame passes those to DefFrameProc. Only the keys its
+keyboard hook takes itself (Enter) still worked (QA Q9: after File > Exit
+and Cancel, Enter made a new line and nothing typed after it appeared).
+
+Windows activates the owner when a modal dialog ends, even when the owner
+is disabled. It activates the next top-level window when the dialog has no
+owner. `w16d_mrun`'s end now does the same when the box was active (the
+focus in it, or nowhere) and disabled no owner. `w16d_actown` picks the
+owner's top-level window, or the program's main window for a box with no
+owner (`MessageBox(NULL, ...)`). The focus is set to that window, as it was
+for an owner the box disabled, and `WM_ACTIVATE` is posted to it. A
+disabled owner refuses the focus. It takes the focus when its posted
+`WM_ACTIVATE` is handled, by which time it is enabled, through
+DefWindowProc (§124.22.6) or the program's own handler. A box whose focus
+has gone to another top-level window leaves it there.
+
+WPACT (row `win16wpact`) puts up four boxes with the focus in its edit
+control. Each is cancelled by a timer that the box's own loop runs:
+
+1. A frame WPACT disabled itself, enabled again after MessageBox returns.
+2. The same, but the timer enables the frame before it cancels the box.
+3. A frame MessageBox disables.
+4. `MB_TASKMODAL` with no owner.
+
+After each box GetActiveWindow must answer the frame. After boxes 2-4
+GetFocus must also answer the edit control, which WPACT's `WM_ACTIVATE`
+gives the focus to. Windows 3.1 (the reference machine, `win /s`) answers
+"WPACT OK". The old WIN16 failed `foc2 foc4`: the focus was 0.
+
+WIN16 is more generous than Windows 3.1 after box 1. Windows 3.1 sends its
+`WM_ACTIVATE` while the frame is still disabled, so the focus stays
+nowhere. WIN16 posts the message, and by the time it is handled the frame
+is enabled and takes the focus. WPACT therefore checks only the active
+window after box 1.
+
+Measured on QEMU, 16MB, 486. After typing "ab", Alt+F4, Cancel, Enter and
+"xyz", WordPerfect shows "xyz" on the second line with Pos 1.3". It ends the
+same on Windows 3.0 in standard mode (the WordPerfect reference disk).
+Before the fix nothing after Enter appeared.
+
+##### 124.34.4.21 A store segment is read by its selector, and a freed ES pops as 0 *(fix round, `trap`)*
+
+Two kern_mega faults that `win16megatrap`'s Program Manager, Solitaire and
+File Manager legs found. They had gone unseen because a worktree without
+`win16ref/` skips those legs.
+
+- **The store's segments are read through their block selectors at any time.**
+  `w16l_sbes` gave ES = the store block's selector only for the segment being
+  filled from the store (`w16_fsto`). Any other store segment fell to
+  `W16SEG`, which took the selector for a map paragraph. `w16_prolog1`, which
+  reads the prologs of every loaded segment, then read map memory that was not
+  the segment and took a #GP in part 5 (`cmp byte [es:di+2],90h`). It closed
+  Program Manager. `w16l_sbes` now asks the live table's `W16CLF_STO` flag
+  (first bad: wall 11, §124.34.4.11).
+- **A freed ES pops as 0.** Since the store holds the DOS and the kept parts
+  (§124.34.1.1), an arena empties and is given back mid-run, and kern_mega
+  frees every selector based in that claim. The ES that `w16_gfreeblk` and
+  `w16_gfreeh` saved for their caller could be one of them, and its `pop es`
+  was a #GP the kernel had to fix up. On kern_mega both now pop it through
+  `verr` and give 0 when it is gone (`W16POPES`), as Windows 3.1's
+  GlobalFree zeroes a segment register that names a selector it freed. Real
+  mode is unchanged. Only those two routines give an arena back while a
+  program runs. `w16_gfreeall` does it at the program's end.
+
+Cost: kern_mega image+bss +18 bytes (`W16POPES`), 39,047 image and 25,724
+bss. Part 3 is unchanged, and `w16l_sbes`'s lookup is in the loader part.
+Real mode is unchanged.
+
+##### 124.34.4.22 A program's resource block is discarded through its own task's table *(WIN16-WPWIN UI, crash)*
+
+WordPerfect closed with `WPWIN 0D at 10C4:882C` when its Tools menu was
+clicked. The click picked Speller (how a release over a popup can pick an
+item is the menu's business, not this section's). Speller calls WPCSHAR1's
+IPCWINEXEC, which runs `WinExec("c:\wpc\spwin.exe", SW_HIDE)`. The
+new task's layout claim ran out of heap, and WIN16 ran its discard sweep to
+make room (§124.9's out-of-memory rule).
+
+**Windows 3.1.** A loaded resource's handle lives in its module's resource
+table, in the module database, and the global arena records each resource
+block's owner. When memory is short, the sweep that discards a block clears
+the handle in the table of the module that owns the block. It never uses the
+table of the module that happens to be running. LoadResource with a library's
+hInstance, a load during WinExec, and a second task's load all leave every
+other module's cached resources discardable and correct.
+
+**WIN16 before.** The sweep (`w16_gdiscard`) looked a program's block up in
+`[w16_rtab]`, the current table. That table is not the program's in three
+cases:
+
+- during a W16B_RES call with a library's hInstance (`w16_rin`);
+- during a library's load (`w16l_svtab`);
+- while WinExec loads a new task, when it is the new task's half-made table:
+  a relative paragraph, 1011h in WordPerfect's case, before the claim is
+  added.
+
+On kern_mega the third case was a #GP in `w16vt_esm` (`mov es, ax` with
+AX = 1011h), and WIN16 closed WordPerfect. In real mode it read paragraph
+1011h as a table and could clear a word there. In the first two cases WIN16
+read the right offset in the wrong table. It kept a block it could have
+discarded, so the load that needed the room failed, or it discarded the
+block of whichever entry sat at that offset in the current table.
+
+**WIN16 now.**
+
+- `w16_rload` marks a program's resource block with the task it was loaded
+  for (`GH_TASK` = `[w16_cur]` + 1). A library's block is still marked by its
+  owner record (§124.23.6).
+- `w16_gdiscard` reads a program's block in that task's own table. The table
+  is always the block after the task's PSP-shaped block, at `[w16_psp]` +
+  `W16_PSPP` (16 paragraphs, set by `w16_lay1`). For a parked task the PSP
+  comes out of its context block (`w16t_psp`, part 10). A block whose task has
+  no PSP yet, or a block marked by no task, is kept.
+- `w16_rdiscard` takes the table in DX. FreeResource and the library sweep
+  (`w16n_rdisc`) pass `[w16_rtab]`, which is the right table in their case.
+- `w16t_exec` parks its caller in the context block (`W16K_CTX`) while the
+  new task loads, so the sweep, or anything else, can find the caller's
+  state. `w16t_back` clears it again on both the success and the refusal
+  path.
+- A program's resource blocks now go with the other blocks of the task when
+  it ends (`w16t_gfree`). Before, they were nobody's and stayed allocated
+  until WIN16 ended.
+
+With the fix, the Tools click no longer closes WordPerfect. WinExec answers
+with an hInstance, SPWIN.EXE ends at once, and WordPerfect shows its own
+"Unable to locate Speller" box, which Cancel closes. Running the Speller
+inside WIN16 is a separate gap.
+
+`WPDISC.EXE` with `WPDISCD.DLL` (`tests/win16/wpdisc.c`, `wpdiscd.c`) covers
+the case of a library's table being current:
+
+1. It fills the global heap except for one 8 KB hole.
+2. WIN16 caches the program's 4.7 KB menu block in that hole.
+3. The program asks the library for a string whose 4 KB block fits only once
+   the menu block is discarded.
+
+The rows `win16wpdisc` (real mode, QEMU) and `win16megawpdisc` (kern_mega,
+Bochs) must see "WPDISC OK". The old WIN16 says "WPDISC dllstr".
+
+Cost: kern_mega image +45 bytes (39,092), part 3 +6 bytes, part 10
++44 bytes. Real mode: image +48 bytes (36,903), part 3 +6 bytes, part 10
++44 bytes. The bss and part 9 are unchanged.
+
+#### 124.34.5 A shown window takes the focus from another task; MessageBox *(WIN16-WPWIN, focus)*
+
+WordPerfect's WPCDLL task creates its own top-level window and shows it; the
+DLL it calls (WPCSHAR1's message function) then picks a message-box owner
+from `GetFocus()`, else `GetActiveWindow()`, and refuses it when
+`GetWindowTask(owner)` is not `GetCurrentTask()`. WIN16 answered the frame
+of WPWINFIL, the first task's: the refusal is reported through the same
+function, recurses, and fills the DLL's heap (*Not enough local memory*,
+which is a symptom).
+
+**What WIN16 did.** The focus is ONE variable for the instance, `w16_focus`
+(§124.28.2: shared, not on the context list), so `GetFocus` is already
+system-wide and `GetActiveWindow` is the top-level window it is in (§124.22.6).
+What moved it was a program's own top-level window being **activated**:
+`ShowWindow` posted `WM_ACTIVATE` (`w16_postact`), and `DefWindowProc`'s
+handling of that message, run when the *shown window's own task* next pumped,
+set the focus. Until then the focus stayed in the other task's window, so
+the window's own task asked, before any pump, and was told another task's.
+
+**What it does now.** When a program's top-level window is shown with a
+command that activates (not `SW_SHOWNOACTIVATE` 4, `SW_SHOWMINNOACTIVE` 7 or
+`SW_SHOWNA` 8) or `CreateWindow` makes one visible, and the window with the
+focus belongs to ANOTHER task (`w16_wtask`, §124.28.3), the shown window
+takes the focus at once (`w16s_focgo`, part 9, `apps/win16/w16wpfoc.inc`),
+through `w16_setfocus`: the old window is posted `WM_KILLFOCUS`, the new one
+`WM_SETFOCUS`, its os8088 window comes to the front (`w16_focfront`), and the
+posted `WM_ACTIVATE` then finds the focus already in its window and does
+nothing more. So `GetFocus` is the shown window, `GetActiveWindow` its
+top-level, and `GetWindowTask` of each is the shown window's task, as on
+Windows 3.1 - and `GetFocus` from another task answers the same window.
+
+Nothing moves when no window has the focus, when the focus is already in a
+window of the shown window's own task (the same task's `ShowWindow` still
+waits for its `WM_ACTIVATE`, as before), when either window has no task
+(WIN16's own), or when the window is a child or created minimized. A
+disabled window does not take the focus (`w16_setfocus`'s own rule). A task
+that ends takes the focus with its windows (`w16_destroyx` sets it 0), as
+before; `SetFocus` and `SetActiveWindow` are unchanged.
+
+**A stale `WM_ACTIVATE` is not obeyed.** The `WM_ACTIVATE` posted to the first
+task's window when it was shown is handled when that task next pumps - which
+can be after the second task's window took the focus, and `DefWindowProc` then
+took it straight back (the fixture's `GetFocus` from the first task answered
+its own window, not the second's). `DefWindowProc`'s `WM_ACTIVATE`
+(`w16s_actdef`, part 9) now leaves the focus where it is when it is in a window
+of another task. A window of no task (WIN16's own) or none having the focus
+are taken as before.
+
+**`SetActiveWindow`** also takes the focus from another task's window
+(`w16s_focx`, from part 3): it only fronted the window before, so
+`GetActiveWindow` still answered the other task's.
+
+**MessageBox (wall E).** The three symptoms seen on WordPerfect's boxes were
+one: a MessageBox is a top-level window of its task, and a window of the
+OTHER task (WordPerfect's frame) was shown over it, so the box seemed cut off
+at the right, its title bar blank - both are under the frame - and a key never
+reached it. The width (the longest line wrapped within five eighths of the
+screen less margins, never narrower than the caption, §124.13) and the caption
+(`lpCaption`, "Error" for NULL) were right and are unchanged; the fixture's box
+with a long second line and a caption fits. What changed is the key: a key
+comes to the os8088 window in front, which was the other task's, and
+`w16_keywnd` gave it to that window, or dropped it when that window was
+disabled. Windows gives the keyboard to the FOCUS whichever window is in front,
+so when the focus is in a MODAL dialog (`WDF_MODAL`, of any task) the key is the
+focus's and the dialog comes to the front (`w16s_keymod`, part 9): the box's
+Enter closes it with the frame over it. A window the dialog disabled that has
+the key and no focus in a modal dialog still gets nothing, and the dialog is
+brought forward, as before. What is NOT done here: a window another task shows
+is not kept from coming in front of an application-modal box (Windows' own rule
+for another application's window); the box is reachable by key and by a click
+on it. A SYSTEM-modal box is kept in front, and its text wrapped as it was
+measured: §124.34.6 (the "unchanged" width above held for the width, not for
+where the text control wrapped).
+
+*Cost.* `w16_postact`'s clipboard-viewer notice, `DefWindowProc`'s focus walk
+and `w16_keywnd`'s disabled test moved to part 9 with this, so the image is 20
+bytes SMALLER on both arms (kern_mega 39,046 -> 39,026, real mode 36,912 ->
+36,892) and no bss byte; part 9 is 314 bytes larger on both arms (kern_mega
+41,990 -> 42,304, real mode 20,407 -> 20,721), part 3 16 bytes (kern_mega
+64,987 -> 65,003, real mode 64,170 -> 64,186: `SetActiveWindow`'s call). The
+hooks are `SJMP`s from `w16_postact`, `DefWindowProc` and `w16_keywnd`, and one
+`SCALL` where `CreateWindow` makes a second top-level window visible: each
+fetches part 9 if it is not there.
+
+Covered by `win16wptask` (`tests/win16wptask.py`, `tests/win16/wptask.c` and
+`wptaskb.c`); it must not disturb `win16tasks`, `win16dde`, `win16pmdde`,
+`win16shx`, `win16mdi`, `win16cdlg`, `win16megactlproc`, `win16megamenu`
+and `win16wpusr`.
+
+#### 124.34.6 A system-modal box stays in front, and its text fits *(WIN16-WPWIN, paint)*
+
+WordPerfect 5.2's own error box (`USER.1 MessageBox` from WPCSHAR1 in the
+WPCDLL task, `wType` 1010h = `MB_SYSTEMMODAL | MB_ICONHAND`, with the task's
+`WH_MSGFILTER` hook set) showed its stop icon and a blank title, and neither
+its text nor its OK button; its text, when seen, was cut. Booted on kern_mega
+(QEMU, VGA) the box was in fact drawn whole - text, button and title - but
+**under** the splash and WordPerfect's frame, both windows of the OTHER task,
+which had been fronted after it: only the strip of the box left of the frame
+(the icon) showed. Dragging the frame aside then uncovered a complete box, so
+the "uncovered area left unpainted" was the same fault (the area was the box's,
+never painted over), not a missing `WM_PAINT`; the repaint of what a moved
+window uncovers was right. The text cut at the right edge was a second,
+independent fault (below).
+
+**System-modal means in front (`w16t_systop`).** On Windows 3.1 a system-modal
+box (`MB_SYSTEMMODAL`, or a dialog with `DS_SYSMODAL`) stays on top of every
+window while it is up: no other task's window may cover it. WIN16 now makes a
+MessageBox with `MB_SYSTEMMODAL` (1000h) a dialog whose style has `DS_SYSMODAL`
+(2) (`w16u_msgbox_d`; a template's `DS_SYSMODAL` is the same bit, in
+`W16W_STYLE`), and after each pass of the tasks' turns (`w16t_turns`, §124.28.4,
+part 10: the point where other tasks have run and may have raised their windows)
+`w16t_systop` fronts the innermost visible `DS_SYSMODAL` modal dialog again
+(`w16_frontwnd`: `wm_front` draws nothing when it is in front and unobscured, so
+a pass with nothing raised costs a table walk and one call). So a window another
+task shows or raises while the box waits is over it for at most one turn. It is
+not in the image (kern_mega's image and bss are unchanged); a single task that
+raises its own window over its own system-modal box, in its own handler, is not
+covered (no pass of the turns runs between the call and the next key or paint).
+The press and key paths of §124.34.5 are unchanged.
+
+**Clicks and a task's own raise (image hooks, 35 bytes).** A byte `w16_sysm`
+(bss) says "a system-modal box may be up": `w16u_msgbox_d` sets it, and
+`w16s_sysbox` (part 9) clears it when it walks the windows and finds none.
+While it is set, `w16_frontwnd` ends in `SCALL w16s_systop`, which fronts the
+box again when the window just fronted is another (so a task raising its OWN
+window over its own box inside a handler is covered at once, as is a
+`BringWindowToTop` from any task), and `w16_mouse` asks `w16s_sysclk` after it
+has found the window under the pointer: a message for a window that is not the
+box (or in it) is dropped and a press fronts the box, as Windows discards input
+to other windows while a system-modal box is up. A capture (`w16_capture`) is
+not asked. Only a MessageBox sets the flag: a template's `DS_SYSMODAL` dialog is
+kept in front by the turns' pass (`w16t_systop`) but its clicks are not dropped.
+
+**The text wraps where the box measured it (`w16d_wrap`).** MessageBox lays its
+text out in two steps: it wraps the text to five eighths of the screen less the
+margins and takes the widest line as the text control's width (`w16d_mtw`); the
+text control then wraps the same text inside that width when it paints. A line
+was broken "after the last space that fits", the space counted in the width, so
+a line whose widest form ended in a word followed by a space that did not fit
+in the control (the line at its measured width, plus the space) was broken
+before its last word: the measure, which had room for the space, counted three
+lines, the control drew four, the fourth was cut off below the box (the
+fixture's 164-character text; WordPerfect's boxes wrap the same way at the
+edge). A space is not drawn at a line's end, so it need not fit: `w16d_wrap`
+now measures the line BEFORE a space when the character is a space. The control
+and the measure then break at the same places whatever the width limit, since
+the control's width is the widest measured line. Every wrapped static
+gets the same rule, Windows' own for a trailing space.
+
+*Cost.* Both arms: image +34 bytes and bss +1 (`w16_sysm`: 16 in `w16_frontwnd`,
+18 in `w16_mouse`); part 3 +18 (kern_mega 64,635 -> 64,653); part 9 +149
+(kern_mega 42,876 -> 43,025, real mode 21,293 -> 21,442: `w16s_sysbox`,
+`w16s_systop`, `w16s_sysclk`); part 10 +69 (`w16t_systop`, one call in
+`w16t_turns`).
+
+Covered by `win16wpmbox` (`tests/win16wpmbox.py`, `tests/win16/wpmbox.c` and
+`wpmboxb.c`): the frame brings its window to the front on a timer while a
+second task, with a `WH_MSGFILTER` hook, shows the system-modal box; the box
+must be the frontmost window, its first line must reach the control's right
+edge, its three lines of text and OK button must be drawn, and Enter closes it.
+It must not disturb `win16wptask`, `win16tasks` and the dialog rows that wrap
+a static (`win16cdlg`, `win16megactlproc`, `win16ctlproc`, `win16mines`,
+`win16write`, `win16calc` and `win16pbrush`).
+
+#### 124.34.7 Controls in WordPerfect's Open File dialog and document window *(WIN16-WPWIN, ctl)*
+
+The QA run (docs/plans/WIN16-WPWIN-PLAN.md, Q4-Q6) listed three drawing faults
+in WordPerfect 5.2's File Open dialog and document window. Booted on kern_mega
+(QEMU, VGA, 1bpp look), each was found by its root cause, not by what the
+program is:
+
+**Q5, a list box draws one scroll bar (fixed).** A LISTBOX with `WS_VSCROLL`
+keeps its bar *inside its own client* (§124.13): `w16d_lpaint` draws it when the
+items are more than show, and `w16d_ldown` hits it. The window frame's own
+scroll-bar code (`w16_ncpaint`, `w16_sbdraw`, `w16_sbhit`, all of them asking
+`w16_sbhas`) also saw `WS_VSCROLL` in the style and drew a second, non-client
+bar beside the box - to the right of its frame, over what lay there (the
+Directories box, the dialog), and answered presses on it. `w16_sbhas` now
+answers "no bar" for a `W16Q_LIST`, and `w16_ncpaint` returns at once for one
+(no corner either, when a box has both styles). `w16_sbcut` already left a
+list's client whole. A combo box's list is the same class and is the same.
+Part 3 grows 13 bytes; the image and bss do not.
+
+**Q4, an edit's selection (the face's asterisk, fixed).** `w16d_epaint` draws
+the selected characters with `COLOR_HIGHLIGHTTEXT` on `COLOR_HIGHLIGHT` (white
+on black on a 1bpp screen, as Windows' monochrome palette), and does so: the
+fixture WPCTL shows lit glyphs on a dark block. WordPerfect's selected text is
+`*.*`, and the dialog face's asterisk (`fonts/dlg13.txt` char 42, from Wine's
+strike) was three rows of the 13 (an hourglass), so inverted it read as a solid
+block with three marks. The owner approved redrawing it: char 42 in `dlg13`,
+`dlg10` and `dlg08` is now a 5-wide asterisk (five rows on the 13 face, three on
+the 10 and 8 faces, from the caps' top row), as Windows 3.1's System font draws
+it. Art only: the same advance, no code, no image bytes.
+
+**Q6, a maximized document's text and its scroll bar (not reproduced).** A
+window with `WS_VSCROLL` has its bar *outside* its client (`w16_sbcut`): a DC
+from `BeginPaint`/`GetDC` is clipped to the client, so `TextOut` lines wider
+than the window stop at the bar, and `WS_CLIPCHILDREN` keeps the parent's
+drawing off its children. WordPerfect's README.WP was booted two ways on this
+head: opened over the empty Document1 (a 377-pixel document window whose bar
+stands at x = 520, WordPerfect's own layout) and as a second document, which
+WordPerfect maximizes (system-menu box and restore button in the menu bar, the
+bar at x = 615..631 at the frame's right edge). In both, long lines ("... for
+Windows (see") end at the bar's left border line and not a pixel inside its 16
+interior columns (a pixel dump of the rows beside the bar). The text touches
+the border, as Windows' does. The fixture WPCTL pins the clip for a window with
+a bar and a STATIC child. No code changed.
+
+Rows: `win16wpctl` (tests/win16wpctl.py; fixture tests/win16/wpctl.c, `make
+win16fixtures`). It must not disturb `win16write`, `win16cdlg`, `win16ctlproc`
+and `win16mines` (list boxes and scroll bars).
+
+#### 124.34.8 A maximized frame and a maximized document, and a bare popup *(WIN16-WPWIN UI, mdi)*
+
+WordPerfect 5.2 opens on Windows 3.1 filling the screen, its one document
+maximized inside it, the frame's title reading *WordPerfect - [Document1 -
+unmodified]*, and its splash a bare, centred popup. Measured on the WIN16
+build's trace of what WordPerfect asks for, and on the Windows 3.1 reference
+(VGA):
+
+| What WordPerfect asks | Windows 3.1 | WIN16 before | WIN16 now |
+|---|---|---|---|
+| `CreateWindow` of the frame, `WS_OVERLAPPEDWINDOW \| WS_CLIPCHILDREN`, every one of x, y, cx and cy `CW_USEDEFAULT`; then `ShowWindow(frame, SW_SHOWMAXIMIZED)` | fills the screen | a window three quarters of the screen (124.8): `nCmdShow` was not read for a top-level window | fills the desktop's band (below) |
+| `WM_MDICREATE` of its document with `WS_MAXIMIZE` in the `MDICREATESTRUCT`'s style | maximized: its control box at the left of the bar, its restore box at the right, its scroll bar at the client's right edge | the style bit was kept and nothing else done: a child with a frame and a caption, `MC_MAX` 0 | maximized (below) |
+| the splash: `CreateWindow` `WS_POPUP \| WS_DISABLED`, 0, 0, 357 by 139, hidden; `GetWindowRect`; `MoveWindow` to the middle of the screen from the size it read; `ShowWindow(SW_SHOWNA)` | a 357 by 139 popup at 142, 171 | 359 by 158 at the top left: `GetWindowRect` added the frame os8088 would give the window, and `MoveWindow` of a window not yet shown was ignored | 357 by 139 at the same place, under os8088's title bar |
+
+**`SW_SHOWMAXIMIZED` fills the band (`w16i_zoom`, part 10).** `ShowWindow` with
+`nCmdShow` 3 on WIN16's own window (the first top-level window, 124.8) sizes
+its os8088 window with `OSAPI_WM_RESIZE` to what a zoomed window is
+(SPEC.md 11.95): the display's whole width (`OSAPI_WM_DISPLAY`, so a VESA mode
+wider than 640 fills too) and the rows from the band's first to one short of
+the dock's; the kernel moves it to the corner. `WS_MAXIMIZE` is in the style,
+so `IsZoomed` answers TRUE (it answered FALSE for any top-level window) and
+`GetWindowLong(GWL_STYLE)` shows it. The first show's `WM_SIZE` follows, with
+the new client, so WordPerfect lays out its client, status bar and scroll bars
+for it; its `wParam` is `SIZE_RESTORED`, not `SIZE_MAXIMIZED`. os8088's own
+frame stays: its title bar, boxes and border. A second top-level window, or a
+`SW_SHOWMAXIMIZED` to a window already shown, is not moved. A restore
+(`SW_RESTORE`) does not shrink it again.
+
+**A child created `WS_MAXIMIZE` is maximized (`w16i_mcr`).** `WM_MDICREATE`'s
+child with `WS_MAXIMIZE` is maximized as `SC_MAXIMIZE` does it (124.27.5):
+where it is saved, `MC_MAX` set, the system-menu and restore items merged into
+the frame's bar, and the child covering the client. The bar is one row because
+the frame is as wide as the desktop.
+
+**The child follows its client (`w16i_refit`).** `MoveWindow` or
+`SetWindowPos` of an `MDICLIENT` (`DefFrameProc`'s `WM_SIZE` too) that has a
+maximized child puts the child over the client's new size again, with
+`WM_SIZE`, unless it is there already (`w16i_fit`). Before, a client resized
+by the frame's `WM_SIZE` left its maximized child the size it had.
+
+**The frame's title carries the child's (`w16i_tmerge`, `w16i_retitle`,
+`w16i_rtitle`).** While a child of the frame's `MDICLIENT` is maximized, the
+text of the frame's os8088 title is the frame's, then ` - [`, the child's and
+`]`, as `DefFrameProc` builds it, cut to the 47 characters a title buffer
+holds (the child's text gives way). `w16_ttlcopy` does it for every title it
+copies once `w16_mdimax` (set when an MDI child is first maximized) is 1, so a
+program with no maximized child pays one byte compare. The title is made again
+when the child is maximized, restored, minimized or destroyed
+(`w16i_merge`/`w16i_unmerge`) and when `SetWindowText` changes the text of a
+maximized child (`w16_wsettext`). `GetWindowText` of the frame is the frame's
+own text, as on Windows.
+
+**A bare popup's window is its client (`w16i_nonerect`, `w16i_topmove`).**
+A second top-level window with none of `WS_BORDER`, `WS_DLGFRAME` and
+`WS_THICKFRAME` has no frame of Windows' to add: `GetWindowRect` of one that
+has no os8088 window yet (124.34.4.5) answers its client's rectangle, as the
+window of Windows is. (Any other window not yet shown is still its client and
+the frame os8088 would add.) `MoveWindow`, or `SetWindowPos` with neither
+`SWP_NOMOVE` nor `SWP_NOSIZE`, of such a window sets the place and size it
+will be shown at; one already shown is not moved. So WordPerfect's splash,
+which centres itself with the size it read, is shown at Windows' place and
+size. **What cannot match:** os8088 has no window without a title bar (only a
+desk window or a fullscreen one, SPEC.md 11.103 and 11.2, neither of which a
+program may make for a popup), so the splash has os8088's title bar above the
+rectangle Windows' bare popup fills. Its content, at Windows' place and size,
+is the nearest.
+
+**Budgets.** `kern_mega` image plus bss +37 bytes (39,083 + 25,725; one flag
+byte in bss), the real-mode arm +37 (36,891 + 27,563); the rest is part 10.
+
+**What checks it.** `win16mdi` (124.27.8) must keep passing: its children are
+not made `WS_MAXIMIZE`, and its frame is never shown `SW_SHOWMAXIMIZED`, so
+nothing it checks changes but `w16_moveto` and `w16_ttlcopy`'s paths. The
+WordPerfect rows (`win16wpusr`, `win16wpkey`, `win16wpact`, `win16wptask`,
+`win16wpmbox`, `win16wpctl`) boot the editor maximized. The frame and the
+splash were compared with Windows 3.1 by screenshot (the pull request).
+
+#### 124.34.9 Courier, the regular dialog face, and the faces' choosers *(WIN16-WPWIN UI, font)*
+
+WordPerfect 5.2 draws its document in a fixed-pitch raster face at regular
+weight on Windows 3.1 and the status bar's values in MS Sans Serif at regular
+weight (`ref/w31-editor.png`), and WIN16 drew both in its bold faces. A trace
+of what WordPerfect asks `CreateFont` for (a debug ring in a scratch build,
+not kept) shows two requests, repeated on every paint, and none while its
+dialogs open:
+
+| `CreateFont` | height | weight | pitch and family | face | what it is for |
+|---|---|---|---|---|---|
+| 1 | -13 | 400 | `FIXED_PITCH \| FF_MODERN` (31h) | none | the document |
+| 2 | 18 | 400 | `VARIABLE_PITCH \| FF_SWISS` (22h) | `Helv` | the status bar's values (its labels, `Font:`, are the System font's) |
+
+WIN16 now has **four faces** (§124.22.17, §124.24.4 said two).
+
+| face | handle | art | weight | what asks for it |
+|---|---|---|---|---|
+| System | `SYSTEM_FONT`'s | `sys16` / `sys12` / `sys08` | 700 | the default |
+| dialog face | `W16_HFDLG` 3120h | `dlg13` / `dlg10` / `dlg08` | 700 | `MS Sans Serif` or `Helv` at weight 600 and over; a `DS_SETFONT` dialog |
+| regular dialog face | `W16_HFDLR` 3121h | `dlr13` / `dlr10` / `dlr08` | 400 | `MS Sans Serif` or `Helv` below weight 600 (`FW_DONTCARE` is regular, as Windows' mapper reads it); family `FF_SWISS` likewise; `GetStockObject(ANSI_VAR_FONT)` |
+| Courier | `W16_HFCOU` 3122h | `cou13` / `cou10` / `cou08` | 400 | a face name beginning `Courier` (`Courier`, `Courier New`, `Courier 10 Pitch`); family `FF_MODERN`; `FIXED_PITCH`; `GetStockObject(ANSI_FIXED_FONT)` |
+
+**The art.** Wine's `fonts/ms_sans_serif.sfd` 13 px strike (the regular face:
+its rows as they are, so its advances are `SSERIFE.FON`'s own, 5 pixels
+average, which the bold face's `+1` an advance is made from: `tools/w16font.py
+check` asserts bold = regular + 1 for all 95 glyphs) and Wine's
+`fonts/courier.sfd` 13 px strike (8-pixel advances, 13 rows, ascent 11,
+internal leading 2: the 13-row Courier of the Windows 3.1 VGA screen, whose
+document text is 8 pixels a character and 13 a line, measured on
+`ref/w31-editor.png`), both at the commit §124.1 pins (LGPL-2.1-or-later, Huw
+D M Davies and Dmitry Timoshkov). Committed art, drafted by `tools/w16font.py
+dlgdraft2 MS_SANS_SERIF.SFD COURIER.SFD apps/win16/fonts/` and THE SOURCE from
+then on. **EGA and Hercules (10 rows, ascent 8) and CGA (8 rows, ascent 6) are
+derived**, resampled from the 13 by the rows the dialog face's own row plan
+keeps (§124.22.17): no Windows 3.1 EGA or CGA Courier is installed to measure.
+No Microsoft glyph is in any of them.
+
+**The part.** The four faces of a display are one part (`sys16`, `sys12`,
+`sys08`), each face at the paragraph after the last: the System face, the
+dialog face, the regular dialog face, Courier. The face header (§124.7.1) is
+now 114 bytes before the glyph offsets: after the advances and the pad byte,
+`tmWeight` (a word, 700 or 400), `tmPitchAndFamily` (a byte: 21h, or Courier's
+30h), a pad, and, in the System face's header alone, **three words: the
+paragraphs from the part's start of the three faces after it**, which
+`w16_facein` reads in place of working them out from the last glyph. The glyph
+offsets table is at +114 (`W16F_OFF`). The part is +4,861 bytes on VGA (7,059;
+3,673 packed), +3,980 on EGA/Hercules (5,702) and +3,354 on CGA (4,600): the
+`WIN16.O88` file +3,888 bytes real mode and +3,584 on kern_mega. A face's `tools/w16font.py`
+art line may say `face ROWS ASCENT [AVG] [regular] [fixed]`.
+
+**Choosing a face.** `CreateFont` and `CreateFontIndirect` (`w16g_crefont`,
+`w16f_fontmap`, now in part 9, `apps/win16/w16font.inc`) map the request by
+the face name first (`System` is the System font; `MS Sans Serif` and `Helv`
+the dialog faces; a name beginning `Courier` Courier), then by the
+pitch-and-family (`FF_SWISS` the dialog faces, `FF_MODERN` and `FIXED_PITCH`
+Courier, anything else the System font), and picks the bold dialog face or
+the regular one by `lfWeight` (`nWeight`) at 600. A machine whose part has no
+dialog face answers the System font to all. The two new handles are shared
+like `W16_HFDLG`: `SelectObject` takes them, `DeleteObject` answers TRUE and
+frees nothing, and `GetObject` fills the face's `LOGFONT` (weight from the
+header, `lfPitchAndFamily` the header's `tmPitchAndFamily` + 1, the name
+`MS Sans Serif` or `Courier`). `GetStockObject` answers the Windows
+`ANSI_FIXED_FONT` (11) and `ANSI_VAR_FONT` (12) with Courier and the regular
+dialog face, which every program saw as the System font before.
+
+**The DC's font picks the face, whatever face the DC came in.** The gate
+(`w16_gate`'s `W16B_DCF` path, §124.24.4) now swaps `[w16_face]` to the face of
+the selected font when it is one of the three handles, and puts the face it
+had back after the call, instead of only when the DC "came with the System
+font". A DC that came in the dialog face (an owner-drawn control's) used to
+ignore a font the program selected into it; it no longer does.
+`GetTextMetrics` answers `tmWeight` and `tmPitchAndFamily` from the face's
+header (400 and 30h, `TMPF_FIXED_PITCH` clear, for Courier: a fixed-pitch face's
+bit 0 is clear), `GetTextFace` the name, `GetTextExtent` and `GetCharWidth` the
+face's advances, as before.
+
+**`WM_SETFONT` and `WM_GETFONT` on a button, a static and a list box** (the
+controls whose own state has a free byte: `WC_FACE`, `W16W_CS + 11`). The
+control takes the face of the handle it is sent (a font of WIN16's three faces,
+0 or any other handle meaning the System font), `WM_GETFONT` answers it, and
+the control repaints. WordPerfect sends neither: Windows draws its Open File
+dialog's **Files** list in the dialog's MS Sans Serif, and WIN16 drew it in the
+System font, because the list is a control WordPerfect makes by
+`CreateWindow` after the template (a class of its own over `LISTBOX`, so its
+window record has no `W16W2_DFACE`). A button, static or list whose parent
+window has `W16W2_DFACE` (a `DS_SETFONT` dialog) now takes it too, the first
+time a message reaches it (`w16d_pdf`): the Files list, and the Current Dir's
+value static, draw in the dialog face, at the width of Windows' own
+(`install.dat`: 54 pixels of ink on Windows 3.1, 55 advance here; 63 in the
+System font).
+
+**Not done.** A combo box and an edit take no `WM_SETFONT` face (their own state
+has no free byte for it; WordPerfect's Filename edit is in the dialog face
+already). Windows' height-matching (`CreateFont`'s `lfHeight` picks the strike
+nearest to the size asked) is not done: each face is one strike a display.
+`EnumFontFamilies` lists the System font, MS Sans Serif and Courier
+(§124.34.9.2). Courier at 12 or 10
+points, Courier bold or italic, and the other fixed faces `Fixedsys` and
+`Terminal` are Courier's strike.
+
+**Budgets (kern_mega / real mode, from base 24be50bc8).** Image 39,047 -> 39,059
+(+12) and bss 25,724 -> 25,728 (+4: `w16_rface`, `w16_cface`); real mode image
+36,855 -> 36,867 and bss 27,562 -> 27,566. Part 3 +67 / +70 (64,872 of the 65,024 a row without `OP_BIG` holds
+on kern_mega), part 9 +241 / +241, the font parts above. The `CreateFont` mapper, `GetTextMetrics`' flag read and
+the face-name tables moved to part 9 (`w16font.inc`), where the room is.
+
+Rows: `win16cdlg` (ChooseFont's list and `CreateFont` mapping), `win16wpctl`
+(the dialog's list), `win16wp` (the WordPerfect legs, which skip without the
+kit), the fast tier's `w16font check`.
+
+##### 124.34.9.1 The EGA dialog face measured against Windows 3.1 *(WIN16-WPWIN UI, fixfont)*
+
+A fix round compared WordPerfect's Open File and "Save changes to Document1?"
+boxes on a real Windows 3.1 EGA machine (`ega.drv`, the EGA "B" font set,
+`EGASYS.FON`; `w31e-fileopen.png`, `w31e-exitq.png`) with WIN16's, which looked
+larger and bolder. Measured on the Windows shots (metrics only; no pixel or
+`.FON` glyph is copied): the dialog text is **10 rows tall, ascent 8, capital
+height 7, x-height 5, stems 2 pixels** (the bold MS Sans Serif), a list item
+10 pixels apart, and every string's width is the VGA bold face's advances
+(`Save changes to Document1?` 168 pixels of ink against `dlg10`'s 171 of
+advance; `Current Dir:` 62 against 65; `Change Default Dir` 108). Those are
+`dlg10`'s own figures, so **no new strike is needed**: the sfd carries 13, 16
+and 20 px strikes only, none of them nearer a 10-row cell than the 13 that
+`dlg10` is already drawn from, and every advance already matches. The
+difference the screenshots showed came from the face being *chosen* wrongly
+(the Files list and MessageBox's text in the 12-row System face, 193 pixels for
+the message) on the dlg2 branch the first EGA shot came from (it predates the font merge); §124.34.9's
+choosers fixed it, and this item re-measured it on the merged head (Open File's
+labels, both lists and the message are `dlg10`, 170 pixels for the message).
+
+What was left was the shape of the round letters after the 13-to-10 squeeze,
+where the dropped bottom wall's pixel was merged into the row above it and
+closed the mouth of `e` and the curve of `s` (`dlg10`, `dlr10`): both are
+re-fitted by hand from Wine's rows, as `sys12` was (§124.7). Windows' list box
+item pitch (10) is what the list draws now; the arrow beside `Options` is a
+bitmap WordPerfect draws (not a font matter) and the checkbox and scroll bar
+faces belong to the control work (§124.34.11).
+
+##### 124.34.9.2 The faces enumerated, and two defects of 124.34.9 *(WIN16-WPWIN UI, fix round)*
+
+`EnumFonts` and `EnumFontFamilies` (part 9, `w16font.inc`) call the program's
+procedure once a face: the System font, MS Sans Serif (the regular dialog
+face, weight 400) and Courier (fixed pitch, `FF_MODERN`), each `LOGFONT` and
+`TEXTMETRIC` filled in that face; a family named calls for that face alone.
+The bold dialog face is not listed, as Windows 3.1 lists no bold MS Sans
+Serif. Windows 3.1 lists more (Fixedsys, Terminal, MS Serif, Small Fonts and
+its TrueType faces); a program choosing among them chooses among these three.
+
+WordPerfect enumerates every family and builds its draft font from the list.
+Offered the System font alone it asked for `System` at fixed pitch eight
+times and drew its document in the System font; offered Courier it draws in
+Courier, as on Windows 3.1.
+
+The round also fixed two defects of §124.34.9, both found by `win16write` and
+`win16pbrush`:
+
+- `w16f_fontmap`'s Courier prefix test and family test loaded AL and AH, so a
+  request no name or family rule matched answered the leftover - 3100h,
+  `WHITE_BRUSH`, for an unnamed `FF_DONTCARE` face - not the System font's
+  handle. Write said "Low on memory" and could not save. The family test now
+  reloads the System font's handle.
+- `w16g_lfill` pushed DX after DI and popped it before, returning DI and DX
+  swapped. `EnumFontFamilies` then wrote its `TEXTMETRIC` through the
+  caller's DX and gave the procedure a stray `LOGFONT`; Paintbrush's default
+  colour came out grey and it saved 24-bit files.
+
+**Budgets (kern_mega / real mode).** Image 39,227 -> 39,236 (+9, the
+continuation's trampoline), bss unchanged; part 3 64,886 -> 64,661 (the walk
+left it) and part 9 45,294 -> 45,610 on kern_mega.
+
+Rows: `win16write`, `win16pbrush`, `win16cdlg`, `win16wpgdi`, `win16wpusr`.
+
+#### 124.34.10 A menu item's `\a` text is right-aligned, and the loop sends WM_MENUSELECT *(WIN16-WPWIN UI, menu)*
+
+**Right-aligned shortcuts.** WordPerfect's item strings put the shortcut after
+an 08h byte (the 16-bit resource compiler's `\a`, §124.34.4). Windows 3.1
+draws that text against the popup's right edge; a tab's text stays in its
+column. `w16_mprep` sets `w16_maccr` for an 08h, and `w16_mpitem` draws the
+accelerator so that its right end is 14 pixels in from the popup's right
+border (the client's width less 14, the width the layout already leaves to the
+right of the accelerator column). A submenu's arrow lives in those 14 pixels,
+so the text stops left of it, as in Windows (File > Preferences beside Print
+Preview's Shift+F5: both end at the same x). The popup's width is unchanged:
+the widest label + 8 + the widest accelerator + 29 (Wine's `xTab` rule, one
+column for both kinds). Measured against Windows 3.1 on VGA (the reference
+machine, File menu): row pitch 18, a separator 7 with its line on the fourth
+row, the check at (4, 3) and the arrow 7 from the border match. The
+popup is 5 to 6 pixels wider than Windows' (191 against 185), which is the
+System font's advance widths (the font items U4 and U5), not the menu.
+
+**WM_MENUSELECT.** Whenever the menu loop has no call queued, `w16s_msel`
+(part 9, reached by the image's `w16_mselh` from `w16_mhpost` and
+`w16_mt_tail`) compares the selected item - the deepest open popup's, else the
+bar's - with the one it last named (`w16_mslm`, `w16_msli`). A change SENDS the
+owner window `WM_MENUSELECT`: wParam the item's ID (a popup item's HMENU),
+LOWORD(lParam) its flags (`MF_GRAYED`, `MF_DISABLED`, `MF_CHECKED`,
+`MF_POPUP`, `MF_BITMAP`, `MF_OWNERDRAW`, plus `MF_HILITE`, and `MF_MOUSESELECT`
+(8000h) in a loop the mouse started), HIWORD(lParam) the HMENU that holds it.
+Nothing selected, or the loop over (`w16_mstop` ends `w16_mtrk`), sends
+wParam 0, LOWORD 0FFFFh, HIWORD 0, so a program can put its status text back.
+The send is the loop's host send (§124.2.2), its continuation `w16_mt_sel`
+returns to the loop's tail, which queues the next change; a popup item's
+`WM_INITMENUPOPUP` goes first and its `WM_MENUSELECT` follows. The message is
+SENT where the title opened or the item lit, so a program sees it while the
+menu is still up; it is not a posted message. `WM_INITMENU` and
+`WM_INITMENUPOPUP` were already sent; `WM_ENTERIDLE` is still not.
+
+**WordPerfect's help line does not follow (open).** On Windows 3.1,
+highlighting File > New writes "Create a new document in a new window" in
+WordPerfect's status bar. On a trace build here WordPerfect's frame procedure
+receives each `WM_MENUSELECT` (one per highlight) and answers with
+`CallWindowProc` to `DefFrameProc` only; none of the trace's calls
+(`LoadString`, `SetWindowText`, `InvalidateRect`, GDI) follows. What the
+disassembly (`WPCSHAR1.DLL` segment 13) and two experiments say:
+
+- WordPerfect keeps a stack of the open menus (`WPCSHAR1` segment 13, the
+  node list at DS:1692h) and a handler at 0EDBh takes (hWnd, hMenu, flags, item,
+  ...): it compares `GetMenu(hWnd)` with the menu, `GetSubMenu`/`GetSystemMenu`
+  for the system menu, and for `MF_POPUP` pushes the popup. A call of the
+  task's `WH_MSGFILTER` hook with `nCode` MSGF_MENU and a MSG whose message is
+  `WM_MENUSELECT` (wParam, lParam as sent) runs that code (`GetClassName`
+  ancestor walk, `GetMenu`, `IsWindow`), then `DefHookProc`. A real
+  `WM_MENUSELECT` sent to the frame does not (the trace shows no `GetMenu`,
+  `IsIconic` or ancestor walk), so WordPerfect gets its menu events through the
+  message-filter hook (Windows' menu loop calls `CallMsgFilter(MSGF_MENU)`),
+  not from the frame procedure.
+- A hook call with MSGF_MENU and a made-up `WM_MOUSEMOVE` is answered with
+  `DefHookProc` only. Calling the hook with the `WM_MENUSELECT`-shaped MSG
+  still wrote no help text; what makes WordPerfect then draw it (the MSG's
+  window, its `pt`, a following mouse or idle message) is not known. The
+  strings are in `WPWPUS.DLL`'s string table.
+- WH_KEYBOARD (2) and WH_JOURNALPLAYBACK (1) are also set (`WPCSHAR1`
+  segments 24 and 25). No `WH_CALLWNDPROC` or `WH_GETMESSAGE`.
+
+- `WPCSHAR1.DLL` exports the menu manager's names: `MNUMONITORPROC` (ordinal 1,
+  a stub that returns 1) and `MNUDEFAULTPROMPTFUNC` (ordinal 8, segment 30
+  offset 72Ch), which paints the prompt itself: `GetFocus`, `GetWindowDC`,
+  `CreateSolidBrush(COLOR_ACTIVECAPTION or INACTIVE)`, `SetTextColor`,
+  `GetWindowRect`/`ScreenToClient`, so a call to it would show `GetWindowDC` in
+  the trace; none does. Its first arguments are (command 11h, ... item 0FFFFh).
+  The menu code that calls it, and what makes it call it, was not found:
+  nothing calls the tracker's handler by ordinal (`WPCSHAR1.1395`), and the
+  hook at ordinal 25 (segment 22) is a key and button translator.
+- Wine's `DefFrameProc` does not pass `WM_MENUSELECT` to the MDI child, and the
+  trace shows the frame procedure itself calling `CallWindowProc` then
+  `DefFrameProc` and no child procedure running, so there is nothing for
+  WIN16's `DefFrameProc` to forward.
+
+**The hook is the help line's route (found, last step open).** WordPerfect's
+app-wide filter hook (`APPHOOKFILTERFUNC`, `WPCSHAR1.DLL` ordinal 49,
+segment 8 offset 548h) takes nCode 0 or 2 (MSGF_MENU) and switches on
+`MSG.message`, with `WM_MENUSELECT` (11Fh) among its cases: wParam the item,
+lParam the flags and the HMENU, a zero HMENU with 0FFFFh flags the close. The
+menu manager's prompt callback (`MNUDEFAULTPROMPTFUNC`, kept in the app record
+at +22Ch) draws the text. So `w16s_msel` first calls the task's `WH_MSGFILTER`
+chain with nCode MSGF_MENU and a MSG of `WM_MENUSELECT` (hwnd the owner, wParam,
+lParam as below, `w16_mshk` marking that the send follows), then sends the
+message to the frame as before. With that, on a title's selection WordPerfect
+runs `LoadString`, `LockResource` and `InvalidateRect`, and on a later paint
+`GetWindowDC`, `SelectObject`, `SetBkMode` and `DrawText`: the prompt is made.
+It does not show during the loop: `InvalidateRect` only marks the window, and
+WM_PAINT reaches a program from its message loop, which is not running while
+`DefWindowProc` waits in the menu loop (Windows' loop dispatches paints). A
+pump that sent WM_PAINT to an invalid window of the task from the loop's tail
+drew the status bar blank and then left the screen frozen on the open menu, so
+it is not in the tree. Open: the paint pump (and WordPerfect's own
+`WM_MOUSEMOVE`/key cases of the same hook, which the loop would feed for each
+mouse and key message); the status text is therefore still not visible.
+
+**A release picks only the focused item.** `w16_mup` picks the item under the
+release only when it is that level's selected one (`MP_SEL`), as Wine's
+`MENU_ButtonUp` does; a popup opened by a click has none until the pointer
+moves over an item, so a click on a title leaves the popup open. (Part 3 +7.)
+**Open:** Windows 3.1 places a popup with no room below the bar against the
+screen, never over the item's title; WIN16's popups are banked and clipped to
+the window's content (§124.11), so one that does not fit is still moved up over
+the bar. Placing it on the screen needs the clip, the bank, the hit test and
+the repaint reworked for coordinates outside the window - not done.
+
+Cost: image +27 and bss +4 (kern_mega 39,047 + 25,724 -> 39,074 + 25,728; real
+mode 36,855 + 27,562 -> 36,882 + 27,566); part 3 -76 (kern_mega 64,805 ->
+64,729) and -71 (real mode 64,060 -> 63,989), because `w16_mparse`
+(LoadMenu's template walk) moved to part 9 (`w16s_mparse`, reached by the
+image's `w16_mparsei`); part 9 +430 (kern_mega 43,305 -> 43,735; real mode
+21,722 -> 22,149).
+
+Rows: `win16menu` and the WordPerfect boot rows that draw its menus; a fixture
+for the message sequence is not written.
+
+##### 124.34.10.1 The menu loop paints, names a title first, and BeginPaint on a valid window draws *(WIN16-WPWIN UI, menu2)*
+
+This supersedes the "open" notes above on the paint pump. Three changes make
+WordPerfect's help line appear while a menu is up (VGA, Tools opened with
+Alt+T: "Use tools to assist in creating and editing your document" at the
+status bar's left, where Windows 3.1 writes it).
+
+**The loop dispatches WM_PAINT.** Windows' menu loop (Wine's
+`MENU_TrackMenu`) dispatches every message it does not handle itself, the
+WM_PAINT that GetMessage makes for an invalid window included. WIN16's loop
+is driven by os8088's callbacks, not by a queue, so it does the one part that
+matters: when `w16s_msel` (part 9) finds the selection unchanged and the loop
+still running, `w16s_mpfind` picks the window GetMessage would paint
+(`w16_nextmsg`'s rule: the task's, invalid and shown, the highest invalid
+one it is in, the MDI children above it owed the overlap through
+`w16i_above`), and SENDS it `WM_PAINT` with the loop's continuation
+(`w16_mt_sel`), so the next turn looks again. Two limits: a window whose
+invalid part meets an open popup or its shadow (`w16s_mpunder`, screen
+coordinates, like `w16_cbunder` for a dropped list) waits for the loop's end,
+because WIN16's DC clips to one rectangle and would paint over the popup and
+its bank; and at most `W16_MPMAX` (4) paints are sent for one selection
+(`w16_mpn`, reset when the selection changes), so a window that never
+validates cannot hold the loop - the earlier pump's freeze was of that kind.
+Other queued messages (posted messages, timers) are still not dispatched
+during the loop.
+
+**A popup's title is named before its first item.** Windows sends
+`WM_MENUSELECT` for a bar title (MF_POPUP, wParam the popup's HMENU) and then
+for the item its popup opens on. WIN16 named only the deepest selection, so a
+keyboard open (Alt+T, F10 and arrows) skipped the title. WordPerfect's filter
+hook (`WPCSHAR1` segment 8, its `WM_MENUSELECT` case at 5C9h) keeps the help
+line's state from the title's message - it sets its "menu up" flag
+(DS:1394h) and calls the prompt function for the title - so without it no
+item ever had a prompt. `w16s_msel` now names, when the deepest selection is in
+a popup not yet named, the item that opened it (the bar's title, or the
+parent popup's item) first; the next turn names the item.
+
+**BeginPaint on a valid window clips to the client.** WordPerfect draws the
+prompt from inside its status bar's WM_PAINT with a nested
+`BeginPaint`/`DrawText`/`EndPaint` on a window that is no longer invalid.
+`w16_dcopen` gave such a DC an empty clip, so nothing was drawn and the bar
+went blank. Windows' BeginPaint with no update region answers an empty
+rcPaint but a DC that draws on the client; `w16_dcopen` now does the same
+(rcPaint 0,0,0,0, the clip the client cut by its ancestors and the children it
+clips; `w16_dcpaint` 2 marks it).
+
+**Open.** (1) The ITEM prompts (File > New: "Create a new document in a new
+window") do not appear, and cannot until WIN16's popups are windows. Traced
+with the gdb stub on WordPerfect's own code: for an item, the hook's
+`WM_MENUSELECT` case reaches its prompt routine (`WPCSHAR1` ordinal 1394,
+segment 13 offset 20Eh; DS:1394h = 1, DS:1396h = 0, DS:1398h = 0), which asks
+ordinal 1379 which menu entry the MSG's POINT is in and redraws only when the
+answer differs from the last prompt's (a 6-byte compare with DS:3004h, ordinal
+1391); here the compare finds them equal. Ordinal 1379 walks WordPerfect's
+list of open menus (DS:1692h), drops a node whose popup WINDOW fails
+`IsWindow` (node + 4), hit-tests the point with `PtInRect` against each kept
+popup window's rectangle (node + 0Ah) and asks the node it keeps (segment 13
+offset 122Dh) for the entry. The node's window apparently comes from the
+ancestor walk with `GetClassName`/`lstrcmp` - Windows' popup menu windows
+(class `#32768`). WIN16 draws its popups into the owner's os8088 window and
+gives them no HWND, so no node survives and the answer stays the title's.
+Item prompts most likely need popups that are windows of class `#32768` with
+screen rectangles WordPerfect can find (a redesign of §124.11's popups), plus the
+MSG's point fed through the hook (`WM_MOUSEMOVE`, `WM_LBUTTONUP` with
+MSGF_MENU; DS:1396h is set from `GetKeyState(VK_LBUTTON)` at the title and
+cleared only by that `WM_LBUTTONUP`). A `WM_ENTERIDLE` (MSGF_MENU) to the owner
+once a selection was tried and changes nothing. (2) The help text's
+ground is white where Windows' is the bar's grey. (3) A pointer moved
+without the button over a popup that a click opened does not select (os8088
+gives the loop drags, not hover moves).
+
+##### 124.34.10.2 A TrackPopupMenu popup from a dialog is drawn in the dialog's window *(WIN16-WPWIN UI, menu2)*
+
+The loop's popups were always drawn in, banked from, clipped to and hit-tested
+against the program's main os8088 window (`w16_win`), so a popup that a dialog
+asked for (WordPerfect's Open File > Options) lay under the dialog. Windows
+draws it on top. `w16u_trackpop` (part 11) now sets `w16_mosw`: the os8088
+window of the hWnd's top-level window when that is not the main one (a
+modeless or modal dialog), else - the main window, with a modal dialog up -
+the innermost modal dialog's (`w16_inmodal`), else 0 for the main window.
+`w16_mowin` (part 3) answers `w16_mosw` or `w16_win`, and `w16_mgon`,
+`w16_mpsave`, `w16_mpopopen` and `w16_mrel` use it, so the popup is placed in
+that window's content, banked and clipped there, and the screen point of a
+press is made relative to it. `w16_mpinval` invalidates the dialog (no bar)
+for a popup whose bank is stale; `w16_mbardraw` always draws the main
+window's bar; `w16_ppaint` redraws the popups only for a W_PAINT of their own
+window (`w16_mosw`, or `w16_win` when it is 0); the bar's loop
+(`w16_mtbegin`) sets `w16_mosw` 0. A popup still cannot leave its window
+(it is kept inside the content, §124.11). Rows: `win16vbuser` (TrackPopupMenu
+from a top-level window: unchanged path); no row yet calls it from a dialog.
+Checked by hand with dlg2's Options button (124.34.11) applied: WordPerfect's
+Options popup draws in the Open File dialog, on top, under the button.
+
+Moving in that popup, Esc and a pick ended in a #GP until 124.34.10.3.
+
+Cost (both arms, against 9579d743b): image +28 and bss +3 (kern_mega
+39,167 + 25,740 -> 39,195 + 25,743; real mode 36,978 + 27,578 -> 37,006 +
+27,581); part 3 +55 kern_mega (64,809 -> 64,864), +52 real mode (64,072 ->
+64,124); part 9 +378 (kern_mega 44,195 -> 44,573; real mode 22,609 ->
+22,987); part 11 +52 (kern_mega 1,050 -> 1,102; real mode 1,048 -> 1,100).
+
+##### 124.34.10.3 SetWindowsHook answers the whole next hook *(WIN16-WPWIN UI, menu2)*
+
+`w16u_hookof` (the front of a hook chain, which SetWindowsHook answers as the
+caller's next hook and the loops call) tested each slot of the chain's key by
+loading its procedure's two words into DX. A later slot of the same key that
+was free (UnhookWindowsHook clears the procedure, not the key) or older than
+the front found so far left DX = 0 (or that slot's OR) under the front's AX.
+WordPerfect sets a WH_MSGFILTER hook before its Open File > Options
+TrackPopupMenu and unhooks it after, so its second hook in a run was told a
+next hook of `0000:0548` (WPCSHAR1's procedure with selector 0). The menu
+loop's WM_MENUSELECT through that hook called DefHookProc, whose callback's
+`retf` into selector 0 was "WPWIN 0D at <WIN16's code>" on Down, Esc or a
+pick. It was not a task mix-up: WordPerfect (WPWINFIL.EXE) is one WIN16 task
+and the loop runs in it. Found with a QEMU gdb breakpoint on the #GP handler:
+the faulting `retf` in `w16_resumecb` and, on the stack under it, `0548 0000`,
+`w16_cbret`, the hook's arguments, `w16_cont_ret` and DefHookProc's slot. The
+test now goes through AX (pushed and popped), so DX:AX is only ever the front.
+Checked with dlg2's Options button (124.34.11): Down lights Delete..., Esc
+closes the popup and the dialog stays, Create Directory... opens its dialog,
+and the File menu and its help line still work after. The same routine serves
+the modal dialog loop's MSGF_DIALOGBOX hook (`w16d_mhook`).
+
+Cost: part 3 +2 (kern_mega 64,972 -> 64,974; real mode 64,232 -> 64,234);
+image and bss unchanged. Rows: `win16wpmbox` and the WordPerfect rows that
+set hooks; no row yet unhooks and hooks again.
+
+##### 124.34.10.4 A popup with right-aligned accelerators is as wide as Windows 3.1 makes it *(WIN16-WPWIN UI, menu2)*
+
+A popup was laid out in two columns, the widest label and then the widest
+accelerator, so WordPerfect's Tools popup was 256 pixels border to border
+where Windows 3.1's is 173, and Edit's 240 where Windows' is 198. Windows 3.1
+(Wine's MENU_CalcItemSize and MENU_PopupMenuCalcSize) makes each item as wide
+as its whole text and the popup as wide as its widest item; an accelerator
+after '\b' (8, 124.34.10) is right-aligned inside it. `w16s_mlaypop` (part 9,
+moved there from part 3; part 3's `w16_mlaypop` is its entry through the
+image's `w16_mlayh`) now takes, for a popup with any right-aligned
+accelerator, the widest of: label + 30 (`W16_MLW_PL`), label + accelerator +
+33 (`W16_MLW_RA`, the label's 16 in, the gap and the accelerator's 14 from the
+border), each + 15 (`W16_MLW_AR`) for a popup item's arrow. The constants are
+measured against Windows 3.1 on VGA: File 185, Tools 173 and Edit 198 border
+to border, the same as Windows. A popup with only tab ('\t') or '\a' (7)
+accelerators keeps the two columns. The accelerator's right end (16 from the
+border) and the arrow's (3) were already Windows'.
+
+##### 124.34.10.5 A lit menu item or title is COLOR_HIGHLIGHT *(WIN16-WPWIN UI, menu2)*
+
+The lit popup item and the lit bar title were black. Windows 3.1 draws them
+white on COLOR_HIGHLIGHT, 000080. A popup item's band is now flushed white on
+`CBLUE`; on a 1bpp display `w16_mlit` makes blue unlit, so it stays white on
+black. The bar's line is one band: on a colour display `w16_mbaritem` keeps
+the lit title's span (`w16_mx0`/`w16_mx1`, the popups' frame, unused while
+the bar draws) instead of inverting it, and `w16_mbardraw` flushes that span
+again white on `CBLUE`; `w16_mbflush` starts at the band's byte for
+`[w16_rl]`, so a span of the band can be flushed. A 1bpp display still
+inverts. Checked on VGA and EGA (blue, as Windows 3.1 on both) and on CGA
+(white on black).
+
+##### 124.34.10.6 BeginPaint inside a GetDC on the same window keeps the DC's colours *(WIN16-WPWIN UI, menu2)*
+
+WordPerfect's status bar draws its help text with a GetDC DC: SetBkMode,
+SetTextColor and SetBkColor on it, then BeginPaint on the same window, then
+DrawText with the GetDC DC, then EndPaint and ReleaseDC. WIN16 has one window
+DC handle (`W16_HDC`), and a DC opened while one is open started from
+Windows' defaults (124.20.4), so the text was drawn black on an opaque white
+box where Windows draws it on the bar's grey. `w16_dcopen` now keeps the open
+DC's state for a BeginPaint whose window is the window of the open DC, when
+that DC is a GetDC one (its `w16_dcpaint` 0, below BeginPaint's 1). The state
+is still pushed, and EndPaint pops it. A BeginPaint inside a BeginPaint, and
+any GetDC inside an open DC (Solitaire's timer), still starts from the
+defaults.
+
+This is an APPROXIMATION. On Windows the two DCs are two handles: the
+BeginPaint DC starts from the defaults, and the GetDC DC keeps its own state.
+WIN16 gives every window DC the one handle `W16_HDC` and keeps one state at a
+time, so it cannot tell which handle a GDI call names. In this one nesting it
+takes the GetDC DC's state, which is what WordPerfect draws with. A program
+that draws through the BeginPaint handle in the same nesting, and counts on
+its defaults (OPAQUE, a white background, the System font), would get the
+GetDC DC's state instead. The real fix is a DC state per handle.
+
+The help line is now on the bar's own ground on VGA and EGA. Windows 3.1's EGA bar is white because WordPerfect's grey
+look needs SM_CYSCREEN > 350; ours is grey there, which is not this item.
+
+Cost (both arms, against 1adfead77): image +23 (kern_mega 39,204 -> 39,227;
+real mode 37,015 -> 37,038), bss 0; part 3 -84 (kern_mega 65,002 -> 64,918;
+real mode 64,262 -> 64,178); part 9 +287 kern_mega (44,742 -> 45,029), +284
+real mode (23,156 -> 23,440). Rows: `win16menu`, `win16vbuser`, the
+WordPerfect rows whose pins hold a popup, a lit item or the status bar, and,
+for 124.34.10.6, the WIN16 paint and pin rows, `win16write`, `win16pbrush`,
+`win16calc` and `win16mines`.
+
+#### 124.34.11 Dialogs ask WM_CTLCOLOR; a dialog's own control gets WM_NCCREATE *(WIN16-WPWIN UI, dlg2)*
+
+**WM_CTLCOLOR (U8).** On Windows 3.1, DefDlgProc erases a dialog with the brush
+its procedure answers `WM_CTLCOLOR` (CTLCOLOR_DLG) with, and every static,
+button, check box and group box sends `WM_CTLCOLOR` to its parent before it
+paints and paints on the brush it gets. WordPerfect answers through the
+helper its dialog procedures share (`WPCSHAR1` segment 20, 0B92h): for
+CTLCOLOR_BTN, _DLG, _STATIC and _SCROLLBAR a `CreateSolidBrush(C0C0C0h)` made
+at start-up when `GetDeviceCaps(NUMCOLORS)` is above 2 (the stock white brush on
+a two-colour display), with `SetBkMode(TRANSPARENT)`, and `GetStockObject
+(WHITE_BRUSH)` for CTLCOLOR_EDIT, _LISTBOX and _MSGBOX. WIN16 sent no
+`WM_CTLCOLOR`, so its dialogs were white.
+
+WIN16's controls paint inside WIN16, where a send to the program and a wait
+for its answer cannot fit between two fills, so a dialog asks once per
+type and keeps the answers. At a dialog's first `WM_PAINT` or `WM_ERASEBKGND` that
+reaches DefDlgProc's default (`w16d_ddef`), `w16s_cask` (part 9,
+`apps/win16/w16ctlc.inc`) sends the dialog window `WM_CTLCOLOR` with
+wParam 0 (no DC) and lParam MAKELONG(the dialog's HWND, type), for
+CTLCOLOR_DLG, then _STATIC, then _BTN. The continuation `w16s_ccol` keeps
+each answer, then sends the paint or erase that was waiting:
+
+- CTLCOLOR_DLG: a brush that is not 0 becomes the dialog's own brush
+  (`W16W_HBR`), which `w16_erasebg` erases with.
+- _STATIC and _BTN: the brush's colour (`w16_brcol`, W16_NOCOL for 0) goes in the
+  dialog's record at `WD_CCOL` + type (`W16W_EXTRA` + 13.., bytes Windows'
+  DLGWINDOWEXTRA keeps for itself). `WD_CASK` (`W16W_EXTRA` + 12) is 2 once
+  all three are answered.
+
+A control draws its ground in `W16D_GND`, a COLOR_* of the controls' own that
+`w16d_syscol` resolves through `w16s_gnd` (part 9, 124.34.11.2). If the parent is a dialog that has
+answered, the colour is its answer for the control's kind (a static's
+CTLCOLOR_STATIC, any button's CTLCOLOR_BTN). Otherwise it is COLOR_WINDOW's,
+DefWindowProc's default. The sites that use it are a static's text ground,
+the rest of its rectangle and an SS_ICON's see-through pixels; a push
+button's four corners; a group box's caption ground; and a check box's or
+radio button's ground, caption ground, gap and the inside of the box. On
+Windows 3.1 the box is grey inside on WordPerfect's grey, as measured. Edits,
+list boxes and SS_WHITE*/BLACK*/GRAY* keep their system colours (WordPerfect
+answers white for the first two). The drawing parameters of an answer (the
+DC's text colour and background mode) are not taken: no DC is passed.
+WordPerfect's own message box (`WPCSHAR1` dialog 200, `DBMMBOXDLGPROC`, the
+"Save changes to Document1?" box) paints itself with BeginPaint, so its ask
+comes from the `WM_ERASEBKGND` that BeginPaint sends.
+
+**WM_NCCREATE for a dialog's control of the program's class (U9).**
+WordPerfect's Open File dialog (`WPCSHAR4` dialog 101) names class `DBM_PopDown`
+for its Options control. `WPCSHAR1` registers that class (segment 15, the class
+procedure `DBMPOPUPBFRAMEWNDPROC`, segment 22). In `WM_NCCREATE` the procedure
+creates a BUTTON child over its whole client and subclasses it with
+`DBMPOPUPBSUBCLASSWNDPROC`. The subclass draws the button through the
+button's old procedure (WIN16's stub) after `BM_SETSTATE(0)`. It then draws
+the caption with `DrawText` (5 pixels in, `DT_VCENTER | DT_SINGLELINE`) and the
+arrow by `BitBlt` (ROP B8074Ah). Clicked, it opens a `TrackPopupMenu` of
+Delete..., Copy..., Move/Rename..., Find Files..., Create Directory... and
+Remove Directory..., as on Windows 3.1. WIN16 sent such a control only
+`WM_CREATE` (§124.22.12), so the button never existed. `w16d_owecr` now
+sends `WM_NCCREATE`, then `WM_CREATE`, each with the CREATESTRUCT. Bit 15
+of the continuation's word marks the `WM_NCCREATE` answer (`w16d_cc`). An
+answer of FALSE is not a refusal, as -1 from `WM_CREATE` is not.
+
+**Dialog units are rounded.** Windows converts a template's units with
+`MulDiv`, which rounds: x * 7 / 4 in a DS_SETFONT dialog (§124.22.17) and
+y * rows / 8. `w16d_dux` and `w16d_duy` truncated. Open File's 38-unit
+buttons were 66 pixels wide against Windows' 67, and its 129-unit edit
+225 against 226. A check box's square is the display's size, as the display
+driver's bitmap is: the system font's rows (13 on VGA) in any face. It was the
+current face's rows less 3, 10 on VGA in WordPerfect's dialog face.
+
+**Measured on VGA against Windows 3.1 (Open File).** The static labels,
+check boxes, the edit, the Directories list and the four buttons fall on the
+same pixels, once the client origins are aligned. The os8088 frame is os8088's
+(§124.34 scope), so the dialog's outer edge differs. The differences that
+remain are not this section's:
+
+- The Files list's row pitch (WordPerfect's `WM_SETFONT` on a list box:
+  the font items).
+- The faces of "Options" and "c:\wpwin": the dialog face's weight.
+- `DrawText` does not underline a prefixed letter, so Options' "t" has no
+  underline.
+
+**Open.** The popup Options opens is drawn into WIN16's main window, under
+the dialog's os8088 window. Choosing from it, or pressing Esc, faults
+WordPerfect ("WPWIN 0D at 10BC:084A"). The Open File dialog belongs to the
+second task, WPWINFIL.EXE. The menu loop's callbacks come in on the main
+window and make WPWIN the current task (`w16t_cbin`), and `w16_mhpost`
+resumes the `TrackPopupMenu` caller's frame on WPWIN's stack. That fix is
+the menu loop's (DECISIONS D11). WordPerfect's message box draws its "?" in
+light blue where Windows draws it green: see 124.34.11.1.
+
+Cost (from 84fc6d836): image +9, bss 0 on both arms. Part 3 is +136 on
+kern_mega (64,742 -> 64,878) and +136 in real mode (64,002 -> 64,138). Part 9 is
++169 on both arms (kern_mega 43,735 -> 43,904; real mode 22,149 -> 22,318).
+
+Rows (not run here): `win16cdlg`, `win16ctlproc`, `win16megactlproc`,
+`win16wpctl`, `win16wpmbox`, `win16samples`, `win16calc`, `win16pbrush` and
+`win16write`, whose dialogs are drawn. A dialog's pixel positions move by at
+most one where units round up.
+
+##### 124.34.11.1 IDI_QUESTION is green *(WIN16-WPWIN UI, fixdlg)*
+
+WordPerfect's "Save changes to Document1?" box (`DBMMBOXDLGPROC`) shows
+`LoadIcon(NULL, IDI_QUESTION)`: no icon resource of its own is in
+`WPCSHAR1`/`WPWIN` that is a question mark. On Windows 3.1 that system icon is
+a "?" on a green disc, and WIN16's own art (`apps/win16/icons/question.txt`,
+not Microsoft's) had the disc blue (`c`). It is not a colour-mapping
+defect: `w16_icodraw` maps each RGBQUAD of the icon's colour table to the
+nearest of the sixteen, and a dark green (0, 128, 0) came out as it should.
+The disc is now `2`, Windows' dark green. Every program's
+`MB_ICONQUESTION` box and `IDI_QUESTION` follow it.
+
+##### 124.34.11.2 A push button's face is its parent's CTLCOLOR_BTN answer *(WIN16-WPWIN UI, fixdlg)*
+
+On Windows 3.1 (Wine's `button.c`, `PB_Paint`) a push button's face is the
+brush the parent returns to `WM_CTLCOLOR(CTLCOLOR_BTN)`, so WordPerfect's grey
+(VGA, 480 rows) or white (a 350-row screen: its look is grey only when
+`NUMCOLORS > 2` and `SM_CYSCREEN > 350`) decides the face. `W16D_FACE` (0x3E)
+is the pseudo-colour of a push button's face and its caption's paper;
+`w16s_gnd` (moved from part 3's `w16d_gnd` into part 9, `w16ctlc.inc`,
+which also answers `W16D_GND`) returns the dialog's CTLCOLOR_BTN answer, or
+COLOR_BTNFACE when the parent is not a dialog that has answered, and
+COLOR_BTNFACE is white on a 1bpp display (`w16d_syscol`'s rule, kept). The
+bevel's white and shadow edges and the black frame are unchanged, so on
+VGA, where WordPerfect answers C0C0C0, the faces are as they were, and
+Calculator's and Minesweeper's (no CTLCOLOR_BTN answer) too.
+
+##### 124.34.11.3 A scroll bar's thumb has a face *(WIN16-WPWIN UI, fixdlg)*
+
+The Files list's scroll bar was drawn with its thumb: a white box in a white
+track (COLOR_SCROLLBAR, `E0E0E0`, is nearest white), so only its two black
+frame rows showed. `w16d_sbox`'s plain box (the thumb) is now drawn by
+`w16s_thumb` (part 9): a COLOR_BTNFACE face, a white edge up and left and a
+two-pixel COLOR_BTNSHADOW shadow down and right inside the black frame, as
+Windows 3.1 draws it (a 1bpp display: white, as before). It applies to
+every scroll bar and list box WIN16 draws. **Open:** Windows 3.1's track is
+light grey, WIN16's is white (Windows 3.0's dithered `E0E0E0`, §124.8.1);
+the arrows' boxes stay white too.
+
+Cost (from 1adfead77): image +0, bss +0; part 3 -2 on kern_mega (64,972 ->
+64,970); part 9 +265 (44,742 -> 45,007). Rows (not run here): `win16cdlg`,
+`win16ctlproc`, `win16megactlproc`, `win16wpctl`, `win16wpmbox`,
+`win16samples`, `win16calc`, `win16mines`, `win16write` and any pin that
+holds a scroll-bar thumb or a question-mark icon.
+
+### 124.35 SkiFree *(WIN16-SKIFREE, docs/plans/WIN16-SKIFREE-PLAN.md)*
+
+What WIN16 does for SkiFree 1.0 (Chris Pirih, Microsoft, 1991), an 88 KB
+real-mode Windows 3.0 program in one code segment that runs on both arms.
+It imports 65 functions, all of which WIN16 exports. It plays from a timer-free
+`PeekMessage` loop and draws every frame through the own DC of its main
+window (§124.25.11), which is `WS_CLIPCHILDREN`, and it shows the time,
+distance, speed and style in a child window in the main window's top right
+corner, in `GetStockObject(OEM_FIXED_FONT)`. No fix below names the program:
+each is something any program can do, with a fixture that does it
+(`tests/win16/skihole.c`, `tests/win16/skioem.c`).
+
+#### 124.35.1 A child inside a `WS_CLIPCHILDREN` parent is a hole in its DC *(WIN16-SKIFREE, wall 1)*
+
+On Windows a `WS_CLIPCHILDREN` window's DC leaves out every visible child.
+WIN16's clip is one rectangle (§124.8), so §124.20.4 cut out only a child
+that spans the clip edge to edge along one side (a status bar, a tool bar),
+and a child inside the clip was drawn over. SkiFree's status window is such
+a child: every frame's `BitBlt` and `PatBlt` on the main window painted over
+it, and only the figures it redraws itself came back, with no labels and no
+frame.
+
+**A drawing call runs once for each band around the child.** An export row
+whose handler draws on the DC it is given carries `W16B_DRAW`: 40h ORed into
+its argument-byte count, which is 0 to 32 or InitTask's -2 (FEh), so a row
+draws when bit 6 is set and bit 7 is not, and `w16_argb` takes the flag off
+wherever a count is read: `PatBlt`, `BitBlt`,
+`StretchBlt`, `SetDIBitsToDevice`, `TextOut`, `ExtTextOut`, `DrawText`,
+`TabbedTextOut`, `FillRect`, `FrameRect`, `InvertRect`, `DrawFocusRect`,
+`DrawIcon`, `Rectangle`, `RoundRect`, `Ellipse`, `Arc`, `Pie`, `Polygon`,
+`Polyline`, `PolyPolygon`, `LineTo`, `SetPixel`, `FillRgn`, `FrameRgn` and
+`InvertRgn`. Not `FloodFill`, `ExtFloodFill` or `ScrollDC`, which read the
+screen, nor `GrayString`, which calls the program back. For such a call
+`w16_dispatch` asks part 9 first (`w16s_holes`, `apps/win16/w16hole.inc`):
+
+1. the call's DC (its last argument) is resolved as its handler would
+   resolve it: an own DC is made the open DC (`w16od_res`). Anything but a
+   window DC, open and visible, is dispatched as before: a memory DC, the
+   shared DC while an own DC is open, a DC with nothing visible;
+2. the DC's window must be `WS_CLIPCHILDREN`. The **hole** is the first
+   visible child of it, in the window table's order, whose window rectangle
+   meets the DC's clip, cut to the clip. With none, the call is dispatched
+   as before;
+3. the handler runs four times, the clip `[w16_cl]..[w16_cb]` each time one
+   band: above the hole (the clip's width), below it, left of it and right
+   of it (the hole's height). An empty band is an empty clip, so the handler
+   draws nothing but still answers. The current position is put back before
+   each run, so `LineTo` and `TA_UPDATECP` text start where the program left
+   them every time and end where one run would. The answer is the last
+   run's. The clip is put back after.
+
+Only the first such child is a hole; a second child inside the same clip is
+drawn over, as before. A child that spans a side is not in the clip any
+more (§124.20.4), so it is never a hole. A window that is not
+`WS_CLIPCHILDREN`, and every call without `W16B_DRAW`, pays one `test` and a
+taken branch in `w16_dispatch`. The parent's own paint (the erase,
+`DefWindowProc`'s `WM_PAINT`) is WIN16's code and not an imported call, so it
+still covers an interior child. §124.22.6's rule therefore invalidates the
+children under a paint whatever the parent's style, as an MDI client's
+always were (§124.27.3), so a child is painted after its parent
+(`w16_pkids`). A child that spans a side is not drawn over, but is painted
+again; that costs one child paint for each parent paint.
+
+Cost and rows: in the plan's round table.
+
+#### 124.35.2 `OEM_FIXED_FONT` is Terminal *(WIN16-SKIFREE, wall 2)*
+
+`GetStockObject(OEM_FIXED_FONT)` (10) answered a handle WIN16 drew in the
+System font, which is proportional. On Windows 3.1 it is **Terminal**, the
+display's OEM font, in the OEM character set and fixed pitch. As
+`VGAOEM.FON`, `EGAOEM.FON` and `CGAOEM.FON` measure (measured, not copied):
+
+| display | cell | ascent | `tmWeight` | `tmPitchAndFamily` | `tmCharSet` |
+|---|---|---|---|---|---|
+| VGA | 8 x 12 | 10 | 400 | 30h (`FF_MODERN`, fixed) | 255 (`OEM_CHARSET`) |
+| EGA, Hercules, CGA | 8 x 8 | 7 | 400 | 30h | 255 |
+
+SkiFree measures its status window by `GetTextMetrics` and `GetTextExtent` in
+that font. In the System font the window came out 16 pixels a line and
+narrower, and its figures were proportional.
+
+**WIN16 has a fifth face, Terminal** (`W16_HFTRM` 3123h), after Courier in
+each display's font part (§124.34.9): `trm12` on VGA, `trm08` on EGA,
+Hercules and CGA. The art is drafted from Wine's `fonts/fixedsys.sfd` 15 px
+strike (Fixedsys, 8 pixels a character; LGPL-2.1-or-later, Huw D M Davies,
+Dmitry Timoshkov et al.) at the commit §124.1 pins, with its rows resampled
+to 12 and to 8 by `tools/w16font.py trmdraft`, then moved one column left
+so a glyph stands in columns 0 to 6 of its cell, as Terminal's do (a
+`Time:` line in SkiFree's status window starts where Windows 3.1's does).
+From then on THE ART IS THE SOURCE. No Microsoft glyph is in either. Glyphs 32 to 126 only, as every
+WIN16 face: the OEM set's line drawing and accented letters above 127 are
+not drawn.
+
+- The face header's pad byte after `tmPitchAndFamily` is now `tmCharSet`
+  (`W16F_CHS`, 107: 0, or Terminal's 255), and `GetTextMetrics` and
+  `GetObject` answer it. The System face's header gains a fourth word for
+  the paragraphs of the faces after it. `W16F_OFF` is 116, and
+  `w16_dface` holds four faces (`w16_tface` the fourth).
+- `GetStockObject(OEM_FIXED_FONT)` answers `W16_HFTRM`. `SelectObject`,
+  `DeleteObject` (TRUE, freeing nothing) and the `W16B_DCF` gate (§124.24.4)
+  take it as they take Courier. `GetObject` fills its `LOGFONT`: the name
+  `Terminal`, `lfCharSet` 255, `lfPitchAndFamily` 31h. `GetTextMetrics`
+  answers the table's row, `GetTextFace` `Terminal`.
+- `CreateFont` and `CreateFontIndirect` map the face name `Terminal` to it
+  (`w16f_fontmap`), ahead of the pitch-and-family rules of §124.34.9. Nothing
+  else does: `lfCharSet` is not read. `EnumFonts` and `EnumFontFamilies` do
+  not list it, as they do not list Windows 3.1's other raster faces.
+- `SYSTEM_FIXED_FONT` (16) is still the System font, and Windows 3.1's is
+  Fixedsys (8 x 15 on VGA). That is open.
+
+Cost: in the plan's round table.
 
 ## 125. PCI network cards for the big builds: ETHER.DRV's RTL8139 backend (`drivers/pciether/`)
 
@@ -268562,18 +272616,17 @@ driver that answers that verb gets this page for nothing.
 Colours are named from the depth (8 → 256, 15 → 32,768, 16 → 65,536) and,
 for the planar adapters, from the kind (VGA and EGA 16, Hercules and CGA 2).
 
-**One row per CLASS, and the row is the record the class reaches.** The
-class byte (§120.2.3) does not tell a 15bpp record from a 16bpp one, so a
-card that offers both at one geometry (QEMU offers ten records: 0110h/0111h,
-0113h/0114h, 0116h/0117h are such pairs) has records no class can select.
-S8 made `vx_find` answer the DEEPEST record of a class (ties: the first), so
-that the class means "this geometry at the best depth the card has for it",
-`VXV_PICK` lands on it and `VXV_NEXT` walks each class once (before S8 it
-answered the first, and the compact page's cycle stuck on 640x480x16 for
-ever, 0110h and 0111h each naming the other's class); and this table lists
-only the records `vx_find` would answer. On QEMU that is seven rows and Auto:
-640x400, 640x480, 800x600 and 1024x768 at 256 colours, the three larger at
-65,536. Rows keep the card's order (§120.10).
+**One row per CLASS, and the row is the record the class reaches.** Since
+`VXC_D15` (§120.28.3) the class byte tells a 15bpp record from a 16bpp one,
+so a card that offers both at one geometry (QEMU offers ten records:
+0110h/0111h, 0113h/0114h, 0116h/0117h are such pairs) has a class, and a
+row, for each, and only a mode the card lists twice has a record no class
+selects: the first keeps the class, as `vx_find` answers it. On QEMU that is
+ten rows and Auto: 640x400, 640x480, 800x600 and 1024x768 at 256 colours,
+the three larger at 32,768 and at 65,536. Rows keep the card's order
+(§120.10). (Until §120.28.3 the class did not tell the two apart; S8 made
+`vx_find` answer the DEEPER of a pair so that `VXV_NEXT` walked each class
+once, and the 15bpp records had no row.)
 
 #### 135.9.2 Geometry - one layout, two window sizes
 
@@ -272818,7 +276871,30 @@ fullscreen VGA Mode 13h (320×200×256) with runtime switching between the two.
   and `build/doom32.bin`, and `make doomhdd` assembles a bootable FAT16 test
   hard-disk image (`build/doomhdd.img`) carrying `DOOM.O88`, `DOOM32.BIN`, and
   `DOOM1.WAD` for QEMU / Bochs / 86Box.
-- **32-bit i386 compilation and linking.** `clang -target i386-none-elf -m32 -march=i386 -O2 -ffreestanding -fno-builtin -fno-pie -fno-stack-protector` compiles the DOOM engine and `apps/doom/dg_os88.c` into ELF32-i386 object files, and `tools/elf32flat.py` links them with zero external linker dependency into a flat binary (`DOOM32.BIN`) loaded at offset `0x00001000` of the 32-bit flat segment (`0x00000000..0x00000FFF` is reserved for `SEG_CALL32`'s 32-bit IDT and IRQ/hostcall stubs).
+- **32-bit i386 compilation and linking.** `clang -target i386-none-elf -m32 -march=i386 -mno-80387 -O2 -ffreestanding -fno-builtin -fno-pie -fno-stack-protector` compiles the DOOM engine and `apps/doom/dg_os88.c` into ELF32-i386 object files, and `tools/elf32flat.py` links them with zero external linker dependency into a flat binary (`DOOM32.BIN`) loaded at offset `0x00001000` of the 32-bit flat segment (`0x00000000..0x00000FFF` is reserved for `SEG_CALL32`'s 32-bit IDT and IRQ/hostcall stubs).
+- **Nothing but the 386's integer instructions.** `-march=i386` alone does
+  not ensure it, for two reasons:
+  - LLVM's x86 backend treats `BSWAP` (a 486 instruction) as always
+    available. It folds byte shuffles such as `sha1.c`'s
+    `SHA1_UpdateInt32` into `BSWAP`, and a real 386SX takes `#UD` there,
+    during `I_Init`.
+  - `-msoft-float` still emits x87 code inline.
+
+  So `apps/doom/build32.py`:
+  - compiles each file to assembly (`-S`);
+  - writes each `bswapl %reg` as the 386's `pushfl` / `rorw $8` /
+    `rorl $16` / `rorw $8` / `popfl` (`fix_486`; the flags are kept because
+    `BSWAP` leaves them alone);
+  - assembles the result with `-march=i386`. Without it, the assembler pads
+    alignment with the `0F 1F` long NOP of P6 and later CPUs;
+  - refuses the link when an object still holds a 486-or-later opcode
+    (`check_386`: `BSWAP CMPXCHG XADD CMOVcc CPUID RDTSC` …, and the long
+    NOP);
+  - refuses the link when any object other than `os88float.o` holds an x87
+    opcode (`check_no_x87`).
+
+  Row `doomfloat` (`tests/unit/t_doomfloat.py`) proves both gates and the
+  rewrite on the host.
 
 ### 141.2 Kernel ABI: `SEG_FLAT32` and `SEG_CALL32` (§50.6.11)
 
@@ -272828,7 +276904,9 @@ implemented entirely in `section .mega` with state in `MEGA_SEL_MXT` (above
 conventional resident bytes** in `kern_mega`.
 
 - Both verbs refuse (`CF = 1`) on every real-mode kernel and on `kern_mega`
-  below `CPU_386` (286 machines).
+  below `CPU_386` (286 machines). The test is `[cpu_tier] >= CPU_386`, never
+  equality: every 386-class CPU and every later one passes, the 386SX, the
+  386DX, the 486 and the Pentium alike.
 - `MEGA32_CTX` (30 bytes, caller's DS:SI):
   - `+0x00` `dw cs32`: 32-bit code selector from `SEG_FLAT32` (`ds32 = cs32 + 8`)
   - `+0x02` `dw host_cb`: near offset in caller's 16-bit CS (0 = none) for synchronous 32→16 host callbacks
@@ -272852,9 +276930,48 @@ conventional resident bytes** in `kern_mega`.
 ### 141.3 Package layout, arena, and refusal paths
 
 - `apps/doom/doom.asm` assembles `DOOM.O88` (`OS88_HIGH | OS88_HIGHMEM | OS88_F_ICON`, `PKG_MEGA` arm). On non-mega kernels or below `CPU_386`, `doom_entry` toasts `"Needs kern_mega + 386+"` and returns `CF = 1` (§20.18, §47).
-- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE` (`BX = HUGE_NOBRIDGE`), sizing dynamically up to 6,144 KB (minimum 2,560 KB). If the pool lacks 2,560 KB contiguous, `doom_entry` toasts `"Need 2.5MB extended RAM"` and refuses cleanly.
+- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE` (`BX = HUGE_NOBRIDGE`), sizing dynamically up to 8,192 KB (`DM_MAX_KB`), leaving 128 KB of the pool to the kernel. If the pool lacks 3,072 KB (`DM_MIN_KB`) plus that 128 KB contiguous, `doom_entry` toasts `"Need 3MB extended RAM"` and refuses cleanly.
+- Flat pair: `SEG_FLAT32` over the arena (§141.2). A refusal toasts its reason from `AX`. `4` is `"Out of LDT selectors"`, and `2` or `3` is `"32-bit segment refused"`. Any other `AX` is `"Needs a newer os8088"`. A `kern_mega` older than the verb (before #456) refuses `BL = 15` with `AX` unchanged, which still holds the KB asked. `PKG_FMT` did not change, so the loader does not stop an old install from starting a `DOOM.O88` that the Wire or a copy brought to it (§20.2.0.1).
 - `DOOM32.BIN` is read from the launch folder (or `\DOOM\`) into the flat arena at offset `0x1000` using the huge claim's 64 KB window selectors, followed by zeroed BSS, a 64 KB stack at the top of the arena, and DOOM's zone heap (`Z_Init`) occupying the remaining contiguous megabytes.
 - IWAD discovery: opens the argument file (`OSAPI_ARG_FILE`) if launched on a `.WAD`, else searches the launch folder and `\DOOM\` / `C:\` for `DOOM1.WAD`, `DOOM.WAD`, `DOOM2.WAD`, `FREEDOOM1.WAD`, `FREEDOOM2.WAD`. Lumps are read on demand through the host callback using `OSAPI_FILE_READ_SEQ` / `OSAPI_FILE_READ_AT`.
+
+#### 141.3.1 The float runtime: a 387 is optional
+
+`-mno-80387` makes every `float` and `double` operation a compiler-rt libcall.
+`apps/doom/os88float.c` provides each one, and each helper picks its path at
+the call, as `apps/os88fp.inc` does (§84.7).
+
+- **The libcalls:**
+  - `__add/__sub/__mul/__div` in `sf3` and `df3`;
+  - `__extendsfdf2` and `__truncdfsf2`;
+  - `__floatsisf`, `__floatunsisf`, `__floatsidf`, `__floatunsidf`;
+  - `__fixsfsi`, `__fixdfsi`, `__fixunssfsi`;
+  - the compares `__lt/__le/__eq/__ne/__gt/__ge/__unord` in `sf2` and `df2`,
+    with compiler-rt's return conventions.
+
+  Floats are returned in `EAX` and doubles in `EDX:EAX`. The same file
+  provides `atof`, `fabs` / `floor` / `ceil`, and the `%f` / `%g` that
+  `vsnprintf` uses (`os88_fmt_double`).
+- **The x87 decision.** `DOOM.O88` reads `CPU_F_X87` from `OSAPI_CPU_INFO`
+  (§84.6) in `doom_entry` and passes it to the 32-bit side as `os88_sysinfo_t`
+  `+15 has_x87` (`HC_GET_INFO`). `DOOM_CMD_INIT` calls
+  `os88_float_init(has_x87)`, which runs `fninit` once when a coprocessor is
+  present. Code that runs before init takes the software path.
+- **With a 387**, the four arithmetic operations in each width run on the
+  coprocessor:
+  - single precision is `flds` / op / `fstps`;
+  - double precision sets precision control to 53 bits around the operation
+    and then restores the control word.
+
+  Each sequence is bracketed as `pushfl` / `cli` … `fwait` / `popfl`, because
+  the kernel saves no x87 state across a task switch. The conversions and
+  compares are exact, so they always run on the integer path.
+- **Without a 387** the work is integer IEEE-754 with round-to-nearest-even,
+  subnormals, and overflow to infinity. It agrees bit for bit with the
+  hardware.
+- **Cost.** DOOM's renderer and play code are fixed point. Floats appear
+  only in config parsing and saving, the `-timedemo` summary, and the
+  mouse-speed box, so the helpers are cold.
 
 ### 141.4 Windowed and Fullscreen display modes
 
@@ -272868,9 +276985,1575 @@ conventional resident bytes** in `kern_mega`.
   - Inside the bracket, VGA DAC registers (`0x3C8`/`0x3C9`) receive DOOM's full 256-color PLAYPAL directly (6-bit VGA DAC values), and each frame copies 64,000 bytes straight into `FSI_SEG:0` (`A000:0000`) via 32-bit `rep movsd`.
   - Exited cleanly back to the desktop window via `Alt+Enter` (`os88alt_edge` on `OSAPI_KEY_MAP`) or `F10` / quitting DOOM, without restarting the engine or losing game state.
 
+#### 141.4.2 When DOOM stops
+
+DOOM can stop instead of quitting in two ways, and the window then names
+which one.
+
+- **The causes:**
+  - `SEG_CALL32` returns `CF = 1` from any `DOOM_CMD_*`, including the
+    fullscreen loop. The reason is a CPU exception in the 32-bit code, or one
+    of `SEG_CALL32`'s own refusals.
+  - `I_Error` exits through `HC_EXIT` with a message.
+- **What the window shows.** The window stays open and its body shows the
+  reason, centred where `Loading DOOM...` was. The reason is also toasted:
+  - for a fault: `DOOM fault VVV @EEEEEEEE`, where `VVV` is the returned
+    `fault_vec` (`0x100 | vector`; `1FF` is a vector the 32-bit IDT does not
+    route) and `EEEEEEEE` is the 32-bit `fault_eip`;
+  - for a refusal: `DOOM fault 000 @0000000N`, where `N` is the refusal
+    code;
+  - for `I_Error`: its message, cut at the first control character and at
+    24 characters.
+- **After it stops,** `DOOM32` is never entered again. The next close
+  request closes the window: the close box or `Game > Quit`.
+- **A plain quit closes at once.**
+- **Why the window waits.** A package that toasts and then closes takes its
+  toast with it (`toast_owner_gone`, §59.6). Until this change a fault's
+  toast was raised and then dropped by the `WM_CLOSE` that followed, so a
+  crash on a 386 looked like DOOM closing itself.
+
 ### 141.5 Input and menu bar
 
 - **Keyboard**: full scancode polling via `OSAPI_KEY_MAP` (`KEYMAP_BYTES`) in both windowed (while frontmost) and fullscreen modes, translating XT set-1 scancodes into DOOM `KEY_*` press/release events (arrows/WASD, Ctrl fire, Space use, Shift run, `,`/`.` strafe, `1`-`7` weapons, Tab automap, Esc menu, Enter, Y/N, `F1`-`F10`, `+`/`-` screen size, Pause).
 - **Mouse**: relative motion and buttons via `OSAPI_MOUSE_REL` + `OSAPI_MOUSE` inside fullscreen mode (and when captured in windowed mode) fed as `ev_mouse` events.
 - **Menu bar**: `Game` (`Full Screen / Windowed` `Alt+Enter`, `Open WAD...`, `Pause`, `Quit`) and `Help` (`Controls`, `About DOOM...`).
 
+### 141.6 Sound: effects through the Sound Blaster, music on its FM chip
+
+DOOM plays its digitized sound effects through `SOUND.DRV`'s stream (§34.5)
+and its MUS music on the FM chip, claimed whole (§34.12), at the same time.
+Both go through the 32-bit side's `DG_sound_module` and `DG_music_module`
+(`apps/doom/os88snd.c`, `apps/doom/os88mus.c`), which i_sound.c reaches
+because `build32.py` compiles with `-DFEATURE_SOUND`. `apps/doom/libc/SDL_mixer.h`
+is an empty header that satisfies i_sound.c's include. No upstream file
+changes.
+
+#### 141.6.1 What a machine gets
+
+The route is decided once, at `I_InitSound` (`HC_SND_OPEN`, on the UI task
+inside `DOOM_CMD_INIT`'s `W_ONWAKE`), from `OSAPI_SND_CAPS`:
+
+| caps (`DX` bit 1: a sound driver is loaded) | effects | music |
+|---|---|---|
+| `PCM_BG`, `EXTBLK`, `STEREO`, `PCM16` (SB16) | 16-bit stereo, 11,025 Hz | OPL3 when `SND_FM_INFO` says so, else OPL2 |
+| `PCM_BG`, `EXTBLK`, `STEREO` (SB Pro) | 8-bit stereo, 11,025 Hz | as above |
+| `PCM_BG`, `EXTBLK` (SB, SB 2.0) | 8-bit mono, 11,025 Hz | OPL2 |
+| `FM` only (the AdLib tier, §34.8) | none | OPL2 |
+| `DX` bit 1 clear: no driver | none | none |
+| `PCM_BG` without `FM` (QEMU's `sb16` with no `adlib`) | as the rows above | none |
+
+- **The driver test is `DX` bit 1, never `BL`.** `BL` says where a tone
+  goes, and that is the FM chip's tone tier (§34.8): a card whose OPL is
+  missing answers `BL` = 0 with its PCM caps set. The first build tested
+  `BL` and opened no effects on QEMU's `sb16` without an `adlib`, which row
+  `doomsound`'s `nofm` leg found.
+- **Each half falls back alone.** A refused format (verb 11) opens the next
+  row's; a refused stream leaves the music, and a refused FM claim (another
+  package holds the chip) leaves the effects. Nothing is toasted: DOOM's own
+  startup log (`HC_LOG`, port E9h) names the route as
+  `os88snd: sfx <fmt> <rate> blk <n> / mus <OPL2|OPL3> <ch>` or `... none`.
+- **The rate is DOOM's own**, 11,025 Hz, so a sound lump at that rate is
+  played byte for byte. A lump at any other rate is stepped (16.16) to it.
+- **DOOM's own Sound Volume menu is the volume control.** Effects volume 0
+  mixes nothing; music volume 0 keeps the song's clock and keys nothing on.
+
+#### 141.6.2 Effects: an external ring the 32-bit side writes
+
+- **The ring.** `OSAPI_MEM_P` with `MEMP_CONV + MEMP_DMAPOOL + MEMP_CLAIM_HI`,
+  ARCADE's claim (docs/ARCADE-SPEC.md 8.1): on kern_mega a pinned pool block
+  below 16MB with the ring and its two control words inside one 64KB page
+  (§34.5.3). RL is 8,192 bytes for 8-bit mono, 16,384 for 8-bit stereo and
+  32,768 for 16-bit stereo, which is about 0.74 s of sound in each case. It
+  is opened `SND_OPENF_RING + SND_OPENF_EXT` with `SND_OPENF_BLKSH` code 3,
+  so the card's block is 256 bytes (2,048 >> 3) on an SB or SB Pro and 512
+  bytes (4,096 >> 3) on an SB16. Before the open, `HC_SND_OPEN` stages one
+  full half of silence.
+- **The 32-bit side writes the ring itself.** `os88_sndinfo_t` hands it the
+  ring's selector. `os88snd.c` loads that selector into `ES` for one
+  `rep movsb` per piece and writes `SND_EXT_TOTAL` last. It reads
+  `SND_EXT_CONS` the same way. No hostcall copies a byte.
+- **The mixer.** Eight channels (DOOM's `snd_channels`). A channel's volume
+  and separation index a 64KB table of signed 16-bit products, built once,
+  so a sample costs a load and an add per output side and no multiply.
+  Stereo is `left = vol × (254 − sep) / 127` and `right = vol × sep / 127`,
+  Chocolate Doom's law. Mono takes `vol`. The sum is clipped to the format.
+- **The shadow.** The mix is kept unclipped as well: two arrays of 8,192
+  32-bit sums, indexed by frame number. 8,192 frames is the whole ring in
+  all three formats (8KB of 8-bit mono, 16KB of 8-bit stereo, 32KB of 16-bit
+  stereo), so every frame the card has not played yet is still in it. A
+  **started** sound is added to the shadow from three blocks past consumed
+  (`GUARD_BLOCKS`: the 8237 is somewhere in the block after consumed, and
+  the IRQ that moves consumed may be pending) up to the head, and those
+  frames are clipped and written to the ring again; it is mixed on from the
+  head after that. A **stopped** sound is taken out of the same span the same
+  way. So a long lead costs no latency: a sound starts three blocks behind
+  the card (35 ms in the two stereo formats, 70 ms in 8-bit mono) whatever the lead
+  is. A volume or separation change applies from the head.
+- **The lead.** Each feed mixes up to `target − (total − consumed)` bytes.
+  `target` is one and a half times the longest gap measured between two
+  feeds, plus four blocks, capped at RL − one block. The gap is **held** for
+  10 s and then decays by a quarter every 250 ms; the gap measurement uses
+  `HC_AUDIO_POLL`'s clock. The first build decayed it by an eighth per feed.
+  `TryRunTics`' wait feeds about every millisecond, so the target fell to
+  two blocks within a few milliseconds, the next game tic (150 ms on QEMU)
+  ran the ring dry, and the card's interrupt halted the stream (§34.5.3: the
+  ISR asks for a whole block). That was 193 underruns in 30 s of QEMU play
+  (the card silent for four blocks each). A 2 s hold left 15, 11 of them
+  in play. With the 10 s hold and the shadow, the DSP's own WAV (which
+  QEMU writes only while the DMA runs) is 39.3 s long over the same 45 s
+  script, against 29 s with the per-feed decay. Feeds come from every audio
+  poll (141.6.4).
+- **An underrun is resumed.** If `consumed` stands still for longer than
+  four blocks of sound while at least one block is queued, `HC_SND_KICK`
+  asks verb 3. `SND_ST_UNDER` is resumed with verb 1 and the total.
+  `SND_ST_ENDED` or `STALE` closes the stream, and effects are off for the
+  rest of the session. ARCADE takes the same three answers the same way.
+
+#### 141.6.3 Music: MUS to the OPL, sequenced ahead into a timed queue
+
+- **The sequencer is 32-bit C** (`os88mus.c`). It is written for os8088 and
+  follows DMX's model: the IWAD's `GENMIDI` lump (175 instruments, `#OPL_II#`)
+  as patches, double-voice instruments on two voices with the second
+  detuned by `fine_tuning`, percussion on MUS channel 15 as instruments
+  128 + note − 35 at their fixed note, pitch bend ±2 semitones, and the
+  controllers instrument, volume, pan and expression. There are eight
+  voices in OPL2 mode, channels 0-7. There are seventeen in OPL3 mode, bank
+  0's 0-7 and bank 1's 0-8, with MUS pan mapped to C0h's L/R bits:
+  below 48 is left, above 80 is right, and anything between is both. Channel
+  8 of bank 0 is the system beep's (§34.12) and is never written. When no
+  voice is free, the oldest voice is stolen and keyed off first.
+- **It runs ahead of the clock.** Each MUS event's register writes go into a
+  queue in the arena (`os88_musq_t`: a 16-byte header and 4,094 entries of
+  8 bytes, `{time, register, value, bank}`), stamped with the time they are
+  due in `pit_now` counts (838 ns). The queue is 32KB, aligned to 32KB, so
+  it lies inside one arena window. The producer fills it to 750 ms past the
+  clock on every audio poll. 750 ms is above the longest stretch between
+  two polls that QEMU's E1M1 showed in play (141.6.4), so the queue does
+  not run dry between them; E1M1 holds about 300 entries at that lead.
+- **The host plays it on time** (`dm_mpump`): every entry whose time has
+  come (signed difference, so the hourly wrap is harmless) goes out in one
+  `SNDV_OPLW` batch of at most 64 pairs, with a `{0, bank}` pair wherever the
+  bank changes. Three callers pump:
+  - **`HC_AUDIO_POLL`**, from inside the 32-bit run, where no other task can
+    run (`sch_lock`, 141.2);
+  - **the windowed present**, which puts the frame down in four bands of 50
+    rows and pumps between them, because one whole-frame blit was the
+    longest stretch the UI task held the machine;
+  - **the music worker** (`dm_mworker`, `OSAPI_TASK_SPAWN`, restartable),
+    between the UI task's steps on the desktop. Like MIDIRack's FM worker
+    (§105.8.1), it sleeps a tick while the next entry is more than a tick
+    away and yields while it is nearer. In the fullscreen bracket it is
+    frozen (§53.2), which is correct, because the 32-bit run then polls
+    without a break.
+
+  `[dm_mbusy]`, a test-and-set under `cli`, makes the pump paths exclusive.
+  A pass that finds it set skips its pump, so a batch already taken from the
+  queue is never overtaken by a later one. **The worker's pass runs with
+  interrupts off** and takes at most one batch, coming straight back for the
+  rest. The scheduler is pre-emptive (§8), and a worker the tick switched
+  out inside a pump held `[dm_mbusy]` across the whole of the next DOOM step,
+  so every poll in that step was refused: 1,311 refusals and 816 writes
+  played over 50 ms late in 30 s of QEMU play before, 7 and 34 after.
+  `SNDV_OPLW` writes each pair in its own `cli` window and never sets IF
+  (`sndpkg.inc`, worker safety), so a batch of 64 holds interrupts for at
+  most 64 OPL write times.
+- **The clock never runs backwards.** Both pumps and the poll read
+  `dm_clock`, `pit_now` held to its last answer when a read lands a tick
+  early (the counter reloaded with IRQ0 still pending), as MIDIRack's
+  `mrw_clock` does (§105.8.1).
+- **A flush comes before silence.** Pause, stop, a song change and a
+  volume change put the queue's `flush_to` at the producer's head and bump
+  `flush_seq`. The pump drops everything before `flush_to` and then plays
+  the key-offs or level writes queued after it at time 0. The producer
+  never moves `tail`, and the pump never moves `head`.
+- **Loss is lateness, never a stuck note.** When nothing polls for longer
+  than the queue's lead, for example while a menu is held open on the
+  desktop, the music stops at the end of the queue and holds the notes
+  already sounding. When the producer finds itself more than 50 ms behind,
+  it moves the song's clock up to now, so the song resumes from where it
+  stopped instead of rushing to catch up. No event is dropped.
+- **It reports its own timing.** Every 10 s while a song is registered,
+  the producer logs `os88mus: <playing|paused|idle> late <ms> n50 <count>
+  q <entries> gap <ms>` on port E9h: the pump's worst lateness and the
+  number of writes it played over 50 ms late (`late`, `late_n` in the
+  queue header, cleared on each report), the queue's depth and the longest
+  stretch between two producer passes.
+
+#### 141.6.4 Where the polls come from
+
+`os88_audio_poll()` feeds the effects ring and fills the music queue. It
+is called:
+- from `DG_SleepMs`, so `TryRunTics`' wait for the next tic polls about
+  every millisecond on the desktop and without a break in the bracket;
+- from `Update` (`I_UpdateSound`), once a frame;
+- **from inside the renderer**, every 96th call of `colfunc` and
+  `spanfunc`. `Update` swaps `basecolfunc`, `colfunc` and `spanfunc` for
+  counting wrappers that call the originals, and swaps them again whenever
+  `R_ExecuteSetViewSize` has put the originals back (the detail level or the
+  screen size changed). A 386SX-16 spends most of a frame drawing, and
+  without these polls the music would wait a whole frame;
+- from `DG_GetTicksMs`, which `TryRunTics`' `NetUpdate` reads after every
+  game tic;
+- every 64 rows of the windowed frame's dither (`DG_DrawFrame`);
+- after every `HC_FILE_READ`, so a level's lump loads keep the music.
+
+One game tic (`G_Ticker`) and one 64-row band are the longest stretches
+left without a poll. On QEMU, where DOOM runs a 230-300 ms step (about four
+frames a second, with or without sound), the worst lateness in 10 s of
+E1M1 is 90-190 ms and about one write in a hundred is over 50 ms late.
+
+**The 64-bit divide is the 386's.** A sampled profile of that QEMU play
+(EIP over QMP, 2,077 samples) put 26.5% of DOOM's time in `__divdi3`,
+`os88libc.c`'s bit-at-a-time 64-bit divide, which `FixedDiv` calls on every
+wall column and sprite. A divisor that fits 32 bits now takes two `DIVL`s,
+the high word and then the low, each exact because its high half is already
+below the divisor; a wider one keeps the loop, and zero still answers all
+ones rather than raising #DE.
+
+`HC_AUDIO_POLL` (one hostcall) pumps the music queue and returns
+`pit_now`'s 32 bits. A poll that is not yet due costs that hostcall and two
+compares.
+
+#### 141.6.5 Hostcalls and teardown
+
+| id | name | in | out |
+|---|---|---|---|
+| 14 | `HC_SND_OPEN` | a1 = `os88_sndinfo_t *` (`musq` set) | 0; the record filled (141.6.1) |
+| 15 | `HC_SND_CLOSE` | - | 0. Stream closed (verb 2), ring freed, FM given back (verb 3), queue forgotten |
+| 16 | `HC_AUDIO_POLL` | - | `pit_now`, after pumping the music queue |
+| 17 | `HC_SND_KICK` | a1 = the total | the stream's verb-3 state, after a verb 1 when it was `SND_ST_UNDER` |
+
+`os88_sndinfo_t` (32 bytes): `+0 u8 pcm`, `+1 u8 fmt` (`SND_FMT_*`),
+`+2 u8 frame_shift` (0, 1 or 2), `+3 u8 fm` (0 / `SND_OPL2` / `SND_OPL3`),
+`+4 u16 rate`, `+6 u16 ring_sel`, `+8 u16 ring_len`, `+10 u16 block`,
+`+12 u16 total0`, `+14 u8 fm_chans`, `+15 u8 pad`, `+16 u32 musq` (in: the
+queue's flat address), `+20..31` reserved, zero.
+
+**Every way out silences the card before the memory goes.** `I_ShutdownSound`
+(DOOM's quit) calls `HC_SND_CLOSE`, and so does the host. `dm_snd_close`
+runs in `dm_onclose` before the arena is freed and wherever DOOM stops
+(141.4.2). It is idempotent. The instance's own release (`inst_rel_rec`,
+§34.5.3) would also stop the stream and give back the chip if the package
+died. The worker ends at `OSAPI_TASK_ALIVE` when the window closes.
+
+#### 141.6.6 The test disk wants `SOUND.DRV`
+
+`build/doomhdd.img` carries a `SYSTEM.CFG` whose wanted-drivers word
+has bit 0 set, as `megacdtest.img`'s does, so the driver attaches at boot
+on any machine with a card and finds nothing on a machine without one.
+`vm/386sx-doom` (SB16) and QEMU's `-device sb16 -device adlib` both play it.
+`build/doomauto.img` (`make doomauto`) is the same disk with DOOM in
+`AUTOSTRT`, so the machine boots into it with nobody at it.
+
+Row `doomsound` (soak tier, `tests/doomsound.py`, 18 s) boots `doomauto.img`
+under QEMU with the SB16's DSP and the AdLib each in a `wav` audiodev of its
+own, so the two halves are measured apart. From DOOM's first frame it lets
+the title music run 4 s, presses Esc, and requires:
+
+1. the route line `os88snd: sfx 16-bit stereo 11025 blk 512 / mus OPL2 8`;
+2. the OPL's WAV above the noise floor over the title (D_INTRO);
+3. the DSP's WAV silent until the Esc and a burst within 2 s of it (the
+   menu's open sound);
+4. the sequencer's `os88mus: playing` report.
+
+Measured red with `OS88_DOOMSND_BREAK=nosb` (no SB16: 1 and 3) and `=nofm`
+(no AdLib: 1, 2 and 4). The `nofm` leg first came back red on 3 as well,
+which was the `BL` test in 141.6.1.
+
+**Capturing it.** QEMU's `wav` audiodev writes about 0.91 s of audio per
+host second (measured over 40 s runs, with and without screendumps, steady
+after a 0.7 s start; pitch is exact), so a screen recording and its WAV
+drift apart by about 9%. `docs/doomsound/` was made by logging the WAV's
+length against host time during the run, fitting the line, cutting the
+audio to the video's span through it and stretching it back with
+`atempo`.
+
+## 142. ROBOTCHESS — Animated Vector BattleChess (`apps/roboches/`, `ROBOCHES.O88`)
+
+Native 8086 black-and-white vector BattleChess package (`apps/roboches/roboches.asm`,
+built as `ROBOCHES.O88`). No kernel memory or new API slot is allocated; the
+same shipped binary runs on `kern_big`, `kern_small` and `kern_mega` across
+VGA (640×480), EGA (640×350), Hercules (720×348) and CGA (640×200).
+
+### 142.1 Display geometry, vector band renderer and monochrome inversion
+
+- **Single 1bpp vector pipeline (`apps/roboches/rcvec.inc`).** All board
+  surfaces, perspective grid lines, hatched dark squares, articulated robots,
+  weapon beams and battle effects compose into a private 1bpp horizontal band
+  buffer (up to 640 pixels wide × 216 rows high, 17,280 bytes in BSS) and
+  commit in horizontal bands via `OSAPI_GFX_BLIT1` (§5.4.2). Every pixel is
+  written once per band commit; there is no erase-then-redraw flash. The band
+  is as tall as VGA's Battle Stage (211 rows), so a battle frame is one pass
+  over its primitives (§142.1.2).
+- **Adapter-aware geometry and aspect ratio.** Content dimensions are read from
+  `OSAPI_WM_GEOM` on every paint and resize; pixel aspect comes from
+  `OSAPI_WM_DISPLAY` and `gfxe_aspect` (§5.12.10), so the 3D-projected
+  trapezoid chessboard and robots stay proportioned on VGA (1:1), EGA/Hercules
+  (~1.37:1) and CGA (~2.4:1). `OSAPI_WM_PREFER` supplies per-adapter default
+  window sizes fitting cleanly inside the usable desktop above the dock.
+- **Windowed and Full Screen modes (§11.2, §11.2.1.1).** RobotChess launches
+  windowed with a standard menu bar (`Game`, `View`, `Players`, `Help`).
+  `View > Full Screen`, `F` or `Alt+Enter` (`OS88_ALTENTER_ARM` +
+  `KEY_ALTENTER`) toggles `OSAPI_FULLSCREEN` (`AL = 1 / 0`), expanding the
+  vector arena and tactical HUD to the full adapter surface on VGA, EGA,
+  Hercules and CGA; `Esc` (with no piece selected), `F` or `Alt+Enter` returns
+  to windowed mode cleanly.
+- **Inverted colour option for monochrome screens.** On 1bpp monochrome
+  displays (`DH == 1`: Hercules, CGA, MCGA) — and also available as dark-vector
+  polarity on colour displays — `View > Invert Monochrome` (hotkey `I`) flips
+  the band's polarity before `OSAPI_GFX_BLIT1` (wordwise `not` across the band
+  rows, because `OSAPI_GFX_BLIT1_PEN` is not read on 1bpp adapters) and swaps
+  HUD `CBLACK`/`CWHITE` fills and opaque `OSAPI_FONT_RUN` colours. The
+  preference is persisted in `SYSTEM\APPDATA\ROBOCHES.CFG` via `os88data.inc`.
+
+#### 142.1.1 The control panel
+
+The HUD column (`RC_HUD_W` = 128 px, right of the board) is drawn as a
+black-and-white hardware panel (`rc_draw_hud`, `apps/roboches/rcdraw.inc`).
+Every frame, drop shadow, fill and dither goes into the same 1bpp band buffer
+as the board and is committed one `OSAPI_GFX_BLIT1` per band, inverted with
+the board under `rc_invert`. Text follows in opaque `OSAPI_FONT_RUN`. Top to
+bottom (`rc_hud_layout` places them for the live content height):
+
+| Part | What it shows |
+|---|---|
+| Turn plate | Raised, with a 2 px drop shadow. A white face when White is to move and a black face when Black is. It reads the turn, `AI THINKING..`, check, the result, the attack's name during a capture, or `PROMOTE PAWN!` |
+| Portrait window | A bezelled frame with a dithered sky and a perspective floor. It holds the side to move's Overlord, drawn by `rc_draw_robot` at portrait scale, or the attacker in its attack pose during a capture, or the winner after mate. It is omitted when the window is too short |
+| LCD readouts | Two black boxes: the AI level (`SCOUT`, `TACTIC`, `OVERLD`), `2 PLYR` or `DEMO`, and the move number |
+| Move log | A sunken box: a header, the last six plies as White and Black columns, and the captured counts when there is room. During a capture the header reads `SPACE: SKIP`, and during a promotion `PRESS Q R B N` |
+| Push buttons | Two rows of three raised buttons: `UNDO` `NEW` `ANIM` / `FULL` `INV` `SND`. Each does what its key does (U, N, B, F, I, S). A toggle that is on (`ANIM`, `FULL`, `INV`, `SND`) is drawn pressed in: black, white text, sunk 2 px |
+
+Windowed, the bottom 16 rows stay clear for the grow box. A click on a button
+works in any state (`rc_hit_button`, before the board's hit test). A capture's
+frames redraw only the stage title (`rc_draw_stage_title`), not the panel.
+
+#### 142.1.2 Speed on a 4.77 MHz XT: the scene cache, dirty rects and pacing
+
+Every frame is pixel-identical to a full repaint. A frame redraws only what
+changed and copies the rest from memory.
+
+- **Exact span rasteriser (`rcvec.inc`).** `rcv_hline` fills whole bytes from
+  a pattern table and masks only the two end bytes. `rcv_line` steps a byte
+  pointer and bit mask through Bresenham's own decisions. A line that starts
+  above the band jumps straight to its first row in the band with the
+  closed-form step and error, and stops where it leaves the band or the
+  canvas. `rcv_trap` walks its edges with a DDA. These primitives set the same
+  pixels as the per-pixel plot they replace.
+- **Pacing.** The worker keeps a deadline (`rc_pace`, `RC_FRAME_TICKS` = 2,
+  about 110 ms). It sleeps until the deadline, or yields when the frame ran
+  late, so a frame that finishes early does not cut the next one short.
+- **The scene cache: one movable heap claim (`[rc_cseg]`).** It holds three
+  regions:
+  - **The scene**: the board, its highlights and every robot except the
+    walker, with no Battle Stage. It is `rc_bw/8` bytes × `rc_bh` rows.
+  - **The bare-board layer**, at `[rc_lpara]`: the same board without
+    highlights or robots.
+  - **The stage background**, at `[rc_spara]`: `[rc_scbn]` byte columns from
+    `[rc_scb0]` × `rc_bat_h + 1` rows. The columns are the stage's plus one
+    byte on each side (`rc_stage_xs`), because a fighter's stroke can land a
+    pixel past the stage edge.
+
+  The layer and the stage are reached through `rc_cache_sub`, which asks
+  `OSAPI_SEG` `SEG_SUB` for "the claim + paragraphs" on every transfer and
+  never adds paragraphs to `[rc_cseg]` itself. On kern_mega the claim is a
+  selector, and that sum loaded into a segment register is a #GP (§50.6.11).
+  Each new layout gives the claim back and claims again, so the sub-selectors
+  of the old layout go with it.
+
+  On VGA's 384 × 285 board the claim is 35 KB, and on CGA's 26 KB.
+  `rc_cache_size` claims it only while `MEMP_AVAIL` leaves `RC_CACHE_SPARE`
+  (32 KB) free and declares it `OSAPI_MEM_MOVABLE` (`rc_cache_moved`, one
+  word). Every transfer reloads the word. Without the claim (`[rc_cok]` = 0)
+  each frame renders from scratch, with the same pixels.
+- **Fast modes (`[rc_fast]`)**, chosen per band by `rc_render_band`:
+
+  | Mode | What the band does |
+  |---|---|
+  | `RC_FAST_WALK` | Copies the scene, then draws the walker and the robots in front of it |
+  | `RC_FAST_BAT` | Copies the stage background, then draws the fighters. The first frame draws the background and keeps it |
+  | `RC_FAST_RECT` | Composes the layer, highlights and robots whose box meets the rect into the scene. It commits nothing |
+  | `RC_FAST_COPY` | Shows the scene |
+- **Dirty rects (`rc_rects`, up to `RC_NRECT` = 24).** An event adds the
+  squares, markers and boxes it changed:
+  - a selection change;
+  - an AI walk's start;
+  - the first walk frames;
+  - a battle's first frame;
+  - a move's end: the from and to squares, the old and new markers, the
+    walker, the targets, an en-passant pawn, a castling rook and the stage.
+
+  A check or mate status repaints the whole board. `rc_rects_merge` merges two
+  rects when composing their bounding box costs no more than composing both
+  (`RC_MERGE_SLACK`, 160 byte-rows). That stops neighbouring rects from
+  drawing the same robots twice. The rects compose into the scene, and then
+  one show puts them on screen: a copy shows each merged rect, and a walk
+  frame shows their union. The stage is shown but never composed, because the
+  scene under it is kept.
+- **The phase rule.** Only the selected robot draws its idle phase
+  (`[rc_idle_ph]`). Every other robot draws phase 0, so composing one rect
+  never leaves a robot half in one phase and half in another.
+- **Band reject.** A robot is skipped when its whole box (`by − sy·72/64 − 4`
+  to `by + 6`) misses the band. A narrower test once clipped crowns and feet
+  at band edges, so the old output depended on where the bands fell.
+
+Measured on MartyPC's 4.77 MHz XT (`docs/roboches/qa/rcperf.py`). In each
+cell, the left figure is the original renderer and the right is this one. A
+freeze build (`-DRC_FREEZE_IDLE`, built by `docs/roboches/qa/rcbuild.sh`)
+captures every frame from video memory, and each matches the original renderer
+exactly. That covers the 369 frames of the long game on VGA and the 51 frames
+of the short game on EGA, Hercules and CGA.
+
+| Mean, original → now | Walk frame | Battle frame | Move end | Battle start | Battle end |
+|---|---|---|---|---|---|
+| VGA, long game | 2.96 → 0.105 s | 5.35 → 0.245 s | 6.30 → 1.15 s | 7.58 → 1.91 s | 6.05 → 1.17 s |
+| EGA, short game | 2.98 → 0.120 s | 5.64 → 0.235 s | 6.66 → 0.99 s | 7.69 → 1.35 s | 6.53 → 0.80 s |
+| Hercules, short game | 3.00 → 0.122 s | 5.62 → 0.265 s | 6.61 → 1.01 s | 7.67 → 1.41 s | 6.50 → 0.85 s |
+| CGA, short game | 2.32 → 0.123 s | 3.75 → 0.210 s | 4.08 → 0.75 s | 4.93 → 1.20 s | 4.01 → 0.71 s |
+
+A build that never takes the claim, measured with a 128-row band, takes 1.66 s
+for a VGA walk frame and 2.35 s for a battle frame. Those gains come from the
+rasteriser alone.
+
+### 142.2 Animated vector robots and distinct capture attacks
+
+Each of the six chess piece types is a distinct articulated vector robot drawn
+with contrasting silhouette fills (white chassis with dark wireframe for White;
+dark solid/hatched chassis with crisp inverted ribs and visor for Black) so
+both sides read clearly over light and dark squares:
+
+| Piece | Robot class | Board walk / idle | Distinct capture attack (Battle Stage) |
+|---|---|---|---|
+| Pawn | Sentry Bot | Reciprocating stride + blinking antenna | **Laser Cutter Zap** — arm raises, sizzling jagged electric/laser arc slices target |
+| Rook | Fortress Mech | Heavy tread roll + turret sway | **Siege Cannon Salvo** — recoiling twin shoulder barrels fire rocket streaks + starburst blast |
+| Knight | Strider Mech | Parabolic jet-boosted leap over squares | **Rocket Lance Charge** — jet-plume aerial dive with extended plasma lance thrust |
+| Bishop | Arc Priest | Hovering gyro-ring bob + crackling coils | **Tesla Lightning Strike** — overhead twin-coil static halo unleashes forked jagged lightning |
+| Queen | Sovereign Mech | Gliding sweep + pulsing wing fins | **Orbital Beam & Blade** — rotating targeting reticle locks on, twin slash + vertical orbital beam |
+| King | Overlord Mech | Commanding stride + pulsing chest core | **Seismic Hammer Smash** — giant vector war-scepter swings down with radiating shockwave rings |
+
+Regular moves animate the robot travelling smoothly from source to destination
+on the 3D board with articulated limb motion. Captures (when `Battle Cinematics`
+is enabled, default on) open a framed zoomed-in Vector Battle Stage displaying
+both combatants at heroic scale executing the attacker's multi-phase signature
+attack with synchronized PC speaker / sound-layer cues (`OSAPI_SND_TONE`),
+followed by vector shard breakup and victory stance. Pressing `Space`, `Enter`
+or clicking skips the active cinematic immediately.
+
+### 142.3 Chess rules, AI and controls
+
+- **Full FIDE rules (`apps/roboches/rcboard.inc`):** legal move generation with
+  check/pin validation, castling (`O-O`, `O-O-O`), en passant, pawn promotion
+  (inline `Q/R/B/N` picker for human players, auto-Queen for AI), check,
+  checkmate, stalemate, 50-move rule and insufficient-material draw, plus
+  multi-ply undo (`U`).
+- **AI engine (`apps/roboches/rcai.inc`):** 16-bit integer negamax with
+  alpha-beta pruning, MVV-LVA capture ordering and piece-square tables across
+  three levels (`Scout` depth 1, `Tactician` depth 2, `Overlord` depth 3), plus
+  `1 Player (White)`, `1 Player (Black)`, `2 Players` and `Robot Demo` (AI vs
+  AI) modes. Search runs inside the restartable worker (`OS88_REGION_MOVABLE`,
+  `OS88_WORKER_RESTARTABLE`, `OS88_STACK_256`), keeping the UI responsive on a
+  4.77 MHz XT.
+- **Controls:** mouse click to select/move/dismiss cinematics; arrow keys +
+  `Enter`/`Space` keyboard cursor; `F` / `Alt+Enter` fullscreen; `I` invert
+  monochrome; `U` undo; `N` new game; `B` toggle battle cinematics; `S` toggle
+  sound; `Esc` deselect or exit fullscreen.
+
+
+
+### 142.4 Disks
+
+`ROBOCHES.O88` is 78,973 bytes: the program (19,306 packed), its speech bank
+(§142.5, 38,402 packed) and its Sound Blaster effects bank (§142.6, 21,245
+packed), so it needs no multi-disk install. It rides `$(APPS_GAMES)`, so it is
+on `small720.img`, `megaapps.img` and the live media. `make robochesdisk`
+builds its own floppy in all four geometries. On a 360 KB machine it is on
+**`games2-360.img`**, the second games disk, and not `games360.img` (§24.6.1,
+the owner's decision of 2026-12-08): the effects bank took it from 55 clusters
+to 77 when that disk had 11 free, and games2-360 is where the next game too
+big for games360 goes (`GAMES360_OMIT`). It is **not** on any apps disk
+(§24.6.1's dated decisions):
+
+- **1.44 MB and 1.2 MB, 2026-12-07.** At main `dff76b0dc` those disks were
+  within a few clusters of full (2,870 of 2,847 and 2,386 of 2,371 with even
+  the voiceless package added). The Makefile filters it from `$(APPSARGS144)`
+  and `$(APPSARGS120)`.
+- **720 KB, 2026-12-08.** The speed pass (§142.1.2) took it from 53 clusters
+  to 55, which put the disk at 714 of 713. `more720.img` had one cluster free.
+  It is filtered from `$(APPS720)` and `$(APPSARGS720)`.
+
+- **kern_mega's 1.2 MB apps disk, 2026-12-08.** `megaapps120.img` was exactly
+  full (2,371 of 2,371) when the effects bank grew the file by 22 KB.
+  `$(MEGAAPPSARGS120)` filters it; `megaapps.img` (1.44 MB) keeps it.
+
+It is also off kern_small's 360 KB system disk (`small360.img`, 357 of 354
+clusters with it).
+
+### 142.5 Voices
+
+Each robot speaks in its own voice: a personality written as a voice script,
+`apps/roboches/voice/voices.toml`, and rendered by `tools/os88speak.py`
+(§143). The 14 clips are 5,000 Hz, 8-bit unsigned and 8.8 s in all. The bank
+is 44,301 bytes and packs to 38,402 with LZ4. It is the package's one part
+(`OS88_PART OP_ASSET, OP_LAZY | OP_COMP`, §20.12).
+
+| Robot | Personality | eSpeak NG voice | Select line | Attack line |
+|---|---|---|---|---|
+| Sentry Bot (pawn) | The eager rookie | `en-us+robosoft3`, high and quick | "Sentry ready!" | "Zap!" |
+| Strider Mech (knight) | The hotshot | `en-us+UniRobot`, fast | "Strider, jumping!" | "Lance charge!" |
+| Arc Priest (bishop) | The eerie prophet | `en-us+croak`, slow, a 70 Hz ring hum | "Current flows." | "Feel the lightning!" |
+| Fortress Mech (rook) | The stoic tank | `en-us+robosoft5`, deep, echo and ring | "Fortress ready." | "Fire!" |
+| Sovereign Mech (queen) | The regal commander | `en-us+anikaRobot` | "As I command." | "Orbital strike!" |
+| Overlord Mech (king) | The menacing ruler | `en-us+robosoft`, very low, a 32 Hz ring buzz | "Overlord." | "Kneel!" |
+
+The Overlord also says "Check." and "Checkmate!".
+
+- **When they speak.** A human selecting a robot hears its select line, from
+  the click or key callback. A capture's Battle Stage opens with the
+  attacker's attack line. A move that gives check or mate brings the
+  Overlord's line. The last two are decided on the worker, which may not
+  play a clip (§34.4). It parks the clip in `rc_say_req` and calls
+  `OSAPI_WM_WAKE`, and `W_ONWAKE` says it.
+- **What it costs.** On the speaker a clip plays through `os88pcm_play`
+  (§34.4) and blocks for its length (0.3 to 1.0 s) with the desktop frozen.
+  The worker waits for it. On a Sound Blaster it plays through the mixer
+  (§142.6, §143.4) and blocks nothing. Speech follows the Sound setting (`S`,
+  `SND`).
+- **When there is no voice.** `rc_snd_init` fetches the bank at entry only
+  when something can say it: the mixer is up, or `OSAPI_SND_CAPS` reports
+  `SND_CAP_PCM_EXCL`. kern_small has no clip player and no card, so it never
+  claims the 44 KB. A machine without the memory gets `op_fetch`'s toast and
+  plays without voices.
+- **Heap.** Each bank is one claim, declared movable with `op_movable`.
+  `rc_parts_moved` (`OP_ONMOVE`) re-reads both segments.
+
+### 142.6 Sound Blaster and AdLib
+
+`apps/roboches/rcsound.inc` picks one of three routes at entry
+(`rc_snd_init`), from `OSAPI_SND_CAPS` and what the heap holds:
+
+| Route | When | Voices | Effects |
+|---|---|---|---|
+| **Sound Blaster** | `sbmix_init` succeeds: the tone route is a card (BL = 1), `SND_CAP_PCM_BG` and `SND_CAP_EXTBLK`, and an 8.5 KB DMA claim | through the DSP, mixed | sampled, through the DSP, mixed with the voices |
+| **FM** | `SND_CAP_FM` without the above, or the effects bank refused | the speaker's clip (§34.4) | FM instruments on one claimed OPL2 channel |
+| **Speaker** | neither | the speaker's clip | the tones of §142.5's era |
+
+- **The cues.** Eight, `RC_CUE_*`: a robot is selected, sets off, takes a
+  step (every other walk frame), attacks (Battle Stage frame 6, the
+  attacker's own effect), lands the blow (frame 12) and shatters the loser
+  (frame 17), and check and mate. `rc_cue` takes one from any task. A card's
+  cue is a bit in `[rc_cue_req]` (one `or`, which no task switch can split)
+  and an `OSAPI_WM_WAKE`. `rc_onwake` plays the parked voice, then every
+  parked cue, because stream verb 0 and the FM verbs belong to the UI task.
+  A speaker cue is a tone and plays at once, as `OSAPI_SND_TONE` is
+  worker-safe.
+- **The effects bank** is the package's second part (`OP_ASSET, OP_LAZY |
+  OP_COMP`): thirteen clips, 27,110 bytes, 5.4 s at the voices' 5,000 Hz,
+  21,245 packed. Each is levelled to one loudness (RMS 0.20 of full scale,
+  under a 0.70 peak) so a voice summed on top keeps its headroom. One per robot attack (a zap, a lance charge, lightning, a
+  cannon, an orbital strike and a crushing slam), and a servo chirp, a servo
+  whirr, a footfall, a metal clank, a blast with falling debris, a two-tone
+  alarm and a power-down. `tools/roboches_sfx.py` synthesizes every one from
+  oscillators, LFSR noise, one-pole filters and envelopes. No sample library
+  is used. The WAVs are committed beside `apps/roboches/sfx/sfx.toml`, and
+  `os88speak.py pack` builds the bank (`[bank] prefix = "SFX"`, §143.1), so
+  the build runs no synthesizer. `make robochessfx` re-renders them, and
+  `--check` compares a render with the committed files.
+- **When the effects bank is fetched.** Only for the mixer, and only from a
+  heap whose largest run holds the fetch plus 64 KB (`RC_SFX_SPARE`), so the
+  scene cache (§142.1.2) still fits beside it. A machine short of memory is
+  not told; it plays FM instruments or tones.
+- **Overlap.** The mixer sums a cue into whatever is still sounding, so the
+  attack line (frame 0) and the attack effect (frame 6) are heard together.
+  On FM a new effect cuts the last one: one channel is claimed, by
+  patch-load from channel 0 up (8 is the tone tier's, §34.8). Every
+  instrument is percussive (20h's EG-type bit clear) and dies on its own
+  release rate with the key still down. The rate sets its length: 8 for the
+  chirp and the footfall, 7 for the whirr and the clank, 6 for the attacks,
+  5 for the cannon, the slam and the shatter. Rate 15 was a click of a few
+  milliseconds. Check and
+  mate have no instrument, and their tones go to channel 8.
+- **Giving the card back.** The worker asks `sbmix_idle` once a frame. When
+  the stream has played everything and nothing was asked for in
+  `SBMIX_LINGER` (36) ticks, it wakes the window, and `rc_onwake` closes the
+  stream (verb 2), so another program can open one. Sound turned off
+  (`rc_snd_hush`) closes it at once, drops parked cues and gives the FM
+  channel back (verb 3).
+- **When the card goes away.** `sbmix_play` answering 1 means another program
+  holds the card, so the cue falls back to its instrument or tone and the
+  voice is skipped. Any other refusal means the driver was unloaded or the
+  tier turned off. `rc_sb_lost` then frees the mixer, drops the effects bank
+  and returns to the speaker route. An FM verb that fails clears `[rc_fm]`.
+- **What it cost.** The image grew from 22,335 to 23,929 bytes (`rcsound.inc`
+  and the mixer). The bss grew by 11 bytes. The file grew by 22,667 bytes. At
+  run time a Sound Blaster machine claims 8.5 KB for the ring and 27 KB for
+  the effects bank, and other machines claim neither. On the 4.77 MHz XT one
+  `sbmix_play` costs 4.9 ms (a footfall mixed in) to 17.8 ms (a 3,328-byte
+  line copied and the stream opened), on the UI task. The speaker's clip
+  freezes the desktop for the whole line, 300 to 1,000 ms.
+- **The gates** are `tests/robochessound.py`, run on MartyPC's 4.77 MHz XT
+  playing 1. e4 d5 2. exd5. With a Sound Blaster (`robochessound-sb`), a key
+  pressed during a 630 ms line moves the cursor in the idle board's own
+  817 ms. Twenty-one or more Battle Stage frames are drawn while the stream
+  plays, the stream closes after the linger, and the DSP's capture holds
+  5.4 s of sound. With the DSP removed (`-fm`) the capture holds 2.7 s of OPL
+  sound, and with no card (`-spk`) the speaker plays the voices.
+  `--break-route` clears the mixer after the open and must fail. The second
+  gate is `ringmove-roboches` (§66.6.4): the ring is moved by a compaction
+  and plays from its new place.
+
+## 143. OS88SPEAK — speech banks: text-to-speech rendered on the host (`tools/os88speak.py`, `apps/os88speak.inc`)
+
+An 8088 cannot run a modern synthesizer at speaking speed. A package that
+talks therefore carries speech rendered ahead of time by eSpeak NG
+(<https://github.com/espeak-ng/espeak-ng>), the maintained eSpeak
+(<https://espeak.sourceforge.net/>). meSpeak
+(<https://www.masswerk.at/mespeak/>) is the same engine compiled to
+JavaScript. Nothing from eSpeak is vendored, linked or shipped: it runs on
+the host, and only its output is kept. RobotChess (§142.5) is the first user.
+
+### 143.1 The voice script and the two verbs
+
+A voice script is a TOML file beside the package's source:
+
+```toml
+[bank]
+rate = 5000                      # Hz, os88pcm_play's 4,679..16,124
+[voice.<name>]                   # one per voice, in the order clips are numbered
+espeak = { voice = "en-us+robosoft", pitch = 8, speed = 140, amplitude = 150 }
+fx = { comb_ms = 5, comb_gain = 0.3, ring_hz = 32, ring_mix = 0.7, drive = 2.5, crush = 0 }
+lines = { select = "Overlord.", attack = "Kneel!" }
+```
+
+- `render SCRIPT` runs `espeak-ng` once per line. It trims the silence, low-passes
+  and resamples to the bank's rate (a windowed sinc), and applies the voice's
+  effects: a comb echo, a ring modulator, tanh drive for a speaker's loudness
+  and an optional level crush. It writes `<voice>_<line>.wav`, 8-bit unsigned
+  mono, beside the script. It also writes `RENDER.json`, with the eSpeak NG
+  version and each clip's exact command line, effects and SHA-256. This is
+  the only verb that needs `espeak-ng` (`brew install espeak-ng`,
+  `apt-get install espeak-ng`).
+- `pack SCRIPT -o BANK.bin --inc IDS.inc` reads the committed WAVs and writes
+  the bank and a NASM include. It is deterministic and runs no synthesizer.
+  The include has `SPK_RATE`, `SPK_COUNT`, `SPK_BANK_BYTES`,
+  `SPK_<VOICE>_<LINE>` for every clip, and one `SPK_ROW_<LINE>` row of `dw`
+  per line name in voice order (`0FFFFh` where a voice lacks the line).
+  `pack` refuses a bank over 65,535 bytes. `[bank] prefix` replaces `SPK` in
+  every one of those names, so a package can include two banks' includes.
+  RobotChess's effects bank is `SFX_*` (§142.6).
+
+**The clips are committed and the bank is built.** A rendered WAV is treated
+like generated artwork, a source kept with its exact prompt, so `make` never
+runs a synthesizer and a re-render is a deliberate, reviewed change.
+
+### 143.2 The bank
+
+Little-endian: `db 'SPK1'`, `dw rate`, `dw count`, then `count` x
+`{ dw offset, dw length }` (the offset from the bank's start), then the
+samples. One bank fits one segment.
+
+### 143.3 Playing a clip (`apps/os88speak.inc`)
+
+`os88speak_say`: AX = the clip, DX = the bank's segment (0 = none), BX = 256
+bytes of scratch in the package's segment. Out: AX = 0 played, 1..5 as
+`os88pcm_play` (§34.4), or 6 (`SPK_ENOBANK`) for no bank, a bad magic, an
+index past the count, or a clip past the segment; CF = AX != 0. It preserves
+every register but AX. It is **UI task only** and blocks for the clip, so a
+worker parks the clip and wakes its window (§142.5 is the pattern). It
+includes nothing: the package includes `os88pcm.inc` beside it. About 70
+bytes.
+
+Packages normally carry the bank as a lazy compressed part (§20.12). It is
+fetched on the UI task and declared movable with `op_movable`.
+
+### 143.4 Playing clips on a Sound Blaster, mixed (`apps/os88sbmix.inc`)
+
+`os88speak_say` freezes the desktop for a clip, because the speaker's clip
+player must (§34.4). On a Sound Blaster, `apps/os88sbmix.inc` plays clips of
+any SPK1 bank through the DSP by DMA. The call returns at once. A clip asked
+for while another still sounds is **summed** into it: 8-bit unsigned samples
+are added as signed values and saturated. RobotChess (§142.6) is the first
+user.
+
+| Routine | Context | In / out |
+|---|---|---|
+| `sbmix_init` | UI task, once | AX = the rate. CF=1 = no mixer: the tone route is not a card (`OSAPI_SND_CAPS` BL = 0), there is no `SND_CAP_PCM_BG` or `SND_CAP_EXTBLK`, the rate is over 22,222 Hz, or there is no DMA claim |
+| `sbmix_play` | UI task | AX = clip, DX = the bank's segment. CF=0 AX = 0; CF=1 AX = 6 (`SPK_ENOBANK`: no bank, a bad clip, a bank of another rate), 1 (another program has the card) or verb 0's or verb 1's refusal (the card is gone: call `sbmix_free`) |
+| `sbmix_idle` | any task | CF=1 when a stream is open, has played everything and nothing was asked for in `SBMIX_LINGER` ticks |
+| `sbmix_stop` | UI task | closes the stream (verb 2) and makes the ring movable |
+| `sbmix_free` | UI task | `sbmix_stop`, then frees the ring |
+
+All of them preserve every register except AX. Every bank mixed into one
+stream must have the stream's rate. The include declares a few words of its
+own (`sbmix_*`) in the package's image.
+
+- **The ring.** One external ring (§34.5.3), 8,192 bytes, played in 256-byte
+  blocks (`SND_OPENF_BLKSH` 3, hence `SND_CAP_EXTBLK`). It is in a page-safe
+  claim (`MEMP_CLAIM_HI + MEMP_CONV + MEMP_DMAPOOL`, conventional on
+  kern_mega). It is pinned from verb 0 to verb 2 and movable between, with
+  `sbmix_moved` as its relocation proc (§66.6.4).
+- **Feeding it.** The driver halts at a block boundary whose block is not
+  all fed (§34.5), so every total is a whole block padded with silence. One
+  more block of silence follows it, so the few samples the card reads past a
+  halt are quiet. A clip starts `rate / 16` samples after where the card
+  **is** (verb 9), mixed into what is queued and copied past it. Then the
+  total is written to the ring's control word and verb 1 is called with it,
+  which extends a playing stream and resumes a halted one in the driver's own
+  `cli` window. A clip that would lap the card is cut short.
+- **Opening and closing.** The first clip after a close opens the stream
+  (verb 0, UI-callback-only, §20.3) with the clip at ring offset 0. An
+  opening total is never under `SBMIX_OPEN0` (2,048 bytes): verb 0 asks for
+  the full half and not the block (§34.5.3), so a short first clip is
+  followed by silence. That is why the rate is held to 22,222 Hz, over which
+  the half is 4,096. A stream that has ENDED (played everything) is closed
+  and opened again for the next clip. The
+  stream then stays open, halting between clips, until the package calls
+  `sbmix_stop`. A package polls `sbmix_idle` (any task) and closes on the UI
+  task, so it does not hold the card while nothing plays.
+- **A verb 1 refused with 7** (behind the total) is ignored. Only a
+  SOUND.DRV from before §34.5.3's CX fix answers it, and only before the
+  stream's first block interrupt, while it is still playing. That interrupt
+  reads the total from the ring's own word. Any other refusal is the card
+  gone.
+- **No segment arithmetic.** The bank and the ring are reached as
+  `seg:offset`, so the include runs unchanged on kern_mega, where both are
+  selectors.
+- **What it costs.** About 770 bytes of code, 14 bytes of data and the
+  8.5 KB claim. On MartyPC's 4.77 MHz XT, from entry to `ret` with the
+  driver's calls included, one call measured: 17.8 ms for the open with a
+  3,328-byte clip copied, 12.6 ms for a 450-byte clip mixed into it, 4.9 ms
+  for 600 bytes mixed during a walk, 8.0 to 8.5 ms for 1,500 bytes and
+  13.7 ms for 3,000 bytes. Every mixed call includes a verb 9 and a verb 1.
+
+## 144. DUKE3D — 32-bit protected-mode Duke Nukem 3D for `kern_mega` on 386+ (`apps/duke3d/`, `DUKE3D.O88`)
+
+Native port of 3D Realms' Duke Nukem 3D (`chocolate_duke3D`, Build engine +
+game, GPLv2) running as 32-bit flat protected-mode i386 code under
+`kern_mega` on 386+ machines (386SX, 386DX, 486, Pentium+), playable both
+inside a standard os8088 desktop window and in fullscreen VGA Mode 13h
+(320×200×256) with runtime switching between the two.
+
+### 144.1 Build model and external source policy
+
+- **Nothing from upstream `chocolate_duke3D` or any GRP is vendored in git.**
+  `tools/setup-duke3d.sh` fetches the pinned upstream `chocolate_duke3D`
+  commit (`1cfa1909aa1f5a5ab159301044ca499673bc2283`) into `build/duke3d-src/`
+  and (with `--grp`) Shareware `DUKE3D.GRP` v1.3D (`CRC32 0x983AD923`) into
+  `build/duke3d-grp/`, verified by SHA-256. `make clean` spares both.
+- **On-demand targets only.** Plain `make` and `make mega` require neither
+  `clang` nor fetched Duke3D sources; `make duke3d` builds
+  `build/megak/apps/duke3d.o88` and `build/duke32.bin`, `make duke3dhdd`
+  assembles a bootable FAT16 hard-disk image (`build/duke3dhdd.img`) carrying
+  `DUKE3D.O88`, `DUKE32.BIN`, and `DUKE3D.GRP`, and `make duke3dauto` adds
+  `AUTOSTRT\DUKE3D.LNK` (`build/duke3dauto.img`).
+- Every target that redistributes the GRP (`duke3dhdd.img`, `DUKE3D.WPK`, the
+  `duke3d144-*` floppies) re-checks its SHA-256 with `tools/setup-duke3d.sh
+  --grp --check` first and refuses any other `DUKE3D.GRP` (the registered
+  game's has the same name). `make duke3dhdd` and `make duke3dfloppies` both
+  build `build/duke3dsrc.zip`, the pinned commit the release ships beside them.
+- **32-bit i386 compilation and linking.** `apps/duke3d/build32.py` compiles
+  upstream `Engine/src/` (`cache.c`, `draw.c`, `dummy_multi.c`, `engine.c`,
+  `filesystem.c`, `fixedPoint_math.c`, `network.c`, `tiles.c`), `Game/src/`
+  (`actors.c`, `animlib.c`, `config.c`, `console.c`, `control.c`,
+  `cvar_defs.c`, `cvars.c`, `game.c` with `-Dmain=duke_main`, `gamedef.c`,
+  `global.c`, `keyboard.c`, `menues.c`, `player.c`, `premap.c`, `rts.c`,
+  `scriplib.c`, `sector.c`, `sounds.c`), `Game/src/audiolib/` (`pitch.c`, `nodpmi.c`, `gmtimbre.c`), and
+  `apps/duke3d/` (`os88libc.c`, `os88float.c`, `os88_display.c`, `os88snd.c`,
+  `os88mus.c`) with `BASE_CFLAGS` (`clang -target i386-pc-none-elf -m32
+  -march=i386 -mno-mmx -mno-sse -mno-sse2 -mno-80387 -msoft-float
+  -ffreestanding -nostdinc -fno-builtin -fno-pic -fno-pie -fno-stack-protector
+  -fno-asynchronous-unwind-tables -fno-unwind-tables -fomit-frame-pointer
+  -fcommon` and its `-D` platform defines) at `-O2` (`premap.c` compiled with
+  `-O0` per upstream `Game/src/Makefile.am`), rewrites `bswapl` as 386 rotates
+  inside `pushfl`/`popfl` via `fix_486`, runs `check_object(allow_x87)` on
+  every object (no 486+ opcode anywhere; no x87 opcode outside `os88float.c`,
+  whose x87 helpers are gated at run time), and links into `DUKE32.BIN` via
+  `tools/elf32flat.py --base 0x1000 --entry os88_duke_main`.
+
+### 144.2 Package layout, arena, and cooperative coroutine
+
+- `apps/duke3d/duke3d.asm` assembles `DUKE3D.O88` (`OS88_HIGH | OS88_HIGHMEM |
+  OS88_F_ICON | OS88_F_ASSOC`, `.GRP` association, `PKG_MEGA` arm). On non-mega
+  kernels or below `CPU_386` (`cmp al, CPU_386; jb`), `dk_entry` toasts
+  `"Needs kern_mega + 386+"` / `"Needs a 386+ CPU"` and returns `CF = 1`.
+- Arena claim: `OSAPI_MEM_HUGE` with `HUGE_NOBRIDGE`, sizing dynamically from
+  5,632 KB (`DK_MIN_KB`, 5.5 MB on 8 MB+ machines) up to 16,384 KB (`DK_MAX_KB`),
+  leaving 128 KB of the pool to the kernel.
+- Two-stack cooperative coroutine (`os88_coro_swap`): `host_esp` (16 KB at the
+  top of the arena) handles `SEG_CALL32` commands (`DUKE_CMD_INIT`,
+  `DUKE_CMD_STEP`, `DUKE_CMD_FSX_LOOP`), and `game_stack` (192 KB below it)
+  runs blocking `duke_main()`, yielding back at `_nextpage()`, `_idle()`, and
+  periodic startup progress. `exit()` / `Error()` escapes via `HC_EXIT` and
+  `os88_longjmp` back to `os88_duke_main`.
+- `dk_load_duke32` refuses a `DUKE32.BIN` that ends short of its DM32 header's
+  `bss_start` (a truncated copy), as well as one without the `DM32` magic.
+- Heap headroom guard: `malloc()` reserves 512 KB for post-cache runtime
+  allocations when it carves a request of 512 KB or more from the heap
+  (`BIG_ALLOC_RESERVE`), so `tiles.c`'s `loadpics()` cache-sizing loop settles
+  cleanly without starving `horizlookup` or scripts.
+- There is no positioned write. `HC_FILE_WRITE` at offset 0 creates or
+  truncates (`OSAPI_FILE_WRITE`), at the committed size appends
+  (`OSAPI_FILE_WRITE_SEQ`), and refuses any other offset; the runtime refuses
+  a write anywhere but a file's written end (a seek-back write fails and sets
+  the stream's error) rather than putting the bytes somewhere else.
+
+### 144.3 Display, input, and timer
+
+- Forces 320×200 (`_setgamemode` refuses non-320×200 requests so `game.c`
+  falls back cleanly to 320×200), presenting the 8bpp Build framebuffer in
+  Mode 13h (`OS88_FMT_VGA13`), VESA 8bpp (`OS88_FMT_VESA8`, DAC 16..255),
+  VGA/EGA 4bpp (`OS88_FMT_VGA4`, 4×4 Bayer ordered dither), or 1bpp
+  Hercules/CGA (`OS88_FMT_MONO1`).
+- `Alt+Enter` or `Game > Full Screen` switches between windowed and Mode 13h
+  fullscreen (`OSAPI_FSX_RUN` with `FSXM_VGA13`) without losing game state;
+  without a Mode 13h display the item toasts `"No Mode 13h display"`.
+- `dk_enter_fsx` holds the gfx lock across `OSAPI_FSX_RUN` (§53.1), and
+  nothing draws inside the bracket (`dk_bracket`): `HC_YIELD` and
+  `HC_SET_TITLE` do nothing, and a windowed `HC_PRESENT` (Alt+Enter out) only
+  stages its frame, which the restore's `dk_paint` draws in the desktop mode.
+  Leaving marks the VESA palette dirty; a quit or fault in full screen paints
+  the window's black body instead of the last Mode 13h frame.
+- Keyboard (`OSAPI_KEY_MAP` + `W_ONKEY` latch) injects `0xE0` prefixes for
+  extended navigation keys (`0x47..0x53`) so `keyboard.c`'s `extscanToSC`
+  maps arrows and Home/End/PgUp/PgDn/Ins/Del. Fullscreen mouse motion uses
+  `OSAPI_MOUSE_REL`.
+- 120 Hz `sampletimer()` is driven by `HC_AUDIO_POLL`'s `pit_now` (1,193,182 Hz).
+
+### 144.4 Sound: effects on the Sound Blaster, MIDI music on the OPL chip
+
+- Effects (`apps/duke3d/os88snd.c`): implements Apogee Sound System `FX_*`
+  directly over `SOUND.DRV`'s external DMA ring (§141.6.2, `GUARD_BLOCKS = 3`,
+  10 s gap hold), negotiating SB16 16-bit stereo / SB Pro 8-bit stereo / SB
+  8-bit mono at 11,025 Hz from `OSAPI_SND_CAPS` (`DX` bit 1), with 16 voices,
+  VOC/WAV/raw/looped playback, 3D stereo panning, `PITCH_GetScale`,
+  `FX_SetCallBack`, and graceful silent fallback when no driver is present.
+- Music (`apps/duke3d/os88mus.c`): implements Apogee `MUSIC_*` / `PlayMusic`
+  as a Standard MIDI File (SMF 0 & 1) OPL2/OPL3 sequencer driving the 32 KB
+  `os88_musq_t` timed queue (750 ms lookahead, host `dk_mpump` in
+  `HC_AUDIO_POLL`, between windowed blit bands, and in `dk_mworker`), using
+  `ADLIB_TimbreBank` updated by `D3DTIMBR.TMB` via `MUSIC_RegisterTimbreBank`.
+- Row `duke3dsound` (soak tier, `tests/duke3dsound.py`) boots
+  `build/duke3dauto.img` on QEMU (`sb16` + `adlib`) and verifies the route line,
+  title music on `fm.wav`, menu SFX burst on `fx.wav`, and `os88mus: playing`.
+
+### 144.5 The Wire bundle (`DUKE3D.WPK`)
+
+- `make duke3dbundle` packs `build/DUKE3D.WPK` (version-2 `big` archive, §92.13.1,
+  `tools/os88wire.py --archive --big`, `WIRE_BIGMAX = 16 MB`) with `home = DUKE3D`
+  and `program = DUKE3D.O88` (`WAH_PROGRAM`), containing `COPYING` (GPLv2),
+  `BUILDLIC.TXT` (Ken Silverman Build Engine license), `DUKE32.BIN`, Shareware
+  `DUKE3D.GRP` v1.3D, and `DUKE3D.O88` (~11.15 MB total), verified with
+  `tools/os88wire.py --verify --big`, plus `build/DUKE3D.PIC` (the
+  `WIRE_PICW`×`WIRE_PICH` 1bpp preview, §92.3, cropped at (200,150) from
+  `docs/duke3d/qemu-windowed-e1l1.png` by `tools/os88wire.py --pic`).
+- Intended for a `big` catalog (`WXC_BIG`, `tier = 2` for `386`) on The Wire so
+  users on `kern_mega` (`386+` with a hard disk) can install directly via **Add
+  to Disk**, receive a desktop shortcut (§92.17), and launch immediately.
+
+### 144.6 Multi-floppy installer (`DUKEINST.O88` + `duke3d144-{1..4}.img`)
+
+- `tools/duke3dflop.py` splits `DUKE32.BIN` (`file_idx = 0`) and `DUKE3D.GRP`
+  (`file_idx = 1`) into <=16 KB blocks, raw-DEFLATE compresses each block when
+  smaller (`method = 1`, else stored `method = 0`) with per-block Adler-32, and
+  packs whole blocks greedily across four 1.44 MB FAT12 floppy images
+  (`make duke3dfloppies` -> `build/duke3d144-{1..4}.img`) with no block spanning
+  a disk boundary:
+  - Disk 1 carries `DUKEINST.O88`, `DUKE3D.O88`, `COPYING`, `BUILDLIC.TXT`, and
+    `DUKE3D.P1`.
+  - Disks 2..4 carry `DUKE3D.P2`..`DUKE3D.P4`.
+- Archive part header `DUKE3D.Pk` (16 bytes, little-endian `<4sBBHII`):
+  `magic = "DKP1"`, `disk_num` (`1..4`), `total_disks` (`4`), `block_count` (`u16`),
+  `total_raw_bytes` (`u32`, `len(DUKE32.BIN) + len(DUKE3D.GRP)`), `reserved` (`0`).
+- Block record header (10 bytes, `<BBHHI`): `file_idx` (`u8`), `method` (`u8`,
+  `0 = stored`, `1 = raw deflate`), `comp_len` (`u16`), `raw_len` (`u16`),
+  `adler32` (`u32`), followed by `comp_len` payload bytes.
+- `apps/duke3d/dukeinst.asm` (`DUKEINST.O88`, pure 8086, `OS88_HIGH |
+  OS88_HIGHMEM`, `OS88_REGION_MOVABLE`) runs on both `kern_mega` and
+  `kern_big`, verifies >=12 MB free on the chosen fixed disk (`VK_FIXED`,
+  `AH != VT_FILE`), wraps the install in one `OSAPI_FS_OP`, copies
+  `DUKE3D.O88`/`COPYING`/`BUILDLIC.TXT`, inflates
+  (`apps/duke3d/di_inflate.inc`) and Adler-32 verifies every block
+  into `DUKE3D\DUKE32.BIN` and `DUKE3D\DUKE3D.GRP`, handles wrong-disk rejection
+  and floppy-swap remounts (`FERR_IO` retry), and prompts to add a desktop
+  shortcut (`OSAPI_DESK_ITEM`, §92.17).
+- The payload is appended in 16 KB `WRITE_SEQ` chunks and the small files go
+  through a 16 KB `os88wseq.inc` buffer (`di_outbuf`, idle then), so a target
+  whose cluster is over 16 KB (`OSAPI_FILE_DFREE` `BX` > 32) is refused before
+  anything is written (`"Cluster 32,768 too big"`, §18.4.9).
+- A set is one build's: disks 2..4 must carry disk 1's `total_raw_bytes`
+  (else wrong disk), `file_idx` may not go back, and the bytes written must
+  equal `total_raw_bytes` before `"Duke3D installed"` (else corrupt). An empty
+  drive is a wrong disk, not a bad part.
+- Once the copy has begun, every failure, `Cancel` and a close-box close
+  (refused, then finished from `ONWAKE`, §75.2) delete `DUKE3D.O88`,
+  `DUKE32.BIN` and `DUKE3D.GRP` from the target folder, so a partial install
+  is never launchable.
+- `di_inflate` (`apps/duke3d/di_inflate.inc`, its own `di_inf_*` / `DI_INF_*`
+  names, so it assembles beside `apps/os88inflate.inc`) decodes one raw
+  DEFLATE stream (one archive block, at most 16 KB in and out): `DS = ES` =
+  the package segment with its `DI_INF_WS_SZ`-byte workspace at `DI_INF_WS`
+  (the includer's BSS), `DS:SI` = stream, `DX` = its length, `ES:DI` =
+  output, `CX` = the exact raw length. `CF = 0` when exactly `CX` bytes came out; `CF = 1`
+  on a corrupt, truncated or mismatched stream, with `SP` restored. It
+  clobbers `AX BX CX DX BP SI DI`, keeps `DS`/`ES`, and writes nothing through
+  `CS`. Row `dinflate86` (soak tier, `tests/dinflate86.py`, Unicorn) runs the
+  shipped include against zlib.
+
+## 145. Volt Rally — fullscreen combat racing (`apps/volt/`)
+
+`make voltdisk` packs four independent native packages on a game disk.
+VOLTCGA uses FSXM_CGA320 (four colors). VOLT640 uses FSXM_CGA640
+(two colors). VOLTHERC uses FSXM_HERC with wireframe art and a second
+page only when granted. VOLTMEGA requires CPU_F_PM and FSXM_VGA13
+(320×200 indexed color). All use the same 8086 simulation and the offered
+FSI_SEG inside FSX_RUN. No new kernel interface.
+
+Enter opens the title on the first valid .VRC course beside the package,
+or Dock Run if none loads. Tab advances through the external files in
+directory order, the four built-ins, then scans again. Enter
+opens the garage (phase 4), Left and Right cycle eight cars and Enter
+starts the race. Escape returns to the title. D demonstrates with the
+current choice. The choice persists until the package closes. Each car
+specifies a speed ceiling, acceleration per step and off-road ceiling in
+sixteenths of a pixel per tick. These are game settings.
+Up accelerates. Down brakes, including while Up is held. Left and Right
+steer. At 3 pixels per step or faster on dry road, braking into a turn
+lets the rear slide out. The nose turns ahead of the direction of travel
+by up to 45 degrees. Release the turn to regain grip or countersteer
+to catch the slide sooner. Space fires along the nose. P pauses. Escape
+backs out. The HUD shows DRIFT during a slide and AIR during a jump.
+Straight braking, low-speed turns, rivals and the demo retain normal grip.
+Four cars race three laps. Simulation runs on the 18.2 Hz guest clock.
+The four built-in 768×512 courses are Dock Run, Ridge Cut, Pine Pass and
+Neon Bay. Ferry Point GT, Afterhours V8 and Washout Rally ship in
+FERRY.VRC, NIGHT.VRC and WASHOUT.VRC respectively. After a finish
+Enter advances to the garage for the next circuit and R retries with
+the same car. On external courses a car centre must remain on the road
+or within two cells of it along either grid axis. Hitting the outside
+edge stops the car and the driver can steer away in place.
+A fast approach to a striped launch pad carries the car above traffic.
+In VOLTCGA, C cycles the display palette on the title or during play,
+including pause. The default uses bright green, red and yellow on black.
+The selection lasts until the package closes.
+VGA interpolates positions on a quarter-tick clock with pixel scrolling.
+Native XT start addresses use eight logical pixels horizontally and two
+vertically. VOLTCGA defaults to two-pixel scrolling and single-pixel car
+placement. The movable claims hold a 48 KB course image each. The
+first also holds 8 KB for odd scanlines, totalling 104 KB. Terrain uses
+alternate scanlines, leaving cars and instruments at full resolution. F on the title toggles full detail.
+If either claim fails, the game uses the full-detail renderer. Native
+word scrolling keeps objects on an unsnapped horizontal reference. Each level
+is a 96×64 byte map of 8×8 logical tiles. IDs 0..119 are track,
+120..127 launch pads and the rest reduce grip. The AI, player and renderer share that map.
+
+On full-detail native CGA and Hercules the 6845 start address advances within a
+4096-word ring per bank. The renderer restores old sprite footprints
+from the map and writes entering strips, tracking each page separately.
+CGA keeps a 16 KB mirror in the package. Only the selected map
+is expanded into a 6144-byte buffer in package BSS. VOLTMEGA requests
+a temporary movable 64000-byte staging buffer and releases it on return
+from FSX. If that claim fails, rendering proceeds in the offered framebuffer.
+VGA clips the outer tiles to the exact viewport. Three movable compressed
+PARTS (§20.12) hold two banks of four 16-heading cars (30×30) and the
+garage sheet for the window's lifetime. Emulated CGA without native wrap
+repaints the viewport when it moves. Race exit resets the start address.
+See the [delivery plan](docs/plans/VOLT-PLAN.md).
+
+### 145.1 Independent courses (.VRC version 1)
+
+A raw 8.3 file in the game's folder. Little endian, at most 64,512 bytes
+for The Wire (§92). File reads occur only between races (§53.1).
+
+| Offset | Contents |
+|---|---|
+| 0 | Four bytes `VRC1` |
+| 4 | Fourteen printable uppercase ASCII cells, space padded (32..95) |
+| 18 | Word count of ordered gates, 3..20, including finish |
+| 20 | Pairs of words x=16..751 and y=36..495, last (320,112) |
+| 100 | Eight word lengths of the compressed VGA bands in order |
+| 116 | VGA effect byte. 0 standard, 1 headlamps, 2 dirt and spray |
+| 117 | First of two consecutive fork gates, one-based. Zero disables |
+| 118 | Word alternate x for both fork gates, west of the primary targets |
+| 128 | 76 RGB DAC triplets, slots 116..191, six bits per component. The last four animate |
+| 512 | 6,144 tile IDs in row order from the v1 Volt atlas, shared by all adapters |
+| 6656 | Eight consecutive §20.13 LZ4 streams, each exactly 768×64 bytes after expansion |
+
+Writers zero unused header bytes. VRC1 files with no extensions work
+unchanged. The seven formerly unused road tiles 113..119 are reserved
+for wet surfaces. A ford limits speed to the car's rough-ground ceiling
+plus 16. Standard road is 0..112, jumps 120..127 and verge 128..255.
+A fork starts at gate 2 or later and ends before the finish. Both branches
+visit the same two gate numbers at the same y positions. The driver can
+take either line. Odd-numbered rivals aim for the alternate x. On VGA
+index 165 is the tire ink, 169 is pavement, 170 and 171 light it,
+172 and 179 are the HUD ground and text. The XT reads the prefix only. VGA checks
+the stream boundaries and decodes each band into its own 48 KB view of
+one reusable 384 KB claim. Failure skips the file. No course supplies code,
+pointers or executable map tokens. Release the input and scenery claims
+on leaving FSX. The Wire program and data archives share home `VOLT`.
+
+### 145.2 Race audio
+
+All editions carry seven original looping scores at 128 BPM. Courses 0..3
+select Dock Run, Ridge Cut, Pine Pass and Neon Bay. A VRC1 file selects by its
+14-byte title, independent of filename and directory order. FERRY POINT GT,
+AFTERHOURS V8 and WASHOUT RALLY have distinct arrangements. Unknown titles
+use the Ferry Point score. VRC1 is unchanged.
+
+On the driver route with SND_CAP_FM, use OSAPI_SND_FM (§34, §51.4)
+from the foreground task. During the fullscreen title, garage, pause
+and results screens, channels 0..5 play lead, rhythm guitar, bass, kick,
+pitched percussion and synth chords. Advance on FSXW_TICK at 18.2 Hz.
+Start the selected course's score at its first bar on entering fullscreen
+or changing course. Keep its position across the other screens.
+
+Two optional files beside the game override the score independently
+on the fullscreen title (`TITLE.PCM`) and car selection (`GARAGE.PCM`).
+Each holds unsigned 8-bit mono samples at 22,222 Hz in whole 8 KiB
+blocks, at least 32 KiB, with no header. Start at byte zero on entering
+that screen and loop at EOF. Browsing cars or circuits keeps the same
+recording playing. Freeze the course score during playback. Pause and
+results always use the course score. M controls both sources.
+
+With SND_CAP_PCM_BG and a selected driver, stream from the foreground
+into a pinned, page-safe 32 KiB external ring (§34.5.3). Publish only
+complete blocks. Close the stream before freeing the ring, including
+on mute, race or demo start, read failure and fullscreen exit. A missing
+file, unsupported stream, unavailable memory or playback failure leaves
+the built-in score available. No recording ships on the standard disks.
+
+During races and demos, freeze the score and play only driving, contact
+and race effects. After acquiring the FM effects channels, a selected
+Sound Blaster with SND_CAP_PCM_BG and SND_CAP_EXTBLK plays the
+chosen car's built-in four-stroke cycles through
+a 4 KiB external ring at 11,111 Hz with 256-byte blocks (§34.5.3). Follow
+the gears, load, jumps and limiter. Keep crank phase across changes
+between power and overrun. Silence the engine at rest. The foreground
+fills the ring and publishes whole blocks. Only one ring can be live.
+Close it before freeing the claim, including on pause, mute and exit.
+
+Keep FM channels 4 and 5 available for the engine and throttle exhaust
+when PCM cannot start or fails. Leave them quiet during sampled playback.
+Channel 6 carries surface, skid and impact sounds. Channel 7 carries rockets and
+lap signals so a launch and a hit can sound together. In a demo the
+computer drives and Space still fires.
+Release the previous set before switching modes and release
+all voices on leaving fullscreen. A refused patch releases this instance's
+partial set. Keep channel 8 for the router. Use finite OSAPI_SND_TONE
+effects without FM. No racing disk reads, worker or audio IRQ.
+
+Music and effects default on. M toggles screen music and S toggles
+effects independently. Both switches work throughout fullscreen play
+and settings last until close. Course and car changes give a short cue
+when effects are enabled. Pause stops race effects and resumes the
+course music. Unpausing or retrying stops music before racing.
+
+On both CGA editions the compressed built-in maps and engine samples
+initially occupy the display scratch region. Copy them to one movable
+CPU claim before the first draw. Hercules saves just the engine samples
+before reusing those bytes for the decoded map. The claim lasts until
+the package closes. VGA keeps the samples in its primary segment.
+Keep the decoded map and all live rendering buffers in the primary segment.
+
+## 146. VoxelCopter — 32-bit Voxel Space helicopter sim (`apps/voxelcop/`, `VOXELCOP.O88`)
+
+VoxelCopter runs in 32-bit protected mode on `kern_mega` with a 386SX,
+386DX or later processor. It generates terrain, aircraft, music and sound
+effects at runtime. Each of the four missions requires destroying all radar
+stations and bringing the stranded pilots back to the helipad.
+
+### 146.1 Packaging, arena, and ISA gates
+
+- **Single self-contained `.O88`.** `apps/voxelcop/voxelcop.asm` builds
+  `build/megak/apps/voxelcop.o88` (`OS88_F_ICON | OS88_F_PARTS`,
+  `OS88_HIGH | OS88_HIGHMEM`, `-DPKG_MEGA`) with `build/voxel32.bin` embedded
+  as Part 0 (`OS88_PART OP_ASSET, OP_LAZY | OP_SELF | OP_BIG`). No sidecar
+  `.BIN` or data file is required. `make voxelcopdisk` packs it with
+  `README.TXT` for 360 KB, 720 KB, 1.2 MB and 1.44 MB. `voxelcophdd` and
+  `voxelcopauto` use the same files on a bootable FAT16 disk. Only the
+  latter starts the game at boot.
+- **CPU and kernel gate.** Refuses non-mega kernels (`CPU_F_PM` clear) and
+  CPUs below `CPU_386` (`cmp al, CPU_386; jb`, §41.1).
+- **Pure 386 integer build.** `apps/voxelcop/build32.py` compiles with
+  `clang -target i386-none-elf -m32 -march=i386 -mno-80387 -mno-sse -mno-mmx
+  -O2`, rewrites `bswapl` via `fix_486` except on ESP, which it rejects, assembles with `-march=i386`, and
+  enforces `check_386` and `check_no_x87` on **every** object file (no
+  exception list).
+- **Arena.** `OSAPI_MEM_HUGE` (`HUGE_NOBRIDGE`), 2,048..4,096 KB contiguous
+  extended RAM (leaving 128 KB pool headroom), wrapped in a 32-bit flat LDT
+  pair via `OSAPI_SEG SEG_FLAT32` (§50.6.11, §141.2). Part 0 is streamed via
+  `os88_rseq` into flat offset `0x1000`, validated for `DM32` magic and length,
+  and its BSS zeroed.
+- **Zero kernel bytes.** Adds 0 bytes to `kern_big`, `kern_small`, `kern_emu`,
+  and `kern_mega`.
+
+### 146.2 Hostcall ABI (`apps/voxelcop/vxc_host.h`)
+
+Uses `SEG_CALL32` synchronous hostcalls at `0x00000900`: `HC_LOG` (1),
+`HC_GET_TICKS_MS` (2), `HC_YIELD` (3), `HC_POLL_INPUT` (8), `HC_PRESENT` (9),
+`HC_GET_INFO` (10), `HC_SET_TITLE` (11), `HC_EXIT` (12), `HC_SND_OPEN` (14),
+`HC_SND_CLOSE` (15), `HC_AUDIO_POLL` (16: `a1=0` full key-latch + OPL2 pump + PIT read; `a1=1`
+fast clock-only PIT read), `HC_SND_KICK` (17), and `HC_SET_PAL` (18:
+`FSXW_VSYNC` + VGA DAC `0x3C8/0x3C9`).
+
+Byte 19 of the 32-byte `HC_GET_INFO` result is the window content height
+in pixels, either 200 or 136. The four equal bands of `HC_PRESENT` use that
+height in desktop modes. Mode 13h always uses 200 lines.
+
+### 146.3 Display, input, joystick, and sound
+
+- **Display.** 320×200 content window (`VESA8` DAC `16..255`, `VGA4` 4×4 Bayer
+  ordered dither, `MONO1` 4×4 Bayer luminance) and runtime `Alt+Enter` /
+  `Game > Full Screen` VGA Mode 13h (`OSAPI_FSX_RUN` with `FSXM_VGA13`,
+  gfx lock held across the bracket per §53.1). A short desktop such as CGA
+  uses a 320×136 window with an 84-line flight view above the complete
+  52-line panel. Briefings use the whole compact view. On fullscreen exit,
+  stage the desktop pixels and palette before the first window repaint.
+  All three detail levels sample 160 consecutive sky columns across the
+  viewport, wrapping at 256. High detail clips each pixel independently.
+- **Controls.** Keyboard (WASD/Arrows, Q/E collective, Z/X strafe, H hover,
+  Space/Ctrl Vulcan, Enter/Tab Hydra rockets, M/LShift Hellfire, R radar zoom,
+  1–4 mission briefing, F1 detail tier, F2 cockpit toggle, F3 telemetry, F4 music, F8
+  C/ASM renderer toggle, F9/B 120-frame benchmark, P pause, Esc menu/title),
+  relative mouse in fullscreen (`OSAPI_MOUSE_REL`, horizontal yaw, vertical
+  collective, left gun, right rockets), and calibrated analog
+  joystick via `JOYSTICK.DRV` (`apps/os88joy.inc`, §137.4, supporting 2B, 4B,
+  and flight-stick throttle/rudder/hat types).
+- **Audio.** Procedural 11,025 Hz 8-bit PCM effects mixed into `SOUND.DRV`'s
+  external DMA ring (rotor loop, Vulcan, Hydra, Hellfire, explosion, lock
+  tone, winch chime, hit crunch) and procedural OPL2/OPL3 FM synth music over
+  the 32 KB timed queue (`vc_musq_t`). Falls back cleanly when no sound card
+  is attached.
+- **Mission lifecycle.** A briefing holds the starting position until launch.
+  Enter starts the selected mission, retries after a crash or advances after
+  victory. Game menu mission commands start immediately. Flight controls
+  apply only in the foreground. A retry reuses the terrain and restores the
+  initial entities and generator state, including the rescue landing sites.
+  The benchmark saves the simulation and its random generator in the arena.
+  Completion or Escape restores the flight,
+  including mission, ammunition, camera and pause state. Regenerate a different
+  theater outside the timed interval.
+
+### 146.4 Measured performance and verification
+
+The 120-frame flyover (`F9`) runs on a fixed path with the cockpit visible.
+With F3 telemetry enabled, 86Box reported the following frames per second.
+Each pair shows the C reference followed by the 386 assembly renderer.
+
+| Machine | Low | Medium | High |
+|---|---:|---:|---:|
+| Am386SX-16, OTI-067 ISA VGA, no 387 | 2.2 → 2.9 | 1.9 → 2.6 | 1.1 → 1.5 |
+| 486DX2-66, Cirrus GD5428 VLB | 56.3 → 70.6 | 50.5 → 63.8 | 32.3 → 43.0 |
+
+The `voxelcop-unit` soak row checks the package, instruction set, simulation
+and renderer. The `voxelcop` row boots QEMU and checks the display transitions,
+benchmark, FM music and PCM effects. `OS88_VXC_BREAK=nosb` and `=nofm`
+deliberately exercise the audio failures. See the
+[build diary](docs/HOW-VOXELCOP-WAS-BUILT.md) for timings and captures.
+
+## 147. MUSIC WIRE — the online music library (`apps/muswire/`, `MUSWIRE.O88`)
+
+Music Wire is The Wire (§92) for music: a window that searches, browses and
+downloads ProTracker modules from **The Mod Archive** (modarchive.org)
+through a proxy on `os8088.com`, drawn in the manner of a 2004 music store
+(the brushed-metal bar, the LCD lozenge, a source list and a striped song
+list). **Play** plays a song in the window itself, from memory, with
+Tracker's replayer (147.11); **Download...** saves it to a disk. Music Wire
+is a Wire program (147.10): it is on no OS disk.
+
+`docs/plans/MUSWIRE-PLAN.md` and `docs/plans/MUSWIRE-PLAYER-PLAN.md` holds the stories, the waves and the evidence;
+`docs/HOW-MUSWIRE-WAS-BUILT.md` the diary. This section is the contract.
+
+### 147.1 The parts, and what each owns
+
+```
+ apps/muswire/                                   ../os8088-web
+ MUSWIRE.O88  <------------- HTTP ------------- /music/v1/list
+   The Wire's client (wrhttp.inc)                /music/v1/info
+   Tracker's replayer and stream (147.11)        /music/v1/get --> modarchive.org
+```
+
+- **The machine never talks to modarchive.org.** It speaks plain HTTP/1.0 to
+  the host The Wire uses; the proxy (`../os8088-web/src/music.js`) speaks
+  HTTPS to The Mod Archive, turns its answers into the fixed records below and
+  hands a module's bytes over with a `Content-Length`.
+- **The HTTP client IS The Wire's.** `apps/muswire/muswire.asm` `%include`s
+  `apps/thewire/wrhttp.inc` unchanged and supplies the names it reads (its
+  header lists them): a list or an info reply is fetched as the client's
+  `WK_CAT` kind (one claim, a body no longer than the claim), a module as its
+  `WK_ARC` kind, whose bytes go one at a time to a `wr_afeed` of Music Wire's
+  own - a 32-bit count, the pause that lets the UI task write a full buffer
+  to disk, and the resume. **`build/thewire.o88` is byte-identical before and
+  after this section**, which is the test that the sharing changed nothing
+  for The Wire.
+- **Host and port are The Wire's**: `SYSTEM/APPDATA/WIRE.CFG` (§92.4), read
+  the way `wrsc.inc` reads it; the PATH PREFIX is always `/music/v1/`, so one
+  file points both programs at the same server and a test disk's
+  `10.0.2.2:8092/wire/` sends Music Wire to `10.0.2.2:8092/music/v1/`.
+
+### 147.2 The HTTP profile
+
+§92.4's request (`User-Agent: os8088 Wire 1.0`) **but for one header,
+`Connection: keep-alive` where §92.4 says `close`**, and §92.4's rules for
+the reply: `Content-Length` required, no chunking, no redirect, one socket.
+The machine closes the socket itself once `Content-Length` bytes are in.
+
+**Why keep-alive.** Asked to close, Cloudflare's edge sends its FIN as soon as
+the body has left it and **resets** the socket about 8.5 s later if the
+client has not closed its side (measured against os8088.com, 2026-12-19: a
+348 KB module was out in 0.5 s and reset at 9.0 s with 188 KB still unread).
+A real card never sees the difference - its small window holds the edge back
+until the last bytes - but under QEMU's and 86Box's libslirp the host socket
+takes the whole body at once, and slirp answers the reset by dropping the
+guest's connection and every byte it has not yet passed on. An XT drains a
+module at a few KB a second, so the download died with `Music Wire stopped
+answering`. Kept alive, the edge sends no FIN and waits for the machine.
+The request is still HTTP/1.0, so the answer is still never chunked.
+`tests/muswire.py`'s host plays the edge: an answer to a request asking to
+close is followed by a FIN and, 0.5 s later, a reset.
+
+Three GETs, every parameter ASCII:
+
+| path | answers |
+|---|---|
+| `/music/v1/list?src=S&p=P` and `&q=Q` | an `MWL1` list (147.3) |
+| `/music/v1/info?id=N` | an `MWI1` record (147.4) |
+| `/music/v1/get?id=N` | the module's bytes, `application/octet-stream` |
+
+`S` is one of `search` (with `q`, the user's text), `genre` (with `q`, a
+genre number from 147.5's table), `tophits`, `topscore`, `featured`, `new`,
+`random`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
+machine: `A-Z a-z 0-9 - _ .` as they are, a space as `+`, every other byte
+`%XX`; at most 24 typed characters. The proxy drops a byte past `0x7E` (it
+cannot know the code page) and refuses a control byte with `400`.
+
+Every list is **`.MOD` files only**, and as nearly 4-channel as the source
+lets the proxy say: the archive's search and genre pages are asked for
+`format=MOD`, but no HTML page carries a channel count, so a 6CHN or 8CHN
+`.MOD` can reach a list with channels 0. **`/get` is the final filter** - it
+reads the signature at offset 1080 and answers `415` for anything Tracker
+cannot open - and the machine says so in the detail strip rather than
+treating it as a failure of the network.
+
+An error is a status other than 200 with a short `text/plain` body the machine
+does not read: `400` a bad parameter, `404` no such module, `413` a module
+past the proxy's limit (`MW_MAXGET`, 1,048,576 bytes), `415` not a ProTracker
+module, `502`/`504` The Mod Archive failed or timed out, `503` the proxy is
+resting (the Worker's `MUSIC_RESTING` variable, or The Mod Archive answering
+`429`/`503`). The machine says `Music Wire did not answer (NNN)` for all of
+them but `415`.
+
+**Everything off the wire is hostile**, exactly as §92.4 says: every count is
+bounded by the claim it lands in and every text field is clamped to `0x20..0x7E`
+by the reader before it is drawn.
+
+### 147.3 `MWL1` - a list
+
+Little-endian, fixed offsets, read with `mov`:
+
+```
+HEADER, 16 bytes
+ +0   4  'MWL1'
+ +4   1  version, 1
+ +5   1  record count N, 0..40
+ +6   2  this page, from 1
+ +8   2  pages, >= 1
+ +10  2  songs in the whole result, 0 = not known
+ +12  4  zero
+
+RECORD i, 64 bytes at 16 + 64*i
+ +0   4  The Mod Archive's module id
+ +4   32 the song's title, ASCII 0x20..0x7E, NUL-padded (<= 31)
+ +36  12 the 8.3 name to save it as, upper case, NUL-padded when shorter
+         ('ELYSIUM.MOD'; 'ABCDEFGH.MOD' fills the field and has no NUL)
+ +48  1  rating 0..10, 0xFF not rated or not known
+ +49  1  channels, 0 = not known
+ +50  2  size in KB, rounded up, 0 = not known
+ +52  12 the artist, NUL-padded (<= 11), empty = not known
+```
+
+The body is exactly `16 + 64*N` bytes and the reader refuses any other length
+with `Music Wire list not understood`. The 8.3 name is unique within one list,
+and **the list's name is the one a download is saved under** (147.4's may
+differ when the list had to make one unique). A title is never empty: the
+proxy uses the file name when the song has none.
+
+**`N = 0` is not the end of a result.** The charts are of every format and
+the proxy keeps the archive's page numbering, so a chart page can hold no MOD
+at all while `pages` says there are more: the machine pages on `page < pages`.
+
+### 147.4 `MWI1` - one song
+
+```
+ +0   4  'MWI1'
+ +4   4  id
+ +8   32 title (<= 31)
+ +40  24 artist (<= 23), 'Unknown artist' when none is registered
+ +64  24 genre (<= 23), empty = none
+ +88  12 the 8.3 name, NUL-padded when shorter (147.3's, unless the list
+          made it unique)
+ +100 4  size in bytes - an UPPER BOUND from the archive's rounded KB
+          figure until the proxy has the module cached, then exact. A
+          download's length is always /get's Content-Length
+ +104 4  downloads at The Mod Archive
+ +108 1  channels
+ +109 1  rating 0..10, 0xFF not rated
+ +110 1  flags: bit 0 MI_PLAY (the ARCHIVE says MOD, 4 channels - /get
+          may still answer 415), bit 1 MI_BIG (past
+          128KB, Tracker's blob - §45 - may refuse it), bit 2 MI_TOOBIG (past
+          MW_MAXGET: /get refuses it)
+ +111 1  zero
+ +112 4  favourited, count
+ +116 12 zero
+ +128 128 four lines of 32 characters - the first four non-blank lines of
+          the module's song text (its sample names), leading spaces kept,
+          space-padded, 0x20..0x7E
+```
+
+Exactly 256 bytes.
+
+### 147.5 The browse table is the machine's
+
+The genres are The Mod Archive's numbers and do not change; the table is in
+the package (`mwtxt.inc`) and costs no request. Shipped: Chiptune 54, Demo
+Style 55, Electronic 1, Techno 7, Trance 71, Ambient 2, Drum & Bass 6, Video
+Game 8, Soundtrack 43, Jazz 29, Funk 32, Rock 13, Pop 12, Classical 20,
+Orchestral 50, Piano 59, Christmas 72.
+
+### 147.6 The window
+
+Title `Music Wire`. The template opens at x 8, the design's 562x419 frame on
+VGA, so the desktop's icon column stays clear; `OS88_PREFER` gives 562x299
+(mid) and 562x147 (compact), each clamped to the screen. Three faces, chosen
+from the content box as `retro-face` picks them (the adapter's bits per pixel
+decide the palette, the box decides the layout). Each layout's pitches are
+one row of `mw_laytab`: row, column header, detail strip, status line.
+
+- **wide** (a content box 360 or more tall: VGA 640x480, VESA): 16-pixel
+  rows, header 16, strip 56, status 20. The metal bar holds three round
+  transport disks (|<< > >>|), the LCD lozenge, and the search field with a
+  magnifier at its left. The source list has an icon a row (magnifier,
+  down-arrow, star, sparkle, plus, die; a note for each genre; a folder for
+  Downloaded) under STORE, GENRES and LIBRARY bands (grey, bold caps) and a
+  scroll bar when its 27 rows do not fit. The striped song list has `Name`,
+  `File`, `Size`, `Rating` under a header band with dividers. The rating is
+  five drawn stars, filled or outlined: 0..10 maps to 0..5, half up, and
+  0xFF (not rated) draws none. The detail strip runs the full width: the
+  32x32 note (`muswire-icon-32.png`, in the title's blue on 4bpp), three
+  lines (the title in blue; `by` artist `-` genre; channels `-` size `-`
+  downloads), and Download... and Play at its right. The status
+  line carries < Prev / Next >.
+- **mid** (200 to 359 tall: EGA 640x350 and Hercules 720x348, whose box is
+  as short as EGA's): the wide face at 12-pixel rows, header 12, a 36-row
+  strip of two lines (title `by` artist; genre `-` channels `-` size),
+  status 16. The headings and the column header are plain caps: the ROM
+  font's double strokes, emboldened in a 12-row band, run together.
+- **compact** (under 200: CGA 640x200): 10-pixel rows and no source list.
+  The 14-row band holds three small transport disks, the LCD as one inverted
+  pill line, a `Store:` chooser with a drop arrow, and the search field with
+  its magnifier. All four columns, the title with a dotted leader. A
+  one-line strip (title `by` artist) carries Download and Play, and the
+  status line carries the page count and the < > arrows.
+
+A piece of the strip whose field the song's record leaves empty is dropped
+with its ` - `; nothing is printed as `0` or `?`.
+
+Colour on a 4bpp display: light grey metal, a yellow LCD, white and
+light-cyan stripes, a blue selection, dark-grey source headings. Black and
+white with dithers on a 1bpp one, where a heading, the column header and
+the selection are inverted.
+
+Every list row, source row and the column header is ONE 1bpp band composed
+on the byte grid (glyphs, the star strip, the icon) and put down with one
+`OSAPI_GFX_BLIT1` under the row's pen, its ground included. The LCD, the
+strip, the status line and the field are each one `font_run` over its own
+ground (§6.6). The transport disks are `OS88UI_OWN` buttons (§13.8.10)
+drawn with `OSAPI_ICON_DRAW`, so a press redraws one disk. A selection
+change repaints two row bands, the strip, the status line and the LCD; a
+fetch's progress repaints the LCD's bar alone. Every picture is made on the
+host by `tools/os88mwart.py`. On the VGA XT (MartyPC, 4.77 MHz) a full
+repaint takes 630 ms and a selection change 116 ms.
+
+### 147.7 What each action does
+
+- **Search** (Enter in the field) and a **source-list row** fetch page 1 of
+  that list. **Prev / Next** fetch the neighbouring page.
+- **Selecting a song** fetches its `MWI1` and fills the detail strip.
+- **Download...** opens the Save chooser (§38) on the library's folder (below)
+  with the 8.3 name,
+  then fetches `/get` into a 16KB buffer that the UI task writes out with
+  `os88wseq.inc` each time it fills (the archive pause, 147.1) - a module of
+  any size up to `MW_MAXGET` reaches the disk in pieces, with an
+  `OSAPI_FS_OP` progress bar over the whole transfer.
+- **Download...** is the only action that writes to a disk the user chose.
+  It saves and does not play.
+- **Play** plays the selected song in Music Wire (147.11): fetched into
+  memory, never onto a disk. The transport disks above the LCD are the
+  player's: `|<<` and `>>|` the rows either side, the round `>` play and
+  pause.
+- **LIBRARY > Downloaded** lists the `.MOD` files in the library's folder:
+  the folder the last download was saved to, or before any, `MEDIA/` at the
+  root of the volume the package stands on (where it stays if there is
+  none). Play plays one from there (147.11).
+
+### 147.8 No driver, no network
+
+§92.9's rule: no `ETHER.DRV`/`NET.DRV` is an ordinary state, never a modal
+alert. The window opens with the LCD saying `No network`, the lists empty and
+the buttons grey, and the detail strip says what to do (`Music Wire needs
+ETHER.DRV and a network card. Control Panel > Drivers turns it on.`).
+
+### 147.9 The desktop item - The Wire's shortcut
+
+Music Wire adds no desktop item of its own. Installed from The Wire onto a
+hard disk, it is offered The Wire's `Do you want a shortcut on your
+desktop?` (§92.17), and that link is its icon. On a floppy it is opened from
+the Disk window like any program.
+
+(Until 2026-12-19 `ETHER.DRV` added a network link, an `'N'` row through
+`OSAPI_DESK_ITEM`, naming `SYSTEM\MUSWIRE.O88` on the boot volume. Music
+Wire left the system disks (147.10), so the link and `OSAPI_NET_MARK` were
+taken out: `CTRL.DRV` and `ETHER.DRV` are back to their bytes before it.)
+
+### 147.10 Where it ships
+
+**On The Wire, not on an OS disk.** `MUSWIRE.O88` is a Wire record (§92,
+kind Media, tier 8088): fetched over the network and saved wherever the
+user puts it. No system disk, setup disk, apps disk, live medium or
+`network360.img` carries it, and the installer does not list it. It is
+still a build target (`make` builds `build/muswire.o88`, which the
+website's release copies into its catalog), and the gate disks the tests
+boot (`make muswiretest`) carry it in `SYSTEM\`. Run from anywhere: it finds
+`SYSTEM/APPDATA/WIRE.CFG` on the volume it stands on (147.1) and falls back
+to The Wire's default host. Not kern_small (no NIC). It needs no other
+program: Play is its own (147.11).
+
+### 147.11 The player - Tracker's replayer, in Music Wire
+
+**Play plays the song in Music Wire itself.** The module is fetched from
+`/get` into ONE heap claim sized from the answer's `Content-Length`,
+checked by the replayer's own loader and played from there: no file, no RAM
+disk, no second program, and one copy of the module in memory.
+
+**The parts are Tracker's, by inclusion** - never a copy:
+
+| what | where | from Tracker as |
+|---|---|---|
+| the loader, validator, replayer and mixer (`mp_*`) | `apps/tracker/trkplay.inc` | included whole, with `TRK_VSH` 2 (Tracker's shipped volume table) |
+| the ring stream's numbers, the ring's choice and grant, a half mixed and staged, the close and its drain | `apps/tracker/trkring.inc`, `trkstream.inc` | moved out of `tracker.asm` verbatim (§45.2, 45.16, 45.18) |
+| the worker's feed pass (`trk_deep`, `trk_feed`, `trk_wake`) | `apps/tracker/trkfeed.inc` | moved likewise |
+| the module's relocation | `MP_REBASE`, a macro at the end of `trkplay.inc` | the body of Tracker's `trk_reloc` |
+
+The includer defines `TRK_STREAM_ONLY`, which leaves out what is Tracker's
+face (`trk_restart`, `trk_play` and `mp_cell2txt`), and supplies
+`trk_rate_pick`, `trk_win`, `trk_tobytes`, `trk_s_nomem` and the stream's
+bss. **`build/tracker.bin` is byte-identical before and after** in every
+build (shipped, `PKG_MEGA`, `TRK_VSH` 0 and 1, `TRKLOG`, `TRKDBG`): the
+moved lines are included where they stood.
+
+**Sound needs a background PCM sink** (`OSAPI_SND_CAPS` `SND_CAP_PCM_BG`: a
+Sound Blaster, §34.5). Tracker's PC-speaker path (§45.25) is not included:
+it plays inside an `FSXF_RATE` bracket that freezes the desktop and draws
+Tracker's own face, which a window that is fetching from the network cannot
+do. With no sink Play is refused before anything is fetched: the toast
+`Needs a Sound Blaster` and the LCD `Play needs a Sound Blaster` over
+`Download... saves it` (Tracker plays a saved song on the speaker).
+
+**The rate.** XT mode (§45.9) on a tier-0 CPU (`OSAPI_CPU_INFO`): 5,500 Hz,
+the small ring (`TRK_RING_HZ`), Tracker's own XT-mode mixer; 11,000 Hz on a
+286 or better. Never higher: the network shares the machine.
+
+**Play of a song in a store list**, the UI task:
+
+1. **What plays now stops and goes**: the stream is closed and
+   `[trk_mixing]` drained (§45.2's handshake, `trk_stream_close`) before the
+   replayer is reset or the claim freed. A transfer in flight is halted.
+2. **Refused before any request**: no network, a Download... running (`A
+   download is running`), no sink (above), and a list record whose size is
+   past `MW_MAXGET` (`That module is too big`). Another Play while a module
+   loads is not refused: that load is halted and the new one starts.
+3. **The fetch** is `/get?id=N` as the client's `WK_ARC` kind, its bytes fed
+   one at a time to `wr_afeed`. The FIRST byte is banked and the worker
+   PAUSES (`WW_SIZE`): the UI task claims `Content-Length` bytes - an
+   `OSAPI_MEM_HUGE` claim with `HUGE_NOBRIDGE` in protected mode (kern_mega,
+   one run of 64KB selectors, `CX` = 8), a paragraph claim otherwise - and
+   asks the driver for a ring and gives it back (`trk_ring_probe`, §45.18).
+   Either refused: the claim goes back, the socket is closed, and the LCD
+   says `Too big for memory` over `Download... saves it`. Otherwise the
+   banked byte is stored and the worker resumes. The worker writes the
+   rest straight into the claim through its own window `[mw_bwin]`, stepping
+   to the next 64KB window itself (the claim is pinned until it is parsed,
+   so the step is a constant); no more pauses. The LCD says `Loading NNK of
+   MMK` over the song's title, with the bar.
+4. **Loaded**: `mp_load` validates it (§45's thirteen points). Refused: its
+   own sentence (`Not a MOD`, `Truncated file`, `Bad song data`) and the
+   claim goes back. Accepted: the claim is made movable (real-mode kernels,
+   `MP_REBASE`; a pool block moves by its descriptors), the song's length is
+   priced once (`mp_timeat`), and it plays: a ring granted, the pre-roll
+   mixed on the UI task, the ring stream opened (§45.2). A driver that
+   refuses the open leaves the song loaded and stopped, the LCD saying `The
+   sound card would not play`.
+5. **A failed or abandoned fetch leaves nothing**: the claim is freed and
+   the socket closed.
+
+**Play in LIBRARY > Downloaded** reads the file (`OSAPI_FILE_READ`, its
+size from the folder's listing) into the same kind of claim and goes on at
+step 4; it needs no network.
+
+**The worker is Music Wire's own** (`mw_worker`, restartable): The Wire's
+`wr_worker` loop with Tracker's in front of it. Each pass: `OSAPI_TASK_ALIVE`,
+the tick (`[trk_wtick]`, the feed mixes to the tick edge, §45.16.7), then
+**the feed first** (`trk_feed`), then one step of the HTTP client
+(`wr_nstep`) **only when no stream is open or the ring's lead is at least
+`TRK_LOW`** (two halves), then the LCD's clock. The audio always wins: a
+list or a song's record fetched while a song plays waits while the ring is
+low, and TCP's window holds the server back meanwhile.
+
+**The transport.** `|<<` and `>>|` move the selection a row; while a song
+is loaded (playing or paused) the new row plays. The round `>` is play and
+PAUSE: it pauses a playing song (the stream closed, the replayer parked
+where the mixer got to), resumes a paused one (`mp_start` mode 2, §45.17),
+and with nothing loaded plays the selection; while a module is loading it
+stops the load. `Space` in the song list is the same button. Its glyph is
+`||` while a song plays. **Play** in the strip (and File > Play) plays the selection from the
+top; on the song already loaded it restarts it without a fetch. A song
+plays ONCE (`[mp_endstop]` = 1): at its end the stream drains, the worker
+wakes the UI task, which closes it, and the player stays loaded and
+stopped; `>` plays it again.
+
+**The LCD while a song is loaded**: the title on line 1 (the list record's,
+or the module's own from the library), and on line 2 `Playing M:SS of M:SS`
+or `Paused M:SS of M:SS` - the heard time is the stream's consumed bytes
+over the rate (32-bit, the worker's), the total `mp_timeat`'s - with the bar
+at the heard share. A message (a failed list) takes line 2 for four seconds
+while the song plays - the worker ages it - and until the next action
+otherwise. The compact face's one line is `> M:SS` or `|| M:SS` and the title.
+The worker repaints line 2 and the bar once a second, under the lock and
+only when the window can be seen (§20.6 rule 5); every other LCD state is
+drawn as before.
+
+**What else waits.** While a module is being fetched for Play, Download...,
+a list (a source row, Prev, Next, a search) and LIBRARY > Downloaded are
+refused `A song is loading`; another Play halts the fetch and starts its
+own, and the round `>` stops it. A song's record (MWI1) is not asked for
+while the module is on its way, and is asked for once it is in. Once the
+song PLAYS the socket is free: lists, records and Download... all run, the
+client stepping only when the ring can spare it (above).
+
+**The floppy is the XT's limit, not the network.** Measured on 86Box's XT
+(8088 at 4.77 MHz, a Sound Blaster 2.0, an NE1000, 5,500 Hz): with the
+worker's rule above, a record and a 2,576-byte list fetched during playback
+cost the audio nothing (heard time 0.99-1.00 of guest time, the ring's lead
+never under half its 8KB), but the Save chooser's directory reads and a
+download's 16KB writes starved it (heard 0.49 and 0.61 of guest time: the
+stream underran). So on a tier-0 machine **Download... pauses a playing song
+before the chooser opens**; `>` resumes it where it was. Figures in the
+build diary.
+
+**Close gives everything back**: the stream closed and drained, the module's
+claim freed, the socket closed - before `W_CLOSE` returns. The heap after a
+close is the heap before the open.
+
+**What it costs** (measured; `docs/HOW-MUSWIRE-WAS-BUILT.md`): see the build
+diary's player section for `MUSWIRE.O88`'s size before and after, the
+package's bss, and the XT figures. The memory a song takes is its own bytes
+plus the ring (8KB in XT mode, 8 or 16KB at 11kHz, §45.18) and the driver's
+pool while it plays.

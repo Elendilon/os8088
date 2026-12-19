@@ -177,6 +177,47 @@ the 286-PLUS folder with this system: they carry the builds of the programs
 made for it, and the other disks in this zip are for the system disks
 above."""),
 
+    ("doom", "DOOM, on a hard disk of its own", """\
+PROGRAMS/DOOM/DOOMHDD.IMG is a 32MB hard disk that starts the protected-mode
+system above with DOOM on it. DOOM needs a 386 or later with a little over
+3MB of memory free above the first megabyte, so a machine with 8MB has
+plenty. A 387 maths coprocessor is used when there is one and is not needed.
+The disk carries the shareware first episode of DOOM, which id Software gave
+away in 1993, unmodified. To play another episode, copy your own DOOM.WAD or
+DOOM2.WAD into the DOOM folder.
+
+To run it in QEMU, from the folder you unpacked this into:
+
+    qemu-system-i386 -m 16 \\
+      -drive file=PROGRAMS/DOOM/DOOMHDD.IMG,format=raw,if=ide -boot c \\
+      -chardev msmouse,id=m0 -serial chardev:m0
+
+Open drive C, then the DOOM folder, and double-click DOOM.O88. DOOM's engine
+is under the GNU General Public License version 2: COPYING is that licence,
+and DOOMSRC.ZIP is the engine's source, the exact commit this build was
+compiled from."""),
+
+    ("duke3d", "Duke Nukem 3D, on a hard disk or four floppies", """\
+PROGRAMS/DUKE3D/DUKEHDD.IMG is a 32MB hard disk that starts the protected-mode
+system above with Duke Nukem 3D on it. PROGRAMS/DUKE3D/DUKE144A.IMG through
+DUKE144D.IMG are four 1.44MB floppies that install Duke Nukem 3D into a
+DUKE3D folder on your hard disk (mount DUKE144A.IMG, open drive A, and run
+DUKEINST.O88). Both need a 386 or later with at least 5.5MB of contiguous
+extended memory free above the first megabyte, so an 8MB or larger machine has
+plenty. A 387 maths coprocessor is used when present and is not needed. The
+images carry the unmodified Shareware v1.3D DUKE3D.GRP from 1996.
+
+To run the hard-disk image in QEMU:
+
+    qemu-system-i386 -m 16 \\
+      -drive file=PROGRAMS/DUKE3D/DUKEHDD.IMG,format=raw,if=ide -boot c \\
+      -chardev msmouse,id=m0 -serial chardev:m0
+
+The game code and Apogee sound library are under the GNU General Public License
+version 2 (COPYING), the Build engine is under Ken Silverman's Build License
+(BUILDLIC.TXT), and DUKESRC.ZIP is the exact pinned chocolate_duke3D commit
+that DUKE32.BIN was compiled from."""),
+
     ("emu", "In an emulator or virtual machine: the pointer without a grab", """\
 1440K/VMSYS144.IMG is a system disk for running os8088 in an emulator or a
 virtual machine. It is OS88-144.IMG with one addition: a driver for the
@@ -337,11 +378,12 @@ ITEMS = [
      "PIXELSTEIN 3D, DrMarco and the rest. Wire Arena is on the second games "
      "disk.",
      [("games360.img", "360KB", "")]),
-    ("xt", "Games disk 2: Wire Arena", True,
+    ("xt", "Games 2: Wire Arena, RobotChess", True,
      "Wire Arena, a first-person arena shooter drawn in text: up to three "
      "bots, or two to four players over a serial cable, a local network or "
      "the internet. It needs the standard system disk; the 128KB machine's "
-     "small system disk refuses it.",
+     "small system disk refuses it. RobotChess is here too, because its "
+     "sound effects made it too big for the first games disk.",
      [("games2-360.img", "360KB", "")]),
     ("xt", "Emulators disk", True,
      "RealDMG, the Game Boy emulator, with the project's own demo cartridge "
@@ -627,6 +669,25 @@ ITEMS = [
      "The demo battle for a Hercules card, with the program, on one 1.44MB "
      "disk.",
      [("vbattleh.img", "1.44MB", "")]),
+    ("progs", "PrintWorks", False,
+     "Desktop publishing for greeting cards, banners, signs, calendars, "
+     "labels, letterhead, envelopes and certificates, with 64 pieces of "
+     "clip art, eight fonts and sixteen borders. It prints to a 9-pin "
+     "dot-matrix printer and runs on VGA, EGA, Hercules and CGA. Each disk "
+     "carries the program, nine sample documents and two drawings to "
+     "import. It is on the everything sets too.",
+     [("printwrk.img", "1.44MB", ""), ("printwrk120.img", "1.2MB", ""),
+      ("printwrk720.img", "720KB", ""), ("printwrk360.img", "360KB", "")]),
+    ("progs", "RobotChess", False,
+     "Chess played by robots drawn in black and white. Each piece walks to "
+     "its square, and a capture becomes a short battle between the two "
+     "robots. They speak through the PC speaker or a Sound Blaster. Play "
+     "the computer at three levels, a friend at the same PC, or watch the "
+     "robots play each other. It is on the second 360KB games disk, the "
+     "720KB system disk for 128KB machines, the 1.44MB software disk for a "
+     "286 or later and the live media too.",
+     [("roboches.img", "1.44MB", ""), ("roboches120.img", "1.2MB", ""),
+      ("roboches720.img", "720KB", ""), ("roboches360.img", "360KB", "")]),
     ("progs", "Weave", False,
      "Web-style programs -- markup, script and formulas -- compiled into one "
      "bundle file and run natively. Carries the runtime, three demo "
@@ -634,6 +695,19 @@ ITEMS = [
      "from.",
      [("weave.img", "1.44MB", ""), ("weave120.img", "1.2MB", ""),
       ("weave720.img", "720KB", ""), ("weave360.img", "360KB", "")]),
+    ("doom", "DOOM", False,
+     "DOOM for a 386 or later, in a window or filling the screen, on a "
+     "hard disk that boots the protected-mode system.",
+     [("doomhdd.img", "32MB", "hard disk")]),
+    ("duke3d", "Duke Nukem 3D", False,
+     "Duke Nukem 3D (Shareware v1.3D) for a 386 or later (8MB+ RAM), in a "
+     "window or fullscreen Mode 13h, as a bootable hard disk or 4-disk "
+     "1.44MB installer set.",
+     [("duke3dhdd.img", "32MB", "hard disk"),
+      ("duke3d144-1.img", "1.44MB", "disk 1 of 4 (installer)"),
+      ("duke3d144-2.img", "1.44MB", "disk 2 of 4"),
+      ("duke3d144-3.img", "1.44MB", "disk 3 of 4"),
+      ("duke3d144-4.img", "1.44MB", "disk 4 of 4")]),
 ]
 
 # --- WHERE EACH IMAGE GOES ---------------------------------------------------
@@ -703,6 +777,14 @@ DEST = {
     # the size alone cannot name them
     "vbattlev.img": "PROGRAMS/VBATTLE/VBATV144.IMG",
     "vbattleh.img": "PROGRAMS/VBATTLE/VBATH144.IMG",
+    # DOOM's hard disk, which is no floppy size
+    "doomhdd.img": "PROGRAMS/DOOM/DOOMHDD.IMG",
+    # Duke Nukem 3D's hard disk and four-disk 1.44MB installer set
+    "duke3dhdd.img": "PROGRAMS/DUKE3D/DUKEHDD.IMG",
+    "duke3d144-1.img": "PROGRAMS/DUKE3D/DUKE144A.IMG",
+    "duke3d144-2.img": "PROGRAMS/DUKE3D/DUKE144B.IMG",
+    "duke3d144-3.img": "PROGRAMS/DUKE3D/DUKE144C.IMG",
+    "duke3d144-4.img": "PROGRAMS/DUKE3D/DUKE144D.IMG",
 }
 
 # The everything sets: disk N of a list goes in the folder of its size.
@@ -731,6 +813,8 @@ PROGRAMS = {
     "2BASIC": ("2BASIC", "2BAS"),
     "Borat Teaches Typing": ("BORATYPE", "BORAT"),
     "Weave": ("WEAVE", "WEAVE"),
+    "PrintWorks": ("PRINTWRK", "PRINT"),
+    "RobotChess": ("ROBOCHES", "ROBO"),
     "Christmas Tree Decorator": ("XMASTREE", "XMAS"),
     "Video Battle": ("VBATTLE", "VBAT"),
     "Windows 3.x programs": ("WIN16", "WIN16"),
@@ -746,7 +830,8 @@ ZIPGROUP = {"live": "live"}     # every other group goes in the main zip
 # THE C64 IS GPL-2-OR-LATER because VICE is, and C64-SPEC 1.2 says in
 # as many words that "the release zip carries COPYING". Its own floppies carry
 # it too -- this is the second copy, for a reader who unpacks the zip and never
-# mounts a disk. (trigger image, source path, path in the zip, description)
+# mounts a disk. (trigger image, source path, path in the zip, description);
+# a trigger may be a tuple of images, any of which brings the extra along.
 EXTRAS = [
     ("c64.img", "apps/c64/COPYING", "PROGRAMS/C64/COPYING",
      "The GNU General Public License version 2, which is the licence the "
@@ -765,6 +850,28 @@ EXTRAS = [
      "The MIT licence on Andre Weissflog's pacman.c, which PaccMan was "
      "ported from. It names him as its copyright holder; the rest of this "
      "release is under the project's own MIT licence."),
+    ("doomhdd.img", "build/doom-src/LICENSE", "PROGRAMS/DOOM/COPYING",
+     "The GNU General Public License version 2, which is the licence DOOM's "
+     "engine is under, because it is id Software's released source by way "
+     "of doomgeneric. It applies to DOOM and to nothing else here; the "
+     "shareware game data on the disk is id Software's, distributed "
+     "unmodified."),
+    ("doomhdd.img", "build/doomsrc.zip", "PROGRAMS/DOOM/DOOMSRC.ZIP",
+     "The source of the DOOM engine this build was compiled from: the "
+     "doomgeneric commit it pins, as one zip. The os8088 side of DOOM is in "
+     "the project's own source, under apps/doom."),
+    (("duke3dhdd.img", "duke3d144-1.img"), "apps/duke3d/COPYING", "PROGRAMS/DUKE3D/COPYING",
+     "The GNU General Public License version 2, which covers the 3D Realms "
+     "Duke Nukem 3D game and audiolib source. It applies to Duke3D and to "
+     "nothing else here; the Shareware v1.3D DUKE3D.GRP data is 3D Realms', "
+     "distributed unmodified."),
+    (("duke3dhdd.img", "duke3d144-1.img"), "apps/duke3d/BUILDLIC.TXT", "PROGRAMS/DUKE3D/BUILDLIC.TXT",
+     "Ken Silverman's Build Engine Source Code License Terms, which cover "
+     "the Build Engine portions of Duke Nukem 3D."),
+    (("duke3dhdd.img", "duke3d144-1.img"), "build/duke3dsrc.zip", "PROGRAMS/DUKE3D/DUKESRC.ZIP",
+     "The source of the Duke3D / Build engine this build was compiled from: "
+     "the chocolate_duke3D commit it pins, as one zip. The os8088 side is in "
+     "the project's own source, under apps/duke3d."),
 ]
 
 # The Mac burner rides in the live zip under a name that says what it is for.
@@ -1156,7 +1263,8 @@ def main():
     # older than it. Its software disks carry no kernel, as APPS-144 does not
     mkern = os.path.join(bd, "megak", KERNFILE)
     mega_boot = {"mega.img", "mega120.img", "megasetup.img", "megasetup120.img",
-                 "megasetup-usb.img", "megasetup.iso"}
+                 "megasetup-usb.img", "megasetup.iso", "doomhdd.img",
+                 "duke3dhdd.img"}
     megas = [os.path.join(bd, n) for _, fs in packed
              for _, n, _, _ in fs if n in mega_boot]
     if megas:
@@ -1165,7 +1273,11 @@ def main():
         mk_t = os.path.getmtime(mkern)
         for p in megas:
             if os.path.getmtime(p) < mk_t:
-                target = "make setup-media" if os.path.basename(p).startswith("megasetup") else "make mega"
+                base = os.path.basename(p)
+                target = ("make setup-media" if base.startswith("megasetup")
+                          else "make doomhdd" if base == "doomhdd.img"
+                          else "make duke3dhdd" if base == "duke3dhdd.img"
+                          else "make mega")
                 print("mkzip: %s is older than %s -- run `%s` again."
                       % (p, mkern, target), file=sys.stderr)
                 return 1
@@ -1176,10 +1288,12 @@ def main():
     have = {name for _, fs in packed for _, name, _, _ in fs}
     extras = []
     for trigger, src, as_name, desc in EXTRAS:
-        if trigger in have:
+        hit = [t for t in ((trigger,) if isinstance(trigger, str) else trigger)
+               if t in have]
+        if hit:
             if not os.path.isfile(src):
                 print("mkzip: %s is in the zip and %s is missing -- refusing to "
-                      "ship it without its licence." % (trigger, src), file=sys.stderr)
+                      "ship it without its licence." % (hit[0], src), file=sys.stderr)
                 return 1
             extras.append((as_name, src, desc))
 

@@ -144,7 +144,9 @@ DATA_IMAGES = ["apps.img", "apps120.img", "apps720.img", "apps360.img",
 # ON-DEMAND data images, read when they have been built: PageDesk's own
 # disks (`make pagedeskdisk`), the 360KB pair among them (PAGEDESK-SPEC
 # 20.22.2.8)
-OPTIONAL_DATA = ["pagedesk.img", "pagedesk120.img", "pagedesk720.img",
+OPTIONAL_DATA = ["volt.img", "volt120.img", "volt720.img", "volt360.img",
+                 "voxelcop.img", "voxelcop120.img", "voxelcop720.img", "voxelcop360.img",
+                 "pagedesk.img", "pagedesk120.img", "pagedesk720.img",
                  "pagedesk360.img", "pagedesk360b.img",
                  # ...and Christmas Tree Decorator's (`make xmastreedisk`), the
                  # plan in tools/os88xmdisk.py: one disk at 1.44MB and 1.2MB,
@@ -421,6 +423,16 @@ def check_setup(v, system=None):
                 check(file_bytes(v, rows[key]) != file_bytes(system, src[key]),
                       "%s: ...and not %s's standard INSTALL.O88"
                       % (v.name, system.name))
+            continue
+        if v.name.endswith("setup-360.img") and key == ("", b"CTRL    DRV"):
+            # THE 360KB SETUP DISK'S CTRL.DRV (SPEC.md 31.17.6): the cut
+            # without the Backup page, which its twin does not carry
+            cut = os.path.join(ROOT, "build", "cpnobak", "ctrl.drv")
+            if check(os.path.isfile(cut), "%s: %s is built" % (v.name, cut)):
+                eq(file_bytes(v, rows[key]), read(cut),
+                   "%s: CTRL.DRV is the CPNOBAK cut" % v.name)
+                check(rows[key][2] == src[key][2], "%s: CTRL.DRV keeps %s's "
+                      "attributes" % (v.name, system.name))
             continue
         check(rows[key][2] == src[key][2] and
               file_bytes(v, rows[key]) == file_bytes(system, src[key]),

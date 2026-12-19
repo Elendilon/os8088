@@ -791,9 +791,18 @@ fsx_mode:
                                 ; ES = KERNEL_SEG): the card's own stride,
                                 ; pages and window step in it - with DI left
     pop bp                      ; past it, where .fill's copy would have (size pass
-    jc fsx_mfail                ; vsp1 r2: the row, its fixup and fsx_vbe were
-    jmp short .filled           ; the kernel's). The desktop's mode is as it
-%ifdef KERN_MEGA                ; was on CF = 1. kern_mega: FSI_SEG is A000h's
+    jnc .filled                 ; vsp1 r2: the row, its fixup and fsx_vbe were
+%ifdef KERN_BIG                 ; the kernel's). The desktop's mode is as it
+    mov ah, EXTF_LEAVE          ; was on CF = 1 - and so is its SHAPE: this is
+    EXTCALL EXT_FSX             ; the one refusal AFTER EXTF_ENTER (4F02h can
+    mov ah, EXTF_UNBLANK        ; fail on a listed mode), so the union and the
+    EXTCALL EXT_FSX             ; dark card come back first, fsx_vndisp 2 -> 1
+    stc                         ; and the exit's pair no-ops (SPEC.md 39.18):
+    jmp fsx_run.out             ; fsx_mfail's two, as it is out of short reach
+%else
+    jmp short fsx_mfail
+%endif
+%ifdef KERN_MEGA                ; kern_mega: FSI_SEG is A000h's
     db 0                        ; SELECTOR, the one VXV_PM handed the image -
 %endif                          ; mega_useg's, as every other row's. (PARITY,
                                 ; never executed: fsx_rtick and the rest of
@@ -2693,8 +2702,16 @@ fsx_rdownf:
     mov [ss:fsx_rvxep], ax      ; half above 1MB, a selector real mode cannot
     mov ax, [vx_ep+2]           ; follow - vx_null's `.text` answer for the
     mov [ss:fsx_rvxep+2], ax    ; bracket (it draws nothing; no cell the
-    mov word [vx_ep], vx_null   ; table keeps reaches the hook, so this is the
-    mov word [vx_ep+2], KERNEL_SEG ; far slot's insurance, W1's EXTD lesson)
+    test byte [vid_avail], VID_A_VESA ; table keeps reaches the hook, so this
+    jz .novx                    ; is the far slot's insurance, W1's EXTD
+    call far [vx_ep]            ; lesson). VX_LEAVE FIRST (SPEC.md 120.28.2):
+    db VX_LEAVE | VX_CONT       ; the bracket's own mode sets reach vid_cga_equip
+.novx:                          ; with the hook on vx_null, so the HiColor DAC
+                                ; is put back here, on the desktop's last
+                                ; frame. vx_prim reads the byte through `.mega`'s
+                                ; readable code selector
+    mov word [vx_ep], vx_null
+    mov word [vx_ep+2], KERNEL_SEG
 %endif
     ; THE TABLE (SPEC.md 53.2.3): banked whole in the park's scratch, then
     ; every byte `stc`, a `retf` before each kept run and at the end, the

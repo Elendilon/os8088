@@ -313,19 +313,21 @@
    "kernel/cpwide.inc",
    "kernel/cpw_drv.inc",
    "kernel/cpw_vid.inc",
-   "kernel/cpw_thm.inc"
+   "kernel/cpw_thm.inc",
+   "kernel/cpw_bak.inc"
   ],
-  "stamped": "326856e52",
-  "strings": "52febd13c8643303",
-  "why": "merge of elendilon (byte-aligned layout, names carry a space) with the VESA/MCGA branch: wide face on MCGA, Force Color live on VESA, the Ink button and the gone restart note - page corrected for the first three; layout pixels are below its detail"
+  "stamped": "db8b28f23",
+  "strings": "86096978a2f1c566",
+  "why": "cpw_bak.inc: the wide Backup page, its three boxes and the waiting bar"
  },
  "CTRL_DRV": {
   "sources": [
-   "kernel/ctrl.inc"
+   "kernel/ctrl.inc",
+   "kernel/cpbak.inc"
   ],
-  "stamped": "c3f78a768",
-  "strings": "841ecd84ecac7f67",
-  "why": "Checked the Dock page labels and controls and documented its initial CGA selections and saved choices."
+  "stamped": "46c1df95c",
+  "strings": "791c7ca518a9b259",
+  "why": "Backup page (SPEC 31.17): section written for Back Up/Restore, the one-drive hold and its toasts; intro names it"
  },
  "CWORD": {
   "sources": [],
@@ -401,6 +403,14 @@
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
  },
+ "DOOM_O88": {
+  "sources": [
+   "apps/doom"
+  ],
+  "stamped": "cffcdf932",
+  "strings": "c73750076ed2d0f1",
+  "why": "checked the merged page against apps/doom: the Sound section (SB16/SB Pro/SB/AdLib effects and FM music, the menu volume, the silent and FM-busy cases) and main's 'Needs a newer os8088' line for an older kernel's SEG_FLAT32 refusal; the rest still describes the program"
+ },
  "DOS": {
   "sources": [],
   "stamped": "e4576a70",
@@ -430,6 +440,24 @@
   "stamped": "24c3d243",
   "strings": "1a85ef959db6ffd7",
   "why": "only an About-card credit line changed (ec45f031 / 'by jggonz'); the page already says the card shows who made it, its credits, or a line about it, so nothing quoted is wrong"
+ },
+ "DUKE3D_O88": {
+  "sources": [
+   "apps/duke3d/duke3d.asm",
+   "apps/duke3d/dukeicon.inc"
+  ],
+  "stamped": "924d5304d",
+  "strings": "d1cdd306200fd641",
+  "why": "checked against duke3d.asm: the loading line reads 'Loading Duke Nukem 3D...', the GRP is the double-clicked DUKE3D*.GRP or DUKE3D.GRP in the launch folder (no root-of-C search), and Full Screen without a Mode 13h display toasts rather than greys; sources narrowed to the package itself so installer changes stop marking this page stale"
+ },
+ "DUKEINST_O88": {
+  "sources": [
+   "apps/duke3d/dukeinst.asm",
+   "apps/duke3d/di_inflate.inc"
+  ],
+  "stamped": "924d5304d",
+  "strings": "213df4c549770e1d",
+  "why": "checked against dukeinst.asm: a stopped or failed install removes DUKE3D.O88/DUKE32.BIN/DUKE3D.GRP, and the toasts (12 MB free, 32 KB clusters refused, wrong or empty disk, bad part/corrupt block, DUKE3D not a folder) are listed; di_inflate.inc added as a source"
  },
  "EMS_DRV": {
   "sources": [
@@ -687,9 +715,9 @@
   "sources": [
    "apps/install"
   ],
-  "stamped": "326856e52",
-  "strings": "0a9e781e9d6c01d6",
-  "why": "merge of elendilon (Setup edition, fullscreen progress at the top right) with the VESA/MCGA branch (the VESA display driver row and its VBE probe): the page carries both and both match apps/install"
+  "stamped": "f13a7fb53",
+  "strings": "5199a263f011b733",
+  "why": "Release 20261218: OS88VER.TXT stamped; installer prompts, manual and archive inventory checked against #490-#496 (Duke3D one-program disks only, no new Setup source or driver)"
  },
  "INTRO_MID": {
   "sources": [],
@@ -835,9 +863,9 @@
    "apps/os88mixui.inc",
    "drivers/sound/sndpkg.inc"
   ],
-  "stamped": "24c3d243",
-  "strings": "3a5158ffe6f55c5b",
-  "why": "only an About-card credit line changed (ec45f031 / 'by jggonz'); the page already says the card shows who made it, its credits, or a line about it, so nothing quoted is wrong"
+  "stamped": "103c472ff",
+  "strings": "60b67f561ae81aa8",
+  "why": "Carry the web guide's correction back: the 360KB apps disk has no MIXER.O88 (release 20261209 CONFLICT)"
  },
  "MOUNTAIN_BMP": {
   "sources": [],
@@ -850,6 +878,14 @@
   "stamped": "e4576a70",
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
+ },
+ "MUSWIRE_O88": {
+  "sources": [
+   "apps/muswire"
+  ],
+  "stamped": "51f31f115",
+  "strings": "3f6b55cb8d5be806",
+  "why": "an XT pauses the song before Download...'s chooser (147.11): one sentence in Playing a song"
  },
  "NET_DRV": {
   "sources": [
@@ -1075,6 +1111,14 @@
   "strings": "9dede25f102f6dff",
   "why": "the menu-bar toast leaves no clock digit beside No REDLINE.CFG to apply (kernel, SPEC.md 59.8.2); text unchanged"
  },
+ "ROBOCHES_O88": {
+  "sources": [
+   "apps/roboches"
+  ],
+  "stamped": "20b15dab6",
+  "strings": "9b21f24544be0f66",
+  "why": "Sound Blaster and AdLib sound (SPEC.md 142.6): the Sound section and the games2-360 disk checked against the program"
+ },
  "ROBOMONO_F88": {
   "sources": [],
   "stamped": "e4576a70",
@@ -1117,9 +1161,9 @@
   "sources": [
    "drivers/saver"
   ],
-  "stamped": "2acce44da",
-  "strings": "f78a3f5162dc626e",
-  "why": "Added optional 16-colour planar SYSTEM/COFFEE.VGA sprite sheet for Flying Coffee"
+  "stamped": "470de94f9",
+  "strings": "dced87ee85a2a8f9",
+  "why": "three pictures added (Rain, Wind and Rain, Digital Rain): the list, the eight boxes in two columns and three shots"
  },
  "SCRIBE_O88": {
   "sources": [
@@ -1251,9 +1295,9 @@
  },
  "SYSTEM_CFG": {
   "sources": [],
-  "stamped": "e4576a70",
+  "stamped": "46c1df95c",
   "strings": null,
-  "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
+  "why": "Good-to-know bullet: the Control Panel's Backup page carries SYSTEM.CFG to a new disk"
  },
  "TALLX_F88": {
   "sources": [],
@@ -1305,9 +1349,9 @@
   "sources": [
    "apps/thewire"
   ],
-  "stamped": "6709a3edc",
-  "strings": "08bd8dd65424abc1",
-  "why": "size pass vsp1: strings folded onto longer strings' tails and code moved; no text, key or menu a user reads changed"
+  "stamped": "d8cca7ea7",
+  "strings": "691baa84159082ee",
+  "why": "Documented Add to Disk Sticky App placement into STIKAPPS and skipped desktop shortcut prompt (SPEC.md 92.17.3)"
  },
  "THMPAL_DRV": {
   "sources": [
@@ -1378,9 +1422,9 @@
   "sources": [
    "apps/tracker"
   ],
-  "stamped": "e4576a70",
-  "strings": "4e39f41bcd912901",
-  "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
+  "stamped": "e75ad2694",
+  "strings": "3995639464126c7a",
+  "why": "the ring stream moved verbatim into trkring/trkstream/trkfeed.inc for Music Wire's player; Tracker's bytes are identical in all seven builds, no user-visible string changed"
  },
  "TURKISH_MID": {
   "sources": [],
@@ -1424,17 +1468,17 @@
    "kernel/vidext.inc",
    "kernel/ctrl.inc"
   ],
-  "stamped": "47f959cc6",
+  "stamped": "4b2064392",
   "strings": "a425ab9eab9331fd",
-  "why": "Added that the 360 KB system disk does not carry VESA.DRV (SPEC.md 24.3.1.6); the rest was unchanged."
+  "why": "286 or better (the driver's own header: a 286 with VBE 1.2 qualifies), carried back from the web guide"
  },
  "VIDEO_O88": {
   "sources": [
    "apps/video"
   ],
-  "stamped": "5af7dfd33",
+  "stamped": "4b2064392",
   "strings": "d119b4b8c9a21824",
-  "why": "Read git diff 893382259 -- apps/video against the page: the only string change is five MCGA card lines (CGA colour/Mode X via 256 colours, the three refusals) MOVED from video.asm into the cold part vcold.inc with the copy and the 16bpp poster (120.23.1); no text, key or menu changed. The page's 256-colour/VESA paragraph and its Files paragraph (a copy on another screen, the card says why) still describe MCGA and depth play at the page's level; a cold part that will not load leaves the one-bit poster, below that level. Stamped unchanged"
+  "why": "captions match the captured shots (Sin City, Trackmania), carried back from the web guide"
  },
  "VMMOUSE_DRV": {
   "sources": [
@@ -1516,9 +1560,9 @@
   "sources": [
    "apps/win16"
   ],
-  "stamped": "492027cb4",
-  "strings": "60b62591a5fcb95f",
-  "why": "carried back the web guide's corrections: the system volume's drive letter in Needs Sys Disk / Not Saved (ctrl.inc appends it), and WIN16 runs Windows 3.1 programs too"
+  "stamped": "06c7864b8",
+  "strings": "61cac43d8ee4bf1f",
+  "why": "SkiFree round: the OEM font is Terminal - one sentence added under Fonts and colours; the hole clip is below the page's detail"
  },
  "WIN16_TXT": {
   "sources": [

@@ -75,6 +75,15 @@ D apps/snddiag/sdlab.inc sl_buf       # the DMA lab's low buffer (SPEC.md
 D apps/snddiag/sdlab.inc sl_buf+2     # ...and its high one, claimed from the
                                          # top on purpose: the 8237 reads it in
                                          # the HIGHMEM run; freed with the other
+D apps/doom/doom.asm dm_rseg            # DOOM's sound ring (SPEC.md 141.6.2): the
+                                         # card's DMA reads it while the stream is
+                                         # open; HC_SND_CLOSE frees it
+D apps/duke3d/duke3d.asm dk_rseg        # Duke3D's sound ring (SPEC.md 144.4): the
+                                         # card's DMA reads it while the stream is
+                                         # open; HC_SND_CLOSE frees it
+D apps/voxelcop/voxelcop.asm vc_rseg    # VoxelCopter's sound ring (SPEC.md 146.3):
+                                         # the card's DMA reads it while the stream
+                                         # is open; HC_SND_CLOSE frees it
 D kernel/diskops.inc MEM_K_CLONE         # the disk cloner's buffer: the int 13h
                                          # target for the whole of one clone,
                                          # freed at its end
@@ -187,15 +196,6 @@ C drivers/sound/volume.inc volume_save   # the VOLUME popup's save-under, held
 C drivers/xmem/xmem.asm @xm_hma          # the HMA image's read buffer, claimed and
                                          # freed inside the one xm_hma call
 
-N drivers/saver/svcoffee.inc sv_cf_vseg   # SAVER.DRV's Flying Coffee art (main's #455,
-                                         # SPEC.md 79.5.12): SYSTEM/COFFEE.VGA read
-                                         # into a 5KB claim when the mode starts and
-                                         # held for the whole saver session. It is
-                                         # read through [sv_cf_vseg] once a frame, so
-                                         # a relocation proc rewriting that one word
-                                         # would let it declare. A finding, recorded
-                                         # at the merge of main
-
 # --- shared SDK includes -------------------------------------------------------
 
 C apps/os88ui.inc bp+OS88UI_DR_SEG       # a dropdown list's save-under, held while
@@ -252,6 +252,19 @@ C apps/paint/paint.asm pt_gseg           # the GIF/BMP read staging, inside one
                                          # target, [pt_gbase] derived off it
 C apps/paint/paint.asm pt_lzwseg         # the GIF codec's tables, claimed for the
                                          # length of one file and freed after it
+C apps/printwrk/pw_print.c ovl_print_run:pseg  # PrintWorks' 4KB print band, claimed
+                                         # and freed inside one ovl_print_run (one
+                                         # Print/Export command); every sheet is
+                                         # rasterised into it and written out
+                                         # before the call returns (PRINTWORKS-SPEC)
+C apps/printwrk/pw_pwx.c ovl_import_image:src_seg  # the 16KB raw graphic of one
+                                         # Import Graphic command: the
+                                         # OSAPI_FILE_READ target, decoded and
+                                         # freed inside one ovl_import_image
+C apps/printwrk/pw_pwx.c ovl_import_image:dst_seg  # the 8KB decoded 4bpp image of
+                                         # the same command, copied into the
+                                         # movable pw_imp_seg and freed before
+                                         # ovl_import_image returns
 C apps/chart/chart.asm ct_stgseg         # the read's staging, inside one callback,
                                          # a file read's target throughout
 C apps/texpad/tpexport.inc tp_expseg     # the export, grown as the file is
@@ -462,6 +475,9 @@ D apps/vbattle/vbattle.asm vb_ring       # the card's ring, page-safe: the Sound
                                          # stream is open; claimed for each play
                                          # (vb_load), freed when the bracket
                                          # returns (vb_between)
+D apps/volt/pcm.inc pcm_ring             # Sound Blaster DMA reads this page-safe
+                                         # ring during menu recordings or race engines
+                                         # (§145.2). Close the stream before freeing it.
 D apps/1942/pcm.inc n_pcmseg             # the 13KB PCM rings, page-safe, inside the
                                          # fsx bracket - the card DMAs out of them
 D apps/midirack/mrout.inc mrb_seg        # the external ring, page-safe: claimed at
@@ -584,6 +600,13 @@ X apps/win16/w16mem.inc @w16_garena      # NOT A CLAIM: OSAPI_MEM_HUGE with AX =
                                          # MEMH_AVAIL - the arm's ask for the pool's
                                          # best run, to SIZE the third arena; the
                                          # arena itself is claimed by W16VCLAIM
+X apps/win16/w16load.inc w16_tsto        # kern_mega's arm only: the STORE (SPEC.md
+                                         # 124.34.1), one OSAPI_MEM_HUGE claim,
+                                         # HUGE_NOBRIDGE, in the POOL above 1MB. Not
+                                         # a wall: the pool packs a huge block like
+                                         # any unpinned one, rebasing its windows,
+                                         # and OSAPI_MEM_MOVABLE refuses a selector
+                                         # above 1MB, so there is nothing to declare
 X apps/os88huge.inc @hw_claimfit         # NOT A CLAIM: OSAPI_MEM_HUGE with AX = 0,
                                          # the cell's ASK, first, so a hold too big
                                          # costs no claim and no pack of the pool
@@ -614,6 +637,24 @@ X apps/doom/doom.asm dm_arena_sel        # kern_mega-only (SPEC.md 141): DOOM's 
                                          # rebases both its 64KB windows and its
                                          # SEG_FLAT32 LDT pair; OSAPI_MEM_MOVABLE
                                          # refuses selectors above 1MB
+X apps/duke3d/duke3d.asm @dk_entry       # NOT A CLAIM: OSAPI_MEM_HUGE with AX = 0,
+                                         # HUGE_NOBRIDGE - queries the largest
+                                         # contiguous pool run above 1MB before
+                                         # sizing Duke3D's 32-bit flat arena (SPEC.md 144)
+X apps/duke3d/duke3d.asm dk_arena_sel    # kern_mega-only (SPEC.md 144): Duke3D's
+                                         # 5.5-16MB 32-bit flat arena is an
+                                         # OSAPI_MEM_HUGE HUGE_NOBRIDGE block above
+                                         # 1MB; pool compaction rebases its SEG_FLAT32
+                                         # LDT pair and 64KB windows
+X apps/voxelcop/voxelcop.asm @vc_entry   # NOT A CLAIM: OSAPI_MEM_HUGE with AX = 0,
+                                         # HUGE_NOBRIDGE - queries the largest
+                                         # contiguous pool run above 1MB before
+                                         # sizing VoxelCopter's 32-bit arena (SPEC.md 146)
+X apps/voxelcop/voxelcop.asm vc_arena_sel # kern_mega-only (SPEC.md 146): VoxelCopter's
+                                         # 2-4MB 32-bit flat arena is an
+                                         # OSAPI_MEM_HUGE HUGE_NOBRIDGE block above
+                                         # 1MB; pool compaction rebases its SEG_FLAT32
+                                         # LDT pair and 64KB windows
 X apps/realdmg/rwaot.inc rw_aseg+bx      # a precompiled cartridge's CODE IMAGES,
                                          # each a CS the worker runs in: its frame
                                          # holds one at every pre-emption, which
@@ -644,16 +685,13 @@ X apps/waverack/wrrec.inc wc_useg+bx   # a take's staging units, which the
                                          # while the UI writes the full ones: a
                                          # move needs the worker parked; held for
                                          # one take
-
-C apps/printwrk/pw_print.c ovl_print_run:pseg  # PrintWorks' print band (main's
-                                         # #454): claimed and freed inside one Print
-                                         # command, on every way out of ovl_print_run
-C apps/printwrk/pw_pwx.c ovl_import_image:src_seg  # the picture import's file
-                                         # buffer, read, decoded and freed inside
-                                         # one Import command
-C apps/printwrk/pw_pwx.c ovl_import_image:dst_seg  # the import's decode target,
-                                         # copied into pw_imp_seg and freed inside
-                                         # the same Import command
+C apps/thewire/thewire.asm @wr_cfgload   # the cold module's sector buffer
+                                         # (SPEC.md 92.17.1): claimed and freed
+                                         # inside wr_cfgload at the first wake,
+                                         # pinned across the one raw
+                                         # OSAPI_FILE_READ_AT whose ES:BX it is
+                                         # and the copy into the bss; every
+                                         # path past the claim frees it
 
 # --- packages: bucket N - pinned with no valid reason yet (the backlog) --------
 

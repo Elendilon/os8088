@@ -171,6 +171,12 @@ w16_gate:
     jb short $+5
     mov bx, W16_TRN - 1
 %endif
+%ifdef W16_TRSTOP                  ; ...or the W16_TRN before call W16_TRSTOP:
+    cmp bx, W16_TRSTOP              ;   the ring frozen there (its last entry
+    jb short $+9                    ;   taking every call after), the count too
+    mov bx, W16_TRSTOP - 1
+    dec word [w16_trn]
+%endif
     and bx, W16_TRN - 1
     shl bx, 1
     mov [w16_trc + bx], ax
@@ -202,8 +208,7 @@ w16_gate:
     shl bx, 1
     add bx, w16_bind
     mov al, [bx + W16B_ARGB]
-    cbw
-    mov [w16_nargb], ax
+    call w16_argb
     call w16_dispatch               ; AX(:DX) = the result, or [w16_pend]
     mov [w16_rax], ax
     mov [w16_rdx], dx
@@ -226,6 +231,17 @@ w16_gate:
     call w16_dcpark                 ;   (SPEC.md 124.25.5)
     jmp w16_tohost
 
+; w16_argb - AL = a slot's W16B_ARGB byte: AX = [w16_nargb] = its argument
+; bytes, sign-extended (InitTask's -2), W16B_DRAW taken off (SPEC.md 124.35.1)
+w16_argb:
+    cbw                             ; (sets no flag)
+    test al, al
+    js .n
+    and al, ~W16B_DRAW & 0xFF
+.n:
+    mov [w16_nargb], ax
+    ret
+
 ; -----------------------------------------------------------------------------
 ; w16_dispatch - run slot BX's handler (SPEC.md 124.19.2), with AX = the
 ; argument bytes as the gate always gave it. Part 0 is the image's own,
@@ -234,6 +250,14 @@ w16_gate:
 ; handler returns.
 ; -----------------------------------------------------------------------------
 w16_dispatch:
+    mov al, [bx + W16B_ARGB]        ; a call that draws: its DC may have a
+    and al, 0xC0                    ;   child's hole, and part 9 runs it
+    cmp al, W16B_DRAW               ;   once a band (SPEC.md 124.35.1)
+    jne w16_dispatch1
+    SCALL w16s_holes
+    jc w16_dispatch1
+    ret
+w16_dispatch1:
     mov al, [bx + W16B_PART]
     and al, ~W16B_NORET & 0xFF
     cmp al, W16B_MISS               ; (before W16B_MDC: 7Fh has its bit)
@@ -305,24 +329,26 @@ w16_dispatch:
     mov [w16_missi], ax
     jmp w16_missed
 .dcf:                               ; a text call (SPEC.md 124.24.4): in the
-    push ax                         ;   dialog face while the DC holds its
-    mov ax, [w16_dface]             ;   font and came with the System font's
-    cmp word [w16_font], W16_HFDLG
-    jne .nof
-    or ax, ax
-    jz .nof
+    push ax                         ;   face of the DC's font when it is one
+    mov ax, [w16_font]              ;   of W16_HFDLG, W16_HFDLR, W16_HFCOU
+    sub ax, W16_HFDLG               ;   (124.34.9), W16_HFTRM (124.35.2),
+    cmp ax, 3                       ;   whatever face the DC came with, then the face
+    ja .nof                         ;   it had again
+    cmp word [w16_dface], 0
+    je .nof
+    push bx
+    mov bx, ax
+    shl bx, 1
+    mov ax, [w16_dface + bx]
+    pop bx
     xchg ax, [w16_face]
-    cmp ax, [w16_sface]
-    jne .back
-    pop ax
-    call .go
     push ax
-    mov ax, [w16_sface]
-    mov [w16_face], ax
-    pop ax
+    mov al, [bx + W16B_PART]
+    and al, ~(W16B_NORET | W16B_MDC | W16B_RES) & 0xFF
+    call .go
+    pop word [w16_face]
+    add sp, 2                       ; (the part's byte, kept for .nof)
     ret
-.back:
-    mov [w16_face], ax
 .nof:
     pop ax
     jmp .go
@@ -575,8 +601,7 @@ w16_cbdone:
     shl bx, 1
     shl bx, 1                       ; * W16B_SIZE
     mov al, [w16_bind + bx + W16B_ARGB]
-    cbw
-    mov [w16_nargb], ax
+    call w16_argb
     mov ax, KERNEL_SEG
     mov es, ax
     mov ax, [w16_cbax]
@@ -719,3 +744,62 @@ w16_i21_off:
     pop es
     pop ax
     jmp w16x_off
+
+; -----------------------------------------------------------------------------
+; w16_modof - AX = an hModule, as GetModuleFileName (w16k_getmodfn) takes it:
+; CF=0 a library's, SI -> its record (w16_libof's); CF=1 DX = the folder,
+; AL = the volume and DI -> the 8.3 name of the task whose handle it is -
+; another task's out of the context it is parked in, the name copied to
+; w16_tname - else the current program's (SPEC.md 124.34.1.4). WordPerfect
+; 5.2's shared code compares WPCDLL.EXE's folder with its own. Keeps BX, CX
+; -----------------------------------------------------------------------------
+w16_modof:
+    call w16_libof
+    jnc .out
+    push bx
+    push cx
+    mov dx, [w16_dir]
+    mov cl, [w16_vol]
+    mov di, w16_name
+    mov si, w16_task
+    mov bx, W16_MAXTASK
+.t:
+    cmp byte [si + W16K_ST], W16KS_FREE
+    je .n
+    cmp ax, [si + W16K_H]
+    jne .n
+    mov si, [si + W16K_CTX]
+    or si, si
+    jz .own                         ; (the current one: its own)
+    push ds
+    push es
+    push ds
+    pop es
+    mov ds, si                      ; its context block
+    mov dx, [w16_name_bo + w16_dir - w16_name]
+    mov cl, [w16_name_bo + w16_vol - w16_name]
+    mov si, w16_name_bo
+    mov di, w16_tname
+    push cx
+    mov cx, 7
+    cld
+    rep movsw
+    pop cx
+    pop es
+    pop ds
+    mov di, w16_tname
+    jmp short .own
+.n:
+    add si, W16K_SIZE
+    dec bx
+    jnz .t
+.own:
+    mov al, cl
+    pop cx
+    pop bx
+    stc
+.out:
+    ret
+%if w16_dir < w16_name || w16_vol >= w16_l1
+  %error "w16_modof: the folder and volume are not in the context's w16_name range"
+%endif

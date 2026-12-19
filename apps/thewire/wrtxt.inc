@@ -134,6 +134,7 @@ wr_s_adding: db 'Adding ', 0
 wr_s_file:   db ' file', 0
 wr_s_files:  db ' files', 0
 wr_s_added:  db ' added to your disk', 0
+wr_s_addstik: db ' added to Sticky Apps', 0         ; OS88_F_STIK (92.17.3)
 wr_s_addram: db ' added to the RAM disk', 0      ; ...and where an archive with
                                                 ; no WAH_PROGRAM lands (92.8)
 wr_s_loaded: db 'Loaded ', 0
@@ -170,6 +171,8 @@ wr_s_clen:   db 'content-length:', 0            ; matched case-blind
 wr_p_pkg:    db 'pkg/', 0
 wr_p_pic:    db 'pic/', 0
 wr_f_cat:    db 'catalog.bin', 0
+wr_f_idx:    db 'wire.idx', 0           ; the index (92.16.2)
+wr_x_cat:    db '.CAT', 0               ; ...and a catalog it lists
 wr_x_o88:    db '.O88', 0
 wr_x_pic:    db '.PIC', 0
 wr_x_wpk:    db '.WPK', 0               ; an archive record's file (92.13)
@@ -177,7 +180,4 @@ wr_s_k       equ wr_x_wpk + 3           ; ...whose last letter is the 'K' every
                                         ; kilobyte figure ends in
 
 ; --- WIRE.CFG (SPEC.md 19.9, 92.4) -------------------------------------------
-wr_cfg_name: db 'WIRE.CFG', 0
-wr_d_system: db 'SYSTEM', 0
-wr_d_appdat: db 'APPDATA', 0
 wr_def_pfx:  db '/wire/', 0

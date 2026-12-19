@@ -82,14 +82,15 @@ in_driver_scan:
     push es
     push ds
     pop es
-    mov di, in_log              ; 256 bytes of the (still empty) run log
+    mov di, in_tbuf             ; 512 of the heading band's scratch: no
+                                ; paint holds it (in_log is 378 bytes)
     mov ax, 4F00h
     int 10h
     pop es
     pop bp
     cmp ax, 004Fh
     jne .video
-    mov si, in_log              ; (SI is this proc's: popped at .out)
+    mov si, in_tbuf             ; (SI is this proc's: popped at .out)
     lodsw
     cmp ax, 'VE'
     jne .video
@@ -303,7 +304,7 @@ in_drvhints: dw .sound, .ether, .ems, .cd, .vesa
 .ether: db 'NE1000/2000, 3Com or PCI RTL8139 card.    ', 0
 .ems:   db 'For LIM expanded-memory boards.          ', 0
 .cd:    db 'For an IDE/ATAPI CD-ROM drive.            ', 0
-.vesa:  db 'VBE 1.2+ card: 800x600 and 1024x768.      ', 0
+.vesa:  db 'VBE or SVGA card: 800x600 and 1024x768.   ', 0
 
 in_drvvids: dw .vga, .herc, .cga, .ega, .vesa, .mcga   ; by OSAPI_VIDEO's kind
 .vga:  db 'Display detected: VGA', 0

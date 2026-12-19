@@ -3211,8 +3211,11 @@ wm_destroy:
     pop cx
     pop bx
     pop ax
-    call wm_paint_dmg
-    jmp kret_di
+    jmp wm_rz_paint.dmg         ; `call wm_paint_dmg / jmp kret_di`, which is
+                                ; wm_rz_paint's tail byte for byte: KERNEL SIZE
+                                ; PASS 24, -3 (the same two instructions on the
+                                ; same frame - kent_di's six words - and one
+                                ; near jump more, once a window destroyed)
 
 ; -----------------------------------------------------------------------------
 ; wm_destroy_seg - destroy every window whose callbacks live in segment AX
@@ -3796,8 +3799,9 @@ wm_hide_b:
     mov byte [wm_dmg_npro], 1   ; either (SPEC.md 11.103.3): it was never
 .pd:                            ; wm_top
 %endif
-    call wm_paint_dmg
-    jmp kret_di
+    jmp wm_rz_paint.dmg         ; its `call wm_paint_dmg / jmp kret_di`, on
+                                ; this frame's kent_di words: KERNEL SIZE PASS
+                                ; 24, -3 (wm_destroy's, above, is the other)
 
 ; -----------------------------------------------------------------------------
 ; wm_fs_drop - release the fullscreen latch if BX holds it (module internal)
@@ -4136,7 +4140,7 @@ wm_snap_ax:
                                 ; Two instructions and a stack slot; the record
                                 ; is put back below before anything else can
                                 ; see it
-    mov ax, cx
+    xchg ax, cx                 ; (CX reloaded next: xchg is mov's 1 byte)
     mov cx, [bx+W_W]
     call wm_zoom_xmax           ; DX = the largest x this width may take on the
     pop word [bx+W_X]           ; window's OWN display (SPEC.md 39.17.2), and
@@ -4145,7 +4149,7 @@ wm_snap_ax:
     pop dx                      ; to walk 7px right and sat with the desktop's
     pop cx                      ; dither showing down its left (11.95.2.1).
     ja .pop                     ; `pop` writes no flags, so the cmp carries
-    mov ax, cx                  ; would hang off: leave it unsnapped, and it
+    xchg ax, cx                 ; would hang off: leave it unsnapped, and it
 .pop:                           ; simply misses the fast path
     pop cx
 .out:
@@ -4209,7 +4213,7 @@ wm_snap_w:
     push cx
     push dx
     push ax
-    mov cx, ax                  ; wm_flush_ck judges a CANDIDATE pair, which is
+    xchg cx, ax                 ; wm_flush_ck judges a CANDIDATE pair, which is
     mov ax, [bx+W_X]            ; what this width still is (SPEC.md 11.95.2)
     call wm_flush_ck
     pop ax                      ; (pop writes no flags, so CF carries out)
@@ -4268,7 +4272,7 @@ wm_snap_w:
     pop ax                      ; instead (pop writes no flags)
     jb .pop
 .take:
-    mov ax, dx
+    xchg ax, dx                 ; (DX popped next)
 .pop:
     pop dx
     pop cx
@@ -5161,11 +5165,8 @@ wm_dmg_union:
     jne .outside
     cmp dx, [si+6]
     jne .outside
-    clc
-    jmp short .out
-.outside:
-    stc
-.out:
+    CLC_OR_STC .outside         ; CF alone answers: rect_get's `inc`s
+.out:                           ; rewrite every other flag (PR 490)
     pop si
     call rect_get               ; preserves CF
     dw wm_cl_ox1
@@ -9041,8 +9042,10 @@ wm_cov_rect:
 wm_su_sub:
     call rect_put
     dw wm_su_sx1
-    mov word [wm_su_son], 1
-    ret
+    jmp wm_su_piece.son         ; `mov word [wm_su_son], 1 / ret`, which is
+                                ; wm_su_piece's tail byte for byte: KERNEL SIZE
+                                ; PASS 24, -4 (the same store and return, and
+                                ; one near jump more, once a window drawn)
 
 ; -----------------------------------------------------------------------------
 ; wm_su_srect - which rect is wm_su_try about to put back?
@@ -10419,6 +10422,7 @@ wm_su_piece:
     mov [wm_su_sx2], ax
     mov ax, [si+WCR_Y2]
     mov [wm_su_sy2], ax
+.son:                           ; (wm_su_sub's tail too)
     mov word [wm_su_son], 1
 .out:
     ret

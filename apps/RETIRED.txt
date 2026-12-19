@@ -89,3 +89,37 @@ local      doom        # SPEC.md 141. 32-bit protected-mode DOOM for kern_mega o
                        # DOOM1.WAD, DOOM.WAD, DOOM2.WAD, FREEDOOM.WAD), neither of
                        # which is committed or redistributed on standard images.
                        # `make doom` / `make doomhdd` build it standalone.
+local      duke3d      # SPEC.md 144. 32-bit protected-mode Duke Nukem 3D for
+                       # kern_mega on 386+: requires the upstream GPLv2
+                       # chocolate_duke3D C source (fetched by
+                       # tools/setup-duke3d.sh into build/duke3d-src/ to
+                       # compile DUKE32.BIN) and DUKE3D.GRP (Shareware v1.3D or
+                       # full game), neither of which is committed or
+                       # redistributed on standard images. `make duke3d` /
+                       # `make duke3dhdd` build it standalone.
+local      deskcalc    # SPEC.md 110.16. Desk Calculator Sticky App: distributed
+                       # via The Wire (`make deskcalc` -> DESKCALC.O88,
+                       # `make deskcalc-wpk` -> DESKCALC.WPK with --home
+                       # STIKAPPS) rather than pre-installed on the tight
+                       # system floppies or live payload.
+local      deskmix     # SPEC.md 110.17. Mixer Sticky App: distributed via The
+                       # Wire (`make deskmix` -> DESKMIX.O88, `make deskmix-wpk`
+                       # -> DESKMIX.WPK with --home STIKAPPS) rather than
+                       # pre-installed on the tight system floppies or live
+                       # payload.
+local      deskcd      # SPEC.md 110.18. Desk CD Sticky App: distributed via The
+                       # Wire (`make deskcd` -> DESKCD.O88, `make deskcd-wpk` ->
+                       # DESKCD.WPK with --home STIKAPPS) rather than
+                       # pre-installed on the tight system floppies or live
+                       # payload.
+local      voxelcop    # SPEC.md 146. 32-bit protected-mode VoxelCopter for
+                       # kern_mega on 386+: requires clang -target i386-none-elf
+                       # to compile VOXEL32.BIN (embedded as Part 0 inside
+                       # VOXELCOP.O88). Self-contained with zero external WAD/GRP
+                       # assets. `make voxelcop` / `make voxelcopdisk` /
+                       # `make voxelcophdd` build it standalone.
+local      muswire     # SPEC.md 147.10. Music Wire: distributed via The Wire
+                       # (`make build/muswire.o88` -> MUSWIRE.O88, kind 4 Media)
+                       # rather than pre-installed on the system floppies or
+                       # the live payload - the owner's decision, 2026-12-19.
+                       # `make muswiretest` builds its gate disks.

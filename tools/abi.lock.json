@@ -12,8 +12,8 @@
   "version": 13
  },
  "VX_ABI_VER": {
-  "fingerprint": "cff82afaef92521313eef9a96811930d1d78ebf5bb77b3eedeab62f7028d02cc",
-  "version": 8
+  "fingerprint": "c21ea8619f1670562417afc00b2b9d079224f73a66bb750ee30f60bfec6a39b2",
+  "version": 9
  },
  "XM_ABI_VER": {
   "fingerprint": "114f77439b31382fb16b939b64cda26da58be28cebac546af3f9223102db339b",
@@ -3086,6 +3086,76 @@
    "guard": "PKG_FMT",
    "reason": "OSAPI_FS_OP: DX bit 15 = OSAPI_FS_FEED (SPEC.md 12.8.12), a bit of a byte count no caller reaches (2GB); every package and driver built before sets none and runs unchanged, so no bump. OS88_FS_FEED in the C SDK",
    "to": 13
+  },
+  {
+   "fingerprint": "785b77e4d32be73435da34ba4c761a9b9bb40f01afc0b082b6c5a5c8b4d7d046",
+   "from": 8,
+   "guard": "VX_ABI_VER",
+   "reason": "SPEC.md 120.28 / 120.10: VX_ABI_VER 8 -> 9. A 15bpp record's class byte moved from VXC_D16 to VXC_D15 (bit 5), and VXV_INFO(0FFh) gained AX = 0 = a native SVGA card with no VBE (DI = its chip name). Both change what an existing record or answer MEANS, 120.10's own case for a step: an old CTRL.DRV/CPWIDE.DRV would apply a 15bpp row as 256 colours and an old HIBER.DRV would 4F03h a card with no VBE and drop every wake to the VGA. The step makes an old/new kernel-image pair a refused attach and a VGA desktop. (The PR's earlier 8 -> 8 'additive' entry is withdrawn.) The VX_LEAVE selector of the same step is the 9 -> 9 entry after this one (funded by kernel size pass 24)",
+   "to": 9
+  },
+  {
+   "fingerprint": "c21ea8619f1670562417afc00b2b9d079224f73a66bb750ee30f60bfec6a39b2",
+   "from": 9,
+   "guard": "VX_ABI_VER",
+   "reason": "SPEC.md 120.28.2 / 120.3: VX_LEAVE = 18 (vid_cga_equip's hook before every colour BIOS mode set while the image is attached, and kern_mega's FSXF_REAL bracket drop): a native OTI-077 or WD90C3x at 15/16bpp puts its SC11487 DAC back out of HiColor. VX_BK moves 18 -> 19 and VX_NSEL 19 -> 20. Inside the unshipped VX_ABI_VER 8 -> 9 step above, so no further bump: no image or kernel built at 9 has shipped, and an 8 pair is already refused on the attach's AH compare",
+   "to": 9
+  },
+  {
+   "fingerprint": "c53b01b3e90353baa86a69e9e7b25319e16e2778699cea77fdf1bda4b5f3a27d",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OSAPI_DESK_ITEM: a driver's network link (AL 3/2) and OSAPI_NET_MARK, SPEC.md 147.9",
+   "to": 13
+  },
+  {
+   "fingerprint": "73150cef902fe7481d98b7e516474f1d7ea544e42880f81d3e9da2c5fbb06a43",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OSAPI_DESK_ITEM: a driver's network link (AL 3/2) and OSAPI_NET_MARK, SPEC.md 147.9",
+   "to": 14
+  },
+  {
+   "fingerprint": "04f076ade84202628c1b674b4dce34cc1d9c95611b38f685e33c390413af5c62",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "OSAPI_NET_MARK: a driver's network link row on the desktop (SPEC.md 147.9)",
+   "to": 13
+  },
+  {
+   "fingerprint": "8bbb455e8a1575b0e9f5336b394b9f64f3a07f87117d0926fe3a9bfca394f158",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "OSAPI_NET_MARK: a driver's network link row on the desktop (SPEC.md 147.9)",
+   "to": 14
+  },
+  {
+   "fingerprint": "6ddfbe31918f4c340a1161c9b915f933f22f0faf2d94d7e74de34967d1844aa5",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "Merge main into Music Wire; OSAPI_NET_MARK's comments now cite SPEC.md 147.9 (VoxelCopter took 146)",
+   "to": 13
+  },
+  {
+   "fingerprint": "7acd8b86f417ca56310482bcee071975e0c8935a562cbbb40e2509767e89409b",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "Merge main into Music Wire; OSAPI_NET_MARK's comments now cite SPEC.md 147.9 (VoxelCopter took 146)",
+   "to": 14
+  },
+  {
+   "fingerprint": "bd320b6899ce55adc001d6c827e77bd56cf9c6f79f3b63ff5914553610f16aae",
+   "from": 13,
+   "guard": "PKG_FMT",
+   "reason": "Music Wire leaves the OS disks for The Wire (SPEC 147.9/147.10): the desktop NETWORK link and OSAPI_NET_MARK (#505) are withdrawn. No bump: only ETHER.DRV, rebuilt with the kernel, ever set the mark, and a row that still carried 'N' is stored as 0 - an ordinary link.",
+   "to": 13
+  },
+  {
+   "fingerprint": "2f9fdc22e0080493ee6c6906246dfb4d61c383336e58ae12f32f80ac80e57052",
+   "from": 14,
+   "guard": "DRV_VER",
+   "reason": "Music Wire leaves the OS disks for The Wire (SPEC 147.9/147.10): the desktop NETWORK link and OSAPI_NET_MARK (#505) are withdrawn. No bump: only ETHER.DRV, rebuilt with the kernel, ever set the mark, and a row that still carried 'N' is stored as 0 - an ordinary link.",
+   "to": 14
   }
  ]
 }

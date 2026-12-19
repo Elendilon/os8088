@@ -188,10 +188,12 @@ Useful in this repo:
   manager. Those two break in ways that only show up as a hang.
 - `claude --permission-mode acceptEdits` if you're tired of approving edits to
   `.inc` files; keep approvals on for `Bash` so you see what it boots.
-- Eight project skills live in `.claude/skills/` and Claude Code picks them up
-  automatically: releases, C ports, native game ports, fork reviews, stale PR
-  refreshes, functional checks, colour faces and hardware-style faces. Codex
-  discovers the same sources through `.agents/skills/`. The
+- Project skills in `.claude/skills/` cover releases, C ports, native game
+  ports, fork reviews, stale PR refreshes, functional checks, colour faces
+  and hardware-style faces. For vehicle audio, use
+  [`/engine-sounds`](.claude/skills/engine-sounds/SKILL.md) to render and
+  preview engine sounds. Codex discovers the same sources through
+  `.agents/skills/`. The
   [shared runtime guide](docs/AGENT-SKILLS.md) explains both hosts.
 
 #### Porting a program with the agent
@@ -299,8 +301,8 @@ npm install -g @openai/codex      # or: brew install codex
 
 Then run `codex` from the repo root. It reads the tracked
 [AGENTS.md](AGENTS.md), which carries the same repository rules as
-`CLAUDE.md`. The tracked `.agents/skills/` symlinks expose all eight shared
-skills without a separate installation or copied instructions. For example:
+`CLAUDE.md`. The tracked `.agents/skills/` symlinks expose every shared
+skill without a separate installation or copied instructions. For example:
 
 ```
 codex
