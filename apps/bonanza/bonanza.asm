@@ -2094,7 +2094,21 @@ bz_pwkey:
     cmp al, 0ffh
     je .pe
     mov ah, al
-    and al, 7fh
+    and al, 1fh
+    test ah, 40h                ; a TRUNK arrow (148.22.13): two merged roads -
+    jz .one
+    call bz_proute              ; SI = the key's record
+    mov bl, [es:si + 3]
+    mov cl, 3
+    shr bl, cl                  ; BL = the other road
+    cmp bl, [bz_pwrt]           ; back the way it came first
+    jne .try
+    xchg al, bl
+.try:
+    call bz_proute              ; ...and the other where that one is closed
+    jnz .one
+    mov al, bl
+.one:
     rol ah, 1
     and ah, 1
     call bz_proute              ; ZF = 0 OPEN

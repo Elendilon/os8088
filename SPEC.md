@@ -301832,6 +301832,8 @@ refused on any other course (`view` is also the title's, 148.23.2):
   title's centre DX px (-64 - 64) across from the icon's centre, so a
   title can stand clear of a route beside its icon. Both are the picture's
   alone: no byte of the part's tables, no guest change.*
+  *2026-12-22: **`below`**, last on the line, writes the title under the
+  icon, and two routes into one pad may MERGE (148.22.13).*
 - **`titles 5x7`** *(2026-11-19)*: at most once, the map's titles in the
   tree's 5 x 7 small caps (`tools/os88cdart.py`'s `CAPS`, 6 px a letter)
   instead of the 8 x 8 face; a letter `CAPS` lacks is a space. Narrower
@@ -301934,8 +301936,8 @@ in the tables is from the tables' start.
 |---|---|
 | +0 | `npad`, `nroute`, `nsign` (bytes), 0 |
 | +4 | PADS, **10 bytes** each: +0 the course K, +1 the pad's sign (= its number), +2 the icon's sign (FFh none), +3 the page (bits 0 - 5), bit 7 HIDDEN (its sign's and icon's poses one more, 0 the bare picture), bit 6 the VISIBLE END of a secret route (its sign's poses 4 - 7 that route's; both bits on a hidden pad with a WAY ON, its poses 5 - 8, 148.22.12), +4 `gx`, +6 `gy` (ground px, the cell's centre), +8 the icon's frames (0 none), +9 its interval in steps (`round(54.62 / fps)`, 0 none) |
-| then | ROUTES, 8 bytes each: +0 A, +1 B, +2 E, +3 flags (bit 0 secret), +4 the gate's sign (FFh: a secret route), +5 the first reveal group's sign (FFh none; the groups' signs are consecutive), +6 the offset of its POINTS (word) |
-| then | KEYS, 4 bytes a pad (Up, Down, Left, Right): the route taken, bit 7 set when the route is travelled B to A, FFh none |
+| then | ROUTES, 8 bytes each: +0 A, +1 B, +2 E, +3 flags (bit 0 secret; bit 1 MERGED, bits 3 - 7 then the other road's number, 148.22.13), +4 the gate's sign (FFh: a secret route), +5 the first reveal group's sign (FFh none; the groups' signs are consecutive), +6 the offset of its POINTS (word) |
+| then | KEYS, 4 bytes a pad (Up, Down, Left, Right): the route taken (bits 0 - 4), bit 6 a TRUNK arrow (two merged roads', 148.22.13), bit 7 set when the route is travelled B to A, FFh none |
 | then | POINTS, a route's: +0 the points' count, +1 the reveal groups' count (bytes), then (gx, gy, gz) words a point - ground px, and **whole px of height** (signed; the ball's `bz_gz` is that x 256) - A's cell first, B's last, then the reveal groups' distances (a word each, ground px along the route, strictly increasing: the guest reveals at most the next group a step) |
 
 Signs are numbered pads first (pad N's sign N), then the icons (pad order),
@@ -302271,7 +302273,8 @@ down-right, `-x` up-left, `+y` down-left, `-y` up-right; both axes `(+, +)`
 down, `(-, -)` up, `(+, -)` right, `(-, +)` left. A **straight** direction
 (down, up, left, right) claims its one arrow; a **diagonal** (a single axis)
 claims both of its arrows. An arrow claimed by one straight direction goes
-to it. The arrows left are MATCHED to the diagonals so that each diagonal
+to it (two roads MERGED on their way into the pad are one direction, and
+each has an arrow of its own besides: 148.22.13). The arrows left are MATCHED to the diagonals so that each diagonal
 gets one of its two (2026-12-07, the owner: "make the path work easier" -
 a down-right and a down-left road at one pad, both claiming Down, get Right
 and Left); an arrow still free then goes to the single diagonal claiming
@@ -302279,7 +302282,7 @@ it, and one two diagonals still share is DEAD at that pad (it takes no
 road). Where every arrow had at most one diagonal claiming it, this is the
 rule as it was, so a map the old rule accepted builds the same table.
 **Refused** (naming the pad and the route): two routes leaving a pad in
-one direction; a diagonal the matching leaves with no arrow (both of its
+one direction (but merged ones); a diagonal the matching leaves with no arrow (both of its
 arrows straights', or shared with a diagonal that needs them). The guest only reads the table (148.22.3's KEYS). The shipped
 map's, for one: at TRIAL Up is the route to MILL (straight up), Right the
 route to PLAY (straight right), Down and Left the way back to FIRST (its
@@ -303377,6 +303380,58 @@ contract:
   one pays nothing. *Seen* (one boot, MartyPC `os8088_xt_vga`): a game
   saved resting on the Vault's pad loads with the marble ON the pad
   (`bz_gz` 0, where the near void's height put it 3 units under).
+
+#### 148.22.13 Roads that MERGE, titles BELOW an icon, and lettering clear of the roads (2026-12-22)
+
+The owner's edit of page 1 (2026-12-22): icons close to their pads, some
+titles under their icons, Archway Park's road straight to Castle Climb, and
+Clockwork Keep's and Summit Rush's roads joining *on the page they leave
+from*. Three things in the way were the tool's, and go here.
+
+**Two roads may MERGE on their way into one pad.** Until now two routes met
+at pads alone, so two roads to one pad had to run apart all the way to it.
+
+- **The statement** is unchanged. Two routes with the same B whose `path`s end
+  in the SAME points merge at the first point they share, the MERGE: `route 10
+  5 exit 0 path 18,16 18,13 11,6` and `route 4 5 exit 0 path 20,13 18,13
+  11,6` merge at (18, 13), and the TRUNK is the road from there to pad 5. Both
+  list the merge as a point (and agree on its height and the trunk's, as every
+  shared cell must). Cells shared anywhere but on the trunk are a crossing,
+  refused as before; so are a third road in one trunk, and a `secret` route in
+  one.
+- **Drawn** once: the trunk's cells are both routes' and the same floor.
+- **The gates** stand on each road's OWN part, before the merge: a gate on the
+  trunk would close the other road. Refused: a `gate` on the trunk, and a road
+  with no room for one before the merge.
+- **The keys** (148.22.4.5). At B the two roads leave ONE way, which claims
+  that direction's arrows as one road does: these are TRUNK arrows. Each road
+  also gets an arrow of its OWN from the way it turns at the merge, as seen
+  coming from B (one that only one of the two claims, and no other road leaving
+  B - or one a diagonal road there claims beside another, which it keeps): at
+  pad 5 Down is the trunk's, Left the road that turns
+  down-left (to the Keep) and Right the one that turns down-right (to Summit
+  Rush). A road that goes STRAIGHT ON at the merge has no such arrow and takes
+  the trunk's for its own (no trunk arrow then). Refused: neither road with an
+  arrow of its own.
+- **A trunk arrow goes back the way the marble came**: the road it last rolled
+  on, if that is one of the two and it is open; else the one its key names;
+  if that one is closed, the other.
+- **The tables** (148.22.3): a trunk arrow's KEY has **bit 6** set (bits 0 - 4
+  are the route's number: at most 32 routes); a merged route's flags (+3)
+  have **bit 1** set and the OTHER route's number in bits 3 - 7. No table
+  grows. The save is unchanged: each road is opened and taken as ever.
+
+**`below`** at the end of an `icon` statement writes the pad's title UNDER the
+icon: the first line's top 1 line below the icon's last, each line after it 9
+lower. `tdx` moves it as it moves a title above.
+
+**Lettering and icons clear of the roads, WARNED** (kind `maptext`, 148.58.4;
+the map still compiles). For each pad's title and icon, by the pixels it
+draws: on a road, a pad or a lives counter, a SECRET road's counted though it
+is not in the picture; on a gate; on another pad's title or icon; outside its page's CGA
+window. **The window is the CGA's 320 px, 40 narrower than a Hercules
+screen**: a title right of a road that looks clear on a Hercules may be cut
+off on a CGA. The shipped map must have none (`--selfcheck`).
 
 ### 148.23 The title screen
 

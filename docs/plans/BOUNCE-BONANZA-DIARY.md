@@ -6997,3 +6997,22 @@ faster guest; the soak rows are the lead's.
   CASTL is still refused under `--strict`, for its own two warnings (a
   `ball-hidden` behind the clock on line 187, a `blend` on line 78): the
   owner's course and the owner's call.
+
+## 2026-12-22 (the pathway's page 1 to the owner's edit: SPEC.md 148.22.13)
+
+- **Asked for**: the owner's mark-up of page 1 - icons at their pads, some
+  titles below their icons, a straight road from Archway Park to Castle Climb,
+  and the Keep's and Summit Rush's roads joining on the page they leave - and
+  the blockers behind the old layout found and removed.
+- **Found**: three rules of the tool (titles above only; roads meet at pads
+  alone; one road a direction at a pad) and one thing it never said (lettering
+  on a road or off the CGA's window). The jog at Archway Park was a pad a step
+  low, no rule at all.
+- **Decided**: a merge is two roads to ONE pad ending in the same points, so
+  the save, the gates and the followers are untouched: each road is still its
+  own route from end to end, and the shared floor is drawn once. The only new
+  question was the way back, and it goes the way the marble came.
+- **The tables did not grow**: the twin's number is in a route's spare flag
+  bits and the trunk's mark in a key's spare bit.
+- `docs/plans/bonanza-courses/pathway/README.md` has the table of what was in
+  the way and where a 320 px screen bent the sketch.

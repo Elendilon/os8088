@@ -370,3 +370,38 @@ The package and the disks are in SPEC.md 148.22.11, measured at the end of the s
    origin, and nothing here could be run on an emulator.
 7. **The three sheets' section 7** (KITE.md, LODE.md, KEEP.md) describe the places the
    sheets pencilled in before your order. Their status lines now point here.
+
+## Page 1, the owner's edit (2026-12-22)
+
+The owner marked up a Hercules screenshot of page 1: icons beside their own
+pads, some titles under their icons, Archway Park's road straight to Castle
+Climb, and the Keep's and Summit Rush's roads joining on the page they leave
+from. `path.bbc` is laid that way now; SPEC.md 148.22.13 is the contract.
+
+**What stood in the way, and what went:**
+
+| in the way | now |
+|---|---|
+| a title could only stand above its icon | `below` on the `icon` statement |
+| two roads could meet at a pad alone, so the Keep's and Summit Rush's ran side by side to MOONLIT GREEN on page 2 | two roads into one pad may MERGE and share the rest of the way |
+| two roads leaving a pad one way were refused (coming back DOWN from MOONLIT GREEN) | merged roads are one way out: Down goes back the way the marble came, Left to the Keep, Right to Summit Rush |
+| nothing said when a title sat on a road or ran off a CGA screen | a warning, secret roads counted (Clockwork's K and Summit's S were on roads; both the tool's to see now) |
+
+Archway Park's jog was not the tool's: its pad stood a step low. At (27, 20)
+the road is straight.
+
+**Where the edit could not be followed to the pixel.** It was drawn on a
+Hercules, 360 px across; a CGA shows 320 (the owner's rule: everything must
+fit there).
+
+- WINDMILL LANE and SUMMIT RUSH have 32 px right of the right lane, an icon's
+  width: the title is on three lines, WIND / MILL / LANE, and SUMMIT / RUSH
+  stands over its icon, the S past the lane's corner, not under it.
+- ALCHEMY SCALES' title goes under its icon: over it, it would be on the
+  secret bypass.
+- SUMMIT RUSH's pad is a step below its lane's corner, so that its road has a
+  cell of its own for a gate before the merge.
+- **The bypass moved.** The left lane's secret road ran up between the left and
+  middle lanes, through where PLAYGROUND's icon and title go now. It leaves
+  ALCHEMY SCALES up-left and climbs the page's left edge instead, and its far
+  end (BOUNCE TRIAL, a stand-in on the undesigned page 2) moved with it.

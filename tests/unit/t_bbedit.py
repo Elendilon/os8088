@@ -2398,14 +2398,15 @@ def main():
         d = E.Document(open(pp, encoding="ascii").read() + "# builder-course: xtra.bbc\n", tp)
         m = M.parse_map(d.statements())
         ends = [n for n in m["pads"] if M.free_exit(m, n, M.pad_exits(m, n, d.text(), tp)) is not None]
-        if ends != [4, 7, 12]:                  # (the map's two ends and TREASURE VAULT, a SIDE pad whose exit opens
-            bad.append("map: the pads with an exit free are %r, not [4, 7, 12]" % ends)    # nothing yet: every
-                                                # other pad's exits open a route)
-        for code in M.place_course(m, "XTRA", (7, 6), 7, ("icons/first32x24.bba", os.path.join(
-                B.COURSE_DIR, "icons", "first32x24.bba")), exits=M.pad_exits(m, 7, d.text(), tp)):
+        if sorted(ends) != [5, 6, 7, 12]:       # (the map's ends - MOONLIT GREEN, PLAYGROUND, BOUNCE TRIAL - and
+            bad.append("map: the pads with an exit free are %r, not [5, 6, 7, 12]" % ends)     # TREASURE VAULT, a SIDE
+                                                # pad: every other pad's exits open a route)
+        # (from pad 5, where two roads MERGE: the new road up-left leaves each its arrow, SPEC.md 148.22.13)
+        for code in M.place_course(m, "XTRA", (7, 6), 5, ("icons/first32x24.bba", os.path.join(
+                B.COURSE_DIR, "icons", "first32x24.bba")), exits=M.pad_exits(m, 5, d.text(), tp)):
             d.insert(code)
-        if mapc(d.text(), tp) or 12 not in M.parse_map(d.statements())["pads"]:
-            bad.append("map: XTRA put on the map at (7, 6) from pad 7 is refused: %s" % mapc(d.text(), tp))
+        if mapc(d.text(), tp) or 16 not in M.parse_map(d.statements())["pads"]:
+            bad.append("map: XTRA put on the map at (7, 6) from pad 5 is refused: %s" % mapc(d.text(), tp))
     # 11. EDITS KEEP THE ROUTE (SPEC.md 148.58.22)
     wt = ('course WAYT "Way test"\nwidth 96\nball rubber\nfloor rect 4 4 12 10 flat 4\n'
           'floor rect 12 4 20 7 ramp x 12 20 4 8\nstart 5 5\ncheckpoint 6 8\ngoal rect 18 4 20 7 flat 8\ntarget 30\n'

@@ -831,12 +831,13 @@ def check(path, strict, name=None, trap=False, route=False):
     path = name or path
     if M.is_map(text):                          # the pathway: its own compile and the map's PROOFS (148.58.20)
         emit(stage="compile", what="the map and every pad's course (its exits)")
+        warns = []
         try:
-            pr = M.proofs(text, path, log=lambda nm: emit(stage="compile", what="the map: %s's exits" % nm))
+            pr = M.proofs(text, path, warn=warns, log=lambda nm: emit(stage="compile", what="the map: %s's exits" % nm))
         except B.CourseError as e:
             emit(stage="done", ok=False, error=str(e), secs=round(time.time() - t0, 1), **refusal(e))
             return 1
-        emit(stage="done", ok=True, warnings=[], proofs=str(pr)[:400], secs=round(time.time() - t0, 1))
+        emit(stage="done", ok=True, warnings=[warning(w) for w in warns], proofs=str(pr)[:400], secs=round(time.time() - t0, 1))
         return 0
     B.TRAP_CHECK = trap                         # SPEC.md 148.58.24: NO TRAP only when asked
     held, B.PIC_NOPLAN = B.PIC_NOPLAN, True     # SPEC.md 148.58.92: the route search deferred (ROUTE finishes it)

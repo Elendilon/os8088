@@ -975,6 +975,8 @@ def map_pngs(src, out, stem, z=2, revealed=False):
         pc = B.compile_course(src, crsinfo=_make_courses())
     finally:
         B._CACHE["mode"] = old_mode
+    for wn in pc.warnings:                          # (SPEC.md 148.22.13: lettering on a road, off the window)
+        print("warning%s: %s" % (" (accepted)" if wn["accepted"] else "", wn["msg"]))
     vi = pc.vinfo
     xa, xb = 8 * vi["c0h"], 8 * vi["c0h"] + 8 * 45
     ya, yb = vi["tops"][-1], vi["tops"][0] + B.VIEW_H

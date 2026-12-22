@@ -1278,7 +1278,7 @@ STRICT_SKIP = ()            # SPEC.md 148.58.18: the kinds --selfcheck's STRICT 
 VIS_KINDS = ("hidden", "ball-hidden", "blend", "mark",     # the warnings' names (`accept <kind>`; `mark`: the
              "noocclude", "noocclude-stale", "unocclude", # visibility audit's mark under its share; the two
              "wall", "guard", "channel", "masks",         # noocclude kinds, SPEC.md 148.53.1; a sunk wall, a
-             "notrap", "spikebase", "clocks", "shape")                   # (NO TRAP, a softlock found: SPEC.md 148.14.4.1.6;
+             "notrap", "spikebase", "clocks", "shape", "maptext")        # (NO TRAP, a softlock found: SPEC.md 148.14.4.1.6;
                                                           # `spikebase` RETIRED, SPEC.md 148.38.4.2: an `accept`
                                                           # still names it, nothing produces it)
 #                                                           rail with nothing to rail, a gate's half-made pair,
@@ -6693,15 +6693,16 @@ def text_pixels(text, x, y, ink=3):
     return out
 
 
-def map_title_pixels(title, cx, y, small=False, ink=3):
+def map_title_pixels(title, cx, y, small=False, ink=3, below=False):
     """a pad's TITLE on the map (SPEC.md 148.22.2, amended 2026-11-19): TITLE's lines (a `|` breaks one)
-    each centred on column CX, the LAST line's top at Y and each before it 9 lines higher; SMALL: the 5 x 7
+    each centred on column CX, the LAST line's top at Y and each before it 9 lines higher (BELOW, SPEC.md
+    148.22.13: the FIRST's at Y, each after it 9 lower); SMALL: the 5 x 7
     small caps (tools/os88cdart.py's CAPS, 6 px a letter, a missing letter a space), else 148.23.2's 8 x 8
     face (one line exactly as text_pixels draws it: the shipped map's titles before 2026-11-19 unchanged)"""
     lines = title.split("|")
     out = {}
     for n, t in enumerate(lines):
-        ly = y - 9 * (len(lines) - 1 - n)
+        ly = y + 9 * n if below else y - 9 * (len(lines) - 1 - n)
         if not small:
             out.update(text_pixels(t, cx - 4 * len(t), ly, ink))
             continue
@@ -6795,11 +6796,14 @@ def _parse_path_stmt(src, st, toks, where, ln):
             raise CourseError("%s: a pad is 0 - %d, not %d" % (where, PATH_PADS - 1, n))
         src.ppads.append({"line": ln, "num": n, "crs": toks[2][1],
                           "at": (_int(toks[3], where, "WX"), _int(toks[4], where, "WY"))})
-    elif st == "icon":                              # icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX]
-        usage = '%s: icon takes <N> <FILE> <SX> <SY> [fps <F>] [title "<TEXT>"] [tdx <DX>]' % where
+    elif st == "icon":                              # icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX] [below]
+        usage = '%s: icon takes <N> <FILE> <SX> <SY> [fps <F>] [title "<TEXT>"] [tdx <DX>] [below]' % where
         if len(toks) < 5 or toks[2][0] != 'w':
             raise CourseError(usage)
         fps, ptitle, tdx = None, None, None
+        below = len(toks) > 5 and toks[-1] == ('w', "below")    # (SPEC.md 148.22.13: its title UNDER the icon)
+        if below:
+            toks = toks[:-1]
         i = 5
         while i < len(toks):                        # (SPEC.md 148.22.2, amended 2026-11-19: title and tdx)
             w = toks[i][1] if toks[i][0] == 'w' else None
@@ -6821,7 +6825,7 @@ def _parse_path_stmt(src, st, toks, where, ln):
             raise CourseError("%s: an icon's fps is 1 - %d, not %d" % (where, ICON_FPS_MAX, fps))
         src.icons.append({"line": ln, "num": _int(toks[1], where, "N"), "file": toks[2][1],
                           "at": (_int(toks[3], where, "SX"), _int(toks[4], where, "SY")), "fps": fps,
-                          "title": ptitle, "tdx": tdx or 0})
+                          "title": ptitle, "tdx": tdx or 0, "below": below})
     elif st == "titles":                            # titles 5x7 (SPEC.md 148.22.2, 2026-11-19)
         if len(toks) != 2 or toks[1] != ('w', "5x7") or src.ptitles is not None:
             raise CourseError("%s: titles takes `5x7`, once (the map's titles in the 5 x 7 face)" % where)
@@ -6972,6 +6976,15 @@ def _route_lay(r, fname, pads_at):
     return cells, line_cells, gpts, {c: h for c, h in halves.items() if h is not None}
 
 
+def path_merge(p, q):
+    """SPEC.md 148.22.13: two routes to one pad, P and Q their `path` points: -> the points both END in, from the
+    MERGE to the pad (at least two), or None - they meet at the pad alone"""
+    n = 0
+    while n < min(len(p), len(q)) and p[-1 - n] == q[-1 - n]:
+        n += 1
+    return p[len(p) - n:] if n >= 2 else None
+
+
 def path_prepare(src, fname, crsinfo):
     """SPEC.md 148.22.2: the pathway's statements checked against each other,
     its rooms LAID (the routes', the pads' and the lives counters' cells, a
@@ -7089,6 +7102,40 @@ def path_prepare(src, fname, crsinfo):
                                   "ends at a VISIBLE pad (SPEC.md 148.22.12)" % (f, rt["line"], q["num"], rt["b"]))
             rt["via"] = ins[0]["i"]
             q["wayon"] = rt["i"]
+    # SPEC.md 148.22.13: two roads MERGED on their way into one pad - each its `twin`, its TRUNK's cells and the
+    # `fork`, the way it leaves the merge as seen coming from the pad; a gate stands before the merge
+    for rt in routes:
+        rt["twin"], rt["trunk"], rt["fork"] = None, frozenset(), None
+    for rt in routes:
+        for o in routes[:rt["i"]]:
+            tail = path_merge(o["src"]["pts"], rt["src"]["pts"]) if o["b"] == rt["b"] else None
+            if tail is None:
+                continue
+            m = tail[0][:2]
+            if rt["secret"] or o["secret"]:
+                raise CourseError("%s:%d: the route merges with the route on line %d at (%d, %d), and one of them is "
+                                  "secret: only open roads merge (SPEC.md 148.22.13)" % (f, rt["line"], o["line"], *m))
+            if rt["twin"] is not None or o["twin"] is not None:
+                raise CourseError("%s:%d: a third road into the road to pad %d: two merge at most (SPEC.md 148.22.13)"
+                                  % (f, rt["line"], rt["b"]))
+            tc, tlc, _g, _h = _route_lay({"line": rt["line"], "pts": tail}, f, pad_at)
+            for r, t in ((rt, o), (o, rt)):
+                pts = r["src"]["pts"]
+                if len(pts) == len(tail):
+                    raise CourseError("%s:%d: the route is the other's trunk whole: a merge is between two pads' own "
+                                      "roads (SPEC.md 148.22.13)" % (f, r["line"]))
+                before = pts[len(pts) - len(tail) - 1]
+                r["twin"], r["trunk"] = t["i"], frozenset(tc)
+                r["fork"] = (_sgn(before[0] - m[0]), _sgn(before[1] - m[1]))
+                line = {m} | {c for c, _d in tlc}
+                if r["src"]["gate"] in line:
+                    raise CourseError("%s:%d: the gate (%d, %d) is on the road two routes share: it would close the "
+                                      "other's too - put it before the merge at (%d, %d) (SPEC.md 148.22.13)" % (
+                                          f, r["line"], *r["src"]["gate"], *m))
+                r["cand"] = [c for c in r["cand"] if c not in line]
+                if not r["cand"]:
+                    raise CourseError("%s:%d: the route has no cell of its own before the merge at (%d, %d) for its "
+                                      "gate (SPEC.md 148.22.13)" % (f, r["line"], *m))
     # a route's cells never cross another route's except at a pad (148.22.2's proofs)
     owner = {}
     for rt in routes:
@@ -7097,6 +7144,8 @@ def path_prepare(src, fname, crsinfo):
                 continue
             if c in owner and owner[c] != rt["i"]:
                 o = routes[owner[c]]
+                if rt["twin"] == o["i"] and c in rt["trunk"] and o["cells"][c][0] == rt["cells"][c][0]:
+                    continue                        # (the two merged roads' TRUNK, SPEC.md 148.22.13)
                 apron = [q for q in pads if q["num"] in (rt["a"], rt["b"]) and q["num"] in (o["a"], o["b"])
                          and abs(q["at"][0] - c[0]) + abs(q["at"][1] - c[1]) == 1]
                 if apron and o["cells"][c][0] == rt["cells"][c][0]:
@@ -7331,6 +7380,34 @@ def _pad_pose_pix(q, pose, x0, y0, cv):
             if 0 <= cy + v < cv.h and 0 <= cx + u < cv.w and cv.sbuf[cy + v][cx + u] == s}
 
 
+def _map_text_warn(pth, inked, canvases, left, tops, f, gates):
+    """SPEC.md 148.22.13: each pad's title and icon CLEAR - of every road, pad and lives counter (a secret road's
+    counted: CANVASES holds each secret route's picture), of every gate (GATES, their pixels), of the other pads'
+    and inside its page's CGA window; what is not is a warning (kind `maptext`).  INKED {pad: {"title" / "icon": the picture pixels it draws}}"""
+    seen = {}                                       # pixel -> whose
+    for q in pth["pads"]:
+        ic = pth["icons"].get(q["num"])
+        top = tops[q["page"]]
+        for what in ("title", "icon"):
+            pix = inked[q["num"]][what]
+            road = sum(1 for x, y in pix if any(cv_.sbuf[y][x] != -32768 for cv_ in canvases))
+            out = sum(1 for x, y in pix if not (left <= x < left + VIEW_W and top <= y < top + VIEW_H))
+            gate = len(pix & gates)
+            met = {seen[xy] for xy in pix if seen.get(xy, q["num"]) != q["num"]}
+            why = (["%d of its pixels are on a road, a pad or a lives counter (a secret road counted)" % road]
+                   if road else []) \
+                + (["%d are on a gate" % gate] if gate else []) \
+                + (["%d are outside page %d's CGA window (320 px: a Hercules screen shows 20 more a side)" % (
+                    out, q["page"])] if out else []) \
+                + (["it meets pad %s's title or icon" % ", ".join(str(n) for n in sorted(met))] if met else [])
+            for xy in pix:
+                seen.setdefault(xy, q["num"])
+            if why and _VWARN is not None:
+                ln = ic["line"] if ic else q["line"]
+                _VWARN.append({"kind": "maptext", "line": ln, "cell": q["at"], "msg": "%s:%d: pad %d's %s: %s "
+                               "(SPEC.md 148.22.13)" % (f, ln, q["num"], what, "; ".join(why))})
+
+
 _PATH_PICS = None       # {fname: (cv, rcv, x0, y0)} when --selfcheck asks (SPEC.md 148.22.12's poses composed)
 
 
@@ -7400,7 +7477,7 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
             canv[q["num"]] = rcv[ri]
     allcv = [cv] + [rcv[k] for k in sorted(rcv)]
     # the icons' STATIC pixels and every pad's TITLE: art, painted (a hidden pad's into its route's picture)
-    icon_frames = {}
+    icon_frames, inked = {}, {}
     for q in pads:
         ic = pth["icons"].get(q["num"])
         targets = ([canv[q["num"]]] + ([rcv[q["wayon"]]] if q.get("wayon") is not None else [])) if q["hidden"] \
@@ -7432,10 +7509,12 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
                     if (x >> 3, y >> 3) not in anim:
                         t.rows[y][x] = ink
             icon_frames[q["num"]] = (frames, anim, ic)
-            tcx, ty = px + b["w"] // 2 + ic["tdx"], py - 10
+            tcx, ty = px + b["w"] // 2 + ic["tdx"], py + b["h"] + 1 if ic.get("below") else py - 10
         else:
             tcx, ty = cx, cy - 22
-        tp = map_title_pixels(title, tcx, ty, pth.get("titles57"))
+        tp = map_title_pixels(title, tcx, ty, pth.get("titles57"), below=bool(ic and ic.get("below")))
+        inked[q["num"]] = {"title": set(tp), "icon": {xy for fp in icon_frames[q["num"]][0] for xy, i_ in fp.items()
+                                                      if i_} if ic else set()}
         for (x, y) in tp:
             if not (0 <= x < cv.w and 0 <= y < cv.h):
                 raise CourseError("%s:%d: pad %d's title %r runs off the picture" % (f, q["line"], q["num"], title))
@@ -7578,6 +7657,8 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
         add({"num": nxt, "kind": "gate", "rect": rect, "poses": poses, "line": rt["line"],
              "what": "the gate of the route %d -> %d" % (rt["a"], rt["b"])})
         nxt += 1
+    _map_text_warn(pth, inked, allcv, left, tops, f, {xy for s_ in specs if s_["kind"] == "gate"
+                                                      for ps in s_["poses"].values() for xy in ps})
     # the reveals: each secret route's picture against the visible one, cut into lanes along it
     own = {}
     for s_ in specs:
@@ -7650,7 +7731,9 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
 def path_keymap(pth, fname):
     """SPEC.md 148.22.4.5: each pad's four arrows (Up, Down, Left, Right) ->
     (route, travelled B to A); refused where two routes leave a pad one way,
-    two diagonals share an arrow no straight claims, or a route gets no arrow"""
+    two diagonals share an arrow no straight claims, or a route gets no arrow.  SPEC.md 148.22.13: two MERGED
+    roads leave their pad as ONE way; its arrows are TRUNK arrows (the pad's `trunk`, the key naming the first of
+    the two), and each road takes one more of its own by the way it turns at the merge"""
     out = []
     for q in pth["pads"]:
         leave = []
@@ -7662,8 +7745,11 @@ def path_keymap(pth, fname):
             if rt["b"] == q["num"]:
                 d = (_sgn(pts[-2][0] - pts[-1][0]), _sgn(pts[-2][1] - pts[-1][1]))
                 leave.append((rt, 1, d))
-        dirs = {}
+        dirs, merged = {}, {}
         for rt, rev, d in leave:
+            if d in dirs and rev and rt.get("twin") == dirs[d][0]["i"]:
+                merged[d] = (dirs[d][0], rt)        # (the trunk: one way out for the two)
+                continue
             if d in dirs:
                 raise CourseError("%s:%d: two routes leave pad %d %s (lines %d and %d)" % (
                     fname, rt["line"], q["num"], SCREEN_DIR[d][0], dirs[d][0]["line"], rt["line"]))
@@ -7706,6 +7792,30 @@ def path_keymap(pth, fname):
             if (rt["i"], rev) not in keys:
                 raise CourseError("%s:%d: the route leaving pad %d %s has no arrow: both of its arrows are "
                                   "straight routes'" % (fname, rt["line"], q["num"], SCREEN_DIR[d][0]))
+        q["trunk"] = set()
+        for d, two in merged.items():               # each merged road's own arrow, by the way it turns
+            on = [k for k in range(4) if keys[k] == (two[0]["i"], 1)]
+            ways = [set(SCREEN_DIR[r["fork"]][1]) for r in two]
+            none = []
+            for r, mine in zip(two, (ways[0] - ways[1], ways[1] - ways[0])):
+                own_ = [k for k in sorted(mine) if keys[k] is None and not any(
+                    k in SCREEN_DIR[d_][1] for d_ in dirs)]
+                if not own_:                        # (one a diagonal road claims beside another it keeps)
+                    own_ = [k for k in sorted(mine) if k not in on and keys[k] is not None
+                            and keys[k][0] not in (two[0]["i"], two[1]["i"]) and keys.count(keys[k]) > 1][:1]
+                for k in own_:
+                    keys[k] = (r["i"], 1)
+                if not own_:
+                    none.append(r)
+            if len(none) == 2 or not on:
+                raise CourseError("%s:%d: at pad %d the road that turns %s at its merge has no arrow of its own "
+                                  "(SPEC.md 148.22.13)" % (fname, none[-1]["line"] if none else two[1]["line"],
+                                                           q["num"], SCREEN_DIR[(none or two)[-1]["fork"]][0]))
+            if none:                                # (it goes straight on: the trunk's arrows are its own)
+                for k in on:
+                    keys[k] = (none[0]["i"], 1)
+            else:
+                q["trunk"] |= set(on)
         q["keys"] = keys
         q["leave"] = {SCREEN_DIR[d][0]: (rt["i"], rev) for d, (rt, rev) in dirs.items()}
         out.append(keys)
@@ -7834,10 +7944,12 @@ def path_tables(pth):
                          q["page"] | (0x80 if q["hidden"] else 0) | (0x40 if q.get("sroute") is not None else 0),
                          16 * wx + 8, 16 * wy + 8, q["iposes"], ivl)
     for rt, po in zip(routes, poff):
-        b += struct.pack("<BBBBBBH", rt["a"], rt["b"], rt["exit"], 1 if rt["secret"] else 0,
+        b += struct.pack("<BBBBBBH", rt["a"], rt["b"], rt["exit"], (1 if rt["secret"] else 0) |
+                         (0 if rt.get("twin") is None else 2 | rt["twin"] << 3),
                          0xFF if rt["gsign"] is None else rt["gsign"], 0xFF if rt["rsign"] is None else rt["rsign"], po)
     for q in pads:
-        b += bytes(0xFF if k is None else (k[0] | (0x80 if k[1] else 0)) for k in q["keys"])
+        b += bytes(0xFF if k is None else (k[0] | (0x80 if k[1] else 0) | (0x40 if n in q["trunk"] else 0))
+                   for n, k in enumerate(q["keys"]))
     assert len(b) == hdr
     return bytes(b + pts)
 
@@ -7866,7 +7978,8 @@ def read_path_tables(p, off, end, nsign, fname="<part>"):
         o += PADREC
     for i in range(nroute):
         a, b_, e, fl, gs, rs, po = struct.unpack_from("<BBBBBBH", p, o)
-        if a >= npad or b_ >= npad or e > EXIT_MAX or fl & ~1 or (gs != 0xFF and gs >= ns) or \
+        if a >= npad or b_ >= npad or e > EXIT_MAX or fl & 4 or (not fl & 2 and fl >> 3) or \
+                (fl & 2 and (fl & 1 or fl >> 3 >= nroute or fl >> 3 == i)) or (gs != 0xFF and gs >= ns) or \
                 (rs != 0xFF and rs >= ns) or (fl & 1) == (gs != 0xFF) or off + po + 2 > end:
             bad("route %d" % i)
         n, ng = p[off + po], p[off + po + 1]
@@ -7883,18 +7996,27 @@ def read_path_tables(p, off, end, nsign, fname="<part>"):
             dx, dy = bx - ax, by - ay
             if (dx, dy) == (0, 0) or (dx and dy and abs(dx) != abs(dy)):
                 bad("route %d's step (%d, %d) -> (%d, %d)" % (i, ax, ay, bx, by))
-        routes.append({"a": a, "b": b_, "exit": e, "secret": bool(fl & 1), "gsign": None if gs == 0xFF else gs,
+        routes.append({"a": a, "b": b_, "exit": e, "secret": bool(fl & 1), "twin": fl >> 3 if fl & 2 else None,
+                       "gsign": None if gs == 0xFF else gs,
                        "rsign": None if rs == 0xFF else rs, "pts": pts, "dist": dist})
         o += ROUTEREC
+    for i, r in enumerate(routes):                  # (SPEC.md 148.22.13: two merged roads name each other, one B)
+        if r["twin"] is not None and (routes[r["twin"]]["twin"] != i or routes[r["twin"]]["b"] != r["b"]):
+            bad("route %d's twin" % i)
+    trunk = []
     for i in range(npad):
-        ks = []
-        for k in p[o:o + 4]:
-            if k != 0xFF and ((k & 0x7F) >= nroute or k & 0x60):
+        ks, tk = [], set()
+        for n, k in enumerate(p[o:o + 4]):
+            if k != 0xFF and ((k & 0x1F) >= nroute or k & 0x20 or
+                              (k & 0x40 and (not k & 0x80 or routes[k & 0x1F]["twin"] is None))):
                 bad("pad %d's keys" % i)
-            ks.append(None if k == 0xFF else (k & 0x7F, bool(k & 0x80)))
+            ks.append(None if k == 0xFF else (k & 0x1F, bool(k & 0x80)))
+            if k != 0xFF and k & 0x40:
+                tk.add(n)
         keys.append(ks)
+        trunk.append(tk)
         o += KEYREC
-    return {"pads": pads, "routes": routes, "keys": keys, "nsign": ns}
+    return {"pads": pads, "routes": routes, "keys": keys, "trunk": trunk, "nsign": ns}
 
 
 class Follow:
@@ -40629,6 +40751,7 @@ def _path_checks(courses, res):
                 d23 is not None and k2[0] == k2[2] == (d23, 0) and k2[1] == (rid.get((1, 2)), 1)
                 and k2[3] == (rid.get((2, 6)), 0) and k3[1] == k3[3] == (d23, 1) and k3[0] == (rid.get((3, 4)), 0)
                 and k3[2] is None and ks == [None, (0, 0), None, (1, 0)]))
+    _merge_checks(pc, courses, res)
     # the tables' reader refuses a corrupt table (a red control of read_path_tables)
     bad = bytearray(pc.cga)
     o = part["pthoff"] + 4 + PADREC * len(pth["pads"])
@@ -40690,6 +40813,83 @@ def _path_checks(courses, res):
     res.append(("8R every shipped route, followed both ways, arrives on its far pad's cell exactly (%s steps)" % (
         ", ".join("%d" % len(Follow(r["gpts"]).run()) for r in pth["routes"])), arr))
     print("    (the pathway's items: %.1f s)" % (time.time() - t0))
+
+
+def _merge_checks(pc, courses, res):
+    """SPEC.md 148.22.13, on the shipped map (PC): two roads merged into one pad, a title below its icon and the
+    lettering's warnings - each accepted as laid and refused (or warned) once broken"""
+    pth, rt = pc.pth, pc.part["path"]
+    two = [r for r in pth["routes"] if r["twin"] is not None]
+    a, b = two if len(two) == 2 else (None, None)
+    q = pth["pads"][a["b"]] if a else {"keys": [None] * 4, "trunk": set(), "num": -1}
+    gates = [r["gcell"] for r in two]
+    own = sorted(k[0] for n, k in enumerate(q["keys"]) if k and n not in q["trunk"])
+    res.append(("148.22.13 the shipped map's Keep and Summit Rush roads MERGE: routes %s share %d cells into pad %d, "
+                "gates %s off them, keys there %s with trunk arrow(s) %s, read back the same" % (
+                    [r["i"] for r in two], len(a["trunk"]) if a else 0, q["num"], gates, q["keys"], sorted(q["trunk"])),
+                a is not None and a["twin"] == b["i"] and b["twin"] == a["i"] and a["trunk"] == b["trunk"]
+                and set(a["cells"]) & set(b["cells"]) == a["trunk"] and not set(gates) & a["trunk"]
+                and own == [a["i"], b["i"]] and q["trunk"] == {1}
+                and rt["trunk"][q["num"]] == q["trunk"] and rt["keys"][q["num"]] == q["keys"]
+                and [rt["routes"][r["i"]]["twin"] for r in two] == [b["i"], a["i"]]))
+    page1 = [w for w in pc.warnings if w["kind"] == "maptext" and not w["accepted"]]
+    res.append(("148.22.13 the shipped map's titles and icons are clear of its roads, secret ones too, and in the "
+                "CGA's window (%d warnings not accepted)" % len(page1), not page1))
+    with open(pc.src.fname if os.path.isabs(pc.src.fname) else os.path.join(ROOT, pc.src.fname), encoding="ascii") as f:
+        text = f.read()
+    P = lambda *pairs: _path_sub(text, *pairs)      # noqa: E731
+    r10, r4 = "path 18,16 18,13 11,6 ", "gate 19 13  path 21,14 20,13 18,13 11,6 "
+    for what, t, want in (
+            ("a gate on the road two routes share", P((r10, "gate 15 10  " + r10)), "is on the road two routes share"),
+            ("two roads sharing cells but not their way in", P((r4, "path 21,14 20,13 18,13 16,11 16,9 14,9 11,6 ")),
+             "crosses the route"),
+            ("a secret road merged", P(("route 4 5 exit 0  " + r4, "route 4 5 exit 0 secret  " + r4[12:])),
+             "only open roads merge"),
+            ("a road that is the other's trunk whole", P(("pad 4 PEAK  21 14", "pad 4 PEAK  18 13"),
+                                                         ("path 24,17 21,14", "path 24,17 21,14 20,13 18,13"),
+                                                         (r4, "path 18,13 11,6 ")), "trunk whole"),
+            ("`below` before the icon's other clauses", P(('title "Play|Ground"  tdx 3  below',
+                                                           'below  title "Play|Ground"  tdx 3')), "icon takes")):
+        fired, msg = _path_refused(t, courses, want, what)
+        res.append(("148.22.13 refused: %s%s" % (what, "" if fired else " -- got: " + msg[:200]), fired))
+    # the arrows at the pad of a merge, on synthetic maps: with a road up-left beside it (Up and Left its own: it
+    # gives Left up); with one road going STRAIGHT ON down the trunk (Down its own); with left and right taken by
+    # straight roads, no arrow for either
+    def _syn(fork1, fork2, others):
+        way = lambda f, i: {"i": i, "a": i + 1, "b": 0, "line": i + 1, "twin": 1 - i, "fork": f,    # noqa: E731
+                            "src": {"pts": [(9 + 3 * f[0], 9 + 3 * f[1], 0), (9, 9, 0), (5, 5, 0)]}}
+        rts = [way(fork1, 0), way(fork2, 1)]
+        for n, (dx, dy) in enumerate(others):
+            rts.append({"i": n + 2, "a": 0, "b": n + 3, "line": n + 3,
+                        "src": {"pts": [(5, 5, 0), (5 + 3 * dx, 5 + 3 * dy, 0)]}})
+        m = {"pads": [{"num": n} for n in range(len(rts) + 1)], "routes": rts}
+        try:
+            path_keymap(m, "<merge>")
+            return m["pads"][0]["keys"], sorted(m["pads"][0]["trunk"])
+        except CourseError as e:
+            return str(e), None
+    for what, got, want in (
+            ("a road up-left beside it", _syn((0, 1), (1, 0), [(-1, 0)]), ([(2, 0), (0, 1), (0, 1), (1, 1)], [1])),
+            ("one road straight on", _syn((1, 1), (1, 0), []), ([None, (0, 1), None, (1, 1)], []))):
+        res.append(("148.22.13 the arrows at a merge's pad, %s: %s" % (what, got), got == want))
+    got = _syn((0, 1), (1, 0), [(-1, 1), (1, -1)])[0]
+    res.append(("148.22.13 refused: a merge at a pad whose other arrows are taken (%s)" % str(got)[:90],
+                "has no arrow of its own" in str(got)))
+    # the warnings, each made: a title back above its icon runs off page 1's top; one pushed onto its road; one
+    # pushed off the CGA's window
+    for what, t, pad, want in (
+            ("a title off its page's top", P(('title "Play|Ground"  tdx 3  below', 'title "Play|Ground"  tdx 3')), 6,
+             "outside page 1's CGA window"),
+            ("a title on a road", P(('"Castle|Climb"  tdx -2', '"Castle|Climb"  tdx 16')), 11, "are on a road"),
+            ("a title past the CGA's right edge", P(('"Summit|Rush"  tdx -16', '"Summit|Rush"')), 4,
+             "outside page 1's CGA window")):
+        try:
+            got = [w["msg"] for w in _path_compile(t, courses, what).warnings
+                   if w["kind"] == "maptext" and "pad %d's title" % pad in w["msg"]]
+        except CourseError as e:
+            got = [str(e)]
+        res.append(("148.22.13 warned: %s (%s)" % (what, "; ".join(got)[:160] or "nothing"),
+                    len(got) == 1 and want in got[0]))
 
 
 def _clock_rule_checks(courses, res, paths=None):

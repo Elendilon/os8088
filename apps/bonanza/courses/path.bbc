@@ -9,19 +9,22 @@
 # finishing course A by exit E opens the one route keyed (A, E), whose gate sinks; an arrow on that route's
 # side of the screen takes it, Enter plays the pad's course.
 #
-#   page 2 (top):     BOUNCE TRIAL'                         SUMMIT RUSH' (up a ramp)
-#                       ^ up                                   ^
-#                     PLAYGROUND' <-up-left- MOONLIT GREEN'    |
-#                                                 ^ up         | up the right-hand climb
-#   page 1 (middle):  TREASURE VAULT <-SECRET- CLOCKWORK KEEP  WINDMILL LANE
-#                                           ^ up               ^
-#                                         CASTLE CLIMB         | up the right-hand climb
-#                                           ^ up               |
-#   page 0 (bottom):                      LODESTONE GORGE    KITE HILL
-#                                           ^ up-left (exit 1)  ^ up (exit 0)
-#                                           +--- DOWNHILL DECISION
-#                                                  ^ up the right-hand road
-#                      FIRST ROLL -right-> LITTLE HOP
+#   page 2 (top):     [BOUNCE TRIAL']   [TREASURE VAULT]   MOONLIT GREEN'
+#                           ^ secret           ^ secret       ^
+#   page 1 (middle):        |                  |     ,--------+-------,    <- the two roads MERGE here
+#                           |  PLAYGROUND'   CLOCKWORK KEEP       SUMMIT RUSH'
+#                           |      ^            ^                     ^
+#                           '- ALCHEMY SCALES'  |                 WINDMILL LANE
+#                                  ^          CASTLE CLIMB            ^
+#                                  |            ^     ^ (exit 1)      |
+#                                  |            |     '--------- ARCHWAY PARK'
+#                                JUNCTION' -----'                     ^
+#   page 0 (bottom):               ^                                  |
+#                                LODESTONE GORGE                  KITE HILL
+#                                  ^ up-left (exit 1)                 ^ up (exit 0)
+#                                  '---------------------- DOWNHILL DECISION
+#                                                                     ^ up the right-hand road
+#                      FIRST ROLL -right-> LITTLE HOP ----------------'
 #
 # The REAL courses: FIRST ROLL (ROLL), LITTLE HOP (HOP), DOWNHILL DECISION (DOWN: its two exits the split); by
 # its exit 0 KITE HILL (KITE) then WINDMILL LANE (MILL); by its exit 1 LODESTONE GORGE (LODE), CASTLE CLIMB
@@ -68,10 +71,11 @@ pad 1 HOP   37 38                           # Little Hop
 pad 2 DOWN  37 30                           # Downhill Decision: two exits, the split
 pad 8 KITE  33 26                           # Kite Hill
 pad 9 LODE  28 30                           # Lodestone Gorge
-                                            # page 1 (2026-12-07, the owner's sketch: four lanes; PROTOTYPE)
-pad 13 PARK 28 21                           # Archway Park: the right lane's foot, up from Kite Hill
+                                            # page 1 (2026-12-07, the owner's sketch: four lanes; reworked
+                                            # 2026-12-22 to the owner's edit of it, SPEC.md 148.22.13)
+pad 13 PARK 27 20                           # Archway Park: the right lane's foot, up from Kite Hill
 pad 3 MILL  24 17                           # Windmill Lane, above it
-pad 4 PEAK  20 13                           # (stand-in) the right lane's top: a course not yet made
+pad 4 PEAK  21 14                           # (stand-in) the right lane's top, a step below its corner (room for the gate)
 pad 15 JUNC 24 26                           # (stand-in) the lower-left fork, up from Lodestone Gorge: not yet decided
 pad 14 ALCH 17 23                           # (stand-in) the left lane's foot; its hidden exit is the BYPASS
 pad 6 PLAY  13 19                           # (stand-in) the left lane's top
@@ -79,48 +83,54 @@ pad 11 CASTL 22 20                          # Castle Climb: the middle lane's fo
 pad 10 KEEP 18 16                           # Clockwork Keep, above it: the treasury's secret road goes up
                                             # page 2 (NOT designed: where page 1's roads land for now)
 pad 12 VAULT 13 11                          # Treasure Vault: HIDDEN, straight up from the Keep (its page next)
-pad 5 MOON  11  6                           # (stand-in) where the Keep's throne and Summit Rush MEET, up on page 2 (the owner: see the reconnection on its page)
-pad 7 FIRST 11 14                           # (stand-in) where the left lane's bypass lands, just into page 2: an end for now
+pad 5 MOON  11  6                           # (stand-in) up the one road the Keep's and Summit Rush's MERGE into, on page 1 (SPEC.md 148.22.13)
+pad 7 FIRST  8 17                           # (stand-in) where the left lane's bypass lands, just into page 2: an end for now
 
 # route A B exit E [secret] [gate WX WY] path WX,WY[,H] ...
 route 0 1 exit 0  path 34,41 37,38                  # First Roll -> Little Hop, right along the bottom road
 route 1 2 exit 0  path 37,38 41,34 37,30            # Little Hop -> Downhill Decision, right then up
 route 2 8 exit 0  path 37,30 33,26                  # Downhill Decision's exit 0 -> Kite Hill, UP (the Up arrow)
 route 2 9 exit 1  path 37,30 28,30                  # Downhill Decision's exit 1 -> Lodestone Gorge, UP-LEFT (Left)
-route 8 13 exit 0  path 33,26 28,21                 # Kite Hill -> Archway Park, up into page 1
+route 8 13 exit 0  path 33,26 27,20                 # Kite Hill -> Archway Park, up into page 1
 route 9 15 exit 0  gate 27 29  path 28,30 24,26     # Lodestone Gorge -> the fork, up into page 1
-route 13 3 exit 0  path 28,21 24,17                 # Archway Park -> Windmill Lane, up the right lane
-route 13 11 exit 1  path 28,21 25,21 25,20 22,20    # Archway Park's colonnade (exit 1) -> Castle Climb, from its right
+route 13 3 exit 0  path 27,20 24,17                 # Archway Park -> Windmill Lane, up the right lane
+route 13 11 exit 1  path 27,20 22,20                # Archway Park's colonnade (exit 1) -> Castle Climb, straight
 route 15 14 exit 0  path 24,26 20,26 17,23          # the fork's exit 0 -> the left lane, up-left
 route 15 11 exit 1  path 24,26 22,24 22,20          # the fork's exit 1 -> Castle Climb, up, then up-right into it
 route 14 6 exit 0  path 17,23 13,19                 # up the left lane
 route 11 10 exit 0  path 22,20 18,16                # Castle Climb -> Clockwork Keep, up the middle lane
-route 3 4 exit 0  path 24,17 20,13                  # Windmill Lane -> up the right lane
-route 10 5 exit 0  path 18,16 18,13 11,6            # Clockwork Keep's throne -> up-right, then up into page 2
+route 3 4 exit 0  path 24,17 21,14                  # Windmill Lane -> up the right lane
+route 10 5 exit 0  path 18,16 18,13 11,6            # Clockwork Keep's throne -> up-right to the MERGE at 18,13, then up
 route 10 12 exit 1 secret  path 18,16 13,11         # the Keep's treasury (exit 1) -> TREASURE VAULT, straight up
-route 14 7 exit 1 secret  path 17,23 17,20 11,14   # the left lane's BYPASS (its foot's hidden exit): up-right,
-                                                    # then up past the lanes into page 2
-route 4 5 exit 0  path 20,13 20,12 14,6 11,6        # Summit Rush -> Moonlit Green (the owner, 2026-12-07): up-right,
-                                                    # up, then up-left into it (appended: a route's number is its line)
+route 14 7 exit 1 secret  path 17,23 14,23 8,17   # the left lane's BYPASS (its foot's hidden exit): up-left, then
+                                                    # up the page's left edge into page 2, clear of every icon
+route 4 5 exit 0  gate 19 13  path 21,14 20,13 18,13 11,6   # Summit Rush -> up-left into the Keep's road at the same MERGE
+                                                    # (appended, 2026-12-07: a route's number is its line)
 
-# icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX]: frame 0 the rest pose, the rest while the marble rests
-# here; a title on the map in place of the course's ("|" breaks a line), DX px off the icon's centre
+# icon N FILE SX SY [fps F] [title "TEXT"] [tdx DX] [below]: frame 0 the rest pose, the rest while the marble
+# rests here; a title on the map in place of the course's ("|" breaks a line), DX px off the icon's centre, above
+# the icon or (`below`) under it.  Each stands beside its own pad (the owner's edit of page 1, 2026-12-22), clear
+# of every road, the secret ones too, and inside the CGA's 320 px: the tool warns when one is not
 icon 0 icons/first32x24.bba       -128 576
 icon 1 icons/frog32x24.bba         -32 576
 icon 2 icons/fork32x24.bba          56 560  title "Downhill|Decision"  tdx -25
 icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
-icon 13 icons/park32x24.bba         48 408  title "Archway|Park"  tdx -8
-icon 3 icons/mill32x24.bba          56 320  title "Windmill|Lane"
-icon 4 icons/summit32x24.bba       120 304  title "Summit|Rush"  tdx 6
+# page 0's titles stand as the owner approved them, a few of their pixels on the roads beside them:
+accept maptext 37 30
+accept maptext 33 26
+accept maptext 28 30
+icon 13 icons/park32x24.bba         48 392  title "Archway|Park"  tdx 3  below
+icon 3 icons/mill32x24.bba         128 336  title "Wind|Mill|Lane"  below
+icon 4 icons/summit32x24.bba       128 264  title "Summit|Rush"  tdx -16
 icon 15 icons/junc32x24.bba        -16 408  title "Junction"  tdx 10
-icon 14 icons/alch32x24.bba       -152 328  title "Alchemy|Scales"
-icon 6 icons/playground32x24.bba  -152 272  title "Play|Ground"
-icon 11 icons/castl32x24.bba       -24 312  title "Castle|Climb"
-icon 10 icons/keep32x24.bba        -24 264  title "Clockwork|Keep"  tdx 5
+icon 14 icons/alch32x24.bba       -144 344  title "Alchemy|Scales"  tdx -5  below
+icon 6 icons/playground32x24.bba   -80 248  title "Play|Ground"  tdx 3  below
+icon 11 icons/castl32x24.bba       -16 320  title "Castle|Climb"  tdx -2
+icon 10 icons/keep32x24.bba        -16 264  title "Clockwork|Keep"  tdx -12
 icon 12 icons/vault32x24.bba       -16 192  title "Treasure|Vault"  tdx 16
 icon 5 icons/moon32x24.bba          88 112  title "Moonlit|Green"
-icon 7 icons/trial32x24.bba       -104 168  title "Bounce Trial"
+icon 7 icons/trial32x24.bba       -120 184  title "Bounce|Trial"
 
 # the SCENERY: art FILE SX SY (SPEC.md 148.23.2).  NONE for now (2026-12-07, the owner): KITE HILL's kites and
 # LODESTONE GORGE's crags (path_kites.bba, path_cragw.bba, path_crage.bba, still written by gen.py --ship) reached

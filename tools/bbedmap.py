@@ -54,12 +54,14 @@ def compile_map(text, path, occluders=False):
         B.BLK_MAX = held
 
 
-def proofs(text, path, log=None):
+def proofs(text, path, log=None, warn=None):
     """the map's PROOFS (SPEC.md 148.22.2: every pad reachable, every route's exit one its course has, a
     secret route a shortcut or a side): every pad's course compiled (play-only, through the cache) ->
-    path_proofs' answer"""
+    path_proofs' answer.  WARN (a list) takes the map's warnings (`maptext`, SPEC.md 148.22.13)"""
     crsinfo, paths = course_info(text, path)
     pc = compile_map(text, path)
+    if warn is not None:
+        warn.extend(getattr(pc, "warnings", None) or [])
     names = {q["crs"] for q in pc.src.ppads}
     courses = []
     held = B.BLK_MAX
@@ -114,7 +116,10 @@ def parse_map(statements):
                 m["routes"].append(r)
             elif st.kind == "icon":
                 ic = {"line": ln, "n": int(t[1]), "file": t[2], "sx": int(t[3]), "sy": int(t[4]), "fps": None,
-                      "title": None, "tdx": None}
+                      "title": None, "tdx": None, "below": False}
+                if len(t) > 5 and t[-1] == "below":     # (SPEC.md 148.22.13: its title under it)
+                    ic["below"] = True
+                    t = t[:-1]
                 i = 5
                 while i + 1 < len(t):
                     if t[i] == "fps":
@@ -158,6 +163,8 @@ def icon_code(ic):
         out += ' title "%s"' % ic["title"]
     if ic.get("tdx"):
         out += " tdx %d" % ic["tdx"]
+    if ic.get("below"):
+        out += " below"
     return out
 
 
@@ -786,6 +793,11 @@ class MapTab(object):
             dv = tk.StringVar(value=str(it.get("tdx") or 0))
             field("Title moved across (px)", dv, -64, 64, 1, lambda: iv(dv) is not None and self.edit(
                 {it["line"]: icon_code(dict(it, tdx=iv(dv) or None))}, "title across"))
+            bv = tk.BooleanVar(value=bool(it.get("below")))
+            ttk.Checkbutton(self.form, text="Title below the icon", variable=bv, command=lambda: self.edit(
+                {it["line"]: icon_code(dict(it, below=bv.get()))}, "title below")).grid(
+                row=row[0], column=0, columnspan=2, sticky="w")
+            row[0] += 1
             ttk.Label(self.form, text="at %d, %d in the picture's own coordinates (drag it: it snaps to 8 px)"
                       % (it["sx"], it["sy"]), foreground="#444", wraplength=350).grid(
                 row=row[0], column=0, columnspan=2, sticky="w")

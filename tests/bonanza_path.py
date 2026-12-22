@@ -1026,6 +1026,71 @@ def follower_check(binp, part, sym):
     return bad
 
 
+def trunk_check(binp, sym):
+    """SPEC.md 148.22.13 on the SHIPPED map: bz_pwkey under unicorn at the pad two MERGED roads run into, every
+    arrow, with both roads open, each alone and neither, and with the marble last rolled on either (or on a third
+    road): the road it departs on -> (the combinations asked, [complaints])"""
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_16
+    from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_SP, \
+        UC_X86_REG_AX
+    info = [(R.course(n).name, R.course(n).title) for n in R.CRS_K]
+    pc = BB.compile_course(os.path.join(BB.COURSE_DIR, "path.bbc"), crsinfo=info)
+    pads, pt = pc.pth["pads"], pc.part["path"]
+    pad = next((p["num"] for p in pads if p["trunk"]), None)
+    if pad is None:
+        return 0, ["the shipped map has no merged roads"]
+    two = [i for i, r in enumerate(pt["routes"]) if r["twin"] is not None]
+    cs, ps, ss, stub = 0x1000, 0x3000, 0x6000, 0xFFF0
+    mu = Uc(UC_ARCH_X86, UC_MODE_16)
+    mu.mem_map(0, 0x100000)
+    mu.mem_write(cs * 16, open(binp, "rb").read())
+    mu.mem_write(ps * 16, pc.cga)
+    mu.mem_write(cs * 16 + stub, b"\xf4")
+
+    def w(n, v, sz):
+        mu.mem_write(cs * 16 + sym[n], v.to_bytes(sz, "little"))
+
+    def r(n):
+        return mu.mem_read(cs * 16 + sym[n], 1)[0]
+
+    def call(n, ax=0):
+        for reg, v in ((UC_X86_REG_CS, cs), (UC_X86_REG_DS, cs), (UC_X86_REG_ES, cs), (UC_X86_REG_SS, ss)):
+            mu.reg_write(reg, v)
+        mu.mem_write(ss * 16 + 0xFFEE, struct.pack("<H", stub))
+        mu.reg_write(UC_X86_REG_SP, 0xFFEE)
+        mu.reg_write(UC_X86_REG_AX, ax)
+        mu.emu_start(cs * 16 + sym[n], cs * 16 + stub, count=1000000)
+
+    w("bz_cseg", ps, 2)
+    w("bz_nrop", 0xFFFFFFFF, 4)
+    w("bz_ppad", pad, 1)
+    call("bz_ppose")
+    n, bad = 0, []
+    for opened in ((), two[:1], two[1:], two):
+        for last in two + [0]:
+            for k, sc in enumerate((0x48, 0x50, 0x4B, 0x4D)):       # Up, Down, Left, Right
+                w("bz_nrop", sum(1 << i for i in opened), 4)
+                w("bz_ppad", pad, 1)
+                w("bz_pwst", ST_REST, 1)
+                w("bz_pwek", 0, 1)
+                w("bz_pwis", 0xFF, 1)
+                w("bz_pwrt", last, 1)
+                call("bz_pwkey", ax=sc << 8)
+                got = r("bz_pwrt") if r("bz_pwst") == ST_ROLL else None
+                key = pads[pad]["keys"][k]
+                if key is None:
+                    want = None
+                elif k in pads[pad]["trunk"]:       # back the way it came, else its key's, else the other
+                    want = next((i for i in ([last] if last in two else []) + [key[0]] + two if i in opened), None)
+                else:
+                    want = key[0] if key[0] in opened else None
+                n += 1
+                if got != want or (got is not None and not r("bz_pwrv")):
+                    bad.append("open %s, last on %d, arrow %s: road %s, not %s" % (
+                        list(opened), last, BB.KEY_ARROWS[k], got, want))
+    return n, bad
+
+
 def plan_lines(T):
     """the main leg's walk on map T, as the guest's tables give it (the host's account of items 3 - 10)"""
     out = []
@@ -1067,6 +1132,10 @@ def host_check():
         print("bonanza_path the follower under unicorn, the test map: its %d routes both ways against "
               "bbcourse.Follow: %s" % (len(T["routes"]), "; ".join(bad) or "every step equal"))
         assert not bad, "bz_follow is not bbcourse.Follow"
+        n, bad = trunk_check(binp, R.symbols())
+        print("bonanza_path the SHIPPED map's merged roads under unicorn (SPEC.md 148.22.13): %d arrows at their pad, "
+              "each open/closed and last-rolled case: %s" % (n, "; ".join(bad[:6]) or "the road each should take"))
+        assert not bad, "bz_pwkey takes the wrong one of two merged roads"
         # the SECRET leg's route, the build's own (SPEC.md 148.54.6): one secret route, no gate, its reveal
         # groups, a HIDDEN far pad, its start the VISIBLE END - opened by a hidden exit of that pad's course, a
         # goal of that exit to poke the ball into; the main leg's walk reaches its start from where 10b. leaves
