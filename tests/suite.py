@@ -257,8 +257,10 @@ class Row:
 # SPEC.md 148.26.6.1: the BONANZA rows run the BZDEV=1 build, and the first row to
 # take os88build.tree's lock builds it INSIDE its own CPU budget (no preflight
 # builds a knob tree) - bonanzaexit was cut off at 901 of 900 CPU s with every
-# leg green.  This is that build's CPU, added to each such row's timeout.
-BZDEV_TREE_CPU = 600
+# leg green.  This is that build's CPU, added to each such row's timeout: 2,400 s
+# MEASURED cold 2026-12-22 (bonanza_path.py --check, 2,430 user + sys with no
+# tree and 33 with it), x 1.25; it was 600, from before RAIL, PARK and ALCH.
+BZDEV_TREE_CPU = 3000
 
 
 def py(*a):
@@ -8329,7 +8331,7 @@ SOAK = [
         "5b's re-take on the shipped D build (207.0 s, TRIAL's launch and the claim leg in; SPEC.md 148.15.13). secs MEASURED in 6b's final pass (484.3 s in the soak's lane; SPEC.md 148.17.14).",
         needs=("marty", "nasm"), timeout=4800 + BZDEV_TREE_CPU,    # (2026-11-21: 900 -> 4800, the added launches; CGA alone passed)
         wants=("build/bonanza360.img", "build/os8088-360.img")),
-    Row("bonanzapathhost", "soak", py("tests/bonanza_path.py", "--check"), 60.0,
+    Row("bonanzapathhost", "soak", py("tests/bonanza_path.py", "--check"), 32.0,
         "THE PATHWAY's HOST HALF: `bonanza_path.py --check`, which no row ran before. Under unicorn, no emulator, the "
         "package's own routines: bz_pwdep and bz_follow on every route of the test map both ways against "
         "bbcourse.Follow, and (SPEC.md 148.22.13) bz_pwkey on THE SHIPPED MAP at the pad two MERGED roads run into - "
@@ -8337,8 +8339,9 @@ SOAK = [
         "road it departs on. Its two broken copies run in the row and must be caught (trunkback: the way back is "
         "never the way it came; trunkshut: the trunk's arrow dead where its key's road is shut). Red: a step off the "
         "model, a wrong road, a broken copy that passes, bonanzapath's red arms no longer assembling. The glass "
-        "walks the test map, which has no merge: this row is that rule's only one.",
-        needs=("unicorn", "nasm"), timeout=900 + BZDEV_TREE_CPU),
+        "walks the test map, which has no merge: this row is that rule's only one. secs MEASURED 2026-12-22 with the "
+        "BZDEV=1 tree built (26 s x 1.25); cold it is the tree's build, 970 s.",
+        needs=("unicorn", "nasm"), timeout=300 + BZDEV_TREE_CPU),
     Row("bonanzapath", "soak", py("tests/bonanza_path.py"), 1223.0,
         "WAVE 4 OF THE SPACE PLAN (SPEC.md 148.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
         "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): the row walks THE TEST MAP (SPEC.md 148.54.6, pathdev.bbc, the "
@@ -23470,7 +23473,7 @@ SOAK = [
         "BZ_PROPMAX, a 24-pad pathway, a course row of a form no shipped row has, a course NAMEd TITLE, a TEST "
         "course and more than BZ_CRS_MAX courses are refused. secs: the 148.58.17.1 figure, NOT re-measured",
         wants=("build/bonanza.o88", "build/bbgame-bin/.stamp")),
-    Row("bbeditbundle", "soak", py("tests/bbeditbundle.py"), 340.0,
+    Row("bbeditbundle", "soak", py("tests/bbeditbundle.py"), 850.0,
         "`make bbeditbundle` (SPEC.md 148.58.11): the Bounce Bonanza course builder's zip for someone with no "
         "os8088 tree. Unpacked in a temporary folder and run there with python -I under an audit hook that "
         "fails on any file opened under the tree: the compiler's ROOT is the bundle's data/, MILL is read and "
@@ -23484,8 +23487,9 @@ SOAK = [
         "bbgame.py - in the probe's, after bbedjob.picture() had left PIC_NOPLAN set, DOWN's and HOP's medals came "
         "out 0 and the zip's BONANZA.O88 was not build/bonanza.o88 (the soak's red: an OOM kill of the probe beside "
         "bonanzacourse's forks, under it this). Red by hand: bbgame.main() back in the first probe after picture() "
-        "(the byte-for-byte item, BZ_CRS_MEDALS written). secs kept: 278 s cold with nothing beside it (2026-12-03)",
-        needs=("pil",), wants=("build/os8088-course-builder.zip", "build/bonanza.o88")),
+        "(the byte-for-byte item, BZ_CRS_MEDALS written). secs MEASURED 2026-12-22: 849 s alone, 2,088 CPU s, the list "
+        "grown by RAIL, PARK and ALCH (278 s on 2026-12-03)",
+        needs=("pil",), timeout=3400, wants=("build/os8088-course-builder.zip", "build/bonanza.o88")),
     Row("vbtgui", "soak", py("tests/vbtguitest.py"), 38.0,
         "VBATTLE-BUILDER-PLAN wave 2: the builder's WINDOW without a window "
         "(tools/os88vbtgui.py). The palette's parts must be cga4_colours' own "
