@@ -200,3 +200,28 @@ The soak union of the rows the waves named, once, in the background; then
   fidelity row (6.5) is what keeps it honest.
 - **The game moving**: `bounce-bonanza` changes the format and the look
   often; a merge that breaks the round trip shows in wave 1's rows.
+
+## A pad more on the map (OPEN, found 2026-12-22)
+
+ADD TO THE GAME (SPEC.md 148.58.17, 148.58.36) refuses every map whose lane
+count is not the shipped one's. `bbgame.compare` lets the listed equs differ
+and holds the rest of `bzcourse.inc` line for line, `BZ_PROPMAX` among them,
+and since the four-lane map (2026-12-07) the pathway is the course that sets
+it. Counted on the host:
+
+| the map | lanes | `BZ_PROPMAX` of the game |
+|---|---|---|
+| before 2026-12-22, a pad more | 70 | 68 |
+| now | 66 | 66 |
+| now, a pad more | 69 | 66 |
+| now, a pad more, the 14 -> 7 bypass open | 60 | 66: refused too, and the refusal says "more LANES" |
+
+**What it wants**: `BZ_PROPMAX` a capacity as `BZ_NSIGN` is (148.58.17.1) - a
+floor with room for the pads wanted, 41 bytes a lane and so about 125 a pad,
+a list that needs less taking the shipped value - and whatever other maxima
+the map sets looked at the same way (not checked: `compare` stops at the
+first). The owner's call, best made once page 2 is laid out.
+
+Until then the `bbgame` row is RED at its "one pad more" item and its last
+items (a second pad, the refusals) do not run. A normal `make` with more pads
+is not affected.

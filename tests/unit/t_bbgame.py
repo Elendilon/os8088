@@ -160,17 +160,15 @@ with tempfile.TemporaryDirectory() as t:
         # a literal having gone stale when the map moved
         x5, y5 = map(int, G.re.search(r"^pad\s+5\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M).groups())
         xx, xy = x5 - 4, y5
-        # a pad more is 3 lanes, and the shipped game holds only its largest course's - the map's own (66 of
-        # BZ_PROPMAX 66, 2026-12-22; 67 of 68 before): both maps here open the 14 -> 7 bypass, whose reveal's
-        # lanes make the room.  Its want of an assembler otherwise is a refusal, item 4's
-        roomy = ptext.replace("route 14 7 exit 1 secret  path", "route 14 7 exit 1  path")
-        assert roomy != ptext, "path.bbc's bypass (route 14 7) is not the secret route this makes room from"
+        # KNOWN RED since 2026-12-07 (the four-lane map): a pad more is 3 lanes, the pathway is the largest course,
+        # and bbgame.compare holds BZ_PROPMAX to the shipped game's EXACTLY (more is refused, and so is fewer).
+        # It wants the count kept as a capacity: docs/plans/BOUNCE-BONANZA-EDITOR.md, "A pad more on the map"
         pd = os.path.join(t, "map")
         os.makedirs(pd)
         shutil.copyfile(xt, os.path.join(pd, "xtra.bbc"))
         pth = os.path.join(pd, "path.bbc")
         with open(pth, "w", encoding="ascii") as f:
-            f.write(roomy
+            f.write(ptext
                     + "# builder-course: xtra.bbc\npad %d XTRA %d %d\nroute 5 %d exit 0  path %d,%d %d,%d\n"
                     "icon %d icons/first32x24.bba 0 64\n" % (np_, xx, xy, np_, x5, y5, xx, xy, np_))
         o5, w5 = os.path.join(t, "map.o88"), os.path.join(t, "w5")
@@ -192,7 +190,7 @@ with tempfile.TemporaryDirectory() as t:
         # 6. a bigger map and no added course: FIRST on one pad more as well
         p0 = os.path.join(pd, "path0.bbc")
         with open(p0, "w", encoding="ascii") as f:
-            f.write(roomy
+            f.write(ptext
                     + "pad %d FIRST %d %d\nroute 5 %d exit 0  path %d,%d %d,%d\nicon %d icons/first32x24.bba 0 64\n"
                     % (np_, xx, xy, np_, x5, y5, xx, xy, np_))
         o7, w7 = os.path.join(t, "map0.o88"), os.path.join(t, "w7")
