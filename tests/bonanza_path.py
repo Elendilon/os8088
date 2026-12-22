@@ -94,6 +94,7 @@ the glass.
 """
 import argparse
 import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -122,6 +123,13 @@ REDS = {
     # bz_step .respawn: a fall in a FINISH SEQUENCE respawns as in play
     "finfall": [("bzphys.inc", "    je .rsp                     ; plane or an open cell neither kills nor\n",
                  "    jmp .rsp                    ; RED finfall\n")],
+}
+# trunk_check's own two, each run (not only assembled) by --check and caught there (SPEC.md 148.22.13)
+TRUNK_REDS = {
+    # bz_pwkey: a trunk arrow takes its key's road, never the one the marble came by
+    "trunkback": [("bonanza.asm", "    jne .try\n    xchg al, bl\n", "    jmp short .try              ; RED trunkback\n    xchg al, bl\n")],
+    # ...and does nothing where that road is closed, the other open
+    "trunkshut": [("bonanza.asm", "    jnz .one\n    mov al, bl\n", "    jmp short .one              ; RED trunkshut\n    mov al, bl\n")],
 }
 RED_WANT = {"nopage": "9.", "nogate": "3.", "nodiag": "4.", "finfall": "2."}
 
@@ -1033,8 +1041,7 @@ def trunk_check(binp, sym):
     from unicorn import Uc, UC_ARCH_X86, UC_MODE_16
     from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_SP, \
         UC_X86_REG_AX
-    info = [(R.course(n).name, R.course(n).title) for n in R.CRS_K]
-    pc = BB.compile_course(os.path.join(BB.COURSE_DIR, "path.bbc"), crsinfo=info)
+    pc = BB.compile_course(os.path.join(BB.COURSE_DIR, "path.bbc"))
     pads, pt = pc.pth["pads"], pc.part["path"]
     pad = next((p["num"] for p in pads if p["trunk"]), None)
     if pad is None:
@@ -1136,6 +1143,15 @@ def host_check():
         print("bonanza_path the SHIPPED map's merged roads under unicorn (SPEC.md 148.22.13): %d arrows at their pad, "
               "each open/closed and last-rolled case: %s" % (n, "; ".join(bad[:6]) or "the road each should take"))
         assert not bad, "bz_pwkey takes the wrong one of two merged roads"
+        for name, patches in sorted(TRUNK_REDS.items()):
+            src = os.path.join(td, name, "bonanza")
+            shutil.copytree(os.path.join(ROOT, "apps", "bonanza"), src)
+            R.patch_tree(src, patches)
+            rbin = os.path.join(td, name + ".bin")
+            R.assemble(src, R.at("build/bonanza-art"), rbin)
+            _n, bad = trunk_check(rbin, R.symbols(src))
+            print("bonanza_path --red %s: %d of the arrows wrong (%s)" % (name, len(bad), "; ".join(bad[:1]) or "none"))
+            assert bad, "RED ARM %s: trunk_check stayed green against a broken bz_pwkey" % name
         # the SECRET leg's route, the build's own (SPEC.md 148.54.6): one secret route, no gate, its reveal
         # groups, a HIDDEN far pad, its start the VISIBLE END - opened by a hidden exit of that pad's course, a
         # goal of that exit to poke the ball into; the main leg's walk reaches its start from where 10b. leaves

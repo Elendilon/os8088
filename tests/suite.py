@@ -8329,6 +8329,16 @@ SOAK = [
         "5b's re-take on the shipped D build (207.0 s, TRIAL's launch and the claim leg in; SPEC.md 148.15.13). secs MEASURED in 6b's final pass (484.3 s in the soak's lane; SPEC.md 148.17.14).",
         needs=("marty", "nasm"), timeout=4800 + BZDEV_TREE_CPU,    # (2026-11-21: 900 -> 4800, the added launches; CGA alone passed)
         wants=("build/bonanza360.img", "build/os8088-360.img")),
+    Row("bonanzapathhost", "soak", py("tests/bonanza_path.py", "--check"), 60.0,
+        "THE PATHWAY's HOST HALF: `bonanza_path.py --check`, which no row ran before. Under unicorn, no emulator, the "
+        "package's own routines: bz_pwdep and bz_follow on every route of the test map both ways against "
+        "bbcourse.Follow, and (SPEC.md 148.22.13) bz_pwkey on THE SHIPPED MAP at the pad two MERGED roads run into - "
+        "every arrow, both roads open, each alone and neither, the marble last on either or on a third road: the "
+        "road it departs on. Its two broken copies run in the row and must be caught (trunkback: the way back is "
+        "never the way it came; trunkshut: the trunk's arrow dead where its key's road is shut). Red: a step off the "
+        "model, a wrong road, a broken copy that passes, bonanzapath's red arms no longer assembling. The glass "
+        "walks the test map, which has no merge: this row is that rule's only one.",
+        needs=("unicorn", "nasm"), timeout=900 + BZDEV_TREE_CPU),
     Row("bonanzapath", "soak", py("tests/bonanza_path.py"), 1223.0,
         "WAVE 4 OF THE SPACE PLAN (SPEC.md 148.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
         "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): the row walks THE TEST MAP (SPEC.md 148.54.6, pathdev.bbc, the "

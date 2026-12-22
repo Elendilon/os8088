@@ -51958,8 +51958,10 @@ def main():
     if kitonly and not a.strict:                  # (`--only kit`: the kit refuses no course over a warning,
         STRICT = KIT_LAX                          # 2026-11-28 - every course compiles as the build compiles it)
     if a.selfcheck and not a.strict:              # SPEC.md 148.58.18: --selfcheck REPORTS a blend (the shipped
-        STRICT_SKIP = ("blend", "noocclude", "maptext")      # PLAYGROUND and title do; --strict refuses it) and a noocclude
-        #                                           on the path (SPEC.md 148.53.1: MILL's one, the owner's call)
+        STRICT_SKIP = ("blend", "noocclude", "maptext")     # PLAYGROUND and title do; --strict refuses it), a
+        #                                           noocclude on the path (SPEC.md 148.53.1: MILL's one, the owner's
+        #                                           call) and a map's lettering (148.22.13: the test map's; the
+        #                                           shipped map's own item refuses it)
     FSHOW_ALL = a.fshow
     SHADOW = a.shadow
     JOBS[0] = a.jobs
