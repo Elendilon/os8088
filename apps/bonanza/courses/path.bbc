@@ -116,12 +116,9 @@ icon 1 icons/frog32x24.bba         -32 576
 icon 2 icons/fork32x24.bba          56 560  title "Downhill|Decision"  tdx -25
 icon 8 icons/kite32x24.bba          56 464
 icon 9 icons/lode32x24.bba         -80 464  title "Lodestone|Gorge"  tdx -26
-# page 0's titles stand as the owner approved them, a few of their pixels on the roads beside them:
-accept maptext 37 30
-accept maptext 33 26
-accept maptext 28 30
-icon 13 icons/park32x24.bba         48 392  title "Archway|Park"  tdx 3  below
-icon 3 icons/mill32x24.bba         128 336  title "Wind|Mill|Lane"  below
+accept maptext 33 26                        # (page 0 stands as the owner approved it: KITE HILL's L touches its road)
+icon 13 icons/park32x24.bba         56 392  title "Archway|Park"  below
+icon 3 icons/mill32x24.bba          64 320  title "Windmill|Lane"  tdx -8
 icon 4 icons/summit32x24.bba       128 264  title "Summit|Rush"  tdx -16
 icon 15 icons/junc32x24.bba        -16 408  title "Junction"  tdx 10
 icon 14 icons/alch32x24.bba       -144 344  title "Alchemy|Scales"  tdx -5  below

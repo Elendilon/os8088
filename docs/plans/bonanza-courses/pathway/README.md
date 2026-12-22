@@ -394,9 +394,17 @@ the road is straight.
 Hercules, 360 px across; a CGA shows 320 (the owner's rule: everything must
 fit there).
 
-- WINDMILL LANE and SUMMIT RUSH have 32 px right of the right lane, an icon's
-  width: the title is on three lines, WIND / MILL / LANE, and SUMMIT / RUSH
-  stands over its icon, the S past the lane's corner, not under it.
+- Right of the right lane there are 32 px, an icon's width. SUMMIT RUSH fits
+  there with its title over the icon, the S past the lane's corner. WINDMILL
+  LANE does not, but on three lines, WIND / MILL / LANE. That was tried, and
+  its title hung level with Archway Park's pad and read as Archway's. The
+  owner's second edit (the same day) put WINDMILL LANE left of its pad,
+  between the lanes and over Archway's road, and ARCHWAY PARK under that road,
+  close to its own: both names whole.
+- **Kept in hand**: both right of the lane, each icon level with its pad,
+  WIND / MILL / LANE above and ARCH / WAY / PARK below (`icon 3 .. 128 328`,
+  `icon 13 .. 128 376 .. below`). The clearest of the three to match to a pad;
+  not taken, because split names look cheap (the owner).
 - ALCHEMY SCALES' title goes under its icon: over it, it would be on the
   secret bypass.
 - SUMMIT RUSH's pad is a step below its lane's corner, so that its road has a

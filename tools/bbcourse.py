@@ -7380,9 +7380,10 @@ def _pad_pose_pix(q, pose, x0, y0, cv):
             if 0 <= cy + v < cv.h and 0 <= cx + u < cv.w and cv.sbuf[cy + v][cx + u] == s}
 
 
-def _map_text_warn(pth, inked, canvases, left, tops, f, gates):
+def _map_text_warn(pth, inked, bare, left, tops, f, gates):
     """SPEC.md 148.22.13: each pad's title and icon CLEAR - of every road, pad and lives counter (a secret road's
-    counted: CANVASES holds each secret route's picture), of every gate (GATES, their pixels), of the other pads'
+    counted: BARE holds each secret route's picture, no lettering on it; its black pixels, a road's underside
+    among them, show nothing and are not counted), of every gate (GATES, their pixels), of the other pads'
     and inside its page's CGA window; what is not is a warning (kind `maptext`).  INKED {pad: {"title" / "icon": the picture pixels it draws}}"""
     seen = {}                                       # pixel -> whose
     for q in pth["pads"]:
@@ -7390,7 +7391,7 @@ def _map_text_warn(pth, inked, canvases, left, tops, f, gates):
         top = tops[q["page"]]
         for what in ("title", "icon"):
             pix = inked[q["num"]][what]
-            road = sum(1 for x, y in pix if any(cv_.sbuf[y][x] != -32768 for cv_ in canvases))
+            road = sum(1 for x, y in pix if any(rows[y][x] for rows in bare))
             out = sum(1 for x, y in pix if not (left <= x < left + VIEW_W and top <= y < top + VIEW_H))
             gate = len(pix & gates)
             met = {seen[xy] for xy in pix if seen.get(xy, q["num"]) != q["num"]}
@@ -7476,6 +7477,7 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
             ri = next(rt["i"] for rt in routes if rt["secret"] and rt["b"] == q["num"])
             canv[q["num"]] = rcv[ri]
     allcv = [cv] + [rcv[k] for k in sorted(rcv)]
+    bare = [[bytes(r) for r in cv_.rows] for cv_ in allcv]      # (the roads before any lettering: _map_text_warn)
     # the icons' STATIC pixels and every pad's TITLE: art, painted (a hidden pad's into its route's picture)
     icon_frames, inked = {}, {}
     for q in pads:
@@ -7657,7 +7659,7 @@ def path_signs(pth, src, c_props, cv, rcv, x0, y0, vinfo, fname):
         add({"num": nxt, "kind": "gate", "rect": rect, "poses": poses, "line": rt["line"],
              "what": "the gate of the route %d -> %d" % (rt["a"], rt["b"])})
         nxt += 1
-    _map_text_warn(pth, inked, allcv, left, tops, f, {xy for s_ in specs if s_["kind"] == "gate"
+    _map_text_warn(pth, inked, bare, left, tops, f, {xy for s_ in specs if s_["kind"] == "gate"
                                                       for ps in s_["poses"].values() for xy in ps})
     # the reveals: each secret route's picture against the visible one, cut into lanes along it
     own = {}

@@ -303427,8 +303427,9 @@ lower. `tdx` moves it as it moves a title above.
 
 **Lettering and icons clear of the roads, WARNED** (kind `maptext`, 148.58.4;
 the map still compiles). For each pad's title and icon, by the pixels it
-draws: on a road, a pad or a lives counter, a SECRET road's counted though it
-is not in the picture; on a gate; on another pad's title or icon; outside its page's CGA
+draws: on a road, a pad or a lives counter where that shows (not the black
+between a road's icicles), a SECRET road's counted though it is not in the
+picture; on a gate; on another pad's title or icon; outside its page's CGA
 window. **The window is the CGA's 320 px, 40 narrower than a Hercules
 screen**: a title right of a road that looks clear on a Hercules may be cut
 off on a CGA. The shipped map must have none (`--selfcheck`).
