@@ -8342,7 +8342,7 @@ SOAK = [
         "walks the test map, which has no merge: this row is that rule's only one. secs MEASURED 2026-12-22 with the "
         "BZDEV=1 tree built (26 s x 1.25); cold it is the tree's build, 970 s.",
         needs=("unicorn", "nasm"), timeout=300 + BZDEV_TREE_CPU),
-    Row("bonanzapath", "soak", py("tests/bonanza_path.py"), 1223.0,
+    Row("bonanzapath", "soak", py("tests/bonanza_path.py"), 80.0,     # (63 s MEASURED 2026-12-22, the tree built)
         "WAVE 4 OF THE SPACE PLAN (SPEC.md 148.26.6.1): the row runs the BZDEV=1 build - bonanza_ring.dev() builds and applies that private tree (os88build.tree; its first build is minutes, not in secs, which stand until the final pass re-measures them) and assembles every symbol map and red tree with -DBZDEV - since the shipped BONANZA.O88 has no instruments, keys or harness bytes. "
         "BOUNCE-BONANZA-SOAK PHASE 3 (2026-11-20): the row walks THE TEST MAP (SPEC.md 148.54.6, pathdev.bbc, the "
         "BZDEV=1 build's pathway) in ONE BOOT A CARD, the secret leg included: no private tree, no patch, no course "

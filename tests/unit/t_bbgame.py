@@ -154,19 +154,20 @@ with tempfile.TemporaryDirectory() as t:
         # here collided with it: "the pads are numbered [0, ..., 12, 12]")
         ptext = open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
         np_ = len(G.re.findall(r"^pad\s+\d+\s", ptext, G.re.M))
-        # its pad hangs off PLAY's (pad 6), an open lane's end, up-left of it: off pad 7 (wave 5's anchor) it
-        # broke the 14 -> 7 bypass, a secret route that must lead nowhere, and a literal cell went stale when
-        # the map moved pad 7 (2026-12-07).  Pad 6's cell is read off path.bbc
-        x6, y6 = map(int, G.re.search(r"^pad\s+6\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M).groups())
-        xx, xy = x6 - 4, y6 - 4
+        # its pad hangs off MOON's (pad 5), up-left of it: an open lane's end whose arrows leave room (SPEC.md
+        # 148.22.13).  Off pad 7 (wave 5's anchor) it broke the 14 -> 7 bypass, a secret route that must lead
+        # nowhere; off pad 6, up the page, it met pad 7's icon (2026-12-22).  Pad 5's cell is read off path.bbc,
+        # a literal having gone stale when the map moved
+        x5, y5 = map(int, G.re.search(r"^pad\s+5\s+\S+\s+(\d+)\s+(\d+)", ptext, G.re.M).groups())
+        xx, xy = x5 - 4, y5
         pd = os.path.join(t, "map")
         os.makedirs(pd)
         shutil.copyfile(xt, os.path.join(pd, "xtra.bbc"))
         pth = os.path.join(pd, "path.bbc")
         with open(pth, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "# builder-course: xtra.bbc\npad %d XTRA %d %d\nroute 6 %d exit 0  path %d,%d %d,%d\n"
-                    "icon %d icons/first32x24.bba 0 64\n" % (np_, xx, xy, np_, x6, y6, xx, xy, np_))
+                    + "# builder-course: xtra.bbc\npad %d XTRA %d %d\nroute 5 %d exit 0  path %d,%d %d,%d\n"
+                    "icon %d icons/first32x24.bba 0 64\n" % (np_, xx, xy, np_, x5, y5, xx, xy, np_))
         o5, w5 = os.path.join(t, "map.o88"), os.path.join(t, "w5")
         G.compose(o5, [], pathway=pth, work=w5, log=log)
         inc5 = open(os.path.join(w5, "art", "bzcourse.inc")).read()
@@ -187,8 +188,8 @@ with tempfile.TemporaryDirectory() as t:
         p0 = os.path.join(pd, "path0.bbc")
         with open(p0, "w", encoding="ascii") as f:
             f.write(open(os.path.join(B.COURSE_DIR, "path.bbc"), encoding="ascii").read()
-                    + "pad %d FIRST 7 6\nroute 7 %d exit 0  path 3,10 7,6\nicon %d icons/first32x24.bba 0 64\n"
-                    % (np_, np_, np_))
+                    + "pad %d FIRST %d %d\nroute 5 %d exit 0  path %d,%d %d,%d\nicon %d icons/first32x24.bba 0 64\n"
+                    % (np_, xx, xy, np_, x5, y5, xx, xy, np_))
         o7, w7 = os.path.join(t, "map0.o88"), os.path.join(t, "w7")
         G.compose(o7, [], pathway=p0, work=w7, log=log)
         n7 = nasm_build(tree, [os.path.relpath(p, ROOT) for p in ship], os.path.join(w7, "art"), path=p0)
