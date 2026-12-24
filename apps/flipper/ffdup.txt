@@ -20,4 +20,3 @@ ffehp.inc ffstep.inc 1
 # usual step's four compares.
 ffesc.inc ffk640.inc 15
 ffesc.inc ffphys.inc 4
-ffk640c.inc ffk640v.inc 2
