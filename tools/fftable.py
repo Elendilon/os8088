@@ -2497,6 +2497,7 @@ def build():
     small = b"".join(x[5] + bytes(len(x[5]) & 1) for x in inline)
     big.insert(0, (A["FFC_CODE"], A["FFK_ALL"], 0, len(code), 0, code + small))
     n = len(inline) + len(big) + bool(flip_store6())      # (the Hercules's own second map: a copy for each of the others)
+    table_room(code, inline, n)
     groups = grouped(big, A["FFT_DIR"] + n * A["FFD_SIZE"])
     assert n == len(inline) + sum(len(g) for g in groups)
     headlen = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline)
@@ -2548,6 +2549,27 @@ def build():
     out += bytes(-len(out) % ALIGN)               # (a read is whole clusters: an odd chunk's 0 is there)
     struct.pack_into("<H", out, A["FFT_SUM"], -words(out[:len(head) + len(dirb)]) & 0xFFFF)
     return bytes(out), report, worst, headlen
+
+
+def table_room(code, inline, n):
+    """THE TABLE'S ROOM IN THE ENGINE (FLIPPER-SPEC 85.3): its code, the zeros behind that and what a card
+    reads of the head lie in `ffe_tab`'s FFE_TABSZ bytes, and a launch refuses a table that does not
+    (ffload.inc ffl_v_head, ffl_v_link: FFTH_LEN + FFTH_BSS under the head; FFERR_TVER). Without this the
+    file BUILT and the game would not start. Prints what each card has left; over it on any, the build stops."""
+    ln, bss = struct.unpack_from("<HH", code, 4)          # (fftab.inc FFTH_LEN, FFTH_BSS)
+    left = {}
+    for c in CARDS:
+        head = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline
+                                                      if x[1] in (A["FFK_ALL"], A["FFK_" + c.upper()]))
+        left[c] = (A["FFE_TABSZ"] - ln - bss - head, head)
+    print("fftable: %s in the engine's %d bytes: its code %d, zeros %d, and a card's head; left: %s"
+          % (TABLE["code"], A["FFE_TABSZ"], ln, bss,
+             ", ".join("%s %d (head %d)" % (c, left[c][0], left[c][1]) for c in CARDS)))
+    over = [c for c in CARDS if left[c][0] < 0]
+    if over:
+        raise SystemExit("fftable: %s's code and zeros (%d bytes) and the %s head (%d) are %d bytes MORE than "
+                         "the engine keeps for a table (FFE_TABSZ %d): the game would refuse it at the launch"
+                         % (TABLE["code"], ln + bss, over[0], left[over[0]][1], -left[over[0]][0], A["FFE_TABSZ"]))
 
 
 def words(b):
