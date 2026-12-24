@@ -80341,23 +80341,182 @@ allocator's two tables grew from 9 entries to 18, `opl_wr` became the bank-0
 face of `opl_wrp` (the address port in DX), and the claim, release, gate and
 batch are the rest. MIDIRack (§105) is the consumer.
 
-#### 34.12.1 A write's delays: an OPL2's, or an OPL3's
+#### 34.12.1 A write's delays: counted status reads, the counts by chip and by CPU class
 
-`opl_wrp` follows the address write with 6 status reads and the data write
-with 35 - the YM3812's 3.3 us and 23 us, with room, at an ISA read's ~1 us.
-**An OPL3 takes 2 and 4** (`[opl_fast]`): the YMF262 wants ~0.28 us after
-either write. The chip is taken to be one when `opl_kind_probe` says so
-(both of its tests: the status bits and the timer through 38Ah) OR when the
+`opl_wrp` follows the address write with `[opl_na]` status reads at 388h and
+the data write with `[opl_nd]`. A YM3812 asks 12 periods of its 3.58 MHz
+master clock between an address write and the data write, and 84 between a
+data write and the next write of any kind: **3.36 us and 23.47 us** (AdLib's
+programming guide gives the cycles, and 3.3 and 23 us; a write that comes
+sooner can be lost, and no emulator here loses one - 34.12.1.1). The two
+cells are set ONCE, by `opl_dly` inside `DRVV_ATTACH`, from two facts that no
+switch on the machine can change while it runs: which chip answered, and
+which family of CPU it is. **Nothing is measured**, so there is no figure for
+a turbo button to make stale.
+
+| CPU (how `opl_dly` knows) | an OPL2 | an OPL3-class chip |
+|---|---|---|
+| 8088, 8086 and their CMOS and second-source parts (`OSAPI_CPU_INFO`: `CPU_8086`, no `CPU_F_NEC`, a shift count of 33 not masked) | **3 and 14** | 1 and 1 |
+| NEC V20, V30, V40, V50 (`CPU_8086` and `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
+| 80186, 80188 (`CPU_8086`, and `shl al, cl` with CL = 33 shifts by one) | 6 and 35 | 2 and 4 |
+| `CPU_286` and later | 6 and 35 | 2 and 4 |
+
+The image ships 6 and 35, so the probe's own writes, made before the chip
+and the CPU are known, take the long counts on every machine.
+
+**The last two rows are what the driver always did**: 6 and 35 are AdLib's
+own published counts, for a machine where the BUS bounds a read. An 8-bit
+card's I/O cycle on the AT bus is 6 bus clocks (0.72 us at 8.33 MHz), so
+the reads alone are 4.3 us and 25.2 us there. On a bus run faster than
+8.9 MHz the reads alone are under 23.47 us and the rest is the CPU's own
+part of the loop; that is as it was, and this section does not change it.
+
+**The first two rows are for a machine where the CPU bounds a read**, and
+there 35 reads were ~210 us at 4.77 MHz for the chip's 23. Their counts come
+from two data-sheet figures and nothing else: the loop is `in al, dx` /
+`loop`, and N times round is N `in`s, N - 1 taken `loop`s and one that falls
+through. **The rule: the loop ALONE is the chip's wait and 15% more, at
+12 MHz for an 8088 or 8086 and at 16 MHz for a V20 or V30.** The fastest
+8088 and 8086 sold are 10 MHz parts (8088-1, 8086-1), and turbo boards run
+them at 12; the fastest V20 and V30 are 16 MHz parts (uPD70108H-16,
+uPD70116H-16). The margin is in the count because nothing here can show a
+wait that is too short (34.12.1.1). One round fewer in any of the four is
+under the rule (2 rounds: 0.94 of the need at 12 MHz; 13: 1.11; 3: 1.03 at
+16 MHz; 20: 1.10).
+
+| family | `in al, dx` | `loop` taken / not | N times round | after the address | after the data |
+|---|---:|---:|---:|---|---|
+| 8088, 8086 | 8 | 17 / 5 | 25N - 12 clocks | N = 3: 63 clocks | N = 14: 338 clocks |
+| V20, V30 | 8 | 13 / 5 | 21N - 8 clocks | N = 4: 76 clocks | N = 21: 433 clocks |
+
+The loop alone, in us, and as a multiple of what the chip asks (3.353 us
+after the address, 23.467 us after the data):
+
+| the wait | 4.77 MHz | 7.16 MHz | 8 MHz | 10 MHz | 12 MHz | 16 MHz |
+|---|---:|---:|---:|---:|---:|---:|
+| 8088/8086, address (63 clocks) | 13.2 (3.94x) | 8.8 (2.62x) | 7.9 (2.35x) | 6.3 (1.88x) | **5.2 (1.57x)** | 3.9 (1.17x) |
+| 8088/8086, data (338 clocks) | 70.8 (3.02x) | 47.2 (2.01x) | 42.2 (1.80x) | 33.8 (1.44x) | **28.2 (1.20x)** | 21.1 (0.90x) |
+| V20/V30, address (76 clocks) | 15.9 (4.75x) | 10.6 (3.17x) | 9.5 (2.83x) | 7.6 (2.27x) | 6.3 (1.89x) | **4.8 (1.42x)** |
+| V20/V30, data (433 clocks) | 90.7 (3.87x) | 60.5 (2.58x) | 54.1 (2.31x) | 43.3 (1.85x) | 36.1 (1.54x) | **27.1 (1.15x)** |
+
+(No 8088 or 8086 runs at 16 MHz; the column is there to say where the loop
+alone stops covering one.)
+
+Those are the loops ALONE, and a data sheet's clocks are a floor: they
+assume the instruction is already fetched, and a PC's bus adds a wait state
+to every I/O cycle. MartyPC's 8088 takes 28.9 clocks a round, not 25 (N = 3:
+78 clocks, N = 10: 281), and its V20, bound by the same 8-bit bus, the same
+28.9, not 21. Past the loop there is what every write has besides, which no
+caller can remove because `opl_wrp` is the only way to the chip (34.1):
+between the address write and the data write `push dx`, two `mov`s,
+`pop dx`, `mov`, `inc` - 43 clocks on an 8086 and 37 on a V30 by the same
+sheets - and between a data write and the NEXT address write the count's
+load, `popf`, three `pop`s, the `ret`, the caller's `call` or `jmp` back,
+and `opl_wr`'s own entry: at least 128 clocks on an 8086 and about 120 on a
+V30. So the whole write is in time up to **19.9 MHz on an 8088 or 8086 and
+23.6 MHz on a V20 or V30** by the sheets. On MartyPC's 8088 the least seen
+between the two writes of a register is 177 clocks, and between a data write
+and the next address write, in a batch of Floppy Flipper's, 1,051 (220 us at
+4.77 MHz).
+
+**An OPL3-class chip on those two families takes 1 and 1.** The YMF262's
+1991 data sheet asks 4 periods of its 14.32 MHz clock after a write
+(0.28 us), the 1994 one 32 after an address write (2.24 us). With one read,
+the address and data writes are 56 clocks apart on an 8086 (4.7 us at
+12 MHz) and 50 on a V30 (3.1 us at 16 MHz), and a data write and the next
+address write 141 and 134 clocks (11.8 us, 8.4 us): more than the same chip
+is given by 2 and 4 bus-bound reads on a 486. Here the path is counted: one
+read alone is 13 clocks.
+
+**What a count by class gives up against a measured one**: at 4.77 MHz an
+8088 needs 5 rounds after the data write and takes 14, a V20 needs 6 and
+takes 21 - about 260 and 430 clocks a write more than the least that machine
+could do. A count measured at attach would be that much shorter and wrong
+the moment a turbo switch went from 4.77 to 8, 10 or 12 MHz; re-measuring
+leaves a window; a margin wide enough for the switch IS the count for the
+fastest part. So the class count is the one that is right at every moment,
+and what it gives up is the price.
+
+**Which chip is an OPL3-class one** is as it was: `opl_kind_probe` says so
+(both of its tests: the status bits and the timer through 38Ah), OR the
 Sound Blaster beside it answers DSP version 4 or later - an SB16 or a true
 compatible, every one of which carries an OPL3-class chip. The second is
 not a guess at the bank: 86Box's SB16, a YMF262, fails the probe's
 second-bank test and stays `SND_OPL2` for the claim, which is what that test
-is for, while its delays are an OPL3's. It is what RealDMG's FM sound costs, a few
-registers a channel each frame: on `286-mega`'s Sound Blaster 16 the
-writes' delays were ~2% of the machine in Kirby's Dream Land, which a
-profile that sorted every address at or above F0000h as the BIOS had been
-reporting as the BIOS's share. The counts are tested inside the write's
-`pushf` ... `popf`, so the caller's flags come back as they were.
+is for, while its delays are an OPL3's. `opl_kind_probe` ends in `opl_dly`
+with the kind it found, and `snd_attach` calls it again with `SND_OPL3` for
+the DSP. On `286-mega`'s Sound Blaster 16 the writes' delays were ~2% of the
+machine in Kirby's Dream Land (RealDMG's FM sound, a few registers a channel
+each frame) before the short counts, which a profile that sorted every
+address at or above F0000h as the BIOS had been reporting as the BIOS's
+share.
+
+**Interrupts and the kernels.** The address window - the address write, its
+reads and the data write - is under one `pushf`/`cli` ... `popf`, and the
+data reads run at the caller's IF: an interrupt there only lengthens the
+wait. Both cells are read through CS inside the routine, with no flag
+touched outside the `pushf` ... `popf`, so the caller's flags come back as
+they were. kern_mega runs on a 286 or later and kern_emu under a 386: both
+take the last row. kern_small loads no `SOUND.DRV` (34.0). The boot's own
+sniff (`drvp_wr`, `kernel/driver.inc`) keeps 6 and 35 on every machine: it
+makes six writes a boot.
+
+**Bytes.** `opl_wrp` lost its two tests of `[opl_fast]` (the byte is gone)
+and loads two cells instead: what the driver KEEPS is **14 bytes smaller**
+(every keep offset of 34.15.1 moves down 14: 5,768 / 5,884 / 6,101 / 8,568),
+and each write is two compares and two branches shorter on every machine.
+`opl_dly` is attach-only, past `snd_keepmix`, and is handed back with the
+rest (34.15.1): 55 bytes, of which 10 came out of the probe beside it (a
+`mov dx` that `opl_probe` had already made, and a write of BDh that the
+zeroing loop had already made). The image is 10,944 -> 10,975 bytes: the
+same 512-byte rung at load (11,264), and the same rungs after every cut
+(6,144, or 8,704 with a mixer). `tools/os88drv.py` rounds the IMAGE; the
+kernel rounds the keep offset (51.1.3). On kern_mega, where the image runs
+above 1MB whole and a cut buys nothing (51.1.3), that is 31 bytes MORE, not
+14 fewer.
+
+**Measured** (MartyPC's 8088, one `opl_wr` from its first instruction to its
+`ret`, the counts set in the guest's memory, clocks):
+
+| the chip, the CPU | before | now |
+|---|---:|---:|
+| an OPL2 on an 8088 or 8086 | 1,605 (6 and 35) | **794** (3 and 14) |
+| an OPL2 on a V20 or V30 (MartyPC's 8088 with those counts) | 1,605 | 1,039 (4 and 21) |
+| an OPL2 on a 286 or later, at these clocks | 1,605 | 1,533 (6 and 35) |
+| an OPL3-class chip on an 8088 (what MartyPC's AdLib attaches as) | 518 (2 and 4) | **335** (1 and 1) |
+| an OPL3-class chip on a 286 or later, at these clocks | 518 | 459 (2 and 4) |
+
+#### 34.12.1.1 What cannot be tested, and what holds it instead
+
+No emulator here drops a write that comes too soon: MartyPC's AdLib hands
+each write to its chip at once (`devices/adlib.rs`), and 86Box's YM3812
+queues every write and applies it a fixed interval after the last
+(`OPL2_WriteRegBuffered`, `snd_opl2_nuked.c`). So no row can go red for a
+short count, and the case above is arithmetic. Three things hold it:
+
+- **The build.** The four tier-0 counts are named constants beside
+  `opl_wrp`, and `%if` re-derives each loop from the sheet's clocks, at
+  12 MHz or 16 MHz, against the chip's need and 15%: a count lowered
+  without its proof is `%error`.
+- **The choice, read out of a guest** (2026-12-24, the built driver on a
+  scratch system disk): MartyPC's 8088 with its OPL3-class chip, 1 and 1;
+  86Box's 8088 with a Sound Blaster 2.0's YM3812, 3 and 14; its V20, 4 and
+  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16, 2 and 4
+  by way of the DSP's version.
+- **The gaps, counted.** MartyPC's clocks between the two `out`s of a write
+  and between a data `out` and the next address `out`, over Floppy Flipper's
+  attract song: with 3 and 14 the least are 177 and 1,051 clocks, so on
+  that path the address wait holds to 52 MHz and the data wait to 44.
+
+**Not run anywhere: the 80186 row.** No 86Box board takes an 80186 or 80188
+and MartyPC has neither, so that arm rests on Intel's documented difference
+(the 186 masks a shift count to five bits; the 8086 does not). And a V20's
+or a V30's clocks are NEC's sheet's: MartyPC's V20 agrees the loop is no
+faster than an 8088's on the 8-bit bus, and nothing here times a V30.
+
+**And a real YM3812 has not heard these counts.** That is one listen on a
+5150 with a Sound Blaster 2.0 or an AdLib: a tune with fast runs, for a note
+that sticks or goes missing.
 
 ### 34.13 The MPU-401 — MIDI out, in UART mode (`SOUND.DRV`, `drivers/sound/mpu.inc`)
 

@@ -12155,9 +12155,10 @@ stings are heard everywhere.
 ### 14.6 What it costs (measured, MartyPC's 5150 at 4.77 MHz)
 
 One `RRSV_OPLW` batch is **3,185 cycles plus 1,077 a register pair**
-(fitted over 23 batches of 1 to 11 pairs): almost all of it is
-`SOUND.DRV`'s write delays, which count 6 and 35 status reads an OPL2 write
-(SPEC.md 34.12.1) - ~210 us on this machine where the chip asks 23. A
+(fitted over 23 batches of 1 to 11 pairs), taken before SPEC.md 34.12.1's
+counts went by CPU class: about half a pair was `SOUND.DRV`'s register write
+(518 clocks on this machine, whose chip attaches as an OPL3-class one; 335
+now, and on a real OPL2 1,605 then and 794 now). A
 SERVICE costs ~1,000 cycles of SND and ~800 of crossing and bookkeeping; a
 tick SND sleeps through costs the spine a few compares. The whole service
 point, a second of guest time, as a share of the machine:
