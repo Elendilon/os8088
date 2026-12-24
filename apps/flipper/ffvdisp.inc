@@ -168,6 +168,18 @@ ffv_dpick:
     mov [ffv_dvp], ax
     mov [ffv_dvl], di
     mov byte [ffv_dpri], 0
+    ; THE VIEW STANDS WHERE THE LAST CALL HAD IT, a display has been pointed at
+    ; and the other owes nothing (most frames): the choice below is the one it
+    ; made then - the display found is the one pointed at, or none is, and
+    ; neither a clip's "going to" (the view has not moved) nor the other's
+    ; turn first (it owes nothing) has anything to say (FLIPPER-SPEC 118.6)
+    cmp ax, di
+    jne .look
+    cmp byte [ffv_dcur], 0FFh
+    je .look
+    cmp byte [fd_nd2], 0
+    je .r
+.look:
     mov al, [ffv_dcur]
     push ax
     call ffv_dchoose
