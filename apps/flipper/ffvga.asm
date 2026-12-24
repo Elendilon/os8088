@@ -560,8 +560,24 @@ ffv_v_ballc:
 .nearx:
 ..@ffv_t_near1:
 .placed:
-    cmp byte [ffv_anyo], 0
-    je .nodue
+    mov al, [ffv_anyo]
+    cmp al, 1
+    jb .nodue
+    je .dues
+    ; THE OWED ALL WAIT BELOW ([ffv_anyo] = 2, ffv_dues): while the view and the ball's
+    ; boxes end above the highest of them the walk would find what it found - none due,
+    ; none near - and is not made. (A box that is not there has what it had: it can
+    ; only ask for the walk.) A lower flipper worked while the ball is up the table was
+    ; 0.6k clocks an image
+    mov ax, [ffv_pkb]
+    cmp [ffv_n + B_Y], ax
+    ja .dues
+    cmp [ffv_o + B_Y], ax
+    ja .dues
+    mov ax, [ffv_line]
+    cmp ax, [ffv_pkv]
+    jbe .nodue
+.dues:
     call ffv_dues               ; (the sprites owed to the glass)
 .nodue:
     mov al, [ffv_new]           ; THE IDLE TEST (bz_mkboxes): out at the first
@@ -1126,6 +1142,7 @@ ffv_v_ballc:
 ; ffv_ppatch looks at no other. Clobbers everything but DS
 ffv_dues:
     mov word [ffv_pmin], 0FFFFh
+    mov word [ffv_ptop], 0FFFFh ; (the highest of those that wait)
     xor ax, ax                  ; what holds both boxes: AX to BX, CX to DX
     xor bx, bx
     xor cx, cx
@@ -1192,7 +1209,7 @@ ffv_dues:
     jne .dk
     mov [ffv_oin + bx], bh      ; (written since: dropped)
     loop .due
-    jmp short .done
+    jmp .done
 .dk:
     stosb
     shl bx, 1
@@ -1213,6 +1230,10 @@ ffv_dues:
     jmp short .near
 .out:
     mov [ffv_pq + bx], bh
+    cmp ax, [ffv_ptop]
+    jae .o1
+    mov [ffv_ptop], ax
+.o1:
     cmp bx, [ffv_lfst]          ; (A LOOSE THING'S TWO GO TOGETHER, in view or
     jb .near                    ; not: they may be on the same lines, and the
     mov byte [ffv_pq + bx], 1   ; one that waited went down over the other)
@@ -1240,7 +1261,22 @@ ffv_dues:
     mov [ffv_oln], di
     mov ax, di
     or al, ah
+    jz .none
+    mov al, 1
+.none:
     mov [ffv_anyo], al
+    jz .r
+    cmp byte [ffv_pdue], 0      ; NONE IS DUE - each waits out of the view, and none is a
+    jne .r                      ; loose thing: when the highest begins below the view
+    mov ax, [ffv_ptop]          ; and below a ball's box (FFV_BH lines at most), the
+    sub ax, FFV_BH              ; next image's walk can be told from these two lines
+    jb .r                       ; (FFV_BALLC's .placed). Whatever asks for a pose makes
+    mov [ffv_pkb], ax           ; [ffv_anyo] 1 again
+    sub ax, 200 + FFV_PM - FFV_BH
+    jb .r
+    mov [ffv_pkv], ax
+    mov byte [ffv_anyo], 2
+.r:
     ret
 
 ; ffv_wnew - the new box composed alone: the glass to its save area, that to
@@ -3181,6 +3217,9 @@ ffv_rx1:    dw 0
 ffv_ry0:    dw 0
 ffv_ry1:    dw 0
 ffv_vend:   dw 0                ; ...and the line past the view
+ffv_ptop:   dw 0                ; the first line of the highest that waits out of the view,
+ffv_pkb:    dw 0                ; ...less a box's lines, and less the view's: [ffv_anyo]
+ffv_pkv:    dw 0                ; is 2 while a walk can be told from them
 ffv_nn:     dw 0                ; the sprites owed that are near them: how many
 ffv_nl:     times FFJ_MAXSPR db 0 ; ...and which
             align 2, db 0
@@ -3213,7 +3252,7 @@ ffv_ptouch: times FFJ_MAXSPR db 0 ; a box of the ball's was patched to the pose
                                 ; a sprite is owed, since it was last paid
 ffv_pstr:   dw 0                ; the store's addresses a line, for the sprite
                                 ; ffv_prec was last asked about
-ffv_anyo:   db 0                ; a sprite's lines are owed
+ffv_anyo:   db 0                ; a sprite's lines are owed (2: and all wait below)
 ffv_lln:    db 0                ; lamps whose colours are owed ([ffv_ll])
 ffv_pdue:   db 0
 ffv_pmin:   dw 0FFFFh          ; the first line of the highest box that is due
