@@ -208,14 +208,206 @@ ffp_held:
 .r:
     ret
 
+; -----------------------------------------------------------------------------
+; what ffp_step's first lines seldom take, a short jump back from them
+; -----------------------------------------------------------------------------
+ffx_stepi:
+.nplay:
+    jmp ffx_step2.nplay
+.count:
+    jmp ffx_step2.count
+.nudge:
+    jmp ffx_step2.nudge
+.dil:
+    jmp ffx_step2.dil
+.fslow:
+    jmp ffp_ball_step.fslow
+
+; =============================================================================
+; ffp_step - Sim.step(keys): AL = the step's input byte (FFI_*)
+;
+; THE USUAL STEP IS ONE RUN OF LINES (FLIPPER-SPEC 118.4): from here through the
+; ball's step to the rules' three tests and the return, with one call in it - the
+; move - when no flipper moves, and every jump of it not taken but the move's. What
+; a step seldom does is ffx_step2's, behind the ball's step, and what the ball's
+; step seldom does is behind the return. ffp_ball_step is fallen into and leaves by
+; .rules (FX_OUT): it is no proc any more
+; =============================================================================
+%if FFST_PLAY
+ %error "ffp_step tests the state for 0"
+%endif
+%define FX_OUT jmp ffp_ball_step.rules
+ffp_step:
+..@ffp_t_step0:
+    inc word [ffs_t]
+    jnz .t
+    inc word [ffs_t + 2]
+.t:
+    mov word [ffs_nev], 0
+    mov [ffs_keys], al
+    call ffp_flippers_move
+..@ffp_t_fm1:
+    mov dx, [ffs_state]
+    or dx, dx                   ; in play, with NOTHING COUNTING ([ffp_busy], kept
+    jnz ffx_stepi.nplay         ; at .st): the usual step
+    cmp byte [ffp_busy], 0
+    jne ffx_stepi.count
+.play:
+    test byte [ffs_keys], FFI_NL | FFI_NR | FFI_NU
+    jnz ffx_stepi.nudge
+.slow:
+    cmp word [ffs_mode], 1      ; time dilation: in the slow zone the ball
+    je ffx_stepi.dil            ; takes every other step
+.go:
+..@ffp_t_ball0:
 ; =============================================================================
 ; ffp_ball_step - Sim.ball_step(keys)
+;
+; [ffp_vdirty] IS 0 WHEN A STEP BEGINS: whoever raises it has .cl after it, which
+; puts it down. [ffp_clean] is the move's, and every step has a move. So the usual
+; step writes neither, and reads neither: FP_MFAST's free cell with no flipper's
+; lines and no moon's is clean and not dirty, and goes from the bands to the
+; regions' cell with it in AX
 ; =============================================================================
 ffp_ball_step:
-    mov word [ffp_vdirty], 0    ; (and [ffp_clean]: see .cl)
-    ; --- 2. forces --------------------------------------------------------------
+    ; --- 2. forces: ONE TEST of the class of the region the ball is in, [ffp_rc]
+    ; (ffx_setup; on the ramp it is FFRC_UP): most of the table is none of the five
+    ; this part of the step knows, and for those it is plain gravity, the drag and
+    ; the limit - and one compare ([ffp_vlim]) says that a speed has none of
+    ; either and moves whole: nearly every step. Else the long way (nothing is
+    ; written yet)
+    test byte [ffp_rc], FFRC_FORCE | FFRC_UP
+    jnz ffx_stepi.fslow
+    mov si, [ffs_vx]
+    mov di, [ffs_vy]
+    add di, [ffq + FFQ_G]
+    FP_SIZE
+    cmp ax, [ffp_vlim]
+    ja .f0sj
+    mov [ffs_vy], di
+    mov [ffp_m], ax
+.mvq:
+    call ffp_mfastw             ; (AX = the regions' cell, BP = the ball's line)
+    jc .mvhitj
+.flf:
+..@ffp_t_flip0f:
+    cmp bp, strict word 0       ; THE FLIPPERS' LINES and the moon's, which
+..@ffx_i_fa0 equ $ - 2          ; ffx_setup writes here ([ffp_fany], [ffp_mband]:
+    jb .fnone                   ; a constant is 14 clocks under a word of memory)
+    cmp bp, strict word 0
+..@ffx_i_fa1 equ $ - 2
+    jbe .fbandj
+.fnone:
+    cmp byte [ffp_fsz], 0       ; (the three sides are 0 already: the usual
+    je .fzeroj                  ; step writes nothing)
+.fdoneq:
+..@ffp_t_flip1f:
+    cmp bp, strict word 0
+..@ffx_i_mb0 equ $ - 2
+    jb .ckq1
+    cmp bp, strict word 0
+..@ffx_i_mb1 equ $ - 2
+    jbe .moonj
+.ckq1:                          ; AX = the regions' cell of a free place
+..@ffp_t_clf:
+    cmp ax, [ffp_rkey]          ; the cell it was in: no lookup at all, and
+    jne .rnew                   ; nothing to enter
+    test byte [ffp_rc], FFRC_FLOOR
+    jnz .rsamej
+.gateq:
+    cmp word [ffs_gate], 0      ; (the plunger's gate, open: .gate)
+    jne .gatej
+    ; --- THE RULES (ffrules.inc), the usual step's three tests of them in line: no
+    ; clock due, no event raised, no flipper key pressed, and the whole of
+    ; ffp_rules would change nothing but its four clocks, which are owed
+.rules:
+..@ffp_t_ball1:
+    dec word [ffp_tleft]
+    jz .rfull
+    mov ax, [ffs_nev]
+    or ax, ax
+    jnz .rev
+.rusual:
+    mov al, [ffs_keys]
+    test al, FFI_LEFT | FFI_RIGHT
+    jnz .rkeys
+.last:
+    mov [ffs_lastkeys], al
+..@ffp_t_step1:
+    ret
+.f0sj:                          ; (what those lines seldom take, a short jump on)
+    jmp .f0s
+.mvhitj:
+    jmp .mvhit
+.fbandj:
+    mov dx, bp
+    jmp .fl1b
+.fzeroj:
+    jmp .fzero
+.moonj:
+    jmp .moon
+.rsamej:
+    jmp .rsame
+.gatej:
+    jmp .gate
+.rkeys:                         ; (held is not pressed)
+    mov ah, [ffs_lastkeys]
+    not ah
+    and ah, al
+    test ah, FFI_LEFT | FFI_RIGHT
+    jz .last
+.rfull:
+    call ffp_rules
+.lastk:
+    mov al, [ffs_keys]
+    jmp short .last
+.rev:                           ; A FLIPPER'S STRIKE ALONE is the usual step too: the
+    cmp ax, 2                   ; rules have no line for it (.tab), and a ball
+    jne .rfull                  ; cradled or struck raises one a step
+    cmp byte [ffs_ev + 1], FFEV_FLIP
+    je .rusual
+    jmp short .rfull
+.rnew:                          ; another cell of the regions' grid
+    mov [ffp_rkey], ax
+    cmp ah, 150
+    jae .roff
+    mov bl, ah                  ; (row >> 1) x 80 + (column >> 1)
+    xor bh, bh
+    shl bx, 1
+    mov bx, [ffp_r160 + bx]
+    shr bx, 1
+    xor ah, ah
+    add bx, ax
+    mov es, [ffe_l + FFL_MAP1]
+    mov al, [es:bx + FFT_MAPB]
+.rq:
+    cmp al, [ffs_reg]           ; another cell of the region it was in, on
+    jne .over1j                 ; the floor (FFRC_UP: the class is not the
+    test byte [ffp_rc], FFRC_UP | FFRC_FLOOR ; floor's): the same as the same cell
+    jnz .rq1j
+    cmp word [ffs_gate], 0
+    jne .gatej2
+    jmp .rules
+.gatej2:
+    jmp .gate
+.roff:
+    xor al, al
+    jmp short .rq
+.fzero:
+    xor ax, ax
+    mov [ffs_fside], ax
+    mov [ffs_fside + 2], ax
+    mov [ffs_fside + 4], ax
+    mov byte [ffp_fsz], 1
+    mov ax, [ffp_ckey]
+    jmp .fdoneq
+.over1j:
+    jmp .over1
+.rq1j:
+    jmp .rq1
+.fslow:
     cmp word [ffs_level], 0
-    je .f0
+    je .f0s
     mov ax, [ffq + FFQ_G_RAMP]
     add [ffs_vy], ax
     mov ax, [ffs_y]             ; y < the ramp's crossing: its own slope
@@ -227,19 +419,6 @@ ffp_ball_step:
     sub [ffs_vx], ax
 .drag0:
     jmp .drag
-.f0:
-    mov bx, [ffs_reg]           ; ONE TEST of the region's class (ffp_setup):
-    test byte [ffp_rcl + bx], FFRC_FORCE ; most of the table is none of the
-    jnz .f0s                    ; five this part of the step knows, and for
-    mov si, [ffs_vx]            ; those it is plain gravity, the drag and
-    mov di, [ffs_vy]            ; the limit - and one compare ([ffp_vlim]) says
-    add di, [ffq + FFQ_G]       ; that a speed has none of either and moves whole:
-    FP_SIZE                     ; nearly every step. Else the long way (nothing
-    cmp ax, [ffp_vlim]          ; is written yet)
-    ja .f0s
-    mov [ffs_vy], di
-    mov [ffp_m], ax
-    jmp .mvq
 .f0s:
     mov al, [ffs_reg]
     cmp al, [ffo + FFO_R_ORBIT_L]
@@ -361,7 +540,7 @@ ffp_ball_step:
     mov dx, [ffs_vy]
     xor cl, cl
     call ffp_move
-    jmp .cl                     ; (no flipper and no moon up there)
+    jmp .clu                    ; (no flipper and no moon up there)
 .mv0:
     mov si, [ffs_vx]
     mov di, [ffs_vy]
@@ -370,9 +549,8 @@ ffp_ball_step:
     ; --- 3. move: FP_MFAST's way first, ffp_move's when that will not do ------
     cmp ax, [ffq + FFQ_SUB_V]
     jg .two
-.mvq:
-    call ffp_mfastw
-    jnc .flf
+    jmp .mvq
+.mvhit:                         ; (FP_MFAST would not; ZF = 1: the move is made)
     jz .fl
     mov ax, [ffs_vx]
     mov dx, [ffs_vy]
@@ -420,36 +598,63 @@ ffp_ball_step:
     ; --- 4. flippers, 5. the moon ------------------------------------------------
     cmp word [ffs_level], 0
     je .fl0
-    jmp .cl
+    jmp .clu
 .fl0:
 ..@ffp_t_flip0:
     mov al, [ffs_x + 3]         ; THE FLIPPERS' BOXES, in whole units first
     or al, [ffs_y + 3]          ; (ffp_setup's bands; a place whose whole
     jz .fl1                     ; part is not a word goes the long way)
     jmp .fall
-.flf:                           ; (from FP_MFAST: both whole parts are words)
-..@ffp_t_flip0f:
 .fl1:
     mov dx, [ffs_y + 1]
     cmp dx, [ffp_fany]          ; outside every box's lines: all three are
-    jb .fnone                   ; away, which is what the test would say
+    jb .fnones                  ; away, which is what the test would say
     cmp dx, [ffp_fany + 2]
-    ja .fnone
-%macro FFX_FB 2                 ; flipper %1: its box asked, or (%2) its side forgotten
-    cmp dx, [ffp_fband + 8 * %1]
-    jb %%away
-    cmp dx, [ffp_fband + 8 * %1 + 2]
-    ja %%away
-    mov cx, [ffs_x + 1]
-    cmp cx, [ffp_fband + 8 * %1 + 4]
-    jb %%away
-    cmp cx, [ffp_fband + 8 * %1 + 6]
-    ja %%away
+    ja .fnones
+.fl1b:
+%macro FFX_FBE 2
+.fbe_%1_%2:
     mov si, 2 * %1
-    call ffp_flipper_hitb       ; (its own test is the exact one)
+    call .fbedge
+    jmp .fbb_%1_%2
+%endmacro
+; flipper %1: its box asked, or (%2) its side forgotten. INSIDE ITS BAND AND AT NO
+; END OF IT, lines and columns, the ball is in its box and the box is not asked
+; (ffp_flipper_hiti): the four compares here are the ones there were. At an end
+; of a band (.fbe_, FFX_FBE below) the band is asked again and the box with it
+; (%2: the band's four words are CONSTANTS in the lines, which ffx_setup writes
+; there from [ffp_fband] - ffx_fbi lists the places: these are the lines of a
+; stroke with the ball on the flipper, a side known)
+%macro FFX_FBC 3                ; cmp %1, the band's word %2 (of 12), in memory or (%3) in the line
+ %if %3
+  %assign ffx_k_ %2
+    cmp %1, strict word 0
+..@ffx_fbi_%[ffx_k_] equ $ - 2
+ %else
+    cmp %1, [ffp_fband + 2 * (%2)]
+ %endif
+%endmacro
+%macro FFX_FB 2
+    FFX_FBC dx, 4 * %1, %2
+    jb %%away
+    je .fbe_%1_%2
+    FFX_FBC dx, 4 * %1 + 1, %2
+    ja %%away
+    je .fbe_%1_%2
+    mov cx, [ffs_x + 1]
+    FFX_FBC cx, 4 * %1 + 2, %2
+    jb %%away
+    je .fbe_%1_%2
+    FFX_FBC cx, 4 * %1 + 3, %2
+    ja %%away
+    je .fbe_%1_%2
+    mov si, 2 * %1
+    call ffp_flipper_hiti
+.fbb_%1_%2:
     mov dx, [ffs_y + 1]         ; (it may have moved the ball)
 %if %2
     jmp short %%n
+    FFX_FBE %1, %2
 %%away:
     mov word [ffs_fside + 2 * %1], 0
 %%n:
@@ -463,6 +668,29 @@ ffp_ball_step:
     FFX_FB 1, 0
     FFX_FB 2, 0
     jmp .fdone
+    FFX_FBE 0, 0
+    FFX_FBE 1, 0
+    FFX_FBE 2, 0
+; .fbedge - flipper SI / 2, the ball at an end of its band (DX = its line): the
+; band again, and in it the box by its own test; out of it no side (which is 0
+; already where nobody forgets one)
+.fbedge:
+    mov bx, si
+    shl bx, 1
+    shl bx, 1
+    cmp dx, [ffp_fband + bx]
+    jb .fbea
+    cmp dx, [ffp_fband + bx + 2]
+    ja .fbea
+    mov cx, [ffs_x + 1]
+    cmp cx, [ffp_fband + bx + 4]
+    jb .fbea
+    cmp cx, [ffp_fband + bx + 6]
+    ja .fbea
+    jmp ffp_flipper_hitb        ; (its own test is the exact one)
+.fbea:
+    mov word [ffs_fside + si], 0
+    ret
 .fbw:
     mov byte [ffp_fsz], 1       ; (ffp_flipper_hitb says when that is not so)
     FFX_FB 0, 1
@@ -478,9 +706,9 @@ ffp_ball_step:
     call ffp_flipper_hit
 ..@ffp_t_flip1a:
     jmp short .moon
-.fnone:
-    cmp byte [ffp_fsz], 0       ; (the three sides are 0 already: the usual
-    jne .fdone                  ; step writes nothing)
+.fnones:
+    cmp byte [ffp_fsz], 0       ; (the three sides are 0 already)
+    jne .fdone
     xor ax, ax
     mov [ffs_fside], ax
     mov [ffs_fside + 2], ax
@@ -488,10 +716,10 @@ ffp_ball_step:
     mov byte [ffp_fsz], 1
 .fdone:
 ..@ffp_t_flip1:
-    cmp dx, [ffp_mband]         ; THE MOON'S LINES (DX = the ball's): off
-    jb .cl                      ; them it is not near, whichever of its
-    cmp dx, [ffp_mband + 2]     ; places it is at
-    ja .cl
+    cmp dx, [ffp_mband + 2]     ; THE MOON'S LINES (DX = the ball's): off
+    ja .cl                      ; them it is not near, whichever of its
+    cmp dx, [ffp_mband]         ; places it is at. (Their last line first: the
+    jb .cl                      ; flippers', which were just asked, are under it)
 .moon:
     mov bx, [ffs_moon]
     mov cl, 3
@@ -530,57 +758,40 @@ ffp_ball_step:
     FP_EMIT FFEV_MOON
 .cl:
 ..@ffp_t_cl:
-    cmp word [ffp_vdirty], 0100h ; THE USUAL STEP: nothing touched the
-    jne .cls                    ; velocity after the limit, and the ball is
+    mov ax, [ffp_vdirty]        ; THE USUAL STEP: nothing touched the velocity
+    cmp ax, 0100h               ; after the limit (AL), and the ball is where the
+    je .ckq                     ; move found a free cell (AH)
+    or al, al
+    jz .cl1
+    mov byte [ffp_vdirty], 0    ; (put down for the next step: the header)
+    push ax
+    call ffp_clampq             ; a flipper or a kicker may have passed the limit
+    pop ax
+.cl1:
+    or ah, ah
+    jnz .ckq
+    call ffp_look               ; (put off a face or the moon: the floor's cell
+    jc .clh                     ; by the short way, when that will do)
+    jmp .ckq1
+.clu:                           ; (the ramp's step ends here: its cell by the long way)
+    cmp byte [ffp_vdirty], 0
+    je .clu1
+    mov byte [ffp_vdirty], 0
+    call ffp_clampq
+.clu1:
+    cmp byte [ffp_clean], 0
+    je .clh
 .ckq:                           ; where the move found a free cell. The pinch
-    mov ax, [ffp_ckey]          ; test would find that cell free again, and
-    cmp ax, [ffp_rkey]          ; the regions' cell is the one it was in: no
-    jne .rnew                   ; lookup at all, and nothing to enter
-    test byte [ffp_rc], FFRC_FLOOR
-    jnz .rsame
-    jmp .gate
+    mov ax, [ffp_ckey]          ; test would find that cell free again: the
+    jmp .ckq1                   ; usual step's lines from there
 .rsame:
     mov ax, [ffs_reg]
     mov [ffp_was], ax
     mov [ffp_r], ax
     jmp .floor
-.rnew:
-    mov [ffp_rkey], ax
-    cmp ah, 150
-    jae .roff
-    mov bl, ah                  ; (row >> 1) x 80 + (column >> 1)
-    xor bh, bh
-    shl bx, 1
-    mov bx, [ffp_r160 + bx]
-    shr bx, 1
-    xor ah, ah
-    add bx, ax
-    mov es, [ffe_l + FFL_MAP1]
-    mov al, [es:bx + FFT_MAPB]
-.rq:
-    cmp al, [ffs_reg]           ; another cell of the region it was in, on
-    jne .over1                  ; the floor (FFRC_UP: the class is not the
-    mov ah, [ffp_rc]            ; floor's): the same as the same cell
-    test ah, FFRC_UP | FFRC_FLOOR
-    jnz .rq1
-    jmp .gate
 .rq1:
     js .over1
-    jmp .rsame
-.roff:
-    xor al, al
-    jmp short .rq
-.cls:
-    cmp byte [ffp_vdirty], 0    ; nothing has touched the velocity since it
-    je .cl1                     ; was last held to the limit
-    call ffp_clampq             ; a flipper or a kicker may have passed the limit
-.cl1:
-    cmp byte [ffp_clean], 0
-    jne .ckq
-    cmp word [ffs_level], 0     ; (put off a face or the moon: the floor's cell
-    jne .clh                    ; by the short way, when that will do)
-    call ffp_look
-    jnc .ckq
+    jmp short .rsame
 .clh:
     call ffp_here
     jnz .pinch
@@ -630,7 +841,7 @@ ffp_ball_step:
     mov word [ffs_level], 0
     FP_EMIT FFEV_RAMP_BACK
 .upr:
-    ret
+    FX_OUT
 .end:
     mov ax, [ffo + FFO_RAMP_ENDY] ; y > the ramp's end and x < 80
     mov dx, [ffo + FFO_RAMP_ENDY + 2]
@@ -653,7 +864,7 @@ ffp_ball_step:
     FP_SHRZ
     mov [ffs_vy], ax
     FP_EMIT FFEV_RAMP_DONE
-    ret
+    FX_OUT
 .floor:                         ; (the class says which of its six: ffx_setup)
     mov bl, [ffp_rc]
     and bx, FFX_CASES
@@ -683,7 +894,7 @@ ffp_ball_step:
     mov ax, [ffq + FFQ_HOLE_HOLD]
     mov [ffs_timer], ax
     FP_EMIT FFEV_HOLE
-    ret
+    FX_OUT
 .edge0:
     jmp .edge
 .wormq:
@@ -713,7 +924,7 @@ ffp_ball_step:
     mov [ffs_timer], ax
     mov al, [ffp_kk]
     FP_EMIT FFEV_WORM, al
-    ret
+    FX_OUT
 .rampin:
     FP_DOT [ffs_vx], word [ffo + FFO_RAMP_DX], [ffs_vy], word [ffo + FFO_RAMP_DY]
     call ffp_r14
@@ -732,7 +943,7 @@ ffp_ball_step:
     mov ax, [ffq + FFQ_SERVE_T]
     mov [ffs_timer], ax
     FP_EMIT FFEV_DRAIN
-    ret
+    FX_OUT
 .kickb:
     cmp word [ffs_kickback], 0
     je .edge1
@@ -900,32 +1111,21 @@ ffp_ball_step:
     FFX_GATE 0
     FP_EMIT FFEV_LAUNCH
 .r:
-    ret
+    FX_OUT
 
-; =============================================================================
-; ffp_step - Sim.step(keys): AL = the step's input byte (FFI_*)
-; =============================================================================
-ffp_step:
-..@ffp_t_step0:
-    inc word [ffs_t]
-    jnz .t
-    inc word [ffs_t + 2]
-.t:
-    mov word [ffs_nev], 0
-    mov [ffs_keys], al
-    call ffp_flippers_move
-..@ffp_t_fm1:
-    mov dx, [ffs_state]
+; -----------------------------------------------------------------------------
+; ffx_step2 - WHAT A STEP SELDOM DOES (ffp_step's lines, behind the ball's): the
+; game over, the counters, a held ball, a nudge, time dilation's slow zone. DX =
+; the state at .nplay
+; -----------------------------------------------------------------------------
+ffx_step2:
+.nplay:
     cmp dx, FFST_OVER
     jne .live
-    jmp .last
+    jmp ffp_ball_step.lastk
 .live:
     cmp byte [ffp_busy], 0      ; NOTHING IS COUNTING ([ffp_busy], kept at
-    jne .count                  ; .st): the usual step
-    cmp dx, FFST_PLAY
-    jne .hold
-    jmp .play
-.hold:
+    jne .count                  ; .st)
     jmp .held
 .count:
     cmp word [ffs_cool_hole], 0
@@ -978,27 +1178,24 @@ ffp_step:
     mov si, ffs_x
     call ffp_at
     call ffp_cxrow
-    jc .dclear
+    jc .dclearj
     mov ax, [ffo + FFO_BANK]
     sub ax, 2
     cmp si, ax
-    jl .dclear
+    jl .dclearj
     mov ax, [ffo + FFO_BANK + 2]
     sub ax, 2
     cmp di, ax
-    jl .dclear
+    jl .dclearj
     mov ax, [ffo + FFO_BANK + 4]
     add ax, 2
     cmp si, ax
-    jge .dclear
+    jge .dclearj
     mov ax, [ffo + FFO_BANK + 6]
     add ax, 2
     cmp di, ax
-    jge .dclear
+    jge .dclearj
     mov word [ffs_drop_t], 1
-    jmp short .st
-.dclear:
-    mov word [ffs_drops], 7Fh
 .st:
     mov ax, [ffs_cool_hole]     ; [ffp_busy]: one of the five is still running
     or ax, [ffs_cool_worm]      ; (whatever sets one after this raises it)
@@ -1011,28 +1208,31 @@ ffp_step:
 .st1:
     mov [ffp_busy], al
     cmp word [ffs_state], FFST_PLAY
-    je .play
+    jne .held
+    jmp ffp_step.play
 .held:
     call ffp_held
     mov ax, [ffs_state]         ; the state as the rules find it: still in
     dec ax                      ; the hole or a wormhole is a HOLD's step,
     cmp ax, FFST_WORM - FFST_HOLE ; whose play clocks stand (ffrules.inc);
-    ja .rules                   ; served, let out or drained is a step as ever
+    jbe .hold                   ; served, let out or drained is a step as ever
+    jmp ffp_ball_step.rules
+.hold:
     call ffp_rules_hold
-    jmp .last
-.play:
-    test byte [ffs_keys], FFI_NL | FFI_NR | FFI_NU
-    jz .slow
+    jmp ffp_ball_step.lastk
+.dclearj:
+    jmp ffp_step.dclear
+.nudge:
     mov al, [ffs_lastkeys]      ; a nudge, on its press
     not al
     and al, [ffs_keys]
     mov bl, al
     test al, FFI_NL | FFI_NR | FFI_NU
-    jz .slow
+    jz .nslow
     cmp word [ffs_nudge_cool], 0
-    jne .slow
+    jne .nslow
     cmp word [ffs_level], 0
-    jne .slow
+    jne .nslow
     mov ax, [ffq + FFQ_NUDGE_COOL]
     mov [ffs_nudge_cool], ax
     mov byte [ffp_busy], 1
@@ -1050,45 +1250,40 @@ ffp_step:
     sub [ffs_vy], ax
 .n3:
     FP_EMIT FFEV_NUDGE
-.slow:
-    cmp word [ffs_mode], 1      ; time dilation: in the slow zone the ball
-    jne .go                     ; takes every other step
+.nslow:
+    jmp ffp_step.slow
+.dil:
     test byte [ffs_t], 1
-    jz .go
+    jz .dgo
     cmp word [ffs_level], 0
-    jne .go
+    jne .dgo
     mov bx, ffo + FFO_SLOW
     mov ax, [ffs_x]
     mov dx, [ffs_x + 2]
     sub ax, [bx]
     sbb dx, [bx + 2]
-    jl .go
+    jl .dgo
     mov ax, [ffs_y]
     mov dx, [ffs_y + 2]
     sub ax, [bx + 4]
     sbb dx, [bx + 6]
-    jl .go
+    jl .dgo
     mov ax, [ffs_x]
     mov dx, [ffs_x + 2]
     sub ax, [bx + 8]
     sbb dx, [bx + 10]
-    jge .go
+    jge .dgo
     mov ax, [ffs_y]
     mov dx, [ffs_y + 2]
     sub ax, [bx + 12]
     sbb dx, [bx + 14]
-    jl .rules
-.go:
-..@ffp_t_ball0:
-    call ffp_ball_step
-..@ffp_t_ball1:
-.rules:
-    call ffp_rules
-.last:
-    mov al, [ffs_keys]
-    mov [ffs_lastkeys], al
-..@ffp_t_step1:
-    ret
+    jge .dgo
+    jmp ffp_ball_step.rules
+.dgo:
+    jmp ffp_step.go
+ffp_step.dclear:                ; (by ffp_step's name: tests/flipper/ffstage.py breaks it there)
+    mov word [ffs_drops], 7Fh
+    jmp ffx_step2.st
 
 ; -----------------------------------------------------------------------------
 ; ffx_setup - ffp_setup's end: the class of each region its step asks about, and
@@ -1156,6 +1351,24 @@ ffx_setup:
     mov word [ffp_mband], 0     ; (a place the band cannot hold: no band)
     mov word [ffp_mband + 2], 0FFFFh
 .rf:
+    mov ax, [ffp_fany]          ; the flippers' lines and the moon's, into the usual
+    mov [..@ffx_i_fa0], ax      ; step's own lines (ffp_ball_step.flf)
+    mov ax, [ffp_fany + 2]
+    mov [..@ffx_i_fa1], ax
+    mov ax, [ffp_mband]
+    mov [..@ffx_i_mb0], ax
+    mov ax, [ffp_mband + 2]
+    mov [..@ffx_i_mb1], ax
+    mov si, ffp_fband           ; and the three flippers' bands (FFX_FB)
+    mov bx, ffx_fbi
+    mov cx, 12
+.fb:
+    lodsw
+    mov di, [bx]
+    mov [di], ax
+    inc bx
+    inc bx
+    loop .fb
     ret
 .cls:
     dw FFO_R_ORBIT_L, FFRC_FORCE | FFRC_EDGE
@@ -1178,6 +1391,13 @@ ffx_setup:
     dw FFO_R_OUTLANE_R, FFRC_EDGE
     dw FFO_R_FEED, FFRC_EDGE
     dw 0, 0
+
+ffx_fbi:                        ; where FFX_FB's constants are
+%assign ffx_i_ 0
+%rep 12
+    dw ..@ffx_fbi_%[ffx_i_]
+ %assign ffx_i_ ffx_i_ + 1
+%endrep
 
 ; =============================================================================
 ; ffx_reset - Sim.reset(): a new game
