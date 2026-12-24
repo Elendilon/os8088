@@ -176,6 +176,14 @@
 ; The image: 3,517 bytes of code (2,736 before the switches and the arm map,
 ; 3,230 before the pause; Bonanza's module with its events, 3.5KB), 352
 ; bytes of bss (FS_VARS).
+; SINCE (FLIPPER-SPEC 118.8, the last speed pass: the figures above are the
+; module's before it).  The play script's 45 s again, a call a frame at 35:
+; the speaker 4,110 -> 3,817 clocks a call in the mean and 11.9k -> 11.5k at
+; the 95th, the AdLib 6,829 -> 6,427 and 22.0k -> 21.6k; the worst calls are
+; as they were (a row that keys, a tone or a full batch, and the tick).
+; MartyPC's AdLib passes for an OPL3, whose writes wait 2 and 4 status reads:
+; a real OPL2's wait 6 and 35, 1,107 clocks a register more on an 8088
+; (118.8).  4,008 bytes of code with the fittings, the hang and this.
 ; =============================================================================
 
 FS_SUB      equ 21845           ; a sub-tick, PIT counts: 54.6 Hz (Bonanza's BZ_SUB)
