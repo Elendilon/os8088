@@ -2670,6 +2670,13 @@ ffv_cycinit:
     mov di, ffv_dbl
     mov bp, ffv_run
     mov cx, [ffv_ncyc]
+    mov ax, cx                  ; (where FFV_PAL's straight code is entered: eight
+    shl ax, 1                   ; bytes a cycle before its end)
+    shl ax, 1
+    shl ax, 1
+    neg ax
+    add ax, ..@ffv_cchain + 8 * FFV_MAXCYC
+    mov [ffv_cgo], ax
     jcxz .r
 .c:
     push cx
@@ -2765,61 +2772,54 @@ ffv_v_pal:
     xor ch, ch
     add [ffv_now], cx
     mov [ffv_tick], cx
+    mov byte [ffv_idle], 0      ; (the clock has moved: a cycle may be due)
     jmp short .nt
 .nt0:
     cmp al, FFVP_CYC
     je .told
+    cmp byte [ffv_idle], 0      ; A WINDOW THAT IS NOT A FRAME'S FIRST, no cycle left waiting
+    je .nt                      ; by the last and the clock where it stood: none is due. With
+    mov dl, [ffv_mnext]         ; no lamp owed and no mood there is nothing to write (it was
+    xor dl, [ffv_mend]          ; 0.9k clocks of looking: FLIPPER-SPEC 118.3)
+    or dl, [ffv_lln]
+    jz .out
 .nt:
     cmp ah, FFVP_HOLD
     jne .go
     jmp .out
 .go:
     mov byte [ffv_bud], FFV_PALWIN
-    mov byte [ffv_due], 0
+    mov word [ffv_due], 0100h   ; (and [ffv_idle]: until one waits)
     mov dl, [ffv_mnext]         ; THIS TICK'S CYCLES GO IN THE ONE PASS below
     xor dl, [ffv_mend]          ; when nothing is to go before them: no lamp
     or dl, [ffv_lln]            ; owed, no mood, not a long image. (They are
     or dl, ah                   ; listed otherwise, [ffv_due], and follow)
     mov [ffv_defer], dl
-    mov di, [ffv_ncyc]          ; the cycles, last to first: DI = 2 x one.
-    shl di, 1                   ; (BP, BX and DI are not ffv_step's: nothing
-    mov bp, [ffv_now]           ; is saved round it. A cycle that is not due
-    jmp short .dn               ; is 12 bytes of code here, about 55 clocks)
-.d:
+    mov bp, [ffv_now]           ; THE CYCLES, LAST TO FIRST, EACH EIGHT BYTES OF STRAIGHT
+    jmp [ffv_cgo]               ; CODE entered at the table's first (ffv_cycinit): one that
+                                ; is not due is some 35 clocks. In a loop it was 128, 0.8k
+                                ; clocks of every window (FLIPPER-SPEC 118.3). BP and DI
+                                ; are not ffv_step's
+%assign ffv_i_ FFV_MAXCYC - 1
+%rep FFV_MAXCYC                 ; (one that is due: out of line, and back)
+.u%[ffv_i_]:
+    mov di, 2 * ffv_i_
+    call ffv_cdue
+    jmp short .b%[ffv_i_]
+%assign ffv_i_ ffv_i_ - 1
+%endrep
+..@ffv_cchain:
+%assign ffv_i_ FFV_MAXCYC - 1
+%rep FFV_MAXCYC
     mov cx, bp
-    sub cx, [ffv_cnext + di]    ; refreshes past its time (the clock wraps: a
-    js .dn                      ; difference, and signed)
-    mov bx, di
-    shl bx, 1
-    add bx, di
-    add bx, ffv_cyc             ; BX = its record
-    cmp cx, [ffv_tick]
-    jae .st                     ; DUE AT AN EARLIER TICK: now, and it is not
-    cmp byte [ffv_defer], 0     ; asked whether it fits
-    jne .wait
-    mov cl, [bx + 1]
-    cmp cl, [ffv_bud]
-    jbe .st
-.wait:
-    mov cx, di
-    shr cx, 1
-    mov ch, 1
-    shl ch, cl
-    or [ffv_due], ch
-    jmp short .dn
-.st:
-    mov cl, [bx + 1]
-    sub [ffv_bud], cl
-    jnc .s1
-    mov byte [ffv_bud], 0
-.s1:
-    push ax
-    call ffv_step
-    pop ax
-.dn:
-    dec di
-    dec di
-    jns .d
+    sub cx, [ffv_cnext + 2 * ffv_i_] ; refreshes past its time (the clock wraps: a
+    jns .u%[ffv_i_]             ; difference, and signed)
+.b%[ffv_i_]:
+%assign ffv_i_ ffv_i_ - 1
+%endrep
+%if $ - ..@ffv_cchain != 8 * FFV_MAXCYC
+ %error "ffv_cchain: eight bytes a cycle (ffv_cycinit enters it by that)"
+%endif
 .lamps:
     cmp byte [ffv_defer], 0
     je .out
@@ -2845,6 +2845,39 @@ ffv_v_pal:
 .out:
 ..@ffv_t_pal1:
     FF_VERB_OUT
+
+; ffv_cdue - the cycle DI / 2 is due, CX refreshes past its time: stepped now, or listed
+; ([ffv_due]) when something goes before it or it does not fit. Keeps AX, BP, DI
+ffv_cdue:
+    mov bx, di
+    shl bx, 1
+    add bx, di
+    add bx, ffv_cyc             ; BX = its record
+    cmp cx, [ffv_tick]
+    jae .st                     ; DUE AT AN EARLIER TICK: now, and it is not
+    cmp byte [ffv_defer], 0     ; asked whether it fits
+    jne .wait
+    mov cl, [bx + 1]
+    cmp cl, [ffv_bud]
+    jbe .st
+.wait:
+    mov cx, di
+    shr cx, 1
+    mov ch, 1
+    shl ch, cl
+    or [ffv_due], ch
+    mov byte [ffv_idle], 0
+    ret
+.st:
+    mov cl, [bx + 1]
+    sub [ffv_bud], cl
+    jnc .s1
+    mov byte [ffv_bud], 0
+.s1:
+    push ax
+    call ffv_step
+    pop ax
+    ret
 
 ; ffv_cycset - FFVP_CYC (FLIPPER-SPEC 94.3): ES:SI = FFCY_*. The cycle's turn and
 ; its period, and its doubled run made again from the colours asked for, at the light
@@ -3210,8 +3243,9 @@ ffv_run     equ ffv_cyc + 6 * FFV_MAXCYC ; words a cycle: where its run is...
 ffv_cnext   equ ffv_run + 2 * FFV_MAXCYC ; ...the time its next step is due...
 ffv_cper    equ ffv_cnext + 2 * FFV_MAXCYC ; ...its period in refreshes...
 ffv_cent    equ ffv_cper + 2 * FFV_MAXCYC ; ...and its place in ffv_unrolled
+ffv_cgo     equ ffv_cent + 2 * FFV_MAXCYC ; where ffv_cchain is entered
     times -((ffv_zw - ffv_zgw) < 6 * 64) db 0 ; (one holds the other, or the build stops)
-    times -((ffv_p1 - ffv_zw) < 3 * FFV_MOODMAX + 14 * FFV_MAXCYC) db 0
+    times -((ffv_p1 - ffv_zw) < 3 * FFV_MOODMAX + 14 * FFV_MAXCYC + 2) db 0
 ffv_bl:     db 0                ; ffv_bpatch: the common part's addresses
 ffv_br:     db 0
 ffv_ptouch: times FFJ_MAXSPR db 0 ; a box of the ball's was patched to the pose
@@ -3243,6 +3277,7 @@ ffv_nsh:    db 0
 ffv_osh:    db 0
 ffv_nw:     db 0
 ffv_due:    db 0                ; this tick's cycles that wait (a mask)
+ffv_idle:   db 0                ; ...and (behind it) none does: none is due until the clock moves
 ffv_defer:  db 0                ; ...because something goes before them
 ffv_bud:    db 0
 ffv_mood:   db 0                ; the mood asked for (0: the table's colours)

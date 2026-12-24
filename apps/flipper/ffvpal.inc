@@ -118,6 +118,7 @@ ffv_pinit:
     mov word [ffv_prr], ffv_prn ; (ffv_pruns' runs: their records, their groups)
     mov word [ffv_prg], ffv_pgw + PG_SIZE * FFV_NLG
     mov word [ffv_prge], ffv_pgw + PG_SIZE * (FFV_NLG + FFV_NRUN)
+    call ffv_prlist             ; (none is awake yet)
     mov ax, [es:bx + 4]
     mov [ffv_pst], ax
     mov bx, ffv_pgw
@@ -291,6 +292,7 @@ ffv_pset:
     mov ax, [es:si + FFPL_WAKE]
     mov dx, ax
     xchg ax, [ffv_pwant + FFPL_WAKE]
+    call ffv_prlist
     xor dx, ax
     push es
     push si
@@ -590,62 +592,110 @@ ffv_pspeed:
     ret
     FFV_STAY
 
+; ffv_prlist - THE RUNS THAT ARE AWAKE ([ffv_pwant + FFPL_WAKE]) AS A LIST, made when that
+; word changes: each one's record ([ffv_pral]) and its group's ([ffv_prag]), in their order,
+; and the list's end, a record whose time has always come ([ffv_prsen]). ffv_pruns walked all
+; of a table's runs, 150 clocks one that was awake and 100 one that slept, whenever one was
+; due: 2k clocks an image of 640K with every card in (FLIPPER-SPEC 118.3). Keeps every register
+ffv_prlist:
+    push ax
+    push bx
+    push dx
+    push si
+    push di
+    mov dx, [ffv_pwant + FFPL_WAKE]
+    mov si, [ffv_prr]
+    mov bx, [ffv_prg]
+    mov di, ffv_pral
+.l:
+    shr dx, 1
+    jnc .n
+    mov [di], si
+    mov [di + ffv_prag - ffv_pral], bx
+    inc di
+    inc di
+.n:
+    add si, RN_SIZE
+    add bx, PG_SIZE
+    cmp bx, [ffv_prge]
+    jb .l
+    mov word [di], ffv_prsen
+    pop di
+    pop si
+    pop dx
+    pop bx
+    pop ax
+    ret
+
 ; ffv_pruns - the runs that are awake and whose time has come are a step on.
-; (ffv_pown - the ball's own too, a table's by state.) Clobbers AX, BX, CX, DX, SI, DI, BP, ES
+; (ffv_pown - the ball's own too, a table's by state.) Clobbers AX, BX, CX, SI, DI, BP
 ffv_pruns:
     mov bp, [ffv_now]           ; (none is due before [ffv_prx])
     mov ax, bp
     sub ax, [ffv_prx]
     js .r0
-    mov dx, [ffv_pwant + FFPL_WAKE]
+    lea ax, [bp - 100]          ; (the list's end is always far behind)
+    mov [ffv_prsen + RN_NEXT], ax
     mov cx, 7FFFh               ; CX = the soonest, as ticks from now
-    mov si, [ffv_prr]
-    mov bx, [ffv_prg]
+    mov si, ffv_pral
+    jmp short .r
+.soon:                          ; (the loop's top is its foot: a run that is awake and not due
+    cmp ax, cx                  ; is twelve bytes of code, some 75 clocks)
+    jl .min
 .r:
-    shr dx, 1
-    jnc .n
-    mov ax, [si + RN_NEXT]
+    lodsw
+    xchg ax, bx                 ; BX = a run that is awake
+    mov ax, [bx + RN_NEXT]
     sub ax, bp                  ; AX = ticks to its next
     jg .soon
     cmp ax, -64                 ; (far behind: from now)
     jg .t
+    cmp bx, ffv_prsen
+    je .end
     xor ax, ax
 .t:
 ..@ffv_q_rstep:
-    mov di, [bx + PG_SRC]
+    push si
+    mov si, [si + ffv_prag - ffv_pral - 2] ; SI = its group
+    mov di, [si + PG_SRC]
 .st:                            ; A STEP FOR EACH THAT IS DUE: images were full,
-    dec byte [si + RN_LEFT]     ; and its pace is time's
+    dec byte [bx + RN_LEFT]     ; and its pace is time's
     jz .top
-    add di, [si + RN_STEP]
+    add di, [bx + RN_STEP]
 .p:
-    add ax, [si + RN_TICKS]
-    or ax, ax
+    add ax, [bx + RN_TICKS]     ; (a few thousand at most: the flags are the sum's)
     jle .st
-    mov [bx + PG_SRC], di
+    mov [si + PG_SRC], di
     mov di, ax
     add di, bp
-    mov [si + RN_NEXT], di
-    call ffv_powe
-.soon:
-    cmp ax, cx
-    jge .n
+    mov [bx + RN_NEXT], di
+    test byte [si + PG_FL], 2   ; (ffv_powe, in line)
+    jnz .q
+    or byte [si + PG_FL], 2
+    mov di, [ffv_pwt]
+    mov [ffv_pwq + di], si
+    inc di
+    inc di
+    and di, 2 * FFV_PQ - 1
+    mov [ffv_pwt], di
+.q:
+    pop si
+    jmp short .soon
+.min:
     mov cx, ax
-.n:
-    add si, RN_SIZE
-    add bx, PG_SIZE
-    cmp bx, [ffv_prge]
-    jb .r
+    jmp short .r
+.top:                           ; (its first frame again)
+    push ax
+    mov al, [bx + RN_N]
+    mov [bx + RN_LEFT], al
+    pop ax
+    mov di, [bx + RN_SRC]
+    jmp short .p
+.end:
     add cx, bp
     mov [ffv_prx], cx
 .r0:
     ret
-.top:                           ; (its first frame again)
-    push ax
-    mov al, [si + RN_N]
-    mov [si + RN_LEFT], al
-    pop ax
-    mov di, [si + RN_SRC]
-    jmp short .p
 
     FFV_STATE
 ffv_pown:
@@ -880,6 +930,9 @@ ffv_pwant:  times FFPL_SIZE db 0 ; what the engine last asked for
     align 2, db 0
 ffv_pbn:    dw 0                ; the ball's next step
 ffv_prx:    dw 0                ; the tick the first of them is due at
+ffv_pral:   times FFV_NRUN + 1 dw 0 ; ffv_pruns' list: the runs awake, their records...
+ffv_prag:   times FFV_NRUN dw 0 ; ...and their groups'
+ffv_prsen:  dw 0                ; ...and the record the list ends with (RN_NEXT alone)
 ffv_prr:    dw 0                ; ffv_pruns': the runs, their groups, the last's end
 ffv_prg:    dw 0
 ffv_prge:   dw 0
