@@ -26,7 +26,11 @@ FFK_STAND   equ 2               ; chips the refill stands up an image
 FFK_FAR     equ 5               ; lines the view moves in an image that is full
 FFK_CWAITS  equ 6               ; (a flip is two or three images: FLIPPER-SPEC 99)
 FFK_LWAITS  equ 12              ; ...and those a late VGA image may put them off
-FFK_WAITS   equ 2               ; ...and the images running that may be
+FFK_WAITS   equ 2               ; ...and the images running that may be (at every
+                                ; refresh twice as many of each, the same time)
+%if FFS_RATE2 != 1
+ %error "ffe_props shifts its counts by FFS_RATE2"
+%endif
 FFK_NEAR    equ 64              ; lines past the view a loose thing is kept up to
                                 ; date in: four images of the camera's best
 
@@ -354,6 +358,13 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     jb .d1
     inc ax
 .d1:
+    ; AT EVERY REFRESH AN IMAGE IS HALF THE TIME. What is counted in images is
+    ; counted twice as far there - a flip is five images of it and was put off
+    ; for two - and an image is late at half a refresh (FLIPPER-SPEC 118.7)
+    mov cl, [ffe_set]
+    and cl, FFS_RATE2           ; CL = 1 there
+    mov ch, FFK_WAITS
+    shl ch, cl                  ; CH = the images running that may be full
     cmp byte [ffk_lamps], 0     ; (the small cards: no page gives way there, and no
     jne .d3                     ; clock is asked)
     mov ah, [ffg_st]            ; ...nor, on the VGA, when a page of the displays is
@@ -363,7 +374,7 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
 .d2:
     or al, al                   ; ...nor when it is late already: a cell made is up to
     jz .clk                     ; 40k clocks (FLIPPER-SPEC 103). (Full as it is, and it
-    cmp byte [ffk_lwait], FFK_WAITS ; may still wait: late or not, the answer is the
+    cmp [ffk_lwait], ch         ; may still wait: late or not, the answer is the
     jb .d3                      ; same, and the clock's 560 clocks are not spent on it)
 .clk:
     push ax
@@ -371,11 +382,15 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     pop bx
     xchg ax, bx
     jc .full
-    cmp bx, [ffe_k + FFK_REFP]
+    mov dx, [ffe_k + FFK_REFP]
+    shr dx, cl
+    cmp bx, dx
     jb .d3
 .full:
     inc ax
-    cmp byte [ffk_lwait], FFK_LWAITS
+    mov dl, FFK_LWAITS
+    shl dl, cl
+    cmp [ffk_lwait], dl
     jae .d3
     inc byte [ffk_lwait]
     jmp .bq
@@ -383,7 +398,7 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     or al, al
     jz .turn
     inc byte [ffk_lwait]
-    cmp byte [ffk_lwait], FFK_WAITS
+    cmp [ffk_lwait], ch
     jbe .bq
 .turn:
     mov byte [ffk_lwait], 0
