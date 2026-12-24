@@ -5556,6 +5556,55 @@ meets.
   (`RRPRIMARY=herc` on os8088_5150_both_gla). The glass check passed too
   where the mode has one.
 
+### 11.6.3.1 ONE SLOT, ONE GUEST A FRAME: a liveried ship beside a prop draws as authored (2026-12-20)
+
+*Amends 11.6.3.* The owner, on the mr286 (86Box, 16 MHz 286, OTI-067 VGA):
+the END fight at SPALL froze once and corrupted the view once, at the kill.
+Reproduced on 86Box from the owner's own save, first try: the CPU in
+`r3_lnext` for ever, `r3_poly` entered with **no corners** (`r3_fi` =
+`r3_fend` = `r3_cl`), from `r3_drawfx`'s flash of object 0.
+
+**The cause.** A packet has two objects, and BOTH can need the ONE guest
+slot: object 0 a ship of R3D's own in a LIVERY (the END fights' rosters
+are faction-painted, 26.18) and object 1 the area's body when it is a PROP
+(SPALL's wreck, model 52). `r3_xform` loaded the ship into the slot and
+made its record from the ship's layout (`O_PL`, `O_HL`, `O_VB`), then
+loaded the prop OVER it; the ship was then drawn from the prop's faces
+through the ship's hull table - a mash of black spans on the glass (the
+owner's corruption), and, when the mash met a face of no corners, the
+edge walk compared a corner with itself for ever (the freeze). It needs
+both objects in view at once, so a fight far from the body never showed
+it; and each such frame also unpacked both blobs (60-75k cycles each).
+
+**The rule.** The slot is the PROP's: `r3_gprop` (called before a
+liveried own ship's `r3_gload`) answers CF=1 when the packet's OTHER
+object is a prop (an id past `RRMDL_OWN`, not FLT's EMPTY 0FFh), and the
+ship draws AS AUTHORED from its own blob that frame - its faction's trim
+lost while a prop is in the packet, its shape and the place both right.
+A prop has no other way to be drawn, so it keeps the slot whichever
+object it is. `rrrender.guest_held` is the host's rule (the scene loop
+clears the ship's livery), so `rrexact` and the guest agree.
+
+**And two PROPS** (the owner's next fight, the same day: corruption again,
+at TAILINGS - ISKRA's escort there is a LANTERN, itself a prop (33, 11.6.2),
+beside TAILINGS's body, prop 19). No livery rule helps: neither has a
+built-in to fall back on. **Object 0 keeps the slot** - the ship fought,
+its kill's flash, the pod: what the player is looking at - and `r3_gpeer`
+(before a prop's `r3_gload`) answers CF=1 for OBJECT 1 when object 0 -
+transformed first, IN VIEW (`O_OK`) - is a prop of another id or livery:
+object 1 is culled for that frame, and drawn again the frame object 0
+leaves the view or the packet. The same prop in the same livery is held,
+not a conflict. `rrrender.guest_peer` is the host's rule (the scene loop
+skips object 1 once object 0 is drawn). Seen on 86Box's mr286 at
+TAILINGS with a liveried lantern pinned 450 m ahead: before, the lantern
+drawn from TAILINGS's faces (a flat white shape, the rocks under it);
+after, the lantern itself and the body gone while it is in view.
+
+**Cost**: +92 bytes of image in each of rr3dh, rr3dc, rr3dp and rr3dk
+(`r3_gprop` 40, `r3_gpeer` 52); nothing per frame beyond a compare or two
+for a liveried ship or a prop; it saves the two unpacks a frame the
+thrash cost. No `RR_ABI`, `RR_SIMVER` or save move.
+
 ### 11.6.4 MODELS sized to what it holds (`RR_ABI` 120)
 
 *Amends 11.6, 13.2.1 and 19.11.* MODELS was laid out by hand for a loader
@@ -10204,7 +10253,9 @@ a read that fails leaves the art buffer's key 0 - the instruments on black
 - and the next cockpit mode set tries again. **On kern_mega in a REAL-MODE
 bracket alone** (`rr_sinrm`; its table refuses READ_AT and DECOMP, 6.3)
 it takes the RETURN DOOR for it (`rr_ckreq`), which reads it at the door
-(`rr_ckld`), as every kernel did until 2026-12-10. **`rr_ckstn` is gone** (`RR_ABI` 87): from 70 to 86 a run's
+(`rr_ckld`), as every kernel did until 2026-12-10. A read the bracket
+asked for that fails there fails the door (`RRE_READ`: K5's toast, Enter
+resumes and asks again) - the bracket would only ask again, a door a frame. **`rr_ckstn` is gone** (`RR_ABI` 87): from 70 to 86 a run's
 STN part was read back into M4 here, 3 reads and 1.5-1.9 s of every run's
 entry; STN now comes with the shell half at the first door (7.6) and the
 run's entry is the composition and the first save (7.6.4).
@@ -12513,7 +12564,11 @@ screens through `sh_skeys`, `RESULT`) ever is. So the block is laid at
   2 survives INIT). Visible only there: on kern_mega, NEW RUN chosen in the
   bracket that kept an F9 for its exit shows the desktop for a door
   (2.8-4.1 s, 7.4) and says SAVED AT EXIT's toast then, rather than at the
-  window's exit. kern_big writes at F9 and never asks.
+  window's exit. kern_big writes at F9 and never asks. A SECOND F9 in the
+  bracket asks the same, first (`sh_save`): the spine keeps one write, so
+  it would replace the first, and the bracket refuses the read that
+  `sh_free` checks the next name with. It answers `SV_PEND` (SAVING), and
+  the door's INIT looks at the names again before the next save.
 - Ratchet: `t_regulus_budget` fails when `sh_nst` is not `sh_sbuf`, when
   the block passes `sh_sbuf`'s end, or when slot M1 grows past 46KB again.
 
@@ -13577,7 +13632,13 @@ slot's META (`RRMS_PTS`), saturating at 65,535 as `sh_pay` does, says
 `+5000 CROWNS` on the message row (row 23, `sh_nmsg`, gone with the next
 key), and **writes the slot's record at once** (`nr_wmeta`: `RRRQ_META`
 with DL 1, the write `nr_leave` makes after a purchase) - so the CROWNS
-survive Esc, START RUN and a restart alike. The page's diff draws only the
+survive Esc, START RUN and a restart alike. On a slot with no record (EMPTY,
+or BAD: `RR_ABI` 197) the spine's META makes one, **FRESH** (a pilot and no
+run, `RRS_FRESH`), so the CROWNS and what they bought are the slot's for
+NEW RUN's set-up and first save too. A write that fails puts
+`sh_rsmsg`'s words (`RUN SAVE FAILED Enn`, `NO SYSTEM\APPDATA`) on row 23
+in place of `+5000 CROWNS`; at `nr_leave` the page stays with them, and
+the next Esc leaves (the record in memory holds the purchases). The page's diff draws only the
 cells that changed: the hub's CROWNS figure, YOU CAN BUY's count when it
 moves, and the message. Type it again for another 5000.
 
@@ -13943,6 +14004,38 @@ window (`reguluscockpit.launch`, `regulusgen`'s, `ui.press("Enter")`), which
 is unchanged. `regulusflight` holds the window across a bracket: the desktop
 after Esc pixel-equal to the one before (the picture read again and drawn
 once) and every claim freed at the close (the picture's with them).
+
+
+#### 15.10.9 The store's list scrolls (2026-12-20; normative: `rrnewrun.list_top`, `page_store`; SHL's `nr_top`, `nr_stb`, `nr_store`)
+
+The store pages draw their list two rows an entry from row 2. The
+description box starts at row 18, so **eight entries show**. SHIPS has
+eight. PERKS and UPGRADES have ten (15.10.3, 15.10.4), and until this
+section their last two entries were drawn over the description box: rows
+18 to 21, the box's edge and its text drawn over them in turn. The upgrades
+page showed the STARTER PURSE's tick and `OWN` inside the box.
+
+**The list is a window round the cursor.** The first entry shown is
+`max(0, min(cur - 4, n - 8))` for cursor `cur` of `n` entries. It is a
+function of the cursor alone: no state, nothing in the slot record, no
+`RR_ABI` move. On a list of eight or fewer it is 0 always, so SHIPS is
+unchanged. On ten, the window moves one entry with the cursor from entry 5
+to entry 6 (first shown 1, then 2), and the cursor never reaches the
+window's top or bottom row while there is more beyond it.
+
+**Two marks say there is more.** A `^` sits on row 1, the strip's edge, at
+column 10, when entries are above the window. A `V` sits on row 18, the
+description box's top edge, at column 10, when entries are below it. They
+are the font's own characters, in `TS_VAL`, and the same two letters the
+foot bar's `^V` key names use. SHL draws them after the description box,
+which would otherwise draw its edge over the `V`.
+
+Cost: SHL's image +88 bytes (28,879 -> 28,967), inside M1's budget
+(`t_regulus_budget`). `regulus-newrun` holds the guest to the host model
+pixel for pixel after every key. Its leg B walks the UPGRADES and PERKS
+lists to their last entries, every window and both marks on the way.
+Red: with `nr_stb`'s window taken out of the guest, 65 checks fail on the
+XT's VGA, from leg A's first view of UPGRADES on.
 
 ## 16. The debugger (DBG, slot X1)
 
@@ -15208,7 +15301,9 @@ lockstep):
    not (`SF_PROV` and not `SPAWN_FIGHTS`). So **only a ship fleeing a
    FIGHT is held**: a pirate paid off or told to leave (`TALK_LEAVE`,
    `LEAVE_T`, 20.8) is not below its line and jumps where it is, and a
-   provoked civil that does not fight back leaves as before.
+   provoked civil that does not fight back leaves as before. *(AMENDED by
+   17.8.4.1, `RR_SIMVER` 86: a provoked civil is held too, fighting back or
+   not, whatever its hull.)*
 
 **What it does not change.** The contact-lost rule (`far_timer`, beyond
 `R_BREAK` 12 km for `BREAK_TICKS`) still ends a runner's fight as its
@@ -15249,6 +15344,51 @@ does not fight are not held, one that fights is - and a **red arm**
 (`FLEE_HOLD` off: the 1 km runner jumps). `t_regulus_flee` (row
 `regulus-flee-exact`): FLT's tick against `rrsim.tick` byte for byte over
 held chases, no jump inside `ESCAPE_HU`, and red arms on the guest.
+
+### 17.8.4.1 A PROVOKED CIVIL IS HELD TOO (`RR_SIMVER` 86, 2026-12-20; normative: `rrsim.flee_held`; FLT's `fd_flee`)
+
+The owner (2026-12-20, preparing the first release): *"When attacking a
+civilian ship, they are able to jump away when they should be in range ...
+The whole point of civilians was to allow a 'faction rep loss in exchange
+for good loot' trade. They should not be able to just poof away; that
+breaks the 'you can't jump within 2.5km of another ship' rule."* 17.8.4
+left a provoked civil that does not fight back out of the hold. It fled
+with `LEAVE_T` (1 s) and jumped wherever it was, so a civilian shot once
+was gone before it could be taken (22.15).
+
+**The rule**: `flee_held` holds a ship that was SPAWNED CIVIL (`edisp`'s
+`SPAWN_CIVIL`) and is civil no longer (`SF_CIVIL` clear: provoked,
+22.15.2) inside `ESCAPE_HU`, **whatever its hull and whether it fights back
+or not**. Its countdown (`LEAVE_T`, or `jump_t` after a fight's flee line)
+is paused, not reset, as any runner's is. The test reads the spawn's
+disposition and not `SF_PROV`, because NAV clears `SF_PROV` once it records
+the provocation (22.15.4) and the hold must outlive that. A civil ship told
+to LEAVE (`TALK_LEAVE`) stays civil and is not held: that leave is calm, as
+a paid-off pirate's is. Every other runner keeps 17.8.4's rule. So one
+faster than you opens 2.5 km and then jumps one second later. One no
+faster than you is held for as long as you chase it.
+
+FLT's `fd_flee`: `test byte [FS_edisp], FSPAWN_CIVIL` / `test byte
+[FS_flags], FSF_CIVIL` ahead of the flee line's test. That replaces the
+`SF_PROV` / `SPAWN_FIGHTS` exception, at the same 16 bytes. `RR_SIMVER` 85 ->
+86: the sim's behaviour moved, and a save made at 85 is refused as any
+`RR_SIMVER` move's is. `rrsim.flee_selfcheck` covers a provoked civil at
+its line and at full hull, held at 1 km for 600 decisions and jumping
+`LEAVE_T` decisions past `ESCAPE_HU`. It is still held after NAV clears
+`SF_PROV`, and a civil told to LEAVE is not held. `t_regulus_flee` runs
+FLT against the reference tick for tick on three by-hand civil cases: below
+its line, at full hull, and with `SF_PROV` cleared. Each one jumps only
+beyond `ESCAPE_HU`. Before this change, FLT jumped at once in the full-hull
+case.
+
+**The recordings** (restamped the same day, after the change landed without
+them): every `tests/regulus/*.rrc` regenerated by its own generator
+(`t_regulus_sim.regenerate`). 59 of the 60 moved only the version, 85 ->
+86; `civil-fighter-liner-s3-flees` changed course, because its liner is
+now held inside 2.5 km. Until the restamp every replaying row refused the
+85 recordings (`t_regulus_jbox` among them), and so did the ATTRACT DEMO
+(15.3, `sh_demo_go`): the title never started its demo, and
+`regulus-demo-idle` failed.
 
 ### 17.8.5 NO DROP-OUT EARLY IN A JUMP: the first decision tick (`RR_SIMVER` 83, 2026-12-16; normative: `rrnav.jump_min`, `jump_step`, `risk_pct`, `rrenc.stand_fires`; NAV's `nv_jmin`, `nv_t_jump`, `ne_stand`, SCR's `nv_mcalc`)
 
@@ -15383,6 +15523,63 @@ equal to `nav_packet`'s every frame (3,806 jump frames) - **red arm**: the
 reference with `MARK_LINE` off parts from the guest at a jump's marker.
 `regulusnav` compares the guest's jump packets with `nav_packet` on CGA and
 Hercules.
+
+### 17.8.7 THE DESTINATION GROWS, IT DOES NOT POP: the jump's first ticks blend its size (2026-12-20; display only, no `RR_SIMVER`; normative: `rrnav.jump_tan`, `nav_packet`'s jump row; NAV's `nv_jramp`, `nv_ddisc`)
+
+The owner (2026-12-20): *"In Regulus Run - when I am in an 'area' near a
+planet and jump to that planet it 'pops' bigger in the view. Can that be
+smooth instead?"*
+
+**The cause.** 17.3's two ceilings. An area draws every kept body that is
+not its PINNED one under the AREA ceiling (`T_PLANET_AREA` 520,
+`T_SUN_AREA` 170) - at a station you arrived at, the planet it orbits is no
+pin - and the jump draws its destination under the NEAR one
+(`T_PLANET_NEAR` 1,024, `T_SUN_NEAR` 300) from its first frame (`nv_ddisc`,
+`disp_tan(..., near)`). So a destination whose true tangent was over the
+area ceiling grew by the difference in ONE frame, at the moment the jump
+starts and nothing else on the glass is moving yet. Measured on the host
+(`t_regulus_jgrow`): the first station of a generated system by its planet
+(GEN 2, HAVEN to KAVAN) 520 -> 1,024, **248/256 in a frame**; REGULUS'
+KEYSTONE and SPALL see their sun 170 -> 300 the same way.
+
+**The rule.** For the jump's first `JRAMP` (64) ticks, the drawn tangent of
+the destination is BLENDED from its kept item's - the size the area the
+jump left drew it at (the item's `t`, 17.4) - to the jump's own, along the
+jump's ease: `t0 + ((t - t0) * EASE[jt << 2] >> 16)`. A destination that
+was no kept item, one whose jump size is not larger, every tick from
+`JRAMP` on and every mode but JUMP (the drop-out's pinned disc above all)
+draw `t` as before. Both terms only grow (a body ahead never recedes in a
+jump, 17.8; the ease never falls), so the drawn tangent never falls; at tick
+0 it is the area's size exactly, so the spool's last frame and the jump's
+first agree. 64 ticks is 1.76 s and is `SEG_TICKS`: since 17.8.5 no
+interception drops out before `jump_min` >= 64, so an interception's
+drop-out, which draws `t`, never meets a blended frame (`rrnav.py emit`
+asserts both). An ABORT inside the first 1.76 s still steps from the blended
+size to the near one at its drop-out - the one pop left, half as large at
+worst, on a key the player pressed.
+
+**Where.** NAV's `nv_ddisc` - the jump's destination disc and the drop-out's
+pinned one - calls `nv_jramp` after the glare test; the item's `t` is read
+through `nv_jdir` (the item it already finds for the direction), the ease
+through `nv_easef`. R3D and `rrrender` draw the tangent the packet carries,
+unchanged. Cosmetic: no tick reads it, no recording carries it - `RR_SIMVER`,
+`RR_ABI` and every recording stand.
+
+**Costs.** NAV `rrnav.bin` 34,750 -> **34,813** bytes (+63: `nv_jramp` 60,
+its call 3); slot M2 34,928 -> 34,992, the module block unchanged at
+202,752. A jump frame: two compares past tick 64; inside it the item
+search, a table read and one MUL - under 1,000 cycles *(predicted, not
+measured)*, on frames that draw a disc of 500 or more.
+
+**Checks.** `t_regulus_jgrow` (new): every jump from REGULUS' start and
+from six generated systems' first station to each of their POIs, three
+adapters - the destination's drawn tangent never falls and grows at most
+48/256 a frame (37 measured, a planet's own approach late in a long jump,
+the same unblended) - **red arm**: `jump_tan` the identity grows 248/256 in
+a frame. `t_regulus_navmod`: the module's backdrop equal to `nav_packet`'s
+every frame - **red arm** (run by hand, 2026-12-20): `nv_jramp` a bare
+`ret`, and the guest parts from the reference at a jump frame's tangent
+(0400h against 0208h) in three sessions.
 
 ### 17.9 What the renderer receives (SCENE; R3D from Wave N3, `rrrender.py` first)
 
@@ -20583,7 +20780,35 @@ word - `rrgal.result_lines`), `MERIT +n` the award just paid (META's
 `last`). The hint is `ENTER TITLE  F9 SAVE FLIGHT`; F9 still writes the
 fight's recording. CGA and 0Dh: the title at 144 (2 x 2), the lines at
 162 and 171, the message at 180, the hint at 190; Hercules: 240 (3 x 4),
-278, 290, 302, 318.
+278, 290, 302, 318. (**AMENDED by 23.18.8**, 2026-12-20: a third line,
+the pilots met, and the rows moved to make room for it.)
+
+**RESULT's third line: THE PILOTS MET** (23.18.8, 2026-12-20; normative
+`rrgal.result_pilots`). Under the two summary lines, the pilots this run
+MET that were not known when it began - `RRRN_PMEET` AND NOT
+`RRRN_PKNOWN`, the meeting cards' bits 1-5 (VANCE's bit 0 and the card
+`run_known` rotates into 6, 7 and 0 are no meetings) - in card order,
+in the card's name colour (`TS_NAME`), centred:
+
+    GALAXY 2A17  SYSTEMS 3  JUMPS 2
+    KILLS 1  TIME 4:12  CROWNS +35
+    PILOT MET: ODA
+    RUN SAVED
+
+`PILOTS MET: ODA MOREL` for more than one (space-separated: all five is
+39 cells, CGA's 40); nothing - a blank row - when none. SHL's
+`sh_rlines` writes it into `sh_rl3` (40 bytes, over the title's record
+head with the other two, no bss); `sh_f_rl3` draws it. The rows: CGA and
+0Dh, the title at 144 (2 x 2), the lines at **160, 168**, the pilots at
+**176** (`L_RM`, the fight's message line's word, which is the same row
+on both layouts), the message at **184**, the hint at **192** padded 8
+(`L_CHS`, OPTIONS' hint's scale: 192..199); Hercules, 240 (3 x 4),
+**274, 286, 298, 310** and the hint at **332** (`L_CHS`, padded 9). A
+fight's RESULT is unchanged. SHL **+97 bytes** of image (28,782 ->
+28,879), no bss; slot M1 40,160 -> 40,256. `t_regulus_save` holds
+`sh_rl3` to `result_pilots` over eight `RRRN_PMEET` / `RRRN_PKNOWN`
+pairs (one, several, all five, known ones left out, VANCE and the card's
+bits ignored; red: the model not leaving the known out).
 
 **The run's counters, kept by SHL** (NAV's tick is not touched): in a
 run's `SYSTEM` frame, `FEV_E_DEAD` in the packet's `RRSX_FEV` (every tick
@@ -22611,8 +22836,10 @@ where Left and Right do something (a live slot's first choice). The HINT
 ROW is `1-9 SLOT  D DELETE  O OPTIONS  ESC QUIT`, or a confirmation or a
 message in cyan: `DELETE SLOT 3?  Y DELETES  N KEEPS` (`ANY KEY KEEPS`
 until 19.12.2's one answer rule made Enter a yes), `ABANDON THE RUN AT
-NOMAR?  Y/N`, `SLOT 3 IS EMPTY`, `SLOT 3 DELETED`, `RUN ABANDONED  CROWNS
-+35`, `NO SYSTEM\APPDATA` or `RUN SAVE FAILED Enn` (`sh_rsmsg`); a message
+NOMAR?  Y/N`, `SLOT 3 IS EMPTY`, `SLOT 3 DELETED`, `DELETE FAILED Enn` (the
+slot as it was: the spine makes it `EMPTY` only once its file is gone),
+`RUN ABANDONED  CROWNS +35`, `NO SYSTEM\APPDATA` or `RUN SAVE FAILED Enn`
+(`sh_rsmsg`); a message
 goes with the next key; `GENERATING...` once CONTINUE is taken.
 
 **Keys** (19.12 as built): 1-9 `RRRQ_SEL` (no disk: the box is redrawn out
@@ -22813,13 +23040,17 @@ slot's next save (a full write: it replaces the file).
 **What the spine holds** (`rr_srec`, its bss): **ONE slot record**, 1,024
 bytes, and the SAVE DIRECTORY at `RR_RUN_OFF` (14 bytes, `RRSAV_*`): db
 `WHY` (`RRRW_OK` the folder was listed, `RRRW_NONE` there is no
-`SYSTEM\APPDATA`: nine EMPTY, `RRRW_ERR` the last slot read failed), db
+`SYSTEM\APPDATA`: nine EMPTY; `RRRW_ERR` unused since `RR_ABI` 197), db
 **`CUR`** (the slot whose record `rr_srec` holds, 1..9, 0 none), dw `IMG`
 (`rr_srec`'s offset in the spine's segment: a host needs no symbol map),
 db x 9 each slot's **`RRSW_*`**: `OK` (0) its record is the one in
 memory, fenced and kept - only `CUR`'s can be; `EMPTY` (1) no file;
 `BAD` (2) its file was refused, or is not 1,024 bytes; **`FILE`** (3) a
-file of 1,024 bytes is there, not read. When `CUR` moves off a slot whose
+file of 1,024 bytes is there, not read; **`ERR`** (4, `RR_ABI` 197) its
+read FAILED (a disk error, not `FERR_NOENT` or `FERR_BIG`): the box says
+`SAVE NOT READ`, the file is kept and never written over - the rest does
+not read it again, Enter does, so NEW RUN is never chosen over it until a
+read succeeds (D still deletes it). When `CUR` moves off a slot whose
 record was `OK`, that slot becomes `FILE`.
 
 **When the disk is touched** - nothing is read inside a run, ever:
@@ -22829,7 +23060,7 @@ record was `OK`, that slot becomes `FILE`.
 | the launch (the entry proc, outside every bracket) | ONE directory pass of `SYSTEM\APPDATA` (`OSAPI_FILE_FIND_SEQ`): each `REGULUSn.SAV` is `FILE` (or `BAD` if not 1,024 bytes); nothing is read for a slot with no file. The SELECTION is `REGULUS.CFG`'s `RRO_SLOT` when that slot has a file, else the **first slot file in the directory's order**, else the remembered slot. Then the selected slot's file is read whole, if it has one | the listing (the folder's sectors) + at most ONE 1,024-byte file |
 | the title: a slot picked (1-9) | nothing: the box shows `SLOT 5` and `SAVED` (below) | none |
 | the title: the selection has RESTED `SH_TREST` ticks (0.33 s) with its slot `FILE` | `RRRQ_LOAD`: that one file read whole and fenced into `rr_srec` (`CUR` that slot; `OK` or `BAD`; a file gone since the listing: `EMPTY`) | one file |
-| the title: Enter or D on a `FILE` slot before the rest | the same `RRRQ_LOAD`; Enter then only shows the box - the choice the player now sees (CONTINUE or NEW RUN) is taken by the next Enter | one file |
+| the title: Enter or D on a `FILE` slot before the rest, or Enter on an `ERR` slot | the same `RRRQ_LOAD`; Enter then only shows the box - the choice the player now sees (CONTINUE or NEW RUN) is taken by the next Enter | one file |
 | CONTINUE, ABANDON, NEW RUN | the slot is `CUR` already (the rest's read): nothing | none |
 | a save (LEAVE, F10, Esc, END, NEW, ABANDON) | `rr_srec` written to its slot's file whole: the session's first write of that file a full `OSAPI_FILE_WRITE` (it creates the file: the directory entry and the FAT), every later one `OSAPI_FILE_WRITE_AT` in place (`od_write_at`, a stamp a FILE: `rr_rip`, nine bytes) | none |
 | D, Y | `OSAPI_FILE_DELETE` of its file (`od_delete`, behind `%define OD_DELETE` in `apps/os88data.inc`: the five other includers byte-identical); a file already gone is no error; `rr_srec` zeroed when it was `CUR` | none |
@@ -22848,8 +23079,8 @@ RUN's (Enter reads first, above). After the read the box is 19.7.1's.
 SELECTED slot made `CUR` - CF=0 AX 0 nothing read (it was `CUR`, or has no
 file, or is `BAD`), AX 1 read now (the box changed), AX `RRSV_DEFER` the
 return door will read it (below); CF=1 AX `FERR_*` the read failed (its
-slot `BAD`, `WHY` `RRRW_ERR`: `SAVE NOT READ`). **CONT and META** want the
-slot `OK`; **SAVE, END, NEW and ABANDON** build the record in `rr_srec`
+slot `ERR`: `SAVE NOT READ`; it reads a `FILE` or an `ERR` slot). **CONT** wants the
+slot `OK`, **META** too or makes an `EMPTY` or `BAD` one's record `FRESH` (15.10.1); **SAVE, END, NEW and ABANDON** build the record in `rr_srec`
 (from zero with a new pilot's META when the slot is not `OK`, as before)
 and make it `CUR`; **DEL** as above; **SEL** sets `RRO_SLOT` only.
 
@@ -23654,6 +23885,41 @@ guest's `cmp al, RL_RARED` doctored; `t_regulus_ship` holds the values
 (600, 600), a station's price for each above 0 and under its buy, both in
 no shop's pool, and parts with CORONA's value put back to 0.
 
+#### 19.10.3.4 The drop's chance RISES with the tier again (2026-12-20)
+
+*Amends 19.10.3.2's drop chance; its cargo count stands.* The owner, four
+completed runs and no weapon or utility ever out of a kill's pod: *"The
+'later tiers kills are more rare' seems backwards; moreso as that is the
+only way to get some of the super weapons. I'd like to see 1-2
+weapons/utilities a run drop if they 100% on a straight-to-regulus path."*
+
+**Why so few.** Every figure 19.10.3.2 measured (`rrecon`, the playbot)
+gave EVERY kill a pod; in the game a pod is the field's CARGO draw first
+(19.10, `CARGO_CH`: 1 kill in 8 a fighter-class hull, 1 in 4 a gunship's, 1
+in 2 a raider's - 25% to 30% over the interceptor ladders), so the drop is
+that times `DROP_CH`/32. A straight, fully explored run is about 43 kills
+(the owner's save at REGULUS: 10 jumps, 11 systems, 43 kills); by the
+credits plan's kills a system per column the old table made **about 1.15
+items a run** (none in a run 32% of the time), most of them early, and the
+loot-only weapons that arrive from tier 4 hardly at all.
+
+| tier | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| a drop when `d` < (`rrship.DROP_CH`; was 19.10.3.2's 4 4 4 3 2 2 1 1) | 4 | 4 | 5 | 5 | 6 | 6 | 7 | 7 |
+
+The same model gives **about 2.5 items a run** (none 8%), 1.5 of them
+from tier 5 up, where the loot-only weapons are; the model ran high
+against the owner's four empty runs, so the glass should land about 1-2.
+SCEPTRE (d 31) and the rares (d 30) are unchanged and still under every
+tier's chance. A drop replaces the pod's cargo, so cargo pods fall by the
+same share - and a drop is worth more than the cargo it replaces. The
+cargo's count (`KILL_MASK`) is unchanged. SCR's table is `rl_kdch` as
+before (8 bytes, no byte moves); outside the tick, so no `RR_SIMVER`; nothing
+saved. `t_regulus_drop` parts with `rl_kdch` put back to 19.10.3.2's
+falling chance and pins the table. **Not modelled**: the playbot and
+`rrecon` still give every kill a pod, so their pod income stays high by
+the cargo draw's factor.
+
 #### 19.10.4 The pod on the radar, and the tow (`RR_ABI` 95)
 
 *"Cargo pods - tracked on the radar if one exists. Able to tow them into
@@ -24176,6 +24442,36 @@ once SCR's FRAME is entered fires `WT05 0705 ...` at 20.05-20.21 s; and
 the same legs on 6ce0d1a47's spine - neither fires (25 and 6 guest s). The
 row's SAVE NOW leg now sees F10's HUSH by an exec breakpoint on `rr_hush`
 (the in-place write's 8000h window had become shorter than the poll).
+
+#### 19.10.11 THE DIVIDE GUARD: INT 0 is the game's inside the bracket (2026-12-22)
+
+**One divide overflow stops an IBM 5150, and the picture is the freeze's.**
+The 27 OCT 82 ROM (the one 86Box's `ibmpc82`, the owner's `pc5150` profile,
+boots) points INT 0, 1, 3, 4, 6 and 7 at F000:FF47, which writes FFh to the
+8259's mask. No timer: `fsx_wait` never returns, nothing draws, the last note
+holds and the watchdog's hook is never called (19.10.10.1's blank corner,
+place 3). No IRQ1: no key. GLaBIOS's handler masks only an interrupt in
+service, so there the same fault from the foreground passes unseen - and
+GLaBIOS is what nearly every MartyPC sweep of FIELD-NOTES 75 ran on.
+
+Shown on MartyPC with that ROM: one `div bl` by zero in SYSTEM flight and the
+mask reads FFh, ticks and frames stand, I does nothing. With the guard the
+frames go on and I opens the HOLD.
+
+- **`rr_dvon`** (`rr_main`, before the modules are bound) takes INT 0 when
+  `OSAPI_CPU_INFO`'s tier is 0, and **`rr_dvoff`** (`.leave`, after the EXIT
+  verbs) puts the vector back. Past the 8086 tier it is left alone: a 286
+  returns TO the divide, and an `iret` there would loop.
+- **`rr_dvisr`** counts the fault in `[rr_dvn]`, keeps the address after the
+  divide in `[rr_dvat]` (IP, CS: the last one's) and returns. The quotient is
+  whatever AX and DX held; the game goes on, as it always has on GLaBIOS.
+- No screen says so. The two words are for a host tool or a snapshot.
+
+**It is a guard and not the freeze's cause found.** No divide in the game has
+been seen to overflow (FIELD-NOTES 75 has the counts), so the entry stays open.
+
+Row: `regulus-divguard` (`tests/regulusdivguard.py`; `--red` puts the ROM's
+vector back and the machine stops).
 
 ### 19.11 The text store by topic (amends 17.13; MODELS' size unchanged)
 
@@ -29060,7 +29356,10 @@ A line an entry: `+n CREDITS`; `+n NAME` / `-n NAME`, the item's own name
 (units); `+n WORD STANDING`, the faction's `rrfac.WORDS`. THE ORDER:
 credits; the things, each at its first cell (the hold before the choice,
 then the hold after); jump fuel; sub fuel; the standings, faction 1
-(MERIDIAN) to 6 (THE KLANG). **Eight lines at most** (16 rows: the title,
+(MERIDIAN) to 6 (THE KLANG); then (**23.18.8**, 2026-12-20) `+1 PILOT:
+NAME`, a line each pilot whose `RRRN_PMEET` bit the choice SET (an
+`unlock`; a bit already set says nothing), card order, NAME the pilot's
+own (`rrtk_pnames`, id 13 + the card). **Eight lines at most** (16 rows: the title,
 a blank, eight, a blank, CONTINUE). All in the value colour, the title in
 the label's, CONTINUE as a chosen choice (`AT_TTL`, `> `). Any key goes on
 (the foot `ENTER:ON`). A choice that moved none of them shows nothing.
@@ -29069,8 +29368,8 @@ the label's, CONTINUE as a chosen choice (`AT_TTL`, `> `). Any key goes on
 ledger can say out of STATE before the first action (`st_tlcp 0`: the 32
 hold cells, `RRRN_CREDITS`, `RRRN_STAND`, NAV's jump and sub fuel) and
 `st_tlbld` again after the last; each thing that moved is one entry, `db
-kind` (1 CR, 2 a thing - its id, 3 JF, 4 SF, 5 a standing - its faction;
-bit 7 a LOSS), `db id`, `dw |amount|` (at most 65,535). So every way a
+kind` (1 CR, 2 a thing - its id, 3 JF, 4 SF, 5 a standing - its faction,
+6 a pilot met - its card, 23.18.8; bit 7 a LOSS), `db id`, `dw |amount|` (at most 65,535). So every way a
 choice moves them is said - `givecr`, `takecr`, `give`, `take`, `lose`,
 `pinch`, `takecargo`, a `mission`'s crate, `mstep`, `rep`, `unbar`, a
 roll's outcome's actions - and the same thing moved twice is one line, its
@@ -31229,7 +31528,8 @@ reserved `spawn` (20.10), owed with its first mission.
   The state becomes `AI_APPROACH` with `SPAWN_FIGHTS` (FLT counts a FIGHT
   BEGUN in `RRST_FIGHTS`, so VID speaks START, 13.5.2), or `AI_FLEE` with
   `ai_timer` `LEAVE_T` without it. The flee rule and the recall then apply
-  as to any ship. `AI_CIVIL` is exempt from the recall: a civil ship far
+  as to any ship, and (17.8.4.1, `RR_SIMVER` 86) its jump is held inside
+  `ESCAPE_HU` whatever its hull. `AI_CIVIL` is exempt from the recall: a civil ship far
   off is never pulled into a fight.
 - **A civil spawn is no fight**: `RRST_FIGHTS` moves at the provocation
   (FIGHTS) or never (FLEES), as a parley's moves at its engage.
@@ -33369,7 +33669,8 @@ keeps the meeting for the slot.
 index 1..5 - BRAKA 1, ODA 2, MOREL 3, TALIA 4, ISKRA 5 - written BY NAME,
 `rrtalk.MEET_CARDS`; VANCE refused): the card's bit ORed into the RUN
 block's **`RRRN_PMEET`** (279, saved), said **`NEW PILOT MET`** in the foot
-(`rrtalk.MEET_SAID`, STN's `st_s_tmet`). `rrtalk --check` refuses an
+(`rrtalk.MEET_SAID`, STN's `st_s_tmet`) - HELD and highlighted while the
+node after it is up (23.18.8). `rrtalk --check` refuses an
 `unlock` whose choice ENDS the talk (no node to say it on) and an `unlock`
 of any card but its set's own (`check`'s `meet`: the store's talks none).
 STN: `st_tact`'s `.a10`, +35 bytes (`STN_BYTES` 58,312, RAISED).
@@ -33469,12 +33770,12 @@ meeting missions move only FORWARD (the owner's rule for missions): step
 1 `near 2`, step 2 `here` - the same system - and the pay at the last
 step, never a return to the giver: two systems.
 
-**23.18.6 NOT YET: A MET PILOT IS NOT PLAYABLE** (**for the owner**).
-`rrship.pilot_met` and SHL's `nr_met` also require the card's BACKGROUND
-(`PILOTS[p]['bg']`), and only VANCE's exists (`BACKGROUNDS`: DRIFTER) - so
-after a meeting the NEW RUN card still reads `MEET THEM IN A RUN`. The
-meeting is recorded (`bg_unlocked`), and the five backgrounds will make it
-count without a save change.
+**23.18.6 A MET PILOT IS PLAYABLE** (**SUPERSEDED**: this said a met
+pilot was NOT playable, while only VANCE had a BACKGROUND). `rrship.pilot_met`
+and SHL's `nr_met` still require the card's BACKGROUND (`PILOTS[p]['bg']`),
+and since 25.2 every one of the six has its own (`BACKGROUNDS`, one a card),
+so a meeting's `bg_unlocked` bit makes the pilot a NEW RUN card at the next
+run, with no save change.
 
 **23.18.7 THE GUARANTEED MEETING** (2026-12-18, `RR_ABI` 195, BUILT - **AMENDED the same day by 23.18.7.1**: the pilot drawn uniformly, PLACED to be found; the gate's fire and the rotation start below are superseded;
 REGULUS.SAV v22 unchanged, no `RR_SIMVER`; normative `tools/rrgal.py`
@@ -33650,6 +33951,54 @@ card is `RRRN_PGSEL`'s:
   the model forcing the gate.
 - `t_regulus_msnmod`: the board with `RRRN_PGSEL` random. Red arm: `st_bgr`.
 - `t_regulus_save`: both bytes through SAVE and CONTINUE.
+
+**23.18.8 THE MEETING, SAID** (2026-12-20). The owner, after a run that
+met ODA through her `HALVES?` choice: *"There is no 'Pilot met', even in
+the dialog - so I completely missed that this was a pilot event."* The
+word was there (23.18.1) and was gone before it could be read: STN says
+a choice's word in the foot strip with `st_twhy` 1, and `st_ktalk` puts
+the keys back (`st_tfoot`) at the NEXT KEY - any key, and the usual one
+is the Enter that skips the next node's typing. So the screen left behind
+was the node with `ARROWS ENTER ESC` under it, exactly the owner's. Two
+places say it now:
+
+- **IN THE LEDGER** (the owner, the same day: *"I was thinking more
+  instant, too. We have a screen that says things like '+1 Crate' ... can
+  it go into that screen?"*). The choice that ran `unlock` opens 20.17's
+  LEDGER with **`+1 PILOT: ODA`** - a `TLK_PIL` (6) entry, id the card,
+  for each `RRRN_PMEET` bit the choice set, after the standings. The diff
+  takes the byte as each side's 13th (`ST_TLR` 13: `st_tlcp` copies
+  `RRRN_PMEET` after the fuel; the two sides 26 bytes over `st_cpg`, no
+  bss); `st_tlent` says `PILOT: ` and the pilot's name out of
+  `rrtk_pnames`, the talk's own table (id 13 + card - no second copy of the
+  names). TALIA's and ISKRA's `givecr $0` choice is one page: the pilot
+  under the credits. STN **+68 bytes** of image (50,947 -> 51,015);
+  `STN_BYTES` 59,903 -> 59,971, slot M4 59,904 -> 59,984. `rrtalk.ledger`
+  (`ledger_state`'s sixth member, `pmeet`; a five-member state has none),
+  `ledger_words`; `ledger_selfcheck` an unlock's one line; `t_regulus_stn`'s
+  `meeting` holds `st_tlcp`/`st_tact`/`st_tlbld`'s entries and `st_tlent`'s
+  row to them (red: the ledger's `not al` NOPped, so a bit already set
+  says a line).
+- **IN THE TALK.** `unlock` marks its word a meeting's (`st_tleft` 8, with
+  the word's 4); `st_ttake`'s `.go`, putting the next node up, says it in
+  **`AT_SEL`** - the strip's banner, black on the hot colour - through
+  `st_tfoota` (`st_tfoot1` with an attribute) and leaves `st_twhy` 0, so
+  `NEW PILOT MET` stays under the node until it is left (the next node's
+  `st_tdraw` puts the keys back) or the talk ends; Enter still skips the
+  typing and takes the choice. Every meeting reaches a node after its
+  `unlock` (23.18.1's `check`: no `unlock` ends the talk), TALIA's and
+  ISKRA's after the LEDGER their `givecr` puts up first. `rrtalk`'s `act`
+  sets `said` and `held`. STN **+18 bytes** of image (50,929 -> 50,947);
+  `STN_BYTES` 59,885 -> 59,903, slot M4 59,888 -> 59,904. `t_regulus_stn`'s
+  `meeting` runs `unlock` for every card over every `RRRN_PMEET` against
+  `rrtalk.act` (the bit, `st_tleft` 4 | 8, the word; red: the held mark
+  NOPped). KEPT beside the ledger: the ledger is one page a key takes
+  away, and the node after it - where the pilot says why they will fly
+  with you - is the meeting itself; the held banner names it there for
+  18 bytes.
+- **AT THE RUN'S END.** RESULT's third line, `PILOT MET: ODA` (18.22's
+  amendment): every pilot met this run and not known at its start,
+  whatever ended it - the line RESULT already shows what the run paid on.
 
 ### 23.19 CONTENT GROUPS: what every run loads, and what it rolls (`RR_ABI` 157; normative `tools/rrenc.py` `roll_sets`, `essential_charge`, `essential_records`, `pool_take`, `pool_bound`)
 
@@ -35280,6 +35629,43 @@ the accept then writes. STN +89 bytes, NAV +79. `t_regulus_msnmod`'s
 random bits, guest against model, and NAV's `ne_mhere` beside them on an
 ordinal the old rule sends to a taken POI (RED: either module's tiers from
 3 - the avoiding tiers skipped - and the shared POI comes back).
+
+#### 24.4.4.2 NOT WHERE YOU STAND (BUILT 2026-12-20, no `RR_ABI` move)
+
+The owner (2026-12-20, preparing the first release): *"sometimes it will
+pick the same spot I'm already at as the next mission target ... one
+mission picked the same planet 3 times in a row for all three of its
+interactions."* A step placed `here` (24.4.1) is resolved AT ONCE (24.4.4:
+STN's `ms_res` at an accept or a talk's `mstep`, NAV's `ne_mhere` on the
+next tick) while the player is still at the POI where the last step fired.
+That POI is VISITED, so the first tier passes it over. But when the step's
+classes name nothing else unvisited (a system with one planet, a planet
+step), the second tier (its classes, visited or not) picked it again: a
+target the player can reach only by flying away and back.
+
+**The rule**: the POI the player is AT, NAV's HERE (`FNV_HERE`; 0FFh open
+space, no bit), is avoided exactly as 24.4.4.1's taken targets are. It is
+one more bit in the first pass's mask, through all four tiers, and only
+when no other POI qualifies do the four tiers run again with it. So a
+`here` step goes to another POI of its classes, else to another unvisited
+POI, else to any other POI, and to HERE's own only in a system of one POI.
+`rrmsn.taken`'s `at` and `Run.at` are the rule (the playbot,
+`rrplay.msn_in`, sets it from the POI it arrived at). The guests read HERE
+in `ms_tkn` (STN: `[es:RRST_NAV + FNV_HERE]`) and `ne_tkn` (NAV:
+`NVB_HERE`), the two routines that already build the mask. The rule holds
+on every path that resolves a step on HERE's node, a lane's arrival
+included: there HERE is the gate arrived through, and a step resolved then
+goes elsewhere when anywhere else qualifies.
+
+**Costs**: NAV **+12** bytes (34,738 -> 34,750), STN **+13** (50,916 ->
+50,929). The slots are derived (rrbudget), so M2 and M4 grew with them;
+no layout, record or tick of FLT moves, and `RR_ABI`, `RR_SIMVER` and
+REGULUS.SAV are unchanged. `t_regulus_msnmod`'s `atpoi` arm places
+in-system steps with the player AT the POI the old rule chose. It accepts
+on STN and resolves on NAV, guest against model, and every placement goes
+elsewhere (266 over the four galaxies). RED ARMS: either module's HERE bit
+skipped, and the step goes back to where the player stands. The arm's
+harness pins HERE to 0FFh (`setup`) for every other arm.
 
 **24.4.5 MISSION SITES** (BUILT, `RR_ABI` 150; `rrmsn.Run.site_make`,
 `site_release`; the guest's `ms_snew`, `ms_sfree`). A step whose

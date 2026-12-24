@@ -25,6 +25,8 @@ NP_UPG      equ 2
 NP_PERKS    equ 3
 NP_HUB      equ 4
 NR_ROWB     equ NR_COLS * 2         ; a grid row's bytes
+NR_LVIS     equ 8                   ; the store's list: entries shown (15.10.9)
+NR_LMARKC   equ 10                  ; ...and the column of its scroll marks
 
 %macro NRAT 2                       ; DI -> the grid's cell (row, col)
     mov ax, (%1) << 8 | (%2)
@@ -683,17 +685,28 @@ nr_key:
     ret
 
 ; nr_wmeta - the slot's META into its record, its sum and the disk now
-; (RRRQ_META, DL 1). CF=0; clobbers AX, DX, DI, ES
+; (RRRQ_META, DL 1). CF=1 the write failed: sh_rsmsg's words on the message
+; row (sh_nmsg). Clobbers AX, CX, DX, SI, DI, ES
 nr_wmeta:
     mov dl, 1
+    call .d
+    jnc .x
+    call sh_rsmsg                   ; RUN SAVE FAILED Enn, NO SYSTEM\APPDATA
+    mov byte [sh_nfail], 0          ; (no note: the page's own row)
+    mov [sh_nmsg], si
+    stc
+.x:
+    ret
+.c:                                 ; (the cheat's: its failure the row's
+    call nr_wmeta                   ; words instead; CF=0)
+    clc
+    ret
 .d:                                 ; (nr_buy's: DL = 0)
     push ds
     pop es
     mov di, sh_meta
     mov al, RRRQ_META
-    call sh_svrun
-    clc
-    ret
+    jmp sh_svrun
 
 ; nr_khub - the HUB's keys (AX): the arrows the five targets (rrnewrun
 ; HUB_MOVE), Enter opens a panel's page or starts (S did too until 19.12.2:
@@ -718,7 +731,7 @@ nr_khub:
     sbb ax, ax
     or [sh_meta + RRMS_PTS], ax
     mov word [sh_nmsg], sh_s_cheat  ; +5000 CROWNS on row 23
-    jmp short nr_wmeta              ; written now, as nr_leave writes; CF=0
+    jmp short nr_wmeta.c            ; written now, as nr_leave writes; CF=0
 .c2:
     mov [sh_ncht], bx
     cmp al, K_ESC
@@ -777,11 +790,17 @@ sh_s_crowns3: db ' CROWNS', 0    ; (size pass: the tail a word of its own too)
 
 ; nr_leave - Esc to the title. A purchase made on the pages is written now
 ; (RRRQ_META: META's totals into the slot's record, its sum, the disk), as
-; NEW RUN's first save would have. CF=1
+; NEW RUN's first save would have. CF=1; CF=0 the write failed: the page
+; stays, its words on the row, and the next Esc leaves (the record in
+; memory holds the purchases: the run's first save writes them)
 nr_leave:
     cmp byte [sh_ndirty], 0
     je .t
     call nr_wmeta
+    jnc .t
+    mov byte [sh_ndirty], 0
+    clc
+    ret
 .t:
     mov byte [sh_nnavx], 1          ; (its view R3D's whole again: 17.9)
     stc
@@ -1820,10 +1839,66 @@ nr_fitting:
     jmp nr_at
 
 ; nr_store - rrnewrun.page_store: SHIPS, UPGRADES or PERKS - the list, the
-; right panel, the description
+; right panel, the description; then the list's scroll marks (15.10.9): '^'
+; on the strip's edge with entries above, 'V' on the description box's with
+; entries below - after the box, which would draw over the 'V'
 nr_store:
+    call nr_stb
+    mov bl, [sh_npg]
+    call nr_pgn
+    call nr_top                     ; AL = the first shown
+    or al, al
+    jz .u
+    push ax
+    mov ax, 0100h | NR_LMARKC
+    mov dl, '^'
+    call .mk
+    pop ax
+.u:
+    add al, NR_LVIS
+    cmp al, cl
+    jae .x
+    mov ax, 1200h | NR_LMARKC
+    mov dl, 'V'
+.mk:
+    call nr_at
+    mov ah, dl
+    mov al, TS_VAL
+    jmp nr_c
+.x:
+    ret
+
+; nr_top - rrnewrun.list_top: CL = the page's entries -> AL = the first the
+; list shows, the cursor's less four, in 0 .. CL - NR_LVIS (0 when they all
+; fit). Keeps all but AL
+nr_top:
+    mov al, [sh_ncur]
+    sub al, NR_LVIS / 2
+    jnc .a
+    xor al, al
+.a:
+    push cx
+    sub cl, NR_LVIS
+    jnc .b
+    xor cl, cl
+.b:
+    cmp al, cl
+    jbe .c
+    mov al, cl
+.c:
+    pop cx
+    ret
+
+nr_stb:
     mov bl, [sh_npg]
     call nr_pgn                     ; CH = the first, CL = how many
+    call nr_top                     ; the window round the cursor (15.10.9):
+    add ch, al                      ; CH = the first shown, CL = how many,
+    sub cl, al                      ; NR_LVIS at most
+    cmp cl, NR_LVIS
+    jbe .w
+    mov cl, NR_LVIS
+.w:
     mov dh, 2                       ; DH = the row
     xor dl, dl                      ; DL = the list's entry
 .e:

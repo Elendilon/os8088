@@ -480,6 +480,9 @@ D apps/volt/pcm.inc pcm_ring             # Sound Blaster DMA reads this page-saf
                                          # (§145.2). Close the stream before freeing it.
 D apps/1942/pcm.inc n_pcmseg             # the 13KB PCM rings, page-safe, inside the
                                          # fsx bracket - the card DMAs out of them
+D apps/muswire/mwspk.inc mw_spkring      # the speaker ISR reads the ring for
+                                         # one FSXF_RATE bracket, freed at every
+                                         # exit including pause (SPEC.md 147.11)
 D apps/midirack/mrout.inc mrb_seg        # the external ring, page-safe: claimed at
                                          # every Play, freed at every stop, and the
                                          # card DMAs out of it (SPEC.md 105.8.4)
@@ -685,13 +688,6 @@ X apps/waverack/wrrec.inc wc_useg+bx   # a take's staging units, which the
                                          # while the UI writes the full ones: a
                                          # move needs the worker parked; held for
                                          # one take
-C apps/thewire/thewire.asm @wr_cfgload   # the cold module's sector buffer
-                                         # (SPEC.md 92.17.1): claimed and freed
-                                         # inside wr_cfgload at the first wake,
-                                         # pinned across the one raw
-                                         # OSAPI_FILE_READ_AT whose ES:BX it is
-                                         # and the copy into the bss; every
-                                         # path past the claim frees it
 
 # --- packages: bucket N - pinned with no valid reason yet (the backlog) --------
 
@@ -861,6 +857,33 @@ C apps/xmastree/xt_cgaswap.c xt_sw_seg   # the scene handed over by XMASCGA
                                          # when the art prompt is cancelled,
                                          # until Continue or another scene.
                                          # A relocation proc would retire it
+
+# --- Floppy Flipper (docs/FLIPPER-SPEC.md 23, 57, 71) ---------------------------
+#
+# A game is ONE CALLBACK: ff_launch claims, reads, runs OSAPI_FSX_RUN and frees,
+# and returns to the desktop with nothing of it left but the engine.
+
+C apps/flipper/flipper.asm @ff_claimp        # every claim of a launch: the staging buffer
+                                             # its groups are read into, the maps, clips,
+                                             # poses and ball frames. Made in ff_launch's
+                                             # load or its OSAPI_FSX_RUN bracket, in the
+                                             # link block for the game; freed by ff_unload
+C apps/flipper/flipper.asm ff_hclm           # the VGA's memory kept while help is open:
+                                             # claimed and freed by ff_help inside the
+                                             # game's OSAPI_FSX_RUN bracket
+N apps/flipper/ffkeep.inc bx+FFKR_SEG       # ff_fetch's two: the window's 28KB part, up
+                                             # with the window and through a game where it
+                                             # can be; and the video module, made ready
+                                             # while the window stands or fetched at Play,
+                                             # given back after the game. Each is far-called
+                                             # through one bound vector, but the module's
+                                             # segment is in the link block while a launch's
+                                             # own claims are made: a proc would have to
+                                             # reach that; untried
+N apps/flipper/flipper.asm op:FF_PENG        # the 50KB engine, kept from game to game while
+                                             # the window is up so that Play is quick. The
+                                             # spine binds it again when the carve moves;
+                                             # op_movable with the same proc is untried
 
 # --- Regulus Run ----------------------------------------------------------------
 

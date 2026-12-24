@@ -29,7 +29,10 @@ TWENTY ASSERTIONS.
    and `wr_nodrv` is 0 - which is the whole stack under it (ARP, a handshake,
    a GET, a windowed drain, a close) plus wr_catck having accepted every field.
 2. THE HOST SAW THE REQUEST IT EXPECTED, `GET /wire/catalog.bin HTTP/1.0` with
-   a Host: header, so the path composition and WIRE.CFG both worked.
+   a Host: header, so the path composition and WIRE.CFG both worked, and
+   `Connection: keep-alive` (92.4). The host plays os8088.com's edge: an
+   answer to a request asking to close is followed by a FIN and, 0.5 s
+   later, a reset, which under slirp drops what the guest had not read.
 3. THE LIST IS THE CATALOG. The scroll block's `total` - which is the machine's
    own `wr_count`, written by the painter - is 5.
 4. THE FILTER FILTERS. Clicking `8088/8086` leaves `wr_filter` = 1 and that
@@ -362,6 +365,11 @@ def fixture_pic():
             if ink:
                 out[y * os88wire.WIRE_PICB + (x >> 3)] |= 0x80 >> (x & 7)
     return bytes(out)
+
+
+def fixture_pic2():
+    """MINES's, which shares no row with HELLO's: whose is it, by bytes."""
+    return bytes(b ^ 0x5A for b in fixture_pic())
 
 
 def fixture_tree(root):
@@ -871,6 +879,8 @@ class Server(threading.Thread):
         threading.Thread.__init__(self, daemon=True)
         self.files = files              # path -> bytes
         self.asked = []
+        self.slow = {}                  # path -> an Event its body waits for
+        self.fuse = 0.5                 # hangup(): the edge's reset, shorter
         self.s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         os88qemu.lease_port(PORT)       # (SOAK-PARALLEL.md 17.3)
@@ -905,6 +915,8 @@ class Server(threading.Thread):
             line = req.split(b"\r\n")[0].decode("latin1", "replace")
             path = line.split(" ")[1] if " " in line else ""
             body = self.files.get(path)
+            if path in self.slow:
+                self.slow[path].wait(60)
             if body is None:
                 c.sendall(b"HTTP/1.0 404 Not Found\r\n"
                           b"Content-Length: 0\r\n\r\n")
@@ -912,10 +924,37 @@ class Server(threading.Thread):
                 c.sendall(b"HTTP/1.0 200 OK\r\n"
                           b"Content-Type: application/octet-stream\r\n"
                           b"Content-Length: %d\r\n\r\n" % len(body) + body)
+                self.hangup(c, req)
         except OSError:
             pass
         finally:
             c.close()
+
+    def hangup(self, c, req):
+        """The END os8088.com gives an answer (SPEC.md 92.4): the Cloudflare
+        edge sends its FIN as soon as the body is out, and RESETS the
+        connection about 8.5 s later if the client has not closed its side.
+        Under QEMU's and 86Box's libslirp that reset drops whatever slirp has
+        not yet handed the guest, so a machine slower than the reset loses
+        an archive's tail. `Connection: keep-alive` is the answer: the edge
+        keeps the socket open and the machine closes it after Content-Length.
+        This does the same, on a shorter fuse so the gate's fast guest is
+        still slower than it. tests/muswire.py's host is the same."""
+        if b"\r\nconnection: keep-alive\r\n" in req.lower():
+            c.settimeout(60)
+            while c.recv(4096):         # the machine closes: then we do
+                pass
+            return
+        c.shutdown(socket.SHUT_WR)
+        c.settimeout(self.fuse)
+        try:
+            while c.recv(4096):
+                pass
+            return                      # it closed in time
+        except socket.timeout:
+            pass
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                     struct.pack("ii", 1, 0))  # the close is a RESET
 
 
 # =============================================================================
@@ -1035,6 +1074,8 @@ def main():
     os.makedirs(pics, exist_ok=True)
     pic = fixture_pic()
     open(os.path.join(pics, "HELLO.PIC"), "wb").write(pic)
+    pic2 = fixture_pic2()
+    open(os.path.join(pics, "MINES.PIC"), "wb").write(pic2)
     # THE ARCHIVE IS PACKED BEFORE THE CATALOG IS, and it has to be: every
     # figure in a WF_ARC record - WC_SIZE, WC_TOTAL, WC_NEEDKB and the icon -
     # comes out of the .WPK's own header rather than out of the manifest
@@ -1157,6 +1198,7 @@ def main():
               "/wire/pkg/%s.WPK" % ARC_STEM: wpk,
               "/wire/pkg/%s.WPK" % BIG_STEM: bwpk,
               "/wire/pic/HELLO.PIC": pic,
+              "/wire/pic/MINES.PIC": pic2,
               # assertion 20's, ready but not yet in the map the server
               # answers from: /wire/wire.idx is a 404 until then
               "/wire/pkg/XHELLO.O88": hello,
@@ -1178,9 +1220,9 @@ def main():
 
     m = Qemu()
     mo = Mouse()
-    # THE IMAGE'S SIZE, out of the header (+8), and not the .bin's: the
-    # assembled file carries the cold module after the image (SPEC.md 92.17),
-    # and the bss starts where the IMAGE ends
+    # THE IMAGE'S SIZE, out of the header (+8), which is where the bss starts
+    # (the .bin carried a cold module after the image until SPEC.md 92.17.1's
+    # size pass, so the header is still the one to trust)
     img = u16(open(os88build.at("build/thewire.bin"), "rb").read(10), 8)
 
     def shot(tag):
@@ -1199,6 +1241,9 @@ def main():
         # EVERY WAIT BELOW IS ON THE GUEST'S CLOCK (tests/os88qemu.py) - the
         # BIOS tick count - and on the bss byte the next line reads wherever
         # there is one. The budgets are what the host loops allowed idle.
+        # (the kernel up first: [desk_svc_seg] read mid-boot can be
+        # leftover bytes - wireshort, 2026-12-20)
+        os88qemu.kernel_up(m, S, secs=120)
         os88qemu.acted(m, lambda: u16(m.read(S("desk_svc_seg"), 2)) != 0,
                        secs=30, what="[desk_svc_seg]", poll=0.5)
         seg = u16(m.read(S("desk_svc_seg"), 2))
@@ -1303,6 +1348,10 @@ def main():
                 no("no Host: header in the request")
             if b"User-Agent: os8088 Wire 1.0" not in first:
                 no("no User-Agent: the Wire identifies itself (SPEC.md 92.4)")
+            if b"\r\nConnection: keep-alive\r\n" not in first:
+                no("the request does not ask to be kept alive (SPEC.md 92.4): "
+                   "os8088.com's edge resets a slow reader ~8.5 s after its "
+                   "FIN, and slirp drops the archive's tail with it")
         # --- 2b: ...then the index, whose 404 changes nothing (92.16.4) ----
         second = srv.asked[1] if len(srv.asked) > 1 else b""
         say("then: %r, wr_xn = %d" % (second.split(b"\r\n")[0], w("wr_xn")))
@@ -1467,6 +1516,48 @@ def main():
                    "INVERSION going the other way (SPEC.md 92.3), which draws "
                    "a plausible picture in negative; a few hundred is the "
                    "block landing at the wrong x or y" % (bad, 8192))
+
+        # --- 6b: a picture that arrives late is not the next program's -------
+        # SPEC.md 92.5: HELLO's is held at the host, the selection moves on to
+        # MINES, and only then is it let go. Before the fix the machine drew
+        # HELLO's beside MINES and never asked for MINES's at all.
+        def picbuf():
+            return bytes(m.readseg(wseg(), img + off["wr_pic"],
+                                   os88wire.WIRE_PICSZ))
+        inv = lambda p: bytes(x ^ 0xFF for x in p)           # noqa: E731
+        settled()
+        mo.click(ox + 40, oy + 19 + 1 * 16 + 8)     # off HELLO first, so the
+        os88qemu.acted(m, lambda: w("wr_sel") == 1       # click back asks again
+                       and b("wr_picok")[0] == 1, secs=20,
+                       what="MINES's picture")
+        if picbuf() != inv(pic2):
+            no("MINES's picture, fetched on its own, is not MINES.PIC")
+        hold = srv.slow["/wire/pic/HELLO.PIC"] = threading.Event()
+        n0 = len(srv.asked)
+        mo.click(ox + 40, oy + 19 + 8)
+        os88qemu.acted(m, lambda: len(srv.asked) > n0, secs=20,
+                       what="HELLO's picture asked for")
+        mo.click(ox + 40, oy + 19 + 1 * 16 + 8)
+        os88qemu.acted(m, lambda: w("wr_sel") == 1, secs=4,
+                       what="[wr_sel] = 1")
+        os88qemu.ui_done(m, S, cap=1.0)
+        if b("wr_picok")[0] == 1:
+            no("a picture is claimed for MINES while HELLO's is on its way")
+        hold.set()
+        os88qemu.acted(m, lambda: b("wr_picok")[0] == 1, secs=20,
+                       what="the owed picture")
+        got = picbuf()
+        whose = ("MINES's" if got == inv(pic2) else
+                 "HELLO's" if got == inv(pic) else "nobody's")
+        late = b"".join(srv.asked[n0 + 1:]).decode("latin1", "replace")
+        say("moved on while HELLO's picture was on its way: the pane has %s"
+            % whose)
+        if whose != "MINES's" or "/wire/pic/MINES.PIC" not in late:
+            no("MINES is selected and the pane has %s picture (MINES.PIC %s "
+               "asked for after HELLO's): SPEC.md 92.5" % (
+                   whose, "was" if "/wire/pic/MINES.PIC" in late else "never"))
+        shot("06b-moved-on")
+        del srv.slow["/wire/pic/HELLO.PIC"]
 
         # --- 5: the predicate greys the right button ------------------------
         # Row 2 is BIGONE: tier 3, two files, so WF_DISK. Load Program must

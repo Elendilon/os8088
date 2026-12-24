@@ -582,7 +582,7 @@ sh_tkey:
 .en:
     cmp al, K_ENTER
     jne .x
-    call sh_tload                   ; (19.7.4) a slot not read: read, and the
+    call sh_tlerr                   ; (19.7.4) a slot not read: read, and the
     jz .x                           ; box shown - the NEXT Enter acts
     cmp byte [sh_tsel], 0
     je .run
@@ -632,7 +632,14 @@ sh_tconf:
     jne .ab
     mov al, RRRQ_DEL                ; DELETE: the slot zeroed and written
     call sh_svrun
-    jc .f
+    jnc .dd
+    push ds                         ; DELETE FAILED Enn (the slot as it was)
+    pop es
+    mov di, sh_nbuf
+    mov si, sh_s_delf
+    call sh_smsg.s
+    jmp short .fs
+.dd:
     mov si, sh_s_deled              ; SLOT 3 DELETED
     call sh_tsay
     jmp short .b
@@ -646,6 +653,7 @@ sh_tconf:
     jmp short .b
 .f:
     call sh_rsmsg                   ; NO SYSTEM\APPDATA, ... FAILED Enn
+.fs:
     mov byte [sh_nfail], 0          ; (no note: the title's box)
     call sh_tsay
 .b:
@@ -691,11 +699,18 @@ sh_tdec:                            ; AX appended in decimal to sh_tm
 ; sh_tload - (19.7.4) the selected slot, when it is a FILE not read: its
 ; record asked of the spine (RRRQ_LOAD - now, or by the return door on
 ; kern_mega) and the box made again. ZF=1 when it was asked, ZF=0 nothing
-; to read. Clobbers all but DS BP
+; to read. sh_tlerr (Enter's) reads an ERR slot again too, so NEW RUN is
+; never chosen over a file not read. Clobbers all but DS BP
+sh_tlerr:
+    call sh_tsw
+    cmp al, RRSW_FILE
+    jae sh_tload.rd                 ; (FILE, or ERR: its read failed)
+    ret                             ; (ZF=0)
 sh_tload:
     call sh_tsw
     cmp al, RRSW_FILE
     jne .x                          ; (ZF=0)
+.rd:
     mov al, RRRQ_LOAD
     call sh_svrun
     call sh_tbox
@@ -736,7 +751,6 @@ sh_tbox:
     mov [sh_tpil], ax               ; (and sh_tcls: WREN)
     mov si, [es:RR_RUN_OFF + RRSAV_IMG] ; the ONE record (CUR's: 19.7.4) -
                                     ; read only when the slot is OK
-    mov dh, [es:RR_RUN_OFF + RRSAV_WHY]
     push ds                         ; what the box needs, out of the spine
     push es
     push ds
@@ -755,14 +769,12 @@ sh_tbox:
     mov al, [sh_tslot]
     mov byte [di + SH_BOXN * SH_BOXB], TS_LAB
     stosb
-    mov si, sh_s_bnread             ; line 1: what the slot holds
-    cmp dl, RRSW_BAD
-    jne .b1
-    cmp dh, RRRW_ERR
+    mov si, sh_s_bnread             ; line 1: what the slot holds - its
+    cmp dl, RRSW_ERR                ; read failed: SAVE NOT READ (19.7.4)
     je .l1
     mov si, sh_s_bdmg
-    jmp short .l1
-.b1:
+    cmp dl, RRSW_BAD
+    je .l1
     mov si, sh_s_rsaved + 4         ; (19.7.4) a FILE not read yet: SAVED
     cmp dl, RRSW_FILE
     je .l1
@@ -1295,6 +1307,10 @@ sh_f_rl1:
 sh_f_rl2:
     mov si, sh_rl2
     jmp short sh_lnum
+sh_f_rl3:                           ; (23.18.8) the pilots met: the line in
+    mov si, sh_rl3                  ; the card's name colour
+    mov al, TS_NAME
+    jmp sh_lstr
 sh_f_rtime:
     mov si, sh_s_time
 sh_lnum:
@@ -3419,7 +3435,41 @@ sh_rlines:
     mov ax, [sh_rjm]
     call sh_dec
     mov byte [di], 0
-.x:
+.x:                                 ; (23.18.8) THE PILOTS MET this run and
+    mov es, [rr_ctx + RRC_STATE]    ; not known at its start - a meeting
+    mov bl, [es:RRST_RUN + RRRN_PKNOWN] ; card's bits, 1..5 - in sh_rl3:
+    not bl                          ; PILOT MET: ODA, PILOTS MET: ODA MOREL,
+    and bl, [es:RRST_RUN + RRRN_PMEET]  ; else nothing (rrgal.result_pilots)
+    and bl, 3Eh
+    push ds
+    pop es
+    mov di, sh_rl3
+    jz .z
+    mov si, sh_s_bnew + 4           ; ('PILOT')
+    call sh_cpy
+    lea ax, [bx - 1]
+    test al, bl                     ; (two bits or more: PILOTS)
+    jz .p1
+    mov al, 'S'
+    stosb
+.p1:
+    mov si, sh_s_pmet
+    call sh_cpy
+    mov si, sh_pilot
+.p:
+    shr bl, 1                       ; (card 0 first: its bit clear)
+    jnc .pn
+    mov al, ' '
+    stosb
+    push si
+    call sh_cpy
+    pop si
+.pn:
+    add si, SH_PILOTB
+    or bl, bl
+    jnz .p
+.z:
+    mov byte [di], 0
     pop es
     ret
 
@@ -4008,6 +4058,14 @@ sh_ckready:
 ; nn (saved), SV_DEFER + nn (kept for the exit), or SV_*
 sh_save:
     mov [sh_swait], al
+    cmp byte [sh_dfp], 0            ; (15.4.1) kern_mega: an F9 kept for the
+    je .go                          ; exit waits in sh_sbuf - THE RETURN DOOR
+    mov ah, RRSV_FLUSH              ; writes it first, and this one is asked
+    call sh_svc                     ; again after it (sh_init: the names
+    jnc .go                         ; looked at again where reads are legal)
+    mov ax, SV_PEND
+    ret
+.go:
     mov es, [rr_ctx + RRC_STATE]
     mov ax, [es:RRST_REC + RRSR_TICKS]
     mov [sh_T], ax
@@ -4953,7 +5011,8 @@ sh_lcga:                            ; 320x200: below the view, rows 138..199
                                     ; padded rows 9 apart, 138..191 - a black
                                     ; row under the view's frame - and the
                                     ; hint 192..199, L_CHS: 15.8.6)
-    dw 158, 167, 162, 171, 180, 190
+    dw 158, 167, 160, 168, 184, 192 ; (23.18.8: the pilots' line at L_RM
+                                    ; 176, the hint padded 8 - L_CHS)
     dw 158, 8                       ; (four rows 158..189, the hint 191)
     dw 1, 157, 190, (SH_TALL + 1) << 8 | 1, 0101h ; (15.9: the card 157..190,
     dw 9, 18, 8, 4, 40, 3, 20       ; the title 139..154 - two blank rows
@@ -4969,7 +5028,7 @@ sh_lherc:                           ; 720x348: rows 226..347
     dw 240, 0304h, 282, 298, 318
     dw 254
     dw 236, 15, 332
-    dw 274, 286, 278, 290, 302, 318
+    dw 274, 286, 274, 286, 310, 332 ; (23.18.8: the pilots' at L_RM 298)
     dw 273, 11                      ; (four TALL rows 273..316, the foot 320)
     dw 24, 272, 317, (SH_TALL + 1) << 8 | 1, (SH_TALL + 11) << 8 | 1
     dw 20, 30, 8, 17, 64, 6, 23
@@ -5051,7 +5110,8 @@ sh_pg_rrun:                         ; a run's (18.22)
     SHROW L_RY,  SH_NO, 0, SHK_FN, 0,      L_RHS, SH_NO, 0, sh_f_rrhead
     SHROW L_RS1, SH_NO, 0, SHK_FN, 0,      SH_NO, SH_NO, 0, sh_f_rl1
     SHROW L_RS2, SH_NO, 0, SHK_FN, 0,      SH_NO, SH_NO, 0, sh_f_rl2
-    SHROW L_RSH, SH_NO, 0, SHK_FN | SHK_BAR, TS_FWORD, SH_NO, SH_NO, 0, sh_f_rrhint
+    SHROW L_RM,  SH_NO, 0, SHK_FN, 0,      SH_NO, SH_NO, 0, sh_f_rl3 ; (23.18.8)
+    SHROW L_RSH, SH_NO, 0, SHK_FN | SHK_BAR, TS_FWORD, L_CHS, SH_NO, 0, sh_f_rrhint
     SHROW L_RSM, SH_NO, 0, SHK_FN, TS_CYAN, SH_NO, SH_NO, 0, sh_f_msg
     SHEND
 %if shrows >= SH_NLRES
@@ -5075,12 +5135,14 @@ sh_s_isempt: db 'SLOT # IS '    ; the hint row's ('#' the slot)
 sh_s_bempty: db 'EMPTY', 0    ; (size pass: the tail a word of its own too)
 sh_s_delq:  db 'DELETE SLOT #?  Y DELETES  N KEEPS', 0
 sh_s_deled: db 'SLOT # DELETED', 0
+sh_s_delf:  db 'DELETE FAILED E', 0
 sh_s_aband: db 'RUN ABANDONED'
 sh_s_crowns: db '  CROWNS +', 0    ; RESULT's award too (19.15; size pass: the tail a word of its own)
 sh_s_abq: db 'ABANDON THE RUN '
 sh_s_bat: db 'AT ', 0    ; (size pass: the tail a word of its own too)
 sh_s_abq2:  db '?  Y/N', 0
 sh_s_tgen:  db 'GENERATING...', 0  ; (the foot bar centres it)
+sh_s_pmet:  db ' MET:', 0           ; (23.18.8) PILOT MET: / PILOTS MET:
 sh_s_jumps: db '  JUMPS ', 0
 sh_s_sys2:  db '  SYSTEMS ', 0
 sh_s_kills: db 'KILLS ', 0
@@ -5518,6 +5580,7 @@ SV sh_trc, RRRS_RUN + RRRN_SHIP + RRSH_SIZE ; TIER) the title's: the record's
 %assign SB SH_TRC_SB                ; a RUN's RESULT's, sh_rrun's to its page's
 SV sh_rl1, 44                       ; end: never live at once (the title's box
 SV sh_rl2, 48                       ; is built afresh at every title entry, the
+SV sh_rl3, 40                       ; (23.18.8: PILOTS MET: and five names, 39)
 SV sh_rgs, 2                        ; summary lines at sh_rrun's). RESULT's
 SV sh_rjm, 2                        ; summary lines (rrgal.result_lines; sh_rl2
 SV sh_rki, 2                        ; +4: 19.7.1's ' +20%'), a run's seed,

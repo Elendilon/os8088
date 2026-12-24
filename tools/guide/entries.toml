@@ -663,9 +663,9 @@ short = "Picture to wallpaper"
 ["MUSWIRE.O88"]
 title = "Music Wire"
 kind = "program"
-summary = "A music store for The Mod Archive: search and browse its ProTracker modules by chart and genre, play them in its own window, and download them to a disk. Get it from The Wire."
-short = "Online MOD music library"
-needs = "ETHER.DRV and a network card; a Sound Blaster to play"
+summary = "An online music store: search and browse The Mod Archive's ProTracker modules and the Mutopia Project's MIDI files, play them in its own window, and download them to a disk. Get it from The Wire."
+short = "Online MOD and MIDI music"
+needs = "ETHER.DRV and a network card. Plays through the PC speaker, an AdLib or a Sound Blaster."
 
 ["THEWIRE.O88"]
 title = "The Wire"
@@ -1272,7 +1272,90 @@ title = "Regulus Run"
 kind = "program"
 summary = "A 3D space roguelite for the PC/XT: fly a small ship across a galaxy, system by system, to Regulus. Played full screen; Enter starts it, and F1 in flight opens the help pages."
 short = "3D space roguelite"
-needs = "Its own disk; kern_big or kern_mega and 640KB of memory; a Hercules, CGA, EGA or VGA display"
+needs = "Its own disk, or the REGULUS folder of the live media; kern_big or kern_mega and 640KB of memory; a Hercules, CGA, EGA or VGA display"
+
+["REGULUS/"]
+title = "Regulus Run"
+kind = "folder"
+summary = "The Regulus Run program, on the live media."
+short = "Regulus Run"
+
+["FLIPPER.O88"]
+title = "Floppy Flipper"
+kind = "program"
+summary = "Pinball on three scrolling tables: a black hole, the inside of a PC and a clock tower, each with a dot display in its floor, its own music and a long goal. Played full screen; Enter starts it and H opens the help pages."
+short = "Pinball, three tables"
+needs = "Its own disk, or the FLIPPER folder of the live media; 640KB of memory; a VGA, CGA, EGA or Hercules display"
+
+["FLIPPER/"]
+title = "Floppy Flipper"
+kind = "folder"
+summary = "The Floppy Flipper pinball game and its three tables, on the live media."
+short = "Pinball and its tables"
+
+["EVENTHZN.FFT"]
+title = "Event Horizon"
+kind = "data"
+summary = "A Floppy Flipper table round a black hole: open the hole, lock three balls and start the Singularity. Keep it in the same folder as the game, and the game's window lists it."
+short = "Pinball table: a black hole"
+
+["640K.FFT"]
+title = "640K"
+kind = "data"
+summary = "A Floppy Flipper table inside a PC: build a computer from a bare 1981 machine, card by card, and boot it. Keep it in the same folder as the game, and the game's window lists it."
+short = "Pinball table: inside a PC"
+
+["ESCAPE.FFT"]
+title = "ESCAPEMENT"
+kind = "data"
+summary = "A Floppy Flipper table in a clock tower: five jobs take the clock to midnight, and then you make it strike twelve. Keep it in the same folder as the game, and the game's window lists it."
+short = "Pinball table: a clock tower"
+
+["VOLTCGA.O88"]
+title = "Volt Rally, CGA color"
+kind = "program"
+summary = "Top-down combat racing: four cars, three laps and five rockets a lap, on seven circuits with ramps to fly over traffic. This edition plays full screen in four colors."
+short = "Combat racing, 4 colors"
+needs = "A CGA, EGA or VGA display"
+
+["VOLT640.O88"]
+title = "Volt Rally, CGA mono"
+kind = "program"
+summary = "Top-down combat racing: four cars, three laps and five rockets a lap, on seven circuits with ramps to fly over traffic. This edition plays full screen in black and white at 640 by 200."
+short = "Combat racing, black and white"
+needs = "A CGA, EGA or VGA display"
+
+["VOLTHERC.O88"]
+title = "Volt Rally, Hercules"
+kind = "program"
+summary = "Top-down combat racing: four cars, three laps and five rockets a lap, on seven circuits with ramps to fly over traffic. This edition plays full screen on a Hercules card, with wireframe art."
+short = "Combat racing, Hercules"
+needs = "A Hercules display"
+
+["VOLTMEGA.O88"]
+title = "Volt Rally, VGA"
+kind = "program"
+summary = "Top-down combat racing: four cars, three laps and five rockets a lap, on seven circuits with ramps to fly over traffic. This edition plays full screen in 256 colors, with moving headlights at night."
+short = "Combat racing, 256 colors"
+needs = "kern_mega and a VGA display"
+
+["FERRY.VRC"]
+title = "Ferry Point GT"
+kind = "data"
+summary = "A Volt Rally circuit. Keep it in the same folder as the game, and Tab on the title screen picks it."
+short = "Volt Rally circuit"
+
+["NIGHT.VRC"]
+title = "Afterhours V8"
+kind = "data"
+summary = "A Volt Rally circuit raced at night, with moving headlights on VGA. Keep it in the same folder as the game, and Tab on the title screen picks it."
+short = "Volt Rally night circuit"
+
+["WASHOUT.VRC"]
+title = "Washout Rally"
+kind = "data"
+summary = "A Volt Rally circuit with a fork: a longer dry path on the left or a ford through the water on the right. Keep it in the same folder as the game, and Tab on the title screen picks it."
+short = "Volt Rally dirt circuit"
 
 ["ARCADE.TXT"]
 title = "ARCADE notes"

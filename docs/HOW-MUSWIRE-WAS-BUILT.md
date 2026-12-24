@@ -364,3 +364,70 @@ it red: the kernel takes a closing package's claims, and SOUND.DRV its
 stream and grant, by itself. The close path stays as the contract says, and
 the row's deliberate failure is the other free: without `mw_pdrop` before a
 new Play, `>>|` leaves two module claims and step 11 fails.
+
+## 10. Two follow-ups (2026-12-19)
+
+**The Wire keeps the connection alive too.** Music Wire's keep-alive fix
+(section 8's last part) went into The Wire's own request, since the two share
+one HTTP client and The Wire's big archives had the same exposure
+(`XMASTREE.WPK` reset 9.5 s in with 560 KB unread). Every Wire path on
+os8088.com answers an HTTP/1.0 keep-alive request with a `Content-Length` and
+no chunking. `tests/thewire.py`'s host now plays the edge the way
+`tests/muswire.py`'s does; with `Connection: close` put back, the row loses
+archive tails (`HUGE.BIN` 952,320 of 1,050,000 bytes) and fails the header
+check. SPEC 92.4 now carries the reason and 147.2 points at it.
+
+**The kern_mega B: read-back was the row, not the launcher.** The earlier
+note blamed the 86Box launcher for booting a different B:. Logging the
+launcher's close showed the right files mounted and copied back, but
+`BEVERLY1.MOD` was in **A:**`\MEDIA`. The Save chooser's pool block is the
+previous chooser's, reused, and its `FS_DRV` and `FS_MOK` keep that one's
+values until the new listing is in. Step 5b had walked its chooser to B:, so
+step 6 read "B:" at once, skipped the walk, and pressed Save on the A: the
+new chooser was opening on. QEMU lists before the 1 s cap runs out; kern_mega's
+86Box keeps real floppy time and does not. The row now waits for the UI to go
+idle after the chooser opens and after each Drive click, and kern_mega passes
+whole: 346 s, `BEVERLY1.MOD` byte-identical on B:.
+
+## 11. MIDI files (2026-12-21)
+
+The owner asked whether Music Wire could stream MIDI files from a website, and
+whether we could keep them in our own store. The first site named,
+midi-archive.com, states no licence, and most of its songs are commercial, so
+it was turned down. The Mutopia Project publishes a licence with every piece.
+
+**The store.** `tools/mutopia.py` in os8088-web read 2,124 piece pages and
+2,122 MIDI files or zips, three connections at a time. 5,063 files came out,
+37.4 MB. 120 were left out: 50 over the sequencer's 63 KB, 58 the same bytes
+as another, five with nobody to credit, seven missing. One opera is a zip of
+105 files, which broke a two-digit part number. A few pages give an address
+where a name should be, and the index keeps only the part before the `@`.
+Cloudflare refused the import at 1,200 requests in five minutes, so it now
+paces itself.
+
+**The engine.** MIDIRack's sequencer, voices, FM and MIDI-out files needed no
+change. Four pieces were in files Music Wire could not include whole, so they
+moved to files of their own and MIDIRack includes them where they stood. Its
+image is the same 37,496 bytes. Music Wire is 36,279 bytes, from 28,272.
+
+**The memory.** The engine wants 1.2 KB of state and 3.8 KB of tables. One
+song plays at a time, so both lie over Tracker's render buffer and volume
+table, and the bss grew by six bytes.
+
+**What the first run found.** Everything played. The search field, though,
+read `ragtimeebris` after `space debris` was erased and `ragtime` typed.
+Backspace had never moved the text's terminator, and it had been that way
+since the first release. The gate's "no sound card" machine also turned out to
+have an FM chip, which nothing had asked about before.
+
+**On a 5150** (MartyPC, AdLib): a 22 KB rag is ready 3.6 s after it has loaded
+and a 30 KB toccata 6.0 s, both spent measuring the song's length with the
+desktop waiting. Neither was ever behind while playing.
+
+**On kern_mega** (86Box, a 286 with a Sound Blaster 2.0) the whole gate passes
+in 364 s, the FM chip and the bare speaker both. The song is an `OSAPI_MEM_HUGE`
+selector there and the sequencer reads it through the same word.
+
+| Hercules | CGA |
+|---|---|
+| ![Music Wire playing a MIDI file on Hercules](muswire/shots/herc-midi.png) | ![Music Wire playing a MIDI file on CGA](muswire/shots/cga-midi.png) |

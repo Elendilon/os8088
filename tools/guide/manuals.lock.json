@@ -506,6 +506,14 @@
   "strings": "075d3ddf5a3a826e",
   "why": "written for small360/small720 shipping: Edit menu items from files.inc, single select on kern_small, drag is a Cut, paste refusal FERR_NODISK = No disk"
  },
+ "FLIPPER_O88": {
+  "sources": [
+   "apps/flipper"
+  ],
+  "stamped": "eb58f1c19",
+  "strings": "688b0cc9617abbf6",
+  "why": "a score the disk will not take is said: added to Files"
+ },
  "FLOWER_JPG": {
   "sources": [],
   "stamped": "e4576a70",
@@ -715,9 +723,9 @@
   "sources": [
    "apps/install"
   ],
-  "stamped": "f13a7fb53",
-  "strings": "5199a263f011b733",
-  "why": "Release 20261218: OS88VER.TXT stamped; installer prompts, manual and archive inventory checked against #490-#496 (Duke3D one-program disks only, no new Setup source or driver)"
+  "stamped": "0b8205f66",
+  "strings": "a01ac0ee747ec314",
+  "why": "Release 20261220: checked the prompts, driver page and disk inventory against #498-#509. Regulus Run's disk and the Amstrad mouse driver text are already in Setup's catalogs; nothing in the Install manual changed."
  },
  "INTRO_MID": {
   "sources": [],
@@ -837,9 +845,9 @@
   "sources": [
    "apps/midirack"
   ],
-  "stamped": "24c3d243",
-  "strings": "4881920cc0a727ff",
-  "why": "only an About-card credit line changed (ec45f031 / 'by jggonz'); the page already says the card shows who made it, its credits, or a line about it, so nothing quoted is wrong"
+  "stamped": "0473c027e",
+  "strings": "16f59ad11ef5f63d",
+  "why": "source moved into shared includes; the built image is byte-identical"
  },
  "MINES_O88": {
   "sources": [
@@ -883,9 +891,9 @@
   "sources": [
    "apps/muswire"
   ],
-  "stamped": "51f31f115",
-  "strings": "3f6b55cb8d5be806",
-  "why": "an XT pauses the song before Download...'s chooser (147.11): one sentence in Playing a song"
+  "stamped": "261cdb232",
+  "strings": "b61bc91e377efc1a",
+  "why": "MIDI library, playback outputs, search scope and credits added; The Wire lists it under Music, not Media"
  },
  "NET_DRV": {
   "sources": [
@@ -983,9 +991,9 @@
   "sources": [
    "drivers/pc1mouse/pc1mouse.asm"
   ],
-  "stamped": "29e9848e7",
+  "stamped": "02709a87a",
   "strings": "075d3ddf5a3a826e",
-  "why": "row title PC1 Mouse, every system disk carries it, the session-long button codes"
+  "why": "merged the website's hand edits with the Amstrad text; read against drivers/pc1mouse"
  },
  "PIANO_O88": {
   "sources": [
@@ -1099,9 +1107,9 @@
   "sources": [
    "apps/regulus"
   ],
-  "stamped": "4039def9a",
-  "strings": "d08a7583c1763889",
-  "why": "apps/regulus since 927886028: comment path fixes from the plan close-out only - stamped unchanged"
+  "stamped": "cd4a97717",
+  "strings": "38aa8eb09057b30d",
+  "why": "PR #509 review fixes checked against the page: DELETE FAILED text, a slot that could not be read retried on Enter instead of offering NEW RUN over it, purchase-write failures shown, kern_mega F9 and composer-door fixes, the breach mask and the klaxon gate - all below the page's level of detail; the slots, files and keys it describes are unchanged"
  },
  "RLAPPLY_O88": {
   "sources": [
@@ -1161,9 +1169,9 @@
   "sources": [
    "drivers/saver"
   ],
-  "stamped": "470de94f9",
-  "strings": "dced87ee85a2a8f9",
-  "why": "three pictures added (Rain, Wind and Rain, Digital Rain): the list, the eight boxes in two columns and three shots"
+  "stamped": "d86d106ec",
+  "strings": "306a2f11fb29f035",
+  "why": "size pass (SPEC.md 79): same eight pictures, settings window and labels - 'Wind and Rain' now shares 'Rain' as a string tail but reads the same; the page already describes Rain, Wind and Rain and Digital Rain"
  },
  "SCRIBE_O88": {
   "sources": [
@@ -1349,9 +1357,9 @@
   "sources": [
    "apps/thewire"
   ],
-  "stamped": "d8cca7ea7",
-  "strings": "691baa84159082ee",
-  "why": "Documented Add to Disk Sticky App placement into STIKAPPS and skipped desktop shortcut prompt (SPEC.md 92.17.3)"
+  "stamped": "25d24d6bc",
+  "strings": "f8d91207c406b7e4",
+  "why": "wrtxt.inc's request header (Connection: keep-alive for close) and comments in wrhttp.inc/thewire.asm: nothing a user reads or does changes; the page says nothing about the HTTP request"
  },
  "THMPAL_DRV": {
   "sources": [
@@ -1422,9 +1430,9 @@
   "sources": [
    "apps/tracker"
   ],
-  "stamped": "e75ad2694",
-  "strings": "3995639464126c7a",
-  "why": "the ring stream moved verbatim into trkring/trkstream/trkfeed.inc for Music Wire's player; Tracker's bytes are identical in all seven builds, no user-visible string changed"
+  "stamped": "7c58c6abe",
+  "strings": "19e7e469f77bc758",
+  "why": "Shared the speaker producer with Music Wire. Tracker's UI and behavior are unchanged."
  },
  "TURKISH_MID": {
   "sources": [],
@@ -1487,6 +1495,38 @@
   "stamped": "6151b2e8",
   "strings": "4095e5c86a5e295a",
   "why": "the driver passes wheel notches to the kernel (SPEC.md 9.12.8), so the wheel scrolls the front window"
+ },
+ "VOLT640_O88": {
+  "sources": [
+   "apps/volt"
+  ],
+  "stamped": "643dcba15",
+  "strings": "ed17017d182a5c99",
+  "why": "written from apps/volt (window, toasts, title/garage/HUD strings, key handling in volt.asm, README.TXT) and its SPEC section; VOLTCGA is the shared full manual"
+ },
+ "VOLTCGA_O88": {
+  "sources": [
+   "apps/volt"
+  ],
+  "stamped": "5560c2fbb",
+  "strings": "ed17017d182a5c99",
+  "why": "player-only rockets, Enter moves on whatever the place, and leaving VOLT before saving a circuit from The Wire (seen on the live site)"
+ },
+ "VOLTHERC_O88": {
+  "sources": [
+   "apps/volt"
+  ],
+  "stamped": "643dcba15",
+  "strings": "ed17017d182a5c99",
+  "why": "written from apps/volt (window, toasts, title/garage/HUD strings, key handling in volt.asm, README.TXT) and its SPEC section; VOLTCGA is the shared full manual"
+ },
+ "VOLTMEGA_O88": {
+  "sources": [
+   "apps/volt"
+  ],
+  "stamped": "643dcba15",
+  "strings": "ed17017d182a5c99",
+  "why": "written from apps/volt (window, toasts, title/garage/HUD strings, key handling in volt.asm, README.TXT) and its SPEC section; VOLTCGA is the shared full manual"
  },
  "WALLIMP_O88": {
   "sources": [

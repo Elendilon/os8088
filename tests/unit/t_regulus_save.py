@@ -42,7 +42,8 @@ routines can be entered NEAR:
     EFFECTS in a cell, x 120/100 once, a count of 7 and EFFECTS without
     REGULUS paying none, past a word and just under it), `sh_rlines` -
     RESULT's two summary lines, CROWNS +n and its ' +20%' - against
-    `result_lines`, the clock's cap included; `sh_ship` -
+    `result_lines`, the clock's cap included, and (23.18.8) its third,
+    sh_rl3 - the pilots met this run - against `result_pilots`; `sh_ship` -
     the SHIP RECORD every save writes - against `ship_record` on random FLT
     blocks; `sh_tbox` - the front screen's SLOT box - against
     `rrship.box_lines` for every slot state; `sh_pay` against `run_end`'s
@@ -941,8 +942,8 @@ def spine_load(img, S):
         want_cur, want_rec, want_f = 0, None, 0 if folder is not None else 1
         if want_sw[want_sel - 1] == K["RRSW_FILE"]:
             reads = 1
-            if fn(want_sel) in err:
-                want_sw[want_sel - 1], want_f = R.SW_BAD, 3
+            if fn(want_sel) in err:              # (RR_ABI 197: the file kept)
+                want_sw[want_sel - 1] = K["RRSW_ERR"]
             else:
                 w, r = R.load_file(folder[fn(want_sel)], want_sel)
                 want_sw[want_sel - 1] = w
@@ -1128,6 +1129,11 @@ def shl(img, S, blks):
             nb = bytearray(b)
             nb[o], nb[o + 1], nb[o + 2] = pf & 255, pf >> 8, uf
             cases.append(bytes(nb))
+    for pm, pk in ((0x04, 0x00), (0x04, 0x04), (0x3E, 0x00), (0x3F, 0xC1), (0x28, 0x08),
+                   (0x12, 0x83), (0x3E, 0x3E), (0xFF, 0x00)):   # (23.18.8) THE PILOTS MET
+        nb = bytearray(cases[0])
+        nb[G.run_at("run_pmeet")], nb[G.run_at("run_pknown")] = pm, pk
+        cases.append(bytes(nb))
     nefx = 0
     for b in cases:
         if G.efx_bonus(b) and not any(b[o:o + 3]):        # (19.7.1) ONCE: x 120/100
@@ -1155,6 +1161,9 @@ def shl(img, S, blks):
         w1, w2 = G.result_lines(b, ax)
         if (l1, l2) != (w1, w2):
             bad.append("sh_rlines %r / %r, result_lines %r / %r" % (l1, l2, w1, w2))
+        l3 = sh.rd(MOD, S["sh_rl3"], 40).split(b"\0")[0].decode("latin-1")
+        if l3 != G.result_pilots(b):            # (23.18.8) the pilots met
+            bad.append("sh_rl3 %r, result_pilots %r" % (l3, G.result_pilots(b)))
     if nefx < len(blks):
         bad.append("only %d cases owe the EFFECTS bonus" % nefx)
     return bad, len(cases)
@@ -1274,7 +1283,8 @@ def shl_box(img, S):
     bad = []
     cases = [(n, R.load_slot(rec, n)[0], rec) for n, rec in slot_recs()]
     cases += [(6, R.SW_EMPTY, bytes(R.SL_SIZE)), (7, R.SW_BAD, bytes(R.SL_SIZE)),
-              (8, K["RRSW_FILE"], slot_recs()[0][1])]   # (a FILE: the record not its)
+              (8, K["RRSW_FILE"], slot_recs()[0][1]),   # (a FILE: the record not its)
+              (9, K["RRSW_ERR"], bytes(R.SL_SIZE))]     # (its read failed)
     for n, why, rec in cases:
         for fwhy in ((0, 3) if why == R.SW_BAD else (0,)):
             sh.wr(SDS, K["RR_OPT_OFF"] + K["RRO_SLOT"], bytes([n - 1]))

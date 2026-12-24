@@ -3,13 +3,14 @@
 Regulus Run is a 3D space roguelite for the IBM PC and XT. You fly a small
 ship from system to system across a galaxy, trading, fighting, salvaging
 and jumping through lanegates, and a run lasts until your ship is lost or
-you reach KEYSTONE, the station under the sphere built round Regulus. It
+you finish your pilot's end mission at Regulus, the star inside the sphere
+built round it. It
 plays full screen on a Hercules, CGA, EGA or VGA display.
 
 ## Starting Regulus Run
 
-Regulus Run has a disk of its own. Double-click `REGULUS.O88` at the top of
-that disk. Its window shows a picture of the game: press Enter, click the
+Regulus Run has a disk of its own, and is in the `REGULUS` folder of the
+live media. Double-click `REGULUS.O88`. Its window shows a picture of the game: press Enter, click the
 picture, or choose **Fly** on the **Game** menu to take the game full
 screen.
 

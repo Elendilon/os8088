@@ -2603,6 +2603,7 @@ SS_NAMES = ('EMPTY', 'LIVE', 'KILLED', 'WON', 'FRESH', 'ABANDONED', 'STRANDED', 
 SS_LAST = SS_ADRIFT             # the fence's highest state (F2, RR_ABI 128)
 SW_OK, SW_EMPTY, SW_BAD = 0, 1, 2   # a slot's `why`
 SW_FILE = 3                     # (19.7.4) the guest's: a file listed, not read
+SW_ERR = 4                      # (19.7.4, RR_ABI 197) the guest's: its read failed
 RUNF_DEBUG = 8                  # run_flags: begun in debug mode (a locked class passes)
 RUNF_ALIVE, RUNF_REGULUS = 1, 2
 RUNF_STRANDED = 16             # (F1) the run ended STRANDED: no jump fuel (18.20.1)
@@ -2941,10 +2942,11 @@ def box_lines(n, why, rec, fwhy=0):
     """The front screen's SLOT box (H-S1, as built in H1): four lines of at
     most BOX_W cells - the slot; the pilot's state; for a LIVE run its lanes
     and class, else the ships unlocked; the CROWNS. `fwhy` the FILE's
-    (rrgal RW_*: 3 the read failed shows on a refused slot)."""
+    (rrgal RW_*), unused since RR_ABI 197: a slot whose read failed is
+    SW_ERR, SAVE NOT READ."""
     head = 'SLOT %d' % n
-    if why == SW_BAD:
-        return [head, 'SAVE NOT READ' if fwhy == 3 else 'SLOT DAMAGED', '', '']
+    if why in (SW_BAD, SW_ERR):
+        return [head, 'SAVE NOT READ' if why == SW_ERR else 'SLOT DAMAGED', '', '']
     if why == SW_EMPTY:
         return [head, 'EMPTY', '', '']
     m = rec['meta']
@@ -3417,7 +3419,12 @@ PK_TAKEN, PK_PART, PK_FULL = 1, 2, 3     # a pick-up's answer: all, some, none
 # the later pods makes more sense than the already somewhat scarce early
 # pods"). Until 2026-12-14: DROP_CH0 4 + ((tier + 1) >> 1) = 4..8, and 3
 # at every tier. ONE table in the guest (rl_kdch: db chance << 2 | mask)
-DROP_CH = (4, 4, 4, 3, 2, 2, 1, 1)
+# (REGULUS-SPEC 19.10.3.4, 2026-12-20; the owner: "later tiers kills are more
+# rare seems backwards; moreso as that is the only way to get some of the
+# super weapons" - 1-2 a straight, fully explored run) the chance RISES with
+# the tier again; 19.10.3.2's (4, 4, 4, 3, 2, 2, 1, 1) gave none in four runs.
+# KILL_MASK (the cargo's count, the income cut) is unchanged
+DROP_CH = (4, 4, 5, 5, 6, 6, 7, 7)
 KILL_MASK = (3, 3, 3, 1, 1, 1, 0, 0)
 assert len(DROP_CH) == len(KILL_MASK) == 8 and max(DROP_CH) < 32 and all(m in (0, 1, 3) for m in KILL_MASK)
 SCEPTRE_TIER = 5

@@ -24,7 +24,7 @@
 ;      before this one
 ; out: every register kept (wr_take's CX/SI are its cursor)
 ;
-; The piece is MW_GBUF bytes. When it fills the worker PAUSES (WS_PAUSE,
+; The piece is [wr_dmax] bytes. When it fills the worker PAUSES (WS_PAUSE,
 ; WW_PIECE) and the UI task writes it out, empties it and resumes - wrarc.inc's
 ; pause, with a piece of one file where The Wire has an entry. NOT ON THE LAST
 ; BYTE: that pause would leave the worker to RECV from a peer that has closed,
@@ -40,7 +40,7 @@
 ; (WW_SIZE) for the UI task to claim Content-Length bytes; every later one is
 ; stored through [mw_bwin], which steps by [mw_bstep] at each 64KB - the claim
 ; is pinned while it fills, so the step is a constant and there is no other
-; pause. A body under 1,084 bytes is no MOD (mp_load's first test) and is
+; pause. A body under 26 bytes is neither a MOD nor a MIDI file and is
 ; refused before a claim is made.
 ; -----------------------------------------------------------------------------
 wr_afeed:
@@ -57,12 +57,12 @@ wr_afeed:
     cmp byte [mw_dl], 2
     je .play
     mov bx, [mw_gfill]
-    cmp bx, MW_GBUF
+    cmp bx, [wr_dmax]
     jae .over                           ; (unreachable: the pause below)
     mov [es:bx], al
     inc bx
     mov [mw_gfill], bx
-    cmp bx, MW_GBUF
+    cmp bx, [wr_dmax]
     jb .out
     mov bx, [wr_got]                    ; --- full: the last byte of all?
     mov dx, [wr_got+2]
@@ -90,7 +90,7 @@ wr_afeed:
     jne .store
     cmp word [wr_clen+2], 0
     jne .bank
-    cmp word [wr_clen], 1084
+    cmp word [wr_clen], 26
     jae .bank
     mov word [wr_msg], mpe_notmod
     jmp short .fail
@@ -120,9 +120,7 @@ wr_afeed:
 ; what is checked is the proxy's ceiling: up to MW_MAXGET SI names wr_clen
 ; itself, which equals itself; past it SI names mw_maxget, which it does not,
 ; and the transfer fails before a byte is stored. wr_afeed stops at
-; Content-Length; a module longer than the disk-space check's estimate fails
-; in os88wseq's write, which deletes the partial file (mw_dlend). Nothing is
-; written here: the UI task reads [mw_gsize] while this runs.
+; Content-Length. The UI task checks that length before the first write.
 wr_selrec:
     push ax
     push ds
@@ -177,6 +175,13 @@ mw_fetch:
     cmp al, MSK_SRC
     je .src
     mov si, mw_q_genre
+    cmp al, MSK_GENRE
+    je .word
+    mov si, mw_q_mstyle                 ; the MIDI library (147.12)
+    cmp al, MSK_MIDI
+    je .word
+    mov si, mw_q_midi
+.word:
     call wr_sput
     jmp short .page
 .src:
@@ -193,10 +198,16 @@ mw_fetch:
     mov si, [mw_src]
     and si, 0xFF
     shl si, 1
-    cmp byte [mw_srck + si], MSK_GENRE
+    mov al, [mw_srck + si]
+    cmp al, MSK_GENRE
     je .genre
+    cmp al, MSK_MIDI
+    je .genre
+    cmp al, MSK_MSRCH
+    je .query
     cmp si, 2 * MWS_SEARCH
     jne .done
+.query:
     mov si, mw_q_q                      ; --- &q=, the user's text encoded
     call wr_sput
     call mw_qenc
@@ -626,32 +637,26 @@ mw_saved:
     jne .out                            ; download began some other way)
     call OSAPI_FILE_DFREE               ; DX:AX free, BX spc (written)
     jc .wfail
-    cmp dx, [mw_gsize+2]
-    ja .room
-    jb .noroom
-    cmp ax, [mw_gsize]
-    jb .noroom
-.room:
+    mov [mw_free], ax
+    mov [mw_free+2], dx
+    ; A full piece must end at a cluster boundary. FAT clusters are powers
+    ; of two, up to 64 sectors. Use the claim itself as the disk buffer.
     mov ax, MW_GBUF
+    cmp bx, MW_GBUF / 512
+    jbe .claim
+    mov ax, 32768
+.claim:
+    push ax
     call mw_claim
+    pop cx
     jc .nomem
     mov [mw_gseg], dx
-    mov si, mw_dlname
-    mov di, mw_ws
-    mov bx, mw_wbuf
-    mov cx, MW_WBUF
-    call os88_wseq_open                 ; the file, created empty, HERE
-    jc .openfail
+    mov [wr_dmax], cx
+    mov byte [mw_created], 0
+    mov word [mw_wtok], 0
     mov dx, [mw_gseg]                   ; the piece may move between pieces
     mov ax, mw_reloc
     call OSAPI_MEM_MOVABLE
-    mov dx, [mw_gsize+2]                ; ONE bar over the whole transfer
-    mov cx, [mw_gsize]                  ; (SPEC.md 12.8.10)
-    call OSAPI_FS_OP
-    mov byte [mw_fsop], 1
-    jnc .bar
-    mov byte [mw_fsop], 0               ; refused: the download goes on
-.bar:
     call OSAPI_FILE_HERE                ; DX = the folder, BL = the volume
     mov [mw_dldir], dx
     mov [mw_dlvol], bl
@@ -666,7 +671,7 @@ mw_saved:
     mov byte [mw_req], MQ_GET
     mov ax, [mw_gseg]
     xor bx, bx
-    mov cx, MW_GBUF
+    mov cx, [wr_dmax]
     mov dx, WK_ARC
     call wr_start
     mov word [mw_pbw], 0xFFFF           ; the LCD's bar from empty
@@ -674,69 +679,86 @@ mw_saved:
     call mw_dall
 .out:
     ret
-.openfail:
-    mov dx, [mw_gseg]
-    call OSAPI_MEM_FREE
-    mov word [mw_gseg], 0
 .wfail:
     call mw_wrotemsg
     jmp short .redraw
 .nomem:
     mov si, mw_r_mem
-    jmp short .say
-.noroom:
-    mov si, mw_r_space
-.say:
     call mw_toast
 .redraw:
     call mw_arm
     call mw_dall
     ret
 
-; --- mw_wrotemsg - 'Could not write NAME' as the LCD's message ---------------
+; AX = the file error. Put the reason first even on the compact LCD.
 mw_wrotemsg:
-    push si
-    push di
+    call wr_sv
+    call OSAPI_FERR_TEXT
     mov di, mw_omsg
-    mov si, mw_r_wrote
-    call wr_sput
+    mov cx, MW_LCELLS - 14
+    call mw_fput
+    mov word [di], ': '
+    inc di
+    inc di
     mov si, mw_dlname
     call wr_sput
     mov word [wr_msg], mw_omsg
-    pop di
-    pop si
     ret
 
-; --- mw_wput - the piece's [mw_gfill] bytes to the stream; CF = 1 failed -----
-; The claim is PINNED across the call: os88_wseq_put holds ES:SI over it
-; across WRITE_SEQ, whose sector cache claims (SPEC.md 66.5.7.1)
+; The worker is paused. Pin ES:BX across the cache's claims (§66.5.7.1).
+; CF set on error, AX = FERR_*. Only the first successful write owns the
+; name, so a 415 or a failed space check cannot delete a previous download.
 mw_wput:
-    push ax
-    push cx
-    push dx
-    push si
-    push di
-    push es
+    cmp byte [mw_created], 0
+    jne .pin
+    mov dx, [wr_clen+2]
+    mov cx, [wr_clen]
+    cmp dx, [mw_free+2]
+    ja .full
+    jb .bar
+    cmp cx, [mw_free]
+    jbe .bar
+.full:
+    mov ax, FERR_FULL
+    stc
+    ret
+.bar:
+    mov [mw_gsize], cx
+    mov [mw_gsize+2], dx
+    call OSAPI_FS_OP
+    jc .pin
+    mov byte [mw_fsop], 1
+.pin:
     mov dx, [mw_gseg]
     xor ax, ax
-    call OSAPI_MEM_MOVABLE              ; pinned
+    call OSAPI_MEM_MOVABLE
     mov es, [mw_gseg]
-    xor si, si
+    xor bx, bx
+    mov si, mw_dlname
     mov cx, [mw_gfill]
-    mov di, mw_ws
-    call os88_wseq_put
+    cmp byte [mw_created], 0
+    jne .append
+    xor dx, dx
+    call OSAPI_FILE_WRITE
+    jc .done
+    mov byte [mw_created], 1
+    jmp short .done
+.append:
+    mov di, [mw_wtok]
+    xor al, al                          ; plain, committed before resuming
+    call OSAPI_FILE_WRITE_SEQ
+    mov [mw_wtok], di
+.done:
+    push ds
+    pop es
     pushf
+    push ax
     mov dx, [mw_gseg]
     mov ax, mw_reloc
-    call OSAPI_MEM_MOVABLE              ; movable again
+    call OSAPI_MEM_MOVABLE
+    pop ax
     popf
     mov word [mw_gfill], 0
-    pop es
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop ax
     ret
 
 ; --- mw_dlpiece - WW_PIECE: write it, resume the worker. CF = 1 it failed ---
@@ -753,13 +775,10 @@ mw_dlpiece:
     stc
     ret
 
-; --- mw_dldone - WW_DONE: the last piece, the close, the outcome -------------
+; --- mw_dldone - WW_DONE: the last piece and the outcome -------------
 mw_dldone:
     call mw_wput
     jc .bad
-    mov di, mw_ws
-    call os88_wseq_close
-    jc .bad2
     mov byte [mw_dl], 0
     call mw_dlfree
     mov byte [mw_have], 1
@@ -776,8 +795,6 @@ mw_dldone:
     mov word [wr_msg], mw_omsg
     ret
 .bad:
-    mov di, mw_ws
-.bad2:
     call mw_wrotemsg
     jmp short mw_dlend
 
@@ -790,8 +807,8 @@ mw_dlend:
     cmp byte [mw_dl], 1                 ; (Play's transfer is mw_pfail's)
     jne .r
     mov byte [mw_dl], 0
-    mov di, mw_ws
-    call os88_wseq_close                ; (its answer does not matter now)
+    cmp byte [mw_created], 0
+    je mw_dlfree
     mov si, mw_dlname
     call OSAPI_FILE_DELETE
     call mw_dlfree
@@ -816,7 +833,7 @@ mw_dlfree:
     ret
 
 ; =============================================================================
-; LIBRARY > Downloaded - the .MOD files where the last download went, or
+; LIBRARY > Downloaded - the .MOD and .MID files where the last download went, or
 ; MEDIA/ on this volume before there has been one
 ; =============================================================================
 mw_libscan:
@@ -854,7 +871,7 @@ mw_libscan:
     jc .home
     cmp word [mw_fbuf+14], OSAPI_FT_DIR
     jae .l
-    mov si, mw_fbuf                     ; '.MOD' at the end of the name?
+    mov si, mw_fbuf                     ; '.MOD' or '.MID' at the end?
 .e:
     lodsb
     or al, al
@@ -863,6 +880,16 @@ mw_libscan:
     jne .e
     push cx
     mov di, mw_x_mod
+    mov al, [si+2]
+    call mw_upper
+    cmp al, 'D'
+    jne .notmod
+    mov al, [si+1]                      ; the middle letter says which
+    call mw_upper
+    cmp al, 'I'
+    jne .ext
+    mov di, mw_x_mid
+.ext:
     mov cx, 3
 .x:
     lodsb

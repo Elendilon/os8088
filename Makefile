@@ -3101,40 +3101,6 @@ $(BUILD)/kernel.bin: $(BUILD)/kernel-full.bin tools/os88mod.py tools/os88lz.py $
 	python3 tools/os88mod.py $< -k $@ $(KMODARGS) --build $(BUILDNUM)
 	@echo "kernel: $(call FILESIZE,$@) bytes (image rung + boot overlay)$(if $(filter-out 0,$(BUILDNUM)), - build $(BUILDNUM), - NO build number: buildnum.py said why)"
 
-# CTRL.DRV WITHOUT THE BACKUP PAGE (SPEC.md 31.17.6), for setup-360.img
-# alone. A module is cut out of a whole kernel assembly and carries that
-# kernel's layout stamp (2.8.2), so this assembles the kernel again exactly as
-# the shipped one was last assembled - pass 2's numbers when it is packed, the
-# same cfx stamping - with -DCPNOBAK and the full page's length off the
-# shipped map (CPBAK_ULEN: kernel/cpbak.inc pads its stub page to it, because
-# the resident loader holds CTRL.DRV's image size and the clock holds the page
-# count), cuts every module into its own folder,
-# and REFUSES unless the kernel image it cut is the shipped kernel.bin byte for
-# byte. That comparison is the whole safety argument: CPNOBAK reaches CTRL.DRV
-# code alone, so the stamp, the build number and every resident offset the
-# module calls are the shipped kernel's, and the day a change lets it reach a
-# resident byte this rule fails instead of shipping a module the kernel
-# refuses. Only its ctrl.drv is used; the other modules it cuts are discarded.
-CPNOBAKDIR = $(BUILD)/cpnobak
-CPNOBAKZD = $(if $(KZIP),$(KZDEF2),$(KZDEF))
-$(BUILD)/cpnobak/ctrl.drv: $(BUILD)/kernel.sys tools/os88mod.py tools/os88cfx.py
-	@mkdir -p $(CPNOBAKDIR)
-	@KZD=$(CPNOBAKZD) && \
-	 ULEN=$$(python3 -c "import re; t=open('$(BUILD)/kernel.map').read(); \
-	        v=lambda n: int(re.search(r'\s([0-9A-F]+)\s+[0-9A-F]+\s+'+n+r'\n', t).group(1), 16); \
-	        print(v('cpbak_u1') - v('cpbak_u0'))") && \
-	 $(NASM) -f bin -w+error $(KINC) $(VIDDEF) $$KZD -DCPNOBAK -DCPBAK_ULEN=$$ULEN \
-	        --before "[map all $(CPNOBAKDIR)/kernel.map]" \
-	        -o $(CPNOBAKDIR)/kernel-full.bin $(KERNEL_SRC) && \
-	 python3 tools/os88cfx.py $(CPNOBAKDIR)/kernel-full.bin $(CPNOBAKDIR)/kernel.map -- \
-	        $(NASM) -f bin -w+error $(KINC) $(VIDDEF) $$KZD -DCPNOBAK -DCPBAK_ULEN=$$ULEN $(KERNEL_SRC) && \
-	 python3 tools/os88mod.py $(CPNOBAKDIR)/kernel-full.bin -k $(CPNOBAKDIR)/kernel.bin \
-	        $(subst $(BUILD)/,$(CPNOBAKDIR)/,$(KMODARGS)) --build $(BUILDNUM) >/dev/null
-	@cmp -s $(CPNOBAKDIR)/kernel.bin $(BUILD)/kernel.bin || { \
-	  echo "cpnobak: -DCPNOBAK moved a RESIDENT byte - its CTRL.DRV would not match the shipped kernel (SPEC.md 31.17.6)"; \
-	  rm -f $@; exit 1; }
-	@echo "cpnobak: CTRL.DRV without the Backup page, $(call FILESIZE,$@) bytes (kernel image identical)"
-
 # PASS 2 (SPEC.md 2.9.13). $(BUILD)/kernel.bin arrived from pass 1's
 # placeholders; pack it to learn the numbers, re-assemble the loader with them,
 # and pack THAT. The last step asserts the two packings agree, because the
@@ -4135,7 +4101,8 @@ APPDATAFOLDER := --folder SYSTEM/APPDATA
 AUTOFOLDER := --folder AUTOSTRT
 
 # The logo (SPEC.md 63): 466x100 of monochrome GIF, and the one thing in
-# MEDIA on the three SHIPPED system disks, which used to be empty. It is not
+# MEDIA on the 720KB, 1.44MB and 1.2MB system disks, which used to be empty
+# (at 360KB it rides apps360.img beside Paint, SPEC.md 24.3.1.8). It is not
 # decoration on a disk with room to spare - it is what makes the default
 # folder open on SOMETHING. The dialog starts in MEDIA and a boot floppy had
 # nothing to put there, so the first File > Open a new user ever ran showed
@@ -4460,18 +4427,17 @@ DRIVERS360 = $(if $(filter $(BUILD)/cdrom.drv,$(DRIVERS)),,$(error \
     DRIVERS360 filters $(BUILD)/cdrom.drv out of DRIVERS and it is not \
     there - SPEC.md 119.6.7's omission now matches nothing))$(filter-out \
     $(SYS360OMITDRV),$(DRIVERS))
-# THE 360KB SETUP DISK'S CTRL.DRV (the owner's decision of 2026-12-19, when
-# the Backup page (SPEC.md 31.17), the rain savers (79.5.13-14) and The Wire's
-# catalogs took setup-360.img to 707 clusters of 706): that disk alone carries
-# a CTRL.DRV whose Backup page is a stub (31.17.6), cut by the
-# $(BUILD)/cpnobak/ctrl.drv rule from a kernel the recipe proves is the shipped
-# one byte for byte. Only that image: os8088-360.img keeps the page, and
-# $(DRIVERS360) stays every 360KB disk's set. System Check knows the cut as
-# alternate bytes (SPEC.md 118.2.4). kern_small has no Backup page and no
-# CPNOBAK cut.
-CPNOBAK360 := $(if $(KERN_SMALL)$(KERN_MEGA),,$(BUILD)/cpnobak/ctrl.drv)
-DRIVERS360SETUP = $(if $(CPNOBAK360),$(patsubst $(KMODDIR)/ctrl.drv,$(CPNOBAK360),$(DRIVERS360)),$(DRIVERS360))
-DRIVERS360FOR = $(if $(filter $@,$(SETUPIMG360)),$(DRIVERS360SETUP),$(DRIVERS360))
+# **AND THE DESK CALENDAR** (SPEC.md 24.3.1.8, the owner's decision of
+# 2026-12-19): DESKCAL.O88, the first Sticky App (SPEC.md 110), comes off the
+# 360KB system disk and Setup disk - nineteen clusters, room for the drivers
+# upstream has planned, and what lets setup-360.img build again once main's
+# rain savers, Backup page and catalogs reached it (707 of 706). Sticky Note
+# and the Desk Clock stay. The 720KB, 1.44MB and 1.2MB system disks keep all
+# three, and System Check reads the calendar as --optional, as it reads the
+# drivers above. STIKAPPS360 is the list both 360KB system-class recipes use.
+SYS360OMITSTIK := $(BUILD)/deskcal.o88
+STIKAPPS360 := $(filter-out $(SYS360OMITSTIK),$(STIKAPPS))
+STIKARGS360 := $(addprefix STIKAPPS:,$(STIKAPPS360))
 COREAPPSARGS360 := $(addprefix APPS:,$(CORE_TOOLS360)) \
                    $(addprefix GAMES:,$(CORE_GAMES360))
 # NO FACES at 360KB (SPEC.md 24.3.1.5): office360.img carries SYSTEM/FONTS
@@ -4568,18 +4534,13 @@ SYSWIMPARGS := $(addprefix SYSTEM:,$(SYSWIMP))
 # 360KB disk leaves CDROM.DRV off (SPEC.md 119.6.7). The files it leaves off
 # are still PREREQUISITES: the recipe reads them as --optional rows, so a
 # rebuilt XMEM.DRV or COLDHMA.SYS left the manifest describing the old one.
-# ...and the 360KB Setup disk's OTHER BUILD of one of them - its CTRL.DRV
-# without the Backup page - is an --alt row (SPEC.md 118.2.4): either set of
-# bytes is this release's, so a hard disk installed from it is not called
-# broken.
-$(BUILD)/syscheck_man.inc: $(KERNFILE) $(DRIVERS360) $(SYS360OMITDRV) $(CPNOBAK360) \
+$(BUILD)/syscheck_man.inc: $(KERNFILE) $(DRIVERS360) $(SYS360OMITDRV) \
                            $(SYSAPPS) $(STIKAPPS) \
                            apps/syscheck/retired.txt tools/os88sysman.py \
                            tools/os88drv.py tools/os88mod.py tools/os88lz.py | $(BUILD)
 	python3 tools/os88sysman.py --kernel $(KERNFILE) \
 	        --retired apps/syscheck/retired.txt -o $@ \
-	        $(addprefix --optional ,$(SYS360OMITDRV)) \
-	        $(addprefix --alt ,$(CPNOBAK360)) \
+	        $(addprefix --optional ,$(SYS360OMITDRV) $(SYS360OMITSTIK)) \
 	        $(DRIVERS) $(SYSAPPSARGS) $(STIKARGS)
 
 $(BUILD)/syscheck.bin: apps/syscheck/syscheck.asm apps/syscheck/scan.inc \
@@ -6371,6 +6332,24 @@ pc1mousetest: $(BUILD)/pc1mouse720-ref.img
 	@echo "pc1mousetest: build/pc1mouse720-ref.img - the PC1 field disk (SYSTEM.CFG bit 12)."
 	@echo "              Carries the shipped PC1MOUSE.DRV: the DOS reference axis mapping."
 
+# AMSMOUSETEST - the Amstrad PC1512/PC1640 field disk (SPEC.md 9.15.1): the
+# shipped 360KB system disk - both machines' own drive - with the PC1 field
+# disk's SYSTEM.CFG, which wants PC1MOUSE.DRV (bit 12). The same driver finds
+# the Amstrad by its ROS and drives ports 78h/7Ah. No emulator in this tree
+# has the Amstrad ROMs, so the check is a boot on the machine: pointer both
+# ways, both buttons, typing, and a joystick's arrows if one is fitted.
+$(BUILD)/amsmouse360.img: $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS360) $(SYSAPPS) $(STIKAPPS) $(STIKNOTESTXT) $(SYSROOT360) $(SYSINST) $(COREAPPS360) $(SYSLOGO) $(FACES360) $(FACELIC) $(SYSWALL360) $(BUILD)/pc1cfg/system.cfg tools/os88disk.py
+	python3 tools/os88disk.py -o $@ --size 360 $(SYS360SPC) \
+		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
+		$(DRIVERS360) $(SYSAPPSARGS) $(SYSWALL360ARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG360) $(SYSINST) $(COREAPPSARGS360) $(SYSLOGOARG) $(FACESARG360) \
+		$(BUILD)/pc1cfg/system.cfg $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
+
+#> [Gate disks] amsmousetest :: field disk for the Amstrad PC1512/PC1640 mouse (PC1MOUSE.DRV wanted)
+.PHONY: amsmousetest
+amsmousetest: $(BUILD)/amsmouse360.img
+	@echo "amsmousetest: build/amsmouse360.img - the Amstrad PC1512/PC1640 field disk"
+	@echo "              (SYSTEM.CFG bit 12: PC1MOUSE.DRV, which finds the Amstrad by its ROS)."
+
 # EMSTEST - SPEC.md 107.7's gate disk: the 360KB system disk with a SYSTEM.CFG
 # that wants EMS.DRV (bit 7) and EMSTEST.O88 in its root. MartyPC's
 # os8088_5150_herc_hdd_sb_ems_gla carries the Lo-tech board the driver finds;
@@ -7361,10 +7340,10 @@ $(BUILD)/ftpapps.img: $(FTPDFILES) tools/os88disk.py
 # is what fails if this flag is lost, and autostart360.img below takes it too
 # because it is this disk plus four files.
 SYS360SPC := --spc 1
-$(IMG360) $(SETUPIMG360): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS360) $(CPNOBAK360) $(SYSAPPS) $(STIKAPPS) $(STIKNOTESTXT) $(SYSROOT360) $(SYSINST) $(COREAPPS360) $(SYSLOGO) $(FACES360) $(FACELIC) $(SYSWALL360) tools/os88disk.py
+$(IMG360) $(SETUPIMG360): $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS360) $(SYSAPPS) $(STIKAPPS360) $(STIKNOTESTXT) $(SYSROOT360) $(SYSINST) $(COREAPPS360) $(FACES360) $(FACELIC) $(SYSWALL360) tools/os88disk.py
 	python3 tools/os88disk.py -o $@ --size 360 $(SYS360SPC) \
 		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
-		$(DRIVERS360FOR) $(SYSAPPSARGS) $(SYSWALL360ARGS) $(STIKARGS) $(STIKNOTESARG) $(SYSROOTARG360) $(SYSINSTFOR) $(COREAPPSARGS360) $(SYSLOGOARG) $(FACESARG360) \
+		$(DRIVERS360) $(SYSAPPSARGS) $(SYSWALL360ARGS) $(STIKARGS360) $(STIKNOTESARG) $(SYSROOTARG360) $(SYSINSTFOR) $(COREAPPSARGS360) $(FACESARG360) \
 		$(SETUPARG) $(APPDATAFOLDER) $(AUTOFOLDER) $(STIKNOTESOPT)
 
 # AUTOSTARTTEST - the LINKS and AUTOSTART gate's disk (SPEC.md 26.10): the
@@ -7392,7 +7371,7 @@ $(BUILD)/astest/.made: tools/os88lnk.py | $(BUILD)
 $(BUILD)/autostart360.img: $(BUILD)/boot360.bin $(KERNFILE) $(DRIVERS) $(SYSAPPS) $(STIKAPPS) $(SYSROOT360) $(COREAPPS360) $(SYSDOC) $(SYSLOGO) $(FACES360) $(FACELIC) tools/os88disk.py $(BUILD)/astest/.made
 	python3 tools/os88disk.py -o $@ --size 360 $(SYS360SPC) \
 		--boot $(BUILD)/boot360.bin --kernel $(KERNFILE) \
-		$(DRIVERS360) $(SYSAPPSARGS) $(STIKARGS) $(SYSROOTARG360) $(COREAPPSARGS360) $(SYSDOC) $(FACESARG360) \
+		$(DRIVERS360) $(SYSAPPSARGS) $(STIKARGS360) $(SYSROOTARG360) $(COREAPPSARGS360) $(SYSDOC) $(FACESARG360) \
 		$(BUILD)/astest/CALC.LNK AUTOSTRT:$(BUILD)/astest/BADVER.LNK \
 		AUTOSTRT:$(BUILD)/astest/NOTES.TXT AUTOSTRT:$(BUILD)/astest/TASKMGR.LNK \
 		$(APPDATAFOLDER)
@@ -10011,30 +9990,23 @@ doscom: $(BUILD)/dostype360.img $(BUILD)/doscom360.img $(BUILD)/dosexe360.img $(
 $(BUILD)/thewire.bin: apps/thewire/thewire.asm apps/thewire/wrhttp.inc \
                       apps/thewire/wrarc.inc apps/thewire/wrtxt.inc \
                       apps/thewire/wcat.inc apps/thewire/warc.inc \
-                      apps/thewire/wrsc.inc apps/os88parts.inc \
-                      apps/os88partsbody.inc \
+                      apps/thewire/wrsc.inc \
                       apps/os88api.inc apps/os88ui.inc apps/os88sock.inc \
                       drivers/net/netpkg.inc drivers/ramdisk/rdpkg.inc \
                       drivers/ramdisk/rdabi.inc | $(BUILD)
 	$(NASM) -f bin -w+error $(STKLST) -I apps/ -I apps/thewire/ -I drivers/net/ -I drivers/ramdisk/ -o $@ apps/thewire/thewire.asm
 	@echo "thewire: $(call FILESIZE,$@) bytes"
 
-# THEWIRE.O88 IS A PARTED PACKAGE (SPEC.md 92.17, 20.12): os88ovl.py cuts
-# .modc - the cold module, WIRE.CFG's walk and the shortcut question - off the
-# end at the image size the header records, and it goes back in as the
-# package's own part 0, which wr_cfgload reads into the bss itself (OP_SELF:
-# the standard carries no code for it). Named thewire.mod.bin and not *.OVL
-# for sheet.o88's reason (tests/unit/t_noovl.py).
-$(BUILD)/thewire.o88: $(BUILD)/thewire.bin tools/os88ovl.py tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
-	python3 tools/os88ovl.py $(BUILD)/thewire.bin -o $(BUILD)/thewire.mod.bin \
-		--trim $(BUILD)/thewire.trim.bin
-	$(OS88PKGB) $(BUILD)/thewire.trim.bin -o $@ --part $(BUILD)/thewire.mod.bin
+# THEWIRE.O88 is ONE lzb stream again: the shortcut question and WIRE.CFG's
+# walk were a lazy part cut off by os88ovl.py until the size pass of 2026-12
+# (SPEC.md 92.17.1), which saved no RAM and stored ~1.3KB of code plain.
+$(BUILD)/thewire.o88: $(BUILD)/thewire.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
 
-$(BUILD)/thewire.mod.bin: $(BUILD)/thewire.o88 ;
-
-# Tracker's ring stream, three includes it shares with Music Wire (SPEC.md
+# Tracker's ring and speaker producers, shared with Music Wire (SPEC.md
 # 147.11): apps/tracker/trkring.inc's header says who supplies what
-TRKSTRM := apps/tracker/trkring.inc apps/tracker/trkstream.inc apps/tracker/trkfeed.inc
+TRKSTRM := apps/tracker/trkring.inc apps/tracker/trkstream.inc apps/tracker/trkfeed.inc \
+           apps/tracker/trkfill.inc
 
 # MUSIC WIRE (SPEC.md 147) - The Wire's HTTP client (apps/thewire/wrhttp.inc,
 # included UNCHANGED: 147.1) pointed at /music/v1/ for ProTracker modules.
@@ -10052,15 +10024,26 @@ $(BUILD)/mwart.inc: docs/muswire/design/muswire-icon-32.png tools/os88mwart.py t
 	python3 tools/os88mwart.py --selfcheck --icon32 $<
 	python3 tools/os88mwart.py --icon32 $< --out $@
 
+# ...and MIDIRack's engine, included (SPEC.md 147.12)
+MWMIDI_SRC := apps/midirack/mrdef.inc apps/midirack/mrseq.inc \
+              apps/midirack/mrchan.inc apps/midirack/mrfm.inc \
+              apps/midirack/mrmid.inc apps/midirack/mrclk.inc \
+              apps/midirack/mrrt.inc apps/midirack/mrunz.inc \
+              apps/midirack/mrtab.inc apps/os88pit.inc \
+              drivers/sound/sndpkg.inc
 $(BUILD)/muswire.bin: apps/muswire/muswire.asm apps/muswire/mwdraw.inc \
                       apps/muswire/mwact.inc apps/muswire/mwnet.inc \
                       apps/muswire/mwtxt.inc apps/thewire/wrhttp.inc \
                       $(BUILD)/mwicon.inc $(BUILD)/mwart.inc \
                       apps/os88api.inc apps/os88ui.inc \
-                      apps/os88sock.inc apps/os88wseq.inc \
+                      apps/os88sock.inc \
+                      apps/muswire/mwspk.inc \
+                      apps/os88spk.inc apps/os88spkfx.inc apps/os88spkfx_t.inc \
                       drivers/net/netpkg.inc apps/muswire/mwplay.inc \
+                      apps/muswire/mwmidi.inc $(MWMIDI_SRC) \
                       apps/tracker/trkplay.inc $(TRKSTRM) | $(BUILD)
-	$(NASM) -f bin -w+error $(STKLST) -I apps/ -I apps/muswire/ -I apps/thewire/ -I apps/tracker/ -I drivers/net/ -I $(BUILD)/ \
+	$(NASM) -f bin -w+error -DPKG_MEGA $(STKLST) -I apps/ -I apps/muswire/ -I apps/thewire/ -I apps/tracker/ \
+		-I apps/midirack/ -I drivers/net/ -I drivers/sound/ -I $(BUILD)/ \
 		-o $@ apps/muswire/muswire.asm
 	@echo "muswire: $(call FILESIZE,$@) bytes"
 
@@ -10070,7 +10053,8 @@ $(BUILD)/muswire.o88: $(BUILD)/muswire.bin tools/os88pkg.py $(PKGZSTAMP)
 # ON NO DISK, BUT BUILT BY `make` (147.10): The Wire serves it, and the web
 # repository's tools/release.py copies build/muswire.o88 into public/wire/pkg/
 # for data/wire.json's MUSWIRE record - so a release's plain `make` has to
-# leave it there.
+# leave it there. -DPKG_MEGA includes the second speaker ISR and shaper
+# in the same download. The speaker libraries select at run time.
 all: $(BUILD)/muswire.o88
 
 # THE FTP SERVER (SPEC.md 77) - the first
@@ -10407,6 +10391,8 @@ MIDIRACK_SRC := apps/midirack/midirack.asm apps/midirack/mrseq.inc \
                 apps/midirack/mrlist.inc apps/midirack/mrui.inc \
                 apps/midirack/mrcb.inc apps/midirack/mrtab.inc \
                 apps/midirack/mrmid.inc apps/midirack/mrwt.inc \
+                apps/midirack/mrdef.inc apps/midirack/mrclk.inc \
+                apps/midirack/mrrt.inc apps/midirack/mrunz.inc \
                 apps/os88pit.inc apps/os88spk.inc apps/os88ui.inc \
                 apps/os88api.inc apps/os88data.inc apps/os88rseq.inc \
                 apps/os88parts.inc apps/os88partsbody.inc apps/os88rseq.inc \
@@ -12627,9 +12613,14 @@ $(BUILD)/printwrk360.img: $(PRINTWRKFILES) $(BUILD)/pwsamp.stamp apps/printwrk/a
 	python3 tools/os88disk.py -o $@ --size 360 $(BUILD)/printwrk.o88 $(PRINTWRKSAMP)
 	@python3 tools/os88disk.py --verify $@
 
+# -Wno-unused-*: the test is ONE translation unit that #includes the engine's
+# .c files but not printwrk.c, which owns pw.h's file-scope statics (the
+# segment cells, the name tables). GCC calls those unused; clang does not warn
+# about a static declared in a header, so the rule built on macOS and failed
+# on every Linux box (the soak's freeze, 2026-12-20).
 $(BUILD)/pwhost/t_printwrk: apps/printwrk/hosttest/t_printwrk.c $(PRINTWRKSRC) apps/printwrk/pw_art_ids.h
 	@mkdir -p $(BUILD)/pwhost
-	$(CC) -std=c99 -Wall -Wextra -Werror -Wno-unused-function -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+	$(CC) -std=c99 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
 		-DPW_HOST_TEST -I apps/printwrk -I apps/printwrk/hosttest $< -o $@
 
 $(BUILD)/pwsamp.stamp: $(BUILD)/pwhost/t_printwrk
@@ -19818,8 +19809,12 @@ APPSARGS360 := $(addprefix APPS:,$(APPS_TOOLS_360)) \
                $(addprefix GAMES:,$(APPS_GAMES_360)) \
                $(addprefix MEDIA:,$(filter-out %/BROWSER.HTM %/browser.htm,\
                                        $(APPS_DATA_360))) \
-               $(APPSYSARGS) \
+               $(APPSYSARGS) $(SYSLOGOARG) \
                $(MEDIAFOLDER) $(APPDATAFOLDER)
+# ...and THE LOGO, which rides here at 360KB and not on the system disk
+# (SPEC.md 24.3.1.8, the owner's of 2026-12-19): that disk has carried no
+# Paint since 24.3.1.4, so the one program that opens it is on this one.
+APPS360 += $(SYSLOGO)
 
 # ...and the media disk's own arguments. MEDIA/ and not the root, so the file
 # is in the folder the Open dialog already opens on whichever disk is in the
@@ -20878,18 +20873,23 @@ LIVESYSARGS := $(addprefix SYSTEM:,$(filter-out $(APPSYS),$(SYSAPPS))) \
 # because the XMASTREE block that defines XMPACKS comes later in this file).
 XMLIVEFILES := $(addprefix $(BUILD)/xmastree/,XMBASE.XPK XMROOM1.XPK XMROOM2.XPK XMMONO.XPK) \
                $(BUILD)/xmastree/XMCGA.XPK $(BUILD)/xmascga.o88
+# FLIPPER/ is Floppy Flipper and its three tables, side by side as its window
+# lists them (FLIPPER-SPEC 85.5); no floppy but its own carries it.
+FFLIVE := $(addprefix $(BUILD)/,EVENTHZN.FFT 640K.FFT ESCAPE.FFT)
 LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(COFFEEVGA) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
                $(BUILD)/byteoply.o88 $(BUILD)/printwrk.o88 $(TWOBROOT) $(TWOBDATA) \
                $(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES) \
                $(SCRIBEDISK) $(MEDIA_EXTRA) $(MIDISONGS) $(XTMP3MP3) \
                $(WRDEMOWAVS) \
-               $(PX_SAMPLES) $(BUILD)/regulus.o88
+               $(PX_SAMPLES) $(BUILD)/regulus.o88 \
+               $(BUILD)/flipper.o88 $(FFLIVE)
 # PiXEL's whole gallery rides the live volume in PICTURES/ (SPEC.md 106.7):
 # the everything sets carry the 360KB selection, which $(ALLAPPSARGS) does not
 # name, so the ten pictures are here once and not twice.
 LIVEPKGARGS := $(addprefix APPS:,$(BUILD)/recorder.o88 $(BUILD)/hello.o88) \
                $(addprefix BYTEOPLY:,$(BUILD)/byteoply.o88) \
                $(addprefix REGULUS:,$(BUILD)/regulus.o88) \
+               $(addprefix FLIPPER:,$(BUILD)/flipper.o88 $(FFLIVE)) \
                $(addprefix PRINTWRK:,$(BUILD)/printwrk.o88) \
                $(addprefix XMASTREE:,$(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES)) \
                $(TWOBLIVEARGS) \
@@ -23710,6 +23710,102 @@ $(BUILD)/wirerena120.img: $(BUILD)/wirerena.o88 tools/os88disk.py
 	python3 tools/os88disk.py --size 1200 -o $@ $<
 $(BUILD)/wirerena360.img: $(BUILD)/wirerena.o88 tools/os88disk.py
 	python3 tools/os88disk.py --size 360 -o $@ $<
+
+# ---- Floppy Flipper (docs/FLIPPER-SPEC.md, docs/plans/completed/FLOPPY-FLIPPER-PLAN.md) ----
+# FLIPPER.O88 is a SPINE and six PARTS (FLIPPER-SPEC 5, 85): flipper.bin is the
+# primary, and the engine, one video module a card, the load module and the
+# window are assembled on their own and ride as parts, far-called by verb.
+# NOTHING OF A TABLE IS IN IT: a table's code is linked by tools/fftlink.py
+# against the engine's map and rides its own file. tools/ffsize.py reads each
+# module's size out of its own header - watch at 40KB, fail at a segment - prints
+# each table's code beside them, refuses a package with a table in it, and holds
+# the duplication ratchet (apps/flipper/ffdup.txt).
+# EVENTHZN.FFT and 640K.FFT, the table files, are built by tools/fftable.py from
+# working files under docs/plans/floppy-flipper/ (pictures, layout, the ball
+# study's renderer: it needs Pillow and numpy, which is why no part of `all`
+# builds it). RELEASED all the same: `flipperdisk`'s four disks are required in
+# the release zip (mkzip.py's ITEMS), Setup's catalog offers them, and the live
+# media carry the game in FLIPPER/ ($(LIVEPKGARGS)). `flippertall` is the two
+# larger floppies, on demand and in no release. EVERY IMAGE'S STEM IS EIGHT
+# CHARACTERS AT MOST (the owner), so the build's name is the release's.
+#> [Applications] flipper :: FLIPPER.O88, Floppy Flipper's spine and its parts, with each part's size and each table's code (docs/FLIPPER-SPEC.md)
+#> [Applications] flipperdisk :: its RELEASE floppies: event360.img with Event Horizon, 640k-360.img with 640K, escap360.img with ESCAPEMENT, and flip-720.img with all three tables (Pillow and numpy)
+#> [Applications] flippertall :: all three tables on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
+#> [Applications] flipperpage :: every Floppy Flipper table playable in a browser: rebuilds the checked-in docs/flipper-page/ (Pillow and numpy)
+#> [Applications] flipperpage-check :: is the checked-in docs/flipper-page/ what this tree builds? (nothing written)
+#> [Knobs] FFTEST=1 :: Floppy Flipper's TEST engine - a batch of the model's steps from inputs the host writes, each step's snapshot logged for tests/flipper/ffe2.py - a knob build, into a private tree (make BUILD=build/fftest FFTEST=1 build/fftest/event360.img)
+.PHONY: flipper flipperdisk flippertall flipperpage flipperpage-check
+flipperpage:
+	python3 docs/plans/floppy-flipper/web/mkpage.py
+flipperpage-check:
+	python3 docs/plans/floppy-flipper/web/mkpage.py --check
+FF_MODS := ffeng ffvga ffcga ffherc ffshell
+FF_TABLES := ffeh ffk640 ffesc
+FF_BINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_MODS)))
+FF_TBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_TABLES)))
+FF_INC := $(wildcard apps/flipper/*.inc)
+FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/floppy-flipper/sim/eh.table.json docs/plans/floppy-flipper/sim/eh.table.bin docs/plans/floppy-flipper/sim/fftable.py docs/plans/floppy-flipper/sim/attract.json docs/plans/floppy-flipper/sim/help.json docs/plans/floppy-flipper/art/eh-vga-plate.png docs/plans/floppy-flipper/art/eh-cga-plate.png docs/plans/floppy-flipper/art/eh-herc-plate.png docs/plans/floppy-flipper/ehart.py docs/plans/floppy-flipper/ehlayout.py docs/plans/floppy-flipper/ball/ffball.py docs/plans/floppy-flipper/art/props/* docs/plans/floppy-flipper/art/eh-cover*)
+flipper: $(BUILD)/flipper.o88 $(FF_TBINS)
+	python3 tools/ffsize.py --build $(BUILD) --tables
+$(FF_BINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) | $(BUILD)
+	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
+# the engine's names by number, for the spine's linker and for every table
+$(BUILD)/ffexpt.inc: $(BUILD)/ffeng.bin tools/fftlink.py
+	python3 tools/fftlink.py --names $(BUILD)/ffeng.map -d $(BUILD)
+$(BUILD)/flipper.bin: $(BUILD)/ffexpt.inc $(BUILD)/ffsums.inc
+$(BUILD)/ffsums.inc: $(FF_BINS) tools/ffsize.py
+	python3 tools/ffsize.py --build $(BUILD) --sums $@
+$(FF_TBINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*.map
+# SHELL: the desktop window (FLIPPER-SPEC 57). ffshell.bin is its part: the
+# shared controls and the font tools/ffshart.py writes from tools/ffdmd.py's
+# drawing.
+$(BUILD)/ffshell.bin: apps/os88api.inc apps/os88ui.inc $(BUILD)/ffshart.inc
+$(BUILD)/ffshart.inc: tools/ffshart.py tools/ffdmd.py tools/ffpack.py docs/plans/floppy-flipper/art/eh-vga.png | $(BUILD)
+	python3 tools/ffshart.py --selfcheck --inc $@
+$(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.inc apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88fsxw.inc apps/os88data.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
+$(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
+	python3 tools/ffsize.py --build $(BUILD)
+	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
+FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
+$(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
+	python3 tools/fftable.py --build $(BUILD) -o $@ --report
+FF_K640SRC := tools/ffk640.py $(wildcard docs/plans/floppy-flipper/sim/ffattract.py docs/plans/floppy-flipper/k640/clips/*.json docs/plans/floppy-flipper/k640/*.py docs/plans/floppy-flipper/k640/k640.table.* docs/plans/floppy-flipper/k640/out/*.json docs/plans/floppy-flipper/k640/out/*.png docs/plans/floppy-flipper/k640/out/props/*-vga.png docs/plans/floppy-flipper/k640/out/props/*-cga.png docs/plans/floppy-flipper/k640/out/props/*-herc.png docs/plans/floppy-flipper/k640/ball/out2/*.json docs/plans/floppy-flipper/k640/ball/out3/*.json docs/plans/floppy-flipper/k640/music/kmusic.py docs/plans/floppy-flipper/k640/music/bank.bmb docs/plans/floppy-flipper/k640/music/*.bmu docs/plans/floppy-flipper/k640/music/sfx.map) tools/ffmusic.py
+$(BUILD)/640K.FFT: $(FF_FFT) $(FF_K640SRC) $(BUILD)/ffk640.bin
+	python3 tools/ffk640.py --build $(BUILD) -o $@ --report
+FF_ESCSRC := tools/ffesc.py tools/ffescshow.py tools/ffpages.py tools/ffk640.py $(wildcard docs/plans/floppy-flipper/sim/ffattract.py docs/plans/floppy-flipper/sim/ffhelp.py docs/plans/floppy-flipper/esc/clips/*.json docs/plans/floppy-flipper/esc/music/emusic.py docs/plans/floppy-flipper/esc/music/bank.bmb docs/plans/floppy-flipper/esc/music/*.bmu docs/plans/floppy-flipper/esc/music/sfx.map docs/plans/floppy-flipper/clockwork/tower/out/escapement.json docs/plans/floppy-flipper/clockwork/tower/layouts.json docs/plans/floppy-flipper/esc/*.py docs/plans/floppy-flipper/esc/*.json docs/plans/floppy-flipper/esc/*.bin docs/plans/floppy-flipper/esc/out/*.png docs/plans/floppy-flipper/esc/out/*.json docs/plans/floppy-flipper/esc/out/props/flip_*.png docs/plans/floppy-flipper/esc/ball/out/*.json)
+$(BUILD)/ESCAPE.FFT: $(FF_FFT) $(FF_ESCSRC) $(BUILD)/ffesc.bin
+	python3 tools/ffesc.py --build $(BUILD) -o $@ --report
+FF_TABLEFILES := $(BUILD)/EVENTHZN.FFT $(BUILD)/640K.FFT $(BUILD)/ESCAPE.FFT
+FF_DISKS := $(addprefix $(BUILD)/,event360.img 640k-360.img escap360.img flip-720.img)
+flipperdisk: $(FF_DISKS)
+flippertall: $(BUILD)/flip-144.img $(BUILD)/flip-120.img
+# ESCAPEMENT's floppy, with the package beside the table as "Reload tables" wants it (FLIPPER-SPEC 85.5).
+# (Section 117 has how the two came to fit. The game wants one cluster more, for FLIPPER.CFG)
+$(BUILD)/escap360.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
+$(BUILD)/flip-144.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
+	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/640k-360.img: $(BUILD)/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/flipper.o88
+$(BUILD)/flip-120.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
+	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/event360.img: $(BUILD)/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/flipper.o88
+# All three tables and the game on one 720KB floppy (117.6)
+$(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+# ...and for a 720KB drive, which the rows that began before 117 boot (tests/flipper/ffs1.py)
+$(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
+# the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
+# rows to declare in wants=: the inner make is what knows whether it is
+# current, so this rule always asks it
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img: FFTEST-ASK
+	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
+.PHONY: FFTEST-ASK
+FFTEST-ASK:
 
 .PHONY: wireball wireballdisk wireballtest wireball-pair
 wireball-pair:

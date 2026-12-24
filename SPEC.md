@@ -2884,7 +2884,11 @@ plain, as it did before this.
   conventional, and `mod_hi` lifts it after the arming), and moves the
   stream by bytes rather than words: the core is the settings core's read,
   and those are the bytes that would have taken kern_mega's over seven
-  sectors (3,582 of 3,584).
+  sectors (3,582 of 3,584). The mixer's `'SL'` key (§34.15.2) took it to
+  3,587, an eighth sector on every desktop gesture, until the size pass
+  after that merge put it at 3,507: `CP_ESIMG` (kernel.asm: ES = the
+  image's data through one `.modc` door, `cp_esimg`, three bytes a site
+  against seven) and the core's shared tails (`sc_m_offr`, `cpc_sysv`).
 - **It runs before `mod_cfix`**, which then fixes the `.cold` words of the
   whole image and not of a packed one. So `modc_unz` far-calls nothing in
   `.cold` on a kernel that slides it; the decoder's API cell is in `.text`.
@@ -20390,6 +20394,60 @@ to field measurement; no emulator in this tree models the V6335D mouse. Record
 the result for horizontal and vertical sweeps, both buttons, simultaneous
 keyboard input, and detach/restart in `docs/plans/PC1-MOUSE-PLAN.md`.
 
+#### 9.15.1 The Amstrad PC1512 and PC1640 mouse, in the same driver
+
+`PC1MOUSE.DRV` also drives the mouse port built into the Amstrad PC1512 and
+PC1640. Both machines put it on the motherboard and wire it the same way. It
+is the same row, the same SYSTEM.CFG bit (12) and the same tick on the Drivers
+page. The row is still titled **PC1 Mouse**, a name that fits both makers'
+machines, and only one of the two machines can be present at a time. The
+hardware, as the PC1512 Technical Reference Manual documents it and as the
+MAME and 86Box machine models implement it:
+
+- **Movement** is two 8-bit signed counters, X at port 78h and Y at port 7Ah.
+  Reading one returns the count since that port was last written; writing
+  any value clears it. X grows to the right and Y grows **upwards**, so the
+  driver negates Y for the screen. The worker reads each counter and writes
+  it straight back to clear it, once a tick. A count that lands between the
+  read and the write is lost (one mickey at most). The PC1's acceleration
+  rule (double a delta over two mickeys) applies unchanged.
+- **Buttons** are keyboard codes: 7Eh is the left button (M1) and 7Dh the
+  right (M2), with bit 7 set for the release. The ROS turns them into FFFFh
+  entries in the BIOS keyboard buffer, so the kernel must consume them. No
+  controller set-up is needed: unlike the PC1, the Amstrad always sends them.
+- **Identity**: attach accepts an Amstrad when `INT 15h` `AH=06h` (the
+  ROS's *get ROS version*) returns with CF clear and BX non-zero. BX is zero
+  on entry. A BIOS without the call returns CF set and leaves BX alone. The
+  PC1's ROM signature is tested first, and no Amstrad port is touched before
+  the ROS answers. Attach then clears both counters, so movement made before
+  the driver started is not replayed.
+
+**The kernel's filter range is the driver's to name.** The Amstrad keyboard's
+joystick port sends 77h-7Ch, and its ROS turns the directions into arrow
+keys. Codes 77h-79h are the PC1's buttons, so a fixed 77h-79h filter on an
+Amstrad would eat both fire buttons and one direction. `KBM_SCAN` therefore
+reads the FIRST of its three consecutive codes from the driver's image, at
+offset `KBM_P1EAT` (32, the byte after the driver header). `pc1mouse.asm`
+defines that offset as `P1_EATOFF` and asserts its position. The kernel reads
+the byte only while the row's `DRVR_ENT` is set: `drv_load` arms `DRVR_SEG`
+when it claims, before the read fills the claim, and `drv_check` sets
+`DRVR_ENT` after it. `drv_release` clears `DRVR_ENT` before `DRVR_SEG`, so a
+reload cannot pair a stale entry with an unread claim. The byte is 77h
+as shipped, and Amstrad attach rewrites it to 7Dh, so the kernel eats
+7Dh-7Fh there (7Fh is unused). The test masks bit 7 first, so it eats a
+button's release with its press on both machines. On the PC1 the BIOS never
+saw the press, so it has no use for the release. The range read costs
+resident `.text`: measured against the fixed range, 10 bytes on kern_big and
+kern_emu and 14 on kern_mega, where a jump in `kbm_isr` grows. kern_small has
+no driver layer and no filter. The eat tail is
+unchanged: the PC1512 and PC1640 acknowledge a keyboard byte with the XT's
+port-61h bit-7 pulse.
+
+No emulator in this tree models either machine: 86Box and MAME have both,
+but their ROMs are not in the tree. The Amstrad half is therefore verified on
+the host (the build, and `tests/unit/t_pc1mouse.py`) and by a field run,
+recorded in `docs/plans/PC1-MOUSE-PLAN.md`.
+
 ### 9.16 Optional international keyboard module (`KEYBOARD.DRV`)
 
 **Delivery contract, issue #385.** The story list is
@@ -32306,6 +32364,18 @@ picture record, so it is a statement about the package and not a per-button
 flag. It refuses to assemble without `OS88UI_BIMG`; every other package is
 byte-identical.
 
+`OS88UI_BPLAIN` is the CAPTION body's opt-out in the same shape, for a
+package whose every button is a black-on-white caption, upright or pressed:
+the body drops the greyed strike and pen (`OS88UI_DIS`), the latch fold
+(`OS88UI_LATCH`), the caller's ink (`OS88UI_INK`) in both the frame and the
+caption, and the default ring (`OS88UI_DEF`) - 67 bytes of image and 71 of
+the packed file in `SAVER.DRV`'s settings window, its first consumer (driver
+size pass 3). Those four flags are then ignored, so it too is a statement
+about the package rather than a per-button flag. It is refused with
+`OS88UI_BIMG` (whose body is the other one, with `OS88UI_BIMGONLY`) and in
+the kernel, whose dialogs grey and ring; every other package is
+byte-identical.
+
 ##### 13.8.9.1 A picture the clip cuts is a BAND, not its ground
 
 The sprite pass clips a shape whole (§25.6), so the first version of this body
@@ -34318,6 +34388,14 @@ and refused; `OS88UI_RAD` needs the radio's shapes and `OS88UI_CHK` the check's;
 neither is legal in the kernel, whose Control Panel draws both.
 `OS88UI_NOGRADIO` is set in ftpd, HDDTOOL, SAVER and Skies; `OS88UI_NOGCHECK`
 in ETHER, RAMPAGE and The Wire.
+
+**`OS88UI_GPLAIN` takes the two STATES out** for a package whose glyphs are
+never greyed (`AH` = 0) and never pressed (no `OS88UI_GDOWN`): the strike,
+the pressed box's black ground, the pen's disabled bit and the white shape
+over a pressed box go, ~30 bytes, and those two are then ignored -
+`OS88UI_BPLAIN`'s shape (§13.8.9). Refused in the kernel; every other
+package is byte-identical. `SAVER.DRV`'s check boxes are its first consumer
+(driver size pass 3: −34 image, −29 file).
 
 ### 13.16 The IN-WINDOW MENU — the fifth shared element (`OS88UI_MENU`)
 
@@ -52648,6 +52726,26 @@ EITHER `16 D` bytes held with the row (kept) OR the move-down (`len` bytes at
 the same rate, the larger term for any row longer than the dictionary) and
 `16 D` bytes of transient claim.
 
+##### 20.12.7.8 `OP_UNPACKER`: lazy rows in a format of the package's OWN (2026-12-24)
+
+A package that carries a decoder for its own data can have its parts packed with it, too, where that
+is smaller or quicker than the kernel's two (Floppy Flipper's: `docs/FLIPPER-SPEC.md` 117).
+
+**The host side.** `os88pkg.py --part-packer TOOL.py` packs every `OP_COMP` row with that file's
+`part(bytes, directory)`, puts the stream through its `unpack(stream, length)` and through
+`ahead(stream, length)`, which must be 0: a stream that ends where its output ends is unpacked over itself,
+as every stream here is (20.13.7), for that is how `op_fetch` sizes the claim. The directory is
+the package's own, where the tool may keep what it has made. The part table's format byte is 2, and
+`tools/os88parts.py` refuses to unpack such a part, which only its own packer reads. Not with
+`--part-deep`, `--part-dict` or an `OP_ZFILL` row.
+
+**The guest side, opt-in.** `%define OP_UNPACKER <label>` before `os88parts.inc` makes `op_fetch` call
+that near routine in place of `OSAPI_DECOMP`: `CX` bytes at `DS:SI` (`SI` = 0) to `DX` bytes at `ES:DI` (`DI` = 0),
+the package's own `DS` the word above the return address; CF = 1 refuses, `DS` may come back as it likes, `BP`
+and `ES` are kept, all else may go. The standard says "damaged" as for any stream. Every row must be
+lazy, and none `OP_BIG`: refused at assembly otherwise. Without the define the standard
+assembles to the byte it did, and without the option `os88pkg.py` writes what it wrote.
+
 #### 20.12.9 The standard takes only what the table asks for
 
 `apps/os88parts.inc` is the package's code, not the kernel's, so what it costs
@@ -55901,7 +55999,7 @@ disk is at 352 of 354 clusters and this program is five.
 ### 20.18 A package's kern_mega ARM — `PKG_MEGA` and `apps/os88mega.inc`
 
 **Code a package carries only for kern_mega is assembled under `%ifdef
-PKG_MEGA`, and no shipped build defines it** (docs/plans/KERN-MEGA-PLAN.md
+PKG_MEGA`, and no build for a shipped disk defines it** (docs/plans/KERN-MEGA-PLAN.md
 14.66). The owner's rule: *"mega specific work that more than trivially
 increases the disk size is gated to mega builds only."* kern_mega runs most
 packages unchanged — it completes a store through CS and a far call through a
@@ -62292,18 +62390,12 @@ passes `$(SYS360OMITDRV)`). The kernel's own absent-file path is the whole of
 the fallback: the Drivers page reports the missing file like any other driver's
 and a tick loads nothing, so §120.14's attach never runs.
 
-**One file comes off `setup-360.img` as a smaller build rather than off the
-disk**, by the owner's decision of 2026-12-19. Rain, Wind and Rain and Digital
-Rain (§79.5.13-14), the Backup page (§31.17) and The Wire's catalogs (§92.16)
-took that disk to 707 clusters of 706. It carries a `CTRL.DRV` without the
-Backup page (§31.17.6); every other disk, `os8088-360.img` included, carries the
-full one. The Makefile's `DRIVERS360SETUP` makes the swap, for that image
-alone. Both 360KB disks keep the full `SAVER.DRV`, rain savers included.
-
-| 512-byte clusters | before | after |
-|---|---|---|
-| `os8088-360.img` | 691 of 706, 15 free | 691 of 706, 15 free (unchanged) |
-| `setup-360.img` | 707 of 706 (no build) | **705 of 706, 1 free** (measured) |
+**Both 360KB disks carry the full `CTRL.DRV` and the full `SAVER.DRV`.** Rain,
+Wind and Rain and Digital Rain (§79.5.13-14), the Backup page (§31.17) and The
+Wire's catalogs (§92.16) took `setup-360.img` to 707 clusters of 706; the size
+pass on those three files and VESA.DRV (§79, §31.17.4, §92.17.1, §120.28.4)
+brought it back under, and the moves in §24.3.1.8 left room to spare, so no
+file on either disk is a smaller build of its own.
 
 #### 24.3.1.7 System Check and the DOS tools move to the utilities disk
 
@@ -62342,6 +62434,46 @@ geometry.
 `tests/unit/t_sysman.py` holds both halves: System Check absent from
 `os8088-360.img` and present at util360's root. `tests/instdeep.py`, which
 installs from the 360KB pair, no longer expects `SYSTEM/DOS/`.
+
+#### 24.3.1.8 The logo moves to the apps disk, and the Desk Calendar leaves
+
+Two moves, both the owner's decision of 2026-12-19 and both at 360KB only.
+They make room for the drivers upstream has planned. They also let
+`setup-360.img` (§117.11) build again: main's rain savers (§79), the Control
+Panel's Backup page and the Wire's catalogs (§92) had taken it to 707
+clusters of 706.
+
+- **`MEDIA/OS8088.GIF` (§63) moves from `os8088-360.img` to `apps360.img`'s
+  `MEDIA/`.** The system disk has carried no Paint since §24.3.1.4, so at this
+  geometry the logo was a file the disk could not open. It now sits on the
+  disk that has Paint, and `apps360.img`'s warm `ASSOC.DAT` already sends a
+  `.GIF` there. With nothing left in it, the system disk's `MEDIA/` folder goes
+  too. The Open dialog's default then falls back to the root of the volume, as
+  §38.10 already says. The 720KB, 1.44MB and 1.2MB system disks keep the logo
+  in `MEDIA/`, because they carry Paint.
+- **`STIKAPPS/DESKCAL.O88`, the Desk Calendar (§110), comes off
+  `os8088-360.img` and `setup-360.img`.** Sticky Note (§110.13) and the Desk
+  Clock (§110.14) stay. Sticky Apps ride the boot volume and no apps disk
+  (§110.1), so a machine that boots from the 360KB disk has no calendar unless
+  it boots another disk. The 720KB, 1.44MB and 1.2MB system disks keep all
+  three. In the Makefile, `SYS360OMITSTIK` lists what leaves, and
+  `STIKAPPS360`/`STIKARGS360` are what both 360KB system-class recipes use.
+  System Check's manifest marks the calendar `--optional`, like the drivers
+  in §24.3.1.6, so a hard disk installed from the 360KB pair (§117.6) is not
+  reported as missing it (§118.2.3). A `SYSTEM.CFG` that still names the
+  calendar is a §110.4 miss: one toast, then the row is shown as a shortcut.
+
+| 512-byte clusters | before | after |
+|---|---|---|
+| `os8088-360.img` | 691 of 706, 15 free | **666 of 706, 40 free** (measured: `DESKCAL.O88` 19, `OS8088.GIF` 5, `MEDIA/` 1) |
+| `setup-360.img` | 707 of 706, **build fails** | **682 of 706, 24 free** (measured) |
+| `apps360.img` (1KB clusters) | 294 of 354, 60 free | **297 of 354, 57 free** (measured) |
+
+Test rows that opened `A:\MEDIA\OS8088.GIF` on the 360KB system disk now
+open it from `B:\MEDIA` on `apps360.img`. Rows that need the calendar on a
+360KB boot disk copy `DESKCAL.O88` onto their scratch copy of
+`os8088-360.img` with `os88marty.with_deskcal()`. They no longer rely on the
+shipped disk carrying it.
 
 #### 24.3.2 REDLINE joins the system disks — the second system-only core package
 
@@ -62804,6 +62936,16 @@ disk *self-contained* rather than merely *full*: a `.TEX` double-clicked in
 this — the arena is 52.5KB and TeXPad's region alone is ~25KB. The disk being
 full of programs is not a claim that they run at once; it is a claim that the
 user can *choose* one without swapping floppies.
+
+**At 360KB the union stopped fitting on 2026-12-07, and the curated subset
+began with ONE package.** RobotChess (§142.4) took the 360KB small system disk
+to 357 clusters of 354, so `$(SMALLGAMES_360)` leaves it off that disk alone:
+`small720.img` (§24.5.7), `smallapps360.img` and `games360.img` carry it, and
+at 360KB it is the one program a single-drive 128KB machine swaps a floppy
+for. `tests/unit/t_smallreq.py`'s `SMALL360_OFF` is the same decision on the
+test's side - each name there with its reason, and an entry that no longer
+describes the disks (back on the system disk, or gone from the apps disk)
+fails as stale. A second name is a second decision, taken in both places.
 
 #### 24.5.7 …and a 720 KB small system disk beside the 360 KB one
 
@@ -76928,6 +77070,21 @@ on the same edition.
 | `CPWIDE.DRV` image, `kern_big` | +46: one `cpw_rtab` row, one layout byte, the description |
 | `CPWIDE.DRV`, the wide page (§31.17.5) | +1,182 (`MODV_SIZE` 30,090 on `kern_big`, 30,110 on `kern_mega`, of 31,744); `CTRL.DRV` +54 for `cp_bk_gate`/`cp_bk_show` (`MODC_SIZE` 19,875 / 20,385) |
 
+The size pass after the merge took the page's CTRL.DRV code back by reading,
+behaviour unchanged. What the page spelt out that the image already did is
+now shared: the boot volume checked as the system disk (`cpc_sysv`, the
+save's own opening), the file composed (`cpc_comp`, the save's pack,
+serialise and shortcuts' trailer), the dialog opened over the panel
+(`cp_fdlg`, Browse...'s too), the two buttons as `CPBTN` painters (one
+body, `cp_btni`, with the Theme, Wallpaper, Sound and Drivers pages'
+buttons) and a file error worded by `OSAPI_FERR_TEXT`'s own body through
+the rare door. The status line's redraw is written in at `cp_bk_done`'s
+one exit, the held file is loaded by one `les` (`cp_bk_len` then
+`cp_bk_seg`) and dropped by one `xchg`. With the settings core's and the
+Display page's share of the same pass, `kern_big`'s `CTRL.DRV` went
+19,880 → 19,611 bytes of image and 18,054 → 17,853 on the disk - 35
+sectors, where the merge had made it 36.
+
 #### 31.17.5 The wide page (`kernel/cpw_bak.inc`)
 
 On the wide face (§135) the Backup page is drawn by `CPWIDE.DRV` itself and
@@ -76972,59 +77129,13 @@ pass:
   nothing, because a dialog is now over it.
 - `CPG_BAK` with AL = 2 asks whether a backup is held, answering AL = 1 or 0.
 
-The dialog's answer (`cp_bk_done`) ends in `cp_bk_show` for every outcome.
-On the compact face that draws `cp_bak_note` at the pane. On the wide face it
-sends `CWV_BAK` (9), whose handler draws the status line when Backup is the
-page showing and the face fits (`cpw_big`).
+The dialog's answer (`cp_bk_done`) ends by drawing the status line again,
+for every outcome. On the compact face that is `cp_bak_note` at the pane. On
+the wide face it sends `CWV_BAK` (9), whose handler draws the status line
+when Backup is the page showing and the face fits (`cpw_big`).
 
 The compact page is unchanged, and it is what kern_small-sized windows, CGA,
 EGA and Hercules show.
-
-#### 31.17.6 The 360KB Setup disk's CTRL.DRV (`CPNOBAK`)
-
-**`setup-360.img` carries a `CTRL.DRV` whose Backup page says it is not
-there**, by the owner's decision of 2026-12-19. That disk was at 707 clusters
-of 706 (§24.3.1.6). Every other disk, `os8088-360.img` included, keeps the page.
-
-**It cannot simply be a shorter module.** The resident kernel holds:
-
-- CTRL.DRV's image size: `MODC_SIZE`, the loader's claim and read capacity
-  in `mod_need`, because the module is two parts on disk (§2.8.7).
-- The page count: `cp_nst`'s initialiser, and the clock's driver-page test
-  in `ui_task` (§31.9.4).
-
-A module that was only shorter would carry a different layout stamp
-(§2.8.2) and be refused. One with a page fewer would renumber every driver
-page under the resident kernel's feet.
-
-So `-DCPNOBAK` changes `kernel/cpbak.inc` alone. The page record and its
-name stay. The page's `.modu` body is replaced by a stub page with two lines
-(*Backup is left off the / 360KB Setup disk.*), no buttons, `ret` for the
-click, controls and drop doors, and `cp_bk_gate` answering *nothing held*
-(query) or CF = 1 (action). `cp_bk_done` jumps where Browse lands. Zeros then
-pad the body to exactly the full page's length, `CPBAK_ULEN`, which the
-Makefile reads off the shipped build's map (`cpbak_u1 - cpbak_u0`). Every
-offset after the page is unchanged.
-
-The `$(BUILD)/cpnobak/ctrl.drv` rule assembles the kernel again exactly as the
-shipped one was last assembled: pass 2's `KZ_*` numbers when packed, and the
-same `os88cfx` stamping. It cuts every module into `build/cpnobak/`, and
-**fails unless the kernel image it cut is `build/kernel.bin` byte for byte**.
-That comparison is the safety argument, re-proved by every build. Only the
-cut's `ctrl.drv` is used; its other modules came out identical too, when last
-measured.
-
-| | bytes |
-|---|---:|
-| `CTRL.DRV`, packed file | 18,054 → **17,365** (2 clusters) |
-| resident, `kernel.bin`, every other module | **+0** (cmp) |
-
-The zeros sit in the packed half of the file, which is why the file shrinks
-while the image does not. A hard disk installed from the 360KB Setup disk
-holds this CTRL.DRV, and System Check knows it as alternate bytes (§118.2.4).
-`CPWIDE.DRV` is not on that disk (§24.3.1.6). If it were loaded beside this
-CTRL.DRV, its Backup page would draw its words, and the buttons would get
-CF = 1 and open nothing.
 
 ## 32. softgfx.inc — the software renderer (§39's 1bpp driver)
 
@@ -80217,13 +80328,21 @@ that sets 105h writes C8h ← 30h, and the release puts back 00h. Every
 single-write key-off silences the note the package actually played.
 
 **Which chip: two tests, and an OPL3 must pass both** (`opl_kind_probe`).
-Status bits 1-2 read 1 on an OPL2 and 0 on an OPL3 - every period driver's
-test - but an EMULATED OPL2 may answer 0s there too, and a player that then
+Status bits 1-2 both read 1 on an OPL2 and 0 on an OPL3 - every period
+driver's test, and one bit alone is not an OPL2's answer (Linux's rule) - but an EMULATED OPL2 may answer 0s there too, and a player that then
 believed in a second bank would send half its voices nowhere. So the second
 test asks the bank: timer 1 programmed through 38Ah runs on an OPL2 whose
 decode aliases 38Ah onto 388h, and never on an OPL3, where those are 102h and
 104h. An OPL3's second bank is zeroed at init as the first always was: a warm
 restart inherits whatever the last program left there.
+
+**Both the test and that zeroing set NEW (105h ← 1) first and clear it
+after.** Out of NEW mode a YMF262 masks the bank bit of every register except
+105h, so 38Ah is bank 0 there. Until 2026-12-22 the test did not set it, so
+the timer ran and a genuine OPL3 was reported as an OPL2. An Avance ALS100+
+was reported so from the field, and 86Box's Sound Blaster 16 had been put
+down to the emulator. The zeroing had the same fault and cleared bank 0
+twice. An aliasing OPL2 has no register 05h and ignores the write.
 
 **Cost: 603 bytes of `SOUND.DRV`** (6,686 → 7,289), no kernel byte. The
 allocator's two tables grew from 9 entries to 18, `opl_wr` became the bank-0
@@ -80238,10 +80357,9 @@ with 35 - the YM3812's 3.3 us and 23 us, with room, at an ISA read's ~1 us.
 either write. The chip is taken to be one when `opl_kind_probe` says so
 (both of its tests: the status bits and the timer through 38Ah) OR when the
 Sound Blaster beside it answers DSP version 4 or later - an SB16 or a true
-compatible, every one of which carries an OPL3-class chip. The second is
-not a guess at the bank: 86Box's SB16, a YMF262, fails the probe's
-second-bank test and stays `SND_OPL2` for the claim, which is what that test
-is for, while its delays are an OPL3's. It is what RealDMG's FM sound costs, a few
+compatible, every one of which carries an OPL3-class chip. The second
+decides the delays alone and never the claim's mode; it dates from when the
+probe called 86Box's SB16, a YMF262, an OPL2 (§34.12). It is what RealDMG's FM sound costs, a few
 registers a channel each frame: on `286-mega`'s Sound Blaster 16 the
 writes' delays were ~2% of the machine in Kirby's Dream Land, which a
 profile that sorted every address at or above F0000h as the BIOS had been
@@ -80361,6 +80479,44 @@ Three changes, with no new verb:
 
 `tests/essaux.py` (row `essaux`) runs the shipped routines against a model
 that does not ACK in UART mode, and runs a `--break` arm itself.
+
+#### 34.13.4 An Avance ALS100+'s MPU-401 is switched on
+
+**The card has an MPU-401 and a machine can leave it off.** It is a Plug and
+Play logical device of its own, beside the Sound Blaster, the FM and the game
+port, so firmware or a tool that configured the Sound Blaster has not
+necessarily configured it. The mixer then works and neither base answers.
+
+The card has the same setting in its mixer, and Avance's own DOS setup
+(`A3INIT.EXE`, the ALS100+ package) uses that and never selects the MPU's
+logical device:
+
+| mixer index | what |
+|---|---|
+| `DFh` | the chip, in the high nibble; A3INIT refuses any but 2 |
+| `CAh` | bit 0: the MPU-401 is enabled |
+| `CCh`, `CDh` | its base, high byte then low |
+| `CEh` | its IRQ, low nibble; A3INIT writes 0 when it disables the interface |
+
+`mpu_find` runs `mpu_probe` and, only when that finds nothing, asks this card.
+**Every gate is before the first write**: a CT1745-class mixer (`[mix_kind]`
+3), `DFh`'s high nibble 2, a port pin that is not Off, and a base where eight
+ports read FFh, since 330h is also an Adaptec's. An interface already on at a
+base the search does not try (Plug and Play may choose 100h-3F0h) is probed
+there, and nothing is written. Otherwise it is enabled at 330h, or 300h, or
+the pinned port alone, with **no IRQ**, since this driver polls. A register
+that does not read back means another chip: all three are put back and there
+is no MPU-401. The card is left enabled at detach, as the mixer's levels are
+(§34.15).
+
+No bus-wide Plug and Play sequence is sent: isolation would reassign every
+other card's select number for the sake of one card's MIDI port.
+
+**Cost, with §34.12's probe fix: 237 bytes of `SOUND.DRV`** (10,944 → 11,181;
+185 on the disk under `PKGZ`), all attach-only, so no machine keeps them.
+`tests/als100.py` (row `als100`) runs the shipped routines against models of
+the FM chips and of this card, and breaks each fix itself. **No physical
+ALS100+ has run it** (docs/FIELD-NOTES.md 77).
 
 ### 34.14 The Covox Speech Thing — a DAC on the parallel port (`SOUND.DRV`, `drivers/sound/covox.inc`, `apps/os88spk.inc`)
 
@@ -117879,7 +118035,12 @@ So a consumer that programs the DAC or retimes the CRTC tests `fsx_caps`'s
 `DL = VID_VGA` beside the bit, as VBATTLE, EXCITEBIKE and isoTron always
 did; RealDMG, the Video Player and Lemmings, which read the bit alone,
 mask it off on `VID_EGA` and keep the four-colour path they had there
-until each grows an EGA palette of its own. The exit (§53.6) is
+until each grows an EGA palette of its own. **A copy built before this
+answer does not**: a RealDMG or Video Player built against an earlier
+kernel reads the bit alone and retimes an EGA as a VGA on this one. That
+is accepted without a `PKG_FMT` bump (the owner, 2026-12-20) because a
+release rebuilds every package; the case left is an apps disk older than
+its system disk. The exit (§53.6) is
 `vid_setmode`'s EGA arm — `int 10h AX=0010h`, which reprograms the whole
 CRTC, the start address with it, and puts the default palette back — so
 nothing a 0Dh bracket did to an EGA outlives it.
@@ -118536,7 +118697,11 @@ row and `vid_dual_ok`'s "no pair here", the predicate the refusal reads; on
 kern_small, whose `fsx_page` has no such refusal, the Hercules row carries
 the bit itself. The bit is not a mode id - `fsx_mode` reads ids below 9
 only - and a consumer that counts modes masks it off first; none in this
-tree counts. The cost: **12 bytes of `.text`** on kern_big, kern_emu and
+tree counts. A C consumer holds the mask in an `int`, where the bit makes it
+negative: it masks `OS88_FSXC_PAGE1` (`apps/cc/os88.h`) off and never tests
+`caps > 0`. Lemmings built before this answer did, and refuses a lone
+Hercules on this kernel - accepted without a `PKG_FMT` bump on §53.4's
+terms. The cost: **12 bytes of `.text`** on kern_big, kern_emu and
 kern_mega (the Hercules row's test, `vid_dual_ok`, the `or`), **none** on
 kern_small (its Hercules row is `0x8011`). So the two together: kern_big
 `.text` 39,727 -> 39,748 (+21) and `.vga` +2, `KERN_SIZE` 95,232 unchanged
@@ -127892,7 +128057,8 @@ else and is not resident.
 ## 63. The logo (`tools/os88logo.py`, `MEDIA/OS8088.GIF`)
 
 466x110 pixels of two-colour GIF87a, 2,138 bytes, and the one file in
-`MEDIA` on the three shipped system disks. It is **generated at build time
+`MEDIA` on the 720KB, 1.44MB and 1.2MB system disks. At 360KB it rides
+`apps360.img`'s `MEDIA/`, beside the Paint that opens it (§24.3.1.8). It is **generated at build time
 and never committed** — `make` runs `tools/os88logo.py`, which draws the
 picture and writes the file.
 
@@ -154394,6 +154560,23 @@ with one caller are written into it, so several names in §79.5's accounts -
 headed by its old comment. `sv_step` survives as a label, because
 `tests/fishfit.py` and `tests/fishedge.py` break on it.
 
+**Driver size pass 3 took the eight-mode driver from file 8,951 to 8,561
+bytes and image + bss from 12,191 to 11,712** (the claim 12 KB → 11.5 KB),
+every picture unchanged call for call - except Digital Rain's cells, which
+are pixel for pixel (§79.5.14) - and two wind defects fixed (§79.5.13).
+Three things there change what this section describes. **ES is the mode's**:
+`sv_pick` reads the turn length before the init and hands every init, and
+`sv_do_frame` every step, `ES = DS`; no mode banks or restores it, and
+`sv_entry` puts the kernel's back. **One right edge**: `sv_do_start` works
+out `[sv_rw]` (the Hercules strip's edge, or the width) and `[sv_ncol]` (its
+byte columns) for the modes that pick places; `[sv_hlim]` is unchanged and
+still what `sv_bnd_put` and the bubbles cut at. **And Flying Coffee's phase
+steps are off a slot's OFFSET** (`SV_CF_PHB`), where they were off its
+address in the union, so any byte of code above the union used to change
+the flight. The settings window's callbacks bank SI alone (§11's `W_PAINT`,
+§13.7), and its buttons and check boxes are `os88ui.inc`'s `OS88UI_BPLAIN`
+and `OS88UI_GPLAIN` bodies (§13.8.9, §13.15.3).
+
 ### 79.3 The five verbs
 
 `AL` on the far call into the image's entry proc, `drv_call`'s own contract.
@@ -155682,7 +155865,15 @@ caught while this was written — a newborn drop banked an empty rect so its
 landing never took the last streak off, and the splash read its frame number
 from a register the band address had overwritten, so every drop stopped after
 the splash's first frame and left the crown standing — and both read as *a
-busier picture* in one screenshot. The row samples the lit count over 20
+busier picture* in one screenshot. **Two more were found by driver size pass 3**, both in the
+wind and both reads of a last mode's bytes, which no row could see because
+a session's first mode starts on a zeroed union: the gust walk's every-other-
+frame byte was never set, so after a mode that left 2..255 there `xor 1`
+never reached zero and the slope walked every frame; and the init's
+scattered births tested for room against records not yet born. `sv_rn_init`
+now zeroes everything from the slope to the end of the buffers in one
+`rep stosb` - the lane map, those two, the records and rain's bands, which
+then need only their lit bytes - which is exactly what a fresh load drew. The row samples the lit count over 20
 guest seconds and fails a mode whose last ten outgrow its first four by half.
 
 #### 79.5.14 Digital Rain (`svmatrix.inc`)
@@ -155722,6 +155913,13 @@ arrival, and the tail's blank is the second.
 | CGA 640×200 | 28.0 ms a frame, 18.21 fps, 44% halted |
 | Hercules 720×348 | 30.4 ms, 18.21 fps, 42% halted |
 | VGA 640×480 | 30.7 ms, 18.21 fps, 35% halted |
+
+**Only a glyph's seven lit rows ship, and a cell is drawn 8 × 7** (driver
+size pass 3): every glyph's 8th row is blank, and the one thing that ever
+lights a cell's 8th row is the 1bpp inverted head, whose old-head redraw -
+the pair band, still composed 8 + 8 rows with the 8th rows written - puts
+it back on the next step. So the 8th rows stay the black the pick cleared
+them to, the font is 231 bytes for 264, and an arrival is a row cheaper.
 
 ### 79.6 Waking, the cursor, and the repaint
 
@@ -156315,6 +156513,12 @@ folder is what `mrl_autoload` looks for: the everything-floppy carries no
 songs, and 27 clusters there would come out of RunCPM's `A/0` like everything
 else.
 
+**And two large games ride it in folders of their own, on no everything-floppy**:
+`REGULUS/` (REGULUS-SPEC 10), and `FLIPPER/`, which is Floppy Flipper beside its
+three tables (FLIPPER-SPEC 1, 85.5): the window lists the `.FFT` files of the folder
+the game is in. Its table files are built with Pillow and numpy, so `make live`
+wants both.
+
 **And `SYSTEM/WALLPAPR/` has the six built-in wallpapers (§136.3).** They
 are system-disk DATA rather than a package, so neither `$(ALLAPPSARGS)` nor
 the `SYSAPPS` difference above carried them, and the Control Panel's
@@ -156689,6 +156893,19 @@ the one point SHEET always passes that sits a known distance below the top;
 44 is a single figure for both kernels because one SHEET image runs on both.
 The 48-byte interrupt term this replaced predated the interrupt-floor survey.
 
+**`OSAPI_PKG_START` breaks that premise, so a raised anchor is read as a
+paint's.** DOS's prompt, a desktop shortcut and Sticky Apps launch SHEET
+through `OSAPI_PKG_START`, which runs the entry proc inside the caller's window
+or `OSAPI_WM_ONWAKE` callback (§21.5), far below the top. The first `ui_task`
+paint then raises the anchor to its own depth, ~160, and 248 more bytes would
+run past task 0's 512. Nothing evaluates above a 44-deep entry, so a raise is
+the proof the entry was not at the top: it sets `[sh_pstkup]`, and from then on
+both checks add `SH_PSTK_LIFT` (`SH_PSTK_PAINT` 160, kern_mega's paint depth,
+less 44 = 116) to the bytes they measure, so no check runs deeper than 292
+below the top on either route. A raise by a shallower evaluation (the writer's
+recalculation) only refuses sooner. After a double-click launch the anchor is
+never raised and the budget is the table's.
+
 **A DEPTH REFUSAL IS NEVER A CELL'S VALUE.** The bytes a formula may use
 depend on where it is evaluated, not on the formula: a paint from `ui_task`
 starts ~150 below the top, the same paint dispatched from inside another
@@ -156699,7 +156916,10 @@ the cell, so:
 
 - A byte refusal (either check above; the `SH_PNEST_MAX` level cap and
   `SH_EVAL_MAXDEPTH` are the grammar's and are not depth refusals) sets
-  `[sh_deeprf]`, cleared with `sh_evalerr` at every fresh evaluation.
+  `[sh_deeprf]`, cleared with `sh_evalerr` at every fresh evaluation. It is
+  `sh_evalerr`'s upper byte, so `IF` and `CHOOSE`, which bank and restore the
+  WORD across a branch they did not pick (§81.20), unraise a refusal there
+  with its error: a branch that is thrown away cannot make the cell `#VALUE!`.
 - With it set, `sh_eval_cell` stores NOTHING at any level - not the value, not
   the tag, not the pass stamp - so the record keeps whatever it held and the
   next read of it evaluates again. A level that ran after the refusal is
@@ -157906,7 +158126,9 @@ first reached through another formula. Stickiness has one exception:
 `IF` and `CHOOSE` still parse every branch (the parse is what advances SI),
 but the error a NOT-chosen branch raises is banked and unraised — otherwise
 `=IF(B1=0,0,A1/B1)`, the exact guard these error values exist to make
-writable, answered `#DIV/0!` for the case it guards.
+writable, answered `#DIV/0!` for the case it guards. The bank is the whole
+`sh_evalerr` word, kept in CX across the parse, so a depth refusal
+(`sh_deeprf`, its upper byte, §81.3) in that branch is unraised with it.
 
 **Where the tag is decided, and who publishes it.** `sh_eval_cell`'s writeback
 stores `SH_T_ERR` + code, or `SH_T_NUM` + 0 — the cell is stored by what it IS,
@@ -186889,9 +187111,28 @@ Request, exactly:
 GET /wire/<file> HTTP/1.0\r\n
 Host: <host>\r\n
 User-Agent: os8088 Wire 1.0\r\n
-Connection: close\r\n
+Connection: keep-alive\r\n
 \r\n
 ```
+
+**Why keep-alive.** Asked to close, Cloudflare's edge sends its FIN as soon as
+the body has left it and **resets** the socket about 8.5 s later if the
+client has not closed its side (measured against os8088.com, 2026-12-19:
+`XMASTREE.WPK`, 860 KB, was out in 0.5 s and reset at 9.5 s with 560 KB
+unread; a 348 KB Music Wire module reset at 9.0 s with 188 KB unread). A real
+card never sees the difference - its small window holds the edge back until
+the last bytes - but under QEMU's and 86Box's libslirp the host socket takes
+the whole body at once, and slirp answers the reset by dropping the guest's
+connection and every byte it has not yet passed on. An XT drains an archive
+at a few KB a second, so a big download died with `The Wire stopped
+answering`. Kept alive, the edge sends no FIN and waits: **the machine closes
+the socket itself** once `Content-Length` bytes are in (`wr_finish`), and on
+every failure. The request is still HTTP/1.0, so the answer is never chunked;
+os8088.com answers every Wire path (`catalog.bin`, `wire.idx`, a `.CAT`, a
+`.PIC`, an `.O88`, a `.WPK` and an R2 clip) with a `Content-Length`. A server
+that ignores the header and closes is read exactly as before.
+`tests/thewire.py`'s host plays the edge: an answer to a request asking to
+close is followed by a FIN and, 0.5 s later, a reset.
 
 The reply is read a header LINE at a time into a 32-byte buffer rather than
 through the browser's four-state CR-LF-CR-LF machine (§71): the Wire needs
@@ -186904,7 +187145,8 @@ scan, done once on a complete line.
 - **`Content-Length` is required.** It bounds the body, drives the progress
   figure, and its absence is `The Wire did not answer (0)`. A body longer than
   its claim is truncated and the transfer marked failed.
-- **No chunked decoding, no redirects, no keep-alive.** A 3xx or a 4xx is
+- **No chunked decoding, no redirects, no second request on a socket.**
+  Keep-alive only keeps the server from closing first. A 3xx or a 4xx is
   reported as `The Wire did not answer (NNN)` with the body discarded.
 - One socket at a time. `NETE_BUSY` is an ordinary answer and is retried next
   pass, never a failure (`drivers/net/netpkg.inc`).
@@ -186942,6 +187184,14 @@ byte in the drain loop. Without the per-byte check a selection change landing
 mid-picture writes the rest of that chunk into a buffer the UI task has
 already freed — the check at the top of the pass is true when the pass starts
 and stale 512 stores later.
+
+**A picture belongs to the selection that asked for it.** Moving down the list
+faster than the pictures arrive leaves one on its way for a program that is no
+longer selected. It is let finish rather than abandoned, so a held arrow key
+does not open and drop a connection per row, and `wr_picok` = 2 records that
+the selection has moved: the handler then never shows it, and fetches the
+picture of whatever is selected by then. Up to v1.0.20261220 the late picture
+was drawn beside the new selection, whose own was never asked for.
 
 #### 92.5.1 The catalog and the transfer claim MOVE (NO-PINNING)
 
@@ -187027,6 +187277,12 @@ can read it.
 What it costs is three cells off a list row, 13 rather than 16, and that is
 the right side to lose them on: a list row is an *index* and the detail pane
 is where the title is shown in full.
+
+**So a title has to be told apart by what its row shows**: 13 cells, and 9
+while the record is marked `NEW` (the tag and the space before it take four).
+`tools/os88wire.py` refuses a catalog in which two rows would read the same,
+when it packs one and when it verifies one. v1.0.20261220's four editions of
+Volt Rally were four rows of `Volt Rall NEW`.
 
 `y2 = 18 + PH - 1` and `PH = ch - 29`, so the visible row count is
 `(PH - 2) / 16`: **12 rows on VGA and Hercules, 6 on CGA**, which is the
@@ -187224,6 +187480,9 @@ Measured with `python3 tools/os88disk.py --verify`:
 | 360KB system disk after | 354 clusters, 347 in use, **7 free** |
 
 Seven clusters is about 7 KB, which is the margin the ceiling was chosen for.
+**The ceiling is retired** (92.17.1): it was a proxy for the clusters the FILE
+takes, and once the package shipped compressed the image stopped measuring
+them.
 **The enforcement is `os88disk.py` refusing an image that does not fit**, not
 this table: a cluster count in prose goes stale the next time anything ships,
 and the figure that used to sit in `Makefile`'s core-package comment (60 free
@@ -188312,43 +188571,42 @@ callback, which is where the cell may be called: it loads `CTRL.DRV` and
 writes `SYSTEM.CFG`, and a full desktop or a missing system disk is
 `CTRL.DRV`'s own toast.
 
-#### 92.17.1 The cold module — the question is not in the image
+#### 92.17.1 The cold module — built, and taken back out
 
-The alert and the code that asks are ~1,000 bytes, and the image had six to
-spare under its 12,288 ceiling (92.11). So THEWIRE.O88 became a package with
-one PART (§20.12), lazy and read by the package itself (`OP_SELF`):
+The alert and the code that asks are ~1,000 bytes, and when 92.17 landed the
+image had six to spare under the 12,288 ceiling 92.11 drew. So THEWIRE.O88
+became a package with one PART (§20.12), lazy and read by the package itself
+(`OP_SELF`): `.modc` was assembled at an address in the package's own bss past
+an image at its ceiling, `tools/os88ovl.py` cut it off the image and
+`os88pkg.py --part` put it back after it, stored plain; `wr_cfgload` read it
+into the bss with one `OSAPI_FILE_READ_AT` at the first wake (WIRE.CFG's walk
+and parse moved into it to pay for the loader), and a short read left
+`[wr_ovlok]` 0, the defaults standing and no install asking.
 
-- `.modc` is assembled at `WR_OVLORG`, an address in the package's OWN bss
-  past every other bss byte of an image at its ceiling, and
-  `tools/os88ovl.py` cuts it off the image (`build/thewire.mod.bin`, never
-  `*.OVL`, for `t_noovl`'s reason). `os88pkg.py --part` puts it back after the
-  image, stored plain: it is code, and LZB took 1,269 bytes to 1,136 for a
-  decoder call the image could not afford.
-- **In the bss and not in a claim**, because the alert's window calls back
-  through the header's dispatcher (§20.1): every handler is a near offset in
-  the REGION.
-- **Read at the FIRST WAKE**, by `wr_cfgload`, and not when the question is
-  asked: that is the one moment the instance is known to stand in the folder
-  the loader found the package in — an install has moved it by the time it
-  asks — and `WIRE.CFG`'s walk and parse, which moved into the module with
-  it, are wanted then anyway. Their ~250 bytes leaving the image is what pays
-  for the loader. One `OSAPI_FILE_READ_AT` a launch, from the sector at or
-  below the part (§18.4.4.2) into a transient 512-aligned claim, copied into
-  the bss past the head slack.
-- **A module that cannot be read is refused, not run**: a short read leaves
-  `[wr_ovlok]` 0, the defaults stand (os8088.com) and no install asks.
-- `os88ui.inc`'s `OS88UI_ASECT` puts the alert in the named section and goes
-  back to the includer's by `__SECT__`; `OS88UI_AWIDE` widens its window for
-  the 39-character question (§75.3.6).
+**The size pass of 2026-12 put it back in the image**, because the part bought
+nothing the disk was paying for. The module was read at EVERY launch, for
+WIRE.CFG, and stayed in the bss for the window's whole life, so the region was
+image + bss + module either way; what the part did buy was 1,344 bytes of code
+stored PLAIN beside a ~60-byte loader, a 2KB transient claim and one more
+read at the first wake. In the image the same code is part of the one lzb
+stream. 92.11's ceiling was the 360KB disk's spare clusters written as an
+image size, and the file is what spends those clusters, so the ceiling went
+with the module rather than being raised: `os88disk.py` refusing an image
+that does not fit is still the enforcement. Nothing a user sees changed; a
+module that could not be read is no longer a state the package can be in.
 
-| | before | after |
+| | the cold module | in the image |
 |---|---|---|
-| `THEWIRE.O88` image | 12,282 | **12,153** (the ceiling is 12,288) |
-| the cold module (part 0) | — | **1,261** |
-| bss, the module included | 2,850 | **4,388** |
-| `THEWIRE.O88` on the disk | 9,084 | **10,269** |
-| 360KB system disk (`os8088-360.img`), clusters in use | 679 of 706 | **682 of 706**, 24 free |
-| 360KB setup disk (`setup-360.img`), the tightest it ships on | 695 of 706 | **698 of 706**, 8 free |
+| `THEWIRE.O88` on the disk (lzb) | 10,432 | **9,985** (-447) |
+| image | 12,269 + the 1,344-byte part | **13,471** |
+| bss | 4,355 (the module included) | **2,978** |
+| image + bss (the region) | 16,624 | **16,449** (-175) |
+| first wake | + a 2KB claim and one `OSAPI_FILE_READ_AT` | nothing |
+
+The same pass's smaller rows (each in its commit, none changing an answer)
+took the file to **9,977** and the image to **13,441**, the bss staying
+2,978: on the 512-byte-cluster 360KB system and setup disks that is 21
+clusters to 20.
 
 #### 92.17.2 The test
 
@@ -188375,7 +188633,7 @@ desktop shortcut icon. When **Add to Disk** lands one:
 
 - **Plain record (`DESKCALC.O88`).** Before writing chain item 0, `wr_write`
   checks `[es:0]` = `'O8'`, `[es:2]` = `PKG_FMT`, and `[es:3]` bit 7
-  (`OS88_F_STIK`). When set, and the cold module is in (`[wr_ovlok]`), it
+  (`OS88_F_STIK`). When set, it
   calls `wr_stikdir`: bank the folder the Save dialog chose
   (`OSAPI_FILE_HERE`), stand at that volume's root (`OSAPI_FILE_GOTO_QM`),
   create `STIKAPPS` if absent (`OSAPI_FILE_MKDIR`), and enter it (`wr_dive`).
@@ -236728,7 +236986,9 @@ A:\SYSTEM\APPDATA\DESKCLOK.DAT   ...and the third's
   belongs to the disk the machine booted from, so it rides no apps disk.
 - **It is a folder at the ROOT, beside `SYSTEM\` and `APPS\`**, on every
   boot volume this tree builds: the four floppy system disks, `emu.img`, the
-  small pair (§24.5.1) and the live USB/CD (§80). Installing to a hard disk
+  small pair (§24.5.1) and the live USB/CD (§80).
+  **The 360KB system and Setup disks carry two of the three**: Sticky Note
+  and the Desk Clock, but not the Desk Calendar (§24.3.1.8). Installing to a hard disk
   carries it like any other folder, because the copy walks the whole tree
   (§52.10.13). It was `SYSTEM\DIA\` while the family was called *Desktop
   Integrated Applications* (DIA); the rename to **Sticky Apps** moved the
@@ -246188,6 +246448,8 @@ lists application and subject floppies and individual everything-set disks
 packed for this edition and geometry. Fixed Setup media omit the catalog.
 The normal companion APPS disk is covered by the source choice.
 Each checkbox shows the disk title followed by its release filename in parentheses.
+Where one title has several disks of a size, its note follows the title if both fit
+31 characters: "Floppy Flipper: 640K".
 The highlighted disk’s archive folder appears below the list. Choices start
 clear and survive Back. After the base install, Setup prompts for each checked
 image in catalog order. The heading names the image to insert, and the body
@@ -246380,38 +246642,6 @@ left by an earlier install is still reported. `sc_manpath` masks the bit before
 it resolves the folder. `tests/unit/t_sysman.py` excuses an optional file only
 on `os8088-360.img`, so the three larger system disks must still carry it byte
 for byte.
-
-#### 118.2.4 Alternate bytes
-
-A file can ship in two builds under one name. The 360KB Setup disk carries a
-`CTRL.DRV` without the Backup page (§31.17.6); every other system disk carries
-the full one. An install copies the disk it was made from (§117.6), so a hard
-disk installed from the 360KB Setup disk holds that build, and both are this
-release's bytes.
-
-`tools/os88sysman.py --alt PATH` writes such a build as an **alternate row**:
-the same kind, folder and 8.3 name, its own size and sum, `SCF_ALT` (0x40) ORed
-into the folder byte, placed directly after the file's own row (after its
-earlier alternates, if any). The tool refuses an `--alt` whose name is not
-exactly one input, or whose bytes are the input's own. The Makefile passes
-`$(CPNOBAK360)`.
-
-An alternate is not a file of its own:
-
-- **`sc_man_judge`** compares the file against its own row, then against each
-  alternate row after it. A match with any of them is this release's bytes.
-  Only when all differ does it go on to classify the difference, against the
-  file's own row.
-- **`sc_man_next`** steps over alternate rows. It still counts each in
-  `sc_mi`, because `sc_mstat` is indexed by row.
-- **`sc_manpath`** masks `SCF_ALT` with `SCF_OPT`. An alternate is never
-  pathed, but the masks stay one pair.
-- **`SC_MANKB` and `SC_NDRV`** count files and leave alternates out.
-  `SC_MANN` counts rows, so that `sc_mstat` fits it.
-
-`tests/unit/t_sysman.py` accepts a system disk's copy of a file when it matches
-the file's row or one of its alternates. `tests/syscheck.py`'s fixture drops
-alternate rows.
 
 ### 118.3 The scan
 
@@ -248079,7 +248309,7 @@ were that stack's 768 bytes before). Since §120.28 `vx_once` is the image's
 TAIL, after every cell of its state, with the native probe (`svgaprob.inc`)
 running on past the 898, so the stack overlaps the probe and `VX_STK` stays
 898. `vx_attok` writes `DRV_H_KEEP` = `vx_stkend`, the stack's top: on
-kern_big 9,264 of the 12,162-byte image, 19 granules of 24. **No kernel
+kern_big 9,165 of the 11,164-byte image, 18 granules of 22. **No kernel
 applies it yet**: VESA.DRV's owners (`vx_boot_x`, CTRL.DRV's `cp_vx_attach`)
 call its attach through `drv_call`, not `%1_att` (§51.1.3), so the claim
 stays whole until one of them reads the word. The `4F00h` buffer was that region's
@@ -250670,6 +250900,42 @@ packed Chain-4 via `1CEh:B0h`.)
 - **Compact Control Panel (`kernel/ctrl.inc`).** Clicking the selected `Vesa`
   row cycles every offered `(resolution, depth)` (`VXV_NEXT`) and `cp_vid_vxlabel`
   renders `x8`, `x15` or `x16` accurately; `Set Primary` applies the mode live.
+
+#### 120.28.4 The size pass on the native path (`svgaprob.inc`, `svgabank.inc`)
+
+The native SVGA work took `VESA.DRV` from 4,026 to 7,562 bytes on the disk
+(12,169-byte image); a size pass took it back to **7,167** (image 11,164,
+22 granules, `DRVM_IMG_VESA` 22; 14 clusters of a 1.44MB disk where it was
+15, 7 of a 720KB one where it was 8) with the same port writes in the same
+order. kern_mega's arm: 8,138 -> 7,741 bytes, image 12,900 -> 11,883.
+
+- **The mode lists are data.** Each family's offered modes are runs of
+  two-byte `VXT` entries - the mode number (never 0), then the method tag's
+  index in `vx_mtag` << 4 | resolution << 2 | depth index (`VXG`), bit 7
+  set on a run's last entry (`VXTE`); a family's runs follow one another. `vx_addtab` hands each
+  to `[vx_addfn]` (`vx_addmode`, or the ATI's `AH=12h` query in front of it)
+  with the `AX`/`BX`/`DX`/`CL` the hand-written calls passed, leaving `CH`
+  alone, so every BIOS call after a run sees the same registers. S3's VBE
+  1.0/1.1 map is the mode word and the same geometry nibble.
+- **The writer and the name come from a table** (`vx_varix`, `vx_varbk`,
+  `vx_varnm` - the name a byte offset from `vx_nm_cirrus`), by chip and sub,
+  in `vx_svga_attach`.
+- **`vx_ident` keeps its answer in BP** and stores `[vx_chip]`/`[vx_sub]`
+  as one word on the way out.
+- **Every VRAM field is a table read** (`vx_vxl`: `[vx_vmem]` = `BX[AL]`,
+  over `vx_vr_a`/`vx_vr_c`/`vx_vr_b`, which share bytes).
+- **`vx_svga_setmode`** dispatches the tags in fewer compares, calls the
+  chip's post-mode steps through `vx_postjt`, and shares the resident
+  `vx_get_crtp` (kern_mega's `vx_bkchk` calls it too).
+
+The proof is mechanical, not a boot: a host harness runs both builds'
+`vx_svga_attach`, every family builder, every bank writer (banks 0..63 and
+random words), `vx_svga_setmode` for every tag on every chip and kern_mega's
+`vx_bkchk` under an 8086 emulator against a deterministic port, BIOS and ROM
+model, and compares every port access, every `int 10h` input and the
+resulting state. They are identical, with one exception that nothing can
+read: a refused OTI-037C, whose image is freed, now names Cirrus where it
+named nothing. `tests/megabank.py`'s red patches each still match once.
 
 ## 121. XTMP3 — an adaptive MP3 player (`apps/xtmp3/`, `XTMP3.O88`)
 
@@ -255772,8 +256038,9 @@ exactly what the shipped one does: `W16_NBIND` is 384 in real mode and 448
 on kern_mega, trace or not.
 
 `W16_TRN` defaults to what each arm holds with room to spare, so a bare
-`-DW16_TRACE` assembles and packs on both: 256 in real mode (512 is the most
-its one data segment holds) and 64 on kern_mega (`-DPKG_MEGA`), whose
+`-DW16_TRACE` assembles and packs on both: 128 in real mode (256 until
+2026-12-20, when WIN16 had grown to leave the trace arm about 300 bytes and
+256 entries failed `buildmatrix`) and 64 on kern_mega (`-DPKG_MEGA`), whose
 APP_MAX_SIZE leaves the trace arm 220 bytes at 64 and 92 at 128 on the tree
 of 2026-11-04. That leftover shrinks as WIN16 grows, so the ring is the
 trace's elastic: `W16DEFS='-DW16_TRACE -DW16_TRN=128'` while it still packs,
@@ -255782,8 +256049,22 @@ and `W16_TRFIRST` keeps the first calls instead of the last.
 the `W16_TRN` calls before it are kept, the ring's last entry takes every
 call after, and the count stops there, so a failure many thousand calls in
 is read with the calls that led to it. `-DW16_NMISS=n` trades missing-import
-slots (24 or 16 bytes each, §124.12) for ring room. The shipped
-build is unchanged to the byte. The int 21h half writes the ring through
+slots (24 or 16 bytes each, §124.12) for ring room in real mode. The shipped
+build is unchanged to the byte.
+
+**On kern_mega the trace build keeps the names in the store too**
+(2026-12-20, §124.34.1.8). It kept a bss table of them for this tool, 1,024
+bytes, and WIN16's growth left the arm 20 bytes under `APP_MAX_SIZE`, so no
+ring fitted at all - `buildmatrix`'s `w16tracemega` failed at `-DW16_TRN=8`.
+Now the arm's trace build is 64,982 of 65,024 at the default 64 (42 spare;
+128 does not fit), and `tools/w16trace.py` follows `[w16_mtxs]`'s selector
+through the GDT/LDT bases `info registers` prints (taken with CR0.PE set and
+an LDT loaded). A trace build's `w16l_mtxfree` keeps the block and zeroes
+only the count, because a missing import ENDS the program and its names
+would otherwise be given back before the tool could read the slot the ring
+names; the next program reuses the block from slot 0 and it goes back with
+WIN16's arena. Measured on QEMU, kern_mega, MSGBOX.EXE with its MessageBox
+import patched to USER.999: the ring's last entry reads `MISSING USER.999`. The int 21h half writes the ring through
 DS, not `cs:`, which on kern_mega is a #GP and a kernel fixup a call.
 
 **kern_mega's trace build leaves the packed-display decode out** (2026-12-05).
@@ -263094,10 +263375,10 @@ and 24 at the next.
   (`w16_missbind` saves and restores its own ES; `w16_missed` copies the
   name to `w16_l1` one byte at a time). Real mode is unchanged: the offset
   is `w16_mtxt`'s address, the segment DS.
-- **A trace build keeps the bss table** (`-DW16_TRACE`): `tools/w16trace.py`
-  reads `w16_mtxt` from a memory dump by symbol, and a protected-mode
-  selector would need the descriptor tables. A trace build already trades
-  `W16_NMISS` for its ring's room (§124.17.4).
+- **A trace build too** (`-DW16_TRACE`, since 2026-12-20): `tools/w16trace.py`
+  follows `[w16_mtxs]` through the descriptor tables, and the trace build's
+  `w16l_mtxfree` keeps the block for that post-mortem (§124.17.4). It kept a
+  bss table until the arm had no room left for one.
 
 **Cost on kern_mega** (WIN16 build, before -> after): bss 26,070 -> 25,560
 (`w16_mtxt` 1,024 at 64 slots becomes `w16_mtxs` 2: -510 against the 32-slot
@@ -278109,6 +278390,13 @@ height in desktop modes. Mode 13h always uses 200 lines.
   stage the desktop pixels and palette before the first window repaint.
   All three detail levels sample 160 consecutive sky columns across the
   viewport, wrapping at 256. High detail clips each pixel independently.
+- **The opening view.** A mission starts high enough to see over the ridge
+  between the pad and the first radar, which is above what hover assist
+  would hold (40 above the ground at the starting collective). The hover
+  keeps that height until the pilot changes the collective or turns the
+  assist off, and gives it up slowly once the helicopter flies off. That
+  height is also in sight of the missiles, so no enemy fires until the pilot
+  first flies or shoots. Turning on the spot does neither.
 - **Controls.** Keyboard (WASD/Arrows, Q/E collective, Z/X strafe, H hover,
   Space/Ctrl Vulcan, Enter/Tab Hydra rockets, M/LShift Hellfire, R radar zoom,
   1–4 mission briefing, F1 detail tier, F2 cockpit toggle, F3 telemetry, F4 music, F8
@@ -278153,7 +278441,8 @@ deliberately exercise the audio failures. See the
 
 Music Wire is The Wire (§92) for music: a window that searches, browses and
 downloads ProTracker modules from **The Mod Archive** (modarchive.org)
-through a proxy on `os8088.com`, drawn in the manner of a 2004 music store
+through a proxy on `os8088.com`, and MIDI files from `os8088.com`'s own
+store (147.12), drawn in the manner of a 2004 music store
 (the brushed-metal bar, the LCD lozenge, a source list and a striped song
 list). **Play** plays a song in the window itself, from memory, with
 Tracker's replayer (147.11); **Download...** saves it to a disk. Music Wire
@@ -278191,24 +278480,12 @@ is a Wire program (147.10): it is on no OS disk.
 
 ### 147.2 The HTTP profile
 
-§92.4's request (`User-Agent: os8088 Wire 1.0`) **but for one header,
-`Connection: keep-alive` where §92.4 says `close`**, and §92.4's rules for
-the reply: `Content-Length` required, no chunking, no redirect, one socket.
-The machine closes the socket itself once `Content-Length` bytes are in.
-
-**Why keep-alive.** Asked to close, Cloudflare's edge sends its FIN as soon as
-the body has left it and **resets** the socket about 8.5 s later if the
-client has not closed its side (measured against os8088.com, 2026-12-19: a
-348 KB module was out in 0.5 s and reset at 9.0 s with 188 KB still unread).
-A real card never sees the difference - its small window holds the edge back
-until the last bytes - but under QEMU's and 86Box's libslirp the host socket
-takes the whole body at once, and slirp answers the reset by dropping the
-guest's connection and every byte it has not yet passed on. An XT drains a
-module at a few KB a second, so the download died with `Music Wire stopped
-answering`. Kept alive, the edge sends no FIN and waits for the machine.
-The request is still HTTP/1.0, so the answer is still never chunked.
-`tests/muswire.py`'s host plays the edge: an answer to a request asking to
-close is followed by a FIN and, 0.5 s later, a reset.
+§92.4's request (`User-Agent: os8088 Wire 1.0`, `Connection: keep-alive`)
+and §92.4's rules for the reply: `Content-Length` required, no chunking, no
+redirect, one socket. The machine closes the socket itself once
+`Content-Length` bytes are in. Music Wire found the reason first (a module
+cut short on an XT under slirp) and §92.4 gives it. `tests/muswire.py`'s
+host plays the edge the way `tests/thewire.py`'s does.
 
 Three GETs, every parameter ASCII:
 
@@ -278220,7 +278497,7 @@ Three GETs, every parameter ASCII:
 
 `S` is one of `search` (with `q`, the user's text), `genre` (with `q`, a
 genre number from 147.5's table), `tophits`, `topscore`, `featured`, `new`,
-`random`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
+`random`, and 147.12's `midi` and `midistyle`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
 machine: `A-Z a-z 0-9 - _ .` as they are, a space as `+`, every other byte
 `%XX`; at most 24 typed characters. The proxy drops a byte past `0x7E` (it
 cannot know the code page) and refuses a control byte with `400`.
@@ -278312,7 +278589,8 @@ Exactly 256 bytes.
 
 ### 147.5 The browse table is the machine's
 
-The genres are The Mod Archive's numbers and do not change; the table is in
+The rows are STORE (The Mod Archive's), MIDI (147.12), GENRES (The Mod
+Archive's) and LIBRARY. The genres are The Mod Archive's numbers and do not change; the table is in
 the package (`mwtxt.inc`) and costs no request. Shipped: Chiptune 54, Demo
 Style 55, Electronic 1, Techno 7, Trance 71, Ambient 2, Drum & Bass 6, Video
 Game 8, Soundtrack 43, Jazz 29, Funk 32, Rock 13, Pop 12, Classical 20,
@@ -278379,17 +278657,21 @@ repaint takes 630 ms and a selection change 116 ms.
 - **Selecting a song** fetches its `MWI1` and fills the detail strip.
 - **Download...** opens the Save chooser (§38) on the library's folder (below)
   with the 8.3 name,
-  then fetches `/get` into a 16KB buffer that the UI task writes out with
-  `os88wseq.inc` each time it fills (the archive pause, 147.1) - a module of
-  any size up to `MW_MAXGET` reaches the disk in pieces, with an
-  `OSAPI_FS_OP` progress bar over the whole transfer.
+  then fetches `/get` into a claim sized to the greater of 16 KB and the
+  destination cluster (up to 32 KB, from `OSAPI_FILE_DFREE`). The UI task
+  checks the actual Content-Length against the free bytes before the first
+  write. It creates or replaces the file with that piece (`OSAPI_FILE_WRITE`)
+  and appends with `OSAPI_FILE_WRITE_SEQ`. Only the last piece can be short.
+  One `OSAPI_FS_OP` covers the writes. A refused request leaves an existing
+  file untouched. A later failure removes the partial download. Disk errors
+  name the cause from `OSAPI_FERR_TEXT` and the file.
 - **Download...** is the only action that writes to a disk the user chose.
   It saves and does not play.
 - **Play** plays the selected song in Music Wire (147.11): fetched into
   memory, never onto a disk. The transport disks above the LCD are the
   player's: `|<<` and `>>|` the rows either side, the round `>` play and
   pause.
-- **LIBRARY > Downloaded** lists the `.MOD` files in the library's folder:
+- **LIBRARY > Downloaded** lists the `.MOD` and `.MID` files in the library's folder:
   the folder the last download was saved to, or before any, `MEDIA/` at the
   root of the volume the package stands on (where it stays if there is
   none). Play plays one from there (147.11).
@@ -278426,6 +278708,12 @@ boot (`make muswiretest`) carry it in `SYSTEM\`. Run from anywhere: it finds
 to The Wire's default host. Not kern_small (no NIC). It needs no other
 program: Play is its own (147.11).
 
+The Wire distributes one package to both kernels. Its build passes
+`-DPKG_MEGA` to include the protected-mode speaker support alongside the
+real-mode code. The §20.18 gate checks both sets of speaker code in this
+one build. The guide checks the catalog entry and rejects placement on a
+release disk.
+
 ### 147.11 The player - Tracker's replayer, in Music Wire
 
 **Play plays the song in Music Wire itself.** The module is fetched from
@@ -278449,13 +278737,17 @@ bss. **`build/tracker.bin` is byte-identical before and after** in every
 build (shipped, `PKG_MEGA`, `TRK_VSH` 0 and 1, `TRKLOG`, `TRKDBG`): the
 moved lines are included where they stood.
 
-**Sound needs a background PCM sink** (`OSAPI_SND_CAPS` `SND_CAP_PCM_BG`: a
-Sound Blaster, §34.5). Tracker's PC-speaker path (§45.25) is not included:
-it plays inside an `FSXF_RATE` bracket that freezes the desktop and draws
-Tracker's own face, which a window that is fetching from the network cannot
-do. With no sink Play is refused before anything is fetched: the toast
-`Needs a Sound Blaster` and the LCD `Play needs a Sound Blaster` over
-`Download... saves it` (Tracker plays a saved song on the speaker).
+**Output follows the available hardware.** A background PCM sink
+(`SND_CAP_PCM_BG`, §34.5) keeps the desktop live. Otherwise the same
+in-memory player feeds the PC speaker through `os88spk.inc` and
+`os88spkfx.inc` (§34.11). Both ISR variants ship in the one Wire package.
+The UI task enters a same-mode `FSXF_RATE` bracket with the worker parked
+only after the module is loaded and the socket closed. An active transfer
+must finish before speaker playback can resume. If the window is covered
+when a fetch finishes, the song stays loaded for Play. The display identifies the
+speaker and its controls. Space or a click pauses at the heard position and
+returns the desktop. Esc stops. The ring is released on every exit, including
+refusal. Neither route needs Tracker installed or a writable disk.
 
 **The rate.** XT mode (§45.9) on a tier-0 CPU (`OSAPI_CPU_INFO`): 5,500 Hz,
 the small ring (`TRK_RING_HZ`), Tracker's own XT-mode mixer; 11,000 Hz on a
@@ -278467,15 +278759,15 @@ the small ring (`TRK_RING_HZ`), Tracker's own XT-mode mixer; 11,000 Hz on a
    `[trk_mixing]` drained (§45.2's handshake, `trk_stream_close`) before the
    replayer is reset or the claim freed. A transfer in flight is halted.
 2. **Refused before any request**: no network, a Download... running (`A
-   download is running`), no sink (above), and a list record whose size is
+   download is running`), and a list record whose size is
    past `MW_MAXGET` (`That module is too big`). Another Play while a module
    loads is not refused: that load is halted and the new one starts.
 3. **The fetch** is `/get?id=N` as the client's `WK_ARC` kind, its bytes fed
    one at a time to `wr_afeed`. The FIRST byte is banked and the worker
    PAUSES (`WW_SIZE`): the UI task claims `Content-Length` bytes - an
    `OSAPI_MEM_HUGE` claim with `HUGE_NOBRIDGE` in protected mode (kern_mega,
-   one run of 64KB selectors, `CX` = 8), a paragraph claim otherwise - and
-   asks the driver for a ring and gives it back (`trk_ring_probe`, §45.18).
+   one run of 64KB selectors, `CX` = 8), a paragraph claim otherwise. With
+   background PCM, it also probes the driver ring (`trk_ring_probe`, §45.18).
    Either refused: the claim goes back, the socket is closed, and the LCD
    says `Too big for memory` over `Download... saves it`. Otherwise the
    banked byte is stored and the worker resumes. The worker writes the
@@ -278487,8 +278779,9 @@ the small ring (`TRK_RING_HZ`), Tracker's own XT-mode mixer; 11,000 Hz on a
    own sentence (`Not a MOD`, `Truncated file`, `Bad song data`) and the
    claim goes back. Accepted: the claim is made movable (real-mode kernels,
    `MP_REBASE`; a pool block moves by its descriptors), the song's length is
-   priced once (`mp_timeat`), and it plays: a ring granted, the pre-roll
-   mixed on the UI task, the ring stream opened (§45.2). A driver that
+   priced once (`mp_timeat`), and the UI task mixes the pre-roll. The speaker
+   uses an 8 KB ring and the shared producer in `trkfill.inc`. Background
+   PCM opens the driver ring stream (§45.2). A driver that
    refuses the open leaves the song loaded and stopped, the LCD saying `The
    sound card would not play`.
 5. **A failed or abandoned fetch leaves nothing**: the claim is freed and
@@ -278519,7 +278812,10 @@ plays ONCE (`[mp_endstop]` = 1): at its end the stream drains, the worker
 wakes the UI task, which closes it, and the player stays loaded and
 stopped; `>` plays it again.
 
-**The LCD while a song is loaded**: the title on line 1 (the list record's,
+**The LCD during speaker playback** shows `Spk`, the heard time and
+`Esc stop`. The two-line display also shows the title and `Space pause`.
+
+**The LCD for background PCM or a paused song**: the title on line 1 (the list record's,
 or the module's own from the library), and on line 2 `Playing M:SS of M:SS`
 or `Paused M:SS of M:SS` - the heard time is the stream's consumed bytes
 over the rate (32-bit, the worker's), the total `mp_timeat`'s - with the bar
@@ -278534,7 +278830,7 @@ drawn as before.
 a list (a source row, Prev, Next, a search) and LIBRARY > Downloaded are
 refused `A song is loading`; another Play halts the fetch and starts its
 own, and the round `>` stops it. A song's record (MWI1) is not asked for
-while the module is on its way, and is asked for once it is in. Once the
+while the module is on its way, and is asked for once it is in. With background PCM, once the
 song PLAYS the socket is free: lists, records and Download... all run, the
 client stepping only when the ring can spare it (above).
 
@@ -278556,4 +278852,77 @@ close is the heap before the open.
 diary's player section for `MUSWIRE.O88`'s size before and after, the
 package's bss, and the XT figures. The memory a song takes is its own bytes
 plus the ring (8KB in XT mode, 8 or 16KB at 11kHz, §45.18) and the driver's
-pool while it plays.
+pool for background PCM. The speaker uses its ring plus PWM and shaper
+tables for the duration of playback.
+
+### 147.12 MIDI files - the library, and MIDIRack's engine
+
+**The library is the Mutopia Project's** (mutopiaproject.org): classical and
+traditional pieces, each typeset by a volunteer and each public domain, CC BY
+or CC BY-SA. It is served from OUR R2 bucket and nothing is proxied.
+`../os8088-web/tools/mutopia.py` fetches, indexes and uploads it;
+`data/mutopia.json` there records every file's licence, maker, size and
+SHA-256, and a piece whose licence it does not know is left out. **A
+collection without a licence for each file is not added to it.**
+
+**The wire format is 147.3's and 147.4's**, with these meanings:
+
+- `src=midi` is the whole library, by composer and title; with `&q=Q` it is a
+  search (every word of `Q`, in the title, the people or the instrument).
+- `src=midistyle&q=N` is one shelf: 1 Baroque, 2 Classical, 3 Romantic, 4
+  Folk, 5 Hymn, 6 Jazz, 7 Modern, 8 Renaissance, 9 Song; 32 Piano, 33 Guitar,
+  34 Organ. The numbers are fixed.
+- **An id of 500,000,000 or more is a MIDI file.** `info` and `get` take it as
+  they take any other. `get` is at most `MM_FILEMAX`, 64,512 bytes: the
+  sequencer reads a file whole through one segment (§105.3).
+- A list record's name ends `.MID`, its channels are 0 and its rating 0xFF;
+  the artist is the composer's surname. Titles that begin alike on one page
+  are shortened in the middle, so that the ends show; `info` has the whole.
+- `MWI1`'s flags gain **bit 3, `MI_MIDI`**. Then the genre field is the
+  instruments, downloads are 0, and the four text lines are the licence, the
+  maker, `mutopiaproject.org` and Mutopia's own number for the piece.
+- `/music/v1/credits` is a page for people: every file, its licence and maker.
+
+**The maker is shown with the piece**, because the CC licences ask it: the
+strip's last line is `CC BY-SA 4.0 - Typeset by NAME` in the wide and mid
+faces, and the About card names the credits page in all three.
+
+**The engine is MIDIRack's, by inclusion** - never a copy - and
+`build/midirack.bin` is byte-identical before and after:
+
+| what | where |
+|---|---|
+| the sequencer, the channels and voices | `apps/midirack/mrseq.inc`, `mrchan.inc` |
+| the FM chip and the speaker's tone; MIDI out | `mrfm.inc`, `mrmid.inc` |
+| the output numbers, the clock, the real-time pass | `mrdef.inc`, `mrclk.inc`, `mrrt.inc`, moved out of `mrout.inc` and `midirack.asm` verbatim |
+| the tables and their expansion | `mrtab.inc` under `MRT_FMONLY` (no names, no synth, no wavetable), `mrunz.inc` |
+
+`apps/muswire/mwmidi.inc` is what is Music Wire's: the names those files read
+and the load, open, pause and close around them.
+
+**Its memory is Tracker's.** One song is held at a time, so the sequencer's
+and the voices' state lie over `mp_outbuf` and the expanded FM tables over
+`mp_voltab`. Both are cleared and filled at a MIDI load, and `mp_load` and
+`mp_gen` write them before a module reads them. Nothing of the engine is read
+once `mm_close` has returned.
+
+**A song is a MIDI file if it begins `MThd`**, whatever its name, so the
+store and the library share one path from 147.11's step 4 on. There
+`mrq_load` checks it, a dry run (§105.4) prices it, and the first output that
+opens plays it: **the FM chip, else an MPU-401, else the speaker's one square
+wave**. All three play behind the desktop and none takes the PCM ring. There
+is no output setting; MIDIRack has one.
+
+**The worker's pass** for a MIDI song is `mrw_rt` (§105.8.1), then the LCD's
+clock, then a step of the HTTP client only when the next event is at least
+`MM_NETGAP` (40 ms) away. It yields while an event is near and sleeps a tick
+otherwise. The heard clock is the sequencer's own, in units of PIT / 64, and
+`[mw_crate]` is what a second is in either player. Pause silences the output
+and holds the clock and the chip; the end, a new song and the close give the
+chip back. The worker's stack is MIDIRack's class, `OS88_STACK_384`.
+
+**The dry run is on the UI task and the desktop waits for it.** Measured on a
+4.77 MHz 5150 with an AdLib card (MartyPC): 0.70 to 0.82 ms an event, so
+3.6 s for a 22 KB rag of 5,132 events and 6.0 s for a 30 KB toccata of 7,308,
+and playback of either was never behind its clock. The library's median file is 4 KB
+and one in ten is over 17 KB.

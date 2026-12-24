@@ -132,10 +132,29 @@ FORBIDDEN_486_MNEM = {
 HEX_BYTES_RE = re.compile(r"^\s*[0-9a-fA-F]+:\s+((?:[0-9a-fA-F]{2}\s)+)\s*(.*)$")
 
 
+_ONE_LINE = None
+
+
+def _one_line_args():
+    """What makes this host's objdump print one line an instruction. GNU's
+    needs --insn-width; LLVM's (a Mac's /usr/bin/objdump) never wraps, and
+    refuses the option."""
+    global _ONE_LINE
+    if _ONE_LINE is None:
+        ver = subprocess.run(["objdump", "--version"], capture_output=True,
+                             text=True, check=True).stdout
+        _ONE_LINE = [] if "LLVM" in ver else ["--insn-width=16"]
+    return _ONE_LINE
+
+
 def check_object(obj_path, allow_x87):
     """Verify object file contains only valid 386 instructions (and no x87 if !allow_x87)."""
     res = subprocess.run(
-        ["objdump", "-d", obj_path],
+        # --insn-width=16: one line an instruction (x86's longest is 15
+        # bytes). At objdump's default of 7 a long one WRAPS, and the
+        # continuation line's first byte - an immediate's, say DA - was read
+        # as an x87 opcode (`addl $0xffffda00,0x8(%edi)` in game_actors.o)
+        ["objdump", "-d", *_one_line_args(), obj_path],
         capture_output=True, text=True, check=True,
     )
     bad = []
@@ -146,6 +165,8 @@ def check_object(obj_path, allow_x87):
         raw = m.group(1).strip().split()
         rest = m.group(2).strip()
         mnem = rest.split()[0].lower() if rest else ""
+        if not mnem:
+            continue            # a wrapped line's tail: no instruction starts here
         if mnem in FORBIDDEN_486_MNEM:
             bad.append(f"486+ instruction '{mnem}': {line.strip()}")
             continue

@@ -178,8 +178,8 @@ If the website repo has uncommitted changes, stop and ask; the release commits
 to a fresh branch off `main` and would otherwise sweep unrelated work into it.
 
 **BLOCKING: Regulus Run's WATCHDOG (`RRWATCH`).** While docs/FIELD-NOTES.md
-note 75 (the Regulus hard freeze) is open, the Makefile ships the watchdog
-ON (`RRWATCH ?= 1`, REGULUS-SPEC 19.10.10). Check it:
+note 75 (the Regulus hard freeze) is open, a branch may turn the watchdog
+ON (`RRWATCH ?= 1`, REGULUS-SPEC 19.10.10). Main carries it off. Check it:
 
 ```bash
 grep -n '^RRWATCH ?=' Makefile
@@ -265,7 +265,7 @@ pack when line 1 is not this version's date.
 
 ```bash
 cd "$OS_REPO"
-make clean && make && make emu && make mega
+make clean && make && make emu && make mega && make flipperdisk
 ls -l build/os8088.img build/os8088-120.img build/os8088-720.img \
       build/os8088-360.img \
       build/apps.img build/apps120.img build/apps720.img build/apps360.img \
@@ -280,7 +280,9 @@ ls -l build/os8088.img build/os8088-120.img build/os8088-720.img \
       build/mega.img build/megaapps.img build/mega120.img build/megaapps120.img \
       build/megaxtmp3.img build/megaxtmp3-120.img \
       build/megawin16.img build/megawin16-120.img \
-      build/arcrelmega.img build/arcrelmega120.img
+      build/arcrelmega.img build/arcrelmega120.img \
+      build/event360.img build/640k-360.img build/escap360.img \
+      build/flip-720.img
 ```
 
 The files listed above must exist -- step 3a refuses to pack without them. **`make mega`
@@ -288,6 +290,11 @@ is not optional either** (the owner's, 2026-11-07: kern_mega ships): its
 disks go in `1440K/286-PLUS/` and `1200K/286-PLUS/`, and `mkzip.py` refuses a
 kern_mega system disk older than `build/megak/kernel.sys`, or that kernel
 older than `build/kernel.sys` - so it runs after `make`.
+
+**`make flipperdisk` is not optional**: Floppy Flipper's four disks are
+required items (`PROGRAMS/FLIPPER/`). A plain `make` leaves them out only
+because the table files are built with Pillow and numpy (`python3 -m pip
+install pillow numpy`), which the shipped floppies do not need.
 
 Build the dedicated installer media with `make setup-media`. Run it again after
 building optional software disks so each Setup catalog matches the final archive. The release
@@ -394,6 +401,11 @@ make 2basicdisk boratypedisk          # 2basic*.img, boratype*.img -- 2BASIC
                                       # and Borat Teaches Typing
 make xmastreedisk                     # xmastree*.img -- Christmas Tree
                                       # Decorator, eight disks, PROGRAMS/XMASTREE
+make printworksdisk robochesdisk      # printwrk*.img, roboches*.img
+make deskcalc deskmix deskcd          # the Sticky Apps only The Wire carries:
+                                      # in no zip, and step 4's release.py
+                                      # refuses without them
+make doomhdd                          # doomhdd.img, PROGRAMS/DOOM; needs clang
 make apple2rom && make apple2disk     # apple2*.img -- apple2rom fetches the
                                       # ROM once; `make clean` spares it
 tools/setup-duke3d.sh --grp           # the pinned chocolate_duke3D and the

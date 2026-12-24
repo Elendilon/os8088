@@ -1015,6 +1015,20 @@ Mouse pacing, double-click timing, the writable scratch images and when to
 reset them, 86Box's config rewriting, and what each emulator can show are all
 in docs/TESTING.md, per capability.
 
+## Pull requests show the change
+
+This is about WRITING a pull request's description, and the pull request it
+means is one against upstream, `jggonz/os8088`'s `main`. It is not a reason
+to open one: open a PR only when the user asks for it, against the repository
+and branch they name.
+
+For a visible change, put screenshots of the current PR head in the description,
+one per affected adapter. Identify the emulator or hardware, show before/after
+for changed visuals, and use pinned image links for repository-hosted captures
+outside `build/`. PRs touching `apps/`, `kernel/`, `drivers/`, `faces/` or
+`boot/` without a visual change need a `No visible change: <why>` line.
+Follow the [PR template](.github/pull_request_template.md).
+
 ## Keep the installer current
 
 When a release adds, renames, moves or retires a disk image or driver,
@@ -1286,6 +1300,17 @@ with the owner's GitHub handle, which is exactly why it needs writing down: a
 session reading "push to elendilon" can plausibly hear "push to that person's
 repository", which is where the branch already lives, and do nothing.
 `git ls-remote --heads origin` settles it in one call.
+
+**No pull requests in this fork.** `Elendilon/os8088` is a development-only
+fork: work reaches `elendilon` (and `elendilon-next`, or whichever branch the
+owner names as this round's integration branch) by a direct merge and push,
+never through a PR, and nothing here is reviewed as one. Every PR instruction
+in this file - "Pull requests show the change", the wave workflow's draft PR
+(its step 4), the skills' PR steps - is about the PR that goes UPSTREAM to
+`jggonz/os8088`'s `main`, and that one is opened only when the owner asks for
+it. Never open a PR against any branch of `Elendilon/os8088`: in a wave
+workflow, push the feature branch, report what is on it, and merge it into
+the integration branch when the owner says so.
 
 ### 3. SEND the 360KB set and the two 1.44MB main disks after every commit, without being asked
 
