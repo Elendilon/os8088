@@ -80356,9 +80356,9 @@ a turbo button to make stale.
 
 | CPU (how `opl_dly` knows) | an OPL2 | an OPL3-class chip |
 |---|---|---|
-| 8088, 8086 and their CMOS and second-source parts (`OSAPI_CPU_INFO`: `CPU_8086`, no `CPU_F_NEC`, a shift count of 33 not masked) | **2 and 10** | 1 and 1 |
-| NEC V20, V30, V40, V50 (`CPU_8086` and `CPU_F_NEC`) | **3 and 19** | 1 and 1 |
-| 80186, 80188 (`CPU_8086`, and `shl ax, cl` with CL = 33 shifts by one) | 6 and 35 | 2 and 4 |
+| 8088, 8086 and their CMOS and second-source parts (`OSAPI_CPU_INFO`: `CPU_8086`, no `CPU_F_NEC`, a shift count of 33 not masked) | **3 and 14** | 1 and 1 |
+| NEC V20, V30, V40, V50 (`CPU_8086` and `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
+| 80186, 80188 (`CPU_8086`, and `shl al, cl` with CL = 33 shifts by one) | 6 and 35 | 2 and 4 |
 | `CPU_286` and later | 6 and 35 | 2 and 4 |
 
 The image ships 6 and 35, so the probe's own writes, made before the chip
@@ -80372,45 +80372,65 @@ the reads alone are 4.3 us and 25.2 us there. On a bus run faster than
 part of the loop; that is as it was, and this section does not change it.
 
 **The first two rows are for a machine where the CPU bounds a read**, and
-there 35 reads were ~210 us at 4.77 MHz for the chip's 23. Their counts are
-sized for the FASTEST part of the family ever made, from two data-sheet
-figures and nothing else: the loop is `in al, dx` / `loop`, N times round is
-N `in`s, N - 1 taken `loop`s and one that falls through.
+there 35 reads were ~210 us at 4.77 MHz for the chip's 23. Their counts come
+from two data-sheet figures and nothing else: the loop is `in al, dx` /
+`loop`, and N times round is N `in`s, N - 1 taken `loop`s and one that falls
+through. **The rule: the loop ALONE is the chip's wait and 15% more, at
+12 MHz for an 8088 or 8086 and at 16 MHz for a V20 or V30.** The fastest
+8088 and 8086 sold are 10 MHz parts (8088-1, 8086-1), and turbo boards run
+them at 12; the fastest V20 and V30 are 16 MHz parts (uPD70108H-16,
+uPD70116H-16). The margin is in the count because nothing here can show a
+wait that is too short (34.12.1.1). One round fewer in any of the four is
+under the rule (2 rounds: 0.94 of the need at 12 MHz; 13: 1.11; 3: 1.03 at
+16 MHz; 20: 1.10).
 
-| family | `in al, dx` | `loop` taken / not | N times round | fastest part | after the address | after the data |
-|---|---:|---:|---:|---|---|---|
-| 8088, 8086 | 8 | 17 / 5 | 25N - 12 clocks | 10 MHz (8088-1, 8086-1) | N = 2: 38 clocks, **3.8 us** | N = 10: 238 clocks, **23.8 us** |
-| V20, V30 | 8 | 13 / 5 | 21N - 8 clocks | 16 MHz (uPD70108H-16, uPD70116H-16) | N = 3: 55 clocks, **3.44 us** | N = 19: 391 clocks, **24.4 us** |
+| family | `in al, dx` | `loop` taken / not | N times round | after the address | after the data |
+|---|---:|---:|---:|---|---|
+| 8088, 8086 | 8 | 17 / 5 | 25N - 12 clocks | N = 3: 63 clocks | N = 14: 338 clocks |
+| V20, V30 | 8 | 13 / 5 | 21N - 8 clocks | N = 4: 76 clocks | N = 21: 433 clocks |
+
+The loop alone, in us, and as a multiple of what the chip asks (3.353 us
+after the address, 23.467 us after the data):
+
+| the wait | 4.77 MHz | 7.16 MHz | 8 MHz | 10 MHz | 12 MHz | 16 MHz |
+|---|---:|---:|---:|---:|---:|---:|
+| 8088/8086, address (63 clocks) | 13.2 (3.94x) | 8.8 (2.62x) | 7.9 (2.35x) | 6.3 (1.88x) | **5.2 (1.57x)** | 3.9 (1.17x) |
+| 8088/8086, data (338 clocks) | 70.8 (3.02x) | 47.2 (2.01x) | 42.2 (1.80x) | 33.8 (1.44x) | **28.2 (1.20x)** | 21.1 (0.90x) |
+| V20/V30, address (76 clocks) | 15.9 (4.75x) | 10.6 (3.17x) | 9.5 (2.83x) | 7.6 (2.27x) | 6.3 (1.89x) | **4.8 (1.42x)** |
+| V20/V30, data (433 clocks) | 90.7 (3.87x) | 60.5 (2.58x) | 54.1 (2.31x) | 43.3 (1.85x) | 36.1 (1.54x) | **27.1 (1.15x)** |
+
+(No 8088 or 8086 runs at 16 MHz; the column is there to say where the loop
+alone stops covering one.)
 
 Those are the loops ALONE, and a data sheet's clocks are a floor: they
 assume the instruction is already fetched, and a PC's bus adds a wait state
-to every I/O cycle. MartyPC's 8088 takes 28.9 clocks a round, not 25 (N = 2:
-49 clocks, N = 10: 281), and its V20, bound by the same 8-bit bus, the same
-28.9, not 21. The
-margin is the instructions every write has besides, which no caller can
-remove because `opl_wrp` is the only way to the chip (34.1): between the
-address write and the data write `push dx`, two `mov`s, `pop dx`, `mov`,
-`inc` - 43 clocks on an 8086 and 37 on a V30 by the same sheets - and
-between a data write and the NEXT address write the count's load, `popf`,
-three `pop`s, the `ret`, the caller's `call` or `jmp` back, and `opl_wr`'s
-own entry: at least 128 clocks on an 8086 and about 120 on a V30. So the
-whole write is in time up to **15.6 MHz on an 8088 or 8086 and 21.8 MHz on a
-V20 or V30**, a third to a half as fast again as any part of either family.
-At 4.77 MHz an 8088's data wait is 49.9 us by the sheet and 58.9 us
-measured; the least seen between a data write and the next address write, in
-a batch of Floppy Flipper's, is 923 clocks (193 us).
+to every I/O cycle. MartyPC's 8088 takes 28.9 clocks a round, not 25 (N = 3:
+78 clocks, N = 10: 281), and its V20, bound by the same 8-bit bus, the same
+28.9, not 21. Past the loop there is what every write has besides, which no
+caller can remove because `opl_wrp` is the only way to the chip (34.1):
+between the address write and the data write `push dx`, two `mov`s,
+`pop dx`, `mov`, `inc` - 43 clocks on an 8086 and 37 on a V30 by the same
+sheets - and between a data write and the NEXT address write the count's
+load, `popf`, three `pop`s, the `ret`, the caller's `call` or `jmp` back,
+and `opl_wr`'s own entry: at least 128 clocks on an 8086 and about 120 on a
+V30. So the whole write is in time up to **19.9 MHz on an 8088 or 8086 and
+23.6 MHz on a V20 or V30** by the sheets. On MartyPC's 8088 the least seen
+between the two writes of a register is 177 clocks, and between a data write
+and the next address write, in a batch of Floppy Flipper's, 1,051 (220 us at
+4.77 MHz).
 
 **An OPL3-class chip on those two families takes 1 and 1.** The YMF262's
 1991 data sheet asks 4 periods of its 14.32 MHz clock after a write
 (0.28 us), the 1994 one 32 after an address write (2.24 us). With one read,
-the address and data writes are 56 clocks apart on an 8086 (5.6 us at
-10 MHz) and 50 on a V30 (3.1 us at 16 MHz), and a data write and the next
-address write 141 and 134 clocks (14.1 us, 8.4 us): more than the same chip
-is given by 2 and 4 bus-bound reads on a 486.
+the address and data writes are 56 clocks apart on an 8086 (4.7 us at
+12 MHz) and 50 on a V30 (3.1 us at 16 MHz), and a data write and the next
+address write 141 and 134 clocks (11.8 us, 8.4 us): more than the same chip
+is given by 2 and 4 bus-bound reads on a 486. Here the path is counted: one
+read alone is 13 clocks.
 
 **What a count by class gives up against a measured one**: at 4.77 MHz an
-8088 needs 5 rounds after the data write and takes 10, a V20 needs 6 and
-takes 19 - 135 and ~270 clocks a write more than the least that machine
+8088 needs 5 rounds after the data write and takes 14, a V20 needs 6 and
+takes 21 - about 260 and 430 clocks a write more than the least that machine
 could do. A count measured at attach would be that much shorter and wrong
 the moment a turbo switch went from 4.77 to 8, 10 or 12 MHz; re-measuring
 leaves a window; a margin wide enough for the switch IS the count for the
@@ -80460,8 +80480,8 @@ above 1MB whole and a cut buys nothing (51.1.3), that is 31 bytes MORE, not
 
 | the chip, the CPU | before | now |
 |---|---:|---:|
-| an OPL2 on an 8088 or 8086 | 1,605 (6 and 35) | **641** (2 and 10) |
-| an OPL2 on a V20 or V30 | 1,605 | 948 (3 and 19) |
+| an OPL2 on an 8088 or 8086 | 1,605 (6 and 35) | **794** (3 and 14) |
+| an OPL2 on a V20 or V30 (MartyPC's 8088 with those counts) | 1,605 | 1,039 (4 and 21) |
 | an OPL2 on a 286 or later, at these clocks | 1,605 | 1,533 (6 and 35) |
 | an OPL3-class chip on an 8088 (what MartyPC's AdLib attaches as) | 518 (2 and 4) | **335** (1 and 1) |
 | an OPL3-class chip on a 286 or later, at these clocks | 518 | 459 (2 and 4) |
@@ -80475,23 +80495,28 @@ queues every write and applies it a fixed interval after the last
 short count, and the case above is arithmetic. Three things hold it:
 
 - **The build.** The four tier-0 counts are named constants beside
-  `opl_wrp`, and `%if` re-derives each loop from the sheet's clocks at the
-  family's fastest clock: a count lowered without its proof is `%error`.
+  `opl_wrp`, and `%if` re-derives each loop from the sheet's clocks, at
+  12 MHz or 16 MHz, against the chip's need and 15%: a count lowered
+  without its proof is `%error`.
 - **The choice, read out of a guest** (2026-12-24, the built driver on a
   scratch system disk): MartyPC's 8088 with its OPL3-class chip, 1 and 1;
-  86Box's 8088 with a Sound Blaster 2.0's YM3812, 2 and 10; its V20, 3 and
-  19; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16, 2 and 4
+  86Box's 8088 with a Sound Blaster 2.0's YM3812, 3 and 14; its V20, 4 and
+  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16, 2 and 4
   by way of the DSP's version.
 - **The gaps, counted.** MartyPC's clocks between the two `out`s of a write
   and between a data `out` and the next address `out`, over Floppy Flipper's
-  attract song: with 2 and 10 the least are 145 and 923 clocks, so on that
-  path the address wait holds to 43 MHz and the data wait to 39.
+  attract song: with 3 and 14 the least are 177 and 1,051 clocks, so on
+  that path the address wait holds to 52 MHz and the data wait to 44.
 
 **Not run anywhere: the 80186 row.** No 86Box board takes an 80186 or 80188
 and MartyPC has neither, so that arm rests on Intel's documented difference
 (the 186 masks a shift count to five bits; the 8086 does not). And a V20's
 or a V30's clocks are NEC's sheet's: MartyPC's V20 agrees the loop is no
 faster than an 8088's on the 8-bit bus, and nothing here times a V30.
+
+**And a real YM3812 has not heard these counts.** That is one listen on a
+5150 with a Sound Blaster 2.0 or an AdLib: a tune with fast runs, for a note
+that sticks or goes missing.
 
 ### 34.13 The MPU-401 — MIDI out, in UART mode (`SOUND.DRV`, `drivers/sound/mpu.inc`)
 

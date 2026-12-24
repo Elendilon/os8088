@@ -460,8 +460,8 @@ opl_defpatch:
 ; window), data write to 389h - that much under one pushf/cli..popf - then
 ; [opl_nd] counted status reads at the caller's IF. The two counts are the
 ; attach's (opl_dly, SPEC.md 34.12.1): by chip and by CPU class, never
-; measured. An OPL2 on an 8088 takes 2 and 10: ~640 cycles ~= 135us a write
-; on the floor machine (it was ~1,600), of which ~40us is this routine's own
+; measured. An OPL2 on an 8088 takes 3 and 14: ~790 cycles ~= 165us a write
+; on the floor machine (it was ~1,600), of which ~45us is this routine's own
 ; IF=0 window when it is entered at IF=1.
 ; =============================================================================
 ; opl_wr1 - the same, into an OPL3's SECOND bank (38Ah/38Bh, SPEC.md 34.12).
@@ -531,28 +531,34 @@ opl_na:     dw OPL_NA_AT        ; ...and after the address write (a WORD: the
 ; clocks of `in al, dx` and of `loop` taken and not. N times round the loop is
 ; N ins, N - 1 taken loops and one that falls through, and that ALONE must
 ; cover the YM3812's 12 and 84 periods of its 3.579545 MHz master clock
-; (3,353 ns and 23,467 ns) at the fastest clock a part of the family was ever
-; sold for. A count changed here without its arithmetic fails the build.
+; (3,353 ns and 23,467 ns) WITH 15% TO SPARE at the clock the family is sized
+; for: 12 MHz for an 8088 or 8086 (the fastest part sold is 10; turbo boards
+; run them at 12) and 16 MHz for a V20 or V30 (the fastest part sold). No
+; emulator loses a write that comes too soon, so the margin is in the count
+; and a count changed here without its arithmetic fails the build.
 OPL_NA_AT   equ 6               ; a 286 or later, an 80186: the BUS bounds a
 OPL_ND_AT   equ 35              ;   read there, and these are AdLib's own
 OPL3_NA_AT  equ 2               ; ...and an OPL3-class chip's on those
 OPL3_ND_AT  equ 4
-OPL_NA_86   equ 2               ; 8088 / 8086: 8 + 17 clocks a round, the
-OPL_ND_86   equ 10              ;   last loop 5; 10 MHz (8088-1, 8086-1)
-OPL_NA_NEC  equ 3               ; V20 / V30: 8 + 13, the last 5; 16 MHz
-OPL_ND_NEC  equ 19              ;   (uPD70108H-16, uPD70116H-16)
+OPL_NA_86   equ 3               ; 8088 / 8086: 8 + 17 clocks a round, the
+OPL_ND_86   equ 14              ;   last loop 5
+OPL_NA_NEC  equ 4               ; V20 / V30: 8 + 13, the last 5
+OPL_ND_NEC  equ 21
 OPL3_N_XT   equ 1               ; an OPL3-class chip on either: one read
                                 ;   each, and the path is the rest (34.12.1)
+OPL_KHZ_86  equ 12000
+OPL_KHZ_NEC equ 16000
+OPL_SPARE   equ 115             ; per cent of the chip's need
 
 %define OPL_LOOP_NS(n, in, taken, last, khz) \
         ((((n) * (in) + ((n) - 1) * (taken) + (last)) * 1000000) / (khz))
-%if OPL_LOOP_NS(OPL_NA_86, 8, 17, 5, 10000) < 3353 || \
-    OPL_LOOP_NS(OPL_ND_86, 8, 17, 5, 10000) < 23467
-  %error "opl_wrp: an 8088's counts no longer cover the YM3812's waits at 10 MHz"
+%if OPL_LOOP_NS(OPL_NA_86, 8, 17, 5, OPL_KHZ_86) * 100 < 3353 * OPL_SPARE || \
+    OPL_LOOP_NS(OPL_ND_86, 8, 17, 5, OPL_KHZ_86) * 100 < 23467 * OPL_SPARE
+  %error "opl_wrp: an 8088's counts are not the YM3812's waits and 15% at 12 MHz"
 %endif
-%if OPL_LOOP_NS(OPL_NA_NEC, 8, 13, 5, 16000) < 3353 || \
-    OPL_LOOP_NS(OPL_ND_NEC, 8, 13, 5, 16000) < 23467
-  %error "opl_wrp: a V20's counts no longer cover the YM3812's waits at 16 MHz"
+%if OPL_LOOP_NS(OPL_NA_NEC, 8, 13, 5, OPL_KHZ_NEC) * 100 < 3353 * OPL_SPARE || \
+    OPL_LOOP_NS(OPL_ND_NEC, 8, 13, 5, OPL_KHZ_NEC) * 100 < 23467 * OPL_SPARE
+  %error "opl_wrp: a V20's counts are not the YM3812's waits and 15% at 16 MHz"
 %endif
 
 ; -----------------------------------------------------------------------------
