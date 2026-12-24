@@ -478,7 +478,10 @@ ffv_vt200:  db 0x06, 0xBF, 0x07, 0x1F, 0x10, 0x9C, 0x12, 0x8F
 %define B_Y 2
 %define B_W 4
 %define B_H 6
-%define B_SIZE 8
+%define B_G 8                   ; ...where that is on the glass (80 x Y + A)...
+%define B_FR 10                 ; ...the frame in it...
+%define B_SH 12                 ; ...and its shift (a byte)
+%define B_SIZE 14
 
 ; -----------------------------------------------------------------------------
 ; FFV_BALLC - AX = the centre's x, DX = its line, CX = the frame, SI = FFG_*.
@@ -491,8 +494,7 @@ ffv_v_ballc:
     cld
 ..@ffv_t_comp0:
     xor bx, bx
-    mov [ffv_nw], bl
-    mov [ffv_new], bl
+    mov [ffv_nw], bx            ; (and [ffv_new])
     mov [ffv_under], bl
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
@@ -500,62 +502,63 @@ ffv_v_ballc:
     test si, FFG_HIDE
     jnz .placed
     mov es, [ffv_bseg]
+    mov di, 4                   ; DI = the box's addresses, BP = its lines: the
+    mov bp, FFV_RH              ; box is in registers until it is known to be one
     cmp cx, FFB_BLUR0
     jae .blur
     mov bx, [es:FFB_RHX]        ; BL = hot x, BH = hot y
-    mov word [ffv_n + B_W], 4
-    mov word [ffv_n + B_H], FFV_RH
-    jmp short .hot
-.blur:
-    push ax
-    mov ax, cx
-    sub al, FFB_BLUR0
-    mov bl, 3
-    div bl                      ; AL = the direction
-    mov bl, al
-    shl bx, 1
-    mov bx, [es:FFB_BHOT + bx]
-    pop ax
-    mov word [ffv_n + B_W], 5
-    mov word [ffv_n + B_H], FFV_BH
 %if FFB_BLUR0 + FFB_NBLUR > 255
  %error "ffv_v_ballc: a frame's number is a byte here"
 %endif
 .hot:
-    xor ch, ch                  ; the box's left pixel: its plane and address
-    mov cl, bl
-    sub ax, cx
+    xor ch, ch                  ; the box's first line...
+    mov cl, bh
+    sub dx, cx
     js .placed                  ; (off the table: no ball)
+    mov cl, bl                  ; ...and its left pixel: its plane and address
+    sub ax, cx
+    js .placed
     mov cl, al
     and cl, 3
     mov [ffv_nsh], cl
     jz .w0
-    inc word [ffv_n + B_W]      ; a shifted frame spills into one more address
+    inc di                      ; a shifted frame spills into one more address
 .w0:
     shr ax, 1
     shr ax, 1
-    mov [ffv_n + B_A], ax
-    add ax, [ffv_n + B_W]
-    cmp ax, FFV_STRIDE
+    mov bx, ax
+    add bx, di
+    cmp bx, FFV_STRIDE
     ja .placed
-    mov cl, bh
-    sub dx, cx
-    js .placed
-    mov [ffv_n + B_Y], dx
-    add dx, [ffv_n + B_H]
-    cmp dx, strict word 600     ; (the table's lines: ffv_v_init writes them)
+    mov bx, dx
+    add bx, bp
+    cmp bx, strict word 600     ; (the table's lines: ffv_v_init writes them)
 ..@ffv_atl equ $ - 2
     ja .placed
+    mov [ffv_n + B_A], ax
+    mov [ffv_n + B_Y], dx
+    mov [ffv_n + B_W], di
+    mov [ffv_n + B_H], bp
+    mov bx, dx                  ; WHERE IT IS ON THE GLASS, 80 a line, worked out once:
+    shl bx, 1                   ; the idle test is one compare of it, and every other
+    shl bx, 1                   ; place of the image is this and the old box's, some
+    add bx, dx                  ; lines and addresses apart - nothing else is multiplied
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1
+    add bx, ax
+    mov [ffv_ng], bx
     inc byte [ffv_new]
     ; THE COVER'S LOOK (FLIPPER-SPEC 60): a ball on the floor whose box
     ; begins where the near map has a bit is composed UNDER what stands
     ; above the floor (ffv_cover). The usual image ends here
 ..@ffv_t_near0:
-    mov ax, si                  ; (FFG_FLOOR is nothing to a table with no
-    and al, [ffv_cvmask]        ; cover)
-    test al, FFG_FLOOR
+    mov bx, si                  ; (FFG_FLOOR is nothing to a table with no
+    and bl, [ffv_cvmask]        ; cover)
+    test bl, FFG_FLOOR
     jz .nearx
-    FFCOV_NEAR [ffv_n + B_A], [ffv_n + B_Y], .nearx
+    FFCOV_NEAR ax, dx, .nearx
     inc byte [ffv_under]
 .nearx:
 ..@ffv_t_near1:
@@ -580,16 +583,13 @@ ffv_v_ballc:
 .dues:
     call ffv_dues               ; (the sprites owed to the glass)
 .nodue:
-    mov al, [ffv_new]           ; THE IDLE TEST (bz_mkboxes): out at the first
-    cmp al, [ffv_old]           ; difference
+    mov ax, [ffv_new]           ; THE IDLE TEST (bz_mkboxes), AL = new and AH = old:
+    cmp al, ah                  ; out at the first difference
     jne .work
     or al, al
     jz .idle
-    mov ax, [ffv_n + B_A]
-    cmp ax, [ffv_o + B_A]
-    jne .work
-    mov ax, [ffv_n + B_Y]
-    cmp ax, [ffv_o + B_Y]
+    mov ax, [ffv_ng]            ; (the same address and line)
+    cmp ax, [ffv_og]
     jne .work
     mov ax, [ffv_nfr]
     cmp ax, [ffv_ofr]
@@ -610,6 +610,19 @@ ffv_v_ballc:
     jne .work
 .idle1:
     jmp .out
+.blur:
+    push ax
+    mov ax, cx
+    sub al, FFB_BLUR0
+    mov bl, 3                   ; (BH is 0)
+    div bl                      ; AL = the direction
+    mov bl, al
+    shl bx, 1
+    mov bx, [es:FFB_BHOT + bx]
+    pop ax
+    inc di                      ; (5 addresses, FFV_BH lines)
+    mov bp, FFV_BH
+    jmp .hot
 .work:
     mov cx, [ffv_nfr]           ; the frame's shape and pixels
     mov es, [ffv_bseg]
@@ -632,64 +645,60 @@ ffv_v_ballc:
     mov dx, 3CEh                ; write mode 1: a byte moved is four pixels
     mov ax, 4105h
     out dx, ax
-    mov dx, 3C4h
-    mov ax, 0F02h
-    out dx, ax
-    cmp byte [ffv_new], 0
-    jne .n1
+    mov dx, 3C4h                ; (THE SEQUENCER STAYS AT ITS MAP MASK from here, and
+    mov ax, 0F02h               ; whenever a game is on: every write of it in this
+    out dx, ax                  ; module is to that register)
+    mov ax, [ffv_new]           ; AL = new, AH = old
+    or al, al
+    jnz .n1
     jmp .restore
 .n1:
-    cmp byte [ffv_old], 0
-    jne .n2
+    or ah, ah
+    jnz .n2
     jmp .alone
 .n2:
     ; --- both. THE GLASS UNDER THE OLD BALL IS NEVER READ: its save area has
     ; that. One that moved further than .union takes: the new box's save area is
     ; made of THE MEETING of the two, out of the old one's, and THE STRIPS of the
     ; new box beside it, off the glass; the ball goes over a copy of it; and what
-    ; goes back is that and the old box's own strips (FLIPPER-SPEC 46, 89)
-    mov si, ffv_o
-    mov di, ffv_n
-    mov ax, [si + B_A]          ; the meeting: [ffv_ix0] to [ffv_ix1] by
-    mov cx, ax                  ; [ffv_iy0] to [ffv_iy1]
-    add cx, [si + B_W]
-    mov bx, [di + B_A]
+    ; goes back is that and the old box's own strips (FLIPPER-SPEC 46, 89).
+    ; Each way of the two is worked out once: the greater first address is where
+    ; they meet from and the lesser is the union's, and so the ends
+    mov ax, [ffv_o + B_A]       ; AX to CX the old box's addresses, BX to DX the
+    mov cx, ax                  ; new one's
+    add cx, [ffv_o + B_W]
+    mov bx, [ffv_n + B_A]
     mov dx, bx
-    add dx, [di + B_W]
+    add dx, [ffv_n + B_W]
     cmp ax, bx
     jae .i1
-    mov ax, bx
+    xchg ax, bx
 .i1:
     cmp cx, dx
     jbe .i2
-    mov cx, dx
+    xchg cx, dx
 .i2:
     cmp ax, cx                  ; (side by side: apart)
     jae .apart
-    mov [ffv_ix0], ax
-    mov [ffv_ix1], cx
-    mov ax, [si + B_Y]
-    mov [ffv_top], ax           ; (and the highest and the lowest line of both)
+    mov [ffv_ix0], ax           ; the meeting: [ffv_ix0] to [ffv_ix1] by
+    mov [ffv_ix1], cx           ; [ffv_iy0] to [ffv_iy1]
+    mov [ffv_ux], bx            ; THE UNION: from [ffv_ux] and [ffv_top], BP by DX
+    sub dx, bx
+    mov bp, dx
+    mov ax, [ffv_o + B_Y]
     mov cx, ax
-    add cx, [si + B_H]
-    mov [ffv_bot], cx
-    mov bx, [di + B_Y]
+    add cx, [ffv_o + B_H]
+    mov bx, [ffv_n + B_Y]
     mov dx, bx
-    add dx, [di + B_H]
+    add dx, [ffv_n + B_H]
     cmp ax, bx
     jae .i3
-    mov ax, bx
-    jmp short .i4
+    xchg ax, bx
 .i3:
-    mov [ffv_top], bx
-.i4:
     cmp cx, dx
-    jbe .i5
-    mov cx, dx
-    jmp short .i6
-.i5:
-    mov [ffv_bot], dx
-.i6:
+    jbe .i4
+    xchg cx, dx
+.i4:
     cmp ax, cx                  ; (one above the other: apart)
     jb .meet
 .apart:
@@ -697,55 +706,35 @@ ffv_v_ballc:
 .meet:
     mov [ffv_iy0], ax
     mov [ffv_iy1], cx
-    mov ax, [si + B_A]          ; THE UNION: from [ffv_ux] and [ffv_top], BX by
-    mov bx, [di + B_A]          ; BP
-    mov cx, ax
-    add cx, [si + B_W]
-    mov dx, bx
-    add dx, [di + B_W]
-    cmp ax, bx
-    jbe .u1
-    mov ax, bx
-.u1:
-    cmp cx, dx
-    jae .u2
-    mov cx, dx
-.u2:
-    mov [ffv_ux], ax
-    sub cx, ax
-    mov bx, cx
-    mov bp, [ffv_bot]
-    sub bp, [ffv_top]
-    sub cx, [di + B_W]          ; how much of it is not the new box: under five
-    shl cx, 1                   ; rows, or an address and a row, and the union
+    mov [ffv_top], bx           ; (and the highest and the lowest line of both)
+    mov [ffv_bot], dx
+    sub dx, bx
+    mov cx, bp                  ; how much of it is not the new box: under five
+    sub cx, [ffv_n + B_W]       ; rows, or an address and a row, and the union
     shl cx, 1                   ; is the cheaper (a call is a dozen addresses')
-    add cx, bp
-    sub cx, [di + B_H]
+    shl cx, 1
+    add cx, dx
+    sub cx, [ffv_n + B_H]
     jz .same0
     cmp cx, 5
     ja .far
     jmp .union
 .far:
-    mov bx, si                  ; (a flipper changing pose under the old box:
+    mov bx, ffv_o               ; (a flipper changing pose under the old box:
     mov di, [ffv_sold]          ; what goes back is the new pose)
     call ffv_ppatch
-    mov ax, [ffv_n + B_Y]
-    call ffv_mul80
-    add ax, [ffv_n + B_A]
-    mov [ffv_ng], ax
     jmp .moved
 .same0:                         ; (nothing but the new box: the same box, or
-    cmp bx, [si + B_W]          ; the old one is within it)
+    cmp bp, [ffv_o + B_W]       ; the old one is within it)
     jne .union
-    cmp bp, [si + B_H]
+    cmp dx, [ffv_o + B_H]
     jne .union
     ; THE SAME BOX (a ball held, a flipper moving under it): the save area as it
     ; is, and it stays the one
-    mov bx, si
+    mov bx, ffv_o
     mov di, [ffv_sold]
     call ffv_ppatch
-    mov ax, [ffv_og]
-    mov [ffv_ng], ax
+    mov ax, [ffv_ng]
     mov [ffv_w + 2], ax
     mov ax, [ffv_sold]
     xchg ax, [ffv_snew]
@@ -760,53 +749,53 @@ ffv_v_ballc:
     jmp .done
 .union:
     ; A BALL THAT CRAWLS: the union in the compose buffer - the old box out of
-    ; its save area, what is round it off the glass - and one copy back
-    mov [ffv_w + 4], bx
-    mov [ffv_w + 6], bp
-    mov ax, [ffv_top]
-    call ffv_mul80              ; (clobbers BX)
-    add ax, [ffv_ux]
-    mov [ffv_w + 2], ax
+    ; its save area, what is round it off the glass - and one copy back.
+    ; BX = the union's first line, BP its addresses, DX its lines
+    mov [ffv_w + 4], bp
+    mov [ffv_w + 6], dx
     FFV_AT mov word [ffv_w]
     mov byte [ffv_nw], 1
-    mov si, [ffv_o + B_Y]
-    sub si, [ffv_top]
+    mov si, [ffv_o + B_Y]       ; where the old box is in it: [ffv_uoy] lines
+    sub si, bx                  ; down, [ffv_uox] addresses in
+    mov [ffv_uoy], si
     shl si, 1
-    mov di, [ffv_r80 + si]
-    add di, [ffv_o + B_A]
+    mov di, [ffv_o + B_A]
     sub di, [ffv_ux]
+    mov [ffv_uox], di
+    add di, [ffv_r80 + si]
+    mov ax, [ffv_og]            ; (and so where the union is on the glass)
+    sub ax, di
+    mov [ffv_w + 2], ax
     FFV_AT add di
     mov si, [ffv_sold]
     mov bx, [ffv_o + B_W]
     mov bp, [ffv_o + B_H]
     call ffv_lcopy
-    mov bp, [ffv_o + B_Y]       ; above the old box, the union wide...
-    sub bp, [ffv_top]
+    mov bp, [ffv_uoy]           ; above the old box, the union wide...
+    or bp, bp
     jz .v1
-    xor si, si
-    xor cx, cx
+    mov si, [ffv_w + 2]
+    FFV_AT mov di
     mov bx, [ffv_w + 4]
-    call .ustrip
+    call ffv_lcopy
 .v1:
-    mov si, [ffv_o + B_Y]       ; ...below it...
+    mov si, [ffv_uoy]           ; ...below it...
     add si, [ffv_o + B_H]
-    mov bp, [ffv_bot]
+    mov bp, [ffv_w + 6]
     sub bp, si
     jz .v2
-    sub si, [ffv_top]
     xor cx, cx
     mov bx, [ffv_w + 4]
     call .ustrip
 .v2:
-    mov bx, [ffv_o + B_A]       ; ...left of it...
-    sub bx, [ffv_ux]
+    mov bx, [ffv_uox]           ; ...left of it...
+    or bx, bx
     jz .v3
     xor cx, cx
     call .uside
 .v3:
-    mov cx, [ffv_o + B_A]       ; ...and right of it
+    mov cx, [ffv_uox]           ; ...and right of it
     add cx, [ffv_o + B_W]
-    sub cx, [ffv_ux]
     mov bx, [ffv_w + 4]
     sub bx, cx
     jz .v4
@@ -826,15 +815,8 @@ ffv_v_ballc:
     FFV_AT mov di
     call ffv_ppatch
 .v5:
-    mov si, [ffv_n + B_Y]       ; the new box's pixels, kept for next time
-    sub si, [ffv_top]
-    shl si, 1
-    mov si, [ffv_r80 + si]
-    add si, [ffv_n + B_A]
-    sub si, [ffv_ux]
-    mov ax, si
-    add ax, [ffv_w + 2]
-    mov [ffv_ng], ax
+    mov si, [ffv_ng]            ; the new box's pixels, kept for next time
+    sub si, [ffv_w + 2]
     FFV_AT add si
     mov [ffv_cpos], si
     mov di, [ffv_snew]
@@ -848,8 +830,7 @@ ffv_v_ballc:
 ; address in it, BX addresses by BP lines. .uside: the old box's lines
 .uside:
     mov bp, [ffv_o + B_H]
-    mov si, [ffv_o + B_Y]
-    sub si, [ffv_top]
+    mov si, [ffv_uoy]
 .ustrip:
     shl si, 1
     mov si, [ffv_r80 + si]
@@ -1043,7 +1024,7 @@ ffv_v_ballc:
     mov [ffv_bot], ax
 .two:
     mov byte [ffv_nw], 2
-    jmp short .done
+    jmp short .done0
 .alone:                         ; no old box: the new one alone
     mov di, ffv_w
     call ffv_wnew
@@ -1061,15 +1042,16 @@ ffv_v_ballc:
     add ax, [ffv_o + B_H]
     mov [ffv_bot], ax
     mov byte [ffv_nw], 1
-.done:
-    mov dx, 3CEh                ; write mode 0 again
+.done0:                         ; (a copy was the last thing done: write mode 0 again.
+    mov dx, 3CEh                ; The ball's planes and the cover leave it so)
     mov ax, 4005h
     out dx, ax
-    mov dx, 3C4h
+.done:
+    mov dx, 3C4h                ; all four planes again
     mov ax, 0F02h
     out dx, ax
-    mov al, [ffv_new]           ; what was drawn is the next image's old box
-    mov [ffv_old], al
+    mov al, [ffv_new]           ; what was drawn is the next image's old box: where,
+    mov [ffv_old], al           ; its place on the glass, its frame and shift
     or al, al
     jz .ret
     push ds
@@ -1078,17 +1060,11 @@ ffv_v_ballc:
     mov di, ffv_o
     mov cx, B_SIZE / 2
     rep movsw
-    mov ax, [ffv_nfr]
-    mov [ffv_ofr], ax
-    mov al, [ffv_nsh]
-    mov [ffv_osh], al
     mov al, [ffv_under]
     mov [ffv_ounder], al
     mov ax, [ffv_sold]
     xchg ax, [ffv_snew]
     mov [ffv_sold], ax
-    mov ax, [ffv_ng]
-    mov [ffv_og], ax
 .ret:
     xor al, al                  ; near the view's top: this box goes first
     mov bx, [ffv_bot]
@@ -1283,11 +1259,8 @@ ffv_dues:
 ; the compose buffer, the ball; and its copy back listed at DI
 ffv_wnew:
     push di
-    mov ax, [ffv_n + B_Y]
-    call ffv_mul80
-    add ax, [ffv_n + B_A]
+    mov ax, [ffv_ng]
     mov [di + 2], ax
-    mov [ffv_ng], ax
     mov si, ax
     mov di, [ffv_snew]
     mov bx, [ffv_n + B_W]
@@ -1560,9 +1533,6 @@ ffv_cover:
     mov dx, 3CEh                ; write mode 1: a byte moved is the latches
     mov ax, 4105h
     out dx, ax
-    mov dx, 3C4h                ; (the map mask's number, for every zone)
-    mov al, 2
-    out dx, al
     mov bx, ffv_cz - Z_SIZE     ; a zone at a time (FLIPPER-SPEC 60.7): the first that
     mov ax, [ffv_n + B_Y]       ; ends below the box's first line - there is always one
 .s:
@@ -1746,11 +1716,8 @@ ffv_planes:
     mov dx, 3CEh
     mov ax, 4005h
     out dx, ax
-    mov dx, 3C4h                ; (the sequencer stays at its map mask)
-    mov al, 2
-    out dx, al
-    inc dx
-    mov cl, [ffv_nsh]
+    mov dx, 3C5h                ; (the sequencer is at its map mask: every copy before
+    mov cl, [ffv_nsh]           ; this set all four planes there)
     mov al, 1
     shl al, cl
     out dx, al
@@ -3195,8 +3162,14 @@ ffv_ix0:    dw 0                ; where two boxes meet
 ffv_ix1:    dw 0
 ffv_iy0:    dw 0
 ffv_iy1:    dw 0
-ffv_ng:     dw 0                ; the new box's first address on the glass...
-ffv_og:     dw 0                ; ...and the old one's
+ffv_ng      equ ffv_n + B_G     ; the new box's first address on the glass...
+ffv_og      equ ffv_o + B_G     ; ...and the old one's
+ffv_nfr     equ ffv_n + B_FR    ; their frames...
+ffv_ofr     equ ffv_o + B_FR
+ffv_nsh     equ ffv_n + B_SH    ; ...and shifts
+ffv_osh     equ ffv_o + B_SH
+ffv_uoy:    dw 0                ; .union: the old box's lines down in the union...
+ffv_uox:    dw 0                ; ...and its addresses in
     FV_DDATA
 ffv_pb:     dw 0                ; ffv_ppatch: the box, the buffer, ...
 ffv_pd:     dw 0
@@ -3261,8 +3234,6 @@ ffv_pose:   times FFJ_MAXSPR db 0 ; the pose each is to show
 ffv_fj:     times FFV_FJSZ db 0 ; this card's FFC_FLIP
 ffv_sold:   dw 0                ; (ffv_v_init)
 ffv_snew:   dw 0
-ffv_nfr:    dw 0
-ffv_ofr:    dw 0
 ffv_frun:   dw 0
 ffv_fdat:   dw 0
 ffv_cpos:   dw 0
@@ -3271,11 +3242,9 @@ ffv_bot:    dw 0
 ffv_ncyc:   dw 0
 ffv_now:    dw 0                ; the cycles' clock: refreshes (it wraps)
 ffv_tick:   dw 0                ; ...and what the last tick moved it by
+ffv_nw:     db 0                ; (these three in this order: FFV_BALLC takes two
+ffv_new:    db 0                ; at a time)
 ffv_old:    db 0
-ffv_new:    db 0
-ffv_nsh:    db 0
-ffv_osh:    db 0
-ffv_nw:     db 0
 ffv_due:    db 0                ; this tick's cycles that wait (a mask)
 ffv_defer:  db 0                ; ...because something goes before them
 ffv_bud:    db 0
