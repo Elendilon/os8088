@@ -518,9 +518,14 @@ opl_wrp:
 ; it takes then is what ships here - 6 and 35, AdLib's own counts, right on
 ; every machine. opl_dly, inside the attach, stores this machine's pair; an
 ; image is attached once (snd_attach), so nothing has to put these back.
-opl_na:     dw OPL_NA_AT        ; reads after the address write (a WORD: the
-                                ; load is CX's, and its high byte stays 0)
-opl_nd:     db OPL_ND_AT        ; ...and after the data write
+opl_nd:     db OPL_ND_AT        ; reads after the data write
+opl_na:     dw OPL_NA_AT        ; ...and after the address write (a WORD: the
+                                ; load is CX's, and its high byte stays 0).
+                                ; In THIS order: opl_dly stores the pair as
+                                ; one word at opl_nd
+%if opl_na - opl_nd != 1
+  %error "opl_dly stores [opl_nd] and [opl_na]'s low byte as one word"
+%endif
 
 ; THE COUNTS, and their proof, which is two data-sheet figures a family: the
 ; clocks of `in al, dx` and of `loop` taken and not. N times round the loop is
@@ -1726,27 +1731,26 @@ opl_dly:
   %error "opl_dly tests the tier for zero"
 %endif
     test ah, CPU_F_NEC
-    mov ax, (OPL_ND_NEC << 8) | OPL_NA_NEC
+    mov ax, (OPL_NA_NEC << 8) | OPL_ND_NEC
     jnz .xt                     ; a V20 or V30
-    mov ax, 1
+    mov al, 1
     mov cl, 33
-    shl ax, cl                  ; 0 on an 8088 or 8086; 2 (a shift by one)
+    shl al, cl                  ; 0 on an 8088 or 8086; 2 (a shift by one)
     jnz .at                     ;   on an 80186 or 80188
-    mov ax, (OPL_ND_86 << 8) | OPL_NA_86
+    mov ax, (OPL_NA_86 << 8) | OPL_ND_86
 .xt:
     cmp ch, SND_OPL3
     jne .put
     mov ax, (OPL3_N_XT << 8) | OPL3_N_XT
     jmp short .put
 .at:
-    mov ax, (OPL_ND_AT << 8) | OPL_NA_AT
+    mov ax, (OPL_NA_AT << 8) | OPL_ND_AT
     cmp ch, SND_OPL3
     jne .put
-    mov ax, (OPL3_ND_AT << 8) | OPL3_NA_AT
+    mov ax, (OPL3_NA_AT << 8) | OPL3_ND_AT
 .put:
-    mov [opl_na], al            ; (its high byte is 0 and stays so)
-    mov [opl_nd], ah
-    pop cx
+    mov [opl_nd], ax            ; AL = the data's count, AH = the address's
+    pop cx                      ;   ([opl_na]'s high byte is 0 and stays so)
     ret
 
 ; -----------------------------------------------------------------------------

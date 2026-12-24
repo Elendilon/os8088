@@ -80446,12 +80446,14 @@ and loads two cells instead: what the driver KEEPS is **14 bytes smaller**
 (every keep offset of 34.15.1 moves down 14: 5,768 / 5,884 / 6,101 / 8,568),
 and each write is two compares and two branches shorter on every machine.
 `opl_dly` is attach-only, past `snd_keepmix`, and is handed back with the
-rest (34.15.1): 60 bytes, of which 10 came out of the probe beside it (a
+rest (34.15.1): 55 bytes, of which 10 came out of the probe beside it (a
 `mov dx` that `opl_probe` had already made, and a write of BDh that the
-zeroing loop had already made). The image is 10,944 -> 10,980 bytes: the
+zeroing loop had already made). The image is 10,944 -> 10,975 bytes: the
 same 512-byte rung at load (11,264), and the same rungs after every cut
 (6,144, or 8,704 with a mixer). `tools/os88drv.py` rounds the IMAGE; the
-kernel rounds the keep offset (51.1.3).
+kernel rounds the keep offset (51.1.3). On kern_mega, where the image runs
+above 1MB whole and a cut buys nothing (51.1.3), that is 31 bytes MORE, not
+14 fewer.
 
 **Measured** (MartyPC's 8088, one `opl_wr` from its first instruction to its
 `ret`, the counts set in the guest's memory, clocks):
