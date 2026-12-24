@@ -525,6 +525,20 @@ def show(table):
         r.tick(hz * 30)
 
 
+def loop(table, leg=None, secs=80):
+    """The attract show over and over, for a loop. leg: (the show's own word for the leg it is on, the leg) - it is
+    written back each time, so that every pass is that leg's: 640K in one look, ESCAPEMENT at one hour. This and no
+    other take writes into the guest"""
+    with Rec("loop-" + table, "vga", table) as r:
+        r.play_from_window(table)
+        r.roll("a")
+        for _ in range(secs * HZ["vga"] // 2):
+            if leg:                               # (the one before: the show goes on to the next as the view comes to rest)
+                r.m.write(r.ebase + r.e[leg[0]], bytes([leg[1] - 1 & 255]))
+            r.more["cam"] = r.w("ffe_cam")
+            r.tick(2)
+
+
 def desk(card):
     """The game opened from the desktop: the disk of the three tables, the window, its options, a table chosen, played"""
     with Rec("desk-" + card, card, "all") as r:
@@ -586,6 +600,9 @@ TAKES = {
     "show-eh": lambda: show("eh"),
     "show-k640": lambda: show("k640"),
     "show-esc": lambda: show("esc"),
+    "loop-eh": lambda: loop("eh"),
+    "loop-k640": lambda: loop("k640", ("ffka_leg", 3)),    # VGA: 256 colours
+    "loop-esc": lambda: loop("esc", ("ffzq_leg", 0)),      # seven o'clock
     "desk-vga": lambda: desk("vga"),
     "desk-cga": lambda: desk("cga"),
     "desk-herc": lambda: desk("herc"),
