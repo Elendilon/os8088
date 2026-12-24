@@ -46,7 +46,8 @@
 ;   fs_frame    DX:AX = PIT counts (838 ns) since the last call: the frame's
 ;               period, which the engine already has (ffe_per). Steps one
 ;               sub-tick for every FS_SUB counts and sends the arm's output
-;               ONCE. Once a displayed frame
+;               ONCE. Once a displayed frame. THE ONE that does not preserve:
+;               AX, BX, CX, DX, SI and DI are spent
 ;   fs_close    silence, and the chip given back. Every way out
 ; ADDED for the modes' cut-ins and the stings (INTERFACE.md; none of the
 ; above changed):
@@ -112,6 +113,9 @@
 ;   fs_rstart                      segment over)
 ;   fs_ptab     bzs_ptab :300
 ;   fs_run, fs_steps  :969, :977   fs_pattern :1003   fs_mtick :1056
+;               (fs_run is fs_frame's tail now; fs_steps makes the usual
+;               sub-tick itself and calls fs_mtick for a row, a key up or a
+;               pitch that moves; fs_vpitch is in fs_mtick's loop)
 ;   fs_offs :1134   fs_read :1164   fs_key :1217
 ;   fs_kv       bzs_kv :1261       CHANGED: +5 instructions - an instrument
 ;                                  marked `spkonly` (FSN_SPKMAC) moves its
@@ -172,6 +176,14 @@
 ; The image: 3,517 bytes of code (2,736 before the switches and the arm map,
 ; 3,230 before the pause; Bonanza's module with its events, 3.5KB), 352
 ; bytes of bss (FS_VARS).
+; SINCE (FLIPPER-SPEC 118.8, the last speed pass: the figures above are the
+; module's before it).  The play script's 45 s again, a call a frame at 35:
+; the speaker 4,110 -> 3,817 clocks a call in the mean and 11.9k -> 11.5k at
+; the 95th, the AdLib 6,829 -> 6,427 and 22.0k -> 21.6k; the worst calls are
+; as they were (a row that keys, a tone or a full batch, and the tick).
+; MartyPC's AdLib passes for an OPL3, whose writes wait 2 and 4 status reads:
+; a real OPL2's wait 6 and 35, 1,107 clocks a register more on an 8088
+; (118.8).  4,008 bytes of code with the fittings, the hang and this.
 ; =============================================================================
 
 FS_SUB      equ 21845           ; a sub-tick, PIT counts: 54.6 Hz (Bonanza's BZ_SUB)
@@ -256,7 +268,8 @@ FSV_HA0     equ 15              ;   40h, A0h, B0h and the instrument whose
 FSV_HB0     equ 16              ;   patch it holds (0FFh none)
 FSV_HINST   equ 17
 FSV_KEYS    equ 18              ; notes keyed, a byte: the speaker's re-send
-FSV_SPARE   equ 19              ; (free)
+FSV_HSEG    equ 19              ; channel 7's alone: the effect's segment (FSF_SEGN)
+                                ; the chip was last told
 FSV_IREC    equ 20              ; word: its instrument's record, set when keyed
 FSV_DYN     equ 22              ; 1: its pitch moves (a macro): worked out
                                 ; every sub-tick
@@ -855,24 +868,23 @@ fs_close:
     pop dx
     pop cx
     pop ax
+fs_ret:                         ; (fs_frame's way out with no arm, or paused)
     ret
 
 ; fs_frame - once a displayed frame: DX:AX PIT counts have passed since the
 ; last call (the frame's period).  They join [fs_acc]; a sub-tick is stepped
 ; for every FS_SUB in it (at most FS_MAXT: the rest of a long stall is
-; dropped, not chased), then the arm's output is sent ONCE.  Preserves all.
-; (tests/ffprobe/ffp4.py prices a frame's sound from here to ..@fs_t_end.)
+; dropped, not chased), then the arm's output is sent ONCE.  CLOBBERS AX, BX,
+; CX, DX, SI AND DI (FLIPPER-SPEC 118.8: its two callers, the spine's frame
+; and the probe, load each of them afresh after it, and saving the six was
+; 162 clocks of every frame); ES, BP and DS as they came.  fs_tp is where
+; tests/ffprobe/ffp4.py stops a guest to hold its state to the model's, and
+; it prices a frame's sound from here to ..@fs_t_end.
 fs_frame:
     cmp byte [fs_arm], FS_A_NONE
-    je .r
+    je fs_ret
     cmp byte [fs_paus], 0       ; (paused: nothing, and the time is not kept)
-    jne .r
-    push ax
-    push bx
-    push cx
-    push dx
-    push si
-    push di
+    jne fs_ret
     push es
     add ax, [fs_acc]
     adc dx, 0
@@ -904,16 +916,11 @@ fs_frame:
     call fs_trig
     pop cx
 .run:
-    call fs_run
+    call fs_steps               ; CX sub-ticks, then the arm's output (bzs_run)
+    call fs_output
+fs_tp:
 ..@fs_t_end:
     pop es
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    pop ax
-.r:
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1119,31 +1126,27 @@ fs_rstart:
     pop ax
     ret
 
-
-; fs_run - CX sub-ticks stepped, then the arm's output (bzs_run).  fs_tp is
-; where tests/ffprobe/ffp4.py stops a guest to hold its state to the model's.
-; Clobbers AX, BX, CX, DX, SI, DI, ES.
-fs_run:
-    call fs_steps
-    call fs_output
-fs_tp:
-    ret
-
-; fs_steps - CX sub-ticks (at most FS_MAXT): the song's and the effects'.
-; Clobbers AX, BX, CX, DX, SI, DI, ES.
+; fs_steps - CX sub-ticks (fs_frame's count: at most FS_MAXT): the song's and
+; the effects'.  Clobbers AX, BX, CX, DX, SI, DI, ES.
 fs_steps:
     jcxz .r
-    cmp cx, FS_MAXT
-    jbe .s
-    mov cx, FS_MAXT
 .s:
     push cx
     cmp word [fs_hung], 0
     jne .hung
     cmp byte [fs_live], 0
     je .fx
-    inc word [fs_nsub]
-    call fs_mtick
+    mov ax, [fs_nsub]
+    inc ax
+    mov [fs_nsub], ax           ; AX = now
+    cmp byte [fs_rtick], 0      ; a row begins: the whole of fs_mtick
+    je .row
+    dec byte [fs_rtick]         ; THE USUAL SUB-TICK is fs_mtick.age's, made here:
+    cmp ax, [fs_next]           ; the row a sub-tick older, and no call unless a
+    je .up                      ; key goes up or a pitch moves (FLIPPER-SPEC 118.8)
+    cmp byte [fs_dynm], 0
+    je .fx
+    call fs_mtick.dyn
 .fx:
     cmp word [fs_fx + FSF_PTR], 0 ; the effect idle (the usual case): nothing
     je .n
@@ -1153,6 +1156,12 @@ fs_steps:
     loop .s
 .r:
     ret
+.row:
+    call fs_mtick
+    jmp short .fx
+.up:
+    call fs_mtick.offs
+    jmp short .fx
 .hung:                          ; THE SONG STANDS (fs_hang): its clock with it
     dec word [fs_hung]
     jnz .fx
@@ -1320,25 +1329,70 @@ fs_mtick:
     mov ax, [fs_nsub]          ; THE NOTES (Seq.music_tick's loop): a key
     cmp ax, [fs_next]          ; goes up only at the deadline, and only a
     jne .dyn                    ; voice whose pitch moves is worked on
+.offs:                          ; (fs_steps comes in here, and at .dyn)
     call fs_offs
 .dyn:
-    mov al, [fs_dynm]
-    or al, al
+    mov cl, [fs_dynm]           ; CL = the voices whose pitch moves, as they stood
+    or cl, cl
     jz .r
     mov es, [fs_pseg]
     mov di, fs_v
 .d:
-    shr al, 1
+    shr cl, 1
     jnc .dn
-    push ax
-    call fs_vpitch
-    pop ax
+; fs_vpitch - a voice whose pitch moves, DI, this sub-tick: the note and its
+; instrument's macro at the macro's place.  A macro run out and held takes the
+; voice out of fs_dynm.  ES = the sound part.  IN THE LOOP, not called (it has
+; this one caller), CL the loop's: it keeps to AX, BX, DX and SI.
+..@fs_vpitch:
+    mov si, [di + FSV_IREC]       ; SI = the instrument
+    mov bl, [es:si + FSN_MAC]
+    xor bh, bh
+    add bx, [fs_mac]           ; BX = its macro: length, loop, the semitones
+    mov al, [di + FSV_MPOS]
+    xor ah, ah
+    mov si, ax
+    mov dh, [es:bx + si + 2]    ; the macro's semitones at its place, onto
+    add dh, [di + FSV_NOTE]       ; the note
+    xor dl, dl                  ; DX = the pitch
+    inc ax
+    cmp al, [es:bx]             ; past its length: the loop, else the last
+    jne .mp
+    mov al, [es:bx + 1]
+    cmp al, [es:bx]
+    jb .mp
+    mov al, [es:bx]
+    dec ax
+    cmp al, [di + FSV_MPOS]       ; a macro run out and held: the pitch moves
+    jne .mp                     ; no more
+    mov byte [di + FSV_DYN], 0
+    mov ah, [di + FSV_BIT]
+    not ah
+    and [fs_dynm], ah
+.mp:
+    mov [di + FSV_MPOS], al
+    cmp dh, 12                  ; fs_clamp's, of a pitch with no fraction: C0
+    jl .plo                     ; .. G9 less a step by its high byte
+    cmp dh, 127
+    jge .phi
+.pc:
+    cmp dx, [di + FSV_PITCH]
+    je .dn
+    mov [di + FSV_PITCH], dx
+    mov al, [di + FSV_BIT]
+    or [fs_dirty], al
 .dn:
     add di, FSV_SIZE
-    or al, al
+    or cl, cl
     jnz .d
 .r:
     ret
+.plo:
+    mov dx, 12 * 256
+    jmp short .pc
+.phi:
+    mov dx, 127 * 256 - 1
+    jmp short .pc
 
 ; ...fs_mtick's bar line, continued (NEW): a sting's end, a cut that waited.
 ; The new song starts in THIS sub-tick: its first.
@@ -1617,57 +1671,18 @@ fs_kv:
  %error "fs_kv moves these pairs as words"
 %endif
 
-; fs_vpitch - a voice whose pitch moves, DI, this sub-tick: the note and its
-; instrument's macro at the macro's place.  A macro run out and held takes the
-; voice out of fs_dynm.  ES = the sound part.  Clobbers AX, BX, CX, DX, SI.
-fs_vpitch:
-    mov si, [di + FSV_IREC]       ; SI = the instrument
-    mov bl, [es:si + FSN_MAC]
-    xor bh, bh
-    add bx, [fs_mac]           ; BX = its macro: length, loop, the semitones
-    mov al, [di + FSV_MPOS]
-    xor ah, ah
-    mov si, ax
-    mov dh, [es:bx + si + 2]    ; the macro's semitones at its place, onto
-    add dh, [di + FSV_NOTE]       ; the note
-    xor dl, dl                  ; DX = the pitch
-    inc ax
-    mov cx, [es:bx]             ; CL = its length, CH = its loop
-    cmp al, cl                  ; past its length: the loop, else the last
-    jne .mp
-    mov al, ch
-    cmp al, cl
-    jb .mp
-    mov al, cl
-    dec ax
-    cmp al, [di + FSV_MPOS]       ; a macro run out and held: the pitch moves
-    jne .mp                     ; no more
-    mov byte [di + FSV_DYN], 0
-    mov ah, [di + FSV_BIT]
-    not ah
-    and [fs_dynm], ah
-.mp:
-    mov [di + FSV_MPOS], al
-    xchg ax, dx
-    call fs_clamp
-    cmp ax, [di + FSV_PITCH]
-    je .r
-    mov [di + FSV_PITCH], ax
-    mov al, [di + FSV_BIT]
-    or [fs_dirty], al
-.r:
-    ret
-
 ; fs_clamp - pitch AX into C0 .. G9 less a step: 12 x 256 .. 127 x 256 - 1
 fs_clamp:
-    cmp ax, 12 * 256
-    jge .hi
-    mov ax, 12 * 256
-.hi:
+    cmp ax, 12 * 256            ; (a pitch inside takes no jump)
+    jl .lo
     cmp ax, 127 * 256 - 1
-    jle .r
+    jg .hi
+    ret
+.lo:
+    mov ax, 12 * 256
+    ret
+.hi:
     mov ax, 127 * 256 - 1
-.r:
     ret
 
 ; fs_fxtick - one sub-tick of the effect (bzs_fxtick and bzs_fx1, Seq.fx_tick;
@@ -1752,7 +1767,11 @@ fs_fx1:
     mov [di + FSF_OUT], ax
     mov ax, [di + FSF_PITCH]      ; then the slide and the decay
     add ax, [di + FSF_SLIDE]
-    call fs_clamp
+    cmp ax, 12 * 256            ; (fs_clamp, in line: every sub-tick of an effect)
+    jl .lo
+    cmp ax, 127 * 256 - 1
+    jg .hi
+.cl:
     mov [di + FSF_PITCH], ax
     mov al, [di + FSF_VOL]
     sub al, [di + FSF_DECAY]
@@ -1762,6 +1781,12 @@ fs_fx1:
     mov [di + FSF_VOL], al
     dec byte [di + FSF_LEFT]
     ret
+.lo:
+    mov ax, 12 * 256
+    jmp short .cl
+.hi:
+    mov ax, 127 * 256 - 1
+    jmp short .cl
 
 ; fs_rand - the effects' 16-bit Galois LFSR (Seq.rand): AL = its low byte.
 ; Clobbers AX.
@@ -2022,8 +2047,37 @@ fs_fm:
     jz .r
     push bp
     mov bp, fs_fmb
-    mov si, fs_order
     cld
+    test byte [fs_dirty], 40h   ; THE EFFECT FIRST, when it is owed.  Every one of
+    jz .mus                     ; its sub-ticks owes it, and in two of five of
+    mov bx, fs_fx               ; them it is AS THE CHIP HAS IT - sounding, the
+    mov di, fs_v + 7 * FSV_SIZE ; segment that was last served, at that pitch,
+    mov ax, [bx + FSF_OUT]      ; its key down, not struck again - and fs_fmv
+    or ax, ax                   ; would work its level and its pitch out to
+    jz .fx                      ; write nothing (FLIPPER-SPEC 118.8).  A segment
+    cmp ax, [di + FSV_HPITCH]   ; is its instrument and its level: FSF_SEGN
+    jne .fx                     ; counts them
+    mov al, [bx + FSF_SEGN]
+    cmp al, [di + FSV_HSEG]
+    jne .fx
+    cmp byte [bx + FSF_RETRIG], 0
+    jne .fx
+    cmp byte [fs_fxmute], 0
+    jne .fx
+    test byte [di + FSV_HB0], 20h
+    jnz .fxd
+.fx:
+    mov al, 6
+    call fs_fmv
+    jc .send                    ; (its patch is not whole yet: it stays owed)
+    mov al, [fs_fx + FSF_SEGN]
+    mov [fs_v + 7 * FSV_SIZE + FSV_HSEG], al
+.fxd:
+    and byte [fs_dirty], 0BFh
+    test byte [fs_dirty], 3Fh   ; (and no voice of the music's: nothing to send)
+    jz .send
+.mus:
+    mov si, fs_order
 .v:
     lodsw                       ; AL = the voice, AH = its bit (0: the end)
     or ah, ah
@@ -2038,7 +2092,8 @@ fs_fm:
     jc .send                    ; (the cap: it and the rest stay dirty)
     not ah
     and [fs_dirty], ah
-    jmp short .v
+    test byte [fs_dirty], 7Fh   ; (the last of them served: the rest of the
+    jnz .v                      ; order is not looked through)
 .send:
     mov cx, bp
     pop bp
@@ -2063,9 +2118,10 @@ fs_fm:
 .r:
     ret
 
-; the serving order - the effect, lead, drums, bass, chord - each voice with
-; its bit of fs_dirty; the music voices' records; a channel's modulator slot
-fs_order:  dw 6 | 40h << 8, 0 | 01h << 8, 5 | 20h << 8, 1 | 02h << 8
+; the serving order - the effect (fs_fm's own lines), then lead, drums, bass,
+; chord - each voice with its bit of fs_dirty; the music voices' records; a
+; channel's modulator slot
+fs_order:  dw 0 | 01h << 8, 5 | 20h << 8, 1 | 02h << 8
             dw 2 | 04h << 8, 3 | 08h << 8, 4 | 10h << 8, 0
 fs_vrec:
 %assign FS_I 0

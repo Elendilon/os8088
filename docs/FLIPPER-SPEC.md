@@ -6356,8 +6356,9 @@ frame reached one step in four late. A second step ahead bought nothing at any t
 - The late frames of the VGA: three or four strikes in a frame with a flipper's
   pose under the ball, and now and then a call of the displays' late pass that takes
   twice what it was given (2 of 1,200 calls: not explained).
-- The sequencer, 6k clocks a frame in the mean with the kernel's tone calls. It steps
-  once or twice a frame, so there is nothing to batch.
+- The sequencer, 6k clocks a frame in the mean with the kernel's tone calls (4.7k since
+  118.8, which says where they go). It steps once or twice a frame, so there is nothing
+  to batch.
 
 | free memory in play, KB, 640KB machines | VGA | CGA | Hercules |
 |---|---|---|---|
