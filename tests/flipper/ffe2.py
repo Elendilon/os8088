@@ -46,7 +46,7 @@ RATE = {"vga": 140, "cga": 120, "herc": 100}
 FIELDS = ["x", "y", "vx", "vy", "level", "state", "fp0", "fp1", "fp2", "score",
           "drops", "gate", "ball", "mode", "locks", "mult", "fin", "fin_v"]
 SNAP = struct.Struct("<iihhHHHHHIHHHHHHHIH")        # the 18, and the step count's low word
-BATCH = 48                                    # ffeng.asm FFE_TBATCH
+BATCH = 40                                    # ffeng.asm FFE_TBATCH
 RUN = 64                                      # ...and the images of a replay between two holds of the host's
 NEV = 8                                       # a step's events that are compared one by one (their count always)
 TCAM = struct.Struct("<HHHBxH")                     # ffe_tlogcam's record: FFE_TCAM bytes
