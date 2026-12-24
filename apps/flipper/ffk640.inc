@@ -641,7 +641,7 @@ ffk_soft:
 ffp_ball_step:
     mov word [ffp_vdirty], 0    ; (and [ffp_clean])
     ; --- 2. forces: one compare outside the slots and the wind. IN REGISTERS:
-    ; SI, DI = the velocity, AX, DX = its sizes ----------------------------------
+    ; SI, DI = the velocity ------------------------------------------------------
     mov si, [ffs_vx]
     mov di, [ffs_vy]
     mov al, [ffs_reg]
@@ -650,17 +650,41 @@ ffp_ball_step:
 .g:
     add di, [ffq + FFQ_G]
 .sz:
-    FP_SIZE                     ; ONE COMPARE says that a speed has no drag to
-    cmp ax, [ffp_vlim]          ; lose, is in the limit and moves whole
-    ja .szl
+    ; ONE COMPARE says that a speed has no drag to lose, is in the limit and
+    ; moves whole ([ffp_vlim]); and THE TWO SIZES ADDED say it of the measure,
+    ; which is the greater and 3/8 of the lesser and so never over their sum: 96
+    ; steps of 100 have no measure made (FLIPPER-SPEC 118.5). The sum is in a
+    ; word: a speed is held to VMAX at a step's end, and what is added or written
+    ; behind that is a constant of the table's. Nothing reads the measure after
+    ; this on 640K ([ffp_m] is Event Horizon's)
+    mov ax, si
+    FP_ABS
+    mov bx, ax                  ; BX = |vx|
+    mov ax, di
+    FP_ABS
+    add ax, bx
+    cmp ax, [ffp_vlim]
+    ja .szm
+.whole:
     mov [ffs_vy], di
-    mov [ffp_m], ax
     jmp .mvq
-.szl:                           ; v -= shr(v, DRAG_SH), toward zero, both
-    FS_DRAG
+.szm:                           ; the measure itself, from the sizes: AX = |vy|
+    sub ax, bx
+    cmp bx, ax
+    jb .szg
+    xchg bx, ax                 ; (AX the greater)
+.szg:
+    mov dx, bx
+    shl dx, 1
+    add dx, bx
+    mov cl, 3
+    shr dx, cl
+    add ax, dx
+    cmp ax, [ffp_vlim]
+    jbe .whole
+    FS_DRAG                     ; v -= shr(v, DRAG_SH), toward zero, both
     cmp ax, [ffq + FFQ_VMAX]
     ja .slim
-    mov [ffp_m], ax
     jmp short .mv
 .force:
     cmp al, FFKR_SLOT
@@ -680,9 +704,8 @@ ffp_ball_step:
     jmp .g
 .slim:                          ; over the limit: slowed until it is not
     call ffp_clamp
-    mov [ffp_m], ax
-    mov si, [ffs_vx]
     mov di, [ffs_vy]
+    mov si, [ffs_vx]
     ; --- 3. the move, and a chip touched goes; 4. the flippers of the ball's band --
     FS_MOVE
     ; --- 5. what the ball is over, and the round things that are only there -----
