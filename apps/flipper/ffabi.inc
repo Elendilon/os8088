@@ -75,7 +75,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; offset of the FFE_TABSZ bytes it keeps for a
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
-FFE_TABSZ   equ 34816           ; (the whole head is read there first)
+FFE_TABSZ   equ 35328           ; (the whole head is read there first; 34,816 + 512: FLIPPER-SPEC 118)
 FFE_KMAPP   equ FFE_TABP + 2    ; ...and of the 16 bytes OSAPI_KEY_MAP fills
                                 ; before every FFE_FRAME
 FFE_SCOREP  equ FFE_KMAPP + 2   ; ...and two words: where the score is, and the
