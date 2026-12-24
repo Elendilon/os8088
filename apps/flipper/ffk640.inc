@@ -77,13 +77,17 @@ ffk_patches:
     mov cl, dh                  ; CL = i, CH = tries
     mov ch, 2
 .i:
-    mov al, dl                  ; k = j x 8 + i: is it up?
+    mov bl, dl                  ; k = j x 8 + i: is it up? Byte j, bit i of the
+    xor bh, bh                  ; bank's 24 (ffk_chipq's answer, in line)
+    mov al, 1
+    shl al, cl
+    test [ffs_drops + bx], al
+    jz .n
+    mov al, dl
     shl al, 1
     shl al, 1
     shl al, 1
     add al, cl
-    call ffk_chipq
-    jz .n
     mov [ffk_k], al
     mov bl, cl                  ; the cell from the chip's own corner
     xor bh, bh
@@ -636,8 +640,160 @@ ffk_soft:
     ret
 
 ; =============================================================================
-; ffp_ball_step - KSim.ball_step(keys)
+; ffp_step - KSim.step(keys): AL = the step's input byte (FFI_*).
+;
+; ITS USUAL WAY IS ONE PIECE (FLIPPER-SPEC 118.5): it falls into the ball's step,
+; that ends in the rules by a jump, and the rules end the step (ffp_rules.last1).
+; Nothing is called on it but the flippers, the move and a flipper's hit. What a
+; step does seldom is ffk_stepc, in front of it, out of its way.
 ; =============================================================================
+ffk_stepc:                      ; DL = the state, kept
+.bug:                           ; it walks a place on, or is back at the first
+    mov ax, [ffq + FFQ_BUG_T]
+    cmp word [ffs_mode], FFKP_DEBUG
+    jne .bg1
+    shr ax, 1
+.bg1:
+    mov [ffs_bug_t], ax
+    mov ax, [ffs_bug_i]
+    inc ax
+    cmp word [ffs_bug_on], 0
+    jne .bg2
+    mov word [ffs_bug_on], 1
+    mov al, 13
+.bg2:
+    cmp al, 13
+    jb .bg3
+    xor ax, ax
+.bg3:
+    mov [ffs_bug_i], ax
+    jmp ffp_step.nbug
+.fill:                          ; the bank fills again once the ball is clear
+    dec word [ffs_drop_t]       ; of it
+    jnz .fd
+    or dl, dl
+    jnz .refill
+    mov si, ffs_x
+    call ffp_at
+    call ffp_cxrow
+    jc .refill
+    inc si
+    inc si
+    cmp si, [ffo + FFO_BANK]
+    jb .refill
+    sub si, 4
+    cmp si, [ffo + FFO_BANK + 4]
+    jge .refill
+    inc di
+    inc di
+    cmp di, [ffo + FFO_BANK + 2]
+    jb .refill
+    sub di, 4
+    cmp di, [ffo + FFO_BANK + 6]
+    jge .refill
+    mov word [ffs_drop_t], 1
+    jmp short .fd0
+.refill:
+    call ffk_refill
+    mov word [ffs_found], 0
+.fd0:
+    mov dx, [ffs_state]
+.fd:
+    jmp ffp_step.nfill
+.nudge:
+    mov al, [ffs_lastkeys]      ; on its press
+    not al
+    and al, [ffs_keys]
+    test al, FFI_NL | FFI_NR | FFI_NU
+    jz .go0
+    cmp word [ffs_nudge_cool], 0
+    jne .go0
+    mov bx, [ffq + FFQ_NUDGE_COOL]
+    mov [ffs_nudge_cool], bx
+    mov bx, [ffq + FFQ_NUDGE]
+    test al, FFI_NL
+    jz .n1
+    sub [ffs_vx], bx
+.n1:
+    test al, FFI_NR
+    jz .n2
+    add [ffs_vx], bx
+.n2:
+    test al, FFI_NU
+    jz .n3
+    sub [ffs_vy], bx
+.n3:
+    FP_EMIT FFEV_NUDGE
+.go0:
+    jmp ffp_ball_step
+.t2:
+    inc word [ffs_t + 2]
+    jmp short ffp_step.t
+.np:                            ; no loose ball
+    cmp dl, FFST_OVER           ; (the game over: the flippers alone move)
+    je .over
+    cmp dl, FFST_FREEZE
+    jne ffp_step.nc0
+    cmp word [ffs_nudge_cool], 0
+    je .hold
+    dec word [ffs_nudge_cool]
+.hold:
+    call ffp_held
+    jmp ffp_rules
+.over:
+    jmp ffp_rules.last
+.pc:
+    call ffp_pc_move
+    mov dx, [ffs_state]
+    jmp short ffp_step.npc
+.cool:
+    dec word [ffs_nudge_cool]
+    jmp short ffp_step.nc
+.bugj:
+    jmp .bug
+.fillj:
+    jmp .fill
+.nudgej:
+    jmp .nudge
+ffp_step:
+..@ffp_t_step0:
+    inc word [ffs_t]
+    jz ffk_stepc.t2
+.t:
+    mov word [ffs_nev], 0
+    mov [ffs_keys], al
+    call ffp_flippers_move
+..@ffp_t_fm1:
+    mov dx, [ffs_state]         ; DL = the state, to the ball's step
+    or dl, dl                   ; (FFST_PLAY is 0: a loose ball asks nothing more
+    jnz ffk_stepc.np            ; of it)
+.nc0:
+    cmp word [ffs_nudge_cool], 0
+    jne ffk_stepc.cool
+.nc:
+    mov ax, [ffs_pch]           ; what goes on by itself, and HLT stops
+    or ax, [ffs_pcv]
+    jnz ffk_stepc.pc
+.npc:
+    dec word [ffs_bug_t]
+    jz ffk_stepc.bugj
+.nbug:
+    cmp word [ffs_drop_t], 0
+    jne ffk_stepc.fillj
+.nfill:
+    or dl, dl
+    jnz ffk_stepc.hold
+    test byte [ffs_keys], FFI_NL | FFI_NR | FFI_NU
+    jnz ffk_stepc.nudgej
+%if FFST_PLAY != 0
+ %error "ffp_step tests the state for 0"
+%endif
+; -----------------------------------------------------------------------------
+; ffp_ball_step - KSim.ball_step(keys). ffp_step's own end, and no routine: it
+; leaves for the rules, by ffp_rules.play with the ball still loose and by
+; ffp_rules.held where it was taken (the drain, the drive, the bus)
+; -----------------------------------------------------------------------------
+..@ffp_t_ball0:
 ffp_ball_step:
     mov word [ffp_vdirty], 0    ; (and [ffp_clean])
     ; --- 2. forces: one compare outside the slots and the wind. IN REGISTERS:
@@ -717,24 +873,25 @@ ffp_ball_step:
     jne .rnew
     mov al, [ffs_reg]
     cmp al, FFKR_SWITCH         ; ...and over, unless the region is one of the
-    jb .r                       ; seven that are asked every step
-    cmp al, FFKR_BUG
-    jbe .every
+    jae .evq                    ; seven that are asked every step
 .r:
-    ret
-.every:
+    jmp ffp_rules.play
+.evq:
+    cmp al, FFKR_BUG
+    ja .r
     mov [ffk_r], al
     jmp .body
 .rnew:                          ; another cell of the regions' grid
     mov [ffp_rkey], ax
     call .grid
-    mov [ffk_r], al
     cmp al, [ffs_reg]
-    jne .body
+    jne .rset
     cmp al, FFKR_SWITCH
     jb .r
     cmp al, FFKR_BUG
     ja .r
+.rset:
+    mov [ffk_r], al
     jmp short .body
     FS_CELLS 150
 .body:
@@ -797,33 +954,39 @@ ffp_ball_step:
                                 ; under. Out of its band it is 0 already)
 .c2:
     mov al, [ffk_r]
+    cmp al, [ffs_reg]
+    jne .chg
+    cmp al, FFKR_LAST_EDGE      ; the region it was over: nothing comes of it but
+    jbe .r                      ; in those that are asked every step
+    xor ah, ah
+    mov bx, ax                  ; BX = was
+    jmp short .takes
+.chg:
     xor ah, ah
     mov bx, [ffs_reg]           ; BX = was
     mov [ffs_reg], ax
     cmp al, FFKR_LAST_EDGE
     ja .takes
-    cmp ax, bx                  ; things that happen as the ball comes onto them
-    je .r2
-    cmp al, FFKR_INLANE
+    cmp al, FFKR_INLANE         ; things that happen as the ball comes onto them
     jb .r2
     jne .e1
     FP_EMIT FFEV_INLANE
-    ret
+    jmp short .r2
 .e1:
     cmp al, FFKR_SLIDE
     jb .outl
     jne .roof
     FP_EMIT FFEV_SLIDE
-    ret
+    jmp short .r2
 .roof:
     FP_EMIT FFEV_ROOF
 .r2:
-    ret
+    jmp ffp_rules.play
 .outl:
     cmp word [ffs_vy], 0        ; (not on the way up from the switch)
     jle .r2
     FP_EMIT FFEV_OUTLANE
-    ret
+    jmp short .r2
 .takes:
     cmp al, FFKR_BUS            ; things that take the ball: every step
     ja .gate
@@ -838,7 +1001,8 @@ ffp_ball_step:
     mov ax, [ffq + FFQ_SERVE_T]
     mov [ffs_timer], ax
     FP_EMIT FFEV_DRAIN
-    ret
+.taken:
+    jmp ffp_rules.held
 .switch:
     cmp word [ffs_kickback], 0
     je .r2
@@ -855,7 +1019,7 @@ ffp_ball_step:
     neg ax
     mov [ffs_vy], ax
     FP_EMIT FFEV_KICKBACK
-    ret
+    jmp short .r2
 .drive:
     cmp al, FFKR_DRIVE
     jne .bus
@@ -870,7 +1034,7 @@ ffp_ball_step:
     mov word [ffs_clip], FFKC_DISK
     mov al, [ffs_next_mode]
     FP_EMIT FFEV_DISK, al
-    ret
+    jmp ffp_rules.held
 .bus:
     mov word [ffs_from_play], 1
     mov ax, -1                  ; left if it is right of x 88, else right
@@ -880,7 +1044,8 @@ ffp_ball_step:
     ja .b1
     neg ax
 .b1:
-    jmp ffp_onto_bus
+    call ffp_onto_bus
+    jmp ffp_rules.held
 .gate:
     cmp ax, bx
     je .r3
@@ -893,136 +1058,7 @@ ffp_ball_step:
     sub al, FFKR_GATE1 - 8      ; 8: from below
     FP_EMIT FFEV_SLOT, al
 .r3:
-    ret
-
-; =============================================================================
-; ffp_step - KSim.step(keys): AL = the step's input byte (FFI_*)
-; =============================================================================
-ffp_step:
-..@ffp_t_step0:
-    inc word [ffs_t]
-    jnz .t
-    inc word [ffs_t + 2]
-.t:
-    mov word [ffs_nev], 0
-    mov [ffs_keys], al
-    call ffp_flippers_move
-..@ffp_t_fm1:
-    mov dx, [ffs_state]
-    cmp dl, FFST_OVER           ; (the game over: the flippers alone move)
-    je .last
-    cmp word [ffs_nudge_cool], 0
-    je .nc
-    dec word [ffs_nudge_cool]
-.nc:
-    cmp dl, FFST_FREEZE         ; what goes on by itself, and HLT stops
-    je .hold
-    mov ax, [ffs_pch]
-    or ax, [ffs_pcv]
-    jnz .pc
-.npc:
-    dec word [ffs_bug_t]
-    jz .bug
-.nbug:
-    cmp word [ffs_drop_t], 0
-    jne .fill
-.nfill:
-    cmp word [ffs_state], FFST_PLAY
-    jne .hold
-    test byte [ffs_keys], FFI_NL | FFI_NR | FFI_NU
-    jnz .nudge
-.go:
-..@ffp_t_ball0:
-    call ffp_ball_step
-..@ffp_t_ball1:
-.rules:
-    call ffp_rules
-.last:
-    mov al, [ffs_keys]
-    mov [ffs_lastkeys], al
-..@ffp_t_step1:
-    ret
-.hold:
-    call ffp_held
-    jmp short .rules
-.pc:
-    call ffp_pc_move
-    jmp short .npc
-.bug:                           ; it walks a place on, or is back at the first
-    mov ax, [ffq + FFQ_BUG_T]
-    cmp word [ffs_mode], FFKP_DEBUG
-    jne .bg1
-    shr ax, 1
-.bg1:
-    mov [ffs_bug_t], ax
-    mov ax, [ffs_bug_i]
-    inc ax
-    cmp word [ffs_bug_on], 0
-    jne .bg2
-    mov word [ffs_bug_on], 1
-    mov al, 13
-.bg2:
-    cmp al, 13
-    jb .bg3
-    xor ax, ax
-.bg3:
-    mov [ffs_bug_i], ax
-    jmp short .nbug
-.fill:                          ; the bank fills again once the ball is clear
-    dec word [ffs_drop_t]       ; of it
-    jnz .nfill
-    cmp word [ffs_state], FFST_PLAY
-    jne .refill
-    mov si, ffs_x
-    call ffp_at
-    call ffp_cxrow
-    jc .refill
-    inc si
-    inc si
-    cmp si, [ffo + FFO_BANK]
-    jb .refill
-    sub si, 4
-    cmp si, [ffo + FFO_BANK + 4]
-    jge .refill
-    inc di
-    inc di
-    cmp di, [ffo + FFO_BANK + 2]
-    jb .refill
-    sub di, 4
-    cmp di, [ffo + FFO_BANK + 6]
-    jge .refill
-    mov word [ffs_drop_t], 1
-    jmp .nfill
-.refill:
-    call ffk_refill
-    mov word [ffs_found], 0
-    jmp .nfill
-.nudge:
-    mov al, [ffs_lastkeys]      ; on its press
-    not al
-    and al, [ffs_keys]
-    test al, FFI_NL | FFI_NR | FFI_NU
-    jz .go0
-    cmp word [ffs_nudge_cool], 0
-    jne .go0
-    mov bx, [ffq + FFQ_NUDGE_COOL]
-    mov [ffs_nudge_cool], bx
-    mov bx, [ffq + FFQ_NUDGE]
-    test al, FFI_NL
-    jz .n1
-    sub [ffs_vx], bx
-.n1:
-    test al, FFI_NR
-    jz .n2
-    add [ffs_vx], bx
-.n2:
-    test al, FFI_NU
-    jz .n3
-    sub [ffs_vy], bx
-.n3:
-    FP_EMIT FFEV_NUDGE
-.go0:
-    jmp .go
+    jmp ffp_rules.play
 
 ; =============================================================================
 ; ffx_reset - KSim.reset(): a new game (the state is all 0: ffp_reset)

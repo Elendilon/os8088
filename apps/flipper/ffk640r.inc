@@ -1,7 +1,7 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffk640r.inc - 640K's RULES: ksim.py's krules, relight,
 ; earn, fit, program and turbo_off, ported line for line (FLIPPER-SPEC 74).
-; Part of the table's own code (ffk640.asm); ffp_step calls ffp_rules once a
+; Part of the table's own code (ffk640.asm); ffp_step ends in ffp_rules, once a
 ; step, after the ball.
 ;
 ; The step's events are the list ([ffs_ev]), and what the rules raise joins
@@ -174,71 +174,81 @@ ffk_turbo_off:
     ret
 
 ; =============================================================================
-; ffp_rules - krules(S, keys)
+; ffp_rules - krules(S, keys), AND THE STEP'S END: ffp_step comes here by a jump
+; and this returns for it, the keys kept for the next step ([ffs_lastkeys]).
+;   ffp_rules   after a held ball's step (it may have been let go in it)
+;   .play       after a loose ball's step that left it loose: the state is not
+;               looked at
+;   .held       ...that took it (the drain, the drive, the bus): no play clock
+;   .last       no rules at all (the game over)
+; THE USUAL STEP FALLS STRAIGHT THROUGH (FLIPPER-SPEC 118.5): each clock is a
+; word in a register and a jump not taken, the keys are read once, and Turbo's
+; heat - the dear table's own - is the first thing asked after the two counts.
 ; =============================================================================
 ffp_rules:
     cmp word [ffs_state], FFST_PLAY ; the play clocks run only while a ball is
     jne .held                   ; loose
-    cmp word [ffs_mode_t], 0
-    jne .mode
+.play:
+..@ffp_t_ball1:
+    mov ax, [ffs_mode_t]
+    or ax, ax
+    jnz .mode
 .m1:
-    cmp word [ffs_save_t], 0
-    je .m2
-    dec word [ffs_save_t]
+    mov ax, [ffs_save_t]
+    or ax, ax
+    jnz .save
 .m2:
-    mov ax, [ffs_heat]          ; (0 with Turbo off and the bar empty)
-    or ax, [ffs_turbo]
-    jnz .heat
+    mov ax, [ffs_turbo]
+    or ax, ax
+    jnz .hup
+    or ax, [ffs_heat]           ; (0 with Turbo off and the bar empty)
+    jnz .cool
 .held:
-    cmp word [ffs_tilt_m], 0
-    je .h1
-    dec word [ffs_tilt_m]
+    mov ax, [ffs_tilt_m]
+    or ax, ax
+    jnz .tilt
 .h1:
-    test byte [ffs_keys], FFI_PLUNGE
+    mov al, [ffs_keys]          ; AL = the keys, to the step's end
+    test al, FFI_PLUNGE
     jnz .space
 .h2:
-    cmp word [ffs_nev], 0
-    jne .evj
+    mov bx, [ffs_nev]
+    or bx, bx
+    jnz .ev
+.last1:
+    mov [ffs_lastkeys], al
+..@ffp_t_step1:
     ret
-.evj:
-    jmp .ev
+.save:
+    dec ax
+    mov [ffs_save_t], ax
+    jmp short .m2
 .mode:
-    dec word [ffs_mode_t]
+    dec ax
+    mov [ffs_mode_t], ax
     jnz .m1
-    mov al, [ffs_mode]
-    FP_EMIT FFEV_PROGEND, al
-    mov cl, [ffs_mode]
-    mov word [ffs_mode], 0
-    cmp cl, FFKP_BOOTED
-    jne .run
-    mov word [ffs_progs], 0     ; the counts start over, the cards are kept
-    mov word [ffs_next_mode], 1
-    jmp short .m1
-.run:
-    dec cl                      ; run to its end: only then does it count
-    mov ax, 1
-    shl ax, cl
-    or [ffs_progs], ax
-    jmp short .m1
-.heat:
-    mov ax, [ffs_heat]
-    cmp word [ffs_turbo], 0
-    je .cool
+    jmp .mend
+.tilt:
+    dec ax
+    mov [ffs_tilt_m], ax
+    jmp short .h1
+.ev:                            ; BX = the events, x 2. A flipper's strike alone
+    cmp bx, 2                   ; has no line in ffk_rt: nothing is read, nothing
+    jne .evs                    ; is scored
+    cmp byte [ffs_ev + 1], FFEV_FLIP
+    je .last1
+.evs:
+    jmp .events
+.hup:                           ; Turbo: the heat rises by the card
     mov bx, [ffs_cards + 2 * FFKD_TURBO]
     shl bx, 1
-    add ax, [ffq + FFQ_HEAT_UP + bx]
+    mov ax, [ffq + FFQ_HEAT_UP + bx]
+    add ax, [ffs_heat]
     cmp ax, [ffq + FFQ_HEAT_MAX]
     jae .trip
     mov [ffs_heat], ax
     jmp short .held
-.trip:
-    mov ax, [ffq + FFQ_HEAT_MAX]
-    mov [ffs_heat], ax
-    mov word [ffs_hot], 1
-    FP_EMIT FFEV_HOT
-    call ffk_turbo_off
-    jmp .held
-.cool:
+.cool:                          ; AX = the heat
     mov dx, [ffq + FFQ_HEAT_DN]
     cmp word [ffs_hot], 0       ; (tripped, it cools by the card, and slowly)
     je .cl
@@ -252,36 +262,53 @@ ffp_rules:
     mov [ffs_hot], ax
 .c1:
     mov [ffs_heat], ax
+    jmp short .held
+.trip:
+    mov ax, [ffq + FFQ_HEAT_MAX]
+    mov [ffs_heat], ax
+    mov word [ffs_hot], 1
+    FP_EMIT FFEV_HOT
+    call ffk_turbo_off
     jmp .held
-.space:
+.mend:                          ; a program's time is up
+    mov al, [ffs_mode]
+    FP_EMIT FFEV_PROGEND, al
+    mov cl, [ffs_mode]
+    mov word [ffs_mode], 0
+    cmp cl, FFKP_BOOTED
+    jne .run
+    mov word [ffs_progs], 0     ; the counts start over, the cards are kept
+    mov word [ffs_next_mode], 1
+    jmp .m1
+.run:
+    dec cl                      ; run to its end: only then does it count
+    mov ax, 1
+    shl ax, cl
+    or [ffs_progs], ax
+    jmp .m1
+.space:                         ; (AL is kept to .h2)
     test byte [ffs_lastkeys], FFI_PLUNGE
     jnz .h2
     cmp word [ffs_cards + 2 * FFKD_TURBO], 0
     je .h2
     cmp word [ffs_tilted], 0
     jne .h2
-    mov ax, [ffs_state]
-    cmp al, FFST_PLAY
+    mov cx, [ffs_state]
+    cmp cl, FFST_PLAY
     je .sp1
-    cmp al, FFST_BUS
+    cmp cl, FFST_BUS
     jne .h2
 .sp1:
     cmp word [ffs_turbo], 0
     je .sp2
     call ffk_turbo_off
-    jmp .h2
+    jmp short .events           ; (an event of its own: the list is read)
 .sp2:
     cmp word [ffs_hot], 0
     jne .h2
     mov word [ffs_turbo], 1
     mov word [ffq + FFQ_STEPS], FFK_TURBO ; (five steps for four, from the next image)
     FP_EMIT FFEV_TURBOON
-.ev:                            ; (a flipper's strike alone has no line in ffk_rt:
-    cmp word [ffs_nev], 2       ; nothing is read, nothing is scored)
-    jne .events
-    cmp byte [ffs_ev + 1], FFEV_FLIP
-    jne .events
-    ret
 .events:
     ; --- the step's events, and those they raise --------------------------------
     xor ax, ax
@@ -359,7 +386,9 @@ ffp_rules:
     mov [ffs_score], ax
     mov [ffs_score + 2], dx
 .r:
-    ret
+.last:                          ; the step's end, from anywhere
+    mov al, [ffs_keys]
+    jmp .last1
 
 ; --- the events: AL = the argument, DI kept -------------------------------------------
 .chip:
