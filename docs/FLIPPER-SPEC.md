@@ -6808,7 +6808,8 @@ pages' words; `--k640` either of them on 640K. The step traces are as they were.
 
 The TEST engine opens with none of it (`[ffn_auto]` 0), as with attract, so that the checks
 written before drive a game as they did. A part may be 65,024 bytes, so it runs 48 steps a
-batch (64) and logs 104 bytes of each at most (128): some 1,500 are left.
+batch (64) and logs 104 bytes of each at most (128): some 1,500 are left. *(40 steps a batch
+since section 118: `FFE_TBATCH`, and `BATCH` in `ffe2.py` and `ffk2.py`.)*
 
 | bytes, beside the tree it was merged into | |
 |---|---|
