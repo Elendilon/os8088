@@ -48,6 +48,7 @@ ffv_zinit:
     mov word [ffv_prr], ffv_zrn
     mov word [ffv_prg], FFV_ZGCYC
     mov word [ffv_prge], FFV_ZGCYC + FFZ_NCYC * PG_SIZE
+    call ffv_prlist             ; (none is awake yet)
     push es
     push ds
     pop es
@@ -371,7 +372,11 @@ ffv_zwake:
     mov ax, [ffv_zwt]
 .l:
     and ax, [ffv_zw + FFPL_WAKE]
+    cmp ax, [ffv_pwant + FFPL_WAKE]
+    je .r
     mov [ffv_pwant + FFPL_WAKE], ax
+    call ffv_prlist             ; (ffv_pruns' list of them)
+.r:
     ret
 
 ; ffv_zst - state group SI (0..) shows frame [ffv_zw + FFPL_FR + SI] of the look's.
