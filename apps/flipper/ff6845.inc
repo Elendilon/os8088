@@ -82,6 +82,7 @@ FV_XBAND    equ 8               ; lines a band of a flipper's box
 FV_XPOOL    equ 1600            ; ...and the bytes all their spans have
 FV_XCOST    equ 3000            ; PIT counts one is given
 FV_FWALK    equ 45              ; ...and an entry of ffv_fresh's list
+FV_MENDN    equ 3               ; sprites an image mends beside the view (ffv_side)
 FV_MASK     equ FFB_HEAD        ; the roll segment: the four roll masks...
 FV_ROLL     equ FV_MASK + 4 * FV_RSZ ; ...then the frames, four shifts each
 FV_BLURO    equ FV_ROLL + FFB_NROLL * 4 * FV_RSZ ; blur, when it shares
@@ -347,11 +348,11 @@ ffv_v_rows:
     shr ax, cl
     mov [ffv_new], ax
     mov word [ffv_pendn], 0
+    call ffv_nlines
+    call ffv_leave              ; (what is owed, in the rows beside this view)
+    mov ax, [ffv_new]
     cmp ax, [ffv_top]
     je .r
-    call ffv_nlines
-    call ffv_leave              ; (what is owed to rows the view leaves)
-    mov ax, [ffv_new]
     mov cx, [ffv_vlo]
     sub cx, ax
     ja .up
@@ -514,10 +515,14 @@ ffv_sbox:
 
 ; ffv_leave - the view is about to be [ffv_new]'s: a sprite owed to the glass is
 ; paid in that view alone, so its lines in rows the view leaves are not held. Nor are
-; a display's that a page kept back still owes (115.6, 105.7). Clobbers AX, BX, DX,
-; SI, DI
+; a display's that a page kept back still owes (115.6, 105.7). Clobbers AX, BX, CX,
+; DX, SI, DI, BP, ES
+; A SPRITE THAT FFV_POSE HAS JUST TOLD ([ffv_gowe] 2: FLIPPER-SPEC 118.9) was not cut
+; from the rows held when it was told - the view it is paid in was not known - and is
+; seen to here (ffv_side)
 ffv_leave:
     call ffv_dtrim
+    mov byte [ffv_mends], FV_MENDN
     xor di, di
 .s:
     cmp di, [ffv_gln]
@@ -525,13 +530,100 @@ ffv_leave:
     mov bl, [ffv_gl + di]
     xor bh, bh
     inc di
-    cmp byte [ffv_gowe + bx], 0
-    je .s
-    call ffv_sbox
-    call ffv_vtrim
+    mov cl, [ffv_gowe + bx]
+    or cl, cl
+    jz .s
+    mov byte [ffv_gowe + bx], 1
+    call ffv_sbox               ; AX, DX = its lines
+    cmp cl, 2
+    je .told
+    call ffv_vtrim              ; (cut when it was told, for another view; or
+    jmp short .s                ; mended and never paid)
+.told:
+    push di
+    call ffv_side
+    pop di
     jmp short .s
 .r:
     ret
+
+; ffv_side - sprite BX, just told, its lines AX to DX: WHAT THE RING HOLDS OF IT
+; BESIDE THE VIEW. Its lines in the view are the payment's. Those beside it, in rows
+; that are on no glass now nor in the next view, are MENDED: its change to the ring
+; straight from the store, as the payment writes it - where the view is not going
+; the other way, its box meets no other's, and FV_MENDN an image - and stay held.
+; Else they are cut, as they were when it was told (FLIPPER-SPEC 90.1). 640K's middle
+; flipper lies across the view's top when the ball is on the right one: every pose
+; of a flip cut the six rows held above, 46k clocks to write again on a Hercules, and
+; the chase began with none. Clobbers all but BX, DS
+ffv_side:
+    cmp ax, [ffv_nl0]           ; (all of it in the view: the usual ones)
+    jb .out
+    cmp dx, [ffv_nl1]
+    jbe .r
+.out:
+    mov cl, [ffv_gp + bx]
+    cmp cl, [ffv_poset + bx]
+    je .r                       ; (the rows show it as it is asked for)
+    cmp bx, [ffv_lfst]
+    jae .cut
+    cmp byte [ffv_smt + bx], 0  ; (what its box meets would lose pixels there)
+    jne .cut
+    cmp byte [ffv_mends], 0
+    je .cut
+    mov si, [ffv_new]
+    cmp ax, [ffv_nl0]
+    jae .b
+    cmp si, [ffv_top]           ; ABOVE: not while rows above this view are on the
+    ja .cut                     ; glass (the view goes down, or the 6845 has another
+    cmp si, [ffv_crow]          ; row yet)
+    ja .cut
+    cmp si, [ffv_vlo]
+    jbe .b                      ; (none held there)
+    push dx
+    mov ax, [ffv_vlo]
+%rep FV_LSH
+    shl ax, 1
+%endrep
+    mov [ffv_wlo], ax
+    mov ax, [ffv_nl0]
+    mov [ffv_whi], ax
+    call .mend
+    pop dx
+.b:
+    cmp dx, [ffv_nl1]
+    jbe .r
+    mov si, [ffv_new]
+    cmp si, [ffv_top]           ; BELOW, the same
+    jb .cut2
+    cmp si, [ffv_crow]
+    jb .cut2
+    add si, FV_ROWS
+    cmp si, [ffv_vhi]
+    jae .r
+    mov ax, [ffv_nl1]
+    mov [ffv_wlo], ax
+    mov ax, [ffv_vhi]
+%rep FV_LSH
+    shl ax, 1
+%endrep
+    mov [ffv_whi], ax
+.mend:                          ; the lines [ffv_wlo], [ffv_whi] have of it
+    dec byte [ffv_mends]
+    push bx
+    mov al, [ffv_gp + bx]
+    push ax
+    call ffv_glass
+    pop ax
+    pop bx
+    mov [ffv_gp + bx], al       ; (the glass shows what it showed)
+    mov byte [ffv_gowe + bx], 3 ; (mended: one that is never paid is cut)
+.r:
+    ret
+.cut2:
+    call ffv_sbox
+.cut:
+    jmp ffv_vtrim
 
 ; -----------------------------------------------------------------------------
 ; ffv_ahead - ROWS AHEAD (FLIPPER-SPEC 90), in the time a frame has left before
@@ -1314,7 +1406,7 @@ ffv_v_pose:
     jmp short .out
 .box:
 %endif
-    call ffv_gowes              ; owed to the glass: FFV_BALLW, after the sync
+    call ffv_gowed              ; owed to the glass: FFV_BALLW, after the sync
     call ffv_stales             ; ...and the picture is behind
     cmp byte [ffv_lon], 0       ; (a loose thing may stand on it)
     je .out
@@ -1346,6 +1438,18 @@ ffv_v_pose:
 ; written after the beam, its old pose a refresh more. Loose things ([ffv_sy0]
 ; 0FFFFh: ffv_tabs) are last and as they were told: a thing's old place is put
 ; back before its new one is written, and both go over a prop that changed
+; [ffv_gowe]: 1 owed, and cut from the rows held beside the view; 2 owed and told by
+; FFV_POSE (ffv_gowed), whose rows beside the view wait for the view to be known
+; (ffv_leave, in FFV_ROWS; the payment, when it was told after that); 3 mended there
+ffv_gowed:
+    cmp byte [ffv_gowe + bx], 2
+    je ffv_gowes.r              ; (told twice before its rows)
+    ja ffv_gowes                ; (mended for the pose before: cut)
+    cmp byte [ffv_gowe + bx], 0
+    jne ffv_gowes
+    mov byte [ffv_nowed], 1
+    mov byte [ffv_gowe + bx], 2
+    jmp short ffv_gowes.in
 ffv_gowes:
     mov byte [ffv_nowed], 1
     push ax                     ; (rows of it that are held beside the view are
@@ -1357,6 +1461,7 @@ ffv_gowes:
     cmp byte [ffv_gowe + bx], 0
     jne .r
     mov byte [ffv_gowe + bx], 1
+.in:
     cmp byte [ffv_gin + bx], 0
     jne .r
     mov byte [ffv_gin + bx], 1
@@ -2435,9 +2540,15 @@ ffv_posew:
     jb .due                     ; one look a sprite, which are lamps by the dozen
     inc word [ffv_fi]
     mov byte [ffv_gin + bx], 0
-    cmp byte [ffv_gowe + bx], 0
-    je .f
-    mov byte [ffv_gowe + bx], 0
+    xor al, al
+    xchg al, [ffv_gowe + bx]
+    or al, al
+    jz .f
+    cmp al, 2                   ; (told after FFV_ROWS: its rows beside the view
+    jne .seen                   ; are cut now)
+    call ffv_sbox
+    call ffv_vtrim
+.seen:
     cmp bx, [ffv_lfst]          ; (a loose thing's: ffloose.inc)
     jae .loose
 .fbox:
@@ -4151,7 +4262,7 @@ ffv_fj:     times FV_FJSZ db 0  ; this card's FFC_FLIP
 ffv_pose:   times FFJ_MAXSPR2 db 0FFh ; the pose the PICTURE holds of each sprite
 ffv_poset:  times FFJ_MAXSPR2 db 0 ; ...the one asked for...
 ffv_gp:     times FFJ_MAXSPR2 db 0 ; ...the one the glass shows...
-ffv_gowe:   times FFJ_MAXSPR2 db 0 ; ...and whether the glass is owed it
+ffv_gowe:   times FFJ_MAXSPR2 db 0 ; ...and whether the glass is owed it (ffv_gowes)
 ffv_nspr:   dw 0                ; sprites this card has
 ffv_stale:  db 0                ; the picture is behind for some sprite
 ffv_dhold:  db 0                ; images a page that changes over may still be kept off it
@@ -4163,6 +4274,7 @@ ffv_dmore:  db 0                ; ...rows of it are still to come from the engin
 ffv_nxt:    dw 0                ; the line of what is owed that the next of those is due at
 ffv_dhv:    dw 0                ; ...the view's first line when it began
 ffv_nowed:  db 0                ; lines are owed to the glass
+ffv_mends:  db 0                ; ffv_leave: sprites it may still mend
     align 2, db 0
 ffv_bx0:    times BX_SIZE db 0
 ffv_bx1:    times BX_SIZE db 0
