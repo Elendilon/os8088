@@ -2,7 +2,7 @@
 
 `apps/flipper/ffsnd.inc` is included by the spine. What was published with the music (`fs_open`, `fs_song`, `fs_stop`, `fs_frame`, `fs_sfx`, `fs_vol`, `fs_close`, `FS_VARS`/`FSVAR`, `[fs_mode]`, `[fs_arm]`) is unchanged. This page is what was ADDED for the modes' music, the stings, the effects and the pause, and the numbers the engine needs. `MUSIC.md` is the account of the music itself.
 
-Every routine is near, wants DS = the including segment, preserves every register but the flags, and does nothing when no arm is open.
+Every routine is near, wants DS = the including segment, preserves every register but the flags, and does nothing when no arm is open. (`fs_frame` alone spends AX, BX, CX, DX, SI and DI since FLIPPER-SPEC 118.8: its callers load them afresh, and saving the six was 162 clocks of every frame.)
 
 ## Changing song
 
