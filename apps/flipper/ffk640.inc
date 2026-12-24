@@ -681,7 +681,7 @@ ffk_stepc:                      ; DL = the state, kept
     xor ax, ax
 .bg3:
     mov [ffs_bug_i], ax
-    jmp ffp_step.nbug
+    jmp .nbug
 .fill:                          ; the bank fills again once the ball is clear
     dec word [ffs_drop_t]       ; of it
     jnz .fd
@@ -713,7 +713,7 @@ ffk_stepc:                      ; DL = the state, kept
 .fd0:
     mov dx, [ffs_state]
 .fd:
-    jmp ffp_step.nfill
+    jmp .nfill
 .nudge:
     mov al, [ffs_lastkeys]      ; on its press
     not al
@@ -740,6 +740,28 @@ ffk_stepc:                      ; DL = the state, kept
     FFK_EMIT FFEV_NUDGE
 .go0:
     jmp ffp_ball_step
+.slow:                          ; one of the four is at work: each is asked
+    cmp word [ffs_nudge_cool], 0
+    je .nc
+    dec word [ffs_nudge_cool]
+.nc:
+    mov ax, [ffs_pch]           ; what goes on by itself, and HLT stops
+    or ax, [ffs_pcv]
+    jz .npc
+    call ffp_pc_move
+    mov dx, [ffs_state]
+.npc:
+    dec word [ffs_bug_t]
+    jnz .nbug
+    jmp .bug
+.nbug:
+    cmp word [ffs_drop_t], 0
+    je .nfill
+    jmp .fill
+.nfill:
+    or dl, dl
+    jnz .hold
+    jmp ffp_step.keys
 .t2:
     inc word [ffs_t + 2]
     jmp short ffp_step.t
@@ -747,7 +769,7 @@ ffk_stepc:                      ; DL = the state, kept
     cmp dl, FFST_OVER           ; (the game over: the flippers alone move)
     je .over
     cmp dl, FFST_FREEZE
-    jne ffp_step.nc0
+    jne .slow
     cmp word [ffs_nudge_cool], 0
     je .hold
     dec word [ffs_nudge_cool]
@@ -756,17 +778,10 @@ ffk_stepc:                      ; DL = the state, kept
     jmp ffp_rules
 .over:
     jmp ffp_rules.last
-.pc:
-    call ffp_pc_move
-    mov dx, [ffs_state]
-    jmp short ffp_step.npc
-.cool:
-    dec word [ffs_nudge_cool]
-    jmp short ffp_step.nc
+.slowj:
+    jmp .slow
 .bugj:
     jmp .bug
-.fillj:
-    jmp .fill
 .nudgej:
     jmp .nudge
 ffp_step:
@@ -778,25 +793,17 @@ ffp_step:
     mov [ffs_keys], al
     call ffp_flippers_move
 ..@ffp_t_fm1:
-    mov dx, [ffs_state]         ; DL = the state, to the ball's step
-    or dl, dl                   ; (FFST_PLAY is 0: a loose ball asks nothing more
-    jnz ffk_stepc.np            ; of it)
-.nc0:
-    cmp word [ffs_nudge_cool], 0
-    jne ffk_stepc.cool
-.nc:
-    mov ax, [ffs_pch]           ; what goes on by itself, and HLT stops
-    or ax, [ffs_pcv]
-    jnz ffk_stepc.pc
-.npc:
+    mov dx, [ffs_state]         ; DL = the state
+    or dl, dl                   ; (FFST_PLAY is 0)
+    jnz ffk_stepc.np
+    mov ax, [ffs_nudge_cool]    ; FOUR WORDS THAT ARE SELDOM ANYTHING, at once: the
+    or ax, [ffs_pch]            ; nudge's rest, the captive ball's height and
+    or ax, [ffs_pcv]            ; speed, the bank's refill (92 steps of 100)
+    or ax, [ffs_drop_t]
+    jnz ffk_stepc.slowj
     dec word [ffs_bug_t]
     jz ffk_stepc.bugj
-.nbug:
-    cmp word [ffs_drop_t], 0
-    jne ffk_stepc.fillj
-.nfill:
-    or dl, dl
-    jnz ffk_stepc.hold
+.keys:
     test byte [ffs_keys], FFI_NL | FFI_NR | FFI_NU
     jnz ffk_stepc.nudgej
 %if FFST_PLAY != 0

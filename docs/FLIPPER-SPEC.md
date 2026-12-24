@@ -5155,9 +5155,8 @@ them), the forces and the move cheaper.
 `ffp_rules` is `krules`, with `relight`, `earn`, `fit`, `program` and `turbo_off`
 under it. The step's events are the list, and what the rules raise joins its
 end and is read in its turn. The points of a step add up in 32 bits and are
-multiplied once. An event's code picks its lines by a table (`ffk_rt`).
-`ffk_score` adds to the score and stops it at 9,999,999: the step's points, and the ball's
-bonus. A chip knocked out in a tilt earns nothing, but the last one still sets `drop_t`.
+multiplied once. An event's code picks its lines by a byte a code (`ffk_ri`) into the
+eighteen there are (`ffk_rj`).
 Turbo is there too: it scores, heats, and runs the model five steps a frame for four
 (section 75).
 
