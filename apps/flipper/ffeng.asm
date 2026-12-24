@@ -30,7 +30,8 @@
 ;
 ; MEASURED by tests/flipper/ffe1.py at the ..@ffe_t_* labels, which cost the
 ; guest nothing: they are addresses (and `..@` keeps them out of the local
-; labels' scope).
+; labels' scope). tests/flipper/ffround.py has the ..@ffe_r_* ones too, and
+; every local label of the frame's own routines (FLIPPER-SPEC 118.6).
 ; =============================================================================
 
     cpu 8086
@@ -293,6 +294,7 @@ ffe_v_frame:
 .notest:
 %endif
     call ffe_keys
+..@ffe_r_keys1:
     or al, al
     jz .go
     jmp .out
@@ -314,15 +316,18 @@ ffe_v_frame:
     call ffe_play               ; the model's steps, and the ball they leave
 ..@ffe_t_cam:
     call ffe_camera             ; the view's top line
+..@ffe_r_ride:
     call [ffth + FFTH_RIDE]     ; (the ball on a drawn plunger: lower, 58.3)
 ..@ffe_t_pose:
     call ffe_poses              ; the flippers, as the model has them
 ..@ffe_t_rows:
     call ffe_rowsw              ; (the CGA: rows the half-view still shows)
+..@ffe_r_vrows:
     mov ax, [ffe_cam]
     mov cl, [ffe_set]
     xor ch, ch
     FFE_VCALL FFV_ROWS
+..@ffe_r_vrows1:
     call ffe_sec                ; (7 rows are 60k clocks: a look after them)
 ..@ffe_t_disp:
     test byte [ffe_set], FFS_PATH
@@ -354,11 +359,13 @@ ffe_v_frame:
     inc byte [ffe_bfl]
 .occ:
     call ffe_half               ; THE HALF-STEP (FLIPPER-SPEC 67): the view's
+..@ffe_r_half1:
     mov ax, [ffe_bcx]           ; and, with SI's FFG_BOX2, a first box of the
     mov dx, [ffe_bcy]           ; ball's; what follows is then its second
     mov cx, [ffe_bfr]
     push si
     FFE_VCALL FFV_BALLC
+..@ffe_r_ballc1:
     pop si
     test si, FFG_BOX2
     jnz ..@ffe_t_mid
@@ -427,6 +434,7 @@ ffe_v_frame:
     call ffe_dlate              ; ...and THE DISPLAYS, in what is left of it
 ..@ffe_t_dlate1:
     call ffe_ahead              ; ...and the ring's rows beside the view (90)
+..@ffe_r_ahead1:
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz ..@ffe_t_wait            ; a card that takes its start address as the
     call ffe_vout               ; retrace begins gets it now, well before -
@@ -553,7 +561,7 @@ ffe_v_frame:
 ; before it moves them), to the nearest refresh. Two when the frame was on
 ; time, three when it was late: the cycles are time's, so a late frame's
 ; step catches up. FFE_PALMAX at most - a launch's first frame, a hold: what
-; is over that is dropped, not chased. DX = FFV_PAL's. Clobbers BX
+; is over that is dropped, not chased. DX = FFV_PAL's. Clobbers BX, SI
 ; -----------------------------------------------------------------------------
 FFE_PALMAX  equ 6
 ffe_palt:
@@ -564,13 +572,15 @@ ffe_palt:
     mov ah, FFVP_LONG
 .h:
     xor cx, cx
+    xor dx, dx
     or al, al
-    jnz .r
+    jnz .on                     ; (a frame's second image: no tick, and no rise late)
     mov bx, [ffe_fpit]          ; (the count runs DOWN: old - new, borrowed
     sub bx, [ffe_vpit]          ; from the ticks)
     mov dx, [ffe_vsubs]
     sbb dx, [ffe_fsubs]
-    mov cx, [ffe_k + FFK_REFP]
+    mov si, [ffe_k + FFK_REFP]  ; SI = a refresh
+    mov cx, si
     shr cx, 1
     add bx, cx                  ; (to the nearest)
     adc dx, 0
@@ -578,22 +588,19 @@ ffe_palt:
 .c:
     or dx, dx
     jnz .s
-    cmp bx, [ffe_k + FFK_REFP]
+    cmp bx, si
     jb .r
 .s:
-    sub bx, [ffe_k + FFK_REFP]
+    sub bx, si
     sbb dx, 0
     inc cx
     cmp cl, FFE_PALMAX
     jb .c
 .r:
-    mov dx, [ffe_k + FFK_REFP]  ; DX = how much later in its refresh this rise was
-    shr dx, 1                   ; seen than the last (an interrupt in the wait
-    sub bx, dx                  ; for it), or 0
-    mov dx, 0
+    shr si, 1                   ; DX = how much later in its refresh this rise was
+    xor dx, dx                  ; seen than the last (an interrupt in the wait
+    sub bx, si                  ; for it), or 0
     jbe .on
-    or al, al
-    jnz .on
     mov dx, bx
 .on:
     ret
@@ -604,9 +611,18 @@ ffe_palt:
 ; FFV_POSE when that is not the pose shown. Asked for EVERY image, before
 ; the rows and the ball's box: a flipper that has moved is drawn in the image
 ; its steps were taken for, never a frame late, because the ball is where a
-; flipper at that place put it. Clobbers everything but DS
+; flipper at that place put it. Clobbers everything but DS (ES = DS on the way out
+; of its own part)
 ; -----------------------------------------------------------------------------
 ffe_poses:
+    push ds                     ; NO FLIPPER HAS MOVED (most images): one compare of
+    pop es                      ; their places, and the walk (FLIPPER-SPEC 118.6)
+    mov si, ffs_fp
+    mov di, ffe_pfp
+    mov cx, [ffe_nfl2]
+    shr cx, 1
+    repe cmpsw
+    je ..@ffe_r_props
     xor bx, bx
 .f:
     mov ax, [ffs_fp + bx]
@@ -628,6 +644,7 @@ ffe_poses:
     cmp bx, [ffe_nfl2]
     jb .f
     ; THE PROPS (FLIPPER-SPEC 16, 19): the table's walk
+..@ffe_r_props:
     jmp [ffth + FFTH_PROPS]
 
 ; ffe_setpose - sprite BX / 2 is to be shown in pose AX: FFV_POSE when that
@@ -765,22 +782,22 @@ ffe_inview:
 ; -----------------------------------------------------------------------------
 ffe_queue:
     mov byte [ffe_wcn], 0
+    cmp byte [ffe_pqn], 0
+    jne .go
+    ret
+.go:
     ; THE LAST IMAGE'S BALL IS KEPT EVERY IMAGE, not only in one with
     ; something due (FLIPPER-SPEC 58.4): it was kept here below .go, so the
     ; first image of a queue reckoned the ball's lines from a place images
     ; old - and a lamp that changed in the image a ball left it (SHOOT AGAIN,
     ; dark at the drain since one save a ball) was committed under the box
-    ; that erases the ball, which then put the old pose back
+    ; that erases the ball, which then put the old pose back. It is ffe_dlate's
+    ; copy now ([ffe_dcx], [ffe_dcy]: made at the end of every image), and an
+    ; image with nothing due reads neither (FLIPPER-SPEC 118.6)
     mov ax, [ffe_bcy]
-    mov dx, ax
-    xchg dx, [ffe_pby]
+    mov dx, [ffe_dcy]
     mov cx, [ffe_bcx]
-    mov bx, cx
-    xchg bx, [ffe_pbx]
-    cmp byte [ffe_pqn], 0
-    jne .go
-    ret
-.go:
+    mov bx, [ffe_dcx]
     mov byte [ffe_promo], 0
     cmp ax, dx                  ; the lines the ball's boxes may be on
     jbe .b1
@@ -1462,15 +1479,15 @@ FFE_OWNWAIT equ 12               ; images without: then it is asked all the same
 ; -----------------------------------------------------------------------------
 ffe_dlate:
     mov byte [ffe_dlw], 0
-    mov al, [ffe_hide]          ; (the last image's ball, for ffe_dbox: kept
-    xchg al, [ffe_dch]          ; EVERY image - the box on the glass is the
-    mov [ffe_dph], al           ; last image's, whether or not this pass had
-    mov ax, [ffe_bcx]           ; anything to do in it)
-    xchg ax, [ffe_dcx]
-    mov [ffe_dpx], ax
-    mov ax, [ffe_bcy]
-    xchg ax, [ffe_dcy]
-    mov [ffe_dpy], ax
+    call .pass
+    mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
+    mov [ffe_dch], al           ; ffe_queue, ffe_display): kept EVERY image, whether or
+    mov ax, [ffe_bcx]           ; not the pass had anything to do in it - and AFTER the
+    mov [ffe_dcx], ax           ; pass, which reads the last image's here (it kept a
+    mov ax, [ffe_bcy]           ; second copy, three words exchanged an image:
+    mov [ffe_dcy], ax           ; FLIPPER-SPEC 118.6)
+    ret
+.pass:
     test byte [ffe_set], FFS_PATH
     jnz .r
     test byte [ffe_set], FFS_RATE2 ; (every refresh: the frame's second image
@@ -1495,7 +1512,6 @@ ffe_dlate:
     mov byte [ffe_dst], 0
 .go1:
     mov byte [ffe_dln], 3
-    call ffe_dbox
 .line:
     cmp byte [ffe_dpend], 0
     je .write
@@ -1540,7 +1556,10 @@ ffe_dlate:
     jbe .w1
     mov ax, FFE_DLCHUNK
 .w1:
-    mov dl, [ffe_dby]           ; a ball's box by a display (ffe_dbox)
+    push ax                     ; a ball's box by a display (ffe_dbox): looked at when a
+    call ffe_dbox               ; call is to be made, not in a pass that has no time for
+    pop ax                      ; one - at every refresh that is most of them
+    mov dl, [ffe_dby]           ; (FLIPPER-SPEC 118.6)
     xor dh, dh
     mov cx, [ffe_cam]           ; ...and the lines the view moves in it (a
     sub cx, [ffe_shown]         ; card that owes its rows to the glass pays
@@ -1625,10 +1644,10 @@ ffe_dbox:
     shr di, 1
     inc di
     inc di                      ; DI = the lines round a ball's centre
-    cmp byte [ffe_dph], 0
+    cmp byte [ffe_dch], 0
     jne .now                    ; (none was drawn in the last image)
-    mov ax, [ffe_dpx]
-    mov dx, [ffe_dpy]
+    mov ax, [ffe_dcx]
+    mov dx, [ffe_dcy]
     call .one
     cmp byte [ffe_hf], 2        ; (shown halfway too: FLIPPER-SPEC 67)
     jb .now
@@ -1754,7 +1773,7 @@ ffe_passed:
 ; ffe_period - this frame's period in PIT counts, [ffe_per] (a dword), from
 ; the samples ffe_vr took at this rise and at the last frame's; a period over
 ; 2.5 refreshes is a MISS (bz_presented's sum, in whole ticks of 65,536).
-; Clobbers AX, DX
+; Clobbers AX, BX, DX
 ; -----------------------------------------------------------------------------
 ffe_period:
     mov ax, [ffe_fpit]          ; the count runs DOWN: old - new, borrowed
@@ -1768,13 +1787,11 @@ ffe_period:
     or dx, dx
     jnz .miss
     mov dx, [ffe_k + FFK_REFP]  ; 2.5 refreshes
+    mov bx, dx
+    shr bx, 1
     shl dx, 1
     jc .base
-    push ax
-    mov ax, [ffe_k + FFK_REFP]
-    shr ax, 1
-    add dx, ax
-    pop ax
+    add dx, bx
     jc .base
     cmp ax, dx
     jbe .base
@@ -3605,13 +3622,10 @@ ffe_dlw:    db 0                ; the late pass worked in this image
 ffe_dage:   db 0                ; images running in which rows waited and
                                 ; none was written (ffe_display's bound)
 ffe_dby:    db 0                ; a ball's box is by a display (ffe_dbox)
-ffe_dph:    db 0                ; the last image's ball: hidden...
-ffe_dch:    db 0                ; (...and this image's, for the next)
+ffe_dch:    db 0                ; the last image's ball: hidden...
     align 2, db 0
-ffe_dpx:    dw 0                ; ...its x...
-ffe_dpy:    dw 0                ; ...and its line
-ffe_dcx:    dw 0                ; (this image's, for the next)
-ffe_dcy:    dw 0
+ffe_dcx:    dw 0                ; ...its x...
+ffe_dcy:    dw 0                ; ...and its line (ffe_dlate's, at an image's end)
 ffe_dln:    db 0                ; ...and the lines it may still send
     align 2, db 0
 ffe_clipk:  dw 0                ; ...and how many are to have been decoded by
@@ -3655,8 +3669,6 @@ ffe_wn:     db 0
 ffe_flact:  db 0                ; a flash is counting
             align 2
 ffe_blinkn: dw 0                ; steps it stays (FFJ_BLINK)
-ffe_pby:    dw 0                ; the ball's line, the last walk
-ffe_pbx:    dw 0                ; ...and its x
 ffe_wx0:    dw 0                ; the ball's bytes across, with FFW_BALL
 ffe_wx1:    dw 0
 ffe_ix0:    dw 0                ; a sprite's bytes across (ffe_inview)

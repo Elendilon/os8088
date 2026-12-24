@@ -1509,6 +1509,7 @@ fd_n_end:
     js .nx
     sub ah, al
     inc ah                      ; AH = its bytes
+    mov si, dx                  ; (what is left, for a row that does not fit)
     sub dx, FD_ROWC             ; what the row costs: itself...
     jc .over
     sub dl, ah                  ; ...and its bytes
@@ -1519,9 +1520,13 @@ fd_n_end:
     mov al, [%3]
     cmp al, [fd_nd0]
     pop ax
-    jne .stop                   ; over, and something has gone
-    xor dx, dx
-.take:
+    mov dx, si                  ; OVER, AND SOMETHING HAS GONE: what is left is what
+    jne .stop                   ; was left before this row. DX went on to [fd_bl] as
+    xor dx, dx                  ; it stood, BELOW 0 - 65,000 units "left" - and
+.take:                          ; ffv_dlate, which writes the other display first
+                                ; when the view is nearly at it, then gave the
+                                ; display shown all of that: every row it owed, 48k
+                                ; clocks, in a pass given 18k (FLIPPER-SPEC 118.6)
     mov word [bx + %1], 0xFF10
     mov si, bx
     shl si, 1

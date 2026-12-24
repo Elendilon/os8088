@@ -448,7 +448,8 @@ What 1 and 2 choose begins as the options and the machine say (101.3).
 The map skips E0 prefixes (SPEC.md 9.7.3), so an enhanced keyboard's grey
 arrows read as the keypad's and its fake shifts are not seen at all.
 
-Keys are read once a frame through `OSAPI_KEY_MAP`; a setting changes on a
+Keys are read through `OSAPI_KEY_MAP`, in a frame that a key's interrupt came before and
+the one after (118.6: no other frame asks, in real mode); a setting changes on a
 key's press. (A Shift's press is seen however short it is: section 100.)
 
 ### 8.4 The camera
@@ -1262,7 +1263,8 @@ the engine does, and it leaves the bracket for the window, as Esc does.
 
 ## 22. The keys (E6)
 
-The engine's keys are `OSAPI_KEY_MAP` (SPEC.md 9.7.3), asked once a frame: the
+The engine's keys are `OSAPI_KEY_MAP` (SPEC.md 9.7.3), asked once a frame *(since 118.6: in
+the frames a key's interrupt came before, and the buffer drained there too)*: the
 keys HELD at that instant. So a key pressed and let go between two frames
 was never in the map - a flipper that did not flip - and a long frame makes
 the gap longer. Two things follow:
@@ -6357,7 +6359,8 @@ frame reached one step in four late. A second step ahead bought nothing at any t
 
 - The late frames of the VGA: three or four strikes in a frame with a flipper's
   pose under the ball, and now and then a call of the displays' late pass that takes
-  twice what it was given (2 of 1,200 calls: not explained).
+  twice what it was given (2 of 1,200 calls: not explained then; 118.6 has it, a budget
+  that went under 0, and it is mended).
 - The sequencer, 6k clocks a frame in the mean with the kernel's tone calls (4.7k since
   118.8, which says where they go). It steps once or twice a frame, so there is nothing
   to batch.

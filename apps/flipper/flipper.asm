@@ -218,6 +218,7 @@ ff_key9:
     mov al, [KB_SHIFTS]
     push cs
     pop ds
+    mov byte [ff_kneed], 2      ; (a key went down or came up: the map is read anew)
     mov ah, al
     xchg al, [ff_kshf]
     not al
@@ -238,6 +239,7 @@ ff_key9:
 ; processor does not look at the vectors there). ff_unhook9 - and given back, if it
 ; was. Both clobber AX, BX
 ff_hook9:
+    mov byte [ff_kneed], 2      ; (the first frame reads the map, whoever has the vector)
     cmp word [ff_link + FFL_KCB], 0
     jne .r
     push es
@@ -2143,6 +2145,20 @@ ff_main:
 ..@ff_t_loaded:
 .frame:
 ..@ff_t_frame:
+    ; NO KEY HAS GONE DOWN OR COME UP SINCE THE MAP WAS LAST READ (most frames:
+    ; FLIPPER-SPEC 118.6). The kernel's map changes in int 09h alone (SPEC.md
+    ; 9.7.3) and that is ours while the game runs (ff_key9), so the engine's
+    ; copy is the map still, the BIOS has typed nothing, no Shift is latched,
+    ; and help's mask has nothing new to take out: 1,600 clocks of asking. The
+    ; map is read in the frame of a key's interrupt AND THE ONE AFTER: the
+    ; first's copy has a typed key or a tapped Shift in it for that frame alone.
+    ; With no vector of ours (protected mode: FLIPPER-SPEC 27) every frame reads
+    cmp byte [ff_kneed], 0
+    je .nohelp
+    cmp word [ff_old9 + 2], 0
+    je .kread
+    dec byte [ff_kneed]
+.kread:
     push ds                     ; the frame's keys, straight into the engine
     mov di, [ff_ekmap]
     mov ds, [ff_eds]
@@ -3068,6 +3084,7 @@ FFVAR ff_klat, 2                ; a Shift seen down since the last frame: left, 
 FFVAR ff_old9, 4                ; int 09h's vector as it was (its segment 0: not ours)
 FFVAR ff_kshf, 1                ; the BIOS's Shift bits, at the last key
 FFVAR ff_khand, 2               ; ...and the Shifts the engine was handed last frame
+FFVAR ff_kneed, 1               ; frames that still read the key map: 2 at a key's interrupt
 FFVAR ff_ega, 1                 ; the display is an EGA (ff_pick)
 FFVAR ff_card, 1                ; FFK_*...
 FFVAR ff_mode, 1                ; ...and its FSXM_* (adjacent: one store)
