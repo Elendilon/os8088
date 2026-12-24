@@ -709,14 +709,21 @@ ffv_v_ballc:
     mov [ffv_top], bx           ; (and the highest and the lowest line of both)
     mov [ffv_bot], dx
     sub dx, bx
-    mov cx, bp                  ; how much of it is not the new box: under five
-    sub cx, [ffv_n + B_W]       ; rows, or an address and a row, and the union
-    shl cx, 1                   ; is the cheaper (a call is a dozen addresses')
-    shl cx, 1
-    add cx, dx
+    ; WHICH WAY (FLIPPER-SPEC 118.2). The union's way is four or five copies and the
+    ; other five to seven, each with its sums: measured, the other way is 2.0k clocks
+    ; dearer when the ball went straight up, down or across and 3.1k when it went both
+    ; ways, and saves the addresses the old box has alone and twice the union's corners.
+    ; At 30 to 34 clocks an address (a card with wait states; MartyPC's is 18) that is
+    ; the union for as many lines more than the new box as [ffv_ufar] has for so many
+    ; addresses more. It was "five rows, or an address and a row"
+    mov si, bp
+    sub si, [ffv_n + B_W]       ; SI = the union's addresses that are not the new
+    mov cx, dx                  ; box's, CX = its lines that are not
     sub cx, [ffv_n + B_H]
+    mov ax, si
+    or ax, cx
     jz .same0
-    cmp cx, 5
+    cmp cl, [ffv_ufar + si]
     ja .far
     jmp .union
 .far:
@@ -3186,6 +3193,7 @@ ffv_nfr     equ ffv_n + B_FR    ; their frames...
 ffv_ofr     equ ffv_o + B_FR
 ffv_nsh     equ ffv_n + B_SH    ; ...and shifts
 ffv_osh     equ ffv_o + B_SH
+ffv_ufar:   db 255, 9, 5, 3, 2, 1, 0, 0 ; the union's way: lines more, by addresses more
 ffv_uoy:    dw 0                ; .union: the old box's lines down in the union...
 ffv_uox:    dw 0                ; ...and its addresses in
     FV_DDATA
