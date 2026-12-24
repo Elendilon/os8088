@@ -25,6 +25,12 @@
 ;                  ([ffp_sb1], [ffp_sg1])
 ; =============================================================================
 
+; an event with no argument: FP_EMIT's, by one load (a byte less a place)
+%macro FFK_EMIT 1
+    mov ax, (%1) << 8
+    call ffp_emit
+%endmacro
+
 %define FS_SOFT ffk_soft
 %define FS_NOSIDES ffk_nosides1
 %define FS_BAND ffk_band
@@ -216,13 +222,17 @@ ffp_serve:
     mov si, ffo + FFO_WAIT
     call ffk_put
     call ffk_nosides
-    mov word [ffs_state], FFST_WAIT
     mov [ffs_clip], ax
     mov [ffs_bus_lock], ax
     mov [ffs_reg], ax
     mov [ffs_bonus_hold], ax
-    FP_EMIT FFEV_SERVE
-    ret
+    inc ax
+    mov [ffs_state], ax         ; (FFST_WAIT)
+    mov ax, FFEV_SERVE << 8
+    jmp ffp_emit
+%if FFST_WAIT != 1
+ %error "ffp_serve has FFST_WAIT in a register"
+%endif
 
 ; ffp_carry - KSim.carry(path): AX = 0 launch, 1 load. Clobbers AX
 ffp_carry:
@@ -257,8 +267,8 @@ ffp_onto_bus:
 .c:
     mov [ffs_clip], ax
     mov al, [ffs_from_play]
-    FP_EMIT FFEV_ONBUS, al
-    ret
+    mov ah, FFEV_ONBUS
+    jmp ffp_emit
 
 ; ffp_freeze - KSim.freeze(steps, clip): AX = the steps, DX = the clip. The
 ; longest of two holds asked for at once stands
@@ -350,20 +360,24 @@ ffp_held:
 .sg:
     mov ax, [ffo + FFO_SLOTS + bx]
     mov [ffs_x], ax
-    mov word [ffs_x + 2], 0
     mov ax, [ffo + FFO_DROP_Y]
     mov [ffs_y], ax
     mov ax, [ffo + FFO_DROP_Y + 2]
     mov [ffs_y + 2], ax
     mov ax, [ffq + FFQ_DROP_V]
     mov [ffs_vy], ax
-    mov word [ffs_state], FFST_PLAY
-    mov word [ffs_reg], 0
-    mov word [ffp_rkey], 0FFFEh
-    FP_EMIT FFEV_OFFBUS
+    xor ax, ax
+    mov [ffs_x + 2], ax
+    mov [ffs_state], ax         ; (FFST_PLAY)
+    mov [ffs_reg], ax
+    dec ax
+    dec ax
+    mov [ffp_rkey], ax          ; (0FFFEh: no cell is remembered)
+    FFK_EMIT FFEV_OFFBUS
     mov al, bl
     shr al, 1
-    FP_EMIT FFEV_SLOT, al
+    mov ah, FFEV_SLOT
+    jmp ffp_emit
 .r:
     ret
 .nbus:
@@ -434,8 +448,8 @@ ffp_held:
     mov [ffs_clip], ax
     xor ax, ax
     call ffp_carry
-    FP_EMIT FFEV_LAUNCH
-    ret
+    mov ax, FFEV_LAUNCH << 8
+    jmp ffp_emit
 .timed:
     dec word [ffs_timer]
     mov cx, [ffs_bonus_hold]
@@ -593,7 +607,7 @@ ffp_pc_hit:
     cmp ax, [ffq + FFQ_KICK_MIN]
     jl .push
     mov word [ffs_pcup], 1
-    FP_EMIT FFEV_PCHIT
+    FFK_EMIT FFEV_PCHIT
 .push:
     mov cx, [ffo + FFO_PC_R]
 ; ffk_off - THE BALL PUT OFF A ROUND THING: d = r - r14(dx nx + dy ny), the
@@ -723,7 +737,7 @@ ffk_stepc:                      ; DL = the state, kept
     jz .n3
     sub [ffs_vy], bx
 .n3:
-    FP_EMIT FFEV_NUDGE
+    FFK_EMIT FFEV_NUDGE
 .go0:
     jmp ffp_ball_step
 .t2:
@@ -920,7 +934,7 @@ ffp_ball_step:
     shr ax, 1
 .bt:
     mov [ffs_bug_t], ax
-    FP_EMIT FFEV_BUG
+    FFK_EMIT FFEV_BUG
     jmp short .nobody
 .pc:
     call ffp_pc_hit
@@ -933,7 +947,7 @@ ffp_ball_step:
     mov dx, [ffq + FFQ_SPK_V]
     call ffp_disc_hit
     jnc .nobody
-    FP_EMIT FFEV_SPEAKER
+    FFK_EMIT FFEV_SPEAKER
 .nobody:
     cmp byte [ffp_vdirty], 0
     je .c1
@@ -970,22 +984,22 @@ ffp_ball_step:
     cmp al, FFKR_INLANE         ; things that happen as the ball comes onto them
     jb .r2
     jne .e1
-    FP_EMIT FFEV_INLANE
+    FFK_EMIT FFEV_INLANE
     jmp short .r2
 .e1:
     cmp al, FFKR_SLIDE
     jb .outl
     jne .roof
-    FP_EMIT FFEV_SLIDE
+    FFK_EMIT FFEV_SLIDE
     jmp short .r2
 .roof:
-    FP_EMIT FFEV_ROOF
+    FFK_EMIT FFEV_ROOF
 .r2:
     jmp ffp_rules.play
 .outl:
     cmp word [ffs_vy], 0        ; (not on the way up from the switch)
     jle .r2
-    FP_EMIT FFEV_OUTLANE
+    FFK_EMIT FFEV_OUTLANE
     jmp short .r2
 .takes:
     cmp al, FFKR_BUS            ; things that take the ball: every step
@@ -1000,7 +1014,7 @@ ffp_ball_step:
     mov word [ffs_state], FFST_DRAINED
     mov ax, [ffq + FFQ_SERVE_T]
     mov [ffs_timer], ax
-    FP_EMIT FFEV_DRAIN
+    FFK_EMIT FFEV_DRAIN
 .taken:
     jmp ffp_rules.held
 .switch:
@@ -1018,7 +1032,7 @@ ffp_ball_step:
     mov ax, [ffq + FFQ_KB_VY]
     neg ax
     mov [ffs_vy], ax
-    FP_EMIT FFEV_KICKBACK
+    FFK_EMIT FFEV_KICKBACK
     jmp short .r2
 .drive:
     cmp al, FFKR_DRIVE

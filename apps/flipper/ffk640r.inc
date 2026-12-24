@@ -9,11 +9,19 @@
 ; add up in [ffp_add] (32 bits) and are multiplied once.
 ; =============================================================================
 
-; points: DX:AX + [ffp_add]. FFK_ADD n for a constant that fits a word
+; points: FFK_ADD n for a constant that fits a word, or AX, onto [ffp_add]. A call:
+; an event is seldom, and eleven bytes a place were 640K's room (FLIPPER-SPEC
+; 118.5). AX = the points after it
 %macro FFK_ADD 1
-    add word [ffp_add], %1
-    adc word [ffp_add + 2], 0
+ %ifnidni %1, ax
+    mov ax, %1
+ %endif
+    call ffk_add
 %endmacro
+ffk_add:
+    add [ffp_add], ax
+    adc word [ffp_add + 2], 0
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ffk_relight - the lit slot: the cheapest card that can be bought now, and of
@@ -84,10 +92,8 @@ ffk_fit:
     mov al, dl                  ; how many are missing, in bits 4 to 7
     inc al
     sub al, [ffs_parts]
-    shl al, 1
-    shl al, 1
-    shl al, 1
-    shl al, 1
+    mov ah, 16
+    mul ah
     or al, cl
     FP_EMIT FFEV_NEEDPARTS, al
     mov ax, 500
@@ -111,9 +117,11 @@ ffk_fit:
     FP_EMIT FFEV_CARD, al
     cmp cl, FFKD_DISK
     jne .nd
-    mov word [ffs_gate], 1      ; the drive opens, and is lit
-    mov word [ffp_sg1], 0
-    mov word [ffs_dlit], 1
+    xor ax, ax                  ; the drive opens, and is lit
+    mov [ffp_sg1], ax
+    inc ax
+    mov [ffs_gate], ax
+    mov [ffs_dlit], ax
 .nd:
     call ffk_relight
     pop cx
@@ -147,7 +155,7 @@ ffk_program:
     mov ax, [ffq + FFQ_BOOT_T]
     mov [ffs_mode_t], ax
     pop bx
-    FP_EMIT FFEV_BOOT
+    FFK_EMIT FFEV_BOOT
     ret
 .n:
     mov [ffs_mode_t], ax
@@ -170,8 +178,8 @@ ffk_program:
 ffk_turbo_off:
     mov word [ffs_turbo], 0
     mov word [ffq + FFQ_STEPS], FFK_STEPS
-    FP_EMIT FFEV_TURBOOFF
-    ret
+    mov ax, FFEV_TURBOOFF << 8
+    jmp ffp_emit
 
 ; =============================================================================
 ; ffp_rules - krules(S, keys), AND THE STEP'S END: ffp_step comes here by a jump
@@ -267,18 +275,20 @@ ffp_rules:
     mov ax, [ffq + FFQ_HEAT_MAX]
     mov [ffs_heat], ax
     mov word [ffs_hot], 1
-    FP_EMIT FFEV_HOT
+    FFK_EMIT FFEV_HOT
     call ffk_turbo_off
     jmp .held
 .mend:                          ; a program's time is up
-    mov al, [ffs_mode]
+    xor ax, ax
+    xchg ax, [ffs_mode]
+    mov cl, al
     FP_EMIT FFEV_PROGEND, al
-    mov cl, [ffs_mode]
-    mov word [ffs_mode], 0
     cmp cl, FFKP_BOOTED
     jne .run
-    mov word [ffs_progs], 0     ; the counts start over, the cards are kept
-    mov word [ffs_next_mode], 1
+    xor ax, ax                  ; the counts start over, the cards are kept
+    mov [ffs_progs], ax
+    inc ax
+    mov [ffs_next_mode], ax
     jmp .m1
 .run:
     dec cl                      ; run to its end: only then does it count
@@ -308,7 +318,7 @@ ffp_rules:
     jne .h2
     mov word [ffs_turbo], 1
     mov word [ffq + FFQ_STEPS], FFK_TURBO ; (five steps for four, from the next image)
-    FP_EMIT FFEV_TURBOON
+    FFK_EMIT FFEV_TURBOON
 .events:
     ; --- the step's events, and those they raise --------------------------------
     xor ax, ax
@@ -335,19 +345,20 @@ ffp_rules:
     mov ax, [ffs_ev + di]       ; AH = its code, AL = its argument
     inc di
     inc di
-    mov bl, ah
-    xor bh, bh
-    cmp bl, FFEV_LAST
+    mov bl, ah                  ; its lines: a byte a code (ffk_ri) says which of
+    sub bl, FFEV_BUMPER         ; the eighteen (ffk_rj). The codes past SLIDE have
+    cmp bl, FFEV_SLIDE - FFEV_BUMPER ; none
     ja .end
-    shl bx, 1
-    jmp [ffk_rt + bx]
+    xor bh, bh
+    mov bl, [ffk_ri + bx]
+    jmp [ffk_rj + bx]
+.addt:
+    call ffk_add
 .touch:
     mov byte [ffk_touch], 1
 .end:
-    cmp byte [ffk_saver], 0
-    je .next
-    cmp byte [ffk_touch], 0
-    je .next
+    cmp word [ffk_touch], 0101h ; (a touch, in SCREEN SAVER: the two bytes)
+    jne .next
     FFK_ADD 1500
     mov byte [ffk_touch], 0
 .next:
@@ -403,12 +414,13 @@ ffp_rules:
     cmp word [ffs_tilted], 0
     jne .next
     inc word [ffs_kb]
-    inc word [ffs_chipn]
-    cmp word [ffs_chipn], 8
-    jne .ch2
-    mov word [ffs_chipn], 0
+    mov ax, [ffs_chipn]         ; eight of them: 0 again
+    inc ax
+    and al, 7
+    mov [ffs_chipn], ax
+    jnz .ch2
     mov word [ffs_dlit], 1
-    FP_EMIT FFEV_BANK
+    FFK_EMIT FFEV_BANK
     mov ax, 1
     call ffk_earn
 .ch2:
@@ -427,25 +439,24 @@ ffp_rules:
     mov ax, [ffq + FFQ_HOLD_MEMFULL]
     mov dx, FFKC_MEMFULL
     call ffp_freeze
-    FP_EMIT FFEV_MEMFULL
+    FFK_EMIT FFEV_MEMFULL
 .end1:
     jmp .end
-.cap:
-    FFK_ADD 100
-    jmp .touch
 .sling:
-    FFK_ADD 10
-    jmp .touch
+    mov ax, 10
+    jmp short .at
 .panel:                         ; the inherited stand-up: which one is told
     or al, al                   ; apart here
     jz .shut
     FFK_ADD 50
-    FP_EMIT FFEV_FAN
+    FFK_EMIT FFEV_FAN
     jmp .touch
 .shut:
-    FFK_ADD 100
-    FP_EMIT FFEV_DRIVESHUT
-    jmp .touch
+    FFK_EMIT FFEV_DRIVESHUT
+.cap:
+    mov ax, 100
+.at:
+    jmp .addt
 .slot:
     cmp word [ffs_tilted], 0
     je .sl0
@@ -490,7 +501,7 @@ ffp_rules:
     jne .end1
     mov word [ffs_recalc], 0
     FFK_ADD 30000
-    FP_EMIT FFEV_RECALC
+    FFK_EMIT FFEV_RECALC
     jmp .end
 .onbus:
     or al, al
@@ -499,9 +510,10 @@ ffp_rules:
 .end2:
     jmp .end
 .offbus:
-    cmp word [ffs_fresh], 0     ; the ball's own save runs from its first drop
-    je .end2
-    mov word [ffs_fresh], 0
+    xor ax, ax                  ; the ball's own save runs from its first drop
+    xchg ax, [ffs_fresh]
+    or ax, ax
+    jz .end2
     xor ax, ax
     cmp [ffs_saved], ax
     jne .ob
@@ -518,8 +530,9 @@ ffp_rules:
     jne .pc1
     add bx, 10
 .pc1:
-    mov dx, [bx]
-    FFK_ADD dx
+    xchg ax, dx
+    FFK_ADD [bx]
+    xchg ax, dx
     cmp ax, [ffs_pc_best]
     jle .pc2
     mov [ffs_pc_best], ax
@@ -538,12 +551,12 @@ ffp_rules:
     pop ax
     cmp al, 4
     jne .end2
-    FP_EMIT FFEV_HALT
+    FFK_EMIT FFEV_HALT
     cmp word [ffs_xlit], 0
     je .pc4
     mov word [ffs_xlit], 0
     inc word [ffs_extra]
-    FP_EMIT FFEV_EXTRA
+    FFK_EMIT FFEV_EXTRA
 .pc4:
     cmp word [ffs_state], FFST_PLAY
     jne .end2
@@ -559,8 +572,7 @@ ffp_rules:
     je .spk1
     mov ax, 900
 .spk1:
-    FFK_ADD ax
-    jmp .touch
+    jmp .addt
 .disk:
     mov ax, 3000
     cmp word [ffs_cards + 2 * FFKD_DISK], 2
@@ -618,13 +630,15 @@ ffp_rules:
     cmp word [ffs_kickback], 0
     jne .end3
     mov word [ffs_kickback], 1
-    FP_EMIT FFEV_SWITCHLIT
+    FFK_EMIT FFEV_SWITCHLIT
     jmp .end
 .lane:
-    FFK_ADD 100
-    jmp .end
+    mov ax, 100
+    jmp short .ae
 .outlane:
-    FFK_ADD 500
+    mov ax, 500
+.ae:
+    call ffk_add
     jmp .end
 .nudge:
     mov ax, [ffs_tilt_m]
@@ -639,12 +653,12 @@ ffp_rules:
     je .nd0
     call ffk_turbo_off
 .nd0:
-    FP_EMIT FFEV_TILT
+    FFK_EMIT FFEV_TILT
     jmp .end
 .nd1:
     cmp ax, [ffq + FFQ_TILT_ADD]
     jle .end3
-    FP_EMIT FFEV_TILTWARN
+    FFK_EMIT FFEV_TILTWARN
     jmp .end
 .drain:
     cmp word [ffs_turbo], 0
@@ -660,7 +674,7 @@ ffp_rules:
     mov word [ffs_save_t], 0
     mov word [ffs_saved], 1
 .dr1:
-    FP_EMIT FFEV_SAVED
+    FFK_EMIT FFEV_SAVED
     jmp .end
 .lost:
     xor ax, ax                  ; the bonus: 100 a K found, times the MEMORY card
@@ -721,7 +735,7 @@ ffp_rules:
 .over:
     mov word [ffs_state], FFST_OVER
     mov word [ffs_clip], FFKC_GAMEOVER
-    FP_EMIT FFEV_OVER
+    FFK_EMIT FFEV_OVER
 .bz:
     xor ax, ax
     mov [ffp_add], ax
@@ -731,24 +745,49 @@ ffp_rules:
 
 ffk_pcpts:  dw 100, 500, 2000, 8000, 20000      ; PC_PTS
             dw 1000, 2000, 5000, 10000, 25000   ; PC_BENCH
-; what each event's code does, 0 to FFEV_LAST
-ffk_rt:
-    dw ffp_rules.end, ffp_rules.end, ffp_rules.cap, ffp_rules.sling     ; 0-3
-    dw ffp_rules.panel, ffp_rules.chip                                  ; 4, 5
-    times FFEV_INLANE - 6 dw ffp_rules.end
-    dw ffp_rules.lane, ffp_rules.outlane, ffp_rules.end, ffp_rules.drain ; 15-18
-    dw ffp_rules.end, ffp_rules.end, ffp_rules.next, ffp_rules.end      ; 19-22: FLIP
-    dw ffp_rules.nudge                                                  ; 23
-    times FFEV_ONBUS - 24 dw ffp_rules.end
-    dw ffp_rules.onbus, ffp_rules.offbus, ffp_rules.slot                ; 40-42
-    times FFEV_PCHIT - 43 dw ffp_rules.end
-    dw ffp_rules.touch, ffp_rules.pc, ffp_rules.end, ffp_rules.speaker  ; 47-50
-    dw ffp_rules.disk, ffp_rules.end, ffp_rules.end, ffp_rules.end      ; 51-54
-    dw ffp_rules.bug, ffp_rules.end, ffp_rules.lane                     ; 55-57: SLIDE
-    times FFEV_LAST + 1 - 58 dw ffp_rules.end
-%if ($ - ffk_rt) != 2 * (FFEV_LAST + 1) || FFEV_BUMPER != 2 || FFEV_DROP != 5 || FFEV_INLANE != 15
- %error "ffk_rt is by the events' codes"
+; what an event's code does. ffk_rj: the lines there are; ffk_ri: which of them a
+; code has, BUMPER to SLIDE (0: none, the event's end)
+%assign ffk_rj_ 0
+%macro FFK_RJ 2
+RJ_%1 equ ffk_rj_
+    dw ffp_rules.%2
+ %assign ffk_rj_ ffk_rj_ + 2
+%endmacro
+ffk_rj:
+    FFK_RJ END, end
+    FFK_RJ NEXT, next
+    FFK_RJ CAP, cap
+    FFK_RJ SLING, sling
+    FFK_RJ PANEL, panel
+    FFK_RJ CHIP, chip
+    FFK_RJ LANE, lane
+    FFK_RJ OUTLANE, outlane
+    FFK_RJ DRAIN, drain
+    FFK_RJ NUDGE, nudge
+    FFK_RJ ONBUS, onbus
+    FFK_RJ OFFBUS, offbus
+    FFK_RJ SLOT, slot
+    FFK_RJ TOUCH, touch
+    FFK_RJ PC, pc
+    FFK_RJ SPEAKER, speaker
+    FFK_RJ DISK, disk
+    FFK_RJ BUG, bug
+ffk_ri:
+    db RJ_CAP, RJ_SLING, RJ_PANEL, RJ_CHIP              ; 2-5: BUMPER, SLING, STANDUP, DROP
+    times FFEV_INLANE - 6 db 0
+    db RJ_LANE, RJ_OUTLANE, 0, RJ_DRAIN                 ; 15-18
+    db 0, 0, RJ_NEXT, 0, RJ_NUDGE                       ; 19-23: FLIP has none, nor an end
+    times FFEV_ONBUS - 24 db 0
+    db RJ_ONBUS, RJ_OFFBUS, RJ_SLOT                     ; 40-42
+    times FFEV_PCHIT - 43 db 0
+    db RJ_TOUCH, RJ_PC, 0, RJ_SPEAKER, RJ_DISK          ; 47-51
+    db 0, 0, 0, RJ_BUG, 0, RJ_LANE                      ; 52-57: BUG, SLIDE
+%if ($ - ffk_ri) != FFEV_SLIDE - FFEV_BUMPER + 1 || FFEV_BUMPER != 2 || FFEV_DROP != 5 || FFEV_INLANE != 15
+ %error "ffk_ri is by the events' codes"
 %endif
 %if FFEV_FLIP != 21 || FFEV_NUDGE != 23 || FFEV_DRAIN != 18 || FFEV_PCHIT != 47 || FFEV_BUG != 55 || FFEV_SLIDE != 57
- %error "ffk_rt is by the events' codes"
+ %error "ffk_ri is by the events' codes"
+%endif
+%if FFEV_ONBUS != 40 || FFEV_SPEAKER != 50 || FFEV_DISK != 51 || FFEV_PC != 48 || FFEV_SLOT != 42 || FFEV_OUTLANE != 16
+ %error "ffk_ri is by the events' codes"
 %endif
