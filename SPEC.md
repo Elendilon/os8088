@@ -80372,7 +80372,7 @@ the reads alone are 4.3 us and 25.2 us there. On a bus run faster than
 part of the loop; that is as it was, and this section does not change it.
 
 **The first two rows are for a machine where the CPU bounds a read**, and
-there 35 reads were ~190 us at 4.77 MHz for the chip's 23. Their counts are
+there 35 reads were ~210 us at 4.77 MHz for the chip's 23. Their counts are
 sized for the FASTEST part of the family ever made, from two data-sheet
 figures and nothing else: the loop is `in al, dx` / `loop`, N times round is
 N `in`s, N - 1 taken `loop`s and one that falls through.
