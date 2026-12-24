@@ -1496,7 +1496,7 @@ ffv_cpr:
 %macro FFV_COVPUT 1             ; AL = the address's covered pixels, not 0:
     out dx, al                  ; their planes (the sequencer is at its mask)...
     mov al, [es:bx + di + %1]   ; the latches: the plate's byte...
-    mov [es:bp + di + %1], al   ; ...onto the ball, those planes only
+    mov [es:di + %1], al        ; ...onto the ball, those planes only
 %endmacro
 %macro FFV_COVW 1               ; the map's next word: addresses %1, %1 + 1
     lodsw
@@ -1521,7 +1521,7 @@ ffv_cpr:
 %%n:
 %endmacro
 %macro FFV_COVLINE 0            ; a line's end: CH lines left
-    add si, [ffv_cskip]
+    add si, bp
     add di, FFV_STRIDE
     dec ch
 %endmacro
@@ -1607,40 +1607,37 @@ ffv_covzone:
     jz .head
     call ffv_mul80
 .head:
-    mov di, ax
+    mov di, ax                  ; DI = the composed box's line, BX = from it to the
+    mov bp, [ffv_cpos]          ; save area's, BP = from a line of the map to the
+    add di, bp                  ; next: a line's end has nothing to fetch
+    mov bx, [ffv_snew]
+    sub bx, bp
+    mov bp, [ffv_cskip]
     mov dx, 3C5h
     mov ch, [ffv_cvl]
     cmp byte [ffv_n + B_W], 5
-    mov bx, [ffv_snew]
-    mov bp, [ffv_cpos]
     jb .l4
-    je .j5
+    je .l5
     jmp .l6
-.j5:
-    jmp .l5
-.d4:
-    ret
 .l4:
     FFV_COVW 0
     FFV_COVW 2
     FFV_COVLINE
-    jz .d4
-    jmp .l4
+    jnz .l4
+    ret
 .l5:
     FFV_COVW 0
     FFV_COVW 2
     FFV_COVB 4
     FFV_COVLINE
-    jz .done
-    jmp .l5
+    jnz .l5
+    ret
 .l6:
     FFV_COVW 0
     FFV_COVW 2
     FFV_COVW 4
     FFV_COVLINE
-    jz .done
-    jmp .l6
-.done:
+    jnz .l6
     ret
 
     FFCOV_CODE
@@ -1685,13 +1682,21 @@ ffv_covzone:
 %%s:
     out dx, al
 %endmacro
+FFV_DS0     equ FFV_STRIDE - 4  ; from a row's last byte to the next row's first: a
+FFV_DS1     equ FFV_STRIDE - 3  ; disc's 24 and 16 of 48 (the rest are FFV_STRIDE - 2)
 %macro FFV_DROW 3               ; the disc's plane %1: a row whose pixels begin
  %assign ffv_a0 (%2 - %1 + 3) / 4 ; at %2, row %3
  %assign ffv_a1 (16 - %2 - %1 + 3) / 4
  %if ffv_dat < 0
     lea di, [bp + %3 * FFV_STRIDE + ffv_a0]
  %else
+  %if %3 * FFV_STRIDE + ffv_a0 - ffv_dat = FFV_DS0
+    add di, bx                  ; (the two steps a disc has most are in registers:
+  %elif %3 * FFV_STRIDE + ffv_a0 - ffv_dat = FFV_DS1
+    add di, cx                  ; a byte of code less, 40 times a frame)
+  %else
     add di, byte %3 * FFV_STRIDE + ffv_a0 - ffv_dat
+  %endif
  %endif
     FFV_MOVS ffv_a1 - ffv_a0
  %assign ffv_dat %3 * FFV_STRIDE + ffv_a1
@@ -1731,6 +1736,8 @@ ffv_planes:
     jz .disc
     FFV_RNEXT
 .disc:
+    mov bx, FFV_DS0
+    mov cx, FFV_DS1
     FFV_DISC 4, 3, 2, 1, 0, 0, 0, 0, 0, 1, 2, 3, 4 ; (tools/fftable.py DISC)
 ffv_shend:                      ; a shape's end
     pop ds                      ; STKBALANCE-OK: ffv_planes's own, pushed there
@@ -2577,22 +2584,27 @@ ffv_ppatch:
     call ffv_bpatch
     jmp .next
 .whole:
+    ; ITS OWED LINES AND THE BOX'S, cut to each other, with the record in hand: the
+    ; store's line is the pose's first and the lines down in one multiply, and the
+    ; buffer's by the table (ffv_prec's way was three multiplies and a call more)
     push bx
-    call ffv_prec               ; SI = record, AX = store, CX = first, DX = lines
-    mov [ffv_ps], ax
+    mov di, bx
+    shl di, 1
+    mov cx, [ffv_pp + di]       ; CL = its first owed line, CH = the one past
     mov di, [ffv_pb]
-    ; lines: the flipper's Y + CX for DX, the box's B_Y for B_H
-    mov ax, [si + FFJF_Y]
-    add ax, cx                  ; AX = the owed lines' first
-    add dx, ax                  ; DX = the line past them
-    mov bx, [di + B_Y]
-    mov cx, bx
-    add cx, [di + B_H]
-    mov bp, ax                  ; BP = the owed first (the store's line 0)
-    cmp ax, bx
+    mov bp, [si + FFJF_Y]
+    xor ah, ah
+    mov al, cl
+    add ax, bp                  ; AX = the owed lines' first, on the table
+    xor dh, dh
+    mov dl, ch
+    add dx, bp                  ; DX = the line past them
+    mov cx, [di + B_Y]
+    cmp ax, cx
     jae .y1
-    mov ax, bx
+    mov ax, cx
 .y1:
+    add cx, [di + B_H]
     cmp dx, cx
     jbe .y2
     mov dx, cx
@@ -2601,46 +2613,52 @@ ffv_ppatch:
     jbe .none
     mov [ffv_ph], dx            ; the lines in common, from line AX
     mov cx, ax
-    sub cx, bp                  ; ... CX lines into the store's
-    sub ax, bx                  ; ... AX lines into the buffer's
-    push ax
-    mov ax, cx
-    mul word [ffv_pstr]         ; (the store's addresses a line: 80 for a pose
-    add [ffv_ps], ax            ; kept beside the compose buffer. It was the
-                                ; box's width, and a ball over such a prop,
-                                ; its box beginning below the prop's first
-                                ; line, was given another line's pixels)
-    pop ax
-    call ffv_mul80              ; (clobbers BX)
+    sub cx, [di + B_Y]          ; CX = lines into the buffer
+    sub ax, bp                  ; AX = lines into the sprite's box
+    mov dx, ax
+    mov al, [ffv_pose + bx]     ; the store's line: the pose x H and those ...
+    mul byte [si + FFJF_H]
+    add ax, dx
+    mov dx, [si + FFJF_W]       ; ... x W - or x a whole line's addresses, for a
+    test byte [si + FFJF_AT + 1], 80h ; sprite kept BESIDE the compose buffer (its
+    jz .lin                     ; store's lines are 80 apart: with the box's width
+    mov dx, FFV_STRIDE          ; a ball over such a prop, its box beginning below
+.lin:                           ; the prop's first line, was given another line's
+    mov [ffv_pstr], dx          ; pixels)
+    mul dx
+    add ax, [si + FFJF_AT]
+    add ax, [ffv_fj + FFJ_STORE]
+    mov [ffv_ps], ax
+    mov bx, cx
+    shl bx, 1
+    mov ax, [ffv_r80 + bx]
+    add ax, [ffv_pd]
     mov [ffv_pd2], ax
-    ; addresses: the flipper's X for W, the box's B_A for B_W
-    mov ax, [si + FFJF_X]
+    mov ax, [si + FFJF_X]       ; addresses: the sprite's X for W, the box's B_A
+    mov bp, ax                  ; for B_W
     mov dx, ax
     add dx, [si + FFJF_W]
-    mov bx, [di + B_A]
-    mov cx, bx
-    add cx, [di + B_W]
-    mov bp, ax
-    cmp ax, bx
+    mov cx, [di + B_A]
+    mov bx, cx
+    cmp ax, cx
     jae .x1
-    mov ax, bx
+    mov ax, cx
 .x1:
+    add cx, [di + B_W]
     cmp dx, cx
     jbe .x2
     mov dx, cx
 .x2:
     sub dx, ax
     jbe .none
-    mov cx, ax
-    sub cx, bp                  ; CX addresses into the store's line
-    sub ax, bx                  ; AX into the buffer's
+    mov si, ax
+    sub si, bp                  ; so many addresses into the store's line...
+    add si, [ffv_ps]
+    sub ax, bx                  ; ...and into the buffer's
     add ax, [ffv_pd2]
-    add ax, [ffv_pd]
     mov di, ax
     mov bx, dx                  ; BX = addresses a line
     mov ax, [ffv_pstr]
-    mov si, [ffv_ps]
-    add si, cx
     mov bp, [ffv_ph]
     call ffv_pcopy
 .none:
