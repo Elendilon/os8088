@@ -43,12 +43,59 @@ def spots(fl, ball_r):
             nx, ny = -nx, -ny
         key = "ShiftLeft" if f["key"] == "L" else "ShiftRight"
         for name, d, up, v in (("lying", .35, .5, 0), ("rolling", .25, .5, 150), ("arriving", .6, 24, 0), ("near the tip", .7, .5, 60)):
-            r = f["rb"] + (f["rt"] - f["rb"]) * d
-            h = r / 256 + ball_r + up
+            r = f["rb"] + (f["rt"] - f["rb"]) * d         # (the ball's radius is in `rb` and `rt` already: fftable.py, ktable.py)
+            h = r / 256 + (ball_r if os.environ.get("FF_SPOTS_OLD") else 0) + up
             x, y = f["px"] / 256 + ux * d * f["len"] / 256 + nx * h, f["py"] / 256 + uy * d * f["len"] / 256 + ny * h
             vy = 350 if name == "arriving" else v * uy
             out.append((name, f["name"], key, round(x), round(y), round(v * ux), round(vy)))
     return out
+
+
+def cradle(m, g, frame, fl, i, key, rest=6):
+    """THE BALL HELD ON A RAISED FLIPPER, AND THE FLIPPER LET GO (the owner's "full hold", FLIPPER-SPEC 118.10): the key
+    down, the ball put over the raised flipper, left until it lies still - in the pocket by the pivot, where a held ball
+    ends - then the key up and `rest` images after the flipper is down. -> the ball lies on the resting flipper (or by
+    its pivot): True; it rolled away: False. The next press is the slow stroke the model has for a ball there."""
+    f = fl[i]
+    w = lambda n, k="H": struct.unpack("<" + k, m.read(g.eat(n), struct.calcsize("<" + k)))      # noqa: E731
+    for _ in range(60):                          # (the last flip's keys and swings are over)
+        if not any(w("ffs_fp", "4H")[:len(fl)]) and not m.read(g.eat("ffe_in"), 1)[0] & 3:
+            break
+        frame()
+    m.write(g.eat("ffs_state"), b"\0\0")
+    m.write(g.eat("ffs_level"), b"\0\0")
+    m.key(key, down=True, up=False)
+    up = lambda: w("ffs_fp", "4H")[i]                                                            # noqa: E731
+    for _ in range(40):
+        frame()
+        if up() == f["swing"]:
+            break
+    a = (f["rest"] + f["dir"] * f["swing"]) * 2 * math.pi / 1024
+    ux, uy = math.cos(a), math.sin(a)
+    x, y = f["px"] / 256 + ux * .5 * f["len"] / 256, f["py"] / 256 + uy * .5 * f["len"] / 256 - 22
+    m.write(g.eat("ffs_state"), b"\0\0")
+    m.write(g.eat("ffs_x"), struct.pack("<iihh", round(x) * 256, round(y) * 256, 0, 0))
+    m.write(g.eat("ffs_fside"), bytes(8))        # (which side of each flipper it was on is of the place it was at)
+    for k in ("ffp_fsz", "ffk_band"):
+        if k in g.e:
+            m.write(g.eat(k), b"\0")
+    still, at = 0, (0, 0)
+    for _ in range(150):                         # (it lies: under a quarter of a unit an image, six images running)
+        frame()
+        was, at = at, w("ffs_x", "ii")
+        still = still + 1 if abs(at[0] - was[0]) + abs(at[1] - was[1]) < 64 else 0
+        if still > 5 or w("ffs_state")[0]:
+            break
+    m.key(key, down=False, up=True)
+    for _ in range(60):
+        frame()
+        if not up():
+            break
+    for _ in range(rest):
+        frame()
+    bx, by = (v / 256 for v in w("ffs_x", "ii"))
+    near = abs(bx - f["px"] / 256) < f["len"] / 256 + 12 and abs(by - f["py"] / 256) < f["len"] / 256 + 12
+    return still > 5 and near and not w("ffs_state")[0] and not up()
 
 
 # A TABLE: its floppy, its own code's map in build/, and where its flippers are (docs/plans/floppy-flipper)
@@ -74,6 +121,8 @@ def table_of(name, B):
         ffe1.Game.TABLE = code
         t = json.loads(js.read_text())
         fl, r = t["flippers"], t["ball_r"]
+        if any("swing" not in f for f in fl):     # (Event Horizon's are the model's constants)
+            fl = [dict(f, swing=z) for f, z in zip(fl, T.simmods()[0].build_constants(140)["SWING"])]
     if not (B / img).exists():
         sys.exit("%s: no such floppy (%s)" % (B / img, name))
     return B / img, fl, r / 256 if r > 100 else r, T.A
@@ -115,6 +164,45 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
             frame()
         names = ffe1.mark_names(g) if parts else {}
         k = 0
+
+        def dress():
+            if table == "k640":
+                m.write(g.eat("ffs_turbo"), struct.pack("<H", int(turbo)))
+                m.write(g.eat("ffs_heat"), b"\0\0")
+                m.write(g.eat("ffq") + A["FFQ_STEPS"], struct.pack("<H", 5 if turbo else 4))
+
+        def flip(name, which, key, hold, before, n=FRAMES):
+            """The key down, n frames read. hold: held through; else let go after three frames."""
+            p0, t0 = pose(), w("ffs_t")
+            fourths = g.word(g.eat("ffq") + A["FFQ_STEPS"])  # (5 in Turbo, 2 in Event Horizon's TIME DILATION)
+            m.key(key, down=True, up=False)
+            per, moved, hits = [], None, []
+            if parts:
+                hits, per, moved = trace(M, m, g, names, end, ref, n, key if not hold else None, pose, p0)
+            else:
+                owes = []
+                for i in range(n):
+                    per.append(frame())
+                    owes.append(m.read(g.eat("ffe_owe"), 1)[0] if "ffe_owe" in g.e else 0)
+                    if moved is None and pose() != p0:
+                        moved = sum(per)
+                    if i == 2 and not hold:
+                        m.key(key, down=False, up=True)
+                # (the images from the press to the last that owed a step, and the most that were owed)
+                paid.append((max([i + 1 for i, v in enumerate(owes) if v] or [0]), max(owes)))
+            steps = (w("ffs_t") - t0) & 0xFFFF
+            if hold:
+                m.key(key, down=False, up=True)
+            real = sum(per) / {"vga": 70, "cga": 60, "herc": 50}[card]
+            pace = steps / (rate * fourths / 4) / real
+            rows.append((name, which, per, pace, moved, before))
+            if parts and os.environ.get("FF_NEED"):
+                print("       before the steps, the steps, after them: " + "  ".join("%d+%d+%d" % tuple(dict(h).get(k, 0) // 1000 for k in ("TOSTEP", "step", "NEED")) for h in hits))
+            late_parts.extend((name, which, i, h) for i, h in enumerate(hits) if per[i] > 2.5)
+            print("   %-13s %-7s %-6s %s  the clock %.2f, the answer %s" % (
+                name, which, "held" if hold else "tapped", " ".join("%.0f" % v for v in per), pace, "%.1f" % moved if moved else "-"))
+            for _ in range(12):
+                frame()
         for rep in range(reps):
             for name, which, key, x, y, vx, vy in spots(fl, ball_r):
                 hold = (k + rep) % 2                        # (held through, or tapped: three frames)
@@ -131,41 +219,19 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                     if still > 6:
                         break
                 m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 256, vx, vy))
-                if table == "k640":
-                    m.write(g.eat("ffs_turbo"), struct.pack("<H", int(turbo)))
-                    m.write(g.eat("ffs_heat"), b"\0\0")
-                    m.write(g.eat("ffq") + A["FFQ_STEPS"], struct.pack("<H", 5 if turbo else 4))
+                dress()
                 before = [frame() for _ in range({"lying": 5, "rolling": 6, "arriving": 2}.get(name, 3) + k % 2)]
-                p0, t0 = pose(), w("ffs_t")
-                fourths = g.word(g.eat("ffq") + A["FFQ_STEPS"])  # (5 in Turbo, 2 in Event Horizon's TIME DILATION)
-                m.key(key, down=True, up=False)
-                per, moved, hits = [], None, []
-                if parts:
-                    hits, per, moved = trace(M, m, g, names, end, ref, FRAMES, key if not hold else None, pose, p0)
-                else:
-                    owes = []
-                    for i in range(FRAMES):
-                        per.append(frame())
-                        owes.append(m.read(g.eat("ffe_owe"), 1)[0] if "ffe_owe" in g.e else 0)
-                        if moved is None and pose() != p0:
-                            moved = sum(per)
-                        if i == 2 and not hold:
-                            m.key(key, down=False, up=True)
-                    # (the images from the press to the last that owed a step, and the most that were owed)
-                    paid.append((max([i + 1 for i, v in enumerate(owes) if v] or [0]), max(owes)))
-                steps = (w("ffs_t") - t0) & 0xFFFF
-                if hold:
-                    m.key(key, down=False, up=True)
-                real = sum(per) / {"vga": 70, "cga": 60, "herc": 50}[card]
-                pace = steps / (rate * fourths / 4) / real
-                rows.append((name, which, per, pace, moved, before))
-                if parts and os.environ.get("FF_NEED"):
-                    print("       before the steps, the steps, after them: " + "  ".join("%d+%d+%d" % tuple(dict(h).get(k, 0) // 1000 for k in ("TOSTEP", "step", "NEED")) for h in hits))
-                late_parts += [(name, which, i, h) for i, h in enumerate(hits) if per[i] > 2.5]
-                print("   %-13s %-7s %-6s %s  the clock %.2f, the answer %s" % (
-                    name, which, "held" if hold else "tapped", " ".join("%.0f" % v for v in per), pace, "%.1f" % moved if moved else "-"))
-                for _ in range(12):
-                    frame()
+                flip(name, which, key, hold, before)
+            # THE BALL HELD, LET DOWN AND FLIPPED AGAIN (the owner's "full hold"): the stroke the model slows for a ball by
+            # the pivot, its whole rise - twice the frames
+            for i, f in enumerate(fl if "swing" in fl[0] else ()):
+                key = "ShiftLeft" if f["key"] == "L" else "ShiftRight"
+                dress()
+                if not cradle(m, g, frame, fl, i, key):
+                    print("   %-13s %-7s the ball did not stay on the held flipper" % ("cradled", f["name"]))
+                    continue
+                dress()
+                flip("cradled", f["name"], key, True, [], 2 * FRAMES)
         m.bp_exec()
     per = [v for r in rows for v in r[2]]
     lim = 2.5
@@ -248,13 +314,17 @@ if __name__ == "__main__":
     ap.add_argument("--turbo", action="store_true")
     ap.add_argument("--parts", action="store_true")
     ap.add_argument("--every", action="store_true", help="the ball at every refresh")
-    ap.add_argument("--machine", help="another machine than the card's 4.77 MHz one, with that card in it: a MartyPC machine's name, or "
-                    "vm/NAME, one of 86Box's (its cpu_speed is its 86box.cfg's); read, not judged")
+    ap.add_argument("--machine", help="another machine than the card's 4.77 MHz one, with that card in it: a MartyPC machine's name, "
+                    "vm/NAME, one of 86Box's (its cpu_speed is its 86box.cfg's), or ffrate.py's CPU-MHZ-CARD; read, not judged")
     a = ap.parse_args()
     if (a.machine or "").startswith("vm/"):
         os.environ.update(OS88_EMU="86box", OS88_86BOX_VM=a.machine[3:])
         a.machine = None if "286" not in os.environ["OS88_86BOX_VM"] else "at286_" + a.cards[0]
         read = True
+    elif (a.machine or "").count("-") == 2:                 # ffrate.py's CPU-MHZ-CARD: an 86Box machine made for it (8088-4.77-oti037c)
+        import ffrate
+        card, a.machine = ffrate.machine(a.machine)
+        a.cards, read = [card], True
     else:
         read = a.machine is not None
     # what it is held to: frames late of a hundred, the clock's mean and its worst flip, flips answered late. Each is
