@@ -560,7 +560,7 @@ ffe_v_frame:
 ; before it moves them), to the nearest refresh. Two when the frame was on
 ; time, three when it was late: the cycles are time's, so a late frame's
 ; step catches up. FFE_PALMAX at most - a launch's first frame, a hold: what
-; is over that is dropped, not chased. DX = FFV_PAL's. Clobbers BX
+; is over that is dropped, not chased. DX = FFV_PAL's. Clobbers BX, SI
 ; -----------------------------------------------------------------------------
 FFE_PALMAX  equ 6
 ffe_palt:
@@ -571,13 +571,15 @@ ffe_palt:
     mov ah, FFVP_LONG
 .h:
     xor cx, cx
+    xor dx, dx
     or al, al
-    jnz .r
+    jnz .on                     ; (a frame's second image: no tick, and no rise late)
     mov bx, [ffe_fpit]          ; (the count runs DOWN: old - new, borrowed
     sub bx, [ffe_vpit]          ; from the ticks)
     mov dx, [ffe_vsubs]
     sbb dx, [ffe_fsubs]
-    mov cx, [ffe_k + FFK_REFP]
+    mov si, [ffe_k + FFK_REFP]  ; SI = a refresh
+    mov cx, si
     shr cx, 1
     add bx, cx                  ; (to the nearest)
     adc dx, 0
@@ -585,22 +587,19 @@ ffe_palt:
 .c:
     or dx, dx
     jnz .s
-    cmp bx, [ffe_k + FFK_REFP]
+    cmp bx, si
     jb .r
 .s:
-    sub bx, [ffe_k + FFK_REFP]
+    sub bx, si
     sbb dx, 0
     inc cx
     cmp cl, FFE_PALMAX
     jb .c
 .r:
-    mov dx, [ffe_k + FFK_REFP]  ; DX = how much later in its refresh this rise was
-    shr dx, 1                   ; seen than the last (an interrupt in the wait
-    sub bx, dx                  ; for it), or 0
-    mov dx, 0
+    shr si, 1                   ; DX = how much later in its refresh this rise was
+    xor dx, dx                  ; seen than the last (an interrupt in the wait
+    sub bx, si                  ; for it), or 0
     jbe .on
-    or al, al
-    jnz .on
     mov dx, bx
 .on:
     ret
@@ -1512,7 +1511,6 @@ ffe_dlate:
     mov byte [ffe_dst], 0
 .go1:
     mov byte [ffe_dln], 3
-    mov byte [ffe_dby], 0FFh    ; (not looked at yet: .w1)
 .line:
     cmp byte [ffe_dpend], 0
     je .write
@@ -1557,14 +1555,10 @@ ffe_dlate:
     jbe .w1
     mov ax, FFE_DLCHUNK
 .w1:
-    mov dl, [ffe_dby]           ; a ball's box by a display (ffe_dbox): looked at when
-    or dl, dl                   ; the first call is to be made, not in a pass that has
-    jns .w1a                    ; no time for one (FLIPPER-SPEC 118.6)
-    push ax
-    call ffe_dbox
-    pop ax
-    mov dl, [ffe_dby]
-.w1a:
+    push ax                     ; a ball's box by a display (ffe_dbox): looked at when a
+    call ffe_dbox               ; call is to be made, not in a pass that has no time for
+    pop ax                      ; one - at every refresh that is most of them
+    mov dl, [ffe_dby]           ; (FLIPPER-SPEC 118.6)
     xor dh, dh
     mov cx, [ffe_cam]           ; ...and the lines the view moves in it (a
     sub cx, [ffe_shown]         ; card that owes its rows to the glass pays
@@ -1778,7 +1772,7 @@ ffe_passed:
 ; ffe_period - this frame's period in PIT counts, [ffe_per] (a dword), from
 ; the samples ffe_vr took at this rise and at the last frame's; a period over
 ; 2.5 refreshes is a MISS (bz_presented's sum, in whole ticks of 65,536).
-; Clobbers AX, DX
+; Clobbers AX, BX, DX
 ; -----------------------------------------------------------------------------
 ffe_period:
     mov ax, [ffe_fpit]          ; the count runs DOWN: old - new, borrowed
@@ -1792,13 +1786,11 @@ ffe_period:
     or dx, dx
     jnz .miss
     mov dx, [ffe_k + FFK_REFP]  ; 2.5 refreshes
+    mov bx, dx
+    shr bx, 1
     shl dx, 1
     jc .base
-    push ax
-    mov ax, [ffe_k + FFK_REFP]
-    shr ax, 1
-    add dx, ax
-    pop ax
+    add dx, bx
     jc .base
     cmp ax, dx
     jbe .base
