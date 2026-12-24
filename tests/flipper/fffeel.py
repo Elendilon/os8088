@@ -79,11 +79,11 @@ def cradle(m, g, frame, fl, i, key, rest=6):
     for k in ("ffp_fsz", "ffk_band"):
         if k in g.e:
             m.write(g.eat(k), b"\0")
-    still, at = 0, (0, 0)
-    for _ in range(150):                         # (it lies: under a quarter of a unit an image, six images running)
+    still, seen = 0, []
+    for _ in range(150):                         # (it lies: eight images within a unit and a half - over the pivot it rocks)
         frame()
-        was, at = at, w("ffs_x", "ii")
-        still = still + 1 if abs(at[0] - was[0]) + abs(at[1] - was[1]) < 64 else 0
+        seen = (seen + [w("ffs_x", "ii")])[-8:]
+        still = 6 if len(seen) == 8 and all(max(v[k] for v in seen) - min(v[k] for v in seen) < 384 for k in (0, 1)) else 0
         if still > 5 or w("ffs_state")[0]:
             break
     m.key(key, down=False, up=True)
@@ -175,8 +175,9 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
             """The key down, n frames read. hold: held through; else let go after three frames."""
             p0, t0 = pose(), w("ffs_t")
             fourths = g.word(g.eat("ffq") + A["FFQ_STEPS"])  # (5 in Turbo, 2 in Event Horizon's TIME DILATION)
+            fi = next(j for j, f in enumerate(fl) if f["name"] == which)
             m.key(key, down=True, up=False)
-            per, moved, hits = [], None, []
+            per, moved, hits, up = [], None, [], None
             if parts:
                 hits, per, moved = trace(M, m, g, names, end, ref, n, key if not hold else None, pose, p0)
             else:
@@ -186,6 +187,8 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                     owes.append(m.read(g.eat("ffe_owe"), 1)[0] if "ffe_owe" in g.e else 0)
                     if moved is None and pose() != p0:
                         moved = sum(per)
+                    if up is None and hold and g.word(g.eat("ffs_fp") + 2 * fi) >= fl[fi].get("swing", 1 << 15):
+                        up = sum(per)
                     if i == 2 and not hold:
                         m.key(key, down=False, up=True)
                 # (the images from the press to the last that owed a step, and the most that were owed)
@@ -195,12 +198,13 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 m.key(key, down=False, up=True)
             real = sum(per) / {"vga": 70, "cga": 60, "herc": 50}[card]
             pace = steps / (rate * fourths / 4) / real
-            rows.append((name, which, per, pace, moved, before))
+            rows.append((name, which, per, pace, moved, before, up))
             if parts and os.environ.get("FF_NEED"):
                 print("       before the steps, the steps, after them: " + "  ".join("%d+%d+%d" % tuple(dict(h).get(k, 0) // 1000 for k in ("TOSTEP", "step", "NEED")) for h in hits))
             late_parts.extend((name, which, i, h) for i, h in enumerate(hits) if per[i] > 2.5)
-            print("   %-13s %-7s %-6s %s  the clock %.2f, the answer %s" % (
-                name, which, "held" if hold else "tapped", " ".join("%.0f" % v for v in per), pace, "%.1f" % moved if moved else "-"))
+            print("   %-13s %-7s %-6s %s  the clock %.2f, the answer %s%s" % (
+                name, which, "held" if hold else "tapped", " ".join("%.0f" % v for v in per), pace, "%.1f" % moved if moved else "-",
+                ", up in %.0f" % up if up else ""))
             for _ in range(12):
                 frame()
         for rep in range(reps):
@@ -243,6 +247,11 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
     print("==== %s, %s%s: %d flips of %d with a late frame; %d of %d frames late, %.2f refreshes a frame, %.0f at most; the clock %.2f "
           "in the mean, %.2f at worst; the flipper answers in %.1f refreshes at most" % (
               card, table, ", Turbo" if turbo else ", all cards" if cards else "", q["flips"], q["n"], q["late"], q["of"], q["mean"], q["worst"], q["pacem"], q["pace"], q["answer"]))
+    ups = [r[6] for r in rows if r[6] and r[0] != "cradled"]
+    if ups:                                                 # (a held flipper with the ball on it or coming: the swing as it is SEEN)
+        q["up"], q["upmax"] = sum(ups) / len(ups), max(ups)
+        print("     a held flipper is up %.1f refreshes from the key in the mean, %.0f at most (%d flips; the cradled ones' rise is the model's slow stroke)"
+              % (q["up"], q["upmax"], len(ups)))
     if paid:
         print("     steps owed: %d at most, and none after image %d of a flip (%.1f in the mean)"
               % (max(n for _, n in paid), max(i for i, _ in paid), sum(i for i, _ in paid) / len(paid)))
