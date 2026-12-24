@@ -3,9 +3,17 @@
 (FLIPPER-SPEC 101). A bench and no row: it prints figures and judges nothing.
 
     python3 tests/flipper/ffrate.py MACHINE [--table eh|k640] [--replay N] [--no-fine] [--flips N]
+                                    [--rates half,every] [--plain] [--runs N] [--json FILE]
+                                    [--turbo] [--anatomy | --clock]
     MACHINE   marty-CARD                    MartyPC, 4.77 MHz (cga, herc, vga; +sb a Sound Blaster)
               CPU-MHZ-CARD[+sb]             86Box: 8088, v20, 8086, v30, 286, 386sx at 4.77, 7.16, 8 ...
-                                            cga, herc, ega, or an 86Box name of a VGA (oti037c, oti067, et4000ax)
+                                            cga, herc, ega, or an 86Box name of a VGA (oti037c, oti067, et4000ax;
+                                            vga is IBM's own: FLIPPER-SPEC 118.1 has what each charges a byte)
+    --turbo   MartyPC's own --turbo: an XT's crystal undivided, 14.3 MHz. No image is late there
+    --anatomy MartyPC: an image's clocks part by part (the engine's labels, logged)
+    --clock   any machine: the engine's own clock at two places of every image, in PIT counts
+    --runs N  each machine and table N times, a boot each; then the range of the N
+    --json F  every figure printed, and each frame's period, as JSON in F
 
 THE FLIP is what decides (DECISIONS D17): the ball laid on a flipper, its key put
 down, and the period of each of the six frames from the key on, read off the
@@ -159,6 +167,7 @@ class Bench:
         import ffstage
         self.A = ffe1.T.A
         self.table, self.card, self.mach = table, card, mach
+        self.look, self.images, self.fields, self.marks = None, [], 1, {}
         if table == "esc":
             import ffs2
             G = ffs2.Game
@@ -246,25 +255,68 @@ class Bench:
         a = self.g.eat("ffe_set")
         self.m.write(a, bytes([self.m.read(a, 1)[0] & ~self.A["FFS_STILL"] | (self.A["FFS_STILL"] if on else 0)]))
 
+    def stops(self, n, tag):
+        """THE ENGINE'S OWN CLOCK, on any emulator (--clock): a stop behind the look at
+        the clock every image has before its waits (..@ffe_t_mid's call of ffe_wnow), n
+        times. AX there is PIT counts since the last present's rise; [ffe_sat] the same
+        as the steps ended; the rises' own samples give the last image's period. A
+        stopped machine's clock stands, so nothing is charged for the look"""
+        g, m, out = self.g, self.m, []
+        at = g.eat("..@ffe_t_mid")
+        assert m.read(at, 1)[0] == 0xE8, "..@ffe_t_mid is not a call any more"
+        w = lambda k: g.word(g.eat(k))                  # noqa: E731
+        byte = lambda k: m.read(g.eat(k), 1)[0]         # noqa: E731
+        m.bp_exec(at + 3)
+        last = None
+        for i in range(n):
+            m.run()
+            assert m.wait_stop(120) == "breakpoint", "image %d of %d never came" % (i, n)
+            rise = (w("ffe_psubs") << 16) - w("ffe_ppit")            # (the count runs down)
+            if out:
+                out[-1]["period"] = (rise - last) & 0xFFFFFFFF
+            last = rise
+            out.append(dict(tag=tag, i=i, frame=i // self.fields, field=byte("ffe_field"), mid=m.regs()["ax"], sat=w("ffe_sat"),
+                            steps=byte("ffe_sn"), strike=w("ffe_nk") // 2, long=byte("ffe_long"), owe=byte("ffe_owe"),
+                            hot=byte("ffe_hot"), need=[w("ffe_need"), g.word(g.eat("ffe_need") + 2)]))
+        m.bp_exec()
+        return out
+
     def set(self, every, fine):
+        self.fields = 2 if every else 1
         a, A = self.g.eat("ffe_set"), self.A
         v = self.m.read(a, 1)[0] & ~(A["FFS_RATE2"] | A["FFS_FINE"])
         self.m.write(a, bytes([v | (A["FFS_RATE2"] if every else 0) | (A["FFS_FINE"] if fine else 0)]))
 
-    def frames(self, keys):
+    def frames(self, keys, tag=None):
         """The script through the real frame, not stopped. -> [each frame's period,
-        in refreshes]: the word of the camera's log that held a clip's line"""
+        in refreshes]: the word of the camera's log that held a clip's line.
+        tag: with --anatomy or --clock, what this script is (its images are kept
+        in self.images under it); None, and nothing is looked at"""
         g, m = self.g, self.m
         self.clear()
         m.write(g.eat("ffe_tin"), bytes(keys))
         self.st.poke("ffe_tn", len(keys)); self.st.poke("ffe_ti", 0)
         m.write(g.eat("ffe_tgo"), b"\3")
-        for _ in range(60):
-            m.advance(frames=max(4, len(keys)))   # host: guest frames, counted
-            if m.read(g.eat("ffe_tgo"), 1)[0] == 4:
-                break
+
+        def run():
+            for _ in range(60):
+                m.advance(frames=max(4, len(keys)))   # host: guest frames, counted
+                if m.read(g.eat("ffe_tgo"), 1)[0] == 4:
+                    break
+            else:
+                self.where("the script never ended: frame %d of %d" % (g.word(g.eat("ffe_ti")), len(keys)))
+        if tag is not None and self.look == "anatomy":
+            import os88marty as M
+            with M.bp_trace(m, *self.marks, log=True, cap=4000000) as tr:
+                run()
+            assert not tr.overflowed, "more marks than the trace keeps"
+            self.images += images_of([(self.marks[h["addr"]], h["cycles"]) for h in tr.hits if h["addr"] in self.marks],
+                                     tag, self.fields)
+        elif tag is not None and self.look == "clock":
+            self.images += self.stops(len(keys) * self.fields, tag)
+            run()
         else:
-            self.where("the script never ended: frame %d of %d" % (g.word(g.eat("ffe_ti")), len(keys)))
+            run()
         n = self.tcam
         log = m.read(g.eat("ffe_tlog"), n * len(keys))
         out = [struct.unpack_from("<H", log, n * i + 8)[0] for i in range(len(keys))]
@@ -283,7 +335,7 @@ class Bench:
             self.still(True)                            # (the view comes, the ball kept where it lies)
             self.frames([0] * 40)
             self.still(False)
-            p = self.frames([0] * 2 + [key] * FRAMES + [0] * 2)
+            p = self.frames([0] * 2 + [key] * FRAMES + [0] * 2, tag="flip %d at %.2f" % (i, u))
             vy = struct.unpack("<h", self.m.read(self.g.eat("ffs_vy"), 2))[0]
             out.setdefault(i, []).append(p[2:2 + FRAMES] + [u, vy])
         return out
@@ -293,7 +345,114 @@ def late(p):
     return [x > 2.5 for x in p]
 
 
-def show(rec, fl):
+# --- THE ANATOMY OF AN IMAGE (FLIPPER-SPEC 118.1) ----------------------------------
+# --anatomy, MartyPC: the engine's labels (..@ffe_t_*, the module's ..@ffv_t_*, the
+# spine's) logged by the debug server, the guest never stopped, as ffe1.py's. AN IMAGE
+# is from the last present's rise (..@ffe_t_flip) to its own: what it does in between
+# has to fit a refresh when the ball is at every refresh, two at half.
+MAIN = {"flip": "after the sync", "end": "the frame's end", "out": "the spine", "frame": "keys", "step": "the steps",
+        "cam": "camera", "pose": "poses", "rows": "rows", "disp": "displays", "comp": "compose", "mid": "wheel",
+        "mrise": "wheel", "dlate": "displays late", "dlate1": "ahead", "wait": "wait"}
+PARTS = ["after the sync", "(ball write)", "(palette)", "(rows after)", "the frame's end", "the spine", "(sound)", "keys",
+         "the steps", "(the model)", "camera", "poses", "rows", "displays", "compose", "(the module's)", "wheel",
+         "(commits)", "(poses)", "displays late", "(loose things)", "ahead", "WORK", "wait 1", "wait", "PERIOD"]
+PAIRS = {"phys": "(the model)", "v_comp": "(the module's)", "v_boxw": "(ball write)", "v_pal": "(palette)",
+         "v_pend": "(rows after)", "snd": "(sound)", "v_commit": "(commits)", "v_pose": "(poses)", "loose": "(loose things)"}
+
+
+def marks_of(g):
+    """address -> mark: the frame's own, and the pairs that are inside its parts"""
+    import ffe1
+    names = ffe1.mark_names(g)
+    keep = set(MAIN) | {k + d for k in PAIRS for d in "01"}
+    out = {a: k for a, k in names.items() if k in keep}
+    if "..@ffp_t_fhit" in g.e:
+        out[g.eat("..@ffp_t_fhit")] = "fhit"
+    return out
+
+
+def images_of(hits, tag, fields):
+    """[(mark, clocks)] of one script -> a dict an image: clocks a part. The first image
+    is not kept: its last present is the hold's, before the trace"""
+    out, cur, last, t0, open_ = [], None, None, None, {}
+    n = -1
+    for k, c in hits:
+        if k == "fhit":
+            if cur is not None:
+                cur["strike"] += 1
+            continue
+        base = k[:-1]
+        if base in PAIRS and k[-1] in "01":
+            if k[-1] == "0":
+                open_[base] = c
+            elif base in open_ and cur is not None:
+                cur["parts"][PAIRS[base]] = cur["parts"].get(PAIRS[base], 0) + c - open_.pop(base)
+                if base == "phys":
+                    cur["steps"] += 1
+            continue
+        if last is not None and cur is not None:
+            part = "wait 1" if (last[0], k) == ("mid", "mrise") else MAIN[last[0]]
+            cur["parts"][part] = cur["parts"].get(part, 0) + c - last[1]
+        last = (k, c)
+        if k == "flip":
+            n += 1
+            if cur is not None:
+                p = cur["parts"]
+                p["PERIOD"] = c - t0
+                p["WORK"] = p["PERIOD"] - p.get("wait", 0) - p.get("wait 1", 0)
+                out.append(cur)
+            t0 = c
+            cur = dict(tag=tag, i=n + 1, frame=(n + 1) // fields, field=(n + 1) % fields, strike=0, steps=0, parts={})
+    return out
+
+
+def pct(v, q):
+    v = sorted(v)
+    return v[min(len(v) - 1, int(len(v) * q))] if v else 0
+
+
+def anatomy(images, title, ref):
+    """The table: clocks a part, the mean image, the 95th, the dearest; and a strike's"""
+    if not images:
+        return
+    print("     %s: %d images; clocks a part: mean / 95th / most%s" % (
+        title, len(images), "; a refresh is %d" % ref if ref else ""))
+    hit = [im for im in images if im["strike"]]
+    for part in PARTS:
+        v = [im["parts"].get(part, 0) for im in images]
+        if not any(v):
+            continue
+        h = [im["parts"].get(part, 0) for im in hit]
+        print("       %-18s %7.0f %7d %7d%s" % (part, sum(v) / len(v), pct(v, .95), max(v),
+                                                  "      a strike's: %7.0f %7d %7d" % (sum(h) / len(h), pct(h, .95), max(h)) if h else ""))
+    if ref:
+        over = [im["parts"]["WORK"] - ref for im in images if im["parts"]["WORK"] > ref]
+        print("       %d of %d images have more work than a refresh%s; %d of the %d with a strike" % (
+            len(over), len(images), ", by %d in the mean and %d at most" % (sum(over) / len(over), max(over)) if over else "",
+            sum(im["parts"]["WORK"] > ref for im in hit), len(hit)))
+
+
+def clocked(images, title, ref):
+    """--clock's table: PIT counts since the last present's rise, as the engine reads them"""
+    if not images:
+        return
+    print("     %s: %d images; counts from the last present's rise (a refresh is %d): mean / 95th / most" % (title, len(images), ref))
+    for name, sel in (("every image", lambda im: True), ("a strike's", lambda im: im["strike"]),
+                      ("called long", lambda im: im["long"])):
+        v = [im for im in images if sel(im)]
+        if not v:
+            continue
+        for k, what in (("sat", "the steps ended"), ("mid", "all but the waits' work done")):
+            x = [im[k] for im in v]
+            print("       %-12s %-30s %6.0f %6d %6d   (%d images)" % (name, what, sum(x) / len(x), pct(x, .95), max(x), len(v)))
+    x = [im["period"] for im in images if "period" in im]
+    if x:
+        print("       an image's period: %.0f in the mean; %d of %d over a refresh and a half" % (
+            sum(x) / len(x), sum(p > 1.5 * ref for p in x), len(x)))
+
+
+def show(rec, fl, rows=None):
+    """rows: a list that gets one dict a flipper (--json)"""
     tot, n = 0, 0
     for i in sorted(fl):
         l = [sum(late(p[:FRAMES])) for p in fl[i]]
@@ -302,7 +461,16 @@ def show(rec, fl):
         tot, n = tot + sum(l), n + FRAMES * len(l)
         print("       flipper %d: %2d of %2d late; by the frame from the key %s; the longest %.2f refreshes"
               % (i, sum(l), FRAMES * len(l), by, worst))
+        if rows is not None:
+            rows.append(dict(flipper=i, late=sum(l), of=FRAMES * len(l), by_frame=by, longest=round(worst, 3),
+                             flips=[dict(at=p[FRAMES], vy=p[FRAMES + 1], periods=[round(x, 3) for x in p[:FRAMES]])
+                                    for p in fl[i]]))
     return tot, n
+
+
+def span(v):
+    """3 runs' figures as the spec writes a range: 11-12, or 12"""
+    return "%d" % v[0] if min(v) == max(v) else "%d-%d" % (min(v), max(v))
 
 
 def replay(b, images, every, fine):
@@ -323,7 +491,7 @@ def replay(b, images, every, fine):
     b.set(every, fine)
     p = []
     for i in range(0, len(inputs), 64):
-        p += b.frames(inputs[i:i + 64])[1:]        # (the first is reckoned from the hold)
+        p += b.frames(inputs[i:i + 64], tag="replay %d" % i)[1:]        # (the first is reckoned from the hold)
     return p
 
 
@@ -344,6 +512,12 @@ def main():
     ap.add_argument("--no-fine", action="store_true")
     ap.add_argument("--plain", action="store_true", help="640K as a game begins: no card fitted, no Turbo")
     ap.add_argument("--rates", default="half,every")
+    ap.add_argument("--runs", type=int, default=1, help="each machine and table this many times, a boot each, and the range")
+    ap.add_argument("--json", metavar="FILE", help="every figure, machine-readable")
+    ap.add_argument("--turbo", action="store_true", help="MartyPC's --turbo (marty-CARD alone): an XT's crystal undivided, "
+                    "14.3 MHz. Nothing is late there: what an image wants")
+    ap.add_argument("--anatomy", action="store_true", help="MartyPC: an image's clocks part by part, by logged marks")
+    ap.add_argument("--clock", action="store_true", help="any machine: the engine's own clock an image, stopped at")
     a = ap.parse_args()
     if a.states:
         print(json.dumps(states(*a.states, a.flips, a.plain)))
@@ -351,30 +525,80 @@ def main():
     import ffe1
     import os88ui
     ffe1.B = ROOT / "build/fftest"
+    doc = dict(tool="ffrate", late_over=2.5, frames_a_flip=FRAMES, flips=a.flips, fine=not a.no_fine, plain=a.plain,
+               replay=a.replay, rates=a.rates.split(","), runs=a.runs, results=[])
+    try:
+        doc["commit"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                                       text=True).stdout.strip()
+    except OSError:
+        pass
     for name in a.machine:
         for table in ("eh", "k640") if a.table == "both" else (a.table,):
             card, mach = machine(name)
+            marty = name.startswith("marty-")
+            assert marty or not a.turbo, "--turbo is MartyPC's: an 86Box machine has its clock in its name"
+            kw = dict(extra=("--turbo",)) if a.turbo else {}
             rec = host(table, card, a.flips, a.plain) if table != "esc" else None
             img = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escap360.img"}[table]
-            with os88ui.boot("build/os8088-360.img", apps=str(ffe1.B / img), machine=mach, quick=True) as ui:
-                b = Bench(ui, table, card, name)
-                print("==== %s, %s: the card's %s; a refresh %d counts" % (
-                    name, table, "/".join("%d" % b.g.word(b.g.eat("ffe_wT") + 2 * i) for i in range(3)), b.ref), flush=True)
+            res = dict(machine=name, table=table, card=card, emulator="martypc" if marty else "86box",
+                       mhz=(14.32 if a.turbo else 4.77) if marty else float(name.split("-")[1]), runs=[])
+            doc["results"].append(res)
+            for run in range(a.runs):
+                with os88ui.boot("build/os8088-360.img", apps=str(ffe1.B / img), machine=mach, quick=True, **kw) as ui:
+                    b = Bench(ui, table, card, name)
+                    wt = [b.g.word(b.g.eat("ffe_wT") + 2 * i) for i in range(3)]
+                    print("==== %s%s, %s: the card's %s; a refresh %d counts%s" % (
+                        name, ", 14.3 MHz" if a.turbo else "", table, "/".join("%d" % v for v in wt), b.ref,
+                        "; run %d of %d" % (run + 1, a.runs) if a.runs > 1 else ""), flush=True)
+                    one = dict(card_counts=wt, refresh_counts=b.ref, rates={})
+                    res["runs"].append(one)
+                    if a.anatomy:
+                        assert marty, "--anatomy counts MartyPC's clocks; --clock is for any machine"
+                        b.look, b.marks = "anatomy", marks_of(b.g)
+                    elif a.clock:
+                        b.look = "clock"
+                    per = b.ref * (12 if a.turbo else 4)       # (a refresh in CPU clocks, MartyPC: the PIT is the crystal by 12)
+                    for r in a.rates.split(","):
+                        every = r == "every"
+                        q = one["rates"][r] = {}
+                        if rec:
+                            fl = b.flips(rec, every, not a.no_fine)
+                            rows = []
+                            print("     %s refresh:" % r)
+                            tot, n = show(rec, fl, rows)
+                            print("     %s refresh, the flips: %d of %d frames late" % (r, tot, n), flush=True)
+                            q["flips"] = dict(late=tot, of=n, flippers=rows)
+                            if b.look:                  # (the images from the key's frame on)
+                                ims, b.images = [im for im in b.images if 2 <= im["frame"] < 2 + FRAMES], []
+                                q["flips"]["images"] = ims
+                                (anatomy if b.look == "anatomy" else clocked)(
+                                    ims, "the flips' images", (per if every else 0) if b.look == "anatomy" else b.ref)
+                        if a.replay:
+                            p = replay(b, a.replay, every, not a.no_fine)
+                            l = late(p)
+                            run_ = best = 0
+                            for x in l:
+                                run_ = run_ + 1 if x else 0
+                                best = max(best, run_)
+                            print("     %s refresh, the replay: %d of %d frames late, the longest run %d" % (
+                                r, sum(l), len(l), best), flush=True)
+                            q["replay"] = dict(late=sum(l), of=len(l), longest_run=best, periods=[round(x, 3) for x in p])
+                            if b.look:
+                                ims, b.images = b.images, []
+                                q["replay"]["images"] = ims
+                                (anatomy if b.look == "anatomy" else clocked)(
+                                    ims, "the replay's images", (per if every else 0) if b.look == "anatomy" else b.ref)
+                if a.json:                              # (after each boot: a run cut short leaves what it had)
+                    Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
+            if a.runs > 1:
                 for r in a.rates.split(","):
-                    every = r == "every"
-                    if rec:
-                        fl = b.flips(rec, every, not a.no_fine)
-                        print("     %s refresh:" % r)
-                        print("     %s refresh, the flips: %d of %d frames late" % ((r,) + show(rec, fl)), flush=True)
-                    if a.replay:
-                        p = replay(b, a.replay, every, not a.no_fine)
-                        l = late(p)
-                        run = best = 0
-                        for x in l:
-                            run = run + 1 if x else 0
-                            best = max(best, run)
-                        print("     %s refresh, the replay: %d of %d frames late, the longest run %d" % (
-                            r, sum(l), len(l), best), flush=True)
+                    qs = [one["rates"][r] for one in res["runs"]]
+                    said = []
+                    if "flips" in qs[0]:
+                        said.append("the flips %s of %d frames late" % (span([q["flips"]["late"] for q in qs]), qs[0]["flips"]["of"]))
+                    if "replay" in qs[0]:
+                        said.append("the replay %s of %d" % (span([q["replay"]["late"] for q in qs]), qs[0]["replay"]["of"]))
+                    print("==== %s, %s, %s refresh, %d runs: %s" % (name, table, r, a.runs, "; ".join(said)), flush=True)
 
 
 if __name__ == "__main__":
