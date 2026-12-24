@@ -66,14 +66,17 @@
     mov ah, %1
     call ffp_emit
 %endmacro
-; (v + 8192) >> 14 of DX:AX -> DX, inline (ffp_r14 without its call)
+; (v + 8192) >> 14 of DX:AX -> DX, inline (ffp_r14 without its call). The half is
+; v's bit 13, which the third shift puts in the carry: (v + 8192) >> 14 is
+; (v >> 14) + that bit, so nothing is added first (FLIPPER-SPEC 118.4: a byte
+; less, and on an 8088 a byte is four clocks). AX is not kept
 %macro FP_R14D 0
-    add ax, 2000h
+    shl ax, 1
+    rcl dx, 1
+    shl ax, 1
+    rcl dx, 1
+    shl ax, 1
     adc dx, 0
-    shl ax, 1
-    rcl dx, 1
-    shl ax, 1
-    rcl dx, 1
 %endmacro
 ; the model's shr(v, n): AX / 2^CL toward zero
 %macro FP_SHRZ 0
@@ -99,33 +102,39 @@
  %assign ffp_nrw_ ffp_nrw_ + 1
 %endmacro
 ; -----------------------------------------------------------------------------
-; FP_MFAST - THE MOVE'S USUAL CASE, in registers: SI = dx, DI = dy, the floor
-; (level 0). The ball goes to the new place and CF = 0 when that place is a
-; FREE cell that neither the plunger gate's patch nor the drop bank can be on;
-; else nothing is changed, CF = 1 and ffp_move does the whole of it. The
-; start is kept at %1 (8 bytes) either way. What it leaves is what ffp_move
-; leaves on its free path: the place, [ffp_clean], [ffp_ckey].
+; FP_MFAST name, start, half - THE MOVE'S USUAL CASE, in registers: SI = dx, DI
+; = dy, the floor (level 0). The ball goes to the new place and CF = 0 when that
+; place is a FREE cell that neither the plunger gate's patch nor the drop bank
+; can be on; else nothing is changed, CF = 1 and ffp_move does the whole of it.
+; The start is kept at `start` (8 bytes) either way. What it leaves is what
+; ffp_move leaves on its free path: the place, [ffp_clean], [ffp_ckey] - and,
+; with CF = 0, AX = that cell and BP = the ball's line in whole units (y >> 8),
+; so that the step's next tests read neither back (FLIPPER-SPEC 118.4).
 ;
 ; Ancestor: ffp_move's own front, ffp_cell and ffp_take (E2), which made this
 ; trip through memory - 24 words read or written where this has 16, and a
 ; multiply where this has ffp_rowt. Measured, CGA: the move 1,977 clocks ->
 ; see FLIPPER-SPEC 12.5.
 ; -----------------------------------------------------------------------------
-%macro FP_MFAST 2
+%macro FP_MFAST 3
+%%byj:                          ; (a short jump's reach from the two tests of y)
+    jmp %%by
+%1:
     mov ax, di
     cwd
     mov bx, [ffs_y]
     mov cx, [ffs_y + 2]
-    mov [%1 + 4], bx
-    mov [%1 + 6], cx
+    mov [%2 + 4], bx
+    mov [%2 + 6], cx
     add ax, bx
     adc dx, cx
     mov [ffs_y], ax
     mov [ffs_y + 2], dx
     cmp dx, 3
-    ja %%by
+    ja %%byj
     mov bl, ah
     mov bh, dl
+    mov bp, bx                  ; (the ball's line, whole units: the caller's)
     shl bx, 1
     and bl, 0FCh
     and ax, 1FFh
@@ -135,13 +144,13 @@
     inc di
 %%r:
     FP_ROWS di
-    jae %%by
+    jae %%byj
     mov ax, si
     cwd
     mov bx, [ffs_x]
     mov cx, [ffs_x + 2]
-    mov [%1], bx
-    mov [%1 + 2], cx
+    mov [%2], bx
+    mov [%2 + 2], cx
     add ax, bx
     adc dx, cx
     mov [ffs_x], ax
@@ -164,15 +173,13 @@
     test byte [ffp_rowf + di], 3
     jnz %%sp
 %%free:
-    mov ax, di                  ; the regions' cell: (row >> 1, column >> 1)
+    mov ax, si                  ; the regions' cell: (row >> 1, column >> 1)
     shr ax, 1
-    mov ah, al
-    mov bx, si
+    mov bx, di
     shr bx, 1
-    mov al, bl
+    or ah, bl                   ; (AH was 0: CF = 0 from here)
     mov [ffp_ckey], ax
     mov byte [ffp_clean], 1
-    clc
     ret
 %%sp:                           ; a row the gate's patch or the bank is on
     test byte [ffp_rowf + di], 1 ; (columns [ffp_sg0] to [ffp_sg1] of the gate's
@@ -187,20 +194,20 @@
     cmp si, [ffp_sb1]
     jae %%free
 %%bx:
-    mov ax, [%1]
+    mov ax, [%2]
     mov [ffs_x], ax
-    mov ax, [%1 + 2]
+    mov ax, [%2 + 2]
     mov [ffs_x + 2], ax
     jmp short %%by2
 %%by:
     mov ax, [ffs_x]
-    mov [%1], ax
+    mov [%2], ax
     mov ax, [ffs_x + 2]
-    mov [%1 + 2], ax
+    mov [%2 + 2], ax
 %%by2:
-    mov ax, [%1 + 4]
+    mov ax, [%2 + 4]
     mov [ffs_y], ax
-    mov ax, [%1 + 6]
+    mov ax, [%2 + 6]
     mov [ffs_y + 2], ax
     mov al, 1                   ; CF = 1, ZF = 0: ffp_move's to do
     or al, al
@@ -208,7 +215,7 @@
     ret
 %%hit:                          ; SOLID, and the map's own cell (no patch can
     mov al, [es:bx]             ; be the reason): straight to the bounce,
-    mov byte [ffp_half], %2     ; with no second look. It answers CF = 1, ZF = 1:
-    mov bx, %1                  ; the move is made
+    mov byte [ffp_half], %3     ; with no second look. It answers CF = 1, ZF = 1:
+    mov bx, %2                  ; the move is made
     jmp ffp_mhit
 %endmacro
