@@ -30,7 +30,8 @@
 ;
 ; MEASURED by tests/flipper/ffe1.py at the ..@ffe_t_* labels, which cost the
 ; guest nothing: they are addresses (and `..@` keeps them out of the local
-; labels' scope).
+; labels' scope). tests/flipper/ffround.py has the ..@ffe_r_* ones too, and
+; every local label of the frame's own routines (FLIPPER-SPEC 118.6).
 ; =============================================================================
 
     cpu 8086
