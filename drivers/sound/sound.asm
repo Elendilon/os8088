@@ -22,8 +22,9 @@
 ;
 ; Port ownership (SPEC.md 34.1, binding): ALL access to 388h/389h goes
 ; through opl_wr, whose atomicity is sized honestly - pushf/cli covers only
-; the address select at 388h, its 6 counted status reads and the data write
-; at 389h; the 35-read post-data delay runs at the caller's IF. The address
+; the address select at 388h, its counted status reads and the data write
+; at 389h; the post-data reads run at the caller's IF (the counts: SPEC.md
+; 34.12.1). The address
 ; register is stable across it, and same-tier interleaving is excluded by
 ; the kernel router's ownership, not by cli.
 ;
@@ -455,11 +456,13 @@ opl_defpatch:
 ; out:      nothing
 ; clobbers: nothing (flags)
 ;
-; Select via 388h, 6 counted status reads (the chip's post-address window),
-; data write to 389h - that much under one pushf/cli..popf - then 35 counted
-; status reads at the caller's IF. An OPL3 takes 2 and 4 (SPEC.md 34.12.1). ~430-1,300 cycles ~= 90-280us per write on
-; the floor machine, of which <= ~100us is this routine's own IF=0 window
-; when it is entered at IF=1.
+; Select via 388h, [opl_na] counted status reads (the chip's post-address
+; window), data write to 389h - that much under one pushf/cli..popf - then
+; [opl_nd] counted status reads at the caller's IF. The two counts are the
+; attach's (opl_dly, SPEC.md 34.12.1): by chip and by CPU class, never
+; measured. An OPL2 on an 8088 takes 2 and 10: ~640 cycles ~= 135us a write
+; on the floor machine (it was ~1,600), of which ~40us is this routine's own
+; IF=0 window when it is entered at IF=1.
 ; =============================================================================
 ; opl_wr1 - the same, into an OPL3's SECOND bank (38Ah/38Bh, SPEC.md 34.12).
 ; On an OPL2 nothing answers there, or the decode aliases it onto 388h - which
@@ -477,7 +480,11 @@ opl_wr:
 
 ; opl_wrp - the write, DX = the bank's address port, the caller's DX already
 ; pushed. The delays are status reads at 388h whichever bank is addressed:
-; the status port is bank 0's
+; the status port is bank 0's.
+; EVERY INSTRUCTION HERE IS PART OF SPEC.md 34.12.1's ARITHMETIC: the loops
+; alone cover the chip's two waits, and what stands between a write and the
+; next - this routine's own pushes, pops and moves - is the margin. Take one
+; out and the margin's figures there are wrong.
 opl_wrp:
     push ax
     push cx
@@ -487,22 +494,15 @@ opl_wrp:
     out dx, al
     push dx
     mov dx, 0x388
-    mov cx, 6                   ; an OPL2 wants 3.3 us after the address and
-    cmp byte [cs:opl_fast], 0   ;   23 after the data; an OPL3 ~0.28 after
-    je .post_addr               ;   either (SPEC.md 34.12.1): two reads and
-    mov cl, 2                   ;   four, once the attach knows it is one -
-.post_addr:                     ;   the flags are popf's to give
-    in al, dx                   ;   back. Counted status reads: the address
-    loop .post_addr             ;   window
+    mov cx, [cs:opl_na]         ; the address window: counted status reads
+.post_addr:                     ;   (the flags are popf's to give back)
+    in al, dx
+    loop .post_addr
     pop dx
     mov al, ah                  ; the value
     inc dx                      ; 389h / 38Bh
     out dx, al
-    mov cx, 35
-    cmp byte [cs:opl_fast], 0
-    je .d
-    mov cl, 4
-.d:
+    mov cl, [cs:opl_nd]         ; the data window's count (CH = 0: the LOOP)
     popf                        ; the long delay runs at the caller's IF
     mov dx, 0x388
 .post_data:                     ; counted status reads: the data window
@@ -512,6 +512,43 @@ opl_wrp:
     pop ax
     pop dx                      ; the entry's
     ret
+
+; The two counts (SPEC.md 34.12.1). INITIALISED, and not in the zeroed state
+; at the end: the probe writes registers before anything is known, and what
+; it takes then is what ships here - 6 and 35, AdLib's own counts, right on
+; every machine. opl_dly, inside the attach, stores this machine's pair; an
+; image is attached once (snd_attach), so nothing has to put these back.
+opl_na:     dw OPL_NA_AT        ; reads after the address write (a WORD: the
+                                ; load is CX's, and its high byte stays 0)
+opl_nd:     db OPL_ND_AT        ; ...and after the data write
+
+; THE COUNTS, and their proof, which is two data-sheet figures a family: the
+; clocks of `in al, dx` and of `loop` taken and not. N times round the loop is
+; N ins, N - 1 taken loops and one that falls through, and that ALONE must
+; cover the YM3812's 12 and 84 periods of its 3.579545 MHz master clock
+; (3,353 ns and 23,467 ns) at the fastest clock a part of the family was ever
+; sold for. A count changed here without its arithmetic fails the build.
+OPL_NA_AT   equ 6               ; a 286 or later, an 80186: the BUS bounds a
+OPL_ND_AT   equ 35              ;   read there, and these are AdLib's own
+OPL3_NA_AT  equ 2               ; ...and an OPL3-class chip's on those
+OPL3_ND_AT  equ 4
+OPL_NA_86   equ 2               ; 8088 / 8086: 8 + 17 clocks a round, the
+OPL_ND_86   equ 10              ;   last loop 5; 10 MHz (8088-1, 8086-1)
+OPL_NA_NEC  equ 3               ; V20 / V30: 8 + 13, the last 5; 16 MHz
+OPL_ND_NEC  equ 19              ;   (uPD70108H-16, uPD70116H-16)
+OPL3_N_XT   equ 1               ; an OPL3-class chip on either: one read
+                                ;   each, and the path is the rest (34.12.1)
+
+%define OPL_LOOP_NS(n, in, taken, last, khz) \
+        ((((n) * (in) + ((n) - 1) * (taken) + (last)) * 1000000) / (khz))
+%if OPL_LOOP_NS(OPL_NA_86, 8, 17, 5, 10000) < 3353 || \
+    OPL_LOOP_NS(OPL_ND_86, 8, 17, 5, 10000) < 23467
+  %error "opl_wrp: an 8088's counts no longer cover the YM3812's waits at 10 MHz"
+%endif
+%if OPL_LOOP_NS(OPL_NA_NEC, 8, 13, 5, 16000) < 3353 || \
+    OPL_LOOP_NS(OPL_ND_NEC, 8, 13, 5, 16000) < 23467
+  %error "opl_wrp: a V20's counts no longer cover the YM3812's waits at 16 MHz"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; opl_keyon - sound a note on one channel (internal)
@@ -1330,7 +1367,6 @@ opl_b0:     times OPL_NCH db 0  ; per-channel B0h image: the single-write
                                 ; key-off's source (SPEC.md 8.2/34.3). Follows
                                 ; opl_xown for the same fill
 opl_kind:   db 0                ; 0 none / SND_OPL2 / SND_OPL3 (opl_probe)
-opl_fast:   db 0                ; 1: an OPL3-class chip, its short delays
 opl_xmode:  db 0                ; the mode it was granted: SND_OPL2 / SND_OPL3
 %if (opl_xown - opl_own != OPL_NCH) || (opl_b0 - opl_xown != 1)
   %error "opl_state_init fills opl_own[], opl_xown and opl_b0[] as one run"
@@ -1463,8 +1499,9 @@ snd_attach:
     mov byte [drv_up], 1
     cmp byte [sbl_verhi], 4     ; a DSP 4 (an SB16 or a true compatible)
     jb .sbo                     ;   carries an OPL3-class chip: its short
-    mov byte [opl_fast], 1      ;   write delays (SPEC.md 34.12.1), whatever
-.sbo:                           ;   opl_kind_probe made of the second bank
+    mov al, SND_OPL3            ;   write delays (SPEC.md 34.12.1), whatever
+    call opl_dly                ;   opl_kind_probe made of the second bank
+.sbo:
     call mix_probe              ; save/test/restore; no mixer reset (34.15)
     call snd_sb_pub             ; the stream verb, the tick, the caps and the
                                 ; card's name - what DRVV_TIER's "on" also
@@ -1622,8 +1659,10 @@ opl_probe:
 
 ; -----------------------------------------------------------------------------
 ; opl_kind_probe - OPL2 or OPL3? (SPEC.md 34.12)
-; in:  a chip that has just passed the timer dance, its flags reset
-; out: [opl_kind] = SND_OPL2 / SND_OPL3; clobbers AX, BX, CX, DX - which
+; in:  a chip that has just passed the timer dance, its flags reset;
+;      DX = 388h
+; out: [opl_kind] = SND_OPL2 / SND_OPL3, and the write's two counts for it on
+;      this CPU (it ENDS IN opl_dly); clobbers AX, BX, CX, DX - which
 ;      opl_probe, the one caller, banks (driver size pass 1)
 ;
 ; TWO TESTS, and an OPL3 must pass both. The first is the one every period
@@ -1638,8 +1677,8 @@ opl_probe:
 ; -----------------------------------------------------------------------------
 opl_kind_probe:
     mov byte [opl_kind], SND_OPL2
-    mov dx, 0x388
-    in al, dx
+    in al, dx                   ; (DX = 388h, opl_probe's: every call between
+                                ; keeps it)
     test al, 0x06
     jnz .out                    ; 1s in bits 1-2: an OPL2
     mov ax, 0x02FF              ; timer 1 through the SECOND bank's ports
@@ -1660,15 +1699,62 @@ opl_kind_probe:
     and bl, 0xE0
     jnz .out                    ; the timer RAN: 38Ah is 388h, an OPL2
     mov byte [opl_kind], SND_OPL3
-    mov byte [opl_fast], 1      ; (its short write delays, SPEC.md 34.12.1)
 .out:
+    mov al, [opl_kind]          ; ...and its write delays, by what it is
+                                ; FALLS THROUGH
+
+; -----------------------------------------------------------------------------
+; opl_dly - a register write's two counts for THIS machine (SPEC.md 34.12.1)
+; in:  AL = SND_OPL3 an OPL3-class chip's, anything else an OPL2's
+; out: [opl_na], [opl_nd]; clobbers AX (flags)
+;
+; BY CHIP AND BY CPU FAMILY, NEVER BY A MEASUREMENT: a count timed at attach
+; is wrong the moment a turbo switch is thrown, and no switch changes which
+; family the processor is. Tier 0 is three families and they are told apart
+; here: the kernel's CPU_F_NEC is a V20 or V30, and an 80186/80188 - which
+; reads as tier 0 too, and whose clock goes to 25 MHz - masks a shift count
+; to five bits where an 8088 shifts all 33 times. A 186 keeps the long
+; counts, as a 286 and everything after it does.
+; -----------------------------------------------------------------------------
+opl_dly:
+    push cx
+    mov ch, al                  ; the chip, across the far call
+    call OSAPI_CPU_INFO         ; AL = the tier, AH = the feature bits
+    or al, al
+    jnz .at                     ; a 286 or later: the bus bounds a read
+%if CPU_8086 != 0
+  %error "opl_dly tests the tier for zero"
+%endif
+    test ah, CPU_F_NEC
+    mov ax, (OPL_ND_NEC << 8) | OPL_NA_NEC
+    jnz .xt                     ; a V20 or V30
+    mov ax, 1
+    mov cl, 33
+    shl ax, cl                  ; 0 on an 8088 or 8086; 2 (a shift by one)
+    jnz .at                     ;   on an 80186 or 80188
+    mov ax, (OPL_ND_86 << 8) | OPL_NA_86
+.xt:
+    cmp ch, SND_OPL3
+    jne .put
+    mov ax, (OPL3_N_XT << 8) | OPL3_N_XT
+    jmp short .put
+.at:
+    mov ax, (OPL_ND_AT << 8) | OPL_NA_AT
+    cmp ch, SND_OPL3
+    jne .put
+    mov ax, (OPL3_ND_AT << 8) | OPL3_NA_AT
+.put:
+    mov [opl_na], al            ; (its high byte is 0 and stays so)
+    mov [opl_nd], ah
+    pop cx
     ret
 
 ; -----------------------------------------------------------------------------
 ; opl_init - one-time chip init
 ; in:       nothing
-; out:      registers 01h..F5h zeroed, 01h <- 20h (waveform select enabled),
-;           BDh <- 0, the default patch on all 9 channels
+; out:      registers 01h..F5h zeroed (BDh among them: melodic mode, no
+;           drums), 01h <- 20h (waveform select enabled), the default patch
+;           on all 9 channels
 ; clobbers: AX, CX - opl_probe, the one caller, banks both
 ;
 ; ~245 writes ~= 25-70ms on the floor machine. Cold, once, at attach.
@@ -1681,8 +1767,6 @@ opl_init:
     cmp ah, 0xF6                ; 01h..F5h inclusive
     jb .zero
     mov ax, 0x0120              ; waveform select enable
-    call opl_wr
-    mov ax, 0xBD00              ; BDh <- 0: melodic mode, no drums
     call opl_wr
     cmp byte [opl_kind], SND_OPL3
     jne .one
