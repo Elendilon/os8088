@@ -340,7 +340,8 @@ ffp_ball_step:
 .mvhitj:
     jmp .mvhit
 .fbandj:
-    jmp .fband
+    mov dx, bp
+    jmp .fl1b
 .fzeroj:
     jmp .fzero
 .moonj:
@@ -392,9 +393,6 @@ ffp_ball_step:
 .roff:
     xor al, al
     jmp short .rq
-.fband:
-    mov dx, bp
-    jmp .fl1b
 .fzero:
     xor ax, ax
     mov [ffs_fside], ax
@@ -624,18 +622,30 @@ ffp_ball_step:
 ; END OF IT, lines and columns, the ball is in its box and the box is not asked
 ; (ffp_flipper_hiti): the four compares here are the ones there were. At an end
 ; of a band (.fbe_, FFX_FBE below) the band is asked again and the box with it
+; (%2: the band's four words are CONSTANTS in the lines, which ffx_setup writes
+; there from [ffp_fband] - ffx_fbi lists the places: these are the lines of a
+; stroke with the ball on the flipper, a side known)
+%macro FFX_FBC 3                ; cmp %1, the band's word %2 (of 12), in memory or (%3) in the line
+ %if %3
+  %assign ffx_k_ %2
+    cmp %1, strict word 0
+..@ffx_fbi_%[ffx_k_] equ $ - 2
+ %else
+    cmp %1, [ffp_fband + 2 * (%2)]
+ %endif
+%endmacro
 %macro FFX_FB 2
-    cmp dx, [ffp_fband + 8 * %1]
+    FFX_FBC dx, 4 * %1, %2
     jb %%away
     je .fbe_%1_%2
-    cmp dx, [ffp_fband + 8 * %1 + 2]
+    FFX_FBC dx, 4 * %1 + 1, %2
     ja %%away
     je .fbe_%1_%2
     mov cx, [ffs_x + 1]
-    cmp cx, [ffp_fband + 8 * %1 + 4]
+    FFX_FBC cx, 4 * %1 + 2, %2
     jb %%away
     je .fbe_%1_%2
-    cmp cx, [ffp_fband + 8 * %1 + 6]
+    FFX_FBC cx, 4 * %1 + 3, %2
     ja %%away
     je .fbe_%1_%2
     mov si, 2 * %1
@@ -706,10 +716,10 @@ ffp_ball_step:
     mov byte [ffp_fsz], 1
 .fdone:
 ..@ffp_t_flip1:
-    cmp dx, [ffp_mband]         ; THE MOON'S LINES (DX = the ball's): off
-    jb .cl                      ; them it is not near, whichever of its
-    cmp dx, [ffp_mband + 2]     ; places it is at
-    ja .cl
+    cmp dx, [ffp_mband + 2]     ; THE MOON'S LINES (DX = the ball's): off
+    ja .cl                      ; them it is not near, whichever of its
+    cmp dx, [ffp_mband]         ; places it is at. (Their last line first: the
+    jb .cl                      ; flippers', which were just asked, are under it)
 .moon:
     mov bx, [ffs_moon]
     mov cl, 3
@@ -1349,6 +1359,16 @@ ffx_setup:
     mov [..@ffx_i_mb0], ax
     mov ax, [ffp_mband + 2]
     mov [..@ffx_i_mb1], ax
+    mov si, ffp_fband           ; and the three flippers' bands (FFX_FB)
+    mov bx, ffx_fbi
+    mov cx, 12
+.fb:
+    lodsw
+    mov di, [bx]
+    mov [di], ax
+    inc bx
+    inc bx
+    loop .fb
     ret
 .cls:
     dw FFO_R_ORBIT_L, FFRC_FORCE | FFRC_EDGE
@@ -1371,6 +1391,13 @@ ffx_setup:
     dw FFO_R_OUTLANE_R, FFRC_EDGE
     dw FFO_R_FEED, FFRC_EDGE
     dw 0, 0
+
+ffx_fbi:                        ; where FFX_FB's constants are
+%assign ffx_i_ 0
+%rep 12
+    dw ..@ffx_fbi_%[ffx_i_]
+ %assign ffx_i_ ffx_i_ + 1
+%endrep
 
 ; =============================================================================
 ; ffx_reset - Sim.reset(): a new game
