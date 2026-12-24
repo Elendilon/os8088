@@ -18,28 +18,13 @@
     adc word [ffp_add + 2], (%1) >> 16
 %endmacro
 
+; ffp_rules - the rules IN FULL, and the clocks armed. THE USUAL STEP DOES NOT COME
+; HERE: no clock due, no event raised (or a flipper's strike alone, which the
+; rules have no line for), no flipper key pressed - the whole of the function
+; below would change nothing but its four clocks, and those are owed. Those
+; tests are ffp_step's own lines (ffehp.inc, .rules), which take a step off
+; [ffp_tleft] first
 ffp_rules:
-    dec word [ffp_tleft]        ; THE USUAL STEP: no clock due, no event
-    jz .full                    ; raised, no flipper key pressed. The whole of
-    cmp word [ffs_nev], 0       ; the function below would change nothing but
-    jne .ev                     ; its four clocks, and those are owed (below)
-.usual:
-    test byte [ffs_keys], FFI_LEFT | FFI_RIGHT
-    jnz .keys
-    ret
-.keys:
-    mov al, [ffs_lastkeys]      ; (held is not pressed)
-    not al
-    and al, [ffs_keys]
-    test al, FFI_LEFT | FFI_RIGHT
-    jnz .full
-    ret
-.ev:                            ; A FLIPPER'S STRIKE ALONE is that step too: the
-    cmp word [ffs_nev], 2       ; rules have no line for it (.tab), and a ball
-    jne .full                   ; cradled or struck raises one a step
-    cmp byte [ffs_ev + 1], FFEV_FLIP
-    je .usual
-.full:
     call ffp_rules_all
     ; THE FOUR CLOCKS ARE OWED, NOT COUNTED. The model takes one from each of
     ; mode_t, save_t, skill_t and tilt_m every step; nothing reads them but
