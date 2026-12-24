@@ -17,6 +17,7 @@ ffk_colours:
 .r:
     ret
 .vga:
+..@ffk_q_col0:
     mov [ffk_pl + FFPL_LOOK], al
     call ffk_wane
     mov ah, [ffk_busy]
@@ -38,7 +39,9 @@ ffk_colours:
     je .nw
     mov [ffk_csig], ax
     or byte [ffk_pl + FFPL_NEW], FFPL_NRUN
+..@ffk_q_wk0:
     call ffk_wakes
+..@ffk_q_wk1:
 .nw:
     mov al, [ffk_halt]
     mov [ffk_pl + FFPL_HOLD], al
@@ -56,8 +59,10 @@ ffk_colours:
     cmp byte [ffk_lnow], 0      ; (the lamps' turn: ffe_props; the chips in the
     je .second                  ; image they go in)
     mov byte [ffk_lnow], 0
+..@ffk_q_lw0:
     call ffk_lampw              ; [ffk_lit], as the small cards have it
     call ffk_lampn
+..@ffk_q_lw1:
     je .nl
     mov byte [ffk_lqd], 1       ; (and how lit each is in the NEXT image: the two are
     jmp short .nl               ; 10k and 11k clocks at their worst)
@@ -66,15 +71,20 @@ ffk_colours:
     je .nl
     mov byte [ffk_lqd], 0
     or byte [ffk_pl + FFPL_NEW], FFPL_NLAMP
+..@ffk_q_lq0:
     call ffk_lampq
+..@ffk_q_lq1:
 .nl:
+..@ffk_q_nl:
     call ffk_chipc
 .send:
+..@ffk_q_col1:
     push ds
     pop es
     mov si, ffk_pl
     mov ax, FFVP_LOOK
     FFE_VCALL FFV_PAL
+..@ffk_q_col2:
     ret
 .haltq:
     or byte [ffk_pl + FFPL_NEW], FFPL_NLAMP
