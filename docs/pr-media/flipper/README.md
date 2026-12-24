@@ -6,7 +6,7 @@ AdLib half is what the game plays). It runs here at the speed it has there.
 
 **Who plays.** A program, not a person. It reads where the ball is out of the machine, looks a few seconds ahead in the
 game's own rules, and presses the real keys: both Shifts and Space. So it aims better than anyone does. Nothing is
-written into the game: no state was staged, no run was retried from a saved point, no frame was changed. The player has a
+written into the game (but for two attract loops, below): no state was staged, no run was retried from a saved point, no frame was changed. The player has a
 seed. EVENT HORIZON's and 640K's is the first there is; ESCAPEMENT's was picked of four tried in the model, and its player told
 to look less hard, because at its best it is through a night in 40 seconds. The three VGA films were recorded twice: the first
 set was dropped because the camera sometimes caught a picture before the ball was fully drawn, not for how it was played.
@@ -44,7 +44,9 @@ one draws red dashes over a 640 x 200 picture while the program writes to the ca
 | `eh-singularity.gif` | The third lock: the table goes dark, the disk turns backwards and changes colour, the first probe is let go | VGA | 6.4 s | 2.3 MB | the same game |
 | `eh-bumpers.gif` | Hawking Radiation: every bumper hit pays more | VGA | 4.7 s | 1.5 MB | a game played for its modes |
 | `eh-lights-out.gif` | Lights Out: only the lamps and the disk | VGA | 3.8 s | 2.3 MB | the same |
-| `eh-attract.gif` | The attract show, up the table and down: it joins | VGA | 11.4 s | 2.4 MB | half size |
+| `eh-attract.gif` | The attract show, the table from top to foot and back: it joins | VGA | 12.3 s | 4.6 MB | half size |
+| `640k-attract.gif` | The same of 640K, in 256 colours: it joins | VGA | 12.4 s | 4.3 MB | half size. **Held**: the game's own show has another look on every pass, and the recorder keeps it on this one |
+| `esc-attract.gif` | The same of ESCAPEMENT, at seven o'clock: it joins | VGA | 13.9 s | 4.8 MB | half size. **Held**: in the game the clock is an hour on at every pass |
 | `640k-two-video-cards.gif` | Two VIDEO cards: green, four colours, sixteen | VGA | 6.1 s | 0.9 MB | 640k.mp4's game |
 | `640k-256-colours.gif` | The third: 256 colours | VGA | 3.6 s | 1.0 MB | the same game |
 | `640k-a-disk-read.gif` | A disk in drive A | VGA | 4.1 s | 0.7 MB | the same game |
@@ -81,6 +83,7 @@ one draws red dashes over a 640 x 200 picture while the program writes to the ca
     python3 tests/flipper/ffmedia.py all            # hours, mostly encoding: every take, then every file here
     python3 tests/flipper/ffmedia.py take eh-vga    # one take, into build/ffmedia/
     python3 tests/flipper/ffmedia.py make eh-lock.gif event-horizon.mp4      # files, out of the takes
+    python3 tests/flipper/ffmedia.py make eh-attract-big.gif                 # 640 x 480 and under 20MB; 640k-, esc- too: beside the takes
 
-It needs node, ffmpeg, Pillow and numpy. The player's seed is fixed, so a take of the same build is the same game or nearly.
+It needs node, ffmpeg, gifsicle, Pillow and numpy. The player's seed is fixed, so a take of the same build is the same game or nearly.
 For `k640-cga`, `OS88_MARTY_BIN=` names a MartyPC with `debug_draw: false` in `crates/marty_core/src/devices/cga/mod.rs`.
