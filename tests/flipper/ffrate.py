@@ -37,7 +37,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 RATE = {"vga": 140, "cga": 120, "herc": 100}
 CPUS = {"8088": "8088", "v20": "necv20", "8086": "8086", "v30": "necv30", "286": "286", "386sx": "i386sx"}
-HZ = {"4.77": 4772728, "7.16": 7159092, "9.54": 9545456}
+HZ = {"4.77": 4772728, "7.16": 7159092, "9.54": 9545456, "12.5": 12500000, "33": 33333333}
+# 86Box HAS THESE CLOCKS AND NO OTHERS (cpu/cpu_table.c), and takes the next one UP for a speed between two: an
+# "8088-6.4" would be run at 7.16 MHz and called 6.4. So a clock that is not here is refused
+SPEEDS = {"8088": (4772728, 7159092, 8000000, 9545456, 10000000, 12000000, 16000000),
+          "v20": (4772728, 7159092, 8000000, 10000000, 12000000, 16000000),
+          "8086": (7159092, 8000000, 9545456, 10000000, 12000000, 16000000),
+          "v30": (7159092, 8000000, 9545456, 10000000, 12000000, 16000000),
+          "286": (6000000, 8000000, 10000000, 12500000, 16000000, 20000000, 25000000),
+          "386sx": (16000000, 20000000, 25000000, 33333333, 40000000)}
 BOARD = {"8088": "glabios", "v20": "glabios", "8086": "deskpro", "v30": "deskpro", "286": "mr286", "386sx": "pbl300sx"}
 FRAMES = 6
 
@@ -106,6 +114,9 @@ def machine(name):
         return t[1], m
     cpu, mhz, vid = t
     hz = HZ.get(mhz) or int(float(mhz) * 1e6)
+    if hz not in SPEEDS[cpu]:
+        sys.exit("ffrate: 86Box has no %s at %s MHz (it has %s); it would run the next one up under this name" % (
+            cpu, mhz, ", ".join("%.4g" % (v / 1e6) for v in SPEEDS[cpu])))
     card = vid if vid in ("cga", "herc") else "cga" if vid == "ega" else "vga"
     d = Path(os.environ.get("FF_VMDIR", ROOT / "build/ffrate-vm")) / ("%s-%s" % (cpu, mhz))
     d.mkdir(parents=True, exist_ok=True)
@@ -432,6 +443,51 @@ def anatomy(images, title, ref):
             sum(im["parts"]["WORK"] > ref for im in hit), len(hit)))
 
 
+# LATE FRAMES RECKONED OUT OF MARTYPC'S CLOCKS (--anatomy --turbo: at 14.3 MHz no image waits for another, so
+# each one's whole work is seen). An image presents at the first rise after its work, so it takes
+# ceil(work / a refresh) refreshes, and a frame of two images is late at three. Its work on another machine: what
+# it did here, less what is only done in time left (the displays' late pass, the rows ahead), times the CPU's
+# factor, plus the card's tax - its reads and writes of video memory times the card's clocks a byte.
+#   RK_SHARE   MartyPC's clocks as counted. (The same replay work at 4.77 and at 14.3 MHz there differs by 0.7%: its
+#              DRAM refresh takes the same share at both. A board whose refresh runs at the turbo clock is 2% better)
+#   RK_BOX     86Box's 8088 does the frame's code in this much of MartyPC's clocks (the same replay images on both,
+#              86Box worked back to no waits: 0.87 to 0.90 at 7.16 MHz, 0.91 at 4.77)
+#   RK_BW, RK_COMP  accesses a clock of the ball's write and of the module's compose, fitted to what three cards
+#              of 86Box's charge the same images (FLIPPER-SPEC 118.1)
+RK_REF, RK_SHARE, RK_BOX, RK_BW, RK_COMP = 102150, 1.0, 0.89, 0.050, 0.022
+RK_ROWS = (("86Box's 8088 at 7.16 MHz, the OTI (6 clocks a byte): the check", RK_BOX, 6.0, 1.0),
+           ("a real 8088 at 7.16 MHz, a card with no waits", 1.0, 0.0, 1.0),
+           ("a real 8088 at 7.16 MHz, the OTI", 1.0, 6.0, 1.0),
+           ("a real 8088 at 7.16 MHz, an IBM VGA (8)", 1.0, 8.0, 1.0),
+           ("a real 8088 at 8 MHz, the OTI", 1.0, 6.0, 8 / 7.159092),
+           ("a real 8088 at 10 MHz, the OTI", 1.0, 6.0, 10 / 7.159092))
+
+
+def reckon(images, title):
+    """-> [{name, late, of, over, images}]: printed, and for --json"""
+    import math
+    out = []
+    if not images:
+        return out
+    print("     %s, reckoned of these clocks for other machines (a frame is late at three refreshes):" % title)
+    for name, cpu, tax, speed in RK_ROWS:
+        by, over = {}, []
+        for im in images:
+            p = im["parts"]
+            w = (p["WORK"] - p.get("displays late", 0) - p.get("ahead", 0)) * RK_SHARE * cpu / speed
+            w += (RK_BW * p.get("(ball write)", 0) + RK_COMP * p.get("(the module's)", 0)) * tax
+            by.setdefault((im["tag"], im["frame"]), []).append(max(1, math.ceil(w / RK_REF)))
+            if w > RK_REF:
+                over.append(w - RK_REF)
+        fr = [sum(v) for v in by.values() if len(v) == 2]
+        out.append(dict(machine=name, late=sum(x >= 3 for x in fr), of=len(fr), images_over=len(over), images=len(images),
+                        over_mean=round(sum(over) / len(over)) if over else 0, over_most=round(max(over)) if over else 0))
+        print("       %-62s %3d of %d frames late; %3d images over a refresh%s" % (
+            name, out[-1]["late"], len(fr), len(over), ", by %d clocks in the mean, %d at most" % (
+                out[-1]["over_mean"], out[-1]["over_most"]) if over else ""))
+    return out
+
+
 def clocked(images, title, ref):
     """--clock's table: PIT counts since the last present's rise, as the engine reads them"""
     if not images:
@@ -573,6 +629,8 @@ def main():
                                 q["flips"]["images"] = ims
                                 (anatomy if b.look == "anatomy" else clocked)(
                                     ims, "the flips' images", (per if every else 0) if b.look == "anatomy" else b.ref)
+                                if b.look == "anatomy" and a.turbo and every:
+                                    q["flips"]["reckoned"] = reckon(ims, "the flips")
                         if a.replay:
                             p = replay(b, a.replay, every, not a.no_fine)
                             l = late(p)
@@ -588,6 +646,8 @@ def main():
                                 q["replay"]["images"] = ims
                                 (anatomy if b.look == "anatomy" else clocked)(
                                     ims, "the replay's images", (per if every else 0) if b.look == "anatomy" else b.ref)
+                                if b.look == "anatomy" and a.turbo and every:
+                                    q["replay"]["reckoned"] = reckon(ims, "the replay")
                 if a.json:                              # (after each boot: a run cut short leaves what it had)
                     Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
             if a.runs > 1:

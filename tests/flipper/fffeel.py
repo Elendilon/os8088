@@ -2,6 +2,7 @@
 """Floppy Flipper: A FLIP WITH THE BALL ON IT, timed (FLIPPER-SPEC 99).
 
     python3 tests/flipper/fffeel.py [vga|cga|herc ...] [--table eh|k640] [--all-cards] [--turbo] [--parts] [--every] [--machine M]
+    --machine 8088-7.16-oti037c   the shipped engine on an 86Box machine of ffrate.py's making (FLIPPER-SPEC 118.1)
 
 A replay's late frames say little of the feel: they are few, and they all fall where the
 player looks - a flipper struck under the ball. So: the shipped engine, the ball put on each
@@ -249,11 +250,16 @@ if __name__ == "__main__":
     ap.add_argument("--parts", action="store_true")
     ap.add_argument("--every", action="store_true", help="the ball at every refresh")
     ap.add_argument("--machine", help="another machine than the card's 4.77 MHz one, with that card in it: a MartyPC machine's name, or "
-                    "vm/NAME, one of 86Box's (its cpu_speed is its 86box.cfg's); read, not judged")
+                    "vm/NAME, one of 86Box's (its cpu_speed is its 86box.cfg's), or ffrate.py's CPU-MHZ-CARD (8088-7.16-oti037c: "
+                    "86Box, made for the run); read, not judged")
     a = ap.parse_args()
     if (a.machine or "").startswith("vm/"):
         os.environ.update(OS88_EMU="86box", OS88_86BOX_VM=a.machine[3:])
         a.machine = None if "286" not in os.environ["OS88_86BOX_VM"] else "at286_" + a.cards[0]
+        read = True
+    elif a.machine and a.machine.count("-") == 2 and a.machine.split("-")[1][:1].isdigit():
+        import ffrate                                       # (ffrate.py's name of an 86Box machine: 8088-7.16-oti037c)
+        _, a.machine = ffrate.machine(a.machine)
         read = True
     else:
         read = a.machine is not None
