@@ -6145,6 +6145,8 @@ Late now, one run each: 640K CGA 0, Hercules 1; Event Horizon none on either.
 
 What section 12.5 began. Nothing here changes a value of either model.
 
+*(Section 118.4 goes on from here: a stroke's strike is 13.3k clocks on Event Horizon's VGA, a step in the open 2.9k.)*
+
 | the step, CGA, CPU clocks (mean / 95th) | before | now |
 |---|---|---|
 | Event Horizon: a flipper struck | 19,781 / 24,527 | **14,944** / 18,918 |
