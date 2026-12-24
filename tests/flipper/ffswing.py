@@ -299,7 +299,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     m.bp_exec(*(list(marks) + [end]))
                     clocked()
                 s0, t0, owe0 = mir.read(), tnow(), m.read(g.eat("ffe_owe"), 1)[0]
-                oq, cut, took, kins = g.word(g.eat("ffe_oq")) if "ffe_oq" in g.e else 0, [], [], []
+                oq, cut, took, kins = g.word(g.eat("ffe_okeys")) if "ffe_okeys" in g.e else 0, [], [], []
                 # the keys an image: "1" this flipper's Shift, "2" the other, "3" both, "0" none (--taps 1010, 1300 ...)
                 nimg = IMAGES if name != "cradled" else 2 * IMAGES
                 pat = tap if isinstance(tap, str) else "1" * (tap or nimg)
@@ -347,7 +347,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                         older, prev = prev, now
                     t1 = tnow()
                     # (the steps an image takes first are the owed ones, three at most, each with the flippers' keys it
-                    # was owed with besides: [ffe_oq], two bits a step - 118.10. An engine without the word: none)
+                    # was owed with besides: [ffe_okeys], two bits a step - 118.10. An engine without the word: none)
                     kin, ex = m.read(g.eat("ffe_in"), 1)[0] & 0x3F, min(3, owes[-1] if owes else owe0, t1 - t0)
                     for j in range(ex):
                         seq.append((1, kin | oq >> 2 * j & 3))
@@ -357,7 +357,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     kins.append(kin)
                     t0 = t1
                     owes.append(m.read(g.eat("ffe_owe"), 1)[0])
-                    oq = g.word(g.eat("ffe_oq")) if "ffe_oq" in g.e else 0
+                    oq = g.word(g.eat("ffe_okeys")) if "ffe_okeys" in g.e else 0
                     guest.append(struct.unpack("<iihh", m.read(g.eat("ffs_x"), 12)) + (struct.unpack("<4H", m.read(g.eat("ffs_fp"), 8))[:len(fl)],))
                 keys(0)
                 if slack:

@@ -2685,14 +2685,14 @@ ffe_play:
     ; same ones, only how many an image takes is not
     ; A STEP THAT IS OWED KEEPS ITS FLIPPERS' KEYS (118.10): it is taken in a later image, and
     ; had that one's keys alone - a Shift tapped with the ball on the flipper was down for 2
-    ; or 3 steps of its image's 4, and the ball left at half the speed. [ffe_oq] has two bits a
+    ; or 3 steps of its image's 4, and the ball left at half the speed. [ffe_okeys] has two bits a
     ; step owed, the oldest lowest; an owed step has them AND the keys of the image that takes
     ; it (a key that goes down is answered at once, as it was)
     xor ax, ax
     test byte [ffe_set], FFS_STILL
     jz .go
     mov [ffe_owe], al
-    mov [ffe_oq], ax
+    mov [ffe_okeys], ax
     jmp .place
 .go:
     mov al, [ffe_owe]           ; (FFE_OWIMG of them an image: more is seen as a jump)
@@ -2714,6 +2714,23 @@ ffe_play:
     jnz .sl
     shl ax, 1
 .sl:
+%ifdef FFE_STRIKE3
+    ; A STRIKE THAT LASTS (118.10; a knob, off): steps are put off for the next image because
+    ; its steps are cheap - the ball has left. With the ball ON the flipper it has not: the next
+    ; image is struck in every step too, takes two or three again, and the swing is seen at half
+    ; its speed. So the image after one that put steps off for a strike may be a refresh longer:
+    ; it takes its own steps and those owed if they fit THREE refreshes, and ffe_period makes
+    ; that refresh up. The one after it is held to two again
+    xor bl, bl
+    xchg bl, [ffe_put]
+    mov [ffe_lng3], bl
+    or bl, bl
+    jz .sl2
+    add ax, [ffe_k + FFK_REFP]
+    jnc .sl2
+    mov ax, 0FFFFh
+.sl2:
+%endif
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
     mov byte [ffe_sn], 0
@@ -2755,14 +2772,22 @@ ffe_play:
     cmp byte [ffe_tgo], 3
     je .take
 %endif
+%ifdef FFE_STRIKE3
+    cmp byte [ffe_nk], 0        ; (put off for a strike, in an image held to two refreshes:
+    je .d0                      ; the next may be longer)
+    cmp byte [ffe_lng3], 0
+    jne .d0
+    inc byte [ffe_put]
+.d0:
+%endif
     mov al, [ffe_ex]            ; CL steps wait. AL = those of them that were owed already
-    sub al, [ffe_sn]            ; (their keys are in [ffe_oq] still), CH = its own: owed
+    sub al, [ffe_sn]            ; (their keys are in [ffe_okeys] still), CH = its own: owed
     jae .d1                     ; with this image's keys, behind every one that is owed
     xor al, al
 .d1:
     mov ch, cl
     sub ch, al
-    add al, [ffe_owe]           ; AL = the steps [ffe_oq] holds
+    add al, [ffe_owe]           ; AL = the steps [ffe_okeys] holds
     add cl, [ffe_owe]
     cmp cl, FFE_OWMAX
     jbe .owe
@@ -2778,7 +2803,7 @@ ffe_play:
     shl cl, 1
     shl bx, cl                  ; (a step past the eighth falls off the word: it is lost)
 .dq:
-    or [ffe_oq], bx
+    or [ffe_okeys], bx
     shl bx, 1
     shl bx, 1
     dec ch
@@ -2792,9 +2817,9 @@ ffe_play:
     inc byte [ffe_sn]
     cmp ah, [ffe_ex]            ; (the owed ones are an image's first)
     jae .own
-    mov bx, [ffe_oq]
-    shr word [ffe_oq], 1
-    shr word [ffe_oq], 1
+    mov bx, [ffe_okeys]
+    shr word [ffe_okeys], 1
+    shr word [ffe_okeys], 1
     and bl, FFI_LEFT | FFI_RIGHT
     or al, bl
 .own:
@@ -3606,9 +3631,13 @@ ffe_slim:   dw 0                ; when an image has to be ready
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
-ffe_oq:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
+ffe_okeys:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
 ffe_sn:     db 0                ; steps this one has had
 ffe_smin:   db 0                ; ...and those it has whatever they take
+%ifdef FFE_STRIKE3
+ffe_put:    db 0                ; the last image put steps off for a strike
+ffe_lng3:   db 0                ; ...so this one may be a refresh longer
+%endif
 ffe_kel:    dw 0                ; ffe_passed's count, for ffe_kwait
 ffe_bdir:   db 0
 ffe_tgo:    db 0                        ; (the test build's: 1 run a batch, 2
