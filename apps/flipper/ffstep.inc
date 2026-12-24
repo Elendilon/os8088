@@ -88,10 +88,13 @@
     or al, [ffs_y + 3]
     jz .free1
     jmp .nband                  ; (off any flipper's box)
-.free:
-..@ffp_t_flip0f:
 .free1:
     mov dx, [ffs_y + 1]         ; DX = its line, whole units
+    jmp short .free2
+.free:                          ; (from FP_MFAST, which leaves the line in BP)
+..@ffp_t_flip0f:
+    mov dx, bp
+.free2:
     cmp dx, [FS_BL]
     jae .low
     cmp dx, [ffp_fband + 2 * 8 + 2]
@@ -101,16 +104,16 @@
     cmp dx, [ffp_fband + 3 * 8 + 2]
     ja .nband
     mov al, 2                   ; (the middle flipper's: 3)
-    mov bp, 3
-    mov si, ffp_fband + 3 * 8
+    mov si, 2 * 3
+    mov bx, ffp_fband + 3 * 8
     jmp short .one
 .up:
     cmp dx, [ffp_fband + 2 * 8]
     jb .nband
     mov al, 1                   ; the upper one's: 2
-    mov bp, 2
-    mov si, ffp_fband + 2 * 8
-.one:
+    mov si, 2 * 2
+    mov bx, ffp_fband + 2 * 8
+.one:                           ; SI = 2 i, BX = its band
     cmp al, [FS_BAND]
     je .o1
     push ax
@@ -119,26 +122,32 @@
     mov [FS_BAND], al
 .o1:
     mov cx, [ffs_x + 1]         ; its columns, before the call
-    cmp cx, [si + 4]
+    cmp cx, [bx + 4]
     jb .oaway
-    cmp cx, [si + 6]
+    je .oedge
+    cmp cx, [bx + 6]
     ja .oaway
-    mov si, bp
-    shl si, 1
+    je .oedge
+    cmp dx, [bx]                ; INSIDE THE BAND AND AT NO END OF IT, lines and
+    jbe .oedge                  ; columns: in the box, which is then not asked
+    cmp dx, [bx + 2]            ; (ffp_flipper_hiti)
+    jae .oedge
+    call ffp_flipper_hiti
+    jmp .fdone
+.oedge:
     call ffp_flipper_hitb       ; (its own test is the exact one)
-    jmp short .fdone
+    jmp .fdone
 .oaway:
     cmp byte [ffp_fsz], 0       ; (no side to forget: the usual step writes
     jne .fdone                  ; nothing)
-    shl bp, 1
-    mov word [ds:bp + ffs_fside], 0
+    mov word [ffs_fside + si], 0
     mov byte [ffp_fsz], 1       ; (the band's only one)
-    jmp short .fdone
+    jmp .fdone
 .nband:
     cmp byte [FS_BAND], 0
     je .fdone
     call FS_NOSIDES
-    jmp short .fdone
+    jmp .fdone
 .low:
     cmp dx, [FS_BH]            ; (under both boxes: no side of either's, as
     ja .nband                   ; ffp_flipper_hitb's callers must know)
@@ -147,23 +156,45 @@
     call FS_NOSIDES
     mov byte [FS_BAND], 3
 .l1:
+    xor si, si                  ; the left one: its columns, then .o1's test
+    mov bx, ffp_fband
     mov cx, [ffs_x + 1]
-    cmp cx, [ffp_fband + 6]     ; the left one's columns
+    cmp cx, [bx + 6]
     ja .l2
-    cmp cx, [ffp_fband + 4]
+    je .l1e
+    cmp cx, [bx + 4]
     jb .l2
-    xor si, si
+    je .l1e
+    cmp dx, [bx]
+    jbe .l1e
+    cmp dx, [bx + 2]
+    jae .l1e
+    call ffp_flipper_hiti
+    jmp short .l2m
+.l1e:
     call ffp_flipper_hitb
+.l2m:
+    mov dx, [ffs_y + 1]         ; (it may have moved the ball)
     jmp short .l3
 .l2:
     mov word [ffs_fside], 0
 .l3:
-    mov cx, [ffs_x + 1]         ; (it may have moved the ball)
-    cmp cx, [ffp_fband + 8 + 4]
-    jb .l4
-    cmp cx, [ffp_fband + 8 + 6]
-    ja .l4
     mov si, 2
+    mov bx, ffp_fband + 8
+    mov cx, [ffs_x + 1]
+    cmp cx, [bx + 4]
+    jb .l4
+    je .l3e
+    cmp cx, [bx + 6]
+    ja .l4
+    je .l3e
+    cmp dx, [bx]
+    jbe .l3e
+    cmp dx, [bx + 2]
+    jae .l3e
+    call ffp_flipper_hiti
+    jmp short .fdone
+.l3e:
     call ffp_flipper_hitb
     jmp short .fdone
 .l4:
@@ -196,6 +227,11 @@
     je .look
     mov ax, [ffp_ckey]
 .lfree:
+    cmp ax, [ffp_rkey]          ; (the cell [FS_R]'s region was read at: the usual
+    jne .lnew                   ; step's own trust, after a strike too)
+    mov al, [ffs_reg]
+    jmp short .have
+.lnew:
     mov [ffp_rkey], ax
     call .grid
     jmp short .have
