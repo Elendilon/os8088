@@ -279,6 +279,7 @@ ffv_pset:
     mov [ffv_pwant + FFPL_HOLD], al
     test byte [es:si + FFPL_NEW], FFPL_NRUN
     jz .nrun
+..@ffv_q_nrun:
     xor bx, bx                  ; THE RUNS that wake or go to sleep, and all
 .sp:                            ; their speeds
     mov al, [es:si + bx + FFPL_MUL]
@@ -299,6 +300,7 @@ ffv_pset:
 .nrun:
     test byte [es:si + FFPL_NEW], FFPL_NLAMP
     jz .step
+..@ffv_q_nlamp:
     mov byte [ffv_pcnt], FFV_PLN
     add si, FFPL_Q              ; THE LAMPS, against what was wanted, two at a time
     mov di, ffv_pwant + FFPL_Q
@@ -347,13 +349,16 @@ ffv_pset:
     jne .m
     cmp byte [ffv_pwant + FFPL_HOLD], 0
     jne .make
+..@ffv_q_own0:
     call ffv_pown
+..@ffv_q_own1:
 .make:                          ; the lamps' queue, FFV_PN of its groups
     mov byte [ffv_pcnt], FFV_PN
 .m:
     mov di, [ffv_pmh]
     cmp di, [ffv_pmt]
     je .r
+..@ffv_q_mk:
     mov bx, [ffv_pmq + di]
     inc di
     inc di
@@ -412,6 +417,7 @@ ffv_plamp:
 ; ffv_plone - lamp BX's colour, as [ffv_pwant] has its light, into [ffv_pst].
 ; Keeps BX and CX; clobbers the rest but DS
 ffv_plone:
+..@ffv_q_lone:
     mov es, [ffv_dseg]
     mov si, bx
     shl si, 1
@@ -605,6 +611,7 @@ ffv_pruns:
     jg .t
     xor ax, ax
 .t:
+..@ffv_q_rstep:
     mov di, [bx + PG_SRC]
 .st:                            ; A STEP FOR EACH THAT IS DUE: images were full,
     dec byte [si + RN_LEFT]     ; and its pace is time's
@@ -657,6 +664,7 @@ ffv_pown:
     jns .bd
     jmp ffv_pruns
 .bd:
+..@ffv_q_ball:
     call ffv_pbrec              ; ES:DI = its program
     mov al, [ffv_pbp]
     inc al
@@ -748,6 +756,7 @@ ffv_pwin:
     mov dl, FFV_PCNT
     cmp ax, FFV_PBUD * FFV_PCNT
     jae .late
+..@ffv_q_div:
     div dl
     sub cl, al
 .in:
@@ -762,6 +771,7 @@ ffv_pwin:
 .r:
     ret
 .late:
+..@ffv_q_late:
     cmp byte [ffv_zleft], 0
     je .r
     xor cl, cl
@@ -771,6 +781,7 @@ ffv_pwin:
     jne .r                      ; over it, not under)
     jmp short .q
 .some:
+..@ffv_q_some:
     mov dx, 3C8h
     push ds
     pop es
@@ -795,6 +806,7 @@ ffv_pwin:
     inc di
     and di, 2 * FFV_PQ - 1
 .out:                           ; the group of record BX to the DAC
+..@ffv_q_grp:
     mov al, [es:bx + PG_AT]
     out dx, al
     inc dx

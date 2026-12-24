@@ -2746,6 +2746,7 @@ ffv_v_pal:
     call ffv_pwin
     jmp .out
 .look:
+..@ffv_q_look:
     mov [ffv_peng], es
     cmp word [ffv_zbk], 0
     jne .ends
@@ -2755,6 +2756,7 @@ ffv_v_pal:
     call ffv_zset
     jmp .out
 .told:
+..@ffv_q_cyc:
     call ffv_cycset
     jmp .out
 .old:
@@ -2926,6 +2928,7 @@ ffv_cycs:
 ; DX, SI
 FFV_MOODN   equ 16
 ffv_moodw:
+..@ffv_q_mood:
     sub byte [ffv_bud], FFV_MOODN
     mov al, [ffv_mnext]
     mov dx, 3C8h
@@ -3049,6 +3052,7 @@ ffv_lamps:
     inc byte [ffv_lln]
     jmp short .n
 .go:
+..@ffv_q_lamp:
     sub byte [ffv_bud], 2
     mov byte [ffv_lq + bx], 0
     push cx
@@ -3097,6 +3101,7 @@ ffv_lamps:
 ; pairs from its end (fp_cycle: 114 clk a colour), the same writes however
 ; many steps they stand for. Clobbers AX, CX, DX, SI
 ffv_step:
+..@ffv_q_cstep:
     mov ax, [ffv_now]
     sub ax, [ffv_cnext + di]    ; AX = refreshes past its time
     mov cx, [bx + 1]            ; CL = its colours, CH = the turn
