@@ -1949,6 +1949,8 @@ ffv_v_dshow:
     mov di, [ffv_line]          ; (the view's first line: ffv_dpick's)
     call ffv_dfront             ; (the display in view; a clip's frame)
     jne .out
+    cmp byte [fd_nd], 0         ; (NOTHING IS OWED, most frames: no look at the ball's
+    je .out                     ; box, no writer - FLIPPER-SPEC 118.6)
     push ax
     call ffv_dball
     pop ax
