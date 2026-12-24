@@ -336,6 +336,8 @@ def cost(card, steps=4096):
                  g.eat("..@ffp_t_flip0f"): "f0", g.eat("..@ffp_t_pw0"): "pw0",
                  g.eat("..@ffp_t_pw1"): "pw1", g.eat("..@ffp_t_leave"): "leave",
                  g.eat("..@ffp_mv_hit"): "wall"}
+        # (the usual step's own run of lines has marks of its own: FLIPPER-SPEC 118.4)
+        marks.update({g.eat(k): v for k, v in (("..@ffp_t_flip1f", "f1"), ("..@ffp_t_clf", "cl")) if k in g.e})
         pairs = {}
         SPANS = (("the flippers' stroke", "s0", "fm"), ("counters, nudge, the slow zone", "fm", "ball"),
                  ("forces, drag, the limit", "ball", "mv"), ("the move (one lookup or two)", "mv", "f0"),
