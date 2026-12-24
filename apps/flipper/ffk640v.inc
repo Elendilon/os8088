@@ -747,8 +747,8 @@ ffk_lampw:
     cmp byte [ffka_on], 0       ; ATTRACT'S SHOW: the lamps are as it has them, and
     je .rules                   ; the levels its leg's
     call ffk_lampl
-    inc word [ffk_lsig]
-    jmp .told
+    inc word [ffk_ssig]         ; (and the rules' lamps are all made again after it)
+    jmp .new
 .rules:
     mov ax, [ffs_heat]          ; THE HEAT'S CELLS that are lit, 0 to 7 (ffk_lampv's).
     or ax, ax                   ; Its high byte stood here and is another some ten times
@@ -780,7 +780,6 @@ ffk_lampw:
     FFK_SG ffs_hot
     FFK_SI ffs_turbo
     FFK_SI ffs_found
-    FFK_SG ffk_b4               ; (and [ffk_b8])
     rol ax, 1
     xor al, [ffk_heatc]
     FFK_SG ffk_sq + 2 * FFKN_CARD ; (a lamp waits for its card, its part)
@@ -790,11 +789,46 @@ ffk_lampw:
     sbb ax, 0
     call ffk_opmask             ; DL = the captive ball's steps
     rol ax, 1
-    xor al, dl
-    cmp ax, [ffk_lsig]
-    mov [ffk_lsig], ax
+    xor al, dl                  ; AX = what the lamps read, but for the blinks
+    mov cx, [ffk_b4]            ; CL, CH = the two blinks; DL, DH as the lamps have them
+    mov dx, cx
+    xchg dx, [ffk_bw]
+    cmp ax, [ffk_ssig]
+    mov [ffk_ssig], ax
+    jne .all
+    cmp cx, dx
     je .fan
+    mov al, ch                  ; ONLY THE SLOW BLINK HAS TURNED, four times a second, the
+    or al, dh                   ; quick one 0 and asleep (awake, it is 1 as the slow one
+    jnz .all                    ; turns): the lamps that have it are the wanted slot's
+    mov al, cl                  ; arrow, the program that runs, the drive's two arrows and
+                                ; EXTRA, as ffk_lampv has them. All 53 were made again for
+                                ; them, 5.4k clocks (FLIPPER-SPEC 118.7)
+    mov bx, [ffs_lit]
+    cmp bx, 5
+    jae .f1
+    mov [ffk_lit + FFKL_WANT + bx], al
+.f1:
+    mov bx, [ffs_mode]
+    dec bx
+    cmp bx, 5
+    jae .f2
+    mov [ffk_lit + FFKL_PROG + bx], al
+.f2:
+    cmp word [ffs_cards + 2 * FFKD_DISK], 3
+    je .f3
+    cmp word [ffs_dlit], 0
+    je .f3
+    mov [ffk_lit + FFKL_DRIVE], al
+    mov [ffk_lit + FFKL_DRIVEIN], al
+.f3:
+    and al, [ffs_xlit]
+    mov [ffk_lit + FFKL_EXTRA], al
+    jmp short .new
+.all:
     call ffk_lampv
+.new:
+    inc word [ffk_lsig]         ; (ffk640c.inc's: the lamps may be others)
 .told:
     cmp byte [ffk_lamps], 0
     je .r
@@ -1053,7 +1087,7 @@ ffk_lampv:
 ; ffk_haltop - HALT: HLT goes on and off by the MODEL's clock, 140 ms each, and
 ; the four steps under it stay lit
 ffk_haltop:
-    inc word [ffk_lsig]         ; (and the lamps are worked out again after it)
+    inc word [ffk_ssig]         ; (and the lamps are worked out again after it)
     mov ax, [ffs_t]
     xor dx, dx
     mov cx, [ffe_rate]
@@ -1107,7 +1141,7 @@ ffk_loosew:
     and ax, [si + 2]
     inc al                      ; (a picture is under 0FFh: 0FFh, and all three are away)
     jnz .all
-    call ffk_bugpl
+    call ffk_bugpl0
     xor bx, bx
     call ffk_tell
     jnc .r
@@ -1123,8 +1157,11 @@ ffk_loosew:
     mov [ffk_lnext], bl
     push cx
     push bx
-    shl bx, 1
-    call [ffk_lwho + bx]
+    add bx, FFKN_BUG            ; its list: AL = the pose it has, CF = 1 none runs
+    call ffk_pose               ; (keeps BX)
+    mov si, bx
+    mov dx, 0FFh                ; (...and then it is away)
+    call [bx + si + ffk_lwho - 2 * FFKN_BUG]
     pop bx
     call ffk_tell
     pop cx
@@ -1132,7 +1169,7 @@ ffk_loosew:
     loop .s
     ret
 %if FFKO_BUG != 0 || FFKO_CARD != 1 || FFKO_PART != 2 || FFKO_CHIP != 3 || FFKX_N >= 0FFh || \
-    FFKN_PART != FFKN_CARD + 1 || FFKN_CHIP != FFKN_CARD + 2
+    FFKN_CARD != FFKN_BUG + 1 || FFKN_PART != FFKN_CARD + 1 || FFKN_CHIP != FFKN_CARD + 2
  %error "ffk_loosew: the bug is slot 0, the three with lists run on, and no picture is 0FFh"
 %endif
 ffk_lwho:   dw ffk_bugpl, ffk_cardpl, ffk_partpl, ffk_chippl
@@ -1188,7 +1225,8 @@ ffk_tell:
     pop bx
     ret
 
-; the five: DX, CX, SI as ffk_tell has them. Clobber AX, BX, DI
+; the five: DX, CX, SI as ffk_tell has them. Clobber AX, BX, DI. The four with a list
+; are given what ffk_pose says of it, AL and CF, and DX = 0FFh
 ffk_pcat:                       ; the captive ball: rolling as it goes up
     mov si, ffo + FFO_PC
     mov ax, [si + 4]
@@ -1211,9 +1249,10 @@ ffk_pcat:                       ; the captive ball: rolling as it goes up
     add dx, FFLX_BALL
     mov cx, [di + FFKY_PCX]
     ret
-ffk_bugpl:
+ffk_bugpl0:                     ; (ffk_loosew's, when the bug alone is asked)
     mov bx, FFKN_BUG
     call ffk_pose
+ffk_bugpl:
     jc .on
     mov dl, al                  ; caught: where it was
     xor dh, dh
@@ -1271,9 +1310,6 @@ ffk_bugpl:
     add di, FFKY_BUG
     ret
 ffk_cardpl:
-    mov bx, FFKN_CARD
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     mov bl, al
     cmp al, 2
@@ -1295,9 +1331,6 @@ ffk_cardpl:
 .r:
     ret
 ffk_partpl:
-    mov bx, FFKN_PART
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     mov bl, al
     xor bh, bh
@@ -1314,9 +1347,6 @@ ffk_partpl:
 .r:
     ret
 ffk_chippl:
-    mov bx, FFKN_CHIP
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     cmp al, 1
     jne .p
@@ -1424,5 +1454,7 @@ ffk_chipn:  db 0
 ffk_opk:    db 0
 ffk_opon:   db 0
 ffk_heatc:  db 0                ; the heat's cells that are lit (ffk_lampw)
+ffk_ssig:   dw 0                ; what the lamps read, but the blinks; and the blinks
+ffk_bw:     dw 0                ; as [ffk_lit] has them
 ffk_lit:    times FFKL_N db 0
 ffk_litp:   times FFKL_N db 0
