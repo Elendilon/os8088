@@ -80365,15 +80365,21 @@ a turbo button to make stale.
 
 | CPU (how `opl_dly` knows) | an OPL2 | an OPL3-class chip |
 |---|---|---|
-| 8088, 8086 and their CMOS and second-source parts (`OSAPI_CPU_INFO`: `CPU_8086`, no `CPU_F_NEC`, a shift count of 33 not masked) | **3 and 14** | 1 and 1 |
-| NEC V20, V30, V40, V50 (`CPU_8086` and `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
-| 80186, 80188 (`CPU_8086`, and `shl al, cl` with CL = 33 shifts by one) | 6 and 35 | 2 and 4 |
-| `CPU_286` and later | 6 and 35 | 2 and 4 |
+| 8088, 8086 and their CMOS and second-source parts (`shl al, cl` with CL = 33 leaves 0: every one of the 33 shifts is made; no `CPU_F_NEC`) | **3 and 14** | 1 and 1 |
+| NEC V20, V30, V40, V50 (the same 0, and `OSAPI_CPU_INFO`'s `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
+| 80186, 80188, the 286 and every processor since (the shift is by ONE: the count is masked to five bits) | 6 and 35 | 2 and 4 |
+
+**One test draws the line**, and it is the line the counts need: the
+processors whose clocks are in the data sheets below shift all 33 times, and
+everything from the 80186 on - whose clock goes to 25 MHz and beyond, and
+where the bus bounds a read - masks the count. No tier is asked: an 80186
+reads as `CPU_8086`.
 
 The image ships 6 and 35, so the probe's own writes, made before the chip
-and the CPU are known, take the long counts on every machine.
+and the CPU are known, take the long counts on every machine - and on the
+last row an OPL2 is never stored at all.
 
-**The last two rows are what the driver always did**: 6 and 35 are AdLib's
+**The last row is what the driver always did**: 6 and 35 are AdLib's
 own published counts, for a machine where the BUS bounds a read. An 8-bit
 card's I/O cycle on the AT bus is 6 bus clocks (0.72 us at 8.33 MHz), so
 the reads alone are 4.3 us and 25.2 us there. On a bus run faster than
@@ -80449,12 +80455,15 @@ and what it gives up is the price.
 **Which chip is an OPL3-class one** is as it was: `opl_kind_probe` says so
 (both of its tests: the status bits and the timer through 38Ah), OR the
 Sound Blaster beside it answers DSP version 4 or later - an SB16 or a true
-compatible, every one of which carries an OPL3-class chip. The second is
-not a guess at the bank: 86Box's SB16, a YMF262, fails the probe's
-second-bank test and stays `SND_OPL2` for the claim, which is what that test
-is for, while its delays are an OPL3's. `opl_kind_probe` ends in `opl_dly`
-with the kind it found, and `snd_attach` calls it again with `SND_OPL3` for
-the DSP. On `286-mega`'s Sound Blaster 16 the writes' delays were ~2% of the
+compatible, every one of which carries an OPL3-class chip. The second
+decides the delays alone and never the claim's mode; it dates from when the
+probe called 86Box's SB16, a YMF262, an OPL2 (§34.12), and since the probe
+sets NEW first that card is `SND_OPL3` by the probe itself. `opl_kind_probe`
+falls into `opl_dly` with the kind it found, which is the one way in; for
+the DSP, `snd_attach` stores 2 and 4 itself, on any CPU (no XT carries such
+a card, and 2 and 4 are right on one). The probe's own writes - the NEW
+write and the second bank's zeroing among them - are made before `opl_dly`
+has run, at the image's 6 and 35. On `286-mega`'s Sound Blaster 16 the writes' delays were ~2% of the
 machine in Kirby's Dream Land (RealDMG's FM sound, a few registers a channel
 each frame) before the short counts, which a profile that sorted every
 address at or above F0000h as the BIOS had been reporting as the BIOS's
@@ -80471,18 +80480,30 @@ sniff (`drvp_wr`, `kernel/driver.inc`) keeps 6 and 35 on every machine: it
 makes six writes a boot.
 
 **Bytes.** `opl_wrp` lost its two tests of `[opl_fast]` (the byte is gone)
-and loads two cells instead: what the driver KEEPS is **14 bytes smaller**
-(every keep offset of 34.15.1 moves down 14: 5,768 / 5,884 / 6,101 / 8,568),
-and each write is two compares and two branches shorter on every machine.
-`opl_dly` is attach-only, past `snd_keepmix`, and is handed back with the
-rest (34.15.1): 55 bytes, of which 10 came out of the probe beside it (a
-`mov dx` that `opl_probe` had already made, and a write of BDh that the
-zeroing loop had already made). The image is 10,944 -> 10,975 bytes: the
-same 512-byte rung at load (11,264), and the same rungs after every cut
-(6,144, or 8,704 with a mixer). `tools/os88drv.py` rounds the IMAGE; the
-kernel rounds the keep offset (51.1.3). On kern_mega, where the image runs
-above 1MB whole and a cut buys nothing (51.1.3), that is 31 bytes MORE, not
-14 fewer.
+and loads two cells instead, and each write is two compares and two branches
+shorter on every machine. `opl_dly` is attach-only, past `snd_keepmix`, and
+is handed back with the rest (34.15.1): 46 bytes. It landed on a driver that
+34.13.4 had just grown by 237 attach-only bytes, which left the debug disk's
+build (`-DSNDDIAG`, 127.3) ONE byte under its load rung, so the change was
+made to pay for itself and more, on every build:
+
+| | before (34.13.4's driver) | now |
+|---|---:|---:|
+| the image (`build/sound.bin`); its 512-byte rung at load | 11,181; 11,264 | **11,176**; 11,264 |
+| the debug disk's image; its rung | 13,311; 13,312 | **13,306**; 13,312 |
+| kept after attach: the tiers / + PicoMEM / + MPU-401 (all rung 6,144) | 5,782 / 5,898 / 6,115 | **5,759 / 5,875 / 6,092** |
+| kept with a mixer (rung 8,704) | 8,582 | **8,559** |
+
+What paid: the probe's kind is carried in BH and `inc`ed; the presence
+test's and the kind test's timer runs are one routine (`opl_t1run`, the
+writer in BP); `105h <- 0` is `opl_new0`, three bytes that fall into
+`opl_wr1`, for its four callers; a `mov dx` that `opl_probe` had already
+made; and two writes of BDh <- 0 that could change nothing - the init's,
+which the zeroing loop had just made, and the detach's, since no claimer may
+write BDh (`opl_regok`). So a machine keeps **23 bytes fewer** and the image
+is 5 smaller; kern_mega, which keeps the image whole above 1MB (51.1.3), is 5
+smaller too. `tools/os88drv.py` rounds the IMAGE; the kernel rounds the keep
+offset (51.1.3).
 
 **Measured** (MartyPC's 8088, one `opl_wr` from its first instruction to its
 `ret`, the counts set in the guest's memory, clocks):
@@ -80501,27 +80522,33 @@ No emulator here drops a write that comes too soon: MartyPC's AdLib hands
 each write to its chip at once (`devices/adlib.rs`), and 86Box's YM3812
 queues every write and applies it a fixed interval after the last
 (`OPL2_WriteRegBuffered`, `snd_opl2_nuked.c`). So no row can go red for a
-short count, and the case above is arithmetic. Three things hold it:
+short count, and the case above is arithmetic. Four things hold it:
 
 - **The build.** The four tier-0 counts are named constants beside
   `opl_wrp`, and `%if` re-derives each loop from the sheet's clocks, at
   12 MHz or 16 MHz, against the chip's need and 15%: a count lowered
   without its proof is `%error`.
-- **The choice, read out of a guest** (2026-12-24, the built driver on a
+- **The choice, read out of a guest** (2026-12-25, the built driver on a
   scratch system disk): MartyPC's 8088 with its OPL3-class chip, 1 and 1;
   86Box's 8088 with a Sound Blaster 2.0's YM3812, 3 and 14; its V20, 4 and
-  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16, 2 and 4
-  by way of the DSP's version.
+  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16,
+  `SND_OPL3` by the probe (34.12's NEW) and 2 and 4.
 - **The gaps, counted.** MartyPC's clocks between the two `out`s of a write
   and between a data `out` and the next address `out`, over Floppy Flipper's
   attract song: with 3 and 14 the least are 177 and 1,051 clocks, so on
   that path the address wait holds to 52 MHz and the data wait to 44.
 
-**Not run anywhere: the 80186 row.** No 86Box board takes an 80186 or 80188
-and MartyPC has neither, so that arm rests on Intel's documented difference
-(the 186 masks a shift count to five bits; the 8086 does not). And a V20's
-or a V30's clocks are NEC's sheet's: MartyPC's V20 agrees the loop is no
-faster than an 8088's on the 8-bit bus, and nothing here times a V30.
+- **The bus-bound row, on scripted ports.** `tests/als100.py` (row
+  `als100`) runs `opl_probe` on five models of the chip under a CPU that
+  masks the count, and requires 2 and 4 for an OPL3 and the image's 6 and 35
+  for an OPL2.
+
+**No 80186 has run it**, but its arm is no longer its own: the masked shift
+is what every 286 and later takes, in 86Box's guests above and in that row.
+The 8088's and the V20's arms need a CPU that does not mask: MartyPC's and
+86Box's do, and the row's cannot. And a V20's or a V30's clocks are NEC's
+sheet's: MartyPC's V20 agrees the loop is no faster than an 8088's on the
+8-bit bus, and nothing here times a V30.
 
 **And a real YM3812 has not heard these counts.** That is one listen on a
 5150 with a Sound Blaster 2.0 or an AdLib: a tune with fast runs, for a note
