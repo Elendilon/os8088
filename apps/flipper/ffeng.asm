@@ -344,6 +344,8 @@ ffe_v_frame:
 .disp:                          ; also what points at the one the view gains)
     call ffe_display
 ..@ffe_q_dsp1:
+    test byte [ffe_set], FFS_RATE2 | FFS_ONE ; (half refresh reckons as it did: 99.2's steps were
+    jz ..@ffe_t_comp            ; tuned with the display's time in what an image needs)
     call ffe_wnow               ; WHAT THE DISPLAY TOOK, from its look at the clock on: it is
     sub ax, [ffe_dat]           ; given what the image has left and takes it, so it is not
     mov [ffe_dtk], ax           ; what an image NEEDS (118.12)
@@ -2817,13 +2819,13 @@ ffe_play:
     je .s
     dec byte [ffe_hot]
 .s:
-    mov al, [ffe_sn]            ; from the second step on the clock is read, and what
-    cmp al, 1                   ; one takes; from the third a step has to fit
-    jb .take
+    cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
+    jb .take                    ; one takes; from the third a step has to fit
     cmp cx, 1                   ; (THE IMAGE'S LAST STEP, AND ONE IT HAS WHATEVER IT TAKES: no
     jne .look                   ; look. At every refresh that is an image's second step, and
-    cmp al, [ffe_smin]          ; the look was 450 clocks whose answer nothing asked for -
-    jb .take                    ; 118.12)
+    mov al, [ffe_sn]            ; the look was 450 clocks whose answer nothing asked for -
+    cmp al, [ffe_smin]          ; 118.12)
+    jb .take
 .look:
     push cx
     call ffe_wnow               ; AX = now, CX = what a step takes

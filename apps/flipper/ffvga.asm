@@ -1231,10 +1231,10 @@ ffv_dues:
     ; flip - so it goes at this verb's end, before the wait, and races nothing. (A table
     ; with ends, whose shown line is the palette's to say, and a loose thing's cells: as
     ; they were.)
+    cmp dx, [ffv_cur]           ; (the usual one that is due is on the glass: one compare)
+    ja .in
     cmp bx, [ffv_nfl]
     jae .in
-    cmp dx, [ffv_cur]
-    ja .in
     cmp word [ffv_zbk], 0
     jne .in
     mov byte [ffv_pq + bx], 2
