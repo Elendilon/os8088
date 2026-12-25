@@ -1041,6 +1041,14 @@
   "strings": null,
   "why": "first stamp: every page written and reviewed for the project guide, 2026-10-17"
  },
+ "POSTCARD_O88": {
+  "sources": [
+   "apps/postcard"
+  ],
+  "stamped": "7dacb65e6",
+  "strings": "52679f22a11cdeac",
+  "why": "first page: written from the program's keys, sizes and times as measured on MartyPC, its three pictures taken by its capture script"
+ },
  "PRINTWRK_O88": {
   "sources": [
    "apps/printwrk"
