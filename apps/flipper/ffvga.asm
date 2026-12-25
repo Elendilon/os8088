@@ -732,8 +732,11 @@ ffv_v_ballc:
     or ax, cx
     jz .same0
     cmp cl, [ffv_ufar + si]
-    ja .far
-    jmp .union
+    jbe .union0
+    cmp word [ffv_nn], 0        ; (...AND WHENEVER A SPRITE'S POSE GOES UNDER THE BALL:
+    je .far                     ; the union has it put in once, the other way once a
+.union0:                        ; strip - the dearest image there is, a flipper's
+    jmp .union                  ; strike, was 7k clocks dearer for it on 640K)
 .far:
     mov bx, ffv_o               ; (a flipper changing pose under the old box:
     mov di, [ffv_sold]          ; what goes back is the new pose)
