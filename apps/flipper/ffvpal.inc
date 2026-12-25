@@ -673,7 +673,8 @@ ffv_pruns:
     add di, [bx + RN_STEP]
 .p:
     add ax, [bx + RN_TICKS]     ; (a few thousand at most: the flags are the sum's)
-    jle .st
+    jle .more
+.pd:
     mov [si + PG_SRC], di
     mov di, ax
     add di, bp
@@ -700,6 +701,32 @@ ffv_pruns:
     pop ax
     mov di, [bx + RN_SRC]
     jmp short .p
+.more:                          ; BEHIND BY MORE THAN A STEP: the images were full. The steps
+    push dx                     ; it missed are the same ones, from registers: 45 clocks a
+    push cx                     ; step where the lines above are 146, and after a flip's full
+    push bp                     ; images thirteen runs were 63 steps behind in the one image
+    mov bp, [bx + RN_TICKS]     ; that is not (FLIPPER-SPEC 118.13)
+    mov dx, [bx + RN_STEP]
+    mov cx, [bx + RN_LEFT]      ; CL = steps to its first frame again, CH = of so many
+.ms:
+    dec cl
+    jz .mt
+    add di, dx
+.mp:
+    add ax, bp
+    jle .ms
+    mov [bx + RN_LEFT], cl
+    pop bp
+    pop cx
+    pop dx
+    jmp short .pd
+.mt:
+    mov cl, ch
+    mov di, [bx + RN_SRC]
+    jmp short .mp
+%if RN_N != RN_LEFT + 1
+ %error "ffv_pruns reads RN_LEFT and RN_N as one word"
+%endif
 .end:
     add cx, bp
     mov [ffv_prx], cx

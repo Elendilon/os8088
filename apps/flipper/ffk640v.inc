@@ -26,11 +26,11 @@ FFK_RUNS    equ 2               ; [ffk_dirty]: a box's list is running, and no m
 FFK_STAND   equ 2               ; chips the refill stands up an image
 FFK_FAR     equ 5               ; lines the view moves in an image that is full
 FFK_CWAITS  equ 6               ; (a flip is two or three images: FLIPPER-SPEC 99)
-FFK_LWAITS  equ 12              ; ...and those a late VGA image may put them off
-FFK_WAITS   equ 2               ; ...and the images running that may be (at every
-                                ; refresh twice as many of each, the same time)
+FFK_LWAITS  equ 12              ; ...and the walks a late VGA image may put them off
+FFK_WAITS   equ 2               ; ...and the walks running that may be (at every
+                                ; refresh a walk is a frame's: the same time)
 %if FFS_RATE2 != 1
- %error "ffe_props shifts its counts by FFS_RATE2"
+ %error "ffe_props shifts a refresh by FFS_RATE2"
 %endif
 FFK_NEAR    equ 64              ; lines past the view a loose thing is kept up to
                                 ; date in: four images of the camera's best
@@ -265,8 +265,8 @@ ffk_event:
 ; ffe_props - THE WALK, in every image. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothing of 640K's
-    mov al, [ffe_posed]         ; reads [ffe_btog]) (a FLIPPER changed: nothing else has yet)
-    mov [ffk_fposed], al
+    mov al, [ffe_posed]         ; reads [ffe_btog]) (a FLIPPER changed: nothing else has yet -
+    or [ffk_fposed], al         ; in this image or one since the walk was last made)
     cmp byte [ffe_pdirty], 0
     je .same
     call ffk_begin              ; (a new game, the first image)
@@ -329,27 +329,27 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     mov byte [ffk_busy], 0
     cmp byte [ffe_long], 0      ; (a long image: the rest an image later)
     jne .q
+    ; AT EVERY REFRESH THE WALK IS ONCE A FRAME (FLIPPER-SPEC 118.13): in its second
+    ; image, which has no keys and no sound before it; the first has the chips and what
+    ; is due, and tells the colours nothing. A frame shown as one image has FFS_RATE2
+    ; clear while it lasts, and walks. So what is counted in walks below is counted in
+    ; the same time at either rate
+    mov cl, [ffe_set]
+    and cl, FFS_RATE2           ; CL = 1: an image is a refresh
+    jz .walk
+    cmp byte [ffe_field], 0
+    je .qs
+.walk:
 ..@ffe_t_kbox0:
+    push cx
     call ffk_boxes
+    pop cx
 ..@ffe_t_kl50:
-    mov ax, [ffs_pch]           ; THE CAPTIVE BALL: every image it moves
-    cmp ax, [ffk_pcl]
-    jne .pgo
-    cmp word [ffk_lp + 2 * FFKO_PC], 0FFh ; (told where it lies: nothing)
-    jne .pr
-    mov ax, [ffk_pcs]           ; NEVER TOLD, where it lies: nothing until its line is
-    cmp ax, 0FFh                ; near the view - what ffk_tell would answer, 1.1k
-    je .pgo                     ; clocks on, in every image the view is elsewhere
-    call ffk_tell.near          ; (0FFh: no line is kept. It may be one, and then
-    jnc .pr                     ; this is as it was)
-.pgo:
-    call ffk_loose5
-.pr:
-..@ffe_t_kl51:
     ; AN IMAGE HAS THE LAMPS OR THE LOOSE, in turn; and neither when a flipper
     ; changes pose in it or the view moves far - its rows are 60k to 80k clocks
-    ; on a Hercules - but that this may not go on (FFK_WAITS images)
-    mov al, [ffk_fposed]
+    ; on a Hercules - but that this may not go on (FFK_WAITS walks)
+    xor ax, ax
+    xchg al, [ffk_fposed]
     mov dx, [ffe_cam]
     sub dx, [ffe_shown]
     jns .d
@@ -359,13 +359,39 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     jb .d1
     inc ax
 .d1:
-    ; AT EVERY REFRESH AN IMAGE IS HALF THE TIME. What is counted in images is
-    ; counted twice as far there - a flip is five images of it and was put off
-    ; for two - and an image is late at half a refresh (FLIPPER-SPEC 118.7)
-    mov cl, [ffe_set]
-    and cl, FFS_RATE2           ; CL = 1 there
-    mov ch, FFK_WAITS
-    shl ch, cl                  ; CH = the images running that may be full
+    ; THE CAPTIVE BALL: every walk it moves - but its cell is 16k clocks and 5k behind
+    ; the sync, and 12 of 21 fell in an image with a flipper to draw (118.7). It waits
+    ; for such an image as the rest do, FFK_WAITS at most; its height is not kept
+    ; until it is told, so it is told where it then is
+    mov dx, [ffs_pch]
+    cmp dx, [ffk_pcl]
+    jne .pmv
+    cmp word [ffk_lp + 2 * FFKO_PC], 0FFh ; (told where it lies: nothing)
+    jne .pr
+    mov dx, [ffk_pcs]           ; NEVER TOLD, where it lies: nothing until its line is
+    cmp dx, 0FFh                ; near the view - what ffk_tell would answer, 1.1k
+    je .pmv                     ; clocks on, in every image the view is elsewhere
+    push ax                     ; (0FFh: no line is kept. It may be one, and then
+    xchg ax, dx                 ; this is as it was)
+    call ffk_tell.near
+    pop ax
+    jnc .pr
+.pmv:
+    or al, al
+    jz .pgo
+    cmp byte [ffk_pwait], FFK_WAITS
+    jae .pgo
+    inc byte [ffk_pwait]
+    jmp short .pr
+.pgo:
+    mov byte [ffk_pwait], 0
+    push ax
+    push cx
+    call ffk_loose5
+    pop cx
+    pop ax
+.pr:
+..@ffe_t_kl51:
     cmp byte [ffk_lamps], 0     ; (the small cards: no page gives way there, and no
     jne .d3                     ; clock is asked)
     mov ah, [ffg_st]            ; ...nor, on the VGA, when a page of the displays is
@@ -375,7 +401,7 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
 .d2:
     or al, al                   ; ...nor when it is late already: a cell made is up to
     jz .clk                     ; 40k clocks (FLIPPER-SPEC 103). (Full as it is, and it
-    cmp [ffk_lwait], ch         ; may still wait: late or not, the answer is the
+    cmp byte [ffk_lwait], FFK_WAITS ; may still wait: late or not, the answer is the
     jb .d3                      ; same, and the clock's 560 clocks are not spent on it)
 .clk:
     push ax
@@ -383,23 +409,21 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     pop bx
     xchg ax, bx
     jc .full
-    mov dx, [ffe_k + FFK_REFP]
+    mov dx, [ffe_k + FFK_REFP]  ; (late at half a refresh when an image is one)
     shr dx, cl
     cmp bx, dx
     jb .d3
 .full:
     inc ax
-    mov dl, FFK_LWAITS
-    shl dl, cl
-    cmp [ffk_lwait], dl
+    cmp byte [ffk_lwait], FFK_LWAITS
     jae .d3
     inc byte [ffk_lwait]
-    jmp .bq
+    jmp short .bq
 .d3:
     or al, al
     jz .turn
     inc byte [ffk_lwait]
-    cmp [ffk_lwait], ch
+    cmp byte [ffk_lwait], FFK_WAITS
     jbe .bq
 .turn:
     mov byte [ffk_lwait], 0
@@ -424,25 +448,42 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     call ffe_queue
 ..@ffe_t_kq1:
     mov byte [ffe_posed], 0
-    mov al, [ffe_long]          ; NO COLOUR TURNS in an image that is full - long,
-    or al, [ffk_busy]           ; a flipper or the view on the move, a cell made -
-    jz .free                    ; but not FFK_CWAITS of them running
-    mov byte [ffk_busy], FFPL_BUSY
+    ; A FULL IMAGE TELLS THE COLOURS NOTHING - long, a flipper or the view on the move,
+    ; a cell made - but not FFK_CWAITS of them running. It told them that it was full,
+    ; 3k clocks to hear that no run steps (118.13): the look, the lamps and the runs
+    ; are each told against what was last told, and the next image that is not full
+    ; tells them. A chip that has gone or stands again is told in its image
+    mov al, [ffe_long]
+    or al, [ffk_busy]
+    jz .free
     inc byte [ffk_cwait]
     cmp byte [ffk_cwait], FFK_CWAITS
-    jb .col
-    mov al, [ffk_lnow]          ; (nor with the lamps' own work, for a while)
-    or al, [ffk_lqd]
-    jz .rel
+    jb .nocol
+    mov al, [ffk_lnow]          ; (nor with the lamps' own work, for a while: that
+    or al, [ffk_lqd]            ; alone is told)
+    jz .free
     cmp byte [ffk_cwait], 9
-    jb .col
-.rel:
-    mov byte [ffk_busy], 0
+    jb .busy
 .free:
+    mov byte [ffk_busy], 0
     mov byte [ffk_cwait], 0
 .col:
 ..@ffe_t_kcol:
     jmp ffk_colours
+.qs:                            ; (every refresh: a frame's first image)
+    call ffe_queue
+    mov byte [ffe_posed], 0
+.nocol:
+    mov ax, [ffs_drops]
+    cmp ax, [ffk_cq]
+    jne .busy
+    mov ax, [ffs_drops + 2]
+    cmp ax, [ffk_cq + 2]
+    jne .busy
+    ret
+.busy:
+    mov byte [ffk_busy], FFPL_BUSY
+    jmp short .col
 
 ; ffk_real - AX = steps gone by -> AX = as many of a clock that Turbo does not hurry:
 ; four for five. BX = the word of what is left over. Clobbers DX
@@ -1446,6 +1487,7 @@ ffk_skinw:  db 0                ; the ball as the module was last told
 ffk_lamps:  db 0                ; this card's lamps are boxes
 ffk_fposed: db 0
 ffk_lwait:  db 0
+ffk_pwait:  db 0                ; walks the captive ball's cell has waited
 ffk_turn:   db 0
 ffk_lnow:   db 0
 ffk_lnext:  db 0
