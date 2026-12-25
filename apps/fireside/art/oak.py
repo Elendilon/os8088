@@ -87,7 +87,9 @@ def light(X, Y, m="eve", glow=0.0):
     out = 1 - ins
     add((0.66, 0.80, 1.02), out * sky)                                                  # snow light, with the aurora's green in it, above
     if m != "dawn":
-        add((0.02, 0.24, 0.12), out * smooth(250, 60, Y) * (0.6 if m == "night" else 1.0))
+        add((0.02, 0.24, 0.12), out * smooth(250, 60, Y) * (0.8 if m == "night" else 1.0))
+        if m == "night":                                                                # the lights and the moon on the bark
+            add((0.22, 0.24, 0.24), out * smooth(270, 215, Y))
     else:
         add((0.62, 0.24, 0.04), out)
     add((0.16, 0.10, 0.10), ins)
@@ -213,25 +215,23 @@ def distance(hs):
         top = y0 + a1 * np.sin(X / a2 + sd) + 2.5 * np.sin(X / 9.0 + sd * 3)
         band = np.clip((top - Y) / 46.0, 0, 1)
         r = np.random.default_rng(60 + lv)
-        for side_ in (0, 1):
+        for side_ in (0, 1) if lv else ():                                                # (the farthest is mist)
             x = -4.0 if side_ == 0 else 252.0
             while x < (76 if side_ == 0 else 324):
                 wd = r.uniform(2.0, 3.8) + 0.7 * lv
                 hgt = r.uniform(38, 60)
                 foot_ = y0 + a1 * math.sin(x / a2 + sd) + 2.5 * math.sin(x / 9.0 + sd * 3)
-                c_ = x + 0.9 * np.sin(Y / 30.0 + x)
-                tr = np.maximum(np.abs(X - c_) - wd * (0.55 + 0.45 * np.clip((Y - foot_ + hgt) / hgt, 0, 1)), np.maximum(foot_ - hgt - Y, Y - foot_ - 2))
+                q = (Y - foot_ + hgt) / hgt * 6.0                                          # six skirts, each wider than the one above
+                k_ = np.floor(np.clip(q, 0, 5.99))
+                hw = (0.6 + 0.55 * k_ * wd * 0.62) * (0.45 + 0.75 * (q - k_)) * (1 + 0.16 * np.sin(k_ * 2.4 + x + (X > x)))
+                tr = np.where(q < 5.4, np.abs(X - x) - hw, np.abs(X - x) - wd * 0.3)
+                tr = np.maximum(tr, np.maximum(foot_ - hgt - Y, Y - foot_ - 2))
                 hs.put(w, rgb8(tk), aa(tr), 1)
+                hs.put(w, rgb8(cols[1]), 0.9 * aa(np.maximum(tr + 0.6, np.maximum(q - k_ - 0.30, X - x - 0.2))) * (q < 5.0) * (k_ > 0), 1)      # snow on the shoulders the moon sees
                 x += r.uniform(12, 22) + 3 * lv
         del band
         d = top - Y
         hs.put(w, ramp(cols, steps(0.98 - (Y - top) / 40.0 + 0.16 * np.cos(X / a2 + sd), 4, 0.15)), aa(d), 1)
-    # a brook, frozen, coming down between the slopes on the left
-    bk = [(66, 392), (46, 410), (30, 428), (38, 446), (22, 466), (8, 482), (14, 500), (-6, 520)]
-    d, u, sd_ = F.along(X, Y, curve(bk, 6))
-    wd = 2.0 + u / 26.0
-    hs.put(w, rgb8("#e4f2ff"), aa(d - wd - 1.4) * (Y > 386), 1)
-    hs.put(w, ramp(["#1c4478", "#3c80b0", "#90d0e4"], steps(0.40 + 0.30 * (F.noise(X * 0.6, Y * 2.4, (6, 5), 3) > 0.62) + 0.10 * sd_ / wd, 4)), aa(d - wd) * (Y > 388), 1)
     # near firs, standing up either side, great and snow-laden
     for x, y, h, sd in ((-8, 474, 132, 1), (330, 480, 150, 2), (40, 430, 74, 3), (290, 408, 66, 4), (-2, 575, 104, 5), (324, 584, 116, 6), (301, 556, 46, 8)):
         bigfir(hs, x, y, h, sd)
@@ -480,49 +480,39 @@ def crown(hs):
 
 
 # ----------------------------------------------------------------------------------------------------- the aurora --
-NA, NH, NP = 16, 6, 16                   # frames; heights and phases: 96 colours, exact
-
-
-def rays():
-    rng, out = np.random.default_rng(21), []
-    while len(out) < 320:
-        n = int(rng.choice([1, 2, 3, 4], p=[0.12, 0.36, 0.36, 0.16]))
-        out += [len(out) + n / 2.0] * n
-    return np.float32(out[:320])
-
-
-RAYS = rays()
+NA, NH, NP = 16, 7, 16                   # frames; heights and phases: 112 colours, exact
 
 
 def curtains(X, Y):
-    """-> (height 0..NH-1, or -1 where there is none; phase 0..1). Two folds of light, one before the other."""
-    X = RAYS[np.clip(np.floor(X).astype(int), 0, 319)]                               # a ray is one to four pixels wide, and the same all down
+    """-> (height 0..NH-1, or -1 where there is none; phase 0..1). Two folds of light, one before the other, in rays a pixel wide;
+    a height falls into the next through a dither, the foot is soft, and a veil thins out above."""
     best = np.full(X.shape, -1.0, np.float32)
     ph = np.zeros(X.shape, np.float32)
-    for base, amp, wl, tall, sp, off, lean in ((118, 15, 118.0, 92, 74.0, 0.0, 0.0), (74, 12, 86.0, 62, -58.0, 0.4, 0.0)):
+    col = np.floor(X)
+    for base, amp, wl, tall, sp, off, lean in ((118, 15, 118.0, 100, 74.0, 0.0, 0.0), (74, 12, 86.0, 68, -58.0, 0.4, 0.0)):
         x = X + lean * (base - Y)                                                     # rays lean
+        one = F.hash2(np.floor(x), 0 * x, 31 + int(off * 10))                           # each its own
         fold = amp * np.sin(TAU * x / wl + off * 6) + 0.45 * amp * np.sin(TAU * x / (wl * 0.43) + off * 11)
-        foot = base + fold + 5 * (F.noise(x, x * 0, 7.0, 3) - 0.5)
-        reach = tall * (0.55 + 0.45 * F.noise(x, x * 0, 19.0, int(5 + off * 10))) * (0.80 + 0.20 * F.noise(x, x * 0, 4.2, 9))
+        foot = base + fold + 5 * (F.noise(x, x * 0, 7.0, 3) - 0.5) + 2.6 * (one - 0.5)
+        reach = tall * (0.55 + 0.45 * F.noise(x, x * 0, 19.0, int(5 + off * 10))) * (0.74 + 0.18 * F.noise(x, x * 0, 4.2, 9) + 0.16 * one)
         v = (foot - Y) / reach                                                       # 0 at its bright foot, 1 where it is gone
-        h = np.where(v < 0, -1.0, 1 - np.clip(v, 0, 1.0))
-        h = np.where((v < 0) & (v > -0.05), 0.55, h)
-        f = x / sp + 0.9 * F.noise(x, x * 0, 5.0, 11) + 0.35 * np.sin(TAU * x / wl)
+        h = np.where(v < 0, 1 + v * 9.0, (1 - np.clip(v, 0, 1)) ** 1.12)
+        f = x / sp + 0.9 * F.noise(x, x * 0, 5.0, 11) + 0.35 * np.sin(TAU * x / wl) + 0.17 * (one - 0.5)
         m = h > best
         ph = np.where(m, f, ph)
         best = np.where(m, h, best)
-    j, i = np.floor(Y / 1.2).astype(int) % 4, np.floor(X).astype(int) % 4
-    lev = np.floor(np.clip(best, 0, 0.999) * NH + (F.BAYER4[j, i] - 0.5) * 0.0)
-    lev = np.where(best <= 0.02, -1, np.clip(lev, 0, NH - 1))
+    j, i = np.floor(Y / 1.2).astype(int) % 4, col.astype(int) % 4
+    lev = np.floor(np.clip(best, 0, 0.999) * (NH + 0.5) - 0.5 + (F.BAYER4[j, i] - 0.5) * 0.72)
+    lev = np.where(best <= 0.0, -1, np.clip(lev, -1, NH - 1))
     return lev, np.mod(ph, 1.0)
 
 
 def auroracolour(lev, p):
     """A height's colour when its phase is p: green fire at the foot, teal, blue, violet, a breath of rose at the tips."""
-    glow = ramp(["#3a2a78", "#5a3c9c", "#2c6cb0", "#1cac9c", "#3ce48c", "#c8ffb0"], lev / (NH - 1.0))
+    glow = ramp(["#3c2470", "#6a3c9c", "#3458b4", "#1c90b4", "#20c098", "#48ec88", "#d0ffb4"], lev / (NH - 1.0))
     wave = 0.5 + 0.34 * np.cos(TAU * p) + 0.20 * np.cos(TAU * (2 * p + 0.2))
-    k = np.clip(0.10 + 0.92 * wave, 0, 1) * np.array([0.30, 0.46, 0.62, 0.78, 0.92, 1.0], np.float32)[np.clip(lev, 0, NH - 1).astype(np.int32)]
-    base = np.array([0.045, 0.085, 0.215], np.float32)
+    k = np.clip(0.10 + 0.92 * wave, 0, 1) * np.array([0.22, 0.38, 0.54, 0.68, 0.82, 0.94, 1.0], np.float32)[np.clip(lev, 0, NH - 1).astype(np.int32)]
+    base = np.array([0.030, 0.060, 0.175], np.float32)
     return base * (1 - 0.75 * k[..., None]) + glow * k[..., None]
 
 
@@ -2939,7 +2929,7 @@ def script():
 
 
 def build():
-    s = F.Scene("oak", 600, split=(170, 430), art=(62, 42, 66), runs=(32, 108, 75))
+    s = F.Scene("oak", 600, split=(170, 430), art=(57, 35, 60), runs=(32, 124, 75))
     hs = House(s)
     paint(hs)
     hs.finish()

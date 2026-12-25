@@ -2705,11 +2705,11 @@ def alive(s):
 
     def torch(x, y, i):
         def fn(X, Y, k):
-            b = (1.0, 0.5, 0.0, 0.0, 0.0, 0.0)[(k - i) % 6]
-            near = (np.abs(X - x) < 0.5) & (np.abs(Y - y + 0.6) < 1.2)
-            ring = (np.abs(X - x) + np.abs(Y - y + 0.6) / 1.2 < 2.1)
-            return np.where(near[..., None], rgb8("#fff4b0" if b == 1 else "#ff8c28"), rgb8("#ff8a28")), np.where(near, float(b > 0), np.where(ring & (b == 1), 0.80, 0.0))
-        s.animate("torches", s.win(x - 4, y - 4, x + 4, y + 4), fn, 6, 6, 420)
+            b = float((k - i) % 4 == 0)
+            near = (np.abs(X - x) < 0.5) & (np.abs(Y - y) < 0.6)
+            ring = (np.abs(X - x) < 0.5) & (np.abs(Y - y + 1.2) < 0.6) | (np.abs(X - x) < 1.5) & (np.abs(Y - y) < 0.6)
+            return np.where(near[..., None], rgb8("#fff0a0"), rgb8("#ff8420")), np.where(near, b, np.where(ring, 0.72 * b, 0.0))
+        s.animate("torches", s.win(x - 4, y - 4, x + 4, y + 4), fn, 4, 6, 420)
     for i, (x, y) in enumerate(way):
         torch(math.floor(x) + 0.5, (math.floor(y / 1.2) + 0.5) * 1.2, i)
 
@@ -3018,6 +3018,33 @@ class Poses(int):
         return float(self) * 0.75
 
 
+def thrift(idx, tgt, pal, art, may, tol, lit=6.5, copy=12.0, reach=64, lam=3.0):
+    """The kit's, with a measure for every pixel: tol (h, w)."""
+    h, w = idx.shape
+    v, t, m, t2, n = idx.reshape(-1), tgt.reshape(h * w, -1), may.reshape(-1), (tol * tol).reshape(-1).astype(np.float32), h * w
+    e0 = ((t - pal[v]) ** 2).sum(1)
+    offs = np.array([1, 2, 3, 4, 8] + [w * k + j for k in range(1, 7) for j in range(-4, 5)], np.int64)
+    steps_ = np.arange(reach)
+    back = -offs[:, None] + steps_[None] % offs[:, None]
+    at = 0
+    while at < n:
+        r = min(reach, n - at)
+        src = v[at + back[offs <= at][:, :r]]
+        s = slice(at, at + r)
+        same = src == v[s]
+        d = ((t[s][None] - pal[src]) ** 2).sum(2)
+        run = np.logical_and.accumulate(same | (m[s] & art[src] & ((d <= t2[s]) | (d <= e0[s] * 1.02))), 1)
+        sc = np.cumsum(np.where(run, lit - np.where(same, 0, lam * np.maximum(d - e0[s], 0) / t2[s]), -1e9), 1) - copy
+        b = int(sc.argmax()) if sc.size else 0
+        if sc.size and sc.flat[b] > 0:
+            o, ln = divmod(b, r)
+            v[at:at + ln + 1] = src[o, :ln + 1]
+            at += ln + 1
+        else:
+            at += 1
+    return idx
+
+
 class Town(F.Scene):
     """The kit's scene with an eye to the disk: a pixel takes the colour above it or beside it where that is very nearly as good
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
@@ -3051,34 +3078,37 @@ class Town(F.Scene):
     still = float(os.environ.get("STILL", 0.045))                                                         # how nearly right a figure's pixel may be left as the pose before had it
     lights = 0.050                                                        # the same, for the lights in the sky: along a line and down a column
 
-    rough = float(os.environ.get("ROUGH", 0.055))                         # and for the rock and the woods (`wild`)
+    rough = float(os.environ.get("ROUGH", 0.060))                         # and for the rock and the woods (`wild`)
     wild = None
 
     def compile(self, verbose=True):
         """The kit's, and then two savings it has not: a figure's pixel that was nearly right in the pose before stays; and
         the northern lights repeat themselves where nobody can see that they do."""
+        fine, self.thrift = self.thrift, 0.0                              # (its thrift() has one measure for all; ours one a pixel, and once is enough)
         super().compile(verbose)
+        self.thrift = fine
         old = self.plate.copy()
-        for q in self.runs:
-            if q["name"] in ("aurora", "wisps") and self.thrift:
-                f = np.asarray(q["frames"], np.float32)[:, :, :3]
-                L = F.oklab(f).transpose(1, 0, 2).reshape(q["n"], -1) / math.sqrt(len(f))
-                pal, art = np.zeros((256, L.shape[1]), np.float32), np.zeros(256, bool)
-                pal[q["start"]:q["start"] + q["n"]], art[q["start"]:q["start"] + q["n"]] = L, True
-                rows = np.flatnonzero(art[self.plate].any(1))
-                a, b = rows[0], rows[-1] + 1
-                p = self.plate[a:b].copy()
-                self.plate[a:b] = F.thrift(p, pal[p], pal, art, art[p], self.lights)
-        if self.thrift:                                                   # rock and needles hide what a wall or a face would show
-            lab, may = self.lab_(self.full), self.wild.copy()
+        if fine:
+            for q in self.runs:
+                if q["name"] in ("aurora", "wisps"):
+                    f = np.asarray(q["frames"], np.float32)[:, :, :3]
+                    L = F.oklab(f).transpose(1, 0, 2).reshape(q["n"], -1) / math.sqrt(len(f))
+                    pal, art = np.zeros((256, L.shape[1]), np.float32), np.zeros(256, bool)
+                    pal[q["start"]:q["start"] + q["n"]], art[q["start"]:q["start"] + q["n"]] = L, True
+                    rows = np.flatnonzero(art[self.plate].any(1))
+                    a, b = rows[0], rows[-1] + 1
+                    p = self.plate[a:b].copy()
+                    self.plate[a:b] = F.thrift(p, pal[p], pal, art, art[p], self.lights)
+            lab, may = self.lab_(self.full), np.ones((self.h, 320), bool)
             for c in self.clips_:                                         # (who stands there is not in `full`)
                 may[self.small(c["win"])] &= ~c["A"][0]
+            tol = np.where(self.wild, self.rough, fine)                   # rock and needles hide what a wall or a face would show
             for z, y0, y1 in self.zone_rows():
                 ids, cen = self.table[z]
                 pal, art = np.zeros((256, cen.shape[1]), np.float32), np.zeros(256, bool)
                 pal[ids], art[ids] = cen, True
                 p = self.plate[y0:y1].copy()
-                self.plate[y0:y1] = F.thrift(p, lab[y0:y1], pal, art, art[p] & may[y0:y1], self.rough)
+                self.plate[y0:y1] = thrift(p, lab[y0:y1], pal, art, art[p] & may[y0:y1], tol[y0:y1])
         for c in self.clips_:
             sw = self.small(c["win"])
             was, now = old[sw], self.plate[sw]

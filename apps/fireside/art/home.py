@@ -3403,41 +3403,16 @@ def out_of_chimney(X, Y, laugh=False):
 
 TEAMS = [dict(), dict(rudolph=dict(eyes="shut")), dict(rudolph=dict(ear=1.0)), dict(gazer=dict(eyes="shut")), dict(gazer=dict(ear=1.0)), dict(lamps=dict(chew=1.0)), dict(lamps=dict(eyes="shut", chew=0.6)), dict(sleepy=dict(ear=1.2)),
          dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")), dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="happy")),                      # 8 9 she wakes
-         "aboard", "aboardlaugh", "burst", "cloud", "settle", "gone"]           # 12 13 14 15: the hoofs throw it up, it hides all of them, it comes down, and the roof is empty
-
-
-def snowburst(X, Y, high):
-    """What sixteen hoofs throw up: heaps of round puffs, left where the team is and right where the sleigh is. low, then high."""
-    P = []
-    low = [(-4, 184, 17), (14, 178, 18), (36, 176, 19), (58, 181, 18), (80, 178, 19), (100, 184, 16), (112, 194, 11), (4, 200, 18), (30, 200, 19), (56, 202, 18), (82, 201, 18), (104, 204, 11),
-           (322, 184, 18), (300, 180, 18), (278, 183, 17), (258, 189, 15), (244, 197, 10), (312, 201, 16), (286, 202, 17), (260, 204, 13)]
-    top = [(6, 116, 24), (34, 110, 23), (61, 118, 21), (85, 111, 22), (108, 119, 16), (0, 146, 25), (26, 140, 24), (52, 146, 24), (80, 142, 24), (106, 146, 17), (12, 166, 20), (44, 164, 20), (74, 164, 20), (102, 168, 16),
-           (322, 128, 23), (300, 124, 21), (280, 134, 19), (314, 152, 22), (288, 154, 21), (264, 160, 18), (248, 176, 13), (306, 170, 18), (274, 174, 17)]
-    rgb, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
-    row = lambda a: sorted(a, key=lambda e: (round(e[1] / 24), -e[0]))  # noqa: E731 the far ones first, and each shows its shaded side
-    for x, y, q in (row(top) if high else []) + row(low):
-        a, b = (X - x) / q, (Y - y) / q
-        d = np.hypot(a, b)
-        t = np.where(np.hypot(a + 0.20, b + 0.26) < 0.84, 1.0, np.where(np.hypot(a + 0.10, b + 0.13) < 0.93, 0.89, 0.76))       # three flat tones, in crescents: long runs, few bytes
-        on = d < 1
-        rgb = np.where(on[..., None], ramp(FROST, t), rgb)
-        al = np.where(on, 1.0, al)
-    return rgb, al * (Y > 86) * (Y < 207)
+         "aboard", "aboardlaugh", "gone"]
 
 
 def team_pose(X, Y, k):
     q = TEAMS[k]
-    if q in ("gone", "burst", "cloud", "settle"):                       # the lamps and the red nose are runs: they must be painted over with what is behind them
+    if q == "gone":                                                     # the lamps and the red nose are runs: they must be painted over with what is behind them
         a = np.zeros(X.shape, np.float32)
         for x, y in p_lamps:
             a = np.maximum(a, 1.0 * (np.hypot(X - x, Y - y) < 5))
-        rgb = behind[0]
-        if q == "burst":                                                # they are still there: over them
-            rgb, a = team_pose(X, Y, TEAMS.index("aboard"))
-        if q != "gone":
-            c, al = snowburst(X, Y, q == "cloud")
-            rgb, a = np.where(al[..., None] > 0, c, rgb), np.maximum(a, al)
-        return rgb, a
+        return behind[0], a
     if isinstance(q, dict):
         return team(X, Y, q)
     rgb, al = team(X, Y, dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")))
@@ -3565,11 +3540,11 @@ def clips(p):
 
     def fn(X, Y, k):
         rgb, a = team_pose(X, Y, k)
-        return rgb, a if TEAMS[k] in ("gone", "settle", "cloud") else a * keep
+        return rgb, a if TEAMS[k] == "gone" else a * keep
     # she wakes, he climbs in, they go: one sequence, 16.6 seconds, so that what never meets is never paid for
     s.clip("team", w, fn, len(TEAMS), dither=0.0, seqs=dict(
         idle=[(0, 1300), (1, 120), (0, 800), (5, 240), (0, 240), (5, 240), (0, 240), (5, 240), (0, 900), (4, 170), (0, 170), (4, 170), (0, 1500), (3, 130), (0, 700), (7, 150), (0, 1200), (2, 170), (0, 170), (2, 170), (0, 900), (6, 140), (0, 700)],
-        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 1700), (12, 280), (13, 620), (14, 420), (15, 400)], away=[(15, 1000)]), hold="idle")
+        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 2560), (12, 400)], away=[(12, 1000)]), hold="idle")
     o = cast.out_clip(s, STANDS, ROOFZ, ("stand", "pat", "laugh"), None, free=clear_of_team(s, p))
     ow, ofn, no = s.win(118, 30, 232, 214), o["fn"], o["poses"]
     small = o["win"]
@@ -3640,7 +3615,7 @@ def clear_of_team(s, p):
     X, Y = s.grid(w)
     m = np.ones((s.h, 320), bool)
     for k in range(len(TEAMS)):
-        if TEAMS[k] not in ("gone", "burst", "cloud", "settle"):
+        if TEAMS[k] != "gone":
             m[s.small(w)] &= ~(s.down(team_pose(X, Y, k)[1]) > 0.02)
     return m
 
@@ -3657,7 +3632,7 @@ def lights(p):
     s.maps["warm"] = np.clip(1.05 * fire + 0.55 * np.exp(-(np.hypot((X - 50) / 60, (Y - 590) / 110)) ** 2) * room + 0.9 * np.exp(-(np.hypot(X - LANTERN[0], Y - 370) / 66) ** 2) * (Y > 238) * (Y < 470), 0, 1).astype(np.float32)
     s.maps["out"] = (1 - smooth(214, 240, Y)).astype(np.float32)
     s.maps["high"] = np.clip(1 - Y / 150, 0, 1).astype(np.float32)
-    s.moods = ["base", "hush"]
+    s.moods = ["base", "hush", "flurry"]
 
     def relight(mood, g, rgb, win):
         f, wm, out, hi = (s.maps[k][win][..., None] for k in ("fire", "warm", "out", "high"))
@@ -3665,6 +3640,8 @@ def lights(p):
         if mood == "hush":
             inn = q * (0.52 + 0.54 * wm) * lerp(np.array([0.86, 0.84, 1.10], np.float32), np.array([1.06, 0.96, 0.84], np.float32), wm[..., 0])
             q = inn * (1 - out) + q * out * np.array([0.90, 0.92, 0.98], np.float32)
+        elif mood == "flurry":                                          # what sixteen hoofs throw up: for a moment there is nothing else. Thick over the roof, thinner to the sky
+            q = q * 0.05 * out + out * np.array([0.82, 0.89, 1.0], np.float32) * (0.97 - 0.18 * hi) + q * (1 - out)
         if g:
             q = q * (1 + g * f * np.array([0.34, 0.25, 0.14], np.float32)) + g * f * 0.012
         return q
@@ -3720,7 +3697,7 @@ def script(p):
         ("loop", "mice", "bed"), ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("loop", "team", "away"), ("play", "him", "tug"), ("play", "him", "laugh"), ("play", "him", "go"),
         ("wait", 4.5), ("sfx", "bells"), ("wait", 4), ("sfx", "hoho"), ("wait", 5.0), ("sfx", "bells"), ("wait", 1.4), ("sfx", "hoho"), ("wait", 1.2),
         # sixteen hoofs in deep snow: it flies, for a moment one sees nothing at all, and the roof is empty
-        ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 3.0), ("sfx", "whoosh"), ("wait", 1.6), ("mood", "hush", 2.4), ("wait", 0.8), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
+        ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 2.4), ("sfx", "whoosh"), ("mood", "flurry", 0.7), ("wait", 1.9), ("mood", "hush", 1.8), ("wait", 1.4), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
         ("sfx", "bells"), ("playw", "far", "fly"), ("wait", 5), ("play", "cat", "down"), ("loop", "cat", "gone"), ("play", "santa", "cat"), ("loop", "santa", "curl"),
         # down through the house: all are in bed but one. And home; the cat has moved
         ("loop", "winmouse", "wave"), ("cam", 200, 8), ("wait", 3), ("sfx", "snore"), ("wait", 4), ("cam", 400, 8), ("wait", 6), ("playw", "santa", "peep"), ("wait", 5), ("playw", "mrs", "wave@green"), ("wait", 6)]
