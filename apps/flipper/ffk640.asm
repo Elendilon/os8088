@@ -24,7 +24,13 @@ ffk_none:
 ffk_init:
     call ffk_vinit
     jmp ffkw_new
-ffk_ev:                         ; an event: what the displays say, what the props do
+ffk_ev:                         ; an event: what the displays say, what the props do.
+    cmp ah, FFEV_FLIP           ; A STRIKE'S OWN, BY ITSELF - one in every step the ball
+    jne .all                    ; is on a flipper: it scores nothing, says nothing and
+    cmp word [ffs_nev], 2       ; plays nothing, and was 570 clocks of finding that out.
+    jne .all                    ; Its flare alone (FLIPPER-SPEC 118.13)
+    jmp ffk_event.flip
+.all:
     call ffkw_event
     jmp ffk_event
 
