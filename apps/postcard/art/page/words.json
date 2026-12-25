@@ -4,5 +4,6 @@
  {"id": "toyshop", "title": "Happy Holidays", "blurb": "Two children and a dog at the toyshop's window, while the carousel turns.", "moves": "The toyshop's window"},
  {"id": "harbour", "title": "Peace on Earth", "blurb": "The lighthouse sweeps the snowy harbour, and the boats have lights in their rigging.", "moves": "The lighthouse and the boats"},
  {"id": "oak", "title": "Warmest Wishes", "blurb": "The badger plays for his guests under the old oak, with the winter wood on both sides.", "moves": "The burrow under the oak"},
- {"id": "train", "title": "Home for Christmas", "blurb": "The night train crosses the viaduct on its way home.", "moves": "The night train"}
+ {"id": "train", "title": "Home for Christmas", "blurb": "The night train crosses the viaduct on its way home.", "moves": "The night train"},
+ {"id": "flight", "title": "To All a Good Night", "blurb": "His work is done: Santa and his team fly home over the moonlit clouds.", "moves": "Santa's flight home"}
 ]

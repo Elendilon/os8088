@@ -1,6 +1,6 @@
 # POSTCARDS - the plan
 
-**Status: the six cards are made and play from one disk** (2026-12-25); a real machine and kern_mega are still open. The contract is [POSTCARD-SPEC](../POSTCARD-SPEC.md); the painters' brief `apps/postcard/art/ARTISTS.md`.
+**Status: the seven cards are made and play from one disk** (2026-12-25); a real machine and kern_mega are still open. The contract is [POSTCARD-SPEC](../POSTCARD-SPEC.md); the painters' brief `apps/postcard/art/ARTISTS.md`.
 
 ## What the owner asked for (2026-12-25)
 
@@ -22,8 +22,9 @@
 - [x] THE HARBOUR
 - [x] THE OLD OAK
 - [x] THE NIGHT TRAIN
+- [x] SANTA'S FLIGHT HOME, the seventh, asked for when six had left room for it (2026-12-25)
 - [x] one 360KB disk
-- [x] a page that plays all six with their music
+- [x] a page that plays them all with their music
 - [ ] a real machine, and kern_mega: not run
 
-67 clusters are free: a seventh card would fit (a card may have 52).
+21 clusters are free: the disk is full, as far as cards go.

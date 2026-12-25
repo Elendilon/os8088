@@ -1,6 +1,6 @@
 # Painting a POSTCARD
 
-POSTCARDS is a Christmas demo for a 4.77 MHz 8088 with a VGA: six animated cards, 320 x 240 square pixels, 256 colours, 60 Hz. A song plays; the card
+POSTCARDS is a Christmas demo for a 4.77 MHz 8088 with a VGA: seven animated cards, 320 x 240 square pixels, 256 colours, 60 Hz. A song plays; the card
 fades; the next one is there; the next song plays. **No story.** Each card is one treasured picture, alive all over, that somebody looks at for a hundred
 seconds while the music plays, and again an hour later.
 
@@ -44,7 +44,7 @@ document as the machine will. Compare honestly with the bar twice. If a thing lo
 
 Report in under 20 lines: the numbers (moving share, colours a refresh, the disk's bytes, the memory line), what moves, what is weak, faults of the kit.
 
-## What the first six cards taught
+## What the seven cards taught
 
 - **`s.oy` and the frame.** With `s.oy` not 0 the foil and the glint are painted but do not move, for `animate()` is worked out when the card is compiled. Set `s.oy = 0` before `save()` (`hearth.py ground()`).
 - **Fireside's helpers.** `strokes()` (hearth.py, home.py) and `rolled()` (cast.py) ignore `s.oy`; `town.pine()` multiplies a y by 1.2. Wrap them. `import town` is two files now: load Fireside's by its path.
@@ -55,3 +55,6 @@ Report in under 20 lines: the numbers (moving share, colours a refresh, the disk
 - **A clip's ring of poses** that leaves out home makes the packer hold one pose more, 18 KB for a large one: pass through pose 0.
 - **`s.hide` cuts clips too**, not runs alone: keep a run from behind a character with `free=`.
 - **What repeats twice as often costs half**: a wheel of so many spokes, a lens with two beams.
+- **Clips keep no step with each other**: figures that overlap share one clip (half a team moved at a time keeps its steps small).
+- **`along()`** gives its side from the endless line: past a path's end use the distance.
+- **What is worked out before `frame()`** has not its shadow, and `flicker()` moves art colours alone.

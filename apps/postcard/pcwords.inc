@@ -11,14 +11,14 @@
 
 fi_title:   db 'Postcards', 0
 fi_a1:      db 'Postcards for os8088', 0
-fi_a2:      db 'Six Christmas cards', 0
-fi_a3:      db '1-6 a card  N next  P back', 0
+fi_a2:      db 'Seven Christmas cards', 0
+fi_a3:      db '1-7 a card  N next  P back', 0
 fi_a4:      db 'M music  Space pause  Esc', 0
     TOASTSTR fi_t_disp, 'Postcards needs a VGA'
     TOASTSTR fi_t_files, 'No cards beside it'
     TOASTSTR fi_t_disk, 'A card will not read'
     TOASTSTR fi_t_small, 'Postcards needs 640K'
-fi_line1:   db 'Six Christmas cards,', 0
+fi_line1:   db 'Seven Christmas cards,', 0
 FI_LINE1    equ $ - fi_line1 - 1
 fi_line2:   db 'and sixteen songs', 0
 FI_LINE2    equ $ - fi_line2 - 1

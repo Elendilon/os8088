@@ -1,5 +1,5 @@
 ; =============================================================================
-; os8088 - apps/postcard/postcard.asm - POSTCARDS, six animated Christmas cards for a 4.77 MHz 8088
+; os8088 - apps/postcard/postcard.asm - POSTCARDS, seven animated Christmas cards for a 4.77 MHz 8088
 ; with a VGA (docs/POSTCARD-SPEC.md)
 ;
 ; FIRESIDE's engine (apps/fireside, docs/FIRESIDE-SPEC.md), assembled for cards: FI_CARDS. The mode is 320 x 240, and there

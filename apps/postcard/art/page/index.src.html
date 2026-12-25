@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Postcards for the 8088</title>
-<meta name="claude:search" content="Six animated Christmas postcards for a 4.77 MHz PC with a VGA card, played in the browser as the machine plays them. Pick a card or leave it running: a carol plays, the card fades, the next card and the next carol follow. A deep fir green page with one large pixel art card and the six cards below it.">
+<meta name="claude:search" content="Seven animated Christmas postcards for a 4.77 MHz PC with a VGA card, played in the browser as the machine plays them. Pick a card or leave it running: a carol plays, the card fades, the next card and the next carol follow. A deep fir green page with one large pixel art card and the seven cards below it.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@1,700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -19,12 +19,12 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}select{width:100%}label{display:block;font-weight:500;margin:18px 0 4px}
 #bar{height:5px;background:var(--deep);margin-top:10px}#bar i{display:block;height:100%;width:0;background:var(--gold)}
 .wall{background:var(--deep)}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-.cards button{padding:0;background:none;text-align:start;min-height:0;line-height:1.35;border-radius:0}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;--n:4}
+.cards button{flex:0 0 calc((100% - (var(--n) - 1)*22px)/var(--n) - .1px);padding:0;background:none;text-align:start;min-height:0;line-height:1.35;border-radius:0}
 .cards img{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:9px;outline:4px solid transparent}
 .cards button[aria-pressed=true] img{outline-color:var(--gold)}
 .cards b{font:italic 700 20px/1.2 Lora,Georgia,serif;display:block;color:var(--gold)}
-@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.cards{--n:2}}
 </style></head><body>
 <section class="band"><div class="in stage">
 <div class="glass"><canvas id="glass" aria-label="The card, playing"></canvas><button id="start">Play with music</button></div>

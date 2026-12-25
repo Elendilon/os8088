@@ -23842,15 +23842,15 @@ $(BUILD)/fire360.img: $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES) $(FS
 	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES)
 
 # ---- Postcards (docs/POSTCARD-SPEC.md, docs/plans/POSTCARD-PLAN.md) ----
-# Six animated Christmas cards at 320 x 240, a song each, on a 360KB disk of their own: Fireside's engine assembled for cards
+# Seven animated Christmas cards at 320 x 240, a song each, on a 360KB disk of their own: Fireside's engine assembled for cards
 # (apps/postcard/postcard.asm includes it), its songs, its packer, and a file for each of $(POSTCARDS) in the order they
 # are named here, which is the show's. The cards' documents are checked in (apps/postcard/art/out/<card>.json); painting one again
 # is `python3 apps/postcard/art/<card>.py`. numpy, so no part of this is in `all`.
-#> [Applications] postcard :: POSTCARD.O88, six animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
+#> [Applications] postcard :: POSTCARD.O88, seven animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
 #> [Applications] postcarddisk :: its 360KB floppy, card360.img, with its songs and cards (numpy; POSTCARDS names the cards)
 #> [Knobs] POSTCARDS="hearth town ..." :: the cards on Postcards' floppy, by the names of their documents in apps/postcard/art/out
 .PHONY: postcard postcarddisk
-POSTCARDS ?= hearth town toyshop harbour oak train
+POSTCARDS ?= hearth town toyshop harbour oak train flight
 PC_DOCS ?= apps/postcard/art/out
 PC_DIR := $(BUILD)/postcard
 PC_FILES := $(foreach s,$(POSTCARDS),$(PC_DIR)/$(s).crd)

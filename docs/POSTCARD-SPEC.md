@@ -1,8 +1,8 @@
 # POSTCARD-SPEC - the second Christmas demo's contract
 
-**POSTCARDS** (`apps/postcard/`, `POSTCARD.O88`): six animated Christmas cards for a 4.77 MHz 8088 with a VGA, 320x240 in 256 colours at 60 Hz. No
+**POSTCARDS** (`apps/postcard/`, `POSTCARD.O88`): seven animated Christmas cards for a 4.77 MHz 8088 with a VGA, 320x240 in 256 colours at 60 Hz. No
 story: a song plays, the card that is up is alive all over; the song ends, the card fades, the next one is there and fades in, and the next song plays.
-Six cards and sixteen songs, round and round. Cited as `POSTCARD-SPEC N`.
+Seven cards and sixteen songs, round and round: every card comes to have every song. Cited as `POSTCARD-SPEC N`.
 
 It is FIRESIDE's engine, kit, packer and songs ([FIRESIDE-SPEC](FIRESIDE-SPEC.md)), **included, not copied**. That contract holds here but for what this one says.
 
@@ -16,6 +16,7 @@ It is FIRESIDE's engine, kit, packer and songs ([FIRESIDE-SPEC](FIRESIDE-SPEC.md
 | 4 | `HARBOUR.CRD` | the lighthouse and the boats | Peace on Earth |
 | 5 | `OAK.CRD` | the burrow under the old oak, the snowy wood on both sides | Warmest Wishes |
 | 6 | `TRAIN.CRD` | the night train over the viaduct | Home for Christmas |
+| 7 | `FLIGHT.CRD` | Santa and his team fly home over the clouds | To All a Good Night |
 
 `POSTCARDS="..."` (make) names them, in the show's order; any documents of section 2 make a disk, two at the least for a show that changes.
 
@@ -57,14 +58,15 @@ On MartyPC, an IBM XT with a VGA (`os8088_xt_vga`, and `_sb` with an AdLib), und
 | HARBOUR | 37 | 62% | 34 | 86 KB |
 | OAK | 45 | 34% | 31 | 85 KB |
 | TRAIN | 35 | 39% | 39 | 31 KB |
+| FLIGHT | 46 | 34% | 33 | 98 KB |
 
-The disk: 287 of 354 clusters with the program, the songs and `ASSOC.DAT`. The first picture 11 s after the double click, the music after 17. The next card lies ready 14 to 35 s after a card is shown; the shortest song has 72 s. A card's own load is 22 to 27% of the time
+The disk: 333 of 354 clusters with the program, the songs and `ASSOC.DAT`. The first picture 11 s after the double click, the music after 17. The next card lies ready 14 to 37 s after a card is shown; the shortest song has 72 s. A card's own load is 22 to 34% of the time
 in the mean, one refresh of the toyshop's 98%; none is missed once the next card is ready. While one is being made about 2 refreshes in 100 get their colours a refresh late. The page is turned 0.8 to 0.9 s after a song without a read, 4 to 5 with one (2.4 to 3.5 s of it reading, by the lit card).
-The heap has 9 to 47 KB free during the show, of 470 to 479.
+The heap has 8 to 47 KB free during the show, of 470 to 479.
 
 ## 4. The keys
 
-**1** to **6** a card, at once (one that is not made yet from the dark), and the next song with it; **N** the next card with the next song, or the next song alone while the next card is still being made; **P** the song before; **M** the music off and on; **Space** all stands; **Esc**.
+**1** to **7** a card, at once (one that is not made yet from the dark), and the next song with it; **N** the next card with the next song, or the next song alone while the next card is still being made; **P** the song before; **M** the music off and on; **Space** all stands; **Esc**.
 
 ## 5. The checks
 
