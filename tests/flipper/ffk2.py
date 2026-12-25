@@ -722,8 +722,8 @@ def clock(g, at, t0):
     which 16 the launch decided. The count is held to 8 either way. A game
     in which some image's choice - a step put off, a frame late - hangs on a
     clock comparison inside those 16 is one of two: `cga --clock 61440`
-    (step 144) was the game with the wrong image in 9 runs of 9 on the tree
-    before the mend, 4096 in 7 of 9, 8192 in 2 of 8."""
+    (step 144) was the game with the wrong image in 8 runs of 8 on the tree
+    before the mend, 4096 in 6 of 7, 8192 in 2 of 8."""
     m = g.m
     word = lambda n: g.word(g.eat(n))      # noqa: E731
     assert m.stopped() and not m.read(g.eat("ffe_attr"), 1)[0], "clock() goes on from Game.start(stay=True)"
