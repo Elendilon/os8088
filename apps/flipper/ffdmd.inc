@@ -217,10 +217,14 @@ fd_pflags:  db 0                ; FDP_*
 fd_cur:     db 0                ; the row fd_write starts at
 fd_nd0:     db 0                ; dirty rows as its call began
 fd_skip:    db 0                ; the first group a call left waiting (FD_GROUPS)
+%ifdef FD_MIN                   ; (the includer's, with FD_GROUPS: a call given less than
+fd_min:     dw 0                ; the least a waiting group of the display shown takes is
+%endif                          ; no look at all - FLIPPER-SPEC 105.5, and the VGA's 118.12)
 %ifdef FD_WHOLE2
-fd_min:     dw 0                ; the least a waiting group of the display shown takes,
 fd_min2:    dw 0                ; ...of the other's, and how many rows waited
 fd_nm2:     db 0                ; when that was looked at
+%endif
+%ifdef FD_MIN
 fd_nm:      db 0
 %endif
 fd_starve:  db 0                ; calls in a row that wrote nothing (FD_GROUPS)
@@ -483,8 +487,10 @@ fd_swap:
     mov [fd_cur], cl            ; (both begin at the top again)
     mov [fd_cur2], cl
     mov [fd_starve], cl
-%ifdef FD_WHOLE2
+%ifdef FD_MIN
     mov [fd_min], cx            ; (what waits is not what it was: looked at anew)
+%endif
+%ifdef FD_WHOLE2
     mov [fd_min2], cx
 %endif
     ret
@@ -1612,7 +1618,7 @@ fd_write:
     mov bl, [bx + fd_gs]        ; (a group is begun at its first row)
     mov [fd_cur], bl
     mov byte [fd_skip], 0xFF    ; (no group has waited yet)
-%ifdef FD_WHOLE2
+%ifdef FD_MIN
     mov word [fd_min], 0xFFFF   ; (the least a group that waits would take)
 %endif
     shl bx, 1                   ; BX = the row x 2
@@ -1659,7 +1665,7 @@ fd_write:
     mov byte [fd_starve], 0     ; (its turn is had)
     jmp short .fits
 .wait:
-%ifdef FD_WHOLE2
+%ifdef FD_MIN
     cmp bp, [fd_min]
     jae .wm
     mov [fd_min], bp
@@ -1726,7 +1732,7 @@ fd_write:
     mov [fd_bl], dx             ; (...and what is left, for fd_write2)
     pop es
     pop bp
-%ifdef FD_WHOLE2
+%ifdef FD_MIN
     mov al, [fd_nd]
     mov [fd_nm], al
 %endif

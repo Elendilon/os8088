@@ -33,6 +33,8 @@ ffe_display:
     jne .on                     ; (a table with no words yet: its displays dark)
     mov byte [ffe_dpend], 0
     mov byte [ffe_note], 0      ; (nor has it one to show help's refusal on)
+    call ffe_wnow               ; (FFE_FRAME reckons what a display took from [ffe_dat])
+    mov [ffe_dat], ax
     ret
 .on:
     ; --- THE CLIP (sim/CLIPS-RULE.md "Start, wait, stop, end", ported:
@@ -117,9 +119,11 @@ ffe_display:
 .tk:
     ; --- what the frame has left (PIT counts) ---------------------------------
     call ffe_clk
+..@ffe_q_dsp0:
     mov ax, [ffe_ppit]          ; counts since the last present (they run DOWN)
     sub ax, [ffe_pitl]
-    mov dx, [ffe_subs]
+    mov [ffe_dat], ax           ; (FFE_FRAME's: what is taken from here on is the display's
+    mov dx, [ffe_subs]          ; own choice, by what is left - 118.12)
     sbb dx, [ffe_psubs]
     jnz .none                   ; (over a tick: nothing is left)
     mov dx, [ffe_k + FFK_REFP]

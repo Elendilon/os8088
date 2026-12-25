@@ -204,7 +204,8 @@ the table's head and its chunks are, the framebuffer, the image and ball
 segments, the settings, where this card's `FLIP` chunk is, the spine's key
 sampler as a far pointer with the spine's data segment (`FFL_KCB`, `FFL_SCS`,
 `FFL_SDS`: section 27; offset 0 in real mode, section 100), the video verbs'
-offsets, and whether the CGA's module runs on an EGA (`FFL_*`).
+offsets, whether the CGA's module runs on an EGA, and the spine's sound's output
+as a second far pointer (`FFL_SND`: 118.12) (`FFL_*`).
 
 **The table's head lives in the engine's own segment** (at the far end of the
 room its header names, `FFE_TABP`: section 85.3): the spine reads it there, so the engine reads the camera
@@ -418,7 +419,9 @@ view, 90; the ring cards' half-steps, 67.)*
   and its blanking window is the palette's. Whether the first rise has
   passed is read off the clock, with a guard band either side of a refresh.
 - **Ball at every refresh:** two images a frame, each presented at the next
-  rise, and the camera steps with the ball at its second set of speeds.
+  rise, and the camera steps with the ball at its second set of speeds. A frame
+  that cannot hold two images - a flipper's strike, by the clock - is ONE, with all
+  its steps, presented two rises on as half refresh's is (118.12).
 
 The camera and the ball always step together. A camera stepping every
 refresh under a ball drawn every other one would shake the ball on the glass.
@@ -1483,7 +1486,9 @@ present's), with interrupts off: no path writes it mid-scan. At half refresh
 the check is clean on all three cards (479 images a card after the last
 change, flippers worked every 20 images: 0 wrong). At every refresh one image
 in 479 was still wrong on the VGA and one on the CGA - a flipper's pose or
-the ball at the view's top in a frame that ran late.
+the ball at the view's top in a frame that ran late. *(The VGA's was not the
+late frame: a flipper that changed pose out of the view, as the view came up
+to it. Found and mended in 118.12.)*
 
 ## 27. The Shifts sampled (E7)
 
@@ -1832,7 +1837,8 @@ MartyPC; half refresh, everything on; the VGA's figures are floors.
 
 *(Two tables have run there since, on a VGA: section 9 has what has and what has not.)*
 
-The engine calls INTO the spine (`FFL_KCB`, `FFL_SCS`, `FFL_SDS`: `ff_ksamp`).
+The engine calls INTO the spine (`FFL_KCB`, `FFL_SCS`, `FFL_SDS`: `ff_ksamp`; and
+`FFL_SND`, the sound's output, `ff_sndcb`, the same way with the same two selectors: 118.12).
 For that to work where every segment is a selector:
 
 1. **`FFL_SCS` must be a CODE selector.** The spine stores its own `cs`
@@ -7141,7 +7147,8 @@ IMAGE has may now differ by a few.
   seen a quarter of a frame behind for one image.
 - **What an image needs after its steps** is measured (`[ffe_need]`): the dearest of late, going an
   eighth of the way to this one's each image; images with a strike keep one of their own. A
-  figure over a refresh and a half is not taken.
+  figure over a refresh and a half is not taken. With the ball at every refresh what the image's display
+  took, from its look at the clock on, is not in it: the display takes the time there is (118.12).
 - **An image that was late is made up for**: half a frame's steps for each refresh over two.
 - An image pays three owed steps at most, when they fit, and eight are the most that are owed; the
   rest is lost, as all of it was. A pause owes nothing. An owed step has the flippers' keys of the image
@@ -7696,6 +7703,7 @@ as it is and still behind the beam. At half refresh none of 32 had a wrong image
 
 **The VGA pays as 52 had it**: its sprites, and the ball before them only if it is wholly above them all
 (`ffvga.asm`, `FFV_BALLW`). Its display's rows go down before the sync and are not in it. Not changed.
+(Its one wrong image at every refresh was another thing, a flipper the view comes up to: 118.12.)
 
 ### 105.7 A row that is owed as the view leaves it (the CGA and the Hercules)
 
