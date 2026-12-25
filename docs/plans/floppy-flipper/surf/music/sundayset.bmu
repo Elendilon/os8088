@@ -1,0 +1,79 @@
+; "Sunday Set" - a steel pan, and somebody selling ices. C major, 117 BPM: a row is a 16th of 7 sub-ticks,
+; a bar 112 (2.05 s). Everything leans on three, three and two. An original tune.
+; Intro 1; A 8, A 8; B 8 (down the scale over F, C, G); A 8
+song sundayset "Sunday Set"
+groove 7
+unit 16
+rows 16
+measure 16
+spkbass
+scale c d e f g a b f+ c+
+sea 4
+voice lead pan
+voice bass sbass
+voice chord uke
+voice drum kick
+lead A1 = o5 q2 v15 e8. g16 r8 e8 g8. >c16 r8 <g8 |
+lead A2 = o5 q2 v15 a8. >c16 r8 <a8 g8 f8 e8 f8 |
+lead A3 = o5 q2 v15 d8. f16 r8 d8 g8. b16 r8 g8 |
+lead A4 = o5 q2 v15 e8. d16 c8 e8 g4 r4 |
+lead A6 = o6 q2 v15 c+8. <a16 r8 g8 e8 g8 a8 >c+8 |
+lead A7 = o6 q2 v15 d8 <a8 f8 a8 b8 g8 d8 f8 |
+lead A8 = o5 q2 v15 e8 c8 <g8 >c8 @pan c4 r4 |
+lead B1 = o5 q2 v15 a8. >c16 r8 <a8 f8. a16 r8 f8 |
+lead B2 = o5 q2 v15 g8. >c16 r8 <g8 e8. g16 r8 e8 |
+lead B3 = o5 q2 v15 f8 d8 <b8 >d8 g8 f8 d8 f8 |
+lead B4 = o5 q2 v15 e8 g8 >c8 <g8 e4 r4 |
+lead B5 = o6 q2 v15 c8 <a8 f8 a8 >c8 d8 c8 <a8 |
+lead B6 = o5 q2 v15 g8 e8 c8 e8 g8 >c8 <g8 e8 |
+lead B7 = o5 q2 v15 f+8 a8 >d8 <a8 f+8 a8 >c8 <a8 |
+lead B8 = o5 q2 v15 g8 b8 >d8 <b8 g8 f8 e8 d8 |
+bass C = o2 q3 v13 c8. c16 r8 g8 >c4 <g4 |
+bass F = o2 q3 v13 f8. f16 r8 >c8 f4 c4 |
+bass G = o2 q3 v13 g8. g16 r8 >d8 <g4 d4 |
+bass A = o2 q3 v13 a8. a16 r8 >e8 <a4 e4 |
+bass DG = o2 q3 v13 d8. d16 r8 a8 g4 b4 |
+bass D = o2 q3 v13 d8. d16 r8 a8 d4 f+4 |
+bass CC = o2 q3 v13 c8. g16 r8 g8 c4 r4 |
+chord uC = o4 q2 v12 r8 [e g >c]8 [e g >c]16 r16 [e g >c]8 r8 [e g >c]8 [e g >c]16 r16 [e g >c]8 |
+chord uF = o4 q2 v12 r8 [f a >c]8 [f a >c]16 r16 [f a >c]8 r8 [f a >c]8 [f a >c]16 r16 [f a >c]8 |
+chord uG = o4 q2 v12 r8 [f g b]8 [f g b]16 r16 [f g b]8 r8 [f g b]8 [f g b]16 r16 [f g b]8 |
+chord uA = o4 q2 v12 r8 [e g >c+]8 [e g >c+]16 r16 [e g >c+]8 r8 [e g >c+]8 [e g >c+]16 r16 [e g >c+]8 |
+chord uDG = o4 q2 v12 r8 [f a >d]8 [f a >d]16 r16 [f a >d]8 r8 [f g b]8 [f g b]16 r16 [f g b]8 |
+chord uD = o4 q2 v12 r8 [f+ a >c]8 [f+ a >c]16 r16 [f+ a >c]8 r8 [f+ a >c]8 [f+ a >c]16 r16 [f+ a >c]8 |
+drum D1 = v13 k8 v8 q4 h16 h16 v12 q0 y8 v8 q4 h8 v13 q0 k8 v12 T8 y8 v8 q4 h16 h16 |
+drum D2 = v13 k8 v8 q4 h16 h16 v12 q0 y8 v8 q4 h8 v13 q0 l16 y y T T t t v12 q3 s8 |
+order - C uC D1
+loop 1
+order A1 C uC D1
+order A2 F uF D1
+order A3 G uG D1
+order A4 C uC D2
+order A1 C uC D1
+order A6 A uA D1
+order A7 DG uDG D1
+order A8 CC uC D2
+order A1 C uC D1
+order A2 F uF D1
+order A3 G uG D1
+order A4 C uC D2
+order A1 C uC D1
+order A6 A uA D1
+order A7 DG uDG D1
+order A8 CC uC D2
+order B1 F uF D1
+order B2 C uC D1
+order B3 G uG D1
+order B4 C uC D2
+order B5 F uF D1
+order B6 C uC D1
+order B7 D uD D1
+order B8 G uG D2
+order A1 C uC D1
+order A2 F uF D1
+order A3 G uG D1
+order A4 C uC D2
+order A1 C uC D1
+order A6 A uA D1
+order A7 DG uDG D1
+order A8 CC uC D2

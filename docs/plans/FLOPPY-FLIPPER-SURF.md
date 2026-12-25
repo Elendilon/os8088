@@ -754,6 +754,15 @@ the arms' paths are drawn by hand to today's pivots and want looking at if a pad
 - **Whether it is fun**, which only playing says. First things to ask of it: does a ball falling through the gap
   and floating back up feel right; is the turn of the current seen in time; is the dunk used.
 - The current shows as foam moving on the surface, arrows on the lower display and a word on the upper one. The waves could show it too.
-- The page has effects and no music.
+- **Which song** (14.6).
 - Nudge and tilt are not in it.
 - The final mode is a score and a light. The picture of him standing on the wave is painted and not used in play.
+
+### 14.6 The music: five to choose from
+
+[SURF-MUSIC.md](floppy-flipper/surf/music/SURF-MUSIC.md). *Eight Feet* (a sunny stomp), *Third Wave* (surf at full tilt), *Slack Tide*
+(lap steel and ukulele), *Other People's Feet* (the heist) and *Sunday Set* (steel pan). All original, in the game's
+own format, and in the table's page to be heard while playing, on an AdLib or a PC speaker.
+
+**The music dives with the ball.** Each song has a dress for above the water, the band, and one for under it: the same tune,
+slow and soft, with bubbles for drums. The change falls within half a bar, and the engine can do it already.

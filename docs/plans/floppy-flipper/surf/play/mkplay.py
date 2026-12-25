@@ -18,7 +18,7 @@ for k in ("panels", "path", "views"):                                           
     d.pop(k, None)
 open(os.path.join(HERE, "site", "eightways.js"), "w").write("var EIGHTWAYS=" + json.dumps(d, separators=(",", ":")) + ";\n")
 src = rd("play.src.html")
-for mark, text in (("/*ENGINE*/", rd("..", "..", "retro", "play", "engine.js") + "\n" + rd("oengine.js") + "\n" + rd("otable.js")), ("/*FONT*/{}", json.dumps(font, separators=(",", ":")))):
+for mark, text in (("/*ENGINE*/", rd("..", "..", "retro", "play", "engine.js") + "\n" + rd("oengine.js") + "\n" + rd("otable.js")), ("/*SOUND*/", rd("..", "..", "web", "shell", "sound.js")), ("/*MUSIC*/{}", rd("..", "music", "songs.json")), ("/*FONT*/{}", json.dumps(font, separators=(",", ":")))):
     assert src.count(mark) == 1, mark
     src = src.replace(mark, text)
 open(os.path.join(HERE, "site", "index.html"), "w").write(src)
