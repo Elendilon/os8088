@@ -1697,15 +1697,17 @@ HERO = (244.0, 152.0)
 BEATS = 6
 
 
-GLIDE_IN = (146, 62, 16)                                 # how far from his place, at the right, a step at a time
-GLIDE_OUT = (9, 62, 150, 250)
+GLIDE_IN = (168, 78, 18)                                                # how far from his place, at the right, a step at a time
+GLIDE_OUT = (18, 92, 206)
 
 
 def hero_poses():
     """The whole flight, ONE sequence. Small and far he goes by from the left; then, near, he glides in from the right, ONE picture that
-    slides by whole pixels (it costs the disk a few bytes a step), brakes before the moon, and gallops there, the whole of it a line up
-    and a line down; a hand up; a parcel; and he draws away to the left. -> [dict], {name: seq}, {name: when, s}"""
-    hang = lambda k, **m: dict(dict(at=(HERO[0], HERO[1] + 1.2 * (k >= 3)), S=1.0, tilt=7.0, beat=k, dust=k // 2 * 2), **m)  # noqa: E731
+    slides by whole pixels (it costs the disk a few bytes a step), brakes before the moon, and gallops there; a hand up; a parcel; and he
+    draws away to the left. Every part begins and ends with pose 1, all legs out: so the loader need never keep more than four
+    poses at once, and three hands of Santa are three hands and no more. What rocks him up and down is the camera (`story`), for
+    nothing. -> [dict], {name: seq}, {name: when, s}"""
+    hang = lambda k, **m: dict(dict(at=HERO, S=1.0, tilt=7.0, beat=(k + 2) % BEATS, dust=k // 2 * 2), **m)  # noqa: E731
     q, fly, mark, now = [None], [], {}, 0
 
     def go(ms, k):
@@ -1717,7 +1719,6 @@ def hero_poses():
         q.append(k)
         go(ms, len(q) - 1)
     q += [hang(k, santa="fly%d" % (k // 3)) for k in range(BEATS)]
-    base = 1 + 2                                                          # the picture that slides: the third beat, all legs out
     n = 9
     for i in range(n):
         f = i / (n - 1.0)
@@ -1725,33 +1726,35 @@ def hero_poses():
     go(1500, 0)
     mark["enter"] = now
     for i, d in enumerate(GLIDE_IN):
-        q.append(dict(slide=(base, d, 0)))
-        go((230, 230, 290)[i], len(q) - 1)
-    k0 = 2
+        q.append(dict(slide=(1, d, 0)))
+        go((220, 220, 280)[i], len(q) - 1)
 
-    def beats(a, b, ms=160):
-        """The gallop from beat a up to, not with, beat b."""
-        for k in range(a, b):
-            go(ms, 1 + k % BEATS)
+    def beats(n, ms=160):
+        """n times round the gallop, and all legs out."""
+        for _ in range(n):
+            for k in range(BEATS):
+                go(ms, 1 + k)
+        go(ms, 1)
     mark["near"] = now
-    beats(k0, 48)
+    beats(8)
     mark["hail"] = now
     h = len(q)
-    q += [hang(k + 4, santa="hail%d" % k) for k in (0, 1)]
+    q += [hang(k, santa="hail%d" % k) for k in (0, 1)]
     for _ in range(8):
         go(420, h)
         go(420, h + 1)
-    beats(0, 41 + 1)
+    go(300, h)
+    beats(7)
     mark["give"] = now
     for ms, m in ((2400, dict(santa="give")), (450, dict(santa="given", fall=8)), (380, dict(santa="given", fall=24)), (300, dict(santa="given", fall=41)), (1000, dict(santa="given")), (1100, dict(santa="flywink"))):
         if m.get("fall") == 8:
             mark["drop"] = now
-        new(ms, **hang(5, **m))
-    beats(0, 33)
+        new(ms, **hang(0, **m))
+    beats(6)
     mark["leave"] = now
     for i, d in enumerate(GLIDE_OUT):
-        q.append(dict(slide=(base, -d, 0)))
-        go((270, 230, 210, 210)[i], len(q) - 1)
+        q.append(dict(slide=(1, -d, 0)))
+        go((280, 240, 220)[i], len(q) - 1)
     go(300, 0)
     mark["gone"] = now
     return q, {"fly": fly}, {k: v / 1000.0 for k, v in mark.items()}
@@ -1845,7 +1848,7 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 59.99                                                              # when the parcel is down, on the snowman's clock (s)
+BOX = 61.36                                                              # when the parcel is down, on the snowman's clock (s)
 
 
 FLIGHT = 15.0                                                            # from the bells to the first of the sleigh, s
@@ -2703,9 +2706,9 @@ def alive(s):
     def torch(x, y, i):
         def fn(X, Y, k):
             b = (1.0, 0.5, 0.0, 0.0, 0.0, 0.0)[(k - i) % 6]
-            near = (np.abs(X - x) < 0.5) & (np.abs(Y - y) < 0.6)
-            ring = (np.abs(X - x) + np.abs(Y - y) / 1.2 < 1.6)
-            return np.where(near[..., None], rgb8("#fff4b0" if b == 1 else "#ff8c28"), rgb8("#ff8a28")), np.where(near, float(b > 0), np.where(ring & (b == 1), 0.62, 0.0))
+            near = (np.abs(X - x) < 0.5) & (np.abs(Y - y + 0.6) < 1.2)
+            ring = (np.abs(X - x) + np.abs(Y - y + 0.6) / 1.2 < 2.1)
+            return np.where(near[..., None], rgb8("#fff4b0" if b == 1 else "#ff8c28"), rgb8("#ff8a28")), np.where(near, float(b > 0), np.where(ring & (b == 1), 0.80, 0.0))
         s.animate("torches", s.win(x - 4, y - 4, x + 4, y + 4), fn, 6, 6, 420)
     for i, (x, y) in enumerate(way):
         torch(math.floor(x) + 0.5, (math.floor(y / 1.2) + 0.5) * 1.2, i)
@@ -2783,7 +2786,7 @@ def kept(name, fn, *srcs):
 
 def players(s):
     q, sq, _ = hero_poses()
-    s.clip("team", s.win(0, 28, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, dither=0, slides={k: p["slide"] for k, p in enumerate(q) if p and "slide" in p}, near={2: (1, 0, 0), 3: (2, 0, 0), 4: (1, 0, 1), 5: (2, 0, 1), 6: (3, 0, 1), **{k: (1, 0, 0) if q[k]["beat"] < 3 else (6, 0, 0) for k in range(7, len(q)) if q[k]["S" if "S" in q[k] else "slide"] == 1.0 and "slide" not in q[k]}})
+    s.clip("team", s.win(0, 28, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, dither=0, slides={k: p["slide"] for k, p in enumerate(q) if p and "slide" in p}, near={k: (1, 0, 0) for k in range(2, len(q)) if q[k].get("S") == 1.0})
     town_ = np.zeros((s.h, 320), bool)
     town_[400:] = True
     q, sq = small_pass()
@@ -2953,6 +2956,8 @@ def story(s):
         # there he is; and he has seen
         (fly, "play", "team", "fly"), (fly + 1.0, "sfx", "bells"), (fly + 2.4, "rate", "wisps", 60), (fly + 5.0, "sfx", "bells"), (fly + M["hail"] + 0.4, "sfx", "hoho"), (fly + M["hail"] + 3.4, "sfx", "bells"), (fly + M["give"] - 2.0, "sfx", "bells"), (fly + M["drop"], "sfx", "whoosh"),
         (fly + M["drop"] + 2.6, "sfx", "hoho"), (fly + M["leave"], "sfx", "whoosh"), (fly + M["leave"] + 0.6, "sfx", "bells"), (fly + M["gone"] - 0.8, "sfx", "chime"),
+        # he rides up and down in the wind: the camera does it
+        *[(fly + M["near"] + 0.8 + 3.2 * k, "pan", 0 if k % 2 else 7, 3.0) for k in range(2 * int((M["leave"] - M["near"] - 1.6) / 6.4))],
         # and there it goes
         (down, "play", "parcel-sky", "fall"), (down, "play", "parcel", "fall"), (down + 1.7, "pan", 400, 7.0), (down + 2.0, "rate", "wisps", 210), (down + 8.90, "sfx", "thump"), (down + 10.35, "sfx", "knock"),
         (Z("fly1", -0.3), "sfx", "poof"), (Z("land"), "sfx", "ding"), (Z("glow2"), "sfx", "chime"), (Z("joy1"), "sfx", "bells"),
@@ -3065,13 +3070,15 @@ class Town(F.Scene):
                 p = self.plate[a:b].copy()
                 self.plate[a:b] = F.thrift(p, pal[p], pal, art, art[p], self.lights)
         if self.thrift:                                                   # rock and needles hide what a wall or a face would show
-            lab = self.lab_(self.full)
+            lab, may = self.lab_(self.full), self.wild.copy()
+            for c in self.clips_:                                         # (who stands there is not in `full`)
+                may[self.small(c["win"])] &= ~c["A"][0]
             for z, y0, y1 in self.zone_rows():
                 ids, cen = self.table[z]
                 pal, art = np.zeros((256, cen.shape[1]), np.float32), np.zeros(256, bool)
                 pal[ids], art[ids] = cen, True
                 p = self.plate[y0:y1].copy()
-                self.plate[y0:y1] = F.thrift(p, lab[y0:y1], pal, art, art[p] & self.wild[y0:y1], self.rough)
+                self.plate[y0:y1] = F.thrift(p, lab[y0:y1], pal, art, art[p] & may[y0:y1], self.rough)
         for c in self.clips_:
             sw = self.small(c["win"])
             was, now = old[sw], self.plate[sw]

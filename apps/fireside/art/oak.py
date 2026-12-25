@@ -75,7 +75,7 @@ def light(X, Y, m="eve", glow=0.0):
     low = {"eve": 1.0, "night": 0.05, "dawn": 0.3}[m]
     high = {"eve": 1.0, "night": 0.08, "dawn": 0.3}[m]
     sky = {"eve": 1.0, "night": 0.42, "dawn": 1.15}[m]
-    cool = {"eve": 0.10, "night": 0.36, "dawn": 0.55}[m]
+    cool = {"eve": 0.10, "night": 0.36, "dawn": 0.26}[m]
     o = np.zeros(X.shape + (3,), np.float32)
 
     def add(c, k):
@@ -89,7 +89,7 @@ def light(X, Y, m="eve", glow=0.0):
     if m != "dawn":
         add((0.02, 0.24, 0.12), out * smooth(250, 60, Y) * (0.6 if m == "night" else 1.0))
     else:
-        add((0.34, 0.14, 0.10), out)
+        add((0.62, 0.24, 0.04), out)
     add((0.16, 0.10, 0.10), ins)
     add((0.20, 0.30, 0.56), ins * cool)
     up = ins * smooth(FL1 + 7, FL1 + 3, Y)
@@ -110,10 +110,10 @@ def light(X, Y, m="eve", glow=0.0):
     add((0.27, 0.20, 0.17), foot * {"eve": 1.0, "night": 0.30, "dawn": 0.9}[m])
     if m == "dawn":                                                                       # the sun comes in by the round window
         d = np.hypot((X - DOOR[0]) / 1.2, Y - DOOR[1] - 10)
-        add((0.62, 0.42, 0.34), foot * 0.85 / (1 + (d / 58) ** 2.0))
+        add((1.05, 0.66, 0.34), foot * 0.85 / (1 + (d / 58) ** 2.0))
         u = np.clip((Y - 615.0) / 100.0, 0, 1.2)                                         # it falls to the left, and widens
         c = 262.0 - 118.0 * u
-        w_ = 8.0 + 24.0 * u
+        w_ = 9.0 + 27.0 * u
         bar_ = smooth(1.0, 0.72, np.abs(X - c) / w_) * (Y > 607)
         add((1.25, 0.86, 0.42), foot * bar_ * (Y > 676))
     if m == "night":
@@ -209,7 +209,7 @@ def distance(hs):
         hs.put(s.win(x, y, x + 1.6, y + 1.6), rgb8("#ffc860"), 1, 1)
 
     # slopes of snow, one below another, with the wood standing on them: far trunks in mist, nearer ones dark
-    for lv, (y0, a1, a2, sd, cols, tk) in enumerate(((312, 7, 27, 0.4, ["#1c3870", "#34609c", "#6088bc"], "#1a3264"), (372, 8, 31, 2.0, ["#1c3a78", "#3c6cac", "#7aa4d4"], "#142a58"), (452, 7, 24, 0.9, ["#24468c", "#5484c4", "#a0c4ec"], "#0e204a"))):
+    for lv, (y0, a1, a2, sd, cols, tk) in enumerate(((312, 7, 27, 0.4, ["#1c3870", "#34609c", "#6088bc"], "#1a3264"), (372, 8, 31, 2.0, ["#1c3a78", "#3c6cac", "#7aa4d4"], "#142a58"), (452, 7, 24, 0.9, ["#24468c", "#5484c4", "#a0c4ec"], "#0e204a"), (522, 6, 21, 2.6, ["#2c549c", "#6494d0", "#b4d4f4"], "#12285c"))):
         top = y0 + a1 * np.sin(X / a2 + sd) + 2.5 * np.sin(X / 9.0 + sd * 3)
         band = np.clip((top - Y) / 46.0, 0, 1)
         r = np.random.default_rng(60 + lv)
@@ -233,7 +233,7 @@ def distance(hs):
     hs.put(w, rgb8("#e4f2ff"), aa(d - wd - 1.4) * (Y > 386), 1)
     hs.put(w, ramp(["#1c4478", "#3c80b0", "#90d0e4"], steps(0.40 + 0.30 * (F.noise(X * 0.6, Y * 2.4, (6, 5), 3) > 0.62) + 0.10 * sd_ / wd, 4)), aa(d - wd) * (Y > 388), 1)
     # near firs, standing up either side, great and snow-laden
-    for x, y, h, sd in ((-8, 474, 132, 1), (330, 480, 150, 2), (40, 430, 74, 3), (290, 408, 66, 4), (-2, 575, 104, 5), (324, 584, 116, 6)):
+    for x, y, h, sd in ((-8, 474, 132, 1), (330, 480, 150, 2), (40, 430, 74, 3), (290, 408, 66, 4), (-2, 575, 104, 5), (324, 584, 116, 6), (301, 556, 46, 8)):
         bigfir(hs, x, y, h, sd)
     g = ground(X)
     d = Y - g
@@ -1891,7 +1891,7 @@ def pantry(hs):
                 f.stroke([(x, y + 5), (x, y + 10), (x - 5, y + 5)], 2.0, "#4a2814", k=2)
         r_ = "#8c1428"
         jar(f, 82, 392.6, 11, 16, ["#4a0818", "#9c1430", "#e04858", "#ff9c98"], label=r_, bits=["#6a0818", "#d02c40"])
-        jar(f, 107, 392.6, 12, 18, ["#8c4c08", "#e0981c", "#ffd050", "#fff4b0"], lid=("#4c5c1c", "#8ca03c", "#c8d878"), label="#e0a020")
+        jar(f, 107, 392.6, 12, 18, ["#5c2806", "#a85810", "#e09420", "#ffc850"], lid=("#4c5c1c", "#8ca03c", "#c8d878"), label="#7c3010")
         jar(f, 121, 392.6, 10, 14, ["#241040", "#4c2878", "#8054b0", "#b890dc"], lid=("#1c3c64", "#3c70a8", "#80b0d8"), label="#5c3088", bits=["#2c1450", "#6c40a0"])
         jar(f, 135, 392.6, 11, 17, ["#1c3c14", "#487828", "#84b048", "#c8e488"], label="#487828", bits=["#2c5418", "#98c058"])
         jar(f, 148, 392.6, 9, 12, ["#6a2408", "#b85018", "#f09440", "#ffd0a0"], lid=("#6a4c10", "#c09c30", "#f0dc80"))
@@ -1906,7 +1906,7 @@ def pantry(hs):
         f.oval((105.5, 408.6), 1.4, 1.3, CLAY, ink=0.7, r=1, n=2)
         for a, b in ((118, 419), (122.4, 419.4), (126.8, 419), (120, 415.4), (124.6, 415.4), (122.4, 412.2)):
             acorn(f, a, b - 1.4, 0.72, turn=(a * 37) % 50 - 25)
-        f.blob([(114, 418), (131, 418), (128.6, 421.8), (116.4, 421.8)], ["#4a2410", "#8c5424", "#c08a48"], r=2, n=3, k=3, ink=0.8)
+        f.blob([(114, 418), (131, 418), (128.6, 421.8), (116.4, 421.8)], ["#1c3c64", "#4478b0", "#a8cce8"], r=2, n=3, k=3, ink=0.8)
         for a, c_ in ((136.4, RED), (143.2, ["#4c6410", "#94a828", "#d4dc60", "#fcfcb0"]), (150, RED)):
             f.oval((a, 418.2), 3.5, 3.5, c_, r=3, n=4, ink=0.8, bias=0.05)
             f.stroke([(a, 415), (a + 0.8, 413)], 0.8, "#4a2410")
@@ -2201,7 +2201,7 @@ def clips_hall(hs):
          dict(box=False, eyes="shut", tilt=9, nod=3.0, turn=0.0), dict(box=False, eyes="shut", tilt=9, nod=3.0, turn=0.0, mouth="sing")]
     play = [(0, 260), (1, 240), (2, 420), (1, 240)]
     posed(s, "badger", s.win(98, 604, 164, 712), lambda f, p: badger(f, **p), P,
-          dict(play=play * 6 + [(0, 260), (3, 240), (2, 420), (3, 240)] * 4 + play * 5 + [(0, 500), (5, 1100), (6, 1900), (0, 300)] + play * 4 + [(0, 260), (3, 240), (2, 420), (3, 240)] * 2, rest=[(0, 1700), (4, 150), (0, 2300), (4, 150), (0, 1200)], look=[(0, 100), (5, 1500), (6, 2600), (0, 200)], yawn=[(0, 300), (7, 1500), (4, 700), (0, 300)], sing=play + [(0, 260), (1, 240), (2, 420), (3, 240)] * 4,
+          dict(play=play * 2, rest=[(0, 1700), (4, 150), (0, 1200)], look=[(0, 100), (5, 1500), (6, 2600), (0, 200)], yawn=[(0, 300), (7, 1500), (4, 700), (0, 300)], sing=play + [(0, 260), (1, 240), (2, 420), (3, 240)] * 4,
                sleep=[(8, 1500), (9, 1300)], wake=[(8, 300), (7, 1700), (4, 300), (6, 1500), (0, 200)]), "play", k=0.42, at=(118, 650), free=columns(s, 0, 161))
 
     # the hare
@@ -2220,8 +2220,8 @@ def clips_hall(hs):
         else:
             hare(f, **p)
     posed(s, "hare", s.win(156, 602, 214, 716), drawh, P,
-          dict(come=[(0, 20), (13, 500), (14, 130), (13, 130), (14, 130), (13, 130), (14, 130), (13, 600), (1, 100)], cold=[(1, 110), (2, 110)] * 6 + [(1, 700)], eat=[(3, 1900), (4, 700), (5, 900), (3, 1300), (6, 900), (3, 900), (4, 700), (5, 1000), (3, 1500), (7, 1300), (3, 1200), (6, 1600)],
-               hear=[(3, 200), (7, 1500), (3, 300)], sleep=[(8, 1700), (9, 1500)], find=[(8, 300), (10, 2200), (11, 2600)], munch=[(12, 260), (11, 340), (12, 260), (11, 900), (12, 260), (11, 340), (12, 260), (11, 2200)]), None, k=0.42, at=(172, 654), free=columns(s, 162, 208))
+          dict(come=[(0, 20), (13, 500), (14, 130), (13, 130), (14, 130), (13, 130), (14, 130), (13, 600), (1, 100)], cold=[(1, 110), (2, 110)] * 6 + [(1, 700)], eat=[(3, 1500), (4, 700), (5, 900), (3, 900)],
+               hear=[(3, 200), (7, 1500), (3, 300)], toes=[(3, 300), (6, 1900), (3, 200)], sleep=[(8, 1700), (9, 1500)], find=[(8, 300), (10, 2200), (11, 2600)], munch=[(12, 260), (11, 340), (12, 260), (11, 900), (12, 260), (11, 340), (12, 260), (11, 2200)]), None, k=0.42, at=(172, 654), free=columns(s, 162, 208))
 
     # the door, and who is at it
     def drawd(f, p):
@@ -2255,7 +2255,7 @@ def clips_hall(hs):
             mouse(f, (243.5 + 0.4 * t1, 679 - h1), k=1.02, **a)
         mouse(f, (272.0 + 0.4 * t2, 679 - h2), k=0.96, **b)
     jig = [(0, 170), (1, 220), (2, 170), (3, 220)]
-    posed(s, "mice", mw, drawm, PM, dict(idle=jig * 7 + [(0, 300), (4, 900), (0, 400)] + jig * 9 + [(0, 300), (4, 900), (0, 700), (7, 260), (8, 260), (7, 260), (8, 260), (9, 2600), (0, 500)] + jig * 8, rest=[(0, 1900), (4, 500)], door=[(0, 60), (5, 1700), (0, 200)], gone=[(6, 1000)], steal=[(0, 200), (7, 260), (8, 260), (7, 260), (8, 260), (9, 2600), (0, 300)]), "idle", k=0.45, at=(236, 662), free=~hs.nothing, lt=(-0.6, -0.5))
+    posed(s, "mice", mw, drawm, PM, dict(idle=jig * 2, bow=[(0, 300), (4, 900), (0, 400)], rest=[(0, 1900), (4, 500)], door=[(0, 60), (5, 1700), (0, 200)], gone=[(6, 1000)], steal=[(0, 200), (7, 260), (8, 260), (7, 260), (8, 260), (9, 2600), (0, 300)]), "idle", k=0.45, at=(236, 662), free=~hs.nothing, lt=(-0.6, -0.5))
     X, Y = s.grid(mw)
     mice_ = np.zeros((s.h, 320), bool)
     for p in PM:
@@ -2281,12 +2281,12 @@ def clips_hall(hs):
         hedgehog(f, M, **a)
         hedgehog(f, b.pop("at", L_), **b)
     fr = front & columns(s, 208, 277) & ~mice_
-    posed(s, "hogs", hw, drawg, PH, dict(idle=[(0, 1900), (1, 150), (0, 1500), (2, 1100), (0, 1300), (7, 900), (0, 900), (1, 150), (0, 1300), (5, 1300), (0, 900), (1, 150), (0, 2100), (7, 900), (0, 1700), (2, 1100), (0, 1500), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 2600)], door=[(0, 100), (6, 2300), (0, 200)], cheer=[(0, 100), (7, 1500), (0, 200)], gone=[(8, 1000)], slide=[(0, 200), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 200)]), "idle", k=0.45, at=(236, 660), free=fr, lt=(-0.6, -0.5))
+    posed(s, "hogs", hw, drawg, PH, dict(idle=[(0, 1900), (1, 150), (0, 1300)], eat=[(0, 100), (2, 1300), (0, 300)], both=[(0, 100), (5, 1500), (0, 200)], door=[(0, 100), (6, 2300), (0, 200)], cheer=[(0, 100), (7, 1500), (0, 200)], gone=[(8, 1000)], slide=[(0, 200), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 200)]), "idle", k=0.45, at=(236, 660), free=fr, lt=(-0.6, -0.5))
 
     # the mole, who mostly sleeps, and smells everything first
     PO = [dict(), dict(drop=0.8, mouth="o"), dict(nose=1.6, tilt=5), dict(nose=-1.6, tilt=-4), dict(eyes="open", tilt=-5, nose=-0.6), dict(tilt=12, drop=2.4), dict(feel=-3.0, nose=-1.4, tilt=-6, mouth="o"), dict(feel=3.4, nose=1.6, tilt=7, mouth="o"), dict(specs="on", tilt=0)]
     posed(s, "mole", s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 668), k=0.92, **p), PO,
-          dict(doze=[(0, 1500), (1, 1300)] * 5 + [(0, 700), (8, 1700)] + [(0, 1500), (1, 1300)] * 3 + [(0, 200)] + [(6, 420), (7, 420)] * 4 + [(0, 600), (8, 2600)], sniff=[(0, 60), (6, 260), (7, 260), (6, 260), (7, 260), (0, 200), (8, 1900), (0, 300)], sleep=[(5, 4000)], hunt=[(0, 200)] + [(6, 420), (7, 420)] * 5 + [(0, 700), (8, 3400), (0, 300)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 277, 308) & ~mice_, lt=(-0.7, -0.4))
+          dict(doze=[(0, 1500), (1, 1300)], sniff=[(0, 60), (6, 260), (7, 260), (6, 260), (7, 260), (0, 200), (8, 1900), (0, 300)], sleep=[(5, 4000)], hunt=[(0, 200)] + [(6, 420), (7, 420)] * 5 + [(0, 700), (8, 3400), (0, 300)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 277, 308) & ~mice_, lt=(-0.7, -0.4))
 
     x, y, r = DOOR
     dw = s.win(x - r - 1, y - r - 1, x + r + 1, HALL + 3)
@@ -2409,7 +2409,7 @@ def clips_trunk(hs):
         else:
             sleeper1(f, p[0])
             sleeper2(f, 1.0 - p[0], p[1])
-    posed(s, "squirrels", s.win(82, 268, 160, 370), draw, PS, dict(eve=[(0, 420), (1, 420)] * 3 + [(0, 900), (2, 180), (0, 420), (1, 420), (0, 420), (3, 300), (0, 420), (1, 420), (0, 1200), (4, 1500), (0, 700)], sleep=[(5, 1700), (6, 1500)], up=[(5, 60), (7, 2600), (5, 300)]), "eve", k=0.45, at=(142, 306), lt=(0.5, -0.7))
+    posed(s, "squirrels", s.win(82, 268, 160, 370), draw, PS, dict(eve=[(0, 420), (1, 420)] * 3 + [(0, 900), (2, 180)], page=[(0, 420), (3, 300), (0, 420), (1, 420), (0, 1200), (4, 1500), (0, 300)], sleep=[(5, 1700), (6, 1500)], up=[(5, 60), (7, 2600), (5, 300)]), "eve", k=0.45, at=(142, 306), lt=(0.5, -0.7))
 
     # the hedgehogs in bed: two noses over the quilt
     def drawb(f, p):
@@ -2489,7 +2489,7 @@ def clips_trunk(hs):
 
     # the little sack comes down the stair, a step at a time
     steps_ = [(round(x - (6 if y == 261 else 0)), round((y - 9.5) / 1.2) * 1.2) for x, y, _ in STAIR][::-1]
-    PK = [None] + steps_[1:-3:2]
+    PK = [None] + steps_[1:17]
     PK += [(212, 168), (196, 187), (LAND[0], LAND[1] - 5), (229, 148.6)]                                                  # and before that along the bough, to the owl's door
 
     def drawk2(f, c):
@@ -2502,7 +2502,7 @@ def clips_trunk(hs):
         for a, b, r in ((-12, -6, 1.0), (11, -9, 1.0), (-9, 7, 0.8), (13, 4, 0.8), (-5, -14, 0.8), (7, -17, 1.0), (-14, 2, 0.7)):
             f.oval((x + a, y + b), r, r, "#ffe880", ink=0)
     n = len(PK) - 4
-    down = [(i, 900) for i in range(1, n)]
+    down = [(i, 580) for i in range(1, n)]
     sw = s.win(140, 126, 250, 600)
     hs.late = np.zeros((s.h, 320), bool)                                           # where others move, its light does not go
     for win, fn, m, free in s.made:
@@ -2520,7 +2520,7 @@ def clips_trunk(hs):
         drawk2(f, c)
         al = f.al * ((X > 181) | (Y > 222))
         return np.clip(f.rgb * (np.array([1.12, 0.92, 0.55], np.float32) if c in steps_ else np.array([0.98, 0.92, 0.80], np.float32)), 0, 1), al
-    s.clip("sack", sw, lantern_, len(PK),  dict(there=[(n + 2, 500)], slide=[(n + 2, 500), (n + 3, 260), (n, 220), (n + 1, 260), (0, 60)], down=[(0, 30)] + down[:-1] + [(n - 1, 1600), (0, 100)]), None, dither=0.0, free=~hs.late)
+    s.clip("sack", sw, lantern_, len(PK),  dict(there=[(n + 2, 500)], slide=[(n + 2, 500), (n + 3, 260), (n, 220), (n + 1, 260), (0, 60)], down=[(0, 30)] + down[:-1] + [(n - 1, 4200), (0, 100)]), None, dither=0.0, free=~hs.late)
 
 
 def hedgehog_face(f, c, k, eyes, bonnet):
@@ -2548,16 +2548,16 @@ def clips_crown(hs):
             tinysack(f, (OWL[0] + 3, OWL[1] + 10), 0.95)
         candle(f, SILL[0], SILL[1], 8.5)
     ow = s.win(122, 158, 180, 220)
-    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 1500), (1, 170), (0, 1200), (2, 1100), (1, 150), (2, 700), (3, 1500), (1, 150), (0, 1900)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 3200), (2, 900)]), "read",
+    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 700)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 3200), (2, 900)]), "read",
           k=0.18, at=(150, 100), lt=(-0.6, -0.1), cut=lambda X, Y: 1.0 * (F.poly(X, Y, curve([(OWL[0] - 23, OWL[1] + 6), (OWL[0] - 21, OWL[1] - 12), (OWL[0] - 12, OWL[1] - 25), (OWL[0] + 2, OWL[1] - 38), (OWL[0] + 18, OWL[1] - 36), (OWL[0] + 26, OWL[1] - 18), (OWL[0] + 28, OWL[1] + 20), (OWL[0], OWL[1] + 24), (OWL[0] - 28, OWL[1] + 20)], 6, closed=True)) < 0))
 
     posed(s, "robin", s.win(62, 114, 98, 144), lambda f, p: robin(f, **p), [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None],
-          dict(sit=[(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 1500), (4, 110), (0, 700), (1, 900), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 1600)], sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "sit", k=0.45, at=(80, 100), lt=(-0.6, -0.7))
+          dict(sit=[(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 700)], sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "sit", k=0.45, at=(80, 100), lt=(-0.6, -0.7))
 
     # the sleigh: very small and far, then here
     nx, ny, nk = NEAR
     PZ = [None]
-    path = curve([(318, 26), (268, 44), (214, 34), (160, 50), (108, 40), (56, 56), (6, 40)], 2)[1:-1]
+    path = curve([(318, 26), (268, 44), (214, 34), (160, 50), (108, 40), (56, 56), (6, 40)], 3)[1:-1]
     for i, (x, y) in enumerate(path):
         PZ.append(("far", round(x), round(y / 1.2) * 1.2, 0.70, i % 2))
     nf = len(PZ)
@@ -2569,7 +2569,7 @@ def clips_crown(hs):
     PZ += [("far", 296, 60, 1.25, 0), ("near", face(eyes="us"), 0.4, 6), ("near", face(eyes="you", brow=0.4), 0.4, 2), ("near", face(eyes="you", brow=0.4), 0.4, 3), ("near", face(eyes="wink"), 0.4, 3), ("near", face(eyes="us"), 0.4, 3)]
 
     if GLIDE:
-        PZ += [("glide", 84, -18), ("glide", 44, -10), ("glide", 16, -4), ("glide", 5, 0)]
+        PZ += [("glide", 80, -17), ("glide", 34, -8), ("glide", 8, -2)]
     still, here = PZ[nf + 5], {}
 
     def drawz(f, p):
@@ -2598,7 +2598,7 @@ def clips_crown(hs):
                 f.stroke([hand, (land[0], land[1] - 6)], 0.9, "#ffe8a0")
                 tinysack(f, land, 0.8)
     a, w0, e, h_, g_, o0 = range(nf, nf + 6)
-    glide = [(nf + 6, 140), (nf + 7, 140), (nf + 8, 160), (nf + 9, 200)]
+    glide = [(nf + 6, 160), (nf + 7, 170), (nf + 8, 220)]
     away = np.ones((s.h, 320), bool)
     away[int(131 / 1.2):, 226:250] = False                                       # there the sack will lie
     posed(s, "sleigh", s.win(0, 12, 320, 156), drawz, PZ,
@@ -2904,36 +2904,38 @@ def paint(hs):
 def script():
     glitter = [x for k in range(1, 9) for x in (("state", "magic", k), ("wait", 0.13))] + [("state", "magic", 0)]
     rattle = [("rate", "lid", 130), ("rate", "steam", 55), ("sfx", "tick"), ("wait", 2.6), ("rate", "lid", 0), ("rate", "steam", 120)]
-    # what chance adds to the measures the holds keep
-    small = [rattle, [("play", "hogs", "slide"), ("wait", 5)], [("play", "mole", "hunt"), ("wait", 5)], [("play", "badger", "look"), ("sfx", "pop"), ("wait", 3)], [("play", "hogs", "cheer"), ("play", "badger", "sing"), ("wait", 5)]]
+    # what may happen of an evening; chance says what does, one thing after another, and never long nothing
+    small = [rattle, [("play", "hogs", "slide"), ("wait", 5)], [("play", "mole", "hunt"), ("wait", 4)], [("play", "mice", "steal"), ("wait", 3)], [("play", "badger", "look"), ("sfx", "pop"), ("wait", 3)], [("play", "hogs", "cheer"), ("play", "badger", "sing"), ("wait", 4)],
+             [("play", "hogs", "both"), ("play", "mice", "bow"), ("wait", 2)], [("play", "badger", "sing"), ("play", "mole", "sniff"), ("wait", 4)]]
+    his = [[("play", "hare", "toes"), ("wait", 2)], [("play", "hare", "hear"), ("play", "mole", "sniff"), ("wait", 3)]]                         # and once the hare is there
 
-    def some(times, gap):
-        body = [("oneof", *[len(q) for q in small])] + [c for q in small for c in q] + [("wait", gap)]
+    def some(times, gap, what):
+        body = [("oneof", *[len(q) for q in what])] + [c for q in what for c in q] + [("wait", gap)]
         return [("times", times, len(body))] + body
     return ([("cam", 0, 0.1),
              # the crown first, and the reader in it; then down the tree, past the squirrels
-             ("wait", 8), ("play", "robin", "sing"), ("wait", 5), ("play", "owl", "around"), ("wait", 6), ("cam", 200, 9), ("wait", 5), ("play", "fox", "walk"), ("wait", 8), ("cam", 400, 7), ("wait", 3)]
-            + rattle + [("wait", 3), ("play", "badger", "sing"), ("wait", 5), ("play", "mole", "hunt"), ("wait", 6), ("play", "hogs", "slide"), ("wait", 6)] + rattle + [("song",),
+             ("wait", 6), ("play", "robin", "sing"), ("wait", 5), ("play", "owl", "around"), ("wait", 7), ("cam", 200, 9), ("wait", 3), ("play", "squirrels", "page"), ("wait", 4), ("play", "fox", "walk"), ("wait", 8), ("cam", 400, 7), ("wait", 3)]
+            + rattle + [("play", "badger", "sing"), ("wait", 7), ("play", "mole", "hunt"), ("wait", 7), ("play", "hogs", "slide"), ("wait", 9), ("play", "mice", "steal"), ("wait", 5)] + some([1, 2], 2, small) + [("song",),
             # somebody at the door: a gust, and every head turns
-            ("wait", 5), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 1.4), ("play", "mole", "sniff"), ("play", "hogs", "door"), ("play", "mice", "door"),
-            ("play", "door", "open"), ("sfx", "creak"), ("wait", 0.5), ("sfx", "whoosh"), ("rate", "candles", 45), ("rate", "steam", 45), ("wait", 4.0), ("rate", "candles", 130), ("rate", "steam", 120),
-            ("loop", "hare", "cold"), ("play", "hare", "come"), ("sfx", "thump"), ("wait", 6), ("loop", "hare", "eat"), ("sfx", "ding"), ("wait", 5), ("play", "hogs", "cheer"), ("loop", "badger", "play"), ("loop", "mice", "idle"), ("wait", 8)]
-            + some(2, 4) + [("song",), ("wait", 4),
+            ("wait", 4), ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 1), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("play", "mole", "sniff"), ("wait", 1.4),
+            ("play", "door", "open"), ("sfx", "creak"), ("wait", 0.5), ("sfx", "whoosh"), ("rate", "candles", 45), ("rate", "steam", 45), ("play", "hogs", "door"), ("play", "mice", "door"), ("play", "badger", "look"), ("wait", 4.4), ("rate", "candles", 130), ("rate", "steam", 120),
+            ("loop", "hare", "cold"), ("play", "hare", "come"), ("sfx", "thump"), ("wait", 7), ("loop", "hare", "eat"), ("sfx", "ding"), ("wait", 4), ("play", "hogs", "cheer"), ("loop", "badger", "play"), ("loop", "mice", "idle"), ("wait", 6)]
+            + some([7, 8], 2, small + his) + [("song",), ("wait", 4),
             # the stockings, and to bed
-            ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 3), ("loop", "stockings", "some"), ("sfx", "tick"), ("wait", 3), ("play", "hogs", "cheer"), ("loop", "stockings", "hung"), ("sfx", "tick"), ("wait", 4), ("play", "badger", "yawn"), ("wait", 3), ("loop", "badger", "sleep"),
-            ("loop", "hare", "sleep"), ("loop", "mole", "sleep"), ("wait", 4), ("loop", "squirrels", "sleep"), ("loop", "hogs", "gone"), ("loop", "mice", "gone"), ("loop", "beds", "sleep"), ("play", "beds", "tuck"), ("wait", 2), ("cam", 200, 9),
-            ("wait", 4), ("play", "clock", "strike"), ("sfx", "ding"), ("wait", 1), ("play", "squirrels", "up"), ("wait", 4), ("mood", "night", 5), ("sfx", "snore"), ("wait", 4), ("play", "fox", "stop"), ("wait", 5), ("cam", 0, 9),
+            ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 3), ("loop", "stockings", "some"), ("sfx", "tick"), ("wait", 3), ("play", "hogs", "cheer"), ("loop", "stockings", "hung"), ("sfx", "tick"), ("loop", "squirrels", "sleep"), ("wait", 4),
+            ("loop", "beds", "sleep"), ("play", "beds", "tuck"), ("play", "badger", "yawn"), ("wait", 4), ("loop", "badger", "sleep"), ("loop", "hare", "sleep"), ("loop", "mole", "sleep"), ("wait", 5), ("cam", 200, 9),
+            ("loop", "hogs", "gone"), ("loop", "mice", "gone"), ("wait", 4), ("play", "clock", "strike"), ("sfx", "ding"), ("wait", 1), ("play", "squirrels", "up"), ("wait", 5), ("mood", "night", 5), ("sfx", "snore"), ("wait", 4), ("play", "fox", "stop"), ("wait", 5), ("cam", 0, 9),
             # the great lights
             ("wait", 6), ("maybe", 60, 2), ("play", "robin", "sing"), ("wait", 4),
             ("sfx", "bells"), ("play", "owl", "around"), ("play", "sleigh", "cross"), ("wait", 5), ("loop", "robin", "gone"), ("play", "robin", "away"), ("wait", 3), ("loop", "owl", "see"), ("sfx", "bells"), ("loop", "sleigh", "wait"), ("play", "sleigh", "come"), ("wait", 5),
-            ("playw", "sleigh", "lower"), ("loop", "sack", "there"), ("loop", "sleigh", "hold"), ("loop", "owl", "read"), ("play", "owl", "wink"), ("playw", "sleigh", "hush"), ("sfx", "hoho"), ("loop", "sleigh", None), ("play", "sleigh", "bye"), ("playw", "sleigh", "leave"), ("sfx", "bells"),
-            ("wait", 3), ("loop", "sack", None), ("play", "owl", "take"), ("playw", "sack", "slide"), ("wait", 4), ("loop", "robin", "sit"), ("wait", 3),
+            ("playw", "sleigh", "lower"), ("loop", "sack", "there"), ("loop", "sleigh", "hold"), ("playw", "sleigh", "hush"), ("play", "owl", "wink"), ("wait", 3.4), ("sfx", "hoho"), ("loop", "sleigh", None), ("play", "sleigh", "bye"), ("playw", "sleigh", "leave"), ("sfx", "bells"),
+            ("wait", 3), ("loop", "sack", None), ("loop", "owl", "read"), ("play", "owl", "take"), ("playw", "sack", "slide"), ("wait", 6), ("loop", "robin", "sit"), ("wait", 2),
             # down the stair, by the light it carries
-            ("play", "sack", "down"), ("wait", 0.6), ("cam", 200, 4), ("wait", 2.6), ("cam", 400, 5), ("wait", 1.0), ("play", "tiny", "peep"), ("wait", 2.6), ("sfx", "chime")] + glitter + [("loop", "stockings", "full"),
-            ("wait", 1.5), ("loop", "tiny", "have"), ("play", "tiny", "see"), ("wait", 9),
-            # morning
-            ("mood", "dawn", 9), ("wait", 9), ("loop", "hare", "munch"), ("play", "hare", "find"), ("wait", 4), ("loop", "badger", "rest"), ("play", "badger", "wake"), ("loop", "mole", "doze"), ("play", "mole", "sniff"), ("wait", 5), ("loop", "hogs", "idle"), ("play", "hogs", "cheer"),
-            ("loop", "mice", "idle"), ("play", "mice", "door"), ("loop", "beds", None), ("wait", 9), ("loop", "badger", "play"), ("wait", 10), ("song",), ("scene", "home")])
+            ("play", "sack", "down"), ("wait", 0.6), ("cam", 200, 3.4), ("wait", 1.0), ("cam", 400, 4.6), ("wait", 0.5), ("play", "tiny", "peep"), ("wait", 2.0), ("sfx", "chime")] + glitter + [("loop", "stockings", "full"),
+            ("loop", "tiny", "have"), ("play", "tiny", "see"), ("wait", 10),
+            # morning: they are all down again before it is light
+            ("loop", "hogs", "idle"), ("loop", "mice", "rest"), ("loop", "beds", None), ("wait", 1), ("mood", "dawn", 9), ("wait", 8), ("loop", "hare", "munch"), ("play", "hare", "find"), ("wait", 4), ("loop", "badger", "rest"), ("play", "badger", "wake"), ("loop", "mole", "doze"), ("play", "mole", "sniff"), ("wait", 5), ("play", "hogs", "cheer"),
+            ("loop", "mice", "idle"), ("play", "mice", "door"), ("wait", 5), ("loop", "badger", "play"), ("wait", 6)] + some(2, 3, small[1:]) + [("song",), ("scene", "home")])
 
 
 def build():

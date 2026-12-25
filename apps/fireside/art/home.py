@@ -672,6 +672,7 @@ def tree(p):
 # ------------------------------------------------------------------------------------- Mrs. Claus --
 GROUND, ROLL, MX = 702.0, 150.0, 268.0          # the floor under her runners, their radius, where they stand
 MRS = (206, 552, 320, 712)                      # her window
+INK = (0.05, 0.015, 0.02)
 INKR = (0.13, 0.03, 0.05)                       # outlines: dark wine, never black
 FIRELEFT = (-0.97, 0.10)
 
@@ -1100,7 +1101,7 @@ def shadow_at(p, x, y, a, b, k=0.6):
 def rocking_horse(X, Y, x, y, z=1.0):
     """A dapple grey on green rockers, x, y: the floor under the middle of it. He has been ridden: an ear is glued."""
     u, v = (X - x) / z, (Y - y) / z
-    G = ["#3a3038", "#746870", "#aca09c", "#dcd0c0", "#fff4e4", "#ffffff"]
+    G = ["#54382c", "#94705c", "#ccac84", "#f0d4a4", "#fff0cc", "#fffaea"]
     P = []
 
     def add(d, c, **k):
@@ -1116,11 +1117,22 @@ def rocking_horse(X, Y, x, y, z=1.0):
     P.append((np.where(dap > 0, -1.0, 1.0), G, dict(tone=0.42 + 0 * u, outline=0)))
     add(blob(u, v, [(9, -33.6), (13, -36.6), (17, -34.4), (21.6, -29.4), (20.6, -26.4), (16, -27.6), (11, -27)], 5), G, r=4, bias=0.06)
     add(blob(u, v, [(10.6, -34.6), (11.0, -39.0), (13.6, -36.0)], 3), G, r=1.5, bias=0.05, outline=0.5)
+    hs = np.minimum(blob(u, v, [(9, -33.6), (13, -36.6), (17, -34.4), (21.6, -29.4), (20.6, -26.4), (16, -27.6), (11, -27)], 5), blob(u, v, [(3, -21), (7, -25), (10, -32), (15, -30), (14, -22), (11, -14)], 6))
+    add(np.maximum(np.abs(hs + 1.1) - 0.75, 14.4 - u + 0.22 * (v + 14)), ["#ffb060", "#ffd890"], tone=0.8 + 0 * u, outline=0)            # the fire along his neck and nose
     add(circle(u, v, (15.4, -32.4), 0.95), IRON, tone=0 * u, outline=0)
     add(circle(u, v, (20.0, -28.4), 0.6), RED, tone=0.3 + 0 * u, outline=0)
-    add(stroke_(u, v, [(12, -36), (8.4, -32), (5.6, -26), (2.4, -21)], 2.0, 1.4), HONEY, tone=0.58 + 0.16 * np.sin(v * 1.9 - u), outline=0.6)
-    add(blob(u, v, [(-6, -23), (-2, -21.4), (3.4, -23.4), (4, -18.6), (0.6, -14), (-4.6, -14.4), (-6.6, -18)], 5), RED, r=3, bias=0.06)
-    add(np.abs(blob(u, v, [(-6, -23), (-2, -21.4), (3.4, -23.4), (4, -18.6), (0.6, -14), (-4.6, -14.4), (-6.6, -18)], 5) + 1.5) - 0.45, GOLD, tone=0.75 + 0 * u, outline=0)
+    for e, t0 in (((5.4, -34.4), 0.46), ((3.8, -30.6), 0.70), ((2.6, -27.0), 0.50)):                                                 # the mane, in locks, blown back
+        r0 = (12.2 - 0.95 * (e[1] + 36), e[1] - 1.6)
+        r0 = (max(5.4, min(12.0, 11.8 - 0.55 * (e[1] + 34))), e[1] - 1.8)
+        add(stroke_(u, v, [r0, ((r0[0] + e[0]) / 2, e[1] - 1.8), e], 1.9, 0.7), HONEY, tone=t0 + 0.05 * (u - e[0]) * 0.5 + 0.10 * np.sin(v * 1.9 - u), outline=0.6)
+    add(stroke_(u, v, [(13.4, -36.6), (15.6, -34.6)], 1.0, 0.6), HONEY, tone=0.70 + 0 * u, outline=0.4)
+    pad = blob(u, v, [(-7, -22.6), (-2, -21.4), (4, -23.0), (4.8, -18), (1.4, -12.6), (-5.4, -12.8), (-7.6, -17.6)], 5)
+    add(pad, SHAWL, r=3, bias=0.12)
+    add(np.abs(pad + 1.3) - 0.5, GOLD, tone=0.82 + 0 * u, outline=0)
+    add(np.minimum(circle(u, v, (-1.6, -14.9), 1.1), circle(u, v, (-4.6, -15.6), 0.8)), RED, tone=0.72 + 0 * u, outline=0)                      # a rose painted on it
+    add(blob(u, v, [(-6.6, -25.4), (-4.4, -23.4), (1.4, -23.6), (3.6, -26.4), (4.6, -23.2), (2.6, -19.6), (-4.4, -19.4), (-6.8, -22)], 5), CRIM, r=2.4, bias=0.16)
+    add(stroke_(u, v, [(-0.4, -20), (0.6, -13)], 0.6), WOOD, tone=0.4 + 0 * u, outline=0)
+    add(np.abs(circle(u, v, (0.7, -11.6), 1.5)) - 0.5, GOLD, tone=0.8 + 0 * u, outline=0.3)
     add(stroke_(u, v, [(20, -29.4), (16.6, -28.6), (12, -33.0)], 0.55), RED, tone=0.55 + 0 * u, outline=0)
     add(stroke_(u, v, [(17, -28.6), (11, -24), (4, -22)], 0.5), RED, tone=0.55 + 0 * u, outline=0.3)
     return P
@@ -1196,16 +1208,16 @@ def hatbox(X, Y, x, y, a, h, cols, acc, rib):
 def gifts_under_tree(p):
     s = p.s
 
-    def put(bb, parts, sx, sy, a, k=1.12):
+    def put(bb, parts, sx, sy, a, k=1.12, lit=1.0):
         shadow_at(p, sx - 2, sy, a, 4.2, 0.8)
         w = s.win(*bb)
         X, Y = s.grid(w)
         rgb, al = figure(parts(X, Y), X, Y, outline=0.9, line_=INKR, light=(0.6, -0.65))
-        p.put(w, rgb * k, al)
+        p.put(w, rgb * k, al, lit)
     put((-6, 646, 34, 706), lambda X, Y: gift_parts(X, Y, 1, 671, 26, 701, FIR, RED, 7, "star", GOLD), 13, 701, 17, 1.5)
     put((52, 652, 98, 704), lambda X, Y: hatbox(X, Y, 74, 696, 11.5, 17, CRIM, LINEN, GOLD), 74, 699, 15, 1.05)
     put((28, 650, 60, 712), lambda X, Y: nutcracker(X, Y, 45, 707, 1.0), 45, 707, 10, 1.15)
-    put((-6, 668, 44, 720), lambda X, Y: rocking_horse(X, Y, 17, 718, 0.98), 17, 717, 22, 1.30)
+    put((-6, 666, 46, 720), lambda X, Y: rocking_horse(X, Y, 17, 718, 1.04), 17, 717, 22, 1.0, 0.36)
     put((54, 688, 86, 720), lambda X, Y: drum(X, Y, 66, 713, 10.0, 13.0), 66, 716, 13, 1.05)
 
 
@@ -1355,16 +1367,31 @@ def clock(p, x, y):
 
 
 def wreath(p, x, y, r):
-    """Fir and holly, wound on a hoop; gold beads round it, a plaid bow."""
+    """Fir and holly, wound on a hoop: the sprigs that look at the candles are lit, their tips are white; berries in threes, a plaid bow."""
     s = p.s
     p.drop((x - r - 18, y - r - 14, x + r + 18, y + r + 22), lambda X, Y: np.abs(np.hypot(X - x, Y - y) - r) - 5, 2, 5, 8, 0.75)
-    fir = ["#04140e", "#0c2c1c", "#1a4c2c", "#307440", "#58a04c", "#a4d06c", "#e0f4ac"]
-    garland(p, [(x + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(math.pi / 2, math.pi / 2 + TAU, 18)], 1.08, 9, lit=1.25, cols=fir, light=(-0.55, -0.85))
-    w = s.win(x - r - 4, y - r - 4, x + r + 4, y + r + 4)
+    fir = ["#0c3820", "#18562e", "#2c7a40", "#4aa04c", "#78c458", "#b4e078", "#f8fff0"]
+    ring_ = [(x + r * math.cos(a), y + r * math.sin(a)) for a in np.linspace(math.pi / 2, math.pi / 2 + TAU, 18)]
+    w = s.win(x - r - 10, y - r - 10, x + r + 10, y + r + 10)
     X, Y = s.grid(w)
-    pts = [(x + (r + 1.8 * math.sin(a * 7)) * math.cos(a), y + (r + 1.8 * math.sin(a * 7)) * math.sin(a)) for a in np.linspace(math.pi / 2 + 0.4, math.pi / 2 + TAU - 0.4, 70)]
-    d, a, _ = F.along(X, Y, pts)
-    p.put(w, ramp(GOLD, 0.86 - 0.3 * d), aa(np.hypot(d, np.mod(a, 4.4) - 2.2) - 1.0), 0.6)
+    p.put(w, rgb8("#0a2418"), aa(np.abs(np.hypot(X - x, Y - y) - r) - 3.4 - 0.9 * np.sin(np.arctan2(Y - y, X - x) * 15)), 0.5)
+    garland(p, ring_, 1.02, 9, berries=False, lit=0.62, cols=fir, light=(-0.35, -0.93))
+    rng = np.random.default_rng(3)
+    L = []
+    for i, a in enumerate(np.linspace(math.pi / 2 + 0.55, math.pi / 2 + TAU - 0.55, 15)):          # sprigs laid the way round, light over dark
+        c = (x + (r + (-1) ** i * 1.3) * math.cos(a), y + (r + (-1) ** i * 1.3) * math.sin(a))
+        f = a + math.pi / 2 + (-1) ** i * 0.42
+        up = 0.5 + 0.5 * max(-1, min(1, -math.sin(a) * 0.7 - math.cos(a) * 0.4))
+        for j, (o, ln) in enumerate(((-0.75, 3.4), (0.75, 3.4), (-0.38, 4.2), (0.38, 4.2), (0, 5.4))):
+            e = (c[0] + ln * math.cos(f + o), c[1] + ln * math.sin(f + o))
+            L.append(((c, e), 1.0, 0.50 + 0.32 * up + rng.uniform(-0.05, 0.05), 0))
+            if j == 4 and up > 0.35:                                     # rime on the tip
+                L.append((((c[0] * 0.45 + e[0] * 0.55, c[1] * 0.45 + e[1] * 0.55), e), 0.9, 0.98, 0))
+    strokes(p, (x - r - 10, y - r - 10, x + r + 10, y + r + 10), L, fir, lit=0.45)
+    for a in (-2.62, -1.95, -1.2, -0.5, 0.35, 2.78):
+        bx, by = x + r * math.cos(a), y + r * math.sin(a)
+        for dx, dy in ((-1.7, 0.7), (1.7, 0.6), (0.0, -1.9)):
+            p.solid((bx + dx - 4, by + dy - 4, bx + dx + 4, by + dy + 4), lambda X, Y: circle(X, Y, (bx + dx, by + dy), 1.75), ["#8c1018", "#d8241c", "#ff5838", "#ffc0a0"], r=1.6, bias=0.20, light=(-0.5, -0.8), outline=0.6, lit=0.45)
     w = s.win(x - 16, y + r - 11, x + 16, y + r + 20)
     X, Y = s.grid(w)
     rgb, al = figure(bow(X, Y, (x, y + r + 0.5), 1.18), X, Y, outline=0.8, line_=INKR, light=(-0.5, -0.8))
@@ -1374,34 +1401,41 @@ def wreath(p, x, y, r):
 
 
 def portrait(p, x, y):
-    """The two of them on their wedding day, in oils: he was slim then, and his beard was brown."""
+    """The two of them on their wedding day, cheek to cheek, in oils: he was slim then, and his beard was brown."""
     s = p.s
-    a, b = 14.5, 17.0
+    a, b = 15.4, 18.2
     p.drop((x - 20, y - 20, x + 24, y + 28), lambda X, Y: ellipse(X, Y, (x, y), a, b), 2, 4, 7, 0.65)
-    w = s.win(x - 18, y - 23, x + 18, y + 20)
+    w = s.win(x - 18, y - 25, x + 18, y + 21)
     X, Y = s.grid(w)
     d = ellipse(X, Y, (x, y), a, b)
-    th = np.arctan2((Y - y) / b, (X - x) / a)
-    bead = 0.16 * np.sin(th * 22)
+    lt = np.clip(0.52 - 0.32 * ((X - x) / a * 0.5 + (Y - y) / b * 0.8), 0, 1)
     P = [(poly(X, Y, [(x, y - b - 5), (x - 5, y - b + 3), (x - 4.4, y - b + 3), (x, y - b - 3.6), (x + 4.4, y - b + 3), (x + 5, y - b + 3)]), IRON, dict(tone=0.5 + 0 * X, outline=0.3)),
-         (d, GOLD, dict(tone=np.clip(0.50 - 0.30 * ((X - x) / a * 0.5 + (Y - y) / b * 0.8) + bead - 0.10 * (np.abs(d + 2.6) < 0.6), 0, 1))), (d + 3.6, ["#0c100c", "#1c2418", "#38402a", "#5a5c3c"], dict(tone=np.clip(0.50 - 0.022 * (Y - y) - 0.016 * (X - x), 0, 1), outline=0.6))]
-    m = lambda q: np.maximum(q, d + 3.8)  # noqa: E731
-    hx, hy, sx, sy = x - 4.6, y - 3.6, x + 5.0, y - 1.6
-    P += [(m(blob(X, Y, [(hx - 7, y + 15), (hx - 6, y + 6), (hx - 1, y + 3), (hx + 5, y + 6), (hx + 7, y + 15)])), FIR, dict(r=5, bias=-0.02, outline=0.5)),
-          (m(blob(X, Y, [(hx - 1.6, y + 3.4), (hx + 2.4, y + 3.4), (hx + 0.6, y + 12)], 2)), WHITE, dict(tone=0.85 + 0 * X, outline=0)),
-          (m(blob(X, Y, [(hx - 0.8, y + 3.6), (hx + 1.6, y + 3.6), (hx + 0.8, y + 9.4), (hx, y + 9.4)], 2)), RED, dict(tone=0.55 + 0 * X, outline=0)),
-          (m(blob(X, Y, [(sx - 6, y + 15), (sx - 5, y + 7.4), (sx, y + 4.4), (sx + 5.4, y + 7.4), (sx + 6.4, y + 15)])), WHITE, dict(r=5, bias=-0.02, outline=0.5)),
-          (m(blob(X, Y, [(sx - 5, sy - 1), (sx - 4, sy - 6), (sx + 1, sy - 7.6), (sx + 5, sy - 5), (sx + 6.6, sy + 3), (sx + 5.4, sy + 10), (sx + 3, sy + 4), (sx - 3.6, sy + 3)])), LINEN, dict(r=4, bias=0.06, outline=0.4)),
-          (m(ellipse(X, Y, (sx, sy), 3.4, 4.0)), SKIN, dict(r=4, bias=0.26, outline=0.4)),
-          (m(blob(X, Y, [(sx - 3.6, sy - 0.4), (sx - 3.4, sy - 4), (sx, sy - 5), (sx + 3.6, sy - 3.6), (sx + 3.6, sy - 0.4), (sx + 1, sy - 2.8)])), HONEY, dict(r=2, bias=0.02, outline=0.3)),
-          (m(ellipse(X, Y, (hx, hy), 3.7, 4.4)), SKIN, dict(r=4, bias=0.20, outline=0.4)),
-          (m(blob(X, Y, [(hx - 4.0, hy + 0.2), (hx, hy + 2.4), (hx + 4.0, hy + 0.2), (hx + 3.6, hy + 4.4), (hx, hy + 6.8), (hx - 3.6, hy + 4.4)])), OLD, dict(r=3, bias=-0.02, outline=0.3)),
-          (m(blob(X, Y, [(hx - 4.2, hy - 1.4), (hx - 3.4, hy - 5.4), (hx + 1, hy - 6.0), (hx + 4.2, hy - 3.8), (hx + 3.8, hy - 1.2), (hx + 0.4, hy - 3.2)])), OLD, dict(r=2, bias=-0.06, outline=0.3))]
-    for ex, ey in ((hx - 1.4, hy - 0.4), (hx + 1.5, hy - 0.4), (sx - 1.5, sy - 0.2), (sx + 1.2, sy - 0.2)):
-        P.append((circle(X, Y, (ex, ey), 0.6), WOOD, dict(tone=0 * X, outline=0)))
-    P.append((m(circle(X, Y, (sx - 3.4, sy - 4.6), 1.3)), RED, dict(tone=0.7 + 0 * X, outline=0.3)))
+         (d, GOLD, dict(tone=np.clip(lt + 0.10 * np.sin(np.arctan2((Y - y) / b, (X - x) / a) * 20), 0, 1))),
+         (d + 2.7, ["#584c34", "#8c7c50", "#b8a46c"], dict(tone=np.clip(0.62 - 0.030 * (Y - y) - 0.02 * (X - x), 0, 1), outline=0.9))]
+    m = lambda q: np.maximum(q, d + 2.9)  # noqa: E731
+    hx, hy, sx, sy = x - 5.1, y - 3.2, x + 5.5, y - 0.6
+    BR = ["#2c140c", "#502814", "#7c4420", "#a4643a"]
+    FACE = ["#b05c38", "#e89c6c", "#ffc898", "#ffe4c0"]
+    face = lambda cx, cy: np.clip(0.72 - 0.045 * (X - cx) - 0.05 * (Y - cy), 0, 1)  # noqa: E731
+    P += [(m(blob(X, Y, [(hx - 8, y + 18), (hx - 6.6, y + 8.4), (hx - 1, y + 5), (hx + 5, y + 8), (hx + 7, y + 18)])), FIR, dict(r=5, bias=0.02, outline=0.7)),
+          (m(blob(X, Y, [(sx - 8, y + 18), (sx - 5, y + 10), (sx, y + 7), (sx + 5.4, y + 9), (sx + 7.4, y + 18)])), WHITE, dict(r=5, bias=0.10, outline=0.7)),
+          (m(blob(X, Y, [(sx - 5.2, sy + 1), (sx - 5.6, sy - 5), (sx - 1, sy - 8.8), (sx + 4.6, sy - 7), (sx + 7.2, sy + 0), (sx + 8, sy + 12), (sx + 4.4, sy + 9), (sx - 3.6, sy + 5)])), WHITE, dict(r=4, bias=0.12, outline=0.7)),
+          (m(ellipse(X, Y, (sx - 0.2, sy - 1.4), 5.0, 5.8)), HONEY, dict(tone=0.52 - 0.03 * (Y - sy), outline=0.4)),                    # her hair, parted
+          (m(ellipse(X, Y, (sx - 0.2, sy + 0.6), 4.0, 4.6)), FACE, dict(tone=face(sx, sy), outline=0)),
+          (m(blob(X, Y, [(sx - 4.4, sy - 0.4), (sx - 3, sy - 4.2), (sx - 0.4, sy - 5.0), (sx + 3.4, sy - 4), (sx + 4.2, sy - 0.4), (sx + 1.8, sy - 2.4), (sx - 0.8, sy - 3.2), (sx - 2.8, sy - 1.8)], 4)), HONEY, dict(tone=0.62 - 0.04 * (X - sx), outline=0)),
+          (m(ellipse(X, Y, (hx, hy - 0.8), 5.2, 6.0)), BR, dict(tone=0.42 - 0.03 * (X - hx), outline=0.6)),                             # his hair
+          (m(ellipse(X, Y, (hx + 0.2, hy + 0.6), 4.2, 4.6)), FACE, dict(tone=face(hx, hy) - 0.03, outline=0)),
+          (m(blob(X, Y, [(hx - 4.4, hy - 0.2), (hx - 3.6, hy - 3.6), (hx + 1.6, hy - 2.6), (hx + 4.4, hy - 0.6), (hx + 4.2, hy - 5), (hx - 2, hy - 6)], 4)), BR, dict(tone=0.55 - 0.03 * (X - hx), outline=0)),
+          (m(blob(X, Y, [(hx - 4.6, hy + 0.6), (hx - 2.2, hy + 3.0), (hx + 0.2, hy + 2.2), (hx + 2.6, hy + 3.0), (hx + 4.6, hy + 0.6), (hx + 4.0, hy + 6.0), (hx + 0.2, hy + 9.4), (hx - 3.6, hy + 6.0)], 5)), BR, dict(r=4, bias=0.10, outline=0.4)),
+          (m(blob(X, Y, [(hx - 2.0, y + 13.0), (hx + 0.4, y + 11.4), (hx + 2.8, y + 13.0), (hx + 0.4, y + 13.4)], 3)), RED, dict(tone=0.62 + 0 * X, outline=0.3))]
+    px, py = np.floor(X), np.floor(Y / 1.2)
+    dot = lambda qx, qy: np.where((px == math.floor(qx)) & (py == math.floor(qy / 1.2)), -1.0, 1.0)  # noqa: E731 one pixel, whole
+    for ex, ey in ((hx - 1.8, hy + 0.3), (hx + 2.2, hy + 0.3), (sx - 2.0, sy + 0.6), (sx + 1.9, sy + 0.6)):
+        P.append((dot(ex, ey), WOOD, dict(tone=0 * X, outline=0)))
+    for ex, ey, c in ((sx - 0.1, sy + 3.2, "#c02c28"), (hx + 0.2, hy + 4.2, "#d8806c"), (sx - 3.0, sy + 2.2, "#f08c70"), (sx + 2.9, sy + 2.2, "#f08c70"), (sx - 4.6, sy - 6.0, "#d02c28"), (sx - 3.6, sy - 6.0, "#d02c28"), (sx - 3.6, sy - 7.2, "#ff7058")):
+        P.append((dot(ex, ey), [c, c], dict(tone=0 * X, outline=0)))
     rgb, al = figure(P, X, Y, outline=0.8, line_=INKR, light=(-0.5, -0.8))
-    p.put(w, rgb * 1.6, al)
+    p.put(w, rgb * 1.12, al, 0.62)
 
 
 def warming_pan(p, x, y):
@@ -2097,6 +2131,15 @@ def deer(X, Y, x0, y0, z=1.0, flip=1, coat=0, head=(0.0, 0.0), tilt=0.0, eyes="o
         add(ellipse(u, v, (-11.8, -24.0), 6.2, 6.8, 20), C, r=6, bias=0.04, outline=0)
         leg((9.5, -22), (8.0, -15), (9.0 + f1 * 1.2, -9 - abs(f1) * 0.6), (8.0 + f1 * 0.5, 1.0 - abs(f1) * 1.3), 4.6, 0)
         add(ellipse(u, v, (9.8, -23.4), 4.2, 5.2, -12), C, r=5, bias=0.03, outline=0)
+    if wear != "blanket" and not lying:                                  # the harness: a girth, a pad on the back, a breast strap with bells, a trace to the one behind
+        for a, b_ in (((-16.6, -24.6), (2.6, -25.0)), ((2.6, -25.0), (10.5, -21.0)), ((10.5, -21.0), (17.6, -23.6))):
+            add(np.maximum(seg(u, v, a, b_) - 0.95, trunk), RED, tone=np.clip(0.66 - 0.10 * (v - (a[1] + b_[1]) / 2), 0, 1), outline=0.45)
+        add(np.maximum(stroke_(u, v, [(2.0, -32), (3.0, -25), (2.4, -16)], 1.25), trunk - 0.4), RED, tone=np.clip(0.62 - 0.05 * (u - 2.4), 0, 1), outline=0.5)
+        pad = blob(u, v, [(-2.6, -32.0), (2.2, -33.4), (7.0, -31.8), (6.2, -27.4), (-1.6, -27.6)], 4)
+        add(pad, CRIM, r=2, bias=0.14, outline=0.6)
+        add(np.abs(pad + 1.0) - 0.42, GOLD, tone=0.80 + 0 * u, outline=0)
+        for bx, by in ((2.7, -24.6), (6.8, -21.6), (10.8, -19.8), (14.6, -21.2)):
+            add(circle(u, v, (bx, by), 1.25), GOLD, r=1.2, bias=0.24, outline=0.45)
     if wear == "blanket":
         yy = -9 if lying else -22
         bl = blob(u, v, [(-9, yy - 10), (6, yy - 10), (8, yy + 1), (7, yy + 5), (-10, yy + 5), (-11, yy)])
@@ -2631,14 +2674,27 @@ def round_window(p):
     X, Y = s.grid(w)
     q = np.hypot(X - cx, Y - cy)
     sky = np.zeros(X.shape + (3,), np.float32) + rgb8(PANE)
-    hill = cy + 13 + 3 * np.sin(X / 9.0)
-    sky = lerp(sky, ramp(FROST, 0.80 - 0.02 * (Y - hill)), aa(hill - Y))
-    for x, h in ((cx - 16, 26), (cx - 9, 17), (cx + 17, 22)):
-        b_ = cy + 18
+    far = cy + 7.5 - 4.5 * np.exp(-((X - cx - 13) / 10) ** 2) - 3.0 * np.exp(-((X - cx + 20) / 9) ** 2)               # the valley: a far hill, the woods on it, a near one
+    sky = lerp(sky, ramp(FROST, np.clip(0.50 - 0.022 * (Y - far), 0, 1)), aa(far - Y))
+    wood = far + 1.0 - 2.4 * np.abs(np.mod(X / 3.1, 1) - 0.5) * 2 - 1.2 * np.sin(X * 1.7)
+    sky = np.where(((Y > wood) & (Y < far + 1.6) & (np.abs(X - cx - 13) > 3))[..., None], ramp(FROST, 0.20), sky)
+    hill = cy + 14 + 2.6 * np.sin((X - cx) / 8.0 + 0.6)
+    sky = lerp(sky, ramp(FROST, np.clip(0.94 - 0.030 * (Y - hill) - 0.012 * (X - cx), 0, 1)), aa(hill - Y))
+    hx, hy = cx + 9.0, cy + 14.0                                         # and in it a house where they are still up
+    sky = lerp(sky, ramp(FROST, 0.62), aa(poly(X, Y, [(hx - 9, hy + 11), (hx - 1, hy + 4), (hx + 1.6, hy + 4), (hx - 3, hy + 11)])))
+    sky = lerp(sky, ramp(WOOD, 0.34 + 0.02 * (X - hx)), aa(box(X, Y, hx - 4.6, hy - 3, hx + 4.8, hy + 4, 0)))
+    sky = lerp(sky, ramp(FROST, 0.97 - 0.03 * (X - hx)), aa(poly(X, Y, [(hx - 6.4, hy - 2), (hx, hy - 8.4), (hx + 6.6, hy - 2)])))
+    sky = lerp(sky, ramp(WOOD, 0.25), aa(box(X, Y, hx + 2.4, hy - 10, hx + 4.4, hy - 5.6, 0)))
+    sky = lerp(sky, ramp(FROST, 0.97), aa(box(X, Y, hx + 2.0, hy - 11, hx + 4.8, hy - 9.8, 0)))
+    for wx in (hx - 3.0, hx + 1.0):
+        sky = lerp(sky, rgb8("#ffd060"), aa(box(X, Y, wx, hy - 0.6, wx + 2.0, hy + 1.8, 0)))
+    for x, h in ((cx - 18, 30), (cx - 10, 21), (cx + 20, 25)):          # firs with their snow
+        b_ = cy + 19
         f = np.clip((Y - b_ + h) / h, 0, 1)
         saw = np.mod(f * 5, 1)
-        d = np.abs(X - x) - h * 0.30 * f * (0.5 + 0.5 * saw)
-        sky = np.where(((d < 0) & (Y > b_ - h) & (Y < b_))[..., None], ramp(["#0c1838", "#163058", "#7a9ccc"], 0.15 + 0.55 * (saw < 0.3)), sky)
+        d = np.abs(X - x) - h * 0.30 * f * (0.45 + 0.55 * saw)
+        on = saw < 0.42 - 0.05 * (X - x) * (f + 0.3)                      # it lies on each bough, more on the side of the moon
+        sky = np.where(((d < 0) & (Y > b_ - h) & (Y < b_))[..., None], np.where(on[..., None], ramp(FROST, 0.80), ramp(["#0a1c30", "#143c40", "#205848"], 0.35 + 0.5 * saw)), sky)
     s.paint(w, sky, aa(q - r))
     s.paint(w, ramp(FROST, 0.96), aa(np.maximum(q - r, cy + r - 6.5 - 0.05 * (X - cx) ** 2 * -1 - Y)))
     bars = np.minimum(np.abs(X - cx), np.abs(Y - cy)) - 1.6
@@ -2751,26 +2807,33 @@ def garlic(p, x, y):
 
 
 def oranges(p, x, y):
-    """Slices of orange dried on a string, with bay leaves and cinnamon between."""
+    """Slices of orange dried for the tree, on a red ribbon: rind, white of the peel, eight parts and a clove in the middle."""
     s = p.s
-    w = s.win(x - 9, y - 4, x + 9, y + 44)
+    w = s.win(x - 11, y - 9, x + 11, y + 48)
     X, Y = s.grid(w)
-    P = [(np.maximum(np.abs(X - x) - 0.4, np.maximum(y - 3 - Y, Y - y - 40)), LINEN, dict(tone=0.5 + 0 * X, outline=0.3))]
-    for i, (dy, kind) in enumerate(((6, "o"), (13, "b"), (19, "o"), (26, "c"), (32, "o"), (39, "b"))):
-        cy = y + dy
-        if kind == "o":
-            q, th = np.hypot(X - x, Y - cy), np.arctan2(Y - cy, X - x)
-            t = 0.74 - 0.30 * (np.abs(np.mod(th * 8 / TAU + 0.1 * i, 1) - 0.5) > 0.40) * (q > 0.8) + 0.18 * (q > 3.7) - 0.3 * (q > 4.6)
-            P.append((q - 5.2, ["#7c2c08", "#c85c10", "#f49424", "#ffc860", "#fff0b8"], dict(tone=np.clip(t, 0, 1))))
-        elif kind == "b":
-            for sg in (-1, 1):
-                d = blob(X, Y, [(x, cy - 1.6), (x + sg * 4, cy - 2.6), (x + sg * 7, cy + 0.6), (x + sg * 3.6, cy + 1.6)], 4)
-                P.append((d, FIR, dict(tone=np.clip(0.62 - 0.05 * sg + 0.3 * (np.abs(Y - cy + 0.4) < 0.4), 0, 1), outline=0.5)))
-        else:
-            for k in (-1.2, 1.2):
-                P.append((seg(X, Y, (x - 5.4, cy + k), (x + 5.4, cy + k * 0.4)) - 1.1, WOOD, dict(tone=0.56 + 0.12 * k, outline=0.5)))
+    P = [(np.maximum(np.abs(X - x) - 0.9, np.maximum(y - 2 - Y, Y - y - 42)), RED, dict(tone=0.62 + 0 * X, outline=0.5))]
+    for sg in (-1, 1):                                                  # leaves of the bay behind each
+        for dy in (14.5, 28.5):
+            P.append((blob(X, Y, [(x, y + dy - 1.4), (x + sg * 4, y + dy - 2.8), (x + sg * 8.2, y + dy + 0.2), (x + sg * 4, y + dy + 1.4)], 4), FIR, dict(tone=np.clip(0.70 - 0.08 * sg + 0.2 * (np.abs(Y - y - dy + 0.5) < 0.5), 0, 1), outline=0.6)))
+        P.append((blob(X, Y, [(x, y + 40), (x + sg * 2, y + 42), (x + sg * 3.6, y + 47), (x + sg * 1.4, y + 46)], 3), RED, dict(tone=0.55 + 0.1 * sg + 0 * X, outline=0.4)))
+    P += bow(X, Y, (x, y - 3), 0.66)
+    for i, dy in enumerate((7.2, 21.4, 35.4)):
+        cx, cy, rr = math.floor(x) + 0.5, math.floor((y + dy) / 1.2) * 1.2 + 0.6, 6.7
+        q, th = np.hypot(X - cx, Y - cy), np.arctan2(Y - cy, X - cx)
+        e = np.abs(np.mod(th * 8 / TAU + 0.5, 1) - 0.5)
+        e = 0.5 - e                        # 0.5: between two parts
+        gap = (0.5 - e) * TAU / 8 * q                                    # how far it is to the skin between them
+        lightly = 0.07 * ((X - cx) * -0.5 - (Y - cy) * 0.6) / rr
+        pulp = ramp(["#7c2c08", "#b84c0c", "#dc6c14", "#f49028"], np.clip(0.55 + 2 * lightly + 0.10 * np.clip(gap - 0.6, 0, 1), 0, 1))
+        peel = ramp(["#e0a050", "#fcd890", "#fff0c4"], np.clip(0.70 + 2 * lightly, 0, 1))
+        rind = ramp(["#7c2c08", "#c04c0c", "#ec7c18"], np.clip(0.50 + 3 * lightly, 0, 1))
+        c = np.where((np.where(np.abs(np.abs(X - cx) - np.abs(Y - cy)) < 2, gap < 0.40, gap < 0.56) & (q < 5))[..., None], peel, pulp)
+        c = np.where((q > 4.7)[..., None], peel, c)
+        c = np.where((q > 5.5)[..., None], rind, c)
+        c = np.where((q < 1.0)[..., None], rgb8("#3c1408"), c)
+        P.append((q - rr, c, dict(outline=0.8)))
     rgb, al = figure(P, X, Y, outline=0.65, line_=INKR)
-    p.put(w, rgb * 1.15, al)
+    p.put(w, rgb * 1.02, al, 0.75)
 
 
 TRUNK = (38, 416, 104, 456)
@@ -2966,10 +3029,43 @@ def coat_on_peg(p, x, y):
 
 
 def skis(p):
-    for x, y0, lean in ((52, 330, 5), (60, 334, 4)):
-        P = [(x + lean + 2, y0 - 2), (x + lean, y0 + 8), (x, 444)]
-        p.drop((x - 8, y0 - 6, x + 20, 448), lambda X, Y: stroke_(X, Y, P, 2.4), 3, 2, 3, 0.4)
-        p.solid((x - 6, y0 - 6, x + 14, 448), lambda X, Y: stroke_(X, Y, P, 2.3, 2.3), RED if x == 52 else HONEY, r=2, light=(0.8, -0.3), bias=0.0)
+    """His, red, an S on it; hers, pine, a star. Oiled wood, worn bare at the tips and where the boots stand; a strap and its buckle."""
+    s = p.s
+    for x, y0, lean, own in ((51.0, 326, 4.0, "S"), (60.5, 332, 3.0, "star")):
+        P = [(x + lean, y0 + 9), (x + lean * 0.6, 380), (x, 446)]
+        w = s.win(x - 8, y0 - 6, x + 16, 448)
+        X, Y = s.grid(w)
+        mid = x + lean * (1 - np.clip((Y - y0 - 9) / (446 - y0 - 9), 0, 1))         # the middle of it, line by line
+        tip = np.clip((y0 + 12 - Y) / 14.0, 0, 1)                      # the shovel: wider, then a point, bent to the wall
+        half = 2.9 + 0.7 * smooth(0, 0.35, tip) - 3.4 * smooth(0.45, 1.0, tip)
+        d = np.maximum(np.abs(X - mid) - half, y0 - 2 - Y)
+        s.shade(w, 0.5 * np.clip(0.5 - np.maximum(np.abs(X - mid - 3) - half, y0 - Y) / 3, 0, 1), (0.05, 0.015, 0.03))
+        u = (X - mid) / 2.9
+        grain = noise(X * 1.0, Y, (1.3, 17), 5 + int(x))
+        t = 0.52 + 0.24 * u + 0.20 * (grain - 0.5) - 0.22 * (np.abs(u - 0.02) < 0.22)
+        body_ = ramp(RED if own == "S" else HONEY, np.clip(t, 0, 1))
+        bare = ramp(HONEY, np.clip(0.74 + 0.2 * u + 0.3 * (grain - 0.5), 0, 1))
+        wear = smooth(0.30, 0.42, tip + 0.10 * (grain - 0.5))
+        rgb = lerp(body_, bare if own == "S" else ramp(RED, np.clip(0.62 + 0.25 * u, 0, 1)), wear)
+        band = np.abs(Y - y0 - 18) < 0.8                                 # a painted ring under the shovel
+        rgb = np.where(band[..., None], ramp(LINEN if own == "S" else SHAWL, 0.75 + 0.15 * u), rgb)
+        p.put(w, INK, aa(d - 0.85))
+        p.put(w, rgb * 1.12, aa(d))
+        gx, gy = round(x + lean * 0.75), y0 + 24.0
+        if own == "S":
+            for j, row in enumerate(LETTERS["S"]):
+                for i, c in enumerate(row):
+                    if c == "1":
+                        p.put(w, ramp(LINEN, 0.95), (np.floor(X) == gx - 1 + i) & (np.floor(Y / 1.2) == math.floor(gy / 1.2) + j))
+        else:
+            p.put(w, ramp(RED, 0.55), aa(star(X, Y, (gx + 0.5, gy + 3), 2.7)[0]))
+        by = 372 if own == "S" else 368                                 # the binding: a toe plate, a strap, a brass buckle
+        q = np.maximum(np.abs(X - mid) - 4.0, np.abs(Y - by - 0.12 * (X - mid)) - 2.6)
+        p.put(w, INK, aa(q - 0.8))
+        p.put(w, ramp(OLD, np.clip(0.44 + 0.07 * (X - mid) - 0.10 * (Y - by), 0, 1)) * 1.1, aa(q))
+        p.put(w, ramp(GOLD, 0.86), aa(np.abs(np.maximum(np.abs(X - mid - 1.2) - 1.3, np.abs(Y - by) - 1.5)) - 0.5))
+
+
 
 
 # ---------------------------------------------------------------------------- those who live up there --
@@ -3165,29 +3261,45 @@ def loft_runs(p):
     s.animate("sparks", s.win(140, 346, 180, y1 + 6), sparks, 8, 8, 95, zone=None, free=p.fluemask)
 
 
+SMOKEN = 23
+
+
 def roof_runs(p):
     s = p.s
 
     def smoke(X, Y, k):
-        """Puffs that swell as they climb. A pixel's story is WHEN a puff passes (one of 8) and how near the middle of
-        the plume it is (one of 3): 24 stories, 24 colours, and so every edge is exactly where it was drawn."""
-        h = CAPY - 2 - Y
-        x = FC + 1 + 0.10 * h + 0.0048 * h * h + 3.4 * np.sin(h / 19.0)
-        R = 5.6 + 0.150 * h
-        d = np.abs(X - x) / R
-        he = np.maximum(h + 0.42 * R * np.minimum(d * d, 1.1), 0)                         # a puff's front is round: its sides come later
-        ph = 3.7 * np.log1p(he / 26.0)
-        p = np.floor(np.mod(ph, 1.0) * 8)
-        q = np.mod(p - k, 8)                                            # 0: its front is here
-        swell = np.array([0.80, 0.98, 1.05, 1.02, 0.94, 0.84, 0.74, 0.70])[q.astype(int)]
-        fade = smooth(112, 58, h) * smooth(-1, 7, h)
-        lean = np.where(X < x, 0.10, -0.06)                             # the moon is on the left of it
-        edge, mid, core = swell * (0.55 + 0.45 * fade), swell * 0.80 * fade + lean, (swell * 0.62 + lean * 1.4) * fade
-        tone = np.array([2, 3, 4, 4, 3, 3, 2, 1])[q.astype(int)]          # light on its brow, dark behind it, where the next one comes
-        tone = np.clip(tone - np.where(d < core, 0, np.where(d < mid, 1, 2)), 0, 4)
-        rgb = np.stack([rgb8(c) for c in ("#36447e", "#4a5890", "#6270a2", "#7d8ab6", "#98a4c8")])[tone.astype(int)]
-        return rgb, 1.0 * (d < edge) * (h > 1) * (fade > 0.04)
-    s.animate("smoke", s.win(130, 0, 250, 92), smoke, 8, 19, 150, zone="top")
+        """Balls of smoke that swell as they climb, one to the left, one to the right, and overlap: what one sees is the round of
+        each against the next, lit by the moon on its left; no line goes across. In 8 frames each takes the place of the next but one."""
+        way = lambda h: FC + 1 + 0.10 * h + 0.0048 * h * h + 3.4 * np.sin(h / 19.0)  # noqa: E731
+        H = CAPY - 3 - Y
+        z, nx, ny = np.full(X.shape, -1.0, np.float32), np.zeros(X.shape, np.float32), np.zeros(X.shape, np.float32)
+        for i in range(-3, 14):
+            h = 30.0 * (math.exp((i + k / 4.0) / 5.2) - 1)
+            if h > 125:
+                continue
+            R = (5.4 + 0.140 * h) * min(1.0, 0.62 + 0.05 * max(h, 0)) * (1 - 0.55 * float(smooth(74, 122, h)))
+            x = way(h) + (0.30 if i % 2 else -0.30) * R
+            a, b = (X - x) / R, (h - H) / R
+            q = np.sqrt(np.maximum(1 - a * a - b * b, 0)) * R + 0.10 * R * (1 if i % 2 else 0)
+            on = (a * a + b * b < 1) & (q > z)
+            z, nx, ny = np.where(on, q, z), np.where(on, a, nx), np.where(on, b, ny)
+        t = 0.60 - 0.42 * nx - 0.30 * ny - 0.16 * smooth(50, 100, H)
+        return np.where((z > 0) & (H > 1), np.clip(t, 0.12, 1.0), -1.0).astype(np.float32)
+
+    frames = {}
+
+    def drawn(X, Y, k):
+        """A place that is smoke most of the time is smoke always, its darkest when no ball is there: so the sky is in no story."""
+        key = X.shape
+        if key not in frames:
+            q = np.stack([smoke(X, Y, i) for i in range(8)])
+            some = (q > 0).mean(0) >= 0.5
+            q = np.where(q > 0, q, 0.05)
+            q = q * 0.60 + 0.20 * (np.roll(q, 1, 0) + np.roll(q, -1, 0))       # softly from one to the next
+            frames[key] = (q, some)
+        q, some = frames[key]
+        return ramp(["#36447e", "#4d5b98", "#6b7ab0", "#8b99c6", "#aab6da"], np.floor(q[k] * 7.99) / 7), 1.0 * some
+    s.animate("smoke", s.win(130, 0, 250, 92), drawn, 8, SMOKEN, 170, zone="top")
 
     def twinkle(X, Y, k):
         rgb = np.zeros(X.shape + (3,), np.float32) + rgb8("#dfe8ff")
@@ -3243,7 +3355,7 @@ def roof_runs(p):
             rgb, al = np.where(new[..., None], col, rgb), np.maximum(al, a)
         return rgb, np.where(bx + 0.5 < smooth(92, 128, X), al, 0)
     blue = F.Scene.down(s.rgb)
-    s.animate("aurora", s.win(90, 0, 320, 108), aurora, 10, 36, 260, zone="top", free=(blue[..., 2] > blue[..., 0] * 1.5))
+    s.animate("aurora", s.win(90, 0, 320, 108), aurora, 10, 32, 260, zone="top", free=(blue[..., 2] > blue[..., 0] * 1.5))
     m = np.zeros((s.h, 320), bool)
     m[:118] = True
     s.snow("far", m, layers=((26, 1, 1.5, 0.75),), n=8, ms=100, zone="top", backs=2, seed=11, slant=0.12, tol=0.022)
@@ -3291,16 +3403,41 @@ def out_of_chimney(X, Y, laugh=False):
 
 TEAMS = [dict(), dict(rudolph=dict(eyes="shut")), dict(rudolph=dict(ear=1.0)), dict(gazer=dict(eyes="shut")), dict(gazer=dict(ear=1.0)), dict(lamps=dict(chew=1.0)), dict(lamps=dict(eyes="shut", chew=0.6)), dict(sleepy=dict(ear=1.2)),
          dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")), dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="happy")),                      # 8 9 she wakes
-         "aboard", "aboardlaugh", "gone"]
+         "aboard", "aboardlaugh", "burst", "cloud", "settle", "gone"]           # 12 13 14 15: the hoofs throw it up, it hides all of them, it comes down, and the roof is empty
+
+
+def snowburst(X, Y, high):
+    """What sixteen hoofs throw up: heaps of round puffs, left where the team is and right where the sleigh is. low, then high."""
+    P = []
+    low = [(-4, 184, 17), (14, 178, 18), (36, 176, 19), (58, 181, 18), (80, 178, 19), (100, 184, 16), (112, 194, 11), (4, 200, 18), (30, 200, 19), (56, 202, 18), (82, 201, 18), (104, 204, 11),
+           (322, 184, 18), (300, 180, 18), (278, 183, 17), (258, 189, 15), (244, 197, 10), (312, 201, 16), (286, 202, 17), (260, 204, 13)]
+    top = [(6, 116, 24), (34, 110, 23), (61, 118, 21), (85, 111, 22), (108, 119, 16), (0, 146, 25), (26, 140, 24), (52, 146, 24), (80, 142, 24), (106, 146, 17), (12, 166, 20), (44, 164, 20), (74, 164, 20), (102, 168, 16),
+           (322, 128, 23), (300, 124, 21), (280, 134, 19), (314, 152, 22), (288, 154, 21), (264, 160, 18), (248, 176, 13), (306, 170, 18), (274, 174, 17)]
+    rgb, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+    row = lambda a: sorted(a, key=lambda e: (round(e[1] / 24), -e[0]))  # noqa: E731 the far ones first, and each shows its shaded side
+    for x, y, q in (row(top) if high else []) + row(low):
+        a, b = (X - x) / q, (Y - y) / q
+        d = np.hypot(a, b)
+        t = np.where(np.hypot(a + 0.20, b + 0.26) < 0.84, 1.0, np.where(np.hypot(a + 0.10, b + 0.13) < 0.93, 0.89, 0.76))       # three flat tones, in crescents: long runs, few bytes
+        on = d < 1
+        rgb = np.where(on[..., None], ramp(FROST, t), rgb)
+        al = np.where(on, 1.0, al)
+    return rgb, al * (Y > 86) * (Y < 207)
 
 
 def team_pose(X, Y, k):
     q = TEAMS[k]
-    if q == "gone":                                                     # the lamps and the red nose are runs: they must be painted over with what is behind them
+    if q in ("gone", "burst", "cloud", "settle"):                       # the lamps and the red nose are runs: they must be painted over with what is behind them
         a = np.zeros(X.shape, np.float32)
         for x, y in p_lamps:
             a = np.maximum(a, 1.0 * (np.hypot(X - x, Y - y) < 5))
-        return behind[0], a
+        rgb = behind[0]
+        if q == "burst":                                                # they are still there: over them
+            rgb, a = team_pose(X, Y, TEAMS.index("aboard"))
+        if q != "gone":
+            c, al = snowburst(X, Y, q == "cloud")
+            rgb, a = np.where(al[..., None] > 0, c, rgb), np.maximum(a, al)
+        return rgb, a
     if isinstance(q, dict):
         return team(X, Y, q)
     rgb, al = team(X, Y, dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")))
@@ -3337,7 +3474,7 @@ def little_sleigh(X, Y, x, y, z=1.0, turn=-12.0):
     return rgb, np.maximum(aa(d * z), aa(np.minimum(red, sc) * z))
 
 
-WAY = [None, (196, 17, 0.84), (160, 25, 0.80), (124, 33, 0.76), (90, 40, 0.72), (58, 46, 0.68), (28, 52, 0.64), (2, 58, 0.60)]
+WAY = [None, (117, 60, 0.92), (96, 54, 0.88), (75, 49, 0.84), (55, 44, 0.80), (35, 40, 0.76), (14, 37, 0.72), (-8, 35, 0.68)]          # up from behind the chimney, over the moon, away: never through the smoke
 
 
 def mantel_mouse(X, Y, k):
@@ -3428,11 +3565,11 @@ def clips(p):
 
     def fn(X, Y, k):
         rgb, a = team_pose(X, Y, k)
-        return rgb, a if TEAMS[k] == "gone" else a * keep
+        return rgb, a if TEAMS[k] in ("gone", "settle", "cloud") else a * keep
     # she wakes, he climbs in, they go: one sequence, 16.6 seconds, so that what never meets is never paid for
     s.clip("team", w, fn, len(TEAMS), dither=0.0, seqs=dict(
         idle=[(0, 1300), (1, 120), (0, 800), (5, 240), (0, 240), (5, 240), (0, 240), (5, 240), (0, 900), (4, 170), (0, 170), (4, 170), (0, 1500), (3, 130), (0, 700), (7, 150), (0, 1200), (2, 170), (0, 170), (2, 170), (0, 900), (6, 140), (0, 700)],
-        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 2160), (12, 400)], away=[(12, 1000)]), hold="idle")
+        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 1700), (12, 280), (13, 620), (14, 420), (15, 400)], away=[(15, 1000)]), hold="idle")
     o = cast.out_clip(s, STANDS, ROOFZ, ("stand", "pat", "laugh"), None, free=clear_of_team(s, p))
     ow, ofn, no = s.win(118, 30, 232, 214), o["fn"], o["poses"]
     small = o["win"]
@@ -3455,7 +3592,7 @@ def clips(p):
     s.clip("him", ow, out, no + 5, dither=0.0, free=clear_of_team(s, p), seqs=dict(
         sq, out=[(0, 100), (1, 1700), (2, 1100), (1, 900), (3, 700)], tug=[(3, 300), (no + 3, 700), (no + 4, 420), (no + 3, 300), (no + 4, 420), (no + 3, 300), (no + 4, 800), (3, 300)], go=[(3, 200), (0, 300)]))
     s.lit_alone.append(ow)
-    s.clip("far", s.win(0, 0, 226, 78), lambda X, Y, k: little_sleigh(X, Y, *WAY[k], turn=-10) if k else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(WAY), dither=0.0, seqs=dict(
+    s.clip("far", s.win(0, 0, 226, 78), lambda X, Y, k: little_sleigh(X, Y, *WAY[k], turn=12) if k else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(WAY), dither=0.0, seqs=dict(
         fly=[(0, 100)] + [(k, 560) for k in range(1, len(WAY))] + [(0, 300)]))
     # the loft
     s.clip("flue", s.win(FLUE[0] - 4, FLUE[1] - 4, FLUE[2] + 4, FLUE[3] + 10), flue_scene, len(UPS), dict(up=[(0, 100), (1, 700), (2, 2100), (3, 1100), (2, 1100), (0, 100)]), free=p.fluemask, dither=0.0)
@@ -3503,7 +3640,7 @@ def clear_of_team(s, p):
     X, Y = s.grid(w)
     m = np.ones((s.h, 320), bool)
     for k in range(len(TEAMS)):
-        if TEAMS[k] != "gone":
+        if TEAMS[k] not in ("gone", "burst", "cloud", "settle"):
             m[s.small(w)] &= ~(s.down(team_pose(X, Y, k)[1]) > 0.02)
     return m
 
@@ -3537,7 +3674,7 @@ def lights(p):
     s.still = np.where(s.soft, 0.0, 1.0).astype(np.float32)
     # where the eye rests: k, how much its colours count when the palette is chosen; c, how much of the calm it gets. Logs, floor and stone get all of it
     for bb, k, c in (((24, 478, 76, 514), 2.0, 0.5), ((6, 510, 104, 660), 2.0, 0.55), ((0, 655, 92, 720), 2.4, 0.4), ((84, 512, 112, 556), 2.5, 0.35), ((142, 520, 178, 556), 2.0, 0.4), ((210, 512, 240, 556), 2.5, 0.35), ((84, 484, 114, 536), 1.5, 0.5),
-                     ((138, 484, 184, 530), 5.0, 0.3), ((82, 548, 238, 602), 2.4, 0.4), ((212, 492, 244, 532), 4.0, 0.25), ((234, 502, 316, 560), 2.0, 0.35), ((234, 502, 316, 524), 5.0, 0.35), ((192, 640, 224, 662), 2.0, 0.4), ((116, 616, 204, 664), 1.2, 0.5), ((282, 676, 320, 720), 1.5, 0.45),
+                     ((138, 484, 184, 530), 5.0, 0.22), ((94, 306, 122, 370), 4.0, 0.2), ((46, 322, 70, 400), 2.0, 0.35), ((0, 676, 44, 720), 4.0, 0.3), ((212, 490, 244, 534), 7.0, 0.3), ((82, 548, 238, 602), 2.4, 0.4), ((212, 492, 244, 532), 4.0, 0.25), ((234, 502, 316, 560), 2.0, 0.35), ((234, 502, 316, 524), 5.0, 0.35), ((192, 640, 224, 662), 2.0, 0.4), ((116, 616, 204, 664), 1.2, 0.5), ((282, 676, 320, 720), 1.5, 0.45),
                      ((84, 668, 130, 706), 1.5, 0.5), ((96, 678, 226, 718), 1.0, 0.7), ((236, 562, 290, 614), 1.5, 1.0),
                      ((36, 366, 118, 424), 4.0, 0.3), ((36, 412, 108, 458), 1.6, 0.45), ((70, 318, 98, 356), 12.0, 0.3), ((36, 314, 56, 354), 3.0, 0.4), ((98, 314, 122, 362), 3.0, 0.4), ((226, 268, 266, 324), 2.5, 0.35), ((206, 324, 234, 376), 2.0, 0.4),
                      ((206, 384, 292, 466), 3.5, 0.35), ((226, 324, 290, 388), 1.6, 0.5),
@@ -3583,7 +3720,7 @@ def script(p):
         ("loop", "mice", "bed"), ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("loop", "team", "away"), ("play", "him", "tug"), ("play", "him", "laugh"), ("play", "him", "go"),
         ("wait", 4.5), ("sfx", "bells"), ("wait", 4), ("sfx", "hoho"), ("wait", 5.0), ("sfx", "bells"), ("wait", 1.4), ("sfx", "hoho"), ("wait", 1.2),
         # sixteen hoofs in deep snow: it flies, for a moment one sees nothing at all, and the roof is empty
-        ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 3.0), ("sfx", "whoosh"), ("fade", "out", 0.7), ("mood", "hush", 0.2), ("wait", 1.2), ("fade", "in", 1.6), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
+        ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 3.0), ("sfx", "whoosh"), ("wait", 1.6), ("mood", "hush", 2.4), ("wait", 0.8), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
         ("sfx", "bells"), ("playw", "far", "fly"), ("wait", 5), ("play", "cat", "down"), ("loop", "cat", "gone"), ("play", "santa", "cat"), ("loop", "santa", "curl"),
         # down through the house: all are in bed but one. And home; the cat has moved
         ("loop", "winmouse", "wave"), ("cam", 200, 8), ("wait", 3), ("sfx", "snore"), ("wait", 4), ("cam", 400, 8), ("wait", 6), ("playw", "santa", "peep"), ("wait", 5), ("playw", "mrs", "wave@green"), ("wait", 6)]
