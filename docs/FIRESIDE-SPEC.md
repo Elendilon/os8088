@@ -62,7 +62,7 @@ document has them, the mood the first, unless the script put them back itself - 
 | `("oneof", a, b, ...)` | blocks of a, b, ... commands follow: one of them is run, by chance, the others skipped |
 | `("times", k, n)` | the next n commands are run k times; k may be `[low, high]`, by chance. Not deeper than 4 |
 | `("song",)` | waits until the song that is playing has ended; without music it goes on at once |
-| `("scene", name)` | fade out, another scene from its script's start, fade in; the music goes on |
+| `("scene", name)` | fade out, another scene from its script's start, fade in; the music goes on. A scene always begins FRESH, as its document has it (even when it is the same one again), so a script that ends with this owes nothing: no clip need be brought home, and no step from its last pose to its first exists |
 
 A block that `maybe`, `oneof` or `times` counts is whole commands, those inside it included (a `times` of 3 counts itself and its 3 where it stands in another block).
 
