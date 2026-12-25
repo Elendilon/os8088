@@ -7110,6 +7110,9 @@ Red then, and not this section's: `flipper-displays-herc` (mended: 105.5).
 
 ## 99. A flip with the ball on it (2026-12-23)
 
+*(118.10: `fffeel.py` then put the ball 8 units over the flipper's face - the radius was added twice - so
+every figure here is of a flipper meeting a ball in the air. With the ball on it: 118.10.)*
+
 The owner, on 86Box's 4.77 MHz 5150 with a VGA: 640K's flippers feel delayed and weak beside the
 browser's, mostly with the ball on the flipper; Event Horizon does too with the ball at every
 refresh, not without. The speed round had judged by late frames in a replay of 768: few, and it
@@ -7130,7 +7133,8 @@ steps**, so the game ran at two thirds of its speed just there: 0.90 to 0.95 ove
 `ffe_play`. The model takes the steps it always took, `FFQ_STEPS` a frame; how many of them an
 IMAGE has may now differ by a few.
 
-- **From the third step on, a step of an image with a flipper struck has to fit**: now, plus what
+- **From the third step on, a step of an image with a flipper struck has to fit** (from the fourth
+  in the image a flipper's key goes down in: 118.10): now, plus what
   the last step took, plus what an image needs after its steps, against its present. One that does
   not waits for the next image (`[ffe_owe]`), whose steps are the cheap ones: the ball has left. It is
   seen a quarter of a frame behind for one image.
@@ -7139,7 +7143,8 @@ IMAGE has may now differ by a few.
   figure over a refresh and a half is not taken.
 - **An image that was late is made up for**: half a frame's steps for each refresh over two.
 - An image pays three owed steps at most, when they fit, and eight are the most that are owed; the
-  rest is lost, as all of it was. A pause owes nothing.
+  rest is lost, as all of it was. A pause owes nothing. An owed step has the flippers' keys of the image
+  that owed it, and those of the image that takes it (118.10).
 - An image without a strike never puts off its own steps: on the ring cards those images are late
   by their rows, and late and made up for is better than slow.
 
@@ -7152,7 +7157,8 @@ a step with all of them awake, wait six busy images where they waited three. A s
 table's own hook alone (it is silent and says nothing on either table).
 
 **The key's way** needed nothing: the map is read at the frame's top and the steps are next, so a
-key down by then moves the flipper in that frame's image, two refreshes on.
+key down by then moves the flipper in that frame's image, two refreshes on. (With the ball lying on the
+flipper that image showed nothing: 118.10.)
 
 ### 99.3 Now
 

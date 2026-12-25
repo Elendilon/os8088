@@ -28527,18 +28527,33 @@ SOAK += (
           "show (FLIPPER-SPEC 64.7)",
           (("vga", 35), ("cga", 20), ("herc", 21)))
     + _ff("feel", ("fffeel.py", "--table", "eh"), _FF_SHIPPED,
-          "A flipper struck under the ball, twelve ways: is the flip on time, "
-          "does the game keep its clock through it, and does the flipper answer "
-          "in the next image (FLIPPER-SPEC 99)? A replay's late frames say "
-          "little: they fall on the flip, a few in 768. The VGA's are floors "
-          "here; box-flipper-feel-vga is 86Box's",
-          (("vga", 45), ("cga", 45), ("herc", 45)))
+          "A flipper struck with the ball ON it, fifteen ways - lying, rolling, "
+          "near the tip, arriving, and held, let down and flipped again: is the "
+          "flip on time, does the game keep its clock through it, and does the "
+          "flipper answer in the key's own image (FLIPPER-SPEC 99, 118.10)? A "
+          "replay's late frames say little: they fall on the flip, a few in 768. "
+          "Red on the engine before 118.10 on 640K: the key's image showed "
+          "nothing in 2 or 3 flips of 20. The VGA's are floors here; "
+          "box-flipper-feel-vga is 86Box's",
+          (("vga", 42), ("cga", 30), ("herc", 30)))
     + _ff("k640-feel", ("fffeel.py", "--table", "k640"), _FF_K640_SHIPPED,
-          "The same on 640K's four flippers, sixteen flips",
-          (("vga", 60), ("cga", 60), ("herc", 60)))
+          "The same on 640K's four flippers, twenty flips",
+          (("vga", 45), ("cga", 35), ("herc", 35)))
     + _ff("k640-feel-turbo", ("fffeel.py", "--table", "k640", "--turbo"), _FF_K640_SHIPPED,
           "...in Turbo, every card fitted: five steps a frame",
-          (("vga", 60),))
+          (("vga", 45),))
+    + _ff("swing", ("ffswing.py", "--table", "eh", "--taps", "1,2,0"), _FF_SHIPPED,
+          "How hard a flip throws: the model played from the state the key "
+          "found, with the steps and keys the guest had (every word of every "
+          "image must be the model's) and with each image's own steps - is the "
+          "ball's speed leaving the flipper what time gives it, for a Shift "
+          "down one image, two, and held (FLIPPER-SPEC 118.10)? Red on the "
+          "engine before: a step that was put off ran with the next image's "
+          "keys, and a one-image tap left the ball at 68% (640K: 43%)",
+          (("vga", 70),))
+    + _ff("k640-swing", ("ffswing.py", "--taps", "1,2,0"), _FF_K640_SHIPPED,
+          "The same on 640K's four flippers",
+          (("vga", 85),))
     + _ff("shift-tap", ("fftap.py", "--table", "eh"), _FF_SHIPPED,
           "A Shift tapped for 5 to 25 ms at 40 places of a frame, the ball on "
           "its flipper, both Shifts and both sets of keys: every one a flip, "

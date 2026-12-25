@@ -2670,8 +2670,15 @@ ffe_play:
     mov ah, al                  ; (the flippers' thunk: a key that went down or
     xchg ah, [ffe_in]           ; came up since the last image's input)
     xor ah, al
+    mov byte [ffe_smin], FFE_SMIN
     test ah, FFI_LEFT | FFI_RIGHT
     jz .nofx
+    mov bl, ah                  ; (A FLIPPER'S KEY WENT DOWN: this image has the three steps
+    and bl, al                  ; that take a flipper to its first pose, whatever they take -
+    test bl, FFI_LEFT | FFI_RIGHT ; with two, a ball lying on it had the image show nothing,
+    jz .fx                      ; and the flipper answered an image later: 118.10)
+    inc byte [ffe_smin]
+.fx:
     call ffe_flipfx
 .nofx:
 %ifdef FF_TEST
@@ -2693,10 +2700,16 @@ ffe_play:
     ; most, for the next image, whose steps are cheap; and an image that was late all
     ; the same is made up for (ffe_period). A step is a step: the model's are the
     ; same ones, only how many an image takes is not
-    xor al, al
+    ; A STEP THAT IS OWED KEEPS ITS FLIPPERS' KEYS (118.10): it is taken in a later image, and
+    ; had that one's keys alone - a Shift tapped with the ball on the flipper was down for 2
+    ; or 3 steps of its image's 4, and the ball left at half the speed. [ffe_okeys] has two bits a
+    ; step owed, the oldest lowest; an owed step has them AND the keys of the image that takes
+    ; it (a key that goes down is answered at once, as it was)
+    xor ax, ax
     test byte [ffe_set], FFS_STILL
     jz .go
     mov [ffe_owe], al
+    mov [ffe_okeys], ax
     jmp .place
 .go:
     mov al, [ffe_owe]           ; (FFE_OWIMG of them an image: more is seen as a jump)
@@ -2706,17 +2719,35 @@ ffe_play:
 .ow:
 %ifdef FF_TEST
     cmp byte [ffe_tgo], 3       ; (a replay's images have the steps they had)
-    je .fixed
+    jne .nfix
+    xor al, al
+.nfix:
 %endif
     add cl, al
     sub [ffe_owe], al
     mov [ffe_ex], al
-.fixed:
     mov ax, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jnz .sl
     shl ax, 1
 .sl:
+%ifdef FFE_STRIKE3
+    ; A STRIKE THAT LASTS (118.10; a knob, off): steps are put off for the next image because
+    ; its steps are cheap - the ball has left. With the ball ON the flipper it has not: the next
+    ; image is struck in every step too, takes two or three again, and the swing is seen at half
+    ; its speed. So the image after one that put steps off for a strike may be a refresh longer:
+    ; it takes its own steps and those owed if they fit THREE refreshes, and ffe_period makes
+    ; that refresh up. The one after it is held to two again
+    xor bl, bl
+    xchg bl, [ffe_put]
+    mov [ffe_lng3], bl
+    or bl, bl
+    jz .sl2
+    add ax, [ffe_k + FFK_REFP]
+    jnc .sl2
+    mov ax, 0FFFFh
+.sl2:
+%endif
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
     mov byte [ffe_sn], 0
@@ -2746,7 +2777,8 @@ ffe_play:
     jbe .fits
 .full:
     pop cx
-    cmp byte [ffe_sn], FFE_SMIN
+    mov al, [ffe_sn]
+    cmp al, [ffe_smin]
     jb .take
     cmp byte [ffe_nk], 0        ; (its own wait only when a flipper is struck: any
     jne .defer                  ; other is cheap, and an image late is made up for
@@ -2757,19 +2789,58 @@ ffe_play:
     cmp byte [ffe_tgo], 3
     je .take
 %endif
+%ifdef FFE_STRIKE3
+    cmp byte [ffe_nk], 0        ; (put off for a strike, in an image held to two refreshes:
+    je .d0                      ; the next may be longer)
+    cmp byte [ffe_lng3], 0
+    jne .d0
+    inc byte [ffe_put]
+.d0:
+%endif
+    mov al, [ffe_ex]            ; CL steps wait. AL = those of them that were owed already
+    sub al, [ffe_sn]            ; (their keys are in [ffe_okeys] still), CH = its own: owed
+    jae .d1                     ; with this image's keys, behind every one that is owed
+    xor al, al
+.d1:
+    mov ch, cl
+    sub ch, al
+    add al, [ffe_owe]           ; AL = the steps [ffe_okeys] holds
     add cl, [ffe_owe]
     cmp cl, FFE_OWMAX
     jbe .owe
     mov cl, FFE_OWMAX
 .owe:
     mov [ffe_owe], cl
+    mov bl, [ffe_in]
+    and bx, FFI_LEFT | FFI_RIGHT
+    jz .place                   ; (no flipper's key is down: nothing to keep)
+    or ch, ch
+    jz .place
+    mov cl, al
+    shl cl, 1
+    shl bx, cl                  ; (a step past the eighth falls off the word: it is lost)
+.dq:
+    or [ffe_okeys], bx
+    shl bx, 1
+    shl bx, 1
+    dec ch
+    jnz .dq
     jmp short .place
 .fits:
     pop cx
 .take:
-    inc byte [ffe_sn]
-    push cx
     mov al, [ffe_in]
+    mov ah, [ffe_sn]
+    inc byte [ffe_sn]
+    cmp ah, [ffe_ex]            ; (the owed ones are an image's first)
+    jae .own
+    mov bx, [ffe_okeys]
+    shr word [ffe_okeys], 1
+    shr word [ffe_okeys], 1
+    and bl, FFI_LEFT | FFI_RIGHT
+    or al, bl
+.own:
+    push cx
 ..@ffe_t_phys0:
     call [ffth + FFTH_STEP]
 ..@ffe_t_phys1:
@@ -3577,7 +3648,13 @@ ffe_slim:   dw 0                ; when an image has to be ready
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
+ffe_okeys:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
 ffe_sn:     db 0                ; steps this one has had
+ffe_smin:   db 0                ; ...and those it has whatever they take
+%ifdef FFE_STRIKE3
+ffe_put:    db 0                ; the last image put steps off for a strike
+ffe_lng3:   db 0                ; ...so this one may be a refresh longer
+%endif
 ffe_kel:    dw 0                ; ffe_passed's count, for ffe_kwait
 ffe_bdir:   db 0
 ffe_tgo:    db 0                        ; (the test build's: 1 run a batch, 2
