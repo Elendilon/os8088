@@ -877,9 +877,11 @@ fs_ret:                         ; (fs_frame's way out with no arm, or paused)
 ; dropped, not chased), then the arm's output is sent ONCE.  CLOBBERS AX, BX,
 ; CX, DX, SI AND DI (FLIPPER-SPEC 118.8: its two callers, the spine's frame
 ; and the probe, load each of them afresh after it, and saving the six was
-; 162 clocks of every frame); ES, BP and DS as they came.  fs_tp is where
-; tests/ffprobe/ffp4.py stops a guest to hold its state to the model's, and
-; it prices a frame's sound from here to ..@fs_t_end.
+; 162 clocks of every frame); ES, BP and DS as they came.  ..@fs_t_end is
+; where tests/ffprobe/ffp4.py stops a guest to hold its state to the model's,
+; and it prices a frame's sound from here to there. (Not a name of its own:
+; a global label nothing jumps to is an entry to tools/stkbalance.py, and a
+; `ret` behind `pop es` entered there is one word short.)
 fs_frame:
     cmp byte [fs_arm], FS_A_NONE
     je fs_ret
@@ -918,7 +920,6 @@ fs_frame:
 .run:
     call fs_steps               ; CX sub-ticks, then the arm's output (bzs_run)
     call fs_output
-fs_tp:
 ..@fs_t_end:
     pop es
     ret
