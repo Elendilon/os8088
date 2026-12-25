@@ -2355,7 +2355,70 @@ ffv_bands:
     mov cx, ax                  ; the band's lines: AX, CX
     add cx, FV_XBAND
     cmp cx, [ffv_bz]
-    jbe .z
+    ja .y
+    cmp ax, [ffv_bl]
+    jb .z
+    cmp byte [ffv_bdst], 0
+    jne .z
+    ; A WHOLE BAND TO THE GLASS, clear of the ring's end: its rows straight, with no
+    ; call (0.4k clocks a band less: FLIPPER-SPEC 118.9)
+    xor ax, ax
+    mov al, dl
+    add ax, bx
+    and ax, FV_RING - 1
+    mov di, ax                  ; DI = the place
+    mov al, dh
+    sub al, dl
+    xor ah, ah                  ; AX = bytes
+    mov bp, FV_RING
+    sub bp, ax                  ; BP = from a line's end to the next bank's
+    lea cx, [bp - (FV_XBAND / FV_RL - 1) * FV_RB]
+    cmp di, cx
+    ja .w                       ; (it crosses the ring's end)
+    mov bx, [ffv_bw]
+    sub bx, ax                  ; BX = from a line's end to the next's start
+    xor dh, dh
+    add si, dx
+    mov dx, ax
+    mov ah, FV_XBAND / FV_RL
+    push ds
+    mov ds, [ffv_sseg]
+    shr dx, 1
+    jc .fo
+.fe:
+%rep FV_RL
+    mov cx, dx
+    rep movsw
+    add si, bx
+    add di, bp
+%endrep
+    add di, (FV_RB - FV_RL * FV_RING) & 0FFFFh
+    dec ah
+    jnz .fe
+    jmp short .fx
+.fo:
+%rep FV_RL
+    mov cx, dx
+    rep movsw
+    movsb
+    add si, bx
+    add di, bp
+%endrep
+    add di, (FV_RB - FV_RL * FV_RING) & 0FFFFh
+    dec ah
+    jnz .fo
+.fx:
+    pop ds
+    jmp .n
+.w:
+    pop bx                      ; (as it was: the long way)
+    pop ax
+    push ax
+    push bx
+    mov cx, ax
+    add cx, FV_XBAND
+    jmp short .z
+.y:
     mov cx, [ffv_bz]
 .z:
     mov di, [ffv_bl]            ; (the first band's lines above them: seldom)

@@ -1176,7 +1176,7 @@ across the sync), the clock group.
 
 ### 19.3 The picture is left behind (CGA, Hercules)
 
-*(Section 90: it is brought up to date in a frame's slack too, and the list's walk is two compares an entry.)*
+*(Section 90: it is brought up to date in a frame's slack too, and the list's walk is two compares an entry. Section 118.9: the ball's box no longer brings it up to date for a sprite whose box meets no other's - that sprite is laid over the box from the store.)*
 
 A change goes to the glass straight from the pose store; the RAM picture is
 brought up to date only where something reads it - the ball's box
@@ -5998,13 +5998,14 @@ is always among them, but for rows left for after the sync (section 7).
 - **Rows ahead** (`ffv_ahead`: `FFV_HALF` with CX = 4, AX = the PIT counts there are).
   The engine's `ffe_ahead` calls it after the displays' late pass, until it answers
   CF = 1 or the sync is `FFE_AHMARG` counts off; the Shifts are sampled between calls
-  and in what is left. One thing a call, the first of these there is time for: rows on
+  and in what is left. One thing a call, the first of these there is time for: a
+  sprite whose rows beside the view wait to be mended (118.9); rows on
   the side the view is going, or on both sides of one that stands (6 and 3 a side); a
   sprite the picture is behind for (19.3); a flipper's spans (90.3); a blur frame's
   outline (90.4). A row on the glass, or about to be, is never written over.
 - **What changes a line beside the view cuts the range back** to the view's side of it
-  (`ffv_vtrim`): a sprite told or committed, a loose thing's cell, a display's row, the
-  ball's old box where the view has left it. A sprite owed when the view moves does so
+  (`ffv_vtrim`): a sprite committed, or told and not to be mended there (118.9), a loose
+  thing's cell, a display's row, the ball's old box where the view has left it. A sprite owed when the view moves does so
   for the rows the view leaves (`ffv_leave`). Those rows are written again before they
   show.
 - **`FFV_HALF` CX = 3** (67.4) waits only for rows that are still to be written.
