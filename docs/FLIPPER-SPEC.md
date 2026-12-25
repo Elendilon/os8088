@@ -4425,7 +4425,9 @@ the entry's spread alone.
   so the scroll row the view is about to lose keeps the old pose for the
   refresh the old view is still shown. Two lines of a lamp at the view's
   bottom or top edge, a sixtieth of a second, while the view pans. It is
-  the wheel's in a game too; counted by the check, not failed.
+  the wheel's in a game too; counted by the check, not failed. *(Section
+  118.15: a commit is of the view shown as well as of the next, the lamp is
+  whole, and the check fails one that is not.)*
 
 ### 64.7 640K's attract: a PC left alone (2026-12-23)
 
