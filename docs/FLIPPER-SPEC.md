@@ -9610,3 +9610,95 @@ counts (ticked) and 3,808 (not). With the old lines back the VGA's is red.
 **Not run**: any real machine. A real 7.16 MHz 8088's count, and what it holds, are reckoned; a real V20's count is
 not known. The CGA and the Hercules have no figure from exact clocks at the line: MartyPC's CGA stops at
 14.3 MHz and the reckoning is the VGA's.
+
+### 118.15 What the rows found
+
+The pass's rows ran once over the merged tree: 247, every Flipper row and the sound driver's. 234 were green. Two could
+not start for want of kern_mega's disks and are green with them; one was stopped on a time it had been given wrongly,
+its lamps right. **Nine said WRONG, none of them a row an agent had run**: six of help's, two of 640K's attract, the
+Hercules's displays. Four causes, each a commit of the pass, each found by running the row at the commits between.
+
+- **A key at a frame's top waited a frame** (118.6). The frame asked whether a key had moved as its first instruction.
+  Before, it copied the map every frame, 123 to 670 clocks from its top, and read the Shifts' latch at 742: a key whose
+  interrupt came in those clocks was that frame's. Asked at clock 0 it was the next frame's, help's key and a flipper's
+  alike: one press in 200 to 500 at half refresh, one in 100 to 250 at every refresh, 28.6 or 14.3 ms each. The help
+  rows press H with the game stopped at the frame's top and compare the engine across help; the frame that ran before
+  help opened was their red. Across help itself the game took no step, then or now. `ff_place` is now called first and
+  the gate asked behind it, 440 clocks in: no clock in a frame with no key, 3 bytes of the spine.
+  `tests/flipper/ffkeyat.py` (`flipper-key-frame-vga`, `-cga`) holds it: both Shifts, Z and M down at the frame's top and
+  120 and 250 clocks into it are that frame's - the engine has the key and the flipper has moved at its end - and in
+  the engine's frame, behind it and behind the sound the next frame's; both tables, 48 keys a card. `fffeel.py` counts
+  a flipper's answer from the frame the key is seen in and `fftap.py` asks for a flip within four frames: neither could
+  see a key a frame late.
+- **The shaft's lamps were the slow blink** (118.7). `ffk_lampw` kept the blinks as the lamps have them in DX. DL was
+  `ffk_opmask`'s answer for `ffk_lampv`: the captive ball's five lamps were the slow blink as it last stood (the first)
+  and dark (the rest), on every card. `flipper-k640-attract-games-vga` met it as a lamp lit in a game begun from
+  attract. BX has the blinks. `flipper-k640-captive-*` judges the five as the engine has them: each lit in some image,
+  none in an image the ball has not been that high.
+- **A turn with no end** (118.13). The turn put off because the colours had waited began the count of full walks
+  again, and the third full walk put it off again. While images were full two in three - a page of the displays on its
+  way, the view on a long road - no lamp was worked out and no loose thing's cell made. As attract began again after a
+  game the levels' lamps were three images late. The turn is put off once (`[ffk_turn]`'s top bit), and only by an
+  image that is not full; one that `FFK_WAITS` full walks have waited for is taken, its colours with it, as before
+  round two. 16 bytes of 640K's code; 214 of its room left on the VGA. The flips (`fffeel.py`, MartyPC, 4.77 MHz, half
+  refresh, 216 frames, before / now): plain 0 / 0 late, every card 0 / 1, Turbo 7 / 5.
+- **A row's premise.** `ffk2.py --pages` opened help two images after VIDEO's third card, with the look told and its
+  colours owed. A full image tells the colours nothing (118.13): on the VGA, with the view on its way, the look is told
+  seven images after the card. The row waits for the look to be told. On the glass a card's look begins up to a sixth
+  of a second later than it did while images are full.
+
+**The display out of view starved through a pause** (`flipper-displays-herc`: PAUSED not on the upper display's
+bytes 1.8 s on, 52 images behind, the longest run 46; the view came to it and 13 images of the glass had last
+second's words). 118.12 holds the late pass on a CGA and a Hercules while a flipper is at work, and says 55's
+wait bounds it. Two things were taken for granted:
+
+- 55's bound is a budget to `FFV_DSHOW`. On those cards `FFV_DSHOW` writes the display shown. The other display
+  is written by `fd_write2`, and `FFV_DLATE` alone calls it: held, it had no bound.
+- `[ffe_hot]` is counted down by `ffe_play`'s steps and stands while none is taken. The script's last flip is
+  eight images before its pause: the count stood at 1 for the pause's 54 images.
+
+The row is red at 4370fe7b7 and green at its parent; the CGA's is green because its pause falls a few images
+later against that flip. Round one's rows beside the view (118.9) had no part.
+
+**The other display waits twelve passes for a flipper and no more** (`ffe_dlate`, `[ffe_dhold]`, `FFE_DHOLD`).
+The display shown is held as it was: its bound is `ffe_display`'s. The other display is held while
+`[ffe_dhold]` is under 12; then it is owed, and the next pass with the time writes it alone (`FFV_DLATE` with
+DX = 1, as with a ball's box by the display shown), whatever the flipper does. The count begins again when a
+pass writes rows, when no flipper works and when nothing is owed. A pass is one a frame at either rate: 0.40 s
+on a CGA, 0.48 s on a Hercules. Twelve is `FFE_HOTN` and four: a stroke strikes in four images at most
+(640K's upper flipper, the ball lying on it) and the last holds eight, so no image of a flip pays - in
+`fffeel.py`'s flips the count reaches 7. Such a pass leaves `[ffe_dage]` as it was (one in twelve would keep the
+display shown's bound from coming due) and sets `[ffe_dlw]` only when it wrote: set by a call that wrote
+nothing, no Shift was sampled until the next frame's top and the flipper answered a refresh later.
+
+| | 4370fe7b7's parent | the merged tree | now |
+|---|---|---|---|
+| `flipper-displays-herc`: the upper display out of view, images behind (the longest run; 25 allowed) | 0 | 52 (46) | 6 (6), four runs |
+| ...the view came to a display that was not the model's, of 17 | 0 | 1, for 13 images | 0 |
+| `FFE_DHOLD` 255 | | | 52 (46): red |
+
+Measured with it, the merged tree / now. 86Box, an 8088 at 7.16 MHz, every refresh, three runs: a Hercules's flips
+0 of 102 and 0 of 156 / the same; a CGA's 0 of 144 and 0 of 192 / the same; the replays 0 of 744 but for 1 in two
+CGA runs of 640K. MartyPC at 4.77 MHz, the replayed games' 768 frames at half refresh, late: 640K 0 and 1 / 0 and
+2 (CGA, Hercules), Event Horizon 0 and 0 / 0 and 0; the late pass 17.7k and 18.0k clocks a frame / 18.0k and
+18.1k. `fffeel.py` on 640K, late of 216, five runs: the Hercules 2 to 4 / 4 to 6, the CGA 2 to 4 / 3 to 7, the
+clock 0.99 and 0.92 to 0.97 at worst on both. No pass of those flips is one the cap owes; the frames that differ
+are flips in which one of 640K's pages changes as the key comes (ten rows wait, held, and a CGA's image is 160k
+clocks of 159k), and its pages fall a frame apart in the two builds from one compare with the clock. The merged
+tree has those frames late when its pages fall so. `fffeel.py` on 640K is that far apart between builds that do
+the same in every flip.
+
+The engine is 59,376 bytes (59,312), the test engine 64,272 of 65,024. The modules are byte for byte what they
+were; no cluster.
+
+**`ffe1.py`'s `setting()`** read `[ffe_set]` wherever the guest stopped. Inside a frame that every refresh made
+one image `FFS_RATE2` is out of the byte and `FFS_ONE` in it (118.12): a press of 2 that was taken was reported
+lost, and three running end a row. `flipper-k640-played-cga` on the merged tree, 12 runs: reported in 5, three
+running in 1. It reads `FFS_ONE` as every refresh now.
+
+**Left.** `flipper-k640-played-cga` on the merged tree has a wrong image in 4 runs of 12, by which of the hand's
+games the boot's clock gives: 6 pixels at image 1019 (x 286 to 291, lines 171 to 187) and 13 at image 1183. Not
+the displays', and not looked into here. `[ffe_hot]` still stands through a pause and attract for its other
+readers (the camera's three quarters of a refresh, 640K's page turn). A late pass that calls `FFV_DLATE` and
+writes nothing sets `[ffe_dlw]` on the VGA and for a ball's box by the display shown, and that frame's wait
+samples no Shift.
