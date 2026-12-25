@@ -3692,7 +3692,7 @@ def script(p):
         # an evening at home. He warms his feet, she knits; whatever happens, happens
         # (the first quarter of a minute is only the rocking, his toes and the fire: behind it the loader makes the others ready)
         ("cam", 400, 0.1), ("wait", 16), ("playw", "mrs", "blink"), ("wait", 3), ("play", "santa", "look"), ("playw", "mrs", "santa"), ("wait", 3)]
-    s.script += block(*small[1:]) + [("wait", 3)]
+    s.script += block(*small[1:]) + [("wait", 7)]
     s.script += [
         # upstairs meanwhile
         ("cam", 200, 7), ("wait", 2), ("playw", "toes", "run"), ("wait", 3), ("sfx", "snore"), ("playw", "owl", "watch"), ("wait", 2), ("playw", "elf", "stir"), ("wait", 2), ("playw", "toes", "run"), ("wait", 2), ("cam", 400, 7), ("wait", 4),
