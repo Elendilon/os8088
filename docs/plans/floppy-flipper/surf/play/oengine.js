@@ -3,8 +3,9 @@
 //               carries it along, one way or the other (side: 1 to the right)
 //   two ways    a flipper with `down` swings up if the ball is above it when its key is pressed, down if below
 //   the dunk    Space: he smacks a floating ball under. Where it floats is where it goes: the middle, or down a lane
-//   the push    a fin's key when the ball floats where that fin is not: he kicks water at it, and it goes AWAY from that
-//               side. Each push on one float is weaker than the last; whatever knocks the ball off the surface rests him
+//   the push    a key when the ball floats where that key's fin is not: he kicks water at it from the other side, and it
+//               goes the WAY THE KEY SAYS. Three to a float, each weaker than the last; whatever knocks the ball off the surface rests him
+//   one way     a fin that swings one way only lets a ball by from its back: it plays the ball that comes to rest on it
 //   breath      a ball under water has so long; then it goes flat and sinks
 //   waves       a crest crosses the surface from the left: a small one tosses the ball, a big one is ridden
 // Like its parent it proves a layout and a feel, not the 8088. World pixels and LINES in, true units inside.
@@ -12,7 +13,7 @@
 const FF = typeof module !== 'undefined' ? require('../../retro/play/engine.js') : root.FF;
 const {A, HZ, R} = FF, SUB = 3, DT = 1 / HZ / SUB, G = 306, VMAX = 854, E = {metal: 0.45, rubber: 0.65, flip: 0.35, soft: 0.2}, D2R = Math.PI / 180;
 // what the sea is made of, in one place, to be tuned. Units a second.
-const SEA = {line: 308, lift: 150, drag: 0.55, bob: 3.2, drift: 60, flow: 46, up: 0.064, down: 0.12, dunk: 440, aim: 2.2, wait: 1.2, push: [125, 105, 85, 65, 45], again: 0.35};
+const SEA = {line: 308, lift: 150, drag: 0.55, bob: 3.2, drift: 60, flow: 46, up: 0.064, down: 0.12, dunk: 440, aim: 2.2, wait: 1.2, push: [120, 85, 50], again: 0.35};
 
 class Builder extends FF.Builder {
   // angles in degrees as on the glass: 0 right, 90 down. up / down: how far it swings each way (down 0: it only kicks up)
@@ -33,8 +34,9 @@ class Game extends FF.Game {
   step(keys) { this.press = keys & ~this.last; const b = this.b, w = this.wet();
     if (this.press & 4 && b.st === 'free' && !this.over && this.t > (this.dunked || 0) + SEA.wait) { this.slap = this.t; if (w > 0 && w < 1 && b.x > 78 && b.x < 242) { this.dunked = this.t; b.vy = SEA.dunk; b.vx = (b.x - 160) * SEA.aim; this.emit2 = 'dunk' } else this.emit2 = 'smack' }
     if (Math.abs(b.y - this.sea) > 30 || b.st !== 'free') this.pushes = 0;
-    else if (this.press & 3 && (this.press & 3) < 3 && w > 0 && w < 1 && !this.flat && this.t > this.pushed + SEA.again) { const d = this.press & 1 ? 1 : -1, f = this.T.flips.find(q => q.key === (this.press & 3) && q.up && q.down), u = (b.x - f.px) * d;
-      if (u < 0 || u > f.len + 10) { const v = SEA.push[Math.min(this.pushes++, SEA.push.length - 1)]; this.pushed = this.t; b.vx = d * Math.max(v, b.vx * d); this.pushd = d; this.emit2 = 'push' } }
+    else if (this.press & 3 && (this.press & 3) < 3 && w > 0 && w < 1 && !this.flat && this.t > this.pushed + SEA.again && this.pushes < SEA.push.length) { const d = this.press & 1 ? -1 : 1, f = this.T.flips.find(q => q.key === (this.press & 3) && q.up && q.down), u = (f.px - b.x) * d;
+      if (u > f.len + 10) {                                  // (over that key's own fin the key is the fin's; past its shoulder it would only push it out)
+        const v = SEA.push[this.pushes++]; this.pushed = this.t; b.vx = d * Math.max(v, b.vx * d); this.pushd = d; this.emit2 = 'push' } }
     super.step(keys); if (this.emit2) { this.emit(this.emit2, this.pushd); this.emit2 = '' } }
   get dunking() { return this.t < (this.dunked ?? -9) + 0.22 }
   sub(keys) {
@@ -64,6 +66,7 @@ class Game extends FF.Game {
     for (const c of T.hulls || []) { const rx = c.rx + R, ry = c.ry + R, u = (b.x - c.x) / rx, v = (b.y - c.y) / ry, q = Math.hypot(u, v); if (q < 1) { let nx = u / rx, ny = v / ry; const n = Math.hypot(nx, ny) || 1; nx = q ? nx / n : 0; ny = q ? ny / n : 1; const f = (1 / (q || 1) - 1) * Math.hypot(b.x - c.x, b.y - c.y); this.hit(c, nx, ny, Math.min(6, f + .01)) } }
     for (const m of T.movers) if (m.on && m.cool <= 0) { const nx = b.x - m.x, ny = b.y - m.y, d = Math.hypot(nx, ny); if (d < R + m.r) { m.cool = 0.6; this.hit({mat: 'rubber', id: m.id, soft: 1, kick: m.kick || 0}, nx / (d || 1), ny / (d || 1), 0) } }
     if (!this.flat) for (const f of T.flips) { if (!f.on || this.dunking && f.up && f.down) continue; const ca = Math.cos(f.a), sa = Math.sin(f.a), rx = b.x - f.px, ry = b.y - f.py, q = Math.min(1, Math.max(0, (rx*ca + ry*sa) / f.len)), nx = rx - ca*f.len*q, ny = ry - sa*f.len*q, d = Math.hypot(nx, ny), rad = R + f.r0 + (f.r1 - f.r0) * q;
+      if (!(f.up && f.down)) { const back = (ry * ca - rx * sa) * f.side * (f.up ? 1 : -1) > 0; if (d >= rad) f.by = back; else if (f.by) continue }
       if (d < rad) { const ux = nx / (d || 1), uy = ny / (d || 1), cx = rx - ux * R, cy = ry - uy * R, sx = -f.w * cy, sy = f.w * cx, rv = (b.vx - sx) * ux + (b.vy - sy) * uy; b.x += ux * (rad - d); b.y += uy * (rad - d);
         if (rv < 0) { const j = -(1 + (rv < -40 ? E.flip : 0)) * rv; b.vx += ux * j; b.vy += uy * j; if (Math.abs(f.w) > 1 && (keys & f.key)) { this.touch = this.t; this.pushes = 0; this.emit('flip', f.name) } } } }
     for (const z of T.zones) { const i = z.on !== false && b.x > z.x0 && b.x < z.x1 && b.y > z.y0 && b.y < z.y1; if (i && !z.inside && b.st === 'free') { z.inside = true; this.emit(z.id) } else z.inside = i } }
@@ -80,7 +83,7 @@ class Auto {
   keys() { const g = this.g, b = g.b; let k = 0;
     if (b.st === 'wait') { if (!this.pull) this.pull = 20 + this.rnd() * 130 | 0; if (--this.pull > 1) return 1; if (this.pull === 1) return 0; this.pull = 0; return 0 }
     // the push: past a fin's shoulder, that side's key, after a moment to see it, and again as long as it takes
-    const edge = b.st === 'free' && !g.flat && g.wet() > 0 && g.wet() < 1 && !this.nopush ? (b.x < 84 ? 1 : b.x > 236 ? 2 : 0) : 0;
+    const edge = b.st === 'free' && !g.flat && g.wet() > 0 && g.wet() < 1 && !this.nopush ? (b.x < 84 ? 2 : b.x > 236 ? 1 : 0) : 0;
     if (!edge) this.edge = 0; else { if (this.edge !== edge) { this.edge = edge; this.see = g.t + .2 + this.rnd() * .4; this.blind = this.rnd() < this.miss } if (!this.blind && g.t > this.see) { if (g.t > this.see + .08) this.see = g.t + .3 + this.rnd() * .3; return edge } return 0 }
     if (this.dunk) k |= this.dunk(g) ? 4 : 0;
     g.T.flips.forEach((f, i) => { const s = this.s[i]; if (s.hold > 0) { s.hold--; k |= f.key; if (!s.hold) s.rest = 14; return } if (s.rest > 0) { s.rest--; return } if (b.st !== 'free' || !f.on) return;
