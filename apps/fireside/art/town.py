@@ -1697,8 +1697,8 @@ HERO = (244.0, 152.0)
 BEATS = 6
 
 
-GLIDE_IN = (168, 78, 18)                                                # how far from his place, at the right, a step at a time
-GLIDE_OUT = (18, 92, 206)
+GLIDE_IN = (200, 84)                                                    # how far from his place, at the right, a step at a time. Every step
+GLIDE_OUT = (100, 230)                                                  # writes him anew, a small one as many pixels as a large one: these fit video memory
 
 
 def hero_poses():
@@ -1723,11 +1723,11 @@ def hero_poses():
     for i in range(n):
         f = i / (n - 1.0)
         new(330, at=(64 + 276 * f, 190 - 112 * f ** 0.8), S=0.15 + 0.07 * f, tilt=16 - 8 * f, beat=i * 2, santa="fly%d" % (i % 2), mirror=True)
-    go(1500, 0)
+    go(1700, 0)
     mark["enter"] = now
     for i, d in enumerate(GLIDE_IN):
         q.append(dict(slide=(1, d, 0)))
-        go((220, 220, 280)[i], len(q) - 1)
+        go((240, 280)[i], len(q) - 1)
 
     def beats(n, ms=160):
         """n times round the gallop, and all legs out."""
@@ -1754,8 +1754,8 @@ def hero_poses():
     mark["leave"] = now
     for i, d in enumerate(GLIDE_OUT):
         q.append(dict(slide=(1, -d, 0)))
-        go((280, 240, 220)[i], len(q) - 1)
-    go(300, 0)
+        go((280, 240)[i], len(q) - 1)
+    go(520, 0)
     mark["gone"] = now
     return q, {"fly": fly}, {k: v / 1000.0 for k, v in mark.items()}
 

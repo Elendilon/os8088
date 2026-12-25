@@ -890,7 +890,7 @@ class Scene:
         """The spare video memory, where a cell takes a quarter of the time: first to the clips that hold on in a loop that would else
         take over a thirtieth of all the time there is, so that its steps are about as quick as each other; then to the steps that the beam catches: one that takes
         several refreshes is seen to wander down the picture, so what counts is how much of that is saved in the whole show, for
-        the addresses it takes. What is left goes to the cels that are made the most often."""
+        the addresses it takes. What is left goes to parts of the longest steps, and then to the cels that are made the most often."""
         room = VBYTES - self.doc.lines * 80
         cels = [k for c in self.clips for k in c.cels.values()]
         self.vused = 0
@@ -933,6 +933,11 @@ class Scene:
             if not best:
                 break
             give(best[1])
+        while True:                             # (a part of a long step makes it shorter too: the longest of them first)
+            ways = [(c.clocks(*p), k.vsize(), -k.di, k) for c, p in steps if seen(c, p) for k in c.steps[p] if k.vram != 1 and self.vused + k.vsize() <= room]
+            if not ways:
+                break
+            give([max(ways, key=lambda q: q[:3])[3]])
         for k in sorted((k for k in cels if k.vram != 1), key=lambda k: (-round(k.rate, 3), k.vsize(), k.di)):
             if self.vused + k.vsize() <= room:
                 give([k])
