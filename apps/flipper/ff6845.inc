@@ -579,6 +579,16 @@ ffv_side:
     jae .cut
     cmp byte [ffv_smt + bx], 0  ; (what its box meets would lose pixels there)
     jne .cut
+    mov si, [ffv_vlo]           ; (none of it in the rows held: a lamp far from the
+    mov cx, [ffv_vhi]           ; view, a flipper at the table's other end)
+%rep FV_LSH
+    shl si, 1
+    shl cx, 1
+%endrep
+    cmp dx, si
+    jbe .r
+    cmp ax, cx
+    jae .r
     mov si, [ffv_new]
     cmp si, [ffv_top]
     jne .now
@@ -2612,6 +2622,11 @@ ffv_fresh:
     mov cl, [ffv_pose + bx]
     cmp cl, ch
     je .drop
+    cmp byte [ffv_flo], 2       ; (the ball's boxes: ffv_sover's, below)
+    jne .in0
+    cmp byte [ffv_smt + bx], 0
+    je .keep
+.in0:
     push si
     call ffv_recsi
     cmp word [si + FFJF_W], 0
@@ -2626,12 +2641,9 @@ ffv_fresh:
     jae .keep1
     add ax, [si + FFJF_W]
     cmp ax, [ffv_fx0]
-    jbe .keep1
-    cmp byte [ffv_flo], 1       ; (2, for the ball's boxes: only one whose box
-    je .now                     ; meets another's. The rest are laid over each
-    cmp byte [ffv_smt + bx], 0  ; box from the store: ffv_sover)
-    jne .now
-.keep1:
+    ja .now                     ; (2, for the ball's boxes: only one whose box
+.keep1:                         ; meets another's, above. The rest are laid over
+                                ; each box from the store: ffv_sover)
     pop si
     mov al, bl
     jmp short .keep
