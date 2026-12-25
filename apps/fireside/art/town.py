@@ -1711,14 +1711,14 @@ def hero_poses():
     def new(ms, **k):
         q.append(k)
         go(ms, len(q) - 1)
-    for i, (x, y, S, tl) in enumerate(((312, 96, 0.06, 6), (304, 86, 0.10, 5), (294, 80, 0.16, 3), (283, 82, 0.26, 0), (268, 98, 0.42, -2))):
-        new((480, 460, 420, 360, 300)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    for i, (x, y, S, tl) in enumerate(((310, 94, 0.06, 6), (300, 85, 0.11, 5), (288, 82, 0.19, 2), (272, 92, 0.34, -2))):
+        new((560, 540, 480, 400)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
     full = (HERO, 1.0, 7.0)                                               # the last step in two halves: the deer first, then he after them
-    new(150, at=(268, 98), S=0.42, tilt=-2, lead=full, beat=0, santa="fly1")
+    new(150, at=(272, 92), S=0.34, tilt=-2, lead=full, beat=0, santa="fly1")
     g = len(q)
-    q += [dict(hang, beat=k, santa="fly%d" % (k // 2), dust=k) for k in range(BEATS)]
+    q += [dict(hang, beat=k, santa="fly%d" % (k // 3), dust=k // 2 * 2) for k in range(BEATS)]
     h = len(q)
-    q += [dict(hang, beat=k, santa="hail%d" % (k // 3), dust=k) for k in (0, 3)]
+    q += [dict(hang, beat=k, santa="hail%d" % k, dust=0) for k in (0, 1)]
 
     def beats(n, ms=150):
         for _ in range(n):
@@ -1735,12 +1735,12 @@ def hero_poses():
     for ms, m in ((2400, dict(santa="give")), (450, dict(santa="given", fall=8)), (380, dict(santa="given", fall=24)), (300, dict(santa="given", fall=41)), (1000, dict(santa="given")), (1100, dict(santa="flywink"))):
         if m.get("fall") == 8:
             mark["drop"] = now
-        new(ms, **dict(hang, dust=5, beat=5, **m))
+        new(ms, **dict(hang, dust=4, beat=5, **m))
     beats(7)
     mark["leave"] = now
-    new(150, at=HERO, S=1.0, tilt=7.0, lead=((176, 108), 0.46, 13), beat=0, santa="fly0")
-    for i, (x, y, S, tl) in enumerate(((176, 108, 0.46, 13), (128, 76, 0.28, 11), (88, 57, 0.17, 9), (52, 45, 0.10, 7), (24, 38, 0.06, 6))):
-        new((230, 270, 330, 400, 480)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    new(150, at=HERO, S=1.0, tilt=7.0, lead=((166, 100), 0.36, 13), beat=0, santa="fly0")
+    for i, (x, y, S, tl) in enumerate(((166, 100, 0.36, 13), (112, 70, 0.21, 11), (64, 50, 0.12, 8), (26, 39, 0.07, 6))):
+        new((280, 380, 480, 560)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
     q += [dict(star=(12, 36.0, 1.0)), dict(star=(12, 36.0, 0.6))]
     n = len(q)
     for ms, k in ((160, n - 1), (260, n - 2), (160, n - 1), (300, n - 2), (160, n - 1), (300, 0)):
@@ -1797,11 +1797,11 @@ def hero(poses):
 def small_pass():
     """In from the left over the church, and out at the top: the camera goes after it."""
     q = [None]
-    n = 11
+    n = 8
     for k in range(n):
         f = k / (n - 1.0)
         q.append(dict(at=(-6 + 236 * f, G + 33 - 44 * f ** 1.7), S=0.19, tilt=4 + 14 * f, beat=k * 2))
-    return q, {"cross": [(k + 1, 165) for k in range(n)] + [(0, 60)]}
+    return q, {"cross": [(k + 1, 230) for k in range(n)] + [(0, 60)]}
 
 
 def small(poses):
@@ -1817,7 +1817,7 @@ def small(poses):
         dst = []
         for i, (u, v, b) in enumerate(dust):
             g = (i + 0.3) / len(dust)
-            f = (k - 1) / 10.0 - 0.02 - 0.17 * g
+            f = (k - 1) / 7.0 - 0.02 - 0.17 * g
             if f > -0.05:
                 dst.append((-14 + 236 * f, G + 33 - 44 * max(0, f) ** 1.7 + v * (1 + 3 * g) + 6 * g * g, b * (1 - g) if (i + k) % 3 else 0.12))
         o2, a2 = np.zeros_like(out), np.zeros_like(al)
@@ -1830,7 +1830,7 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 60.27                                                              # when the parcel is down, on the snowman's clock (s)
+BOX = 60.21                                                              # when the parcel is down, on the snowman's clock (s)
 
 
 FLIGHT = 15.0                                                            # from the bells to the first of the sleigh, s
@@ -1905,7 +1905,6 @@ def evening():
     fl = lambda q: dict(q, flip=True)  # noqa: E731
     Q = dict(nose="red", shine=0.5, blush=1.0, mouth="smile")
     add("bye1", dict(Q, gaze=(-1.8, 2.4)), fl(sit(200, ears=(-20, 2))))
-    add("bye2", dict(Q, gaze=(-1.8, 2.4), arm=26), fl(leap(206, G + 233)))
     add("bye3", dict(Q, gaze=(-1.8, 2.4), arm=26), fl(leap(166, G + 247)))
     add("alone", dict(Q, gaze=(-1.6, 1.0)))
     add("doze", dict(Q, lid=1.0))
@@ -1920,7 +1919,7 @@ def evening():
                    # this one stays where it is
                    ("reach", 130), ("flash", 220), ("tumble", 600)] + [("laugh", 190), ("tumble", 190)] * 5 + [("tumble", 1400), ("lean", 1500)],
          "lean": [("lean", 1400)], "purr": [("lean", 300), ("hush1", 1900), ("hush2", 1200), ("hush1", 1900), ("hush2", 1200), ("lean", 700)],
-         "bye": [("lean", 500), ("bye1", 1500), ("bye2", 240), ("bye3", 260), ("alone", 1500)], "alone": [("alone", 1200)], "doze": [("alone", 300), ("doze", 6000), ("alone", 500)]}
+         "bye": [("lean", 500), ("bye1", 1500), ("bye3", 420), ("alone", 1500)], "alone": [("alone", 1200)], "doze": [("alone", 300), ("doze", 6000), ("alone", 500)]}
     NAMES[:] = sorted(names, key=names.get)
     return P, {k: [(names[a], ms) for a, ms in v] for k, v in S.items()}
 
@@ -1956,16 +1955,16 @@ LAND = (295.0, G + 233)
 
 def parcel_poses():
     q = [None]
-    n = 30
+    n = 27
     y0, y1 = 228.0, LAND[1]
     for k in range(n):
         f = 0.62 * (k + 1) / n + 0.38 * ((k + 1) / n) ** 2
-        x = LAND[0] - 82 * max(0.0, 1 - (k + 1) / 11.0) ** 1.6
-        q.append(dict(size=0.34 + 0.76 * f ** 3.0, at=(float(math.floor(x)) + 0.0, float(math.floor((y0 + (y1 - y0) * f) / 1.2) * 1.2)), sway=(0, 0, 0, 0, 1, 1, 1, 1)[k % 8], chute=min(1.0, 0.4 + k * 0.3)))
+        x = LAND[0] - 82 * max(0.0, 1 - (k + 1) / 9.0) ** 1.6
+        q.append(dict(size=(0.36, 0.50, 0.74, 1.0)[(k > 12) + (k > 17) + (k > 21)], at=(float(math.floor(x)) + 0.0, float(math.floor((y0 + (y1 - y0) * f) / 1.2) * 1.2)), sway=0, chute=min(1.0, 0.6 + k * 0.4)))
     a = len(q)
     q += [dict(at=LAND, flop=1), dict(at=LAND, flop=2), dict(at=LAND, flop=3), dict(at=LAND, flop=3, shake=1), dict(at=LAND, flop=3, lid=7), dict(at=LAND, flop=3, lid=14, nose=(294, G + 212)),
           dict(at=LAND, flop=3, open_=True, nose=(288, G + 180)), dict(at=LAND, flop=3, open_=True)]
-    fall = [(k + 1, 290) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
+    fall = [(k + 1, 322) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
     box_ = [(a + 3, 70), (a + 2, 70)] * 2 + [(a + 2, 300)] + [(a + 3, 60), (a + 2, 60)] * 3 + [(a + 4, 90), (a + 5, 110), (a + 6, 110)]
     return q, {"fall": fall + box_ + [(a + 7, 300)], "done": [(a + 7, 3000)]}
 
@@ -2005,7 +2004,7 @@ def parcel(poses):
         else:
             k_ = p["flop"]
             s_ = np.exp(-(np.hypot((X - x - 2) / 14, (Y - y + 0.5) / 2.6)) ** 4) * 0.6
-            present(f, A, B, (x, y), 1.1, lid=p.get("lid", 0), open_=p.get("open_", False))
+            present(f, A, B, (x, y), 1.0, lid=p.get("lid", 0), open_=p.get("open_", False))
             # the silk comes down beside it and lies
             pts = {1: [(4, -28), (-9, -26), (-12, -17), (-6, -19), (2, -18), (10, -14), (15, -19)], 2: [(8, -18), (-3, -17), (0, -10), (8, -4), (15, 0), (20, -5), (15, -13)],
                    3: [(8, -6), (6, 0), (12, 1.6), (20, 1.2), (22, -3), (17, -7), (12, -5)]}[k_]
@@ -2160,7 +2159,7 @@ def skater(X, Y, at, kid, turn=1.0, stride=0.0, mood="glide", S=1.0):
 
 def pond():
     """One goes round; one stands, and tries a turn now and then; a tumble; a look at the sky. -> poses, seqs"""
-    n = 10
+    n = 8
     q = []
     B = (60, G + 168)
     still = (B, 1.0, 0.0, "glide")
@@ -2169,7 +2168,7 @@ def pond():
         a = TAU * k / n
         return (80 + 25 * math.cos(a), G + 172.6 + 5.0 * math.sin(a)), -math.sin(a)
     for k in range(n):
-        q.append([round_(k) + (math.sin(TAU * k / 5), "glide"), still])
+        q.append([round_(k) + (math.sin(TAU * k / 4), "glide"), still])
     a = q[0][0]
     at = (a[0][0] - 3, a[0][1] + 1)
     q += [[(at, -1.0, 0, "fall"), still], [(at, -1.0, 0, "sit"), still], [(at, -1.0, 0, "point"), still]]
@@ -2179,10 +2178,10 @@ def pond():
           [((82, G + 174), -1.0, 0.3, "glide"), ((70, G + 173), 1.0, 0.2, "glide")], [((82, G + 174), -1.0, 0.3, "glide"), ((64, G + 170), -1.0, 0.4, "glide")]]
     turn_ = len(q)
     q += [[a, (B, 0.0, 0.5, "glide")], [a, (B, -1.0, 0.0, "glide")]]
-    r_ = [(k, 230) for k in range(n)]
+    r_ = [(k, 280) for k in range(n)]
     return q, {"round": r_, "slow": [(0, 700)], "oops": [(n, 140), (n + 1, 900), (n + 2, 1100), (n + 1, 700), (n + 2, 1600), (n + 1, 600), (n, 160), (0, 400)], "tumble": [(n, 140), (n + 1, 2200), (n, 160), (0, 500)],
                "turn": [(turn_, 180), (turn_ + 1, 200), (turn_, 180), (0, 220), (turn_, 160), (turn_ + 1, 180), (turn_, 160), (0, 700)],
-               "help": r_[:3] + [(e, 200), (e + 1, 1900), (e + 2, 260), (e + 3, 900), (e + 4, 1500), (e + 5, 300)] + r_[5:] + [(0, 200)]}
+               "help": r_[:2] + [(e, 200), (e + 1, 1900), (e + 2, 260), (e + 3, 900), (e + 4, 1500), (e + 5, 300)] + r_[4:] + [(0, 200)]}
 
 
 def skaters(poses):
@@ -2256,7 +2255,7 @@ def dog(X, Y, at, S=1.0, mood="sit"):
 
 
 # the lamplighter: from behind the tree to the square's lamp, to the bridge's two, and there he stays
-ROUND = [(176, 158), (179, 162), (181, 167), (182, 173), (182, 180), (180, 187), (178, 194), (176, 201), (173, 208), (164, 203.5), (155, 200.5), (146, 199.4), (137, 200.5), (128, 203.5), (120, 208.5)]
+ROUND = [(176, 158), (180, 164.5), (182, 172), (182, 180), (179, 189.5), (176, 199), (173, 208), (160, 202), (146, 199.4), (132, 202), (120, 208.5)]
 
 
 def lamplighter():
@@ -2271,12 +2270,12 @@ def lamplighter():
     l1, l1b = add(182, 180, 0, 1, "reach"), add(182, 180, 0, 1, "done")
     l2, l2b = add(173, 208, 0, 1, "reach"), add(173, 208, 0, 1, "done")
     l3, l3b = add(120, 208.5, 0, -1, "reach"), add(120, 208.5, 0, -1, "done")
-    back = [add(x, y, st, 1, "walk") for (x, y), st in zip(((128, 203.5), (137, 200.5)), (0.9, -0.9))]
+    back = [add(x, y, st, 1, "walk") for (x, y), st in zip(((133, 202),), (0.9,))]
     rest = add(146, 199.4, 0, 1, "lean")
     puff = add(146, 199.4, 0, 1, "puff")
     sky = add(146, 199.4, 0, 1, "sky")
-    s = 330
-    return q, {"round": [(k, s) for k in walk[:5]] + [(l1b, 500), (l1, 1700), (l1b, 900)] + [(k, s) for k in walk[5:9]] + [(l2b, 500), (l2, 1700), (l2b, 900)] + [(k, s) for k in walk[9:]] + [(l3b, 500), (l3, 1700), (l3b, 1100)] + [(k, s) for k in back] + [(rest, 900)],
+    s = 430
+    return q, {"round": [(k, s) for k in walk[:4]] + [(l1b, 500), (l1, 1700), (l1b, 900)] + [(k, s) for k in walk[4:7]] + [(l2b, 500), (l2, 1700), (l2b, 900)] + [(k, s) for k in walk[7:]] + [(l3b, 500), (l3, 1700), (l3b, 1100)] + [(k, s) for k in back] + [(rest, 900)],
                "rest": [(rest, 900)], "puff": [(puff, 900), (rest, 600), (puff, 700), (rest, 300)], "sky": [(sky, 2600), (rest, 200)]}
 
 
@@ -2320,7 +2319,7 @@ def lampman(poses):
 
 
 # the child with the sledge, on the slope under the church
-SLOPE = [(62, 120), (60.5, 123.5), (58, 128), (54.5, 133), (50.5, 138), (46, 142.4), (41, 146), (36, 148)]
+SLOPE = [(62, 120), (60, 124.5), (56, 131), (50.5, 138), (43.5, 144.6), (36, 148)]
 
 
 def sledger():
@@ -2333,12 +2332,12 @@ def sledger():
     q.append(("spill", (33, 148.6), 0))
     sp = len(q) - 1
     up = []
-    way = [(37, 147.6), (41.5, 144.6), (46, 141.0), (50.5, 136.6), (54.5, 132.0), (58, 127.2), (60.5, 123.2)]
+    way = [(38.5, 146.6), (45, 141.8), (51, 136.0), (56, 130.0), (60, 124.0)]
     for i, p in enumerate(way):
         q.append(("pull", p, (0.9, -0.9)[i % 2]))
         up.append(len(q) - 1)
     q.append(("sky", SLOPE[0], 0))
-    return q, {"wait": [(0, 700)], "ride": [(down[0], 420)] + [(k, 105) for k in down[1:-1]] + [(down[-1], 300), (sp, 1700)] + [(k, 620) for k in up] + [(0, 900)], "sky": [(len(q) - 1, 6000), (0, 300)]}
+    return q, {"wait": [(0, 700)], "ride": [(down[0], 420)] + [(k, 140) for k in down[1:-1]] + [(down[-1], 300), (sp, 1700)] + [(k, 820) for k in up] + [(0, 900)], "sky": [(len(q) - 1, 6000), (0, 300)]}
 
 
 def sledge(poses):
@@ -2362,7 +2361,7 @@ def sledge(poses):
             q = figure(P, X, Y, line_=INK)
             return over(q, person(X, Y, (x + 1.5, y), sg=-1, look=30 if m == "sky" else 0, hand1=(3.0, -7.6), hand2=(4.4, -15.6) if m == "sky" else (2.4, -7.0), mouth="o" if m == "sky" else "smile", **kid))
         if m == "ride":
-            tl = (-20, -34, -36, -40, -36, -30, -18, -8)[i]
+            tl = (-20, -34, -40, -36, -26, -8)[i]
             toboggan(P, X, Y, x, y + 1.6, tl)
             q = figure(P, X, Y, line_=INK)
             q = over(q, person(X, Y, (x + 1.8, y - 1.8), sg=-1, sit=3.2, lean=-1.2 - 0.3 * (i > 1), hand1=(4.8, -6.4), hand2=(5.4, -6.0) if i < 2 else (1.6, -17.0), mouth="o" if i > 1 else "smile", scarfy=2.0 if i > 1 else 0.5, shadow=0.0, **kid))
@@ -2384,7 +2383,7 @@ def sledge(poses):
 
 
 SHADE = (226.9, 233.7, G + 127.8)                                        # the big house's window by the door: its two sides and its sill
-N_FALL = 30
+N_FALL = 27
 
 
 def clockhands(X, Y, k):
@@ -2537,7 +2536,7 @@ def alive(s):
         ph = 0.5 + 0.5 * np.cos(TAU * (u / fold - turn * k / FA))
         a = env * (0.26 + 0.74 * ph ** 1.6) * (0.55 + 0.45 * ray) * bright
         return ramp(tints, np.clip(up / h, 0, 1) ** 0.66), a
-    FA = 20
+    FA = 16
     GREEN = ["#c8ffb0", "#5cf89c", "#24d09c", "#2c90bc", "#5c5cd4", "#9c4cd0", "#c848b0"]
     ROSE = ["#7cf0c0", "#44c4c0", "#6488dc", "#9c68e0", "#d05cc8", "#f06098", "#e05078"]
     TEAL = ["#64e8c4", "#2cb8b8", "#3078c0", "#5a54c4", "#9048c0", "#b04898"]
@@ -2554,7 +2553,7 @@ def alive(s):
             al = 1 - (1 - al) * (1 - np.clip(a, 0, 1))
         c = out / np.maximum(al, 1e-3)[..., None]
         return np.clip(c, 0, 1), np.clip(al * 1.05, 0, 0.94)
-    s.animate("aurora", s.win(0, 0, 320, 190), aurora, FA, 78, 300, zone="top", free=s.open_sky & s.off_moon)
+    s.animate("aurora", s.win(0, 0, 320, 190), aurora, FA, 70, 360, zone="top", free=s.open_sky & s.off_moon)
 
     # wisps that sail across: streaming fast when the sleigh does
     def wisps(X, Y, k):

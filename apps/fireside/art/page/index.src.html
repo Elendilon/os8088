@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Fireside prototypes</title>
-<meta name="claude:search" content="A picker for the scene prototypes of a Christmas demo for a 4.77 MHz PC with a VGA card. Each log cabin plays live in a 320 by 200 canvas with its fire, snow, characters and story, with the demo's carols beside it. Deep red page with cream lettering, like a Christmas card.">
+<meta name="claude:search" content="A Christmas demo for a 4.77 MHz PC with a VGA card, played in the browser. Its three scenes play live in a 320 by 200 canvas with its fire, snow, characters and story, with the demo's carols beside it. Deep red page with cream lettering, like a Christmas card.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
@@ -26,8 +26,8 @@ article+article{margin-top:46px}dl{display:grid;grid-template-columns:auto 1fr;g
 @media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <section class="band"><div class="in">
-<h1>Fireside: which cabin?</h1>
-<p>Each scene plays here as the 8088 plays it: 320 x 200, 256 colours, one tall picture that scrolls. Pick one, let its story run, and turn a carol on.</p>
+<h1>Fireside: one night in three scenes</h1>
+<p>Each scene plays here as the 8088 plays it: 320 x 200, 256 colours, one tall picture that scrolls. Turn the carols on and leave it running: a scene goes on to the next when its last song ends.</p>
 <div class="stage"><div><div class="frame"><canvas id="glass" aria-label="The scene, playing"></canvas></div>
 <div class="row" id="tabs"></div></div>
 <div><h2 id="nm"></h2><p id="bl"></p>
@@ -43,7 +43,9 @@ article+article{margin-top:46px}dl{display:grid;grid-template-columns:auto 1fr;g
 {
 const WORDS = /*WORDS*/[], SONGS = /*SONGS*/[];
 const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const p = new Player($('glass')), docs = {}; let paused = false, last = 0, cur = '', back = 0;
+const p = new Player($('glass')), docs = {}; const au = $('au'); let paused = false, last = 0, cur = '', back = 0, nsong = 0;
+p.song = () => { const n = nsong, e = p.t + 95000 - (performance.now() % 95000); return () => nsong !== n || (au.paused && p.t >= e); };   // (without music: as if each song had 95 s)
+p.onscene = (id) => { if (WORDS.some((w) => w.id === id)) show(id); else p.reset(); };
 const show = async (id) => {
   cur = id; const w = WORDS.find((q) => q.id === id);
   $('nm').textContent = w.title; $('bl').textContent = w.blurb;
@@ -56,10 +58,10 @@ $('tabs').innerHTML = WORDS.map((w) => `<button data-id="${esc(w.id)}" aria-pres
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
 $('cards').innerHTML = WORDS.map((w) => `<article><h2>${esc(w.title)}</h2><p>${esc(w.long)}</p><div class="strip">${w.shots.map((s) => `<img src="${esc(s.src)}" alt="${esc(s.alt)}" loading="lazy" width="640" height="480">`).join('')}</div><dl>${w.facts.map((f) => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></article>`).join('');
 $('song').innerHTML = SONGS.map((s, i) => `<option value="${i}">${esc(s.title)}, ${Math.floor(s.sec / 60)}:${String(Math.round(s.sec % 60)).padStart(2, '0')}</option>`).join('');
-const au = $('au'), song = () => { const s = SONGS[+$('song').value]; au.src = s.src; au.play().then(() => { $('play').textContent = 'Stop'; }).catch(() => { $('sn').textContent = 'The browser did not start the sound; press Play again.'; }); };
+const song = () => { const s = SONGS[+$('song').value]; au.src = s.src; au.play().then(() => { $('play').textContent = 'Stop'; }).catch(() => { $('sn').textContent = 'The browser did not start the sound; press Play again.'; }); };
 $('play').addEventListener('click', () => { if (au.paused) song(); else { au.pause(); $('play').textContent = 'Play'; } });
 $('song').addEventListener('change', song);
-au.addEventListener('ended', () => { $('song').value = (+$('song').value + 1) % SONGS.length; song(); });
+au.addEventListener('ended', () => { nsong++; $('song').value = (+$('song').value + 1) % SONGS.length; song(); });
 $('again').addEventListener('click', () => p.reset());
 $('hold').addEventListener('click', () => { paused = !paused; $('hold').textContent = paused ? 'Go on' : 'Pause'; });
 $('cam').addEventListener('input', () => { p.hand = true; p.cam = +$('cam').value; back = performance.now() + 3500; if (paused && p.d) { p.colours(p.t); p.draw(); } });

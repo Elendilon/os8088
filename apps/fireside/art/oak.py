@@ -2896,7 +2896,7 @@ def script():
 
 
 def build():
-    s = F.Scene("oak", 600, split=(170, 430), art=(68, 47, 80), runs=(32, 108, 75))
+    s = F.Scene("oak", 600, split=(170, 430), art=(54, 36, 62), runs=(32, 108, 75))
     hs = House(s)
     paint(hs)
     hs.finish()
