@@ -5128,7 +5128,7 @@ Hercules, 640K alone: every step 3,483 / 8,116 / 22,447.
 2% to 8% in Event Horizon's script); free flight is the fair line, and there
 the two are level. The rules are dearer (about 500 clocks a free step against
 240: four clocks that run in play are each looked at, where `ffrules.inc` owes
-them), the forces and the move cheaper.
+them; since 118.13 640K owes three of its own), the forces and the move cheaper.
 
 ## 74. 640K's rules
 
@@ -5289,9 +5289,9 @@ stays, and so on, by the VIDEO card's level; when it has run out, the prop is in
 the pose its state has it in. They are data (`FFBK_PLAY`, `KPROPS.md`'s times at
 each card's rate). The clock behind them stands through HALT.
 
-**An image has the captive ball if it moved, and then the lamps or one loose
-thing, in turn.** Neither when a flipper changes pose in it or the view moves five
-lines, for two images at most; four at every refresh, the same time (118.7). A chip out of its socket and the drive's door are
+**A walk has the captive ball if it moved, and then the lamps or one loose
+thing, in turn.** None of them when a flipper changes pose or the view moves five
+lines, for two walks at most. At every refresh the walk is the frame's second image's, so the time is the same (118.13). A chip out of its socket and the drive's door are
 told in the image they happen in; the wheel has the rest.
 
 **A loose thing** (the bug, a card, a part, a chip, the captive ball) has holes, may
@@ -5363,9 +5363,9 @@ spent looking.
   interrupt in the wait, a frame that ended inside its blank, or a box at the view's
   top that went first. It then writes fewer, or none.
 - **A full image makes no colours** - a long one, a flipper or the view on the
-  move, a loose thing's cell - for three images running at most; a run then takes
+  move, a loose thing's cell - for three images running at most (six since 99.2); a run then takes
   the steps it is behind by, so its pace is time's. The lamps are worked out in one
-  image and their light in the next.
+  image and their light in the next. Since 118.13 a full image does not tell the module at all.
 
 Measured (MartyPC, floors: a real VGA's port is slower, and the 48 leaves 0.6k
 clocks at a present on the slower figure): every look its own on the three cards
@@ -7507,7 +7507,7 @@ at the most, and what could be done is that nothing else makes those images late
 
 - **640K's loose things look at the clock** (`ffe_props`, the VGA): a cell made is 15k to 40k clocks, and they
   were drawn in the first image that was not called long. One that is a refresh old when its props come now
-  puts them off, 12 images at most (`FFK_LWAITS`). At every refresh: half a refresh old, and 24 (118.7).
+  puts them off, 12 images at most (`FFK_LWAITS`). At every refresh: half a refresh old, and 12 walks, a walk a frame (118.13).
 - **An image is to be ready 2,400 counts before its present**, not 1,400: half of the late ones had missed by less.
 
 Turbo, every card fitted, 86Box, the mean of three runs, before / now: over nine images 7.3 / 5.0 of 144 late,

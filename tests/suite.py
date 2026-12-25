@@ -28506,6 +28506,13 @@ SOAK += (
           "VGA's own palette: dark at rest, a cap struck lights, and goes out "
           "again (104). Red: ffk_event's `call ffk_lite` taken out",
           (("vga", 25), ("cga", 20), ("herc", 17)))
+    + _ff("k640-lamps", ("ffkq.py",), _FF_K640,
+          "640K's 74 lamps on the VGA are made by parts (FLIPPER-SPEC 118.3): at "
+          "every run of ffk_lampq in four replayed games - as it comes, every "
+          "card in, Turbo, SCREEN SAVER - are they what the routine that made "
+          "all of them from the state would have made? Red: --break, a byte of "
+          "[ffk_lit] changed behind what ffk_lampq last saw",
+          (("vga", 62),))
     + _ff("k640-displays", ("ffk2.py", "--displays"), _FF_K640,
           "One game of 640K's played by the owner's own page (k640.html, in "
           "node) and by the guest, key for key: at every image each dot of the "
