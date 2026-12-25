@@ -787,7 +787,7 @@ fi_music:
 %include "fiload.inc"
 %include "fimake.inc"
 %define FPK_HOOK call fi_poll   ; (ffunz.inc: between two of its legs)
-FPK_LEG     equ 100             ; bytes made a leg: some 9,000 clocks
+FPK_LEG     equ 80              ; bytes made a leg: some 9,000 clocks
 %include "ffunz.inc"
 %include "ffsnd.inc"
 
@@ -939,7 +939,6 @@ FIVAR fi_scene, 1
 FIVAR fi_glow, 1                ; the light while the disk is read
 FIVAR fi_blocks, 2
 FIVAR fi_done, 2
-FIVAR fi_mute, 1
 FIVAR fi_sil, 1                 ; a song is over and the next not begun,
 FIVAR fi_silt, 2                ; ...since then
 FIVAR fi_times, 4               ; the script's counts, by their depth

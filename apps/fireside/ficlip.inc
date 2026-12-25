@@ -349,9 +349,7 @@ fi_cont:                        ; [fi_lim] = no cel is begun that would end past
     jge .late
     add ax, [es:bx + CE_COST]
     jmp short .go
-.late:
-    cmp ax, FT_REF              ; (the blank first; but one that is late already waits for nothing)
-    jae .go
+.late:                          ; (the blank first)
     xor al, al
     ret
 .go:

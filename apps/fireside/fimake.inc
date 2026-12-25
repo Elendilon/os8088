@@ -10,6 +10,7 @@
 ; begins (mk_skip), how long it is (mk_cnt), and the pixels (mk_pix).
 ; =============================================================================
 
+MK_SPARE    equ 120             ; counts, a line and a half of the beam's: how far from it a step stays (fspack.py)
 MK_LEG      equ 7500            ; clocks between two looks at the clock (fi_poll)
 MK_RUNS     equ 252             ; runs of a cel (fspack.py: 250 are the most)
 
@@ -50,7 +51,7 @@ mk_pay:
     je .set
 .look:
     call fi_clock
-    mov bx, FT_REF - 250
+    mov bx, FT_REF - 800        ; (a tick of the kernel's fits in there)
     sub bx, ax                  ; BX = the counts to the blank
     jb .blank
     cmp bx, bp
@@ -61,11 +62,14 @@ mk_pay:
     pop bp
     jmp .look
 .room:
-    sub bx, bp
     cmp bx, MK_LEG / 4
     jbe .set
     mov bx, MK_LEG / 4
 .set:
+    sub bx, bp                  ; (what is left of the leg behind this)
+    jae .left
+    xor bx, bx
+.left:
     mov cl, 2
     shl bx, cl
     mov [mk_bud], bx
@@ -83,7 +87,7 @@ mk_pay:
 ; fi_program - the program run until the pixels that are here are used up
 ; -----------------------------------------------------------------------------
 fi_program:
-    mov word [fi_near], FT_REF - 400
+    mov word [fi_near], FT_REF - 900
     call .next
     mov word [fi_near], FT_REF - FI_PIECE
     mov word [mk_bud], 0
@@ -238,6 +242,11 @@ fi_program:
     mov bx, di
     xor di, di
 .row:
+    mov ax, [mk_wide]
+    mov cl, 4
+    shl ax, cl
+    add ax, 300
+    call mk_pay
     mov cx, [mk_wide]
     mov ax, 15
     repe scasb
@@ -587,7 +596,10 @@ mk_pose:
     mov ch, dh
 .c2:
     sub ch, cl
-    jbe .cr
+    ja .c3
+    mov ax, 600
+    jmp mk_pay
+.c3:
     mov dx, ax
     mov al, ch                  ; AX = cells, CX = the first of them
     xor ah, ah
@@ -613,7 +625,6 @@ mk_pose:
     cld
     rep movsw
     pop ds
-.cr:
     ret
 .down:                          ; the line is done: has it something?
     mov es, [mk_b]
@@ -719,6 +730,10 @@ mk_step:
     pop bx
 .none:
     sub word [mk_bud], 240
+    jge .paid
+    xor ax, ax
+    call mk_pay
+.paid:
     inc bx
     inc bx
     mov ax, [mk_rowb]
@@ -768,10 +783,10 @@ mk_step:
     mov cx, 1
     jmp short .put
 .short:
-    sub dx, 60
+    sub dx, MK_SPARE
     xor cx, cx
 .put:
-    add ax, 60
+    add ax, MK_SPARE
     mov [es:di + ST_M1], ax
     mov [es:di + ST_M2], dx
     mov [es:di + ST_LONG], cx

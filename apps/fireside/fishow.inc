@@ -1214,8 +1214,6 @@ fio_sfx:
     inc si
     xor ah, ah
     xor dx, dx
-    cmp byte [fi_mute], 0
-    jne .r
     push si
     push es
     call fs_sfx
@@ -1479,7 +1477,8 @@ fi_playsong:
 fi_keys:
     inc byte [fi_kn]
     test byte [fi_kn], 3
-    jnz .r
+    jnz fi_keysnow.r
+fi_keysnow:                     ; (the loader's way in, between two reads)
 .l:
     mov ah, 1
     int 16h

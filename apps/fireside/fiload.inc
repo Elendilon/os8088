@@ -162,6 +162,9 @@ fi_need:
     push dx
     call fi_block
     jc .bad
+    push bx                     ; (a refresh between two reads looks at the keys once in four)
+    call fi_keysnow
+    pop bx
     cmp byte [fi_quit], 0
     jne .left
     push bx
@@ -270,13 +273,13 @@ fi_poll:
     call fi_clock
     cmp byte [fi_lit], 0
     je .dark
+.look:
     cmp ax, [fi_near]
     jb .unit
     call fi_frame
-.more:
+.more:                          ; (a step may have taken all there was: the blank's work comes before the caller's, then)
     call fi_clock
-    cmp ax, [fi_near]
-    jae .r
+    jmp .look
 .unit:
     call fi_unit
     or al, al
@@ -675,6 +678,10 @@ fi_chunk:
     mov bp, dx
     mov dx, ax
     push bp
+    push ax
+    mov ax, 32000               ; (its tables are made before it looks at the clock)
+    call mk_pay
+    pop ax
 ..@fi_t_unz0:
     call fpk_unpack
 ..@fi_t_unz1:
@@ -952,6 +959,8 @@ fi_head:
 .ch:
     push di
     push cx
+    mov ax, 900
+    call mk_pay
     mov al, [es:si]
     mov dl, [es:bx]
     sub dl, al

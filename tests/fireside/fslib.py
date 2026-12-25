@@ -148,8 +148,9 @@ class Host:
             st["to"] = self.pose[i][st["to"]]
         return st
 
-    def step(self, st):
-        """The DAC after the blank that follows this state."""
+    def step(self, st, all_=False):
+        """The DAC after the blank that follows this state. all_: whatever is seen is there, as after a while it is (what is
+        owed just then comes in the refreshes after)."""
         k = max(0, st["mix"] - 1)
         fa, fb = (16 - k) * st["fade"], k * st["fade"] if st["mix"] else 0
         for s, t in zip(st["segs"], self.tab):
@@ -158,8 +159,8 @@ class Host:
             f = s["cur"] // s["stride"]
             a, b = t[st["ma"]][f], t[st["mb"]][f]
             v = (a * fa + 128 >> 8) + (b * fb >> 8 if st["mix"] else 0)
-            i = s["start"]
-            self.dac[i:i + s["owe"]] = v[:s["owe"]]
+            i, n = s["start"], s["n"] if all_ else s["owe"]
+            self.dac[i:i + n] = v[:n]
 
     def long(self, name, *pairs_st):
         """Is the clip `name` in a step that takes longer than the beam gives?"""

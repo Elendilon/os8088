@@ -45,12 +45,25 @@ import ffpack  # noqa: E402
 
 CACHE = os.environ.get("FFPACK_CACHE", str(ROOT / "build" / "ffpack"))
 BYTE = 4000                     # clocks a byte is worth: ffpack.py weighs its own disk's, and ours is full to the last cluster
+LONGEST = 400                   # bytes of a match
+
+
+class Short(ffpack.Matches):
+    """No match is longer than the loader may be away from the show (it looks at the clock between two of them)."""
+
+    def __init__(self, src):
+        super().__init__(src)
+        self.far = {p: (min(n, LONGEST), d) for p, (n, d) in self.far.items()}
+
+    def runs(self, own):
+        return np.minimum(super().runs(own), LONGEST)
 
 
 def tune():
     """ffpack.py as this disk wants it (its files in the cache are then others than Flipper's)."""
     ffpack.BYTE, ffpack.B2 = BYTE, BYTE // 4
-    ffpack.SELF = hashlib.sha256(Path(ffpack.__file__).read_bytes() + b"%d" % BYTE).digest()
+    ffpack.Matches = Short
+    ffpack.SELF = hashlib.sha256(Path(ffpack.__file__).read_bytes() + b"%d %d" % (BYTE, LONGEST)).digest()
 
 
 tune()
@@ -73,6 +86,7 @@ UNIT = 1024 / 1193.182                          # ms: the show's unit of time, 1
 REFRESH = 1193182 / 17024.5                     # Hz
 T_REF = 17025                                   # PIT counts: a refresh
 VBYTES = 65536
+SPARE = 120                                     # PIT counts: how far from the beam a step stays, a line and a half
 BUDGET = 48                                     # colours a blank
 ROOM = 65000                                    # bytes: the head, with what the loader makes of it
 RAMSEG, RAMSEGS = 65024, 4                      # bytes of cels in a segment of RAM, and how many of those
@@ -251,7 +265,7 @@ class Doc:
 # ---------------------------------------------------------------------- clips to cels --
 class Cel:
     """The cells of one band of a clip's lines, for one step in one direction."""
-    __slots__ = ("di", "runs", "mask", "pix", "row0", "row1", "rate", "must", "vram", "at", "no", "clip")
+    __slots__ = ("di", "runs", "mask", "pix", "row0", "row1", "rate", "vram", "at", "no", "clip")
 
     def cells(self):
         return sum(n for _, n in self.runs)
@@ -327,6 +341,14 @@ class Clip:
         self.cels, self.steps = {}, {}
         for a, b in self.pairs:
             self.step(a, b)
+        # how often in the show each is made, about: a hold for a hundred seconds, a sequence as often as the script plays it
+        self.often = dict.fromkeys(self.steps, 0.5)
+        for k, f in self.used.items():
+            q = [p for p, _ in self.c["seqs"][k]]
+            n = 100 * f if f > 0.05 else sum(1 for x in doc.d["script"] if x[0] in ("play", "playw") and x[1] == self.name and x[2] == k)
+            for e in zip(q, q[1:]):
+                if e in self.often:
+                    self.often[e] += n
 
     # -- which steps
     def what_plays(self):
@@ -553,7 +575,7 @@ class Clip:
             key = (first, runs, m, pix)
             if key not in self.cels:
                 c = self.cels[key] = Cel()
-                c.di, c.runs, c.mask, c.pix, c.rate, c.must, c.vram, c.at, c.no, c.clip, c.row0, c.row1 = first, runs, m, pix, 0.0, 0, 0, 0, -1, self, r0, r1
+                c.di, c.runs, c.mask, c.pix, c.rate, c.vram, c.at, c.no, c.clip, c.row0, c.row1 = first, runs, m, pix, 0.0, 0, 0, -1, self, r0, r1
             self.cels[key].rate += rate
             cels.append(self.cels[key])
         need(all(k.clocks(0) < 65536 for k in cels), "clip %s, step %d to %d: a cel too large" % (self.name, a, b))
@@ -573,8 +595,8 @@ class Clip:
             cum = min(48000, cum + (c.clocks() >> 2))
             m2 = min(m2, sdiff(beam(c.row0), cum + (cum >> 2) + (cum >> 4)))
         if m1 > m2 + T_REF - 4000:              # (longer than the beam gives, or all but: from behind it, over two refreshes)
-            return m1 + 60, 0, cum, 1
-        return m1 + 60, m2 - 60, cum, 0
+            return m1 + SPARE, 0, cum, 1
+        return m1 + SPARE, m2 - SPARE, cum, 0
 
     def next_step(self):
         """{(from, to): the step to make first}, for every pair of poses that are used."""
@@ -865,23 +887,56 @@ class Scene:
 
     # -- video memory
     def deal(self):
-        """The spare video memory to the cels that save the most by it."""
+        """The spare video memory, where a cell takes a quarter of the time: first to the clips that hold on in a loop that would else
+        take over a thirtieth of all the time there is, so that its steps are about as quick as each other; then to the steps that the beam catches: one that takes
+        several refreshes is seen to wander down the picture, so what counts is how much of that is saved in the whole show, for
+        the addresses it takes. What is left goes to the cels that are made the most often."""
         room = VBYTES - self.doc.lines * 80
-        cels = []
-        for c in self.clips:
-            for (a, b), cs in c.steps.items():
-                over = sum(k.clocks(False) for k in cs)
-                for k in cs:
-                    k.must = max(k.must, over)
-            cels += c.cels.values()
-        cels.sort(key=lambda k: (-round(k.rate, 3), -k.must, k.vsize(), k.di))     # (the most often made; of those the heaviest steps')
-        self.vused = self.ram = 0
-        for k in cels:
-            if k.vsize() <= room - self.vused:
+        cels = [k for c in self.clips for k in c.cels.values()]
+        self.vused = 0
+
+        def give(ks):
+            for k in ks:
                 k.vram = 1
                 self.vused += k.vsize()
-            else:
-                self.ram += k.rsize()
+        for c in self.clips:
+            seqs, slow = c.c["seqs"], {p: c.clocks(*p) for p in c.steps}
+            loops = [f * sum(slow.get((a, b), 0) for (a, _), (b, _) in zip(seqs[k], seqs[k][1:] + seqs[k][:1])) for k, f in c.used.items() if f > 0.05]
+            if max(loops or [0]) > 4772727 / 30:
+                while True:                     # (the slowest of its steps gets the next one: all of them about as quick)
+                    ways = [(c.clocks(*p), k.clocks(0), -k.di, p, k) for p, cs in c.steps.items() for k in cs if k.rate > 0.05 and k.vram != 1 and self.vused + k.vsize() <= room]
+                    if not ways:
+                        break
+                    give([max(ways, key=lambda q: q[:4])[4]])
+
+        def seen(c, p):
+            """How much a step is seen half made: the refreshes it takes, squared, for a long wipe is worse than some short ones."""
+            return (c.clocks(*p) / 50000 + 1) ** 2 if c.window(*p)[3] else 0
+        steps = [(c, p) for c in self.clips for p in c.steps]
+        while True:
+            best = None
+            for c, p in steps:
+                ks = [k for k in {id(k): k for k in c.steps[p]}.values() if k.vram != 1]
+                size = sum(k.vsize() for k in ks)
+                if not ks or self.vused + size > room:
+                    continue
+                was = seen(c, p)
+                if not was:
+                    continue
+                for k in ks:
+                    k.vram = 1
+                gain = c.often[p] * (was - seen(c, p)) / size
+                for k in ks:
+                    k.vram = 0
+                if gain > 0 and (best is None or gain > best[0]):
+                    best = gain, ks
+            if not best:
+                break
+            give(best[1])
+        for k in sorted((k for k in cels if k.vram != 1), key=lambda k: (-round(k.rate, 3), k.vsize(), k.di)):
+            if self.vused + k.vsize() <= room:
+                give([k])
+        self.ram = sum(k.rsize() for k in cels if k.vram != 1)
         self.ncels = len(cels)
 
     def cells(self):
@@ -1700,7 +1755,7 @@ class Card:
                         m2[i] = min(m2[i], sdiff(beam(rows[0]), cum[i] + (cum[i] >> 2) + (cum[i] >> 4)))
         for i, (_, _, to) in enumerate(ways):
             big = m1[i] > m2[i] + T_REF - 4000
-            struct.pack_into("<BBHhhHH", self.head, self.st, to, len(lists[i]), self.list, m1[i] + 60, 0 if big else m2[i] - 60, cum[i], big)
+            struct.pack_into("<BBHhhHH", self.head, self.st, to, len(lists[i]), self.list, m1[i] + SPARE, 0 if big else m2[i] - SPARE, cum[i], big)
             for q in lists[i]:
                 struct.pack_into("<H", self.head, self.list, q)
                 self.list += 2
@@ -1803,34 +1858,6 @@ def songs(where, out):
     print("%s: %d songs, %d bytes, %d packed" % (Path(out).name, len(files) - 1, len(blob), len(z)))
 
 
-def picture(path, out, line, crop, size):
-    """The window's picture: a piece of a scene's PNG in the desktop's sixteen colours, dithered, as an include."""
-    from PIL import Image
-    im = Image.open(path).convert("RGB")
-    x0, y0, x1, y1 = crop
-    im = im.crop((x0, line + y0, x1, line + y1)).resize(size, Image.LANCZOS)
-    a = np.asarray(im, np.float32) / 255
-    ega = np.array([[0, 0, 0], [0, 0, 2], [0, 2, 0], [0, 2, 2], [2, 0, 0], [2, 0, 2], [2, 1, 0], [2, 2, 2], [1, 1, 1], [1, 1, 3], [1, 3, 1], [1, 3, 3], [3, 1, 1], [3, 1, 3], [3, 3, 1], [3, 3, 3]], np.float32) / 3
-    b = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) / 16 - 0.47
-    h, w = a.shape[:2]
-    # the two nearest mixtures of a pair of colours, by the screen's 4 x 4 cell
-    pairs = [(i, j) for i in range(16) for j in range(i, 16) if np.abs(ega[i] - ega[j]).max() <= 0.67]
-    best = np.full((h, w), 9.0)
-    idx = np.zeros((h, w), np.uint8)
-    t = np.tile(b + 0.47, (h // 4 + 1, w // 4 + 1))[:h, :w]
-    for i, j in pairs:
-        for f in (0, .25, .5, .75):
-            m = ega[i] * (1 - f) + ega[j] * f
-            d = ((a - m) ** 2 * [0.3, 0.59, 0.25]).sum(-1) + 0.02 * ((ega[i] - ega[j]) ** 2).sum() * (f > 0)
-            k = d < best
-            best[k] = d[k]
-            idx[k] = np.where(t < f, j, i)[k]
-    b4 = (idx[:, 0::2] << 4 | idx[:, 1::2]).astype(np.uint8)
-    lines = ["; GENERATED by tools/fspack.py picture from %s - do not edit." % Path(path).name, "FI_PICW     equ %d" % w, "    times -(FI_PICH != %d) db 0" % h, "fi_pic:"]
-    lines += ["    db " + ", ".join("0x%02x" % v for v in r) for r in b4]
-    Path(out).write_text("\n".join(lines) + "\n")
-
-
 def sfx_numbers(path):
     out = {}
     for m in re.finditer(r"^FSX_(\w+)\s+equ\s+(\d+)", Path(path).read_text(), re.M):
@@ -1850,18 +1877,14 @@ def report(files):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["scene", "songs", "report", "picture", "count"])
+    ap.add_argument("cmd", choices=["scene", "songs", "report", "count"])
     ap.add_argument("files", nargs="+")
     ap.add_argument("-o", "--out")
     ap.add_argument("--sfx", help="ffmusic's ffsndgen.inc: the effects' numbers")
     ap.add_argument("--budget", action="store_true", help="scene: what each piece takes on the disk")
     ap.add_argument("--any-sfx", action="store_true", help="an effect the bank has not is its first one (developing)")
-    ap.add_argument("--line", type=int, default=0, help="picture: the view's first line")
-    ap.add_argument("--crop", default="0,0,320,200", help="picture: x0,y0,x1,y1 in the view")
     a = ap.parse_args()
     try:
-        if a.cmd == "picture":
-            return picture(a.files[0], a.out, a.line, [int(v) for v in a.crop.split(",")], (160, 80))
         if a.cmd == "count":
             sys.exit(Scene(a.files[0], count=True).count())
         if a.cmd == "songs":

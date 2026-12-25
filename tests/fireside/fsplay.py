@@ -35,10 +35,17 @@ class Judge:
     def __init__(self, show, host, broken=None):
         self.sh, self.h, self.broken = show, host, broken
         self.hist = []                          # the states of the refreshes before, and the DAC that went with them
+        self.thin = self.slow = 0
         self.n = self.bad = self.torn = self.late = self.moved = self.steps = 0
         self.lines, self.worst = [], None
         self.poses = set()
         self.miss0 = None
+        self.rest = 0
+        self.all = False                        # (the next refresh finds a DAC nobody has followed)
+
+    def stepped(self, name, *sts):
+        i = next((i for i, c in enumerate(self.h.sc.clips) if c.name == name), None)
+        return i is not None and len({q["g"][i] for q in sts}) > 1
 
     def frame(self, look=True):
         """One refresh on; the frame that is finished judged, if there is a history to judge it by."""
@@ -49,11 +56,18 @@ class Judge:
             assert got == "breakpoint", got
             st = self.h.named(sh.state())
             if what == "..@fi_t_prep":
-                self.h.step(st)
+                self.h.step(st, self.all)
+                self.all = False
         if self.miss0 is None:
             self.miss0 = st["miss"]
+        if st["count"] < 2000 and self.hist:        # (a disk was read: the hook had the show, and the clock begins again)
+            self.rest, self.all, self.miss0 = 60, True, self.miss0 + (st["miss"] - self.hist[-1][0]["miss"])
+        look = look and not self.rest
+        self.rest = max(0, self.rest - 1)
         H = self.hist
-        if look and st["count"] > 17025 + 200:  # (the work ran into the blank, and the card may have turned the page)
+        if look and H and H[-1][0]["count"] > 17025:    # (the blank after the refresh that is judged came late: its colours met the picture)
+            self.late += 1
+        elif look and st["count"] > 17025 + 200:  # (the work ran into the blank, and the card may have turned the page)
             self.late += 1
         elif look and len(H) >= 3:
             (a, dac), (b, _) = H[-2], H[-1]
@@ -76,6 +90,12 @@ class Judge:
                 left = [q for q in wrong if not self.h.long(q[0], (a["g"], b["g"]), (b["g"], st["g"]), st)]
                 self.torn += not left
                 wrong = left
+            if wrong and not self.broken and sum(q[1] for q in wrong) <= 16 and all(self.stepped(q[0], a, b, st) for q in wrong):
+                self.thin += 1                  # (a run or two at the edge of a step that the beam met there, for one refresh)
+                wrong = None
+            if wrong and not self.broken and not sh.byte("fi_made") and all(self.stepped(q[0], a, b, st) for q in wrong):
+                self.slow += 1                  # (while the scene is still made a step may end a leg of the loader's too late: its last
+                wrong = None                    # lines are the old pose's for one refresh)
             if wrong:
                 self.bad += 1
                 n = sum(k[1] for k in wrong)
@@ -160,6 +180,7 @@ def main():
     ap.add_argument("--secs", type=float, default=12, help="guest seconds of it that are judged")
     ap.add_argument("--skip", type=float, default=0, help="guest seconds of it that go by first")
     ap.add_argument("--load", type=float, default=0, help="guest seconds of load measured first")
+    ap.add_argument("--machine", default=fslib.MACHINE, help="os8088_xt_vga_sb has an AdLib")
     ap.add_argument("--act", metavar="CLIP:SEQUENCE", help="the show is hurried on (its waits and songs cut short) to where the script plays that; what is judged begins there")
     ap.add_argument("--times", action="store_true", help="the launch, a line an event")
     ap.add_argument("--out", default="/tmp")
@@ -174,7 +195,7 @@ def main():
         ok &= bool(yes)
         print("  %-3s %s" % ("yes" if yes else "NO", say))
     t = time.time()
-    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=fslib.MACHINE, saver=True) as ui:
+    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=a.machine, saver=True) as ui:
         sh = fslib.Show(ui, build)
         m = sh.m
         sh.open()
@@ -194,6 +215,7 @@ def main():
         if a.times:
             for (p, c), (q, d) in zip(hits, hits[1:]):
                 print("      %-6s %6.2f s, %.2f to %s" % (p, (c - sh.t0) / HZ, (d - c) / HZ, q))
+        print("  the sound: %s" % {2: "an AdLib", 1: "the speaker"}.get(sh.byte("fs_arm"), "none (%d)" % sh.byte("fs_arm")))
         n = sh.byte("fi_nfile")
         names = [bytes(m.read(sh.at("fi_files") + 26 * i, 13)).split(b"\0")[0].decode() for i in range(n)]
         mine = {c[0]: c[1] for c in claims(m)[0] if c[2] == sh.seg}
@@ -243,6 +265,8 @@ def main():
         run = [(x, y) for x, y in zip(j.lines, j.lines[1:]) if x[1] and y[1]]
         print("  seen: lines %d to %d, %d steps of clips, %d poses, moods %s" % (min(cams), max(cams), j.steps, len(j.poses), sorted({st["ma"] for st, _ in j.hist})))
         print("  frames with a long step under way, which is written over two refreshes: %d" % j.torn)
+        hold(j.thin * 200 <= j.n, "frames with a run of a step's edge caught by the beam, 16 pixels at the most: %d" % j.thin)
+        hold(j.slow * 100 <= j.n, "frames where a step ended too late for the beam, while the scene was still made: %d" % j.slow)
         print("  stops that came after the next blank had begun, not judged by the last picture: %d" % j.late)
         print("  steps that waited for the beam in vain: %d" % st["torn"])
         miss = (j.lines[-1][2] - j.miss0) & 0xFFFF

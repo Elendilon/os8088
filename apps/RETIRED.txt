@@ -123,3 +123,6 @@ local      muswire     # SPEC.md 147.10. Music Wire: distributed via The Wire
                        # rather than pre-installed on the system floppies or
                        # the live payload - the owner's decision, 2026-12-19.
                        # `make muswiretest` builds its gate disks.
+local      fireside    # docs/FIRESIDE-SPEC.md. A Christmas demo on a 360KB floppy of its own (make firesidedisk),
+#                        full but for a few clusters: the program shows nothing without the songs and the scenes
+#                        beside it, and those are packed on demand (numpy), so no standard disk carries it.

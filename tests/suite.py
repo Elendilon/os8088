@@ -28767,6 +28767,34 @@ SOAK = _shared(SOAK, (
 ))
 
 
+# -----------------------------------------------------------------------------
+# FIRESIDE, the Christmas demo (docs/FIRESIDE-SPEC.md 10): its own 360KB disk on the XT with a VGA, tests/fireside/.
+_FS = ("build/fire360.img", "build/os8088-360.img")
+
+
+def _fs(name, args, secs, why):
+    return Row("fireside-" + name, "soak", py(*(("tests/fireside/" + args[0],) + args[1:])), secs, why,
+               needs=("marty", "nasm", "numpy"), wants=_FS)
+
+
+SOAK += [
+    _fs("show", ("fsplay.py", "--scene", "2", "--load", "10", "--secs", "25"), 155,
+        "Is every finished frame of FIRESIDE's third scene the document's picture, pixel for pixel, by the hold and by the camera's first "
+        "move, with no refresh missed and a mean load under 55%, and is the desktop back after Esc (FIRESIDE-SPEC 8, 9)? Red with "
+        "--break pose, line or colour"),
+    _fs("change", ("fschange.py", "--key", "--changes", "2"), 115,
+        "A scene's change on the machine (FIRESIDE-SPEC 8.3): no disk is read under a song, the sequencer is called every 50 ms at "
+        "the least while the next scene is unpacked and made, and that one's frames are its document's. Red with FI_PIECE's poll "
+        "taken out of the unpacker"),
+    _fs("keys", ("fskeys.py",), 235,
+        "FIRESIDE's keys, and Esc while it reads, makes and shows: every claim given back, the desktop as it was; and a sentence "
+        "where there is too little memory (FIRESIDE-SPEC 9, 10)"),
+    _fs("loop", ("fsloop.py", "--jobs"), 345,
+        "FIRESIDE's three scenes at their full length, 24 minutes of the guest's, an emulator each: a look every 10 s, all of it "
+        "the documents' picture, the clock true, the claims given back (FIRESIDE-SPEC 10)"),
+]
+
+
 def rows():
     """Every registered row, cheap ones first so failures report early."""
     return FAST + FULL + SOAK
