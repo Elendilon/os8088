@@ -1,0 +1,115 @@
+; Away in a Manger
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; James R. Murray, 1887 (Mueller). F major; 86, a cradle's pace and no drums. A music box and
+; nothing else; a flute, with the box beside it; the music box again, running down.
+song manger "Away in a Manger"
+groove 10 9
+unit 16
+rows 12
+measure 12
+spkbass
+voice lead mbox
+voice bass harp
+voice chord strg
+bass  B1 = q1 v12 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 |
+lead  L1 = r:8 q21 v15 o6 c:4 |
+bass  B2 = q1 v12 o3 c:2 g:2 b-:2 o4 c:2 o3 b-:2 g:2 |
+lead  L2 = q40 v15 o6 c:6 q2 o5 b-:2 q21 a:4 |
+bass  B3 = q1 v11 o2 f:2 o3 c:2 f:2 o4 c:2 o3 f:2 c:2 |
+lead  L3 = q40 v15 o5 a:6 q2 g:2 q21 f:4 |
+bass  B4 = q1 v11 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 |
+lead  L4 = q21 v15 o5 f:4 e:4 d:4 |
+bass  B5 = q1 v11 o2 b-:2 o3 f:2 b-:2 o4 d:2 o3 b-:2 f:2 |
+lead  L5 = q59 v15 o5 c:8 q21 c:4 |
+lead  L6 = q40 v15 o5 c:6 q2 d:2 q21 c:4 |
+bass  B6 = q1 v11 o3 c:2 g:2 b-:2 o4 c:2 o3 b-:2 g:2 |
+lead  L7 = q21 v15 o5 c:4 g:4 e:4 |
+lead  L8 = q21 v15 o5 d:4 c:4 f:4 |
+bass  B7 = q1 v11 o2 b-:2 o3 f:2 f:2 a:2 f:2 c:2 |
+lead  L9 = q59 v15 o5 a:8 q21 o6 c:4 |
+lead  L10 = q40 v15 o5 b-:6 q2 a:2 q21 g:4 |
+lead  L11 = q21 v15 o5 a:4 g:4 f:4 |
+lead  L12 = q21 v15 o5 g:4 d:4 e:4 |
+bass  B8 = q1 v11 o2 g:2 o3 d:2 b-:2 o4 d:2 o3 b-:2 g:2 |
+lead  L13 = q59 v15 o5 f:8 r:4 |
+lead  L14 = q40 v13 o6 a:6 q2 o7 c:2 q21 o6 a:4 |
+lead  L15 = q21 v13 o6 g:4 e:4 @flute q2 v14 c:4 |
+chord C1 = r:8 q2 v3 o3 [b->e>c]:4 |
+lead  L16 = @flute q2 v14 o6 c:6 o5 b-:2 a:4 |
+bass  B9 = q14 v13 o2 f:4 q1 o3 c:2 c:2 q14 f:4 |
+chord C2 = v10 o3 [a>f>c]:6 &[b->e>c]:2 q2 &[a>f>c]:4 |
+lead  L17 = @flute q2 v14 o5 a:6 g:2 f:4 |
+bass  B10 = q14 v13 o2 f:4 o3 c:4 f:4 |
+chord C3 = q2 v10 o3 [a>f>c]:12 |
+lead  L18 = @flute q2 v14 o5 f:4 e:4 d:4 |
+bass  B11 = q14 v13 o2 b-:4 o3 f:4 b-:4 |
+chord C4 = q2 v10 o4 [dfb-]:12 |
+lead  L19 = @flute q2 v14 o5 c:8 c:4 |
+chord C5 = q2 v10 o4 [cfa]:12 |
+lead  L20 = @flute q2 v14 o5 c:6 d:2 c:4 |
+bass  B12 = q14 v13 o3 c:4 g:4 b-:4 |
+chord C6 = q2 v10 o3 [b->eg]:12 |
+lead  L21 = @flute q2 v14 o5 c:4 g:4 e:4 |
+lead  L22 = @flute q2 v14 o5 d:4 c:4 f:4 |
+bass  B13 = q14 v13 o2 b-:4 o3 c:4 f:4 |
+chord C7 = v10 o4 [dfb-]:4 q2 &[cfa]:8 |
+lead  L23 = @flute q2 v14 o5 a:8 o6 c:4 |
+chord C8 = v10 o4 [cfa]:6 o3 &[b->eg]:2 q2 o4 &[cfa]:4 |
+lead  L24 = @flute q2 v14 o5 b-:6 a:2 g:4 |
+lead  L25 = @flute q2 v14 o5 a:4 g:4 f:4 |
+lead  L26 = @flute q2 v14 o5 g:4 d:4 e:4 |
+bass  B14 = q14 v13 o2 g:4 o3 f:4 b-:4 |
+chord C9 = v10 o4 [dgb-]:4 &[dfb-]:4 q2 o3 &[b->e>c]:4 |
+lead  L27 = @flute q2 v13 o6 f:8 b-:4 |
+bass  B15 = q14 v13 o2 f:4 o3 c:4 b-:4 |
+chord C10 = v10 o3 [a>f>c]:8 q2 &[b->e>c]:4 |
+lead  L28 = q40 v13 o6 b-:6 q2 a:2 q21 g:4 |
+lead  L29 = q21 v13 o6 a:4 g:4 f:4 |
+lead  L30 = q21 v13 o6 g:4 d:4 e:4 |
+bass  B16 = q1 v11 o2 g:2 o3 d:2 g:2 b-:2 b-:2 g:2 |
+lead  L31 = q97 v13 o6 f:12 |
+bass  B17 = q1 v11 o2 f:2 o3 c:2 f:2 a:2 q14 o4 c:4 |
+lead  L32 = q97 v13 o7 f:12 |
+order -    B1   -    -
+order L1   B2   -    -
+order L2   B3   -    -
+order L3   B4   -    -
+order L4   B5   -    -
+order L5   B4   -    -
+order L6   B6   -    -
+order L7   B6   -    -
+order L8   B7   -    -
+order L9   B4   -    -
+order L2   B3   -    -
+order L3   B4   -    -
+order L4   B5   -    -
+order L5   B4   -    -
+order L10  B6   -    -
+order L11  B4   -    -
+order L12  B8   -    -
+order L13  B4   -    -
+order L14  B1   -    -
+order L15  B2   C1   -
+order L16  B9   C2   -
+order L17  B10  C3   -
+order L18  B11  C4   -
+order L19  B10  C5   -
+order L20  B12  C6   -
+order L21  B12  C6   -
+order L22  B13  C7   -
+order L23  B10  C5   -
+order L16  B9   C8   -
+order L17  B10  C5   -
+order L18  B11  C4   -
+order L19  B10  C5   -
+order L24  B12  C6   -
+order L25  B10  C5   -
+order L26  B14  C9   -
+order L27  B15  C10  -
+order L28  B6   -    -
+order L29  B4   -    -
+order L30  B16  -    -
+order L31  B17  -    -
+order L32  -    -    -
+order -    -    -    -
+loop 41

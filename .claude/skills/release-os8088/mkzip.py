@@ -63,7 +63,8 @@ SPEC.md 24.6, the 720KB geometry's second apps disk, more720.img, SPEC.md
 WIN16's own disk in four geometries, SPEC.md 124.18.1, which packs under
 PROGRAMS/WIN16 like a one-program disk but is required, being built by
 `make`), and so are the emulator system disk (`make emu`, SPEC.md 9.11.7) and
-Floppy Flipper's four disks (`make flipperdisk`). The
+Floppy Flipper's four disks (`make flipperdisk`) and Postcards' two (`make
+postcarddisk`). The
 one-program disks, the everything sets, the live media (`make live`), the
 video machines (`make viddemozip`) and the tools (`make toolszip`) are
 on-demand targets; their zips are written when they were built and named as
@@ -661,6 +662,13 @@ ITEMS = [
       ("640k-360.img", "360KB", "640K"),
       ("escap360.img", "360KB", "ESCAPEMENT"),
       ("flip-720.img", "720KB", "all three tables")]),
+    ("progs", "Postcards", True,
+     "Seven animated Christmas cards with sixteen songs, for a VGA. A song "
+     "plays by one card, the card fades, and the next card comes with the "
+     "next song, round and round. The music plays on an AdLib or the PC "
+     "speaker. It needs 640KB of memory. Either disk carries all of it. It "
+     "is on the live media too.",
+     [("card360.img", "360KB", ""), ("card720.img", "720KB", "")]),
     ("progs", "Video Battle", False,
      "A turn-based battle whose picture is video: a loop plays while you "
      "choose a command from the menu under it, and each command's clip "
@@ -835,6 +843,7 @@ PROGRAMS = {
     "PrintWorks": ("PRINTWRK", "PRINT"),
     "RobotChess": ("ROBOCHES", "ROBO"),
     "Christmas Tree Decorator": ("XMASTREE", "XMAS"),
+    "Postcards": ("POSTCARD", "CARD"),
     "Video Battle": ("VBATTLE", "VBAT"),
     "Windows 3.x programs": ("WIN16", "WIN16"),
     "ARCADE": ("ARCADE", "ARCAD"),
@@ -1252,11 +1261,11 @@ def main():
             packed.append((item, found))
 
     if missing:
-        print("mkzip: these are built by `make`, `make emu`, `make mega`, `make flipperdisk` and `make setup-media` and "
+        print("mkzip: these are built by `make`, `make emu`, `make mega`, `make flipperdisk`, `make postcarddisk` and `make setup-media` and "
               "are not in %s:" % bd, file=sys.stderr)
         for m in missing:
             print("  %s" % m, file=sys.stderr)
-        print("mkzip: run `make && make emu && make mega && make flipperdisk && make setup-media` and try again -- "
+        print("mkzip: run `make && make emu && make mega && make flipperdisk && make postcarddisk && make setup-media` and try again -- "
               "refusing to pack a partial release.", file=sys.stderr)
         return 1
 
