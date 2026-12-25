@@ -148,6 +148,10 @@ class Game:
             m.advance(frames=4)
             m.pause()
             got = m.read(self.eat("ffe_set"), 1)[0]
+            if got & T.A.get("FFS_ONE", 0):      # (INSIDE A FRAME THAT EVERY REFRESH MADE ONE IMAGE the engine has
+                got |= T.A["FFS_RATE2"]          # FFS_RATE2 out of the byte and FFS_ONE in it until the frame ends
+                                                 # (FLIPPER-SPEC 118.12): read there, a press that was taken was
+                                                 # called lost, three times running, and the row was red - 118.15)
             if bool(got & bit) == on:
                 m.run()
                 return
