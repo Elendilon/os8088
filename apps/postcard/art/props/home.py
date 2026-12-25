@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HOME - Santa leaves his own house. The first scene of FIRESIDE (docs/FIRESIDE-SPEC.md, docs/plans/FIRESIDE-PLAN.md 2).
+"""HOME - Santa leaves his own house. The first scene of FIRESIDE.
 
     python3 home.py            paints, compiles, writes out/home.json and out/home.png
     python3 home.py look ...   while painting (see look() at the end)

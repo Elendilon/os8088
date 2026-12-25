@@ -1,7 +1,7 @@
 ; =============================================================================
-; os8088 - apps/fireside/fishow.inc - THE SHOW'S FRAME (docs/FIRESIDE-SPEC.md 8)
+; os8088 - apps/postcard/fishow.inc - THE SHOW'S FRAME (docs/POSTCARD-SPEC.md 8)
 ;
-; %included by fireside.asm. Labels are fi_*. DS = our segment throughout, ES anybody's;
+; %included by fimain.inc. Labels are fi_*. DS = our segment throughout, ES anybody's;
 ; a routine keeps DS and nothing else unless it says so.
 ;
 ; A REFRESH is fi_frame, then fi_unit until the next blank is near:

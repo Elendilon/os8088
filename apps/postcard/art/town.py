@@ -2,7 +2,7 @@
 """THE TOWN - a card of POSTCARDS (apps/postcard/art/ARTISTS.md): FIRESIDE's town, 600 lines of it, composed anew for one glass.
 
 The northern lights over the mountains, a great moon half behind a peak, and under them the village round its tree. What it is made of
-comes from apps/fireside/art/town.py (`T` here) through a LENS, which paints a thing made in that valley's units at another size and place.
+comes from props/town.py (`T` here) through a LENS, which paints a thing made in that valley's units at another size and place.
 `python3 town.py` builds it; `raw` paints only (the picture before it has its colours), `plate` leaves the clips out; TOWN_TMP: where looks go.
 """
 import importlib.util
@@ -18,7 +18,7 @@ from firekit import (TAU, aa, along, box, circle, curve, ellipse, fbm, lerp, mel
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_p = os.path.join(os.path.dirname(os.path.dirname(HERE)), "fireside", "art", "town.py")
+_p = os.path.join(K.PROPS, "town.py")
 _s = importlib.util.spec_from_file_location("fs_town", _p)
 T = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(T)

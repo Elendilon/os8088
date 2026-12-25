@@ -2,7 +2,7 @@
 """THE OLD OAK, its foot: a card of POSTCARDS (docs/POSTCARD-SPEC.md, ARTISTS.md). A hollow oak in the winter wood, cut open: the badger plays his
 concertina by the fire, the hedgehogs and the mice are at table, the twig tree is lit; and on both sides, and over the roots, the night, the snow and the lights in the sky.
 
-The figures are Fireside's own (apps/fireside/art/oak.py), drawn to this card's scale; the wood, the tree, the hearth and the light are this card's.
+The figures are Fireside's own (props/oak.py), drawn to this card's scale; the wood, the tree, the hearth and the light are this card's.
 `python3 oak.py` builds it. While painting: `python3 oak.py raw OUT.png` is the painting before it has its colours.
 """
 import importlib.util
@@ -18,7 +18,7 @@ import firekit as F
 from cutaway import At, BLUE, CREAM, DARKW, Fig, GOLD, GREEN, HONEY, IRON, LOG, RED, STONE, WHITE, hash1
 from firekit import TAU, aa, curve, fbm, hash2, lerp, noise, ramp, rgb8, smooth, steps
 
-_sp = importlib.util.spec_from_file_location("fs_oak", os.path.join(os.path.dirname(os.path.abspath(F.__file__)), "oak.py"))
+_sp = importlib.util.spec_from_file_location("fs_oak", os.path.join(K.PROPS, "oak.py"))
 O = importlib.util.module_from_spec(_sp)
 _sp.loader.exec_module(O)
 

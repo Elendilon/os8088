@@ -13,7 +13,7 @@ H = os.path.dirname(os.path.abspath(__file__))
 
 def one(ms):
     raw = "%s.%s" % (sys.argv[2], ms)
-    subprocess.check_output(["node", H + "/film.js", sys.argv[1], raw, "100000", ms, str(int(ms) + 60)])
+    subprocess.check_output(["node", H + "/../../../postcard/art/page/film.js", sys.argv[1], raw, "100000", ms, str(int(ms) + 60)])
     a = np.fromfile(raw, np.uint8)[:192000].reshape(200, 320, 3)
     os.remove(raw)
     return Image.fromarray(a).resize((960, 720), Image.NEAREST)

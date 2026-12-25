@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """THE OLD OAK: a giant hollow oak in the winter wood, cut open like a storybook house, where the animals keep Christmas
-(docs/FIRESIDE-SPEC.md, docs/plans/FIRESIDE-PLAN.md).
+(docs/POSTCARD-SPEC.md).
 
 600 lines, 720 units: the crown, the aurora and the owl (0-240), the rooms in the trunk (240-480), the hall among the roots (480-720).
 Bracket fungi grow up the inside like a stair, from the hall to the owl.

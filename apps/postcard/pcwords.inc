@@ -1,5 +1,5 @@
 ; =============================================================================
-; os8088 - apps/postcard/pcwords.inc - POSTCARDS' header, icon and words (%included by apps/fireside/fireside.asm where it has Fireside's)
+; os8088 - apps/postcard/pcwords.inc - POSTCARDS' header, icon and words (%included by apps/postcard/fimain.inc where it has Fireside's)
 ; =============================================================================
     OS88_HEADER 'Postcards', fi_entry, OS88_F_ICON, OS88_HIGH
     OS88_ICON16                 ; a card with a fir on it, its corner stamped (mask, then lines)
@@ -14,6 +14,7 @@ fi_a1:      db 'Postcards for os8088', 0
 fi_a2:      db 'Seven Christmas cards', 0
 fi_a3:      db '1-7 a card  N next  P back', 0
 fi_a4:      db 'M music  Space pause  Esc', 0
+fi_a5:      db 'Contributed by Elendilon', 0
     TOASTSTR fi_t_disp, 'Postcards needs a VGA'
     TOASTSTR fi_t_files, 'No cards beside it'
     TOASTSTR fi_t_disk, 'A card will not read'

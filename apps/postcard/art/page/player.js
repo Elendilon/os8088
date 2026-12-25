@@ -1,4 +1,4 @@
-// Plays a FIRESIDE document (docs/FIRESIDE-SPEC.md 5) as the 8088's engine does: indices, a table of 256
+// Plays a scene's document (docs/POSTCARD-SPEC.md 5) as the 8088's engine does: indices, a table of 256
 // colours rewritten a step at a time, poses, and the script. One Player a canvas.
 const unz = async (s) => {
   const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

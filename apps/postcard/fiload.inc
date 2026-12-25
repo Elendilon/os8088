@@ -1,8 +1,8 @@
 ; =============================================================================
-; os8088 - apps/fireside/fiload.inc - THE SCENES, off the disk and onto the card
-; (docs/FIRESIDE-SPEC.md 7, 9)
+; os8088 - apps/postcard/fiload.inc - THE SCENES, off the disk and onto the card
+; (docs/POSTCARD-SPEC.md 7, 9)
 ;
-; %included by fireside.asm. A scene's file is read into a claim of its own, still packed, and stays there while there is
+; %included by fimain.inc. A scene's file is read into a claim of its own, still packed, and stays there while there is
 ; room; one that is not there is read when it is its turn, in the place of the one that is
 ; left (fi_room). A file's chunks are run in their order (fi_enter): the head and the colours, the first view's plate, SHOW, what
 ; moves in it (fimake.inc), GO, and the rest while the first view already plays.

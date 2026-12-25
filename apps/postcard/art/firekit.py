@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""firekit - the paint kit and scene compiler of FIRESIDE (docs/FIRESIDE-SPEC.md).
+"""firekit - the paint kit and scene compiler of the Christmas demos (docs/POSTCARD-SPEC.md).
 
 A scene is PAINTED, in RGB, on a master canvas; this file turns it into what a 4.77 MHz 8088 with
 a VGA can play: one tall picture of palette indices, colours that move by themselves, and small
@@ -33,6 +33,7 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.environ.get("FIREKIT_OUT") or os.path.join(HERE, "out")
 SS = 2
 # A CARD of apps/postcard (its cardkit.py sets this) is one screen of 320 x 240 square pixels, at 60 Hz; a scene of Fireside's is 320 wide
 # and any height, 1.2 units a line, at 70
@@ -872,7 +873,7 @@ class Scene:
 
     def save(self, outdir=None):
         """compile, then out/<name>.json (what everything else reads) and out/<name>.png (the whole picture)."""
-        outdir = outdir or os.path.join(HERE, "out")
+        outdir = outdir or OUT
         os.makedirs(outdir, exist_ok=True)
         self.compile()
         doc = self.bake()

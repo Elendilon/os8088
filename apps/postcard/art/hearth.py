@@ -24,8 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def fireside(name):
-    """A module of apps/fireside/art under a name of its own: there is a hearth.py there too."""
-    q = importlib.util.spec_from_file_location("fs_" + name, os.path.join(F.HERE, name + ".py"))
+    """A module of props/ under a name of its own: there is a hearth.py there too."""
+    q = importlib.util.spec_from_file_location("fs_" + name, os.path.join(K.PROPS, name + ".py"))
     m = importlib.util.module_from_spec(q)
     q.loader.exec_module(m)
     return m

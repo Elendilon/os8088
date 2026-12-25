@@ -20,7 +20,7 @@ def main(out):
     def one(job):
         sid, k, ms, alt = job
         raw = os.path.join(out, "x-%s-%d.raw" % (sid, k))
-        subprocess.check_output(["node", os.path.join(HERE, "film.js"), os.path.join(HERE, "..", "out", sid + ".json"), raw, "100000", str(ms), str(ms + 60)])
+        subprocess.check_output(["node", os.path.join(HERE, "..", "..", "..", "postcard", "art", "page", "film.js"), os.path.join(HERE, "..", "out", sid + ".json"), raw, "100000", str(ms), str(ms + 60)])
         a = np.fromfile(raw, np.uint8)[:192000].reshape(200, 320, 3)
         os.remove(raw)
         n = "shots/%s-%d.png" % (sid, k)

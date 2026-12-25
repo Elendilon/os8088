@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cardkit - POSTCARDS' paint kit (docs/POSTCARD-SPEC.md): FIRESIDE's firekit.py for ONE screen of 320 x 240 SQUARE pixels
+"""cardkit - POSTCARDS' paint kit (docs/POSTCARD-SPEC.md): firekit.py for ONE screen of 320 x 240 SQUARE pixels
 at 60 Hz, with the frame, the foil and the greeting that make a picture a card.
 
     import cardkit as K                         # FIRST of all: it tells firekit.py that this is a card
@@ -10,7 +10,7 @@ at 60 Hz, with the frame, the foil and the greeting that make a picture a card.
     s.greeting("Season's Greetings", 160, 30, 24)
     s.script = [...]; s.save()
 
-UNITS ARE PIXELS: a unit is a pixel each way, 0..320 by 0..240. Modules of apps/fireside/art (hearth, town, oak, cast, sleigh ...) paint in units too,
+UNITS ARE PIXELS: a unit is a pixel each way, 0..320 by 0..240. The modules in props/ (hearth, home, town, oak, cast, cutaway: the scenes of an earlier demo, FIRESIDE) paint in units too,
 1.2 to a line there and 1 here, so what they paint is as it was, only finer: import them and use their functions. s.oy = 480 makes the
 card the 240 units from 480 on, the foot of a painting 720 units tall. Where a module writes `/ 1.2` or `* 1.2` to snap to a line, it snaps to nothing here: fix that in your copy.
 A zone= that such a module gives is ignored.
@@ -21,7 +21,8 @@ import sys
 
 os.environ["FIREKIT_CARD"] = "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "fireside", "art"))
+PROPS = os.path.join(HERE, "props")
+sys.path.append(PROPS)                          # (after the cards' own folder: there is a town.py in each)
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 import firekit as F  # noqa: E402
@@ -51,6 +52,17 @@ def around(X, Y):
     side = d.argmin(0)
     P = 2.0 * (W + H)
     return np.select([side == 0, side == 1, side == 2], [dx * W, W + dy * H, W + H + (1 - dx) * W], 2 * W + H + (1 - dy) * H) / P
+
+
+def prop(name):
+    """A module of props/ under a name of its own: some are called as cards are."""
+    import importlib.util
+    key = "prop_" + name
+    if key not in sys.modules:
+        q = importlib.util.spec_from_file_location(key, os.path.join(PROPS, name + ".py"))
+        sys.modules[key] = importlib.util.module_from_spec(q)
+        q.loader.exec_module(sys.modules[key])
+    return sys.modules[key]
 
 
 class Card(F.Scene):

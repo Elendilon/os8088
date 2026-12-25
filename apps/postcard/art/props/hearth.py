@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HEARTH - the great room, straight on, round a big fire. A scene of FIRESIDE (docs/FIRESIDE-SPEC.md).
+"""HEARTH - the great room, straight on, round a big fire. A scene of FIRESIDE (docs/POSTCARD-SPEC.md).
 
     python3 hearth.py            paints, compiles, writes out/hearth.json and out/hearth.png
     python3 hearth.py look ...   while painting (see look() at the end)

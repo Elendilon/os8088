@@ -28201,6 +28201,55 @@ def _box86_ports(base):
 
 
 # -----------------------------------------------------------------------------
+# POSTCARDS (docs/POSTCARD-SPEC.md 10): its own disk on the XT with a VGA, tests/postcard/.
+SOAK += [
+    Row("postcard-" + name, "soak", py("tests/postcard/pcplay.py", *args), secs, why, needs=("marty", "nasm", "numpy"), wants=("build/card360.img", "build/os8088-360.img"))
+    for name, args, secs, why in (
+        ("spk", ("--cards", "3", "--secs", "4", "--load", "3"), 110,
+         "POSTCARDS' first three cards by the speaker: is every finished frame the document's picture, pixel for pixel, while the next card "
+         "is made on the other page and after, no refresh missed, the page turned in the silence, no disk read under a song, and is the "
+         "desktop back after Esc (POSTCARD-SPEC 8.6)? Red with --break pose or colour"),
+        ("fm", ("--from", "3", "--cards", "4", "--secs", "4", "--load", "3", "--machine", "os8088_xt_vga_sb"), 125,
+         "...and the last four with an AdLib, the fourth asked for by its key, from the dark (POSTCARD-SPEC 8.6, 11)"),
+    )
+]
+SOAK += [
+    Row("postcard-keys", "soak", py("tests/postcard/pckeys.py"), 45,
+        "POSTCARDS' keys: a card by its number while another is made, the pause, N, P, no music, and Esc while the disk is read, while a "
+        "card is made and while it gets dark, every claim given back (POSTCARD-SPEC 11)", needs=("marty", "nasm", "numpy"),
+        wants=("build/card360.img", "build/os8088-360.img")),
+]
+
+
+# -----------------------------------------------------------------------------
+# FIRESIDE, the Christmas demo (docs/FIRESIDE-SPEC.md 10): its own 360KB disk on the XT with a VGA, tests/fireside/.
+_FS = ("build/fire360.img", "build/os8088-360.img")
+
+
+def _fs(name, args, secs, why):
+    return Row("fireside-" + name, "soak", py(*(("tests/fireside/" + args[0],) + args[1:])), secs, why,
+               needs=("marty", "nasm", "numpy"), wants=_FS)
+
+
+SOAK += [
+    _fs("show", ("fsplay.py", "--scene", "2", "--load", "10", "--secs", "25"), 155,
+        "Is every finished frame of FIRESIDE's third scene the document's picture, pixel for pixel, by the hold and by the camera's first "
+        "move, with no refresh missed and a mean load under 55%, and is the desktop back after Esc (FIRESIDE-SPEC 8, 9)? Red with "
+        "--break pose, line or colour"),
+    _fs("change", ("fschange.py", "--key", "--changes", "2"), 115,
+        "A scene's change on the machine (FIRESIDE-SPEC 8.3): no disk is read under a song, the sequencer is called every 50 ms at "
+        "the least while the next scene is unpacked and made, and that one's frames are its document's. Red with FI_PIECE's poll "
+        "taken out of the unpacker"),
+    _fs("keys", ("fskeys.py",), 235,
+        "FIRESIDE's keys, and Esc while it reads, makes and shows: every claim given back, the desktop as it was; and a sentence "
+        "where there is too little memory (FIRESIDE-SPEC 9, 10)"),
+    _fs("loop", ("fsloop.py", "--jobs"), 345,
+        "FIRESIDE's three scenes at their full length, 24 minutes of the guest's, an emulator each: a look every 10 s, all of it "
+        "the documents' picture, the clock true, the claims given back (FIRESIDE-SPEC 10)"),
+]
+
+
+# -----------------------------------------------------------------------------
 # FLOPPY FLIPPER, Event Horizon (docs/FLIPPER-SPEC.md 68.3): the checks under
 # tests/flipper/, a row a card. THE SECS were taken on MartyPC with three
 # lanes running in parallel (ffe6 and ffe13 alone), not at 1.25x.
@@ -28765,53 +28814,6 @@ SOAK = _shared(SOAK, (
     ("vidrepeatsh", 80, ("vidrepeat", "vidrepeatshd", "vidkpartrep")),
     ("vidprevhercsh", 165, ("vidprevherc", "vidprevshd", "vidkpartpv")),
 ))
-
-
-# -----------------------------------------------------------------------------
-# FIRESIDE, the Christmas demo (docs/FIRESIDE-SPEC.md 10): its own 360KB disk on the XT with a VGA, tests/fireside/.
-_FS = ("build/fire360.img", "build/os8088-360.img")
-
-
-def _fs(name, args, secs, why):
-    return Row("fireside-" + name, "soak", py(*(("tests/fireside/" + args[0],) + args[1:])), secs, why,
-               needs=("marty", "nasm", "numpy"), wants=_FS)
-
-
-SOAK += [
-    _fs("show", ("fsplay.py", "--scene", "2", "--load", "10", "--secs", "25"), 155,
-        "Is every finished frame of FIRESIDE's third scene the document's picture, pixel for pixel, by the hold and by the camera's first "
-        "move, with no refresh missed and a mean load under 55%, and is the desktop back after Esc (FIRESIDE-SPEC 8, 9)? Red with "
-        "--break pose, line or colour"),
-    _fs("change", ("fschange.py", "--key", "--changes", "2"), 115,
-        "A scene's change on the machine (FIRESIDE-SPEC 8.3): no disk is read under a song, the sequencer is called every 50 ms at "
-        "the least while the next scene is unpacked and made, and that one's frames are its document's. Red with FI_PIECE's poll "
-        "taken out of the unpacker"),
-    _fs("keys", ("fskeys.py",), 235,
-        "FIRESIDE's keys, and Esc while it reads, makes and shows: every claim given back, the desktop as it was; and a sentence "
-        "where there is too little memory (FIRESIDE-SPEC 9, 10)"),
-    _fs("loop", ("fsloop.py", "--jobs"), 345,
-        "FIRESIDE's three scenes at their full length, 24 minutes of the guest's, an emulator each: a look every 10 s, all of it "
-        "the documents' picture, the clock true, the claims given back (FIRESIDE-SPEC 10)"),
-]
-
-# POSTCARDS, the second one (docs/POSTCARD-SPEC.md 5): the same engine with 240 lines and two decks, tests/postcard/.
-SOAK += [
-    Row("postcard-" + name, "soak", py("tests/postcard/pcplay.py", *args), secs, why, needs=("marty", "nasm", "numpy"), wants=("build/card360.img", "build/os8088-360.img"))
-    for name, args, secs, why in (
-        ("spk", ("--cards", "3", "--secs", "4", "--load", "3"), 110,
-         "POSTCARDS' first three cards by the speaker: is every finished frame the document's picture, pixel for pixel, while the next card "
-         "is made on the other page and after, no refresh missed, the page turned in the silence, no disk read under a song, and is the "
-         "desktop back after Esc (POSTCARD-SPEC 3)? Red with --break pose or colour"),
-        ("fm", ("--from", "3", "--cards", "4", "--secs", "4", "--load", "3", "--machine", "os8088_xt_vga_sb"), 125,
-         "...and the last four with an AdLib, the fourth asked for by its key, from the dark (POSTCARD-SPEC 3, 4)"),
-    )
-]
-SOAK += [
-    Row("postcard-keys", "soak", py("tests/postcard/pckeys.py"), 45,
-        "POSTCARDS' keys: a card by its number while another is made, the pause, N, P, no music, and Esc while the disk is read, while a "
-        "card is made and while it gets dark, every claim given back (POSTCARD-SPEC 4)", needs=("marty", "nasm", "numpy"),
-        wants=("build/card360.img", "build/os8088-360.img")),
-]
 
 
 def rows():

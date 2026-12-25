@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THE CUTAWAY: the log cabin cut open like a doll's house, and Santa's way down the chimney (docs/FIRESIDE-SPEC.md).
+"""THE CUTAWAY: the log cabin cut open like a doll's house, and Santa's way down the chimney (docs/POSTCARD-SPEC.md).
 
 600 lines, 720 units: the roof and the sky (0-240), the loft where the elves work (240-480), the room (480-720), and one
 flue through all of it, open to us from the snow on its rim to the hearth.

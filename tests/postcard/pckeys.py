@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""POSTCARDS' keys on MartyPC (docs/POSTCARD-SPEC.md 4): a card by its number while another is being made, the card that is up asked for, the
+"""POSTCARDS' keys on MartyPC (docs/POSTCARD-SPEC.md 11): a card by its number while another is being made, the card that is up asked for, the
 pause, the next one and the song before, no music, and Esc while the disk is read, while a card is made and while it is dark - each time every claim
 given back and the window there.
 
@@ -12,12 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "tests" / "fireside"))
-import fslib               # noqa: E402
-import fsplay              # noqa: E402
+sys.path.insert(0, str(ROOT / "tests" / "postcard"))
+import pclib               # noqa: E402
+import pcjudge             # noqa: E402
 import os88ui              # noqa: E402
 
-fslib.cards()
 
 
 def main():
@@ -31,8 +30,8 @@ def main():
         nonlocal ok
         ok &= bool(yes)
         print("  %-3s %s" % ("yes" if yes else "NO", say), flush=True)
-    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(Path(a.build) / "card360.img"), machine=fslib.MACHINE, saver=True) as ui:
-        sh = fslib.Show(ui, a.build)
+    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(Path(a.build) / "card360.img"), machine=pclib.MACHINE, saver=True) as ui:
+        sh = pclib.Show(ui, a.build)
         m = sh.m
 
         def until(f, frames=4000):
@@ -49,13 +48,13 @@ def main():
         def lit(card):
             return lambda: sh.byte("fi_scene") == card and sh.byte("fi_play") and sh.byte("fi_fade") == 16 and not sh.byte("fi_owed")
         sh.open()
-        mine0 = [c for c in fsplay.claims(m)[0] if c[2] == sh.seg]
+        mine0 = [c for c in pcjudge.claims(m)[0] if c[2] == sh.seg]
 
         def left(what):
             key("Escape")
             up = until(lambda: not sh.word("fi_work") and not sh.word("dk_sc"), 600)
             m.advance(frames=60)
-            mine = [c for c in fsplay.claims(m)[0] if c[2] == sh.seg]
+            mine = [c for c in pcjudge.claims(m)[0] if c[2] == sh.seg]
             hold(up and mine == mine0 and sh.byte("fi_err") == 0 and any(w.i == sh.wini for w in ui.windows()), "Esc %s: the claims are given back (%d), no complaint (%d)" % (what, len(mine), sh.byte("fi_err")))
         m.advance(frames=20)
         left("while the first file is read")

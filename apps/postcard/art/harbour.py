@@ -618,11 +618,11 @@ def barrel(s, x=288.0, y=205.0):
 
 
 def fireside(name):
-    """A module of apps/fireside/art, whatever else is called so here."""
+    """A module of props/, whatever else is called so here."""
     import importlib.util
     key = "fireside_" + name
     if key not in sys.modules:
-        q = importlib.util.spec_from_file_location(key, os.path.join(os.path.dirname(F.__file__), name + ".py"))
+        q = importlib.util.spec_from_file_location(key, os.path.join(os.path.dirname(os.path.abspath(__file__)), "props", name + ".py"))
         sys.modules[key] = importlib.util.module_from_spec(q)
         q.loader.exec_module(sys.modules[key])
     return sys.modules[key]

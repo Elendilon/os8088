@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The page that plays the cards in a browser: index.html, player.js (Fireside's), cards/, shots/ and songs/ in OUT.
+"""The page that plays the cards in a browser: index.html, player.js, cards/, shots/ and songs/ in OUT.
     python3 mkpage.py OUT --songs DIR      DIR: a sound file a song, their names in the songs' order (tools/fsmusic.py wav, then mp3)"""
 import argparse
 import json
@@ -8,7 +8,6 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIRE = os.path.join(HERE, "..", "..", "..", "fireside")
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "..", "tools"))
 
 
@@ -16,7 +15,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--songs", required=True)
-    ap.add_argument("--manifest", default=os.path.join(HERE, "..", "..", "..", "..", "build", "fireside", "music", "manifest.json"))
+    ap.add_argument("--manifest", default=os.path.join(HERE, "..", "..", "..", "..", "build", "postcard", "music", "manifest.json"))
     a = ap.parse_args()
     from PIL import Image
     for d in ("cards", "shots", "songs"):
@@ -30,7 +29,7 @@ def main():
     for m, f in zip(json.load(open(a.manifest))["songs"], sorted(os.listdir(a.songs))):
         shutil.copy(os.path.join(a.songs, f), os.path.join(a.out, "songs"))
         songs.append(dict(title=m["title"], src="songs/" + f))
-    shutil.copy(os.path.join(FIRE, "art", "page", "player.js"), a.out)
+    shutil.copy(os.path.join(HERE, "player.js"), a.out)
     h = open(os.path.join(HERE, "index.src.html")).read()
     h = h.replace("/*CARDS*/[]", json.dumps(cards)).replace("/*SONGS*/[]", json.dumps(songs))
     open(os.path.join(a.out, "index.html"), "w").write(h)

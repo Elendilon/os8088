@@ -18,12 +18,14 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "tests" / "fireside"))
-import fslib               # noqa: E402
-import fsplay              # noqa: E402
+sys.path.insert(0, str(ROOT / "tests" / "postcard"))
+import pclib               # noqa: E402
+import pcjudge             # noqa: E402
 import os88geom as G       # noqa: E402
 import os88marty as M      # noqa: E402
 import os88ui              # noqa: E402
+
+pclib.tall()
 
 HZ = M.GUEST_HZ
 
@@ -40,8 +42,8 @@ def main():
         nonlocal ok
         ok &= bool(yes)
         print("  %-3s %s" % ("yes" if yes else "NO", say), flush=True)
-    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(Path(a.build) / "fire360.img"), machine=fslib.MACHINE, saver=True) as ui:
-        sh = fslib.Show(ui, a.build)
+    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(Path(a.build) / "fire360.img"), machine=pclib.MACHINE, saver=True) as ui:
+        sh = pclib.Show(ui, a.build)
         m = sh.m
         sh.open()
 
@@ -51,7 +53,7 @@ def main():
                 m.advance(frames=7)
 
         def mine():
-            return [c for c in fsplay.claims(m)[0] if c[2] == sh.seg]
+            return [c for c in pcjudge.claims(m)[0] if c[2] == sh.seg]
 
         def away(when, desk=None):
             """Esc now: True if all is as it was."""
@@ -155,7 +157,7 @@ def main():
         secs(8)
         away("while another scene is made", desk)
         # --- too little memory
-        got, free = fsplay.claims(m)
+        got, free = pcjudge.claims(m)
         free //= 64
         low = max([c[0] + c[1] for c in got if c[0] < 0x8000])
         tab = m.sym("mem_tab")

@@ -20876,13 +20876,18 @@ XMLIVEFILES := $(addprefix $(BUILD)/xmastree/,XMBASE.XPK XMROOM1.XPK XMROOM2.XPK
 # FLIPPER/ is Floppy Flipper and its three tables, side by side as its window
 # lists them (FLIPPER-SPEC 85.5); no floppy but its own carries it.
 FFLIVE := $(addprefix $(BUILD)/,EVENTHZN.FFT 640K.FFT ESCAPE.FFT)
+# POSTCARD/ is Postcards with its songs and its cards beside it, where it looks for them (POSTCARD-SPEC 8.3): the show runs in the files' order in the
+# folder, which is this one.
+POSTCARDS ?= hearth town toyshop harbour oak train flight
+PCLIVE := $(BUILD)/postcard/songs.fsm $(foreach c,$(POSTCARDS),$(BUILD)/postcard/$(c).crd)
 LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(COFFEEVGA) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
                $(BUILD)/byteoply.o88 $(BUILD)/printwrk.o88 $(TWOBROOT) $(TWOBDATA) \
                $(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES) \
                $(SCRIBEDISK) $(MEDIA_EXTRA) $(MIDISONGS) $(XTMP3MP3) \
                $(WRDEMOWAVS) \
                $(PX_SAMPLES) $(BUILD)/regulus.o88 \
-               $(BUILD)/flipper.o88 $(FFLIVE)
+               $(BUILD)/flipper.o88 $(FFLIVE) \
+               $(BUILD)/postcard.o88 $(PCLIVE)
 # PiXEL's whole gallery rides the live volume in PICTURES/ (SPEC.md 106.7):
 # the everything sets carry the 360KB selection, which $(ALLAPPSARGS) does not
 # name, so the ten pictures are here once and not twice.
@@ -20890,6 +20895,7 @@ LIVEPKGARGS := $(addprefix APPS:,$(BUILD)/recorder.o88 $(BUILD)/hello.o88) \
                $(addprefix BYTEOPLY:,$(BUILD)/byteoply.o88) \
                $(addprefix REGULUS:,$(BUILD)/regulus.o88) \
                $(addprefix FLIPPER:,$(BUILD)/flipper.o88 $(FFLIVE)) \
+               $(addprefix POSTCARD:,$(BUILD)/postcard.o88 $(PCLIVE)) \
                $(addprefix PRINTWRK:,$(BUILD)/printwrk.o88) \
                $(addprefix XMASTREE:,$(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES)) \
                $(TWOBLIVEARGS) \
@@ -23807,12 +23813,45 @@ $(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
 
+# ---- Postcards (docs/POSTCARD-SPEC.md, docs/plans/completed/POSTCARD-PLAN.md) ----
+# Seven animated Christmas cards at 320 x 240, a song each: POSTCARD.O88, its songs in one file (SONGS.FSM), and a file for each of $(POSTCARDS), in
+# the order they are named here, which is the show's. tools/fspack.py makes them from what is checked in: a painter's document
+# (apps/postcard/art/out/<card>.json, painted by apps/postcard/art/<card>.py) and the arranger's songs (apps/postcard/music). That needs numpy, so no part
+# of this is in `all`. RELEASED all the same, as Floppy Flipper is: `postcarddisk`'s two disks are required in the release's zip
+# (.claude/skills/release-os8088/mkzip.py), and the live media carry it in POSTCARD/ ($(LIVEPKGARGS)). The unpacker and the sound are Floppy Flipper's sources (ffunz.inc, ffsnd.inc).
+#> [Applications] postcard :: POSTCARD.O88, seven animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
+#> [Applications] postcarddisk :: its RELEASE floppies, card360.img and card720.img, each with its songs and all its cards (numpy; POSTCARDS names the cards)
+#> [Knobs] POSTCARDS="hearth town ..." :: the cards on Postcards' floppies, by the names of their documents in apps/postcard/art/out
+.PHONY: postcard postcarddisk
+PC_DOCS ?= apps/postcard/art/out
+PC_DIR := $(BUILD)/postcard
+PC_FILES := $(foreach s,$(POSTCARDS),$(PC_DIR)/$(s).crd)
+PC_LIST := $(PC_DIR)/.cards-$(subst $(eval) ,-,$(strip $(POSTCARDS)))
+PC_MUS := $(wildcard apps/postcard/music/*.bmu apps/postcard/music/*.bmb apps/postcard/music/*.py)
+PC_INC := $(wildcard apps/postcard/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc
+PC_NASM = $(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/postcard/ --before "[map symbols $(BUILD)/$*.map]" -l $(BUILD)/$*.lst -o $@ $<
+postcard: $(BUILD)/postcard.o88
+postcarddisk: $(BUILD)/card360.img $(BUILD)/card720.img
+$(BUILD)/postcard.bin: $(BUILD)/%.bin: apps/postcard/postcard.asm $(PC_INC) | $(BUILD)
+	$(PC_NASM)
+$(BUILD)/postcard.o88: $(BUILD)/postcard.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
+# (which cards are on the disks is in this file's name: another list is another disk)
+$(PC_LIST): | $(BUILD)
+	mkdir -p $(PC_DIR)
+	rm -f $(PC_DIR)/.cards-*
+	touch $@
+$(PC_DIR)/songs.fsm: tools/fsmusic.py tools/ffmusic.py tools/fspack.py tools/ffpack.py $(PC_MUS) | $(PC_LIST)
+	python3 tools/fsmusic.py emit -o $(PC_DIR)/music
+	python3 tools/fspack.py songs $(PC_DIR)/music -o $@
+$(PC_DIR)/%.crd: $(PC_DOCS)/%.json tools/fspack.py tools/ffpack.py $(PC_DIR)/songs.fsm | $(PC_LIST)
+	python3 tools/fspack.py scene $< --sfx $(PC_DIR)/music/fsmusgen.inc -o $@
+$(BUILD)/card360.img $(BUILD)/card720.img: $(BUILD)/card%.img: $(BUILD)/postcard.o88 $(PC_DIR)/songs.fsm $(PC_FILES) $(PC_LIST) tools/os88disk.py
+	python3 tools/os88disk.py --size $* -o $@ $(BUILD)/postcard.o88 $(PC_DIR)/songs.fsm $(PC_FILES)
+
 # ---- Fireside (docs/FIRESIDE-SPEC.md, docs/plans/FIRESIDE-PLAN.md) ----
-# A Christmas demo for an XT with a VGA, on one 360KB disk of its own: FIRESIDE.O88, the songs in one file, and a scene file for
-# each of $(FIRESCENES), in the order they are named here - the first one is the show's first. tools/fspack.py makes
-# them from what is checked in: a painter's document (apps/fireside/art/out/<scene>.json) and the arranger's songs
-# (apps/fireside/music). It needs numpy, so no part of this is in `all`. The unpacker and the sound are Floppy
-# Flipper's sources (ffunz.inc, ffsnd.inc).
+# An earlier Christmas demo by Postcards' engine, songs and packer, on one 360KB disk of its own: FIRESIDE.O88, and a scene file for each of
+# $(FIRESCENES), in the order they are named here - the first one is the show's first (apps/fireside/art/out/<scene>.json). numpy, so not in `all`.
 #> [Applications] fireside :: FIRESIDE.O88, a Christmas demo for a VGA (docs/FIRESIDE-SPEC.md)
 #> [Applications] firesidedisk :: its 360KB floppy, fire360.img, with its songs and scenes (numpy; FIRESCENES names the scenes)
 #> [Knobs] FIRESCENES="home town oak" :: the scenes on Fireside's floppy, by the names of their documents in apps/fireside/art/out
@@ -23821,54 +23860,20 @@ FIRESCENES ?= home town oak
 FS_DIR := $(BUILD)/fireside
 FS_FILES := $(foreach s,$(FIRESCENES),$(FS_DIR)/$(s).fsc)
 FS_LIST := $(FS_DIR)/.scenes-$(subst $(eval) ,-,$(strip $(FIRESCENES)))
-FS_MUS := $(wildcard apps/fireside/music/*.bmu apps/fireside/music/*.bmb apps/fireside/music/*.map apps/fireside/music/*.json apps/fireside/music/*.py)
 fireside: $(BUILD)/fireside.o88
 firesidedisk: $(BUILD)/fire360.img
-$(BUILD)/fireside.bin: $(wildcard apps/fireside/*.asm apps/fireside/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc | $(BUILD)
-	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/fireside/ --before "[map symbols $(BUILD)/fireside.map]" -l $(BUILD)/fireside.lst -o $@ apps/fireside/fireside.asm
+$(BUILD)/fireside.bin: $(BUILD)/%.bin: apps/fireside/fireside.asm $(PC_INC) | $(BUILD)
+	$(PC_NASM)
 $(BUILD)/fireside.o88: $(BUILD)/fireside.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
 	$(OS88PKGB) $< -o $@
-# (which scenes are on the disk is in this file's name: another list is another disk)
 $(FS_LIST): | $(BUILD)
 	mkdir -p $(FS_DIR)
 	rm -f $(FS_DIR)/.scenes-*
 	touch $@
-$(FS_DIR)/songs.fsm: tools/fsmusic.py tools/ffmusic.py tools/fspack.py tools/ffpack.py $(FS_MUS) | $(FS_LIST)
-	python3 tools/fsmusic.py emit -o $(FS_DIR)/music
-	python3 tools/fspack.py songs $(FS_DIR)/music -o $@
-$(FS_DIR)/%.fsc: apps/fireside/art/out/%.json tools/fspack.py tools/ffpack.py $(FS_DIR)/songs.fsm
-	python3 tools/fspack.py scene $< --sfx $(FS_DIR)/music/fsmusgen.inc -o $@
-$(BUILD)/fire360.img: $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES) $(FS_LIST) tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES)
-
-# ---- Postcards (docs/POSTCARD-SPEC.md, docs/plans/POSTCARD-PLAN.md) ----
-# Seven animated Christmas cards at 320 x 240, a song each, on a 360KB disk of their own: Fireside's engine assembled for cards
-# (apps/postcard/postcard.asm includes it), its songs, its packer, and a file for each of $(POSTCARDS) in the order they
-# are named here, which is the show's. The cards' documents are checked in (apps/postcard/art/out/<card>.json); painting one again
-# is `python3 apps/postcard/art/<card>.py`. numpy, so no part of this is in `all`.
-#> [Applications] postcard :: POSTCARD.O88, seven animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
-#> [Applications] postcarddisk :: its 360KB floppy, card360.img, with its songs and cards (numpy; POSTCARDS names the cards)
-#> [Knobs] POSTCARDS="hearth town ..." :: the cards on Postcards' floppy, by the names of their documents in apps/postcard/art/out
-.PHONY: postcard postcarddisk
-POSTCARDS ?= hearth town toyshop harbour oak train flight
-PC_DOCS ?= apps/postcard/art/out
-PC_DIR := $(BUILD)/postcard
-PC_FILES := $(foreach s,$(POSTCARDS),$(PC_DIR)/$(s).crd)
-PC_LIST := $(PC_DIR)/.cards-$(subst $(eval) ,-,$(strip $(POSTCARDS)))
-postcard: $(BUILD)/postcard.o88
-postcarddisk: $(BUILD)/card360.img
-$(BUILD)/postcard.bin: $(wildcard apps/postcard/*.asm apps/postcard/*.inc apps/fireside/*.asm apps/fireside/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc | $(BUILD)
-	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/fireside/ -I apps/postcard/ --before "[map symbols $(BUILD)/postcard.map]" -l $(BUILD)/postcard.lst -o $@ apps/postcard/postcard.asm
-$(BUILD)/postcard.o88: $(BUILD)/postcard.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
-	$(OS88PKGB) $< -o $@
-$(PC_LIST): | $(BUILD)
-	mkdir -p $(PC_DIR)
-	rm -f $(PC_DIR)/.cards-*
-	touch $@
-$(PC_DIR)/%.crd: $(PC_DOCS)/%.json tools/fspack.py tools/ffpack.py $(FS_DIR)/songs.fsm | $(PC_LIST)
-	python3 tools/fspack.py scene $< --sfx $(FS_DIR)/music/fsmusgen.inc -o $@
-$(BUILD)/card360.img: $(BUILD)/postcard.o88 $(FS_DIR)/songs.fsm $(PC_FILES) $(PC_LIST) tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/postcard.o88 $(FS_DIR)/songs.fsm $(PC_FILES)
+$(FS_DIR)/%.fsc: apps/fireside/art/out/%.json tools/fspack.py tools/ffpack.py $(PC_DIR)/songs.fsm | $(FS_LIST)
+	python3 tools/fspack.py scene $< --sfx $(PC_DIR)/music/fsmusgen.inc -o $@
+$(BUILD)/fire360.img: $(BUILD)/fireside.o88 $(PC_DIR)/songs.fsm $(FS_FILES) $(FS_LIST) tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/fireside.o88 $(PC_DIR)/songs.fsm $(FS_FILES)
 
 .PHONY: wireball wireballdisk wireballtest wireball-pair
 wireball-pair:

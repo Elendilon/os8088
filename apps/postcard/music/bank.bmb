@@ -1,4 +1,4 @@
-; FIRESIDE'S INSTRUMENTS AND EFFECTS (FIRESIDE-SPEC 6): shared by every song, carried once.
+; THE CHRISTMAS SONGS' INSTRUMENTS AND EFFECTS (POSTCARD-SPEC 6): shared by every song, carried once.
 ; The format is apps/flipper/music/bank.bmb's and its head describes it. tools/fsmusic.py packs it.
 ;
 ; What the sound is after: a parlour by the fire. Things that are STRUCK and ring (a music box, a
@@ -126,7 +126,7 @@ drum G timp  g2
 drum A timp  a2
 drum B timp  b-2
 
-; --- THE EFFECTS (FIRESIDE-SPEC 6: the names are the script's) -----------------------------
+; --- THE EFFECTS (POSTCARD-SPEC 6: the names are the script's) -----------------------------
 ; The head of apps/flipper/music/bank.bmb has the notation. `sfxspk` is the speaker's own version, which
 ; takes the tune's one voice for as long as it lasts, so it is short. Priorities: 1 the fire and the clock, which never cut
 ; anything; 2 the chair, a snore; 3 a hoof, the bells; 4 knock, ding, whoosh, poof, meow; 5 a landing, magic; 6 Santa.

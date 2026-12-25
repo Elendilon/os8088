@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""arrange - FIRESIDE's songs as they are written, and what turns them into the .bmu files.
+"""arrange - the Christmas demos' songs as they are written, and what turns them into the .bmu files.
 
-    python3 apps/fireside/music/arrange.py [ID ...]      writes ID.bmu (all of them without one)
-    python3 apps/fireside/music/arrange.py --check       are the .bmu files the ones this writes?
+    python3 apps/postcard/music/arrange.py [ID ...]      writes ID.bmu (all of them without one)
+    python3 apps/postcard/music/arrange.py --check       are the .bmu files the ones this writes?
 
 A song here is its TUNE, its CHORDS and what to do with them, a passage at a time (songs.py). The .bmu
 has neither chords nor transposition, and says every passing note of every bar; this works them out:

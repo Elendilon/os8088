@@ -1,7 +1,7 @@
 ; =============================================================================
-; os8088 - apps/fireside/ficlip.inc - THE CLIPS (docs/FIRESIDE-SPEC.md 3, 8.4)
+; os8088 - apps/postcard/ficlip.inc - THE CLIPS (docs/POSTCARD-SPEC.md 3, 8.4)
 ;
-; %included by fireside.asm. A clip has a pose that is ON THE CARD (CL_G) and one that is TO
+; %included by fimain.inc. A clip has a pose that is ON THE CARD (CL_G) and one that is TO
 ; BE THERE (CL_T); its sequence moves the second by the clock, and the first follows
 ; by steps, each a list of CELS. Where no step was made from the one to the other the table CL_ONEXT
 ; names the first of the way.

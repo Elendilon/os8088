@@ -18,7 +18,7 @@ from PIL import Image
 import firekit as F
 from firekit import (TAU, aa, along, box, circle, curve, cut, ellipse, fbm, figure, hash2, lerp, melt, noise, poly, ramp, relief, rgb8, seg, smooth, steps,
                      taper, turned, union)
-import town  # noqa: E402
+town = K.prop("town")  # noqa: E402
 
 INK = (0.045, 0.035, 0.09)
 MOON = (40.0, 60.0, 15.0)

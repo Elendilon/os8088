@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THE TOWN - the second scene of FIRESIDE (docs/plans/FIRESIDE-PLAN.md): Christmas Eve in a small town under the northern lights.
+"""THE TOWN - the second scene of FIRESIDE: Christmas Eve in a small town under the northern lights.
 
 600 lines. Lines 0-169 are the great sky and have colours of their own, 170-399 clouds and mountains in the common ones, 400-599 the
 town in its own. `python3 town.py` builds it. While painting: set TOWN_TMP to a folder and add `raw` (the painting before it has its

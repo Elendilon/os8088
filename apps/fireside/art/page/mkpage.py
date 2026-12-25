@@ -29,7 +29,7 @@ def main():
         for s in json.load(open(os.path.join(a.songs, "songs.json"))):
             shutil.copy(os.path.join(a.songs, s["src"]), os.path.join(a.out, "songs"))
             songs.append(dict(s, src="songs/" + os.path.basename(s["src"])))
-    shutil.copy(os.path.join(HERE, "player.js"), a.out)
+    shutil.copy(os.path.join(HERE, "..", "..", "..", "postcard", "art", "page", "player.js"), a.out)
     h = open(os.path.join(HERE, "index.src.html")).read()
     h = h.replace("/*WORDS*/[]", json.dumps(words)).replace("/*SONGS*/[]", json.dumps(songs))
     open(os.path.join(a.out, "index.html"), "w").write(h)

@@ -1317,7 +1317,7 @@ def trial(at=(268.0, 702.0), z=1.0, acts=("rock", "rocksmile", "blink", "santa",
     """She in the prototype's room (its picture, as paint): what it looks like, what it costs."""
     from PIL import Image
     s = F.Scene("casttrial", 600, split=(170, 400), art=(56, 71, 71), runs=(16, 112, 112))
-    a = np.asarray(Image.open(os.path.join(F.HERE, "out", "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
+    a = np.asarray(Image.open(os.path.join(F.OUT, "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
     s.rgb[:] = np.repeat(np.repeat(a, SS, 0), SS, 1)
     s.dither = 0.0
     s.rgb[s.win(212, 556, 320, 712)] = np.array([0.20, 0.10, 0.07])     # the old figure away
@@ -1334,7 +1334,7 @@ def scene_look(path, what, scale=3, crop=(60, 480, 320, 720), cols=2, mrs_at=(26
     """Pairs of (santa pose, his at, her pose) over the prototype's room, straight from the painting."""
     from PIL import Image
     s = F.Scene("x", 600)
-    a = np.asarray(Image.open(os.path.join(F.HERE, "out", "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
+    a = np.asarray(Image.open(os.path.join(F.OUT, "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
     a = np.repeat(np.repeat(a, SS, 0), SS, 1)
     w = s.win(*crop)
     X, Y = s.grid(w)
@@ -1397,7 +1397,7 @@ if __name__ == "__main__":
     if "roof" in what:
         from PIL import Image
         s = F.Scene("casttrial", 600, split=(170, 400), art=(56, 71, 71), runs=(16, 112, 112))
-        pic = lambda n, h: np.asarray(Image.open(os.path.join(F.HERE, "out", n)).convert("RGB").resize((320, h), Image.NEAREST), np.float32) / 255  # noqa: E731
+        pic = lambda n, h: np.asarray(Image.open(os.path.join(F.OUT, n)).convert("RGB").resize((320, h), Image.NEAREST), np.float32) / 255  # noqa: E731
         a = pic("hearth.png", 600)
         a[240:440] = pic("sleigh.png", 400)[:200]                        # the town's sky, for the sleigh's scale
         s.rgb[:] = np.repeat(np.repeat(a, SS, 0), SS, 1)

@@ -1,7 +1,7 @@
 ; =============================================================================
-; os8088 - apps/postcard/pcshow.inc - THE CARDS, one after another (docs/POSTCARD-SPEC.md 3)
+; os8088 - apps/postcard/pcshow.inc - THE CARDS, one after another (docs/POSTCARD-SPEC.md 8.6)
 ;
-; %included by apps/fireside/fireside.asm under FI_CARDS. There are two DECKS, each a page of video memory (0 and 19,200), half of what lies behind
+; %included by apps/postcard/fimain.inc under FI_CARDS. There are two DECKS, each a page of video memory (0 and 19,200), half of what lies behind
 ; both pages for its cels, and a claim for its head and the rest of its cels. One is shown: its words are Fireside's, fi_sc, fi_rseg and what
 ; fi_head.show reads out of its head. The other is the loader's: ld_*. pc_deal turns the page: the loader's deck is the shown one's from then on.
 ;

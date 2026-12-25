@@ -22,11 +22,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "tests" / "fireside"))
-import fslib               # noqa: E402
-import fsplay              # noqa: E402
+sys.path.insert(0, str(ROOT / "tests" / "postcard"))
+import pclib               # noqa: E402
+import pcjudge             # noqa: E402
 import os88marty as M      # noqa: E402
 import os88ui              # noqa: E402
+
+pclib.tall()
 
 HZ = M.GUEST_HZ
 
@@ -40,7 +42,7 @@ def main():
     ap.add_argument("--key", action="store_true")
     ap.add_argument("--out", default="/tmp")
     a = ap.parse_args()
-    fsplay.OUT = Path(a.out)
+    pcjudge.OUT = Path(a.out)
     build = Path(a.build)
     ok, t = True, time.time()
 
@@ -48,8 +50,8 @@ def main():
         nonlocal ok
         ok &= bool(yes)
         print("  %-3s %s" % ("yes" if yes else "NO", say), flush=True)
-    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=fslib.MACHINE, saver=True) as ui:
-        sh = fslib.Show(ui, build)
+    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=pclib.MACHINE, saver=True) as ui:
+        sh = pclib.Show(ui, build)
         m = sh.m
         sh.open()
         sh.stop("..@fi_t_ready")
@@ -73,7 +75,7 @@ def main():
                         break
                     if a.key or sh.byte("fi_scene") != was:
                         continue
-                    fslib.nudge(sh)
+                    pclib.nudge(sh)
                 m.advance(frames=60)
             m.pause()
             now = sh.byte("fi_scene")
@@ -90,7 +92,7 @@ def main():
                     at = c
             if at is not None:
                 songs.append((at, H[-1][1]))
-            reads = fsplay.spans(H, "read", "done")
+            reads = pcjudge.spans(H, "read", "done")
             inside = [(x, y) for x, y in reads if any(p + 0.02 < y and x < q - 0.001 for p, q in songs)]
             hold(not inside, "%d reads, %.1f s of them, %d while a song plays %s" % (len(reads), sum(y - x for x, y in reads), len(inside), ["%.2f-%.2f" % r for r in inside[:4]]))
             snd = [c for n, c in H if n == "snd"]
@@ -102,8 +104,8 @@ def main():
             T = {n: c for n, c in H if n in ("enter", "shown", "go")}
             if len(T) == 3:
                 print("      the change: black at %.1f s, the picture at %.1f, it moves at %.1f; the reads at %s" % (T["enter"], T["shown"], T["go"], ["%.1f" % x for x, _ in reads]))
-            host = fslib.Host(Path(a.docs) / (names[now].split(".")[0].lower() + ".json"))
-            j = fsplay.Judge(sh, host)
+            host = pclib.Host(Path(a.docs) / (names[now].split(".")[0].lower() + ".json"))
+            j = pcjudge.Judge(sh, host)
             sh.stop("..@fi_t_wait0")
             m.bp_exec(sh.at("..@fi_t_prep"), sh.at("..@fi_t_wait0"))
             for k in range(260):

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""FIRESIDE's packer: a painter's document (apps/fireside/art/out/<name>.json) into a scene file for the
-disk (docs/FIRESIDE-SPEC.md 7), and the songs into one (8.3).
+"""The Christmas demos' packer: a painter's document (apps/postcard/art/out/<name>.json) into a scene file for the
+disk (docs/POSTCARD-SPEC.md 7), and the songs into one (8.3).
 
-    python3 tools/fspack.py scene apps/fireside/art/out/hearth.json -o build/fireside/HEARTH.FSC [--sfx ffsndgen.inc]
-    python3 tools/fspack.py songs DIR -o build/fireside/SONGS.FSM      # DIR: ffmusic's parts, *SND.BIN and *M<n>.BIN
-    python3 tools/fspack.py count apps/fireside/art/out/hearth.json    # a few seconds: what each clip takes, and the room
-    python3 tools/fspack.py report build/fireside/*.FSC ...            # what a 360KB disk has left
+    python3 tools/fspack.py scene apps/postcard/art/out/hearth.json -o build/postcard/HEARTH.CRD [--sfx ffsndgen.inc]
+    python3 tools/fspack.py songs DIR -o build/postcard/SONGS.FSM      # DIR: ffmusic's parts, *SND.BIN and *M<n>.BIN
+    python3 tools/fspack.py count apps/postcard/art/out/hearth.json    # a few seconds: what each clip takes, and the room
+    python3 tools/fspack.py report build/postcard/*.CRD ...            # what a 360KB disk has left
 
 What it makes sure of, and refuses: a name nobody has, a sequence or a frame that is not there, clips that
 change each other's pixels, more than the engine's room. What it warns of: blanks that owe more colours than they take, a
 clip's step that cannot be written behind the beam, a camera that crosses the neutral lines too fast.
 
-A SCENE FILE IS A PROGRAM THE LOADER RUNS (`apps/fireside/fiload.inc`): a header that is not packed, then chunks,
+A SCENE FILE IS A PROGRAM THE LOADER RUNS (`apps/postcard/fiload.inc`): a header that is not packed, then chunks,
 each packed by tools/ffpack.py. Section 7 of the contract has every field.
 
 CLIPS. What changes between two poses is kept in CELLS, four pixels that share an address, and in CELS: the
@@ -75,7 +75,7 @@ def pack_ahead(many):
     with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1), initializer=tune) as ex:
         list(ex.map(ffpack.packed, todo, [CACHE] * len(todo)))
 
-# --- what the engine and this file must agree on (apps/fireside/fidefs.inc says the same; `consts` checks) ------
+# --- what the engine and this file must agree on (apps/postcard/fidefs.inc says the same; `consts` checks) ------
 FS_VER = 1
 K_HEAD, K_PLATE, K_BUILD, K_PIX, K_SHOW, K_LOAD, K_GO, K_PAL, K_PLATED = 1, 2, 3, 4, 5, 6, 7, 8, 9
 HDR = 32
@@ -111,7 +111,7 @@ CARD_CELS = (VBYTES - 2 * 19200) // 2
 
 
 def cards():
-    """The numbers above as a card's document has them (docs/POSTCARD-SPEC.md; fidefs.inc FI_CARDS)."""
+    """The numbers above as a card's document has them (docs/POSTCARD-SPEC.md 7; fidefs.inc FI_CARDS)."""
     global REFRESH, VIEW, T_REF, BUDGET, CLAIM, CELS
     REFRESH, VIEW, T_REF, BUDGET = 1193182 / 19982.0, 240, 19982, 64
     CLAIM = 112 * 1024
@@ -275,7 +275,7 @@ class Doc:
         return out
 
     def first_line(self):
-        """Where the camera is at the start (apps/fireside/art/page/player.js's rule)."""
+        """Where the camera is at the start (apps/postcard/art/page/player.js's rule)."""
         s, v = self.d["script"], self.d.get("views")
         cam = v[-1][1] if v else self.lines - VIEW
         if s and s[0][0] == "cam":
@@ -1579,7 +1579,7 @@ class Scene:
 
 
 class Card:
-    """The loader (apps/fireside/fiload.inc, fimake.inc) once more, on the host: it knows the file alone."""
+    """The loader (apps/postcard/fiload.inc, fimake.inc) once more, on the host: it knows the file alone."""
 
     def __init__(self, f):
         self.f, self.vm, self.ram = f, np.zeros((4, VBYTES), np.uint8), bytearray(RAMSEG * RAMSEGS + 65536)

@@ -1,7 +1,7 @@
 ; =============================================================================
-; os8088 - apps/fireside/fimake.inc - THE CLIPS ARE MADE (docs/FIRESIDE-SPEC.md 7.3)
+; os8088 - apps/postcard/fimake.inc - THE CLIPS ARE MADE (docs/POSTCARD-SPEC.md 7.3)
 ;
-; %included by fireside.asm. On the disk there are a clip's POSES, each as what makes it from another one, and which steps
+; %included by fimain.inc. On the disk there are a clip's POSES, each as what makes it from another one, and which steps
 ; go between them. The poses are drawn here, in the RAM behind the cels, a byte a pixel; a step's cels are taken off two of
 ; them where they differ, with their records and the step's. tools/fspack.py (`Card`) does the same on the host, number
 ; for number, and `Scene.make` has laid it out: which poses are there at once, and where.

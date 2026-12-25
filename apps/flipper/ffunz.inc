@@ -126,7 +126,7 @@ fpk_unpack:
     pop ds                      ; (ours)
     push ds
 %ifdef FPK_HOOK                 ; (an includer with something to do between two legs of FPK_LEG
-    FPK_HOOK                    ; bytes: a call that keeps every register. apps/fireside)
+    FPK_HOOK                    ; bytes: a call that keeps every register. apps/postcard)
 %endif
 ..@fpk_u5:
     mov dx, strict word 0

@@ -1,6 +1,6 @@
 # Painting a FIRESIDE scene
 
-Read `firekit.py` here (all of it: it is the kit, the compiler and the manual) and `docs/FIRESIDE-SPEC.md` sections 1 to 5.
+Read `apps/postcard/art/firekit.py` (all of it: it is the kit, the compiler and the manual) and `docs/FIRESIDE-SPEC.md` sections 1 to 5 of it and of `docs/POSTCARD-SPEC.md`.
 Then LOOK (Read the images) at the bar: finished, shipping art made the same way, by numpy scripts:
 `docs/plans/floppy-flipper/esc/box/out/table-vga.png` (brass, wood, an owl with a face), `docs/plans/floppy-flipper/k640/out/k640-scenes.png`,
 `docs/plans/floppy-flipper/art/eh-vga-true.png`, `docs/plans/floppy-flipper/surf/out/hangeight-story.png` (character and expression!).

@@ -1,4 +1,4 @@
-"""What FIRESIDE's checks share (docs/FIRESIDE-SPEC.md 10): the machine with the show on it, the engine's state
+"""What the Christmas demos' checks share (docs/POSTCARD-SPEC.md 10): the machine with the show on it, the engine's state
 read out of the guest, and what the host says the glass must be in that state."""
 import struct
 import sys
@@ -13,15 +13,15 @@ import os88geom as G       # noqa: E402
 import os88marty as M      # noqa: E402
 
 MACHINE = "os8088_xt_vga"
-COUNTS = 17025                                  # PIT counts a refresh
+COUNTS = 19982                                  # PIT counts a refresh
 REF = COUNTS * 4                                # clocks
-NAME, VIEW = "fireside", 200                    # the package, and the lines that are seen
+NAME, VIEW = "postcard", 240                    # the package, and the lines that are seen
 
 
-def cards():
-    """These checks for POSTCARDS (docs/POSTCARD-SPEC.md), the same engine with 240 lines at 60 Hz."""
+def tall():
+    """These checks for FIRESIDE, the same engine with 200 lines at 70 Hz over a taller picture."""
     global COUNTS, REF, NAME, VIEW
-    COUNTS, NAME, VIEW = 19982, "postcard", 240
+    COUNTS, NAME, VIEW = 17025, "fireside", 200
     REF = COUNTS * 4
 
 

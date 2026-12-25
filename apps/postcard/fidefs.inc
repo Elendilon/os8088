@@ -1,6 +1,6 @@
 ; =============================================================================
-; os8088 - apps/fireside/fidefs.inc - what FIRESIDE's engine and tools/fspack.py
-; both know: the scene file's records (docs/FIRESIDE-SPEC.md 7)
+; os8088 - apps/postcard/fidefs.inc - what the engine and tools/fspack.py
+; both know: the scene file's records (docs/POSTCARD-SPEC.md 7)
 ; =============================================================================
 
 ; --- a scene file: a header that is not packed, then the chunks' table ---------

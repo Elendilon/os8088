@@ -5,7 +5,7 @@ next scene. Nothing is hurried.
     python3 tests/fireside/fsloop.py --scene N [--build DIR] [--image IMG] [--docs DIR] [--every SECS] [--jobs]
 
 docs/FIRESIDE-SPEC.md 10. Looked at every --every seconds: forty refreshes, all of whose pictures must be the host's (tests/
-fireside/fslib.py), and by the way: refreshes without a frame, steps that were torn, the show's clock against the guest's,
+postcard/pclib.py), and by the way: refreshes without a frame, steps that were torn, the show's clock against the guest's,
 the claims, the songs that were played. --jobs: the three scenes at once, an emulator each. Suite row fireside-loop (soak).
 """
 import argparse
@@ -17,11 +17,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "tests" / "fireside"))
-import fslib               # noqa: E402
-import fsplay              # noqa: E402
+sys.path.insert(0, str(ROOT / "tests" / "postcard"))
+import pclib               # noqa: E402
+import pcjudge             # noqa: E402
 import os88marty as M      # noqa: E402
 import os88ui              # noqa: E402
+
+pclib.tall()
 
 HZ = M.GUEST_HZ
 
@@ -42,7 +44,7 @@ def main():
         out = [p.communicate()[0] for p in ps]
         print("\n".join(out))
         return any(p.returncode for p in ps)
-    fsplay.OUT = Path(a.out)
+    pcjudge.OUT = Path(a.out)
     build, t = Path(a.build), time.time()
     ok = True
 
@@ -50,8 +52,8 @@ def main():
         nonlocal ok
         ok &= bool(yes)
         print("  %-3s %s" % ("yes" if yes else "NO", say), flush=True)
-    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=fslib.MACHINE, saver=True) as ui:
-        sh = fslib.Show(ui, build)
+    with os88ui.boot(str(ROOT / "build/os8088-360.img"), apps=a.image or str(build / "fire360.img"), machine=pclib.MACHINE, saver=True) as ui:
+        sh = pclib.Show(ui, build)
         m = sh.m
         sh.open()
         sh.stop("..@fi_t_go")
@@ -64,8 +66,8 @@ def main():
             sh.stop("..@fi_t_go")
             m.bp_exec()
         c0, now0, was = m.status()["cycles"], sh.word("fi_now"), names[a.scene]
-        host = fslib.Host(Path(a.docs) / (was.split(".")[0].lower() + ".json"))
-        j = fsplay.Judge(sh, host)
+        host = pclib.Host(Path(a.docs) / (was.split(".")[0].lower() + ".json"))
+        j = pcjudge.Judge(sh, host)
         looks, units, last, songs, miss0, torn0, made = 0, 0, now0, [], sh.word("fi_miss"), 0, None
         ev = {sh.at("fi_playsong"): "song"}
         have, at_made = 0.0, 0
@@ -115,7 +117,7 @@ def main():
                 break
         m.run()
         ui.settle()
-        got, free = fsplay.claims(m)
+        got, free = pcjudge.claims(m)
         hold(not [c for c in got if c[2] == sh.seg], "after Esc in the next scene's beginning the package has no claim; %d KB are free" % (free / 64))
     print("  %.0f s on the host" % (time.time() - t))
     print("ok" if ok else "FAIL")
