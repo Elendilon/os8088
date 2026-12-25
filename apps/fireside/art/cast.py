@@ -8,7 +8,9 @@
 mrs_claus(X, Y, pose, at, z)           -> (rgb, alpha): her, her rocking chair and her knitting, in one pose
 mrs_clip(s, at, z, work, acts, ...)    -> the arguments of s.clip(): only the poses those acts use; whole-pixel art
 MRS, ACTS                              the poses (what they are made of) and the sequences (pose, ms)
-python3 cast.py [mrs|faces|hands|santa ...]       sheets to look at, in the scratch folder
+santa_claus(X, Y, pose, at, z, flip)   -> the same for him; santa_clip(s, mrs_at, acts, ...) -> the arguments of his clip in the room
+SANTA, SANTA_ACTS                      his. "evening" is one sequence for him and one for her (ACTS), beat for beat: start both at once
+python3 cast.py [mrs|faces|arms|hands|shead|santa|s2|duo|trial|room]       sheets to look at, in the scratch folder
 
 `at` is the place on the floor, in units, where the near runner of her chair touches it when she sits upright.
 How a figure is made: every shape keeps its own colour and which way it faces (class G), and the lamps light the lot."""
@@ -455,8 +457,22 @@ def loops(g, a, b, n, col):
         g.ell(p, 1.15, 1.6, col, ol=0.35, line="#4a1418", r=1.2)
 
 
-def sleeve(g, pts, rs, col=RED, fold=0.7, ph=0.0):
-    g.limb(pts, rs, col, bump=lambda X, Y, d: fold * np.sin(X * 0.42 - Y * 0.36 + ph) * smooth(0, -3, d))
+def dress(X, Y, d=None):
+    """The red of her dress: brick where the fire warms it, wine on the side away from it."""
+    k = smooth(134, 200, X - 0.25 * (Y - 640))
+    return lerp(lerp(C("#c23a24"), C("#a81f22"), smooth(0.0, 0.5, k)), C("#741226"), smooth(0.45, 1.0, k))
+
+
+def pleat(X, Y, d, f=0.42, ph=0.0):
+    """Folds in a sleeve: broad ones, sharper on one side."""
+    q = X * f - Y * f * 0.86 + ph
+    return np.sin(q + 0.45 * np.sin(q))
+
+
+def sleeve(g, pts, rs, col=None, fold=1.0, ph=0.0):
+    k = lambda X, Y, d: (1 - 0.26 * np.clip(-pleat(X, Y, d, ph=ph), 0, 1) * smooth(-0.5, -3, d))[..., None]  # noqa: E731
+    base = dress if col is None else (lambda X, Y, d: C(col) + 0 * X[..., None]) if not callable(col) else col
+    g.limb(pts, rs, lambda X, Y, d: base(X, Y, d) * k(X, Y, d), bump=lambda X, Y, d: fold * pleat(X, Y, d, ph=ph) * smooth(0, -3, d))
 
 
 def cuff(g, a, b, r=4.9):
@@ -492,12 +508,12 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
     def folds(X, Y, d):
         q = (X - 160) / (18 + 0.38 * np.clip(Y - 650, 0, 60))
         return (2.2 * np.sin(q * 8.5 + 0.5) + 0.5 * np.sin(q * 17 + 2)) * smooth(652, 684, Y)
-    g.blob([(194, 650), (178, 643), (160, 645), (146, 648), (137.5, 654), (134.5, 664), (131, 680), (127, 692), (140, 698.5), (158, 700), (176, 694), (188, 682), (198, 668)], RED, r=9, bump=folds)
+    g.blob([(194, 650), (178, 643), (160, 645), (146, 648), (137.5, 654), (134.5, 664), (131, 680), (127, 692), (140, 698.5), (158, 700), (176, 694), (188, 682), (198, 668)], lambda X, Y, d: dress(X, Y) * (1 - 0.34 * np.clip(-folds(X, Y, d) / 2.2, 0, 1))[..., None], r=9, bump=folds)
     g.limb(curve([(127, 691), (140, 697.5), (158, 699), (176, 693)], 5), [2.7] * 16, FURW, r=2.6, bump=lambda X, Y, d: 0.5 * noise(X, Y, 1.8, 5))
     ap = [(184, 645), (164, 645.5), (149, 648.5), (141, 655), (138.5, 666), (136, 680), (147, 685.5), (160, 686.5), (165, 674), (168, 662), (179, 656)]
     g.blob([(a, b + 1.6) if b > 660 else (a, b) for a, b in ap], "#dccfb4", r=2, ol=0.6, line="#6a4a40", bump=lambda X, Y, d: 0.9 * np.sin(X * 1.5))       # its frill
     g.blob(ap, CREAM, r=7, bump=lambda X, Y, d: 0.6 * folds(X, Y, d), line="#8a6a58", ol=0.3)
-    g.blob([(170, 606), (180, 603), (192, 608), (198, 624), (199, 642), (194, 654), (176, 653), (166, 642), (163, 626), (164, 613)], RED, r=11)
+    g.blob([(170, 606), (180, 603), (192, 608), (198, 624), (199, 642), (194, 654), (176, 653), (166, 642), (163, 626), (164, 613)], lambda X, Y, d: dress(X, Y) * (1 - 0.22 * np.clip(np.sin(X * 0.5 + Y * 0.33), 0, 1) * smooth(630, 645, Y))[..., None], r=11)
     # her lace collar and her brooch
     g.blob([(159, 600), (170, 597), (180, 600), (178, 610), (168, 613), (160, 609)], CREAM, r=3, bump=lambda X, Y, d: 0.8 * np.sin(X * 1.5) * smooth(-4, 0, d), line="#6a4a40")
     g.ell((163.5, 609), 2.2, 2.5, "#e0ac48", sp=0.8, ol=0.6)
@@ -542,6 +558,10 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
     # places for the arms: elbow, hand
     if arms in ("knit", "rest", "count", "mouth", "one"):
         far()
+    elif arms == "lap":
+        sleeve(g, [(168, 614), (156, 632), (152, 641)], [6.2, 5.6, 4.6])
+        cuff(g, (152, 641.6), (148, 647), 4.5)
+        palm(g, (146.5, 647.5), -24, "flat", 1.05)
     elif arms == "show":                                               # she holds it up, all of it, and looks it over
         k = [(0, 0), (-1.5, -3.0)][n]
         fh_, nh_ = (117.0 + k[0], 607.0 + k[1]), (143.0 + k[0], 612.0 + k[1])
@@ -565,14 +585,11 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
         sleeve(g, [(168, 614), el, (132.4, 602)], [6.2, 6.0, 4.5])
         cuff(g, (132.0, 600.6), h_, 4.5)
         palm(g, h_, 78 + a, "open", 1.12, 1)
-    elif arms == "wind":                                               # both arms go up and round his neck: 0 she lifts it, 1 round, 2 the end over, 3 a pat
-        (fe, fh_), (ne, nh_) = [(((146, 616), (125, 604)), ((166, 634), (146, 612))), (((142, 612), (117, 596)), ((160, 626), (137, 604))),
-                                (((144, 616), (122, 602)), ((160, 624), (139, 598))), (((146, 620), (124, 612)), ((160, 626), (140, 606)))][n]
+    elif arms == "wind":                                               # 0 she lifts it to him, 1 it goes round, 2 a pat on it, 3 a hand on his cheek
+        fe, fh_ = [((146, 620), (124, 612)), ((144, 622), (122, 616)), ((144, 622), (122, 616)), ((144, 624), (126, 622))][n]
+        ne, nh_ = [((166, 641), (140, 627)), ((162, 642), (127, 634)), ((162, 642), (122, 640)), ((162, 640), (125, 626))][n]
         sleeve(g, [(168, 614), fe, (fh_[0] + 7.5, fh_[1] + 4.0)], [6.2, 5.6, 4.4])
         cuff(g, (fh_[0] + 7.0, fh_[1] + 3.4), fh_, 4.4)
-        if n == 0:
-            scarf(g, [(fh_[0] - 1, fh_[1] + 1), (fh_[0] + 5, fh_[1] + 10), (nh_[0] - 6, nh_[1] + 8), (nh_[0] - 1, nh_[1] + 1)], 6.4, tassels=False)
-            scarf(g, [(fh_[0], fh_[1] + 2), (fh_[0] - 3, fh_[1] + 18), (fh_[0] - 1, fh_[1] + 36)], 7.4)
         palm(g, fh_, 24, "flat", 1.0, -1)
     shawl(g)
     hc, HZ, piv = (171, 584), 1.27, (176, 599)
@@ -585,6 +602,11 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
     head(g, H, e)
     chair_front(g, T)
     chair_arm(g, T, 1)
+    duo = p.get("duo")
+    if duo:
+        back = g.lit(HOME if lamps is None else lamps, AMB if amb is None else amb, 12)
+        him = santa_claus(X, Y, SANTA[duo], (NEARC[0] - 96.0 + SANTA[duo].get("dx", 0), NEARC[1] + 2.0), HIS_Z, True, SBACK)
+        g = G(X, Y)
     if arms in ("knit", "rest"):
         near()
     elif arms == "one":                                                # the knitting stays in one hand
@@ -601,6 +623,10 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
         sleeve(g, [(193, 617), (186, 640), (h_[0] + 9, h_[1] + 11)], [7.4, 7.0, 4.9])
         cuff(g, (h_[0] + 7.6, h_[1] + 9.2), h_, 5.0)
         palm(g, h_, 58, "flat", 1.12)
+    elif arms == "lap":
+        sleeve(g, [(193, 617), (195, 640), (174, 645)], [7.4, 6.8, 4.9])
+        cuff(g, (172.6, 645.4), (164, 647), 5.0)
+        palm(g, (164.0, 646.6), -6, "flat", 1.1)
     elif arms == "show":
         sleeve(g, [(193, 617), (178, 640), (nh_[0] + 9.6, nh_[1] + 7.6)], [7.4, 6.8, 4.9])
         cuff(g, (nh_[0] + 8.4, nh_[1] + 6.2), nh_, 5.0)
@@ -610,12 +636,19 @@ def mrs_claus(X, Y, pose=None, at=(178.0, 707.0), z=1.0, lamps=None, amb=None):
         cuff(g, (nh[0] + 9.0, nh[1] + 3.0), nh, 5.0)
         palm(g, nh, -8, "hold", 1.08)
     elif arms == "wind":
+        if n == 0:
+            scarf(g, curve([(110, 622), (118, 631), (130, 632), (139, 627)], 4), 6.8, tassels=False)
+            scarf(g, [(138.5, 628), (137, 644), (139, 662), (137, 678)], 7.4)
         sleeve(g, [(193, 617), ne, (nh_[0] + 9.0, nh_[1] + 6.4)], [7.4, 6.6, 4.9])
         cuff(g, (nh_[0] + 8.0, nh_[1] + 5.4), nh_, 5.0)
-        palm(g, nh_, 26, "flat" if n else "grip", 1.08)
+        palm(g, nh_, (26, 14, 6, 34)[n], "flat" if n else "grip", 1.12)
     if lamps is None:
         lamps = HOME
-    return g.lit(lamps, AMB if amb is None else amb, 12)
+    rgb, a = g.lit(lamps, AMB if amb is None else amb, 12)
+    if duo:
+        c, al = lerp(back[0], him[0], him[1]), np.maximum(back[1], him[1])
+        rgb, a = lerp(c, rgb, a), np.maximum(al, a)
+    return rgb, a
 
 
 # the light she sits in: the fire at her feet's side, the cold window behind, a little from the front, the tree's glow
@@ -654,7 +687,8 @@ for _k in range(3):
 MRS.update(show0=dict(FACE["santa"], face=dict(eyes="side", mouth="soft", brow=0.6, spec=0.6), tilt=0, arms="show", n=0, work="done"), show1=dict(face=dict(eyes="side", mouth="smile", brow=0.6, spec=0.6), tilt=0, arms="show", n=1, work="done"),
            wave0=dict(FACE["santa"], arms="wave", n=0), wave1=dict(FACE["santa"], arms="wave", n=1),
            yawn0=dict(face=dict(eyes="shut", mouth="o", brow=0.8, spec=0.8), tilt=6, arms="mouth", n=0), yawn1=dict(face=dict(eyes="shut", mouth="yawn", brow=1.2, spec=0.8), tilt=10, arms="mouth", n=1),
-           wind0=dict(FACE["santa"], arms="wind", n=0, work=None), wind1=dict(FACE["santa"], arms="wind", n=1, work=None), wind2=dict(FACE["santawink"], arms="wind", n=2, work=None), pat=dict(FACE["santalaugh"], arms="wind", n=3, work=None))
+           scarf0=dict(FACE["santa"], arms="wind", n=0, work=None, duo="bend"), scarf1=dict(FACE["santa"], arms="wind", n=1, work=None, duo="bendscarf"), scarf2=dict(FACE["santawink"], arms="wind", n=2, work=None, duo="bendsmile"),
+           scarf3=dict(FACE["santalaugh"], arms="wind", n=3, work=None, duo="bendsmile"), kissed=dict(FACE["santawink"], arms="wind", n=2, work=None, duo="kiss"), bare=dict(FACE["santa"], work=None, arms="lap"))
 
 
 def _rock(face, ms=130, swing=SWING):
@@ -662,11 +696,12 @@ def _rock(face, ms=130, swing=SWING):
     n, m, last = [("%s%+d" % (face, a) if a else face) for a in swing], len(swing) // 2, max(swing)
     stand = {0: 0, 2: 10, 4: 60}
     way = list(range(m, len(swing))) + list(range(len(swing) - 2, -1, -1)) + list(range(1, m))
-    return [(n[i], ms + (300 if abs(swing[i]) == last else stand[abs(swing[i])])) for i in way]
+    q = [(n[i], ms + (300 if abs(swing[i]) == last else stand[abs(swing[i])])) for i in way]
+    return [(q[0][0], ms // 2)] + q[1:] + [(q[0][0], ms - ms // 2)]      # it ends upright too: a seam between two acts is then no step of its own
 
 
-ACTS = dict(                                                             # they begin and end upright at the knitting, so any may follow any; but doze, wake,
-    # santalaugh and wind join on to doze or santa
+ACTS = dict(                                                             # they begin and end upright at the knitting, so any may follow any; but doze and wake
+    # (join them on to one another) and evening, which ends at the green
     rock=_rock("knit"), rocksmile=_rock("smile"), rockhum=_rock("hum"), rockfire=_rock("fire"),
     rock5=_rock("knit", 160, (4, 2, 0, -2, -4)), rocksmile5=_rock("smile", 160, (4, 2, 0, -2, -4)), rockhum5=_rock("hum", 160, (4, 2, 0, -2, -4)),   # cheaper: five places, not seven
     still=[("knit", 600)],
@@ -678,14 +713,16 @@ ACTS = dict(                                                             # they 
     laugh=[("knit", 150)] + [("laugh", 380), ("wink", 180)] * 3 + [("us", 700), ("knit", 300)],
     hear=[("knit", 150), ("oh", 500), ("up", 1500), ("upblink", 130), ("up", 700), ("upsmile", 1600), ("knit", 300)],
     santa=[("knit", 200), ("santa", 2200), ("santawink", 200), ("santa", 1200), ("knit", 300)],
-    santalaugh=[("santa", 500)] + [("santalaugh", 380), ("santawink", 180)] * 3 + [("santa", 800), ("knit", 300)],
+    santalaugh=[("knit", 200), ("santa", 500)] + [("santalaugh", 380), ("santawink", 180)] * 3 + [("santa", 800), ("knit", 300)],
     count=[("knit", 200), ("count0", 420), ("count1", 420), ("count2", 520), ("count0", 420), ("count1", 420), ("count2", 700), ("smile", 700), ("knit", 300)],
     show=[("knit", 200), ("show0", 1500), ("show1", 1700), ("show0", 500), ("show1", 1200), ("knit", 300)],
     wave=[("knit", 200)] + [("wave0", 230), ("wave1", 230)] * 5 + [("santa", 700), ("knit", 300)],
     yawn=[("knit", 300), ("yawn0", 350), ("yawn1", 1500), ("yawn0", 300), ("blink", 350), ("knit", 300)],
     doze=[("blink", 500), ("doze", 1500), ("doze2", 1500), ("doze", 1500), ("doze2", 1500), ("doze", 700)],
     wake=[("doze", 200), ("oh", 700), ("upblink", 140), ("up", 700), ("smile", 700), ("knit", 300)],
-    wind=[("santa", 500), ("wind0", 900), ("wind1", 700), ("wind2", 800), ("pat", 500), ("wind2", 300), ("pat", 500), ("santa", 1200), ("kiss", 700), ("santa", 600)])
+    # with him, beat for beat with SANTA_ACTS["evening"], begun together: oh, his boots - the scarf - a kiss - her hands lie in her lap while he goes, then she casts on
+    # the green; hold "rock5@green" after it. What of him comes into her window is painted by her clip
+    evening=[("knit", 300), ("santa", 900), ("santalaugh", 1300), ("santa", 1500), ("scarf0", 1700), ("scarf1", 1400), ("scarf2", 900), ("scarf3", 2000), ("kissed", 1600), ("scarf3", 900), ("bare", 10900), ("knit@green", 300)])
 
 
 def rolled(a, w, X, Y, at=(178.0, 707.0), z=1.0):
@@ -784,9 +821,364 @@ def mrs_clip(s, at=(268.0, 702.0), z=1.0, work="long", acts=("rock", "blink", "s
         b, _, w_ = p.partition("@")
         poses.append({"work": w_ or work, **MRS[b]} if "work" not in MRS[b] or not w_ else {**MRS[b], "work": w_})
     w = s.win(*window(at, z))
-    fn = flat(s, w, lambda X, Y, p: mrs_claus(X, Y, p, at, z, lamps, amb), poses, colours, at, z)
+    fn = flat(s, w, lambda X, Y, p: mrs_claus(X, Y, p, at, z, lamps, amb), poses, colours + 30 * any("duo" in p for p in poses), at, z)
     s.lit_alone = getattr(s, "lit_alone", []) + [w]
     return dict(win=w, fn=fn, poses=len(poses), seqs={k: [(names.index(p), ms) for p, ms in q] for k, q in seqs.items()}, hold=hold, dither=0)
+
+
+# ================================================================================ Santa Claus ==
+def suit(X, Y, d=None):
+    return np.zeros(X.shape + (3,), np.float32) + C("#b8262a")
+
+
+def coat(x0, x1):
+    """His red from brick (at x0, his front) to wine (at x1, his back)."""
+    def f(X, Y, d=None):
+        k = smooth(x0, x1, X)
+        return lerp(lerp(C("#c4382a"), C("#ac2026"), smooth(0.0, 0.5, k)), C("#7a1428"), smooth(0.45, 1.0, k))
+    return f
+
+
+MITT, BOOT, WOOL = "#2f7a44", "#2a2226", np.array([0.95, 0.97, 1.06], np.float32)
+FUR_LINE = "#5a4652"
+
+
+def fur(g, pts, rs, **k):
+    """A roll of white fur."""
+    g.limb(pts, rs, WOOL, r=max(rs), line=FUR_LINE, ol=0.55, bump=lambda X, Y, d: 0.8 * noise(X, Y, 2.0, 5) + 0.4 * noise(X, Y, 1.1, 9), **k)
+
+
+def lock(g, pts, r0, r1=0.5, col=None, ol=0.4):
+    """One lock of beard or hair: thick at the root, thin and curled at its end, a few hairs drawn along it."""
+    q = curve(pts, 5)
+    n = len(q)
+    rs = [r0 * math.sin(math.pi * min(1, 0.30 + 0.72 * i / (n - 1))) + r1 for i in range(n)]
+    g.limb(q, rs, WOOL if col is None else col, r=r0, ol=ol, line="#8a7c98", bump=lambda X, Y, d: 0.35 * np.sin(d * 3.2))
+
+
+def santa_face(g, H, e, z=1.2):
+    """His head, three-quarters to the left; H(x, y) has (0, 0) where hers has it. e: eyes "us", "down", "shut", "happy", "wink", "you" (at her, below him), "up", "far", "wide";
+    mouth "smile", "open", "o", "kiss", "soft", "strain"; brow; flop (the hat's tip); hat; breath."""
+    B = lambda pts, *a, **k: g.blob([H(*p) for p in pts], *a, **k)  # noqa: E731
+    Lk = lambda pts, r0, r1=0.5, **k: lock(g, [H(*p) for p in pts], r0 * z, r1 * z, **k)  # noqa: E731
+    ey_, mo, up = e.get("eyes", "us"), e.get("mouth", "smile"), e.get("brow", 0.0)
+    fl = e.get("flop", 0.0)
+    # the hat's tip hangs behind
+    if e.get("hat", True):
+        B([(4, -22), (12, -24), (19 + fl, -19), (23 + fl, -11), (24 + fl, -3 + 0.4 * fl), (19.5 + fl, -3 + 0.4 * fl), (17, -10), (11, -14)], suit, r=5, bump=lambda X, Y, d: 0.8 * np.sin((X + Y) * 0.5))
+    # hair behind the ear
+    for pts, r in (([(10, -8), (15, -2), (16, 5), (13, 9)], 2.9), ([(9, -4), (13, 4), (13.5, 11), (10, 15)], 2.9), ([(8, 0), (10, 8), (9, 16), (5, 19)], 2.9)):
+        Lk(pts, r)
+    # the beard: its long locks first, the outer ones, then the inner over them
+    ch = 0.7 if mo in ("open", "chew") else 0.0
+    B([(8, -3), (11, 8), (9, 19), (3, 28 + ch), (-4, 31 + ch), (-11, 27 + ch), (-15, 18), (-15.5, 9), (-10, 7), (0, 8), (5, 2)], WOOL, r=8 * z, line="#8a7c98", ol=0.5)
+    for pts, r in (([(8, 4), (11.5, 12), (10.5, 20), (6.0, 24)], 2.6), ([(6, 10), (8.5, 19), (6.5, 27), (1.5, 30 + ch)], 2.8), ([(-13, 12), (-16.5, 18), (-15.5, 25), (-11, 28)], 2.4),
+                   ([(2, 12), (4, 21), (1.5, 30), (-4, 34 + ch)], 2.9), ([(-10, 14), (-12, 22), (-9.5, 30), (-4, 32 + ch)], 2.8), ([(-3, 14), (-3, 23), (-6.5, 31), (-10, 32.5 + ch)], 2.8),
+                   ([(5, 5), (7, 12), (4, 19), (0, 21)], 2.4), ([(-7, 13), (-8.5, 19), (-5.5, 25), (-1, 26)], 2.4), ([(0, 11), (1.5, 17), (-1.5, 22), (-5, 23)], 2.3)):
+        Lk(pts, r)
+    # face
+    red_ = lambda X, Y, c, r: np.clip(1.3 - np.hypot(X - H(*c)[0], Y - H(*c)[1]) / (r * z), 0, 1)  # noqa: E731
+    skin = lambda X, Y, d: lerp(lerp(C("#ffcfb0"), C("#e89a72"), 0.30 * smooth(-3, 0, d)), C("#ee5e50"), np.clip(0.80 * red_(X, Y, (-3.0, 4.2), 4.6) + 0.7 * red_(X, Y, (-14.6, 4.0), 2.8), 0, 0.9))  # noqa: E731
+    B([(-12.6, -9), (-14.2, -3), (-15.6, 2), (-15.0, 7), (-9, 10), (-1, 9.4), (5.4, 5), (7, -3), (5, -10), (-4, -12)], skin, r=9 * z, line="#6a2a20", flat=0.2)
+    # whiskers before the ear, over the cheek's edge
+    for pts, r in (([(7, -9), (8.4, -2), (6.6, 4), (2.4, 7.5)], 2.0), ([(9, -7), (11, 1), (9.4, 8), (5.0, 11)], 2.3)):
+        Lk(pts, r)
+    # mouth: under the moustache
+    if mo in ("smile", "open", "o", "kiss", "strain"):
+        w_, h_ = dict(smile=(3.4, 1.7), open=(4.2, 3.4), o=(1.8, 2.2), kiss=(1.5, 1.4), strain=(3.0, 1.1))[mo]
+        cx, cy = (-9.2, 11.4) if mo != "kiss" else (-11.4, 11.0)
+        B([(cx - w_, cy - 1.0), (cx, cy - 0.5), (cx + w_, cy - 1.0), (cx + w_ * 0.7, cy + h_ * 0.7), (cx, cy + h_), (cx - w_ * 0.7, cy + h_ * 0.7)], "#7a1a1c" if mo not in ("kiss",) else "#c8443c", r=1, ol=0.45, line="#6a2a30")
+        if mo == "open":
+            g.stroke([H(cx - 1.6, cy + 2.0), H(cx + 1.6, cy + 2.0)], 0.8 * z, "#e07060")
+        if mo == "strain":
+            g.stroke([H(cx - 2.2, cy + 0.1), H(cx + 2.2, cy + 0.1)], 0.45 * z, "#fff4ea")
+    # moustache: two long tufts from under the nose, their ends curled up
+    lift = {"smile": -0.9, "open": -1.2, "strain": -0.4, "kiss": 0.4, "o": 0.4}.get(mo, 0.0)
+    for pts, r in (([(-10.4, 6.4), (-14.0, 8.4), (-18.2, 7.0 + lift), (-19.6, 3.8 + lift), (-17.8, 2.6 + lift)], 1.9), ([(-10.0, 6.4), (-5.6, 9.2), (0.0, 8.8 + lift), (4.0, 5.2 + lift), (3.0, 2.4 + lift), (0.8, 3.4 + lift)], 2.3)):
+        Lk(pts, r, 0.55, ol=0.5)
+    # nose
+    g.ell(H(-11.6, 3.4), 3.7 * z, 3.2 * z, "#f0846a", r=3.4 * z, ol=0.35, line="#a04838", sp=0.25)
+    g.stroke([H(-10.4, 5.8), H(-8.6, 5.2), H(-8.0, 3.6)], 0.32 * z, "#a8483a")
+    # eyes
+    for x, w_, near in ((-13.0, 1.5, 0), (-4.4, 2.0, 1)):
+        ey = -2.6
+        shut = ey_ in ("shut", "happy", "down") or (ey_ == "wink" and near)
+        if shut:
+            s_ = -1.0 if ey_ in ("happy", "wink") else 1.0
+            y1 = ey + dict(down=1.2, shut=0.8, happy=-0.2, wink=-0.2)[ey_]
+            g.stroke([H(x - w_, y1 - 0.9 * s_), H(x - w_ * 0.4, y1 + 0.2 * s_), H(x + w_ * 0.5, y1 + 0.2 * s_), H(x + w_, y1 - 0.8 * s_)], 0.72 * z / 1.27, "#2c1014")
+            continue
+        gx, gy = dict(us=(0.6, 0.1), wink=(0.6, 0.1), you=(-0.75, 0.75), up=(-0.4, -0.9), far=(-0.8, 0.0), wide=(-0.2, 0.0))[ey_]
+        c = H(x, ey)
+        g.ell(c, (w_ + 0.3) * z * 0.95, 2.35 * z, "#fffaf0", ol=0.4, line="#4a2420", r=0.5, em=np.array([0.20, 0.18, 0.17]))
+        c = H(x + gx, ey + gy)
+        g.ell(c, 1.2 * z, 1.55 * z, "#2a4c78", ol=0, r=0.5)
+        g.ell(c, 0.62 * z, 0.85 * z, "#0c1420", ol=0, r=0.5)
+        sl = g.sl(c[0] - 2, c[1] - 2, c[0] + 2, c[1] + 2)
+        g.em[sl] += aa(circle(g.X[sl], g.Y[sl], (c[0] - 0.55, c[1] - 0.7), 0.6))[..., None] * 0.85
+        g.stroke([H(x - w_ - 0.3, ey - 1.2), H(x, ey - 2.5), H(x + w_ + 0.4, ey - 1.4)], 0.40 * z, "#4a1c1c")
+    # spectacles: round and gold, half way down his nose
+    sy = -0.6 + 1.6 * e.get("spec", 0.5)
+    for x, a_ in ((-14.0, 2.7), (-4.8, 4.0)):
+        c = H(x, sy)
+        sl = g.sl(c[0] - 6, c[1] - 6, c[0] + 6, c[1] + 6)
+        d = ellipse(g.X[sl], g.Y[sl], c, a_ * z, 4.0 * z)
+        if near_shut(ey_):
+            g.em[sl] += (aa(np.abs(g.X[sl] - c[0] + 0.9 * (g.Y[sl] - c[1]) + 1.6) - 0.5) * aa(d + 0.9) * (g.Y[sl] < c[1] + 0.6) * 0.30)[..., None] * (x > -6)
+        g.tint(sl, aa(np.abs(d) - 0.55), "#6a3c10")
+        g.em[sl] += (aa(np.abs(d) - 0.45) * np.clip(0.16 - (g.X[sl] - c[0]) * 0.05 - (g.Y[sl] - c[1]) * 0.06, 0, 1) * 0.8)[..., None] * np.array([1.0, 0.75, 0.3])
+    g.stroke([H(-11.4, sy - 0.8), H(-10.2, sy - 1.5), H(-8.8, sy - 0.9)], 0.5 * z / 1.27, "#7a4614")
+    g.stroke([H(-0.8, sy - 0.7), H(6.0, sy - 2.2)], 0.5 * z / 1.27, "#6a3c10")
+    # brows: bushy
+    for x, k in ((-13.6, 0.8), (-4.8, 1.0)):
+        y = -7.0 - 1.7 * up
+        Lk([(x + 3.4 * k, y + 1.6), (x + 1.0 * k, y - 0.4), (x - 2.2 * k, y + 0.2), (x - 4.0 * k, y + 1.8)], 1.25 * k, 0.45, ol=0.35)
+    if not e.get("hat", True):                                          # bald on top, a few hairs, and rather proud of it
+        B([(-12.6, -9), (-13.0, -15), (-8, -21), (0, -22.6), (7, -19), (9.4, -12), (8, -7), (2, -9), (-6, -10.4)], skin, r=8 * z, line="#6a2a20", sp=0.2)
+        for pts in ([(6, -20), (10, -14), (12, -7), (11, -2)], [(9, -16), (14, -10), (15, -3), (13, 1)]):
+            Lk(pts, 2.6)
+        return
+    B([(-14.4, -11), (-13.0, -18), (-7, -24.5), (1, -27), (9, -25), (13.4, -18), (12.6, -11), (0, -13.4)], suit, r=7 * z, bump=lambda X, Y, d: 0.9 * np.sin((X * 0.8 + Y) * 0.45))
+    fur(g, [H(-15.4, -10.2), H(-8, -12.2), H(0, -13.0), H(7, -12.2), H(13.4, -9.6)], [3.0 * z] * 5)
+    c = H(22.4 + fl, -0.6 + 0.4 * fl)
+    g.ell(c, 3.7 * z, 3.7 * z, WOOL, line=FUR_LINE, ol=0.55, bump=lambda X, Y, d: 0.7 * noise(X, Y, 1.9, 2))
+
+
+def near_shut(ey_):
+    return ey_ in ("shut", "happy", "down")
+
+
+# the light he stands in, in his own numbers (he looks to the left there): the fire before him, the room's glow, a cold edge behind
+SFIRE = [((-70, -40, 46), WARM * 1.55, 130.0, 0.22), ((0.62, -0.62, -0.42), MOON * 0.7, None, 0.0), ((-0.1, -0.5, 0.85), np.array([0.34, 0.24, 0.20]), None, 0.3)]
+
+
+def mitten(g, c, turn=0.0, how="fist", z=1.0):
+    """A green woollen mitten, fingers to the left when turn is 0: "fist", "flat", "open" (a wave), "point"."""
+    q = math.radians(turn)
+    H = lambda x, y: (c[0] + z * (x * math.cos(q) - y * math.sin(q)), c[1] + z * (x * math.sin(q) + y * math.cos(q)))  # noqa: E731
+    knit = lambda X, Y, d: 0.40 * np.sin((X * math.cos(q) + Y * math.sin(q)) * 2.4)  # noqa: E731
+    k = dict(line="#10301e", ol=0.7, r=4 * z)
+    if how == "point":
+        g.limb([H(-2, -3), H(-7, -4.6), H(-12.4, -4.4)], [2.7 * z, 2.5 * z, 2.1 * z], MITT, line="#10301e", ol=0.7, r=2.4 * z)
+        g.blob([H(-5.4, -3.4), H(0, -5.4), H(5.4, -4.0), H(6.0, 2.0), H(2.0, 5.4), H(-4.0, 5.0), H(-6.6, 1.0)], MITT, bump=knit, **k)
+    elif how == "open":
+        g.blob([H(-13.0, -3.0), H(-11.0, -5.6), H(-4, -6.0), H(4.6, -4.6), H(5.6, 1.0), H(4.0, 5.0), H(-4, 5.6), H(-11.4, 4.0), H(-13.6, 0.6)], MITT, bump=knit, **k)
+        g.limb([H(1.0, -3.6), H(-3.0, -10.6)], [2.8 * z, 2.3 * z], MITT, line="#10301e", ol=0.7)
+        return
+    else:
+        ln = -8.4 if how == "fist" else -11.4
+        g.blob([H(ln, -2.6), H(-5.6, -5.4), H(0.6, -5.8), H(5.6, -4.0), H(6.0, 2.0), H(2.0, 5.2), H(-5.0, 5.0), H(ln + 0.4, 2.8)], MITT, bump=knit, **k)
+    g.limb([H(2.4, -3.0), H(-2.6, -4.6), H(-5.6, -2.8)], [2.5 * z, 2.4 * z, 1.9 * z], "#3a8a50", line="#10301e", ol=0.5)
+
+
+def boot(g, a, b, toe, z=1.0, worn=True):
+    """A black boot: from its top a down to the heel b; toe: which way the foot goes (a unit vector) - with fur at the top."""
+    a, b, u = np.array(a, float), np.array(b, float), np.array(toe, float)
+    v = (b - a) / (np.linalg.norm(b - a) + 1e-6)
+    P = lambda s_, h: tuple(b + u * s_ * z - v * h * z)  # noqa: E731
+    g.limb([tuple(a), tuple(b - v * 5 * z)], [7.6 * z, 6.8 * z], BOOT, r=6 * z, sp=0.35)
+    g.blob([P(-6.6, 7.0), P(-6.8, 0.2), P(4, 0.0), P(13, 0.2), P(14.6, 3.4), P(12.6, 7.4), P(6.6, 9.8), P(3, 14)], BOOT, r=5 * z, sp=0.55, ol=0.8)
+    g.limb([P(-6.4, 0.6), P(13.6, 0.6)], [1.2 * z, 1.2 * z], "#120c10", ol=0.4)
+    g.stroke([P(4.6, 10.6), P(8.4, 9.2)], 0.4, "#5c5260", 0.8)
+    n = np.array([-v[1], v[0]])
+    fur(g, [tuple(a - n * 6.4 * z), tuple(a + n * 6.4 * z)], [3.9 * z, 3.9 * z])
+
+
+def sock(g, a, b, toe, z=1.0, wig=0.0):
+    """A thick woollen sock on a foot that stands on its heel by the fire: grey, with red heel and toe; wig: the toes are curled (-1..1). The great toe looks out."""
+    a, b, u = np.array(a, float), np.array(b, float), np.array(toe, float)
+    v = (b - a) / (np.linalg.norm(b - a) + 1e-6)
+    wool = lambda X, Y, d: C("#d8d0c4") * (1 + 0.08 * np.sin((X * v[0] + Y * v[1]) * 2.6))[..., None]  # noqa: E731
+    g.limb([tuple(a), tuple(b)], [6.8 * z, 5.6 * z], wool, r=6 * z, line="#4c3c44")
+    for h in (5.0, 8.6):
+        q = a + v * h * z
+        n = np.array([-v[1], v[0]])
+        g.stroke([tuple(q - n * 5.6 * z), tuple(q + v * 1.0 + 0 * n), tuple(q + n * 5.6 * z)], 1.0 * z, "#2c6a4a")
+    w = np.array([-u[1], u[0]])
+    P = lambda s_, h: tuple(b + u * s_ * z + w * h * z)  # noqa: E731
+    k = 2.6 * wig
+    g.ell(P(-1.6, 0.6), 5.8 * z, 5.6 * z, "#b8322e", r=5 * z, line="#4c1c20")
+    g.blob([P(-3.4, -5.0), P(6, -5.4), P(12, -4.6 + k * 0.4), P(16.4, -3.0 + k), P(17.0, 1.0 + k), P(13, 4.0 + k * 0.4), P(5, 5.2), P(-3.0, 5.0)], wool, r=5 * z, line="#4c3c44")
+    g.blob([P(11.4, -4.7 + k * 0.4), P(15.6, -3.8 + k), P(17.8, -0.6 + k), P(16.4, 2.6 + k), P(12.2, 4.0 + k * 0.4), P(13.0, 0)], "#b8322e", r=4 * z, line="#4c1c20", ol=0.3)
+    g.ell(P(17.0, -1.4 + k), 2.3 * z, 2.1 * z, "#ffc8a8", ol=0.55, line="#7a3424", r=2)
+
+
+def stool3(g, x, y, ht, w=17.0):
+    """A low three-legged stool; (x, y) the floor under its middle."""
+    for a_, b_ in ((-w * 0.6, -w * 0.78), (w * 0.6, w * 0.80), (0, 2)):
+        g.limb([(x + a_, y - ht + 2), (x + b_, y + (2 if a_ == 0 else -1))], [2.8, 2.2], CHERRY[2])
+    g.ell((x, y - ht + 1.6), w, 5.0, CHERRY[1], r=3)
+    g.ell((x, y - ht), w, 4.6, CHERRY[3], r=1.5, tilt=(0, -0.7), ol=0.5)
+
+
+# joints of a pose, in units from the place between his feet; he looks to the left; near = the side toward us
+SPOSE = dict(
+    stand=dict(hip=(0, -36), lean=0, head=(-3, -121), far=((-33, -72), (-30, -52)), near=((36, -70), (27, -50))),
+    hands=dict(hip=(0, -36), lean=0, head=(-3, -121), far=((-34, -76), (-20, -62)), near=((36, -70), (6, -60))),        # folded on his belly
+    bend=dict(hip=(6, -37), lean=-27, head=(-5, -120), nod=16, far=((-30, -70), (-14, -50)), near=((30, -70), (16, -48))),
+    nose=dict(hip=(0, -36), lean=0, head=(-3, -121), far=((-33, -72), (-30, -52)), near=((36, -76), (-1.0, -105)), how="point", turn=48),
+    sit=dict(hip=(16, -27), lean=0, head=(-3, -121), far=((-32, -74), (-26, -52)), near=((30, -66), (4, -52)), seat=True, legs="out"),
+    pull=dict(hip=(16, -27), lean=0, head=(-3, -121), far=((-38, -76), (-53, -58)), near=((10, -60), (-35, -52)), seat=True, legs="pull"))
+
+
+def santa_claus(X, Y, pose=None, at=(100.0, 702.0), z=1.0, flip=False, lamps=None, amb=None):
+    """Santa. at: the floor between his feet. flip: he looks to the right. pose: a dict (see SANTA): body (a name in SPOSE), face, scarf (0 none, 1 wound round),
+    wig (his toes), boots (how many are on: sitting only), hat."""
+    p = pose or {}
+    if p.get("gone"):
+        return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+    x_, y_ = (X - at[0]) / z, (Y - at[1]) / z
+    if flip:
+        x_ = -x_[:, ::-1]
+    g = G(x_, y_)
+    b = dict(SPOSE[p.get("body", "stand")])
+    b.update(p.get("joints", {}))
+    hx, hy = b["hip"]
+    q = math.radians(b["lean"])
+
+    def U(x, y):
+        """A place on his upper half, given as he stands upright with his hips at (0, -36)."""
+        x, y = x, y + 36
+        return hx + x * math.cos(q) - y * math.sin(q), hy + x * math.sin(q) + y * math.cos(q)
+    seat, red = b.get("seat"), coat(-30, 34)
+    nb = p.get("boots", 2)
+    # ---- the far leg, the stool
+    if seat:
+        stool3(g, hx + 2, -2, 25)
+        if p.get("pair", 0):
+            for i in range(p["pair"]):
+                boot(g, (hx + 34 + 11 * i, -24 + 2 * i), (hx + 32 + 11 * i, 0 + 2 * i), (-1, 0.06), 0.9)
+        kn, an = (-22, -33), (-44, -13)
+        ma = ((kn[0] + an[0]) / 2 - 5, (kn[1] + an[1]) / 2 - 6)
+        f_ = (an[0] - 7, an[1] - 5)
+        if nb >= 1:
+            boot(g, (ma[0] - 1, ma[1] + 1), (f_[0] + 1, f_[1] + 4), (-0.42, -0.91), 0.92)
+        else:
+            sock(g, ma, f_, (-0.34, -0.94), 0.95, -p.get("wig", 0.0))
+        g.limb([(hx - 6, hy - 6), (kn[0] - 4, kn[1] - 5), ma], [11, 9.5, 8.8], lambda X, Y, d: red(X, Y) * 0.8)
+        if nb >= 1:
+            fur(g, [(ma[0] - 7, ma[1] - 5), (ma[0] + 3, ma[1] + 8)], [3.4, 3.4])
+    else:
+        for x0, x1 in ((-10, -14),):
+            g.limb([(hx * 0.5 + x0, -40), (x1, -20)], [12, 9], lambda X, Y, d: red(X, Y) * 0.8)
+            boot(g, (x1, -19), (x1 - 1, -1), (-1, 0.02), 1.0)
+    # ---- the far arm, behind his body
+    fe, fh = U(*b["far"][0]) if not b.get("free") else b["far"][0], U(*b["far"][1]) if not b.get("free") else b["far"][1]
+
+    def arm(sh, el, ha, tone=1.0, r=(11, 9.6, 7.2), how="fist", turn=None, mt=1.0):
+        el, ha = np.array(el), np.array(ha)
+        v = (ha - el) / (np.linalg.norm(ha - el) + 1e-6)
+        sleeve(g, [sh, tuple(el), tuple(ha - v * 7)], list(r), lambda X, Y, d: red(X, Y) * tone, 1.1)
+        n = np.array([-v[1], v[0]])
+        fur(g, [tuple(ha - v * 7 - n * 5.0), tuple(ha - v * 7 + n * 5.0)], [4.0, 4.0])
+        mitten(g, tuple(ha), math.degrees(math.atan2(-v[1], -v[0])) if turn is None else turn, how, mt)
+    if b.get("farback", not seat):
+        arm(U(-17, -88), fe, fh, 0.82, how=b.get("farhow", "fist"))
+    # ---- the near leg
+    if not seat:
+        g.limb([(hx * 0.5 + 10, -40), (12, -20)], [13, 9.6], red)
+        boot(g, (12, -19), (12, 0), (-1, 0.02), 1.08)
+    # ---- the coat: belly, belt, fur
+    body = [U(*k) for k in ((-17, -97), (0, -101), (19, -97), (29, -83), (32, -62), (31, -44), (28, -29), (0, -24), (-27, -29), (-35, -43), (-37, -60), (-30, -81))]
+    g.blob(body, lambda X, Y, d: red(X, Y) * (1 - 0.20 * np.clip(np.sin(X * 0.32 + Y * 0.20), 0, 1) * smooth(-2, -8, d))[..., None], r=22, bump=lambda X, Y, d: 0.7 * np.sin(X * 0.30 + Y * 0.18))
+    fur(g, curve([U(-31, -29), U(-14, -23.6), U(6, -23), U(29, -29)], 4), [4.6] * 13)
+    fur(g, curve([U(-11, -92), U(-19, -70), U(-20.5, -48)] + ([] if seat else [U(-16, -28)]), 4), [3.6] * 13)
+    belt = curve(([] if seat else [U(-36.6, -52), U(-22, -45.6)]) + [U(2, -44), U(20, -46), U(32, -51)], 4)
+    g.limb(belt, [4.9] * len(belt), "#2a2024", r=4.5, sp=0.35)
+    c = U(-19.6, -45.6) if not seat else (900, 900)                     # (his lap hides the buckle)
+    sl = g.sl(c[0] - 9, c[1] - 9, c[0] + 9, c[1] + 9)
+    u, w = (g.X[sl] - c[0]) * math.cos(q + 0.18) + (g.Y[sl] - c[1]) * math.sin(q + 0.18), -(g.X[sl] - c[0]) * math.sin(q + 0.18) + (g.Y[sl] - c[1]) * math.cos(q + 0.18)
+    if u.size:
+        g.put(sl, box(u, w, -6.2, -6.4, 6.2, 6.4, 1.5), C("#e8b03a"), r=2.4, sp=0.9, ol=0.8)
+        g.put(sl, box(u, w, -3.2, -3.4, 3.2, 3.4, 0.6), C("#2a2024"), r=1, ol=0.4, line="#6a3c10")
+    # ---- the near leg of one who sits lies over the coat's skirt
+    if seat:
+        pull = b["legs"] == "pull"
+        kn, an = ((-18, -58), (-40, -37)) if pull else ((-22, -33), (-44, -13))
+        ma = ((kn[0] + an[0]) / 2, (kn[1] + an[1]) / 2)
+        if pull:                                                       # the boot is on its way: k from half off (0) to on (1)
+            k = p.get("on", 0.0)
+            boot(g, (ma[0] - 7 + 6 * k, ma[1] + 8 - 7 * k), (an[0] - 9 + 7 * k, an[1] + 12 - 8 * k), (-0.72, -0.69), 1.05)
+        elif nb >= 2:
+            boot(g, ma, (an[0], an[1] + 4), (-0.42, -0.91), 1.0)
+        else:
+            sock(g, (ma[0], ma[1] + 1), an, (-0.30, -0.95), 1.04, p.get("wig", 0.0))
+        g.limb([(hx + 8, hy - 6), kn, ma], [13, 11.4, 10.0], red, bump=lambda X, Y, d: 0.8 * np.sin(X * 0.4 + Y * 0.3))
+        if nb >= 2 and not pull:
+            fur(g, [(ma[0] - 5, ma[1] - 7), (ma[0] + 6, ma[1] + 8)], [3.8, 3.8])
+    if not b.get("farback", not seat):
+        arm(U(-17, -88), fe, fh, 0.92, how=b.get("farhow", "fist"))
+    # ---- the scarf, under his beard
+    if p.get("scarf"):
+        scarf(g, [U(7, -88), U(10, -72), U(9, -56), U(12, -38)], 7.4, start=3)
+        scarf(g, [U(-26, -90), U(-14, -82), U(4, -80), U(20, -85), U(26, -95)], 7.2, tassels=False)
+    hz = 1.2
+    hq = q + math.radians(b.get("nod", 0.0) + p.get("tilt", 0.0))
+    hc = U(*b["head"])
+
+    def H(x, y):
+        x, y = x * hz, y * hz
+        return hc[0] + x * math.cos(hq) - y * math.sin(hq), hc[1] + p.get("dy", 0.0) + x * math.sin(hq) + y * math.cos(hq)
+    g.dark([H(-15, 12), H(-12, 34), H(2, 36), H(12, 22), H(10, 4)], 0.42, 8, (2, 4))
+    santa_face(g, H, {**dict(eyes="us", mouth="smile"), **p.get("face", {})}, hz)
+    ne, nh = U(*b["near"][0]), U(*b["near"][1])
+    arm(U(22, -87), ne, nh, 1.0, (12, 10.4, 7.6), b.get("how", "fist"), b.get("turn"), 1.06)
+    if p.get("only") == "near":
+        pass
+    rgb, a = g.lit(SFIRE if lamps is None else lamps, AMB if amb is None else amb, 12)
+    return (rgb[:, ::-1], a[:, ::-1]) if flip else (rgb, a)
+
+
+# he stands with the fire at his back: a hot rim, and the room's own light in front
+SBACK = [((74, -52, -8), WARM * 1.5, 90.0, 0.10), ((-0.35, -0.5, 0.8), np.array([1.02, 0.78, 0.60]), None, 0.30), ((-0.8, -0.5, -0.1), np.array([0.35, 0.2, 0.12]), None, 0.0)]
+
+
+HIS_Z = 0.92                                                             # his size in the room (she is 1)
+SANTA = dict(
+    sock=dict(body="sit", dx=-62.0, boots=0, face=dict(eyes="far", mouth="smile")), sockshut=dict(body="sit", dx=-62.0, boots=0, face=dict(eyes="shut", mouth="smile")), sockhappy=dict(body="sit", dx=-62.0, boots=0, face=dict(eyes="happy", mouth="open", brow=0.6)),
+    socksher=dict(body="sit", dx=-62.0, boots=0, face=dict(eyes="us", mouth="smile", brow=0.4)), wiggle=dict(body="sit", dx=-62.0, boots=0, wig=1.0, face=dict(eyes="far", mouth="smile")), wiggle2=dict(body="sit", dx=-62.0, boots=0, wig=-0.7, face=dict(eyes="far", mouth="smile")),
+    pull=dict(body="pull", dx=-62.0, boots=1, on=0.0, face=dict(eyes="shut", mouth="strain", brow=-0.3)), pull2=dict(body="pull", dx=-62.0, boots=1, on=0.45, face=dict(eyes="shut", mouth="strain", brow=-0.5)), pulled=dict(body="pull", dx=-62.0, boots=1, on=1.0, face=dict(eyes="happy", mouth="open", brow=0.8)),
+    booted=dict(body="sit", dx=-62.0, boots=2, face=dict(eyes="far", mouth="smile")),
+    stand=dict(body="stand", dx=-22.0, face=dict(eyes="you", mouth="smile")), standblink=dict(body="stand", dx=-22.0, face=dict(eyes="shut", mouth="smile")), standlaugh=dict(body="stand", dx=-22.0, face=dict(eyes="happy", mouth="open", brow=0.5)),
+    bend=dict(body="bend", face=dict(eyes="you", mouth="soft", brow=0.5)), bendscarf=dict(body="bend", scarf=1, face=dict(eyes="you", mouth="soft", brow=0.5)), bendsmile=dict(body="bend", scarf=1, face=dict(eyes="happy", mouth="smile", brow=0.5)),
+    kiss=dict(body="bend", scarf=1, face=dict(eyes="shut", mouth="kiss", brow=0.4), joints=dict(head=(-19, -115), nod=20)),
+    proud=dict(body="stand", dx=-22.0, scarf=1, face=dict(eyes="us", mouth="smile", brow=0.4)), proudlaugh=dict(body="stand", dx=-22.0, scarf=1, face=dict(eyes="happy", mouth="open", brow=0.5)), proudblink=dict(body="stand", dx=-22.0, scarf=1, face=dict(eyes="shut", mouth="smile")),
+    nose=dict(body="nose", dx=-22.0, scarf=1, face=dict(eyes="us", mouth="smile", brow=0.5)), nosewink=dict(body="nose", dx=-22.0, scarf=1, face=dict(eyes="wink", mouth="smile", brow=0.5)),
+    gone=dict(gone=1))
+
+
+SANTA_ACTS = dict(                                                       # warm and away are holds; look and laugh begin and end sitting; evening takes him from the one to the other.
+    # (Every state in which some act ends is paired by the packer with every one in which some act begins: so there are two such states, no more.)
+    warm=[("sock", 1500), ("wiggle", 230), ("wiggle2", 230), ("wiggle", 230), ("wiggle2", 230), ("sock", 1700), ("sockshut", 150), ("sock", 1300), ("wiggle", 300), ("sock", 900), ("sockshut", 1600), ("sock", 300)],
+    look=[("sock", 200), ("socksher", 1900), ("sockshut", 150), ("socksher", 900), ("sock", 200)],
+    laugh=[("sock", 200), ("socksher", 400)] + [("sockhappy", 420), ("socksher", 200)] * 3 + [("sockhappy", 600), ("sock", 200)],
+    # his boots - he bends to her - the scarf - a kiss - proud of it - a finger beside his nose, and away. Beat for beat with hers
+    evening=[("sock", 300), ("pull", 900), ("pulled", 1300), ("booted", 1500), ("bend", 1700), ("bendscarf", 1400), ("bendsmile", 2900), ("kiss", 1600), ("bendsmile", 900),
+             ("proud", 2600), ("proudblink", 150), ("proud", 1500), ("nose", 1500), ("nosewink", 500), ("nose", 500), ("gone", 200)],
+    away=[("gone", 900)])
+
+
+def santa_clip(s, mrs_at=(268.0, 702.0), acts=("warm", "look", "laugh", "evening", "away"), hold="warm", home="sock", colours=60, extra=None, mrs_z=1.0, sit=SFIRE, stand=SBACK):
+    """What s.clip("santa", ...) wants, for the room. He is placed from her chair (mrs_at, the same as hers), so that the scarf fits: he sits on his stool some
+    160 units left of her runner, stands at 118, bends to her at 96. home: what the plate shows ("sock", "gone"...). He never touches her window: free is part of what is returned."""
+    seqs = {a: SANTA_ACTS[a] for a in acts}
+    seqs.update(extra or {})
+    names = [home]
+    for q in seqs.values():
+        for p, _ in q:
+            if p not in names:
+                names.append(p)
+    ax, ay = mrs_at[0] - 96.0 * mrs_z, mrs_at[1] + 2.0
+    x1 = window(mrs_at, mrs_z)[0]
+    lo = min(SANTA[n].get("dx", 0) for n in names)
+    w = s.win(ax + (lo - 52) * mrs_z, ay - 160 * HIS_Z * mrs_z, x1, ay + 8)
+
+    def fn(X, Y, p):
+        return santa_claus(X, Y, p, (ax + p.get("dx", 0) * mrs_z, ay), HIS_Z * mrs_z, True, sit if p.get("body") in ("sit", "pull") else stand)
+    free = np.zeros((s.h, 320), bool)
+    free[:, :math.floor(x1)] = True
+    s.lit_alone = getattr(s, "lit_alone", []) + [w]
+    return dict(win=w, fn=flat(s, w, fn, [SANTA[n] for n in names], colours), poses=len(names), seqs={k: [(names.index(p), ms) for p, ms in q] for k, q in seqs.items()}, hold=hold, dither=0, free=free)
 
 
 # ============================================================================== to look at ==
@@ -808,17 +1200,49 @@ def sheet(path, fn, box_, ps, scale=5, cols=4, bg="#3a2418"):
     o.save(path)
 
 
-def trial(at=(268.0, 702.0), z=1.0, acts=("rock", "rocksmile", "blink", "santa", "count", "hear", "yawn"), **k):
+def trial(at=(268.0, 702.0), z=1.0, acts=("rock", "rocksmile", "blink", "santa", "count", "hear", "yawn"), him=None, **k):
     """She in the prototype's room (its picture, as paint): what it looks like, what it costs."""
     from PIL import Image
     s = F.Scene("casttrial", 600, split=(170, 400), art=(56, 71, 71), runs=(16, 112, 112))
     a = np.asarray(Image.open(os.path.join(F.HERE, "out", "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
     s.rgb[:] = np.repeat(np.repeat(a, SS, 0), SS, 1)
     s.dither = 0.0
+    s.rgb[s.win(212, 556, 320, 712)] = np.array([0.20, 0.10, 0.07])     # the old figure away
     s.clip("mrs", **mrs_clip(s, at, z, acts=acts, **k))
     s.script = [("wait", 5)] + [("play", "mrs", a_) for a_ in acts]
+    if him is not None:
+        s.clip("santa", **santa_clip(s, at, **him))
+        s.script += [("loop", "santa", a_) for a_ in s.clips_[1]["seqs"]]
     s.save(SCRATCH)
     return s
+
+
+def scene_look(path, what, scale=3, crop=(60, 480, 320, 720), cols=2, mrs_at=(268, 702)):
+    """Pairs of (santa pose, his at, her pose) over the prototype's room, straight from the painting."""
+    from PIL import Image
+    s = F.Scene("x", 600)
+    a = np.asarray(Image.open(os.path.join(F.HERE, "out", "hearth.png")).convert("RGB").resize((320, 600), Image.NEAREST), np.float32) / 255
+    a = np.repeat(np.repeat(a, SS, 0), SS, 1)
+    w = s.win(*crop)
+    X, Y = s.grid(w)
+    ims = []
+    for sp, sat, mp in what:
+        v = a[w].copy()
+        m = (X > 212) & (Y > 556) & (Y < 712)
+        v[m] = np.array([0.16, 0.07, 0.05])
+        def lay(c, al):
+            v[:] = lerp(v, c, al)
+        if sp:
+            lay(*santa_claus(X, Y, sp, sat, HIS_Z, True, SFIRE if SPOSE[sp.get("body", "stand")].get("seat") else SBACK))
+        if mp is not None:
+            lay(*mrs_claus(X, Y, mp, mrs_at))
+        i = Image.fromarray(F.dac8(F.dac(s.down(v))))
+        ims.append(i.resize((i.size[0] * scale, int(i.size[1] * scale * ASPECT)), Image.NEAREST))
+    W, H = ims[0].size
+    o = Image.new("RGB", (cols * W, -(-len(ims) // cols) * H))
+    for k, i in enumerate(ims):
+        o.paste(i, (k % cols * W, k // cols * H))
+    o.save(path)
 
 
 if __name__ == "__main__":
@@ -828,13 +1252,37 @@ if __name__ == "__main__":
         sheet(os.path.join(SCRATCH, "hands.png"), mrs_claus, (108, 606, 200, 668), [dict(beat=k) for k in range(4)], 10, 2)
     box_ = HOME_WIN
     if "mrs" in what:
-        names = ["knit", "blink", "smile", "fire", "us", "wink", "laugh", "oh", "up", "santa", "santalaugh", "doze", "count0", "count2", "show0", "show1", "wave0", "wave1", "yawn0", "yawn1", "wind0", "wind1", "wind2", "pat"]
+        names = ["knit", "blink", "smile", "fire", "us", "wink", "laugh", "oh", "up", "santa", "santalaugh", "doze", "count0", "count2", "show0", "show1", "wave0", "wave1", "yawn0", "yawn1", "scarf0", "scarf1", "scarf3", "kissed", "bare"]
         sheet(os.path.join(SCRATCH, "mrs.png"), mrs_claus, box_, [MRS[n] for n in names], 2, 8)
         sheet(os.path.join(SCRATCH, "work.png"), mrs_claus, box_, [dict(work=w) for w in ("short", "long", "done", "green")], 3, 4)
     if "faces" in what:
         sheet(os.path.join(SCRATCH, "faces.png"), mrs_claus, (134, 546, 210, 622), [FACE[k] for k in FACE], 4, 6)
     if "arms" in what:
-        sheet(os.path.join(SCRATCH, "arms.png"), mrs_claus, (102, 560, 206, 690), [MRS[n] for n in ("count0", "count2", "show0", "show1", "wave0", "wave1", "yawn0", "yawn1", "wind0", "wind1", "wind2", "pat")], 4, 4)
+        sheet(os.path.join(SCRATCH, "arms.png"), mrs_claus, (102, 560, 206, 690), [MRS[n] for n in ("count0", "count2", "show0", "show1", "wave0", "wave1", "yawn0", "yawn1", "scarf0", "scarf1", "scarf3", "kissed")], 4, 4)
+    if "shead" in what:
+        def one(X, Y, e):
+            g = G(X, Y)
+            santa_face(g, lambda x, y: (100 + x * 1.2, 100 + y * 1.2), e)
+            return g.lit([((30, 160, 46), WARM * 1.55, 130.0, 0.22)] + SFIRE[1:], AMB, 12)
+        sheet(os.path.join(SCRATCH, "shead.png"), one, (66, 58, 140, 150), [dict(), dict(eyes="you", mouth="soft"), dict(eyes="happy", mouth="open", brow=0.6), dict(eyes="wink", mouth="smile", brow=0.4),
+              dict(eyes="shut", mouth="kiss"), dict(eyes="wide", mouth="o", brow=1), dict(eyes="shut", mouth="strain"), dict(eyes="down", mouth="soft", hat=False)], 6, 4)
+    if "duo" in what:
+        A, B, D = (110, 704), (150, 704), (172, 704)
+        scene_look(os.path.join(SCRATCH, "duo.png"), [(SANTA["sock"], A, MRS["santa"]), (SANTA["pull"], A, MRS["santalaugh"]), (SANTA["pulled"], A, MRS["us"]), (SANTA["stand"], B, MRS["show1"]),
+                   (SANTA["bend"], D, MRS["scarf0"]), (SANTA["bendscarf"], D, MRS["scarf1"]), (SANTA["bendsmile"], D, MRS["scarf3"]), (SANTA["kiss"], (189, 704), MRS["kissed"]), (SANTA["nosewink"], B, MRS["bare"])], 3, (60, 530, 320, 720), 3)
+    if "room" in what:
+        q = trial(acts=("rock5", "rock5@green", "blink", "santa", "santalaugh", "evening"), hold="rock5", him=dict())
+        m, h = ([c for c in q.clips_ if c["name"] == n][0]["seqs"] for n in ("mrs", "santa"))
+        a = lambda k, i: m[k][i][0]  # noqa: E731
+        b = lambda k, i: h[k][i][0]  # noqa: E731
+        q.sheet(os.path.join(SCRATCH, "room.png"), [dict(line=400, poses=dict(mrs=a("evening", x), santa=b("evening", y))) for x, y in ((0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (7, 6), (8, 7), (10, 9), (10, 13), (11, 15))], 4, 3)
+    if "s2" in what:
+        sheet(os.path.join(SCRATCH, "s2.png"), lambda X, Y, q: santa_claus(X, Y, q, (90, 170), 1.0, True, SFIRE if q["body"] in ("sit", "pull") else SBACK), (36, 20, 166, 178), [SANTA[k] for k in ("sock", "pull", "pulled", "nose")], 7, 2)
+    if "santa" in what:
+        ps = [dict(body="sit", boots=0), dict(body="sit", boots=0, wig=1, face=dict(eyes="happy", mouth="open")), dict(body="pull", boots=1, face=dict(eyes="shut", mouth="strain")), dict(body="stand"),
+              dict(body="bend", face=dict(eyes="you")), dict(body="bend", scarf=1, face=dict(eyes="happy")), dict(body="nose", scarf=1, face=dict(eyes="wink")), dict(body="hands", scarf=1, face=dict(eyes="happy", mouth="open"))]
+        sheet(os.path.join(SCRATCH, "santa.png"), lambda X, Y, q: santa_claus(X, Y, q, (90, 170), 1.0, False, SFIRE if q["body"] in ("sit", "pull") else SBACK), (14, 4, 146, 178), ps, 3, 4)
+        sheet(os.path.join(SCRATCH, "santa1.png"), lambda X, Y, q: santa_claus(X, Y, q, (90, 170), 1.0, False, SFIRE if q["body"] in ("sit", "pull") else SBACK), (14, 4, 146, 178), [ps[0], ps[3]], 7, 2)
     if "trial" in what:
         q = trial()
         n = q.clips_[0]["poses"]
