@@ -8579,3 +8579,1027 @@ While a launch unpacks a chunk the BIOS's count stands (`ff_unz`): 0040:0040 is 
 - Every way out of a launch has the count as the BIOS would have it, for it is held inside one call.
 
 `tests/flipper/ffmotor.py` (row `flipper-motor`) reads the count at each int 13h call of a launch: never 0, never over 37.
+
+## 118. The last pass (2026-12-25)
+
+The owner: "one final (on the current code, anyway) performance pass. Target 86Box as well so you have at
+least some emulation of a 'slow vga card'. I think 640k has minor flipper issues, and a 70fps ball at
+7.16mhz would be nice." Two rounds: twelve narrow parts, each made cheaper (118.1 to 118.11), then the
+frame's policy (118.12 to 118.14). A subsection is its part as that agent left it; where a later one
+moved a figure it says so, and the tables here are the pass's whole.
+
+**Late frames, the ball at every refresh, 86Box, an 8088 at 7.16 MHz** (three runs or more; the flips are
+six frames from the key with the ball on a flipper, the test engine's; 640K is in its dearest dress, every
+card fitted and Turbo on):
+
+| | before | after round one | after round two |
+|---|---|---|---|
+| Event Horizon's flips, the OTI-037C, of 144 | 11-12 | 1-2 | 0 |
+| 640K's, of 192 | 58-66 | 42-49 | 0-2 |
+| 640K's on a CGA, of 192 | 14 | 4-6 | 0 |
+| 640K's on a Hercules, of 156 | 6 | 0 | 0 |
+| the replayed games, of 744 | 2-3, 6-7 | 0-1, 3-4 | 0, 0-1 |
+| the shipped engine, the ball lying on the flipper (`fffeel.py`): 640K plain / every card / Turbo, of 216 | (its ball was in the air: 118.10) | 21 / 23 / 27 | 1-2 / 4-5 / 2-5 |
+| ...Turbo's clock over a flip, mean and worst | | 0.98, 0.82 | 1.00, 0.95-0.99 |
+
+**A real 8088 at 7.16 MHz with the OTI-037C, reckoned** of MartyPC's clocks (86Box's 8088 runs this code in
+0.87 to 0.91 of them: 118.1; the card's part fitted again in 118.12; no such machine was run): Event Horizon
+21 of 144 before, 0 now; 640K in its dress 79 of 192 before, 1 now, on an IBM VGA's eight-bit timing too.
+
+**What it is made of.** Round one: a struck step 15.0k clocks for 13.3k and a free one 3.3k for 2.9k
+(118.4, 118.5); the VGA's compose and write 17.4k for 15.6k an image that moves the ball (118.2); the
+colours, the props, the round, the sound and the ring cards' rows each some thousands (118.3, 118.6 to
+118.9); the AdLib arm's register write 1,605 clocks for 793 on an 8088 (118.11, the driver). Round two:
+**a frame that cannot hold two images shows one** (118.12), about one frame in a hundred of a game; 640K's
+walk once a frame and its clocks owed (118.13); and the window's line at 3,300 counts on every card, so
+that a 7.16 MHz 8088 is given the ball at every refresh by itself (118.14).
+
+**The owner's own machine, 4.77 MHz, half refresh** (86Box, the OTI; `ffrate.py`'s flips): Event Horizon
+10 of 144 late before, 3 after round one; 640K in its dress 63 of 192 and 51. Round two is no later there
+within a run's spread (118.12). With the ball truly on the flipper the shipped engine has 1 or 2 of 216
+late on 640K plain and 2 to 4 with every card, the clock 1.00; in Turbo 5 to 9, the clock 0.90 at worst.
+
+**Found on the way, and mended**: a tap was weak and a flipper answered an image late (118.10: the check
+had put the ball in the air); a display's budget that went under 0 wrote the display whole (118.6: 92.9's
+"twice what it was given"); a table over its room built and would not start (118.3; the room is 35,328
+now, and the build says); the upper flipper's foot stood in its old pose for a refresh as the view came
+up to it (118.12).
+
+**Not changed, and the owner's**: how a flipper FEELS. The slow rise with the ball by the pivot is the
+model's own rule (118.10); prototypes of other rules are on a page of their own and none is in the game.
+`FFE_STRIKE3` (118.10) is a knob, off.
+
+### 118.1 The baseline, the cards, and what a late image is made of (`bench`)
+
+No game code. The instruments are `tests/flipper/ffrate.py` (101.1) and `fffeel.py` (99.1); every figure is the base's,
+before the round.
+
+**The headline**, an 8088 at 7.16 MHz with the OTI-037C on 86Box, the ball at every refresh, three runs: Event
+Horizon's flips 11 to 12 of 144 frames late, 640K in its dearest dress 58 to 66 of 192, 640K as a game begins 47 of
+192; the replays 2 to 3 and 6 to 7 of 744. At half refresh there: none. Event Horizon's late frames are all the second
+from the key; 640K's second is late in all 32 flips. A CGA at 7.16 MHz: 0 of 144 and 14 of 192; a Hercules: 0 of 102
+and 6 of 156. The owner's 4.77 MHz with the OTI at half refresh: 10 of 144 and 63 of 192.
+
+**MartyPC's `--turbo` on an XT is 14.3 MHz**, the crystal undivided: 204,294 clocks between two presents. 7.16 MHz is
+its PCjr's and its Tandys'. There no image is late, so each one's whole work is seen: `ffrate.py --turbo`.
+
+**The cards.** 86Box charges an 8-bit ISA card so many clocks for every byte the processor reads or writes in its
+memory, the same in every mode, and nothing for its ports. Write / read: the IBM VGA and the ATI 18800 8 / 8, the
+slowest; the OTI-037C, the OTI-067 and the PVGA1A 6 / 6; the ET4000AX, the WD90C11 and the ATI 28800 3 / 5. Late frames
+at every refresh at 7.16 MHz, Event Horizon / 640K dressed: ET4000AX 7-8 / 58-63, OTI-037C 11-12 / 58-66, IBM VGA 14-18
+/ 71-72.
+
+**The card's tax is small.** By the engine's own clock at the same images on the three cards (`ffrate.py --clock`: a
+stop behind `..@ffe_t_mid`'s look at the PIT; 86Box's own clock is a millisecond), an image makes 300 to 1,350 reads
+and writes of video memory - a replay's image 310 to 380, a strike's 870 to 980 - and the OTI charges 2k to 8k clocks
+for them of a refresh's 102k. Code that is nothing but video memory pays a half more on it (the wheel's calibration:
+3,780 clocks on MartyPC, 5,286 on the OTI, 5,838 on the IBM VGA). An access saved is worth its clocks on MartyPC and 6.
+
+**86Box's 8088 is a tenth quick.** The same replay images, 86Box worked back to no waits: 0.91 of MartyPC's clocks
+with both at 4.77 MHz, 0.87 to 0.89 at 7.16 (its DRAM refresh is a fixed 4 clocks). MartyPC is the one held to a real
+5150. 86Box has no clock between 4.77 and 7.16 for an 8088 and takes the next one up for a speed between two;
+`ffrate.py` refuses such a name.
+
+**An image at every refresh**, MartyPC's clocks (`ffrate.py marty-vga --turbo --anatomy`; a refresh at 7.16 MHz is
+102,150; no card in them), the flips, mean / 95th / a strike's image, mean:
+
+| | Event Horizon | 640K dressed |
+|---|---|---|
+| after the sync: the ball's write, the colours | 9.1k / 15.3k / 8.7k | 11.3k / 22.3k / 11.6k |
+| the frame's end, the spine (the sound), the keys | 6.3k / 18.1k / 8.0k | 6.6k / 17.5k / 8.4k |
+| the steps (the model's own) | 24.0k / 43.7k / 39.2k (30.5k) | 27.4k / 59.4k / 47.5k (37.5k) |
+| camera, poses, rows, displays | 8.7k / 12.9k / 10.0k | 21.0k / 32.6k / 21.3k |
+| compose | 18.6k / 27.1k / 22.0k | 20.6k / 34.6k / 26.6k |
+| wheel | 1.0k | 1.0k |
+| all but what is done in time left | 67.6k / 103.5k / 88.9k | 87.8k / 126.1k / 116.4k |
+
+A struck step is 15k clocks on either table and an unstruck one 4k; `ffe_play` adds 8k to 9k round an image's steps.
+**Event Horizon has one dear image**, the second frame's first: 104k in the mean and 116k at most, with two struck
+steps, the thrown ball's write (12k for 0.8k), the flipper's sound starting (8k for 4k) and the frame's keys all in
+it. **640K in its dress is over a refresh in four images running**: 105k, 120k, 122k and 104k in the mean; its `poses`
+part is 13k to 21k in every image (Event Horizon's 3k to 5k) and its second image has three struck steps. The frame's
+own work all falls on a frame's first image: 12k to 15k there, 0.9k in the second.
+
+**Late frames reckoned of MartyPC's clocks.** An image presents at the first rise after its work: ceil(work / a
+refresh) refreshes, and a frame is late at three. Its work elsewhere is what it did at 14.3 MHz, less what is only
+done in time left, times the processor's factor, and the card's tax (0.050 accesses a clock of the ball's write and
+0.022 a clock of the module's compose, times the card's clocks a byte). For 86Box's own 8088 (0.89) and the OTI it
+gives 9 of 144 and 61 of 192 where 86Box had 11-12 and 58-66; 7 and 58 for the ET4000AX's 7-8 and 58-63. **For a real
+8088 at 7.16 MHz with the OTI: 21 of 144 and 79 of 192**; with no waits at all 15 and 67; at 8 MHz 10 and 65; at 10 MHz
+0 and 17. So 101.1's table is to be read a row down for a real machine. The images over a refresh are over by 10k in
+the mean and 20k at most on Event Horizon, by 20k and 61k on 640K.
+
+**Not built, reckoned the same way** (21 and 79 now): a frame that cannot hold two images showing one, with all its
+steps, 0 and 2; the frame's own turn in its second image, 15 and 74; a sound's start kept out of a strike's image, 18
+and 72; the second struck step of an image put off as the third is (99.2), 3 and 77.
+
+`ffrate.py`: `--json FILE`, `--runs N`, `--turbo`, `--anatomy`, `--clock`. `fffeel.py --machine 8088-7.16-oti037c` is
+the shipped engine on such a machine: at every refresh there Event Horizon has 1 frame of 108 late and a clock of 1.00; 640K 25 of 144 and 0.97, 0.90 at worst; with every card 34 and 0.84 at worst; in Turbo 38 and 0.77.
+
+**Not measured**: reads apart from writes (three cards' runs spread as far as they differ); a port's cost on a real
+card; any real machine. 86Box's figure for a card is its authors' for a family of chips.
+
+### 118.2 The VGA's ball: the compose worked out once, the union's way, the owed that wait
+
+`ffvga.asm`. No pixel changed; `tools/fftable.py`, `ffband.inc` and `ffcov.inc` are as they were, and the three
+tables' files are byte for byte the same. Measured with `tests/flipper/ffvb.py`: MartyPC at 4.77 MHz, the replayed
+games, an image that composes (`FFV_BALLC` and the `FFV_BALLW` after it). Clocks are floors. Accesses are counted - a
+latch copy's address is one read of video memory and one write, a byte of the ball's one write - and are what a card
+with wait states multiplies (the OTI-037C 6 clocks a byte, 118.1).
+
+**Where an image's time was.** A crawling ball at every refresh: 15.7k clocks, of which the latch copies 5.8k, the
+ball's bytes 3.3k and 5.5k neither: some 260 instructions between them, most with a memory operand. 640K looked at
+what is owed to the glass in every image (1.05k) for a lower flipper that waited out of the view. A flipper changing
+pose under the ball: 34.1k on Event Horizon and 44.5k on 640K, the pose put under the ball once for the old box and
+once for each strip of the new one.
+
+- **The box is worked out once.** It is in registers until it is known to be one. Its place on the glass, 80 x its
+  line and its address, is kept in its record with its frame, its shift and the code that copies a box of its size
+  (`B_G`, `B_FR`, `B_SH`, `B_CODE`). The idle test is one compare of that place. Every other place of the image is the
+  old box's and so many lines and addresses: nothing is multiplied. The end is one move of the record. The meeting and
+  the union come from one pass each way: the greater first address is where they meet from, the lesser the union's.
+- **The union's way for a ball that went further** (`ffv_ufar`). The other way - the new box alone, the old one's
+  strips beside it (46) - is five to seven copies where the union is four or five, each with its sums: measured, 2.0k
+  clocks dearer when the ball went straight and 3.1k when it went both ways. It saves the addresses the old box has
+  alone and twice the union's corners. At 30 to 34 clocks an address the union is taken for as many lines more than
+  the new box as the table has for its addresses more: any for none, 9 for one, 5, 3, 2, 1. It was five rows, or an
+  address and a row. **And whenever a sprite's pose goes under the ball**: the union has it put in once.
+  This is the one change that touches more video memory: 12 addresses more read and written an image at every
+  refresh, 24 at half.
+- **The owed that wait are not walked** (`ffv_dues`). A walk that finds none due and none a loose thing leaves
+  `[ffv_anyo]` 2 and two words: the first line of the highest sprite that waits, less a box's lines, and less the
+  view's. While the ball's boxes and the view end above them the next image's walk would find the same, and is not
+  made. Whatever asks for a pose writes 1 there, as it did.
+- **A pose under the ball** (`ffv_ppatch`): the store's line is the pose's first and the lines down in one multiply,
+  the buffer's line by the table. It was three multiplies and two calls.
+- **The cover** (`ffv_covzone`): a line's end adds a register and jumps once. The sequencer's index is not written:
+  it stands at the map mask whenever a game is on. Write mode 0 is written at the compose's end only where a copy was
+  the last thing done.
+- **A box's copy** (`ffv_bcopy`) jumps to the code its record has. **The usual write** - one copy, no pose due - goes
+  straight through `FFV_BALLW`.
+
+| an image, mean / 95th / dearest twentieth | Event Horizon before | now | 640K before | now |
+|---|---|---|---|---|
+| half refresh: the compose | 15,308 / 19,766 / 22,316 | 13,934 / 18,637 / 19,872 | 14,297 / 18,075 / 22,942 | 12,456 / 17,668 / 20,312 |
+| ...the write after the sync | 4,433 / 9,614 / 12,490 | 3,939 / 9,472 / 12,070 | 4,393 / 13,838 / 16,868 | 3,970 / 13,546 / 16,633 |
+| every refresh: the compose | 13,994 / 18,632 / 20,506 | 12,603 / 17,085 / 18,437 | 13,405 / 16,346 / 18,959 | 11,599 / 14,258 / 16,636 |
+| ...the write after the sync | 3,382 / 6,664 / 9,647 | 2,955 / 6,698 / 9,402 | 3,413 / 9,377 / 14,419 | 3,024 / 9,374 / 14,027 |
+| ...video memory read and written, bytes | 223 and 390 | 235 and 403 | 209 and 374 | 217 and 382 |
+| ...ports written, bytes | 23 | 20 | 21 | 18 |
+| a flipper's pose under a ball gone further, compose and write | 34.1k | 28.9k | 44.5k | 36.4k |
+
+At every refresh an image is 1.8k (Event Horizon) and 2.2k (640K) clocks less, a tenth and an eighth, and 25 and 16
+accesses more: 0.1k of them back to the owner's card. The module is 38,577 bytes for 38,513. The disks' clusters are
+as they were.
+
+**The same picture** (`ffvb.py --glass`, `--same`): the table's video memory, four planes of 600 lines, after every
+image's write; the same replay on the build before and on this one, at 14.3 MHz, where no image is late and the two
+builds' images are the same balls. An image asked for alike on both - the ball's place, frame and flags, every box's
+pose, every commit - must leave the same bytes, the displays' rows apart. Event Horizon 417 of 417 images at half
+refresh and 805 of 805 at every; 640K 541 of 541 and 1,012 of 1,024 (12 with a prop's pose asked an image apart):
+none differs.
+`flipper-played-vga` at every refresh does not hold a change on a loaded host: six runs of the build before had one
+red and nine of this one five, each the same event - the upper flipper changing pose on the view's first lines in a
+long image of three refreshes (26; 13: "1 to 4 of 359 are wrong, each on a frame that missed its retrace"). Its
+half-refresh half had none wrong in any.
+
+**Tried and not kept.** The other way for every move, its copy to the buffer leaving out the addresses the ball
+hides whole (36 of a roll frame's 52): by the measured costs 2k dearer than the union for 30 addresses; not built.
+The lists of a flipper's change made for a dear address (`LIST_COST` 18 to 30): 15 addresses of 197 fewer in 1.5
+rectangles more, 88 clocks on the OTI, three files changed; not kept. The disc's steps to the next row in registers:
+33 clocks for the 170 its bytes promised - the 8088 fetches while MOVSW moves; kept.
+
+**Left.** The ball's bytes straight onto the glass after the sync, with no compose buffer, is 43% of an image's
+accesses and 3k clocks: it makes the write after the sync twice as long and four passes, and is the frame's policy.
+640K's bands under the ball are still cut a call (`ffv_bpatch`): 9.8k of a strike's compose is neither copy nor ball.
+
+### 118.3 The colours (the VGA's palette: `ffvpal.inc`, `ffvsplit.inc`, `ffk640c.inc`, `ffvga.asm`'s `FFV_PAL`)
+
+*(The marks `..@ffv_q_*` and `..@ffk_q_*` are where a logged breakpoint goes; they are no bytes.)*
+
+**Measured first, with the table's side.** 89.6 timed the module's verb. 640K's own `ffk_colours`, which
+tells the module, was as much again: the colours were 10.2k clocks an image at half refresh (95th 20.8k), 14.7k
+with every card in, 16.0k in Turbo; Event Horizon's 4.0k; ESCAPEMENT's module 10.0k. MartyPC, the replayed game,
+a logged breakpoint at every label of the colours' routines.
+
+- **A colour written is 67 clocks**, 22 a byte, not section 10's 114. The DAC's bytes were 0.7k of 640K's 10.2k.
+  A group written is some 330 clocks beside its colours, a run's step some 400.
+- **By the clock, so the same at every refresh**: a run's and a cycle's steps, the lamps' turn, and the DAC's
+  writes (Event Horizon 55 a frame; 640K 33 at half refresh and 38 at every). At every refresh the steps are
+  made in a frame's second image.
+- **By the image, so double at every refresh**: looking. 640K paid 3.3k clocks an image to find nothing changed.
+
+**The runs awake are a list** (`ffv_prlist`, `[ffv_pral]`, `[ffv_prag]`): `ffv_pruns` walked all of a table's
+runs whenever one was due, 150 clocks one awake and 100 one asleep. The list is made when the wake word
+changes; one awake and not due is 75 clocks, one asleep nothing; its end is a record that is always far
+behind (`[ffv_prsen]`). A stepped group joins the queue in line. 640K 1,797 to 1,170 clocks an image; with
+every card in 3,272 to 2,682; ESCAPEMENT 2,240 to 1,648.
+
+**Event Horizon's cycles are looked at by straight code**, eight bytes a cycle, entered at the table's first
+(`..@ffv_cchain`, `[ffv_cgo]`; `ffv_cdue` is one that is due): 35 clocks one that is not due, for 118. **A
+window that is not a frame's first writes nothing without looking** when the last left no cycle waiting and no
+lamp or mood is owed (`[ffv_idle]`, behind `[ffv_due]`; the tick clears it): 284 clocks for 926. Its colours
+4,042 to 3,829 clocks an image at half refresh, 2,397 to 2,126 at every refresh.
+
+**640K's lamps are made by parts** (`ffk_lampq`). All 74 were made whenever `ffk_lampn` saw any word of
+theirs move, 8.5k clocks: for the cable's beat eight times a second, for a blink four. Now:
+
+| | made |
+|---|---|
+| the start-up line (8), the cable (4) | each when its signal stands elsewhere than it did (`[ffk_lg]`) |
+| what `[ffk_lit]` says, a slot's light | the lamps of the bytes that are others, against what it last said (`[ffk_litp]`, the small cards' plate, nobody's on the VGA), through `ffk_lmap`, a lamp a byte |
+| the switch, Turbo's, the bar, the cone | always: six lamps, each put only when it is another |
+| all of them | when a card, Turbo, the program or what SCREEN SAVER shows is another (`[ffk_csig]`), attract begins or ends, or HALT has had the five steps |
+
+It answers what is new: `FFPL_NLAMP`, or `FFPL_NCHS` for the two lines alone, of which the module compares 14
+bytes for 98. In SCREEN SAVER `ffk_dim` runs behind it as before: what was not made is as it was dimmed.
+8,527 to 3,847 clocks a run on the mean; a blink or a beat alone some 2.5k.
+
+**What every image pays is less**: the heat's quarter is worked out when the heat is another (a multiply and a
+divide were 370 clocks of every image); the cards' signature is two bits a card; `ffk_lampn` takes
+`[ffk_csig]` for Turbo, the program and SCREEN SAVER's; the cable's beat is one routine (`ffk_beat`).
+`ffk_colours` 1,140 to 731 clocks an image.
+
+| clocks an image, mean / 95th / dearest twentieth | half refresh, before | now | every refresh, before | now |
+|---|---|---|---|---|
+| Event Horizon | 4,042 / 5,408 / 5,872 | 3,829 / 5,278 / 5,795 | 2,397 / 4,832 / 5,652 | 2,126 / 4,824 / 5,477 |
+| 640K | 10,152 / 20,755 / 23,228 | 8,262 / 17,307 / 19,485 | 7,146 / 18,380 / 20,803 | 5,851 / 15,528 / 17,680 |
+| ...every card in | 14,699 / 26,966 / 30,954 | 12,363 / 22,794 / 27,287 | 9,738 / 23,341 / 25,514 | 8,316 / 20,142 / 22,656 |
+| ...and Turbo | 15,990 / 28,890 / 31,997 | 13,763 / 24,454 / 30,395 | 10,984 / 25,230 / 28,300 | 9,345 / 20,789 / 25,031 |
+| ...in SCREEN SAVER | 14,018 / 33,319 / 39,425 | 13,078 / 32,902 / 42,717 | 9,432 / 30,204 / 35,153 | 8,331 / 27,185 / 34,632 |
+| ESCAPEMENT, the module | 9,974 / 20,462 / 22,270 | 9,399 / 19,644 / 21,513 | 6,667 / 15,231 / 19,003 | 6,401 / 15,474 / 19,264 |
+
+The DAC's port writes an image are what they were: no colour is written that was not, none is left out.
+
+**The same colours.** `tests/flipper/ffkq.py` is `ffk_lampq` as it was, in Python, on the guest's own words at
+each return of the guest's: 719 runs in four replayed games (as it comes, every card in, Turbo, SCREEN SAVER),
+all 74 lamps the same; red with `--break`. `ffe8.py` (each cycle's place and its DAC entry, every image),
+`fffin.py`, `ffk2.py --looks`, `ffsp.py --glass 5` (290 glasses, 0 wrong) and `ffs7.py` (261, 0 wrong) hold.
+
+**Bytes.** The VGA module 38,513 to 38,801. 640K's code 16,038 to 16,184, and its file is a cluster more
+(252 of the 360KB disk's 354).
+
+**A table that does not fit fails the build.** A table's code, its zeros and what a card reads of its head lie
+in `FFE_TABSZ` bytes; a launch refuses one that does not (`FFERR_TVER`), and nothing at build time said so: 640K
+had 144 bytes left on the VGA, 88 in the test tree. `tools/fftable.py` (`table_room`), which makes every
+table's file, prints what each card has left and stops when one is over.
+
+**Tried and not kept.** The lit part gated whole (a lamp is in the blink at nearly every turn: 5.4k a run for
+3.8k). All made again through the by-byte path (23k in the image a card is bought in). SCREEN SAVER dimmed as
+each lamp is made (286 bytes with the rest). An exact compare of the cards, a loop over them. The runs' scan
+unrolled (570 bytes for a clock a run).
+
+**Left.** SCREEN SAVER's dearest images are as they were: `ffk_dim` runs behind every run of `ffk_lampq` (8.9k)
+and a touch makes all 74. `ffk_lampw`, an image before, is 4.2k a turn. Every run of 640K is stepped and written
+wherever the view is. ESCAPEMENT's change of look is 36k to 46k clocks in one image. The window's budget is
+48 colours at the 115 clocks a colour is not.
+
+### 118.4 The step, a third pass
+
+What sections 12.5 and 91 began. Nothing here changes a value of any model.
+
+| the step, Event Horizon, VGA, CPU clocks | before | now |
+|---|---|---|
+| a strike in a stroke, the ball put on a flipper (64) | 15,033 | **13,340** |
+| ...the least and the most | 11,473 - 20,328 | 9,947 - 18,389 |
+| the script's strikes (80) | 14,188 | **12,533** |
+| a ball lying on a still flipper | 9,760 | 8,954 |
+| the script's steps with no event | 4,385 | 3,875 |
+| a step in the open | 3,310 | **2,868** |
+| every step (`ffe2.py --cost`, 5,400) | 4,143 | 3,728 |
+| 640K: a strike, the ball riding a rising flipper from its pivot (34) | 14,140 | 13,049 |
+
+Measured by a step single-stepped through the debug server, every instruction's clocks against its
+address, the timer's interrupts out; the steps chosen by what the model says they meet, or the ball put
+on each flipper. A frame of four strikes is 6.8k clocks shorter, an image of two 3.4k.
+
+**Where a strike goes.** The hit 7.6k (it was 8.2k), the stroke 1.2k (1.6k), the step's own lines 2.4k
+(2.6k), the move 0.9k, the ball's cell again 0.6k, the limit 0.5k, the rules' tests 0.1k (0.6k). The
+hit's multiplies are 19.7 a strike step and 2,900 clocks; section 103's six thousand had the lines
+round them in it. A strike step asks the hit 1.39 times: near the tips the other lower flipper's box has
+the ball too. Nothing is asked twice.
+
+- **A ball inside a flipper's band and at no end of it is in its box** (`ffp_flipper_hiti`). The
+  band's ends are the box's corners' whole units, so a whole unit over the first and under the last is
+  past both edges: the box's four compares with memory are not made. The callers' four band compares
+  tell an end by one more jump each; at an end `ffp_flipper_hitb` asks the box as before. 183 clocks a
+  test. One export more.
+- **The hit keeps less in memory**: the flipper's index on the stack round the rotations, no `[ffp_wv]`,
+  rx stored only on a hit; `256 + E_FLIP` and each flipper's `dir x K_W` made once at a launch; the
+  grip's limit and mask constants in its lines; the strike's event written in line. What a strike
+  seldom takes is a short jump from its lines: a conditional jump made long is 16 clocks, a short one
+  not taken 4, and a strike passed 18.
+- **`r14` adds nothing first**: `(v + 8192) >> 14` is `(v >> 14)` and v's bit 13, which a third shift
+  puts in the carry. A byte less in every one.
+- **A stroke falls through `ffp_flippers_move`**: up, short of its end and of its rate's end, with one
+  jump taken, the loop's. `W_SOFT`, `ACC_UP2`, `W_UP` and the flippers' count are constants in the lines,
+  written at a launch; the key's bit is the flipper's own byte. 1,593 -> 1,225 clocks a stroke's step
+  on Event Horizon, 1,750 -> 1,343 on 640K.
+- **`FP_MFAST` leaves the ball's line in BP and the regions' cell in AX**: the step's next tests read
+  neither back.
+- **Event Horizon's usual step is one run of lines.** `ffp_step` falls into the ball's step and that
+  into the rules' three tests and the return; one call in it, the move. One test of `[ffp_rc]` says
+  the floor and no force. `[ffp_vdirty]` is 0 when a step begins - whoever raises it has `.cl` after
+  it, which puts it down - and `[ffp_clean]` is the move's, so the usual step writes neither and reads
+  neither. The flippers' lines and the moon's are constants, and in a step with a side known the
+  flippers' bands too. What a step seldom does is behind the ball's step (`ffx_step2`).
+- **640K and ESCAPEMENT** (`ffstep.inc`): the same entry for a ball inside a band; the line from
+  `FP_MFAST`; and after a strike the regions' cell that is the one it was in is not looked up.
+
+**Bytes**: the engine 80 more; Event Horizon's code 360, 640K's 78, ESCAPEMENT's 78. `event360.img` two
+clusters.
+
+**How it was held.** `ffe2.py vga`: 61,300 steps, every value and event, once a set. `ffk2.py vga`:
+60,000. `ffs2.py vga`. The guest against `ffsim` from 2,700 random balls at the flippers - any speed to
+past the limit, flippers part way, a cap or none, keys changing, a tilt - eight steps each, every word
+of the model's state (it caught a side left unset by a macro's missing brackets). 640K's pocket, a ball
+at rest by each flipper's pivot with the key let go and pressed, 3,320 steps against `ksim`.
+
+**Not kept.** The wv product put off until u is known to be on the flipper: 0.06 of a strike step's
+tests would skip it. Three multiplies for the rotation: `rx + ry` does not fit a word in the box's
+corners. A pre-shifted operand for `r14`: the depth and j have no bound that fits.
+
+**Proposals** (none is made): a lying ball's step remembered - cradled, the model's state runs in a
+cycle of 3 to 8 steps (41 on one flipper) and a step there is 9k to 12.5k clocks for nothing new; a
+flipper's box that stops short of the other's tip (0.39 tests a strike step); the stroke's capped rate
+(a ball at a pivot makes the mid-left flipper's rise 67 steps for 13: the owner's slow flip).
+
+### 118.5 640K's own step and rules
+
+`ffk640.inc`, `ffk640r.inc`. No value of the model changes: `ffk2.py vga` holds 60,000 steps after each change
+set, and `ffstage.py vga --table k640` its 296 states.
+
+**Where a strike's step goes.** MartyPC, the VGA's rate, the ball put on each flipper and the key held: 15.4k
+clocks, of which the band's test and the hit are 8.7k, the flippers' own move 2.0k (two a key), the move 1.0k,
+what follows the hit 1.5k to 2.4k (the ball's cell, its region, the limit) - all the shared step's - and 640K's
+own lines 1.5k: the step's counters, the forces, the rules. Of a free step's 3.9k its own lines are 1.6k.
+
+- **The usual speed by two sizes added.** One compare says a speed has no drag to lose, is in the limit and
+  moves whole. It wants the measure - the greater size and 3/8 of the lesser - and the two sizes added are
+  never under that: 96 steps of 100 are answered with no measure made. When the sum is over (a ball just struck)
+  the measure is made from the same two sizes. Nothing on 640K reads `[ffp_m]`, and it is not written.
+- **The step is one piece.** `ffp_step` falls into the ball's step, which leaves for the rules by a jump, and the
+  rules end the step. With the ball still loose the rules do not look at the state (`ffp_rules.play`): three
+  places take the ball - the drain, the drive, the bus - and they go to `.held`. What a step does seldom is
+  `ffk_stepc`, in front of the step.
+- **Four words at once.** The nudge's rest, the captive ball's height and speed and the bank's refill are OR-ed
+  and asked once; 8 steps of 100 have one at work and ask each.
+- **The rules' clocks** are each a word in a register and a jump not taken. (Until 118.13: three of the four are owed since, and settled when one ends.) The keys are read once, for Turbo's
+  key and for the next step. Turbo's heat is asked before the bar's. A strike's lone event is told from a
+  register.
+- **The region** is written when it changes. A chip of the bank is asked in line.
+- **What an event does is short.** The points are a call (`ffk_add`); an event's code finds its lines by a byte a
+  code (`ffk_ri`) into the eighteen there are (`ffk_rj`); an event with no argument is one load (`FFK_EMIT`).
+
+| clocks a step, before / now (the same steps) | free flight | a flipper struck |
+|---|---|---|
+| `ktrace.py`'s script | 3,937 / 3,576 | 14,754 / 14,352 |
+| ...every card, Turbo | 4,434 / 3,999 | 12,009 / 11,545 |
+| the ball put on a flipper | 6,283 / 5,948 | 15,456 / 15,091 |
+| ...every card, Turbo | 6,526 / 6,121 | 15,505 / 15,067 |
+
+The parts, a free step and with Turbo: the counters 369 / 268; the forces 484 / 352; the rules 437 / 325, and
+665 / 492. An image of Turbo's five strikes is 2,200 clocks less.
+
+**Bytes**: 640K's code 16,038 to 15,934. The step and the rules' usual way are 102 more; what an event does is
+206 less. The file and its disk are as they were (176,128 bytes; 251 clusters).
+
+**The instrument** leaves out a step the timer's interrupt falls in (2,900 clocks, 18 a second: 150 clocks a
+step of noise in fifty strikes) and compares the same steps of both builds.
+
+**Not kept**: the play clocks OR-ed into one test (120 clocks more whenever one runs, and with Turbo one does);
+an event's lines by a list searched (1,000 clocks an event that has none).
+
+**The slow rise of the owner's video is the model's**: a ball at the pivot caps the stroke at `CAP0`, and a
+capped stroke's rate is held to `WCAP_MIN`, 4/1024 of a turn a step: 67 steps, 0.48 s, on the upper flipper's
+swing of 268; 41 on the bottom pair's. The guest has the same 67, at 10.7k clocks in the mean.
+
+**The pocket (O1) on this branch** (`prof.py --pocket`, the rise's steps on the upper, a bottom and the middle
+flipper, base -> head): a strike 12,892 -> 12,500 clocks, a step with the ball in the box and not touched
+6,953 -> 6,578, all the rise's steps 10,670 -> 10,356 (every card and Turbo 10,901 -> 10,390). The rise is 67
+steps on both, as the model's.
+
+### 118.6 The frame round the model (`ffeng.asm`, the spine's keys, `ffdmd.inc`, `ffvdisp.inc`)
+
+`tests/flipper/ffround.py` is 92.1's instrument with more marks: every local label of the frame's own
+routines, each verb's door in the video module and the spine's frame are logged breakpoints, and the
+clocks between each two that follow one another are summed a frame and put down to whose they are. A
+bench, no row. THE ROUND is what the engine and the spine pay that is not a step, the module, a table's own
+hook, the sound or a wait. The replayed games of 92.1, 768 frames, MartyPC, one run each; the VGA's are
+floors. A frame with a ball on the move and no flipper struck, median:
+
+| the round a frame, clocks, before / now | half refresh | every refresh |
+|---|---|---|
+| Event Horizon, VGA | 26.0k / 23.9k | 40.4k / 36.5k |
+| 640K, VGA | 34.6k / 32.5k | 39.1k / 36.2k |
+| Event Horizon, CGA | 26.7k / 24.8k | 42.4k / 40.3k |
+| ...Hercules | 27.6k / 25.7k | 41.0k / 38.5k |
+
+An image at every refresh pays 18k to 20k of its 68k.
+
+- **Keys.** The kernel's map changes in int 09h alone, and that is the game's while it runs (100).
+  `ff_key9` says a key went down or came up; a frame that none came before asks nothing - no
+  `OSAPI_KEY_MAP`, no int 16h, no look at help's mask - and the engine's copy stands. The map is read in the
+  frame of a key's interrupt and the one after: the first's copy has a typed key or a tapped Shift in it
+  for that frame alone. 2,150 clocks a frame are 550. In protected mode (27) every frame reads.
+- **The flippers' places** are compared with the last poses' as one run of words: 425 clocks an image
+  are 250.
+- **The last image's ball** was kept twice, by `ffe_queue` and by `ffe_dlate`, five words exchanged an
+  image. It is `ffe_dlate`'s copy alone, made at the image's end; the queue reads it when something is
+  due, the late pass before it is made. 400 clocks an image.
+- **A ball's box by a display** (`ffe_dbox`) is looked for when `FFV_DLATE` is to be called, not at the
+  pass's door: at every refresh most passes have rows waiting and no time. 2,900 clocks a frame are 1,750
+  there.
+- **`FFV_DSHOW` with nothing owed** (the VGA) asks neither for the ball's box nor the writer, and
+  `ffv_dpick` with the view where the last call had it, a display pointed at and the other owing nothing
+  makes no choice again: 1,740 clocks a frame are 800.
+- `ffe_palt` and `ffe_period` keep a refresh in a register, and a frame's second image has its answer
+  at once.
+
+**A budget under 0** (92.9's call that took twice what it was given). `FD_WROWS`, the VGA's writer of the
+other display, ends a call at a row that does not fit - with the budget already taken below 0 for it, and
+that went to `[fd_bl]` as what was left. `ffv_dlate` writes the other display first when the view is
+nearly at it and gives the display shown `[fd_bl]`: 65,000 units. Every row it owed went, 17 of them and
+48k clocks in a pass the clock had given 18k; the sync went by, the pass had the next refresh too (87.1)
+and the frame was late. One of Event Horizon's three late frames of 768 at half refresh and two of 640K's
+four were this. What is left is now what was left before that row.
+
+Late frames of 768, before / now: Event Horizon's VGA 3 / 2 at half refresh and 63 / 48 at every; 640K's
+4 / 3 and 140 to 163 / 102; the CGA 0 / 0 and 113 / 87; the Hercules 0 / 0 and 117 / 111. At every refresh
+two runs of one build are 20 apart.
+
+| bytes | before | now |
+|---|---|---|
+| the engine (with a table's room as it was) | 58,368 | 58,352 |
+| the spine | 18,506 | 18,534 |
+| the VGA's module, the CGA's, the Hercules's | 38,513, 41,728, 50,192 | 38,545, 41,744, 50,224 |
+
+The test engine's batch is 40 steps (`FFE_TBATCH`; `ffe2.py`, `ffk2.py`): 832 bytes of its log, for the
+round's growth. It is 63,712 of 65,024.
+
+**Not changed, with what each is** (an image, Event Horizon's VGA): `ffe_play`'s lines round its steps
+3,750 and 955 between two; the place, the pole and the frame 2,970; the camera 520 standing and 2,750
+stepping; Event Horizon's quiet walk 2,030, its hash 1,140 of that; what an image needs after its steps
+680; round the compose 665 and the present 940. A frame: the display's look 4,300, the engine's keys 880,
+the period, the frame's end and the way out to the sound 2,000. A late pass given less than any group takes still pays 5k to 8k to
+find that out on the VGA, which `FFE_DLMARG` covers.
+
+**Held by**: `fftap.py`, `ffe6.py`, `ffe10.py --first` (keys); `ffe9.py` on all three cards and
+`ffk2.py --displays` (the displays); `ffe2.py --played` on the VGA and the CGA, `ffk2.py --played`,
+`ffe12.py --every` (the picture, the poses, the queue).
+
+### 118.7 What moves and shows on 640K: the walk's own cost
+
+`ffk640v.inc`, `ffk640w.inc`, `ffpages.inc`, `ffloose.inc`'s `ffv_lstale`. No pixel changed. Measured on MartyPC by
+logged breakpoints: the test engine's replayed game, 768 images, 4.77 MHz; and 16 flips with every card fitted and
+Turbo on, the ball at every refresh.
+
+**What the walk cost with nothing to do.** `ffe_props` less the colours was 5,188 clocks an image on the VGA, 7,617 on
+the CGA, 8,488 on the Hercules. 3.3k of it was paid in every image: the clock 705, the chips 189, the boxes 602, the
+captive ball 336, the turn's choice 908, the queue 306. A loose walk with nothing to tell was 2,947, every second or
+third image. A lamp turn with nothing new was 1,950 (2,900 on the small cards), and one that made the lamps again
+7,300 (12,400): `ffk_lampv` is 5,400 clocks.
+
+- **The lamps' signature has the heat's cells**, 0 to 7, as `ffk_lampv` reads it. It had the heat's high byte, which
+  is another some ten times a second while Turbo is in or cools: 51 lamp turns of 78 made every lamp again, and the
+  VGA's other 74 after them. Now 21 of 79.
+- **When the slow blink alone has turned, its four lamps are written**: the wanted slot's arrow, the program that runs,
+  the drive's two arrows, EXTRA. It turns four times a second and all 53 were made again for them. The quick blink must
+  be 0 and asleep; awake, it is 1 as the slow one turns, and all are made. `[ffk_ssig]` is the signature of what the
+  lamps read but the blinks, `[ffk_bw]` the blinks as `[ffk_lit]` has them, and `[ffk_lsig]`, which the colours read,
+  counts the times `[ffk_lit]` may be other. Lamp turns that made every lamp: 112 of 276 to 53 of 275 on the VGA, 115 of
+  296 to 25 of 297 on the CGA, 140 to 43 of 269 on the Hercules.
+- **The cards' levels are in the signature whole**, two bits each. Two words a bit apart were XORed twice.
+- **The captive ball that was never told keeps its line** (`[ffk_pcs]`; 0FFh: none kept). Its place was worked out in
+  every image until the view came near: 1,465 clocks, now 300.
+- **A card, a part and a chip away and told so are not asked.** Then the bug alone is, and the turn is its own if it
+  is told. The walk asks each list for its pose itself. 2,947 to 1,268.
+- **The turn's choice does not read the clock** when the image is full already and may still wait: late or not, it
+  waits. 560 clocks.
+- `[ffe_wcn]` and `[ffe_btog]` are not cleared in 640K's walk: `ffe_queue` clears the one and nothing of 640K's reads the
+  other.
+- **A message is three bytes behind a call** (`ffkw_sayd`): its page, its rank, its half seconds.
+- **A cell by neither display's lines** is out of `ffv_lstale` after its lines are known (105.8): 1,600 clocks behind
+  the sync to 540.
+- **The look at a page that stands** (86) read the clock twice in a dozen counts. Once now: 5,950 clocks a look to 5,400.
+
+**At every refresh an image is half the time.** The images a full one may put the lamps' or a loose thing's turn off,
+`FFK_WAITS` and `FFK_LWAITS`, are twice as many there, 4 and 24, and a VGA image is late for a cell at half a refresh. (Until 118.13: the walk is once a frame at every refresh since, and the waits are counted in walks.)
+A flip is four or five images at every refresh and the turn was put off for two: of 16 flips, 4 or 5 had a loose thing's
+cell made in an image with a flipper to draw; now 2. The time is as at half refresh. `FFK_CWAITS` is as it was.
+
+| `ffe_props` less the colours, clocks an image: mean / dearest twentieth | before | now |
+|---|---|---|
+| VGA, half refresh; every refresh | 5,188 / 25,364; 4,154 / 16,640 | 4,173 / 22,898; 3,222 / 15,078 |
+| CGA | 7,617 / 25,036; 6,397 / 22,242 | 6,127 / 23,645; 5,126 / 21,150 |
+| Hercules | 8,488 / 32,902; 6,724 / 27,826 | 7,376 / 30,735; 5,530 / 26,832 |
+| the VGA's lamps, in the colours' call | 1,486; 720 | 1,131; 540 |
+| Turbo, every card, the flips: the colours' call | 10,128 | 8,073 |
+
+**A loose thing's cell is as it was**: 21.4k clocks on the VGA (the bug 22k, a ball 16k), 14.3k on the CGA, 19.7k on
+the Hercules, and 5k to 9k behind the sync. 5k of the VGA's is bookkeeping in nine routines; the rest is copies, some
+1,700 reads and writes of video memory a bug's move. A cell whose thing stands in its old box, which would need no
+second copy of the plate, was looked for and never met.
+
+**What it takes.** 640K's code 16,038 to 16,118 bytes (576 of its room left on the VGA after 118's 512 more); ESCAPEMENT's 2 more; the VGA's module 32. `640K.FFT` is a cluster longer on its 360KB disk (252 of 354)
+and on the 720KB one. `ffdup.txt`: `ffk640c.inc` and `ffk640v.inc` share no run.
+
+**Held to**: `flipper-k640-played-*` (0 wrong of 1,199 images a card), `-looks-vga`, `-chips-vga`, `-captive-*`,
+`-corner-vga`, `-displays-vga`, `-attract-cga`, `-every-refresh-cga`.
+
+**Left**: the cell is made before the compose, whatever the image has, and the captive ball's in every image it moves,
+a flipper at work or not: 12 of 21 of its cells in the flips were made in an image with a flipper to draw.
+
+*(Sentences edited in place on the branch: 81, "for two images at most; four at every refresh, the same time (118.7)";
+103, "At every refresh: half a refresh old, and 24 (118.7)".)*
+
+### 118.8 The sound (`ffsnd.inc`)
+
+`fs_frame` is stepped by the clock, a sub-tick for every 21,845 PIT counts, and called once a frame of two
+refreshes at either ball rate: 1.56 sub-ticks a call, more when a frame is late. Its whole cost falls in the
+first image of the next frame. Measured on MartyPC by marks at the spine's lines round the sound (`fs_sfx`,
+`ff_music`, `fs_frame`) and at the sequencer's labels: the machine with no card for the speaker, the XT with an
+AdLib for the chip. MartyPC's chip passes for an OPL3, whose register writes wait 2 and 4 status reads; a real
+OPL2's wait 6 and 35. Every AdLib figure here is a floor but the ones that say "an OPL2's counts", taken with
+the driver's flag cleared in the guest.
+
+**Where it went**, clocks a frame, the speaker in Event Horizon's replay: the kernel's tone call 600 (1,665 a
+call, 0.36 calls), the fold 520, a tone's Hz 180, the frame's fixed part 1,150, the sub-ticks with nothing to
+do 900 (490 each), a row's reads and keys 1,250, pitches that move 300. On the AdLib the driver's batch is the
+largest part: 947 clocks a register on MartyPC's chip, 2,054 with an OPL2's counts, 4.4 registers a batch in
+640K's flips.
+
+**No register is written that the chip holds.** The model's Chip run with the chip's registers kept: 0 of
+2,646 in the music alone, 24 of 2,124 in play (patch bytes two instruments share). B0h, a key down or up, is
+70 to 80% of all writes. So the pass is the sequencer's own clocks:
+
+- **The usual sub-tick is made in `fs_steps`.** The row a sub-tick older; `fs_mtick` is called only for a
+  row, a key that goes up (`.offs`) or a pitch that moves (`.dyn`). 490 clocks to 340.
+- **`fs_vpitch` is in `fs_mtick`'s loop**, the loop's mask in CL, the clamp by the pitch's high byte (a macro's
+  pitch has no fraction). 580 clocks a voice a sub-tick to 420. Only the speaker moves pitches by macro.
+- **`fs_clamp`'s usual pitch takes no jump**; `fs_fx1`'s slide has it in line.
+- **`fs_fm` serves the effect first, and not when it is as the chip has it.** Every sub-tick of an effect owes
+  the chip a look, and in two frames of five the look finds the segment last served (`FSV_HSEG`, a copy of
+  `FSF_SEGN`), the same pitch, the key down, no new strike: `fs_fmv` worked its level and its pitch out to
+  write nothing, 900 clocks. Now 200. The serving stops when no voice is left.
+- **`fs_frame` spends AX, BX, CX, DX, SI and DI.** Its two callers load them afresh. `fs_run` is its tail.
+
+| clocks a frame, mean / 95th / worst | before | now |
+|---|---|---|
+| the probe's play script, speaker (`fs_frame` alone, the same calls) | 4,110 / 11,899 / 17,858 | 3,817 / 11,521 / 17,282 |
+| ...AdLib | 6,829 / 22,017 / 29,239 | 6,427 / 21,564 / 31,152 |
+| Event Horizon's replay, speaker | 5,124 / 13,509 / 15,946 | 4,681 / 12,848 / 14,679 |
+| ...AdLib | 8,714 / 24,297 / 29,820 | 8,535 / 24,345 / 28,849 |
+| Event Horizon's flips at every refresh, speaker | 7,046 / 14,781 / 18,063 | 6,691 / 13,386 / 16,232 |
+| ...AdLib | 14,786 / 26,730 / 30,273 | 13,452 / 25,066 / 31,402 |
+| ...AdLib, an OPL2's counts | 18,866 / 32,425 / 36,195 | 17,809 / 33,155 / 38,156 |
+| 640K's flips, every card, speaker | 9,045 / 16,292 / 19,799 | 7,857 / 16,581 / 18,666 |
+| ...AdLib | 16,460 / 28,545 / 29,423 | 15,900 / 28,614 / 31,566 |
+
+The mean is 6 to 7% less by the same calls. The dearest frames are as they were: a row that keys three to six
+voices in a frame of two sub-ticks, with a tone call or a full batch, and the tick. The spine is 128 bytes
+more (18,630); no cluster.
+
+**Held to**: `ffp4.py --do pause,switch` and `ffk3.py` (rows `flipper-k640-music-fm`, `-spk`): the clock, the
+order row, every voice, the effect, the speaker's tone, the chip's shadows and what is owed, at every frame
+looked at, on both arms. No difference.
+
+**Not built**, by the model's own count: a shadow of a channel's patch (24 registers of 2,124, one large batch
+of 29); a table of the last pitches' Hz and F-numbers (found again in half to four fifths, 60 to 80 clocks a
+frame).
+
+**What is left is not the sequencer's.** A frame's sound is in one image of its two: up to 15k on the speaker,
+30k on the AdLib, 36k with an OPL2's counts, of an image's 102k at 7.16 MHz. Its sub-ticks and its output can
+be made behind one image each with nothing heard changed (12k, 18k and 22k then); that is the frame's to call.
+An OPL2 register write is 1,107 clocks dearer on an 8088 than its chip needs (SPEC.md 34.12.1's counts are a
+fast CPU's): 4.2k a frame in the flips. The kernel's tone call is 1,665.
+
+### 118.9 The ring cards: rows beside the view are mended, and the picture is left behind for the ball too (2026-12-25)
+
+`ff6845.inc`. 640K's flips on a 4.77 MHz Hercules had 18 to 21 late frames of 144 and the clock 0.78
+at the worst (99.3). Every part of every frame of those flips was timed by stops inside the module.
+The worst is the ball lying on the right flipper: the right Shift moves the middle flipper too, whose
+box (lines 564 to 640) lies across the view's top edge there.
+
+**A sprite told is not cut from the rows held.** Section 90.1 cut the rows the ring holds beside the
+view when a sprite in them was told (`ffv_gowes`): every pose of the middle flipper cut the six rows
+above the view, the chase began with none (7 rows, 53k clocks, in its first image), and rows written
+ahead in a late frame's wait were cut by the next pose. Now:
+
+- `FFV_POSE` puts the sprite down as owed and told (`[ffv_gowe]` 2, `ffv_gowed`) and cuts nothing: the
+  view it is paid in is not known yet.
+- `FFV_ROWS` sees to it once the view is known (`ffv_leave`, every image now; `ffv_side`). Its lines in
+  the view are the payment's. Its lines in rows that are on no glass, now or in the next view, are
+  **mended**: written to the ring from the store as the payment writes them (`ffv_mend`: `ffv_glass`
+  with those lines for its window, the glass's pose kept). Only a sprite whose box meets no other's;
+  not above a view that goes down nor below one that goes up; else it is cut as before.
+- **Under a view that stands the mend waits** (`ffv_ds`, `ffv_dh`: three sprites and the pose their
+  rows show). `ffv_ahead` mends one before anything else, when the frame has its price; `ffv_leave`
+  mends them all when the view moves, three at once at most. So the images of a stroke pay nothing.
+  Mended at once (the first build) the right flipper's stroke was dearer at every refresh: on a
+  7.16 MHz Hercules flipper 1 had 6 late frames of 48 for the base's 3.
+- **Rows that have waited show an older pose than the glass.** The payment goes from the glass's pose,
+  so all of them that are off the glass are mended, those the view is about to gain too.
+- A sprite told after `FFV_ROWS` (the wheel's, a promotion) is cut at its payment, as it was at its
+  telling. One told again after it was seen to is cut at once.
+
+**The ball's boxes do not bring the picture up to date** for a sprite whose box meets no other's.
+`ffv_fill` lays what the box has of such a sprite over it from the store (`ffv_sover`): the store's pose
+is the plate with the sprite on it. A flipper under the ball changes pose in every image of its
+stroke, and each was 12k to 15k clocks of picture for a box of 200 bytes; the overlay is 3k to 6k. The
+picture is mended by rows that read it or in spare time (19.3). For the rest `FFV_BALLC` asks
+`ffv_fresh` as before, now by the boxes' bytes across as well as their lines: the middle flipper is 14
+bytes at the right edge, and a ball going up past it at mid-table paid 13k to 16k an image for it.
+
+**Smaller things.** A loose thing is looked for by its lines (`ffv_lany`, off `[ffv_ll2]`) before
+`ffv_lmeets` walks every slot (2k to 3.6k a flipper told) and before `ffv_lrow` is asked row by row
+(0.4k a row); a row ahead is priced with a loose thing's cell only when one lies on it, where 640K's
+bug made every row dear. `ffv_bands` keeps where a band goes from band to band and writes a whole band
+that is clear of the ring's end by its rows, with no call: 1.0k clocks a band of the 1.6k it had beside
+its bytes (a flipper's change on the glass 16.3k to 19.7k before, 14.3k to 17.6k now).
+
+**A byte of video memory**, timed by code put into the stopped guest: `rep movsw` from RAM 19.1 clocks
+on the Hercules and 18.1 on the CGA, 12.9 to RAM; `rep stosw` 14.5 and 13.5. A Hercules row is 7.0k
+clocks where its bytes are 6.5k: rows are not to be had cheaper.
+
+| | before | now |
+|---|---|---|
+| 640K's flips, 4.77 MHz Hercules (`fffeel.py`, MartyPC): late of 144, three runs | 19, 18, 18 (21 in a fourth) | 10, 10, 6 |
+| ...the clock at the worst | 0.78 to 0.81 | 0.94 to 0.97 |
+| ...the CGA | 15, 11, 13 | 9, 10, 9 |
+| 640K played by keys, Hercules, late of 1,200 (`flipper-k640-played-herc`) | 5 (99.3) | 1 |
+| 640K in its dearest dress at every refresh, 8088 at 7.16 MHz (86Box): the Hercules, late of 156 | 6, 7, 7 | 0, 0, 1, 1 |
+| ...the CGA, late of 192 | 15, 15, 14 | 8, 9, 8, 8 |
+| Event Horizon there, either card, and both tables at half refresh | 0 | 0 |
+
+So a 7.16 MHz 8088 with a Hercules holds the bar of 101.1 (one frame in fifty of a flip) at every
+refresh; with a CGA it does not yet (8 of 192, the bar 4). The lines of 101.2 are not moved here.
+
+**Checked** by a script that is not in the tree (`ringchk.py`): at every image's end of the played
+games, every row the ring holds, in the view and beside it, against the guest's own picture with every
+sprite in the pose asked for (rows that wait: the pose they are said to show). 600 images a run, 54,000
+rows on the Hercules, 7,000 of them beside the view. The base: no wrong byte. The mend's write taken
+out: 33,151 wrong bytes. The first build of the waiting mend failed it (70 to 374 wrong bytes a game:
+rows that had waited and came into the view) and was mended. With the fine scroll on: none.
+
+`ffcga` is 42,784 bytes (41,728), `ffherc` 51,312 (50,192). A cluster more on each disk.
+
+**Left.** A chase on a 4.77 MHz Hercules is 7 rows an image, 46k to 53k of a frame's 188k, and the ring
+has room for 6 ahead: the flips' late frames that are left (6 to 10 of 144) are those images, late by a
+few thousand clocks. A flipper's payment is 14k to 18k for bytes that cost 7k. Once, in one run of 26
+of the last build, a played game at half refresh had one image with 38,263 wrong pixels, the ring
+right at its end; it has not come back and its cause is not known. `flipper-played-herc` at every
+refresh (105.6) was not taken on.
+
+In `docs/plans/FLOPPY-FLIPPER-NEXT.md` section 3 the second fault's figures become: "9 or so of 144
+frames late, the clock 0.94 at the worst (118.9): the chase's rows" (not edited in the branch: the plan
+is the lead's).
+
+### 118.10 A flip with the ball ON the flipper
+
+**The check had the ball in the air.** `fffeel.py` put the ball its radius over the flipper's face twice: `rb` and
+`rt` have the radius in them. Gravity is 4/256 a step, so its lying, rolling and near-the-tip balls were 3 to 7
+units up when the key came, and 99's and 103's figures are of a flipper meeting a falling ball: one to four
+steps with a strike. A ball on the flipper is struck in every step until it leaves, 6 to 13. `fffeel.py` now puts
+it there, and has a fifth place, CRADLED: the ball held on the raised flipper until it lies, let down, flipped
+again. `tests/flipper/ffswing.py` is new: the model is played from the state the key found, once with the steps
+and keys the guest had and once with each image's own steps, and the two are read beside each other.
+
+**An owed step has the keys it was owed with** (`ffe_play`, `[ffe_okeys]`). A step put off was taken with the
+next image's keys. A Shift seen in one image is four steps of the key; its image took two or three and the rest
+ran with the key up. Two bits a step are kept, the oldest lowest; an owed step has them and the keys of the image
+that takes it, so a key that goes down is still answered at once. MartyPC, VGA, 640K, the ball's speed after the
+last strike against the model's with no step owed, before / now:
+
+| the key down for | left | right | upper | middle | least |
+|---|---|---|---|---|---|
+| one image | 77 / 100% | 77 / 100 | 74 / 100 | 53 / 100 | 43 / 100 |
+| two | 100 / 100 | 99 / 100 | 93 / 98 | 100 / 100 | 80 / 90 |
+| three | 97 / 100 | 97 / 100 | 101 / 100 | 98 / 99 | 89 / 96 |
+| held | 100 / 100 | | | | 100 / 100 |
+
+Event Horizon: one image 68% at least, now 100. The guest's every word is the model's in every image of every
+flip, two taps and both Shifts among them.
+
+**The image a key goes down in has three steps** (`[ffe_smin]`). It had two whatever they took (99.2). Two steps
+are 15/1024 of a turn and the first pose begins at 16, 19 and 27 (the bottom, middle and upper flipper): with
+the ball lying on it the key's image showed nothing, in 2 or 3 flips of 20. Now none. Late frames are as they
+were, 2 or 3 of 216.
+
+**The answer** (the ball lying on the flipper, the key at eight places of a frame, to the present that shows the
+flipper moved; MartyPC): 2.0 refreshes for a key down as the map is read to 3.8 for one just after it; in the
+mean 2.9 on the VGA, 2.8 to 3.4 on the CGA and the Hercules. The same on every flipper and on Event Horizon.
+
+**What is left: the swing is seen slow.** 99.2 puts steps off for the next image, "whose steps are the cheap
+ones: the ball has left". With the ball on the flipper it has not. A strike step is 18k to 21k clocks and an
+image has 75k beside its steps: two refreshes hold three. Steps an image `3 2 2 4 7 6`. A held flipper shows its
+last pose, refreshes from the key, the guest / the model played by time:
+
+| refreshes | bottom flippers | upper | middle |
+|---|---|---|---|
+| the model, by time | 4 | 6 | 6 |
+| 640K, MartyPC VGA | 6 to 9 | 8 to 10 | 9 |
+| 640K, 86Box OTI-037C at 4.77 MHz (from the key's own image) | 6 to 9 | 8 to 10 | 8 to 9 |
+| ...with the knob below | 5 to 7 | 5 to 9 | 7 to 8 |
+| Event Horizon, MartyPC VGA | 6 to 8 | 6 | |
+
+The Hercules has none of it (a frame is 188k clocks: four steps fit); the CGA is between. The ball's speed is the
+model's in all of them: the same steps, later.
+
+**A knob, off: `FFE_STRIKE3`.** The image after one that put steps off for a strike may be a refresh longer and
+takes what it owes: steps `3 5 6 4`, periods `2 3 2 2`. One frame of three refreshes in a flip with the ball on
+it. It is the owner's to try (two disks); the engine's bytes are the same without it.
+
+**In Turbo steps are lost.** Five steps a frame with a strike that lasts meet the cap of eight in the third
+image: 0.78 to 0.85 of time over the worst flip, 0.93 to 0.95 in the mean (MartyPC).
+
+**The owner's slow flipper is the model's.** The upper flipper with the ball in its pocket: the stroke is capped
+(`CAP0`, `WCAP_MIN`) and takes 67 steps. The guest has four steps in every image of it, none owed, every frame
+on time: 34 refreshes, 0.485 s, on 86Box at 4.77 MHz. A pocket step is 10k clocks and raises one strike event in
+the whole rise. The bottom flippers' capped rise is struck in every step and is the frame's too: 15 refreshes for
+the model's 10 there.
+
+**The glass** in a flip: 0 wrong images of 960 (VGA), 576 (Hercules) and 576 (CGA) on MartyPC, of 384
+on 86Box's OTI-037C; no pose told that is not the model's place.
+
+| bytes | before | now |
+|---|---|---|
+| the engine | 58,880 | 58,992 (59,024 with the knob) |
+
+`fffeel.py`'s limits are set again for a ball on the flipper: an answer an image late is none on the VGA; the
+engine before has 2 or 3. `ffswing.py --taps 1,2,0` (`flipper-k640-swing-vga`, `flipper-swing-vga`) is red on the
+engine before: a one-image tap at 43% and 68%.
+
+**Not run**: a flip in the image a ball drains or a message begins; both Shifts down in one image; any real
+machine. 86Box takes a key one image after MartyPC does, on base and now: whether a hand's key pays it is not known.
+
+### 118.11 The AdLib arm's register writes: the driver's waits (`SOUND.DRV`, SPEC.md 34.12.1)
+
+This is the driver's change, not the game's. `ffsnd.inc` is as `snd` left it.
+
+`SOUND.DRV` waited 6 status reads after a register's address and 35 after its data on every
+machine. Those are AdLib's counts for a machine whose bus bounds a read. On an 8088 a read and its
+`loop` are 28.9 clocks, so the 35 waited ~210 us at 4.77 MHz for the chip's 23.5.
+
+The driver now takes the two counts from the chip and the CPU's family, set once at attach and
+never measured (a turbo switch cannot change a family): an OPL2 on an 8088 or 8086, 3 and 14; on a
+V20 or V30, 4 and 21; an OPL3-class chip on either, 1 and 1; an 80186 and a 286 or later as before.
+Each OPL2 count is the chip's wait and 15% more by the loop alone, from the data sheets' clocks, at
+12 MHz for an 8088 or 8086 and at 16 MHz for a V20 or V30: at 4.77 MHz the data wait is 3.0 times
+what the chip asks, at 7.16 MHz 2.0 times.
+
+One register write, MartyPC's 8088, clocks:
+
+| the chip | before | now |
+|---|---:|---:|
+| an OPL2 (a real AdLib, a Sound Blaster 2.0) | 1,605 | 794 |
+| an OPL3-class chip (what MartyPC's AdLib attaches as) | 518 | 335 |
+
+The sound an image, Event Horizon, the flips at every refresh, an OPL2's counts set in the guest
+(mean / 95th / worst): 18,866 / 32,425 / 36,195 before, 15,553 / 28,184 / 30,368 now. The driver's
+batch: 9,899 / 18,984 before, 6,675 / 11,800 now. As MartyPC attaches: 14,786 / 26,730 / 30,273
+before, 14,255 / 25,976 / 27,896 now.
+
+MartyPC's AdLib figures were a floor by 4.1k clocks an image in the mean against a real OPL2. They
+are a floor by 1.3k now.
+
+Bytes: none of the game's. Against the driver as upstream left it (SPEC.md 34.13.4) a machine
+keeps 23 bytes fewer after attach and the image is 5 smaller; no 512-byte rung of its claim moved. No emulator drops a write that comes too
+soon, so the counts are held by arithmetic and a build check (SPEC.md 34.12.1.1), not by a row.
+
+Rows: `gbfm` (run on the new driver: PASS). The game's own rows on a machine with an AdLib
+(`flipper-k640-music`, `flipper-esc-music`, `flipper-states`, `flipper-turns`) read registers and
+states, not time, and are the lead's to run after the disks are rebuilt.
+
+### 118.12 The frame's policy: a frame of one image, and what falls where (`ffeng.asm`, `flipper.asm`, `ffsnd.inc`, `ffvga.asm`)
+
+Round one made the parts cheaper. What was left late at every refresh was a flipper's strike: two struck steps, the
+thrown ball's write and the sound's start do not fit a refresh on a 7.16 MHz 8088, and 640K's four images of a flip
+were 105k, 120k, 122k and 104k clocks of 102k (118.1). A late image was shown twice already, and the game ran at two
+thirds of its speed for that frame.
+
+**A frame that cannot hold two images shows one.** With the ball at every refresh `ffe_play` takes a frame's first
+image's steps - half the frame's - and looks at the clock:
+
+- now, and what an image of its kind needs after its steps (`[ffe_need]`, 99.2's), and `FFE_ONEM` (1,200 counts), is
+  over a refresh: the frame is one image;
+- a flipper struck in those steps: the same a quarter of a refresh sooner (`FFE_ONEK`). The second image would be
+  struck again, with the first's writes before it;
+- an owed step that has no room in that image (from its third) makes the frame one at once.
+
+The frame's other steps are taken in the same call; from the third a step has to fit two refreshes and may be put
+off, as at half refresh (99.2). `FFS_RATE2` is out of `[ffe_set]` and `FFS_ONE` in it until `FFE_FRAME` ends, so the
+image is half refresh's own: the long image's line, the camera's first speeds, the display's look and its late pass,
+the first rise's wait and the palette's window, the wheel's beam, one present two rises after the last. A table's
+hook reads `[ffe_field]` 0 and no `FFS_RATE2`: one that walks once a frame walks in it. The ring cards make no
+half-step in it (67). `[ffe_ones]` counts such frames.
+
+- **What an image needs** has not what its display took in it, at every refresh (`[ffe_dat]`, `[ffe_dtk]`): the
+  display takes the time there is. With it in, twice as many of a game's frames are one image (15 and 31 of 756
+  for 7 and 15) and no fewer are late.
+- **A frame's period is its last image's rise to its last image's rise** (`ffe_period`). It was field 0's to field
+  0's: a frame of one image behind a frame of two is on time three refreshes after that one's first present, read
+  as late and was given steps to make up. The palette's tick keeps its own pair (`ffe_palt`).
+- `FFE_STRIKE3` (118.10's knob, off): its refresh more is the one image's. At every refresh it now does in such a
+  frame what it does at half refresh.
+
+**The sound's output behind the first image.** `fs_frame` is the sub-ticks and what the arm makes of them. The
+spine's `ff_sndcb` is a far proc in the link block (`FFL_SND`, entered as the key sampler is: 5.7, 35), and the
+engine calls it once a frame that has the ball at every refresh: after the first image's present where the frame is
+two, after its work where it is one. `fs_send` sends the output `fs_frame` left owed and says that the next is to be
+left; `fs_frame` sends one that nobody came for and takes its outputs back (half refresh, a hold); `fs_flush`, the
+spine's before a pause, another arm or a new song, sends without asking. Every tone and register is the one it was,
+in the same frame, a refresh later. The sub-ticks are 2k to 4k clocks in the mean and 12k to 14k at most; the output
+3.5k at most on the speaker and 5k to 7k in the mean, 17k at most, on MartyPC's AdLib.
+
+**A flipper the view comes up to is paid before the present** (the VGA, `ffv_dues`, `ffv_pearly`). `flipper-played-vga`
+was red at every refresh one run in six and then five in ten, and it was not the long image (26). A flipper that
+changed pose out of the view waits, and was due in the image whose view first had a line of it. With the view coming
+up that is its last lines, on the view's first: its list writes them last, 4k to 5k clocks after the rise, and the
+beam is on the view's first line 5.6k after it at 4.77 MHz. The upper flipper's foot stood in its old pose for a
+refresh, 8 to 20 pixels. Such a flipper - due, and all of it over the view that shows (`[ffv_cur]`) - is now paid at
+`FFV_BALLC`'s end, before the wait: none of it is on the glass until the flip. A table with ends, a prop and a loose
+thing's cells are as they were. The row, ten runs each: the base 5 red, now none. On the Hercules it is 1 in 10 before
+and after and is another thing: a flipper in the view paid behind the beam where the next image is on time (105.6).
+
+**Smaller.**
+
+- `ffe_dlate`: while a flipper is at work a card that owes its rows to the glass writes none in an image's time left
+  (they were paid after the next sync: 11.4k clocks of a stroke's image on the CGA, 118.9). 55's wait bounds it.
+- The VGA keeps the least a waiting group of the display shown takes (`FD_MIN`; the ring cards did: 105.5), and a late
+  pass given less makes no look, 5k to 8k clocks. The CGA's and the Hercules's modules are byte for byte the same.
+- Event Horizon's walk is a frame's second image's at every refresh (`ffe_props`, `ffehf.inc`): the first has the
+  plunger and the queue. 3,143 clocks of a first image are 936. A struck prop's frames are frames again there.
+- The last step of an image that has it whatever it takes is taken with no look at the clock: 640 clocks an image
+  at every refresh.
+
+**Measured**, an 8088 at 7.16 MHz, the ball at every refresh, late frames, before / now. 86Box, the OTI-037C
+(`ffrate.py`, six runs): Event Horizon's flips 1-2 / 0 of 144 and its replay 0-1 / 0 of 744; 640K dressed 42-49 /
+0-2 of 192 and 3-4 / 0-1; as a game begins 23-30 / 1. The shipped engine with the ball on the flipper (`fffeel.py`,
+three runs): Event Horizon 1 / 0 of 162; 640K 21 / 1-2 of 216, every card 23 / 4-5, Turbo 27 / 2-5 with the clock 0.98
+and 0.82 at worst / 1.00 and 0.95, and the flipper answering in 4 or 5 refreshes for 6. A CGA: 640K dressed 4-6 / 0 of
+192. Frames that were one image: 6 to 9 of a replay's 756; of a flip's six, the key's and the next on Event Horizon
+(44 of 144), two to four on 640K dressed (82 to 93 of 192).
+
+**Reckoned for a real 8088** (`ffrate.py marty-vga --turbo --anatomy --as 2.15`: `[ffe_tscl]`, the test engine's, has
+the rule read the clock as a machine so many times slower would; MartyPC at 14.3 MHz has no late image and none
+would be one). The card's tax was fitted again on round one's code, against 86Box's OTI and IBM VGA by the engine's
+own clock: 0.069 accesses a clock of the ball's write and 0.038 of the module's compose (118.1: 0.050, 0.022), 310 to
+390 an image in a replay and 990 to 1,190 in a flip; 86Box's 8088 0.91 of MartyPC's. With it the check line for the
+tree before reads 1, 47 and 30 where 86Box measured 1-2, 42-49 and 23-30. A real 7.16 MHz 8088 with the OTI, before /
+now: Event Horizon 11 / 0 of 144, 640K dressed 67 / 4 to 5 of 192; the replays 1 / 0 and 7 / 2.
+
+**At 4.77 MHz** every refresh is 11 of 144 and 66 of 192 late in the flips where it was 54 and 150 (86Box), most
+frames one image; half refresh, the machine's own choice, is as it was: the owner's machine in Turbo 7 and 8 of 216
+late on the base and 7, 7 and 9 on this, the same day. Its frame has 0.4k clocks more of tests.
+
+| bytes | before | now |
+|---|---|---|
+| the engine | 59,056 | 59,312 |
+| the spine | 18,664 | 18,758 |
+| the VGA's module | 38,929 | 39,073 |
+| Event Horizon's code | 9,832 | 9,848 |
+| the 360KB disks, clusters of 354 | 254, 254, 317 | 255, 255, 318 |
+
+The test engine is 64,208 of 65,024.
+
+**Held by**: `ffe12.py --every` on the CGA and the Hercules and `ffk2.py --halves-every` (every finished frame and
+every image's line by the rule, with the rate each image had: 434, 442 and 499 images, 0 wrong); `ffe2.py --played` on
+the VGA fourteen times, the Hercules ten and the CGA; `ffe2.py --frames` (12 scripts of 12 end as the model, both rates);
+`fffeel.py` on three cards and both tables, `ffswing.py`, `fftap.py`; `ffe8.py`, `ffe9.py`, `ffe7.py`; `ffk2.py
+--played`; `ffs1.py` and its `--cross`, `ffs7.py`; `ffk3.py`.
+
+**Not built**: a strike that begins in a frame's second image is two struck steps in one refresh until the next
+frame (640K: what is left of 1 to 5 of 216); the Hercules's flipper behind the beam; `FFE_DLMARG` lower by the look
+that is not made; Turbo's fifth step.
+
+### 118.13 640K itself: what a strike's image does not carry
+
+`ffk640v.inc`, `ffk640r.inc`, `ffk640p.inc`, `ffk640s.inc`, `ffk640.asm`, `ffvpal.inc`. No value of the model changes and
+no pixel. Measured on MartyPC by logged breakpoints: the shipped engine, twenty flips with the ball on the flipper,
+every card fitted and Turbo on, at 4.77 MHz and half refresh, and at 14.3 MHz and every refresh, where no image is long.
+
+**What 640K's "poses" were.** 12.0k clocks an image over a flip at 4.77 MHz, 13.6k in the key's own; 14.2k at 14.3 MHz
+and every refresh, 16.4k in the key's. The flippers' own poses 2.6k to 4.5k, two a key; the colours told 3.0k; the runs
+stepped 2.1k; the walk with nothing to tell 2.5k; and by turns a lamps' turn or a loose thing's cell.
+
+- **A full image tells the colours nothing.** Long, a flipper or the view on the move, a cell made: it called
+  `ffk_colours` and the module to say `FFPL_BUSY`, 3k clocks. The look, the lamps and the runs are each told against
+  what was last told, so the next image that is not full tells them. `FFK_CWAITS` is as it was: six running, and from
+  the sixth the lamps' own work alone, three more. A chip that has gone or stands again is told in its image.
+- **At every refresh the walk is once a frame**, in its second image, which has no keys and no sound before it. The
+  first has the chips and `ffe_queue`. A frame shown as one image has `FFS_RATE2` clear while it lasts (118.12) and
+  walks. `FFK_WAITS` and `FFK_LWAITS` are counted in walks, 2 and 12 at either rate, the same time; an image is late
+  for a cell at half a refresh when it is one.
+- **The captive ball's cell waits** for an image with a flipper to draw or the view on the move, as the lamps and
+  the other loose things do, `FFK_WAITS` walks at most (`[ffk_pwait]`). Its height is not kept until it is told.
+- **The image that brings the colours up to date has no turn.** The runs take what they are behind by there; the
+  lamps' turn or a loose thing's cell is the next walk's.
+- **A run's missed steps are taken from registers** (`ffv_pruns.more`): the same steps, 48 clocks each for 146. After a
+  flip's full images thirteen runs were 63 steps behind in the one image that is not full. All thirteen are still due
+  in it, 590 clocks each: 7.6k.
+- **A strike's own event by itself goes to its flare** (`ffk_ev`). One is raised in every step with the ball on a
+  flipper. The displays worked out what the step had scored and found no line for it, and the props looked it up
+  again: 570 clocks, now 120.
+- **The play clocks are owed, as Event Horizon's are** (`ffk_pay`, `ffk_arm`). `mode_t`, `save_t` and the heat were
+  each looked at in every step with the ball loose. A step takes one from `[ffp_tleft]`, the steps to the next one a
+  clock has something to do on: a program's end, the bar full with Turbo in, the bar cold. `[ffp_tdue0]` less that is
+  what the three are owed. They are paid before anything reads or writes one - a step's events, Turbo's key, an
+  image's end (`ffk_where`) - and armed behind a step's events and on the step that was due. `tilt_m` is counted as it
+  was: it runs in a hold too. A host that writes a clock writes both words 1, and the next step with a ball loose is due.
+- **The bug's step is heard where the bug is seen.** Since 118.7 `ffk_bugpl` reads what `ffk_pose` answers, and
+  `ffk_sound` called it with the flags of its own compare: the step was judged by the place the bug was last caught at,
+  16 frames of a game's 7,713 (`flipper-k640-sound-vga`, red since). `ffk_bugpl0` asks first.
+
+| clocks | before | now |
+|---|---|---|
+| "poses", an image over a flip, 4.77 MHz, half refresh | 12,047 | 9,302 |
+| ...at 14.3 MHz, every refresh: a flip's first four images | 16.4k, 11.5k, 10.8k, 11.8k | 3.1k, 9.9k, 5.3k, 6.4k |
+| the rules' usual way, a struck step with no clock running | 404 | 262 |
+| a free step; every step of a game's first 6,000 | 3,509; 3,569 | 3,376; 3,449 |
+| a strike's lone event | 570 | 120 |
+| a run's step when it is behind | 146 | 48 |
+
+**The flips** (`fffeel.py`, 216 frames; 86Box's counts move by three to eight between runs):
+
+| late frames | plain | every card | Turbo |
+|---|---|---|---|
+| 86Box, 8088 at 7.16 MHz, OTI-037C, every refresh: before | 21 | 23 | 27 |
+| ...now | 18 | 16 | 16 and 24 |
+| 86Box, 4.77 MHz, half refresh: before / now | 1 / 1 | 3 / 1 | 5 / 8 |
+| ...the images of a flip that owe a step, mean: before / now | 3.6 / 2.5 | 4.2 / 3.0 | 6.4 / 5.6 |
+| MartyPC, 4.77 MHz, half refresh: before / now | 0 / 0 | 0 / 1 | 4 / 5 |
+| ...the images of a flip that owe a step, mean: before / now | 2.4 / 2.0 | 2.8 / 2.4 | 5.0 / 4.6 |
+
+Turbo's worst flip keeps 0.94 of its clock at 7.16 MHz where it kept 0.82, and 0.93 for 0.86 at 4.77 MHz.
+
+The test engine's flips at 14.3 MHz, where every image's whole work is seen (`ffrate.py marty-vga --turbo --anatomy`):
+a strike's image has 5.2k clocks of "poses" for 12.3k, and no loose thing's cell (2.5k in the mean, 24k at the 95th).
+Late frames reckoned of those clocks by 118.1's rule, of 192: a real 8088 at 7.16 MHz with a card that has no waits
+47 to 22; with the OTI-037C 61 to 42.
+
+**What it takes.** 640K's code 16,240 to 16,464 bytes: the walk 82, the lone strike 20, the owed clocks 122; 230 of its
+room left on the VGA. The VGA's module 48. `640K.FFT` is a cluster longer on its 360KB disk (255 of 354).
+
+**Held to**: `flipper-k640-trace-*` (60,000 steps a card, every value and event; red when the reader does not take what
+is stored less what is owed), `-staged-vga` (296 states, 84 values), `-played-*` (0 wrong of 1,199 images),
+`-captive-*`, `-looks-vga`, `-displays-vga`, `-sound-vga`, `-every-refresh-cga`, `flipper-esc-march-vga`, and
+`flipper-k640-lamps-vga`, which is `ffkq.py` (118.3) as a row.
+
+**Not kept, not built.** The colours' call skipped with the lamps' own work left for the ninth image: the runs nine
+images behind, 10 late of 216 for 7. A closed form for the missed steps: 660 clocks a run for 340. A loose thing's cell
+put off when a flipper under it changes pose, on the ring cards: the box is written whole, and the thing would show
+without its part on it.
+
+**Left.** The third and fourth frames of a flip at 7.16 MHz are late as they were: struck steps, the thrown ball's
+write, a compose with a flipper in it. After full images thirteen runs are due in one image. `ffe_props` reads the clock
+in most walks, 560 clocks.
+
+### 118.14 The speed test's line: 3,300 counts on every card (`ffshell.asm`, `ffauto.py`)
+
+The owner (101): "On 286+, or when the speed test shows us we could afford it on an 8088/8086, turn on 'ball
+every refresh'", and of this pass: "a 70fps ball at 7.16mhz would be nice." Since a frame that cannot hold two
+images shows one (118.12) a 7.16 MHz 8088 holds the ball at every refresh; the line said no to it on all three
+cards (2,260 on the VGA, 2,900 on the other two; the machine reads 2,940 on 86Box).
+
+**The line is 3,300 on the VGA, the CGA and the Hercules** (`ffw_fastn`, three words as before). Nothing else of
+the window or the engine is changed; the window's part is the same 29,936 bytes.
+
+| the window's test, counts | 86Box | a real machine |
+|---|---|---|
+| an 8088 at 7.16 MHz: **in** | 2,933 to 2,946 | 3,150 to 3,210, reckoned (101.2) |
+| the line | **3,300** | |
+| a V20 at 4.77 MHz: **out** | 3,808 | not known; taken to be no less |
+| an 8088 at 4.77 MHz: out | 4,468 | 4,814 (MartyPC) |
+
+What it is held to:
+
+- **Measured, 86Box, the merged tree, every refresh** (flips of Event Horizon / of 640K in its dearest dress): the
+  8088 at 7.16 MHz 0 of 144 / 1, 0, 0 of 192 with the OTI-037C, 0 / 0 with a CGA, 0 of 102 / 0 of 156 with a
+  Hercules, the replays 0 of 744 but for 1 in one CGA run. A V20 at 4.77 MHz 5 to 9 / 15 to 20 with the OTI, 4 to
+  7 / 23 to 26 with a CGA, 8 to 10 of 102 / 20 to 22 of 156 with a Hercules: over the bar on every card.
+- **Reckoned for a real 8088 at 7.16 MHz, the VGA** (of MartyPC's clocks at 14.3 MHz, the frame deciding as that
+  machine would): 0 of 144 and 1 of 192, on the OTI's timing and an IBM VGA's.
+- **Reckoned for a machine AT the line** (an 8088 reading 3,300 counts, as one at 6.96 MHz), the VGA: 0 of 144;
+  0, 1, 2 of 192 on a card with no waits, the OTI's timing, an IBM VGA's. At 3,400: 0, 0, 1. At 3,500: 1, 5, 9,
+  over the bar: the line is not put there.
+- The margin: the line is 2.8% to 4.9% over a real 7.16 MHz 8088 as reckoned, where the test's own spread is 0.4%;
+  86Box's V20 at 4.77 MHz is 15% over the line.
+- **One line**: the VGA's refresh is the shortest and the figures at the line are the VGA's. The CGA and the
+  Hercules have more to spare at 7.16 MHz (16 to 39 of a flip's frames one image, for 44 to 73); no machine
+  between could be run on them, so their line is not put higher.
+
+**`FFYO_QUICK`** (101.5: 3,500 counts or fewer, at half refresh, halves every step) is as it was. The machine it
+was written for is now at every refresh by itself; it is for a machine under the line whose player says no. No
+machine is known to read 3,301 to 3,500.
+
+**Seen** (`ffauto.py --machine`, the disk that ships, 86Box): an 8088 at 7.16 MHz with the OTI-037C, an IBM VGA's
+timing, a CGA or a Hercules opens its options with "Ball every refresh" ticked, nothing being kept, and its game
+has `FFS_RATE2`; an 8088 and a V20 at 4.77 MHz are not ticked and play at half.
+
+**The row** (`flipper-auto-rate-*`) read the line out of the guest and passed with any line. It now puts in 3,210
+counts (ticked) and 3,808 (not). With the old lines back the VGA's is red.
+
+**Not run**: any real machine. A real 7.16 MHz 8088's count, and what it holds, are reckoned; a real V20's count is
+not known. The CGA and the Hercules have no figure from exact clocks at the line: MartyPC's CGA stops at
+14.3 MHz and the reckoning is the VGA's.
