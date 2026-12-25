@@ -51,7 +51,7 @@ mk_pay:
     je .set
 .look:
     call fi_clock
-    mov bx, FT_REF - 800        ; (a tick of the kernel's fits in there)
+    mov bx, FT_REF - MK_NEAR
     sub bx, ax                  ; BX = the counts to the blank
     jb .blank
     cmp bx, bp
@@ -87,7 +87,7 @@ mk_pay:
 ; fi_program - the program run until the pixels that are here are used up
 ; -----------------------------------------------------------------------------
 fi_program:
-    mov word [fi_near], FT_REF - 900
+    mov word [fi_near], FT_REF - MK_NEAR - 100
     call .next
     mov word [fi_near], FT_REF - FI_PIECE
     mov word [mk_bud], 0

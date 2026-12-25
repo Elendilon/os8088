@@ -95,7 +95,7 @@ fi_vwait:
 ; fi_blast - the stage onto the card: first colour, count, their bytes, until a word 0
 ; -----------------------------------------------------------------------------
 fi_blast:
-%ifdef FI_CARDS                 ; (64 colours are 4,000 clocks of the blank's 6,800: a tick's handler has no room between them)
+%ifdef FI_CARDS                 ; (64 colours are 4,000 clocks of the blank's 7,100: a tick's handler has no room between them)
     pushf
     cli
 %endif

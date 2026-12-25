@@ -642,9 +642,24 @@ fi_run:
 ; -----------------------------------------------------------------------------
 fi_frame:
     call fi_vwait
+%ifdef FI_CARDS                 ; (a blank that was met too late for all its colours: they wait for the next one)
+    mov byte [pc_held], 0       ; (by the clock, once no tick's handler can come between it and the last of them)
+    pushf
+    cli
+    call fi_clock
+    cmp ax, FT_REF + PC_LATE
+    jb .blast
+    inc byte [pc_held]
+    jmp short .held
+.blast:
+%endif
     push ax
     call fi_blast
     pop ax
+%ifdef FI_CARDS
+.held:
+    popf
+%endif
     call fi_tick
     cmp word [fi_sleft], 0      ; a step that the blank came into goes on at once: the beam is behind it
     je .own
@@ -655,6 +670,10 @@ fi_frame:
 .own:
     mov word [fi_lim], FT_REF - FT_GUARD
     call fi_camera
+%ifdef FI_CARDS
+    cmp byte [pc_held], 0
+    jne ..@fi_t_prep
+%endif
     call fi_prep
 ..@fi_t_prep:                   ; (the colours are staged as the state is here: the script has not been on)
     cmp byte [fi_stand], 0
@@ -960,6 +979,7 @@ FIVAR pc_since, 2               ; the refresh it was shown at
 FIVAR pc_deckno, 1              ; the deck that is shown
 FIVAR pc_ready, 1               ; the card that lies ready, 0FFh none
 FIVAR pc_now, 1                 ; the one that is being made is shown as soon as its picture is there
+FIVAR pc_held, 1                ; this blank's colours are still staged
 FIVAR pc_skip, 1                ; N: as if the song were over
 %else
 FIVAR fi_store, 2

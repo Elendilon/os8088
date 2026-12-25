@@ -26,7 +26,7 @@ line one unit high (`FIREKIT_CARD=1`), the frame (paper, rope and line of foil t
 
 The script has no camera: `wait`, `play`, `playw`, `loop`, `state`, `rate`, `mood`, `sfx`, `maybe`, `oneof`, `times`. At its end it begins again.
 
-`tools/fspack.py` sees `view` and packs for a card: a refresh of 19,906 PIT counts, 64 colours a blank, a claim of 112 KB at the most with 84 for the cels and the poses they are made of, and 13,568 addresses of
+`tools/fspack.py` sees `view` and packs for a card: a refresh of 19,982 PIT counts (527 lines: the mode's vertical total is 525, and a VGA adds two), 64 colours a blank, a claim of 112 KB at the most with 84 for the cels and the poses they are made of, and 13,568 addresses of
 video memory for cels.
 
 ## 3. The engine
@@ -42,7 +42,7 @@ next is read, unless it is in memory still. (3) It is dark: the page is turned, 
 
 At the start the first card is shown as soon as its picture is unpacked; its file and the second's are read then, by the living picture, and the songs; then the music. Without music a card has 90 s.
 
-A blank takes 64 colours: some 4,100 clocks of its 6,800, with interrupts off, for a tick's handler has no room between.
+A blank takes 64 colours: some 4,100 clocks of its 7,100, with interrupts off, for a tick's handler has no room between.
 
 ## 4. The keys
 

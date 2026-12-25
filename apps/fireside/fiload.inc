@@ -260,7 +260,6 @@ fi_look:
 ; blank is near is made. While the screen is dark, the sound alone. Keeps every
 ; register
 ; -----------------------------------------------------------------------------
-FI_PIECE    equ 2600            ; PIT counts
 fi_poll:
     push ax
     push bx

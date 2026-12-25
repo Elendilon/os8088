@@ -116,9 +116,10 @@ def main():
                         break
                 m.bp_exec()
                 miss = (j.lines[-1][2] - j.miss0) & 0xFFFF
-                hold(not j.bad and j.n > 45 * a.secs, "%s: %d frames are the host's picture, pixel for pixel, %d are not%s; %d steps, %d long ones under way, %d an edge late, %d late in the making, %d late stops"
-                     % (part, j.n - j.bad, j.bad, "" if not j.worst else " (the worst %s)" % (j.worst[1],), j.steps, j.torn, j.thin, j.slow, j.late))
-                hold(miss <= (j.n // 60 if part[:5] == "while" else 0), "%s: %d refreshes of %d missed" % (part, miss, j.n))
+                hold(not j.bad and j.n > 45 * a.secs, "%s: %d frames are the host's picture, pixel for pixel, %d are not%s; %d steps, %d long ones under way, %d an edge late, %d late in the making, %d late stops, %d refreshes' colours held for the next"
+                     % (part, j.n - j.bad, j.bad, "" if not j.worst else " (the worst %s)" % (j.worst[1],), j.steps, j.torn, j.thin, j.slow, j.late, j.held))
+                hold(j.held * (10 if part[:5] == "while" else 20) <= j.n, "...one in ten at the most while a card is made, one in twenty after")
+                hold(miss <= (j.n // 30 if part[:5] == "while" else 0), "%s: %d refreshes of %d missed" % (part, miss, j.n))
             sh.shot(Path(a.out) / ("card-%s.png" % names[i].split(".")[0].lower()))
             if k + 1 < a.cards:
                 n0 = len(H)

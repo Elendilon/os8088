@@ -113,7 +113,7 @@ CARD_CELS = (VBYTES - 2 * 19200) // 2
 def cards():
     """The numbers above as a card's document has them (docs/POSTCARD-SPEC.md; fidefs.inc FI_CARDS)."""
     global REFRESH, VIEW, T_REF, BUDGET, CLAIM, CELS
-    REFRESH, VIEW, T_REF, BUDGET = 1193182 / 19906.0, 240, 19906, 64
+    REFRESH, VIEW, T_REF, BUDGET = 1193182 / 19982.0, 240, 19982, 64
     CLAIM = 112 * 1024
     CELS = CLAIM - 28 * 1024
 

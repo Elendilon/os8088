@@ -41,7 +41,7 @@ ASPECT = 1.0 if CARD else 1.2
 TAU = 2 * math.pi
 LIGHT = (-0.55, -0.83)                          # toward the light, by default: the upper left
 VIEW = 240 if CARD else 200                     # lines
-HZ = 59.94 if CARD else 70
+HZ = 59.7 if CARD else 70
 
 
 def rgb8(h):

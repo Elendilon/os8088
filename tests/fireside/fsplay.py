@@ -35,7 +35,7 @@ class Judge:
     def __init__(self, show, host, broken=None):
         self.sh, self.h, self.broken = show, host, broken
         self.hist = []                          # the states of the refreshes before, and the DAC that went with them
-        self.thin = self.slow = 0
+        self.thin = self.slow = self.held = 0
         self.n = self.bad = self.torn = self.late = self.moved = self.steps = 0
         self.lines, self.worst = [], None
         self.poses = set()
@@ -67,6 +67,8 @@ class Judge:
         H = self.hist
         if look and H and H[-1][0]["count"] > fslib.COUNTS:    # (the blank after the refresh that is judged came late: its colours met the picture)
             self.late += 1
+        elif look and H and H[-1][0]["held"]:   # (POSTCARDS: that blank was met too late for its colours, which came with the next)
+            self.held += 1
         elif look and st["count"] > fslib.COUNTS + 200:  # (the work ran into the blank, and the card may have turned the page)
             self.late += 1
         elif look and len(H) >= 3:

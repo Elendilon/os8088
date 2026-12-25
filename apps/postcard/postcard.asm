@@ -9,5 +9,6 @@
 ;   pcshow.inc    the two decks, the order of things, the reads between two songs
 ;   pcwords.inc   the header, the icon and what is said
 ; =============================================================================
+    cpu 8086
 %define FI_CARDS
 %include "fireside.asm"

@@ -21,7 +21,7 @@ NAME, VIEW = "fireside", 200                    # the package, and the lines tha
 def cards():
     """These checks for POSTCARDS (docs/POSTCARD-SPEC.md), the same engine with 240 lines at 60 Hz."""
     global COUNTS, REF, NAME, VIEW
-    COUNTS, NAME, VIEW = 19906, "postcard", 240
+    COUNTS, NAME, VIEW = 19982, "postcard", 240
     REF = COUNTS * 4
 
 
@@ -113,6 +113,7 @@ class Show:
         st = dict(cam=w("fi_camsh"), next=w("fi_camwr"), refs=w("fi_refs"), miss=w("fi_miss"), torn=w("fi_torn"), now=w("fi_now"), ma=w("fi_ma") // 2, mb=w("fi_mb") // 2, mix=c("fi_mix"), fade=c("fi_fade"),
                   zone=c("fi_zone"), left=w("fi_sleft"), nseg=c("fi_nseg"), nclip=c("fi_nclip"), blk=c("fi_blk"), pc=w("fi_scr") - w("fi_scr0"), cact=c("fi_cact"), lit=c("fi_lit"), clips=c("fi_clips"),
                   play=c("fi_play"), scene=c("fi_scene"), song=c("fi_song"), owed=c("fi_owed"), man=c("fi_man"), stand=c("fi_stand"), to=c("fi_sto"), uclip=w("fi_uclip"), oclip=w("fi_oclip"))
+        st["held"] = VIEW == 240 and c("pc_held")
         if VIEW == 240:                         # (a card's lines are counted from its page's first)
             st["cam"], st["next"] = st["cam"] - w("pc_line"), st["next"] - w("pc_line")
         st["count"] = (struct.unpack("<H", m.read(self.at("fi_clk"), 2))[0] - w("fi_base")) & 0xFFFF
