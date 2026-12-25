@@ -7,8 +7,10 @@ On the shipped engine:
 
   the test   run by the window itself: a count, and this machine's is over the line
   the box    what will happen, for a count at the line and one past it, on this card;
-             for a 286, which is not timed; and for each of the three things a record
-             says (nothing, yes, no) with each of the machine's two
+             for the counts of the two machines the line is drawn between (an 8088 at
+             7.16 MHz: yes; a V20 at 4.77 MHz: no); for a 286, which is not timed; and
+             for each of the three things a record says (nothing, yes, no) with each of
+             the machine's two
   a click    the player's own yes or no; a click back is the machine's again, and
              nothing is kept; another control's click leaves the kept word alone
   the file   a record from before this (a tick, and none) reads as it did; the no and
@@ -17,6 +19,13 @@ On the shipped engine:
              refresh may halve every step (101.5)
 
     python3 tests/flipper/ffauto.py [vga|cga|herc ...]
+    python3 tests/flipper/ffauto.py --machine 8088-7.16-oti037c [--disk build/640k-360.img] [--runs N] [--shots DIR] [--turbo]
+
+--machine: A BENCH AND NO ROW (FLIPPER-SPEC 101.1's last column, 118.14): what ONE machine reads and does by
+itself, from the disk that ships. MACHINE is ffrate.py's name of one (marty-vga; 8088-7.16-oti037c, v20-4.77-cga:
+86Box). The window's test as the machine runs it, --runs times; the box as the options show it with nothing kept;
+the picture of that page; then Play, and the rate and the half-steps of the game that begins. Exit status 1 when
+the box, the line and the game do not agree.
 """
 import argparse
 import struct
@@ -34,13 +43,17 @@ import os88ui              # noqa: E402
 A = ffe1.T.A
 RATE2, FINE, HALF = A["FFS_RATE2"], A["FFS_FINE"], A["FFYO_HALF"]
 ON = 10                    # os88ui.inc OS88UI_CK_ON
+# WHAT THE LINE IS HELD TO (FLIPPER-SPEC 101.2, 118.14), on every card: an 8088 at 7.16 MHz is given the ball
+# at every refresh by itself, a V20 at 4.77 MHz is not. The first is the most a real one reads by any of the
+# three reckonings (MartyPC's 4,814 at 4.77 MHz by two thirds); the second what 86Box's reads, a real one more
+IN716, OUT477 = 3210, 3808
 
 
 class Window(ffhs.Run):
     """The game's window, its options and the shell part's own words"""
 
-    def __init__(self, ui, card):
-        super().__init__(ui, card, "EVENTHZN")
+    def __init__(self, ui, card, stem="EVENTHZN"):
+        super().__init__(ui, card, stem)
         self.sh = ffe1.syms("ffshell")
 
     def at(self, n):
@@ -99,6 +112,12 @@ def run(card):
             say("a count of %d: the box is %s" % (c, "ticked" if on else "not"), got == on,
                 (got, w.sw("ffw_cal"), w.set(), m.read(w.at("ffw_page"), 1)[0], line))
             w.shut()
+        # THE LINE'S OWN FIGURE (118.14): the two machines it is drawn between, by their counts
+        for c, on, who in ((IN716, 1, "an 8088 at 7.16 MHz, as a real one reads at most"),
+                           (OUT477, 0, "a V20 at 4.77 MHz, as 86Box's reads: the least")):
+            got = w.box(c, FINE)
+            say("%d counts, %s: the box is %s" % (c, who, "ticked" if on else "not"), got == on, (got, line))
+            w.shut()
         # a 286 is not timed
         tier = m.sym("cpu_tier")
         was = m.read(tier, 1)
@@ -145,7 +164,9 @@ def run(card):
         # the game
         hmax = {"vga": 0, "cga": 12, "herc": 13}[card]
         spare = 0x7FFF
-        for c, rec, on, h in ((line, 0, 1, spare), (line, HALF, 0, spare), (3000, 0, 0, spare), (4800, 0, 0, hmax), (4800, RATE2, 1, hmax)):
+        mid = line + 100                             # (over the line, within FFW_QUICK's 3,500: half, with time to spare)
+        assert mid <= 3500, "no count is over the line and within FFW_QUICK any more"
+        for c, rec, on, h in ((line, 0, 1, spare), (line, HALF, 0, spare), (mid, 0, 0, spare), (4800, 0, 0, hmax), (4800, RATE2, 1, hmax)):
             w.sw("ffw_cal", c); w.set(rec | FINE)
             w.launch()
             s, k = m.read(g.eat("ffe_set"), 1)[0], g.word(g.eat("ffe_k") + A["FFK_HMAX"])
@@ -156,11 +177,88 @@ def run(card):
         return not w.bad
 
 
+def reads(name, disk, runs, shots, turbo=False):
+    """--machine: the count, the box and the game of one machine, by itself"""
+    import ffrate
+    card, mach = ffrate.machine(name)
+    marty = name.startswith("marty-")
+    stem = "640K" if "640k" in Path(disk).name.lower() else "EVENTHZN"
+    assert marty or not turbo, "--turbo is MartyPC's own: an 86Box machine has its clock in its name"
+    kw = dict(extra=("--turbo",)) if turbo else {}
+    with os88ui.boot("build/os8088-360.img", apps=str(disk), machine=mach, quick=True, **kw) as ui:
+        w = Window(ui, card, stem)
+        g, m, say = w.g, w.m, w.say
+        m.pause()
+        line = g.word(w.at("ffw_fastn") + 2 * {"vga": 0, "cga": 1, "herc": 2}[card])
+        quick = 3500                                    # (FFW_QUICK: no word of the part holds it)
+        rec = w.set()
+        print("==== %s (%s), %s; the %s's line %d; the disk's record %d" % (
+            name, ("MartyPC at 14.3 MHz" if turbo else "MartyPC") if marty else "86Box", disk, card, line, rec), flush=True)
+        w.key("KeyO"); m.run(); M.guest_sleep(m, 3); m.pause()
+        cals, tick = [w.sw("ffw_cal")], m.read(w.at("ffw_cball") + ON, 1)[0]
+        if shots:
+            from PIL import Image
+            d = Path(shots)
+            d.mkdir(parents=True, exist_ok=True)
+            fw, fh, px = m.fbuf()
+            im = Image.frombytes("RGB", (fw, fh), bytes(px))
+            im.save(d / ("auto-%s-full.png" % name))
+            wn = ui.window("Floppy Flipper")
+            sx, sy = fw / 640.0, fh / {"vga": 480.0, "cga": 200.0, "herc": 348.0}[card]
+            if card == "herc":
+                sx = fw / 720.0
+            box = [int(v) for v in (max(0, wn.x - 4) * sx, max(0, wn.y - 4) * sy, min(fw, (wn.x + wn.w + 4) * sx), min(fh, (wn.y + wn.h + 4) * sy))]
+            im.crop(box).save(d / ("auto-%s.png" % name))
+            print("     the options' page: %s (the window at %d,%d %dx%d of a picture %dx%d)" % (
+                d / ("auto-%s.png" % name), wn.x, wn.y, wn.w, wn.h, fw, fh))
+        w.shut()
+        for _ in range(runs - 1):                       # (a count of 0: the window runs its test again)
+            got = w.box(0, rec)
+            cals.append(w.sw("ffw_cal"))
+            say("the test again: %d, and the box as it was" % cals[-1], got == tick, got)
+            w.shut()
+        cal = cals[0]
+        timed = cal > 1
+        print("     the window's test: %s%s" % (
+            "%d counts" % cal if timed else "not run (a 286 and up)",
+            "; all %d: %s (least %d, most %d)" % (len(cals), " ".join(map(str, cals)), min(cals), max(cals)) if runs > 1 else ""))
+        want = int(cal <= line)
+        say("the box, with nothing kept: %s BY THE MACHINE; the line says %s (%+.1f%% of the line)" % (
+            "TICKED" if tick else "not ticked", "yes" if want else "no", 100.0 * (cal - line) / line), tick == want and not rec & (RATE2 | HALF), (tick, cal, line, rec))
+        # the game
+        if marty:
+            w.launch()
+        else:
+            g.rebase(); g.start(); m.pause()
+        s, k = m.read(g.eat("ffe_set"), 1)[0], g.word(g.eat("ffe_k") + A["FFK_HMAX"])
+        hmax = {"vga": 0, "cga": 12, "herc": 13}[card]
+        say("Play: the game at %s refresh (ffe_set %02x); steps up to %d halved%s" % (
+            "EVERY" if s & RATE2 else "half", s, k, " (FFYO_QUICK)" if k == 0x7FFF else ""),
+            bool(s & RATE2) == bool(tick) and k == (0x7FFF if cal <= quick else hmax), (s, k))
+        m.run(); m.key("Enter"); M.guest_sleep(m, 4); m.pause()
+        s2, attr = m.read(g.eat("ffe_set"), 1)[0], m.read(g.eat("ffe_attr"), 1)[0]
+        say("a game begun (attract %d): at %s refresh" % (attr, "EVERY" if s2 & RATE2 else "half"), not attr and bool(s2 & RATE2) == bool(tick), (s2, attr))
+        if shots:
+            fw, fh, px = m.fbuf()
+            Image.frombytes("RGB", (fw, fh), bytes(px)).save(d / ("auto-%s-game.png" % name))
+        return not w.bad
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cards", nargs="*", default=["vga", "cga", "herc"])
+    ap.add_argument("--machine", action="append", help="a bench: what this machine reads and does by itself (ffrate.py's name of it)")
+    ap.add_argument("--disk", default="build/640k-360.img", help="--machine: the floppy the game is on (one that ships)")
+    ap.add_argument("--runs", type=int, default=5, help="--machine: the window's test this many times")
+    ap.add_argument("--turbo", action="store_true", help="--machine marty-CARD: MartyPC's own --turbo, an XT's crystal undivided (14.3 MHz)")
+    ap.add_argument("--shots", metavar="DIR", help="--machine: the options' page, whole and cropped to the window, and the game, as PNGs here")
     a = ap.parse_args()
     ffhs.OUT.mkdir(parents=True, exist_ok=True)
+    if a.machine:
+        ok = True
+        for name in a.machine:
+            ok = reads(name, a.disk, a.runs, a.shots, a.turbo) and ok
+        sys.exit(0 if ok else 1)
     ok = True
     for card in a.cards:
         ok = run(card) and ok

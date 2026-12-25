@@ -1906,7 +1906,12 @@ ffw_rate:
  %error "the ball's box is FFS_RATE2 as it stands"
 %endif
 FFW_QUICK   equ 3500            ; ...and one that halves every step at half refresh
-ffw_fastn:  dw 2260, 2900, 2900 ; by FFK_*: the VGA, the CGA, the Hercules
+ffw_fastn:  dw 3300, 3300, 3300 ; by FFK_*: the VGA, the CGA, the Hercules. One figure
+                                ; on all three since a frame that cannot hold two images
+                                ; shows one (FLIPPER-SPEC 118.12, 118.14): an 8088 at
+                                ; 7.16 MHz reads 3,150 to 3,210 on a real machine (2,940
+                                ; on 86Box) and holds on each; a V20 at 4.77 MHz reads
+                                ; 3,808 and up, and holds on none
 ffw_fast:
     push ax
     push bx

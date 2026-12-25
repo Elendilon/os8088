@@ -28665,10 +28665,11 @@ SOAK += (
           (("vga", 65), ("cga", 70), ("herc", 75)))
     + _ff("auto-rate", ("ffauto.py",), _FF_SHIPPED,
           "\"Ball every refresh\" chosen by the machine: the window's test, the box "
-          "for a count either side of the card's line and for a 286, a click and a "
-          "click back, a record from before, and the rate the game begins at "
-          "(FLIPPER-SPEC 101.3)",
-          (("vga", 91), ("cga", 61), ("herc", 65)), needs=("mtools",))
+          "for a count either side of the card's line, for the two machines the "
+          "line is drawn between (an 8088 at 7.16 MHz: yes; a V20 at 4.77 MHz: no) "
+          "and for a 286, a click and a click back, a record from before, and the "
+          "rate the game begins at (FLIPPER-SPEC 101.3, 118.14)",
+          (("vga", 101), ("cga", 61), ("herc", 65)), needs=("mtools",))
     + _ff("every-refresh", ("ffe12.py", "--every"), _FF_TEST,
           "The view by LINES at every refresh with the fine scroll: every finished "
           "frame against the table, every line against the camera's rule, the pan "
