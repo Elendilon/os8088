@@ -15,7 +15,16 @@ out on the host (ffe10.py's Rule with k640/kshow.py's groups):
   the words      a second after a turn the text layer is that page's dots
   the glass      every third image is the picture of the state
   a pause, help  the clock, the view and the leg stand, and go on where they were
-  a game's end   five seconds after GAME OVER it begins again, in MONO, by itself
+  a game's end   five seconds after GAME OVER it begins again, in MONO, by itself. On the VGA the levels'
+                 lamps are the leg's from its image 6 in THE WORST OF THE LAUNCHES, which is asked for: a
+                 page of the displays is on its way for images 0 to 4, the walk's turns wait FFK_WAITS full
+                 walks each, the loose things' turn is the first (image 2) and image 5, the first that is
+                 not full, tells the colours and has no turn (FLIPPER-SPEC 118.13, 118.15). Which turn
+                 comes first and where GAME OVER's last page began go by the launch, which is host-timed
+                 (three launches in eight runs): the lamps' turn first, image 2; the page an image sooner,
+                 image 4; this one, image 6 (5 before 118.13), and no launch has a later one. The walk's
+                 three words are written as that launch leaves them, so the row is one game: the turn put
+                 off again and again, as it was, is image 8 and red in every run
   time           frames that were late are counted and may be one in 200
 A GAME BEGUN FROM IT, --games: Enter at each of the five legs. The model's steps from there are
 k640/ksim.py's from a new game, every value of every step - over the residue of the leg and of the
@@ -138,12 +147,13 @@ class Show:
         if off:
             self.fail(i, "leg %d: the art's colours %s are not the look %s's" % (leg, off[:6], LEGS[leg][0]))
 
-    def run(self, R, images, first, name):
+    def run(self, R, images, first, name, owed=4):
+        """owed: the images from a leg's beginning by which the look told and the levels' lamps are its own."""
         g, m, card = self.g, self.m, self.card
         lamps = [x for gr in R.groups for x in gr["lamps"]]
         R.enter(first["cam"], [None] * 128)
         hist, seen, legs = [list(R.lit)], {x: set() for x in lamps}, []
-        prev, older, turned, begun, most, glass, torn = first, None, 0, 0, 0, 0, 0
+        prev, older, turned, begun, most, glass, torn, lev = first, None, 0, 0, 0, 0, 0, None
         refp = g.word(g.eat("ffe_k") + A["FFK_REFP"])
         for i in range(1, images + 1):
             ffe10.step(g)
@@ -164,9 +174,11 @@ class Show:
                 begun = i
                 legs.append((R.leg, s["cam"]))
             lv = min(R.leg, 3)
+            if lev is None and len(legs) == 1 and [sum(s["lit"][3 * k:3 * k + 3]) for k in range(5)] == [lv] * 5:
+                lev = i - begun + 1                # (the run's first leg: the image its levels' lamps are its own from)
             if s["leg"] != R.leg or s["cards"] != (lv,) * 5:
                 self.fail(i, "leg %d, cards %s: the rule's leg is %d" % (s["leg"], s["cards"], R.leg))
-            if i - begun >= 4:
+            if i - begun >= owed:
                 if s["look"] != LEGS[R.leg][1]:
                     self.fail(i, "the look told is %d in leg %d" % (s["look"], R.leg))
                 if [sum(s["lit"][3 * k:3 * k + 3]) for k in range(5)] != [lv] * 5:
@@ -229,8 +241,8 @@ class Show:
         dark = [x for x in lamps if seen[x] != {0, 1}]
         if images > 300 and dark:
             self.fail(images, "lamps never both lit and dark: %s" % dark)
-        print("  %s: %d images; legs begun %s; a lamp's pose behind its want at most %d; %d images' glass read (a lamp on the view's edge rows in two poses: %d); late frames so far %d"
-              % (name, images, ", ".join("%d at line %d" % (a + 1, b) for a, b in legs), most, glass, torn, len(self.late)))
+        print("  %s: %d images; legs begun %s; the first's levels' lamps its own from image %s; a lamp's pose behind its want at most %d; %d images' glass read (a lamp on the view's edge rows in two poses: %d); late frames so far %d"
+              % (name, images, ", ".join("%d at line %d" % (a + 1, b) for a, b in legs), lev, most, glass, torn, len(self.late)))
         return prev
 
 
@@ -323,7 +335,16 @@ def show(card):
             print("  the game over, %d images later attract began by itself at line %d" % (last + 1, s["cam"]))
             w.pic.look = s["look"]
             late = len(w.late)
-            w.run(R, 60, s, "after the game")
+            owed = 4
+            if card == "vga":
+                # THE WORST OF THE LAUNCHES (the docstring): GAME OVER's page turns every five or six images by the
+                # clock, so attract's first walk is full or not, with none, one or two full walks waited, and the turn
+                # that comes next is the lamps' or the loose things'. The three words as the launch with one walk
+                # waited, the colours one image behind and the loose things' turn next leaves them
+                for word in ("ffk_lwait", "ffk_cwait", "ffk_turn"):
+                    m.write(g.eat(word), b"\1")
+                owed = 5
+            w.run(R, 60, s, "after the game", owed)
             if len(w.late) > late + 2:
                 w.fail(n, "late as it began again: %s" % w.late[late:])
         ffe10.anykey(w, A["FFST_WAIT"])
