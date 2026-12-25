@@ -1,0 +1,170 @@
+; Carol of the Bells
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; Mykola Leontovych's Shchedryk, 1916, on a Ukrainian New Year chant. G minor; 182.
+; One small figure that never stops: a celesta by itself, a bass that walks down
+; under it, a second bell above; the horn calls over it; it all comes again, and goes away up the hill.
+song bells "Carol of the Bells"
+groove 9
+unit 8
+rows 6
+measure 6
+spkbass
+voice lead celes
+voice bass pizz
+voice chord mbox
+voice drum jing
+lead  L1 = q1 v14 o5 b-:2 a:1 b-:1 g:2 |
+bass  B1 = q32 v12 o2 g:6 |
+bass  B2 = q32 v12 o2 f:6 |
+bass  B3 = q32 v12 o2 e-:6 |
+bass  B4 = q32 v12 o2 d:6 |
+chord C1 = r:4 @strg q2 v3 o4 [dg]:2 |
+chord C2 = @strg q2 v8 o4 [db-]:6 |
+chord C3 = @strg q2 v8 o4 [f>c]:6 |
+chord C4 = @strg q2 v8 o4 [gb-]:6 |
+chord C5 = @strg q2 v8 o4 [dg]:4 @mbox q1 v3 o5 d:2 |
+lead  L2 = q1 v14 o6 d:2 c:1 d:1 o5 b-:2 |
+bass  B5 = q32 v13 o2 g:6 |
+chord C6 = q1 v10 o5 b-:2 a:1 b-:1 g:2 |
+bass  B6 = q32 v13 o2 f:6 |
+bass  B7 = q32 v13 o2 e-:6 |
+bass  B8 = q32 v13 o2 d:6 |
+chord C7 = q1 v10 o5 b-:2 a:1 b-:1 @celes v3 g:2 |
+lead  L3 = @horn q2 v15 o5 g:2 g:1 g:1 f:1 e-:1 |
+bass  B9 = @tuba q2 v15 o2 g:4 d:2 |
+chord C8 = @celes q1 v11 o5 b-:2 a:1 b-:1 g:2 |
+drum  D1 = q0 v13 G:1 r:2 v11 D:1 r:2 |
+lead  L4 = @horn q2 v15 o5 d:2 d:1 d:1 c:1 o4 b-:1 |
+bass  B10 = @tuba q2 v15 o2 d:4 o1 g:2 |
+lead  L5 = @horn q2 v15 o5 c:2 c:1 c:1 d:1 c:1 |
+bass  B11 = @tuba q2 v15 o2 c:4 o1 g:2 |
+lead  L6 = @horn q2 v15 o4 g:2 g:1 g:1 g:2 |
+chord C9 = @celes q1 v11 o5 b-:2 a:1 b-:1 @horn q2 v3 o3 b-:2 |
+lead  L7 = @horn q2 v15 o4 d:1 e:1 g-:1 g:1 a:1 b-:1 |
+bass  B12 = @tuba q2 v15 o2 d:6 |
+chord C10 = @horn q2 v9 o3 d:6 |
+drum  D2 = q0 v12 D:1 r:2 D:1 r:2 |
+lead  L8 = @horn q2 v15 o5 c:1 d:1 c:2 o4 b-:2 |
+chord C11 = @horn q2 v9 o3 [dg-]:6 |
+lead  L9 = @bell q1 v14 o5 b-:2 a:1 b-:1 g:2 |
+chord C12 = @lute q1 v3 o3 [g>db-]:2 v10 [g>db-]:2 [g>db-]:2 |
+chord C13 = r:2 @lute q1 v10 o3 [g>e->c]:2 [g>e->c]:2 |
+chord C14 = r:2 @lute q1 v10 o3 [g>db-]:2 [g>db-]:2 |
+bass  B13 = q32 v13 o2 c:6 |
+chord C15 = r:2 @lute q1 v10 o3 [g>e-b-]:2 [g>e-b-]:2 |
+chord C16 = r:2 @lute q1 v10 o4 [d>c]:2 @mbox v3 c:2 |
+lead  L10 = @clar59 q2 v13 o5 g:4 @clar f:2 |
+bass  B14 = q14 v13 o2 g:4 q1 d:2 |
+chord C17 = q1 v13 o4 b-:2 a:1 b-:1 g:2 |
+lead  L11 = @clar47 q2 v13 o5 d:6 |
+bass  B15 = q14 v13 o2 f:4 q1 d:2 |
+lead  L12 = @clar58 q2 v13 o5 e-:4 @clar g:2 |
+bass  B16 = q14 v13 o2 e-:4 q1 o1 b-:2 |
+lead  L13 = @clar49 q2 v13 o5 g-:6 |
+bass  B17 = q14 v13 o2 d:4 q1 o1 a:2 |
+lead  L14 = @clar59 q2 v13 o5 g:4 @clar a:2 |
+lead  L15 = @clar47 q2 v13 o6 d:6 |
+lead  L16 = @clar58 q2 v13 o6 e-:4 @clar c:2 |
+lead  L17 = @clar37 q2 v13 o5 a:6 |
+chord C18 = q1 v13 o4 b-:2 a:1 b-:1 @celes v3 o5 c:2 |
+lead  L18 = @bell q1 v15 o6 g:2 g:1 g:1 f:1 e-:1 |
+drum  D3 = q0 v14 G:1 r:2 v12 D:1 r:1 G:1 |
+lead  L19 = @bell q1 v15 o6 d:2 d:1 d:1 c:1 o5 b-:1 |
+lead  L20 = @bell q1 v15 o6 c:2 c:1 c:1 d:1 c:1 |
+lead  L21 = @bell q1 v15 o5 g:2 g:1 g:1 g:2 |
+lead  L22 = @bell q1 v15 o5 d:1 e:1 g-:1 g:1 a:1 b-:1 |
+chord C19 = @horn q2 v12 o4 d:1 d:1 g-:1 g:1 a:1 b-:1 |
+drum  D4 = q0 v13 D:1 r:2 D:1 r:1 v11 D:1 |
+lead  L23 = @bell q1 v15 o6 c:1 d:1 c:2 o5 b-:2 |
+chord C20 = @horn q2 v12 o5 c:1 d:1 c:2 o4 b-:2 |
+chord C21 = @lute q1 v3 o3 [g>db-]:2 v9 [g>db-]:2 [g>db-]:2 |
+chord C22 = r:2 @lute q1 v9 o3 [g>e->c]:2 [g>e->c]:2 |
+chord C23 = r:2 @lute q1 v9 o3 [g>db-]:2 [g>db-]:2 |
+bass  B18 = q32 v12 o2 c:6 |
+chord C24 = r:2 @lute q1 v9 o3 [g>e->c]:2 @strg q2 v3 o4 [e-g]:2 |
+chord C25 = @strg q2 v8 o4 [dg]:6 |
+chord C26 = @strg q2 v8 o4 d:6 |
+lead  L24 = q1 v12 o5 b-:2 a:1 b-:1 g:2 |
+lead  L25 = q1 v10 o5 b-:2 a:1 b-:1 g:2 |
+lead  L26 = q1 v8 o6 d:2 c:1 d:1 o5 g:2 |
+lead  L27 = q34 v7 o6 g:6 |
+bass  B19 = q32 v9 o2 g:6 |
+order L1   -    -    -
+order L1   -    -    -
+order L1   -    -    -
+order L1   -    -    -
+order L1   B1   -    -
+order L1   B2   -    -
+order L1   B3   -    -
+order L1   B4   C1   -
+order L1   B1   C2   -
+order L1   B2   C3   -
+order L1   B3   C4   -
+order L1   B4   C5   -
+order L2   B5   C6   -
+order L2   B6   C6   -
+order L2   B7   C6   -
+order L2   B8   C6   -
+order L2   B5   C6   -
+order L2   B6   C6   -
+order L2   B7   C6   -
+order L2   B8   C7   -
+order L3   B9   C8   D1
+order L4   B10  C8   D1
+order L5   B11  C8   D1
+order L6   B9   C8   D1
+order L3   B9   C8   D1
+order L4   B10  C8   D1
+order L5   B11  C8   D1
+order L6   B9   C9   D1
+order L7   B12  C10  D2
+order L8   B12  C11  D2
+order L7   B12  C10  D2
+order L8   B12  C11  D2
+order L9   B6   C12  -
+order L9   B7   C13  -
+order L9   B8   C14  -
+order L9   B13  C13  -
+order L9   B5   C14  -
+order L9   B6   C14  -
+order L9   B7   C15  -
+order L9   B8   C16  -
+order L10  B14  C17  -
+order L11  B15  C17  -
+order L12  B16  C17  -
+order L13  B17  C17  -
+order L14  B14  C17  -
+order L15  B15  C17  -
+order L16  B16  C17  -
+order L17  B17  C18  -
+order L18  B9   C8   D3
+order L19  B10  C8   D3
+order L20  B11  C8   D3
+order L21  B9   C8   D3
+order L18  B9   C8   D3
+order L19  B10  C8   D3
+order L20  B11  C8   D3
+order L21  B9   C9   D3
+order L22  B12  C19  D4
+order L23  B12  C20  D4
+order L22  B12  C19  D4
+order L23  B12  C20  D4
+order L1   B2   C21  -
+order L1   B3   C22  -
+order L1   B4   C23  -
+order L1   B18  C24  -
+order L1   B1   C2   -
+order L1   B2   C3   -
+order L1   B3   C4   -
+order L1   B4   C25  -
+order L1   B1   C2   -
+order L1   B2   C3   -
+order L1   B3   C4   -
+order L1   B4   C26  -
+order L24  -    -    -
+order L25  -    -    -
+order L26  -    -    -
+order L27  B19  -    -
+order -    -    -    -
+order -    -    -    -
+loop 77

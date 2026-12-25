@@ -265,7 +265,7 @@ pack when line 1 is not this version's date.
 
 ```bash
 cd "$OS_REPO"
-make clean && make && make emu && make mega && make flipperdisk
+make clean && make && make emu && make mega && make flipperdisk && make postcarddisk
 ls -l build/os8088.img build/os8088-120.img build/os8088-720.img \
       build/os8088-360.img \
       build/apps.img build/apps120.img build/apps720.img build/apps360.img \
@@ -282,7 +282,8 @@ ls -l build/os8088.img build/os8088-120.img build/os8088-720.img \
       build/megawin16.img build/megawin16-120.img \
       build/arcrelmega.img build/arcrelmega120.img \
       build/event360.img build/640k-360.img build/escap360.img \
-      build/flip-720.img
+      build/flip-720.img \
+      build/card360.img build/card720.img
 ```
 
 The files listed above must exist -- step 3a refuses to pack without them. **`make mega`
@@ -294,7 +295,8 @@ older than `build/kernel.sys` - so it runs after `make`.
 **`make flipperdisk` is not optional**: Floppy Flipper's four disks are
 required items (`PROGRAMS/FLIPPER/`). A plain `make` leaves them out only
 because the table files are built with Pillow and numpy (`python3 -m pip
-install pillow numpy`), which the shipped floppies do not need.
+install pillow numpy`), which the shipped floppies do not need. **Nor is `make
+postcarddisk`**, for the same reason: Postcards' two disks (`PROGRAMS/POSTCARD/`).
 
 Build the dedicated installer media with `make setup-media`. Run it again after
 building optional software disks so each Setup catalog matches the final archive. The release

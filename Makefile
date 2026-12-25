@@ -2064,7 +2064,7 @@ OS88PKGB := python3 tools/os88pkg.py $(if $(PKGZ),--compress-if=$(PKGZBFMT))
 # stamp's name carries a checksum of it, so adding a name rebuilds the set.
 # TAKING ONE OFF does not rebuild that package (its rule no longer names the
 # stamp): `rm build/<pkg>.o88` once, by hand.
-LZBPKGS := hddtool artful audio browser calc chart gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
+LZBPKGS := hddtool artful audio browser calc chart postcard gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
            tank texpad wireball smallapp/calc smallapp/tank
 PKGZBSTAMP := $(BUILD)/.pkgzb$(if $(PKGZ),-$(PKGZ)-$(PKGZBFMT))-$(shell printf '%s' '$(LZBPKGS)' | cksum | cut -d' ' -f1)
 
@@ -20876,13 +20876,18 @@ XMLIVEFILES := $(addprefix $(BUILD)/xmastree/,XMBASE.XPK XMROOM1.XPK XMROOM2.XPK
 # FLIPPER/ is Floppy Flipper and its three tables, side by side as its window
 # lists them (FLIPPER-SPEC 85.5); no floppy but its own carries it.
 FFLIVE := $(addprefix $(BUILD)/,EVENTHZN.FFT 640K.FFT ESCAPE.FFT)
+# POSTCARD/ is Postcards with its songs and its cards beside it, where it looks for them (POSTCARD-SPEC 8.3): the show runs in the files' order in the
+# folder, which is this one.
+POSTCARDS ?= hearth town toyshop harbour oak train flight
+PCLIVE := $(BUILD)/postcard/songs.fsm $(foreach c,$(POSTCARDS),$(BUILD)/postcard/$(c).crd)
 LIVEPKGDEPS := $(SYSOPTIONAL) $(SYSWIMP) $(SYSWALL) $(COFFEEVGA) $(BUILD)/recorder.o88 $(BUILD)/hello.o88 \
                $(BUILD)/byteoply.o88 $(BUILD)/printwrk.o88 $(TWOBROOT) $(TWOBDATA) \
                $(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES) \
                $(SCRIBEDISK) $(MEDIA_EXTRA) $(MIDISONGS) $(XTMP3MP3) \
                $(WRDEMOWAVS) \
                $(PX_SAMPLES) $(BUILD)/regulus.o88 \
-               $(BUILD)/flipper.o88 $(FFLIVE)
+               $(BUILD)/flipper.o88 $(FFLIVE) \
+               $(BUILD)/postcard.o88 $(PCLIVE)
 # PiXEL's whole gallery rides the live volume in PICTURES/ (SPEC.md 106.7):
 # the everything sets carry the 360KB selection, which $(ALLAPPSARGS) does not
 # name, so the ten pictures are here once and not twice.
@@ -20890,6 +20895,7 @@ LIVEPKGARGS := $(addprefix APPS:,$(BUILD)/recorder.o88 $(BUILD)/hello.o88) \
                $(addprefix BYTEOPLY:,$(BUILD)/byteoply.o88) \
                $(addprefix REGULUS:,$(BUILD)/regulus.o88) \
                $(addprefix FLIPPER:,$(BUILD)/flipper.o88 $(FFLIVE)) \
+               $(addprefix POSTCARD:,$(BUILD)/postcard.o88 $(PCLIVE)) \
                $(addprefix PRINTWRK:,$(BUILD)/printwrk.o88) \
                $(addprefix XMASTREE:,$(BUILD)/xmastree.o88 apps/xmastree/HELP.TXT $(XMLIVEFILES)) \
                $(TWOBLIVEARGS) \
@@ -23806,6 +23812,42 @@ $(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
+
+# ---- Postcards (docs/POSTCARD-SPEC.md, docs/plans/completed/POSTCARD-PLAN.md) ----
+# Seven animated Christmas cards at 320 x 240, a song each: POSTCARD.O88, its songs in one file (SONGS.FSM), and a file for each of $(POSTCARDS), in
+# the order they are named here, which is the show's. tools/fspack.py makes them from what is checked in: a painter's document
+# (apps/postcard/art/out/<card>.json, painted by apps/postcard/art/<card>.py) and the arranger's songs (apps/postcard/music). That needs numpy, so no part
+# of this is in `all`. RELEASED all the same, as Floppy Flipper is: `postcarddisk`'s two disks are required in the release's zip
+# (.claude/skills/release-os8088/mkzip.py), and the live media carry it in POSTCARD/ ($(LIVEPKGARGS)). The unpacker and the sound are Floppy Flipper's sources (ffunz.inc, ffsnd.inc).
+#> [Applications] postcard :: POSTCARD.O88, seven animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
+#> [Applications] postcarddisk :: its RELEASE floppies, card360.img and card720.img, each with its songs and all its cards (numpy; POSTCARDS names the cards)
+#> [Knobs] POSTCARDS="hearth town ..." :: the cards on Postcards' floppies, by the names of their documents in apps/postcard/art/out
+.PHONY: postcard postcarddisk
+PC_DOCS ?= apps/postcard/art/out
+PC_DIR := $(BUILD)/postcard
+PC_FILES := $(foreach s,$(POSTCARDS),$(PC_DIR)/$(s).crd)
+PC_LIST := $(PC_DIR)/.cards-$(subst $(eval) ,-,$(strip $(POSTCARDS)))
+PC_MUS := $(wildcard apps/postcard/music/*.bmu apps/postcard/music/*.bmb apps/postcard/music/*.py)
+PC_INC := $(wildcard apps/postcard/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc
+PC_NASM = $(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/postcard/ --before "[map symbols $(BUILD)/$*.map]" -l $(BUILD)/$*.lst -o $@ $<
+postcard: $(BUILD)/postcard.o88
+postcarddisk: $(BUILD)/card360.img $(BUILD)/card720.img
+$(BUILD)/postcard.bin: $(BUILD)/%.bin: apps/postcard/postcard.asm $(PC_INC) | $(BUILD)
+	$(PC_NASM)
+$(BUILD)/postcard.o88: $(BUILD)/postcard.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
+# (which cards are on the disks is in this file's name: another list is another disk)
+$(PC_LIST): | $(BUILD)
+	mkdir -p $(PC_DIR)
+	rm -f $(PC_DIR)/.cards-*
+	touch $@
+$(PC_DIR)/songs.fsm: tools/fsmusic.py tools/ffmusic.py tools/fspack.py tools/ffpack.py $(PC_MUS) | $(PC_LIST)
+	python3 tools/fsmusic.py emit -o $(PC_DIR)/music
+	python3 tools/fspack.py songs $(PC_DIR)/music -o $@
+$(PC_DIR)/%.crd: $(PC_DOCS)/%.json tools/fspack.py tools/ffpack.py $(PC_DIR)/songs.fsm | $(PC_LIST)
+	python3 tools/fspack.py scene $< --sfx $(PC_DIR)/music/fsmusgen.inc -o $@
+$(BUILD)/card360.img $(BUILD)/card720.img: $(BUILD)/card%.img: $(BUILD)/postcard.o88 $(PC_DIR)/songs.fsm $(PC_FILES) $(PC_LIST) tools/os88disk.py
+	python3 tools/os88disk.py --size $* -o $@ $(BUILD)/postcard.o88 $(PC_DIR)/songs.fsm $(PC_FILES)
 
 .PHONY: wireball wireballdisk wireballtest wireball-pair
 wireball-pair:

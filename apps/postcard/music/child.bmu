@@ -1,0 +1,78 @@
+; What Child Is This
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; Greensleeves, English, 16th century (W. C. Dix's words, 1865). A minor; a dotted quarter is 61.
+; A lute alone; a flute with strings under it and the lute in broken chords; the last refrain
+; for the clarinet. The verse has the plain sixth and the refrain the raised one, as the hymnals print it.
+song child "What Child Is This"
+groove 9
+unit 16
+rows 24
+measure 12
+spkbass
+voice lead lute
+voice bass harp
+voice chord lute
+lead  L1 = r:22 q1 v15 o4 a:2 |
+bass  B1 = q1 v13 o2 a:2 o3 e:2 a:2 a:2 f:2 c:2 d:2 a:2 b:2 e:2 d:2 o2 b:2 |
+lead  L2 = q19 v15 o5 c:4 q1 d:2 q10 e:3 q1 f:1 e:2 q19 d:4 q1 o4 b:2 q10 g:3 q1 a:1 b:2 |
+bass  B2 = q1 v12 o2 a:2 o3 e:2 a:2 o4 e:2 c:2 o3 g:2 o2 g:2 o3 d:2 g:2 b:2 g:2 d:2 |
+lead  L3 = q19 v15 o5 c:4 q1 o4 a:2 q10 a:3 q1 a-:1 a:2 q37 b:6 q19 e:4 q1 a:2 |
+bass  B3 = q1 v12 o2 a:2 o3 e:2 a:2 a:2 f:2 c:2 o2 e:2 b:2 o3 d:2 e:2 d:2 o2 b:2 |
+lead  L4 = q10 v15 o5 c:3 q1 o4 b:1 a:2 q10 a-:3 q1 g-:1 a-:2 q37 a:6 q19 a:4 r:2 |
+bass  B4 = q1 v12 o2 a:2 o3 e:2 a:2 e:2 d:2 o2 b:2 a:2 o3 e:2 a:2 o4 c:2 o3 a:2 e:2 |
+lead  L5 = q37 v15 o5 g:6 q10 g:3 q1 g-:1 e:2 q19 d:4 q1 o4 b:2 q10 g:3 q1 a:1 b:2 |
+bass  B5 = q1 v12 o3 c:2 g:2 o4 c:2 e:2 c:2 o3 g:2 o2 g:2 o3 d:2 g:2 b:2 g:2 d:2 |
+lead  L6 = q19 v15 o5 c:4 q1 o4 a:2 q10 a:3 q1 a-:1 a:2 q19 b:4 q1 a-:2 q37 e:6 |
+lead  L7 = q10 v15 o5 c:3 q1 o4 b:1 a:2 q10 a-:3 q1 g-:1 a-:2 q37 a:6 q19 a:4 @flute q2 v14 o5 a:2 |
+chord C1 = r:20 @strg q2 v3 o3 [a>ce]:4 |
+lead  L8 = @flute q2 v14 o6 c:4 d:2 e:3 f:1 e:2 d:4 o5 b:2 g:3 a:1 b:2 |
+chord C2 = @strg v10 o4 [cea]:6 &[cg>c]:6 q2 &[dgb]:12 |
+lead  L9 = @flute q2 v14 o6 c:4 o5 a:2 a:3 a-:1 a:2 b:6 e:4 a:2 |
+chord C3 = @strg v10 o4 [cea]:6 &[cfa]:6 q2 &[deb]:12 |
+lead  L10 = @flute q2 v14 o6 c:3 o5 b:1 a:2 a-:3 g-:1 a-:2 a:6 a:4 r:2 |
+chord C4 = @strg v10 o4 [cea]:6 o3 &[b>ea-]:6 q2 o4 &[cea]:12 |
+lead  L11 = @flute q2 v14 o6 g:6 g:3 g-:1 e:2 d:4 o5 b:2 g:3 a:1 b:2 |
+chord C5 = @strg v10 o4 [ceg]:12 q2 o3 &[b>dg]:12 |
+lead  L12 = @flute q2 v14 o6 c:4 o5 a:2 a:3 a-:1 a:2 b:4 a-:2 e:6 |
+chord C6 = @strg v10 o4 [cea]:6 &[cfa]:6 q2 o3 &[b>ea-]:12 |
+chord C7 = @strg v10 o4 [cea]:6 o3 &[b>ea-]:6 q2 o4 &[cea]:8 @lute q19 v3 o3 a:4 |
+lead  L13 = @clar37 q2 v15 o5 g:6 @clar g:3 g-:1 e:2 @clar37 d:4 @clar o4 b:2 g:3 a:1 b:2 |
+bass  B6 = @pizz q32 v13 o2 c:6 g:6 g:6 o3 d:6 |
+chord C8 = q1 v10 o4 c:2 g:2 o5 c:2 o4 g:2 e:2 g:2 o3 g:2 o4 d:2 g:2 d:2 o3 b:2 o4 d:2 |
+lead  L14 = @clar38 q2 v15 o5 c:4 @clar o4 a:2 a:3 a-:1 a:2 @clar37 b:4 @clar a-:2 @clar58 e:6 |
+bass  B7 = @pizz q32 v13 o1 a:6 o3 c:6 o2 e:6 b:6 |
+chord C9 = q1 v10 o3 a:2 o4 e:2 a:2 f:2 c:2 f:2 o3 a-:2 o4 d:2 a-:2 d:2 o3 b:2 o4 d:2 |
+chord C10 = q1 v10 o3 g:2 o4 e:2 g:2 e:2 c:2 e:2 o3 g:2 o4 d:2 g:2 d:2 o3 b:2 o4 d:2 |
+lead  L15 = @clar q2 v15 o5 c:3 o4 b:1 a:2 a-:3 g-:1 a-:2 @clar59 a:6 a:4 r:2 |
+bass  B8 = @pizz q32 v13 o1 a:6 o2 b:6 o1 a:6 o2 e:6 |
+chord C11 = q1 v10 o3 a:2 o4 e:2 a:2 d:2 o3 b:2 o4 d:2 o3 a:2 o4 e:2 a:2 e:2 c:2 e:2 |
+lead  L16 = @clar q2 v13 o5 c:3 o4 b:1 a:2 a:3 a-:1 a:2 @clar37 b:4 @clar a-:2 @clar58 e:6 |
+bass  B9 = @pizz q32 v13 o1 a:6 o3 c:6 o2 e:6 q1 b:2 q14 o1 a:4 |
+chord C12 = q1 v10 o3 a:2 o4 e:2 a:2 f:2 c:2 f:2 o3 a-:2 o4 d:2 a-:2 d:2 o3 a:2 o4 c:2 |
+lead  L17 = @clar59 q2 v13 o4 a:12 r:12 |
+bass  B10 = q1 v12 o2 a:2 o3 e:2 a:2 o4 c:2 q12 e:4 r:12 |
+order L1   B1   -    -
+order L2   B2   -    -
+order L3   B3   -    -
+order L2   B2   -    -
+order L4   B4   -    -
+order L5   B5   -    -
+order L6   B3   -    -
+order L5   B5   -    -
+order L7   B4   C1   -
+order L8   B2   C2   -
+order L9   B3   C3   -
+order L8   B2   C2   -
+order L10  B4   C4   -
+order L11  B5   C5   -
+order L12  B3   C6   -
+order L11  B5   C5   -
+order L10  B4   C7   -
+order L13  B6   C8   -
+order L14  B7   C9   -
+order L13  B6   C10  -
+order L15  B8   C11  -
+order L16  B9   C12  -
+order L17  B10  -    -
+order -    -    -    -
+loop 23
