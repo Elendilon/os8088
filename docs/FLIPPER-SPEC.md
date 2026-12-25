@@ -7246,42 +7246,57 @@ with no card has it.
 
 **86Box against MartyPC** at 4.77 MHz, before the merge with 99: at every refresh 68 of 144 late in Event
 Horizon's flips on the CGA against 73, and on the OTI-037C 75 against 75 and 186 of 192 against 189. The
-window's test runs 8% quicker there (4,469 counts, 4,866): 86Box charges less for code full of
-memory. What is near a line is told with that in mind.
+window's test runs 7% quicker there (4,468 counts, 4,814): 86Box charges less for code full of
+memory, and the frame's own code a tenth less (118.1). What is near a line is told with that in mind.
 
 Frames late at every refresh in the flips, Event Horizon (of 144; 102 on the Hercules) / 640K in its dearest
-dress (of 192 on the VGA, 150 on the CGA, 156 on the Hercules), on the engine as it is now. The VGA is an
-OTI-037C, the owner's:
+dress (of 192; 156 on the Hercules), **on the engine as it is since a frame that cannot hold two images shows
+one (118.12): measured on 86Box, 2026-12-25**, three runs of the V20 at 4.77 MHz and of the 8088 at 7.16, two
+of the 8088 at 4.77, one of each other. The VGA is an OTI-037C, the owner's. The count is the window's test's
+on that machine (101.2):
 
-| | CGA | Hercules | VGA | what it does by itself: CGA and Hercules; VGA |
-|---|---|---|---|---|
-| 8088, 4.77 MHz | 67 / 103 | 39 / 93 | 68 / 175 | half; half |
-| V20, 4.77 | *26 / 52* | *20 / 60* | *56 / 172* | half; half |
-| 8088, 7.16 | 0 / 7 | 0 / 4 | 10 / 68 | half; half |
-| V20, 7.16 | 0 / 1 | 0 / 0 | 4 / 22 | **every**; half |
-| 8088, 8 | 0 / 1 | 0 / 0 | 0 / 31 | **every**; half |
-| 8086, 8 | 0 / 0 | 0 / 0 | 0 / 6 | **every**; half |
-| V20, 8 | | | 1 / 2 | **every**; half, by a hair |
-| 8088, 10 | | | 0 / 2 | **every; every** |
-| V20, 10; V30, 8 | | | 0 / 0; 0 / 0 | **every; every** |
-| 286, 6 | 0 / 0 | 0 / 0 | 0 / 0 | **every; every** |
-| 286, 12.5 (ET4000) | | | 0 / 0 | **every** |
+| | CGA | Hercules | VGA | the count | what it does by itself, on any card |
+|---|---|---|---|---|---|
+| 8088, 4.77 MHz | 5-9 / 22 | 4-7 / 7-15 | 8 / 58-60 | 4,468 | half |
+| V20, 4.77 | 4-7 / 23-26 | 8-10 / 20-22 | 5-9 / 15-20 | 3,808 | half |
+| *the line (101.2)* | | | | *3,300* | |
+| 8088, 7.16 | 0 / 0 | 0 / 0 | 0 / 0-1 | 2,940 | **every** (it was half on all three) |
+| ...an IBM VGA's timing; an ET4000AX | | | 0 / 0; 0 / 0 | | **every** |
+| V20, 7.16 | 0 / 0 | 0 / 0 | 0 / 0 | 2,473 | **every** (the VGA was half) |
+| 8088, 8 | 0 / 0 | 0 / 0 | 0 / 0 | 2,594 | **every** (the VGA was half) |
+| 8086, 8 | 0 / 0 | 0 / 0 | 0 / 0 | 2,448 | **every** (the VGA was half) |
+| V20, 8 | | | 0 / 0 | 2,204 | **every** (the VGA was half) |
+| 8088, 10 | | | 0 / 1 | 2,062 | **every** |
+| V20, 10; V30, 8 | | | 0 / 0; 0 / 0 | 1,747; 1,593 | **every** |
+| 286, 6 | 0 / 0 | 0 / 0 | 0 / 0 | not timed | **every** |
+| 286, 12.5 (ET4000) | | | 0 / 0 | not timed | **every** |
 
-In italics: before the merges. An empty place is a machine faster than one that holds. The replays say the same
-and later: 0 or 1 late of 756 wherever the flips have none. ESCAPEMENT's replay, at the machines by the
-line (10 MHz on the VGA, 8 MHz on the other two): 0 of 756. A Sound Blaster 2.0 costs a frame or two: the 8 MHz 8088 with a CGA
-1 of 144 and 3 of 150 with it, the 10 MHz one with the VGA 0 and 2.
+The last row is from before 118. An empty place is a machine faster than one that holds. The replays, of 744:
+0 on every machine from the 7.16 MHz 8088 down the table, but for 1 in one run of three with the CGA and 1 with
+the IBM VGA's timing; a V20 at 4.77 MHz 1 to 2 and 5 to 8 with the VGA, 2 and 3 to 5 with the CGA, 4 to 5 and
+11 to 14 with the Hercules; an 8088 at 4.77 MHz 4 to 8 and 4 to 21. ESCAPEMENT's replay at 10 MHz with the VGA
+and 8 MHz with the other two, before 118: 0 of 756. A Sound Blaster 2.0 cost a frame or two before 118 (an
+8 MHz 8088 with a CGA 1 of 144 and 3 of 150 with it); not run again.
 
-**So "basically anything faster can" is right of a 286, and with a CGA or a Hercules of an 8088 from
-8 MHz and a V20 from 7.16. It is not right of a 7.16 MHz 8088, by a little, nor of an 8088, 8086 or V20
-under about 10 MHz with a VGA**: there a refresh is a sixth shorter than the CGA's and the ball's box goes
-over the slot byte by byte. A V20 is worth an eighth, not the third its multiplies promise.
-Event Horizon alone holds on every one of these but at 7.16 MHz with the VGA.
+**A real 8088 at 7.16 MHz is a tenth slower than 86Box's, and is RECKONED, not run**: of MartyPC's clocks at
+14.3 MHz with the frame deciding as that machine would (118.12), the VGA: Event Horizon 0 of 144, 640K in
+its dearest dress 1 of 192 on a card with no waits, on the OTI's timing and on an IBM VGA's alike, the
+replays 0 of 744. No such figure is had for the CGA and the Hercules: MartyPC's CGA stops at 14.3 MHz (its
+own fault, `cga/videocard.rs`), and the reckoning's parts and tax are the VGA's. 86Box's figures stand for
+them, a tenth quick: none late, with fewer frames of one image than the VGA has (16 to 39 of the flips'
+frames for 44 to 73), a refresh there being a sixth and two fifths longer.
 
-**The bar taken**: at most one frame in fifty of a flip, on either table. An 8 MHz 8088 with a CGA has
-1 or 2 of 150 by the build, a 10 MHz one with the VGA 2 or 3 of 192, each in the dearest dress alone; the next
-machines down have 3% to 5%, but for the 8 MHz V20 with the VGA, which had 2 to 7 of 192 over five builds and is left
-at half. At half refresh every machine faster than 4.77 MHz has none.
+**So "basically anything faster can" is right of every machine from an 8088 at 7.16 MHz up, on every card**
+(before 118 it was not right of a 7.16 MHz 8088, nor of an 8088, 8086 or V20 under about 10 MHz with a VGA:
+10 of 144 and 68 of 192 at 7.16 MHz there). **It is not right of a V20 at 4.77 MHz**, which has 3% to 10% of
+a flip's frames late on Event Horizon and 8% to 14% on 640K, whatever the card, nor of an 8088 at 4.77 MHz.
+A V20 is worth an eighth, not the third its multiplies promise. What a machine pays for holding it is frames
+of one image (118.12): 44 of a flip's 144 frames and 1 in 100 of a game's at 7.16 MHz with the VGA, 4 of 144
+and none on a 286.
+
+**The bar taken**: at most one frame in fifty of a flip, on either table. Every machine under the line has
+0 or 1 of 192. The next machines up have 3% to 14%, and are left at half. At half refresh every machine
+faster than 4.77 MHz has none.
 
 ### 101.2 The test
 
@@ -7291,16 +7306,41 @@ least of eight runs. A run is 4 ms on a 4.77 MHz 8088, all of it 35. It is run o
 when the options are opened or Play is pressed. ONE multiply a round: the old test was mostly
 multiplies, and called a V20 at 8 MHz as quick as an 8088 at 10, which the game does not find.
 
-| counts, on 86Box (on a real machine some 8% more) | 4.77 MHz | 7.16 | 8 | 10 |
+| counts, on 86Box, as built on 2026-12-25 | 4.77 MHz | 7.16 | 8 | 10 |
 |---|---|---|---|---|
-| 8088 | 4,469 (MartyPC: 4,866) | 2,944 | 2,594 | 2,062 |
-| V20 | 3,941 | 2,557 | 2,278 | 1,806 |
-| 8086; V30 | | | 2,462; 1,593 | |
+| 8088 | 4,463 to 4,472 (MartyPC: 4,814 to 4,817) | 2,933 to 2,946 | 2,592 to 2,594 | 2,061, 2,062 |
+| V20 | 3,808 to 3,810 | 2,473 | 2,204, 2,205 | 1,746, 1,747 |
+| 8086; V30 | | 2,750 | 2,448, 2,449; 1,591 to 1,593 | |
 
-**The line** (`ffw_fastn`, one a card): 2,900 on the CGA and the Hercules, 2,260 on the VGA. **A 286 and
-up is not timed**: yes. The card itself is not timed. The slowest looked at, an IBM VGA's eight-bit
-timing, on a 6 MHz 286: none late, in
-either table.
+Each is five runs of the test on one boot, and three cards alike: the card is not in it. 86Box's runs differ
+by 13 counts in 2,940, MartyPC's by 3 in 4,814. (On 2026-12-23 the 8088's figures were these and MartyPC's
+4,866; the V20's were 3,941, 2,557, 2,278 and 1,806: the test's code has not moved, 86Box's V20 has.)
+`ffauto.py --machine NAME` reads a machine's count, its box and its game from the disk that ships.
+
+**A real machine is not run; it is reckoned.** MartyPC's 8088 is the real one's to the clock, and reads
+4,814 at 4.77 MHz and 1,605 at 14.3 MHz: a third, so its count goes as the clock. An 8088 at 7.16 MHz then
+reads **3,209**; one whose memory's refresh is paid at the turbo clock, 4 clocks of 108 for 4 of 72,
+**3,147**; and 86Box's 2,940 by MartyPC's 4,814 over 86Box's 4,468 is **3,168**. So 3,150 to 3,210. A V20 at
+4.77 MHz reads 3,808 on 86Box, and a real one is taken to read no less: 86Box's 8088 reads 7% low.
+
+**The line** (`ffw_fastn`, one a card and the same on each): **3,300 counts**. Before 118.14 it was 2,900
+on the CGA and the Hercules and 2,260 on the VGA. What it is held to:
+
+- **An 8088 at 7.16 MHz is in**, on every card: the line is 2.8% over the most a real one is reckoned to
+  read and 4.9% over the least: six to eleven times the test's own spread on 86Box (13 counts in 2,940).
+- **A V20 at 4.77 MHz is out**: 86Box's reads 15% over the line. It is over the bar on every card (101.1).
+- **A machine AT the line holds the bar on the VGA**: an 8088 reading 3,300 (as one at 6.96 MHz), reckoned
+  of MartyPC's clocks with the frame deciding as it would: Event Horizon 0 of 144; 640K in its dearest
+  dress 0, 1 and 2 of 192 on a card with no waits, the OTI's timing and an IBM VGA's; the replays 0 and 1
+  of 744. At 3,400: 0, 0 and 1. **At 3,500 it does not**: 1, 5 and 9 of 192.
+- No machine is known between: 3,210 to 3,808 is empty of every CPU and clock 86Box has.
+- **One line for three cards**: the VGA's was the lower because its refresh is the shortest, and it is the
+  VGA the figures above are of. The CGA's and the Hercules's refreshes are longer and their machines at
+  7.16 MHz have fewer frames of one image; nothing says their line could not be higher, and nothing was
+  measured that says it can: the next machine up, the V20 at 4.77 MHz, is over on them too.
+
+**A 286 and up is not timed**: yes. The card itself is not timed. The slowest looked at, an IBM VGA's
+eight-bit timing, on a 6 MHz 286: none late, in either table; on the 7.16 MHz 8088, 0 of 144 and 0 of 192.
 
 ### 101.3 The setting
 
@@ -7342,7 +7382,10 @@ the finale (94), where the rows' speeds have 18.
 The Hercules's chase, 28 lines, was not halved (67.2): a 4.77 MHz machine has not the time. A machine whose
 test is 3,500 counts or fewer and which plays at half refresh all the same is told (`FFYO_QUICK`), and there every
 step may be halved; the clock still says when (`ffe_half`). A 7.16 MHz 8088 with a Hercules: 0 of 156 and 0 of
-756 late with it. **Since the ring's rows are written ahead (90) even 4.77 MHz halves 100 of 120 steps
+756 late with it. **Since the line is 3,300 (101.2) that machine plays at every refresh by itself**, and the rule
+is for a machine the line lets in whose player has said no, a 286 among them; of the machines that read 3,301
+to 3,500 and are at half by themselves, none is known. It is as it was.
+**Since the ring's rows are written ahead (90) even 4.77 MHz halves 100 of 120 steps
 with it, for 53 without**, and no frame of Event Horizon late for it; 640K's flips have 20 of 156 late for 15,
 so its play is left as it was. For the owner, if the look is wanted there.
 
@@ -7354,9 +7397,12 @@ them now in what an image has left before its present, at every refresh, on any 
 
 ### 101.7 The checks, and what it takes
 
-- `ffauto.py` (`flipper-auto-rate-*`): the window's test, the box for a count at the line and one past it, a
-  286, the record's three words with the machine's two and what a click and a click back make of each,
-  the file, and the rate and half-steps of the game that begins.
+- `ffauto.py` (`flipper-auto-rate-*`): the window's test, the box for a count at the line and one past it, for
+  the counts of the two machines the line is drawn between (3,210, an 8088 at 7.16 MHz: ticked; 3,808, a V20
+  at 4.77 MHz: not), a 286, the record's three words with the machine's two and what a click and a click back
+  make of each, the file, and the rate and half-steps of the game that begins. Broken on purpose: the lines
+  of before 118.14 back, and the VGA's row is red at 3,210 counts. (It read the line out of the guest, and
+  was green with any line, until it was given those two counts.)
 - `ffe12.py --every` (`flipper-every-refresh-*`; 640K: `ffk2.py --halves-every`): every finished frame at
   every refresh against the table, and every image's line against `ffcam.py`. Broken on purpose: R5 left
   alone, 485 of 496 images wrong on the CGA and 379 on the Hercules; the slowest speed a row again, seen by the steps.
