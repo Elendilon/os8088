@@ -28,7 +28,9 @@ FFV_PN      equ 4               ; the lamps' groups made an image
 FFV_PLN     equ 6               ; ...and lamps made one by one
 FFV_PBUD    equ 48              ; colours a window, at 115 clocks each: with the way
 FFV_PGC     equ 2               ; to it (1.0k at a present) some 6.8k of the blank's
-                                ; 7.4k. A group costs two more
+                                ; 7.4k. A group costs two more. (Measured since, FLIPPER-
+                                ; SPEC 118.3: a colour is 67 clocks on MartyPC and a group
+                                ; some 330 beside its colours; the budget is as it was)
 FFV_PLAT    equ 60              ; PIT counts that are no lateness: the engine's sum
 FFV_PCNT    equ 29              ; ...and a colour's
 FFV_PQ      equ 64              ; the queue's places: more than there are groups

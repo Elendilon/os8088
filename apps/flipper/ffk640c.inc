@@ -67,8 +67,8 @@ ffk_colours:
     call ffk_lampn
 ..@ffk_q_lw1:
     je .nl
-    mov byte [ffk_lqd], 1       ; (and how lit each is in the NEXT image: the two are
-    jmp short .nl               ; 10k and 11k clocks at their worst)
+    mov byte [ffk_lqd], 1       ; (and how lit each is in the NEXT image: ffk_lampw is
+    jmp short .nl               ; 10k clocks at its worst, and ffk_lampq was 11k)
 .second:
     cmp byte [ffk_lqd], 0
     je .nl
