@@ -5,8 +5,8 @@
 const A = 1.2;
 const FINS = [   // what he has to find: the paddle, whose it is, how many blows, what to say
   {id: 'left2', name: 'BLUE FIN', by: 'pelican', need: 2, hint: 'HIT THE PELICAN'}, {id: 'right2', name: 'ORANGE FIN', by: 'boy', need: 2, hint: 'HIT THE BOY'},
-  {id: 'left3', name: 'RED FIN', by: 'diver', need: 2, hint: 'HIT THE DIVER'}, {id: 'right3', name: 'DUCK FIN', by: 'boat', need: 2, hint: 'HIT THE WRECK'},
-  {id: 'left4', name: 'GREEN FIN', by: 'clam', need: 1, hint: 'INTO THE CLAM'}, {id: 'right4', name: 'A PADDLE', by: 'moray', need: 2, hint: 'HIT THE MORAY'}];
+  {id: 'left3', name: 'RED FIN', by: 'diver', need: 2, hint: 'HIT THE DIVER'}, {id: 'right3', name: 'DUCK FIN', by: 'boat', need: 1, hint: 'HIT THE WRECK'},
+  {id: 'left4', name: 'GREEN FIN', by: 'clam', need: 1, hint: 'INTO THE CLAM'}, {id: 'right4', name: 'A PADDLE', by: 'moray', need: 1, hint: 'HIT THE MORAY'}];
 
 function eightways(B) {
   const t = new B('eightways', 640); t.title = 'EIGHT WAYS'; t.fins = FINS;
@@ -24,15 +24,15 @@ function eightways(B) {
   t.fin('left3', 1, [92, 96], 36, 34, 60, 0, {on: false}).fin('right3', 2, [262, 84], 34, 146, 60, 0, {on: false});
   t.fin('left4', 1, [18, 436], 36, -20, 0, 66, {on: false}).fin('right4', 2, [304, 500], 38, 200, 0, 66, {on: false});     // these two kick down
   // ---- the sea's sides: rocks and urchins, sand and a crab
-  t.line([[8, 306], [40, 318], [46, 332], [34, 352], [22, 382], [16, 430], [14, 490], [20, 540], [30, 562]], {r: 2});
+  t.line([[8, 306], [40, 318], [46, 332], [34, 352], [22, 382], [16, 430], [14, 490], [20, 540]], {r: 2});
   t.line([[312, 306], [280, 316], [270, 330], [278, 346], [296, 362], [306, 392], [308, 470], [304, 530], [312, 552]], {r: 2});
   t.edge = [52, 268];                                                                          // at the surface, past these: the urchins, the crab
   // the television on its floats, and the log under it: the ceiling of the reef
   t.line([[88, 432], [96, 425], [226, 425], [234, 432], [234, 476], [230, 486]], {r: 2, id: 'tv'}).line([[230, 486], [222, 514], [190, 521], [157, 524], [124, 521], [94, 514], [88, 480], [88, 432]], {r: 2, id: 'tv'});
   t.mover('diver', [[104, 384], [140, 374], [186, 378], [222, 388], [186, 396], [140, 394]], 1.5, 14);
   // the reef
-  t.line([[30, 562], [34, 556], [52, 549]], {r: 2}).line([[100, 551], [114, 560], [116, 580], [128, 604], [138, 636]], {r: 2}).zone('clam', 52, 548, 100, 566);   // the clam is open: into it
-  t.line([[52, 549], [56, 566], [96, 566], [100, 551]], {r: 2});
+  t.line([[20, 540], [24, 547], [33, 549]], {r: 2}).line([[81, 551], [97, 560], [106, 580], [126, 604], [138, 636]], {r: 2}).zone('clam', 34, 548, 80, 566);   // the clam is open: into it
+  t.line([[33, 549], [38, 566], [77, 566], [81, 551]], {r: 2});
   t.line([[138, 636], [196, 636]], {r: 2, id: 'eye', mat: 'rubber', kick: 80}).line([[196, 636], [206, 604], [226, 588], [240, 572], [312, 552]], {r: 2, id: 'boat'});
   t.disc(296, 538, 10, {id: 'moray', kick: 90});
   t.displays.push([104, 12], [96, 432]);
@@ -59,7 +59,7 @@ function eightways(B) {
     if (id === 'gull') { pts(g, 100); if (g.first) { g.first = false; if (n === g.lit) { pts(g, 5000); g.say('GOOD THROW') } } return }
     if (id === 'gondola') { pts(g, 500); return } if (id === 'blimp') { pts(g, 50); return }
     if (id === 'pelican' || id === 'boy' || id === 'diver' || id === 'boat' || id === 'moray') { if (id === 'boat' && g.t - (g.boat || -9) < 1) return; if (id === 'boat') g.boat = g.t; if (!t.fin1(g, id)) pts(g, 500); return }
-    if (id === 'clam' && !g.flat) { g.emit('shut'); g.hold(1.3, q => { q.air = AIR; if (!t.fin1(q, 'clam')) { q.pearls++; pts(q, 3000 * q.pearls); q.say('A PEARL') } q.free(76, 540, 30 + 60 * q.rnd(), -60) }); return }
+    if (id === 'clam' && !g.flat) { g.emit('shut'); g.hold(1.3, q => { q.air = AIR; if (!t.fin1(q, 'clam')) { q.pearls++; pts(q, 3000 * q.pearls); q.say('A PEARL') } q.free(57, 540, 30 + 60 * q.rnd(), -60) }); return }
     if (id === 'wave') { const d = n.d; if (!n.big) { b.vy = -210; b.vx += 60 * d; pts(g, 200); return } g.rides++; pts(g, 10000 * g.rides); g.say('RIDING IT'); g.emit('ride'); const x = b.x, e = d > 0 ? 236 : 84;   // the big one: up its shoulder, and off the top of it
       g.carry([[x, 306], [x + 24 * d, 284], [d > 0 ? Math.max(x + 40, e) : Math.min(x - 40, e), 272]], Math.max(0.5, Math.abs(e - x) / 125), q => q.free(e, 270, -70 * d, -430), 'ride'); return }
     if (id === 'eye') { pts(g, 1000); g.say('SOMETHING MOVED'); return } };
