@@ -468,7 +468,7 @@ def compare(r, g, q, chip):
 
 def model_check(r, snd, parts, song, fps, stops=(3, 9, 40, 77, 151, 300, 471, 800, 1203),
                 extras=False):
-    """Stop the guest inside frames of a song (at fs_tp, the arm's output just
+    """Stop the guest inside frames of a song (at ..@fs_t_end, the arm's output just
        sent) and hold its state to the model's at that frame.  With `extras`,
        then an EFFECT triggered (key X) and the VOLUME taken down (key -),
        each held to the model over the frames after.  -> the differences"""
@@ -489,9 +489,9 @@ def model_check(r, snd, parts, song, fps, stops=(3, 9, 40, 77, 151, 300, 471, 80
     seen, script = 0, {}
 
     def to_frame(want):
-        # fp4_fno counts the frames DONE, so at fs_tp inside frame N it reads N - 1
+        # fp4_fno counts the frames DONE, so at ..@fs_t_end inside frame N it reads N - 1
         while True:
-            r.stop_at("fs_tp")
+            r.stop_at("..@fs_t_end")
             fno, sg = r.w("fp4_fno"), r.b("fp4_song")
             if sg == song and fno + 1 >= want:
                 return fno + 1

@@ -559,11 +559,11 @@ OPL_SPARE   equ 115             ; per cent of the chip's need
         ((((n) * (in) + ((n) - 1) * (taken) + (last)) * 1000000) / (khz))
 %if OPL_LOOP_NS(OPL_NA_86, 8, 17, 5, OPL_KHZ_86) * 100 < 3353 * OPL_SPARE || \
     OPL_LOOP_NS(OPL_ND_86, 8, 17, 5, OPL_KHZ_86) * 100 < 23467 * OPL_SPARE
-  %error "opl_wrp: an 8088's counts are not the YM3812's waits and 15% at 12 MHz"
+  %error "the OPL write (opl_wr): an 8088's counts are not the YM3812's waits and 15% at 12 MHz"
 %endif
 %if OPL_LOOP_NS(OPL_NA_NEC, 8, 13, 5, OPL_KHZ_NEC) * 100 < 3353 * OPL_SPARE || \
     OPL_LOOP_NS(OPL_ND_NEC, 8, 13, 5, OPL_KHZ_NEC) * 100 < 23467 * OPL_SPARE
-  %error "opl_wrp: a V20's counts are not the YM3812's waits and 15% at 16 MHz"
+  %error "the OPL write (opl_wr): a V20's counts are not the YM3812's waits and 15% at 16 MHz"
 %endif
 
 ; -----------------------------------------------------------------------------
