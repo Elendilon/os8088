@@ -178,10 +178,11 @@ def main():
     ap.add_argument("--docs", default=str(ROOT / "apps/fireside/art/out"))
     ap.add_argument("--scene", type=int, default=0, help="the disk's scene to be judged (its key pressed)")
     ap.add_argument("--secs", type=float, default=12, help="guest seconds of it that are judged")
-    ap.add_argument("--skip", type=float, default=0, help="guest seconds of it that go by first")
+    ap.add_argument("--skip", type=float, default=0, help="guest seconds of it that go by first, before --act's too")
     ap.add_argument("--load", type=float, default=0, help="guest seconds of load measured first")
     ap.add_argument("--machine", default=fslib.MACHINE, help="os8088_xt_vga_sb has an AdLib")
     ap.add_argument("--act", metavar="CLIP:SEQUENCE", help="the show is hurried on (its waits and songs cut short) to where the script plays that; what is judged begins there")
+    ap.add_argument("--line", type=int, help="with --act: judged from when the camera is at this line")
     ap.add_argument("--times", action="store_true", help="the launch, a line an event")
     ap.add_argument("--out", default="/tmp")
     ap.add_argument("--break", dest="broken", choices=["pose", "line", "colour"])
@@ -242,6 +243,12 @@ def main():
             m.advance(frames=30)
         if a.act:
             fslib.hurry(sh, host, *a.act.split(":"))
+        if a.line is not None:                  # (hurried on, an act begins with the camera still on its way there)
+            for _ in range(2000):
+                if sh.word("fi_cam") == a.line:
+                    break
+                m.advance(frames=1)
+            hold(sh.word("fi_cam") == a.line, "the camera came to line %d" % a.line)
         if a.load:
             q = load(sh, a.load)
             w = say_load(q, "%.0f s of the show" % a.load)

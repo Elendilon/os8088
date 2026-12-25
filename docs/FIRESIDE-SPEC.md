@@ -177,15 +177,15 @@ before the blank, the refresh's work comes first. A `play` waits until its clip 
 
 Measured on MartyPC, an IBM XT with a VGA (`os8088_xt_vga`) under kern_big, with this disk's three scenes. Not run on a real machine.
 
-**The disk**, 354 clusters: the program 14 (23,953 bytes with its variables in memory), the songs 16, HOME 113, TOWN 102, OAK 100, the volume's `ASSOC.DAT` 1: 346, 8 free.
+**The disk**, 354 clusters: the program 14 (23,953 bytes with its variables in memory), the songs 16, HOME 113, TOWN 100, OAK 100, the volume's `ASSOC.DAT` 1: 344, 10 free.
 
 | packed bytes | HOME | TOWN | OAK |
 |---|---|---|---|
-| head | 2,556 | 3,287 | 2,582 |
-| colours | 5,330 | 4,524 | 4,664 |
-| plate | 52,764 | 48,700 | 54,929 |
-| lists | 12,528 | 15,488 | 11,903 |
-| pixels | 41,490 | 31,514 | 27,576 |
+| head | 2,556 | 3,283 | 2,582 |
+| colours | 5,330 | 4,480 | 4,664 |
+| plate | 52,764 | 48,647 | 54,929 |
+| lists | 12,528 | 13,493 | 11,911 |
+| pixels | 41,490 | 31,718 | 27,576 |
 
 **Memory**: four claims, 468 KB in all with the package's own region: the scene (the head and the cels; 261 KB for HOME, and 264 are the most, `CLAIM` in the
 packer), the loader's buffer 63, the songs 30, a packed scene 113. All of them may move. The heap has 479 KB free before the show on a plain machine and 16 during it; with a
@@ -202,8 +202,12 @@ None was missed in those 30 s. The sequencer takes 2,100 clocks a call with the 
 made. Of some 87,000 refreshes after a scene was made one had no frame, of some 13,000 before that 62. The next scene's file was there whole when HOME and OAK ended, and half of it when
 TOWN did: the rest is read by a dimmed picture, some 5 s. While a song plays the sequencer is called every 35 ms at the least, through unpacking and making too.
 
-**The long steps**: a step that is written over several refreshes is seen to wander down the picture. The packer gives video memory to those that are seen the most and the longest. Two that are left
-in TOWN's glide of the sleigh (11,000 pixels in RAM) take 10 and 11 refreshes, a seventh of a second.
+**The long steps**: a step that is written over several refreshes is seen to wander down the picture. The packer gives video memory to those that are seen the most and the longest, and what is left of it to parts of the
+longest. TOWN's glide of the sleigh had two of 11,000 pixels that took 10 and 11 refreshes. A step writes the team anew however short it is, so the glide has no short steps now
+(216 and 104 pixels from his place, and then 112 and 270 beyond it) and the large ones all fit: the longest, when he comes in at the edge, takes 4, those across the moon 3.
+
+**What a camera on its way can do**: a clip that hangs out at the top of the view, and steps while the camera climbs past it, had its last lines wrong for one refresh, once in some 2,500 (TOWN's
+gallop, seen with the act hurried on; the show's camera is at rest by then, and with it so the whole flight is the document's, 2,480 frames of it).
 
 **Clocks of a cel** (the packer's and the loader's constants): in video memory 610, 58 a run, 18 a cell; in RAM 250, and for each plane 198, 72 a run, 18 a cell.
 
@@ -211,7 +215,7 @@ in TOWN's glide of the sleigh (11,000 pixels in RAM) take 10 and 11 refreshes, a
 
 | script | row | |
 |---|---|---|
-| `tests/fireside/fsplay.py` | `fireside-show` | a stretch of a scene: every finished frame against the document, pixel for pixel, refreshes missed, the load, the camera's steps, the claims after Esc. `--break pose`, `line` or `colour` must turn it red |
+| `tests/fireside/fsplay.py` | `fireside-show` | a stretch of a scene: every finished frame against the document, pixel for pixel, refreshes missed, the load, the camera's steps, the claims after Esc. `--act CLIP:SEQUENCE --line N` judges an act, once the camera is at that line. `--break pose`, `line` or `colour` must turn it red |
 | `tests/fireside/fschange.py` | `fireside-change` | a change of scene: no read under a song, the sequencer's longest gap, the silences, the new scene's frames |
 | `tests/fireside/fskeys.py` | `fireside-keys` | every key; Esc while it reads, makes, shows; too little memory |
 | `tests/fireside/fsloop.py` | `fireside-loop` | all three scenes at full length, a look every 10 s |

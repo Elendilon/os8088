@@ -1697,8 +1697,8 @@ HERO = (244.0, 152.0)
 BEATS = 6
 
 
-GLIDE_IN = (200, 84)                                                    # how far from his place, at the right, a step at a time. Every step
-GLIDE_OUT = (100, 230)                                                  # writes him anew, a small one as many pixels as a large one: these fit video memory
+GLIDE_IN = (216, 104)                                                   # how far from his place, at the right, a step at a time. Every step
+GLIDE_OUT = (112, 270)                                                  # writes him anew, a small one as many pixels as a large one: these fit video memory
 
 
 def hero_poses():

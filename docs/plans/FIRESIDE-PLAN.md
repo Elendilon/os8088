@@ -49,7 +49,7 @@ Still open, and written here so that nobody takes them for done:
 
 - [ ] a real machine: everything above was seen on MartyPC (XT, VGA) only, and nobody has yet listened to the songs on a speaker or an AdLib
 - [ ] kern_mega: not run
-- [ ] THE TOWN's glide of the sleigh has two steps of 11,000 pixels that take a seventh of a second and are seen to wipe down (FIRESIDE-SPEC 9)
+- [x] THE TOWN's glide of the sleigh had two steps that were seen to wipe down for a seventh of a second: other steps, all in video memory (FIRESIDE-SPEC 9)
 - [ ] THE TOWN's end: half of the next scene's file is read then, some 5 s by a dimmed picture
 
 The prototypes that are not in the show (`cutaway.py`, `moonlit.py`, the snow globe) stay in the tree as they are.
