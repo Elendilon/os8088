@@ -12,6 +12,7 @@ import sys
 import numpy as np
 from PIL import Image
 
+import cast
 import firekit as F
 from firekit import (aa, along, box, circle, curve, cut, ellipse, fbm, figure, hash2, lerp, melt, noise, poly, ramp,
                      relief, rgb8, seg, smooth, steps, taper, turned, union, TAU)
@@ -1525,10 +1526,10 @@ def scroll(c, r0, r1, a0, a1, n=22):
     return [(c[0] + (r0 + (r1 - r0) * i / n) * math.cos(math.radians(a0 + (a1 - a0) * i / n)), c[1] + (r0 + (r1 - r0) * i / n) * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 
 
-def sleigh(X, Y, at, S=1.0, turn=0.0, flap=0, wave=0.0, bob=0.0, face="jolly", look=0.0, sack=0.0, lean=0.0, throw=None, gift=False):
-    """Santa's sleigh, going left; `at` is the middle of its floor. wave: the free arm (degrees). look: his head turned
-    toward us and down (0..1). throw: where the free hand is when it holds the parcel out behind."""
-    w = crop(X, Y, at[0] - 44 * S, at[1] - 66 * S, at[0] + 66 * S, at[1] + 18 * S)
+def sleigh(X, Y, at, S=1.0, turn=0.0, santa="fly0", fall=None):
+    """His sleigh, going left; `at` is the middle of its floor. santa: a pose of the show's own Santa (cast.py), who sits in it to the
+    belt. Behind him the sack and who looks out of it; before him the near side, red and gold."""
+    w = crop(X, Y, at[0] - 58 * S, at[1] - 84 * S, at[0] + 74 * S, at[1] + 18 * S)
     X0, Y0 = X[w], Y[w]
     if not X0.size or min(X0.shape) < 2:
         return None
@@ -1538,112 +1539,50 @@ def sleigh(X, Y, at, S=1.0, turn=0.0, flap=0, wave=0.0, bob=0.0, face="jolly", l
     f = lambda d, cols, **o: P.append((d * S, cols, dict(dict(r=5 * S, light=(-0.35, -0.95)), **o)))  # noqa: E731
     RED = ("#3c0614", "#7c0e1c", "#bc1c24", "#ea4030", "#ff9a6c")
     GOLD = ("#6a3a08", "#c07c18", "#ffcc48", "#fff6bc")
-    FURW = ("#6c7cb4", "#aebce0", "#e6ecfa", "#ffffff")
-    SKIN = ("#a85040", "#e08c68", "#ffbc94", "#ffe0c0")
-    # the sack behind him, and who looks out of it
-    b = sack
-    f(taper(U, V, (30, -36 + b), (34, -47 + b), 1.5, 1.3), ("#c02030", "#ff6058"), r=1.4 * S)
-    cane = along(U, V, [(31.0, -36 + b)] + [(35.0 + 3.6 * math.cos(math.radians(q)), -47.5 + b + 3.8 * math.sin(math.radians(q))) for q in range(-10 - 170, 20, 20)])
-    f(cane[0] - 1.5, np.where((np.floor((cane[1]) / 2.4) % 2 == 0)[..., None], rgb8("#ff4a44"), rgb8("#fff8f0")), outline=0.6)
-    tx, ty = 22.0, -47.0 + b
-    f(union(circle(U, V, (tx - 4.2, ty - 4.4), 2.4), circle(U, V, (tx + 4.2, ty - 4.4), 2.4), circle(U, V, (tx, ty), 5.6)), ("#4a2a1c", "#8c5a34", "#c89050", "#f0c888"), r=4 * S)
-    f(ellipse(U, V, (tx - 1.0, ty + 2.0), 2.6, 2.0), ("#c89868", "#ffe8c0"), r=2 * S, outline=0)
-    f(union(circle(U, V, (tx - 2.6, ty - 0.8), 0.75), circle(U, V, (tx + 1.6, ty - 0.8), 0.75), circle(U, V, (tx - 1.0, ty + 1.2), 0.8)), (INK_,) * 2, outline=0)
-    q = poly(U, V, curve([(8, -10), (6, -24 + b), (10, -36 + b), (17, -40.5 + b), (26, -40 + b), (32.5, -33 + b), (35, -22 + b * 0.5), (32, -10)], 6, True))
-    fold = 0.10 * np.sin((U - 20) * 0.62 + (V + 30) * 0.10 * (U - 20) * 0.3)
-    f(q, ("#2c1c1c", "#5c3e2c", "#94683e", "#c89858", "#f0cc88"), r=9 * S, bias=0.02)
-    P[-1][2]["tone"] = relief(q * S, 9 * S, (-0.35, -0.95)) + fold * aa(q + 1)
-    f(np.maximum(np.abs(V + 36.5 - b - 0.05 * (U - 20) ** 2 * 0.3) - 1.1, q + 0.5), GOLD, r=1 * S, outline=0.3)
-    f(poly(U, V, [(26, -21 + b * .5), (31, -22 + b * .5), (31.4, -17 + b * .5), (26.4, -16 + b * .5)]), ("#1c7a58", "#50c088"), r=2 * S, outline=0.4)
+    ol = max(0.45, 0.8 * min(1, S))
+    # the sack, full: a sugar cane, a bear, a drum, a doll's house for all we know
+    cane = along(U, V, [(36.0, -34)] + [(40.0 + 3.6 * math.cos(math.radians(q)), -47.0 + 3.8 * math.sin(math.radians(q))) for q in range(-180, 20, 20)])
+    f(cane[0] - 1.7, np.where((np.floor((cane[1] + 0.8 * cane[2]) / 2.6) % 2 == 0)[..., None], ramp(["#a01420", "#ff4a44", "#ff9a88"], 0.55 - cane[2] / 4), ramp(["#a8a0b8", "#fff8f0", "#ffffff"], 0.55 - cane[2] / 4)), outline=0.6)
+    tx, ty = 29.0, -44.5
+    bear = ("#3c2018", "#80502c", "#bc8448", "#ecc080", "#fff0c8")
+    f(union(circle(U, V, (tx - 4.2, ty - 4.4), 2.5), circle(U, V, (tx + 4.2, ty - 4.4), 2.5)), bear, r=2 * S)
+    f(union(circle(U, V, (tx - 4.1, ty - 4.2), 1.2), circle(U, V, (tx + 4.1, ty - 4.2), 1.2)), ("#b06850", "#f0b090"), r=1 * S, outline=0)
+    f(circle(U, V, (tx, ty), 5.7), bear, r=4.5 * S)
+    f(ellipse(U, V, (tx - 0.8, ty + 2.0), 2.7, 2.1), ("#c89868", "#ffe8c0", "#fff8e4"), r=2 * S, outline=0)
+    f(union(circle(U, V, (tx - 2.6, ty - 0.8), 0.8), circle(U, V, (tx + 1.6, ty - 0.8), 0.8), ellipse(U, V, (tx - 0.9, ty + 1.1), 1.0, 0.7)), (INK_,) * 2, outline=0)
+    f(poly(U, V, [(tx - 3.4, ty + 6.0), (tx, ty + 4.4), (tx + 3.4, ty + 6.0), (tx + 3.0, ty + 8.0), (tx, ty + 6.6), (tx - 3.0, ty + 8.0)]), ("#0c3a5c", "#2c80c8", "#90d0ff"), r=1.4 * S, outline=0.4)
+    q = poly(U, V, curve([(14, -10), (13, -24), (17, -34), (24, -37.5), (34, -37.5), (40.5, -31), (43, -21), (39, -8)], 6, True))
+    folds = 0.13 * np.sin((U - 28) * 0.66 + (V + 36) * 0.012 * (U - 28)) * smooth(-38, -26, V) + 0.05 * (noise(U, V, (2.2, 2.2), 7) - 0.5)
+    f(q, ("#2c1a1c", "#5c3a2a", "#96683c", "#cc9c5c", "#f4d294"), tone=np.clip(relief(q * S, 9 * S, (-0.35, -0.95)) + folds, 0, 1))
+    f(np.maximum(np.abs(V + 34.0 - 0.018 * (U - 29) ** 2) - 1.0, q + 0.5), GOLD, r=1 * S, outline=0.3)
+    f(poly(U, V, [(32, -23), (37.4, -24), (38.0, -18.4), (32.6, -17.4)]), ("#8a1828", "#e04040", "#ff9078"), r=2 * S, outline=0.4)                         # a patch, sewn on
+    f(np.maximum(np.abs(poly(U, V, [(32, -23), (37.4, -24), (38.0, -18.4), (32.6, -17.4)]) + 0.9) - 0.25, (np.floor(U + V) % 2) * 9.0 - 1), ("#ffe8d0",) * 2, outline=0)
     # the far side of the sleigh
     f(poly(U, V, curve([(-20, -8), (-17, -15), (4, -14), (22, -20), (24, -8)], 5, True)), ("#2c0610", "#5a0c1a"), r=5 * S)
-    # Santa: the coat
-    lx = -lean
-    coat = poly(U, V, curve([(-9 + lx, -6), (-11 + lx, -17), (-7 + lx, -27), (1 + lx, -30.5), (9 + lx, -27), (13, -16), (12, -5)], 6, True))
-    f(coat, RED, r=9 * S)
-    f(np.maximum(np.abs(U + 5.6 - lx - 0.02 * (V + 18) ** 2) - 1.9, coat + 0.2), FURW, r=2 * S, outline=0.3)
-    GLOVE = ("#0c2c28", "#1c6048", "#58b080")
-
-    def arm(sh, el, ha, thick=1.0):
-        q = math.atan2(ha[1] - el[1], ha[0] - el[0])
-        cu = (el[0] + (ha[0] - el[0]) * 0.80, el[1] + (ha[1] - el[1]) * 0.80)
-        f(union(taper(U, V, sh, el, 4.5 * thick, 3.9 * thick), taper(U, V, el, cu, 3.8 * thick, 3.2 * thick)), RED, r=4 * S)
-        f(taper(U, V, cu, (cu[0] + 0.7 * math.cos(q), cu[1] + 0.7 * math.sin(q)), 3.6, 3.6), FURW, r=2.4 * S, outline=0.4)
-        m = (ha[0] + 1.8 * math.cos(q), ha[1] + 1.8 * math.sin(q))
-        f(union(ellipse(U, V, m, 3.8, 3.0, math.degrees(q)), taper(U, V, m, (m[0] + 3.0 * math.cos(q + 1.2), m[1] + 3.0 * math.sin(q + 1.2)), 1.4, 1.1)), GLOVE, r=3 * S)
-    # the far arm, up: he waves
-    q = math.radians(-168 + wave * 0.3)
-    el = (-5 + lx + 10.5 * math.cos(q), -26 + 10.5 * math.sin(q))
-    q = math.radians(-104 + wave)
-    arm((-4 + lx, -25), el, (el[0] + 11.5 * math.cos(q), el[1] + 11.5 * math.sin(q)), 0.94)
-
-    def near():
-        if throw is None:
-            arm((3 + lx, -23), (-8 + lx, -15.5), (-18.0 + lx, -19.5 + bob * 0.6))
-        else:
-            arm((3 + lx, -23), ((3 + throw[0]) / 2 - 3.5, (-23 + throw[1]) / 2 + 2.0), throw)
-            if gift:
-                present(f, U, V, (throw[0] - 5.6, throw[1] + 5.6), 1.0)
-    # the scarf Mrs. Claus knitted, red and white, a yard too long: it flies
-    wv = [(0.0, 0.0, 0.0), (1.8, -3.0, 2.6)][int(flap) % 2]
-    sc = curve([(4.5 + lx, -28.5), (13.0, -31.0 + wv[0] * 0.5), (22.5, -31.0 + wv[1] * 0.7), (32.5, -36.5 + wv[2] * 0.9), (43.0, -36.0 + wv[1] * 1.1), (53.0, -41.0 + wv[2] * 1.4)], 7)
-    sd, su, ss_ = along(U, V, sc)
-    knit = np.where((np.floor(su / 3.3) % 2 == 0)[..., None], ramp(["#8a101c", "#d8262a", "#ff6a50"], 0.55 - ss_ / 8 + 0.10 * np.sin(su * 3.8)), ramp(["#a8a0b8", "#f0e8e4", "#ffffff"], 0.60 - ss_ / 8 + 0.10 * np.sin(su * 3.8)))
-    tail_ = np.maximum(sd - 2.9 + 0.35 * np.sin(su * 1.9), su - 51.0)
-    # the head: hat behind, then face, then the beard over all
-    hx, hy = 0.5 + lx * 1.4, -38.0 + 0.4 * bob
-    tilt = 3 + 12 * look
-    HU, HV = turned(U, V, (hx, hy + 6), -tilt)
-    hat = poly(HU, HV, curve([(hx - 8.6, hy - 4.4), (hx - 7.0, hy - 11.0), (hx - 0.5, hy - 16.0), (hx + 8.5, hy - 15.0), (hx + 15.5, hy - 9.0 + bob), (hx + 18.4, hy - 2.8 + bob * 1.6), (hx + 14.0, hy - 5.0 + bob), (hx + 9.4, hy - 4.6), (hx + 8.4, hy - 1.0)], 6, True))
-    f(tail_, knit, r=2 * S)
-    for q_1 in (-2.0, -0.6, 0.8, 2.2):                                    # its fringe
-        f(seg(U, V, (sc[-1][0], sc[-1][1] + q_1), (sc[-1][0] + 2.6, sc[-1][1] + q_1 * 1.3 + wv[2] * 0.3)) - 0.42, ("#f0e8e4", "#ffffff"), outline=0.3)
-    f(hat, RED, r=6 * S)
-    f(circle(HU, HV, (hx + 18.4, hy - 0.8 + bob * 1.8), 3.3) + (noise(HU, HV, 1.6, 4) - 0.5) * 0.8, FURW, r=3 * S)
-    f(ellipse(HU, HV, (hx - 0.2, hy + 1.0), 8.4, 8.0), SKIN, r=7 * S, bias=0.06)
-    f(ellipse(HU, HV, (hx + 6.6, hy + 2.0), 1.9, 2.5), SKIN, r=2 * S, outline=0.4)
-    beard = poly(HU, HV, curve([(hx - 8.2, hy + 3.0), (hx - 10.6, hy + 9.0), (hx - 9.6, hy + 15.0), (hx - 4.4, hy + 19.0 + bob * 0.5), (hx + 2.0, hy + 16.0), (hx + 6.6, hy + 9.0), (hx + 7.0, hy + 1.2), (hx + 3.6, hy + 3.8), (hx - 1.0, hy + 5.0), (hx - 5.0, hy + 4.0)], 6, True))
-    f(beard, FURW, r=6 * S, bias=0.02)
-    P[-1][2]["tone"] = relief(beard * S, 6 * S, (-0.35, -0.95)) + 0.07 * np.sin(HU * 1.5 + HV * 0.35)
-    f(np.maximum(along(U, V, curve([(-9.5 + lx, -23.5), (-4 + lx, -20.6), (3 + lx, -21.6), (8.0 + lx, -27.0)], 6))[0] - 3.0, 0 * U - 9), np.where((np.floor((U - lx + 0.4 * V) / 3.3) % 2 == 0)[..., None], ramp(["#8a101c", "#d8262a", "#ff6a50"], 0.6 - (V + 23) / 9),
-      ramp(["#a8a0b8", "#f0e8e4", "#ffffff"], 0.65 - (V + 23) / 9)), r=2 * S)
-    P.insert(len(P) - 2, P.pop())                                         # (under the beard)
-    f(ellipse(HU, HV, (hx - 4.4, hy + 8.0), 2.3 + 0.4 * (face == "ho"), 1.0 + 1.5 * (face == "ho")), ("#4a0c18", "#a02838"), r=1.4 * S, outline=0)
-    f(union(ellipse(HU, HV, (hx - 7.6, hy + 5.6), 3.6, 1.9, -22), ellipse(HU, HV, (hx - 1.4, hy + 5.6), 3.8, 1.9, 20)), FURW[1:], r=1.7 * S, outline=0.45, bias=0.12)
-    for cx in (-7.2, 2.6):
-        f(circle(HU, HV, (hx + cx, hy + 3.0), 1.9), ("#e86a58", "#ff9080"), outline=0, r=2 * S)
-    f(ellipse(HU, HV, (hx - 4.6, hy + 2.9), 2.2, 1.8), ("#b84a3c", "#ff8a70", "#ffd0b8"), r=2.2 * S, outline=0.35)
-    for cx in (-7.0, -0.8):
-        if face in ("ho", "wink") and (face == "ho" or cx > -2):
-            f(np.maximum(np.abs(circle(HU, HV, (hx + cx, hy + 0.9), 1.5)) - 0.45, HV - hy - 0.7), (INK_,) * 2, outline=0)
-        else:
-            f(ellipse(HU, HV, (hx + cx, hy + 0.5), 1.2, 1.6), ("#120a1a",) * 2, outline=0)
-            f(circle(HU, HV, (hx + cx - 0.4, hy - 0.1), 0.5), ("#ffffff",) * 2, outline=0)
-        f(ellipse(HU, HV, (hx + cx, hy - 2.2), 2.3, 0.85, -12 if cx < -3 else 10), FURW[1:], r=1 * S, outline=0)
-    f(taper(HU, HV, (hx - 8.8, hy - 5.8), (hx + 8.6, hy - 5.4), 2.4, 2.6) + (noise(HU, HV, 1.8, 7) - 0.5) * 0.8, FURW, r=2.6 * S)
-    if throw is None:
-        near()
+    c, a = figure(P, X0, Y0, outline=ol, line_=INK)
+    c, a = over((c, a), cast.outdoors(np.ascontiguousarray(A), np.ascontiguousarray(B), santa, (at[0] + 3.0 * S, at[1] - 13.0 * S), 0.56 * S))
+    P.clear()
     # the near side: a long red curve, gold on its lip
     side = [(-27.5, -20), (-24.0, -15), (-20.5, -9.4), (-12, -7.6), (0, -9.0), (12, -13.0), (20, -20.0), (25.5, -29.5), (31.0, -28.5), (30.5, -18), (27.5, -5), (22, 2.6), (4, 4.6), (-14, 3.6), (-24, -2.0), (-28.5, -10)]
     hull = poly(U, V, curve(side, 5, True))
     f(hull, RED, r=8 * S, bias=0.02)
     f(np.abs(hull + 3.6) - 0.45, GOLD[1:], outline=0, r=1 * S)
-    for c, r0, a0, a1 in (((-13, -2.4), 4.2, 200, 620), ((4, -2.6), 4.6, -20, -440), ((18.6, -7.6), 5.2, 150, 600)):
-        f(line_(U, V, scroll(c, r0, 0.6, a0, a1)) - 0.55, GOLD[1:], outline=0, r=1 * S)
+    for c_, r0, a0, a1 in (((-13, -2.4), 4.2, 200, 620), ((4, -2.6), 4.6, -20, -440), ((18.6, -7.6), 5.2, 150, 600)):
+        f(line_(U, V, scroll(c_, r0, 0.6, a0, a1)) - 0.55, GOLD[1:], outline=0, r=1 * S)
     lip = [(-27.5, -20.5), (-24.0, -15), (-20.5, -9.6), (-12, -7.9), (0, -9.3), (12, -13.3), (20, -20.3), (25.5, -29.8)]
     f(union(line_(U, V, curve(lip, 6)) - 1.35, line_(U, V, scroll((-30.4, -20.4), 3.2, 0.8, 0, -400)) - 1.15, line_(U, V, scroll((28.6, -30.6), 3.2, 0.8, 170, 560)) - 1.15), GOLD, r=1.4 * S, outline=0.5)
-    # the runner
+    # holly on its flank
+    for hx, hy, q_ in ((-5.2, -4.8, 30), (-1.6, -4.8, -30)):
+        f(ellipse(U, V, (hx, hy), 2.4, 1.1, q_), ("#0c3a28", "#208050", "#78d890"), r=1.2 * S, outline=0.4)
+    f(union(circle(U, V, (-3.4, -4.0), 0.9), circle(U, V, (-2.4, -5.4), 0.9)), ("#ff3830", "#ffc0a8"), r=1 * S, outline=0.3)
     run = curve([(-36.5, -6.0), (-39.5, -2.0), (-38, 5.0), (-31, 9.6), (-20, 10.6), (0, 10.8), (18, 10.4), (29, 7.6), (33.5, 3.6)], 6)
-    for a, b in (((-19, 2.0), (-22, 10.0)), ((0, 4.0), (0, 10.4)), ((18, 3.0), (20, 10.0))):
-        f(taper(U, V, a, b, 1.1, 1.1), GOLD, r=1.2 * S, outline=0.45)
+    for a_, b_ in (((-19, 2.0), (-22, 10.0)), ((0, 4.0), (0, 10.4)), ((18, 3.0), (20, 10.0))):
+        f(taper(U, V, a_, b_, 1.1, 1.1), GOLD, r=1.2 * S, outline=0.45)
     f(union(line_(U, V, run) - 1.25, circle(U, V, (-35.6, -5.6), 1.9)), GOLD, r=1.4 * S, outline=0.5)
-    # a lantern on its bow
     f(box(U, V, -34.6, -15.8, -30.6, -10.2, 0.8), ("#ff9820", "#ffe070", "#fffce0"), r=3 * S, tone=np.clip(1.15 - np.hypot(U + 32.6, V + 13) / 3.6, 0, 1), outline=0.6)
     f(ellipse(U, V, (-32.6, -16.4), 2.8, 1.2), GOLD, r=1 * S, outline=0.4)
-    if throw is not None:
-        near()
-    rgb, al = figure(P, X0, Y0, outline=max(0.45, 0.8 * min(1, S)), line_=INK)
-    return w, rgb, al
+    c, a = over((c, a), figure(P, X0, Y0, outline=ol, line_=INK))
+    return w, c, a
 
 
 def present(f, U, V, at, k=1.0, lid=0.0, open_=False):
@@ -1705,7 +1644,7 @@ def team(X, Y, at, S=1.0, beat=0.0, tilt=0.0, spread=1.0, mirror=False, lead=Non
         a = TAU * ph
         x, y = place(dx + 1.0 * math.cos(a), dy - 8 + 1.7 * math.sin(a), (at, S, tilt))
         pos[i] = ((x, y + bob((0, 5, 3, 3, 2)[i])), ((beat + (0, 1, 1, 0, 0)[i]) // 2) / 3.0 + ph, tilt + 9 - 0.03 * dx + 5.0 * math.cos(a + 0.6), who)
-    hand = place(-21.5, -20.7)
+    hand = place(-28.5, -29.0)                                            # where the reins he holds end
     AT = (AT[0], AT[1] + bob(4))
     hand = (hand[0], hand[1] + bob(4))
 
@@ -1747,23 +1686,23 @@ def sparkles(X, Y, out, al, pts):
         al[w] = np.maximum(al[w], a)
 
 
-HERO = (244.0, 148.0)
+HERO = (244.0, 152.0)
 BEATS = 6
 
 
 def hero_poses():
-    """At home he hangs before the moon: the camera is what brings him, and the clouds that stream are his speed. A gallop, the
-    parcel, and a leap away. What does not change costs nothing, so bodies stand still and every beat moves the legs of
-    half the team. He is still waving when the camera leaves him. -> [dict], {name: seq}"""
-    hang = dict(at=HERO, S=1.0, tilt=9.0)
-    q = [dict(hang, beat=k, wave=22 if 2 <= k < 5 else -20, face="ho" if 2 <= k < 5 else "jolly", dust=k, flap=2 <= k < 5) for k in range(BEATS)]
-    gallop = [(k, 105) for k in range(BEATS)]
-    fly = list(gallop)
-    side = dict(throw=(-3, -3), look=0.7, wave=-20, flap=0)
-    for ms, m in ((700, dict(side, gift=True)), (600, dict(side, gift=True, face="wink")), (420, dict(side, face="wink", fall=9)), (380, dict(side, face="wink", fall=21)), (300, dict(side, face="wink", fall=33)), (300, dict(side, face="wink"))):
+    """At home he hangs before the moon: the camera is what brings him, and the clouds that stream are his speed. Six beats of the
+    gallop, everyone a line up and a line down in his turn; the same with his hand up; a parcel. -> [dict], {name: seq}"""
+    hang = dict(at=HERO, S=1.0, tilt=7.0)
+    q = [dict(hang, beat=k, santa="fly%d" % (k // 2), dust=k) for k in range(BEATS)]
+    gallop = [(k, 110) for k in range(BEATS)]
+    q += [dict(hang, beat=k, santa="hail%d" % (2 <= k < 5), dust=k) for k in range(BEATS)]
+    hail = [(BEATS + k, 110) for k in range(BEATS)]
+    drop = []
+    for ms, m in ((2000, dict(santa="give")), (500, dict(santa="given", fall=5)), (420, dict(santa="given", fall=17)), (340, dict(santa="given", fall=30)), (280, dict(santa="given", fall=43)), (900, dict(santa="given")), (900, dict(santa="flywink")), (700, dict(santa="flylaugh"))):
         q.append(dict(hang, dust=5, beat=5, **m))
-        fly.append((len(q) - 1, ms))
-    return q, {"gallop": gallop, "drop": fly}
+        drop.append((len(q) - 1, ms))
+    return q, {"gallop": gallop, "hail": [(0, 110)] + hail * 5, "drop": drop}
 
 
 def hero(poses):
@@ -1802,9 +1741,9 @@ def hero(poses):
         if fall is not None:
             P = []
             f = lambda d, cols, **o: P.append((d, cols, dict(dict(r=5, light=(-0.35, -0.95)), **o)))  # noqa: E731
-            present(f, X, Y, (at[0] - 9, at[1] + 6 + fall), 1.1)
+            present(f, X, Y, (at[0] - 31, at[1] - 7 + fall), 1.0)
             c, a = figure(P, X, Y, outline=0.75, line_=INK)
-            a = a * (Y < 187.0 + 2.5 * np.sin(X / 3.0))                   # the cloud below takes it
+            a = a * (Y < 199.0 + 2.5 * np.sin(X / 3.0))                   # the cloud below takes it
             out, al = over((out, al), (c, a))
         return out, al
     return fn
@@ -1976,7 +1915,7 @@ def parcel_poses():
     y0, y1 = 228.0, LAND[1]
     for k in range(n):
         f = 0.62 * (k + 1) / n + 0.38 * ((k + 1) / n) ** 2
-        x = LAND[0] - 57 * max(0.0, 1 - (k + 1) / 13.0) ** 1.6
+        x = LAND[0] - 82 * max(0.0, 1 - (k + 1) / 13.0) ** 1.6
         q.append(dict(size=0.34 + 0.76 * f ** 3.0, at=(float(math.floor(x)) + 0.0, float(math.floor((y0 + (y1 - y0) * f) / 1.2) * 1.2)), sway=(0, 0, 0, 0, 1, 1, 1, 1)[k % 8], chute=min(1.0, 0.4 + k * 0.3)))
     a = len(q)
     q += [dict(at=LAND, flop=1), dict(at=LAND, flop=2), dict(at=LAND, flop=3), dict(at=LAND, flop=3, shake=1), dict(at=LAND, flop=3, lid=7), dict(at=LAND, flop=3, lid=14, nose=(294, G + 212)),
@@ -2631,7 +2570,7 @@ def alive(s):
             return a, (np.abs(z - o_).max(-1) > 0.05).astype(np.float32)
         return fn
     for name, x, y, h, big in s.lampjobs:
-        s.animate(name.replace("lamp", "fire"), s.win(x - 5, y - h - 5, x + 5, y - h + 6), fire(x, y, h, big), 3, 4, 0, kind="state", zone="low")
+        s.animate(name.replace("lamp", "fire"), s.win(x - 5, y - h - 5, x + 5, y - h + 6), fire(x, y, h, big), 3, 3, 0, kind="state", zone="low")
     for name, x, y, h, big in s.lampjobs:
         s.animate(name, s.win(x - 26, y - h - 16, x + 26, y + 11), burn(x, y, h, big), 3, 6, 0, kind="state", zone="low")
 
@@ -2759,13 +2698,13 @@ def kept(name, fn, *srcs):
     return g
 
 
-def cast(s):
+def players(s):
     q, sq = hero_poses()
-    s.clip("team", s.win(20, 34, 320, 192), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO), len(q), sq, hold="gallop", dither=0)
+    s.clip("team", s.win(20, 40, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, hold="gallop", dither=0)
     town_ = np.zeros((s.h, 320), bool)
     town_[400:] = True
     q, sq = small_pass()
-    s.clip("far", s.win(0, G, 320, G + 36), kept("far", small(q), small, small_pass, team, sleigh, reindeer, TEAM, COATS), len(q), sq, dither=0, free=town_)
+    s.clip("far", s.win(0, G, 320, G + 36), kept("far", small(q), small, small_pass, team, sleigh, reindeer, TEAM, COATS, cast.santa_claus, cast.SANTA), len(q), sq, dither=0, free=town_)
     q, sq = evening()
     s.clip("snowman", s.win(146, G + 124, 283, G + 240), kept("folk", folk(q), folk, evening, snowman, hare, snowball, MOUTHS, SX, SY, BOX), len(q), sq, hold="idle", dither=0)
     q, sq = pond()
@@ -2859,7 +2798,7 @@ def story(s):
         (0.0, "sfx", "bells"), (0.2, "play", "snowman", "bells"), (0.3, "loop", "snowman", "lean"), (0.4, "play", "deer", "sky"), (0.6, "play", "singers", "sky"), (0.8, "play", "family", "sky"), (1.0, "play", "pond", "oops"),
         (1.2, "play", "lamplighter", "sky"), (1.4, "play", "sledge", "sky"), (1.8, "play", "far", "cross"), (2.0, "sfx", "bells"), (3.4, "pan", 0, 12.0), (5.5, "sfx", "bells"), (9.0, "rate", "wisps", 90), (10.5, "sfx", "bells"),
         # there he is; and he has seen
-        (13.0, "rate", "wisps", 48), (16.5, "sfx", "hoho"), (19.0, "sfx", "bells"), (22.6, "sfx", "bells"), (down - 6.2, "play", "team", "drop"), (down - 3.6, "sfx", "whoosh"), (down - 1.8, "sfx", "hoho"),
+        (13.0, "rate", "wisps", 48), (16.0, "play", "team", "hail"), (16.5, "sfx", "hoho"), (19.0, "sfx", "bells"), (22.0, "sfx", "bells"), (down - 6.0, "play", "team", "drop"), (down - 3.2, "sfx", "whoosh"), (down - 0.6, "sfx", "hoho"),
         # and there it goes
         (down, "play", "parcel", "fall"), (down + 0.9, "sfx", "bells"), (down + 1.0, "pan", 400, 7.4), (down + 2.0, "rate", "wisps", 120), (down + 8.6, "rate", "wisps", 210), (down + 8.95, "sfx", "thump"), (down + 10.4, "sfx", "knock"),
         (Z("fly1", -0.3), "sfx", "poof"), (Z("land"), "sfx", "ding"), (Z("glow2"), "sfx", "chime"), (Z("joy1"), "sfx", "bells"),
@@ -2988,7 +2927,7 @@ def build():
     s.view("sky", 0)
     s.view("mountains", 200)
     s.view("town", 400)
-    cast(s)
+    players(s)
     story(s)
     return s
 

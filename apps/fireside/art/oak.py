@@ -14,6 +14,7 @@ import math
 
 import numpy as np
 
+import cast
 import cutaway as C
 import firekit as F
 from cutaway import At, BLACK, BLUE, CREAM, DARKW, Fig, GOLD, GREEN, HONEY, INK, IRON, LOG, RED, SNOW, STONE, WHITE, hash1, lerp3, pnoise, rings, rot
@@ -51,6 +52,17 @@ def side(y, right=False):
     return np.interp(y, YS, RS if right else LS).astype(np.float32) + w
 
 
+def opened(X, Y):
+    """Inside (d < 0) of the arch where the front of the trunk was taken off for us: it springs from the bark at either side and closes under the owl."""
+    X, Y = np.asarray(X, np.float32), np.asarray(Y, np.float32)
+    a, b = side(Y) + 8.5 + np.sin(Y / 6.0), side(Y, True) - 8.5 - np.sin(Y / 6.0)
+    dy = np.clip((300.0 - Y) / 66.0, 0, 1.2)
+    k = np.clip(1 - dy ** 2.7, 0, 1) ** (1 / 2.7)
+    c, h = (a + b) / 2, (b - a) / 2
+    d = np.abs(X - c) - h * k
+    return np.maximum(d, (235.0 - Y) * 0.8).astype(np.float32)
+
+
 def ground(x):
     """The snow's top outside, by the foot of the tree."""
     x = np.asarray(x, np.float32)
@@ -72,7 +84,7 @@ def light(X, Y, m="eve", glow=0.0):
     a, b = side(Y), side(Y, True)
     ins = smooth(-1.5, 1.5, X - a) * smooth(-1.5, 1.5, b - X)                       # inside the tree
     ins = np.maximum(ins, smooth(ground(X) + 6, ground(X) + 12, Y))
-    ins = ins * smooth(230, 242, Y + 4 * np.sin(X / 9.0))
+    ins = np.where(Y < ground(X) + 8, smooth(1.0, -1.5, opened(X, Y)), ins)
     out = 1 - ins
     add((0.66, 0.80, 1.02), out * sky)                                                  # snow light, with the aurora's green in it, above
     if m != "dawn":
@@ -90,7 +102,7 @@ def light(X, Y, m="eve", glow=0.0):
         add((0.24, 0.18, 0.13), zone * k)
     # glow-worms in a jar, among the shelves: they never go out
     d = np.hypot(X - 92, Y - 402)
-    add((0.42, 0.62, 0.16), mid * {"eve": 0.22, "bed": 0.95, "night": 1.05, "dawn": 0.5}[m] / (1 + (d / 30) ** 2.2))
+    add((0.42, 0.62, 0.16), mid * {"eve": 0.55, "bed": 0.95, "night": 1.05, "dawn": 0.5}[m] / (1 + (d / 17) ** 2.4))
     # the hall: the fire at the left, the candles on the table
     d = np.hypot((X - FIRE[0]) / 1.25, (Y - FIRE[1]) / 0.95)
     add((1.10, 0.70, 0.40), foot * fire * 0.92 / (1 + (d / 72) ** 1.9))
@@ -144,6 +156,7 @@ def sky(hs):
 def distance(hs):
     """Hills, firs, the town's few lights, and the snow at the tree's foot."""
     s = hs.s
+    hs.firs = np.zeros((s.h, 320), bool)
     w = s.win(0, 180, 320, 600)
     X, Y = s.grid(w)
     for lv, (cols, y0, a1, a2, sd) in enumerate(((["#10204c", "#1c3468", "#34548c"], 232, 9, 46, 0.6), (["#142a5c", "#26447e", "#4a70a8"], 262, 10, 33, 2.2))):
@@ -160,8 +173,33 @@ def distance(hs):
     for x, y in ((14, 233), (18, 235), (21, 232.4), (26, 236), (17, 229), (30, 233.6), (9, 236.6)):
         hs.put(s.win(x, y, x + 1.6, y + 1.6), rgb8("#ffc860"), 1, 1)
 
+    # slopes of snow, one below another, with the wood standing on them: far trunks in mist, nearer ones dark
+    for lv, (y0, a1, a2, sd, cols, tk) in enumerate(((312, 7, 27, 0.4, ["#1c3870", "#34609c", "#6088bc"], "#1a3264"), (372, 8, 31, 2.0, ["#1c3a78", "#3c6cac", "#7aa4d4"], "#142a58"), (452, 7, 24, 0.9, ["#24468c", "#5484c4", "#a0c4ec"], "#0e204a"))):
+        top = y0 + a1 * np.sin(X / a2 + sd) + 2.5 * np.sin(X / 9.0 + sd * 3)
+        band = np.clip((top - Y) / 46.0, 0, 1)
+        r = np.random.default_rng(60 + lv)
+        for side_ in (0, 1):
+            x = -4.0 if side_ == 0 else 252.0
+            while x < (76 if side_ == 0 else 324):
+                wd = r.uniform(1.6, 3.2) + 0.7 * lv
+                hgt = r.uniform(38, 60)
+                foot_ = y0 + a1 * math.sin(x / a2 + sd) + 2.5 * math.sin(x / 9.0 + sd * 3)
+                c_ = x + 1.2 * np.sin(Y / 17.0 + x)
+                tr = np.maximum(np.abs(X - c_) - wd * (0.55 + 0.45 * np.clip((Y - foot_ + hgt) / hgt, 0, 1)), np.maximum(foot_ - hgt - Y, Y - foot_ - 2))
+                hs.put(w, rgb8(tk), aa(tr), 1)
+                hs.put(w, rgb8(cols[2]), 0.8 * aa(np.maximum(tr + 0.2, (c_ - wd * 0.35) * -1 + X)) * (hash1(np.floor(Y / 5.0), int(x) + 9) > 0.35), 1)
+                x += r.uniform(6, 13) + 2 * lv
+        del band
+        d = top - Y
+        hs.put(w, ramp(cols, steps(0.98 - (Y - top) / 40.0 + 0.16 * np.cos(X / a2 + sd) + 0.10 * (F.noise(X, Y - top, (22, 5), lv) - 0.5), 5, 0.3)), aa(d), 1)
+    # a brook, frozen, coming down between the slopes on the left
+    bk = [(66, 392), (46, 410), (30, 428), (38, 446), (22, 466), (8, 482), (14, 500), (-6, 520)]
+    d, u, sd_ = F.along(X, Y, curve(bk, 6))
+    wd = 2.0 + u / 26.0
+    hs.put(w, rgb8("#e4f2ff"), aa(d - wd - 1.4) * (Y > 386), 1)
+    hs.put(w, ramp(["#1c4478", "#3c80b0", "#90d0e4"], steps(0.40 + 0.30 * (F.noise(X * 0.6, Y * 2.4, (6, 5), 3) > 0.62) + 0.10 * sd_ / wd, 4)), aa(d - wd) * (Y > 388), 1)
     # near firs, standing up either side, great and snow-laden
-    for x, y, h, sd in ((-6, 470, 150, 1), (326, 480, 170, 2), (34, 420, 92, 3), (296, 410, 84, 4), (2, 575, 118, 5), (322, 584, 122, 6)):
+    for x, y, h, sd in ((-8, 474, 132, 1), (330, 480, 150, 2), (40, 430, 74, 3), (290, 408, 66, 4), (-2, 575, 104, 5), (324, 584, 116, 6)):
         bigfir(hs, x, y, h, sd)
     g = ground(X)
     d = Y - g
@@ -186,7 +224,7 @@ def bigfir(hs, x, y, h, seed):
                 f.blob([(x, yy - h * 0.12), (x + sg * L * 0.46, yy - h * 0.035), (x + sg * L * 0.98, yy + 2.4), (x + sg * L * 0.7, yy + 1.6), (x + sg * L * 0.5, yy + 2.6), (x + sg * L * 0.28, yy - 0.4), (x + sg * 1.0, yy - h * 0.02)],
                        ["#4c6ca8", "#88a8d4", "#d0e4f8"], ink=0, r=3, n=3, k=4, lt=(-0.3, -0.9))
         f.blob([(x - 2, y - h * 0.94), (x, y - h * 1.10), (x + 2, y - h * 0.94)], ["#88a8d4", "#d0e4f8"], ink=0, n=2, sharp=True)
-    hs.fig(max(0, x - h * 0.36), y - h * 1.2, min(320, x + h * 0.36), y + 10, draw, em=0.75)
+    hs.firs |= hs.fig(max(0, x - h * 0.36), y - h * 1.2, min(320, x + h * 0.36), y + 10, draw, em=0.75)
 
 
 # ------------------------------------------------------------------------------------------------ the tree itself --
@@ -221,13 +259,15 @@ def trunk(hs):
     body = np.maximum(a - X, X - b)
     body = np.maximum(body, 222 - Y)
     dep = np.minimum(X - a, b - X)
-    bark = ramp(BARK, steps(0.62 + 0.7 * (F.noise(dep * 3.2 + 3 * np.sin(Y / 9.0), Y, (5.0, 15.0), 3) - 0.5) - 0.055 * (dep - 3) - 0.35 * (np.mod(Y + 4 * np.sin(dep), 13.7) < 1.4) + 0.25 * (X < 160) - 0.1, 5, 0.2))
-    rg = np.mod(dep + 1.0 * np.sin(Y / 21.0) + 0.6 * np.sin(Y / 9.0), 2.9)
-    sap = ramp(SAP, steps(0.70 - 0.32 * (rg < 0.9) - 0.010 * (dep - 6) * 3 + 0.14 * (F.noise(X, Y, (3, 26), 4) - 0.5), 5, 0.2))
+    op = opened(X, Y)
+    ridge = F.noise(X + 5 * np.sin(Y / 24.0), Y, (6.0, 34.0), 21)
+    bark = ramp(BARK, steps(0.60 + 0.75 * (ridge - 0.5) - 0.30 * (np.abs(ridge - 0.5) < 0.045) - 0.03 * (dep - 3) * (X < 160) - 0.18 * (X > 160) - 0.20 * (np.mod(Y + 9 * hash1(np.floor(X / 6.0), 3), 27) < 1.2), 6, 0.2))
+    rg = np.mod(-op + 1.0 * np.sin(Y / 21.0) + 0.6 * np.sin((X + Y) / 9.0), 2.9)
+    sap = ramp(SAP, steps(0.72 - 0.32 * (rg < 0.9) + 0.030 * op + 0.14 * (F.noise(X, Y, (3, 26), 4) - 0.5), 5, 0.2))
     hs.put(w, bark, aa(body))
-    hs.put(w, sap, aa(body) * aa(8.0 + 1.0 * np.sin(Y / 6.0) - dep))
-    s.paint(w, rgb8("#1a0a0a"), aa(np.abs(dep - 8.0 - 1.0 * np.sin(Y / 6.0)) - 0.6) * aa(body))
-    ins = WALL + 1.5 * np.sin(Y / 14.0) + 0.9 * np.sin(Y / 5.3) - dep
+    hs.put(w, sap, aa(body) * aa(op))
+    s.paint(w, rgb8("#1a0a0a"), aa(np.abs(op) - 0.7) * aa(body))
+    ins = op + 11.5 + 1.5 * np.sin(Y / 14.0) + 0.9 * np.sin(Y / 5.3)
     hs.put(w, inwood(X, Y), aa(body) * aa(ins))
     s.paint(w, rgb8("#1c0a08"), aa(np.abs(ins) - 0.8) * aa(body))
     s.shade(w, 0.62 * np.clip(1 + ins / 17.0, 0, 1) * (ins < 0) * (body < 0))
@@ -340,11 +380,14 @@ def crown(hs):
             f.stroke([(x - 0.3, y - 1.3) for x, y in pts], 1.0, "#a8c4e4")
     hs.fig(0, 60, 320, 236, near)
 
-    w = s.win(60, 130, 262, 262)
+    w = s.win(52, 130, 266, 304)
     X, Y = s.grid(w)
-    a = np.interp(Y, (130, 150, 172, 196, 220, 262), (138, 126, 104, 88, 78, 66)) + 1.6 * np.sin(Y / 7.0) + 1.2 * np.sin(Y / 3.1)
-    b = np.interp(Y, (130, 150, 172, 196, 220, 262), (190, 198, 216, 232, 242, 254)) + 1.6 * np.sin(Y / 8.0 + 2) + 1.2 * np.sin(Y / 3.6)
-    foot = 240 + 5.0 * np.sin(X / 8.0) + 3.4 * np.sin(X / 3.3) - 7 * np.exp(-((X - 160) / 60.0) ** 2)      # where the bark was torn away for us to see in
+    a = np.interp(Y, (130, 150, 172, 196, 220, 240), (138, 126, 104, 88, 78, 72)) + 1.6 * np.sin(Y / 7.0) + 1.2 * np.sin(Y / 3.1)
+    b = np.interp(Y, (130, 150, 172, 196, 220, 240), (190, 198, 216, 232, 242, 250)) + 1.6 * np.sin(Y / 8.0 + 2) + 1.2 * np.sin(Y / 3.6)
+    q_ = smooth(212, 236, Y)
+    a, b = a * (1 - q_) + side(Y) * q_, b * (1 - q_) + side(Y, True) * q_
+    foot = Y + opened(X, Y)                                                             # down to the arch where it was opened
+    foot = np.where(Y > 300, Y - 9, foot)
     top = 150 + 13 * np.exp(-((X - 166) / 15.0) ** 2) - 9 * np.exp(-((X - 142) / 9.0) ** 2) - 9 * np.exp(-((X - 190) / 9.0) ** 2)
     d = np.maximum(np.maximum(np.maximum(a - X, X - b), Y - foot), top - Y)
     u = (X - (a + b) / 2) / (b - a) * 2
@@ -355,11 +398,6 @@ def crown(hs):
     hs.put(w, ramp(BARK, steps(t, 6, 0.2)), aa(d))
     sn = np.maximum(np.abs(X - 166) - 17, np.maximum(top - 5 + 0.012 * (X - 166) ** 2 - Y, Y - top - 3.0 + 0.010 * (X - 166) ** 2))
     hs.put(w, ramp(NIGHTSNOW, steps(0.95 - (Y - top + 4) / 12.0, 5, 0.3)), aa(sn))
-    # the torn edge: pale wood, a splinter's shadow
-    e = Y - foot
-    hs.put(w, ramp(SAP, steps(0.72 - 0.10 * e + 0.2 * (F.noise(X, Y, (3, 5), 2) - 0.5), 4)), aa(-e) * aa(e - 4.4 - 1.4 * np.sin(X / 5.0)) * aa(np.maximum(a + 6 - X, X - b + 6)))
-    s.shade(w, 0.75 * np.clip(1 - (e - 4) / 13.0, 0, 1) * (e > 4) * (X > a + 9) * (X < b - 9))
-
     def door(f):
         ox, oy = OWL
         # moss and snow round the hole, the swollen lip of bark, and the dark warm room
@@ -1025,39 +1063,38 @@ def table(hs):
         o = f.blob([(222, 662), (276, 662), (281, TOPY + 3), (283, TOPY + 12), (274, TOPY + 14), (262, TOPY + 11.6), (249, TOPY + 14), (236, TOPY + 11.6), (224, TOPY + 14), (215, TOPY + 12), (217, TOPY + 3)], ["#9c3428", "#dcb898", "#fff0dc"], n=4, k=4, ink=0.9,
                    tone=lambda X, Y, d: 0.98 - 0.36 * (np.mod(X, 5.0) < 2.4) - 0.36 * (np.mod(Y * 1.2, 5.0) < 2.4) - 0.10 * (Y > TOPY + 3))
         f.stroke([(217, TOPY + 3), (249, TOPY + 4), (281, TOPY + 3)], 0.8, "#c08068", into=o)
+    w2 = s.win(200, 612, 308, 672)
+    X2, Y2 = s.grid(w2)
+    s.shade(w2, 0.62 * smooth(622, 652, Y2) * smooth(202, 214, X2), (0.05, 0.02, 0.03))
     hs.front |= hs.fig(208, 658, 290, 692, runner)
 
     def food(f):
-        fl = [candle(f, 226, 667, 11), candle(f, 279, 667.4, 10)]
-        # a loaf with a holly sprig, a tart with a lattice, chestnuts in a walnut shell, the honey pot, tea in thimbles
-        f.blob([(203, 671.6), (202, 667), (206, 663), (212, 662), (218, 664), (220, 668), (219, 671.6)], ["#5a2810", "#a85c20", "#e09c48", "#fcd890"], r=5, n=5, k=5)
-        for x in (206.6, 211, 215.4):
-            f.stroke([(x - 1, 665.6), (x + 1.4, 669)], 1.1, "#ffe8b8")
-        f.blob([(233, 672.4), (232, 668.4), (236, 666), (245, 665), (254, 666), (258, 668.4), (257, 672.4), (245, 674)], ["#6a3410", "#b87028", "#ecb458", "#fff0b0"], r=3, n=4, k=5)
-        o = f.oval((245, 668.2), 11, 2.5, ["#4a0c28", "#941c40", "#d84860"], r=2, n=3, ink=0.5)
+        fl = [candle(f, 203.6, 667.6, 9), candle(f, 300.4, 667.6, 9)]
+        # a loaf, a tart with a lattice, the honey pot, chestnuts
+        f.blob([(208, 674.6), (207, 670), (211, 666), (217, 665), (223, 667), (225, 671), (224, 674.6)], ["#5a2810", "#a85c20", "#e09c48", "#fcd890"], r=5, n=5, k=5)
+        for x in (211.6, 216, 220.4):
+            f.stroke([(x - 1, 668.4), (x + 1.4, 671.8)], 1.1, "#ffe8b8")
+        f.blob([(237, 673.4), (236, 669.8), (240, 667.6), (249, 666.8), (258, 667.6), (262, 669.8), (261, 673.4), (249, 675)], ["#6a3410", "#b87028", "#ecb458", "#fff0b0"], r=3, n=4, k=5)
+        o = f.oval((249, 669.6), 11, 2.3, ["#4a0c28", "#941c40", "#d84860"], r=2, n=3, ink=0.5)
         for a in range(-10, 11, 4):
-            f.stroke([(245 + a - 3, 666), (245 + a + 3, 670.6)], 0.9, "#f0b860", into=o)
-            f.stroke([(245 + a + 3, 666), (245 + a - 3, 670.6)], 0.9, "#f0b860", into=o)
-        f.stroke([(249, 665), (250, 661), (248.6, 658.6)], 0.8, "#fff8f0", alpha=0.35)
-        # honey, a bee on its label, the dipper in it
-        f.stroke([(268.6, 659), (273, 650)], 1.6, "#7c4418")
-        f.stroke([(268.6, 659), (273, 650)], 0.7, "#e8b068")
-        f.oval((273.4, 649), 1.7, 1.5, HONEY, r=1.2, n=3, ink=0.7)
-        f.blob([(261.4, 659), (271.6, 659), (274, 664), (272.6, 671), (260.4, 671), (259, 664)], ["#8c4410", "#d88c1c", "#ffc840", "#fff0a0"], r=5, n=5, k=5)
-        f.oval((266.5, 659), 5.2, 1.6, ["#b86c10", "#ffc840"], n=2, ink=0.8)
-        f.blob([(262.4, 663), (270.6, 663), (270, 668.6), (263, 668.6)], "#fff0cc", sharp=True, ink=0.5, line="#8c5830")
-        f.oval((266.4, 666), 1.9, 1.3, "#f0b020", ink=0.4)
-        f.stroke([(266.2, 664.8), (266.2, 667.2)], 0.8, "#2a1408")
-        f.stroke([(262, 660.4), (261, 664), (262, 666)], 1.4, "#ffd860", ends=1)
-        # chestnuts
-        f.blob([(286, 667.4), (301, 667), (299, 672), (293.4, 674), (288, 672.6)], ["#4a2410", "#8c5424", "#c08a48"], r=3, n=4, k=5)
-        for a, b in ((289.4, 666.6), (293.4, 667), (297.6, 666.4), (291.4, 664), (295.4, 663.8), (293.6, 661.4)):
-            f.blob([(a - 2.4, b + 1.6), (a - 2, b - 1), (a, b - 2.6), (a + 2, b - 1), (a + 2.4, b + 1.6)], ["#3a120a", "#7c2c12", "#c86434"], r=2, n=3, k=4, ink=0.6)
-            f.oval((a, b + 1.2), 1.5, 0.6, "#e8c088", ink=0)
-        # thimbles of tea
-        for a, b in ((232, 675.4), (258.6, 676)):
-            f.blob([(a - 2.4, b - 4.4), (a + 2.4, b - 4.4), (a + 3, b), (a - 3, b)], ["#5c5c70", "#b0acac", "#fffaf0"], sharp=True, r=2, n=4, ink=0.7)
-            f.oval((a, b - 4.4), 2.4, 0.8, "#8c4818", ink=0.5)
+            f.stroke([(249 + a - 3, 667.6), (249 + a + 3, 672)], 0.9, "#f0b860", into=o)
+            f.stroke([(249 + a + 3, 667.6), (249 + a - 3, 672)], 0.9, "#f0b860", into=o)
+        def honey(g):
+            """A bee on its label, the dipper in it."""
+            g.stroke([(268.6, 659), (273, 650)], 1.6, "#7c4418")
+            g.stroke([(268.6, 659), (273, 650)], 0.7, "#e8b068")
+            g.oval((273.4, 649), 1.7, 1.5, HONEY, r=1.2, n=3, ink=0.7)
+            g.blob([(261.4, 659), (271.6, 659), (274, 664), (272.6, 671), (260.4, 671), (259, 664)], ["#8c4410", "#d88c1c", "#ffc840", "#fff0a0"], r=5, n=5, k=5)
+            g.oval((266.5, 659), 5.2, 1.6, ["#b86c10", "#ffc840"], n=2, ink=0.8)
+            g.blob([(262.4, 663), (270.6, 663), (270, 668.6), (263, 668.6)], "#fff0cc", sharp=True, ink=0.5, line="#8c5830")
+            g.oval((266.4, 666), 1.9, 1.3, "#f0b020", ink=0.4)
+            g.stroke([(266.2, 664.8), (266.2, 667.2)], 0.8, "#2a1408")
+            g.stroke([(262, 660.4), (261, 664), (262, 666)], 1.4, "#ffd860", ends=1)
+        X0 = f.X
+        f.X = X0 - 16.0
+        f.Y = f.Y - 3.4
+        honey(f)
+        f.X, f.Y = X0, f.Y + 3.4
         return fl
     hs.foods = hs.fig(198, 640, 306, 684, lambda f: hs.flames.extend(food(f)), shadow=(1, 1.5, 0.35))
     hs.front |= hs.foods
@@ -1223,8 +1260,17 @@ def badger(f, at=(130.0, 706.0), k=1.0, squeeze=0.0, eyes="open", look=(-0.4, 0.
     for sg, h in ((1, b), (-1, a)):
         sh0 = P(sg * 17.4, -56)
         el = (P(sg * 27, -39)[0] + sg * 1.6 * squeeze, P(0, -37)[1])
-        f.limb([sh0, el, (h[0] + sg * 4.0, h[1] + 1)], 6.6 * k, 4.8 * k, CREAM, r=5, n=5, lt=(-0.7, -0.5))
-        f.stroke([(el[0] - sg * 5.4 + (sh0[0] - el[0]) * 0.36, el[1] - 9.6), (el[0] + sg * 3.6 + (sh0[0] - el[0]) * 0.36, el[1] - 7.4)], 2.0, "#c42026")
+        w0 = (h[0] + sg * 5.4, h[1] + 0.6)
+        # full at the shoulder, hanging at the elbow, gathered into a buttoned cuff; fur between that and the paw
+        o = f.blob([(sh0[0] - sg * 5.4, sh0[1] - 4.6), (sh0[0] + sg * 4.4, sh0[1] - 4.0), (sh0[0] + sg * 8.8, sh0[1] + 5.0), (el[0] + sg * 6.2, el[1] - 4.0), (el[0] + sg * 6.4, el[1] + 3.4), (el[0] + sg * 1.0, el[1] + 8.4), (w0[0] + sg * 5.0, w0[1] + 7.0), (w0[0] + sg * 1.4, w0[1] + 4.6),
+                    (w0[0] + sg * 1.0, w0[1] - 4.0), (el[0] - sg * 4.4, el[1] - 3.6), (sh0[0] - sg * 6.4, sh0[1] + 6.0)], CREAM, r=6, n=5, k=6, lt=(-0.7, -0.5))
+        for q in ([(el[0] - sg * 3.4, el[1] - 3.0), (el[0] + sg * 1.4, el[1] - 0.8), (el[0] + sg * 5.4, el[1] - 2.6)], [(el[0] - sg * 2.0, el[1] + 0.4), (el[0] + sg * 1.6, el[1] + 2.8), (el[0] + sg * 5.0, el[1] + 2.0)], [(w0[0] + sg * 3.6, w0[1] - 1.8), (w0[0] + sg * 6.6, w0[1] + 1.4), (w0[0] + sg * 5.6, w0[1] + 5.4)],
+                  [(sh0[0] + sg * 1.6, sh0[1] + 1.0), (sh0[0] + sg * 3.4, sh0[1] + 6.0), (sh0[0] + sg * 2.6, sh0[1] + 10.0)]):
+            f.stroke(q, 1.1, "#c89c78", ends=1, into=o)
+        f.stroke([(sh0[0] - sg * 4.6, sh0[1] + 8.4), (sh0[0] + sg * 2.0, sh0[1] + 9.8), (sh0[0] + sg * 8.6, sh0[1] + 7.6)], 2.4, "#b82028", into=o)
+        f.blob([(w0[0] - sg * 2.4, w0[1] - 4.6), (w0[0] + sg * 1.8, w0[1] - 5.0), (w0[0] + sg * 2.4, w0[1] + 5.0), (w0[0] - sg * 2.0, w0[1] + 5.0)], CREAM, r=2, n=4, k=4, bias=0.08)
+        f.oval((w0[0] - sg * 0.2, w0[1] + 2.4), 0.8, 0.8, "#c08030", ink=0.4)
+        f.blob(furry([(w0[0] - sg * 1.6, w0[1] - 3.8), (w0[0] - sg * 4.4, w0[1] - 3.0), (w0[0] - sg * 4.4, w0[1] + 3.4), (w0[0] - sg * 1.6, w0[1] + 4.0)], 1.0, 2.2, 3), BADG, sharp=True, r=2, n=4, ink=0.7)
         paw(f, (h[0] + sg * 1.6, h[1] + 0.6), 180 if sg > 0 else 0, 0.95 * k)
 
 
@@ -1402,7 +1448,7 @@ def carrot(f, tip, top, k=1.0):
         f.stroke([Q(L * u, -3 * k), Q(L * (u + 0.03), 0.4 * k)], 0.8, "#b84808", into=o)
 
 
-def hedgehog(f, at, k=1.0, eyes="open", look=(0, 0), mouth="smile", bonnet=True, ball=False, tilt=0.0, arms="fold", lean=0.0, apron=True, wide=1.0):
+def hedgehog(f, at, k=1.0, eyes="open", look=(0, 0), mouth="smile", bonnet=True, ball=False, tilt=0.0, arms="fold", lean=0.0, apron=True, wide=1.0, gown=HOGF):
     """Upright behind the table: a coat of spines like a great collar, a pointed pale face."""
     def P(x, y):
         return (at[0] + x * k * wide + lean * max(0, -y) / 30.0, at[1] + y * k)
@@ -1417,7 +1463,7 @@ def hedgehog(f, at, k=1.0, eyes="open", look=(0, 0), mouth="smile", bonnet=True,
             f.blob([P(x - 2.3 * math.sin(a), y + 2.3 * math.cos(a)), P(x + 2.3 * math.sin(a), y - 2.3 * math.cos(a)), P(x1, y1)], [SPINE[1 + (i + rank) % 2], SPINE[2 + (i + rank) % 2]], sharp=True, n=0, ink=0.6, tone=lambda X, Y, d: 0.55 + 0 * X)
             f.stroke([P((x + x1) / 2, (y + y1) / 2), P(x * 0.12 + x1 * 0.88, y * 0.12 + y1 * 0.88)], 1.1 * k, SPINE[4])
     # the front: a round pale belly, an apron or a jersey
-    f.blob([P(-9, -14), P(-11, -6), P(-10, 2), P(10, 2), P(11, -6), P(9, -14)], HOGF, r=5 * k, n=4, k=5)
+    f.blob([P(-9, -14), P(-11, -6), P(-10, 2), P(10, 2), P(11, -6), P(9, -14)], gown, r=5 * k, n=4, k=5)
     if apron:
         f.blob([P(-6, -13), P(6, -13), P(8.4, 2), P(-8.4, 2)], ["#7c8cac", "#c4d0dc", "#fffaf0"], r=3 * k, n=3, k=3, ink=0.7)
         f.stroke([P(-5, -4), P(5, -4)], 0.9 * k, "#5a84bc")
@@ -1454,13 +1500,16 @@ def hedgehog(f, at, k=1.0, eyes="open", look=(0, 0), mouth="smile", bonnet=True,
         C.bauble(f, c, 5.4 * k, RED, lt=(-0.6, 0.2))
     if arms == "fold":
         for sg in (1, -1):
-            f.limb([P(sg * 9, -11), P(sg * 10.6, -4), P(sg * 3.4, -2.4)], 2.9 * k, 2.2 * k, HOGF, r=2.4 * k, n=4, ink=0.8)
+            f.limb([P(sg * 9, -11), P(sg * 10.6, -4), P(sg * 4.6, -2.8)], 3.0 * k, 2.4 * k, gown, r=2.4 * k, n=4, ink=0.8, bias=0.06)
+            f.oval(P(sg * 2.6, -2.4), 2.3 * k, 1.9 * k, HOGF, r=1.8, n=3, ink=0.7)
     elif arms == "up":
         for sg in (1, -1):
-            f.limb([P(sg * 9, -11), P(sg * 14.6, -14), P(sg * 15, -21)], 2.9 * k, 2.2 * k, HOGF, r=2.4 * k, n=4, ink=0.8)
+            f.limb([P(sg * 9, -11), P(sg * 14.6, -14), P(sg * 15, -20)], 3.0 * k, 2.4 * k, gown, r=2.4 * k, n=4, ink=0.8, bias=0.06)
+            f.oval(P(sg * 15, -22), 2.3 * k, 2.3 * k, HOGF, r=1.8, n=3, ink=0.7)
     elif arms == "eat":
         for sg in (1, -1):
-            f.limb([P(sg * 9, -11), P(sg * 10, -6), P(sg * 3.0, -11)], 2.9 * k, 2.2 * k, HOGF, r=2.4 * k, n=4, ink=0.8)
+            f.limb([P(sg * 9, -11), P(sg * 10, -6), P(sg * 4.0, -10)], 3.0 * k, 2.4 * k, gown, r=2.4 * k, n=4, ink=0.8, bias=0.06)
+            f.oval(P(sg * 2.8, -11), 2.2 * k, 2.0 * k, HOGF, r=1.8, n=3, ink=0.7)
         f.oval(P(0, -12.4), 3.4 * k, 2.7 * k, ["#7c2c12", "#c86434", "#f0a868"], r=2, n=3, ink=0.7)
 
 
@@ -1919,7 +1968,7 @@ def owl(f, eyes="open", look=(0.0, 0.0), tilt=0.0, wing=0.0, mouth=0, up=0.0, ca
 SILL = (128.0, 212.4)                                                          # where the owl's candle stands
 
 
-def robin(f, at=(274.0, 141.0), look=0.0, sing=0.0, puff=0.0, hop=0.0):
+def robin(f, at=(78.0, 139.0), look=0.0, sing=0.0, puff=0.0, hop=0.0):
     def P(x, y):
         return (at[0] + x, at[1] + y - hop)
     for a in (-1.6, 1.6):
@@ -1939,11 +1988,14 @@ def robin(f, at=(274.0, 141.0), look=0.0, sing=0.0, puff=0.0, hop=0.0):
 
 
 def tinysack(f, c, k=1.0, turn=0.0, star=True):
-    """The smallest sack Santa has: a mitten's worth of red velvet, tied with gold."""
+    """The smallest sack Santa has: a mitten's worth of brown cloth, tied with red."""
     P = At(c, turn, k)
-    f.blob(P([(-6.6, 5), (-7.6, 0), (-5.6, -4.6), (-1.8, -6.2), (1.8, -6.2), (5.6, -4.6), (7.6, 0), (6.6, 5), (0, 6.4)]), RED, r=4.4 * k, n=5, k=6)
-    f.blob(P([(-2.2, -6), (-4.8, -10), (-1.4, -9.4), (0.4, -11), (2, -9.4), (5, -10), (2.2, -6)]), RED, r=2, n=4, k=4, ink=0.9, bias=0.1)
-    f.stroke(P([(-3, -6.2), (0, -5.4), (3, -6.2)]), 1.7 * k, "#ffd050")
+    SK = ["#3c2014", "#74482a", "#b07c48", "#dcb074", "#f8dca8"]
+    f.blob(P([(-6.6, 5), (-7.6, 0), (-5.6, -4.6), (-1.8, -6.2), (1.8, -6.2), (5.6, -4.6), (7.6, 0), (6.6, 5), (0, 6.4)]), SK, r=4.4 * k, n=5, k=6)
+    for q in ([(-3, -4.6), (-4.6, 0), (-3.6, 5)], [(3.4, -4.4), (5, 0)]):
+        f.stroke(P(q), 0.8 * k, SK[1], ends=1)
+    f.blob(P([(-2.2, -6), (-4.8, -10), (-1.4, -9.4), (0.4, -11), (2, -9.4), (5, -10), (2.2, -6)]), SK, r=2, n=4, k=4, ink=0.9, bias=0.1)
+    f.stroke(P([(-3, -6.2), (0, -5.4), (3, -6.2)]), 1.8 * k, "#d42c2c")
     if star:
         f.blob(P([((3.4 if i % 2 == 0 else 1.5) * math.sin(i * math.pi / 5), 0.6 - (3.4 if i % 2 == 0 else 1.5) * math.cos(i * math.pi / 5)) for i in range(10)]), "#ffe070", sharp=True, ink=0)
 
@@ -1960,46 +2012,6 @@ def scaled(f, c, k, fn, turn=0.0):
     f.al[...] = np.maximum(f.al, g.al)
 
 
-def scarfed(f, wave=0.0):
-    """The scarf she knitted, red and white, flying."""
-    p = curve([(6, -58), (18, -60 + 3 * wave), (32, -56 - 5 * wave), (46, -61 + 5 * wave), (58, -57 - 3 * wave)], 8)
-    f.stroke(p, 8.6, INK, k=1)
-    f.stroke(p, 6.8, "#d42c2c", k=1)
-    n = len(p)
-    for i in range(2, n - 1, 5):
-        f.stroke([p[i], p[min(i + 2, n - 1)]], 6.6, "#fff4e4", k=1)
-
-
-def aboard(g, arm="rein", eyes="open", look=(0, 0), mouth="smile", wave=0.0, lean=0.0):
-    """The sleigh and who is in it. Santa: green mittens, round spectacles, a moustache that curls."""
-    C.sleigh(g, 0, 0)
-    lx = -8 * lean
-    body = g.blob([(-20 + lx, -30), (-21 + lx, -48), (-13 + lx, -60), (0 + lx, -64), (12 + lx, -59), (16 + lx, -44), (14, -32), (-2, -26)], RED, r=9, n=5, k=6)
-    g.limb([(-6 + lx, -62), (-7 + lx, -46), (-6, -30)], 3.4, 3.4, C.FUR, r=3, n=4, ink=0.7, into=body)
-    scarfed(g, wave)
-    c = (-5 + lx * 1.5, -74)
-    C.santa_head(g, c, tilt=-8 * lean, k=1.02, face=-2.6, eyes=eyes, look=look, mouth=mouth, hat=(16, 1 + 2 * wave))
-    P = At(c, -8 * lean, 1.02)
-    for sg in (-1, 1):                                                                     # his spectacles, and the curl of his moustache
-        x = -2.4 + sg * 4.9
-        g.stroke(P([(x + 4.0 * math.cos(a), -1.0 + 4.0 * math.sin(a)) for a in np.linspace(0, TAU, 9)[:-1]]), 0.9, "#c88c20", k=3, closed=True)
-        g.stroke(P([(-2.9 + sg * 11, 7.0), (-2.9 + sg * 14.8, 5.0), (-2.9 + sg * 14.4, 2.0)]), 2.0, "#fffaf0")
-    g.limb([(-14 + lx, -60), (0 + lx, -57), (13 + lx, -60)], 4.0, 4.0, RED, r=3, n=4)             # round his neck
-    for x in (-9, 0, 9):
-        g.stroke([(x + lx - 2, -61.6), (x + lx - 1, -54)], 3.4, "#fff4e4")
-    if arm == "rein":
-        g.limb([(-15 + lx, -54), (-27, -48), (-33, -50)], 6.4, 5.0, RED, r=5, n=5)
-        C.mitten(g, (-37, -51), 190, 0.95, 1)
-        g.stroke([(-40, -51), (-60, -44), (-84, -40)], 1.4, "#8c4420")
-    elif arm == "hush":
-        g.limb([(-15 + lx, -54), (-27 + lx, -56), (-20 + lx * 1.4, -65)], 6.0, 4.8, RED, r=5, n=5)
-        C.mitten(g, (-16 + lx * 1.5, -67), -50, 0.72, 1)
-        g.limb([(-12 + lx * 1.5, -69), (-9.6 + lx * 1.5, -73)], 1.9, 1.7, C.MITT, r=1.6, n=4, ink=0.8)
-    elif arm == "lower":
-        g.limb([(-15 + lx, -54), (-31 + lx, -50), (-45 + lx, -42)], 6.4, 5.0, RED, r=5, n=5)
-        C.mitten(g, (-49 + lx, -39), 150, 0.95, 1)
-
-
 def team2(g, beat=0.0):
     """Two of them, in the traces, treading air."""
     for i, (x, y, cols, red, horn, coll) in enumerate(((-84, 4, C.DEER[1], None, 1.0, GREEN), (-122, -2, C.DEER[0], 1, 0.8, RED))):
@@ -2008,7 +2020,31 @@ def team2(g, beat=0.0):
     g.stroke([(-40, -51), (-64, -34), (-92, -30), (-124, -34)], 1.4, "#8c4420")
 
 
-NEAR = (250.0, 116.0, 0.62)
+NEAR = (268.0, 104.0, 0.56)                                                    # the hem of his coat; his scale
+SLZ = 1.30                                                                     # the sleigh's own size to his
+
+
+def pasted(f, rgb, al, at, k):
+    """cast.py's figure comes lit; it is laid into a pose that posed() will light again."""
+    v = np.maximum(lit(np.full((1, 1, 3), 0.5, np.float32), at, k)[0, 0] * 2, 0.05)
+    a = np.clip(al, 0, 1)[..., None]
+    f.rgb[...] = f.rgb * (1 - a) + rgb / v * a
+    f.al[...] = np.maximum(f.al, a[..., 0])
+
+
+def visit(f, at, z, pose, beat, lt_at, k):
+    """The whole of it round one place: two of the team in the traces, himself, and the sleigh's near side over his coat."""
+    x, y = at
+    zz = z * SLZ
+    c = (x + 5 * z, y + 28 * zz)
+    scaled(f, c, zz, lambda g: (team2(g, beat), C.sleigh(g, 0, 0)))
+    pasted(f, *cast.outdoors(f.X, f.Y, pose, (x, y), z), lt_at, k)
+    # the sleigh's side again, for his coat goes down behind it
+    g = Fig((f.X - c[0]) / zz, (f.Y - c[1]) / zz, light=f.lt, ink=f.ink, w=max(1.0, 0.62 / zz))
+    C.sleigh(g, 0, 0)
+    edge = F.poly(g.X, g.Y, curve([(-60, -30), (-44, -47), (-31, -43), (-28, -36), (-22, -27.5), (-10, -26), (-4, -32), (4, -38), (14, -40), (26, -42), (44, -48), (60, -40), (60, 20), (-60, 20)], 5, closed=True))
+    a = (g.al * (edge < 0))[..., None]
+    f.rgb[...] = f.rgb * (1 - a) + g.rgb * a
 
 
 def farsleigh(f, x, y, k, beat):
@@ -2057,6 +2093,7 @@ def columns(s, a, b):
 def clips_hall(hs):
     s = hs.s
     front = ~hs.front
+    hs.nothing = np.zeros((s.h, 320), bool)
     # Mr. Badger: he plays, his foot goes, his head goes with it
     P = [dict(squeeze=-0.8, foot=0.0), dict(squeeze=0.1, foot=2.6, tilt=2), dict(squeeze=1.0, foot=0.0, tilt=4), dict(squeeze=0.1, foot=2.6, tilt=-3, eyes="smile", mouth="sing"),
          dict(squeeze=-0.8, eyes="shut"), dict(squeeze=-0.8, look=(1.2, 0.0), turn=1.6, eyes="wide", mouth="sing"), dict(squeeze=-0.8, look=(1.0, 0.3), turn=1.6, eyes="smile"), dict(squeeze=-0.8, eyes="shut", mouth="yawn", tilt=-5, nod=-1.0),
@@ -2094,53 +2131,60 @@ def clips_hall(hs):
         elif p == "hare2":
             harestand(f, (x - 4, HALL - 1), 1.0, snow=1)
 
+    # two mice, dancing on the cloth among the supper
+    mw = s.win(222, 646, 284, 682)
+    J = [(0, 0, 0, 0), (2, -5, 3, 6), (0, 5, 0, -6), (3, 6, 2, -4)]                          # hop and lean of each
+    PM = [("dance", 0), ("dance", 1), ("dance", 2), ("dance", 3), ("bow", 0), ("squeak", 0), None]
+
+    def drawm(f, p):
+        h1, t1, h2, t2 = J[p[1]]
+        e = dict(eyes="smile") if p[0] == "dance" else (dict(eyes="shut", tilt=16) if p[0] == "bow" else dict(eyes="wide", mouth="o"))
+        a = {**dict(coat=RED, hat=None, tilt=t1, arms="up" if p[1] % 2 or p[0] == "squeak" else "fold", tail=-1, face=0.8), **e}
+        b = {**dict(coat=BLUE, tilt=t2, arms="up" if not p[1] % 2 and p[0] == "dance" or p[0] == "squeak" else "fold", tail=1, face=-0.8), **e}
+        mouse(f, (231.5 + 0.4 * t1, 679 - h1), k=1.02, **a)
+        mouse(f, (268.5 + 0.4 * t2, 679 - h2), k=0.96, **b)
+    jig = [(0, 170), (1, 220), (2, 170), (3, 220)]
+    posed(s, "mice", mw, drawm, PM, dict(idle=jig * 6 + [(0, 300), (4, 900), (0, 400)], rest=[(0, 1900), (4, 500)], door=[(0, 60), (5, 1700), (0, 200)], gone=[(6, 1000)]), "idle", k=0.45, at=(236, 662), free=~hs.nothing, lt=(-0.6, -0.5))
+    X, Y = s.grid(mw)
+    mice_ = np.zeros((s.h, 320), bool)
+    for p in PM[:-1]:
+        f = Fig(X, Y)
+        drawm(f, p)
+        mice_[F.Scene.small(mw)] |= F.Scene.down(f.al) > 0.02
+
     # the hedgehogs, behind the table
-    hw = s.win(200, 612, 262, 680)
-    M, L_ = (222.0, 670.0), (247.0, 669.0)
+    hw = s.win(200, 604, 280, 680)
+    M, L_ = (228.0, 667.0), (259.0, 666.0)
     PH = [((), ()), (("blink",), ()), (("eat",), ()), ((), ("up",)), ((), ("blink",)), (("look",), ("eat",)), (("door",), ("door",)), (("up",), ("up",)), None]
 
     def drawg(f, p):
-        a = dict(eyes="open", look=(0.4, 0.3))
-        b = dict(eyes="open", look=(-0.5, -0.2), bonnet=False, ball=True, apron=False, k=0.74)
+        a = dict(eyes="open", look=(0.4, 0.3), k=1.14, gown=BLUE)
+        b = dict(eyes="open", look=(-0.5, -0.2), bonnet=False, ball=True, apron=False, k=0.80, gown=RED)
         for w_ in p[0]:
             a.update(dict(blink=dict(eyes="shut"), eat=dict(arms="eat", eyes="shut"), look=dict(look=(1.2, 0.5), tilt=6), door=dict(eyes="wide", look=(0.9, -0.6), mouth="o"), up=dict(eyes="smile", mouth="grin", arms="up"))[w_])
         for w_ in p[1]:
             b.update(dict(blink=dict(eyes="shut"), eat=dict(arms="eat", eyes="smile"), up=dict(arms="up", eyes="smile", mouth="grin"), door=dict(eyes="wide", look=(0.8, -0.6), mouth="o"))[w_])
         hedgehog(f, M, **a)
         hedgehog(f, L_, **b)
-    fr = front & columns(s, 208, 259)
+    fr = front & columns(s, 208, 277) & ~mice_
     posed(s, "hogs", hw, drawg, PH, dict(idle=[(0, 1900), (1, 150), (0, 1500), (2, 1100), (0, 1300), (3, 700), (0, 900), (4, 150), (0, 1300), (5, 1300), (0, 900)], door=[(0, 100), (6, 2300), (0, 200)], cheer=[(0, 100), (7, 1500), (0, 200)], gone=[(8, 1000)]), "idle", k=0.45, at=(236, 660), free=fr, lt=(-0.6, -0.5))
-
-    # two mice, on a pile of books to be tall enough
-    mw = s.win(254, 636, 284, 676)
-    PM = [((), ()), (("nod",), ()), ((), ("nod",)), (("squeak",), ("squeak",)), ((), ("blink",)), None]
-
-    def drawm(f, p):
-        a = dict(coat=GREEN, hat=RED, face=0.4, tilt=0)
-        b = dict(coat=GOLD, face=-0.6, tail=0, k=0.92, tilt=0)
-        for q, wh in ((a, p[0]), (b, p[1])):
-            for w_ in wh:
-                q.update(dict(nod=dict(tilt=9, eyes="shut"), squeak=dict(eyes="wide", mouth="o", arms="up"), blink=dict(eyes="shut"))[w_])
-        mouse(f, (263, 669), **a)
-        mouse(f, (275.5, 669.6), **b)
-    posed(s, "mice", mw, drawm, PM, dict(idle=[(0, 1300), (1, 300), (0, 240), (1, 300), (0, 1700), (2, 300), (0, 240), (2, 300), (0, 1500), (4, 150), (0, 900)], door=[(0, 60), (3, 1600), (0, 200)], gone=[(5, 1000)]), "idle", k=0.45, at=(258, 660), free=front & columns(s, 259, 284), lt=(-0.6, -0.5))
 
     # the mole, who mostly sleeps, and smells everything first
     PO = [dict(), dict(drop=0.8, mouth="o"), dict(nose=1.6, tilt=5), dict(nose=-1.6, tilt=-4), dict(eyes="open", tilt=-5, nose=-0.6), dict(tilt=12, drop=2.4)]
-    posed(s, "mole", s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 671), k=0.94, **p), PO,
-          dict(doze=[(0, 1500), (1, 1300)], sniff=[(0, 60), (2, 260), (3, 260), (2, 260), (3, 260), (4, 1900), (0, 300)], sleep=[(5, 4000)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 284, 308), lt=(-0.7, -0.4))
+    posed(s, "mole", s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 668), k=0.92, **p), PO,
+          dict(doze=[(0, 1500), (1, 1300)], sniff=[(0, 60), (2, 260), (3, 260), (2, 260), (3, 260), (4, 1900), (0, 300)], sleep=[(5, 4000)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 277, 308) & ~mice_, lt=(-0.7, -0.4))
 
     x, y, r = DOOR
     dw = s.win(x - r - 1, y - r - 1, x + r + 1, HALL + 3)
     dm = np.zeros((s.h, 320), bool)
-    for win, draw, poses, at_ in ((hw, drawg, PH, None), (mw, drawm, PM, None), (s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 671), k=0.94, **p), PO, None)):
+    for win, draw, poses, at_ in ((hw, drawg, PH, None), (s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 668), k=0.92, **p), PO, None)):
         X, Y = s.grid(win)
         for p in poses:
             if p is not None:
                 f = Fig(X, Y)
                 draw(f, p)
                 dm[F.Scene.small(win)] |= F.Scene.down(f.al) > 0.02
-    posed(s, "door", dw, drawd, [None, "hare", "hare2", "open"], dict(open=[(3, 500), (1, 1500), (2, 160), (1, 160), (2, 160), (1, 900), (3, 700), (0, 200)]), None, k=0.35, at=(250, 640), free=front & ~dm, lt=(-0.6, -0.5))
+    posed(s, "door", dw, drawd, [None, "hare", "hare2", "open"], dict(open=[(3, 500), (1, 1500), (2, 160), (1, 160), (2, 160), (1, 900), (3, 700), (0, 200)]), None, k=0.35, at=(250, 640), free=front & ~dm & ~mice_, lt=(-0.6, -0.5))
 
     # the stockings go up, small and great
     HUNG = [(92, 547.6, 0.98, 1, dict(cols=TWEED, stripe=None, sg=1)), (106, 551.6, 0.70, 2, dict(cols=["#241c30", "#4a4058", "#7c7088", "#b8acbc"], patch=True, sg=1)), (118, 553.2, 0.74, 1, dict(cols=BLUE, stripe="#fff0dc", sg=1)), (128.4, 553.4, 0.50, 1, dict(cols=GOLD, sg=1)),
@@ -2233,6 +2277,10 @@ def harestand(f, at, shake=0.0, snow=1):
     hare_head(f, P(-1, -46), 0.94, 5 if shake else 0, "shut" if shake else "open", (0, 0), "chatter", e, snow=snow)
 
 
+def fox_draw(fn):
+    return lambda f, i: fn(f, i)
+
+
 def clips_trunk(hs):
     s = hs.s
     PS = [(0.0, 0.0), (1.0, 0.8), (0.0, 1.8), (1.0, 0.0), "up"]
@@ -2266,8 +2314,6 @@ def clips_trunk(hs):
         f.lay(sl, rgb8(INK), aa(d - 1.0))
         f.lay(sl, patchwork(X, Y, 194, 452, lambda x: -2.0 * b * np.exp(-((x - 215) / 16.0) ** 2), 5.4, 12) * (0.70 + 0.5 * F.relief(d, 5, (-0.2, -0.9)))[..., None], aa(d))
         f.stroke([(196, 457.4 - b), (206, 453.4 - 1.6 * b), (215, 456 - b), (224, 453.6 - 1.6 * b), (234, 456.4 - b), (247, 456.4)], 2.6, "#fff0dc")
-    posed(s, "bed", s.win(188, 424, 250, 474), drawb, [None, (0.0, "shut"), (1.0, "shut"), (0.0, "smile")], dict(sleep=[(1, 1700), (2, 1500)], tuck=[(3, 2200), (1, 400)]), None, k=0.45, at=(206, 440), lt=(-0.3, -0.8))
-
     # and the mice in their matchboxes
     def drawk(f, p):
         for i, (coat, cap) in enumerate(((GOLD, None), (GREEN, RED))):
@@ -2285,7 +2331,31 @@ def clips_trunk(hs):
                 f.blob(H([(-5.4, -4.4), (-3, -9.4), (3, -11), (9, -8), (7, -6.6), (4.4, -7.0), (5.4, -4.4)]), cap, r=2.4, n=4, k=4, ink=0.8)
             f.blob([(206, y - 8.6), (207, y - 12.0 - 0.6 * ((p + i) % 2)), (214, y - 12.6 - 0.8 * ((p + i) % 2)), (221.4, y - 10.6), (221.4, y - 6.4), (206, y - 6.4)], (RED, BLUE)[i], r=3, n=4, k=4, ink=0.8)
             f.stroke([(206.8, y - 8.6), (207.6, y - 11.6)], 1.6, "#fff0dc")
-    posed(s, "bunk", s.win(192, 314, 226, 352), drawk, [None, 0, 1], dict(sleep=[(1, 1300), (2, 1300)]), None, k=0.45, at=(188, 320), lt=(-0.6, -0.7))
+    def drawn(f, p):
+        if p[0] is not None:
+            drawk(f, p[0])
+        if p[1] is not None:
+            drawb(f, p[1])
+    posed(s, "beds", s.win(188, 314, 250, 474), drawn, [None, (0, (0.0, "smile")), (0, (0.0, "shut")), (1, (1.0, "shut"))], dict(sleep=[(2, 1600), (3, 1500)], tuck=[(1, 2200), (2, 400)]), None, k=0.45, at=(206, 440), lt=(-0.4, -0.8))
+
+    def fox(f, i):
+        x, y = 316.0 - 5.0 * i, 449.0 + 1.4 * math.sin(i * 0.9)
+        st = (1.4, -1.4)[i % 2]
+        f.blob([(x + 5, y - 6), (x + 11, y - 9), (x + 15.4, y - 7), (x + 11, y - 4.6), (x + 5, y - 4)], SQ, r=2.4, n=4, k=4, ink=0.8)
+        f.oval((x + 15, y - 7), 1.7, 1.3, "#fff4e4", ink=0)
+        for a, b in ((-3.4, st), (-1.6, -st), (3.6, -st), (5.2, st)):
+            f.stroke([(x + a, y - 4), (x + a + b, y + 0.6)], 1.6, "#3a1810")
+        f.blob([(x - 5, y - 7), (x, y - 8), (x + 6, y - 7), (x + 6, y - 3.4), (x - 4, y - 3)], SQ, r=2.6, n=4, k=4, ink=0.8)
+        f.blob([(x - 4, y - 8.4), (x - 3.6, y - 12.4), (x - 5.4, y - 10.8), (x - 7.2, y - 12.8), (x - 7.8, y - 9.4), (x - 12.0, y - 6.8), (x - 7, y - 5.4)], SQ, r=2, n=4, k=3, ink=0.8)
+        f.oval((x - 9.4, y - 6.4), 1.8, 0.9, "#fff4e4", ink=0)
+        f.oval((x - 7.4, y - 8.4), 0.6, 0.7, "#180808", ink=0)
+        f.oval((x - 12, y - 6.8), 0.7, 0.6, "#180808", ink=0)
+        f.stroke([(x - 10.6, y - 5.8), (x - 10.6, y - 4.4)], 0.6, "#2a1410")
+        f.oval((x - 10.6, y - 2.6), 5.4, 4.6, "#ffb848", ink=0, alpha=0.28)
+        f.oval((x - 10.6, y - 2.6), 1.8, 2.1, ["#f09020", "#ffe890"], r=1.6, n=2, ink=0.6)
+    fo = np.zeros((s.h, 320), bool)
+    fo[:, 270:] = True
+    posed(s, "fox", s.win(268, 430, 320, 456), fox_draw(fox), [None] + list(range(9)), dict(walk=[(0, 60)] + [(i, 260) for i in range(1, 10)] + [(0, 200)], stop=[(0, 60), (1, 260), (2, 260), (3, 260), (4, 260), (5, 2600), (6, 260), (7, 260), (8, 260), (9, 260), (0, 200)]), None, k=0.6, at=(300, 440), free=hs.wood & fo & ~hs.firs, lt=(-0.7, -0.6))
 
     # the woodpecker says the hour
     def drawc(f, p):
@@ -2344,8 +2414,8 @@ def clips_crown(hs):
     posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 1500), (1, 170), (0, 1200)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 1300), (9, 1500), (8, 400), (2, 900)]), "read",
           k=0.18, at=(150, 100), lt=(-0.6, -0.1), cut=lambda X, Y: 1.0 * (F.poly(X, Y, curve([(OWL[0] - 23, OWL[1] + 6), (OWL[0] - 21, OWL[1] - 12), (OWL[0] - 12, OWL[1] - 25), (OWL[0] + 2, OWL[1] - 38), (OWL[0] + 18, OWL[1] - 36), (OWL[0] + 26, OWL[1] - 18), (OWL[0] + 28, OWL[1] + 20), (OWL[0], OWL[1] + 24), (OWL[0] - 28, OWL[1] + 20)], 6, closed=True)) < 0))
 
-    posed(s, "robin", s.win(258, 116, 294, 145), lambda f, p: robin(f, **p), [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None],
-          dict(sit=[(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 1500), (4, 110), (0, 700), (1, 900)], sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "sit", k=0.45, at=(292, 100), lt=(-0.6, -0.7))
+    posed(s, "robin", s.win(62, 114, 98, 144), lambda f, p: robin(f, **p), [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None],
+          dict(sit=[(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 1500), (4, 110), (0, 700), (1, 900)], sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "sit", k=0.45, at=(80, 100), lt=(-0.6, -0.7))
 
     # the sleigh: very small and far, then here
     nx, ny, nk = NEAR
@@ -2354,12 +2424,17 @@ def clips_crown(hs):
     for i, (x, y) in enumerate(path):
         PZ.append(("far", x, y, 0.62 + 0.012 * i, i % 2))
     nf = len(PZ)
-    PZ += [("far", 296, 60, 1.25, 0), ("mid", (286.0, 92.0), 0.34, 0.6), ("near", dict(arm="rein"), 0.7, 0), ("near", dict(arm="rein", eyes="smile"), -0.7, 1), ("near", dict(arm="lower", eyes="open", look=(-0.8, 1.4), lean=0.6), 0.2, 2), ("near", dict(arm="hush", eyes="wink", mouth="smile", look=(-1.4, 0.6)), 0.2, 3),
-           ("near", dict(arm="lower", eyes="open", look=(-0.8, 1.4), lean=0.6), 0.2, 4), ("near", dict(arm="rein", eyes="smile", mouth="laugh"), 0.2, 5)]
+    who = cast.SANTA
+    hush = {q: v for q, v in who["lowered"].items() if q != "sack"}
 
-    PZ += [("mid", (286.0, 92.0), 0.34, -0.6), ("far", 296, 60, 1.25, 1), ("sack", 0), ("sack", 1)]                                  # going, and what they leave
+    def face(**q):
+        return {**hush, "face": {**hush["face"], **q}}
+    PZ += [("far", 296, 60, 1.25, 0), ("mid", (292.0, 84.0), 0.30, 0.6), ("near", "fly0", 0.7, 0), ("near", "fly1", -0.7, 1), ("near", face(eyes="you", brow=0.4), 0.2, 2), ("near", face(eyes="wink"), 0.2, 3),
+           ("near", face(eyes="you", brow=0.4), 0.2, 4), ("near", "flylaugh", 0.2, 5), ("near", face(eyes="us"), 0.2, 6)]
+    PZ += [("mid", (292.0, 84.0), 0.30, -0.6), ("far", 296, 60, 1.25, 1), ("sack", 0), ("sack", 1)]                                  # going, and what they leave
 
     def drawz(f, p):
+        lt_at, lk = (200, 100), 0.35
         if p[0] == "sack":
             x, y, a_ = ((LAND[0], LAND[1] - 5, 4), (229, 148.6, -14))[p[1]]
             tinysack(f, (x, y), 0.8, turn=a_)
@@ -2369,24 +2444,23 @@ def clips_crown(hs):
         if p[0] == "far":
             farsleigh(f, p[1], p[2], p[3], p[4])
         elif p[0] == "mid":
-            scaled(f, p[1], p[2], lambda g: (team2(g, p[3]), aboard(g, wave=p[3])), turn=-8)
+            visit(f, p[1], p[2], "fly1", p[3], lt_at, lk)
         else:
             i = p[3]
-            c = (nx, ny + (1.2 if i == 1 else 0.0))
-            scaled(f, c, nk, lambda g: (team2(g, p[2]), aboard(g, wave=p[2], **p[1])))
-            hand = (nx - 53 * nk, ny - 36 * nk)
-            if i in (2, 4):
-                land = (LAND[0], LAND[1] - 5) if i == 4 else (hand[0] - 1, hand[1] + 14)
-                f.stroke([hand, land], 0.9, "#ffe8a0")
+            visit(f, (nx, ny + (1.2 if i == 1 else 0.0)), nk, p[1], p[2], lt_at, lk)
+            hand = (nx - 30.0 * nk / 0.56, ny + 8.0 * nk / 0.56)
+            if i in (2, 4, 6):
+                land = (LAND[0], LAND[1] - 5) if i == 4 else (hand[0], hand[1] + (10 if i == 6 else 19))
+                f.stroke([hand, (land[0], land[1] - 6)], 0.9, "#ffe8a0")
                 tinysack(f, land, 0.8)
             if i in (3, 5):
                 tinysack(f, (LAND[0], LAND[1] - 5), 0.8, turn=4)
-    a, b, c, d_, e, g_, h_, l_, b2, a2, s1, s2 = range(nf, nf + 12)
+    a, b, c, d_, e, g_, h_, l_, e0, b2, a2, s1, s2 = range(nf, nf + 13)
     posed(s, "sleigh", s.win(0, 12, 320, 156), drawz, PZ,
-          dict(cross=[(0, 60)] + [(i, 230) for i in range(1, nf)] + [(0, 100)], come=[(0, 60), (a, 420), (b, 420), (c, 500), (d_, 500), (c, 500)], wait=[(c, 420), (d_, 420)], lower=[(c, 200), (e, 1500), (h_, 1700), (g_, 2800)], bye=[(l_, 1500)], leave=[(l_, 300), (b2, 380), (a2, 420), (s1, 100)], left=[(s1, 1000)], slide=[(s1, 500), (s2, 260), (0, 60)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8))
+          dict(cross=[(0, 60)] + [(i, 230) for i in range(1, nf)] + [(0, 100)], come=[(0, 60), (a, 420), (b, 420), (c, 500), (d_, 500), (c, 500)], wait=[(c, 420), (d_, 420)], lower=[(c, 200), (e0, 1400), (e, 900), (h_, 1700), (g_, 3000)], bye=[(l_, 1500)], leave=[(l_, 300), (b2, 380), (a2, 420), (s1, 100)], left=[(s1, 1000)], slide=[(s1, 500), (s2, 260), (0, 60)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8))
 
 
-LAND = (240.0, 145.0)
+LAND = (238.0, 145.0)
 
 
 # -------------------------------------------------------------------------------------------- colours that move --
@@ -2493,7 +2567,7 @@ def runs(hs):
     X, Y = np.meshgrid(np.arange(320) + 0.5, (np.arange(s.h) + 0.5) * 1.2)
     a, b = side(Y), side(Y, True)
     out = ((X < a - 3) | (X > b + 3)) & (Y > 206) & (Y < 562)
-    s.snow("snow", out & e & (Y < 516), layers=((7, 1, 2, 0.75),), n=8, ms=105, backs=2, seed=4, slant=-0.1, tol=0.03)
+    s.snow("snow", out & (F.Scene.down(hs.em) > 0.7) & (Y < 516), layers=((13, 1, 2, 0.9),), n=8, ms=105, backs=3, seed=4, slant=-0.1, tol=0.035)
     s.snow("pane", e & (np.hypot(X - DOOR[0], Y - DOOR[1] + 11) < 7.4), layers=((40, 1, 1, 1.0),), n=6, ms=130, zone="low", backs=1, seed=5, tol=0.3)
 
 
@@ -2592,6 +2666,10 @@ def calm(s, tol=0.026):
 
 
 def paint(hs):
+    X, Y = hs.s.grid()
+    a, b = F.Scene.down(side(Y)), F.Scene.down(side(Y, True))
+    x = F.Scene.down(X)
+    hs.wood = (x < a - 2) | (x > b + 2)
     for fn in (sky, distance, trunk, floors, crown, hall, carvings, larder, hearth, door, stairs, hangings, cord, twigtree, table, upstairs, pantry):
         fn(hs)
 
@@ -2606,13 +2684,13 @@ def script():
             ("wait", 5), ("maybe", 40, 1), ("sfx", "pop"), ("wait", 4)]
     return ([("wait", 6)] + life + [("song",),
             # somebody at the door
-            ("wait", 4), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("loop", "badger", "rest"), ("play", "mole", "sniff"), ("wait", 1.2), ("play", "hogs", "door"), ("play", "mice", "door"), ("play", "door", "open"), ("sfx", "creak"), ("wait", 4.6),
-            ("loop", "hare", "cold"), ("play", "hare", "come"), ("sfx", "thump"), ("play", "badger", "look"), ("wait", 6), ("loop", "hare", "eat"), ("sfx", "ding"), ("wait", 5), ("play", "hogs", "cheer"), ("loop", "badger", "play"), ("wait", 6)]
+            ("wait", 4), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("play", "mole", "sniff"), ("wait", 1.2), ("play", "hogs", "door"), ("play", "mice", "door"), ("play", "door", "open"), ("sfx", "creak"), ("wait", 4.6),
+            ("loop", "hare", "cold"), ("play", "hare", "come"), ("sfx", "thump"), ("play", "badger", "look"), ("wait", 6), ("loop", "hare", "eat"), ("sfx", "ding"), ("wait", 5), ("play", "hogs", "cheer"), ("loop", "badger", "play"), ("loop", "mice", "idle"), ("wait", 6)]
             + life + [("wait", 6), ("song",),
             # the stockings, and to bed
-            ("loop", "badger", "rest"), ("wait", 3), ("loop", "stockings", "some"), ("sfx", "tick"), ("wait", 3), ("play", "hogs", "cheer"), ("loop", "stockings", "hung"), ("sfx", "tick"), ("wait", 4), ("play", "badger", "yawn"), ("wait", 3), ("loop", "badger", "sleep"),
-            ("loop", "hare", "sleep"), ("loop", "mole", "sleep"), ("wait", 4), ("loop", "hogs", "gone"), ("loop", "mice", "gone"), ("mood", "bed", 4), ("loop", "bed", "sleep"), ("play", "bed", "tuck"), ("loop", "bunk", "sleep"), ("wait", 2), ("cam", 200, 9),
-            ("wait", 5), ("play", "clock", "strike"), ("sfx", "ding"), ("wait", 1), ("play", "squirrels", "up"), ("wait", 6), ("mood", "night", 5), ("sfx", "snore"), ("wait", 8), ("cam", 0, 9),
+            ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 3), ("loop", "stockings", "some"), ("sfx", "tick"), ("wait", 3), ("play", "hogs", "cheer"), ("loop", "stockings", "hung"), ("sfx", "tick"), ("wait", 4), ("play", "badger", "yawn"), ("wait", 3), ("loop", "badger", "sleep"),
+            ("loop", "hare", "sleep"), ("loop", "mole", "sleep"), ("wait", 4), ("loop", "hogs", "gone"), ("loop", "mice", "gone"), ("mood", "bed", 4), ("loop", "beds", "sleep"), ("play", "beds", "tuck"), ("wait", 2), ("cam", 200, 9),
+            ("wait", 5), ("play", "clock", "strike"), ("sfx", "ding"), ("wait", 1), ("play", "squirrels", "up"), ("play", "fox", "stop"), ("wait", 6), ("mood", "night", 5), ("sfx", "snore"), ("wait", 8), ("cam", 0, 9),
             # the great lights
             ("wait", 8), ("play", "robin", "sing"), ("wait", 7), ("play", "owl", "around"), ("wait", 9), ("maybe", 60, 2), ("play", "robin", "sing"), ("wait", 5), ("song",),
             ("wait", 5), ("sfx", "bells"), ("play", "owl", "around"), ("play", "sleigh", "cross"), ("wait", 5), ("loop", "robin", "gone"), ("play", "robin", "away"), ("wait", 3), ("loop", "owl", "see"), ("sfx", "bells"), ("loop", "sleigh", "wait"), ("play", "sleigh", "come"), ("wait", 5),
@@ -2622,12 +2700,12 @@ def script():
             ("play", "sack", "down"), ("wait", 0.6), ("cam", 200, 4), ("wait", 4.4), ("cam", 400, 6), ("wait", 3.5), ("play", "tiny", "peep"), ("wait", 2.6), ("sfx", "chime"), *[x for k in range(1, 9) for x in (("state", "magic", k), ("wait", 0.13))], ("state", "magic", 0), ("loop", "stockings", "full"),
             ("wait", 1.5), ("loop", "tiny", "have"), ("play", "tiny", "see"), ("wait", 8), ("song",),
             # morning
-            ("mood", "dawn", 9), ("wait", 9), ("loop", "hare", "munch"), ("play", "hare", "find"), ("wait", 4), ("loop", "badger", "happy"), ("play", "badger", "wake"), ("loop", "mole", "doze"), ("play", "mole", "sniff"), ("wait", 5), ("loop", "hogs", "idle"), ("play", "hogs", "cheer"), ("loop", "mice", "idle"), ("play", "mice", "door"), ("loop", "bed", None), ("loop", "bunk", None),
+            ("mood", "dawn", 9), ("wait", 9), ("loop", "hare", "munch"), ("play", "hare", "find"), ("wait", 4), ("loop", "badger", "happy"), ("play", "badger", "wake"), ("loop", "mole", "doze"), ("play", "mole", "sniff"), ("wait", 5), ("loop", "hogs", "idle"), ("play", "hogs", "cheer"), ("loop", "mice", "idle"), ("play", "mice", "door"), ("loop", "beds", None),
             ("wait", 14), ("loop", "badger", "play"), ("wait", 12), ("song",), ("scene", "home")])
 
 
 def build():
-    s = F.Scene("oak", 600, split=(170, 430), art=(72, 51, 84), runs=(24, 108, 75))
+    s = F.Scene("oak", 600, split=(170, 430), art=(68, 47, 80), runs=(32, 108, 75))
     hs = House(s)
     paint(hs)
     hs.finish()
