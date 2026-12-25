@@ -17,19 +17,19 @@ ffk_colours:
 .r:
     ret
 .vga:
+..@ffk_q_col0:
     mov [ffk_pl + FFPL_LOOK], al
     call ffk_wane
     mov ah, [ffk_busy]
     mov [ffk_pl + FFPL_NEW], ah
     mov ax, [ffs_cards]         ; the runs awake, and how fast each goes: when a
-    FFK_SG ffs_cards + 2        ; card or Turbo has changed
-    FFK_SG ffs_cards + 2
-    FFK_SG ffs_cards + 4
-    FFK_SG ffs_cards + 4
-    FFK_SG ffs_cards + 6
-    FFK_SG ffs_cards + 6
-    FFK_SG ffs_cards + 8
-    FFK_SG ffs_cards + 8
+%assign ffk_i 2                 ; card or Turbo has changed (a card is 0 to 3: two bits)
+%rep 4
+    rol ax, 1
+    rol ax, 1
+    xor ax, [ffs_cards + ffk_i]
+ %assign ffk_i ffk_i + 2
+%endrep
     FFK_SG ffs_turbo
     FFK_SG ffs_mode
     FFK_SG ffk_wkn
@@ -38,11 +38,16 @@ ffk_colours:
     je .nw
     mov [ffk_csig], ax
     or byte [ffk_pl + FFPL_NEW], FFPL_NRUN
+..@ffk_q_wk0:
     call ffk_wakes
+..@ffk_q_wk1:
 .nw:
     mov al, [ffk_halt]
     mov [ffk_pl + FFPL_HOLD], al
-    mov ax, [ffs_heat]          ; its heat, in quarters (the second ball's glow)
+    mov ax, [ffs_heat]          ; its heat, in quarters (the second ball's glow): when
+    cmp ax, [ffk_hw]            ; it is another (a multiply and a divide, 370 clocks
+    je .hs                      ; of every image)
+    mov [ffk_hw], ax
     mov cx, 4
     mul cx
     div word [ffq + FFQ_HEAT_MAX]
@@ -51,43 +56,49 @@ ffk_colours:
     mov al, 3
 .h:
     mov [ffk_pl + FFPL_HEAT], al
+.hs:
     cmp byte [ffk_halt], 0      ; HALT: every lamp stands but the top step
     jne .haltq
     cmp byte [ffk_lnow], 0      ; (the lamps' turn: ffe_props; the chips in the
     je .second                  ; image they go in)
     mov byte [ffk_lnow], 0
+..@ffk_q_lw0:
     call ffk_lampw              ; [ffk_lit], as the small cards have it
     call ffk_lampn
+..@ffk_q_lw1:
     je .nl
-    mov byte [ffk_lqd], 1       ; (and how lit each is in the NEXT image: the two are
-    jmp short .nl               ; 10k and 11k clocks at their worst)
+    mov byte [ffk_lqd], 1       ; (and how lit each is in the NEXT image: ffk_lampw is
+    jmp short .nl               ; 10k clocks at its worst, and ffk_lampq was 11k)
 .second:
     cmp byte [ffk_lqd], 0
     je .nl
     mov byte [ffk_lqd], 0
-    or byte [ffk_pl + FFPL_NEW], FFPL_NLAMP
-    call ffk_lampq
+..@ffk_q_lq0:
+    call ffk_lampq              ; (AL: FFPL_NLAMP, FFPL_NCHS, or no lamp is another)
+..@ffk_q_lq1:
+    or [ffk_pl + FFPL_NEW], al
 .nl:
+..@ffk_q_nl:
     call ffk_chipc
 .send:
+..@ffk_q_col1:
     push ds
     pop es
     mov si, ffk_pl
     mov ax, FFVP_LOOK
     FFE_VCALL FFV_PAL
+..@ffk_q_col2:
     ret
 .haltq:
     or byte [ffk_pl + FFPL_NEW], FFPL_NLAMP
-    mov al, [ffk_lit + FFKL_OP + 4]
-    mov ah, FFPL_LIT
-    mul ah
-    mov ah, FFPL_LIT
+    dec word [ffk_lgs]          ; (ffk_lampq's: these five are not as [ffk_lit] has them,
+                                ; so it makes them all again)
     mov di, ffk_pl + FFPL_Q + 71
+    mov ax, FFPL_LIT * 101h
+    mov [di], ax
+    mov [di + 2], ax
+    mul byte [ffk_lit + FFKL_OP + 4]
     mov [di + 4], al
-    mov [di], ah
-    mov [di + 1], ah
-    mov [di + 2], ah
-    mov [di + 3], ah
     jmp short .send
 
 ; ffk_look - AL = the look (FFPL_LOOK). Clobbers BX
@@ -239,19 +250,12 @@ ffk_lampn:
     FFK_SG ffk_sq + 2 * FFKB_SWITCH
     FFK_SG ffk_sq + 2 * FFKB_SPEAKER
     FFK_SG ffs_kickback
-    FFK_SG ffs_turbo
-    FFK_SG ffs_mode
-    FFK_SG ffk_wkn
+    FFK_SG ffk_csig             ; (Turbo, the program, what SCREEN SAVER shows: ffk_colours's)
     push ax
     xor ax, ax
     cmp word [ffs_cards + 2 * FFKD_DISK], 2
     jb .beat
-    mov ax, [ffk_t]
-    xor dx, dx
-    mov bx, [ffe_rate]
-    mov cl, 3
-    shr bx, cl
-    div bx
+    call ffk_beat
 .beat:
     pop bx
     rol bx, 1
@@ -260,16 +264,41 @@ ffk_lampn:
     mov [ffk_lq], ax
     ret
 
+; ffk_beat - AX = the beats of the drive's cable so far, 0.17 s each. Clobbers BX, CL, DX
+ffk_beat:
+    mov ax, [ffk_t]
+    xor dx, dx
+    mov bx, [ffe_rate]
+    mov cl, 3
+    shr bx, cl
+    div bx
+    ret
+
 ; -----------------------------------------------------------------------------
-; ffk_lampq - the other 74, in the art's order, from [ffk_lit] and the state.
+; ffk_lampq - the other 74, in the art's order, from [ffk_lit] and the state: ONLY THE PARTS
+; OF THEM WHOSE OWN WORDS HAVE CHANGED (FLIPPER-SPEC 118.3). All 74 were made whenever
+; ffk_lampn saw any of it move, 9k clocks: for the cable's beat eight times a second, for a
+; blink that no lamp was in four times.
+;   the start-up line, the cable   each when its signal stands elsewhere ([ffk_lg])
+;   what [ffk_lit] says, a slot's  the lamps of its bytes that are others (against [ffk_litp],
+;   light                          which is nobody's on the VGA: the small cards' plate)
+;   the switch, Turbo, the bar,    always: six lamps, each put only when it is another
+;   the cone
+;   ...and all of them             when a card, Turbo, the program or what SCREEN SAVER shows is
+;                                  another ([ffk_csig]), or attract begins or ends
+; In SCREEN SAVER what was made is dimmed as before; what was not is as it was dimmed.
+; -> AL = what that is of FFPL_NEW: FFPL_NCHS the two lines, FFPL_NLAMP any other, 0 nothing.
 ; Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffk_lampq:
     push ds
     pop es
-    mov di, ffk_pl + FFPL_Q + FFK_NCHIP
-    mov al, [ffk_lit + FFKL_SIGN]
-    call .one
+    mov byte [ffk_lnew], 0
+    mov ax, [ffk_csig]
+    xor ah, [ffe_attr]
+    xchg ax, [ffk_lgs]
+    sub ax, [ffk_lgs]
+    mov [ffk_lgc], ax           ; (not 0: all of them)
     ; THE START-UP LINE, keyboard to bus, and THE DRIVE'S CABLE: the signal going
     ; along them; the cable idles from DISK's second card
     mov ax, 0FF00h              ; AX = how far along, in 256ths of a lamp (none)
@@ -288,8 +317,10 @@ ffk_lampq:
     shl ax, cl
     and ah, 15
 .l1:
+    mov di, ffk_pl + FFPL_Q + FFK_NCHIP + 1
+    mov bx, ffk_lg
     mov cx, 8
-    call .chase
+    call .line
     mov ax, 0FF00h
     cmp word [ffs_state], FFST_CARRY
     jne .d0
@@ -303,61 +334,24 @@ ffk_lampq:
 .d0:
     cmp word [ffs_cards + 2 * FFKD_DISK], 2
     jb .d1
-    mov ax, [ffk_t]             ; (a beat upward: nine steps of 0.17 s, five of
+    call ffk_beat               ; (a beat upward: nine steps of 0.17 s, five of
     xor dx, dx                  ; them dark)
-    mov bx, [ffe_rate]
-    mov cl, 3
-    shr bx, cl
-    div bx
-    xor dx, dx
     mov bx, 9
     div bx
     mov ah, dl
     mov al, 128
 .d1:
+    mov bx, ffk_lg + 2
     mov cx, 4
-    call .chase
-    mov si, ffk_lit + FFKL_WANT ; the wanted slot's arrow
-    mov cx, 5
-    call .some
-    mov si, ffk_lit + FFKL_LEVEL
-    mov cx, 15
-    call .some
-    xor bx, bx                  ; the light in a slot: a third for each level,
-.bay:                           ; and up with its arrow
-    mov si, bx
-    shl si, 1
-    mov al, [ffs_cards + si]
-    mov ah, 5
-    mul ah
-    cmp byte [ffk_lit + FFKL_WANT + bx], 0
-    je .b1
-    shr al, 1
-    add al, 7
-.b1:
-    stosb
-    inc bx
-    cmp bl, 5
-    jb .bay
-    mov si, ffk_lit + FFKL_PARTS ; ...and the parts, the steps
-    mov cx, 14
-    call .some
-    mov al, [ffk_lit + FFKL_EXTRA]
-    call .one
-    mov si, ffk_lit + FFKL_HEAT
-    mov cx, 7
-    call .some
-    mov al, [ffk_lit + FFKL_DRIVE]
-    call .one
-    mov si, ffk_lit + FFKL_PROG
-    mov cx, 5
-    call .some
-    mov al, [ffk_lit + FFKL_BOOT]
-    call .one
+    call .line
     mov al, [ffs_kickback]      ; the big red switch, until its handle is over
     or al, [ffk_sq + 2 * FFKB_SWITCH]
     or al, [ffk_sq + 2 * FFKB_SWITCH + 1]
-    call .one
+    neg al
+    sbb al, al
+    and al, FFPL_LIT
+    mov di, ffk_pl + FFPL_Q + FFK_NCHIP + 67
+    call .w
     mov al, FFPL_LIT            ; Turbo: in; fitted
     cmp word [ffs_turbo], 0
     jne .t
@@ -366,7 +360,7 @@ ffk_lampq:
     jne .t
     xor al, al
 .t:
-    stosb
+    call .w
     mov al, [ffk_b4]            ; the bar: any key, or the bus's
     cmp word [ffs_state], FFST_WAIT
     je .k
@@ -377,9 +371,8 @@ ffk_lampq:
     mov ah, FFPL_LIT - 2
     mul ah
     add al, 2
-    stosb
-    mov al, [ffk_lit + FFKL_SAVE]
-    call .one
+    call .w
+    inc di                      ; (SAVE's: below)
     mov al, FFPL_LIT            ; the cone: struck; at a third from SOUND's first
     cmp word [ffk_sq + 2 * FFKB_SPEAKER], 0
     jne .sp
@@ -388,21 +381,131 @@ ffk_lampq:
     jne .sp
     xor al, al
 .sp:
-    mov cx, 3
-    rep stosb
-    jmp ffk_dim
-.one:                           ; one lamp: lit when AL is not 0
-    mov cx, 1
-    jmp short .o1
-.some:                          ; CX lamps from SI
+    call .w
+    call .w
+    call .w
+    ; WHAT [ffk_lit] SAYS, a word of it at a time against what it said ([ffk_litp]): the
+    ; lamps of the two bytes that are others, and a slot's light with its arrow
+    mov cx, FFKL_FAN / 2
+%if FFKL_FAN % 2 || FFKL_SAVE >= FFKL_FAN
+ %error "ffk_lampq: what it reads of [ffk_lit] is FFKL_FAN bytes, whole words"
+%endif
+    mov si, ffk_lit
+    cmp word [ffk_lgc], 0
+    je .rc0
+    mov bx, ffk_lmap            ; ALL OF THEM, each byte's lamp in turn (a card, the program,
+    xor ax, ax                  ; SCREEN SAVER: a few times a minute, but for what SCREEN SAVER
+    xor dx, dx                  ; shows, which is touched all the time)
+.fa:
+    mov al, dl
+    xlat                        ; AX = where its lamp is
+    mov di, ax
     lodsb
-.o1:
-    or al, al
-    jz .o2
-    mov al, FFPL_LIT
-.o2:
+    mov [si + ffk_litp - ffk_lit - 1], al
+    neg al
+    sbb al, al
+    and al, FFPL_LIT
+    mov [ffk_pl + FFPL_Q + di], al
+    inc dx
+    cmp dl, FFKL_FAN
+    jb .fa
+    mov bx, 4                   ; (and the five slots' light)
+.fb:
+    call .bay
+    dec bx
+    jns .fb
+    or byte [ffk_lnew], FFPL_NLAMP
+    jmp short .dim
+.rc0:
+    mov di, ffk_litp
+.rc:
+    repe cmpsw
+    je .dim
+    or byte [ffk_lnew], FFPL_NLAMP
+    mov ax, [si - 2]
+    mov [di - 2], ax
+    mov bx, si                  ; BX = the first of the two (an address less another: no
+    sub bx, ffk_lit + 2         ; LEA, the table's linker follows a sum alone)
+    call .lb
+    mov al, ah
+    inc bx
+    call .lb
+    or cx, cx
+    jnz .rc
+.dim:
+    call ffk_dim                ; (SCREEN SAVER: none more than it shows of itself)
+    mov al, [ffk_lnew]
+    ret
+.w:                             ; a lamp's light AL at DI (ES = DS): put there, and said,
+    scasb                       ; when it is another. DI is on by one
+    je .w1
+    mov [di - 1], al
+    or byte [ffk_lnew], FFPL_NLAMP
+.w1:
+    ret
+.line:                          ; CX lamps at DI by a signal at AX: made when it stands
+    cmp ax, [bx]                ; elsewhere than it did ([BX]), or all are. DI is past them
+    jne .lg
+    cmp word [ffk_lgc], 0
+    jne .lg
+    add di, cx
+    ret
+.lg:
+    mov [bx], ax
+    or byte [ffk_lnew], FFPL_NCHS
+    ; (falls into .chase)
+.chase:                         ; CX lamps by how near each is to AX: whole there,
+    mov bx, 128                 ; none a lamp and a half away
+    mov si, ax
+.c:
+    mov dx, si
+    sub dx, bx
+    jns .c1
+    neg dx
+.c1:
+    mov ax, 384
+    sub ax, dx
+    ja .c2
+    xor al, al
+    jmp short .c3
+.c2:
+    mov dl, 24
+    div dl
+.c3:
     stosb
-    loop .some
+    add bx, 256
+    loop .c
+    ret
+.lb:                            ; the lamp of [ffk_lit]'s byte BX, which is AL: lit when that
+    push ax                     ; is not 0. Keeps AH, BX, CX, SI, DI
+    push bx
+    neg al                      ; (0 or FFPL_LIT, and no jump)
+    sbb al, al
+    and al, FFPL_LIT
+    mov bl, [ffk_lmap + bx]
+    mov [ffk_pl + FFPL_Q + bx], al
+    pop bx
+    push bx
+    sub bx, FFKL_WANT           ; (a slot's light goes up with its arrow)
+    cmp bx, 5
+    jae .l2
+    call .bay
+.l2:
+    pop bx
+    pop ax
+    ret
+.bay:                           ; the light in slot BX: a third for each level, and up with
+    mov bp, bx                  ; its arrow. Clobbers AX, BP
+    shl bp, 1
+    mov al, [ds:ffs_cards + bp]
+    mov ah, 5
+    mul ah
+    cmp byte [ffk_lit + FFKL_WANT + bx], 0
+    je .b1
+    shr al, 1
+    add al, 7
+.b1:
+    mov [ffk_pl + FFPL_Q + FFK_NCHIP + 33 + bx], al
     ret
 .along:                         ; how far along the CX legs at BX the signal is:
     mov si, bx                  ; AX = 8 x 256 x (steps done / all)
@@ -433,30 +536,6 @@ ffk_lampq:
     ret
 .af:
     mov ax, 2047
-    ret
-.chase:                         ; CX lamps by how near each is to AX: whole there,
-    mov bx, 128                 ; none a lamp and a half away
-.c:
-    mov dx, ax
-    sub dx, bx
-    jns .c1
-    neg dx
-.c1:
-    push ax
-    xor al, al
-    cmp dx, 384
-    jae .c2
-    push cx
-    mov ax, 384
-    sub ax, dx
-    mov cl, 24
-    div cl
-    pop cx
-.c2:
-    stosb
-    pop ax
-    add bx, 256
-    loop .c
     ret
 
 ; -----------------------------------------------------------------------------
@@ -590,34 +669,32 @@ ffk_wane:
     ret
 
 ; ffk_dim - the 74 lamps of [ffk_pl], in SCREEN SAVER: none more than it shows of
-; itself. Clobbers AX, BX, CX, SI, DI
+; itself. ES = DS. Clobbers AX, BX, CX, SI, DI
 ffk_dim:
     call ffk_insv
     jne .r
     mov si, .tab
     mov di, ffk_pl + FFPL_Q + FFK_NCHIP
+    xor bx, bx
+    xor cx, cx
 .l:
     lodsw                       ; AL = how many (80h: it tells where to aim), AH = by what
-    or al, al
+    mov cl, al
+    and cl, 7Fh
     jz .r
     mov bl, ah
-    xor bh, bh
     mov ah, [ffk_wk + bx]
     or al, al
-    jns .c
-    and al, 7Fh
-    cmp ah, FFKT_KEEP
-    jae .c
-    mov ah, FFKT_KEEP
-.c:
-    mov cl, al
-    xor ch, ch
+    mov al, ah                  ; AL = the most it shows
+    jns .m
+    cmp al, FFKT_KEEP
+    jae .m
+    mov al, FFKT_KEEP
 .m:
-    cmp [di], ah
-    jbe .n
-    mov [di], ah
+    scasb                       ; (ES = DS: ffk_lampq's)
+    jae .n
+    mov [di - 1], al
 .n:
-    inc di
     loop .m
     jmp short .l
 .r:
@@ -656,10 +733,43 @@ ffk_wkn:    dw 0                ; another number when one of them has changed
 ffk_wkt:    dw 0                ; when they last went down
 ffk_clit:   db FFPL_LIT         ; how lit a chip in its socket is
 
+; where the lamp of each byte of [ffk_lit] is in FFPL_Q (ffk640.py LAMP_ORDER), for ffk_lampq
+%macro FFK_LM 2                 ; so many from there
+ %assign ffk_i 0
+ %rep %1
+    db FFK_NCHIP + %2 + ffk_i
+  %assign ffk_i ffk_i + 1
+ %endrep
+%endmacro
+ffk_lmap:
+    FFK_LM 15, 18               ; FFKL_LEVEL
+    FFK_LM 5, 13                ; FFKL_WANT
+    FFK_LM 14, 38               ; FFKL_PARTS, FFKL_OP
+    FFK_LM 5, 61                ; FFKL_PROG
+    FFK_LM 1, 60                ; FFKL_DRIVE
+    FFK_LM 1, 66                ; FFKL_BOOT
+    FFK_LM 7, 53                ; FFKL_HEAT
+    FFK_LM 1, 52                ; FFKL_EXTRA
+    FFK_LM 1, 0                 ; FFKL_SIGN
+    FFK_LM 1, 70                ; FFKL_SAVE
+    db FFPL_SIZE - FFPL_Q       ; (FFKL_DRIVEIN has no lamp of its own: the byte behind them)
+%if $ - ffk_lmap != FFKL_FAN || FFKL_LEVEL != 0 || FFKL_WANT != 15 || FFKL_PARTS != 20 || FFKL_OP != 29 || FFKL_PROG != 34
+ %error "ffk_lmap: a lamp for each byte of [ffk_lit], in FFKL_*'s order"
+%endif
+%if FFKL_DRIVE != 39 || FFKL_BOOT != 40 || FFKL_HEAT != 41 || FFKL_EXTRA != 48 || FFKL_SIGN != 49 || FFKL_SAVE != 50
+ %error "ffk_lmap: a lamp for each byte of [ffk_lit], in FFKL_*'s order"
+%endif
 ffk_csig:   dw 0
+ffk_hw:     dw 0FFFFh           ; the heat [ffk_pl]'s quarter was made of
+ffk_lg:     dw 0FFFFh, 0FFFFh   ; where the start-up line's signal stood when its lamps were
+                                ; made, and the cable's
+ffk_lgs:    dw 0FFFFh           ; [ffk_csig] and [ffe_attr] as ffk_lampq last saw them...
+ffk_lgc:    dw 0                ; ...and not 0 when they are others
+ffk_lnew:   db 0                ; ffk_lampq's answer
 ffk_lq:     dw 0FFFFh           ; ffk_lampn's
 ffk_lqd:    db 0                ; ffk_lampq is due
 ffk_cq:     dw 0FFFFh, 0FFFFh
 ffk_cqs:    dw 0
 ffk_halt:   db 0
 ffk_pl:     times FFPL_SIZE db 0FFh ; what the module is told
+            db 0                ; (ffk_lmap's: where a lamp that is none goes)
