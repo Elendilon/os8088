@@ -2,7 +2,8 @@
 """OVER THE VILLAGE - the interlude of FIRESIDE: Christmas Eve from the air, then on the ground.
 
 400 lines, one zone. Lines 0-199 are the sky (units 0-240), 200-399 the valley (units 240-480).
-`python3 sleigh.py` builds "sleigh"; `python3 sleigh.py globe` builds "globe".
+`python3 sleigh.py` builds "sleigh"; `python3 sleigh.py globe` builds "globe", a snow globe on the mantel (200 lines).
+While painting: set SLEIGH_TMP to a folder and add `look` for sheets to look at there (poses are kept there between runs).
 """
 import math
 import os
@@ -476,7 +477,7 @@ def path(s, pts, w0, w1):
     q = curve(pts, 8)
     w = s.win(min(p[0] for p in q) - 12, min(p[1] for p in q) - 6, max(p[0] for p in q) + 12, max(p[1] for p in q) + 8)
     X, Y = s.grid(w)
-    d, u, side = along(X, Y, [(a, (b - G) * 2.1) for a, b in q]) if False else along(X, (Y - G) * 2.1, [(a, (b - G) * 2.1) for a, b in q])
+    d, u, side = along(X, (Y - G) * 2.1, [(a, (b - G) * 2.1) for a, b in q])
     u = u / u.max()
     half = w0 + (w1 - w0) * u + (noise(X, Y, (7, 3), 5) - 0.5) * 2.0
     c = lamplight(ramp(SNOW, steps(0.27 + 0.20 * noise(X, Y, (6, 2.6), 9) + 0.10 * (noise(X, Y, (2.6, 1.4), 19) - 0.5), 9, 0.4)), warmth(X, Y))
@@ -1099,7 +1100,7 @@ def sleigh(X, Y, at, S=1.0, turn=0.0, wave=0.0, bob=0.0, face="jolly", look=0.0,
     side = [(-27.5, -20), (-24.0, -15), (-20.5, -9.4), (-12, -7.6), (0, -9.0), (12, -13.0), (20, -20.0), (25.5, -29.5), (31.0, -28.5), (30.5, -18), (27.5, -5), (22, 2.6), (4, 4.6), (-14, 3.6), (-24, -2.0), (-28.5, -10)]
     hull = poly(U, V, curve(side, 5, True))
     f(hull, RED, r=8 * S, bias=0.02)
-    f(np.maximum(hull + 3.0, 0.7 - (hull + 4.4)) if False else np.abs(hull + 3.6) - 0.45, GOLD[1:], outline=0, r=1 * S)
+    f(np.abs(hull + 3.6) - 0.45, GOLD[1:], outline=0, r=1 * S)
     for c, r0, a0, a1 in (((-13, -2.4), 4.2, 200, 620), ((4, -2.6), 4.6, -20, -440), ((18.6, -7.6), 5.2, 150, 600)):
         f(line_(U, V, scroll(c, r0, 0.6, a0, a1)) - 0.55, GOLD[1:], outline=0, r=1 * S)
     lip = [(-27.5, -20.5), (-24.0, -15), (-20.5, -9.6), (-12, -7.9), (0, -9.3), (12, -13.3), (20, -20.3), (25.5, -29.8)]
@@ -1941,13 +1942,13 @@ def wall(s):
     u = (v - i) * 2 - 1                                                  # -1..1 over a log
     g = F.grain(X + i * 131, Y, 5, 1.6)
     body = np.sqrt(np.clip(1 - u * u, 0, 1))
-    t = 0.10 + 0.30 * body * (0.75 + 0.55 * np.clip(u, -0.2, 1)) + 0.13 * (g - 0.5) * body + 0.07 * (hash2(i, 1) - 0.5)
+    t = 0.05 + 0.44 * body * np.clip(0.62 + 0.62 * u, 0, 1.2) + 0.15 * (g - 0.5) * body + 0.08 * (hash2(i, 1) - 0.5) + 0.10 * np.exp(-((u + 0.62) / 0.12) ** 2) * body
     crack = np.abs((Y + 9) - (i * H + H * (0.42 + 0.1 * hash2(i, 5)) + 5 * (noise(X, X * 0, (46, 1), 9 + 0) - 0.5) + (X - 160) * 0.012)) < 0.45
     t = t - 0.10 * crack * (noise(X, i * 9, (70, 1), 8) > 0.45)
-    t = t * (0.42 + 0.95 * f + 0.85 * c)
+    t = t * (0.46 + 0.90 * f + 1.0 * c)
     s.paint(w, ramp(OAK, steps(np.clip(t * 1.25, 0, 1), 16, 0.6)))
-    ch = smooth(0.90, 0.97, np.abs(u))                                   # moss and clay between
-    s.paint(w, ramp(["#0c0508", "#2a160f", "#5c3a22", "#a87444"], (0.12 + 0.75 * f + 0.7 * c) * (0.6 + 0.5 * noise(X, Y, (5, 3), 4)) * smooth(1.0, 0.95, np.abs(u))), ch)
+    ch = smooth(0.86, 0.93, np.abs(u))                                   # moss and clay between
+    s.paint(w, ramp(["#0c0508", "#2c1a14", "#6a4a30", "#c09464"], (0.14 + 0.85 * f + 0.8 * c) * (0.6 + 0.5 * noise(X, Y, (5, 3), 4)) * smooth(1.0, 0.93, np.abs(u))), ch)
     s.shade(w, 0.62 * smooth(0.55, 1.25, np.hypot((X - 150) / 185, (Y - 130) / 135)), (0.05, 0.012, 0.02))
 
 
@@ -1963,7 +1964,7 @@ def shelf(s):
     d = Y - edge
     g = F.grain(X, Y, 21, 1.5)
     adze = noise(X, Y, (19, 11), 31)
-    t = 0.30 + 0.20 * (g - 0.5) + 0.16 * (adze - 0.5) + 0.62 * f * smooth(2, 40, d) + 0.42 * np.exp(-np.maximum(d, 0) / 1.8)
+    t = 0.30 + 0.20 * (g - 0.5) + 0.16 * (adze - 0.5) + 0.42 * f * smooth(2, 44, d) + 0.40 * np.exp(-np.maximum(d, 0) / 1.8)
     s.paint(w, ramp(OAK, steps(t, 16, 0.6)), aa(-d))
     s.paint(w, rgb8("#1c0a08"), aa(np.abs(d + 0.9) - 0.4) * 0.5)
 
@@ -2003,7 +2004,7 @@ def inside(s):
     cx, cy, R = GC
     w = s.win(cx - R, cy - R, cx + R, cy + R)
     X, Y = s.grid(w)
-    keep = s.rgb[w].copy()
+    keep = s.rgb.copy()
     r = np.hypot(X - cx, Y - cy) / R
     c = ramp(["#0a1038", "#142058", "#26408a", "#4a6cb8", "#86a4de"], np.clip((Y - cy + R) / (1.45 * R), 0, 1) ** 1.2)
     c = lerp(c, rgb8("#9cb8ea"), 0.5 * np.exp(-(np.hypot(X - 178, (Y - 62)) / 24) ** 2))
@@ -2037,7 +2038,8 @@ def inside(s):
     v = s.rgb[w]
     e = smooth(0.70, 1.0, r)[..., None]
     v[:] = v * (1 - 0.62 * e) + np.array([0.02, 0.03, 0.10]) * 0.62 * e
-    v[:] = np.where((r < 1.0)[..., None], v, keep)
+    XX, YY = s.grid()
+    s.rgb[:] = np.where((np.hypot(XX - cx, YY - cy) < R)[..., None], s.rgb, keep)
 
 
 def glassy(s):
@@ -2224,33 +2226,35 @@ def spark(s):
     def flame(X, Y, k):
         x = 48.6
         sway = 1.3 * math.sin(TAU * k / 12) + 0.7 * math.sin(TAU * k * 3 / 12 + 1)
-        h = 15 + 1.6 * math.sin(TAU * k * 2 / 12 + 0.5) + 0.8 * math.sin(TAU * k * 5 / 12)
+        h = 20 + 2.0 * math.sin(TAU * k * 2 / 12 + 0.5) + 0.8 * math.sin(TAU * k * 5 / 12)
         f = np.clip((125 - Y) / h, -0.4, 1.3)
         mx = x + sway * f ** 2
-        d = np.abs(X - mx) - 3.5 * np.sqrt(np.clip(f + 0.22, 0, 1)) * np.clip(1.04 - f, 0, 1) ** 0.72
-        t = np.clip(-d / 3.0, 0, 1) * (0.35 + 0.75 * np.clip(f, 0, 1)) + 0.25 * np.clip(f, 0, 1)
+        d = np.abs(X - mx) - 5.4 * np.sqrt(np.clip(f + 0.22, 0, 1)) * np.clip(1.04 - f, 0, 1) ** 0.72
+        t = np.clip(-d / 4.4, 0, 1) * (0.35 + 0.75 * np.clip(f, 0, 1)) + 0.25 * np.clip(f, 0, 1)
         core = ramp(["#e85a10", "#ffa424", "#ffe070", "#fffce0"], t * 1.25)
         core = lerp(core, rgb8("#4a60c0"), 0.55 * smooth(0.16, -0.06, f))
-        halo = 0.36 * np.exp(-(np.hypot((X - mx) / 1.0, (Y - 117) / 1.35) / 12.0) ** 1.3) * (0.9 + 0.1 * math.sin(TAU * k * 5 / 12))
+        halo = 0.36 * np.exp(-(np.hypot((X - mx) / 1.0, (Y - 115) / 1.35) / 13.0) ** 1.3) * (0.9 + 0.1 * math.sin(TAU * k * 5 / 12))
         a = aa(d, 1.0) * (Y < 127.5)
         return lerp(np.broadcast_to(rgb8("#ffa040"), X.shape + (3,)), core, a), np.maximum(a, halo)
-    s.animate("flame", s.win(26, 92, 72, 128), flame, 12, 20, 90, seq=[0, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8, 7, 8, 9, 10, 11])
+    s.animate("flame", s.win(24, 84, 74, 128), flame, 12, 22, 90, seq=[0, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8, 7, 8, 9, 10, 11])
 
     # the storm in the glass: flakes that go round, those outside faster
     rng = np.random.default_rng(6)
-    N = 10
+    N = 8
+    look = s.down(s.rgb)
     flakes = [[] for _ in range(N)]
-    for i in range(17):
-        a = 10 + 58 * ((i + rng.uniform(0, 1)) / 17) ** 0.75
+    for i in range(22):
+        a = 10 + 60 * ((i + rng.uniform(0, 1)) / 22) ** 0.72
         b = a * rng.uniform(0.55, 0.95)
         ox, oy, tl = rng.uniform(-6, 6), rng.uniform(-8, 10), rng.uniform(-0.5, 0.5)
-        m = max(1, round(TAU * (a + b) / 2 / (N * rng.uniform(3.6, 5.4))))
+        m = max(1, round(TAU * (a + b) / 2 / (N * rng.uniform(3.6, 5.2))))
         z = rng.uniform(0, 1)
         for j in range(N * m):
             q = TAU * j / (N * m)
             u, v = a * math.cos(q), b * math.sin(q) + 3 * math.sin(3 * q + i)
             x, y = cx + ox + u * math.cos(tl) - v * math.sin(tl), cy + oy + u * math.sin(tl) + v * math.cos(tl)
-            if math.hypot(x - cx, y - cy) < R - 5:
+            v = look[int(y / 1.2), int(x)]
+            if math.hypot(x - cx, y - cy) < R - 5 and v[2] > 1.25 * v[0] and v.mean() < 0.52:
                 flakes[j % N].append((math.floor(x), math.floor(y / 1.2) * 1.2, 2 if z > 0.72 else 1, 0.62 + 0.38 * z))
 
     def storm(X, Y, k):
@@ -2259,7 +2263,7 @@ def spark(s):
             w = crop(X, Y, x, y, x + n, y + 1.2 * n)
             a[w] = np.maximum(a[w], b)
         return np.broadcast_to(rgb8("#f4f8ff"), X.shape + (3,)), a
-    s.animate("storm", s.win(cx - R, cy - R, cx + R, cy + R), storm, N, 36, 75)
+    s.animate("storm", s.win(cx - R, cy - R, cx + R, cy + R), storm, N, 46, 85)
 
     # its windows, and the garland's lamps
     def lit(x0, y0, x1, y1, key):
@@ -2272,17 +2276,18 @@ def spark(s):
         s.animate("windows", s.win(x0 - 1, y0 - 1, x1 + 1, y1 + 1), fn, 12, 8, 150)
     for q in s.lit:
         lit(*q)
-    HUE = [rgb8(h) for h in ("#ffb030", "#ff5030", "#ffd860")]
+    HUE = [rgb8(h) for h in ("#ffb428", "#ff5a30", "#ffd040")]
 
     def lamp(x, y, i):
         def fn(X, Y, k):
-            b = 0.25 + 0.75 * max(0.0, math.cos(TAU * (k / 12.0 - i / 3.0))) ** 0.7 if k < 9 or i % 2 else 1.0
+            b = 0.22 + 0.78 * max(0.0, math.cos(TAU * (k / 12.0 - i / 3.0))) ** 0.6
             d = np.hypot(X - x, Y - y)
-            c = lerp(HUE[i % 3], rgb8("#fffbe8"), np.clip(1.3 - d / 1.5, 0, 1) * 0.85 * b)
-            return c * (0.35 + 0.65 * b), np.maximum(aa(d - 1.7), 0.62 * b * np.exp(-(d / 4.6) ** 1.6))
-        s.animate("lamps", s.win(x - 9, y - 9, x + 9, y + 9), fn, 12, 22, 210)
-    for i, (x, y) in enumerate(((10, 208), (24, 206), (44, 224), (72, 216), (98, 212), (124, 203), (146, 207), (174, 207), (196, 203), (222, 211), (248, 215), (276, 226), (298, 206), (312, 207))):
-        lamp(x, y, i)
+            c = np.where((d < 1.5)[..., None], lerp(HUE[i % 3], rgb8("#fffce8"), 0.88 * b), HUE[i % 3])
+            c = np.where((d > 2.7)[..., None], HUE[i % 3] * 0.62, c)
+            return c * (0.30 + 0.70 * b), (d < 2.7) | ((d < 4.0) & (np.minimum(np.abs(X - x), np.abs(Y - y)) < 1.4))
+        s.animate("lamps", s.win(x - 6, y - 6, x + 6, y + 6), fn, 12, 22, 210)
+    for i, (x, y) in enumerate(((8, 206), (20, 210), (38, 215), (64, 219), (76, 215), (90, 212), (128, 209), (146, 212), (174, 212), (192, 209), (230, 212), (244, 215), (256, 219), (284, 215), (300, 210), (312, 206))):
+        lamp(math.floor(x) + 0.5, (math.floor(y / 1.2) + 0.5) * 1.2, i)
 
     def steam(X, Y, k):
         up = 150 - Y
@@ -2392,36 +2397,6 @@ if __name__ == "__main__":
         for a in sys.argv:
             if a.startswith("c="):
                 raw(s, TMP + "/crop.png", crop=[float(v) for v in a[2:].split(",")], scale=7)
-    elif "folk" in sys.argv:
-        s = F.Scene("sleigh", 400, split=None, art=127, runs=128)
-        world(s)
-        w = s.win(165, G + 125, 295, G + 240)
-        X, Y = s.grid(w)
-        base = s.rgb[w].copy()
-        ims = []
-        for q, h in ((dict(), dict(at=(205, G + 232))), (dict(gaze=(-2, 1), mouth="oh", brow=2.0, nose="none"), dict(at=(208, G + 232), eye="wide", ears=(-30, 5))), (dict(gaze=(-1, 3), mouth="sad", brow=2.2, nose="none", lid=0.25, tilt=-5), dict(at=(205, G + 232), munch=1, eye="shut")),
-                     (dict(nose="red", shine=1.0, mouth="grin", blush=1.0, lid=1.0, arm=30, brow=-1), dict(at=(205, G + 232), nod=-20, gaze=(0, -1)))):
-            r, a = over(snowman(X, Y, **q), hare(X, Y, **h))
-            s.rgb[w] = base
-            s.paint(w, r, a)
-            raw(s, TMP + "/f.png", crop=(165, G + 125, 295, G + 240), scale=6)
-            ims.append(Image.open(TMP + "/f.png").copy())
-        o = Image.new("RGB", (ims[0].size[0] * 2 + 6, ims[0].size[1] * 2 + 6))
-        for k, i in enumerate(ims):
-            o.paste(i, ((k % 2) * (i.size[0] + 6), (k // 2) * (i.size[1] + 6)))
-        o.save(TMP + "/folk.png")
-    elif "team" in sys.argv:
-        s = F.Scene("sleigh", 400, split=None, art=127, runs=128)
-        world(s)
-        w = s.win(20, 20, 300, 170)
-        X, Y = s.grid(w)
-        import time
-        t0 = time.time()
-        s.paint(w, *team(X, Y, (226, 122), 1.0, float(os.environ.get("BEAT", 0.1)), 9.0, wave=10))
-        print(time.time() - t0)
-        raw(s, TMP + "/team0.png", 0)
-        raw(s, TMP + "/team1.png", crop=(170, 50, 290, 145), scale=8)
-        raw(s, TMP + "/team2.png", crop=(60, 30, 190, 145), scale=8)
     elif "look" in sys.argv:
         s = build()
         s.compile()

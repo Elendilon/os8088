@@ -67,11 +67,27 @@
   "facts": [
    [
     "The story",
-    "A rabbit steals the snowman's nose. Everyone hears bells and looks up. Santa drops a parcel on a striped parachute, and there is a new nose in it."
+    "A hare steals the snowman's nose. Everyone hears bells and looks up. Santa drops a parcel on a striped parachute, and there is a new, red nose in it."
    ],
    [
     "On the disk",
     "It is an extra scene and shares the floppy with the cabin."
+   ]
+  ]
+ },
+ {
+  "id": "globe",
+  "title": "The snow globe",
+  "blurb": "A small opening or closing picture: a cabin in a glass, on the mantel.",
+  "long": "A log wall, a candle, a mug of cocoa and a garland. Inside the glass a snowstorm settles round a log cabin.",
+  "facts": [
+   [
+    "The story",
+    "The snow whirls, slows and settles, and a tiny sleigh crosses the moon inside the glass."
+   ],
+   [
+    "On the disk",
+    "It is a third the size of the others, so it can go beside two cabins."
    ]
   ]
  }

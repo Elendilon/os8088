@@ -2360,7 +2360,7 @@ def windowfn(X, Y, k):
 
 
 # ================================================================================ the poses ==
-ROCK = [3, 2, 0, -2, -3]                                               # pixels at the height of her head
+ROCK = [4, 3, 0, -3, -4]                                               # pixels at the height of her head; 1 and -1 come between
 FACES = dict(read=dict(face=dict(eyes="down", mouth="soft"), tilt=-10), up=dict(face=dict(eyes="up", mouth="o", brow=1.0, spec=1.0), tilt=-1),
              know=dict(face=dict(eyes="us", mouth="smile", brow=0.5, spec=1.0), tilt=-1), wink=dict(face=dict(eyes="happy", mouth="smile", brow=0.5, spec=1.0), tilt=-1),
              laugh=dict(face=dict(eyes="happy", mouth="open", brow=0.5, spec=1.0), tilt=-1), fire=dict(face=dict(eyes="fire", mouth="smile", brow=0.5, spec=1.0), tilt=-1))
@@ -2370,17 +2370,35 @@ MRS += [dict(page=0.35, hand=(-7, -8)), dict(page=0.7, hand=(-7, -8))]          
 MRS += [dict(**FACES[k]) for k in ("up", "know", "wink", "laugh", "fire")]                       # 8 9 10 11 12: one place of the head but for the first
 MRS += [dict(FACES["fire"], reach=1.0), dict(FACES["laugh"], reach=1.0, cookie=0)]              # 13 14
 MRS += [dict(a=1), dict(a=-1)]                                                                   # 15 16 between upright and leaning
+# the smile over her spectacles, the head as it is when she reads: only the face is new at each place of the rock
+_sm = dict(face=dict(eyes="fire", mouth="smile", brow=0.5, spec=1.0), tilt=-10)
+READ = {0: 0, 1: 15, 3: 1, 4: 2, -1: 16, -3: 3, -4: 4}                                           # place -> pose
+SMILE = {a: 17 + i for i, a in enumerate((0, 1, 3, 4, -1, -3, -4))}
+MRS += [dict(_sm, a=a) for a in SMILE]                                                           # 17..23
+THERE = [0, -1, -3, -4, -3, -1, 0, 1, 3, 4, 3, 1]                                                # and back: slower at the ends
+STAND = {0: 120, 1: 140, 3: 190, 4: 400}                                                         # ms at each place
 
 
-def rockseq(ms, talk=()):
-    """There and back, slower at the ends."""
-    q = [0, 16, 3, 4, 3, 16, 0, 15, 1, 2, 1, 15]
-    o = []
-    for i, k in enumerate(q):
-        if k == 0 and i in talk:
-            o += [(0, 40), (5, ms - 40)]
-        else:
-            o.append((k, ms + {0: 0, 15: 10, 16: 10, 1: 60, 3: 60, 2: 300, 4: 300}[k]))
+def rockseq():
+    return [(READ[a], STAND[abs(a)]) for a in THERE]
+
+
+def smileseq():
+    """Three times there and back with a smile; now and then a glance down at the page. Each glance begins and ends while she stands
+    at a place, a different one each time: so every smiling pose is a face away from a reading one, which is what the disk keeps."""
+    down = {(0, 3), (0, 7), (1, 9), (2, 1), (2, 2), (2, 8)}               # (time round, step) at which her eyes change
+    o, up = [(READ[0], 60), (SMILE[0], 60)], True                         # it starts with a blink
+    for n in range(3):
+        for i, a in enumerate(THERE):
+            if (n, i) == (0, 0):
+                continue
+            ms = STAND[abs(a)]
+            if (n, i) in down:
+                o += [((SMILE if up else READ)[a], ms // 2), ((READ if up else SMILE)[a], ms - ms // 2)]
+                up = not up
+            else:
+                o.append(((SMILE if up else READ)[a], ms))
+    assert up
     return o
 
 
@@ -2457,15 +2475,13 @@ def players(s):
     s.figwin = [w]
     hers = union(s, w, f, len(MRS))
     s.clip("mrs", w, f, len(MRS), {
-        "rock": rockseq(115),
+        "rock": rockseq(),
+        "smile": smileseq(),
         "page": [(0, 260), (6, 200), (7, 220), (0, 500)],
-        "aloud": [(0, 120), (5, 260), (0, 180), (5, 340), (0, 240), (5, 200), (0, 420), (5, 300), (0, 600)],
-        "still": [(0, 400)],
-        "hear": [(0, 120), (12, 260), (8, 1700), (9, 1500), (10, 260), (9, 1100), (12, 200), (0, 400)],
-        "laugh": [(0, 100), (12, 500), (11, 420), (10, 200), (11, 420), (10, 200), (11, 500), (12, 700), (0, 200)],
-        "offer": [(0, 100), (12, 500), (13, 1900), (14, 900), (12, 600), (0, 200)],
-        "watch": [(12, 500)],
-        "glad": [(0, 100), (12, 1500), (9, 1300), (10, 240), (9, 800), (12, 900), (0, 500)]}, "rock", dither=0)
+        "aloud": [(0, 120), (5, 260), (0, 180), (5, 340), (0, 240), (5, 200), (0, 420), (5, 300), (0, 300)],
+        "hear": [(0, 120), (12, 260), (8, 1700), (9, 1500), (10, 260), (9, 1100), (12, 200), (0, 300)],
+        # the visit, beat for beat with the hearth's: oh! - she laughs - a biscuit - she watches him eat it - goodbye
+        "visit": [(0, 80), (12, 180), (8, 3250), (11, 420), (10, 200), (11, 420), (10, 200), (11, 500), (12, 2350), (13, 2300), (14, 950), (12, 2300), (9, 1300), (10, 260), (12, 1500), (0, 100)]}, "rock", dither=0)
     # the cat
     w = s.win(60, 700, 130, 720)
     s.shade(w, 0.5 * np.clip(0.6 - ellipse(*s.grid(w), (99, 712), 24, 3.5) / 5, 0, 1))
@@ -2569,25 +2585,143 @@ def weather(s):
     s.snow("near", m, layers=((13, 2, 2.6, 0.95),), n=8, ms=85, zone="top", backs=4, seed=8, slant=0.12, tol=0.02)
 
 
-SCRIPT = [
-    ("wait", 5), ("sfx", "creak"), ("wait", 3), ("play", "mrs", "page"), ("wait", 5), ("play", "cat", "us"), ("sfx", "pop"), ("wait", 2), ("loop", "mrs", "still"), ("wait", 2), ("play", "mrs", "aloud"), ("wait", 1.5),
-    # a sleigh crosses the moon; only the cat sees
-    ("sfx", "bells"), ("play", "window", "fly"), ("play", "cat", "window"), ("wait", 4.4),
+class Story:
+    """The script, written by one who knows where every clip is: a sequence that is played begins when the pass now running ends."""
+
+    def __init__(q, s):
+        q.o, q.t = [], 0.0
+        q.len = {c["name"]: {k: sum(ms for _, ms in v) / 1000.0 for k, v in c["seqs"].items()} for c in s.clips_}
+        q.hold = {c["name"]: c["hold"] for c in s.clips_}
+        q.since = {c["name"]: 0.0 for c in s.clips_}                      # when its hold last began
+
+    def end(q, clip):
+        """When the pass now running ends."""
+        a = q.since[clip]
+        if a > q.t or not q.hold[clip]:
+            return max(a, q.t)
+        n = q.len[clip][q.hold[clip]]
+        return a + math.ceil((q.t - a) / n - 1e-6) * n
+
+    def wait(q, sec):
+        if sec > 0.005:
+            q.o.append(("wait", round(sec, 3)))
+            q.t += round(sec, 3)
+
+    def until(q, t):
+        q.wait(t - q.t)
+
+    def play(q, clip, seq, wait=False):
+        a = q.end(clip)
+        q.o.append(("playw" if wait else "play", clip, seq))
+        q.since[clip] = a + q.len[clip][seq]
+        if wait:
+            q.t = q.since[clip]
+        return a
+
+    def loop(q, clip, seq):
+        q.since[clip] = q.end(clip)
+        q.hold[clip] = seq
+        q.o.append(("loop", clip, seq))
+
+    def cam(q, line_, sec):
+        q.o.append(("cam", line_, sec))
+        q.t += sec
+
+    def do(q, *c):
+        q.o.append(c)
+
+
+def story(s):
+    q = Story(s)
+    near = lambda: q.until(q.end("mrs") - 0.06)  # noqa: E731  (just before she is upright again)
+    q.wait(5)
+    q.do("sfx", "creak")
+    q.wait(1.5)
+    near()
+    q.play("mrs", "page")
+    q.wait(3.6)
+    q.play("cat", "us")
+    q.do("sfx", "pop")
+    q.wait(0.4)
+    near()
+    q.play("mrs", "aloud")
+    q.wait(2.5)
+    # a sleigh crosses the moon; only the cat sees, she rocks and reads
+    q.do("sfx", "bells")
+    q.play("window", "fly")
+    q.play("cat", "window")
+    q.wait(3.6)
+    near()
     # and it has landed
-    ("sfx", "thump"), ("play", "window", "fall"), ("play", "balls", "swing"), ("play", "hearth", "sift"), ("play", "cat", "up"), ("play", "mrs", "hear"), ("wait", 0.8), ("sfx", "poof"), ("wait", 4.6),
-    ("mood", "hush", 3), ("cam", 200, 6),
+    q.do("sfx", "thump")
+    q.play("window", "fall")
+    q.play("balls", "swing")
+    q.play("hearth", "sift")
+    q.play("cat", "up")
+    q.play("mrs", "hear")
+    q.wait(0.8)
+    q.do("sfx", "poof")
+    q.wait(4.6)
+    q.do("mood", "hush", 3)
+    q.cam(200, 6)
     # not even a mouse
-    ("wait", 1.4), ("sfx", "hoof"), ("play", "mouse", "start"), ("wait", 4.4),
-    ("cam", 0, 6), ("sfx", "bells"), ("wait", 2.0), ("play", "hoof", "stamp"), ("sfx", "hoof"), ("wait", 1.6),
-    ("play", "nosy", "caught"), ("wait", 1.4), ("playw", "santa", "shh"), ("play", "lead", "laugh"), ("play", "santa", "down"), ("wait", 1.8), ("sfx", "chime"), ("wait", 0.5), ("sfx", "hoho"), ("wait", 2.2), ("sfx", "whoosh"), ("wait", 0.4),
-    ("play", "old", "look"), ("play", "blitzen", "smile"), ("wait", 2.2),
-    ("loop", "mrs", "watch"), ("loop", "cat", "stare"), ("cam", 200, 3.6), ("play", "mouse", "peek"), ("wait", 1.0), ("cam", 400, 3.8), ("wait", 0.8),
+    q.wait(1.4)
+    q.do("sfx", "hoof")
+    q.play("mouse", "start")
+    q.wait(4.4)
+    q.cam(0, 6)
+    q.do("sfx", "bells")
+    q.wait(2.0)
+    q.play("hoof", "stamp")
+    q.do("sfx", "hoof")
+    q.wait(1.6)
+    q.play("nosy", "caught")
+    q.wait(1.4)
+    q.play("santa", "shh", wait=True)
+    q.play("lead", "laugh")
+    q.play("santa", "down")
+    for sec, name in ((1.8, "chime"), (0.5, "hoho"), (2.2, "whoosh")):
+        q.wait(sec)
+        q.do("sfx", name)
+    q.wait(0.4)
+    q.play("old", "look")
+    q.play("blitzen", "smile")
+    q.wait(2.2)
+    q.loop("cat", "stare")
+    q.cam(200, 3.6)
+    q.play("mouse", "peek")
+    q.wait(1.0)
+    q.cam(400, 3.8)
     # down the chimney
-    ("sfx", "poof"), ("play", "hearth", "visit"), ("wait", 2.9), ("sfx", "thump"), ("wait", 0.6), ("play", "mrs", "laugh"), ("sfx", "hoho"), ("mood", "base", 3), ("wait", 3.6),
-    ("play", "mrs", "offer"), ("wait", 2.6), ("sfx", "ding"), ("wait", 4.0), ("sfx", "hoho"), ("wait", 2.6), ("sfx", "chime"), ("wait", 0.6), ("sfx", "whoosh"), ("loop", "mrs", "glad"), ("loop", "cat", "sit"), ("wait", 5),
-    # and away
-    ("sfx", "bells"), ("play", "window", "back"), ("play", "cat", "window"), ("wait", 5.5), ("sfx", "hoho"), ("wait", 3),
-    ("loop", "cat", "doze"), ("wait", 4), ("loop", "mrs", "rock"), ("wait", 10), ("loop", "cat", "sit"), ("wait", 2)]
+    q.wait(0.6)
+    near()
+    v = q.play("mrs", "visit")
+    q.until(v - 0.04)
+    q.do("sfx", "poof")
+    q.play("hearth", "visit")
+    q.wait(0.4)
+    q.loop("mrs", "smile")
+    for at, c in ((2.4, ("sfx", "thump")), (3.6, ("sfx", "hoho")), (3.7, ("mood", "base", 3)), (9.9, ("sfx", "ding")), (13.2, ("sfx", "hoho")), (15.9, ("sfx", "chime")), (16.3, ("sfx", "whoosh"))):
+        q.until(v + at)
+        q.do(*c)
+    q.loop("cat", "sit")
+    q.wait(4)
+    # and away; she rocks and smiles
+    q.do("sfx", "bells")
+    q.play("window", "back")
+    q.play("cat", "window")
+    q.wait(5)
+    q.do("sfx", "hoho")
+    q.wait(3)
+    q.loop("cat", "doze")
+    q.wait(1)
+    q.loop("mrs", "rock")
+    q.until(q.end("mrs") + 3 * q.len["mrs"]["rock"])
+    q.loop("cat", "sit")
+    q.until(q.end("mrs"))
+    q.do("sfx", "creak")
+    q.wait(q.len["mrs"]["rock"])
+    return q.o
 
 
 # ================================================================================= the stage ==
@@ -2659,7 +2793,7 @@ def build(only=None):
     light(s)
     weather(s)
     players(s)
-    s.script = SCRIPT
+    s.script = story(s)
     s.view("roof", 0)
     s.view("loft", 200)
     s.view("room", 400)
@@ -2694,7 +2828,7 @@ def shots(s, d):
     j = lambda n: os.path.join(d, n)  # noqa: E731
     s.sheet(j("views.png"), [dict(line=400, sec=1.0), dict(line=200, sec=1), dict(line=0, sec=1), dict(line=400, sec=1, mood=1), dict(line=100, sec=2), dict(line=300, sec=2)], 2, 3)
     s.sheet(j("hearth.png"), [dict(crop=(0, 560, 200, 720), poses=dict(hearth=k, mrs=m)) for k, m in ((2, 8), (3, 8), (4, 8), (5, 8), (6, 8), (7, 11), (10, 13), (11, 14), (12, 14), (14, 12), (15, 9), (16, 9))], 4, 3)
-    s.sheet(j("mrs.png"), [dict(crop=(104, 545, 248, 715), poses=dict(mrs=k)) for k in (4, 0, 2, 5, 6, 8, 9, 10, 11, 13)], 5, 3)
+    s.sheet(j("mrs.png"), [dict(crop=(104, 545, 248, 715), poses=dict(mrs=k)) for k in (4, 0, 2, 5, 6, 8, 23, 17, 20, 13)], 5, 3)
     s.sheet(j("santas.png"), [dict(crop=(8, 90, 200, 212), poses=dict(santa=k)) for k in range(11)], 4, 3)
     s.sheet(j("glass.png"), [dict(crop=(84, 484, 244, 620), sec=t) for t in (0.0, 0.21, 0.42, 2.0)], 2, 6)
     s.sheet(j("window.png"), [dict(crop=(80, 490, 245, 620), poses=dict(window=k)) for k in (3, 7, 10, 12, 14, 15, 16, 18, 20, 23)], 4, 3)
