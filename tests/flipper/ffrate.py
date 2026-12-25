@@ -480,8 +480,11 @@ def anatomy(images, title, ref):
 #   RK_BOX     86Box's 8088 does the frame's code in this much of MartyPC's clocks (the same replay images on both,
 #              86Box worked back to no waits: 0.87 to 0.90 at 7.16 MHz, 0.91 at 4.77)
 #   RK_BW, RK_COMP  accesses a clock of the ball's write and of the module's compose, fitted to what three cards
-#              of 86Box's charge the same images (FLIPPER-SPEC 118.1)
-RK_REF, RK_SHARE, RK_BOX, RK_BW, RK_COMP = 102150, 1.0, 0.89, 0.050, 0.022
+#              of 86Box's charge the same images (FLIPPER-SPEC 118.1). FITTED AGAIN ON ROUND ONE'S CODE (118.12): the
+#              compose and the write lost clocks and kept their accesses, so the base's 0.050 and 0.022 read 60% of
+#              what the OTI and the IBM VGA charge 1,487 images now (310 to 390 accesses a replay's image, 990 to
+#              1,190 a flip's); and 86Box's 8088 is 0.91 of MartyPC's there, where it was 0.89
+RK_REF, RK_SHARE, RK_BOX, RK_BW, RK_COMP = 102150, 1.0, 0.91, 0.069, 0.038
 RK_ROWS = (("86Box's 8088 at 7.16 MHz, the OTI (6 clocks a byte): the check", RK_BOX, 6.0, 1.0),
            ("a real 8088 at 7.16 MHz, a card with no waits", 1.0, 0.0, 1.0),
            ("a real 8088 at 7.16 MHz, the OTI", 1.0, 6.0, 1.0),
