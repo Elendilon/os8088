@@ -15,8 +15,8 @@ function eightways(B) {
   t.hull('blimp', 168, 36, 106, 42);                                        // the blimp: the lid of the table
   t.disc(168, 82, 12, {id: 'gondola', kick: 60});
   t.disc(122, 134, 11, {id: 'gull', n: 0, kick: 150}).disc(202, 118, 11, {id: 'gull', n: 1, kick: 150}).disc(160, 152, 11, {id: 'gull', n: 2, kick: 150});
-  t.disc(34, 164, 17, {id: 'pelican', kick: 90}).line([[8, 196], [44, 198]], {r: 1.5}).line([[44, 198], [62, 205]], {r: 2});                    // the pelican on his post, and the arm's curl in front of it
-  t.line([[312, 110], [278, 114], [258, 126]], {r: 1.5}).disc(242, 142, 15, {id: 'boy', kick: 90}).line([[248, 157], [262, 180]], {r: 1.5}).line([[262, 180], [312, 180]], {r: 1.5});  // the hut's roof, the boy, the pier's deck
+  t.disc(34, 164, 17, {id: 'pelican', kick: 120, away: 1}).disc(24, 181, 18, {id: 'pelican', kick: 120, away: 1}).line([[8, 196], [44, 198]], {r: 1.5}).line([[44, 198], [62, 205]], {r: 2});                    // the pelican on his post, and the arm's curl in front of it
+  t.line([[312, 110], [278, 114], [258, 126]], {r: 1.5}).disc(242, 142, 15, {id: 'boy', kick: 120, away: -1}).line([[248, 157], [262, 180]], {r: 1.5}).line([[262, 180], [312, 180]], {r: 1.5});  // the hut's roof, the boy, the pier's deck
   t.line([[312, 197], [276, 198], [258, 205]], {r: 2});
   // ---- the paddles. left key 1, right key 2
   t.fin('left', 1, [90, 324], 50, 8, 48, 60).fin('right', 2, [230, 324], 50, 172, 48, 60);                       // the two at the surface, both ways

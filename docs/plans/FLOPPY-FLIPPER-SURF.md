@@ -704,6 +704,13 @@ script reads and `overlay.py` draws over the picture. **Where section 13.2 and t
   the air. The big one carries it, for 10,000 more each time, and the current turns behind it.
 - **Lost:** to the urchins, to the crab, or flat. Each opens the eye a little.
 
+**The owner's first find (2026-12-25): the ball loops on the boy.** It landed on the hut's roof, rolled down to him, and
+he knocked it back up on to the roof, over and over. `ocheck.js` had looked only for a ball that stopped. It now also
+reports a ball that stays inside 45 x 45 for five seconds with no fin touched, and the same thing struck four times
+running with none. That found three faults, all mended: the boy's loop (over 60 an hour); a pocket behind the pelican in
+which one touch counted as dozens, and gave his fin away; and a rally between the boy and the gull beside
+him. Both of them now bat the ball outward and down, to the water, and one bump counts once.
+
 ### 14.3 Measured by script
 
 The script flips when a ball is over or under a fin and aims at nothing. Two more play as well: they know within
@@ -711,13 +718,13 @@ The script flips when a ball is over or under a fin and aims at nothing. Two mor
 
 | | aims, misses none | aims, misses 15% | aims, misses 30% | aims at nothing, misses 15% | Event Horizon |
 |---|---|---|---|---|---|
-| nothing touched for over 1.5 s | 20% | 25% | 28% | 22% | 66% |
-| no flipper for over 3 s | 36% | 37% | 46% | 38% | 58% |
-| a ball lasts, median | 28 s | 25 s | 20 s | 30 s | 71 s |
-| time in the sky, at the surface, in the sea | 52, 14, 34% | 47, 19, 33% | 47, 21, 32% | 57, 19, 25% | |
-| paddles held at a game's end | 7 | 6 | 6 | 7 | |
-| **HANG EIGHT, a game** | 0.8 | 0.7 | 0.3 | 0.2 | |
-| stuck, escaped | none | none | none | none | |
+| nothing touched for over 1.5 s | 22% | 26% | 30% | 28% | 66% |
+| no flipper for over 3 s | 25% | 31% | 37% | 26% | 58% |
+| a ball lasts, median | 36 s | 26 s | 21 s | 22 s | 71 s |
+| time in the sky, at the surface, in the sea | 47, 18, 35% | 43, 21, 36% | 39, 26, 36% | 47, 25, 28% | |
+| paddles held at a game's end | 7 | 6 | 6 | 6 | |
+| **HANG EIGHT, a game** | 0.8 | 0.8 | 0.5 | 0.3 | |
+| stuck, looping, escaped | none | none | none | none | |
 
 Event Horizon's column is its own model and player (the retro table's section 9.4): large against small
 is a fair reading, the exact percent is not. The fins come in a good order by themselves: blue and orange inside half a

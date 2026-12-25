@@ -22,7 +22,7 @@ class Builder extends FF.Builder {
 
 class Game extends FF.Game {
   constructor(make, seed = 1) { super(() => make(Builder), seed) }
-  reset() { this.under = 0; this.breath = 1; this.flat = false; this.waves = []; this.side = 1; super.reset() }
+  reset() { this.bumped = {}; this.under = 0; this.breath = 1; this.flat = false; this.waves = []; this.side = 1; super.reset() }
   // how much of the ball is in the water, 0 to 1
   wet(y = this.b.y) { return Math.min(1, Math.max(0, (y + R - this.sea) / (2 * R))) }
   get sea() { return SEA.line * A }
@@ -63,8 +63,8 @@ class Game extends FF.Game {
         if (rv < 0) { const j = -(1 + (rv < -40 ? E.flip : 0)) * rv; b.vx += ux * j; b.vy += uy * j; if (Math.abs(f.w) > 1 && (keys & f.key)) { this.touch = this.t; this.emit('flip', f.name) } } } }
     for (const z of T.zones) { const i = z.on !== false && b.x > z.x0 && b.x < z.x1 && b.y > z.y0 && b.y < z.y1; if (i && !z.inside && b.st === 'free') { z.inside = true; this.emit(z.id) } else z.inside = i } }
   hit(w, nx, ny, pen) { const b = this.b; b.x += nx * pen; b.y += ny * pen; const rv = b.vx * nx + b.vy * ny;
-    if (rv < 0) { const j = -(1 + (rv < -25 ? E[w.mat] ?? 0.45 : 0)) * rv; b.vx += nx * j; b.vy += ny * j; if (w.kick && rv < -(w.min || 20)) { b.vx += nx * w.kick; b.vy += ny * w.kick } }
-    if (w.id && (rv < -14 || w.soft)) this.emit(w.id, w.n) }
+    if (rv < 0) { const j = -(1 + (rv < -25 ? E[w.mat] ?? 0.45 : 0)) * rv; b.vx += nx * j; b.vy += ny * j; if (w.kick && (w.away || rv < -(w.min || 20))) { if (w.away) { if (b.vx * w.away < w.kick) b.vx = w.away * w.kick; b.vy = Math.max(b.vy, 40) } else { b.vx += nx * w.kick; b.vy += ny * w.kick } } }   // away: he bats it that way and down, to the water, never back where it came from
+    if (w.id && (rv < -14 || w.soft)) { const k = w.id + (w.n ?? ''), was = (this.bumped ??= {})[k]; if (!(this.t - was < 0.3)) this.emit(w.id, w.n); this.bumped[k] = this.t } }        // one bump is one bump
 }
 
 // A script that plays: it flips when the ball is where a fin can kick it, at a moment that varies; `miss` is the share
