@@ -99,6 +99,8 @@ Each is in the game as it says. None needs an answer to ship.
 - **How a flipper feels.** With the ball by the pivot the rise is slow: the model's rule (118.10).
   Prototypes of other rules (a stroke the hold's length cuts short, the lever's zero where a cradled
   ball rests) are on a page of their own with a bench, and on disks; none is in the game.
+  They are kept in [floppy-flipper/feel/](floppy-flipper/feel/README.md): the report, what other
+  games do, and the prototypes as a patch.
 - **`FFE_STRIKE3`** (118.10): at half refresh the image after one that put steps off for a strike
   may be a refresh longer and takes what it owes. Off. With it a held flipper is up in 8.0
   refreshes for 9.8 on a 4.77 MHz VGA (the model: 6.8) at the price of one long image a flip.
