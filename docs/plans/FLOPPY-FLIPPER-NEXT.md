@@ -53,7 +53,6 @@ None stops a game.
   the game is a seventh slow, with nothing late (118.1). Whether a real card does it is not known.
 - **On a CGA the ball's line left the view** on 20 of 6,144 images of one replay, 28 lines at the
   worst (63): the camera rule's own gap.
-- **A box cut by the view's edge can show two poses for one refresh** on the CGA (64.6, 114.6).
 - **A ball rolling back down Event Horizon's ramp** is given to the floor up to 12 units before
   it has crossed the sill (the model's; `floppy-flipper/sim/CHANGES.md`, the cover's entry).
 - Now and then a call of the displays' late pass takes twice what it was given (92.9), and one
