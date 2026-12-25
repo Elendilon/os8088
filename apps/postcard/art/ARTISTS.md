@@ -43,3 +43,15 @@ Stills: `s.sheet(path, [dict(line=0, sec=0.0), dict(line=0, sec=1.5), dict(crop=
 document as the machine will. Compare honestly with the bar twice. If a thing looks like vector clip art or programmer art, repaint it with a better silhouette and light, do not decorate it. Crop faces at 6x and redo them.
 
 Report in under 20 lines: the numbers (moving share, colours a refresh, the disk's bytes, the memory line), what moves, what is weak, faults of the kit.
+
+## What the first six cards taught
+
+- **`s.oy` and the frame.** With `s.oy` not 0 the foil and the glint are painted but do not move, for `animate()` is worked out when the card is compiled. Set `s.oy = 0` before `save()` (`hearth.py ground()`).
+- **Fireside's helpers.** `strokes()` (hearth.py, home.py) and `rolled()` (cast.py) ignore `s.oy`; `town.pine()` multiplies a y by 1.2. Wrap them. `import town` is two files now: load Fireside's by its path.
+- **Snow.** `s.snow()` comes after every `animate()`, so no flake falls over a moving colour, it leaves flakes out over texture, and each layer has colours of its own. `snowfall()` in `oak.py` and `town.py` books its pixels first and has three depths for one price.
+- **Paint frame 0.** `animate()` leaves out a pixel that hardly changes: the ever-white heart of a fire shows the plate beneath, so paint the first frame into the picture too.
+- **Few colours, many kinds.** A group's colours go where its pixels are, so steam or a bulb gets none beside a fire, and rare histories are merged into wrong ones (a blue reflection turns green, a flake flashes early). Give each hue or thing a group of its own, or a quota (`hearth.py shares()`).
+- **Lamps stay round** when their bodies and their halos are two groups.
+- **A clip's ring of poses** that leaves out home makes the packer hold one pose more, 18 KB for a large one: pass through pose 0.
+- **`s.hide` cuts clips too**, not runs alone: keep a run from behind a character with `free=`.
+- **What repeats twice as often costs half**: a wheel of so many spokes, a lens with two beams.

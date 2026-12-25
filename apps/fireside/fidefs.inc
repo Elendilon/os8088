@@ -161,8 +161,8 @@ FT_REF      equ 19982           ; 527 lines: the mode's vertical total is 525, a
 FT_TOP      equ 1782
 FT_VS       equ 1926
 FT_GUARD    equ 800
-FI_PIECE    equ 3300
-MK_NEAR     equ 1300
+FI_PIECE    equ 4000
+MK_NEAR     equ 1800
 PC_LATE     equ 380             ; counts: 64 colours still fit into what is left of the blank
 FT_XBLANK   equ 3500
 FT_BUDGET   equ 64

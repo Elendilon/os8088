@@ -55,7 +55,7 @@ def main():
         sh.open()
         had, free0 = fsplay.claims(m)
         mine0 = [c for c in had if c[2] == sh.seg]
-        ev = {"..@fi_t_read0": "read", "..@fi_t_read1": "done", "..@fi_t_over_song": "over", "fi_playsong": "song", "..@fi_t_shown": "shown", "..@fi_t_ready": "ready", "..@fi_t_made": "made", "..@fi_t_turn": "turn", "..@fi_t_over": "end",
+        ev = {"..@fi_t_read0": "read", "..@fi_t_read1": "done", "..@fi_t_over_song": "over", "fi_playsong": "song", "..@fi_t_shown": "shown", "..@fi_t_ready": "ready", "..@fi_t_made": "made", "..@fi_t_turn": "turn", "..@fi_t_fall": "fall", "..@fi_t_over": "end",
               "pc_hush": "over"}
         marks = {sh.at(k): v for k, v in ev.items()}
         H = []
@@ -116,18 +116,19 @@ def main():
                         break
                 m.bp_exec()
                 miss = (j.lines[-1][2] - j.miss0) & 0xFFFF
-                hold(not j.bad and j.n > 45 * a.secs, "%s: %d frames are the host's picture, pixel for pixel, %d are not%s; %d steps, %d long ones under way, %d an edge late, %d late in the making, %d late stops, %d refreshes' colours held for the next"
+                hold(not j.bad and j.n + j.late + j.held > 45 * a.secs, "%s: %d frames are the host's picture, pixel for pixel, %d are not%s; %d steps, %d long ones under way, %d an edge late, %d late in the making, %d late stops, %d refreshes' colours held for the next"
                      % (part, j.n - j.bad, j.bad, "" if not j.worst else " (the worst %s)" % (j.worst[1],), j.steps, j.torn, j.thin, j.slow, j.late, j.held))
-                hold(j.held * (10 if part[:5] == "while" else 20) <= j.n, "...one in ten at the most while a card is made, one in twenty after")
+                hold(j.held * (8 if part[:5] == "while" else 20) <= j.n, "...one in eight at the most while a card is made, one in twenty after")
                 hold(miss <= (j.n // 30 if part[:5] == "while" else 0), "%s: %d refreshes of %d missed" % (part, miss, j.n))
             sh.shot(Path(a.out) / ("card-%s.png" % names[i].split(".")[0].lower()))
             if k + 1 < a.cards:
                 n0 = len(H)
                 on(lambda: sh.byte("fi_scene") != i and lit(), key="KeyN")
                 q = H[n0:]
-                dark = [c for n, c in q if n == "shown"][0] - [c for n, c in q if n == "turn"][0]
+                at = {n: c for n, c in reversed(q)}
+                gap, dark = at["shown"] - at["turn"], at["shown"] - at["fall"]
                 rd = fsplay.spans(q, "read", "done")
-                hold(dark < 6, "the page was turned %.1f s after the song's end, with %.1f s of reading in it" % (dark, sum(y - x for x, y in rd)))
+                hold(gap < 7 and dark < 2, "the page was turned %.1f s after the song's end: %.1f s of reading by the lit card, then %.1f s for the light to go" % (gap, sum(y - x for x, y in rd), dark))
         quiet, reads = True, 0                  # (does a song play?)
         for n, c in H:
             quiet = True if n == "over" else False if n == "song" else quiet

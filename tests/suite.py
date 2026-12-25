@@ -28806,6 +28806,12 @@ SOAK += [
          "...and the last three with an AdLib, the fourth asked for by its key, from the dark (POSTCARD-SPEC 3, 4)"),
     )
 ]
+SOAK += [
+    Row("postcard-keys", "soak", py("tests/postcard/pckeys.py"), 45,
+        "POSTCARDS' keys: a card by its number while another is made, the pause, N, P, no music, and Esc while the disk is read, while a "
+        "card is made and while it gets dark, every claim given back (POSTCARD-SPEC 4)", needs=("marty", "nasm", "numpy"),
+        wants=("build/card360.img", "build/os8088-360.img")),
+]
 
 
 def rows():

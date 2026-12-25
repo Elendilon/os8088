@@ -18,8 +18,8 @@ from PIL import Image
 HZN = 127.0                                     # the horizon
 LAMP = (72.0, 47.0)                             # the light
 TX, TY = 72.0, 134.0                            # the tower's foot
-NB = 64                                         # frames in a turn of the light
-MSB = 105                                       # ms each: 6.7 s a turn
+NB = 56                                         # frames in HALF a turn of the light: the lens throws two beams, one each way
+MSB = 100                                       # ms each: 5.6 s. Two swells (NW) to the frame, so light on the water can go with the water
 NW = 28                                         # frames of a swell
 MSW = 100
 
@@ -54,10 +54,6 @@ class Pen:
         self.s.paint(self.w, c, aa(d, soft) * a)
 
 
-def bayer(X, Y):
-    return F.BAYER4[np.floor(Y).astype(np.int32) % 4, np.floor(X).astype(np.int32) % 4]
-
-
 def up(a):
     return np.repeat(np.repeat(a, 2, 0), 2, 1)
 
@@ -67,8 +63,9 @@ def sky(s):
     w = s.win(0, 0, 320, HZN + 4)
     X, Y = s.grid(w)
     t = np.clip(Y / HZN, 0, 1)
-    c = ramp(["#060e26", "#071430", "#091b39", "#0b2542", "#0f344f", "#1a4d64", "#33748a"], t ** 1.1)
+    c = ramp(["#060e26", "#071430", "#091b39", "#0b2542", "#10334e", "#244d64", "#587686"], t ** 1.1)
     s.paint(w, c)
+    s.glow(w, 0.42 * np.exp(-(((X - 226) / 74) ** 2) - ((Y - 127) / 15) ** 2), rgb8("#ff9a5c"))   # the village's own light on its sky
     rng = np.random.default_rng(5)
     s.stars = []
     for i in range(120):
@@ -287,7 +284,7 @@ def spiral(s):
 
 def lens(X, Y, k):
     """The lamp room at frame k: the great lens goes round in it, its bull's eye a bar of white that crosses the glass."""
-    th = TAU * k / NB
+    th = math.pi * k / NB
     x, y = X - TX, Y - 47.8
     glass_ = aa(box(X, Y, TX - 8.0, 39.8, TX + 8.0, 56.0), 0.5)
     front = max(0.0, math.sin(th))
@@ -296,6 +293,7 @@ def lens(X, Y, k):
     eye = np.exp(-((x - cx) / 2.8) ** 2 - (y / 6.0) ** 2) * (0.22 + 0.95 * smooth(-0.25, 0.7, math.sin(th)))
     t = 0.30 + 0.34 * body + 0.75 * eye + 0.35 * front ** 6 * body
     t = t - 0.10 * (np.abs(np.mod(y / 2.4, 1) - 0.5) > 0.36)
+    t = t + 0.42 * np.exp(-((x + cx) / 3.2) ** 2 - (y / 6.0) ** 2) * (1 - front)      # (the other bull's eye, seen from behind through the glass)
     c = ramp(["#5a2410", "#b05818", "#f0a030", "#ffdc70", "#fff8d0", "#ffffff"], t)
     for bx in (-8, -4.2, 0, 4.2, 8):
         c = lerp(c, rgb8("#40181c") * (1 + 1.2 * front ** 4), aa(np.abs(x - bx) - 0.42, 0.5) * (0.95 - 0.55 * front ** 4 * (abs(bx) < 5)))
@@ -321,7 +319,7 @@ def lampwarm(s, X, Y):
     for x, y, r, k, q in s.lamps:
         d = np.hypot((X - x) / r, (Y - y) / (r * q))
         o = 1 - (1 - o) * (1 - k * np.exp(-1.7 * d * d))
-    for x in (102.0, 130.0):                                                  # and the windows' own shapes, laid out on the snow
+    for x in (102.0, 130.0) if s.panes_lit else ():                                                  # and the windows' own shapes, laid out on the snow
         o = np.maximum(o, 0.66 * aa(poly(X, Y, [(x - 4.4, 135.5), (x + 4.4, 135.5), (x + 8.5, 143.5), (x - 6.0, 143.5)]), 2.2) * (1 - 0.35 * smooth(136, 144, Y)))
     return o
 
@@ -472,6 +470,7 @@ def boat(s, ox, oy, k=1.0, flip=False, hull="red", name="NOEL", sail="#a04c2c", 
     # the mizzen: a small tan sail, set to hold her steady
     e = poly(X, Y, curve([(34.6, -57), (34.4, -44), (34.4, -29.5)], 4) + curve([(35, -29), (43, -28.0), (51, -30.0)], 4) + curve([(50.6, -31), (43, -43), (34.8, -57)], 5))
     t = 0.60 - 0.020 * (X - 40) + 0.12 * np.sin((X - 34) * 0.55 + Y * 0.10) - 0.16 * (np.abs(((Y + 0.18 * X) / 6.2) % 1 - 0.5) > 0.44)
+    s.sails |= s.down_at(p.w, aa(e))
     p(e, [rgb8(sail) * 0.24 + np.array([0, 0.01, 0.05]), rgb8(sail) * 0.62, rgb8(sail), np.clip(rgb8(sail) * 1.5 + 0.04, 0, 1)], t=t, ol=0.6)
     p(taper(X, Y, (33, -27.6), (52, -29.6), 0.9, 0.7), WOOD, t=np.full(X.shape, 0.62), ol=0.5)
     p(np.maximum(np.abs(Y + 28.9 + 0.105 * (X - 33)) - 0.55 - 0.25 * np.sin(X * 1.3), np.maximum(35 - X, X - 51)), SNOW, t=np.full(X.shape, 0.80), ol=0)
@@ -680,8 +679,65 @@ def build_far(s):
     s.paint(w, ramp(["#2c6478", "#17465c", "#0d2e46", "#081e34"], np.clip((Y - HZN) / 60, 0, 1)))
 
 
+class Harbour(K.Card):
+    """The kit's card, and a boat that rocks: her poses are her own pixels, lamps and all, turned by a hair on whole pixels (each column up or
+    down, then each row along), so her lamps burn on as they go. The riding light hangs plumb in them."""
+    SWAY = (0.0, 0.0084, 0.0166, -0.0084, -0.0166)
+
+    def compile(self, verbose=True):
+        super().compile(verbose)
+        c = {q["name"]: q for q in self.clips_}
+        if "noel" not in c:
+            return
+        sea, light = c["noel"], c["lantern"]
+        self.clips_.remove(light)
+        others = np.zeros((240, 320), bool)
+        for q in self.clips_:
+            others[self.small(q["win"])] |= (q["px"] != q["px"][0]).any(0) | q["A"][0]
+        M = self.noel & ~others & ~self.nearer & ~self.hide
+        lw = self.small(light["win"])
+        lamp = [np.nonzero(a) for a in light["A"]]
+        hung = np.zeros((240, 320), bool)
+        hung[lw] = light["A"][0]
+        off = M | hung
+        bare = self.plate.copy()                                              # what is behind her: the nearest thing that is not she
+        done = ~off
+        for d in range(1, 7):
+            for dy, dx in ((0, d), (0, -d), (d, 0), (-d, 0)):
+                got = np.roll(~off & ~others & ~self.nearer, (dy, dx), (0, 1)) & ~done
+                bare[got] = np.roll(self.plate, (dy, dx), (0, 1))[got]
+                done |= got
+        ys, xs = np.nonzero(M)
+        no = others | self.nearer | self.hide
+        px = []
+        for k, a in enumerate(self.SWAY):
+            im = np.where(off, bare, self.plate)
+            yy = ys + np.round(a * (xs - 190.0)).astype(int)
+            xx = xs - np.round(a * (yy - 164.0)).astype(int)
+            ok = ~no[yy, xx]
+            im[yy[ok], xx[ok]] = self.plate[ys[ok], xs[ok]]
+            ly, lx = lamp[k][0] + lw[0].start, lamp[k][1] + lw[1].start
+            gy, gx = ly + int(np.round(a * (235 - 190.0))), lx - int(np.round(a * (151 - 164.0)))
+            ok = ~no[gy, gx]
+            im[gy[ok], gx[ok]] = light["px"][k][lamp[k]][ok]
+            px.append(im if k else self.plate.copy())
+        sw = self.small(sea["win"])
+        sea["px"] = np.array([p[sw] for p in px])
+        st = [int((sea["px"][a] != sea["px"][b]).sum()) for a, b in ((0, 1), (1, 2), (0, 3), (3, 4))]
+        if verbose:
+            print("  the boat's steps: %s pixels" % st)
+
+
 def scene():
-    s = K.Card("harbour", art=58, runs=197)
+    s = Harbour("harbour", art=58, runs=197)
+    s.sails = np.zeros((240, 320), bool)
+
+    def at(w, a):
+        m = np.zeros((240, 320), bool)
+        m[s.small(w)] = s.down(a) > 0.6
+        return m
+    s.down_at = at
+    s.panes_lit = True
     s.lit, s.lamps, s.bulbs, s.stars_, s.piles = [], [], [], [], []
     return s
 
@@ -698,13 +754,27 @@ def world(s):
     rail(s)
     for a, b, first in s.eaves:
         strung(s, Pen_(s, 80, 108, 156, 126), a, b, 1.0, 7.0, first, 0.95)
-    s.lamps += [(102, 137, 24, 0.42, 0.34), (130, 137, 24, 0.42, 0.34), (TX + 1, 138, 14, 0.42, 0.45)]
+    s.lamps += [(102, 138, 30, 0.34, 0.34), (130, 138, 30, 0.34, 0.34), (TX + 1, 138, 18, 0.55, 0.42)]
     warmed(s, s.win(60, 128, 170, 182))
     boat(s, 266, 153, 0.62, True, "blue", None, bulbs=0.85, gap=7.0)
+    was, first = s.rgb.copy(), len(s.bulbs)
     boat(s, 184, 180, 1.0, False, "red")
+    s.noel = s.down((np.abs(s.rgb - was).max(-1) > 0.012).astype(np.float32)) > 0.3
+    x, y = pixels(s.all)
+    for a, b, *_ in s.bulbs[first:]:
+        s.noel |= np.hypot(x - math.floor(a) - 0.5, y - math.floor(b) - 0.5) < 2.4
+    a, b, r = s.stars_[-1]
+    s.noel |= np.hypot(x - a, y - b) < 6.0
+    s.noel &= y < 183
+    was = s.rgb.copy()
     deck(s)
     gear(s)
+    s.lamps[:] = [(289, 204, 58, 0.50, 0.30)]                                 # the little tree lights the planks and the pots
+    s.panes_lit = False
+    w = s.win(204, 184, 312, 216)
+    warmed(s, w, (np.abs(s.rgb[w] - was[w]).max(-1) > 0.012) * 1.0)           # (the jetty and what is on it, not the sea behind)
     barrel(s)
+    s.nearer = s.down((np.abs(s.rgb - was).max(-1) > 0.012).astype(np.float32)) > 0.3
 
 
 # ============================================================================= what moves by palette ==
@@ -719,10 +789,11 @@ def pixels(w):
 
 
 def beam(x, y, k):
-    """How brightly the air shines at a pixel with the light at frame k (a fraction will do). A cone from the lamp, turning level, in
-    perspective: at k = 0 it goes off to the right, a quarter of a turn later it comes over our heads, then left, then away over the hills."""
+    """How the air shines at a pixel with the light at frame k (a fraction will do): (the core, the soft light round it), 0..1. A cone from
+    the lamp, turning level, in perspective: at k = 0 it goes off to the right, half of NB later it comes over our heads, at NB it goes
+    left, and then away over the hills."""
     cx, foc = CAM
-    th = TAU * k / NB + 0 * x
+    th = math.pi * k / NB + 0 * x
     v = np.stack([(x - cx) / foc, (HZN - y) / foc, np.ones_like(x)], -1)
     v /= np.sqrt((v * v).sum(-1, keepdims=True))
     L = np.array([(LAMP[0] - cx) / foc, (HZN - LAMP[1]) / foc, 1.0])
@@ -734,27 +805,58 @@ def beam(x, y, k):
     s = np.where((s > 0) & (lam > 0.02), s, 0.0)
     lam = np.where(s > 0, lam, d)
     rho = np.sqrt((((lam[..., None] * v - L - s[..., None] * b)) ** 2).sum(-1))
-    rad = 0.028 + 0.100 * s
-    fwd = (1 - be) / 2
-    i = np.exp(-1.35 * (rho / rad) ** 1.9) * (0.100 / (rad * np.sqrt(s2)) ** 0.50) * (1.18 + 1.3 * fwd ** 3)
-    away = 0.34 + 0.66 * smooth(-0.85, -0.10, np.sin(th))                     # over the hills it has less to shine on
-    return i * away * smooth(0.0, 0.03, s) / (1 + 0.10 * s)
+    away = 0.30 + 0.70 * smooth(-0.9, 0.0, np.sin(th))                        # over the hills it has less to shine on
+    a = away * smooth(0.0, 0.05, s) / (1 + 0.42 * s) * (0.92 + 0.25 * (1 - be) / 2)
+    return a * np.exp(-1.2 * (rho / (0.026 + 0.066 * s)) ** 2), a * np.exp(-1.2 * (rho / (0.060 + 0.165 * s)) ** 2)
 
 
-def bloom(x, y, k):
-    """The lamp's own halo; when the light looks at us it opens."""
-    th = TAU * k / NB
-    f = max(0.0, math.sin(th)) ** 5
-    r = np.hypot(x - LAMP[0], y - LAMP[1])
-    return 0.30 * np.exp(-r / 6.0) + f * 0.95 * np.exp(-(r / 21.0) ** 1.5)
+def both(x, y, k):
+    """The two beams, one each way."""
+    a, b = beam(x, y, k), beam(x, y, k + NB)
+    return a[0] + b[0], a[1] + b[1]
 
 
 def rays(x, y):
-    """Fine threads of light and less light, all from the lamp: they come a little sooner or a little later than the middle of the beam.
-    So the palette's steps are not seen as steps."""
+    """Fine threads of light and less light, all from the lamp: (how much late each is, how bright)."""
     a = np.arctan2(y - LAMP[1], x - LAMP[0])
     r = np.hypot(x - LAMP[0], y - LAMP[1])
-    return 1.5 * (noise(a * 34 + 200, r / 90.0, 1.0, 77) - 0.5) + 1.3 * (noise(a * 90 + 700, r / 60.0, 1.0, 78) - 0.5)
+    late = 2.0 * (noise(a * 34 + 200, r / 90.0, 1.0, 77) - 0.5) + 1.6 * (noise(a * 90 + 700, r / 60.0, 1.0, 78) - 0.5)
+    haze = fbm(x + 30, y * 1.8, (46, 20), 91, 3) - 0.5                        # breath in the air
+    return late * smooth(6, 30, r), 1 + 0.55 * (noise(a * 60 + 300, r / 70.0, 1.0, 79) - 0.5) + 0.9 * haze
+
+
+def shared(P, n, x, y, gain=2.2):
+    """n histories for the rows of P (pixels, frames, 3), and every pixel one of the two that it lies between, by a dither: so an edge
+    in the light is a thinning of dots, and nowhere a step."""
+    m = len(P)
+    L = F.oklab(P).reshape(m, -1) / math.sqrt(P.shape[1])
+    move = (P.max(1) - P.min(1)).max(-1)
+    cen = F.kmeans(L, n, limit=12000, weight=0.25 + move)
+    a = F.assign(L, cen)
+    mean = np.stack([P[a == k].mean(0) if (a == k).any() else P[0] * 0 for k in range(len(cen))])
+    e = L - cen[a]
+    b = F.assign(L + gain * e, cen)
+    v = cen[b] - cen[a]
+    q = (e * v).sum(-1) / np.maximum((v * v).sum(-1), 1e-9)
+    q0 = 0.5 / (1 + gain)
+    f = np.clip((q - q0) / (0.5 - q0), 0, 1) * 0.5
+    a = np.where((b != a) & (q > 0.14) & (f > F.BAYER4[y % 4, x % 4]), b, a)    # (never with one far off: that is a stray spark)
+    return mean[a]
+
+
+def played(s, group, w, frames, mask, n):
+    """Pictures of a window's own pixels, NB of them, shown as n colours: `shared`, then the kit's own way."""
+    frames = np.asarray(frames, np.float32)
+    q = s.small(w)
+    on = mask[q] & ((frames.max(0) - frames.min(0)).max(-1) > 0.035)
+    yy, xx = np.nonzero(on)
+    frames[:, yy, xx] = shared(frames[:, yy, xx].transpose(1, 0, 2), n, xx, yy).transpose(1, 0, 2)
+    free = np.zeros((240, 320), bool)
+    free[q] = on
+    s.animate(group, w, lambda X, Y, k: (up(frames[k]), np.ones(X.shape, np.float32)), len(frames), n, MSB, free=free)
+
+
+CREAMY = rgb8("#fff4d4")
 
 
 def sweep(s):
@@ -762,31 +864,28 @@ def sweep(s):
     w = s.win(9, 9, 311, HZN)
     x, y = pixels(w)
     base = s.down(s.rgb[w])
-    lum = base.mean(-1)
     cloudy = np.clip(s.misty[s.small(w)] * 5, 0, 1)
-    shine = [rgb8(c) for c in ("#0c3a58", "#2c7c94", "#86c4c4", "#f0eecc", "#fffbe8")]
-    late = rays(x, y)
+    late, bright = rays(x, y)
+    r = np.hypot(x - LAMP[0], y - LAMP[1])
+    calm = 1 - 0.34 * smooth(14, 4, box(x, y, 134, 25, 292, 43, 6))              # behind the words it holds back a little
     frames = []
     for k in range(NB):
-        i = beam(x, y, k + late) * (1 + 0.7 * cloudy) + bloom(x, y, k)
-        a = 1 - np.exp(-1.45 * i)
-        a = np.maximum(a - 0.05, 0) / 0.95
-        c = ramp(shine, a)
-        frames.append(up(base + (1 - 0.6 * base) * c * smooth(0, 0.55, a)[..., None] * (0.35 + 0.55 * a)[..., None]))
-    s.beamframes = (w, frames)
-    free = np.zeros((240, 320), bool)
-    free[s.small(w)] = s.air[s.small(w)]
-
-    def fn(X, Y, k):
-        return frames[k], np.ones(X.shape, np.float32)
-    s.animate("beam", w, fn, NB, 57, MSB, free=free)
+        core, soft = both(x, y, k + late)
+        f = max(0.0, math.sin(math.pi * k / NB)) ** 6                         # when it looks at us
+        core = 1.0 * core * bright * (1 + 0.5 * cloudy) + f * 0.88 * np.exp(-(r / 15.0) ** 1.4)
+        soft = 0.62 * soft * bright * (1 + 1.3 * cloudy) + f * 0.74 * np.exp(-(r / 36.0) ** 1.8) + 0.26 * np.exp(-r / 7.0)
+        core = core * calm
+        soft, core = np.clip(soft, 0, 0.9)[..., None], np.clip(core, 0, 0.95)[..., None]
+        c = base + (1 - base) * (rgb8("#5c8cac") * 0.55 + CREAMY * 0.25) * soft
+        frames.append(c * (1 - core) + CREAMY * core)
+    played(s, "beam", w, frames, s.air, 56)
 
 
 def spacing(dy):
     return 2.4 + 0.115 * dy
 
 
-def water(s):
+def water(s, first=False):
     """The swell: it comes to us, crest behind crest, each broken where it likes, and carries what shines over it in pieces."""
     w = s.win(9, HZN, 311, 232)
     x, y = pixels(w)
@@ -818,15 +917,23 @@ def water(s):
         m = np.round(m * 3)[..., None] / 3
         tint, hullk = tint * (1 - m) + rgb8(c) * m, np.maximum(hullk, m)
     deep = np.clip(dy / 100, 0, 1)
-    base = ramp(["#3a7484", "#235a70", "#144460", "#0d304c", "#09223c"], np.round(deep ** 0.7 * 8) / 8)
+    base = ramp(["#4c7480", "#2c5a6e", "#174460", "#0f304c", "#0b233e"], np.round(deep ** 0.7 * 8) / 8)
     base = base * (1 - hullk) + tint
     far = near > 2
     base = np.where(far[..., None], base, rgb8("#0d2c46") * 0.55 + base * 0.45)
     amp = np.where(far, amp, 1 / 3)
     sh = s.shoreq[s.small(w)]                                                 # how far from the rocks, in pixels
     foamy = noise(x, y, (3.0, 1.6), 31)
-    frames = []
-    for k in range(NW):
+    under = np.clip(y - 177, 0, None)
+    lane = np.exp(-(np.abs(x - 72 + jig * 1.5) / (7.0 + 0.40 * under)) ** 2.4)  # under the lamp: how much of its light the water turns to us
+    when = passes(x, np.maximum(y, 179)) - NB * 0.5
+    s.pathway = np.zeros((240, 320), bool)
+    s.pathway[s.small(w)] = (lane > 0.10) & (y > 172)
+    if first:
+        return
+    frames, lane_ = [], []
+    for k in range(NB):
+        k, turn = k, since(k, NB * 0.5 + 0.55 * when)
         ph = np.mod(q - k / NW, 1.0)                                          # 0 the crest's face, then its back
         crest = np.exp(-((ph - 0.20) / 0.11) ** 2)
         trough = np.exp(-((ph - 0.66) / 0.20) ** 2)
@@ -839,8 +946,12 @@ def water(s):
         f = smooth(0.9, -0.9, sh - reach * (0.35 + 1.2 * foamy))
         lace = 0.45 * smooth(1.2, 0.0, np.abs(sh - reach * 1.5 - 1.5 * foamy)) * (foamy > 0.45)
         c = lerp(c, np.broadcast_to(rgb8("#a8d4e4"), c.shape), np.maximum(f * 0.80, lace))
-        frames.append(up(np.clip(c, 0, 1)))
-    s.waterframes = (w, frames)
+        if k < NW:
+            frames.append(up(np.clip(c, 0, 1)))
+        light = lane * np.exp(-(turn / 7.0) ** 2)                             # the crests catch it first and keep it longest: broken, and it goes with them
+        p3 = np.mod(q2 - k / NW + 0.5 * (noise(u, P, (1.7, 0.8), 71) - 0.5), 1.0)
+        on = smooth(0.62, 0.30, np.abs(p3 - 0.5) * 2 - 0.75 * light + 0.35) * smooth(0.04, 0.30, light)
+        lane_.append(c * (1 - 0.94 * on[..., None]) + CREAMY * 0.94 * on[..., None] + rgb8("#3c6480") * (0.5 * light * (1 - on))[..., None])
     free = np.zeros((240, 320), bool)
     free[s.small(w)] = s.sea[s.small(w)]
 
@@ -848,11 +959,13 @@ def water(s):
         return frames[k], np.ones(X.shape, np.float32)
     m = np.zeros((240, 320), bool)
     m[s.small(w)] = near < 2
-    for h, n in ((0, 6), (1, 10), (2, 6), (3, 6)):                             # each hue its own colours: the many gold would eat the few blue
+    played(s, "path", w, np.clip(lane_, 0, 1), s.sea & s.pathway, 13)
+    free &= ~s.pathway
+    for h, n in ((0, 6), (1, 7), (2, 5), (3, 5)):                             # each hue its own colours: the many gold would eat the few blue
         g = m.copy()
         g[s.small(w)] &= (hue == h) | ((hue == 4) & (h == 1))
         s.animate("mirror%d" % h, w, fn, NW, n, MSW, free=free & g)
-    s.animate("water", w, fn, NW, 20, MSW, free=free & ~m)
+    s.animate("water", w, fn, NW, 15, MSW, free=free & ~m)
 
 
 WATERHUES = [rgb8(h) for h in ("#e84c38", "#ffb848", "#38c878", "#6cc0ff", "#ffe8b0")]
@@ -865,7 +978,7 @@ def reflections(s):
         m.append((145 + 11.0 * j, 183, (22, 32, 46, 52, 48, 50, 34, 26)[j], 3.6, (0, 3, 2, 1, 0, 1, 2, 0)[j], 1.0))
     for j in range(5):
         m.append((244 + 9.6 * j, 155, (15, 24, 28, 24, 16)[j], 2.6, (2, 1, 0, 3, 2)[j], 1.0))
-    m += [(235, 184, 20, 3.0, 1, 1.0), (102, 176, 40, 4.4, 1, 1.0), (130, 170, 52, 4.4, 1, 1.0), (72, 184, 46, 5.5, 4, 1.0)]
+    m += [(264, 216, 16, 5.0, 1, 1.0), (300, 214, 18, 4.0, 1, 1.0), (235, 184, 20, 3.0, 1, 1.0), (102, 176, 40, 4.4, 1, 1.0), (130, 170, 52, 4.4, 1, 1.0), (72, 184, 46, 5.5, 4, 1.0)]
     m += [(a, HZN, 11, 0.8, 1, 1.0) for a, b in s.far]
     s.mirror = m
     s.shades = [(147, 224, 181, 17, "#38101c", 0.95), (241, 287, 154, 9, "#0c1c40", 0.9), (0, 164, 176, 22, "#061828", 0.8)]
@@ -944,14 +1057,14 @@ def lamps(s):
 
 def lamproom(s):
     w = s.win(TX - 9, 39, TX + 9, 57)
-    s.animate("lens", w, lambda X, Y, k: lens(X, Y, k), NB, 6, MSB, free=s.glassy)
+    s.animate("lens", w, lambda X, Y, k: lens(X, Y, k), NB, 5, MSB, free=s.glassy)
 
 
 def passes(x, y):
     """The frame at which the light goes over a place on the water or the ground (its foot at y)."""
     cx, foc = CAM
     z = 51.0 / np.maximum(y - HZN, 1.5)
-    return np.mod(np.arctan2(1 - z, (x - cx) / foc * z - (LAMP[0] - cx) / foc) / TAU * NB, NB)
+    return np.mod(np.arctan2(1 - z, (x - cx) / foc * z - (LAMP[0] - cx) / foc) / math.pi * NB, NB)
 
 
 def since(k, t0):
@@ -959,75 +1072,72 @@ def since(k, t0):
 
 
 def sparks(s):
-    """What the light finds as it goes round: snowflakes in the air, that shine while they fall through it, and ripples on the water. All dark till then."""
+    """What the light finds as it goes round: snowflakes in the air, that blaze while they fall through it, and ripples on the water. All dark till then."""
     rng = np.random.default_rng(17)
+    T = 3.5                                                                   # frames a flake is in one place: 16 moments in the half turn
     t0 = np.full((240, 320), -1.0, np.float32)
     x, y = pixels(s.win(9, 9, 311, HZN))
-    reach = np.stack([beam(x, y, k) for k in range(NB)])
+    reach = np.stack([both(x, y, k)[1] for k in range(NB)])
     top, when = reach.max(0), reach.argmax(0)
     s.beamtop = np.zeros((240, 320), np.float32)
     s.beamtop[9:int(HZN), 9:311] = top
     misty = np.abs(s.misty)[9:int(HZN), 9:311]
     n = 0
-    while n < 165:
-        a, b = rng.uniform(14, 306), rng.uniform(14, 112)
+    while n < 270:
+        a, b = rng.uniform(12, 308), rng.uniform(12, 108)
         i, j = int(b) - 9, int(a) - 9
-        if top[i, j] < 0.22 or math.hypot(a - LAMP[0], b - LAMP[1]) < 34 or misty[i, j] > 0.03:
+        if top[i, j] < 0.30 or math.hypot(a - LAMP[0], b - LAMP[1]) < 20 or misty[i, j] > 0.03:
             continue
         n += 1
-        k = int(when[i, j]) // 2 * 2
-        if 26 < k < 60:
-            continue
+        m = round(when[i, j] / T)
         for q in (-1, 0, 1):
             yy, xx = int(b + 3 * q), int(a - 0.8 * q)
-            if 9 <= yy < HZN and s.air[yy, xx]:
-                t0[yy, xx] = (k + 2 * q) % NB
-                if n % 4 == 0 and s.air[yy, xx + 1]:
-                    t0[yy, xx + 1] = (k + 2 * q) % NB
+            for e in range(2 if n % 3 == 0 else 1):
+                if 9 <= yy < HZN and 9 <= xx + e < 311 and s.air[yy, xx + e]:
+                    t0[yy, xx + e] = (m + q) % 16 * T
     w = s.win(9, HZN, 311, 232)
     x, y = pixels(w)
     dy = y - HZN
     sp = spacing(dy)
     u, P = (x - 130) / sp, np.log(sp / 2.4) / 0.115
     ph = np.mod(2 * P + 0.9 * (noise(u, P, (3.0, 1.2), 44) - 0.5), 1.0)
-    under = np.exp(-((x - 72) / (7 + 0.10 * dy)) ** 2) * (y > 176)
-    dash = (np.abs(ph - 0.5) < 0.17 + 0.10 * under) & (noise(u, 2 * P, (1.5, 0.9), 47) > 0.67 - 0.30 * under) & (dy > 5) & (s.clearwater[s.small(w)] | (under > 0.6))
-    k = np.round(passes(x, y) / 2) * 2 % NB
-    k = np.where((k > 34) & (k < 56), -1, k)
+    dash = (np.abs(ph - 0.5) < 0.18) & (noise(u, 2 * P, (1.5, 0.9), 47) > 0.62) & (dy > 5) & s.clearwater[s.small(w)] & ~s.pathway[s.small(w)]
+    k = np.round(passes(x, y) / T) % 16 * T
     t0[s.small(w)] = np.where(dash & s.sea[s.small(w)], k, t0[s.small(w)])
-    t0 = np.where((t0 > 28) & (t0 < 60), -1, t0)                              # (a colour for each moment, so only the moments that matter)
     free = t0 >= 0
-    t2 = up(t0)
     w = s.win(9, 9, 311, 232)
-    tt, v = t2[w], up(s.down(s.rgb))[w]
+    tt, v = up(t0)[w], up(s.down(s.rgb))[w]
+    rest = lerp(v, rgb8("#0c2844"), 0.7)
 
     def fn(X, Y, k):
         d = since(k, tt)
-        b = np.select([(d >= 0) & (d < 2), (d == -1) | (d == 2), (d == -2) | (d == 3)], [1.0, 0.45, 0.16], 0.0)
-        rest = lerp(v, rgb8("#0c2844"), 0.7)
-        return lerp(rest, np.broadcast_to(rgb8("#e4f8f0"), v.shape), b * 0.92), np.ones(X.shape, np.float32)
-    s.animate("sparks", w, fn, NB, 17, MSB, free=free)
+        b = np.where(np.abs(d) < T / 2 + 0.01, 1.0, 0.52 * np.exp(-(d / 4.5) ** 2))
+        return lerp(rest, np.broadcast_to(rgb8("#fffcec"), v.shape), b), np.ones(X.shape, np.float32)
+    s.animate("sparks", w, fn, NB, 16, MSB, free=free)
 
 
 def lit(s):
-    """And what is white where it passes: the crests of the drifts, the snow on the stones, the boats and the jetty."""
+    """And what stands where it passes: the crests of the drifts, the snow on the stones, the boats and the jetty, the sails."""
     v = s.down(s.rgb)
     y, x = np.mgrid[0:240, 0:320].astype(np.float32)
     lum = v.mean(-1)
-    white = (lum > 0.70) & (v[..., 2] > v[..., 0] + 0.03) & ~s.air & ~s.sea & (y > HZN) & ~((x > 52) & (x < 148) & (y < 135)) & ~((x > 190) & (x < 215) & (y < 165)) & ~((x > 246) & (x < 263) & (y < 146))
-    t0 = 27.0 - np.clip((x - 8) / 150, 0, 1) * 25 + 5 * (noise(x, y, (26, 7), 61) - 0.5)
-    t0 = np.where((x > 137) & (y > 141) | (x > 150), 2.0, t0)
-    t0 = np.where((x > 228) & (y < 158), 62.0, t0)
-    t0 = np.where((x > 206) & (y > 158) & ~((x < 226) & (y < 180)), 5.0, t0)
-    t0 = np.where(t0 > 60, 62, np.round(t0 / 3.6) * 3.6)
+    solid = ~s.air & ~s.sea
+    white = (lum > 0.68) & (v[..., 2] > v[..., 0] + 0.03) & solid & (y > HZN) & ~((x > 52) & (x < 148) & (y < 135)) & ~((x > 190) & (x < 215) & (y < 165)) & ~((x > 246) & (x < 263) & (y < 146))
+    sail = s.sails & solid
+    t0 = 47.0 - np.clip((x - 8) / 150, 0, 1) * 42 + 8 * (noise(x, y, (26, 7), 61) - 0.5)
+    t0 = np.where((x > 137) & (y > 141) | (x > 150), 3.0, t0)
+    t0 = np.where((x > 228) & (y < 158), 54.0, t0)
+    t0 = np.where((x > 206) & (y > 158) & ~((x < 226) & (y < 180)), 10.0, t0)
+    t0 = np.where(t0 < 50, np.round(t0 / 8) * 8, 54)
     s.white = white
-    tone = np.where((lum > 0.82)[..., None], rgb8("#e0f2f4"), rgb8("#bcdcee"))
-    t2, tone = up(t0), up(tone)
+    tone = np.where((lum > 0.82)[..., None], rgb8("#dceef2"), rgb8("#b4d4ea"))
+    tone = np.where(sail[..., None], np.where((lum > 0.30)[..., None], rgb8("#a8502c"), rgb8("#7c3420")), tone)
+    t2, tone, gain = up(t0), up(tone), up(np.where(sail, 0.40, 0.85))
 
     def fn(X, Y, k):
-        b = np.exp(-(since(k, t2) / 2.8) ** 2) * 0.72
-        return tone + (1 - tone) * rgb8("#fff2c8") * b[..., None], np.ones(X.shape, np.float32)
-    s.animate("lit", s.all, fn, NB, 8, MSB, free=white)
+        b = np.exp(-(since(k, t2) / 4.6) ** 2) * gain
+        return tone + (1 - tone) * rgb8("#fff0c4") * b[..., None], np.ones(X.shape, np.float32)
+    s.animate("lit", s.all, fn, NB, 10, MSB, free=white | sail)
 
 
 def smoke(s):
@@ -1052,7 +1162,7 @@ def smoke(s):
 
 def flurry(s):
     """Snow near to us, soft and slow, in front of the night. Two tones of night it may be seen against, and nowhere else."""
-    N, S_ = 6, 2
+    N, S_ = 5, 2
     rng = np.random.default_rng(23)
     lab, bk = np.full((240, 320), -1, np.int32), np.zeros((240, 320), np.int32)
     v = s.down(s.rgb)
@@ -1066,7 +1176,9 @@ def flurry(s):
     ok = d.min(0) < 0.055
     yy = np.arange(240)[:, None]
     ok[:72, 270:] = False
-    ok &= s.clearwater & ~s.hide & (s.beamtop < np.where(yy > 66, 0.34, 0.30))
+    ok &= np.hypot(np.arange(320)[None] - LAMP[0], yy - LAMP[1]) > 54
+    ok &= ~s.pathway
+    ok &= s.clearwater & ~s.hide & (s.beamtop < np.where(yy > 70, 0.36, 0.26))
     ok[:9], ok[232:], ok[:, :9], ok[:, 311:] = False, False, False, False
     for t in range(900):
         x, y, q, sw = rng.uniform(10, 310), rng.uniform(4, 222), rng.uniform(0.8, 2.6), rng.uniform(0, TAU)
@@ -1091,7 +1203,7 @@ def flurry(s):
     def fn(X, Y, k):
         b = np.where(np.mod(k - lab2, N) == 0, 0.80, 0.0)
         return lerp(bg, np.broadcast_to(rgb8("#dcecf8"), bg.shape), b), np.ones(X.shape, np.float32)
-    s.animate("snow", s.all, fn, N, 12, 95, free=free)
+    s.animate("snow", s.all, fn, N, 10, 95, free=free)
 
 
 def masks(s):
@@ -1160,7 +1272,9 @@ def cat(X, Y, at, tail=0.0, head="left", eyes="open", ear=0.0):
             f(ellipse(u, v, (ex - (0.3 if side else 0), -0.9), 0.5, 1.2), BLACK, tone=flat(0), outline=0)
     f(np.maximum(np.abs(y + 14.3 - 0.10 * (x + 3)) - 1.35, np.abs(x + 2.4) - 5.0), RED[1:], tone=np.clip(0.62 + 0.05 * x + 0.25 * np.sin(x * 2.0), 0, 1), outline=0.5)
     f(taper(x, y, (1.6, -13.4), (3.6, -8.4), 1.2, 1.6), RED[1:], tone=np.clip(0.60 + 0.25 * np.sin(y * 2.0), 0, 1), outline=0.5)
-    return figure(P, X, Y, outline=0.7, line_=(0.13, 0.04, 0.06))
+    c, a = figure(P, X, Y, outline=0.7, line_=(0.13, 0.04, 0.06))
+    near = smooth(-7, 9, x)[..., None] * smooth(2, -20, y)[..., None]          # the tree's light on her back and her ear
+    return np.clip(c * (1 + 0.16 * near) + np.array([0.09, 0.05, 0.0]) * near, 0, 1), a
 
 
 FEATHER = ("#6c84a8", "#c0d0e0", "#ffffff")
@@ -1303,7 +1417,9 @@ def players(s):
         "visit": [(1, 420), (2, 260), (3, 220), (4, 2400), (5, 170), (4, 1500), (6, 1700), (5, 170), (4, 1200), (3, 240), (2, 260), (1, 500), (0, 100)]})
     n = (235.0, 151.0)
     s.clip("lantern", s.win(n[0] - 7, n[1], n[0] + 7, n[1] + 12), crisp(lambda X, Y, k: lantern(X, Y, n, (0, 7, 13, -7, -13)[k])), 5, {
-        "sway": [(0, 260), (1, 300), (2, 620), (1, 300), (0, 260), (3, 300), (4, 620), (3, 300)]}, hold="sway")
+        "sway": [(0, 260), (1, 300)]})                                       # (Harbour.compile puts it into the boat)
+    s.clip("noel", s.win(132, 76, 246, 188), lambda X, Y, k: nobody(X), 5, {
+        "sway": [(0, 420), (1, 460), (2, 980), (1, 460), (0, 420), (3, 460), (4, 980), (3, 460)]}, hold="sway")
     z = s.panes[0]
     s.clip("skipper", s.win(z[0] - 1, z[1] - 1, z[2] + 1, z[3] + 1), crisp(lambda X, Y, k: skipper(X, Y, z, *((9, 0), (3.6, 0), (0.6, 0), (0.6, 1))[k]) if k else nobody(X)), 4, {
         "tea": [(1, 260), (2, 1700), (3, 900), (2, 1500), (3, 1100), (2, 900), (1, 260), (0, 100)]})
@@ -1347,6 +1463,7 @@ def build():
     glows(s)
     shore(s)
     lamps(s)
+    water(s, True)
     lamproom(s)
     smoke(s)
     sparks(s)
@@ -1377,6 +1494,6 @@ if __name__ == "__main__":
             for c in s.clips_:
                 q = s.small(c["win"])
                 s.sheet(sys.argv[2] + "/c-%s.png" % c["name"], [dict(crop=(q[1].start, q[0].start, q[1].stop, q[0].stop), poses={c["name"]: k}) for k in range(c["poses"])], 6, 8)
-            s.sheet(sys.argv[2] + "/turn.png", [dict(line=0, sec=q * MSB / 1000 + 0.01) for q in range(0, 64, 4)], 4, 1)
+            s.sheet(sys.argv[2] + "/turn.png", [dict(line=0, sec=q * MSB / 1000 + 0.01) for q in range(0, NB, 4)], 4, 2)
         else:
             s.save()

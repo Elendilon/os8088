@@ -37,12 +37,30 @@ Fireside's binary is the same, byte for byte, with and without this.
 **Two decks.** Video memory is the page at 0, the page at 19,200, and behind them a half each, 13,568 addresses, for a card's cels. A deck is a page, its half, and a claim (the head and the rest of the cels).
 One is shown; the loader makes the next card on the other, plate, poses, cels and all, in what the shown one leaves of each refresh. `pc_deal` turns the page: the loader's deck is the show's, everything in it at its start.
 
-**The order.** (1) While a song plays: the next card is unpacked and made. (2) The song is over: the light goes, a sixteenth at a time, as fast as 64 colours a blank can follow (1.1 s), and in that silence, for a read stops the music, the file of the card AFTER the
-next is read, unless it is in memory still. (3) It is dark: the page is turned, the light comes up, the next song begins. Files stay in memory while there is room; the one given up is the one that is wanted latest (`pc_shed`).
+**The order.** (1) While a song plays: the next card is unpacked and made. (2) The song is over: in that silence, for a read stops the music, the file of the card AFTER the next is read, unless it is in memory still, by the card that is up, which moves on (`fi_hook`); then the light
+goes, a sixteenth at a time, as fast as 64 colours a blank can follow. (3) It is dark: the page is turned, the light comes up, the next song begins. Files stay in memory while there is room; the one given up is the one that is wanted latest (`pc_shed`).
 
 At the start the first card is shown as soon as its picture is unpacked; its file and the second's are read then, by the living picture, and the songs; then the music. Without music a card has 90 s.
 
-A blank takes 64 colours: some 4,100 clocks of its 7,100, with interrupts off, for a tick's handler has no room between.
+A blank takes 64 colours: some 4,100 clocks of its 7,100, with interrupts off, for a tick's handler has no room between. One that is met over 380 PIT counts late gets none (`PC_LATE`): they wait for the next one, a sixtieth of a second,
+where they would have met the picture's first lines. The loader stops 4,000 counts before a blank where Fireside's stops 2,600: that halves how often it happens.
+
+### 3.1 Measured
+
+On MartyPC, an IBM XT with a VGA (`os8088_xt_vga`, and `_sb` with an AdLib), under kern_big. Not run on a real machine, nor on kern_mega.
+
+| card | clusters | moving pixels | colours a refresh | memory |
+|---|---|---|---|---|
+| HEARTH | 44 | 35% | 32 | 102 KB |
+| TOWN | 45 | 46% | 26 | 102 KB |
+| TOYSHOP | 49 | 34% | 31 | 87 KB |
+| HARBOUR | 37 | 62% | 34 | 86 KB |
+| OAK | 45 | 34% | 31 | 85 KB |
+| TRAIN | 35 | 39% | 39 | 31 KB |
+
+The disk: 287 of 354 clusters with the program, the songs and `ASSOC.DAT`. The first picture 11 s after the double click, the music after 17. The next card lies ready 14 to 35 s after a card is shown; the shortest song has 72 s. A card's own load is 22 to 27% of the time
+in the mean, one refresh of the toyshop's 98%; none is missed once the next card is ready. While one is being made about 2 refreshes in 100 get their colours a refresh late. The page is turned 0.8 to 0.9 s after a song without a read, 4 to 5 with one (2.4 to 3.5 s of it reading, by the lit card).
+The heap has 9 to 47 KB free during the show, of 470 to 479.
 
 ## 4. The keys
 
@@ -53,5 +71,6 @@ A blank takes 64 colours: some 4,100 clocks of its 7,100, with interrupts off, f
 | script | rows | |
 |---|---|---|
 | `tests/postcard/pcplay.py` | `postcard-spk`, `postcard-fm` | the cards one after another on MartyPC's XT with a VGA: every finished frame against its document, pixel for pixel, while the next one is made and after; refreshes missed; the load; how long a page takes to turn; no read under a song; the claims after Esc. `--break pose` or `colour` must turn it red |
+| `tests/postcard/pckeys.py` | `postcard-keys` | every key, and Esc while the disk is read, while a card is made, while it gets dark |
 
 They stand on `tests/fireside/fslib.py` and `fsplay.py`'s `Judge`. MartyPC shows 400 of a 480-line mode's lines when its clock was not touched by the mode set: `os88marty.vga_relatch` puts that right, and a real card has no such thing.

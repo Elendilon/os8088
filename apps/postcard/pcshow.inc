@@ -7,7 +7,8 @@
 ;
 ; Under a song nothing is read, for a read stops the music (fiload.inc fi_hook). So, a card at a time:
 ;   while its song plays    the next card is unpacked and made on the other page (fi_enter, with [pc_now] = 0)
-;   the song is over        the light goes, and in that silence the file of the card after the next is read, if it is not in memory yet
+;   the song is over        in that silence the file of the card after the next is read, if it is not in memory yet, by the card that is up;
+;                           then the light goes
 ;   it is dark              the page is turned, the light comes up, the next song begins
 ; =============================================================================
 
@@ -333,12 +334,13 @@ pc_run:
     mov byte [pc_skip], 0
     mov byte [fi_goto], 0FFh
     call pc_hush
-    call pc_fall
     mov al, [pc_ready]
     call pc_after
-    call pc_fetch               ; (while it gets dark)
+    call pc_fetch               ; (by the card that is up, alive still: the dark is no longer than the light's going and coming)
     jc .left
     call fi_again
+..@fi_t_fall:
+    call pc_fall
     call pc_black
     jc .left
     call fi_first
