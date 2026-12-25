@@ -68,3 +68,20 @@ Do not edit any file but yours. No commits, no make, no emulator. No makers' nam
 
 Finish with, in under 25 lines: the budget lines `save` printed; what you moved; what you think is weak; what painting it taught you
 about the design (does the hook read? is there room for it?); kit faults.
+
+## The second pass (section 13): two takes of HANG EIGHT at the beach
+
+Everything above holds, with these changes. The owner liked the WATER of `outtheback.py` and the WATER AND BEACH of
+`hightide.py`, and OCHO of `hangeight.py`; look at `out/*-story.png` for all three first. Take their code freely (copy into
+your own file; import nothing from them): `outtheback.py`'s `class Art` (indices painted straight, one ramp a material: use it
+from the start), its cut waterline, light shafts and clouds; `hightide.py`'s beach (one run of heights and textures, a front
+and a tide line, wet sand, the ball's path taken from the same front function); `hangeight.py`'s Ocho, his skin run, his
+suckers, his eyes, his arms as rails, his fins and bare tips.
+- **He refused human flippers.** "Humans don't twist well." Every flipper is on the end of one of Ocho's arms, and the arm must flow into it: a last
+  curl of suckers gripping the foot pocket. People are victims and spectators; none of them flips.
+- The paddles are loved. Eight, each its own: two yellow (his own), blue, green, orange, red and white, a child's with a duck on it, and a canoe
+  paddle. Where the frogman's black one is asked for, it takes the red one's place. BIG, clearly fins: foot pocket, ribs, spread blade.
+- Resting main fins: about 19 pixels between their tips. Other gaps 24 or more.
+- The ball needs a dark outline where the picture is busy: `t.ball_edge = True` draws one.
+- `t.water(..., blend=0.45)` is crisper than the default. Readable words in font F5. `t.scene_cast = {scene id: cast}` changes who is there in a mood.
+- Ocho is the hero: at least six faces. He should be seen, or an arm of his doing something in character, in every panel.

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Surf table storyboards</title>
-<meta name="claude:search" content="Six concepts for a surf and beach pinball table in the Floppy Flipper game: Out the Back, High Tide, The Green Room, Longboard, Hang Eight and Riptide. Each has a storyboard of live pixel-art game screens with VGA palette animation, a camera to drive over the whole table, moods and events to fire, and notes on how it plays. Used to compare the designs and choose one.">
+<meta name="claude:search" content="Concepts for a surf and beach pinball table in the Floppy Flipper game: two takes on Hang Eight, an octopus who steals swim fins, and the first round of six designs. Each has a storyboard of live pixel-art game screens with VGA palette animation, a camera to drive over the whole table, moods and events to fire, and notes on how it plays. Used to compare the designs and choose one.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -17,7 +17,8 @@ button{font:700 16px/1.2 Figtree,sans-serif;color:var(--ink);background:var(--sa
 button:hover{background:#fff0cd}button[aria-pressed=true]{background:var(--sun);color:#2a0b04}
 button:focus-visible,canvas:focus-visible{outline:3px solid var(--foam);outline-offset:3px}
 canvas{display:block;image-rendering:pixelated;background:#042b36}
-#pick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:24px 0 0}
+#pick{margin:24px 0 0}#pick p{margin:20px 0 8px;font-weight:700}
+#r2,#r1{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}#r1{grid-template-columns:repeat(6,minmax(0,1fr))}#r1 button{border-radius:10px 10px 0 0}#pick #r2 button{border-radius:10px}#r2 span{font-size:20px}#r2 img{max-height:46vh;object-fit:cover}
 #pick button{padding:0;overflow:hidden;text-align:start;background:var(--deep);color:var(--foam);border-radius:10px 10px 0 0;display:flex;flex-direction:column}
 #pick img{width:100%;aspect-ratio:4/3;display:block;image-rendering:pixelated}
 #pick span{padding:9px 11px 11px;font-size:16px;line-height:1.2}
@@ -43,11 +44,11 @@ figcaption{padding-top:9px;max-width:44ch}figcaption b{display:block;font-size:1
 td,th{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid #cfdcd8}thead th{font:400 18px/1.1 Shrikhand,serif}
 #cmp p{max-width:72ch;margin:20px 0 0}
 @media(max-width:1000px){#rig .in{grid-template-columns:minmax(0,1fr) auto}#ctl{grid-column:1/-1}#whole{height:auto;width:clamp(76px,16vw,150px)}}
-@media(max-width:820px){#pick{grid-template-columns:repeat(3,minmax(0,1fr))}#lead{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:480px){#pick{gap:8px}#pick span{font-size:14px;padding:7px 8px 9px}}
+@media(max-width:820px){#r1{grid-template-columns:repeat(3,minmax(0,1fr))}#lead{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#r1,#r2{gap:8px}#pick span{font-size:14px;padding:7px 8px 9px}}
 </style></head><body>
-<header><div class="in"><h1>Six surf tables</h1><p>First-pass concepts for Floppy Flipper. Every picture below is a screen the player would see, 320 by 200, playing live. The water, the light and the lamps move by VGA palette animation. The ball, the fins, the characters and a few big props are drawn. The ball follows a set path: none of these has been played yet.</p>
-<div id="pick" role="group" aria-label="Table"></div></div></header>
+<header><div class="in"><h1>Hang Eight, at the beach</h1><p>The surf table for Floppy Flipper, second round: the octopus does all the flipping, and the people are who he takes the fins from. Every picture below is a screen the player would see, 320 by 200, playing live. The water, the light and the lamps move by VGA palette animation. The ball, the fins, the characters and a few big props are drawn. The ball follows a set path: none of these has been played yet.</p>
+<div id="pick" role="group" aria-label="Table"><div id="r2"></div><p>The first round, for reference</p><div id="r1"></div></div></div></header>
 <main>
 <section id="sheet"><div class="in"><div id="lead"><h2 id="name"></h2><p id="tag"></p></div><div id="board"></div></div></section>
 <section id="rig"><div class="in">
@@ -59,7 +60,7 @@ td,th{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom
 <p class="lab">Fins and camera</p><div class="row"><button id="fl">Left fin</button><button id="fr">Right fin</button><button id="follow" aria-pressed="true">Follow the ball</button><button id="still" aria-pressed="false">Freeze</button></div></div>
 </div></section>
 <section id="play"><div class="in" id="words"></div></section>
-<section id="cmp"><div class="in"><h2>Side by side</h2><!--VERDICT--></div></section>
+<section id="cmp"><div class="in"><h2>The two takes</h2><!--VERDICT--></div></section>
 </main>
 <script>var SURF={all:{},add(d){this.all[d.name]=d;this.got&&this.got(d)}};</script>
 <script>
@@ -94,7 +95,8 @@ const R0=()=>mul([[.8,-.6,0],[.6,.8,0],[0,0,1]],[[1,0,0],[0,.62,-.78],[0,.78,.62
 function roll(s,b){if(!s.at||Math.hypot(b[0]-s.at[0],b[1]-s.at[1])>60){s.at=b;s.R??=R0();return}
 const dx=b[0]-s.at[0],dy=(b[1]-s.at[1])*1.2,q=Math.hypot(dx,dy);if(q<.01)return;const a=q/8,ux=dy/q*-1,uy=dx/q,c=Math.cos(a),n=Math.sin(a),k=1-c;
 s.R=mul([[c+ux*ux*k,ux*uy*k,uy*n],[ux*uy*k,c+uy*uy*k,-ux*n],[-uy*n,ux*n,c]],s.R);s.at=b}
-function ball(buf,b,R){const X=Math.round(b[0]),Y=Math.round(b[1]),hue=[1,0,2,0,3,0];for(let j=0;j<14;j++)for(let i=0;i<16;i++){const x=(i-7.5)/8,y=(j-6.5)*1.2/8,q=x*x+y*y;if(q>=1)continue;const z=Math.sqrt(1-q),u=x*R[0][0]+y*R[1][0]+z*R[2][0],v=x*R[0][1]+y*R[1][1]+z*R[2][1],w=x*R[0][2]+y*R[1][2]+z*R[2][2];
+function ball(buf,b,R){const X=Math.round(b[0]),Y=Math.round(b[1]),hue=[1,0,2,0,3,0];if(D.ball_edge)for(let j=-1;j<15;j++)for(let i=-1;i<17;i++){const q=Math.hypot(i-7.5,(j-6.5)*1.2),xx=X+i-8,yy=Y+j-7;if(q>=8&&q<9.15&&xx>=0&&xx<D.w&&yy>=0&&yy<D.h)buf[yy*D.w+xx]=D.ball_edge}
+for(let j=0;j<14;j++)for(let i=0;i<16;i++){const x=(i-7.5)/8,y=(j-6.5)*1.2/8,q=x*x+y*y;if(q>=1)continue;const z=Math.sqrt(1-q),u=x*R[0][0]+y*R[1][0]+z*R[2][0],v=x*R[0][1]+y*R[1][1]+z*R[2][1],w=x*R[0][2]+y*R[1][2]+z*R[2][2];
 const h=Math.abs(v)>.93?0:hue[Math.min(5,mod(Math.atan2(u,w)/6.283185,1)*6|0)],l=-.42*x-.62*y+.66*z,s=l<.05?0:l<.42?1:l<.9?2:3,xx=X+i-8,yy=Y+j-7;if(xx>=0&&xx<D.w&&yy>=0&&yy<D.h)buf[yy*D.w+xx]=64+h*4+s}}
 function compose(o){const buf=D.buf;buf.set(D.px);
 for(const q of D.flippers){const p=o.fin(q);if(p)stamp(buf,p.x,p.y,p.w,p.h,p.px)}
@@ -121,7 +123,7 @@ if((dt||drag||tick.dirty)&&seen($('view')))rig(dt),tick.dirty=0}
 const press=(box,b)=>box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
 function btn(box,label,fn,on){const b=document.createElement('button');b.type='button';b.textContent=label;if(on!=null)b.setAttribute('aria-pressed',on);b.onclick=()=>{fn(b);tick.dirty=1};box.append(b)}
 function setFollow(v){follow=v;$('follow').setAttribute('aria-pressed',v)}
-async function show(id){const w=T.find(x=>x.id==id)||T[0];press($('pick'),$('pick').children[T.indexOf(w)]);
+async function show(id){const w=T.find(x=>x.id==id)||T[0];press($('pick'),$('pick').querySelectorAll('button')[T.indexOf(w)]);
 $('name').textContent=w.name;$('tag').textContent=w.tag;$('words').replaceChildren(...w.play.map(([h,p])=>{const d=document.createElement('div'),a=document.createElement('h3'),b=document.createElement('p');a.textContent=h;b.textContent=p;d.append(a,b);return d}));
 if(!SURF.all[w.id]){const p=document.createElement('p');p.textContent='Loading the pictures...';$('board').replaceChildren(p);D=null;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='tables/'+w.id+'.js';s.onload=ok;s.onerror=no;document.body.append(s)}).catch(()=>{p.textContent='The pictures did not load. Reload the page to try again.';throw 0})}
 const d=await prep(SURF.all[w.id]);if(show.want!=id)return;D=null;ev=null;pose={};clock=0;cam=0;spin={R:R0()};scene=d.scenes[0];setFollow(true);
@@ -132,7 +134,7 @@ const S=$('scenes'),E=$('events');S.replaceChildren();E.replaceChildren();
 d.scenes.forEach((s,i)=>btn(S,s.label,b=>{scene=s;press(S,b);$('note').textContent=s.note},!i));$('note').textContent=scene.note;
 d.events.forEach(e=>btn(E,e.label,()=>{ev={e,t:clock};if(e.note)$('note').textContent=e.note}));D=d;tick.dirty=1}
 const go=id=>{show.want=id;show(id).catch(e=>e&&console.error(e))};
-T.forEach(w=>{const b=document.createElement('button'),i=document.createElement('img'),s=document.createElement('span');i.src='tables/'+w.id+'.png';i.alt='';s.textContent=w.name;b.type='button';b.append(i,s);b.onclick=()=>{try{history.replaceState(null,'','#'+w.id)}catch{}go(w.id)};$('pick').append(b)});
+T.forEach(w=>{const b=document.createElement('button'),i=document.createElement('img'),s=document.createElement('span');i.src='tables/'+w.id+'.png';i.alt='';s.textContent=w.name;b.type='button';b.append(i,s);b.onclick=()=>{try{history.replaceState(null,'','#'+w.id)}catch{}go(w.id)};$('r'+w.round).append(b)});
 const hold=(b,k)=>{b.onpointerdown=()=>held[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>held[k]=0;b.onkeydown=e=>{if(e.key==' '||e.key=='Enter')held[k]=1};b.onkeyup=()=>held[k]=0};hold($('fl'),'left');hold($('fr'),'right');
 $('follow').onclick=()=>setFollow(!follow);$('still').setAttribute('aria-pressed',frozen);$('still').onclick=()=>{frozen=!frozen;$('still').setAttribute('aria-pressed',frozen)};
 const move=y=>{setFollow(false);cam=y;tick.dirty=1};
