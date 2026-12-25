@@ -9644,6 +9644,17 @@ Hercules's displays. Four causes, each a commit of the pass, each found by runni
   image that is not full; one that `FFK_WAITS` full walks have waited for is taken, its colours with it, as before
   round two. 16 bytes of 640K's code; 214 of its room left on the VGA. The flips (`fffeel.py`, MartyPC, 4.77 MHz, half
   refresh, 216 frames, before / now): plain 0 / 0 late, every card 0 / 1, Turbo 7 / 5.
+- **Attract's first lamps go by the launch.** As attract begins by itself after a game its page is on its way to the
+  displays for walks 1 to 4, and GAME OVER's page turns every five or six images by the clock: the walk's turns wait
+  `FFK_WAITS` full walks each. Which turn comes first, and where GAME OVER's last page began, are as the launch left
+  the clock. The levels' lamps are the leg's from image 2 when the lamps' turn is first, from image 4 when that page
+  began an image sooner, and at the latest from image 6: the loose things' turn at image 2, and image 5, the first
+  that is not full, tells the colours and has no turn (118.13). Before round two that image took the turn: image 5,
+  which `flipper-k640-attract-vga` asked for. A level's lamp the game had lit stands one image longer, 171 ms from
+  attract's first image for 143, once an attract, in that launch. The row's launch is the host's: with the mend above
+  it was red 3 runs of 8 (three launches met). It writes the walk's three words (`[ffk_lwait]`, `[ffk_cwait]`,
+  `[ffk_turn]`) as the worst launch leaves them and holds image 6: one game every run (8 of 8), and the turn as it was
+  before the mend is image 8 and red.
 - **A row's premise.** `ffk2.py --pages` opened help two images after VIDEO's third card, with the look told and its
   colours owed. A full image tells the colours nothing (118.13): on the VGA, with the view on its way, the look is told
   seven images after the card. The row waits for the look to be told. On the glass a card's look begins up to a sixth
