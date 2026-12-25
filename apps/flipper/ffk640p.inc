@@ -22,6 +22,7 @@ ffe_ride:
 ; so the view climbs with it, and for a lost ball the keyboard's
 ; -----------------------------------------------------------------------------
 ffk_where:
+    call ffk_pay                ; (an image's end: what shows a play clock reads the model's)
     mov si, ffs_x
     mov ax, [ffs_state]
     mov byte [ffe_hide], 0

@@ -299,6 +299,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                 if table == "k640":
                     m.write(g.eat("ffs_turbo"), struct.pack("<H", int(turbo)))
                     m.write(g.eat("ffs_heat"), b"\0\0")
+                    m.write(g.eat("ffp_tleft"), struct.pack("<2H", 1, 1))   # (its play clocks are owed: the next step is due)
                     m.write(g.eat("ffq") + A["FFQ_STEPS"], struct.pack("<H", 5 if turbo else 4))
                 if name == "cradled":
                     if not fffeel.cradle(m, g, frame, fl, i, key):

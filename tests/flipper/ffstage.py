@@ -56,15 +56,19 @@ class Stage:
         at = sorted(set(v for k, v in g.e.items() if "." not in k))
         self.gap = lambda a: next((b for b in at if b > a), a + 2) - a
         self.blocks = [(g.e["ffs_z0"], g.e["ffs_z1"] - g.e["ffs_z0"]), (g.e["ffx_z0"], g.e["ffx_z1"] - g.e["ffx_z0"])]
-        if table == "eh":                  # (the rules' clocks are owed: ffrules.inc)
-            assert g.e["ffp_tdue0"] == g.e["ffp_tleft"] + 2
-            self.blocks.append((g.e["ffp_tleft"], 4))
+        assert g.e["ffp_tdue0"] == g.e["ffp_tleft"] + 2  # (the rules' clocks are owed: ffrules.inc, ffk640r.inc)
+        self.blocks.append((g.e["ffp_tleft"], 4))
         self.size = sum(n for _, n in self.blocks)
         self.batch = min(48, LOGSIZE // self.size)
-        self.owed = {"mode_t", "save_t", "skill_t", "tilt_m"} if table == "eh" else set()
+        self.owed = {"mode_t", "save_t", "skill_t", "tilt_m"} if table == "eh" else {"mode_t", "save_t"}
 
     def w(self, name):
         return self.g.word(self.g.eat(name))
+
+    def kq(self, name, i=0):
+        """640K's constant `name`, its i-th word (the guest's own: ffq)"""
+        import ffk640
+        return self.g.word(self.g.eat("ffq") + ffk640.A["FFQ_" + name] + 2 * i)
 
     def poke(self, name, *words, size="H"):
         self.m.write(self.g.eat(name), struct.pack("<%d%s" % (len(words), size), *words))
@@ -165,6 +169,7 @@ class Stage:
             p("ffp_sg1", 0 if w("ffs_gate") else g.word(gate + A["FFH_CX0"]) + g.word(gate + A["FFH_CW"]))
             p("ffp_sb1", g.word(bank + 4) if any(m.read(g.eat("ffs_drops"), 4)) else 0)
             m.write(g.eat("ffq") + A["FFQ_STEPS"], struct.pack("<H", 5 if w("ffs_turbo") else 4))
+            p("ffp_tleft", 1); p("ffp_tdue0", 1)  # the play clocks: paid to here, and the next step with a ball loose is due
 
     def steps(self, keys, lay):
         """Play them. -> [[a value or None, by lay]], [[events]] a step"""
@@ -182,6 +187,14 @@ class Stage:
                 if self.owed:                     # a clock is what is stored less the steps owed
                     left, due = struct.unpack_from("<2H", b, to)
                     row = [max(0, x - (due - left)) if v and v[0] in self.owed else x for v, x in zip(lay, row)]
+                    if self.table == "k640":      # ...and 640K's heat what is stored and the steps owed at its rate
+                        k = {(v[0], v[1]): i for i, v in enumerate(lay) if v}
+                        c, heat = row[k["cards", 4]], row[k["heat", 0]]
+                        if row[k["turbo", 0]]:
+                            heat += (due - left) * self.kq("HEAT_UP", c)
+                        elif heat:
+                            heat = max(0, heat - (due - left) * (self.kq("HOT_DN", c) if row[k["hot", 0]] else self.kq("HEAT_DN")))
+                        row[k["heat", 0]] = heat
                 vals.append(row)
                 n = struct.unpack_from("<H", b, eo)[0]
                 evs.append(list(struct.unpack_from("<%dH" % (n // 2), b, eo + 2)))

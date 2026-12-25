@@ -45,7 +45,7 @@ TEST = Path(os.environ.get("FF_TESTDIR") or ROOT / "build/fftest")
 RATE = T.RATES
 STEPS = {"vga": 60000, "cga": 20000, "herc": 20000}
 SEEDS = {"vga": 8, "cga": 60, "herc": 8}     # ktrace.py's pair, which between them cross every event
-BATCH = 40                                    # ffeng.asm's FFE_TBATCH for this table
+BATCH = 38                                    # ffeng.asm's log (FFE_TBATCH x FFE_TSNAPM bytes) in steps of 640K's 108
 FIELDS = ["x", "y", "vx", "vy", "state", "timer", "fp0", "fp1", "fp2", "fp3", "pch", "pcv", "bug", "score", "drops",
           "gate", "ball", "mode", "mode_t", "cards", "lit", "turbo", "heat", "clip", "progs", "kb", "found|dlit|kick",
           "parts|bugn"]
@@ -151,15 +151,33 @@ def reader(g):
         "y vx vy state timer fp pch pcv bug_i bug_on score drops gate ball mode mode_t cards lit turbo heat clip progs "
         "kb found dlit kickback parts bugn t nev ev").split()}
     U = struct.unpack_from
+    # THE PLAY CLOCKS ARE OWED (ffk640r.inc, FLIPPER-SPEC 118.13): mode_t and the heat as the guest keeps them are
+    # behind by the steps since they were last paid - [ffp_tdue0] less [ffp_tleft], which the test table's list has,
+    # with `hot` for the rate the heat cools at. What the model has is what is stored less what is owed
+    owed = None
+    if any(a == g.e["ffp_tleft"] for a, _, _ in at_) and not os.environ.get("FF_NOOWED"):   # (FF_NOOWED: seen to fail without)
+        assert g.e["ffp_tdue0"] == g.e["ffp_tleft"] + 2
+        q = lambda k, i=0: g.word(g.eat("ffq") + T.A["FFQ_" + k] + 2 * i)      # noqa: E731
+        owed = dict(left=next(o for a, _, o in at_ if a == g.e["ffp_tleft"]), hot=where("hot"),
+                    up=[q("HEAT_UP", i) for i in range(4)], hdn=[q("HOT_DN", i) for i in range(4)], dn=q("HEAT_DN"))
 
     def read(b, o):
         w = lambda n, i=0: U("<H", b, o + at[n] + 2 * i)[0]       # noqa: E731
         s = lambda n: U("<h", b, o + at[n])[0]                    # noqa: E731
         d = lambda n: U("<i", b, o + at[n])[0]                    # noqa: E731
         c = [w("cards", i) for i in range(5)]
+        mode_t, heat = w("mode_t"), w("heat")
+        if owed:
+            left, due = U("<2H", b, o + owed["left"])
+            n = (due - left) & 0xFFFF
+            mode_t -= n if mode_t else 0
+            if w("turbo"):
+                heat += n * owed["up"][c[4]]
+            elif heat:
+                heat = max(0, heat - n * (owed["hdn"][c[4]] if U("<H", b, o + owed["hot"])[0] else owed["dn"]))
         snap = [U("<i", b, o)[0], d("y"), s("vx"), s("vy"), w("state"), s("timer")] + [w("fp", i) for i in range(4)] + [
             w("pch"), s("pcv"), w("bug_i") | w("bug_on") << 4, d("score"), d("drops"), w("gate"), w("ball"), w("mode"),
-            w("mode_t"), c[0] | c[1] << 2 | c[2] << 4 | c[3] << 6 | c[4] << 8, w("lit"), w("turbo"), w("heat"), w("clip"),
+            mode_t, c[0] | c[1] << 2 | c[2] << 4 | c[3] << 6 | c[4] << 8, w("lit"), w("turbo"), heat, w("clip"),
             w("progs"), w("kb"), w("found") | w("dlit") << 5 | w("kickback") << 6, w("parts") | w("bugn") << 4]
         n = w("nev") // 2
         return snap, w("t"), n, [w("ev", i) for i in range(min(n, 8))]
@@ -429,7 +447,7 @@ def pages(card):
             m.pause()
             m.write(g.eat("ffs_x"), struct.pack("<iihh", 176 * 256, 180 * 256, 0, 0))
             put("ffs_state", 7); put("ffs_clip", 0); put("ffs_timer", 30000); put("ffs_cards", *cards)
-            put("ffs_mode", mode); put("ffs_mode_t", 9000); put("ffs_turbo", turbo); put("ffs_heat", 0)
+            put("ffs_mode", mode); put("ffs_mode_t", 9000); put("ffs_turbo", turbo); put("ffs_heat", 0); put("ffp_tleft", 1, 1)   # (owed clocks: the next step is due)
 
         def attract():
             put("ffs_state", T.A["FFST_OVER"]); m.write(g.eat("ffa_auto"), b"\1")
@@ -833,6 +851,7 @@ def put_stage(g, f, edges):
         put("ffs_" + k, struct.pack(fmt, *v))
         if k in ("score", "kb", "ball"):   # (what the last step with events left, as the display kept it)
             put("ffkw_%s0" % k, struct.pack(fmt, *v)[:1 if k == "ball" else 4])
+    put("ffp_tleft", struct.pack("<2H", 1, 1))          # (the play clocks are owed: written, the next step is due - 118.13)
     if "x" in f:
         put("ffe_tjk", b"\1")
     if "bus_d" in f:                       # (the eighth of the bus it was in: no tick for a ball that was put there)
@@ -1486,6 +1505,7 @@ def looks(card):
             put("ffs_mode", mode)
             put("ffs_mode_t", 9000)
             put("ffs_turbo", turbo)
+            put("ffp_tleft", 1, 1)                 # (the play clocks are owed: the next step is due)
             put("ffs_tilted", tilt)
             bad = 0
             for i in range(24):

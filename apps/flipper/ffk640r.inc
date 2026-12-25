@@ -181,6 +181,103 @@ ffk_turbo_off:
     mov ax, FFEV_TURBOOFF << 8
     jmp ffp_emit
 
+; -----------------------------------------------------------------------------
+; THE PLAY CLOCKS ARE OWED, as Event Horizon's are (ffrules.inc; FLIPPER-SPEC 118.13).
+; The model takes a step from mode_t and save_t and moves the heat in every step
+; with the ball loose: three or four words looked at, 140 clocks, and 290 with
+; Turbo in. Here a step takes one from [ffp_tleft], the steps to the next one a
+; clock has something to do on - a program's end, the bar full, the bar cold -
+; and [ffp_tdue0] less that is what the three are owed. PAID (ffk_pay) before
+; anything reads or writes one: the step's events, Turbo's key, an image's end
+; (ffk_where) - so what shows them reads what the model has. ARMED (ffk_arm)
+; where one may have been set: behind a step's events, and on the step that was
+; due. A host that writes a clock writes both words 1: the next step is due.
+; -----------------------------------------------------------------------------
+; ffk_pay - the steps owed are paid. Clobbers AX, BX, CX, DX
+ffk_pay:
+    mov ax, [ffp_tleft]
+    mov cx, ax
+    xchg cx, [ffp_tdue0]
+    sub cx, ax                  ; CX = the steps owed
+    jz .r
+    mov ax, [ffs_mode_t]        ; (it comes to 0 on the step that is due, no sooner)
+    or ax, ax
+    jz .s
+    sub ax, cx
+    mov [ffs_mode_t], ax
+.s:
+    mov ax, [ffs_save_t]
+    sub ax, cx
+    jae .s1
+    xor ax, ax
+.s1:
+    mov [ffs_save_t], ax
+    mov bx, [ffs_cards + 2 * FFKD_TURBO]
+    shl bx, 1
+    cmp word [ffs_turbo], 0
+    je .cool
+    mov ax, [ffq + FFQ_HEAT_UP + bx] ; Turbo: the heat rises by the card
+    mul cx
+    add [ffs_heat], ax
+.r:
+    ret
+.cool:
+    mov ax, [ffq + FFQ_HEAT_DN]
+    cmp word [ffs_hot], 0       ; (tripped, it cools by the card, and slowly)
+    je .c1
+    mov ax, [ffq + FFQ_HOT_DN + bx]
+.c1:
+    mul cx
+    or dx, dx
+    jnz .cold
+    sub [ffs_heat], ax
+    ja .r
+.cold:
+    xor ax, ax
+    mov [ffs_heat], ax
+    mov [ffs_hot], ax
+    ret
+
+; ffk_arm - [ffp_tleft], [ffp_tdue0]: the steps to the next one a clock has something
+; to do on, nothing owed: the program's end; with Turbo in the step the bar is full on,
+; else the one it is cold on. Clobbers AX, BX, CX, DX
+ffk_arm:
+    mov cx, [ffs_mode_t]
+    or cx, cx                   ; (0: none runs - 65,535 steps)
+    jnz .h
+    dec cx
+.h:
+    mov ax, [ffs_heat]
+    mov bx, [ffs_cards + 2 * FFKD_TURBO]
+    shl bx, 1
+    cmp word [ffs_turbo], 0
+    je .cool
+    neg ax
+    add ax, [ffq + FFQ_HEAT_MAX]
+    mov bx, [ffq + FFQ_HEAT_UP + bx]
+    jmp short .div
+.cool:
+    or ax, ax
+    jz .set
+    cmp word [ffs_hot], 0
+    mov bx, [ffq + FFQ_HOT_DN + bx]
+    jne .div
+    mov bx, [ffq + FFQ_HEAT_DN]
+.div:
+    or bx, bx                   ; (no card: it does not move)
+    jz .set
+    dec ax                      ; AX / BX, up: the step it gets there on
+    xor dx, dx
+    div bx
+    inc ax
+    cmp ax, cx
+    jae .set
+    xchg ax, cx
+.set:
+    mov [ffp_tleft], cx
+    mov [ffp_tdue0], cx
+    ret
+
 ; =============================================================================
 ; ffp_rules - krules(S, keys), AND THE STEP'S END: ffp_step comes here by a jump
 ; and this returns for it, the keys kept for the next step ([ffs_lastkeys]).
@@ -198,19 +295,8 @@ ffp_rules:
     jne .held                   ; loose
 .play:
 ..@ffp_t_ball1:
-    mov ax, [ffs_mode_t]
-    or ax, ax
-    jnz .mode
-.m1:
-    mov ax, [ffs_save_t]
-    or ax, ax
-    jnz .save
-.m2:
-    mov ax, [ffs_turbo]
-    or ax, ax
-    jnz .hup
-    or ax, [ffs_heat]           ; (0 with Turbo off and the bar empty)
-    jnz .cool
+    dec word [ffp_tleft]        ; (the play clocks are owed: below)
+    jz .due
 .held:
     mov ax, [ffs_tilt_m]
     or ax, ax
@@ -227,15 +313,6 @@ ffp_rules:
     mov [ffs_lastkeys], al
 ..@ffp_t_step1:
     ret
-.save:
-    dec ax
-    mov [ffs_save_t], ax
-    jmp short .m2
-.mode:
-    dec ax
-    mov [ffs_mode_t], ax
-    jnz .m1
-    jmp .mend
 .tilt:
     dec ax
     mov [ffs_tilt_m], ax
@@ -247,40 +324,14 @@ ffp_rules:
     je .last1
 .evs:
     jmp .events
-.hup:                           ; Turbo: the heat rises by the card
-    mov bx, [ffs_cards + 2 * FFKD_TURBO]
-    shl bx, 1
-    mov ax, [ffq + FFQ_HEAT_UP + bx]
-    add ax, [ffs_heat]
-    cmp ax, [ffq + FFQ_HEAT_MAX]
-    jae .trip
-    mov [ffs_heat], ax
-    jmp short .held
-.cool:                          ; AX = the heat
-    mov dx, [ffq + FFQ_HEAT_DN]
-    cmp word [ffs_hot], 0       ; (tripped, it cools by the card, and slowly)
-    je .cl
-    mov bx, [ffs_cards + 2 * FFKD_TURBO]
-    shl bx, 1
-    mov dx, [ffq + FFQ_HOT_DN + bx]
-.cl:
-    sub ax, dx
-    ja .c1
-    xor ax, ax
-    mov [ffs_hot], ax
-.c1:
-    mov [ffs_heat], ax
-    jmp short .held
-.trip:
-    mov ax, [ffq + FFQ_HEAT_MAX]
-    mov [ffs_heat], ax
-    mov word [ffs_hot], 1
-    FFK_EMIT FFEV_HOT
-    call ffk_turbo_off
-    jmp .held
-.mend:                          ; a program's time is up
-    xor ax, ax
+.due:                           ; A CLOCK HAS SOMETHING TO DO ON THIS STEP: paid, it is
+    call ffk_pay                ; a program's time up, or the bar full (its last step
+    cmp word [ffs_mode_t], 0    ; cold is ffk_pay's own)
+    jne .d1
+    xor ax, ax                  ; a program's time is up
     xchg ax, [ffs_mode]
+    or ax, ax
+    jz .d1
     mov cl, al
     FP_EMIT FFEV_PROGEND, al
     cmp cl, FFKP_BOOTED
@@ -289,13 +340,25 @@ ffp_rules:
     mov [ffs_progs], ax
     inc ax
     mov [ffs_next_mode], ax
-    jmp .m1
+    jmp short .d1
 .run:
     dec cl                      ; run to its end: only then does it count
     mov ax, 1
     shl ax, cl
     or [ffs_progs], ax
-    jmp .m1
+.d1:
+    cmp word [ffs_turbo], 0
+    je .d2
+    mov ax, [ffq + FFQ_HEAT_MAX]
+    cmp [ffs_heat], ax
+    jb .d2
+    mov [ffs_heat], ax          ; Turbo trips
+    mov word [ffs_hot], 1
+    FFK_EMIT FFEV_HOT
+    call ffk_turbo_off
+.d2:
+    call ffk_arm
+    jmp .held
 .space:                         ; (AL is kept to .h2)
     test byte [ffs_lastkeys], FFI_PLUNGE
     jnz .h2
@@ -311,16 +374,19 @@ ffp_rules:
 .sp1:
     cmp word [ffs_turbo], 0
     je .sp2
+    call ffk_pay                ; (the heat's steps so far were Turbo's)
     call ffk_turbo_off
     jmp short .events           ; (an event of its own: the list is read)
 .sp2:
     cmp word [ffs_hot], 0
     jne .h2
+    call ffk_pay
     mov word [ffs_turbo], 1
     mov word [ffq + FFQ_STEPS], FFK_TURBO ; (five steps for four, from the next image)
     FFK_EMIT FFEV_TURBOON
 .events:
     ; --- the step's events, and those they raise --------------------------------
+    call ffk_pay                ; (they read the clocks, and may set them)
     xor ax, ax
     mov [ffp_add], ax
     mov [ffp_add + 2], ax
@@ -397,6 +463,7 @@ ffp_rules:
     mov [ffs_score], ax
     mov [ffs_score + 2], dx
 .r:
+    call ffk_arm                ; (a program begun, Turbo in or out, a card bought)
 .last:                          ; the step's end, from anywhere
     mov al, [ffs_keys]
     jmp .last1
