@@ -30,7 +30,9 @@ yawn, a tail) with the story's moments far apart, chance in what happens between
 
 ## 4. The disk
 
-354 clusters: the program about 20, the songs 17; the three scenes 312 together, none over 108.
+354 clusters: the program 14, the songs 16; HOME 122, THE TOWN 97, THE OLD OAK 104 (2026-12-25, after measuring: ours is within 4 to 8%
+of LZMA on a plate, and a mixing coder too slow for an 8088 would take 20% more off; so the bytes come from poses made out of poses, a smaller head, and
+pixels chosen to repeat, `firekit.thrift()`).
 
 ## 5. Stories to build
 

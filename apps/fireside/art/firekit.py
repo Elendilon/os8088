@@ -374,6 +374,41 @@ def kmeans(L, n, seed=8088, iters=20, fixed=None, limit=14000, weight=None):
 BAYER4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) + 0.5) / 16
 
 
+def thrift(idx, tgt, pal, art, may, tol, lit=6.5, copy=12.0, reach=64, lam=3.0):
+    """THE DISK'S FRIEND. A picture packs by what it repeats, and dithered colours next to each other in the palette repeat
+    nothing. Here a pixel may be ANY colour within `tol` (oklab, in every light at once) of what was painted, and the one is taken
+    that makes a copy of something above or beside it run on. idx (h, w) is changed in place; tgt (h, w, d) and pal (256, d):
+    colours as lab_() has them; art: the palette's colours it may use; may (h, w): pixels it may touch. 0.03 to 0.035 is not seen;
+    0.05 is, in small props."""
+    h, w = idx.shape
+    v, t, m, n = idx.reshape(-1), tgt.reshape(h * w, -1), may.reshape(-1), h * w
+    e0 = ((t - pal[v]) ** 2).sum(1)
+    offs = np.array([1, 2, 3, 4, 8] + [w * k + j for k in range(1, 7) for j in range(-4, 5)], np.int64)
+    steps_ = np.arange(reach)
+    back = -offs[:, None] + steps_[None] % offs[:, None]             # a copy of its own beginning, as LZ's
+    at = int(0)
+    t2 = tol * tol
+    while at < n:
+        r = min(reach, n - at)
+        k = offs <= at
+        src = v[at + back[k][:, :r]]
+        same = src == v[at:at + r]
+        d = ((t[at:at + r][None] - pal[src]) ** 2).sum(2)
+        e = e0[at:at + r]
+        ok = same | (m[at:at + r] & art[src] & ((d <= t2) | (d <= e * 1.02)))
+        run = np.logical_and.accumulate(ok, 1)
+        gain = np.where(run, lit - np.where(same, 0, lam * np.maximum(d - e, 0) / t2), -1e9)
+        sc = np.cumsum(gain, 1) - copy
+        b = int(sc.argmax()) if sc.size else 0
+        if sc.size and sc.flat[b] > 0:
+            o, ln = divmod(b, r)
+            v[at:at + ln + 1] = src[o, :ln + 1]
+            at += ln + 1
+        else:
+            at += 1
+    return idx
+
+
 # ------------------------------------------------------------------------------- the scene --
 class Scene:
     """Scene(name, lines, split=(a, b), art=(common, top, low), runs=(common, top, low))
@@ -400,6 +435,7 @@ class Scene:
         self.heavy = np.ones((lines, 320), np.float32)               # how much a pixel counts in choosing colours
         self.hide = np.zeros((lines, 320), bool)                     # in front of everything animated
         self.dither = 0.45
+        self.thrift = 0.0                                            # 0.03 to 0.035: thrift() over the plate; adds about 15 s
         self.jobs, self.snows, self.clips_, self.script, self.flick = [], [], [], [], None
         self.views = []
 
@@ -692,6 +728,13 @@ class Scene:
                 label[k] = lab2[k]
                 say("  snow %-12s %6d px %3d frames of %4d ms %3d colours %s" % (s["group"], int(k.sum()), n, s["ms"], n * len(cb), s["zone"] or "common"))
         plate = np.where(label > 0, label, idx).astype(np.uint8)
+        if self.thrift:
+            for z, y0, y1 in self.zone_rows():
+                ids, cen = self.table[z]
+                pal, art = np.zeros((256, cen.shape[1]), np.float32), np.zeros(256, bool)
+                pal[ids], art[ids] = cen, True
+                p = plate[y0:y1].copy()
+                plate[y0:y1] = thrift(p, lab[y0:y1], pal, art, label[y0:y1] == 0, self.thrift)
         # the clips, as index pictures over the labelled plate
         self.clipdata = []
         owner = np.full((self.h, 320), -1, np.int16)

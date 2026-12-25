@@ -1560,7 +1560,9 @@ def sleigh(X, Y, at, S=1.0, turn=0.0, santa="fly0", fall=None):
     # the far side of the sleigh
     f(poly(U, V, curve([(-20, -8), (-17, -15), (4, -14), (22, -20), (24, -8)], 5, True)), ("#2c0610", "#5a0c1a"), r=5 * S)
     c, a = figure(P, X0, Y0, outline=ol, line_=INK)
-    c, a = over((c, a), cast.outdoors(np.ascontiguousarray(A), np.ascontiguousarray(B), santa, (at[0] + 3.0 * S, at[1] - 13.0 * S), 0.56 * S))
+    q = math.radians(turn)
+    bx, by = 3.0 * S, -13.0 * S
+    c, a = over((c, a), cast.outdoors(X0, Y0, santa, (at[0] + bx * math.cos(q) - by * math.sin(q), at[1] + bx * math.sin(q) + by * math.cos(q)), 0.56 * S))
     P.clear()
     # the near side: a long red curve, gold on its lip
     side = [(-27.5, -20), (-24.0, -15), (-20.5, -9.4), (-12, -7.6), (0, -9.0), (12, -13.0), (20, -20.0), (25.5, -29.5), (31.0, -28.5), (30.5, -18), (27.5, -5), (22, 2.6), (4, 4.6), (-14, 3.6), (-24, -2.0), (-28.5, -10)]
@@ -1691,18 +1693,53 @@ BEATS = 6
 
 
 def hero_poses():
-    """At home he hangs before the moon: the camera is what brings him, and the clouds that stream are his speed. Six beats of the
-    gallop, everyone a line up and a line down in his turn; the same with his hand up; a parcel. -> [dict], {name: seq}"""
+    """The whole flight, ONE sequence: a spark far off at the right, round toward us, a long gallop before the moon, everyone a line up
+    and a line down in his turn; a hand up; a parcel; and away over the lights at the left. -> [dict], {name: seq}, {name: when, s}"""
     hang = dict(at=HERO, S=1.0, tilt=7.0)
-    q = [dict(hang, beat=k, santa="fly%d" % (k // 2), dust=k) for k in range(BEATS)]
-    gallop = [(k, 110) for k in range(BEATS)]
+    q, fly, mark, now = [None], [], {}, 0
+
+    def go(ms, k):
+        fly.append((k, ms))
+        nonlocal now
+        now += ms
+
+    def new(ms, **k):
+        q.append(k)
+        go(ms, len(q) - 1)
+    for i, (x, y, S, tl) in enumerate(((312, 96, 0.06, 6), (304, 87, 0.09, 6), (296, 81, 0.14, 4), (287, 79, 0.21, 1), (277, 84, 0.32, -2), (266, 97, 0.48, -2), (254, 120, 0.72, 2))):
+        new((460, 440, 400, 360, 310, 260, 220)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    full = (HERO, 1.0, 7.0)                                               # the last step in two halves: the deer first, then he after them
+    new(140, at=(254, 120), S=0.72, tilt=2, lead=full, beat=0, santa="fly0")
+    g = len(q)
+    q += [dict(hang, beat=k, santa="fly%d" % (k // 2), dust=k) for k in range(BEATS)]
+    h = len(q)
     q += [dict(hang, beat=k, santa="hail%d" % (2 <= k < 5), dust=k) for k in range(BEATS)]
-    hail = [(BEATS + k, 110) for k in range(BEATS)]
-    drop = []
-    for ms, m in ((2000, dict(santa="give")), (500, dict(santa="given", fall=5)), (420, dict(santa="given", fall=17)), (340, dict(santa="given", fall=30)), (280, dict(santa="given", fall=43)), (900, dict(santa="given")), (900, dict(santa="flywink")), (700, dict(santa="flylaugh"))):
-        q.append(dict(hang, dust=5, beat=5, **m))
-        drop.append((len(q) - 1, ms))
-    return q, {"gallop": gallop, "hail": [(0, 110)] + hail * 5, "drop": drop}
+
+    def beats(a, n, ms=150):
+        for _ in range(n):
+            for k in range(BEATS):
+                go(ms, a + k)
+    mark["near"] = now
+    beats(g, 7)
+    mark["hail"] = now
+    beats(h, 6)
+    beats(g, 6)
+    mark["give"] = now
+    for ms, m in ((2400, dict(santa="give")), (500, dict(santa="given", fall=5)), (420, dict(santa="given", fall=17)), (340, dict(santa="given", fall=30)), (280, dict(santa="given", fall=43)), (900, dict(santa="given")), (1100, dict(santa="flywink"))):
+        if m.get("fall") == 5:
+            mark["drop"] = now
+        new(ms, **dict(hang, dust=5, beat=5, **m))
+    beats(g, 6)
+    mark["leave"] = now
+    new(130, at=HERO, S=1.0, tilt=7.0, lead=((204, 126), 0.72, 11), beat=0, santa="fly0")
+    for i, (x, y, S, tl) in enumerate(((204, 126, 0.72, 11), (166, 98, 0.48, 12), (134, 78, 0.34, 11), (104, 62, 0.24, 10), (76, 52, 0.16, 9), (48, 44, 0.11, 7), (24, 38, 0.07, 6))):
+        new((210, 230, 250, 280, 320, 370, 420)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    q += [dict(star=(12, 36.0, 1.0)), dict(star=(12, 36.0, 0.6))]
+    n = len(q)
+    for ms, k in ((160, n - 1), (260, n - 2), (160, n - 1), (300, n - 2), (160, n - 1), (300, 0)):
+        go(ms, k)
+    mark["gone"] = now
+    return q, {"fly": fly}, {k: v / 1000.0 for k, v in mark.items()}
 
 
 def hero(poses):
@@ -1786,9 +1823,10 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 38.9                                                               # when the parcel is down, on the snowman's clock (s)
+BOX = 56.48                                                              # when the parcel is down, on the snowman's clock (s)
 
 
+FLIGHT = 15.0                                                            # from the bells to the first of the sleigh, s
 NAMES = []
 
 
@@ -1870,7 +1908,7 @@ def evening():
                    ("hang1", 260), ("hang2", 230), ("hang1", 230), ("hang2", 200), ("hang1", 160), ("pop", 180), ("bite1", 480), ("cross", 1100), ("bite1", 170), ("cross", 150), ("bite1", 170), ("bite2", 700), ("bite3", 180), ("bite2", 160), ("bite3", 200), ("bite4", 900)],
          "munch": [("bite4", 900)], "chew": [("bite4", 200), ("bite3", 170), ("bite4", 150), ("bite3", 170), ("bite4", 150), ("bite3", 170), ("bite4", 900)], "sigh": [("bite4", 200), ("sigh", 1100), ("bite4", 900)],
          # bells; and what was in the box
-         "bells": [("bite4", 200), ("up1", 2200), ("up2", 1200), ("up3", 1400), ("up2", 700)] + [("up3", 9000)] * 3 + [("up3", int(BOX * 1000) - 5700 - 27000), ("box", 2760), ("fly1", 110), ("fly2", 110), ("land", 700), ("glow1", 1100), ("glow2", 1300),
+         "bells": [("bite4", 200), ("up1", 2200), ("up2", 1200), ("up3", 1400), ("up2", 700)] + [("up3", 9000)] * 5 + [("up3", int(BOX * 1000) - 5700 - 45000), ("box", 2760), ("fly1", 110), ("fly2", 110), ("land", 700), ("glow1", 1100), ("glow2", 1300),
                    ("joy1", 260), ("glow2", 200), ("joy1", 260), ("glow2", 200), ("joy1", 1200), ("glow2", 1500), ("glow1", 1300),
                    # this one stays where it is
                    ("reach", 130), ("flash", 220), ("tumble", 600)] + [("laugh", 190), ("tumble", 190)] * 5 + [("tumble", 1400), ("lean", 1500)],
@@ -2128,10 +2166,16 @@ def pond():
     a = q[0][0]
     at = (a[0][0] - 3, a[0][1] + 1)
     q += [[(at, -1.0, 0, "fall"), still], [(at, -1.0, 0, "sit"), still], [(at, -1.0, 0, "point"), still]]
+    e = len(q)
+    F1 = (82, G + 175)
+    q += [[(F1, -1.0, 0, "fall"), still], [(F1, -1.0, 0, "sit"), still], [(F1, -1.0, 0, "sit"), ((65, G + 171), 1.0, 0.6, "glide")], [(F1, -1.0, 0, "sit"), ((70, G + 173), 1.0, -0.4, "glide")],
+          [((82, G + 174), -1.0, 0.3, "glide"), ((70, G + 173), 1.0, 0.2, "glide")], [((82, G + 174), -1.0, 0.3, "glide"), ((64, G + 170), -1.0, 0.4, "glide")]]
+    turn_ = len(q)
     q += [[a, (B, 0.0, 0.5, "glide")], [a, (B, -1.0, 0.0, "glide")]]
     r_ = [(k, 230) for k in range(n)]
     return q, {"round": r_, "slow": [(0, 700)], "oops": [(n, 140), (n + 1, 900), (n + 2, 1100), (n + 1, 700), (n + 2, 1600), (n + 1, 600), (n, 160), (0, 400)], "tumble": [(n, 140), (n + 1, 2200), (n, 160), (0, 500)],
-               "turn": [(n + 3, 180), (n + 4, 200), (n + 3, 180), (0, 220), (n + 3, 160), (n + 4, 180), (n + 3, 160), (0, 700)]}
+               "turn": [(turn_, 180), (turn_ + 1, 200), (turn_, 180), (0, 220), (turn_, 160), (turn_ + 1, 180), (turn_, 160), (0, 700)],
+               "help": r_[:3] + [(e, 200), (e + 1, 1900), (e + 2, 260), (e + 3, 900), (e + 4, 1500), (e + 5, 300)] + r_[5:] + [(0, 200)]}
 
 
 def skaters(poses):
@@ -2269,7 +2313,7 @@ def lampman(poses):
 
 
 # the child with the sledge, on the slope under the church
-SLOPE = [(74, 118), (71, 122), (67, 127), (61, 133), (54, 139), (47, 144), (40, 147.4), (34, 149)]
+SLOPE = [(62, 120), (60.5, 123.5), (58, 128), (54.5, 133), (50.5, 138), (46, 142.4), (41, 146), (36, 148)]
 
 
 def sledger():
@@ -2279,10 +2323,10 @@ def sledger():
     for i, p in enumerate(SLOPE):
         q.append(("ride", p, i))
         down.append(len(q) - 1)
-    q.append(("spill", (31, 149.6), 0))
+    q.append(("spill", (33, 148.6), 0))
     sp = len(q) - 1
     up = []
-    way = [(36, 148.6), (42, 145.0), (48, 140.8), (54, 136.0), (60, 130.8), (66, 125.6), (71, 120.8)]
+    way = [(37, 147.6), (41.5, 144.6), (46, 141.0), (50.5, 136.6), (54.5, 132.0), (58, 127.2), (60.5, 123.2)]
     for i, p in enumerate(way):
         q.append(("pull", p, (0.9, -0.9)[i % 2]))
         up.append(len(q) - 1)
@@ -2330,6 +2374,10 @@ def sledge(poses):
         q = figure(P, X, Y, line_=INK)
         return over(q, person(X, Y, (x, y), sg=1, lean=2.0, step=i, hand1=(0.4, -8.2), hand2=(1.4, -7.8), **kid))
     return fn
+
+
+SHADE = (226.9, 233.7, G + 127.8)                                        # the big house's window by the door: its two sides and its sill
+N_FALL = 38
 
 
 def clockhands(X, Y, k):
@@ -2478,20 +2526,20 @@ def alive(s):
         up = foot - Y
         ray = 0.60 + 0.40 * np.sin(u * 0.92 + 2.2 * np.sin(u / 7.3)) * np.sin(u * 0.31 + 1.1)
         h = tall * (0.62 + 0.38 * np.sin(u / 21.0 + base[4])) * (0.80 + 0.20 * ray)
-        env = smooth(-soft, 2.5, up) * np.clip(1 - np.maximum(up, 0) / h, 0, 1) ** 1.15 * smooth(lo - 30, lo + 20, X) * smooth(hi + 30, hi - 20, X)
+        env = smooth(-soft, 2.5, up) * np.clip(1 - np.maximum(up, 0) / h, 0, 1) ** 0.90 * smooth(lo - 30, lo + 20, X) * smooth(hi + 30, hi - 20, X)
         ph = 0.5 + 0.5 * np.cos(TAU * (u / fold - turn * k / FA))
         a = env * (0.26 + 0.74 * ph ** 1.6) * (0.55 + 0.45 * ray) * bright
-        return ramp(tints, np.clip(up / h, 0, 1) ** 0.85), a
+        return ramp(tints, np.clip(up / h, 0, 1) ** 0.66), a
     FA = 20
-    GREEN = ["#b8ffb0", "#58f49c", "#26c89a", "#2a88b4", "#5a58c4", "#8c48c0", "#a03ca0"]
-    ROSE = ["#7cf0c0", "#3cc8b8", "#4a8cd0", "#8468d8", "#c058c0", "#e0588c", "#c84870"]
-    TEAL = ["#64e8c4", "#2cb4b4", "#2c78b4", "#4a50b0", "#7044a8"]
+    GREEN = ["#c8ffb0", "#5cf89c", "#24d09c", "#2c90bc", "#5c5cd4", "#9c4cd0", "#c848b0"]
+    ROSE = ["#7cf0c0", "#44c4c0", "#6488dc", "#9c68e0", "#d05cc8", "#f06098", "#e05078"]
+    TEAL = ["#64e8c4", "#2cb8b8", "#3078c0", "#5a54c4", "#9048c0", "#b04898"]
 
     def aurora(X, Y, k):
         b1 = bayer(X, Y)
         b2 = bayer(X + 2, Y + 3 * 1.2)
-        q = k + (b1 - 0.5) * 2.2                                          # the round is shaded into the next step by a dither, not a line
-        YY = Y + (b2 - 0.5) * 5.0
+        q = k + (b1 - 0.5) * float(os.environ.get("AD", 2.2))                                          # the round is shaded into the next step by a dither, not a line
+        YY = Y + (b2 - 0.5) * float(os.environ.get("AH", 5.0))
         out, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
         for c, a in (curtain(X, YY, q, (66, -14, 9, 47, 0.4, 2.5), 70, 6, 88, 1, 0.90, TEAL, 5, -40, 330), curtain(X, YY, q, (118, -40, 15, 38, 2.0, 3.5), 104, 5, 62, 1, 1.12, GREEN, 3.5, -40, 196),
                      curtain(X, YY, q, (112, 26, 13, 33, 4.2, 3.0), 84, 7, 74, -1, 1.05, ROSE, 5, 120, 350)):
@@ -2615,14 +2663,15 @@ def alive(s):
         L = math.dist(a, b)
         while acc < L:
             way.append((a[0] + (b[0] - a[0]) * acc / L, a[1] + (b[1] - a[1]) * acc / L))
-            acc += 3.0
+            acc += 3.4
         acc -= L
 
     def torch(x, y, i):
         def fn(X, Y, k):
-            b = (1.0, 0.45, 0.12, 0.0, 0.0, 0.0)[(k - i) % 6]
-            d = np.hypot(X - x, (Y - y) / 1.1)
-            return ramp(["#c84818", "#ff9828", "#fff0a8"], np.clip(1.2 - d / 1.4, 0, 1)), b * np.exp(-(d / 1.5) ** 2)
+            b = (1.0, 0.5, 0.0, 0.0, 0.0, 0.0)[(k - i) % 6]
+            near = (np.abs(X - x) < 0.5) & (np.abs(Y - y) < 0.6)
+            ring = (np.abs(X - x) + np.abs(Y - y) / 1.2 < 1.6)
+            return np.where(near[..., None], rgb8("#fff4b0" if b == 1 else "#ff8c28"), rgb8("#ff8a28")), np.where(near, float(b > 0), np.where(ring & (b == 1), 0.62, 0.0))
         s.animate("torches", s.win(x - 4, y - 4, x + 4, y + 4), fn, 6, 6, 420)
     for i, (x, y) in enumerate(way):
         torch(math.floor(x) + 0.5, (math.floor(y / 1.2) + 0.5) * 1.2, i)
@@ -2699,8 +2748,8 @@ def kept(name, fn, *srcs):
 
 
 def players(s):
-    q, sq = hero_poses()
-    s.clip("team", s.win(20, 40, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, hold="gallop", dither=0)
+    q, sq, _ = hero_poses()
+    s.clip("team", s.win(0, 28, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, dither=0)
     town_ = np.zeros((s.h, 320), bool)
     town_[400:] = True
     q, sq = small_pass()
@@ -2717,10 +2766,19 @@ def players(s):
     q, sq = lamplighter()
     s.clip("lamplighter", s.win(108, G + 134, 206, G + 216), kept("lampman", lampman(q), lampman, lamplighter, person, ROUND), len(q), sq, dither=0)
     q, sq = sledger()
-    s.clip("sledge", s.win(12, G + 92, 90, G + 153), kept("sledge", sledge(q), sledge, sledger, person, SLOPE), len(q), sq, hold="wait", dither=0)
+    s.clip("sledge", s.win(10, G + 94, 74, G + 153), kept("sledge", sledge(q), sledge, sledger, person, SLOPE), len(q), sq, hold="wait", dither=0)
     s.clip("clock", s.win(CLOCK[0] - 6, CLOCK[1] - 6, CLOCK[0] + 6, CLOCK[1] + 6), clockhands, 7, {"t%d" % k: [(k, 3000)] for k in range(7)}, hold="t0", dither=0)
+    # the parcel falls through two clips, one above the other: neither may be taller than a view. Both are started at once
     q, sq = parcel_poses()
-    s.clip("parcel", s.win(196, 190, 320, G + 238), kept("parcel", parcel(q), parcel, parcel_poses, present, LAND), len(q), sq, dither=0)
+    fn = kept("parcel", parcel(q), parcel, parcel_poses, present, LAND)
+    s.clip("parcel-sky", s.win(196, 190, 320, G), fn, len(q), {"fall": [(k if q[k] and "flop" not in q[k] and q[k]["at"][1] < G + 40 else 0, ms) for k, ms in sq["fall"]][:N_FALL]}, dither=0, free=~town_)
+    s.clip("parcel", s.win(240, G, 320, G + 238), fn, len(q), {"fall": [(k if "flop" in q[k] or q[k]["at"][1] > G else 0, ms) for k, ms in sq["fall"]], "done": sq["done"]}, dither=0, free=town_)
+    right = np.zeros((s.h, 320), bool)
+    right[:, 266:] = True                                                 # (behind the snowman's hat)
+    # a slab of snow lets go of the big house's roof
+    s.clip("slide", s.win(256, G + 98, 285, G + 142), slide, 7, {"slide": [(1, 260), (2, 160), (3, 110), (4, 100), (5, 160), (6, 260), (0, 300)]}, dither=0, free=right)
+    s.clip("curtain", s.win(224, G + 117, 237, G + 130), shade_, 6, {"pass": [(1, 260), (2, 300), (3, 1600), (4, 300), (5, 260), (0, 200)]}, dither=0)
+    s.clip("baker", s.win(66, G + 100, 96, G + 134), baker, 5, {"out": [(1, 2200), (2, 900), (1, 700), (3, 2600), (1, 900), (0, 300)], "sky": [(4, 6000), (0, 300)]}, dither=0)
 
 
 WINDOWS = ["far2", "bed2", "far1", "shop", "up", "bed1", "nave", "down"]     # who goes to bed when
@@ -2745,6 +2803,58 @@ def times(k, block):
     return [("times", k, len(block))] + block
 
 
+def slide(X, Y, k):
+    """It hangs over, it goes, it is a heap and a cloud of white."""
+    if not k:
+        return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+    x, y = 273.5, G + 115.0
+    P = []
+    if k < 5:
+        dy = (0, 1.4, 5.0, 11.0, 17.5)[k]
+        e = poly(X, Y, curve([(x - 8.5, y + 1.0 + dy), (x - 2, y - 2.6 + dy), (x + 7, y - 4.6 + dy), (x + 9.5, y - 1.8 + dy), (x + 3, y + 1.6 + dy), (x - 5, y + 3.6 + dy)], 5, True))
+        P.append((e, SNOW[2:], dict(r=2.4, light=(0.4, -1))))
+        if k > 1:
+            for j in range(6):
+                P.append((circle(X, Y, (x - 9 + 3.6 * j, y + dy - 5.0 - 3.0 * hash2(j, k)), 0.9 + 0.5 * hash2(j, k, 2)), SNOW[4:], dict(outline=0)))
+    else:
+        g_ = 21.0
+        P.append((np.maximum(ellipse(X, Y, (x, y + g_ + 1.5), 9.5 - 2 * (k == 6), 4.2 - 1.2 * (k == 6)), Y - y - g_ - 2.2), SNOW[3:], dict(r=2.6, light=(0.2, -1))))
+        for j in range(9):
+            a = math.pi * (j + 0.5) / 9
+            q = (7.5 + 3 * hash2(j, 3)) * (1 if k == 5 else 1.08)
+            P.append((circle(X, Y, (x - q * math.cos(a), y + g_ - q * 0.8 * math.sin(a)), (1.6 if k == 5 else 1.0) * (0.7 + 0.6 * hash2(j, 7))), SNOW[4:], dict(outline=0)))
+    return figure(P, X, Y, outline=0.5, line_=(0.10, 0.15, 0.38))
+
+
+def shade_(X, Y, k):
+    """Somebody goes by behind the curtain, and stops to look out."""
+    if not k:
+        return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+    x0, x1, y1 = SHADE
+    x = (0, x0 - 0.4, x0 + 1.6, (x0 + x1) / 2, x1 - 1.6, x1 + 0.4)[k]
+    d = union(circle(X, Y, (x, y1 - 4.6), 1.5), poly(X, Y, curve([(x - 2.0, y1 + 1), (x - 1.6, y1 - 2.2), (x, y1 - 3.0), (x + 1.6, y1 - 2.2), (x + 2.0, y1 + 1)], 4, True)))
+    d = np.maximum(d, box(X, Y, x0, y1 - 7.4, x1, y1))
+    return np.broadcast_to(rgb8("#8c3c14"), X.shape + (3,)) * 1.0, aa(d, 0.6)
+
+
+def baker(X, Y, k):
+    """He comes round the corner of his shop in his apron with a tray of what is warm, and looks at the night."""
+    if not k:
+        return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+
+    def tray(f, U, V, h1, h2):
+        y = max(h1[1], h2[1]) - 0.6
+        f(box(U, V, 0.6, y - 0.2, 8.4, y + 0.8, 0.2), ("#5a3018", "#b87a44"), outline=0.45)
+        for j in range(3):
+            f(ellipse(U, V, (2.0 + 2.5 * j, y - 1.1), 1.3, 1.0), ("#a8541c", "#e8a050", "#ffdca0"), r=1, outline=0.4)
+
+    def apron(f, U, V, h1, h2):
+        f(poly(U, V, [(0.2, -13.2), (2.6, -13.0), (3.8, -3.4), (0.4, -3.2)]), ("#a8a0b0", "#ece4e0", "#ffffff"), r=2, outline=0.3)
+        tray(f, U, V, h1, h2)
+    pose = {1: dict(hand1=(3.0, -9.4), hand2=(6.2, -9.6)), 2: dict(hand1=(3.0, -8.8), hand2=(6.2, -9.0), eyes="shut", mouth="smile"), 3: dict(hand1=(3.4, -10.4), hand2=(6.6, -10.6), mouth="smile", look=-6), 4: dict(hand1=(3.0, -9.4), hand2=(6.2, -9.6), look=30, mouth="o")}[k]
+    return person(X, Y, (78, G + 128.5), 1.0, sg=1, coat=("#6c6480", "#b8b0c0", "#f0eae8", "#ffffff"), hem=-5.0, hat="flat", hatc=("#8c849c", "#dcd4dc", "#ffffff"), scarf=("#b02028", "#ff7a60"), beard=("#5a3018", "#9a5c30", "#d09858"), after=apron, **pose)
+
+
 def when(poses, seqs, name):
     """{pose: seconds into the sequence it is first shown}"""
     o, at = {}, 0.0
@@ -2755,72 +2865,84 @@ def when(poses, seqs, name):
 
 
 def story(s):
-    """Four to five minutes on Christmas Eve. The lamps are lit. The hare takes the snowman's nose. Bells: the whole town looks up, and
-    the camera goes after the sleigh, past the mountains to the northern lights; Santa has seen, and lets a parcel go. It has a better
-    nose in it, and the hare would like that one too. One by one the windows go dark, and the hare goes home to the oak."""
+    """Christmas Eve, about five minutes and a half. The northern lights, then slowly down past the mountains to the square. The lamps
+    are lit. A hare takes the snowman's nose. A look up the slope, where they come down with torches. Bells: the whole town looks up,
+    and the camera goes after them; he comes, he waves, he has seen, and lets a parcel go. It has a better nose in it. One by one the
+    windows go dark, the hare goes home to the oak, and the camera goes up to the lights again and stays."""
     candle_ = lambda g, k: [("state", "win-" + g, 1), ("wait", 0.25), ("state", "win-" + g, k)]  # noqa: E731
+    both = [("play", "parcel-sky", "fall"), ("play", "parcel", "fall")]  # noqa: F841
+    pieces = [
+        [("play", "sledge", "ride"), ("wait", 0.7), ("sfx", "whoosh"), ("wait", 1.0), ("sfx", "poof"), ("wait", 5.0), ("play", "family", "point"), ("wait", 4.0)],
+        [("play", "singers", "howl"), ("wait", 4.0), ("play", "curtain", "pass"), ("wait", 4.0)],
+        [("play", "pond", "turn"), ("wait", 3.5), ("play", "deer", "flick"), ("wait", 4.5)],
+        [("play", "pond", "help"), ("wait", 1.4), ("sfx", "thump"), ("wait", 8.5)],
+        [("play", "pond", "tumble"), ("wait", 2.4), ("sfx", "thump"), ("wait", 5.5)],
+        [("play", "lamplighter", "puff"), ("wait", 3.5), ("play", "singers", "yawn"), ("wait", 5.0)],
+        [("play", "deer", "watch"), ("wait", 3.0), ("play", "slide", "slide"), ("wait", 0.6), ("sfx", "poof"), ("wait", 5.0)],
+        [("play", "baker", "out"), ("wait", 9.0)],
+        candle_("far1", 2) + [("wait", 4.0), ("play", "family", "point"), ("wait", 4.0)] + candle_("far1", 0) + [("wait", 1.5)],
+        candle_("up", 2) + [("wait", 3.0), ("play", "curtain", "pass"), ("wait", 4.0)] + candle_("up", 0) + [("wait", 1.5)]]
 
     def life(lo, hi, *more):
-        """Plain life, a piece at a time and never the same: about eleven seconds each."""
-        return times([lo, hi], oneof(
-            [("play", "sledge", "ride"), ("wait", 0.7), ("sfx", "whoosh"), ("wait", 1.0), ("sfx", "poof"), ("wait", 10.5)],
-            [("play", "singers", "howl"), ("wait", 9.0)],
-            [("play", "pond", "turn"), ("wait", 8.0)],
-            [("play", "pond", "tumble"), ("wait", 2.4), ("sfx", "thump"), ("wait", 7.0)],
-            [("play", "lamplighter", "puff"), ("wait", 4.0), ("play", "deer", "flick"), ("wait", 6.0)],
-            [("play", "deer", "watch"), ("wait", 10.0)],
-            candle_("far1", 2) + [("wait", 5.0), ("play", "family", "point"), ("wait", 5.0)] + candle_("far1", 0) + [("wait", 2.0)],
-            candle_("up", 2) + [("wait", 4.0)] + candle_("bed1", 2) + [("wait", 7.0)] + candle_("up", 0) + [("wait", 2.0)] + candle_("bed1", 0) + [("wait", 2.0)],
-            [("wait", 9.0)], *more))
-    script = [("cam", 400, 0), ("mood", "evening", 0)]
-    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("rate", "wisps", 210)]
+        """Plain life, a piece at a time and never the same: about nine seconds each."""
+        return times([lo, hi], oneof(*pieces, *more))
+    script = [("cam", 0, 0), ("mood", "evening", 0)]
+    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("rate", "wisps", 260)]
     script += [("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "deer", "idle"), ("loop", "singers", "sing"), ("loop", "sledge", "wait"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None)]
+    # the sky, for as long as one looks at a sky; and down, slowly
+    script += [("wait", 20.0), ("cam", 210, 14.0), ("wait", 3.0), ("cam", 400, 12.0), ("rate", "wisps", 210)]
     # evening: the lamps
     Q, S = lamplighter()
     T, L = when(Q, S, "round")
     n = len(ROUND)
-    script += act([(3.0, "play", "snowman", "blink"), (6.0, "play", "deer", "watch"), (9.0, "play", "lamplighter", "round"), (9.1, "loop", "lamplighter", "rest")]
-                  + [x for k in (1, 2, 3) for x in ((9.0 + T[n + 2 * k - 1] + 0.8, "state", "fire%d" % k, 1), (9.0 + T[n + 2 * k - 1] + 0.95, "state", "lamp%d" % k, 1), (9.0 + T[n + 2 * k - 1] + 1.10, "state", "fire%d" % k, 2), (9.0 + T[n + 2 * k - 1] + 1.15, "state", "lamp%d" % k, 2), (9.0 + T[n + 2 * k - 1] + 1.15, "sfx", "ding"))], 9.0 + L + 4.0)
-    blink = [("play", "snowman", "blink"), ("wait", 8.0)]
-    script += life(3, 4, blink, blink) + [("loop", "clock", "t1"), ("song",), ("wait", 3.0)]
+    script += act([(0.5, "play", "snowman", "blink"), (1.5, "play", "lamplighter", "round"), (1.6, "loop", "lamplighter", "rest"), (4.0, "play", "baker", "out"), (12.0, "play", "sledge", "ride"), (12.7, "sfx", "whoosh")]
+                  + [x for k in (1, 2, 3) for x in ((1.5 + T[n + 2 * k - 1] + 0.8, "state", "fire%d" % k, 1), (1.5 + T[n + 2 * k - 1] + 0.95, "state", "lamp%d" % k, 1), (1.5 + T[n + 2 * k - 1] + 1.10, "state", "fire%d" % k, 2),
+                                                    (1.5 + T[n + 2 * k - 1] + 1.15, "state", "lamp%d" % k, 2), (1.5 + T[n + 2 * k - 1] + 1.15, "sfx", "ding"))], 1.5 + L + 2.0)
+    script += life(1, 2) + [("loop", "clock", "t1"), ("song",), ("wait", 2.0)]
     # a hare, and a carrot
     P, E = evening()
     T, L = when(P, E, "theft")
     ix = {k: v for v, k in enumerate(NAMES)}
-    script += act([(0, "play", "snowman", "theft"), (0.1, "loop", "snowman", "munch"), (0.5 + T[ix["pop"]], "sfx", "pop"), (0.75 + T[ix["pop"]], "sfx", "thump")], L + 3.0)
-    chew, sigh = [("play", "snowman", "chew"), ("wait", 6.0)], [("play", "snowman", "sigh"), ("wait", 8.0)]
-    script += life(1, 2, chew, sigh) + sigh + life(1, 2, chew, sigh) + [("loop", "clock", "t2"), ("song",), ("wait", 2.0)] + life(1, 1, chew) + candle_("far2", 2) + [("wait", 4.0), ("loop", "clock", "t3")]
+    script += act([(0, "play", "snowman", "theft"), (0.1, "loop", "snowman", "munch"), (0.5 + T[ix["pop"]], "sfx", "pop"), (0.75 + T[ix["pop"]], "sfx", "thump")], L + 2.0)
+    chew, sigh = [("play", "snowman", "chew"), ("wait", 6.0)], [("play", "snowman", "sigh"), ("wait", 6.0)]
+    script += life(1, 1, chew) + sigh + [("loop", "clock", "t2")]
+    # a look up the slope: the hut, the stag, and the string of torches
+    script += [("cam", 214, 9.0), ("wait", 11.0), ("play", "snowman", "chew"), ("cam", 400, 8.0)] + life(1, 1, chew, sigh) + candle_("far2", 2) + [("loop", "clock", "t3")]
     # bells
     T, L = when(P, E, "bells")
-    down = BOX - 8.95
     Z = lambda k, d=0.0: 0.45 + T[ix[k]] + d  # noqa: E731
+    fly, M = FLIGHT, hero_poses()[2]
+    down = fly + M["gone"] - 1.6
     script += act([
         (0.0, "sfx", "bells"), (0.2, "play", "snowman", "bells"), (0.3, "loop", "snowman", "lean"), (0.4, "play", "deer", "sky"), (0.6, "play", "singers", "sky"), (0.8, "play", "family", "sky"), (1.0, "play", "pond", "oops"),
-        (1.2, "play", "lamplighter", "sky"), (1.4, "play", "sledge", "sky"), (1.8, "play", "far", "cross"), (2.0, "sfx", "bells"), (3.4, "pan", 0, 12.0), (5.5, "sfx", "bells"), (9.0, "rate", "wisps", 90), (10.5, "sfx", "bells"),
+        (1.1, "play", "baker", "sky"), (1.2, "play", "lamplighter", "sky"), (1.4, "play", "sledge", "sky"), (1.8, "play", "far", "cross"), (2.0, "sfx", "bells"), (3.4, "pan", 0, fly - 4.4), (5.5, "sfx", "bells"), (9.0, "sfx", "bells"), (fly - 3.0, "rate", "wisps", 120),
         # there he is; and he has seen
-        (13.0, "rate", "wisps", 48), (16.0, "play", "team", "hail"), (16.5, "sfx", "hoho"), (19.0, "sfx", "bells"), (22.0, "sfx", "bells"), (down - 6.0, "play", "team", "drop"), (down - 3.2, "sfx", "whoosh"), (down - 0.6, "sfx", "hoho"),
+        (fly, "play", "team", "fly"), (fly + 1.0, "sfx", "bells"), (fly + 2.4, "rate", "wisps", 60), (fly + 5.0, "sfx", "bells"), (fly + M["hail"] + 0.4, "sfx", "hoho"), (fly + M["hail"] + 3.4, "sfx", "bells"), (fly + M["give"] - 2.0, "sfx", "bells"), (fly + M["drop"], "sfx", "whoosh"),
+        (fly + M["drop"] + 2.6, "sfx", "hoho"), (fly + M["leave"], "sfx", "whoosh"), (fly + M["leave"] + 0.6, "sfx", "bells"), (fly + M["gone"] - 0.8, "sfx", "chime"),
         # and there it goes
-        (down, "play", "parcel", "fall"), (down + 0.9, "sfx", "bells"), (down + 1.0, "pan", 400, 7.4), (down + 2.0, "rate", "wisps", 120), (down + 8.6, "rate", "wisps", 210), (down + 8.95, "sfx", "thump"), (down + 10.4, "sfx", "knock"),
+        (down, "play", "parcel-sky", "fall"), (down, "play", "parcel", "fall"), (down + 1.7, "pan", 400, 7.0), (down + 2.0, "rate", "wisps", 210), (down + 8.95, "sfx", "thump"), (down + 10.4, "sfx", "knock"),
         (Z("fly1", -0.3), "sfx", "poof"), (Z("land"), "sfx", "ding"), (Z("glow2"), "sfx", "chime"), (Z("joy1"), "sfx", "bells"),
         # this one stays where it is
-        (Z("flash"), "sfx", "ding"), (Z("tumble"), "sfx", "thump")], L + 2.0)
-    purr = [("play", "snowman", "purr"), ("wait", 9.0)]
-    script += [("loop", "parcel", "done"), ("loop", "clock", "t4")] + life(2, 3, purr) + [("song",), ("wait", 2.0)] + life(1, 1, purr, purr)
+        (Z("flash"), "sfx", "ding"), (Z("tumble"), "sfx", "thump")], L + 1.0)
+    purr = [("play", "snowman", "purr"), ("wait", 7.0)]
+    script += [("loop", "parcel", "done"), ("loop", "clock", "t4"), ("song",), ("wait", 1.0)] + life(1, 1, purr, purr)
     # hush: one window after another
-    script += [("mood", "hush", 9), ("wait", 4.0), ("loop", "pond", "slow"), ("loop", "singers", "quiet")]
+    script += [("mood", "hush", 8), ("wait", 2.0), ("loop", "pond", "slow"), ("loop", "singers", "quiet")]
     for k, g in enumerate(WINDOWS[1:-1]):
-        script += candle_(g, 2) + [("wait", (5.0, 6.5, 4.0, 6.0, 5.0, 5.5)[k])]
+        script += candle_(g, 2) + [("wait", (3.0, 4.0, 3.0, 3.6, 3.0, 3.0)[k])]
         if k == 1:
-            script += [("loop", "clock", "t5"), ("play", "deer", "watch")]
+            script += [("loop", "clock", "t5"), ("play", "snowman", "purr")]
         if k == 3:
-            script += [("play", "snowman", "purr"), ("wait", 3.0), ("play", "lamplighter", "puff")]
-    script += [("loop", "clock", "t6"), ("sfx", "ding"), ("wait", 2.4), ("sfx", "ding"), ("wait", 2.4), ("sfx", "ding"), ("wait", 3.0)]
-    # and the hare goes home
-    script += [("play", "snowman", "bye"), ("loop", "snowman", "alone"), ("wait", 7.0), ("play", "deer", "watch"), ("wait", 5.0), ("sfx", "bells"), ("play", "far", "cross"), ("wait", 4.0)] + candle_("down", 2) + [("wait", 4.0), ("play", "snowman", "doze"), ("wait", 8.0), ("song",)]
+            script += [("play", "curtain", "pass"), ("play", "lamplighter", "puff")]
+    script += [("loop", "clock", "t6"), ("sfx", "ding"), ("wait", 2.2), ("sfx", "ding"), ("wait", 2.4)]
+    # and the hare goes home; the lights in the north are left
+    script += [("play", "snowman", "bye"), ("loop", "snowman", "alone"), ("wait", 5.5), ("play", "deer", "watch"), ("wait", 1.5)] + candle_("down", 2) + [("wait", 1.0), ("sfx", "bells"), ("play", "far", "cross"), ("wait", 2.0), ("play", "snowman", "doze"), ("wait", 1.0),
+               ("rate", "wisps", 260), ("cam", 0, 24.0), ("wait", 5.0), ("song",)]
     script += [("fade", "out", 2.5), ("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "singers", "sing"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None), ("mood", "evening", 0.1)]
     script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("scene", "oak")]
     s.script = script
-
+    want = down + 8.95 - 0.45
+    assert abs(want - BOX) < 0.06, "BOX should be %.2f" % want
 
 
 def footing(s):
@@ -2860,7 +2982,7 @@ class Poses(int):
 class Town(F.Scene):
     """The kit's scene with an eye to the disk: a pixel takes the colour above it or beside it where that is very nearly as good
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
-    calm, clipcalm = 0.030, 0.045
+    calm, clipcalm = float(os.environ.get("CALM", 0.030)), float(os.environ.get("CLIPCALM", 0.045))
 
     def clip(self, name, win, fn, poses, *a, **k):
         super().clip(name, win, fn, Poses(poses), *a, **k)
@@ -2911,22 +3033,28 @@ def build():
     s.heavy[s.small(s.win(226, 92, 262, 132))] = 4.0
     s.heavy[s.small(s.win(44, G + 40, 60, G + 108))] = 3.0
     s.heavy[s.small(s.win(84, G + 104, 124, G + 126))] = 3.0
-    s.heavy[170:400] = 0.6
+    s.heavy[170:400] = 0.7
+    s.heavy[:170] = np.maximum(s.heavy[:170], 1.8)
+    s.heavy[180:330] = np.maximum(s.heavy[180:330], 1.4 * (s.down(s.rgb)[180:330].std(-1) < 0.17))
+    s.heavy[s.small(s.win(264, 384, 304, 420))] = 7.0                      # the hut's windows, up there
+    s.heavy[s.small(s.win(204, 232, 306, G))] = np.maximum(s.heavy[s.small(s.win(204, 232, 306, G))], 1.0)
     s.heavy[s.small(s.win(206, G + 204, 232, G + 224))] = 6.0            # a carrot
-    s.dither = 0.16
+    s.dither = float(os.environ.get("DITH", 0.16))
     s.flat[s.small(s.win(150, G + 150, 320, G + 240))] = True              # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
     alive(s)
     m = np.zeros((600, 320), bool)
     m[256:596] = True
     m &= s.down((noise(X, Y, (9, 46), 31) > 0.40).astype(np.float32)) > 0.5  # no flake falls the whole way down one string
-    s.snow("snow", m, layers=((60, 1, 2, 0.72),), n=6, ms=95, backs=2, slant=0.10, tol=0.034)
+    s.snow("snow", m, layers=((70, 1, 2, 0.72),), n=6, ms=95, backs=2, slant=0.10, tol=0.022)
     m = m.copy()
     m[:408] = False
     s.snow("big", m, layers=((14.0, 2, 3, 0.95),), n=5, ms=80, backs=2, slant=0.16, tol=0.04, seed=5, zone="low")
     s.view("sky", 0)
     s.view("mountains", 200)
     s.view("town", 400)
+    if "plate" in sys.argv:
+        return s
     players(s)
     story(s)
     return s
@@ -2956,6 +3084,14 @@ if __name__ == "__main__":
         world(s)
         for k in (0, 200, 400):
             raw(s, TMP + "/raw%d.png" % k, k)
+    elif "plate" in sys.argv:
+        import zlib
+        s = build()
+        s.compile(False)
+        z = lambda a: len(zlib.compress(a.tobytes(), 9))  # noqa: E731
+        print(s.calm, s.dither, z(s.plate), z(s.plate[:170]), z(s.plate[170:400]), z(s.plate[400:]))
+        for k in (0, 200, 400):
+            s.sheet(TMP + "/plate%d.png" % k, [dict(line=k, sec=1)], 1)
     elif "look" in sys.argv:
         s = build()
         s.compile()
