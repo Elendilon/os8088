@@ -1002,3 +1002,23 @@ tuned for a shorter tap is not in the game for anybody.
 
 A 7.16 MHz 8088 is given the ball at every refresh by itself now, on every card; a 4.77 MHz one
 is not, and is no later at half refresh than it was.
+
+### What the one run at the end found
+
+Every Flipper row ran once over the merged tree, 247 with the sound driver's. Nine said WRONG, and
+not one of them was a row an agent had named for its own change:
+
+- **A key at the very top of a frame waited a frame**, a flipper's too: about one press in two
+  hundred. Round one had moved the question "has a key come?" to the frame's first instruction.
+  The two checks of a flip could not see it: one counts from the frame the key is SEEN in, the
+  other asks only for a flip within four frames. Help's check presses exactly there. There is a
+  check for it now.
+- **A register used twice**: 640K's captive ball's lamps blinked that should not.
+- **Two things put off "while busy" with nothing to end the wait**: a lamp's turn in attract, and
+  the display out of view on a Hercules through a pause. Both have an end now.
+
+A tenth, a lamp half old for a refresh on a CGA as the view leaves it, was in the game before the
+pass began: the same wrong image at the commit the day started from.
+
+The lesson is the repository's own: an agent names the rows that cover its change, and the names
+are too few; the rows nobody named are why the whole set runs once at the end.
