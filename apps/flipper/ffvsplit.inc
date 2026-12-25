@@ -48,6 +48,7 @@ ffv_zinit:
     mov word [ffv_prr], ffv_zrn
     mov word [ffv_prg], FFV_ZGCYC
     mov word [ffv_prge], FFV_ZGCYC + FFZ_NCYC * PG_SIZE
+    call ffv_prlist             ; (none is awake yet)
     push es
     push ds
     pop es
@@ -146,6 +147,7 @@ ffv_zowe:
 ; group stands where it stood in its round. [ffv_zway] = the way the records have.
 ; ES = the block's segment. Clobbers everything but DS, ES
 ffv_zruns:
+..@ffv_q_zruns:
     call ffv_zlk
     add si, FFZ_GCYC * FFZL_SIZE
     mov di, ffv_zrn
@@ -370,12 +372,17 @@ ffv_zwake:
     mov ax, [ffv_zwt]
 .l:
     and ax, [ffv_zw + FFPL_WAKE]
+    cmp ax, [ffv_pwant + FFPL_WAKE]
+    je .r
     mov [ffv_pwant + FFPL_WAKE], ax
+    call ffv_prlist             ; (ffv_pruns' list of them)
+.r:
     ret
 
 ; ffv_zst - state group SI (0..) shows frame [ffv_zw + FFPL_FR + SI] of the look's.
 ; Clobbers AX, BX, CX, DX, SI, DI
 ffv_zst:
+..@ffv_q_zst:
     mov cl, [ffv_zw + FFPL_FR + si]
     mov bx, si
     shl bx, 1
@@ -404,6 +411,7 @@ ffv_zst:
 ; ffv_zruns's, and a lamp is a lamp in every one). ES = the block's segment. Clobbers
 ; everything but DS, ES
 ffv_zlook:
+..@ffv_q_zlook:
     call ffv_zlk
     mov bx, ffv_zgw
 .a:
@@ -453,6 +461,7 @@ ffv_zlamps:
     or ch, ch
     jz .n
 .chg:
+..@ffv_q_zlamp:
     mov [ds:bp + ffv_zw + FFPL_ON], dl
     xor dh, dh                  ; DL = lit, DH = white
     cmp bp, 2
@@ -545,6 +554,7 @@ ffv_zball:
 ; first colour; its runs are the ones that turn. What either end had in the window's
 ; queue is out of it. Clobbers AX, BX, CX, DX, SI, DI
 ffv_zend:
+..@ffv_q_zend:
     mov [ffv_zcur], al
     mov byte [ffv_zleft], FFV_ZN
     push es
@@ -753,6 +763,7 @@ ffv_zwr:
     jbe .c
     mov ch, cl
 .c:
+..@ffv_q_zwr:
     out dx, al
     sub cl, ch
     sub [ffv_zleft], ch
