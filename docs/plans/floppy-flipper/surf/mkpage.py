@@ -16,6 +16,7 @@ def verdict():
     s = open(P("..", "..", "FLOPPY-FLIPPER-SURF.md")).read()
     s = s[s.index("### 13.5 "):]
     b = lambda t: re.sub(r"\*+(.+?)\*+", r"<b>\1</b>", html.escape(t.strip()))   # noqa: E731
+    s = s[:s.index("**What painting them settled")]
     rows = [[b(c) for c in ln.strip("|").split("|")] for ln in s.splitlines() if ln.startswith("|") and "---" not in ln]
     out = "<div class=\"scroll\"><table><thead><tr>" + "".join("<th>%s</th>" % c.title().replace("The Back", "the Back") for c in rows[0])
     out += "</tr></thead><tbody>" + "".join("<tr><th>%s</th>%s</tr>" % (r[0], "".join("<td>%s</td>" % c for c in r[1:])) for r in rows[1:])
