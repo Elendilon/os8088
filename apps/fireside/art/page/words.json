@@ -1,14 +1,78 @@
 [
- {"id":"cutaway","title":"The cutaway","blurb":"The whole cabin cut open like a doll's house. The camera follows Santa down the chimney.",
-  "long":"One tall picture with the cabin's log ends showing. The living room is close and amber: Mrs. Claus in a heart-backed rocker, a beagle on the hearth, a toy train round the tree. Two elves work in the loft above, and the flue is open all the way up to the snow.",
-  "facts":[["The story","Bells. The elves tie the last ribbon. Santa climbs into the chimney and sticks fast behind the loft, until an old elf pokes him with a broom. He lands in the cold hearth, black but for his eyes. She holds out the cocoa, and he lights the fire again."],["Its strength","The room is the warmest of the three, and the chimney gives the scroll a reason."],["Its price","Half the flue is dark brick, so the loft and the roof have less room than in Hearth."]]},
- {"id":"hearth","title":"Hearth","blurb":"The great room seen straight on, built round one big fire.",
-  "long":"A river-stone fireplace fills the middle, with stockings, candles, a clock and a wreath. The tree stands at the left, and Mrs. Claus knits an ever longer scarf at the right. A mouse family keeps its own Christmas in the loft, and four reindeer wait on a wide moonlit roof.",
-  "facts":[["The story","Santa is too stout for the chimney. He thinks it over, fetches a fishing rod and lowers a present on the line. She unhooks it and sends something up in return. The night ends in a pink dawn."],["Its strength","The biggest fire and tree, the best roof, and a dawn."],["Its price","The camera goes up and down three times to tell it, so the loft is seen a good deal."]]},
- {"id":"moonlit","title":"By the window","blurb":"A corner of the cabin at night: firelight on one side of her, moonlight on the other.",
-  "long":"A large many-paned window looks over a snowy valley and a village. Mrs. Claus sits close to us with a big old book, the fire at the left edge and the tree at the right.",
-  "facts":[["The story","A tiny sleigh crosses the moon and she does not see it. A thump; snow slides past the window; she looks up and smiles. On the roof Santa puts a finger to his lips."],["Its strength","The largest Mrs. Claus, with the most expressive face, and warm against cold in one view."],["Its price","The fireplace is only at the edge."]]},
- {"id":"sleigh","title":"Over the village","blurb":"The interlude the show can cut away to, whichever cabin you choose.",
-  "long":"A log village round a lit tree, with skaters on the pond, and above the mountains the sleigh in front of an enormous moon.",
-  "facts":[["The story","A rabbit steals the snowman's nose. Everyone hears bells and looks up. Santa drops a parcel on a striped parachute, and there is a new nose in it."],["On the disk","It is an extra scene and shares the floppy with the cabin."]]}
+ {
+  "id": "cutaway",
+  "title": "The cutaway",
+  "blurb": "The whole cabin cut open like a doll's house. The camera follows Santa down the chimney.",
+  "long": "One tall picture with the cabin's log ends showing. The living room is close and amber: Mrs. Claus in a heart-backed rocker, a beagle on the hearth, a toy train round the tree. Two elves work in the loft above, and the flue is open all the way up to the snow.",
+  "facts": [
+   [
+    "The story",
+    "Bells. The elves tie the last ribbon. Santa slides down the chimney and sticks fast behind the loft, until an old elf pokes him with a broom. He lands in the cold hearth, black but for his eyes. She gives him her cocoa, he lights the fire again, and the hound eats his gingerbread."
+   ],
+   [
+    "Its strength",
+    "The room is the warmest of the three, and the chimney gives the scroll a reason."
+   ],
+   [
+    "Its price",
+    "Half the flue is dark brick, so the loft and the roof have less room than in Hearth."
+   ]
+  ]
+ },
+ {
+  "id": "hearth",
+  "title": "Hearth",
+  "blurb": "The great room seen straight on, built round one big fire.",
+  "long": "A river-stone fireplace fills the middle, with stockings, candles, a clock and a wreath. The tree stands at the left, and Mrs. Claus knits a long striped scarf at the right. A mouse family keeps its own Christmas in the loft, and four reindeer wait on a wide moonlit roof.",
+  "facts": [
+   [
+    "The story",
+    "Santa is too stout for the chimney. He thinks it over, fetches a fishing rod and lowers a present on the line. The hook takes a cookie back up with it, past the mice. The night ends in a pink dawn."
+   ],
+   [
+    "Its strength",
+    "The biggest fire and tree, the best roof, and a dawn."
+   ],
+   [
+    "Its price",
+    "The camera goes up and down three times to tell it, so the loft is seen a good deal."
+   ]
+  ]
+ },
+ {
+  "id": "moonlit",
+  "title": "By the window",
+  "blurb": "A corner of the cabin at night: firelight on one side of her, moonlight on the other.",
+  "long": "A large many-paned window looks over a snowy valley and a village. Mrs. Claus sits close to us with a big old book, the fire at the left edge and the tree at the right.",
+  "facts": [
+   [
+    "The story",
+    "A tiny sleigh crosses the moon and she does not see it. A thump; snow slides past the window; she looks up and smiles. On the roof Santa puts a finger to his lips, and then there he is in the fireplace, with a cookie."
+   ],
+   [
+    "Its strength",
+    "The largest Mrs. Claus, with the most expressive face, and warm against cold in one view."
+   ],
+   [
+    "Its price",
+    "The fireplace is only at the edge."
+   ]
+  ]
+ },
+ {
+  "id": "sleigh",
+  "title": "Over the village",
+  "blurb": "The interlude the show can cut away to, whichever cabin you choose.",
+  "long": "A log village round a lit tree, with skaters on the pond, and above the mountains the sleigh in front of an enormous moon.",
+  "facts": [
+   [
+    "The story",
+    "A rabbit steals the snowman's nose. Everyone hears bells and looks up. Santa drops a parcel on a striped parachute, and there is a new nose in it."
+   ],
+   [
+    "On the disk",
+    "It is an extra scene and shares the floppy with the cabin."
+   ]
+  ]
+ }
 ]

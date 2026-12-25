@@ -744,12 +744,12 @@ class Scene:
         doc = dict(name=self.name, lines=self.h, split=self.split, bank=self.bank, moods=self.moods, views=self.views, script=self.script, art={}, runs=[], clips=[])
         b64 = lambda a: base64.b64encode(zlib.compress(np.ascontiguousarray(a).tobytes(), 9)).decode()  # noqa: E731
         doc["plate"] = b64(self.plate)
-        for z in {None, *zs}:
+        for z in dict.fromkeys((None, *zs)):
             first, q = self.artpal[z]
             doc["art"][z or "common"] = dict(first=first, n=len(q), rgb=[b64(dac(q[:, 3 * S.index((m, 0)):][:, :3])) for m in self.moods],
                                              glow=[b64(dac(q[:, 3 * S.index((m, 1)):][:, :3])) for m in self.moods] if self.flick else None)
         if self.flick:                                               # which colours follow the fire: the ones that show it
-            for z in {None, *zs}:
+            for z in dict.fromkeys((None, *zs)):
                 first, q = self.artpal[z]
                 cnt = np.bincount(self.plate.reshape(-1), minlength=256)[first:first + len(q)]
                 diff = np.abs(q[:, 3 * S.index((self.moods[0], 1)):][:, :3] - q[:, :3]).max(1)

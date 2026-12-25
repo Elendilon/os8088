@@ -1,0 +1,74 @@
+{
+ "cutaway": [
+  [
+   31000,
+   "The loft: an elf ties a ribbon"
+  ],
+  [
+   47000,
+   "The roof: Santa reads his list by the sleigh"
+  ],
+  [
+   84500,
+   "Santa sits in the cold hearth, black with soot"
+  ],
+  [
+   104000,
+   "The two of them by the fire again"
+  ]
+ ],
+ "hearth": [
+  [
+   6000,
+   "The great room, the fire in the middle"
+  ],
+  [
+   24500,
+   "The loft, with the mice and their tree"
+  ],
+  [
+   48400,
+   "Santa stuck in the chimney"
+  ],
+  [
+   79500,
+   "The present comes down on a line"
+  ]
+ ],
+ "moonlit": [
+  [
+   6000,
+   "Mrs. Claus reads by the window"
+  ],
+  [
+   25000,
+   "She looks up"
+  ],
+  [
+   50000,
+   "The roof under a full moon"
+  ],
+  [
+   84500,
+   "Santa eats a cookie in the fireplace"
+  ]
+ ],
+ "sleigh": [
+  [
+   2000,
+   "The village and its tree"
+  ],
+  [
+   13000,
+   "The rabbit has the snowman's nose"
+  ],
+  [
+   28000,
+   "The sleigh before the moon"
+  ],
+  [
+   45000,
+   "The snowman's new nose"
+  ]
+ ]
+}

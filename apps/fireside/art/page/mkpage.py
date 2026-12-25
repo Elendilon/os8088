@@ -6,6 +6,8 @@ import json
 import os
 import shutil
 
+import shots
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -18,6 +20,9 @@ def main():
     os.makedirs(os.path.join(a.out, "scenes"), exist_ok=True)
     for w in words:
         shutil.copy(os.path.join(HERE, "..", "out", w["id"] + ".json"), os.path.join(a.out, "scenes"))
+    pics = shots.main(a.out)
+    for w in words:
+        w["shots"] = pics.get(w["id"], [])
     songs = []
     if a.songs:
         os.makedirs(os.path.join(a.out, "songs"), exist_ok=True)

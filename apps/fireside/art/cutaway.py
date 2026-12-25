@@ -238,9 +238,12 @@ class House:
         rgb, al = f.done()
         if shadow:
             self.cast(w, al, *shadow)
-        if hide:
-            self.s.hide[F.Scene.small(w)] |= F.Scene.down(al) > 0.5
         self.put(w, rgb, al, em)
+        m = np.zeros(self.s.hide.shape, bool)
+        m[F.Scene.small(w)] = F.Scene.down(al) > 0.5
+        if hide:
+            self.s.hide |= m
+        return m
 
     def cast(self, w, al, dx, dy, k=0.45, soft=3):
         """A shadow on the wall behind: the silhouette, moved and softened."""
@@ -723,7 +726,7 @@ def mantel(hs):
         f.oval((210, 591), 2.2, 3.6, ["#a05c28", "#d89048"], r=2, n=2, ink=0, alpha=0.8)
         for x in (221, 311):                                               # corbels
             f.blob([(x - 6, 599), (x + 6, 599), (x + 4, 606), (x + 1, 611), (x - 4, 610), (x - 5, 604)], DARKW, bias=0.1)
-    hs.fig(196, 578, 320, 616, beam, shadow=(-2, 7, 0.6), hide=True)
+    hs.fig(196, 578, 320, 616, beam, shadow=(-2, 7, 0.6))
 
     def boughs(f):
         rng = np.random.default_rng(3)
@@ -737,7 +740,7 @@ def mantel(hs):
                 f.stroke([(x, y), (x + L * math.cos(ang), y + L * 0.7 * math.sin(ang) + 0.5)], 1.3, c)
             for _ in range(5):
                 f.oval((rng.uniform(a + 3, b - 3), 583 - rng.uniform(0, 3)), 1.5, 1.5, "#f03828", ink=0.6)
-    hs.fig(200, 572, 320, 592, boughs, hide=True)
+    hs.fig(200, 572, 320, 592, boughs)
 
     def things(f):
         # two candles, a copper jug
@@ -746,7 +749,7 @@ def mantel(hs):
             f.shape(lambda X, Y: F.box(X, Y, x - 2.1, 580 - h, x + 2.1, 580.5, 0.8), (x - 2, 580 - h, x + 2, 581), CREAM, ink=0.9, r=2.4, n=4, g=(0, -0.025, x, 575))
             f.stroke([(x, 580 - h), (x + 0.3, 577.4 - h)], 0.8, "#301010")
         hs.candles = [(226.3, 566), (302.3, 562), (311.3, 569)]
-    hs.fig(214, 552, 320, 586, things, hide=True)
+    hs.fig(214, 552, 320, 586, things)
 
     def socks(f):
         for x, y, cols, cuff, sc, seed in ((229, 598, RED, WHITE, 1.0, 1), (303, 598, GREEN, WHITE, 1.02, 2)):
@@ -762,7 +765,11 @@ def mantel(hs):
             f.oval((x + sg * 6.5, y + 26.5 * sc), 4.2, 4.6, CREAM, r=3, n=4, ink=0, bias=-0.12, into=f.last)
             f.shape(lambda X, Y: F.box(X, Y, x - 7, y - 1, x + 7, y + 6.5, 2.4), (x - 7, y - 1, x + 7, y + 7), cuff, r=3, n=4)
             f.stroke([(x, y - 1), (x + 0.4, y - 4)], 1.2, "#f0d090")
-    hs.fig(214, 592, 320, 640, socks, shadow=(-2, 3, 0.45), hide=True)
+    hs.sock = hs.fig(214, 592, 320, 640, socks, shadow=(-2, 3, 0.45))
+    right = np.zeros(hs.sock.shape, bool)
+    right[:, 270:] = True
+    hs.s.hide |= hs.sock & right
+    hs.sock &= ~right                                                        # (somebody will sit in front of the left one)
 
 
 def swag(hs):
@@ -955,6 +962,29 @@ def presents(hs):
         gift(f, 30, 672, 52, 689, GREEN, RED)
         gift(f, 55, 676, 70, 690, GOLD, BLUE, vert=0.5, bow=False)
     hs.fig(0, 650, 106, 696, draw, shadow=(-2, 2, 0.5))
+
+
+def stool(hs):
+    def draw(f):
+        for x in (199, 225):
+            f.limb([(212 + (x - 212) * 0.8, 676), (x, 703)], 2.6, 2.0, LOG, r=2, n=4, lt=FIRELT)
+        f.limb([(212, 677), (212, 701)], 2.2, 1.8, DARKW, r=2, n=4)
+        f.oval((212, 675), 18, 5.4, HONEY, r=4, n=5, lt=(0.7, -0.7), g=(0.012, -0.05, 212, 675))
+        f.oval((212, 673.6), 13, 3.0, HONEY, r=4, n=3, ink=0, bias=0.10)
+    hs.fig(190, 666, 234, 710, draw, shadow=(-3, 2, 0.45))
+
+
+def cookies(f, x, y, left=2):
+    f.oval((x, y), 11.5, 3.8, BLUE, r=3, n=4, bias=0.12)
+    f.oval((x, y - 0.8), 8.4, 2.3, CREAM, r=2, n=3, ink=0)
+    g = ["#5a2810", "#a85c24", "#d88c40", "#f0b468"]
+    if left:
+        f.blob([(x - 5, y - 1), (x - 4, y - 6), (x - 8, y - 7), (x - 7.4, y - 9.6), (x - 3.4, y - 9.4), (x - 3.6, y - 13), (x + 1, y - 13.4), (x + 1.4, y - 9.6), (x + 5, y - 10), (x + 5.4, y - 7.2), (x + 1.8, y - 6), (x + 3.4, y - 1)], g, r=3, n=4, ink=0.9)
+        for q in ((-2.2, -11.6), (0, -11.8), (-1, -7.2), (-0.8, -4.6)):
+            f.oval((x + q[0], y + q[1]), 0.7, 0.7, "#fff4e0", ink=0)
+    else:
+        for q in ((-4, -1.2), (0.6, -0.2), (3.8, -1.4), (-1, -1.8)):
+            f.oval((x + q[0], y + q[1]), 1.0, 0.8, g[2], ink=0)
 
 
 def clock(hs):
@@ -1305,8 +1335,8 @@ def santa_head(f, c, tilt=0.0, k=1.0, face=0.0, eyes="open", look=(0.0, 0.0), mo
     # eyes last: they shine out of any soot
     for sg in (-1, 1):
         x, y = fx * 0.9 + sg * 4.9, -1.4
-        if eyes in ("open", "wide"):
-            b = 1.0 if eyes == "open" else 1.22
+        if eyes in ("open", "wide") or eyes == "wink" and sg < 0:
+            b = 1.0 if eyes != "wide" else 1.22
             f.oval(P(x, y), 2.9 * k * b, 3.5 * k * b, "#fffcf4", ink=0.9, line="#6a2c28")
             f.oval(P(x + look[0], y + look[1] + 0.2), 1.9 * k, 2.4 * k, "#2c58a8", ink=0)
             f.oval(P(x + look[0], y + look[1] + 0.4), 1.2 * k, 1.6 * k, "#0c0a1c", ink=0)
@@ -1628,7 +1658,7 @@ def sleigh(f, x, y):
     f.blob([P(-6, -31), P(4, -41), P(14, -45), P(14, -36), P(9, -31), P(6, -27), P(1, -30), P(-2, -26)], FUR, r=4, n=4)
 
 
-def hound(f, at=(208.0, 706.0), breath=0.0, ear=0.0, eyes="shut", tail=0.0, up=0.0, look=(0, 0)):
+def hound(f, at=(208.0, 706.0), breath=0.0, ear=0.0, eyes="shut", tail=0.0, up=0.0, look=(0, 0), reach=0.0, chew=0.0):
     """A basset, long and low, asleep with his chin on his paws. up 0..1: he raises his head."""
     def P(x, y):
         return (at[0] + x, at[1] + y)
@@ -1646,11 +1676,13 @@ def hound(f, at=(208.0, 706.0), breath=0.0, ear=0.0, eyes="shut", tail=0.0, up=0
     for x in (26, 28.6):
         f.stroke([P(x, 0.4), P(x + 0.4, 3)], 0.8, "#8c6c64")
     # the head
-    H = At(P(20, -8.6 - 11 * up), -9 * up)
+    H = At(P(20 + reach, -8.6 - 11 * up + 0.10 * reach), -9 * up)
+    if reach:
+        f.limb([P(6, -10), P(14 + reach * 0.4, -9), P(16 + reach, -6)], 7.6, 6.4, CO, r=5, n=5, ink=0.9)
     f.blob(H([(-9, -7), (-2, -10.4), (6, -8), (11, -3), (18, -1.4), (20.4, 2.4), (18.6, 6.6), (10, 8.4), (-1, 8.2), (-8, 4)]), CO, k=8, r=6, n=5, lt=lt)
     f.blob(H([(4, -8.4), (11, -2.6), (18, -1.4), (20.4, 2.4), (18.6, 6.6), (10, 8.2), (7, 2), (2, -4)]), WHITE[1:], r=4, n=4, ink=0, lt=lt, into=f.last)
     f.oval(H(19.4, 0.4), 2.8, 2.5, ["#140a0c", "#3c2828", "#a08c88"], r=2.2, n=3, lt=(0.3, -0.9), ink=0.8)
-    f.stroke(H([(18, 5.4), (13, 5.8), (9, 4.4)]), 0.9, "#5a2c24", ends=1)
+    f.stroke(H([(18, 5.4 + chew), (13, 5.8 + chew), (9, 4.4)]), 0.9 + 0.5 * chew, "#5a2c24", ends=1)
     if eyes == "shut":
         f.stroke(H([(3.4, -2), (5.8, -0.6), (8.4, -1.6)]), 1.3, "#2a1210")
     else:
@@ -1940,8 +1972,8 @@ def clip_roofsanta(s):
         for x, y, r in lump:
             f.blob([(x + r * (1 + 0.16 * (i % 2)) * math.cos(i * TAU / 7), y + r * (1 + 0.16 * (i % 2)) * math.sin(i * TAU / 7)) for i in range(7)], SNOW, r=r * 0.8, n=4, lt=(-0.6, -0.7), ink=0.7, line="#28305c")
     read = [(0, 1400), (1, 130), (0, 1300), (2, 800), (0, 900), (1, 120), (0, 1500)]
-    go = [(0, 200), (2, 500), (3, 900), (2, 200), (3, 500), (2, 300), (0, 200), (4, 90), (5, 700), (6, 1300), (7, 1000), (6, 700), (4, 300)]
-    posed(s, "roofsanta", s.win(168, 14, 304, 207.6), draw, P, dict(read=read, go=go, gone=[(4, 1000)]), "read", lt=(-0.6, -0.75), k=0.55)
+    leave = [(0, 200), (2, 500), (3, 900), (2, 200), (3, 500), (2, 300), (0, 200), (4, 90)]
+    posed(s, "roofsanta", s.win(168, 14, 304, 207.6), draw, P, dict(read=read, leave=leave, mouth=[(5, 700), (6, 1500)], rim=[(6, 100)], down=[(7, 1100), (6, 500), (4, 60)], gone=[(4, 100)]), "read", lt=(-0.6, -0.75), k=0.55)
 
 
 def ledge(Y):
@@ -1950,14 +1982,19 @@ def ledge(Y):
 
 def clip_flue(s):
     U = dict(k=0.90, at=(270, 410), arms="back", hat=(2, 0), hands=((-19, -86), (19, -86)), grip=(-90, -90), feet=((-9, 0), (7, 1)))
+    fall = {**U, "hat": (0, -6), "hands": ((-18, -90), (18, -90)), "feet": ((-7, 0), (7, 0))}
     P = [None,
          dict(eyes="open", look=(0, 1.4), mouth="o", **U),
          dict(eyes="squeeze", mouth="o", brow=-1, **{**U, "feet": ((-14, -4), (12, -3))}),
          dict(eyes="open", look=(-1.4, 0.6), mouth="smile", **U),
-         dict(eyes="smile", mouth="laugh", **{**U, "feet": ((-13, -3), (7, 1))})]
-    stuck = [(1, 700), (2, 170), (1, 150), (2, 170), (1, 150), (2, 170), (1, 1100)]
+         dict(eyes="smile", mouth="laugh", **{**U, "feet": ((-13, -3), (7, 1))}),
+         dict(eyes="wide", look=(0, 1.2), mouth="o", **{**fall, "at": (270, 296)}),
+         dict(eyes="wide", look=(0, 1.2), mouth="o", **{**fall, "at": (270, 356)}),
+         dict(eyes="wide", look=(0, 1.2), mouth="grin", **{**fall, "at": (270, 486)})]
+    come = [(0, 620), (5, 380), (6, 360), (2, 420), (1, 700)]
+    stuck = [(1, 700), (2, 170), (1, 150), (2, 170), (1, 150), (2, 170), (1, 700)]
     posed(s, "flue", s.win(243, 208, 298, 516), lambda f, p: santa(f, **p), P,
-          dict(stuck=stuck, see=[(1, 100), (3, 1100), (1, 100)], poked=[(1, 60), (4, 180), (1, 120), (4, 180), (1, 60)], pop=[(1, 100), (4, 350), (1, 60), (0, 300)]), None, lt=(-0.5, -0.5), k=0.12, at=(262, 380),
+          dict(come=come, stuck=stuck, see=[(1, 100), (3, 1100), (1, 100)], poked=[(1, 60), (4, 180), (1, 120), (4, 180), (1, 60)], pop=[(1, 60), (4, 500), (1, 60), (7, 380), (0, 60)]), None, lt=(-0.5, -0.5), k=0.12, at=(262, 380),
           cut=lambda X, Y: np.where((np.abs(Y - 398) < 9) & (np.abs(X - 270) > 25.5 - ledge(Y)), 0, 1) * (X > np.where(np.abs(Y - 382) < 9, 251.0, FX0 - 0.5)) * (X < FX1 + 0.5))
 
 
@@ -2084,7 +2121,8 @@ def clip_mrs(s):
           dict(eyes="open", look=(0.3, -1.8), mouth="o", brow=1.5),                                                             # 7 the roof!
           dict(eyes="open", look=(1.3, 0.8), mouth="o", brow=1.5), dict(eyes="smile", mouth="grin"),                            # 8-9 well!
           dict(eyes="open", look=(1.3, 0.2), arm=(167, 634)), dict(eyes="smile", mouth="grin", arm=(167, 634)),                 # 10-11 for you
-          dict(eyes="smile", mouth="smile", cup=False, arm=(151, 647)))]                                                         # 12 with empty hands
+          dict(eyes="smile", mouth="smile", cup=False, arm=(151, 647)),
+                                      dict(eyes="smile", mouth="smile", cup=False, arm=(169, 640), tilt=5))]                                                         # 12-13 with empty hands; on his arm
 
     def fn(X, Y, i):
         s.now = (150.0, 640.0)
@@ -2094,7 +2132,7 @@ def clip_mrs(s):
     sway = [(0, 170), (1, 170), (2, 320), (1, 170), (0, 170), (3, 320)]
     seqs = dict(rock=sway * 2 + sway[:5] + [(0, 40), (4, 150), (0, 40), (3, 320), (0, 60)], sip=[(0, 200), (5, 800), (6, 1200), (5, 400), (9, 900), (0, 100)],
                 hear=[(0, 100), (7, 2400), (0, 200)], wait=[(0, 60), (8, 1100), (0, 200)], see=[(0, 60), (8, 900), (9, 1400), (0, 200)],
-                offer=[(0, 100), (10, 600), (11, 1500)], still=[(0, 60), (12, 2600)], glad=[(0, 100), (9, 1400), (0, 100)])
+                offer=[(0, 100), (10, 600), (11, 1500)], held=[(11, 150)], still=[(12, 200)], take=[(11, 900), (0, 60)], calm=[(0, 200)], touch=[(0, 100), (13, 3400), (0, 100)], glad=[(0, 100), (9, 1400), (0, 100)])
     free = np.ones((s.h, 320), bool)
     free[:, 183:] = False
     s.clip("mrs", s.win(74, 552, 193, 712), fn, len(P), seqs, "rock", free=free, dither=0.0)
@@ -2103,17 +2141,25 @@ def clip_mrs(s):
 def clip_room(s):
     # the hound
     up = dict(eyes="open", up=1.0, look=(0.3, -0.7), ear=0.6)
-    D = [dict(), dict(breath=0.9), dict(ear=3.0), dict(eyes="open", look=(0.4, -0.4)), dict(**up), dict(tail=1.0, **up), dict(tail=0.8)]
+    sly = dict(eyes="open", look=(0.8, 0.5), ear=0.6)
+    D = [dict(), dict(breath=0.9), dict(ear=3.0), dict(eyes="open", look=(0.4, -0.4)), dict(**up), dict(tail=1.0, **up), dict(tail=0.8),
+         dict(**sly), dict(reach=20.0, **sly), dict(chew=1.4, gone=True, eyes="open", look=(0.6, -0.8)), dict(gone=True, eyes="open", look=(0.6, -0.8)), dict(gone=True), dict(gone=True, tail=0.8)]
     at = (223.0, 709.0)
-    dw = s.win(183, 676, 262, 719)
-    posed(s, "dog", dw, lambda f, p: hound(f, at, **p), D,
+    dw = s.win(183, 676, 306, 719)
+
+    def drawD(f, p):
+        p = dict(p)
+        cookies(f, 292.0, 709.0, 0 if p.pop("gone", False) else 1)
+        hound(f, at, **p)
+    posed(s, "dog", dw, drawD, D,
           dict(sleep=[(0, 1300), (1, 1200), (0, 1300), (1, 1200), (0, 600), (2, 140), (0, 120), (2, 140), (0, 700), (1, 1200), (0, 100)], hear=[(0, 60), (3, 800), (4, 1600), (3, 400), (0, 100)], alert=[(0, 60), (3, 160), (4, 1500), (3, 60)],
-               wag=[(3, 60)] + [(4, 130), (5, 130)] * 8 + [(4, 200), (3, 60)], nap=[(0, 700), (6, 180), (0, 180), (6, 180), (0, 900), (1, 1200), (0, 500)]), "sleep", lt=(0.85, -0.35), k=0.6)
+               wag=[(3, 60)] + [(4, 130), (5, 130)] * 8 + [(4, 200), (3, 60)], nap=[(0, 700), (6, 180), (0, 180), (6, 180), (0, 900)],
+               steal=[(0, 100), (3, 500), (7, 1100), (8, 500), (10, 200)] + [(9, 170), (10, 170)] * 6, full=[(11, 700), (12, 180), (11, 180), (12, 180), (11, 1500)]), "sleep", lt=(0.85, -0.35), k=0.6, at=(222, 700))
     X, Y = s.grid(dw)                                                                          # where the hound is, nobody else paints
     dog = np.zeros((s.h, 320), bool)
     for p in D:
         f = Fig(X, Y)
-        hound(f, at, **p)
+        drawD(f, p)
         dog[F.Scene.small(dw)] |= F.Scene.down(f.al) > 0.02
 
     def cloud(f, k, seed=1):
@@ -2133,54 +2179,66 @@ def clip_room(s):
             near, tone = np.where(m, d, near), np.where(m, 0.46 - 0.40 * (Y - y) / q - 0.22 * (X - x) / q - 0.25 * d * d, tone)
         f.lay(sl, ramp(["#120c0e", "#281c1e", "#40302f", "#5c4a46"], steps(tone, 4, 0.2)), aa((near - 1) * 7))
 
-    def seated(f, soles=0.0, **p):
+    def sooty(f, **p):
         """Santa in the hearth, his boots toward us."""
         q = dict(at=(266, 709), k=0.93, below=False, hands=((-24, -28), (24, -28)), grip=(100, 80), sooty=0.74, lean=0)
         q.update(p)
         santa(f, **q)
         for sg in (-1, 1):
-            x, y = 266 + sg * (12.5 + soles), 690.5 - soles
+            x, y = 266 + sg * 12.5, 687.0
             f.oval((x, y - 1), 7.4, 7.8, FUR[:4], r=3, n=3, bias=-0.45)
             f.oval((x + sg * 0.8, y), 6.6, 7.6, ["#120c10", "#2c2024", "#54403c", "#8c6c5c"], r=5, n=4, bias=0.1, turn=sg * 12)
             f.stroke([(x - 4, y + 2.4), (x + 4, y + 2.4)], 1.1, "#120c10")
 
-    q = dict(hat=(-15, 4))
-    HP = [None, ("both", 0.3, dict(eyes="shut", mouth="smile", **q)),
-          ("sit", dict(eyes="shut", mouth="smile", **q)), ("sit", dict(eyes="open", look=(0, 0.2), mouth="smile", **q)), ("sit", dict(eyes="open", look=(-1.5, 0.3), mouth="smile", **q)),
-          ("sit", dict(eyes="squeeze", mouth="o", **q))]
-
-    def drawH(f, p):
-        if p[0] == "cloud":
-            cloud(f, p[1], p[2])
-        else:
-            seated(f, **p[-1])
-            if p[0] == "both":
-                cloud(f, p[1], 5)
-    hf = ~dog
-    hf[:, :236] = False
-    posed(s, "hearth", s.win(214, 517, 312, 712), drawH, HP, dict(land=[(3, 20), (1, 600), (2, 1000), (3, 1500), (2, 140), (3, 900)], sit=[(3, 1500), (2, 130), (3, 900), (4, 1000), (3, 100)], look=[(3, 60), (4, 1700), (3, 200)],
-                                                             sneeze=[(3, 60), (5, 800), (2, 100), (1, 420), (0, 100)]), None, free=hf, lt=(-0.6, -0.7), k=0.16, at=(262, 640, 1))
-
-    # and Santa before it, by his wife's chair
     def cup(at, turn=0.0):
-        return lambda f, P: mug(f, P(*at), 0.95, turn=turn)
-    R = dict(at=(205.5, 702), k=0.94, face=-3, body=-0.5)
-    C_ = dict(hands=((-13, -40), (17, -34)), grip=(10, 90), hold=cup((-3, -42)), **R)
-    N_ = dict(hands=((-20, -34), (17, -34)), grip=(60, 90), **R)
-    RP = [None,
-          dict(hands=((-19, -60), (17, -34)), grip=(180, 90), eyes="open", look=(-1.4, 0.4), mouth="grin", **R),
-          dict(eyes="open", look=(-1.4, -0.2), **C_),
-          dict(eyes="shut", **{**C_, "hands": ((-13, -55), (17, -34)), "hold": cup((-3, -58), 8)}),
-          dict(eyes="open", look=(-1.4, 0), **N_),
-          dict(eyes="shut", **N_),
-          dict(eyes="smile", mouth="laugh", **N_),
-          dict(eyes="smile", **{**N_, "hands": ((-20, -34), (9, -63)), "grip": (60, 195), "elbow": (None, (23, -46))})]
-    fr2 = ~dog
-    fr2[:, :183] = False
-    fr2[:, 236:] = False
-    fr2[int(692 / 1.2):] = False
-    seqs = dict(reach=[(4, 60), (1, 900), (4, 20)], drink=[(4, 20), (2, 700), (3, 1500), (2, 1200), (4, 20)], nose=[(4, 500), (7, 1300), (4, 100)], stay=[(4, 1700), (5, 130), (4, 1500), (6, 1100), (4, 900)], laugh=[(4, 60), (6, 1600), (4, 100)])
-    posed(s, "santa", s.win(180, 588, 246, 712), lambda f, p: santa(f, **p), RP, seqs, None, free=fr2, lt=(0.85, 0.1), k=0.58)
+        return lambda f, P: mug(f, P(*at), 0.92, turn=turn)
+
+    def onstool(f, **p):
+        """Santa on the stool beside her, his knees toward us, his boots behind the hound: a big man, as tall sitting as she."""
+        q = dict(at=(212, 692), k=1.12, below=False, face=-3, body=-0.5, grip=(60, 90), hands=((-17, -27), (17, -27)))
+        q.update(p)
+        for sg in (-1, 1):
+            f.limb([(212 + sg * 13, 676), (212 + sg * 14, 700)], 8.4, 7.0, RED, r=6, n=5, bias=-0.10)
+            f.blob([(212 + sg * 14 - 8, 694), (212 + sg * 14 + 8, 694), (212 + sg * 14 + 9, 706), (212 + sg * 14 - 9, 706)], BLACK, r=5, n=5)
+        santa(f, **q)
+        for sg in (-1, 1):                                                                     # his knees, over the coat's hem
+            f.oval((212 + sg * 14, 678), 10.4, 8.6, RED, r=7, n=5, lt=(0.6, -0.7), bias=0.02)
+
+    q = dict(hat=(-15, 4))
+    M_ = dict(hands=((-12, -40), (17, -27)), grip=(10, 90), hold=cup((-2, -42)))
+    SP = [None, ("cloud", dict(eyes="shut", mouth="smile", **q)), ("soot", dict(eyes="shut", mouth="smile", **q)), ("soot", dict(eyes="open", look=(0, 0.2), mouth="smile", **q)),
+          ("soot", dict(eyes="open", look=(-1.5, 0.3), mouth="smile", **q)), ("soot", dict(eyes="squeeze", mouth="o", **q)),
+          ("sit", dict(hands=((-19, -52), (17, -27)), grip=(180, 90), eyes="open", look=(-1.4, 0.2), mouth="grin")),                       # 6 his hand out
+          ("sit", dict(eyes="open", look=(-1.4, 0.2), **M_)),                                                                             # 7 the mug
+          ("sit", dict(eyes="shut", **{**M_, "hands": ((-13, -55), (17, -27)), "hold": cup((-3, -57), 8)})),                              # 8 cocoa
+          ("sit", dict(eyes="open", look=(-1.4, 0.2))), ("sit", dict(eyes="shut")), ("sit", dict(eyes="smile", mouth="laugh")),           # 9-11
+          ("sit", dict(eyes="smile", hands=((-17, -27), (9, -63)), grip=(60, 195), elbow=(None, (23, -46)))),                             # 12 a finger to his nose
+          ("sit", dict(eyes="open", look=(1.5, 1.6), mouth="o")),                                                                         # 13 what is that dog doing?
+          ("sit", dict(eyes="wink", look=(0.2, 0.2), mouth="grin"))]                                                                      # 14 between ourselves
+
+    def fnS(X, Y, i):
+        soot_ = SP[i] is not None and SP[i][0] != "sit"
+        s.now = (262, 640, 1) if soot_ else (212.0, 645.0)
+        if SP[i] is None:
+            return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+        f = Fig(X, Y, light=(-0.6, -0.7) if soot_ else (0.8, -0.35))
+        if soot_:
+            sooty(f, **SP[i][1])
+            if SP[i][0] == "cloud":
+                cloud(f, 0.3, 5)
+        else:
+            onstool(f, **SP[i][1])
+        rgb, al = f.done()
+        if soot_:
+            al = al * (X > 236)
+        return lit(rgb, s.now, 0.16 if soot_ else 0.5), al
+    fs = ~dog
+    fs[:, :183] = False
+    fs[int(694 / 1.2):, :236] = False
+    s.clip("santa", s.win(183, 574, 312, 712), fnS, len(SP),
+           dict(soot=[(0, 20), (1, 600), (2, 1000), (3, 1500), (2, 140), (3, 900), (4, 1700), (3, 500), (2, 130), (3, 700), (4, 2700), (3, 100), (5, 800), (1, 480), (0, 60)],     # all he does before he is clean, in one
+                there=[(9, 200)], reach=[(6, 1100), (9, 40)], drink=[(9, 20), (7, 700), (8, 1500), (7, 700), (8, 1100), (7, 500), (9, 20)], nose=[(9, 300), (12, 1300), (9, 60)],
+                stay=[(9, 1700), (10, 130), (9, 1500)], dog=[(9, 60), (13, 1300), (9, 200)], laugh=[(9, 60), (11, 1500), (9, 60)], wink=[(9, 100), (14, 1500), (9, 60)]), None, free=fs, dither=0.0)
 
     def pend(f, a):                                                                              # the clock's pendulum
         c = (196.0, 545.0)
@@ -2243,8 +2301,8 @@ def runs(hs):
             al = np.maximum(al, aa(np.maximum(np.abs(X - x) - 0.55, np.abs(Y - y) - 0.6)) * (1 - p) ** 0.6)
         return rgb8("#ffb040"), al
     irr = [0, 1, 2, 3, 4, 5, 6, 7, 6, 7, 8, 9, 10, 11, 12, 13, 12, 13, 14, 15]
-    s.animate("fire", s.win(236, 614, 297, 682), tagged("fire", fire), NF, 30, 75, zone="low", seq=irr)
-    s.animate("fire", s.win(247, 517, 293, 600), tagged("fire", sparks), NF, 30, 75, zone="low", seq=irr)
+    s.animate("fire", s.win(236, 614, 297, 682), tagged("fire", fire), NF, 30, 75, zone="low", seq=irr, free=~hs.sock)
+    s.animate("fire", s.win(247, 517, 293, 582), tagged("fire", sparks), NF, 30, 75, zone="low", seq=irr)
 
     def candle(c):
         def g(X, Y, k):
@@ -2431,6 +2489,7 @@ def paint(hs):
     fireplace(hs)
     mantel(hs)
     clock(hs)
+    stool(hs)
     swag(hs)
     fir(hs)
     presents(hs)
@@ -2453,18 +2512,21 @@ def script():
             ("wait", 2.5), ("playw", "elfa", "done"), ("loop", "elfa", "watch"), ("wait", 0.6), ("sfx", "pop"), ("loop", "jack", "up"), ("wait", 0.3), ("play", "elfa", "hear"), ("playw", "elfb", "wake"), ("loop", "elfb", "see"), ("wait", 1.2),
             ("sfx", "bells"), ("wait", 1.5), ("loop", "jack", None), ("loop", "elfb", "doze"), ("cam", 0, 5),
             # Santa and his team
-            ("wait", 6), ("sfx", "bells"), ("wait", 1), ("sfx", "hoho"), ("loop", "roofsanta", "gone"), ("play", "roofsanta", "go"), ("wait", 5.2), ("loop", "team", "look"), ("sfx", "poof"), ("wait", 0.6), ("mood", "out", 1.2), ("wait", 3.0),
-            ("sfx", "whoosh"), ("wait", 0.6), ("loop", "flue", "stuck"), ("loop", "elfa", "watch"), ("cam", 200, 3.2), ("sfx", "thump"),
+            ("wait", 6), ("sfx", "bells"), ("wait", 1), ("sfx", "hoho"), ("loop", "roofsanta", "gone"), ("playw", "roofsanta", "leave"),
+            ("loop", "roofsanta", "rim"), ("play", "roofsanta", "mouth"), ("loop", "team", "look"), ("sfx", "poof"), ("wait", 0.6), ("mood", "out", 1.2), ("wait", 1.8), ("loop", "roofsanta", "gone"), ("sfx", "hoho"), ("playw", "roofsanta", "down"),
+            ("sfx", "whoosh"), ("loop", "elfa", "watch"), ("pan", 200, 2.6), ("loop", "flue", "stuck"), ("play", "flue", "come"), ("wait", 1.4), ("sfx", "thump"), ("wait", 1.4),
             # stuck
-            ("playw", "elfb", "wake"), ("loop", "elfb", "see"), ("wait", 2.6), ("play", "flue", "see"), ("wait", 1.0), ("loop", "elfb", "aim"), ("wait", 1.4), ("sfx", "knock"), ("play", "flue", "poked"), ("playw", "elfb", "poke"),
-            ("sfx", "hoho"), ("loop", "flue", None), ("loop", "elfb", "laugh"), ("playw", "flue", "pop"), ("sfx", "whoosh"), ("loop", "elfa", "cheer"), ("loop", "mrs", "wait"), ("loop", "dog", "alert"), ("cam", 400, 2.6),
-            ("play", "hearth", "land"), ("loop", "hearth", "sit"), ("wait", 0.3), ("sfx", "thump"), ("wait", 0.3), ("sfx", "poof"), ("wait", 1.6), ("play", "mrs", "see"), ("wait", 5.0),
-            # cocoa
-            ("loop", "mrs", "offer"), ("play", "hearth", "look"), ("wait", 2.6), ("loop", "hearth", None), ("play", "hearth", "sneeze"), ("wait", 1.0), ("sfx", "poof"), ("wait", 0.6), ("loop", "santa", "reach"),
-            ("loop", "dog", "wag"), ("wait", 1.6), ("loop", "mrs", "still"), ("loop", "santa", "drink"), ("wait", 5.6), ("loop", "santa", "reach"), ("wait", 1.4), ("loop", "santa", "stay"), ("loop", "mrs", None), ("wait", 1.2),
+            ("playw", "elfb", "wake"), ("loop", "elfb", "see"), ("wait", 2.0), ("play", "flue", "see"), ("wait", 1.0), ("loop", "elfb", "aim"), ("wait", 1.4), ("sfx", "knock"), ("play", "flue", "poked"), ("playw", "elfb", "poke"),
+            ("sfx", "hoho"), ("loop", "flue", None), ("loop", "elfb", "laugh"), ("loop", "mrs", "wait"), ("loop", "dog", "alert"), ("play", "flue", "pop"), ("wait", 0.9), ("loop", "elfa", "cheer"), ("sfx", "whoosh"), ("cam", 400, 2.4),
+            ("loop", "santa", "there"), ("play", "santa", "soot"), ("sfx", "thump"), ("wait", 0.3), ("sfx", "poof"), ("wait", 1.6), ("play", "mrs", "see"), ("wait", 4.6),
+            # cocoa. One Santa: each thing he does ends before the next begins
+            ("loop", "mrs", "held"), ("play", "mrs", "offer"), ("wait", 4.3), ("sfx", "poof"), ("loop", "dog", "wag"), ("playw", "santa", "reach"), ("loop", "mrs", "still"), ("playw", "santa", "drink"), ("loop", "mrs", "calm"), ("play", "mrs", "take"), ("playw", "santa", "reach"), ("wait", 0.8),
             # a finger to his nose
-            ("playw", "santa", "nose"), ("sfx", "chime")] + magic + [
-            ("mood", "late", 2.0), ("sfx", "whoosh"), ("play", "mrs", "glad"), ("wait", 4), ("loop", "mrs", "rock"), ("wait", 5), ("loop", "dog", "nap"), ("wait", 5), ("play", "santa", "laugh"), ("sfx", "hoho"), ("wait", 9), ("sfx", "ding"), ("wait", 7), ("fade", "out", 2),
+            ("loop", "dog", "sleep"), ("play", "santa", "nose"), ("wait", 1.2), ("sfx", "chime")] + magic + [
+            ("mood", "late", 0.6), ("sfx", "whoosh"), ("loop", "santa", "stay"), ("playw", "mrs", "glad"), ("loop", "mrs", "rock"), ("wait", 5.0),
+            # the gingerbread somebody left for him
+            ("loop", "dog", "full"), ("play", "dog", "steal"), ("wait", 6.6), ("play", "santa", "dog"), ("wait", 2.0), ("play", "santa", "laugh"), ("sfx", "hoho"), ("wait", 2.4), ("loop", "mrs", "calm"), ("playw", "mrs", "touch"), ("loop", "mrs", "rock"),
+            ("play", "santa", "wink"), ("wait", 1.6), ("sfx", "ding"), ("wait", 5), ("fade", "out", 2),
             ("loop", "santa", None), ("loop", "dog", "sleep"), ("loop", "elfa", "tie"), ("loop", "elfb", "doze"), ("loop", "roofsanta", "read"), ("loop", "team", "idle"), ("mood", "base", 0.1), ("wait", 1.5), ("fade", "in", 2)]
 
 
@@ -2484,11 +2546,13 @@ def build(parts="team roofsanta flue elves mrs room"):
     s.heavy[(Y > 290) & (Y < 350) & (X > 246) & (X < 294)] = 2.5
     s.heavy[(Y > 568) & (Y < 625) & (X > 118) & (X < 160)] = 4
     s.heavy[(Y > 612) & (Y < 668) & (X > 243) & (X < 290)] = 4
+    s.heavy[(Y > 590) & (Y < 640) & (X > 194) & (X < 232)] = 4
     s.heavy[(Y > 118) & (Y < 160) & (X > 184) & (X < 232)] = 3
     lab = F.oklab(F.Scene.down(s.rgb))
     hue = np.hypot(lab[..., 1] - 0.055, lab[..., 2] - 0.075)
     s.heavy *= np.where((Y > 204) & (hue > 0.055), 2.6, 1.0)
     s.heavy *= np.where((Y > 484) & (Y < 566) & (X > 86) & (X < 172), 1.8, 1.0)
+    s.heavy *= np.where((Y > 484) & (Y < 517) & (hue > 0.05) & (lab[..., 1] > 0.05) & (X > 60) & (X < 172), 5.0, 1.0)      # the bows' red and the curtains'
     for p in parts.split():
         globals()["clip_" + p](s)
     runs(hs)

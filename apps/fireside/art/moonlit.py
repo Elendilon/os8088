@@ -5,8 +5,13 @@ How it is painted: every surface keeps its own colour and which way it faces (cl
 lights the lot - the fire at the left, the moonlit window behind, the tree at the right. The room itself is a
 small ray cast: a floor, a log wall, a stone chimney breast standing at an angle, seen by a pinhole camera.
 
-moonlit.py              builds it, out/moonlit.json and .png
-moonlit.py look DIR [room|loft|roof ...]   paints only that, and puts the painting (no compiler) in DIR
+Others may want: mrs(), cat(), mouse(), santa() and santahead(), deer(), sleigh(), tree(), room(), valley(). Each figure takes
+(X, Y, pose) and answers (rgb, alpha); flat() makes pixel art of its poses, so that a step costs edges and not every pixel.
+
+moonlit.py                      builds it, out/moonlit.json and .png
+moonlit.py shots DIR            the same into DIR, and sheets of the views, the faces and the clips to look at
+moonlit.py look DIR [room]      the painting before the compiler, in seconds
+moonlit.py faces|rock|cat|mouse|santa|deer DIR      a figure's poses by themselves
 """
 import math
 import os
@@ -86,8 +91,6 @@ class G:
         if not X.size:
             return sl, X
         d = poly(X, Y, q)
-        for f in ("alb", "bump"):
-            pass
         g.put(sl, d, alb(X, Y, d) if callable(alb) else alb, **{a: (b(X, Y, d) if callable(b) else b) for a, b in k.items()})
         return sl, d
 
@@ -184,6 +187,9 @@ def onbreast(u, v, out=0.0):
     return P3(p[0], v, p[1])
 
 
+SCONCE = (170.0, 204.0, WZ - WS * 170.0 - 20.0)                        # a little lamp on the wall, right of the curtain
+
+
 def onwall(x, v, out=0.0):
     z = WZ - WS * x - out
     return P3(x, v, z)
@@ -248,7 +254,7 @@ def room(s):
     crack = aa(np.abs(q + 0.18 + 0.12 * np.sin(x / 23 + j)) - 0.05, 0.08) * (hash2(j, np.floor(x / 90.0 + hash2(j, 2, 2)), 9) > 0.45) * smooth(0.5, 0.3, np.abs(np.mod(x / 90 + hash2(j, 2, 2), 1) - 0.5))
     c = c * (1 - 0.6 * crack[..., None])
     ch = np.abs(q) > 0.77
-    c = np.where(ch[..., None], C("#c8ae8a") * (0.72 + 0.36 * noise(x, vv, (11, 4), 2))[..., None], c)
+    c = np.where(ch[..., None], C("#e2caa4") * (0.76 + 0.32 * noise(x, vv, (11, 4), 2))[..., None], c)
     wn = np.array([-WS, 0, -1.0]) / math.hypot(WS, 1)
     n = np.stack([wn[0] * np.sqrt(1 - up * up), np.where(ch, 0.0, up), wn[2] * np.sqrt(1 - up * up)], -1)
     a = np.where(ch, 0.62 * smooth(0.76, 0.90, np.abs(q)) + 0.32, (1 - 0.62 * r ** 5) * (1 + 0.22 * np.exp(-((up - 0.15) / 0.3) ** 2)))
@@ -341,6 +347,8 @@ def room(s):
     fireI = lamp3(N, Px, Py, Pz, FIRE, 200.0, 0.25) * (1 - 0.72 * onb * smooth(112, 165, np.maximum(Py, 0))) * (1 - 0.45 * beam)
     t += WARM * (fireI * 1.35)[..., None]
     t += np.array([1.0, 0.62, 0.30]) * (0.55 * lamp3(N, Px, Py, Pz, (170, 150, 400), 95.0, 0.3))[..., None]
+    # a lamp on the wall by the tree: it grazes the logs, and one sees how round they are
+    t += np.array([1.5, 0.92, 0.42]) * (1.25 * lamp3(N, Px, Py, Pz, SCONCE, 46.0, 0.22))[..., None]
     # the window's blue: soft light from all of it near the wall, and the moon's own panes on the floor
     soft = lamp3(N, Px, Py, Pz, (0, 180, WZ - 8), 150.0, 0.1) * (~onw)
     t += MOON * (0.42 * soft)[..., None]
@@ -369,17 +377,14 @@ def lamp3(N, x, y, z, p, reach, wrap):
 # ============================================================================== the window ==
 def valley(X, Y, moon=(114.5, 550.0), mr=10.8):
     """What lies outside: a frozen lake in the moonlight, a village, the hills. Units of the glass."""
-    c = ramp(["#0a1034", "#122258", "#20408a", "#3a68b0", "#6a9cd0"], steps(np.clip((Y - 500) / 88, 0, 1) ** 1.1, 6, 0.10))
+    c = ramp(["#0c1540", "#162a68", "#284c94", "#4a78ba"], steps(np.clip((Y - 506) / 74, 0, 1), 4, 0.02))
     q = np.hypot(X - moon[0], Y - moon[1])
-    c = c + (1 - c) * (np.array([0.50, 0.66, 0.95]) * (0.70 * np.exp(-np.maximum(q - mr, 0) / 15)[..., None]))
-    # a veil of cloud, lit from behind
-    n = fbm(X + 1.6 * Y, Y, (46, 7), 3, 4)
-    c = lerp(c, C("#7ea4da"), 0.30 * steps(smooth(0.56, 0.78, n), 2) * smooth(580, 540, Y))
+    c = c + (1 - c) * (np.array([0.50, 0.66, 0.95]) * (0.72 * steps(np.clip(1 - np.maximum(q - mr, 0) / 26, 0, 1) ** 1.5, 5, 0.05))[..., None])
     st = hash2(np.floor(X / 1.0), np.floor(Y / 1.2), 5)
     c = np.where(((st > 0.988) & (Y < 560) & (q > 22))[..., None], C("#c8dcff") * (0.55 + 0.45 * np.mod(st * 991, 1))[..., None], c)
     d = q - mr
     cr = fbm(X, Y, 8, 12, 3)
-    c = lerp(c, ramp(["#a8b8d8", "#dfe8f4", "#fffdf0"], 0.45 + 1.0 * (0.62 - cr) + 0.05 * (moon[0] - X + moon[1] - Y) / mr * 4), aa(d))
+    c = lerp(c, ramp(["#c4cfe6", "#dfe5ee", "#f4f3ec", "#fffcf0"], 0.62 - 0.5 * smooth(0.5, 0.75, cr) + 0.45 * (X - moon[0] - 0.7 * (Y - moon[1])) / mr), aa(d))
     # far mountains, their snow lit on the moon's side
     def ridge(y0, amp, cell, seed, lit_, dark_, haze):
         nonlocal c
@@ -807,17 +812,27 @@ def curtains(s):
         g.limb([(tie[0] - 6, tie[1] - 1.4 * sg), (tie[0] + 6, tie[1] + 1.4 * sg)], [2.2, 2.2], "#e0ac48", r=2, sp=0.4)
         g.limb([(tie[0] + 5 * -sg, tie[1] + 1), (tie[0] + 5.6 * -sg, tie[1] + 9)], [1.5, 2.4], "#e0ac48", r=2, bump=lambda X, Y, d: 0.5 * np.sin(X * 3))
     cloth([(82, 489), (92, 488), (106, 489), (103, 515), (99, 545), (96, 570), (93, 582), (94, 592), (97, 608), (99, 625), (91, 627), (82, 626), (83, 606), (85, 588), (83, 560)], (89.5, 585), -1)
-    cloth([(219, 488), (233, 488), (247, 488), (247, 560), (246, 586), (249, 606), (250, 634), (240, 635), (229, 633), (232, 608), (236, 590), (234, 570), (227, 543), (221, 515)], (241, 588), 1)
+    cloth([(219, 488), (231, 488), (243, 488), (243, 560), (243, 586), (247, 606), (248, 634), (240, 635), (229, 633), (232, 608), (236, 590), (234, 570), (227, 543), (221, 515)], (241, 588), 1)
     # the rail, with turned ends
     g.limb([(80, 487.5), (252, 483.5)], [1.9, 2.1], "#7a4a1c", r=2, sp=0.4)
     # a candle in the window, for whoever is still out
     x, y = 105.0, 606.0
     g.ell((x, y + 1), 6.2, 2.2, "#c08a34", r=2, sp=0.6, ol=0.6)
     candle(g, (x, y - 1), 11, 2.0)
-    s.wicks2.append((x, y - 16.0, 0.85))
+    g.blob([(x - 1.5, y - 14.6), (x - 1.2, y - 16.6), (x + 0.2, y - 20.0), (x + 1.3, y - 16.4), (x + 1.3, y - 14.4), (x, y - 13.4)], np.zeros(3), r=1, ol=0, em=lambda X, Y, d: ramp(["#ff9a28", "#ffe27a", "#fffbe0"], np.clip(-d * 0.9 + 0.1, 0, 1)))
     rgb, a = g.lit(ROOMLAMPS + [((-0.1, -0.5, -0.5), MOON * 0.5, None, 0.0)], ROOMAMB)
     s.paint(w, rgb, a)
     cover(s, w, a)
+    # the lamp on its bracket
+    lx, ly = P3(*SCONCE)
+    w2 = s.win(lx - 12, ly - 16, lx + 14, ly + 20)
+    g = G(*s.grid(w2))
+    g.dark([(lx + 1, ly - 9), (lx + 8, ly - 7), (lx + 8, ly + 12), (lx + 1, ly + 12)], 0.45, 4)
+    g.limb(curve([(lx + 4, ly + 13), (lx + 1, ly + 14), (lx - 1, ly + 10), (lx, ly + 7)], 4), [1.1] * 13, "#3a3034", ol=0.5, sp=0.5)
+    g.blob([(lx - 4.4, ly + 3.4), (lx + 4.4, ly + 3.4), (lx + 3.6, ly + 7.4), (lx, ly + 9), (lx - 3.6, ly + 7.4)], "#c08a34", r=3, sp=0.7)
+    g.blob([(lx - 2.6, ly + 3), (lx - 4.0, ly - 1), (lx - 2.0, ly - 8), (lx + 2.0, ly - 8), (lx + 4.0, ly - 1), (lx + 2.6, ly + 3)], np.zeros(3), r=2, ol=0.5, em=lambda X, Y, d: ramp(["#b8641c", "#ffb84c", "#ffe9a4"], np.clip(1.15 - np.hypot(X - lx, Y - ly + 1) / 7.5, 0, 1)))
+    s.wicks2.append((lx, ly - 0.6, 0.86))
+    s.paint(w2, *g.lit(ROOMLAMPS, ROOMAMB))
     # a rope of fir along the head of the window
     rng = np.random.default_rng(5)
     greens(s, s.win(78, 476, 262, 520), [(80, 486), (100, 494), (124, 498), (148, 494), (164, 487), (182, 494), (206, 497), (230, 493), (250, 484)], rng, 8.5, FIR, every=2)
@@ -891,7 +906,7 @@ def flamelets(s):
             d = np.abs(X - x - sw * np.clip(v, 0, 1) ** 2) - 1.55 * z * np.sqrt(np.clip(v, 0, 1)) * np.clip(1.12 - v, 0, 1) ** 0.7 * 1.45
             d = np.maximum(d, np.maximum(-v, v - 1.0) * h)
             q = np.hypot(X - x, (Y - y + 1) * 0.9)
-            hal = 0.34 * np.exp(-(q / (6.0 * z)) ** 2) * (1 + 0.2 * math.sin(a + 0.5)) * (q < 11 * z) * (z != 0.85)
+            hal = 0.34 * np.exp(-(q / (6.0 * z)) ** 2) * (1 + 0.2 * math.sin(a + 0.5)) * (q < 11 * z) 
             c = ramp(["#ff9a20", "#ffd860", "#fffbe0"], np.clip(-d * 0.75 + 0.25 - 0.3 * (v > 0.75), 0, 1))
             al = np.maximum(aa(d), hal)
             return np.where((aa(d) > hal)[..., None], c, C("#ff9c38")), al
@@ -976,7 +991,7 @@ def corner(s):
             mid = x0 + sg * 1.5 + (1.0 + 3.0 * np.clip(v, 0, 1)) * np.sin(v * 5.5 - TAU * (p + ph)) * sg
             a = np.maximum(a, np.clip(1 - np.abs(X - mid) / (1.0 + 2.0 * np.clip(v, 0, 1)), 0, 1) * (0.55 + 0.45 * np.sin(v * 9 - TAU * 2 * p + ph * 9)))
         a = a * smooth(0, 0.15, v) * smooth(1.0, 0.35, v)
-        return C("#e8dcd8") + 0 * X[..., None], 0.62 * a
+        return C("#e8dcd8") + 0 * X[..., None], 0.85 * a
     s.animate("steam", s.win(s.steamat[0] - 9, s.steamat[1] - 25, s.steamat[0] + 9, s.steamat[1] + 1), steam, 14, 6, 110, zone="low")
 
 
@@ -995,7 +1010,7 @@ NEARC, FARC = chair_pt(0, 0, 1), chair_pt(0, 0, -1)
 CHERRY = ["#4a1c0e", "#7c3618", "#a65426", "#c87a3c"]
 SKIN, ROSE = "#ffd9c4", "#f0786c"
 RED, GREEN, CREAM = "#b8181e", "#2c6a3c", "#efe4cc"
-EXPR = dict(read=dict(eyes="down", mouth="soft", spec=0.0, brow=0.0), blink=dict(eyes="shut", mouth="soft", spec=0.0, brow=0.0))
+
 
 
 class Turn:
@@ -1303,13 +1318,11 @@ def cat(X, Y, p):
             g.stroke([H(x - w_, -1.6), H(x, -1.0), H(x + w_, -1.6)], 0.45, "#120e18")
         else:
             gx, gy = dict(fire=(-0.45, 0.2), up=(-0.2, -0.9), us=(0, 0), door=(-0.6, -0.3))[h]
-            g.ell(c, w_ + 0.25, 2.0, "#c8d048", ol=0.45, line=ol, r=0.5, em=np.array([0.22, 0.24, 0.02]))
+            g.ell(c, w_ + 0.35, 1.7, "#b8d83c", ol=0.5, line=ol, r=0.5, em=np.array([0.16, 0.30, 0.0]))
             c2 = H(x + gx, -1.8 + gy)
-            g.ell(c2, 0.85, 1.5, "#0a0a10", ol=0, r=0.5)
+            g.ell(c2, 0.75, 1.5, "#0a0a10", ol=0, r=0.5)
             sl = g.sl(c2[0] - 2, c2[1] - 2, c2[0] + 2, c2[1] + 2)
             g.em[sl] += aa(circle(g.X[sl], g.Y[sl], (c2[0] - 0.5, c2[1] - 0.8), 0.45))[..., None] * 0.8
-            if h in ("fire", "door"):
-                g.limb([H(x - w_ - 0.4, -3.6), H(x + w_ + 0.4, -3.8)], [0.85, 0.85], CATS[1], ol=0)
     for sg in (-1, 1):
         for k in (0, 1):
             g.stroke([H(m + sg * 2.4, 3.6 + k), H(m + sg * 8.5, 2.6 + 2.2 * k)], 0.2, "#d8d0d0", 0.55)
@@ -1457,13 +1470,13 @@ def nightlife(s):
         q = np.hypot(X - MOONAT[0], Y - MOONAT[1])
         o = 0
         for i, (y0, amp, ph) in enumerate(((68, 11, 0.0), (42, 13, 2.0))):
-            mid = y0 + amp * np.sin(X / 47.0 + ph) + 4 * np.sin(X / 19.0 - ph) - X * 0.10
+            mid = y0 + amp * np.sin(X / 58.0 + ph) + 3 * np.sin(X / 23.0 - ph) - X * 0.10
             v = mid - Y
-            ray = 0.6 + 0.4 * np.sin(X / 5.3 + 2.0 * np.sin(X / 23.0 + ph))
+            ray = 0.72 + 0.28 * np.sin(X / 7.3 + 1.6 * np.sin(X / 29.0 + ph))
             pulse = 0.70 + 0.30 * np.sin(p + X / 21.0 + 1.3 * np.sin(X / 37.0) + ph)
             o = o + np.where(v > 0, np.exp(-v / (16 + 13 * ray)), np.exp(v / 2.6)) * (0.5 + 0.5 * ray) * pulse
         a = np.clip(o * 0.50, 0, 0.60) * smooth(MOONR + 4, MOONR + 60, q) * smooth(300, 190, X)
-        return lerp(C("#48e0a8"), C("#8a70e8"), smooth(66, 26, Y + 6 * np.sin(X / 30.0))), a
+        return lerp(C("#48e0a8"), C("#6c78e0"), smooth(62, 14, Y)), a
     s.animate("aurora", s.win(0, 0, 262, 118), aurora, 16, 28, 190, zone="top")
 
 
@@ -1864,8 +1877,8 @@ def santahead(g, H, z, e):
     """His head: (0, 0) between the eyes; z is H's scale. e: eyes "us", "shut", "wink", "up", "left", "wide"; mouth "smile", "o", "shh", "chew", "grin"; hat; soot 0..1."""
     B = lambda pts, *a, **k: g.blob([H(*p) for p in pts], *a, **k)  # noqa: E731
     soot = e.get("soot", 0.0)
-    hl, skin = "#4a3c50", C("#fbcaa8") * (1 - 0.35 * soot)
-    fur = C(FUR) * (1 - 0.30 * soot)
+    hl, skin = "#4a3c50", C("#ffb48c") * (1 - 0.28 * soot)
+    fur = np.array([0.95, 0.97, 1.02 + 0.20 * soot], np.float32) * (1 - 0.10 * soot)
     ey_, mo = e.get("eyes", "us"), e.get("mouth", "smile")
     curl = lambda f, ph=0.0, a=0.6: (lambda X, Y, d: a * np.sin(np.hypot(X - H(0, -8)[0], Y - H(0, -8)[1]) * f / z + 1.6 * np.sin(np.arctan2(Y - H(0, -8)[1], X - H(0, -8)[0]) * 7 + ph)))  # noqa: E731
     dy = 0.9 if mo == "chew2" else 0.0
@@ -1876,7 +1889,7 @@ def santahead(g, H, z, e):
         for x, y, r in ((-6.5, 1.5, 2.2), (4.5, -4.5, 2.6), (7.4, 5, 1.8), (-2, -6, 1.6)):
             q = H(x, y)
             sl = g.sl(q[0] - r - 2, q[1] - r - 2, q[0] + r + 2, q[1] + r + 2)
-            g.tint(sl, 0.75 * soot * smooth(r * z * 1.25, r * z * 0.5, np.hypot(g.X[sl] - q[0], g.Y[sl] - q[1])), "#2a1c1c")
+            g.tint(sl, 0.95 * soot * smooth(r * z * 1.25, r * z * 0.5, np.hypot(g.X[sl] - q[0], g.Y[sl] - q[1])), "#2a1c1c")
     if mo in ("smile", "grin"):
         B([(-4.0, 9.4), (0, 10.4), (4.0, 9.4), (2.8, 13.2), (0, 14.4), (-2.8, 13.2)], "#7c1a1c", r=1, ol=0.4, line=hl)
         g.stroke([H(-1.6, 13.0), H(1.6, 13.0)], 0.7 * z, "#e87868")
@@ -1892,18 +1905,17 @@ def santahead(g, H, z, e):
             g.stroke([H(x - 2.4, -0.4), H(x - 1.0, -1.7), H(x + 1.0, -1.7), H(x + 2.4, -0.4)], 0.62 * z, "#2c1014")
         else:
             c = H(x, -1.2)
-            g.ell(c, 2.1 * z, 2.5 * z, "#fffaf2", ol=0.45, line="#4a2420", r=0.5, em=np.array([0.10, 0.10, 0.11]))
+            g.ell(c, (2.0 if ey_ != "wide" else 2.4) * z, (2.1 if ey_ != "wide" else 2.7) * z, "#fffaf2", ol=0.3, line="#8a4c40", r=0.5, em=np.array([0.10, 0.10, 0.11]))
             gx, gy = dict(us=(0, 0.1), wink=(0, 0.1), up=(0, -1.0), left=(-0.9, 0.2), right=(0.9, 0.3), down=(-0.4, 1.0), wide=(0, 0))[ey_]
             c = H(x + gx, -1.2 + gy)
             k = 0.8 if ey_ == "wide" else 1.0
-            g.ell(c, 1.25 * z * k, 1.6 * z * k, "#1c3c6a", ol=0, r=0.5)
+            g.ell(c, 1.45 * z * k, 1.7 * z * k, "#16305a", ol=0, r=0.5)
             sl = g.sl(c[0] - 2, c[1] - 2, c[0] + 2, c[1] + 2)
             g.em[sl] += aa(circle(g.X[sl], g.Y[sl], (c[0] - 0.5 * z, c[1] - 0.7 * z), 0.6 * z))[..., None] * 0.9
             if ey_ != "wide":
                 g.stroke([H(x - 2.5, -2.2), H(x - 1, -3.7), H(x + 1, -3.7), H(x + 2.5, -2.2)], 0.5 * z, "#4a2420")
-                g.stroke([H(x - 2.0, 1.1), H(x, 1.7), H(x + 2.0, 1.1)], 0.45 * z, "#e8a088")
         up = 1.6 if ey_ in ("wide", "up") else 0.8 if ey_ == "wink" and x < 0 else 0.0
-        B([(x - 3.8, -4.2 - up), (x - 0.6, -7.0 - up), (x + 0.6, -7.0 - up), (x + 3.8, -4.2 - up), (x + 3.0, -3.0 - up), (x, -4.3 - up), (x - 3.0, -3.0 - up)], fur, r=1.6 * z, ol=0.35, line=hl)
+        B([(x - 3.6, -4.9 - up), (x - 0.6, -7.4 - up), (x + 0.6, -7.4 - up), (x + 3.6, -4.9 - up), (x + 2.8, -4.2 - up), (x, -5.4 - up), (x - 2.8, -4.2 - up)], fur, r=1.6 * z, ol=0.35, line=hl)
     if e.get("hat", True):
         t_ = e.get("flop", 0.0)
         B([(-10.4, -7), (-8.6, -14), (-3, -20.5), (4, -22), (11, -18.5), (15.4 + t_, -11), (16.6 + t_, -4 - 0.6 * t_), (13.2 + t_, -4.6 - 0.6 * t_), (10.8, -11), (9.8, -7), (0, -10)], C(SRED) * (1 - 0.3 * soot), r=6 * z, bump=lambda X, Y, d: 0.7 * np.sin((X - Y) * 0.6 / z))
@@ -1924,13 +1936,6 @@ def mitten(g, c, z, point=False, sg=1, soot=0.0):
 def santa(X, Y, p):
     """The whole of him, front on. p: at (feet), sq (squash, 1 none), face, L, R (elbow and hand from the feet), pt (his R hand points), cut (nothing below this y), lean."""
     g = G(X, Y)
-    if p.get("spark"):
-        k = np.zeros(X.shape, np.float32)
-        for i in range(26):
-            x, y = 62 + 44 * hash2(i, 4, 2), 130 + 72 * hash2(i, 5, 2)
-            d = np.minimum(np.abs(X - x) * 2.6 + np.abs(Y - y) * 0.55, np.abs(X - x) * 0.55 + np.abs(Y - y) * 2.6)
-            k = np.maximum(k, np.clip((1.0 + 2.4 * hash2(i, 6, 2)) - d * 0.8, 0, 1))
-        return lerp(C("#ffc850"), C("#fffbe0"), k), (k > 0.3) * 1.0
     if p.get("gone"):
         return g.lit([], NIGHTAMB)
     ax, ay = p["at"]
@@ -1942,7 +1947,7 @@ def santa(X, Y, p):
         return ax + x * math.cos(ln) - y * math.sin(ln), ay + x * math.sin(ln) + y * math.cos(ln)
     so = p.get("soot", 0.0)
     red = lambda X, Y, d: C(SRED) * (1 - 0.5 * so * (noise(X - ax, Y - ay, 7, 77) > 0.60))[..., None]  # noqa: E731
-    sit, white = p.get("sit", 0), C(FUR) * (1 - 0.32 * so)
+    sit, white = p.get("sit", 0), np.array([0.95, 0.96, 1.0 + 0.2 * so], np.float32) * (1 - 0.18 * so)
     ay += sit
     kick = p.get("kick", 0.0)
     for sg in () if sit else (-1, 1):
@@ -2172,7 +2177,7 @@ HEADS = dict(                                                         # the head
     nosy=[dict(), dict(nod=39), dict(eyes="us"), dict(eyes="us", ear=0.9), dict(eyes="shut", mouth="open")])
 SATF = (84.0, 203.0)
 _shh = dict(R=((21, -38), (6.0, -39.4)), pt=True, front="R")
-_up, _rim = dict(L=((-20, -50), (-24, -62)), R=((20, -50), (24, -62))), dict(L=((-21, -36), (-21, -29)), R=((21, -36), (21, -29)), cut=115.0)
+_rim = dict(L=((-21, -36), (-21, -29)), R=((21, -36), (21, -29)), cut=115.0)
 SANTAS = [
     dict(at=SATF, face=dict(eyes="right", mouth="smile")),
     dict(at=SATF, face=dict(eyes="right", mouth="smile", flop=1.0)),
@@ -2186,7 +2191,7 @@ SANTAS = [
     dict(at=(45, 180), face=dict(eyes="shut", mouth="o"), sq=1.04, L=((-15, -56), (-11, -72)), R=((15, -56), (11, -72)), cut=115.0),       # 9 down
     dict(gone=1)]
 
-SOOTLAMPS = [((92, 632, 50), np.array([1.5, 0.95, 0.5]) * 1.15, 90.0, 0.35), ((50, 690, 20), np.array([1.6, 0.6, 0.16]) * 0.8, 30.0, 0.2), ((0.2, -0.5, 0.8), np.array([0.22, 0.17, 0.17]), None, 0.3)]
+SOOTLAMPS = [((92, 632, 50), np.array([1.34, 1.02, 0.74]) * 1.12, 90.0, 0.35), ((50, 690, 20), np.array([1.6, 0.6, 0.16]) * 0.8, 30.0, 0.2), ((0.2, -0.5, 0.8), np.array([0.22, 0.17, 0.17]), None, 0.3)]
 _in = dict(at=(49, 688), sit=13, soot=0.8, lamps=SOOTLAMPS, amb=(0.27, 0.18, 0.19), sq=0.96)
 
 
@@ -2214,7 +2219,7 @@ def hearthclip(s, w):
     sm = np.repeat(np.repeat(s.mouthmask[s.small(w)], SS, 0), SS, 1).astype(np.float32)
 
     ps = [p["santa"] for p in HEARTHS if "santa" in p]
-    f_ = flat(s, w, santa, ps, 30)
+    f_ = flat(s, w, santa, ps, 40)
     him = {repr(p): f_(None, None, k) for k, p in enumerate(ps)}
 
     def fn(X, Y, p):
@@ -2340,7 +2345,7 @@ def windowfn(X, Y, k):
     p = q[1]
     f = np.full(X.shape, -1.0, np.float32)
     tone = 0 * X
-    for i in range(9):
+    for i in range(14):
         h1, h2, h3 = hash2(i, 1, 9), hash2(i, 2, 9), hash2(i, 3, 9)
         y = 470 + 190 * (p * (0.80 + 0.55 * h2) - 0.30 * h2) + 26 * h2 * p
         x = 90 + 146 * h1 + 4 * math.sin(p * 5 + i)
@@ -2364,31 +2369,19 @@ MRS += [dict(face=dict(eyes="down", mouth="open"), tilt=-10)]                   
 MRS += [dict(page=0.35, hand=(-7, -8)), dict(page=0.7, hand=(-7, -8))]                           # 6 7 a page
 MRS += [dict(**FACES[k]) for k in ("up", "know", "wink", "laugh", "fire")]                       # 8 9 10 11 12: one place of the head but for the first
 MRS += [dict(FACES["fire"], reach=1.0), dict(FACES["laugh"], reach=1.0, cookie=0)]              # 13 14
+MRS += [dict(a=1), dict(a=-1)]                                                                   # 15 16 between upright and leaning
 
 
 def rockseq(ms, talk=()):
     """There and back, slower at the ends."""
-    q = [0, 3, 4, 3, 0, 1, 2, 1]
+    q = [0, 16, 3, 4, 3, 16, 0, 15, 1, 2, 1, 15]
     o = []
     for i, k in enumerate(q):
         if k == 0 and i in talk:
             o += [(0, 40), (5, ms - 40)]
         else:
-            o.append((k, ms + {0: 0, 1: 50, 3: 50, 2: 300, 4: 300}[k]))
+            o.append((k, ms + {0: 0, 15: 10, 16: 10, 1: 60, 3: 60, 2: 300, 4: 300}[k]))
     return o
-
-
-def despeckle(ix, on, passes=1):
-    """A pixel whose colour hardly anybody about it shares takes its neighbours' commonest: calm forms, thin lines kept."""
-    for _ in range(passes):
-        pad = np.pad(np.where(on, ix, -1), 1, constant_values=-1)
-        nb = np.stack([pad[1 + a:pad.shape[0] - 1 + a, 1 + b:pad.shape[1] - 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b])
-        same = (nb == ix).sum(0)
-        cnt = np.stack([(nb == nb[k]).sum(0) * (nb[k] >= 0) for k in range(8)])
-        best = cnt.argmax(0)
-        lone = on & (same <= 1) & (cnt.max(0) >= 3)
-        ix = np.where(lone, np.take_along_axis(nb, best[None], 0)[0], ix)
-    return ix
 
 
 def rolled(a, w, X, Y):
@@ -2403,7 +2396,7 @@ def rolled(a, w, X, Y):
     return np.clip(i, 0, x.shape[0] - 1), np.clip(j, 0, x.shape[1] - 1), ok
 
 
-def flat(s, w, fn, poses, n=48, passes=0):
+def flat(s, w, fn, poses, n=48):
     """The poses as pixel art: n colours of the figure's own, crisp edges, no crumbs. What moves by a pixel then costs its edges,
     not its every pixel. A pose's "a" (the rock) is made from the one that does not lean, by moving pixels."""
     X, Y = s.grid(w)
@@ -2426,7 +2419,7 @@ def flat(s, w, fn, poses, n=48, passes=0):
         i = np.zeros(o.shape, np.int32)
         i[o] = ix[at:at + o.sum()]
         at += int(o.sum())
-        done[k] = (tab[despeckle(i, o, passes)], o)
+        done[k] = (tab[i], o)
     out = []
     for q, k in zip(poses, order):
         c, o = done[k]
@@ -2464,7 +2457,7 @@ def players(s):
     s.figwin = [w]
     hers = union(s, w, f, len(MRS))
     s.clip("mrs", w, f, len(MRS), {
-        "rock": rockseq(170),
+        "rock": rockseq(115),
         "page": [(0, 260), (6, 200), (7, 220), (0, 500)],
         "aloud": [(0, 120), (5, 260), (0, 180), (5, 340), (0, 240), (5, 200), (0, 420), (5, 300), (0, 600)],
         "still": [(0, 400)],
@@ -2520,7 +2513,7 @@ def players(s):
         "peek": [(0, 60), (5, 900), (6, 1100), (0, 400)]}, "sleep", dither=0)
     # the roof
     w = s.win(12, 66, 114, 210)
-    s.clip("santa", w, flat(s, w, santa, SANTAS, 26), len(SANTAS), {
+    s.clip("santa", w, flat(s, w, santa, SANTAS, 40), len(SANTAS), {
         "idle": [(0, 1100), (1, 500)],
         "shh": [(0, 200), (2, 700), (3, 160), (4, 1300), (5, 420), (4, 700), (2, 400), (0, 100)],
         "down": [(0, 60), (2, 600), (6, 900), (10, 450), (7, 900), (8, 170), (7, 170), (8, 170), (7, 170), (8, 170), (7, 700), (9, 200)] + [(10, 15000)] * 5 + [(0, 100)]}, "idle", dither=0)
@@ -2545,27 +2538,35 @@ def light(s):
 
     def relight(m, g, rgb, win):
         f, l_, tr, nt = (s.maps[k][win][..., None] for k in ("fire", "lamp", "tree", "night"))
-        if any(win == q for q in s.figwin):
+        fig = any(win == q for q in s.figwin)
+        if fig:
             f, l_, tr, nt = 0.30 + np.round(f * 4) / 5, 0 * l_, np.round(tr * 2) / 2, 0 * nt
         o = rgb
         if m == "hush":
             k = np.clip(0.30 + 0.75 * f + 0.62 * tr + 0.75 * l_, 0, 1)
-            o = rgb * (k * (1 - nt) + nt * 1.0) + (rgb * np.array([0.10, 0.14, 0.34], np.float32)) * (1 - k) * (1 - nt)
+            o = rgb * (k * (1 - nt) + nt * 1.0) * (np.array([1.10, 0.97, 0.84], np.float32) if fig else 1.0) + (rgb * np.array([0.10, 0.14, 0.34], np.float32)) * (1 - k) * (1 - nt)
         return o + g * (0.30 * f * (1 - nt) + 0.12 * l_ * (1 - nt)) * np.array([1.0, 0.62, 0.24], np.float32) * (0.10 + 0.9 * o)
     s.relight = relight
     s.flicker(most=40)
-    for (x0, y0, x1, y1), k in (((188, 392, 256, 446), 5), ((95, 366, 160, 396), 3), ((262, 386, 308, 426), 3), ((96, 450, 236, 486), 2), ((150, 560, 196, 614), 2.5)):
+    for (x0, y0, x1, y1), k in (((188, 392, 256, 446), 5), ((70, 128, 102, 160), 3), ((78, 668, 106, 694), 4), ((34, 632, 66, 668), 3), ((102, 524, 128, 550), 6), ((95, 366, 160, 396), 3), ((262, 386, 308, 426), 3), ((96, 450, 236, 486), 2), ((150, 560, 196, 614), 2.5)):
         s.heavy[s.small(s.win(x0, y0, x1, y1))] = k
 
 
 def weather(s):
     m = (s.down(s.pane) > 0.6) & (s.down(s.calm) > 0.7)
-    s.snow("flakes", m, layers=((34, 1, 1, 0.7), (26, 2, 2.4, 0.95)), n=8, ms=105, zone="low", backs=3, seed=3, tol=0.03)
+    up, lo = m.copy(), m.copy()
+    up[int(551 / ASPECT):] = False                                     # near flakes against the sky, far ones against the hills
+    lo[:int(551 / ASPECT)] = False
+    yy, xx = np.mgrid[0:s.h, 0:320]
+    up &= np.hypot(xx + 0.5 - 114.5, (yy + 0.5) * ASPECT - 537) > 39     # not in the moon's own light
+    lo[int(579 / ASPECT):] = False
+    s.snow("flakes", up, layers=((44, 2, 2.4, 0.95),), n=8, ms=105, zone="low", backs=4, seed=11, tol=0.03)
+    s.snow("drift", lo, layers=((60, 1, 1, 0.8),), n=8, ms=120, zone="low", backs=2, seed=4, tol=0.03)
     m = np.zeros((s.h, 320), bool)
     m[:168] = True
-    s.snow("far", m, layers=((9, 1, 1.2, 0.65),), n=8, ms=95, zone="top", backs=3, seed=5, slant=0.12, tol=0.032)
+    s.snow("far", m, layers=((12, 1, 1.2, 0.65),), n=8, ms=95, zone="top", backs=3, seed=5, slant=0.12, tol=0.022)
     m[int(28 / ASPECT):int(116 / ASPECT), int(MOONAT[0] - MOONR):int(MOONAT[0] + MOONR)] = False
-    s.snow("near", m, layers=((10, 2, 2.6, 0.95),), n=8, ms=85, zone="top", backs=4, seed=8, slant=0.12, tol=0.032)
+    s.snow("near", m, layers=((13, 2, 2.6, 0.95),), n=8, ms=85, zone="top", backs=4, seed=8, slant=0.12, tol=0.02)
 
 
 SCRIPT = [
@@ -2593,7 +2594,7 @@ SCRIPT = [
 class Stage(F.Scene):
     """The kit's scene, but the big picture is matched to its colours with an eye to the disk: a pixel takes its left or upper
     neighbour's colour where that is as good to the eye (`thrift`, a squared distance). Calm places come out in runs."""
-    thrift = float(os.environ.get("THRIFT", "0.003"))
+    thrift = float(os.environ.get("THRIFT", "0.0035"))
 
     def match(self, L, z, y0, x0, gain, flat=None):
         out = super().match(L, z, y0, x0, gain, flat)
@@ -2629,6 +2630,7 @@ def build(only=None):
     s.fine = np.ones((s.h, 320), np.float32)                           # where a slow change must stay one: the sky, the moon, the snow
     s.fine[:158] = 0.22
     s.fine[158:262] = 0.5
+    s.fine[425:470, 100:130] = 0.1                                      # the moon in the window
     s.dither = float(os.environ.get("DITHER", "0.2"))
     s.maps["fire"] = np.zeros((s.H, s.W), np.float32)
     s.mouth_of = lambda w: s.mouth[w[0].start - s.roomwin[0].start:w[0].stop - s.roomwin[0].start, w[1]]
@@ -2684,12 +2686,17 @@ def sheet(path, fn, box_, ps, scale=5, cols=4, bg="#30304a"):
 
 
 def shots(s, d):
+    s.sheet(os.path.join(d, "big.png"), [dict(line=400, sec=2.3)], 1, 6)
+    s.sheet(os.path.join(d, "face.png"), [dict(crop=(60, 122, 116, 172), poses=dict(santa=k)) for k in (0, 2, 4, 5)] + [dict(crop=(12, 82, 84, 122), poses=dict(santa=k)) for k in (7, 8)] + [dict(crop=(24, 620, 112, 692), poses=dict(hearth=k)) for k in (6, 7, 9, 11, 13, 15)], 4, 7)
+    s.sheet(os.path.join(d, "cats.png"), [dict(crop=(70, 660, 126, 716), poses=dict(cat=k)) for k in range(9)], 5, 7)
+    s.sheet(os.path.join(d, "bigroof.png"), [dict(line=0, sec=2.3)], 1, 6)
     """After compile(): what to look at."""
     j = lambda n: os.path.join(d, n)  # noqa: E731
     s.sheet(j("views.png"), [dict(line=400, sec=1.0), dict(line=200, sec=1), dict(line=0, sec=1), dict(line=400, sec=1, mood=1), dict(line=100, sec=2), dict(line=300, sec=2)], 2, 3)
     s.sheet(j("hearth.png"), [dict(crop=(0, 560, 200, 720), poses=dict(hearth=k, mrs=m)) for k, m in ((2, 8), (3, 8), (4, 8), (5, 8), (6, 8), (7, 11), (10, 13), (11, 14), (12, 14), (14, 12), (15, 9), (16, 9))], 4, 3)
     s.sheet(j("mrs.png"), [dict(crop=(104, 545, 248, 715), poses=dict(mrs=k)) for k in (4, 0, 2, 5, 6, 8, 9, 10, 11, 13)], 5, 3)
     s.sheet(j("santas.png"), [dict(crop=(8, 90, 200, 212), poses=dict(santa=k)) for k in range(11)], 4, 3)
+    s.sheet(j("glass.png"), [dict(crop=(84, 484, 244, 620), sec=t) for t in (0.0, 0.21, 0.42, 2.0)], 2, 6)
     s.sheet(j("window.png"), [dict(crop=(80, 490, 245, 620), poses=dict(window=k)) for k in (3, 7, 10, 12, 14, 15, 16, 18, 20, 23)], 4, 3)
 
 

@@ -507,7 +507,16 @@ def ice(s):
     # what stands behind it, upside down in it: the tree's gold, windows, a lamp
     for x, k, a, col in ((150, 0.55, 15, "#ffb040"), (92, 0.30, 5, "#ffb850"), (52, 0.32, 5, "#ffc060"), (113, 0.62, 5, "#ffb040"), (178, 0.6, 5, "#ffb040")):
         r = np.exp(-((X - x + (noise(X * 0, Y, (1, 2.2), int(x)) - 0.5) * 7) / a) ** 2) * k * (0.45 + 0.75 * noise(X, Y, (40, 1.8), int(x) + 1))
+        r = r * smooth(G + 192, G + 180, Y)
         c = c + (1 - c) * np.clip(r, 0, 1)[..., None] * rgb8(col)
+    down = smooth(G + 190, G + 204, Y)[..., None]                         # under the bridge it is night, and the lamps lie in it
+    deep = ramp(["#071c3a", "#0c3454", "#1b5a78", "#3f8ea2"], steps(0.50 - 0.34 * smooth(G + 214, G + 240, Y) + 0.30 * (noise(X, Y, (34, 3.0), 77) - 0.5) + 0.22 * np.exp(-((Y - G - 222) / 5) ** 2), 7, 0.4))
+    for x, k in ((133, 0.95), (156, 0.75)):
+        wob = 5.0 * (noise(X * 0, Y, (1, 3.1), x) - 0.5)
+        wide = 1.3 + 2.4 * noise(X * 0, Y, (1, 2.3), x + 3)
+        g = np.exp(-np.abs((X - x - wob) / wide) ** 3) * k * smooth(G + 240, G + 212, Y)
+        deep = lerp(deep, ramp(["#c06a28", "#ffd070"], g), np.clip(g, 0, 1))
+    c = c * (1 - down) + deep * down
     rng = np.random.default_rng(5)
     cut_ = np.zeros(X.shape, np.float32)
     for _ in range(13):                                                                     # what the skates have written
@@ -657,7 +666,7 @@ def village2(s):
 INK = (0.075, 0.055, 0.13)
 SX, SY = 250.0, G + 234                                                  # the snowman's foot
 COAL = ("#0a0a1a", "#22223a", "#5a5e86")
-WHITE = ("#40549a", "#6d86c6", "#a0b6e6", "#d3e0f9", "#f4f8ff", "#ffffff")
+WHITE = ("#2e4286", "#5672b8", "#8ea8e0", "#c2d4f6", "#ecf2fe", "#ffffff")
 
 
 def over(a, b):
@@ -672,7 +681,9 @@ def snowball(X, Y, c, a, b, seed=1):
     x, y = (X - c[0]) / a, (Y - c[1]) / b
     r = np.clip(np.hypot(x, y), 0, 1)
     z = np.sqrt(np.clip(1 - r * r, 0, 1))
-    t = 0.50 * z + 0.20 - 0.16 * y - 0.27 * x + 0.06 * (noise(X, Y, (4, 2.4), seed + 2) - 0.5)
+    pat = fbm(X + 0.4 * Y, Y, (7.5, 5), seed + 2, 2) - 0.5
+    d1, d2, _ = F.cells(X, Y, (6.2, 4.6), seed + 6)
+    t = 0.47 * z + 0.17 - 0.19 * y - 0.36 * x + 0.34 * pat - 0.10 * smooth(0.34, 0.12, d1) + 0.05 * smooth(0.10, 0.0, d2 - d1)
     c0 = ramp(WHITE, steps(np.clip(t, 0, 1), 8, 0.35))
     w = np.clip(-0.72 * x + 0.42 * y - 0.22, 0, 1) * smooth(0.25, 1.0, r)
     c0 = lerp(c0, c0 * np.array([1.06, 0.84, 0.52]) + np.array([0.16, 0.05, 0.0]), np.clip(steps(w * 1.5, 5, 0.4), 0, 1))
@@ -1150,11 +1161,13 @@ def team(X, Y, at, S=1.0, beat=0.0, tilt=0.0, spread=1.0, mirror=False, lead=Non
         dx, dy = dx * w[1] * spread, dy * w[1]
         return w[0][0] + dx * ct - dy * st, w[0][1] + dx * st + dy * ct
     at, S, tilt = lead or (AT, SZ, TL)
+    bob = lambda k: 1.2 * (((beat + k) % 6) < 3) if S > 0.5 else 0.0  # noqa: E731  a line up, a line down: the near three, one after another, like a wave under them
     order = [1, 3, 0, 2, 4]
     pos = {}
     for i, (who, dx, dy, ph) in enumerate(TEAM):
         a = TAU * ph
-        pos[i] = (place(dx + 1.0 * math.cos(a), dy - 8 + 1.7 * math.sin(a), (at, S, tilt)), ((beat + (0, 1, 1, 0, 0)[i]) // 2) / 3.0 + ph, tilt + 9 - 0.03 * dx + 5.0 * math.cos(a + 0.6), who)
+        x, y = place(dx + 1.0 * math.cos(a), dy - 8 + 1.7 * math.sin(a), (at, S, tilt))
+        pos[i] = ((x, y + (bob((0, 0, 2, 0, 4)[i]) if i in (0, 2, 4) else 0.0)), ((beat + (0, 1, 1, 0, 0)[i]) // 2) / 3.0 + ph, tilt + 9 - 0.03 * dx + 5.0 * math.cos(a + 0.6), who)
     hand = place(-21.5, -20.7)
 
     def rein(i, dy0):
@@ -1208,7 +1221,7 @@ def hero_poses():
     gallop = [(k, 105) for k in range(BEATS)]
     fly = list(gallop)
     side = dict(throw=(-3, -3), look=0.7, wave=-20)
-    for ms, m in ((300, dict(side, gift=True)), (450, dict(side, gift=True, face="wink")), (100, dict(side, face="wink", fall=9)), (90, dict(side, face="wink", fall=21)), (90, dict(side, face="wink", fall=33)), (240, dict(side, face="wink"))):
+    for ms, m in ((700, dict(side, gift=True)), (600, dict(side, gift=True, face="wink")), (420, dict(side, face="wink", fall=9)), (380, dict(side, face="wink", fall=21)), (300, dict(side, face="wink", fall=33)), (300, dict(side, face="wink"))):
         q.append(dict(hang, dust=5, beat=5, **m))
         fly.append((len(q) - 1, ms))
     return q, {"gallop": gallop, "drop": fly}
@@ -1262,11 +1275,11 @@ def hero(poses):
 def small_pass():
     """In from the left over the church, and out at the top: the camera goes after it."""
     q = [None]
-    n = 12
+    n = 11
     for k in range(n):
         f = k / (n - 1.0)
         q.append(dict(at=(-6 + 236 * f, G + 31 - 40 * f ** 1.7), S=0.165, tilt=4 + 14 * f, beat=k * 2))
-    return q, {"cross": [(k + 1, 150) for k in range(n)] + [(0, 60)]}
+    return q, {"cross": [(k + 1, 165) for k in range(n)] + [(0, 60)]}
 
 
 def small(poses):
@@ -1282,7 +1295,7 @@ def small(poses):
         dst = []
         for i, (u, v, b) in enumerate(dust):
             g = (i + 0.3) / len(dust)
-            f = (k - 1) / 11.0 - 0.02 - 0.17 * g
+            f = (k - 1) / 10.0 - 0.02 - 0.17 * g
             if f > -0.05:
                 dst.append((-14 + 236 * f, G + 31 - 40 * max(0, f) ** 1.7 + v * (1 + 3 * g) + 6 * g * g, b * (1 - g) if (i + k) % 3 else 0.12))
         o2, a2 = np.zeros_like(out), np.zeros_like(al)
@@ -1295,7 +1308,7 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 37.3                                                               # when the parcel is down, on the snowman's clock (s)
+BOX = 38.3                                                               # when the parcel is down, on the snowman's clock (s)
 
 
 NAMES = []
@@ -1373,7 +1386,7 @@ def evening():
            # bells
            ("up1", 1900), ("up2", 800), ("up3", 700), ("up2", 400)] + [("up3", 5000)] * 3
     t0 = sum(ms for _, ms in one)
-    one += [("up3", int(BOX * 1000) - t0), ("box", 2350),
+    one += [("up3", int(BOX * 1000) - t0), ("box", 2270),
             # what was in it
             ("fly1", 110), ("fly2", 110), ("land", 450), ("glow1", 800), ("glow2", 900), ("joy1", 260), ("glow2", 200), ("joy1", 260), ("glow2", 200), ("joy1", 900), ("glow2", 700),
             # this one stays where it is
@@ -1405,21 +1418,21 @@ def folk(poses):
 
 
 # ------------------------------------------------------------------------- the parcel --
-LAND = (297.0, G + 232)
+LAND = (290.0, G + 232)
 
 
 def parcel_poses():
     q = [None]
-    n = 26
+    n = 23
     y0, y1 = 192.0, LAND[1]
     for k in range(n):
         f = 0.62 * (k + 1) / n + 0.38 * ((k + 1) / n) ** 2
         x = LAND[0] - 57 * max(0.0, 1 - (k + 1) / 13.0) ** 1.6
         q.append(dict(size=0.32 + 0.53 * f ** 2.6, at=(float(math.floor(x)) + 0.0, float(math.floor((y0 + (y1 - y0) * f) / 1.2) * 1.2)), sway=(0, 0, 0, 0, 1, 1, 1, 1)[k % 8], chute=min(1.0, 0.4 + k * 0.3)))
     a = len(q)
-    q += [dict(at=LAND, flop=1), dict(at=LAND, flop=2), dict(at=LAND, flop=3), dict(at=LAND, flop=3, shake=1), dict(at=LAND, flop=3, lid=7), dict(at=LAND, flop=3, lid=14, nose=(296, G + 214)),
-          dict(at=LAND, flop=3, open_=True, nose=(290, G + 184)), dict(at=LAND, flop=3, open_=True)]
-    fall = [(k + 1, 200) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
+    q += [dict(at=LAND, flop=1), dict(at=LAND, flop=2), dict(at=LAND, flop=3), dict(at=LAND, flop=3, shake=1), dict(at=LAND, flop=3, lid=7), dict(at=LAND, flop=3, lid=14, nose=(289, G + 214)),
+          dict(at=LAND, flop=3, open_=True, nose=(285, G + 180)), dict(at=LAND, flop=3, open_=True)]
+    fall = [(k + 1, 190) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
     box_ = [(a + 3, 70), (a + 2, 70)] * 2 + [(a + 2, 300)] + [(a + 3, 60), (a + 2, 60)] * 3 + [(a + 4, 90), (a + 5, 110), (a + 6, 110)]
     return q, {"fall": fall + box_ + [(a + 7, 21000)]}
 
@@ -1453,8 +1466,8 @@ def parcel(poses):
             s_ = np.exp(-(np.hypot((X - x - 2) / 14, (Y - y + 0.5) / 2.6)) ** 4) * 0.6
             present(f, A, B, (x, y), 0.85, lid=p.get("lid", 0), open_=p.get("open_", False))
             # the silk comes down beside it and lies
-            pts = {1: [(4, -22), (-9, -20), (-13, -12), (-6, -14), (2, -13), (10, -10), (15, -14)], 2: [(6, -15), (-4, -14), (-2, -8), (6, -4), (14, 0), (19, -4), (14, -10)],
-                   3: [(7, -5), (5, 0), (12, 1.5), (22, 1), (23, -3), (17, -6), (12, -4)]}[k_]
+            pts = {1: [(4, -21), (-7, -19), (-9, -12), (-4, -14), (2, -13), (8, -10), (12, -14)], 2: [(6, -14), (-3, -13), (-1, -8), (6, -4), (12, 0), (16, -4), (12, -10)],
+                   3: [(6, -4.5), (5, 0), (10, 1.5), (16, 1), (17, -3), (13, -5.5), (9, -4)]}[k_]
             d = poly(X, Y, curve([(x + a, y + b) for a, b in pts], 5, True))
             c = np.where((np.floor((X - x + 0.6 * (Y - y)) / 4.0) % 2 == 0)[..., None], ramp(CHUTE[0], relief(d, 4) + 0.05), ramp(CHUTE[1], relief(d, 4) + 0.05))
             f(d, c)
@@ -1558,7 +1571,7 @@ def doe(X, Y, at, S=1.0, head="graze", ear=0.0, fawn=False, tail=0.0):
     U, V = (X - at[0]) / S, (Y - at[1]) / S
     P = []
     f = lambda d, cols, **o: P.append((d * S, cols, dict(dict(r=5 * S, light=(0.75, -0.7), outline=0.8), **o)))  # noqa: E731
-    coat = ("#24141c", "#553028", "#8c5438", "#c48a58", "#f0c890")
+    coat = ("#341c20", "#70402c", "#ac6c40", "#e0a468", "#ffe0a8")
     pale = ("#6c5c74", "#b0a0a8", "#e8dcd0", "#fffaf0")
     def leg(x, y, x1, b):
         kx = x1 - 2.4 if x < 0 else x1 + 0.9                             # a hock behind, a knee before
@@ -1707,10 +1720,10 @@ def alive(s):
     def wisps(X, Y, k):
         band = 0
         bend = 16 * noise(X * 0, Y, (1, 5.0), 3) + 34 * noise(X * 0, Y, (1, 2.4), 13) + 6 * np.sin(X / 33.0 + Y / 9)
-        p = (X + bend) / 53.4 + k / 12.0
+        p = 1 - ((X + bend) / 53.4 - k / 12.0) % 1.0                        # they go right: he goes left
         p = p - np.floor(p)
-        puff = smooth(0.0, 0.34, p) * smooth(0.92, 0.46, p)
-        for y0, a, amp in ((133, 7.5, 0.9), (152, 6.0, 1.0), (47, 5.0, 0.42), (171, 5.5, 0.9)):
+        puff = smooth(0.0, 0.30, p) * smooth(0.96, 0.50, p)
+        for y0, a, amp in ((133, 8.5, 1.0), (152, 6.5, 1.0), (49, 6.5, 0.75), (98, 5.5, 0.62), (171, 5.5, 0.9)):
             yy = y0 + 5 * np.sin(X / 41.0 + y0)
             band = np.maximum(band, amp * smooth(1.0, 0.25, np.abs(Y - yy) / a * (1 + 0.7 * noise(X, Y, (24, 2.2), int(y0)))))
         d = far_from_moon(X, Y)
@@ -1854,7 +1867,7 @@ def story(s):
         at += ms / 1000.0
     names = {k: v for k, v in zip(NAMES, range(len(P)))}
     T = lambda n, d=0.0: when[names[n]] + d  # noqa: E731
-    bells, down = T("up1", -0.4), S + BOX - 5.6                          # everyone looks up; the parcel starts down
+    bells, down = T("up1", -0.4), S + BOX - 4.8                          # everyone looks up; the parcel starts down
     cue = [
         (0, "play", "snowman", "story"),
         # a hare, and a carrot
@@ -1863,10 +1876,10 @@ def story(s):
         (bells, "sfx", "bells"), (bells + 0.3, "play", "deer", "sky"), (bells + 0.7, "play", "family", "sky"), (bells + 0.8, "play", "pond", "oops"),
         (bells + 1.8, "play", "far", "cross"), (bells + 1.9, "sfx", "bells"), (bells + 3.1, "pan", 0, 4.4), (bells + 3.9, "rate", "wisps", 90), (bells + 4.4, "sfx", "bells"),
         # there he is; and he has seen
-        (bells + 6.6, "rate", "wisps", 55), (bells + 7.2, "sfx", "bells"), (bells + 9.0, "sfx", "hoho"), (bells + 11.2, "sfx", "bells"), (down - 3.4, "play", "team", "drop"), (down - 1.4, "sfx", "whoosh"), (down - 0.5, "sfx", "hoho"),
+        (bells + 6.0, "rate", "wisps", 42), (bells + 7.2, "sfx", "bells"), (bells + 9.0, "sfx", "hoho"), (bells + 11.2, "sfx", "bells"), (down - 4.5, "play", "team", "drop"), (down - 1.6, "sfx", "whoosh"), (down - 0.5, "sfx", "hoho"),
         # and there it goes
-        (down, "play", "parcel", "fall"), (down + 0.9, "loop", "deer", "idle"), (down + 1.1, "sfx", "bells"), (down + 1.2, "pan", 200, 4.0), (down + 1.5, "rate", "wisps", 120), (down + 5.2, "rate", "wisps", 210),
-        (down + 5.25, "sfx", "thump"), (down + 6.7, "sfx", "knock"), (T("fly1", -0.3), "sfx", "poof"), (T("land"), "sfx", "ding"), (T("glow2"), "sfx", "chime"), (T("joy1"), "sfx", "bells"),
+        (down, "play", "parcel", "fall"), (down + 0.9, "loop", "deer", "idle"), (down + 0.6, "sfx", "bells"), (down + 0.7, "pan", 200, 3.7), (down + 1.0, "rate", "wisps", 120), (down + 4.3, "rate", "wisps", 210),
+        (down + 4.4, "sfx", "thump"), (down + 5.85, "sfx", "knock"), (T("fly1", -0.3), "sfx", "poof"), (T("land"), "sfx", "ding"), (T("glow2"), "sfx", "chime"), (T("joy1"), "sfx", "bells"),
         # this one stays where it is
         (T("flash"), "sfx", "ding"), (T("tumble"), "sfx", "thump"),
         # hush
@@ -1878,6 +1891,16 @@ def story(s):
             now = q[0]
         s.script.append(tuple(q[1:]))
     s.script += [("mood", "base", 0.1), ("wait", 1.0), ("fade", "in", 1.2)]
+
+
+def footing(s):
+    """What the snowman does to the snow he stands in: a long blue shadow away from the lamps, a drift at his foot."""
+    w = s.win(SX - 40, SY - 14, 320, G + 240)
+    X, Y = s.grid(w)
+    d = ellipse(X, Y, (SX + 18, SY + 1.0), 40, 5.6, 4)
+    s.paint(w, rgb8("#0a1236"), np.clip(aa(d, 7.0) * 0.62, 0, 1))
+    d = ellipse(X, Y, (SX + 1, SY + 0.6), 23.5, 3.6)
+    s.paint(w, rgb8("#070d2a"), aa(d, 2.4) * 0.75)
 
 
 def world(s):
@@ -1892,6 +1915,7 @@ def world(s):
     village(s)
     village2(s)
     finish(s)
+    footing(s)
 
 
 def raw(s, path, line=None, scale=3, crop=None):
@@ -1913,7 +1937,8 @@ def build():
     s.heavy = 1.0 + 1.6 * s.down(aa(icefield(X, Y)) + np.exp(-(np.hypot((X - 153) / 30, (Y - G - 120) / 46)) ** 4)) + 1.0 * s.down(np.clip(warmth(X, Y), 0, 1))
     s.heavy[s.small(s.win(222, G + 150, 266, G + 186))] = 5.0            # his face, and Santa's
     s.heavy[s.small(s.win(224, 66, 250, 104))] = 5.0
-    s.dither = 0.30
+    s.dither = 0.18
+    s.flat[s.small(s.win(160, 186, 320, G + 240))] = True                 # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
     alive(s)
     m = np.zeros((400, 320), bool)
@@ -2001,8 +2026,8 @@ if __name__ == "__main__":
         s.sheet(TMP + "/deer.png", [dict(crop=(20, G + 165, 100, G + 230), poses=dict(deer=k), sec=k * .3) for k in (0, 2, 4, 7)], 2, 9)
         s.sheet(TMP + "/snowman.png", [dict(crop=(160, G + 124, 290, G + 240), poses=dict(snowman=k)) for k in range(N["snowman"]["poses"])], 8, 2)
         s.sheet(TMP + "/hero.png", [dict(crop=(20, 24, 320, 158), poses=dict(team=k)) for k in range(N["team"]["poses"])], 6, 1)
-        s.sheet(TMP + "/farp.png", [dict(crop=(0, G - 2, 320, G + 40), poses=dict(far=k)) for k in range(1, 13, 2)], 2, 3)
-        s.sheet(TMP + "/parcel.png", [dict(crop=(190, 159, 320, G + 240), poses=dict(parcel=k)) for k in list(range(1, 26, 4)) + list(range(27, 35))], 8, 1)
+        s.sheet(TMP + "/farp.png", [dict(crop=(0, G - 2, 320, G + 40), poses=dict(far=k)) for k in range(1, 12, 2)], 2, 3)
+        s.sheet(TMP + "/parcel.png", [dict(crop=(190, 159, 320, G + 240), poses=dict(parcel=k)) for k in list(range(1, 23, 3)) + list(range(24, 32))], 8, 1)
         s.sheet(TMP + "/look.png", [dict(line=0, sec=1), dict(line=200, sec=1), dict(line=100, sec=2.2), dict(line=200, sec=3.5, mood=1)], scale=2)
         s.sheet(TMP + "/look0.png", [dict(line=0, sec=1)], 1)
         s.sheet(TMP + "/look1.png", [dict(line=200, sec=1)], 1)
