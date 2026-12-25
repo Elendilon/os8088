@@ -532,14 +532,14 @@ def played(card, images=360):
                     if w and prev["pose"][3:] != now["pose"][3:]:
                         # THE WHEEL (FLIPPER-SPEC 19) commits a prop's pose in
                         # the time before the NEXT image's sync: the glass may
-                        # show a prop as the next image has it, a refresh early
-                        # (where the next image's view has it: a row that is
-                        # leaving keeps the pose it had)
+                        # show a prop as the next image has it, a refresh early.
+                        # ALL OF IT: until FLIPPER-SPEC 118.15 a ring card's
+                        # commit was of the next image's view alone, a prop
+                        # across the edge the view was leaving stood for a
+                        # refresh in two poses, and this check allowed it ("a
+                        # row that is leaving keeps the pose it had")
                         def early(pose):
-                            ea, eb = pic.expect(prev), pic.expect(dict(prev, pose=pose))
-                            cut = max(0, min(ea.shape[0], top_of(now) + ea.shape[0] - top_of(prev)))
-                            lo = max(0, min(ea.shape[0], top_of(now) - top_of(prev)))
-                            ea[lo:cut] = eb[lo:cut]
+                            ea = pic.expect(dict(prev, pose=pose))
                             o = obs
                             if prev.get("canvas") is None:
                                 o, ea = pic.undisplay(obs.copy(), ea, top_of(prev))

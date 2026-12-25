@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Eight Ways, playable</title>
+<meta name="claude:search" content="A playable layout of Eight Ways, the surf pinball table for the Floppy Flipper game. An octopus lies on a surfboard in the middle of the table: above the waterline the ball falls down, below it the ball floats up. Play with the arrow or shift keys or on-screen buttons, find six swim fins, ride the waves, or watch a robot play. Pixel art at 320 by 200 with live VGA palette animation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sea:#0b7f93;--deep:#07485a;--sand:#ffe3a8;--ink:#10303a;--foam:#fffdf6;--sun:#ff5b3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--foam);font:17px/1.55 Figtree,"Segoe UI",sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h3{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margin:0}h1{font-size:clamp(32px,4.4vw,48px)}h3{font-size:24px;margin-bottom:6px}
+header{padding:18px 0 14px}header .in{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline}header p{margin:0;max-width:62ch}
+button{font:700 16px/1.2 Figtree,sans-serif;color:var(--ink);background:var(--sand);border:0;border-radius:8px;min-height:44px;padding:9px 15px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover{background:#fff0cd}button[aria-pressed=true]{background:var(--sun);color:#2a0b04}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--foam);outline-offset:3px}
+#rig{background:var(--deep);padding:clamp(14px,2vw,26px) 0 clamp(22px,3vw,40px)}
+#rig .in{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;gap:4px 34px;align-items:start}
+#tube{position:relative;max-width:calc((100vh - 150px)*4/3)}canvas{display:block;image-rendering:pixelated;background:#042b36}
+#view{width:100%;aspect-ratio:4/3;border-radius:8px;touch-action:none}
+#whole{grid-column:2;grid-row:1/span 2;height:min(84vh,760px);aspect-ratio:320/768;border-radius:4px;touch-action:none;cursor:pointer}
+#big{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;font:400 32px Shrikhand,serif;padding:14px 34px 16px;background:var(--sun);color:#2a0b04}#big[hidden]{display:none}
+#goal{font-weight:700;font-size:19px;margin:12px 0 0;min-height:1.6em}
+#pads{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:10px 0 14px;max-width:calc((100vh - 150px)*4/3)}#pads button{min-height:62px;font-size:18px}
+fieldset{border:0;margin:18px 0 14px;padding:0}legend{font:400 24px/1.1 Shrikhand,Georgia,serif;padding:0;margin-bottom:8px}#about{margin:0 0 12px;max-width:66ch;min-height:3.1em}.gap{width:14px}label{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-weight:700;min-height:44px}input[type=range]{accent-color:var(--sun);width:min(260px,60vw);height:32px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#keys{margin:0;max-width:72ch}kbd{font:700 14px Figtree,sans-serif;background:var(--sea);border-radius:4px;padding:2px 7px}
+#text{padding:clamp(26px,4vw,54px) 0 clamp(34px,5vw,70px)}#text .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 42px}#text p{margin:0}
+@media(max-width:700px){#rig .in{grid-template-columns:minmax(0,1fr) 62px;gap:14px}#whole{height:auto;width:100%}#big{font-size:23px;padding:10px 20px}#whole{grid-row:1}#ctl{grid-column:1/-1}}
+</style></head><body>
+<header><div class="in"><h1>Eight Ways</h1><p>A first playable layout. Ocho the octopus has eight feet, two swim fins and a surfboard. Find him the other six.</p></div></header>
+<main><div id="rig"><div class="in">
+<div id="tube"><canvas id="view" width="320" height="200" tabindex="0" aria-label="The game. Left and right arrow keys, or the shift keys, work the fins."></canvas><button id="big" type="button">Play</button></div>
+<canvas id="whole" width="320" height="640" aria-label="The whole table. Press to look round it."></canvas>
+<div id="ctl"><p id="goal" role="status"></p><div id="pads"><button id="pl" type="button">Left</button><button id="ps" type="button">Dunk</button><button id="pr" type="button">Right</button></div>
+<div class="row"><button id="again" type="button">New game</button><button id="auto" type="button" aria-pressed="false">Watch it play</button><button id="mute" type="button" aria-pressed="true">Sound</button><button id="look" type="button" aria-pressed="false">Look round</button><button id="slow" type="button" aria-pressed="false">Half speed</button></div>
+<div class="row"><button id="fin" type="button">Give me a fin</button><button id="swell" type="button">Send the big wave</button><button id="turn" type="button">Turn the current</button></div>
+<fieldset id="band"><legend>Music</legend><div class="row" id="songs"></div><p id="about"></p>
+<div class="row"><button id="fm" type="button" aria-pressed="true">AdLib card</button><button id="spk" type="button" aria-pressed="false">PC speaker</button><span class="gap"></span><button id="dball" type="button" aria-pressed="true">Follows the ball</button><button id="dair" type="button" aria-pressed="false">Above water</button><button id="dsea" type="button" aria-pressed="false">Under water</button></div>
+<label>Music volume <input id="mvol" type="range" min="0" max="100" value="60"></label></fieldset>
+<p id="keys"><kbd>←</kbd> <kbd>→</kbd> or both <kbd>Shift</kbd> keys work the fins on that side. <kbd>Space</kbd> dunks a ball that is floating. To start a ball, hold any of them and let go: the pelican throws it, further the longer you hold.</p></div>
+</div></div>
+<div id="text"><div class="in">
+<div><h3>Two ways down</h3><p>Above the water the ball falls. Below it, it floats up. The two yellow fins at the surface kick up if the ball is above them and down if it is beneath.</p></div>
+<div><h3>The dunk</h3><p>Space smacks a floating ball under. Where it floats is where it goes: from the middle at the diver, from over the left fin down to the clam, from over the right to the moray and the wreck.</p></div>
+<div><h3>Watch the current</h3><p>The surface runs one way at a time, and turns after each set of waves. It carries a floating ball across both fins, then to whoever is waiting: urchins on the left, a crab on the right.</p></div>
+<div><h3>Six fins to find</h3><p>Two blows each on the pelican, the boy and the diver, one on the wreck and the moray, and a ball into the clam. Each goes on another arm and is another flipper. All eight is forty seconds at five times the score.</p></div>
+<div><h3>The third wave</h3><p>Small, small, big. Have the ball at the surface when the big one comes and it rides the crest and is thrown off the top.</p></div>
+<div><h3>Hold your breath</h3><p>Eight bubbles is eight seconds under water. Then the ball goes flat and sinks to whoever lives down there. The clam gives you air, and so does coming up.</p></div>
+<div><h3>The music dives too</h3><p>Every song is played by the game's own sequencer as an AdLib card or a PC speaker would sound it. When the ball goes under, the band stops and the same tune goes on slowly, as it would be heard down there, until the ball comes up.</p></div>
+<div><h3>What this is</h3><p>A layout to try, with rough physics that uses the finished tables' gravity and fin speed. It says how the table might feel, and nothing about speed on the real machine.</p></div>
+</div></div></main>
+<script>
+/*ENGINE*/
+/*SOUND*/
+</script><script src="eightways.js"></script><script>
+{
+const MUSIC=/*MUSIC*/{},FONT=/*FONT*/{},{Game,Auto,HZ,A,SEA}=OF,{eightways,FINS}=OT,$=i=>document.getElementById(i),mod=(a,n)=>((a%n)+n)%n,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const inflate=async s=>new Uint8Array(await new Response(new Blob([b64(s)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+let D=null,g,keys=0,pad=0,auto=null,on=false,acc=0,last=0,cam=60,look=false,snd=true,slow=false,ac=null,wake=0,cur=0,flash={},puffs=[],spin,drag=null,deepT=0,n3=0,flow=0;
+const vc=$('view').getContext('2d'),wc=$('whole').getContext('2d');
+async function prep(d){d.px=await inflate(d.idx);d.base=b64(d.pal);d.lowart=d.low_art?b64(d.low_art):null;const f=p=>p.frames=p.frames.map(b64);d.runs.forEach(r=>{f(r);if(r.on){r.on=b64(r.on);r.off=b64(r.off)}});
+for(const s of[...d.scenes,...d.events]){Object.values(s.runs).forEach(f);if(s.art)s.art=b64(s.art);if(s.art_low)s.art_low=b64(s.art_low)}for(const s of Object.values(d.sprites))s.px=b64(s.px);
+d.buf=new Uint8Array(d.w*d.h);d.img=new ImageData(d.w,d.h);d.out=new Uint32Array(d.img.data.buffer);d.led=[new Uint8Array(1536),new Uint8Array(1536)];return d}
+// ---- what is on the glass
+const has=n=>D.sprites[n];
+function put(n,dx=0,dy=0){const s=D.sprites[n];if(!s)return false;const x=s.x+Math.round(dx),y=s.y+Math.round(dy),b=D.buf;for(let j=Math.max(0,-y);j<s.h&&y+j<D.h;j++)for(let i=Math.max(0,-x);i<s.w&&x+i<320;i++){const c=s.px[j*s.w+i];if(c)b[(y+j)*320+x+i]=c}return true}
+const first=(...n)=>n.find(has),recent=(k,t)=>wake-(flash[k]??-99)<t;
+const mul=(P,Q)=>[0,1,2].map(i=>[0,1,2].map(j=>P[i][0]*Q[0][j]+P[i][1]*Q[1][j]+P[i][2]*Q[2][j])),R0=()=>mul([[.8,-.6,0],[.6,.8,0],[0,0,1]],[[1,0,0],[0,.62,-.78],[0,.78,.62]]);
+function roll(x,y){if(!spin.at||Math.hypot(x-spin.at[0],y-spin.at[1])>60){spin.at=[x,y];return}const dx=x-spin.at[0],dy=(y-spin.at[1])*1.2,q=Math.hypot(dx,dy);if(q<.01)return;const a=q/8,ux=-dy/q,uy=dx/q,c=Math.cos(a),n=Math.sin(a),k=1-c;spin.R=mul([[c+ux*ux*k,ux*uy*k,uy*n],[ux*uy*k,c+uy*uy*k,-ux*n],[-uy*n,ux*n,c]],spin.R);spin.at=[x,y]}
+function ball(x,y){const X=Math.round(x),Y=Math.round(y),R=spin.R,hue=[1,0,2,0,3,0],dot=(i,j,c)=>{if(i>=0&&i<320&&j>=0&&j<D.h)D.buf[j*320+i]=c};
+for(let j=-1;j<15;j++)for(let i=-1;i<17;i++){const q=Math.hypot(i-7.5,(j-6.5)*1.2);if(q>=8&&q<9.15)dot(X+i-8,Y+j-7,D.ball_edge||1)}
+for(let j=0;j<14;j++)for(let i=0;i<16;i++){const u=(i-7.5)/8,v=(j-6.5)*1.2/8,q=u*u+v*v;if(q>=1)continue;const z=Math.sqrt(1-q),a=u*R[0][0]+v*R[1][0]+z*R[2][0],b=u*R[0][1]+v*R[1][1]+z*R[2][1],c=u*R[0][2]+v*R[1][2]+z*R[2][2],h=Math.abs(b)>.93?0:hue[Math.min(5,mod(Math.atan2(a,c)/6.283185,1)*6|0)],l=-.42*u-.62*v+.66*z;dot(X+i-8,Y+j-7,64+h*4+(l<.05?0:l<.42?1:l<.9?2:3))}}
+function words(b,x,y,s,v,F,mid){s=String(s).toUpperCase();if(mid){let w=-1;for(const c of s)w+=(F[c]||F[' '])[0].length+1;x-=w>>1}for(const c of s){const m=F[c]||F[' '];m.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='1'&&x+i>=0&&x+i<64&&y+j<24)b[(y+j)*64+x+i]=v});x+=m[0].length+1}}
+const fmt=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,','),won=()=>FINS.filter(f=>g.got[f.id]).length,next=()=>FINS.filter(f=>!g.got[f.id])[0];
+const wrap=(s,n)=>{const h=[];for(const q of s.split(' '))if(h.length&&(h[h.length-1]+' '+q).length<=n)h[h.length-1]+=' '+q;else h.push(q);return h};
+function displays(){const[a,b]=D.led;a.fill(0);b.fill(0);const m=g.msg,F3=FONT.F3,F5=FONT.F5;
+if(m){const h=wrap(m,10);h.slice(0,2).forEach((l,i)=>words(a,32,h.length>1?3+i*10:8,l,i||h.length<2?15:11,F5,1))}
+else if(g.over){words(a,32,3,'GAME',11,F5,1);words(a,32,13,'OVER',15,F5,1)}
+else if(g.hang){words(a,32,2,'HANG EIGHT',15,F5,1);words(a,32,12,Math.ceil(g.hang-g.t),13,F5,1)}
+else if(g.b.st==='wait'&&wake%6<3){words(a,32,3,'EIGHT',10,F5,1);words(a,32,13,'WAYS',15,F5,1)}
+else{const f=next();if(f){words(a,32,2,f.name,9,F3,1);const h=wrap(f.hint,10);h.slice(0,2).forEach((l,i)=>words(a,32,9+i*8-(h.length<2?-3:0),l,15,F5,1))}}
+words(b,32,2,fmt(g.score),15,F5,1);const k=won()+2;for(let i=0;i<8;i++){const x=3+i*7+(i>3?3:0),v=i<k?(g.hang&&wake%.4<.2?15:12):3;['0110','0110','1111','1111','1111'].forEach((r,j)=>{for(let c=0;c<4;c++)if(r[c]==='1')b[(12+j)*64+x+c]=v})}
+words(b,2,19,'BALL '+Math.min(3,g.ballno),7,F3);const w=g.side>0?'>>>':'<<<';words(b,50,19,w,6+(wake*6|0)%4*2,F3)}
+function face(x,y){const b=g.b;if(recent('blush',1.4))return first('face-blush');if(recent('grin',1.4))return first('face-grin','face-sly');if(recent('fright',1.3)||g.nip>.25)return first('face-fright');if(recent('dunk',.6))return first('face-dunk','face-grit');if(recent('grit',.5))return first('face-grit');if(b.st==='wait')return wake%7<1.2?first('face-bob','face-calm'):first('face-left','face-calm');
+const dx=x-160,dy=y-255;if(Math.abs(dx)<26&&Math.abs(dy)<26)return first('face-calm');const v=dy<-40?'up':dy>30?'down':'',h=dx<-34?'left':dx>34?'right':'';return first('face-'+v+h,'face-'+(h||v),'face-calm')}
+function draw(x,y){const b=g.b,s=D.sprites;D.buf.set(D.px);
+D.leds.forEach((l,k)=>{const f=D.led[k];for(let j=0;j<48;j++)for(let i=0;i<128;i++)D.buf[(l.y+j)*320+l.x+i]=80+f[(j>>1)*64+(i>>1)]});
+const fl=(k,p=.16)=>Math.floor(wake/p)%k,taken=id=>g.got[id];
+// him: his face, or his head under water when the ball has been down there a moment
+const duck=deepT>.45&&has('nohead')&&has('duck-look');if(duck){put('nohead');put(recent('grin',1.4)&&has('duck-grin')?'duck-grin':'duck-look')}else{const f=face(x,y);if(f)put(f)}
+// the others
+const wait=b.st==='wait';put(first(recent('pelican',.5)?'pel-hit':wait&&g.pull>.02?'pel-wind':recent('launch',.35)?'pel-throw':'pel-idle','pel-idle'));if(!taken('left2'))put('pelfin');
+if(has('boy-idle')){const n=recent('boy',.5)?'boy-hit':g.hang?'boy-cheer':wake%9<4?'boy-nod':'boy-idle',w=taken('right2');put(!w?n:n==='boy-idle'?first('boy-one'):first(n+'-one','boy-one'))}else{put('boy');if(!taken('right2'))put('boyfin')}
+for(let i=0;i<3;i++){const p=[0,1,2,1][fl(4,recent('gull'+i,.4)?.05:.17+i*.03)],dy=Math.sin(wake*1.7+i*2)*2;if(!put('gull'+i+'-'+p,0,dy)&&has('gull'+p)){const q=s['gull'+p],c=[[118,122],[202,118],[160,152]][i];put('gull'+p,c[0]-q.x-q.w/2,c[1]-q.y-q.h/2+dy)}}
+put(first(recent('shut',1.3)?'clam-shut':taken('left4')?'clam-pearl':'clam-open'));
+put(first(recent('moray',.5)?'moray-hit':taken('right4')?'moray-bare':wake%6<1?'moray-in':'moray-out'));
+if(!taken('right3'))put('wreckfin');
+const m=g.T.movers[0];if(m.x!=null){const mx=m.x,my=m.y/A,r=m.dir>0,n=recent('diver',.5)&&has('diver-hit')?'diver-hit':first('diver-'+(r?'r':'l')+fl(2,.22),'diver'+fl(2,.22));const o=taken('left3')?first(n+'-one',n):n;put(o,mx-160,my-384)}
+// foam on the surface, going the way the current goes
+for(let i=0;i<7;i++){const X=Math.round(52+mod(i*31.7+flow,216)),n=[9,5,12,7,4,10,6][i];for(let k=0;k<n;k++){const q=(307+(k>1&&k<n-2?0:1))*320+X+k;if(X+k<270)D.buf[q]=D.foam}}
+for(const w of g.waves){const n=first((w.big?'swell-big':'swell-small')+(w.d<0?'-l':''));if(n)put(n,w.x-160);else for(let i=-40;i<40;i++){const h=(w.big?34:12)*Math.cos(i/80*Math.PI)**2,X=Math.round(w.x+i);if(X>12&&X<308)for(let j=0;j<h;j++)D.buf[(308-Math.round(h)+j)*320+X]=j<3?D.foam:D.wet}}
+for(const f of g.T.flips){if(!f.on){put('bare-'+f.name);continue}const k=Math.round(Math.abs(f.t)*4);put(k?'fin-'+f.name+'-'+(f.t<0?'a':'')+k:'fin-'+f.name+'-0')||put('fin-'+f.name+'-'+k)}
+for(const p of puffs){const k=Math.floor((wake-p.t)/.07);put(p.kind==='pop'?'pop':'splash'+Math.min(2,k),p.x-160,0);}
+puffs=puffs.filter(p=>wake-p.t<(p.kind==='pop'?.6:.22));
+if(b.st!=='over'&&!(b.st==='hold')){if(g.flat&&has('flat')){put('flat',x-160,y-308)}else ball(x,y)}}
+function colours(dt){const sc=D.scenes.find(s=>s.id===(g.hang?'gold':g.flat?'deep':'noon'))||D.scenes[0],lut=[];cur+=dt*g.side;flow+=dt*46*g.side;const air=g.air;
+for(const z of['top','low']){const pal=new Uint8Array(768),o=new Uint32Array(256);pal.set(D.base);if(sc.art)pal.set(sc.art);const la=sc.art_low||D.lowart;if(z==='low'&&la)pal.set(la.subarray(0,48),144);
+for(const r of D.runs){if(r.zone&&r.zone!==z)continue;const p=sc.runs[r.name]||r,N=p.frames.length;let f;const L=r.on&&lamp(r.name);
+if(L){f=p.frames[0].slice();for(let i=0;i<r.n;i++)f.set((L(i)?r.on:r.off).subarray(i*3,i*3+3),i*3)}
+else{const t=r.name==='current'?cur*1.4:wake;let k=r.name==='eye'?Math.min(N-1,g.flat?N-1:g.eye):D.kinds[r.name]==='state'?pose(r.name,N):mod(Math.floor(t*1000/p.ms),N);f=p.frames[k]}
+for(const e of puffs.ev||[]){const q=e.e.runs[r.name];if(q){const k=Math.floor((wake-e.t)*1000/q.ms);if(k>=0&&k<q.frames.length)f=q.frames[k]}}
+pal.set(f,r.start*3)}
+for(let i=0;i<256;i++)o[i]=0xff000000|pal[i*3+2]<<16|pal[i*3+1]<<8|pal[i*3];lut.push(o)}return lut}
+function lamp(n){const bl=wake%.4<.2;switch(n){case'air':case'breath':return i=>{const k=Math.ceil(g.air/1);return i<k&&(g.air>2.5||bl)};case'finlamps':case'fins':return i=>g.got[FINS[[0,1,2,3,4,5][i]]?.id]||g.hang&&bl||FINS[i]===next()&&wake%1<.5;case'gulllamp':return i=>recent('gull'+i,.25)||g.b.st==='wait'&&g.lit===i&&bl;case'bulbs':return i=>mod(i-Math.floor(wake*8),4)===0}return null}
+const pose=(n,N)=>0;
+// ---- sound: small, and out of the way
+function tone(f,v,d,when=0,type='triangle',to){if(!ac||!snd)return;const t=ac.currentTime+when,o=ac.createOscillator(),q=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(v,t+.004);q.gain.exponentialRampToValueAtTime(.0003,t+d);o.connect(q).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+let nb=null;function hiss(v,d,lo=900,when=0){if(!ac||!snd)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const c=nb.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}const t=ac.currentTime+when,s=ac.createBufferSource(),f=ac.createBiquadFilter(),q=ac.createGain();s.buffer=nb;f.type='bandpass';f.frequency.value=lo;q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.0004,t+d);s.connect(f).connect(q).connect(ac.destination);s.start(t);s.stop(t+d)}
+const run=(ns,v,gap,d,type)=>ns.forEach((n,i)=>tone(440*2**((n-69)/12),v,d,i*gap,type));
+const FX={flip:()=>tone(150,.1,.07,0,'triangle',90),gull:()=>{tone(1500,.07,.12,0,'sawtooth',900);tone(1300,.05,.1,.1,'sawtooth',800)},gondola:()=>tone(520,.1,.12),blimp:()=>tone(110,.14,.18,0,'sine',80),pelican:()=>tone(240,.13,.2,0,'sawtooth',150),boy:()=>tone(620,.1,.2,0,'square',420),diver:()=>tone(300,.12,.25,0,'sine',620),boat:()=>tone(130,.14,.12),moray:()=>tone(190,.12,.25,0,'sawtooth',110),shut:()=>{tone(200,.15,.1);run([72,79,84],.07,.08,.3)},
+splash:()=>hiss(.2,.3,1100),dunk:()=>{tone(120,.2,.14,0,'triangle',60);hiss(.3,.35,700)},smack:()=>hiss(.08,.12,1500),dive:()=>tone(420,.05,.25,0,'sine',160),surface:()=>tone(200,.05,.2,0,'sine',500),wave:()=>hiss(.22,.7,600),ride:()=>{hiss(.3,1.2,700);run([64,67,71,76,79,83],.08,.09,.25)},fin:()=>run([60,64,67,72,76],.1,.07,.3),hang:()=>run([64,67,71,76,79,83,88],.11,.09,.4),lost:()=>{tone(900,.16,.05,0,'square');tone(400,.12,.6,.05,'sine',60)},saved:()=>run([67,72],.09,.1,.25),flat:()=>tone(330,.12,1.4,0,'sawtooth',50),turn:()=>hiss(.08,1.2,400),launch:()=>tone(180,.12,.25,0,'triangle',420),eye:()=>tone(55,.2,.9,0,'sine',40)};
+// ---- the music: the game's sequencer over the songs (../music), an OPL2 or a square wave (../../web/shell/sound.js)
+const SONGS=[['eightfeet','Eight Feet','A sunny surf stomp in A: twangy guitar, then a combo organ. The brightest, and the one most like a theme tune.'],['thirdwave','Third Wave','Surf at full tilt: fast picked guitar over a galloping band, in the sharp-edged scale the first surf records used.'],['slacktide','Slack Tide','Lap steel and ukulele, swung and lazy. He is lying on the board and has nowhere to be.'],['otherfeet',"Other People's Feet",'The heist. A walking bass, a clarinet on tiptoe, and an innocent organ in the middle when somebody looks.'],['sundayset','Sunday Set','Steel pan and hand drums, everything leaning three, three and two. A beach with somebody selling ices.'],['','None','']];
+const mu={song:'eightfeet',arm:'fm',dress:'ball',fit:0,want:0,node:null,gain:null,send:null};try{const k=JSON.parse(localStorage.eightways_music||'{}');if(SONGS.some(q=>q[0]===k.song))mu.song=k.song;if(k.arm==='spk')mu.arm='spk'}catch{}
+async function band(){if(mu.node||mu.busy||!ac)return;mu.busy=1;const o={snd:b64(MUSIC.snd),songs:Object.fromEntries(Object.entries(MUSIC.songs).map(([k,v])=>[k,b64(v)]))};mu.gain=ac.createGain();mu.gain.connect(ac.destination);vol();
+const src="const L=("+FlipSoundLib+")();registerProcessor('flip',class extends AudioWorkletProcessor{constructor(o){super();this.e=new L.Engine(sampleRate,o.processorOptions);this.port.onmessage=m=>this.e.op(m.data)}process(i,o){this.e.render(o[0][0]);return true}})";
+try{try{await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}catch{await ac.audioWorklet.addModule('data:text/javascript;base64,'+btoa(src))}const n=mu.node=new AudioWorkletNode(ac,'flip',{numberOfInputs:0,outputChannelCount:[1],processorOptions:o});mu.send=q=>n.port.postMessage(q)}
+catch{const e=new(FlipSoundLib().Engine)(ac.sampleRate,o),n=mu.node=ac.createScriptProcessor(2048,0,1);n.onaudioprocess=ev=>e.render(ev.outputBuffer.getChannelData(0));mu.send=q=>e.op(q)}
+mu.node.connect(mu.gain);mu.send(['on',snd]);mu.send(['arm',mu.arm]);mu.send(['song',mu.song||null,mu.fit])}
+const vol=()=>{if(mu.gain)mu.gain.gain.value=($('mvol').value/100)**2*1.6};
+function wake_(){try{ac??=new AudioContext();ac.resume();band()}catch{}}
+function dress(dt){const deep=mu.dress==='sea'||mu.dress==='ball'&&on&&(g.flat||g.b.st==='hold'||g.under===1&&g.b.st==='free');mu.want=deep?mu.want+dt:0;const f=mu.dress==='sea'||mu.want>.18?1:0;if(f!==mu.fit){mu.fit=f;mu.send?.(['fit',f])}}
+const pressed=(ids,id)=>ids.forEach(i=>$(i).setAttribute('aria-pressed',i===id)),keepm=()=>{try{localStorage.eightways_music=JSON.stringify({song:mu.song,arm:mu.arm})}catch{}};
+const back=()=>on&&$('view').focus({preventScroll:true});
+function pickSong(id){mu.song=id;$('songs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',SONGS[i][0]===id));$('about').textContent=SONGS.find(q=>q[0]===id)[2];if(mu.send)mu.send(['song',id||null,mu.fit]);keepm()}
+SONGS.forEach(([id,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{wake_();pickSong(id);back()};$('songs').append(b)});pickSong(mu.song);pressed(['fm','spk'],mu.arm);
+for(const a of['fm','spk'])$(a).onclick=()=>{wake_();mu.arm=a;pressed(['fm','spk'],a);mu.send?.(['arm',a]);keepm()};
+for(const[i,d]of[['dball','ball'],['dair','air'],['dsea','sea']])$(i).onclick=()=>{wake_();mu.dress=d;mu.want=d==='sea'?1:0;pressed(['dball','dair','dsea'],i)};$('mvol').oninput=()=>{wake_();vol()};
+function events(){for(const[id,n]of g.ev){flash[id]=wake;const b=g.b,y=b.y/A;if(id==='gull')flash['gull'+n]=wake;if(id==='splash')puffs.push({x:b.x,y:306,t:wake});if(id==='fin'||id==='hang'){flash.blush=wake;setTimeout(()=>flash.grin=wake,900)}if(id==='ride')flash.grin=wake;if(id==='lost'||id==='flat')flash.fright=wake;if(id==='lost'&&n!=='flat')puffs.push({x:g.popx,y:306,t:wake,kind:'pop'});if(['pelican','boy','moray','boat'].includes(id))flash.grit=wake;
+if(id==='launch')$('goal').dataset.k='';if(FX[id]&&!(id==='flip'&&wake-(flash.fl??-1)<.09)&&!(id==='blimp'&&wake-(flash.bl??-1)<.2)){if(id==='flip')flash.fl=wake;if(id==='blimp')flash.bl=wake;FX[id]()}}if(g.under===.5)g.popx=g.b.x}
+function goal(){const f=next(),s=g.over?`Game over. ${fmt(g.score)} points, ${won()+2} of 8 fins.`:g.hang?'Hang eight! Everything pays five times.':g.b.st==='wait'?'Hold a key, and let go: the pelican throws.':g.under===1&&g.air<4?'Out of breath soon: up, or into the clam.':f?({left2:'The pelican is standing on a blue fin. Hit him.',right2:'The boy on the pier has orange fins. Hit him.',left3:'The diver has red fins. Dunk the ball on him from the middle.',right3:'A duck fin is in the wreck. Dunk from the far right.',left4:'A green fin is in the clam. Dunk from over the left fin.',right4:'The moray has a paddle. Dunk from over the right fin.'})[f.id]+(g.blows[f.by]?' Once more.':''):'';if($('goal').textContent!==s)$('goal').textContent=s}
+function frame(now){requestAnimationFrame(frame);if(!D||now-last<14)return;const dt=Math.min(.05,(now-last)/1000);last=now;wake+=dt;
+if(on){acc+=dt*(slow?.5:1);while(acc>1/HZ){acc-=1/HZ;g.step(auto?auto.keys():keys|pad);events()}if(g.over){on=false;$('big').hidden=false;$('big').textContent='Play again'}}else if(!g.over)for(const m of g.T.movers)if(m.x==null){m.x=m.pts[0][0];m.y=m.pts[0][1];m.dir=1}
+const b=g.b,x=b.x,y=b.y/A;dress(dt);roll(x,y);deepT=g.under===1&&y>352&&b.st==='free'?deepT+dt:b.st==='hold'?deepT:Math.max(0,Math.min(.6,deepT)-dt*2);displays();goal();
+const lut=colours(dt);draw(x,y);
+if(!look){const lead=b.st==='free'?Math.max(-30,Math.min(30,b.vy*.055)):0,at=y+lead,to=at-cam<62?at-62:at-cam>138?at-138:cam;cam+=(to-cam)*Math.min(1,dt*8)}cam=Math.max(0,Math.min(D.h-200,cam));
+const top=Math.round(cam),o=D.out,V=lut[top<212?0:1],v=frame.o??=new Uint32Array((frame.img=new ImageData(320,200)).data.buffer);for(let i=0,j=top*320;i<64000;i++,j++)v[i]=V[D.buf[j]];vc.putImageData(frame.img,0,0);
+if(++n3%4===0){const cut=312*320;for(let i=0;i<D.buf.length;i++)o[i]=lut[i<cut?0:1][D.buf[i]];wc.putImageData(D.img,0,0);wc.strokeStyle='#fff';wc.lineWidth=3;wc.strokeRect(2,top+2,316,196)}}
+function start(){g=new Game(eightways,Date.now()%99991);flash={};puffs=[];spin={R:R0()};acc=0;deepT=0;if(auto)auto=new Auto(g,Date.now()%997,.1)}
+function play(){wake_();if(!on)start();on=true;$('big').hidden=true;setLook(false);$('view').focus({preventScroll:true})}
+const setLook=v=>{look=v;$('look').setAttribute('aria-pressed',v)},K={ArrowLeft:1,ShiftLeft:1,KeyZ:1,ArrowRight:2,ShiftRight:2,Slash:2,Space:4};
+addEventListener('keydown',e=>{const btn=e.target.closest?.('button');if(btn&&(e.code==='Space'||e.code==='Enter'))return;const k=K[e.code];if(k){keys|=k;if(on)e.preventDefault()}if(e.code==='Enter'&&!on)play()});
+addEventListener('keyup',e=>{const k=K[e.code];if(k)keys&=~k});addEventListener('blur',()=>keys=pad=0);
+for(const[id,k]of[['pl',1],['pr',2],['ps',4]]){const b=$(id);b.onpointerdown=e=>{if(!on)play();pad|=k;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=()=>pad&=~k;b.oncontextmenu=e=>e.preventDefault()}
+$('big').onclick=play;$('again').onclick=()=>{on=false;play()};$('mute').onclick=()=>{snd=!snd;mu.send?.(['on',snd]);$('mute').setAttribute('aria-pressed',snd)};
+$('auto').onclick=()=>{auto=auto?null:new Auto(g,7,.1);$('auto').setAttribute('aria-pressed',!!auto);if(auto&&!on)play()};$('look').onclick=()=>setLook(!look);$('slow').onclick=()=>{slow=!slow;$('slow').setAttribute('aria-pressed',slow)};
+$('fin').onclick=()=>{if(!on)play();const f=next();if(f){g.blows[f.by]=f.need-1;g.ev.length=0;g.T.fin1(g,f.by);events()}back()};
+$('swell').onclick=()=>{if(!on)play();g.wave(true);g.say('THE BIG ONE');back()};$('turn').onclick=()=>{g.side=-g.side;if(on)FX.turn();back()};
+$('view').onpointerdown=e=>{if(!on)return;drag=[e.clientY,cam];e.currentTarget.setPointerCapture(e.pointerId)};$('view').onpointermove=e=>{if(drag){setLook(true);cam=drag[1]-(e.clientY-drag[0])*200/e.currentTarget.clientHeight}};$('view').onpointerup=$('view').onpointercancel=()=>drag=null;
+$('whole').onpointerdown=$('whole').onpointermove=e=>{if(e.buttons){setLook(true);const r=e.currentTarget.getBoundingClientRect();cam=(e.clientY-r.top)/r.height*D.h-100}};
+if(self.EIGHTWAYS)prep(EIGHTWAYS).then(d=>{D=d;const near=(r,G,B)=>{let m=1e9,k=1;for(let i=1;i<48;i++){const c=d.base,q=(c[i*3]-r)**2+(c[i*3+1]-G)**2+(c[i*3+2]-B)**2;if(q<m){m=q;k=i}}return k};d.foam=near(255,255,255);d.wet=near(12,104,160);start();requestAnimationFrame(frame)}).catch(e=>{$('goal').textContent='The pictures did not load. Reload the page to try again.';console.error(e)});else $('goal').textContent='The pictures did not load. Reload the page to try again.';
+self.__t={mu,g:()=>g,play,cam:c=>{setLook(true);cam=c},keys:k=>keys=k,auto:()=>$('auto').click(),flash:()=>flash};
+}
+</script></body></html>

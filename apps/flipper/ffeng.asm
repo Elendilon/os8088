@@ -286,9 +286,11 @@ ffe_v_frame:
     mov ax, [ffe_vsubs]
     mov [ffe_psubs], ax
     mov [ffe_fsubs], ax
+    mov [ffe_tsubs], ax
     mov ax, [ffe_vpit]
     mov [ffe_ppit], ax
     mov [ffe_fpit], ax
+    mov [ffe_tpit], ax
     xor al, al
     jmp .out
 .notest:
@@ -306,6 +308,7 @@ ffe_v_frame:
 .field:
 ..@ffe_t_step:
     mov byte [ffe_long], 0      ; (ffe_play says; the scripted path has none)
+    mov word [ffe_dtk], 0       ; (...and the display has taken nothing of it yet)
     test byte [ffe_set], FFS_PATH
     jz .real
     call ffe_path               ; the scripted path: place, pole and frame
@@ -339,7 +342,13 @@ ffe_v_frame:
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; where its rows go straight to
     jnz ..@ffe_t_comp           ; the glass. On the ring cards the display is
 .disp:                          ; also what points at the one the view gains)
-    call ffe_display              
+    call ffe_display
+..@ffe_q_dsp1:
+    test byte [ffe_set], FFS_RATE2 | FFS_ONE ; (half refresh reckons as it did: 99.2's steps were
+    jz ..@ffe_t_comp            ; tuned with the display's time in what an image needs)
+    call ffe_wnow               ; WHAT THE DISPLAY TOOK, from its look at the clock on: it is
+    sub ax, [ffe_dat]           ; given what the image has left and takes it, so it is not
+    mov [ffe_dtk], ax           ; what an image NEEDS (118.12)
 ..@ffe_t_comp:
     mov si, FFG_NEWVIEW
     cmp byte [ffe_hide], 0
@@ -376,7 +385,8 @@ ffe_v_frame:
 ..@ffe_t_mid:
     call ffe_wnow               ; WHAT AN IMAGE NEEDS AFTER ITS STEPS: this one's, or
     sub ax, [ffe_sat]           ; the dearest of late, an eighth nearer to this one's
-    mov bx, [ffe_nk]            ; (images with a flipper struck by themselves; never
+    sub ax, [ffe_dtk]           ; (less what its display took of the time there was;
+    mov bx, [ffe_nk]            ; images with a flipper struck by themselves; never
     mov dx, [ffe_k + FFK_REFP]  ; over a refresh and a half: that was a wait for
     mov cx, dx                  ; something)
     shr cx, 1
@@ -394,6 +404,10 @@ ffe_v_frame:
 .nset:
     mov [ffe_need + bx], ax
 .need:
+    test byte [ffe_set], FFS_ONE ; (a frame that is one image: the sound's output here, its
+    jz .need1                   ; work done and the clock not yet looked at for the waits)
+    call ffe_snd
+.need1:
     mov byte [ffe_kmid], 0
     test byte [ffe_set], FFS_RATE2
     jnz .present
@@ -506,22 +520,26 @@ ffe_v_frame:
 ..@ffe_t_end:
     mov ax, [ffe_cam]           ; (the view on the glass, for the wheel's beam)
     mov [ffe_shown], ax
-    cmp byte [ffe_field], 0
-    jne .next
-    call ffe_period             ; a frame is field 0's rise to field 0's rise
+    test byte [ffe_set], FFS_RATE2
+    jz .last
+    inc byte [ffe_field]
+    cmp byte [ffe_field], 2
+    jae .last
+    call ffe_snd                ; (behind the first image of two: the sound's output)
+    jmp .field
+.last:
+    ; A FRAME IS ITS LAST IMAGE'S RISE TO ITS LAST IMAGE'S RISE (118.12). It was field 0's to
+    ; field 0's, which is the same thing while every frame has as many images as the last.
+    ; A frame of one image behind a frame of two is on time three refreshes after that
+    ; one's FIRST present, and two after its second: by the first it read as late, and
+    ; was given steps to make up
+    call ffe_period
     mov ax, [ffe_per]           ; (the status page's turn is TIME's: its clock
     add [ffe_rotl], ax          ; is the periods', in ticks of 65,536 counts -
     mov ax, [ffe_per + 2]       ; it was a count of images that were not
     adc [ffe_rot], ax           ; long, and turned slower under a cradled
-    jnc .next                   ; ball: FLIPPER-SPEC 55)
+    jnc .done                   ; ball: FLIPPER-SPEC 55)
     mov word [ffe_rot], 0FFFFh
-.next:
-    test byte [ffe_set], FFS_RATE2
-    jz .done
-    inc byte [ffe_field]
-    cmp byte [ffe_field], 2
-    jae .done
-    jmp .field
 .done:
     inc word [ffe_frames]
     test byte [ffe_set], FFS_PATH
@@ -538,6 +556,11 @@ ffe_v_frame:
     call ffe_tlogcam
 .nolog:
 %endif
+    test byte [ffe_set], FFS_ONE ; (a frame that was one image: the player's rate again)
+    jz .two
+    and byte [ffe_set], ~FFS_ONE
+    or byte [ffe_set], FFS_RATE2
+.two:
     mov al, FFX_GO
     call ffa_code                   ; ATTRACT: FFX_NEW when a game began in it
 .out:
@@ -553,12 +576,24 @@ ffe_v_frame:
     mov dx, [ffe_per + 2]
     FF_VERB_OUT
 
+; ffe_snd - THE FRAME'S OWN TURN IS NOT ALL THE FIRST IMAGE'S (FLIPPER-SPEC 118.12). The
+; spine's sound was stepped and sent between two frames: up to 15k clocks on the speaker
+; and 30k on an AdLib where an effect starts, all of it before the first image of two. Its
+; output - what the arm makes of the sub-ticks - is the spine's FFL_SND, a far proc as the
+; key sampler is, called ONCE A FRAME THAT HAS THE BALL AT EVERY REFRESH: behind the first
+; image's present when the frame is two, behind its work when it is one. At half refresh
+; it is never called, and the spine sends as it always did. Clobbers all but DS, ES
+ffe_snd:
+    mov bx, [ffe_l + FFL_SDS]
+    call far [ffe_l + FFL_SND]
+    ret
+
 ; -----------------------------------------------------------------------------
 ; ffe_palt - FFV_PAL's arguments at a present (FLIPPER-SPEC 54): AL = the
 ; field, AH = FFVP_LONG in a long image, and with field 0 - the frame's tick -
 ; CL = THE REFRESHES THAT HAVE GONE since the last field 0's rise, by the
-; clock: this rise's sample against that one's (ffe_period's own pair, read
-; before it moves them), to the nearest refresh. Two when the frame was on
+; clock: this rise's sample against that one's ([ffe_tsubs]:[ffe_tpit], kept
+; here), to the nearest refresh. Two when the frame was on
 ; time, three when it was late: the cycles are time's, so a late frame's
 ; step catches up. FFE_PALMAX at most - a launch's first frame, a hold: what
 ; is over that is dropped, not chased. DX = FFV_PAL's. Clobbers BX, SI
@@ -575,10 +610,13 @@ ffe_palt:
     xor dx, dx
     or al, al
     jnz .on                     ; (a frame's second image: no tick, and no rise late)
-    mov bx, [ffe_fpit]          ; (the count runs DOWN: old - new, borrowed
-    sub bx, [ffe_vpit]          ; from the ticks)
-    mov dx, [ffe_vsubs]
-    sbb dx, [ffe_fsubs]
+    mov bx, [ffe_vpit]          ; (the count runs DOWN: old - new, borrowed
+    xchg bx, [ffe_tpit]         ; from the ticks. THE LAST TICK'S RISE is kept here:
+    sub bx, [ffe_vpit]          ; ffe_period's pair is a frame's LAST image's, which a
+    mov dx, [ffe_vsubs]         ; tick is not where a frame has two - 118.12)
+    mov si, dx
+    xchg si, [ffe_tsubs]
+    sbb dx, si
     mov si, [ffe_k + FFK_REFP]  ; SI = a refresh
     mov cx, si
     shr cx, 1
@@ -933,8 +971,8 @@ FFE_HOPEN   equ 3700            ; the half-view's frame has begun on either card
 ffe_half:
     xor bl, bl
     xchg bl, [ffe_two]
-    mov al, [ffe_set]
-    and al, FFS_FINE | FFS_RATE2
+    mov al, [ffe_set]           ; (...and not in a frame that every refresh made one image:
+    and al, FFS_FINE | FFS_RATE2 | FFS_ONE ; it has no time for two composes - 118.12)
     cmp al, FFS_FINE
     jne .no
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
@@ -1460,6 +1498,13 @@ ffe_dtime:
     xor ax, ax
     ret
 
+FFE_DHOLD   equ FFE_HOTN + 4    ; late passes running that a flipper at work may hold THE
+                                ; OTHER DISPLAY's on a card that owes its rows to the glass
+                                ; (118.15). A flip is over before it and none of its images
+                                ; pays: a stroke strikes in four images at most (640K's, the
+                                ; ball lying on the upper flipper; fffeel.py) and the last
+                                ; holds FFE_HOTN. 0.40 s on a CGA and 0.48 on a Hercules, at
+                                ; either rate of the ball: under 55's half second
 FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 FFE_OWNWAIT equ 12               ; images without: then it is asked all the same...
 ; (...with FFE_OWNLEAST: ffabi.inc)
@@ -1497,7 +1542,7 @@ ffe_dlate:
 .go:
     mov al, [ffe_dpend]
     or al, [ffe_dwait]
-    jz .r
+    jz .r0                      ; (nothing is owed: no pass is held - [ffe_dhold])
     cmp byte [ffe_dsig + 1], 6  ; A TABLE THAT DRAWS ITS OWN always has a look to
     jne .go1                    ; take (FLIPPER-SPEC 86): with no time for one,
     call ffe_dtime              ; out at once - this pass's own way in is what
@@ -1548,6 +1593,33 @@ ffe_dlate:
 .write:
     cmp byte [ffe_dwait], 0
     je .r
+    ; WHILE A FLIPPER IS AT WORK a card that owes its rows to the glass writes none here
+    ; (FLIPPER-SPEC 118.12). What this pass writes in time the image has left is paid on the
+    ; glass after the NEXT sync - three writes and 11.4k clocks of a stroke's image on the
+    ; CGA - and that image has nothing left. 99.2 holds the displays' own turn so. The VGA's
+    ; rows are on the glass when they are written and owe nothing.
+    ; THE DISPLAY SHOWN waits so for as long as the flipper works: ffe_display's bound is its
+    ; own (55: a group in half a second, whatever the clock says).
+    ; THE OTHER DISPLAY HAS NO SUCH BOUND - that one is FFV_DSHOW's and never reaches it;
+    ; on these cards nothing but this pass writes it - SO IT WAITS FFE_DHOLD PASSES RUNNING
+    ; AND NO MORE (118.15): then it is owed, and the next pass with the time writes it,
+    ; alone (DX = 1, as with a ball's box by the display shown), whatever the flipper does.
+    ; The count begins again when rows are written, when no flipper works and when nothing
+    ; is owed. [ffe_hot] is counted down by ffe_play's steps and STANDS while none is taken:
+    ; a pause that began within FFE_HOTN images of a strike held this pass for all of it,
+    ; PAUSED was not on the display out of view 1.8 s on, and the view came to it
+    ; (flipper-displays-herc)
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jnz .wr
+    cmp byte [ffe_hot], 0
+    je .wr0
+    cmp byte [ffe_dhold], FFE_DHOLD
+    jae .wr
+    inc byte [ffe_dhold]
+    ret
+.wr0:
+    mov byte [ffe_dhold], 0
+.wr:
     call ffe_dtime
     mov cl, [ffe_dshift]
     shr ax, cl
@@ -1556,11 +1628,15 @@ ffe_dlate:
     jbe .w1
     mov ax, FFE_DLCHUNK
 .w1:
+    mov dx, 1                   ; (owed for a flipper - on a VGA and with none at work the
+    cmp byte [ffe_dhold], 0     ; count is 0: the other display alone)
+    jne .wo
     push ax                     ; a ball's box by a display (ffe_dbox): looked at when a
     call ffe_dbox               ; call is to be made, not in a pass that has no time for
     pop ax                      ; one - at every refresh that is most of them
     mov dl, [ffe_dby]           ; (FLIPPER-SPEC 118.6)
     xor dh, dh
+.wo:
     mov cx, [ffe_cam]           ; ...and the lines the view moves in it (a
     sub cx, [ffe_shown]         ; card that owes its rows to the glass pays
     jns .w2a                    ; them after the sync, with the view's - when
@@ -1570,12 +1646,20 @@ ffe_dlate:
     je .w2c
     xor cx, cx
 .w2c:
-    mov byte [ffe_dlw], 1
+    cmp byte [ffe_dhold], 0     ; (THE PASS A FLIPPER OWED HAS NOT SPENT THE WAIT unless it
+    jne .w2d                    ; writes: with [ffe_dlw] set and nothing written no Shift
+    mov byte [ffe_dlw], 1       ; is sampled until the next frame's top - 118.15)
+.w2d:
     FFE_VCALL FFV_DLATE         ; AL: 1 rows owed to the glass, 2 rows written,
     mov [ffe_dwait], ah         ; 4 of the display shown; AH = rows waiting
     test al, 2
     jz .w2b
-    mov byte [ffe_dage], 0      ; (rows were written: nothing has waited)
+    mov byte [ffe_dlw], 1
+    cmp byte [ffe_dhold], 0     ; (rows were written: nothing has waited - but THE OTHER
+    jne .w2e                    ; DISPLAY's alone, owed for a flipper, leave the display
+    mov byte [ffe_dage], 0      ; shown's wait as old as it was: its bound is that age,
+.w2e:                           ; and one such pass in twelve would keep it from ever coming due)
+    mov byte [ffe_dhold], 0     ; (...and no pass has been held)
 .w2b:
     test al, 1
     jz .w3
@@ -1587,6 +1671,8 @@ ffe_dlate:
     jz .r
     call ffe_ksamp
     jmp .write
+.r0:
+    mov byte [ffe_dhold], 0
 .r:
     ret
 
@@ -1771,7 +1857,8 @@ ffe_passed:
 
 ; -----------------------------------------------------------------------------
 ; ffe_period - this frame's period in PIT counts, [ffe_per] (a dword), from
-; the samples ffe_vr took at this rise and at the last frame's; a period over
+; the samples ffe_vr took at this rise - the frame's last image's - and at the
+; last frame's; a period over
 ; 2.5 refreshes is a MISS (bz_presented's sum, in whole ticks of 65,536).
 ; Clobbers AX, BX, DX
 ; -----------------------------------------------------------------------------
@@ -2640,6 +2727,9 @@ FFE_OWMAX   equ 8               ; ...and those it may owe: the rest is lost, as 
 FFE_OWIMG   equ 3               ; ...of which the next one pays this many
 FFE_HOTN    equ 8               ; images after a strike that have nothing in them to spare
 FFE_SMARG   equ 2400            ; PIT counts before the present an image is to be ready
+FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's first image is to be
+                                ; ready, by what its kind needs: or the frame is one image (118.12)
+FFE_ONEK    equ 2               ; ...and a refresh >> this sooner with a flipper struck in it
 ffe_play:
     mov ax, [ffs_x + 1]         ; where the ball was: whole square units
     mov [ffe_ox], ax
@@ -2688,11 +2778,18 @@ ffe_play:
 .notjk:
 %endif
     mov cx, [ffq + FFQ_STEPS]
+    mov byte [ffe_onq], 0
     test byte [ffe_set], FFS_RATE2
     jz .n
+    mov al, cl
     shr cx, 1
-    jnc .n
+    jnc .n0
     add cl, [ffe_field]         ; (an odd one is the frame's second image's)
+.n0:
+    cmp byte [ffe_field], 0     ; EVERY REFRESH'S FIRST IMAGE: the steps the frame has besides
+    jne .n                      ; these, which are this image's too if the frame is to be ONE
+    sub al, cl                  ; (118.12; a pause has none: .go)
+    mov [ffe_onq], al
 .n:
     ; THE STEPS ARE TIME'S (FLIPPER-SPEC 99): a ball struck costs 14k clocks a step,
     ; and four of them made the image that shows the strike a refresh late - the game
@@ -2709,6 +2806,7 @@ ffe_play:
     test byte [ffe_set], FFS_STILL
     jz .go
     mov [ffe_owe], al
+    mov [ffe_onq], al
     mov [ffe_okeys], ax
     jmp .place
 .go:
@@ -2743,6 +2841,8 @@ ffe_play:
     mov [ffe_lng3], bl
     or bl, bl
     jz .sl2
+    cmp byte [ffe_onq], 0       ; (every refresh's first image is held to its one refresh:
+    jne .sl2                    ; the refresh more is the frame's, when it is one image)
     add ax, [ffe_k + FFK_REFP]
     jnc .sl2
     mov ax, 0FFFFh
@@ -2758,6 +2858,12 @@ ffe_play:
 .s:
     cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
     jb .take                    ; one takes; from the third a step has to fit
+    cmp cx, 1                   ; (THE IMAGE'S LAST STEP, AND ONE IT HAS WHATEVER IT TAKES: no
+    jne .look                   ; look. At every refresh that is an image's second step, and
+    mov al, [ffe_sn]            ; the look was 450 clocks whose answer nothing asked for -
+    cmp al, [ffe_smin]          ; 118.12)
+    jb .take
+.look:
     push cx
     call ffe_wnow               ; AX = now, CX = what a step takes
     mov cx, ax
@@ -2778,6 +2884,13 @@ ffe_play:
 .full:
     pop cx
     mov al, [ffe_sn]
+    cmp byte [ffe_onq], 0       ; EVERY REFRESH'S FIRST IMAGE HAS NO ROOM FOR THIS STEP: the
+    je .full1                   ; frame is ONE image, and has two refreshes (118.12). (From
+    cmp al, 2                   ; its third step: what the first took is not known - [ffe_st]
+    jb .take                    ; is the last image's still - and the two it always has are
+    call ffe_one1               ; judged where they end)
+    jmp short .take
+.full1:
     cmp al, [ffe_smin]
     jb .take
     cmp byte [ffe_nk], 0        ; (its own wait only when a flipper is struck: any
@@ -2825,7 +2938,7 @@ ffe_play:
     shl bx, 1
     dec ch
     jnz .dq
-    jmp short .place
+    jmp .place
 .fits:
     pop cx
 .take:
@@ -2866,7 +2979,43 @@ ffe_play:
     pop cx
 .nsec:
     dec cx
-    jz .place
+    jz .ended
+    jmp .s
+.ended:
+    ; A FRAME THAT CANNOT HOLD TWO IMAGES SHOWS ONE (FLIPPER-SPEC 118.12). The ball is drawn
+    ; every refresh and these were the steps of the frame's first image. By the clock, and by
+    ; what an image of its kind needs after its steps: it will not be ready for its present -
+    ; or a flipper struck in it and it would be ready by less than FFE_ONEK of a refresh, and
+    ; the second image is such a one again with the first's writes before it. Then the frame's
+    ; other steps are taken now, the image is composed once and shown two refreshes after
+    ; the last: what a late frame did, without the refresh it lost
+    cmp byte [ffe_onq], 0
+    je .place
+    call ffe_wnow
+    mov [ffe_st], ax            ; (the next step's look, if there is to be one: from here)
+    jc .one
+    mov bx, [ffe_nk]
+    add ax, [ffe_need + bx]
+    jc .one
+    or bx, bx
+    jz .e1
+    mov dx, [ffe_k + FFK_REFP]
+    mov cl, FFE_ONEK
+    shr dx, cl
+    xor cx, cx
+    add ax, dx
+    jc .one
+.e1:
+%ifdef FF_TEST
+    call ffe_tscale             ; (a host that plays a slower machine's clock: ffrate.py)
+    jc .one
+%endif
+    add ax, FFE_ONEM
+    jc .one
+    cmp ax, [ffe_k + FFK_REFP]
+    jbe .place
+.one:
+    call ffe_one1
     jmp .s
 .place:
     ; A LONG IMAGE (FLIPPER-SPEC 24): its steps ended more than a refresh
@@ -2885,6 +3034,10 @@ ffe_play:
     call ffe_wnow               ; AX = counts since the last present
     mov [ffe_sat], ax
     jc .lng
+%ifdef FF_TEST
+    call ffe_tscale             ; (as ffrate.py's slower machine would call it)
+    jc .lng
+%endif
     mov dx, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jz .l1
@@ -2936,6 +3089,51 @@ ffe_play:
 .still:
     mov byte [ffe_spd], 0
     jmp ffe_pick
+
+; ffe_one1 - THIS FRAME IS ONE IMAGE (FLIPPER-SPEC 118.12): every refresh's first image
+; takes the frame's other steps too. FFS_RATE2 is out of [ffe_set] until FFE_FRAME's end,
+; so what follows - the long image's line, the camera's speeds, the displays' turns, the
+; first rise's wait, the wheel's beam, the frame's one present - is half refresh's own,
+; which every check of that rate holds; FFS_ONE says who took it out. -> CX = the steps
+; still to take; an image that has to be ready two refreshes from the last present.
+; Clobbers AX
+ffe_one1:
+    xor byte [ffe_set], FFS_RATE2 | FFS_ONE
+    inc word [ffe_ones]
+    mov ax, [ffe_k + FFK_REFP]
+    shl ax, 1
+%ifdef FFE_STRIKE3
+    cmp byte [ffe_lng3], 0      ; (the image after one that put steps off for a strike: a
+    je .l                       ; refresh longer, as at half refresh)
+    add ax, [ffe_k + FFK_REFP]
+    jnc .l
+    mov ax, 0FFFFh
+.l:
+%endif
+    sub ax, FFE_SMARG
+    mov [ffe_slim], ax
+    xor ax, ax
+    xchg al, [ffe_onq]
+    add cx, ax
+    ret
+
+%ifdef FF_TEST
+; ffe_tscale - THE TEST BUILD ALONE (tests/flipper/ffrate.py): AX counts, as a machine
+; [ffe_tscl] / 256 times slower would have read them (0: this one). MartyPC has no 7.16 MHz
+; XT, and at its 14.3 MHz every frame holds two images: the bench has the frame decide as the
+; machine it reckons for would. -> CF = 1 past a word. Clobbers BX, DX
+ffe_tscale:
+    mov bx, [ffe_tscl]
+    or bx, bx
+    jz .r
+    mul bx
+    mov al, ah
+    mov ah, dl
+    cmp dh, 1
+    cmc
+.r:
+    ret
+%endif
 
 %ifdef FF_TEST
 ; -----------------------------------------------------------------------------
@@ -3046,8 +3244,12 @@ ffe_tlogcam:
     pop dx
     pop bx
     mov [ffe_tlog + bx + 4], ax
-    mov al, dl
-    and al, 80h
+    mov al, [ffe_set]           ; (4: a frame every refresh made one image - FFS_ONE)
+    and al, FFS_ONE
+    mov cl, 3
+    shr al, cl
+    and dl, 80h
+    or al, dl
     or al, [ffe_tcf]
     mov [ffe_tlog + bx + 6], al
     mov ax, [ffe_tct]
@@ -3643,6 +3845,8 @@ ffe_kmid:   db 0                ; the frame waited for its first rise
 ffe_need:   dw 0, 0             ; counts from an image's last step to its present, when
 ffe_nk:     dw 0                ; no flipper is struck and (2) when one is
 ffe_sat:    dw 0                ; when the last step ended, since the last present
+ffe_dat:    dw 0                ; ...when the display looked at the clock (ffe_display)
+ffe_dtk:    dw 0                ; ...and what it took from there, this image
 ffe_st:     dw 0                ; ...and the one before the step at hand
 ffe_slim:   dw 0                ; when an image has to be ready
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
@@ -3651,6 +3855,7 @@ ffe_ex:     db 0                ; those it has been given of them
 ffe_okeys:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
 ffe_sn:     db 0                ; steps this one has had
 ffe_smin:   db 0                ; ...and those it has whatever they take
+ffe_onq:    db 0                ; every refresh's first image: the frame's other steps
 %ifdef FFE_STRIKE3
 ffe_put:    db 0                ; the last image put steps off for a strike
 ffe_lng3:   db 0                ; ...so this one may be a refresh longer
@@ -3698,6 +3903,8 @@ ffe_dwait:  db 0                ; rows of the displays that wait (FFV_DSHOW's
 ffe_dlw:    db 0                ; the late pass worked in this image
 ffe_dage:   db 0                ; images running in which rows waited and
                                 ; none was written (ffe_display's bound)
+ffe_dhold:  db 0                ; late passes running that were held for a flipper
+                                ; at work and wrote nothing (ffe_dlate's: FFE_DHOLD)
 ffe_dby:    db 0                ; a ball's box is by a display (ffe_dbox)
 ffe_dch:    db 0                ; the last image's ball: hidden...
     align 2, db 0
@@ -3793,6 +4000,8 @@ ffe_bcx:    dw 0                ; the ball: centre x, world pixels
 ffe_bcy:    dw 0                ; ...its line, card lines
 ffe_bfr:    dw 0                ; ...its frame
 ffe_bfl:    dw 0                ; ...and 1 when it was sent as on the floor
+ffe_ones:   dw 0                ; frames that every refresh made one image (118.12): behind
+                                ; what ffe1.py reads as one run of words, which stands
 ; the clock
 ffe_subs:   dw 0
 ffe_pitl:   dw 0
@@ -3800,6 +4009,8 @@ ffe_vsubs:  dw 0
 ffe_vpit:   dw 0
 ffe_fsubs:  dw 0
 ffe_fpit:   dw 0
+ffe_tsubs:  dw 0                ; the palette's last tick (ffe_palt)
+ffe_tpit:   dw 0
 ffe_psubs:  dw 0
 ffe_camh:   dw ffe_camno        ; a table's word on the view of a ball that is not loose
 ffe_heard:  dw 0, 0             ; FFE_FRAME's DL, DH, AL, AH: the song heard, its place
@@ -3829,6 +4040,7 @@ ffe_tcf:    db 0, 0             ; (the camera's log: 1 a ball in play, 2 a
 ffe_tct:    dw 0                ; clip's line - and the line)
 ffe_tvy:    dw 0
 ffe_goal:   dw 0                ; (where THE MOVE is going; else the view)
+ffe_tscl:   dw 0                ; (ffe_tscale's: a slower machine's clock, 8.8)
 %endif
 ffe_field:  db 0
 ffe_r:      db 0

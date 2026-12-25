@@ -943,6 +943,14 @@ named by what it holds. `tools/os88xmdisk.py` is the plan and prints the
 measured fit of every disk; `make xmastreebundle` builds a local WPK. See
 [the user guide](docs/XMASTREE-GUIDE.md).
 
+**Postcards** (`apps/postcard/`, `POSTCARD.O88`) is seven animated Christmas
+cards for a VGA with sixteen songs, on an 8088 at 4.77 MHz: 320x240 in 256
+colours, most of the movement done by changing the colours alone. A song plays
+by one card while the next card is made on a hidden page; then the card fades
+and the next comes with the next song. The cards are painted by scripts
+(`apps/postcard/art/`), and `make postcarddisk` builds its 360KB and 720KB
+disks. See [the contract](docs/POSTCARD-SPEC.md).
+
 The compiler is [SmallerC](https://github.com/alexfru/SmallerC) (2-clause
 BSD), pinned to one commit and **fetched rather than vendored** — it is not in
 this repository, `tools/setup-cc.sh` builds it into the gitignored `build/cc`,
@@ -1013,6 +1021,7 @@ cleanly and runs wrong when C meets this machine.
 | `build/2basic*.img`    | 1.44MB / 720KB / 1.2MB / 360KB | 2BASIC and 2BRES, with `EXAMPLES`, `GAMES`, `TESTS` and `TOOLS` laid out as upstream's B: disk (`make 2basicdisk`) |
 | `build/breadxt*.img`   | 1.44MB / 720KB / 1.2MB / 360KB | Breadboard XT: one native package with its overlay inside, eight editable BBX circuits and tutorial/model help (`make breadxtdisk`) |
 | `build/xmastree*.img`  | 1.44MB / 1.2MB / 720KB x2 / 360KB x4 | Christmas Tree Decorator: one disk with everything at 1.44MB and 1.2MB, a program disk plus a rooms disk at 720KB, four named disks at 360KB; every room and tree is on some disk of every set (`make xmastreedisk`) |
+| `build/card*.img`      | 720KB / 360KB | Postcards: the program, its songs and all seven cards on either (`make postcarddisk`; numpy) |
 | `build/runcpm*.img`    | 1.44MB / 720KB / 1.2MB / 360KB | RunCPM, package (its module and the CCP inside it) + CP/M drive A + the games and applications each holds (`make runcpmdisk`). What drive A carries is chosen per geometry at build time, so the 1.2MB disk fills itself and names what it left off in its own `LEFT-OFF.TXT` |
 | `build/paccman*.img`   | 1.44MB / 720KB / 1.2MB / 360KB | PaccMan, the C Pac-Man: the package and its README, no overlay (`make paccmandisk`) |
 | `build/c64*.img`       | 1.44MB / 720KB / 1.2MB / 360KB | Commodore 64: one package (the ROMs and its overlay are parts of `C64.O88`) + `README.TXT` + `COPYING` (`make c64disk`) |

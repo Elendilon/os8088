@@ -1,0 +1,94 @@
+; EIGHT WAYS: the band (docs/plans/floppy-flipper/surf/music/SURF-MUSIC.md). tools/ffmusic.py's format.
+; Every pitched patch has a modulator that holds ONE level, so that it does not go flat as it dies
+; (apps/flipper/music/bank.bmb says why). A song's instruments are the first 32.
+
+; --- above the water ---------------------------------------------------------------------------
+inst twang              ; a clean electric guitar near the bridge: struck, bright, dying slowly
+  fm  21 15 F0 05 00 / 01 00 F3 35 00 / 0A
+inst tw1M               ; ...its long notes on the speaker are the chord, falling from the note written
+  fm  21 15 F0 05 00 / 01 00 F3 35 00 / 0A
+  macro 0 0 0 0 0 0 | 0 0 -5 -5 -8 -8
+  spkonly
+inst tw1m
+  fm  21 15 F0 05 00 / 01 00 F3 35 00 / 0A
+  macro 0 0 0 0 0 0 | 0 0 -5 -5 -9 -9
+  spkonly
+inst tw3M
+  fm  21 15 F0 05 00 / 01 00 F3 35 00 / 0A
+  macro 0 0 0 0 0 0 | 0 0 -4 -4 -9 -9
+  spkonly
+inst tw5M
+  fm  21 15 F0 05 00 / 01 00 F3 35 00 / 0A
+  macro 0 0 0 0 0 0 | 0 0 -3 -3 -7 -7
+  spkonly
+inst steel              ; a lap steel: a slow finger on the string, held
+  fm  21 1E F0 05 00 / 21 00 A1 16 00 / 04
+inst organ              ; the combo organ
+  fm  22 0A D0 05 00 / 21 00 D0 05 00 / 09
+inst reed               ; a bass clarinet with something to hide: the odd harmonics
+  fm  22 1C F0 06 00 / 21 00 B0 07 00 / 04
+inst pan                ; a steel pan: the octave rings, the strike is short
+  fm  02 18 F0 05 00 / 01 00 F4 45 00 / 06
+inst sbass              ; the bass guitar
+  fm  21 12 F0 05 00 / 01 00 F4 36 00 / 06
+  macro 12
+  spkonly
+inst stab               ; a rhythm guitar, damped
+  fm  01 1E F0 05 00 / 01 04 F6 58 00 / 06
+inst uke                ; four gut strings
+  fm  02 22 F0 05 00 / 01 02 F5 57 00 / 04
+
+; --- under it ----------------------------------------------------------------------------------
+inst vibe               ; the tune as it is heard down there: a soft bar struck, and it rings
+  fm  04 2C F0 05 00 / 01 02 F3 24 00 / 00
+  macro 0 0 -12
+  spkonly
+inst deep               ; the bass: round, no edge
+  fm  21 26 F0 05 00 / 21 02 B2 25 00 / 00
+  macro 12
+  spkonly
+inst pad                ; the chords, as light on the sand
+  fm  21 2A 90 04 00 / 21 0C 62 14 00 / 00
+
+; --- drums -------------------------------------------------------------------------------------
+inst kick
+  fm  01 0C F8 FF 00 / 01 00 F6 F6 00 / 00
+  macro 0 0 -5 -5 -12
+  spkonly
+  spk 2
+inst kickq
+  fm  01 0C F8 FF 00 / 01 00 F6 F6 00 / 00
+inst tom
+  fm  01 0C F8 FF 00 / 01 00 F6 F6 00 / 00
+  macro 0 0 -2 -2 -4
+  spkonly
+  spk 2
+inst snare
+  fm  0C 00 F5 FA 00 / 01 00 F6 FA 00 / 0E
+  macro 19 19 7 7 0
+  spkonly
+  spk 2
+  alt
+inst snareq
+  fm  0C 00 F5 FA 00 / 01 00 F6 FA 00 / 0E
+  alt
+inst bub                ; a bubble: a drop that goes up. (on the chip it is only its first pitch)
+  fm  01 0C F8 FF 00 / 01 04 F7 F7 00 / 00
+  alt
+
+drum k kick   d2
+drum K kickq  d2
+drum s snare  d3
+drum S snareq d3
+drum h snareq d3
+drum t tom    a2
+drum T tom    d3
+drum y tom    f3
+drum b bub    a4
+drum B bub    e5
+drum d kickq  a1
+
+; (the format wants an effect; the page has its own)
+inst fxhit
+  fm  07 1E F6 55 00 / 01 00 F4 26 00 / 04
+sfx flip inst fxhit prio 1 sens 255 : t=5 n=a2 v=10

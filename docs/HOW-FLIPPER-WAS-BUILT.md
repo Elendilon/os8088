@@ -2,7 +2,7 @@
 
 Floppy Flipper is pinball for the 4.77 MHz 8088: three scrolling tables on VGA, CGA and
 Hercules. This is the diary that was kept while it was made, from the first question on
-2026-12-21 to the first release on 2026-12-24, behind
+2026-12-21 to the first release on 2026-12-24 and the pass over its speed the day after, behind
 [FLOPPY-FLIPPER-PLAN.md](plans/completed/FLOPPY-FLIPPER-PLAN.md):
 what was asked for, what was decided and why, what was found, and what was
 actually measured. Observations and intentions are kept apart, and an entry says what was
@@ -937,3 +937,88 @@ against the picture with none wrong.
   The window says so now.
 - **What the release has not had** is a real 5150, a real 6845, a real EGA, or anybody listening
   to a real AdLib. On kern_mega all three tables have played, on a VGA under Bochs.
+
+## 2026-12-25 - one last pass over the speed
+
+**Tested this day**: each change by the agent that made it, once, on the rows that cover it; the
+merged tree's late frames on 86Box (an 8088 at 7.16 MHz and at 4.77 MHz, an OTI-037C, a CGA, a
+Hercules) and on MartyPC; then every Flipper row once (FLIPPER-SPEC 118). Not tested: any real
+machine. The figures for "a real 7.16 MHz 8088" are reckoned.
+
+### What the owner asked
+
+"One final (on the current code, anyway) performance pass. Target 86Box as well so you have at
+least some emulation of a 'slow vga card'. I think 640k has minor flipper issues, and a 70fps
+ball at 7.16mhz would be nice. You can use as many agents, having each one focus as specifically
+as needed, for round one. Then further rounds can 'step back'."
+
+### How it was run
+
+- **Round one was ten narrow parts at once**, each agent in a worktree of its own with one
+  piece of the frame: the instruments, the VGA's ball, the colours, each table's step, the frame
+  round the model, 640K's props, the sound, the CGA's and the Hercules's rows, and a flip with the
+  ball on the flipper. An eleventh took the sound driver's waits when the owner allowed it.
+- **Round two stepped back**: one agent on what a frame should do when two images do not fit,
+  one on 640K as a whole, and a last one on which machines are given the ball at every refresh.
+- **Nobody ran the suite between.** An agent measured, decided, and named its rows; the rows ran
+  once at the end.
+
+### What was found
+
+- **The first figure was the instrument's.** MartyPC's "turbo" XT is 14.3 MHz, not 7.16. For a
+  morning the slow card was blamed for most of the gap; then the bench agent ran 86Box at 7.16
+  MHz and the card turned out to be about a twentieth of an image. The gap was the processor.
+- **86Box's 8088 is a tenth quick**, and it takes its speed from a short table, so "a real 7.16
+  MHz machine" is MartyPC's clocks with the card's waits reckoned on, held to 86Box's own counts.
+- **The check for a flip had the ball in the air.** With the ball truly lying on the flipper,
+  640K at 7.16 MHz was late in 21 to 27 frames of 216 where the old check said none.
+- **A frame that cannot hold two images should show one.** That one rule, in round two, did what
+  the narrow savings could not: 640K in its dearest dress went from 42-49 late frames of 192 to
+  0-2. It is about one frame in a hundred of a game.
+- **A table one byte over its room built and would not start.** 640K had 144 bytes left, not the
+  thousand the plan said. The build says now.
+- **The option-box's check could not see the line it was for**: it read the line out of the game
+  and tried either side of whatever it found. It is given two real machines' counts now.
+
+### What the owner noticed, and it was not speed
+
+A film of the upper flipper rising slowly with the ball by its pivot. It looked like lost frames.
+It was the model's own rule: a stroke with the ball near the pivot is held slow, so that a ball
+there can be passed and not only struck. The owner: "that upper flipper needs to actually be able
+to toss the ball at least a bit ... prototype any changes for me to test before we put them fully
+in." So the rule's other forms went on a page with a bench and onto disks, and none is in the
+game. What other pinball games do was read from their sources: one is a plain lever, one ramps
+its coil, and none found has a key for a soft flip. The owner's own taps were 64 to 79 ms: a rule
+tuned for a shorter tap is not in the game for anybody.
+
+### Measured (86Box, an 8088 at 7.16 MHz, the ball at every refresh; late frames of a flip)
+
+| | before | after |
+|---|---|---|
+| Event Horizon, OTI-037C, of 144 | 11-12 | 0 |
+| 640K, every card and Turbo, of 192 | 58-66 | 0-2 |
+| 640K on a CGA, of 192 | 14 | 0 |
+| 640K on a Hercules, of 156 | 6 | 0 |
+
+A 7.16 MHz 8088 is given the ball at every refresh by itself now, on every card; a 4.77 MHz one
+is not, and is no later at half refresh than it was.
+
+### What the one run at the end found
+
+Every Flipper row ran once over the merged tree, 247 with the sound driver's. Nine said WRONG, and
+not one of them was a row an agent had named for its own change:
+
+- **A key at the very top of a frame waited a frame**, a flipper's too: about one press in two
+  hundred. Round one had moved the question "has a key come?" to the frame's first instruction.
+  The two checks of a flip could not see it: one counts from the frame the key is SEEN in, the
+  other asks only for a flip within four frames. Help's check presses exactly there. There is a
+  check for it now.
+- **A register used twice**: 640K's captive ball's lamps blinked that should not.
+- **Two things put off "while busy" with nothing to end the wait**: a lamp's turn in attract, and
+  the display out of view on a Hercules through a pause. Both have an end now.
+
+A tenth, a lamp half old for a refresh on a CGA as the view leaves it, was in the game before the
+pass began: the same wrong image at the commit the day started from.
+
+The lesson is the repository's own: an agent names the rows that cover its change, and the names
+are too few; the rows nobody named are why the whole set runs once at the end.

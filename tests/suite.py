@@ -28547,7 +28547,9 @@ SOAK += (
           "640K's captive ball sent up its shaft at fifteen speeds, every frame "
           "against the picture: do its steps light beside it and leave no "
           "row of it behind (FLIPPER-SPEC 81)? Red: kart.py's OPX 263, whose "
-          "lamps' boxes begin a byte into the ball's",
+          "lamps' boxes begin a byte into the ball's. And are the shaft's five "
+          "lamps, as the engine has them, each lit and only behind the ball "
+          "(118.15)? Red: ffk_lampw keeping the blinks in ffk_lampv's DX",
           (("vga", 46), ("cga", 27), ("herc", 35)))
     + _ff("k640-looks", ("ffk2.py", "--looks"), _FF_K640_SHIPPED,
           "Is every look a VIDEO card, Turbo, BOOT and the saver give 640K the "
@@ -28561,7 +28563,7 @@ SOAK += (
           "card in, Turbo, SCREEN SAVER - are they what the routine that made "
           "all of them from the state would have made? Red: --break, a byte of "
           "[ffk_lit] changed behind what ffk_lampq last saw",
-          (("vga", 45),))
+          (("vga", 200),))
     + _ff("k640-displays", ("ffk2.py", "--displays"), _FF_K640,
           "One game of 640K's played by the owner's own page (k640.html, in "
           "node) and by the guest, key for key: at every image each dot of the "
@@ -28605,7 +28607,10 @@ SOAK += (
     + _ff("k640-attract", ("ffe17.py",), _FF_K640_SHIPPED,
           "640K's attract against k640/ATTRACT.md, image by image: the pan, a "
           "look a leg, the lamps' groups, the words, a pause, help, a game "
-          "begun and ended (FLIPPER-SPEC 64.7)",
+          "begun and ended (FLIPPER-SPEC 64.7). As it begins again after a game "
+          "the VGA's walk is written as the worst launch leaves it and the "
+          "levels' lamps are the leg's from image 6 (118.15). Red: a turn put "
+          "off whenever the colours had waited (image 8)",
           (("vga", 71), ("cga", 45), ("herc", 42)))
     + _ff("k640-attract-games", ("ffe17.py", "--games"), _FF_K640,
           "A game of 640K's begun at each leg of attract is step for step the "
@@ -28649,6 +28654,14 @@ SOAK += (
     + _ff("k640-shift-tap", ("fftap.py", "--table", "k640"), _FF_K640_SHIPPED,
           "The same on 640K",
           (("vga", 40), ("cga", 40), ("herc", 40)))
+    + _ff("key-frame", ("ffkeyat.py",), _FF_BOTH,
+          "Is a flipper's key the frame's it came in, on both tables (FLIPPER-SPEC "
+          "118.15)? Both Shifts, Z and M down with the game stopped at the frame's "
+          "top and 120 and 250 clocks into it: the engine has the key and the "
+          "flipper moves in THAT frame; in the engine's frame, behind it and "
+          "behind the sound: in the next. Red: the frame asking whether a key "
+          "moved at its top (118.6 as it was: every key at the top a frame late)",
+          (("vga", 32), ("cga", 24)))
     + _ff("rise", ("ffe16.py",), _FF_SHIPPED,
           "Is the blank a VGA frame waits for the one it takes, the wait begun "
           "at every 20 clocks of the last 1,000 before it (FLIPPER-SPEC 87.2)? "
@@ -28714,10 +28727,11 @@ SOAK += (
           (("vga", 65), ("cga", 70), ("herc", 75)))
     + _ff("auto-rate", ("ffauto.py",), _FF_SHIPPED,
           "\"Ball every refresh\" chosen by the machine: the window's test, the box "
-          "for a count either side of the card's line and for a 286, a click and a "
-          "click back, a record from before, and the rate the game begins at "
-          "(FLIPPER-SPEC 101.3)",
-          (("vga", 91), ("cga", 61), ("herc", 65)), needs=("mtools",))
+          "for a count either side of the card's line, for the two machines the "
+          "line is drawn between (an 8088 at 7.16 MHz: yes; a V20 at 4.77 MHz: no) "
+          "and for a 286, a click and a click back, a record from before, and the "
+          "rate the game begins at (FLIPPER-SPEC 101.3, 118.14)",
+          (("vga", 101), ("cga", 61), ("herc", 65)), needs=("mtools",))
     + _ff("every-refresh", ("ffe12.py", "--every"), _FF_TEST,
           "The view by LINES at every refresh with the fine scroll: every finished "
           "frame against the table, every line against the camera's rule, the pan "

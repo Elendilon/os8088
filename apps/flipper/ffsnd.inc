@@ -358,11 +358,16 @@ FSVAR fs_late,1                 ; an effect that waits for the channel, + 1 (fs_
 FSVAR fs_paus,1                 ; 1: paused (fs_pause .. fs_resume)
 FSVAR fs_fxmute,1               ; 1: the effect running was STRUCK before a pause:
                                 ; the AdLib does not key it again (fs_resume)
+FSVAR fs_split,1                ; 1: fs_frame steps and leaves the arm's output to fs_send
+FSVAR fs_owed,1                 ; ...and 1: one is owed (FLIPPER-SPEC 118.12)
 %if fs_nfl != fs_stg + 1
  %error "fs_song clears fs_stg and fs_nfl as one word"
 %endif
 %if fs_fxmute != fs_paus + 1
  %error "fs_open clears fs_paus and fs_fxmute as one word"
+%endif
+%if fs_owed != fs_split + 1
+ %error "fs_open clears fs_split and fs_owed as one word"
 %endif
 %if fs_dirty != fs_dynm + 1
  %error "fs_kv moves fs_dynm and fs_dirty as one word"
@@ -395,6 +400,7 @@ fs_open:
     mov [fs_mseg], bx
     mov [fs_acc], bx
     mov [fs_paus], bx           ; (fs_paus, fs_fxmute: not paused)
+    mov [fs_split], bx          ; (fs_split, fs_owed: a frame's output is its own)
     mov [fs_stg], bx            ; (fs_stg, fs_nfl: no sting, no cut waiting)
     mov [fs_ord0], bl
     mov [fs_cseg], bx
@@ -888,6 +894,15 @@ fs_frame:
     cmp byte [fs_paus], 0       ; (paused: nothing, and the time is not kept)
     jne fs_ret
     push es
+    cmp byte [fs_owed], 0       ; THE LAST FRAME'S OUTPUT WAS LEFT TO fs_send AND NOBODY CAME
+    je .mine                    ; (the ball went back to half refresh, a hold): it is sent
+    push ax                     ; now, a frame late for once, and this frame's and the next
+    push dx                     ; ones' are fs_frame's own again
+    mov word [fs_split], 0      ; (fs_split, fs_owed)
+    call fs_output
+    pop dx
+    pop ax
+.mine:
     add ax, [fs_acc]
     adc dx, 0
     xor cx, cx
@@ -919,8 +934,38 @@ fs_frame:
     pop cx
 .run:
     call fs_steps               ; CX sub-ticks, then the arm's output (bzs_run)
+    cmp byte [fs_split], 0
+    jne .owe
     call fs_output
 ..@fs_t_end:
+    pop es
+    ret
+.owe:                           ; (...which fs_send makes, a refresh on: 118.12)
+    inc byte [fs_owed]
+    pop es
+    ret
+
+; fs_send - THE ARM'S OUTPUT, APART (FLIPPER-SPEC 118.12). fs_frame is two things with
+; nothing between them but a call: the sub-ticks, and what the arm makes of the state
+; they left - up to 3k clocks of a tone, 18k of an AdLib's batch. With the ball drawn
+; every refresh a frame is two images of one refresh each, and all of the sound fell in
+; the first. So whoever calls this ONCE A FRAME (the engine, behind its first image: the
+; spine's ff_sndcb) has the output here, and fs_frame steps and leaves it owed: every
+; tone and register is the one it was, in the same frame. A caller that stops coming is
+; found out by fs_frame at the next output it finds owed. fs_flush - an output that is
+; owed is sent now, whoever was to come for it: before a pause, a new song, another arm.
+; Both clobber AX, BX, CX, DX, SI, DI
+fs_send:
+    mov byte [fs_split], 1
+fs_flush:
+    xor al, al
+    xchg al, [fs_owed]
+    or al, al
+    jz fs_ret
+    cmp byte [fs_arm], FS_A_NONE
+    je fs_ret
+    push es
+    call fs_output
     pop es
     ret
 
