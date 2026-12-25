@@ -2064,7 +2064,7 @@ OS88PKGB := python3 tools/os88pkg.py $(if $(PKGZ),--compress-if=$(PKGZBFMT))
 # stamp's name carries a checksum of it, so adding a name rebuilds the set.
 # TAKING ONE OFF does not rebuild that package (its rule no longer names the
 # stamp): `rm build/<pkg>.o88` once, by hand.
-LZBPKGS := hddtool artful audio browser calc chart fireside gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
+LZBPKGS := hddtool artful audio browser calc chart fireside postcard gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
            tank texpad wireball smallapp/calc smallapp/tank
 PKGZBSTAMP := $(BUILD)/.pkgzb$(if $(PKGZ),-$(PKGZ)-$(PKGZBFMT))-$(shell printf '%s' '$(LZBPKGS)' | cksum | cut -d' ' -f1)
 
@@ -23840,6 +23840,35 @@ $(FS_DIR)/%.fsc: apps/fireside/art/out/%.json tools/fspack.py tools/ffpack.py $(
 	python3 tools/fspack.py scene $< --sfx $(FS_DIR)/music/fsmusgen.inc -o $@
 $(BUILD)/fire360.img: $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES) $(FS_LIST) tools/os88disk.py
 	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES)
+
+# ---- Postcards (docs/POSTCARD-SPEC.md, docs/plans/POSTCARD-PLAN.md) ----
+# Six animated Christmas cards at 320 x 240, a song each, on a 360KB disk of their own: Fireside's engine assembled for cards
+# (apps/postcard/postcard.asm includes it), its songs, its packer, and a file for each of $(POSTCARDS) in the order they
+# are named here, which is the show's. The cards' documents are checked in (apps/postcard/art/out/<card>.json); painting one again
+# is `python3 apps/postcard/art/<card>.py`. numpy, so no part of this is in `all`.
+#> [Applications] postcard :: POSTCARD.O88, six animated Christmas cards for a VGA (docs/POSTCARD-SPEC.md)
+#> [Applications] postcarddisk :: its 360KB floppy, card360.img, with its songs and cards (numpy; POSTCARDS names the cards)
+#> [Knobs] POSTCARDS="hearth town ..." :: the cards on Postcards' floppy, by the names of their documents in apps/postcard/art/out
+.PHONY: postcard postcarddisk
+POSTCARDS ?= hearth town toyshop harbour oak train
+PC_DOCS ?= apps/postcard/art/out
+PC_DIR := $(BUILD)/postcard
+PC_FILES := $(foreach s,$(POSTCARDS),$(PC_DIR)/$(s).crd)
+PC_LIST := $(PC_DIR)/.cards-$(subst $(eval) ,-,$(strip $(POSTCARDS)))
+postcard: $(BUILD)/postcard.o88
+postcarddisk: $(BUILD)/card360.img
+$(BUILD)/postcard.bin: $(wildcard apps/postcard/*.asm apps/postcard/*.inc apps/fireside/*.asm apps/fireside/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/fireside/ -I apps/postcard/ --before "[map symbols $(BUILD)/postcard.map]" -l $(BUILD)/postcard.lst -o $@ apps/postcard/postcard.asm
+$(BUILD)/postcard.o88: $(BUILD)/postcard.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
+$(PC_LIST): | $(BUILD)
+	mkdir -p $(PC_DIR)
+	rm -f $(PC_DIR)/.cards-*
+	touch $@
+$(PC_DIR)/%.crd: $(PC_DOCS)/%.json tools/fspack.py tools/ffpack.py $(FS_DIR)/songs.fsm | $(PC_LIST)
+	python3 tools/fspack.py scene $< --sfx $(FS_DIR)/music/fsmusgen.inc -o $@
+$(BUILD)/card360.img: $(BUILD)/postcard.o88 $(FS_DIR)/songs.fsm $(PC_FILES) $(PC_LIST) tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/postcard.o88 $(FS_DIR)/songs.fsm $(PC_FILES)
 
 .PHONY: wireball wireballdisk wireballtest wireball-pair
 wireball-pair:

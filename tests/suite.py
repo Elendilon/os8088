@@ -28794,6 +28794,19 @@ SOAK += [
         "the documents' picture, the clock true, the claims given back (FIRESIDE-SPEC 10)"),
 ]
 
+# POSTCARDS, the second one (docs/POSTCARD-SPEC.md 5): the same engine with 240 lines and two decks, tests/postcard/.
+SOAK += [
+    Row("postcard-" + name, "soak", py("tests/postcard/pcplay.py", *args), secs, why, needs=("marty", "nasm", "numpy"), wants=("build/card360.img", "build/os8088-360.img"))
+    for name, args, secs, why in (
+        ("spk", ("--cards", "3", "--secs", "4", "--load", "3"), 110,
+         "POSTCARDS' first three cards by the speaker: is every finished frame the document's picture, pixel for pixel, while the next card "
+         "is made on the other page and after, no refresh missed, the page turned in the silence, no disk read under a song, and is the "
+         "desktop back after Esc (POSTCARD-SPEC 3)? Red with --break pose or colour"),
+        ("fm", ("--from", "3", "--cards", "3", "--secs", "4", "--load", "3", "--machine", "os8088_xt_vga_sb"), 120,
+         "...and the last three with an AdLib, the fourth asked for by its key, from the dark (POSTCARD-SPEC 3, 4)"),
+    )
+]
+
 
 def rows():
     """Every registered row, cheap ones first so failures report early."""

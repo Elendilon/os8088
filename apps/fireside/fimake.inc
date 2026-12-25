@@ -152,9 +152,9 @@ fi_program:
     call mk_byte
     mov ah, CL_SIZE
     mul ah
-    add ax, [fi_oclip]
+    add ax, [ld_oclip]
     mov bx, ax
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     or [es:bx + CL_FIRST], dl
     jmp .next
 
@@ -163,12 +163,15 @@ fi_program:
     call mk_byte
     mov ah, CL_SIZE
     mul ah
-    add ax, [fi_oclip]
+    add ax, [ld_oclip]
     mov bx, ax
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     mov ax, [es:bx + CL_Y]
     mov dx, 80
     mul dx
+%ifdef FI_CARDS
+    add ax, [ld_page]
+%endif
     mov [mk_ad], ax
     mov ax, [es:bx + CL_H]
     mov [mk_h], ax
@@ -300,8 +303,8 @@ fi_program:
 ; mk_seg - AX = a place among the scene's cels, in paragraphs from the first one's: DX = a segment there. Keeps DI
 mk_seg:
     push di
-    add ax, [fi_store]
-    mov dx, [fi_sc]
+    add ax, [ld_store]
+    mov dx, [ld_sc]
     xor cx, cx
     mov bl, SEG_SUB
     call OSAPI_SEG
@@ -763,7 +766,7 @@ mk_step:
 .recs:                          ; --- its record, and that of the way back
     xor bx, bx
 .rec:
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     mov di, [mk_st]
     mov al, [mk_dto + bx]
     mov ah, [mk_nc]
@@ -1136,7 +1139,7 @@ mk_cel:
     push bx
     mov bl, ah
     xor bh, bh
-    mov es, [fi_rseg + bx]
+    mov es, [ld_rseg + bx]
     mov ax, [mk_nr]
     mov cx, ax
     inc cx
@@ -1161,7 +1164,7 @@ mk_cel:
     jb .rp
     pop bx
 .made:
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     mov al, [es:bx + CE_VRAM]
     call .clocks
 .timed:                         ; AX = its clocks, BX = its record
@@ -1225,7 +1228,7 @@ mk_cel:
 .rec:                           ; AX = a cel's number: ES:BX = its record
     mov cl, 3
     shl ax, cl
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     add ax, [es:FH_OCEL]
     mov bx, ax
     ret

@@ -188,9 +188,11 @@ fi_plan:
     je .n                       ; (not made yet: it stays as it is)
     mov [ds:bp + fi_ps], ax
     mov ax, [es:si + CL_Y]
+%ifndef FI_CARDS
     sub ax, [fi_camsh]
+%endif
     mov dx, ax                  ; DX = its first line in the view
-    cmp ax, 200
+    cmp ax, FI_VIEW
     jge .below
     add ax, [es:si + CL_H]
     jle .above
@@ -241,7 +243,7 @@ fi_plan:
     mov word [ds:bp + fi_pa], FT_REF - 2 * FT_GUARD
     jmp .n
 .below:
-    cmp ax, 200 + FI_NEAR
+    cmp ax, FI_VIEW + FI_NEAR
     jmp short .out
 .above:
     neg ax

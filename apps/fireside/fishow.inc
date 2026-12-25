@@ -95,6 +95,10 @@ fi_vwait:
 ; fi_blast - the stage onto the card: first colour, count, their bytes, until a word 0
 ; -----------------------------------------------------------------------------
 fi_blast:
+%ifdef FI_CARDS                 ; (64 colours are 4,000 clocks of the blank's 6,800: a tick's handler has no room between them)
+    pushf
+    cli
+%endif
     cld
     mov si, fi_stage
     mov dx, 3C8h
@@ -126,6 +130,9 @@ fi_blast:
     jmp .e
 .r:
     mov word [fi_stage], 0
+%ifdef FI_CARDS
+    popf
+%endif
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1074,7 +1081,7 @@ fi_clear:                       ; may the camera go to the line at ES:SI? CF = 1
     jbe .s
     xchg ax, dx
 .s:
-    add dx, 200                 ; AX = the first line, DX = the last + 1
+    add dx, FI_VIEW             ; AX = the first line, DX = the last + 1
     mov bx, [fi_oclip]
 .c:
     cmp bx, [fi_eclip]
@@ -1528,6 +1535,13 @@ fi_key:                         ; AL = the character, AH = the scancode
 .r:
     ret
 .next:
+%ifdef FI_CARDS                 ; (the next card with it, if it is made)
+    cmp byte [pc_ready], 0FFh
+    je .song
+    mov byte [pc_skip], 1
+    ret
+.song:
+%endif
     call fi_nextsong
     jmp fi_playsong
 .prev:

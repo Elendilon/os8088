@@ -84,6 +84,7 @@ FS_MOODS = 4
 MAX_SEGS, MAX_CLIPS, MAX_SEQS = 32, 16, 64
 UNIT = 1024 / 1193.182                          # ms: the show's unit of time, 1,024 PIT counts
 REFRESH = 1193182 / 17024.5                     # Hz
+VIEW = 200                                      # lines
 T_REF = 17025                                   # PIT counts: a refresh
 VBYTES = 65536
 SPARE = 120                                     # PIT counts: how far from the beam a step stays, a line and a half
@@ -98,6 +99,23 @@ OPS = dict(end=0, cam=1, pan=2, wait=3, play=4, playw=5, loop=6, state=7, rate=8
 # a plane's, a run's in each plane (a cell is what it is there). The loader reckons with the same (fidefs.inc)
 C_CEL, C_RUN, C_CELL, C_RAM, C_PLANE, C_RRUN = 610, 58, 18, 250, 198, 72
 SFX = ["bells", "hoof", "thump", "poof", "whoosh", "creak", "meow", "chime", "ding", "knock", "hoho", "pop", "tick", "snore"]
+
+
+def spare(lines):
+    """Addresses of video memory a scene's cels may have: what lies behind the picture. (Of a card's: `cards`)"""
+    return CARD_CELS if VIEW == 240 else VBYTES - lines * 80
+
+
+# (a card, apps/postcard: 320 x 240 at 60 Hz, two of them on the video card at once: the pages at 0 and 19,200, and what is left halved)
+CARD_CELS = (VBYTES - 2 * 19200) // 2
+
+
+def cards():
+    """The numbers above as a card's document has them (docs/POSTCARD-SPEC.md; fidefs.inc FI_CARDS)."""
+    global REFRESH, VIEW, T_REF, BUDGET, CLAIM, CELS
+    REFRESH, VIEW, T_REF, BUDGET = 1193182 / 19906.0, 240, 19906, 64
+    CLAIM = 112 * 1024
+    CELS = CLAIM - 28 * 1024
 
 
 class Bad(Exception):
@@ -128,7 +146,10 @@ class Doc:
     def __init__(self, path):
         d = json.load(open(path))
         self.d, self.name, self.lines, self.moods = d, d["name"], d["lines"], d["moods"]
-        need(200 <= self.lines <= VBYTES // 80, "%d lines: 200 to %d fit" % (self.lines, VBYTES // 80))
+        if d.get("view") == 240:
+            cards()
+            need(self.lines == 240 and not d.get("split"), "a card has 240 lines and no split")
+        need(VIEW <= self.lines <= VBYTES // 80, "%d lines: %d to %d fit" % (self.lines, VIEW, VBYTES // 80))
         need(len(self.moods) <= FS_MOODS, "%d moods: %d are the most" % (len(self.moods), FS_MOODS))
         self.split = d.get("split")
         if self.split:
@@ -229,7 +250,7 @@ class Doc:
 
         def look(a, b):
             for c in clips:
-                if hold[c.name] and c.y < b + 200 and c.y + c.h > a:
+                if hold[c.name] and c.y < b + VIEW and c.y + c.h > a:
                     out[c.name] = min(out[c.name], now)
         look(cam, cam)
         for op, *a in s:                        # (blocks as if each were done once: the earliest is what counts)
@@ -256,10 +277,10 @@ class Doc:
     def first_line(self):
         """Where the camera is at the start (apps/fireside/art/page/player.js's rule)."""
         s, v = self.d["script"], self.d.get("views")
-        cam = v[-1][1] if v else self.lines - 200
+        cam = v[-1][1] if v else self.lines - VIEW
         if s and s[0][0] == "cam":
             cam = s[0][1]
-        return max(0, min(self.lines - 200, cam))
+        return max(0, min(self.lines - VIEW, cam))
 
 
 # ---------------------------------------------------------------------- clips to cels --
@@ -708,7 +729,7 @@ class Poses:
     def save(self):
         if self.fresh:
             self.file.parent.mkdir(parents=True, exist_ok=True)
-            self.file.write_text(json.dumps({"%d %d" % k: round(v, 2) for k, v in self.costs.items()}))
+            self.file.write_text(json.dumps({"%d %d" % k: v for k, v in self.costs.items()}))
             self.fresh = False
 
     def wave(self, p, j):
@@ -747,7 +768,7 @@ class Poses:
 
     def cost(self, a, b):
         if (a, b) not in self.costs:
-            self.costs[a, b] = self.plan(a, b)[0]
+            self.costs[a, b] = round(self.plan(a, b)[0], 2)        # (as the cache has it: the file is the same with it and without)
             self.fresh = True
         return self.costs[a, b]
 
@@ -891,7 +912,7 @@ class Scene:
         take over a thirtieth of all the time there is, so that its steps are about as quick as each other; then to the steps that the beam catches: one that takes
         several refreshes is seen to wander down the picture, so what counts is how much of that is saved in the whole show, for
         the addresses it takes. What is left goes to parts of the longest steps, and then to the cels that are made the most often."""
-        room = VBYTES - self.doc.lines * 80
+        room = spare(self.doc.lines)
         cels = [k for c in self.clips for k in c.cels.values()]
         self.vused = 0
 
@@ -947,7 +968,7 @@ class Scene:
     def cells(self):
         """{clip: its cels' bytes, as if all of them were in RAM}, all there is taken, and the most there can be."""
         got = {c.name: sum(k.rsize() for k in c.cels.values()) for c in self.clips}
-        return got, self.ram + 4 * self.vused, CELS + 4 * (VBYTES - self.doc.lines * 80)
+        return got, self.ram + 4 * self.vused, CELS + 4 * spare(self.doc.lines)
 
     def biggest(self):
         got = self.cells()[0]
@@ -971,7 +992,7 @@ class Scene:
             print("%-12s %5d %5d %7d   %3d to %-3d %5d px  %6dk / %4dk %14s %5.1f%% of the time" % (c.name, len({q for e in c.steps for q in e}), len(c.steps), got[c.name] // 4, p[0], p[1], px,
                   sum(k.clocks(1) for k in c.steps[p]) // 1000, sum(k.clocks(0) for k in c.steps[p]) // 1000, "", rate / 47727.27))
         tot, most = tot // 4, most // 4
-        print("%d cells; %d are the most (%d of them in video memory, where a cell is four times as quick): %s" % (tot, most, VBYTES - self.doc.lines * 80, "%d are left" % (most - tot) if tot <= most else "%d TOO MANY" % (tot - most)))
+        print("%d cells; %d are the most (%d of them in video memory, where a cell is four times as quick): %s" % (tot, most, spare(self.doc.lines), "%d are left" % (most - tot) if tot <= most else "%d TOO MANY" % (tot - most)))
         print("a pose costs what CHANGES to and from every pose it is next to: a new neighbour is dearer than a new pose. All loops in view at once: %.0f%% of the time" % (load / 47727.27))
         return tot > most
 
@@ -982,7 +1003,7 @@ class Scene:
         c0 = self.doc.first_line()
         rest = [c for c in self.clips if c.steps]
         near = lambda c, y0, y1: c.y < y1 and c.y + c.h > y0  # noqa: E731
-        first = [c for c in rest if near(c, c0, c0 + 200)]
+        first = [c for c in rest if near(c, c0, c0 + VIEW)]
         rest = [c for c in rest if c not in first]
         self.when = self.doc.needs(self.clips)
         self.first, self.rest = self.queue(first, 0), self.queue(rest, sum(k.rsize() for c in first for k in c.cels.values() if not k.vram))
@@ -998,7 +1019,7 @@ class Scene:
                 parts += more
             self.lists.append(self.join(parts, group))
         self.ram = self.rat
-        need(self.vat <= VBYTES, "the cels in video memory")
+        need(self.vat <= self.doc.lines * 80 + spare(self.doc.lines), "the cels in video memory")
         for c in self.clips:
             if c.steps:
                 Poses.of(c).save()
@@ -1308,7 +1329,7 @@ class Scene:
 
         def ease(line, sec):
             line = int(line)
-            need(0 <= line <= d.lines - 200, "the camera to line %d of %d" % (line, d.lines))
+            need(0 <= line <= d.lines - VIEW, "the camera to line %d of %d" % (line, d.lines))
             return struct.pack("<HI", line, min(0xFFFFFFFF, int(round(2 ** 32 / max(1.0, sec * REFRESH)))))
 
         def run(n):
@@ -1427,10 +1448,10 @@ class Scene:
             if len(ctl) > 7:
                 self.list += [(K_BUILD, 0, ctl), (K_LOAD, at, skip), (K_LOAD, at + len(skip), count)]
                 self.list += [(K_PIX, at + len(skip) + len(count), p) for p in pix]
-        plate(c0, c0 + 200)
+        plate(c0, c0 + VIEW)
         self.list += [(K_SHOW, 0, b""), (K_GO, 0, b"")]     # (the script begins: who is not made yet, it waits for)
-        lo, hi = min([c.y for c in self.first] + [c0]), max([c.y + c.h for c in self.first] + [c0 + 200])
-        plate(c0 + 200, hi)                     # (a clip's home is taken off the card)
+        lo, hi = min([c.y for c in self.first] + [c0]), max([c.y + c.h for c in self.first] + [c0 + VIEW])
+        plate(c0 + VIEW, hi)                     # (a clip's home is taken off the card)
         plate(lo, c0)
         clips(self.lists[0])
         plate(hi, d.lines)
@@ -1516,7 +1537,7 @@ class Scene:
                 say("    clip %-12s %6d  (its lists %d, its pixels %d); the dearest poses, in pixels off the disk: %s"
                     % (nm, round(f * sum(v)), round(f * sum(v[:3])), round(f * v[3]), ", ".join("%d from %d: %d" % (b, q, px) for px, b, q in big[:6])))
         say("  memory: head %d with what the loader makes, cels %d in RAM and %d with the poses they are made of (%d are the most): a claim of %d KB; video memory: cels %d of %d spare"
-            % (self.store, self.ram, self.peak, CELS, -(-(self.store + max(self.ram, self.peak)) // 1024), self.vused, VBYTES - d.lines * 80))
+            % (self.store, self.ram, self.peak, CELS, -(-(self.store + max(self.ram, self.peak)) // 1024), self.vused, spare(d.lines)))
         if self.store + max(self.ram, self.peak) > CLAIM:
             self.warn.append("%d bytes over the claim's %d: there may be no room for it on a 640 KB machine beside the file" % (self.store + max(self.ram, self.peak) - CLAIM, CLAIM))
         for z in ((0,) if not d.split else (1, 2)):
@@ -1524,8 +1545,8 @@ class Scene:
             mean = sum(s["n"] / s["per"] for s in sg if s["per"]) * (T_REF / 1024)
             top = max([s["n"] for s in sg if s["per"]] or [0])
             say("  colours%s: %d stretches, %.1f a refresh in the mean, the longest step %d" % ({0: "", 1: ", top", 2: ", low"}[z], len(sg), mean, top))
-            if mean > 30:
-                self.warn.append("%.1f colours a refresh in the mean (22 is the aim, %d all there are)" % (mean, BUDGET))
+            if mean > (45 if VIEW == 240 else 30):
+                self.warn.append("%.1f colours a refresh in the mean (%d is the aim, %d all there are)" % (mean, 40 if VIEW == 240 else 22, BUDGET))
         load = 0
         for c in self.clips:
             if not c.steps:
@@ -1546,10 +1567,10 @@ class Scene:
             cam = d.first_line()
             for q in d.d["script"]:
                 if q[0] in ("cam", "pan"):
-                    if (cam > b - 200) != (q[1] > b - 200) or (cam < a) != (q[1] < a):
+                    if (cam > b - VIEW) != (q[1] > b - VIEW) or (cam < a) != (q[1] < a):
                         D = abs(q[1] - cam)
                         fast = 1.5 * D / max(q[2], .01) / REFRESH
-                        gap = b - 200 - a
+                        gap = b - VIEW - a
                         if gap / max(fast, .01) < 9:
                             self.warn.append("the camera to %d in %.1f s goes %.1f lines a refresh over %d neutral ones: it will wait there for the colours" % (q[1], q[2], fast, gap))
                     cam = q[1]

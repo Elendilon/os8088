@@ -126,3 +126,5 @@ local      muswire     # SPEC.md 147.10. Music Wire: distributed via The Wire
 local      fireside    # docs/FIRESIDE-SPEC.md. A Christmas demo on a 360KB floppy of its own (make firesidedisk),
 #                        full but for a few clusters: the program shows nothing without the songs and the scenes
 #                        beside it, and those are packed on demand (numpy), so no standard disk carries it.
+local      postcard    # docs/POSTCARD-SPEC.md. Six animated Christmas cards on a 360KB floppy of their own (make postcarddisk),
+#                        by Fireside's engine: numpy packs them, so no part of it is in `all`

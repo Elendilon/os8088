@@ -22,6 +22,9 @@
 
 %include "os88api.inc"
 
+%ifdef FI_CARDS
+%include "pcwords.inc"          ; (the header, the icon and the words are its own)
+%else
     OS88_HEADER 'Fireside', fi_entry, OS88_F_ICON, OS88_HIGH
     OS88_ICON16                 ; a fire in its hearth (mask, then lines)
     dw 0xffff, 0xffff, 0x7ffe, 0x7ffe, 0x7ffe, 0x7ffe, 0x7ffe, 0x7ffe
@@ -29,6 +32,7 @@
     dw 0xffff, 0x8001, 0x7ffe, 0x4002, 0x5ffa, 0x5012, 0x518a, 0x514a
     dw 0x5242, 0x53ca, 0x57e2, 0x566a, 0x5c32, 0x5ffa, 0xffff, 0xffff
     OS88_ICON16_END
+%endif
 
 %define OP_BSS 0                ; (ffunz.inc puts its tables by it: our bss's first)
 %include "drivers/sound/sndpkg.inc"
@@ -38,6 +42,11 @@ FI_WORKP    equ 4096 - 32       ; paragraphs: the loader's buffer (fspack.py's W
 FI_SONGMAX  equ 40
 FI_CW       equ 238             ; the window's content
 FI_CH       equ 66
+%ifdef FI_CARDS
+FI_LEAST    equ 384             ; KB free, or it does not begin
+%else
+FI_LEAST    equ 256
+%endif
 
 ; what is said instead of a show
 FIE_NONE    equ 0
@@ -282,6 +291,10 @@ fi_find:
     jae .l
     mov si, fi_fnd
     call .ext                   ; AX = its type's first two letters, DL the last
+%ifdef FI_CARDS
+    cmp ax, 'CR'
+    je .sc
+%endif
     cmp ax, 'FS'
     jne .l
     cmp dl, 'M'
@@ -289,7 +302,11 @@ fi_find:
     mov byte [fi_song0], 1
     jmp .l
 .sc:
+%ifdef FI_CARDS
+    cmp dl, 'D'
+%else
     cmp dl, 'C'
+%endif
     jne .l
     cmp byte [fi_nfile], FI_FMAX
     jae .l
@@ -358,7 +375,7 @@ fi_paras:
 fi_claim:
     mov bl, MEMP_AVAIL
     call OSAPI_MEM_P            ; BX = all there is
-    cmp bx, 256 * 64
+    cmp bx, FI_LEAST * 64
     jb .r
     mov ax, FI_WORKP
     call fi_want
@@ -371,8 +388,13 @@ fi_claim:
 
 ; fi_unclaim - all of it back
 fi_unclaim:
+%ifdef FI_CARDS
+    mov si, dk_sc
+    mov cx, 4                   ; dk_sc's two, fi_work, fi_sndc
+%else
     mov si, fi_sc
     mov cx, 3                   ; fi_sc, fi_work, fi_sndc
+%endif
 .l:
     call .one
     inc si
@@ -384,7 +406,12 @@ fi_unclaim:
     call .one
     add si, FL_SIZEOF
     loop .f
+%ifdef FI_CARDS
+    mov [dk_scp], cx
+    mov [dk_scp + 2], cx
+%else
     mov [fi_scp], cx
+%endif
     ret
 .one:
     xor dx, dx
@@ -420,7 +447,9 @@ fi_main:
 .set:
     mov ax, [fi_fsi + FSI_SEG]
     mov [fi_vseg], ax
+%ifndef FI_CARDS
     call fi_mode200
+%endif
     mov dx, 3C8h                ; the DAC black, until there is a picture
     xor al, al
     out dx, al
@@ -451,6 +480,9 @@ fi_main:
     mov [fi_blocks], ax
 ..@fi_t_begin:
     ; --- the first scene, shown as soon as its first view is there, in little light
+%ifdef FI_CARDS
+    call pc_run
+%else
     mov byte [fi_glow], 5
     xor al, al
     call fi_enter
@@ -459,6 +491,7 @@ fi_main:
     mov byte [fi_play], 1
 ..@fi_t_ready:
     call fi_run
+%endif
     call fs_close
 .out:
     pop es
@@ -493,6 +526,9 @@ fi_run:
     mov byte [fi_idle], 0
 ..@fi_t_idle2:
 ..@fi_t_end:
+%ifdef FI_CARDS                 ; (one refresh: pc_run has the rest)
+    ret
+%else
     cmp byte [fi_quit], 0
     je .stay
     ret
@@ -599,6 +635,7 @@ fi_run:
     jmp fi_run
 .r:
     ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; fi_frame - what every refresh has, from its blank on (fishow.inc has the order and why)
@@ -637,6 +674,7 @@ fi_frame:
 .keys:
     jmp fi_keys
 
+%ifndef FI_CARDS
 ; fi_mode200 - FSXM_MODEX made 320x200 (apps/flipper/ffvga.asm ffv_mode200): mode 13h's 400-line
 ; vertical timing, 80 addresses a line
 fi_mode200:
@@ -671,6 +709,7 @@ fi_mode200:
     ret
 fi_vt200:   db 0x06, 0xBF, 0x07, 0x1F, 0x10, 0x9C, 0x12, 0x8F
             db 0x15, 0x96, 0x16, 0xB9, 0x11, 0x8E, 0, 0
+%endif
 
 ; -----------------------------------------------------------------------------
 ; the songs: SONGS.FSM (tools/fspack.py songs), a head of whole paragraphs and one stream. No file of it, or one
@@ -786,6 +825,9 @@ fi_music:
 %include "ficlip.inc"
 %include "fiload.inc"
 %include "fimake.inc"
+%ifdef FI_CARDS
+%include "pcshow.inc"
+%endif
 %define FPK_HOOK call fi_poll   ; (ffunz.inc: between two of its legs)
 FPK_LEG     equ 80              ; bytes made a leg: some 9,000 clocks
 %include "ffunz.inc"
@@ -803,28 +845,36 @@ fi_tpl:
     dw fi_title, fi_cls
     OS88_CLASS fi_cls, 0, PAINT, fi_paint, ONKEY, fi_onkey, ONCLICK, fi_click, ABOUT, fi_about, \
                ONMOUSEUP, fi_onup, ONTIMER, fi_ontimer, ONDRAG, fi_ondrag
+%ifndef FI_CARDS
 fi_title:   db 'Fireside', 0
+%endif
 fi_labels:  dw fi_l_play
 fi_l_play:  db 'Play', 0
 fi_flags:   dw OS88UI_FILL | OS88UI_DEF
     OS88UI_BTNREC fi_btrec, fi_brects, fi_labels, fi_flags, 1, fi_place
 fi_ablines: dw fi_a1, fi_a2, fi_a3, fi_a4, 0
+%ifndef FI_CARDS
 fi_a1:      db 'Fireside for os8088', 0
 fi_a2:      db 'A Christmas demo', 0
 fi_a3:      db 'N P song  M music  Space pause', 0
 fi_a4:      db 'Arrows look round  Esc leaves', 0
+%endif
 fi_songs_name: db 'SONGS.FSM', 0
 fi_says:    dw 0, fi_t_disp, fi_t_files, fi_t_mem, fi_t_mode, fi_t_disk
+%ifndef FI_CARDS
     TOASTSTR fi_t_disp, 'Fireside needs a VGA'
     TOASTSTR fi_t_files, 'No scenes beside it'
+%endif
     TOASTSTR fi_t_mem, 'Not enough memory'
     TOASTSTR fi_t_mode, 'The mode was refused'
+%ifndef FI_CARDS
     TOASTSTR fi_t_disk, 'A scene will not read'
     TOASTSTR fi_t_small, 'Fireside needs 640K'
 fi_line1:   db 'Christmas by the fire,', 0
 FI_LINE1    equ $ - fi_line1 - 1
 fi_line2:   db 'with sixteen songs', 0
 FI_LINE2    equ $ - fi_line2 - 1
+%endif
 
 ; --- bss --------------------------------------------------------------------------
 %assign FI_NBSS 0
@@ -841,10 +891,28 @@ FIVAR fi_abon, 1
 FIVAR fi_auto, 1
 FIVAR fi_err, 1
 FIVAR fi_disp, 1
+%ifdef FI_CARDS
+FIVAR fi_sc, 2                  ; (the one of the two decks' that is shown)
+FIVAR dk_sc, 4                  ; THE CLAIMS, in fi_unclaim's order: the two decks',
+%else
 FIVAR fi_sc, 2                  ; THE CLAIMS, in fi_unclaim's order: the scene's,
+%endif
 FIVAR fi_work, 2                ; the loader's buffer,
 FIVAR fi_sndc, 2                ; the songs (and the files' are in their records)
+%ifdef FI_CARDS
+FIVAR dk_scp, 4                 ; ...their paragraphs
+FIVAR ld_sc, 2                  ; THE LOADER'S DECK: its claim, that one's paragraphs and segments, its head's paragraphs,
+FIVAR ld_scp, 2
+FIVAR ld_rseg, 2 * FT_RSEGS
+FIVAR ld_store, 2
+FIVAR ld_oclip, 2
+FIVAR ld_page, 2                ; ...where its picture is, and where its cels begin
+FIVAR ld_vat, 2
+FIVAR ld_deck, 1
+FIVAR ld_scene, 1
+%else
 FIVAR fi_scp, 2                 ; the scene's paragraphs
+%endif
 FIVAR fi_rseg, 2 * FT_RSEGS     ; a segment over each piece of its cels
 FIVAR fi_nfile, 1
 FIVAR fi_song0, 1               ; there is a songs' file
@@ -886,7 +954,16 @@ FIVAR fi_oseg, 2
 FIVAR fi_oclip, 2
 FIVAR fi_eclip, 2
 FIVAR fi_uclip, 2               ; the clip whose step is, or was last, under way
+%ifdef FI_CARDS
+FIVAR pc_line, 2                ; the line of video memory the shown picture begins at
+FIVAR pc_since, 2               ; the refresh it was shown at
+FIVAR pc_deckno, 1              ; the deck that is shown
+FIVAR pc_ready, 1               ; the card that lies ready, 0FFh none
+FIVAR pc_now, 1                 ; the one that is being made is shown as soon as its picture is there
+FIVAR pc_skip, 1                ; N: as if the song were over
+%else
 FIVAR fi_store, 2
+%endif
 FIVAR fi_scr, 2
 FIVAR fi_scr0, 2
 FIVAR fi_until, 2

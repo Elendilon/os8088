@@ -65,9 +65,9 @@ class Judge:
         look = look and not self.rest
         self.rest = max(0, self.rest - 1)
         H = self.hist
-        if look and H and H[-1][0]["count"] > 17025:    # (the blank after the refresh that is judged came late: its colours met the picture)
+        if look and H and H[-1][0]["count"] > fslib.COUNTS:    # (the blank after the refresh that is judged came late: its colours met the picture)
             self.late += 1
-        elif look and st["count"] > 17025 + 200:  # (the work ran into the blank, and the card may have turned the page)
+        elif look and st["count"] > fslib.COUNTS + 200:  # (the work ran into the blank, and the card may have turned the page)
             self.late += 1
         elif look and len(H) >= 3:
             (a, dac), (b, _) = H[-2], H[-1]
@@ -93,7 +93,7 @@ class Judge:
             if wrong and not self.broken and sum(q[1] for q in wrong) <= 16 and all(self.stepped(q[0], a, b, st) for q in wrong):
                 self.thin += 1                  # (a run or two at the edge of a step that the beam met there, for one refresh)
                 wrong = None
-            if wrong and not self.broken and not sh.byte("fi_made") and all(self.stepped(q[0], a, b, st) for q in wrong):
+            if wrong and not self.broken and not sh.made() and all(self.stepped(q[0], a, b, st) for q in wrong):
                 self.slow += 1                  # (while the scene is still made a step may end a leg of the loader's too late: its last
                 wrong = None                    # lines are the old pose's for one refresh)
             if wrong:
@@ -108,7 +108,7 @@ class Judge:
                         print("      by the line, o old n new x neither: " + "".join(rows))
                         print("      %s: poses %s, to be %s; lines of the view %s; steps %s" % (c.name, g, st["t"][i], [c.y - q["cam"] for q, _ in H],
                               [(p, c.window(*p)) for p in zip(g, g[1:]) if p in c.steps]))
-                print("    wrong at refresh %d, line %d: %s; fade %d mix %d owed %d; the work ended at %d of %d counts" % (b["refs"], cam, wrong, b["fade"], b["mix"], b["owed"], st["count"], 17025))
+                print("    wrong at refresh %d, line %d: %s; fade %d mix %d owed %d; the work ended at %d of %d counts" % (b["refs"], cam, wrong, b["fade"], b["mix"], b["owed"], st["count"], fslib.COUNTS))
                 if self.worst is None or n > self.worst[0]:
                     self.worst = n, wrong, b
                     sh.shot(OUT / "wrong.png")

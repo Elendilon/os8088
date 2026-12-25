@@ -13,7 +13,16 @@ import os88geom as G       # noqa: E402
 import os88marty as M      # noqa: E402
 
 MACHINE = "os8088_xt_vga"
-REF = 17025 * 4                                 # clocks a refresh
+COUNTS = 17025                                  # PIT counts a refresh
+REF = COUNTS * 4                                # clocks
+NAME, VIEW = "fireside", 200                    # the package, and the lines that are seen
+
+
+def cards():
+    """These checks for POSTCARDS (docs/POSTCARD-SPEC.md), the same engine with 240 lines at 60 Hz."""
+    global COUNTS, REF, NAME, VIEW
+    COUNTS, NAME, VIEW = 19906, "postcard", 240
+    REF = COUNTS * 4
 
 
 def syms(path):
@@ -34,7 +43,7 @@ class Show:
 
     def __init__(self, ui, build):
         self.ui, self.m = ui, ui.m
-        self.s = syms(Path(build) / "fireside.map")
+        self.s = syms(Path(build) / (NAME + ".map"))
         self.seg = None
 
     def open(self):
@@ -42,7 +51,7 @@ class Show:
         ui, m = self.ui, self.m
         ui.open_drive("B")
         fm = ui.disk_window()
-        i, _ = ui.entry("FIRESIDE.O88")
+        i, _ = ui.entry(NAME.upper() + ".O88")
         have = {w.i for w in ui.windows()}
         row = ui.scroll_to(i)
         x, y = ui.row_xy(fm, row)
@@ -85,6 +94,10 @@ class Show:
         assert got == "breakpoint", "never came to %s (%s)" % (n, got)
         return m.status()["cycles"]
 
+    def made(self):
+        """Is the loader done? (Of cards: the next one lies ready)"""
+        return self.byte("pc_ready") != 0xFF if VIEW == 240 else bool(self.byte("fi_made"))
+
     # -- the engine's state, all at once
     def state(self):
         m = self.m
@@ -100,6 +113,8 @@ class Show:
         st = dict(cam=w("fi_camsh"), next=w("fi_camwr"), refs=w("fi_refs"), miss=w("fi_miss"), torn=w("fi_torn"), now=w("fi_now"), ma=w("fi_ma") // 2, mb=w("fi_mb") // 2, mix=c("fi_mix"), fade=c("fi_fade"),
                   zone=c("fi_zone"), left=w("fi_sleft"), nseg=c("fi_nseg"), nclip=c("fi_nclip"), blk=c("fi_blk"), pc=w("fi_scr") - w("fi_scr0"), cact=c("fi_cact"), lit=c("fi_lit"), clips=c("fi_clips"),
                   play=c("fi_play"), scene=c("fi_scene"), song=c("fi_song"), owed=c("fi_owed"), man=c("fi_man"), stand=c("fi_stand"), to=c("fi_sto"), uclip=w("fi_uclip"), oclip=w("fi_oclip"))
+        if VIEW == 240:                         # (a card's lines are counted from its page's first)
+            st["cam"], st["next"] = st["cam"] - w("pc_line"), st["next"] - w("pc_line")
         st["count"] = (struct.unpack("<H", m.read(self.at("fi_clk"), 2))[0] - w("fi_base")) & 0xFFFF
         base = m.lin(sc, 0)
         sg = m.read(base + w("fi_oseg"), 34 * st["nseg"])
@@ -111,10 +126,10 @@ class Show:
         return st
 
     def glass(self):
-        """The last frame the card finished: 200 x 320 x 3."""
+        """The last frame the card finished: 200 x 320 x 3 (a card of Postcards: 240)."""
         wd, ht, rgb = self.m.fbuf()
         a = np.frombuffer(rgb, np.uint8).reshape(ht, wd, 3)
-        return a[::2, ::2][:200, :320].astype(np.int16)
+        return a[::2, ::2][:VIEW, :320].astype(np.int16)
 
     def shot(self, name):
         wd, ht, rgb = self.m.fbuf()
@@ -175,11 +190,11 @@ class Host:
         return False
 
     def view(self, cam, poses):
-        """200 lines of indices with these poses."""
+        """The lines that are seen, of indices with these poses."""
         d = self.doc
-        im = d.plate[cam:cam + 200].copy()
+        im = d.plate[cam:cam + VIEW].copy()
         for c, k in zip(self.sc.clips, poses):
-            a, b = max(cam, c.y), min(cam + 200, c.y + c.h)
+            a, b = max(cam, c.y), min(cam + VIEW, c.y + c.h)
             if a < b:
                 own = d.owner[a:b, c.x0:c.x1] == c.i
                 im[a - cam:b - cam, c.x0:c.x1][own] = c.im[k][a - c.y:b - c.y][own]
@@ -189,12 +204,12 @@ class Host:
         """The clip's lines in the view: which pose does each show?"""
         d, out = self.doc, []
         poses = [0] * len(self.sc.clips)
-        own = d.owner[cam:cam + 200] == i
+        own = d.owner[cam:cam + VIEW] == i
         im = []
         for k in (p, q):
             poses[i] = k
             im.append(dac[self.view(cam, poses)])
-        for y in range(max(0, c.y - cam), min(200, c.y + c.h - cam)):
+        for y in range(max(0, c.y - cam), min(VIEW, c.y + c.h - cam)):
             m = own[y] & (im[0][y] != im[1][y]).any(-1)
             o, n = (g[y][m] == im[0][y][m]).all(), (g[y][m] == im[1][y][m]).all()
             out.append("." if not m.any() else "o" if o else "n" if n else "x")
@@ -214,7 +229,7 @@ class Host:
             bad1 = (g != dac[self.view(cam, to)]).any(-1)
         else:
             bad1 = bad
-        own = d.owner[cam:cam + 200]
+        own = d.owner[cam:cam + VIEW]
         n = int(bad[own < 0].sum())
         if n:
             r = np.flatnonzero((bad & (own < 0)).any(1))

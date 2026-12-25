@@ -8,7 +8,7 @@ const MS = (s) => s * 1000;
 
 class Player {
   constructor(canvas, onsfx) {
-    this.cv = canvas; canvas.width = 320; canvas.height = 200;
+    this.cv = canvas; this.H = 200; canvas.width = 320; canvas.height = 200;
     this.cx = canvas.getContext('2d');
     this.im = this.cx.createImageData(320, 200);
     this.onsfx = onsfx || (() => {});
@@ -26,14 +26,16 @@ class Player {
     }
     d.runs = await Promise.all(doc.runs.map(async (r) => ({ ...r, rgb: await Promise.all(r.rgb.map(unz)) })));
     d.clips = await Promise.all(doc.clips.map(async (c) => ({ ...c, px: await unz(c.px) })));
+    const H = d.view || 200;                             // (a card of apps/postcard: 240 lines)
+    if (H !== this.H) { this.H = this.cv.height = H; this.im = this.cx.createImageData(320, H); }
     this.d = d; this.reset();
   }
   reset() {
     const d = this.d;
     this.px = d.plate.slice(); this.t = 0; this.pc = 0; this.jumps = []; this.until = 0; this.block = null;
-    this.cam = d.views && d.views.length ? d.views[d.views.length - 1][1] : d.lines - 200;
+    this.cam = d.views && d.views.length ? d.views[d.views.length - 1][1] : d.lines - this.H;
     const first = (d.script || []).find((c) => c[0] === 'cam');
-    if (first) this.cam = Math.min(d.lines - 200, (d.script[0][0] === 'cam') ? first[1] : this.cam);
+    if (first) this.cam = Math.min(d.lines - this.H, (d.script[0][0] === 'cam') ? first[1] : this.cam);
     this.move = null; this.mood = { a: 0, b: 0, f: 1, t0: 0, t1: 1 }; this.fade = { a: 1, b: 1, t0: 0, t1: 1 };
     this.rs = {}; for (const r of d.runs) this.rs[r.name] = { ms: r.ms, at: 0, k: 0, t: 0 };
     this.cs = {}; for (const c of d.clips) this.cs[c.name] = { c, hold: c.hold, seq: c.hold, i: -1, next: 0, q: [], pose: 0, idle: !c.hold };
@@ -102,7 +104,7 @@ class Player {
     }
   }
   colours(t) {
-    const d = this.d, P = this.pal, zone = d.split ? (this.cam < (d.split[0] + d.split[1] - 200) / 2 ? 'top' : 'low') : null;
+    const d = this.d, P = this.pal, zone = d.split ? (this.cam < (d.split[0] + d.split[1] - this.H) / 2 ? 'top' : 'low') : null;
     const m = this.mood, f = Math.min(1, Math.max(0, (t - m.t0) / (m.t1 - m.t0))), A = m.a, B = m.b;
     let lv = 0;
     if (d.flicker) lv = d.flicker.levels[Math.floor(t / d.flicker.ms) % d.flicker.levels.length] / 8;
@@ -135,8 +137,8 @@ class Player {
     this.clips(t); this.colours(t); this.draw();
   }
   draw() {
-    const out = new Uint32Array(this.im.data.buffer), o = Math.max(0, Math.min(this.d.lines - 200, this.cam)) * 320;
-    for (let i = 0; i < 64000; i++) out[i] = this.lut[this.px[o + i]];
+    const out = new Uint32Array(this.im.data.buffer), o = Math.max(0, Math.min(this.d.lines - this.H, this.cam)) * 320;
+    for (let i = 0; i < 320 * this.H; i++) out[i] = this.lut[this.px[o + i]];
     this.cx.putImageData(this.im, 0, 0);
   }
 }

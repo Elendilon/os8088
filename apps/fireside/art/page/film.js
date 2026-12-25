@@ -1,4 +1,4 @@
-// node film.js SCENE.json OUT.raw STEP_MS FROM_MS TO_MS: frames of 320x200 rgb as the page's player shows them; film.py makes sheets of them
+// node film.js SCENE.json OUT.raw STEP_MS FROM_MS TO_MS: frames of 320x200 rgb (a card of apps/postcard: 320x240) as the page's player shows them; film.py makes sheets of them
 const fs = require('fs'), { Player } = require('./player.js');
 let last = null;
 const cv = { getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData(i) { last = i; } }) };
@@ -11,7 +11,7 @@ const cv = { getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8C
   const f = fs.openSync(out, 'w'); let n = 0, next = from; const marks = [];
   while (p.t < to && !p.loops) {
     p.frame(14.27);
-    if (p.t >= next) { next += step; const b = Buffer.alloc(192000); for (let i = 0, j = 0; i < 256000; i += 4) { b[j++] = last.data[i]; b[j++] = last.data[i + 1]; b[j++] = last.data[i + 2]; } fs.writeSync(f, b); marks.push(Math.round(p.t / 100) / 10); n++; }
+    if (p.t >= next) { next += step; const N = 320 * p.H, b = Buffer.alloc(N * 3); for (let i = 0, j = 0; i < N * 4; i += 4) { b[j++] = last.data[i]; b[j++] = last.data[i + 1]; b[j++] = last.data[i + 2]; } fs.writeSync(f, b); marks.push(Math.round(p.t / 100) / 10); n++; }
   }
-  console.log(JSON.stringify({ n, end: p.t | 0, loops: p.loops || 0, sfx: log.length, marks }));
+  console.log(JSON.stringify({ n, h: p.H, end: p.t | 0, loops: p.loops || 0, sfx: log.length, marks }));
 })();

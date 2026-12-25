@@ -34,10 +34,14 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SS = 2
-ASPECT = 1.2
+# A CARD of apps/postcard (its cardkit.py sets this) is one screen of 320 x 240 square pixels, at 60 Hz; a scene of Fireside's is 320 wide
+# and any height, 1.2 units a line, at 70
+CARD = os.environ.get("FIREKIT_CARD") == "1"
+ASPECT = 1.0 if CARD else 1.2
 TAU = 2 * math.pi
 LIGHT = (-0.55, -0.83)                          # toward the light, by default: the upper left
-VIEW = 200                                      # lines
+VIEW = 240 if CARD else 200                     # lines
+HZ = 59.94 if CARD else 70
 
 
 def rgb8(h):
@@ -419,6 +423,8 @@ class Scene:
     None: one zone, and art and runs are one number each.
     The counts must fit: 1 + common art + common runs + max(top, low: art + runs) <= 256."""
 
+    oy = 0                                                           # the unit at the picture's top: a card may be the foot of a taller painting
+
     def __init__(self, name, lines, split=(170, 430), art=(56, 88, 88), runs=(32, 72, 72)):
         self.name, self.h, self.split = name, lines, split
         self.nart = art if split else (art if isinstance(art, int) else sum(art[:2]), 0, 0)
@@ -442,7 +448,7 @@ class Scene:
     # -- windows -----------------------------------------------------------------
     def win(self, x0, y0, x1, y1):
         a, b = max(0, math.floor(x0)), min(320, math.ceil(x1))
-        c, d = max(0, math.floor(y0 / ASPECT)), min(self.h, math.ceil(y1 / ASPECT))
+        c, d = max(0, math.floor((y0 - self.oy) / ASPECT)), min(self.h, math.ceil((y1 - self.oy) / ASPECT))
         return (slice(c * SS, max(c, d) * SS), slice(a * SS, max(a, b) * SS))
 
     @property
@@ -457,7 +463,7 @@ class Scene:
     def grid(self, win=None):
         win = win or self.all
         x = ((np.arange(win[1].start, win[1].stop) + 0.5) / SS).astype(np.float32)
-        y = ((np.arange(win[0].start, win[0].stop) + 0.5) / SS * ASPECT).astype(np.float32)
+        y = ((np.arange(win[0].start, win[0].stop) + 0.5) / SS * ASPECT + self.oy).astype(np.float32)
         return np.meshgrid(x, y)
 
     # -- paint -------------------------------------------------------------------
@@ -776,7 +782,7 @@ class Scene:
         for z in ((None,) if not self.split else ("top", "low")):
             rate = sum(r["n"] * 1000.0 / r["ms"] for r in self.runs if r["zone"] in (None, z) and r["ms"] and r["kind"] == "cycle")
             rate += self.flick["most"] * 1000.0 / self.flick["ms"] if self.flick else 0
-            say("  colour writes a refresh, camera at the %s: %.1f mean (48 is the most a blank takes; keep the mean under 22)" % (z or "picture", rate / 70))
+            say("  colour writes a refresh, camera at the %s: %.1f mean (48 is the most a blank takes; keep the mean under %d)" % (z or "picture", rate / HZ, 40 if CARD else 22))
 
     # -- playing it on the host --------------------------------------------------
     def bake(self):
@@ -785,6 +791,8 @@ class Scene:
         nm = len(self.moods)
         zs = ("top", "low") if self.split else (None,)
         doc = dict(name=self.name, lines=self.h, split=self.split, bank=self.bank, moods=self.moods, views=self.views, script=self.script, art={}, runs=[], clips=[])
+        if CARD:
+            doc["view"] = VIEW
         b64 = lambda a: base64.b64encode(zlib.compress(np.ascontiguousarray(a).tobytes(), 9)).decode()  # noqa: E731
         doc["plate"] = b64(self.plate)
         for z in dict.fromkeys((None, *zs)):
@@ -847,7 +855,7 @@ class Scene:
         else:
             im = self.palette(sec, mood, None, level, states)[px]
         if crop:
-            im = im[int(crop[1] / ASPECT):int(math.ceil(crop[3] / ASPECT)), int(crop[0]):int(crop[2])]
+            im = im[max(0, int((crop[1] - self.oy) / ASPECT)):int(math.ceil((crop[3] - self.oy) / ASPECT)), int(crop[0]):int(crop[2])]
         elif line is not None:
             im = im[line:line + VIEW]
         return Image.fromarray(im).resize((im.shape[1] * scale, int(round(im.shape[0] * scale * ASPECT))), Image.NEAREST)

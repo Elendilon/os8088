@@ -1,0 +1,8 @@
+[
+ {"id": "hearth", "title": "Merry Christmas", "blurb": "Mrs. Claus knits by the fire, the cat sleeps on the rug, and it snows outside.", "moves": "The living room by the fire"},
+ {"id": "town", "title": "Season's Greetings", "blurb": "The village round its tree, under the mountain, the moon and the northern lights.", "moves": "The town in the valley"},
+ {"id": "toyshop", "title": "Happy Holidays", "blurb": "Two children and a dog at the toyshop's window, while the carousel turns.", "moves": "The toyshop's window"},
+ {"id": "harbour", "title": "Peace on Earth", "blurb": "The lighthouse sweeps the snowy harbour, and the boats have lights in their rigging.", "moves": "The lighthouse and the boats"},
+ {"id": "oak", "title": "Warmest Wishes", "blurb": "The badger plays for his guests under the old oak, with the winter wood on both sides.", "moves": "The burrow under the oak"},
+ {"id": "train", "title": "Home for Christmas", "blurb": "The night train crosses the viaduct on its way home.", "moves": "The night train"}
+]

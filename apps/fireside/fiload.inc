@@ -308,6 +308,11 @@ fi_poll:
 ; and the script stands at its first command
 ; -----------------------------------------------------------------------------
 fi_enter:
+%ifdef FI_CARDS                 ; (the show goes on, with another: pcshow.inc)
+    call pc_deck
+    mov byte [fi_err], FIE_DISK
+    mov word [fi_near], FT_REF - FI_PIECE
+%else
     mov [fi_scene], al
     call fi_filerec
     mov [fi_file], bx
@@ -319,6 +324,7 @@ fi_enter:
     mov byte [fi_plated], 0
     mov word [fi_near], FT_REF - FI_PIECE
     mov word [fi_sleft], 0
+%endif
     call fi_room                ; (its claim, if it has none)
     jc .bad0
     mov ax, 1024
@@ -342,6 +348,9 @@ fi_enter:
     ja .bad1
     push bx
     call fi_scroom              ; (and the scene's, as large as this one wants it)
+%ifdef FI_CARDS
+    call pc_keep
+%endif
     pop bx
     jc .bad0
     xor ax, ax                  ; (the file may have moved for it)
@@ -371,6 +380,7 @@ fi_enter:
     add word [fi_ent], FE_SIZE
     jmp .chunk
 .done:
+%ifndef FI_CARDS
     cmp byte [fi_lit], 0
     je .bad1                    ; (never shown)
     mov byte [fi_made], 1       ; (every clip may be drawn now, and the camera go anywhere)
@@ -385,6 +395,7 @@ fi_enter:
     je .nn
     mov [fi_next], al
 .nn:
+%endif
     clc
     ret
 .bad0:
@@ -419,6 +430,9 @@ fi_room:
     ret
 
 ; fi_shed - a file's claim given up, not that of the one at BX. CF = 1: there is none. Keeps BX
+%ifdef FI_CARDS
+fi_shed equ pc_shed
+%else
 fi_shed:
     mov si, [fi_was]
     or si, si
@@ -446,6 +460,7 @@ fi_shed:
     call OSAPI_MEM_FREE
     clc
     ret
+%endif
 
 ; fi_want - AX = paragraphs: DX = a claim of them, that may move (SPEC.md 66: the heap is too full for holes).
 ; CF = 1: refused. Keeps BX. Whoever has a segment of ours in a register asks for it anew after this
@@ -481,6 +496,19 @@ fi_moved:
 .w:
     mov ax, dx
     sub ax, bx                  ; AX = how far (real mode: a selector does not change)
+%ifdef FI_CARDS
+    mov si, dk_sc
+    call .deck
+    mov si, dk_sc + 2
+    call .deck
+    cmp [ld_sc], bx
+    jne .shown
+    mov [ld_sc], dx
+    mov si, ld_rseg
+    mov cx, FT_RSEGS
+    call .all
+.shown:
+%endif
     cmp [fi_sc], bx
     jne .s
     mov [fi_sc], dx
@@ -514,10 +542,18 @@ fi_moved:
     inc si
     loop .all
     ret
+%ifdef FI_CARDS
+.deck:
+    cmp [si], bx
+    jne .dn
+    mov [si], dx
+.dn:
+    ret
+%endif
     times -(fs_mseg != fs_pseg + 2 || fs_hseg != fs_cseg + 2 || fs_nseg != fs_cseg + 4) db 0
 
 ; fi_scroom - the scene's claim holds what the header at ES:0 asks for, the head's bytes and the cels'
-; behind them: [fi_sc], and a segment a piece of 65,024 bytes in [fi_rseg]. It never shrinks. CF = 1: no
+; behind them: [ld_sc], and a segment a piece of 65,024 bytes in [fi_rseg]. It never shrinks. CF = 1: no
 ; room. BX = the scene's file, whose claim stays
 fi_scroom:
     mov ax, [es:FF_RAM]
@@ -535,15 +571,15 @@ fi_scroom:
     mov dx, [es:FF_STORE]
     mov cl, 4
     shr dx, cl
-    mov [fi_store], dx          ; paragraphs of head
+    mov [ld_store], dx          ; paragraphs of head
     add ax, dx
-    cmp ax, [fi_scp]
+    cmp ax, [ld_scp]
     jbe .have
 .try:
     push ax
     xor dx, dx                  ; (nothing in it is wanted: given back and claimed anew)
-    mov [fi_scp], dx
-    xchg dx, [fi_sc]
+    mov [ld_scp], dx
+    xchg dx, [ld_sc]
     or dx, dx
     jz .new
     call OSAPI_MEM_FREE
@@ -557,11 +593,11 @@ fi_scroom:
     jnc .try
     ret
 .got:
-    mov [fi_sc], dx
-    mov [fi_scp], ax
+    mov [ld_sc], dx
+    mov [ld_scp], ax
 .have:
-    mov di, fi_rseg
-    mov ax, [fi_store]
+    mov di, ld_rseg
+    mov ax, [ld_store]
     mov cx, FT_RSEGS
 .p:
     push ax
@@ -569,9 +605,9 @@ fi_scroom:
     push di
     push es
     mov word [di], 0
-    cmp ax, [fi_scp]
+    cmp ax, [ld_scp]
     jae .none
-    mov dx, [fi_sc]
+    mov dx, [ld_sc]
     xor cx, cx
     mov bl, SEG_SUB
     call OSAPI_SEG
@@ -624,8 +660,22 @@ fi_chunk:
     stc
     ret
 .stay:
+%ifdef FI_CARDS
+    call pc_other               ; (another card was asked for)
+    jc .r
+    cmp byte [di + FE_KIND], FK_GO
+    jne .ngo
+    cmp byte [pc_now], 0
+    je .hid
+    jmp fi_begins
+.hid:                           ; (nobody sees it: pc_run shows it when its time has come)
+    clc
+    ret
+.ngo:
+%else
     cmp byte [di + FE_KIND], FK_GO
     je fi_begins
+%endif
     cmp byte [di + FE_KIND], FK_PLATED
     jne .npl
     mov byte [fi_plated], 1
@@ -634,7 +684,13 @@ fi_chunk:
 .npl:
     cmp byte [di + FE_KIND], FK_SHOW
     jne .data
+%ifdef FI_CARDS
+    cmp byte [pc_now], 0
+    je .hid
+    jmp pc_shown
+%else
     jmp fi_first
+%endif
 .data:
     mov bx, [fi_file]
     mov ax, [di + FE_OFF]
@@ -658,7 +714,7 @@ fi_chunk:
     xor di, di
     cmp bl, FK_HEAD
     jne .w
-    mov es, [fi_sc]             ; (its room is what its file's header said)
+    mov es, [ld_sc]             ; (its room is what its file's header said)
 .w:
     cmp bl, FK_PLATE
     je .go
@@ -730,7 +786,7 @@ fi_chunk:
 ; before, or the mood. They go to their place behind the head
 ; -----------------------------------------------------------------------------
 fi_pal:
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     mov bx, [es:FH_OPAL]
     mov cx, [es:FH_NPAL]
     mov di, [es:FH_OCOL]
@@ -872,13 +928,17 @@ fi_pal:
 ; every colour that follows the fire: 8 b + (g - b) x level, + 4, / 8), everything at its start
 ; -----------------------------------------------------------------------------
 fi_head:
-    mov es, [fi_sc]
+    mov es, [ld_sc]
     cmp word [es:0], 'FS'
     jne fi_chunk.bad
     mov ax, [es:FH_OLIST]       ; (what fimake.inc fills)
     mov [mk_list], ax
+%ifdef FI_CARDS
+    mov ax, [ld_vat]
+%else
     mov ax, 80
     mul word [es:FH_LINES]
+%endif
     mov [mk_vat], ax
     xor ax, ax
     mov [mk_rat], ax
@@ -890,8 +950,14 @@ fi_head:
     shr cx, 1
     cld
     rep stosw
+%ifdef FI_CARDS                 ; (what the show has of it waits until it is shown: .show)
+    mov ax, [es:FH_OCLIP]
+    mov [ld_oclip], ax
+    jmp .flick
+%endif
+.show:
     mov ax, [es:FH_LINES]
-    sub ax, 200
+    sub ax, FI_VIEW
     mov [fi_last], ax
     mov ax, [es:FH_OSEG]
     mov [fi_oseg], ax
@@ -912,9 +978,13 @@ fi_head:
     mov ax, [es:FH_SA]
     mov [fi_sa], ax
     mov ax, [es:FH_SB]
-    sub ax, 200
+    sub ax, FI_VIEW
     mov [fi_sb200], ax
+%ifdef FI_CARDS
+    mov bx, [pc_line]
+%else
     mov bx, [es:FH_LINE0]
+%endif
     mov [fi_cam], bx
     mov [fi_scam], bx
     mov dl, [es:FH_SPLIT]
@@ -941,13 +1011,17 @@ fi_head:
     mov [fi_qh], al
     mov [fi_dn], al
     mov [fi_pn], al
+%ifdef FI_CARDS
+    jmp .segs
+.flick:
+%endif
     ; the flicker
     cld
     mov si, [es:FH_OFLK]
     mov cx, [es:si]
     inc si
     inc si
-    jcxz .segs
+    jcxz .flx
 .fl:
     push cx
     push si
@@ -987,6 +1061,11 @@ fi_head:
     pop cx
     add si, 8
     loop .fl
+.flx:
+%ifdef FI_CARDS
+    clc
+    ret
+%endif
 .segs:
     mov si, [fi_oseg]
     mov cl, [fi_nseg]
@@ -1037,6 +1116,9 @@ fi_head:
 ; ([fi_glow]: all the way, or as far as the disk has been read)
 ; -----------------------------------------------------------------------------
 fi_first:
+%ifdef FI_CARDS
+    call pc_deal
+%endif
     mov es, [fi_sc]
     mov byte [fi_fade], 0
     call fi_tables
@@ -1056,6 +1138,7 @@ fi_first:
     mov dx, 50
     call fi_setfade
 ..@fi_t_shown:
+%ifndef FI_CARDS                ; (pc_shown has that)
     cmp byte [fi_begun], 0      ; THE FIRST SCENE: all that is wanted of the disk is read now, by the first view,
     jne .r                      ; alive already; then the music begins, and goes on while the rest is made
     mov byte [fi_begun], 1
@@ -1072,6 +1155,7 @@ fi_first:
     mov dx, 73
     call fi_setfade
 ..@fi_t_music:
+%endif
 .r:
     clc
 .no:
@@ -1092,6 +1176,9 @@ fi_plate:
     mov ax, [di + FE_ARG]
     mov dx, 80
     mul dx
+%ifdef FI_CARDS
+    add ax, [ld_page]
+%endif
     mov [fi_pto], ax
     mov byte [fi_pmsk], 1
     mov word [fi_pfrom], 0

@@ -136,10 +136,31 @@ FO_SONG     equ 18
 
 ; --- the card's clock, PIT counts ------------------------------------------------
 FT_DIV      equ 32768           ; IRQ0's period while the show runs: 36.4 a second
+FT_GUARD    equ 600             ; nothing is begun this near the blank
+%ifndef FI_CARDS
+FI_VIEW     equ 200             ; lines that are seen
 FT_REF      equ 17025           ; a refresh
 FT_TOP      equ 1858            ; the blank's start to the view's first line
 FT_VS       equ 2000            ; ...and to when the picture runs again: the start address may be written
-FT_GUARD    equ 600             ; nothing is begun this near the blank
 FT_XBLANK   equ 3200            ; what the blank and its work take off a step across it
 FT_BUDGET   equ 48              ; colours a blank
 FT_BMIX     equ 32              ; ...while two moods are mixed
+; (what the loader works on is what the show shows)
+%define ld_sc    fi_sc
+%define ld_scp   fi_scp
+%define ld_rseg  fi_rseg
+%define ld_store fi_store
+%define ld_oclip fi_oclip
+%else
+; --- POSTCARDS (apps/postcard, docs/POSTCARD-SPEC.md): 320 x 240 at 60 Hz, a picture a page, and two of them in video memory: one is
+; shown and the loader makes the other (its words are ld_*)
+FI_VIEW     equ 240
+FT_REF      equ 19906
+FT_TOP      equ 1706
+FT_VS       equ 1850
+FT_XBLANK   equ 3500
+FT_BUDGET   equ 64
+FT_BMIX     equ 40
+PC_PAGE     equ 240 * 80        ; a picture's addresses
+PC_CELS     equ (65536 - 2 * PC_PAGE) / 2   ; ...and behind the two pictures a half each for their cels (fspack.py CARD_CELS)
+%endif
