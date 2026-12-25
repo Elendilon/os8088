@@ -174,6 +174,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
             if table == "k640":
                 m.write(g.eat("ffs_turbo"), struct.pack("<H", int(turbo)))
                 m.write(g.eat("ffs_heat"), b"\0\0")
+                m.write(g.eat("ffp_tleft"), struct.pack("<2H", 1, 1))   # (its play clocks are owed: written, the next step is due - 118.13)
                 m.write(g.eat("ffq") + A["FFQ_STEPS"], struct.pack("<H", 5 if turbo else 4))
 
         def flip(name, which, key, hold, before, n=FRAMES):

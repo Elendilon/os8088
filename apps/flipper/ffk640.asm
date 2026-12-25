@@ -46,6 +46,7 @@ ffk_tlist:                      ; a step's snapshot, in the order of KSim's fiel
     dw ffs_x, 12, ffs_state, 2, ffs_timer, 2, ffs_fp, 8
     dw ffs_pch, 8, ffs_score, 4, ffs_drops, 4
     dw ffs_gate, ffk_tl1 - ffs_gate, ffs_t, 4, ffs_nev, 18
+    dw ffp_tleft, 4, ffs_hot, 2 ; (what the play clocks are owed, and by which rate: ffk640r.inc)
     dw 0, 0
 %endif
 %include "fftend.inc"

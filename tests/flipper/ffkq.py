@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """640K on the VGA: ffk_lampq against what it is a faster way to (FLIPPER-SPEC 118.3).
 
-Not a suite row. apps/flipper/ffk640c.inc ffk_lampq makes only the lamps whose own words have
+Suite row flipper-k640-lamps-vga (soak). apps/flipper/ffk640c.inc ffk_lampq makes only the lamps whose own words have
 changed; until 118.3 it made all 74 from the state every time. This is that routine as it was,
 in Python, line for line, run on the guest's own words each time the guest's has run: the 74
 bytes it tells the video module ([ffk_pl + FFPL_Q + 24] on) must be those, every time, and the
@@ -9,7 +9,7 @@ bytes it tells the video module ([ffk_pl + FFPL_Q + 24] on) must be those, every
 with every card in, then in SCREEN SAVER (what is touched lights and goes out: 104), then held
 in attract.
 
-    python3 tests/flipper/ffkq.py [--images 768] [--break]
+    python3 tests/flipper/ffkq.py [vga] [--images 768] [--break]
 
 --break: the guest's lit bytes are spoiled behind its back once, to see the check go red
 (a lamp of [ffk_lit] changed where ffk_lampq keeps what it last saw).
@@ -183,14 +183,18 @@ def cards(turbo=0, mode=0):
         if mode:
             m.write(g.eat("ffs_mode"), struct.pack("<H", mode))
             m.write(g.eat("ffs_mode_t"), struct.pack("<H", 30000))
+        m.write(g.eat("ffp_tleft"), struct.pack("<2H", 1, 1))       # (the play clocks are owed: the next step is due)
     return f
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("cards", nargs="*", default=["vga"])       # (the suite names the card: a lamp is a colour on the VGA alone)
     ap.add_argument("--images", type=int, default=768)
     ap.add_argument("--break", dest="spoil", action="store_true")
     a = ap.parse_args()
+    if a.cards != ["vga"]:
+        sys.exit("ffkq.py: the VGA alone has lamps that are colours")
     ffk2.build()
     ok = True
     with ffk2.boot("vga") as ui:
