@@ -1,0 +1,16 @@
+; "Flat Calm" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_calm "Flat Calm"
+groove 6
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o5 q2 v15 l8 a f+ e c+ <a4 r4 |
+bass A = o2 q2 v13 a4 e4 a4 r4 |
+chord A = o4 q3 v12 [e a >c+]4 [e g+ b]4 [e a >c+]4 r4 |
+drum A = v13 k8 s8 k8 s8 k4 r4 |
+order A A A A
