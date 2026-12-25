@@ -427,7 +427,9 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     jbe .bq
 .turn:
     mov byte [ffk_lwait], 0
-    xor byte [ffk_turn], 1
+    cmp byte [ffk_cwait], 0     ; (the colours have waited: this image tells them, and the
+    jne .q                      ; runs take what they are behind by, 8k clocks with every
+    xor byte [ffk_turn], 1      ; card in. The turn is the next walk's)
     jz .lo
     inc byte [ffk_lnow]         ; (the VGA's: ffk_colours)
     cmp byte [ffk_lamps], 0
