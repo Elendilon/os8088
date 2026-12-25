@@ -16,7 +16,6 @@ engine now and then; nothing else is touched. What must hold:
 --key: the change is asked for by a key instead, at once, with nothing read ahead. Suite row fireside-change (soak).
 """
 import argparse
-import struct
 import sys
 import time
 from pathlib import Path
@@ -74,10 +73,7 @@ def main():
                         break
                     if a.key or sh.byte("fi_scene") != was:
                         continue
-                    if sh.byte("fi_blk") == 3:                       # (the script waits: long enough)
-                        m.write(sh.at("fi_until"), struct.pack("<H", sh.word("fi_now")))
-                    if not sh.byte("fi_sil") and sh.byte("fs_live") and sh.byte("fs_ord") < sh.byte("fs_olen") - 3:
-                        m.write(sh.at("fs_ord"), bytes([sh.byte("fs_olen") - 3]))
+                    fslib.nudge(sh)
                 m.advance(frames=60)
             m.pause()
             now = sh.byte("fi_scene")

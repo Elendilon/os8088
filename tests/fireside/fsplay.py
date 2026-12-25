@@ -160,6 +160,7 @@ def main():
     ap.add_argument("--secs", type=float, default=12, help="guest seconds of it that are judged")
     ap.add_argument("--skip", type=float, default=0, help="guest seconds of it that go by first")
     ap.add_argument("--load", type=float, default=0, help="guest seconds of load measured first")
+    ap.add_argument("--act", metavar="CLIP:SEQUENCE", help="the show is hurried on (its waits and songs cut short) to where the script plays that; what is judged begins there")
     ap.add_argument("--times", action="store_true", help="the launch, a line an event")
     ap.add_argument("--out", default="/tmp")
     ap.add_argument("--break", dest="broken", choices=["pose", "line", "colour"])
@@ -213,6 +214,12 @@ def main():
             c = m.status()["cycles"]
             while m.status()["cycles"] - c < a.skip * HZ:
                 m.advance(frames=30)
+        for _ in range(4000):                   # (made in the background: another load than the show's)
+            if sh.byte("fi_made") or not (a.load or a.act):
+                break
+            m.advance(frames=30)
+        if a.act:
+            fslib.hurry(sh, host, *a.act.split(":"))
         if a.load:
             q = load(sh, a.load)
             w = say_load(q, "%.0f s of the show" % a.load)

@@ -26,6 +26,7 @@ is that loader once more: every scene is unpacked and made by it before the file
 """
 import argparse
 import base64
+import hashlib
 import itertools
 import json
 import os
@@ -33,6 +34,7 @@ import re
 import struct
 import sys
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +44,23 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ffpack  # noqa: E402
 
 CACHE = os.environ.get("FFPACK_CACHE", str(ROOT / "build" / "ffpack"))
+BYTE = 4000                     # clocks a byte is worth: ffpack.py weighs its own disk's, and ours is full to the last cluster
+
+
+def tune():
+    """ffpack.py as this disk wants it (its files in the cache are then others than Flipper's)."""
+    ffpack.BYTE, ffpack.B2 = BYTE, BYTE // 4
+    ffpack.SELF = hashlib.sha256(Path(ffpack.__file__).read_bytes() + b"%d" % BYTE).digest()
+
+
+tune()
+
+
+def pack_ahead(many):
+    """These packed and kept, a process a core."""
+    todo = sorted({bytes(b) for b in many if len(b) >= 16}, key=len, reverse=True)
+    with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1), initializer=tune) as ex:
+        list(ex.map(ffpack.packed, todo, [CACHE] * len(todo)))
 
 # --- what the engine and this file must agree on (apps/fireside/fidefs.inc says the same; `consts` checks) ------
 FS_VER = 1
@@ -1359,7 +1378,7 @@ class Scene:
         self.list.append((K_PLATED, 0, b""))
         clips(self.lists[1])
         need(len(self.list) <= 40, "%d chunks" % len(self.list))
-        ffpack.ahead_of([b for _, _, b in self.list if len(b) >= 16], CACHE)
+        pack_ahead([b for _, _, b in self.list])
         body, table = bytearray(), bytearray()
         at = HDR + 12 * len(self.list)
         self.sizes, self.unz = [], 0
@@ -1779,7 +1798,7 @@ def songs(where, out):
             need(m["last"] == b[9] - 1, "%s: over at row %d of %d" % (m["file"], m["last"], b[9]))
     z, _ = ffpack.packed(bytes(blob), CACHE)
     head = struct.pack("<4sHHH", b"FSM1", len(files), len(z), len(blob)) + b"".join(struct.pack("<HH", a // 16, n) for a, n in at)
-    head += bytes(-len(head) % 512)
+    head += bytes(-len(head) % 16)
     Path(out).write_bytes(head + z)
     print("%s: %d songs, %d bytes, %d packed" % (Path(out).name, len(files) - 1, len(blob), len(z)))
 

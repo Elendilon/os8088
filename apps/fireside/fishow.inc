@@ -341,7 +341,8 @@ fi_prep:
     mov di, [es:bx + SG_OSEQ]
     add di, dx
     mov al, [es:di]
-    mul byte [es:bx + SG_STRIDE]
+    xor ah, ah
+    mul word [es:bx + SG_STRIDE]
     mov [es:bx + SG_CUR], ax
     call fi_owe
     pop dx
@@ -1163,7 +1164,8 @@ fio_state:
     mov al, [es:si]
     inc si
 fi_state:                       ; the stretch ES:BX shows frame AL
-    mul byte [es:bx + SG_STRIDE]
+    xor ah, ah
+    mul word [es:bx + SG_STRIDE]
     cmp ax, [es:bx + SG_CUR]
     je .r
     mov [es:bx + SG_CUR], ax

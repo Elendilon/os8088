@@ -673,7 +673,7 @@ fi_vt200:   db 0x06, 0xBF, 0x07, 0x1F, 0x10, 0x9C, 0x12, 0x8F
             db 0x15, 0x96, 0x16, 0xB9, 0x11, 0x8E, 0, 0
 
 ; -----------------------------------------------------------------------------
-; the songs: SONGS.FSM (tools/fspack.py songs), a head of 512 bytes and one stream. No file of it, or one
+; the songs: SONGS.FSM (tools/fspack.py songs), a head of whole paragraphs and one stream. No file of it, or one
 ; that is not ours: a show without a sound
 ; -----------------------------------------------------------------------------
 fi_loadsongs:
@@ -697,8 +697,13 @@ fi_loadsongs:
     jne .x
     cmp word [es:2], 'M1'
     jne .x
-    mov cx, [es:6]              ; packed bytes
-    add cx, 512
+    mov cx, [es:4]              ; how many, and the head: ten bytes and four each
+    shl cx, 1
+    shl cx, 1
+    add cx, 10 + 15
+    and cx, 0FFF0h
+    mov [fi_fnd], cx
+    add cx, [es:6]              ; packed bytes
     jc .x
     cmp cx, ax
     ja .x
@@ -720,7 +725,7 @@ fi_loadsongs:
     xor di, di
     mov dx, ax                  ; DX = bytes there
     mov bp, [fi_work]
-    mov si, 512
+    mov si, [fi_fnd]
     call fpk_unpack
     jc .x
     ; a segment over the bank, and over every song

@@ -777,9 +777,13 @@ fi_pal:
 .l2:
     push cx
     push di
-    call fi_poll
     mov cx, [fi_pn1 + 8]
 .l3:
+    mov ax, [fi_pn1 + 12]
+    mov dl, 48
+    mul dl
+    add ax, 220
+    call mk_pay
     push cx
     push di
     mov cx, [fi_pn1 + 12]
@@ -844,6 +848,10 @@ fi_pal:
     push bx
     mov bx, ax
 .s:
+    test cl, 127
+    jnz .sn
+    call fi_poll
+.sn:
     mov al, [es:di]
     add [es:di + bx], al
     inc di
@@ -984,7 +992,7 @@ fi_head:
     jne .cur
     mov bx, [es:si + SG_OSEQ]
     mov al, [es:bx]
-    mul byte [es:si + SG_STRIDE]
+    mul word [es:si + SG_STRIDE] ; (over 255 where a stretch has over 85 colours)
 .cur:
     mov [es:si + SG_CUR], ax
     add si, SG_SIZE

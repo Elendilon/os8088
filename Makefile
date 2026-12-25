@@ -2064,7 +2064,7 @@ OS88PKGB := python3 tools/os88pkg.py $(if $(PKGZ),--compress-if=$(PKGZBFMT))
 # stamp's name carries a checksum of it, so adding a name rebuilds the set.
 # TAKING ONE OFF does not rebuild that package (its rule no longer names the
 # stamp): `rm build/<pkg>.o88` once, by hand.
-LZBPKGS := hddtool artful audio browser calc chart gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
+LZBPKGS := hddtool artful audio browser calc chart fireside gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
            tank texpad wireball smallapp/calc smallapp/tank
 PKGZBSTAMP := $(BUILD)/.pkgzb$(if $(PKGZ),-$(PKGZ)-$(PKGZBFMT))-$(shell printf '%s' '$(LZBPKGS)' | cksum | cut -d' ' -f1)
 
@@ -23806,6 +23806,40 @@ $(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
+
+# ---- Fireside (docs/FIRESIDE-SPEC.md, docs/plans/FIRESIDE-PLAN.md) ----
+# A Christmas demo for an XT with a VGA, on one 360KB disk of its own: FIRESIDE.O88, the songs in one file, and a scene file for
+# each of $(FIRESCENES), in the order they are named here - the first one is the show's first. tools/fspack.py makes
+# them from what is checked in: a painter's document (apps/fireside/art/out/<scene>.json) and the arranger's songs
+# (apps/fireside/music). It needs numpy, so no part of this is in `all`. The unpacker and the sound are Floppy
+# Flipper's sources (ffunz.inc, ffsnd.inc).
+#> [Applications] fireside :: FIRESIDE.O88, a Christmas demo for a VGA (docs/FIRESIDE-SPEC.md)
+#> [Applications] firesidedisk :: its 360KB floppy, fire360.img, with its songs and scenes (numpy; FIRESCENES names the scenes)
+#> [Knobs] FIRESCENES="home town oak" :: the scenes on Fireside's floppy, by the names of their documents in apps/fireside/art/out
+.PHONY: fireside firesidedisk
+FIRESCENES ?= home town oak
+FS_DIR := $(BUILD)/fireside
+FS_FILES := $(foreach s,$(FIRESCENES),$(FS_DIR)/$(s).fsc)
+FS_LIST := $(FS_DIR)/.scenes-$(subst $(eval) ,-,$(strip $(FIRESCENES)))
+FS_MUS := $(wildcard apps/fireside/music/*.bmu apps/fireside/music/*.bmb apps/fireside/music/*.map apps/fireside/music/*.json apps/fireside/music/*.py)
+fireside: $(BUILD)/fireside.o88
+firesidedisk: $(BUILD)/fire360.img
+$(BUILD)/fireside.bin: $(wildcard apps/fireside/*.asm apps/fireside/*.inc) apps/flipper/ffunz.inc apps/flipper/ffsnd.inc drivers/sound/sndpkg.inc apps/os88api.inc apps/os88ui.inc apps/os88fsxw.inc | $(BUILD)
+	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I apps/fireside/ --before "[map symbols $(BUILD)/fireside.map]" -l $(BUILD)/fireside.lst -o $@ apps/fireside/fireside.asm
+$(BUILD)/fireside.o88: $(BUILD)/fireside.bin tools/os88pkg.py $(PKGZSTAMP) $(PKGZBSTAMP)
+	$(OS88PKGB) $< -o $@
+# (which scenes are on the disk is in this file's name: another list is another disk)
+$(FS_LIST): | $(BUILD)
+	mkdir -p $(FS_DIR)
+	rm -f $(FS_DIR)/.scenes-*
+	touch $@
+$(FS_DIR)/songs.fsm: tools/fsmusic.py tools/ffmusic.py tools/fspack.py tools/ffpack.py $(FS_MUS) | $(FS_LIST)
+	python3 tools/fsmusic.py emit -o $(FS_DIR)/music
+	python3 tools/fspack.py songs $(FS_DIR)/music -o $@
+$(FS_DIR)/%.fsc: apps/fireside/art/out/%.json tools/fspack.py tools/ffpack.py $(FS_DIR)/songs.fsm
+	python3 tools/fspack.py scene $< --sfx $(FS_DIR)/music/fsmusgen.inc -o $@
+$(BUILD)/fire360.img: $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES) $(FS_LIST) tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ $(BUILD)/fireside.o88 $(FS_DIR)/songs.fsm $(FS_FILES)
 
 .PHONY: wireball wireballdisk wireballtest wireball-pair
 wireball-pair:

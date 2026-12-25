@@ -227,6 +227,28 @@ class Host:
         return out
 
 
+def nudge(sh):
+    """A wait of the script's is over, and a song at its last bars: the show hurries on."""
+    if sh.byte("fi_blk") == 3:
+        sh.m.write(sh.at("fi_until"), struct.pack("<H", sh.word("fi_now")))
+    if not sh.byte("fi_sil") and sh.byte("fs_live") and sh.byte("fs_ord") < sh.byte("fs_olen") - 3:
+        sh.m.write(sh.at("fs_ord"), bytes([sh.byte("fs_olen") - 3]))
+
+
+def hurry(sh, host, clip, seq, secs=400):
+    """...on to where the script plays the sequence `seq` of the clip `clip`."""
+    c = next(c for c in host.sc.clips if c.name == clip)
+    want, at = c.seqs.index(seq), None
+    t0 = sh.m.status()["cycles"]
+    while (sh.m.status()["cycles"] - t0) / M.GUEST_HZ < secs:
+        sh.m.advance(frames=5)
+        at = sh.m.lin(sh.word("fi_sc"), sh.word("fi_oclip") + 40 * c.i + 16)
+        if sh.m.read(at, 1)[0] == want:
+            return
+        nudge(sh)
+    raise AssertionError("%s never played %s in %d s" % (clip, seq, secs))
+
+
 def to6(a):
     """The glass's 0..255 back to the DAC's 0..63 (either way a card may widen them)."""
     return (a.astype(np.int32) >> 2)
