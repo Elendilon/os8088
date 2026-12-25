@@ -462,7 +462,7 @@ class Scene:
             self.jobs.append(j)
         j["items"].append((win, fn, free, over))
 
-    def snow(self, group, mask, layers=((14, 1, 2.2, 0.9),), n=12, ms=70, zone=None, colour=(0.93, 0.96, 1.0), backs=2, seed=1, slant=0.0, tol=0.045):
+    def snow(self, group, mask, layers=((14, 1, 2.2, 0.9),), n=12, ms=70, zone=None, colour=(0.93, 0.96, 1.0), backs=2, seed=1, slant=0.0, tol=0.022):
         """Snow falling through `mask` (h, 320, bool; world pixels). layers: (flakes per 1000 pixels, size 1..3,
         lines a step, brightness) - far ones small, slow and dim, near ones big and quick. A layer costs
         n x backs colours, all of them every ms. A flake falls n steps and the next on its track follows, so it
